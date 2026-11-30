@@ -720,8 +720,8 @@ def seed_template(gh, path, job, marker, gate):
     return candidate_sha
 
 
-def prepare_own(job, *, gh, gate, vercel_token, request):
-    """186: the project's own private repository and a Vercel project bound to the whole repository.
+def prepare_own_repo(job, *, gh, gate, require_new_or_marked=False):
+    """Prepare the project's own private repository.
 
     The repository is created in the organisation only when missing. An existing repository is
     adopted only if its root marker names this project, or if it still holds nothing but the
@@ -730,6 +730,7 @@ def prepare_own(job, *, gh, gate, vercel_token, request):
     org, name = job['repo'].split('/')
     path = '/repos/' + job['repo']
     marker = {'schema': 1, 'project_id': job['project_id'], 'slug': job['slug']}
+    created_here = False
     status, repo = gh.call(path)
     if status == 404:
         gate()
@@ -738,6 +739,7 @@ def prepare_own(job, *, gh, gate, vercel_token, request):
             'description': 'Privat källkod för ett projekt som Zeus bygger.'})
         if status not in (201, 422):
             gh.denied(status, created)
+        created_here = status == 201
         status, repo = gh.call(path)
     if status != 200:
         gh.denied(status, repo)
@@ -753,6 +755,8 @@ def prepare_own(job, *, gh, gate, vercel_token, request):
         except Exception:
             raise Blocked('github', 'conflict') from None
     elif status == 404:
+        if require_new_or_marked and not created_here:
+            raise Blocked('github', 'conflict')
         status, commits = gh.call(path + '/commits?sha=main&per_page=2', maximum=1_000_000)
         if status != 200 or not isinstance(commits, list) or len(commits) != 1:
             raise Blocked('github', 'conflict')
@@ -770,6 +774,13 @@ def prepare_own(job, *, gh, gate, vercel_token, request):
     if status != 200 or not _sha(head):
         gh.denied(status, branch)
 
+    gate()
+    return str(repo['id']), head
+
+
+def prepare_own(job, *, gh, gate, vercel_token, request):
+    repo_id, head = prepare_own_repo(job, gh=gh, gate=gate)
+    org, name = job['repo'].split('/')
     gate()
     token = vercel_token(job, 'vercel') if callable(vercel_token) else vercel_token
     vc = API('vercel', token, request)
@@ -790,11 +801,11 @@ def prepare_own(job, *, gh, gate, vercel_token, request):
     if (not isinstance(project, dict) or project.get('name') != project_name
             or project.get('accountId') != job['team_id'] or project.get('rootDirectory') not in (None, '')
             or link.get('type') != 'github' or link.get('org') != org or link.get('repo') != name
-            or str(link.get('repoId')) != str(repo['id'])
+            or str(link.get('repoId')) != repo_id
             or not isinstance(project.get('id'), str) or not re.fullmatch('prj_[A-Za-z0-9]+', project['id'])):
         raise Blocked('vercel', 'conflict')
     gate()
-    return {'status': 'klar', 'repo_id': str(repo['id']), 'repo_sha': head, 'vercel_project': project['id']}
+    return {'status': 'klar', 'repo_id': repo_id, 'repo_sha': head, 'vercel_project': project['id']}
 
 
 def run_one(*, run_id, rpc, github_token, vercel_token, request=bounded_request):
@@ -815,6 +826,35 @@ def run_one(*, run_id, rpc, github_token, vercel_token, request=bounded_request)
     if (not isinstance(receipt,dict) or set(receipt)!={'project_id','status'}
             or receipt['project_id']!=job['project_id'] or receipt['status'] not in (result['status'],'blockerad')):
         raise Blocked('system','transport')
+    return receipt
+
+
+def run_planrepo_one(*, run_id, rpc, github_token, request=bounded_request):
+    """383: repo and template only. Never call Vercel from this lease."""
+    job = rpc('zeus_planrepo_ta_383', {'p_run_id': run_id})
+    if job is None:
+        return None
+    if (not isinstance(job, dict) or set(job) != {'project_id', 'slug', 'repo', 'lease', 'run_id'}
+            or not _uuid(job['project_id']) or not _uuid(job['lease'])
+            or type(job['run_id']) is not int or job['run_id'] != run_id
+            or not own_repo(job['repo'], job['slug'])):
+        raise Blocked('system', 'configuration')
+    args = {'p_project': job['project_id'], 'p_lease': job['lease'], 'p_run_id': run_id}
+
+    def gate():
+        if rpc('zeus_planrepo_kontrollera_383', args) != job:
+            raise Blocked('system', 'configuration')
+
+    try:
+        gate()
+        gh = API('github', github_token(job, 'github'), request)
+        repo_id, sha = prepare_own_repo(job, gh=gh, gate=gate, require_new_or_marked=True)
+        result = {'status': 'repo_klar', 'repo_id': repo_id, 'repo_sha': sha}
+    except Blocked as error:
+        result = {'status': 'blockerad', 'code': error.code}
+    receipt = rpc('zeus_planrepo_resultat_383', dict(args, p_result=result))
+    if receipt != {'project_id': job['project_id'], 'status': result['status']}:
+        raise Blocked('system', 'transport')
     return receipt
 
 
@@ -853,6 +893,12 @@ def main():
             print(json.dumps(result, ensure_ascii=True))
             if result['status']=='tom_ko':
                 break
+        for _ in range(5):
+            result = run_planrepo_one(run_id=run, rpc=rpc, github_token=token)
+            if result is None:
+                break
+            print(json.dumps(result, ensure_ascii=True))
+        rpc('zeus_planrepo_forlagg_383', {})
         # 237: the projects' own material, read-only, for the baseline (a bounded batch).
         key = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
         def underlag_token(job):

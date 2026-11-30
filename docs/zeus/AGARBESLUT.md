@@ -1,5 +1,10 @@
 # Ägarbeslut
 
+## 2026-11-30 – X6, privat repo före plan-ja
+
+Tobias i Codex-chatten: ”japp då godkänner vi det att zeus får skapa projekt eget privata github repo”. Godkännandet följde förslaget att skapa projektets privata GitHub-repo efter godkänd baslinje. Vercel, byggstart och publicering ligger kvar bakom sina ordinarie grindar.
+
+
 ## 29/11 2026: ägarens ord under dagen
 
 Underlag: Tobias i Claude Code-sessionen 2026-11-29. Orden står ordagrant inom citattecken, i den ordning de sades. Tiderna är inte antecknade. Flera av orden "NNN du mergar" sades mer än en gång (flera gånger); vilka och hur många gånger är inte antecknat. Allt i kolumnen *Betyder i praktiken* som inte står inom citattecken är Claudes beskrivning, och tolkningar är märkta *Claudes tolkning:*. Uppdragsraden: `claude-plan-agarbeslut-20261129` i [`reservationer/uppdrag/`](reservationer/uppdrag/claude-plan-agarbeslut-20261129.json).

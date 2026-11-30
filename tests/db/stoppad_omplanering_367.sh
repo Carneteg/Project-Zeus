@@ -671,6 +671,11 @@ for extra in "$@"; do
     inst "$PROV370" "$A367" '367 gick inte att återställa efter 370'
     slang "$PROV370"
   fi
+  if [ "$nr" = 383 ]; then
+    $Q -d "$DB" -c 'begin' -f "$DIR/planens_repokvitto_383.sql" -c 'rollback'
+    inst "$DB" "$REPO/supabase/rollback/383_planens_repokvitto.sql" '383 gick inte att återställa'
+    inst "$DB" "$extra" '383 gick inte att installera igen'
+  fi
   echo "$nr OK: installerad efter 367 i driftlik kedja; självtest $r"
 done
 echo '367 OK: alla prov gröna'

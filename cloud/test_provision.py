@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from cloud.provision import API, Blocked, prepare, run_one, REPO
+from cloud.provision import API, Blocked, prepare, run_one, run_planrepo_one, REPO
 from cloud.rpc_http import CloudRPC
 from cloud.publish_validate import PublicationRejected
 from cloud.preview_http import bounded_infrastructure_request
@@ -77,6 +77,68 @@ class ProvisionTests(unittest.TestCase):
     def prepare(self,job=None,request=None):
         return prepare(job or copy.deepcopy(JOB),rpc=self.rpc,github_token='synthetic-key',
             vercel_token='synthetic-vercel',request=request or self.request)
+
+    def test_planrepo_lease_only_touches_github(self):
+        job = {key: JOB[key] for key in ('project_id', 'slug', 'lease', 'run_id')}
+        job['repo'] = 'zeus-projekt/' + job['slug']
+        marker = base64.b64encode(json.dumps(
+            {'schema': 1, 'project_id': PROJECT, 'slug': job['slug']}).encode()).decode()
+
+        def rpc(name, args):
+            if name == 'zeus_planrepo_resultat_383':
+                self.assertEqual(args['p_result'], {'status': 'repo_klar', 'repo_id': '42', 'repo_sha': self.sha})
+                return {'project_id': PROJECT, 'status': 'repo_klar'}
+            self.assertIn(name, ('zeus_planrepo_ta_383', 'zeus_planrepo_kontrollera_383'))
+            return job
+
+        def request(host, path, headers, maximum, *, method, body):
+            self.assertEqual(host, 'api.github.com')
+            self.assertEqual(method, 'GET')
+            if path.endswith('/contents/ZEUS-PROJECT.json?ref=main'):
+                return 200, json.dumps({'type': 'file', 'content': marker}).encode()
+            if path.endswith('/git/ref/heads/main'):
+                return 200, json.dumps({'object': {'sha': self.sha}}).encode()
+            self.assertEqual(path, '/repos/' + job['repo'])
+            return 200, json.dumps(dict(self.repo, full_name=job['repo'])).encode()
+
+        self.assertEqual(run_planrepo_one(run_id=123, rpc=rpc, github_token=lambda j, kind: 'synthetic-key',
+                                          request=request),
+                         {'project_id': PROJECT, 'status': 'repo_klar'})
+
+    def test_planrepo_creates_private_repo_before_seeding(self):
+        job = {key: JOB[key] for key in ('project_id', 'slug', 'lease', 'run_id')}
+        job['repo'] = 'zeus-projekt/' + job['slug']
+        requests = []
+        marker = base64.b64encode(json.dumps(
+            {'schema': 1, 'project_id': PROJECT, 'slug': job['slug']}).encode()).decode()
+
+        def rpc(name, args):
+            if name == 'zeus_planrepo_resultat_383':
+                self.assertEqual(args['p_result']['status'], 'repo_klar')
+                return {'project_id': PROJECT, 'status': 'repo_klar'}
+            return job
+
+        def request(host, path, headers, maximum, *, method, body):
+            self.assertEqual(host, 'api.github.com')
+            requests.append((path, method))
+            if len(requests) == 1:
+                return 404, b'{}'
+            if method == 'POST':
+                self.assertEqual(path, '/orgs/zeus-projekt/repos')
+                self.assertIs(json.loads(body)['private'], True)
+                return 201, b'{}'
+            if path.endswith('/contents/ZEUS-PROJECT.json?ref=main'):
+                return (404, b'{}') if len(requests) == 4 else (200, json.dumps({'content': marker}).encode())
+            if '/commits?sha=main' in path:
+                return 200, b'[{}]'
+            if path.endswith('/git/ref/heads/main'):
+                return 200, json.dumps({'object': {'sha': self.sha}}).encode()
+            return 200, json.dumps(dict(self.repo, full_name=job['repo'])).encode()
+
+        with patch('cloud.provision.seed_template') as seed:
+            self.assertEqual(run_planrepo_one(run_id=123, rpc=rpc, github_token=lambda j, kind: 'synthetic-key',
+                                              request=request)['status'], 'repo_klar')
+            seed.assert_called_once()
 
     def test_allocate_and_replay_reads_same_owned_resources_without_another_write(self):
         self.assertEqual(self.prepare(),{'status':'klar','repo_id':'42','repo_sha':self.sha,'vercel_project':'prj_demo'})

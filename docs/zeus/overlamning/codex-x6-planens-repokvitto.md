@@ -8,3 +8,6 @@
 - Senast noterad andel byggordrar godkända på första försöket är 9 av 36 den 29 november. [Avläsning](claude-c7-20261129.md)
 
 - Fristående granskning av `837bf24b` blockerar merge. 229 beställer det egna repot efter första plangodkännandet och 250/330 kräver ett läsbart repo före godkännandet. Ett äldre aktivt förslag utan sparad commit ligger också kvar som `forslag` och spärrar timplaneringen. Nästa version behöver täcka båda flödena med verkliga driftlika prov.
+
+- Tobias godkände tidigt privat GitHub-repo efter baslinje. 383 och molnprovisioneringen håller förberedelserepot skilt från Vercels ordinarie kö. Sluggen bokas så att plan-ja senare använder samma repo. Gamla förslag utan kvitto markeras ersatta först när ett nytt uppdrag faktiskt kan läggas genom ordinarie planeringsgrindar. Om GitHub redan har ett omärkt repo på namnet lämnas det orört.
+- PostgreSQL 16: läskvitto och avvisning, repo från godkänd målprofil utan Vercel, nytt uppdrag trots gammalt förslag, plan-ja till ordinarie provisionering, källkontroll 327, återställning och återinstallation verifierade lokalt. Ny SQL-version kräver granskning, GitHub CI och drift-ja.
