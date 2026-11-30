@@ -114,7 +114,7 @@ revoke execute on function public.zeus_uppdrag_forsok_guard()
 
 -- Driftprovet läser bara det installerade schemat. Beteendet prövas i tests/db.
 create or replace function public.zeus_selftest_planverifiering_382()
-returns table(del text, ok boolean, detalj text)
+returns table(test text, ok boolean, detalj text)
 language sql stable set search_path = public, pg_temp as $$
   select 'Uppdragsvakt', exists (
     select 1 from pg_proc p
