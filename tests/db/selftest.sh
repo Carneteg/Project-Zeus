@@ -418,6 +418,12 @@ fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
   if [ "$(basename "$f")" = "315_github_slutavrakning.sql" ]; then continue; fi
+  # 364:s fristående prov kräver 042:s ursprungliga uppdragsvakt. Prova 382 i en transaktion.
+  if [ "$(basename "$f")" = "382_planverifiering.sql" ]; then
+    $Q -d "$DB" -c 'begin' -f "$f" -f "$DIR/planverifiering_382.sql" -c 'rollback'
+    echo '382: planverifiering och ärende OK'
+    continue
+  fi
   # 323 (prisraden för GitHub Actions) kräver 315 och prövas med 315 i en kastbar kopia (tests/db/github_prisrad_323.sh).
   if [ "$(basename "$f")" = "323_github_prisrad.sql" ]; then continue; fi
   # 329 (avräkningen över en prisgräns) kräver 315 och 323 och prövas med dem i en kastbar kopia
