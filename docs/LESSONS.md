@@ -2,6 +2,13 @@
 
 # Lessons ledger
 
+2026-11-30, 384 (Claude): `scripts/isolerat_prov.bas_ordning(repo, N)` för N > 382 lägger 382 före 363/364 (som står i
+SELFTEST_UPPSKJUTNA), men i drift kördes 382 efter 364, och 364:s källkontroll stoppar då på uppdragsvakten. En driftlik
+bas efter 382 kör 382 sist (tests/db/styrstopp_384.sh). I ett prov där en funktion skriver och samma sats läser
+resultatet (`f() = 1 and (select ...)`) ser underfrågan satsens ögonblicksbild: dela upp i två satser. zeus_arende.kalla
+tillåter bara `^[a-z_-]{2,40}$`, alltså inga siffror. En markör som ska avgöra "efter installationen" skrivs med
+clock_timestamp(), annars är den lika med transaktionens now() och skiljer inte före från efter i ett prov.
+
 2026-11-28, K9 Beställ funktion (#1153, Cursor): ingen ägar-RPC finns för
 funktionsbeställning (`zeus_agarbeslut_skapa*` är service_role). Bygg klient +
 kontrakt (`zeus_funktion_bestall`, `zeus_funktion_bestallning`); skapa inte

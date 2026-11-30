@@ -1,5 +1,17 @@
 # Ägarbeslut
 
+## 30/11 2026: rättningen när en plan med krav på förhandsvisning stoppar bygget (384)
+
+Underlag: Tobias i en Claude-chatt 2026-11-30 cirka 18:22 CET, uppdraget "Rättning: plan med krav på förhandsvisning stoppar bygget i stället för att rättas", och hans svar i ett frågeformulär samma kväll. Orden står ordagrant.
+
+| Tobias ord, ordagrant | Gäller | Betyder i praktiken |
+|---|---|---|
+| "Planverifieringen underkänner en plan där ett klart-när-krav kräver förhandsvisning, preview eller Vercel. Skälet går tillbaka till planeraren som ett rättningsförsök, inom de befintliga tre försöken." | Del 1, planverifieringen (382:s väg i workern) | Regel 7 prövas i kod (`planregler.py`) före verifieraren. |
+| "När ett bygge stoppas med `governance_escalation` som gäller ordern själv, alltså kraven och inte koden, ska ordern inte bli stående. Delen ska planeras om med stoppets skäl som underlag. Det får inte bli en ägarfråga." | Del 2, migration 384 | Ordern planeras om och får ett nytt bygge, eller blir ett ärende hos claude. Ingen fråga. |
+| "Ett stopp av det slaget ska alltid ge ett nästa steg inom en timme, så att ordern aldrig står still." | Del 3, migration 384 | Triggern direkt, svepet varje timme. |
+| "Ramar: ändringen är en migration och kräver fristående granskning och drift-ja med sha256. Mandat, budget och byggregel 7 ändras inte. Elpriskollens order rörs inte. Prov 1.6 körs om från början när rättningen är i drift." | Ramarna för 384 | Inget drift-ja är givet. Ordern d4e291e7 rörs inte vid installationen. |
+| "Undantag: Claude skriver (Rekommenderas)" | `worker_v1_2.py` och `desktop_agent_v1_2.py`, som står i Codex öppna uppdrag codex-1185-planverifiering, och den nya `planregler.py` | *Claudes tolkning:* ett engångsundantag. Det gäller bara 384-rättningen och de tre filerna, och bara i PR:en för 384 (grenen `claude/styrstopp-omplanering-384`). Codex rad i reservationerna ändras inte, varken `agare` eller `gren`. |
+
 ## 30/11 2026: engångsundantag från ägarspärren för migration 382
 
 Underlag: Tobias i Claude Code-sessionen 2026-11-30, i ett formulärsvar. PR [#1190](https://github.com/Carneteg/Project-Zeus/pull/1190) rättade självtestets kolumn i 382 (`del` blev `test`, SQL sha256 `5b950cf11573587b0d6a102259b5e29cc5286506dc036093d40db422cbc6b2d9`). CI stoppade den, eftersom reservationsspärren (`scripts/reservationer.py`, `fel_i_pr`) bara låter codex-grenar ändra migration 382, som codex äger.

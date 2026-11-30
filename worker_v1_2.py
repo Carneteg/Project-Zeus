@@ -100,6 +100,7 @@ import stegkontroll
 import visuell
 import efterkontroll
 import beslut
+import planregler
 import safety_v2
 from safety_v2 import get_write_allowlist
 from cloud.project_context import load_project_context, project_context_block
@@ -4040,6 +4041,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             # Reuse this task's Växel client for every correction and
             # verification. Each call reserves against the same task budget.
             extra["max_verify_attempts"] = 3
+        # 384: byggregel 7 prövas i kod före verifieraren; ett underkännande är ett av de tre försöken.
+        extra["plan_regelkontroll"] = planregler.granska_plan
         try:
             repo_lasare, repo_block, kor_modell = forbered_repo_lasning(client, task_id, worker_id, utfall=repo_utfall)
         except Exception as e:

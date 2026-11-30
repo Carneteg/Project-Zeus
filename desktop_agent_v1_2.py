@@ -2146,6 +2146,7 @@ def _run_agent(
     verification_evidence=None,
     max_summary_lines=None,
     allowed_tool_names=None,
+    plan_regelkontroll=None,
 ):
     """Run one task.
 
@@ -2178,6 +2179,11 @@ def _run_agent(
         Optional trusted per-run restriction, applied to both the model's
         tool definitions and dispatch before any safety/approval handler.
         It grants no authority; existing tool policies still apply.
+    plan_regelkontroll(summary) -> str | None:
+        Optional deterministic rule check set by the worker on planning runs
+        (planregler.granska_plan, byggregel 7). A returned text rejects the
+        summary as one verification attempt, without a verifier model call,
+        and goes back to the planner as the verifier's feedback.
     """
 
     if approval_handler is None:
@@ -2485,11 +2491,20 @@ def _run_agent(
                     "summary": args["summary"],
                     "task_state": task_state,
                 }
+            regelbrist = None
+            if plan_regelkontroll is not None:
+                try:
+                    regelbrist = plan_regelkontroll(args["summary"])
+                except Exception as exc:
+                    # The rule check is code and should never fail; if it does,
+                    # the independent verifier still runs as before.
+                    emit("plan_regelkontroll_fel", {"fel": type(exc).__name__})
             try:
-                verification = verify_completion(
-                    goal, args["summary"], history, task_state,
-                    refresh_external_evidence(),
-                )
+                verification = ({"verified": False, "feedback": regelbrist} if regelbrist else
+                                verify_completion(
+                                    goal, args["summary"], history, task_state,
+                                    refresh_external_evidence(),
+                                ))
             except Exception as exc:
                 # The summary already exists. If the independent verifier
                 # cannot run (for example because the next Växel reservation

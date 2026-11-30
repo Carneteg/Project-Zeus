@@ -136,7 +136,7 @@ C_EXTRA = (
 
 # Rotfiler som importeras av kod som körs med hemligheter (härledda av tests/test_auto_merge.py).
 C_ROTFILER = ("beslut.py", "browser_controller.py", "desktop_agent_v1_2.py", "efterkontroll.py", "granskning.py",
-              "komponent.py", "leverans.py", "mutation.py", "nathamtning.py", "projekt.py", "rokprov.py", "scb.py",
+              "komponent.py", "leverans.py", "mutation.py", "nathamtning.py", "planregler.py", "projekt.py", "rokprov.py", "scb.py",
               "sokvagar.py", "stegkontroll.py", "visuell.py")
 
 # Hantering av hemligheter och nycklar, och beroendelåsningen (samma namn som självbyggets spärr nekar).
