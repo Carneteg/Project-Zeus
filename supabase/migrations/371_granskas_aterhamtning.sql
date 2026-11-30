@@ -19,6 +19,10 @@ declare
   r record;
   n integer := 0;
   v_sig text;
+  v_bunt text;
+  v_arende uuid;
+  v_nasta constant text :=
+    'Codex: kontrollera inlämnad SHA och granskningskvitto. Återställ ordern först när exakt version är känd.';
   v_task_status text;
   v_i_felko boolean;
 begin
@@ -63,15 +67,24 @@ begin
              utfall = left('371: granskningen passerade 60 minuter utan aktiv körning; ärende hos codex.', 2000)
        where id = r.id and status = 'granskas';
       if found then
-        v_sig := zeus_stopp_bunt_339(r.plan_id, r.del_nr) || ':' || r.id::text;
-        perform zeus_arende_oppna(jsonb_build_object(
+        v_bunt := zeus_stopp_bunt_339(r.plan_id, r.del_nr);
+        v_sig := v_bunt || ':' || r.id::text;
+        v_arende := zeus_arende_oppna(jsonb_build_object(
           'klass', 'arbete', 'kalla', 'stoppad_del', 'signatur', v_sig, 'ansvarig', 'codex',
           'rubrik', left('Order fastnade i granskning: ' || r.titel, 200),
           'beskrivning', left('Ordern stod i granskas sedan ' || r.uppdaterad_at::text
               || ' utan aktiv körning. Uppdragsstatus: ' || coalesce(v_task_status, 'saknas') || '.', 4000),
-          'nasta_atgard', 'Codex: kontrollera inlämnad SHA och granskningskvitto. Återställ ordern först när exakt version är känd.',
+          'nasta_atgard', v_nasta,
           'project_id', r.project_id, 'order_id', r.id,
           'underlag', jsonb_build_object('typ', 'granskas_timeout', 'migration', '371', 'task_id', r.task_id, 'task_status', v_task_status)));
+        -- En tidigare stoppfråga gäller inte efter det nya granskningshindret.
+        update zeus_agarbeslut set status = 'inaktuell', verkstalld_at = now(),
+               resultat = 'Granskningen fastnade. Codex utreder ordern; den tidigare stoppfrågan gäller inte längre.'
+         where bunt = v_bunt and status = 'vantar';
+
+        -- Vid återanvänd signatur lämnar zeus_arende_oppna ansvarig och åtgärd orörda.
+        update zeus_arende set ansvarig = 'codex', nasta_atgard = v_nasta, uppdaterad_at = now()
+         where id = v_arende and (ansvarig is distinct from 'codex' or nasta_atgard is distinct from v_nasta);
         insert into agent_events (task_id, event_type, data)
         values (r.task_id, 'granskas371_stoppad', jsonb_build_object('order', r.id, 'ansvarig', 'codex', 'signatur', v_sig));
         n := n + 1;

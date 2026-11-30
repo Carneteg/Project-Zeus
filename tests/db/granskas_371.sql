@@ -4,6 +4,9 @@ do $$
 declare
   project uuid;
   target uuid;
+  tidigare_arende uuid;
+  tidigare_fraga uuid;
+  aterhamtade int;
 begin
   select id into strict project from board_projects where name = 'Annat 367 bygger';
   perform set_config('zeus.modellbudget_prov', '1', true);
@@ -23,6 +26,25 @@ begin
   end if;
   if zeus_granskas_aterhamta_371() <> 0 then
     raise exception '371: andra svepet behandlade samma order igen';
+  end if;
+  update zeus_arende
+     set ansvarig = 'claude', nasta_atgard = 'Utred det tidigare stoppet.',
+         underlag = jsonb_build_object('typ', 'hinder')
+   where order_id = target and kalla = 'stoppad_del' and status = 'oppen'
+   returning id into strict tidigare_arende;
+  tidigare_fraga := zeus_stopp_fraga_339(target, 'Fråga som blev kvar efter det tidigare stoppet.');
+  if not exists (select 1 from zeus_agarbeslut where id = tidigare_fraga and status = 'vantar') then
+    raise exception '371: fixturen saknar en väntande stoppfråga';
+  end if;
+  perform set_config('zeus.byggorder_fn', '1', true);
+  update zeus_byggorder set status = 'granskas', uppdaterad_at = now() - interval '61 minutes' where id = target;
+  perform set_config('zeus.byggorder_fn', '', true);
+  aterhamtade := zeus_granskas_aterhamta_371(target);
+  if aterhamtade <> 1
+     or not exists (select 1 from zeus_arende where id = tidigare_arende and status = 'oppen'
+                      and ansvarig = 'codex' and nasta_atgard like 'Codex:%' and underlag ->> 'typ' = 'granskas_timeout')
+     or not exists (select 1 from zeus_agarbeslut where id = tidigare_fraga and status = 'inaktuell') then
+    raise exception '371: gammalt ärende eller väntande fråga hanterades inte vid nytt granskningshinder';
   end if;
   perform zeus_arende_uppdatera(id, 'lost', 'Prov 371.') from zeus_arende
     where order_id = target and kalla = 'stoppad_del' and underlag ->> 'typ' = 'granskas_timeout';
