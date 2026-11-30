@@ -1,0 +1,17 @@
+{
+  "id": "codex-1185-planverifiering",
+  "vad": "#1185: låt planeringen rätta ett underkänt förslag inom uppdragets budget och öppna ett ärende när taket nås.",
+  "kedjesteg": "undantag (rött i drift)",
+  "byggare": "codex",
+  "granskare": "Tobias",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "worker_v1_2.py, desktop_agent_v1_2.py, tests/test_vaxel_klient.py, tests/test_projektanalys_db_grind.py, tests/db/selftest.sh, tests/db/planverifiering_382.sql, supabase/migrations/382_planverifiering.sql, supabase/rollback/382_planverifiering.sql, supabase/migrations/STATUS.json, docs/zeus/overlamning/codex-1185-planverifiering.md",
+  "klart": "Granskad PR, grön CI, drift och omkörning av prov 1.6.",
+  "beroenden": "042, 250 och 253. Migration 382 i drift före ny worker.",
+  "kraver_tobias": "Granskning och hashbundet drift-ja.",
+  "lage": "Utkast för #1185.",
+  "gren": "codex/1185-planverifiering",
+  "pr": null,
+  "arende": 1185
+}
