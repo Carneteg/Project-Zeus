@@ -127,12 +127,6 @@ DRIFTLIKA_SIST = (
     "371_granskas_aterhamtning.sql",
     "372_tva_statusar_per_steg.sql",
 )
-# 370–372 bygger på 367 och rullas ut efter granskarprovet 373.
-DRIFTLIKA_SIST = (
-    "370_omplanering_utan_syskonlas.sql",
-    "371_granskas_aterhamtning.sql",
-    "372_tva_statusar_per_steg.sql",
-)
 KORS_EFTER = re.compile(r"^-- körs efter: ([0-9]{3})$")
 # selftest.sh: pg_cron finns inte i en vanlig Postgres; stubben i supabase_stubs.sql räcker.
 PG_CRON = re.compile(r"^create extension if not exists pg_cron;", re.M | re.I)
