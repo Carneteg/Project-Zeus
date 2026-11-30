@@ -11,3 +11,5 @@
 
 - Tobias godkände tidigt privat GitHub-repo efter baslinje. 383 och molnprovisioneringen håller förberedelserepot skilt från Vercels ordinarie kö. Sluggen bokas så att plan-ja senare använder samma repo. Gamla förslag utan kvitto markeras ersatta först när ett nytt uppdrag faktiskt kan läggas genom ordinarie planeringsgrindar. Om GitHub redan har ett omärkt repo på namnet lämnas det orört.
 - PostgreSQL 16: läskvitto och avvisning, repo från godkänd målprofil utan Vercel, nytt uppdrag trots gammalt förslag, plan-ja till ordinarie provisionering, källkontroll 327, återställning och återinstallation verifierade lokalt. Ny SQL-version kräver granskning, GitHub CI och drift-ja.
+
+- Fristående granskning av `0e64f786`: en UUID i GitHub-repots privata metadata gör att ett avbrott före projektmarkören kan plockas upp. Repojobbets mallcommit använder GitHubs dokumenterade `[skip ci]` för push; Vercel och byggjobb kan först startas på den ordinarie vägen. Omplaneringen tar låset på den väntande ägarfrågan före planraden. Ny SQL-hash i STATUS gäller för drift-ja.

@@ -81,6 +81,7 @@ class ProvisionTests(unittest.TestCase):
     def test_planrepo_lease_only_touches_github(self):
         job = {key: JOB[key] for key in ('project_id', 'slug', 'lease', 'run_id')}
         job['repo'] = 'zeus-projekt/' + job['slug']
+        job['setup_token'] = '33333333-3333-4333-8333-333333333333'
         marker = base64.b64encode(json.dumps(
             {'schema': 1, 'project_id': PROJECT, 'slug': job['slug']}).encode()).decode()
 
@@ -108,7 +109,9 @@ class ProvisionTests(unittest.TestCase):
     def test_planrepo_creates_private_repo_before_seeding(self):
         job = {key: JOB[key] for key in ('project_id', 'slug', 'lease', 'run_id')}
         job['repo'] = 'zeus-projekt/' + job['slug']
+        job['setup_token'] = '33333333-3333-4333-8333-333333333333'
         requests = []
+        seed_call_count = 0
         marker = base64.b64encode(json.dumps(
             {'schema': 1, 'project_id': PROJECT, 'slug': job['slug']}).encode()).decode()
 
@@ -119,26 +122,34 @@ class ProvisionTests(unittest.TestCase):
             return job
 
         def request(host, path, headers, maximum, *, method, body):
+            nonlocal seed_call_count
             self.assertEqual(host, 'api.github.com')
             requests.append((path, method))
-            if len(requests) == 1:
+            if len(requests) == 1 and not existing:
                 return 404, b'{}'
             if method == 'POST':
                 self.assertEqual(path, '/orgs/zeus-projekt/repos')
                 self.assertIs(json.loads(body)['private'], True)
                 return 201, b'{}'
             if path.endswith('/contents/ZEUS-PROJECT.json?ref=main'):
-                return (404, b'{}') if len(requests) == 4 else (200, json.dumps({'content': marker}).encode())
+                seed_call_count += 1
+                return (404, b'{}') if seed_call_count == 1 else (200, json.dumps({'content': marker}).encode())
             if '/commits?sha=main' in path:
                 return 200, b'[{}]'
             if path.endswith('/git/ref/heads/main'):
                 return 200, json.dumps({'object': {'sha': self.sha}}).encode()
-            return 200, json.dumps(dict(self.repo, full_name=job['repo'])).encode()
+            return 200, json.dumps(dict(self.repo, full_name=job['repo'],
+                                        description='Privat källkod för ett projekt som Zeus bygger. Zeus setup ' + job['setup_token'])).encode()
 
-        with patch('cloud.provision.seed_template') as seed:
-            self.assertEqual(run_planrepo_one(run_id=123, rpc=rpc, github_token=lambda j, kind: 'synthetic-key',
-                                              request=request)['status'], 'repo_klar')
-            seed.assert_called_once()
+        for existing in (False, True):
+            with self.subTest(existing=existing), patch('cloud.provision.seed_template') as seed:
+                requests.clear()
+                seed_call_count = 0
+                self.assertEqual(run_planrepo_one(run_id=123, rpc=rpc, github_token=lambda j, kind: 'synthetic-key',
+                                                  request=request)['status'], 'repo_klar')
+                seed.assert_called_once()
+                self.assertTrue(seed.call_args.kwargs['skip_ci'])
+                self.assertEqual(any(method == 'POST' for _, method in requests), not existing)
 
     def test_allocate_and_replay_reads_same_owned_resources_without_another_write(self):
         self.assertEqual(self.prepare(),{'status':'klar','repo_id':'42','repo_sha':self.sha,'vercel_project':'prj_demo'})

@@ -2,6 +2,7 @@
 create table public.zeus_planrepo_383 (
   project_id uuid primary key references public.board_projects(id),
   repo text not null unique,
+  setup_token uuid not null default gen_random_uuid(),
   lease uuid,
   run_id bigint,
   retry_at timestamptz not null default now(),
@@ -58,7 +59,7 @@ begin
   returning * into v_kvitto;
   if not found then return null; end if;
   return jsonb_build_object('project_id', v.id, 'slug', split_part(v.repo, '/', 2), 'repo', v.repo,
-                            'lease', v_kvitto.lease, 'run_id', p_run_id);
+                            'lease', v_kvitto.lease, 'run_id', p_run_id, 'setup_token', v_kvitto.setup_token);
 exception when unique_violation then
   -- Ett parallellt jobb kan ha hunnit boka samma namn. Nästa svep läser om kön.
   return null;
@@ -80,7 +81,7 @@ begin
     raise exception 'zeus_spärr: repots provisioneringslease är inte giltig';
   end if;
   return jsonb_build_object('project_id', p_project, 'slug', split_part(k.repo, '/', 2), 'repo', k.repo,
-                            'lease', p_lease, 'run_id', p_run_id);
+                            'lease', p_lease, 'run_id', p_run_id, 'setup_token', k.setup_token);
 end $$;
 revoke all on function public.zeus_planrepo_kontrollera_383(uuid,uuid,bigint) from public, anon, authenticated, service_role;
 grant execute on function public.zeus_planrepo_kontrollera_383(uuid,uuid,bigint) to service_role;
@@ -199,6 +200,7 @@ returns uuid language plpgsql security definer set search_path = public, pg_temp
 declare
   p record;
   uppdrag uuid;
+  gammal_fraga uuid;
   flagga text := coalesce(current_setting('zeus.byggorder_fn', true), '');
 begin
   if zeus_request_role() is distinct from 'service_role' then raise exception 'zeus_spärr: bara betrodd provisionering'; end if;
@@ -213,9 +215,25 @@ begin
                        where l.id = b.repo_lasning_id and l.task_id = b.foreslagen_av_task
                          and l.project_id = b.project_id and l.status = 'ok'
                          and l.repo = zeus_projekt_kallrepo(b.project_id) and l.sha = b.repo_last_sha)
-    order by b.created_at, b.id limit 20 for update of pr, b skip locked
+    order by b.created_at, b.id limit 20
   loop
     begin
+      -- Samma ordning som ägarsvaret, som låser frågan före planen.
+      select id into gammal_fraga from zeus_agarbeslut
+       where byggplan_id = p.id and status = 'vantar'
+       order by id limit 1 for update skip locked;
+      if gammal_fraga is null and exists (
+        select 1 from zeus_agarbeslut where byggplan_id = p.id and status = 'vantar'
+      ) then continue; end if;
+      perform 1 from board_projects where id = p.project_id and status = 'aktiv' for update skip locked;
+      if not found then continue; end if;
+      perform 1 from zeus_byggplaner b where b.id = p.id and b.status = 'forslag'
+        and zeus_projekt_kallrepo(b.project_id) is not null
+        and not exists (select 1 from zeus_repo_lasningar l where l.id = b.repo_lasning_id
+                         and l.task_id = b.foreslagen_av_task and l.project_id = b.project_id
+                         and l.status = 'ok' and l.repo = zeus_projekt_kallrepo(b.project_id) and l.sha = b.repo_last_sha)
+        for update skip locked;
+      if not found then continue; end if;
       perform set_config('zeus.byggorder_fn', '1', true);
       update zeus_byggplaner set status = 'ersatt', beslutad_at = now() where id = p.id;
       perform set_config('zeus.byggorder_fn', flagga, true);
@@ -223,7 +241,7 @@ begin
       if uppdrag is null then raise sqlstate 'P0383'; end if;
       update zeus_agarbeslut set status = 'inaktuell', verkstalld_at = now(),
               resultat = 'Ersätts efter en ny repoläsning. Zeus tar fram ett nytt planförslag.'
-       where byggplan_id = p.id and status = 'vantar';
+       where id = gammal_fraga and status = 'vantar';
       return uppdrag;
     exception when sqlstate 'P0383' then
       null;

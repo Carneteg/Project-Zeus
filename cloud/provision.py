@@ -679,7 +679,7 @@ def template_files(slug, root=MALL):
     return files
 
 
-def seed_template(gh, path, job, marker, gate):
+def seed_template(gh, path, job, marker, gate, *, skip_ci=False):
     """Steg 3: projektmarkören och projektmallen (CI, prov, ORDER.md) i en commit ovanpå den enda
     initiala commiten, med en ref-uppdatering utan force. Byggets nycklar kan aldrig ändra CI;
     bara provisioneringen har behörigheten Workflows."""
@@ -703,7 +703,8 @@ def seed_template(gh, path, job, marker, gate):
         gh.denied(status, tree)
     gate()
     status, candidate = gh.call(path + '/git/commits', method='POST', data={
-        'message': 'Bind repository to approved Zeus project ' + job['slug'] + ' (projektmall 1)',
+        'message': ('Bind repository to approved Zeus project ' + job['slug'] + ' (projektmall 1)'
+                    + (' [skip ci]' if skip_ci else '')),
         'tree': tree_sha, 'parents': [head]})
     candidate_sha = candidate.get('sha') if isinstance(candidate, dict) else None
     if status != 201 or not _sha(candidate_sha):
@@ -720,7 +721,7 @@ def seed_template(gh, path, job, marker, gate):
     return candidate_sha
 
 
-def prepare_own_repo(job, *, gh, gate, require_new_or_marked=False):
+def prepare_own_repo(job, *, gh, gate, setup_token=None):
     """Prepare the project's own private repository.
 
     The repository is created in the organisation only when missing. An existing repository is
@@ -730,16 +731,17 @@ def prepare_own_repo(job, *, gh, gate, require_new_or_marked=False):
     org, name = job['repo'].split('/')
     path = '/repos/' + job['repo']
     marker = {'schema': 1, 'project_id': job['project_id'], 'slug': job['slug']}
-    created_here = False
+    description = 'Privat källkod för ett projekt som Zeus bygger.'
+    if setup_token is not None:
+        description += ' Zeus setup ' + setup_token
     status, repo = gh.call(path)
     if status == 404:
         gate()
         status, created = gh.call('/orgs/' + org + '/repos', method='POST', data={
             'name': name, 'private': True, 'auto_init': True, 'has_wiki': False,
-            'description': 'Privat källkod för ett projekt som Zeus bygger.'})
+            'description': description})
         if status not in (201, 422):
             gh.denied(status, created)
-        created_here = status == 201
         status, repo = gh.call(path)
     if status != 200:
         gh.denied(status, repo)
@@ -755,12 +757,12 @@ def prepare_own_repo(job, *, gh, gate, require_new_or_marked=False):
         except Exception:
             raise Blocked('github', 'conflict') from None
     elif status == 404:
-        if require_new_or_marked and not created_here:
+        if setup_token is not None and repo.get('description') != description:
             raise Blocked('github', 'conflict')
         status, commits = gh.call(path + '/commits?sha=main&per_page=2', maximum=1_000_000)
         if status != 200 or not isinstance(commits, list) or len(commits) != 1:
             raise Blocked('github', 'conflict')
-        seed_template(gh, path, job, marker, gate)
+        seed_template(gh, path, job, marker, gate, skip_ci=setup_token is not None)
         status, content = gh.call(path + '/contents/ZEUS-PROJECT.json?ref=main')
         try:
             if status != 200 or _json(base64.b64decode(content['content']), 1024) != marker:
@@ -834,8 +836,8 @@ def run_planrepo_one(*, run_id, rpc, github_token, request=bounded_request):
     job = rpc('zeus_planrepo_ta_383', {'p_run_id': run_id})
     if job is None:
         return None
-    if (not isinstance(job, dict) or set(job) != {'project_id', 'slug', 'repo', 'lease', 'run_id'}
-            or not _uuid(job['project_id']) or not _uuid(job['lease'])
+    if (not isinstance(job, dict) or set(job) != {'project_id', 'slug', 'repo', 'lease', 'run_id', 'setup_token'}
+            or not _uuid(job['project_id']) or not _uuid(job['lease']) or not _uuid(job['setup_token'])
             or type(job['run_id']) is not int or job['run_id'] != run_id
             or not own_repo(job['repo'], job['slug'])):
         raise Blocked('system', 'configuration')
@@ -848,7 +850,7 @@ def run_planrepo_one(*, run_id, rpc, github_token, request=bounded_request):
     try:
         gate()
         gh = API('github', github_token(job, 'github'), request)
-        repo_id, sha = prepare_own_repo(job, gh=gh, gate=gate, require_new_or_marked=True)
+        repo_id, sha = prepare_own_repo(job, gh=gh, gate=gate, setup_token=job['setup_token'])
         result = {'status': 'repo_klar', 'repo_id': repo_id, 'repo_sha': sha}
     except Blocked as error:
         result = {'status': 'blockerad', 'code': error.code}
