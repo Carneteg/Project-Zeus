@@ -1,13 +1,6 @@
 -- Ta bort X6:s grind och den tillhörande commitbindningen.
--- Kör hela filen i en transaktion. Tappa aldrig token för ett repo som kan ha skapats men saknar kvitto.
+-- Kör hela filen i en transaktion. Spärra nya reservationer under återställningen.
 lock table public.zeus_planrepo_383 in access exclusive mode;
-do $kontroll$
-begin
-  if exists (select 1 from public.zeus_planrepo_383 where sha is null) then
-    raise exception '383: återställning stoppad eftersom ett privat repo saknar slutkvitto';
-  end if;
-end
-$kontroll$;
 
 drop function public.zeus_planrepo_forlagg_383();
 drop trigger zeus_byggplaner_z_repokvitto_383 on public.zeus_byggplaner;
@@ -44,4 +37,12 @@ drop function public.zeus_planrepo_resultat_383(uuid,uuid,bigint,jsonb);
 drop function public.zeus_planrepo_kontrollera_383(uuid,uuid,bigint);
 drop function public.zeus_planrepo_ta_383(bigint);
 drop function public.zeus_planrepo_mal_383(uuid);
-drop table public.zeus_planrepo_383;
+-- Behåll markören i den stängda tabellen om ett repo kan vara delvis skapat.
+-- En ominstallation återanvänder då samma markör. Tabellen är otillgänglig för API-rollerna.
+do $kvitton$
+begin
+  if not exists (select 1 from public.zeus_planrepo_383 where sha is null) then
+    drop table public.zeus_planrepo_383;
+  end if;
+end
+$kvitton$;

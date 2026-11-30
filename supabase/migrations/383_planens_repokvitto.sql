@@ -1,5 +1,5 @@
 -- Privat repo före första plan-ja. Håll detta kvitto skilt från Vercels provisioneringskö.
-create table public.zeus_planrepo_383 (
+create table if not exists public.zeus_planrepo_383 (
   project_id uuid primary key references public.board_projects(id),
   repo text not null unique,
   setup_token uuid not null default gen_random_uuid(),
@@ -162,7 +162,7 @@ begin
   elsif new.repo_last_sha is distinct from old.repo_last_sha
         or new.repo_lasning_id is distinct from old.repo_lasning_id
         or new.foreslagen_av_task is distinct from old.foreslagen_av_task
-        or new.project_id is distinct from old.project_id then
+        or (old.foreslagen_av_task is not null and new.project_id is distinct from old.project_id) then
     raise exception 'zeus_spärr: byggplanens källbindning får inte skrivas om';
   elsif old.status = 'godkand' then
     return new;

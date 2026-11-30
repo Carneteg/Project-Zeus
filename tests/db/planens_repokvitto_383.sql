@@ -1,10 +1,7 @@
 -- Kör den befintliga importsviten på driftens version av källgrinden efter 383.
 do $importprov$
 begin
-  if not exists (
-    select 1 from public.zeus_selftest_kallrepo_import_330()
-     where test like '%äll%' and test like '%rättighet%' and ok is true
-  ) then
+  if (select count(*) = 5 and bool_and(ok is true) from public.zeus_selftest_kallrepo_import_330()) is not true then
     raise exception '383: importens självtest underkänner källgrinden';
   end if;
 end

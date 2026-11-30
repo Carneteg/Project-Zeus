@@ -17,3 +17,5 @@
 - 30 november: main intagen efter driften av 371 och 372. Det äldre nattprovet hoppar över 383 som kräver 333:s senare databasschema. Molnprovet simulerar att kön för privata planeringsrepon är tom. Ny granskning och CI återstår på #1187.
 
 - Fristående granskning av e09d24f5: importprovet behövde den uppdaterade hashen för 327:s källgrind, och återställningen kunde tappa ett ofullständigt repokvitto. Båda rättade med PG16-prov. Självtestets resultatkolumn heter nu test enligt driftflödet. SQL- och återställningssummorna är uppdaterade i STATUS.json.
+
+- Deltagranskningen fångade att en blockerad reporeservation kunde stoppa återställningen på obestämd tid. Återställningen tar nu bort de aktiva funktionerna och behåller den privata kvittotabellen bara om en reservation saknar slutkvitto. Ominstallation återanvänder markören. PG16 gav 330:s importprov 5/5 före och efter installation, 383:s självtest 2/2 och grönt återställningsprov med och utan ofullständigt kvitto.
