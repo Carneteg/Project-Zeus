@@ -692,6 +692,41 @@
       "kalla": "Tobias i Claude Code-sessionen 2026-11-28 cirka 17:20 CET, ordagrant: \"drift-ja 02251183dfd18bf8a9ea4555f46747d4548da552643c5c3fec61060f16e5e692\". Svar på Claudes fråga om drift-ja efter fristående GODKÄNN på exakt ec60264f (PR #1155). Samma dag cirka 17:45 CET: \"du mergar DRIFT_JA för 373\". Avgränsat till SQL 373 med nedanstående SHA256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består. Driftordning: 373 före publicering av Växeln. 373 ersätter den strukna 368 (ersatta_godkannanden 368_2026_11_28_f4b3579d).",
       "sql_sha256": "02251183dfd18bf8a9ea4555f46747d4548da552643c5c3fec61060f16e5e692",
       "rollback_sha256": "8a5fb51a509f32195b24b031032a762d6bd474143739338a910769ab52dcd473"
+    },
+    "374": {
+      "datum": "2026-11-29",
+      "citat": "1157 du mergar, drift-ja 945366d83b6557a458d6b2a033f76e92f5e4748c357b22970efeac2323215626",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-29, ordagrant: \"1157 du mergar, drift-ja 945366d83b6557a458d6b2a033f76e92f5e4748c357b22970efeac2323215626\". Samma dag: \"Du mergar drifta ja för 374\" och \"374 du mergar\". Avgränsat till SQL 374 med nedanstående SHA256, efter fristående GODKÄNN på f5dbd566 och deltagranskning GODKÄNN på b9e64bf3 (PR #1157, squash 7cc2545c). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "945366d83b6557a458d6b2a033f76e92f5e4748c357b22970efeac2323215626",
+      "rollback_sha256": "f9dc77aa8a1e5c8050ea3560d8e33ff2d97af2cb7e689cecc922c9d8dcab9836"
+    },
+    "376": {
+      "datum": "2026-11-29",
+      "citat": "376 drift-ja 2c58227af361b77091f6fa58887cfb41bcd701166dbfc9b909c3d40e988cbc90",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-29, ordagrant: \"drift-ja 2c58227af361b77091f6fa58887cfb41bcd701166dbfc9b909c3d40e988cbc90\" och senare \"376 drift-ja 2c58227af361b77091f6fa58887cfb41bcd701166dbfc9b909c3d40e988cbc90\". Samma dag: \"du mergar DRIFT_JA för 376\". Avgränsat till SQL 376 med nedanstående SHA256, efter fristående GODKÄNN på 3fde9201 (PR #1167, squash 587a2dba). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "2c58227af361b77091f6fa58887cfb41bcd701166dbfc9b909c3d40e988cbc90",
+      "rollback_sha256": "d9d85a5aec4bea1167515ee6f041942e38bf12e3343af1dcb5a4a60bed449567"
+    },
+    "370": {
+      "datum": "2026-11-29",
+      "citat": "370 drift-ja ec5931869e0fa9c75e8a50b5f4ecc464a42e9bbf2061079500680c29d6edf13d",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-29, ordagrant: \"370 drift-ja ec5931869e0fa9c75e8a50b5f4ecc464a42e9bbf2061079500680c29d6edf13d\", \"370 du mergar\" och \"du mergar DRIFT_JA för 370 och 372\". Avgränsat till SQL 370 med nedanstående SHA256, efter fristående GODKÄNN på 1dffab97 (PR #1143, squash 910e48a9). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "ec5931869e0fa9c75e8a50b5f4ecc464a42e9bbf2061079500680c29d6edf13d",
+      "rollback_sha256": "d6943deebf5e30edb9e648b3071cea67c1fc97d3f872f906f4834fd627d8f447"
+    },
+    "375": {
+      "datum": "2026-11-29",
+      "citat": "375 drift-ja 6fd5c82c9ff98486b76ecbe47197497eefa9c80e933b73c2b95fd38387078f2b",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-29, ordagrant: \"375 drift-ja 6fd5c82c9ff98486b76ecbe47197497eefa9c80e933b73c2b95fd38387078f2b\", \"375 du mergar\" och \"du mergar DRIFT_JA för 375\". Avgränsat till SQL 375 med nedanstående SHA256, efter fristående GODKÄNN på 3f5253fe (PR #1169, squash e0ed2e01). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "6fd5c82c9ff98486b76ecbe47197497eefa9c80e933b73c2b95fd38387078f2b",
+      "rollback_sha256": "46e72968adce720f40671ca7a92bb7a04350b4a51ad633f102b9140fe3e813e8"
+    },
+    "377": {
+      "datum": "2026-11-29",
+      "citat": "377 drift-ja c6a7e1bcb3f99eba600d4b1152301a366649bb79c0c9591720251f7c66f87a42",
+      "kalla": "Tobias i Claude Code-sessionen 2026-11-29, ordagrant: \"377 drift-ja c6a7e1bcb3f99eba600d4b1152301a366649bb79c0c9591720251f7c66f87a42\", \"377 du mergar\" och \"du mergar DRIFT_JA för 377\". Avgränsat till SQL 377 med nedanstående SHA256, efter fristående GODKÄNN på 1a9523d7 (PR #1178, squash e4d38643). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "c6a7e1bcb3f99eba600d4b1152301a366649bb79c0c9591720251f7c66f87a42",
+      "rollback_sha256": "9014bbaf5a98467269413727e5055120e1c566d83870a573127e6c83df7ecdb9"
     }
   },
   "readback_environment_audit": {

@@ -2,6 +2,18 @@
 
 # Lessons ledger
 
+2026-11-28, K9 Beställ funktion (#1153, Cursor): ingen ägar-RPC finns för
+funktionsbeställning (`zeus_agarbeslut_skapa*` är service_role). Bygg klient +
+kontrakt (`zeus_funktion_bestall`, `zeus_funktion_bestallning`); skapa inte
+migration — dokumentera fälten i överlämningen så Claude landar datalagret.
+Text i vad/varför visas med `esc`, aldrig omskriven; saknat värde = "Inget just nu".
+Formulärutkast i JS-state (`fbUtkast`) så omritning av Beslutskön inte raderar
+inmatning; dölj öppna-knappen när formuläret syns; disable fält under sparning.
+Krok på `ritaBeslut`/`vyBeslut` får inte anta `insertAdjacentHTML` (klientprov i
+vm saknar det) och får bara måla när rutten är `beslut` och beslutsvyn faktiskt
+ritats (`[data-filter]`/`#beslutStatus`), annars kraschar `test-v3-beslut-larm`
+m.fl. i `kontrakt.yml`.
+
 2026-11-28, Kommandobryggan #1144 (Claude GODKÄNN EFTER RÄTTNING): UI-etiketter får
 bara säga det datan bär. `puls.senaste[0]` / händelseloggen = "Senaste händelse",
 inte "verifierat resultat". "När Zeus agerar igen" visar bara `lage` + `sedan`

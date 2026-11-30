@@ -36,6 +36,9 @@ except ImportError:  # i Actions installeras jsonschema; lokalt hoppas validerin
 # Ändrar du ett kontrakt måste du ändra raden här i samma commit. Det är
 # avsikten: ett kontrakt ändras aldrig utan att testerna ändras.
 CHECKSUMS = {
+    "rpc/zeus_funktion_bestall.args.schema.json": "0f8539577098a9ebb6f8a3472787200dd430a8835da413adcca329c5b744042c",
+    "rpc/zeus_funktion_bestall.response.schema.json": "18aa290c7ef640798bdf72c96d4909da1ad576b0d6807c0ed7313c073aea12ac",
+    "views/zeus_funktion_bestallning.row.schema.json": "51e2b18303f6a8ac4a1fc29e91fda6b2f47c86a4a74e7c678d5f57eaf788337a",
     "rpc/zeus_baslinje_kostnad_332.response.schema.json": "82586cd3a053f76078bb92f4735a8b9cac38e31cd4353603692062bfdc04dc34",
     "rpc/zeus_baslinje_kostnad_332.args.schema.json": "f65b7a534340002cdb7873f653252930924563b6a169ef29f54f65711ecf3634",
     "merge-identity.schema.json": "b05329a6a37dcb368fbc674deade2b6fa134ca1a5261ce87d8195d0fd83c8427",
@@ -117,7 +120,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "67d3bd37b3cd92b1e45967a765bbe513ee26d645baf00b71e7f684407d0ae3e4",
+    "installningar.json": "e88265933dca011300885dd3ee4cd3cc8f43fa22acc7b8010dbca8a87faf16c7",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -266,7 +269,7 @@ CHECKSUMS = {
     "rpc/zeus_modell_budget_satt.args.schema.json": "d3a8c08c4664d0478bd9e942e36b62cab618d10fd385f5e5b3403e325943fe71",
     "rpc/zeus_modell_budget_satt.response.schema.json": "9192c093c7eb1e4bb82e174c8b813bd7d265406d584b63faf0e8ded006774285",
     "views/zeus_modell_budget_status.row.schema.json": "0679c3141a2203a8c7613eb6b2494db54545d88c12796beca9b8a881d27ff5ad",
-    "sites-access.json": "4fd9272dff865c3c6f153c7f532bac22afcc3302597300ab684780d5b6847a82",
+    "sites-access.json": "f0e4851a513b30c8f5d837b62fd64f9b5b2aa7dd38a6a31df5ce229747530059",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "storage/zeus-projektfiler.json": "df3802be5792fe94066be8d6c6620912bed29bf483df65a9503be02fd0bd8140",
     "zeus-dialog/error.schema.json": "3f47102ec9b9c0444b8367e36939d8feed891ce46ca327bb546629b55beef2c2",
@@ -1730,7 +1733,7 @@ class Installningar(unittest.TestCase):
                 "migration 189", "migration 197", "migration 211", "migration 212", "migration 223", "migration 224",
                 "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 251",
                 "migration 252", "migration 240", "migration 261", "migration 262", "migration 286", "migration 306",
-                "migration 335", "migration 341", "migration 343", "migration 363", "migration 364",
+                "migration 335", "migration 341", "migration 343", "migration 363", "migration 364", "migration 377",
             ))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]

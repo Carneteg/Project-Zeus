@@ -2674,6 +2674,22 @@
       "anmarkning": "25 kr (0–100, 0 = av; Tobias 2026-11-26, före beslutet 15 kr): så mycket får Opus i klassen skriva kosta per arbetsyta och Stockholmsdygn, kritisk eller inte (planering, omplanering och utredningar går dit, Tobias 2026-11-25), räknat ur zeus_vaxel_log, plus det pågående utredningar låsta till Opus kan använda. När taket är nått skickar arbetaren inte kritisk, utredningarna väljer inte Opus och en toppreservation för Opus nekas (Växeln tar nästa modell). En utredning väljer Opus bara när hela utredning.tak_sek ryms, alltså först när taket är minst lika stort som utredning.tak_sek: med standardvärdena 25 kr och 20 kr kan utredningar få Opus, med 15 kr och 20 kr aldrig. En oläslig inställning ger 0. Inom det gemensamma månadstaket."
     },
     {
+      "id": "projektledare.kr_per_dygn",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projektledare.kr_per_dygn"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projektledare.kr_per_dygn"
+      },
+      "angra": true,
+      "status": "migration 377",
+      "sites": "att_bygga",
+      "anmarkning": "25 kr (0–100, 0 = av; Tobias 2026-11-28: \"25 kr per projekt och dygn\"): så mycket får projektledarens modellanrop kosta per projekt och Stockholmsdygn, på Zeus driftbudget. Ett projektledaruppdrag läggs bara när hela dess budget (uppdrag.standardbudget_sek) ryms i det som är kvar, och Växeln håller varje uppdrag inom sin budget. Taket gäller också den kostnad projektledaren anger för en åtgärd. En oläslig inställning ger 0."
+    },
+    {
       "id": "halsa.fel_antal",
       "omrade": "granskning",
       "kalla": {

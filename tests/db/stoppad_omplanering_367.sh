@@ -641,6 +641,9 @@ echo '367 OK: återställningen stoppar vid okänd källa, ger exakt före-läge
 shift || true
 for extra in "$@"; do
   nr=$(basename "$extra" | cut -c1-3)
+  if [ "$nr" = 370 ]; then
+    schema "$DB" >"$TMP/fore370.sql"
+  fi
   if [ "$nr" = 372 ]; then
     schema "$DB" >"$TMP/fore372.sql"
   fi
@@ -649,6 +652,28 @@ for extra in "$@"; do
   test -n "$fn" || fel "$nr saknar självtest efter installation"
   r=$($Q -At -F'|' -d "$DB" -c "select count(*) filter (where ok), count(*) from $fn")
   test "${r%%|*}" = "${r#*|}" || fel "$nr självtest: $r"
+  if [ "$nr" = 370 ]; then
+    PROV370="${DB}_prov370"
+    kopia "$DB" "$PROV370"
+    fixtur_lage "$PROV370" >/dev/null
+    $Q -d "$PROV370" -f "$DIR/omplanering_370.sql" >/dev/null
+    R370="$REPO/supabase/rollback/370_omplanering_utan_syskonlas.sql"
+    $Q -d "$PROV370" -c "do \$\$ begin execute replace(pg_get_functiondef('public.zeus_stoppvakt()'::regprocedure), 'return v_n;', 'return v_n; /* prov 370 */'); end \$\$;" >/dev/null
+    if $Q -1 -d "$PROV370" -f "$R370" >"$TMP/rollback370-fel" 2>&1; then
+      fel '370:s återställning accepterade okänd källa'
+    fi
+    grep -q '370 rollback: okänd källa' "$TMP/rollback370-fel" || fel 'fel orsak vid stopp i 370:s återställning'
+    slang "$PROV370"
+    kopia "$DB" "$PROV370"
+    inst "$PROV370" "$R370" '370 gick inte att återställa'
+    schema "$PROV370" >"$TMP/ater370.sql"
+    cmp -s "$TMP/fore370.sql" "$TMP/ater370.sql" || fel '370:s återställning ändrade det tidigare schemat'
+    inst "$PROV370" "$R370" '370:s andra återställning misslyckades'
+    schema "$PROV370" >"$TMP/ater370-igen.sql"
+    cmp -s "$TMP/ater370.sql" "$TMP/ater370-igen.sql" || fel '370:s andra återställning ändrade schemat'
+    inst "$PROV370" "$A367" '367 gick inte att återställa efter 370'
+    slang "$PROV370"
+  fi
   if [ "$nr" = 372 ]; then
     PROV372="${DB}_prov372"
     kopia "$DB" "$PROV372"

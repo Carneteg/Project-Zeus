@@ -79,7 +79,7 @@ function fkInstallningar(d){
   +'<p class="dampad">Nycklar, modeller och kostnadsgränser finns hos varje leverantör. Anslutning ger inget merge- eller driftmandat.</p></section>'
   +temaKort()
   +'<details class="fk-avancerat" id="fkAvancerat"><summary><strong>Avancerat</strong><span>'+INST_REGISTER.length+' inställningar och ändringslogg</span><span aria-hidden="true">⌄</span></summary>'
-  +'<div class="fk-sokfalt"><label for="fkInstSok">Sök inställningar</label><input type="search" id="fkInstSok" value="'+esc(fkInstSokOrd)+'" placeholder="Sök namn, område eller beskrivning…"><p class="dampad" id="fkInstAntal" role="status"></p></div>'
+  +'<div class="fk-sokfalt"><label for="fkInstSok">Sök inställningar</label><input type="search" id="fkInstSok" value="'+esc(fkInstSokOrd)+'" placeholder="Sök namn, område eller beskrivning…"><p class="dampad" id="fkInstAntal" role="status"></p><div id="fkBestTraffar"></div></div>'
   +ritaInstRegister(d)+'</details><p class="fk-fotnot">Alla ändringar bekräftas innan de sparas. <button type="button" class="fk-lankknapp" data-fk-logg>Öppna ändringsloggen →</button></p></div>';
 }
 const FK_VAXEL_STATUS=['reserverad','klar','fel','osaker'],FK_VAXEL_MAX=5000;
@@ -96,12 +96,15 @@ async function fkLasPengar(){
  }catch(e){ut.vaxelFel=e?.message||'Modelltrafiken kunde inte läsas';}
  return ut;
 }
+// K9 (#1153): sökningen hittar också funktionsbeställningarna (64, fbSokTraffar) med länk till Beslut.
 function fkInstFiltrera(varde){
  fkInstSokOrd=String(varde||'');const sok=fkInstSokOrd.trim().toLocaleLowerCase('sv'),vy=$('vy');let antal=0;
  if(!vy)return;
  for(const rad of vy.querySelectorAll?.('[data-inst]')||[]){rad.hidden=!String(rad.textContent).toLocaleLowerCase('sv').includes(sok);if(!rad.hidden)antal++;}
  for(const grupp of vy.querySelectorAll?.('.inst-omrade')||[])grupp.hidden=![...grupp.querySelectorAll('[data-inst]')].some(r=>!r.hidden);
- const text=$('fkInstAntal');if(text)text.textContent=antal+' inställningar matchar';
+ const fb=typeof fbSokTraffar==='function'&&sok?fbSokTraffar(sok).length:0;
+ const text=$('fkInstAntal');if(text)text.textContent=antal+' inställningar'+(fb?' och '+fb+(fb===1?' funktionsbeställning':' funktionsbeställningar'):'')+' matchar';
+ const traffar=$('fkBestTraffar');if(traffar&&typeof fbInstTraffHtml==='function')traffar.innerHTML=fbInstTraffHtml(fkInstSokOrd);
 }
 document.addEventListener('input',e=>{if(e.target?.id==='fkInstSok')fkInstFiltrera(e.target.value);});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='hemBestallTitel'&&aktuellRutt?.id==='cockpit'){

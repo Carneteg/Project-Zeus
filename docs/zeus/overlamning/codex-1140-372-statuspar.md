@@ -8,3 +8,5 @@
 - Beroende: installeras efter 370 och 371.
 
 - Senaste main intagen. Provkedjan behåller 373 och kör 372 med driftlik bas efter 367.
+
+- 30 november: `main` intagen med båda provvägarna för 370 och 372. PostgreSQL 16 med 370 och 371 gav självtest 2/2 samt grönt beteende- och återställningsprov för 372. SQL-filen är oförändrad. Fristående granskning och GitHub CI återstår.
