@@ -6,3 +6,5 @@
 - PostgreSQL 16 med driftlik bas godkände fyra beteendefall, självtest 2/2, återställning och återinstallation.
 - Nästa steg är granskning, obligatorisk CI och hashbundet drift-ja. X2 (370) går före.
 - Senast noterad andel byggordrar godkända på första försöket är 9 av 36 den 29 november. [Avläsning](claude-c7-20261129.md)
+
+- Fristående granskning av `837bf24b` blockerar merge. 229 beställer det egna repot efter första plangodkännandet och 250/330 kräver ett läsbart repo före godkännandet. Ett äldre aktivt förslag utan sparad commit ligger också kvar som `forslag` och spärrar timplaneringen. Nästa version behöver täcka båda flödena med verkliga driftlika prov.
