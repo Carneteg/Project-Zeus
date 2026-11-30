@@ -193,8 +193,8 @@ class Migration375(unittest.TestCase):
 
     def test_status_och_reservation(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("375", status["ej_i_drift"])
-        self.assertNotIn("375", status["i_drift"])
+        # Före drift står 375 i ej_i_drift, efter drift i i_drift (kvittot flyttar raden).
+        self.assertIn("375", status["ej_i_drift"] + status["i_drift"])
         text = status["driftordning"]["375"]
         for ord_ in ("Kräver 081, 085, 185 och 343 (i drift)", "tests/db/rollogg_375.sh", "supabase/rollback/375_rollhandelse.sql",
                      "zeus_selftest_rollhandelse_375 7/7", "Kontroll-SELECT före drift-ja", "Advisors väntas bli 26/0/163/1 från 26/0/163/1",
