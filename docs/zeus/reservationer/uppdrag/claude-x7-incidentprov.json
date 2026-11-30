@@ -1,0 +1,14 @@
+{
+  "id": "claude-x7-incidentprov",
+  "vad": "X7 i BYGGPLAN.json: tre incidenter som nattliga prov i rökprovets sandlåda (343). Slutprovet 907 i selftest.sh (tests/db/incidentprov_907.sh) kräver per fall rätt status, en tillåten åtgärd ur facit för skuggläget och att arbetet återupptas när hindret är borta: plan godkänd utan läst repo (27/11 07:03), giltigt modellsvar avvisat av formkontrollen (27/11) och grön PR utan behörig granskare (27/11 23:32 och rökprovet 28/11). Fall 1 står som väntar på X6 (#1187), aldrig grönt, tills X6 är klar. Ingen migration.",
+  "kedjesteg": "X7",
+  "byggare": "claude",
+  "granskare": "codex",
+  "reserv": "codex",
+  "status": "oppen",
+  "skrivomrade": "tests/db/incidentprov_907.sh, tests/db/incidentprov_907_*.sql, tests/db/x7_lage.py, tests/db/selftest.sh (slutprov 907), tests/test_incidentprov_x7.py, tests/x7/formkontroll_x7_test.ts, docs/zeus/reservationer/uppdrag/claude-x7-incidentprov.json",
+  "klart": "Proven körs varje natt och är gröna tre nätter i rad (BYGGPLAN.json); fall 1 kan bli grönt först när X6 är i drift.",
+  "lage": "Claude bygger som reserv på uppdrag. Inget i .github ändrat; nattens deno-rad för tests/x7 och BYGGPLAN-raden (Codex) föreslås i rapporten.",
+  "gren": "claude/x7-incidentprov",
+  "pr": null
+}
