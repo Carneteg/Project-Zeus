@@ -1,0 +1,16 @@
+{
+  "id": "codex-projekt-releaseobserver",
+  "vad": "Läs vilken release en registrerad produktionsadress för ett projekt visar före och efter ett produktprov.",
+  "kedjesteg": "C7/C8, underlag för helhetsverifiering efter #1214",
+  "byggare": "codex",
+  "granskare": "fristående granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "cloud/production_release.py, cloud/test_production_release.py, scripts/projekt_releaseobservation.py, tillhörande CLI-prov och docs/zeus/overlamning/codex-projekt-releaseobserver.md",
+  "klart": "Samma produktionsalias pekar vid båda läsningarna på samma redo release från rätt repo, projekt och commit, eller ger ett synligt fel. Inga skrivanrop till externt system.",
+  "beroenden": "Befintlig läsbehörighet för den registrerade Vercel-gruppen och projektet vid autentiserad läsning.",
+  "kraver_tobias": "En eventuell ny behörighet eller ändring av projektets formella slutgrind avgörs separat.",
+  "lage": "Läsverktyg utan SQL eller driftaktivering.",
+  "gren": "codex/projekt-releaseobserver",
+  "pr": null
+}
