@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Körs även mot den riktiga 390-kedjan i dess särskilda testkopia.
+-- Körs fristående och mot 907:s driftlika migrationskedja med 375 och 390.
 \ir agarvy_396_realtime_stub.sql
 \ir ../../supabase/migrations/396_agarvy_realtid.sql
 \ir ../../supabase/migrations/396_agarvy_realtid.sql

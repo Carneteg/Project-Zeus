@@ -429,7 +429,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "389_projektstyrning_rapportgrindar.sql" ]; then continue; fi
   # 390 ändrar 377:s måltext. Slutprov 390 installerar den i en egen kopia så att 377:s återställningsprov möter 377.
   case "$(basename "$f")" in
-    390_projektledare_verkstall.sql|396_agarvy_realtid.sql) continue ;; # Båda provas i 390:s kastbara kopia.
+    390_projektledare_verkstall.sql|396_agarvy_realtid.sql) continue ;; # 390 provas i egen kopia, 396 i 907:s driftlika bas.
   esac
   if [ "$(basename "$f")" = "382_planverifiering.sql" ]; then
     $Q -d "$DB" -c 'begin' -f "$f" -f "$DIR/planverifiering_382.sql" -c 'rollback'
