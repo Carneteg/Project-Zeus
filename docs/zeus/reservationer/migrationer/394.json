@@ -1,0 +1,8 @@
+{
+  "nummer": 394,
+  "agare": "claude",
+  "gren": "claude/agarkort-grans",
+  "pr": null,
+  "syfte": "Gränsen för ägarkortet, del 2 (Tobias 2026-12-01 \"Bygg hela lösningen nu\"): en kritisk PR utan ägarkort blir redo för Claudes merge efter fristående GODKÄNN på exakt head och grön CI (zeus_cockpit_rapportera_272), och mergevakten (zeus_merge_vakt) loggar en sådan merge som självändring i stället för incident. 316:s och 320:s självtester godtar 394:s källor. 390-393 är reserverade av #1214, #1220, #1222 och #1229. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh och docs/zeus/CI.md.",
+  "status": "reserverad"
+}

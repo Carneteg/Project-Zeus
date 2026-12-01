@@ -38,11 +38,16 @@ def review(head=HEAD):
 class Evidence(unittest.TestCase):
     def gateway(self, changes=None):
         values = {'pr': pr(), 'files': [{'filename': 'sites-admin/v3/src/styles.css', 'status': 'modified'}],
-                  'reviews': [review()], 'comments': []}
+                  'reviews': [review()], 'comments': [], 'issue_comments': [],
+                  'commit': {'sha': HEAD, 'commit': {'committer': {'date': '2026-11-08T17:00:00Z'}}}}
         values.update(changes or {})
         def get(url, token):
             if '/check-runs' in url:
                 return {'check_runs': checks('c' * 40)}
+            if '/issues/' in url and '/comments?' in url:
+                return values['issue_comments'] if 'page=1' in url else []
+            if '/commits/' in url:
+                return copy.deepcopy(values['commit'])
             for key in ('files', 'reviews', 'comments'):
                 if '/' + key + '?' in url:
                     return values[key]
@@ -544,6 +549,69 @@ class AgarkortGrans(unittest.TestCase):
         self.assertEqual(c.hamta_fil('t', get, HEAD)('supabase/migrations/999_prov.sql'), VANLIG_SQL)
         self.assertEqual(anrop, [c.ROOT + '/contents/supabase/migrations/999_prov.sql?ref=' + HEAD])
         self.assertIsNone(c.hamta_fil('t', get, HEAD)('supabase/migrations/998_annan.sql'))
+
+
+
+def kommentar(body, tid='2026-11-08T17:30:00Z', assoc='OWNER', id_=7):
+    return {'body': body, 'created_at': tid, 'author_association': assoc,
+            'html_url': c.WEB + '/pull/666#issuecomment-%d' % id_}
+
+
+GODKANN = '**GODKÄNN på exakt `%s`** (fristående granskning)' % HEAD
+
+
+class GodkannUtanKort391(unittest.TestCase):
+    """391 (Tobias 2026-12-01, "Bygg hela lösningen nu"): kritisk PR utan ägarkort blir redo efter fristående
+    GODKÄNN på exakt head och grön CI."""
+    gateway = Evidence.gateway
+    result = Evidence.result
+    KRITISK = [fil('Makefile')]
+
+    def test_godkann_pa_exakt_head_gor_kritisk_utan_kort_redo(self):
+        item = self.result({'files': self.KRITISK, 'issue_comments': [kommentar(GODKANN)]})
+        self.assertTrue(item['kallor_ok'])
+        self.assertFalse(item['agare_kravs'])
+        self.assertEqual(item['kvalitet']['riskklass'], 'kritisk')
+        self.assertEqual(item['godkann'], {'head_sha': HEAD, 'url': c.WEB + '/pull/666#issuecomment-7'})
+        self.assertTrue(item['redo'])
+        self.assertEqual(c.apply_to_row({}, item)['vantar_pa'], 'Redo för Claudes merge')
+
+    def test_utan_giltigt_godkann_ingen_redo(self):
+        andra = 'b' * 40
+        for kom in ([], [kommentar(GODKANN.replace(HEAD, andra))],                      # fel head
+                    [kommentar(GODKANN, tid='2026-11-08T16:00:00Z')],                      # före headens commit
+                    [kommentar(GODKANN, assoc='NONE')],                                    # utan skrivrätt
+                    [kommentar('**GODKÄNN EFTER RÄTTNING på exakt `%s`**' % HEAD)],
+                    [kommentar('Se nedan. ' + GODKANN)],                                  # inte först
+                    [kommentar(GODKANN), kommentar('**UNDERKÄNN** på `%s`' % HEAD, '2026-11-08T17:40:00Z', id_=8)],
+                    [kommentar('UNDERKÄNN', '2026-11-08T17:20:00Z', id_=6), kommentar(GODKANN)],
+                    [{**kommentar(GODKANN), 'html_url': 'https://example.com/x'}],
+                    [{**kommentar(GODKANN), 'created_at': 'igår'}]):
+            item = self.result({'files': self.KRITISK, 'issue_comments': kom})
+            self.assertTrue(item['kallor_ok'], kom)
+            self.assertIsNone(item['godkann'], kom)
+            self.assertFalse(item['redo'], kom)
+
+    def test_rod_ci_fynd_eller_agarkort_ger_ingen_redo(self):
+        item = c.evidence(pr(), checks()[:-2], '', self.gateway({'files': self.KRITISK,
+                                                                  'issue_comments': [kommentar(GODKANN)]}), NOW)
+        self.assertNotEqual(item['ci'], 'gron')
+        self.assertFalse(item['redo'])
+        hog = [{'pull_request_review_id': 10, 'body': '[P1] security flaw'}]
+        item = self.result({'files': self.KRITISK, 'comments': hog, 'issue_comments': [kommentar(GODKANN)]})
+        self.assertFalse(item['redo'])
+        # med ägarkort läses ingen GODKÄNN; vägen är ägarens ja (316)
+        item = self.result({'files': [fil('AGENTS.md')], 'issue_comments': [kommentar(GODKANN)]})
+        self.assertTrue(item['agare_kravs'])
+        self.assertIsNone(item['godkann'])
+        self.assertFalse(c.godkann_utan_kort_ok({**item, 'godkann': {'head_sha': HEAD}}))
+
+    def test_lasfel_ar_fail_closed(self):
+        for andring in ({'commit': {'sha': 'b' * 40, 'commit': {'committer': {'date': '2026-11-08T17:00:00Z'}}}},
+                        {'commit': {'sha': HEAD, 'commit': {}}}, {'issue_comments': None}):
+            item = self.result({'files': self.KRITISK, 'issue_comments': [kommentar(GODKANN)], **andring})
+            self.assertFalse(item['kallor_ok'], andring)
+            self.assertFalse(item['redo'], andring)
 
 
 if __name__ == '__main__':unittest.main()

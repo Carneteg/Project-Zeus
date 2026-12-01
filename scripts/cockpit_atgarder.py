@@ -378,6 +378,53 @@ def agarfraga_utan_kvalitet_ok(item, kvalitet_giltig):
     return item.get('agare_kravs') is True and isinstance(q, dict) and q.get('blockerande_fynd') is False
 
 
+# 391 (Tobias 2026-12-01, "Bygg hela lösningen nu"): en kritisk PR utan ägarkort blir redo för Claudes merge efter
+# fristående GODKÄNN på exakt head och grön CI. GODKÄNN läses bara ur PR:ens issue-kommentarer i exakt formen nedan
+# (först i kommentaren), för aktuell head, skriven efter headens commit-tid av ett konto med skrivrätt i repot.
+# "GODKÄNN EFTER RÄTTNING" har inte formen och räknas aldrig; ett UNDERKÄNN efter headens commit-tid upphäver.
+GODKANN_RAD = re.compile(r"\A\s*\*\*GODKÄNN på exakt `([0-9a-f]{40})`\*\*")
+BETRODDA = {"OWNER", "MEMBER", "COLLABORATOR"}
+
+
+def _tid(text):
+    try:
+        t = dt.datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else None
+
+
+def godkann_pa_head(kommentarer, head, head_tid):
+    """{head_sha, url} för det senaste giltiga GODKÄNN på exakt head, eller None (också vid UNDERKÄNN)."""
+    bas = _tid(head_tid)
+    if bas is None or not SHA.fullmatch(head or ""):
+        return None
+    giltiga = []
+    for k in kommentarer:
+        tid, text = _tid(k.get("created_at")), k.get("body") or ""
+        if tid is None or tid <= bas:
+            continue
+        if "UNDERKÄNN" in text.upper():
+            return None
+        m = GODKANN_RAD.match(text)
+        url = k.get("html_url")
+        if (m and m.group(1) == head and k.get("author_association") in BETRODDA and isinstance(url, str)
+                and re.fullmatch(re.escape(WEB) + r"/pull/[0-9]+#issuecomment-[0-9]+", url)):
+            giltiga.append((tid, url))
+    if not giltiga:
+        return None
+    return {"head_sha": head, "url": max(giltiga)[1]}
+
+
+def godkann_utan_kort_ok(item):
+    """391: kritisk PR utan ägarkort med fristående GODKÄNN på exakt head, grön CI och inga blockerande fynd."""
+    q = item.get("kvalitet")
+    g = item.get("godkann")
+    return (item.get("agare_kravs") is False and isinstance(q, dict) and q.get("riskklass") == "kritisk"
+            and q.get("blockerande_fynd") is False and item.get("ci") == "gron" and item.get("granskning") != "fynd"
+            and isinstance(g, dict) and g.get("head_sha") == item.get("head_sha") is not None)
+
+
 def evidence(pr, runs, token, get, now):
     """Bounded, current-head evidence. Any failed read stays explicitly unknown."""
     nr = int(pr["number"])
@@ -413,6 +460,14 @@ def evidence(pr, runs, token, get, now):
         out['kvalitet'] = kvalitet.fran_ci(files, runs, out['head_sha'], protected=c_traffar(files),
                                          ci_gron=out['ci'] == 'gron',
                                          blockerande_fynd=out['granskning'] == 'fynd')
+        out["godkann"] = None
+        if out["agare_kravs"] is False and out["kvalitet"]["riskklass"] == "kritisk":
+            commit = get(f"{ROOT}/commits/{out['head_sha']}", token)
+            head_tid = ((commit.get("commit") or {}).get("committer") or {}).get("date") if isinstance(commit, dict) else None
+            if not isinstance(commit, dict) or commit.get("sha") != out["head_sha"] or _tid(head_tid) is None:
+                raise ValueError("Headens commit-tid kunde inte läsas")
+            out["godkann"] = godkann_pa_head(pages(f"{ROOT}/issues/{nr}/comments", token, get), out["head_sha"],
+                                             head_tid)
         out["pr_lage"] = "mergad" if detail.get("merged") else "stangd" if detail.get("state") == "closed" else "oppen"
         if out["pr_lage"] == "mergad":
             merge = detail.get("merge_commit_sha")
@@ -425,7 +480,8 @@ def evidence(pr, runs, token, get, now):
                            and detail.get("base", {}).get("ref") == "main"
                            and detail.get("mergeable_state") == "clean"
                            and out["ci"] == "gron" and out["granskning"] != "fynd"
-                           and agarfraga_utan_kvalitet_ok(out, kvalitet.giltig(out['kvalitet'], out['head_sha'])))
+                           and (agarfraga_utan_kvalitet_ok(out, kvalitet.giltig(out['kvalitet'], out['head_sha']))
+                                or godkann_utan_kort_ok(out)))
         # A second read fences the complete evidence set. No stale-head question.
         final = get(f"{ROOT}/pulls/{nr}", token)
         if (final.get("head", {}).get("sha") != out["head_sha"]
@@ -456,6 +512,9 @@ def apply_to_row(row, item):
     elif item.get("granskning") == "fynd":
         row.update(lage="vantar", ansvarig="codex", vantar_pa="Blockerande granskningsfynd",
                    nasta="Zeus rättar fynd och verifierar den ändrade kodversionen.")
+    elif godkann_utan_kort_ok(item) and item.get("redo"):
+        row.update(lage="vantar", ansvarig="claude", vantar_pa="Redo för Claudes merge",
+                   nasta="Fristående GODKÄNN på exakt head och grön CI; ingen ägarfråga (gränsen 2026-12-01, 391).")
     elif not agarfraga_utan_kvalitet_ok(item, kvalitet.giltig(item.get('kvalitet'), item.get('head_sha'))):
         row.update(lage='vantar', ansvarig='codex', vantar_pa='Riskbaserad verifiering återstår',
                    nasta='Zeus slutför kvalitetsproven för riskklassen. AI-granskning är frivillig.')
