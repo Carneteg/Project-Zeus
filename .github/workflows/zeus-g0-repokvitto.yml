@@ -43,6 +43,11 @@ jobs:
           ref: 3264da733183115a9fbdf0610e98e5c055ba5d60
           path: .zeus-ci/x6-383
           persist-credentials: false
+      - name: Markera saknat X6-beroende
+        if: github.head_ref != 'codex/g0-projektets-repokvitto' && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
+        run: |
+          echo 'G0-repokvittot kan inte prövas: kandidatgrenen saknar X6:s migration 383.' >&2
+          exit 1
       - name: Prova kandidatens privata repokö och lokal Git
         if: hashFiles('supabase/migrations/383_planens_repokvitto.sql') != ''
         run: bash scripts/g0_repokvitto.sh
