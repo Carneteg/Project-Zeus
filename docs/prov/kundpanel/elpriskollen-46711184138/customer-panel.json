@@ -1,0 +1,167 @@
+{
+  "product": "elpriskollen",
+  "source_kind": "public_alias_http",
+  "release_or_content_identity": "sha256:12ec3739b0cf222093c87561bcc4128afb2e6a0825195fdefaf47e6747e00a2c",
+  "capture_manifest_sha256": "3e79d8de84bebecb89a4d579821b53c48b3e7917cc1c8eeb6d0e87bd523f3b7a",
+  "source_status": "available",
+  "source_http_status": 200,
+  "source_reason": null,
+  "price_input": "local_1218_fixture",
+  "execution": "scripted_synthetic_profiles",
+  "product_release_verified": false,
+  "real_customers": null,
+  "business_effect": null,
+  "external_model_calls": 0,
+  "journey": {
+    "upptackt": "Vilande tills en godkänd ingång eller trafikkälla har valts.",
+    "forsta_besok": "Aktiv vid första prisuppgiften i en ny anonym profil.",
+    "utvardering": "Aktiv när besökaren jämför pris och sammanhängande tidsfönster.",
+    "registrering": "Vilande tills godkänd produkt har testkonto och registreringsflöde.",
+    "onboarding": "Aktiv vid första områdesvalet i ett nytt hushåll.",
+    "kop": "Vilande tills mandat, checkout och testbetalning finns.",
+    "anvandning": "Aktiv när ett hushåll läser dagens eller morgondagens pris.",
+    "aterkomst": "Aktiv när en ny sida öppnas med föregående områdesval i samma profil.",
+    "support": "Aktiv för produktens lokala besked om utebliven data.",
+    "avslut": "Vilande tills ett faktiskt konto eller avtal har ett tillåtet testavslut."
+  },
+  "observations": [
+    {
+      "profile_id": "forsta_timavtalet",
+      "task_id": "pris_eget_omrade",
+      "criteria": [
+        "K1",
+        "K5"
+      ],
+      "result": "observed",
+      "observed_response": "SE2, klockan 18: 19.0 i timlistan. Enhet synlig: True. Bredd 360 px.",
+      "repeat_result": "observed",
+      "same_observation": true,
+      "artifact": "first/forsta_timavtalet-area.png",
+      "repeat_artifact": "repeat/report.json"
+    },
+    {
+      "profile_id": "skiftarbetaren",
+      "task_id": "planera_tre_timmar",
+      "criteria": [
+        "K2"
+      ],
+      "result": "observed",
+      "observed_response": "I dagens synliga sammanfattning anges intervallet 17.00–20.00.",
+      "repeat_result": "observed",
+      "same_observation": true,
+      "artifact": "first/skiftarbetaren-area.png",
+      "repeat_artifact": "repeat/report.json",
+      "criterion_scope": "K2:s billigaste sammanhängande tretimmarsfönster.",
+      "window_evidence": {
+        "first": {
+          "method": "visible_day_summary",
+          "hours": [
+            17,
+            18,
+            19
+          ],
+          "row_marking_visible": null
+        },
+        "repeat": {
+          "method": "visible_day_summary",
+          "hours": [
+            17,
+            18,
+            19
+          ],
+          "row_marking_visible": null
+        }
+      }
+    },
+    {
+      "profile_id": "regelbunden_prislasare",
+      "task_id": "aterkomst",
+      "criteria": [
+        "K1"
+      ],
+      "result": "observed",
+      "observed_response": "Återbesöket visade SE2 och 24 läsbara timmar.",
+      "repeat_result": "observed",
+      "same_observation": true,
+      "artifact": "first/regelbunden_prislasare-reload.png",
+      "repeat_artifact": "repeat/report.json"
+    },
+    {
+      "profile_id": "regelbunden_prislasare",
+      "task_id": "planera_tre_timmar",
+      "criteria": [
+        "K2"
+      ],
+      "result": "observed",
+      "observed_response": "I dagens synliga sammanfattning anges intervallet 17.00–20.00.",
+      "repeat_result": "observed",
+      "same_observation": true,
+      "artifact": "first/regelbunden_prislasare-reload.png",
+      "repeat_artifact": "repeat/report.json",
+      "criterion_scope": "K2:s billigaste sammanhängande tretimmarsfönster.",
+      "window_evidence": {
+        "first": {
+          "method": "visible_day_summary",
+          "hours": [
+            17,
+            18,
+            19
+          ],
+          "row_marking_visible": null
+        },
+        "repeat": {
+          "method": "visible_day_summary",
+          "hours": [
+            17,
+            18,
+            19
+          ],
+          "row_marking_visible": null
+        }
+      }
+    },
+    {
+      "profile_id": "morgondagsplaneraren",
+      "task_id": "saknat_morgondagspris",
+      "criteria": [
+        "K1",
+        "K3"
+      ],
+      "result": "observed",
+      "observed_response": "Morgondagens priser kommer vanligtvis efter klockan 13.",
+      "repeat_result": "observed",
+      "same_observation": true,
+      "artifact": "first/morgondagsplaneraren-area.png",
+      "repeat_artifact": "repeat/report.json"
+    },
+    {
+      "profile_id": "flyttat_mellan_elomraden",
+      "task_id": "pris_eget_omrade",
+      "criteria": [
+        "K1",
+        "K5"
+      ],
+      "result": "observed",
+      "observed_response": "SE2, klockan 18: 19.0 i timlistan. Enhet synlig: True. Bredd 1280 px.",
+      "repeat_result": "observed",
+      "same_observation": true,
+      "artifact": "first/flyttat_mellan_elomraden-reload.png",
+      "repeat_artifact": "repeat/report.json"
+    },
+    {
+      "profile_id": "flyttat_mellan_elomraden",
+      "task_id": "aterkomst",
+      "criteria": [
+        "K1"
+      ],
+      "result": "observed",
+      "observed_response": "Återbesöket visade SE2 och 24 läsbara timmar.",
+      "repeat_result": "observed",
+      "same_observation": true,
+      "artifact": "first/flyttat_mellan_elomraden-reload.png",
+      "repeat_artifact": "repeat/report.json"
+    }
+  ],
+  "triage_candidates": {},
+  "previous_report": null
+}
