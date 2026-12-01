@@ -226,7 +226,14 @@ def prove_cases(db, fixture, github, plan, order, job, directory):
                 assert site_order["id"] != order["id"] and site_plan["repo_last_sha"] == repo.head()
                 assert case.json("select to_jsonb(zeus_moln_nasta_bygge());") == site_order["id"]
                 site_job = case.json("select to_jsonb(zeus_moln_begar_bygge_intern());")
-                assert site_job and site_job != job
+                if not site_job or site_job == job:
+                    pending = case.json("""
+select jsonb_build_object('bygghinder',zeus_moln_bygghinder(),'aktiva',coalesce((
+  select jsonb_agg(jsonb_build_object('korning',k.id,'order',k.byggorder_id,'status',k.status,
+    'uppdrag',t.id,'uppdragsstatus',t.status,'uppdragsrubrik',left(t.goal,160)))
+  from zeus_moln_korningar k join agent_tasks t on t.id=k.task_id where k.status in ('begard','startad')), '[]'));
+""")
+                    raise AssertionError(f"Vattenordern saknade en ny molnkörning: {pending}")
                 site = full_run(case, fixture, repo, site_plan, site_order, site_job, False, product=True)
                 observed = water_facts(repo.directory, repo.head(), site["payload"]["slug"])
                 assert observed == site["adapter"].facts
