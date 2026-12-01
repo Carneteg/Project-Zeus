@@ -1,0 +1,35 @@
+# Projektslutets verifieringsarbetare
+
+Arbetaren kopplar ett befintligt verifieringsärende från projektledaren i 390 till Elpriskollens fem produktprov i #1218. Databasen återläser den aktiva piloten, senaste beslutade plan, formella krav eller äldre mandat enligt 118, projektets repo och kvitton från 376. Vid avvikelse binds inget nytt prov till ärendet.
+
+## Kö och förutsättningar
+
+Kör kommandot på verifieringsvärden för ett projekt där ordinarie projektledare redan öppnat ett verifieringsärende. Använd befintlig tjänstkonfiguration för Supabase, lästoken för Vercel och en ren checkout av registrerat projektrepo på kvittokedjans slutliga SHA. Värden behöver produktprovets Node-, Docker- och Chromium-miljö inklusive fungerande processandbox. Team-ID kommer från registrerad Vercel-miljö. Observeraren kontrollerar att det faktiska teamet, projekt-ID, repo-ID, produktionsalias och revision stämmer. Arbetaren startar ingen pilot eller schemaläggning.
+
+```sh
+python3 scripts/projektslut_verifierare.py \
+  --projekt 34892b56-244f-4bb0-b2f0-b39827af8644 \
+  --checkout /srv/zeus/checkouts/elpriskollen \
+  --team-id "$VERCEL_TEAM_ID"
+```
+
+Varje anrop tar högst ett ärende. Databasen lämnar en lease på tio minuter, knuten till exakt ärendesignatur och fryst underlag. Under pågående prov ber arbetaren om en förlängning var 45:e sekund. När processen avslutas kan en annan värd fortsätta efter utgången lease. En förlorad lease avbryter den lokala processgruppen. Om svaret på sista sparandet försvinner kan samma rapport och lease skickas igen utan dubbla omtag. Gammal lease, ändrade krav, annan release och paus kan aldrig skapa ett nytt godkänt resultat.
+
+## Vad ett utfall betyder
+
+En lyckad före- och efteravläsning omger själva provet och binder alias, deployment-ID, team/projekt och repo till samma SHA. Den tokenfria fasen kör den existerande prövningen. Ett tillhörande rapportutfall återför fem ordnade kriterier med status och observation. SQL kontrollerar återigen underlagets identitet, tidsfönster, publiceringsrevision och utfallsregler vid sparandet. Tillfälligt tekniskt hinder ger ett skäl och en ny tid, med fem minuter per försök och högst en timmes väntetid.
+
+Verifierat produktfel och uteblivet mottagarkvitto ger ett separat tekniskt ärende hos Codex i den befintliga ärendekön. Upprepade lika tekniska hinder får också en sådan ägare. Ett specialistärende länkar tillbaka till föräldern och innehåller den förväntade releasen, konkreta kriterier och nästa åtgärd. Produktfel behöver en korrigerad release. Ett mottagarkvitto behöver en faktiskt mottagen rad på det kanoniska aliaset enligt instruktionen i produktprovet. Att fullfölja den uppgiften är specialistens separata steg. Den avlyssnade beaconen, de isolerade testdata och en stängd uppgift uppfyller aldrig själva K4. Det godkända slutbeviset måste fortfarande passera den registrerade 143- och 390-vägen.
+
+## Isolerat prov och återställning
+
+Ordinarie `Kontrakt` kör `tests/db/projektslut_verifierare_392.sh` i PostgreSQL 16, del `slut-3`. Provet tar en kopia av en kastbar `zeus_selftest*`-databas. Det kör riktiga 390 och 392, använder två separata tjänstesessioner, tappar ett transportsvar efter commit och kontrollerar kvarvarande arbete efter rollback. Release- och produkttrafik är fixturer. Om grenen ännu saknar 390 läser endast denna provdel två innehållskontrollerade filer från #1214, commit `30748357a228c9cf517af6748d5fade532506e04`. Finns filerna i den aktuella arbetskopian används de därifrån.
+
+```sh
+python3 -m unittest cloud.test_projektslut_verifierare cloud.test_projektslut_prov
+sh tests/db/projektslut_verifierare_392.sh zeus_selftest
+```
+
+För lokal provning innan 390 finns på grenen pekar `ZEUS_390_DEPENDENCY_ROOT` på en separat checkout av samma commit. Återställ `supabase/rollback/392_projektslut_verifierare.sql` i en transaktion när arbetaren är stoppad. Den arkiverar arbetsstatus utan lease-token och bevarar redan öppnade verifierings- och specialistärenden samt sparade händelser.
+
+Paketet är C-listat och ej installerat i drift. Prov mot den registrerade Elpriskollen-releasen och dess mottagarkvitto är separata från databastestet.
