@@ -10,5 +10,5 @@
   "klart": "Isolerad PG16 och verklig lokal Git-läsning visar giltig ordinarie kvittobindning före plan, avslag vid tidigt obundet förslag, omtag efter repot och återställning. Inget repo, inga frågor eller underlag ändras i drift.",
   "lage": "Beställt 2026-12-01. Staplad på frysta #1231. #1187 hämtas läsande och blobpinnat som provberoende.",
   "gren": "codex/g0-projektets-repokvitto",
-  "pr": null
+  "pr": 1232
 }

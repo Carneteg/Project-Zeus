@@ -1,0 +1,33 @@
+name: G0 till privat repo och läskvitto
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zeus-g0-repokvitto-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  g0_repokvitto:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'codex/g0-projektets-repokvitto' &&
+      contains(github.event.pull_request.labels.*.name, 'klar-for-merge')
+    name: G0 till X6 och planeringsclaim på PG16
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 3264da733183115a9fbdf0610e98e5c055ba5d60
+          path: .zeus-ci/x6-383
+          persist-credentials: false
+      - name: Prova den privata repokön och lokal Git
+        run: bash scripts/g0_repokvitto.sh .zeus-ci/x6-383
