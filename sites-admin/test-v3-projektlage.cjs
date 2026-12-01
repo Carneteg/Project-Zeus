@@ -94,7 +94,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
   const pf = s.h(), pfP = radAv(pf, P), pfQ = radAv(pf, Q);
   assert(pfP.includes('data-pf-station="byggplan"><b>Byggplan</b>') && pfQ.includes('data-pf-station="mal"><b>Mål</b>'), 'Portfölj: samma station');
   assert(pfP.includes('data-halsa="behover-dig">Väntar på dig<') && pfP.includes('Svara på: Godkänn byggplanen') && pfP.includes('pf-nasta du'), 'Portfölj: läget och nästa steg');
-  assert(pf.includes('Väntar på dig · 2') && pf.includes('<b>Alfa:</b></a> Godkänn byggplanen') && pf.includes('<b>Alfa:</b></a> Repot kan inte läsas'), 'Portfölj: samma två saker väntar');
+  assert(pf.includes('Projektsteg som väntar på dig · 2') && pf.includes('<b>Alfa:</b></a> Godkänn byggplanen') && pf.includes('<b>Alfa:</b></a> Repot kan inte läsas'), 'Portfölj: samma två saker väntar');
   assert(!pf.includes('<b>Beta:</b></a>') && pfQ.includes('data-halsa="pagar">Zeus arbetar<') && !pfQ.includes('pf-nasta du'), 'Portfölj: waiting_on_owner utan beslut är inte "väntar på dig"');
   assert(pf.includes('faschip analys">Byggplan<'), 'Portföljens projektrad visar stationen');
 
@@ -135,7 +135,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     assert(sektion(h, 'arbHuvud').includes('Läget är okänt (308 är inte i drift eller kunde inte läsas)') && /Plan <small>läget okänt<\/small>/.test(h), namn + ': Arbetsrum säger okänt');
     assert(!/Inget[^<]*väntar på dig/.test(h) && !h.includes('Väntar på dig · 0') && !h.includes('0 väntar'), namn + ': Arbetsrum säger aldrig att inget väntar');
     s = setup(d); await s.ctx.vyPortfolj(); h = s.h();
-    assert(h.includes('Väntar på dig · okänt') && !h.includes('Väntar på dig · 0') && radAv(h, P).includes('data-halsa="okand">Okänt<') && radAv(h, P).includes('Station okänd'), namn + ': Portföljen säger okänt');
+    assert(h.includes('Projektsteg som väntar på dig · okänt') && !h.includes('Projektsteg som väntar på dig · 0') && radAv(h, P).includes('data-halsa="okand">Okänt<') && radAv(h, P).includes('Station okänd'), namn + ': Portföljen säger okänt');
     s = setup(d); s.ctx.satt('projekt'); await s.ctx.vyCockpit(); h = s.h();
     assert(kortAv(h, P).includes('data-ck-lage="okand">Läget är okänt (308') && s.ctx.ckProjektModell(s.ctx.ckData()).projekt.every((q) => q.behov === null), namn + ': Cockpit säger okänt');
     assert(h.includes('LÄGE OKÄNT') && !h.includes('BEHÖVER DIG'), namn + ': kartan säger läge okänt');
@@ -157,7 +157,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     assert(!pl.includes('Svara i beslutskön'), station + ': inget i beslutskön att svara på');
     aldrigInget(h, 'Arbetsrum');
     s = setup(d()); await s.ctx.vyPortfolj(); h = s.h();
-    assert(h.includes('Väntar på dig · 1') && h.includes('<b>Alfa:</b></a> ' + nasta + ' <a href="#projekt/' + P + '/arbetsrum">Öppna Arbetsrum'), station + ': Portföljen visar nästa steg som det som väntar');
+    assert(h.includes('Projektsteg som väntar på dig · 1') && h.includes('<b>Alfa:</b></a> ' + nasta + ' <a href="#projekt/' + P + '/arbetsrum">Öppna Arbetsrum'), station + ': Portföljen visar nästa steg som det som väntar');
     assert(radAv(h, P).includes('data-halsa="behover-dig">Väntar på dig<') && radAv(h, P).includes(nasta), station + ': Portföljens rad');
     aldrigInget(h, 'Portföljen');
     s = setup(d()); s.ctx.satt('projekt'); await s.ctx.vyCockpit(); h = s.h();
@@ -202,7 +202,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     assert(r.includes('<b>Projektens läge</b>') && !r.includes('Inget väntar på dig just nu'), 'rad saknas: rutan säger okänt');
     t.ctx.oppna('cell:' + Q); assert(t.panel().includes('data-karta-lage="okand"') && t.panel().includes('Projektet saknas i läget'), 'rad saknas: cellen säger okänt');
     t = setup(d); await t.ctx.vyPortfolj(); const h = t.h();
-    assert(h.includes('Väntar på dig · okänt') && !h.includes('Väntar på dig · 0'), 'rad saknas: Portföljen säger okänt');
+    assert(h.includes('Projektsteg som väntar på dig · okänt') && !h.includes('Projektsteg som väntar på dig · 0'), 'rad saknas: Portföljen säger okänt');
   }
   {
     // Avvecklat projekt (status dödad) saknas i 308 med avsikt: Cockpit med arkiverade och Arbetsrum säger avvecklat, inte okänt.
@@ -214,7 +214,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     const lada = nbsp(t.ctx.ckLadaHtml(t.ctx.ckData(), 'prj:' + R));
     assert(lada.includes('data-ck-lage="avvecklat"') && !lada.includes('saknas i läget'), 'avvecklat: Cockpitens låda säger avvecklat');
     assert(!nbsp(t.h()).includes('Projektet saknas i läget'), 'avvecklat: inget kort säger att projektet saknas i läget');
-    t = setup(d); await t.ctx.vyPortfolj(); assert(t.h().includes('Väntar på dig · 2'), 'avvecklat räknas inte som saknad rad i Portföljen');
+    t = setup(d); await t.ctx.vyPortfolj(); assert(t.h().includes('Projektsteg som väntar på dig · 2'), 'avvecklat räknas inte som saknad rad i Portföljen');
     t = setup(d); await t.ctx.vyArbetsrum(R); const ah = t.h();
     assert(ah.includes('data-arb-lage="avvecklat"') && !ah.includes('saknas i läget') && !ah.includes('läget okänt'), 'avvecklat: Arbetsrum säger avvecklat');
   }
@@ -279,7 +279,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     assert(lada.includes('Står kvar till efter pausen (2): Godkänn byggplanen; Repot kan inte läsas.') && !lada.includes('Väntar på dig:'), 'pausat: lådan visar posterna som information');
     assert(!fkRad(nbsp(t.ctx.fkHem(t.ctx.ckData())), 'Alfa').includes('Behöver dig'), 'pausat: Hem säger inte Behöver dig');
     t = setup(d()); await t.ctx.vyPortfolj(); let h = t.h();
-    assert(!h.includes('Väntar på dig · ') && !radAv(h, P).includes('pf-nasta du'), 'pausat: Portföljen räknar inget som väntar');
+    assert(!h.includes('Projektsteg som väntar på dig · ') && !radAv(h, P).includes('pf-nasta du'), 'pausat: Portföljen räknar inget som väntar');
     t = setup(d()); await t.ctx.vyArbetsrum(P); h = t.h(); const pl = sektion(h, 'arbOmraden');
     assert(pl.includes('data-arb-vilande') && pl.includes('Står kvar till efter pausen (2)') && !pl.includes('Väntar på dig · ') && !/Plan <small>\d+ väntar/.test(pl), 'pausat: Plan visar information, inte Väntar på dig');
     assert(!pl.includes('Inget i projektet väntar på dig just nu'), 'pausat med poster: Plan säger inte att inget finns');
@@ -303,7 +303,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     assert(nbsp(t.ctx.ckLadaHtml(t.ctx.ckData(), 'prj:' + R)).includes('data-ck-lage="avvecklat"'), 'fasen Avvecklat: lådan säger avvecklat');
     const hem = nbsp(t.ctx.fkHem(t.ctx.ckData()));
     assert(fkRad(hem, 'Delta').includes('fk-projektlage">Avvecklat<'), 'fasen Avvecklat: Hem har samma etikett');
-    t = setup(d); await t.ctx.vyPortfolj(); assert(t.h().includes('Väntar på dig · 2'), 'fasen Avvecklat: Portföljen räknar den inte som saknad rad');
+    t = setup(d); await t.ctx.vyPortfolj(); assert(t.h().includes('Projektsteg som väntar på dig · 2'), 'fasen Avvecklat: Portföljen räknar den inte som saknad rad');
     t = setup(d); await t.ctx.vyArbetsrum(R); assert(t.h().includes('data-arb-lage="avvecklat"') && !t.h().includes('saknas i läget'), 'fasen Avvecklat: Arbetsrum säger avvecklat');
   }
   {
@@ -399,9 +399,9 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
       if (namn === 'sparr') assert(h.includes('Väntar på dig · 1') && h.includes('chip hog">Behöver dig'), namn + ': Arbetsrum säger att spärren väntar på dig');
       // Portfölj
       t = setup(d()); await t.ctx.vyPortfolj(); h = t.h();
-      if (okand) assert(h.includes('Väntar på dig · okänt') && !h.includes('Väntar på dig · 0'), namn + ': Portföljen säger okänt');
+      if (okand) assert(h.includes('Projektsteg som väntar på dig · okänt') && !h.includes('Projektsteg som väntar på dig · 0'), namn + ': Portföljen säger okänt');
       if (vilar) assert(!h.includes('<b>Alfa:</b></a>'), namn + ': Portföljen listar inget som väntar för Alfa');
-      if (namn === 'sparr') assert(h.includes('Väntar på dig · 1') && h.includes('<b>Alfa:</b></a> Häv nödstoppet'), namn + ': Portföljen listar spärren');
+      if (namn === 'sparr') assert(h.includes('Projektsteg som väntar på dig · 1') && h.includes('<b>Alfa:</b></a> Häv nödstoppet'), namn + ': Portföljen listar spärren');
       // Cockpit, lådan och Hem
       t = setup(d()); vm.runInContext('ckVisaArkiv=true', t.ctx); t.ctx.satt('projekt'); await t.ctx.vyCockpit();
       const q = t.ctx.ckProjektModell(t.ctx.ckData()).projekt.find((x) => x.p.project_id === P);

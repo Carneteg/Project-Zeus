@@ -14161,7 +14161,7 @@ function prHuvudHtml(p,farg,lr,budgetText,mandatText,antal){
 // + förlopp + zeus_projekt_leveranskvitton (K3, 376). zeus_nasta_plan_hinder är inte granted till authenticated (237); hindertexten speglas i
 // lage.varfor / puls.orsak / förlopp.vantar_pa. Plats för projektledarens beslut när Claudes migration finns.
 // Etiketter får bara säga det datan bär (Claude GODKÄNN EFTER RÄTTNING på #1144).
-const PR_LEDARBESLUT_PLATS='Väntar på Claudes projektledare (migration).';
+const PR_LEDARBESLUT_PLATS='Okänt i sparat underlag.';
 const PR_PLAN_AKTIV=new Set(['forslag','godkand']);
 const PR_REPO_ORSAK={
  zeus_egen_cell:'Zeus egen kod läses inte av planeringens läsare',
@@ -14278,7 +14278,7 @@ function prLageKort(lr,puls,plan,forl,hand,ledarbeslut,verifierat){
   +prLageRad('Ansvarig',ansvarig,{tom:lageKant(lr)?'—':LAGE_OKAND})
   +prLageRad('Hinder',hinder,{tom:'Inget hinder i det lästa underlaget.',klass:hinder?'pr-lage-hinder':''})
   +prLageRad('När Zeus agerar igen',agerar,{tom:lageKant(lr)?'Okänt':LAGE_OKAND})
-  +prLageRad('Projektledarens senaste beslut',ledare,{tom:PR_LEDARBESLUT_PLATS,klass:ledare?'':'dampad'})
+  +prLageRad('Projektledarens sparade förslag',ledare,{tom:PR_LEDARBESLUT_PLATS,klass:ledare?'':'dampad'})
   +'</dl>';
  if(prelimText){
   h+='<p class="pr-lage-preliminar" role="status">'+esc(prelimText)+'</p>';
@@ -15044,8 +15044,20 @@ function apPortfoljHtml(projekt,lage,kvitton,beslut,intakt,lastAt){
 }
 // ---------- v3: beslutsunderlag i den ordinarie projektvyn ----------
 const AGAR_OKANT='Okänt i sparat underlag';
-const AGAR_ROLLNAMN={projektledare:'Projektledare',pm:'Produktledning',em:'Teknisk ledning',
+const AGAR_TEAM={
+ engineering:{namn:'Engineering',roll:'em'},
+ development:{namn:'Development',roll:'utvecklare'},
+ 'customer-intelligence':{namn:'Customer Intelligence',roll:null},
+ sales:{namn:'Sales',roll:null},
+ marketing:{namn:'Marketing',roll:null},
+ 'customer-care':{namn:'Customer Care',roll:null},
+ finance:{namn:'Finance',roll:'ekonomi'},
+ 'risk-compliance':{namn:'Risk & Compliance',roll:null},
+};
+const AGAR_INTERNA_ROLLER={projektledare:'Projektledare',pm:'Produktledning',em:'Teknisk ledning',
  utvecklare:'Utveckling',qa:'QA',granskare:'Granskning',drift:'Drift',ekonomi:'Ekonomi'};
+const AGAR_ROLLNAMN={...AGAR_INTERNA_ROLLER,...Object.fromEntries(Object.entries(AGAR_TEAM).map(([id,t])=>[id,t.namn]))};
+const AGAR_TEAM_ROLLER=new Set(Object.values(AGAR_TEAM).map(t=>t.roll).filter(Boolean));
 const AGAR_BESLUT_KONTRAKT={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_agarbeslut.row.v1.json","title":"Tabell zeus_agarbeslut: beslutskön (183)","description":"Bara ägaren läser (RLS). Claude och agenterna ställer frågan med zeus_agarbeslut_skapa; ägaren svarar med zeus_agarbeslut_svara; den som verkställer skriver resultatet. status: vantar, ja, nej, verkstalld, misslyckad eller inaktuell. Sites: order skapad_at desc. 189: byggplan_id (ett ja godkänner byggplanen). 192: project_id (projektet frågan hör till; null = Zeus), forfaller_at och prioritet (hog, normal, lag). 253: status omklassificerad (en teknisk händelse som utreddes eller loggades enligt mandatet; omklassificerad_at och omklassificerad_skal), svar och svar_av (ägarens eget svar, sparat när ägaren svarar och aldrig ändrat), beslutsklass (affar, agaratgard eller teknisk), kategori och regel_id (zeus_beslut_regel). En ny teknisk fråga läggs inte här utan i zeus_arende.","type":"object","additionalProperties":false,"required":["id","typ","rubrik","forklaring","vid_ja","vid_nej","status","fragat_av","skapad_at"],"properties":{"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"typ":{"enum":["merge_pr","drift_migration","ovrigt"]},"rubrik":{"type":"string","minLength":3,"maxLength":200},"forklaring":{"type":"string","minLength":10,"maxLength":4000},"vid_ja":{"type":"string","minLength":3,"maxLength":1000},"vid_nej":{"type":"string","minLength":3,"maxLength":1000},"kostnad_sek":{"type":["number","null"],"minimum":0},"pr_nummer":{"type":["integer","null"],"minimum":1},"migration":{"type":["string","null"],"pattern":"^[0-9]{3}$"},"lank":{"type":["string","null"],"pattern":"^https://github\\.com/Carneteg/Project-Zeus/"},"fragat_av":{"type":"string"},"status":{"enum":["vantar","ja","nej","verkstalld","misslyckad","inaktuell","omklassificerad"]},"kommentar":{"type":["string","null"],"maxLength":1000},"resultat":{"type":["string","null"],"maxLength":2000},"skapad_at":{"type":"string"},"besvarad_at":{"type":["string","null"]},"verkstalld_at":{"type":["string","null"]},"byggplan_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"forfaller_at":{"type":["string","null"],"format":"date-time"},"prioritet":{"enum":["hog","normal","lag"]},"svar":{"enum":["ja","nej",null]},"svar_av":{"type":["string","null"],"maxLength":200},"beslutsklass":{"enum":["affar","agaratgard","teknisk",null]},"kategori":{"type":["string","null"],"pattern":"^[a-z_]{2,40}$"},"regel_id":{"type":["integer","null"],"minimum":1},"omklassificerad_at":{"type":["string","null"],"format":"date-time"},"omklassificerad_skal":{"type":["string","null"],"minLength":10,"maxLength":500},"detaljer":{"type":["string","null"],"maxLength":20000,"description":"265: fullständig frågetext och citerat underlag; sammanfattningen kan vara förkortad."},"rekommendation":{"type":["string","null"]},"risk":{"type":["string","null"]},"alternativ":{"type":["array","null"],"items":{}},"bunt":{"type":["string","null"]}}};
 const AGAR_BESLUT_STATUS={vantar:'Väntar',ja:'Ja har registrerats',nej:'Nej har registrerats',
  verkstalld:'Verkställt',misslyckad:'Verkställandet misslyckades',inaktuell:'Inaktuellt',omklassificerad:'Omklassificerat'};
@@ -15114,7 +15126,11 @@ async function agarLasProjektExtra(pid,detalj){
   .order('skapad_at',{ascending:false}).order('id',{ascending:false}).limit(8),r=>agarAktuellRad(r,pid)));
  const klassade=detalj?null:agarLasKalla(()=>apLasBeslut(pid));
  const [roller,projektledare,tidigare,agarbeslut]=await Promise.all([logg,ledare,historik,klassade]);
- return {roller,projektledare,tidigare,agarbeslut,hamtat:new Date().toISOString()};
+ const beslutId=projektledare?.verkstallighet?.data?.[0]?.agarbeslut_id;
+ const kopplatBeslut=detalj?.id==='projektledare'&&UUID_RE.test(beslutId||'')?await agarLasKalla(()=>agarLasRader(
+  sb.from('zeus_agarbeslut').select('id,project_id,rubrik').eq('project_id',pid).eq('id',beslutId).limit(1),
+  r=>r?.project_id===pid&&r.id===beslutId&&!!agarText(r.rubrik))):null;
+ return {roller,projektledare,tidigare,agarbeslut,kopplatBeslut,hamtat:new Date().toISOString()};
 }
 
 function agarRollstatus(extra,pid){
@@ -15123,8 +15139,15 @@ function agarRollstatus(extra,pid){
  return {ok:true,fullt:logg.fullt,perRoll:rkSenaste(logg.rader.filter(r=>r?.projekt_id===pid))};
 }
 function agarRollRad(l,pid,roll){
- const cell=l.perRoll.get(pid+'|'+roll);
+ const kallroll=Object.hasOwn(AGAR_TEAM,roll)?AGAR_TEAM[roll].roll:roll;
+ if(!kallroll)return null;
+ const cell=l.perRoll.get(pid+'|'+kallroll);
  return cell?.senastFel?null:cell?.rad||null;
+}
+// Visa avgränsade sammanfattningar från byggorder, granskning och rökprov. Rollen kan också
+// skriva fria loggtexter; den vägen används här endast för sparad status och händelsetid.
+function agarRollText(rad,falt){
+ return rad&&['byggorder','granskning','rokprov'].includes(rad.kalla)?agarText(rad[falt]):null;
 }
 function agarLedarModell(d){
  const forslag=d?.forslag?.data?.[0],arbete=d?.verkstallighet?.data?.[0];
@@ -15153,15 +15176,26 @@ function agarBeslutslista(rader,pid){
  }).join('')+'</ul>';
 }
 function agarRollista(roller,pid){
- if(!roller.ok)return '<p class="dampad">Rollernas arbete kunde inte läsas.</p>';
- const lista=Object.keys(AGAR_ROLLNAMN).filter(r=>r!=='projektledare'&&roller.perRoll.has(pid+'|'+r));
- const detaljer=r=>{
+ let iArbete=0,saknade=0;
+ const team=Object.entries(AGAR_TEAM).map(([roll,t])=>{
+  const rad=agarRollRad(roller,pid,roll);
+  if(rad?.status==='pagar')iArbete++;
+  if(!rad)saknade++;
+  const lage=rad?'Senast rapporterat: '+RK_STATUS[rad.status][0]:'Underlag saknas';
+  return '<li><a href="'+esc(agarHref(pid,'team',roll))+'">'+esc(t.namn)+'</a> · '+esc(lage)
+    +(agarTid(rad?.tid)?' · '+agarTidHtml(rad.tid):'')+'</li>';
+ });
+ const antal=roller.ok?(saknade?'Minst ':'')+iArbete+' av '+team.length+' team med senast rapporterat pågående arbete.':
+  'Antalet team i arbete är okänt.';
+ const andra=Object.keys(AGAR_INTERNA_ROLLER).filter(r=>r!=='projektledare'&&!AGAR_TEAM_ROLLER.has(r)&&roller.perRoll.has(pid+'|'+r));
+ const interna=andra.map(r=>{
   const rad=agarRollRad(roller,pid,r);
-  const lage=rad?RK_STATUS[rad.status][0]:AGAR_OKANT;
-  return '<li><a href="'+esc(agarHref(pid,'team',r))+'">'+esc(AGAR_ROLLNAMN[r])+'</a> · '+esc(lage)
-    +(rad?.status==='pagar'?' · '+esc(rad.vad):'')+'</li>';
- };
- return (lista.length?'<ul class="agar-lista">'+lista.map(detaljer).join('')+'</ul>':'<p class="dampad">Ingen rollhändelse i det lästa underlaget.</p>')
+  return '<li><a href="'+esc(agarHref(pid,'team',r))+'">'+esc(AGAR_ROLLNAMN[r])+'</a> · '
+   +esc(rad?RK_STATUS[rad.status][0]:AGAR_OKANT)+'</li>';
+ });
+ return '<p>'+esc(antal)+(roller.ok&&saknade?' Underlag saknas för '+saknade+' team.':'')+'</p>'
+  +'<ul class="agar-lista" data-agarteams>'+team.join('')+'</ul>'
+  +(interna.length?'<h4>Övriga interna roller</h4><ul class="agar-lista">'+interna.join('')+'</ul>':'')
   +(roller.fullt?'<p class="dampad">Äldre rollhändelser kan saknas.</p>':'');
 }
 function agarProjektHtml(pid,{extra,lr,hand,verifierat,projektAt}){
@@ -15174,14 +15208,16 @@ function agarProjektHtml(pid,{extra,lr,hand,verifierat,projektAt}){
  const senast=agarSenasteTider(agarTid(lr?.sedan),extra,[...hand,...rolltider,
   {tid:projektAt},{tid:verifierat?.rad?.klar_at},...beslut.map(r=>({tid:r.skapad_at}))]);
  return '<section class="agar-oversikt" data-agarprojekt><h2>Projektets läge för dig</h2>'+agarFarskhetHtml(extra,senast)
-  +'<div class="agar-rutnat"><section class="kort"><h3>Fas och nästa resultat</h3><dl class="agar-uppgifter">'
+  +'<section class="kort agar-detalj" data-agarprojektledare><h3>Projektledarens slutsats</h3><dl class="agar-uppgifter">'
+  +agarFalt('Senaste sparade förslag',ledare.slutsats)+agarFalt('Utfallet av mandatkontrollen',ledare.forslagLage)
+  +agarFalt('Rapporterat arbetsläge',ledare.arbeteLage)
+  +agarFalt('Nästa förväntade resultat',ledare.forslag?.kontroll==='godkand'?ledare.forslag.mal:null)
+  +'</dl><p><a href="'+esc(agarHref(pid,'team','projektledare'))+'">Öppna projektledarens underlag</a></p></section>'
+  +'<div class="agar-rutnat"><section class="kort"><h3>Fas och leverans</h3><dl class="agar-uppgifter">'
   +agarFalt('Fas',lageKant(lr)?lageStationText(lr):null)+agarFalt('Läge',lageKant(lr)?lageLageText(lr):null)
-  +agarFalt('Nästa åtgärd',lageKant(lr)?lr.nasta_steg:null)+agarFalt('Nästa förväntade resultat',ledare.forslag?.kontroll==='godkand'?ledare.forslag.mal:null)
+  +agarFalt('Nästa åtgärd',lageKant(lr)?lr.nasta_steg:null)
   +agarFalt('Verifierat orderkvitto',prVerifieratText(verifierat))+'</dl></section>'
-  +'<section class="kort"><h3>Teamet</h3><dl class="agar-uppgifter">'
-  +agarFalt('Projektledarens senaste förslag',ledare.slutsats)
-  +agarFalt('Projektledarens arbetsläge',ledare.arbeteLage)+'</dl>'
-  +'<p><a href="'+esc(agarHref(pid,'team','projektledare'))+'">Projektledarens bedömning</a></p>'+agarRollista(roller,pid)+'</section>'
+  +'<section class="kort"><h3>Teamen</h3>'+agarRollista(roller,pid)+'</section>'
   +'<section class="kort"><h3>Beslut för dig</h3>'
   +(beslut.length?agarBeslutslista(beslut,pid):antal===null?'':'<p>Inga ägarbeslut i den lästa kön.</p>')
   +(antal===null?'<p class="dampad">Hela beslutsläget är okänt. Kön eller dess klassning kunde inte läsas fullständigt.</p>':'')
@@ -15204,17 +15240,23 @@ function agarTeamHtml(pid,roll,extra){
  const roller=agarRollstatus(extra,pid),rad=agarRollRad(roller,pid,roll);
  const ledare=roll==='projektledare'?agarLedarModell(extra.projektledare):null;
  const senast=agarSenasteTider(rad?.tid,extra);
- const slutsats=ledare?ledare.slutsats:rad?.vad;
- const motivering=ledare?ledare.forslag?.motivering:rad?.varfor;
- const belagg=ledare?agarBelaggText(ledare.forslag?.belagg):rad?.belagg;
- const nasta=ledare?ledare.forslag?.mal:rad?.nasta_steg;
+ const slutsats=ledare?ledare.slutsats:agarRollText(rad,'vad');
+ const motivering=ledare?ledare.forslag?.motivering:agarRollText(rad,'varfor');
+ const belagg=ledare?agarBelaggText(ledare.forslag?.belagg):agarRollText(rad,'belagg');
+ const nasta=ledare?ledare.forslag?.mal:agarRollText(rad,'nasta_steg');
+ const beslutsrad=extra.kopplatBeslut?.data?.[0];
+ const kopplat=beslutsrad?.project_id===pid&&UUID_RE.test(beslutsrad.id||'')?beslutsrad:null;
  return '<section class="kort agar-detalj" data-agarteam="'+esc(roll)+'"><a href="'+esc(agarHref(pid))+'">Till projektöversikten</a>'
   +'<h2>'+esc(AGAR_ROLLNAMN[roll])+'</h2>'+agarFarskhetHtml(extra,senast)
+  +(!rad&&!ledare?'<p class="dampad">Underlag saknas. Oklart om teamet arbetar.</p>':'')
   +'<dl class="agar-uppgifter">'+agarFalt('Slutsats',slutsats)+agarFalt('Motivering',motivering)
   +agarFalt('Alternativ',null)+agarFalt('Underlag',belagg)
   +agarFalt('Risk',null)+agarFalt('Nästa resultat eller steg',nasta)
   +agarFalt('Läge',ledare?.arbeteLage||(rad?RK_STATUS[rad.status][0]:null))
-  +(ledare?agarFalt('Mandatkontroll av förslaget',ledare.forslagLage):'')+'</dl></section>';
+  +(ledare?agarFalt('Mandatkontroll av förslaget',ledare.forslagLage):'')+'</dl>'
+  +(kopplat?'<p><a href="'+esc(agarHref(pid,'beslut',kopplat.id))+'">'+esc(kopplat.rubrik)+'</a></p>':
+   '<p class="dampad">Kopplat beslut: '+esc(extra.kopplatBeslut?.fel?'kunde inte läsas':AGAR_OKANT)+'</p>')
+  +'</section>';
 }
 function agarAlternativText(rader){
  if(!Array.isArray(rader))return null;
@@ -15238,6 +15280,7 @@ function agarBeslutHtml(pid,id,extra){
  historik.push(...logg);
  historik.sort((a,b)=>(Date.parse(a.tid)||0)-(Date.parse(b.tid)||0));
  const ansvarig=(extra.agarkrav===true?'Ägaren':null)||r.svar_av;
+ const verkstallare=logg.filter(h=>h.typ==='verkstallt'&&agarText(h.aktor)).at(-1)?.aktor;
  const svar=r.svar==='ja'?'Ja':r.svar==='nej'?'Nej':null;
  const punkter=historik.map(h=>'<li>'+agarTidHtml(h.tid)+' · '+esc(h.rubrik)
   +(agarText(h.aktor)?' · '+esc(h.aktor):'')+(agarText(h.detalj)?'<p>'+esc(h.detalj)+'</p>':'')+'</li>').join('');
@@ -15247,7 +15290,7 @@ function agarBeslutHtml(pid,id,extra){
   +agarFalt('Alternativ',agarAlternativText(r.alternativ))+agarFalt('Vid ja',r.vid_ja)+agarFalt('Vid nej',r.vid_nej)
   +agarFalt('Oenighet',null)
   +agarFalt('Risk',r.risk)+agarFalt('Faktiskt beslut',svar)+agarFalt('Ansvarig för beslutet',ansvarig)
-  +agarFalt('Ställd av',r.fragat_av)+agarFalt('Utfall',r.resultat)
+  +agarFalt('Ställd av',r.fragat_av)+agarFalt('Verkställare enligt loggen',verkstallare)+agarFalt('Utfall',r.resultat)
   +agarFalt('Ändringsorsak',r.omklassificerad_skal)+agarFalt('Beslutskommentar',r.kommentar)+'</dl>'
   +(agarText(r.detaljer)?'<details><summary>Hela sparade beslutsunderlaget</summary><p class="agar-sparad-text">'+esc(r.detaljer)+'</p></details>':'')
   +'<h3>Beslutshistorik</h3><ol class="agar-lista">'+punkter+'</ol>'
