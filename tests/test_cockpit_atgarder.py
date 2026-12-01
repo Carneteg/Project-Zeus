@@ -160,6 +160,7 @@ class Evidence(unittest.TestCase):
              patch.object(sync, 'STEG_FIL', fake_path), \
              patch.object(sync, 'hamta_github', return_value=([pr()], {666: checks()})), \
              patch.object(c, 'tracked_prs', return_value=set()), \
+             patch.object(sync, 'vantande_cockpitfragor', return_value=[]), \
              patch.object(c, 'collect', return_value={666: item}), \
              patch.object(c, 'publish', side_effect=c.DatabaseNotReady()), \
              patch.object(sync, 'skriv', return_value={'skrivna': 1, 'borttagna': 0}) as write, \
@@ -175,6 +176,7 @@ class Evidence(unittest.TestCase):
              patch.object(sync, 'STEG_FIL', fake_path), \
              patch.object(sync, 'hamta_github', return_value=([pr()], {666: checks()})), \
              patch.object(c, 'tracked_prs', return_value=set()), \
+             patch.object(sync, 'vantande_cockpitfragor', return_value=[]), \
              patch.object(c, 'collect', return_value={666: item}), \
              patch.object(c, 'publish', side_effect=ValueError('no receipt')), \
              patch.object(sync, 'skriv') as write, self.assertRaises(ValueError):
