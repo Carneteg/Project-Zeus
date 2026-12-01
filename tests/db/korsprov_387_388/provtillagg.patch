@@ -1,6 +1,6 @@
 --- tests/db/g0_388.sh
 +++ tests/db/g0_388.sh
-@@ -49,13 +49,22 @@
+@@ -49,19 +49,28 @@
      || md5(coalesce((select string_agg(x::text, '|' order by x.id) from zeus_agarbeslut x), ''))"
  }
  
@@ -20,12 +20,29 @@
  import sys; sys.path.insert(0, 'scripts'); import isolerat_prov as ip
  for f in ip.bas_ordning('.', 388): print(f or '-')") >"$TMP/ordning"
 -for n in 110 230 300 357 376 382 384 385; do
-+for n in 110 230 300 357 376 382 384 385 387; do
++for n in 110 230 300 357 376 382 384 385 386 387; do
    grep -q "^supabase/migrations/${n}_" "$TMP/ordning" || fel "basen saknar $n"
  done
- # 382 och 384 kördes i drift efter 363 och 364 (som bas_ordning lägger sist, efter selftest.sh), och 385 före 388: de
-@@ -75,6 +84,7 @@
- echo "388: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, 385 före 388)"
+-# 382 och 384 kördes i drift efter 363 och 364 (som bas_ordning lägger sist, efter selftest.sh), och 385 före 388: de
+-# körs här sist, i den ordningen.
++# Diagnostik av #1213/3084f136: dess hosted CI försökte 386 för tidigt i specialbasen.
++# Bygg den här kopian i testad 382→384→385→386-ordning före 388.
+ while read -r f; do
+-  case "$f" in */382_*|*/384_*|*/385_*) continue ;; esac
++  case "$f" in */382_*|*/384_*|*/385_*|*/386_*) continue ;; esac
+   if [ "$f" = - ]; then
+     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
+     continue
+@@ -69,12 +78,13 @@
+   mig "$DB" "$REPO/$f" || { tail -5 "$TMP/mig.err" >&2; fel "$f gick inte att köra i basen"; }
+ done <"$TMP/ordning"
+ kopia "$DB" "${DB}_utan385"
+-for n in 382_planverifiering 384_styrstopp_omplanering 385_agaruppdrag_utan_belagg; do
++for n in 382_planverifiering 384_styrstopp_omplanering 385_agaruppdrag_utan_belagg 386_baslinje_omforsok; do
+   mig "$DB" "$REPO/supabase/migrations/$n.sql" || { tail -5 "$TMP/mig.err" >&2; fel "$n gick inte att köra i basen"; }
+ done
+-echo "388: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, 385 före 388)"
++echo "388: diagnostisk driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, 382→384→385→386 före 388)"
  schema "$DB" >"$TMP/fore.sql"
  GRONA_FORE=$(grona "$DB")
 +prov387 "före 388"
