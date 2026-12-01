@@ -120,7 +120,14 @@ begin
       select id, rad_roll, rad_id into t from claim_next_task_ws(worker, array['zeus']);
       if t.rad_id is distinct from rad
          or t.rad_roll is distinct from (case when steg <= expertantal then 'expert' when steg = expertantal + 1 then 'domare' else 'board' end) then
-        raise exception 'ordinarie kö gav fel rådsskede (steg %, roll %, råd %)', steg, t.rad_roll, t.rad_id;
+        raise exception 'ordinarie kö gav fel rådsskede (rond %, steg %, roll %, råd %): %',
+          v_rond, steg, t.rad_roll, t.rad_id,
+          (select jsonb_agg(jsonb_build_object('roll', x.rad_roll, 'status', x.status, 'kalla', x.source,
+             'nasta_forsok_at', x.nasta_forsok_at, 'vantar_pa', x.vantar_pa, 'kategori', x.datakategori,
+             'felko', x.i_felko, 'felkod', left(x.felko_orsak, 120), 'uppdragshandelser',
+               (select jsonb_agg(distinct e.event_type) from agent_events e where e.task_id = x.id))
+             order by x.rad_roll, x.rad_skill)
+           from agent_tasks x where x.rad_id = rad);
       end if;
       update agent_tasks set status = 'running', started_at = now() where id = t.id and claimed_by = worker;
       radresultat := case t.rad_roll when 'board' then boardsvar when 'domare' then
