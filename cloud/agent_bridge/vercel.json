@@ -1,0 +1,4 @@
+{
+  "rewrites": [{ "source": "/.well-known/oauth-protected-resource/api/mcp", "destination": "/api/metadata" }],
+  "functions": { "api/mcp.mjs": { "maxDuration": 30 } }
+}
