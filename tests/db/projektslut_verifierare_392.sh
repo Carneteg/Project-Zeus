@@ -50,7 +50,7 @@ q -v "agare=$AGARE" -v "kriterier=$KRAV" -v "kvitto_fixture=$FIXTURE" -f "$DIR/p
 APP="zeus-392-forsta-$$"
 PGAPPNAME="$APP" tjanst > "$TMP/forsta.json" <<'SQL' &
 select public.zeus_projektslut_hamta_392(:'projekt'::uuid);
-select pg_sleep(4);
+select pg_sleep(8);
 SQL
 HALLARE=$!
 i=0
@@ -64,7 +64,12 @@ select public.zeus_projektslut_hamta_392(:'projekt'::uuid)->>'code';
 SQL
 )
 wait "$HALLARE"
-case "$parallell" in busy|idle) ;; *) fel "en andra tjänstesession fick $parallell" ;; esac
+krav "$parallell" idle
+gallande_lease=$(tjanst <<'SQL'
+select public.zeus_projektslut_hamta_392(:'projekt'::uuid)->>'code';
+SQL
+)
+krav "$gallande_lease" busy
 
 # Filen är resultat från SQL, inte ett JSON-ärende som köraren har hittat på.
 las_claim() {
@@ -142,16 +147,21 @@ def probe(claim, checkout, team, _renew):
     old = {'p_arende': issue, 'p_lease': first_lease}
     assert rpc(arbetare.RENEW, old)['code'] == 'lost'
     assert rpc(arbetare.REPORT, old | {'p_rapport': result})['code'] == 'lost'
-    try:
-        sql(
-            "select public.zeus_projektslut_rapportera_392(:'p_arende'::uuid, :'p_lease'::uuid, "
-            """jsonb_set(:'p_rapport'::jsonb, '{fynd,3,status}', '"pass"'))""",
-            {'p_arende': issue, 'p_lease': claim['lease'], 'p_rapport': result},
-        )
-    except subprocess.CalledProcessError as error:
-        assert 'ofullständigt eller felbundet kriterium' in error.stderr, error.stderr
-    else:
-        raise AssertionError('Ett positivt klientprov godtogs som mottagarkvitto.')
+    def prova_ogiltig_rapport(report, message):
+        try:
+            sql(statements[arbetare.REPORT],
+                {'p_arende': issue, 'p_lease': claim['lease'], 'p_rapport': report})
+        except subprocess.CalledProcessError as error:
+            assert message in error.stderr, error.stderr
+        else:
+            raise AssertionError('Ett obundet rapportfält accepterades.')
+
+    findings = [row.copy() for row in result['fynd']]
+    findings[3]['status'] = 'pass'
+    prova_ogiltig_rapport(result | {'fynd': findings}, 'ofullständigt eller felbundet kriterium')
+    for field, invalid in [('project_id', None), ('repo_id', '0')]:
+        release = result['release'] | {field: invalid}
+        prova_ogiltig_rapport(result | {'release': release}, 'fynden saknar aktuell fall- och releasebindning')
     return result
 
 
@@ -201,15 +211,33 @@ SQL
 )
 krav "$hinder" "$(printf '%s\n' idle idle idle)"
 
+OMTAG=$(q -v "arende=$ARANDE" <<'SQL'
+select omtag_id from public.zeus_projektslut_prov_392 where arende_id=:'arende'::uuid;
+SQL
+)
+q -v "arende=$ARANDE" <<'SQL'
+update public.zeus_projektslut_prov_392 set nasta_at=clock_timestamp()-interval '1 second' where arende_id=:'arende'::uuid;
+SQL
+aktivt_ansprak=$(tjanst <<'SQL'
+select public.zeus_projektslut_hamta_392(:'projekt'::uuid)->>'code';
+SQL
+)
+krav "$aktivt_ansprak" claimed
+krav "$(q -v "arende=$ARANDE" <<'SQL'
+select lease is not null and lease_till>clock_timestamp() from public.zeus_projektslut_prov_392 where arende_id=:'arende'::uuid;
+SQL
+)" t
 q -1 -f "$REPO/supabase/rollback/392_projektslut_verifierare.sql"
-aterstallning=$(q -v "arende=$ARANDE" -v "projekt=$P" <<'SQL'
+aterstallning=$(q -v "arende=$ARANDE" -v "projekt=$P" -v "omtag=$OMTAG" <<'SQL'
 select to_regclass('public.zeus_projektslut_prov_392') is null
   and to_regprocedure('public.zeus_projektslut_hamta_392(uuid)') is null
   and exists (select from zeus_projektledare_arbete_390 where project_id=:'projekt'::uuid
               and arende_id=:'arende'::uuid and lage='vantar_slutbevis')
-  and exists (select from zeus_arende where id=:'arende'::uuid and status='oppen')
-  and count(*)=1 and bool_and(e.data->'resultat'->>'code'='mottagarkvitto_saknas')
-  and bool_and(exists (select from zeus_arende a where a.id=(e.data->>'omtag_id')::uuid and a.status='oppen'))
+  and exists (select from zeus_arende where id=:'arende'::uuid and status in ('oppen','pagar'))
+  and exists (select from zeus_arende where id=:'omtag'::uuid and kalla='projektslut_omtag' and status='oppen')
+  and count(*)=1 and bool_and((e.data->>'forsok')::int=3)
+  and bool_and(e.data->'resultat'->>'code'='mottagarkvitto_saknas')
+  and bool_and(not (e.data ?| array['lease','lease_till','senaste_lease']))
 from agent_events e where e.event_type='projektslut_aterstallt_392' and e.data->>'arende_id'=:'arende';
 SQL
 )
