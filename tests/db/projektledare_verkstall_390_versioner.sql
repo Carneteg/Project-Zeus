@@ -18,7 +18,6 @@ begin
   -- fick sitt kvitto för den föregående releasen senare.
   order_2 := pg_temp.pl390_orderkvitto(b, plan, 2, repeat('99', 20), repeat('c7', 20), now() - interval '1 minute');
   order_1 := pg_temp.pl390_orderkvitto(b, plan, 1, repeat('c7', 20), aktuell_merge, now() - interval '3 minutes');
-  perform pg_temp.pl390_planrepo(plan);
   perform zeus_byggplan_markera_klar(plan);
   if (select status from zeus_byggplaner where id = plan) is distinct from 'klar' then
     raise exception '390: fixturen saknar en avslutad plan med två giltiga orderkvitton';

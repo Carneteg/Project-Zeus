@@ -77,21 +77,18 @@ begin
   return order_id;
 end $$;
 
-create function pg_temp.pl390_planrepo(p_plan uuid) returns void language plpgsql as $$
+-- Läskvittot hör till planeringsuppdraget före planförslaget. 250 binder
+-- kvittot vid insert och 383 låser sedan både bindningen och den lästa committen.
+create function pg_temp.pl390_planeringsuppdrag(p_projekt uuid) returns uuid language plpgsql as $$
 declare
-  p_projekt uuid := (select project_id from zeus_byggplaner where id = p_plan);
   repo text := zeus_projekt_kallrepo(p_projekt);
   ws uuid := (select id from zeus_workspaces where slug = 'projekt');
   uppdrag uuid;
-  lasning uuid;
 begin
   if repo is null then raise exception '390: fixturen saknar verifierat eget repo'; end if;
   insert into agent_tasks (goal, workspace_id, status)
-  values ('[TEXTLÄGE] Tidigare repos läsbevis.', ws, 'completed') returning id into uppdrag;
+  values ('[TEXTLÄGE] [BYGGPLAN ' || p_projekt || '] Tidigare repos läsbevis.', ws, 'completed') returning id into uppdrag;
   insert into zeus_repo_lasningar (task_id, project_id, repo, status, sha, gren, sokvagar)
-  values (uppdrag, p_projekt, repo, 'ok', repeat('99', 20), 'main', array['index.html','prisperiod.json'])
-  returning id into lasning;
-  perform set_config('zeus.byggorder_fn', '1', true);
-  update zeus_byggplaner set repo_lasning_id = lasning where id = p_plan;
-  perform set_config('zeus.byggorder_fn', '', true);
+  values (uppdrag, p_projekt, repo, 'ok', repeat('99', 20), 'main', array['index.html','prisperiod.json']);
+  return uppdrag;
 end $$;

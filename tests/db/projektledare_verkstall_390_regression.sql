@@ -14,6 +14,7 @@ declare
   tidigare_commit constant text := repeat('a9', 20);
   k zeus_projekt_produktkrav := zeus_projekt_krav_senaste(b);
   plan uuid;
+  planeringsuppdrag uuid;
   uppdrag uuid;
   fraga uuid;
   arende uuid;
@@ -43,10 +44,11 @@ begin
   -- kravversion 2, men kvittot kan inte bevisa arbete på den nya planen.
   perform pg_temp.pl390_kravbindning(b, tidigare_commit, now() - interval '1 minute');
 
+  planeringsuppdrag := pg_temp.pl390_planeringsuppdrag(b);
   perform set_config('zeus.byggorder_fn', '1', true);
-  insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at)
+  insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at, foreslagen_av_task)
   values (b, 2, delar, 20, encode(sha256(convert_to(b || '|2|' || delar, 'UTF8')), 'hex'), 'godkand',
-    'Ny godkänd plan och samma kravversion.', now()) returning id into plan;
+    'Ny godkänd plan och samma kravversion.', now(), planeringsuppdrag) returning id into plan;
   perform set_config('zeus.byggorder_fn', '', true);
   r := zeus_projektledare_steg_390(b);
   if r ->> 'lage' = 'redo' then r := zeus_projektledare_steg_390(b); end if;

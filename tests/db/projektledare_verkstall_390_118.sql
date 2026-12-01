@@ -17,6 +17,7 @@ declare
   board_task uuid;
   bedomning uuid;
   plan uuid;
+  planeringsuppdrag uuid;
   bindning bigint;
   arende uuid;
   otillrackliga_prover jsonb;
@@ -50,17 +51,18 @@ begin
   perform set_config('zeus.projekt_fn', '', true);
   update zeus_projekt_infra set repo = 'zeus-projekt/prov-pl390-118', repo_id = '9003904',
     repo_sha = repeat('a3', 20), vercel_project = 'prj_prov_pl390_118', status = 'klar' where project_id = p;
+  planeringsuppdrag := pg_temp.pl390_planeringsuppdrag(p);
   perform set_config('zeus.byggorder_fn', '1', true);
-  insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, created_at, beslutad_at)
+  insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering,
+    created_at, beslutad_at, foreslagen_av_task)
   values (p, 3, delar, 30, encode(sha256(convert_to(p || '|3|' || delar, 'UTF8')), 'hex'), 'godkand',
-    'Godkänd plan utifrån ägarens låsta kriterier.', now() - interval '1 day', now() - interval '1 day')
+    'Godkänd plan utifrån ägarens låsta kriterier.', now() - interval '1 day', now() - interval '1 day', planeringsuppdrag)
   returning id into plan;
   perform set_config('zeus.byggorder_fn', '', true);
   for del in 1..3 loop
     perform pg_temp.pl390_orderkvitto(p, plan, del, repeat(case del when 1 then '99' else 'a' || (del - 1) end, 20),
       repeat('a' || del, 20), now() - make_interval(mins => 4 - del));
   end loop;
-  perform pg_temp.pl390_planrepo(plan);
   perform zeus_byggplan_markera_klar(plan);
   perform set_config('request.jwt.claims', tjanst, true);
   perform zeus_projektledare_start_390(p);
