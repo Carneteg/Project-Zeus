@@ -10,5 +10,5 @@
   "klart": "Samma projekt och låsta krav går via ordinarie underlagssvep och citatgrind. Ett avslag ger automatiskt en ny analys på samma projekt, korrekt citat sparas och endast rätt beslutsfråga öppnas.",
   "lage": "Byggs på befintligt kastbart prov i #1220. Modellsvar och ägarattest är uttryckligen syntetiska i försöket.",
   "gren": "codex/g0-mandat-till-baslinje",
-  "pr": null
+  "pr": 1231
 }
