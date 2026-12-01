@@ -2696,7 +2696,7 @@ if hoppa 384; then :; elif ! sh "$DIR/styrstopp_384.sh" "$DB"; then echo "prov 3
 # beslutskön, bevakningen och ägarens formulär nekas som förut, gröna sviter förblir gröna och återställningen ger
 # före-lägets schema (tests/db/agaruppdrag_385.sh).
 if hoppa 385; then :; elif ! sh "$DIR/agaruppdrag_385.sh" "$DB"; then echo "prov 385 misslyckades" >&2; fail=1; fi
-if hoppa 388; then :; elif ! $Q -d "$DB" -f "$DIR/rapportgrindar_388.sql"; then echo "prov 388 misslyckades" >&2; fail=1; fi
+if hoppa 388; then :; elif ! sh "$DIR/rapportgrindar_388.sh" "$DB"; then echo "prov 388 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac
