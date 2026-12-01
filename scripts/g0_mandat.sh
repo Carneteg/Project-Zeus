@@ -80,11 +80,20 @@ historik() {
                            coalesce((select md5(string_agg(to_jsonb(a)::text,'|' order by a.id)) from zeus_arende a),'') ||
                            coalesce((select md5(string_agg(to_jsonb(r)::text,'|' order by r.id)) from zeus_rad r),'')"
 }
+echo "G0: isolerad PostgreSQL-bas klar."
 schema > "$TMP/fore.schema"
 HISTORIK=$(historik)
 pg -1 -d "$DB" -f - < "$REPO/supabase/migrations/391_mandat_produkttester.sql"
-[[ "$(historik)" == "$HISTORIK" ]]
-[[ "$(pg -At -d "$DB" -c "select count(*) filter (where ok) || '/' || count(*) from public.zeus_selftest_mandat_produkttester_391()")" == 11/11 ]]
+if [[ "$(historik)" != "$HISTORIK" ]]; then
+  echo "G0: installation av 391 ändrade historiska mandat, ärenden eller ronder." >&2
+  exit 1
+fi
+SELFTEST=$(pg -At -d "$DB" -c "select count(*) filter (where ok) || '/' || count(*) from public.zeus_selftest_mandat_produkttester_391()")
+printf 'G0: 391:s SQL-självtest %s\n' "$SELFTEST"
+if [[ "$SELFTEST" != 11/11 ]]; then
+  pg -d "$DB" -c "select * from public.zeus_selftest_mandat_produkttester_391()"
+  exit 1
+fi
 
 AGARE=$(sed -n "s/.*agare constant text := '\(.*\)';/\1/p" "$DB_DIR/leveranskvitto_376_driftlik.sql")
 for fall in med_produkttester med_delprov utan_produkttester styrelsen_vantar styrelsen_stoppar; do
