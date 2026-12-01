@@ -33,6 +33,8 @@ declare
   pl uuid;
   plan_b uuid;
   planeringsuppdrag uuid;
+  prov_infrarun constant bigint := 390030001;
+  prov_infraansprak jsonb;
   stoppad_a uuid;
   uppdrag_a uuid;
   uppdrag_b uuid;
@@ -79,8 +81,19 @@ begin
     -- också behöver det egna repots läsbevis innan planen låses.
     if pid = b and current_setting('zeus.prov390_acceptans3', true) = '1' then
       perform zeus_byggplan_infra(b);
-      update zeus_projekt_infra set repo = 'zeus-projekt/prov-pl390-b', repo_id = '9003902',
-        repo_sha = repeat('b2', 20), vercel_project = 'prj_prov_pl390_b', status = 'klar' where project_id = b;
+      perform set_config('request.jwt.claims', tjanst, true);
+      prov_infraansprak := zeus_projekt_infra_ta(prov_infrarun);
+      if (prov_infraansprak->>'project_id')::uuid is distinct from b
+         or prov_infraansprak->>'repo' is distinct from 'zeus-projekt/prov-pl390-b' then
+        raise exception 'acceptansprov 3: provisioneringskön valde inte B:s eget repo';
+      end if;
+      r := zeus_projekt_infra_resultat(b, (prov_infraansprak->>'lease')::uuid, prov_infrarun,
+        jsonb_build_object('status', 'klar', 'repo_id', '9003902',
+          'repo_sha', repeat('b2', 20), 'vercel_project', 'prj_ProvPL390B'));
+      if r->>'status' is distinct from 'klar' or (r->>'project_id')::uuid is distinct from b then
+        raise exception 'acceptansprov 3: provisioneringen registrerade inte B:s underlag';
+      end if;
+      perform set_config('request.jwt.claims', '', true);
       planeringsuppdrag := pg_temp.pl390_planeringsuppdrag(b);
     end if;
     -- Här börjar provet efter sakligt godkänd plan och krav. Uppdragets ansvar att

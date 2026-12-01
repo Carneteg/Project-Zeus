@@ -33,11 +33,16 @@ begin
      or not has_function_privilege('service_role', 'public.zeus_projektledare_svep_390()', 'execute') then
     raise exception 'acceptansprov 3: publiceringsmandat eller arbets-RPC har fel räckvidd';
   end if;
-  -- Projektbygget finns efter uppsättning. 376 ska själv registrera den publicerade adressen.
-  perform set_config('zeus.projekt_fn', '1', true);
-  insert into zeus_projektbyggen (project_id, slug, vercel_projekt)
-    values (b, 'prov-pl390-b', 'prj_prov_pl390_b');
-  perform set_config('zeus.projekt_fn', '', true);
+  -- Projektbygget och dess mål kommer från den ordinarie provisioneringen.
+  if not exists (select 1 from zeus_projektbyggen p
+    join zeus_projekt_infra i on i.project_id = p.project_id
+    join zeus_moln_deployment_mal m on m.projekt_id = p.project_id and m.scope_key = p.project_id::text
+    where p.project_id = b and p.slug = 'prov-pl390-b' and p.url is null
+      and p.vercel_projekt = 'prj_ProvPL390B' and i.vercel_project = p.vercel_projekt
+      and m.project_id = p.vercel_projekt and m.repo_id = '9003902'
+      and i.repo_id = m.repo_id and i.repo = 'zeus-projekt/prov-pl390-b' and i.status = 'klar') then
+    raise exception 'acceptansprov 3: B saknar sitt ordinarie registrerade projektbygge';
+  end if;
   -- Granskarens godkända PR och rapporterade kostnad är externa fixtures här.
   perform set_config('zeus.byggorder_fn', '1', true);
   update zeus_byggorder o set status = 'godkand', pr_nummer = 390, head_sha = order_head,
