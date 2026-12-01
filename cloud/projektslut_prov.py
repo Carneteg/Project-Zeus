@@ -191,12 +191,10 @@ def run_case(underlag, checkout, team_id, *, signatur, invoke=None):
     except (OSError, ValueError, subprocess.SubprocessError):
         return _outcome('provkorning_ofullstandig', [], nasta, bindning)
 
-    release = {
-        'deployment_id': observation['deployment_id'],
-        'sha': observation['sha'],
-        'before_at': report['before_observed_at'],
-        'after_at': report['after_observed_at'],
-    }
+    release = {field: observation[field] for field in (
+        'deployment_id', 'sha', 'alias', 'project_id', 'repo_id', 'team_id', 'deployment_url',
+    )}
+    release.update(before_at=report['before_observed_at'], after_at=report['after_observed_at'])
     if any(row['status'] == 'fail' for row in fynd):
         return _outcome('produktkrav_underkant', fynd,
                         'Rätta de underkända kriterierna och pröva den nya releasen.', bindning, release)
