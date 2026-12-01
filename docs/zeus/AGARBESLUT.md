@@ -39,6 +39,17 @@ Samma dag svarade Tobias i ett formulär om Codex reservation av `worker_v1_2.py
 |---|---|---|---|
 | "Rättning 385 (idéintaget för G0) ändrar worker_v1_2.py, som Codex har reserverat. Får Claude skriva i den filen för 385?" | "Undantag: Claude skriver (Recommended)" | `worker_v1_2.py`, som står i Codex öppna uppdrag `codex-1185-planverifiering` | *Claudes tolkning:* ett engångsundantag. Det gäller bara 385-rättningen på grenen `claude/g0-agaruppdrag-en-mening` (`make_idea_ops`, `make_underlag_ops` och `UTKAST_INSTRUKTION`). Codex reservation i övrigt är orörd: raden `codex-1185-planverifiering` ändras inte, varken `agare`, `gren` eller skrivområdet. |
 
+## 1/12 2026: en nekad baslinjeanalys görs om i stället för att bli stående (386, grind G0)
+
+Underlag: Tobias i ett frågeformulär i Claude-sessionen 2026-12-01, efter utredningen av grind G0 (nytt projekt från ett ägaruppdrag på en mening till verifierad produktion). Utredningen (läsning av main och SELECT i drift): baslinjeanalysen för Lokal pantinsamling och Claude-BugHunter nekades fem gånger 24/11–27/11 med skälet `citatet "…" står inte i ide/efterfragan`, fast citaten står ordagrant i utdraget. 352:s citatkontroll godtar inte `ide/efterfragan` som källa för nuläget, och efter ett nej kommer varken ett nytt försök eller en fråga om Proceed eller Adjust. Orden står ordagrant.
+
+| Tobias ord, ordagrant | Gäller | Betyder i praktiken |
+|---|---|---|
+| "Rätta Zeus, kör om G0 (Recommended)" | Grind G0 och baslinjens nej | Zeus rättas så att ett nej på baslinjeanalysen ger ett nästa steg, och G0 körs om från början när rättningen är i drift. |
+| "kör alla tre förslagen" | Förslagen i samma formulär | *Claudes tolkning:* de tre delarna i uppdraget för migration 386: (1) en nekad baslinjeanalys görs om automatiskt med nejets skäl som underlag, högst två gånger, med trigger och svep varje timme, bara för analysuppdrag skapade efter installationen; (2) citatkontrollen godtar ett ordagrant citat ur idéns `ide/efterfragan` för nuläget; (3) efter sista försöket ett ärende hos claude (klass arbete), ingen ägarfråga. Vilka tre förslag formuläret visade står inte ordagrant här. |
+
+*Claudes tolkning:* av de två vägarna för citaten (godta idékortets fält som källa, eller släppa citatkravet för nuläget hos idéprojekt utan repo) är den första den minsta säkra: citatet prövas fortfarande ordagrant, `ide/efterfragan` skrivs bara av databasen ur den godkända idén, och syftet beläggs fortfarande inte ur efterfrågan. Rapporten avgör inget om efterfrågebevis (Tobias 2026-11-24: "det är jag som avgör det och inte zeus"); den visar citatet med källan, och ägaren svarar Proceed eller Adjust. Ramarna från 2026-11-27 ("Zeus skall hantera dessa") och 2026-11-30 ("Det får inte bli en ägarfråga." och "Ett stopp av det slaget ska alltid ge ett nästa steg inom en timme, så att ordern aldrig står still.") gäller också här. Mandat, budget, nycklar och nödstopp ändras inte. Pantinsamlingens och BugHunters nekade uppdrag skapades före installationen och rörs inte av 386. Migrationen kräver fristående granskning och Tobias drift-ja bundet till sha256; inget drift-ja är givet.
+
 ## 1/12 2026: tekniska blockers löser Zeus, affärsbeslut tar Tobias
 
 Underlag: Tobias i en Claude-chatt 2026-12-01 cirka 07 CET, efter en förmågeanalys av Zeus, och hans svar i ett frågeformulär samma morgon. Orden står ordagrant.
