@@ -65,19 +65,25 @@ def fixture_capacity(db):
 begin;
 update zeus_installningar set varde='true' where nyckel in
  ('exekverare.via_vaxel','exekverare.molnet','bygge.molnet','bygge.modellval_auto');
-update zeus_installningar set varde='0' where nyckel='bygge.modell_utforska_procent';
 update zeus_installningar set varde='100' where nyckel='moln.tak_sek_per_manad';
 insert into agent_workers(name,enabled,capabilities)
 select 'zeus-cloud',true,array['board','cloud'] where not exists (select from agent_workers where name='zeus-cloud');
-update agent_workers set enabled=true where name='zeus-cloud';
-select set_config('zeus.secret_fn','1',true) as satt \gset
-insert into zeus_secrets(grupp_id,workspace_id,kind,label,vault_secret_id,last4,status)
-select gen_random_uuid(),w.id,s.provider,'G0 lokal testreferens',gen_random_uuid(),'prov','fungerar'
-from zeus_workspaces w cross join (values ('anthropic'),('openai'),('moonshot')) s(provider)
-where w.slug='projekt' and not exists
-(select from zeus_secrets t where t.workspace_id=w.id and t.kind=s.provider and t.aktiv);
+-- 172/188 låter endast en exekverare vara aktiv. Planeringens provworker har redan avslutat uppdraget.
+update agent_workers set enabled=(name='zeus-cloud') where enabled is distinct from (name='zeus-cloud');
+update zeus_workspaces set status='aktiv', vaxel_pa=true,
+  tillatna_leverantorer=array(select distinct k from unnest(tillatna_leverantorer||array['anthropic','moonshot']) k)
+where slug='projekt';
+update zeus_providers set aktiv=true where id in ('anthropic','moonshot');
+-- 190/279:s befintliga testhjälp skapar bara lokala referenser och syntetiska arbetsrollskvitton.
+select zeus_testhjalp_projekt_nycklar();
 commit;
 """)
+    assert db.json("select to_jsonb(zeus_moln_hinder());") is None
+    for role in ("koda-liten", "koda-stor", "granska"):
+        candidates = db.json("""
+select count(*) from zeus_modell_ranking('projekt',:'role',true) where eligible and receipt_id is not null;
+""", role=role)
+        assert candidates > 0, f"279 saknar behörig syntetisk modell för {role}"
 
 
 def start_worker(db, fixture, github, plan, order):
