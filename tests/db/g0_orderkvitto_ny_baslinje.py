@@ -131,7 +131,12 @@ def start_control_run(db, task, run_id):
 
 def finish_control_run(db, job):
     result = db.json("select zeus_moln_klar(:'job'::uuid,'klar',0,null);", service=True, job=job)
-    assert result == {"status": "klar", "kostnad_sek": 0}, result
+    persisted = db.json("""
+select jsonb_build_object('status',status,'kostnad_sek',kostnad_sek)
+from zeus_moln_korningar where id=:'job'::uuid;
+""", job=job)
+    assert result == persisted == {"status": "klar", "kostnad_sek": None}, (job, result, persisted)
+    print(f"G0 kontrollkörning {job} avslutad, oavräknad utan GitHub:s körningskvitto.", flush=True)
 
 
 def claim_control_task(db, task, worker):
