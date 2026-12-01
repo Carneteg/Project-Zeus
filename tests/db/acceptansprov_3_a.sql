@@ -20,8 +20,8 @@ begin
   if svar->>'lage' is distinct from 'vantar_agare' or (svar->>'agarbeslut_id')::uuid is distinct from affar
      or not exists (select 1 from zeus_arende where id = teknik and project_id = a
        and kalla = 'projektledare' and status = 'oppen')
-     or not exists (select 1 from zeus_agarbeslut where id = affar and project_id = a
-       and beslutsklass = 'affar' and status = 'vantar' and svar is null)
+     or not exists (select 1 from zeus_agarbeslut d where d.id = affar and d.project_id = a
+       and d.beslutsklass = 'affar' and d.status = 'vantar' and d.svar is null)
      or zeus_projekt_mandat_tillater(a, 'publicera') then
     raise exception 'acceptansprov 3: A har inte kvar både tekniskt hinder och affärsbeslut: %', svar;
   end if;

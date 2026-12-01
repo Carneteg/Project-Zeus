@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/rpc/zeus_ide_underlag_skicka.args.v1.json",
   "title": "RPC zeus_ide_underlag_skicka(): ägaren lämnar en fil som underlag för en egen idé (110)",
-  "description": "Bara ägaren. Ladda först upp filen till bucketen zeus-ideunderlag (contracts/storage/zeus-ideunderlag.json) och anropa sedan med samma sökväg. Databasen kontrollerar att filen finns, typen, storleken och dygnets tak (ide.underlag_per_dygn) och skapar ett uppdrag där Zeus agent fyller idékortet; idén analyseras sedan av rådets skills, Domaren och The board. Nekas med zeus_spärr: inte ägaren, nödstopp, fel sökväg, filen saknas, fel typ, för stor, redan lämnad, taket nått.",
+  "description": "Bara ägaren. Ladda först upp filen till bucketen zeus-ideunderlag (contracts/storage/zeus-ideunderlag.json) och anropa sedan med samma sökväg. Databasen kontrollerar att filen finns, typen, storleken och dygnets tak (ide.underlag_per_dygn) och skapar ett uppdrag där Zeus agent fyller idékortet; idén analyseras sedan av rådets skills, Domaren och The board. Nekas med zeus_spärr: inte ägaren, nödstopp, fel sökväg, filen saknas, fel typ, för stor, redan lämnad, taket nått. 388: samma ägare och samma innehåll (lagringens eTag och storlek) inom tio minuter, eller ett underlag som fortfarande väntar eller analyseras, ger samma underlag tillbaka (aterbrukad i svaret) i stället för ett nytt uppdrag; samma begärande-ID ger alltid samma underlag.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -21,6 +21,19 @@
       ],
       "maxLength": 500,
       "description": "Valfri rad till agenten, till exempel vad Tobias vill att analysen tittar extra på."
+    },
+    "p_begaran_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "Valfritt begärande-ID (388), ett uuid per ägarens handling. Samma ID ger samma underlag tillbaka, också vid en omsändning. Kräver att p_anteckning skickas (null går bra)."
     }
+  },
+  "dependentRequired": {
+    "p_begaran_id": [
+      "p_anteckning"
+    ]
   }
 }
