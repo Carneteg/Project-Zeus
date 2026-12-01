@@ -140,6 +140,9 @@ JS
     -c "alter database $FALL_DB set zeus.g0_fixture = 'local-only'"
   pg -At -d "$FALL_DB" -v "g0_fixture_owner_claims=$AGARE" -v "g0_fixture_fall=$fall" \
     -v "g0_fixture_boardsvar=$STYRELSESVAR" -v "g0_fixture_kriterier=$KRITERIER" -f - < "$DB_DIR/g0_mandat.sql"
+  if [[ "$fall" == med_produkttester ]]; then
+    pg -At -d "$FALL_DB" -f - < "$DB_DIR/g0_mandat_baslinje.sql"
+  fi
   pg -d postgres -c "drop database $FALL_DB"
 done
 
