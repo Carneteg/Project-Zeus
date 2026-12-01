@@ -46,3 +46,38 @@ jobs:
           persist-credentials: false
       - name: Prova exakta migrationskällor och återställningen
         run: sh tests/db/korsprov_387_388/kor.sh .zeus-ci/b18-387 .zeus-ci/g0-388
+
+  projektledare:
+    if: >-
+      github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'codex/prov-387-388-9576919e-3084f136' &&
+      contains(github.event.pull_request.labels.*.name, 'klar-for-merge')
+    name: 383 och 390 på PostgreSQL 16
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b4c9e4a5c269b547da7a1587733505b15f8ea8bf
+          path: .zeus-ci/x6-383
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 30748357a228c9cf517af6748d5fade532506e04
+          path: .zeus-ci/pl-390
+          persist-credentials: false
+      - name: Prova versionsavslag och båda återställningarna
+        run: sh tests/db/korsprov_387_388/kor_383_390.sh .zeus-ci/x6-383 .zeus-ci/pl-390
