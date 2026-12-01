@@ -67,6 +67,10 @@ declare
   expertantal int;
   updaterade int;
   ko_id uuid;
+  v_annan_id uuid;
+  v_annan_kalla text;
+  v_mal_id uuid;
+  v_roll text;
   steg int;
 begin
   -- Fixtur för vanlig Storage-uppladdning. Inget idé-, rond-, besluts- eller mandatobjekt sätts in för hand.
@@ -123,11 +127,26 @@ begin
       'expertuppdrag',expertantal, 'tidig_domare_nekad',true, 'tidig_board_nekad',true, 'conditional',true);
 
     for steg in 1..expertantal + 2 loop
-      select id, rad_roll, rad_id into t from claim_next_task_ws(worker, array['zeus']);
-      if t.rad_id is distinct from rad
-         or t.rad_roll is distinct from (case when steg <= expertantal then 'expert' when steg = expertantal + 1 then 'domare' else 'board' end) then
-        raise exception 'ordinarie kö gav fel rådsskede (rond %, steg %, roll %, råd %): %',
-          v_rond, steg, t.rad_roll, t.rad_id,
+      v_roll := case when steg <= expertantal then 'expert' when steg = expertantal + 1 then 'domare' else 'board' end;
+      begin
+        select id, rad_roll, rad_id, source into t from claim_next_task_ws(worker, array['zeus']);
+        if t.id is not null and t.rad_id is distinct from rad then
+          v_annan_id := t.id;
+          v_annan_kalla := t.source;
+          raise sqlstate 'P0391' using message = 'ett annat arbetsuppdrag ligger före i den globala kön';
+        end if;
+      exception when sqlstate 'P0391' then
+        -- Återställ den spekulativa claimen. Molnworkerns ordinarie riktade
+        -- claim använder samma arbetsyta, behörighet och rådsberoenden.
+        raise notice 'G0: rond % använd riktad köclaim eftersom % (%) ligger först globalt.',
+          v_rond, v_annan_id, v_annan_kalla;
+        select x.id into v_mal_id from agent_tasks x where x.rad_id = rad and x.rad_roll = v_roll and x.status = 'pending'
+        order by x.created_at, x.id limit 1;
+        select id, rad_roll, rad_id, source into t from claim_specific_task_ws(worker, array['zeus'], v_mal_id);
+      end;
+      if t.rad_id is distinct from rad or t.rad_roll is distinct from v_roll then
+        raise exception 'ordinarie kö gav fel rådsskede (rond %, steg %, uppdrag %, källa %, roll %, råd %): %',
+          v_rond, steg, t.id, t.source, t.rad_roll, t.rad_id,
           jsonb_build_object(
             'worker_enabled', (select y.enabled from agent_workers y where y.id = worker),
             'uppdrag', (select jsonb_agg(jsonb_build_object(
