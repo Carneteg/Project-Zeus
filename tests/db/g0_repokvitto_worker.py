@@ -247,12 +247,34 @@ where id=:'task'::uuid and claimed_by=:'w'::uuid and status='claimed' returning 
     assert result == task
 
 
+def plansvar(fixture, *, bound=True):
+    plan = MODEL_PLAN.copy()
+    if bound:
+        plan["motivering"] += f" [BASELINE {fixture['baseline']}]"
+    return "Syntetiskt plansvar.\n\u0060\u0060\u0060json\n" + json.dumps(plan, ensure_ascii=False) + "\n\u0060\u0060\u0060"
+
+
+def check_missing_baseline(db, fixture, task):
+    observed = db.json("""
+begin;
+update agent_tasks set status='completed', completed_at=clock_timestamp(), result=:'resultat'
+where id=:'task'::uuid and claimed_by=:'w'::uuid and status='running';
+select jsonb_build_object('orsak', e.data->>'orsak',
+  'planer', (select count(*) from zeus_byggplaner where foreslagen_av_task=:'task'::uuid))
+from agent_events e where e.task_id=:'task'::uuid and e.event_type='byggplan_forslag_nekat';
+rollback;
+""", service=True, w=fixture["worker"], task=task, resultat=plansvar(fixture, bound=False))
+    assert observed == {"orsak": f"zeus_spärr: planen hänvisar inte till den godkända baslinjen ([BASELINE {fixture['baseline']}])",
+                        "planer": 0}, observed
+    print("G0/X6: det annars giltiga plansvaret utan sitt baslinje-ID nekades av den ordinarie grinden.", flush=True)
+
+
 def submit_plan(db, fixture, task):
     result = db.json("""
 update agent_tasks set status='completed', completed_at=clock_timestamp(), result=:'resultat'
 where id=:'task'::uuid and claimed_by=:'w'::uuid and status='running' returning to_jsonb(id);
 """, service=True, w=fixture["worker"], task=task,
-        resultat="Syntetiskt plansvar.\n\u0060\u0060\u0060json\n" + json.dumps(MODEL_PLAN, ensure_ascii=False) + "\n\u0060\u0060\u0060")
+        resultat=plansvar(fixture))
     assert result == task
     proposal = plan_for(db, task)
     if proposal is None:
@@ -354,7 +376,18 @@ and data->>'project_id'=:'p' and data->>'orsak'='repo_saknas'));
         assert denied.returncode and "saknar ett giltigt läskvitto" in denied.stderr.decode(), denied.stderr
         private_repo(db, fixture, github)
         task = db.rpc("zeus_planrepo_forlagg_383", {})
-        assert task and task != old_task
+        if not task:
+            # Felsök samma interna hinder med ersättningen inom en transaktion som rullas tillbaka.
+            blocker = db.json("""
+begin;
+set local zeus.byggorder_fn='1';
+update zeus_byggplaner set status='ersatt', beslutad_at=now() where id=:'plan'::uuid and status='forslag';
+select to_jsonb(zeus_nasta_plan_hinder(:'p'::uuid));
+rollback;
+""", plan=old_plan["plan"], p=fixture["project"])
+            raise AssertionError(f"383 köade inte om efter giltigt repo; faktiskt hinder: {blocker}; "
+                                 f"ursprungligt förslag efter anropet: {plan_for(db, old_task)}")
+        assert task != old_task
         settled = plan_for(db, old_task)
         assert settled["status"] == "ersatt" and settled["fragestatus"] == "inaktuell", settled
         assert db.rpc("zeus_planrepo_forlagg_383", {}) is None
@@ -365,6 +398,8 @@ and data->>'project_id'=:'p' and data->>'orsak'='repo_saknas'));
     claim(db, fixture, task)
     proof = read_repo(db, fixture, task, github)
     print(f"G0/X6: ordinarie worker sparade läskvitto för {github.repo} vid lokal Git-SHA {proof['sha']}.", flush=True)
+    if not early:
+        check_missing_baseline(db, fixture, task)
     assert db.json("select count(*) from zeus_byggplaner where foreslagen_av_task=:'t'::uuid;", t=task) == 0
     plan = submit_plan(db, fixture, task)
     assert plan["repo_orsak"] is None and plan["repo_last_sha"] == proof["sha"]
