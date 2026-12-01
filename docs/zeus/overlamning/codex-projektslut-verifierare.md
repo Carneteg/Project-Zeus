@@ -4,13 +4,12 @@ Arbetaren kopplar ett befintligt verifieringsärende från projektledaren i 390 
 
 ## Kö och förutsättningar
 
-Kör kommandot på verifieringsvärden för ett projekt där ordinarie projektledare redan öppnat ett verifieringsärende. Använd befintlig tjänstkonfiguration för Supabase, lästoken för Vercel och en ren checkout av registrerat projektrepo på kvittokedjans slutliga SHA. Värden behöver produktprovets Node-, Docker- och Chromium-miljö inklusive fungerande processandbox. Team-ID kommer från registrerad Vercel-miljö. Observeraren kontrollerar att det faktiska teamet, projekt-ID, repo-ID, produktionsalias och revision stämmer. Arbetaren startar ingen pilot eller schemaläggning.
+Kör kommandot på verifieringsvärden för ett projekt där ordinarie projektledare redan öppnat ett verifieringsärende. Använd befintlig tjänstkonfiguration för Supabase, lästoken för Vercel och en ren checkout av registrerat projektrepo på kvittokedjans slutliga SHA. Värden behöver produktprovets Node-, Docker- och Chromium-miljö inklusive fungerande processandbox. Databasen läser team-ID från projektets låsta infrastrukturrad och binder det till samma anspråk. En valfri parameter på kommandoraden kontrollerar att förväntat team överensstämmer. Observeraren kontrollerar att det faktiska teamet, projekt-ID, repo-ID, produktionsalias och revision stämmer. Arbetaren startar ingen pilot eller schemaläggning.
 
 ```sh
 python3 scripts/projektslut_verifierare.py \
   --projekt 34892b56-244f-4bb0-b2f0-b39827af8644 \
-  --checkout /srv/zeus/checkouts/elpriskollen \
-  --team-id "$VERCEL_TEAM_ID"
+  --checkout /srv/zeus/checkouts/elpriskollen
 ```
 
 Varje anrop tar högst ett ärende. Databasen lämnar en lease på tio minuter, knuten till exakt ärendesignatur och fryst underlag. Under pågående prov ber arbetaren om en förlängning var 45:e sekund. När processen avslutas kan en annan värd fortsätta efter utgången lease. En förlorad lease avbryter den lokala processgruppen. Om svaret på sista sparandet försvinner kan samma rapport och lease skickas igen utan dubbla omtag. Gammal lease, ändrade krav, annan release och paus kan aldrig skapa ett nytt godkänt resultat.
