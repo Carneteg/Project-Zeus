@@ -37,7 +37,9 @@ begin
   if p_projekt is null or to_regclass('public.zeus_projektledare_arbete_390') is null then return null; end if;
   select * into pilot from public.zeus_projektledare_arbete_390 where project_id=p_projekt for update nowait;
   if not found or pilot.lage <> 'vantar_slutbevis' or pilot.arende_id is null then return null; end if;
-  perform 1 from public.board_projects where id=p_projekt and status='aktiv' for share nowait;
+  -- Samma budget- och projektradsordning som 390 och normalt beslut av ny plan enligt 229.
+  if not public.zeus_projektledare_las_390(p_projekt) then return null; end if;
+  perform 1 from public.board_projects where id=p_projekt and status='aktiv';
   if not found or (public.zeus_installning('nodstopp') #>> '{}') is distinct from 'false'
      or public.zeus_projekt_pausar(p_projekt) or public.zeus_projekt_leverans_hinder(p_projekt) is not null then
     return null;
