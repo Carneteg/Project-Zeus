@@ -62,7 +62,8 @@
 --   zeus_selftest_fasgrind_357()          b85b98d47c80000bbd2a6b5cfd6b4eaf (357) -> c5cd8ec892a5e406af0afa7065facf4e
 --   zeus_beteende_fas_fast(uuid[],timestamptz) a105eaa4a0fe6a706a5935e507471cfa (262) -> 38dcdff87c9688eeeb1a36b1d5cf022c
 -- Kontrollerade, oförändrade: zeus_steg_auto(uuid) 60d56c9845ad99ce8b076c0b51343608, zeus_fasgrind_svep()
--- 02b3b2e66292394befdcf0ecb5f53d33, zeus_projekt_leveranskvitto_bedom(uuid) 52987d6f147a6769d2c502300d2346e4, vyn
+-- 02b3b2e66292394befdcf0ecb5f53d33, zeus_projekt_leveranskvitto_bedom(uuid) 52987d6f147a6769d2c502300d2346e4 (376) eller
+-- daf6d9aa9fd58104c0829eba7e07dfa9 (387 på 376; bara läsning, 388 ändrar den inte), vyn
 -- zeus_cell_styrning md5(pg_get_viewdef) 700843e1d327d25255a9e951d1a3dd7c (357).
 -- Ägare, ACL, säkerhet, volatilitet och search_path står kvar för de ersatta funktionerna (create or replace och execute av
 -- pg_get_functiondef). Nya funktioner har fast search_path; bara den nya anropsformen (2) kan anropas, och bara av
@@ -75,6 +76,7 @@
 do $kontroll388$
 declare
   r record;
+  v_bedom text;
 begin
   if to_regprocedure('public.zeus_selftest_g0_388()') is not null
      or to_regprocedure('public.zeus_ide_underlag_skicka(text,text,uuid)') is not null
@@ -92,12 +94,17 @@ begin
       ('public.zeus_selftest_fasgrind_357()', 'b85b98d47c80000bbd2a6b5cfd6b4eaf'),
       ('public.zeus_steg_auto(uuid)', '60d56c9845ad99ce8b076c0b51343608'),
       ('public.zeus_fasgrind_svep()', '02b3b2e66292394befdcf0ecb5f53d33'),
-      ('public.zeus_beteende_fas_fast(uuid[],timestamptz)', 'a105eaa4a0fe6a706a5935e507471cfa'),
-      ('public.zeus_projekt_leveranskvitto_bedom(uuid)', '52987d6f147a6769d2c502300d2346e4')) x(fn, fore) loop
+      ('public.zeus_beteende_fas_fast(uuid[],timestamptz)', 'a105eaa4a0fe6a706a5935e507471cfa')) x(fn, fore) loop
     if (select md5(prosrc) from pg_proc where oid = to_regprocedure(r.fn)) is distinct from r.fore then
       raise exception '388: oväntad källa för % före installation', r.fn;
     end if;
   end loop;
+  -- Läsgrind: 388 läser leveransbedömningen men ändrar den inte. CI:s byggordning lägger 387 före 388, så både 376:s
+  -- källa och 387:s källa på 376 godtas; null och andra källor stoppar.
+  v_bedom := (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_projekt_leveranskvitto_bedom(uuid)'));
+  if v_bedom is null or v_bedom not in ('52987d6f147a6769d2c502300d2346e4', 'daf6d9aa9fd58104c0829eba7e07dfa9') then
+    raise exception '388: oväntad källa för public.zeus_projekt_leveranskvitto_bedom(uuid) före installation';
+  end if;
   if md5(pg_get_viewdef('public.zeus_cell_styrning'::regclass)) is distinct from '700843e1d327d25255a9e951d1a3dd7c' then
     raise exception '388: oväntad källa för vyn zeus_cell_styrning före installation';
   end if;

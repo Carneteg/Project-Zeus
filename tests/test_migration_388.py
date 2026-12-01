@@ -59,6 +59,21 @@ class Intaget(unittest.TestCase):
         self.assertLess(SQL.index("redan installerad"), SQL.index("alter table"))
         self.assertLess(SQL.index("385 saknas"), SQL.index("alter table"))
 
+    def test_lasgrinden_for_leveransbedomningen(self):
+        """388 läser 376:s leveransbedömning men ändrar den inte; CI bygger 387 före 388, så båda källorna godtas."""
+        kontroll = SQL[SQL.index("$kontroll388$"):SQL.index("$kontroll388$;")]
+        f376 = (ROOT / "supabase/migrations/376_leveranskvitto.sql")
+        if not f376.exists():
+            f376 = next((ROOT / "supabase/migrations").glob("376_*.sql"))
+        kalla376 = md5(funktion(f376.read_text(encoding="utf-8"), "zeus_projekt_leveranskvitto_bedom(")[1])
+        self.assertEqual(kalla376, "52987d6f147a6769d2c502300d2346e4")
+        loop = kontroll[kontroll.index("for r in select"):kontroll.index("end loop")]
+        self.assertNotIn("leveranskvitto_bedom", loop)
+        self.assertIn("v_bedom is null or v_bedom not in ('52987d6f147a6769d2c502300d2346e4', "
+                      "'daf6d9aa9fd58104c0829eba7e07dfa9')", kontroll)
+        self.assertLess(SQL.index("v_bedom not in"), SQL.index("alter table"))
+        self.assertNotIn("function public.zeus_projekt_leveranskvitto_bedom", SQL.lower().replace("or replace ", ""))
+
     def test_385_ordagrant_utom_388_raderna(self):
         fore = funktion(F385, "zeus_ide_underlag_skicka(")[1].splitlines()
         efter = funktion(SQL, "zeus_ide_underlag_skicka(p_sokvag text, p_anteckning text default null)")[1].splitlines()
