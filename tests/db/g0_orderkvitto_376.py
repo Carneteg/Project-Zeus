@@ -18,7 +18,9 @@ def publication_for(database, github, state):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             for entry in ("index.html", "zeus-besok.js", "zeus-vantelista.js", "zeus-kontakt.js"):
-                (directory / entry).write_bytes(github.git("show", sha+":"+entry))
+                asset = github.git("show", sha+":"+entry)
+                assert asset == github.git("show", original+":"+entry), entry
+                (directory / entry).write_bytes(asset)
             assert not (directory / "docs/specifikation.md").exists()
             def observe(url):
                 def mapped(args, **kw):

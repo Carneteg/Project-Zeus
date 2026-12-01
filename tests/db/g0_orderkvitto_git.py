@@ -1,6 +1,7 @@
 """G0:s lokala GitHub-gräns. Produktens egna tester kör från den exakta Git-revisionen före varje checks-svar."""
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import tarfile
@@ -42,7 +43,8 @@ def project_ci(github, head):
             archive.extractall(tmp, filter="data")
         result = subprocess.run(["docker", "run", "--rm", "--network", "none", "--read-only",
             "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=512m",
-            "--mount", f"type=bind,src={tmp},dst=/source,readonly", "--tmpfs", "/tmp", "--tmpfs", "/job",
+            "--user", f"{os.getuid()}:{os.getgid()}", "--mount", f"type=bind,src={tmp},dst=/source,readonly",
+            "--tmpfs", "/tmp:rw,mode=1777", "--tmpfs", "/job:rw,mode=1777",
             "-e", "HOME=/tmp", "-w", "/job", NODE_IMAGE, "sh", "-ec",
             "cp -R /source/. .; if [ -f package-lock.json ]; then npm ci --offline --ignore-scripts --no-audit --no-fund; fi; npm test"],
             capture_output=True, timeout=100)
