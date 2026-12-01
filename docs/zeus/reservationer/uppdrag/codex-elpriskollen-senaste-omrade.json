@@ -6,10 +6,11 @@
   "granskare": "fristående granskare",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "Endast egen produktpatch och egna körbara regressionsprov för zeus-projekt/elpriskollen i docs/zeus/overlamning/elpriskollen-omradesbyte/, egen överlämning och uppdragsrad.",
+  "skrivomrade": "Endast egen produktpatch och egna körbara regressionsprov för zeus-projekt/elpriskollen i docs/zeus/overlamning/elpriskollen-omradesbyte/, egen överlämning och uppdragsrad. Det avgränsade PR-provet i .github/workflows/elpriskollen-omradesbyte.yml använder en nätlös Chromium-körning.",
   "klart": "Fördröjda äldre områdessvar skriver aldrig över de nya timpriserna, dagens spann eller laddningsstatus. Belägg både före och efter på kontrollerade produktbytes.",
   "beroenden": "K1 i #1218, faktisk produktinhämtning i #1250. Produktens egen ordinarie åtkomst krävs för en produkt-PR.",
   "kraver_tobias": "Inget köp eller nytt affärsbeslut.",
   "lage": "Reserverat före kod. Publika källans exakta app.js finns i #1250:s verifierade HTTP-kvitto, GitHub-anslutningen saknar läsning till produktrepot.",
-  "gren": "codex/elpriskollen-senaste-omrade"
+  "gren": "codex/elpriskollen-senaste-omrade",
+  "pr": 1253
 }
