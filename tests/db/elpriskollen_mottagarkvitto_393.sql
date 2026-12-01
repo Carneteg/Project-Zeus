@@ -4,9 +4,9 @@
 do $guard$
 begin
   if current_database() !~ '^zeus_selftest_k4393_[0-9]+$'
-     or (inet_server_addr() is not null and not (inet_server_addr() <<= '127.0.0.0/8'::inet)
-         and inet_server_addr() <> '::1'::inet)
-     or to_regclass('supabase_migrations.schema_migrations') is not null then
+     or current_setting('zeus.k4_test_fixture', true) is distinct from 'local-only'
+     or to_regclass('supabase_migrations.schema_migrations') is not null
+     or not coalesce(pg_get_functiondef(to_regprocedure('cron.schedule(text,text,text)')) like '%select 1::bigint%', false) then
     raise exception '393 kräver en kastbar lokal testdatabas';
   end if;
 end $guard$;

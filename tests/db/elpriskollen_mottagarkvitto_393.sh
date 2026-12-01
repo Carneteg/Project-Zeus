@@ -11,7 +11,8 @@ DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO=$(CDPATH= cd -- "$DIR/../.." && pwd)
 TMP=$(mktemp -d)
 trap 'dropdb --if-exists -- "$DB"; rm -rf -- "$TMP"' EXIT
-psql -Xq -v ON_ERROR_STOP=1 -d postgres -c "create database \"$DB\" template \"$BASE\" strategy file_copy"
+psql -Xq -v ON_ERROR_STOP=1 -d postgres -c "create database \"$DB\" template \"$BASE\" strategy file_copy" \
+  -c "alter database \"$DB\" set zeus.k4_test_fixture = 'local-only'"
 q() { psql -XAtq -v ON_ERROR_STOP=1 -d "$DB" "$@"; }
 schema() { pg_dump --schema-only --no-owner --dbname "$DB" | sed '/^\\restrict /d; /^\\unrestrict /d'; }
 schema >"$TMP/fore"
