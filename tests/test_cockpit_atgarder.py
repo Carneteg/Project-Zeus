@@ -36,7 +36,7 @@ def review(head=HEAD):
 
 class Evidence(unittest.TestCase):
     def gateway(self, changes=None):
-        values = {'pr': pr(), 'files': [{'filename': 'sites-admin/v3/src/styles.css'}],
+        values = {'pr': pr(), 'files': [{'filename': 'sites-admin/v3/src/styles.css', 'status': 'modified'}],
                   'reviews': [review()], 'comments': []}
         values.update(changes or {})
         def get(url, token):
@@ -135,7 +135,7 @@ class Evidence(unittest.TestCase):
         self.assertIn('inte en verifierad leverans', row['nasta'])
 
     def test_unprotected_css_does_not_ask_for_owner_merge(self):
-        self.assertFalse(self.result({'files': [{'filename': 'sites-admin/style.css'}]})['agare_kravs'])
+        self.assertFalse(self.result({'files': [{'filename': 'sites-admin/style.css', 'status': 'modified'}]})['agare_kravs'])
 
     def test_publish_is_a_narrow_rpc_not_a_github_merge_or_yes(self):
         seen = []
@@ -195,7 +195,7 @@ class AgarfragaUtanKvalitet316(unittest.TestCase):
     grön på exakt headen och inga blockerande fynd finns, utan giltigt kvalitetsbevis."""
     gateway = Evidence.gateway
     result = Evidence.result
-    C_FIL = [{'filename': 'supabase/migrations/316_mergevakt_cockpit_ja.sql'}]
+    C_FIL = [{'filename': 'scripts/merge_vakt.py', 'status': 'modified'}]
 
     def test_c_listad_med_gron_ci_blir_redo_utan_kvalitetsbevis(self):
         item = self.result({'files': self.C_FIL})
@@ -298,6 +298,163 @@ class AgarfragaUtanKvalitet316(unittest.TestCase):
         self.assertIn("and not (p->'agare_kravs' is not distinct from 'true'::jsonb\n"
                       "             and p#>'{kvalitet,blockerande_fynd}' is not distinct from 'false'::jsonb) then", mig)
         self.assertIn("and r.auto_bevis#>'{kvalitet,blockerande_fynd}'='false'::jsonb and zeus_kvalitet_giltig(r.auto_bevis->'kvalitet',r.auto_bevis->>'head_sha')", mig)
+
+
+def fil(namn, status='modified', **extra):
+    return {'filename': namn, 'status': status, **extra}
+
+
+VANLIG_SQL = ('create table if not exists zeus_prov_999 (id bigserial primary key, namn text not null);\n'
+              'alter table zeus_prov_999 enable row level security;\n'
+              'revoke all on zeus_prov_999 from anon, authenticated;\n')
+KONTRAKT_1209 = ('@@ -344,6 +344,8 @@ jobs:\n         run: deno check supabase/functions/vaxel/index.ts\n'
+                 '       - name: Deno-tester mot kontraktet\n         run: deno test --allow-read supabase/functions/vaxel/\n'
+                 '+      - name: X7-formkontroll i Växeln\n+        run: deno test --no-config --allow-read tests/x7/\n'
+                 '       - name: Typkontroll och behörighetsprov för läskvitto\n')
+
+
+class AgarkortGrans(unittest.TestCase):
+    """Ägarbeslutet 2026-12-01 (Tobias: "ja, bygg gränsen"): ägarkort bara för styrfiler, Claudes grindar, pengar,
+    nycklar och nödstopp, och radering av data. Osäker klassning ger kort."""
+    gateway = Evidence.gateway
+    result = Evidence.result
+
+    def krav(self, filer, sql=None, antal=None):
+        return c.agarkort_krav(filer, (lambda namn: sql) if sql is not None else None, antal)
+
+    def assertKort(self, filer, ord_, sql=None):
+        krav, skal = self.krav(filer, sql)
+        self.assertTrue(krav, filer)
+        self.assertTrue(any(ord_ in s for s in skal), skal)
+
+    def assertInget(self, filer, sql=None):
+        self.assertEqual(self.krav(filer, sql), (False, []), filer)
+
+    def test_punkt1_styrfilerna(self):
+        for namn in ('AGENTS.md', 'CLAUDE.md', 'docs/ZEUS-UPPDRAG.md', 'docs/zeus/AGARBESLUT.md'):
+            self.assertKort([fil(namn)], 'styrfil')
+        # också när styrfilen flyttas bort
+        self.assertKort([fil('docs/gammal.md', 'renamed', previous_filename='AGENTS.md')], 'styrfil')
+
+    def test_punkt2_claudes_grindar(self):
+        for namn in ('scripts/merge_vakt.py', 'scripts/zeus_drift_godkand.py', 'scripts/drift_klassa.py',
+                     'supabase/migrations/DRIFT_JA.json', '.github/workflows/zeus-drift-godkand.yml',
+                     '.github/workflows/zeus-merge-vakt.yml', '.github/workflows/zeus-agarbeslut.yml',
+                     'scripts/kvalitet.py', 'scripts/ci_databas_behovs.py', 'scripts/reservationer.py',
+                     'docs/zeus/RESERVATIONER.json', 'tests/test_reservationer.py', 'scripts/cockpit_atgarder.py'):
+            self.assertKort([fil(namn)], 'Claudes grind')
+        self.assertKort([fil('supabase/migrations/999_prov.sql', 'added')], 'Claudes grind',
+                        'create or replace function zeus_merge_vakt() returns jsonb language plpgsql as $$ begin '
+                        'return null; end $$;\n')
+
+    def test_punkt2_kontrollworkflow_bara_rena_tillagg_ar_fria(self):
+        k = '.github/workflows/kontrakt.yml'
+        self.assertInget([fil(k, patch=KONTRAKT_1209)])
+        self.assertInget([fil('.github/workflows/zeus-quality.yml', patch=KONTRAKT_1209)])
+        for patch in (KONTRAKT_1209 + '-      - run: pytest\n',                       # borttagen rad
+                      KONTRAKT_1209 + '+        continue-on-error: true\n',           # tystar fel
+                      KONTRAKT_1209 + '+    name: Kontrakt, Sites, databas och worker\n',  # jobbnivå
+                      KONTRAKT_1209 + '+        run: pytest || true\n',
+                      KONTRAKT_1209 + '+        env:\n+          T: ${{ secrets.X }}\n', None, ''):
+            self.assertKort([fil(k, patch=patch)], 'obligatoriska kontroller')
+        self.assertKort([fil(k, 'added', patch=KONTRAKT_1209)], 'obligatoriska kontroller')
+
+    def test_punkt3_pengar_nycklar_nodstopp(self):
+        for namn, ord_ in (('.env', 'nycklar'), ('cloud/nyckelkontroll.py', 'nycklar'), ('deploy/id_rsa', 'nycklar'),
+                           ('tests/fixtur.pem', 'nycklar'), ('supabase/functions/stripe/index.ts', 'pengar'),
+                           ('cloud/budget.py', 'pengar'), ('scripts/satt_tak.py', 'pengar'),
+                           ('cloud/nodstopp.py', 'pengar'), ('contracts/moduler/betalning.json', 'pengar')):
+            self.assertKort([fil(namn)], ord_)
+        m = [fil('supabase/migrations/999_prov.sql', 'added')]
+        self.assertKort(m, 'nödstopp', "update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';\n")
+        self.assertKort(m, 'nycklar', "create or replace function zeus_x_999() returns int language sql security definer "
+                        "set search_path = '' as $$ select count(*)::int from public.zeus_secrets $$;\n"
+                        "revoke all on function zeus_x_999() from public, anon, authenticated;\n")
+        self.assertKort(m, 'pengar', 'create or replace function zeus_budget_prov_999() returns int language sql '
+                        'as $$ select 1 $$;\n')
+
+    def test_punkt4_radering_enligt_driftklassaren(self):
+        m = [fil('supabase/migrations/999_prov.sql', 'modified')]
+        for sql in (VANLIG_SQL + 'delete from agent_events;\n', 'drop table zeus_gammal;\n',
+                    'alter table agent_tasks drop column gammal;\n', 'truncate agent_events;\n'):
+            self.assertKort(m, 'radering av data', sql)
+
+    def test_inget_kort_for_ovrigt(self):
+        for filer in ([fil('tests/test_x.py'), fil('tests/test_budget.py'), fil('cloud/test_workflow_secret_boundary.py')],
+                      [fil('docs/zeus/x.md'), fil('docs/zeus/reservationer/uppdrag/claude-x.json', 'added')],
+                      [fil('sites-admin/v3/src/js/40-hem.js'), fil('sites-admin/test-keys.cjs')],
+                      [fil('cloud/projektpr.py'), fil('worker_v1_2.py'), fil('scripts/arbetslage_synk.py')],
+                      [fil('.github/workflows/zeus-cloud-preflight.yml'), fil('supabase/migrations/STATUS.json'),
+                       fil('supabase/rollback/999_prov.sql', 'added'), fil('docs/kontakt.md'), fil('cloud/takt.py')]):
+            self.assertInget(filer)
+        self.assertInget([fil('supabase/migrations/999_prov.sql', 'added'), fil('tests/db/prov_999.sql', 'added')],
+                         VANLIG_SQL)
+
+    def test_osaker_klassning_ger_kort(self):
+        for filer in (None, [], 'x', [None], [{'status': 'modified'}], [fil('docs/x.md', 'okand')],
+                      [{'filename': 'docs/x.md'}], [fil('docs/x.md', 'renamed')], [fil('../AGENTS.md')],
+                      [fil('docs//x.md')], [fil('/etc/x')]):
+            krav, skal = self.krav(filer)
+            self.assertTrue(krav, filer)
+            self.assertTrue(skal and all('osäker klassning' in s for s in skal), skal)
+        self.assertTrue(self.krav([fil('docs/x.md')], antal=2)[0])
+        m = [fil('supabase/migrations/999_prov.sql', 'added')]
+        self.assertKort(m, 'kunde inte läsas')                                  # ingen hämtare
+        self.assertKort(m, 'kunde inte läsas', '')
+        def fel(_):
+            raise OSError('nät')
+        self.assertTrue(c.agarkort_krav(m, fel)[0])
+        self.assertKort([fil('supabase/migrations/999_prov.sql', 'removed')], 'tas bort')
+        self.assertKort(m, 'kan inte tolka', "select U&'\\0041';\n")
+        with patch.object(c, 'migration_skal', side_effect=RuntimeError('trasig')):
+            self.assertKort(m, 'misslyckades', VANLIG_SQL)
+
+    def test_facit_2026_12_01(self):
+        """Fillistorna ur GitHub 2026-12-01; migrationernas innehåll ersatt med en vanlig migration, utom 387 (#1210),
+        vars U&-sträng driftklassaren inte kan tolka."""
+        mig = lambda n: [fil('supabase/migrations/%s.sql' % n, 'added'), fil('supabase/migrations/STATUS.json'),
+                         fil('supabase/rollback/%s.sql' % n, 'added')]
+        self.assertInget([fil('.github/workflows/kontrakt.yml', patch=KONTRAKT_1209),
+                          fil('docs/zeus/overlamning/codex-x7-deno-ci-20261201.md', 'added'),
+                          fil('docs/zeus/reservationer/uppdrag/codex-x7-deno-ci-20261201.json', 'added')])  # 1209
+        self.assertInget([fil('cloud/projektpr.py'), fil('cloud/test_reservgranskning_b9_b17.py', 'added'),
+                          fil('docs/zeus/overlamning/codex-reservgranskning-b9-b17.md', 'added')])          # 1217
+        self.assertInget(mig('390_projektledare_verkstall') + [fil('worker_v1_2.py'), fil('tests/db/selftest.sh'),
+                         fil('docs/zeus/reservationer/migrationer/390.json', 'added')], VANLIG_SQL)       # 1214
+        self.assertKort(mig('387_funktionskvitto') + [fil('.github/workflows/zeus-cloud-preflight.yml'),
+                        fil('cloud/leveransprov.py', 'added')], 'kan inte tolka', "select U&'\\0041';\n")  # 1210
+        self.assertKort([fil('supabase/migrations/DRIFT_JA.json'), fil('tests/test_zeus_drift_godkand.py')],
+                        'DRIFT_JA')                                                                          # 1216
+        self.assertKort([fil('AGENTS.md'), fil('docs/zeus/AGARBESLUT.md'), fil('sites-admin/index.html')]
+                        + mig('389_projektstyrning_rapportgrindar'), 'styrfil', VANLIG_SQL)                # 1212
+        self.assertInget([fil('scripts/arbetslage_synk.py'), fil('tests/test_arbetslage_synk.py'),
+                          fil('tests/test_cockpit_atgarder.py')])                                            # 1224
+
+    def test_evidence_bar_skalen_och_kritisk_ensam_ger_inget_kort(self):
+        item = self.result({'files': [fil('Makefile')]})
+        self.assertTrue(item['kallor_ok'])
+        self.assertEqual(item['kvalitet']['riskklass'], 'kritisk')
+        self.assertFalse(item['agare_kravs'])
+        self.assertEqual(item['agare_skal'], [])
+        self.assertFalse(item['redo'])
+        item = self.result({'files': [fil('AGENTS.md')]})
+        self.assertTrue(item['agare_kravs'])
+        self.assertEqual(item['agare_skal'], ['styrfil: AGENTS.md'])
+        # en migration hämtas på exakt head; utan läsbart innehåll blir det kort
+        item = self.result({'files': [fil('supabase/migrations/999_prov.sql', 'added')]})
+        self.assertTrue(item['agare_kravs'])
+        self.assertIn('kunde inte läsas', item['agare_skal'][0])
+
+    def test_hamta_fil_kraver_exakt_fil_pa_head(self):
+        import base64
+        anrop = []
+        def get(url, token):
+            anrop.append(url)
+            return {'type': 'file', 'path': 'supabase/migrations/999_prov.sql', 'encoding': 'base64',
+                    'content': base64.b64encode(VANLIG_SQL.encode()).decode()}
+        self.assertEqual(c.hamta_fil('t', get, HEAD)('supabase/migrations/999_prov.sql'), VANLIG_SQL)
+        self.assertEqual(anrop, [c.ROOT + '/contents/supabase/migrations/999_prov.sql?ref=' + HEAD])
+        self.assertIsNone(c.hamta_fil('t', get, HEAD)('supabase/migrations/998_annan.sql'))
 
 
 if __name__ == '__main__':unittest.main()

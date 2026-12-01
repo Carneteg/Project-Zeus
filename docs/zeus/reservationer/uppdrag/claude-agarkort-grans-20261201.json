@@ -1,0 +1,16 @@
+{
+  "id": "claude-agarkort-grans-20261201",
+  "vad": "Gränsen för ägarkortet \"Skyddad merge\" (Tobias 2026-12-01, ordagrant \"ja, bygg gränsen\"): scripts/cockpit_atgarder.py sätter agare_kravs med agarkort_krav(filer) i stället för hela C-listan. Kort bara när PR:en ändrar styrfilerna, Claudes egna grindar (mergevakten, driftgrinden, DRIFT_JA, obligatoriska kontroller, granskningsregeln, reservationsreglerna, gränsen själv), pengar, nycklar eller nödstopp, eller raderar data enligt driftklassaren; osäker klassning ger kort. Skälen följer med som agare_skal. Ingen migration, mergevakten och C-listan oförändrade.",
+  "kedjesteg": "Ägarkortets gräns",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "scripts/cockpit_atgarder.py, tests/test_cockpit_atgarder.py, docs/zeus/reservationer/uppdrag/claude-agarkort-grans-20261201.json (egen rad)",
+  "klart": "Mergad PR; Cockpit skapar inte längre Skyddad merge-kort för PR:er utanför de fyra punkterna (SELECT på zeus_agarbeslut efter nästa synk).",
+  "beroenden": [],
+  "kraver_tobias": "Ja: PR:en ändrar scripts/cockpit_atgarder.py, själva gränsen, och ger därför själv ett ägarkort.",
+  "lage": "Byggd lokalt på claude/agarkort-grans från origin/main 90b1f985. Inte pushad.",
+  "gren": "claude/agarkort-grans",
+  "pr": null
+}
