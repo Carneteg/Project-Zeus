@@ -339,7 +339,7 @@ from zeus_repo_lasningar where project_id=:'p'::uuid and task_id=:'task'::uuid;
 def count_and_mandate(db, fixture):
     return db.json("""
 select jsonb_build_object(
-  'mandat', (select to_jsonb(board_sha) from zeus_projektmandat where project_id=:'p'::uuid),
+  'mandat', (select board_sha from zeus_projektmandat where project_id=:'p'::uuid),
   'uppdrag', (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || :'p' || ']%'),
   'planer', (select count(*) from zeus_byggplaner where project_id=:'p'::uuid),
   'bundna_planer', (select count(*) from zeus_byggplaner where project_id=:'p'::uuid and repo_lasning_id is not null),
@@ -356,7 +356,7 @@ def check_rollbacks(db, before, fixture, count):
     db.execute("begin;\n" + ROLLBACK_SQL.read_text() + "\ncommit;")
     assert db.schema() == before, "383 återgav inte exakt föreschema"
     assert db.json("select count(*) from zeus_repo_lasningar where project_id=:'p'::uuid;", p=fixture["project"]) == 1
-    assert db.json("select board_sha from zeus_projektmandat where project_id=:'p'::uuid;", p=fixture["project"]) == fixture["board_sha"]
+    assert db.json("select to_jsonb(board_sha) from zeus_projektmandat where project_id=:'p'::uuid;", p=fixture["project"]) == fixture["board_sha"]
     assert db.json("select count(*) from zeus_byggplaner where project_id=:'p'::uuid;", p=fixture["project"]) == count
     print("G0/X6: rollback återgav föreschema och bevarade mandat, läskvitto och planposter.", flush=True)
 
