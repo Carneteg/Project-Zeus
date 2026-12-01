@@ -15,7 +15,7 @@ class WorkerTests(TestCase):
             "code": "claimed", "project_id": self.project,
             "arende_id": "00000000-0000-4000-8000-000000000001",
             "lease": "00000000-0000-4000-8000-000000000002",
-            "signatur": "case-signature", "underlag": {"projekt_id": self.project},
+            "signatur": "case-signature", "team_id": "team_fixture", "underlag": {"projekt_id": self.project},
         }
         self.token = {"p_arende": self.case["arende_id"], "p_lease": self.case["lease"]}
         self.report = {"code": "release_fore_okand", "fynd": [], "release": None,
@@ -36,6 +36,17 @@ class WorkerTests(TestCase):
         self.assertEqual(result["code"], "projektadapter_saknas")
         rpc.assert_not_called()
         probe.assert_not_called()
+
+    def test_team_comes_from_registration_and_operator_mismatch_is_actionable(self):
+        for requested_team, expected in ((None, "release_fore_okand"), ("team_other", "vercel_team_saknas")):
+            rpc = Mock(side_effect=[self.case, {"code": "renewed"}, {"code": "recorded"}])
+            probe = Mock(return_value=self.report)
+            result = worker.once(self.project, Path("/checkout"), requested_team, rpc, probe=probe)
+            self.assertEqual(result["utfall"], expected)
+            if requested_team is None:
+                self.assertEqual(probe.call_args.args[2], self.case["team_id"])
+            else:
+                probe.assert_not_called()
 
     def test_foreign_claim_never_reaches_probe_or_renew(self):
         probe = Mock()
