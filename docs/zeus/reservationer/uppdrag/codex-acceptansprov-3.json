@@ -10,5 +10,5 @@
   "klart": "Aktiv B når bunden verifiering medan A behåller tekniskt hinder och obearbetat affärsbeslut. Återstart, behörighet, projektbindning och verifierbar kostnadsisolering provas genom samma PG16-kedja.",
   "lage": "Beställt 2026-12-01. Staplad på exakt #1214; eget testarbete utan drift.",
   "gren": "codex/acceptansprov-3-projektisolering",
-  "pr": null
+  "pr": 1230
 }

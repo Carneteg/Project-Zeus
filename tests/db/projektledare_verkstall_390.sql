@@ -12,6 +12,10 @@ select current_database() ~ '^zeus_selftest_pl390_[0-9]+$' as lokal \gset
 begin;
 set local statement_timeout = '15s';
 select set_config('zeus.prov390_agare', :'agare', true) as satt \gset
+\if :{?acceptansprov3}
+select set_config('zeus.prov390_acceptans3', '1', true) as satt \gset
+\ir projektledare_verkstall_390_kvitto_fixtur.sql
+\endif
 update zeus_installningar set varde = 'false' where nyckel in ('nodstopp', 'bygge.planera_auto');
 update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start', 'projektledare.kr_per_dygn');
 update zeus_installningar set varde = '5' where nyckel = 'uppdrag.standardbudget_sek';
@@ -28,6 +32,7 @@ declare
   ide uuid;
   pl uuid;
   plan_b uuid;
+  planeringsuppdrag uuid;
   stoppad_a uuid;
   uppdrag_a uuid;
   uppdrag_b uuid;
@@ -70,12 +75,20 @@ begin
     delar := jsonb_build_array(jsonb_build_object('nr', 1, 'titel', 'Första fungerande sidan',
       'mal', krav, 'klart_nar', jsonb_build_array(krav), 'sokvagar', '["index.html"]'::jsonb,
       'uppskattad_sek', 10, 'klass', 'koda-liten'));
+    -- Det separata acceptansprovet fortsätter till 390:s slutgrind, som
+    -- också behöver det egna repots läsbevis innan planen låses.
+    if pid = b and current_setting('zeus.prov390_acceptans3', true) = '1' then
+      perform zeus_byggplan_infra(b);
+      update zeus_projekt_infra set repo = 'zeus-projekt/prov-pl390-b', repo_id = '9003902',
+        repo_sha = repeat('b2', 20), vercel_project = 'prj_prov_pl390_b', status = 'klar' where project_id = b;
+      planeringsuppdrag := pg_temp.pl390_planeringsuppdrag(b);
+    end if;
     -- Här börjar provet efter sakligt godkänd plan och krav. Uppdragets ansvar att
     -- verkställa den godkända versionen testas, plan- och idéintaget har egna prov.
     perform set_config('zeus.byggorder_fn', '1', true);
-    insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at)
+    insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at, foreslagen_av_task)
     values (pid, 1, delar, 10, encode(sha256(convert_to(pid || '|1|' || delar, 'UTF8')), 'hex'),
-            'godkand', 'Godkänt underlag för separat aktivt projekt.', now())
+            'godkand', 'Godkänt underlag för separat aktivt projekt.', now(), planeringsuppdrag)
     returning id into pl;
     if pid = a then
       insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, utfall)
@@ -167,6 +180,8 @@ begin
 end $forsta$;
 commit;
 
+\if :{?acceptansprov3}
+\else
 -- Ny sessionsprocess. Allt i nästa steg hämtas från beständigt tillstånd,
 -- medan det tidigare modellsvaret och workeranslutningen är borta.
 \connect -reuse-previous=on :DBNAME
@@ -180,3 +195,4 @@ select set_config('zeus.prov390_agare', :'agare', true) as satt \gset
 \ir projektledare_verkstall_390_aldre_plan.sql
 \ir projektledare_verkstall_390_118.sql
 commit;
+\endif

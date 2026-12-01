@@ -1,0 +1,28 @@
+-- Fas A. Den ordinarie 390-fixturen har redan öppnat A:s tekniska ärende.
+begin;
+set local statement_timeout = '10s';
+do $a$
+declare
+  a constant uuid := '39000000-0000-4000-8000-000000000001';
+  teknik uuid := (select arende_id from zeus_projektledare_arbete_390 where project_id = a);
+  affar uuid;
+  svar jsonb;
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  affar := zeus_agarbeslut_skapa_v2(jsonb_build_object(
+    'typ', 'ovrigt', 'fragat_av', 'claude', 'project_id', a,
+    'rubrik', 'Välj kundgrupp för A', 'forklaring', 'En annan kundgrupp ändrar inriktningen.',
+    'rekommendation', 'Behåll den godkända kundgruppen.', 'risk', 'Byggandet kan behöva göras om.',
+    'alternativ', '["Behåll nuvarande","Välj en ny"]'::jsonb,
+    'vid_ja', 'Nuvarande kundgrupp står fast.', 'vid_nej', 'Zeus väntar på besked om annan grupp.', 'kategori', 'riktning'));
+  svar := zeus_projektledare_steg_390(a);
+  if svar->>'lage' is distinct from 'vantar_agare' or (svar->>'agarbeslut_id')::uuid is distinct from affar
+     or not exists (select 1 from zeus_arende where id = teknik and project_id = a
+       and kalla = 'projektledare' and status = 'oppen')
+     or not exists (select 1 from zeus_agarbeslut where id = affar and project_id = a
+       and beslutsklass = 'affar' and status = 'vantar' and svar is null)
+     or zeus_projekt_mandat_tillater(a, 'publicera') then
+    raise exception 'acceptansprov 3: A har inte kvar både tekniskt hinder och affärsbeslut: %', svar;
+  end if;
+end $a$;
+commit;
