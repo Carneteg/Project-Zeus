@@ -10,5 +10,5 @@
   "klart": "Den ordinarie ägarvägen nekar fel SHA och fel roll. Simulerat affärs-ja för precis läst plan ger en första order på rätt projekt med riktiga versionsbundna ändringar i lokal Git och den inlämnade PR-identiteten. Upprepat anrop ger ingen extra order. Faktiska steg och syntetiska providerresultat anges var för sig.",
   "lage": "Beställt av Tobias 2026-12-01; separat nätlöst prov från #1232 cceef035, utan skarpa beslut, modellkostnader eller driftändringar. Ursprungligt formatfel och 356:s avskilda omtag ägs redan separat.",
   "gren": "codex/g0-forsta-byggorder",
-  "pr": null
+  "pr": 1235
 }
