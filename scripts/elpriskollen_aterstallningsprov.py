@@ -75,7 +75,7 @@ def verifiera(checkout, mal_sha, kataloger):
         raise produkt.ProofError('target_not_previously_observed')
     if trad[commits[3]] != trad[mal_sha]:
         raise produkt.ProofError('restored_tree_differs')
-    if commits[3] not in {commits[ater_till], mal_sha}:
+    if commits[3] != commits[ater_till]:
         git(checkout, 'merge-base', '--is-ancestor', commits[2], commits[3])
 
     return {

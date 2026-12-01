@@ -11,7 +11,7 @@ python3 scripts/elpriskollen_aterstallningsprov.py \
   --andring-2 bevis/andra --aterstalld bevis/aterstalld
 ```
 
-Jämförelsen läser Git-objekten lokalt. För två ändringar krävs tre olika publicerade träd i följd i Git-historiken. Målträdet ska ha observerats i baslinjen eller den första ändringen. Den återställda versionen kan vara den tidigare revisionen igen eller en ny commit efter den andra ändringen med exakt målträd. Alla fyra observationer gäller Elpriskollens produktionsalias och samma Vercel-team. Varje prov måste ha slutförts innan nästa börjar.
+Jämförelsen läser Git-objekten lokalt. För två ändringar krävs tre olika publicerade träd i följd i Git-historiken. Målträdet ska ha observerats i baslinjen eller den första ändringen. Den återställda versionen kan vara den tidigare revisionen igen eller en ny commit efter den andra ändringen med exakt målträd. En verifierad PR-head från före squash kan ange målträdet. Om den återställda releasens commit skiljer sig från den tidigare observerade revisionen måste den fortfarande ligga efter ändring två i Git-historiken. Alla fyra observationer gäller Elpriskollens produktionsalias och samma Vercel-team. Varje prov måste ha slutförts innan nästa börjar.
 
 Exitkod 0 och `source_comparison=pass` avser jämförelsen av observerade källträd. Varje fas redovisar sitt eget produktutfall och de fem kriterierna från 1218. Använd den betrodda verifieringskedjans körningsartefakter. En manuellt skapad JSON-fil ger inget oberoende produktionsbevis. En full C8-leverans kräver också godkända order- och produktkvitton, återställningsbeslut och den faktiska uppföljningen av ingrepp och väntetid.
 

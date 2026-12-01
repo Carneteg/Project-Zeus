@@ -111,6 +111,10 @@ class Aterstallningsprov(unittest.TestCase):
                              'commit-tree', tree, '-m', 'Fristående historik')
         self.release(3, fristaende)
         self.assertNotEqual(self.kor()[0], 0)
+        self.assertNotEqual(self.kor(mal=fristaende)[0], 0)
+        # 210 kan använda en verifierad PR-head före squash som mål för en ny återställningscommit.
+        self.release(3, self.commits[3])
+        self.assertEqual(self.kor(mal=fristaende)[0], 0)
 
     def test_frammande_repo_och_saknad_observation(self):
         (self.dirs[1] / 'after.json').unlink()
