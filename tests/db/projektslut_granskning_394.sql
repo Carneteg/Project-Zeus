@@ -55,6 +55,10 @@ begin
     raise exception '394: tillfälligt läshinder gick inte tillbaka till ordinarie kö';
   end if;
   execute 'reset role';
+  if not exists (select 1 from public.agent_tasks where id=t and status='pending'
+    and nasta_forsok_at > clock_timestamp()) then
+    raise exception '394: vanliga uppdragsvakten bevarade inte nästa omtagstid';
+  end if;
   perform set_config('zeus.prov394_task',t::text,false);
   perform set_config('zeus.prov394_worker',w::text,false);
   perform set_config('zeus.prov394_forsta',forsta::text,false);
@@ -76,8 +80,16 @@ declare
   observation jsonb;
   bygg_fore jsonb := (select to_jsonb(b) from public.zeus_projektbyggen b where b.project_id=p);
 begin
-  -- Isolerad tidsfixtur. Anspråket nedan följer den verkliga kötiden.
+  execute 'set local role service_role';
+  perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+  if exists (select 1 from public.claim_specific_task_ws(w,array['zeus'],t)) then
+    raise exception '394: ordinarie kö lämnade ut arbetet före omtagstiden';
+  end if;
+  execute 'reset role';
+  -- Isolerad tidsfixtur. Ordinarie 042-vakt skyddar det riktiga tidsfältet.
+  perform set_config('zeus.uppdrag_fn','1',true);
   update public.agent_tasks set nasta_forsok_at=clock_timestamp()-interval '1 second' where id=t and status='pending';
+  perform set_config('zeus.uppdrag_fn','',true);
   execute 'set local role service_role';
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   select claimed_at into strict andra from public.claim_specific_task_ws(w,array['zeus'],t);
@@ -123,6 +135,22 @@ begin
     raise sqlstate 'P0394';
   exception when sqlstate 'P0394' then null;
   end;
+  execute 'reset role';
+  begin
+    update public.zeus_projektslut_granskning_394 set aterforsok=2 where task_id=t;
+    execute 'set local role service_role';
+    if public.zeus_projektslut_granskning_vanta_394(t,w,andra,'release_tillfalligt_otillganglig')->>'code'
+       is distinct from 'blocked' then
+      raise exception '394: omtagstaket skapade ännu ett arbete';
+    end if;
+    execute 'reset role';
+    if not exists (select 1 from public.agent_tasks where id=t and status='failed' and i_felko) then
+      raise exception '394: omtagstaket stannade inte i den ordinarie felkön';
+    end if;
+    raise sqlstate 'P0394';
+  exception when sqlstate 'P0394' then null;
+  end;
+  execute 'set local role service_role';
   svar := public.zeus_projektslut_granskning_spara_394(t,w,andra,observation);
   if (svar->>'code',svar->>'utfall') is distinct from ('reviewed','release_styrkt')
      or public.zeus_projektslut_granskning_spara_394(t,w,andra,observation)->>'code' is distinct from 'already_reviewed' then
