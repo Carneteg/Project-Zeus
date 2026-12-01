@@ -6,11 +6,11 @@
   "granskare": "fristående granskare",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "supabase/functions/besok, migration och rollback 393, 393 i STATUS.json, avgränsade tests/db för 393, cloud/elpriskollen_browser.py, avgränsad mottagarmodul och prov, den egna överlämningen samt nödvändiga gränssnitt i #1218/#1222:s verifierare på denna gren",
+  "skrivomrade": "supabase/functions/besok, migration och rollback 393, 393 i STATUS.json, tests/db/elpriskollen_mottagarkvitto_393.*, anslutningen från tests/db/projektslut_verifierare_392.sh, cloud/elpriskollen_receipt.py och dess prov, cloud/projektslut_prov.py, scripts/projektslut_verifierare.py och den egna överlämningen",
   "klart": "K4 får ett entydigt tekniskt bevis när ett riktigt browserbeacon från den bundna releasen resulterar i en ny, unik registrerad provrad utan besökaridentitet.",
   "beroenden": "091:s besöksmottagare, #1215:s releaseobservation, #1218:s produktprov och #1222:s aktiva 392-lease.",
   "kraver_tobias": "Drift och eventuellt faktiskt produktionsprov hanteras separat.",
   "lage": "Utkast för isolerad verifiering. Ingen aktivering eller drift.",
   "gren": "codex/elpriskollen-mottagarkvitto",
-  "pr": null
+  "pr": 1229
 }

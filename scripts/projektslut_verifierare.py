@@ -14,7 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from cloud import projektslut_prov
+from cloud import elpriskollen_receipt, projektslut_prov
+from cloud.production_release import ProductionObservation, ProductionReleaseObserver
+from scripts.elpriskollen_helhetsprov import _now
 
 GET = "zeus_projektslut_hamta_392"
 RENEW = "zeus_projektslut_fornya_392"
@@ -29,13 +31,16 @@ def _uuid(value):
         return False
 
 
-def _child():
+def _child(receipt=False):
     data = sys.stdin.buffer.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         return 2
     case = json.loads(data)
+    if receipt:
+        print(json.dumps({"sent": elpriskollen_receipt.probe_native_beacon(case["deployment_url"], case["marker"])}))
+        return 0
     result = projektslut_prov.run_case(case["underlag"], Path(case["checkout"]), case["team_id"],
-                                      signatur=case["signatur"])
+                                      signatur=case["signatur"], receipt_scope=True)
     print(json.dumps(result, ensure_ascii=False))
     return 0
 
@@ -53,15 +58,11 @@ def _stop(process):
         pass
 
 
-def execute(case, checkout, team_id, renew):
-    payload = {"underlag": case["underlag"], "signatur": case["signatur"],
-               "team_id": team_id, "checkout": str(checkout)}
-    # Neither the Supabase session nor its key is accessible to this subtree.
-    env = {key: os.environ[key] for key in (*projektslut_prov.PROV_MILJO, projektslut_prov.TOKEN) if key in os.environ}
+def _execute_child(payload, mode, env, renew):
     with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as input_file:
         input_file.write(json.dumps(payload).encode())
         input_file.seek(0)
-        process = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--probe-child"],
+        process = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), mode],
             stdin=input_file, stdout=output, stderr=subprocess.DEVNULL, env=env, start_new_session=True)
         try:
             while True:
@@ -84,6 +85,30 @@ def execute(case, checkout, team_id, renew):
         finally:
             if process.poll() is None:
                 _stop(process)
+
+
+def execute(case, checkout, team_id, renew):
+    payload = {"underlag": case["underlag"], "signatur": case["signatur"],
+               "team_id": team_id, "checkout": str(checkout)}
+    # Neither the Supabase session nor its key is accessible to this subtree.
+    env = {key: os.environ[key] for key in (*projektslut_prov.PROV_MILJO, projektslut_prov.TOKEN) if key in os.environ}
+    return _execute_child(payload, "--probe-child", env, renew)
+
+
+def _with_receiver(report, observation, token, rpc, renew):
+    expected = ProductionObservation(**observation)
+    observer = ProductionReleaseObserver(
+        token=os.environ.get(projektslut_prov.TOKEN, ""), alias=expected.alias, team_id=expected.team_id,
+        project_id=expected.project_id, repo_id=expected.repo_id, sha=expected.sha,
+    )
+
+    def browser(deployment_url, marker):
+        env = {key: os.environ[key] for key in projektslut_prov.PROV_MILJO if key in os.environ}
+        value = _execute_child({"deployment_url": deployment_url, "marker": marker},
+                               "--probe-receipt-child", env, renew)
+        return None if value is None else value.get("sent") is True
+
+    return elpriskollen_receipt.verify_receiver(report, expected, token, rpc, browser, observer, _now)
 
 
 def once(project, checkout, team_id, rpc, *, probe=execute):
@@ -118,6 +143,18 @@ def once(project, checkout, team_id, rpc, *, probe=execute):
                   "bindning": None, "nasta": "Kontrollera provkörarens miljö och pröva samma aktuella ärende igen."}
     if report is None:
         return {"code":"lost"}
+    if "_mottagarscope" in report:
+        report = dict(report)
+        observation = report.pop("_mottagarscope")
+        if not renew():
+            return {"code":"lost"}
+        try:
+            report = _with_receiver(report, observation, token, rpc, renew)
+        except Exception:
+            # Behåll det ursprungliga K4-hindret när en separat kontroll saknas.
+            pass
+        if report is None:
+            return {"code":"lost"}
     args = token | {"p_rapport": report}
     # A transport error can follow a committed transaction. Repeating the same token/report is idempotent.
     try:
@@ -135,6 +172,8 @@ def once(project, checkout, team_id, rpc, *, probe=execute):
 def main(argv=None):
     if argv == ["--probe-child"]:
         return _child()
+    if argv == ["--probe-receipt-child"]:
+        return _child(receipt=True)
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--projekt", required=True, help="Registrerat projekt-ID för en redan aktiv 390-pilot")
     parser.add_argument("--checkout", required=True, type=Path, help="Betrodd ren checkout från projektets registrerade repo")

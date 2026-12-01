@@ -1,0 +1,25 @@
+#!/bin/sh
+# Fristående 393-prov på en kopia av 392:s riktiga, isolerade projektfixtur.
+set -eu
+BASE=$1
+P=$2
+case "$BASE" in zeus_selftest_pl392_*) ;; *) echo '393 kräver 392:s lokala provbas' >&2; exit 1 ;; esac
+case "$BASE" in *[!a-zA-Z0-9_]*) exit 1 ;; esac
+case "${PGHOST:-localhost}" in localhost|127.0.0.1|::1|/*) ;; *) echo '393 kräver lokal Postgres' >&2; exit 1 ;; esac
+DB="zeus_selftest_k4393_$$"
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+REPO=$(CDPATH= cd -- "$DIR/../.." && pwd)
+TMP=$(mktemp -d)
+trap 'dropdb --if-exists -- "$DB"; rm -rf -- "$TMP"' EXIT
+psql -Xq -v ON_ERROR_STOP=1 -d postgres -c "create database \"$DB\" template \"$BASE\" strategy file_copy"
+q() { psql -XAtq -v ON_ERROR_STOP=1 -d "$DB" "$@"; }
+schema() { pg_dump --schema-only --no-owner --dbname "$DB" | sed '/^\\restrict /d; /^\\unrestrict /d'; }
+schema >"$TMP/fore"
+q -1 -f "$REPO/supabase/migrations/393_elpriskollen_mottagarkvitto.sql"
+test "$(q -c "select count(*) filter (where ok) || '/' || count(*) from public.zeus_selftest_elpriskollen_mottagarkvitto_393()")" = 3/3
+q -v "projekt=$P" -f "$DIR/elpriskollen_mottagarkvitto_393.sql"
+q -1 -f "$REPO/supabase/rollback/393_elpriskollen_mottagarkvitto.sql"
+schema >"$TMP/efter"
+cmp "$TMP/fore" "$TMP/efter"
+test "$(q -c "select count(*) from agent_events where event_type='besok_prov_aterstallt_393'")" = 1
+echo '393: kvitto och återspel prövade, återställningen bevarade schema och mottagningsbevis.'

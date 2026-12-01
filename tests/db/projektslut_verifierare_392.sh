@@ -34,6 +34,10 @@ tjanst() {
 fel() { printf '%s\n' "392: $1" >&2; exit 1; }
 krav() { [ "$1" = "$2" ] || fel "väntade $2, fick $1"; }
 
+# 393 bygger på denna fixtur. Det äldre 392-provet ska se sin exakta originalfunktion.
+if [ "$(q -c "select to_regclass('public.zeus_besok_prov_393') is not null")" = t ]; then
+  q -1 -f "$REPO/supabase/rollback/393_elpriskollen_mottagarkvitto.sql"
+fi
 if [ "$(q -c "select to_regclass('public.zeus_projektslut_prov_392') is null")" = t ]; then
   q -1 -f "$REPO/supabase/migrations/392_projektslut_verifierare.sql"
 fi
@@ -46,6 +50,10 @@ SQL
   q -1 -f "$DEP/$MIG"
 fi
 q -v "agare=$AGARE" -v "kriterier=$KRAV" -v "kvitto_fixture=$FIXTURE" -f "$DIR/projektslut_verifierare_392.sql"
+
+if [ -r "$REPO/supabase/migrations/393_elpriskollen_mottagarkvitto.sql" ]; then
+  sh "$DIR/elpriskollen_mottagarkvitto_393.sh" "$DB" "$P"
+fi
 
 vanta_pa_las() {
   i=0
