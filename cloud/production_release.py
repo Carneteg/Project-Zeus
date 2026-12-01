@@ -42,6 +42,7 @@ _ERROR_MESSAGES = {
     'alias_unavailable': 'Registered production alias unavailable',
     'deployment_unavailable': 'Production deployment unavailable',
     'invalid_alias': 'Vercel alias is not a direct assignment to the registered project',
+    'alias_revision_unavailable': 'Vercel does not report when the alias assignment was last updated',
     'invalid_deployment': 'Vercel deployment does not match the registered production release',
     'alias_changed': 'Production alias or deployment changed between observations',
     'rolling_release_unavailable': 'Project rolling release information unavailable',
@@ -98,9 +99,11 @@ def _valid_rolling_revision(revision):
     return match is not None and _ordered_timestamps(*map(int, match.groups()))
 
 
-def _assignment_timestamp(metadata):
+def _assignment_timestamp(metadata, *, require_updated_at=False):
     # The documented numeric timestamps are optional. `created` (ISO 8601)
     # is the documented fallback when the alias has no modification timestamp.
+    if require_updated_at and metadata.get('updatedAt') is None:
+        raise ProductionReleaseError('alias_revision_unavailable')
     for key in ('updatedAt', 'createdAt'):
         value = metadata.get(key)
         if value is not None:
@@ -158,7 +161,7 @@ class ProductionReleaseObserver:
             # carry details that must stay outside the observation and logs.
             raise ProductionReleaseError('provider_failed') from None
 
-    def _alias(self):
+    def _alias(self, *, require_updated_at):
         alias, team_id, project_id, _, _ = self._scope
         query = urlencode({'teamId': team_id, 'projectId': project_id})
         row = self._read(f'/v4/aliases/{alias}?{query}', 'alias_unavailable')
@@ -170,7 +173,7 @@ class ProductionReleaseObserver:
                 or any(row.get(key) is not None for key in ('deletedAt', 'redirect', 'redirectStatusCode', 'microfrontends'))
                 or (nested is not None and (not isinstance(nested, dict) or nested.get('id') != deployment_id))):
             raise ProductionReleaseError('invalid_alias')
-        pin = (deployment_id, alias_id, _assignment_timestamp(row))
+        pin = (deployment_id, alias_id, _assignment_timestamp(row, require_updated_at=require_updated_at))
         return pin, nested.get('url') if nested is not None else None
 
     def _rolling_release(self):
@@ -218,12 +221,12 @@ class ProductionReleaseObserver:
         except ValueError:
             raise ProductionReleaseError('invalid_deployment') from None
 
-    def observe(self):
+    def observe(self, *, require_updated_at=False):
         """Resolve and verify the current alias, then confirm the alias again."""
-        return self._observe()
+        return self._observe(require_updated_at=require_updated_at)
 
-    def _observe(self, before=None):
-        pin, alias_url = self._alias()
+    def _observe(self, before=None, *, require_updated_at):
+        pin, alias_url = self._alias(require_updated_at=require_updated_at)
         deployment_id, alias_id, alias_updated_at = pin
         if before is not None and pin != (before.deployment_id, before.alias_id, before.alias_updated_at):
             raise ProductionReleaseError('alias_changed')
@@ -233,7 +236,7 @@ class ProductionReleaseObserver:
         deployment_url = self._deployment(deployment_id, alias_url)
         if self._rolling_release() != rolling_release_revision:
             raise ProductionReleaseError('rolling_release_changed')
-        confirm, confirm_url = self._alias()
+        confirm, confirm_url = self._alias(require_updated_at=require_updated_at)
         if confirm != pin or (confirm_url is not None and confirm_url != deployment_url.removeprefix('https://')):
             raise ProductionReleaseError('alias_changed')
         observation = ProductionObservation(*self._scope, deployment_id, deployment_url, alias_id, alias_updated_at,
@@ -242,7 +245,7 @@ class ProductionReleaseObserver:
             raise ProductionReleaseError('alias_changed')
         return observation
 
-    def recheck(self, before):
+    def recheck(self, before, *, require_updated_at=False):
         """Require the same assignment and production deployment after the caller's tests."""
         if (type(before) is not ProductionObservation
                 or (before.alias, before.team_id, before.project_id, before.repo_id, before.sha) != self._scope
@@ -258,4 +261,4 @@ class ProductionReleaseObserver:
             raise ProductionReleaseError('invalid_observation') from None
         if pinned_host == before.alias:
             raise ProductionReleaseError('invalid_observation')
-        return self._observe(before)
+        return self._observe(before, require_updated_at=require_updated_at)

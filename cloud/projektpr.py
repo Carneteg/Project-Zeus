@@ -15,8 +15,9 @@ Körs av .github/workflows/zeus-project-build.yml med en molnkörning (172/188):
              uppdraget avslutas och zeus_moln_klar bokför runnern mot månadstaket.
   kvittot    376 (#1134): efter en lyckad merge till main lämnas leveranskvittot: läst commit, merge-commit och
              Vercels produktionsstatus på merge-commiten (zeus_projekt_publicerad_moln, som också registrerar
-             https://zeus-<slug>.vercel.app när Vercel är klar och projektet saknar adress), sedan ett webbläsarprov
-             av adressen med pris- eller funktionsprov. Databasen lägger till PR, head, granskad sha,
+             https://zeus-<slug>.vercel.app när Vercel är klar och projektet saknar adress), sedan ett webbläsarprov.
+             Ett WEBBPROV läser en verifierad, fast driftsättning och öppnar aliaset för sidvisningen.
+             Databasen lägger till PR, head, granskad sha,
              zeus_projektbyggen.url och besöksraden och sätter klar först när alla tio värden finns. Ett 200-svar
              räcker aldrig. Förhandsvisningen är aldrig ett krav, och ett uteblivet svar stoppar inget.
 
@@ -30,6 +31,7 @@ en fråga till ägaren. Har projektet ingen CI står det "ingen CI" och det räk
 Inga nycklar skrivs till disk, loggas eller ges till containern.
 """
 import base64
+from dataclasses import asdict
 import json
 import os
 from pathlib import Path
@@ -48,6 +50,8 @@ from cloud import forbedomning as fbm  # noqa: E402
 from cloud import skydd as sk  # noqa: E402
 from cloud import bevis as bv  # noqa: E402
 from cloud import leveransprov as lp  # noqa: E402
+from cloud.deployment_lookup import _canonical_url  # noqa: E402
+from cloud.production_release import ProductionReleaseError, ProductionReleaseObserver  # noqa: E402
 
 KORNING = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
 SHA = re.compile(r'^[0-9a-f]{40}$')
@@ -130,6 +134,11 @@ class Databas:
     def installning(self, nyckel):
         rows = self._c.table('zeus_installningar').select('varde').eq('nyckel', nyckel).execute().data
         return rows[0]['varde'] if rows else None
+
+    def registrerat_vercelprojekt(self, project_id, slug):
+        rows = (self._c.table('zeus_projektbyggen').select('vercel_projekt')
+                .eq('project_id', project_id).eq('slug', slug).limit(1).execute().data)
+        return rows[0]['vercel_projekt'] if rows else None
 
     def avsluta_uppdrag(self, task_id, ok, text):
         """Klart: completed med sammanfattningen. Misslyckat: failed, och 042 gör omförsök eller
@@ -346,6 +355,8 @@ PUBLICERING_VANTA_S = 4 * 60
 PUBLICERING_INTERVALL_S = 20
 VERCEL_STATUS = re.compile(r'Vercel(?: [–-] (.{1,100}))?')
 PRODUKTIONSADRESS = re.compile(r'https://(zeus-[a-z0-9][a-z0-9-]{1,28}[a-z0-9]\.vercel\.app)/?')
+# 186/237:s provisionering använder detta team när projekt.vercel_team är tomt.
+PROJEKT_VERCEL_TEAM = 'team_PuWBYrjpPCi6WVCNAvUazNJY'
 # 376: webbläsarprovet öppnar adressen med markören, så att sajtens zeus-besok.js (091) sparar en sidvisning som
 # databasen kan knyta till just det här kvittot (utm_source och utm_content sparas av zeus_besok_registrera).
 LEVERANS_MARKOR = 'zeus-leveranskvitto'
@@ -397,14 +408,41 @@ def priser_i_dom(dom):
     return len(traffar), traffar[:5]
 
 
-def webblasarprov(url, *, run=subprocess.run, binar=None, funktionskrav=None):
+def produktionsobservator(*, order, db, gh, alias, sha):
+    """Produktionsmetadata för byggorderns registrerade projekt och GitHub-repo."""
+    token = os.environ.get('VERCEL_READ_TOKEN')
+    if not token:
+        raise ProductionReleaseError('invalid_config')
+    try:
+        project = db.registrerat_vercelprojekt(order['project_id'], order['slug'])
+        team = db.installning('projekt.vercel_team') or PROJEKT_VERCEL_TEAM
+        status, repo = gh.call('GET', '')
+    except Avbruten:
+        raise
+    except Exception:
+        raise ProductionReleaseError('provider_failed') from None
+    if (status != 200 or not isinstance(repo, dict) or repo.get('full_name') != order.get('repo')
+            or repo.get('private') is not True or type(repo.get('id')) is not int):
+        raise ProductionReleaseError('invalid_config')
+    return ProductionReleaseObserver(token=token, alias=alias, team_id=team, project_id=project,
+                                     repo_id=repo['id'], sha=sha)
+
+
+def webblasarprov(url, *, run=subprocess.run, binar=None, funktionskrav=None, deployment_url=None):
     """376: Chrome i körningen öppnar url, kör sidans skript (också zeus-besok.js) och läser den färdiga DOM:en.
     Ett explicit funktionsprov returnerar lästa textvärden för de id:n som databasen gav. Utan funktionskrav
-    används prisprovet. Tom miljö (inga nycklar), bara projektets Vercel-adress."""
+    används prisprovet. Tom miljö. En fast driftsättningsadress måste vara verifierad av anroparen."""
     def nej(orsak):
         return {'gick': False, 'priser': 0, 'exempel': [], 'orsak': orsak}
     bas = url.split('?', 1)[0] if isinstance(url, str) else None
-    if not bas or not PRODUKTIONSADRESS.fullmatch(bas) or len(url) > 500:
+    if deployment_url is not None:
+        try:
+            fast_adress = _canonical_url(deployment_url.removeprefix('https://')) + '/'
+        except (AttributeError, ValueError):
+            return nej('driftsättningens fasta adress är ogiltig')
+        if funktionskrav is None or deployment_url + '/' != fast_adress or url != fast_adress:
+            return nej('driftsättningens fasta adress matchar inte funktionsprovet')
+    elif not bas or not PRODUKTIONSADRESS.fullmatch(bas) or len(url) > 500:
         return nej('adressen är inte projektets Vercel-adress')
     binar = binar or bv.chrome()
     if not binar:
@@ -440,6 +478,7 @@ def webblasarprov(url, *, run=subprocess.run, binar=None, funktionskrav=None):
 
 
 def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblasarprov,
+                           release_observer=produktionsobservator,
                            vanta_s=PUBLICERING_VANTA_S, intervall_s=PUBLICERING_INTERVALL_S,
                            besok_vanta_s=BESOK_VANTA_S, besok_intervall_s=BESOK_INTERVALL_S):
     """376 (#1134): leveranskvittot efter en lyckad merge till main. Returnerar {'registrerad', 'utfall', 'bevis',
@@ -449,8 +488,9 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
     2. zeus_projekt_publicerad_moln får läst commit (order['_last_commit'], run_order), merge-commiten, statusen och
        adressen. Databasen skapar kvittot och skriver adressen i zeus_projektbyggen bara när Vercel är klar och
        projektet saknar adress; en befintlig adress skrivs aldrig över. Ett 200-svar ersätter aldrig Vercels status.
-    3. Bara när Vercel är klar: webbläsarprovet av adressen med kvittots markör. Godkända funktionskrav prövas
-       med byggorderns id:n och provstarten från databasen, annars används prisprovet.
+    3. Bara när Vercel är klar: WEBBPROV prövar de beställda id:na på den fasta driftsättning Vercel intygar
+       för aktuell merge. Aliaset öppnas för besöksraden och dess tilldelning följs upp före kvittens.
+       Äldre ordrar använder prisprovet på aliaset.
     4. Besöksraden kommer från sajtens eget skript under provet; zeus_projekt_leveranskvitto_prova frågas tills den
        finns eller tiden är slut.
     Förhandsvisningen (PR:ens head) läses aldrig här. Databasens nej (till exempel mandatet) kastas vidare till
@@ -504,7 +544,24 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
                       'vercel_success', kvitto)
 
     provadress = f'{url}/?utm_source={LEVERANS_MARKOR}&utm_content={nyckel}'
-    resultat = prov(provadress, funktionskrav=krav) if funktionsprov else prov(provadress)
+    release = None
+    if funktionsprov:
+        try:
+            observator = release_observer(order=order, db=db, gh=gh, alias=url.removeprefix('https://'), sha=sha)
+            fore = observator.observe(require_updated_at=True)
+            resultat = prov(fore.deployment_url + '/', funktionskrav=krav, deployment_url=fore.deployment_url)
+            if isinstance(resultat, dict) and resultat.get('gick') is True:
+                besok = prov(provadress, funktionskrav=[])
+                if isinstance(besok, dict) and besok.get('gick') is True:
+                    observator.recheck(fore, require_updated_at=True)
+                    release = asdict(fore) | {'alias_revision_source': 'updatedAt'}
+                else:
+                    resultat = {'gick': False, 'orsak': 'produktionsadressen kunde inte öppnas för besöksprovet'}
+        except ProductionReleaseError as fel:
+            return utfall('release_ej_styrkt', f'funktionsprovet saknar styrkt produktionsversion ({fel.code})',
+                          'vercel_success', kvitto)
+    else:
+        resultat = prov(provadress)
     if not isinstance(resultat, dict):
         resultat = {'gick': False, 'orsak': 'webbläsarprovet gav inget svar'}
     gick = resultat.get('gick') is True
@@ -517,6 +574,7 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
                   if namn in krav and isinstance(varde, str) and 0 < len(varde) <= lp.MAX_TEXT}
         kvitto = db.rpc('zeus_projekt_webblasarprov_funktion_moln', {
             **provdata, 'p_mergad_sha': sha, 'p_prov_start_at': prov_start_at, 'p_utslag': utslag,
+            'p_release': release,
         })
     else:
         priser = resultat.get('priser') if gick and type(resultat.get('priser')) is int else 0

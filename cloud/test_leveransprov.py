@@ -13,7 +13,10 @@ from unittest import mock
 
 from cloud import bevis, projektpr
 from cloud.leveransprov import utslag_i_dom
+from cloud.production_release import ProductionReleaseObserver
 from cloud.test_projektpr import ADRESS, MERGE_SHA, FakeGitHub, KvittoDb, pris_prov, vercel
+from cloud.test_production_release import (DEPLOYMENT_ID, DEPLOYMENT_HOST, TEAM_ID, PROJECT_ID, REPO_ID,
+    TOKEN, alias_response, deployment_response, observation_reads, response)
 
 
 class UtslagIDom(unittest.TestCase):
@@ -233,6 +236,8 @@ class Funktionskvitto(unittest.TestCase):
     PUBLICERAD = 'zeus_projekt_publicerad_moln'
     WEBBPROV = 'zeus_projekt_webblasarprov_funktion_moln'
     LEGACY = 'zeus_projekt_webblasarprov_moln'
+    FAST_URL = 'https://' + DEPLOYMENT_HOST
+    ALIAS = ADRESS.removeprefix('https://')
     MARKERAD_ADRESS = ADRESS + '/?utm_source=zeus-leveranskvitto&utm_content=' + KvittoDb.NYCKEL
 
     def setUp(self):
@@ -243,11 +248,20 @@ class Funktionskvitto(unittest.TestCase):
                       'klart_nar': ['WEBBPROV: vattenstand | tal | cm', 'WEBBPROV: ort | text | Göteborg']}
         self.oppet = {'status': 'ofullstandig', 'saknas': ['funktionsprov'],
                       'nyckel': KvittoDb.NYCKEL, 'url_registrerad': True}
+        self.aliasdata = alias_response(alias=self.ALIAS)
+        self.deployment = deployment_response(gitSource={'type': 'github', 'repoId': REPO_ID,
+                                                       'ref': 'main', 'sha': MERGE_SHA})
+        self.get = mock.Mock(side_effect=observation_reads(self.aliasdata, self.deployment) * 2)
 
-    def publicering(self, db, prov, *, order=None):
+    def release_observer(self, *, order, db, gh, alias, sha):
+        return ProductionReleaseObserver(token=TOKEN, alias=alias, team_id=TEAM_ID, project_id=PROJECT_ID,
+                                         repo_id=REPO_ID, sha=sha, get=self.get)
+
+    def publicering(self, db, prov, *, order=None, release_observer=True):
+        extra = {'release_observer': self.release_observer} if release_observer else {}
         return projektpr.registrera_publicering(
             self.order if order is None else order, db, self.gh, MERGE_SHA,
-            prov=prov, sleep=mock.Mock(), vanta_s=0, besok_vanta_s=0,
+            prov=prov, sleep=mock.Mock(), vanta_s=0, besok_vanta_s=0, **extra,
         )
 
     def typed_db(self, *, klar=True, **proof):
@@ -258,27 +272,35 @@ class Funktionskvitto(unittest.TestCase):
     def test_browser_samples_are_bound_to_cloud_order_merge_and_probe_round(self):
         db = self.typed_db(funktionskrav=self.MALL, prov_start_at=self.START)
         dom = json.dumps({'vattenstand': '42 cm', 'ort': 'Göteborg'}).encode()
-        chrome = mock.Mock(return_value=SimpleNamespace(returncode=0, stdout=dom))
+        chrome = mock.Mock(side_effect=[SimpleNamespace(returncode=0, stdout=dom),
+                                       SimpleNamespace(returncode=0, stdout=b'{}')])
 
-        def prov(adress, *, funktionskrav):
-            self.assertEqual(list(funktionskrav), self.MALL)
-            self.assertEqual(adress, self.MARKERAD_ADRESS)
-            return projektpr.webblasarprov(adress, run=chrome, binar='/bin/chrome', funktionskrav=funktionskrav)
+        def prov(adress, **kw):
+            return projektpr.webblasarprov(adress, run=chrome, binar='/bin/chrome', **kw)
 
         result = self.publicering(db, prov)
 
         self.assertIs(result['klar'], True)
-        chrome.assert_called_once()
-        command = chrome.call_args.args[0]
-        self.assertEqual(command[:5], [sys.executable, '-m', 'cloud.leveransprov', '/bin/chrome', self.MARKERAD_ADRESS])
-        self.assertEqual(command[-2:], self.MALL)
-        self.assertEqual(set(chrome.call_args.kwargs['env']), {'PATH', 'HOME'})
+        self.assertEqual(chrome.call_count, 2)
+        innehall, besok = chrome.call_args_list
+        self.assertEqual(innehall.args[0], [sys.executable, '-m', 'cloud.leveransprov', '/bin/chrome',
+                                         self.FAST_URL + '/', projektpr.WEBBLASARE_UA, *self.MALL])
+        self.assertEqual(besok.args[0], [sys.executable, '-m', 'cloud.leveransprov', '/bin/chrome',
+                                      self.MARKERAD_ADRESS, projektpr.WEBBLASARE_UA])
+        for anrop in (innehall, besok):
+            self.assertEqual(set(anrop.kwargs['env']), {'PATH', 'HOME'})
+            self.assertNotIn(TOKEN, repr(anrop))
+        self.assertEqual(self.get.call_count, 10)
+        release = {'alias': self.ALIAS, 'alias_id': self.aliasdata['uid'], 'alias_revision_source': 'updatedAt',
+                   'alias_updated_at': self.aliasdata['updatedAt'],
+                   'deployment_id': DEPLOYMENT_ID, 'deployment_url': self.FAST_URL, 'project_id': PROJECT_ID,
+                   'repo_id': str(REPO_ID), 'rolling_release_revision': None, 'sha': MERGE_SHA, 'team_id': TEAM_ID}
         self.assertEqual(db.rpc.call_args_list, [
             mock.call(self.PUBLICERAD, {'p_order': self.ORDER_ID, 'p_last_commit': self.LAST_COMMIT,
                                        'p_mergad_sha': MERGE_SHA, 'p_vercel': 'klar', 'p_adress': ADRESS}),
             mock.call(self.WEBBPROV, {'p_order': self.ORDER_ID, 'p_adress': ADRESS, 'p_gick': True,
                                      'p_mergad_sha': MERGE_SHA, 'p_prov_start_at': self.START,
-                                     'p_utslag': {'vattenstand': '42 cm', 'ort': 'Göteborg'}}),
+                                     'p_utslag': {'vattenstand': '42 cm', 'ort': 'Göteborg'}, 'p_release': release}),
         ])
 
     def test_names_may_come_back_sorted_differently_from_the_build_order(self):
@@ -287,7 +309,8 @@ class Funktionskvitto(unittest.TestCase):
         browser = mock.Mock(return_value={'gick': True, 'utslag': {'vattenstand': '42 cm', 'ort': 'Göteborg'}})
 
         self.assertIs(self.publicering(db, browser)['klar'], True)
-        browser.assert_called_once_with(self.MARKERAD_ADRESS, funktionskrav=names)
+        self.assertEqual(browser.call_args_list, [mock.call(self.FAST_URL + '/', funktionskrav=names, deployment_url=self.FAST_URL),
+                                                 mock.call(self.MARKERAD_ADRESS, funktionskrav=[])])
         self.assertEqual(db.rpc.call_args.args[0], self.WEBBPROV)
 
     def test_only_requested_bounded_samples_reach_the_typed_rpc(self):
@@ -298,8 +321,8 @@ class Funktionskvitto(unittest.TestCase):
         result = self.publicering(db, prov)
 
         self.assertIs(result['klar'], False)
-        prov.assert_called_once()
-        self.assertEqual(list(prov.call_args.kwargs['funktionskrav']), self.MALL)
+        self.assertEqual(prov.call_count, 2)
+        self.assertEqual(prov.call_args_list[0].kwargs['funktionskrav'], self.MALL)
         self.assertEqual(db.rpc.call_args.args[0], self.WEBBPROV)
         self.assertEqual(db.rpc.call_args.args[1]['p_utslag'], {'vattenstand': '42 cm'})
         self.assertNotIn('p_priser', db.rpc.call_args.args[1])
@@ -360,15 +383,98 @@ class Funktionskvitto(unittest.TestCase):
         prov.assert_not_called()
 
     def test_completed_function_receipt_uses_its_verified_revision(self):
-        funktion = {'version': 1, 'mergad_sha': MERGE_SHA, 'utslag': {key: True for key in self.MALL}}
+        funktion = {'version': 2, 'mergad_sha': MERGE_SHA, 'utslag': {key: True for key in self.MALL},
+                    'release': {'sha': MERGE_SHA, 'deployment_id': DEPLOYMENT_ID, 'alias_revision_source': 'updatedAt'}}
         initial = self.oppet | {'status': 'klar', 'varden': {'webblasarprov': {'gick': True, 'funktion': funktion}}}
         db = mock.Mock(rpc=mock.Mock(return_value=initial))
         prov = mock.Mock()
 
         self.assertIs(self.publicering(db, prov)['klar'], True)
         prov.assert_not_called()
+        funktion['version'] = 1
+        self.assertIs(self.publicering(db, prov)['klar'], False)
+        funktion['version'] = 2
         funktion['mergad_sha'] = self.LAST_COMMIT
         self.assertIs(self.publicering(db, prov)['klar'], False)
+
+    def test_alias_already_on_b_never_probes_or_credits_a(self):
+        db = self.typed_db(klar=False, funktionskrav=self.MALL, prov_start_at=self.START)
+        b = 'dpl_VersionB'
+        alias_b = self.aliasdata | {'deploymentId': b, 'deployment': {'id': b, 'url': 'fast-b.vercel.app'}}
+        deployment_b = self.deployment | {'id': b, 'url': 'fast-b.vercel.app',
+                                          'gitSource': self.deployment['gitSource'] | {'sha': 'b' * 40}}
+        self.get.side_effect = observation_reads(alias_b, deployment_b)
+        browser = mock.Mock(return_value={'gick': True, 'utslag': {'vattenstand': '42 cm', 'ort': 'Göteborg'}})
+
+        result = self.publicering(db, browser)
+
+        self.assertEqual(result['utfall'], 'release_ej_styrkt')
+        self.assertFalse(result['klar'])
+        browser.assert_not_called()
+        self.assertEqual([call.args[0] for call in db.rpc.call_args_list], [self.PUBLICERAD])
+
+    def test_alias_moves_to_b_after_the_browser_samples_a(self):
+        db = self.typed_db(klar=False, funktionskrav=self.MALL, prov_start_at=self.START)
+        b = 'dpl_VersionB'
+        alias_b = self.aliasdata | {'deploymentId': b, 'deployment': {'id': b, 'url': 'fast-b.vercel.app'}}
+        self.get.side_effect = [*observation_reads(self.aliasdata, self.deployment), response(alias_b)]
+        browser = mock.Mock(return_value={'gick': True, 'utslag': {'vattenstand': '42 cm', 'ort': 'Göteborg'}})
+
+        result = self.publicering(db, browser)
+
+        self.assertEqual(result['utfall'], 'release_ej_styrkt')
+        self.assertFalse(result['klar'])
+        self.assertEqual([x.args[0] for x in browser.call_args_list], [self.FAST_URL + '/', self.MARKERAD_ADRESS])
+        self.assertEqual([call.args[0] for call in db.rpc.call_args_list], [self.PUBLICERAD])
+
+    def test_alias_visit_failure_cannot_credit_observed_content(self):
+        db = self.typed_db(klar=False, funktionskrav=self.MALL, prov_start_at=self.START)
+        browser = mock.Mock(side_effect=[{'gick': True, 'utslag': {'vattenstand': '42 cm', 'ort': 'Göteborg'}},
+                                         {'gick': False}])
+
+        result = self.publicering(db, browser)
+
+        self.assertFalse(result['klar'])
+        self.assertEqual(db.rpc.call_args.args[0], self.WEBBPROV)
+        self.assertIs(db.rpc.call_args.args[1]['p_gick'], False)
+        self.assertIsNone(db.rpc.call_args.args[1]['p_release'])
+
+    def test_creation_time_alone_cannot_cover_the_alias_visit(self):
+        db = self.typed_db(klar=False, funktionskrav=self.MALL, prov_start_at=self.START)
+        alias_skapad = {k: v for k, v in self.aliasdata.items() if k != 'updatedAt'}
+        self.get.side_effect = observation_reads(alias_skapad, self.deployment)
+        browser = mock.Mock()
+
+        result = self.publicering(db, browser)
+
+        self.assertIn('alias_revision_unavailable', result['text'])
+        self.assertFalse(result['klar'])
+        browser.assert_not_called()
+        self.assertEqual([call.args[0] for call in db.rpc.call_args_list], [self.PUBLICERAD])
+
+    def test_alias_returns_to_a_after_a_new_assignment_and_cannot_credit_a(self):
+        db = self.typed_db(klar=False, funktionskrav=self.MALL, prov_start_at=self.START)
+        aterstalld = self.aliasdata | {'updatedAt': self.aliasdata['updatedAt'] + 1}
+        self.get.side_effect = [*observation_reads(self.aliasdata, self.deployment), response(aterstalld)]
+        browser = mock.Mock(return_value={'gick': True, 'utslag': {'vattenstand': '42 cm', 'ort': 'Göteborg'}})
+
+        result = self.publicering(db, browser)
+
+        self.assertIn('alias_changed', result['text'])
+        self.assertFalse(result['klar'])
+        self.assertEqual([call.args[0] for call in db.rpc.call_args_list], [self.PUBLICERAD])
+
+    def test_actual_path_without_read_permission_cannot_call_the_browser(self):
+        db = self.typed_db(klar=False, funktionskrav=self.MALL, prov_start_at=self.START)
+        browser = mock.Mock()
+        with mock.patch.dict(os.environ, {'VERCEL_READ_TOKEN': ''}):
+            result = self.publicering(db, browser, release_observer=False)
+
+        self.assertEqual(result['utfall'], 'release_ej_styrkt')
+        self.assertFalse(result['klar'])
+        browser.assert_not_called()
+        db.registrerat_vercelprojekt.assert_not_called()
+        self.assertEqual([call.args[0] for call in db.rpc.call_args_list], [self.PUBLICERAD])
 
     def test_legacy_price_receipt_keeps_the_existing_rpc(self):
         db = KvittoDb()

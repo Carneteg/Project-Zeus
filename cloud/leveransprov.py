@@ -29,13 +29,20 @@ def krav_id(klart_nar):
 
 
 def har_funktionsbevis(kvitto, sha, krav):
-    """Ett äldre grönt prisbevis får inte tolkas som ett utfört funktionsprov."""
-    varden = kvitto.get("varden") or {}
-    prov = varden.get("webblasarprov") or {}
-    funktion = prov.get("funktion") or {}
+    """Godta bara sparade funktionsprov med en verifierad, fast driftsättning."""
+    varden = kvitto.get("varden")
+    prov = varden.get("webblasarprov") if isinstance(varden, dict) else None
+    funktion = prov.get("funktion") if isinstance(prov, dict) else None
+    release = funktion.get("release") if isinstance(funktion, dict) else None
+    if not isinstance(release, dict):
+        return False
     utslag = funktion.get("utslag")
+    deployment = release.get("deployment_id")
     return (bool(krav) and prov.get("gick") is True
-            and funktion.get("version") == 1 and funktion.get("mergad_sha") == sha
+            and funktion.get("version") == 2 and funktion.get("mergad_sha") == sha
+            and release.get("sha") == sha and isinstance(deployment, str)
+            and re.fullmatch(r"dpl_[A-Za-z0-9]{1,120}", deployment) is not None
+            and release.get("alias_revision_source") == "updatedAt"
             and isinstance(utslag, dict) and utslag.keys() == set(krav)
             and all(varde is True for varde in utslag.values()))
 
@@ -233,13 +240,14 @@ def main(argv):
             with pw.chromium.launch(executable_path=binar, chromium_sandbox=True, timeout=10000) as browser:
                 page = browser.new_page(user_agent=user_agent)
                 response = page.goto(url, wait_until='load', timeout=25000)
-                if response is None or not response.ok or page.url != url:
+                if (response is None or not response.ok or response.url != url or page.url != url
+                        or response.request.redirected_from is not None):
                     return 1
                 try:
                     page.wait_for_load_state('networkidle', timeout=10000)
                 except TimeoutError:
                     pass  # sajter med pågående nätverk bedöms på sitt nuvarande renderade tillstånd
-                observed = utslag_i_dom(page, krav)
+                observed = utslag_i_dom(page, krav) if krav else {}
                 if page.url != url:
                     return 1
         except (Error, KeyError, ValueError):

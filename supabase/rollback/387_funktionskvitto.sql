@@ -42,7 +42,7 @@ begin
   if kallhash in ('350b477923b97dd789dc1d9e5b7b7f9b', '33978c5d522c741bf1e1047f8a2b0a79')
      and to_regprocedure('public.zeus_webbprov_krav_387(text[])') is null
      and to_regprocedure('public.zeus_funktionsprov_kvitto_giltigt_387(jsonb,jsonb,text,timestamptz)') is null
-     and to_regprocedure('public.zeus_projekt_webblasarprov_funktion_moln(uuid,text,text,timestamptz,boolean,jsonb)') is null
+     and to_regprocedure('public.zeus_projekt_webblasarprov_funktion_moln(uuid,text,text,timestamptz,boolean,jsonb,jsonb)') is null
      and to_regprocedure('public.zeus_selftest_funktionskvitto_387()') is null then
     return;
   end if;
@@ -67,6 +67,6 @@ begin
 end $ater387$;
 
 drop function if exists public.zeus_selftest_funktionskvitto_387();
-drop function if exists public.zeus_projekt_webblasarprov_funktion_moln(uuid,text,text,timestamptz,boolean,jsonb);
+drop function if exists public.zeus_projekt_webblasarprov_funktion_moln(uuid,text,text,timestamptz,boolean,jsonb,jsonb);
 drop function if exists public.zeus_funktionsprov_kvitto_giltigt_387(jsonb,jsonb,text,timestamptz);
 drop function if exists public.zeus_webbprov_krav_387(text[]);

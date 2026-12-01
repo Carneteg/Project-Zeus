@@ -23,6 +23,7 @@ begin
   if to_regprocedure('public.zeus_webbprov_krav_387(text[])') is not null
      or to_regprocedure('public.zeus_funktionsprov_kvitto_giltigt_387(jsonb,jsonb,text,timestamptz)') is not null
      or to_regprocedure('public.zeus_projekt_webblasarprov_funktion_moln(uuid,text,text,timestamptz,boolean,jsonb)') is not null
+     or to_regprocedure('public.zeus_projekt_webblasarprov_funktion_moln(uuid,text,text,timestamptz,boolean,jsonb,jsonb)') is not null
      or to_regprocedure('public.zeus_selftest_funktionskvitto_387()') is not null then
     raise exception 'zeus_spärr: 387 finns redan helt eller delvis';
   end if;
@@ -62,22 +63,27 @@ create function public.zeus_funktionsprov_kvitto_giltigt_387(
 returns boolean language sql immutable set search_path = public, pg_temp as $giltigt387$
   select coalesce(p_krav <> '{}'::jsonb
     and p_prov -> 'gick' = 'true'::jsonb
-    and p_prov #> '{funktion,version}' = '1'::jsonb
+    and p_prov #> '{funktion,version}' = '2'::jsonb
     and p_prov #>> '{funktion,krav_sha256}' = encode(sha256(convert_to(p_krav::text, 'UTF8')), 'hex')
     and p_prov #>> '{funktion,mergad_sha}' = p_mergad_sha
+    and p_prov #>> '{funktion,release,sha}' = p_mergad_sha
+    and p_prov #>> '{funktion,release,alias_revision_source}' = 'updatedAt'
+    and p_prov #>> '{funktion,release,deployment_id}' collate "C" ~ '^dpl_[A-Za-z0-9]{1,120}$'
     and p_prov #> '{funktion,prov_start_epoch}' = to_jsonb(extract(epoch from p_prov_start_at))
     and p_prov #> '{funktion,utslag}' = (select jsonb_object_agg(id, true) from jsonb_object_keys(p_krav) as k(id)), false)
 $giltigt387$;
 
--- En smal tjänstport. Det som syntes prövas mot orderns egna krav och
--- blir kvar som booleska utslag, aldrig som råtext från sidan.
+-- Den betrodda byggarens observation knyts till projektets registrerade mål.
+-- Innehållsprovets release lagras separat från 376:s sidvisnings-ID.
+-- Det som syntes prövas mot orderns krav och sparas som booleska utslag.
 create function public.zeus_projekt_webblasarprov_funktion_moln(
   p_order uuid, p_adress text, p_mergad_sha text, p_prov_start_at timestamptz,
-  p_gick boolean, p_utslag jsonb
+  p_gick boolean, p_utslag jsonb, p_release jsonb default null
 )
 returns jsonb language plpgsql security definer set search_path = public, pg_temp as $prov387$
 declare
   kvitto zeus_projekt_leveranskvitton;
+  mal zeus_moln_deployment_mal;
   krav jsonb;
   observation record;
   utslag jsonb;
@@ -102,6 +108,34 @@ begin
      or not public.zeus_projekt_mandat_tillater(kvitto.project_id, 'publicera') then
     raise exception 'zeus_spärr: ordern har ingen giltig beställning av funktionsprov för projektets adress (387)';
   end if;
+  if p_gick then
+    select * into mal from zeus_moln_deployment_mal
+    where scope_key = kvitto.project_id::text and projekt_id = kvitto.project_id for share;
+    if not found or mal.root_directory is not null or jsonb_typeof(p_release) is distinct from 'object'
+       or octet_length(p_release::text) > 1024 then
+      raise exception 'zeus_spärr: funktionsprovet saknar verifierad Vercel-driftsättning (387)';
+    end if;
+    if (select array_agg(k order by k collate "C") from jsonb_object_keys(p_release) k)
+         is distinct from array['alias','alias_id','alias_revision_source','alias_updated_at','deployment_id','deployment_url',
+                                'project_id','repo_id','rolling_release_revision','sha','team_id']::text[]
+       or 'https://' || (p_release ->> 'alias') is distinct from kvitto.adress
+       or (p_release ->> 'team_id', p_release ->> 'project_id', p_release ->> 'repo_id', p_release ->> 'sha')
+          is distinct from (mal.team_id, mal.project_id, mal.repo_id, kvitto.mergad_sha)
+       or not exists (select 1 from zeus_projektbyggen where project_id = kvitto.project_id and vercel_projekt = mal.project_id)
+       or coalesce(p_release ->> 'deployment_id', '') collate "C" !~ '^dpl_[A-Za-z0-9]{1,120}$'
+       or coalesce(p_release ->> 'deployment_url', '') collate "C" !~ '^https://[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.]vercel[.]app$'
+       or p_release ->> 'deployment_url' = kvitto.adress
+       or coalesce(p_release ->> 'alias_id', '') collate "C" !~ '^[A-Za-z0-9_-]{1,128}$'
+       or p_release ->> 'alias_revision_source' is distinct from 'updatedAt'
+       or jsonb_typeof(p_release -> 'alias_updated_at') is distinct from 'number'
+       or coalesce(p_release ->> 'alias_updated_at', '') collate "C" !~ '^[1-9][0-9]{0,15}$'
+       or (p_release ->> 'rolling_release_revision' is not null and
+           p_release ->> 'rolling_release_revision' collate "C" !~ '^(ABORTED|COMPLETE):[1-9][0-9]{0,15}:[1-9][0-9]{0,15}$') then
+      raise exception 'zeus_spärr: funktionsprovet gäller inte projektets registrerade Vercel-driftsättning (387)';
+    end if;
+  elsif p_release is not null then
+    raise exception 'zeus_spärr: ett misslyckat funktionsprov får inget releasebevis (387)';
+  end if;
   for observation in select key, value from jsonb_each(p_utslag) loop
     if not krav ? observation.key or jsonb_typeof(observation.value) is distinct from 'string'
        or length(observation.value #>> '{}') not between 1 and 160
@@ -123,8 +157,9 @@ begin
   perform set_config('zeus.leveranskvitto_fn', '1', true);
   update zeus_projekt_leveranskvitton
      set webblasarprov = jsonb_build_object('gick', p_gick, 'funktion',
-           jsonb_build_object('version', 1, 'krav_sha256', encode(sha256(convert_to(krav::text, 'UTF8')), 'hex'),
-             'mergad_sha', kvitto.mergad_sha, 'prov_start_epoch', extract(epoch from kvitto.prov_start_at), 'utslag', utslag)),
+           jsonb_build_object('version', 2, 'krav_sha256', encode(sha256(convert_to(krav::text, 'UTF8')), 'hex'),
+             'mergad_sha', kvitto.mergad_sha, 'prov_start_epoch', extract(epoch from kvitto.prov_start_at),
+             'utslag', utslag, 'release', p_release)),
          webblasarprov_at = clock_timestamp()
    where order_id = p_order;
   perform set_config('zeus.leveranskvitto_fn', '', true);
@@ -133,8 +168,8 @@ end $prov387$;
 
 revoke all on function public.zeus_webbprov_krav_387(text[]) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_funktionsprov_kvitto_giltigt_387(jsonb, jsonb, text, timestamptz) from public, anon, authenticated, service_role;
-revoke all on function public.zeus_projekt_webblasarprov_funktion_moln(uuid, text, text, timestamptz, boolean, jsonb) from public, anon, authenticated, service_role;
-grant execute on function public.zeus_projekt_webblasarprov_funktion_moln(uuid, text, text, timestamptz, boolean, jsonb) to service_role;
+revoke all on function public.zeus_projekt_webblasarprov_funktion_moln(uuid, text, text, timestamptz, boolean, jsonb, jsonb) from public, anon, authenticated, service_role;
+grant execute on function public.zeus_projekt_webblasarprov_funktion_moln(uuid, text, text, timestamptz, boolean, jsonb, jsonb) to service_role;
 
 -- Ändra bara webbläsarkravet och kvittots yttre svar. Resten av den kända
 -- funktionskällan, inklusive 380:s besöksfönster när det finns, bevaras.
@@ -202,9 +237,10 @@ declare
   okand_nekad boolean := false;
   ogiltigt_nekat boolean := false;
   felbundna integer := 0;
+  felrelease integer := 0;
   krav constant text[] := array['WEBBPROV: rubrik | text | Vattenstånd', 'WEBBPROV: matt | tal | cm'];
   felkrav constant text[] := array['WEBBPROV: matt | tal | cm', 'WEBBPROV: matt | tal | m'];
-  sig constant text := 'public.zeus_projekt_webblasarprov_funktion_moln(uuid,text,text,timestamptz,boolean,jsonb)';
+  sig constant text := 'public.zeus_projekt_webblasarprov_funktion_moln(uuid,text,text,timestamptz,boolean,jsonb,jsonb)';
   merge_sha constant text := repeat('ab', 20);
   data_ok constant jsonb := '{"matt":"+12,50 cm","rubrik":"Vattenstånd"}';
   ws uuid;
@@ -215,6 +251,7 @@ declare
   order_fel uuid;
   slug text := 'selftest-lk387-' || substr(gen_random_uuid()::text, 1, 8);
   adress text;
+  release jsonb;
   r jsonb;
   sparat jsonb;
   klar_kvitto jsonb;
@@ -256,7 +293,16 @@ begin
                                     mandat, kommentar, kalla)
     values (projekt, ide, 0, 0, 0, array['publicera'], 'Kastbart provmandat.', 'import');
     -- En äldre registrerad adress kan ha avslutande snedstreck (376).
-    insert into zeus_projektbyggen (project_id, slug, url) values (projekt, slug, adress || '/');
+    insert into zeus_projektbyggen (project_id, slug, url, vercel_projekt) values (projekt, slug, adress || '/', 'prj_selftest387');
+    perform set_config('zeus.deployment_fn', '1', true);
+    insert into zeus_moln_deployment_mal(scope_key, projekt_id, team_id, project_id, repo_id, root_directory)
+    values(projekt::text, projekt, 'team_selftest387', 'prj_selftest387', '387', null);
+    perform set_config('zeus.deployment_fn', '', true);
+    release := jsonb_build_object('alias', substr(adress, 9), 'alias_id', 'alias_selftest387',
+      'alias_revision_source', 'updatedAt', 'alias_updated_at', 1,
+      'deployment_id', 'dpl_selftest387', 'deployment_url', 'https://fast-selftest387.vercel.app',
+      'project_id', 'prj_selftest387', 'repo_id', '387', 'rolling_release_revision', null,
+      'sha', merge_sha, 'team_id', 'team_selftest387');
     perform set_config('zeus.byggorder_fn', '1', true);
     insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering)
     values (projekt, 1,
@@ -294,7 +340,19 @@ begin
         felbundna := felbundna + 1;
       end;
     end loop;
-    svar[3] := felbundna = 5 and start_at is not null and r -> 'funktionskrav' = '["matt","rubrik"]'::jsonb;
+    for i in 1..5 loop
+      begin
+        perform zeus_projekt_webblasarprov_funktion_moln(order_ok, adress, merge_sha, start_at, true, data_ok,
+          case i when 1 then null when 2 then release || jsonb_build_object('sha', repeat('de', 20))
+            when 3 then release || jsonb_build_object('repo_id', '388')
+            when 4 then release || jsonb_build_object('deployment_url', adress)
+            else release || jsonb_build_object('team_id', 'team_other') end);
+      exception when raise_exception then
+        if sqlerrm not like '%Vercel-driftsättning%' then raise; end if;
+        felrelease := felrelease + 1;
+      end;
+    end loop;
+    svar[3] := felbundna = 5 and felrelease = 5 and start_at is not null and r -> 'funktionskrav' = '["matt","rubrik"]'::jsonb;
     r := zeus_projekt_webblasarprov_moln(order_ok, adress, true, 1, array['12 kr']);
     svar[4] := r ->> 'status' = 'ofullstandig' and r -> 'saknas' ? 'funktionsprov';
 
@@ -310,15 +368,15 @@ begin
       and r ->> 'status' = 'ofullstandig' and r -> 'saknas' ? 'funktionsprov';
 
     begin
-      perform zeus_projekt_webblasarprov_funktion_moln(order_ok, adress, merge_sha, start_at, true, '{"fremmande":"1 cm"}'::jsonb);
+      perform zeus_projekt_webblasarprov_funktion_moln(order_ok, adress, merge_sha, start_at, true, '{"fremmande":"1 cm"}'::jsonb, release);
     exception when raise_exception then
       if sqlerrm not like '%okänt id%' then raise; end if;
       okand_nekad := true;
     end;
-    r := zeus_projekt_webblasarprov_funktion_moln(order_ok, adress, merge_sha, start_at, true, '{"matt":"1234567890 cm"}');
+    r := zeus_projekt_webblasarprov_funktion_moln(order_ok, adress, merge_sha, start_at, true, '{"matt":"1234567890 cm"}', release);
     svar[6] := okand_nekad and r -> 'saknas' ? 'funktionsprov'
       and r #> '{varden,webblasarprov,funktion,utslag}' = '{"matt":false,"rubrik":false}'::jsonb;
-    r := zeus_projekt_webblasarprov_funktion_moln(order_ok, adress, merge_sha, start_at, true, data_ok);
+    r := zeus_projekt_webblasarprov_funktion_moln(order_ok, adress, merge_sha, start_at, true, data_ok, release);
     svar[7] := r ->> 'status' = 'ofullstandig' and r -> 'saknas' = '["besoksrad"]'::jsonb;
 
     perform set_config('zeus.besok_fn', '1', true);
@@ -329,6 +387,7 @@ begin
     sparat := klar_kvitto #> '{varden,webblasarprov}';
     svar[8] := klar_kvitto ->> 'status' = 'klar' and klar_kvitto -> 'saknas' = '[]'::jsonb
       and sparat #> '{funktion,utslag}' = '{"matt":true,"rubrik":true}'::jsonb
+      and sparat #> '{funktion,release}' = release
       and not sparat ? 'priser' and strpos(sparat::text, 'Vattenstånd') = 0 and strpos(sparat::text, '+12,50 cm') = 0
       and (select count(*) from jsonb_each(klar_kvitto -> 'varden')) = 10;
     r := zeus_projekt_webblasarprov_funktion_moln(order_ok, adress, merge_sha, start_at, false, '{}'::jsonb);
