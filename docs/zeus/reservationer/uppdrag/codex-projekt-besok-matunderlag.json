@@ -1,0 +1,14 @@
+{
+  "id": "codex-projekt-besok-matunderlag",
+  "vad": "Skrivskyddat uttag från projektets 091-sidvisningar och säkert identifierade 376-prov, med Elpriskollen som första projekt.",
+  "kedjesteg": "Affärsdrift efter leverans, klassificerat mätunderlag till befintlig 091-rapport enligt #1243/#1241.",
+  "byggare": "codex",
+  "granskare": "fristående granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "scripts/projekt_besok_underlag*, tests/db/projekt_besok_underlag*, en registrering efter 376 i tests/db/selftest.sh, egen överlämning och reservation",
+  "klart": "Samma projekt och tidsfönster ger råa sidvisningar, tekniska via 376:s egna besöks-ID, oklassificerade och verifierade kunder okänt. Prova gammal/märkta/okänd/samma ID i främmande projekt/duplikat/omstart. Enbart aggregerat uttag. Claude tar produktionsvyn och den skrivande veckorapporten.",
+  "lage": "Beställt av Tobias 2026-12-01 under #1243. #1240 provar rå 091, #1229:s Elpriskollen-K4 använder separat teknisk 393-tabell. Ingen migrationsreservation eller driftändring.",
+  "gren": "codex/projekt-besok-matunderlag",
+  "pr": null
+}
