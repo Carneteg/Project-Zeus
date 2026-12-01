@@ -161,6 +161,14 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
   await s.ctx.valj(U(6)); h = s.h();
   assert(h.includes('Licens: MIT') && h.includes('högsta antalet ronder (3) är nått') && !h.includes('data-ide-form="research"'), 'github-kort och tak för ronder');
 
+  // 385: ägarens underlag på en mening, med tom efterfrågan och Zeus antagande, följer kontraktet och visas.
+  {
+    const ant = 'Inte belagd; ägarens uppdrag, bevis krävs inte före bygget (ägarbeslut 2026-11-28)';
+    const d = bas(); d.zeus_ide_status = [ide(7, { kort: { ...kort, efterfragan: [], antaganden: { efterfragan: ant } } })];
+    const s7 = setup(d); await s7.ctx.vy(); const h7 = s7.h();
+    assert(h7.includes('data-ide-valj="' + U(7) + '"') && h7.includes('data-antagande="efterfragan"') && h7.includes('<strong>Zeus antagande:</strong> ' + ant), '385: antagandet visas');
+    assert(h7.indexOf('Belagd efterfrågan') < h7.indexOf('Zeus antagande:'), '385: under Belagd efterfrågan');
+  }
   // Okända källor är okända, inte tomma.
   // 237 skapar ett projekt med ett kort som bara har problem och import.repo.
   // Det är ingen ny idé och ska inte slå ut de vanliga idékorten.

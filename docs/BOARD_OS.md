@@ -102,7 +102,7 @@ som fortsätter agera på den. Tre saker bär risken:
 
 ## Intäktstrappan (ägarens tillägg 2026-09-16)
 
-Portföljens mål, och det som styr styrelsen. Måttet är **verifierad
+Styrelsen använder trappan för att avgöra vilka förslag den får lämna. Zeus leveransmål står i [uppdraget](zeus/UPPDRAG.md). Trappans mått är **verifierad
 nettovinst per kalendermånad** = verifierade intäkter, minus avgifter och
 moms som inte är våra, minus alla kostnader (API + godkända köp).
 Antagna intäkter räknas aldrig.
@@ -113,10 +113,9 @@ Antagna intäkter räknas aldrig.
 | 2 | 5 000 kr/mån | Styrelsen får FÖRESLÅ mandatnivå 2 (publicera i godkända kanaler) |
 | 3 | 25 000 kr/mån | Styrelsen får FÖRESLÅ mandatnivå 3 (återinvestering) |
 | 4 | 50 000 kr/mån | Styrelsen får FÖRESLÅ omprövning av budgettaket |
-| 5 | 75 000 kr/mån (planens mål) | Styrelsen föreslår kvartalsmål, ägaren godkänner |
+| 5 | 75 000 kr/mån (tröskel för styrelsens förslag) | Styrelsen föreslår kvartalsmål, ägaren godkänner |
 
-Stegen följer planens grindar (Tobias beslut 2026-10-12; steg 4 var
-tidigare 100 000 kr). Beloppen ligger i `trappa.steg2_sek` till
+Beloppen kommer från Tobias beslut 2026-10-12 och ligger i `trappa.steg2_sek` till
 `trappa.steg5_sek` och måste öka strikt.
 
 - Ett steg räknas som nått när målet hållit en **hel kalendermånad**.

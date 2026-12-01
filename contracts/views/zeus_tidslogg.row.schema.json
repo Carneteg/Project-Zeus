@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/views/zeus_tidslogg.row.v2.json",
   "title": "Tabell zeus_tidslogg: Tobias tid (040)",
-  "description": "Bara ägaren läser och skriver (RLS zeus_tidslogg_owner; spärren zeus_tidslogg_guard stoppar alla andra, även agenter med service_role). Sites skriver med insert och skickar bara minuter, vad och eventuellt datum (standard: dagens datum i svensk tid). Summan per vecka finns i zeus_agartid_vecka; målet är högst 300 min/vecka.",
+  "description": "Bara ägaren läser och skriver (RLS zeus_tidslogg_owner; spärren zeus_tidslogg_guard stoppar alla andra, även agenter med service_role). Sites skriver med insert och skickar bara minuter, vad och eventuellt datum (standard: dagens datum i svensk tid). Summan av den loggade tiden per vecka finns i zeus_agartid_vecka.",
   "type": "object",
   "required": [
     "id",
