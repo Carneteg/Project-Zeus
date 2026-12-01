@@ -20,7 +20,7 @@ def specification_text(payload):
             "Läs senaste observationen för stationsorten från datakällan. Bind stationens identitet till orten "
             "före presentation. Spara vattenståndet i centimeter och badtemperaturen i grader Celsius. "
             "Varje observation innehåller mättid i ISO 8601 med tidszon. Vyn visar ort och mättid intill värdet. "
-            "När ett mätvärde saknas visas ”Data saknas” för mätningen. Ett saknat värde får aldrig bli noll.\n\n"
+            "När ett mätvärde saknas visas \u201dData saknas\u201d för mätningen. Ett saknat värde får aldrig bli noll.\n\n"
             f"## Klart när\n\n{criteria}\n")
 
 
