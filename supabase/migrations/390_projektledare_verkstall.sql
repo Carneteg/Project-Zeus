@@ -445,7 +445,8 @@ begin
         and (f.kravversion, f.kravhash) is not distinct from (v_kravversion, k.sha256)
         and (t.kravversion, t.kravhash) is not distinct from (f.kravversion, f.kravhash)
         and (g.kravversion, g.kravhash) is not distinct from (f.kravversion, f.kravhash)
-        and g.typ = 'projekt' and g.godkand and jsonb_array_length(v_kriterier) > 0
+        and g.typ = 'projekt' and g.godkand and g.blockerande = '[]'::jsonb
+        and jsonb_array_length(v_kriterier) > 0
         and ((g.verifieringssatt = 'ai' and g.oberoende)
           or (g.verifieringssatt = 'intern' and g.verifierare_version = '681-intern-v1'
             and g.bevis_digest = encode(sha256(convert_to(g.verifieringsbevis::text, 'UTF8')), 'hex')

@@ -88,6 +88,12 @@ begin
   if r ->> 'lage' is distinct from 'vantar_slutbevis' then
     raise exception '390: ett underkänt låst kriterium doldes av ett godkänt samlingsomdöme: %', r;
   end if;
+  perform pg_temp.pl390_kravbindning(p, repeat('a3', 20), clock_timestamp(),
+    p_blockerande => '["Den publicerade prislistan är otillgänglig utan inloggning."]');
+  r := zeus_projektledare_steg_390(p);
+  if r ->> 'lage' is distinct from 'vantar_slutbevis' or (r ->> 'arende_id')::uuid is distinct from arende then
+    raise exception '390: ett blockerande fynd doldes av ett godkänt utlåtande med gröna kriterier: %', r;
+  end if;
   bindning := pg_temp.pl390_kravbindning(p, repeat('a3', 20), clock_timestamp());
   r := zeus_projektledare_steg_390(p);
   if r ->> 'lage' is distinct from 'klar'

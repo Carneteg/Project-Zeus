@@ -1,7 +1,8 @@
 -- Historiska rader från två redan existerande kvittovägar. Huvudprovet
 -- provar 376:s riktiga RPC:er. Här behövs skilda tidsstämplar för att testa
 -- hur projektledaren läser gamla, sena och samtidiga releasebevis.
-create function pg_temp.pl390_kravbindning(p_projekt uuid, p_commit text, p_klar_at timestamptz, p_prover jsonb default null)
+create function pg_temp.pl390_kravbindning(p_projekt uuid, p_commit text, p_klar_at timestamptz,
+  p_prover jsonb default null, p_blockerande jsonb default '[]')
 returns bigint language plpgsql as $$
 declare
   ws uuid := (select id from zeus_workspaces where slug = 'projekt');
@@ -26,7 +27,7 @@ begin
   perform set_config('zeus.granskning_fn', '1', true);
   insert into zeus_granskningar (task_id, typ, commit_sha, utlatande, kriterier, blockerande, sammanfattning,
     granskare_leverantor, granskare_modell, bygg_leverantorer, oberoende, godkand, kravversion, kravhash)
-  values (uppdrag, 'projekt', p_commit, 'godkann', coalesce(prover, '[]'), '[]', 'Granskningen för slutbevisets provdata.',
+  values (uppdrag, 'projekt', p_commit, 'godkann', coalesce(prover, '[]'), p_blockerande, 'Granskningen för slutbevisets provdata.',
     'openai', 'prov', array['anthropic'], true, true, coalesce(k.version, 0), k.sha256) returning id into granskning;
   perform set_config('zeus.granskning_fn', '', true);
   perform set_config('zeus.tillagg_fn', '1', true);
