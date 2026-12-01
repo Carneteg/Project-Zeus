@@ -185,6 +185,11 @@ def main():
                 # runs its own self-test, which needs the full production chain. It only writes rows to its own table
                 # zeus_rollhandelse and does not touch the three legacy consumers measured here.
                 continue
+            if number == 388:
+                # 388 requires 357 (zeus_steg_auto_max and 357's self-tests, checked by md5), which this probe defers, and
+                # 385's idea intake. 388 only changes the idea intake, the project build status and the automatic step
+                # to Bygge, not the three legacy consumers measured here.
+                continue
             if number == 386:
                 # 386 requires 352 (352's zeus_pastaende_kontroll and zeus_selftest_underlag_ide_352, checked by md5),
                 # which this probe never installs (see above). 386 only retries a rejected baseline analysis and lets the

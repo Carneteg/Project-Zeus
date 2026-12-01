@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:1"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -413,6 +413,7 @@ m367=""
 m370plus=""
 m373=""
 m375=""
+m388=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -576,6 +577,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
   # (tests/db/rollogg_375.sh).
   if [ "$(basename "$f")" = "375_rollhandelse.sql" ]; then m375="$f"; continue; fi
+  # 388 (G0: intaget och statusen) ersätter 357:s zeus_steg_auto_max och tre självtester, som 357 (ovan uppskjuten) först
+  # lägger, och 385:s zeus_ide_underlag_skicka; den prövas sist, på en egen driftlik bas i driftens ordning med 385 före 388
+  # (tests/db/g0_388.sh).
+  if [ "$(basename "$f")" = "388_g0_intag_och_status.sql" ]; then m388="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2699,6 +2704,14 @@ if hoppa 384; then :; elif ! sh "$DIR/styrstopp_384.sh" "$DB"; then echo "prov 3
 # beslutskön, bevakningen och ägarens formulär nekas som förut, gröna sviter förblir gröna och återställningen ger
 # före-lägets schema (tests/db/agaruppdrag_385.sh).
 if hoppa 385; then :; elif ! sh "$DIR/agaruppdrag_385.sh" "$DB"; then echo "prov 385 misslyckades" >&2; fail=1; fi
+# 388: G0, intaget och statusen (Codex G0-simulering 2026-12-01: B13, B15, B10). 388 skjuts upp ur nummerloopen (357
+# finns där bara i kastbara kopior); slutprovet bygger en egen driftlik bas (382, 384 och 385 sist): provet fångar G0:s dubblett utan 388, stopp
+# utan 385 och vid okänd källa, installation utan skrivna rader och en andra installation, samma innehåll eller samma
+# begärande-ID ger samma underlag, ett projektbygge blir klart när den aktiva planens kvitton är klara, Zeus höjer
+# Validering -> Bygge själv medan Lansering är en fråga, gröna sviter förblir gröna och återställningen ger före-lägets
+# schema (tests/db/g0_388.sh).
+if hoppa 388; then :; elif [ -z "$m388" ]; then echo "388 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/g0_388.sh" "$DB"; then echo "prov 388 misslyckades" >&2; fail=1; fi
 # 386: en nekad baslinjeanalys görs om med nejets skäl som underlag, högst två gånger, och blir sedan ett ärende hos claude
 # (Tobias 2026-12-01). På en egen driftlik bas i driftens ordning (382 och 384 sist): stopp vid okänd källa, 386 och en
 # andra installation, pantinsamlingens svar nekat före och sparat efter, omförsöken, ärendet utan ägarfråga, svepet,
