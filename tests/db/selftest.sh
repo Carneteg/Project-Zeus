@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:1"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:1 390:3"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -427,6 +427,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "386_baslinje_omforsok.sql" ]; then continue; fi
   # 389 provar före, efter och den exakta återställningen i en transaktion i slutprovet.
   if [ "$(basename "$f")" = "389_projektstyrning_rapportgrindar.sql" ]; then continue; fi
+  # 390 ändrar 377:s måltext. Slutprov 390 installerar den i en egen kopia så att 377:s återställningsprov möter 377.
+  if [ "$(basename "$f")" = "390_projektledare_verkstall.sql" ]; then continue; fi
   if [ "$(basename "$f")" = "382_planverifiering.sql" ]; then
     $Q -d "$DB" -c 'begin' -f "$f" -f "$DIR/planverifiering_382.sql" -c 'rollback'
     echo '382: planverifiering och ärende OK'
@@ -2719,6 +2721,8 @@ elif ! sh "$DIR/g0_388.sh" "$DB"; then echo "prov 388 misslyckades" >&2; fail=1;
 # 386 och återställningen (tests/db/baslinje_386.sh).
 if hoppa 386; then :; elif ! sh "$DIR/baslinje_386.sh" "$DB"; then echo "prov 386 misslyckades" >&2; fail=1; fi
 if hoppa 389; then :; elif ! sh "$DIR/rapportgrindar_389.sh" "$DB"; then echo "prov 389 misslyckades" >&2; fail=1; fi
+# 390: verkställ nästa handling per projekt och följ upp kvitton och hinder i en kastbar kopia.
+if hoppa 390; then :; elif ! sh "$DIR/projektledare_verkstall_390.sh" "$DB"; then echo "prov 390 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac
