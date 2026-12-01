@@ -6,7 +6,7 @@
   "granskare": "fristående granskare",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "supabase/migrations/383_planens_repokvitto.sql, supabase/rollback/383_planens_repokvitto.sql, supabase/migrations/STATUS.json, tests/db/planens_repokvitto_383.sql, tests/db/selftest.sh, docs/zeus/overlamning/codex-x6-planens-repokvitto.md, cloud/provision.py, cloud/rpc_http.py, cloud/test_provision.py, tests/db/stoppad_omplanering_367.sh, tests/db/styrstopp_384.sh (bara det driftlika provet av 384 före 383), docs/zeus/AGARBESLUT.md, cloud/test_underlag_response_bounds.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
+  "skrivomrade": "supabase/migrations/383_planens_repokvitto.sql, supabase/rollback/383_planens_repokvitto.sql, supabase/migrations/STATUS.json, tests/db/planens_repokvitto_383.sql, tests/db/selftest.sh, docs/zeus/overlamning/codex-x6-planens-repokvitto.md, cloud/provision.py, cloud/rpc_http.py, cloud/test_provision.py, tests/db/stoppad_omplanering_367.sh, tests/db/styrstopp_384.sh (bara det driftlika provet av 384 före 383), docs/zeus/AGARBESLUT.md, cloud/test_underlag_response_bounds.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, scripts/isolerat_prov.py (enbart befintlig installationsordning för 383 efter 333 och 363 i det isolerade provet)",
   "klart": "Plan med saknat eller ändrat läskvitto nekas och exakt match godtas.",
   "beroenden": "250, 330 och X2 (370).",
   "kraver_tobias": "Hashbundet drift-ja.",
