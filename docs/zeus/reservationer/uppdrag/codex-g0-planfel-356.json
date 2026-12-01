@@ -1,0 +1,14 @@
+{
+  "id": "codex-g0-planfel-356",
+  "vad": "Prova beständig hantering av riktiga planavslag efter loggat syntetiskt modellsvar. Skilj ordinarie omtag med belagt alternativ från deduplicerad teknisk handläggning när den saknas.",
+  "kedjesteg": "G0/X6/356",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "tests/db/g0_repokvitto_worker.py, .github/workflows/zeus-g0-repokvitto.yml, docs/zeus/overlamning/codex-g0-planfel-356.md och denna uppdragsrad i egen staplad gren",
+  "klart": "Neka fel baslinje eller okänt gap med sin verkliga orsak, en riktig kostnadsbokning, rätt 356-väg och ingen felaktig ägarfråga. Simulerad modelltrafik och endast lokal kastbar PG16/Git.",
+  "lage": "Beställt 2026-12-01. Staplad efter frysta och riktat provade #1232. Byggorderprovet ägs separat.",
+  "gren": "codex/g0-planfel-356",
+  "pr": null
+}
