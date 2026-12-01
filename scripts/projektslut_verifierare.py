@@ -107,7 +107,12 @@ def once(project, checkout, team_id, rpc, *, probe=execute):
     if not renew():
         return {"code": "lost"}
     try:
-        report = probe(case, checkout, team_id, renew)
+        registered_team = case.get("team_id")
+        if not registered_team or (team_id is not None and team_id != registered_team):
+            report = {"code": "vercel_team_saknas", "fynd": [], "release": None,
+                      "bindning": None, "nasta": "Kontrollera projektets registrerade Vercel-team inför nytt prov."}
+        else:
+            report = probe(case, checkout, registered_team, renew)
     except (OSError, ValueError, subprocess.SubprocessError):
         report = {"code": "provkorning_ofullstandig", "fynd": [], "release": None,
                   "bindning": None, "nasta": "Kontrollera provkörarens miljö och pröva samma aktuella ärende igen."}
@@ -133,13 +138,13 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--projekt", required=True, help="Registrerat projekt-ID för en redan aktiv 390-pilot")
     parser.add_argument("--checkout", required=True, type=Path, help="Betrodd ren checkout från projektets registrerade repo")
-    parser.add_argument("--team-id", required=True, help="Registrerat Vercel-team för produktprojektet")
+    parser.add_argument("--team-id", help="Valfri extra kontroll mot registrerat Vercel-team")
     args = parser.parse_args(argv)
     try:
-        from supabase import create_client
         if args.projekt != projektslut_prov.PROJECT_ID:
             result = {"code":"projektadapter_saknas"}
         else:
+            from supabase import create_client
             client = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
             result = once(args.projekt, args.checkout, args.team_id,
                           lambda name, data: client.rpc(name, data).execute().data)
