@@ -11,7 +11,7 @@ export const nonceOk = value => typeof value === 'string' && /^[a-f0-9]{24}$/.te
 export function exact(value, keys) { return value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === keys.length && keys.every(k => Object.hasOwn(value, k)); }
 export function freshState(now, ttl = MAX_TTL_MS) {
   requireThat(Number.isInteger(ttl) && ttl > 0 && ttl <= MAX_TTL_MS, 'invalid_ttl');
-  return { project: PROJECT, expiresAt: now + ttl, messages: [], deliveries: [], subscription: null, subscriptionAttempts: 0 };
+  return { project: PROJECT, expiresAt: now + ttl, messages: [], deliveries: [], subscription: null, subscriptionAttempts: 0, pendingVerification: null };
 }
 function live(state, now) { requireThat(state.project === PROJECT && now < state.expiresAt, 'pilot_expired'); }
 function scope(args, keys) { requireThat(exact(args, ['project', ...keys]) && args.project === PROJECT, 'project_or_arguments_denied'); }
@@ -31,6 +31,7 @@ function createMessage(state, role, nonce, kind, parent, now, id) {
 export function applyTool(state, role, name, args, now, id = randomUUID()) {
   live(state, now); recipient(role);
   if (name === 'receive') { scope(args, []); return state.messages.filter(m => m.to === role && m.ackAt === null); }
+  if (name === 'status') { scope(args, ['nonce']); requireThat(nonceOk(args.nonce), 'invalid_nonce'); return state.messages.filter(m=>m.nonce===args.nonce&&(m.from===role||m.to===role)).map(m=>({message:m,delivery:state.deliveries.find(d=>d.id===m.id)})); }
   if (name === 'send') {
     scope(args, ['nonce']); requireThat(nonceOk(args.nonce), 'invalid_nonce');
     requireThat(!state.messages.some(m => (m.from === role && m.kind === 'request') || m.nonce === args.nonce), 'duplicate_or_origin_cap');
@@ -53,18 +54,20 @@ export function subscriptionId(identity, callback) {
 }
 export function installSubscription(state, role, spec, now) {
   live(state, now); requireThat(role === 'chatgpt', 'subscription_denied');
-  const old = state.subscription;
-  requireThat(!old || !old.enabled || old.id === spec.id, 'one_subscription_only');
-  state.subscription = { ...spec, enabled: true, expiresAt: Math.min(spec.expiresAt, state.expiresAt) };
+  requireThat(state.pendingVerification?.generation===spec.generation && state.pendingVerification.id===spec.id, 'verification_cancelled');
+  requireThat(!activeSubscription(state,now)||state.subscription.id===spec.id,'one_subscription_only');
+  state.pendingVerification=null;
+  state.subscription = { ...spec, enabled: true, expiresAt: Math.min(spec.expiresAt, state.expiresAt, spec.identity.expiresAt) };
   return { id: spec.id, refreshBefore: new Date(state.subscription.expiresAt).toISOString(), cursor: null, truncated: false };
 }
-export function reserveVerification(state, role, id, now) {
-  live(state, now); requireThat(role === 'chatgpt' && (!state.subscription?.enabled || state.subscription.id === id), 'subscription_denied');
+export function reserveVerification(state, role, id, generation, now) {
+  live(state, now); requireThat(role === 'chatgpt' && (!activeSubscription(state,now) || state.subscription.id === id), 'subscription_denied');
   requireThat(Number.isInteger(state.subscriptionAttempts) && state.subscriptionAttempts < 3, 'verification_cap');
-  state.subscriptionAttempts++;
+  state.subscriptionAttempts++; state.pendingVerification={id,generation};
 }
 export function removeSubscription(state, role, id, now) {
   live(state, now); requireThat(role === 'chatgpt', 'subscription_denied');
+  if(state.pendingVerification?.id===id)state.pendingVerification=null;
   if (state.subscription?.id === id) {
     state.subscription = null;
     for (const d of state.deliveries) if (d.status === 'pending') d.status = 'cancelled';
@@ -81,7 +84,7 @@ export function claimDelivery(state, id, now) {
 }
 export function finishDelivery(state, id, status, now, receipt = null) {
   const d = state.deliveries.find(x => x.id === id);
-  requireThat(d?.status === 'claimed' && ['accepted', 'failed', 'unknown'].includes(status), 'delivery_not_claimed');
+  requireThat(d?.status === 'claimed' && ['accepted', 'failed', 'unknown','cancelled'].includes(status), 'delivery_not_claimed');
   d.status = status; d.finishedAt = new Date(now).toISOString(); d.receipt = receipt;
 }
 export function receiptEvent(message) {
@@ -89,10 +92,11 @@ export function receiptEvent(message) {
 }
 
 // Repository contract: read supplies immutable state/version; CAS atomically commits once.
-export async function change(repo, fn, maxAttempts = 3) {
+export async function change(repo, fn, maxAttempts = 2, deadline = Infinity) {
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    requireThat(Date.now()<deadline,'deadline_exceeded');
     const snapshot = await repo.read(); const state = structuredClone(snapshot.state);
-    const result = fn(state); if (await repo.cas(snapshot.version, state)) return result;
+    const result = fn(state); requireThat(Date.now()<deadline,'deadline_exceeded'); if (await repo.cas(snapshot.version, state)) return result;
   }
   throw new Denied('concurrent_update');
 }
@@ -110,5 +114,9 @@ export class PostgresRepository {
   async cas(version, state) {
     const r = await this.pool.query('update zeus_bridge_pilot.state set state = $1::jsonb, version = version + 1 where id = $2 and version = $3', [JSON.stringify(state), PROJECT, version]);
     return r.rowCount === 1;
+  }
+  async access(identity) {
+    const r=await this.pool.query('select zeus_bridge_pilot.allowed($1::uuid,$2::uuid,$3::uuid,$4) as ok',[identity.userId,identity.clientId,identity.sessionId,identity.role]);
+    return r.rows[0]?.ok===true;
   }
 }

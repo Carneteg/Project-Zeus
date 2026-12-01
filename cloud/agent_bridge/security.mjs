@@ -21,10 +21,10 @@ export function makeAuthenticator({ issuer, audience, ownerSub, clients, getKeys
       requireThat(verify('sha256', Buffer.from(parts[0] + '.' + parts[1]), { key, ...(header.alg === 'ES256' ? { dsaEncoding: 'ieee-p1363' } : {}) }, decode(parts[2])), 'unauthorized');
       const now = Math.floor(clock() / 1000);
       const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
-      requireThat(payload.iss === issuer && audiences.includes(audience) && payload.sub === ownerSub && payload.role === 'authenticated' && payload.zeus_pilot === PROJECT && Number.isInteger(payload.exp) && payload.exp > now && (!Object.hasOwn(payload, 'nbf') || Number.isInteger(payload.nbf) && payload.nbf <= now), 'unauthorized');
+      requireThat(payload.iss === issuer && audiences.length===1 && audiences[0]===audience && payload.sub === ownerSub && payload.role === 'authenticated' && payload.zeus_pilot === PROJECT && typeof payload.session_id==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(payload.session_id) && Number.isInteger(payload.exp) && payload.exp > now && (!Object.hasOwn(payload, 'nbf') || Number.isInteger(payload.nbf) && payload.nbf <= now), 'unauthorized');
       const roles = Object.keys(clients).filter(r => clients[r] === payload.client_id);
       requireThat(roles.length === 1 && ['chatgpt', 'claude'].includes(roles[0]), 'unauthorized');
-      return { role: roles[0], id: `${payload.sub}:${payload.client_id}` };
+      return { role: roles[0], id: `${payload.sub}:${payload.client_id}`, userId:payload.sub,clientId:payload.client_id,sessionId:payload.session_id,expiresAt:payload.exp*1000 };
     } catch { throw new Denied('unauthorized'); }
   };
 }

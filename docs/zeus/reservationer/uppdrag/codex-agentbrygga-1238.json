@@ -9,7 +9,7 @@
   "skrivomrade": "cloud/agent_bridge/** (ny isolerad kandidat), docs/zeus/reservationer/uppdrag/codex-agentbrygga-1238.json, docs/zeus/overlamning/codex-agentbrygga-1238.md. db-pilot.sql �r en preview-fixtur och inte en produktionsmigration.",
   "klart": "Frist�ende granskning och CI, isolerad verifierad native databas och OAuth, verkligt ChatGPT-initierat meddelande och separat Claude-initierat meddelande med korrelations-ID, eventleverans, modell-ACK, svar, stopp och kostnadskvitto. Inget driftanspr�k f�re faktiskt prov.",
   "kraver_tobias": "Ja endast f�r nya nycklar/konton, beh�righeter, eventuell kostnad utanf�r g�llande mandat och �garreserverade beslut. Tekniska hinder l�ses av Zeus. Ingen produktionsmigration eller ny kostnad best�lld i detta steg.",
-  "lage": "Protokoll- och s�kerhetsprov 5/5 lokalt med mockade externa mottagare. Native SQL, dependency lock, OAuth, verklig event-/rutinanslutning och ordinarie grindar �terst�r. Ingen PR �ppnas medan Codex PR-k� �r full.",
+  "lage": "F�rsta commit db136e35 granskades GODK�NN EFTER R�TTNING. R�ttat stopp/race, aktuell access, statusavst�mning, rotation, TTL, audience och tids-/configgr�nser; 10/10 riktade mockprov. Ny frist�ende l�sning av slutversion, native SQL, dependency lock, OAuth, verklig event-/rutinanslutning och ordinarie grindar �terst�r. Ingen PR �ppnas medan Codex PR-k� �r full.",
   "gren": "codex/zeus-agentbrygga-1238",
   "arende": 1238
 }
