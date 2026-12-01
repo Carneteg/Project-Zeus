@@ -6,6 +6,7 @@ from uuid import UUID
 
 from cloud import github_app
 from cloud.preview_http import bounded_request
+from cloud.publish_flow import PublicationPending
 
 
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -124,7 +125,7 @@ def observe(repo, repo_id, receipts, released_sha, *, app_id, app_key, request=b
             if not isinstance(value, dict):
                 raise ValueError("object expected")
             return value
-        except (OSError, ValueError, TypeError):
+        except (OSError, ValueError, TypeError, PublicationPending):
             raise PublicationError("github_read_inconclusive") from None
 
     registered = read("")

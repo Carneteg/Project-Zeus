@@ -5,9 +5,10 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from cloud import projekt_publiceringsbevis as proof
+from cloud.publish_flow import PublicationPending
 from scripts import projekt_publiceringsbevis as cli
 
 
@@ -131,6 +132,25 @@ class TestPubliceringsbevis(unittest.TestCase):
     def test_rejects_internal_zeus_repo_before_credentials(self):
         self.assert_rejected("invalid_project_repo", repo="Carneteg/project-zeus")
         self.token_factory.assert_not_called()
+
+    def test_transport_failure_returns_inconclusive_cli_receipt(self):
+        with tempfile.TemporaryDirectory() as working:
+            case = Path(working) / "case.json"
+            case.write_text(json.dumps({"repo": REPO, "repo_id": REPO_ID, "orderkvitton": ORDERS,
+                                        "slutlig_mergad_sha": B, "saknade_orderkvitton": []}))
+            output = io.StringIO()
+
+            def observe(*args, **kwargs):
+                return proof.observe(*args, **kwargs, token_factory=self.token_factory)
+
+            with patch("cloud.preview_http.public_addresses", side_effect=PublicationPending("DNS unavailable")), \
+                    redirect_stdout(output):
+                status = cli.main(["--underlag", str(case)], env={}, observe=observe)
+
+        self.assertEqual(status, 1)
+        self.assertEqual(json.loads(output.getvalue()), {
+            "code": "github_read_inconclusive", "project_requirements_verified": False,
+        })
 
 
 if __name__ == "__main__":
