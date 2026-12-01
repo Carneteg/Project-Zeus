@@ -146,6 +146,35 @@ class UtslagIDom(unittest.TestCase):
         self.assertEqual(self.utslag(dom.replace('z-index:5', 'z-index:5;pointer-events:none'), ['water']), {})
         self.assertEqual(self.utslag('<p id="water">42 cm</p>', ['water']), {'water': '42 cm'})
 
+    def test_clear_layers_keep_visible_text_but_cannot_uncover_an_opaque_layer(self):
+        stil = '<style>.layer {position:fixed;inset:0;pointer-events:none}</style>'
+        synlig = stil + '<p id="water">42 cm</p>'
+        opak = '<div class="layer" style="background:white">Laddar</div>'
+        for klar in ('<div class="layer" style="background:transparent"></div>',
+                     '<div class="layer" style="background:white;opacity:0">Laddar</div>'):
+            with self.subTest(lager=klar):
+                self.assertEqual(self.utslag(synlig + klar, ['water']), {'water': '42 cm'})
+                self.assertEqual(self.utslag(synlig + opak + klar, ['water']), {})
+
+    def test_missing_glyph_paint_cannot_be_read_from_the_dom(self):
+        dom = """
+          <style>body {background:white}</style>
+          <p id="same" style="color:white">42 cm</p>
+          <p id="clear" style="-webkit-text-fill-color:transparent">42 cm</p>
+          <p id="visible">42 cm</p>
+        """
+        self.assertEqual(self.utslag(dom, ['same', 'clear', 'visible']), {'visible': '42 cm'})
+
+    def test_partly_covered_value_is_not_returned(self):
+        dom = """
+          <style>
+            body {margin:0} p {font:32px monospace}
+            div {position:fixed;inset:0 auto 0 0;width:32px;background:white;pointer-events:none}
+          </style>
+          <p id="water">42 cm</p><div></div>
+        """
+        self.assertEqual(self.utslag(dom, ['water']), {})
+
 
 @unittest.skipUnless(os.environ.get('ZEUS_LEVERANSPROV_SANDLADA') == '1', 'Körs i molnets hemlighetsfria preflight')
 class ChromeSandlada(unittest.TestCase):
@@ -162,7 +191,9 @@ class ChromeSandlada(unittest.TestCase):
                 self.send_header('Content-Type', 'text/html; charset=utf-8')
                 self.send_header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'")
                 self.end_headers()
-                self.wfile.write(b'<p id="water">42 cm</p><p id="hidden" style="display:none">99 cm</p>')
+                self.wfile.write(b'<p id="water">42 cm</p><p id="hidden" style="display:none">99 cm</p>'
+                                 b'<p id="same" style="color:white;background:white">99 cm</p>'
+                                 b'<div style="position:fixed;inset:0;pointer-events:none"></div>')
 
             def log_message(self, *_):
                 pass
@@ -173,7 +204,7 @@ class ChromeSandlada(unittest.TestCase):
             try:
                 url = f'http://127.0.0.1:{server.server_port}/prov'
                 child = subprocess.run([sys.executable, '-m', 'cloud.leveransprov', chrome, url,
-                                        projektpr.WEBBLASARE_UA, 'water', 'hidden'],
+                                        projektpr.WEBBLASARE_UA, 'water', 'hidden', 'same'],
                                        capture_output=True, timeout=projektpr.WEBBLASARE_S,
                                        env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': profile})
             finally:

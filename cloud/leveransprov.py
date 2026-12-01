@@ -7,6 +7,8 @@ import sys
 
 _KRAV_ID = re.compile(r"WEBBPROV: ([a-z][a-z0-9_-]{0,62}) \| ")
 MAX_TEXT = 160
+_MAX_UTSNITT = 24
+_MAX_PIXLAR = 262144
 _YTTER_BLANKTECKEN = " \t\r\n\f\v"
 
 
@@ -38,7 +40,7 @@ def har_funktionsbevis(kvitto, sha, krav):
 
 
 _FUNKTIONSPROV = r"""
-({id, maxText}) => {
+({id, maxText, maxRects}) => {
     const matches = Array.from(document.querySelectorAll('[id]')).filter(element => element.id === id);
     if (matches.length !== 1) return null;
 
@@ -49,7 +51,7 @@ _FUNKTIONSPROV = r"""
         if (!styles.has(element)) styles.set(element, getComputedStyle(element));
         return styles.get(element);
     };
-    function textPoints(node) {
+    function textRects(node) {
         const textStyle = styleFor(node.parentElement);
         if (parseFloat(textStyle.fontSize) === 0 ||
             /^rgba\([^)]*,\s*0(?:\.0+)?\)$/.test(textStyle.webkitTextFillColor)) return null;
@@ -82,15 +84,27 @@ _FUNKTIONSPROV = r"""
         const rects = Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
         if (rects.length === 0 || rects.some(rect => rect.left < left - 0.5 || rect.top < top - 0.5 ||
             rect.right > right + 0.5 || rect.bottom > bottom + 0.5)) return null;
-        return rects.flatMap(rect => [0.2, 0.5, 0.8].map(x => [
-            Math.floor(rect.left + rect.width * x), Math.floor(rect.top + rect.height / 2),
-        ]));
+        return rects.map(rect => {
+            const x = Math.max(0, Math.floor(rect.left)), y = Math.max(0, Math.floor(rect.top));
+            const width = Math.min(innerWidth, Math.ceil(rect.right)) - x;
+            const height = Math.min(innerHeight, Math.ceil(rect.bottom)) - y;
+            return {x, y, width, height};
+        });
+    }
+
+    function selectorFor(owner) {
+        const path = [];
+        for (let element = owner; element.parentElement; element = element.parentElement) {
+            const index = Array.prototype.indexOf.call(element.parentElement.children, element) + 1;
+            path.push(`:nth-child(${index})`);
+        }
+        return [':root', ...path.reverse()].join(' > ');
     }
 
     const element = matches[0];
     element.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-    const fragments = [], points = [];
+    const fragments = [], rects = [], selectors = [];
     const owners = new Map();
     globalThis.zeusProbeTextOwners = [];
     let length = 0;
@@ -100,21 +114,22 @@ _FUNKTIONSPROV = r"""
             fragments.push(' ');
             length += 1;
         } else if (node.nodeType === Node.TEXT_NODE) {
-            const seen = textPoints(node);
+            const seen = textRects(node);
             if (seen === null) continue;
             const owner = node.parentElement;
             if (!owners.has(owner)) {
                 owners.set(owner, globalThis.zeusProbeTextOwners.length);
                 globalThis.zeusProbeTextOwners.push(owner);
+                selectors.push(selectorFor(owner));
             }
-            for (const [x, y] of seen) points.push([owners.get(owner), x, y]);
+            for (const rect of seen) rects.push([owners.get(owner), rect]);
             fragments.push(node.data);
             length += node.length;
         }
-        if (length > 4 * maxText || points.length > 192) return null;
+        if (length > 4 * maxText || rects.length > maxRects) return null;
     }
     const value = fragments.join('').replace(/\s+/gu, ' ').trim();
-    return value && Array.from(value).length <= maxText ? {value, points} : null;
+    return value && Array.from(value).length <= maxText ? {value, rects, selectors} : null;
 }
 """
 
@@ -128,17 +143,58 @@ def _chrome_eval(session, context, expression, *, by_value=True):
     return reply['result']
 
 
-def _obehindrad_text(session, context, points):
+def _textutsnitt(session, context, rects):
+    """Avgränsa pixelprovet ytterligare där en annan nod fångar träffpunkten."""
     owners = {}
-    for index, x, y in points:
+    utsnitt = []
+    for index, ruta in rects:
         if index not in owners:
             owner = _chrome_eval(session, context, f'globalThis.zeusProbeTextOwners[{index}]', by_value=False)
             owners[index] = session.send('DOM.describeNode', {'objectId': owner['objectId']})['node']['backendNodeId']
-        # CDP checks the actual hit, including painted elements with pointer-events:none.
-        hit = session.send('DOM.getNodeForLocation', {'x': x, 'y': y, 'ignorePointerEventsNone': True})
-        if hit['backendNodeId'] != owners[index]:
+        x, y, width, height = (ruta[key] for key in ('x', 'y', 'width', 'height'))
+        if width < 1 or height < 1:
+            return []
+        targets = (
+            session.send('DOM.getNodeForLocation', {
+                'x': x + int(width * andel), 'y': y + height // 2, 'ignorePointerEventsNone': True,
+            })['backendNodeId']
+            for andel in (0.2, 0.5, 0.8)
+        )
+        if all(target == owners[index] for target in targets):
+            utsnitt.append(ruta)
+        else:
+            borders = [x, x + width // 3, x + width * 2 // 3, x + width]
+            utsnitt.extend(dict(ruta, x=left, width=right - left)
+                           for left, right in zip(borders, borders[1:]) if right > left)
+    if len(utsnitt) > _MAX_UTSNITT or sum(ruta['width'] * ruta['height'] for ruta in utsnitt) > _MAX_PIXLAR:
+        return []
+    return utsnitt
+
+
+def _synlig_text(session, context, sheet, sample):
+    utsnitt = _textutsnitt(session, context, sample['rects'])
+    if not utsnitt:
+        return False
+    viewport = session.send('Page.getLayoutMetrics')['cssVisualViewport']
+
+    def bild(ruta):
+        clip = dict(ruta, x=ruta['x'] + viewport['pageX'], y=ruta['y'] + viewport['pageY'], scale=1)
+        return session.send('Page.captureScreenshot', {'clip': clip, 'captureBeyondViewport': False})['data']
+
+    ursprungliga = [bild(ruta) for ruta in utsnitt]
+    # DevTools own temporary style sheet leaves the page DOM and layout in place.
+    stil = ','.join(sample['selectors']) + ' { -webkit-text-fill-color: transparent !important; }'
+    try:
+        session.send('CSS.setStyleSheetText', {'styleSheetId': sheet, 'text': stil})
+        gomt = _chrome_eval(session, context, """
+            globalThis.zeusProbeTextOwners.every(owner =>
+                getComputedStyle(owner).webkitTextFillColor === 'rgba(0, 0, 0, 0)')
+        """)['value']
+        if not gomt or any(bild(ruta) == ursprunglig for ruta, ursprunglig in zip(utsnitt, ursprungliga)):
             return False
-    return bool(points)
+    finally:
+        session.send('CSS.setStyleSheetText', {'styleSheetId': sheet, 'text': ''})
+    return all(bild(ruta) == ursprunglig for ruta, ursprunglig in zip(utsnitt, ursprungliga))
 
 
 def utslag_i_dom(page, krav):
@@ -148,11 +204,14 @@ def utslag_i_dom(page, krav):
         frame = session.send('Page.getFrameTree')['frameTree']['frame']['id']
         world = session.send('Page.createIsolatedWorld', {'frameId': frame, 'worldName': 'zeus-leveransprov'})
         context = world['executionContextId']
+        session.send('DOM.enable')
+        session.send('CSS.enable')
+        sheet = session.send('CSS.createStyleSheet', {'frameId': frame})['styleSheetId']
         result = {}
         for namn in krav:
-            inputs = json.dumps({'id': namn, 'maxText': MAX_TEXT})
+            inputs = json.dumps({'id': namn, 'maxText': MAX_TEXT, 'maxRects': _MAX_UTSNITT})
             sample = _chrome_eval(session, context, f'({_FUNKTIONSPROV})({inputs})')['value']
-            if sample and _obehindrad_text(session, context, sample['points']):
+            if sample and _synlig_text(session, context, sheet, sample):
                 result[namn] = sample['value']
         return result
     finally:
