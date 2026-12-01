@@ -1105,8 +1105,8 @@ class ResaIdeFranFil(unittest.TestCase):
         ide.update(status="vantar_godkannande", board_kod="VÄNTA", board_version=1, board_sha=SHA,
                    domare_utlatande="VÄNTA: rimligt", board_utlatande=(
                        "VÄNTA. Säkerhet: medel.\nStoppvillkor (ANTAGANDEN): färre än 3 av 10 team känner igen problemet; "
-                       "kostnad över 500 kr/mån.\nNästa 3 tester: (1) Lediga tider visas för vald dag. "
-                       "(2) En skickad bokning bekräftas på skärmen. (3) En upptagen tid går inte att boka."))
+                       "kostnad över 500 kr/mån.\n"
+                       + "\n".join(f"Produktprov: {krav}" for krav in AUTO_KRITERIER)))
         p.click("#ideaUploadRefresh")
         self._visa_ide()
         p.wait_for_selector("[data-idea-kriterier]", timeout=15000)
