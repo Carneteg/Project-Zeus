@@ -1,0 +1,18 @@
+{
+  "id": "claude-p2-mergevakt-kort-20261201",
+  "vad": "P2 (B6/B16 i planen): Cockpits ägarkort \"Skyddad merge: #NNN\" (zeus_agarbeslut, fragat_av cockpit_atgard, bunt cockpit272:<pr>:<head>, status vantar) står inte kvar när PR:en är mergad, stängd eller har fått en ny head. Arbetslägets synk (scripts/arbetslage_synk.py) tar med mergade och stängda PR:er som har ett väntande kort också i den delvisa körningen, så att Cockpits ärende visar mergad eller stängd och det ordinarie svepet (zeus_fraga_stada, 341) stänger kortet; ett kort vars head inte längre är PR:ens head blir inaktuellt med loggad orsak via den befintliga RPC:n zeus_agarbeslut_verkstall (183). Ett kort för en öppen PR på samma head rörs aldrig. Ingen migration och ingen SQL.",
+  "kedjesteg": "P2 (B6/B16)",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "scripts/arbetslage_synk.py, tests/test_arbetslage_synk.py, tests/test_cockpit_atgarder.py (två mockrader), docs/zeus/reservationer/uppdrag/claude-p2-mergevakt-kort-20261201.json (egen rad)",
+  "klart": "Mergad PR; efter merge visar drift inga väntande Skyddad merge-kort för mergade PR:er eller för en äldre head (SELECT på zeus_agarbeslut).",
+  "beroenden": [
+    "341 (svepet zeus_fraga_stada med zeus_fraga_giltig_cockpit272_341) och 183 (zeus_agarbeslut_verkstall) i drift"
+  ],
+  "kraver_tobias": "Nej enligt kanon 2026-12-01 punkt 4 (teknisk rättning; varken styrfil eller Claudes egen grind). Ingen migration och inget drift-ja.",
+  "lage": "Byggd lokalt på claude/p2-mergevakt-kort från origin/main d33e820c. Inte pushad.",
+  "gren": "claude/p2-mergevakt-kort",
+  "pr": null
+}

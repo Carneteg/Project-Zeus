@@ -338,16 +338,20 @@ class PerHandelse(unittest.TestCase):
     def event_pr(self, nr, base="main"):
         return {"number": nr, "base": {"ref": base, "repo": {"url": s.cockpit_atgarder.ROOT}}}
 
-    def kor(self, env, get):
-        """main() med falsk GitHub och falsk Supabase. Returnerar (exitkod, publicerade PR, skrivna bilder)."""
+    def kor(self, env, get, fragor=(), stangda=None):
+        """main() med falsk GitHub och falsk Supabase. Returnerar (exitkod, publicerade PR, skrivna bilder).
+        fragor: Cockpits väntande frågor (B6) som vantande_cockpitfragor ger; stangda samlar (id, orsak)."""
         import os
         from unittest import mock
         publicerade, skrivna = [], []
+        stangda = [] if stangda is None else stangda
         with mock.patch.dict(os.environ, {**env, "GITHUB_TOKEN": "t", "SUPABASE_URL": "https://x.example",
                                            "SUPABASE_SERVICE_ROLE_KEY": "k"}, clear=False), \
                 mock.patch.object(s, "_get", get), \
                 mock.patch.object(s, "skriv", lambda rader: skrivna.append(rader) or {"skrivna": len(rader), "borttagna": 0}), \
                 mock.patch.object(s.cockpit_atgarder, "tracked_prs", lambda: set()), \
+                mock.patch.object(s, "vantande_cockpitfragor", lambda: [dict(f) for f in fragor]), \
+                mock.patch.object(s, "stang_fraga", lambda i, o: stangda.append((i, o))), \
                 mock.patch.object(s.cockpit_atgarder, "publish", lambda u, send=None: publicerade.extend(u) or
                                   {nr: {} for nr in u}), \
                 mock.patch("sys.stdout"), mock.patch("sys.stderr"):
@@ -443,6 +447,118 @@ class PerHandelse(unittest.TestCase):
         get = lambda u, t: dict(inre(u, t), state="closed") if re.search(r"/pulls/\d+$", u) else inre(u, t)
         self.assertEqual(self.kor(self.handelse([self.event_pr(100)]), get), (0, [], []))
         self.assertEqual(len(anrop), 1)
+
+
+class CockpitfragorB6(unittest.TestCase):
+    """B6/B16 (2026-12-01): Cockpits väntande fråga om skyddad merge står aldrig kvar för en annan head eller en
+    mergad PR, och en fråga för en öppen PR på samma head rörs aldrig."""
+
+    FLODE = PerHandelse.FLODE
+    natet, handelse, event_pr, kor = PerHandelse.natet, PerHandelse.handelse, PerHandelse.event_pr, PerHandelse.kor
+
+    def fraga(self, nr, head, id_=None):
+        return {"id": id_ or f"id-{nr}", "pr": nr, "head": head}
+
+    def natet_med(self, andrade):
+        """Nätet från PerHandelse, där andrade = {nr: fält} ändrar PR:en (state, merged, head)."""
+        get, anrop = self.natet()
+        inre = get
+
+        def ny(u, t):
+            m = re.search(r"/pulls/(\d+)$", u)
+            if m and int(m.group(1)) in andrade:
+                return dict(inre(u, t), **andrade[int(m.group(1))])
+            if m and int(m.group(1)) not in range(100, 112):
+                raise AssertionError(u)
+            return inre(u, t)
+        return ny, anrop
+
+    def test_oppen_pr_pa_samma_head_ror_aldrig_fragan(self):
+        get, _ = self.natet()
+        for env in (self.handelse([]), self.handelse([self.event_pr(100)]), {"GITHUB_EVENT_NAME": "schedule"}):
+            stangda = []
+            kod, _, _ = self.kor(env, get, fragor=[self.fraga(100, f"{1:040x}")], stangda=stangda)
+            self.assertEqual((kod, stangda), (0, []), env)
+
+    def test_ny_head_gor_fragan_inaktuell_med_orsak(self):
+        get, _ = self.natet()  # PR 101 har head 2 (natet), frågan gällde head 9
+        for env in (self.handelse([]), {"GITHUB_EVENT_NAME": "schedule"}):
+            stangda = []
+            kod, _, _ = self.kor(env, get, fragor=[self.fraga(101, "9" * 40), self.fraga(100, f"{1:040x}")],
+                                 stangda=stangda)
+            self.assertEqual(kod, 0)
+            self.assertEqual([i for i, _ in stangda], ["id-101"], env)
+            self.assertIn("PR #101 är öppen med head " + f"{2:040x}", stangda[0][1])
+            self.assertIn("gällde head " + "9" * 40, stangda[0][1])
+
+    def test_mergad_pr_rapporteras_i_delvis_korning_och_lamnas_till_svepet(self):
+        merge = {"state": "closed", "merged": True, "merged_at": "2026-10-22T09:30:00Z",
+                 "merge_commit_sha": "e" * 40, "merged_by": {"login": "Carneteg"}}
+        get, _ = self.natet_med({105: merge})
+        stangda = []
+        kod, publicerade, skrivna = self.kor(self.handelse([]), get, fragor=[self.fraga(105, f"{6:040x}")],
+                                             stangda=stangda)
+        # Cockpits bevis publiceras för den mergade PR:en (ärendet visar mergad; svepet 341 stänger frågan).
+        self.assertEqual((kod, publicerade, skrivna, stangda), (0, [105], [], []))
+
+    def test_stangd_eller_mergad_pa_annan_head_blir_inaktuell(self):
+        for falt, lage in (({"state": "closed", "merged": False}, "stängd utan merge"),
+                           ({"state": "closed", "merged": True, "merged_at": "2026-10-22T09:30:00Z"}, "mergad")):
+            get, _ = self.natet_med({104: falt})
+            stangda = []
+            kod, _, _ = self.kor(self.handelse([]), get, fragor=[self.fraga(104, "7" * 40)], stangda=stangda)
+            self.assertEqual((kod, [i for i, _ in stangda]), (0, ["id-104"]))
+            self.assertIn(f"PR #104 är {lage} med head", stangda[0][1])
+
+    def test_okand_las_ger_ingen_andring(self):
+        for trasig in (None, {"number": 999}, {"number": 100, "state": "open", "head": {"sha": "kort"}},
+                       {"number": 100, "state": "konstig", "head": {"sha": "b" * 40}}):
+            self.assertIsNone(s.inaktuell_orsak(self.fraga(100, "a" * 40), trasig), trasig)
+
+    def test_raderna_laser_bara_egna_vantande_fragor(self):
+        ok = {"id": "u1", "pr_nummer": 7, "bunt": "cockpit272:7:" + "a" * 40, "status": "vantar", "svar": None,
+              "typ": "ovrigt", "fragat_av": "cockpit_atgard"}
+        rader = [ok, dict(ok, id="u2", svar="ja"), dict(ok, id="u3", pr_nummer=8), dict(ok, id="u4", bunt="annan"),
+                 dict(ok, id="u5", status="ja"), dict(ok, id="u6", fragat_av="codex"), "skrap"]
+        urls = []
+        self.assertEqual(s.vantande_cockpitfragor(lambda u: urls.append(u) or rader),
+                         [{"id": "u1", "pr": 7, "head": "a" * 40}])
+        self.assertIn("status=eq.vantar", urls[0])
+        for fel in (None, {"x": 1}, [ok] * (s.MAX_FRAGOR + 1)):
+            with self.assertRaises(ValueError):
+                s.vantande_cockpitfragor(lambda u, fel=fel: fel)
+
+    def test_stangningen_gar_via_befintlig_rpc(self):
+        anrop = []
+        s.stang_fraga("u1", "orsak", send=lambda path, body: anrop.append((path, body)))
+        self.assertEqual(anrop, [("/rest/v1/rpc/zeus_agarbeslut_verkstall",
+                                  {"p_id": "u1", "p_status": "inaktuell", "p_resultat": "orsak"})])
+
+    def test_fragan_lases_fore_prn_och_bara_vantande_fragor_fran_fore_publiceringen_prova(self):
+        ordning = []
+
+        def get(u, t):
+            ordning.append("lista" if "/pulls?" in u else "pr")
+            return [] if "/pulls?" in u else {"number": 1, "state": "open", "head": {"sha": "b" * 40}}
+        fragor, prs = s.fragor_och_prs("t", get, las=lambda: ordning.append("fragor") or [self.fraga(1, "a" * 40)])
+        self.assertEqual(ordning, ["fragor", "lista", "pr"])
+        # En fråga som Cockpits rapport stängde under publiceringen, och en ny fråga, rörs inte.
+        nya = [self.fraga(1, "b" * 40, id_="ny")]
+        stangda = []
+        self.assertEqual(s.avstam_cockpitfragor(fragor, prs, las=lambda: nya, stang=lambda i, o: stangda.append(i)), [])
+        self.assertEqual(stangda, [])
+        ut = s.avstam_cockpitfragor(fragor, prs, las=lambda: fragor + nya, stang=lambda i, o: stangda.append(i))
+        self.assertEqual((stangda, [f["id"] for f in ut]), (["id-1"], ["id-1"]))
+
+    def test_listningen_tacker_och_inga_fragor_ger_inga_anrop(self):
+        anrop = []
+        lista = [{"number": 7, "state": "closed", "merged_at": "x", "head": {"sha": "c" * 40}, "base": {"ref": "main"}}]
+        get = lambda u, t: anrop.append(u) or (lista if "/pulls?" in u else None)
+        fragor, prs = s.fragor_och_prs("t", get, las=lambda: [self.fraga(7, "c" * 40)])
+        self.assertEqual((len(anrop), list(prs), list(s.stangda_prs(prs))), (1, [7], [7]))
+        anrop.clear()
+        self.assertEqual(s.fragor_och_prs("t", get, las=lambda: []), ([], {}))
+        self.assertEqual(anrop, [])
 
 
 class Workflow(unittest.TestCase):
