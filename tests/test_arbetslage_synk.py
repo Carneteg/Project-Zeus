@@ -550,6 +550,27 @@ class CockpitfragorB6(unittest.TestCase):
         ut = s.avstam_cockpitfragor(fragor, prs, las=lambda: fragor + nya, stang=lambda i, o: stangda.append(i))
         self.assertEqual((stangda, [f["id"] for f in ut]), (["id-1"], ["id-1"]))
 
+    def test_fel_i_lasningen_stoppar_inte_synken(self):
+        """Granskningens fynd 2 på da940cc7: ett fel i B6-läsningen hoppar bara över avstämningen."""
+        def las():
+            raise OSError("supabase nere")
+        self.assertEqual(s.fragor_och_prs_tryggt("t", lambda u, t: None, las=las), ([], {}))
+        def get(u, t):
+            raise ValueError("github nere")
+        self.assertEqual(s.fragor_och_prs_tryggt("t", get, las=lambda: [self.fraga(1, "a" * 40)]), ([], {}))
+
+    def test_ett_nekat_stangande_stoppar_inte_resten(self):
+        """Granskningens fynd 1: svarar ägaren nej just innan, kastar RPC:n; nästa fråga prövas ändå."""
+        fragor = [self.fraga(1, "a" * 40), self.fraga(2, "a" * 40)]
+        prs = {n: {"number": n, "state": "open", "head": {"sha": "b" * 40}, "base": {"ref": "main"}} for n in (1, 2)}
+        stangda = []
+        def stang(i, o):
+            if i == "id-1":
+                raise RuntimeError("redan besvarad")
+            stangda.append(i)
+        ut = s.avstam_cockpitfragor(fragor, prs, las=lambda: fragor, stang=stang)
+        self.assertEqual((stangda, [f["id"] for f in ut]), (["id-2"], ["id-2"]))
+
     def test_listningen_tacker_och_inga_fragor_ger_inga_anrop(self):
         anrop = []
         lista = [{"number": 7, "state": "closed", "merged_at": "x", "head": {"sha": "c" * 40}, "base": {"ref": "main"}}]

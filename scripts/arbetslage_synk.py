@@ -320,7 +320,7 @@ def delvis_genomgang(repo: str, token: str, nummer: list[int], nu: dt.datetime, 
     get = get or _get
     if repo != cockpit_atgarder.REPO:
         raise ValueError("Cockpits avstämning är bunden till Zeus eget repo")
-    fragor, fprs = fragor_och_prs(token, get)  # B6: väntande Cockpit-frågor och deras PR:er
+    fragor, fprs = fragor_och_prs_tryggt(token, get)  # B6: väntande Cockpit-frågor och deras PR:er
     stangda = stangda_prs(fprs)
     lasta = cockpit_atgarder.parallellt(lambda n: get(f"{cockpit_atgarder.ROOT}/pulls/{n}", token), nummer)
     oppna = {}
@@ -430,6 +430,17 @@ def fragor_och_prs(token: str, get, las=None) -> tuple[list[dict], dict[int, dic
     return fragor, {nr: p for nr, p in prs.items() if _pr_head(p, nr)}
 
 
+def fragor_och_prs_tryggt(token: str, get, las=None) -> tuple[list[dict], dict[int, dict]]:
+    """Som fragor_och_prs, men ett fel i läsningen av frågorna eller deras PR:er stoppar aldrig Cockpits publicering
+    eller ögonblicksbilden: B6 hoppas då över i den här körningen (inget stängs, inget rapporteras extra)."""
+    try:
+        return fragor_och_prs(token, get, las)
+    except Exception as e:  # noqa: BLE001 - B6 är en avstämning; synken ska gå som före B6
+        print(f"B6: väntande Cockpit-frågor kunde inte läsas ({type(e).__name__}); avstämningen hoppas över.",
+              file=sys.stderr)
+        return [], {}
+
+
 def stangda_prs(prs: dict[int, dict]) -> dict[int, dict]:
     """Mergade eller stängda PR:er mot main som har en väntande fråga: de tas med i Cockpits bevis."""
     return {nr: p for nr, p in prs.items() if p.get("state") == "closed" and (p.get("base") or {}).get("ref") == "main"}
@@ -447,7 +458,11 @@ def avstam_cockpitfragor(fragor: list[dict], prs: dict[int, dict], las=None, sta
     for f in fragor:
         orsak = inaktuell_orsak(f, prs.get(f["pr"])) if f["id"] in vantar else None
         if orsak:
-            stang(f["id"], orsak)
+            try:
+                stang(f["id"], orsak)
+            except Exception as e:  # noqa: BLE001 - t.ex. ägaren svarade nej just nu; nästa fråga prövas ändå
+                print(f"B6: frågan {f['id']} (PR #{f['pr']}) stängdes inte ({type(e).__name__}).", file=sys.stderr)
+                continue
             stangda.append({"id": f["id"], "pr": f["pr"], "orsak": orsak})
     return stangda
 
@@ -488,7 +503,7 @@ def main(argv: list[str] | None = None) -> int:
     if repo != cockpit_atgarder.REPO:
         raise ValueError("Cockpits avstämning är bunden till Zeus eget repo")
     sparade = () if args.torr else cockpit_atgarder.tracked_prs()
-    fragor, fprs = ([], {}) if args.torr else fragor_och_prs(token, _get)
+    fragor, fprs = ([], {}) if args.torr else fragor_och_prs_tryggt(token, _get)
     if not args.torr:  # B6: mergad eller stängd PR med väntande Cockpit-fråga rapporteras alltid
         stangda = stangda_prs(fprs)
         kanda = {int(p["number"]) for p in prs}
