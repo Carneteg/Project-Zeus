@@ -224,8 +224,15 @@ def prove_cases(db, fixture, github, plan, order, job, directory):
                 from tests.db.g0_orderkvitto_vattenprov import water_facts
                 site_plan, site_order = next_product_order(case, fixture, repo, plan, fixture["owner"])
                 assert site_order["id"] != order["id"] and site_plan["repo_last_sha"] == repo.head()
-                assert case.json("select to_jsonb(zeus_moln_nasta_bygge());") == site_order["id"]
-                site_job = case.json("select to_jsonb(zeus_moln_begar_bygge_intern());")
+                queued = case.json("""
+select coalesce(jsonb_agg(id),'[]') from zeus_moln_korningar
+where byggorder_id=:'o'::uuid and status='begard';
+""", o=site_order["id"])
+                if queued:
+                    site_job, = queued
+                else:
+                    assert case.json("select to_jsonb(zeus_moln_nasta_bygge());") == site_order["id"]
+                    site_job = case.json("select to_jsonb(zeus_moln_begar_bygge_intern());")
                 if not site_job or site_job == job:
                     pending = case.json("""
 select jsonb_build_object('bygghinder',zeus_moln_bygghinder(),'aktiva',coalesce((
