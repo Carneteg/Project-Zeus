@@ -12,3 +12,19 @@
 .agar-lista li+li{margin-block-start:.45rem}
 .agar-lista p{margin-block:.2rem .55rem;white-space:pre-line}
 .agar-sparad-text{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Varje nyckeltal läses inom ett portföljkort, även vid stor text. */
+[data-agarportfolj] .pr-alla-rutnat {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+[data-agarportfolj] .pr-alla-rutnat > .kort {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-agarportfolj] .pr-lage-rad {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: .15rem;
+}
+[data-agarportfolj] .pr-lage-rad + .pr-lage-rad {
+  margin-block-start: .55rem;
+}
