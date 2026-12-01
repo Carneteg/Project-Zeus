@@ -32,7 +32,7 @@ done <<'PL_BLOBS'
 supabase/migrations/390_projektledare_verkstall.sql 98cd1bd0a478a4fe400320069c86c575c2b800b0
 supabase/rollback/390_projektledare_verkstall.sql eca37006a7a887a6617e70b0c91cb2a56a4b7786
 tests/db/projektledare_verkstall_390.sh 7cdeb2cc0bf69e75c5c93c38655fbfd0eee006f5
-tests/db/projektledare_verkstall_390.sql 4fc6c9ac6c45ae20c6537424fee9fe13b5f6ff85
+tests/db/projektledare_verkstall_390.sql 8f454ec3767193a01d788b842d8d68d19532017b
 tests/db/projektledare_verkstall_390_118.sql 73c83e8262ba3befb6b02359242857bedb2218ce
 tests/db/projektledare_verkstall_390_aldre_plan.sql b3efe583a6835c423794a7c8dd1a944eae60682e
 tests/db/projektledare_verkstall_390_aterstart.sql 3510b4835880625f445925ce47f911f13a848749
@@ -49,7 +49,7 @@ if [ "$#" -eq 3 ]; then
         verifiera "$ACCEPT/$sokvag" "$vantad"
         cp -- "$ACCEPT/$sokvag" "$PROV/$sokvag"
     done <<'ACCEPT_BLOBS'
-tests/db/projektledare_verkstall_390.sql af6fa259c36f995b4dc2ec55f5c250748e668bd7
+tests/db/projektledare_verkstall_390.sql 4fc6c9ac6c45ae20c6537424fee9fe13b5f6ff85
 tests/db/acceptansprov_3.sh 78ecbe3d0da891985972a6bc7f58d825519517ef
 tests/db/acceptansprov_3_a.sql 8ec57570caabdcf931a6cd10d873680016f3f7f9
 tests/db/acceptansprov_3_avtryck.sql b53925078acd5fb50dfddd8337da19f962f5f13e
