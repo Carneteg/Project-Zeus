@@ -1,4 +1,5 @@
 {
-  "rewrites": [{ "source": "/.well-known/oauth-protected-resource/api/mcp", "destination": "/api/metadata" }],
+  "rewrites": [{ "source": "/.well-known/oauth-protected-resource/api/mcp", "destination": "/api/metadata" }, { "source": "/oauth/consent", "destination": "/api/consent" }],
+  "buildCommand":"npm run build", "outputDirectory":"public", "installCommand":"npm ci --no-audit --no-fund",
   "functions": { "api/mcp.mjs": { "maxDuration": 60 } }
 }

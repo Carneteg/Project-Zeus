@@ -1,10 +1,18 @@
 # codex-agentbrygga-1238
 
-- M�l: neutral tv�v�gspilot i molnet, med verifierbara korrelations-ID, eventkvitton, modellkvittens och stopp.
-- �gare / reserv: Codex / Cursor; Claude �ger DB- och driftsteget enligt aktuell kanon.
-- Gren: `codex/zeus-agentbrygga-1238`; `db136e35` och `5ebc2f34` GODK�NN EFTER R�TTNING; tredje r�ttningscommit. Ingen PR �nnu (befintlig Codex-k� �ver 3-5).
-- Gjort: lokal testbar Node-server, OAuth-verifiering/sessionkontroll, krypterad prenumeration, CAS/outbox, signerade callbacks och fast Claude-rutinadapter. Slutlig atomisk dispatchgrind inkl mottagarroll, stopp/race, �terkallad access, kvittoavst�mning, verifieringscache, rotation/TTL, audience och gemensam config. Preview-fixtur; inget i prod. 13/13 riktade node:test med mockade externa mottagare.
-- N�sta steg: ny frist�ende k�llgranskning p� r�ttningscommit, ordinarie l�s-/CI-prov; native SQL i isolerad godk�nd provmilj� och OAuth-bevis, d�refter verkliga kontoanslutningar under �garens nyckel-/beh�righetsbeslut.
-- Hinder: ingen isolerad molnmilj� finns; dependency lock ej framst�lld i n�tbegr�nsad milj�. Verklig modell- och eventkommunikation ej verifierad. Inget nytt API-anrop till modellerna eller betald tj�nst i detta bygge.
+- Mål: neutral tvåvägspilot i molnet, med verifierbara korrelations-ID, eventkvitton, modellkvittens och stopp.
+- Ägare / reserv: Codex / Cursor; Claude äger DB- och driftsteget enligt aktuell kanon.
+- Gren: `codex/zeus-agentbrygga-1238`; `db136e35` och `5ebc2f34` GODKÄNN EFTER RÄTTNING; tredje rättningscommit. Ingen PR ännu (befintlig Codex-kö över 3–5).
+- Gjort: lokal testbar Node-server, OAuth-verifiering/sessionkontroll, krypterad prenumeration, CAS/outbox, signerade callbacks och fast Claude-rutinadapter. Slutlig atomisk dispatchgrind inkl mottagarroll, stopp/race, återkallad access, kvittoavstämning, verifieringscache, rotation/TTL, audience och gemensam config. Preview-fixtur; inget i prod. 13/13 riktade node:test med mockade externa mottagare.
+- Nästa steg: ny fristående källgranskning på rättningscommit, ordinarie lås-/CI-prov; native SQL i isolerad godkänd provmiljö och OAuth-bevis, därefter verkliga kontoanslutningar under ägarens nyckel-/behörighetsbeslut.
+- Hinder: ingen isolerad molnmiljö finns; dependency lock ej framställd i nätbegränsad miljö. Verklig modell- och eventkommunikation ej verifierad. Inget nytt API-anrop till modellerna eller betald tjänst i detta bygge.
 - Senast uppdaterad: 2026-12-01 18:01 CET av Codex.
-- Andel byggorder godk�nda p� f�rsta f�rs�ket: 14 av 42 (SELECT 2026-12-01 18:01 CET mot `zeus_byggorder`; status godkand och forsok=0).
+- Andel byggorder godkända på första försöket: 14 av 42 (SELECT 2026-12-01 18:01 CET mot `zeus_byggorder`; status godkand och forsok=0).
+
+# Tillägg efter ägarbeslut 2026-12-01
+
+- Tobias godkände isolerad pilot inom befintliga konton, nya strikt avgränsade testnycklar/behörigheter, 50 SEK totalt, ingen produktionsåtkomst. Ingen extra Claude-användningskredit.
+- Föregående commit 63dd20d8: fristående källgranskning GODKÄNN, endast källkod. Senaste kandidat kompletterar med Supabase Auth-hook, samtyckessida, SDK, bundling och native SQL-fixtur. Ny fristående granskning krävs på denna version.
+- Native SQL PASS i separat Supabase-preview `fazicbilrtdafecsyovp` (with_data=false); rollback verifierat: 0 auth users, 0 OAuth clients, 0 access/settings, version/expiry 0, runtime NOLOGIN, ingen obehörig schemaåtkomst. Testet avgränsat till syntetiska rader; inga riktiga token/kontoanslutningar. Dashboard markerade preview Unhealthy efter äldre migrationsreplay; riktad SQL fungerade. Inte production-ready.
+- Lokal npm-test: 15/15. Lockfil + SDK-bundle + native Vercel-build återstår (lokal registry ENOTFOUND). Vercel-connector create_project svarade 403; CLI saknade fungerande login. Vercels ägar-UI visade alternativ för tomt separat projekt. Ingen befintlig produktionsvärd återanvänds.
+- Status: inte installerad, verklig modellkommunikation och eventkvittens ej verifierade. Inga produktionsdata, merge eller nya stående modell-API-kostnader.

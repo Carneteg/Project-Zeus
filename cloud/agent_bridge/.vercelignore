@@ -1,5 +1,6 @@
-db-pilot.sql
-bridge.test.mjs
+*.sql
+*.test.mjs
+*-prompt.txt
 README.md
 *.env
 .env*
