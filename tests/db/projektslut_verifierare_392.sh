@@ -47,18 +47,22 @@ SQL
 fi
 q -v "agare=$AGARE" -v "kriterier=$KRAV" -v "kvitto_fixture=$FIXTURE" -f "$DIR/projektslut_verifierare_392.sql"
 
-APP="zeus-392-forsta-$$"
+vanta_pa_las() {
+  i=0
+  while [ "$(q -c "select exists(select from pg_stat_activity where application_name='$1' and wait_event='PgSleep')")" != t ]; do
+    i=$((i + 1))
+    [ "$i" -lt 50 ] || fel 'tjänstesessionen tog aldrig förväntat lås'
+    sleep 0.1
+  done
+}
+
+APP="zeus-392-forsta-$"
 PGAPPNAME="$APP" tjanst > "$TMP/forsta.json" <<'SQL' &
 select public.zeus_projektslut_hamta_392(:'projekt'::uuid);
 select pg_sleep(8);
 SQL
 HALLARE=$!
-i=0
-while [ "$(q -c "select exists(select from pg_stat_activity where application_name='$APP' and wait_event='PgSleep')")" != t ]; do
-  i=$((i + 1))
-  [ "$i" -lt 50 ] || fel 'den första tjänstesessionen tog aldrig ett lås'
-  sleep 0.1
-done
+vanta_pa_las "$APP"
 parallell=$(tjanst <<'SQL'
 select public.zeus_projektslut_hamta_392(:'projekt'::uuid)->>'code';
 SQL
@@ -82,6 +86,22 @@ select public.zeus_projektslut_fornya_392(:'arende'::uuid, :'lease'::uuid)->>'co
 SQL
 )
 krav "$fornyad" renewed
+
+BUDGET_APP="zeus-392-budget-$"
+PGAPPNAME="$BUDGET_APP" tjanst > "$TMP/budget-lock.log" <<'SQL' &
+select pg_advisory_xact_lock(hashtext('zeus_byggorder_budget'), hashtext(:'projekt'));
+select pg_sleep(8);
+SQL
+BUDGET_HALLARE=$!
+vanta_pa_las "$BUDGET_APP"
+budgetutfall=$(tjanst -v "arende=$ARANDE" -v "lease=$FORSTA" <<'SQL'
+select public.zeus_projektslut_hamta_392(:'projekt'::uuid)->>'code';
+select public.zeus_projektslut_fornya_392(:'arende'::uuid, :'lease'::uuid)->>'code';
+select public.zeus_projektslut_rapportera_392(:'arende'::uuid, :'lease'::uuid, '{}'::jsonb)->>'code';
+SQL
+)
+wait "$BUDGET_HALLARE"
+krav "$budgetutfall" "$(printf '%s\n' idle lost lost)"
 q -v "arende=$ARANDE" <<'SQL'
 update public.zeus_projektslut_prov_392 set lease_till=clock_timestamp()-interval '1 second' where arende_id=:'arende'::uuid;
 SQL
@@ -132,6 +152,7 @@ def rpc(name, data):
 def probe(claim, checkout, team, _renew):
     assert claim['arende_id'] == issue
     assert claim['lease'] != first_lease
+    assert claim['team_id'] == team == fixture.TEAM
     assert claim['underlag']['kravversion'] == 0
     assert claim['underlag']['produktkrav'] is None
     start = datetime.fromisoformat(sql(
@@ -159,7 +180,7 @@ def probe(claim, checkout, team, _renew):
     findings = [row.copy() for row in result['fynd']]
     findings[3]['status'] = 'pass'
     prova_ogiltig_rapport(result | {'fynd': findings}, 'ofullständigt eller felbundet kriterium')
-    for field, invalid in [('project_id', None), ('repo_id', '0')]:
+    for field, invalid in [('project_id', None), ('repo_id', '0'), ('team_id', 'team_Annat')]:
         release = result['release'] | {field: invalid}
         prova_ogiltig_rapport(result | {'release': release}, 'fynden saknar aktuell fall- och releasebindning')
     return result
@@ -256,4 +277,4 @@ from zeus_projektslut_prov_392 w where w.arende_id=:'arende'::uuid;
 SQL
 )
 krav "$samma_omtag" t
-printf '%s\n' '392: fryst 118-ärende passerade riktig 390-kö och provadapter. Samtidiga lease, omtag, replay, paus, ändrad plan, nya krav och återställning kontrollerade.'
+printf '%s\n' '392: fryst 118-ärende passerade riktig 390-kö och provadapter. Samtidiga lease, omtag, replay, budgetlås, paus, ändrad plan, nya krav och återställning kontrollerade.'
