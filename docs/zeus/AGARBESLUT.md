@@ -25,6 +25,12 @@ Tobias fick sedan veta att `docs/ZEUS-UPPDRAG.md` (Flödet, punkt 1) fortfarande
 |---|---|---|
 | "ändra ZEUS-UPPDRAG" | `docs/ZEUS-UPPDRAG.md`, Flödet punkt 1 | Idékortets fält är problem, målgrupp, efterfrågan (belägg med källor när de finns; krävs inte för ägarens egna idéer, ägarbeslut 2026-11-24 och 2026-11-28), konkurrenter, intäktsmodell, kostnad, risker och stoppvillkor. För ägarens egna idéer fyller Zeus i saknade affärsfält som märkta antaganden. Ändringsnotis daterad 2026-12-01 i filen. *Claudes tolkning:* inget annat i styrfilen ändras. |
 
+Samma dag svarade Tobias i ett formulär om Codex reservation av `worker_v1_2.py`, ordagrant:
+
+| Fråga, ordagrant | Tobias val, ordagrant | Gäller | Betyder i praktiken |
+|---|---|---|---|
+| "Rättning 385 (idéintaget för G0) ändrar worker_v1_2.py, som Codex har reserverat. Får Claude skriva i den filen för 385?" | "Undantag: Claude skriver (Recommended)" | `worker_v1_2.py`, som står i Codex öppna uppdrag `codex-1185-planverifiering` | *Claudes tolkning:* ett engångsundantag. Det gäller bara 385-rättningen på grenen `claude/g0-agaruppdrag-en-mening` (`make_idea_ops`, `make_underlag_ops` och `UTKAST_INSTRUKTION`). Codex reservation i övrigt är orörd: raden `codex-1185-planverifiering` ändras inte, varken `agare`, `gren` eller skrivområdet. |
+
 ## 30/11 2026: rättningen när en plan med krav på förhandsvisning stoppar bygget (384)
 
 Underlag: Tobias i en Claude-chatt 2026-11-30 cirka 18:22 CET, uppdraget "Rättning: plan med krav på förhandsvisning stoppar bygget i stället för att rättas", och hans svar i ett frågeformulär samma kväll. Orden står ordagrant.
