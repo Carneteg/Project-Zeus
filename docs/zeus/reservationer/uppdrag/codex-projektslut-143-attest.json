@@ -12,5 +12,5 @@
   "kraver_tobias": "Eventuell C-listad merge och separat driftbeslut. Oförändrade affärsbeslut och mandat.",
   "lage": "Första fristående delen läser och styrker faktisk PR och merge på redan publicerad release. Arbetet för ordinarie fristående produkt-/kodgranskning och 143-kopplingen återstår.",
   "gren": "codex/projektslut-143-publiceringsbevis",
-  "pr": null
+  "pr": 1234
 }

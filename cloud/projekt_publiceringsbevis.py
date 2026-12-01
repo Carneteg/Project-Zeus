@@ -147,7 +147,7 @@ def observe(repo, repo_id, receipts, released_sha, *, app_id, app_key, request=b
             raise PublicationError("pull_request_binding_changed")
         commit = read(f"/commits/{step.merge}")
         parents = commit.get("parents")
-        if (commit.get("sha") != step.merge or not isinstance(parents, list) or not parents
+        if (commit.get("sha") != step.merge or not isinstance(parents, list) or len(parents) != 1
                 or not isinstance(parents[0], dict) or parents[0].get("sha") != step.parent):
             raise PublicationError("commit_parent_binding_changed")
     return PublicationObservation(registered["full_name"], rid, base, released_sha, orders)

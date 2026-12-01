@@ -103,6 +103,12 @@ class TestPubliceringsbevis(unittest.TestCase):
         self.gh.rows[PREFIX + "/commits/" + A]["parents"] = [{"sha": HEAD2}]
         self.assert_rejected("commit_parent_binding_changed")
 
+    def test_standard_merge_cannot_be_substituted_for_v5_squash(self):
+        self.gh.rows[PREFIX + "/commits/" + A]["parents"] = [
+            {"sha": BASE}, {"sha": HEAD1},
+        ]
+        self.assert_rejected("commit_parent_binding_changed")
+
     def test_cli_makes_no_product_attestation(self):
         with tempfile.TemporaryDirectory() as working:
             fixture = Path(working) / "case.json"
