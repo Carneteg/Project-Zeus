@@ -1,0 +1,16 @@
+{
+  "id": "claude-g0-agaruppdrag-20261201",
+  "vad": "G0: ett ägaruppdrag på en mening blir ett idékort utan kundbevis (Tobias 2026-12-01, \"Rätta Zeus, kör om G0 (Recommended)\"). Workern låter inte ett underlag från ägaren stanna som ofullständigt för affärsfält; migration 385 godtar en tom efterfrågan märkt som Zeus antagande i ägarens underlag och rättar målets text.",
+  "kedjesteg": "undantag (rött i drift)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/385_agaruppdrag_utan_belagg.sql, supabase/rollback/385_agaruppdrag_utan_belagg.sql, supabase/migrations/STATUS.json (egen post), worker_v1_2.py (make_idea_ops, make_underlag_ops och UTKAST_INSTRUKTION; står i Codex uppdrag codex-1185-planverifiering, anmält här), tests/test_ideunderlag.py, tests/test_migration_385.py, tests/db/agaruppdrag_385.sh, tests/db/agaruppdrag_385.sql, tests/db/selftest.sh, docs/zeus/CI.md, docs/zeus/AGARBESLUT.md, docs/ZEUS-UPPDRAG.md (Flödet punkt 1, Tobias 2026-12-01 \"ändra ZEUS-UPPDRAG\"; C-listad), docs/zeus/reservationer/migrationer/385.json",
+  "klart": "Migration 385 i drift och workern på main; ett nytt ägarunderlag på en mening blir ett idékort med efterfrågan märkt som Zeus antagande och hamnar i beslutskön (läst i databasen). Fristående GODKÄNN på exakt head, grön CI, Tobias merge (C-listan) och drift-ja med sha256.",
+  "beroenden": "110, 126 och 148 i drift (finns). Ordningen mellan 385 och workern spelar ingen roll: före 385 markerar workern underlaget ofullständigt som förut.",
+  "kraver_tobias": "Ja: merge (supabase/migrations och docs/ZEUS-UPPDRAG.md står på C-listan), drift-ja med sha256, och ett beslut om worker_v1_2.py i Codex öppna uppdrag codex-1185-planverifiering.",
+  "lage": "Byggd och provad lokalt, commit på grenen, inte pushad. PR och fristående granskning återstår.",
+  "gren": "claude/g0-agaruppdrag-en-mening",
+  "pr": null
+}

@@ -180,9 +180,9 @@ class Uppdraget(unittest.TestCase):
         self.assertEqual(calls[-1][0], "zeus_ide_skapa")
         self.assertEqual(calls[-1][1]["p_bevakning_task"], "u1")
         self.assertFalse(ops["idea_incomplete"]({"saknas": [HEMLIG]})["success"])
-        out = ops["idea_incomplete"]({"saknas": ["efterfragan", HEMLIG, "kostnad"]})
+        out = ops["idea_incomplete"]({"saknas": ["problem", HEMLIG, "kostnad"]})
         self.assertTrue(out["success"])
-        self.assertEqual(calls[-1], ("zeus_ide_underlag_ofullstandigt", {"p_task": "u1", "p_saknas": ["efterfragan", "kostnad"]}))
+        self.assertEqual(calls[-1], ("zeus_ide_underlag_ofullstandigt", {"p_task": "u1", "p_saknas": ["problem", "kostnad"]}))
 
     def test_idea_incomplete_sends_drafts_for_missing_fields_only(self):
         """182: utkast per saknat fält, som text, högst 2 000 tecken; andra fält släpps."""
@@ -195,14 +195,14 @@ class Uppdraget(unittest.TestCase):
                 calls.append((name, args))
                 return types.SimpleNamespace(execute=lambda: Res({"status": "ofullstandigt"}))
         ops = worker.make_underlag_ops(DB(), "u1")
-        out = ops["idea_incomplete"]({"saknas": ["malgrupp", "kostnad"],
-                                      "utkast": {"malgrupp": "  Byråer (ANTAGANDE) ", "kostnad": "x" * 3000,
+        out = ops["idea_incomplete"]({"saknas": ["problem", "kostnad"],
+                                      "utkast": {"problem": "  Byråer (ANTAGANDE) ", "kostnad": "x" * 3000,
                                                  "risker": "inte saknad", "efterfragan": 5}})
         self.assertTrue(out["success"])
         self.assertIn("utkast", out["message"])
         namn, args = calls[-1]
         self.assertEqual(namn, "zeus_ide_underlag_ofullstandigt")
-        self.assertEqual(args["p_utkast"], {"malgrupp": "Byråer (ANTAGANDE)", "kostnad": "x" * 2000})
+        self.assertEqual(args["p_utkast"], {"problem": "Byråer (ANTAGANDE)", "kostnad": "x" * 2000})
 
     def test_without_migration_182_the_upload_is_still_marked_incomplete(self):
         calls = []
@@ -217,15 +217,84 @@ class Uppdraget(unittest.TestCase):
                         raise RuntimeError("Could not find the function public.zeus_ide_underlag_ofullstandigt(p_saknas, p_task, p_utkast)")
                     return types.SimpleNamespace(execute=fel)
                 return types.SimpleNamespace(execute=lambda: Res({"status": "ofullstandigt"}))
-        out = worker.make_underlag_ops(DB(), "u1")["idea_incomplete"]({"saknas": ["kostnad"], "utkast": {"kostnad": "300 kr"}})
+        out = worker.make_underlag_ops(DB(), "u1")["idea_incomplete"]({"saknas": ["titel"], "utkast": {"titel": "Påminnelser"}})
         self.assertTrue(out["success"])
         self.assertIn("kunde inte", out["message"])
-        self.assertEqual(calls[-1], {"p_task": "u1", "p_saknas": ["kostnad"]})
+        self.assertEqual(calls[-1], {"p_task": "u1", "p_saknas": ["titel"]})
 
     def test_the_block_asks_for_drafts_outside_the_fences(self):
         block = worker.underlag_block({"filnamn": "ide.md", "anteckning": "", "kapad": False, "text": "Idé om frisörer."})
         self.assertLess(block.index("idea_incomplete"), block.index("<<<UNDERLAG"))
         self.assertIn("ANTAGANDE", block)
+
+    def test_owner_assignment_does_not_stop_for_business_fields(self):
+        """Tobias 2026-12-01 ("Rätta Zeus, kör om G0"): G0 stannade på egen_ide.txt med sex saknade affärsfält.
+        Ett underlag från ägaren blir inte ofullständigt för affärsfält; agenten lämnar kortet med utkast märkta
+        ANTAGANDE (Zeus) och en tom efterfrågan, som 385 märker som inte belagd."""
+        calls = []
+
+        class DB(FakeDB):
+            def rpc(self, name, args):
+                if name.startswith("zeus_sidoeffekt_"):
+                    return super().rpc(name, args)
+                calls.append((name, args))
+                return types.SimpleNamespace(execute=lambda: Res({"ide_id": "i385"}))
+        ops = worker.make_underlag_ops(DB(), "u1")
+        saknas = ["efterfragan", "intaktsmodell", "konkurrenter", "kostnad", "risker", "stoppvillkor"]
+        out = ops["idea_incomplete"]({"saknas": saknas, "utkast": {f: "ANTAGANDE (Zeus): utkast" for f in saknas}})
+        self.assertFalse(out["success"])
+        self.assertIn("idea_submit", out["message"])
+        self.assertIn("ANTAGANDE (Zeus)", out["message"])
+        self.assertEqual(calls, [])
+        # Agenten lämnar kortet; en saknad efterfrågan skickas som tom lista.
+        out = ops["idea_submit"]({"titel": "Vattenstånd och badtemperatur", "problem": "p", "malgrupp": "m",
+                                  "konkurrenter": "ANTAGANDE (Zeus): SMHI"})
+        self.assertTrue(out["success"])
+        self.assertEqual(calls[-1][0], "zeus_ide_skapa")
+        self.assertEqual(calls[-1][1]["p_kort"]["efterfragan"], [])
+        self.assertEqual(calls[-1][1]["p_bevakning_task"], "u1")
+        # Titel eller problem som inte går att utläsa ger fortfarande ofullständigt.
+        self.assertTrue(ops["idea_incomplete"]({"saknas": ["titel", "kostnad"]})["success"])
+        self.assertEqual(calls[-1][0], "zeus_ide_underlag_ofullstandigt")
+
+    def test_before_385_an_empty_demand_marks_the_upload_incomplete_with_the_assumption(self):
+        """Före 385 nekar databasen en tom efterfrågan också i ägarens uppdrag. Uppdraget får ändå ett utfall:
+        underlaget markeras ofullständigt med Zeus antagande som utkast, som före rättningen."""
+        calls = []
+
+        class DB(FakeDB):
+            def rpc(self, name, args):
+                if name.startswith("zeus_sidoeffekt_"):
+                    return super().rpc(name, args)
+                calls.append((name, args))
+                if name == "zeus_ide_skapa":
+                    def fel():
+                        raise RuntimeError("zeus_spärr: idékortet saknar belagd efterfrågan (minst en källa)")
+                    return types.SimpleNamespace(execute=fel)
+                return types.SimpleNamespace(execute=lambda: Res({"status": "ofullstandigt"}))
+        ops = worker.make_underlag_ops(DB(), "u1")
+        out = ops["idea_submit"]({"titel": "Badplatser", "problem": "p", "efterfragan": []})
+        self.assertTrue(out["success"])
+        self.assertIn("385", out["message"])
+        self.assertEqual(calls[-1], ("zeus_ide_underlag_ofullstandigt",
+                                     {"p_task": "u1", "p_saknas": ["efterfragan"],
+                                      "p_utkast": {"efterfragan": worker.EFTERFRAGAN_ANTAGANDE}}))
+        # Ett kort med belägg som nekas av annat skäl markeras inte.
+        calls.clear()
+        out = ops["idea_submit"]({"titel": "Badplatser 2", "problem": "p",
+                                  "efterfragan": [{"belagg": "x", "kalla": "y", "url": "ingen"}]})
+        self.assertFalse(out["success"])
+        self.assertEqual([c[0] for c in calls], ["zeus_ide_skapa"])
+
+    def test_the_assumption_text_matches_migration_385(self):
+        sql = (REPO / "supabase" / "migrations" / "385_agaruppdrag_utan_belagg.sql").read_text(encoding="utf-8")
+        self.assertIn("'" + worker.EFTERFRAGAN_ANTAGANDE + "'::text", sql)
+        self.assertEqual(worker.AGARUPPDRAG_GRUNDFALT, ("titel", "problem"))
+        block = worker.underlag_block({"filnamn": "egen_ide.txt", "anteckning": "", "kapad": False,
+                                       "text": "Bygg en sida som visar dagens vattenstånd."})
+        self.assertIn("TOBIAS UPPDRAG", block)
+        self.assertIn("bara om titel eller problem", block)
+        self.assertNotIn("OM NÅGOT SAKNAS", block)
 
     def _komplettering(self, original_status="ofullstandigt"):
         orig = "9f0c0000-0000-4000-8000-0000000000aa"
