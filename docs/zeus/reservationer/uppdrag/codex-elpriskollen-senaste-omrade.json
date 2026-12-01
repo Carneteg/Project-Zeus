@@ -10,7 +10,7 @@
   "klart": "Fördröjda äldre områdessvar skriver aldrig över de nya timpriserna, dagens spann eller laddningsstatus. Belägg både före och efter på kontrollerade produktbytes.",
   "beroenden": "K1 i #1218, faktisk produktinhämtning i #1250. Produktens egen ordinarie åtkomst krävs för en produkt-PR.",
   "kraver_tobias": "Inget köp eller nytt affärsbeslut.",
-  "lage": "Reserverat före kod. Publika källans exakta app.js finns i #1250:s verifierade HTTP-kvitto, GitHub-anslutningen saknar läsning till produktrepot.",
+  "lage": "Fem oförändrade publicerade filer är låsta till #1250:s tidigare källkvitto. Produktpatch och nätlöst Chromium-prov är klara för riktad verifiering. Produktens egen PR kräver läsrätt i rätt repo.",
   "gren": "codex/elpriskollen-senaste-omrade",
   "pr": 1253
 }
