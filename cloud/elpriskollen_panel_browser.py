@@ -11,7 +11,7 @@ from uuid import uuid4
 from urllib.parse import urljoin, urlsplit
 
 from cloud.elpriskollen_browser import AREAS, CLOCK, ENDPOINT, Network, PRICE_HOSTS, PROFILE, launch_browser, table, highlighted
-from cloud.elpriskollen_dom import visible_text, visible_unit
+from cloud.elpriskollen_dom import inspect, visible_text, visible_unit
 from cloud.preview_http import bounded_browser_get
 
 
@@ -217,6 +217,40 @@ def validate_scenarios(scenarios):
         ids.add(item["id"])
 
 
+def published_list(page):
+    """Read labelled day sections and the actual text of each displayed price in the published interface."""
+    days = inspect(page, """
+      const sections = [...document.querySelectorAll('#dagar > section.dag')];
+      return sections.map(e => ({
+        title: textOf(e.querySelector('h2')), summary: textOf(e.querySelector('p.sammanfattning')),
+        missing: textOf(e.querySelector('p.tom')), rows: [...e.querySelectorAll('ol.timmar > li')].map(li => ({
+          hour: textOf(li.querySelector('.kl')), value: textOf(li.querySelector('.ore'))
+        }))
+      }));
+    """, None)
+    if len(days) != 2 or [d["title"] for d in days] != ["I dag", "I morgon"]:
+        return None
+    today, tomorrow = days
+    prices = {}
+    for row in today["rows"]:
+        hour = re.fullmatch(r"([01][0-9]|2[0-3]):00", row["hour"])
+        price = re.fullmatch(r"([−+-]?\d+(?:[,.]\d+)?)\s*öre", row["value"], re.I)
+        if not hour or not price or str(int(hour[1])) in prices:
+            return None
+        prices[str(int(hour[1]))] = float(price[1].replace(",", ".").replace("−", "-"))
+    block = re.search(r"Billigast tre timmar i rad:\s*(\d{2}):00\s*[–-]\s*(\d{2}):00", today["summary"], re.I)
+    hours = []
+    if block:
+        start, end = int(block[1]), int(block[2])
+        if 0 <= start <= 21 and end - start == 3:
+            hours = list(range(start, end))
+    return {"today_hours": len(prices), "tomorrow_hours": len(tomorrow["rows"]),
+            "price_at_18": prices.get("18"), "today_prices": prices,
+            "window_hours": hours, "window_marking_visible": bool(hours),
+            "unit_visible": bool(re.search(r"öre\s*/\s*kwh", today["summary"], re.I)),
+            "tomorrow_notice": tomorrow["missing"], "source_profile": "publicerade_dagslistor"}
+
+
 def snapshot_frame(page, out, participant, step):
     body = page.locator("body")
     text = body.inner_text(timeout=3000)
@@ -234,6 +268,8 @@ def snapshot_frame(page, out, participant, step):
                 "unit_visible": unit,
                 "tomorrow_notice": visible_text(page, PROFILE["missing"])}
     rendered["window_marking_visible"] = bool(rendered["window_hours"]) and highlighted(today, "window", set(rendered["window_hours"]))
+    if not today:
+        rendered = published_list(page) or rendered
     page.evaluate("window.scrollTo(0,0)")
     name = f"{participant}-{step}.png"
     page.screenshot(path=str(out / name), timeout=6000, animations="disabled")
@@ -278,7 +314,9 @@ def run_participant(browser, cache, scenario, out):
 
     def block_socket(ws):
         network["unexpected_blocked"] += 1
-        ws.close()
+        # A routed socket stays local unless connect_to_server() is called.
+        # Closing synchronously during its handshake deadlocks Playwright's dispatcher.
+        ws.on_message(lambda _: None)
 
     def add_frame(page, step):
         observation["frames"].append(snapshot_frame(page, out, scenario["id"], step))
@@ -420,3 +458,4 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

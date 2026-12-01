@@ -102,7 +102,7 @@ class PanelBrowserTest(unittest.TestCase):
         capture = directory / "snapshot"
         output = directory / "evidence"
         calls = []
-        panel.collect(capture, get=source({"/": (200, html.encode(), "text/html")}, calls))
+        panel.collect(capture, get=source({"/": (200, html.encode(), "text/html; charset=utf-8")}, calls))
         def local_browser(pw):
             return pw.chromium.launch(executable_path=shutil.which("chromium"), env={"LANG": "sv_SE.UTF-8"},
                                       args=["--host-resolver-rules=MAP * ~NOTFOUND"])
@@ -121,6 +121,7 @@ class PanelBrowserTest(unittest.TestCase):
             returning, failure = [item["observation"] for item in result["participants"]]
             self.assertEqual((returning["selected_area"], returning["area_after_reload"]), ("SE4", "SE4"))
             self.assertTrue(returning["reloaded"])
+            self.assertIs(returning["frames"][-1]["rendered"]["unit_visible"], True)
             self.assertEqual(returning["network"]["beacons_blocked"], 2)
             self.assertEqual(failure["network"]["unexpected_blocked"], 0)
             self.assertIn("Kunde inte", failure["frames"][-1]["text"])
@@ -130,6 +131,26 @@ class PanelBrowserTest(unittest.TestCase):
                 image = (root / "evidence" / frame["screenshot"]).read_bytes()
                 self.assertTrue(image.startswith(b"\x89PNG"))
                 self.assertEqual(panel.digest(image), frame["screenshot_sha256"])
+
+    def test_published_list_reads_visible_own_day_and_explicit_three_hour_interval(self):
+        html = """<section id="dagar"><section class="dag"><h2>I dag</h2>
+        <p class="sammanfattning">Snitt 20 öre/kWh. Billigast tre timmar i rad: 17:00–20:00 (19 öre).</p>
+        <ol class="timmar"><li><span class="kl">18:00</span><span class="ore">19 öre</span></li></ol></section>
+        <section class="dag"><h2>I morgon</h2><p class="tom">Morgondagens priser kommer efter kl. 13.</p></section></section>"""
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+            page = browser.new_page()
+            page.set_content(html)
+            view = panel.published_list(page)
+            self.assertEqual(view["price_at_18"], 19.0)
+            self.assertEqual(view["window_hours"], [17, 18, 19])
+            self.assertEqual(view["tomorrow_hours"], 0)
+            self.assertIn("13", view["tomorrow_notice"])
+            page.locator(".sammanfattning").evaluate("e => e.style.opacity = '0'")
+            self.assertEqual(panel.published_list(page)["window_hours"], [])
+            page.locator(".ore").evaluate("e => e.style.visibility = 'hidden'")
+            self.assertIsNone(panel.published_list(page))
+            browser.close()
 
     def test_foreign_requests_and_writes_never_leave_the_fixture(self):
         html = HTML + """<script>fetch('https://foreign.invalid/visit',{method:'POST',body:'synthetic'}).catch(()=>{});
@@ -144,3 +165,4 @@ class PanelBrowserTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

@@ -44,10 +44,6 @@ jobs:
               if path == "/":
                   root = data.decode("utf-8-sig")
                   print(json.dumps({"landmarks":re.findall(r"<(?:ol|ul|li|select|section|h[12]|p|div|table|main)\b[^>]{0,300}>", root, re.I)[:70]}, ensure_ascii=False))
-              if path.endswith(".js"):
-                  lines = data.decode("utf-8-sig").splitlines()
-                  signals = [line.strip()[:360] for line in lines if re.search(r"getElementById|querySelector|className|classList|innerHTML|createElement|textContent|innerText|timmar|billig|öre/kWh", line, re.I)]
-                  print(json.dumps({"ui_references":signals[:110]}, ensure_ascii=False))
           PY
       - uses: actions/upload-artifact@v4
         if: always()
@@ -94,7 +90,7 @@ jobs:
           from pathlib import Path
           from cloud.elpriskollen_panel_browser import collect
           from cloud.test_elpriskollen_browser import HTML
-          result = collect(Path("panel-artifacts/control/snapshot"), get=lambda *_: (200, HTML.encode(), {"content-type": "text/html"}, False))
+          result = collect(Path("panel-artifacts/control/snapshot"), get=lambda *_: (200, HTML.encode(), {"content-type": "text/html; charset=utf-8"}, False))
           assert result["source_kind"] == "synthetic_fixture" and result["status"] == "available"
           PY
       - name: Förbered en separat nätverksnamnrymd för varje körning
@@ -116,7 +112,7 @@ jobs:
           SH
       - name: Prova kundfynd och webbläsarens nätgräns
         timeout-minutes: 3
-        run: sh "$RUNNER_TEMP/panel-offline" python -c 'import faulthandler, runpy; faulthandler.dump_traceback_later(30,repeat=True); runpy.run_module("unittest",run_name="__main__",alter_sys=True)' -v cloud.test_elpriskollen_panel_cases cloud.test_elpriskollen_panel_browser
+        run: sh "$RUNNER_TEMP/panel-offline" python -m unittest -v cloud.test_elpriskollen_panel_cases cloud.test_elpriskollen_panel_browser
       - name: Kör de fem profilerna på den verkliga publikadressens bytes
         if: always() && steps.capture.outcome == 'success'
         timeout-minutes: 6
