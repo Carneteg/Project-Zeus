@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/rpc/zeus_ide_underlag_skicka.response.v1.json",
   "title": "RPC zeus_ide_underlag_skicka(): svar",
-  "description": "Underlaget och uppdraget som läser det. Följ läget i vyn zeus_ide_underlag_status.",
+  "description": "Underlaget och uppdraget som läser det. Följ läget i vyn zeus_ide_underlag_status. 388: aterbrukad = true när ett befintligt underlag gavs tillbaka (samma innehåll eller samma begärande-ID); status är då det underlagets status.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -20,7 +20,14 @@
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
     },
     "status": {
-      "const": "vantar"
+      "enum": [
+        "vantar",
+        "ide_skapad",
+        "ofullstandigt"
+      ]
+    },
+    "aterbrukad": {
+      "type": "boolean"
     }
   }
 }
