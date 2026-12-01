@@ -63,7 +63,7 @@ k4repo=
 if [ "$#" -eq 4 ]; then
     [ "$4" = k4 ]
     K4=$(cd "$3" && pwd)
-    [ "$(git -C "$K4" rev-parse --verify HEAD)" = 1063314e01dee7318bc5f5c366b1d1c6ca3f7bc3 ]
+    [ "$(git -C "$K4" rev-parse --verify HEAD)" = 5b1e148da997d4012da180f97654da2f2fcd9642 ]
     while read -r sokvag vantad; do
         verifiera "$K4/$sokvag" "$vantad"
     done <<'K4_BLOBS'
@@ -83,12 +83,34 @@ cloud/elpriskollen_receipt.py 8a1531462522e2c4cc695f1d8a86d28c176895db
 supabase/migrations/394_projektslut_attestoverlamning.sql 7dc9bf3ac5f3f2cc4adae587a1741b0430041eb5
 supabase/rollback/394_projektslut_attestoverlamning.sql 933160324e8b4c00a056d5285d8357fb0432d3c8
 tests/db/projektslut_granskning_394.sql 3b34507b973f1e6f5c3564b93072916d22d01661
+cloud/projekt_publiceringsbevis.py 59fc5dd8de01950f6de01908ec000ffc785fdc15
+scripts/projekt_publiceringsbevis.py 2550d9d825164b06b5abbd568b3bbb4d83640347
 K4_BLOBS
     k4repo="$TMP/k4"
     mkdir "$k4repo"
     git -C "$K4" archive --output="$TMP/k4.tar" HEAD
     tar -xf "$TMP/k4.tar" -C "$k4repo"
-    printf '%s\n' 'Verifierade #1233 1063314e och den ordinarie provkedjan 392, 393 och 394.'
+    cp -- "$(dirname "$0")/projektets_kedjebevis.py" "$k4repo/tests/db/"
+    # Lägg till en ren testexport i den privata arkivkopians wrapper efter 394 och före rollback.
+    python3 -I - "$k4repo/tests/db/elpriskollen_mottagarkvitto_393.sh" <<'DRIVER_PY'
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+text = path.read_text()
+anchor = '  q -1 -f "$REPO/supabase/rollback/394_projektslut_attestoverlamning.sql"'
+if text.count(anchor) != 1:
+    raise SystemExit("Saknar exakt 394-rollbackankare")
+export = """
+  q -c "select jsonb_build_object('underlag', a.underlag, 'release', w.resultat->'release',
+    'granskning', g.utfall, 'har_143', b.levererad_kravbindning is not null)
+    from public.zeus_projektslut_granskning_394 g join public.zeus_arende a on a.id=g.arende_id
+    join public.zeus_projektslut_prov_392 w on w.arende_id=g.arende_id
+    join public.zeus_projektbyggen b on b.project_id=g.project_id where g.utfall='release_styrkt'" >"$TMP/kedja.json"
+  python3 -I "$DIR/projektets_kedjebevis.py" "$REPO" <"$TMP/kedja.json"
+"""
+path.write_text(text.replace(anchor, export.lstrip("\n") + anchor))
+DRIVER_PY
+    printf '%s\n' 'Verifierade #1233/1234 5b1e148d och den ordinarie provkedjan 392, 393 och 394.'
 fi
 printf '%s\n' 'Verifierade #1187 3264da73 och #1214 951b2dc3 inklusive migrations- och rollbackfiler. Båda har samma 388-bas.'
 

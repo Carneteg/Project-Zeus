@@ -1,4 +1,4 @@
-name: Sakprov med 394 förinstallerad på exakt 1063314e
+name: Samma sparade C7-projekt till publiceringsbevis
 on:
   push:
     branches:
@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: 1063314e01dee7318bc5f5c366b1d1c6ca3f7bc3
+          ref: 5b1e148da997d4012da180f97654da2f2fcd9642
           path: .zeus-ci/candidate
           persist-credentials: false
       - name: Kör ordinarie 392–394-fixtur med avstängd dispatch
