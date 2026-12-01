@@ -1,0 +1,42 @@
+name: Sakprov 394 på exakt d52af5e9
+on:
+  push:
+    branches:
+      - codex/prov-394-d52af5e9
+permissions:
+  contents: read
+jobs:
+  sakprov:
+    if: github.repository == 'Carneteg/Project-Zeus' && github.ref == 'refs/heads/codex/prov-394-d52af5e9'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 3264da733183115a9fbdf0610e98e5c055ba5d60
+          path: .zeus-ci/x6-383
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 951b2dc3f995a45a88ad2c1c1a132886ea968351
+          path: .zeus-ci/pl-390
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: d52af5e9662a9cab0742b47079c075730dd2f3df
+          path: .zeus-ci/candidate
+          persist-credentials: false
+      - name: Kör ordinarie 392–394-fixtur med avstängd dispatch
+        run: sh tests/db/korsprov_387_388/kor_383_390.sh .zeus-ci/x6-383 .zeus-ci/pl-390 .zeus-ci/candidate k4

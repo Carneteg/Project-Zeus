@@ -63,29 +63,32 @@ k4repo=
 if [ "$#" -eq 4 ]; then
     [ "$4" = k4 ]
     K4=$(cd "$3" && pwd)
-    [ "$(git -C "$K4" rev-parse --verify HEAD)" = 9f4a5d4a1bb3e60a02f8a9a6b6b5fe6c76c1135f ]
+    [ "$(git -C "$K4" rev-parse --verify HEAD)" = d52af5e9662a9cab0742b47079c075730dd2f3df ]
     while read -r sokvag vantad; do
         verifiera "$K4/$sokvag" "$vantad"
     done <<'K4_BLOBS'
 supabase/migrations/392_projektslut_verifierare.sql 79dae366cc14d68b3bfe6beec5ae9d108449da71
 supabase/rollback/392_projektslut_verifierare.sql db21126c50edb0de763d7ce82c68ddf8cb6f472a
 tests/db/projektslut_verifierare_392.sql ede5fca0ec613c98c2996015e442b82baefb08d9
-tests/db/projektslut_verifierare_392.sh b7b5a012f6cf025f40db8ad25f1c1669a70ceb16
+tests/db/projektslut_verifierare_392.sh 94279803f9da706968d363d7582402bacc973f5c
 supabase/migrations/393_elpriskollen_mottagarkvitto.sql 1b14f4bdfd27a833a3ce5265a172e3bdcaeacdd3
 supabase/rollback/393_elpriskollen_mottagarkvitto.sql 681be17110eba8cc9e231ec1a022d233b021d88a
 tests/db/elpriskollen_mottagarkvitto_393.sql 99ee610294ba362f9ecc8ffeaf48fd3ac09e9eba
-tests/db/elpriskollen_mottagarkvitto_393.sh c68fe21fba9848a2da9243c7e66452d911bdfcdf
-scripts/projektslut_verifierare.py 55197fae832de00b1a8f28a84112dbd2df01ec50
+tests/db/elpriskollen_mottagarkvitto_393.sh 2b8db6855ede726b2ff8a8240d036572f0258190
+scripts/projektslut_verifierare.py d02a333f21f7840876d5cfc5798243f03f958079
 scripts/elpriskollen_helhetsprov.py fa230c1c7b66c9230702b5db21662ac0217053c0
 cloud/test_projektslut_prov.py a10efa76cb6768bb21ad83c6735e4e565982c6a7
 cloud/projektslut_prov.py c43d87111f252c94fad4f55a962bb9f019cb326b
 cloud/elpriskollen_receipt.py 8a1531462522e2c4cc695f1d8a86d28c176895db
+supabase/migrations/394_projektslut_attestoverlamning.sql 7dc9bf3ac5f3f2cc4adae587a1741b0430041eb5
+supabase/rollback/394_projektslut_attestoverlamning.sql 933160324e8b4c00a056d5285d8357fb0432d3c8
+tests/db/projektslut_granskning_394.sql 64eed0201bc81076cd32ef9d674a2371d978d5fb
 K4_BLOBS
     k4repo="$TMP/k4"
     mkdir "$k4repo"
     git -C "$K4" archive --output="$TMP/k4.tar" HEAD
     tar -xf "$TMP/k4.tar" -C "$k4repo"
-    printf '%s\n' 'Verifierade #1229 9f4a5d4a och de ordinarie 392- och 393-proven.'
+    printf '%s\n' 'Verifierade #1233 d52af5e9 och den ordinarie provkedjan 392, 393 och 394.'
 fi
 printf '%s\n' 'Verifierade #1187 3264da73 och #1214 951b2dc3 inklusive migrations- och rollbackfiler. Båda har samma 388-bas.'
 
