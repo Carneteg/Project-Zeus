@@ -18,12 +18,13 @@ ROLLBACK_SQL = ROOT / "tests/db/g0_repokvitto_383_ater.sql"
 PROBE_DB = "zeus_selftest_g0_med_produkttester"
 REPO_ORG = "zeus-projekt-kvitto-prov"
 SYNTHETIC_REPO_ID = 38301232
+TEMPLATE_FILE = "ORDER.md"
 MODEL_PLAN = {
     "motivering": "Börja med en liten lässida för projektets två mätvärden.",
     "delar": [{"nr": 1, "titel": "Visa båda mätvärdena på en sida",
                "mal": "Visa aktuellt vattenstånd och badtemperatur för en ort.",
                "klart_nar": ["Vattenstånd i centimeter samt badtemperatur med ort och tid visas."],
-               "sokvagar": ["OBSERVATIONER.md"], "uppskattad_sek": 3, "klass": "koda-liten"}],
+               "sokvagar": ["index.html"], "nya": ["index.html"], "uppskattad_sek": 3, "klass": "koda-liten"}],
 }
 RPC = {
     "zeus_planrepo_ta_383": ":'p_run_id'::bigint",
@@ -111,9 +112,9 @@ class LocalGitHub:
             self.git("init", "--quiet", "--initial-branch=main")
             self.git("config", "user.name", "G0 lokal testfixtur")
             self.git("config", "user.email", "g0-fixture@example.invalid")
-            (self.directory / "OBSERVATIONER.md").write_text("Vattenstånd och badtemperatur för en ort.\n")
-            self.git("add", "OBSERVATIONER.md")
-            self.git("commit", "--quiet", "-m", "Ett lokalt initialt observationsunderlag")
+            (self.directory / "README.md").write_text(f"# {data['name']}\n")
+            self.git("add", "README.md")
+            self.git("commit", "--quiet", "-m", "Initial commit")
             return 201, {"id": SYNTHETIC_REPO_ID}
 
         assert parts[0] == "repos" and parts[1] == REPO_ORG
@@ -184,7 +185,7 @@ and to_regclass('supabase_migrations.schema_migrations') is null);
     if local is not True:
         raise RuntimeError("G0/X6 kräver den markerade kastbara databasen via lokal socket.")
     value = db.json("""
-select jsonb_build_object('project', m.project_id, 'worker', w.id, 'board_sha', m.board_sha)
+select jsonb_build_object('project', m.project_id, 'worker', w.id, 'board_sha', m.board_sha, 'baseline', a.id)
 from zeus_projektmandat m join zeus_ideer i on i.id = m.ide_id and i.project_id = m.project_id
 join zeus_malprofil k on k.project_id = m.project_id and k.status = 'gallande' and k.kalla = 'agare_proceed'
 join zeus_projektanalys a on a.project_id = m.project_id and a.id = k.analys_id and a.status = 'godkand'
@@ -194,7 +195,7 @@ where i.titel = 'G0 lokalt vattenstånd' and w.name = 'g0-mandat-fixture'
 and zeus_projekt_baslinje_godkand(m.project_id)
 and (zeus_installning('bygge.planera_auto') #>> '{}') = 'false';
 """)
-    if not isinstance(value, dict) or not all(value.get(key) for key in ("project", "worker", "board_sha")):
+    if not isinstance(value, dict) or not all(value.get(key) for key in ("project", "worker", "board_sha", "baseline")):
         raise RuntimeError("Samma aktiva Proceed, beslut och projektmandat måste finnas före provet.")
     return value
 
@@ -232,6 +233,9 @@ def queue(db, fixture):
 
 
 def claim(db, fixture, task):
+    goal = db.json("select to_jsonb(goal) from agent_tasks where id=:'task'::uuid;", task=task)
+    assert goal.startswith(f"[TEXTLÄGE] [BYGGPLAN {fixture['project']}]"), goal
+    assert f"[BASELINE {fixture['baseline']}]" in goal and "vattenstånd och badtemperatur" in goal.lower(), goal
     claimed = db.json("""
 select to_jsonb(id) from claim_specific_task_ws(:'w'::uuid, array['zeus'], :'task'::uuid);
 """, service=True, w=fixture["worker"], task=task)
@@ -274,16 +278,20 @@ def read_repo(db, fixture, task, github):
     assert read is not None and run_model and github.repo in block
     tools = repo_las.repo_ops(read)
     listing = tools["repo_lista"]({})
-    source = tools["repo_las"]({"sokvag": "OBSERVATIONER.md"})
-    assert listing["sha"] == github.head() and "OBSERVATIONER.md" in listing["sokvagar"]
-    assert source["success"] and "Vattenstånd och badtemperatur" in json.dumps(source, ensure_ascii=False)
+    source = tools["repo_las"]({"sokvag": TEMPLATE_FILE})
+    seed_content = dict(provision.template_files(github.repo.split("/")[1]))[TEMPLATE_FILE]
+    git_content = run(["git", "-C", str(github.directory), "show",
+                       f"{github.head()}:{TEMPLATE_FILE}"]).stdout.decode()
+    assert listing["sha"] == github.head() and TEMPLATE_FILE in listing["sokvagar"]
+    assert source["success"] and source["sha"] == github.head() and source["sokvag"] == TEMPLATE_FILE
+    assert not source["avkortad"] and source["innehall"] == git_content == seed_content
     worker.spara_repo_lasta(client, task, fixture["worker"], read)
     proof = db.json("""
 select jsonb_build_object('id', id, 'repo', repo, 'sha', sha, 'status', status, 'lasta', lasta)
 from zeus_repo_lasningar where project_id=:'p'::uuid and task_id=:'task'::uuid;
 """, p=fixture["project"], task=task)
     assert proof["repo"] == github.repo and proof["sha"] == github.head()
-    assert proof["status"] == "ok" and "OBSERVATIONER.md" in proof["lasta"], proof
+    assert proof["status"] == "ok" and proof["lasta"] == [TEMPLATE_FILE], proof
     return proof
 
 
