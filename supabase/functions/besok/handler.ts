@@ -1,7 +1,9 @@
 import { arRobot, ipFran, MAX_BYTES, tolka } from "./logik.ts";
 
 export const PROVKALLA = "zeus-helhetsprov-v1";
-const PROVMARKOR = /^[a-f0-9]{32}\.[a-f0-9]{64}$/;
+const MARKORFORM = "[a-f0-9]{32}\\.[a-f0-9]{64}";
+const PROVMARKOR = new RegExp("^" + MARKORFORM + "$");
+const MARKOR_I_TEXT = new RegExp(MARKORFORM);
 const PROVORIGIN = /^https:\/\/[a-z0-9][a-z0-9-]*\.vercel\.app$/;
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS",
                "Access-Control-Allow-Headers": "content-type" };
@@ -42,8 +44,11 @@ export function besokHandler(rpc: Rpc) {
     const b = text && tolka(text);
     if (!b) return klart();
     try {
-      const provUrl = new URL(b.url).searchParams.getAll("utm_source").includes(PROVKALLA);
-      if (b.utm.source === PROVKALLA || provUrl) {
+      const url = new URL(b.url);
+      const reserveradMarkor = [...url.searchParams.values(), ...Object.values(b.utm),
+                                ...url.pathname.replace(/%2e/gi, ".").split("/")].some(value => MARKOR_I_TEXT.test(value));
+      const reserveradKalla = b.utm.source === PROVKALLA || url.searchParams.getAll("utm_source").includes(PROVKALLA);
+      if (reserveradKalla || reserveradMarkor) {
         const origin = req.headers.get("origin") ?? "";
         const markor = b.utm.content ?? "";
         if (b.typ === "sidvisning" && !b.klick_id && !b.referrer && !req.headers.has("cookie") &&

@@ -62,6 +62,10 @@ Deno.test("393: ett separat mottagaranrop utan besökaridentitet", async () => {
   assertEquals((await handler(make({ ...headers, cookie: "ignore=1" }, data))).status, 204);
   assertEquals((await handler(make(headers, { ...data, utm: {} }))).status, 204);
   assertEquals((await handler(make(headers, { ...data, utm: { source: "nyhetsbrev", content: markor } }))).status, 204);
+  const markeradUrl = origin + "/?utm_content=" + markor;
+  assertEquals((await handler(make(headers, { ...data, url: markeradUrl, utm: {} }))).status, 204);
+  assertEquals((await handler(make(headers, { ...data, url: origin, utm: { campaign: "x" + markor + "z" } }))).status, 204);
+  assertEquals((await handler(make(headers, { ...data, url: origin + "/" + markor, utm: {} }))).status, 204);
   assertEquals((await handler(make(headers, { ...data, utm: { source: PROVKALLA, content: "gammal-format" } }))).status, 204);
   assertEquals((await handler(make(headers, { ...data, typ: "kopklick", klick_id: "abcdef1234" }))).status, 204);
   assertEquals(calls.length, 1);

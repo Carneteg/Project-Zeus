@@ -175,7 +175,7 @@ grant execute on function public.zeus_besok_prov_forbered_393(uuid,uuid,jsonb,te
 -- Den nya arbetaren får återöppna en redan blockerad mottagning en gång per
 -- aktuell versionsbindning. Den tidigare rapporten och ärendehistoriken bevaras.
 alter table public.zeus_projektslut_prov_392
-  add column mottagaromtag_393 text check (mottagaromtag_393 ~ '^[0-9a-f]{64}$');
+  add column mottagaromtag_393 text[] not null default array[]::text[];
 
 create function public.zeus_besok_prov_ateruppta_393(p_projekt uuid)
 returns jsonb language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -190,11 +190,11 @@ begin
   v_arende := (v->>'arende_id')::uuid;
   perform 1 from public.zeus_projektslut_prov_392 where arende_id = v_arende for update nowait;
   update public.zeus_projektslut_prov_392 w
-     set nasta_at = clock_timestamp(), mottagaromtag_393 = w.bindning
+     set nasta_at = clock_timestamp(), mottagaromtag_393 = array_append(w.mottagaromtag_393, w.bindning)
    where w.arende_id = v_arende and w.project_id = p_projekt and w.bindning = v->>'digest'
      and (w.lease is null or w.lease_till <= clock_timestamp())
      and w.resultat->>'code' = 'mottagarkvitto_saknas' and w.nasta_at = 'infinity'::timestamptz
-     and w.mottagaromtag_393 is distinct from w.bindning;
+     and not (w.bindning = any(w.mottagaromtag_393));
   return jsonb_build_object('code',case when found then 'reopened' else 'idle' end);
 exception when lock_not_available then
   return jsonb_build_object('code','idle');

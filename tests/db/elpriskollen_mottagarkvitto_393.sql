@@ -105,6 +105,27 @@ begin
       execute 'reset role';
       continue;
     end if;
+    if omgang = 2 then
+      begin
+        beslut := public.zeus_projektslut_rapportera_392(arende,lease,
+          jsonb_set(rapport - 'kvitto_id', '{fynd,3,status}', '"unknown"'::jsonb)
+          || jsonb_build_object('code','mottagarkvitto_saknas'));
+        if beslut->>'code' is distinct from 'recorded' then
+          raise exception '393: det nya negativa försöket sparades inte';
+        end if;
+        beslut := public.zeus_projektslut_hamta_392(p);
+        if beslut->>'code' is distinct from 'busy' then
+          raise exception '393: det nya negativa försöket stannade inte';
+        end if;
+        beslut := public.zeus_besok_prov_ateruppta_393(p);
+        if beslut->>'code' is distinct from 'idle' then
+          raise exception '393: en upprepad negativ rapport väckte det redan provade digestet';
+        end if;
+        raise sqlstate 'P0393' using message = 'Avgränsa omtagsprovet';
+      exception when sqlstate 'P0393' then
+        null;
+      end;
+    end if;
     begin
       perform public.zeus_projektslut_rapportera_392(arende,lease,rapport);
       raise exception '393: enbart klientens påstående godtogs';
