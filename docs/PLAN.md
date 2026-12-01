@@ -22,12 +22,14 @@ Det här mäter Zeus i dag. Allt läses ur databasen; leveransrapporten (063) sk
 | Kostnad för hela Zeus mot taket 500 kr/mån | `zeus_manad_kostnad` |
 | Stabila dygn (grind 0) | `zeus_drift_dygn` |
 
-Målet om 75 000 kr/mån och intäktstrappan nedan står kvar som långsiktiga mått. Zeus får starta interna projekt och byggen själv för att nå dem, inom totaltaket och med loggade beslut (BK-A, [AUTONOMI.md](zeus/AUTONOMI.md), ersätter B1, B7 och B8 där de krockar).
+Zeus får starta interna projekt och byggen inom totaltaket och med loggade beslut (BK-A, [AUTONOMI.md](zeus/AUTONOMI.md), ersätter B1, B7 och B8 där de krockar).
 
 ## Målet
 
-- **Minst 75 000 kr/mån i verifierad nettovinst före skatt, tre kalendermånader i rad.**
-- Driften är hel- eller semiautomatiserad, och **Tobias lägger högst 5 timmar i veckan**.
+- **Zeus ska självständigt styra sina projekt och leverera enligt deras beslutade krav.** Zeus väljer nästa steg, hanterar tekniska hinder och verifierar utfallet inom mandatet. [Ägarbeslut den 1 december](zeus/AGARBESLUT.md#portföljens-mål-2026-12-01)
+
+### Ekonomisk uppföljning
+
 - **Nettovinst** = verifierade intäkter − avgifter och moms − alla kostnader. Kostnaderna är växelns modellanrop, uppdragens API-kostnad och godkända köp. Siffran gäller före bolagsskatt och ägarlön. Antagna intäkter räknas aldrig.
 - **Verifierad** betyder att intäkten finns i `board_revenue` med `kind = 'verifierad'` och en källa (kvitto, utbetalning eller order-id). Databasen kräver redan källan.
 
@@ -127,8 +129,7 @@ Grindarna samlas i vyn **`zeus_plan_grindar`** (040). Den visar fas, grind, mät
 -- Grind fas 1: sum(board_revenue.amount_sek) where kind = 'verifierad' > 0
 -- Grind fas 2: zeus_manad_netto >= 5 000 kr i tre hela kalendermånader i rad
 -- Grind fas 3: zeus_manad_netto >= 25 000 kr i en hel kalendermånad
--- Grind fas 4: zeus_manad_netto >= 50 000 kr, sedan >= 75 000 kr, tre hela kalendermånader i rad
--- Villkor i alla faser: zeus_agartid_vecka <= 300 minuter i snitt de senaste fyra veckorna
+-- Ekonomisk milstolpe fas 4: zeus_manad_netto >= 50 000 kr tre hela kalendermånader i rad
 ```
 
 ## Faser och grindar
@@ -139,7 +140,7 @@ Grindarna samlas i vyn **`zeus_plan_grindar`** (040). Den visar fas, grind, mät
 | **1 Första intäkten** | nov 2026–jan 2027 | Första beställda projektet live, analys, affiliate, molnexekverare, Mistral, modulerna Analys, Betalning, Affiliate, E-post och Notiser | 0.11, 9, 15, 16 | 043–045 | Första verifierade kronan |
 | **2 Säljmotor** | feb–apr 2027 | Butik, annonser och publicering bakom beslutskort, tre projekt parallellt, media i Kreativt | 0.11, 2, 13 | 045–047 | ≥ 5 000 kr/mån tre månader i rad |
 | **3 Semiautonomi** | maj–sep 2027 | Regler för automatiskt godkännande, autonomitrappa, inlärd routning, Jev, fem projektplatser | 0.4, 0.9, 10, 11, 12 | 048– | ≥ 25 000 kr/mån |
-| **4 Skala upp** | okt 2027–2028 | 5–8 bärande projekt, tio platser | 17 | – | ≥ 50 000, sedan ≥ 75 000 kr/mån tre månader i rad |
+| **4 Skala upp** | okt 2027–2028 | 5–8 bärande projekt, tio platser | 17 | – | ≥ 50 000 kr/mån tre månader i rad |
 
 Migrationsnumren är preliminära och följer byggordningen. Varje migration går via en Supabase-branch, sedan en torrkörning och sedan drift (spec 0.7, Tobias beslut 2026-10-11).
 
@@ -204,7 +205,7 @@ Migrationsnumren är preliminära och följer byggordningen. Varje migration gå
 - 5–8 bärande projekt och tio platser.
 - Projekt som inte bär stängs enligt stoppkriterierna, och platsen går till nästa idé.
 
-**Grinden och målet:** `zeus_manad_netto` ≥ 50 000 kr och sedan ≥ 75 000 kr, tre hela kalendermånader i rad.
+**Ekonomisk milstolpe för fas 4:** `zeus_manad_netto` ≥ 50 000 kr tre hela kalendermånader i rad.
 
 ## Riskklasser
 
