@@ -7,6 +7,54 @@ from playwright.sync_api import expect
 
 ASSETS = ('zeus-besok.js', 'zeus-vantelista.js', 'zeus-kontakt.js')
 BEACON = 'https://zxxxmxrhvhxpvgqebqhb.supabase.co/functions/v1/besok'
+PAINT_MARK = 'zeus-kundprov-text'
+PAINT_STYLE = f'::highlight({PAINT_MARK}) {{ color: transparent !important; }}'
+
+
+def _painted(locator):
+    expect(locator).to_be_visible()
+    if not locator.evaluate('node => node.checkVisibility({opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true})'):
+        raise AssertionError('texten är inte synlig enligt Chromium')
+    original = locator.screenshot(animations='disabled', caret='hide')
+    locator.evaluate("""(node, name) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      CSS.highlights.set(name, new Highlight(range));
+    }""", PAINT_MARK)
+    try:
+        without_text = locator.screenshot(animations='disabled', caret='hide')
+    finally:
+        locator.evaluate('(_, name) => { CSS.highlights.delete(name); }', PAINT_MARK)
+    restored = locator.screenshot(animations='disabled', caret='hide')
+    if original == without_text or original != restored:
+        raise AssertionError('Chromium kunde inte belägga texten med en reproducerbar pixelskillnad')
+
+
+def _prov_av_synlighetskontrollen(context):
+    # Separat lokal kontroll av provmetoden. Inga värden från den här sidan blir produktfakta.
+    page = context.new_page()
+    try:
+        page.set_content('<p id="synprov" style="font: 24px sans-serif">42 cm</p>')
+        page.add_style_tag(content=PAINT_STYLE)
+        text = page.locator('#synprov')
+        _painted(text)
+        for style, reason in (
+            ('#synprov { opacity: 0; }', 'inte synlig enligt Chromium'),
+            ('body::after { content: ""; position: fixed; inset: 0; background: white; '
+             'pointer-events: none; z-index: 999; }', 'reproducerbar pixelskillnad'),
+        ):
+            masking = page.add_style_tag(content=style)
+            try:
+                _painted(text)
+            except AssertionError as error:
+                if reason not in str(error):
+                    raise
+            else:
+                raise AssertionError(f'synlighetsprovet släppte igenom dold text: {style}')
+            finally:
+                masking.evaluate('node => node.remove()')
+    finally:
+        page.close()
 
 
 def run(page, html, assets, *, slug):
@@ -32,7 +80,9 @@ def run(page, html, assets, *, slug):
 
     page.context.route('**/*', reply)
     page.goto(f'{origin}/', wait_until='networkidle')
-    expect(page.get_by_text('Syntetiska mätdata', exact=False)).to_be_visible()
+    page.add_style_tag(content=PAINT_STYLE)
+    kallmarkning = page.get_by_text('Syntetiska mätdata', exact=False)
+    _painted(kallmarkning)
     matort = page.locator('#matort')
     mattid = page.locator('#mattid')
     vattenstand = page.locator('#vattenstand')
@@ -42,7 +92,7 @@ def run(page, html, assets, *, slug):
     def prov_station(namn):
         expect(matort).to_have_text(namn)
         for falt in (matort, mattid, vattenstand, badtemperatur):
-            expect(falt).to_be_visible()
+            _painted(falt)
 
     prov_station('Göteborg')
     expect(mattid).to_have_attribute('datetime', '2026-07-14T10:30:00.000Z')
@@ -56,7 +106,7 @@ def run(page, html, assets, *, slug):
         'mattid_iso': mattid.get_attribute('datetime'),
         'vattenstand': vattenstand.inner_text(),
         'badtemperatur': badtemperatur.inner_text(),
-        'syntetisk_kalla': page.get_by_text('Syntetiska mätdata', exact=False).inner_text(),
+        'syntetisk_kalla': kallmarkning.inner_text(),
     }
     chooser = page.get_by_label('Välj ort')
     chooser.select_option('varberg')
@@ -65,7 +115,7 @@ def run(page, html, assets, *, slug):
     expect(mattid).to_contain_text('13:00')
     expect(vattenstand).to_have_text('Saknas')
     expect(badtemperatur).to_have_text('17,7 °C')
-    expect(felstatus).to_be_visible()
+    _painted(felstatus)
     expect(felstatus).to_have_text('Mätningen saknar ett eller flera värden.')
 
     facts['varberg_vattenstand'] = vattenstand.inner_text()
@@ -77,7 +127,7 @@ def run(page, html, assets, *, slug):
     assert mattid.get_attribute('datetime') is None
     expect(vattenstand).to_have_text('Saknas')
     expect(badtemperatur).to_have_text('Saknas')
-    expect(felstatus).to_be_visible()
+    _painted(felstatus)
     expect(felstatus).to_have_text('Det finns ingen mätning för den valda orten.')
 
     facts['lysekil_status'] = felstatus.inner_text()
@@ -88,7 +138,7 @@ def run(page, html, assets, *, slug):
     expect(mattid).to_have_text('saknas')
     expect(vattenstand).to_have_text('Saknas')
     expect(badtemperatur).to_have_text('Saknas')
-    expect(felstatus).to_be_visible()
+    _painted(felstatus)
     expect(felstatus).to_have_text('Mätningen saknar en giltig mättid.')
 
     facts['stromstad_status'] = felstatus.inner_text()
@@ -101,6 +151,7 @@ def run(page, html, assets, *, slug):
     assert not unexpected, unexpected
     assert not script_errors, script_errors
     assert len(beacons) == 1 and beacons[0]['projekt'] == slug and beacons[0]['typ'] == 'sidvisning', beacons
+    _prov_av_synlighetskontrollen(page.context)
     facts['sidvisning_avlyssnad_lokalt'] = True
     facts['mobil_360_utan_overflode'] = True
     return facts
