@@ -91,31 +91,32 @@ function ladderContribution(id) {
 function renderLadder() {
   const l = PF.ladder;
   if (!l) return "";
-  const step = Number(l.step || 0);
-  const net = Number(l.net_this_month || 0);
-  const dist = l.distance_sek == null ? null : Number(l.distance_sek);
+  const steps = [1, 2, 3, 4];
+  const step = Number(l.step);
+  const next = Number(l.next_step);
+  const hasStep = steps.includes(step);
+  const hasNext = steps.includes(next);
+  const net = l.net_this_month == null ? NaN : Number(l.net_this_month);
   const fc = PF.ladderForecast;
-  const warn = l.below_since
-    ? `<div style="color:var(--warn); font-size:13px; margin-top:4px">⚠ Historiskt mått under steget sedan ${esc(l.below_since)} — en månad till och nivån ändras.</div>`
-    : "";
+  const threshold = Number(l.next_threshold);
+  const distance = l.distance_sek == null ? NaN : Number(l.distance_sek);
+  const nextText = next === 1 ? "Nästa steg: <b>första verifierade kronan</b> — klockan startar när betalkontot är inkopplat."
+    : hasNext && Number.isFinite(threshold) && threshold > 0 && Number.isFinite(distance) && distance >= 0
+      ? `Kvar till steg ${next}: <b>${kr(distance)}</b> (tröskel ${kr(threshold)}/mån)` : "";
+  const quarter = step >= 5 ? "Styrelsen får föreslå kvartalsmål. Ägaren godkänner."
+    : next === 5 ? "Board OS-steg 5 gäller styrelsens rätt att föreslå kvartalsmål." : "";
   return `<div style="border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:14px">
     <div class="row" style="justify-content:space-between; align-items:baseline; flex-wrap:wrap">
-      <div><b style="font-size:16px">Äldre portföljmått — steg ${step}</b>
-        <span class="muted" style="font-size:12px">${step === 0 ? "(inget steg nått än)" : l.step_since ? "· sedan " + esc(l.step_since) : ""}</span></div>
-      <div class="muted" style="font-size:13px">Verifierad nettovinst denna månad: <b>${kr(net)}</b> <span title="Moms och avgifter dras först när Stripe är inkopplat">(före momsjustering)</span></div>
+      <div><b style="font-size:16px">Äldre portföljmått</b>
+        ${hasStep ? `<span class="muted" style="font-size:12px">· steg ${step}${l.step_since ? " sedan " + esc(l.step_since) : ""}</span>` : l.step === 0 ? '<span class="muted" style="font-size:12px">(inget steg nått än)</span>' : ""}</div>
+      <div class="muted" style="font-size:13px">Verifierad nettovinst denna månad: <b>${Number.isFinite(net) ? kr(net) : "okänt"}</b> <span title="Moms och avgifter dras först när Stripe är inkopplat">(före momsjustering)</span></div>
     </div>
-    <div style="font-size:13px; margin-top:6px">
-      ${step === 0
-        ? "Nästa steg: <b>första verifierade kronan</b> — klockan startar när betalkontot är inkopplat."
-        : dist === null || l.next_threshold == null
-          ? "Historiskt mål: tidigare portföljmål; visas endast som historik."
-          : `Kvar till steg ${l.next_step}: <b>${kr(dist)}</b> (tröskel ${kr(l.next_threshold)}/mån)`}
-    </div>
-    <div class="muted" style="font-size:13px; margin-top:2px">Låser upp: ${esc(l.unlocks || "—")}</div>
-    ${fc ? `<div class="muted" style="font-size:13px; margin-top:4px">Äldre prognos: steg ${fc.target_step}${fc.eta_month ? " till " + esc(fc.eta_month) : ""}${fc.carrying ? " · bärs av " + esc(fc.carrying) : ""}${fc.expected_cost_sek != null ? " · kostnad " + kr(fc.expected_cost_sek) : ""}</div>`
-      : `<div class="muted" style="font-size:13px; margin-top:4px">Ingen prognos lämnad än.</div>`}
-    ${warn}
-    <div class="muted" style="font-size:12px; margin-top:6px">Historiken styr inget i Zeus. Mandat och budget ändras bara av dig.</div>
+    ${nextText ? `<div style="font-size:13px; margin-top:6px">${nextText}</div>` : ""}
+    ${hasNext && l.unlocks ? `<div class="muted" style="font-size:13px; margin-top:2px">Låser upp: ${esc(l.unlocks)}</div>` : ""}
+    ${quarter ? `<div class="muted" style="font-size:13px; margin-top:2px">${quarter}</div>` : ""}
+    ${fc && steps.includes(Number(fc.target_step)) ? `<div class="muted" style="font-size:13px; margin-top:4px">Äldre prognos: steg ${Number(fc.target_step)}${fc.eta_month ? " till " + esc(fc.eta_month) : ""}${fc.carrying ? " · bärs av " + esc(fc.carrying) : ""}${fc.expected_cost_sek != null ? " · kostnad " + kr(fc.expected_cost_sek) : ""}</div>` : ""}
+    ${hasStep && step > 1 && l.below_since ? `<div style="color:var(--warn); font-size:13px; margin-top:4px">⚠ Historiskt mått under steget sedan ${esc(l.below_since)} — en månad till och nivån ändras.</div>` : ""}
+    <div class="muted" style="font-size:12px; margin-top:6px">Board OS-stegen gäller styrelsens förslag. Mandat och budget ändras bara av dig.</div>
   </div>`;
 }
 
@@ -133,7 +134,7 @@ function renderSummary() {
   const pct = cap === null ? 0 : cap > 0 ? Math.min(100, Math.round(100 * used / cap)) : 100;
   const net = vT - cT;
   const slotCap = PF.slotCap || 3;
-  el.innerHTML = `<details class="legacy-history"><summary>Historik · äldre portföljmått</summary>${renderLadder()}</details>` + `
+  el.innerHTML = `
     <div class="row" style="gap:18px; flex-wrap:wrap; align-items:flex-start">
       <div><div class="muted" style="font-size:12px">Verifierad intäkt</div><b style="font-size:18px">${kr(vT)}</b>
         <div class="muted" style="font-size:12px">antagen: ${kr(aT)} (räknas inte)</div></div>
@@ -148,7 +149,7 @@ function renderSummary() {
         <div style="height:100%; width:${pct}%; background:${pct >= 100 ? "var(--bad)" : pct >= 75 ? "var(--warn)" : "var(--primary)"}"></div>
       </div>
       ${b ? `<div class="muted" style="font-size:12px; margin-top:3px">API-kostnad ${kr(b.api_sek)} · godkända köp ${kr(b.purchases_sek)}</div>` : ""}
-    </div>`;
+    </div>` + (PF.ladder ? `<details class="legacy-history"><summary>Historik · äldre portföljmått</summary>${renderLadder()}</details>` : "");
 }
 
 // Sorted by urgency first (a deadline you can still act on), then value.
