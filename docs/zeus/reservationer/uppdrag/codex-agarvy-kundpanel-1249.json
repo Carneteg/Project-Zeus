@@ -1,0 +1,16 @@
+{
+  "id": "codex-agarvy-kundpanel-1249",
+  "vad": "Visa en daterad, spårbar referens till det syntetiska kundprovet i det lästa projektets teamvy.",
+  "kedjesteg": "Kundpanel #1249 punkt 6, ägarvyn #1251.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "sites-admin/v3/src/js/63-projektsidor.js och 65-agarvy.js, byggd v3/index.html, sites-admin/test-v3-agarvy.cjs, tests/test_resa_agarvy.py, beständigt pilotunderlag i docs/prov/kundpanel samt egen reservation och överlämning.",
+  "klart": "Ägaren når datum, kriterier och källrapport från rätt projekts team. Rollhändelse visas endast vid belagd koppling.",
+  "beroenden": "Ägarvy #1251 och observerad pilotkörning #1250.",
+  "kraver_tobias": "Inget nytt mandat.",
+  "lage": "Reserverad på ägarvyns head 81fa23ee.",
+  "gren": "codex/agarvy-kundpanel-1249",
+  "arende": 1249
+}
