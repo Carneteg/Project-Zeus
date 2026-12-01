@@ -1,0 +1,48 @@
+"""376 kör mot lokal Git och riktig Chrome på den tillåtna, arkiverade mallsidan."""
+from pathlib import Path
+import subprocess
+import tempfile
+from urllib.parse import urlsplit
+
+from cloud import projektpr
+
+
+def publication_for(database, github, state):
+    def publication(order, db, gh, sha, *, sleep):
+        assert sha == github.head() == state["adapter"].merge_sha
+        original = state["base"]
+        assert github.git("show", sha+":index.html") == github.git("show", original+":index.html")
+        rules = github.git("show", sha+":.vercelignore").decode().splitlines()
+        assert "/*" in rules and set(l[1:] for l in rules if l.startswith("!")) == {
+            "/index.html", "/zeus-besok.js", "/zeus-vantelista.js", "/zeus-kontakt.js"}
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            for entry in ("index.html", "zeus-besok.js", "zeus-vantelista.js", "zeus-kontakt.js"):
+                (directory / entry).write_bytes(github.git("show", sha+":"+entry))
+            assert not (directory / "docs/specifikation.md").exists()
+            def observe(url):
+                def mapped(args, **kw):
+                    assert args[-1] == url and url.startswith(projektpr.produktionsadress(order["slug"])+"/?")
+                    assert set(kw["env"]) == {"PATH","HOME"}
+                    query = urlsplit(url).query
+                    shot = subprocess.run([*args[:-1], (directory/"index.html").as_uri()+"?"+query], **kw)
+                    if shot.returncode != 0:
+                        print(shot.stderr.decode(errors="replace")[-800:], flush=True)
+                    assert shot.returncode == 0 and b"Projektet byggs av Zeus." in shot.stdout
+                    return shot
+                probe = projektpr.webblasarprov(url, run=mapped)
+                assert probe["gick"] and probe["priser"] == 0 and probe["exempel"] == [], probe
+                return probe
+            result = projektpr.registrera_publicering(order, db, gh, sha, sleep=sleep, prov=observe,
+                                                      vanta_s=0, besok_vanta_s=0)
+        receipt = result["kvitto"]
+        assert result["utfall"] == "ofullstandig" and result["klar"] is False
+        assert receipt["status"] == "ofullstandig" and "besoksrad" in receipt["saknas"], receipt
+        row = database.json("""select to_jsonb(q) from zeus_projekt_leveranskvitton q
+                             where q.order_id=:'o'::uuid;""", o=order["order_id"])
+        assert row["project_id"] == order["project_id"] and row["last_commit"] == original
+        assert row["mergad_sha"] == sha and row["status"] == "ofullstandig", row
+        assert row["webblasarprov"]["gick"] and row["webblasarprov"]["priser"] == 0
+        print("G0 376: ordinarie RPC sparade ofullständigt kvitto i klonen. Saknas:", receipt["saknas"], flush=True)
+        return result
+    return publication

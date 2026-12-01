@@ -37,14 +37,23 @@ jobs:
         with:
           persist-credentials: false
       - name: Hämta separat X6 endast för den staplade provgrenen
-        if: (github.head_ref == 'codex/g0-projektets-repokvitto' || github.head_ref == 'codex/g0-forsta-byggorder') && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
+        if: (github.head_ref == 'codex/g0-projektets-repokvitto' || (github.head_ref == 'codex/g0-forsta-byggorder' || github.head_ref == 'codex/g0-orderkvitto-376')) && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
         uses: actions/checkout@v4
         with:
           ref: 3264da733183115a9fbdf0610e98e5c055ba5d60
           path: .zeus-ci/x6-383
           persist-credentials: false
+      - name: Hämta projektledare 390 för den namngivna kvittostapeln
+        if: github.head_ref == 'codex/g0-orderkvitto-376' && hashFiles('supabase/migrations/390_projektledare_verkstall.sql') == ''
+        uses: actions/checkout@v4
+        with:
+          ref: 8e6dd789fb9abab0207a373962718dffdf1efbc1
+          path: .zeus-ci/g0-390
+          persist-credentials: false
+      - name: Förbered produktmallens pinnade CI-avbildning
+        run: docker pull node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da
       - name: Markera saknat X6-beroende
-        if: (github.head_ref != 'codex/g0-projektets-repokvitto' && github.head_ref != 'codex/g0-forsta-byggorder') && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
+        if: (github.head_ref != 'codex/g0-projektets-repokvitto' && (github.head_ref != 'codex/g0-forsta-byggorder' && github.head_ref != 'codex/g0-orderkvitto-376')) && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
         run: |
           echo 'G0-repokvittot kan inte prövas: kandidatgrenen saknar X6:s migration 383.' >&2
           exit 1
@@ -52,5 +61,5 @@ jobs:
         if: hashFiles('supabase/migrations/383_planens_repokvitto.sql') != ''
         run: sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups -- bash scripts/g0_repokvitto.sh
       - name: Prova den staplade branchens exakt pinnade X6
-        if: (github.head_ref == 'codex/g0-projektets-repokvitto' || github.head_ref == 'codex/g0-forsta-byggorder') && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
+        if: (github.head_ref == 'codex/g0-projektets-repokvitto' || (github.head_ref == 'codex/g0-forsta-byggorder' || github.head_ref == 'codex/g0-orderkvitto-376')) && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
         run: sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups -- bash scripts/g0_repokvitto.sh .zeus-ci/x6-383

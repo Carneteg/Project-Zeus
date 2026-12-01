@@ -36,6 +36,15 @@ trap 'rm -rf -- "$PROVTMP"' EXIT
 mkdir "$PROVTMP/repo"
 git -C "$REPO" archive --output="$PROVTMP/base.tar" HEAD
 tar -xf "$PROVTMP/base.tar" -C "$PROVTMP/repo"
+PROJEKT_390=supabase/migrations/390_projektledare_verkstall.sql
+if [[ -f "$REPO/$PROJEKT_390" ]]; then
+    cp -- "$REPO/$PROJEKT_390" "$PROVTMP/repo/tests/db/g0_orderkvitto_390.sql"
+else
+    PIN390="$REPO/.zeus-ci/g0-390"
+    [[ "$(git -C "$PIN390" rev-parse --verify HEAD)" == 8e6dd789fb9abab0207a373962718dffdf1efbc1 ]]
+    verifiera "$PIN390/$PROJEKT_390" 98cd1bd0a478a4fe400320069c86c575c2b800b0
+    cp -- "$PIN390/$PROJEKT_390" "$PROVTMP/repo/tests/db/g0_orderkvitto_390.sql"
+fi
 cp -- "$X6/$MIG" "$PROVTMP/repo/tests/db/g0_repokvitto_383.sql"
 cp -- "$X6/$ATER" "$PROVTMP/repo/tests/db/g0_repokvitto_383_ater.sql"
 if [[ $# == 1 ]]; then

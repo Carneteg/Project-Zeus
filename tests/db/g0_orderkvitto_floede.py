@@ -1,0 +1,183 @@
+"""G0:s första order genom den vanliga molnexekveraren i två separata kopior av samma databas och Git-repo."""
+import copy
+import json
+from pathlib import Path
+import shutil
+from unittest.mock import patch
+
+from cloud import projektbygge, projektpr
+from cloud.test_projektbygge import FakeVaxel, tool
+from tests.db.g0_forsta_byggorder_git import DELIVERABLE, ORDER_SNAPSHOT, _forbid_shell, _submit_replay
+from tests.db.g0_orderkvitto_git import LocalChecks, specification_text
+from tests.db.g0_orderkvitto_runner import LocalClient
+from tests.db.g0_orderkvitto_376 import publication_for
+
+
+def model_name(model):
+    return f"{model['leverantor']}/{model['modell']}"
+
+
+def assessment():
+    # Klassificeringen går genom riktiga 203:s underlag, tolkning, sparande och modellval.
+    answer = {"typ": "text", "svarighet": "lag", "min_niva": 1, "tokens_in": 500, "tokens_out": 100,
+              "minuter": 1, "risk_tid": "lag", "dela": False,
+              "motivering": "Första plandelen omfattar ett avgränsat tekniskt dokument."}
+    return FakeVaxel([[{"type": "text", "text": json.dumps(answer, ensure_ascii=False)}]], kostnad=0)
+
+
+class ReviewModel:
+    """Separat lokal granskarfixtur. Läser faktiskt inlämnat Git-innehåll och alla kriterier i 203-kontexten."""
+
+    def __init__(self, state, model, criteria):
+        self.state = state
+        self.modeller = {model}
+        self.total_sek = 0
+        self.criteria = criteria
+
+    def create(self, **request):
+        state = self.state
+        head = state["head"]
+        git = state["repo"].git
+        assert git("show", f"{head}:{DELIVERABLE}") != git("show", f"{state['base']}:{DELIVERABLE}", allowed_failure=True)
+        assert git("show", f"{head}:index.html") == git("show", f"{state['base']}:index.html")
+        assert "Projektet byggs av Zeus." in git("show", f"{head}:index.html").decode()
+        assert "## Diff" in request["messages"][0]["content"] and DELIVERABLE in request["messages"][0]["content"]
+        for item in self.criteria:
+            assert f"{item['nr']}. {item['text']}" in request["messages"][0]["content"]
+        state["review"] = next(iter(self.modeller))
+        findings = state["adapter"].facts
+        assert findings is not None
+        reason = ("Specifikationens sex sakprov är uppfyllda." if all(findings.values())
+                  else "Specifikationens sakprov faller: " + ", ".join(k for k, ok in findings.items() if not ok) + ".")
+        reason += " Startsidan är fortfarande projektmallen och styrker inget av de tre produktkraven."
+        verdict = [dict(nr=item["nr"], uppfyllt=False,
+                        motivering="Dokumentprovet ger inget fullständigt belägg för detta kvalitetskriterium.")
+                   for item in self.criteria]
+        return {"content": [tool("utlatande", 1, godkand=False, motivering=reason, kriterier=verdict)]}
+
+
+def full_run(database, fixture, repo, plan, order, job, red):
+    client = LocalClient(database)
+    base = repo.head()
+    state = {"calls": [], "base": base, "head": None, "repo": repo, "review": None, "publication": None}
+    run_id = 123501
+
+    def on_submitted(head):
+        if state["head"] is not None:
+            assert state["head"] == head
+            return
+        before = database.json(ORDER_SNAPSHOT, order_id=order["id"])
+        row = before["order"]
+        assert row["status"] == "granskas" and row["plan_id"] == plan["plan"]
+        assert row["head_sha"] == head and row["pr_nummer"] > 0 and before["kvitton"] == 0 and before["ordrar"] == 1
+        submitted, = [args for name, args, _ in client.calls if name == "zeus_byggorder_inlamnad"]
+        _submit_replay(database, submitted, before)
+        state["head"] = head
+
+    def configure(payload, live_db, env):
+        assert (payload["order_id"], payload["project_id"], payload["repo"]) == (order["id"], fixture["project"], repo.repo)
+        assert payload["sokvagar"] == plan["del"]["sokvagar"] == [DELIVERABLE]
+        assert payload["klart_nar"] == plan["del"]["klart_nar"] and payload["forsok"] == 0
+        settings = projektpr._projekt_forbered(payload, live_db, env)
+        adapter = LocalChecks(repo, payload["slug"], run_id, on_submitted=on_submitted)
+        state.update(payload=payload, adapter=adapter)
+        publish = publication_for(database, repo, state)
+
+        def publication(*args, **kwargs):
+            result = publish(*args, **kwargs)
+            state["publication"] = result
+            return result
+        settings.update(tokens=adapter.token, request=adapter.request, run=adapter.run_git,
+                        sandbox=_forbid_shell, bevis=None, sleep=lambda _: None, publicering=publication)
+        return settings
+
+    def use_fixture(_url, _key, *, workspace, task_id, klass, prompt_version):
+        payload = state["payload"]
+        assert workspace == "projekt" and task_id == payload["task_id"]
+        state["calls"].append(prompt_version)
+        if prompt_version == "zeus_forbedomning_v1":
+            assert klass == "klassa"
+            return assessment()
+        if prompt_version == "zeus_projektbygge_v1":
+            assert klass == payload["klass"]
+            text = specification_text(payload)
+            if red:
+                # Ordlistan, rubrikerna och den citerade beställningen finns kvar. Saktexten är borttagen.
+                text = f"# {payload['titel']}\n\n## Klart när\n" + "\n".join(payload["klart_nar"]) + "\n"
+            builder = FakeVaxel([
+                [tool("write_file", 1, sokvag=DELIVERABLE, innehall=text)],
+                [tool("write_file", 2, sokvag=projektbygge.journal_path(payload),
+                      innehall=f"# Byggjournal\n\n## Del 1: {payload['titel']}\nSkrev {DELIVERABLE}.\n"),
+                 tool("klar", 3, sammanfattning="Specifikationsdokumentet är inlämnat för prov.")],
+            ], kostnad=0)
+            builder.modeller = {model_name(payload["bygg"])}
+            state["builder"] = next(iter(builder.modeller))
+            return builder
+        assert prompt_version == "zeus_projektgranskning_v1" and klass == "granska"
+        contexts = [result for name, _, result in client.calls if name == "zeus_byggorder_kontext"]
+        assert len(contexts) == 1
+        reviewer = payload.get("granskare")
+        if reviewer:
+            name = model_name(reviewer)
+        else:
+            other = [r for r in state["families"] if r != payload["bygg"]["leverantor"]]
+            assert other
+            name = other[0] + "/lokal-granskarfixtur"
+        assert name.split("/")[0] != state["builder"].split("/")[0]
+        return ReviewModel(state, name, contexts[0]["kriterier"])
+
+    state["families"] = [row["provider"] for row in client.table("zeus_routing").select("provider")
+                         .eq("klass", "granska").order("ordning").execute().data]
+    env = {"ZEUS_KORNING_ID": job, "GITHUB_RUN_ID": str(run_id), "GITHUB_RUN_ATTEMPT": "1",
+           "SUPABASE_URL": "lokal-postgresql-socket", "SUPABASE_SERVICE_ROLE_KEY": "lokal-fixtur"}
+    with patch.object(projektbygge, "Vaxel", use_fixture):
+        code = projektpr.kor_korning(env, make_client=lambda: client, forbered=configure, version="G0-orderns lokala prov")
+    assert code == 0, (code, state["calls"], [name for name, _, _ in client.calls])
+    canonical = ["zeus_moln_bygge_start", "zeus_byggorder_forbedomning_underlag",
+                 "zeus_byggorder_forbedomning_spara", "zeus_byggorder_inlamnad", "zeus_byggorder_granskad",
+                 "zeus_forsok_logga", "zeus_moln_klar"]
+    observed = [name for name, _, _ in client.calls if name in canonical]
+    assert observed == canonical, observed
+    submitted = database.json(ORDER_SNAPSHOT, order_id=order["id"])
+    row = submitted["order"]
+    counts = database.json("""
+select jsonb_build_object('run',k.status,'task',t.status,'attempts',count(f.id),
+                          'result',min(f.resultat),'logged_head',min(f.head_sha))
+from zeus_moln_korningar k join agent_tasks t on t.id=k.task_id
+left join zeus_forsok f on f.task_id=t.id and f.order_id=k.byggorder_id
+where k.id=:'id'::uuid group by k.status,t.status;
+""", id=job)
+    assert counts == {"run":"klar", "task":"completed", "attempts":1, "result":"godkand", "logged_head":state["head"]}, counts
+    assert row["status"] == "godkand" and row["head_sha"] == row["verifierad_sha"] == state["head"], row
+    assert repo.head() != base and repo.git("rev-parse", repo.head()+"^").decode() == base
+    assert repo.git("rev-parse", repo.head()+"^{tree}") == repo.git("rev-parse",state["head"]+"^{tree}")
+    adapter = state["adapter"]
+    assert adapter.ci_ok and all(value == (not red) for value in adapter.facts.values())
+    assert state["review"] and adapter.comments and "stoppar inte" in adapter.comments[0]
+    assert state["publication"]["utfall"] == "ofullstandig" and submitted["kvitton"] == 1
+    print("G0 orderprov " + json.dumps({"dokument":adapter.facts,"mall_ci":adapter.ci_ok,"projekt":fixture["project"],
+          "plan":plan["plan"],"order":order["id"],"head":state["head"],"main":repo.head(),
+          "granskarfamilj":state["review"],"rad":"underkand","forsok":counts,
+          "saknas":state["publication"]["kvitto"]["saknas"],"produkt_verifierad":False}, ensure_ascii=False),flush=True)
+    return state
+
+
+def prove_cases(db, fixture, github, plan, order, job, directory):
+    admin = type(db)(db.container, "postgres")
+    assert db.name == "zeus_selftest_g0_med_produkttester_order"
+    for variant in ("rod", "gron"):
+        name = db.name + "_" + variant
+        admin.execute(f"create database {name} template {db.name};")
+        try:
+            admin.execute(f"alter database {name} set zeus.g0_fixture='local-only';")
+            case = type(db)(db.container, name)
+            repo = copy.copy(github)
+            repo.directory = directory.parent / ("g0-kvitto-" + variant)
+            shutil.copytree(github.directory, repo.directory)
+            assert repo.head() == github.head() == plan["repo_last_sha"]
+            state = full_run(case, fixture, repo, plan, order, job, variant == "rod")
+            if variant == "gron":
+                from tests.db.g0_orderkvitto_aterhamtning import prove_recovery
+                prove_recovery(case, fixture, plan, order, state["publication"])
+        finally:
+            admin.execute(f"drop database {name};")

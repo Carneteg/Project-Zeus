@@ -106,6 +106,8 @@ select jsonb_build_object('orderstatus',o.status,'modell',o.bygg_modell,'klass',
         raise AssertionError(f"Den ordinarie byggkön valde inte första ordern: {diagnostic}")
     job = db.json("select to_jsonb(public.zeus_moln_begar_bygge_intern());")
     assert job, db.json("select to_jsonb(zeus_moln_hinder());")
+    from tests.db.g0_orderkvitto_floede import prove_cases
+    prove_cases(db, fixture, github, plan, order, job, github.directory)
     payload = db.json("select public.zeus_moln_bygge_start(:'job'::uuid,:'r'::bigint);",
                       service=True,job=job,r=str(RUN_ID))
     assert payload and (payload["order_id"],payload["project_id"],payload["repo"]) == (oid,project,github.repo), payload
