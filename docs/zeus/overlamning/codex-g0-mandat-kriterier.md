@@ -1,0 +1,18 @@
+# G0 · Mandatets produktkriterier
+
+Codex bygger på `codex/g0-mandat-kriterier` från `dd1685b5`. Claude är reserv. Provet fortsätter med vattenståndsidén från [#1207](https://github.com/Carneteg/Project-Zeus/pull/1207).
+
+Kör `bash tests/db/g0_mandat.sh` från utcheckningen med Docker, Python 3 och Node. Om 388 ännu saknas i repot, hämta `git fetch --no-tags origin ed1b998231be54c2f96635181006ba071826215b` före provet. Startad PG16 använder Unix-socket utan nätverk. SQL avvisar en omärkt bas och rullar tillbaka varje fall. [388](https://github.com/Carneteg/Project-Zeus/pull/1213)
+
+| Fall | Före simulerad attest | Efter simulerad attest |
+| --- | --- | --- |
+| Styrelsen lämnar produkttester | Två filvägar ger samma underlag och uppdrag. Ordinarie kö ger intag, två experter, Domaren och Styrelsen. Samma idé väntar i beslutskön med versionsbundet utlåtande och utan projekt eller mandat. | Ordinarie ägar-RPC skapar ett aktivt projekt, låser budget, mandat och fyra kriterier från den frysta bedömningen, och avslutar köposten. Tre kriterier kommer från utskrivna produkttester. |
+| Styrelsen utelämnar produkttester | Samma flöde och samma beslutsform går att nå. | v3 fyller två administrativa standardrader efter ett stoppvillkor. Ägar-RPC:n godtar dessa tre kriterier trots att listan saknar en kontroll av vattenstånd, ort och mättid. Detta är det väntade felet i reproduceringen. |
+
+Båda fallen prövar verkliga databasroller. En för tidig claim av Domaren eller Styrelsen, en attest med fel SHA och ett attestförsök från service-rollen nekas. Modellsvar, uppladdningens lagringsrad och ägarens attest är fixturer. Provet ger inget skarpt mandat och strikt G0 förblir `mandat: unknown` efter lokalt godkänt intag.
+
+Ett oberoende SELECT mot drift kl. 10.58 CET den 1 december fann två av åtta mandat med endast exakta standardrader från klienternas förslag och ett med både standardrader och en annan text. Jämförelsen trimmade, slog ihop mellanrum och jämförde gemener. Utfallet räknar ordagranna frasträffar i lagrade kriterier.
+
+Nästa tekniska rättning efter #1213 ägs av Codex. Låt Styrelsen lämna avgränsade tester för den aktuella produkten. V3 behöver visa var tester saknas, låta ägaren ange egna produktkrav och hålla budget- och stoppvillkor skilda från dem. Om Styrelsens underlag saknas går `ÄNDRA` via den befintliga begränsade omtagsvägen i `zeus_ide_auto_rond`. Sätt spärren vid ny attest så att det krävs produktprov från aktuell bedömning eller uttryckliga produktkrav från ägaren. Behåll vägen där ägaren går vidare utan Styrelsen med egna kompletta krav. Befintliga mandat bevaras. [Rond 132](https://github.com/Carneteg/Project-Zeus/blob/main/supabase/migrations/132_ide_auto_rond.sql#L17)
+
+Andelen byggorder godkända på första försöket var 14 av 42 vid #1207:s läsning den 1 december kl. 06.14 CET. [G0-överlämning](https://github.com/Carneteg/Project-Zeus/blob/6f300f6263c11a3d553956880188667d69baae77/docs/zeus/overlamning/codex-g0-simulering.md)

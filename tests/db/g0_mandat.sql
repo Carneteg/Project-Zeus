@@ -1,0 +1,187 @@
+-- G0-mandat med samma idé som #1207. Kör via tests/db/g0_mandat.sh.
+-- PostgRESTs roller och statusuppdateringar prövas i PG. Bytesinnehåll i
+-- Storage och modellernas sluttexter är fixturer. Hela försöket återställs.
+\set ON_ERROR_STOP on
+begin;
+do $guard$
+begin
+  if current_database() <> 'zeus_selftest_g0'
+     or current_setting('zeus.g0_fixture', true) is distinct from 'local-only'
+     or inet_server_addr() is not null
+     or to_regclass('supabase_migrations.schema_migrations') is not null
+     or coalesce((select pg_get_functiondef(to_regprocedure('cron.schedule(text,text,text)'))) like '%select 1::bigint%', false) is not true then
+    raise exception 'G0: kör endast i den markerade, lokala provdatabasen med Supabase-stubbar';
+  end if;
+end $guard$;
+set local statement_timeout = '30s';
+set local zeus.moln_dispatch_av = '1';
+select set_config('zeus.g0_fixture_owner_claims', :'g0_fixture_owner_claims', true) as owner_claims,
+       set_config('zeus.g0_fixture_fall', :'g0_fixture_fall', true) as probe_case,
+       set_config('zeus.g0_fixture_boardsvar', :'g0_fixture_boardsvar', true) as board_result,
+       set_config('zeus.g0_fixture_kriterier', :'g0_fixture_kriterier', true) as owner_criteria \gset
+
+do $mandat$
+declare
+  agare constant text := current_setting('zeus.g0_fixture_owner_claims');
+  agare_id constant uuid := (agare::jsonb ->> 'sub')::uuid;
+  fall constant text := current_setting('zeus.g0_fixture_fall');
+  tjanst constant text := '{"role":"service_role"}';
+  mening constant text := 'Bygg en enkel sida som visar aktuellt vattenstånd på en ort.';
+  metadata constant jsonb := jsonb_build_object('size', octet_length(mening), 'mimetype', 'text/plain',
+    'eTag', '"' || md5(mening) || '"');
+  kriterier constant jsonb := current_setting('zeus.g0_fixture_kriterier')::jsonb;
+  boardsvar constant text := current_setting('zeus.g0_fixture_boardsvar');
+  kort constant jsonb := jsonb_build_object('problem', mening, 'malgrupp', 'Provpersona för lokal diagnostik',
+    'konkurrenter', 'Syntetisk uppgift', 'intaktsmodell', 'Ingen i detta prov', 'kostnad', 'Syntetisk provbudget',
+    'risker', 'Inga i isolerat prov', 'stoppvillkor', 'Ingen extern effekt tillåts', 'efterfragan', '[]'::jsonb);
+  sokvag1 text := gen_random_uuid()::text || '/vattenstand.txt';
+  sokvag2 text := gen_random_uuid()::text || '/vattenstand.txt';
+  forsta jsonb;
+  andra jsonb;
+  skapad jsonb;
+  beslut jsonb;
+  uppdrag uuid;
+  rad uuid;
+  ide uuid;
+  board uuid;
+  domare uuid;
+  worker uuid;
+  b_sha text;
+  projekt uuid;
+  radresultat text;
+  t record;
+  v record;
+  q record;
+  m record;
+  expertantal int;
+  updaterade int;
+  ko_id uuid;
+  steg int;
+begin
+  -- Fixtur för vanlig Storage-uppladdning. Inget idé-, rond-, besluts- eller mandatobjekt sätts in för hand.
+  insert into storage.objects (bucket_id, name, owner, metadata)
+  values ('zeus-ideunderlag', sokvag1, agare_id, metadata),
+         ('zeus-ideunderlag', sokvag2, agare_id, metadata);
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claims', agare, true);
+  forsta := zeus_ide_underlag_skicka(sokvag1, mening);
+  andra := zeus_ide_underlag_skicka(sokvag2, mening);
+  if andra ->> 'underlag_id' is distinct from forsta ->> 'underlag_id'
+     or andra ->> 'task_id' is distinct from forsta ->> 'task_id' then
+    raise exception '388: två uppladdningar gav skilda idéobjekt';
+  end if;
+  uppdrag := (forsta ->> 'task_id')::uuid;
+  execute 'reset role';
+
+  -- Workerns registrering och uppdragsuppdatering följer worker_v1_2.py;
+  -- endast modellernas sluttexter är ersatta med syntetiska svar.
+  execute 'set local role service_role';
+  perform set_config('request.jwt.claims', tjanst, true);
+  insert into agent_workers (name, enabled, capabilities)
+  values ('g0-mandat-fixture', true, array['board','nudge','ide_underlag','bygge'])
+  returning id into worker;
+  select id into ko_id from claim_next_task_ws(worker, array['zeus']);
+  if ko_id is distinct from uppdrag then
+    raise exception 'ordinarie kö gav fel intagsuppdrag (% i stället för %)', ko_id, uppdrag;
+  end if;
+  update agent_tasks set status = 'running', started_at = now() where id = uppdrag and claimed_by = worker;
+  skapad := zeus_ide_skapa('G0 lokalt vattenstånd', kort, uppdrag);
+  ide := (skapad ->> 'ide_id')::uuid;
+  rad := (skapad ->> 'rad_id')::uuid;
+  update agent_tasks set status = 'completed', result = 'SYNTETISKT: idékort skapat i isolerat prov.', completed_at = now()
+  where id = uppdrag and claimed_by = worker;
+  if not exists (select 1 from zeus_ide_underlag u where u.id = (forsta ->> 'underlag_id')::uuid
+     and u.task_id = uppdrag and u.ide_id = ide)
+     or not exists (select 1 from zeus_rad r where r.id = rad and r.ide_id = ide) then
+    raise exception 'kort eller råd tappade identitet';
+  end if;
+  select id into strict board from agent_tasks where rad_id = rad and rad_roll = 'board';
+  select id into strict domare from agent_tasks where rad_id = rad and rad_roll = 'domare';
+  select count(*) into expertantal from agent_tasks where rad_id = rad and rad_roll = 'expert';
+  if expertantal = 0 or exists (select 1 from claim_specific_task_ws(worker, array['zeus'], domare))
+     or exists (select 1 from claim_specific_task_ws(worker, array['zeus'], board)) then
+    raise exception 'rådets arbetsordning kringgicks';
+  end if;
+  raise notice 'G0 %', jsonb_build_object('fall',fall, 'stage','idékort', 'status',skapad->>'status',
+    'expertuppdrag',expertantal, 'tidig_domare_nekad',true, 'tidig_board_nekad',true, 'conditional',true);
+
+  for steg in 1..expertantal + 2 loop
+    select id, rad_roll, rad_id into t from claim_next_task_ws(worker, array['zeus']);
+    if t.rad_id is distinct from rad
+       or t.rad_roll is distinct from (case when steg <= expertantal then 'expert' when steg = expertantal + 1 then 'domare' else 'board' end) then
+      raise exception 'ordinarie kö gav fel rådsskede (steg %, roll %, råd %)', steg, t.rad_roll, t.rad_id;
+    end if;
+    update agent_tasks set status = 'running', started_at = now() where id = t.id and claimed_by = worker;
+    radresultat := case t.rad_roll when 'board' then boardsvar when 'domare' then
+      'KÖR (medel): SYNTETISKT domarsvar, villkor för källbelagd mätning.'
+      else 'SYNTETISKT expertsvar för det isolerade provet.' end;
+    update agent_tasks set status = 'completed', result = radresultat, completed_at = now()
+    where id = t.id and claimed_by = worker;
+    get diagnostics updaterade = row_count;
+    if updaterade <> 1 then raise exception 'workerns ordinarie slutförande skrev % rader', updaterade; end if;
+    if t.rad_roll = 'domare'
+       and exists (select 1 from zeus_ide_bedomningar where ide_id = ide) then
+      raise exception 'styrelsens bedömning sparades före styrelsens svar';
+    end if;
+  end loop;
+  perform zeus_ide_auto_rond(board);
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claims', agare, true);
+  select * into strict v from zeus_ide_status where ide_id = ide;
+  select * into strict q from zeus_beslutsko where id = ide and kalla = 'ide';
+  b_sha := v.board_sha;
+  if v.status <> 'vantar_godkannande' or v.project_id is not null
+     or v.board_version <> 1 or v.board_kod <> 'KÖR' or v.domare_utlatande is null
+     or b_sha is distinct from encode(sha256(convert_to(boardsvar,'UTF8')), 'hex')
+     or q.beskrivning is distinct from boardsvar
+     or exists (select 1 from zeus_projektmandat where ide_id = ide) then
+    raise exception 'väntande idé visar inte exakt fryst, orsaksbunden bedömning (status %, kod %, sha %)', v.status, v.board_kod, b_sha;
+  end if;
+  raise notice 'G0 %', jsonb_build_object('fall',fall, 'stage','före simulerad attest', 'ide_id',ide, 'status',v.status,
+    'board_version',v.board_version, 'board_sha',b_sha, 'i_beslutsko',true,
+    'projektrad',false, 'mandatrad',false, 'owner_input','budget, mandat och låsta kriterier', 'conditional',true);
+
+  begin
+    perform zeus_ide_godkann_kriterier(ide, repeat('0',64), 10,0,0,0,array['publicera'],kriterier,null,null);
+    raise exception 'stale_sha_godtogs';
+  exception when raise_exception then
+    if sqlerrm not like '%gäller inte The boards senaste utlåtande%' then raise; end if;
+  end;
+  execute 'reset role';
+
+  execute 'set local role service_role';
+  perform set_config('request.jwt.claims', tjanst, true);
+  begin
+    perform zeus_ide_godkann_kriterier(ide, b_sha, 10,0,0,0,array['publicera'],kriterier,null,null);
+    raise exception 'service_role_attest_godtogs';
+  exception when insufficient_privilege then
+    null;
+  end;
+  execute 'reset role';
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claims', agare, true);
+  beslut := zeus_ide_godkann_kriterier(ide, b_sha, 10,0,0,0,array['publicera'],kriterier,null,
+    'SYNTETISK ägarattest i det isolerade mandatprovet.');
+  projekt := (beslut ->> 'project_id')::uuid;
+  select * into strict v from zeus_ide_status where ide_id = ide;
+  select * into strict m from zeus_projektmandat where ide_id = ide and project_id = projekt;
+  if v.status <> 'godkand' or v.project_id is distinct from projekt or v.acceptanskriterier is distinct from kriterier
+     or m.board_sha is distinct from b_sha or m.budget_bygge_sek <> 10
+     or not m.mandat @> array['publicera']
+     or not exists (select 1 from zeus_ide_bedomningar b where b.id=m.ide_bedomning_id and b.ide_id=ide
+           and b.rad_id=rad and b.board_task_id=board and b.sha=b_sha)
+     or not exists (select 1 from board_projects p where p.id=projekt and p.status='aktiv')
+     or exists (select 1 from zeus_beslutsko where id = ide and kalla = 'ide') then
+    raise exception 'ordinarie ägarattest sparade fel objekt eller bindning';
+  end if;
+  raise notice 'G0 %', jsonb_build_object('fall',fall, 'stage','efter simulerad attest', 'ide_id',ide, 'status',v.status,
+    'projekt_id',projekt, 'board_sha',m.board_sha, 'budget_bygge_sek',m.budget_bygge_sek, 'mandat',m.mandat,
+    'acceptanskriterier',jsonb_array_length(m.acceptanskriterier), 'i_beslutsko',false,
+    'service_role_nekad',true, 'fel_sha_nekad',true, 'conditional',true);
+  execute 'reset role';
+end $mandat$;
+rollback;
