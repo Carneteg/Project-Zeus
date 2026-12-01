@@ -8,7 +8,7 @@
   "status": "pågår",
   "skrivomrade": ".github/workflows/zeus-korsprov-387-388.yml, tests/db/korsprov_387_388/, docs/zeus/reservationer/uppdrag/codex-korsprov-387-388.json; endast tillfälliga utkastet #1223",
   "klart": "Korsproven visar ordinarie milstolpar, versionsbundna kvitton och återställning för båda par. Ingen autentisering följer med till provprocesserna.",
-  "lage": "Beställt 2026-12-01. Det här är ett isolerat prov som ska stängas efter körningen.",
+  "lage": "Beställt 2026-12-01. Omprov på #1210 b7ed988f mot main 1be998a3 med 387:s v2-kvitto, ordinarie 091-mottagning och båda installations- och återställningsordningarna. Det här isolerade provet ska stängas efter körningen.",
   "gren": "codex/prov-387-388-9576919e-3084f136",
   "pr": 1223
 }

@@ -1,9 +1,11 @@
 #!/bin/sh
 # Kör endast på en kastbar lokal PostgreSQL-tjänst.
 set -eu
-[ "$#" -eq 2 ]
+[ "$#" -eq 3 ]
 B18=$(cd "$1" && pwd)
 G0=$(cd "$2" && pwd)
+ORDNING=$3
+case "$ORDNING" in 387-388|388-387) ;; *) exit 2 ;; esac
 DIR=$(cd "$(dirname "$0")" && pwd)
 TMP=$(mktemp -d)
 trap 'rm -rf -- "$TMP"' EXIT
@@ -15,8 +17,8 @@ verifiera() {
     fi
 }
 
-[ "$(git -C "$B18" rev-parse --verify HEAD)" = a7cbaaf2d8401d3c2b900444559889ab74e3edd8 ]
-[ "$(git -C "$G0" rev-parse --verify HEAD)" = 7ff776f931efab360a9274d1a3765838241dd924 ]
+[ "$(git -C "$B18" rev-parse --verify HEAD)" = b7ed988f054cf506e64868fc0cf813a6d7f00146 ]
+[ "$(git -C "$G0" rev-parse --verify HEAD)" = 1be998a303930a8e876d3cc9315214ae0c23ab74 ]
 verifiera "$G0/supabase/migrations/388_g0_intag_och_status.sql" 88239b5b3343d3378777c27b56830df01096ae40
 verifiera "$G0/supabase/rollback/388_g0_intag_och_status.sql" 8ace551ed3415283ea9be97a9c6843e3f9e6daa8
 verifiera "$G0/supabase/migrations/386_baslinje_omforsok.sql" ed98105af5550be954fd3b0072db60ec06b2f27b
@@ -31,17 +33,18 @@ while read -r sokvag vantad; do
     verifiera "$B18/$sokvag" "$vantad"
     cp -- "$B18/$sokvag" "$PROV/$sokvag"
 done <<'B18_BLOBS'
-supabase/migrations/387_funktionskvitto.sql 2b87e12d8741ad81f9b72138532fe79e2a8e205c
-supabase/rollback/387_funktionskvitto.sql 40879ebeead5d8306271cf0b7c66335007784a4c
+supabase/migrations/387_funktionskvitto.sql a65f1bd64c53abbdcd76ab1a5c896514bd28a5e7
+supabase/rollback/387_funktionskvitto.sql 5b55cae25266e2c2e5bca6d9bfaa479e63652861
 tests/db/funktionskvitto_387.sql 238baf395879556328a452600a103593c1308eda
 tests/db/leveranskvitto_376.sh b8b5b40d94b0f07a0414363d854dd04bcd2a510e
 B18_BLOBS
 patch --batch --forward --fuzz=0 -p0 -d "$PROV" -i "$DIR/provtillagg.patch"
-verifiera "$PROV/tests/db/g0_388.sh" 71de081cc7dff06ffbc9e14cbded97b9951cc348
-verifiera "$PROV/tests/db/g0_388.sql" a707d7cf02857673620ee75b6bb26cf4903349ac
+verifiera "$PROV/tests/db/g0_388.sh" 11268d3c10cd56ebcbd703a5783c64a14b73395d
+verifiera "$PROV/tests/db/g0_388.sql" dca2a655e30db4cab82b1856bd8506a037843b1f
 
-printf '%s\n' 'Verifierade #1210 a7cbaaf2 och main 7ff776f9 med ordinarie 386-ordning och byteidentiska 387-/388-rollbackfiler.'
-env -i PATH="$PATH" LANG=C.UTF-8 PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=postgres sh -eu -s "$PROV" <<'PROV_SQL'
+printf '%s\n' "Verifierade #1210 b7ed988f och main 1be998a3 för ordning $ORDNING med 386 före 388."
+env -i PATH="$PATH" LANG=C.UTF-8 TMPDIR="$TMP" PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=postgres \
+    ZEUS_KORSPROV_ORDNING="$ORDNING" sh -eu -s "$PROV" <<'PROV_SQL'
     serverversion=$(psql -XAt -v ON_ERROR_STOP=1 -d postgres -c "show server_version_num")
     case "$serverversion" in
       16[0-9][0-9][0-9][0-9]) ;;

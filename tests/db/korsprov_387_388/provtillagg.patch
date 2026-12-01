@@ -1,9 +1,20 @@
 --- tests/db/g0_388.sh
 +++ tests/db/g0_388.sh
-@@ -50,13 +50,22 @@
+@@ -20,6 +20,10 @@
+ M388="$REPO/supabase/migrations/388_g0_intag_och_status.sql"
+ A388="$REPO/supabase/rollback/388_g0_intag_och_status.sql"
+ A385="$REPO/supabase/rollback/385_agaruppdrag_utan_belagg.sql"
++M387="$REPO/supabase/migrations/387_funktionskvitto.sql"
++A387="$REPO/supabase/rollback/387_funktionskvitto.sql"
++ORDNING=${ZEUS_KORSPROV_ORDNING:?}
++case "$ORDNING" in 387-388|388-387) ;; *) exit 2 ;; esac
+ TMP=$(mktemp -d)
+ KOPIOR=""
+ cleanup() {
+@@ -50,20 +54,29 @@
      || md5(coalesce((select string_agg(x::text, '|' order by x.id) from zeus_agarbeslut x), ''))"
  }
- 
+
 +prov387() {
 +  $Q -d "$DB" -f "$DIR/funktionskvitto_387.sql" >"$TMP/prov387" 2>&1 || {
 +    cat "$TMP/prov387" >&2
@@ -24,30 +35,79 @@
    grep -q "^supabase/migrations/${n}_" "$TMP/ordning" || fel "basen saknar $n"
  done
  # 382 och 384 kördes i drift efter 363 och 364 (som bas_ordning lägger sist, efter selftest.sh), och 385 och 386 före
-@@ -77,6 +86,7 @@
+ # 388 (386 källkontrollerar 352:s zeus_pastaende_kontroll, och 352 ligger efter 386 i bas_ordning): de körs här sist, i
+ # den ordningen.
+ while read -r f; do
+-  case "$f" in */382_*|*/384_*|*/385_*|*/386_*) continue ;; esac
++  case "$f" in */382_*|*/384_*|*/385_*|*/386_*|*/387_*) continue ;; esac
+   if [ "$f" = - ]; then
+     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
+     continue
+@@ -75,8 +88,13 @@
+   mig "$DB" "$REPO/supabase/migrations/$n.sql" || { tail -5 "$TMP/mig.err" >&2; fel "$n gick inte att köra i basen"; }
+ done
  echo "388: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, 385 före 388)"
++if [ "$ORDNING" = 387-388 ]; then
++  schema "$DB" >"$TMP/fore387.sql"
++  inst "$DB" "$M387" '387 gick inte att installera före 388'
++fi
  schema "$DB" >"$TMP/fore.sql"
  GRONA_FORE=$(grona "$DB")
-+prov387 "före 388"
- 
++if [ "$ORDNING" = 387-388 ]; then prov387 "före 388"; fi
+
  # ---------------------------------------------------------------- 1. före 388 fångar provet felen
  kopia "$DB" "${DB}_fore"
-@@ -110,6 +120,7 @@
+@@ -103,6 +121,10 @@
+ r=$(svit "$DB" zeus_selftest_g0_388); test "$r" = 7/7 || fel "självtestet: $r"
+ if $Q -1 -d "$DB" -f "$M388" >"$TMP/igen" 2>&1; then fel 'en andra installation gick igenom'; fi
+ grep -q 'redan installerad' "$TMP/igen" || fel 'fel orsak vid andra installationen'
++if [ "$ORDNING" = 388-387 ]; then
++  schema "$DB" >"$TMP/med388.sql"
++  inst "$DB" "$M387" '387 gick inte att installera efter 388'
++fi
+
+ # ---------------------------------------------------------------- 4. beteendet
+ PGOPTIONS="-c client_min_messages=notice" $Q -d "$DB" -f "$DIR/g0_388.sql" >"$TMP/prov" 2>&1 || { cat "$TMP/prov" >&2; fel 'beteendeprovet'; }
+@@ -110,6 +132,7 @@
  test "$(grep -c '388 OK: ' "$TMP/prov")" -ge 30 || fel 'beteendeprovet körde inte alla fall'
- 
+
  # ---------------------------------------------------------------- 5. andra sviter
 +prov387 "med 388 installerad"
  GRONA_EFTER=$(grona "$DB")
  for s in $GRONA_FORE; do
    case " $GRONA_EFTER " in *" $s "*) ;; *) fel "$s var grön före 388 men inte efter ($(svit "$DB" "$s"))" ;; esac
-@@ -128,6 +139,7 @@
+@@ -125,11 +148,31 @@
+ # ---------------------------------------------------------------- 6. återställning
+ if $Q -1 -d "$DB" -f "$A385" >"$TMP/a385" 2>&1; then fel '385:s återställning gick igenom med 388 installerad'; fi
+ grep -q 'okänd källa för zeus_ide_underlag_skicka' "$TMP/a385" || fel "fel orsak för 385:s återställning: $(cat "$TMP/a385")"
++if [ "$ORDNING" = 388-387 ]; then
++  inst "$DB" "$A387" '387 gick inte att återställa före 388'
++  schema "$DB" >"$TMP/efter387.sql"
++  cmp "$TMP/med388.sql" "$TMP/efter387.sql" || fel '387:s återställning ändrade 388:s schema'
++  echo '388→387: 387:s återställning återgav 388-schemat exakt'
++fi
  inst "$DB" "$A388" 'återställningen gick inte att köra'
  schema "$DB" >"$TMP/ater.sql"
  diff "$TMP/fore.sql" "$TMP/ater.sql" >"$TMP/diff" || { head -40 "$TMP/diff" >&2; fel 'återställningen gav inte före-lägets schema'; }
-+prov387 "efter 388-rollback till 387"
++if [ "$ORDNING" = 387-388 ]; then
++  prov387 "efter 388-rollback till 387"
++  inst "$DB" "$A387" '387 gick inte att återställa efter 388'
++  schema "$DB" >"$TMP/ater387.sql"
++  cmp "$TMP/fore387.sql" "$TMP/ater387.sql" || fel '387:s återställning ändrade ursprungsschemat'
++  echo '387→388: båda återställningarna återgav sina ursprungsscheman exakt'
++  inst "$DB" "$M387" '387 gick inte att installera om före 388'
++else
++  echo '388→387: 388:s återställning återgav ursprungsschemat exakt'
++fi
  if $Q -1 -d "$DB" -f "$A388" >"$TMP/ater2" 2>&1; then fel 'en andra återställning gick igenom'; fi
  grep -q '388 rollback: okänd källa' "$TMP/ater2" || fel "fel orsak vid andra återställningen: $(cat "$TMP/ater2")"
  inst "$DB" "$M388" '388 gick inte att installera efter återställningen'
+ r=$(svit "$DB" zeus_selftest_g0_388); test "$r" = 7/7 || fel "självtestet efter ny installation: $r"
++if [ "$ORDNING" = 388-387 ]; then
++  inst "$DB" "$M387" '387 gick inte att installera om efter 388'
++  prov387 "efter ny installation efter 388"
++fi
+ echo '388 OK: alla prov gröna'
 --- tests/db/g0_388.sql
 +++ tests/db/g0_388.sql
 @@ -4,6 +4,7 @@
@@ -58,16 +118,33 @@
  update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
  update zeus_installningar set varde = '20' where nyckel = 'ide.underlag_per_dygn';
  update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
-@@ -168,6 +169,8 @@
+@@ -168,6 +169,10 @@
    o uuid[] := '{}'; o_gammal uuid; o_ny uuid;
    besok bigint;
    r jsonb;
 +  provstart timestamptz;
 +  provnyckel text;
++  adress text := 'https://zeus-' || v_slug || '.vercel.app';
++  releasebevis jsonb;
    b zeus_projektbyggen;
    fragor int;
  begin
-@@ -197,7 +200,9 @@
+@@ -182,8 +187,13 @@
+   insert into zeus_projektmandat (project_id, ide_id, budget_bygge_sek, budget_verktyg_sek, budget_annonser_sek, mandat, kommentar, kalla)
+   values (pid, ide, 0, 0, 0, '{publicera}', 'Fixtur för 388.', 'import');
+   perform set_config('zeus.projekt_fn', '1', true);
+-  insert into zeus_projektbyggen (project_id, slug) values (pid, v_slug), (pid2, v_slug || 'b');
++  insert into zeus_projektbyggen (project_id, slug, vercel_projekt)
++  values (pid, v_slug, 'prj_korsprov387'), (pid2, v_slug || 'b', null);
+   perform set_config('zeus.projekt_fn', '', true);
++  perform set_config('zeus.deployment_fn', '1', true);
++  insert into zeus_moln_deployment_mal(scope_key, projekt_id, team_id, project_id, repo_id, root_directory)
++  values(pid::text, pid, 'team_korsprov387', 'prj_korsprov387', '387', null);
++  perform set_config('zeus.deployment_fn', '', true);
+   perform set_config('zeus.byggorder_fn', '1', true);
+   insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering)
+   values (pid, 1, '[{"nr":1},{"nr":2}]'::jsonb, 20, repeat('c', 64), 'ersatt', 'Äldre plan, fixtur för 388.') returning id into plan_gammal;
+@@ -197,7 +207,9 @@
    update zeus_byggorder set status = 'godkand' where id = o_gammal;
    for i in 1 .. 2 loop
      insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, head_sha, pr_nummer)
@@ -78,7 +155,7 @@
      returning id into o_ny;
      o := o || o_ny;
      update zeus_byggorder set status = 'godkand' where id = o_ny;
-@@ -234,14 +239,28 @@
+@@ -234,14 +246,34 @@
    perform set_config('zeus.leveranskvitto_fn', '', true);
    perform pg_temp.ok388((select status = 'vantar' and senaste_commit is null and klar_at is null from zeus_projektbyggen where project_id = pid),
      'en av två delar klar: projektbygget väntar');
@@ -92,26 +169,32 @@
 -  perform set_config('zeus.leveranskvitto_fn', '', true);
 +  -- Sista delen går via 387:s riktiga publicerings-, webbläsarprovs- och kvittofunktioner.
 +  perform set_config('request.jwt.claims', tjanst, true);
-+  r := zeus_projekt_publicerad_moln(o[2], repeat('1', 40), repeat('2', 40), 'klar',
-+    'https://zeus-' || v_slug || '.vercel.app');
++  r := zeus_projekt_publicerad_moln(o[2], repeat('1', 40), repeat('2', 40), 'klar', adress);
 +  provstart := (r ->> 'prov_start_at')::timestamptz;
 +  provnyckel := r ->> 'nyckel';
-+  r := zeus_projekt_webblasarprov_funktion_moln(o[2], 'https://zeus-' || v_slug || '.vercel.app',
-+    repeat('2', 40), provstart, true, '{"matt":"42 cm"}'::jsonb);
++  -- Provider- och browseradapter: bind de syntetiska 42 cm till det verkliga RPC-kontraktet.
++  releasebevis := jsonb_build_object('alias', substr(adress, 9), 'alias_id', 'alias_korsprov387',
++    'alias_revision_source', 'updatedAt', 'alias_updated_at', 1796100000000,
++    'deployment_id', 'dpl_korsprov387', 'deployment_url', 'https://fast-korsprov387.vercel.app',
++    'project_id', 'prj_korsprov387', 'repo_id', '387', 'rolling_release_revision', null,
++    'sha', repeat('2', 40), 'team_id', 'team_korsprov387');
++  r := zeus_projekt_webblasarprov_funktion_moln(o[2], adress,
++    repeat('2', 40), provstart, true, '{"matt":"42 cm"}'::jsonb, releasebevis);
 +  perform pg_temp.ok388(r ->> 'status' = 'ofullstandig' and r -> 'saknas' = '["besoksrad"]'::jsonb,
 +    '387:s godkända mått väntar på riktig besöksrad utan att stänga bygget');
 +  perform pg_temp.ok388((select status from zeus_projektbyggen where project_id = pid) = 'vantar',
 +    '388 stänger inte bygget innan funktionskvittot har en besöksrad');
-+  perform set_config('zeus.besok_fn', '1', true);
-+  insert into zeus_projekt_besok (project_id, typ, sokvag, utm, besokare, created_at)
-+  values (pid, 'sidvisning', '/', jsonb_build_object('source', 'zeus-leveranskvitto', 'content', provnyckel),
-+    repeat('a', 64), clock_timestamp());
-+  perform set_config('zeus.besok_fn', '', true);
++  -- 091:s riktiga mottagare, med fiktiv adressdata i den kastbara databasen.
++  r := zeus_besok_registrera(v_slug, 'sidvisning', adress || '/?utm_source=zeus-leveranskvitto&utm_content=' || provnyckel,
++    null, jsonb_build_object('source', 'zeus-leveranskvitto', 'content', provnyckel), null, '198.51.100.87', 'Chrome');
++  perform pg_temp.ok388(r -> 'sparad' = 'true'::jsonb, '091:s riktiga mottagare sparar den markerade aliasvisningen');
 +  r := zeus_projekt_leveranskvitto_prova(o[2]);
 +  perform set_config('request.jwt.claims', '', true);
 +  perform pg_temp.ok388(r ->> 'status' = 'klar' and r #> '{varden,webblasarprov,funktion,utslag}' = '{"matt":true}'::jsonb
++      and r #> '{varden,webblasarprov,funktion,version}' = '2'::jsonb
++      and r #> '{varden,webblasarprov,funktion,release}' = releasebevis
 +      and not (r #> '{varden,webblasarprov}' ? 'priser'),
-+    '387 kvitterar 42 cm utan pris och 388 behandlar den sista delen');
++    '387 kvitterar 42 cm utan pris med verifierad v2-release och 388 behandlar den sista delen');
    select * into b from zeus_projektbyggen where project_id = pid;
    perform pg_temp.ok388(b.status = 'klar' and b.senaste_commit = repeat('2', 40)
        and b.klar_at = (select klar_at from zeus_projekt_leveranskvitton where order_id = o[2])

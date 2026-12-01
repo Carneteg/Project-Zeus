@@ -14,14 +14,18 @@ concurrency:
 jobs:
   korsprov:
     if: >-
+      github.event.pull_request.number == 1223 &&
       github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.head.ref == 'codex/prov-387-388-9576919e-3084f136' &&
-      github.event.pull_request.head.sha == '3b703ac239c56b38351243d5ef556a6c8e4cc470' &&
       contains(github.event.pull_request.labels.*.name, 'klar-for-merge')
-    name: 387 och 388 på PostgreSQL 16
+    name: ${{ matrix.ordning }} på PostgreSQL 16
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        ordning: [387-388, 388-387]
     services:
       postgres:
         image: postgres:16
@@ -32,21 +36,24 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s
           --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: a7cbaaf2d8401d3c2b900444559889ab74e3edd8
+          ref: b7ed988f054cf506e64868fc0cf813a6d7f00146
           path: .zeus-ci/b18-387
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: 7ff776f931efab360a9274d1a3765838241dd924
+          ref: 1be998a303930a8e876d3cc9315214ae0c23ab74
           path: .zeus-ci/g0-388
           persist-credentials: false
       - name: Prova exakta migrationskällor och återställningen
-        run: sh tests/db/korsprov_387_388/kor.sh .zeus-ci/b18-387 .zeus-ci/g0-388
+        env:
+          ZEUS_KORSPROV_ORDNING: ${{ matrix.ordning }}
+        run: sh tests/db/korsprov_387_388/kor.sh .zeus-ci/b18-387 .zeus-ci/g0-388 "$ZEUS_KORSPROV_ORDNING"
 
   projektledare:
     if: >-
@@ -130,6 +137,7 @@ jobs:
       github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.head.ref == 'codex/prov-387-388-9576919e-3084f136' &&
+      github.event.pull_request.head.sha == '96d5c39de34b9fc9dbeabae22cd0cfdcc28033d8' &&
       contains(github.event.pull_request.labels.*.name, 'klar-for-merge')
     name: 390 till 392 och 393 på PostgreSQL 16
     runs-on: ubuntu-latest
