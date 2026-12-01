@@ -118,8 +118,48 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: c2f4097ec55b0ad61b0d6d7bf4469a01aa89a14c
+          ref: 1afea9014db10181bd90e16af1ed41a1bb282780
           path: .zeus-ci/acceptansprov-3
           persist-credentials: false
       - name: Prova två samtidiga projekt genom det ordinarie svepet
         run: sh tests/db/korsprov_387_388/kor_383_390.sh .zeus-ci/x6-383 .zeus-ci/pl-390 .zeus-ci/acceptansprov-3
+
+  mottagarkvitto_393:
+    if: >-
+      github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'codex/prov-387-388-9576919e-3084f136' &&
+      contains(github.event.pull_request.labels.*.name, 'klar-for-merge')
+    name: 390 till 392 och 393 på PostgreSQL 16
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 3264da733183115a9fbdf0610e98e5c055ba5d60
+          path: .zeus-ci/x6-383
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 951b2dc3f995a45a88ad2c1c1a132886ea968351
+          path: .zeus-ci/pl-390
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 68a9ec904580ad2e89294f0ed90681f638301d2d
+          path: .zeus-ci/k4-393
+          persist-credentials: false
+      - name: Prova ordinarie 392-anspråk och 393:s accepterade mottagning
+        run: sh tests/db/korsprov_387_388/kor_383_390.sh .zeus-ci/x6-383 .zeus-ci/pl-390 .zeus-ci/k4-393 k4
