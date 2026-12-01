@@ -26,7 +26,12 @@ async function main(){
   assert.equal(b.run('ideaAutoKriterier("Nästa 3 tester: (1) Tre kundintervjuer.").length'),0);
   assert.equal(b.run('ideaAutoKriterier("KÖR: rimligt").length'),0);
   assert(b.run('ideaCriteria(ideaAutoKriterier(svar).join("\\n"),svar)'));
-  b.ctx.standardfras = 'Kostnaden överstiger  aldrig den godkända budgeten.';
+  b.ctx.sammaProv = ['Vattenstånd visas i centimeter.', 'VATTENSTÅND  visas i centimeter ;', 'Vattenstånd visas i centimeter'];
+  const unika = b.run('ideaAutoKriterier(sammaProv.map(rad => "Produktprov: " + rad).join("\\n"))');
+  assert.deepEqual(Array.from(unika), [b.ctx.sammaProv[0]]);
+  assert.equal(b.run('ideaCriteria(sammaProv.join("\\n"), svar)'), null);
+  assert.equal(b.run('ideaAutoKriterier("Produktprov: ............").length'), 0);
+  b.ctx.standardfras = 'Kostnaden överstiger  aldrig den godkända budgeten . ;';
   assert.equal(b.run('ideaAutoKriterier("Produktprov: " + standardfras).length'), 0);
   assert.equal(b.run('ideaCriteria([standardfras, ...ideaAutoKriterier(svar)].join("\\n"), svar)'), null);
   b.ctx.utfyllnad='Stoppa om mätstationen inte kan anges\nKostnaden överstiger aldrig den godkända budgeten\nInga siffror eller prestandapåståenden publiceras utan källa eller mätning';

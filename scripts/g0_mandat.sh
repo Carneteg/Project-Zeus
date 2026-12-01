@@ -70,14 +70,14 @@ schema > "$TMP/fore.schema"
 HISTORIK=$(historik)
 pg -1 -d "$DB" -f - < "$REPO/supabase/migrations/391_mandat_produkttester.sql"
 [[ "$(historik)" == "$HISTORIK" ]]
-[[ "$(pg -At -d "$DB" -c "select count(*) filter (where ok) || '/' || count(*) from public.zeus_selftest_mandat_produkttester_391()")" == 8/8 ]]
+[[ "$(pg -At -d "$DB" -c "select count(*) filter (where ok) || '/' || count(*) from public.zeus_selftest_mandat_produkttester_391()")" == 11/11 ]]
 
 AGARE=$(sed -n "s/.*agare constant text := '\(.*\)';/\1/p" "$DB_DIR/leveranskvitto_376_driftlik.sql")
 for fall in med_produkttester med_delprov utan_produkttester styrelsen_vantar styrelsen_stoppar; do
   BESLUT=KÖR
   case "$fall" in
     med_produkttester) PRODUKTTESTER=$'Produktprov: Vattenstånd i centimeter visas\nProduktprov: Mättid och ort visas\nProduktprov: Saknad data visas tydligt' ;;
-    med_delprov) PRODUKTTESTER='Produktprov: Vattenstånd i centimeter visas' ;;
+    med_delprov) PRODUKTTESTER=$'Produktprov: Vattenstånd i centimeter visas\nProduktprov: VATTENSTÅND I CENTIMETER VISAS.\nProduktprov: Vattenstånd  i centimeter visas ;' ;;
     utan_produkttester) PRODUKTTESTER='' ;;
     styrelsen_vantar) PRODUKTTESTER=''; BESLUT=VÄNTA ;;
     styrelsen_stoppar) PRODUKTTESTER=''; BESLUT=STOPPA ;;

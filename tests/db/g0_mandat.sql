@@ -191,12 +191,20 @@ begin
   if v_arende is not null then
     -- Skicka den gamla klientens tidigare accepterade förslag genom RPC:n.
     v_maskin := jsonb_build_array('Stoppa om mätstationen inte kan anges',
-      'Kostnaden överstiger aldrig den godkända budgeten',
+      'Kostnaden överstiger  aldrig den godkända budgeten .',
       case fall when 'med_delprov' then v_forslag ->> 0
            else 'Inga siffror eller prestandapåståenden publiceras utan källa eller mätning' end);
     begin
       perform zeus_ide_godkann_kriterier(ide, b_sha, 10,0,0,0,array['publicera'],v_maskin,null,null);
       raise exception 'den gamla klientens utfyllnad godtogs';
+    exception when raise_exception then
+      if sqlerrm not like 'zeus_spärr: ange minst tre produkttester%' then raise; end if;
+    end;
+    begin
+      perform zeus_ide_godkann_kriterier(ide, b_sha, 10,0,0,0,array['publicera'],
+        '["Vattenstånd i centimeter visas","VATTENSTÅND I CENTIMETER VISAS.","Vattenstånd  i centimeter visas ;"]'::jsonb,
+        null,null);
+      raise exception 'formvarianter av ett enda prov godtogs';
     exception when raise_exception then
       if sqlerrm not like 'zeus_spärr: ange minst tre produkttester%' then raise; end if;
     end;
