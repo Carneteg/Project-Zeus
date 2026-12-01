@@ -139,7 +139,7 @@ def main():
     except Exception:
         print("Källjämförelsen kunde inte hämta verifierbart underlag.", file=sys.stderr)
         return 1
-    print(report, end="")
+    sys.stdout.buffer.write(report.encode("utf-8"))
     return 0
 
 

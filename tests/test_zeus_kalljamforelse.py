@@ -1,6 +1,9 @@
 import base64
 import hashlib
+import io
+import json
 from html.parser import HTMLParser
+import os
 import unittest
 from unittest.mock import patch
 
@@ -79,6 +82,25 @@ class Kalljamforelse(unittest.TestCase):
         self.assertIn("-Gammalt råd.", page)
         self.assertIn("+Nytt synligt råd.", page)
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", page)
+
+    def test_command_writes_utf8_html_and_only_uses_github_get(self):
+        source = SourceFixture()
+
+        def request(host, path, headers, maximum, *, method):
+            self.assertEqual((host, method), ("api.github.com", "GET"))
+            self.assertEqual(headers["Authorization"], "Bearer fixture")
+            status, data = source.get(path)
+            return status, json.dumps(data).encode()
+
+        output = io.BytesIO()
+        with io.TextIOWrapper(output, encoding="ascii") as terminal:
+            with patch.dict(os.environ, {"GITHUB_TOKEN": "fixture"}), patch.object(compare, "bounded_request", request):
+                with patch.object(compare, "APPROVED_BLOBS", source.blobs), patch.object(compare.sys, "stdout", terminal):
+                    self.assertEqual(compare.main(), 0)
+            report = output.getvalue().decode("utf-8")
+        self.assertIn("Källversioner", report)
+        self.assertNotIn("Bearer fixture", report)
+        self.assertCountEqual(source.calls, source.responses)
 
     def test_refuses_wrong_or_private_repo_before_reading_any_objects(self):
         for changed in ({"id": 123}, {"private": True}, {"full_name": "other/xstate"}):

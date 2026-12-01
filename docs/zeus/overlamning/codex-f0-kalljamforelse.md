@@ -14,4 +14,4 @@ Använd en befintlig GitHub-läsnyckel i miljövariabeln `GITHUB_TOKEN`. Öppna 
 
 Codex hämtade båda exakta Git-objekten och jämförde tids- och blobuppgifter med GitHub. Under användarprovet fick befintliga PinnedReader ett lokalt läsgränssnitt byggt av de verkliga Git-träden och filblobbarna. Chromium visade den byggda rapporten vid 360 och 1280 px, inklusive rätt datum, två commitbundna länkar och de faktiska ändringarna. Codex-miljön blockerade direkt HTTPS till GitHubs API. Det egna API-anropet kördes därför mot provsvar, med faktisk källinhämtning separat.
 
-`python -m unittest -v tests.test_zeus_kalljamforelse` omfattar fem prov inklusive fel repo, ändrad fil, nekad åtkomst och innehåll som försöker skapa HTML. Inga nya inköp eller modellprov ingick. Detta är ett direktbyggt Codex-prov för #1241.
+`python -m unittest -v tests.test_zeus_kalljamforelse` omfattar sex prov inklusive fel repo, ändrad fil, nekad åtkomst och innehåll som försöker skapa HTML. Inga nya inköp eller modellprov ingick. Detta är ett direktbyggt Codex-prov för #1241.
