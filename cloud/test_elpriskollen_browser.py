@@ -1,8 +1,9 @@
 """Headless Chromium accepts the fixture, detects independent mutations and performs no writes."""
-from datetime import datetime
+from datetime import date, datetime, time, timedelta, timezone
 import json
 import shutil
 import unittest
+from unittest.mock import Mock
 
 from cloud import elpriskollen_browser as probe
 
@@ -74,11 +75,19 @@ def assets(html, live_ok=True):
     return get
 
 
+def fixture_probe(html_or_get):
+    # All responses are locally authored fixtures. The deployment CLI always requests Chromium's sandbox.
+    get = assets(html_or_get) if isinstance(html_or_get, str) else html_or_get
+    return probe.probe_browser("https://example-frozen.vercel.app",get=get,
+        launch=lambda pw: pw.chromium.launch(executable_path=shutil.which("chromium"),env={"LANG":"sv_SE.UTF-8"},
+                                             args=["--host-resolver-rules=MAP * ~NOTFOUND"]))
+
+
 @unittest.skipUnless(sync_playwright and shutil.which("chromium"), "Chromium and Playwright required")
 class BrowserTest(unittest.TestCase):
     def run_page(self, html, live_ok=True):
         return {key: value["status"] for key,value in
-                probe.probe_browser("https://example-frozen.vercel.app",get=assets(html, live_ok)).items()}
+                fixture_probe(assets(html,live_ok)).items()}
 
     def test_all_client_observations_in_real_chromium(self):
         self.assertEqual(self.run_page(HTML), dict.fromkeys(probe.KEYS, "pass"))
@@ -101,10 +110,81 @@ class BrowserTest(unittest.TestCase):
             if host in probe.PRICE_HOSTS:
                 policy.pop("access-control-allow-origin")
             return status, body, policy, True
-        result = probe.probe_browser("https://example-frozen.vercel.app",get=restrictive_get)
+        result = fixture_probe(restrictive_get)
         self.assertEqual(result["dagens_priser"]["status"], "fail")
         self.assertEqual(result["beacon_och_kalla"]["status"], "fail")
         self.assertEqual(result["priser_och_markeringar"]["status"], "pass")
+
+    def test_invisible_status_and_footer_do_not_count(self):
+        html = HTML.replace("</style>", "footer,[role=alert],[role=status]{opacity:0}</style>")
+        result = self.run_page(html)
+        self.assertEqual(result["felhantering"], "fail")
+        self.assertEqual(result["beacon_och_kalla"], "fail")
+        self.assertEqual(result["dagens_priser"], "pass")
+
+    def test_opaque_cover_cannot_provide_readable_content(self):
+        for pointer in ("auto","none"):
+            style = 'body:after{content:"";position:fixed;inset:0;z-index:999;background:white;pointer-events:'+pointer+'}'
+            html = HTML.replace("</style>", style+'</style>')
+            with self.subTest(pointer=pointer):
+                self.assertEqual(self.run_page(html), dict.fromkeys(probe.KEYS, "fail"))
+
+
+    def test_duplicate_payload_and_extra_beacon_each_fail_privacy(self):
+        duplicate = HTML.replace("JSON.stringify({projekt:",
+            "'{\"url\":\"' + location.href + '\",' + JSON.stringify({projekt:").replace(
+            "url:location.origin+'/'})]", "url:location.origin+'/'}).slice(1)]")
+        extra = HTML.replace("async function show()",
+            "navigator.sendBeacon('https://unrelated.invalid/collect',location.href);async function show()")
+        for html in (duplicate, extra):
+            with self.subTest(extra=html == extra):
+                self.assertEqual(self.run_page(html)["beacon_och_kalla"], "fail")
+
+    def test_wrong_live_tomorrow_fails_even_when_fixtures_are_right(self):
+        html = HTML.replace("avg[h].toFixed(1)", "(offset===1 && records[0].live ? 777 : avg[h]).toFixed(1)")
+        def marked_live(host, path, headers, maximum):
+            status, data, policy, cookie = assets(html)(host, path, headers, maximum)
+            if host in probe.PRICE_HOSTS:
+                records = json.loads(data)
+                records[0]["live"] = True
+                data = json.dumps(records)
+            return status, data, policy, cookie
+        result = fixture_probe(marked_live)
+        self.assertEqual(result["dagens_priser"]["status"], "fail")
+        self.assertEqual(result["priser_och_markeringar"]["status"], "pass")
+
+    def test_tomorrow_cors_denied_is_distinct_from_confirmed_404(self):
+        def tomorrow(mode):
+            def get(host, path, headers, maximum):
+                status, body, policy, cookie = assets(HTML)(host,path,headers,maximum)
+                if host in probe.PRICE_HOSTS:
+                    y,m,d,_ = probe.PRICE_PATH.fullmatch(path).groups()
+                    if date(int(y),int(m),int(d)) > datetime.now(probe.STOCKHOLM).date():
+                        if mode == "cors":
+                            policy.pop("access-control-allow-origin")
+                        else:
+                            status,body = 404, b""
+                return status, body, policy, cookie
+            return fixture_probe(get)
+        self.assertEqual(tomorrow("cors")["dagens_priser"]["status"], "fail")
+        allowed = tomorrow("404")
+        self.assertEqual(allowed["dagens_priser"]["status"], "pass")
+        self.assertEqual(allowed["felhantering"]["status"], "pass")
+
+    def test_coverage_inspection_restores_pointer_events_without_clicking(self):
+        from cloud.elpriskollen_dom import visible_text
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+            page = browser.new_page()
+            page.set_content("""<style>body:after{content:'';position:fixed;inset:0;pointer-events:none;
+                          background:white;z-index:999}</style><button>Pris</button>""")
+            page.evaluate("window.clicks=0;document.onclick=()=>window.clicks++")
+            before = page.evaluate("document.adoptedStyleSheets.length")
+            self.assertEqual(visible_text(page, "button"), "")
+            self.assertEqual(page.evaluate("getComputedStyle(document.body,'::after').pointerEvents"),"none")
+            self.assertEqual(page.evaluate("document.adoptedStyleSheets.length"), before)
+            self.assertEqual(page.evaluate("window.clicks"), 0)
+            browser.close()
 
     def test_api_unavailable_preserves_other_facts(self):
         expected = dict.fromkeys(probe.KEYS, "pass")
@@ -113,12 +193,34 @@ class BrowserTest(unittest.TestCase):
 
 
 class InputsTest(unittest.TestCase):
+    def test_release_browser_requires_process_sandbox(self):
+        pw = Mock()
+        probe.launch_browser(pw)
+        self.assertIs(pw.chromium.launch.call_args.kwargs["chromium_sandbox"], True)
+        self.assertEqual(pw.chromium.launch.call_args.kwargs["env"], {"LANG":"sv_SE.UTF-8"})
+
     def test_alias_or_nonstandard_host_or_selector_not_accepted(self):
         for url in ("https://zeus-elpriskollen.vercel.app", "https://example.com", "file:///etc/hosts"):
             with self.assertRaises(ValueError):
                 probe.origin(url)
         with self.assertRaises(ValueError):
             probe.read_profile({"expected": "pass"})
+
+    def test_real_provider_days_have_23_or_25_distinct_hours(self):
+        for day, hours in ((date(2026,3,29),23),(date(2026,10,25),25)):
+            midnight = datetime.combine(day,time(),tzinfo=probe.STOCKHOLM).astimezone(timezone.utc)
+            records = []
+            for n in range(hours*4):
+                begin = midnight + n*timedelta(minutes=15)
+                records.append({"time_start":begin.isoformat(),
+                                "time_end":(begin+timedelta(minutes=15)).isoformat(),
+                                "SEK_per_kWh": 1})
+            actual = probe.means(records,day)
+            self.assertEqual(len(actual),hours)
+            self.assertEqual((2,1) in actual, hours==25)
+            records[-1] = records[0]
+            with self.assertRaises(ValueError):
+                probe.means(records,day)
 
     def test_fixture_varies_ranking_and_quarters(self):
         day = probe.CLOCK.date()

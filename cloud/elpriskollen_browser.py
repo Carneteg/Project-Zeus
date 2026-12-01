@@ -1,12 +1,14 @@
 """Read-only Chromium observations for Elpriskollen's five frozen owner requirements."""
 from collections import defaultdict
-from datetime import datetime, time, timedelta
+from datetime import datetime, time, timedelta, timezone
 import json
+import math
 import re
 import shutil
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 from zoneinfo import ZoneInfo
 
+from cloud.elpriskollen_dom import footer_credit, mobile, visible_rows, visible_text, visible_unit
 from cloud.preview_http import bounded_browser_get
 
 STOCKHOLM = ZoneInfo("Europe/Stockholm")
@@ -26,6 +28,15 @@ PRICE_PATH = re.compile(r"/api/v1/prices/(\d{4})/(\d\d)-(\d\d)_(SE[1-4])\.json")
 PRICE_UNIT = re.compile(r"öre\s*/\s*kWh", re.I)
 ERROR_TEXT = re.compile(r"kunde inte|kan inte|gick inte|går inte|försök|inte hämta|problem|otillgänglig|misslyckades", re.I)
 MISSING_TEXT = re.compile(r"(morgon|priser).{0,180}(efter|från).{0,28}\b13\b", re.I | re.S)
+
+
+def unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate beacon field")
+        result[key] = value
+    return result
 
 
 def outcome(status, detail):
@@ -54,15 +65,25 @@ def fixture(day, area):
 
 
 def means(records, day):
+    midnight = datetime.combine(day, time(), tzinfo=STOCKHOLM).astimezone(timezone.utc)
+    tomorrow = datetime.combine(day + timedelta(days=1), time(), tzinfo=STOCKHOLM).astimezone(timezone.utc)
+    hours = (tomorrow - midnight) // timedelta(hours=1)
+    if len(records) not in (hours, 4 * hours):
+        raise ValueError("incomplete daily prices")
+    interval = timedelta(hours=1) if len(records) == hours else timedelta(minutes=15)
+    pending = {midnight + idx * interval for idx in range(len(records))}
     by_hour = defaultdict(list)
     for record in records:
-        when = datetime.fromisoformat(record["time_start"]).astimezone(STOCKHOLM)
-        if when.date() != day or not isinstance(record["SEK_per_kWh"], (float, int)):
-            raise ValueError("unexpected price data")
-        by_hour[when.hour].append(record["SEK_per_kWh"] * 100)
-    # The UI's hour labels are insufficient to disambiguate fall DST. Fail closed on those days.
-    if len(records) not in (24, 96) or set(by_hour) != set(range(24)) or len({len(v) for v in by_hour.values()}) != 1:
-        raise ValueError("incomplete or ambiguous hourly prices")
+        when = datetime.fromisoformat(record["time_start"])
+        end = datetime.fromisoformat(record["time_end"])
+        value = record["SEK_per_kWh"]
+        if (when.tzinfo is None or end.tzinfo is None or when not in pending or end - when != interval
+                or type(value) not in (float, int) or not math.isfinite(value)):
+            raise ValueError("invalid or duplicate price interval")
+        pending.remove(when)
+        local = when.astimezone(STOCKHOLM)
+        key = (local.hour, 1) if local.fold else local.hour
+        by_hour[key].append(value * 100)
     return {hour: sum(values) / len(values) for hour, values in by_hour.items()}
 
 
@@ -88,6 +109,8 @@ class Network:
         self.base, self.mode, self.today, self.get = base, mode, today, get
         self.prices = {}
         self.attempted = set()
+        self.missing = set()
+        self.cors_denied = set()
         self.beacons = []
         self.external_assets = set()
         self.unavailable = False
@@ -95,6 +118,7 @@ class Network:
         self.page_visits = 0
         self.requests = 0
         self.server_cookie = False
+        self.private_request = False
 
     def route(self, route):
         request = route.request
@@ -107,11 +131,14 @@ class Network:
         try:
             if request.url == ENDPOINT and request.method == "POST":
                 try:
-                    body = json.loads(request.post_data or "")
+                    raw = request.post_data or ""
+                    if len(raw.encode("utf-8")) > 4096:
+                        raise ValueError("oversized beacon")
+                    body = json.loads(raw, object_pairs_hook=unique_fields)
                     expected_url = body.get("url")
-                    clean = (isinstance(expected_url, str) and expected_url.rstrip("/") == self.base
+                    clean = (isinstance(expected_url, str) and expected_url.rstrip("/") in (self.base, "https://zeus-elpriskollen.vercel.app")
                              and body.get("projekt") == "elpriskollen" and body.get("typ") == "sidvisning"
-                             and body.get("referrer", "") == "" and body.get("utm", {}) == {}
+                             and body.get("referrer") in (None, "") and body.get("utm", {}) == {}
                              and body.get("klick_id") is None
                              and set(body) <= {"projekt", "typ", "url", "referrer", "utm", "klick_id"}
                              and not request.headers.get("cookie") and request.resource_type == "ping")
@@ -119,7 +146,11 @@ class Network:
                     clean = False
                 self.beacons.append(clean)
                 return route.fulfill(status=204, headers={"access-control-allow-origin": "*"})
-            if request.method != "GET":
+            if request.method != "GET" or request.resource_type == "ping":
+                self.private_request = True
+                return route.abort()
+            if "zeus-probe@example.invalid" in unquote(request.url) and request.resource_type != "document":
+                self.private_request = True
                 return route.abort()
             if url.scheme == "https" and url.netloc == urlsplit(self.base).netloc:
                 if request.resource_type == "document":
@@ -150,13 +181,16 @@ class Network:
                 if self.mode == "live":
                     status, payload, headers, cookie = self.get(url.hostname, url.path, {"Origin": self.base}, 128_000)
                     self.server_cookie |= cookie
-                    if status == 200 and headers.get("access-control-allow-origin") not in ("*", self.base):
+                    if status in (200, 404) and headers.get("access-control-allow-origin") not in ("*", self.base):
                         # Playwright's synthetic fulfillment can bypass native CORS. Enforce the
                         # original provider's permission before exposing its body to product code.
+                        self.cors_denied.add((date, area))
                         return route.abort("accessdenied")
                     if status == 200:
                         self.prices[date, area] = means(json.loads(payload), date)
-                    elif date == self.today or status != 404:
+                    elif status == 404 and date != self.today:
+                        self.missing.add((date, area))
+                    else:
                         self.unavailable = True
                 elif self.mode == "network":
                     return route.abort("connectionfailed")
@@ -177,34 +211,19 @@ class Network:
             return route.abort()
 
 
-def visible_text(page, css):
-    return " ".join(page.locator(css).evaluate_all("(els) => els.filter(e=>e.getClientRects().length).map(e=>e.innerText)"))
-
-
-# Read the selected visible rows. A marker must produce a visible child or a computed appearance
-# different from at least one ordinary row. A CSS class with no rendered effect is insufficient.
-DOM = """(rows,p) => {
-  const visible = e => !!e && e.checkVisibility({opacityProperty:true,visibilityProperty:true});
-  const style = e => {const s=getComputedStyle(e); return [s.color,s.backgroundColor,s.fontWeight,s.fontStyle,
-    s.textDecorationLine,s.outlineStyle,s.borderLeftColor,s.borderLeftWidth,s.boxShadow].join('|');};
-  const cell = (r,s) => {const e=r.querySelector(s); return visible(e) ? e.innerText.trim() : '';};
-  return rows.filter(visible).map(r => {
-    const marked = s => {if(r.matches(s)) return [true, false]; const child=r.querySelector(s);
-      return [visible(child),!!visible(child) && !!child.innerText.trim()];};
-    return {hour:cell(r,p.hour), price:cell(r,p.price), style:[r,...r.children].map(style).join('/'),
-            cheapest:marked(p.cheapest),window:marked(p.window),current:marked(p.current)};
-  }); }"""
-
-
 def table(page, parent, p):
-    rows = page.locator(parent).locator(p["row"]).evaluate_all(DOM, p)
+    rows = visible_rows(page, parent, p)
     result = {}
     for row in rows:
         h = re.match(r"^(?:kl\.?\s*)?([01]?\d|2[0-3])(?=[:.\s–—-]|$)", row["hour"], re.I)
         price = re.fullmatch(r"\s*([−+-]?\d+(?:[,.]\d+)?)\s*(?:öre(?:\s*/\s*kWh)?)?\s*", row["price"], re.I)
-        if not h or not price or int(h[1]) in result:
+        if not h or not price:
             return {}
-        result[int(h[1])] = (float(price[1].replace(",", ".").replace("−", "-")), row)
+        hour = int(h[1])
+        key = (hour, 1) if hour in result else hour
+        if key in result:
+            return {}
+        result[key] = (float(price[1].replace(",", ".").replace("−", "-")), row)
     return result
 
 
@@ -225,26 +244,21 @@ def settle(page):
     page.wait_for_load_state("networkidle", timeout=5500)
 
 
-def mobile(page, p):
-    return page.evaluate("""p => {
-      const controls=[...document.querySelectorAll(p.zone)];
-      const cells=[...document.querySelectorAll(p.today+' '+p.row+' '+p.price)];
-      return controls.length===1 && cells.length===24 && innerWidth===360 && document.documentElement.scrollWidth<=360
-        && [...controls,...cells].every(e=>{ const r=e.getBoundingClientRect(); return r.width>0 && r.left>=0
-          && r.right<=360 && e.checkVisibility({opacityProperty:true, visibilityProperty:true}); });
-    }""", p)
+def launch_browser(pw):
+    return pw.chromium.launch(executable_path=shutil.which("chromium"), chromium_sandbox=True,
+                              env={"LANG":"sv_SE.UTF-8"}, args=["--disable-background-networking",
+                              "--host-resolver-rules=MAP * ~NOTFOUND",
+                              "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"])
 
 
-def probe_browser(deployment_url, profile=None, *, get=bounded_browser_get):
+def probe_browser(deployment_url, profile=None, *, get=bounded_browser_get, launch=launch_browser):
     """Use a public immutable deployment and block all writes, including the observed visit beacon."""
     output = unknown("Webbläsarprovet kunde inte genomföras.")
     try:
         from playwright.sync_api import sync_playwright, TimeoutError as BrowserTimeout
         p, base = read_profile(profile), origin(deployment_url)
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(executable_path=shutil.which("chromium"), env={"LANG": "sv_SE.UTF-8"},
-                args=["--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND",
-                      "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"])
+            browser = launch(pw)
             client = []
             prices, marking, errors, mobile_out = [], [], [], []
             resources = set()
@@ -292,7 +306,7 @@ def probe_browser(deployment_url, profile=None, *, get=bounded_browser_get):
                                 prices.append((day, area) in net.attempted and same_prices(rows, expected))
                                 if not prices[-1]:
                                     price_failures.append(f"{day}/{area}")
-                                prices.append(bool(PRICE_UNIT.search(visible_text(page, parent) + " " + visible_text(page, "body"))))
+                                prices.append(visible_unit(page, PRICE_UNIT.pattern))
                                 cheapest = set(sorted(expected, key=expected.get)[:3])
                                 start = min(range(22), key=lambda h: sum(expected[i] for i in range(h,h+3)))
                                 marking.append(same_prices(rows, expected) and highlighted(rows,"cheapest",cheapest) and
@@ -309,11 +323,14 @@ def probe_browser(deployment_url, profile=None, *, get=bounded_browser_get):
                                       and same_prices(table(page, p["today"], p), means(fixture(today, "SE4"), today)))
                         mobile_out.append(mobile(page, p))
                     elif mode == "live":
-                        observed = net.prices.get((today, "SE3"))
-                        if observed:
-                            prices.append(same_prices(table(page, p["today"], p), observed))
-                        elif not net.unavailable:
-                            prices.append(False)
+                        for day, parent in ((today, p["today"]), (today + timedelta(days=1), p["tomorrow"])):
+                            observed = net.prices.get((day, "SE3"))
+                            if observed:
+                                prices.append(same_prices(table(page, parent, p), observed))
+                            elif (day, "SE3") in net.missing:
+                                errors.append(bool(MISSING_TEXT.search(visible_text(page, p["missing"]))))
+                            elif (day, "SE3") in net.cors_denied or (day, "SE3") not in net.attempted or not net.unavailable:
+                                prices.append(False)
                         if net.unavailable:
                             output["dagens_priser"] = outcome("unknown", "Livepriserna kunde inte läsas och jämföras.")
                     elif mode == "missing":
@@ -325,12 +342,9 @@ def probe_browser(deployment_url, profile=None, *, get=bounded_browser_get):
                     if mode in ("missing","http","invalid","network") and not errors[-1]:
                         error_failures.append(mode)
                     if mode == "fixture":
-                        footer = page.locator(p["footer"]).locator("a[href]")
-                        linked = footer.evaluate_all("""as=>as.some(a=>a.getClientRects().length && /elprisetjustnu/i.test(a.innerText) &&
-                          ['elprisetjustnu.se','www.elprisetjustnu.se'].includes(new URL(a.href).hostname))""")
-                        client.append(linked)
+                        client.append(footer_credit(page, p["footer"]))
                     client.append(net.page_visits > 0 and len(net.beacons) == net.page_visits and all(net.beacons)
-                                  and not net.server_cookie and not context.cookies() and not page.evaluate("document.cookie"))
+                                  and not net.server_cookie and not net.private_request and not context.cookies() and not page.evaluate("document.cookie"))
                     errors.append(not bad and not page.evaluate("!!window.__zeusRejection"))
                     resources.update(net.external_assets)
                 except Exception:

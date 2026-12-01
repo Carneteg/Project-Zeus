@@ -4,7 +4,7 @@ Zeus verifieringsspecialist kan pröva den release som ligger bakom den registre
 
 | Krav | Observerbart utfall |
 | --- | --- |
-| K1 | Ren källrevision med statisk projektmall. En ny Chromiumprofil visar SE3. Användaren kan välja SE1–SE4 och behålla sitt val efter omladdning. Båda dygnens 24 timpriser matchar facit i öre/kWh. Dagens verkliga API-svar på webbläsarens förfrågan jämförs separat med sidan. |
+| K1 | Ren källrevision med statisk projektmall. En ny Chromiumprofil visar SE3. Användaren kan välja SE1–SE4 och behålla sitt val efter omladdning. Båda dygnens 24 timpriser matchar facit i öre/kWh. Båda publicerade dygnens verkliga API-svar på webbläsarens förfrågningar jämförs separat med sidan. En bekräftad 404 för morgondagen kräver synligt besked. |
 | K2 | Olika kvartsvärden ger rätt timmedel. Exakt de tre billigaste timmarna, ett separat sammanhängande tretimmarsfönster och rätt aktuell timme har synliga markeringar. En andra dag har egna priser och saknar markering för aktuell timme. |
 | K3 | En 404 för morgondagen visar när priserna kommer och dagens priser finns kvar. Vid 503, anslutningsfel och oläsbar JSON får användaren ett begripligt fel. Ohanterade promise-fel eller andra sidfel fäller provet. |
 | K4 | Varje provad sidvisning ger ett riktigt browseranrop med `sendBeacon` till projektets besöksfunktion. Fångsten kontrollerar personuppgiftsmarkören i adressen, payloadens tillåtna fält, klientcookies, `Set-Cookie` och synlig källänk i sidfoten. Webbläsarprovet fångar utgående POST lokalt. En lagrad sidvisning kräver separat läskvitto. |
@@ -12,7 +12,7 @@ Zeus verifieringsspecialist kan pröva den release som ligger bakom den registre
 
 ## Körning
 
-Hämta en ren checkout av `zeus-projekt/elpriskollen` på den fullständiga produktrevisionen. Kör från Zeus-repots rot. Verktyget förutsätter Chromium, Python med Playwright, Docker och samma Node-image som Zeus projektbyggare. Miljön för den betrodda Vercelläsaren behöver läsåtkomst till projektets registrerade team. [Releaseobservatören](codex-projekt-releaseobserver.md)
+Hämta en ren checkout av `zeus-projekt/elpriskollen` på den fullständiga produktrevisionen. Kör från Zeus-repots rot. Verktyget förutsätter Chromium med aktiv processandlåda, Python med Playwright, Docker och samma Node-image som Zeus projektbyggare. Miljön för den betrodda Vercelläsaren behöver läsåtkomst till projektets registrerade team. [Releaseobservatören](codex-projekt-releaseobserver.md)
 
 ```bash
 scope=(--team-id "$TEAM_ID" --project-id prj_CXVTv4RCVyMjOCkLPvnYz3BI41M7
@@ -27,10 +27,21 @@ python3 scripts/elpriskollen_helhetsprov.py report \
 
 Behåll filerna i den betrodda körningens eget arbetsutrymme. Vercels första svar ska vara `observed`, det andra `same_release`. Rapporten kontrollerar team, repo, commit, alias, release-ID, utrullning och tidsordning. Aliasbyte, saknad avläsning eller avvikande revision ger `inconclusive`. Ett observerat kravfel ger `fail`. En obekräftad del blir `unknown`. Formell 143-attest hör till den befintliga leveransgrinden.
 
-Webbläsaren använder en granskad DOM-profil för releasen. Standardprofilen i `cloud/elpriskollen_browser.py` beskriver ett områdesval av typen `select`, separata dygnsbehållare, prisrader och markeringar. Lägg vid behov till `--profile profil.json` till `probe`. Filen har formen `{"schema_version":1,"git_sha":"<full produkt-SHA>","selectors":{"today":"#dagens-priser","tomorrow":"#morgondagens-priser"}}`. Varje fältnamn motsvarar en post i `PROFILE`. Prisfacit, klockslag och förväntade statusar kommer från provet. En rendering i exempelvis en canvas eller en annan typ av områdesval kräver en egen adapter. Dagar med 23 eller 25 timmar hanteras som oklara i den verkliga prisjämförelsen.
+Webbläsaren använder en granskad DOM-profil för releasen. Standardprofilen i `cloud/elpriskollen_browser.py` beskriver ett områdesval av typen `select`, separata dygnsbehållare, prisrader och markeringar. Lägg vid behov till `--profile profil.json` till `probe`. Filen har formen `{"schema_version":1,"git_sha":"<full produkt-SHA>","selectors":{"today":"#dagens-priser","tomorrow":"#morgondagens-priser"}}`. Varje fältnamn motsvarar en post i `PROFILE`. Prisfacit, klockslag och förväntade statusar kommer från provet. En rendering i exempelvis en canvas eller en annan typ av områdesval kräver en egen adapter. Den verkliga prisjämförelsen följer Stockholms tid även dagar med 23 eller 25 timmar och skiljer de två timmarna vid höstens tidsomställning.
 
 ## Kontrollerat i detta arbete
 
-Det positiva och de avsiktligt felaktiga fallen kördes i riktig Chromium med lokala nätverkssvar. Fel timmedel, osynligt prisfönster, uteblivet vänligt felbesked, personuppgift i besöksanropet, cookie, saknad CORS och horisontell överbredd ger utslag. Källprovet kördes dessutom med riktig isolerad Node/npm och tre separata mutationer. Kör de automatiska proven med `python3 -m unittest cloud.test_elpriskollen_browser cloud.test_elpriskollen_source cloud.test_elpriskollen_helhetsprov`.
+Det positiva och de avsiktligt felaktiga fallen kördes i riktig Chromium med lokala nätverkssvar. Negativa fall omfattar fel timmedel, fel publicerat morgondagspris, osynligt prisfönster, dolt felbesked eller sidfot samt en ogenomskinlig överlagring även när den släpper igenom musklick. Personuppgift i adressen, dubbla payloadfält, ett extra besöksanrop, cookie, saknad CORS och horisontell överbredd ger också utslag. Källprovet kördes dessutom med riktig isolerad Node/npm och tre separata mutationer. Kör de automatiska proven med `python3 -m unittest cloud.test_elpriskollen_browser cloud.test_elpriskollen_source cloud.test_elpriskollen_helhetsprov`.
 
-GitHub-anslutningen kunde inte läsa produktrepot och Vercel-anslutningen kunde inte identifiera det registrerade produktionsprojektet. Den körda testfixturen gav därför inget besked om Elpriskollens faktiska produktion eller DOM-profil. Kvar för Zeus är att läsa en behörig release, kontrollera profil mot dess källrevision och köra proven.
+GitHub-anslutningen kunde inte läsa produktrepot och Vercel-anslutningen kunde inte identifiera det registrerade produktionsprojektet. Den lokala Chromium-miljön saknade dessutom fungerande processandlåda för extern kod. Enbart lokalt författad HTML-fixtur kördes med teststartaren. Elpriskollens faktiska produktion och DOM-profil återstår att verifiera. Kvar för Zeus är att läsa en behörig release, kontrollera profil mot dess källrevision och köra proven.
+
+## Mottagandet av en sidvisning
+
+I en kastbar PostgreSQL 16 kontrollerar ett separat prov 091:s riktiga SQL-funktion samt läsningen som projektets ägare. Kör i samma lokala PG-miljö som Zeus DB-självprov. Följande kommandon återskapar den angivna testdatabasen och rullar tillbaka provraderna.
+
+```bash
+SELFTEST_DEL=bas ZEUS_TEST_DB=zeus_selftest_elpris_091 sh tests/db/selftest.sh
+psql -X -v ON_ERROR_STOP=1 -d zeus_selftest_elpris_091 -f tests/db/elpriskollen_besok_091.sql
+```
+
+Den registrerade projektadressen och en ny provmarkör gav en avläsbar sidvisningsrad. En främmande Vercel-adress avvisades. Två identiska anrop gav två skilda rad-ID:n. I skarp verifiering behöver mottagarens läsare därför binda en enda ny rad till exakt projekt, typ `sidvisning`, sökväg `/`, färsk UTM-markör och tidsfönster mellan releaseobservationerna. 091 lagrar sökväg och markör. Vercels observationer och anropet från den registrerade produktionsadressen behövs för att knyta raden till rätt release. Det isolerade mottagarprovet ger ingen produktionsrad.

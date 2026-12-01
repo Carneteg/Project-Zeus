@@ -219,7 +219,8 @@ def _criterion_list(results):
         detail = ' '.join(part['detail'] for part in parts)
         if criterion_id == 'K4' and status == 'pass':
             status = 'unknown'
-            detail += ' Ett betrott läskvitto för den registrerade sidvisningen saknas.'
+            detail += (' Provet fångade beacon men stoppade POST före mottagaren.'
+                       ' Ett betrott läskvitto för en sidvisning i samma verifieringssession saknas.')
         criteria.append({'id': criterion_id, 'text': text, 'status': status, 'detail': detail})
     return criteria
 
