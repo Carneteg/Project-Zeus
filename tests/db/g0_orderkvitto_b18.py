@@ -64,8 +64,8 @@ def _assets(github, sha, base):
     return files
 
 
-def publication_for(database, github, state, *, receive):
-    assert type(receive) is bool
+def publication_for(database, github, state, *, receive, ordinary_visit=True):
+    assert isinstance(receive, bool) and isinstance(ordinary_visit, bool)
 
     def publication(order, db, gh, sha, *, sleep):
         assert state['product'] and state['path'] == 'index.html' and order['repo'] == github.repo
@@ -130,6 +130,10 @@ where m.scope_key=:'id' and m.projekt_id=:'id'::uuid;''', id=project_id)
                 if page_url.netloc == DEPLOYMENT_HOST:
                     assert not page_url.query and payload['utm'] == {}
                     captured.append(('fast', 'spärrad före SQL'))
+                elif payload['url'] == alias_url + '/':
+                    assert ordinary_visit and payload['utm'] == {}
+                    assert receive_beacon(database, request.post_data, request.headers['user-agent']) is True
+                    captured.append(('omärkt alias', '091 sparad'))
                 else:
                     assert page_url.netloc == alias and payload['url'] == opened[-1]
                     assert payload['utm'] == {key.removeprefix('utm_'): value[0]
@@ -137,10 +141,10 @@ where m.scope_key=:'id' and m.projekt_id=:'id'::uuid;''', id=project_id)
                     assert payload['utm']['source'] == projektpr.LEVERANS_MARKOR
                     assert projektpr.KVITTO_NYCKEL.fullmatch(payload['utm']['content'])
                     assert receive_beacon(database, request.post_data, 'fixture-headless-browser') is False
-                    assert database.json(visit_count, id=project_id) == before
+                    assert database.json(visit_count, id=project_id) == before + int(ordinary_visit)
                     if receive:
                         assert receive_beacon(database, request.post_data, request.headers['user-agent']) is True
-                    captured.append(('alias', '091 sparad' if receive else 'spärrad före SQL'))
+                    captured.append(('markerat alias', '091 sparad' if receive else 'spärrad före SQL'))
                 request_route.fulfill(status=204, headers={'access-control-allow-origin': '*'})
                 return
             rejected.append((request.method, url.netloc, url.path))
@@ -162,6 +166,14 @@ where m.scope_key=:'id' and m.projekt_id=:'id'::uuid;''', id=project_id)
                         assert deployment_url == 'https://' + DEPLOYMENT_HOST and url == deployment_url + '/'
                     else:
                         assert url.startswith(alias_url + '/?') and not funktionskrav
+                        if ordinary_visit:
+                            # Samma projekt och öppna provfönster, men URL utan orderns markör.
+                            other = context.new_page()
+                            try:
+                                response = other.goto(alias_url + '/', wait_until='networkidle')
+                                assert response.ok and other.url == alias_url + '/'
+                            finally:
+                                other.close()
                     page = context.new_page()
                     try:
                         response = page.goto(url, wait_until='networkidle')
@@ -183,7 +195,11 @@ where m.scope_key=:'id' and m.projekt_id=:'id'::uuid;''', id=project_id)
         assert hit == ['/v4/aliases/' + alias, '/v1/projects/' + project + '/rolling-release',
                        '/v13/deployments/' + DEPLOYMENT_ID, '/v1/projects/' + project + '/rolling-release',
                        '/v4/aliases/' + alias] * 2, hit
-        assert captured == [('fast', 'spärrad före SQL'), ('alias', '091 sparad' if receive else 'spärrad före SQL')], captured
+        expected = [('fast', 'spärrad före SQL')]
+        if ordinary_visit:
+            expected.append(('omärkt alias', '091 sparad'))
+        expected.append(('markerat alias', '091 sparad' if receive else 'spärrad före SQL'))
+        assert captured == expected, captured
         row = database.json(read_receipt, id=order['order_id'])
         proof = row['webblasarprov']['funktion']
         assert row['project_id'] == project_id and row['last_commit'] == state['base']
@@ -193,8 +209,15 @@ where m.scope_key=:'id' and m.projekt_id=:'id'::uuid;''', id=project_id)
         assert proof['release']['alias_revision_source'] == 'updatedAt' and proof['release']['alias_updated_at'] == ALIAS_UPDATED_AT
         assert set(proof['utslag'].values()) == {True} and 'priser' not in row['webblasarprov']
         after = database.json(visit_count, id=project_id)
+        assert after == before + int(ordinary_visit) + int(receive)
+        unrelated = database.json("""
+select coalesce(jsonb_agg(id),'[]') from zeus_projekt_besok
+where project_id=:'id'::uuid and typ='sidvisning' and sokvag='/' and utm='{}'::jsonb
+  and created_at between :'start'::timestamptz and clock_timestamp();
+""", id=project_id, start=row['prov_start_at'])
+        assert len(unrelated) == int(ordinary_visit) and row['besok_id'] not in unrelated, unrelated
         if receive:
-            assert result['klar'] and row['status'] == 'klar' and row['saknas'] == [] and after == before + 1
+            assert result['klar'] and row['status'] == 'klar' and row['saknas'] == []
             visit = database.json('''select to_jsonb(id) from zeus_projekt_besok
 where id=:'visit'::bigint and project_id=:'project'::uuid and typ='sidvisning'
   and utm=jsonb_build_object('source', :'source', 'content', :'marker')
@@ -203,7 +226,7 @@ where id=:'visit'::bigint and project_id=:'project'::uuid and typ='sidvisning'
             assert visit == row['besok_id'] and isinstance(visit, int)
         else:
             assert not result['klar'] and row['status'] == 'ofullstandig' and row['saknas'] == ['besoksrad']
-            assert row['besok_id'] is None and after == before
+            assert row['besok_id'] is None
 
         # Uppföljning räknar om samma kvitto. Ett klart kvitto ska också kunna återläsas via workern.
         retried = read_db.rpc('zeus_projekt_leveranskvitto_prova', order_key)
@@ -223,7 +246,7 @@ where id=:'visit'::bigint and project_id=:'project'::uuid and typ='sidvisning'
             'krav_sha256': proof['krav_sha256'], 'levererade_bytes_sha256': content_hash.hexdigest(),
             'besok_id': row['besok_id'], 'status': row['status'], 'saknas': row['saknas'],
             'kvitto_oforandrat_vid_omprov': True, 'publicering_aterspelad': receive,
-            'robotfiltrerat_fore_sql': True,
+            'robotfiltrerat_fore_sql': True, 'omarkta_besoks_id_i_provfonstret': unrelated,
             'spärrade_innan_sql': sum(status == 'spärrad före SQL' for _, status in captured)}
         return result
     return publication
