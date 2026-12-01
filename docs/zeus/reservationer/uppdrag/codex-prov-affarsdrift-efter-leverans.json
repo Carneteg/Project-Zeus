@@ -1,0 +1,13 @@
+{
+  "id": "codex-prov-affarsdrift-efter-leverans",
+  "vad": "Observera det ordinarie projektledarsvepet och 091:s mätkälla före och efter aktuell, verifierad slutleverans i isolerad PG16",
+  "kedjesteg": "Leveransramverket §2.4, #1139",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": ".github/workflows/zeus-korsprov-387-388.yml, tests/db/korsprov_387_388/kor_383_390.sh och acceptansprov_4.sql, egen uppdragsrad; endast provgrenen ovanpå #1223",
+  "klart": "Bind observation till faktiskt verifierad plan och projekt. Redovisa befintligt mandat, testtrafik, nästa aktivitet eller observerat stopp, teknisk ägarkö och omstart. Ingen ny affärsaktivitet eller ändrad exekvering.",
+  "lage": "Avgränsat passivt ägarbeställt prov 2026-12-01 i kastbar PG16. Diagnostikgrenen förblir utkast.",
+  "gren": "codex/prov-affarsdrift-efter-leverans"
+}
