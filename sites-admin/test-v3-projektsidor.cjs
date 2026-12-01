@@ -261,6 +261,40 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(!alla.includes('Avvecklat'), 'avvecklade visas inte');
   assert(alla.includes('Verifierat:</b> ') && alla.includes('Levererad PR #7') && alla.includes('Inget verifierat resultat ännu.'), 'Alla projekt: kvitto för Mingle, inget för Polymorphic');
 
+  const oversikt=()=>el('vy').innerHTML.split('<h2>Projekt</h2>')[0];
+  const ritaOversikt=async()=>{
+    ctx.aktuellRutt=ctx.RUTT['alla-projekt'];
+    await ctx.BYGGDA['alla-projekt']();
+    return oversikt();
+  };
+  assert(oversikt().includes('data-agarportfolj') && oversikt().includes('Vad har Zeus levererat?'));
+  assert(oversikt().includes('1</strong> projekt med verifierad leverans'));
+  assert(oversikt().includes('Affärsnyttan är okänd.') && oversikt().includes('Kundupplevelse'));
+  assert(oversikt().includes('Senast hämtat') && oversikt().includes('Senaste kända källhändelse'));
+  assert(oversikt().includes('Minst 1</strong> ägarbeslut'), 'Klass saknas på äldre frågor. Idén har ett uttryckligt ägarbeslut.');
+  const provaMerge=(krav,head,tidpunkt=min(1))=>{
+    const sha='a'.repeat(40);
+    const rad={status:'vantar',beslutsklass:'agaratgard',bunt:'cockpit272:42:'+sha};
+    return ctx.apAgarklass(rad,new Map([['pr:42',{pr:42,head,kallor:true,krav,lage:'oppen',tid:tidpunkt}]]));
+  };
+  assert.strictEqual(provaMerge(true,'a'.repeat(40)),true);
+  assert.strictEqual(provaMerge(false,'a'.repeat(40)),false);
+  assert.strictEqual(provaMerge(true,'b'.repeat(40)),null);
+  assert.strictEqual(provaMerge(true,'a'.repeat(40),min(240)),null);
+  D.zeus_agarbeslut[0].beslutsklass='affar';
+  D.zeus_agarbeslut[1].beslutsklass='teknisk';
+  D.zeus_agarbeslut[1].project_id=null;
+  const beslutat=await ritaOversikt();
+  assert(beslutat.includes('2</strong> ägarbeslut i kön') && beslutat.includes('#projektsida/'+P1+'/beslut/'+ZB));
+  assert(!beslutat.includes('Merga PR'), 'Den tekniska raden hamnar utanför ägarfrågorna.');
+  fel.zeus_beslutsko=true;
+  fel.zeus_projekt_leveranskvitton=true;
+  const utanUnderlag=await ritaOversikt();
+  assert(utanUnderlag.includes('Okänt</strong> ägarbeslut') && utanUnderlag.includes('Okänt</strong> projekt med verifierad leverans'));
+  assert(utanUnderlag.includes('1</strong> projekt med pågående arbete'), 'Läsfel i två källor påverkar inte projektläget.');
+  delete fel.zeus_beslutsko;
+  delete fel.zeus_projekt_leveranskvitton;
+
   // ---- Alla projekt: läsfel ska synas, inte tom lista (Gemini på #1105) ----
   fel.board_projects = true;
   ctx.aktuellRutt = ctx.RUTT['alla-projekt'];

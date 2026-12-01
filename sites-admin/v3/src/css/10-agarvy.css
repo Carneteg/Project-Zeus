@@ -1,0 +1,14 @@
+/* Ägarens läsunderlag i projektvyn. */
+.agar-oversikt{margin-block:1.25rem}
+.agar-rutnat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1rem}
+.agar-rutnat>.kort{min-width:0;margin:0}
+.agar-farskhet{display:flex;flex-wrap:wrap;gap:.35rem 1rem;margin-block:.6rem 1rem;color:var(--dampad);font-size:.875rem}
+.agar-farskhet time{white-space:nowrap}
+.agar-uppgifter{display:grid;gap:.65rem;margin-block:.65rem}
+.agar-uppgifter dt{font-weight:650}
+.agar-uppgifter dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}
+.agar-detalj .agar-uppgifter{grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem}
+.agar-lista{padding-inline-start:1.25rem;overflow-wrap:anywhere}
+.agar-lista li+li{margin-block-start:.45rem}
+.agar-lista p{margin-block:.2rem .55rem;white-space:pre-line}
+.agar-sparad-text{white-space:pre-wrap;overflow-wrap:anywhere}

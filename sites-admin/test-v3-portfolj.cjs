@@ -109,7 +109,8 @@ const sektion = (h, id) => { const i = h.indexOf('id="ark-' + id + '"'); assert(
   let h = s.h();
   assert(h.includes('aria-pressed="true">Aktiva · 2<') && h.includes('Pausade · 1') && h.includes('Avvecklade · 1'), 'filtret räknar projekten per status');
   assert(!h.includes('Pausad sak') && !h.includes('>Gammal<'), 'standardfiltret visar bara aktiva');
-  assert(h.includes('Väntar på dig · 1') && h.includes('<b>Beta &lt;elpris&gt;:</b></a> Godkänn produktkraven'), 'det som väntar på dig står överst, escapat');
+  assert(h.includes('data-agarportfolj') && h.includes('Vad har Zeus levererat?'), 'befintlig Portfölj öppnar med ägarens slutsatser');
+  assert(h.includes('Projektsteg som väntar på dig · 1') && h.includes('<b>Beta &lt;elpris&gt;:</b></a> Godkänn produktkraven'), 'det som väntar på dig står överst, escapat');
   assert(h.indexOf('data-pf-projekt="' + B + '"') < h.indexOf('data-pf-projekt="' + A + '"'), 'projektet som väntar på dig via förloppet sorteras först');
   assert(h.includes('<th scope="col">Projekt</th><th scope="col">Station</th><th scope="col">Läge</th><th scope="col" class="num">Budget bygge</th><th scope="col" class="num" title="Utfall mot prognos för byggförsöken">Mot prognos</th><th scope="col" class="num">Intäkt</th><th scope="col">Nästa steg</th>'), 'portföljens sju kolumner');
   const a = radAv(h, A);
@@ -132,7 +133,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="ark-' + id + '"'); assert(
   assert(a.includes('>okänt</td>'), 'budget bygge utan förlopp är okänd, inte 0');
   assert(/>1 200 kr<\/td>/.test(a) && !a.includes('99'), 'bara verifierad intäkt räknas');
   assert(a.includes('Bygger del 1 av 2: Kassa') && a.includes('Körs nu: Annonstest'), 'nästa steg ur läget; ett 081-uppdrag med bara projekt_id är det som körs nu');
-  assert(a.includes('<a href="#projekt/' + A + '">Alfa bokning</a>'), 'namnet länkar till projektets cell');
+  assert(a.includes('<a href="#projektsida/' + A + '">Alfa bokning</a>'), 'namnet länkar till projektets cell');
   const b = radAv(h, B);
   assert(b.includes('pf-nasta du') && b.includes('Svara på: Godkänn produktkraven') && !b.includes('Tre pilotsamtal'), 'nästa steg ur läget, inte next_action');
   assert(b.includes('120 kr av 500 kr'), 'budget bygge ur förloppet');
@@ -151,7 +152,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="ark-' + id + '"'); assert(
   klick({ closest: (q) => q === '[data-pf-filter]' ? { dataset: { pfFilter: 'dödad' } } : null });
   assert(radAv(s.h(), DD).includes('>Avvecklat<'), 'ett avvecklat projekt har hälsan och nästa steg Avvecklat');
   klick({ closest: (q) => q === 'tr[data-pf-projekt]' ? { dataset: { pfProjekt: A } } : null });
-  assert.equal(s.ctx.location.hash, '#projekt/' + A, 'ett klick på raden öppnar projektets cell');
+  assert.equal(s.ctx.location.hash, '#projektsida/' + A, 'ett klick på raden öppnar projektets cell');
   klick({ closest: (q) => q === 'tr[data-pf-projekt]' ? { dataset: { pfProjekt: 'javascript:x' } } : null });
   assert.equal(s.ctx.location.hash, '#projekt/' + A, 'en rad utan giltigt id navigerar inte');
 
@@ -163,14 +164,14 @@ const sektion = (h, id) => { const i = h.indexOf('id="ark-' + id + '"'); assert(
   s = setup(bas(), { antal: 5000 }); await s.ctx.vyPortfolj(); h = s.h();
   assert(/minst 1 200 kr/.test(radAv(h, A)) && h.includes('summorna är minimivärden'), 'ett intäktsunderlag över svaret ger minst');
   s = setup(bas(), { felTabell: 'zeus_projekt_forlopp' }); await s.ctx.vyPortfolj(); h = s.h();
-  assert(h.includes('Förloppet kunde inte läsas') && h.includes('Väntar på dig · 1'), 'det som väntar kommer ur läget, inte förloppet');
+  assert(h.includes('Förloppet kunde inte läsas') && h.includes('Projektsteg som väntar på dig · 1'), 'det som väntar kommer ur läget, inte förloppet');
   // Okänt läge (308 inte i drift): okänt, aldrig noll och aldrig "inget väntar".
   { const d = bas(); delete d.lage; d.board_projects[1].waiting_on_owner = true;
     s = setup(d); await s.ctx.vyPortfolj(); h = s.h();
-    assert(h.includes('Väntar på dig · okänt') && h.includes('Läget är okänt (308 är inte i drift eller kunde inte läsas)') && !h.includes('Väntar på dig · 0'), 'okänt läge ger okänd väntar-ruta');
+    assert(h.includes('Projektsteg som väntar på dig · okänt') && h.includes('Läget är okänt (308 är inte i drift eller kunde inte läsas)') && !h.includes('Projektsteg som väntar på dig · 0'), 'okänt läge ger okänd väntar-ruta');
     assert(radAv(h, A).includes('data-halsa="okand">Okänt<') && radAv(h, A).includes('Station okänd') && radAv(h, B).includes('Läget är okänt') && !radAv(h, B).includes('pf-nasta du'), 'raderna säger okänt, inte ett påhittat läge');
     const f = bas(); f.lage[0].antal_vantar = -1; s = setup(f); await s.ctx.vyPortfolj();
-    assert(s.h().includes('Väntar på dig · okänt'), 'ett svar utanför kontraktet är okänt'); }
+    assert(s.h().includes('Projektsteg som väntar på dig · okänt'), 'ett svar utanför kontraktet är okänt'); }
   s = setup({ ...bas(), zeus_projekt_forlopp: [{ project_id: B }] }); await s.ctx.vyPortfolj(); h = s.h();
   assert(h.includes('Förloppet kunde inte läsas') && radAv(h, B).includes('>okänt</td>'), 'en förloppsrad som bryter kontraktet visas aldrig');
   s = setup(bas(), { felTabell: 'board_projects' }); await s.ctx.vyPortfolj(); h = s.h();
@@ -187,7 +188,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="ark-' + id + '"'); assert(
   assert(!h.includes('Annonstest'), 'kartan läser projektuppdrag via board_project_id, som nuvarande sida');
   assert(h.includes('Byggt · 2') && h.includes('Pågår · 0') && h.includes('Nästa · 3') && h.includes('Blockerat · 1'), 'fyra lägen räknas');
   assert(h.includes('Skriv erbjudandet') && h.includes('Pausad klar'), 'pausat projekt: klart uppdrag och nästa steg när inget pågår');
-  assert(h.includes('href="#projekt/' + A + '">Alfa bokning<') && h.includes('Beta &lt;elpris&gt;'), 'korten märks med projektet, escapat, och länkar till cellen');
+  assert(h.includes('href="#projektsida/' + A + '">Alfa bokning<') && h.includes('Beta &lt;elpris&gt;'), 'korten märks med projektet, escapat, och länkar till cellen');
   assert(h.includes('Tre pilotsamtal'), 'projekt utan uppdrag visar sitt nästa steg');
   assert(h.includes('Aktiva projekt: 3'), 'aktiva och pausade projekt räknas');
   const bk = s.fragorDb.find(([t]) => t === 'agent_tasks');
