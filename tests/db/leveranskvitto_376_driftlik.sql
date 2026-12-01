@@ -86,6 +86,7 @@ begin
 end $driftlik376$;
 \if :{?klassificerat_urval}
   \ir projekt_besok_underlag_fixture.sql
-\else
-  rollback;
+  -- Rapportfixturen har sparats i 376-provets egen klon för nästa läsprocess.
+  \quit
 \endif
+rollback;
