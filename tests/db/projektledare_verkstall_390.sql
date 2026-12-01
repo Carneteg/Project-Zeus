@@ -36,6 +36,8 @@ declare
   prov_repokalla constant text := 'zeus-projekt/prov-pl390-b';
   prov_repobas constant text := repeat('b2', 20);
   prov_infraansprak jsonb;
+  prov_kallbevis jsonb;
+  prov_x6 constant boolean := to_regclass('public.zeus_planrepo_383') is not null;
   acceptansprov boolean := coalesce(current_setting('zeus.prov390_acceptans3', true) = '1', false);
   stoppad_a uuid;
   uppdrag_a uuid;
@@ -82,7 +84,7 @@ begin
     -- Det separata acceptansprovet fortsätter till 390:s slutgrind, som
     -- också behöver det egna repots läsbevis innan planen låses.
     if pid = b and acceptansprov then
-      if to_regclass('public.zeus_planrepo_383') is not null then
+      if prov_x6 then
         -- Samma godkända baslinjefixtur som i 383:s ordinarie prov.
         alter table zeus_malprofil disable trigger zeus_forstaelse_guard;
         insert into zeus_malprofil (project_id, version, profil, gap, intakt_3m_sek, intakt_12m_sek, kalla)
@@ -132,6 +134,19 @@ begin
     end if;
     perform set_config('zeus.byggorder_fn', '', true);
     if pid = b and acceptansprov then
+      select jsonb_build_object('repo_lasning_id', p.repo_lasning_id, 'repo_orsak', p.repo_orsak,
+        'last_repo', l.repo, 'last_sha', l.sha, 'kallrepo', zeus_projekt_kallrepo(b))
+      into strict prov_kallbevis from zeus_byggplaner p
+      left join zeus_repo_lasningar l on l.id = p.repo_lasning_id
+        and l.project_id = b and l.task_id = planeringsuppdrag and l.status = 'ok'
+      where p.id = pl;
+      raise notice 'Acceptansprov 3: B:s källbindning vid planlåsning: %', prov_kallbevis;
+      if prov_kallbevis->>'repo_lasning_id' is null
+         or prov_kallbevis->>'last_repo' is distinct from prov_repokalla or prov_kallbevis->>'last_sha' is distinct from prov_repobas
+         or prov_kallbevis->>'kallrepo' is distinct from (case when prov_x6 then prov_repokalla end)
+         or prov_kallbevis->>'repo_orsak' is distinct from (case when not prov_x6 then 'repo_saknas' end) then
+        raise exception 'acceptansprov 3: den låsta planen saknar väntad källbindning: %', prov_kallbevis;
+      end if;
       -- Först den redan godkända planen, därefter mandat och full provisionering.
       perform set_config('request.jwt.claims', agare, true);
       perform zeus_projektmandat_tillagg_lagg(b, array['publicera'], 'B har mandat efter godkänd plan.');

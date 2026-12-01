@@ -51,4 +51,4 @@ har_las || fel 'A:s radlås släpptes innan B:s omstartprov var klart'
 [ "$(q -v "a=$A" -f "$DIR/acceptansprov_3_avtryck.sql")" = "$A_FORE" ] || fel 'B ändrade A:s underlag, beslut eller kostnad'
 wait "$HOLD_PID"
 HOLD_PID=
-printf '%s\n' 'Acceptansprov 3: A låg först med låst arbetsrad, öppet teknikärende och obesvarad affärsfråga. Det ordinarie svepet verifierade B. Omstart, data-, kostnads- och behörighetsgräns passerade.'
+printf '%s\n' 'Acceptansprov 3: A låg först med låst arbetsrad, öppet teknikärende och obesvarad affärsfråga. Det ordinarie svepet fortsatte B till den väntade slutgrinden. Omstart, data-, kostnads- och behörighetsgräns passerade.'

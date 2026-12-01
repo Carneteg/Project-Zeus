@@ -6,6 +6,8 @@ do $b$
 declare
   a constant uuid := '39000000-0000-4000-8000-000000000001';
   b constant uuid := '39000000-0000-4000-8000-000000000002';
+  x6 constant boolean := to_regclass('public.zeus_planrepo_383') is not null;
+  vantat_lage constant text := case when x6 then 'klar' else 'vantar_slutbevis' end;
   adress constant text := 'https://zeus-prov-pl390-b.vercel.app';
   adress_a constant text := 'https://zeus-prov-pl390-a.vercel.app';
   bas_sha constant text := repeat('b2', 20);
@@ -20,6 +22,7 @@ declare
   uppdrag uuid;
   granskning uuid;
   bindning bigint;
+  kallbevis jsonb;
   nyckel text;
   svar jsonb;
   prov jsonb;
@@ -127,10 +130,20 @@ begin
     raise exception 'acceptansprov 3: svepet tog inte B:s färdiga slutunderlag förbi låsta A';
   end if;
   select to_jsonb(p) into strict svar from zeus_projektledare_arbete_390 p where p.project_id = b;
-  if svar->>'lage' is distinct from 'klar'
+  select jsonb_build_object('repo_lasning_id', p.repo_lasning_id, 'repo_orsak', p.repo_orsak,
+    'last_repo', l.repo, 'last_sha', l.sha, 'kallrepo', zeus_projekt_kallrepo(b))
+  into strict kallbevis from zeus_byggplaner p
+  left join zeus_repo_lasningar l on l.id = p.repo_lasning_id and l.project_id = b and l.status = 'ok'
+  where p.id = plan_b;
+  raise notice 'Acceptansprov 3: B:s beständiga källbindning vid 390:s slutgrind: %', kallbevis;
+  if svar->>'lage' is distinct from vantat_lage
+     or kallbevis->>'kallrepo' is distinct from 'zeus-projekt/prov-pl390-b'
+     or kallbevis->>'last_repo' is distinct from kallbevis->>'kallrepo'
+     or kallbevis->>'last_sha' is distinct from bas_sha
+     or kallbevis->>'repo_orsak' is distinct from (case when not x6 then 'repo_saknas' end)
      or not exists (select 1 from zeus_projektbyggen where project_id = b and levererad_kravbindning = bindning
        and senaste_commit = merge_sha and status = 'klar') then
-    raise exception 'acceptansprov 3: B nådde inte 390:s slutgrind: %', svar;
+    raise exception 'acceptansprov 3: B fick fel utfall på 390:s slutgrind: %, källa: %', svar, kallbevis;
   end if;
 
   perform set_config('request.jwt.claims', current_setting('zeus.prov390_agare'), true);
@@ -140,6 +153,6 @@ begin
       where (o->>'id')::uuid = order_b or coalesce((o->>'kostnad_sek')::numeric, 0) <> 0) then
     raise exception 'acceptansprov 3: B:s registrerade provkostnad hamnade i fel projekt';
   end if;
-  raise notice 'Acceptansprov 3: 390-svepet hoppade över låsta A. B fick 376/143-kvittenser och klar, kostnad 7,25 kr enbart i B.';
+  raise notice 'Acceptansprov 3: 390-svepet hoppade över låsta A. B fick 376/143-kvittenser och pilotstatus %, kostnad 7,25 kr enbart i B.', vantat_lage;
 end $b$;
 commit;
