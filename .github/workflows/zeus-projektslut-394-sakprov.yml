@@ -1,4 +1,4 @@
-name: Samma sparade C7-projekt till publiceringsbevis
+name: Samma C7-projekt till ordinarie 143-spärr
 on:
   push:
     branches:

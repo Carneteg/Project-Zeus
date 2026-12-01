@@ -109,6 +109,23 @@ export = """
   python3 -I "$DIR/projektets_kedjebevis.py" "$REPO" <"$TMP/kedja.json"
 """
 path.write_text(text.replace(anchor, export.lstrip("\n") + anchor))
+fixture = path.with_name("projektslut_granskning_394.sql")
+sql = fixture.read_text()
+boundary = "  observation := (svar->'release') - array['before_at','after_at'];"
+if sql.count(boundary) != 1:
+    raise SystemExit("Saknar exakt 394-granskningsankare")
+deny = """
+  begin
+    perform public.zeus_projekt_frys_kravbindning(t,w,observation->>'sha',null);
+    raise exception '143 fick positivt svar på en releasegranskningsclaim';
+  exception when raise_exception then
+    if sqlerrm <> 'zeus_spärr: frysningen kräver aktuell claim på ett pågående projektuppdrag' then
+      raise;
+    end if;
+    raise notice 'C7: ordinarie 143-frysning nekade den faktiska aktiva 394-claimen. 143 kräver pågående projektuppdrag.';
+  end;
+"""
+fixture.write_text(sql.replace(boundary, boundary + deny))
 DRIVER_PY
     printf '%s\n' 'Verifierade #1233/1234 5b1e148d och den ordinarie provkedjan 392, 393 och 394.'
 fi
