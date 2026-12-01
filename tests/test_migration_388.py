@@ -242,7 +242,7 @@ class Leveransen(unittest.TestCase):
         res = json.loads((ROOT / "docs/zeus/reservationer/migrationer/388.json").read_text(encoding="utf-8"))
         self.assertEqual((res["nummer"], res["agare"], res["gren"]), (388, "claude", "claude/g0-intag-och-status"))
         st = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
-        self.assertRegex(st, r'SLUTPROV="[^"]* 388:\d"')
+        self.assertRegex(st, r'(?m)^SLUTPROV="(?:[^"\s]+ )*388:\d(?= |")')
         self.assertIn('if hoppa 388; then :; elif [ -z "$m388" ]; then echo "388 saknas i kedjan" >&2; fail=1\nelif ! sh "$DIR/g0_388.sh" "$DB"; then', st)
         self.assertTrue((ROOT / "docs/reviews/FELRAPPORT-388.md").exists())
 
