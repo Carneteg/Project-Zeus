@@ -42,7 +42,11 @@ tests/db/projektledare_verkstall_390_versioner.sql 5ea1b18d0173f16616a9d7593849e
 tests/db/projektledare_377_driftlik.sql 83a4ad52a4d195a52fc35f659517308983f15c9c
 PL_BLOBS
 acceptans3=false
-if [ "$#" -eq 3 ]; then
+affarsdrift=false
+if [ "$#" -eq 4 ] && [ "$4" = affarsdrift ]; then
+    affarsdrift=true
+fi
+if [ "$#" -eq 3 ] || [ "$affarsdrift" = true ]; then
     ACCEPT=$(cd "$3" && pwd)
     [ "$(git -C "$ACCEPT" rev-parse --verify HEAD)" = 28ea1f689260e3ef317092b6199a0b6d782c8299 ]
     while read -r sokvag vantad; do
@@ -59,8 +63,43 @@ ACCEPT_BLOBS
     acceptans3=true
     printf '%s\n' 'Verifierade acceptansprov 3 på #1230 28ea1f68. Endast testfiler kopierades.'
 fi
+if [ "$affarsdrift" = true ]; then
+    cp -- tests/db/korsprov_387_388/acceptansprov_4.sql "$PROV/tests/db/acceptansprov_4.sql"
+    python3 -I - "$PROV/tests/db" <<'PROV4_HOOK'
+from pathlib import Path
+import sys
+
+fixtures = Path(sys.argv[1])
+
+
+def inject(name, replacements):
+    path = fixtures / name
+    body = path.read_text(encoding="utf-8")
+    for previous, extended in replacements:
+        if body.count(previous) != 1:
+            raise SystemExit(f"Acceptansprov 4 har okänd fästpunkt i {name}")
+        body = body.replace(previous, extended)
+    path.write_text(body, encoding="utf-8")
+
+
+inject("acceptansprov_3.sh", [
+    ('q -v "agare=$AGARE" -f "$DIR/acceptansprov_3_b.sql"',
+     'q -v "agare=$AGARE" -f "$DIR/acceptansprov_4.sql" -f "$DIR/acceptansprov_3_b.sql"'),
+    ('q -f "$DIR/acceptansprov_3_aterstart.sql"',
+     'q -v "agare=$AGARE" -f "$DIR/acceptansprov_4.sql" -f "$DIR/acceptansprov_3_aterstart.sql"'),
+])
+inject("acceptansprov_3_b.sql", [
+    ("  -- Projektbygget och dess mål", "  perform pg_temp.acceptansprov_4_fas('fore_orderkvitto');\n  -- Projektbygget och dess mål"),
+    ("  -- Modellens granskning", "  perform pg_temp.acceptansprov_4_fas('efter_orderkvitto');\n  -- Modellens granskning"),
+])
+inject("acceptansprov_3_aterstart.sql", [
+    ("end $replay$;", "  perform pg_temp.acceptansprov_4_fas('efter_slutbevis_och_omstart');\nend $replay$;"),
+])
+PROV4_HOOK
+fi
+
 k4repo=
-if [ "$#" -eq 4 ]; then
+if [ "$#" -eq 4 ] && [ "$affarsdrift" != true ]; then
     [ "$4" = k4 ]
     K4=$(cd "$3" && pwd)
     [ "$(git -C "$K4" rev-parse --verify HEAD)" = 9f4a5d4a1bb3e60a02f8a9a6b6b5fe6c76c1135f ]
@@ -90,12 +129,13 @@ fi
 printf '%s\n' 'Verifierade #1187 3264da73 och #1214 951b2dc3 inklusive migrations- och rollbackfiler. Båda har samma 388-bas.'
 
 env -i PATH="$PATH" LANG=C.UTF-8 PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=postgres \
-    PGOPTIONS='-c zeus.moln_dispatch_av=1' sh -eu -s "$PROV" "$TMP" "$acceptans3" "$k4repo" "$PL" <<'PROV_SQL'
+    PGOPTIONS='-c zeus.moln_dispatch_av=1' sh -eu -s "$PROV" "$TMP" "$acceptans3" "$k4repo" "$PL" "$affarsdrift" <<'PROV_SQL'
 cd "$1"
 TMP=$2
 acceptans3=$3
 k4repo=$4
 plrepo=$5
+affarsdrift=$6
 DB=zeus_selftest_korsprov_x6
 trap 'dropdb --if-exists -- "$DB"' EXIT
 
@@ -143,7 +183,9 @@ done <"$TMP/ordning"
 if [ "$acceptans3" = true ]; then
     agare=$(sed -n "s/.*agare constant text := '\(.*\)';/\1/p" tests/db/projektledare_377_driftlik.sql)
     test -n "$agare"
-    sh tests/db/acceptansprov_3.sh "$DB" "$agare" utan-x6
+    if [ "$affarsdrift" != true ]; then
+        sh tests/db/acceptansprov_3.sh "$DB" "$agare" utan-x6
+    fi
     sh tests/db/acceptansprov_3.sh "$DB" "$agare"
     exit 0
 fi
