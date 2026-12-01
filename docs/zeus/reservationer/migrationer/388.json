@@ -2,7 +2,7 @@
   "nummer": 388,
   "agare": "codex",
   "gren": "codex/projektstyrning-som-mal",
-  "pr": null,
+  "pr": 1212,
   "syfte": "Portföljmålen 75 000 kr och högst fem timmar ägartid tas ur planens rapportgrindar. Övriga rapportgrindar och tidsloggen bevaras. Board OS ekonomitrappa får två nya benämningar av det befintliga mandatet vid steg 5. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
   "status": "reserverad"
 }

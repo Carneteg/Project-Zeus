@@ -1,6 +1,6 @@
 # Projektstyrning som portföljmål
 
-Codex ansvarar för grenen `codex/projektstyrning-som-mal` från `8326ff9c`. Claude är reserv. Tobias mergar styrfilerna efter granskning.
+Codex ansvarar för grenen `codex/projektstyrning-som-mal` i [PR #1212](https://github.com/Carneteg/Project-Zeus/pull/1212), integrerad med `043b667a` (385). Claude är reserv. Tobias mergar styrfilerna efter granskning.
 
 - Tobias beslut den 1 december gäller alla projekt. Uppdraget och arbetsplanen bedömer Zeus på styrning och verifierad leverans. Tid och ekonomiskt utfall kan följas upp per projekt.
 - Den [gemensamma målbilden](https://chatgpt.com/space/page_0540564237208191bcb330ac3271d54f) och målparagrafen i [projektledaruppdraget](https://github.com/Carneteg/Project-Zeus/issues/1139) har uppdaterats.
