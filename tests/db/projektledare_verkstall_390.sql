@@ -14,7 +14,6 @@ set local statement_timeout = '15s';
 select set_config('zeus.prov390_agare', :'agare', true) as satt \gset
 \if :{?acceptansprov3}
 select set_config('zeus.prov390_acceptans3', '1', true) as satt \gset
-\ir projektledare_verkstall_390_kvitto_fixtur.sql
 \endif
 update zeus_installningar set varde = 'false' where nyckel in ('nodstopp', 'bygge.planera_auto');
 update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start', 'projektledare.kr_per_dygn');
@@ -34,7 +33,10 @@ declare
   plan_b uuid;
   planeringsuppdrag uuid;
   prov_infrarun constant bigint := 390030001;
+  prov_repokalla constant text := 'zeus-projekt/prov-pl390-b';
+  prov_repobas constant text := repeat('b2', 20);
   prov_infraansprak jsonb;
+  acceptansprov boolean := coalesce(current_setting('zeus.prov390_acceptans3', true) = '1', false);
   stoppad_a uuid;
   uppdrag_a uuid;
   uppdrag_b uuid;
@@ -70,7 +72,7 @@ begin
 
     perform set_config('request.jwt.claims', agare, true);
     perform zeus_projekt_satt_produktkrav(pid, jsonb_build_array(krav), jsonb_build_array(krav), '[]', 'agaren');
-    if pid = b then
+    if pid = b and not acceptansprov then
       perform zeus_projektmandat_tillagg_lagg(pid, array['publicera'], 'B har mandat för publiceringsfixturen.');
     end if;
     perform set_config('request.jwt.claims', '', true);
@@ -79,22 +81,39 @@ begin
       'uppskattad_sek', 10, 'klass', 'koda-liten'));
     -- Det separata acceptansprovet fortsätter till 390:s slutgrind, som
     -- också behöver det egna repots läsbevis innan planen låses.
-    if pid = b and current_setting('zeus.prov390_acceptans3', true) = '1' then
-      perform zeus_byggplan_infra(b);
-      perform set_config('request.jwt.claims', tjanst, true);
-      prov_infraansprak := zeus_projekt_infra_ta(prov_infrarun);
-      if (prov_infraansprak->>'project_id')::uuid is distinct from b
-         or prov_infraansprak->>'repo' is distinct from 'zeus-projekt/prov-pl390-b' then
-        raise exception 'acceptansprov 3: provisioneringskön valde inte B:s eget repo';
+    if pid = b and acceptansprov then
+      if to_regclass('public.zeus_planrepo_383') is not null then
+        -- Samma godkända baslinjefixtur som i 383:s ordinarie prov.
+        alter table zeus_malprofil disable trigger zeus_forstaelse_guard;
+        insert into zeus_malprofil (project_id, version, profil, gap, intakt_3m_sek, intakt_12m_sek, kalla)
+          values (b, 1, '{}', '[]', 0, 0, 'agare_proceed');
+        alter table zeus_malprofil enable trigger zeus_forstaelse_guard;
+        perform set_config('request.jwt.claims', tjanst, true);
+        prov_infraansprak := zeus_planrepo_ta_383(prov_infrarun);
+        if (prov_infraansprak->>'project_id')::uuid is distinct from b
+           or prov_infraansprak->>'repo' is distinct from prov_repokalla then
+          raise exception 'acceptansprov 3: den tidiga repokön valde inte B:s privata repo';
+        end if;
+        r := zeus_planrepo_resultat_383(b, (prov_infraansprak->>'lease')::uuid, prov_infrarun,
+          jsonb_build_object('status', 'repo_klar', 'repo_id', '9003902', 'repo_sha', prov_repobas));
+        if r->>'status' is distinct from 'repo_klar' or zeus_projekt_kallrepo(b) is distinct from prov_repokalla then
+          raise exception 'acceptansprov 3: B:s privata repo gick inte att läsa före plan-ja';
+        end if;
+        perform set_config('request.jwt.claims', '', true);
       end if;
-      r := zeus_projekt_infra_resultat(b, (prov_infraansprak->>'lease')::uuid, prov_infrarun,
-        jsonb_build_object('status', 'klar', 'repo_id', '9003902',
-          'repo_sha', repeat('b2', 20), 'vercel_project', 'prj_ProvPL390B'));
-      if r->>'status' is distinct from 'klar' or (r->>'project_id')::uuid is distinct from b then
-        raise exception 'acceptansprov 3: provisioneringen registrerade inte B:s underlag';
+      -- Versionsbundet läskvitto. På basen utan 383 fäster 250 samma
+      -- task- och projektbundna kvitto när planfixturen sparas.
+      insert into agent_tasks (goal, workspace_id, status)
+        values ('[TEXTLÄGE] [BYGGPLAN ' || b || '] Läs B:s syntetiska repo före planen.', ws, 'completed')
+        returning id into planeringsuppdrag;
+      insert into zeus_repo_lasningar (task_id, project_id, repo, status, sha, gren, sokvagar)
+        values (planeringsuppdrag, b, prov_repokalla, 'ok', prov_repobas, 'main', array['index.html']);
+      if exists (select 1 from zeus_projektbyggen where project_id = b)
+         or exists (select 1 from zeus_projekt_infra where project_id = b)
+         or exists (select 1 from zeus_moln_deployment_mal where projekt_id = b)
+         or zeus_projekt_mandat_tillater(b, 'publicera') then
+        raise exception 'acceptansprov 3: B fick bygg-/publiceringsplats före den godkända planen';
       end if;
-      perform set_config('request.jwt.claims', '', true);
-      planeringsuppdrag := pg_temp.pl390_planeringsuppdrag(b);
     end if;
     -- Här börjar provet efter sakligt godkänd plan och krav. Uppdragets ansvar att
     -- verkställa den godkända versionen testas, plan- och idéintaget har egna prov.
@@ -112,6 +131,25 @@ begin
       plan_b := pl;
     end if;
     perform set_config('zeus.byggorder_fn', '', true);
+    if pid = b and acceptansprov then
+      -- Först den redan godkända planen, därefter mandat och full provisionering.
+      perform set_config('request.jwt.claims', agare, true);
+      perform zeus_projektmandat_tillagg_lagg(b, array['publicera'], 'B har mandat efter godkänd plan.');
+      perform zeus_byggplan_infra(b);
+      perform set_config('request.jwt.claims', tjanst, true);
+      prov_infraansprak := zeus_projekt_infra_ta(prov_infrarun);
+      if (prov_infraansprak->>'project_id')::uuid is distinct from b
+         or prov_infraansprak->>'repo' is distinct from prov_repokalla then
+        raise exception 'acceptansprov 3: provisioneringskön valde inte B:s eget repo';
+      end if;
+      r := zeus_projekt_infra_resultat(b, (prov_infraansprak->>'lease')::uuid, prov_infrarun,
+        jsonb_build_object('status', 'klar', 'repo_id', '9003902',
+          'repo_sha', prov_repobas, 'vercel_project', 'prj_ProvPL390B'));
+      if r->>'status' is distinct from 'klar' or (r->>'project_id')::uuid is distinct from b then
+        raise exception 'acceptansprov 3: provisioneringen registrerade inte B:s underlag';
+      end if;
+      perform set_config('request.jwt.claims', '', true);
+    end if;
   end loop;
 
   perform set_config('request.jwt.claims', tjanst, true);
