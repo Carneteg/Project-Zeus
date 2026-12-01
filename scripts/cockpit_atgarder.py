@@ -17,8 +17,8 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-from merge_vakt import (C_NAMN, C_NYCKEL_DEL, GRIND_WORKFLOWS, KONTROLL_WORKFLOWS, WF_USES, WORKFLOW_NAMN, WORKFLOWS,
-                        _strikt_yaml, c_traffar, merge_identity)
+from merge_vakt import (C_NAMN, C_NYCKEL_DEL, GRIND_WORKFLOWS, WORKFLOW_NAMN, WORKFLOWS, c_orsak, c_traffar,
+                        merge_identity, workflow_innehall)
 import kvalitet
 
 REPO = "Carneteg/Project-Zeus"
@@ -74,12 +74,24 @@ GRINDFILER = {
     # jobb (obligatoriska kontroller och nycklar). Båda ger kort.
     "cloud/github_app.py": "nycklar (installationstoken ur GitHub-appens privata nyckel)",
     "scripts/wall_check.py": "obligatoriska kontroller (hemlighetsgrinden i Kontrakt)",
+    # Granskningen av 3190cab8 (A1): det som avgör om de obligatoriska kontrollerna körs och blir gröna, utöver
+    # workflowsen själva. Databasjobbets ramverk (selftest.sh med SLUTPROV/hoppa, och de tre skript som Kontrakt kör
+    # direkt), Deno-installationen som Växelns kontroll litar på, och provet som låser delningen. De enskilda proven
+    # (test_*.py, test-*.cjs, *.test.mjs, slutprovens skript) är prov som andra prov och ger inget kort; inte heller
+    # sites-admin/build.mjs, som är Kommandobryggans bygge.
+    "tests/db/selftest.sh": "obligatoriska kontroller (databasjobbets ramverk)",
+    "tests/db/samtidighet_099.sh": "obligatoriska kontroller (databasjobbet kör det direkt)",
+    "tests/db/larande_kontroll.sh": "obligatoriska kontroller (databasjobbet kör det direkt)",
+    "tests/db/budget_5000_parallel.sh": "obligatoriska kontroller (databasjobbet kör det direkt)",
+    "scripts/install_ci_deno.py": "obligatoriska kontroller (Deno för Växelns kontroll)",
+    "tests/test_ci_databas_behovs.py": "obligatoriska kontroller (provet som låser databasjobbets delning)",
 }
 # Proven som låser mergevakten och driftklassaren, med varianter (test_merge_vakt_*.py ...).
 GRINDPROV = ("tests/test_merge_vakt*.py", "tests/test_drift_klassa*.py")
 # Pengar och nödstopp i sökvägar och databasnamn. Konservativ lista (ingen befintlig klassare för sökvägar fanns);
 # tak bara som eget ord, så att kontakt och takt inte räknas.
-PENGAR = re.compile(r"budget|(?<![a-zåäö])tak(?![a-zåäö])|n[oö]dstopp|stripe|betal|payment|billing", re.I)
+PENGAR = re.compile(r"budget|(?<![a-zåäö])tak(?![a-zåäö])|n[oö]dstopp|stripe|betal|payment|billing|kostnad|cost"
+                    r"|(?<![a-zåäö])pris", re.I)
 # Claudes grindar och ägarkortets maskineri i databasen (mergevakten 246/316, Cockpit 272/277/316/341, kvalitet 274,
 # drift-ja, reservationer 264, ägarbeslut).
 # Ingen förankring: mönstret prövas både mot objektnamn och mot klassarens skältext.
@@ -109,14 +121,10 @@ MIGRATION = re.compile(r"supabase/migrations/.+\.sql", re.I)
 DEFINITION = re.compile(r"\b(?:create(?:\s+or\s+replace)?|alter|drop)\s+(?:function|procedure|view|materialized\s+view"
                         r"|trigger|table|policy|(?:unique\s+)?index)\s+(?:if\s+(?:not\s+)?exists\s+)?(?:only\s+)?"
                         r"([a-z0-9_.\"]+)(?:[^;]*?\bon\s+(?:only\s+)?([a-z0-9_.\"]+))?", re.I | re.S)
-# En ändring av en kontrollworkflow (kontrakt, zeus-quality) är fri bara när båda versionerna (bas och head) tolkas
-# strikt som YAML och den enda skillnaden är nya hela steg sist i befintliga jobb: inget befintligt steg, jobb eller
-# toppnivåvärde ändras, och de nya stegen har inget villkor, inget continue-on-error, ingen lokal eller opinnad action
-# och inget som tystar ett fel eller rör hemligheter och rättigheter. Ett steg sist kan inte dölja ett fel i ett
-# tidigare steg (jobbet stoppar vid första fel). Allt annat ger kort.
-NYTT_STEG_NYCKLAR = {"name", "id", "run", "shell", "with", "uses", "env", "working-directory", "timeout-minutes"}
-KONTROLL_HINDER = re.compile(r"secrets|permissions|continue-on-error|\|\|\s*true|exit\s+0|set\s+\+e|GITHUB_ENV"
-                             r"|GITHUB_PATH|uses\s*:\s*['\"]?\.", re.I)
+# Workflows (granskningen av 3190cab8, A1): varje ändring under .github/workflows/ prövas med mergevaktens egen prövning
+# (merge_vakt.c_orsak/workflow_orsak: namn, patch, strikt YAML, hinder och namnkrockar mot REQUIRED, ANALYS och
+# workflow_run-namn, mot alla workflows på samma sha). Allt som mergevakten inte godtar som BK-A ger kort; kontrakt.yml
+# och zeus-quality.yml (KONTROLL_WORKFLOWS) ger därför alltid kort.
 _KLASSA_LAS = threading.Lock()
 
 
@@ -126,48 +134,8 @@ def _test_eller_docs(p):
         or namn.endswith(".md")
 
 
-def _nytt_steg_ok(steg):
-    if not isinstance(steg, dict) or not steg or set(steg) - NYTT_STEG_NYCKLAR:
-        return False
-    if "uses" in steg and not (isinstance(steg["uses"], str) and WF_USES.fullmatch(steg["uses"])):
-        return False
-    return not KONTROLL_HINDER.search(json.dumps(steg, ensure_ascii=False))
-
-
-def kontrollworkflow_fri(f, hamta, hamta_bas):
-    """True bara när en kontrollworkflow ändras med nya hela steg sist i befintliga jobb (se ovan)."""
-    namn = f.get("filename")
-    if f.get("status") != "modified" or f.get("previous_filename") or not hamta or not hamta_bas:
-        return False
-    try:
-        fore, efter = _strikt_yaml(hamta_bas(namn)), _strikt_yaml(hamta(namn))
-    except Exception:  # noqa: BLE001 - ett läsfel ger kort
-        return False
-    if not isinstance(fore, dict) or not isinstance(efter, dict) or set(fore) != set(efter):
-        return False
-    if any(fore[k] != efter[k] for k in fore if k != "jobs"):
-        return False
-    jf, je = fore.get("jobs"), efter.get("jobs")
-    if not isinstance(jf, dict) or not isinstance(je, dict) or set(jf) != set(je):
-        return False
-    for jobb, a in jf.items():
-        b = je[jobb]
-        if not isinstance(a, dict) or not isinstance(b, dict) or set(a) != set(b):
-            return False
-        if any(a[k] != b[k] for k in a if k != "steps"):
-            return False
-        sa, sb = a.get("steps"), b.get("steps")
-        if sa is None and sb is None:
-            continue
-        if not isinstance(sa, list) or not isinstance(sb, list) or sb[:len(sa)] != sa:
-            return False
-        if not all(_nytt_steg_ok(x) for x in sb[len(sa):]):
-            return False
-    return True
-
-
-def _sokvag_skal(p, f, hamta=None, hamta_bas=None):
-    """Skäl för en sökväg enligt punkt 1-3 (innehåll bara för kontrollworkflows)."""
+def _sokvag_skal(p, f, wf_innehall=None):
+    """Skäl för en sökväg enligt punkt 1-3. wf_innehall: {sökväg: text} för alla workflows på head, eller None."""
     lag = p.lower()
     skal = []
     if lag in {s.lower() for s in STYRFILER}:
@@ -180,9 +148,10 @@ def _sokvag_skal(p, f, hamta=None, hamta_bas=None):
     m = WORKFLOW_NAMN.fullmatch(p)
     if m and m.group(1) in GRIND_WORKFLOWS:
         skal.append("Claudes grind (grindworkflow): " + p)
-    elif m and m.group(1) in KONTROLL_WORKFLOWS and not (
-            f.get("filename") == p and kontrollworkflow_fri(f, hamta, hamta_bas)):
-        skal.append("obligatoriska kontroller (workflow ändrad utöver nya hela steg sist i ett jobb): " + p)
+    if lag.startswith(WORKFLOWS):
+        o = c_orsak(p, f if f.get("filename") == p else None, (wf_innehall or {}).get(p), wf_innehall)
+        if o:
+            skal.append("workflow som mergevakten inte godtar (%s): %s" % (o, p))
     if lag.startswith(WORKFLOWS) and f.get("filename") == p and f.get("status") in ("added", "copied", "renamed"):
         skal.append("obligatoriska kontroller (ny workflow kan ge sig ut för en obligatorisk kontroll): " + p)
     delar = lag.split("/")
@@ -192,7 +161,8 @@ def _sokvag_skal(p, f, hamta=None, hamta_bas=None):
             any(fnmatch.fnmatchcase(d, n) for d in delar for n in C_NAMN if n.startswith("*") and n.endswith("*"))
             or any(C_NYCKEL_DEL.search(d) for d in delar)):
         skal.append("nycklar och hemligheter: " + p)
-    if not _test_eller_docs(lag) and PENGAR.search(lag):
+    # Kommandobryggans vyer (sites-admin/, admin/) visar bara kostnader och budget; taken hålls i databasen.
+    if not _test_eller_docs(lag) and not lag.startswith(("sites-admin/", "admin/")) and PENGAR.search(lag):
         skal.append("pengar eller nödstopp: " + p)
     return skal
 
@@ -243,11 +213,12 @@ def migration_skal(text, namn):
     return list(dict.fromkeys(skal))
 
 
-def agarkort_krav(filer, hamta=None, antal=None, hamta_bas=None):
+def agarkort_krav(filer, hamta=None, antal=None, wf_innehall=None):
     """(krävs, skäl) för en PR: ägarkort bara för punkt 1-4 i ägarbeslutet 2026-12-01, annars inget kort.
 
     filer är GitHubs filposter (filename, status, previous_filename, patch), hamta(sökväg) ger hela filen på PR:ens
-    head eller None, hamta_bas samma på basens sha (för kontrollworkflows), antal är PR:ens changed_files. Allt som inte går att klassa säkert ger kort med skäl."""
+    head eller None, wf_innehall {sökväg: text} för alla workflows på head (merge_vakt.workflow_innehall), antal är
+    PR:ens changed_files. Allt som inte går att klassa säkert ger kort med skäl."""
     if not isinstance(filer, list) or not filer:
         return True, ["osäker klassning: fillistan saknas eller är tom"]
     if antal is not None and antal != len(filer):
@@ -266,7 +237,7 @@ def agarkort_krav(filer, hamta=None, antal=None, hamta_bas=None):
             if not p or p.startswith("/") or "\\" in p or any(d in ("", ".", "..") for d in p.split("/")):
                 skal.append("osäker klassning: ogiltig sökväg %r" % p)
                 continue
-            skal += _sokvag_skal(p, f, hamta, hamta_bas)
+            skal += _sokvag_skal(p, f, wf_innehall)
         if MIGRATION.fullmatch(f["filename"]):
             if status == "removed":
                 skal.append("osäker klassning: migrationen %s tas bort" % f["filename"])
@@ -285,6 +256,24 @@ def agarkort_krav(filer, hamta=None, antal=None, hamta_bas=None):
                 skal.append("osäker klassning: driftklassaren misslyckades för %s (%s)" % (f["filename"], e))
     skal = list(dict.fromkeys(skal))
     return bool(skal), skal
+
+
+class _GitHub:
+    """Adapter så att mergevaktens workflow_innehall kan läsa med synkens get. Ett läsfel ger mergevaktens C."""
+    def __init__(self, token, get):
+        self.token, self._get = token, get
+
+    def get(self, path):
+        return 200, self._get(ROOT + path, self.token)
+
+
+def alla_workflows(token, get, filer, head):
+    """{sökväg: text eller None} för varje workflow på head när PR:en rör .github/workflows/, annars {}."""
+    if not SHA.fullmatch(head or "") or not any(
+            str(n or "").lower().startswith(WORKFLOWS) for f in filer if isinstance(f, dict)
+            for n in (f.get("filename"), f.get("previous_filename"))):
+        return {}
+    return workflow_innehall(_GitHub(token, get), filer, head)
 
 
 def hamta_fil(token, get, head):
@@ -316,6 +305,39 @@ def pages(url, token, get, field=None):
         if len(batch) < 100:
             return rows
     raise ValueError("GitHub-listan är för stor; inget tomt läge antas")
+
+
+# Granskningen av 3190cab8 (A1b): en obligatorisk kontroll räknas bara från GitHub Actions (app 15368) och från den
+# workflow som ska ge den (kontrollens check suite enligt actions/runs). Ett jobb med samma namn från en annan
+# workflow eller app räknas inte, och då är CI okänd (fail-closed), aldrig grön.
+ACTIONS_APP = 15368
+FORVANTAD_WORKFLOW = {**{n: ".github/workflows/kontrakt.yml" for n in REQUIRED},
+                      kvalitet.ANALYS: ".github/workflows/zeus-quality.yml"}
+
+
+def bundna_kontroller(runs, workflow_runs):
+    """(check runs utan främmande obligatoriska namn, främmande namn). workflow_runs från actions/runs för samma sha."""
+    suite = {}
+    for w in workflow_runs:
+        if isinstance(w, dict) and w.get("check_suite_id") is not None:
+            suite[w["check_suite_id"]] = w.get("path")
+    ut, frammande = [], set()
+    for r in runs:
+        n = r.get("name")
+        if n in FORVANTAD_WORKFLOW:
+            sid = (r.get("check_suite") or {}).get("id")
+            if (r.get("app") or {}).get("id") != ACTIONS_APP or sid is None or suite.get(sid) != FORVANTAD_WORKFLOW[n]:
+                frammande.add(n)
+                continue
+        ut.append(r)
+    return ut, sorted(frammande)
+
+
+def ci_bunden(runs, head, token, get):
+    """ci() på kontroller bundna till rätt workflow; ett främmande jobb med ett obligatoriskt namn ger okand."""
+    wf = pages(f"{ROOT}/actions/runs?head_sha={head}", token, get, "workflow_runs")
+    bundna, frammande = bundna_kontroller(runs, wf)
+    return ("okand" if frammande else ci(bundna, head)), bundna, frammande
 
 
 def ci(runs, head):
@@ -421,7 +443,7 @@ def godkann_utan_kort_ok(item):
     q = item.get("kvalitet")
     g = item.get("godkann")
     return (item.get("agare_kravs") is False and isinstance(q, dict) and q.get("riskklass") == "kritisk"
-            and q.get("blockerande_fynd") is False and item.get("ci") == "gron" and item.get("granskning") != "fynd"
+            and q.get("blockerande_fynd") is False and item.get("ci") == "gron" and item.get("granskning") in ("klar", "saknas")
             and isinstance(g, dict) and g.get("head_sha") == item.get("head_sha") is not None)
 
 
@@ -448,12 +470,11 @@ def evidence(pr, runs, token, get, now):
             raise ValueError("Ändrade filer saknas")
         if detail.get('changed_files') is not None and len(files) != detail['changed_files']:
             raise ValueError('Filinventeringen är ofullständig')
-        bas = detail.get("base", {}).get("sha")
         out["agare_kravs"], out["agare_skal"] = agarkort_krav(
             files, hamta_fil(token, get, out["head_sha"]), detail.get("changed_files"),
-            hamta_fil(token, get, bas) if isinstance(bas, str) and SHA.fullmatch(bas) else None)
+            alla_workflows(token, get, files, out["head_sha"]))
         out["agare_skal"] = [s[:200] for s in out["agare_skal"][:8]]
-        out["ci"] = ci(runs, out["head_sha"])
+        out["ci"], runs, out["frammande_kontroller"] = ci_bunden(runs, out["head_sha"], token, get)
         reviews = pages(f"{ROOT}/pulls/{nr}/reviews", token, get)
         comments = pages(f"{ROOT}/pulls/{nr}/comments", token, get)
         out["granskning"], out["granskning_url"] = review(reviews, comments, out["head_sha"])
@@ -475,7 +496,8 @@ def evidence(pr, runs, token, get, now):
             if out['merge_identity'] is None:
                 raise ValueError("Mergebevis saknar exakt GitHub-identitet eller tid")
             out["merge_sha"] = merge
-            out["merge_ci"] = ci(pages(f"{ROOT}/commits/{merge}/check-runs", token, get, "check_runs"), merge)
+            out["merge_ci"] = ci_bunden(pages(f"{ROOT}/commits/{merge}/check-runs", token, get, "check_runs"), merge,
+                                        token, get)[0]
         out["redo"] = bool(out["pr_lage"] == "oppen" and not detail.get("draft")
                            and detail.get("base", {}).get("ref") == "main"
                            and detail.get("mergeable_state") == "clean"

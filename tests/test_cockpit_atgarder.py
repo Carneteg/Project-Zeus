@@ -21,8 +21,13 @@ NOW = dt.datetime(2026, 11, 8, 18, 0, tzinfo=dt.timezone.utc)
 
 
 def checks(head=HEAD):
-    return [{'id': i + 1, 'name': name, 'status': 'completed', 'conclusion': 'success', 'head_sha': head, 'app': {'id': 15368}}
+    return [{'id': i + 1, 'name': name, 'status': 'completed', 'conclusion': 'success', 'head_sha': head, 'app': {'id': 15368},
+             'check_suite': {'id': 2 if name == c.kvalitet.ANALYS else 1}}
             for i, name in enumerate((*c.REQUIRED, c.kvalitet.ANALYS))]
+
+
+WF_RUNS = [{'check_suite_id': 1, 'path': '.github/workflows/kontrakt.yml'},
+           {'check_suite_id': 2, 'path': '.github/workflows/zeus-quality.yml'}]
 
 
 def pr():
@@ -44,6 +49,8 @@ class Evidence(unittest.TestCase):
         def get(url, token):
             if '/check-runs' in url:
                 return {'check_runs': checks('c' * 40)}
+            if '/actions/runs?' in url:
+                return {'workflow_runs': values.get('workflow_runs', WF_RUNS)}
             if '/issues/' in url and '/comments?' in url:
                 return values['issue_comments'] if 'page=1' in url else []
             if '/commits/' in url:
@@ -323,6 +330,11 @@ WF_BAS = ('name: Kontrakt\non:\n  pull_request:\npermissions:\n  contents: read\
           '    name: Kontrakt, Sites, databas och worker\n    runs-on: ubuntu-latest\n    steps:\n'
           '      - uses: actions/checkout@' + 'b' * 40 + '\n      - name: Prov\n        run: |\n'
           '          python -m pytest -q\n')
+PROVX = '.github/workflows/zeus-provx.yml'
+WF_PROVX = ('name: Zeus provx\non:\n  push:\n    branches: [main]\npermissions:\n  contents: read\njobs:\n  x:\n'
+            '    runs-on: ubuntu-latest\n    steps:\n      - run: echo hej\n      - run: echo till\n')
+ALLA_WF = {'.github/workflows/' + p.name: p.read_text(encoding='utf-8')
+           for p in sorted((ROOT / '.github/workflows').glob('*.yml'))}
 NYTT_STEG = '      - name: X7-formkontroll\n        run: deno test --no-config --allow-read tests/x7/\n'
 SQL_FN = ("create or replace function {n}() returns void language plpgsql security definer set search_path = '' "
           "as $$ begin {b} end $$;\nrevoke all on function {n}() from public, anon, authenticated;\n")
@@ -367,46 +379,56 @@ class AgarkortGrans(unittest.TestCase):
                         'create or replace function zeus_merge_vakt() returns jsonb language plpgsql as $$ begin '
                         'return null; end $$;\n')
 
-    def wf(self, efter, fore=WF_BAS, namn='.github/workflows/kontrakt.yml', status='modified'):
-        texter = {'bas': fore, 'head': efter}
-        return c.agarkort_krav([fil(namn, status)], lambda n: texter['head'] if n == namn else None, None,
-                               lambda n: texter['bas'] if n == namn else None)
+    def wf(self, namn, text, patch, status='modified', alla=None):
+        alla = dict(ALLA_WF if alla is None else alla)
+        alla[namn] = text
+        return c.agarkort_krav([fil(namn, status, patch=patch)], None, None, alla)
 
-    def test_punkt2_kontrollworkflow_bara_nya_steg_sist_ar_fria(self):
-        self.assertEqual(self.wf(WF_BAS + NYTT_STEG), (False, []))
-        self.assertEqual(self.wf(WF_BAS + NYTT_STEG, namn='.github/workflows/zeus-quality.yml'), (False, []))
-        # en riktig kontrakt.yml tolkas strikt och ett steg sist i sista jobbet är fritt
-        riktig = (ROOT / '.github/workflows/kontrakt.yml').read_text()
-        self.assertEqual(self.wf(riktig + '      - name: Nytt prov\n        run: echo x\n', riktig), (False, []))
-        steg = WF_BAS.index('      - name: Prov')
-        for efter in (
-                WF_BAS[:steg] + NYTT_STEG + WF_BAS[steg:],                        # infogat före ett befintligt steg (#1209)
-                WF_BAS.replace('        run: |\n', '        if: false\n        run: |\n'),   # + if: false i ett befintligt steg
-                WF_BAS.replace('          python -m pytest -q\n',
-                               '          rm -rf tests\n          python -m pytest -q\n'),  # rad i ett befintligt run-block
-                WF_BAS + NYTT_STEG.replace('run: deno', 'if: always()\n        run: deno'),
-                WF_BAS + NYTT_STEG + '        continue-on-error: true\n',
-                WF_BAS + NYTT_STEG.replace('deno test', 'deno test || true'),
-                WF_BAS + NYTT_STEG + '        env:\n          T: ${{ secrets.X }}\n',
-                WF_BAS + '      - uses: actions/setup-node@v4\n',                 # opinnad action
-                WF_BAS + '      - uses: ./.github/actions/x\n',
-                WF_BAS.replace('name: Kontrakt, Sites, databas och worker', 'name: Annat'),  # jobbets namn
-                WF_BAS + '  nytt:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo x\n',  # nytt jobb
-                WF_BAS.replace('  pull_request:\n', '  pull_request:\n    paths: [docs/**]\n'),
-                'jobs: [', None):
-            krav, skal = self.wf(efter)
-            self.assertTrue(krav, efter)
-            self.assertIn('obligatoriska kontroller', skal[0])
-        self.assertTrue(self.wf(WF_BAS + NYTT_STEG, None)[0])                       # basen kunde inte läsas
-        self.assertTrue(c.agarkort_krav([fil('.github/workflows/kontrakt.yml')], lambda n: WF_BAS + NYTT_STEG)[0])
-        self.assertTrue(self.wf(WF_BAS + NYTT_STEG, status='added')[0])
+    def test_punkt2_workflows_provas_som_mergevakten(self):
+        """Granskningen av 3190cab8 (A1a): en workflow ger kort när mergevakten inte godtar den som BK-A, bland annat
+        ett jobb med en obligatorisk kontrolls namn i en vanlig workflow (zeus-pipeline-proof.yml)."""
+        self.assertEqual(self.wf(PROVX, WF_PROVX, '@@ -1 +1 @@\n+      - run: echo till\n'), (False, []))
+        krock = WF_PROVX + ('  krock:\n    name: Kontrakt, Sites, databas och worker\n    runs-on: ubuntu-latest\n'
+                            '    steps:\n      - run: echo ok\n')
+        krav, skal = self.wf(PROVX, krock, '@@ -1 +1 @@\n+  krock:\n+    name: Kontrakt, Sites, databas och worker\n')
+        self.assertTrue(krav)
+        self.assertIn('obligatorisk kontroll', skal[0])
+        pp = '.github/workflows/zeus-pipeline-proof.yml'
+        text = ALLA_WF[pp] + ('  kvalitet_kopia:\n    name: Kvalitetsverifiering (681)\n    runs-on: ubuntu-latest\n'
+                              '    steps:\n      - run: echo ok\n')
+        self.assertTrue(self.wf(pp, text, '@@ -1 +1 @@\n+  kvalitet_kopia:\n+    name: Kvalitetsverifiering (681)\n')[0])
+        # kontrakt.yml och zeus-quality.yml ger alltid kort, också för ett nytt steg sist (#1209)
+        for namn in ('.github/workflows/kontrakt.yml', '.github/workflows/zeus-quality.yml'):
+            krav, skal = self.wf(namn, ALLA_WF[namn] + NYTT_STEG, '@@ -1 +1 @@\n' + NYTT_STEG.replace('      -', '+      -'))
+            self.assertTrue(krav)
+            self.assertIn('obligatoriska kontroller', skal[-1])
+        # utan alla workflows (läsfel) eller utan patch: kort
+        self.assertTrue(c.agarkort_krav([fil(PROVX, patch='@@\n+      - run: echo till\n')], None, None, None)[0])
+        self.assertTrue(self.wf(PROVX, WF_PROVX, None)[0])
+        self.assertTrue(self.wf(PROVX, WF_PROVX, '@@ -1 +1 @@\n+      - run: echo till\n', 'removed')[0])
+
+    def test_skript_som_de_obligatoriska_kontrollerna_kor_ar_grindfiler(self):
+        """Varje skript och skal som kontrakt.yml och zeus-quality.yml kör direkt är en grindfil, utom de enskilda proven
+        (test_*, test-*, *.test.*) och Kommandobryggans bygge."""
+        import re as re_
+        text = ''.join((ROOT / '.github/workflows' / n).read_text(encoding='utf-8') for n in ('kontrakt.yml', 'zeus-quality.yml'))
+        korda = set(re_.findall(r"(?:scripts|tests/db)/[A-Za-z0-9_./-]+\.(?:py|sh)", text))
+        self.assertTrue(korda)
+        for p in sorted(korda):
+            namn = p.rsplit('/', 1)[-1]
+            if namn.startswith('test_') and p != 'tests/test_ci_databas_behovs.py':
+                continue
+            self.assertKort([fil(p)], 'Claudes grind')
+        self.assertInget([fil('sites-admin/build.mjs'), fil('tests/db/agarkort_394.sh'), fil('tests/test_kvalitet.py')])
 
     def test_ny_workflow_ger_alltid_kort(self):
         for status in ('added', 'copied'):
             self.assertKort([fil('.github/workflows/zeus-ny.yml', status)], 'ny workflow')
         self.assertKort([fil('.github/workflows/zeus-ny.yml', 'renamed',
                              previous_filename='.github/workflows/zeus-gammal.yml')], 'ny workflow')
-        self.assertInget([fil('.github/workflows/zeus-cloud-preflight.yml')])
+        # zeus-cloud-preflight.yml har hemligheter: mergevakten godtar den inte som BK-A, alltså kort
+        self.assertKort([fil('.github/workflows/zeus-cloud-preflight.yml', patch='@@\n+      - run: echo x\n')],
+                        'mergevakten inte godtar')
 
     def test_punkt3_pengar_nycklar_nodstopp(self):
         for namn, ord_ in (('.env', 'nycklar'), ('cloud/nyckelkontroll.py', 'nycklar'), ('deploy/id_rsa', 'nycklar'),
@@ -468,7 +490,7 @@ class AgarkortGrans(unittest.TestCase):
                       [fil('docs/zeus/x.md'), fil('docs/zeus/reservationer/uppdrag/claude-x.json', 'added')],
                       [fil('sites-admin/v3/src/js/40-hem.js'), fil('sites-admin/test-keys.cjs')],
                       [fil('cloud/projektpr.py'), fil('worker_v1_2.py'), fil('cloud/sjalvbygge.py')],
-                      [fil('.github/workflows/zeus-cloud-preflight.yml'), fil('supabase/migrations/STATUS.json'),
+                      [fil('supabase/migrations/STATUS.json'),
                        fil('supabase/rollback/999_prov.sql', 'added'), fil('docs/kontakt.md'), fil('cloud/takt.py')]):
             self.assertInget(filer)
         self.assertInget([fil('supabase/migrations/999_prov.sql', 'added'), fil('tests/db/prov_999.sql', 'added')],
@@ -499,8 +521,8 @@ class AgarkortGrans(unittest.TestCase):
         i ett befintligt jobb i kontrakt.yml."""
         mig = lambda n: [fil('supabase/migrations/%s.sql' % n, 'added'), fil('supabase/migrations/STATUS.json'),
                          fil('supabase/rollback/%s.sql' % n, 'added')]
-        steg = WF_BAS.index('      - name: Prov')
-        self.assertTrue(self.wf(WF_BAS[:steg] + NYTT_STEG + WF_BAS[steg:])[0])                              # 1209
+        self.assertKort([fil('.github/workflows/kontrakt.yml', patch=NYTT_STEG.replace('      -', '+      -'))],
+                        'obligatoriska kontroller')                                                          # 1209
         self.assertInget([fil('cloud/projektpr.py'), fil('cloud/test_reservgranskning_b9_b17.py', 'added'),
                           fil('docs/zeus/overlamning/codex-reservgranskning-b9-b17.md', 'added')])          # 1217
         self.assertKort(mig('390_projektledare_verkstall') + [fil('worker_v1_2.py'), fil('tests/db/selftest.sh')],
@@ -558,6 +580,38 @@ def kommentar(body, tid='2026-11-08T17:30:00Z', assoc='OWNER', id_=7):
 
 
 GODKANN = '**GODKÄNN på exakt `%s`** (fristående granskning)' % HEAD
+
+
+class BundnaKontroller(unittest.TestCase):
+    """Granskningen av 3190cab8 (A1b): en obligatorisk kontroll räknas bara från rätt workflow och app."""
+    gateway = Evidence.gateway
+    result = Evidence.result
+
+    def test_ratt_workflow_ger_gron(self):
+        item = self.result()
+        self.assertEqual((item['ci'], item['frammande_kontroller']), ('gron', []))
+
+    def test_frammande_jobb_med_obligatoriskt_namn_ger_okand(self):
+        fram = lambda **x: {'id': 99, 'name': c.REQUIRED[0], 'status': 'completed', 'conclusion': 'success', 'head_sha': HEAD,
+                            'app': {'id': 15368}, 'check_suite': {'id': 3}, **x}
+        wf = WF_RUNS + [{'check_suite_id': 3, 'path': '.github/workflows/zeus-pipeline-proof.yml'}]
+        for runs, wfr in ((checks() + [fram()], wf),                                 # nyare körning från en annan workflow
+                          (checks() + [fram(app={'id': 1})], wf),                    # en annan app
+                          (checks() + [fram(check_suite=None)], wf),                # okänd check suite
+                          (checks(), WF_RUNS[:1]),                                  # analysen saknar sin workflow
+                          (checks(), [])):
+            item = c.evidence(pr(), runs, '', self.gateway({'workflow_runs': wfr}), NOW)
+            self.assertTrue(item['kallor_ok'])
+            self.assertEqual(item['ci'], 'okand', (runs[-1], wfr))
+            self.assertFalse(item['redo'])
+        bundna, fram_ = c.bundna_kontroller(checks() + [fram()], wf)
+        self.assertEqual(fram_, [c.REQUIRED[0]])
+        self.assertEqual(len(bundna), len(checks()))
+
+    def test_lasfel_i_actions_ar_fail_closed(self):
+        item = self.result({'workflow_runs': None})
+        self.assertFalse(item['kallor_ok'])
+        self.assertFalse(item['redo'])
 
 
 class GodkannUtanKort391(unittest.TestCase):

@@ -15,15 +15,20 @@
 -- 1. zeus_cockpit_rapportera_272 (samma signatur, svar, rättigheter, security definer och search_path): 320:s text
 --    ordagrant utom rader märkta 394. v_godkann är sann bara när agare_kravs är false, riskklassen kritisk,
 --    blockerande_fynd uttryckligen false för samma head, CI grön och underlaget bär godkann = {head_sha: denna head,
---    url: en issue-kommentar på samma PR}. Då stoppar kvalitetsgrenen inte, och efter CI-, redo- och typkontrollerna
---    blir raden "Redo för Claudes merge" utan ägarfråga. Allt annat som förut (röd CI, fynd, utkast, ej redo,
+--    url: en issue-kommentar på samma PR} och granskningen är klar eller saknas. Då stoppar kvalitetsgrenen inte, och
+--    efter CI-, redo- och typkontrollerna blir raden "Redo för Claudes merge" utan ägarfråga, men bara om ingen fråga
+--    till ägaren för denna head är nej eller väntar (v_hinder): ägarens nej körs aldrig över, och en väntande fråga
+--    står kvar och besvaras först (den stängs inte tyst). Allt annat som förut (röd CI, fynd, utkast, ej redo,
 --    agare_kravs true ger 316:s ägarfråga).
 -- 2. zeus_merge_vakt (samma signatur, rättigheter, security definer och search_path): 316:s text ordagrant utom
 --    rader märkta 394. Före incidentärendet: GitHub-bedömningen har grön CI, samma PR, sha och head som mergebeviset
 --    (277:s zeus_merge_identitet_277), blockerande_fynd false och ingen ändring av mergevakten (egen_kod tom), och
---    Cockpits senaste verifierade läsning av PR:en har agare_kravs false, samma head, GODKÄNN på den headen, grön CI,
---    inga blockerande fynd och granskning klar eller saknas. Då skrivs en rad i zeus_sjalvandring och mergerapporten
---    kontrolleras utan ärende. Annars incidentärendet som förut (347:s svep stänger det med belägg).
+--    Cockpits senaste verifierade läsning av PR:en är gjord efter mergen (pr_lage mergad, samma merge-commit,
+--    kontrollerad_at efter merged_at) och har agare_kravs false, samma head, GODKÄNN på den headen, grön CI, inga
+--    blockerande fynd och granskning klar eller saknas, och ingen fråga till ägaren för headen från före mergen saknar
+--    ja. Då skrivs en rad i zeus_sjalvandring och mergerapporten kontrolleras utan ärende. Finns bara en läsning från
+--    före mergen väntar vakten högst 30 minuter. Annars incidentärendet som förut (347:s svep stänger det med belägg).
+--    Risk: alla parter skriver i GitHub som det delade kontot Carneteg; se STATUS.json.
 -- 3. zeus_selftest_mergevakt_cockpit_ja_316 och zeus_selftest_cockpit_fraga_320: 320:s text ordagrant utom
 --    källkontrollerna, som också godtar 394:s rapport, vakt och självtest (annars blir de röda i nattkörningen).
 -- 4. zeus_selftest_agarkort_grans_394 (7 delar, security definer, bara postgres), rullas tillbaka.
@@ -51,10 +56,10 @@ begin
   end if;
   -- De fyra som 394 ersätter: driftens eller exakt 394:s.
   for f in select * from (values
-      ('zeus_cockpit_rapportera_272(jsonb)', 'd54dac9330b83520a51bae459411aa4e', '30b46abc7e5263dcadfa8ad79c6c24ea'),
-      ('zeus_merge_vakt()', 'f766d5de6f6984acbdcd848ae7e52f29', 'e8e9f05fbde0ff4e7a55310ce81790f6'),
-      ('zeus_selftest_mergevakt_cockpit_ja_316()', 'e4371a03e8b22d8d3e8d3d49431efe32', '1904a4eb7391436955b39e5d116b86e9'),
-      ('zeus_selftest_cockpit_fraga_320()', '48b094344be5f938aa28cc5fe21c72ad', 'a09cd66af77aff346468a35ae5fef54d')) x(sig, fore, m394) loop
+      ('zeus_cockpit_rapportera_272(jsonb)', 'd54dac9330b83520a51bae459411aa4e', 'c6cf3623f86cee1931587d2974aa3bea'),
+      ('zeus_merge_vakt()', 'f766d5de6f6984acbdcd848ae7e52f29', 'fbf5baebf95cf263fd4dec300a468c43'),
+      ('zeus_selftest_mergevakt_cockpit_ja_316()', 'e4371a03e8b22d8d3e8d3d49431efe32', '06524591ef66ab6ea24805013d945bc8'),
+      ('zeus_selftest_cockpit_fraga_320()', '48b094344be5f938aa28cc5fe21c72ad', 'fe2ea5b8f93516e542d8d0da9da5b9c7')) x(sig, fore, m394) loop
     select md5(prosrc) into v from pg_proc where oid = to_regprocedure(f.sig);
     if v is null or v not in (f.fore, f.m394) then
       raise exception '394: % har en okänd källtext (md5 %) före ändringen. Ingenting ändrat.', f.sig, coalesce(v, 'saknas');
@@ -78,7 +83,7 @@ begin
   end loop;
   -- 394:s eget självtest: saknas eller exakt 394:s.
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_selftest_agarkort_grans_394()');
-  if to_regprocedure('zeus_selftest_agarkort_grans_394()') is not null and v is distinct from '926909653c2b58e93bf9eae9ac321fef' then  -- egen394:sjalvtest
+  if to_regprocedure('zeus_selftest_agarkort_grans_394()') is not null and v is distinct from '54ab609ec4078e9ae7ddf13f3f39c666' then  -- egen394:sjalvtest
     raise exception '394: zeus_selftest_agarkort_grans_394() har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
 end $kalla394$;
@@ -93,7 +98,7 @@ declare
   meta jsonb; at timestamptz; url text; resultat text;
   kval_ok boolean:=false;  -- 316
   v_rek text; v_vidja text;  -- 320
-  v_godkann boolean:=false;  -- 394
+  v_godkann boolean:=false; v_hinder boolean:=false;  -- 394
 begin
   if zeus_request_role() is distinct from 'service_role' then
     raise exception '272: bara det betrodda synkjobbet rapporterar';
@@ -117,14 +122,6 @@ begin
       ('^https://github\.com/Carneteg/Project-Zeus/pull/'||nr||'#pullrequestreview-[0-9]+$')) then
     raise exception '272: underlaget saknar giltig version, tid eller källbindning';
   end if;
-  -- 394 (Tobias 2026-12-01, "Bygg hela lösningen nu"; gränsen för ägarkortet, "ja, bygg gränsen"): en kritisk PR
-  -- utan ägarkort (agare_kravs false) med fristående GODKÄNN på exakt denna head, grön CI och uttryckligen inga
-  -- blockerande fynd stoppas inte av kvalitetsbeviset och blir redo för Claudes merge, utan ägarfråga.
-  v_godkann:=coalesce(p->'agare_kravs'='false'::jsonb and p#>>'{kvalitet,riskklass}'='kritisk'
-    and p#>'{kvalitet,blockerande_fynd}'='false'::jsonb and p#>>'{kvalitet,head_sha}'=sha and p->>'ci'='gron'
-    and jsonb_typeof(p->'godkann')='object' and p#>>'{godkann,head_sha}'=sha
-    and coalesce(p#>>'{godkann,url}','')~('^https://github\.com/Carneteg/Project-Zeus/pull/'||nr||'#issuecomment-[0-9]+$'),
-    false);  -- 394
   -- En källa per PR och atomisk avstämning även om två producenter sammanfaller.
   perform pg_advisory_xact_lock(hashtextextended('cockpit272:pr:'||nr,0));
   select * into a from zeus_arende where kalla='cockpit_arbetslage' and signatur='pr:'||nr
@@ -138,6 +135,19 @@ begin
     order by (status in ('vantar','ja')) desc,skapad_at desc limit 1 for update;
   giltigt_ja:=coalesce(q.id is not null and q.bunt=v_bunt and q.status='ja' and q.typ='ovrigt' and q.fragat_av='cockpit_atgard'
     and q.svar='ja' and q.besvarad_at is not null and q.svar_av is not null,false);
+  -- 394 (Tobias 2026-12-01, "Bygg hela lösningen nu"; gränsen för ägarkortet, "ja, bygg gränsen"): en kritisk PR
+  -- utan ägarkort (agare_kravs false) med fristående GODKÄNN på exakt denna head, grön CI, uttryckligen inga
+  -- blockerande fynd och känd granskning stoppas inte av kvalitetsbeviset och blir redo för Claudes merge, utan fråga.
+  v_godkann:=coalesce(p->'agare_kravs'='false'::jsonb and p#>>'{kvalitet,riskklass}'='kritisk'
+    and p#>'{kvalitet,blockerande_fynd}'='false'::jsonb and p#>>'{kvalitet,head_sha}'=sha and p->>'ci'='gron'
+    and coalesce(p->>'granskning','') in ('klar','saknas')
+    and jsonb_typeof(p->'godkann')='object' and p#>>'{godkann,head_sha}'=sha
+    and coalesce(p#>>'{godkann,url}','')~('^https://github\.com/Carneteg/Project-Zeus/pull/'||nr||'#issuecomment-[0-9]+$'),
+    false);  -- 394
+  -- 394: ägarens nej för denna head körs aldrig över, och en väntande fråga för denna head stängs inte tyst: den står
+  -- kvar och besvaras först (grenarna nedan, som förut). Först utan sådan fråga blir PR:en redo.
+  v_hinder:=exists (select 1 from zeus_agarbeslut x where x.pr_nummer=nr and x.bunt=v_bunt
+                    and (x.status in ('nej','vantar') or x.svar='nej'));  -- 394
   if not (p->>'kallor_ok')::boolean then
     grupp:='kommande';blockerare:='Underlag kunde inte läsas eller ändrades under kontrollen';
     nasta:='Zeus läser om källorna. Inga beslut eller nollvärden antas.';
@@ -172,7 +182,7 @@ begin
     blockerare:='Kontroller eller beroenden återstår';nasta:='Zeus slutför CI och synkar basgrenen; därefter nytt exakt granskningsunderlag.';
   elsif jsonb_typeof(p->'agare_kravs') is distinct from 'boolean' then
     grupp:='kommande';blockerare:='Beslutets omfattning är okänd';nasta:='Zeus verifierar vilka skyddade filer som berörs.';
-  elsif v_godkann then  -- 394
+  elsif v_godkann and not v_hinder then  -- 394
     blockerare:='Redo för Claudes merge';
     nasta:=left('Fristående GODKÄNN på exakt head '||sha||' ('||(p#>>'{godkann,url}')||') och grön CI. Claude mergar; '
       ||'ingen ägarfråga (gränsen för ägarkortet 2026-12-01, 394).',500);
@@ -419,13 +429,23 @@ begin
        and coalesce(zeus_merge_identitet_277(r.auto_bevis->'merge_identity',r.pr_nummer,r.sha),false) then
       select * into v_cockpit from zeus_arende c where c.kalla='cockpit_arbetslage' and c.signatur='pr:'||r.pr_nummer
        order by c.uppdaterad_at desc, c.skapad_at desc limit 1;
+      -- Läsningen ska vara gjord efter mergen (pr_lage mergad, samma merge-commit, kontrollerad_at efter merged_at),
+      -- så att den ser varje kommentar fram till mergen, också ett UNDERKÄNN. En fråga till ägaren för headen som
+      -- ställdes före mergen och inte besvarades ja (nej, väntande, eller inaktuell utan svar när rapporten såg mergen)
+      -- ger aldrig en självändring.
       if v_cockpit.id is not null and v_cockpit.underlag->>'kallor_ok'='true'
          and v_cockpit.underlag->'agare_kravs'='false'::jsonb
          and v_cockpit.underlag->>'head_sha'=r.auto_bevis->>'head_sha'
          and v_cockpit.underlag#>>'{godkann,head_sha}'=r.auto_bevis->>'head_sha'
          and v_cockpit.underlag->>'ci'='gron'
          and v_cockpit.underlag#>'{kvalitet,blockerande_fynd}'='false'::jsonb
-         and coalesce(v_cockpit.underlag->>'granskning','') in ('klar','saknas') then
+         and coalesce(v_cockpit.underlag->>'granskning','') in ('klar','saknas')
+         and v_cockpit.underlag->>'pr_lage'='mergad' and v_cockpit.underlag->>'merge_sha'=r.sha
+         and (v_cockpit.underlag->>'kontrollerad_at')::timestamptz>=(r.auto_bevis#>>'{merge_identity,merged_at}')::timestamptz
+         and not exists (select 1 from zeus_agarbeslut x where x.pr_nummer=r.pr_nummer
+                          and x.bunt='cockpit272:'||r.pr_nummer||':'||(r.auto_bevis->>'head_sha')
+                          and x.skapad_at<=(r.auto_bevis#>>'{merge_identity,merged_at}')::timestamptz
+                          and x.svar is distinct from 'ja') then
         insert into zeus_sjalvandring (vad, project_id, nyckel, fran, till, motivering, bevis)
         values ('merge', null, 'merge:pr:' || r.pr_nummer, r.auto_bevis->>'head_sha', r.sha,
                 left('Teknisk merge utan ägarkort (394, gränsen 2026-12-01): PR #' || r.pr_nummer || ' mergades till main ('
@@ -440,6 +460,11 @@ begin
          where id = r.id;
         n_prov := n_prov + 1;
         continue;
+      elsif v_cockpit.id is not null and v_cockpit.underlag->'agare_kravs'='false'::jsonb
+            and v_cockpit.underlag#>>'{godkann,head_sha}'=r.auto_bevis->>'head_sha'
+            and v_cockpit.underlag->>'pr_lage' is distinct from 'mergad'
+            and r.rapporterad_at > now() - interval '30 minutes' then
+        continue;  -- 394: Cockpits läsning efter mergen väntas in, högst 30 minuter (som verkställaren ovan)
       end if;
     end if;
     if not v_via then
@@ -561,11 +586,11 @@ begin
     -- 1: källorna och ägaradressen.
     fel[1] := case
       when (select md5(prosrc) from pg_proc where oid = 'zeus_merge_vakt()'::regprocedure)
-             not in ('f766d5de6f6984acbdcd848ae7e52f29', 'e8e9f05fbde0ff4e7a55310ce81790f6')  -- 394: 316:s eller 394:s vakt
+             not in ('f766d5de6f6984acbdcd848ae7e52f29', 'fbf5baebf95cf263fd4dec300a468c43')  -- 394: 316:s eller 394:s vakt
         then 'vakten är inte 316:s'
       when (select md5(prosrc) from pg_proc where oid = 'zeus_cockpit_rapportera_272(jsonb)'::regprocedure)
              not in ('ec16b816d863d0c880bd8ee116a9e63c', 'd54dac9330b83520a51bae459411aa4e',
-                 '30b46abc7e5263dcadfa8ad79c6c24ea')  -- 320: 316:s eller 320:s rapport; 394
+                 'c6cf3623f86cee1931587d2974aa3bea')  -- 320: 316:s eller 320:s rapport; 394
         then 'Cockpits rapport är inte 316:s eller 320:s'
       when (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_cockpit_atgarder_272()'::regprocedure) <> '943027b2413229c07efc5729a4b8fd8b'
         then '272:s självtest är inte 316:s'
@@ -1015,13 +1040,13 @@ begin
     -- 1: källorna.
     fel[1] := case
       when (select md5(prosrc) from pg_proc where oid = 'zeus_cockpit_rapportera_272(jsonb)'::regprocedure)
-             not in ('d54dac9330b83520a51bae459411aa4e', '30b46abc7e5263dcadfa8ad79c6c24ea')  -- 394
+             not in ('d54dac9330b83520a51bae459411aa4e', 'c6cf3623f86cee1931587d2974aa3bea')  -- 394
         then 'Cockpits rapport är inte 320:s'
       when (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_mergevakt_cockpit_ja_316()'::regprocedure)
-             not in ('e4371a03e8b22d8d3e8d3d49431efe32', '1904a4eb7391436955b39e5d116b86e9')  -- 394
+             not in ('e4371a03e8b22d8d3e8d3d49431efe32', '06524591ef66ab6ea24805013d945bc8')  -- 394
         then '316:s självtest är inte 320:s'
       when (select md5(prosrc) from pg_proc where oid = 'zeus_merge_vakt()'::regprocedure)
-             not in ('f766d5de6f6984acbdcd848ae7e52f29', 'e8e9f05fbde0ff4e7a55310ce81790f6')  -- 394
+             not in ('f766d5de6f6984acbdcd848ae7e52f29', 'fbf5baebf95cf263fd4dec300a468c43')  -- 394
         then 'vakten är inte 316:s'
       when (select md5(prosrc) from pg_proc where oid = 'zeus_cockpit_agarja_316(integer,text,jsonb)'::regprocedure) <> 'c205dbbaaf73f66565885cd6f6f62967'
         then 'hjälpfunktionen är inte 316:s'
@@ -1199,18 +1224,22 @@ returns table (test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public as $$
 declare
   zeus text := '{"role":"service_role"}';
+  agare text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
+  q uuid;
   namn text[] := array[
     '1. de installerade funktionerna är 394:s (rapporten, vakten, 316:s och 320:s självtest)',
     '2. kritisk PR utan ägarkort med fristående GODKÄNN på exakt head, grön CI och inga fynd: redo för Claudes merge, ingen ägarfråga',
-    '3. negativa: GODKÄNN för en annan head, utan GODKÄNN, fel form eller PR i länken, CI som kör, blockerande fynd, agare_kravs null, röd CI, granskningsfynd och ej redo ger ingen redo och ingen fråga',
+    '3. negativa: GODKÄNN för en annan head, utan GODKÄNN, fel form eller PR i länken, CI som kör, blockerande fynd, agare_kravs null, röd CI, granskningsfynd, okänd granskning och ej redo ger ingen redo; ägarens nej för headen körs inte över och en väntande fråga för headen står kvar och ska besvaras',
     '4. oförändrat: agare_kravs true ger ägarfrågan (316) också med GODKÄNN; hög risk utan kort med giltig kvalitet väntar på Zeus som förut',
-    '5. vakten: merge av kritisk PR utan ägarkort som Cockpit läst med GODKÄNN på den mergade headen blir en självändring, inget ärende',
-    '6. vakten negativa: GODKÄNN för en annan head, Cockpit med ägarkort, ingen Cockpit-läsning, röd CI, ändrad mergevakt, fynd och saknat mergebevis ger incidentärendet som förut',
+    '5. vakten: merge av kritisk PR utan ägarkort som Cockpit läst efter mergen med GODKÄNN på den mergade headen blir en självändring, inget ärende; en läsning från före mergen väntas in högst 30 minuter',
+    '6. vakten negativa: GODKÄNN för en annan head, Cockpit med ägarkort, ingen Cockpit-läsning, en läsning bara från före mergen, röd CI, ändrad mergevakt, fynd, okänd granskning, saknat mergebevis och ägarens nej eller en obesvarad fråga för headen från före mergen ger incidentärendet som förut',
     '7. rättigheter: rapporten bara för service_role, vakten för ingen API-roll, självtestet bara för postgres; security definer med search_path'];
   fel text[] := array_fill(null::text, array[7]);
   fall text[] := array['redo', 'annan_head', 'ingen_godkann', 'fel_url', 'fel_pr_url', 'godkann_strang', 'ci_kor', 'fynd_true',
-    'agare_null', 'ci_rod', 'granskning_fynd', 'ej_redo', 'agare_ja', 'hog'];
-  vfall text[] := array['godta', 'v_annan_head', 'v_agarkort', 'v_ingen_lasning', 'v_ci_rod', 'v_egen_kod', 'v_fynd', 'v_bevis_saknas'];
+    'agare_null', 'ci_rod', 'granskning_fynd', 'granskning_okand', 'ej_redo', 'nej_samma_head', 'vantar_samma_head',
+    'agare_ja', 'hog'];
+  vfall text[] := array['godta', 'v_vantar_pa_lasning', 'v_annan_head', 'v_agarkort', 'v_ingen_lasning', 'v_fore_merge',
+    'v_ci_rod', 'v_egen_kod', 'v_fynd', 'v_granskning_okand', 'v_bevis_saknas', 'v_nej', 'v_vantar'];
   rid bigint[] := '{}';
   i int;
   nr int;
@@ -1233,13 +1262,13 @@ declare
 begin
   -- 1: källorna.
   fel[1] := case
-    when (select md5(prosrc) from pg_proc where oid = 'zeus_cockpit_rapportera_272(jsonb)'::regprocedure) <> '30b46abc7e5263dcadfa8ad79c6c24ea'
+    when (select md5(prosrc) from pg_proc where oid = 'zeus_cockpit_rapportera_272(jsonb)'::regprocedure) <> 'c6cf3623f86cee1931587d2974aa3bea'
       then 'Cockpits rapport är inte 394:s'
-    when (select md5(prosrc) from pg_proc where oid = 'zeus_merge_vakt()'::regprocedure) <> 'e8e9f05fbde0ff4e7a55310ce81790f6'
+    when (select md5(prosrc) from pg_proc where oid = 'zeus_merge_vakt()'::regprocedure) <> 'fbf5baebf95cf263fd4dec300a468c43'
       then 'vakten är inte 394:s'
-    when (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_mergevakt_cockpit_ja_316()'::regprocedure) <> '1904a4eb7391436955b39e5d116b86e9'
+    when (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_mergevakt_cockpit_ja_316()'::regprocedure) <> '06524591ef66ab6ea24805013d945bc8'
       then '316:s självtest är inte 394:s'
-    when (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_cockpit_fraga_320()'::regprocedure) <> 'a09cd66af77aff346468a35ae5fef54d'
+    when (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_cockpit_fraga_320()'::regprocedure) <> 'fe2ea5b8f93516e542d8d0da9da5b9c7'
       then '320:s självtest är inte 394:s'
     else 'ok' end;
 
@@ -1275,6 +1304,7 @@ begin
         when 'agare_null' then p := p || '{"agare_kravs": null}'::jsonb;
         when 'ci_rod' then p := p || '{"ci": "rod"}'::jsonb;
         when 'granskning_fynd' then p := p || '{"granskning": "fynd"}'::jsonb;
+        when 'granskning_okand' then p := p || '{"granskning": "okand"}'::jsonb;
         when 'ej_redo' then p := p || '{"redo": false}'::jsonb;
         when 'agare_ja' then p := p || '{"agare_kravs": true}'::jsonb;
         when 'hog' then
@@ -1282,6 +1312,20 @@ begin
           p := p || jsonb_build_object('kvalitet', khog);
         else null;
       end case;
+      if s in ('nej_samma_head', 'vantar_samma_head') then
+        -- En fråga till ägaren för exakt denna head (som Cockpit ställde när PR:en krävde kort); nej eller obesvarad.
+        q := zeus_agarbeslut_skapa_v2(jsonb_build_object('typ', 'ovrigt', 'kategori', 'mandat', 'fragat_av', 'cockpit_atgard',
+          'pr_nummer', nr, 'bunt', 'cockpit272:' || nr || ':' || head, 'rubrik', 'Självtest 394: skyddad merge #' || nr,
+          'forklaring', 'Exakt kodversion: ' || head || '. Syntetisk fråga i självtest 394, rullas tillbaka.',
+          'rekommendation', 'Endast ett syntetiskt prov.', 'risk', 'Ingen extern effekt; provet rullas tillbaka.',
+          'alternativ', jsonb_build_array('Godkänn manuell merge', 'Avstå'), 'vid_ja', 'Manuell merge av denna head.',
+          'vid_nej', 'Ingen merge beställs.'));
+        if s = 'nej_samma_head' then
+          perform set_config('request.jwt.claims', agare, true);
+          perform zeus_agarbeslut_svara(q, 'nej', null);
+          perform set_config('request.jwt.claims', zeus, true);
+        end if;
+      end if;
       r := zeus_cockpit_rapportera_272(p);
       select * into a2 from zeus_arende where kalla = 'cockpit_arbetslage' and signatur = 'pr:' || nr;
       n := (select count(*) from zeus_agarbeslut x where x.pr_nummer = nr);
@@ -1290,12 +1334,19 @@ begin
         when 'ci_rod' then 'CI är röd'
         when 'granskning_fynd' then 'Granskningsfynd återstår'
         when 'ej_redo' then 'Kontroller eller beroenden återstår'
+        when 'nej_samma_head' then 'Du har avböjt denna kodversion'
+        when 'vantar_samma_head' then ''
         when 'agare_ja' then ''
         when 'hog' then 'Inväntar Zeus leverans'
         else 'Riskbaserat kvalitetsunderlag saknas eller är ogiltigt' end;
       del := case when s = 'redo' then 2 when s in ('agare_ja', 'hog') then 4 else 3 end;
       if coalesce(a2.underlag ->> 'blockerare', '?') is distinct from forvantat
-         or n <> (case when s = 'agare_ja' then 1 else 0 end)
+         or n <> (case when s in ('agare_ja', 'nej_samma_head') then 1 when s = 'vantar_samma_head' then n else 0 end)
+         -- En väntande fråga för headen står kvar (320 kan byta ut den mot en med rätt text) och ska besvaras.
+         or (s = 'vantar_samma_head' and (r ->> 'grupp' is distinct from 'nu' or r ->> 'beslut_id' is null
+             or not exists (select 1 from zeus_agarbeslut x where x.id = (r ->> 'beslut_id')::uuid and x.status = 'vantar'
+                              and x.bunt = 'cockpit272:' || nr || ':' || head)))
+         or (s = 'nej_samma_head' and (select status from zeus_agarbeslut where id = q) is distinct from 'nej')
          or (s = 'redo' and (r ->> 'beslut_id' is not null or r ->> 'grupp' is distinct from 'vantar'
                              or position(head in coalesce(a2.underlag ->> 'nasta', '')) = 0
                              or position('#issuecomment-394' in coalesce(a2.underlag ->> 'nasta', '')) = 0))
@@ -1317,20 +1368,39 @@ begin
           'sakerhetstester', true, 'negativa_tester', true, 'isolerad_provning', false, 'rollback', false),
         'riskdokumentation', 'Ändringen kan påverka körning, data eller leverans.', 'blockerande_fynd', false);
       perform set_config('request.jwt.claims', zeus, true);
+      bevis := jsonb_build_object('version', 1, 'repo', 'Carneteg/Project-Zeus', 'base', 'main', 'pr', nr,
+        'head_sha', head, 'merge_sha', sha, 'merged_at', to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'));
+      if s in ('v_nej', 'v_vantar') then
+        q := zeus_agarbeslut_skapa_v2(jsonb_build_object('typ', 'ovrigt', 'kategori', 'mandat', 'fragat_av', 'cockpit_atgard',
+          'pr_nummer', nr, 'bunt', 'cockpit272:' || nr || ':' || head, 'rubrik', 'Självtest 394: skyddad merge #' || nr,
+          'forklaring', 'Exakt kodversion: ' || head || '. Syntetisk fråga i självtest 394, rullas tillbaka.',
+          'rekommendation', 'Endast ett syntetiskt prov.', 'risk', 'Ingen extern effekt; provet rullas tillbaka.',
+          'alternativ', jsonb_build_array('Godkänn manuell merge', 'Avstå'), 'vid_ja', 'Manuell merge av denna head.',
+          'vid_nej', 'Ingen merge beställs.'));
+        update zeus_agarbeslut set skapad_at = at - interval '2 minutes' where id = q;  -- frågan ställdes före mergen
+        if s = 'v_nej' then
+          perform set_config('request.jwt.claims', agare, true);
+          perform zeus_agarbeslut_svara(q, 'nej', null);
+          perform set_config('request.jwt.claims', zeus, true);
+        end if;
+      end if;
       if s <> 'v_ingen_lasning' then
         p := jsonb_build_object('version', 1, 'pr', nr, 'head_sha', head, 'rubrik', 'Självtest 394 vakt ' || s,
           'kontrollerad_at', now(), 'lank', 'https://github.com/Carneteg/Project-Zeus/pull/' || nr,
           'ci_url', 'https://github.com/Carneteg/Project-Zeus/commit/' || head || '/checks',
           'ci', 'gron', 'granskning', 'saknas', 'granskning_url', null, 'agare_kravs', false,
-          'kallor_ok', true, 'redo', true, 'pr_lage', 'oppen', 'utkast', false, 'merge_sha', null, 'merge_identity', null,
-          'merge_ci', 'okand', 'kvalitet', kogilt,
+          'kallor_ok', true, 'redo', true, 'pr_lage', 'mergad', 'utkast', false, 'merge_sha', sha, 'merge_identity', bevis,
+          'merge_ci', 'gron', 'kvalitet', kogilt,
           'godkann', jsonb_build_object('head_sha', case when s = 'v_annan_head' then annan else head end,
             'url', 'https://github.com/Carneteg/Project-Zeus/pull/' || nr || '#issuecomment-394'));
         p := p || jsonb_build_object('agare_kravs', s = 'v_agarkort');
+        if s in ('v_fore_merge', 'v_vantar_pa_lasning') then
+          p := p || jsonb_build_object('pr_lage', 'oppen', 'merge_sha', null, 'merge_identity', null, 'merge_ci', 'okand');
+        elsif s = 'v_granskning_okand' then
+          p := p || '{"granskning": "okand"}'::jsonb;
+        end if;
         perform zeus_cockpit_rapportera_272(p);
       end if;
-      bevis := jsonb_build_object('version', 1, 'repo', 'Carneteg/Project-Zeus', 'base', 'main', 'pr', nr,
-        'head_sha', head, 'merge_sha', sha, 'merged_at', to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'));
       auto := jsonb_build_object('version', 1, 'auto', false, 'pr', nr, 'sha', sha, 'head_sha', head, 'squash', true,
         'ci', 'gron', 'c_lista', jsonb_build_array('worker_v1_2.py: C-listan: worker_v1_2.py'), 'egen_kod', '[]'::jsonb,
         'skal', jsonb_build_array('filer i C-listan', 'Kritisk kvalitetsrisk kräver separat ägarbeslut'),
@@ -1346,13 +1416,18 @@ begin
     end loop;
     perform set_config('request.jwt.claims', '', true);
     update zeus_merge_rapport set rapporterad_at = now() - interval '31 minutes' where id = any (rid);
+    update zeus_merge_rapport set rapporterad_at = now() - interval '10 minutes' where id = rid[2];  -- v_vantar_pa_lasning
     perform zeus_merge_vakt();
     for i in 1 .. array_length(vfall, 1) loop
       s := vfall[i];
       nr := 990394100 + i;
       select * into m from zeus_merge_rapport where id = rid[i];
       n := (select count(*) from zeus_arende x where x.kalla = 'merge_vakt' and x.signatur = 'merge:pr:' || nr);
-      if s = 'godta' then
+      if s = 'v_vantar_pa_lasning' then
+        if m.kontrollerad_at is not null or n <> 0 then
+          fel[5] := coalesce(fel[5] || '; ', '') || 'en läsning från före mergen väntades inte in';
+        end if;
+      elsif s = 'godta' then
         if m.kontrollerad_at is null or m.sjalvandring_id is null or m.arende_id is not null or n <> 0
            or not exists (select 1 from zeus_sjalvandring j where j.id = m.sjalvandring_id and j.nyckel = 'merge:pr:' || nr
                             and j.till = m.sha and position('394' in j.motivering) > 0
@@ -1405,11 +1480,11 @@ revoke all on function zeus_selftest_agarkort_grans_394() from public, anon, aut
 -- ================================================================ kontroll efteråt
 do $efter394$
 begin
-  if (select md5(prosrc) from pg_proc where oid = 'zeus_cockpit_rapportera_272(jsonb)'::regprocedure) <> '30b46abc7e5263dcadfa8ad79c6c24ea'
-     or (select md5(prosrc) from pg_proc where oid = 'zeus_merge_vakt()'::regprocedure) <> 'e8e9f05fbde0ff4e7a55310ce81790f6'
-     or (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_mergevakt_cockpit_ja_316()'::regprocedure) <> '1904a4eb7391436955b39e5d116b86e9'
-     or (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_cockpit_fraga_320()'::regprocedure) <> 'a09cd66af77aff346468a35ae5fef54d'
-     or (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_agarkort_grans_394()'::regprocedure) <> '926909653c2b58e93bf9eae9ac321fef' then
+  if (select md5(prosrc) from pg_proc where oid = 'zeus_cockpit_rapportera_272(jsonb)'::regprocedure) <> 'c6cf3623f86cee1931587d2974aa3bea'
+     or (select md5(prosrc) from pg_proc where oid = 'zeus_merge_vakt()'::regprocedure) <> 'fbf5baebf95cf263fd4dec300a468c43'
+     or (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_mergevakt_cockpit_ja_316()'::regprocedure) <> '06524591ef66ab6ea24805013d945bc8'
+     or (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_cockpit_fraga_320()'::regprocedure) <> 'fe2ea5b8f93516e542d8d0da9da5b9c7'
+     or (select md5(prosrc) from pg_proc where oid = 'zeus_selftest_agarkort_grans_394()'::regprocedure) <> '54ab609ec4078e9ae7ddf13f3f39c666' then
     raise exception '394: en ny funktion fick en oväntad källtext';
   end if;
 end $efter394$;

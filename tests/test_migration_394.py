@@ -93,8 +93,15 @@ class Migration394(unittest.TestCase):
                         "p#>>'{godkann,head_sha}'=sha", "#issuecomment-[0-9]+$"):
             self.assertIn(villkor, r)
         # Den nya grenen ligger efter CI-, redo- och typkontrollen och före grenen utan ägarkrav.
-        self.assertLess(r.index("elsif jsonb_typeof(p->'agare_kravs') is distinct from 'boolean' then"), r.index("elsif v_godkann then  -- 394"))
-        self.assertLess(r.index("elsif v_godkann then  -- 394"), r.index("elsif not (p->>'agare_kravs')::boolean and p#>>'{kvalitet,riskklass}'<>'kritisk' then"))
+        gren = "elsif v_godkann and not v_hinder then  -- 394"
+        self.assertLess(r.index("elsif jsonb_typeof(p->'agare_kravs') is distinct from 'boolean' then"), r.index(gren))
+        self.assertLess(r.index(gren), r.index("elsif not (p->>'agare_kravs')::boolean and p#>>'{kvalitet,riskklass}'<>'kritisk' then"))
+        # A2: v_godkann räknas efter frågeläsningen; ägarens nej och en väntande fråga för headen hindrar redo, och nej-
+        # grenen (och den befintliga frågan) nås som förut.
+        self.assertLess(r.index("giltigt_ja:=coalesce("), r.index("v_godkann:=coalesce("))
+        self.assertIn("and (x.status in ('nej','vantar') or x.svar='nej'));  -- 394", r)
+        self.assertLess(r.index(gren), r.index("elsif q.id is not null and (q.status='nej' or q.svar='nej') then"))
+        self.assertIn("and coalesce(p->>'granskning','') in ('klar','saknas')", r)
         self.assertIn("blockerare:='Redo för Claudes merge';", r)
 
     def test_vakten_ar_316s_utom_394(self):
@@ -105,7 +112,10 @@ class Migration394(unittest.TestCase):
         self.assertLess(v.index("-- Verkställaren har mergat men inte hunnit"), v.index("-- 394 (Tobias 2026-12-01"))
         for villkor in ("coalesce(r.auto_bevis->'egen_kod','[]'::jsonb)='[]'::jsonb", "zeus_merge_identitet_277(",
                         "v_cockpit.underlag->'agare_kravs'='false'::jsonb",
-                        "v_cockpit.underlag#>>'{godkann,head_sha}'=r.auto_bevis->>'head_sha'", "insert into zeus_sjalvandring"):
+                        "v_cockpit.underlag#>>'{godkann,head_sha}'=r.auto_bevis->>'head_sha'", "insert into zeus_sjalvandring",
+                        "v_cockpit.underlag->>'pr_lage'='mergad'", "and x.svar is distinct from 'ja') then",
+                        "coalesce(v_cockpit.underlag->>'granskning','') in ('klar','saknas')",
+                        "and r.rapporterad_at > now() - interval '30 minutes' then"):
             self.assertIn(villkor, v)
 
     def test_sjalvtesterna_316_och_320_andras_bara_i_kallkontrollen(self):
@@ -124,8 +134,10 @@ class Migration394(unittest.TestCase):
         self.assertIn("security definer", st.split("$$", 1)[0])
         self.assertEqual(len(re.findall(r"^    '\d+\. ", st, re.M)), 7)
         self.assertIn("raise exception 'zeus_selftest_rollback';", st)
-        for fall in ("'annan_head'", "'ingen_godkann'", "'ci_rod'", "'agare_ja'", "'v_annan_head'", "'v_agarkort'",
-                     "'v_ingen_lasning'", "'v_ci_rod'", "'v_egen_kod'", "'v_fynd'", "'v_bevis_saknas'"):
+        for fall in ("'annan_head'", "'ingen_godkann'", "'ci_rod'", "'agare_ja'", "'granskning_okand'", "'nej_samma_head'",
+                     "'vantar_samma_head'", "'v_annan_head'", "'v_agarkort'", "'v_ingen_lasning'", "'v_fore_merge'",
+                     "'v_vantar_pa_lasning'", "'v_ci_rod'", "'v_egen_kod'", "'v_fynd'", "'v_granskning_okand'",
+                     "'v_bevis_saknas'", "'v_nej'", "'v_vantar'"):
             self.assertIn(fall, st)
         for namn in (RAPPORT, VAKT, ST316, ST320):
             self.assertIn("<> '%s'" % md5(funktion(MIG, namn)), st)
@@ -162,6 +174,7 @@ class Migration394(unittest.TestCase):
                 "granskning": "saknas", "head_sha": "a" * 40, "godkann": {"head_sha": "a" * 40}}
         self.assertTrue(ca.godkann_utan_kort_ok(item))
         for andring in ({"agare_kravs": True}, {"agare_kravs": None}, {"ci": "kor"}, {"granskning": "fynd"},
+                        {"granskning": "okand"},
                         {"godkann": {"head_sha": "b" * 40}}, {"godkann": None},
                         {"kvalitet": {"riskklass": "hog", "blockerande_fynd": False}},
                         {"kvalitet": {"riskklass": "kritisk", "blockerande_fynd": None}}):
@@ -173,6 +186,7 @@ class Migration394(unittest.TestCase):
         ordning = status["driftordning"]["394"]
         self.assertTrue(ordning.startswith("Ej i drift. Kräver 274, 277, 316, 317 och 320, som är i drift."))
         self.assertIn("C-listad", ordning)
+        self.assertIn("RISK (delat konto)", ordning)
         self.assertEqual(set(z.forutsattningar("394", MIG, status)), {"274", "277", "316", "317", "320"})
         sha = lambda p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest()
         self.assertIn(sha("supabase/migrations/" + NAMN), ordning)

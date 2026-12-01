@@ -8,17 +8,17 @@ declare
   f record;
 begin
   for f in select * from (values
-      ('zeus_cockpit_rapportera_272(jsonb)', 'd54dac9330b83520a51bae459411aa4e', '30b46abc7e5263dcadfa8ad79c6c24ea'),
-      ('zeus_merge_vakt()', 'f766d5de6f6984acbdcd848ae7e52f29', 'e8e9f05fbde0ff4e7a55310ce81790f6'),
-      ('zeus_selftest_mergevakt_cockpit_ja_316()', 'e4371a03e8b22d8d3e8d3d49431efe32', '1904a4eb7391436955b39e5d116b86e9'),
-      ('zeus_selftest_cockpit_fraga_320()', '48b094344be5f938aa28cc5fe21c72ad', 'a09cd66af77aff346468a35ae5fef54d')) x(sig, fore, m394) loop
+      ('zeus_cockpit_rapportera_272(jsonb)', 'd54dac9330b83520a51bae459411aa4e', 'c6cf3623f86cee1931587d2974aa3bea'),
+      ('zeus_merge_vakt()', 'f766d5de6f6984acbdcd848ae7e52f29', 'fbf5baebf95cf263fd4dec300a468c43'),
+      ('zeus_selftest_mergevakt_cockpit_ja_316()', 'e4371a03e8b22d8d3e8d3d49431efe32', '06524591ef66ab6ea24805013d945bc8'),
+      ('zeus_selftest_cockpit_fraga_320()', '48b094344be5f938aa28cc5fe21c72ad', 'fe2ea5b8f93516e542d8d0da9da5b9c7')) x(sig, fore, m394) loop
     select md5(prosrc) into v from pg_proc where oid = to_regprocedure(f.sig);
     if v is null or v not in (f.fore, f.m394) then
       raise exception 'återställning 394: % har en okänd källtext (md5 %). Ingenting ändrat.', f.sig, coalesce(v, 'saknas');
     end if;
   end loop;
   select md5(prosrc) into v from pg_proc where oid = to_regprocedure('zeus_selftest_agarkort_grans_394()');
-  if to_regprocedure('zeus_selftest_agarkort_grans_394()') is not null and v is distinct from '926909653c2b58e93bf9eae9ac321fef' then  -- egen394:sjalvtest
+  if to_regprocedure('zeus_selftest_agarkort_grans_394()') is not null and v is distinct from '54ab609ec4078e9ae7ddf13f3f39c666' then  -- egen394:sjalvtest
     raise exception 'återställning 394: zeus_selftest_agarkort_grans_394() har en okänd källtext (md5 %). Ingenting ändrat.', v;
   end if;
 end $kalla_ater394$;

@@ -6,13 +6,13 @@
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "scripts/cockpit_atgarder.py, tests/test_cockpit_atgarder.py, supabase/migrations/394_agarkort_godkann.sql, supabase/rollback/394_agarkort_godkann.sql, tests/test_migration_394.py, tests/db/agarkort_394.sh, tests/db/agarkort_394.sql, docs/zeus/reservationer/migrationer/394.json (egen rad), docs/zeus/reservationer/uppdrag/claude-agarkort-grans-20261201.json (egen rad); delade: supabase/migrations/STATUS.json (egen post 394), tests/db/selftest.sh (394 skjuts upp, slutprov 394 i slut-3), docs/zeus/CI.md (slut-3)",
+  "skrivomrade": "scripts/cockpit_atgarder.py, tests/test_cockpit_atgarder.py, tests/test_arbetslage_synk.py (mockar för actions/runs), tests/test_migration_347.py (en källrad), supabase/migrations/394_agarkort_godkann.sql, supabase/rollback/394_agarkort_godkann.sql, tests/test_migration_394.py, tests/db/agarkort_394.sh, tests/db/agarkort_394.sql, docs/zeus/reservationer/migrationer/394.json (egen rad), docs/zeus/reservationer/uppdrag/claude-agarkort-grans-20261201.json (egen rad); delade: supabase/migrations/STATUS.json (egen post 394), tests/db/selftest.sh (394 skjuts upp, slutprov 394 i slut-3), docs/zeus/CI.md (slut-3)",
   "klart": "Mergad PR; Cockpit skapar inte längre Skyddad merge-kort för PR:er utanför de fyra punkterna (SELECT på zeus_agarbeslut efter nästa synk).",
   "beroenden": [
     "274, 277, 316, 317 och 320 i drift (394 kräver dem)"
   ],
   "kraver_tobias": "Ja: PR:en ändrar scripts/cockpit_atgarder.py (gränsen) och migration 394 ersätter mergevakten och Cockpits rapport; ägarkort och drift-ja bundet till 394:s sha256.",
-  "lage": "Byggd lokalt på claude/agarkort-grans; origin/main 7ff776f9 inmergad (ea302fd4), UNDERKÄNN på ea302fd4 rättad (39096558), och Tobias \"Bygg hela lösningen nu\" (2026-12-01) byggd ovanpå: GODKÄNN-vägen i Python och migration 394. Inte pushad.",
+  "lage": "Byggd lokalt på claude/agarkort-grans; origin/main 7ff776f9 inmergad (ea302fd4), UNDERKÄNN på ea302fd4 rättad (39096558), och Tobias \"Bygg hela lösningen nu\" (2026-12-01) byggd ovanpå: GODKÄNN-vägen i Python och migration 394. UNDERKÄNN på 3190cab8 rättat ovanpå. Inte pushad.",
   "gren": "claude/agarkort-grans",
   "pr": null
 }
