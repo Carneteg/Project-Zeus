@@ -39,6 +39,21 @@ Samma dag svarade Tobias i ett formulär om Codex reservation av `worker_v1_2.py
 |---|---|---|---|
 | "Rättning 385 (idéintaget för G0) ändrar worker_v1_2.py, som Codex har reserverat. Får Claude skriva i den filen för 385?" | "Undantag: Claude skriver (Recommended)" | `worker_v1_2.py`, som står i Codex öppna uppdrag `codex-1185-planverifiering` | *Claudes tolkning:* ett engångsundantag. Det gäller bara 385-rättningen på grenen `claude/g0-agaruppdrag-en-mening` (`make_idea_ops`, `make_underlag_ops` och `UTKAST_INSTRUKTION`). Codex reservation i övrigt är orörd: raden `codex-1185-planverifiering` ändras inte, varken `agare`, `gren` eller skrivområdet. |
 
+## 1/12 2026: G0, intaget och statusen (388)
+
+Underlag: Codex G0-simulering 2026-12-01 (`docs/zeus/overlamning/codex-g0-simulering.md` på grenen `codex/g0-simulering`), blockerarna B13 (två underlag och två uppdrag för samma mening), B5 (publicera omarkerat i idébeslutet), B15 (projektbygget står på `vantar` fast leveranskvittona är klara) och B10 (en extra ägarfråga om steget Validering → Bygge). Inget nytt ägarbeslut; rättningen bygger på två beslut som redan står i protokollet, ordagrant:
+
+| Datum | Tobias ord, ordagrant | Var |
+|---|---|---|
+| 2026-12-01 | "uppdatera och ändra till att zeus skall lösa blockers av teknisk grund själv men affärsbeslut som skall eskaleras till mig" | Kanon 2026-12-01 i `AGENTS.md` och avsnittet 1/12 2026 nedan |
+| 2026-11-27 | "Zeus sköter steget till bygge." | Avsnittet 2026-11-27 nedan |
+
+- *Claudes tolkning:* B13, B15 och B5 är tekniska blockers enligt kanon 2026-12-01: dubbletter i intaget, en status som inte följer leveransen och ett förval i formuläret ändrar inget affärsmål, pris, budget eller åtagande. De löses i migration 388 och i Kommandobryggan utan ny ägarfråga.
+- *Claudes tolkning:* B10 genomför beslutet 2026-11-27 "Zeus sköter steget till bygge.", som ersatte valet 2026-11-25 (357) men aldrig byggdes: `zeus_steg_auto_max()` blir 2, så Zeus höjer Validering → Bygge själv, loggat och möjligt att ångra. Lansering och uppåt (första gången projektet når andra människor) frågar fortfarande ägaren. Projektets första byggplan och varje plan som höjer budgeten godkänner ägaren som förut (2026-11-27, "Bara första planen och ändrad budget (Rekommenderas)").
+- *Claudes tolkning:* B5: publicera är förkryssat i idébeslutet när idén är ägarens egen (källan `tobias`), och ägaren kan kryssa ur. Budget och övriga mandat är oförändrade, och inget godkänns utan ägarens klick. Dialogtexten "Mandatet kan inte ändras i efterhand" var fel, eftersom mandattillägg finns (334). Den rättas.
+- *Claudes tolkning:* historiska rader rörs inte. Elpriskollens projektbygge står kvar på `vantar` tills en engångsrättning körs. Den skriver befintliga rader och kräver Tobias ja; den är inte byggd (`docs/reviews/FELRAPPORT-388.md`). Väntande frågor om Validering → Bygge står också kvar tills ägaren svarar.
+- 388 är C-listad. Drift sker efter fristående GODKÄNN på exakt head, grön CI och grön G0-simulering (kanon 2026-12-01 punkt 4), med DRIFT_JA bundet till SQL-filens sha256. Det här avsnittet står i en styrfil och mergas av Tobias.
+
 ## 1/12 2026: en nekad baslinjeanalys görs om i stället för att bli stående (386, grind G0)
 
 Underlag: Tobias i ett frågeformulär i Claude-sessionen 2026-12-01, efter utredningen av grind G0 (nytt projekt från ett ägaruppdrag på en mening till verifierad produktion). Utredningen (läsning av main och SELECT i drift): baslinjeanalysen för Lokal pantinsamling och Claude-BugHunter nekades fem gånger 24/11–27/11 med skälet `citatet "…" står inte i ide/efterfragan`, fast citaten står ordagrant i utdraget. 352:s citatkontroll godtar inte `ide/efterfragan` som källa för nuläget, och efter ett nej kommer varken ett nytt försök eller en fråga om Proceed eller Adjust. Orden står ordagrant.
