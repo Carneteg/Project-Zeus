@@ -110,7 +110,7 @@ Inget är byggt.
 
 | # | Förslag | Typ | Vem bygger | Prioritet |
 |---|---|---|---|---|
-| R4 | Z2a: ett okvitterat fel släpper efter en väntetid, men bara när felet bevisligen inte gav någon debitering. Ingen modell tillgänglig blir en post i beslutskön, inte ett tyst runtime_fel. | K (Växeln `index.ts:283/503/590`) + M (kvittens och avstämning) | Claude (Z2), reserv Codex | **1, pågår** |
+| R4 | Z2a: ett okvitterat fel släpper efter en väntetid, men bara när felet bevisligen inte gav någon debitering. Ingen modell tillgänglig blir en signal till Zeus (teknisk blocker som Zeus löser själv, till exempel med reserv eller byte enligt Z2b), inte ett tyst runtime_fel och inte ett ägarbeslut. | K (Växeln `index.ts:283/503/590`) + M (kvittens och avstämning) | Claude (Z2), reserv Codex | **1, pågår** |
 | R5 | Neka hela kartan i ett steg: databasens felrad ska nämna de tillåtna lagren och vad som är fel. Låt `systemkarta_spara` validera mot enum i klienten innan anropet. Låt upprepningsspärren tillåta ett nytt anrop med ändrade argument, men inte samma argument igen. | K (`worker_v1_2.py:1147`, `desktop_agent_v1_2.py:610`) | Claude (Z1-rättning), reserv Codex | 2 |
 | R11 | Växeln svarar inom gatewayens tidsgräns: ett eget svar med orsak före 504, och kortare anrop mot leverantören. Workern klassar ett 504 utan text som tillfälligt med ett omförsök. | K (Växeln `index.ts`, `worker_v1_2.py:2750`) | Claude (Z3, LiteLLM-lagret), reserv Codex | 3 |
 | R3 | Inte ett körmiljöfel: uppdragstexten och agenten. Låt verifierarens skäl följa med i ett nytt försök på en starkare modell (som Z4 för byggorder), och mät per uppdragstyp. | K (`desktop_agent_v1_2.py` omförsöket) | Claude (Z4), reserv Codex | 4 |
@@ -122,11 +122,11 @@ Inget är byggt.
 | R7 | Rättat i #924 (2026-11-20). Inget sedan dess. | – | – | klar |
 | R13, R14, R15, R16, R17 | Små (sammanlagt 10 senaste 7 dygnen). R15 är styrningsregler som fungerar som avsett och ska bli en ägarfråga, inte ett fel (Z2c). R16: verifieraren ska få ett omförsök på en annan modell. | K | Claude | låg |
 | B1–B7 | Inget pågår (0 sedan 20/11). B1 och B3 hanteras i dag av förbedömningen (280) och budgetspärren. B2 av Z3 (osäkert leverantörssvar). B6 av Z5 (prov före inlämning). | – | Claude (Z3–Z5) | ingen egen |
-| S1 | En ny migration som ersätter `zeus_moln_svep` (`342_moln_lasordning.sql:123-135`): efter två start_uteblev i rad inom en timme ska svepet sluta begära nya körningar och lägga en post om att GitHub inte startar körningar, tills en körning startar igen. Ett avbrott blir då 2 fel i stället för 15, och en signal. Kontospärren hävs i GitHubs inställningar för kontot (Tobias). | M | Claude (drift-ja med sha256), reserv Codex; kontoinställningen Tobias | 2 (för 10 %-målet) |
+| S1 | En ny migration som ersätter `zeus_moln_svep` (`342_moln_lasordning.sql:123-135`): efter två start_uteblev i rad inom en timme ska svepet sluta begära nya körningar och lägga en post om att GitHub inte startar körningar, tills en körning startar igen. Ett avbrott blir då 2 fel i stället för 15, och en signal. Vilken spärr GitHub satte går inte att se i API:t, och körningen 15:06 lyckades, så den hade redan släppt. Orsaken utreds som en teknisk fråga av Claude; bara om den visar sig vara ett affärsbeslut (plan eller betalning) går den till ägaren. | M | Claude (drift-ja med sha256), reserv Codex | 2 (för 10 %-målet) |
 | S2 | Bind raden tidigare, före första nätverksanropet, och gör ett omförsök på läsningen. | K (`cloud_runtime.py`) | Claude | låg |
 | Workflow | Ingen grundorsak ligger i `zeus-project-build.yml` eller `zeus-cloud-run.yml`. Ingen workflow-ändring föreslås. | – | – | – |
 
-**Räkneexempel för klart-villkoret.** Med R4, R5, R11, R8 och S1 borta hade de senaste sju dygnen gett cirka
+**Räkneexempel för klart-villkoret.** Med R4, R5, R11 och R8 borta och S1 nere på 2 fel hade de senaste sju dygnen gett cirka
 82 − (19 + 9 + 8 + 5 + 13) = 28 fel av 168 (17 %). För under 10 % krävs också R3 och R9, alltså verifieringsomförsöket
 i Z4 och strukturkravet i Z3.
 
