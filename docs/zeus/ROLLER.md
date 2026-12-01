@@ -1,5 +1,20 @@
 # Roller och definition av klart
 
+## Gällande bemanning från 2026-12-01
+
+Tobias beslut i [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243) står ordagrant i [ägarprotokollet](AGARBESLUT.md#bemanning-och-6040-den-1-december-2026). Det går före äldre bemanning och fördelning där de kolliderar. ChatGPT samordnar strategiskt och följer upp resultat. Codex sköter teknisk planering, fördelning, systemutveckling, testning och integrationer. Claude ansvarar för arkitektur, systemutveckling, databas, felsökning och driftsättning. Zeus ansvarar inom mandat för projektledning, modellval, arbetsfördelning och löpande verksamhet. Tobias äger affärsbeslut och övriga reserverade beslut.
+
+| Område | Ordinarie | Teknisk reserv |
+|---|---|---|
+| Databas, migrationer, Växeln, arkitektur, felsökning och drift | Claude | Codex |
+| Molnet, startunderlaget, projektmallen och Kommandobryggan | Codex | Claude |
+| Teknisk planering, kö och reservationsfil | Codex | Claude |
+| Aktivt affärsprojekt | Angiven Claude- eller Codex-byggare i ordinarie kö och projektmandat | Den andra byggaren enligt uppdragsraden |
+
+En gällande projekt- eller byggplansrad kan ha en annan uttrycklig fördelning inom sitt scope. Den tekniska reserven följer överlämningsregeln i [AGENTS.md](../../AGENTS.md) och har de merge- och driftbefogenheter som Tobias har beslutat för just arbetsdelen. Historiskt Cursor-arbete behåller sina källor och grenägare. Ett nytt tilldelat uppdrag utgår från en egen reserverad gren.
+
+Arbetsfördelningen är 60 % affärsprojekt och 40 % utveckling och stabilisering av Zeus. Kritisk säkerhet, drift och leveransprovet den 11 december går först. Ange orsak, ansvarig och återgångstid vid avvikelse. Claude och Codex kan leverera direkt inom projektmandatet. Uppföljningen anger om Zeus drev leveransen eller om Claude/Codex byggde den.
+
 ## Ändring 2026-11-25: andras PR:er och grenar
 
 Tobias 2026-11-25, ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md): "det var cursor som gjorde , punkt 3" och "ja rgeln". Bakgrund: 2026-11-25 07:08:43–07:08:48 CET stängde Cursor 13 PR:er från ägarens konto utan kommentar, och samma konto pushade 07:42 CET en main-merge till Claudes gren `claude/routning-skriva-353`.
@@ -7,7 +22,7 @@ Tobias 2026-11-25, ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md): "det var cursor
 - Ingen part stänger, öppnar igen eller pushar till en annan parts PR eller gren utan Tobias ordagranna ja för just den PR:en. "Annan parts" avgörs av grenprefixet (`claude/`, `codex/`, `cursor/` …) och uppdragsraden i `RESERVATIONER.json`, aldrig av vilket GitHub-konto åtgärden görs från; regeln gäller alla parter, också åtgärder som görs från ägarens konto. Vill en part att något görs med en annans PR skriver den en kommentar på PR:en eller ett ärende till ägaren av grenen. Massåtgärder på PR:er (fler än en PR i samma åtgärd) kräver alltid Tobias ja. Oförändrat: merge enligt kanon 2026-11-23 punkt 7 och `AUTONOMI.md` (Claude mergar efter GODKÄNN på exakt head och grön CI, Codex reserv; C-listan Tobias) och drift via `zeus-drift-godkand` påverkas inte. Undantag: reservens övertagande av ett uppdrag enligt kanon 2026-11-23 punkt 3 gäller fortfarande: reserven får pusha till ordinarie partens gren efter 4 timmar utan push, bara för det reserverade uppdraget och med bytet infört i uppdragsraden, men stänger eller öppnar aldrig igen den ordinarie partens PR. *Tobias sade ja till förslaget "en part stänger eller pushar aldrig till en annan parts PR eller gren utan Tobias ordagranna ja"; att öppna igen och massåtgärder räknas in är Claudes tolkning, som Tobias kan ändra.*
 - Kanon i [AGENTS.md](../../AGENTS.md) gäller.
 
-## Ägarbeslut 2026-11-23: tre parter med reserv och överlämning
+## Ägarbeslut 2026-11-23: tidigare bemanning och gällande överlämning
 
 Tobias 2026-11-23, ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md): "Du kan skriva ändringen. Bortse från 1019 order utan uppdaterq den istället". Beslutet ersätter ägarbeslutet 2026-11-22 nedan. Bakgrund: när en parts kvot tar slut ska en annan part kunna ta över utan att tråden tappas.
 
@@ -18,7 +33,7 @@ Tobias 2026-11-23, ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md): "Du kan skriva 
 | Molnet, startunderlaget och Kommandobryggans hem (`cloud/`, baslinjen, `40-hem.js`) | Codex | Cursor |
 | Planering, kö och reservationsfil | Codex | Claude |
 
-Tabellen bygger på förslaget som Tobias godkände; fördelningen av databas och drift till Claude är *Claudes tolkning, som Tobias kan ändra*.
+Tabellen dokumenterar områdesfördelningen före 2026-12-01. Den bygger på förslaget som Tobias godkände; fördelningen av databas och drift till Claude är *Claudes tolkning, som Tobias kan ändra*.
 
 - **Reserven tar över** när ordinarie inte har pushat eller uppdaterat överlämningen på 4 timmar medan uppdraget är öppet. Reserven fortsätter på samma gren från överlämningsfilen och skriver bytet i uppdragsraden (`byggare`, `lage`).
 - **Överlämningsfil** för varje pågående uppdrag: `docs/zeus/overlamning/<uppdrag-id>.md` (mall i `overlamning/README.md`). Den uppdateras vid varje push.
@@ -39,7 +54,7 @@ Codex och Cursor arbetar endast med Zeus under perioden. Varje byggare får sin 
 
 ## Tidigare beslut och rutiner
 
-Avsnitten nedan dokumenterar tidigare bemanning, arbetsfördelning och rutiner. Det aktiva beslutet 2026-11-23 överst och [AGENTS.md](../../AGENTS.md) styr perioden. Säkerhets-, budget-, mandat- och driftgrindarna gäller fortsatt.
+Avsnitten nedan dokumenterar tidigare bemanning, arbetsfördelning och rutiner. Det aktuella beslutet 2026-12-01 och [AGENTS.md](../../AGENTS.md) styr perioden. Säkerhets-, budget-, mandat- och driftgrindarna gäller fortsatt.
 
 ## Ändring 2026-11-22: Kimi utgår ur Zeus
 

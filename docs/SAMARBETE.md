@@ -1,6 +1,6 @@
 # Samarbete: så bygger vi Zeus
 
-> Aktiv bemanning från 2026-11-22 följer [kanon i AGENTS.md](../AGENTS.md). Codex samordnar. Claude, Kimi och Gemini är pausade.
+> Aktiv bemanning och ansvar följer [ägarbeslutet den 1 december](zeus/AGARBESLUT.md#bemanning-och-6040-den-1-december-2026) och [kanon i AGENTS.md](../AGENTS.md). ChatGPT samordnar strategiskt. Claude och Codex bygger och följer den tekniska fördelningen i [ROLLER.md](zeus/ROLLER.md). Cursor-fördelningar nedan är historik. Fördela arbetet 60 % på affärsprojekten och 40 % på Zeus enligt ägarbeslutets företräde. Redovisa vem som drev varje leverans.
 
 **Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](zeus/KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
 

@@ -6,8 +6,9 @@
   "granskare": "fristående Codex-underagent",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "AGENTS.md, docs/zeus/{AGARBESLUT,ROLLER,KO,BYGGPLAN}.md, docs/zeus/{BYGGPLAN,RESERVATIONER}.json, docs/SAMARBETE.md, scripts/byggplan.py, riktade byggplansprov, egen uppdragsrad och överlämning under docs/zeus/overlamning/. Styrs av ägarens merge.",
+  "skrivomrade": "AGENTS.md, docs/zeus/{AGARBESLUT,ROLLER,KO,BYGGPLAN}.md, docs/zeus/{BYGGPLAN,RESERVATIONER}.json, docs/SAMARBETE.md, scripts/byggplan.py, tests/test_byggplan.py, överlämning under docs/zeus/overlamning/, egna uppdragsraden samt enbart statusproveniens i cursor-k9-bestall-funktion-20261128.json och claude-k3-projektlage-verifierat-20261129.json. Tobias mergar styrändringen.",
   "klart": "Aktiva Zeus-uppdrag väljs för Claude/Codex, reserv- och 11/12-villkor gäller, historiska Cursor-PR/ägare och grenprov bevaras, ordagrann källa och överlämning finns.",
   "lage": "Beställt 2026-12-01 i #1243. Ingen ändring av Cursor-PR, drift-, konto- eller skrivbehörigheter.",
-  "gren": "codex/zeus-bemanning-60-40-1243"
+  "gren": "codex/zeus-bemanning-60-40-1243",
+  "pr": 1246
 }
