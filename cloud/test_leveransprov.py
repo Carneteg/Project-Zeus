@@ -143,6 +143,7 @@ class UtslagIDom(unittest.TestCase):
           <p id="water">42 cm</p><div class="loading">Laddar</div>
         """
         self.assertEqual(self.utslag(dom, ['water']), {})
+        self.assertEqual(self.utslag(dom.replace('z-index:5', 'z-index:5;pointer-events:none'), ['water']), {})
         self.assertEqual(self.utslag('<p id="water">42 cm</p>', ['water']), {'water': '42 cm'})
 
 

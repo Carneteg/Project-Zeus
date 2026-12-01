@@ -38,12 +38,9 @@ def har_funktionsbevis(kvitto, sha, krav):
 
 
 _FUNKTIONSPROV = r"""
-({ids, maxText}) => {
-    const candidates = new Map(ids.map(id => [id, []]));
-    for (const element of document.querySelectorAll('[id]')) {
-        const matches = candidates.get(element.id);
-        if (matches && matches.length < 2) matches.push(element);
-    }
+({id, maxText}) => {
+    const matches = Array.from(document.querySelectorAll('[id]')).filter(element => element.id === id);
+    if (matches.length !== 1) return null;
 
     const ignored = 'head,noscript,script,style,template,canvas,iframe,object,embed,dialog:not([open])';
     const clipping = new Set(['hidden', 'clip']);
@@ -52,21 +49,21 @@ _FUNKTIONSPROV = r"""
         if (!styles.has(element)) styles.set(element, getComputedStyle(element));
         return styles.get(element);
     };
-    function visibleText(node) {
+    function textPoints(node) {
         const textStyle = styleFor(node.parentElement);
         if (parseFloat(textStyle.fontSize) === 0 ||
-            /^rgba\([^)]*,\s*0(?:\.0+)?\)$/.test(textStyle.webkitTextFillColor)) return false;
+            /^rgba\([^)]*,\s*0(?:\.0+)?\)$/.test(textStyle.webkitTextFillColor)) return null;
         let left = 0, top = 0, right = innerWidth, bottom = innerHeight;
         let child = null;
         for (let element = node.parentElement; element; child = element, element = element.parentElement) {
-            if (element.matches(ignored + ',[hidden],[inert],[aria-hidden="true"]')) return false;
+            if (element.matches(ignored + ',[hidden],[inert],[aria-hidden="true"]')) return null;
             if (element.localName === 'details' && !element.open &&
-                child !== Array.from(element.children).find(e => e.localName === 'summary')) return false;
+                child !== Array.from(element.children).find(e => e.localName === 'summary')) return null;
             const style = styleFor(element);
             if (style.display === 'none' || ['hidden', 'collapse'].includes(style.visibility) ||
                 style.contentVisibility === 'hidden' || Number(style.opacity) === 0 ||
                 /\bopacity\(0(?:%|\.0+)?\)/.test(style.filter) ||
-                style.clip !== 'auto' || style.clipPath !== 'none' || style.maskImage !== 'none') return false;
+                style.clip !== 'auto' || style.clipPath !== 'none' || style.maskImage !== 'none') return null;
             if (element !== document.documentElement && element !== document.body &&
                 (clipping.has(style.overflowX) || clipping.has(style.overflowY))) {
                 const clip = element.getBoundingClientRect();
@@ -83,43 +80,65 @@ _FUNKTIONSPROV = r"""
         const range = document.createRange();
         range.selectNodeContents(node);
         const rects = Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
-        const owner = node.parentElement;
-        return rects.length > 0 && rects.every(rect => {
-            if (rect.left < left - 0.5 || rect.top < top - 0.5 || rect.right > right + 0.5 ||
-                rect.bottom > bottom + 0.5) return false;
-            // Text in a fixed loading layer's shadow still has layout boxes.
-            // Chromium's hit testing can detect coverage at points on the text.
-            return [0.2, 0.5, 0.8].every(x =>
-                document.elementFromPoint(rect.left + rect.width * x, rect.top + rect.height / 2) === owner);
-        });
+        if (rects.length === 0 || rects.some(rect => rect.left < left - 0.5 || rect.top < top - 0.5 ||
+            rect.right > right + 0.5 || rect.bottom > bottom + 0.5)) return null;
+        return rects.flatMap(rect => [0.2, 0.5, 0.8].map(x => [
+            Math.floor(rect.left + rect.width * x), Math.floor(rect.top + rect.height / 2),
+        ]));
     }
 
-    const results = Object.create(null);
-    for (const [id, elements] of candidates) {
-        if (elements.length !== 1) continue;
-        const element = elements[0];
-        element.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
-        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-        const fragments = [];
-        let length = 0;
-        while (walker.nextNode()) {
-            const node = walker.currentNode;
-            if (node.nodeType === Node.ELEMENT_NODE && node.localName === 'br' && node.getClientRects().length > 0) {
-                fragments.push(' ');
-                length += 1;
-            } else if (node.nodeType === Node.TEXT_NODE && visibleText(node)) {
-                fragments.push(node.data);
-                length += node.length;
+    const element = matches[0];
+    element.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    const fragments = [], points = [];
+    const owners = new Map();
+    globalThis.zeusProbeTextOwners = [];
+    let length = 0;
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (node.nodeType === Node.ELEMENT_NODE && node.localName === 'br' && node.getClientRects().length > 0) {
+            fragments.push(' ');
+            length += 1;
+        } else if (node.nodeType === Node.TEXT_NODE) {
+            const seen = textPoints(node);
+            if (seen === null) continue;
+            const owner = node.parentElement;
+            if (!owners.has(owner)) {
+                owners.set(owner, globalThis.zeusProbeTextOwners.length);
+                globalThis.zeusProbeTextOwners.push(owner);
             }
-            if (length > 4 * maxText) break;
+            for (const [x, y] of seen) points.push([owners.get(owner), x, y]);
+            fragments.push(node.data);
+            length += node.length;
         }
-        if (length > 4 * maxText) continue;
-        const value = fragments.join('').replace(/\s+/gu, ' ').trim();
-        if (value && Array.from(value).length <= maxText) results[id] = value;
+        if (length > 4 * maxText || points.length > 192) return null;
     }
-    return results;
+    const value = fragments.join('').replace(/\s+/gu, ' ').trim();
+    return value && Array.from(value).length <= maxText ? {value, points} : null;
 }
 """
+
+
+def _chrome_eval(session, context, expression, *, by_value=True):
+    reply = session.send('Runtime.evaluate', {
+        'contextId': context, 'expression': expression, 'returnByValue': by_value, 'timeout': 8000,
+    })
+    if 'exceptionDetails' in reply:
+        raise ValueError('Chrome lämnade inget funktionsutfall')
+    return reply['result']
+
+
+def _obehindrad_text(session, context, points):
+    owners = {}
+    for index, x, y in points:
+        if index not in owners:
+            owner = _chrome_eval(session, context, f'globalThis.zeusProbeTextOwners[{index}]', by_value=False)
+            owners[index] = session.send('DOM.describeNode', {'objectId': owner['objectId']})['node']['backendNodeId']
+        # CDP checks the actual hit, including painted elements with pointer-events:none.
+        hit = session.send('DOM.getNodeForLocation', {'x': x, 'y': y, 'ignorePointerEventsNone': True})
+        if hit['backendNodeId'] != owners[index]:
+            return False
+    return bool(points)
 
 
 def utslag_i_dom(page, krav):
@@ -128,14 +147,13 @@ def utslag_i_dom(page, krav):
     try:
         frame = session.send('Page.getFrameTree')['frameTree']['frame']['id']
         world = session.send('Page.createIsolatedWorld', {'frameId': frame, 'worldName': 'zeus-leveransprov'})
-        inputs = json.dumps({'ids': krav, 'maxText': MAX_TEXT})
-        reply = session.send('Runtime.evaluate', {
-            'contextId': world['executionContextId'], 'expression': f'({_FUNKTIONSPROV})({inputs})',
-            'returnByValue': True, 'timeout': 8000,
-        })
-        result = reply.get('result', {}).get('value')
-        if 'exceptionDetails' in reply or not isinstance(result, dict):
-            raise ValueError('Chrome lämnade inget funktionsutfall')
+        context = world['executionContextId']
+        result = {}
+        for namn in krav:
+            inputs = json.dumps({'id': namn, 'maxText': MAX_TEXT})
+            sample = _chrome_eval(session, context, f'({_FUNKTIONSPROV})({inputs})')['value']
+            if sample and _obehindrad_text(session, context, sample['points']):
+                result[namn] = sample['value']
         return result
     finally:
         session.detach()
