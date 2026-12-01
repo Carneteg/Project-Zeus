@@ -1,0 +1,14 @@
+{
+  "id": "codex-acceptansprov-3",
+  "vad": "Verifiera att två samtidiga projekt förblir isolerade när det ena har tekniskt hinder och väntar på ägarens affärsbeslut.",
+  "kedjesteg": "C7/acceptansprov 3",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "tests/db/projektledare_verkstall_390.sql (återbruk av provuppställning), tests/db/projektledare_verkstall_390.sh (kör det avskilda acceptansprovet), tests/db/acceptansprov_3*, docs/zeus/overlamning/codex-acceptansprov-3.md, docs/zeus/reservationer/uppdrag/codex-acceptansprov-3.json",
+  "klart": "Aktiv B når bunden verifiering medan A behåller tekniskt hinder och obearbetat affärsbeslut. Återstart, behörighet, projektbindning och verifierbar kostnadsisolering provas genom samma PG16-kedja.",
+  "lage": "Beställt 2026-12-01. Staplad på exakt #1214; eget testarbete utan drift.",
+  "gren": "codex/acceptansprov-3-projektisolering",
+  "pr": null
+}
