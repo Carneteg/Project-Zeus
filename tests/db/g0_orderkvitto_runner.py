@@ -22,6 +22,7 @@ class LocalClient:
     def __init__(self, database):
         self.database = database
         self.calls = []
+        self.rejections = []
 
     def rpc(self, name, args):
         signature = RPC_TYPES[name]
@@ -31,7 +32,12 @@ class LocalClient:
         query = f"select to_jsonb(public.{name}({params})) from jsonb_to_record(:'args'::jsonb) r({signature});"
 
         def execute():
-            result = self.database.json(query, service=True, args=args)
+            try:
+                result = self.database.json(query, service=True, args=args)
+            except RuntimeError as err:
+                self.rejections.append((name, str(err)))
+                print(f"G0 lokal PostgreSQL avvisade {name}: {err}", flush=True)
+                raise
             self.calls.append((name, dict(args), result))
             return SimpleNamespace(data=result)
         return SimpleNamespace(execute=execute)

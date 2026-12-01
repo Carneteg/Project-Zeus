@@ -50,10 +50,22 @@ class ReviewModel:
         reason = ("Specifikationens sex sakprov är uppfyllda." if all(findings.values())
                   else "Specifikationens sakprov faller: " + ", ".join(k for k, ok in findings.items() if not ok) + ".")
         reason += " Startsidan är fortfarande projektmallen och styrker inget av de tre produktkraven."
-        verdict = [dict(nr=item["nr"], uppfyllt=False,
-                        motivering="Dokumentprovet ger inget fullständigt belägg för detta kvalitetskriterium.")
+        changed = set(git("diff","--name-only",state["base"],head).decode().splitlines())
+        journal = projektbygge.journal_path(state["payload"])
+        paths = {DELIVERABLE, journal, projektbygge.order_path(state["payload"])}
+        verified = {
+            "Ordern är uppfylld: målet och varje klart-när är gjorda och syns i diffen.": all(findings.values()),
+            "Det finns prov (tester eller en körd kontroll) som visar att ändringen fungerar.": all(findings.values()),
+            "Inga ändringar utanför orderns mål och sökvägar.": changed == paths,
+            "Byggjournalen är uppdaterad med vad som byggdes och vad nästa del behöver veta.":
+                "Nästa del" in git("show",f"{head}:{journal}").decode(),
+        }
+        assert {k["text"] for k in self.criteria} == set(verified), self.criteria
+        verdict = [dict(nr=item["nr"], uppfyllt=verified[item["text"]],
+                        motivering="Prövat i det inlämnade Git-trädet och det separata sakprovet.")
                    for item in self.criteria]
-        return {"content": [tool("utlatande", 1, godkand=False, motivering=reason, kriterier=verdict)]}
+        state["review_ok"] = all(verified.values())
+        return {"content": [tool("utlatande", 1, godkand=state["review_ok"], motivering=reason, kriterier=verdict)]}
 
 
 def full_run(database, fixture, repo, plan, order, job, red):
@@ -107,7 +119,7 @@ def full_run(database, fixture, repo, plan, order, job, red):
             builder = FakeVaxel([
                 [tool("write_file", 1, sokvag=DELIVERABLE, innehall=text)],
                 [tool("write_file", 2, sokvag=projektbygge.journal_path(payload),
-                      innehall=f"# Byggjournal\n\n## Del 1: {payload['titel']}\nSkrev {DELIVERABLE}.\n"),
+                      innehall=f"# Byggjournal\n\n## Del 1: {payload['titel']}\nSkrev {DELIVERABLE}. Nästa del måste bygga den publika användarsidan.\n"),
                  tool("klar", 3, sammanfattning="Specifikationsdokumentet är inlämnat för prov.")],
             ], kostnad=0)
             builder.modeller = {model_name(payload["bygg"])}
@@ -137,6 +149,12 @@ def full_run(database, fixture, repo, plan, order, job, red):
                  "zeus_byggorder_forbedomning_spara", "zeus_byggorder_inlamnad", "zeus_byggorder_granskad",
                  "zeus_forsok_logga", "zeus_moln_klar"]
     observed = [name for name, _, _ in client.calls if name in canonical]
+    if red:
+        canonical.remove("zeus_forsok_logga")
+        assert len(client.rejections) == 1 and client.rejections[0][0] == "zeus_forsok_logga", client.rejections
+        assert "ett godkännande kräver att varje kriterium är uppfyllt" in client.rejections[0][1], client.rejections
+    else:
+        assert not client.rejections, client.rejections
     assert observed == canonical, observed
     submitted = database.json(ORDER_SNAPSHOT, order_id=order["id"])
     row = submitted["order"]
@@ -147,17 +165,21 @@ from zeus_moln_korningar k join agent_tasks t on t.id=k.task_id
 left join zeus_forsok f on f.task_id=t.id and f.order_id=k.byggorder_id
 where k.id=:'id'::uuid group by k.status,t.status;
 """, id=job)
-    assert counts == {"run":"klar", "task":"completed", "attempts":1, "result":"godkand", "logged_head":state["head"]}, counts
+    assert counts == {"run":"klar", "task":"completed", "attempts":0 if red else 1,
+                      "result":None if red else "godkand", "logged_head":None if red else state["head"]}, counts
     assert row["status"] == "godkand" and row["head_sha"] == row["verifierad_sha"] == state["head"], row
     assert repo.head() != base and repo.git("rev-parse", repo.head()+"^").decode() == base
     assert repo.git("rev-parse", repo.head()+"^{tree}") == repo.git("rev-parse",state["head"]+"^{tree}")
     adapter = state["adapter"]
     assert adapter.ci_ok and all(value == (not red) for value in adapter.facts.values())
-    assert state["review"] and adapter.comments and "stoppar inte" in adapter.comments[0]
+    assert state["review"] and state["review_ok"] == (not red)
+    assert bool(adapter.comments) == red
+    if red:
+        assert "stoppar inte" in adapter.comments[0]
     assert state["publication"]["utfall"] == "ofullstandig" and submitted["kvitton"] == 1
     print("G0 orderprov " + json.dumps({"dokument":adapter.facts,"mall_ci":adapter.ci_ok,"projekt":fixture["project"],
           "plan":plan["plan"],"order":order["id"],"head":state["head"],"main":repo.head(),
-          "granskarfamilj":state["review"],"rad":"underkand","forsok":counts,
+          "granskarfamilj":state["review"],"rad":"underkand" if red else "godkand","forsok":counts,
           "saknas":state["publication"]["kvitto"]["saknas"],"produkt_verifierad":False}, ensure_ascii=False),flush=True)
     return state
 
