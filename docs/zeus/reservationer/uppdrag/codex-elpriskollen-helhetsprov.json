@@ -6,7 +6,7 @@
   "granskare": "fristående granskare",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "cloud/elpriskollen_*.py, cloud/test_elpriskollen_*.py, scripts/elpriskollen_helhetsprov.py och egna prov-/överlämningsfiler",
+  "skrivomrade": "cloud/preview_http.py (läsning av svarshuvuden), cloud/elpriskollen_*.py, cloud/test_elpriskollen_*.py, scripts/elpriskollen_helhetsprov.py och egna prov-/överlämningsfiler",
   "klart": "De fem kriterierna har egna provutfall och ett fel på en känd release kan aldrig ge godkänd helhet.",
   "beroenden": "Två betrodda observationer från #1215 runt produktprovet, källa på samma SHA, Chromium och isolerad npm-körning.",
   "kraver_tobias": "Inget nytt mandat eller ny behörighet begärs.",
