@@ -1,5 +1,13 @@
 # Ägarbeslut
 
+## Portföljens mål 2026-12-01
+
+Tobias i Codex-chatten den 1 december, ordagrant.
+
+> Jag tycker att vi kan ta bort kravet på max 5 investerade ägar timmar i veckan, det är oväsentligt och likaså att målet är 75 000 kr. Just nu är fokuset på att få Zeus att agera som en hjärna och styra alla projekten samt kunna leverera på det. Vi skall ej heller fastna i polymorphic, det är bara ett exempel på när jag är skeptisk att Zeus klarar av det.
+
+Portföljmålet om 75 000 kr per månad i tre månader och taket på fem ägartimmar per vecka utgår. Zeus ska styra arbetet mellan projekten och driva varje aktivt projekt till en leverans som uppfyller dess beslutade krav. Tekniska hinder hanteras inom projektets mandat och affärsbeslut lyfts till Tobias enligt kanonen nedan. Polymorphic är ett exempel i bedömningen av den förmågan.
+
 ## 1/12 2026: G0, ett ägaruppdrag på en mening blir ett idékort utan kundbevis (385)
 
 Underlag: Tobias skickade 2026-12-01 en idé på en mening via Kommandobryggan → Idéer → Ny idé (inklistrad text, filnamn `egen_ide.txt`, 100 byte): "Bygg en sida som visar dagens vattenstånd och badtemperatur vid tre svenska badplatser, med prov." Underlaget blev `ofullstandigt` med saknas = {efterfragan, intaktsmodell, konkurrenter, kostnad, risker, stoppvillkor}, fast agenten själv skrev utkast för alla sex fälten. Inget idékort skapades och ingen ägarfråga kom. Tobias fick sedan frågan i ett formulär i Claude Code-sessionen. Orden står ordagrant.
@@ -45,6 +53,17 @@ Underlag: Codex G0-simulering 2026-12-01 (`docs/zeus/overlamning/codex-g0-simule
 - *Claudes tolkning:* B5: publicera är förkryssat i idébeslutet när idén är ägarens egen (källan `tobias`), och ägaren kan kryssa ur. Budget och övriga mandat är oförändrade, och inget godkänns utan ägarens klick. Dialogtexten "Mandatet kan inte ändras i efterhand" var fel, eftersom mandattillägg finns (334). Den rättas.
 - *Claudes tolkning:* historiska rader rörs inte. Elpriskollens projektbygge står kvar på `vantar` tills en engångsrättning körs. Den skriver befintliga rader och kräver Tobias ja; den är inte byggd (`docs/reviews/FELRAPPORT-388.md`). Väntande frågor om Validering → Bygge står också kvar tills ägaren svarar.
 - 388 är C-listad. Drift sker efter fristående GODKÄNN på exakt head, grön CI och grön G0-simulering (kanon 2026-12-01 punkt 4), med DRIFT_JA bundet till SQL-filens sha256. Det här avsnittet står i en styrfil och mergas av Tobias.
+
+## 1/12 2026: en nekad baslinjeanalys görs om i stället för att bli stående (386, grind G0)
+
+Underlag: Tobias i ett frågeformulär i Claude-sessionen 2026-12-01, efter utredningen av grind G0 (nytt projekt från ett ägaruppdrag på en mening till verifierad produktion). Utredningen (läsning av main och SELECT i drift): baslinjeanalysen för Lokal pantinsamling och Claude-BugHunter nekades fem gånger 24/11–27/11 med skälet `citatet "…" står inte i ide/efterfragan`, fast citaten står ordagrant i utdraget. 352:s citatkontroll godtar inte `ide/efterfragan` som källa för nuläget, och efter ett nej kommer varken ett nytt försök eller en fråga om Proceed eller Adjust. Orden står ordagrant.
+
+| Tobias ord, ordagrant | Gäller | Betyder i praktiken |
+|---|---|---|
+| "Rätta Zeus, kör om G0 (Recommended)" | Grind G0 och baslinjens nej | Zeus rättas så att ett nej på baslinjeanalysen ger ett nästa steg, och G0 körs om från början när rättningen är i drift. |
+| "kör alla tre förslagen" | Förslagen i samma formulär | *Claudes tolkning:* de tre delarna i uppdraget för migration 386: (1) en nekad baslinjeanalys görs om automatiskt med nejets skäl som underlag, högst två gånger, med trigger och svep varje timme, bara för analysuppdrag skapade efter installationen; (2) citatkontrollen godtar ett ordagrant citat ur idéns `ide/efterfragan` för nuläget; (3) efter sista försöket ett ärende hos claude (klass arbete), ingen ägarfråga. Vilka tre förslag formuläret visade står inte ordagrant här. |
+
+*Claudes tolkning:* av de två vägarna för citaten (godta idékortets fält som källa, eller släppa citatkravet för nuläget hos idéprojekt utan repo) är den första den minsta säkra: citatet prövas fortfarande ordagrant, `ide/efterfragan` skrivs bara av databasen ur den godkända idén, och syftet beläggs fortfarande inte ur efterfrågan. Rapporten avgör inget om efterfrågebevis (Tobias 2026-11-24: "det är jag som avgör det och inte zeus"); den visar citatet med källan, och ägaren svarar Proceed eller Adjust. Ramarna från 2026-11-27 ("Zeus skall hantera dessa") och 2026-11-30 ("Det får inte bli en ägarfråga." och "Ett stopp av det slaget ska alltid ge ett nästa steg inom en timme, så att ordern aldrig står still.") gäller också här. Mandat, budget, nycklar och nödstopp ändras inte. Pantinsamlingens och BugHunters nekade uppdrag skapades före installationen och rörs inte av 386. Migrationen kräver fristående granskning och Tobias drift-ja bundet till sha256; inget drift-ja är givet.
 
 ## 1/12 2026: tekniska blockers löser Zeus, affärsbeslut tar Tobias
 

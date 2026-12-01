@@ -120,7 +120,12 @@ function instVisaVarde(rad){
  const v=rad.varde;
  return (v===true?'Ja':v===false?'Nej':v===null||v===''?'tomt':typeof v==='object'?JSON.stringify(v):String(v))+(rad.enhet&&v!==null&&typeof v!=='boolean'?' '+rad.enhet:'');
 }
-function instEtikett(item,rader){return INST_ETIKETT[item.id]||(item.kalla.nyckel&&rader?.[0]?.beskrivning)||item.id;}
+function instEtikett(item,rader){
+ const beskrivning=item.kalla.nyckel&&rader?.[0]?.beskrivning;
+ if(item.id==='trappa.steg5_sek'&&beskrivning==='Intäktstrappan steg 5, planens mål: nettovinst en hel kalendermånad.')
+  return 'Board OS steg 5 · tröskel för styrelsens kvartalsförslag';
+ return INST_ETIKETT[item.id]||beskrivning||item.id;
+}
 // Ett värde på själva raden: nyckelns varde, eller en tabellrad med en enda kolumn (arbetsyta.budget).
 // Flera kolumner eller flera rader har inget enda värde och ska visa Öppna, inte se ut som en rubrik.
 function instKortVarde(item,rader){

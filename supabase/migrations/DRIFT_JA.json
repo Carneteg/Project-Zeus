@@ -755,6 +755,13 @@
       "kalla": "Tobias i Claude Code-sessionen 2026-12-01, ordagrant: \"384 drift-ja a3e617ccda46ca9ecd0d01af9d96cbfe262023054d7da1e18c3a5edb60044a68\" och \"Du mergar drift ja för 384\". PR #1202 mergad 2916c180 efter fristående GODKÄNN och grön CI på d99ab92a; SQL-filen och återställningen har oförändrade summor sedan dess. Det tidigare ja:t för d574fbb3 gäller inte. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
       "sql_sha256": "a3e617ccda46ca9ecd0d01af9d96cbfe262023054d7da1e18c3a5edb60044a68",
       "rollback_sha256": "2ccd8eb37ea48f306126ea0df0360c5ab0124e634b2b44b4950d62a4c6cbb24a"
+    },
+    "389": {
+      "datum": "2026-12-01",
+      "citat": "389 drift-ja 983bcfdcf8e640cc12017a3810f9ee0f803fc6cdaacebc4f51dd8a33aa4f1ec7",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-01, ordagrant: \"389 drift-ja 983bcfdcf8e640cc12017a3810f9ee0f803fc6cdaacebc4f51dd8a33aa4f1ec7\". PR #1212 mergad 6408554b; fristående granskning (Claude-underagent) på 3841233e: migrationen håller, förkontrollerna stämmer mot drift (SELECT 2026-12-01 10:14 CET), inga rader raderas eller skrivs över; sha256 för SQL-filen och återställningen räknade om på main. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "983bcfdcf8e640cc12017a3810f9ee0f803fc6cdaacebc4f51dd8a33aa4f1ec7",
+      "rollback_sha256": "1450f1b4cbfdd7b01d4a5cfaa22580d52aecc1083ba31c0a3fd3305ceb3fed37"
     }
   },
   "readback_environment_audit": {
