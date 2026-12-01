@@ -185,6 +185,11 @@ def main():
                 # runs its own self-test, which needs the full production chain. It only writes rows to its own table
                 # zeus_rollhandelse and does not touch the three legacy consumers measured here.
                 continue
+            if number == 386:
+                # 386 requires 352 (352's zeus_pastaende_kontroll and zeus_selftest_underlag_ide_352, checked by md5),
+                # which this probe never installs (see above). 386 only retries a rejected baseline analysis and lets the
+                # current state cite the idea's demand excerpt, not the three legacy consumers measured here.
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path
