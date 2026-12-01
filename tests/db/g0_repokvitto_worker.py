@@ -19,13 +19,7 @@ PROBE_DB = "zeus_selftest_g0_med_produkttester"
 REPO_ORG = "zeus-projekt-kvitto-prov"
 SYNTHETIC_REPO_ID = 38301232
 TEMPLATE_FILE = "ORDER.md"
-MODEL_PLAN = {
-    "motivering": "Börja med en liten lässida för projektets två mätvärden.",
-    "delar": [{"nr": 1, "titel": "Visa båda mätvärdena på en sida",
-               "mal": "Visa aktuellt vattenstånd och badtemperatur för en ort.",
-               "klart_nar": ["Vattenstånd i centimeter samt badtemperatur med ort och tid visas."],
-               "sokvagar": ["index.html"], "nya": ["index.html"], "uppskattad_sek": 3, "klass": "koda-liten"}],
-}
+LEVERABEL = "docs/specifikation.md"
 RPC = {
     "zeus_planrepo_ta_383": ":'p_run_id'::bigint",
     "zeus_planrepo_kontrollera_383": ":'p_project'::uuid, :'p_lease'::uuid, :'p_run_id'::bigint",
@@ -185,7 +179,8 @@ and to_regclass('supabase_migrations.schema_migrations') is null);
     if local is not True:
         raise RuntimeError("G0/X6 kräver den markerade kastbara databasen via lokal socket.")
     value = db.json("""
-select jsonb_build_object('project', m.project_id, 'worker', w.id, 'board_sha', m.board_sha, 'baseline', a.id)
+select jsonb_build_object('project', m.project_id, 'worker', w.id, 'board_sha', m.board_sha,
+                          'baseline', a.id, 'gap', a.gap)
 from zeus_projektmandat m join zeus_ideer i on i.id = m.ide_id and i.project_id = m.project_id
 join zeus_malprofil k on k.project_id = m.project_id and k.status = 'gallande' and k.kalla = 'agare_proceed'
 join zeus_projektanalys a on a.project_id = m.project_id and a.id = k.analys_id and a.status = 'godkand'
@@ -197,7 +192,13 @@ and (zeus_installning('bygge.planera_auto') #>> '{}') = 'false';
 """)
     if not isinstance(value, dict) or not all(value.get(key) for key in ("project", "worker", "board_sha", "baseline")):
         raise RuntimeError("Samma aktiva Proceed, beslut och projektmandat måste finnas före provet.")
-    return value
+    gaps = value.get("gap", [])
+    technical = [step for step in gaps if step.get("typ") == "bygg" and step.get("klass") == "A"
+                 and step.get("steg") == "Teknisk specifikation och databasdesign"
+                 and step.get("utfall") == "Specifikation som textdokument"]
+    if len(technical) != 1 or type(technical[0].get("nr")) is not int:
+        raise RuntimeError("Den sparade baslinjen saknar det entydiga tekniska steget för textleverabeln.")
+    return value | {"gap_step": technical[0]}
 
 
 def setup(db):
@@ -247,26 +248,31 @@ where id=:'task'::uuid and claimed_by=:'w'::uuid and status='claimed' returning 
     assert result == task
 
 
-def plansvar(fixture, *, bound=True):
-    plan = MODEL_PLAN.copy()
-    if bound:
-        plan["motivering"] += f" [BASELINE {fixture['baseline']}]"
+def plansvar(fixture, *, bound=True, gap_number=None):
+    stage = fixture["gap_step"]
+    prefix = f"[BASELINE {fixture['baseline']}] " if bound else ""
+    plan = {
+        "motivering": prefix + "Ta fram den tekniska specifikationen och databasdesignen först.",
+        "delar": [{"nr": 1, "gap_steg": stage["nr"] if gap_number is None else gap_number,
+                   "titel": stage["steg"], "mal": "Beskriv designen för vattenstånd och badtemperatur för en ort.",
+                   "klart_nar": [f"{LEVERABEL} beskriver dataflöde, centimeter, Celsius, mättid, ort och saknad data."],
+                   "sokvagar": [LEVERABEL], "nya": [LEVERABEL], "uppskattad_sek": 3, "klass": "koda-liten"}],
+    }
     return "Syntetiskt plansvar.\n\u0060\u0060\u0060json\n" + json.dumps(plan, ensure_ascii=False) + "\n\u0060\u0060\u0060"
 
 
-def check_missing_baseline(db, fixture, task):
+def check_rejected_plan(db, fixture, task, reply, reason):
     observed = db.json("""
 begin;
 update agent_tasks set status='completed', completed_at=clock_timestamp(), result=:'resultat'
 where id=:'task'::uuid and claimed_by=:'w'::uuid and status='running';
+reset role;
 select jsonb_build_object('orsak', e.data->>'orsak',
   'planer', (select count(*) from zeus_byggplaner where foreslagen_av_task=:'task'::uuid))
 from agent_events e where e.task_id=:'task'::uuid and e.event_type='byggplan_forslag_nekat';
 rollback;
-""", service=True, w=fixture["worker"], task=task, resultat=plansvar(fixture, bound=False))
-    assert observed == {"orsak": f"zeus_spärr: planen hänvisar inte till den godkända baslinjen ([BASELINE {fixture['baseline']}])",
-                        "planer": 0}, observed
-    print("G0/X6: det annars giltiga plansvaret utan sitt baslinje-ID nekades av den ordinarie grinden.", flush=True)
+""", service=True, w=fixture["worker"], task=task, resultat=reply)
+    assert observed == {"orsak": reason, "planer": 0}, observed
 
 
 def submit_plan(db, fixture, task):
@@ -295,7 +301,8 @@ def plan_for(db, task):
     return db.json("""
 select jsonb_build_object('plan', p.id, 'status', p.status, 'sha', p.sha256, 'repo_orsak', p.repo_orsak,
                           'repo_last_sha', p.repo_last_sha, 'repo_lasning_id', p.repo_lasning_id,
-                          'fraga', a.id, 'fragestatus', a.status)
+                          'fraga', a.id, 'fragestatus', a.status,
+                          'fraga_text', a.forklaring, 'del', p.delar->0)
 from zeus_byggplaner p join zeus_agarbeslut a on a.byggplan_id=p.id
 where p.foreslagen_av_task=:'task'::uuid;
 """, task=task)
@@ -375,19 +382,27 @@ and data->>'project_id'=:'p' and data->>'orsak'='repo_saknas'));
                             allowed_failure=True, plan=old_plan["plan"], sha=old_plan["sha"])
         assert denied.returncode and "saknar ett giltigt läskvitto" in denied.stderr.decode(), denied.stderr
         private_repo(db, fixture, github)
-        task = db.rpc("zeus_planrepo_forlagg_383", {})
-        if not task:
-            # Felsök samma interna hinder med ersättningen inom en transaktion som rullas tillbaka.
-            blocker = db.json("""
+        # Behåll ordinarie dygnsram. En lokal tidsfixtur går först till strax före,
+        # sedan strax efter gränsen. Den tidiga planen och ägarfrågan måste överleva väntan.
+        assert db.rpc("zeus_planrepo_forlagg_383", {}) is None
+        assert plan_for(db, old_task) == old_plan
+        db.execute("""update agent_tasks set created_at=now()-interval '23 hours 59 minutes'
+where id=:'task'::uuid and status='completed';""", task=old_task)
+        assert db.rpc("zeus_planrepo_forlagg_383", {}) is None
+        assert plan_for(db, old_task) == old_plan
+        blocker = db.json("""
 begin;
 set local zeus.byggorder_fn='1';
 update zeus_byggplaner set status='ersatt', beslutad_at=now() where id=:'plan'::uuid and status='forslag';
 select to_jsonb(zeus_nasta_plan_hinder(:'p'::uuid));
 rollback;
 """, plan=old_plan["plan"], p=fixture["project"])
-            raise AssertionError(f"383 köade inte om efter giltigt repo; faktiskt hinder: {blocker}; "
-                                 f"ursprungligt förslag efter anropet: {plan_for(db, old_task)}")
-        assert task != old_task
+        assert blocker == "vantar: högst ett planeringsuppdrag per projekt och dygn", blocker
+        print("G0/X6: samma tidiga plan väntar strax innanför den ordinarie dygnsramen.", flush=True)
+        db.execute("""update agent_tasks set created_at=now()-interval '24 hours 1 minute'
+where id=:'task'::uuid and status='completed';""", task=old_task)
+        task = db.rpc("zeus_planrepo_forlagg_383", {})
+        assert task and task != old_task, "383 köade inte om när den verifierade tidsgränsen passerats"
         settled = plan_for(db, old_task)
         assert settled["status"] == "ersatt" and settled["fragestatus"] == "inaktuell", settled
         assert db.rpc("zeus_planrepo_forlagg_383", {}) is None
@@ -399,11 +414,20 @@ rollback;
     proof = read_repo(db, fixture, task, github)
     print(f"G0/X6: ordinarie worker sparade läskvitto för {github.repo} vid lokal Git-SHA {proof['sha']}.", flush=True)
     if not early:
-        check_missing_baseline(db, fixture, task)
+        baseline_reason = f"zeus_spärr: planen hänvisar inte till den godkända baslinjen ([BASELINE {fixture['baseline']}])"
+        check_rejected_plan(db, fixture, task, plansvar(fixture, bound=False), baseline_reason)
+        missing_gap = max(step["nr"] for step in fixture["gap"]) + 1
+        check_rejected_plan(db, fixture, task, plansvar(fixture, gap_number=missing_gap),
+                            "zeus_spärr: del 1 spårar inte till ett steg i gapet (gap_steg)")
+        print("G0/X6: den ordinarie grinden nekade utelämnad baslinjereferens och okänt gapsteg.", flush=True)
     assert db.json("select count(*) from zeus_byggplaner where foreslagen_av_task=:'t'::uuid;", t=task) == 0
     plan = submit_plan(db, fixture, task)
     assert plan["repo_orsak"] is None and plan["repo_last_sha"] == proof["sha"]
     assert plan["repo_lasning_id"] == proof["id"] and plan["status"] == "forslag", plan
+    stage = fixture["gap_step"]
+    assert plan["fragestatus"] == "vantar" and stage["steg"] in plan["fraga_text"], plan
+    assert plan["del"]["gap_steg"] == stage["nr"] and plan["del"]["titel"] == stage["steg"], plan
+    assert plan["del"]["sokvagar"] == [LEVERABEL] and LEVERABEL in plan["del"]["klart_nar"][0], plan
     assert db.rpc("zeus_planrepo_forlagg_383", {}) is None
     db.execute("select zeus_byggplan_planera();")
     expected = {"mandat": fixture["board_sha"], "uppdrag": 2 if early else 1, "planer": 2 if early else 1,
