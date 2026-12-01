@@ -1,0 +1,14 @@
+{
+  "id": "codex-g0-mandat-kriterier",
+  "vad": "G0: reproducera vägen från ett deduplicerat ägarunderlag till ett versionsbundet mandat och visa vad som händer när Styrelsen utelämnar produktproven.",
+  "kedjesteg": "G0",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "tests/db/g0_mandat.sql, tests/db/g0_mandat.sh, docs/zeus/overlamning/codex-g0-mandat-kriterier.md, docs/zeus/reservationer/uppdrag/codex-g0-mandat-kriterier.json",
+  "klart": "Isolerade prov styrker steg och roller före och efter en simulerad attest samt visar vad v3 låser när Styrelsen saknar produkttester.",
+  "lage": "Fristående regression. Ändringar i Styrelsens och v3:s normala väg samordnas efter #1213.",
+  "gren": "codex/g0-mandat-kriterier",
+  "pr": null
+}
