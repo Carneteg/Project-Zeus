@@ -1,4 +1,4 @@
-name: Sakprov 394 på exakt d52af5e9
+name: Sakprov 394 på exakt 1063314e
 on:
   push:
     branches:
@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: d52af5e9662a9cab0742b47079c075730dd2f3df
+          ref: 1063314e01dee7318bc5f5c366b1d1c6ca3f7bc3
           path: .zeus-ci/candidate
           persist-credentials: false
       - name: Kör ordinarie 392–394-fixtur med avstängd dispatch

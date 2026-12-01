@@ -63,7 +63,7 @@ k4repo=
 if [ "$#" -eq 4 ]; then
     [ "$4" = k4 ]
     K4=$(cd "$3" && pwd)
-    [ "$(git -C "$K4" rev-parse --verify HEAD)" = d52af5e9662a9cab0742b47079c075730dd2f3df ]
+    [ "$(git -C "$K4" rev-parse --verify HEAD)" = 1063314e01dee7318bc5f5c366b1d1c6ca3f7bc3 ]
     while read -r sokvag vantad; do
         verifiera "$K4/$sokvag" "$vantad"
     done <<'K4_BLOBS'
@@ -82,13 +82,13 @@ cloud/projektslut_prov.py c43d87111f252c94fad4f55a962bb9f019cb326b
 cloud/elpriskollen_receipt.py 8a1531462522e2c4cc695f1d8a86d28c176895db
 supabase/migrations/394_projektslut_attestoverlamning.sql 7dc9bf3ac5f3f2cc4adae587a1741b0430041eb5
 supabase/rollback/394_projektslut_attestoverlamning.sql 933160324e8b4c00a056d5285d8357fb0432d3c8
-tests/db/projektslut_granskning_394.sql 64eed0201bc81076cd32ef9d674a2371d978d5fb
+tests/db/projektslut_granskning_394.sql 3b34507b973f1e6f5c3564b93072916d22d01661
 K4_BLOBS
     k4repo="$TMP/k4"
     mkdir "$k4repo"
     git -C "$K4" archive --output="$TMP/k4.tar" HEAD
     tar -xf "$TMP/k4.tar" -C "$k4repo"
-    printf '%s\n' 'Verifierade #1233 d52af5e9 och den ordinarie provkedjan 392, 393 och 394.'
+    printf '%s\n' 'Verifierade #1233 1063314e och den ordinarie provkedjan 392, 393 och 394.'
 fi
 printf '%s\n' 'Verifierade #1187 3264da73 och #1214 951b2dc3 inklusive migrations- och rollbackfiler. Båda har samma 388-bas.'
 
