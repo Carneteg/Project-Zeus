@@ -6,10 +6,15 @@ Den första läsporten kontrollerar att GitHubs repoid, varje PR:s bas och head,
 
 ```sh
 python3 scripts/projekt_publiceringsbevis.py --underlag /path/to/390-case-underlag.json
+python3 scripts/projekt_publiceringsbevis.py --underlag /path/to/390-case-underlag.json --kodunderlag
 python3 -m unittest cloud.test_projekt_publiceringsbevis
 ```
 
-Arbetsbeskrivningen i det första kommandot förutsätter behörighet att använda produktionens uppgifter. Proven ersätter all extern transport och skapar inga credentials. Outputen `publication_chain_observed` är GitHubs revisionsbevis. `project_requirements_verified` är alltid falskt.
+Båda CLI-anropen förutsätter befintlig behörighet att läsa det registrerade projektets repo. Proven använder lokala Git-objekt och ersätter all extern transport. Resultatet `publication_chain_observed` är GitHubs revisionsbevis. `project_requirements_verified` är alltid falskt.
+
+`--kodunderlag` läser GitHubs jämförelse mellan första orderns bas och slutreleasen. Det stämmer av jämförelsens bas, commitordning och fillista mot hela Git-träd med kontrollerade objekt-ID:n. `net_changes` visar skillnaderna vid release, `order_changes` visar varje orders skillnad och `intermediate_only_paths` visar vilka ändrade sökvägar som återställdes helt före release. Ändringar innehåller mode och objekt-ID före och efter. Den ordinarie projektspecifika läsvägen används sedan för själva filinnehållet. [GitHubs jämförelse-API](https://docs.github.com/en/rest/commits/commits#compare-two-commits)
+
+Om en lista är avkortad eller identiteten avviker returnerar tillvalet en felkod och lämnar `code_review_input` tomt. En redan verifierad publiceringskedja finns kvar i samma svar. CLI-anropet utan flaggan fortsätter ge grundbeviset med samma anrop och svarsformat. Kodunderlaget är indata till en framtida fristående granskning.
 
 För full leverans måste en ny riktig aktör i ordinarie kö fortfarande granska produktens krav och koden på exakt release, med verifierad arbetsidentitet skild från de faktiska byggarna, och en aktiv claim knuten till samma projekt. Eventuella tillägg, blockerande fynd, kravversion, pilot, stopp och publiceringsmandat prövas på nytt vid 143. Återanvänd `zeus_granskning_spara` och 143:s frysning och verifiering först när den särskilda exekveringsvägen och riktiga oberoende är visade. Den verifierade GitHub-historiken kan användas som externt underlag för kvitto, utan att upprepa den tidigare pushen.
 
