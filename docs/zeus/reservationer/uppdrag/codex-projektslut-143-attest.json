@@ -5,12 +5,12 @@
   "byggare": "codex",
   "granskare": "fristående Codex-underagent",
   "reserv": "claude",
-  "status": "köad",
-  "skrivomrade": "En separat Codex-gren, efter kontroll av aktiva reservationer. Befintliga 143-funktioner och publiceringsflöde påverkas först efter att det verkliga orderkvitto-, provider- och claimspåret har visats i kastbar kedja.",
+  "status": "pågår",
+  "skrivomrade": "cloud/projekt_publiceringsbevis.py med test, scripts/projekt_publiceringsbevis.py, egen reservation och överlämning. Eventuell senare migration kräver eget ledigt nummer.",
   "klart": "Ordinarie mottagare producerar en oberoende granskning av den exakta releasen, täcker samtliga låsta kriterier, knyter verifierad verklig publicering och stödjer 143:s attest med rätt aktiv claim. Tidigare leverans, tom byggarlogg, fel release, gamla krav och endast 394:s arbetskvittens får ingen attest.",
   "beroenden": "#1214/390, #1222/392, #1229/393, #1233/394 samt 376:s faktiska order- och publiceringskvitton.",
   "kraver_tobias": "Eventuell C-listad merge och separat driftbeslut. Oförändrade affärsbeslut och mandat.",
-  "lage": "Köad. 143:s givna workerflöde använder verklig granskning och egen push i ett pågående projektbyggsuppdrag. Motsvarande fristående mottagare för redan publicerad molnrelease behöver bevis eller byggas.",
-  "gren": null,
+  "lage": "Första fristående delen läser och styrker faktisk PR och merge på redan publicerad release. Arbetet för ordinarie fristående produkt-/kodgranskning och 143-kopplingen återstår.",
+  "gren": "codex/projektslut-143-publiceringsbevis",
   "pr": null
 }
