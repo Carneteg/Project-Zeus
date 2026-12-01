@@ -1,0 +1,13 @@
+{
+  "id": "codex-byggorder-forsta-forsok",
+  "vad": "Visa hur ofta en byggorder godkänns på första försöket i projektets ordinarie styrvy.",
+  "kedjesteg": "C7/C8",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "sites-admin/v3/src/js/52b-styrning-vy.js (byggordrarnas mätetal), sites-admin/test-v3-styrning.cjs, sites-admin/v3/index.html (genererad), docs/zeus/overlamning/codex-byggorder-forsta-forsok.md, docs/zeus/reservationer/uppdrag/codex-byggorder-forsta-forsok.json",
+  "klart": "Projektets egen fullständiga orderhistorik ger räknare, urval, stopp och omförsök. Vid tom eller oläsbar datakälla visas inget beräknat procenttal.",
+  "lage": "Läsning genom projektets befintliga zeus_byggplan_lage. Prov och källgranskning på exakt version före merge.",
+  "gren": "codex/byggorder-forsta-forsok"
+}
