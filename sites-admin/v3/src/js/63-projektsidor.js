@@ -356,13 +356,12 @@ function prLageKortKort(lr,puls,plan,forl,verifierat){
 }
 
 async function prLasSida(pid){
- const [projekt,ko,lage,forlopp,hand,puls,plan,verifierat]=await Promise.all([
+ const [projekt,lage,forlopp,hand,puls,plan,verifierat]=await Promise.all([
   las(async()=>{
    const d=await lasTabell(sb.from('board_projects').select('*').eq('id',pid).limit(1),'Projektet');
    if(!d.length)throw new Error('Projektet hittades inte');
    return d[0];
   }),
-  las(()=>lasBeslutsko()),
   lasProjektLage(),
   las(async()=>{
    try{return await lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>q.eq('project_id',pid).limit(1));}
@@ -390,7 +389,7 @@ async function prLasSida(pid){
   }),
   prLasVerifieratSakert(pid)
  ]);
- return {projekt,ko,lage,forlopp,hand,puls,plan,verifierat};
+ return {projekt,lage,forlopp,hand,puls,plan,verifierat};
 }
 async function vyProjektsida(pid,detalj=null){
  const id=String(pid||valtProjekt||'');
@@ -416,14 +415,15 @@ async function vyProjektsida(pid,detalj=null){
   const [d,extra]=await Promise.all([prLasSida(id),agarLasProjektExtra(id)]);
   if(!aktuell())return;
   if(d.projekt.fel)throw new Error(d.projekt.fel);
-  const p=d.projekt.data,ko=d.ko.fel?[]:d.ko.data||[],lr=lageRad(id,d.lage);
+  const p=d.projekt.data,lr=lageRad(id,d.lage);
+  const klassade=extra.agarbeslut.data;
+  const mina=klassade?.rader.filter(r=>r.project_id===id)||[];
   if(p?.id!==id||typeof p.name!=='string')throw new Error('Projektuppgifterna följer inte den här projektlänken.');
   const railIdx=prRailModell?.projekt?.findIndex(x=>x.id===id)??-1;
   const farg=(railIdx>=0&&prRailModell.projekt[railIdx].farg)||prFarg(p,railIdx>=0?railIdx:0);
-  const info=await lasStannaIds(ko.filter(r=>r.project_id===id||r.niva==='zeus'));
+  const info=await lasStannaIds(mina);
   if(!aktuell())return;
-  beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;beslutRader=ko;
-  const mina=sorteraKo(ko.filter(r=>r.project_id===id));
+  beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;beslutRader=mina;
   const agarIds=new Set(mina.filter(r=>r.kalla==='agarbeslut').map(r=>r.id));
   const agarMap=new Map((await lasAgarbeslutRader([...agarIds])).map(a=>[a.id,a]));
   if(!aktuell())return;
@@ -437,7 +437,7 @@ async function vyProjektsida(pid,detalj=null){
   const mandatText=typeof p.mandate==='string'&&p.mandate.trim()?p.mandate.trim().slice(0,140):null;
   const publicerad=!!(forl&&((typeof forl.url==='string'&&forl.url)||forl.bygg_status==='klar'));
   const besok=false; // besöksräkning saknas i förloppsraden; noden visas som senare tills kedjesteg 8 finns
-  const antal=apBeslutsantal(extra.agarbeslut.data,id);
+  const antal=apBeslutsantal(klassade,id);
   const nuText=lageKant(lr)?(lr.lage==='zeus_arbetar'?lr.nasta_steg:(lr.lage==='pausad'?'Projektet är pausat':null)):null;
   const senast=(d.hand.data||[]).slice(0,5)
    .map(h=>({tid:tid(h.tid||h.skapad_at),text:h.rubrik||h.handelse||h.typ||'Händelse'}));
@@ -451,7 +451,8 @@ async function vyProjektsida(pid,detalj=null){
    +agarProjektHtml(id,{extra,lr,hand:handRader,verifierat:d.verifierat,projektAt:p.updated_at})
    +prLageKort(lr,puls,plan,forl,handRader,agarLedarModell(extra.projektledare).slutsats,d.verifierat)
    +'<div class="pr-layout"><div>'+prKedjaHtml(lr,per,publicerad,besok)
-   +(d.ko.fel?'<p class="dampad">Beslutskön kunde inte läsas.</p>':mina.length?'':'<p class="dampad">Inga öppna beslut för projektet i kön.</p>')+'</div>'
+   +(antal===null?'<p class="dampad">Ägarbesluten kunde inte klassas fullständigt. <a href="#beslut">Öppna beslutskön</a></p>':
+    mina.length?'':'<p class="dampad">Inga klassade öppna ägarbeslut för projektet.</p>')+'</div>'
    +prPanelHtml(lr,nuText,senast)+'</div></div>';
   // Uppdatera rälens badge för just detta projekt utan ny läsning.
   if(prRailModell){

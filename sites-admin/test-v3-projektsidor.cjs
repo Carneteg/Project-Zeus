@@ -210,6 +210,15 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
     { order_id: U(61), project_id: P1, pr_nummer: 8, mergad_sha: 'b'.repeat(40), adress: 'https://zeus-mingle.vercel.app', status: 'ofullstandig', klar_at: null },
     kvitto,
   ];
+  const tekniskt = U(93), oklassat = U(94);
+  const originalKo = D.zeus_beslutsko.slice(), originalBeslut = D.zeus_agarbeslut.slice();
+  const baslinje = originalKo.find(r => r.id === ZB);
+  D.zeus_beslutsko.push({...baslinje,id:tekniskt,rubrik:'Teknikrad i gammal kö'}, {...baslinje,id:oklassat,rubrik:'Oklassad rad i gammal kö'});
+  D.zeus_agarbeslut = [
+    {...originalBeslut[0],beslutsklass:'affar'}, ...originalBeslut.slice(1),
+    { id:tekniskt,project_id:P1,status:'vantar',beslutsklass:'teknisk' },
+    { id:oklassat,project_id:P1,status:'vantar',beslutsklass:null },
+  ];
   ctx.aktuellRutt = ctx.RUTT.projektsida;
   await ctx.BYGGDA.projektsida(P1);
   const sida = el('vy').innerHTML;
@@ -234,6 +243,16 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   const kortHtml = ctx.beslutKort(p1Rad);
   assert(kortHtml && /class="[^"]*beslut/.test(kortHtml), 'beslutKort ger beslut-klass');
   assert(sida.includes(kortHtml), 'projektsidan bäddar in beslutKort-HTML oförändrad (M3)');
+  assert(!sida.includes('Teknikrad i gammal kö')&&!sida.includes('Oklassad rad i gammal kö'), 'teknisk och oklassad rad visas inte som ägaråtgärd i kedjan');
+  assert(sida.includes('Ägarbesluten kunde inte klassas fullständigt.')&&sida.includes('href="#beslut">Öppna beslutskön'), 'oklassad rad ger okänd täckning och fungerande källväg');
+  fel.zeus_agarbeslut = true;
+  await ctx.BYGGDA.projektsida(P1);
+  const olast = el('vy').innerHTML;
+  assert(olast.includes('Ägarbesluten kunde inte klassas fullständigt.')&&!olast.includes('Inga klassade öppna ägarbeslut'), 'läsfel räknas aldrig som tom beslutskö');
+  assert(!olast.includes('Teknikrad i gammal kö')&&!olast.includes('Oklassad rad i gammal kö'));
+  delete fel.zeus_agarbeslut;
+  D.zeus_beslutsko = originalKo;
+  D.zeus_agarbeslut = originalBeslut;
 
   // ---- esc runt projektnamn (M3) ----
   const xss = ctx.prHuvudHtml({ name: 'A <b>X</b>' }, '#f00', null, null, null, 0);

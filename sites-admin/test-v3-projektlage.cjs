@@ -248,7 +248,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     let t = setup(d); await t.ctx.vyPortfolj(); let h = t.h();
     const rad = radAv(h, P);
     assert(rad.includes('data-budgetvarning') && rad.includes('Den troliga totalen är högre än budgeten.') && rad.includes('Trolig total 640') && rad.includes('href="#projekt/' + P + '/styrning">Höj byggbudgeten'), 'Portföljens rad: budgetvarningen med siffror och länk');
-    assert(h.includes('Väntar på dig · 2'), 'budgetvarningen räknas inte i Väntar på dig');
+    assert(h.includes('Projektsteg som väntar på dig · 2'), 'budgetvarningen räknas inte i Väntar på dig');
     t = setup(d); await t.ctx.vyArbetsrum(P); h = t.h(); const pl = sektion(h, 'arbOmraden');
     assert(pl.includes('data-budgetvarning') && pl.includes('Trolig total 640') && pl.includes('Höj byggbudgeten') && pl.includes('Väntar på dig · 2') && /Plan <small>2 väntar på dig<\/small>/.test(pl), 'Arbetsrummets Plan: budgetvarningen, utan att ändra antalet');
     // Förloppet kan inte läsas: varningen är okänd, inte frånvarande.
@@ -261,7 +261,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
   {
     const d = bas(); d.lage = [LAGE_P, LAGE_Q, { ...LAGE_Q }];
     let t = setup(d); await t.ctx.vyPortfolj();
-    assert(t.h().includes('Väntar på dig · okänt'), 'dubbla project_id: läget är okänt');
+    assert(t.h().includes('Projektsteg som väntar på dig · okänt'), 'dubbla project_id: läget är okänt');
     const g = bas(); delete g.lage; g.zeus_audit = [{ niva: 'projekt', project_id: Q, kontroll: 'ci', rubrik: 'CI', lage: 'varning', bevis: 'långsam', kalla: 'GitHub' }];
     t = setup(g); await t.ctx.vyKarta(); t.ctx.oppna('cell:' + Q);
     assert(t.panel().includes('data-karta-lage="okand"') && t.panel().includes('Gult i audit: CI: långsam.'), 'okänt läge: gult i audit står kvar');
@@ -372,7 +372,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     const t = setup(d); await t.ctx.vyPortfolj(); const h = t.h(), rad = radAv(h, P);
     assert(rad.includes('data-varning="deadline-amber"') && /\d dagar kvar till deadline/.test(rad), 'Portföljen: gul deadlinevarning');
     assert(rad.includes('data-varning="bygge"') && rad.includes('Bygget misslyckades'), 'Portföljen: misslyckat bygge');
-    assert(h.includes('Väntar på dig · 2') && rad.includes('data-halsa="behover-dig"'), 'varningarna ändrar inte antalet eller läget');
+    assert(h.includes('Projektsteg som väntar på dig · 2') && rad.includes('data-halsa="behover-dig"'), 'varningarna ändrar inte antalet eller läget');
   }
 
   // ---- (k) matris: pausat, arkiverat (dödad och fasen Avvecklat), okänt, rad saknas, blockerad hos tobias i varje vy ----
