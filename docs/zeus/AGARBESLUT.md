@@ -8,6 +8,37 @@ Tobias i Codex-chatten den 1 december, ordagrant.
 
 Portföljmålet om 75 000 kr per månad i tre månader och taket på fem ägartimmar per vecka utgår. Zeus ska styra arbetet mellan projekten och driva varje aktivt projekt till en leverans som uppfyller dess beslutade krav. Tekniska hinder hanteras inom projektets mandat och affärsbeslut lyfts till Tobias enligt kanonen nedan. Polymorphic är ett exempel i bedömningen av den förmågan.
 
+## 1/12 2026: G0, ett ägaruppdrag på en mening blir ett idékort utan kundbevis (385)
+
+Underlag: Tobias skickade 2026-12-01 en idé på en mening via Kommandobryggan → Idéer → Ny idé (inklistrad text, filnamn `egen_ide.txt`, 100 byte): "Bygg en sida som visar dagens vattenstånd och badtemperatur vid tre svenska badplatser, med prov." Underlaget blev `ofullstandigt` med saknas = {efterfragan, intaktsmodell, konkurrenter, kostnad, risker, stoppvillkor}, fast agenten själv skrev utkast för alla sex fälten. Inget idékort skapades och ingen ägarfråga kom. Tobias fick sedan frågan i ett formulär i Claude Code-sessionen. Orden står ordagrant.
+
+| Fråga, ordagrant | Tobias val, ordagrant | Gäller | Betyder i praktiken |
+|---|---|---|---|
+| "G0 stannade vid idéintaget: Zeus kräver fullt affärsunderlag (bl.a. belagd efterfrågan) innan ett idékort skapas, trots ditt beslut 28/11 att kundbevis inte ska krävas för att bygga. Hur går vi vidare?" | "Rätta Zeus, kör om G0 (Recommended)" | Idéintaget för ägarens egna underlag: migration 385 (`supabase/migrations/385_agaruppdrag_utan_belagg.sql`) och `worker_v1_2.py` (gren `claude/g0-agaruppdrag-en-mening`) | Ett underlag som ägaren själv har lämnat (`zeus_ide_underlag_skicka`, bara `is_admin`) stannar inte som ofullständigt för att affärsfälten saknas. Zeus fyller dem med egna utkast märkta "ANTAGANDE (Zeus): ", lämnar efterfrågan som en tom lista, och databasen märker den med texten "Inte belagd; ägarens uppdrag, bevis krävs inte före bygget (ägarbeslut 2026-11-28)". Idékortet går sedan till rådets skills, Domaren, The board och beslutskön som vanligt, där Tobias godkänner med budget och mandat. |
+
+Ägarbesluten som rättningen bygger på, ordagrant:
+
+| Datum | Tobias ord, ordagrant | Var |
+|---|---|---|
+| 2026-11-24 | "att den kräver efterfrågebevis tycker jag skall bort helt, det är jag som avgör det och inte zeus", "så den frågan/kravet skall aldrig ställas" | Avsnittet 2026-11-24 nedan (fasgrinden, 357) |
+| 2026-11-28 | "jag anser dock inte att det skall krävas bevis innan produkten eller tjänsten är byggd på att det finns kunder" | Ägarens plan för G0; förs in här ordagrant eftersom det inte stod i repot |
+
+- *Claudes tolkning:* "ägarens egna underlag" är underlag som lämnats med `zeus_ide_underlag_skicka`, alltså av ägaren (`is_admin`), och de uppdrag med `[IDÉUNDERLAG]` som bara den funktionen skapar. Bevakningen, GitHub-bevakningen, importen och ägarens direkta formulär i `zeus_ide_skapa` beter sig som förut och kräver belagd efterfrågan med url.
+- *Claudes tolkning:* ett underlag blir fortfarande ofullständigt när titel eller problem inte går att utläsa, eftersom det då inte finns något uppdrag att bygga ett kort av. Det är samma beteende som `[KOR_ANDA]` (2026-10-31), redan vid första körningen.
+- *Claudes tolkning:* "kör om G0" betyder att ägaren lämnar sitt underlag igen när 385 och workern är i drift. Rättningen kör inte om det gamla underlaget (det är låst när det fått sitt utfall), lägger ingen ny ägarfråga och ändrar inga spärrar för pengar, mandat, budget, nycklar eller nödstopp. 385 kräver Tobias drift-ja bundet till SQL-filens sha256 (C-listan).
+
+Tobias fick sedan veta att `docs/ZEUS-UPPDRAG.md` (Flödet, punkt 1) fortfarande krävde "belagd efterfrågan med källor" för idékort, och svarade samma dag, ordagrant:
+
+| Tobias ord, ordagrant | Gäller | Betyder i praktiken |
+|---|---|---|
+| "ändra ZEUS-UPPDRAG" | `docs/ZEUS-UPPDRAG.md`, Flödet punkt 1 | Idékortets fält är problem, målgrupp, efterfrågan (belägg med källor när de finns; krävs inte för ägarens egna underlag (idéunderlag), ägarbeslut 2026-11-24 och 2026-11-28), konkurrenter, intäktsmodell, kostnad, risker och stoppvillkor. För ägarens egna underlag (idéunderlag) fyller Zeus i saknade affärsfält som märkta antaganden. Ändringsnotis daterad 2026-12-01 i filen. *Claudes tolkning:* inget annat i styrfilen ändras. |
+
+Samma dag svarade Tobias i ett formulär om Codex reservation av `worker_v1_2.py`, ordagrant:
+
+| Fråga, ordagrant | Tobias val, ordagrant | Gäller | Betyder i praktiken |
+|---|---|---|---|
+| "Rättning 385 (idéintaget för G0) ändrar worker_v1_2.py, som Codex har reserverat. Får Claude skriva i den filen för 385?" | "Undantag: Claude skriver (Recommended)" | `worker_v1_2.py`, som står i Codex öppna uppdrag `codex-1185-planverifiering` | *Claudes tolkning:* ett engångsundantag. Det gäller bara 385-rättningen på grenen `claude/g0-agaruppdrag-en-mening` (`make_idea_ops`, `make_underlag_ops` och `UTKAST_INSTRUKTION`). Codex reservation i övrigt är orörd: raden `codex-1185-planverifiering` ändras inte, varken `agare`, `gren` eller skrivområdet. |
+
 ## 1/12 2026: tekniska blockers löser Zeus, affärsbeslut tar Tobias
 
 Underlag: Tobias i en Claude-chatt 2026-12-01 cirka 07 CET, efter en förmågeanalys av Zeus, och hans svar i ett frågeformulär samma morgon. Orden står ordagrant.

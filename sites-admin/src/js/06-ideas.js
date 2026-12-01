@@ -98,11 +98,13 @@ function ideaSignalHtml(row){
  const saknas=!n.kundproblem&&!n.betalningsvilja?'Belägg för kundproblem och betalningsvilja saknas. En tekniksignal visar inte att någon vill köpa.':!n.betalningsvilja?'Belägg för betalningsvilja saknas.':'';
  return '<p class="idea-signaler" data-idea-signaler="'+n.teknik+','+n.kundproblem+','+n.betalningsvilja+','+n.oklassad+'">Signaler: '+delar.join(' · ')+'</p>'+(saknas?'<p class="idea-signal-saknas" role="note">'+esc(saknas)+'</p>':'');
 }
+// 385: ägarens egna underlag utan belägg visar Zeus antagande under Belagd efterfrågan.
+function ideaAntagande(row){const a=row.kort&&row.kort.antaganden;return a&&typeof a.efterfragan==='string'&&a.efterfragan.trim()?'<div data-antagande="efterfragan"><strong>Zeus antagande:</strong> '+esc(a.efterfragan)+'</div>':'';}
 function ideaCard(row){
  const decision=ideaCanApprove(row),max=ideaMaxRounds(row),disabled=ideaBusy||ideaUncertain||!ideaReady?' disabled':'';
  const owner=String(row.board_utlatande||'').startsWith('ÄGARENS BESLUT'),against=!owner&&['STOPPA','ÄNDRA','VÄNTA','OKLAR'].includes(row.board_kod);
  const p=ideaProcess(row),rek=ideaRecommendation(row);
- const demand=row.kort.efterfragan.map(e=>{const url=ideaSafeUrl(e.url),typ=ideaSignalTyp(e);return '<div data-signal="'+typ+'"><strong>'+esc(IDEA_SIGNAL.find(x=>x[0]===typ)[1])+':</strong> '+esc(e.belagg)+' — '+(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(e.kalla||url)+'</a>':'–')+'</div>';}).join('');
+ const demand=row.kort.efterfragan.map(e=>{const url=ideaSafeUrl(e.url),typ=ideaSignalTyp(e);return '<div data-signal="'+typ+'"><strong>'+esc(IDEA_SIGNAL.find(x=>x[0]===typ)[1])+':</strong> '+esc(e.belagg)+' — '+(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(e.kalla||url)+'</a>':'–')+'</div>';}).join('')+ideaAntagande(row);
  const boardMissing=p.lage==='blockerad'&&p.roll==='board'?'Styrelsen lämnade inget utlåtande: uppdraget stoppades.':row.domare_kod?'Inget utlåtande från Styrelsen ännu.':'Styrelsen väntar på Domaren.';
  const senast=uxTid(p.senast||row.updated_at||row.created_at);
  let out='<div data-idea-id="'+esc(row.ide_id)+'" data-idea-status="'+esc(row.status)+'" data-board-sha="'+esc(row.board_sha||'')+'" data-against="'+(against?'1':'0')+'">';
