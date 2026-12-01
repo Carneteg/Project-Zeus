@@ -27,6 +27,7 @@ vm.runInContext(rollkod+'\n'+vyskod+'\n'+ruttskod,k);
 
 assert.equal(k.tolkaHash('#projektsida/'+P).projekt,P);
 assert.equal(k.tolkaHash('#projektsida/'+P+'/team/qa').detalj.id,'qa');
+assert.equal(k.tolkaHash('#projektsida/'+P+'/team/sales').detalj.id,'sales');
 assert.equal(k.tolkaHash('#projektsida/'+P+'/beslut/'+D).detalj.id,D);
 assert.equal(k.tolkaHash('#projektsida/'+P+'/team/constructor').detalj,undefined);
 
@@ -44,27 +45,44 @@ har(team,'Senast hämtat');
 har(team,'Senaste källhändelse');
 saknar(team,'<img');
 saknar(team,'Grannprojektets privata prov');
+const fri=k.agarTeamHtml(P,'qa',{hamtat:tid,roller:{data:{lage:'ok',rader:[
+ {...roll(P,3,'Intern modellkonversation'),kalla:'roll'}
+]}}});
+saknar(fri,'Intern modellkonversation');
+const sales=k.agarTeamHtml(P,'sales',{hamtat:tid,roller:{data:{lage:'ok',rader:[]}}});
+har(sales,'Underlag saknas. Oklart om teamet arbetar.');
+const roster=k.agarRollista({ok:true,perRoll:new Map([[P+'|utvecklare',{rad:roll(P,4,'Kodarbete')} ]])},P);
+for(const label of ['Engineering','Development','Customer Intelligence','Sales','Marketing','Customer Care','Finance','Risk &amp; Compliance'])har(roster,label);
+har(roster,'Minst 1 av 8 team');
+har(roster,'Underlag saknas för 7 team');
+saknar(roster,'0 av 8');
 
 const projektledare=k.agarTeamHtml(P,'projektledare',{hamtat:tid,projektledare:{
  forslag:{data:[{atgard:'bestall_byggorder',kontroll:'godkand',mal:'En ny delorder i kön',created_at:tid}]},
  verkstallighet:{data:[{lage:'vantar_slutbevis',updated_at:tid}]}
-}});
+},kopplatBeslut:{data:[{id:D,project_id:P,rubrik:'Fråga med explicit 390-bindning'}]}});
 har(projektledare,'godkände förslaget i skuggläge');
 har(projektledare,'Väntar på slutverifiering');
 saknar(projektledare,'Slutgrinden passerad');
+har(projektledare,'href="#projektsida/'+P+'/beslut/'+D+'"');
+const felkopplat=k.agarTeamHtml(P,'projektledare',{hamtat:tid,
+ kopplatBeslut:{data:[{id:D,project_id:G,rubrik:'Beslut i grannprojektet'}]}});
+saknar(felkopplat,'Beslut i grannprojektet');
 
 const r={id:D,project_id:P,rubrik:'Stanna eller fortsätt',status:'misslyckad',svar:'ja',svar_av:'Ägare',
- skapad_at:tid,besvarad_at:tid,verkstalld_at:null,omklassificerad_at:tid,omklassificerad_skal:'Ägaren måste avgöra den ekonomiska frågan.',
+ skapad_at:tid,besvarad_at:tid,verkstalld_at:tid,omklassificerad_at:tid,omklassificerad_skal:'Ägaren måste avgöra den ekonomiska frågan.',
  kommentar:'Kommentar till ett faktiskt svar',resultat:'Order skapades inte',rekommendation:'Prova begränsat',
  risk:'Bind inte budgeten före svar',detaljer:'<script>källa</script>',alternativ:[{titel:'A',konsekvens:'Vänta'},'B']};
 const beslut=k.agarBeslutHtml(P,D,{hamtat:tid,beslut:{data:[r]},beslutshand:{data:[
- {tid,typ:'beslut',rubrik:'Sparad svarshändelse',aktor:'Ägare'}
+ {tid,typ:'beslut',rubrik:'Sparad svarshändelse',aktor:'Ägare'},
+ {tid,typ:'verkstallt',rubrik:'Sparad verkställighet',aktor:'Projektets arbetare'}
 ]},agarkrav:false});
 har(beslut,'Verkställandet misslyckades');
 har(beslut,'<dt>Faktiskt beslut</dt><dd>Ja</dd>');
 har(beslut,'Order skapades inte');
 har(beslut,'Ägaren måste avgöra den ekonomiska frågan.');
 har(beslut,'Sparad svarshändelse');
+har(beslut,'<dt>Verkställare enligt loggen</dt><dd>Projektets arbetare</dd>');
 har(beslut,'A · Vänta');
 har(beslut,'&lt;script&gt;källa');
 saknar(beslut,'Svara i den ordinarie beslutskön');
