@@ -63,6 +63,19 @@ begin
       'before_at',to_char(clock_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
     if (public.zeus_besok_prov_forbered_393(arende,lease,release || jsonb_build_object('sha',repeat('c',40)),markor)->>'code')
        is distinct from 'inconclusive' then raise exception '393: en annan commit kunde armera mottagaren'; end if;
+    if omgang = 1 then
+      -- Ta tillfälligt bort provmålet i klonen. Övriga release- och leasebevis är äkta.
+      begin
+        execute 'reset role';
+        delete from public.zeus_besok_prov_mal_393 where slug = 'elpriskollen';
+        if not found then raise exception '393: produktens mottagarregistrering saknas'; end if;
+        execute 'set local role service_role';
+        if (public.zeus_besok_prov_forbered_393(arende,lease,release,markor)->>'code')
+           is distinct from 'inconclusive' then raise exception '393: oregistrerad produkt kunde armera mottagaren'; end if;
+        raise sqlstate 'P0393' using message = 'Återställ provmålet';
+      exception when sqlstate 'P0393' then null;
+      end;
+    end if;
     kvitto := public.zeus_besok_prov_forbered_393(arende,lease,release,markor);
     if kvitto->>'code' is distinct from 'armed' then raise exception '393: aktuell release kunde inte armera mottagaren: %', kvitto; end if;
     id := (kvitto->>'kvitto_id')::uuid;

@@ -24,6 +24,7 @@ schema() { pg_dump --schema-only --no-owner --dbname "$DB" | sed '/^\\restrict /
 schema >"$TMP/fore"
 q -1 -f "$REPO/supabase/migrations/393_elpriskollen_mottagarkvitto.sql"
 test "$(q -c "select count(*) filter (where ok) || '/' || count(*) from public.zeus_selftest_elpriskollen_mottagarkvitto_393()")" = 3/3
+test "$(q -c "select count(*) filter (where ok) || '/' || count(*) from public.zeus_selftest_elpris_bort()")" = 2/2
 q -v "projekt=$P" -f "$DIR/elpriskollen_mottagarkvitto_393.sql"
 q -1 -f "$REPO/supabase/rollback/393_elpriskollen_mottagarkvitto.sql"
 schema >"$TMP/efter"

@@ -1,6 +1,13 @@
 -- 393: Elpriskollens kortlivade syntetiska mottagarkvitto för produktkrav K4.
 -- En aktiv 392-lease och exakt registrerad release behövs vid alla tre stegen.
 -- Raden bär endast tekniska uppgifter och ingår aldrig i 091:s besöksmätning.
+-- Registreringen gäller endast den produkt vars ordinarie klient har den här
+-- mottagaren. Rätt att anropa tjänstens RPC ger ingen rätt att lägga till mål.
+create table public.zeus_besok_prov_mal_393 (slug text primary key);
+alter table public.zeus_besok_prov_mal_393 enable row level security;
+revoke all on public.zeus_besok_prov_mal_393 from public, anon, authenticated, service_role;
+insert into public.zeus_besok_prov_mal_393 (slug) values ('elpriskollen');
+
 create table public.zeus_besok_prov_393 (
   arende_id uuid primary key references public.zeus_arende(id),
   lease uuid not null,
@@ -85,8 +92,10 @@ begin
     return jsonb_build_object('code','inconclusive');
   end if;
   v_pid := (v->>'project_id')::uuid;
-  select slug into v_slug from public.zeus_projektbyggen where project_id = v_pid;
-  if v_slug is distinct from 'elpriskollen'
+  select b.slug into v_slug from public.zeus_projektbyggen b
+    join public.zeus_besok_prov_mal_393 m on m.slug = b.slug
+    where b.project_id = v_pid;
+  if v_slug is null
      or p_release->>'deployment_url' = 'https://zeus-' || v_slug || '.vercel.app'
      or p_release->>'deployment_url' = 'https://' || v_slug || '.' ||
            nullif(public.zeus_installning('projekt.doman') #>> '{}','') then
@@ -183,8 +192,11 @@ declare
   v jsonb := public.zeus_projektslut_bindning_392(p_projekt);
   v_arende uuid;
 begin
-  if v is null or not exists (select 1 from public.zeus_projektbyggen
-                              where project_id = p_projekt and slug = 'elpriskollen') then
+  if v is null or not exists (
+    select 1 from public.zeus_projektbyggen b
+    join public.zeus_besok_prov_mal_393 m on m.slug = b.slug
+    where b.project_id = p_projekt
+  ) then
     return jsonb_build_object('code','idle');
   end if;
   v_arende := (v->>'arende_id')::uuid;
@@ -258,6 +270,10 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
   select 'Provtabellen och hjälparna är privata',
     not has_table_privilege('service_role','public.zeus_besok_prov_393','select,insert,update,delete')
     and not has_table_privilege('authenticated','public.zeus_besok_prov_393','select')
+    and not exists (
+      select 1 from unnest(array['anon','authenticated','service_role']) as r(roll)
+      where has_table_privilege(r.roll::name,'public.zeus_besok_prov_mal_393','select,insert,update,delete,truncate')
+    )
     and not has_function_privilege('service_role','public.zeus_besok_prov_bindning_393(uuid,uuid)','execute'),
     null::text
   union all
