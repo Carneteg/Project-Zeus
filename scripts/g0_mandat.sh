@@ -40,7 +40,9 @@ pg -d "$DB" -f - < "$DB_DIR/supabase_stubs.sql"
 python3 -I "$DB_DIR/x7_lage.py" ordning "$REPO" > "$TMP/ordning"
 if ! (
   while IFS= read -r fil; do
-    if [[ "$fil" == - ]]; then
+    if [[ "$fil" == *'/391_mandat_produkttester.sql' ]]; then
+      continue
+    elif [[ "$fil" == - ]]; then
       pg -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'" </dev/null || exit 1
     else
       printf '%s\n' "$fil"
@@ -55,14 +57,32 @@ if [[ -f "$TMP/388.sql" ]]; then
   pg -d "$DB" -f - < "$TMP/388.sql"
 fi
 
+schema() {
+  docker exec "$PG_CONTAINER" pg_dump --schema-only --no-owner -U postgres "$DB" |
+    sed '/^\\restrict /d; /^\\unrestrict /d'
+}
+historik() {
+  pg -At -d "$DB" -c "select coalesce((select md5(string_agg(to_jsonb(m)::text,'|' order by m.project_id)) from zeus_projektmandat m),'') ||
+                           coalesce((select md5(string_agg(to_jsonb(a)::text,'|' order by a.id)) from zeus_arende a),'') ||
+                           coalesce((select md5(string_agg(to_jsonb(r)::text,'|' order by r.id)) from zeus_rad r),'')"
+}
+schema > "$TMP/fore.schema"
+HISTORIK=$(historik)
+pg -1 -d "$DB" -f - < "$REPO/supabase/migrations/391_mandat_produkttester.sql"
+[[ "$(historik)" == "$HISTORIK" ]]
+[[ "$(pg -At -d "$DB" -c "select count(*) filter (where ok) || '/' || count(*) from public.zeus_selftest_mandat_produkttester_391()")" == 8/8 ]]
+
 AGARE=$(sed -n "s/.*agare constant text := '\(.*\)';/\1/p" "$DB_DIR/leveranskvitto_376_driftlik.sql")
-for fall in med_produkttester med_delprov utan_produkttester; do
+for fall in med_produkttester med_delprov utan_produkttester styrelsen_vantar styrelsen_stoppar; do
+  BESLUT=KÖR
   case "$fall" in
-    med_produkttester) PRODUKTTESTER='Nästa 3 tester: (1) Vattenstånd i centimeter visas. (2) Mättid och ort visas. (3) Saknad data visas tydligt.' ;;
-    med_delprov) PRODUKTTESTER='Nästa 3 tester: (1) Vattenstånd i centimeter visas.' ;;
+    med_produkttester) PRODUKTTESTER=$'Produktprov: Vattenstånd i centimeter visas\nProduktprov: Mättid och ort visas\nProduktprov: Saknad data visas tydligt' ;;
+    med_delprov) PRODUKTTESTER='Produktprov: Vattenstånd i centimeter visas' ;;
     utan_produkttester) PRODUKTTESTER='' ;;
+    styrelsen_vantar) PRODUKTTESTER=''; BESLUT=VÄNTA ;;
+    styrelsen_stoppar) PRODUKTTESTER=''; BESLUT=STOPPA ;;
   esac
-  STYRELSESVAR=$(printf '%s\n' 'KÖR (medel): syntetiskt modellutfall för isolerat prov.' \
+  STYRELSESVAR=$(printf '%s\n' "$BESLUT (medel): syntetiskt modellutfall för isolerat prov." \
     'Budget: bygge 10 kr, verktyg 0 kr, annonser 0 kr.' "$PRODUKTTESTER" \
     'Stoppvillkor: mätstationen inte kan anges.' \
     'Effort: S — en lässida.' \
@@ -71,7 +91,7 @@ for fall in med_produkttester med_delprov utan_produkttester; do
   KRITERIER=$(node - "$REPO/sites-admin/src/js/05b-ide-produkttester.js" "$fall" "$STYRELSESVAR" <<'JS'
 const {readFileSync} = require("node:fs");
 const [path, testCase, boardText] = process.argv.slice(2);
-const parse = Function(readFileSync(path, "utf8") + "\nreturn ideProdukttester")();
+const parse = Function(readFileSync(path, "utf8") + "\nreturn ideProduktprov")();
 const criteria = parse(boardText);
 const product = ["Vattenstånd i centimeter visas", "Mättid och ort visas", "Saknad data visas tydligt"];
 const expected = testCase === "med_produkttester" ? product : testCase === "med_delprov" ? product.slice(0, 1) : [];
@@ -92,4 +112,9 @@ KVAR=$(pg -At -d "$DB" -c "select
   (select count(*) from agent_workers where name = 'g0-mandat-fixture'),
   (select count(*) from storage.objects where name like '%/vattenstand.txt')")
 [[ "$KVAR" == '0|0|0|0' ]]
-printf '%s\n' 'G0: tre fall återställda. Förslagen och attestgrinden beter sig som väntat.'
+[[ "$(historik)" == "$HISTORIK" ]]
+pg -1 -d "$DB" -f - < "$REPO/supabase/rollback/391_mandat_produkttester.sql"
+schema > "$TMP/ater.schema"
+cmp "$TMP/fore.schema" "$TMP/ater.schema"
+[[ "$(historik)" == "$HISTORIK" ]]
+printf '%s\n' 'G0: fem fall återställda. Attest, omtag och tekniska ärenden stämmer. 391:s rollback gav exakt föreschema och historik.'

@@ -1,5 +1,6 @@
 -- 391: nya idémandat låser produktkrav. Historiska mandat och attest-RPC:ns
--- kontrakt ändras inte. Automatisk analys använder den ordinarie rondgränsen.
+-- kontrakt ändras inte. Automatisk analys följer den ordinarie rondgränsen.
+-- Ett tekniskt ärende efter sista ronden binds till den frysta versionen.
 -- Återställning: supabase/rollback/391_mandat_produkttester.sql.
 
 do $kontroll391$
@@ -65,27 +66,6 @@ returns text[] language sql immutable set search_path = public, pg_temp as $$
   ];
 $$;
 
--- Ett uttryckligt numrerat produktprov. Behåll de prov som redan finns vid omtag.
-create function public.zeus_ide_produkttester_391(p_utlatande text)
-returns text[] language sql immutable set search_path = public, pg_temp as $$
-  select coalesce(array_agg(kriterium order by radnr, delnr), '{}'::text[])
-  from (
-    select distinct on (lower(kriterium)) kriterium, radnr, delnr
-    from (
-      select public.zeus_ide_kriterietext_391(d.del) as kriterium, r.radnr, d.delnr
-      from regexp_split_to_table(p_utlatande, E'\\r?\\n') with ordinality r(rad, radnr)
-      cross join lateral regexp_match(public.zeus_ide_kriterietext_391(r.rad),
-        '^nästa[[:space:]]+([0-9]+[[:space:]]+)?tester[[:space:]]*:[[:space:]]*(\([0-9]+\).+)$', 'i') m
-      cross join lateral regexp_split_to_table(m[2], '[[:space:]]*\([0-9]+\)[[:space:]]*')
-        with ordinality d(del, delnr)
-      where d.delnr > 1
-    ) prov
-    where length(kriterium) between 10 and 300
-      and lower(kriterium) <> all(public.zeus_ide_standardkriterier_391())
-    order by lower(kriterium), radnr, delnr
-  ) unika;
-$$;
-
 -- Återskapa bara stoppfraserna som äldre klienter genererade från den frysta
 -- bedömningen. Ett "Stoppa om" som ägaren uttryckt själv är inget textfilter.
 create function public.zeus_ide_maskinstopp_391(p_utlatande text)
@@ -106,8 +86,27 @@ returns text[] language sql immutable set search_path = public, pg_temp as $$
   from klipp;
 $$;
 
+-- En uttrycklig Produktprov:-rad. Behåll de prov som redan finns vid omtag.
+create function public.zeus_ide_produkttester_391(p_utlatande text)
+returns text[] language sql immutable set search_path = public, pg_temp as $$
+  select coalesce(array_agg(kriterium order by radnr), '{}'::text[])
+  from (
+    select distinct on (lower(kriterium)) kriterium, radnr
+    from (
+      select btrim(d.fynd[1], E' \t\r') as kriterium, r.radnr
+      from regexp_split_to_table(p_utlatande, E'\\r?\\n') with ordinality r(rad, radnr)
+      cross join lateral regexp_match(btrim(r.rad, E' \t\r'),
+        '^Produktprov:[[:space:]]*(.+)$', 'i') d(fynd)
+    ) prov
+    where length(kriterium) between 10 and 300
+      and lower(public.zeus_ide_kriterietext_391(kriterium)) <>
+        all(public.zeus_ide_standardkriterier_391() || public.zeus_ide_maskinstopp_391(p_utlatande))
+    order by lower(kriterium), radnr
+  ) unika;
+$$;
+
 create function public.zeus_ide_mandat_sakkrav_391(p_kriterier jsonb, p_utlatande text)
-returns boolean language sql immutable set search_path = public, pg_temp as $
+returns boolean language sql immutable set search_path = public, pg_temp as $$
   with maskin as (
     select public.zeus_ide_standardkriterier_391() || public.zeus_ide_maskinstopp_391(p_utlatande) as fraser
   ), antal as (
@@ -116,7 +115,7 @@ returns boolean language sql immutable set search_path = public, pg_temp as $
     from jsonb_array_elements_text(p_kriterier) k(text) cross join maskin
   )
   select uttryckliga = totalt or uttryckliga >= 3 from antal;
-$;
+$$;
 
 create function public.zeus_ide_mandat_produkttester_391()
 returns trigger language plpgsql set search_path = public, pg_temp as $$
@@ -156,6 +155,8 @@ declare
   v_produktprov text[];
   v_tekniskt_omtag boolean;
   v_fraga text;
+  v_arende uuid;
+  v_signatur text;
 begin
   if zeus_request_role() <> 'service_role' then
     raise exception 'zeus_spärr: bara workern startar en automatisk rond';
@@ -175,7 +176,7 @@ begin
   end if;
   v_produktprov := public.zeus_ide_produkttester_391(b.utlatande);
   v_tekniskt_omtag := coalesce(b.utlatande_kod in ('KÖR', 'ÄNDRA'), false)
-    and cardinality(v_produktprov) < 3
+    and cardinality(v_produktprov) not between 3 and 5
     and i.kalla = 'tobias'
     and exists (select 1 from public.zeus_ide_underlag u
       where u.ide_id = i.id and u.task_id = i.bevakning_task_id);
@@ -184,14 +185,32 @@ begin
   end if;
   select count(*) into v_ronder from zeus_rad where ide_id = v_ide;
   if v_ronder >= v_max then
+    if v_tekniskt_omtag then
+      v_signatur := i.id::text || ':' || b.sha;
+      select h.id into v_arende from public.zeus_arende h
+      where h.kalla = 'ide_produktprov' and h.signatur = v_signatur
+      order by h.skapad_at desc limit 1;
+      if v_arende is null then
+        v_arende := public.zeus_arende_oppna(jsonb_build_object(
+          'klass', 'arbete', 'ansvarig', 'codex', 'migration', '391',
+          'kalla', 'ide_produktprov', 'signatur', v_signatur, 'task_id', p_task,
+          'rubrik', 'Komplettera idéns verifierbara produktprov',
+          'nasta_atgard', 'Ta fram de produktprov som saknas inom den föreslagna produktens omfattning.',
+          'underlag', jsonb_build_object('ide_id', i.id, 'board_sha', b.sha, 'board_version', b.version,
+            'board_task_id', p_task, 'produktprov_antal', cardinality(v_produktprov),
+            'befintliga_produktprov', to_jsonb(v_produktprov), 'ronder', v_ronder)));
+      end if;
+      return jsonb_build_object('ide_id', v_ide, 'startad', false, 'orsak', 'produktprov saknas efter sista ronden',
+        'ronder', v_ronder, 'arende_id', v_arende);
+    end if;
     return jsonb_build_object('ide_id', v_ide, 'startad', false, 'orsak', 'taket för ronder är nått', 'ronder', v_ronder);
   end if;
   perform set_config('zeus.ide_fn', '1', true);
   update zeus_ideer set status = 'analys' where id = v_ide;
   perform set_config('zeus.ide_fn', '', true);
   if v_tekniskt_omtag then
-    v_fraga := 'Komplettera styrelseunderlaget med tre separata, prövbara produkttester för samma föreslagna produkt. '
-      || 'Bevara de produkttester som redan finns: ' || coalesce(nullif(array_to_string(v_produktprov, ' | '), ''), 'inga')
+    v_fraga := 'Komplettera styrelseunderlaget med 3–5 separata rader märkta Produktprov: för samma föreslagna produkt. '
+      || 'Bevara de produkttester som redan finns: ' || coalesce(nullif(array_to_string(v_produktprov[1:3], ' | '), ''), 'inga')
       || '. Budget och stoppvillkor anges separat.';
     if b.utlatande_kod = 'ÄNDRA' then
       v_fraga := v_fraga || ' Styrelsens övriga underlag: ' || b.utlatande;
@@ -211,7 +230,7 @@ create function public.zeus_selftest_mandat_produkttester_391()
 returns table(test text, ok boolean, detalj text)
 language sql stable set search_path = public, pg_temp as $$
   with data as (
-    select E'KÖR\nNästa 3 tester: (1) Vattenstånd visas i centimeter. (2) Mättiden anges på sidan. (3) Saknade värden visas tydligt.\nStoppvillkor: mätstationen inte kan anges.' as board,
+    select E'KÖR\nNästa 3 tester: (1) Intervjua målgruppen.\nProduktprov: Vattenstånd visas i centimeter\nProduktprov: Mättiden anges på sidan\nProduktprov: Saknade värden visas tydligt\nStoppvillkor: mätstationen inte kan anges.' as board,
       '["Vattenstånd visas i centimeter", "Mättiden anges på sidan", "Saknade värden visas tydligt"]'::jsonb as krav,
       (select jsonb_agg(k) from unnest(public.zeus_ide_standardkriterier_391()) k) as maskin
   )
@@ -219,7 +238,7 @@ language sql stable set search_path = public, pg_temp as $$
     array['Vattenstånd visas i centimeter', 'Mättiden anges på sidan', 'Saknade värden visas tydligt'], null::text from data
   union all
   select 'ett uttryckligt delprov sparas', public.zeus_ide_produkttester_391(
-    E'KÖR\nNästa 3 tester: (1) Vattenstånd visas i centimeter (2) Kostnaden överstiger aldrig den godkända budgeten.') =
+    E'KÖR\nProduktprov: Vattenstånd visas i centimeter\nProduktprov: Kostnaden överstiger aldrig den godkända budgeten') =
     array['Vattenstånd visas i centimeter'], null from data
   union all
   select 'ren maskinutfyllnad nekas', not public.zeus_ide_mandat_sakkrav_391(maskin, null), null from data

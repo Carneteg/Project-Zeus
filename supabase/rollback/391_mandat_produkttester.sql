@@ -14,6 +14,8 @@ declare
   v_produktprov text[];
   v_tekniskt_omtag boolean;
   v_fraga text;
+  v_arende uuid;
+  v_signatur text;
 begin
   if zeus_request_role() <> 'service_role' then
     raise exception 'zeus_spärr: bara workern startar en automatisk rond';
@@ -33,7 +35,7 @@ begin
   end if;
   v_produktprov := public.zeus_ide_produkttester_391(b.utlatande);
   v_tekniskt_omtag := coalesce(b.utlatande_kod in ('KÖR', 'ÄNDRA'), false)
-    and cardinality(v_produktprov) < 3
+    and cardinality(v_produktprov) not between 3 and 5
     and i.kalla = 'tobias'
     and exists (select 1 from public.zeus_ide_underlag u
       where u.ide_id = i.id and u.task_id = i.bevakning_task_id);
@@ -42,14 +44,32 @@ begin
   end if;
   select count(*) into v_ronder from zeus_rad where ide_id = v_ide;
   if v_ronder >= v_max then
+    if v_tekniskt_omtag then
+      v_signatur := i.id::text || ':' || b.sha;
+      select h.id into v_arende from public.zeus_arende h
+      where h.kalla = 'ide_produktprov' and h.signatur = v_signatur
+      order by h.skapad_at desc limit 1;
+      if v_arende is null then
+        v_arende := public.zeus_arende_oppna(jsonb_build_object(
+          'klass', 'arbete', 'ansvarig', 'codex', 'migration', '391',
+          'kalla', 'ide_produktprov', 'signatur', v_signatur, 'task_id', p_task,
+          'rubrik', 'Komplettera idéns verifierbara produktprov',
+          'nasta_atgard', 'Ta fram de produktprov som saknas inom den föreslagna produktens omfattning.',
+          'underlag', jsonb_build_object('ide_id', i.id, 'board_sha', b.sha, 'board_version', b.version,
+            'board_task_id', p_task, 'produktprov_antal', cardinality(v_produktprov),
+            'befintliga_produktprov', to_jsonb(v_produktprov), 'ronder', v_ronder)));
+      end if;
+      return jsonb_build_object('ide_id', v_ide, 'startad', false, 'orsak', 'produktprov saknas efter sista ronden',
+        'ronder', v_ronder, 'arende_id', v_arende);
+    end if;
     return jsonb_build_object('ide_id', v_ide, 'startad', false, 'orsak', 'taket för ronder är nått', 'ronder', v_ronder);
   end if;
   perform set_config('zeus.ide_fn', '1', true);
   update zeus_ideer set status = 'analys' where id = v_ide;
   perform set_config('zeus.ide_fn', '', true);
   if v_tekniskt_omtag then
-    v_fraga := 'Komplettera styrelseunderlaget med tre separata, prövbara produkttester för samma föreslagna produkt. '
-      || 'Bevara de produkttester som redan finns: ' || coalesce(nullif(array_to_string(v_produktprov, ' | '), ''), 'inga')
+    v_fraga := 'Komplettera styrelseunderlaget med 3–5 separata rader märkta Produktprov: för samma föreslagna produkt. '
+      || 'Bevara de produkttester som redan finns: ' || coalesce(nullif(array_to_string(v_produktprov[1:3], ' | '), ''), 'inga')
       || '. Budget och stoppvillkor anges separat.';
     if b.utlatande_kod = 'ÄNDRA' then
       v_fraga := v_fraga || ' Styrelsens övriga underlag: ' || b.utlatande;

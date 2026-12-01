@@ -36,6 +36,9 @@ declare
   v_rond int := 1;
   v_maxtak int := (zeus_installning('ide.max_ronder') #>> '{}')::int;
   v_sista_beslut uuid;
+  v_arende uuid;
+  v_last_record jsonb;
+  v_kod text := case fall when 'styrelsen_vantar' then 'VÄNTA' when 'styrelsen_stoppar' then 'STOPPA' else 'KÖR' end;
   boardsvar constant text := current_setting('zeus.g0_fixture_boardsvar');
   kort constant jsonb := jsonb_build_object('problem', mening, 'malgrupp', 'Provpersona för lokal diagnostik',
     'konkurrenter', 'Syntetisk uppgift', 'intaktsmodell', 'Ingen i detta prov', 'kostnad', 'Syntetisk provbudget',
@@ -128,15 +131,30 @@ begin
       get diagnostics updaterade = row_count;
       if updaterade <> 1 then raise exception 'workerns ordinarie slutförande skrev % rader', updaterade; end if;
       if t.rad_roll = 'domare'
-         and exists (select 1 from zeus_ide_bedomningar where ide_id = ide) then
+         and exists (select 1 from zeus_ide_bedomningar b where b.ide_id = ide and b.rad_id = rad) then
         raise exception 'styrelsens bedömning sparades före styrelsens svar';
       end if;
     end loop;
     v_omtag := zeus_ide_auto_rond(board);
-    if fall = 'med_produkttester' or v_rond = v_maxtak then
+    if fall in ('med_produkttester', 'styrelsen_vantar', 'styrelsen_stoppar') then
+      if (v_omtag ->> 'startad')::boolean is distinct from false or v_omtag ? 'arende_id'
+         or (select count(*) from zeus_rad r where r.ide_id = ide) <> 1 then
+        raise exception 'oväntat omtag eller ärende vid komplett underlag eller VÄNTA/STOPPA: %', v_omtag;
+      end if;
+      exit;
+    end if;
+    if v_rond = v_maxtak then
+      v_arende := (v_omtag ->> 'arende_id')::uuid;
       if (v_omtag ->> 'startad')::boolean is distinct from false
-         or (fall <> 'med_produkttester' and v_omtag ->> 'orsak' <> 'taket för ronder är nått') then
-        raise exception 'oväntat omtag vid komplett underlag eller vid rondtak: %', v_omtag;
+         or v_omtag ->> 'orsak' is distinct from 'produktprov saknas efter sista ronden'
+         or v_arende is null
+         or zeus_ide_auto_rond(board) ->> 'arende_id' is distinct from v_arende::text
+         or not exists (select 1 from zeus_arende a where a.id = v_arende
+           and a.kalla = 'ide_produktprov' and a.klass = 'arbete' and a.ansvarig = 'codex'
+           and a.task_id = board and a.antal = 1 and a.underlag ->> 'ide_id' = ide::text
+           and a.underlag ->> 'ronder' = v_rond::text
+           and a.underlag -> 'befintliga_produktprov' = v_forslag) then
+        raise exception 'rondtaket gav inte ett versionsbundet, idempotent tekniskt ärende: %', v_omtag;
       end if;
       exit;
     end if;
@@ -146,7 +164,7 @@ begin
     end if;
     rad := (v_omtag ->> 'rad_id')::uuid;
     if not exists (select 1 from zeus_rad r where r.id = rad and r.ide_id = ide
-        and r.fraga like '%Komplettera styrelseunderlaget med tre separata, prövbara produkttester%'
+        and r.fraga like '%Komplettera styrelseunderlaget med 3–5 separata rader märkta Produktprov:%'
         and (fall <> 'med_delprov' or r.fraga like '%Vattenstånd i centimeter visas%')) then
       raise exception 'omtaget saknar teknisk uppgift eller tidigare delprov';
     end if;
@@ -160,7 +178,7 @@ begin
   select * into strict q from zeus_beslutsko where id = ide and kalla = 'ide';
   b_sha := v.board_sha;
   if v.status <> 'vantar_godkannande' or v.project_id is not null
-     or v.board_version <> v_rond or v.board_kod <> 'KÖR' or v.domare_utlatande is null
+     or v.board_version <> v_rond or v.board_kod <> v_kod or v.domare_utlatande is null
      or b_sha is distinct from encode(sha256(convert_to(boardsvar,'UTF8')), 'hex')
      or q.beskrivning is distinct from boardsvar
      or exists (select 1 from zeus_projektmandat where ide_id = ide) then
@@ -170,7 +188,7 @@ begin
   where b.ide_id = ide and b.rad_id = rad and b.board_task_id = board and b.sha = b_sha;
   kriterier := case fall when 'med_produkttester' then v_forslag
     else '["Vattenstånd i centimeter visas","Mättid och ort visas","Stoppa om sensorn står fel och visa varningen"]'::jsonb end;
-  if fall <> 'med_produkttester' then
+  if v_arende is not null then
     -- Skicka den gamla klientens tidigare accepterade förslag genom RPC:n.
     v_maskin := jsonb_build_array('Stoppa om mätstationen inte kan anges',
       'Kostnaden överstiger aldrig den godkända budgeten',
@@ -230,7 +248,18 @@ begin
     'projekt_id',projekt, 'board_sha',m.board_sha, 'budget_bygge_sek',m.budget_bygge_sek, 'mandat',m.mandat,
     'acceptanskriterier',jsonb_array_length(m.acceptanskriterier), 'i_beslutsko',false,
     'service_role_nekad',true, 'fel_sha_nekad',true, 'conditional',true,
-    'gammal_utfyllnad_nekad',fall <> 'med_produkttester', 'ronder',v_rond);
+    'gammal_utfyllnad_nekad',v_arende is not null, 'ronder',v_rond, 'tekniskt_arende',v_arende is not null);
+  v_last_record := to_jsonb(m);
+  execute 'reset role';
+  execute 'set local role service_role';
+  perform set_config('request.jwt.claims', tjanst, true);
+  if (zeus_ide_auto_rond(board) ->> 'startad')::boolean is distinct from false
+     or (select count(*) from zeus_rad r where r.ide_id = ide) <> v_rond
+     or (select to_jsonb(x) from zeus_projektmandat x where x.ide_id = ide) is distinct from v_last_record
+     or (select count(*) from zeus_arende a where a.kalla = 'ide_produktprov' and a.underlag ->> 'ide_id' = ide::text)
+       <> case when v_arende is null then 0 else 1 end then
+    raise exception 'efterspel av en godkänd idé ändrade historiskt mandat, ronder eller tekniskt ärende';
+  end if;
   execute 'reset role';
 end $mandat$;
 rollback;
