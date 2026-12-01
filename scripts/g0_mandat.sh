@@ -135,8 +135,12 @@ process.stdout.write(JSON.stringify(criteria));
 JS
   )
   printf '%s %s\n' "$fall" "$KRITERIER"
-  pg -At -d "$DB" -v "g0_fixture_owner_claims=$AGARE" -v "g0_fixture_fall=$fall" \
+  FALL_DB="${DB}_$fall"
+  pg -d postgres -c "create database $FALL_DB template $DB" \
+    -c "alter database $FALL_DB set zeus.g0_fixture = 'local-only'"
+  pg -At -d "$FALL_DB" -v "g0_fixture_owner_claims=$AGARE" -v "g0_fixture_fall=$fall" \
     -v "g0_fixture_boardsvar=$STYRELSESVAR" -v "g0_fixture_kriterier=$KRITERIER" -f - < "$DB_DIR/g0_mandat.sql"
+  pg -d postgres -c "drop database $FALL_DB"
 done
 
 KVAR=$(pg -At -d "$DB" -c "select
@@ -151,4 +155,4 @@ printf 'G0: 253:s DDL-logg efter återställning %s.\n' "$(ddl_antal)"
 schema > "$TMP/ater.schema"
 cmp "$TMP/fore.schema" "$TMP/ater.schema"
 [[ "$(historik)" == "$HISTORIK" ]]
-printf '%s\n' 'G0: fem fall återställda. Attest, omtag och tekniska ärenden stämmer. 391:s rollback gav exakt föreschema och historik.'
+printf '%s\n' 'G0: fem kastbara provbaser avvecklade. Attest, omtag och tekniska ärenden stämmer. 391:s rollback gav exakt föreschema och historik.'

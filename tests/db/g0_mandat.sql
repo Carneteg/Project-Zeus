@@ -1,11 +1,12 @@
 -- G0-mandat med samma idé som #1207. Kör via scripts/g0_mandat.sh.
 -- PostgRESTs roller och statusuppdateringar prövas i PG. Bytesinnehåll i
--- Storage och modellernas sluttexter är fixturer. Hela försöket återställs.
+-- Storage och modellernas sluttexter är fixturer. Varje fall har en egen
+-- kastbar DB med riktiga transaktionsgränser mellan workerns RPC-anrop.
 \set ON_ERROR_STOP on
-begin;
 do $guard$
 begin
-  if current_database() <> 'zeus_selftest_g0'
+  if current_database() not in ('zeus_selftest_g0_med_produkttester', 'zeus_selftest_g0_med_delprov',
+       'zeus_selftest_g0_utan_produkttester', 'zeus_selftest_g0_styrelsen_vantar', 'zeus_selftest_g0_styrelsen_stoppar')
      or current_setting('zeus.g0_fixture', true) is distinct from 'local-only'
      or inet_server_addr() is not null
      or to_regclass('supabase_migrations.schema_migrations') is not null
@@ -13,14 +14,15 @@ begin
     raise exception 'G0: kör endast i den markerade, lokala provdatabasen med Supabase-stubbar';
   end if;
 end $guard$;
-set local statement_timeout = '30s';
-set local zeus.moln_dispatch_av = '1';
-select set_config('zeus.g0_fixture_owner_claims', :'g0_fixture_owner_claims', true) as owner_claims,
-       set_config('zeus.g0_fixture_fall', :'g0_fixture_fall', true) as probe_case,
-       set_config('zeus.g0_fixture_boardsvar', :'g0_fixture_boardsvar', true) as board_result,
-       set_config('zeus.g0_fixture_kriterier', :'g0_fixture_kriterier', true) as owner_criteria \gset
+set statement_timeout = '30s';
+set zeus.moln_dispatch_av = '1';
+select set_config('zeus.g0_fixture_owner_claims', :'g0_fixture_owner_claims', false) as owner_claims,
+       set_config('zeus.g0_fixture_fall', :'g0_fixture_fall', false) as probe_case,
+       set_config('zeus.g0_fixture_boardsvar', :'g0_fixture_boardsvar', false) as board_result,
+       set_config('zeus.g0_fixture_kriterier', :'g0_fixture_kriterier', false) as owner_criteria \gset
 
-do $mandat$
+create procedure pg_temp.zeus_g0_mandat_prova()
+language plpgsql as $mandat$
 declare
   agare constant text := current_setting('zeus.g0_fixture_owner_claims');
   agare_id constant uuid := (agare::jsonb ->> 'sub')::uuid;
@@ -105,6 +107,10 @@ begin
      or not exists (select 1 from zeus_rad r where r.id = rad and r.ide_id = ide) then
     raise exception 'kort eller råd tappade identitet';
   end if;
+  execute 'reset role';
+  commit;
+  execute 'set local role service_role';
+  perform set_config('request.jwt.claims', tjanst, true);
   loop
     select id into strict board from agent_tasks where rad_id = rad and rad_roll = 'board';
     select id into strict domare from agent_tasks where rad_id = rad and rad_roll = 'domare';
@@ -148,6 +154,11 @@ begin
         raise exception 'styrelsens bedömning sparades före styrelsens svar';
       end if;
     end loop;
+    -- Slutförandet och omtags-RPC:n är separata anrop i workern.
+    execute 'reset role';
+    commit;
+    execute 'set local role service_role';
+    perform set_config('request.jwt.claims', tjanst, true);
     v_omtag := zeus_ide_auto_rond(board);
     if fall in ('med_produkttester', 'styrelsen_vantar', 'styrelsen_stoppar') then
       if (v_omtag ->> 'startad')::boolean is distinct from false or v_omtag ? 'arende_id'
@@ -182,8 +193,14 @@ begin
       raise exception 'omtaget saknar teknisk uppgift eller tidigare delprov';
     end if;
     v_rond := v_rond + 1;
+    -- Nästa köclaim måste kunna läsa den nya rondens committade uppdrag.
+    execute 'reset role';
+    commit;
+    execute 'set local role service_role';
+    perform set_config('request.jwt.claims', tjanst, true);
   end loop;
   execute 'reset role';
+  commit;
 
   execute 'set local role authenticated';
   perform set_config('request.jwt.claims', agare, true);
@@ -272,6 +289,7 @@ begin
     'gammal_utfyllnad_nekad',v_arende is not null, 'ronder',v_rond, 'tekniskt_arende',v_arende is not null);
   v_last_record := to_jsonb(m);
   execute 'reset role';
+  commit;
   execute 'set local role service_role';
   perform set_config('request.jwt.claims', tjanst, true);
   if (zeus_ide_auto_rond(board) ->> 'startad')::boolean is distinct from false
@@ -283,4 +301,5 @@ begin
   end if;
   execute 'reset role';
 end $mandat$;
-rollback;
+
+call pg_temp.zeus_g0_mandat_prova();
