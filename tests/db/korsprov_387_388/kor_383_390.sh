@@ -14,9 +14,10 @@ verifiera() {
     fi
 }
 
-[ "$(git -C "$X6" rev-parse --verify HEAD)" = b4c9e4a5c269b547da7a1587733505b15f8ea8bf ]
-[ "$(git -C "$PL" rev-parse --verify HEAD)" = 30748357a228c9cf517af6748d5fade532506e04 ]
+[ "$(git -C "$X6" rev-parse --verify HEAD)" = 3264da733183115a9fbdf0610e98e5c055ba5d60 ]
+[ "$(git -C "$PL" rev-parse --verify HEAD)" = 951b2dc3f995a45a88ad2c1c1a132886ea968351 ]
 verifiera "$X6/supabase/migrations/383_planens_repokvitto.sql" 98b60c81f513931e4e33b1580443324d57145957
+verifiera "$X6/supabase/migrations/388_g0_intag_och_status.sql" 88239b5b3343d3378777c27b56830df01096ae40
 verifiera "$X6/supabase/rollback/383_planens_repokvitto.sql" c0193b71c9c67e008fff85f9a0df8abb9d717718
 verifiera "$X6/tests/db/planens_repokvitto_383.sql" a2b4b889c0762f39321b9c37cf3378d49c4269cf
 
@@ -40,7 +41,7 @@ tests/db/projektledare_verkstall_390_regression.sql 34e3980050eed033c4fa986827a3
 tests/db/projektledare_verkstall_390_versioner.sql 5ea1b18d0173f16616a9d7593849e1a4068ef8d0
 tests/db/projektledare_377_driftlik.sql 83a4ad52a4d195a52fc35f659517308983f15c9c
 PL_BLOBS
-printf '%s\n' 'Verifierade #1187 b4c9e4a5 och #1214 30748357 inklusive migrations- och rollbackfiler.'
+printf '%s\n' 'Verifierade #1187 3264da73 och #1214 951b2dc3 inklusive migrations- och rollbackfiler. Båda har samma 388-bas.'
 
 env -i PATH="$PATH" LANG=C.UTF-8 PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=postgres \
     PGOPTIONS='-c zeus.moln_dispatch_av=1' sh -eu -s "$PROV" "$TMP" <<'PROV_SQL'
@@ -73,6 +74,7 @@ q -f tests/db/supabase_stubs.sql >/dev/null
 python3 -I tests/db/x7_lage.py ordning "$PWD" >"$TMP/ordning"
 grep -q '^supabase/migrations/383_' "$TMP/ordning"
 grep -q '^supabase/migrations/390_' "$TMP/ordning"
+[ "$(grep -c '^supabase/migrations/388_' "$TMP/ordning")" = 1 ]
 while IFS= read -r fil; do
     case "$fil" in
       */383_*|*/390_*) continue ;;

@@ -36,12 +36,12 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 9576919e860aa6e12c5dea87672158a395abbee8
+          ref: a7cbaaf2d8401d3c2b900444559889ab74e3edd8
           path: .zeus-ci/b18-387
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: a4bb93ee1e1128e9507d2a200d4066adb6ebf897
+          ref: 7ff776f931efab360a9274d1a3765838241dd924
           path: .zeus-ci/g0-388
           persist-credentials: false
       - name: Prova exakta migrationskällor och återställningen
@@ -71,12 +71,12 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: b4c9e4a5c269b547da7a1587733505b15f8ea8bf
+          ref: 3264da733183115a9fbdf0610e98e5c055ba5d60
           path: .zeus-ci/x6-383
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 30748357a228c9cf517af6748d5fade532506e04
+          ref: 951b2dc3f995a45a88ad2c1c1a132886ea968351
           path: .zeus-ci/pl-390
           persist-credentials: false
       - name: Prova versionsavslag och båda återställningarna

@@ -15,8 +15,8 @@ verifiera() {
     fi
 }
 
-[ "$(git -C "$B18" rev-parse --verify HEAD)" = 9576919e860aa6e12c5dea87672158a395abbee8 ]
-[ "$(git -C "$G0" rev-parse --verify HEAD)" = a4bb93ee1e1128e9507d2a200d4066adb6ebf897 ]
+[ "$(git -C "$B18" rev-parse --verify HEAD)" = a7cbaaf2d8401d3c2b900444559889ab74e3edd8 ]
+[ "$(git -C "$G0" rev-parse --verify HEAD)" = 7ff776f931efab360a9274d1a3765838241dd924 ]
 verifiera "$G0/supabase/migrations/388_g0_intag_och_status.sql" 88239b5b3343d3378777c27b56830df01096ae40
 verifiera "$G0/supabase/rollback/388_g0_intag_och_status.sql" 8ace551ed3415283ea9be97a9c6843e3f9e6daa8
 verifiera "$G0/supabase/migrations/386_baslinje_omforsok.sql" ed98105af5550be954fd3b0072db60ec06b2f27b
@@ -40,7 +40,7 @@ patch --batch --forward --fuzz=0 -p0 -d "$PROV" -i "$DIR/provtillagg.patch"
 verifiera "$PROV/tests/db/g0_388.sh" 71de081cc7dff06ffbc9e14cbded97b9951cc348
 verifiera "$PROV/tests/db/g0_388.sql" a707d7cf02857673620ee75b6bb26cf4903349ac
 
-printf '%s\n' 'Verifierade #1210 9576919e och #1213 a4bb93ee med ordinarie 386-ordning och byteidentiska 387-/388-rollbackfiler.'
+printf '%s\n' 'Verifierade #1210 a7cbaaf2 och main 7ff776f9 med ordinarie 386-ordning och byteidentiska 387-/388-rollbackfiler.'
 env -i PATH="$PATH" LANG=C.UTF-8 PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=postgres sh -eu -s "$PROV" <<'PROV_SQL'
     serverversion=$(psql -XAt -v ON_ERROR_STOP=1 -d postgres -c "show server_version_num")
     case "$serverversion" in
