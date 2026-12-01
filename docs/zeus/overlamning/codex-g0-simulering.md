@@ -65,11 +65,31 @@ JSON-rader skrivs till stdout och varje uppnådd observation även till stderr.
 
 `python3 scripts/zeus_g0_simulering.py underlag.json` redovisar till första
 stoppet. Lägg till `--fortsatt-forbi-fel` för resterande steg. Varje JSON-nyckel
-är ett steg ur `STAGES` med `state`, `detail` och `source`.
-Felsökningsläget behåller första stoppet och märker alla senare steg villkorliga.
+är ett steg ur `STAGES` med `state`, `detail` och `source`. Märk ett steg med
+`conditional: true` när det bygger på provdata. Rapporten visar då steget
+som `unknown` och bevarar provutfallet i detaljtexten. Felsökningsläget
+behåller första stoppet och märker alla senare steg villkorliga.
 Exitkod 0 betyder att rapporten skapades. Rapporten auktoriserar ingen merge,
 drift eller omkörning. Produktionsavläsningen gav strikt stopp vid idéintaget
 och en villkorlig redovisning till leveranskvittot.
+
+### Lokalt omprov med 385, 388, 389 och 390
+
+I nätverksisolerad PostgreSQL 16 gick B1 och B2 igenom med 385. Vid B13 gav
+två filvägar med samma ägare, filstorlek och eTag två underlag och två uppdrag.
+Efter 388 skapades precis ett underlag och ett uppdrag. Båda anropen gav
+samma kopplade underlag och uppdrag. Utfallet höll med 389 och 390.
+Den äldre fixturen saknade eTag och gav två underlag även med 388.
+388:s eget prov täcker saknad innehållsnyckel.
+[385](https://github.com/Carneteg/Project-Zeus/pull/1208) · [388](https://github.com/Carneteg/Project-Zeus/pull/1213) · [389](https://github.com/Carneteg/Project-Zeus/pull/1212) · [390](https://github.com/Carneteg/Project-Zeus/pull/1214)
+
+Använd bara SQL-observationer med `conditional: false` när du bygger
+`underlag.json` för det strikta omprovet. Gruppera per `stage` och behåll
+eventuella stopp för varje steg. Då stannar rapporten på `mandat: unknown`.
+Mandatet från provets syntetiska rådssvar, ägarbeslut och kriterier är
+villkorligt. Med det mandatet skapades ett analysuppdrag. Baslinjens negativa
+citatprov nekade som väntat det avsiktligt ociterade påståendet. Repoläsning
+och godkänd baslinje saknar bevis från det här provet.
 
 Byggorder med status `godkand` och försöksräknare 0 var 14 av 42 vid
 produktionsavläsningen den 1 december kl. 06.14 CET. Noll godkända hade

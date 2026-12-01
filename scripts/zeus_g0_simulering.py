@@ -41,14 +41,21 @@ def _step(stage: str, entry: Mapping) -> dict:
         raise ValueError(f"{stage}: källan ska vara en text")
     if source is None and state != "unknown":
         raise ValueError(f"{stage}: en källa krävs för {state}")
-    return {"stage": stage, "state": state, "detail": detail, "source": source}
+    conditional = entry.get("conditional", False)
+    if not isinstance(conditional, bool):
+        raise ValueError(f"{stage}: conditional ska vara true eller false")
+    if conditional:
+        detail = f"Oberoende belägg saknas. Det villkorliga provet visade {state}. {detail}"
+        state = "unknown"
+    return {"stage": stage, "state": state, "detail": detail, "source": source, "conditional": conditional}
 
 
 def simulate(evidence: Mapping, *, continue_after_blockers: bool = False) -> dict:
     """Returnera första stoppets status och varje prövat stegs källhänvisning.
 
-    I felsökningsläget bedöms återstoden villkorligt, som om de tidigare stegen
-    hade gått vidare. Resultatet bevarar stoppet även om senare steg passerar.
+    Uttryckligen villkorliga observationer redovisas som okända med sitt provutfall.
+    I felsökningsläget bedöms återstoden som om de tidigare stegen hade gått vidare.
+    Resultatet bevarar stoppet även om senare steg passerar.
     """
     if not isinstance(evidence, Mapping):
         raise ValueError("underlaget ska vara ett objekt med G0-steg")
@@ -69,8 +76,9 @@ def simulate(evidence: Mapping, *, continue_after_blockers: bool = False) -> dic
                 "state": "unknown",
                 "detail": "Underlag saknas för det här steget.",
                 "source": None,
+                "conditional": False,
             }
-        step["conditional"] = bool(blockers)
+        step["conditional"] = step["conditional"] or bool(blockers)
         steps.append(step)
         if step["state"] != "pass":
             blockers.append(step)

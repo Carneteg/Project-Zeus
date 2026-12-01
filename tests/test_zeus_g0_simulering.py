@@ -75,6 +75,65 @@ class G0SimulationTests(unittest.TestCase):
             self.assertEqual(row["state"], "pass")
             self.assertIs(row["conditional"], True)
 
+    def test_synthetic_mandate_between_verified_steps_is_unknown_in_both_modes(self):
+        evidence = all_verified()
+        evidence["mandat"] = {
+            "state": "pass",
+            "detail": "Ett syntetiskt mandat släppte fram baslinjen.",
+            "source": "local:synthetic-mandate",
+            "conditional": True,
+        }
+        original_evidence = deepcopy(evidence)
+
+        strict = simulate(evidence)
+        diagnostic = simulate(evidence, continue_after_blockers=True)
+
+        self.assertEqual(evidence, original_evidence)
+        self.assertEqual([row["stage"] for row in strict["steps"]], ["ideintag", "mandat"])
+        self.assertEqual(diagnostic["steps"][:2], strict["steps"])
+        for result in (strict, diagnostic):
+            self.assertEqual(result["status"], "unknown")
+            self.assertIs(result["all_steps_passed"], False)
+            mandate = result["steps"][1]
+            self.assertEqual(result["blockers"], [mandate])
+            self.assertEqual(mandate["state"], "unknown")
+            self.assertIs(mandate["conditional"], True)
+            self.assertEqual(mandate["source"], evidence["mandat"]["source"])
+            self.assertIn(evidence["mandat"]["detail"], mandate["detail"])
+            self.assertIn("pass", mandate["detail"])
+        self.assertEqual(diagnostic["steps"][2]["state"], "pass")
+        self.assertIs(diagnostic["steps"][2]["conditional"], True)
+
+    def test_diagnostics_keep_each_conditional_observations_original_outcome(self):
+        evidence = all_verified()
+        evidence["mandat"]["conditional"] = True
+        evidence["plan"].update(conditional=True, state="wait")
+        evidence["publicering"].update(conditional=True, state="block")
+
+        result = simulate(evidence, continue_after_blockers=True)
+
+        self.assertEqual(result["status"], "unknown")
+        self.assertIs(result["all_steps_passed"], False)
+        self.assertEqual([row["stage"] for row in result["blockers"]], ["mandat", "plan", "publicering"])
+        self.assertEqual(len(result["steps"]), len(STAGES))
+        for row in result["blockers"]:
+            original = evidence[row["stage"]]
+            self.assertEqual(row["state"], "unknown")
+            self.assertIs(row["conditional"], True)
+            self.assertEqual(row["source"], original["source"])
+            self.assertIn(original["state"], row["detail"])
+            self.assertIn(original["detail"], row["detail"])
+
+    def test_explicit_false_and_an_omitted_condition_are_equivalent(self):
+        evidence = all_verified()
+        expected = simulate(evidence)
+        evidence["mandat"]["conditional"] = False
+        evidence["leveranskvitto"]["conditional"] = False
+
+        self.assertIs(expected["all_steps_passed"], True)
+        self.assertEqual(simulate(evidence), expected)
+        self.assertEqual(simulate(evidence, continue_after_blockers=True), expected)
+
     def test_diagnostic_identifies_later_blockers_and_keeps_first_hold(self):
         evidence = all_verified()
         evidence[STAGES[0]] = {
@@ -182,6 +241,14 @@ class G0SimulationTests(unittest.TestCase):
         for evidence in malformed:
             with self.subTest(evidence=evidence):
                 with self.assertRaises(ValueError):
+                    simulate(evidence)
+
+    def test_only_json_booleans_are_accepted_as_explicit_conditions(self):
+        for value in (None, 0, 1, "true", "false", [], {}):
+            with self.subTest(value=value):
+                evidence = all_verified()
+                evidence["mandat"]["conditional"] = value
+                with self.assertRaisesRegex(ValueError, "mandat: conditional"):
                     simulate(evidence)
 
 

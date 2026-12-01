@@ -48,8 +48,11 @@ for each row execute function pg_temp.g0_observation();
 do $simulering$
 declare
   agare constant text := current_setting('zeus.g0_fixture_owner_claims');
+  agare_id constant uuid := (agare::jsonb ->> 'sub')::uuid;
   tjanst constant text := '{"role":"service_role"}';
   mening constant text := 'Bygg en enkel sida som visar aktuellt vattenstånd på en ort.';
+  filmetadata constant jsonb := jsonb_build_object('size', octet_length(mening), 'mimetype', 'text/plain',
+    'eTag', '"' || md5(mening) || '"');
   adress text;
   sokvag1 text := gen_random_uuid() || '/vattenstand.txt';
   sokvag2 text := gen_random_uuid() || '/vattenstand.txt';
@@ -69,6 +72,11 @@ declare
   blockerad text;
   underlag_id uuid;
   uppdrag uuid;
+  underlag_fore bigint;
+  uppdrag_fore bigint;
+  nya_underlag bigint;
+  nya_uppdrag bigint;
+  samma_lank boolean;
   ide uuid;
   rond uuid;
   beslut_sha text;
@@ -83,24 +91,36 @@ declare
   status_efter_besok text;
   byggstatus text;
 begin
-  -- Två syntetiska uppladdningsobjekt, en och samma mening. Inga filer eller webbanrop.
-  insert into storage.objects (bucket_id, name, metadata)
-  values ('zeus-ideunderlag', sokvag1, jsonb_build_object('size', octet_length(mening), 'mimetype', 'text/plain')),
-         ('zeus-ideunderlag', sokvag2, jsonb_build_object('size', octet_length(mening), 'mimetype', 'text/plain'));
+  -- Upprepa samma filinnehåll från samma ägare, med varsin sökväg.
+  -- Lagringens eTag motsvarar MD5 av innehållet vid vanlig filuppladdning.
+  if agare_id is null then
+    raise exception 'G0: ägarfixturen saknar identitet för uppladdning';
+  end if;
+  insert into storage.objects (bucket_id, name, owner, metadata)
+  values ('zeus-ideunderlag', sokvag1, agare_id, filmetadata),
+         ('zeus-ideunderlag', sokvag2, agare_id, filmetadata);
+  select id into strict arbetsyta from zeus_workspaces where slug = 'zeus';
+  select count(*) into underlag_fore from zeus_ide_underlag where workspace_id = arbetsyta;
+  select count(*) into uppdrag_fore from agent_tasks where workspace_id = arbetsyta;
   perform set_config('request.jwt.claims', agare, true);
   forsta := zeus_ide_underlag_skicka(sokvag1, mening);
   andra := zeus_ide_underlag_skicka(sokvag2, mening);
   underlag_id := (forsta ->> 'underlag_id')::uuid;
   uppdrag := (forsta ->> 'task_id')::uuid;
-  if underlag_id is null or uppdrag is null or andra ->> 'underlag_id' is null then
-    raise exception 'G0: idéintaget gav inget underlag för provet';
+  if underlag_id is null or uppdrag is null or andra ->> 'underlag_id' is null or andra ->> 'task_id' is null then
+    raise exception 'G0: idéintaget gav inget underlag eller uppdrag för provet';
   end if;
+  select count(*) - underlag_fore into nya_underlag from zeus_ide_underlag where workspace_id = arbetsyta;
+  select count(*) - uppdrag_fore into nya_uppdrag from agent_tasks where workspace_id = arbetsyta;
+  samma_lank := andra ->> 'underlag_id' = underlag_id::text and andra ->> 'task_id' = uppdrag::text
+    and exists (select 1 from zeus_ide_underlag u join agent_tasks t on t.id = u.task_id
+                where u.id = underlag_id and u.sokvag = sokvag1 and t.id = uppdrag
+                  and u.workspace_id = arbetsyta and t.workspace_id = arbetsyta);
   insert into g0_resultat (id, stage, state, detail, conditional)
   values ('B13', 'ideintag',
-          case when forsta ->> 'underlag_id' = andra ->> 'underlag_id' then 'pass' else 'block' end,
-          case when forsta ->> 'underlag_id' = andra ->> 'underlag_id'
-               then 'Dubbelt inskick gav samma underlag.'
-               else 'Samma mening i två uppladdningar med olika filvägar skapade två underlag och två uppdrag.' end,
+          case when samma_lank and nya_underlag = 1 and nya_uppdrag = 1 then 'pass' else 'block' end,
+          format('Samma innehåll och ägare i två filvägar gav %s nya underlag och %s nya uppdrag. Samma kopplade underlag och uppdrag i båda svaren: %s.',
+                 nya_underlag, nya_uppdrag, case when samma_lank then 'ja' else 'nej' end),
           false);
 
   -- Syntetisk workerstart för att följa grenarna i verkliga SQL-funktioner.
@@ -115,7 +135,7 @@ begin
   end;
   insert into g0_resultat (id, stage, state, detail, conditional)
   values ('B2', 'ideintag', case when blockerad is null then 'pass' else 'block' end,
-          coalesce(blockerad, 'Det syntetiska kortet utan efterfrågan godtogs av idégrinden.'), false);
+          coalesce(blockerad, 'Idégrinden godtog kortet för ägarens uppdrag med en tom lista för belagd efterfrågan.'), false);
   select position('Belagd efterfrågan kräver' in goal) > 0 into strict intagskrav
   from agent_tasks where id = uppdrag;
   if blockerad is not null then
@@ -130,9 +150,9 @@ begin
                when not intagskrav and blockerad is null then 'pass' else 'unknown' end,
           case when intagskrav and blockerad is not null
                then 'Intaget beställer ett belägg. Syntetiskt workerutfall utan belägg lämnar ofullstandigt utan idékort.'
-               when intagskrav then 'Intagets instruktion beställer fortfarande belägg, men kortet kunde skapas.'
-               when blockerad is not null then 'Intagets instruktion kräver inget belägg, men kortgrinden nekar.'
-               else 'Intagets instruktion kräver inget belägg och kortet kunde skapas.' end,
+               when intagskrav then 'Intaget beställde belagd efterfrågan och idékortet skapades ändå.'
+               when blockerad is not null then 'Kortgrinden nekade trots att intaget tillät en tom lista för belagd efterfrågan.'
+               else 'Intaget tillät en tom lista för belagd efterfrågan i ägarens uppdrag och idékortet skapades.' end,
           false);
 
   -- Felsökning förbi grinden. Ersätt belägg och rådssvar med uttryckliga provdata.
@@ -204,7 +224,6 @@ begin
   insert into g0_resultat (id, stage, state, detail, conditional)
   values ('G0-fixtur', 'bygg', 'unknown',
           'Separat syntetiskt kvittoprojekt med byggorder, granskning, merge och Vercel-READY.', true);
-  select id into strict arbetsyta from zeus_workspaces where slug = 'zeus';
   perform set_config('request.jwt.claims', agare, true);
   insert into board_projects (name, thesis, status, phase, next_action, slug)
   values ('G0 lokalt kvittoprov', 'Syntetiskt kvitto utan externt bygge.', 'aktiv',
