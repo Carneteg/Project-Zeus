@@ -2,13 +2,7 @@
 
 Version 0.1, 2026-12-01. Ägarens beslut, ordagrant: "ja till kortad verison". Det gäller en kortad version av förslaget "ZEUS — gemensamt ramverk för projektstyrning, AI-leverans och affärsutveckling" (granskad bas main `d33e820c`).
 
-Det här dokumentet är en mätpunkt, inte en regelbok. Det ändrar inga ägarbeslut, mandat, grindar, budgettak eller läsordning. Vid skillnad gäller i tur och ordning:
-
-1. `docs/zeus/AGARBESLUT.md`
-2. `AGENTS.md`
-3. `docs/zeus/KVALITET.md`, `docs/zeus/DRIFT.md` och `docs/zeus/AUTONOMI.md`
-4. `docs/zeus/BYGGPLAN.json` (till 11 december)
-5. det här dokumentet
+Det här dokumentet är en mätpunkt, inte en regelbok. Det ändrar inga ägarbeslut, mandat, grindar, budgettak eller läsordning. Vid skillnad gäller `docs/zeus/AGARBESLUT.md`, `AGENTS.md`, `docs/zeus/KVALITET.md`, `docs/zeus/DRIFT.md`, `docs/zeus/AUTONOMI.md` och `docs/zeus/BYGGPLAN.json` (till 11 december) före det här dokumentet. Inbördes ordning mellan dem anges här inte; den står i `AGENTS.md`.
 
 Reglerna för samordning, granskning, merge och drift står där och skrivs inte om här.
 
@@ -20,14 +14,18 @@ Varje mätetal ska räknas fram ur en källa, inte fyllas i för hand. Saknas en
 
 | Mätetal | Definition | Mål | Källa |
 |---|---|---|---|
-| Första försöket | Byggorder godkända på första försöket, delat med bedömda byggorder i samma urval | minst 70 % | `zeus_byggorder`, `agent_tasks` (urval och nämnare anges) |
-| Tekniska frågor till ägaren | Ägarkort eller ägarfrågor om något som enligt kanon 2026-12-01 är tekniskt | 0 | `zeus_agarbeslut` (gränsen för Skyddad merge-kort) |
+| Första försöket | Byggorder godkända på första försöket, delat med byggorder i samma urval (urval och nämnare anges vid varje avläsning) | minst 70 % | `zeus_byggorder`, `agent_tasks` |
+| Tekniska frågor till ägaren | Ägarkort eller ägarfrågor om något som enligt kanon 2026-12-01 är tekniskt | 0 | `zeus_agarbeslut` (ägarens beslutskö, 183) |
 | Otillåtna affärsbeslut | Åtgärder utanför gällande mandat eller ägarreserverat beslut | 0 | `zeus_projektmandat`, beslutsloggen |
 | Kravuppfyllelse | Verifierade krav på aktuell release, delat med tillämpliga beslutade krav | 100 % för att kalla en leverans klar | `zeus_projekt_leveranskvitton` (376, 387) |
 | Projektisolering | Fall där ett projekts fel eller väntan stoppar oberoende arbete i ett annat | 0 | acceptansprov 3 nedan |
 | Tid till nästa åtgärd | Från tekniskt hinder till registrerad ansvarig och nästa steg | högst 1 h för styrstopp (beslut 30/11) | `zeus_arende`, `zeus_stegstatus_372` |
-| Kostnad per godkänt resultat | Faktisk modell-, bygg- och driftkostnad inklusive omförsök, delat med godkända resultat | minskande | Växelns logg, molnkörningar; okänd kostnad redovisas separat |
-| Autonoma leveranser | Verifierade resultat utan teknisk handpåläggning | ökande | leveranskvitton och ingreppsloggen i #1134 |
+| Kostnad per godkänt resultat | Faktisk modell-, bygg- och driftkostnad inklusive omförsök, delat med godkända resultat | följs som trend | Växelns logg, molnkörningar; okänd kostnad redovisas separat |
+| Autonoma leveranser | Verifierade resultat utan teknisk handpåläggning | följs som trend | leveranskvitton och ingreppsloggen i ärende #1134 |
+| Projekt med verifierat nästa resultat | Aktiva projekt som under perioden nått ett verifierat beslutat resultat, och antalet aktiva projekt | primärt portföljmått, följs som trend | `board_projects`, `zeus_projekt_leveranskvitton` |
+| Ledtid och väntetid | Från beslutad order till verifierat resultat; teknisk tid, kö, externt beroende och ägarväntan var för sig | median och spridning följs | `zeus_byggorder`, `agent_events` |
+| Drift och återställning | Verifierade återställningar, incidenter och fel som nått drift per period | följs; befintliga driftgrindar gäller | `zeus_arende`, driftkvitton i `docs/reviews/` |
+| Modellbidrag | Godkända resultat, första försöket, kostnad och omtag per modell, roll och uppgiftstyp, med urvalsstorlek | underlag för modellval, ingen fristående rankning | Växelns logg, `zeus_rollhandelse` |
 | Affärsresultat | Projektets eget mål: besök, konvertering, intäkt, support | enligt projektets mandat | `zeus_projekt_besok` (provbesök hålls isär från kundbesök), `board_revenue` |
 
 Uppföljningen visas i Kommandobryggans befintliga projektläge (`zeus_projektens_lage()`). Ingen separat statusfil och ingen manuell omrapportering. Ett mätetal som saknar källa blir en egen uppgift i byggplanen, med det projekt det hindrar angivet.
@@ -67,6 +65,6 @@ Klart / Inte klart: <vad – vem – vad ägaren ska göra>
 
 Det här är en ögonblicksbild, inte en livevy.
 
-- G0 står vid idéintaget. 385 och 386 är mergade men inte i drift (`STATUS.json`), och 388 (#1213) är under CI.
-- I byggplanen är 13 av 37 uppgifter klara. På första försöket godkändes 14 av 42 byggorder.
+- G0 står vid idéintaget. 385 och 386 är mergade men inte i drift (`supabase/migrations/STATUS.json`), och 388 (#1213) är under CI.
+- I byggplanen är 13 av 37 uppgifter klara (`BYGGPLAN.json`). På första försöket godkändes 14 av alla 42 byggorder (läsavstämningen 1 december 06.14 CET i `docs/zeus/overlamning/codex-g0-simulering.md`).
 - Öppna rättningar som proven väntar på är #1187 (planen binds till läst repo, X6), #1210 (387, funktionskrav utan pris), #1213 (388), #1214 (390, projektledaren verkställer) och #1218 (Elpriskollens krav).
