@@ -1,0 +1,16 @@
+{
+  "id": "codex-agare-portfoljbeslut-team",
+  "vad": "Bygg ägarens läsvy i Kommandobryggan från portfölj till samma projekts team, vägval och beslutshistorik.",
+  "kedjesteg": "Kommandobryggan v3, ägarens portföljöversikt och projektens pågående arbete, beslut och verifierade resultat.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "sites-admin/v3/src/layout.html, sites-admin/v3/src/js/10-rutter.js, 20-inloggning.js, 49-portfolj.js, 63-projektsidor.js och ny 65-agarvy.js, ny sites-admin/v3/src/css/10-agarvy.css, genererad sites-admin/v3/index.html, sites-admin/test-v3-agarvy.cjs, tests/test_resa_agarvy.py samt egen reservations- och överlämningsfil. Eventuella äldre JS-provs inkoppling av nya modulen samordnas inom denna rad.",
+  "klart": "Samma ordinarie projektlänk visar känt läge, verifierad leverans, pågående roller och ägarreserverade beslut. Team- och beslutsdetaljer använder samma projekt-ID och visar dokumenterade källor, ändringar och okända fält. Ägaren får fungerande läsuppdatering och provad privat Realtime-invalidering med ordinarie läsrytm som reserv.",
+  "beroenden": "Kommandobryggans befintliga ägarinloggning och läsrätt, 308 projektläge, 375 rollhändelse, 376 leveranskvitto, 377 projektledarens förslag, 390 exekveringsläge och separat privat Realtime-källa.",
+  "kraver_tobias": "Inget nytt kostnads-, konto-, beslut- eller driftmandat. Ingen produktionsdata skrivs.",
+  "lage": "Reserverar avgränsad UI och läsprov. Återanvänder ägarens projekt- och beslutskällor.",
+  "gren": "codex/agare-portfoljbeslut-team",
+  "pr": null
+}
