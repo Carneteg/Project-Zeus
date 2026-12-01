@@ -49,14 +49,14 @@ q -v "agare=$AGARE" -v "kriterier=$KRAV" -v "kvitto_fixture=$FIXTURE" -f "$DIR/p
 
 vanta_pa_las() {
   i=0
-  while [ "$(q -c "select exists(select from pg_stat_activity where application_name='$1' and wait_event='PgSleep')")" != t ]; do
+  while [ "$(q -c "select exists(select from pg_stat_activity where datname=current_database() and application_name='$1' and wait_event='PgSleep')")" != t ]; do
     i=$((i + 1))
     [ "$i" -lt 50 ] || fel 'tjänstesessionen tog aldrig förväntat lås'
     sleep 0.1
   done
 }
 
-APP="zeus-392-forsta-$"
+APP="zeus-392-forsta-$$"
 PGAPPNAME="$APP" tjanst > "$TMP/forsta.json" <<'SQL' &
 select public.zeus_projektslut_hamta_392(:'projekt'::uuid);
 select pg_sleep(8);
@@ -87,7 +87,7 @@ SQL
 )
 krav "$fornyad" renewed
 
-BUDGET_APP="zeus-392-budget-$"
+BUDGET_APP="zeus-392-budget-$$"
 PGAPPNAME="$BUDGET_APP" tjanst > "$TMP/budget-lock.log" <<'SQL' &
 select pg_advisory_xact_lock(hashtext('zeus_byggorder_budget'), hashtext(:'projekt'));
 select pg_sleep(8);
