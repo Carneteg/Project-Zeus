@@ -4,12 +4,12 @@
 \ir ../../supabase/migrations/396_agarvy_realtid.sql
 \ir ../../supabase/migrations/396_agarvy_realtid.sql
 
-do $ begin
+do $$ begin
   if (select count(*) from pg_trigger where tgfoid='public.zeus_agarvy_signal_396()'::regprocedure
       and tgname='zeus_agarvy_396' and tgenabled='O') <> 19 then
     raise exception 'källtriggers saknas';
   end if;
-end $;
+end $$;
 create temporary table prov_396(kod integer);
 create trigger prov_396 after insert or update or delete on prov_396 for each row
   execute function public.zeus_agarvy_signal_396();
@@ -21,7 +21,7 @@ update prov_396 set kod=3 where kod=1;
 commit;
 do $$ begin
   if (select count(*) from realtime.messages) <> 1
-     or not exists(select 1 from realtime.messages where private and payload='{}'::jsonb
+     or not exists(select 1 from realtime.messages where private and payload=jsonb_build_object('id',id)
                    and event='underlag_andrat' and topic='zeus-agarvy' and extension='broadcast') then
     raise exception 'fel antal, innehåll eller adress i privat signal';
   end if;
@@ -42,6 +42,8 @@ select set_config('realtime.topic','zeus-agarvy',true);
 select set_config('request.jwt.claims', :'agare_jwt', true), set_config('fixture.agare','ja',true);
 do $$ begin
   if (select count(*) from realtime.messages) <> 1 then raise exception 'ägaren måste få läsa exakt kanalens broadcast'; end if;
+  perform realtime.send('{}'::jsonb,'prov_fran_klient','zeus-agarvy',true);
+  if exists(select from realtime.messages where event='prov_fran_klient') then raise exception 'klientsignal accepterad'; end if;
   begin
     insert into realtime.messages values('zeus-agarvy','broadcast','underlag_andrat','{}',true);
     raise exception 'klientpublicering tillåten';
@@ -67,9 +69,9 @@ set local fixture.realtime_nere='ja';
 insert into prov_396 values(4);
 select 1 as ordinarie_transaktion_fortsatter;
 commit;
-do $ begin
+do $$ begin
   if not exists(select from prov_396 where kod=4) then raise exception 'källskrivningen försvann'; end if;
-end $;
+end $$;
 drop table prov_396;
 \ir ../../supabase/rollback/396_agarvy_realtid.sql
 do $$ begin
