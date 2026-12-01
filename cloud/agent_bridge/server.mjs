@@ -1,5 +1,5 @@
 /* Stateless Streamable HTTP MCP 2025 + OpenAI Events (draft). */
-import { PROJECT, EVENT, Denied, exact, requireThat, applyTool, change, subscriptionId, installSubscription, removeSubscription, reserveVerification, claimDelivery, finishDelivery, receiptEvent, MAX_TTL_MS } from './core.mjs';
+import { PROJECT, EVENT, Denied, exact, requireThat, applyTool, change, subscriptionId, installSubscription, removeSubscription, reserveVerification, claimDelivery, authorizeDispatch, finishDelivery, receiptEvent, MAX_TTL_MS } from './core.mjs';
 import { checkedUrl, decodeWebhookSecret, verifyCallback, webhookHeaders, httpsPost } from './security.mjs';
 import { randomUUID } from 'node:crypto';
 
@@ -8,7 +8,7 @@ const nonce = {type:'string',pattern:'^[a-f0-9]{24}$'};
 export const TOOLS = [
   {name:'send',description:'Initiate one neutral pilot message with a unique hex nonce. No orders.',inputSchema:schema({nonce}),annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false}},
   {name:'receive',description:'Retrieve only your unacknowledged pilot messages.',inputSchema:schema({}),annotations:{readOnlyHint:true,openWorldHint:false}},
-  {name:'status',description:'Reconcile your own messages and durable delivery receipts using their nonce. A claimed or unknown delivery must not be sent again.',inputSchema:schema({nonce}),annotations:{readOnlyHint:true,openWorldHint:false}},
+  {name:'status',description:'Reconcile your own messages and durable delivery receipts using their nonce. A claimed, dispatching or unknown delivery must not be sent again.',inputSchema:schema({nonce}),annotations:{readOnlyHint:true,openWorldHint:false}},
   {name:'ack',description:'Acknowledge one received pilot message.',inputSchema:schema({id:{type:'string'}}),annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false}},
   {name:'reply',description:'Reply once to an acknowledged request with its exact nonce. Never reply to a reply.',inputSchema:schema({id:{type:'string'},nonce}),annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false}}
 ];
@@ -27,37 +27,36 @@ function routineEndpoint(raw) {
   const url = checkedUrl(raw,new Set(['api.anthropic.com']));
   requireThat(/^\/v1\/claude_code\/routines\/trig_[A-Za-z0-9]+\/fire$/.test(url.pathname) && !url.search,'routine_endpoint_denied'); return url.toString();
 }
-export function makeHandler({repo, authenticate, checkAccess, secretBox, callbackHosts, routineUrl, routineToken, resourceUrl, issuer, post=httpsPost, clock=()=>Date.now()}) {
+export function makeHandler({repo, authenticate, checkAccess, checkRole, secretBox, callbackHosts, routineUrl, routineToken, resourceUrl, issuer, post=httpsPost, clock=()=>Date.now()}) {
   const fire = routineEndpoint(routineUrl);
   requireThat(typeof routineToken==='string' && routineToken.length>20 && callbackHosts instanceof Set && callbackHosts.size>0,'pilot_config_missing');
-  const resource = new URL(resourceUrl); requireThat(resource.protocol==='https:' && !resource.port&&!resource.username&&!resource.password&&!resource.search && !resource.hash&&typeof checkAccess==='function','resource_invalid');
+  const resource = new URL(resourceUrl); requireThat(resource.protocol==='https:' && !resource.port&&!resource.username&&!resource.password&&!resource.search && !resource.hash&&typeof checkAccess==='function'&&typeof checkRole==='function','resource_invalid');
   async function deliver(id,deadline) {
     const claimed = await change(repo,s=>claimDelivery(s,id,clock()),2,deadline); if(!claimed)return {delivery:'cancelled'};
     let status='unknown', receipt=null;
     try {
-      let r;
-      if(claimed.delivery.type==='event') {
-        const sub=claimed.subscription;
-        // Check the current owner/client/session access immediately before network delivery.
-        const current=(await repo.read()).state;
-        if(!current.subscription||current.subscription.generation!==sub.generation||clock()>=sub.expiresAt||!(await checkAccess(sub.identity))) {status='cancelled';}
-        else {
-          requireThat(Date.now()+9500<deadline,'deadline_exceeded');
-          const body=JSON.stringify(receiptEvent(claimed.message)),ts=Math.floor(clock()/1000),headers=webhookHeaders(secretBox.open(sub.sealedSecret),claimed.message.id,ts,body,sub.id);
-          if(sub.previousSecret&&clock()<sub.previousUntil)headers['webhook-signature']+=' '+webhookHeaders(secretBox.open(sub.previousSecret),claimed.message.id,ts,body,sub.id)['webhook-signature'];
-          r=await post(secretBox.open(sub.sealedUrl),callbackHosts,body,headers);status=r.status>=200&&r.status<300?'accepted':'failed'; receipt={http:r.status};
+      const sub=claimed.subscription,m=claimed.message,targetRole=m.to;
+      // Check both subscriber session and recipient role; the final SQL CAS repeats
+      // authorization while reserving the irrevocable transport boundary.
+      if(clock()>=sub.expiresAt||!(await checkAccess(sub.identity))||!(await checkRole(targetRole))) status='cancelled';
+      else {
+        let destination,hosts,body,headers;
+        if(claimed.delivery.type==='event') {
+          destination=secretBox.open(sub.sealedUrl);hosts=callbackHosts;body=JSON.stringify(receiptEvent(m));
+          const ts=Math.floor(clock()/1000);headers=webhookHeaders(secretBox.open(sub.sealedSecret),m.id,ts,body,sub.id);
+          if(sub.previousSecret&&clock()<sub.previousUntil)headers['webhook-signature']+=' '+webhookHeaders(secretBox.open(sub.previousSecret),m.id,ts,body,sub.id)['webhook-signature'];
+        } else {
+          destination=fire; hosts=new Set(['api.anthropic.com']);body=JSON.stringify({text:JSON.stringify({project:PROJECT,message_id:m.id,kind:m.kind})});
+          headers={'Authorization':`Bearer ${routineToken}`,'anthropic-beta':'experimental-cc-routine-2026-04-01','anthropic-version':'2023-06-01'};
         }
-      } else {
-        const current=(await repo.read()).state,sub=current.subscription;
-        if(!sub||clock()>=sub.expiresAt||!(await checkAccess(sub.identity)))status='cancelled';
-        else {
         requireThat(Date.now()+9500<deadline,'deadline_exceeded');
-        const m=claimed.message,body=JSON.stringify({text:JSON.stringify({project:PROJECT,message_id:m.id,kind:m.kind})});
-        r=await post(fire,new Set(['api.anthropic.com']),body,{'Authorization':`Bearer ${routineToken}`,'anthropic-beta':'experimental-cc-routine-2026-04-01','anthropic-version':'2023-06-01'});
-        if(r.status>=200&&r.status<300) {
-          const out=JSON.parse(r.text); requireThat(out.type==='routine_fire' && /^session_[A-Za-z0-9]+$/.test(out.claude_code_session_id),'invalid_routine_receipt');
-          status='accepted';receipt={http:r.status,sessionId:out.claude_code_session_id};
-        } else { status='failed';receipt={http:r.status}; }
+        const authorized=await change(repo,s=>authorizeDispatch(s,id,sub.generation,clock()),2,deadline-9500,{identity:sub.identity,targetRole});
+        if(!authorized)return {delivery:'cancelled'};
+        // No await or retry between the final successful gate and starting this transport.
+        const r=await post(destination,hosts,body,headers);
+        status=r.status>=200&&r.status<300?'accepted':'failed';receipt={http:r.status};
+        if(status==='accepted'&&claimed.delivery.type==='routine') {
+          const out=JSON.parse(r.text);requireThat(out.type==='routine_fire'&&/^session_[A-Za-z0-9]+$/.test(out.claude_code_session_id),'invalid_routine_receipt');receipt.sessionId=out.claude_code_session_id;
         }
       }
     } catch { status='unknown';receipt=null; }

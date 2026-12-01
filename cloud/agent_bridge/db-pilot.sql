@@ -26,6 +26,11 @@ create function zeus_bridge_pilot.allowed(p_user uuid,p_client uuid,p_session uu
 $$;
 revoke all on function zeus_bridge_pilot.allowed(uuid,uuid,uuid,text) from public, anon, authenticated, service_role;
 grant execute on function zeus_bridge_pilot.allowed(uuid,uuid,uuid,text) to zeus_bridge_runtime;
+create function zeus_bridge_pilot.role_enabled(p_role text) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from zeus_bridge_pilot.access a where a.role=p_role and a.enabled);
+$$;
+revoke all on function zeus_bridge_pilot.role_enabled(text) from public, anon, authenticated, service_role;
+grant execute on function zeus_bridge_pilot.role_enabled(text) to zeus_bridge_runtime;
 -- Expired by default. An owner-approved isolated test run explicitly initializes a one-hour window.
 insert into zeus_bridge_pilot.state(id,state) values ('zeus-1238-isolated','{"project":"zeus-1238-isolated","expiresAt":0,"messages":[],"deliveries":[],"subscription":null,"subscriptionAttempts":0,"pendingVerification":null}'::jsonb);
 commit;

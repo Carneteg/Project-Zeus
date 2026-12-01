@@ -17,5 +17,5 @@ export function buildRuntime({pool,env=process.env,fetcher=fetch}) {
   const callbackHosts=new Set(env.ZEUS_BRIDGE_CALLBACK_HOSTS.split(',').map(s=>s.trim()).filter(Boolean));
   requireThat([...callbackHosts].every(h=>/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(h)&&h.includes('.')),'callback_config_invalid');
   const repo=new PostgresRepository(pool);
-  return makeHandler({repo,authenticate,checkAccess:id=>repo.access(id),secretBox:makeSecretBox(Buffer.from(env.ZEUS_BRIDGE_ENCRYPTION_KEY,'base64')),callbackHosts,routineUrl:env.ZEUS_BRIDGE_ROUTINE_URL,routineToken:env.ZEUS_BRIDGE_ROUTINE_TOKEN,resourceUrl:env.ZEUS_BRIDGE_RESOURCE_URL,issuer:issuer.href});
+  return makeHandler({repo,authenticate,checkAccess:id=>repo.access(id),checkRole:role=>repo.roleEnabled(role),secretBox:makeSecretBox(Buffer.from(env.ZEUS_BRIDGE_ENCRYPTION_KEY,'base64')),callbackHosts,routineUrl:env.ZEUS_BRIDGE_ROUTINE_URL,routineToken:env.ZEUS_BRIDGE_ROUTINE_TOKEN,resourceUrl:env.ZEUS_BRIDGE_RESOURCE_URL,issuer:issuer.href});
 }

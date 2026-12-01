@@ -80,11 +80,18 @@ export function claimDelivery(state, id, now) {
   if (!d || d.status !== 'pending') return null;
   if (!activeSubscription(state, now) || d.type === 'event' && state.subscription.id !== d.subscriptionId) { d.status = 'cancelled'; return null; }
   d.status = 'claimed'; d.attempts = 1; d.claimedAt = new Date(now).toISOString();
-  return { delivery: structuredClone(d), message: structuredClone(state.messages.find(m => m.id === id)), subscription: d.type === 'event' ? structuredClone(state.subscription) : null };
+  return { delivery: structuredClone(d), message: structuredClone(state.messages.find(m => m.id === id)), subscription: structuredClone(state.subscription) };
+}
+// Irrevocable transport boundary: stop, refresh and expiry win until this CAS commits.
+export function authorizeDispatch(state,id,generation,now) {
+  const d=state.deliveries.find(x=>x.id===id);
+  if(d?.status!=='claimed')return false;
+  if(now>=state.expiresAt||!activeSubscription(state,now)||state.subscription.generation!==generation) {d.status='cancelled';return false;}
+  d.status='dispatching';d.authorizedAt=new Date(now).toISOString();return true;
 }
 export function finishDelivery(state, id, status, now, receipt = null) {
   const d = state.deliveries.find(x => x.id === id);
-  requireThat(d?.status === 'claimed' && ['accepted', 'failed', 'unknown','cancelled'].includes(status), 'delivery_not_claimed');
+  requireThat(['claimed','dispatching'].includes(d?.status) && ['accepted', 'failed', 'unknown','cancelled'].includes(status) && (!['accepted','failed'].includes(status)||d.status==='dispatching'), 'delivery_not_claimed');
   d.status = status; d.finishedAt = new Date(now).toISOString(); d.receipt = receipt;
 }
 export function receiptEvent(message) {
@@ -92,11 +99,11 @@ export function receiptEvent(message) {
 }
 
 // Repository contract: read supplies immutable state/version; CAS atomically commits once.
-export async function change(repo, fn, maxAttempts = 2, deadline = Infinity) {
+export async function change(repo, fn, maxAttempts = 2, deadline = Infinity, dispatchGate = null) {
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     requireThat(Date.now()<deadline,'deadline_exceeded');
     const snapshot = await repo.read(); const state = structuredClone(snapshot.state);
-    const result = fn(state); requireThat(Date.now()<deadline,'deadline_exceeded'); if (await repo.cas(snapshot.version, state)) return result;
+    const result = fn(state); requireThat(Date.now()<deadline,'deadline_exceeded'); if (await repo.cas(snapshot.version, state, result===true?dispatchGate:null)) return result;
   }
   throw new Denied('concurrent_update');
 }
@@ -111,12 +118,18 @@ export class PostgresRepository {
     const r = await this.pool.query('select version, state from zeus_bridge_pilot.state where id = $1', [PROJECT]);
     requireThat(r.rowCount === 1, 'pilot_missing'); return r.rows[0];
   }
-  async cas(version, state) {
-    const r = await this.pool.query('update zeus_bridge_pilot.state set state = $1::jsonb, version = version + 1 where id = $2 and version = $3', [JSON.stringify(state), PROJECT, version]);
+  async cas(version, state, gate=null) {
+    const base='update zeus_bridge_pilot.state set state = $1::jsonb, version = version + 1 where id = $2 and version = $3';
+    const args=[JSON.stringify(state), PROJECT, version];
+    // The final CAS checks current access again in the same SQL statement as dispatch authorization.
+    const guarded=' and zeus_bridge_pilot.allowed($4::uuid,$5::uuid,$6::uuid,$7) and zeus_bridge_pilot.role_enabled($8) and (state->>\'expiresAt\')::bigint > extract(epoch from clock_timestamp())*1000 and (state#>>\'{subscription,expiresAt}\')::bigint > extract(epoch from clock_timestamp())*1000';
+    if(gate)args.push(gate.identity.userId,gate.identity.clientId,gate.identity.sessionId,gate.identity.role,gate.targetRole);
+    const r = await this.pool.query(base+(gate?guarded:''),args);
     return r.rowCount === 1;
   }
   async access(identity) {
     const r=await this.pool.query('select zeus_bridge_pilot.allowed($1::uuid,$2::uuid,$3::uuid,$4) as ok',[identity.userId,identity.clientId,identity.sessionId,identity.role]);
     return r.rows[0]?.ok===true;
   }
+  async roleEnabled(role) {const r=await this.pool.query('select zeus_bridge_pilot.role_enabled($1) as ok',[role]);return r.rows[0]?.ok===true;}
 }

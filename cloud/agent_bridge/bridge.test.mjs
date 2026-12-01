@@ -10,10 +10,10 @@ const now=Date.parse('2026-12-01T10:00:00Z'), resource='https://bridge.example.t
 const a='0123456789abcdef01234567', b='89abcdef0123456789abcdef';
 const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'P-256'}), jwk={...publicKey.export({format:'jwk'}),kid:'k',alg:'ES256',use:'sig'};
 function token(client,extra={}){const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url'),h=enc({alg:'ES256',kid:'k'}),p=enc({iss:issuer,aud:resource,sub:'owner-test',role:'authenticated',zeus_pilot:PROJECT,client_id:client,session_id:'00000000-0000-0000-0000-000000000001',exp:now/1000+3600,...extra});return `Bearer ${h}.${p}.${sign('sha256',Buffer.from(`${h}.${p}`),{key:privateKey,dsaEncoding:'ieee-p1363'}).toString('base64url')}`;}
-function setup({responseOverride,repo=new MemoryRepository(freshState(now)),records=[],box=makeSecretBox(randomBytes(32)),checkAccess=async()=>true,clock=()=>now,signingSecrets=[secret]}={}) {
+function setup({responseOverride,repo=new MemoryRepository(freshState(now)),records=[],box=makeSecretBox(randomBytes(32)),checkAccess=async()=>true,checkRole=async()=>true,clock=()=>now,signingSecrets=[secret]}={}) {
  const post=async(url,hosts,body,headers)=>{assert.ok(hosts.has(new URL(url).hostname));const payload=JSON.parse(body);records.push({url,payload,headers});if(new URL(url).hostname==='events.example.test'){const received=headers['webhook-signature'].split(' '),expected=signingSecrets.map(s=>`v1,${createHmac('sha256',decodeWebhookSecret(s)).update(`${headers['webhook-id']}.${headers['webhook-timestamp']}.${body}`).digest('base64')}`);assert.ok(received.every(s=>expected.includes(s)));return responseOverride?.(payload)??{status:200,text:JSON.stringify(payload.type==='verification'?{challenge:payload.challenge}:{ok:true})};}assert.equal(url,'https://api.anthropic.com/v1/claude_code/routines/trig_test/fire');return {status:200,text:'{"type":"routine_fire","claude_code_session_id":"session_test"}'};};
  const authenticate=makeAuthenticator({issuer,audience:resource,ownerSub:'owner-test',clients:{chatgpt:'client-a',claude:'client-b'},getKeys:async()=>({keys:[jwk]}),clock});
- const handler=makeHandler({repo,authenticate,checkAccess,secretBox:box,callbackHosts:new Set(['events.example.test']),routineUrl:'https://api.anthropic.com/v1/claude_code/routines/trig_test/fire',routineToken:'mock-only-not-a-real-credential',resourceUrl:resource,issuer,post,clock});
+ const handler=makeHandler({repo,authenticate,checkAccess,checkRole,secretBox:box,callbackHosts:new Set(['events.example.test']),routineUrl:'https://api.anthropic.com/v1/claude_code/routines/trig_test/fire',routineToken:'mock-only-not-a-real-credential',resourceUrl:resource,issuer,post,clock});
  const rpc=async(client,method,params={},authorization=token(client))=>{const r=await handler(new Request(resource,{method:'POST',headers:{authorization,'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})}));return {status:r.status,...await r.json()};};
  const tool=async(client,name,args={})=>{const r=await rpc(client,'tools/call',{name,arguments:{project:PROJECT,...args}});return r.result?.isError?{denied:r.result.content[0].text}:JSON.parse(r.result.content[0].text);};
  const sub=(u=callback,s=secret,ttlMs)=>rpc('client-a','events/subscribe',{name:EVENT,arguments:{project:PROJECT},delivery:{mode:'webhook',url:u,secret:s},...(ttlMs===undefined?{}:{ttlMs})});
@@ -64,7 +64,24 @@ test('revoked subscription cannot receive a callback or invoke routine',async()=
 test('lost receipt write returns committed message with unknown delivery, status prevents refire',async()=>{
  const repo=new MemoryRepository(freshState(now));const p=setup({repo});await p.sub();const cas=repo.cas.bind(repo);repo.cas=async(version,state)=>{if(state.deliveries.some(d=>d.status==='accepted'))throw new Error('receipt write failed');return cas(version,state);};
  const r=await p.rpc('client-a','tools/call',{name:'send',arguments:{project:PROJECT,nonce:a}});assert.ok(JSON.parse(r.result.content[0].text).id);assert.equal(JSON.parse(r.result.content[1].text).delivery,'unknown');
- const s=await p.tool('client-a','status',{nonce:a});assert.equal(s[0].delivery.status,'claimed');assert.equal((await p.tool('client-a','send',{nonce:a})).denied,'duplicate_or_origin_cap');assert.equal(p.records.filter(x=>x.url.includes('anthropic.com')).length,1);
+ const s=await p.tool('client-a','status',{nonce:a});assert.equal(s[0].delivery.status,'dispatching');assert.equal((await p.tool('client-a','send',{nonce:a})).denied,'duplicate_or_origin_cap');assert.equal(p.records.filter(x=>x.url.includes('anthropic.com')).length,1);
+});
+test('stop during awaited access check prevents both outbound routes',async()=>{
+ for(const [client,nonce] of [['client-a',a],['client-b',b]]) {
+   let unblock,arrived,blocking=false;const ready=new Promise(r=>arrived=r);
+   const p=setup({checkRole:async()=>{if(blocking){arrived();return new Promise(r=>unblock=r);}return true;}});
+   await p.sub();blocking=true;const sending=p.tool(client,'send',{nonce});await ready;
+   await p.rpc('client-a','events/unsubscribe',{name:EVENT,arguments:{project:PROJECT},delivery:{mode:'webhook',url:callback}});unblock(true);await sending;
+   assert.equal(p.records.filter(x=>x.payload.type!=='verification').length,0);assert.equal((await p.repo.read()).state.deliveries[0].status,'cancelled');
+ }
+});
+test('disabled Claude target stops routine fire even with valid ChatGPT subscription',async()=>{
+ const p=setup({checkRole:async role=>role!=='claude'});await p.sub();const m=await p.tool('client-a','send',{nonce:a});assert.ok(m.id);assert.equal(p.records.filter(x=>x.url.includes('anthropic.com')).length,0);assert.equal((await p.repo.read()).state.deliveries[0].status,'cancelled');
+});
+test('final database dispatch guard denial cannot cause outbound transport',async()=>{
+ const repo=new MemoryRepository(freshState(now));const p=setup({repo});await p.sub();const cas=repo.cas.bind(repo);let gateChecks=0;
+ repo.cas=async(version,state,gate)=>{if(gate){gateChecks++;assert.equal(gate.targetRole,'claude');assert.equal(gate.identity.role,'chatgpt');return false;}return cas(version,state);};
+ const r=await p.rpc('client-a','tools/call',{name:'send',arguments:{project:PROJECT,nonce:a}});assert.ok(JSON.parse(r.result.content[0].text).id);assert.equal(JSON.parse(r.result.content[1].text).delivery,'unknown');assert.equal(p.records.filter(x=>x.url.includes('anthropic.com')).length,0);assert.equal(gateChecks,2);
 });
 test('secret rotation overlap, finite null TTL, expired subscription can be replaced',async()=>{
  let clock=now;const newSecret='whsec_'+Buffer.alloc(32,8).toString('base64');const p=setup({clock:()=>clock,signingSecrets:[secret,newSecret]});
