@@ -2,7 +2,8 @@
 # 388: G0, intaget och statusen (B13 dubbletter i idéintaget, B15 projektbygget efter klara leveranskvitton, B10 steget
 # till Bygge). Bara kastbara lokala databaser (zeus_selftest*). Inga nycklar, inga anrop utåt.
 # $1 kedjans databas: bara namnet används som prefix. Provet bygger en egen driftlik bas i driftens ordning
-# (scripts/isolerat_prov.bas_ordning till 388), med 382, 384 och 385 sist som i drift (385 före 388).
+# (scripts/isolerat_prov.bas_ordning till 388), med 382, 384, 385 och 386 sist som i drift (385 och 386 före 388; 386
+# kräver 352, som bas_ordning lägger efter 386).
 # 1. Före 388 fångar beteendeprovet felen (G0:s dubblett blir två underlag).
 # 2. Stopp innan något ändras vid en okänd källa i zeus_ide_underlag_skicka (till exempel 110:s utan 385).
 # 3. 388 installeras; självtestet 7/7; en andra installation stoppas (redan installerad); installationen skriver inga rader
@@ -58,10 +59,11 @@ for f in ip.bas_ordning('.', 388): print(f or '-')") >"$TMP/ordning"
 for n in 110 230 300 357 376 382 384 385; do
   grep -q "^supabase/migrations/${n}_" "$TMP/ordning" || fel "basen saknar $n"
 done
-# 382 och 384 kördes i drift efter 363 och 364 (som bas_ordning lägger sist, efter selftest.sh), och 385 före 388: de
-# körs här sist, i den ordningen.
+# 382 och 384 kördes i drift efter 363 och 364 (som bas_ordning lägger sist, efter selftest.sh), och 385 och 386 före
+# 388 (386 källkontrollerar 352:s zeus_pastaende_kontroll, och 352 ligger efter 386 i bas_ordning): de körs här sist, i
+# den ordningen.
 while read -r f; do
-  case "$f" in */382_*|*/384_*|*/385_*) continue ;; esac
+  case "$f" in */382_*|*/384_*|*/385_*|*/386_*) continue ;; esac
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
@@ -69,7 +71,7 @@ while read -r f; do
   mig "$DB" "$REPO/$f" || { tail -5 "$TMP/mig.err" >&2; fel "$f gick inte att köra i basen"; }
 done <"$TMP/ordning"
 kopia "$DB" "${DB}_utan385"
-for n in 382_planverifiering 384_styrstopp_omplanering 385_agaruppdrag_utan_belagg; do
+for n in 382_planverifiering 384_styrstopp_omplanering 385_agaruppdrag_utan_belagg 386_baslinje_omforsok; do
   mig "$DB" "$REPO/supabase/migrations/$n.sql" || { tail -5 "$TMP/mig.err" >&2; fel "$n gick inte att köra i basen"; }
 done
 echo "388: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, 385 före 388)"

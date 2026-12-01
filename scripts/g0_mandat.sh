@@ -19,7 +19,7 @@ trap cleanup EXIT
 # Om 388 ännu inte ingår i utcheckningen, använd kandidaten som beviset gäller.
 MIGRATION_388=supabase/migrations/388_g0_intag_och_status.sql
 if [[ ! -f "$REPO/$MIGRATION_388" ]]; then
-  G0_388_SHA=3084f136b5ed072186efb46ab9c5dc60f20c68bb
+  G0_388_SHA=a4bb93ee1e1128e9507d2a200d4066adb6ebf897
   if ! git -C "$REPO" show "$G0_388_SHA:$MIGRATION_388" > "$TMP/388.sql"; then
     echo "Hämta den provade 388-versionen med git fetch --no-tags origin $G0_388_SHA." >&2
     exit 1

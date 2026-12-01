@@ -1,8 +1,8 @@
 # G0 · Mandatets produktkriterier
 
-Codex bygger på `codex/g0-mandat-kriterier` ovanpå exakt `3084f136b5ed072186efb46ab9c5dc60f20c68bb` i #1213. Claude är reserv. Provet fortsätter med vattenståndsidén från [#1207](https://github.com/Carneteg/Project-Zeus/pull/1207).
+Codex bygger på `codex/g0-mandat-kriterier` ovanpå exakt `a4bb93ee1e1128e9507d2a200d4066adb6ebf897` i #1213. Claude är reserv. Provet fortsätter med vattenståndsidén från [#1207](https://github.com/Carneteg/Project-Zeus/pull/1207).
 
-Kör `bash scripts/g0_mandat.sh` från utcheckningen med Docker, Python 3 och Node. Om 388 ännu saknas i repot, hämta `git fetch --no-tags origin 3084f136b5ed072186efb46ab9c5dc60f20c68bb` före provet. Startad PG16 använder Unix-socket utan nätverk. SQL avvisar en omärkt bas och rullar tillbaka varje fall. [388](https://github.com/Carneteg/Project-Zeus/pull/1213)
+Kör `bash scripts/g0_mandat.sh` från utcheckningen med Docker, Python 3 och Node. Om 388 ännu saknas i repot, hämta `git fetch --no-tags origin a4bb93ee1e1128e9507d2a200d4066adb6ebf897` före provet. Startad PG16 använder Unix-socket utan nätverk. SQL avvisar en omärkt bas och rullar tillbaka varje fall. [388](https://github.com/Carneteg/Project-Zeus/pull/1213)
 
 | Fall | Före simulerad attest | Efter simulerad attest |
 | --- | --- | --- |
