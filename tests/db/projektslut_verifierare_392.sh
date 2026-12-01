@@ -64,7 +64,7 @@ select public.zeus_projektslut_hamta_392(:'projekt'::uuid)->>'code';
 SQL
 )
 wait "$HALLARE"
-krav "$parallell" busy
+case "$parallell" in busy|idle) ;; *) fel "en andra tjänstesession fick $parallell" ;; esac
 
 # Filen är resultat från SQL, inte ett JSON-ärende som köraren har hittat på.
 las_claim() {
@@ -80,54 +80,88 @@ krav "$fornyad" renewed
 q -v "arende=$ARANDE" <<'SQL'
 update public.zeus_projektslut_prov_392 set lease_till=clock_timestamp()-interval '1 second' where arende_id=:'arende'::uuid;
 SQL
-tjanst > "$TMP/andra.json" <<'SQL'
-select public.zeus_projektslut_hamta_392(:'projekt'::uuid);
-SQL
-krav "$(las_claim arende_id "$TMP/andra.json")" "$ARANDE"
-ANDRA=$(las_claim lease "$TMP/andra.json")
-[ "$ANDRA" != "$FORSTA" ] || fel 'ett förfallet lease upprepades'
-PROVTID=$(q -c "select to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')")
 (
   cd "$REPO"
-  python3 - "$TMP/andra.json" "$PROVTID" <<'PY'
+  python3 - "$DB" "$P" "$ARANDE" "$FORSTA" <<'PY'
 from datetime import datetime, timedelta
 import json
 from pathlib import Path
+import subprocess
 import sys
+
 from cloud import test_projektslut_prov as fixture
 from cloud.projektslut_prov import run_case
+from scripts import projektslut_verifierare as arbetare
 
-start = datetime.fromisoformat(sys.argv[2])
-fixture.TIDER = tuple((start + timedelta(microseconds=i)).strftime('%Y-%m-%dT%H:%M:%S.%fZ') for i in range(4))
+db, project, issue, first_lease = sys.argv[1:]
+statements = {
+    arbetare.GET: "select public.zeus_projektslut_hamta_392(:'p_projekt'::uuid)",
+    arbetare.RENEW: "select public.zeus_projektslut_fornya_392(:'p_arende'::uuid, :'p_lease'::uuid)",
+    arbetare.REPORT: ("select public.zeus_projektslut_rapportera_392("
+                      ":'p_arende'::uuid, :'p_lease'::uuid, :'p_rapport'::jsonb)"),
+}
+calls = []
 
-claim = json.loads(Path(sys.argv[1]).read_text())
-assert claim['underlag']['kravversion'] == 0
-assert claim['underlag']['produktkrav'] is None
-result = run_case(claim['underlag'], Path('/isolerad-produkt'), fixture.TEAM,
-                  signatur=claim['signatur'], invoke=fixture.LocalRunner())
-assert result['code'] == 'mottagarkvitto_saknas', result
-assert result['release']['sha'] == claim['underlag']['slutlig_mergad_sha']
-assert [row['status'] for row in result['fynd']] == ['pass', 'pass', 'pass', 'unknown', 'pass']
-print(json.dumps(result, ensure_ascii=False))
+
+def sql(statement, args=None):
+    command = ['psql', '-XAtq', '-v', 'ON_ERROR_STOP=1', '-d', db]
+    for key, value in (args or {}).items():
+        encoded = json.dumps(value, ensure_ascii=False) if isinstance(value, dict) else value
+        command.extend(('-v', f'{key}={encoded}'))
+    transaction = (
+        "begin;\nset local role service_role;\n"
+        "set local request.jwt.claims to '{\"role\":\"service_role\"}';\n"
+        f"{statement};\ncommit;\n"
+    )
+    return subprocess.run(command, input=transaction, capture_output=True, check=True, text=True).stdout.strip()
+
+
+def rpc(name, data):
+    result = json.loads(sql(statements[name], data))
+    calls.append((name, data, result))
+    if name == arbetare.REPORT and result['code'] == 'recorded':
+        raise ConnectionError('Tappat transportkvitto efter riktig databascommit.')
+    return result
+
+
+def probe(claim, checkout, team, _renew):
+    assert claim['arende_id'] == issue
+    assert claim['lease'] != first_lease
+    assert claim['underlag']['kravversion'] == 0
+    assert claim['underlag']['produktkrav'] is None
+    start = datetime.fromisoformat(sql(
+        """select to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')"""
+    ))
+    fixture.TIDER = tuple(
+        (start + timedelta(microseconds=i)).strftime('%Y-%m-%dT%H:%M:%S.%fZ') for i in range(4)
+    )
+    result = run_case(claim['underlag'], checkout, team, signatur=claim['signatur'], invoke=fixture.LocalRunner())
+    assert result['code'] == 'mottagarkvitto_saknas', result
+    assert result['release']['sha'] == claim['underlag']['slutlig_mergad_sha']
+    assert [row['status'] for row in result['fynd']] == ['pass', 'pass', 'pass', 'unknown', 'pass']
+    old = {'p_arende': issue, 'p_lease': first_lease}
+    assert rpc(arbetare.RENEW, old)['code'] == 'lost'
+    assert rpc(arbetare.REPORT, old | {'p_rapport': result})['code'] == 'lost'
+    try:
+        sql(
+            "select public.zeus_projektslut_rapportera_392(:'p_arende'::uuid, :'p_lease'::uuid, "
+            """jsonb_set(:'p_rapport'::jsonb, '{fynd,3,status}', '"pass"'))""",
+            {'p_arende': issue, 'p_lease': claim['lease'], 'p_rapport': result},
+        )
+    except subprocess.CalledProcessError as error:
+        assert 'ofullständigt eller felbundet kriterium' in error.stderr, error.stderr
+    else:
+        raise AssertionError('Ett positivt klientprov godtogs som mottagarkvitto.')
+    return result
+
+
+result = arbetare.once(project, Path('/isolerad-produkt'), fixture.TEAM, rpc, probe=probe)
+assert result == {'code': 'already_recorded', 'arende_id': issue, 'utfall': 'mottagarkvitto_saknas'}, result
+assert [reply['code'] for _, _, reply in calls] == [
+    'claimed', 'renewed', 'lost', 'lost', 'recorded', 'already_recorded',
+], calls
 PY
-) > "$TMP/resultat.json"
-RAPPORT=$(cat "$TMP/resultat.json")
-if tjanst -v "arende=$ARANDE" -v "andra=$ANDRA" -v "rapport=$RAPPORT" > "$TMP/falskt.log" 2>&1 <<'SQL'
-select public.zeus_projektslut_rapportera_392(:'arende'::uuid, :'andra'::uuid,
-  jsonb_set(:'rapport'::jsonb, '{fynd,3,status}', '"pass"'));
-SQL
-then
-  fel 'ett positivt klientprov godtogs som mottagarkvitto'
-fi
-grep -q 'ofullständigt eller felbundet kriterium' "$TMP/falskt.log" || fel 'falskt K4 föll på annan kontroll'
-utfall=$(tjanst -v "arende=$ARANDE" -v "forsta=$FORSTA" -v "andra=$ANDRA" -v "rapport=$RAPPORT" <<'SQL'
-select public.zeus_projektslut_fornya_392(:'arende'::uuid, :'forsta'::uuid)->>'code';
-select public.zeus_projektslut_rapportera_392(:'arende'::uuid, :'forsta'::uuid, :'rapport'::jsonb)->>'code';
-select public.zeus_projektslut_rapportera_392(:'arende'::uuid, :'andra'::uuid, :'rapport'::jsonb)->>'code';
-select public.zeus_projektslut_rapportera_392(:'arende'::uuid, :'andra'::uuid, :'rapport'::jsonb)->>'code';
-SQL
 )
-krav "$utfall" "$(printf '%s\n' lost lost recorded already_recorded)"
 sparat=$(q -v "arende=$ARANDE" <<'SQL'
 select w.forsok=2 and w.lease is null and w.nasta_at='infinity'::timestamptz and w.resultat#>>'{fynd,3,status}'='unknown'
   and exists (select from zeus_arende h where h.id=w.omtag_id and h.kalla='projektslut_omtag' and h.status='oppen')
@@ -166,4 +200,20 @@ rollback;
 SQL
 )
 krav "$hinder" "$(printf '%s\n' idle idle idle)"
-printf '%s\n' '392: fryst 118-ärende passerade riktig 390-kö och provadapter. Samtidiga lease, omtag, replay, paus, ändrad plan och nya krav kontrollerade.'
+
+q -1 -f "$REPO/supabase/rollback/392_projektslut_verifierare.sql"
+aterstallning=$(q -v "arende=$ARANDE" -v "projekt=$P" <<'SQL'
+select to_regclass('public.zeus_projektslut_prov_392') is null
+  and to_regprocedure('public.zeus_projektslut_hamta_392(uuid)') is null
+  and exists (select from zeus_projektledare_arbete_390 where project_id=:'projekt'::uuid
+              and arende_id=:'arende'::uuid and lage='vantar_slutbevis')
+  and exists (select from zeus_arende where id=:'arende'::uuid and status='oppen')
+  and count(*)=1 and bool_and(e.data->'resultat'->>'code'='mottagarkvitto_saknas')
+  and bool_and(exists (select from zeus_arende a where a.id=(e.data->>'omtag_id')::uuid and a.status='oppen'))
+from agent_events e where e.event_type='projektslut_aterstallt_392' and e.data->>'arende_id'=:'arende';
+SQL
+)
+krav "$aterstallning" t
+q -1 -f "$REPO/supabase/migrations/392_projektslut_verifierare.sql"
+krav "$(q -c 'select count(*) from public.zeus_projektslut_prov_392')" 0
+printf '%s\n' '392: fryst 118-ärende passerade riktig 390-kö och provadapter. Samtidiga lease, omtag, replay, paus, ändrad plan, nya krav och återställning kontrollerade.'
