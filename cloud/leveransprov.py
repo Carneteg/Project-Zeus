@@ -2,6 +2,7 @@
 
 import json
 import re
+import secrets
 import sys
 
 
@@ -84,29 +85,22 @@ _FUNKTIONSPROV = r"""
         const rects = Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
         if (rects.length === 0 || rects.some(rect => rect.left < left - 0.5 || rect.top < top - 0.5 ||
             rect.right > right + 0.5 || rect.bottom > bottom + 0.5)) return null;
-        return rects.map(rect => {
+        const utsnitt = rects.map(rect => {
             const x = Math.max(0, Math.floor(rect.left)), y = Math.max(0, Math.floor(rect.top));
             const width = Math.min(innerWidth, Math.ceil(rect.right)) - x;
             const height = Math.min(innerHeight, Math.ceil(rect.bottom)) - y;
             return {x, y, width, height};
         });
-    }
-
-    function selectorFor(owner) {
-        const path = [];
-        for (let element = owner; element.parentElement; element = element.parentElement) {
-            const index = Array.prototype.indexOf.call(element.parentElement.children, element) + 1;
-            path.push(`:nth-child(${index})`);
-        }
-        return [':root', ...path.reverse()].join(' > ');
+        return {range, utsnitt};
     }
 
     const element = matches[0];
     element.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-    const fragments = [], rects = [], selectors = [];
+    const fragments = [], rects = [];
     const owners = new Map();
     globalThis.zeusProbeTextOwners = [];
+    globalThis.zeusProbeTextRanges = [];
     let length = 0;
     while (walker.nextNode()) {
         const node = walker.currentNode;
@@ -120,16 +114,16 @@ _FUNKTIONSPROV = r"""
             if (!owners.has(owner)) {
                 owners.set(owner, globalThis.zeusProbeTextOwners.length);
                 globalThis.zeusProbeTextOwners.push(owner);
-                selectors.push(selectorFor(owner));
             }
-            for (const rect of seen) rects.push([owners.get(owner), rect]);
+            globalThis.zeusProbeTextRanges.push(seen.range);
+            for (const rect of seen.utsnitt) rects.push([owners.get(owner), rect]);
             fragments.push(node.data);
             length += node.length;
         }
         if (length > 4 * maxText || rects.length > maxRects) return null;
     }
     const value = fragments.join('').replace(/\s+/gu, ' ').trim();
-    return value && Array.from(value).length <= maxText ? {value, rects, selectors} : null;
+    return value && Array.from(value).length <= maxText ? {value, rects} : null;
 }
 """
 
@@ -171,7 +165,7 @@ def _textutsnitt(session, context, rects):
     return utsnitt
 
 
-def _synlig_text(session, context, sheet, sample):
+def _synlig_text(session, context, namn, sample):
     utsnitt = _textutsnitt(session, context, sample['rects'])
     if not utsnitt:
         return False
@@ -182,18 +176,20 @@ def _synlig_text(session, context, sheet, sample):
         return session.send('Page.captureScreenshot', {'clip': clip, 'captureBeyondViewport': False})['data']
 
     ursprungliga = [bild(ruta) for ruta in utsnitt]
-    # DevTools own temporary style sheet leaves the page DOM and layout in place.
-    stil = ','.join(sample['selectors']) + ' { -webkit-text-fill-color: transparent !important; }'
     try:
-        session.send('CSS.setStyleSheetText', {'styleSheetId': sheet, 'text': stil})
-        gomt = _chrome_eval(session, context, """
-            globalThis.zeusProbeTextOwners.every(owner =>
-                getComputedStyle(owner).webkitTextFillColor === 'rgba(0, 0, 0, 0)')
+        # A custom highlight changes only the sampled text ranges.
+        gomt = _chrome_eval(session, context, f"""
+            (() => {{
+                const marker = new Highlight(...globalThis.zeusProbeTextRanges);
+                marker.priority = 2147483647;
+                CSS.highlights.set({namn}, marker);
+                return CSS.highlights.get({namn}) === marker;
+            }})()
         """)['value']
         if not gomt or any(bild(ruta) == ursprunglig for ruta, ursprunglig in zip(utsnitt, ursprungliga)):
             return False
     finally:
-        session.send('CSS.setStyleSheetText', {'styleSheetId': sheet, 'text': ''})
+        _chrome_eval(session, context, f'CSS.highlights.delete({namn})')
     return all(bild(ruta) == ursprunglig for ruta, ursprunglig in zip(utsnitt, ursprungliga))
 
 
@@ -207,13 +203,20 @@ def utslag_i_dom(page, krav):
         session.send('DOM.enable')
         session.send('CSS.enable')
         sheet = session.send('CSS.createStyleSheet', {'frameId': frame})['styleSheetId']
-        result = {}
-        for namn in krav:
-            inputs = json.dumps({'id': namn, 'maxText': MAX_TEXT, 'maxRects': _MAX_UTSNITT})
-            sample = _chrome_eval(session, context, f'({_FUNKTIONSPROV})({inputs})')['value']
-            if sample and _synlig_text(session, context, sheet, sample):
-                result[namn] = sample['value']
-        return result
+        prov_namn = 'zeus-prov-' + secrets.token_hex(8)
+        stil = f'::highlight({prov_namn}) {{ color: transparent !important; }}'
+        session.send('CSS.setStyleSheetText', {'styleSheetId': sheet, 'text': stil})
+        try:
+            markering = json.dumps(prov_namn)
+            result = {}
+            for namn in krav:
+                inputs = json.dumps({'id': namn, 'maxText': MAX_TEXT, 'maxRects': _MAX_UTSNITT})
+                sample = _chrome_eval(session, context, f'({_FUNKTIONSPROV})({inputs})')['value']
+                if sample and _synlig_text(session, context, markering, sample):
+                    result[namn] = sample['value']
+            return result
+        finally:
+            session.send('CSS.setStyleSheetText', {'styleSheetId': sheet, 'text': ''})
     finally:
         session.detach()
 

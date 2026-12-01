@@ -175,6 +175,17 @@ class UtslagIDom(unittest.TestCase):
         """
         self.assertEqual(self.utslag(dom, ['water']), {})
 
+    def test_generated_cover_text_is_not_paint_from_the_dom_value(self):
+        dom = """
+          <style>
+            p {position:relative}
+            p::after {content:'98 cm';position:absolute;inset:0;background:white;pointer-events:none}
+            #visible::after {left:100px}
+          </style>
+          <p id="water">42 cm</p><p id="visible">42 cm</p>
+        """
+        self.assertEqual(self.utslag(dom, ['water', 'visible']), {'visible': '42 cm'})
+
 
 @unittest.skipUnless(os.environ.get('ZEUS_LEVERANSPROV_SANDLADA') == '1', 'Körs i molnets hemlighetsfria preflight')
 class ChromeSandlada(unittest.TestCase):
