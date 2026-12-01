@@ -1,0 +1,14 @@
+{
+  "id": "codex-x1-x4-byggplan",
+  "vad": "Bokför designunderlaget för X1 och migrationskvittot för X4, så att byggplanen visar vad som återstår.",
+  "kedjesteg": "X1 och X4",
+  "byggare": "codex",
+  "granskare": "fristående Codex-granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/BYGGPLAN.json (X1 och X4), docs/zeus/overlamning/codex-x1-x4-byggplan.md, docs/zeus/reservationer/uppdrag/codex-x1-x4-byggplan.json",
+  "klart": "Designen i #1140 och driftkvittot #1200 är länkade. X1 och X4 kan markeras klara när Claude har bekräftat läsningen av designen.",
+  "lage": "Driftkvittot verifierat. Bekräftelse på läsning av den publicerade designen saknas.",
+  "gren": "codex/x1-x4-byggplan",
+  "pr": null
+}
