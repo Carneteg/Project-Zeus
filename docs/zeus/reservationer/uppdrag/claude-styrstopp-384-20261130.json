@@ -1,0 +1,16 @@
+{
+  "id": "claude-styrstopp-384-20261130",
+  "vad": "Rättning: plan med krav på förhandsvisning stoppar bygget i stället för att rättas. Del 1: planverifieringen underkänner ett klart-när-krav med förhandsvisning, preview eller Vercel (byggregel 7) i kod, inom de tre försöken. Del 2–3: migration 384 planerar om en order som stoppats med governance_escalation om sina krav, med ett nästa steg inom en timme och utan ägarfråga.",
+  "kedjesteg": "undantag (rött i drift)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/384_styrstopp_omplanering.sql, supabase/rollback/384_styrstopp_omplanering.sql, supabase/migrations/STATUS.json (egen post), planregler.py, desktop_agent_v1_2.py och worker_v1_2.py (engångsundantag 2026-11-30, se AGARBESLUT), scripts/auto_merge.py (C_ROTFILER), tests/test_migration_384.py, tests/db/styrstopp_384.sh, tests/db/styrstopp_384.sql, tests/db/selftest.sh, docs/zeus/CI.md, docs/zeus/AGARBESLUT.md, docs/zeus/reservationer/migrationer/384.json, docs/zeus/overlamning/claude-styrstopp-384-20261130.md",
+  "klart": "Migration 384 i drift och workern med regel 7 på main; en order som stoppats med governance_escalation om sina krav får ett nytt bygge utan människa (läst i databasen). Fristående GODKÄNN på exakt head, grön CI, Tobias merge (C-listan) och drift-ja med sha256. Prov 1.6 körs om från början efteråt.",
+  "beroenden": "382 i drift (finns). Rör inte Elpriskollens order d4e291e7.",
+  "kraver_tobias": "Ja: merge (supabase/migrations och desktop_agent_v1_2.py står på C-listan) och drift-ja med sha256.",
+  "lage": "Byggd och provad lokalt (tests/db/styrstopp_384.sh grön på driftlik bas, tests.test_migration_384 grön). PR och fristående granskning återstår.",
+  "gren": "claude/styrstopp-omplanering-384",
+  "pr": null
+}

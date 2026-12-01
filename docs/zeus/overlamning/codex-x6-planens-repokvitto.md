@@ -21,3 +21,5 @@
 - Deltagranskningen fångade att en blockerad reporeservation kunde stoppa återställningen på obestämd tid. Återställningen tar nu bort de aktiva funktionerna och behåller den privata kvittotabellen bara om en reservation saknar slutkvitto. Ominstallation återanvänder markören. PG16 gav 330:s importprov 5/5 före och efter installation, 383:s självtest 2/2 och grönt återställningsprov med och utan ofullständigt kvitto.
 
 - Main med X7 (#1201) intagen utan konflikt. På en lokal PostgreSQL 16-bas med driftens migrationsordning och 383 passerade alla tre incidentfall (status, åtgärd och återupptagning). 106 riktade Pythonprov kördes, ett hoppades över. SQL-filerna är oförändrade.
+
+- 1 december: tog in `origin/main` på `ead9bf21`. Enda filkonflikten var migrationsregistret. Både 383 och 384 finns kvar med respektive ordningspost. 383:s migration och återställning är byteoförändrade. Riktade Pythonprov: 153 körda, ett överhoppat, inga fel. Efter integration återstår en ny slutgranskning och obligatorisk GitHub CI på slutlig head.
