@@ -46,9 +46,13 @@ do $$ begin if zeus_bridge_pilot.allowed('11111111-1111-4111-8111-111111111111',
 insert into zeus_bridge_pilot.settings(singleton,resource_url) values (true,'https://pilot.example.invalid/api/mcp');
 do $$ declare e jsonb; r jsonb; begin
  if not has_function_privilege('supabase_auth_admin','zeus_bridge_pilot.access_token_hook(jsonb)','EXECUTE') or has_function_privilege('zeus_bridge_runtime','zeus_bridge_pilot.access_token_hook(jsonb)','EXECUTE') or has_function_privilege('authenticated','zeus_bridge_pilot.access_token_hook(jsonb)','EXECUTE') then raise exception 'hook grant denied'; end if;
- e='{"user_id":"11111111-1111-4111-8111-111111111111","claims":{"sub":"11111111-1111-4111-8111-111111111111","client_id":"22222222-2222-4222-8222-222222222222","aud":"authenticated","role":"authenticated"}}';
+ e='{"user_id":"11111111-1111-4111-8111-111111111111","claims":{"sub":"11111111-1111-4111-8111-111111111111","client_id":"22222222-2222-4222-8222-222222222222","aud":"authenticated","role":"authenticated","scope":"openid"}}';
  r=zeus_bridge_pilot.access_token_hook(e);
  if r#>>'{claims,aud}' <> 'https://pilot.example.invalid/api/mcp' or r#>>'{claims,zeus_pilot}' <> 'zeus-1238-isolated' then raise exception 'hook valid audience denied'; end if;
+ r=zeus_bridge_pilot.access_token_hook(jsonb_set(e,'{claims,scope}',to_jsonb('openid email'::text)));
+ if r#>'{claims,zeus_pilot}' is not null then raise exception 'unapproved scope minted pilot claim'; end if;
+ r=zeus_bridge_pilot.access_token_hook(e #- '{claims,scope}');
+ if r#>'{claims,zeus_pilot}' is not null then raise exception 'missing scope minted pilot claim'; end if;
  r=zeus_bridge_pilot.access_token_hook(jsonb_set(e,'{claims,client_id}',to_jsonb('33333333-3333-4333-8333-333333333333'::text)));
  if r#>>'{claims,aud}' <> 'authenticated' or r#>'{claims,zeus_pilot}' is not null then raise exception 'disabled client minted pilot claim'; end if;
  r=zeus_bridge_pilot.access_token_hook(jsonb_set(e,'{user_id}',to_jsonb('55555555-5555-4555-8555-555555555555'::text)));

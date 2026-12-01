@@ -24,7 +24,7 @@ grant select, update (version, state) on zeus_bridge_pilot.state to zeus_bridge_
 create policy pilot_read on zeus_bridge_pilot.state for select to zeus_bridge_runtime using (id = 'zeus-1238-isolated');
 create policy pilot_update on zeus_bridge_pilot.state for update to zeus_bridge_runtime using (id = 'zeus-1238-isolated') with check (id = 'zeus-1238-isolated');
 -- Owner-managed access list; initially empty, runtime cannot modify or read it directly.
-create table zeus_bridge_pilot.access (role text primary key check (role in ('chatgpt','claude')), user_id uuid not null, client_id uuid not null unique, enabled boolean not null default false);
+create table zeus_bridge_pilot.access (role text primary key check (role in ('chatgpt','claude')), user_id uuid not null, client_id uuid not null unique, enabled boolean not null default false, scopes text[] not null default array['openid']::text[] check (cardinality(scopes) between 1 and 4 and scopes <@ array['openid','offline_access','email','profile']::text[] and array_position(scopes,null) is null));
 alter table zeus_bridge_pilot.access enable row level security;
 revoke all on zeus_bridge_pilot.access from public, anon, authenticated, service_role;
 -- Narrow boolean only, no session data or free-form queries. Must be natively verified
@@ -50,7 +50,13 @@ declare claims jsonb := event->'claims'; resource text;
 begin
   if jsonb_typeof(claims) is distinct from 'object' then return event; end if;
   -- The provider supplies client_id for OAuth tokens. Do not trust user_metadata.
-  if exists (select 1 from zeus_bridge_pilot.access a join auth.users u on u.id=a.user_id join auth.oauth_clients c on c.id=a.client_id where a.enabled and a.user_id::text=event->>'user_id' and a.user_id::text=claims->>'sub' and a.client_id::text=claims->>'client_id' and u.deleted_at is null and (u.banned_until is null or u.banned_until<=now()) and c.deleted_at is null) then
+  if exists (select 1 from zeus_bridge_pilot.access a join auth.users u on u.id=a.user_id join auth.oauth_clients c on c.id=a.client_id
+    cross join lateral (select regexp_split_to_array(btrim(claims->>'scope'),'[[:space:]]+') as requested) s
+    where a.enabled and a.user_id::text=event->>'user_id' and a.user_id::text=claims->>'sub' and a.client_id::text=claims->>'client_id'
+      and jsonb_typeof(claims->'scope')='string' and (claims->>'scope') <> ''
+      and s.requested <@ a.scopes and a.scopes <@ s.requested and cardinality(s.requested)=cardinality(a.scopes)
+      and cardinality(s.requested)=(select count(distinct value) from unnest(s.requested) as t(value))
+      and u.deleted_at is null and (u.banned_until is null or u.banned_until<=now()) and c.deleted_at is null) then
     select resource_url into resource from zeus_bridge_pilot.settings where singleton;
     if resource is not null then
       claims := jsonb_set(jsonb_set(claims,'{aud}',to_jsonb(resource)),'{zeus_pilot}',to_jsonb('zeus-1238-isolated'::text));

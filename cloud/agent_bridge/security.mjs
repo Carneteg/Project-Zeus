@@ -4,11 +4,13 @@ import { lookup } from 'node:dns/promises';
 import https from 'node:https';
 import { isIP } from 'node:net';
 import { Denied, PROJECT, requireThat } from './core.mjs';
+import { exactScopes } from './consent-model.mjs';
 
 const decode = s => Buffer.from(s, 'base64url');
 const parse = s => JSON.parse(decode(s).toString('utf8'));
-export function makeAuthenticator({ issuer, audience, ownerSub, clients, getKeys, clock = () => Date.now() }) {
+export function makeAuthenticator({ issuer, audience, ownerSub, clients, scopes = {chatgpt:'openid',claude:'openid'}, getKeys, clock = () => Date.now() }) {
   requireThat(typeof issuer === 'string' && issuer.startsWith('https://') && typeof audience === 'string' && audience.startsWith('https://') && ownerSub && clients?.chatgpt && clients?.claude && clients.chatgpt !== clients.claude, 'auth_config_missing');
+  const expectedScopes=Object.fromEntries(['chatgpt','claude'].map(r=>[r,exactScopes(scopes[r]).join(' ')]));
   return async authorization => {
     try {
       requireThat(typeof authorization === 'string' && authorization.startsWith('Bearer ') && authorization.length <= 8192, 'unauthorized');
@@ -24,6 +26,7 @@ export function makeAuthenticator({ issuer, audience, ownerSub, clients, getKeys
       requireThat(payload.iss === issuer && audiences.length===1 && audiences[0]===audience && payload.sub === ownerSub && payload.role === 'authenticated' && payload.zeus_pilot === PROJECT && typeof payload.session_id==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(payload.session_id) && Number.isInteger(payload.exp) && payload.exp > now && (!Object.hasOwn(payload, 'nbf') || Number.isInteger(payload.nbf) && payload.nbf <= now), 'unauthorized');
       const roles = Object.keys(clients).filter(r => clients[r] === payload.client_id);
       requireThat(roles.length === 1 && ['chatgpt', 'claude'].includes(roles[0]), 'unauthorized');
+      requireThat(exactScopes(payload.scope).join(' ')===expectedScopes[roles[0]],'unauthorized');
       return { role: roles[0], id: `${payload.sub}:${payload.client_id}`, userId:payload.sub,clientId:payload.client_id,sessionId:payload.session_id,expiresAt:payload.exp*1000 };
     } catch { throw new Denied('unauthorized'); }
   };

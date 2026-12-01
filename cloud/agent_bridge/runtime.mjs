@@ -13,7 +13,7 @@ export function buildRuntime({pool,env=process.env,fetcher=fetch}) {
     const r=await fetcher(`${issuer.href}/.well-known/jwks.json`,{redirect:'error',signal:AbortSignal.timeout(6000)});
     requireThat(r.ok,'jwks_unavailable');return await r.json();
   };
-  const authenticate=makeAuthenticator({issuer:issuer.href,audience:resource.href,ownerSub:env.ZEUS_BRIDGE_OWNER_SUB,clients:{chatgpt:env.ZEUS_BRIDGE_CHATGPT_CLIENT_ID,claude:env.ZEUS_BRIDGE_CLAUDE_CLIENT_ID},getKeys});
+  const authenticate=makeAuthenticator({issuer:issuer.href,audience:resource.href,ownerSub:env.ZEUS_BRIDGE_OWNER_SUB,clients:{chatgpt:env.ZEUS_BRIDGE_CHATGPT_CLIENT_ID,claude:env.ZEUS_BRIDGE_CLAUDE_CLIENT_ID},scopes:{chatgpt:env.ZEUS_BRIDGE_CHATGPT_SCOPES??'openid',claude:env.ZEUS_BRIDGE_CLAUDE_SCOPES??'openid'},getKeys});
   const callbackHosts=new Set(env.ZEUS_BRIDGE_CALLBACK_HOSTS.split(',').map(s=>s.trim()).filter(Boolean));
   requireThat([...callbackHosts].every(h=>/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(h)&&h.includes('.')),'callback_config_invalid');
   const repo=new PostgresRepository(pool);
