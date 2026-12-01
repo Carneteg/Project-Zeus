@@ -1,0 +1,229 @@
+"""Leveransprov på en HTML-fixtur och molnets riktiga publiceringsväg utan nät."""
+
+import unittest
+from types import SimpleNamespace
+from unittest import mock
+
+from cloud import projektpr
+from cloud.leveransprov import utslag_i_dom
+from cloud.test_projektpr import ADRESS, MERGE_SHA, FakeGitHub, KvittoDb, pris_prov, vercel
+
+
+class UtslagIDom(unittest.TestCase):
+    def test_oversized_dom_does_not_skip_possible_duplicate_id(self):
+        dom = b'<p id="niva">42 cm</p>' + b' ' * 2_000_000 + b'<p id="niva">12 cm</p>'
+        chrome = mock.Mock(return_value=SimpleNamespace(returncode=0, stdout=dom))
+
+        result = projektpr.webblasarprov(ADRESS, run=chrome, binar='/bin/chrome', funktionskrav=['niva'])
+
+        self.assertIs(result['gick'], False)
+
+    def test_exact_id_and_normalized_text_exclude_unrelated_content(self):
+        dom = """
+          <h1>Vattenstånd</h1>
+          <p>Frakt 49 kr</p>
+          <p id="niva-reserv">52 cm</p>
+          <p id="Niva">99 cm</p>
+          <p id="niva">  +12&nbsp;<strong>cm</strong> \n i hamnen </p>
+        """
+
+        self.assertEqual(utslag_i_dom(dom, ['niva', 'saknas']), {'niva': '+12 cm i hamnen'})
+
+    def test_duplicate_requested_id_is_invalid_even_when_one_copy_is_hidden(self):
+        for duplicate in ('<span id="niva">7 cm</span>', '<span id="niva" hidden>7 cm</span>'):
+            with self.subTest(duplicate=duplicate):
+                dom = f'<p id="niva">12 cm</p>{duplicate}<p id="station">Uddevalla</p>'
+                self.assertEqual(utslag_i_dom(dom, ['niva', 'station']), {'station': 'Uddevalla'})
+
+    def test_hidden_element_ancestor_and_descendant_cannot_supply_evidence(self):
+        dom = """
+          <main>
+            <p id="egen" hidden>31 cm</p>
+            <section hidden><p><strong id="arvd">32 cm</strong></p></section>
+            <section style="color:blue; DISPLAY:none !important"><p id="stil">34 cm</p></section>
+            <section aria-hidden="true"><p id="aria">35 cm</p></section>
+            <p id="station">  Uddevalla <span hidden> Göteborg</span> </p>
+            <p id="tom"><span hidden>33 cm</span> </p>
+          </main>
+        """
+
+        ids = ['egen', 'arvd', 'stil', 'aria', 'station', 'tom']
+        self.assertEqual(utslag_i_dom(dom, ids), {'station': 'Uddevalla'})
+
+    def test_head_script_style_and_template_do_not_supply_evidence(self):
+        dom = """
+          <html><head><title id="rubrik">Falsk station</title></head><body>
+            <script id="skript">var station = 'Falsk station';</script>
+            <style id="stil">.test { color: red; }</style>
+            <template id="mall"><span id="innehall">Falsk station</span></template>
+            <section id="station">Uddevalla
+              <script>var station = 'Falsk station';</script>
+              <style>.test { color: red; }</style>
+              <template>Falsk station</template>
+            </section>
+          </body></html>
+        """
+
+        ids = ['rubrik', 'skript', 'stil', 'mall', 'innehall', 'station']
+        self.assertEqual(utslag_i_dom(dom, ids), {'station': 'Uddevalla'})
+
+    def test_only_bounded_nonempty_samples_are_returned(self):
+        maxprov = 'å' * 160
+        dom = f'<p id="grans">{maxprov}</p><p id="lang">{maxprov}ö</p><p id="tom">&nbsp;\n\t</p>'
+
+        self.assertEqual(utslag_i_dom(dom, ['grans', 'lang', 'tom']), {'grans': maxprov})
+
+
+class Funktionskvitto(unittest.TestCase):
+    ORDER_ID = '11111111-bbbb-4333-8444-555555555555'
+    LAST_COMMIT = 'b' * 40
+    START = '2026-12-01T04:00:00+00:00'
+    MALL = ['vattenstand', 'ort']
+    PUBLICERAD = 'zeus_projekt_publicerad_moln'
+    WEBBPROV = 'zeus_projekt_webblasarprov_funktion_moln'
+    LEGACY = 'zeus_projekt_webblasarprov_moln'
+    MARKERAD_ADRESS = ADRESS + '/?utm_source=zeus-leveranskvitto&utm_content=' + KvittoDb.NYCKEL
+
+    def setUp(self):
+        github = FakeGitHub()
+        github.sha_statuses[MERGE_SHA] = [vercel('success')]
+        self.gh = projektpr.GitHub('zeus-projekt/polymorphic', 'tok-test', github)
+        self.order = {'order_id': self.ORDER_ID, 'slug': 'polymorphic', '_last_commit': self.LAST_COMMIT,
+                      'klart_nar': ['WEBBPROV: vattenstand | tal | cm', 'WEBBPROV: ort | text | Göteborg']}
+        self.oppet = {'status': 'ofullstandig', 'saknas': ['funktionsprov'],
+                      'nyckel': KvittoDb.NYCKEL, 'url_registrerad': True}
+
+    def publicering(self, db, prov, *, order=None):
+        return projektpr.registrera_publicering(
+            self.order if order is None else order, db, self.gh, MERGE_SHA,
+            prov=prov, sleep=mock.Mock(), vanta_s=0, besok_vanta_s=0,
+        )
+
+    def typed_db(self, *, klar=True, **proof):
+        initial = self.oppet | proof
+        after = initial | {'status': 'klar', 'saknas': []} if klar else initial
+        return mock.Mock(rpc=mock.Mock(side_effect=[initial, after]))
+
+    def test_browser_samples_are_bound_to_cloud_order_merge_and_probe_round(self):
+        db = self.typed_db(funktionskrav=self.MALL, prov_start_at=self.START)
+        dom = b'<p id="vattenstand"> 42 cm </p><p id="ort">G\xc3\xb6teborg</p><p>Frakt 49 kr</p>'
+        chrome = mock.Mock(return_value=SimpleNamespace(returncode=0, stdout=dom))
+
+        def prov(adress, *, funktionskrav):
+            self.assertEqual(list(funktionskrav), self.MALL)
+            self.assertEqual(adress, self.MARKERAD_ADRESS)
+            return projektpr.webblasarprov(adress, run=chrome, binar='/bin/chrome', funktionskrav=funktionskrav)
+
+        result = self.publicering(db, prov)
+
+        self.assertIs(result['klar'], True)
+        chrome.assert_called_once()
+        self.assertEqual(db.rpc.call_args_list, [
+            mock.call(self.PUBLICERAD, {'p_order': self.ORDER_ID, 'p_last_commit': self.LAST_COMMIT,
+                                       'p_mergad_sha': MERGE_SHA, 'p_vercel': 'klar', 'p_adress': ADRESS}),
+            mock.call(self.WEBBPROV, {'p_order': self.ORDER_ID, 'p_adress': ADRESS, 'p_gick': True,
+                                     'p_mergad_sha': MERGE_SHA, 'p_prov_start_at': self.START,
+                                     'p_utslag': {'vattenstand': '42 cm', 'ort': 'Göteborg'}}),
+        ])
+
+    def test_names_may_come_back_sorted_differently_from_the_build_order(self):
+        names = sorted(self.MALL)
+        db = self.typed_db(funktionskrav=names, prov_start_at=self.START)
+        browser = mock.Mock(return_value={'gick': True, 'utslag': {'vattenstand': '42 cm', 'ort': 'Göteborg'}})
+
+        self.assertIs(self.publicering(db, browser)['klar'], True)
+        browser.assert_called_once_with(self.MARKERAD_ADRESS, funktionskrav=names)
+        self.assertEqual(db.rpc.call_args.args[0], self.WEBBPROV)
+
+    def test_only_requested_bounded_samples_reach_the_typed_rpc(self):
+        db = self.typed_db(klar=False, funktionskrav=self.MALL, prov_start_at=self.START)
+        prov = mock.Mock(return_value={'gick': True, 'priser': 1, 'exempel': ['49 kr'],
+                                      'utslag': {'vattenstand': '42 cm', 'ort': 'ö' * 161, 'frakt': '49 kr'}})
+
+        result = self.publicering(db, prov)
+
+        self.assertIs(result['klar'], False)
+        prov.assert_called_once()
+        self.assertEqual(list(prov.call_args.kwargs['funktionskrav']), self.MALL)
+        self.assertEqual(db.rpc.call_args.args[0], self.WEBBPROV)
+        self.assertEqual(db.rpc.call_args.args[1]['p_utslag'], {'vattenstand': '42 cm'})
+        self.assertNotIn('p_priser', db.rpc.call_args.args[1])
+
+    def test_malformed_or_legacy_manifest_cannot_downgrade_a_typed_order(self):
+        for proof in (
+            {},
+            {'funktionskrav': [], 'prov_start_at': self.START},
+            {'funktionskrav': 'vattenstand', 'prov_start_at': self.START},
+            {'funktionskrav': ['vatténstånd', 'ort'], 'prov_start_at': self.START},
+            {'funktionskrav': ['ort', 'ort'], 'prov_start_at': self.START},
+            {'funktionskrav': ['vattenstand'], 'prov_start_at': self.START},
+            {'funktionskrav': ['vattenstand', 'ort', 'frakt'], 'prov_start_at': self.START},
+            {'funktionskrav': self.MALL},
+            {'funktionskrav': self.MALL, 'prov_start_at': ''},
+        ):
+            with self.subTest(proof=proof):
+                db = self.typed_db(**proof)
+                prov = mock.Mock(return_value={'gick': True, 'priser': 1, 'exempel': ['49 kr']})
+
+                result = self.publicering(db, prov)
+
+                self.assertIs(result['klar'], False)
+                prov.assert_not_called()
+                self.assertEqual([call.args[0] for call in db.rpc.call_args_list], [self.PUBLICERAD])
+
+    def test_invalid_locked_probe_id_cannot_be_replaced_by_the_manifest(self):
+        db = self.typed_db(funktionskrav=self.MALL, prov_start_at=self.START)
+        prov = mock.Mock()
+        order = self.order | {'klart_nar': ['WEBBPROV: nivå | tal | cm', 'WEBBPROV: ort | text | Göteborg']}
+
+        result = self.publicering(db, prov, order=order)
+
+        self.assertIs(result['klar'], False)
+        prov.assert_not_called()
+        self.assertEqual([call.args[0] for call in db.rpc.call_args_list], [self.PUBLICERAD])
+
+    def test_missing_typed_rpc_does_not_fall_back_to_the_price_receipt(self):
+        initial = self.oppet | {'funktionskrav': self.MALL, 'prov_start_at': self.START}
+        db = mock.Mock(rpc=mock.Mock(side_effect=[initial, RuntimeError('typed probe unavailable')]))
+        prov = mock.Mock(return_value={'gick': True, 'priser': 1, 'exempel': ['49 kr'],
+                                      'utslag': {'vattenstand': '42 cm', 'ort': 'Göteborg'}})
+
+        with self.assertRaisesRegex(RuntimeError, 'typed probe unavailable'):
+            self.publicering(db, prov)
+
+        self.assertEqual([call.args[0] for call in db.rpc.call_args_list], [self.PUBLICERAD, self.WEBBPROV])
+
+    def test_completed_price_receipt_is_not_reported_as_typed_evidence(self):
+        initial = self.oppet | {'status': 'klar', 'varden': {'webblasarprov': {'gick': True, 'priser': 1}}}
+        db = mock.Mock(rpc=mock.Mock(return_value=initial))
+        prov = mock.Mock()
+
+        result = self.publicering(db, prov)
+
+        self.assertIs(result['klar'], False)
+        self.assertEqual(result['kvitto'], initial)
+        prov.assert_not_called()
+
+    def test_completed_function_receipt_uses_its_verified_revision(self):
+        funktion = {'version': 1, 'mergad_sha': MERGE_SHA, 'utslag': {key: True for key in self.MALL}}
+        initial = self.oppet | {'status': 'klar', 'varden': {'webblasarprov': {'gick': True, 'funktion': funktion}}}
+        db = mock.Mock(rpc=mock.Mock(return_value=initial))
+        prov = mock.Mock()
+
+        self.assertIs(self.publicering(db, prov)['klar'], True)
+        prov.assert_not_called()
+        funktion['mergad_sha'] = self.LAST_COMMIT
+        self.assertIs(self.publicering(db, prov)['klar'], False)
+
+    def test_legacy_price_receipt_keeps_the_existing_rpc(self):
+        db = KvittoDb()
+        db.besok = True
+        prov = pris_prov(priser=24)
+        order = self.order | {'klart_nar': ['Elpriserna visas']}
+
+        result = self.publicering(db, prov, order=order)
+
+        self.assertIs(result['klar'], True)
+        self.assertEqual(db.namn(), [self.PUBLICERAD, self.LEGACY])
+        self.assertEqual(prov.anrop, [self.MARKERAD_ADRESS])
+        self.assertEqual(db.rpcs[-1][1]['p_priser'], 24)

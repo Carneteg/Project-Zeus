@@ -1,0 +1,14 @@
+{
+  "id": "codex-b18-funktionskvitto",
+  "vad": "B18: ett verifierat funktionsprov för leveranser utan prisvisning. Fortsätt använda prisprovet för byggordrar utan ett uttryckligt funktionsprov.",
+  "kedjesteg": "C3/B18",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "cloud/projektpr.py (B18-anrop och prov, #1198 vilar), cloud/leveransprov.py, cloud/test_leveransprov.py, supabase/migrations/387_funktionskvitto.sql, supabase/rollback/387_funktionskvitto.sql, tests/db/funktionskvitto_387.sql, tests/db/leveranskvitto_376.sh (historisk provbas), supabase/migrations/STATUS.json, docs/zeus/overlamning/codex-b18-funktionskvitto.md, docs/zeus/reservationer/uppdrag/codex-b18-funktionskvitto.json, docs/zeus/reservationer/migrationer/387.json",
+  "klart": "En order som kräver funktionsprov kan bli kvitterad med sitt faktiska utfall på rätt merge-commit och rätt provomgång. Fel värde, fel version och saknat bevis godtas inte.",
+  "lage": "Codex tar B18 enligt överlämningen i #1187. Byggs isolerat ovanpå gällande main.",
+  "gren": "codex/b18-funktionskvitto",
+  "pr": null
+}

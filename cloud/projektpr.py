@@ -16,7 +16,7 @@ Körs av .github/workflows/zeus-project-build.yml med en molnkörning (172/188):
   kvittot    376 (#1134): efter en lyckad merge till main lämnas leveranskvittot: läst commit, merge-commit och
              Vercels produktionsstatus på merge-commiten (zeus_projekt_publicerad_moln, som också registrerar
              https://zeus-<slug>.vercel.app när Vercel är klar och projektet saknar adress), sedan ett webbläsarprov
-             av adressen med priser (zeus_projekt_webblasarprov_moln). Databasen lägger till PR, head, granskad sha,
+             av adressen med pris- eller funktionsprov. Databasen lägger till PR, head, granskad sha,
              zeus_projektbyggen.url och besöksraden och sätter klar först när alla tio värden finns. Ett 200-svar
              räcker aldrig. Förhandsvisningen är aldrig ett krav, och ett uteblivet svar stoppar inget.
 
@@ -47,6 +47,7 @@ from cloud import projektbygge as pb  # noqa: E402
 from cloud import forbedomning as fbm  # noqa: E402
 from cloud import skydd as sk  # noqa: E402
 from cloud import bevis as bv  # noqa: E402
+from cloud import leveransprov as lp  # noqa: E402
 
 KORNING = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
 SHA = re.compile(r'^[0-9a-f]{40}$')
@@ -94,7 +95,8 @@ RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_grans
        'zeus_byggorder_forbedomning_underlag', 'zeus_byggorder_forbedomning_spara', 'zeus_forsok_logga',
        'zeus_byggorder_kontext', 'zeus_skyddsbrott_logga', 'zeus_bevis_logga', 'zeus_sjalv_granskad',
        'zeus_import_granskad', 'zeus_byggorder_granskningshinder', 'zeus_projekt_publicerad_moln',
-       'zeus_projekt_webblasarprov_moln', 'zeus_projekt_leveranskvitto_prova')
+       'zeus_projekt_webblasarprov_moln', 'zeus_projekt_webblasarprov_funktion_moln',
+       'zeus_projekt_leveranskvitto_prova')
 BEVIS_SOKVAG = re.compile(r'^[0-9a-f-]{36}/[0-9a-f-]{36}/(fore|efter)-(desktop|mobil)-(ljus|mork)\.png$')
 
 
@@ -395,9 +397,10 @@ def priser_i_dom(dom):
     return len(traffar), traffar[:5]
 
 
-def webblasarprov(url, *, run=subprocess.run, binar=None):
+def webblasarprov(url, *, run=subprocess.run, binar=None, funktionskrav=None):
     """376: Chrome i körningen öppnar url, kör sidans skript (också zeus-besok.js) och läser den färdiga DOM:en.
-    Returnerar {'gick', 'priser', 'exempel', 'orsak'}. Tom miljö (inga nycklar), bara projektets Vercel-adress."""
+    Ett explicit funktionsprov returnerar lästa textvärden för de id:n som databasen gav. Utan funktionskrav
+    används prisprovet. Tom miljö (inga nycklar), bara projektets Vercel-adress."""
     def nej(orsak):
         return {'gick': False, 'priser': 0, 'exempel': [], 'orsak': orsak}
     bas = url.split('?', 1)[0] if isinstance(url, str) else None
@@ -418,6 +421,10 @@ def webblasarprov(url, *, run=subprocess.run, binar=None):
     dom = p.stdout.decode('utf-8', 'replace') if isinstance(p.stdout, bytes) else str(p.stdout or '')
     if p.returncode != 0 or not dom.strip():
         return nej(f'webbläsaren gav ingen sida (kod {p.returncode})')
+    if funktionskrav is not None:
+        if len(p.stdout) > 2_000_000:
+            return nej('webbläsarens DOM är för stor för ett fullständigt funktionsprov')
+        return {'gick': True, 'utslag': lp.utslag_i_dom(dom, funktionskrav)}
     antal, exempel = priser_i_dom(dom[:2_000_000])
     return {'gick': True, 'priser': antal, 'exempel': exempel, 'orsak': None if antal else 'inga priser på sidan'}
 
@@ -432,7 +439,8 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
     2. zeus_projekt_publicerad_moln får läst commit (order['_last_commit'], run_order), merge-commiten, statusen och
        adressen. Databasen skapar kvittot och skriver adressen i zeus_projektbyggen bara när Vercel är klar och
        projektet saknar adress; en befintlig adress skrivs aldrig över. Ett 200-svar ersätter aldrig Vercels status.
-    3. Bara när Vercel är klar: webbläsarprovet av adressen med kvittots markör, till zeus_projekt_webblasarprov_moln.
+    3. Bara när Vercel är klar: webbläsarprovet av adressen med kvittots markör. Godkända funktionskrav prövas
+       med byggorderns id:n och provstarten från databasen, annars används prisprovet.
     4. Besöksraden kommer från sajtens eget skript under provet; zeus_projekt_leveranskvitto_prova frågas tills den
        finns eller tiden är slut.
     Förhandsvisningen (PR:ens head) läses aldrig här. Databasens nej (till exempel mandatet) kastas vidare till
@@ -468,14 +476,44 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
     if not isinstance(nyckel, str) or not KVITTO_NYCKEL.fullmatch(nyckel):
         return utfall('ofullstandig', 'databasen gav inget leveranskvitto med nyckel; webbläsarprovet görs inte',
                       'vercel_success', kvitto)
-    resultat = prov(f'{url}/?utm_source={LEVERANS_MARKOR}&utm_content={nyckel}')
+    krav = kvitto.get('funktionskrav')
+    orderns_krav = lp.krav_id(order.get('klart_nar') or ())
+    funktionsprov = krav is not None or orderns_krav is not None
+    if funktionsprov and kvitto.get('status') == 'klar':
+        if lp.har_funktionsbevis(kvitto, sha, orderns_krav):
+            return utfall('klar', f'leveransen är redan kvitterad för {sha[:12]} på {url}', 'vercel_success', kvitto)
+        return utfall('ofullstandig', 'befintligt kvitto saknar belägg för byggorderns funktionsprov',
+                      'vercel_success', kvitto) | {'klar': False}
+    prov_start_at = kvitto.get('prov_start_at')
+    if funktionsprov and (
+        not isinstance(krav, list) or not orderns_krav or len(krav) != len(orderns_krav)
+        or any(not isinstance(namn, str) for namn in krav) or set(krav) != set(orderns_krav)
+        or not isinstance(prov_start_at, str) or not prov_start_at
+    ):
+        return utfall('ofullstandig', 'funktionsprovets krav eller provstart saknas eller är ogiltiga',
+                      'vercel_success', kvitto)
+
+    provadress = f'{url}/?utm_source={LEVERANS_MARKOR}&utm_content={nyckel}'
+    resultat = prov(provadress, funktionskrav=krav) if funktionsprov else prov(provadress)
     if not isinstance(resultat, dict):
         resultat = {'gick': False, 'orsak': 'webbläsarprovet gav inget svar'}
     gick = resultat.get('gick') is True
-    priser = resultat.get('priser') if gick and type(resultat.get('priser')) is int else 0
-    exempel = [str(e)[:80] for e in (resultat.get('exempel') or []) if str(e).strip()][:5] if gick else []
-    kvitto = db.rpc('zeus_projekt_webblasarprov_moln', {'p_order': order['order_id'], 'p_adress': url, 'p_gick': gick,
-                                                        'p_priser': max(0, min(100000, priser)), 'p_exempel': exempel})
+    provdata = {'p_order': order['order_id'], 'p_adress': url, 'p_gick': gick}
+    if funktionsprov:
+        varden = resultat.get('utslag')
+        if not gick or not isinstance(varden, dict):
+            varden = {}
+        utslag = {namn: varde for namn, varde in varden.items()
+                  if namn in krav and isinstance(varde, str) and 0 < len(varde) <= lp.MAX_TEXT}
+        kvitto = db.rpc('zeus_projekt_webblasarprov_funktion_moln', {
+            **provdata, 'p_mergad_sha': sha, 'p_prov_start_at': prov_start_at, 'p_utslag': utslag,
+        })
+    else:
+        priser = resultat.get('priser') if gick and type(resultat.get('priser')) is int else 0
+        exempel = [str(e)[:80] for e in (resultat.get('exempel') or []) if str(e).strip()][:5] if gick else []
+        kvitto = db.rpc('zeus_projekt_webblasarprov_moln', {
+            **provdata, 'p_priser': max(0, min(100000, priser)), 'p_exempel': exempel,
+        })
     varv = max(0, int(besok_vanta_s // max(1, besok_intervall_s)))
     for _ in range(varv):
         if not gick or not isinstance(kvitto, dict) or kvitto.get('status') == 'klar' \
