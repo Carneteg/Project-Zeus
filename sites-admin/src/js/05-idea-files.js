@@ -220,14 +220,7 @@ async function ideaUploadSkicka(file,filename,note){
    if(generation!==ideaUploadGeneration)return;
    ideaKompletteraFel='Nekades: '+orsak;
    $('ideaUploadMessage').textContent='Uppdraget nekades: '+orsak+(bort?' Den uppladdade filen togs bort igen.':' Den uppladdade filen kunde inte tas bort. Sökväg: '+path)+' Ingen automatisk omsändning.';return;}
-  if(sent.error||!sent.data||!/^[0-9a-f-]{36}$/.test(sent.data.underlag_id)||!/^[0-9a-f-]{36}$/.test(sent.data.task_id)||!['vantar','ide_skapad','ofullstandigt'].includes(sent.data.status)||(sent.data.status!=='vantar'&&sent.data.aterbrukad!==true))throw new Error('unconfirmed');
-  if(sent.data.aterbrukad===true){
-   // 388: samma innehåll eller samma begärande-ID var redan lämnat; databasen gav samma underlag tillbaka. Den nya filen
-   // pekas inte ut och tas bort, men bara när den inte är underlagets egen fil (samma sokvag vid en omsändning).
-   const egen=sent.data.sokvag===path;let bort=egen;
-   if(!egen){try{const rm=await sb.storage.from(IDEA_UPLOAD_BUCKET).remove([path]);bort=!rm.error;}catch{}}
-   if(generation!==ideaUploadGeneration)return;
-   ideaKompletteraFel='';$('ideaUploadMessage').textContent='Samma underlag var redan lämnat. Inget nytt uppdrag skapades; följ det under Efter uppladdningen.'+(bort?'':' Den nya kopian kunde inte tas bort. Sökväg: '+path);await loadIdeaUploads();return true;}
+  if(sent.error||!sent.data||!/^[0-9a-f-]{36}$/.test(sent.data.underlag_id)||!/^[0-9a-f-]{36}$/.test(sent.data.task_id)||sent.data.status!=='vantar')throw new Error('unconfirmed');
   ideaKompletteraFel='';$('ideaUploadMessage').textContent='Underlaget är mottaget. Zeus hämtar det från kön, analyserar och skapar ett idékort. Följ varje steg under Efter uppladdningen.';await loadIdeaUploads();return true;
  }catch{if(generation===ideaUploadGeneration){ideaUploadUncertain=true;$('ideaUploadMessage').textContent='Svaret kunde inte bekräftas. Filen kan vara uppladdad och uppdraget kan ha skapats. Uppdatera status innan ett nytt försök. Ingen automatisk omsändning. Sökväg: '+path;}}
  finally{if(generation===ideaUploadGeneration){ideaUploadBusy=false;ideaUploadGate();}}

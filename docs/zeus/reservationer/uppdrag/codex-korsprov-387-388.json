@@ -1,0 +1,14 @@
+{
+  "id": "codex-korsprov-387-388",
+  "vad": "Verifiera exakta 387 och 388 tillsammans i kastbar PostgreSQL med respekt för båda migrationsreservationerna.",
+  "kedjesteg": "C3/G0/B18",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": ".github/workflows/zeus-korsprov-387-388.yml, tests/db/korsprov_387_388/, docs/zeus/reservationer/uppdrag/codex-korsprov-387-388.json; endast tillfälliga utkastet #1223",
+  "klart": "Exakt 387 och 388 provas med ordinarie milstolpar, typad B15-kvittens och återställning till 387. Ingen autentisering följer med till provprocesserna.",
+  "lage": "Beställt 2026-12-01. Det här är ett isolerat prov som ska stängas efter körningen.",
+  "gren": "codex/prov-387-388-9576919e-3084f136",
+  "pr": 1223
+}

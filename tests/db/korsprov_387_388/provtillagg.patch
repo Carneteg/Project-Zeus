@@ -1,0 +1,117 @@
+--- tests/db/g0_388.sh
++++ tests/db/g0_388.sh
+@@ -49,13 +49,22 @@
+     || md5(coalesce((select string_agg(x::text, '|' order by x.id) from zeus_agarbeslut x), ''))"
+ }
+ 
++prov387() {
++  $Q -d "$DB" -f "$DIR/funktionskvitto_387.sql" >"$TMP/prov387" 2>&1 || {
++    cat "$TMP/prov387" >&2
++    fel "387 föll $1"
++  }
++  grep -q '387: 10/10 inklusive 376:s äldre prisprov' "$TMP/prov387" || fel "387 lämnade inget 10/10-kvitto $1"
++  printf '%s\n' "387×388: 387 10/10 $1"
++}
++
+ # ---------------------------------------------------------------- driftlik bas i driftens ordning
+ $Q -d postgres -c "create database \"$DB\""
+ $Q -d "$DB" -f "$DIR/supabase_stubs.sql" >/dev/null
+ (cd "$REPO" && python3 -c "
+ import sys; sys.path.insert(0, 'scripts'); import isolerat_prov as ip
+ for f in ip.bas_ordning('.', 388): print(f or '-')") >"$TMP/ordning"
+-for n in 110 230 300 357 376 382 384 385; do
++for n in 110 230 300 357 376 382 384 385 387; do
+   grep -q "^supabase/migrations/${n}_" "$TMP/ordning" || fel "basen saknar $n"
+ done
+ # 382 och 384 kördes i drift efter 363 och 364 (som bas_ordning lägger sist, efter selftest.sh), och 385 före 388: de
+@@ -75,6 +84,7 @@
+ echo "388: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, 385 före 388)"
+ schema "$DB" >"$TMP/fore.sql"
+ GRONA_FORE=$(grona "$DB")
++prov387 "före 388"
+ 
+ # ---------------------------------------------------------------- 1. före 388 fångar provet felen
+ kopia "$DB" "${DB}_fore"
+@@ -108,6 +118,7 @@
+ test "$(grep -c '388 OK: ' "$TMP/prov")" -ge 30 || fel 'beteendeprovet körde inte alla fall'
+ 
+ # ---------------------------------------------------------------- 5. andra sviter
++prov387 "med 388 installerad"
+ GRONA_EFTER=$(grona "$DB")
+ for s in $GRONA_FORE; do
+   case " $GRONA_EFTER " in *" $s "*) ;; *) fel "$s var grön före 388 men inte efter ($(svit "$DB" "$s"))" ;; esac
+@@ -126,6 +137,7 @@
+ inst "$DB" "$A388" 'återställningen gick inte att köra'
+ schema "$DB" >"$TMP/ater.sql"
+ diff "$TMP/fore.sql" "$TMP/ater.sql" >"$TMP/diff" || { head -40 "$TMP/diff" >&2; fel 'återställningen gav inte före-lägets schema'; }
++prov387 "efter 388-rollback till 387"
+ if $Q -1 -d "$DB" -f "$A388" >"$TMP/ater2" 2>&1; then fel 'en andra återställning gick igenom'; fi
+ grep -q '388 rollback: okänd källa' "$TMP/ater2" || fel "fel orsak vid andra återställningen: $(cat "$TMP/ater2")"
+ inst "$DB" "$M388" '388 gick inte att installera efter återställningen'
+--- tests/db/g0_388.sql
++++ tests/db/g0_388.sql
+@@ -4,6 +4,7 @@
+ \set ON_ERROR_STOP on
+ begin;
+ select set_config('request.jwt.claims', '', true);
++select set_config('zeus.moln_dispatch_av', '1', true) as dispatch_av \gset
+ update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+ update zeus_installningar set varde = '20' where nyckel = 'ide.underlag_per_dygn';
+ update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
+@@ -168,6 +169,8 @@
+   o uuid[] := '{}'; o_gammal uuid; o_ny uuid;
+   besok bigint;
+   r jsonb;
++  provstart timestamptz;
++  provnyckel text;
+   b zeus_projektbyggen;
+   fragor int;
+ begin
+@@ -197,7 +200,9 @@
+   update zeus_byggorder set status = 'godkand' where id = o_gammal;
+   for i in 1 .. 2 loop
+     insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, head_sha, pr_nummer)
+-    values (plan, pid, i, 'Del ' || i, 'Fixtur för 388.', array['x'], array['index.html'], 10, 'granskas', repeat('a' || i, 20), 10 + i)
++    values (plan, pid, i, 'Del ' || i, 'Fixtur för korsprov 387×388.',
++      case when i = 2 then array['WEBBPROV: matt | tal | cm'] else array['x'] end,
++      array['index.html'], 10, 'granskas', repeat('a' || i, 20), 10 + i)
+     returning id into o_ny;
+     o := o || o_ny;
+     update zeus_byggorder set status = 'godkand' where id = o_ny;
+@@ -234,14 +239,28 @@
+   perform set_config('zeus.leveranskvitto_fn', '', true);
+   perform pg_temp.ok388((select status = 'vantar' and senaste_commit is null and klar_at is null from zeus_projektbyggen where project_id = pid),
+     'en av två delar klar: projektbygget väntar');
+-  -- 3. Sista delen klar: projektbygget är klart med commit och klardatum ur det sista kvittot.
+-  perform set_config('zeus.leveranskvitto_fn', '1', true);
+-  update zeus_projekt_leveranskvitton
+-     set last_commit = repeat('e', 40), pr_nummer = 12, head_sha = repeat('a2', 20), granskad_sha = repeat('a2', 20),
+-         vercel_status = 'klar', webblasarprov = '{"gick": true, "priser": 2}', projekt_url = 'https://zeus-' || v_slug || '.vercel.app',
+-         besok_id = besok, korning = 'gick', saknas = '{}', status = 'klar', klar_at = now()
+-   where order_id = o[2];
+-  perform set_config('zeus.leveranskvitto_fn', '', true);
++  -- Sista delen går via 387:s riktiga publicerings-, webbläsarprovs- och kvittofunktioner.
++  perform set_config('request.jwt.claims', tjanst, true);
++  r := zeus_projekt_publicerad_moln(o[2], repeat('1', 40), repeat('2', 40), 'klar',
++    'https://zeus-' || v_slug || '.vercel.app');
++  provstart := (r ->> 'prov_start_at')::timestamptz;
++  provnyckel := r ->> 'nyckel';
++  r := zeus_projekt_webblasarprov_funktion_moln(o[2], 'https://zeus-' || v_slug || '.vercel.app',
++    repeat('2', 40), provstart, true, '{"matt":"42 cm"}'::jsonb);
++  perform pg_temp.ok388(r ->> 'status' = 'ofullstandig' and r -> 'saknas' = '["besoksrad"]'::jsonb,
++    '387:s godkända mått väntar på riktig besöksrad utan att stänga bygget');
++  perform pg_temp.ok388((select status from zeus_projektbyggen where project_id = pid) = 'vantar',
++    '388 stänger inte bygget innan funktionskvittot har en besöksrad');
++  perform set_config('zeus.besok_fn', '1', true);
++  insert into zeus_projekt_besok (project_id, typ, sokvag, utm, besokare, created_at)
++  values (pid, 'sidvisning', '/', jsonb_build_object('source', 'zeus-leveranskvitto', 'content', provnyckel),
++    repeat('a', 64), clock_timestamp());
++  perform set_config('zeus.besok_fn', '', true);
++  r := zeus_projekt_leveranskvitto_prova(o[2]);
++  perform set_config('request.jwt.claims', '', true);
++  perform pg_temp.ok388(r ->> 'status' = 'klar' and r #> '{varden,webblasarprov,funktion,utslag}' = '{"matt":true}'::jsonb
++      and not (r #> '{varden,webblasarprov}' ? 'priser'),
++    '387 kvitterar 42 cm utan pris och 388 behandlar den sista delen');
+   select * into b from zeus_projektbyggen where project_id = pid;
+   perform pg_temp.ok388(b.status = 'klar' and b.senaste_commit = repeat('2', 40)
+       and b.klar_at = (select klar_at from zeus_projekt_leveranskvitton where order_id = o[2])

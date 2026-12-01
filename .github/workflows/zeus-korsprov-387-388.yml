@@ -1,0 +1,48 @@
+name: Korsprov 387 och 388
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zeus-korsprov-387-388-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  korsprov:
+    if: >-
+      github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'codex/prov-387-388-9576919e-3084f136' &&
+      contains(github.event.pull_request.labels.*.name, 'klar-for-merge')
+    name: 387 och 388 på PostgreSQL 16
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 9576919e860aa6e12c5dea87672158a395abbee8
+          path: .zeus-ci/b18-387
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 3084f136b5ed072186efb46ab9c5dc60f20c68bb
+          path: .zeus-ci/g0-388
+          persist-credentials: false
+      - name: Prova exakta migrationskällor och återställningen
+        run: sh tests/db/korsprov_387_388/kor.sh .zeus-ci/b18-387 .zeus-ci/g0-388

@@ -33,13 +33,12 @@ function ideGodkannHtml(row,dis){
   +IDE_BUDGET_POSTER.map(([k,l])=>'<label>'+l+' (kr)<input name="'+k+'" type="number" min="0" max="99999999.99" step="0.01" inputmode="decimal" placeholder="0" value="'+(k==='bygge'?IDE_STANDARD_BUDGET:0)+'" required></label>').join('')
   +'</div><p>Din totala budget: <strong data-ide-total>'+esc(kr(IDE_STANDARD_BUDGET))+'</strong></p></fieldset>'
   +'<fieldset class="ide-falt"><legend>2 · Mandat och acceptanskriterier</legend><p class="ide-underrubrik">Zeus får</p>'
-  +Object.entries(IDE_MANDAT).map(([k,l])=>'<label class="ide-kryss"><input type="checkbox" name="mandat" value="'+k+'"'+(k==='publicera'&&row.kalla==='tobias'?' checked':'')+'> '+l+'</label>').join('')
-  +(row.kalla==='tobias'?'<p class="dampad">Publicera är förvalt eftersom idén är din egen. Kryssa ur om Zeus inte ska publicera.</p>':'')
+  +Object.entries(IDE_MANDAT).map(([k,l])=>'<label class="ide-kryss"><input type="checkbox" name="mandat" value="'+k+'"> '+l+'</label>').join('')
   +'<p class="ide-underrubrik">Acceptanskriterier (sätts automatiskt)</p><ol class="ide-kriterier">'+krit.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ol>'
   +'<p class="dampad">Hämtade ur Styrelsens nästa tester och stoppvillkor. De låses i mandatet och granskaren prövar dem.</p><textarea name="kriterier" hidden aria-hidden="true" tabindex="-1">'+esc(krit.join('\n'))+'</textarea>'
   +'<label>Designreferens (valfri https-länk)<input name="designref" type="url" maxlength="2000" placeholder="https://"></label>'
   +'<label>Kommentar (valfritt)<textarea name="kommentar" maxlength="2000" rows="2"></textarea></label></fieldset>'
-  +'<fieldset class="ide-falt"><legend>3 · Sammanfattning</legend><ul data-ide-summering></ul><p class="dampad">Efter godkännandet skapar Zeus projektet, ritar systemkartan och startar bygget inom budget och mandat. Mandatet låses vid godkännandet. Nya handlingar (mandattillägg) och mer pengar (budgethöjning) godkänner du separat i projektet.</p>'
+  +'<fieldset class="ide-falt"><legend>3 · Sammanfattning</legend><ul data-ide-summering></ul><p class="dampad">Efter godkännandet skapar Zeus projektet, ritar systemkartan och startar bygget inom budget och mandat. Mandatet ändras aldrig i efterhand; mer pengar eller nya handlingar kräver ett nytt godkännande.</p>'
   +'<p class="ide-fel" data-ide-falt-fel role="alert"></p><div class="rad"><button type="submit" class="primar" data-ide-godkann-knapp'+(besluta?dis:' disabled')+'>Godkänn version '+esc(row.board_version??'–')+(mot?' (mot rekommendationen)':'')+'</button></div></fieldset></form></details>';
 }
 function ideResearchHtml(row,dis){

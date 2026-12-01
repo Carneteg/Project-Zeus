@@ -70,7 +70,7 @@ async function ideGodkann(form){
  if(!kriterier||designref!==null&&(!/^https:\/\/\S+$/.test(designref)||designref.length>2000))return fel('Acceptanskriterierna kunde inte sättas automatiskt, eller designreferensen är inte en https-länk. Uppdatera sidan.');
  const args={p_ide:row.ide_id,p_board_sha:row.board_sha,p_budget_bygge_sek:b[0],p_budget_verktyg_sek:b[1],p_budget_annonser_sek:b[2],p_budget_utskick_sek:b[3],p_mandat:mandat,p_acceptanskriterier:kriterier,p_designreferens:designref,p_kommentar:ideVarde(form,'kommentar')||null};
  const total=b.reduce((a,c)=>a+c,0);
- const fraga=(IDE_MOT.includes(row.board_kod)&&!ideAgarBeslut(row)?'Styrelsen rekommenderar '+row.board_kod+'. Du godkänner ändå.\n\n':'')+'Godkänn '+row.titel+'?\nTotal budget: '+kr(total)+'\nMandatet låses vid godkännandet; nya handlingar läggs till som mandattillägg och mer pengar som budgethöjning.\nBygge: '+kr(b[0])+'\nVerktyg: '+kr(b[1])+'\nAnnonser: '+kr(b[2])+'\nUtskick: '+kr(b[3])
+ const fraga=(IDE_MOT.includes(row.board_kod)&&!ideAgarBeslut(row)?'Styrelsen rekommenderar '+row.board_kod+'. Du godkänner ändå.\n\n':'')+'Godkänn '+row.titel+'?\nTotal budget: '+kr(total)+'\nMandatet kan inte ändras i efterhand.\nBygge: '+kr(b[0])+'\nVerktyg: '+kr(b[1])+'\nAnnonser: '+kr(b[2])+'\nUtskick: '+kr(b[3])
   +'\nMandat: '+(mandat.map(x=>IDE_MANDAT[x]).join(', ')||'inga externa handlingar')+'\nAcceptanskriterier (låses):\n'+kriterier.map((k,n)=>(n+1)+'. '+k).join('\n')+(designref?'\nDesignreferens: '+designref:'')+'\nVersion '+row.board_version+' · '+row.board_sha;
  const r=await ideSkriv({rpc:'zeus_ide_godkann_kriterier',args,argsSchema:IDE_V3.godkannArgs,svarSchema:IDE_V3.godkannSvar,fraga,
   kontroll:d=>d.ide_id===row.ide_id&&d.status==='godkand'&&Math.abs(d.budget_sek-total)<=0.001&&JSON.stringify([...d.mandat].sort())===JSON.stringify([...mandat].sort()),
@@ -147,12 +147,6 @@ async function ideUppSkicka(fil,filnamn,not,fraga){
    ideKompFel='Nekades: '+orsak;
    ideUppMeddelande='Uppdraget nekades: '+orsak+(bort?' Den uppladdade filen togs bort igen.':' Den uppladdade filen kunde inte tas bort. Sökväg: '+sokvag)+' Ingen automatisk omsändning.';return false;}
   if(sent.error||!schemaCheck(IDE_V3.skickaSvar,sent.data))throw new Error('obekräftat');
-  if(sent.data.aterbrukad===true){
-   // 388: samma innehåll eller samma begärande-ID var redan lämnat; databasen gav samma underlag tillbaka. Den nya filen
-   // pekas inte ut och tas bort, men bara när den inte är underlagets egen fil (samma sokvag vid en omsändning).
-   const egen=sent.data.sokvag===sokvag;let bort=egen;
-   if(!egen){try{const rm=await sb.storage.from(IDE_UPP_HINK).remove([sokvag]);bort=!rm.error;}catch{}}
-   ideKompFel='';ideUppMeddelande='Samma underlag var redan lämnat. Inget nytt uppdrag skapades; följ det under Dina underlag.'+(bort?'':' Den nya kopian kunde inte tas bort. Sökväg: '+sokvag);return true;}
   ideKompFel='';ideUppMeddelande='Underlaget är mottaget. Zeus hämtar det från kön, analyserar och skapar ett idékort. Följ varje steg under Dina underlag.';return true;
  }catch{ideUppOsaker=true;ideUppMeddelande='Svaret kunde inte bekräftas. Filen kan vara uppladdad och uppdraget kan ha skapats. Uppdatera status innan ett nytt försök. Ingen automatisk omsändning. Sökväg: '+sokvag;return false;}
  finally{ideUppUpptagen=false;}

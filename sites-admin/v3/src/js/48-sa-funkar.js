@@ -6,7 +6,7 @@ const FLODE_STEG=[
  {nar:'2 · Alltid',rubrik:'Rådets skills',text:'Alla aktiva expertskills analyserar idén var för sig. Verifierat skiljs från antaget.',taggar:['Aktiva skills i rådets katalog']},
  {nar:'3 · När experterna är klara',rubrik:'Domaren',text:'Väger experternas slutsatser och ger ett utlåtande.',domar:[['KÖR','projekt'],['ÄNDRA','zeus'],['VÄNTA','hog'],['STOPPA','fel']]},
  {nar:'4 · Sist, alltid',rubrik:'Styrelsen',text:'Tobias Board OS: sex roller analyserar, debatterar och röstar. Chairman väger. Memo med budgetförslag och stoppvillkor.',taggar:['PRODUCT','CUSTOMER','MONETIZATION','STRATEGY','CAPITAL','RISK']},
- {nar:'5 · Kommandobryggan',rubrik:'Tobias beslutar',text:'Godkänn Styrelsens senaste version, avslå eller begär mer research.',not:'Godkänn = budget per post (bygge · verktyg · annonser · utskick) + mandat. Låses vid godkännandet; mandattillägg och budgethöjning godkänns separat.',agare:true}
+ {nar:'5 · Kommandobryggan',rubrik:'Tobias beslutar',text:'Godkänn Styrelsens senaste version, avslå eller begär mer research.',not:'Godkänn = budget per post (bygge · verktyg · annonser · utskick) + mandat. Ändras aldrig i efterhand.',agare:true}
 ];
 const FLODE_KOR=[['Bygga','Produkten, testad'],['Publicera','Sajt och produkt'],['Organiskt','SEO, inlägg, nyhetsbrev'],['Annonser','Inom annonsbudget'],['Sälja','Betalning och kundsvar']];
 function vySaFunkar(){

@@ -38,16 +38,6 @@ monster() { $Q -At -d "$1" -c "select string_agg(case when ok then '1' else '0' 
 avtryck() { pg_dump --schema-only -d "$1" | grep -v -e '^--' -e '^\\restrict' -e '^\\unrestrict' -e '^$' > "$2"; }
 ID=$$
 
-# 387 bygger vidare på 376:s bedömning. Prova 376:s egen återställning och
-# mutationer mot dess historiska bedömning, i en kopia utan den senare grinden.
-if [ "$($Q -At -d "$BASE" -c "select to_regprocedure('public.zeus_selftest_funktionskvitto_387()') is not null")" = t ]; then
-  HISTORISK="${BASE}_lk376h_$ID"
-  kopia "$BASE" "$HISTORISK"
-  mig "$HISTORISK" "$REPO/supabase/rollback/387_funktionskvitto.sql" \
-    || { cat "$TMP/mig.err" >&2; fel "kunde inte förbereda 376:s historiska provbas"; }
-  BASE="$HISTORISK"
-fi
-
 # 1
 m=$(monster "$BASE")
 [ "$m" = 1111111111 ] || fel "självtestet i kedjan är $m"
