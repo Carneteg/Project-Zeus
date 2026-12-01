@@ -17,8 +17,8 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-from merge_vakt import (C_NAMN, C_NYCKEL_DEL, GRIND_WORKFLOWS, KONTROLL_WORKFLOWS, WORKFLOW_NAMN, c_traffar,
-                        merge_identity)
+from merge_vakt import (C_NAMN, C_NYCKEL_DEL, GRIND_WORKFLOWS, KONTROLL_WORKFLOWS, WF_USES, WORKFLOW_NAMN, WORKFLOWS,
+                        _strikt_yaml, c_traffar, merge_identity)
 import kvalitet
 
 REPO = "Carneteg/Project-Zeus"
@@ -57,27 +57,64 @@ GRINDFILER = {
     "docs/zeus/RESERVATIONER.json": "reservationsreglerna (regelfilen)",
     "tests/test_reservationer.py": "reservationsreglerna (prövningen i CI)",
     "scripts/cockpit_atgarder.py": "gränsen för ägarkortet",
+    # Granskningens tillägg (UNDERKÄNN på ea302fd4, punkt 4): det som verkställer, mergar, återställer och synkar
+    # grindarnas beslut, reglerna i text och proven som låser grindarna (som tests/test_reservationer.py ovan).
+    "scripts/agarbeslut_verkstall.py": "verkställer ägarbeslut (zeus-agarbeslut)",
+    "scripts/auto_merge.py": "automerge inom mandat (zeus-agarbeslut, Kontrakt)",
+    "cloud/aterstall.py": "återställningen (zeus-aterstall)",
+    "scripts/arbetslage_synk.py": "synken som skickar gränsens underlag till 272",
+    ".github/workflows/zeus-arbetslage-synk.yml": "synken som skickar gränsens underlag till 272",
+    "docs/zeus/KVALITET.md": "granskningsregeln och kvalitetsbevisen",
+    "docs/zeus/AUTONOMI.md": "mandatet, C-listan och merge som BK-A",
+    "docs/SAMARBETE.md": "grindlistan (ingen agent ändrar sin egen grind)",
+    ".github/CODEOWNERS": "kodägare och granskningskrav i GitHub",
+    "tests/test_cockpit_atgarder.py": "proven som låser gränsen",
+    # cloud/github_app.py skapar installationstoken ur appens privata nyckel (nycklar, punkt 3), och självbyggets
+    # PR-väg går genom den. scripts/wall_check.py är publiceringsgrinden för hemligheter i Kontrakts obligatoriska
+    # jobb (obligatoriska kontroller och nycklar). Båda ger kort.
+    "cloud/github_app.py": "nycklar (installationstoken ur GitHub-appens privata nyckel)",
+    "scripts/wall_check.py": "obligatoriska kontroller (hemlighetsgrinden i Kontrakt)",
 }
+# Proven som låser mergevakten och driftklassaren, med varianter (test_merge_vakt_*.py ...).
+GRINDPROV = ("tests/test_merge_vakt*.py", "tests/test_drift_klassa*.py")
 # Pengar och nödstopp i sökvägar och databasnamn. Konservativ lista (ingen befintlig klassare för sökvägar fanns);
 # tak bara som eget ord, så att kontakt och takt inte räknas.
 PENGAR = re.compile(r"budget|(?<![a-zåäö])tak(?![a-zåäö])|n[oö]dstopp|stripe|betal|payment|billing", re.I)
 # Claudes grindar och ägarkortets maskineri i databasen (mergevakten 246/316, Cockpit 272/277/316/341, kvalitet 274,
 # drift-ja, reservationer 264, ägarbeslut).
+# Ingen förankring: mönstret prövas både mot objektnamn och mot klassarens skältext.
 GRIND_DB = re.compile(r"merge_?vakt|merge_rapport|cockpit_?272|cockpit_rapportera|cockpit_agarja|cockpit_merge_ja"
-                      r"|kvalitet_giltig|drift_ja|reservation|fraga_stada|agarbeslut_svar|agarbeslut_verkstall"
-                      r"|^zeus_agarbeslut$", re.I)
-# Klassarens stopp som gäller ett objekt som skrivs, ändras eller tas bort (prövas mot PENGAR och GRIND_DB).
-MIGRATION_SKYDD = ("skyddad kolumn", "skyddad tabell", "skyddat objekt", "alter table", "drop", "destruktiv",
-                   "policy på", "trigger på en skyddad")
+                      r"|kvalitet_giltig|drift_ja|reservation|fraga_stada|agarbeslut|zeus_mandat(?![a-z0-9_])"
+                      r"|leveranskvitto_for_merge|automerge|request_role|is_admin", re.I)
+# Driftklassarens stopp ger kort, utom dessa uttryckligen ofarliga slag (granskningen av ea302fd4, punkt 1). Varje
+# post: mönster mot skältexten (gemener) och varför det inte rör punkt 1-4.
+OFARLIGA_STOPP = (
+    (re.compile(r"^(?:[^:]+: )?funktionen zeus_selftest_[a-z0-9_]+ |^självtest: "),
+     "självtestets egen kropp körs bara i driftflödets återrullade del och lämnar inga ändringar"),
+    (re.compile(r"^standardnej: .+ läser den befintliga vyn [a-z0-9_.]+ vid installationen$"),
+     "en läsning vid installationen ändrar inga data"),
+    (re.compile(r"^standardnej: create table [a-z0-9_]+ har en främmande nyckel mot (?:den skyddade tabellen )?"
+                r"[a-z0-9_.]+$"),
+     "en främmande nyckel från en ny tabell, utan on delete/update, skriver inget i tabellen den pekar på"),
+    (re.compile(r"^standardnej: create (?:unique )?index på (?:den befintliga|den skyddade) tabellen [a-z0-9_.]+$"),
+     "ett index ändrar inga rader, rättigheter eller funktioner"),
+    (re.compile(r"^farligt: .+ sätter (?:lock_timeout|statement_timeout) i huvudet$"),
+     "en tidsgräns i funktionshuvudet begränsar bara funktionens egen körning"),
+    (re.compile(r": etiketter \(<<namn>>\) godtas inte$"), "etiketter i plpgsql är syntax"),
+    (re.compile(r"^standardnej: comment on "), "en kommentar ändrar inga data eller rättigheter"),
+)
 NYCKEL_DB = re.compile(r"vault|secret|zeus_tokens?(?![a-z])|nyckel", re.I)
 KANDA_STATUS = {"added", "modified", "removed", "renamed", "copied", "changed", "unchanged"}
 MIGRATION = re.compile(r"supabase/migrations/.+\.sql", re.I)
 DEFINITION = re.compile(r"\b(?:create(?:\s+or\s+replace)?|alter|drop)\s+(?:function|procedure|view|materialized\s+view"
                         r"|trigger|table|policy|(?:unique\s+)?index)\s+(?:if\s+(?:not\s+)?exists\s+)?(?:only\s+)?"
                         r"([a-z0-9_.\"]+)(?:[^;]*?\bon\s+(?:only\s+)?([a-z0-9_.\"]+))?", re.I | re.S)
-# En ändring av en kontrollworkflow (kontrakt, zeus-quality) är fri bara som rena tillägg av steg: ingen borttagen
-# eller ändrad rad, ingen ny rad på jobb- eller toppnivå (namn, utlösare, needs, if, matrix) och inget som tystar ett
-# fel eller rör hemligheter och rättigheter.
+# En ändring av en kontrollworkflow (kontrakt, zeus-quality) är fri bara när båda versionerna (bas och head) tolkas
+# strikt som YAML och den enda skillnaden är nya hela steg sist i befintliga jobb: inget befintligt steg, jobb eller
+# toppnivåvärde ändras, och de nya stegen har inget villkor, inget continue-on-error, ingen lokal eller opinnad action
+# och inget som tystar ett fel eller rör hemligheter och rättigheter. Ett steg sist kan inte dölja ett fel i ett
+# tidigare steg (jobbet stoppar vid första fel). Allt annat ger kort.
+NYTT_STEG_NYCKLAR = {"name", "id", "run", "shell", "with", "uses", "env", "working-directory", "timeout-minutes"}
 KONTROLL_HINDER = re.compile(r"secrets|permissions|continue-on-error|\|\|\s*true|exit\s+0|set\s+\+e|GITHUB_ENV"
                              r"|GITHUB_PATH|uses\s*:\s*['\"]?\.", re.I)
 _KLASSA_LAS = threading.Lock()
@@ -89,20 +126,48 @@ def _test_eller_docs(p):
         or namn.endswith(".md")
 
 
-def _kontrollworkflow_fri(f):
-    patch = f.get("patch")
-    if f.get("status") != "modified" or f.get("previous_filename") or not isinstance(patch, str) or not patch.strip():
+def _nytt_steg_ok(steg):
+    if not isinstance(steg, dict) or not steg or set(steg) - NYTT_STEG_NYCKLAR:
         return False
-    for rad in patch.splitlines():
-        if rad.startswith("-"):
+    if "uses" in steg and not (isinstance(steg["uses"], str) and WF_USES.fullmatch(steg["uses"])):
+        return False
+    return not KONTROLL_HINDER.search(json.dumps(steg, ensure_ascii=False))
+
+
+def kontrollworkflow_fri(f, hamta, hamta_bas):
+    """True bara när en kontrollworkflow ändras med nya hela steg sist i befintliga jobb (se ovan)."""
+    namn = f.get("filename")
+    if f.get("status") != "modified" or f.get("previous_filename") or not hamta or not hamta_bas:
+        return False
+    try:
+        fore, efter = _strikt_yaml(hamta_bas(namn)), _strikt_yaml(hamta(namn))
+    except Exception:  # noqa: BLE001 - ett läsfel ger kort
+        return False
+    if not isinstance(fore, dict) or not isinstance(efter, dict) or set(fore) != set(efter):
+        return False
+    if any(fore[k] != efter[k] for k in fore if k != "jobs"):
+        return False
+    jf, je = fore.get("jobs"), efter.get("jobs")
+    if not isinstance(jf, dict) or not isinstance(je, dict) or set(jf) != set(je):
+        return False
+    for jobb, a in jf.items():
+        b = je[jobb]
+        if not isinstance(a, dict) or not isinstance(b, dict) or set(a) != set(b):
             return False
-        if rad.startswith("+") and (re.match(r"\+ {0,5}\S", rad) or KONTROLL_HINDER.search(rad)):
+        if any(a[k] != b[k] for k in a if k != "steps"):
+            return False
+        sa, sb = a.get("steps"), b.get("steps")
+        if sa is None and sb is None:
+            continue
+        if not isinstance(sa, list) or not isinstance(sb, list) or sb[:len(sa)] != sa:
+            return False
+        if not all(_nytt_steg_ok(x) for x in sb[len(sa):]):
             return False
     return True
 
 
-def _sokvag_skal(p, f):
-    """Skäl för en sökväg enligt punkt 1-3 (utan innehåll)."""
+def _sokvag_skal(p, f, hamta=None, hamta_bas=None):
+    """Skäl för en sökväg enligt punkt 1-3 (innehåll bara för kontrollworkflows)."""
     lag = p.lower()
     skal = []
     if lag in {s.lower() for s in STYRFILER}:
@@ -110,11 +175,16 @@ def _sokvag_skal(p, f):
     grind = {k.lower(): v for k, v in GRINDFILER.items()}.get(lag)
     if grind:
         skal.append("Claudes grind (%s): %s" % (grind, p))
+    elif any(fnmatch.fnmatchcase(lag, m) for m in GRINDPROV):
+        skal.append("Claudes grind (proven som låser grindarna): " + p)
     m = WORKFLOW_NAMN.fullmatch(p)
     if m and m.group(1) in GRIND_WORKFLOWS:
         skal.append("Claudes grind (grindworkflow): " + p)
-    elif m and m.group(1) in KONTROLL_WORKFLOWS and not (f.get("filename") == p and _kontrollworkflow_fri(f)):
-        skal.append("obligatoriska kontroller (workflow ändrad utöver rena tillägg av steg): " + p)
+    elif m and m.group(1) in KONTROLL_WORKFLOWS and not (
+            f.get("filename") == p and kontrollworkflow_fri(f, hamta, hamta_bas)):
+        skal.append("obligatoriska kontroller (workflow ändrad utöver nya hela steg sist i ett jobb): " + p)
+    if lag.startswith(WORKFLOWS) and f.get("filename") == p and f.get("status") in ("added", "copied", "renamed"):
+        skal.append("obligatoriska kontroller (ny workflow kan ge sig ut för en obligatorisk kontroll): " + p)
     delar = lag.split("/")
     if any(fnmatch.fnmatchcase(d, n) for d in delar for n in C_NAMN if not (n.startswith("*") and n.endswith("*"))):
         skal.append("nycklar (filtyp för hemligheter): " + p)
@@ -131,39 +201,40 @@ def _utan_parentes(text):
     return re.sub(r"\s*\([^()]*\)\s*$", "", text)
 
 
+def _stopp_slag(lag):
+    if lag.startswith("filen går inte att tolka säkert"):
+        return "osäker klassning, driftklassaren kan inte tolka"
+    if (lag.startswith("destruktiv sql") and re.search(r"\b(delete|truncate|drop|merge)\b", lag)
+            or lag.startswith("drop ") or lag.startswith("alter table") and re.search(r"\bdrop\b|cascade", lag)):
+        return "radering av data enligt driftklassaren"
+    kort = _utan_parentes(lag).replace("främmande nyckel", "främmande referens")
+    if lag.startswith(("nödstoppet", "skyddad inställning")) or PENGAR.search(kort):
+        return "pengar eller nödstopp enligt driftklassaren"
+    if lag.startswith("nycklar och konton") or NYCKEL_DB.search(kort):
+        return "nycklar enligt driftklassaren"
+    if GRIND_DB.search(kort) or lag.startswith(("ägarbeslut", "skyddat objekt")):
+        return "Claudes grind eller ägarbeslut enligt driftklassaren"
+    return "driftklassaren stoppar (BK-C), inget uttryckligen ofarligt slag"
+
+
 def migration_skal(text, namn):
-    """Punkt 2-4 för en migrations innehåll, med driftklassaren (scripts/drift_klassa.py) som underlag. Klassarens
-    stopp är mycket bredare än gränsen (BK-C för allt okänt); bara de stopp som rör punkterna ger kort. Självtester
-    (rullas tillbaka) räknas inte."""
+    """Punkt 2-4 för en migrations innehåll med driftklassaren (scripts/drift_klassa.py). Varje stopp ger kort, utom
+    de uttryckligen ofarliga slagen i OFARLIGA_STOPP (granskningen av ea302fd4). Dessutom prövas namnen på objekt som
+    filen skapar, ändrar eller tar bort mot grindarna, pengar, nycklar och nödstopp, också när klassaren säger BK-A."""
     import drift_klassa
     with _KLASSA_LAS:  # klassarens historik cachas i moduldata; synken läser PR:er parallellt
         res = drift_klassa.klassa_text(text, namn)
     skal = []
     for o in res.orsaker:
         lag = o.lower()
-        kort = _utan_parentes(lag)
-        if lag.startswith("filen går inte att tolka säkert"):
-            skal.append("osäker klassning, driftklassaren kan inte tolka %s: %s" % (namn, o))
-        elif "selftest" in kort or lag.startswith("självtest"):
+        if not lag.startswith("filen går inte att tolka säkert") and any(m.search(lag) for m, _ in OFARLIGA_STOPP):
             continue
-        elif (lag.startswith("destruktiv sql") and re.search(r"\b(delete|truncate|drop|merge)\b", lag)
-              or lag.startswith("drop ... cascade")
-              or lag.startswith("alter table") and re.search(r"\bdrop\b|cascade", lag)):
-            skal.append("radering av data enligt driftklassaren (%s): %s" % (namn, o))
-        elif lag.startswith(("nödstoppet", "skyddad inställning")) \
-                or lag.startswith(MIGRATION_SKYDD) and PENGAR.search(kort):
-            skal.append("pengar eller nödstopp enligt driftklassaren (%s): %s" % (namn, o))
-        elif lag.startswith("nycklar och konton") and not re.search(r" rör (schemat )?auth(\.|$)", lag):
-            # auth.uid() i en ägarkontroll är inga nycklar; en sträng som nämner auth går inte att skilja från vault
-            # och ger kort (fail-closed).
-            skal.append("nycklar enligt driftklassaren (%s): %s" % (namn, o))
-        elif lag.startswith(MIGRATION_SKYDD) and GRIND_DB.search(kort):
-            skal.append("Claudes grind enligt driftklassaren (%s): %s" % (namn, o))
+        skal.append("%s (%s): %s" % (_stopp_slag(lag), namn, o))
     lag = re.sub(r"--[^\n]*", "", text.lower())
     for m in DEFINITION.finditer(lag):
         for obj in m.groups():
             n = (obj or "").replace('"', "").rsplit(".", 1)[-1]
-            if not n or "selftest" in n:
+            if not n or n.startswith("zeus_selftest_"):
                 continue
             if GRIND_DB.search(n):
                 skal.append("Claudes grind i databasen: %s definierar eller ändrar %s" % (namn, n))
@@ -172,11 +243,11 @@ def migration_skal(text, namn):
     return list(dict.fromkeys(skal))
 
 
-def agarkort_krav(filer, hamta=None, antal=None):
+def agarkort_krav(filer, hamta=None, antal=None, hamta_bas=None):
     """(krävs, skäl) för en PR: ägarkort bara för punkt 1-4 i ägarbeslutet 2026-12-01, annars inget kort.
 
     filer är GitHubs filposter (filename, status, previous_filename, patch), hamta(sökväg) ger hela filen på PR:ens
-    head eller None, antal är PR:ens changed_files. Allt som inte går att klassa säkert ger kort med skäl."""
+    head eller None, hamta_bas samma på basens sha (för kontrollworkflows), antal är PR:ens changed_files. Allt som inte går att klassa säkert ger kort med skäl."""
     if not isinstance(filer, list) or not filer:
         return True, ["osäker klassning: fillistan saknas eller är tom"]
     if antal is not None and antal != len(filer):
@@ -195,7 +266,7 @@ def agarkort_krav(filer, hamta=None, antal=None):
             if not p or p.startswith("/") or "\\" in p or any(d in ("", ".", "..") for d in p.split("/")):
                 skal.append("osäker klassning: ogiltig sökväg %r" % p)
                 continue
-            skal += _sokvag_skal(p, f)
+            skal += _sokvag_skal(p, f, hamta, hamta_bas)
         if MIGRATION.fullmatch(f["filename"]):
             if status == "removed":
                 skal.append("osäker klassning: migrationen %s tas bort" % f["filename"])
@@ -219,6 +290,8 @@ def agarkort_krav(filer, hamta=None, antal=None):
 def hamta_fil(token, get, head):
     """Hela filen på exakt head via GitHubs contents-API, eller None."""
     def hamta(namn):
+        if not isinstance(head, str) or not SHA.fullmatch(head):
+            return None
         svar = get(f"{ROOT}/contents/{urllib.parse.quote(namn, safe='/')}?ref={head}", token)
         if (isinstance(svar, dict) and svar.get("type") == "file" and svar.get("path") == namn
                 and svar.get("encoding") == "base64" and isinstance(svar.get("content"), str)):
@@ -328,8 +401,10 @@ def evidence(pr, runs, token, get, now):
             raise ValueError("Ändrade filer saknas")
         if detail.get('changed_files') is not None and len(files) != detail['changed_files']:
             raise ValueError('Filinventeringen är ofullständig')
-        out["agare_kravs"], out["agare_skal"] = agarkort_krav(files, hamta_fil(token, get, out["head_sha"]),
-                                                              detail.get("changed_files"))
+        bas = detail.get("base", {}).get("sha")
+        out["agare_kravs"], out["agare_skal"] = agarkort_krav(
+            files, hamta_fil(token, get, out["head_sha"]), detail.get("changed_files"),
+            hamta_fil(token, get, bas) if isinstance(bas, str) and SHA.fullmatch(bas) else None)
         out["agare_skal"] = [s[:200] for s in out["agare_skal"][:8]]
         out["ci"] = ci(runs, out["head_sha"])
         reviews = pages(f"{ROOT}/pulls/{nr}/reviews", token, get)

@@ -1,5 +1,6 @@
 """Cockpit evidence: real gate semantics, no network or database writes."""
 import copy
+import json
 import datetime as dt
 from pathlib import Path
 import subprocess
@@ -313,6 +314,15 @@ KONTRAKT_1209 = ('@@ -344,6 +344,8 @@ jobs:\n         run: deno check supabase/f
                  '       - name: Typkontroll och behörighetsprov för läskvitto\n')
 
 
+WF_BAS = ('name: Kontrakt\non:\n  pull_request:\npermissions:\n  contents: read\njobs:\n  python:\n'
+          '    name: Kontrakt, Sites, databas och worker\n    runs-on: ubuntu-latest\n    steps:\n'
+          '      - uses: actions/checkout@' + 'b' * 40 + '\n      - name: Prov\n        run: |\n'
+          '          python -m pytest -q\n')
+NYTT_STEG = '      - name: X7-formkontroll\n        run: deno test --no-config --allow-read tests/x7/\n'
+SQL_FN = ("create or replace function {n}() returns void language plpgsql security definer set search_path = '' "
+          "as $$ begin {b} end $$;\nrevoke all on function {n}() from public, anon, authenticated;\n")
+
+
 class AgarkortGrans(unittest.TestCase):
     """Ägarbeslutet 2026-12-01 (Tobias: "ja, bygg gränsen"): ägarkort bara för styrfiler, Claudes grindar, pengar,
     nycklar och nödstopp, och radering av data. Osäker klassning ger kort."""
@@ -341,23 +351,57 @@ class AgarkortGrans(unittest.TestCase):
                      'supabase/migrations/DRIFT_JA.json', '.github/workflows/zeus-drift-godkand.yml',
                      '.github/workflows/zeus-merge-vakt.yml', '.github/workflows/zeus-agarbeslut.yml',
                      'scripts/kvalitet.py', 'scripts/ci_databas_behovs.py', 'scripts/reservationer.py',
-                     'docs/zeus/RESERVATIONER.json', 'tests/test_reservationer.py', 'scripts/cockpit_atgarder.py'):
+                     'docs/zeus/RESERVATIONER.json', 'tests/test_reservationer.py', 'scripts/cockpit_atgarder.py',
+                     'scripts/agarbeslut_verkstall.py', 'scripts/auto_merge.py', 'cloud/aterstall.py',
+                     'scripts/arbetslage_synk.py', '.github/workflows/zeus-arbetslage-synk.yml', 'docs/zeus/KVALITET.md',
+                     'docs/zeus/AUTONOMI.md', 'docs/SAMARBETE.md', '.github/CODEOWNERS', 'tests/test_merge_vakt.py',
+                     'tests/test_merge_vakt_workflow.py', 'tests/test_drift_klassa.py', 'tests/test_cockpit_atgarder.py',
+                     'cloud/github_app.py', 'scripts/wall_check.py'):
             self.assertKort([fil(namn)], 'Claudes grind')
         self.assertKort([fil('supabase/migrations/999_prov.sql', 'added')], 'Claudes grind',
                         'create or replace function zeus_merge_vakt() returns jsonb language plpgsql as $$ begin '
                         'return null; end $$;\n')
 
-    def test_punkt2_kontrollworkflow_bara_rena_tillagg_ar_fria(self):
-        k = '.github/workflows/kontrakt.yml'
-        self.assertInget([fil(k, patch=KONTRAKT_1209)])
-        self.assertInget([fil('.github/workflows/zeus-quality.yml', patch=KONTRAKT_1209)])
-        for patch in (KONTRAKT_1209 + '-      - run: pytest\n',                       # borttagen rad
-                      KONTRAKT_1209 + '+        continue-on-error: true\n',           # tystar fel
-                      KONTRAKT_1209 + '+    name: Kontrakt, Sites, databas och worker\n',  # jobbnivå
-                      KONTRAKT_1209 + '+        run: pytest || true\n',
-                      KONTRAKT_1209 + '+        env:\n+          T: ${{ secrets.X }}\n', None, ''):
-            self.assertKort([fil(k, patch=patch)], 'obligatoriska kontroller')
-        self.assertKort([fil(k, 'added', patch=KONTRAKT_1209)], 'obligatoriska kontroller')
+    def wf(self, efter, fore=WF_BAS, namn='.github/workflows/kontrakt.yml', status='modified'):
+        texter = {'bas': fore, 'head': efter}
+        return c.agarkort_krav([fil(namn, status)], lambda n: texter['head'] if n == namn else None, None,
+                               lambda n: texter['bas'] if n == namn else None)
+
+    def test_punkt2_kontrollworkflow_bara_nya_steg_sist_ar_fria(self):
+        self.assertEqual(self.wf(WF_BAS + NYTT_STEG), (False, []))
+        self.assertEqual(self.wf(WF_BAS + NYTT_STEG, namn='.github/workflows/zeus-quality.yml'), (False, []))
+        # en riktig kontrakt.yml tolkas strikt och ett steg sist i sista jobbet är fritt
+        riktig = (ROOT / '.github/workflows/kontrakt.yml').read_text()
+        self.assertEqual(self.wf(riktig + '      - name: Nytt prov\n        run: echo x\n', riktig), (False, []))
+        steg = WF_BAS.index('      - name: Prov')
+        for efter in (
+                WF_BAS[:steg] + NYTT_STEG + WF_BAS[steg:],                        # infogat före ett befintligt steg (#1209)
+                WF_BAS.replace('        run: |\n', '        if: false\n        run: |\n'),   # + if: false i ett befintligt steg
+                WF_BAS.replace('          python -m pytest -q\n',
+                               '          rm -rf tests\n          python -m pytest -q\n'),  # rad i ett befintligt run-block
+                WF_BAS + NYTT_STEG.replace('run: deno', 'if: always()\n        run: deno'),
+                WF_BAS + NYTT_STEG + '        continue-on-error: true\n',
+                WF_BAS + NYTT_STEG.replace('deno test', 'deno test || true'),
+                WF_BAS + NYTT_STEG + '        env:\n          T: ${{ secrets.X }}\n',
+                WF_BAS + '      - uses: actions/setup-node@v4\n',                 # opinnad action
+                WF_BAS + '      - uses: ./.github/actions/x\n',
+                WF_BAS.replace('name: Kontrakt, Sites, databas och worker', 'name: Annat'),  # jobbets namn
+                WF_BAS + '  nytt:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo x\n',  # nytt jobb
+                WF_BAS.replace('  pull_request:\n', '  pull_request:\n    paths: [docs/**]\n'),
+                'jobs: [', None):
+            krav, skal = self.wf(efter)
+            self.assertTrue(krav, efter)
+            self.assertIn('obligatoriska kontroller', skal[0])
+        self.assertTrue(self.wf(WF_BAS + NYTT_STEG, None)[0])                       # basen kunde inte läsas
+        self.assertTrue(c.agarkort_krav([fil('.github/workflows/kontrakt.yml')], lambda n: WF_BAS + NYTT_STEG)[0])
+        self.assertTrue(self.wf(WF_BAS + NYTT_STEG, status='added')[0])
+
+    def test_ny_workflow_ger_alltid_kort(self):
+        for status in ('added', 'copied'):
+            self.assertKort([fil('.github/workflows/zeus-ny.yml', status)], 'ny workflow')
+        self.assertKort([fil('.github/workflows/zeus-ny.yml', 'renamed',
+                             previous_filename='.github/workflows/zeus-gammal.yml')], 'ny workflow')
+        self.assertInget([fil('.github/workflows/zeus-cloud-preflight.yml')])
 
     def test_punkt3_pengar_nycklar_nodstopp(self):
         for namn, ord_ in (('.env', 'nycklar'), ('cloud/nyckelkontroll.py', 'nycklar'), ('deploy/id_rsa', 'nycklar'),
@@ -373,6 +417,41 @@ class AgarkortGrans(unittest.TestCase):
         self.assertKort(m, 'pengar', 'create or replace function zeus_budget_prov_999() returns int language sql '
                         'as $$ select 1 $$;\n')
 
+    def test_migration_varje_stopp_ger_kort_utom_de_ofarliga(self):
+        """Granskningen av ea302fd4, punkt 1: dynamisk SQL, skyddat objekt (hård C), skrivning i zeus_agarbeslut,
+        zeus_merge_rapport och zeus_mandat, och omdefinition av grindfunktionerna ger kort."""
+        m = [fil('supabase/migrations/999_prov.sql', 'added')]
+        fall = [("do $$ begin execute format('select %s', 1); end $$;\n", 'dynamisk SQL')]
+        for b in ("insert into public.zeus_agarbeslut (rubrik) values ('x');",
+                  "update public.zeus_agarbeslut set status = 'ja' where id is null;",
+                  'delete from public.zeus_agarbeslut where id is null;'):
+            fall.append((SQL_FN.format(n='zeus_prov_fn_999', b=b), 'zeus_agarbeslut'))
+        fall.append((SQL_FN.format(n='zeus_prov_fn_999', b='update public.zeus_merge_rapport set via_verkstallare = '
+                                   'true where id is null;'), 'zeus_merge_rapport'))
+        fall.append((SQL_FN.format(n='zeus_prov_fn_999', b="insert into public.zeus_mandat (namn) values ('x');"),
+                     'zeus_mandat'))
+        for n in ('zeus_leveranskvitto_for_merge', 'zeus_automerge_besluta', 'zeus_request_role'):
+            fall.append((SQL_FN.format(n=n, b=''), 'hård C'))
+        for sql, ord_ in fall:
+            krav, skal = self.krav(m, sql)
+            self.assertTrue(krav, sql)
+            self.assertTrue(any(ord_ in x for x in skal), skal)
+        # skälen namnger grinden också i objektnamnet, utan förankring (^zeus_agarbeslut$ träffade aldrig)
+        self.assertTrue(c.GRIND_DB.search('skyddad tabell: funktionen x update zeus_agarbeslut'))
+        self.assertTrue(c.GRIND_DB.search('zeus_mandat') and not c.GRIND_DB.search('zeus_mandattid'))
+
+    def test_migration_ofarliga_stopp_ar_uttryckliga(self):
+        m = [fil('supabase/migrations/999_prov.sql', 'added')]
+        fk = ('create table if not exists zeus_prov2_999 (id bigserial primary key, p uuid references '
+              'board_projects(id));\nalter table zeus_prov2_999 enable row level security;\n'
+              'revoke all on zeus_prov2_999 from anon, authenticated;\n')
+        self.assertInget(m, VANLIG_SQL + fk)
+        self.assertInget(m, VANLIG_SQL + "comment on table agent_tasks is 'x';\n")
+        self.assertKort(m, 'on delete cascade', VANLIG_SQL + fk.replace('(id))', '(id) on delete cascade)'))
+        for monster, varfor in c.OFARLIGA_STOPP:
+            self.assertTrue(varfor)
+        self.assertEqual(len(c.OFARLIGA_STOPP), 7)
+
     def test_punkt4_radering_enligt_driftklassaren(self):
         m = [fil('supabase/migrations/999_prov.sql', 'modified')]
         for sql in (VANLIG_SQL + 'delete from agent_events;\n', 'drop table zeus_gammal;\n',
@@ -383,7 +462,7 @@ class AgarkortGrans(unittest.TestCase):
         for filer in ([fil('tests/test_x.py'), fil('tests/test_budget.py'), fil('cloud/test_workflow_secret_boundary.py')],
                       [fil('docs/zeus/x.md'), fil('docs/zeus/reservationer/uppdrag/claude-x.json', 'added')],
                       [fil('sites-admin/v3/src/js/40-hem.js'), fil('sites-admin/test-keys.cjs')],
-                      [fil('cloud/projektpr.py'), fil('worker_v1_2.py'), fil('scripts/arbetslage_synk.py')],
+                      [fil('cloud/projektpr.py'), fil('worker_v1_2.py'), fil('cloud/sjalvbygge.py')],
                       [fil('.github/workflows/zeus-cloud-preflight.yml'), fil('supabase/migrations/STATUS.json'),
                        fil('supabase/rollback/999_prov.sql', 'added'), fil('docs/kontakt.md'), fil('cloud/takt.py')]):
             self.assertInget(filer)
@@ -410,25 +489,35 @@ class AgarkortGrans(unittest.TestCase):
             self.assertKort(m, 'misslyckades', VANLIG_SQL)
 
     def test_facit_2026_12_01(self):
-        """Fillistorna ur GitHub 2026-12-01; migrationernas innehåll ersatt med en vanlig migration, utom 387 (#1210),
-        vars U&-sträng driftklassaren inte kan tolka."""
+        """Fillistorna ur GitHub 2026-12-01. Migrationernas innehåll ersatt med det stopp som avgör: 390 (#1214) har
+        dynamisk SQL i ett do-block, 387 (#1210) en U&-sträng som klassaren inte kan tolka. #1209 infogar ett steg mitt
+        i ett befintligt jobb i kontrakt.yml."""
         mig = lambda n: [fil('supabase/migrations/%s.sql' % n, 'added'), fil('supabase/migrations/STATUS.json'),
                          fil('supabase/rollback/%s.sql' % n, 'added')]
-        self.assertInget([fil('.github/workflows/kontrakt.yml', patch=KONTRAKT_1209),
-                          fil('docs/zeus/overlamning/codex-x7-deno-ci-20261201.md', 'added'),
-                          fil('docs/zeus/reservationer/uppdrag/codex-x7-deno-ci-20261201.json', 'added')])  # 1209
+        steg = WF_BAS.index('      - name: Prov')
+        self.assertTrue(self.wf(WF_BAS[:steg] + NYTT_STEG + WF_BAS[steg:])[0])                              # 1209
         self.assertInget([fil('cloud/projektpr.py'), fil('cloud/test_reservgranskning_b9_b17.py', 'added'),
                           fil('docs/zeus/overlamning/codex-reservgranskning-b9-b17.md', 'added')])          # 1217
-        self.assertInget(mig('390_projektledare_verkstall') + [fil('worker_v1_2.py'), fil('tests/db/selftest.sh'),
-                         fil('docs/zeus/reservationer/migrationer/390.json', 'added')], VANLIG_SQL)       # 1214
+        self.assertKort(mig('390_projektledare_verkstall') + [fil('worker_v1_2.py'), fil('tests/db/selftest.sh')],
+                        'dynamisk SQL', "do $$ begin execute format('select %s', 1); end $$;\n")        # 1214
         self.assertKort(mig('387_funktionskvitto') + [fil('.github/workflows/zeus-cloud-preflight.yml'),
                         fil('cloud/leveransprov.py', 'added')], 'kan inte tolka', "select U&'\\0041';\n")  # 1210
         self.assertKort([fil('supabase/migrations/DRIFT_JA.json'), fil('tests/test_zeus_drift_godkand.py')],
                         'DRIFT_JA')                                                                          # 1216
         self.assertKort([fil('AGENTS.md'), fil('docs/zeus/AGARBESLUT.md'), fil('sites-admin/index.html')]
                         + mig('389_projektstyrning_rapportgrindar'), 'styrfil', VANLIG_SQL)                # 1212
-        self.assertInget([fil('scripts/arbetslage_synk.py'), fil('tests/test_arbetslage_synk.py'),
-                          fil('tests/test_cockpit_atgarder.py')])                                            # 1224
+        self.assertKort([fil('scripts/arbetslage_synk.py'), fil('tests/test_arbetslage_synk.py'),
+                         fil('tests/test_cockpit_atgarder.py')], 'synken')                                  # 1224
+
+    def test_underlaget_haller_sig_under_272s_grans_i_varsta_fall(self):
+        """272 avvisar underlag över 16000 tecken (length(p::text)). Skälen kapas till 8 x 200."""
+        langa = [fil('scripts/budget_%s_%s.py' % (i, 'å' * 150)) for i in range(30)]
+        item = self.result({'files': langa, 'pr': {**pr(), 'title': 'Ä' * 400, 'changed_files': 30}})
+        self.assertTrue(item['kallor_ok'])
+        self.assertEqual(len(item['agare_skal']), 8)
+        self.assertTrue(all(len(x) <= 200 for x in item['agare_skal']))
+        self.assertLess(len(json.dumps(item, ensure_ascii=False)), 16000)
+        self.assertLess(len(json.dumps(item)), 16000)
 
     def test_evidence_bar_skalen_och_kritisk_ensam_ger_inget_kort(self):
         item = self.result({'files': [fil('Makefile')]})
