@@ -265,7 +265,7 @@ begin
      or (select count(*) from zeus_rad r where r.ide_id = ide) <> v_rond
      or (select to_jsonb(x) from zeus_projektmandat x where x.ide_id = ide) is distinct from v_last_record
      or (select count(*) from zeus_arende a where a.kalla = 'ide_produktprov' and a.underlag ->> 'ide_id' = ide::text)
-       <> case when v_arende is null then 0 else 1 end then
+       <> (case when v_arende is null then 0 else 1 end) then
     raise exception 'efterspel av en godkänd idé ändrade historiskt mandat, ronder eller tekniskt ärende';
   end if;
   execute 'reset role';
