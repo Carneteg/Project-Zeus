@@ -1,14 +1,14 @@
 {
   "id": "codex-externa-formagor-plan-1241",
-  "vad": "Inventera befintligt återbruk och fördela etapp F0–F8 för projektens verifierade leverans enligt ägaruppdrag #1241.",
+  "vad": "Inventera befintligt återbruk och fördela etapp F0–F8 för projektens verifierade leverans enligt ägaruppdrag #1241. Koppla API-revisionen, den operativa förbättringsloopen och kapacitetsfördelningen i #1243 till det befintliga projektutfallet.",
   "kedjesteg": "K5–K8 och C7/C8. Planeringsunderlag för ett verkligt behov inför mätning av ändringar, återställning och kravutfall.",
   "byggare": "codex",
   "granskare": "fristående Codex-underagent",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "docs/plan/EXTERNA-FORMAGOR-1241.md, egen överlämning och denna uppdragsrad. F1 följer #671 i separat reserverad PR.",
+  "skrivomrade": "docs/plan/EXTERNA-FORMAGOR-1241.md, docs/plan/FORMAGEREVISION-1241.md, egen överlämning och denna uppdragsrad.",
   "klart": "F0 har säkra källor och status per etapp. F0–F8 har beroenden, ansvar, reserv, kostnadsuppskattning, negativa prov och tydliga kvitton. Första F1-kodsteget och faktiska överlämningar till Claude och Cursor kan återläsas i #1241.",
   "lage": "Beställt direkt av Tobias i #1241. Första inventering av main 24c1ec936f7cf5d78c3fc9951d458424f42eb70b. Byggplanen till 11 december har företräde. Inga nya externa köp eller driftåtgärder.",
   "gren": "codex/externa-formagor-plan-1241",
-  "pr": null
+  "pr": 1244
 }
