@@ -28,10 +28,24 @@ fi
 
 PG_CONTAINER_ID=$(docker run -d --network none -e POSTGRES_HOST_AUTH_METHOD=trust --name "$PG_CONTAINER" postgres:16 \
   -c listen_addresses='' -c fsync=off)
+# Bildens initdb använder först en tillfällig server med samma socket. Vänta
+# tills entrypoint har ersatts av den slutliga Postgres-processen.
+pg_redo=0
 for i in {1..30}; do
-  docker exec "$PG_CONTAINER" pg_isready -q -U postgres && break
+  if docker exec "$PG_CONTAINER" sh -ec '
+      IFS= read -r process < /proc/1/comm
+      [ "$process" = postgres ] && exec psql -X -U postgres -d postgres -Atqc "select 1"
+    ' >/dev/null 2>&1; then
+    pg_redo=1
+    break
+  fi
   sleep 1
 done
+if [[ "$pg_redo" != 1 ]]; then
+  docker logs "$PG_CONTAINER" >&2
+  echo "G0: den slutliga lokala PostgreSQL-servern blev inte redo." >&2
+  exit 1
+fi
 pg() { docker exec -i "$PG_CONTAINER" psql -X -U postgres -q -v ON_ERROR_STOP=1 "$@"; }
 pg -d postgres \
   -c 'create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role authenticator noinherit nologin; grant anon, authenticated, service_role to authenticator' \
