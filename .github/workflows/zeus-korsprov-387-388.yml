@@ -118,7 +118,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: c2b067c96a3663457c81a280b31b53de6711bfb6
+          ref: 28ea1f689260e3ef317092b6199a0b6d782c8299
           path: .zeus-ci/acceptansprov-3
           persist-credentials: false
       - name: Prova två samtidiga projekt genom det ordinarie svepet
@@ -158,7 +158,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 75fd0aad55eb8492efa5dbaf9d6db439a23090a3
+          ref: 61f5f244490631f8ae91e22382127d80eee173c3
           path: .zeus-ci/k4-393
           persist-credentials: false
       - name: Prova ordinarie 392-anspråk och 393:s accepterade mottagning

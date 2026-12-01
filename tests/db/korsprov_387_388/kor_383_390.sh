@@ -32,7 +32,7 @@ done <<'PL_BLOBS'
 supabase/migrations/390_projektledare_verkstall.sql 98cd1bd0a478a4fe400320069c86c575c2b800b0
 supabase/rollback/390_projektledare_verkstall.sql eca37006a7a887a6617e70b0c91cb2a56a4b7786
 tests/db/projektledare_verkstall_390.sh 7cdeb2cc0bf69e75c5c93c38655fbfd0eee006f5
-tests/db/projektledare_verkstall_390.sql 8f454ec3767193a01d788b842d8d68d19532017b
+tests/db/projektledare_verkstall_390.sql 4fc6c9ac6c45ae20c6537424fee9fe13b5f6ff85
 tests/db/projektledare_verkstall_390_118.sql 73c83e8262ba3befb6b02359242857bedb2218ce
 tests/db/projektledare_verkstall_390_aldre_plan.sql b3efe583a6835c423794a7c8dd1a944eae60682e
 tests/db/projektledare_verkstall_390_aterstart.sql 3510b4835880625f445925ce47f911f13a848749
@@ -44,26 +44,26 @@ PL_BLOBS
 acceptans3=false
 if [ "$#" -eq 3 ]; then
     ACCEPT=$(cd "$3" && pwd)
-    [ "$(git -C "$ACCEPT" rev-parse --verify HEAD)" = c2b067c96a3663457c81a280b31b53de6711bfb6 ]
+    [ "$(git -C "$ACCEPT" rev-parse --verify HEAD)" = 28ea1f689260e3ef317092b6199a0b6d782c8299 ]
     while read -r sokvag vantad; do
         verifiera "$ACCEPT/$sokvag" "$vantad"
         cp -- "$ACCEPT/$sokvag" "$PROV/$sokvag"
     done <<'ACCEPT_BLOBS'
 tests/db/projektledare_verkstall_390.sql af6fa259c36f995b4dc2ec55f5c250748e668bd7
-tests/db/acceptansprov_3.sh 8d29b757380e7399ca9f26741df349c8ab1b2b6d
+tests/db/acceptansprov_3.sh 78ecbe3d0da891985972a6bc7f58d825519517ef
 tests/db/acceptansprov_3_a.sql 8ec57570caabdcf931a6cd10d873680016f3f7f9
 tests/db/acceptansprov_3_avtryck.sql b53925078acd5fb50dfddd8337da19f962f5f13e
-tests/db/acceptansprov_3_b.sql 316f701b4b035d709733628595b1fd6795f73510
-tests/db/acceptansprov_3_aterstart.sql a069dbd622ee6d6bf6f9d73f872ba1ccfa3a0582
+tests/db/acceptansprov_3_b.sql 54774a553cfe5dc352d074a36fe17d3483cf3b5c
+tests/db/acceptansprov_3_aterstart.sql af0a075394bae9d49c4b31c4f04897b4e161ade6
 ACCEPT_BLOBS
     acceptans3=true
-    printf '%s\n' 'Verifierade acceptansprov 3 på #1230 c2b067c9. Endast testfiler kopierades.'
+    printf '%s\n' 'Verifierade acceptansprov 3 på #1230 28ea1f68. Endast testfiler kopierades.'
 fi
 k4repo=
 if [ "$#" -eq 4 ]; then
     [ "$4" = k4 ]
     K4=$(cd "$3" && pwd)
-    [ "$(git -C "$K4" rev-parse --verify HEAD)" = 75fd0aad55eb8492efa5dbaf9d6db439a23090a3 ]
+    [ "$(git -C "$K4" rev-parse --verify HEAD)" = 61f5f244490631f8ae91e22382127d80eee173c3 ]
     while read -r sokvag vantad; do
         verifiera "$K4/$sokvag" "$vantad"
     done <<'K4_BLOBS'
@@ -73,7 +73,7 @@ tests/db/projektslut_verifierare_392.sql ede5fca0ec613c98c2996015e442b82baefb08d
 tests/db/projektslut_verifierare_392.sh b7b5a012f6cf025f40db8ad25f1c1669a70ceb16
 supabase/migrations/393_elpriskollen_mottagarkvitto.sql dba302703c4e74fee237bc25c11ab2e822c11551
 supabase/rollback/393_elpriskollen_mottagarkvitto.sql 84c05a644bac95ff43edda70c6593ad74b1dbdbc
-tests/db/elpriskollen_mottagarkvitto_393.sql c0237ee87de09b8b0b4b4d21914b14a62e132e4d
+tests/db/elpriskollen_mottagarkvitto_393.sql 42e89d9a13e6b3ee546d7058449f64f0ac75cd18
 tests/db/elpriskollen_mottagarkvitto_393.sh 40bab95e91d57d5ad1aa4d0e776f62d6970cc90f
 scripts/projektslut_verifierare.py 55197fae832de00b1a8f28a84112dbd2df01ec50
 scripts/elpriskollen_helhetsprov.py fa230c1c7b66c9230702b5db21662ac0217053c0
@@ -85,7 +85,7 @@ K4_BLOBS
     mkdir "$k4repo"
     git -C "$K4" archive --output="$TMP/k4.tar" HEAD
     tar -xf "$TMP/k4.tar" -C "$k4repo"
-    printf '%s\n' 'Verifierade #1229 75fd0aad och de ordinarie 392- och 393-proven.'
+    printf '%s\n' 'Verifierade #1229 61f5f244 och de ordinarie 392- och 393-proven.'
 fi
 printf '%s\n' 'Verifierade #1187 3264da73 och #1214 951b2dc3 inklusive migrations- och rollbackfiler. Båda har samma 388-bas.'
 
@@ -143,10 +143,7 @@ done <"$TMP/ordning"
 if [ "$acceptans3" = true ]; then
     agare=$(sed -n "s/.*agare constant text := '\(.*\)';/\1/p" tests/db/projektledare_377_driftlik.sql)
     test -n "$agare"
-    printf '%s\n' 'Acceptansprov 3: ordinarie provbas utan X6.'
-    sh tests/db/acceptansprov_3.sh "$DB" "$agare"
-    q -1 -f supabase/migrations/383_planens_repokvitto.sql
-    printf '%s\n' 'Acceptansprov 3: samma bas med X6:s privata repokö.'
+    sh tests/db/acceptansprov_3.sh "$DB" "$agare" utan-x6
     sh tests/db/acceptansprov_3.sh "$DB" "$agare"
     exit 0
 fi
