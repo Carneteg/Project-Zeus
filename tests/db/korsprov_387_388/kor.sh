@@ -9,11 +9,8 @@ TMP=$(mktemp -d)
 trap 'rm -rf -- "$TMP"' EXIT
 
 verifiera() {
-    sokvag=$1
-    vantad=$2
-    faktisk=$(git hash-object -- "$sokvag")
-    if [ "$faktisk" != "$vantad" ]; then
-        printf '%s\n' "Korsprov: $sokvag har $faktisk, väntade $vantad" >&2
+    if [ "$(git hash-object -- "$1")" != "$2" ]; then
+        printf '%s\n' "Korsprov: $1 matchar inte den väntade bloben $2" >&2
         exit 1
     fi
 }
