@@ -1,6 +1,6 @@
 -- Återställ 388: zeus_ide_underlag_skicka(text,text) får tillbaka 385:s definition ordagrant, anropet med begärande-ID,
 -- kolumnen begaran_id, triggern på leveranskvittona och 388:s hjälpfunktioner tas bort, zeus_steg_auto_max() blir 357:s
--- (1) och 357:s tre självtester får tillbaka sin text (exakta textersättningar baklänges). Underlag, idéer, kvitton och
+-- (1), 357:s tre självtester och 262:s zeus_beteende_fas_fast får tillbaka sin text (exakta textersättningar baklänges). Underlag, idéer, kvitton och
 -- projektbyggen bevaras: ett projektbygge som 388 har satt till klar står kvar som klart, och ett projekt som Zeus höjt
 -- till Bygge ångras med zeus_sjalvandring_angra. Begärande-ID:n i kolumnen begaran_id försvinner med kolumnen.
 -- Inget annat objekt ändras. Återställ 388 före 385.
@@ -9,11 +9,12 @@ declare
   r record;
 begin
   for r in select * from (values
-      ('public.zeus_ide_underlag_skicka(text,text)', '2b23afca7b32de59fd0f27167f24379b'),
+      ('public.zeus_ide_underlag_skicka(text,text)', '59bc1c207cb703a481148d163925cdaa'),
       ('public.zeus_steg_auto_max()', '101ae94b5c6da3fa9122a65a0470e525'),
       ('public.zeus_selftest_nasta_steg_230()', '941d49cacae9f1c89c01ddeda4b28f6a'),
       ('public.zeus_selftest_beteende_262()', '7e4298251107c0658dfd6fd57416df7d'),
-      ('public.zeus_selftest_fasgrind_357()', 'c5cd8ec892a5e406af0afa7065facf4e')) x(fn, efter) loop
+      ('public.zeus_selftest_fasgrind_357()', 'c5cd8ec892a5e406af0afa7065facf4e'),
+      ('public.zeus_beteende_fas_fast(uuid[],timestamptz)', '38dcdff87c9688eeeb1a36b1d5cf022c')) x(fn, efter) loop
     if (select md5(prosrc) from pg_proc where oid = to_regprocedure(r.fn)) is distinct from r.efter then
       raise exception '388 rollback: okänd källa för %', r.fn;
     end if;
@@ -25,7 +26,7 @@ begin
 end
 $kontroll$;
 
--- 357:s självtester tillbaka (388:s text byts mot 357:s; md5(prosrc) prövas före och efter).
+-- 357:s självtester och 262:s fas_fast tillbaka (388:s text byts mot 357:s; md5(prosrc) prövas före och efter).
 do $ater388$
 declare
   r record;
@@ -184,7 +185,14 @@ begin
     raise exception 'zeus_selftest_rollback';
   exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
   end;
-  test := '8. svepet höjer Idé -> Validering av sig själv men inte Validering -> Bygge; Bygge blir en fråga och höjs efter ägarens ja (zeus_steg_auto_max = 1)';$g$])
+  test := '8. svepet höjer Idé -> Validering av sig själv men inte Validering -> Bygge; Bygge blir en fråga och höjs efter ägarens ja (zeus_steg_auto_max = 1)';$g$]),
+    ('public.zeus_beteende_fas_fast(uuid[],timestamptz)', '38dcdff87c9688eeeb1a36b1d5cf022c', 'a105eaa4a0fe6a706a5935e507471cfa',
+     array[$n$             and not zeus_ar_egen_cell(bp.id) and not zeus_projekt_pausar(bp.id)
+             -- 388: bara ett projekt vars grind är grön och som inte väntar på ägaren (öppen begäran) står still av ett fel i
+             -- Zeus; ett rött krav (till exempel rökprovets sandlåda) eller en obesvarad fråga är inget incidentärende.
+             and coalesce((select c.grind_gron and coalesce(c.begaran_status, '') not in ('vantar', 'ja')
+                             from zeus_cell_styrning c where c.project_id = bp.id), false)$n$],
+     array[$g$             and not zeus_ar_egen_cell(bp.id) and not zeus_projekt_pausar(bp.id)$g$])
   ) x(sig, fore, efter, gammal, ny) loop
     v_def := pg_get_functiondef(to_regprocedure(r.sig));
     for i in 1 .. cardinality(r.gammal) loop

@@ -97,18 +97,28 @@ begin
   s2 := pg_temp.skicka388(pg_temp.fil388(e1));
   perform pg_temp.ok388(s2 ->> 'underlag_id' <> s1 ->> 'underlag_id' and s2 ->> 'aterbrukad' is null,
     'efter ett misslyckat uppdrag och tio minuter blir samma innehåll ett nytt underlag');
-  -- 5. Inom tio minuter ges även ett underlag med utfall tillbaka; ett arkiverat aldrig.
+  -- 5. Inom tio minuter: ett underlag med pågående uppdrag ges tillbaka med sitt utfall och sin filväg; ett med avslutat
+  --    eller misslyckat uppdrag aldrig; ett arkiverat aldrig.
   perform set_config('zeus.ideunderlag_fn', '1', true);
   update zeus_ide_underlag set status = 'ofullstandigt', saknas = array['problem'] where id = (s2 ->> 'underlag_id')::uuid;
   perform set_config('zeus.ideunderlag_fn', '', true);
   s3 := pg_temp.skicka388(pg_temp.fil388(e1));
   perform pg_temp.ok388(s3 ->> 'underlag_id' = s2 ->> 'underlag_id' and s3 ->> 'status' = 'ofullstandigt'
-      and (s3 ->> 'aterbrukad')::boolean, 'inom tio minuter ges underlaget tillbaka med sitt utfall');
-  perform set_config('session_replication_role', 'replica', true);
-  update zeus_ide_underlag set arkiverad_at = now() where id = (s2 ->> 'underlag_id')::uuid;
-  perform set_config('session_replication_role', 'origin', true);
+      and (s3 ->> 'aterbrukad')::boolean
+      and s3 ->> 'sokvag' = (select sokvag from zeus_ide_underlag where id = (s2 ->> 'underlag_id')::uuid),
+    'inom tio minuter, med pågående uppdrag, ges underlaget tillbaka med sitt utfall och sin filväg');
+  foreach v in array array['completed', 'failed'] loop
+    update agent_tasks set status = v where id = (s2 ->> 'task_id')::uuid;
+    s3 := pg_temp.skicka388(pg_temp.fil388(e1));
+    perform pg_temp.ok388(s3 ->> 'underlag_id' <> s2 ->> 'underlag_id' and s3 ->> 'aterbrukad' is null,
+      'inom tio minuter ges ett underlag med uppdraget ' || v || ' inte tillbaka');
+    perform set_config('session_replication_role', 'replica', true);
+    update zeus_ide_underlag set arkiverad_at = now() where id = (s3 ->> 'underlag_id')::uuid;  -- nästa varv utan s3
+    perform set_config('session_replication_role', 'origin', true);
+  end loop;
   s3 := pg_temp.skicka388(pg_temp.fil388(e1));
-  perform pg_temp.ok388(s3 ->> 'underlag_id' <> s2 ->> 'underlag_id' and s3 ->> 'aterbrukad' is null,
+  perform pg_temp.ok388(s3 ->> 'aterbrukad' is null
+      and not exists (select 1 from zeus_ide_underlag where id = (s3 ->> 'underlag_id')::uuid and arkiverad_at is not null),
     'ett arkiverat underlag ges inte tillbaka');
   -- 6. Taket: en dubblett nekas inte av taket, den ges tillbaka.
   update zeus_installningar set varde = '0' where nyckel = 'ide.underlag_per_dygn';
@@ -121,6 +131,9 @@ begin
   s1 := pg_temp.skicka388(pg_temp.fil388('11111111111111111111111111111111'), beg);
   s2 := pg_temp.skicka388(pg_temp.fil388('22222222222222222222222222222222'), beg);
   s3 := pg_temp.skicka388((select sokvag from zeus_ide_underlag where id = (s1 ->> 'underlag_id')::uuid), beg);
+  perform pg_temp.ok388(s3 ->> 'sokvag' = (select sokvag from zeus_ide_underlag where id = (s1 ->> 'underlag_id')::uuid)
+      and s2 ->> 'sokvag' = s3 ->> 'sokvag',
+    'omsändningen med samma filväg får tillbaka samma sokvag (klienten tar då inte bort filen)');
   perform pg_temp.ok388(s1 ->> 'aterbrukad' is null and s2 ->> 'underlag_id' = s1 ->> 'underlag_id'
       and s3 ->> 'underlag_id' = s1 ->> 'underlag_id' and (s2 ->> 'aterbrukad')::boolean and (s3 ->> 'aterbrukad')::boolean
       and (select begaran_id from zeus_ide_underlag where id = (s1 ->> 'underlag_id')::uuid) = beg,
@@ -271,6 +284,43 @@ begin
   perform set_config('request.jwt.claims', '', true);
   perform pg_temp.ok388((select phase from board_projects where id = pid) = 'Validering' and r ->> 'status' = 'angrad',
     'ägaren kan ångra steget till Bygge, och Zeus tar inte om det: ' || r::text);
+
+  -- 6. 262:s vakt fas_fast med zeus_steg_auto_max() = 2: ett Validering-projekt med godkänd plan räknas bara när grinden
+  --    är grön och ingen begäran är öppen. Ett rött krav (som rökprovets sandlåda) eller en fråga med svaret ja håller inte
+  --    ett incidentärende öppet.
+  perform set_config('zeus.byggorder_fn', '1', true);
+  insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering)
+  values (pid2, 1, '[{"nr":1}]'::jsonb, 10, repeat('e', 64), 'forslag', 'Fixtur för 388 (fas_fast).');
+  update zeus_byggplaner set status = 'godkand', beslutad_at = now() - interval '1 day' where project_id = pid2;
+  perform set_config('zeus.byggorder_fn', '', true);
+  update board_projects set created_at = now() - interval '30 days', phase_since = now() - interval '30 days' where id = pid2;
+  perform pg_temp.ok388((zeus_beteende_fas_fast(array[pid2], now()) -> 'ok')::boolean is false,
+    'fas_fast: ett Validering-projekt med grön grind och godkänd plan som står still är ett fel (så som 262 avsåg)');
+  insert into zeus_fasgrind (project_id, till_steg, typ, rubrik)
+  values (pid2, 2, 'manuellt', 'Prov 388: ett rött eget krav, som rökprovets sandlåda');
+  perform pg_temp.ok388((zeus_beteende_fas_fast(array[pid2], now()) -> 'ok')::boolean
+      and not (select grind_gron from zeus_cell_styrning where project_id = pid2),
+    'fas_fast: ett projekt som hålls av ett rött krav räknas inte');
+  delete from zeus_fasgrind where project_id = pid2 and typ = 'manuellt';
+  insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, status, besvarad_at)
+  values ('ovrigt', 'Steg upp: Självtest 388 b steg 1 → 2 (Bygge)', 'Prov 388: en fråga om steget till Bygge som ägaren har svarat ja på men inte verkställt.', 'Steget höjs när ägaren trycker Höj steget.', 'Projektet stannar i Validering.', 'fasgrind', pid2, 'ja', now())
+  returning id into ide;
+  insert into zeus_steg_begaran (project_id, fran_steg, till_steg, agarbeslut_id, bevis) values (pid2, 1, 2, ide, '[]');
+  perform pg_temp.ok388((select phase from board_projects where id = pid2) = 'Validering'
+      and (select begaran_status from zeus_cell_styrning where project_id = pid2) = 'ja'
+      and (zeus_beteende_fas_fast(array[pid2], now()) -> 'ok')::boolean,
+    'fas_fast: ett projekt med en öppen begäran (svaret ja, inte verkställt) räknas inte');
+
+  -- 7. 081:s uppdragsväg efter 388: ett projekt som just blivit klart får inget nytt bygguppdrag (143: bara när tillägg
+  --    väntar) och, utan organiskt i mandatet, inget marknadsuppdrag (zeus_projekt_dispatch frågar efter marknad).
+  perform pg_temp.ok388((select status from zeus_projektbyggen where project_id = pid) = 'klar'
+      and zeus_projekt_tillagg_vantar(pid) = 0 and zeus_projekt_uppdrag(pid, 'bygg') is null
+      and zeus_projekt_uppdrag(pid, 'marknad') is null
+      and not exists (select 1 from agent_tasks where projekt_id = pid),
+    'klart projektbygge med bara publicera i mandatet: inget bygg- eller marknadsuppdrag i 081:s väg');
+  perform zeus_projekt_dispatch();
+  perform pg_temp.ok388(not exists (select 1 from agent_tasks where projekt_id = pid),
+    'zeus_projekt_dispatch startar inget uppdrag för projektet');
 end
 $b15$;
 

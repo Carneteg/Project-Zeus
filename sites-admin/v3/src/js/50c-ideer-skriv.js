@@ -148,8 +148,10 @@ async function ideUppSkicka(fil,filnamn,not,fraga){
    ideUppMeddelande='Uppdraget nekades: '+orsak+(bort?' Den uppladdade filen togs bort igen.':' Den uppladdade filen kunde inte tas bort. Sökväg: '+sokvag)+' Ingen automatisk omsändning.';return false;}
   if(sent.error||!schemaCheck(IDE_V3.skickaSvar,sent.data))throw new Error('obekräftat');
   if(sent.data.aterbrukad===true){
-   // 388: samma innehåll var redan lämnat; databasen gav samma underlag tillbaka. Den nya filen pekas inte ut och tas bort.
-   let bort=false;try{const rm=await sb.storage.from(IDE_UPP_HINK).remove([sokvag]);bort=!rm.error;}catch{}
+   // 388: samma innehåll eller samma begärande-ID var redan lämnat; databasen gav samma underlag tillbaka. Den nya filen
+   // pekas inte ut och tas bort, men bara när den inte är underlagets egen fil (samma sokvag vid en omsändning).
+   const egen=sent.data.sokvag===sokvag;let bort=egen;
+   if(!egen){try{const rm=await sb.storage.from(IDE_UPP_HINK).remove([sokvag]);bort=!rm.error;}catch{}}
    ideKompFel='';ideUppMeddelande='Samma underlag var redan lämnat. Inget nytt uppdrag skapades; följ det under Dina underlag.'+(bort?'':' Den nya kopian kunde inte tas bort. Sökväg: '+sokvag);return true;}
   ideKompFel='';ideUppMeddelande='Underlaget är mottaget. Zeus hämtar det från kön, analyserar och skapar ett idékort. Följ varje steg under Dina underlag.';return true;
  }catch{ideUppOsaker=true;ideUppMeddelande='Svaret kunde inte bekräftas. Filen kan vara uppladdad och uppdraget kan ha skapats. Uppdatera status innan ett nytt försök. Ingen automatisk omsändning. Sökväg: '+sokvag;return false;}

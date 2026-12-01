@@ -17,12 +17,14 @@
 --      a. ett valfritt begärande-ID (se 2): finns ett underlag med samma ID ges det tillbaka, före alla andra kontroller
 --         utom ägarkravet, och ett nytt underlag sparar ID:t;
 --      b. efter kontrollen av samma filväg och före dygnets tak: samma ägare (storage.objects.owner) och samma innehåll
---         (lagringens eTag och storlek, zeus_ide_underlag_innehall_388) ger det befintliga underlaget tillbaka, om det är
---         yngre än tio minuter (zeus_ide_underlag_fonster_388), väntar på ett uppdrag som inte är avslutat, eller har
---         blivit en idé som fortfarande analyseras. Svaret är samma underlag (samma id och uppdrag) med aterbrukad = true;
+--         (lagringens eTag och storlek, zeus_ide_underlag_innehall_388) ger det befintliga underlaget tillbaka, om dess
+--         uppdrag inte är avslutat och underlaget väntar eller är yngre än tio minuter (zeus_ide_underlag_fonster_388),
+--         eller om det har blivit en idé som fortfarande analyseras. Svaret är samma underlag (samma id, uppdrag och
+--         sokvag) med aterbrukad = true;
 --         inget nytt underlag, inget nytt uppdrag. Arkiverade underlag (300) räknas inte;
 --      c. ett rådgivande lås per arbetsyta gör kontrollen och insättningen till en sak åt gången.
---      Den nya filen i lagringen pekas inte ut av något underlag; klienten tar bort den (ägarens raderingsregel, 122).
+--      Den nya filen i lagringen pekas inte ut av något underlag; klienten tar bort den (ägarens raderingsregel, 122),
+--      men bara när svarets sokvag skiljer sig från den uppladdade (en omsändning med samma filväg och begärande-ID).
 --   2. zeus_ide_underlag_skicka(p_sokvag text, p_anteckning text, p_begaran_id uuid): samma anrop med ett begärande-ID.
 --      Security invoker: den sätter bara transaktionens inställning zeus.ide_underlag_begaran och anropar (1); ägarkravet,
 --      kontrollerna och rättigheterna är (1):s. Utan standardvärden, så att ett anrop med två argument är entydigt.
@@ -36,9 +38,13 @@
 --      En engångsrättning skriver befintliga rader och kräver Tobias; den finns inte i 388 (docs/reviews/FELRAPPORT-388.md).
 --   4. B10: zeus_steg_auto_max() blir 2 (230:s värde): Zeus höjer själv Idé -> Validering och Validering -> Bygge (klass A,
 --      loggat i zeus_sjalvandring, kan ångras med zeus_sjalvandring_angra). Lansering och uppåt är oförändrat klass B: en
---      fråga i beslutskön. zeus_steg_auto, zeus_fasgrind_svep och zeus_steg_verkstall ändras inte. De tre självtester som
---      357 skrev för valet 2026-11-25 prövar nu ägarbeslutet 2026-11-27 (exakta textersättningar, som 367):
---      zeus_selftest_nasta_steg_230 (del 5), zeus_selftest_beteende_262 (del 5 och 6) och zeus_selftest_fasgrind_357 (del 8).
+--      fråga i beslutskön. zeus_steg_auto, zeus_fasgrind_svep och zeus_steg_verkstall ändras inte. Funktioner som läser
+--      zeus_steg_auto_max() och därför påverkas: zeus_steg_auto (höjer nu också till Bygge), zeus_beteende_fas_fast (262:s
+--      vakt, räknar nu också Validering) och de tre självtester som 357 skrev för valet 2026-11-25. Exakta textersättningar
+--      (som 367): zeus_selftest_nasta_steg_230 (del 5), zeus_selftest_beteende_262 (del 5 och 6) och
+--      zeus_selftest_fasgrind_357 (del 8) prövar ägarbeslutet 2026-11-27, och zeus_beteende_fas_fast räknar bara projekt
+--      vars grind är grön och som inte har en öppen begäran (vantar eller ja) i zeus_cell_styrning: ett projekt som står
+--      still av ett rött krav (till exempel rökprovets sandlåda) eller väntar på ägaren är inte ett fel i Zeus.
 -- Inte ändrat: 385:s övriga funktioner, dygnets tak, nödstoppet, filkontrollerna, 376:s kvitto och bedömning, 143:s
 -- slutgrind, grinden, frågan om Lansering och ägarens rätt att ångra. Inga data skrivs vid installationen.
 --
@@ -47,14 +53,17 @@
 -- (status vantar eller ja) står kvar och håller projektet tills ägaren svarar eller frågan blir inaktuell (zeus_steg_auto
 -- hoppar över ett projekt med en öppen begäran).
 --
--- Ersätts (md5(prosrc), samma i drift 2026-12-01 och i en PG16-kedja i driftens ordning med 385 före 388):
---   zeus_ide_underlag_skicka(text,text)   60a3ba269daef67e3a526dc185f64aee (385) -> 2b23afca7b32de59fd0f27167f24379b
+-- Ersätts (md5(prosrc) i en PG16-kedja i driftens ordning med 385 före 388; före-värdena är lästa i drift 2026-12-01
+-- med SELECT, utom zeus_ide_underlag_skicka som i drift har 110:s e13427cf6571d741fe0606dddd84840c tills 385 är driftsatt):
+--   zeus_ide_underlag_skicka(text,text)   60a3ba269daef67e3a526dc185f64aee (385) -> 59bc1c207cb703a481148d163925cdaa
 --   zeus_steg_auto_max()                  6ebceba1516d1b8c52d508dc3039fc26 (357) -> 101ae94b5c6da3fa9122a65a0470e525
 --   zeus_selftest_nasta_steg_230()        dc71c8c17eac7c07079d1cdc8abda690 (357) -> 941d49cacae9f1c89c01ddeda4b28f6a
 --   zeus_selftest_beteende_262()          50dfc26ad3aa41f68f3867770dd4714f (357) -> 7e4298251107c0658dfd6fd57416df7d
 --   zeus_selftest_fasgrind_357()          b85b98d47c80000bbd2a6b5cfd6b4eaf (357) -> c5cd8ec892a5e406af0afa7065facf4e
+--   zeus_beteende_fas_fast(uuid[],timestamptz) a105eaa4a0fe6a706a5935e507471cfa (262) -> 38dcdff87c9688eeeb1a36b1d5cf022c
 -- Kontrollerade, oförändrade: zeus_steg_auto(uuid) 60d56c9845ad99ce8b076c0b51343608, zeus_fasgrind_svep()
--- 02b3b2e66292394befdcf0ecb5f53d33, zeus_projekt_leveranskvitto_bedom(uuid) 52987d6f147a6769d2c502300d2346e4.
+-- 02b3b2e66292394befdcf0ecb5f53d33, zeus_projekt_leveranskvitto_bedom(uuid) 52987d6f147a6769d2c502300d2346e4, vyn
+-- zeus_cell_styrning md5(pg_get_viewdef) 700843e1d327d25255a9e951d1a3dd7c (357).
 -- Ägare, ACL, säkerhet, volatilitet och search_path står kvar för de ersatta funktionerna (create or replace och execute av
 -- pg_get_functiondef). Nya funktioner har fast search_path; bara den nya anropsformen (2) kan anropas, och bara av
 -- authenticated (security invoker, ingen ny security definer-funktion för API-rollerna).
@@ -83,11 +92,15 @@ begin
       ('public.zeus_selftest_fasgrind_357()', 'b85b98d47c80000bbd2a6b5cfd6b4eaf'),
       ('public.zeus_steg_auto(uuid)', '60d56c9845ad99ce8b076c0b51343608'),
       ('public.zeus_fasgrind_svep()', '02b3b2e66292394befdcf0ecb5f53d33'),
+      ('public.zeus_beteende_fas_fast(uuid[],timestamptz)', 'a105eaa4a0fe6a706a5935e507471cfa'),
       ('public.zeus_projekt_leveranskvitto_bedom(uuid)', '52987d6f147a6769d2c502300d2346e4')) x(fn, fore) loop
     if (select md5(prosrc) from pg_proc where oid = to_regprocedure(r.fn)) is distinct from r.fore then
       raise exception '388: oväntad källa för % före installation', r.fn;
     end if;
   end loop;
+  if md5(pg_get_viewdef('public.zeus_cell_styrning'::regclass)) is distinct from '700843e1d327d25255a9e951d1a3dd7c' then
+    raise exception '388: oväntad källa för vyn zeus_cell_styrning före installation';
+  end if;
   if to_regclass('public.zeus_projekt_leveranskvitton') is null or to_regclass('public.zeus_projektbyggen') is null
      or to_regclass('storage.objects') is null then
     raise exception '388: zeus_projekt_leveranskvitton (376), zeus_projektbyggen (081) eller storage.objects saknas';
@@ -121,7 +134,8 @@ returns text language sql immutable set search_path = public, pg_temp as $$
 $$;
 
 -- Ett befintligt underlag med samma ägare och samma innehåll som filen p_sokvag, som ska ges tillbaka i stället för ett
--- nytt: yngre än fönstret, väntande på ett uppdrag som inte är avslutat, eller en idé som fortfarande analyseras.
+-- nytt: väntande på ett uppdrag som inte är avslutat, yngre än fönstret med ett uppdrag som inte är avslutat, eller en
+-- idé som fortfarande analyseras. Ett underlag vars uppdrag har avslutats eller misslyckats ges aldrig tillbaka.
 create function public.zeus_ide_underlag_lika_388(p_sokvag text)
 returns uuid language sql stable set search_path = public, pg_temp as $$
   select u.id
@@ -134,9 +148,8 @@ returns uuid language sql stable set search_path = public, pg_temp as $$
     left join zeus_ideer i on i.id = u.ide_id
    where n.bucket_id = 'zeus-ideunderlag' and n.name = p_sokvag
      and u.arkiverad_at is null
-     and (u.created_at > now() - zeus_ide_underlag_fonster_388()
-          or (u.status = 'vantar' and t.status is not null
-              and t.status not in ('completed', 'failed', 'cancelled', 'done_test'))
+     and ((t.status is not null and t.status not in ('completed', 'failed', 'cancelled', 'done_test')
+           and (u.status = 'vantar' or u.created_at > now() - zeus_ide_underlag_fonster_388()))
           or (u.status = 'ide_skapad' and i.status = 'analys'))
    order by u.created_at desc, u.id
    limit 1
@@ -173,7 +186,7 @@ begin
     select * into v_samma from zeus_ide_underlag where begaran_id = v_begaran;
     if found then
       return jsonb_build_object('underlag_id', v_samma.id, 'task_id', v_samma.task_id, 'status', v_samma.status,
-                                'aterbrukad', true);
+                                'aterbrukad', true, 'sokvag', v_samma.sokvag);
     end if;
   end if;
   if (zeus_installning('nodstopp') #>> '{}')::boolean is true then
@@ -214,7 +227,7 @@ begin
   select * into v_samma from zeus_ide_underlag where id = zeus_ide_underlag_lika_388(p_sokvag);
   if found then
     return jsonb_build_object('underlag_id', v_samma.id, 'task_id', v_samma.task_id, 'status', v_samma.status,
-                              'aterbrukad', true);
+                              'aterbrukad', true, 'sokvag', v_samma.sokvag);
   end if;
   if (select count(*) from zeus_ide_underlag where created_at > now() - interval '24 hours') >= per_dygn then
     raise exception 'zeus_spärr: dygnets tak för underlag (%) är nått (ide.underlag_per_dygn)', per_dygn;
@@ -493,7 +506,14 @@ begin
     raise exception 'zeus_selftest_rollback';
   exception when others then if sqlerrm <> 'zeus_selftest_rollback' then msg := sqlerrm; end if;
   end;
-  test := '8. svepet höjer Idé -> Validering och Validering -> Bygge av sig själv, loggat och utan fråga (388, ägarbeslut 2026-11-27); Lansering höjs inte av svepet';$n$])
+  test := '8. svepet höjer Idé -> Validering och Validering -> Bygge av sig själv, loggat och utan fråga (388, ägarbeslut 2026-11-27); Lansering höjs inte av svepet';$n$]),
+    ('public.zeus_beteende_fas_fast(uuid[],timestamptz)', 'a105eaa4a0fe6a706a5935e507471cfa', '38dcdff87c9688eeeb1a36b1d5cf022c',
+     array[$g$             and not zeus_ar_egen_cell(bp.id) and not zeus_projekt_pausar(bp.id)$g$],
+     array[$n$             and not zeus_ar_egen_cell(bp.id) and not zeus_projekt_pausar(bp.id)
+             -- 388: bara ett projekt vars grind är grön och som inte väntar på ägaren (öppen begäran) står still av ett fel i
+             -- Zeus; ett rött krav (till exempel rökprovets sandlåda) eller en obesvarad fråga är inget incidentärende.
+             and coalesce((select c.grind_gron and coalesce(c.begaran_status, '') not in ('vantar', 'ja')
+                             from zeus_cell_styrning c where c.project_id = bp.id), false)$n$])
   ) x(sig, fore, efter, gammal, ny) loop
     if (select md5(prosrc) from pg_proc where oid = to_regprocedure(r.sig)) is distinct from r.fore then
       raise exception '388: oväntad källa för %', r.sig;
@@ -560,8 +580,9 @@ language sql stable set search_path = public, pg_temp as $$
   union all
   select 'Självtesterna', (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_selftest_nasta_steg_230()')) = '941d49cacae9f1c89c01ddeda4b28f6a'
            and (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_selftest_beteende_262()')) = '7e4298251107c0658dfd6fd57416df7d'
-           and (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_selftest_fasgrind_357()')) = 'c5cd8ec892a5e406af0afa7065facf4e',
-         '230:s, 262:s och 357:s självtester prövar ägarbeslutet 2026-11-27'
+           and (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_selftest_fasgrind_357()')) = 'c5cd8ec892a5e406af0afa7065facf4e'
+           and (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_beteende_fas_fast(uuid[],timestamptz)')) = '38dcdff87c9688eeeb1a36b1d5cf022c',
+         '230:s, 262:s och 357:s självtester prövar ägarbeslutet 2026-11-27; fas_fast räknar bara gröna grindar utan öppen begäran'
   union all
   select 'Rättigheter', not exists (
     select 1 from unnest(array['zeus_ide_underlag_fonster_388()', 'zeus_ide_underlag_innehall_388(jsonb)',

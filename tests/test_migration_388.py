@@ -96,6 +96,7 @@ class Intaget(unittest.TestCase):
         svar = json.loads((ROOT / "contracts/rpc/zeus_ide_underlag_skicka.response.schema.json").read_text(encoding="utf-8"))
         self.assertEqual(svar["properties"]["status"]["enum"], ["vantar", "ide_skapad", "ofullstandigt"])
         self.assertEqual(svar["properties"]["aterbrukad"], {"type": "boolean"})
+        self.assertEqual(svar["properties"]["sokvag"]["pattern"], args["properties"]["p_sokvag"]["pattern"].replace("\\.(txt|md|pdf|docx)$", "$"))
 
     def test_samma_innehall_samma_agare_och_fonstret(self):
         lika = SQL[SQL.index("create function public.zeus_ide_underlag_lika_388"):]
@@ -104,6 +105,9 @@ class Intaget(unittest.TestCase):
         self.assertIn("zeus_ide_underlag_innehall_388(o.metadata) = zeus_ide_underlag_innehall_388(n.metadata)", lika)
         self.assertIn("u.arkiverad_at is null", lika)
         self.assertIn("t.status not in ('completed', 'failed', 'cancelled', 'done_test')", lika)
+        # Också inom fönstret krävs ett uppdrag som inte är avslutat (eller en idé som analyseras).
+        self.assertIn("and (u.status = 'vantar' or u.created_at > now() - zeus_ide_underlag_fonster_388()))", lika)
+        self.assertEqual(SQL.count("'aterbrukad', true, 'sokvag', v_samma.sokvag"), 2)
         self.assertIn("select interval '10 minutes'", SQL)
 
 
@@ -147,6 +151,20 @@ class StegetTillBygge(unittest.TestCase):
             # Återställningen byter tillbaka samma par.
             _, _, g2, n2 = ersattningar(ROLLBACK, namn)
             self.assertEqual((g2, n2), (ny, gammal), namn)
+
+    def test_fas_fast_raknar_bara_grona_grindar_utan_oppen_begaran(self):
+        f262 = (ROOT / "supabase/migrations/262_beteende.sql").read_text(encoding="utf-8")
+        kropp = funktion(f262, "zeus_beteende_fas_fast(")[1]
+        m = re.search(r"\('public\.zeus_beteende_fas_fast\(uuid\[\],timestamptz\)', '([0-9a-f]{32})', '([0-9a-f]{32})',"
+                      r"\s*array\[\$g\$(.*?)\$g\$\],\s*array\[\$n\$(.*?)\$n\$\]\)", SQL, re.S)
+        self.assertIsNotNone(m)
+        fore, efter, g, n = m.groups()
+        self.assertEqual(md5(kropp), fore)
+        self.assertEqual(kropp.count(g), 1)
+        self.assertEqual(md5(kropp.replace(g, n)), efter)
+        self.assertIn("c.grind_gron and coalesce(c.begaran_status, '') not in ('vantar', 'ja')", n)
+        self.assertIn("'%s'" % efter, ROLLBACK)
+        self.assertIn("700843e1d327d25255a9e951d1a3dd7c", SQL)  # zeus_cell_styrning som 357 lämnade den
 
     def test_lansering_ar_fortfarande_en_fraga(self):
         _, _, _, ny = ersattningar(SQL, "zeus_selftest_beteende_262")

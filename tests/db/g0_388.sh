@@ -7,7 +7,7 @@
 # 2. Stopp innan något ändras vid en okänd källa i zeus_ide_underlag_skicka (till exempel 110:s utan 385).
 # 3. 388 installeras; självtestet 7/7; en andra installation stoppas (redan installerad); installationen skriver inga rader
 #    i underlagen, kvittona, projektbyggena, projekten eller ägarfrågorna.
-# 4. Beteendet (tests/db/g0_388.sql).
+# 4. Beteendet (tests/db/g0_388.sql), också 262:s fas_fast och 081:s uppdragsväg efter ett klart projektbygge.
 # 5. Inga sviter som var gröna före 388 blir röda; 230:s, 262:s, 357:s och 385:s självtester är gröna efter 388.
 # 6. Återställningen ger exakt före-lägets schema; 385:s återställning stoppas medan 388 är installerad; 388 igen ger 7/7.
 set -eu
@@ -105,7 +105,7 @@ grep -q 'redan installerad' "$TMP/igen" || fel 'fel orsak vid andra installation
 # ---------------------------------------------------------------- 4. beteendet
 PGOPTIONS="-c client_min_messages=notice" $Q -d "$DB" -f "$DIR/g0_388.sql" >"$TMP/prov" 2>&1 || { cat "$TMP/prov" >&2; fel 'beteendeprovet'; }
 grep -o '388 OK: .*' "$TMP/prov" | sed 's/^/  /'
-test "$(grep -c '388 OK: ' "$TMP/prov")" -ge 22 || fel 'beteendeprovet körde inte alla fall'
+test "$(grep -c '388 OK: ' "$TMP/prov")" -ge 30 || fel 'beteendeprovet körde inte alla fall'
 
 # ---------------------------------------------------------------- 5. andra sviter
 GRONA_EFTER=$(grona "$DB")

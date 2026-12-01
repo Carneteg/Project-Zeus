@@ -46,6 +46,19 @@ async function main(){
  b=setup();await b.run('loadIdeas()');{const h=b.node('ideaDetail').innerHTML;assert(h.includes('data-idea-mandat="publicera" checked')&&!/data-idea-mandat="(organiskt|annonser|salja|utskick)" checked/.test(h)&&h.includes('Publicera är förvalt')&&h.includes('Nya handlingar (mandattillägg)')&&!h.includes('Mandatet ändras aldrig i efterhand'),'388: publicera förvalt för ägarens idé');}
  b=setup({rows:[{...row,kalla:'bevakning'}]});await b.run('loadIdeas()');{const h=b.node('ideaDetail').innerHTML;assert(h.includes('data-idea-mandat="publicera">')&&!h.includes('checked')&&!h.includes('Publicera är förvalt'),'388: inget förvalt mandat för bevakningens idé');}
  console.log('PASS 388: publish is preselected only for the owner\'s own idea');
+ // 388 (B13): ett återbrukat underlag. Den uppladdade filen tas bort bara när svarets sokvag är en annan (samma innehåll),
+ // aldrig när den är underlagets egen fil (en omsändning med samma filväg och begärande-ID).
+ for(const [egen,namn] of [[false,'annan fil'],[true,'samma fil']]){
+  const P='22222222-2222-4222-8222-222222222222',up=P+'/egen_ide.txt',bort=[];
+  b=setup({rpc:async(name,args)=>({data:{underlag_id:id,task_id:id,status:'ide_skapad',aterbrukad:true,sokvag:egen?args.p_sokvag:id+'/egen_ide.txt'},error:null})});
+  b.ctx.crypto={randomUUID:()=>P};b.ctx.sb.storage={from:()=>({upload:async()=>({error:null}),remove:async(x)=>{bort.push(...x);return {error:null};}})};
+  b.run('loadIdeaUploads=async()=>{};ideaUploadGate=()=>{}');b.ctx.fil={size:3};
+  const ok=await b.run("ideaUploadSkicka(fil,'egen_ide.txt','')");
+  assert(ok===true&&b.calls.some(c=>c.name==='zeus_ide_underlag_skicka'&&c.args.p_sokvag===up),'388: '+namn+' bekräftas');
+  assert.deepEqual(bort,egen?[]:[up],'388: '+namn+': '+(egen?'underlagets egen fil tas inte bort':'den nya kopian tas bort'));
+  assert(b.node('ideaUploadMessage').textContent.startsWith('Samma underlag var redan lämnat'),'388: '+namn+' visar det befintliga underlaget');
+ }
+ console.log('PASS 388: a reused upload removes only a different copy, never the upload\'s own file');
  b=setup({rpc:async(name,args)=>({data:{ide_id:id,project_id:id,status:'godkand',budget_sek:150,mandat:args.p_mandat},error:null})});await b.run('loadIdeas()');b.ctx.btn=button('approve');await b.run('ideaAction(btn)');assert.equal(b.calls.length,1);assert.deepEqual(b.calls[0].args,{p_ide:id,p_board_sha:sha,p_budget_bygge_sek:100,p_budget_verktyg_sek:50,p_budget_annonser_sek:0,p_budget_utskick_sek:0,p_mandat:['publicera'],p_acceptanskriterier:['Köpknappen leder till Stripe','Mobilvyn har inga rullister','Priset syns ovanför vecket'],p_designreferens:null,p_kommentar:'Kommentar'});assert.equal(b.calls[0].name,'zeus_ide_godkann_kriterier');assert(b.confirms[0].includes('1. Köpknappen leder till Stripe'));assert(b.confirms.some(x=>x.includes(sha)&&x.includes('100 kr')));console.log('PASS exact version, budget, mandate and confirmation');
  assert(b.confirms[0].includes('Mandatet låses vid godkännandet; nya handlingar läggs till som mandattillägg')&&!b.confirms[0].includes('kan inte ändras i efterhand'),'388: bekräftelsen nämner mandattillägg');
  for(const opt of [{cardSha:'b'.repeat(64)},{budget:['','','']},{budget:['-1','0','0']},{budget:['0','0','0'],mandat:['annonser']},{budget:['0.001','0','0']}]){b=setup();await b.run('loadIdeas()');b.ctx.btn=button('approve',opt);await b.run('ideaAction(btn)');assert.equal(b.calls.length,0);}console.log('PASS stale version and invalid budgets never dispatched');

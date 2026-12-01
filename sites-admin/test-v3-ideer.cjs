@@ -324,9 +324,13 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
   s.ctx.satt({ kalla: 'text' }); await s.ctx.formular(form('ladda', {}, { text: 'Min idé om en app', not: '' }));
   assert(s.anrop.some((a) => a[0] === 'remove' && a[2][0] === U(200) + '/egen_ide.txt') && s.ctx.tillstand().uppMeddelande.includes('Dygnets tak är nått: högst 5') && !s.ctx.tillstand().uppOsaker, 'nekat uppdrag tar bort filen');
   // 388 (B13): samma innehåll var redan lämnat. Databasen ger samma underlag tillbaka; den nya kopian tas bort.
-  s = setup(bas(), { rpcSvar: { zeus_ide_underlag_skicka: { underlag_id: U(73), task_id: U(74), status: 'ide_skapad', aterbrukad: true } } }); await s.ctx.vy();
+  s = setup(bas(), { rpcSvar: { zeus_ide_underlag_skicka: { underlag_id: U(73), task_id: U(74), status: 'ide_skapad', aterbrukad: true, sokvag: U(73) + '/egen_ide.txt' } } }); await s.ctx.vy();
   s.ctx.satt({ kalla: 'text' }); await s.ctx.formular(form('ladda', {}, { text: 'Min idé om en app', not: '' }));
   assert(s.anrop.some((a) => a[0] === 'remove' && a[2][0] === U(200) + '/egen_ide.txt') && s.ctx.tillstand().uppMeddelande.includes('Samma underlag var redan lämnat') && !s.ctx.tillstand().uppOsaker, '388: samma underlag tillbaka, ingen ny kopia, inget nytt uppdrag');
+  // 388: en omsändning med samma filväg och begärande-ID: svarets sokvag är den uppladdade filen, som då inte tas bort.
+  s = setup(bas(), { rpcSvar: { zeus_ide_underlag_skicka: { underlag_id: U(73), task_id: U(74), status: 'vantar', aterbrukad: true, sokvag: U(200) + '/egen_ide.txt' } } }); await s.ctx.vy();
+  s.ctx.satt({ kalla: 'text' }); await s.ctx.formular(form('ladda', {}, { text: 'Min idé om en app', not: '' }));
+  assert(!s.anrop.some((a) => a[0] === 'remove') && s.ctx.tillstand().uppMeddelande.includes('Samma underlag var redan lämnat') && !s.ctx.tillstand().uppOsaker, '388: underlagets egen fil tas aldrig bort');
   s = setup(bas(), { rpcSvar: { zeus_ide_underlag_skicka: { underlag_id: U(73), task_id: U(74), status: 'klar' } } }); await s.ctx.vy();
   await s.ctx.formular(form('ladda', {}, { not: '' }, { filer: { fil: [fil('a.txt')] } }));
   assert(s.ctx.tillstand().uppOsaker, '388: en okänd status följer inte kontraktet och är obekräftad');
