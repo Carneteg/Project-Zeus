@@ -762,6 +762,13 @@
       "kalla": "Tobias i Claude Code-sessionen 2026-12-01, ordagrant: \"389 drift-ja 983bcfdcf8e640cc12017a3810f9ee0f803fc6cdaacebc4f51dd8a33aa4f1ec7\". PR #1212 mergad 6408554b; fristående granskning (Claude-underagent) på 3841233e: migrationen håller, förkontrollerna stämmer mot drift (SELECT 2026-12-01 10:14 CET), inga rader raderas eller skrivs över; sha256 för SQL-filen och återställningen räknade om på main. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
       "sql_sha256": "983bcfdcf8e640cc12017a3810f9ee0f803fc6cdaacebc4f51dd8a33aa4f1ec7",
       "rollback_sha256": "1450f1b4cbfdd7b01d4a5cfaa22580d52aecc1083ba31c0a3fd3305ceb3fed37"
+    },
+    "390": {
+      "datum": "2026-12-01",
+      "citat": "drift-ja på 2ce816e01ff389f21bbf2d37708dc9b408b1a3cd963c9f8e0b6a4b1bd671c21c.",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-01 cirka 17:25 CET, ordagrant: \"drift-ja på 2ce816e01ff389f21bbf2d37708dc9b408b1a3cd963c9f8e0b6a4b1bd671c21c.\" Gäller migration 390 (C7 steg 2, projektledaren verkställer), PR #1214 mergad 4389242b på Tobias \"1214 du mergar\" efter tre fristående GODKÄNN på exakt 8e6dd789 (Claude 7316704708, Codex 6135047725 och 6135058870) och grön CI inklusive hela databaskedjan. sha256 för SQL-filen och återställningen räknade om på main 4389242b. Förkontroll i drift (SELECT 2026-12-01): zeus_projektledare_mal md5 0b2b74cb… som 390 väntar sig. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "2ce816e01ff389f21bbf2d37708dc9b408b1a3cd963c9f8e0b6a4b1bd671c21c",
+      "rollback_sha256": "55a40e67f05cf7c519e14d49b054c952b0ff6978174ae8ee259deda5618c3bea"
     }
   },
   "readback_environment_audit": {
