@@ -45,6 +45,8 @@ Basen (14–24 minuter) är densamma i varje del, så ett slutprov möter samma 
 
 Fem delar kostar fler Actions-minuter per full körning än ett jobb (ungefär 130–220 mot 76–120), eftersom basen byggs fem gånger. I gengäld går ingen körning förlorad vid tidsgränsen, och en körning där kedjan inte behövs kostar två korta jobb.
 
+390 körs också i `slut-3`. På #1214 nådde den tidigare `slut-1` 75 minuter mitt i 385-provet. På #1211 gick `slut-3` med både 385 och 389 klart på 41 minuter. 390:s tvåprojekt- och återställningsfall tog cirka en sekund mellan första och sista provobservationen i #1214. [#1214](https://github.com/Carneteg/Project-Zeus/actions/runs/46618824781) · [#1211](https://github.com/Carneteg/Project-Zeus/actions/runs/46625575764)
+
 Ett nytt slutprov: lägg blocket sist i `selftest.sh` med `if hoppa NNN; then :; elif …` som de andra, och lägg `NNN:del` i `SLUTPROV` i den del som har minst att göra. Provet `tests/test_ci_databas_behovs.py` (klassen Delning) fäller ett slutprov som saknas i `SLUTPROV`, står i två delar eller saknar block, ett provskript efter de parallella blocken utan `hoppa`, och en matris i `kontrakt.yml` som inte är `bas` plus varje slutdel. `selftest.sh` gör samma kontroll när den körs och skriver vilka slutprov delen körde. Utan `SELFTEST_DEL` kör skriptet allt, som förut.
 
 | Händelse | Databaskedjan |
