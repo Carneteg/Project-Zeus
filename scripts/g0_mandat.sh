@@ -76,14 +76,24 @@ schema() {
     sed '/^\\restrict /d; /^\\unrestrict /d'
 }
 historik() {
-  pg -At -d "$DB" -c "select coalesce((select md5(string_agg(to_jsonb(m)::text,'|' order by m.project_id)) from zeus_projektmandat m),'') ||
-                           coalesce((select md5(string_agg(to_jsonb(a)::text,'|' order by a.id)) from zeus_arende a),'') ||
-                           coalesce((select md5(string_agg(to_jsonb(r)::text,'|' order by r.id)) from zeus_rad r),'')"
+  # 253 dokumenterar DDL i egna ddl_vakt-rader. Bara nya sådana rader får tillkomma.
+  pg -At -d "$DB" -v "g0_ddl_fore=$DDL_FORE" -f - <<'SQL'
+select coalesce((select md5(string_agg(to_jsonb(m)::text,'|' order by m.project_id)) from zeus_projektmandat m),'') ||
+       coalesce((select md5(string_agg(to_jsonb(a)::text,'|' order by a.id)) from zeus_arende a
+                 where a.kalla <> 'ddl_vakt' or a.id = any(:'g0_ddl_fore'::uuid[])),'') ||
+       coalesce((select md5(string_agg(to_jsonb(r)::text,'|' order by r.id)) from zeus_rad r),'');
+SQL
+}
+ddl_antal() {
+  pg -At -d "$DB" -c "select count(*) from zeus_arende where kalla = 'ddl_vakt'"
 }
 echo "G0: isolerad PostgreSQL-bas klar."
 schema > "$TMP/fore.schema"
+DDL_FORE=$(pg -At -d "$DB" -c "select coalesce(array_agg(id order by id), '{}'::uuid[]) from zeus_arende where kalla = 'ddl_vakt'")
+DDL_ANTAL_FORE=$(ddl_antal)
 HISTORIK=$(historik)
 pg -1 -d "$DB" -f - < "$REPO/supabase/migrations/391_mandat_produkttester.sql"
+printf 'G0: 253:s DDL-logg före %s, efter 391 %s.\n' "$DDL_ANTAL_FORE" "$(ddl_antal)"
 if [[ "$(historik)" != "$HISTORIK" ]]; then
   echo "G0: installation av 391 ändrade historiska mandat, ärenden eller ronder." >&2
   exit 1
@@ -137,6 +147,7 @@ KVAR=$(pg -At -d "$DB" -c "select
 [[ "$KVAR" == '0|0|0|0' ]]
 [[ "$(historik)" == "$HISTORIK" ]]
 pg -1 -d "$DB" -f - < "$REPO/supabase/rollback/391_mandat_produkttester.sql"
+printf 'G0: 253:s DDL-logg efter återställning %s.\n' "$(ddl_antal)"
 schema > "$TMP/ater.schema"
 cmp "$TMP/fore.schema" "$TMP/ater.schema"
 [[ "$(historik)" == "$HISTORIK" ]]
