@@ -83,7 +83,7 @@ begin
   return jsonb_build_object('arende_id',a.id,'project_id',p_projekt,'signatur',sign,'underlag',a.underlag,
     'digest',encode(sha256(convert_to(jsonb_build_array(sign,a.underlag)::text,'UTF8')),'hex'));
 exception when lock_not_available then return null;
-end $;
+end $$;
 revoke all on function public.zeus_projektslut_bindning_392(uuid) from public, anon, authenticated, service_role;
 
 create function public.zeus_projektslut_hamta_392(p_projekt uuid) returns jsonb
@@ -169,13 +169,19 @@ begin
       ||coalesce(v#>'{underlag,produktkrav,bestallda}','[]'::jsonb)
       ||coalesce(v#>'{underlag,produktkrav,acceptans}','[]'::jsonb);
     if p_rapport->'bindning' is distinct from binding or jsonb_typeof(release) is distinct from 'object'
-       or not (release ?& array['deployment_id','sha','before_at','after_at'])
-       or release-array['deployment_id','sha','before_at','after_at'] <> '{}'::jsonb
+       or not (release ?& array['deployment_id','sha','before_at','after_at','alias','project_id','repo_id','team_id','deployment_url'])
+       or release-array['deployment_id','sha','before_at','after_at','alias','project_id','repo_id','team_id','deployment_url'] <> '{}'::jsonb
        or coalesce(release->>'sha','') !~ '^[0-9a-f]{40}$'
        or release->'sha' is distinct from binding->'slutlig_mergad_sha'
        or coalesce(release->>'deployment_id','') !~ '^dpl_[A-Za-z0-9]{1,120}$'
        or coalesce(release->>'before_at','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$'
        or coalesce(release->>'after_at','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$'
+       or release->>'alias' is distinct from substring(v#>>'{underlag,produktionsadress}' from 9)
+       or release->>'project_id' is distinct from v#>>'{underlag,vercel_projekt}'
+       or release->>'repo_id' is distinct from v#>>'{underlag,repo_id}'
+       or coalesce(release->>'team_id','') !~ '^team_[A-Za-z0-9]{1,120}$'
+       or coalesce(release->>'deployment_url','') !~ '^https://[a-z0-9][a-z0-9-]*\.vercel\.app$'
+       or release->>'deployment_url'=v#>>'{underlag,produktionsadress}'
        or (release->>'before_at')::timestamptz<w.startad_at
        or (release->>'after_at')::timestamptz>clock_timestamp()
        or (release->>'before_at')::timestamptz>(release->>'after_at')::timestamptz
@@ -183,7 +189,7 @@ begin
       raise exception '392: fynden saknar aktuell fall- och releasebindning';
     end if;
     for e in select value from jsonb_array_elements(p_rapport->'fynd') loop
-      if jsonb_typeof(e) is distinct from 'object' or (e->>'id') is distinct from ('K'||(idx+1)::text)
+      if jsonb_typeof(e) is distinct from 'object' or e-array['id','text','status','detail']<>'{}'::jsonb or (e->>'id') is distinct from ('K'||(idx+1)::text)
          or e->'text' is distinct from krav->idx or coalesce(e->>'status','') not in ('pass','fail','unknown')
          or (idx=3 and e->>'status'='pass') or length(coalesce(e->>'detail','')) not between 1 and 4000 then
         raise exception '392: ofullständigt eller felbundet kriterium';
@@ -232,3 +238,19 @@ revoke all on function public.zeus_projektslut_hamta_392(uuid),
   from public, anon, authenticated, service_role;
 grant execute on function public.zeus_projektslut_hamta_392(uuid),
   public.zeus_projektslut_fornya_392(uuid,uuid),public.zeus_projektslut_rapportera_392(uuid,uuid,jsonb) to service_role;
+
+create function public.zeus_selftest_projektslut_392()
+returns table(test text, ok boolean, detalj text) language sql stable set search_path=pg_catalog,public,pg_temp as $$
+  select 'Anspråk endast via tjänsterollen',
+    has_function_privilege('service_role','public.zeus_projektslut_hamta_392(uuid)','execute')
+    and not has_function_privilege('authenticated','public.zeus_projektslut_hamta_392(uuid)','execute')
+    and not has_function_privilege('anon','public.zeus_projektslut_rapportera_392(uuid,uuid,jsonb)','execute')
+    and not has_function_privilege('service_role','public.zeus_projektslut_bindning_392(uuid)','execute'),
+    'Privat bindningsläsning och egna arbets-RPC'
+  union all select 'Arbetsresultat ändras genom RPC',
+    (select relrowsecurity from pg_class where oid='public.zeus_projektslut_prov_392'::regclass)
+    and not has_table_privilege('service_role','public.zeus_projektslut_prov_392','INSERT,UPDATE,DELETE')
+    and not has_column_privilege('authenticated','public.zeus_projektslut_prov_392','lease','SELECT'),
+    'Ingen direkt skrivning eller exponerad lease';
+$$;
+revoke all on function public.zeus_selftest_projektslut_392() from public,anon,authenticated,service_role;
