@@ -221,13 +221,17 @@ def snapshot_frame(page, out, participant, step):
     body = page.locator("body")
     text = body.inner_text(timeout=3000)
     aria = body.aria_snapshot(timeout=3000)
+    unit = visible_unit(page, r"öre\s*/\s*kWh")
+    if not unit:
+        headings = visible_text(page, "h1,h2,caption,th,[role=heading]")
+        unit = bool(re.search(r"öre\s*/\s*kwh", headings, re.I))
     today = table(page, PROFILE["today"], PROFILE)
     tomorrow = table(page, PROFILE["tomorrow"], PROFILE)
     rendered = {"today_hours": len(today), "tomorrow_hours": len(tomorrow),
                 "price_at_18": today[18][0] if 18 in today else None,
                 "today_prices": {str(h): row[0] for h, row in today.items() if isinstance(h, int)},
                 "window_hours": [h for h, (_, row) in today.items() if isinstance(h, int) and row["window"][0]],
-                "unit_visible": visible_unit(page, r"öre\s*/\s*kWh"),
+                "unit_visible": unit,
                 "tomorrow_notice": visible_text(page, PROFILE["missing"])}
     rendered["window_marking_visible"] = bool(rendered["window_hours"]) and highlighted(today, "window", set(rendered["window_hours"]))
     page.evaluate("window.scrollTo(0,0)")
