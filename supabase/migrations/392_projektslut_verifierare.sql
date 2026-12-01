@@ -220,7 +220,9 @@ begin
     -- Ett känt fel på samma release kräver en ny åtgärd. Den ordinarie specialistkön får ett
     -- eget spårbart uppdrag. Att uppdraget stängs kan aldrig i sig ge ett godkänt produktprov.
     hind:=public.zeus_arende_oppna(jsonb_build_object('klass','arbete','ansvarig','codex','migration','392',
-      'kalla','projektslut_omtag','project_id',pid,'signatur',p_arende::text||':'||w.forsok::text,
+      'kalla','projektslut_omtag','project_id',pid,'signatur',p_arende::text||':'||w.bindning||':'||code||':'||
+        coalesce((select string_agg(f->>'id',',' order by f->>'id')
+            from jsonb_array_elements(p_rapport->'fynd') f where f->>'status'='fail'),''),
       'rubrik',case code when 'produktkrav_underkant' then 'Rätta produktfelet före nytt slutprov'
          when 'mottagarkvitto_saknas' then 'Verifiera mottagarkvittot på den registrerade produktionsadressen'
          else 'Återställ förutsättningarna för projektets verifieringsprov' end,
