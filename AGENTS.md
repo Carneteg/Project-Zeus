@@ -1,5 +1,17 @@
 # Project Zeus — agentinstruktioner
 
+## Kanon 2026-12-01: tekniska blockers löser Zeus, affärsbeslut tar Tobias
+
+Tobias 2026-12-01, ordagrant i [ägarprotokollet](docs/zeus/AGARBESLUT.md): "uppdatera och ändra till att zeus skall lösa blockers av teknisk grund själv men affärsbeslut som skall eskaleras till mig", och i formulär samma dag "Ja, med grindar (Recommended)" på alternativet "Claude/Zeus mergar och driftar tekniska rättningar själv efter fristående GODKÄNN, grön CI och grön G0-simulering. Inget 03:00–03:45. Undantag som kvarstår hos dig: pengar, nycklar/konton, nödstopp, budgettak, radering av data, ändrade ägarbeslut och styrfilerna."
+
+1. **Tekniska blockers ägs av Zeus och de byggande parterna.** Arkitektur, kod, teknikval, beroenden, miljöer, integrationer, felsökning, tester och omvägar löses och verifieras utan att lämnas till Tobias, och Tobias ombeds aldrig felsöka eller välja teknisk lösning.
+2. **Affärsbeslut ägs av Tobias** och eskaleras beslutsfärdiga (alternativ, konsekvenser, rekommendation). *Claudes tolkning av "affärsbeslut", som Tobias kan ändra:* affärsmål, målgrupp, prioriteringar, väsentligt ändrad omfattning, pris, budget, kostnader och externa åtaganden.
+3. *Claudes tolkning:* i blandade fall eskaleras bara affärsfrågan, och oberoende tekniskt arbete fortsätter.
+4. **Merge och drift av tekniska rättningar, även på C-listan (`supabase/`, `cloud/`, `.github/`, worker):** Claude mergar och driftsätter själv efter fristående GODKÄNN på exakt head, grön obligatorisk CI och grön G0-simulering. Inget 03:00–03:45 (*Claudes tolkning:* CET, och gäller drift). DRIFT_JA-posten bär citatet "Ja, med grindar (Recommended)" och den granskade sha256.
+5. **Kvar hos Tobias:** pengar, nycklar och konton, nödstopp, budgettak, radering av data, ändrade ägarbeslut och styrfilerna (`AGENTS.md`, `docs/ZEUS-UPPDRAG.md`, `docs/zeus/AGARBESLUT.md`, `docs/zeus/AUTONOMI.md`, `docs/zeus/ROLLER.md`, `docs/SAMARBETE.md`). *Claudes tolkning:* också de grindar Claude själv står under enligt `docs/SAMARBETE.md` ("ingen agent får ändra den grind den själv står under"): `zeus-drift-godkand.yml`, `zeus-merge-vakt.yml`, `zeus-agarbeslut`, `zeus-aterstall`, `scripts/zeus_drift_godkand.py`, `scripts/drift_klassa.py` och `scripts/merge_vakt.py`. Ändringar i dem byggs och granskas av Claude men mergas av Tobias.
+6. **Företräde:** kanonen tar över kanon 2026-11-23 punkt 7, raden "Oförändrat: … C-listan Tobias" i kanon 2026-11-25 och Arbetsgång punkt 6 och 7 nedan där de krockar med punkt 4. *Claudes tolkning:* tills `AUTONOMI.md`, `ROLLER.md` och `SAMARBETE.md` har ändrats (Tobias mergar) gäller denna kanon före dem för tekniska rättningar på C-listan; i övrigt gäller de oförändrade. Codex roll som reserv för merge och drift på C-listan är inte avgjord av Tobias och ingår inte.
+7. *Claudes tolkning, mått:* noll tekniska blockers lämnade till Tobias för lösning, och noll affärsbeslut som Zeus fattar utan att eskalera.
+
 ## Kanon 2026-11-25: andras PR:er och grenar
 
 Tobias 2026-11-25, ordagrant i [ägarprotokollet](docs/zeus/AGARBESLUT.md): "det var cursor som gjorde , punkt 3" och "ja rgeln". Bakgrund: 2026-11-25 07:08:43–07:08:48 CET stängde Cursor 13 PR:er från ägarens konto utan kommentar, och samma konto pushade 07:42 CET en main-merge till Claudes gren `claude/routning-skriva-353`. [Roller](docs/zeus/ROLLER.md)

@@ -11,6 +11,21 @@ Underlag: Tobias i ett frågeformulär i Claude-sessionen 2026-12-01, efter utre
 
 *Claudes tolkning:* av de två vägarna för citaten (godta idékortets fält som källa, eller släppa citatkravet för nuläget hos idéprojekt utan repo) är den första den minsta säkra: citatet prövas fortfarande ordagrant, `ide/efterfragan` skrivs bara av databasen ur den godkända idén, och syftet beläggs fortfarande inte ur efterfrågan. Rapporten avgör inget om efterfrågebevis (Tobias 2026-11-24: "det är jag som avgör det och inte zeus"); den visar citatet med källan, och ägaren svarar Proceed eller Adjust. Ramarna från 2026-11-27 ("Zeus skall hantera dessa") och 2026-11-30 ("Det får inte bli en ägarfråga." och "Ett stopp av det slaget ska alltid ge ett nästa steg inom en timme, så att ordern aldrig står still.") gäller också här. Mandat, budget, nycklar och nödstopp ändras inte. Pantinsamlingens och BugHunters nekade uppdrag skapades före installationen och rörs inte av 386. Migrationen kräver fristående granskning och Tobias drift-ja bundet till sha256; inget drift-ja är givet.
 
+## 1/12 2026: tekniska blockers löser Zeus, affärsbeslut tar Tobias
+
+Underlag: Tobias i en Claude-chatt 2026-12-01 cirka 07 CET, efter en förmågeanalys av Zeus, och hans svar i ett frågeformulär samma morgon. Orden står ordagrant.
+
+| Tobias ord, ordagrant | Gäller | Betyder i praktiken |
+|---|---|---|
+| "uppdatera och ändra till att zeus skall lösa blockers av teknisk grund själv men affärsbeslut som skall eskaleras till mig" | Ansvarsfördelningen, kanon 2026-12-01 i `AGENTS.md` | Tekniska blockers löses utan Tobias; affärsbeslut eskaleras beslutsfärdiga. |
+| "Ja, med grindar (Recommended)" — svar på frågan "Du vill att tekniska blockers löses utan dig. Gäller det även merge av C-listan (supabase/, cloud/, .github/, worker) och drift-ja med sha256 för tekniska rättningar – som idag går till dig?", där alternativet löd ordagrant: "Claude/Zeus mergar och driftar tekniska rättningar själv efter fristående GODKÄNN, grön CI och grön G0-simulering. Inget 03:00–03:45. Undantag som kvarstår hos dig: pengar, nycklar/konton, nödstopp, budgettak, radering av data, ändrade ägarbeslut och styrfilerna." | Merge och drift av tekniska rättningar | Claude mergar och driftsätter efter fristående GODKÄNN, grön CI och grön G0-simulering. Kvar hos Tobias: pengar, nycklar och konton, nödstopp, budgettak, radering av data, ändrade ägarbeslut och styrfilerna. |
+| "Simuleringen räcker för G0 (Recommended)" | Provkvitto före G0 | *Claudes tolkning:* G0 startar när strikt simulering (lokalt och torrkörning mot drift) går utan stopp; P1 byggs fullt ut efter G0. |
+| "Kör G0-simuleringen nu, innan 385/386 mergas, i läge "fortsätt förbi fel": logga varje stopp, fejka steget som godkänt, kör till leveranskvitto. Kör samma väg som torrkörning mot drift. Ge mig fullständig blockerlista från båda innan fler rättningar byggs." | G0-simuleringen | Blockerlistan från båda körningarna levereras före nya rättningar. |
+| "Gör Publicera förvalt för ägaruppdrag. Lägg till reservgranskningen som blocker." | Åtgärdsplanen för G0 | *Claudes tolkning:* Publicera förvalt byggs efter blockerlistan; reservgranskningen förs upp som blockerare. |
+| "kör alla tre förslagen" | Simulering före omprov, nattlig simulering från idéintaget (C15), kontroll av ägarbeslut mot koden | Alla tre genomförs. |
+
+*Claudes tolkning:* punkt 5 i kanon 2026-12-01 räknar styrfilerna och Claudes egna grindar som Tobias, så denna PR mergar Tobias. Följd-PR:er (Tobias mergar): `AUTONOMI.md`, `ROLLER.md` och `SAMARBETE.md` anpassas; drift-ja-skriptet binder citatet "Ja, med grindar (Recommended)" till `sql_sha256`, stoppar destruktiva migrationer och fönstret 03:00–03:45; `merge_vakt` och 274 får en bevisväg (GODKÄNN på exakt head + kvitto från G0-simuleringen) så att Claudes C-listmerge inte blir incident.
+
 ## 30/11 2026: rättningen när en plan med krav på förhandsvisning stoppar bygget (384)
 
 Underlag: Tobias i en Claude-chatt 2026-11-30 cirka 18:22 CET, uppdraget "Rättning: plan med krav på förhandsvisning stoppar bygget i stället för att rättas", och hans svar i ett frågeformulär samma kväll. Orden står ordagrant.
