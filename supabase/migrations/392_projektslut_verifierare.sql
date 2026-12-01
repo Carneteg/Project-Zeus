@@ -83,7 +83,8 @@ begin
      or a.underlag->'orderkvitton' is distinct from kvitton->'klara'
      or a.underlag->'saknade_orderkvitton' is distinct from '[]'::jsonb then return null; end if;
   return jsonb_build_object('arende_id',a.id,'project_id',p_projekt,'signatur',sign,'underlag',a.underlag,
-    'digest',encode(sha256(convert_to(jsonb_build_array(sign,a.underlag)::text,'UTF8')),'hex'));
+    'team_id',i.team_id,
+    'digest',encode(sha256(convert_to(jsonb_build_array(sign,a.underlag,i.team_id)::text,'UTF8')),'hex'));
 exception when lock_not_available then return null;
 end $$;
 revoke all on function public.zeus_projektslut_bindning_392(uuid) from public, anon, authenticated, service_role;
@@ -185,6 +186,7 @@ begin
        or release->>'project_id' is distinct from v#>>'{underlag,vercel_projekt}'
        or release->>'repo_id' is distinct from v#>>'{underlag,repo_id}'
        or coalesce(release->>'team_id','') !~ '^team_[A-Za-z0-9]{1,120}$'
+       or release->'team_id' is distinct from v->'team_id'
        or coalesce(release->>'deployment_url','') !~ '^https://[a-z0-9][a-z0-9-]*\.vercel\.app$'
        or release->>'deployment_url'=v#>>'{underlag,produktionsadress}'
        or (release->>'before_at')::timestamptz<w.startad_at
