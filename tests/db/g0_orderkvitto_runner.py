@@ -12,6 +12,8 @@ RPC_TYPES = {
     "zeus_byggorder_granskad": "p_order uuid, p_godkand boolean, p_motivering text",
     "zeus_projekt_publicerad_moln": "p_order uuid, p_last_commit text, p_mergad_sha text, p_vercel text, p_adress text",
     "zeus_projekt_webblasarprov_moln": "p_order uuid, p_adress text, p_gick boolean, p_priser integer, p_exempel text[]",
+    "zeus_projekt_webblasarprov_funktion_moln": ("p_order uuid, p_adress text, p_mergad_sha text, "
+                                               "p_prov_start_at timestamptz, p_gick boolean, p_utslag jsonb, p_release jsonb"),
     "zeus_projekt_leveranskvitto_prova": "p_order uuid",
     "zeus_forsok_logga": "p_task uuid, p_utfall jsonb",
     "zeus_moln_klar": "p_korning uuid, p_utfall text, p_sekunder integer, p_orsak text",

@@ -232,13 +232,15 @@ and a.status='vantar_svar' and d.bunt='baslinje' and d.status='vantar';
     return row, stage
 
 
-def next_product_order(db, fixture, repo, old_plan, owner):
+def next_product_order(db, fixture, repo, old_plan, owner, *, webbprov=()):
     project, head = fixture["project"], repo.head()
+    required_db = ('zeus_selftest_g0_med_produkttester_order_b18' if webbprov
+                   else 'zeus_selftest_g0_med_produkttester_order_gron')
     guard = db.json("""
-select to_jsonb(current_database()='zeus_selftest_g0_med_produkttester_order_gron'
+select to_jsonb(current_database()=:'database'
 and current_setting('zeus.g0_fixture',true)='local-only' and inet_server_addr() is null
 and to_regclass('supabase_migrations.schema_migrations') is null);
-""")
+""", database=required_db)
     if guard is not True:
         raise RuntimeError("Andra G0-ordern kräver den markerade, nätlösa kopian av det gröna provet.")
     previous = db.json("select to_jsonb(a) from zeus_projektanalys a where id=:'a'::uuid and project_id=:'pid'::uuid;",
@@ -246,8 +248,9 @@ and to_regclass('supabase_migrations.schema_migrations') is null);
     assert previous["status"] == "godkand" and previous["gap"] == fixture["gap"]
     mandate = "select to_jsonb(m) from zeus_projektmandat m where project_id=:'pid'::uuid;"
     before = db.json(mandate, pid=project)
-    criteria = before["acceptanskriterier"]
-    assert before["board_sha"] == fixture["board_sha"] and len(criteria) == 3, before
+    mandate_criteria = before["acceptanskriterier"]
+    assert before["board_sha"] == fixture["board_sha"] and len(mandate_criteria) == 3, before
+    criteria = [*mandate_criteria, *webbprov]
     # Den ordinarie ägarfunktionen för djup läsning begär samtidigt nästa underlagsomgång.
     request = db.json(owner_request("select public.zeus_projekt_underlag_djup(:'pid'::uuid,'djup');"),
                       agare=owner, pid=project)
@@ -320,5 +323,5 @@ where o.project_id=:'pid'::uuid and o.plan_id=:'plan'::uuid;
     saved = db.json("select to_jsonb(a) from zeus_projektanalys a where id=:'id'::uuid;", id=previous["id"])
     assert saved == previous
     print("G0 simulerat plan-JA: " + json.dumps({"plan": plan["plan"], "order": order["id"], "repo_sha": head,
-          "baslinje": basis["id"], "underlagsomgang": round_number, "sokvag": PRODUCT}, ensure_ascii=False), flush=True)
+          "baslinje": basis["id"], "underlagsomgang": round_number, "sokvag": PRODUCT, "webbprov": list(webbprov)}, ensure_ascii=False), flush=True)
     return plan, order

@@ -36,6 +36,29 @@ trap 'rm -rf -- "$PROVTMP"' EXIT
 mkdir "$PROVTMP/repo"
 git -C "$REPO" archive --output="$PROVTMP/base.tar" HEAD
 tar -xf "$PROVTMP/base.tar" -C "$PROVTMP/repo"
+if [[ -n "${ZEUS_G0_B18_KALLA:-}" ]]; then
+    B18=$(cd "$REPO/$ZEUS_G0_B18_KALLA" && pwd)
+    B18_SHA=b7ed988f054cf506e64868fc0cf813a6d7f00146
+    if [[ "$(git -C "$B18" rev-parse --verify HEAD)" != "$B18_SHA" ]]; then
+        echo "Fel B18-revision för korsprovet, väntade $B18_SHA." >&2
+        exit 1
+    fi
+    PAKET="$PROVTMP/repo/tests/db/g0_orderkvitto_b18_kalla"
+    # Testdata utanför ordinarie cloud och migrationskatalog. Den separata
+    # processen läser provkällorna härifrån och arbetar i egna databaskloner.
+    mkdir -- "$PAKET"
+    while read -r sokvag vantad; do
+        verifiera "$B18/$sokvag" "$vantad"
+        mkdir -p -- "$PAKET/$(dirname "$sokvag")"
+        cp -- "$B18/$sokvag" "$PAKET/$sokvag"
+    done <<'B18_BLOBS'
+cloud/projektpr.py 0c70c351468bc31019f3167c8eef8e48ca0177ce
+cloud/production_release.py e0506febcda4af5d3e61d476e6560d90a2c92d9c
+cloud/leveransprov.py 69b098d34b3a2937e95c5be48f706efa778ab335
+supabase/migrations/387_funktionskvitto.sql a65f1bd64c53abbdcd76ab1a5c896514bd28a5e7
+B18_BLOBS
+    printf '%s\n' "Korsprovet fick verifierade B18-källor från $B18_SHA."
+fi
 PROJEKT_390=supabase/migrations/390_projektledare_verkstall.sql
 if [[ -f "$REPO/$PROJEKT_390" ]]; then
     cp -- "$REPO/$PROJEKT_390" "$PROVTMP/repo/tests/db/g0_orderkvitto_390.sql"

@@ -72,7 +72,8 @@ class ReviewModel:
         return {"content": [tool("utlatande", 1, godkand=state["review_ok"], motivering=reason, kriterier=verdict)]}
 
 
-def full_run(database, fixture, repo, plan, order, job, red, *, product=False):
+def full_run(database, fixture, repo, plan, order, job, red, *, product=False,
+             prepare_publication=publication_for, expected_publication="ofullstandig"):
     client = LocalClient(database)
     base = repo.head()
     state = {"calls": [], "base": base, "head": None, "repo": repo, "review": None, "publication": None}
@@ -105,7 +106,7 @@ def full_run(database, fixture, repo, plan, order, job, red, *, product=False):
         adapter = LocalChecks(repo, payload["slug"], run_id, on_submitted=on_submitted,
                               number=PR_NUMBER + int(product), facts=facts)
         state.update(payload=payload, adapter=adapter)
-        publish = publication_for(database, repo, state)
+        publish = prepare_publication(database, repo, state)
 
         def publication(*args, **kwargs):
             result = publish(*args, **kwargs)
@@ -195,12 +196,45 @@ where k.id=:'id'::uuid group by k.status,t.status;
     assert bool(adapter.comments) == red
     if red:
         assert "stoppar inte" in adapter.comments[0]
-    assert state["publication"]["utfall"] == "ofullstandig" and submitted["kvitton"] == 1
+    assert state["publication"]["utfall"] == expected_publication and submitted["kvitton"] == 1
     print("G0 orderprov " + json.dumps({"sokvag":path,"sakprov":adapter.facts,"mall_ci":adapter.ci_ok,"projekt":fixture["project"],
           "plan":plan["plan"],"order":order["id"],"head":state["head"],"main":repo.head(),
           "granskarfamilj":state["review"],"rad":"underkand" if red else "godkand","forsok":counts,
           "saknas":state["publication"]["kvitto"]["saknas"],"produkt_verifierad":False}, ensure_ascii=False),flush=True)
     return state
+
+
+def prove_product_order(case, fixture, repo, plan, order, job, *, webbprov=(),
+                        prepare_publication=publication_for, expected_publication="ofullstandig"):
+    from tests.db.g0_orderkvitto_ny_baslinje import next_product_order
+    from tests.db.g0_orderkvitto_vattenprov import water_facts
+    site_plan, site_order = next_product_order(case, fixture, repo, plan, fixture["owner"], webbprov=webbprov)
+    assert site_order["id"] != order["id"] and site_plan["repo_last_sha"] == repo.head()
+    queued = case.json("""
+    select coalesce(jsonb_agg(id),'[]') from zeus_moln_korningar
+    where byggorder_id=:'o'::uuid and status='begard';
+    """, o=site_order["id"])
+    if queued:
+        site_job, = queued
+    else:
+        assert case.json("select to_jsonb(zeus_moln_nasta_bygge());") == site_order["id"]
+        site_job = case.json("select to_jsonb(zeus_moln_begar_bygge_intern());")
+    if not site_job or site_job == job:
+        pending = case.json("""
+    select jsonb_build_object('bygghinder',zeus_moln_bygghinder(),'aktiva',coalesce((
+      select jsonb_agg(jsonb_build_object('korning',k.id,'order',k.byggorder_id,'status',k.status,
+        'uppdrag',t.id,'uppdragsstatus',t.status,'uppdragsrubrik',left(t.goal,160)))
+      from zeus_moln_korningar k join agent_tasks t on t.id=k.task_id where k.status in ('begard','startad')), '[]'));
+    """)
+        raise AssertionError(f"Vattenordern saknade en ny molnkörning: {pending}")
+    site = full_run(case, fixture, repo, site_plan, site_order, site_job, False, product=True,
+                    prepare_publication=prepare_publication, expected_publication=expected_publication)
+    observed = water_facts(repo.directory, repo.head(), site["payload"]["slug"])
+    assert observed == site["adapter"].facts
+    print("G0 SYNTHETISKT lokalt produktprov på den andra orderns squashade Git-revision: "
+          + json.dumps({"head":site["head"],"squash":repo.head(),"observationer":observed,
+                        "publicering":site["publication"]["utfall"]}, ensure_ascii=False), flush=True)
+    return site
 
 
 def prove_cases(db, fixture, github, plan, order, job, directory):
@@ -220,32 +254,9 @@ def prove_cases(db, fixture, github, plan, order, job, directory):
             if variant == "gron":
                 from tests.db.g0_orderkvitto_aterhamtning import prove_recovery
                 prove_recovery(case, fixture, plan, order, state["publication"])
-                from tests.db.g0_orderkvitto_ny_baslinje import next_product_order
-                from tests.db.g0_orderkvitto_vattenprov import water_facts
-                site_plan, site_order = next_product_order(case, fixture, repo, plan, fixture["owner"])
-                assert site_order["id"] != order["id"] and site_plan["repo_last_sha"] == repo.head()
-                queued = case.json("""
-select coalesce(jsonb_agg(id),'[]') from zeus_moln_korningar
-where byggorder_id=:'o'::uuid and status='begard';
-""", o=site_order["id"])
-                if queued:
-                    site_job, = queued
-                else:
-                    assert case.json("select to_jsonb(zeus_moln_nasta_bygge());") == site_order["id"]
-                    site_job = case.json("select to_jsonb(zeus_moln_begar_bygge_intern());")
-                if not site_job or site_job == job:
-                    pending = case.json("""
-select jsonb_build_object('bygghinder',zeus_moln_bygghinder(),'aktiva',coalesce((
-  select jsonb_agg(jsonb_build_object('korning',k.id,'order',k.byggorder_id,'status',k.status,
-    'uppdrag',t.id,'uppdragsstatus',t.status,'uppdragsrubrik',left(t.goal,160)))
-  from zeus_moln_korningar k join agent_tasks t on t.id=k.task_id where k.status in ('begard','startad')), '[]'));
-""")
-                    raise AssertionError(f"Vattenordern saknade en ny molnkörning: {pending}")
-                site = full_run(case, fixture, repo, site_plan, site_order, site_job, False, product=True)
-                observed = water_facts(repo.directory, repo.head(), site["payload"]["slug"])
-                assert observed == site["adapter"].facts
-                print("G0 SYNTHETISKT lokalt produktprov på den andra orderns squashade Git-revision: "
-                      + json.dumps({"head":site["head"],"squash":repo.head(),"observationer":observed,
-                                    "publicering":site["publication"]["utfall"]}, ensure_ascii=False), flush=True)
+                from tests.db.g0_orderkvitto_korsprov import snapshot_for_cross
+                with snapshot_for_cross(case, repo, fixture, plan, order, job) as run_cross:
+                    prove_product_order(case, fixture, repo, plan, order, job)
+                    run_cross()
         finally:
             admin.execute(f"drop database {name};")

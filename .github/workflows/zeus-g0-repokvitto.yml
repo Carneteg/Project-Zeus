@@ -33,6 +33,8 @@ jobs:
     name: G0 till X6 och planeringsclaim på PG16
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      ZEUS_G0_B18_KALLA: ${{ github.event.pull_request.number == 1237 && github.head_ref == 'codex/g0-orderkvitto-376' && '.zeus-ci/b18-387' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,6 +53,13 @@ jobs:
           ref: 8e6dd789fb9abab0207a373962718dffdf1efbc1
           path: .zeus-ci/g0-390
           persist-credentials: false
+      - name: Hämta pinnad B18 för det separata korsprovet i PR 1237
+        if: env.ZEUS_G0_B18_KALLA != ''
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: b7ed988f054cf506e64868fc0cf813a6d7f00146
+          path: .zeus-ci/b18-387
+          persist-credentials: false
       - name: Förbered produktmallens pinnade CI-avbildning
         run: docker pull node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da
       - name: Förbered webbläsarklienten före nätisolering
@@ -64,7 +73,13 @@ jobs:
           exit 1
       - name: Prova kandidatens privata repokö och lokal Git
         if: hashFiles('supabase/migrations/383_planens_repokvitto.sql') != ''
-        run: sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups -- env PATH="$RUNNER_TEMP/g0-vatten/bin:$PATH" bash scripts/g0_repokvitto.sh
+        run: >-
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups --
+          env PATH="$RUNNER_TEMP/g0-vatten/bin:$PATH" ZEUS_G0_B18_KALLA="$ZEUS_G0_B18_KALLA"
+          bash scripts/g0_repokvitto.sh
       - name: Prova den staplade branchens exakt pinnade X6
         if: (github.head_ref == 'codex/g0-projektets-repokvitto' || (github.head_ref == 'codex/g0-forsta-byggorder' || github.head_ref == 'codex/g0-orderkvitto-376')) && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
-        run: sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups -- env PATH="$RUNNER_TEMP/g0-vatten/bin:$PATH" bash scripts/g0_repokvitto.sh .zeus-ci/x6-383
+        run: >-
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups --
+          env PATH="$RUNNER_TEMP/g0-vatten/bin:$PATH" ZEUS_G0_B18_KALLA="$ZEUS_G0_B18_KALLA"
+          bash scripts/g0_repokvitto.sh .zeus-ci/x6-383
