@@ -30,7 +30,7 @@ q -f "$DIR/acceptansprov_3_a.sql"
 A_FORE=$(q -v "a=$A" -f "$DIR/acceptansprov_3_avtryck.sql")
 
 PGAPPNAME="$APP" q -c 'begin;' \
-  -c "select id from board_projects where id='$A' for update;" \
+  -c "select project_id from zeus_projektledare_arbete_390 where project_id='$A' for update;" \
   -c 'select pg_sleep(15);' -c 'commit;' >"$TMP/las.log" 2>&1 &
 HOLD_PID=$!
 har_las() {
@@ -51,4 +51,4 @@ har_las || fel 'A:s radlås släpptes innan B:s omstartprov var klart'
 [ "$(q -v "a=$A" -f "$DIR/acceptansprov_3_avtryck.sql")" = "$A_FORE" ] || fel 'B ändrade A:s underlag, beslut eller kostnad'
 wait "$HOLD_PID"
 HOLD_PID=
-printf '%s\n' 'Acceptansprov 3: A förblev låst med tekniskt ärende och obesvarad affärsfråga medan B verifierades. Omstart, data-, kostnads- och behörighetsgräns passerade.'
+printf '%s\n' 'Acceptansprov 3: A låg först med låst arbetsrad, öppet teknikärende och obesvarad affärsfråga. Det ordinarie svepet verifierade B. Omstart, data-, kostnads- och behörighetsgräns passerade.'

@@ -4,6 +4,7 @@ set local statement_timeout = '10s';
 do $a$
 declare
   a constant uuid := '39000000-0000-4000-8000-000000000001';
+  b constant uuid := '39000000-0000-4000-8000-000000000002';
   teknik uuid := (select arende_id from zeus_projektledare_arbete_390 where project_id = a);
   affar uuid;
   svar jsonb;
@@ -23,6 +24,14 @@ begin
        and beslutsklass = 'affar' and status = 'vantar' and svar is null)
      or zeus_projekt_mandat_tillater(a, 'publicera') then
     raise exception 'acceptansprov 3: A har inte kvar både tekniskt hinder och affärsbeslut: %', svar;
+  end if;
+  -- Ordningen i den riktiga sveparen styrs av förfallotid, sedan projekt-id.
+  update zeus_projektledare_arbete_390
+    set nasta_at = now() - case project_id when a then interval '2 minutes' else interval '1 minute' end
+    where project_id in (a, b);
+  if (select array_agg(project_id order by nasta_at, project_id) from zeus_projektledare_arbete_390
+      where lage <> 'inaktiv' and nasta_at <= now()) is distinct from array[a, b] then
+    raise exception 'acceptansprov 3: svepets kö ska bestå av två förfallna projekt med A först';
   end if;
 end $a$;
 commit;

@@ -1,4 +1,4 @@
--- En ny sessionsprocess återspelar exakt samma order- och projektledarsignal.
+-- En ny sessionsprocess återspelar publiceringssignalen och projektledarens ordinarie svep.
 begin;
 set local statement_timeout = '8s';
 do $replay$
@@ -22,7 +22,11 @@ begin
   if (svar->>'order_id')::uuid is distinct from order_b or svar->>'status' is distinct from 'klar' then
     raise exception 'acceptansprov 3: upprepad publiceringssignal tappade det klara kvittot';
   end if;
-  svar := zeus_projektledare_steg_390(b);
+  update zeus_projektledare_arbete_390 set nasta_at = now() - interval '1 second' where project_id = b;
+  if zeus_projektledare_svep_390() <> 1 then
+    raise exception 'acceptansprov 3: svepet tog inte förfallna B vid omstart';
+  end if;
+  select to_jsonb(p) into strict svar from zeus_projektledare_arbete_390 p where p.project_id = b;
   if svar->>'lage' is distinct from 'klar'
      or (select count(*) from zeus_byggorder where project_id = b) <> 1
      or (select count(*) from zeus_projekt_leveranskvitton where project_id = b) <> 1

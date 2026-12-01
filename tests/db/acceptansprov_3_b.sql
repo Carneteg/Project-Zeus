@@ -1,4 +1,4 @@
--- Fas B. A hålls separat radlåst av en annan session genom hela verifieringen.
+-- Fas B. En annan session håller A:s arbetsrad låst genom hela svepet och verifieringen.
 begin;
 set local statement_timeout = '8s';
 select set_config('zeus.prov390_agare', :'agare', true) as satt \gset
@@ -26,10 +26,18 @@ declare
 begin
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
   if not zeus_projekt_mandat_tillater(b, 'publicera') or zeus_projekt_mandat_tillater(a, 'publicera')
-     or has_function_privilege('authenticated','public.zeus_projektledare_steg_390(uuid)','execute')
-     or has_function_privilege('anon','public.zeus_projektledare_steg_390(uuid)','execute') then
+     or has_function_privilege('authenticated', 'public.zeus_projektledare_steg_390(uuid)', 'execute')
+     or has_function_privilege('anon', 'public.zeus_projektledare_steg_390(uuid)', 'execute')
+     or has_function_privilege('authenticated', 'public.zeus_projektledare_svep_390()', 'execute')
+     or has_function_privilege('anon', 'public.zeus_projektledare_svep_390()', 'execute')
+     or not has_function_privilege('service_role', 'public.zeus_projektledare_svep_390()', 'execute') then
     raise exception 'acceptansprov 3: publiceringsmandat eller arbets-RPC har fel räckvidd';
   end if;
+  -- Projektbygget finns efter uppsättning. 376 ska själv registrera den publicerade adressen.
+  perform set_config('zeus.projekt_fn', '1', true);
+  insert into zeus_projektbyggen (project_id, slug, vercel_projekt)
+    values (b, 'prov-pl390-b', 'prj_prov_pl390_b');
+  perform set_config('zeus.projekt_fn', '', true);
   -- Granskarens godkända PR och rapporterade kostnad är externa fixtures här.
   perform set_config('zeus.byggorder_fn', '1', true);
   update zeus_byggorder o set status = 'godkand', pr_nummer = 390, head_sha = order_head,
@@ -59,7 +67,10 @@ begin
      or svar#>>'{varden,mergad_sha}' is distinct from merge_sha then
     raise exception 'acceptansprov 3: orderkvittot hör inte till B:s release: %', svar;
   end if;
-  svar := zeus_projektledare_steg_390(b);
+  if zeus_projektledare_svep_390() <> 1 then
+    raise exception 'acceptansprov 3: svepet ska hoppa över låsta A och ta B';
+  end if;
+  select to_jsonb(p) into strict svar from zeus_projektledare_arbete_390 p where p.project_id = b;
   if svar->>'lage' is distinct from 'vantar_slutbevis'
      or not exists (select 1 from zeus_arende where id = (svar->>'arende_id')::uuid
        and project_id = b and kalla = 'projektslut_verifiering')
@@ -94,13 +105,23 @@ begin
     if sqlerrm not like 'zeus_spärr: frysningen kräver aktuell claim%' then raise; end if;
   end;
   bindning := (zeus_projekt_frys_kravbindning(uppdrag, w_b, merge_sha, granskning)->>'kravbindning_id')::bigint;
-  perform zeus_projekt_kvitto(uppdrag, merge_sha, '{}'::text[], bindning);
+  begin
+    perform zeus_projekt_kvitto(uppdrag, merge_sha, array['prov-pl390-a/index.html'], bindning);
+    raise exception 'acceptansprov 3: B:s skrivkvitto kunde knytas till A:s projektmapp';
+  exception when raise_exception then
+    if sqlerrm not like 'zeus_spärr:%ligger utanför projektets mapp%' then raise; end if;
+  end;
+  perform zeus_projekt_kvitto(uppdrag, merge_sha, array['prov-pl390-b/index.html'], bindning);
   svar := zeus_projekt_leverans_verifierad(uppdrag, w_b, bindning, merge_sha, adress);
   if (svar->>'levererad')::boolean is not true or (svar->>'projekt_id')::uuid is distinct from b then
     raise exception 'acceptansprov 3: 143 gav inget verifierat B-kvitto: %', svar;
   end if;
   perform zeus_projekt_klar(uppdrag, w_b, 'Provprodukt B är verifierad på sin egen frysta release.', bindning);
-  svar := zeus_projektledare_steg_390(b);
+  update zeus_projektledare_arbete_390 set nasta_at = now() - interval '1 second' where project_id = b;
+  if zeus_projektledare_svep_390() <> 1 then
+    raise exception 'acceptansprov 3: svepet tog inte B:s färdiga slutunderlag förbi låsta A';
+  end if;
+  select to_jsonb(p) into strict svar from zeus_projektledare_arbete_390 p where p.project_id = b;
   if svar->>'lage' is distinct from 'klar'
      or not exists (select 1 from zeus_projektbyggen where project_id = b and levererad_kravbindning = bindning
        and senaste_commit = merge_sha and status = 'klar') then
@@ -114,6 +135,6 @@ begin
       where (o->>'id')::uuid = order_b or coalesce((o->>'kostnad_sek')::numeric, 0) <> 0) then
     raise exception 'acceptansprov 3: B:s registrerade provkostnad hamnade i fel projekt';
   end if;
-  raise notice 'Acceptansprov 3: B fick 376/143-kvittenser och klar genom 390, kostnad 7,25 kr enbart i B.';
+  raise notice 'Acceptansprov 3: 390-svepet hoppade över låsta A. B fick 376/143-kvittenser och klar, kostnad 7,25 kr enbart i B.';
 end $b$;
 commit;
