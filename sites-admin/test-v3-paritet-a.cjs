@@ -45,7 +45,7 @@ const OK = {
   zeus_bestallning_status: bestallningar, zeus_eskaleringar_oppna: eskaleringar, zeus_tidslogg: tidslogg, zeus_agartid_vecka: [],
 };
 
-function setup(data, { svar = {}, fel = {} } = {}) {
+function setup(data, { svar = {}, fel = {}, trappa = [] } = {}) {
   const noder = new Map(), rpc = [], skriv = [];
   let ja = true;
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', disabled: false, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
@@ -65,11 +65,11 @@ function setup(data, { svar = {}, fel = {} } = {}) {
   const sb = {
     auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
     from: fraga,
-    rpc: async (n, a) => { rpc.push([n, a]); if (n === 'board_ladder_status') return { data: [], error: null }; return svar[n] ? svar[n](a) : { data: null, error: { message: 'nej' } }; },
+    rpc: async (n, a) => { rpc.push([n, a]); if (n === 'board_ladder_status') return { data: trappa, error: null }; return svar[n] ? svar[n](a) : { data: null, error: { message: 'nej' } }; },
   };
   const ctx = { createClient: () => sb, confirm: () => ja, crypto: { randomUUID: () => U(77) }, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, clearTimeout() {}, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vyHem=vyHem;this.vyBeslut=vyBeslut;this.hemBestall=hemBestall;this.hemLoggaTid=hemLoggaTid;this.levGodkannande=levGodkannande;this.utvAtgard=utvAtgard;this.utvFormular=utvFormular;this.levData=()=>levData;this.hemHanderNu=hemHanderNu;', ctx);
+  vm.runInContext(kod + ';this.vyHem=vyHem;this.vyBeslut=vyBeslut;this.hemBestall=hemBestall;this.hemLoggaTid=hemLoggaTid;this.levGodkannande=levGodkannande;this.utvAtgard=utvAtgard;this.utvFormular=utvFormular;this.levData=()=>levData;this.hemHanderNu=hemHanderNu;this.veckansMandag=veckansMandag;', ctx);
   return { ctx, nod, rpc, skriv, setJa: (v) => { ja = v; } };
 }
 const bocka = (s, ids) => { s.nod('hemBestallForm').querySelectorAll = () => ids.map((value) => ({ value })); };
@@ -83,7 +83,18 @@ const bocka = (s, ids) => { s.nod('hemBestallForm').querySelectorAll = () => ids
   assert(h.includes('Vad ska Zeus leverera?') && h.includes('id="hemBestallForm"') && h.includes('value="ekonom"') && h.includes('Ekonom &lt;b&gt;') && !h.includes('value="pausad"'), 'Beställ visar bara tillgängliga expertgranskningar');
   assert(h.includes('Beställning till leverans') && h.includes('&lt;i&gt;Rapportvy&lt;/i&gt;') && !h.includes('<i>Rapportvy') && h.includes('Steg 4 av 5: Ditt versionsgodkännande') && h.includes('Steg 5 av 5: Bygge och leverans') && !h.includes('Stoppad sak'), 'förloppet per beställning, stoppade syns inte');
   assert(h.includes('3 beställningar · 1 levererade'), 'förloppet räknar');
-  assert(h.includes('Tidslogg') && h.includes('&lt;b&gt;Granskning') && h.includes('0 av 300 min denna vecka') && h.includes('id="hemTidForm"'), 'tidsloggen visas escapad med veckans tid');
+  assert(h.includes('Tidslogg') && h.includes('&lt;b&gt;Granskning') && h.includes('Registrerad tid denna vecka: 0 min') && h.includes('id="hemTidForm"'), 'tidsloggen visas escapad med veckans tid');
+
+  const vecka = s.ctx.veckansMandag();
+  s = setup({ ...OK, zeus_agartid_vecka: [{ vecka, minuter: 365 }] }, { trappa: [{ step: 4, next_step: 5, next_threshold: 75000, net_this_month: 1234 }] });
+  await s.ctx.vyHem();
+  h = nbsp(s.nod('vy').innerHTML);
+  assert(h.includes('Registrerad tid denna vecka: 365 min') && !h.includes('av 300 min'), 'tid över den gamla gränsen visas som registrerad tid');
+  assert(h.includes('Netto denna månad · Board OS') && h.includes('1 234 kr') && h.includes('rätt att föreslå kvartalsmål') && !h.includes('75 000 kr') && !h.includes('Nästa Board OS-steg'), 'ekonomitalet och styrelsens kvartalsförslagsrätt visas utan det tidigare portföljmålet');
+  s = setup(OK, { trappa: [{ step: 2, next_step: 3, next_threshold: 24000, net_this_month: 1234 }] });
+  await s.ctx.vyHem();
+  h = nbsp(s.nod('vy').innerHTML);
+  assert(h.includes('Nästa Board OS-steg: 24 000 kr i månaden'), 'tidigare Board OS-steg använder aktuell tröskel från datakällan');
 
   // Okänt är okänt: läsfel och rader som bryter kontraktet.
   s = setup({ ...OK, zeus_tidslogg: [{ ...tidslogg[0], minuter: 0, vad: 'Fel rad' }], zeus_rad_katalog: [{ id: 'X Y', namn: 'Fel' }] }, { fel: { agent_tasks: true, agent_schedules: true, zeus_installningar: true, zeus_bestallning_status: true, zeus_agartid_vecka: true } });
@@ -92,7 +103,7 @@ const bocka = (s, ids) => { s.nod('hemBestallForm').querySelectorAll = () => ids
   assert(!h.includes('Fel rad') && /Okänt: zeus_tidslogg/.test(h), 'en tidsloggrad som bryter kontraktet visas aldrig');
   assert(!h.includes('id="hemBestallForm"') && h.includes('Okänt: expertgranskningarna kunde inte läsas'), 'utan verifierad katalog finns inget beställformulär');
   assert(!h.includes('Inget arbete pågår') && !h.includes('Nödstopp är av') && !h.includes('Ingen schemalagd körning') && (h.match(/Okänt:/g) || []).length >= 6, 'läsfel visas som okänt');
-  assert(h.includes('Veckans tid: okänt') && h.includes('Beställningarna är okända, inte tomma'), 'vecka och förlopp okända');
+  assert(h.includes('Registrerad tid denna vecka: okänd') && h.includes('Beställningarna är okända, inte tomma'), 'vecka och förlopp okända');
   // Hem visar delarna även när beslutskön inte kan läsas.
   s = setup(OK, { fel: { zeus_beslutsko: true } });
   await s.ctx.vyHem();

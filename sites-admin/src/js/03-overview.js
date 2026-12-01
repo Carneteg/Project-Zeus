@@ -100,7 +100,7 @@ function renderOverview(){
   const week=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const current=new Date(week+'T12:00:00Z');current.setUTCDate(current.getUTCDate()-((current.getUTCDay()+6)%7));
   const monday=current.toISOString().slice(0,10),weekRow=!time?.error&&time?.rows.find(r=>r.vecka===monday);
-  $('overviewTime').textContent=time?.error?'Tidsdata saknas':weekRow?weekRow.minuter+' / 300 min denna vecka':'Ingen tid loggad denna vecka';
+  $('overviewTime').textContent=!time||time.error?'Tidsdata saknas':weekRow?weekRow.minuter+' min denna vecka':'Ingen tid loggad denna vecka';
   updateCommandOverview();
   renderDeliveryProgress();
   const days=thinData.zeus_drift_dygn,checks={sjalvtester_ok:'Självtester',exekverare_ok:'Köragent',vaxel_ok:'Modellanrop',budget_ok:'Budget',felko_ok:'Fastnade uppdrag'};

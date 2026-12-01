@@ -106,11 +106,23 @@ assert.ok(lad.includes("före momsjustering"), "net is labelled honestly until S
 assert.ok(lad.includes("Kvar till steg 2") && lad.includes("2 602 kr"), "distance to next step");
 assert.ok(lad.includes("mandatnivå 2"), "what the next step unlocks");
 assert.ok(lad.includes("Äldre prognos: steg 2") && lad.includes("Beslutsverktyg"), "board forecast shown");
-assert.ok(lad.includes("Historiken styr inget i Zeus"), "ladder unlocks proposals only");
+assert.ok(lad.includes("Board OS-stegen gäller styrelsens förslag"), "ladder unlocks proposals only");
 
 // a shortfall must be visible before it costs a step
-api.setPF({ ...PF, ladder: { ...PF.ladder, step: 2, below_since: "2026-08-01" } });
-assert.ok(nb(api.renderLadder()).includes("Historiskt mått under steget"), "downgrade warning");
+api.setPF({ ...PF, ladder: { ...PF.ladder, step: 2, next_step: 3, net_this_month: null, below_since: "2026-08-01" },
+  ladderForecast: { ...PF.ladderForecast, target_step: 3 } });
+const missingNet = nb(api.renderLadder());
+assert.ok(missingNet.includes("Historiskt mått under steget"), "downgrade warning");
+assert.ok(missingNet.includes("Äldre prognos: steg 3") && missingNet.includes("okänt"), "board forecast is independent of observed net");
+
+api.setPF({ ...PF, ladder: { step: 4, next_step: 5, next_threshold: "75000", distance_sek: 73766, net_this_month: 1234, unlocks: "Planens målnivå" },
+  ladderForecast: { target_step: "5", carrying: "Gammalt mål" } });
+const formerTarget = nb(api.renderLadder());
+assert.ok(formerTarget.includes("1 234 kr") && formerTarget.includes("rätt att föreslå kvartalsmål"), "observed net and Board OS proposal information");
+assert.ok(!/75 000|73 766|Planens målnivå|Gammalt mål/.test(formerTarget), "obsolete target and forecast are suppressed even when returned by the RPC");
+api.setPF({ ...PF, ladder: { step: 5, next_step: 6, net_this_month: 1234, unlocks: "Målnivån är nådd" } });
+const quarter = nb(api.renderLadder());
+assert.ok(quarter.includes("Styrelsen får föreslå kvartalsmål. Ägaren godkänner.") && !quarter.includes("Målnivån är nådd"), "reached proposal right is kept as Board OS information");
 api.setPF(PF);
 
 // contribution = verified minus what is not ours minus this month's cost
