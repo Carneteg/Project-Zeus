@@ -238,6 +238,9 @@ def register_worker(client, name):
     # shows why, instead of the task failing after the owner approved.
     if projekt_repo_finns():
         capabilities.append("projekt")
+    from cloud import projektslut_granskning
+    if projektslut_granskning.available():
+        capabilities.append(projektslut_granskning.SOURCE)
     if os.environ.get("ZEUS_AUTO_UPDATE", "1") == "1":
         capabilities.append("auto_update")
     try:
@@ -3798,6 +3801,25 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 "status": "failed", "completed_at": now_iso(),
                 "error": "Återprovet stoppades; uppdragets behörighet eller säkra avslut kunde inte bekräftas.",
             }, owner=worker_id)
+        return
+
+    # 394: route only DB-bound, read-only release evidence. No generic agent tools.
+    if task.get("source") == "projektslut_granskning":
+        from cloud import projektslut_granskning
+        try:
+            result = projektslut_granskning.run_bound_task(
+                lambda name, data: client.rpc(name, data).execute().data, task, worker_id,
+            )
+            print("  Projektets releasegranskning:", result.get("code"))
+        except Exception:
+            try:
+                client.rpc(projektslut_granskning.WAIT, {
+                    "p_task": task_id, "p_worker": worker_id, "p_claimed_at": task["claimed_at"],
+                    "p_reason": "osakert_svar",
+                }).execute()
+            except Exception:
+                # The ordinary startup recovery can take the same unfinished task.
+                print("  Projektets releasegranskning väntar på återupptagning.")
         return
 
     if FORDELNING_UTFALL_MARKER in goal and not incident_goal:

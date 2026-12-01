@@ -128,6 +128,13 @@ def once(project, checkout, team_id, rpc, *, probe=execute):
     if not isinstance(case, dict) or case.get("code") not in {"idle", "busy", "claimed"}:
         raise ValueError("invalid claim response")
     if case["code"] != "claimed":
+        if case["code"] == "busy":
+            # 394 may have been installed after a positive 393 round. Catch up only
+            # from that still-current persisted report, never from a caller verdict.
+            try:
+                rpc("zeus_projektslut_granskning_koa_394", scope)
+            except Exception:
+                pass  # Older databases and a locked binding retain the previous outcome.
         return {"code": case["code"]}
     if (case.get("project_id") != project or not _uuid(case.get("arende_id")) or not _uuid(case.get("lease"))
             or not isinstance(case.get("underlag"), dict) or not isinstance(case.get("signatur"), str)):

@@ -1,6 +1,13 @@
 -- 393: Elpriskollens kortlivade syntetiska mottagarkvitto för produktkrav K4.
 -- En aktiv 392-lease och exakt registrerad release behövs vid alla tre stegen.
 -- Raden bär endast tekniska uppgifter och ingår aldrig i 091:s besöksmätning.
+-- Registreringen gäller endast den produkt vars ordinarie klient har den här
+-- mottagaren. Rätt att anropa tjänstens RPC ger ingen rätt att lägga till mål.
+create table public.zeus_besok_prov_mal_393 (slug text primary key);
+alter table public.zeus_besok_prov_mal_393 enable row level security;
+revoke all on public.zeus_besok_prov_mal_393 from public, anon, authenticated, service_role;
+insert into public.zeus_besok_prov_mal_393 (slug) values ('elpriskollen');
+
 create table public.zeus_besok_prov_393 (
   arende_id uuid primary key references public.zeus_arende(id),
   lease uuid not null,
@@ -27,6 +34,7 @@ declare
   w public.zeus_projektslut_prov_392;
   v jsonb;
   pid uuid;
+  v_slug text;
 begin
   if p_arende is null or p_lease is null then return null; end if;
   select project_id into pid from public.zeus_projektslut_prov_392 where arende_id = p_arende;
@@ -35,7 +43,11 @@ begin
   select * into w from public.zeus_projektslut_prov_392 where arende_id = p_arende for share nowait;
   if w.lease is distinct from p_lease or w.lease_till <= clock_timestamp()
      or w.bindning is distinct from v->>'digest' then return null; end if;
-  return v || jsonb_build_object('lease_till', w.lease_till, 'leased_at', w.startad_at);
+  select b.slug into v_slug from public.zeus_projektbyggen b
+    join public.zeus_besok_prov_mal_393 m on m.slug = b.slug
+    where b.project_id = pid for share of m nowait;
+  if v_slug is null then return null; end if;
+  return v || jsonb_build_object('lease_till', w.lease_till, 'leased_at', w.startad_at, 'mottagar_slug', v_slug);
 exception when lock_not_available then
   return null;
 end $$;
@@ -85,9 +97,8 @@ begin
     return jsonb_build_object('code','inconclusive');
   end if;
   v_pid := (v->>'project_id')::uuid;
-  select slug into v_slug from public.zeus_projektbyggen where project_id = v_pid;
-  if v_slug is distinct from 'elpriskollen'
-     or p_release->>'deployment_url' = 'https://zeus-' || v_slug || '.vercel.app'
+  v_slug := v->>'mottagar_slug';
+  if p_release->>'deployment_url' = 'https://zeus-' || v_slug || '.vercel.app'
      or p_release->>'deployment_url' = 'https://' || v_slug || '.' ||
            nullif(public.zeus_installning('projekt.doman') #>> '{}','') then
     return jsonb_build_object('code','inconclusive');
@@ -129,7 +140,8 @@ begin
     return false;
   end if;
   v := public.zeus_besok_prov_bindning_393(p.arende_id, p.lease);
-  if v is null or v->>'digest' is distinct from p.bindning or v->>'project_id' is distinct from p.project_id::text then
+  if v is null or v->>'digest' is distinct from p.bindning or v->>'project_id' is distinct from p.project_id::text
+     or v->>'mottagar_slug' is distinct from p.slug then
     return false;
   end if;
   update public.zeus_besok_prov_393 as r
@@ -154,7 +166,7 @@ begin
   if v is null then return jsonb_build_object('code','inconclusive'); end if;
   select * into p from public.zeus_besok_prov_393
     where id = p_kvitto and arende_id = p_arende and lease = p_lease and bindning = v->>'digest'
-      and project_id::text = v->>'project_id' and forfaller_at > clock_timestamp();
+      and project_id::text = v->>'project_id' and slug = v->>'mottagar_slug' and forfaller_at > clock_timestamp();
   v_efter := (p_release->>'after_at')::timestamptz;
   if p.id is null or p_release - 'after_at' is distinct from p.release or p.mottagna <> 1
      or p.mottagen_at < (p.release->>'before_at')::timestamptz
@@ -183,8 +195,11 @@ declare
   v jsonb := public.zeus_projektslut_bindning_392(p_projekt);
   v_arende uuid;
 begin
-  if v is null or not exists (select 1 from public.zeus_projektbyggen
-                              where project_id = p_projekt and slug = 'elpriskollen') then
+  if v is null or not exists (
+    select 1 from public.zeus_projektbyggen b
+    join public.zeus_besok_prov_mal_393 m on m.slug = b.slug
+    where b.project_id = p_projekt
+  ) then
     return jsonb_build_object('code','idle');
   end if;
   v_arende := (v->>'arende_id')::uuid;
@@ -258,6 +273,10 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
   select 'Provtabellen och hjälparna är privata',
     not has_table_privilege('service_role','public.zeus_besok_prov_393','select,insert,update,delete')
     and not has_table_privilege('authenticated','public.zeus_besok_prov_393','select')
+    and not exists (
+      select 1 from unnest(array['anon','authenticated','service_role']) as r(roll)
+      where has_table_privilege(r.roll::name,'public.zeus_besok_prov_mal_393','select,insert,update,delete,truncate')
+    )
     and not has_function_privilege('service_role','public.zeus_besok_prov_bindning_393(uuid,uuid)','execute'),
     null::text
   union all
