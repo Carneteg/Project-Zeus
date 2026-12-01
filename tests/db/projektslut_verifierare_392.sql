@@ -73,7 +73,8 @@ begin
   values (p, 'elpriskollen', 'prj_CXVTv4RCVyMjOCkLPvnYz3BI41M7', 'https://zeus-elpriskollen.vercel.app', now() - interval '1 day');
   perform set_config('zeus.projekt_fn', '', true);
   update zeus_projekt_infra set repo = 'zeus-projekt/elpriskollen', repo_id = '1474406672',
-    repo_sha = repeat('99', 20), vercel_project = 'prj_CXVTv4RCVyMjOCkLPvnYz3BI41M7', status = 'klar' where project_id = p;
+    repo_sha = repeat('99', 20), team_id = 'team_Product',
+    vercel_project = 'prj_CXVTv4RCVyMjOCkLPvnYz3BI41M7', status = 'klar' where project_id = p;
   planeringsuppdrag := pg_temp.pl390_planeringsuppdrag(p);
   perform set_config('zeus.byggorder_fn', '1', true);
   insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering,
