@@ -11,6 +11,6 @@
   "beroenden": "#1214/390, #1222/392, #1229/393, #1233/394 samt 376:s faktiska order- och publiceringskvitton.",
   "kraver_tobias": "Eventuell C-listad merge och separat driftbeslut. Oförändrade affärsbeslut och mandat.",
   "lage": "Köad. 143:s givna workerflöde använder verklig granskning och egen push i ett pågående projektbyggsuppdrag. Motsvarande fristående mottagare för redan publicerad molnrelease behöver bevis eller byggas.",
-  "gren": null,
-  "pr": null
+  "gren": "codex/projektslut-143-publiceringsbevis",
+  "pr": 1234
 }
