@@ -24,28 +24,28 @@ select jsonb_build_object('orders',(select count(*) from zeus_byggorder where pr
     assert before["cases"] == 0
     assert rpc("zeus_projektledare_start_390")["lage"] == "redo"
     initial = rpc("zeus_projektledare_steg_390")
-    assert initial["lage"] == "vantar_slutbevis" and initial["orsak"] == "byggdelarnas_leveranskvitton_saknas", initial
-    assert counts() == before
+    assert initial["lage"] == "vantar_agare" and initial["orsak"] == "affarsbeslut_i_ordinarie_beslutsko", initial
+    decision_id = initial["agarbeslut_id"]
+    question = db.json("""
+select jsonb_build_object('id',id,'rubrik',rubrik,'typ',typ,'fragat_av',fragat_av,
+ 'forklaring',forklaring,'beslutsklass',beslutsklass,'status',status,'vid_ja',vid_ja,'vid_nej',vid_nej)
+from zeus_agarbeslut where id=:'q'::uuid and project_id=:'p'::uuid;
+""",q=decision_id,p=project)
+    assert question["beslutsklass"] == "affar" and question["status"] == "vantar" and question["rubrik"], question
     # Flytta endast den avslutade planens provklocka över 390:s uttryckliga sexminutersgräns.
     db.execute("""begin;
 select set_config('zeus.byggorder_fn','1',true);
 update zeus_byggplaner set klar_at=now()-interval '6 minutes 1 second'
 where id=:'id'::uuid and status='klar' and klar_at is not null;
 commit;""",id=plan["plan"])
-    first = rpc("zeus_projektledare_steg_390")
-    expected = before | {"cases":1}
-    assert first["lage"] == "vantar_slutbevis" and first["orsak"] == "orderkvittoarende_aktivt", first
-    assert counts() == expected
     again = rpc("zeus_projektledare_steg_390")
-    assert again["arende_id"] == first["arende_id"] and counts() == expected, again
-    case = db.json("select to_jsonb(a) from zeus_arende a where id=:'id'::uuid;", id=first["arende_id"])
-    row = case["underlag"]["saknade_orderkvitton"]
-    assert case["kalla"] == "projektslut_orderkvitto" and case["klass"] == "arbete" and case["ansvarig"] == "codex"
-    assert case["underlag"]["plan_id"] == plan["plan"] and case["underlag"]["plan_sha"] == plan["sha"]
-    assert len(row) == 1 and row[0]["order_id"] == order["id"] and row[0]["hinder"] == "ofullstandigt_kvitto"
-    assert case["status"] in ("oppen","pagar") and case["nasta_atgard"]
+    assert again["lage"] == "vantar_agare" and again["orsak"] == initial["orsak"]
+    assert again["agarbeslut_id"] == decision_id and counts() == before and not again["arende_id"]
+    missing = db.json("select zeus_projektslut_kvitton_390(:'p'::uuid,:'plan'::uuid);",p=project,plan=plan["plan"])
+    row, = missing["saknas"]
+    assert row["order_id"] == order["id"] and row["hinder"] == "ofullstandigt_kvitto" and not row["moln_aktivt"]
     assert db.json("select count(*) from zeus_arende where project_id=:'p'::uuid and kalla='projektslut_verifiering';",p=project)==0
-    print("G0 återhämtning 390: " + json.dumps({"läge":again["lage"],"ärende":case["id"],"källa":case["kalla"],
-          "ansvarig":case["ansvarig"],"nästa":case["nasta_atgard"],"saknas":row[0]["saknas"],
-          "nya_produktsidesordrar":counts()["orders"]-before["orders"],"nya_ägarfrågor":counts()["questions"]-before["questions"]},
-          ensure_ascii=False),flush=True)
+    print("G0 återhämtning 390: " + json.dumps({"läge":again["lage"],"orsak":again["orsak"],
+          "beslut":question,"mottagare":"ägaren i ordinarie beslutskö","saknas":row["saknas"],
+          "nya_kvittoarenden":counts()["cases"]-before["cases"],"nya_produktsidesordrar":counts()["orders"]-before["orders"],
+          "nya_ägarfrågor":counts()["questions"]-before["questions"]}, ensure_ascii=False),flush=True)
