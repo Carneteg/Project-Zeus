@@ -49,13 +49,22 @@ rader() {
     || md5(coalesce((select string_agg(x::text, '|' order by x.id) from zeus_agarbeslut x), ''))"
 }
 
+prov387() {
+  $Q -d "$DB" -f "$DIR/funktionskvitto_387.sql" >"$TMP/prov387" 2>&1 || {
+    cat "$TMP/prov387" >&2
+    fel "387 föll $1"
+  }
+  grep -q '387: 10/10 inklusive 376:s äldre prisprov' "$TMP/prov387" || fel "387 lämnade inget 10/10-kvitto $1"
+  printf '%s\n' "387×388: 387 10/10 $1"
+}
+
 # ---------------------------------------------------------------- driftlik bas i driftens ordning
 $Q -d postgres -c "create database \"$DB\""
 $Q -d "$DB" -f "$DIR/supabase_stubs.sql" >/dev/null
 (cd "$REPO" && python3 -c "
 import sys; sys.path.insert(0, 'scripts'); import isolerat_prov as ip
 for f in ip.bas_ordning('.', 388): print(f or '-')") >"$TMP/ordning"
-for n in 110 230 300 357 376 382 384 385; do
+for n in 110 230 300 357 376 382 384 385 387; do
   grep -q "^supabase/migrations/${n}_" "$TMP/ordning" || fel "basen saknar $n"
 done
 # 382 och 384 kördes i drift efter 363 och 364 (som bas_ordning lägger sist, efter selftest.sh), och 385 före 388: de
@@ -75,6 +84,7 @@ done
 echo "388: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, 385 före 388)"
 schema "$DB" >"$TMP/fore.sql"
 GRONA_FORE=$(grona "$DB")
+prov387 "före 388"
 
 # ---------------------------------------------------------------- 1. före 388 fångar provet felen
 kopia "$DB" "${DB}_fore"
@@ -108,6 +118,7 @@ grep -o '388 OK: .*' "$TMP/prov" | sed 's/^/  /'
 test "$(grep -c '388 OK: ' "$TMP/prov")" -ge 30 || fel 'beteendeprovet körde inte alla fall'
 
 # ---------------------------------------------------------------- 5. andra sviter
+prov387 "med 388 installerad"
 GRONA_EFTER=$(grona "$DB")
 for s in $GRONA_FORE; do
   case " $GRONA_EFTER " in *" $s "*) ;; *) fel "$s var grön före 388 men inte efter ($(svit "$DB" "$s"))" ;; esac
@@ -126,6 +137,7 @@ grep -q 'okänd källa för zeus_ide_underlag_skicka' "$TMP/a385" || fel "fel or
 inst "$DB" "$A388" 'återställningen gick inte att köra'
 schema "$DB" >"$TMP/ater.sql"
 diff "$TMP/fore.sql" "$TMP/ater.sql" >"$TMP/diff" || { head -40 "$TMP/diff" >&2; fel 'återställningen gav inte före-lägets schema'; }
+prov387 "efter 388-rollback till 387"
 if $Q -1 -d "$DB" -f "$A388" >"$TMP/ater2" 2>&1; then fel 'en andra återställning gick igenom'; fi
 grep -q '388 rollback: okänd källa' "$TMP/ater2" || fel "fel orsak vid andra återställningen: $(cat "$TMP/ater2")"
 inst "$DB" "$M388" '388 gick inte att installera efter återställningen'

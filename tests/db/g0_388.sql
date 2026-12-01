@@ -4,6 +4,7 @@
 \set ON_ERROR_STOP on
 begin;
 select set_config('request.jwt.claims', '', true);
+select set_config('zeus.moln_dispatch_av', '1', true) as dispatch_av \gset
 update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
 update zeus_installningar set varde = '20' where nyckel = 'ide.underlag_per_dygn';
 update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start');
@@ -168,6 +169,8 @@ declare
   o uuid[] := '{}'; o_gammal uuid; o_ny uuid;
   besok bigint;
   r jsonb;
+  provstart timestamptz;
+  provnyckel text;
   b zeus_projektbyggen;
   fragor int;
 begin
@@ -197,7 +200,9 @@ begin
   update zeus_byggorder set status = 'godkand' where id = o_gammal;
   for i in 1 .. 2 loop
     insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, head_sha, pr_nummer)
-    values (plan, pid, i, 'Del ' || i, 'Fixtur för 388.', array['x'], array['index.html'], 10, 'granskas', repeat('a' || i, 20), 10 + i)
+    values (plan, pid, i, 'Del ' || i, 'Fixtur för korsprov 387×388.',
+      case when i = 2 then array['WEBBPROV: matt | tal | cm'] else array['x'] end,
+      array['index.html'], 10, 'granskas', repeat('a' || i, 20), 10 + i)
     returning id into o_ny;
     o := o || o_ny;
     update zeus_byggorder set status = 'godkand' where id = o_ny;
@@ -234,14 +239,28 @@ begin
   perform set_config('zeus.leveranskvitto_fn', '', true);
   perform pg_temp.ok388((select status = 'vantar' and senaste_commit is null and klar_at is null from zeus_projektbyggen where project_id = pid),
     'en av två delar klar: projektbygget väntar');
-  -- 3. Sista delen klar: projektbygget är klart med commit och klardatum ur det sista kvittot.
-  perform set_config('zeus.leveranskvitto_fn', '1', true);
-  update zeus_projekt_leveranskvitton
-     set last_commit = repeat('e', 40), pr_nummer = 12, head_sha = repeat('a2', 20), granskad_sha = repeat('a2', 20),
-         vercel_status = 'klar', webblasarprov = '{"gick": true, "priser": 2}', projekt_url = 'https://zeus-' || v_slug || '.vercel.app',
-         besok_id = besok, korning = 'gick', saknas = '{}', status = 'klar', klar_at = now()
-   where order_id = o[2];
-  perform set_config('zeus.leveranskvitto_fn', '', true);
+  -- Sista delen går via 387:s riktiga publicerings-, webbläsarprovs- och kvittofunktioner.
+  perform set_config('request.jwt.claims', tjanst, true);
+  r := zeus_projekt_publicerad_moln(o[2], repeat('1', 40), repeat('2', 40), 'klar',
+    'https://zeus-' || v_slug || '.vercel.app');
+  provstart := (r ->> 'prov_start_at')::timestamptz;
+  provnyckel := r ->> 'nyckel';
+  r := zeus_projekt_webblasarprov_funktion_moln(o[2], 'https://zeus-' || v_slug || '.vercel.app',
+    repeat('2', 40), provstart, true, '{"matt":"42 cm"}'::jsonb);
+  perform pg_temp.ok388(r ->> 'status' = 'ofullstandig' and r -> 'saknas' = '["besoksrad"]'::jsonb,
+    '387:s godkända mått väntar på riktig besöksrad utan att stänga bygget');
+  perform pg_temp.ok388((select status from zeus_projektbyggen where project_id = pid) = 'vantar',
+    '388 stänger inte bygget innan funktionskvittot har en besöksrad');
+  perform set_config('zeus.besok_fn', '1', true);
+  insert into zeus_projekt_besok (project_id, typ, sokvag, utm, besokare, created_at)
+  values (pid, 'sidvisning', '/', jsonb_build_object('source', 'zeus-leveranskvitto', 'content', provnyckel),
+    repeat('a', 64), clock_timestamp());
+  perform set_config('zeus.besok_fn', '', true);
+  r := zeus_projekt_leveranskvitto_prova(o[2]);
+  perform set_config('request.jwt.claims', '', true);
+  perform pg_temp.ok388(r ->> 'status' = 'klar' and r #> '{varden,webblasarprov,funktion,utslag}' = '{"matt":true}'::jsonb
+      and not (r #> '{varden,webblasarprov}' ? 'priser'),
+    '387 kvitterar 42 cm utan pris och 388 behandlar den sista delen');
   select * into b from zeus_projektbyggen where project_id = pid;
   perform pg_temp.ok388(b.status = 'klar' and b.senaste_commit = repeat('2', 40)
       and b.klar_at = (select klar_at from zeus_projekt_leveranskvitton where order_id = o[2])
