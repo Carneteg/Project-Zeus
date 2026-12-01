@@ -85,7 +85,7 @@ krav "$fornyad" renewed
 q -v "arende=$ARANDE" <<'SQL'
 update public.zeus_projektslut_prov_392 set lease_till=clock_timestamp()-interval '1 second' where arende_id=:'arende'::uuid;
 SQL
-(
+kor_omtag() (
   cd "$REPO"
   python3 - "$DB" "$P" "$ARANDE" "$FORSTA" <<'PY'
 from datetime import datetime, timedelta
@@ -172,6 +172,7 @@ assert [reply['code'] for _, _, reply in calls] == [
 ], calls
 PY
 )
+kor_omtag
 sparat=$(q -v "arende=$ARANDE" <<'SQL'
 select w.forsok=2 and w.lease is null and w.nasta_at='infinity'::timestamptz and w.resultat#>>'{fynd,3,status}'='unknown'
   and exists (select from zeus_arende h where h.id=w.omtag_id and h.kalla='projektslut_omtag' and h.status='oppen')
@@ -244,4 +245,15 @@ SQL
 krav "$aterstallning" t
 q -1 -f "$REPO/supabase/migrations/392_projektslut_verifierare.sql"
 krav "$(q -c 'select count(*) from public.zeus_projektslut_prov_392')" 0
+kor_omtag
+samma_omtag=$(q -v "arende=$ARANDE" -v "omtag=$OMTAG" <<'SQL'
+select w.forsok=1 and w.omtag_id=:'omtag'::uuid
+  and (select count(*)=1 from zeus_arende
+       where kalla='projektslut_omtag' and underlag->>'ursprungligt_arende'=w.arende_id::text)
+  and (select count(*)=2 from agent_events
+       where event_type='projektslut_provat_392' and data->>'arende_id'=w.arende_id::text)
+from zeus_projektslut_prov_392 w where w.arende_id=:'arende'::uuid;
+SQL
+)
+krav "$samma_omtag" t
 printf '%s\n' '392: fryst 118-ärende passerade riktig 390-kö och provadapter. Samtidiga lease, omtag, replay, paus, ändrad plan, nya krav och återställning kontrollerade.'
