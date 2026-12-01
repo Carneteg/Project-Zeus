@@ -11,6 +11,8 @@ declare
   bygge public.zeus_projektbyggen;
   besoksgraf public.zeus_projekt_besok_7d;
   aktiv_uppdrag integer;
+  granskat_uppdrag public.agent_tasks;
+  legacy_efter_kvitterad_worker boolean;
   provbesok integer;
   agarko integer;
   vecka text;
@@ -50,6 +52,16 @@ begin
    where project_id = b and status = 'vantar';
   select count(*) into aktiv_uppdrag from public.agent_tasks
    where projekt_id = b and status in ('pending','claimed','running','waiting_approval');
+  if p_fas = 'efter_slutbevis_och_omstart' then
+    select t.* into strict granskat_uppdrag
+      from public.zeus_projekt_kravbindning k join public.agent_tasks t on t.id = k.task_id
+     where k.id = bygge.levererad_kravbindning and t.projekt_id = b;
+    if aktiv_uppdrag <> 1 or granskat_uppdrag.status <> 'running'
+       or granskat_uppdrag.source <> 'projekt' or granskat_uppdrag.projekt_typ <> 'bygg'
+       or granskat_uppdrag.claimed_by is null then
+      raise exception 'acceptansprov 4: aktivt uppdrag var inte aktuell releases verifieringsuppdrag';
+    end if;
+  end if;
   if agarko <> 0 or not public.zeus_projekt_mandat_tillater(b, 'publicera')
      or public.zeus_projekt_mandat_tillater(b, 'organiskt')
      or public.zeus_projekt_mandat_tillater(b, 'salja')
@@ -95,6 +107,27 @@ begin
       raise exception 'acceptansprov 4: legacy kön medgav marknad innan byggstatus klar';
     end if;
 
+    if granskat_uppdrag.id is not null then
+      if legacy_uppdrag then
+        raise exception 'acceptansprov 4: legacy kön passerade ett ännu pågående uppdrag';
+      end if;
+      -- Samma separat kvitterade owner-guardade status som workern sparar efter 143.
+      perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+      update public.agent_tasks set status = 'completed', completed_at = now(),
+        result = 'Isolerad fixture: 143 bekräftade samma leverans och claim.'
+        where id = granskat_uppdrag.id and claimed_by = granskat_uppdrag.claimed_by and status = 'running';
+      if not found then
+        raise exception 'acceptansprov 4: provworkerns kvittens tappade sin claim';
+      end if;
+      legacy_id := public.zeus_projekt_uppdrag(b, 'marknad');
+      legacy_efter_kvitterad_worker := exists (select 1 from public.agent_tasks
+        where id = legacy_id and projekt_id = b and source = 'projekt'
+          and projekt_typ = 'marknad' and status = 'pending' and budget_sek > 0);
+      if not legacy_efter_kvitterad_worker or public.zeus_projekt_uppdrag(b, 'marknad') is not null then
+        raise exception 'acceptansprov 4: legacy kön kunde inte skapa exakt ett uppdrag efter verifieringsworkerns kvittens';
+      end if;
+    end if;
+
     vecka := public.zeus_projektrapport_veckan();
     select exists (
       select 1 from public.agent_reports r, public.board_projects p
@@ -111,6 +144,8 @@ begin
   if public.zeus_projekt_mandat_tillater(b, 'organiskt')
      or exists (select 1 from public.agent_tasks where projekt_id = b and projekt_typ = 'marknad')
      or exists (select 1 from public.agent_reports where path = vecka)
+     or (granskat_uppdrag.id is not null and
+         (select status from public.agent_tasks where id = granskat_uppdrag.id) is distinct from granskat_uppdrag.status)
      or (select count(*) from public.zeus_agarbeslut where project_id = b and status = 'vantar') <> agarko then
     raise exception 'acceptansprov 4: observationen lämnade en ny aktivitet eller ägarfråga';
   end if;
@@ -118,6 +153,8 @@ begin
     'fas', p_fas, 'pilot', pilot.lage, 'byggstatus', bygge.status, 'verifierad_kravbindning', bygge.levererad_kravbindning,
     'publicera', true, 'organiskt_i_ordinarie_fixtur', false, 'aktiva_ordinarie_uppdrag', aktiv_uppdrag,
     'legacy_kan_koa_med_giltigt_organiskt_fixturmandat', legacy_uppdrag, 'legacy_cron_redo', exekverare_finns,
+    'aktivt_verifieringsuppdrag', granskat_uppdrag.id, 'aktivt_verifieringsuppdrag_status', granskat_uppdrag.status,
+    'legacy_med_giltigt_fixturmandat_efter_worker_kvittens', legacy_efter_kvitterad_worker,
     'veckorapport_hittar_projekt', rapport_observerad, '091_sidvisningar', besoksgraf.sidvisningar,
     'tekniska_provbesok', provbesok, 'verifierat_kundutfall', null, 'vantar_pa_agaren', agarko);
 end
