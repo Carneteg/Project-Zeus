@@ -44,7 +44,7 @@ function setup(data, rpcFel = {}, lasFel = []) {
   const sb = {
     auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
     from: (v) => { from.push(v); return svar(data[v] || [], lasFel.includes(v) ? { message: 'nekad källa' } : null); },
-    rpc: async (n, a) => { rpc.push([n, a]); if (rpcFel[n]) return { data: null, error: { message: rpcFel[n] } }; return n === 'board_ladder_status' ? { data: [{ step: 0, next_threshold: null, net_this_month: 0 }], error: null } : { data: n === 'is_admin' ? false : { id: a?.p_id, status: a?.p_svar }, error: null }; },
+    rpc: async (n, a) => { rpc.push([n, a]); if (rpcFel[n]) return { data: null, error: { message: rpcFel[n] } }; return n === 'board_ladder_status' ? { data: [{ step: 3, next_step: 4, next_threshold: 50000, net_this_month: 0 }], error: null } : { data: n === 'is_admin' ? false : { id: a?.p_id, status: a?.p_svar }, error: null }; },
   };
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, clearTimeout() {}, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
@@ -90,7 +90,7 @@ function setup(data, rpcFel = {}, lasFel = []) {
   assert(h.includes('class="antal-stort">3<') && h.includes('1 från projekten · 2 från Zeus'), 'hem räknar beslut per nivå');
   assert(h.includes('Zeus eget arbete') && h.includes('15,63 kr') && h.includes('av taket 2 500 kr'), 'Zeus visas för sig');
   assert(h.includes('#projekt/' + U(9)) && h.includes('Polymorphic AI Engine'), 'projektkortet länkar till cellen');
-  assert(h.includes('50 000 kr'), 'trappan har 50 000-steget');
+  assert(h.includes('Nästa Board OS-steg: 50 000 kr i månaden'), 'aktuell Board OS-milstolpe visas från datakällan');
 
   assert(h.includes('href="#zeus/roadmap"') && h.includes('Stabil drift'), 'en röd kontroll syns på Hem');
 

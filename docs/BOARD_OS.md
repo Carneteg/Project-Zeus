@@ -115,8 +115,7 @@ Antagna intäkter räknas aldrig.
 | 4 | 50 000 kr/mån | Styrelsen får FÖRESLÅ omprövning av budgettaket |
 | 5 | 75 000 kr/mån (tröskel för styrelsens förslag) | Styrelsen föreslår kvartalsmål, ägaren godkänner |
 
-Stegen följer planens grindar (Tobias beslut 2026-10-12; steg 4 var
-tidigare 100 000 kr). Beloppen ligger i `trappa.steg2_sek` till
+Beloppen kommer från Tobias beslut 2026-10-12 och ligger i `trappa.steg2_sek` till
 `trappa.steg5_sek` och måste öka strikt.
 
 - Ett steg räknas som nått när målet hållit en **hel kalendermånad**.
