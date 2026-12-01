@@ -105,10 +105,12 @@ class ReaderTests(unittest.TestCase):
         with self.assertRaisesRegex(r.ReuseError, "incomplete_tree"):
             f.reader()
 
-    def test_symlink_and_executable_file_rejected_without_content_read(self):
-        for mode in ["120000", "160000", "100755"]:
+    def test_symlink_submodule_and_executable_file_rejected_without_content_read(self):
+        for kind, mode in [("blob", "120000"), ("commit", "160000"), ("blob", "100755")]:
             f = Fixture()
-            f.responses[f.base + "/git/trees/" + TREE_SHA + "?recursive=1"][1]["tree"][1]["mode"] = mode
+            f.responses[f.base + "/git/trees/" + TREE_SHA + "?recursive=1"][1]["tree"][1].update(
+                type=kind, mode=mode,
+            )
             reader = f.reader()
             with self.assertRaisesRegex(r.ReuseError, "not_regular_file"):
                 reader.read("src/pure.py")
@@ -147,6 +149,11 @@ class SourceReplayTests(unittest.TestCase):
         })
         tree = fixture.responses[fixture.base + "/git/trees/" + TREE_SHA + "?recursive=1"][1]["tree"]
         next(item for item in tree if item["path"] == "dev/dispatch")["mode"] = "120000"
+        tree.extend([
+            {"path": "dev", "sha": "a" * 40, "type": "tree", "mode": "040000"},
+            {"path": "vendor", "sha": "b" * 40, "type": "commit", "mode": "160000"},
+            {"path": "run.sh", "sha": "c" * 40, "type": "blob", "mode": "100755"},
+        ])
 
         inventory = fixture.reader().inventory()
 
@@ -159,7 +166,32 @@ class SourceReplayTests(unittest.TestCase):
         self.assertEqual(inventory["paths"]["license_candidates"], ["LICENSE", "NOTICE.md"])
         self.assertNotIn(".env", inventory["paths"]["files"])
         self.assertNotIn("dev/dispatch", inventory["paths"]["files"])
+        self.assertNotIn("vendor", inventory["paths"]["files"])
+        self.assertIn("run.sh", inventory["paths"]["files"])
         self.assertFalse(any("/contents/" in path for path in fixture.calls))
+
+    def test_inconsistent_git_mode_and_type_fail_fresh_pin_and_replay(self):
+        for replay in (False, True):
+            with self.subTest(replay=replay):
+                fixture = Fixture()
+                link = r.github_link("https://github.com/example/sample")
+                reader = r.PinnedReader(link, fixture.get)
+                expected = None
+                if replay:
+                    expected = reader.pin().source_lock
+                    self.assertEqual(reader.read("src/pure.py"), CODE)
+                fixture.calls.clear()
+                address = fixture.base + "/git/trees/" + TREE_SHA + "?recursive=1"
+                fixture.responses[address][1]["tree"][1]["mode"] = "160000"
+
+                with self.assertRaisesRegex(r.ReuseError, "^invalid_tree$"):
+                    reader.pin(expected=expected)
+                self.assertIsNone(reader.source_lock)
+                with self.assertRaisesRegex(r.ReuseError, "^not_pinned$"):
+                    reader.inventory()
+                with self.assertRaisesRegex(r.ReuseError, "^not_pinned$"):
+                    reader.read("src/pure.py")
+                self.assertFalse(any("/contents/" in path for path in fixture.calls))
 
     def test_expected_repo_id_rejects_replaced_repository_before_commits(self):
         fixture = Fixture()

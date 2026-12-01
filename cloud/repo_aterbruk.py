@@ -209,8 +209,10 @@ class PinnedReader:
         entries = {}
         for item in tree["tree"]:
             if (not isinstance(item, dict) or not path_ok(item.get("path")) or item["path"] in entries
-                    or item.get("type") not in ("blob", "tree", "commit")
-                    or item.get("mode") not in ("100644", "100755", "120000", "040000", "160000")
+                    or (item.get("type"), item.get("mode")) not in (
+                        ("blob", "100644"), ("blob", "100755"), ("blob", "120000"),
+                        ("tree", "040000"), ("commit", "160000"),
+                    )
                     or not isinstance(item.get("sha"), str) or not SHA.fullmatch(item["sha"])):
                 raise ReuseError("invalid_tree")
             entries[item["path"]] = item
