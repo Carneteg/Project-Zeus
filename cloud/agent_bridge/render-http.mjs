@@ -53,13 +53,26 @@ export function createBridgeListener({origin,enabled=false,bundle,mcp,discovery=
       if(size!==undefined&&(!/^\d+$/.test(size)||Number(size)>MAX_BODY_BYTES)){
         res.setHeader('Connection','close');await send(response(413,'body_limit'));return;
       }
+      // Bound the body even without Content-Length. Do not follow a partial message.
+      let body;
+      if(req.method==='POST'){
+        const chunks=[];let total=0;
+        for await(const chunk of req.iterator({destroyOnReturn:false})){
+          total+=chunk.length;
+          if(total>MAX_BODY_BYTES){
+            res.setHeader('Connection','close');await send(response(413,'body_limit'));return;
+          }
+          chunks.push(chunk);
+        }
+        body=Buffer.concat(chunks,total);
+      }
       const headers=new Headers();
       for(const key of HEADERS){const value=req.headers[key];if(typeof value==='string')headers.set(key,value);}
       if(url.pathname==='/oauth-client.js'){
         await send(new Response(bundle,{headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'}}));return;
       }
       const request=new Request(url,{method:req.method,headers,
-        ...(req.method==='POST'?{body:Readable.toWeb(req),duplex:'half'}:{})});
+        ...(req.method==='POST'?{body}:{})});
       const result=url.pathname===API?await mcp(request):url.pathname===DISCOVERY?await discovery.fetch(request):await consentPage.fetch(request);
       await send(result);
     } catch { if(!res.headersSent&&!res.destroyed){await send(response(503,'pilot_not_ready')).catch(()=>res.destroy());}else if(!res.writableEnded)res.destroy(); }
