@@ -89,6 +89,7 @@ jobs:
       github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.head.ref == 'codex/prov-387-388-9576919e-3084f136' &&
+      github.event.pull_request.head.sha == 'e5ab333e95249fa692ef6bbaf8926a4bdd98a556' &&
       contains(github.event.pull_request.labels.*.name, 'klar-for-merge')
     name: Acceptansprov 3 på PostgreSQL 16
     runs-on: ubuntu-latest
@@ -158,7 +159,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 61f5f244490631f8ae91e22382127d80eee173c3
+          ref: 9f4a5d4a1bb3e60a02f8a9a6b6b5fe6c76c1135f
           path: .zeus-ci/k4-393
           persist-credentials: false
       - name: Prova ordinarie 392-anspråk och 393:s accepterade mottagning

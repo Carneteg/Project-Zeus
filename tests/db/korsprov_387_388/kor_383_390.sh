@@ -63,7 +63,7 @@ k4repo=
 if [ "$#" -eq 4 ]; then
     [ "$4" = k4 ]
     K4=$(cd "$3" && pwd)
-    [ "$(git -C "$K4" rev-parse --verify HEAD)" = 61f5f244490631f8ae91e22382127d80eee173c3 ]
+    [ "$(git -C "$K4" rev-parse --verify HEAD)" = 9f4a5d4a1bb3e60a02f8a9a6b6b5fe6c76c1135f ]
     while read -r sokvag vantad; do
         verifiera "$K4/$sokvag" "$vantad"
     done <<'K4_BLOBS'
@@ -71,10 +71,10 @@ supabase/migrations/392_projektslut_verifierare.sql 79dae366cc14d68b3bfe6beec5ae
 supabase/rollback/392_projektslut_verifierare.sql db21126c50edb0de763d7ce82c68ddf8cb6f472a
 tests/db/projektslut_verifierare_392.sql ede5fca0ec613c98c2996015e442b82baefb08d9
 tests/db/projektslut_verifierare_392.sh b7b5a012f6cf025f40db8ad25f1c1669a70ceb16
-supabase/migrations/393_elpriskollen_mottagarkvitto.sql dba302703c4e74fee237bc25c11ab2e822c11551
-supabase/rollback/393_elpriskollen_mottagarkvitto.sql 84c05a644bac95ff43edda70c6593ad74b1dbdbc
-tests/db/elpriskollen_mottagarkvitto_393.sql 42e89d9a13e6b3ee546d7058449f64f0ac75cd18
-tests/db/elpriskollen_mottagarkvitto_393.sh 40bab95e91d57d5ad1aa4d0e776f62d6970cc90f
+supabase/migrations/393_elpriskollen_mottagarkvitto.sql 1b14f4bdfd27a833a3ce5265a172e3bdcaeacdd3
+supabase/rollback/393_elpriskollen_mottagarkvitto.sql 681be17110eba8cc9e231ec1a022d233b021d88a
+tests/db/elpriskollen_mottagarkvitto_393.sql 99ee610294ba362f9ecc8ffeaf48fd3ac09e9eba
+tests/db/elpriskollen_mottagarkvitto_393.sh c68fe21fba9848a2da9243c7e66452d911bdfcdf
 scripts/projektslut_verifierare.py 55197fae832de00b1a8f28a84112dbd2df01ec50
 scripts/elpriskollen_helhetsprov.py fa230c1c7b66c9230702b5db21662ac0217053c0
 cloud/test_projektslut_prov.py a10efa76cb6768bb21ad83c6735e4e565982c6a7
@@ -85,7 +85,7 @@ K4_BLOBS
     mkdir "$k4repo"
     git -C "$K4" archive --output="$TMP/k4.tar" HEAD
     tar -xf "$TMP/k4.tar" -C "$k4repo"
-    printf '%s\n' 'Verifierade #1229 61f5f244 och de ordinarie 392- och 393-proven.'
+    printf '%s\n' 'Verifierade #1229 9f4a5d4a och de ordinarie 392- och 393-proven.'
 fi
 printf '%s\n' 'Verifierade #1187 3264da73 och #1214 951b2dc3 inklusive migrations- och rollbackfiler. Båda har samma 388-bas.'
 
