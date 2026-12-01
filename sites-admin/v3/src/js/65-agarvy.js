@@ -10,6 +10,31 @@ const AGAR_TEAM={
  finance:{namn:'Finance',roll:'ekonomi'},
  'risk-compliance':{namn:'Risk & Compliance',roll:null},
 };
+// Historiska prov på en bestämd innehållsversion. Aktuell arbetsstatus kommer från rollloggen.
+const AGAR_KUNDPROV={
+ '34892b56-244f-4bb0-b2f0-b39827af8644':{
+  slug:'elpriskollen',
+  provtid:'2026-12-01T18:09:32.817274+00:00',
+  sammanfattning:'Fem skriptade profiler gjorde sju uppgifter. Alla sju gav samma observerade utfall i omprovet.',
+  omfattning:'Priser i valt elområde, billigaste tretimmarsperioden, återbesök och besked om morgondagens priser. Provet använde fasta prisdata.',
+  krav:'K1, K2, K3 och K5',
+  rapport:'https://github.com/Carneteg/Project-Zeus/blob/7541d309f9d1529a938936ea50b7808239a75f74/docs/prov/kundpanel/elpriskollen-46711184138/README.md',
+  provfall:'https://github.com/Carneteg/Project-Zeus/blob/0e4054b68eae6fba15ad22709dae61a7b688d9f5/cloud/elpriskollen_panel_cases.json',
+ }
+};
+function agarKundprov(pid,projekt){
+ if(projekt?.id!==pid||!Object.hasOwn(AGAR_KUNDPROV,pid))return null;
+ const prov=AGAR_KUNDPROV[pid];
+ return projekt.slug===prov.slug?prov:null;
+}
+function agarKundprovHtml(pid,prov){
+ return '<section data-kundprov><h3>Arkiverat syntetiskt kundprov</h3><p>'+esc(prov.sammanfattning)+'</p>'
+  +'<p>'+esc(prov.omfattning)+'</p><dl class="agar-uppgifter"><div><dt>Omprov avslutat</dt><dd>'
+  +agarTidHtml(prov.provtid)+'</dd></div><div><dt>Berörda krav i provet</dt><dd><a href="'+esc(prov.provfall)+'">'
+  +esc(prov.krav)+'</a></dd></div>'+agarFalt('Kopplad rollhändelse','Koppling saknas i provunderlaget.')
+  +agarFalt('Effekt för verkliga kunder',null)+'</dl><p><a href="'+esc(prov.rapport)+'">Öppna rapporten med observationer och bilder</a></p>'
+  +'<p><a href="#projekt/'+esc(pid)+'/styrning">Öppna projektets styrning och mandat</a></p></section>';
+}
 const AGAR_INTERNA_ROLLER={projektledare:'Projektledare',pm:'Produktledning',em:'Teknisk ledning',
  utvecklare:'Utveckling',qa:'QA',granskare:'Granskning',drift:'Drift',ekonomi:'Ekonomi'};
 const AGAR_ROLLNAMN={...AGAR_INTERNA_ROLLER,...Object.fromEntries(Object.entries(AGAR_TEAM).map(([id,t])=>[id,t.namn]))};
@@ -131,15 +156,16 @@ function agarBeslutslista(rader,pid){
    +(agarTid(r.skapad_at)?' · '+agarTidHtml(r.skapad_at):'')+'</li>';
  }).join('')+'</ul>';
 }
-function agarRollista(roller,pid){
+function agarRollista(roller,pid,prov=null){
  let iArbete=0,saknade=0;
  const team=Object.entries(AGAR_TEAM).map(([roll,t])=>{
   const rad=agarRollRad(roller,pid,roll);
   if(rad?.status==='pagar')iArbete++;
   if(!rad)saknade++;
-  const lage=rad?'Senast rapporterat: '+RK_STATUS[rad.status][0]:'Underlag saknas';
+  const lage=rad?'Senast rapporterat: '+RK_STATUS[rad.status][0]:'Rollstatus saknas';
   return '<li><a href="'+esc(agarHref(pid,'team',roll))+'">'+esc(t.namn)+'</a> · '+esc(lage)
-    +(agarTid(rad?.tid)?' · '+agarTidHtml(rad.tid):'')+'</li>';
+    +(agarTid(rad?.tid)?' · '+agarTidHtml(rad.tid):'')
+    +(roll==='customer-intelligence'&&prov?' · Arkiverat kundprov':'')+'</li>';
  });
  const antal=roller.ok?(saknade?'Minst ':'')+iArbete+' av '+team.length+' team med senast rapporterat pågående arbete.':
   'Antalet team i arbete är okänt.';
@@ -149,12 +175,12 @@ function agarRollista(roller,pid){
   return '<li><a href="'+esc(agarHref(pid,'team',r))+'">'+esc(AGAR_ROLLNAMN[r])+'</a> · '
    +esc(rad?RK_STATUS[rad.status][0]:AGAR_OKANT)+'</li>';
  });
- return '<p>'+esc(antal)+(roller.ok&&saknade?' Underlag saknas för '+saknade+' team.':'')+'</p>'
+ return '<p>'+esc(antal)+(roller.ok&&saknade?' Rollstatus saknas för '+saknade+' team.':'')+'</p>'
   +'<ul class="agar-lista" data-agarteams>'+team.join('')+'</ul>'
   +(interna.length?'<h4>Övriga interna roller</h4><ul class="agar-lista">'+interna.join('')+'</ul>':'')
   +(roller.fullt?'<p class="dampad">Äldre rollhändelser kan saknas.</p>':'');
 }
-function agarProjektHtml(pid,{extra,lr,hand,verifierat,fas,projektAt}){
+function agarProjektHtml(pid,{extra,lr,hand,verifierat,fas,projektAt,projekt}){
  const roller=agarRollstatus(extra,pid),ledare=agarLedarModell(extra.projektledare);
  const klassade=extra.agarbeslut?.data;
  const beslut=klassade?.rader.filter(r=>r.project_id===pid)||[];
@@ -174,7 +200,7 @@ function agarProjektHtml(pid,{extra,lr,hand,verifierat,fas,projektAt}){
   +agarFalt('Läge',lageKant(lr)?lageLageText(lr):null)
   +agarFalt('Nästa åtgärd',lageKant(lr)?lr.nasta_steg:null)
   +agarFalt('Verifierat orderkvitto',prVerifieratText(verifierat))+'</dl></section>'
-  +'<section class="kort"><h3>Teamen</h3>'+agarRollista(roller,pid)+'</section>'
+  +'<section class="kort"><h3>Teamen</h3>'+agarRollista(roller,pid,agarKundprov(pid,projekt))+'</section>'
   +'<section class="kort"><h3>Beslut för dig</h3>'
   +(beslut.length?agarBeslutslista(beslut,pid):antal===null?'':'<p>Inga ägarbeslut i den lästa kön.</p>')
   +(antal===null?'<p class="dampad">Hela beslutsläget är okänt. Kön eller dess klassning kunde inte läsas fullständigt.</p>':'')
@@ -193,10 +219,11 @@ function agarBelaggText(belagg){
  });
  return delar.length?delar.join('\n'):null;
 }
-function agarTeamHtml(pid,roll,extra){
+function agarTeamHtml(pid,roll,extra,projekt){
+ const prov=roll==='customer-intelligence'?agarKundprov(pid,projekt):null;
  const roller=agarRollstatus(extra,pid),rad=agarRollRad(roller,pid,roll);
  const ledare=roll==='projektledare'?agarLedarModell(extra.projektledare):null;
- const senast=agarSenasteTider(rad?.tid,extra);
+ const senast=agarSenasteTider(rad?.tid,extra,prov?[{tid:prov.provtid}]:[]);
  const slutsats=ledare?ledare.slutsats:agarRollText(rad,'vad');
  const motivering=ledare?ledare.forslag?.motivering:agarRollText(rad,'varfor');
  const belagg=ledare?agarBelaggText(ledare.forslag?.belagg):agarRollText(rad,'belagg');
@@ -205,7 +232,8 @@ function agarTeamHtml(pid,roll,extra){
  const kopplat=beslutsrad?.project_id===pid&&UUID_RE.test(beslutsrad.id||'')?beslutsrad:null;
  return '<section class="kort agar-detalj" data-agarteam="'+esc(roll)+'"><a href="'+esc(agarHref(pid))+'">Till projektöversikten</a>'
   +'<h2>'+esc(AGAR_ROLLNAMN[roll])+'</h2>'+agarFarskhetHtml(extra,senast)
-  +(!rad&&!ledare?'<p class="dampad">Underlag saknas. Oklart om teamet arbetar.</p>':'')
+  +(prov?agarKundprovHtml(pid,prov)+'<h3>Teamets aktuella bedömning</h3>':'')
+  +(!rad&&!ledare?'<p class="dampad">Aktuell rollstatus saknas. Oklart om teamet arbetar.</p>':'')
   +'<dl class="agar-uppgifter">'+agarFalt('Slutsats',slutsats)+agarFalt('Motivering',motivering)
   +agarFalt('Alternativ',null)+agarFalt('Underlag',belagg)
   +agarFalt('Risk',null)+agarFalt('Nästa resultat eller steg',nasta)

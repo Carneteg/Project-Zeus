@@ -404,7 +404,7 @@ async function vyProjektsida(pid,detalj=null){
  try{
   if(detalj){
    const [projekt,extra]=await Promise.all([
-    agarLasKalla(()=>agarLasRader(sb.from('board_projects').select('id,name').eq('id',id).limit(1),
+    agarLasKalla(()=>agarLasRader(sb.from('board_projects').select('id,name,slug').eq('id',id).limit(1),
      r=>r?.id===id&&typeof r.name==='string')),
     agarLasProjektExtra(id,detalj)
    ]);
@@ -413,7 +413,7 @@ async function vyProjektsida(pid,detalj=null){
    if(!p)throw new Error(projekt.fel?'Projektet kunde inte läsas.':'Projektet hittades inte.');
    $('vyRubrik').textContent=p.name;
    $('vyBeskrivning').textContent=detalj.typ==='team'?'Teamets sparade arbetsunderlag.':'Beslutsunderlaget för det här projektet.';
-   $('vy').innerHTML=detalj.typ==='team'?agarTeamHtml(id,detalj.id,extra):agarBeslutHtml(id,detalj.id,extra);
+   $('vy').innerHTML=detalj.typ==='team'?agarTeamHtml(id,detalj.id,extra,p):agarBeslutHtml(id,detalj.id,extra);
    farskStampla('projektsida');
    return;
   }
@@ -453,7 +453,7 @@ async function vyProjektsida(pid,detalj=null){
   $('vyRubrik').textContent=p.name;
   $('vyBeskrivning').textContent='Projektets läge, kedja och de beslut som väntar på dig.';
   $('vy').innerHTML='<div class="pr-sida">'+prHuvudHtml(p,farg,lr,budgetText,mandatText,antal)
-   +agarProjektHtml(id,{extra,lr,hand:handRader,verifierat:d.verifierat,fas:p.phase,projektAt:p.updated_at})
+   +agarProjektHtml(id,{extra,lr,hand:handRader,verifierat:d.verifierat,fas:p.phase,projektAt:p.updated_at,projekt:p})
    +prLageKort(lr,puls,plan,forl,handRader,agarLedarModell(extra.projektledare).slutsats,d.verifierat)
    +'<div class="pr-layout"><div>'+prKedjaHtml(lr,per,publicerad,besok)
    +(antal===null?'<p class="dampad">Ägarbesluten kunde inte klassas fullständigt. <a href="#beslut">Öppna beslutskön</a></p>':

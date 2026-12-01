@@ -10,7 +10,8 @@
   "klart": "Ägaren når datum, kriterier och källrapport från rätt projekts team. Rollhändelse visas endast vid belagd koppling.",
   "beroenden": "Ägarvy #1251 och observerad pilotkörning #1250.",
   "kraver_tobias": "Inget nytt mandat.",
-  "lage": "Reserverad på ägarvyns head 81fa23ee.",
+  "lage": "Arkiverade originalprov, skärmbilder och teamlänk finns i #1254. Sju Chromium-prov har passerat lokalt.",
   "gren": "codex/agarvy-kundpanel-1249",
-  "arende": 1249
+  "arende": 1249,
+  "pr": 1254
 }
