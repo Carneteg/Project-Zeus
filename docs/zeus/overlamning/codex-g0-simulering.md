@@ -2,8 +2,10 @@
 
 Codex äger G0, X6 och X7. Claude äger 385 och 386. Underlaget är
 [överlämningen i #1187](https://github.com/Carneteg/Project-Zeus/pull/1187#issuecomment-7301506128).
-Basen är main `ead9bf21e5ca518dbc765fd1b8fbb9e7207336de` före 385 och 386.
-Avläsningen i produktion gjordes kl. 06.11–06.14 CET. Det installerade
+Provet ligger på grenen `codex/g0-simulering` i
+[#1207](https://github.com/Carneteg/Project-Zeus/pull/1207).
+Den första provbasen var main `ead9bf21e5ca518dbc765fd1b8fbb9e7207336de`
+före 385 och 386. Avläsningen i produktion gjordes kl. 06.11–06.14 CET. Det installerade
 migrationsregistret anger 376, 377, 382 och 384. Det saknar 383, 385 och 386.
 
 ## Två körsätt
@@ -32,7 +34,7 @@ och [produktionsdatabasen](https://supabase.com/dashboard/project/zxxxmxrhvhxpvg
 | --- | --- | --- |
 | B1 | En mening leder till krav på källbelagd efterfrågan i intaget. | Två ofullständiga rader, inget idékort eller kopplat godkännande. Direkt observerat i G0. |
 | B2 | Kortgrinden kräver källbelagd efterfrågan även när övriga fält finns. | SELECT på den oföränderliga kortgrinden gav det exakta avslaget. En fullständig syntetisk kontroll passerade. |
-| B3 | Citatgrinden nekade ett påstående utan filcitat efter att baslinjeuppdraget väckts. Det efterföljande omtaget ingick inte i citatprovet. | Två tidigare exempelprojekt saknar sparad baslinje. G0 har ännu inget eget baslinjeförsök. Hela omtagsvägen behöver omprovas med 386. |
+| B3 | Det negativa citatprovet gav det väntade avslaget på ett avsiktligt ociterat påstående. Det efterföljande omtaget ingick inte i citatprovet. | Två tidigare exempelprojekt saknar sparad baslinje. G0 har ännu inget eget baslinjeförsök. Hela omtagsvägen behöver omprovas med 386. |
 | B4 | Omplaneringen använder den befintliga godkännandevägen för nya planförslag. | G0 har inget planförslag. Pröva separat första plan, teknisk omplanering inom budget och en faktiskt höjd budget. |
 | B5 | Publicera är omarkerat i klientens formulär. | Publicering i 376 kräver det sparade mandatet. G0 nådde aldrig den kontrollen. Den valda standarden behöver provas i ägarflödet. |
 | B6 | Efter uttömda planförsök skapar 382 ett ärende och sätter inget nytt försök. | 382 finns i drift. G0 nådde aldrig planverifieringen. |
@@ -65,31 +67,64 @@ JSON-rader skrivs till stdout och varje uppnådd observation även till stderr.
 
 `python3 scripts/zeus_g0_simulering.py underlag.json` redovisar till första
 stoppet. Lägg till `--fortsatt-forbi-fel` för resterande steg. Varje JSON-nyckel
-är ett steg ur `STAGES` med `state`, `detail` och `source`. Märk ett steg med
-`conditional: true` när det bygger på provdata. Rapporten visar då steget
-som `unknown` och bevarar provutfallet i detaljtexten. Felsökningsläget
-behåller första stoppet och märker alla senare steg villkorliga.
+är ett steg ur `STAGES` med `state`, `detail` och `source`. Sammanställ
+SQL-raderna manuellt till ett objekt per steg:
+
+1. Gruppera på `stage`. Skriv varje rads `id`, `state` och `detail` i stegets
+   `detail` och ange SQL-provets version, körning och rad-ID:n i `source`.
+2. För strikt lokalt omprov använder du bara rader med `conditional: false`.
+   Välj stegets första förekommande status i prioriteringen
+   `block`, `wait`, `unknown`, `pass`. Ett steg utan sådana rader lämnas
+   utanför JSON-objektet och rapporteras som `unknown`. För `ideintag`
+   ska alla tre raderna B13, B2 och B1 finnas med. Räkna en saknad rad
+   som `unknown`. Ett godkänt B1 eller B2 väger aldrig upp ett stopp i B13.
+3. I felsökningsunderlaget tar du även med de villkorliga raderna.
+   Om ett steg har ovillkorliga rader avgör de stegets status.
+   Om steget bara har villkorliga rader väljer du status enligt samma
+   prioritering och sätter `conditional: true`. Rapporten visar då
+   `unknown` och bevarar provutfallet i detaljtexten. Märk
+   `B3-citat: block` som **väntat avslag i ett negativt prov**. Avslaget
+   visar att ett krav på filcitat tillämpas. En rad `B3-citat: pass`
+   betyder att citatkontrollen oväntat godtog det ociterade påståendet.
+   Baslinjens omtag återstår att verifiera. Felsökningsläget behåller första stoppet och märker
+   alla senare steg villkorliga.
+
 Exitkod 0 betyder att rapporten skapades. Rapporten auktoriserar ingen merge,
 drift eller omkörning. Produktionsavläsningen gav strikt stopp vid idéintaget
 och en villkorlig redovisning till leveranskvittot.
 
-### Lokalt omprov med 385, 388, 389 och 390
+### Lokalt omprov på separata migrationsversioner
 
-I nätverksisolerad PostgreSQL 16 gick B1 och B2 igenom med 385. Vid B13 gav
-två filvägar med samma ägare, filstorlek och eTag två underlag och två uppdrag.
-Efter 388 skapades precis ett underlag och ett uppdrag. Båda anropen gav
-samma kopplade underlag och uppdrag. Utfallet höll med 389 och 390.
-Den äldre fixturen saknade eTag och gav två underlag även med 388.
-388:s eget prov täcker saknad innehållsnyckel.
-[385](https://github.com/Carneteg/Project-Zeus/pull/1208) · [388](https://github.com/Carneteg/Project-Zeus/pull/1213) · [389](https://github.com/Carneteg/Project-Zeus/pull/1212) · [390](https://github.com/Carneteg/Project-Zeus/pull/1214)
+Bygg provdatabasen enligt ovan från
+`020ea48298887bc11a7e9c1b228fe288bfbe241b`, versionen som Claude
+granskade i #1207. Kör SQL-provet en gång på basen. Lägg sedan in
+de fyra filerna nedan i ordningen 385, 388, 389, 390 i **samma lokala
+provdatabas**. Hämta filerna med `git show <sha>:supabase/migrations/<fil>`
+och använd `psql -X -v ON_ERROR_STOP=1` via Unix-sockeln. Kör om
+`tests/db/g0_simulering.sql` från #1207 efter varje steg. Provets egen
+transaktion rullas tillbaka vid varje körning.
 
-Använd bara SQL-observationer med `conditional: false` när du bygger
-`underlag.json` för det strikta omprovet. Gruppera per `stage` och behåll
-eventuella stopp för varje steg. Då stannar rapporten på `mandat: unknown`.
-Mandatet från provets syntetiska rådssvar, ägarbeslut och kriterier är
-villkorligt. Med det mandatet skapades ett analysuppdrag. Baslinjens negativa
-citatprov nekade som väntat det avsiktligt ociterade påståendet. Repoläsning
-och godkänd baslinje saknar bevis från det här provet.
+| Migration | Git-version | Fil |
+| --- | --- | --- |
+| 385 ([#1208](https://github.com/Carneteg/Project-Zeus/pull/1208)) | `043b667a65c0ec61f08923975e00611a061b4093` | `385_agaruppdrag_utan_belagg.sql` |
+| 388 ([#1213](https://github.com/Carneteg/Project-Zeus/pull/1213)) | `ed1b998231be54c2f96635181006ba071826215b` | `388_g0_intag_och_status.sql` |
+| 389 ([#1212](https://github.com/Carneteg/Project-Zeus/pull/1212)) | `6408554bda9a9b6448e8102e1d33bbc881fc34ea` | `389_projektstyrning_rapportgrindar.sql` |
+| 390 ([#1214](https://github.com/Carneteg/Project-Zeus/pull/1214)) | `6003b46120e31ffb2b9cc618e82e643202352965` | `390_projektledare_verkstall.sql` |
+
+| Lokal bas | B1 och B2 | B13 | Första stopp i strikt rapport |
+| --- | --- | --- | --- |
+| #1207 före 385 | `block` | Två underlag och två uppdrag, `block` | `ideintag: block` |
+| Basen med 385 | `pass` | Två underlag och två uppdrag, `block` | `ideintag: block` |
+| Basen med 385 och 388 | `pass` | Ett underlag och ett uppdrag, `pass` | `mandat: unknown` |
+| Samma bas med 389 och sedan 390 | `pass` | Ett underlag och ett uppdrag, `pass` | `mandat: unknown` |
+
+Med 388 pekade båda uppladdningssvaren på samma underlag och uppdrag
+när ägare, filstorlek och innehållets eTag var lika. Negativ kontroll
+utan eTag gav två underlag och två uppdrag även med 388. Mandatet i
+felsökningsprovet byggde på syntetiskt rådssvar, ägarbeslut och kriterier.
+Det gav ett lokalt analysuppdrag. Repoläsning och godkänd baslinje återstår
+att styrka. Nästa steg är strikt omprov från idéintaget när driftens
+intagsrättningar är verifierade.
 
 Byggorder med status `godkand` och försöksräknare 0 var 14 av 42 vid
 produktionsavläsningen den 1 december kl. 06.14 CET. Noll godkända hade
