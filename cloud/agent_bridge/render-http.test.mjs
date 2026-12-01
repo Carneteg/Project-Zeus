@@ -39,6 +39,7 @@ test('only exact origin, routes and bounded requests reach the MCP handler',asyn
   assert.equal((await send('/api/mcp',{headers:{host:'other.onrender.com'}})).status,404);
   assert.equal((await send('/api/mcp',{method:'PUT'})).status,405);
   assert.equal((await send('/api/mcp',{method:'POST',headers:{'content-length':'16385'},body:'x'.repeat(16385)})).status,413);
+  assert.equal((await send('/api/mcp',{method:'POST',headers:{'transfer-encoding':'chunked'},body:'x'.repeat(16385)})).status,413);
   assert.equal(count(),0);
   const r=await send('/api/mcp',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer synthetic'},body:'{"jsonrpc":"2.0"}'});
   assert.equal(r.status,200);assert.deepEqual(JSON.parse(r.text),{method:'POST',path:'/api/mcp',auth:'Bearer synthetic',body:{jsonrpc:'2.0'}});
