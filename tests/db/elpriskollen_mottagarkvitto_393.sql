@@ -35,8 +35,12 @@ declare
   beslut jsonb;
   rapport jsonb;
   besok_fore bigint := (select count(*) from public.zeus_projekt_besok);
+  bygg_fore jsonb := (select to_jsonb(b) from public.zeus_projektbyggen b where b.project_id = p);
   omgang int;
 begin
+  if bygg_fore is null or bygg_fore ->> 'levererad_kravbindning' is not null then
+    raise exception '393: projektfixturen måste finnas före provet och sakna levererad kravbindning';
+  end if;
   if has_function_privilege('anon','public.zeus_besok_prov_motta_393(text,text,text,text)','execute')
      or has_function_privilege('authenticated','public.zeus_besok_prov_las_393(uuid,uuid,uuid,jsonb)','execute')
      or has_table_privilege('service_role','public.zeus_besok_prov_393','select')
@@ -164,10 +168,16 @@ begin
       execute 'reset role';
     end if;
   end loop;
-  if (select count(*) from public.zeus_projekt_besok) is distinct from besok_fore
-     or not exists (select 1 from public.zeus_arende a where a.id = arende and a.status = 'oppen' and a.utfall = 'produktprov_klart')
-     or exists (select 1 from public.zeus_projektbyggen b where b.project_id = p and b.status = 'klar') then
-    raise exception '393: syntetiskt kvitto påverkade besöksmätningen eller stängde projektet';
+  if (select count(*) from public.zeus_projekt_besok) is distinct from besok_fore then
+    raise exception '393: syntetiskt kvitto påverkade affärens besöksmätning';
+  end if;
+  if not exists (select 1 from public.zeus_arende a where a.id = arende and a.status = 'oppen' and a.utfall = 'produktprov_klart') then
+    raise exception '393: produktprovet lämnade inte ärendet öppet för slutverifiering';
+  end if;
+  -- 388 kan redan visa byggstatus klar efter sista orderkvittot. Hela projektets
+  -- byggrad måste vara oförändrad, inklusive frånvaron av levererad kravbindning.
+  if (select to_jsonb(b) from public.zeus_projektbyggen b where b.project_id = p) is distinct from bygg_fore then
+    raise exception '393: syntetiskt kvitto ändrade projektets byggrad';
   end if;
   raise notice '393: ett verkligt 392-anspråk tog emot rätt syntetiska POST. Främmande scope, klientpåstående, dubbel POST och gammal lease nekades. 091 och leveransgrinden bevarade.';
 end $prov$;
