@@ -210,11 +210,36 @@ select pg_temp.ok386(current_setting('prov.svep') = '0' and pg_temp.antal386((se
 select pg_temp.projekt386('D');
 select set_config('prov.d1', zeus_projektanalys_begar((select p from prov386 where namn = 'D'), null)::text, false);
 update agent_tasks set status = 'running', started_at = clock_timestamp() where id = current_setting('prov.d1')::uuid;
-update agent_tasks set status = 'failed', error = 'Modellsvaret nådde max_tokens.' where id = current_setting('prov.d1')::uuid;
+-- Försöken är slut: uppdraget hamnar i ägarens felkö i samma uppdatering som statusen (som 154:s och 042:s väg).
+do $d$ begin
+  perform set_config('zeus.uppdrag_fn', '1', true);
+  update agent_tasks set status = 'failed', error = 'Modellsvaret nådde max_tokens.', i_felko = true, felko_at = now(),
+         felko_orsak = 'Försöken är slut.'
+   where id = current_setting('prov.d1')::uuid;
+  perform set_config('zeus.uppdrag_fn', '', true);
+end $d$;
 select pg_temp.ok386(pg_temp.antal386((select p from prov386 where namn = 'D')) = 2
   and exists (select 1 from agent_events e where e.task_id = current_setting('prov.d1')::uuid and e.event_type = 'baslinje_omforsok_386'
                 and e.data ->> 'skal' = 'Analysuppdraget misslyckades utan sparad rapport.'),
   'D: ett misslyckat analysuppdrag får ett nytt försök; modellens fel kopieras inte');
+-- Granskningen av 4ebe2947: originalet lämnar felkön när omförsöket beställs, så att Kör igen inte ger en andra analys.
+select pg_temp.ok386((select status = 'failed' and not i_felko and strpos(felko_orsak, 'Avfärdad av Zeus (386)') > 0
+                        from agent_tasks where id = current_setting('prov.d1')::uuid)
+  and not exists (select 1 from zeus_felko where id = current_setting('prov.d1')::uuid)
+  and exists (select 1 from agent_events e where e.task_id = current_setting('prov.d1')::uuid and e.event_type = 'felko_avfarda'
+                and e.data ->> 'aktor' = 'zeus' and e.data ->> 'nytt_uppdrag' = pg_temp.senaste386((select p from prov386 where namn = 'D'))::text),
+  'D: originalet avfärdas ur ägarens felkö (felko_avfarda, aktör zeus) när omförsöket beställs');
+do $d$ begin
+  perform set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', true);
+  perform zeus_felko_atgard(current_setting('prov.d1')::uuid, 'kor_igen');
+  raise exception '386 FEL: D: ägarens Kör igen gick på ett avfärdat original';
+exception when others then
+  if sqlerrm <> 'zeus_spärr: uppdraget ligger inte i felkön' then raise; end if;
+end $d$;
+select pg_temp.ok386(pg_temp.antal386((select p from prov386 where namn = 'D')) = 2
+  and (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [PROJEKTANALYS ' || (select p from prov386 where namn = 'D') || ']%'
+         and status in ('pending', 'claimed', 'running')) = 1,
+  'D: Kör igen i felkön nekas (uppdraget ligger inte i felkön); bara omförsöket väntar');
 
 -- ---------------------------------------------------------------- E: nödstoppet
 select pg_temp.projekt386('E');

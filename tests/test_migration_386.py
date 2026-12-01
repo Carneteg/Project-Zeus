@@ -97,7 +97,7 @@ class Omforsok(unittest.TestCase):
         self.assertIn("migration_386_installerad", SQL)
         self.assertIn("clock_timestamp());", SQL)
         self.assertIn("if t.id is null or t.created_at < zeus_baslinje_omforsok_fran_386()", SQL)
-        self.assertIn("t.created_at >= v_fran and t.status in ('completed', 'failed')", SQL)
+        self.assertIn("where t.goal like '[TEXTLÄGE] [PROJEKTANALYS %' and t.created_at >= v_fran", SQL)
         self.assertIn("select t.created_at >= zeus_baslinje_omforsok_fran_386() and t.status in ('completed', 'failed')", SQL)
         self.assertIn("'53 * * * *'", SQL)
 
@@ -115,6 +115,24 @@ class Omforsok(unittest.TestCase):
         self.assertNotIn("t.error", hantera)
         # Nödstoppet: inget nytt försök och inget ärende.
         self.assertIn("zeus_installning('nodstopp')", hantera)
+
+    def test_svepet_valjer_senaste_uppdraget_forst(self):
+        # Granskningen av 4ebe2947 (Gemini): senaste uppdraget per projekt väljs innan urvalet filtrerar.
+        svep = SQL[SQL.index("create function public.zeus_baslinje_omforsok_svep_386()"):SQL.index("do $fraga386$")]
+        inre = svep.index("from (select distinct on (")
+        self.assertLess(inre, svep.index("where l.status in ('completed', 'failed')"))
+        self.assertLess(inre, svep.index("not exists (select 1 from zeus_projektanalys a where a.task_id = l.id)"))
+
+    def test_originalet_lamnar_agarens_felko(self):
+        # Granskningen av 4ebe2947 (MEDEL): Kör igen på originalet gav en andra analys och kortet var en ägarfråga.
+        hantera = SQL[SQL.index("create function public.zeus_baslinje_omforsok_hantera_386"):
+                      SQL.index("create function public.zeus_projektanalys_omforsok_386")]
+        self.assertIn("set i_felko = false,", hantera)
+        self.assertIn("where id = t.id and i_felko and status = 'failed';", hantera)
+        self.assertIn("'felko_avfarda', jsonb_build_object('aktor', 'zeus'", hantera)
+        self.assertLess(hantera.index("v_ny := zeus_projektanalys_begar(p, null);"), hantera.index("set i_felko = false,"))
+        self.assertIn("D: originalet avfärdas ur ägarens felkö", PROV_SQL)
+        self.assertIn("zeus_felko_atgard(current_setting('prov.d1')::uuid, 'kor_igen')", PROV_SQL)
 
     def test_ingen_agarfraga_och_inget_337_arende(self):
         low = utan_kommentarer(SQL).lower()

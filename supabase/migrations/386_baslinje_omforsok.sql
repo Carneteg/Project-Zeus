@@ -33,7 +33,10 @@
 --        a. Färre än tre försök i omgången (originalet och högst två omförsök, räknat efter senaste sparade rapport):
 --           zeus_projektanalys_begar(projektet, null) beställer ett nytt försök. För den korta mallen (kort_v1) lägger
 --           begar själv in nejets skäl ("FÖRRA KORTA FÖRSÖKET NEKADES: ...") ur händelsen projektanalys_nekad för samma
---           omgång och mall. Händelsen baslinje_omforsok_386 bär skälet, försöket och det nya uppdraget.
+--           omgång och mall. Händelsen baslinje_omforsok_386 bär skälet, försöket och det nya uppdraget. Ligger
+--           originalet (failed) i ägarens felkö avfärdar Zeus det där (i_felko av och händelsen felko_avfarda med
+--           aktören zeus, som 042:s avfärda men med statusen failed kvar), så att Kör igen inte ger en andra analys
+--           och kortet inte blir en ägarfråga.
 --        b. Annars, eller när inget nytt försök kunde beställas fast inget annat analysuppdrag väntar och nödstoppet inte
 --           gäller: ett ärende hos claude (klass arbete, kalla baslinje_omforsok, signatur baslinje386:<projekt>:<omgång>)
 --           med skälet och nästa åtgärd. Ett ärende med ansvarig claude och klass arbete är ingen ägarfråga (253).
@@ -47,7 +50,9 @@
 --      så att andra självtester inte får ett omförsök mitt i sin fixtur.
 --   4. zeus_baslinje_omforsok_svep_386() varje timme (minut 53): samma hantering för uppdrag som triggern inte
 --      hanterade, bara för uppdrag skapade efter installationen. Varje rad har ett eget felskydd, också runt ärendet.
---      Svepet stänger också (lost) ett öppet 386-ärende när projektet har fått en sparad rapport efter ärendet.
+--      Svepet väljer först varje projekts senaste analysuppdrag och filtrerar sedan, så att projekt utan något att
+--      göra inte ger några anrop. Svepet stänger också (lost) ett öppet 386-ärende när projektet har fått en sparad
+--      rapport efter ärendet.
 --      Ett nej ger alltså ett nästa steg (nytt försök eller ärende) direkt, och senast inom en timme.
 --   5. zeus_baslinjehinder_fraga_270 (textersättning med md5 före och efter): när projektets senaste analysuppdrag
 --      hanteras av 386 (zeus_baslinje_omforsok_galler_386) ställs ingen fråga "Baslinjerapport saknas" och inget
@@ -261,6 +266,20 @@ begin
       values (t.id, 'baslinje_omforsok_386', jsonb_build_object(
         'project_id', p, 'omgang', v_omg_nu, 'forsok', v_forsok + 1, 'max_forsok', max_forsok,
         'fran_uppdrag', t.id, 'nytt_uppdrag', v_ny, 'skal', v_skal));
+      -- Granskningen av 4ebe2947: ett misslyckat original ligger annars kvar i ägarens felkö, där Kör igen ger en
+      -- andra analys och kortet blir en ägarfråga. Zeus avfärdar det som 042:s avfärda (i_felko av, händelsen
+      -- felko_avfarda), men statusen står kvar som failed: uppdraget är historik, och omförsöket är nästa steg.
+      perform set_config('zeus.uppdrag_fn', '1', true);
+      update agent_tasks
+         set i_felko = false,
+             felko_orsak = left(coalesce(felko_orsak || ' ', '') || 'Avfärdad av Zeus (386): ett nytt försök är beställt ('
+                                || v_ny || ').', 2000)
+       where id = t.id and i_felko and status = 'failed';
+      if found then
+        insert into agent_events (task_id, event_type, data)
+        values (t.id, 'felko_avfarda', jsonb_build_object('aktor', 'zeus', 'migration', '386', 'nytt_uppdrag', v_ny));
+      end if;
+      perform set_config('zeus.uppdrag_fn', '', true);
       return 'omforsok';
     end if;
     if exists (select 1 from agent_tasks x where x.goal like '[TEXTLÄGE] [PROJEKTANALYS ' || p || ']%'
@@ -331,13 +350,20 @@ begin
          utfall = 'En baslinjerapport har sparats.'
    where z.kalla = 'baslinje_omforsok' and z.migration = '386' and z.status in ('oppen', 'pagar')
      and exists (select 1 from zeus_projektanalys a where a.project_id = z.project_id and a.skapad_at >= z.skapad_at);
+  -- Först projektets senaste analysuppdrag efter installationen, sedan urvalet (granskningen av 4ebe2947, Gemini):
+  -- ett projekt vars senaste uppdrag väntar, har en rapport eller redan är hanterat ger inget anrop.
   for r in
-    select distinct on (substring(t.goal from '^\[TEXTLÄGE\] \[PROJEKTANALYS ([0-9a-f-]{36})\]')) t.id
-      from agent_tasks t
-     where t.goal like '[TEXTLÄGE] [PROJEKTANALYS %' and t.created_at >= v_fran and t.status in ('completed', 'failed')
+    select l.id
+      from (select distinct on (substring(t.goal from '^\[TEXTLÄGE\] \[PROJEKTANALYS ([0-9a-f-]{36})\]')) t.id, t.status
+              from agent_tasks t
+             where t.goal like '[TEXTLÄGE] [PROJEKTANALYS %' and t.created_at >= v_fran
+             order by substring(t.goal from '^\[TEXTLÄGE\] \[PROJEKTANALYS ([0-9a-f-]{36})\]'), t.created_at desc, t.id desc) l
+     where l.status in ('completed', 'failed')
+       and (l.status = 'failed'
+            or exists (select 1 from agent_events e where e.task_id = l.id and e.event_type = 'projektanalys_nekad'))
+       and not exists (select 1 from zeus_projektanalys a where a.task_id = l.id)
        and not exists (select 1 from agent_events e
-                        where e.task_id = t.id and e.event_type in ('baslinje_omforsok_386', 'baslinje_omforsok_386_arende'))
-     order by substring(t.goal from '^\[TEXTLÄGE\] \[PROJEKTANALYS ([0-9a-f-]{36})\]'), t.created_at desc, t.id desc
+                        where e.task_id = l.id and e.event_type in ('baslinje_omforsok_386', 'baslinje_omforsok_386_arende'))
   loop
     begin
       if zeus_baslinje_omforsok_hantera_386(r.id) is not null then
