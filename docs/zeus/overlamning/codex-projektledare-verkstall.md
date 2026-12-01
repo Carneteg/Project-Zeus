@@ -1,0 +1,36 @@
+# Projektledaren följer upp sitt nästa steg
+
+Tobias har beställt att Zeus styr projekten från krav till verifierad leverans och själv hanterar tekniska hinder. PR #1214 bygger den del av C7 som verkställer nästa interna handling i ett anslutet projekt. Varje projekt har ett sparat nästa steg och en egen tid för uppföljning. [Uppdrag #1139](https://github.com/Carneteg/Project-Zeus/issues/1139) · [PR #1214](https://github.com/Carneteg/Project-Zeus/pull/1214)
+
+## Så fungerar piloten
+
+Projektledarens uppdrag går genom den vanliga workern. Växeln känner igen ett projektledaruppdrag från den registrerade väckningen för samma uppdrag och projekt. Modellen får lämna ett beslutsförslag med belägg. Databasen kontrollerar underlaget, aktuell plan, mandat och budget innan den använder ordinarie kö för att beställa nästa byggorder, ge en specialist ett tekniskt ärende eller sätta en uppföljningstid. En obesvarad affärsfråga pausar det berörda projektet. Ett annat anslutet projekt kan gå vidare medan frågan väntar.
+
+Elpriskollens avläsning den 1 december 2026 visade en avslutad plan v3, tre färdiga orderkvitton och fem beslutade kriterier i projektets godkända mandat enligt migration 118. Projektbygget saknade en slutleverans bunden till ett verifierat uppdrag. Slutprovet behöver kontrollera de fem kriterierna på den gemensamma produktionsversionen. Kvittona för de tre delarna avser successiva revisioner.
+
+Vid samma avläsning fanns sex aktiva rader på projekttavlan, inklusive Zeus och rökprovets sandlåda. Tre hade en godkänd eller avslutad plan. Tre produktprojekt med mandat hade ännu ingen byggplan. De projekten hör till idéintaget och baslinjens omförsök innan C7 kan beställa en byggorder. Ingen av de sex hade en separat produktkravsversion enligt 140 eller ett projektbygge med verifierad slutbindning. Av samtliga 42 byggordrar var 14 godkända på första försöket enligt det befintliga måttet. [Idéintag och baslinje](https://github.com/Carneteg/Project-Zeus/pull/1187)
+
+## Uppföljning och återställning
+
+Kör följande läsning med befintlig läsbehörighet för att se vad Zeus väntar på och när det tar nästa steg.
+
+```sql
+select project_id, lage, orsak, plan_id, kravversion, task_id,
+       order_id, arende_id, agarbeslut_id, nasta_at
+from public.zeus_projektledare_arbete_390
+order by nasta_at, project_id;
+```
+
+Pilotens ordinarie ingångar är `zeus_projektledare_start_390(project_id)` och `zeus_projektledare_stopp_390(project_id)`. Efter installation krävs separat aktivering per projekt genom driftrollen. Vid återställning arkiveras pilotens arbetsläge i projekthändelserna. Redan lagda byggordrar, beslut, ärenden och produktkvitton ligger kvar i sina ordinarie köer.
+
+## Vad som återstår för en självständig slutleverans
+
+När sista ordern har kvitto beställer piloten ett verifieringsärende hos Codex och följer upp det. Molnbyggaren kan i dag styrka en order i taget. Den äldre projektworkern kan utfärda ett projektbevis i 143 efter sin egen verifierade push. För att automatiskt slutprova en produkt som redan har publicerats behövs en läsande verifierare som hämtar rätt repo på exakt commit, binder produktionsadressen till samma driftsättning före och efter provet och sparar ett körresultat per beslutat kriterium. En sådan verifierare behöver en egen väg att attestera en observerad release. Ett öppet eller avslutat specialistärende räcker aldrig som slutbevis. [Befintlig intern verifiering](../../../supabase/migrations/275_intern_verifiering.sql) · [Projektets slutkontroll](../../../supabase/migrations/143_projekt_tillagg.sql)
+
+Vid parallella byggordrar kan två order ha läst samma bascommit. I det läget behövs även verifierad historik från repot och driftsättningen för att belägga att slutversionen innehåller båda ändringarna. Piloten håller verifieringsärendet öppet.
+
+En bunden granskning kan i dag bära högst 30 kriterier. Om ett större projekt behöver fler, krävs stöd för flera resultat som hör till samma fastlåsta projektversion innan Zeus kan kvittera hela leveransen.
+
+## Acceptans
+
+Det automatiska tvåprojektprovet körs i PostgreSQL 16 via `tests/db/projektledare_verkstall_390.sh` i databasdel `slut-3`. En genomförd produktleverans kräver också verklig modellkörning, styrkt releaseversion, prövade produktkrav och verifierad slutleverans. Före pilot i drift gäller C6 och strikt G0 enligt den beslutade byggordningen. [Byggordning](../BYGGPLAN.json) · [G0](https://github.com/Carneteg/Project-Zeus/pull/1187)
