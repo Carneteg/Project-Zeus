@@ -118,7 +118,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: ef22e5599a933796d90592028a7cd38398ff1ea1
+          ref: c2f4097ec55b0ad61b0d6d7bf4469a01aa89a14c
           path: .zeus-ci/acceptansprov-3
           persist-credentials: false
       - name: Prova två samtidiga projekt genom det ordinarie svepet

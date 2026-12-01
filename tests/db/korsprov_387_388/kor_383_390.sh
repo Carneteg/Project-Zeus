@@ -44,20 +44,20 @@ PL_BLOBS
 acceptans3=false
 if [ "$#" -eq 3 ]; then
     ACCEPT=$(cd "$3" && pwd)
-    [ "$(git -C "$ACCEPT" rev-parse --verify HEAD)" = ef22e5599a933796d90592028a7cd38398ff1ea1 ]
+    [ "$(git -C "$ACCEPT" rev-parse --verify HEAD)" = c2f4097ec55b0ad61b0d6d7bf4469a01aa89a14c ]
     while read -r sokvag vantad; do
         verifiera "$ACCEPT/$sokvag" "$vantad"
         cp -- "$ACCEPT/$sokvag" "$PROV/$sokvag"
     done <<'ACCEPT_BLOBS'
 tests/db/projektledare_verkstall_390.sql 97e288a281a388022717e86dc5e3b3463d5f7824
 tests/db/acceptansprov_3.sh 8d29b757380e7399ca9f26741df349c8ab1b2b6d
-tests/db/acceptansprov_3_a.sql f7dd966560b8a822db759429a29928076bca2c75
+tests/db/acceptansprov_3_a.sql 8ec57570caabdcf931a6cd10d873680016f3f7f9
 tests/db/acceptansprov_3_avtryck.sql 0dcb7b2d635bc2c430548e95847030e562308228
 tests/db/acceptansprov_3_b.sql 2762876cbc6b1cf946d4f823f5a6a315cdd9cc06
 tests/db/acceptansprov_3_aterstart.sql a069dbd622ee6d6bf6f9d73f872ba1ccfa3a0582
 ACCEPT_BLOBS
     acceptans3=true
-    printf '%s\n' 'Verifierade acceptansprov 3 på #1230 ef22e559. Endast testfiler kopierades.'
+    printf '%s\n' 'Verifierade acceptansprov 3 på #1230 c2f4097e. Endast testfiler kopierades.'
 fi
 printf '%s\n' 'Verifierade #1187 3264da73 och #1214 951b2dc3 inklusive migrations- och rollbackfiler. Båda har samma 388-bas.'
 
