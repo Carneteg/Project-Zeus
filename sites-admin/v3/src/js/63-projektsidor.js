@@ -213,7 +213,7 @@ function prHuvudHtml(p,farg,lr,budgetText,mandatText,antal){
 // + förlopp + zeus_projekt_leveranskvitton (K3, 376). zeus_nasta_plan_hinder är inte granted till authenticated (237); hindertexten speglas i
 // lage.varfor / puls.orsak / förlopp.vantar_pa. Plats för projektledarens beslut när Claudes migration finns.
 // Etiketter får bara säga det datan bär (Claude GODKÄNN EFTER RÄTTNING på #1144).
-const PR_LEDARBESLUT_PLATS='Väntar på Claudes projektledare (migration).';
+const PR_LEDARBESLUT_PLATS='Okänt i sparat underlag.';
 const PR_PLAN_AKTIV=new Set(['forslag','godkand']);
 const PR_REPO_ORSAK={
  zeus_egen_cell:'Zeus egen kod läses inte av planeringens läsare',
@@ -330,7 +330,7 @@ function prLageKort(lr,puls,plan,forl,hand,ledarbeslut,verifierat){
   +prLageRad('Ansvarig',ansvarig,{tom:lageKant(lr)?'—':LAGE_OKAND})
   +prLageRad('Hinder',hinder,{tom:'Inget hinder i det lästa underlaget.',klass:hinder?'pr-lage-hinder':''})
   +prLageRad('När Zeus agerar igen',agerar,{tom:lageKant(lr)?'Okänt':LAGE_OKAND})
-  +prLageRad('Projektledarens senaste beslut',ledare,{tom:PR_LEDARBESLUT_PLATS,klass:ledare?'':'dampad'})
+  +prLageRad('Projektledarens sparade förslag',ledare,{tom:PR_LEDARBESLUT_PLATS,klass:ledare?'':'dampad'})
   +'</dl>';
  if(prelimText){
   h+='<p class="pr-lage-preliminar" role="status">'+esc(prelimText)+'</p>';

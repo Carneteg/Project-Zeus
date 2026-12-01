@@ -1,0 +1,160 @@
+"""Ägarens ordinarie resa i Chromium med lokala Supabase-svar."""
+import json
+import unittest
+from urllib.parse import urlparse
+
+from tests.test_company_map_browser import ChromiumFall, P1, P2, PROJEKT, RADER
+
+BESLUT_ID = "00000000-0000-4000-8000-000000000033"
+TID = "2026-11-29T11:00:00Z"
+RUBRIK = "Välj villkor för kundprovet"
+
+
+def underlag():
+    beslut = {
+        "id": BESLUT_ID, "project_id": P1, "typ": "ovrigt", "rubrik": RUBRIK,
+        "forklaring": "Det sparade förslaget behöver ett affärsbeslut.",
+        "rekommendation": "Genomför det avgränsade kundprovet.",
+        "vid_ja": "Kundprovet kan beställas.", "vid_nej": "Provet skjuts fram.",
+        "risk": "Litet urval", "alternativ": ["Avvakta"], "status": "vantar",
+        "beslutsklass": "affar", "fragat_av": "Projektledaren", "skapad_at": TID,
+    }
+    return {
+        "board_projects": PROJEKT,
+        "zeus_rollhandelse": RADER,
+        "zeus_projektledare_arbete_390": [{
+            "project_id": P1, "lage": "vantar_agare", "orsak": "Inväntar svaret",
+            "agarbeslut_id": BESLUT_ID, "uppfoljning_at": None, "updated_at": TID,
+        }],
+        "zeus_agarbeslut": [beslut],
+        "zeus_beslutsko": [{
+            "kalla": "agarbeslut", "id": BESLUT_ID, "niva": "projekt", "project_id": P1,
+            "projekt": "Elpriskollen", "rubrik": RUBRIK, "prioritet": "normal",
+            "skapad_at": TID, "svar": "zeus_agarbeslut_svara",
+        }],
+        "zeus_projekt_leveranskvitton": [{
+            "order_id": 41, "project_id": P1, "pr_nummer": 41, "mergad_sha": "a" * 40,
+            "adress": "https://exempel.test/priser", "status": "klar", "klar_at": TID,
+        }],
+    }
+
+
+SUPABASE = r"""
+export function createClient() {
+  const tables = window.ownerTables;
+  return {
+    auth: {
+      getSession: async () => ({data: {session: {user: {id: '1', email: 'agare@example.test'}, access_token: 'fixture'}}}),
+      onAuthStateChange() {},
+      signOut: async () => ({})
+    },
+    rpc: async name => ({data: name === 'is_admin' ? true : name === 'zeus_projektens_lage' ? [] : null, error: null}),
+    functions: {invoke: async () => ({data: null, error: null})},
+    channel(name, options) {
+      const channel = {
+        on(type, filter, fn) {
+          if (name === 'zeus-agarvy' && options?.config?.private === true &&
+              type === 'broadcast' && filter.event === 'underlag_andrat') window.ownerSignal = fn;
+          return channel;
+        },
+        subscribe() {return channel;}
+      };
+      return channel;
+    },
+    removeChannel: async () => {},
+    from(table) {
+      const filters = [], sorts = [];
+      let limit = Infinity, one = false;
+      const query = {
+        select() {return query;},
+        eq(key, value) {filters.push(r => r[key] === value); return query;},
+        neq(key, value) {filters.push(r => r[key] !== value); return query;},
+        in(key, values) {filters.push(r => values.includes(r[key])); return query;},
+        is(key, value) {return query.eq(key, value);},
+        order(key, {ascending = true} = {}) {sorts.push([key, ascending]); return query;},
+        limit(n) {limit = n; return query;},
+        or() {return query;}, gte() {return query;}, lt() {return query;}, range() {return query;},
+        maybeSingle() {one = true; return query;}, single() {one = true; return query;},
+        then(ok, fail) {
+          let rows = (tables[table] || []).filter(r => filters.every(f => f(r)));
+          for (const [key, asc] of [...sorts].reverse()) {
+            rows.sort((a,b) => (a[key] > b[key] ? 1 : a[key] < b[key] ? -1 : 0) * (asc ? 1 : -1));
+          }
+          rows = rows.slice(0, limit);
+          return Promise.resolve({data: one ? rows[0] ?? null : rows, error: null}).then(ok, fail);
+        }
+      };
+      return query;
+    }
+  };
+}
+"""
+
+
+class AgarvyBrowser(ChromiumFall):
+    def oppna(self, hashdel, bredd=1280):
+        context = self.browser.new_context(viewport={"width": bredd, "height": 900})
+        self.addCleanup(context.close)
+        page = context.new_page()
+        page.add_init_script("window.ownerTables = " + json.dumps(underlag()) + ";")
+
+        def svara(route):
+            url = urlparse(route.request.url)
+            if url.hostname == "esm.sh":
+                return route.fulfill(content_type="application/javascript", body=SUPABASE)
+            if url.hostname == "kommandobryggan.test" and url.path == "/v3/":
+                return route.fulfill(content_type="text/html", body=self.html)
+            if url.hostname == "kommandobryggan.test" and url.path == "/v3/PARITET.json":
+                return route.fulfill(content_type="application/json", body=self.paritet)
+            return route.abort()
+
+        page.route("**/*", svara)
+        page.goto("https://kommandobryggan.test/v3/#" + hashdel, wait_until="domcontentloaded")
+        page.wait_for_selector("#app:not([hidden])")
+        return page
+
+    def test_portfolj_projekt_team_beslut_och_realtid(self):
+        page = self.oppna("alla-projekt")
+        oversikt = page.locator("[data-agarportfolj]")
+        oversikt.wait_for()
+        self.assertIn("Affärsnyttan är okänd", oversikt.inner_text())
+        self.assertIn("PR #41", oversikt.inner_text())
+        self.assertTrue(oversikt.get_by_role("link", name=RUBRIK).is_visible())
+
+        page.locator(f'a.pr-alla-kort[href="#projektsida/{P1}"]').click()
+        projekt = page.locator("[data-agarprojekt]")
+        projekt.wait_for()
+        self.assertEqual(projekt.locator("[data-agarteams] a").count(), 8)
+        projekt.locator(f'a[href="#projektsida/{P1}/team/projektledare"]').first.click()
+        team = page.locator('[data-agarteam="projektledare"]')
+        team.locator(f'a[href="#projektsida/{P1}/beslut/{BESLUT_ID}"]').click()
+        beslut = page.locator("[data-agarbeslut]")
+        beslut.get_by_role("heading", name=RUBRIK, exact=True).wait_for()
+        self.assertIn("Avvakta", beslut.inner_text())
+        self.assertIn("Litet urval", beslut.inner_text())
+        self.assertIn("Okänt", beslut.inner_text())
+
+        page.evaluate("""() => {
+            window.ownerTables.zeus_agarbeslut[0].rekommendation = 'Ny bedömning i källan.';
+            window.ownerSignal({payload: {rekommendation: 'Främmande meddelandetext'}});
+        }""")
+        beslut.get_by_text("Ny bedömning i källan.", exact=True).wait_for(timeout=7000)
+        self.assertNotIn("Främmande meddelandetext", beslut.inner_text())
+
+    def test_mobil_okant_team_och_isolerat_beslut(self):
+        page = self.oppna("projektsida/" + P1, bredd=390)
+        projekt = page.locator("[data-agarprojekt]")
+        projekt.locator(f'a[href="#projektsida/{P1}/team/sales"]').click()
+        sales = page.locator('[data-agarteam="sales"]')
+        self.assertIn("Okänt", sales.inner_text())
+        self.assertIn("Risk", sales.inner_text())
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 1)
+
+        page.evaluate("(hash) => { location.hash = hash; }", f"projektsida/{P2}/beslut/{BESLUT_ID}")
+        beslut = page.locator("[data-agarbeslut]")
+        beslut.get_by_text("Beslutet finns inte i det här projektets lästa underlag.").wait_for()
+        self.assertNotIn(RUBRIK, beslut.inner_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

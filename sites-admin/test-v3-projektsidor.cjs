@@ -185,7 +185,7 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(ctx.prLageKort(lrP1, null, null, null, [], null, { fel: false, rad: null }).includes('Inget verifierat resultat ännu.'), 'inget kvitto');
   assert(ctx.prLageKortKort(lrP1, null, null, null, { fel: true, rad: null }).includes('Verifierat:</b> Kunde inte läsas.'), 'kompakt läsfel');
   assert(lageHtml.includes('Hinder') && lageHtml.includes('När Zeus agerar igen'), 'hinder och agerar igen');
-  assert(lageHtml.includes('Projektledarens senaste beslut') && lageHtml.includes(ctx.PR_LEDARBESLUT_PLATS), 'plats för projektledare');
+  assert(lageHtml.includes('Projektledarens sparade förslag') && lageHtml.includes(ctx.PR_LEDARBESLUT_PLATS), 'plats för projektledare');
   assert(lageHtml.includes('preliminär') && lageHtml.includes('ingen läsning av repot registrerades'), 'preliminär med mänsklig orsak');
   assert(!lageHtml.includes('repo_ej_last'), 'rå repo_orsak-kod visas inte');
   assert((lageHtml.match(/preliminär/gi) || []).length === 1, 'preliminär bara en gång (inte i hinder)');
@@ -217,7 +217,7 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(sida.includes('pr-sida') && sida.includes('pr-kedja'), 'projektsida med kedja');
   assert(sida.includes('pr-lage') && sida.includes('Svara Proceed eller Adjust'), 'projektläge med nästa åtgärd');
   assert(sida.includes('preliminär') || sida.includes('Preliminär'), 'preliminär plan på projektsida');
-  assert(sida.includes('Projektledarens senaste beslut'), 'projektledar-rad på sida');
+  assert(sida.includes('Projektledarens sparade förslag'), 'projektledar-rad på sida');
   assert(sida.includes('Idé') && sida.includes('Baslinje') && sida.includes('Besök'), 'sex kedjesteg');
   assert(sida.includes('Baslinje Proceed'), 'P1-beslut syns');
   assert(!sida.includes('Godkänn idé'), 'P2-beslut saknas på P1 (M3)');
