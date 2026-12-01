@@ -41,7 +41,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 3084f136b5ed072186efb46ab9c5dc60f20c68bb
+          ref: a4bb93ee1e1128e9507d2a200d4066adb6ebf897
           path: .zeus-ci/g0-388
           persist-credentials: false
       - name: Prova exakta migrationskällor och återställningen

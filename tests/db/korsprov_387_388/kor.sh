@@ -19,11 +19,11 @@ verifiera() {
 }
 
 [ "$(git -C "$B18" rev-parse --verify HEAD)" = 9576919e860aa6e12c5dea87672158a395abbee8 ]
-[ "$(git -C "$G0" rev-parse --verify HEAD)" = 3084f136b5ed072186efb46ab9c5dc60f20c68bb ]
+[ "$(git -C "$G0" rev-parse --verify HEAD)" = a4bb93ee1e1128e9507d2a200d4066adb6ebf897 ]
 verifiera "$G0/supabase/migrations/388_g0_intag_och_status.sql" 88239b5b3343d3378777c27b56830df01096ae40
 verifiera "$G0/supabase/rollback/388_g0_intag_och_status.sql" 8ace551ed3415283ea9be97a9c6843e3f9e6daa8
 verifiera "$G0/supabase/migrations/386_baslinje_omforsok.sql" ed98105af5550be954fd3b0072db60ec06b2f27b
-verifiera "$G0/tests/db/g0_388.sh" df8eece3877926b02856990ea9e6d61d634b9b16
+verifiera "$G0/tests/db/g0_388.sh" 23b7691da6e4d21d138303815a4e6016f4a3d6d0
 verifiera "$G0/tests/db/g0_388.sql" 130dfa04c99f8557b1e12a723cc8c46546a5c868
 
 PROV="$TMP/prov"
@@ -40,10 +40,10 @@ tests/db/funktionskvitto_387.sql 238baf395879556328a452600a103593c1308eda
 tests/db/leveranskvitto_376.sh b8b5b40d94b0f07a0414363d854dd04bcd2a510e
 B18_BLOBS
 patch --batch --forward --fuzz=0 -p0 -d "$PROV" -i "$DIR/provtillagg.patch"
-verifiera "$PROV/tests/db/g0_388.sh" b31ce99da24d090bba0037759c0d73f1099130ec
+verifiera "$PROV/tests/db/g0_388.sh" 71de081cc7dff06ffbc9e14cbded97b9951cc348
 verifiera "$PROV/tests/db/g0_388.sql" a707d7cf02857673620ee75b6bb26cf4903349ac
 
-printf '%s\n' 'Diagnostik: källorna 387/388 och rollbacks är oförändrade. Provordningen är 382→384→385→386 före 388.'
+printf '%s\n' 'Verifierade #1210 9576919e och #1213 a4bb93ee med ordinarie 386-ordning och byteidentiska 387-/388-rollbackfiler.'
 env -i PATH="$PATH" LANG=C.UTF-8 PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=postgres sh -eu -c '
     serverversion=$(psql -XAt -v ON_ERROR_STOP=1 -d postgres -c "show server_version_num")
     case "$serverversion" in
