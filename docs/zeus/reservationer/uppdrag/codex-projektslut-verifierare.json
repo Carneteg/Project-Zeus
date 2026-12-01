@@ -6,7 +6,7 @@
   "granskare": "fristående granskare",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "cloud/projektslut_*.py, cloud/test_projektslut_*.py, scripts/projektslut_verifierare.py, tests/db/projektslut_verifierare*, egen överlämning",
+  "skrivomrade": "cloud/projektslut_*.py, cloud/test_projektslut_*.py, scripts/projektslut_verifierare.py, tests/db/projektslut_verifierare*, egen överlämning, migration och rollback 392, 392 i STATUS.json, tests/db/selftest.sh och den villkorade testincheckningen av 390 i .github/workflows/kontrakt.yml",
   "klart": "Samma verkliga ärendetyp kan hämtas och återupptas utan dubbel anspråkstagning. Arbetaren binder varje prov eller hinder till rätt projekt, plan, krav och release och lämnar ärendet för teknisk uppföljning.",
   "beroenden": "390 som separat projektpilot och produktprovet i #1218; registrerade befintliga läsbehörigheter för en skarp körning.",
   "kraver_tobias": "Inget nytt mandat eller någon ny behörighet begärs.",
