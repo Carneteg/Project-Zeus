@@ -1,6 +1,6 @@
 # G0 · Mandatets produktkriterier
 
-Codex bygger på `codex/g0-mandat-kriterier` ovanpå exakt `a4bb93ee1e1128e9507d2a200d4066adb6ebf897` i #1213. Claude är reserv. Provet fortsätter med vattenståndsidén från [#1207](https://github.com/Carneteg/Project-Zeus/pull/1207).
+Codex bygger på `codex/g0-mandat-kriterier`. 388 landade på main i [#1213](https://github.com/Carneteg/Project-Zeus/pull/1213). Claude är reserv. Provet fortsätter med vattenståndsidén från [#1207](https://github.com/Carneteg/Project-Zeus/pull/1207).
 
 Kör `bash scripts/g0_mandat.sh` från utcheckningen med Docker, Python 3 och Node. Om 388 ännu saknas i repot, hämta `git fetch --no-tags origin a4bb93ee1e1128e9507d2a200d4066adb6ebf897` före provet. Startad PG16 använder Unix-socket utan nätverk. SQL avvisar en omärkt bas. Varje fall körs med workerns transaktionsgränser i en egen kastbar klon som avvecklas efter provet. [388](https://github.com/Carneteg/Project-Zeus/pull/1213)
 
@@ -15,6 +15,6 @@ Ett oberoende SELECT mot drift den 1 december kl. 10.58.13 CET fann åtta mandat
 
 391 stoppar den kända utfyllnaden när ett nytt mandat attesteras. Skillnader i versaler, blanksteg och slutskiljetecken räknas som samma kriterium. Godtagna originaltexter sparas ordagrant. Board-idéråd ombeds att ange tre prövbara utfall i själva produkten. Klienterna delar samma parser och förifyller bara produktproven. Ägaren kan frivilligt redigera eller ange egna krav, också i vägen där ägaren går vidare utan Styrelsen. Ett aktuellt ägarunderlag med ofullständigt KÖR eller ÄNDRA får ett internt omtag som tar med tidigare delprov och följer befintligt rondtak. Efter taket öppnas ett versionsbundet teknikärende som återanvänds vid replay. VÄNTA och STOPPA utlöser inget tekniskt omtag. Befintliga mandat rörs inte. [Rond 132](https://github.com/Carneteg/Project-Zeus/blob/main/supabase/migrations/132_ide_auto_rond.sql#L17)
 
-PR-basen är `claude/g0-intag-och-status` medan #1213 väntar. Integrera mot main efter 388 och pröva den exakta kombinationen före merge. `scripts/g0_mandat.sh` är ett fristående prov, och körs en gång i Kontrakts slut-1. Det prövar verklig kö och attest med tre, ett och noll produktprov, VÄNTA/STOPPA, omtagsgräns, återspel och exakt schemarollback. Ordinarie klienttester och 391:s självtest går också i Kontrakt.
+PR-basen är main efter att 388 landade i `7ff776f9`. De fem mandatfallen passerade i [PostgreSQL 16 på föregående revision](https://github.com/Carneteg/Project-Zeus/actions/runs/46662317520/job/142695292454). `scripts/g0_mandat.sh` är ett fristående prov, och körs en gång i Kontrakts slut-1. Det prövar verklig kö och attest med tre, ett och noll produktprov, VÄNTA/STOPPA, omtagsgräns, återspel och exakt schemarollback. Ordinarie klienttester och 391:s självtest går också i Kontrakt.
 
 Andelen byggorder godkända på första försöket var 14 av 42 vid #1207:s läsning den 1 december kl. 06.14 CET. [G0-överlämning](https://github.com/Carneteg/Project-Zeus/blob/6f300f6263c11a3d553956880188667d69baae77/docs/zeus/overlamning/codex-g0-simulering.md)

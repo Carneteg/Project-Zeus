@@ -28,7 +28,7 @@ select zeus_projektforstaelse_svep();
 select pg_temp.bekrafta(exists (
   select 1 from zeus_projekt_utdrag where project_id = :'projekt'::uuid
     and sokvag = 'ide/kort' and last and text like '%Vattenstånd i centimeter visas%'
-    and text like '%Mättid och ort visas%' and text like '%Saknad data visas tydligt%'
+    and text like '%Badtemperatur i grader Celsius visas med mättid och ort%' and text like '%Saknad data visas tydligt%'
 ), 'svepet gav inte ett läst källutdrag med mandatets tre låsta krav');
 select id as forsta from agent_tasks where goal like '[TEXTLÄGE] [PROJEKTANALYS ' || :'projekt' || ']%'
   and status = 'pending' \gset
@@ -41,10 +41,10 @@ create function pg_temp.modellsvar(p_fel_citat boolean) returns text language sq
           'kallor', jsonb_build_array(jsonb_build_object('sokvag', 'ide/kort', 'citat', 'Projektet har inget läsbart repo och inga ägarfiler; det här är dess underlag.'))),
         jsonb_build_object('text', 'Mandatet kräver att vattenståndet visas i centimeter.',
           'kallor', jsonb_build_array(jsonb_build_object('sokvag', 'ide/kort', 'citat', 'Vattenstånd i centimeter visas'))),
-        jsonb_build_object('text', 'Mandatet kräver att mättid och ort går att se.',
+        jsonb_build_object('text', 'Mandatet kräver att badtemperatur i grader Celsius, mättid och ort går att se.',
           'kallor', jsonb_build_array(jsonb_build_object('sokvag', 'ide/kort', 'citat',
             case when p_fel_citat then 'Vattenståndet är bekräftat av tiotusen betalande användare.'
-                 else 'Mättid och ort visas' end))))),
+                 else 'Badtemperatur i grader Celsius visas med mättid och ort' end))))),
       'action_plan', jsonb_build_array(
         jsonb_build_object('nr', 1, 'text', 'Teknisk specifikation och databasdesign. Klart när båda ligger under docs/.'),
         jsonb_build_object('nr', 2, 'text', 'Prioriterad arbetslista för fas 1. Klart när den är ordnad efter beroenden.')),

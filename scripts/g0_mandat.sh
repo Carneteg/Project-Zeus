@@ -109,7 +109,7 @@ AGARE=$(sed -n "s/.*agare constant text := '\(.*\)';/\1/p" "$DB_DIR/leveranskvit
 for fall in med_produkttester med_delprov utan_produkttester styrelsen_vantar styrelsen_stoppar; do
   BESLUT=KÖR
   case "$fall" in
-    med_produkttester) PRODUKTTESTER=$'Produktprov: Vattenstånd i centimeter visas\nProduktprov: Mättid och ort visas\nProduktprov: Saknad data visas tydligt' ;;
+    med_produkttester) PRODUKTTESTER=$'Produktprov: Vattenstånd i centimeter visas\nProduktprov: Badtemperatur i grader Celsius visas med mättid och ort\nProduktprov: Saknad data visas tydligt' ;;
     med_delprov) PRODUKTTESTER=$'Produktprov: Vattenstånd i centimeter visas\nProduktprov: VATTENSTÅND I CENTIMETER VISAS.\nProduktprov: Vattenstånd  i centimeter visas ;' ;;
     utan_produkttester) PRODUKTTESTER='' ;;
     styrelsen_vantar) PRODUKTTESTER=''; BESLUT=VÄNTA ;;
@@ -119,14 +119,14 @@ for fall in med_produkttester med_delprov utan_produkttester styrelsen_vantar st
     'Budget: bygge 10 kr, verktyg 0 kr, annonser 0 kr.' "$PRODUKTTESTER" \
     'Stoppvillkor: mätstationen inte kan anges.' \
     'Effort: S — en lässida.' \
-    'Teknisk svårighet: Låg — ett observationsvärde.' \
+    'Teknisk svårighet: Låg — två observationsvärden.' \
     'Affärspotential: Osäker — kundbevis ingår inte.')
   KRITERIER=$(node - "$REPO/sites-admin/src/js/05b-ide-produkttester.js" "$fall" "$STYRELSESVAR" <<'JS'
 const {readFileSync} = require("node:fs");
 const [path, testCase, boardText] = process.argv.slice(2);
 const parse = Function(readFileSync(path, "utf8") + "\nreturn ideProduktprov")();
 const criteria = parse(boardText);
-const product = ["Vattenstånd i centimeter visas", "Mättid och ort visas", "Saknad data visas tydligt"];
+const product = ["Vattenstånd i centimeter visas", "Badtemperatur i grader Celsius visas med mättid och ort", "Saknad data visas tydligt"];
 const expected = testCase === "med_produkttester" ? product : testCase === "med_delprov" ? product.slice(0, 1) : [];
 if (JSON.stringify(criteria) !== JSON.stringify(expected)) {
   throw new Error("Oväntade produktförslag från den delade klientkoden: " + JSON.stringify(criteria));
