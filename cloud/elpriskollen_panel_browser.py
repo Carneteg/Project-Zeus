@@ -246,7 +246,8 @@ def published_list(page):
             hours = list(range(start, end))
     return {"today_hours": len(prices), "tomorrow_hours": len(tomorrow["rows"]),
             "price_at_18": prices.get("18"), "today_prices": prices,
-            "window_hours": hours, "window_marking_visible": bool(hours),
+            "window_hours": hours, "window_evidence_method": "visible_day_summary",
+            "window_marking_visible": None,
             "unit_visible": bool(re.search(r"öre\s*/\s*kwh", today["summary"], re.I)),
             "tomorrow_notice": tomorrow["missing"], "source_profile": "publicerade_dagslistor"}
 
@@ -265,6 +266,7 @@ def snapshot_frame(page, out, participant, step):
                 "price_at_18": today[18][0] if 18 in today else None,
                 "today_prices": {str(h): row[0] for h, row in today.items() if isinstance(h, int)},
                 "window_hours": [h for h, (_, row) in today.items() if isinstance(h, int) and row["window"][0]],
+                "window_evidence_method": "table_row_markings", "source_profile": "timtabeller",
                 "unit_visible": unit,
                 "tomorrow_notice": visible_text(page, PROFILE["missing"])}
     rendered["window_marking_visible"] = bool(rendered["window_hours"]) and highlighted(today, "window", set(rendered["window_hours"]))

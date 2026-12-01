@@ -256,6 +256,37 @@ class PanelReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "screenshot_changed"):
             self.summary(a,b)
 
+    def test_summary_and_table_keep_distinct_evidence_for_the_planning_task(self):
+        task = "planera_tre_timmar"
+        self.catalog["profiles"][0]["task_ids"] = [task]
+        self.catalog["tasks"] = [{"id": task, "instruction": "Planera tre timmar i följd."}]
+        self.catalog["qa_only"]["acceptance_by_task"] = {task: {"criteria": ["K2"]}}
+        runs = [self.evidence(name, name, 19) for name in ("first", "repeat")]
+        for profile, method, marked, hours, status, wording in (
+            ("publicerade_dagslistor", "visible_day_summary", None, [17, 18, 19], "observed", "sammanfattning"),
+            ("timtabeller", "table_row_markings", True, [17, 18, 19], "observed", "markerade timrader"),
+            ("timtabeller", "table_row_markings", False, [17, 18, 19], "unknown", "saknas"),
+            ("publicerade_dagslistor", None, True, [17, 18, 19], "unknown", "saknas"),
+            ("publicerade_dagslistor", "table_row_markings", True, [17, 18, 19], "unknown", "saknas"),
+            ("publicerade_dagslistor", "visible_day_summary", None, [12, 13, 14], "deviation", "12.00–15.00"),
+        ):
+            with self.subTest(method=method, hours=hours, marked=marked):
+                for directory in runs:
+                    path = directory / "report.json"
+                    entry = json.loads(path.read_text())
+                    observation = entry["participants"][0]["observation"]
+                    observation["frames"][-1]["rendered"].update(
+                        source_profile=profile, window_evidence_method=method,
+                        window_marking_visible=marked, window_hours=hours)
+                    path.write_text(json.dumps(entry))
+                item, = self.summary(*runs)["observations"]
+                self.assertEqual((item["criteria"], item["result"], item["repeat_result"]), (["K2"], status, status))
+                self.assertIn(wording, item["observed_response"])
+                if method == "visible_day_summary":
+                    self.assertNotIn("markerade", item["observed_response"])
+                for reading in item["window_evidence"].values():
+                    self.assertEqual(reading, {"method": method, "hours": hours, "row_marking_visible": marked})
+
     def test_disagreeing_reproduction_or_fixture_does_not_create_a_candidate(self):
         a = self.evidence("first", "run-a", 777.0)
         b = self.evidence("repeat", "run-b", 666.0)

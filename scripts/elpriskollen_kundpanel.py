@@ -112,7 +112,7 @@ def assess(task, participant, mobile):
     frame = obs["frames"][-1]
     result = frame["rendered"]
     if result["today_hours"] != 24 or obs["price_requests"] == 0:
-        return "unknown", "Dagens läsbara timtabell eller prisanrop saknar verifierbart underlag."
+        return "unknown", "Dagens läsbara timpriser eller prisanrop saknar verifierbart underlag."
     prices = means(fixture(CLOCK.date(), "SE2"), CLOCK.date())
     if task == "saknat_morgondagspris":
         if not result["tomorrow_notice"]:
@@ -134,14 +134,24 @@ def assess(task, participant, mobile):
         okay = abs(price - prices[18]) <= 0.051 and result["unit_visible"]
         if mobile:
             okay = okay and frame["viewport"]["viewport"] == 360 and frame["viewport"]["content"] <= 360
-        return ("observed" if okay else "deviation"), f"SE2, klockan 18: {price} i tabellen. Enhet synlig: {result['unit_visible']}. Bredd {frame['viewport']['content']} px."
+        display = "i timlistan" if result.get("source_profile") == "publicerade_dagslistor" else "i timtabellen"
+        return ("observed" if okay else "deviation"), f"SE2, klockan 18: {price} {display}. Enhet synlig: {result['unit_visible']}. Bredd {frame['viewport']['content']} px."
     if task == "planera_tre_timmar":
         first = min(range(22), key=lambda h: sum(prices[h+i] for i in range(3)))
-        if not result["window_hours"] or not result.get("window_marking_visible"):
+        hours = sorted(result.get("window_hours", []))
+        if not hours:
             return "unknown", "Ett synligt sammanhängande tretimmarsfönster kunde inte identifieras säkert."
-        hours = sorted(result["window_hours"])
         okay = hours == list(range(first, first+3))
-        return ("observed" if okay else "deviation"), f"Markerade timmar i dagens tabell: {hours}."
+        method = result.get("window_evidence_method")
+        if (method == "visible_day_summary" and result.get("source_profile") == "publicerade_dagslistor"
+                and result.get("window_marking_visible") is None):
+            response = f"I dagens synliga sammanfattning anges intervallet {hours[0]:02d}.00–{hours[-1]+1:02d}.00."
+        elif (method == "table_row_markings" and result.get("source_profile") == "timtabeller"
+              and result.get("window_marking_visible") is True):
+            response = f"Visuellt markerade timrader i dagens tabell: {hours}."
+        else:
+            return "unknown", "En entydig läsbar sammanfattning eller synlig radmarkering saknas."
+        return ("observed" if okay else "deviation"), response
     raise ValueError("unknown_task")
 
 
@@ -197,6 +207,17 @@ def summarize(catalog, snapshot, original, repeat, out, *, previous=None):
                     "same_observation": response == second_response,
                     "artifact": original.name + "/report.json", "repeat_artifact": repeat.name + "/report.json"}
             frames = (p1["observation"] or {}).get("frames", [])
+            if task == "planera_tre_timmar":
+                item["criterion_scope"] = "K2:s billigaste sammanhängande tretimmarsfönster."
+                item["window_evidence"] = {}
+                for label, participant in (("first", p1), ("repeat", p2)):
+                    captured = (participant["observation"] or {}).get("frames", [])
+                    reading = captured[-1]["rendered"] if captured else {}
+                    item["window_evidence"][label] = {
+                        "method": reading.get("window_evidence_method"),
+                        "hours": reading.get("window_hours", []),
+                        "row_marking_visible": reading.get("window_marking_visible"),
+                    }
             if prior_candidates:
                 item["retest_of"] = [key for key, candidate in prior_candidates.items()
                                      if candidate["finding"]["task_id"] == task and candidate["finding"]["profile_id"] == profile["id"]]

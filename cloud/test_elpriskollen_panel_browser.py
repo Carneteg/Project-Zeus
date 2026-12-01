@@ -121,7 +121,10 @@ class PanelBrowserTest(unittest.TestCase):
             returning, failure = [item["observation"] for item in result["participants"]]
             self.assertEqual((returning["selected_area"], returning["area_after_reload"]), ("SE4", "SE4"))
             self.assertTrue(returning["reloaded"])
-            self.assertIs(returning["frames"][-1]["rendered"]["unit_visible"], True)
+            table = returning["frames"][-1]["rendered"]
+            self.assertIs(table["unit_visible"], True)
+            self.assertEqual(table["window_evidence_method"], "table_row_markings")
+            self.assertIs(table["window_marking_visible"], True)
             self.assertEqual(returning["network"]["beacons_blocked"], 2)
             self.assertEqual(failure["network"]["unexpected_blocked"], 0)
             self.assertIn("Kunde inte", failure["frames"][-1]["text"])
@@ -144,6 +147,8 @@ class PanelBrowserTest(unittest.TestCase):
             view = panel.published_list(page)
             self.assertEqual(view["price_at_18"], 19.0)
             self.assertEqual(view["window_hours"], [17, 18, 19])
+            self.assertEqual(view["window_evidence_method"], "visible_day_summary")
+            self.assertIsNone(view["window_marking_visible"])
             self.assertEqual(view["tomorrow_hours"], 0)
             self.assertIn("13", view["tomorrow_notice"])
             page.locator(".sammanfattning").evaluate("e => e.style.opacity = '0'")
