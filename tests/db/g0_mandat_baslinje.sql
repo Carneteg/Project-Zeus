@@ -112,3 +112,80 @@ select pg_temp.bekrafta((
   and exists (select 1 from zeus_projektmandat where project_id=:'projekt'::uuid and board_sha=:'board_sha'),
   'omtaget och nytt svep ska bevara mandatet och ge precis en citerad rapport med dess Proceed/Adjust-beslut');
 \echo G0: samma attesterade projekt gav tre låsta krav i ide/kort. Ett felcitat gav omtag, tre korrekta citat gav en sparad baslinje och en väntande beslutsfråga.
+
+-- Fortsätt med den öppna beslutsraden från just den citerade baslinjen.
+select a.id as g0_analys, a.agarbeslut_id as g0_beslut
+from zeus_projektanalys a join zeus_agarbeslut b on b.id=a.agarbeslut_id
+where a.project_id=:'projekt'::uuid and a.status='vantar_svar'
+  and b.project_id=a.project_id and b.bunt='baslinje' and b.status='vantar' \gset
+
+begin;
+-- 332 kan erbjuda ett isolerat A-steg redan före Proceed. Det är ett
+-- provisoriskt utkast. I detta prov står den ordinarie planinställningen av.
+select pg_temp.bekrafta((zeus_startprofil_332(:'projekt'::uuid)).status='utkast'
+  and zeus_startklar_332(:'projekt'::uuid)
+  and (zeus_installning('bygge.planera_auto') #>> '{}')='false'
+  and not exists (select 1 from zeus_malprofil where project_id=:'projekt'::uuid),
+  'ett provisoriskt internt A-steg ska vara möjligt utan sparad ägarprofil; automatiken är av');
+
+create function pg_temp.neka_falsk_proceed(beslut uuid)
+returns void language plpgsql as $$
+begin
+  perform zeus_agarbeslut_svara(beslut, 'ja', null);
+  raise exception 'G0: ägarclaims i direkt SQL gick igenom utan authenticator';
+exception when raise_exception then
+  if sqlerrm not like 'zeus_spärr: bara ägaren svarar på baslinjen%' then raise; end if;
+end $$;
+
+set local role authenticated;
+select set_config('request.jwt.claims', :'g0_fixture_owner_claims', true) as satt \gset
+select pg_temp.neka_falsk_proceed(:'g0_beslut'::uuid);
+reset role;
+select pg_temp.bekrafta(exists (select 1 from zeus_agarbeslut where id=:'g0_beslut'::uuid and status='vantar')
+  and not exists (select 1 from zeus_malprofil where project_id=:'projekt'::uuid),
+  'försöket med falsk SQL-session lämnade en halv attest');
+
+-- Simulerat ägarbeslut genom samma autentiseringsväg som PostgREST använder.
+set local session authorization authenticator;
+set local role authenticated;
+select set_config('request.jwt.claims', :'g0_fixture_owner_claims', true) as satt \gset
+select zeus_agarbeslut_svara(:'g0_beslut'::uuid, 'ja', null) as svar \gset
+reset role;
+reset session authorization;
+select set_config('request.jwt.claims', '', true) as satt \gset
+select pg_temp.bekrafta((
+  select count(*)=1 from zeus_malprofil m
+  join zeus_projektanalys a on a.id=m.analys_id and a.project_id=m.project_id
+  join zeus_agarbeslut b on b.id=a.agarbeslut_id and b.project_id=m.project_id
+  where m.project_id=:'projekt'::uuid and m.analys_id=:'g0_analys'::uuid and b.id=:'g0_beslut'::uuid
+    and m.status='gallande' and m.kalla='agare_proceed' and m.profil=a.framtid and m.gap=a.gap
+    and a.status='godkand' and a.godkand_kalla='beslutskon' and b.status='verkstalld'
+    and m.intakt_3m_sek is null and m.intakt_12m_sek is null
+) and zeus_projekt_baslinje_godkand(:'projekt'::uuid)
+  and not exists (select 1 from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || :'projekt' || ']%')
+  and zeus_nasta_plan_hinder(:'projekt'::uuid) like '%bygge.planera_auto är av%',
+  'ägarsvaret ska spara den exakta målprofilen och respektera avstängd planering');
+
+-- Testar den befintliga inställningen påslagen i just den kastbara klonen.
+-- Inga plan-, order- eller repoobjekt läggs in för hand.
+update zeus_installningar set varde='true' where nyckel='bygge.planera_auto';
+select pg_temp.bekrafta(zeus_nasta_plan_hinder(:'projekt'::uuid) is null,
+  'planering hindras i den positiva klonen: ' || coalesce(zeus_nasta_plan_hinder(:'projekt'::uuid), 'okänt'));
+select zeus_byggplan_planera() as g0_planering \gset
+select zeus_byggplan_planera();
+select pg_temp.bekrafta((
+  select count(*)=1 from agent_tasks t where t.goal like '[TEXTLÄGE] [BYGGPLAN ' || :'projekt' || ']%'
+) and exists (
+  select 1 from agent_tasks t join agent_events e on e.task_id=t.id join zeus_workspaces w on w.id=t.workspace_id
+  where t.id=:'g0_planering'::uuid and t.status='pending' and w.slug='zeus'
+    and t.goal like '[TEXTLÄGE] [BYGGPLAN ' || :'projekt' || '] [KLASS:skriva] [KRITISK] %'
+    and t.goal like '%vattenstånd och badtemperatur%'
+    and t.goal like '%[BASELINE ' || :'g0_analys' || ']%'
+    and t.goal like '%"repo_last": false%' and t.goal like '%"repo_orsak": "repo_saknas"%'
+    and e.event_type='byggplan_planering' and e.data->>'project_id'=:'projekt' and e.data->>'klass'='A'
+) and zeus_projekt_kallrepo(:'projekt'::uuid) is null
+  and not exists (select 1 from zeus_byggplaner where project_id=:'projekt'::uuid)
+  and not exists (select 1 from zeus_byggorder where project_id=:'projekt'::uuid),
+  'svepet ska köa exakt en A-planering med samma baslinje och båda mätvärdena, utan repo, plan eller order');
+commit;
+\echo G0: simulerat Proceed sparade samma projekts målprofil. Automatiken av gav ingen planering. Lokalt påslagen automatik gav exakt ett A-planeringsuppdrag, inget repokvitto, ingen order.
