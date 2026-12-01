@@ -10,25 +10,31 @@ const AGAR_TEAM={
  finance:{namn:'Finance',roll:'ekonomi'},
  'risk-compliance':{namn:'Risk & Compliance',roll:null},
 };
-// Historiska prov på en bestämd innehållsversion. Aktuell arbetsstatus kommer från rollloggen.
-const AGAR_KUNDPROV={
- '34892b56-244f-4bb0-b2f0-b39827af8644':{
-  slug:'elpriskollen',
-  provtid:'2026-12-01T18:09:32.817274+00:00',
-  sammanfattning:'Fem skriptade profiler gjorde sju uppgifter. Alla sju gav samma observerade utfall i omprovet.',
-  omfattning:'Priser i valt elområde, billigaste tretimmarsperioden, återbesök och besked om morgondagens priser. Provet använde fasta prisdata.',
-  krav:'K1, K2, K3 och K5',
-  rapport:'https://github.com/Carneteg/Project-Zeus/blob/7541d309f9d1529a938936ea50b7808239a75f74/docs/prov/kundpanel/elpriskollen-46711184138/README.md',
-  provfall:'https://github.com/Carneteg/Project-Zeus/blob/0e4054b68eae6fba15ad22709dae61a7b688d9f5/cloud/elpriskollen_panel_cases.json',
- }
-};
-function agarKundprov(pid,projekt){
- if(projekt?.id!==pid||!Object.hasOwn(AGAR_KUNDPROV,pid))return null;
- const prov=AGAR_KUNDPROV[pid];
- return projekt.slug===prov.slug?prov:null;
+// Historiska prov hämtas efter ägarkontroll. Publika klientfiler innehåller bara presentationslogiken.
+async function agarLasKundprov(pid){
+ const {data,error}=await sb.auth.getSession();
+ const token=data?.session?.access_token;
+ if(error||!token)throw new Error('Ägarsession saknas');
+ const svar=await fetch('/api/kundprov?projekt='+encodeURIComponent(pid),{
+  headers:{Authorization:'Bearer '+token},credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(5500)
+ });
+ if(!svar.ok)throw new Error('Kundprovet kunde inte läsas');
+ const rad=await svar.json();
+ if(rad?.projekt_id!==pid)throw new Error('Fel projektsvar');
+ if(rad.prov===null)return null;
+ const p=rad.prov;
+ const repoLank=url=>typeof url==='string'&&url.startsWith('https://github.com/Carneteg/Project-Zeus/');
+ if(!p||!agarTid(p.provtid)||![p.krav,p.sammanfattning,p.omfattning].every(agarText)
+    ||![p.rapport,p.provfall].every(repoLank))throw new Error('Ofullständigt kundprov');
+ if(p.fynd&&(!agarTid(p.fynd.tid)||![p.fynd.rubrik,p.fynd.observation,p.fynd.atgard].every(agarText)
+    ||!repoLank(p.fynd.kalla)))throw new Error('Ofullständigt fynd');
+ return p;
 }
 function agarKundprovHtml(pid,prov){
- return '<section data-kundprov><h3>Arkiverat syntetiskt kundprov</h3><p>'+esc(prov.sammanfattning)+'</p>'
+ const fynd=prov.fynd;
+ const senare=fynd?'<section data-kundfynd><h3>'+esc(fynd.rubrik)+'</h3><p>'+esc(fynd.observation)+'</p>'
+  +'<p>'+esc(fynd.atgard)+'</p><p>Prov avslutat '+agarTidHtml(fynd.tid)+' · <a href="'+esc(fynd.kalla)+'">Läs före- och efterprovet</a></p></section>':'';
+ return senare+'<section data-kundprov><h3>Arkiverat syntetiskt kundprov</h3><p>'+esc(prov.sammanfattning)+'</p>'
   +'<p>'+esc(prov.omfattning)+'</p><dl class="agar-uppgifter"><div><dt>Omprov avslutat</dt><dd>'
   +agarTidHtml(prov.provtid)+'</dd></div><div><dt>Berörda krav i provet</dt><dd><a href="'+esc(prov.provfall)+'">'
   +esc(prov.krav)+'</a></dd></div>'+agarFalt('Kopplad rollhändelse','Koppling saknas i provunderlaget.')
@@ -106,12 +112,13 @@ async function agarLasProjektExtra(pid,detalj){
   .select('*').eq('project_id',pid).in('beslutsklass',['affar','agaratgard']).neq('status','vantar')
   .order('skapad_at',{ascending:false}).order('id',{ascending:false}).limit(8),r=>agarAktuellRad(r,pid)));
  const klassade=detalj?null:agarLasKalla(()=>apLasBeslut(pid));
- const [roller,projektledare,tidigare,agarbeslut]=await Promise.all([logg,ledare,historik,klassade]);
+ const kundlasning=!detalj||detalj.id==='customer-intelligence'?agarLasKalla(()=>agarLasKundprov(pid)):null;
+ const [roller,projektledare,tidigare,agarbeslut,kundprov]=await Promise.all([logg,ledare,historik,klassade,kundlasning]);
  const beslutId=projektledare?.verkstallighet?.data?.[0]?.agarbeslut_id;
  const kopplatBeslut=detalj?.id==='projektledare'&&UUID_RE.test(beslutId||'')?await agarLasKalla(()=>agarLasRader(
   sb.from('zeus_agarbeslut').select('id,project_id,rubrik,risk,alternativ').eq('project_id',pid).eq('id',beslutId).limit(1),
   r=>r?.project_id===pid&&r.id===beslutId&&!!agarText(r.rubrik))):null;
- return {roller,projektledare,tidigare,agarbeslut,kopplatBeslut,hamtat:new Date().toISOString()};
+ return {roller,projektledare,tidigare,agarbeslut,kundprov,kopplatBeslut,hamtat:new Date().toISOString()};
 }
 
 function agarRollstatus(extra,pid){
@@ -165,7 +172,7 @@ function agarRollista(roller,pid,prov=null){
   const lage=rad?'Senast rapporterat: '+RK_STATUS[rad.status][0]:'Rollstatus saknas';
   return '<li><a href="'+esc(agarHref(pid,'team',roll))+'">'+esc(t.namn)+'</a> · '+esc(lage)
     +(agarTid(rad?.tid)?' · '+agarTidHtml(rad.tid):'')
-    +(roll==='customer-intelligence'&&prov?' · Arkiverat kundprov':'')+'</li>';
+    +(roll==='customer-intelligence'&&prov?(prov.fynd?' · Fynd i kundprov':' · Arkiverat kundprov'):'')+'</li>';
  });
  const antal=roller.ok?(saknade?'Minst ':'')+iArbete+' av '+team.length+' team med senast rapporterat pågående arbete.':
   'Antalet team i arbete är okänt.';
@@ -180,7 +187,7 @@ function agarRollista(roller,pid,prov=null){
   +(interna.length?'<h4>Övriga interna roller</h4><ul class="agar-lista">'+interna.join('')+'</ul>':'')
   +(roller.fullt?'<p class="dampad">Äldre rollhändelser kan saknas.</p>':'');
 }
-function agarProjektHtml(pid,{extra,lr,hand,verifierat,fas,projektAt,projekt}){
+function agarProjektHtml(pid,{extra,lr,hand,verifierat,fas,projektAt}){
  const roller=agarRollstatus(extra,pid),ledare=agarLedarModell(extra.projektledare);
  const klassade=extra.agarbeslut?.data;
  const beslut=klassade?.rader.filter(r=>r.project_id===pid)||[];
@@ -200,7 +207,7 @@ function agarProjektHtml(pid,{extra,lr,hand,verifierat,fas,projektAt,projekt}){
   +agarFalt('Läge',lageKant(lr)?lageLageText(lr):null)
   +agarFalt('Nästa åtgärd',lageKant(lr)?lr.nasta_steg:null)
   +agarFalt('Verifierat orderkvitto',prVerifieratText(verifierat))+'</dl></section>'
-  +'<section class="kort"><h3>Teamen</h3>'+agarRollista(roller,pid,agarKundprov(pid,projekt))+'</section>'
+  +'<section class="kort"><h3>Teamen</h3>'+agarRollista(roller,pid,extra.kundprov?.data)+'</section>'
   +'<section class="kort"><h3>Beslut för dig</h3>'
   +(beslut.length?agarBeslutslista(beslut,pid):antal===null?'':'<p>Inga ägarbeslut i den lästa kön.</p>')
   +(antal===null?'<p class="dampad">Hela beslutsläget är okänt. Kön eller dess klassning kunde inte läsas fullständigt.</p>':'')
@@ -219,11 +226,11 @@ function agarBelaggText(belagg){
  });
  return delar.length?delar.join('\n'):null;
 }
-function agarTeamHtml(pid,roll,extra,projekt){
- const prov=roll==='customer-intelligence'?agarKundprov(pid,projekt):null;
+function agarTeamHtml(pid,roll,extra){
+ const prov=roll==='customer-intelligence'?extra.kundprov?.data:null;
  const roller=agarRollstatus(extra,pid),rad=agarRollRad(roller,pid,roll);
  const ledare=roll==='projektledare'?agarLedarModell(extra.projektledare):null;
- const senast=agarSenasteTider(rad?.tid,extra,prov?[{tid:prov.provtid}]:[]);
+ const senast=agarSenasteTider(rad?.tid,extra,prov?[{tid:prov.provtid},{tid:prov.fynd?.tid}]:[]);
  const slutsats=ledare?ledare.slutsats:agarRollText(rad,'vad');
  const motivering=ledare?ledare.forslag?.motivering:agarRollText(rad,'varfor');
  const belagg=ledare?agarBelaggText(ledare.forslag?.belagg):agarRollText(rad,'belagg');
@@ -232,6 +239,7 @@ function agarTeamHtml(pid,roll,extra,projekt){
  const kopplat=beslutsrad?.project_id===pid&&UUID_RE.test(beslutsrad.id||'')?beslutsrad:null;
  return '<section class="kort agar-detalj" data-agarteam="'+esc(roll)+'"><a href="'+esc(agarHref(pid))+'">Till projektöversikten</a>'
   +'<h2>'+esc(AGAR_ROLLNAMN[roll])+'</h2>'+agarFarskhetHtml(extra,senast)
+  +(roll==='customer-intelligence'&&extra.kundprov?.fel?'<p class="dampad">Kundprovets underlag kunde inte läsas.</p>':'')
   +(prov?agarKundprovHtml(pid,prov)+'<h3>Teamets aktuella bedömning</h3>':'')
   +(!rad&&!ledare?'<p class="dampad">Aktuell rollstatus saknas. Oklart om teamet arbetar.</p>':'')
   +'<dl class="agar-uppgifter">'+agarFalt('Slutsats',slutsats)+agarFalt('Motivering',motivering)

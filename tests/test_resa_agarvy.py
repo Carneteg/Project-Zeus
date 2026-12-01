@@ -1,5 +1,7 @@
 """Ägarens ordinarie resa i Chromium med lokala Supabase-svar."""
 import json
+import subprocess
+from pathlib import Path
 import unittest
 from urllib.parse import urlparse
 
@@ -92,7 +94,7 @@ export function createClient() {
 
 
 class AgarvyBrowser(ChromiumFall):
-    def oppna(self, hashdel, bredd=1280, tabeller=None):
+    def oppna(self, hashdel, bredd=1280, tabeller=None, panelrad=None):
         context = self.browser.new_context(viewport={"width": bredd, "height": 900})
         self.addCleanup(context.close)
         page = context.new_page()
@@ -100,6 +102,12 @@ class AgarvyBrowser(ChromiumFall):
 
         def svara(route):
             url = urlparse(route.request.url)
+            if url.hostname == "kommandobryggan.test" and url.path == "/api/kundprov":
+                pid = url.query.removeprefix("projekt=")
+                if route.request.headers.get("authorization") != "Bearer fixture":
+                    return route.fulfill(status=401)
+                reply = panelrad if panelrad and panelrad["projekt_id"] == pid else {"projekt_id": pid, "prov": None}
+                return route.fulfill(content_type="application/json", body=json.dumps(reply))
             if url.hostname == "esm.sh":
                 return route.fulfill(content_type="application/javascript", body=SUPABASE)
             if url.hostname == "kommandobryggan.test" and url.path == "/v3/":
@@ -119,12 +127,18 @@ class AgarvyBrowser(ChromiumFall):
         data = underlag()
         projekt = dict(PROJEKT[0], id=pid)
         data["board_projects"] = [projekt, PROJEKT[0]]
-        page = self.oppna(f"projektsida/{pid}", bredd=390, tabeller=data)
+        api_test = Path(__file__).with_name("agarvy_kundprov.mjs")
+        rad_fran_api = json.loads(subprocess.check_output(["node", str(api_test), "--json"]))
+        page = self.oppna(f"projektsida/{pid}", bredd=390, tabeller=data, panelrad=rad_fran_api)
         rad = page.locator(f'a[href="#projektsida/{pid}/team/{team}"]')
-        self.assertIn("Arkiverat kundprov", rad.locator("..").inner_text())
+        self.assertIn("Fynd i kundprov", rad.locator("..").inner_text())
         rad.click()
         panel = page.locator("[data-kundprov]")
         self.assertIn("sju uppgifter", panel.inner_text())
+        fynd = page.locator("[data-kundfynd]")
+        self.assertIn("Fel pris efter snabbt byte", fynd.inner_text())
+        self.assertIn("Nästa steg", fynd.inner_text())
+        self.assertIn("/pull/1253", fynd.locator("a").get_attribute("href"))
         self.assertIn("Koppling saknas", panel.inner_text())
         self.assertEqual(panel.locator("time").get_attribute("datetime"), "2026-12-01T18:09:32.817274+00:00")
         rapport = panel.get_by_role("link", name="Öppna rapporten med observationer och bilder")

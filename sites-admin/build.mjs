@@ -170,7 +170,7 @@ export const RESERVATIONER_TOM = "null";
 // repots infrastruktur hör inte i deployen (och filen fanns inte alls före K8). Med ett buildCommand och
 // outputDirectory "." hade hela katalogen kopierats, och de två filerna hade börjat publiceras.
 // Bygget skriver därför deployen i en egen katalog med exakt den filyta som serverades före K8.
-export const UTE_UR_DEPLOY = ["vercel.json", "README.md", ".gitignore", "node_modules", ".vercel"];
+export const UTE_UR_DEPLOY = ["vercel.json", "README.md", ".gitignore", "node_modules", ".vercel", "api"];
 
 // Bara ett namn tillåts. Raden efter kontrollen är rmSync med force, och med vilket ettledat namn
 // som helst raderade "--ut src" hela sites-admin/src/ utan en varning (granskningens N1). Namnet är

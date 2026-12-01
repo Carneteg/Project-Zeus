@@ -214,6 +214,7 @@ class Deploybygget_med_riktig_data(unittest.TestCase):
         publiceras — den nollkonfigurerade statiska deployen hoppade över dem (404)."""
         self.assertFalse((self.dist / "vercel.json").exists())
         self.assertFalse((self.dist / "README.md").exists())
+        self.assertFalse((self.dist / "api").exists(), "Funktionskod får inte publiceras som statiska filer")
         # Granskningens N11: .gitignore hör till samma klass, och filen fanns inte före K8.
         self.assertFalse((self.dist / ".gitignore").exists())
         for kvar in ("KEYS_CONTRACT.md", "version.json", "src/layout.html", "v3/index.html",
@@ -221,7 +222,7 @@ class Deploybygget_med_riktig_data(unittest.TestCase):
             self.assertTrue((self.dist / kvar).exists(), kvar)
         # UTE_UR_DEPLOY ur build.mjs, plus utkatalogen själv: en utvecklares egen
         # sites-admin/node_modules/ ska inte göra provet falskt rött.
-        utanfor = {self.UT, "vercel.json", "README.md", ".gitignore", "node_modules", ".vercel"}
+        utanfor = {self.UT, "vercel.json", "README.md", ".gitignore", "node_modules", ".vercel", "api"}
         i_repot = {rel.as_posix()
                    for rel in (p.relative_to(ROOT / "sites-admin")
                                for p in (ROOT / "sites-admin").rglob("*") if p.is_file())
