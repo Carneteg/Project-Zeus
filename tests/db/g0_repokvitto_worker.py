@@ -339,7 +339,7 @@ from zeus_repo_lasningar where project_id=:'p'::uuid and task_id=:'task'::uuid;
 def count_and_mandate(db, fixture):
     return db.json("""
 select jsonb_build_object(
-  'mandat', (select board_sha from zeus_projektmandat where project_id=:'p'::uuid),
+  'mandat', (select to_jsonb(board_sha) from zeus_projektmandat where project_id=:'p'::uuid),
   'uppdrag', (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || :'p' || ']%'),
   'planer', (select count(*) from zeus_byggplaner where project_id=:'p'::uuid),
   'bundna_planer', (select count(*) from zeus_byggplaner where project_id=:'p'::uuid and repo_lasning_id is not null),
