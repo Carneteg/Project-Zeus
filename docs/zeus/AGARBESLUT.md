@@ -80,6 +80,8 @@ Frågan var: "Hur går vi vidare?" Alternativen var att Codex tar över, ett und
 
 Tobias i Codex-chatten: ”japp då godkänner vi det att zeus får skapa projekt eget privata github repo”. Godkännandet följde förslaget att skapa projektets privata GitHub-repo efter godkänd baslinje. Vercel, byggstart och publicering ligger kvar bakom sina ordinarie grindar.
 
+Tobias 2026-12-01 i Codex formulär: ”Ja, för just #1187”. Frågan gällde om Codex får merga [#1187](https://github.com/Carneteg/Project-Zeus/pull/1187) med den här bokföringen i ägarprotokollet när granskning, CI och övriga tillämpliga villkor är gröna. Ja gäller mergen av just #1187. Ordinarie drift- och G0-grindar gäller.
+
 
 ## 29/11 2026: ägarens ord under dagen
 
