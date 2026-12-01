@@ -1,5 +1,20 @@
 # Ägarbeslut
 
+## 1/12 2026: tekniska blockers löser Zeus, affärsbeslut tar Tobias
+
+Underlag: Tobias i en Claude-chatt 2026-12-01 cirka 07 CET, efter en förmågeanalys av Zeus, och hans svar i ett frågeformulär samma morgon. Orden står ordagrant.
+
+| Tobias ord, ordagrant | Gäller | Betyder i praktiken |
+|---|---|---|
+| "uppdatera och ändra till att zeus skall lösa blockers av teknisk grund själv men affärsbeslut som skall eskaleras till mig" | Ansvarsfördelningen, kanon 2026-12-01 i `AGENTS.md` | Tekniska blockers löses utan Tobias; affärsbeslut eskaleras beslutsfärdiga. |
+| "Ja, med grindar (Recommended)" — svar på frågan "Du vill att tekniska blockers löses utan dig. Gäller det även merge av C-listan (supabase/, cloud/, .github/, worker) och drift-ja med sha256 för tekniska rättningar – som idag går till dig?", där alternativet löd ordagrant: "Claude/Zeus mergar och driftar tekniska rättningar själv efter fristående GODKÄNN, grön CI och grön G0-simulering. Inget 03:00–03:45. Undantag som kvarstår hos dig: pengar, nycklar/konton, nödstopp, budgettak, radering av data, ändrade ägarbeslut och styrfilerna." | Merge och drift av tekniska rättningar | Claude mergar och driftsätter efter fristående GODKÄNN, grön CI och grön G0-simulering. Kvar hos Tobias: pengar, nycklar och konton, nödstopp, budgettak, radering av data, ändrade ägarbeslut och styrfilerna. |
+| "Simuleringen räcker för G0 (Recommended)" | Provkvitto före G0 | *Claudes tolkning:* G0 startar när strikt simulering (lokalt och torrkörning mot drift) går utan stopp; P1 byggs fullt ut efter G0. |
+| "Kör G0-simuleringen nu, innan 385/386 mergas, i läge "fortsätt förbi fel": logga varje stopp, fejka steget som godkänt, kör till leveranskvitto. Kör samma väg som torrkörning mot drift. Ge mig fullständig blockerlista från båda innan fler rättningar byggs." | G0-simuleringen | Blockerlistan från båda körningarna levereras före nya rättningar. |
+| "Gör Publicera förvalt för ägaruppdrag. Lägg till reservgranskningen som blocker." | Åtgärdsplanen för G0 | *Claudes tolkning:* Publicera förvalt byggs efter blockerlistan; reservgranskningen förs upp som blockerare. |
+| "kör alla tre förslagen" | Simulering före omprov, nattlig simulering från idéintaget (C15), kontroll av ägarbeslut mot koden | Alla tre genomförs. |
+
+*Claudes tolkning:* punkt 5 i kanon 2026-12-01 räknar styrfilerna och Claudes egna grindar som Tobias, så denna PR mergar Tobias. Följd-PR:er (Tobias mergar): `AUTONOMI.md`, `ROLLER.md` och `SAMARBETE.md` anpassas; drift-ja-skriptet binder citatet "Ja, med grindar (Recommended)" till `sql_sha256`, stoppar destruktiva migrationer och fönstret 03:00–03:45; `merge_vakt` och 274 får en bevisväg (GODKÄNN på exakt head + kvitto från G0-simuleringen) så att Claudes C-listmerge inte blir incident.
+
 ## 1/12 2026: G0, ett ägaruppdrag på en mening blir ett idékort utan kundbevis (385)
 
 Underlag: Tobias skickade 2026-12-01 en idé på en mening via Kommandobryggan → Idéer → Ny idé (inklistrad text, filnamn `egen_ide.txt`, 100 byte): "Bygg en sida som visar dagens vattenstånd och badtemperatur vid tre svenska badplatser, med prov." Underlaget blev `ofullstandigt` med saknas = {efterfragan, intaktsmodell, konkurrenter, kostnad, risker, stoppvillkor}, fast agenten själv skrev utkast för alla sex fälten. Inget idékort skapades och ingen ägarfråga kom. Tobias fick sedan frågan i ett formulär i Claude Code-sessionen. Orden står ordagrant.
