@@ -43,3 +43,15 @@ jobs:
           EOF
       - run: python -m unittest discover -s cloud -v
       - run: python cloud_runtime.py --preflight
+      - name: B18 i Chromes sandlåda mot en lokal fixtur
+        env:
+          ZEUS_LEVERANSPROV_SANDLADA: '1'
+        run: |
+          lock="$RUNNER_TEMP/leveransprov-requirements.txt"
+          awk '
+            /^(greenlet|playwright|pyee|typing-extensions)==/ { copy = 1 }
+            copy { print; if (substr($0, length($0), 1) != "\\") copy = 0 }
+          ' requirements-cloud.txt > "$lock"
+          test "$(grep -c '^[^-#[:space:]]' "$lock")" = 4
+          python -m pip install --quiet --require-hashes --no-deps -r "$lock"
+          python -m unittest cloud.test_leveransprov -v

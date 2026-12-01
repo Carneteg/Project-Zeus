@@ -56,7 +56,7 @@ _FUNKTIONSPROV = r"""
         const textStyle = styleFor(node.parentElement);
         if (parseFloat(textStyle.fontSize) === 0 ||
             /^rgba\([^)]*,\s*0(?:\.0+)?\)$/.test(textStyle.webkitTextFillColor)) return false;
-        let left = 0, top = 0, right = innerWidth, bottom = Infinity;
+        let left = 0, top = 0, right = innerWidth, bottom = innerHeight;
         let child = null;
         for (let element = node.parentElement; element; child = element, element = element.parentElement) {
             if (element.matches(ignored + ',[hidden],[inert],[aria-hidden="true"]')) return false;
@@ -67,7 +67,6 @@ _FUNKTIONSPROV = r"""
                 style.contentVisibility === 'hidden' || Number(style.opacity) === 0 ||
                 /\bopacity\(0(?:%|\.0+)?\)/.test(style.filter) ||
                 style.clip !== 'auto' || style.clipPath !== 'none' || style.maskImage !== 'none') return false;
-            if (style.position === 'fixed') bottom = Math.min(bottom, innerHeight);
             if (element !== document.documentElement && element !== document.body &&
                 (clipping.has(style.overflowX) || clipping.has(style.overflowY))) {
                 const clip = element.getBoundingClientRect();
@@ -84,14 +83,23 @@ _FUNKTIONSPROV = r"""
         const range = document.createRange();
         range.selectNodeContents(node);
         const rects = Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
-        return rects.length > 0 && rects.every(rect => rect.left >= left - 0.5 && rect.top >= top - 0.5 &&
-            rect.right <= right + 0.5 && rect.bottom <= bottom + 0.5);
+        const owner = node.parentElement;
+        return rects.length > 0 && rects.every(rect => {
+            if (rect.left < left - 0.5 || rect.top < top - 0.5 || rect.right > right + 0.5 ||
+                rect.bottom > bottom + 0.5) return false;
+            // Text in a fixed loading layer's shadow still has layout boxes.
+            // Chromium's hit testing can detect coverage at points on the text.
+            return [0.2, 0.5, 0.8].every(x =>
+                document.elementFromPoint(rect.left + rect.width * x, rect.top + rect.height / 2) === owner);
+        });
     }
 
     const results = Object.create(null);
     for (const [id, elements] of candidates) {
         if (elements.length !== 1) continue;
-        const walker = document.createTreeWalker(elements[0], NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+        const element = elements[0];
+        element.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
         const fragments = [];
         let length = 0;
         while (walker.nextNode()) {

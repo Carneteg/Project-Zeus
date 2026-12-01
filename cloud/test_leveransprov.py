@@ -2,9 +2,12 @@
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 from unittest import mock
 
@@ -133,6 +136,50 @@ class UtslagIDom(unittest.TestCase):
                f'<p id="grans">{maxprov}</p><p id="lang">{maxprov}ö</p><p id="tom">&nbsp;\n\t</p>')
 
         self.assertEqual(self.utslag(dom, ['grans', 'lang', 'tom']), {'grans': maxprov})
+
+    def test_text_covered_by_a_loading_layer_is_excluded(self):
+        dom = """
+          <style>.loading {position:fixed;inset:0;z-index:5;background:white}</style>
+          <p id="water">42 cm</p><div class="loading">Laddar</div>
+        """
+        self.assertEqual(self.utslag(dom, ['water']), {})
+        self.assertEqual(self.utslag('<p id="water">42 cm</p>', ['water']), {'water': '42 cm'})
+
+
+@unittest.skipUnless(os.environ.get('ZEUS_LEVERANSPROV_SANDLADA') == '1', 'Körs i molnets hemlighetsfria preflight')
+class ChromeSandlada(unittest.TestCase):
+    def test_den_riktiga_webblasaren_startar_i_sandlada_utan_nycklar(self):
+        chrome = bevis.chrome()
+        self.assertIsNotNone(chrome)
+
+        class Fixture(BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path != '/prov':
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/html; charset=utf-8')
+                self.send_header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'")
+                self.end_headers()
+                self.wfile.write(b'<p id="water">42 cm</p><p id="hidden" style="display:none">99 cm</p>')
+
+            def log_message(self, *_):
+                pass
+
+        with ThreadingHTTPServer(('127.0.0.1', 0), Fixture) as server, tempfile.TemporaryDirectory() as profile:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                url = f'http://127.0.0.1:{server.server_port}/prov'
+                child = subprocess.run([sys.executable, '-m', 'cloud.leveransprov', chrome, url,
+                                        projektpr.WEBBLASARE_UA, 'water', 'hidden'],
+                                       capture_output=True, timeout=projektpr.WEBBLASARE_S,
+                                       env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': profile})
+            finally:
+                server.shutdown()
+                thread.join()
+        self.assertEqual(child.returncode, 0, 'Chromes sandlåda eller det lokala funktionsprovet misslyckades')
+        self.assertEqual(json.loads(child.stdout), {'water': '42 cm'})
 
 
 class Funktionskvitto(unittest.TestCase):
