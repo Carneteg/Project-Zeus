@@ -1,4 +1,4 @@
-name: Sakprov 394 på exakt 1063314e
+name: Sakprov med 394 förinstallerad på exakt 1063314e
 on:
   push:
     branches:

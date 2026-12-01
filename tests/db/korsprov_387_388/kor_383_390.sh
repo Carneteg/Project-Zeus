@@ -153,6 +153,11 @@ fi
 
 if [ -n "$k4repo" ]; then
     q -1 -f supabase/migrations/383_planens_repokvitto.sql
+    q -1 -f "$k4repo/supabase/migrations/392_projektslut_verifierare.sql"
+    q -1 -f "$k4repo/supabase/migrations/393_elpriskollen_mottagarkvitto.sql"
+    q -1 -f "$k4repo/supabase/migrations/394_projektslut_attestoverlamning.sql"
+    [ "$(q -At -c 'select count(*)=3 and bool_and(ok is true) from public.zeus_selftest_projektslut_granskning_394()')" = t ]
+    printf '%s\n' '394 3/3 före 392-provet. Klonen ska återställa 394 och 393 före riktig provuppbyggnad.'
     ZEUS_390_DEPENDENCY_ROOT="$plrepo" sh "$k4repo/tests/db/projektslut_verifierare_392.sh" "$DB"
     exit 0
 fi
