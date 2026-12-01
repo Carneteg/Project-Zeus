@@ -1,5 +1,18 @@
 # Project Zeus — agentinstruktioner
 
+## Kanon 2026-12-01: tekniska blockers löser Zeus, affärsbeslut tar Tobias
+
+Tobias 2026-12-01, ordagrant i [ägarprotokollet](docs/zeus/AGARBESLUT.md): "uppdatera och ändra till att zeus skall lösa blockers av teknisk grund själv men affärsbeslut som skall eskaleras till mig", och i formulär samma dag: "Ja, med grindar (Recommended)". Har företräde framför kanon 2026-11-23 punkt 7 där de krockar.
+
+1. **Tekniska blockers ägs av Zeus och de byggande parterna.** Arkitektur, kod, teknikval, beroenden, miljöer, integrationer, felsökning, tester och omvägar löses och verifieras utan att lämnas till Tobias. Teknisk svårighet är aldrig skäl att eskalera, och Tobias ombeds aldrig felsöka eller välja teknisk lösning.
+2. **Affärsbeslut ägs av Tobias.** Affärsmål, målgrupp, prioriteringar, väsentligt ändrad omfattning, pris, budget, kostnader och externa åtaganden eskaleras innan beslut. Eskaleringen är beslutsfärdig: alternativ, konsekvenser och en rekommendation, utan tekniska detaljer.
+3. **Blandade fall:** bara affärsfrågan eskaleras; oberoende tekniskt arbete fortsätter.
+4. **Merge och drift av tekniska rättningar (även C-listan: `supabase/`, `cloud/`, `.github/`, worker):** Claude mergar och driftsätter själv efter fristående GODKÄNN på exakt head, grön obligatorisk CI och grön G0-simulering. Inget i drift 03:00–03:45 CET. DRIFT_JA-posten bär citatet "Ja, med grindar (Recommended)" och den granskade sha256. Codex är reserv med samma krav.
+5. **Kvar hos Tobias:** pengar, nycklar och konton, nödstopp, budgettak, radering av data, ändring av ägarbeslut och styrfilerna (`AGENTS.md`, `docs/ZEUS-UPPDRAG.md`, `docs/zeus/AGARBESLUT.md`, `docs/zeus/AUTONOMI.md`, `docs/zeus/ROLLER.md`).
+6. **Mått:** noll tekniska blockers lämnade till Tobias för lösning, och noll affärsbeslut som Zeus fattar utan att eskalera.
+
+*Claudes tolkning, som Tobias kan ändra:* "Ja, med grindar" gäller tekniska rättningar, inte regelfilerna; den PR som inför kanon 2026-12-01 mergar Tobias. Om drift-ja-flödets citatkontroll behöver ändras för att ta emot det stående mandatet är det en teknisk ändring som följer punkt 4 efter att denna kanon är mergad.
+
 ## Kanon 2026-11-25: andras PR:er och grenar
 
 Tobias 2026-11-25, ordagrant i [ägarprotokollet](docs/zeus/AGARBESLUT.md): "det var cursor som gjorde , punkt 3" och "ja rgeln". Bakgrund: 2026-11-25 07:08:43–07:08:48 CET stängde Cursor 13 PR:er från ägarens konto utan kommentar, och samma konto pushade 07:42 CET en main-merge till Claudes gren `claude/routning-skriva-353`. [Roller](docs/zeus/ROLLER.md)

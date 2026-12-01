@@ -1,5 +1,20 @@
 # Ägarbeslut
 
+## 1/12 2026: tekniska blockers löser Zeus, affärsbeslut tar Tobias
+
+Underlag: Tobias i en Claude-chatt 2026-12-01 cirka 07 CET, efter en förmågeanalys av Zeus, och hans svar i ett frågeformulär samma morgon. Orden står ordagrant.
+
+| Tobias ord, ordagrant | Gäller | Betyder i praktiken |
+|---|---|---|
+| "uppdatera och ändra till att zeus skall lösa blockers av teknisk grund själv men affärsbeslut som skall eskaleras till mig" | Ansvarsfördelningen, kanon 2026-12-01 i `AGENTS.md` | Tekniska blockers löses utan Tobias; affärsbeslut eskaleras beslutsfärdiga. |
+| "Ja, med grindar (Recommended)" — svar på frågan "Du vill att tekniska blockers löses utan dig. Gäller det även merge av C-listan (supabase/, cloud/, .github/, worker) och drift-ja med sha256 för tekniska rättningar – som idag går till dig?" | Merge och drift av tekniska rättningar | Claude mergar och driftsätter efter fristående GODKÄNN, grön CI och grön G0-simulering. Kvar hos Tobias: pengar, nycklar och konton, nödstopp, budgettak, radering av data, ändrade ägarbeslut och styrfilerna. |
+| "Simuleringen räcker för G0 (Recommended)" | Provkvitto före G0 | G0 startar när strikt simulering (lokalt och torrkörning mot drift) går utan stopp; P1 byggs fullt ut efter G0. |
+| "Kör G0-simuleringen nu, innan 385/386 mergas, i läge "fortsätt förbi fel": logga varje stopp, fejka steget som godkänt, kör till leveranskvitto. Kör samma väg som torrkörning mot drift. Ge mig fullständig blockerlista från båda innan fler rättningar byggs." | G0-simuleringen | Blockerlistan från båda körningarna levereras före nya rättningar. |
+| "Gör Publicera förvalt för ägaruppdrag. Lägg till reservgranskningen som blocker." | Åtgärdsplanen för G0 | Publicera förvalt byggs efter blockerlistan; reservgranskningen är blockerare B9/B17. |
+| "kör alla tre förslagen" | Simulering före omprov, nattlig simulering från idéintaget (C15), kontroll av ägarbeslut mot koden | Alla tre genomförs. |
+
+*Claudes tolkning:* punkt 5 i kanon 2026-12-01 räknar styrfilerna som Tobias, så denna PR mergar Tobias.
+
 ## 30/11 2026: rättningen när en plan med krav på förhandsvisning stoppar bygget (384)
 
 Underlag: Tobias i en Claude-chatt 2026-11-30 cirka 18:22 CET, uppdraget "Rättning: plan med krav på förhandsvisning stoppar bygget i stället för att rättas", och hans svar i ett frågeformulär samma kväll. Orden står ordagrant.

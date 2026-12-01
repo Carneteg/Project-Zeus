@@ -56,6 +56,8 @@ Gränssnittet ska visa projektstatus, körbarhet och senaste körningsresultat s
 ### Målet
 Zeus hämtar och tar emot idéer som Tobias godkänner. När en idé är godkänd sköter Zeus allt: produktbygge, marknadsföring och försäljning.
 
+Ändrat 2026-12-01 (Tobias: "uppdatera och ändra till att zeus skall lösa blockers av teknisk grund själv men affärsbeslut som skall eskaleras till mig"): tekniska blockers löser Zeus själv och lämnar aldrig till Tobias; affärsbeslut (mål, målgrupp, prioritering, väsentlig omfattning, pris, budget, kostnader, externa åtaganden) eskaleras beslutsfärdiga med alternativ, konsekvenser och rekommendation. Se kanon 2026-12-01 i [AGENTS.md](../AGENTS.md).
+
 ### Flödet
 1. **Idéer:** Zeus bevakar själv varje vecka (schemat Idébevakning, måndag) och lägger 3–5 idékort. Tobias kan också lägga en idé själv. Dessutom går Zeus varje dag igenom GitHubs mest populära och snabbast växande projekt och lägger upp till 3 med hög affärspotential (schemat GitHub-bevakning, 075). Licensen står i kortet och vägs av skills och The board. Ett idékort har problem, målgrupp, belagd efterfrågan med källor, konkurrenter, intäktsmodell, kostnad, risker och stoppvillkor.
 2. **Analys, alltid:** varje idé analyseras av rådets skills (alla aktiva skills), sedan Domaren och sist The board. Det gäller alla idéer, även Tobias egna. The board körs som ett eget steg i Zeus med The boards instruktioner (skill the-board). Rekommendationerna är aldrig ett godkännande.
