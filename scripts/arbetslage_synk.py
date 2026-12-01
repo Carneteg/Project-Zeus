@@ -401,7 +401,7 @@ def inaktuell_orsak(fraga: dict, pr: object) -> str | None:
     head = _pr_head(pr, fraga["pr"])
     if head is None or head == fraga["head"] or pr.get("state") not in ("open", "closed"):
         return None
-    lage = ("mergad" if pr.get("merged") or pr.get("merged_at") else "stängd utan merge") if pr["state"] == "closed" else "öppen"
+    lage = ("mergad" if pr.get("merged") or pr.get("merged_at") else "stängd utan merge") if pr.get("state") == "closed" else "öppen"
     return (f"Inaktuell (B6, arbetsläget): PR #{fraga['pr']} är {lage} med head {head}; frågan om skyddad merge "
             f"gällde head {fraga['head']} och gäller inte längre. Ett ja för en annan head godtas aldrig av mergevakten.")
 
@@ -452,7 +452,11 @@ def avstam_cockpitfragor(fragor: list[dict], prs: dict[int, dict], las=None, sta
     annan head än PR:ens blir inaktuell. Returnerar de stängda."""
     if not fragor:
         return []
-    vantar = {f["id"] for f in (las or vantande_cockpitfragor)()}
+    try:
+        vantar = {f["id"] for f in (las or vantande_cockpitfragor)()}
+    except Exception as e:  # noqa: BLE001 - efter bilden: ett läsfel stänger inget och ger inget rött jobb
+        print(f"B6: väntande Cockpit-frågor kunde inte läsas om ({type(e).__name__}); inget stängs.", file=sys.stderr)
+        return []
     stang = stang or stang_fraga
     stangda = []
     for f in fragor:

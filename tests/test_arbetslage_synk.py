@@ -559,6 +559,16 @@ class CockpitfragorB6(unittest.TestCase):
             raise ValueError("github nere")
         self.assertEqual(s.fragor_och_prs_tryggt("t", get, las=lambda: [self.fraga(1, "a" * 40)]), ([], {}))
 
+    def test_fel_i_omlasningen_stanger_inget(self):
+        """Gemini på 7bedf761: omläsningen efter publiceringen kastar inte; inget stängs."""
+        fragor = [self.fraga(1, "a" * 40)]
+        prs = {1: {"number": 1, "state": "open", "head": {"sha": "b" * 40}, "base": {"ref": "main"}}}
+        def las():
+            raise OSError("supabase nere")
+        stangda = []
+        self.assertEqual(s.avstam_cockpitfragor(fragor, prs, las=las, stang=lambda i, o: stangda.append(i)), [])
+        self.assertEqual(stangda, [])
+
     def test_ett_nekat_stangande_stoppar_inte_resten(self):
         """Granskningens fynd 1: svarar ägaren nej just innan, kastar RPC:n; nästa fråga prövas ändå."""
         fragor = [self.fraga(1, "a" * 40), self.fraga(2, "a" * 40)]
