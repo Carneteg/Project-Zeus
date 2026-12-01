@@ -7,9 +7,10 @@ import json
 from pathlib import Path
 import re
 import socket
+from uuid import uuid4
 from urllib.parse import urljoin, urlsplit
 
-from cloud.elpriskollen_browser import AREAS, CLOCK, ENDPOINT, Network, PRICE_HOSTS, PROFILE, launch_browser, table
+from cloud.elpriskollen_browser import AREAS, CLOCK, ENDPOINT, Network, PRICE_HOSTS, PROFILE, launch_browser, table, highlighted
 from cloud.elpriskollen_dom import visible_text, visible_unit
 from cloud.preview_http import bounded_browser_get
 
@@ -228,6 +229,7 @@ def snapshot_frame(page, out, participant, step):
                 "window_hours": [h for h, (_, row) in today.items() if isinstance(h, int) and row["window"][0]],
                 "unit_visible": visible_unit(page, r"öre\s*/\s*kWh"),
                 "tomorrow_notice": visible_text(page, PROFILE["missing"])}
+    rendered["window_marking_visible"] = bool(rendered["window_hours"]) and highlighted(today, "window", set(rendered["window_hours"]))
     page.evaluate("window.scrollTo(0,0)")
     name = f"{participant}-{step}.png"
     page.screenshot(path=str(out / name), timeout=6000, animations="disabled")
@@ -342,7 +344,7 @@ def replay(snapshot, scenarios, out, *, launch=None):
     manifest, cache = load_snapshot(snapshot)
     out = Path(out)
     empty_dir(out)
-    result = {"schema": 1, "source_kind": manifest["source_kind"], "status": "incomplete",
+    result = {"schema": 1, "run_id": str(uuid4()), "source_kind": manifest["source_kind"], "status": "incomplete",
               "snapshot_sha256": manifest["snapshot_sha256"], "started_at": now(),
               "product_release_verified": False, "price_input": "local_1218_fixture",
               "participants": []}

@@ -1,0 +1,196 @@
+"""Prepare blind tasks and compare two independent offline Elpriskollen panel replays."""
+import argparse
+from datetime import datetime
+import hashlib
+import json
+from pathlib import Path, PurePosixPath
+import re
+
+from cloud.elpriskollen_browser import CLOCK, fixture, means
+from cloud.elpriskollen_panel_browser import load_snapshot, write_json
+
+
+CATALOG = Path(__file__).resolve().parents[1] / "cloud" / "elpriskollen_panel_cases.json"
+PROFILE_FIELDS = ("id", "customer_type", "technical_knowledge", "need", "budget", "patience",
+                  "purchase_motivation", "concerns", "device", "prior_experience")
+# Each phase has a condition. This project has no approved commercial or account workflows in the pilot.
+JOURNEY = {
+    "upptackt": "Vilande tills en godkänd ingång eller trafikkälla har valts.",
+    "forsta_besok": "Aktiv vid första prisuppgiften i en ny anonym profil.",
+    "utvardering": "Aktiv när besökaren jämför pris och sammanhängande tidsfönster.",
+    "registrering": "Vilande tills godkänd produkt har testkonto och registreringsflöde.",
+    "onboarding": "Aktiv vid första områdesvalet i ett nytt hushåll.",
+    "kop": "Vilande tills mandat, checkout och testbetalning finns.",
+    "anvandning": "Aktiv när ett hushåll läser dagens eller morgondagens pris.",
+    "aterkomst": "Aktiv när en ny sida öppnas med föregående områdesval i samma profil.",
+    "support": "Aktiv för produktens lokala besked om utebliven data.",
+    "avslut": "Vilande tills ett faktiskt konto eller avtal har ett tillåtet testavslut.",
+}
+
+
+def participant_view(catalog, profile_id):
+    profile, = (item for item in catalog["profiles"] if item["id"] == profile_id)
+    tasks = {item["id"]: item for item in catalog["tasks"]}
+    return {"profile": {field: profile[field] for field in PROFILE_FIELDS},
+            "tasks": [{"id": key, "instruction": tasks[key]["instruction"]} for key in profile["task_ids"]]}
+
+
+def validate_finding(finding):
+    def nonempty(value):
+        return isinstance(value, str) and bool(value.strip())
+    if not isinstance(finding, dict) or finding.get("source") != "synthetic_panel":
+        raise ValueError("invalid_finding_source")
+    if finding.get("type") not in {"observed_functional_failure", "synthetic_preference", "unknown"}:
+        raise ValueError("invalid_synthetic_finding_type")
+    for field in ("profile_id", "task_id", "observed_response", "recorded_at_utc", "artifact_reference"):
+        if not nonempty(finding.get(field)):
+            raise ValueError("missing_" + field)
+    stamp = datetime.fromisoformat(finding["recorded_at_utc"].replace("Z", "+00:00"))
+    if stamp.utcoffset() is None or stamp.utcoffset().total_seconds() != 0:
+        raise ValueError("utc_time_required")
+    artifact = PurePosixPath(finding["artifact_reference"])
+    if artifact.is_absolute() or ".." in artifact.parts or "\\" in str(artifact):
+        raise ValueError("relative_artifact_required")
+    identity = finding.get("release_or_content_identity")
+    if not isinstance(identity, str) or not re.fullmatch(r"(?:sha256:[a-f0-9]{64}|git:[a-f0-9]{40})", identity):
+        raise ValueError("pinned_identity_required")
+    if not isinstance(finding.get("action_trace"), list) or not finding["action_trace"] or not all(map(nonempty, finding["action_trace"])):
+        raise ValueError("action_trace_required")
+    if finding["type"] == "observed_functional_failure":
+        if (finding.get("reproduced") is not True or not isinstance(finding.get("reproduction_steps"), list)
+                or not finding["reproduction_steps"] or not all(map(nonempty, finding["reproduction_steps"]))):
+            raise ValueError("independent_reproduction_required")
+
+
+def prepare(catalog, out):
+    out.mkdir(parents=True, exist_ok=True)
+    views = [participant_view(catalog, item["id"]) for item in catalog["profiles"]]
+    scenarios = []
+    for view in views:
+        profile = view["profile"]
+        tasks = [task["id"] for task in view["tasks"]]
+        scenarios.append({"id": profile["id"], "area": "SE2", "mobile": profile["device"] == "mobile",
+                          "reload": "aterkomst" in tasks, "mode": "missing" if "saknat_morgondagspris" in tasks else "prices"})
+        write_json(out / (profile["id"] + ".json"), view)
+    write_json(out / "scenarios.json", scenarios)
+    return scenarios
+
+
+def assess(task, participant, mobile):
+    if participant["status"] != "observed" or not participant.get("observation"):
+        return "unknown", "Ofullständig webbläsarobservation."
+    obs = participant["observation"]
+    frame = obs["frames"][-1]
+    result = frame["rendered"]
+    if result["today_hours"] != 24 or obs["price_requests"] == 0:
+        return "unknown", "Dagens läsbara timtabell eller prisanrop saknar verifierbart underlag."
+    prices = means(fixture(CLOCK.date(), "SE2"), CLOCK.date())
+    if task == "saknat_morgondagspris":
+        if not result["tomorrow_notice"]:
+            return "unknown", "Inget entydigt läsbart morgondagsbesked kunde identifieras i denna profil."
+        okay = (result["tomorrow_hours"] == 0 and bool(re.search(r"(?:efter|från).{0,24}13", result["tomorrow_notice"], re.I)))
+        return ("observed" if okay else "deviation"), result["tomorrow_notice"][:220]
+    if task == "aterkomst":
+        if not obs["reloaded"] or obs["area_after_reload"] is None:
+            return "unknown", "Återbesök eller synligt områdesval saknar underlag."
+        okay = obs["area_after_reload"] == "SE2" and all(
+            abs(result["today_prices"].get(str(h), -100000) - value) <= 0.051 for h, value in prices.items())
+        return ("observed" if okay else "deviation"), f"Återbesöket visade {obs['area_after_reload']} och {result['today_hours']} läsbara timmar."
+    if obs["selected_area"] != "SE2":
+        return "unknown", "Områdesvalet kunde inte bekräftas."
+    if task == "pris_eget_omrade":
+        price = result["price_at_18"]
+        if price is None:
+            return "unknown", "Ingen identifierad läsbar prisrad för klockan 18."
+        okay = abs(price - prices[18]) <= 0.051 and result["unit_visible"]
+        if mobile:
+            okay = okay and frame["viewport"]["viewport"] == 360 and frame["viewport"]["content"] <= 360
+        return ("observed" if okay else "deviation"), f"SE2, klockan 18: {price} i tabellen. Enhet synlig: {result['unit_visible']}. Bredd {frame['viewport']['content']} px."
+    if task == "planera_tre_timmar":
+        first = min(range(22), key=lambda h: sum(prices[h+i] for i in range(3)))
+        if not result["window_hours"] or not result.get("window_marking_visible"):
+            return "unknown", "Ett synligt sammanhängande tretimmarsfönster kunde inte identifieras säkert."
+        hours = sorted(result["window_hours"])
+        okay = hours == list(range(first, first+3))
+        return ("observed" if okay else "deviation"), f"Markerade timmar i dagens tabell: {hours}."
+    raise ValueError("unknown_task")
+
+
+def verify_report(directory, manifest, profiles):
+    report = json.loads((directory / "report.json").read_text(encoding="utf-8"))
+    if (report["snapshot_sha256"] != manifest["snapshot_sha256"] or report["source_kind"] != manifest["source_kind"]
+            or report["product_release_verified"] is not False or report["price_input"] != "local_1218_fixture"
+            or [item["id"] for item in report["participants"]] != [p["id"] for p in profiles]):
+        raise ValueError("replay_or_participant_identity_changed")
+    for participant in report["participants"]:
+        obs = participant["observation"]
+        for frame in (obs or {}).get("frames", []):
+            filename = frame["screenshot"]
+            if not re.fullmatch(re.escape(participant["id"]) + r"-(start|area|reload)\.png", filename):
+                raise ValueError("invalid_screenshot_reference")
+            file = directory / filename
+            if file.is_symlink() or hashlib.sha256(file.read_bytes()).hexdigest() != frame["screenshot_sha256"]:
+                raise ValueError("screenshot_changed")
+    return report
+
+
+def summarize(catalog, snapshot, original, repeat, out):
+    manifest, _ = load_snapshot(snapshot)
+    first, second = [verify_report(directory, manifest, catalog["profiles"]) for directory in (original, repeat)]
+    if original.resolve() == repeat.resolve() or first["run_id"] == second["run_id"]:
+        raise ValueError("distinct_replay_required")
+    report = {"product": "elpriskollen", "source_kind": manifest["source_kind"],
+              "release_or_content_identity": "sha256:" + manifest["snapshot_sha256"],
+              "source_status": manifest["status"], "source_http_status": manifest["http_status"], "source_reason": manifest.get("reason"),
+              "price_input": "local_1218_fixture", "execution": "scripted_synthetic_profiles",
+              "product_release_verified": False, "real_customers": None, "business_effect": None,
+              "external_model_calls": 0, "journey": JOURNEY, "observations": [], "triage_candidates": {}}
+    for profile, p1, p2 in zip(catalog["profiles"], first["participants"], second["participants"]):
+        for task in profile["task_ids"]:
+            status, response = assess(task, p1, profile["device"] == "mobile")
+            repeated, second_response = assess(task, p2, profile["device"] == "mobile")
+            item = {"profile_id": profile["id"], "task_id": task, "criteria": catalog["qa_only"]["acceptance_by_task"][task]["criteria"],
+                    "result": status, "observed_response": response, "repeat_result": repeated,
+                    "same_observation": response == second_response,
+                    "artifact": "first/report.json", "repeat_artifact": "repeat/report.json"}
+            frames = (p1["observation"] or {}).get("frames", [])
+            if frames:
+                item["artifact"] = "first/" + frames[-1]["screenshot"]
+            if status == repeated == "deviation" and item["same_observation"] and manifest["source_kind"] == "public_alias_http":
+                finding = {"source":"synthetic_panel", "type":"observed_functional_failure",
+                           "profile_id":profile["id"], "task_id":task, "observed_response":response,
+                           "release_or_content_identity":report["release_or_content_identity"],
+                           "artifact_reference":item["artifact"], "recorded_at_utc":first["finished_at"],
+                           "action_trace":[frame["step"] for frame in frames], "reproduction_steps":[
+                               "Öppna samma sparade innehåll i en ny webbläsarprocess och upprepa den tilldelade uppgiften."], "reproduced":True}
+                validate_finding(finding)
+                key = hashlib.sha256(("elpriskollen:" + manifest["snapshot_sha256"] + ":" + task).encode()).hexdigest()
+                report["triage_candidates"].setdefault(key, {"finding":finding, "queue_status":"underlag_for_teknisk_bedomning"})
+            report["observations"].append(item)
+    out.mkdir(parents=True, exist_ok=True)
+    write_json(out / "customer-panel.json", report)
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    subs = parser.add_subparsers(dest="command", required=True)
+    prepare_cmd = subs.add_parser("prepare")
+    prepare_cmd.add_argument("--out", type=Path, required=True)
+    summary = subs.add_parser("summarize")
+    for name in ("snapshot", "first", "repeat", "out"):
+        summary.add_argument("--" + name, type=Path, required=True)
+    args = parser.parse_args()
+    catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+    if args.command == "prepare":
+        prepare(catalog, args.out)
+    else:
+        report = summarize(catalog, args.snapshot, args.first, args.repeat, args.out)
+        counts = {key: sum(item["result"] == key for item in report["observations"]) for key in ("observed", "deviation", "unknown")}
+        print(json.dumps({"source": report["source_kind"], "http": report["source_http_status"], "status": report["source_status"],
+                          "reason": report["source_reason"], "identity": report["release_or_content_identity"], "outcomes":counts,
+                          "technical_candidates": len(report["triage_candidates"]), "real_customers": None}))
+
+
+if __name__ == "__main__":
+    main()

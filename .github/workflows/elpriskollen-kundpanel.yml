@@ -1,0 +1,93 @@
+name: Elpriskollens syntetiska kundpanel
+
+on:
+  pull_request:
+    paths:
+      - 'cloud/elpriskollen_panel*'
+      - 'cloud/test_elpriskollen_panel*'
+      - 'cloud/elpriskollen_browser.py'
+      - 'cloud/elpriskollen_dom.py'
+      - 'cloud/preview_http.py'
+      - 'scripts/elpriskollen_kundpanel.py'
+      - '.github/workflows/elpriskollen-kundpanel.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: elpriskollen-panel-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  panel:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-22.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Förbered Chromium och jämförbar testutrustning
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/panelvenv"
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/panelbrowsers"
+          "$RUNNER_TEMP/panelvenv/bin/python" -m pip install 'playwright==1.55.0'
+          "$RUNNER_TEMP/panelvenv/bin/python" -m playwright install --with-deps chromium
+          browser=$("$RUNNER_TEMP/panelvenv/bin/python" -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')
+          ln -s "$browser" "$RUNNER_TEMP/panelvenv/bin/chromium"
+      - name: Förbered blinda deltagaruppgifter och läs endast de publika resurserna
+        shell: bash
+        run: |
+          set -euo pipefail
+          py="$RUNNER_TEMP/panelvenv/bin/python"
+          "$py" -m scripts.elpriskollen_kundpanel prepare --out panel-artifacts/briefs
+          "$py" -m cloud.elpriskollen_panel_browser collect --out panel-artifacts/public/snapshot || test "$?" -eq 2
+          "$py" - <<'PY'
+          from pathlib import Path
+          from cloud.elpriskollen_panel_browser import collect
+          from cloud.test_elpriskollen_browser import HTML
+          result = collect(Path("panel-artifacts/control/snapshot"), get=lambda *_: (200, HTML.encode(), {"content-type": "text/html"}, False))
+          assert result["source_kind"] == "synthetic_fixture" and result["status"] == "available"
+          PY
+      - name: Kör riktiga separata Chromium-processer med nätverk avstängt
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/panelhome"
+          sudo unshare --net -- sh -euc '
+            ip link set dev lo up
+            exec runuser -u "$1" -- env -i PATH="$2/panelvenv/bin:/usr/bin:/bin" HOME="$2/panelhome" \
+              PLAYWRIGHT_BROWSERS_PATH="$2/panelbrowsers" LANG=C.UTF-8 PYTHONUTF8=1 \
+              sh -eu -s
+          ' sh "$(id -un)" "$RUNNER_TEMP" <<'OFFLINE'
+          python -m unittest -v cloud.test_elpriskollen_panel_cases cloud.test_elpriskollen_panel_browser
+          for kind in control public; do
+            base="panel-artifacts/$kind"
+            for run in first repeat; do
+              python -m cloud.elpriskollen_panel_browser replay --snapshot "$base/snapshot" --scenarios panel-artifacts/briefs/scenarios.json --out "$base/$run" || test "$?" -eq 2
+            done
+            python -m scripts.elpriskollen_kundpanel summarize --snapshot "$base/snapshot" --first "$base/first" --repeat "$base/repeat" --out "$base"
+          done
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          doc = json.loads(Path("panel-artifacts/control/customer-panel.json").read_text())
+          seen = doc["observations"]
+          assert len(seen) == 7 and all(x["result"] == x["repeat_result"] == "observed" for x in seen), seen
+          print("Fixture control: five distinct contexts, seven tasks, two independent runs")
+          PY
+          OFFLINE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: elpriskollen-kundpanel-${{ github.run_id }}
+          path: panel-artifacts/
+          retention-days: 7
+          if-no-files-found: error
