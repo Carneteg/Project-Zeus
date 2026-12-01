@@ -6,9 +6,9 @@
   "granskare": "fristående Codex-underagent",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "tests/db/g0_orderkvitto_*.py, efterlöpande anropsställe i G0-provets befintliga Pythonfiler, egen provgren i .github/workflows/zeus-g0-repokvitto.yml, egen överlämning och uppdragsrad",
+  "skrivomrade": "tests/db/g0_orderkvitto_*.py, efterlöpande anropsställe i G0-provets befintliga Pythonfiler, egen provgren i .github/workflows/zeus-g0-repokvitto.yml, egen överlämning och uppdragsrad, nätlös 390-testpin i scripts/g0_repokvitto.sh vid behov",
   "klart": "Nätlös PG16 + lokal Git kör normal produkt-CI, oberoende granskning och 376 för ett verifierbart utfall. Negativ kontroll och knytning till samma order och SHA. Kvitto, avslag och kvarstående externa effekter redovisas.",
   "lage": "Beställt av Tobias 2026-12-01 som fortsättning av #1235. #1198 gäller lång återhämtning i 376, #1234 gäller projektslut 143, #1210 B18 och #1217 reservgranskning. Endast lokala providergränser.",
   "gren": "codex/g0-orderkvitto-376",
-  "pr": null
+  "pr": 1237
 }
