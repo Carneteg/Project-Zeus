@@ -234,7 +234,12 @@ def snapshot_frame(page, out, participant, step):
     name = f"{participant}-{step}.png"
     page.screenshot(path=str(out / name), timeout=6000, animations="disabled")
     box = page.evaluate("({viewport: innerWidth, content: document.documentElement.scrollWidth})")
-    return {"step": step, "observed_at": now(), "aria": aria[:12000], "text": text[:12000],
+    landmarks = page.locator("h1,h2,h3,table,[role=table],[role=grid]").evaluate_all(
+        "xs => xs.slice(0,12).map(e => ({tag:e.tagName.toLowerCase(), id:e.id.slice(0,64),"
+        "name:(e.getAttribute('aria-label')||e.querySelector('caption')?.innerText||"
+        "(e.matches('h1,h2,h3')?e.innerText:'')).slice(0,120),rows:e.rows?.length||0}))"
+    )
+    return {"step": step, "observed_at": now(), "aria": aria[:12000], "text": text[:12000], "landmarks": landmarks,
             "rendered": rendered, "content_truncated": len(aria) > 12000 or len(text) > 12000, "viewport": box,
             "screenshot": name, "screenshot_sha256": digest((out / name).read_bytes())}
 
@@ -331,6 +336,8 @@ def run_participant(browser, cache, scenario, out):
         context.close()
     if net.unavailable and "asset_unavailable" not in problems:
         problems.append("asset_unavailable")
+    if net.beacons and not all(net.beacons):
+        problems.append("unexpected_beacon_payload")
     if network["unexpected_blocked"]:
         problems.append("unexpected_network_blocked")
     observation["price_requests"] = len(net.attempted)
@@ -371,7 +378,10 @@ def replay(snapshot, scenarios, out, *, launch=None):
                 result["status"] = "observed"
     except Exception as error:
         code = str(error)
-        result["reason"] = code if re.fullmatch(r"[a-z_]{1,70}", code) else "runner_" + type(error).__name__
+        if "No usable sandbox" in code or "Failed to move to new namespace" in code:
+            result["reason"] = "chromium_process_sandbox_unavailable"
+        else:
+            result["reason"] = code if re.fullmatch(r"[a-z_]{1,70}", code) else "runner_" + type(error).__name__
     completed = {item["id"] for item in result["participants"]}
     result["participants"].extend({"id": item["id"], "status": "incomplete", "observation": None}
                                   for item in scenarios if item["id"] not in completed)
@@ -397,7 +407,10 @@ def main():
         if not isinstance(cases, list) or len(cases) != 5:
             parser.error("Panelen kräver fem scenarier")
         result = replay(args.snapshot, cases, args.out)
-    print(json.dumps({key: result[key] for key in ("status", "source_kind", "snapshot_sha256")}))
+    brief = {key: result[key] for key in ("status", "source_kind", "snapshot_sha256")}
+    if args.command == "collect":
+        brief.update(http_status=result["http_status"], resources=len(result["assets"]), reason=result.get("reason"))
+    print(json.dumps(brief))
     return 0 if result["status"] in {"observed", "available"} else 2
 
 

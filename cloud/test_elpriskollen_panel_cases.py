@@ -118,6 +118,17 @@ class ElpriskollenPanelCasesTests(unittest.TestCase):
         })
         self.assertIs(rules["requires_first_finding_reference_on_fixed_version"], True)
 
+    def test_participant_views_refuse_structured_answer_payloads(self):
+        for target in ("concerns", "instruction"):
+            with self.subTest(target=target):
+                catalog = copy.deepcopy(self.catalog)
+                if target == "concerns":
+                    catalog["profiles"][0][target] = {"expected": "hidden"}
+                else:
+                    catalog["tasks"][0][target] = ["hidden"]
+                with self.assertRaises(ValueError):
+                    participant_view(catalog, catalog["profiles"][0]["id"])
+
 
 class ElpriskollenPanelFindingTests(unittest.TestCase):
     def setUp(self):
@@ -163,6 +174,99 @@ class ElpriskollenPanelFindingTests(unittest.TestCase):
                 del finding["artifact_reference"]
                 with self.assertRaises(ValueError):
                     validate_finding(finding)
+
+
+    def test_foreign_assignment_unsafe_uri_and_symlink_are_rejected(self):
+        import tempfile
+        for changes in ({"profile_id":"unknown"}, {"task_id":"aterkomst"},
+                        {"artifact_reference":"https://external.invalid/answer.png"},
+                        {"artifact_reference":"../answer.png"}, {"artifact_reference":"%2e%2e/answer.png"}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                validate_finding({**self.finding, **changes})
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root/"evidence").mkdir()
+            (root/"outside.png").write_bytes(b"synthetic")
+            (root/"evidence"/"file.png").symlink_to(root/"outside.png")
+            with self.assertRaises(ValueError):
+                validate_finding({**self.finding,"artifact_reference":"file.png"}, artifact_root=root/"evidence")
+
+
+class PanelReportTests(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self.work = tempfile.TemporaryDirectory()
+        self.addCleanup(self.work.cleanup)
+        self.root = Path(self.work.name)
+        self.identity = "a" * 64
+        self.manifest = {"source_kind":"public_alias_http", "status":"available", "http_status":200,
+                         "snapshot_sha256":self.identity, "manifest_sha256":"b" * 64}
+        self.catalog = {"profiles":[{"id":"p1","device":"desktop","task_ids":["pris_eget_omrade"]}],
+                        "tasks":[{"id":"pris_eget_omrade","instruction":"Läs eget områdes kl. 18-pris."}],
+                        "qa_only":{"acceptance_by_task":{"pris_eget_omrade":{"criteria":["K1"]}}}}
+
+    def evidence(self, name, run_id, price):
+        import hashlib
+        directory = self.root / name
+        directory.mkdir()
+        image = b"\x89PNG\r\n\x1a\n" + name.encode()
+        (directory / "p1-area.png").write_bytes(image)
+        frame = {"step":"area","screenshot":"p1-area.png","screenshot_sha256":hashlib.sha256(image).hexdigest(),
+                 "viewport":{"viewport":1280,"content":1280},
+                 "rendered":{"today_hours":24,"price_at_18":price,"unit_visible":True}}
+        outcome = {"id":"p1","status":"observed","observation":{"frames":[frame],"price_requests":2,"selected_area":"SE2"}}
+        doc = {"run_id":run_id,"source_kind":"public_alias_http","product_release_verified":False,
+               "price_input":"local_1218_fixture","snapshot_sha256":self.identity,
+               "finished_at":"2026-12-01T10:00:00+00:00","participants":[outcome]}
+        (directory / "report.json").write_text(json.dumps(doc), encoding="utf-8")
+        return directory
+
+    def summary(self, a, b, *, previous=None):
+        from unittest.mock import patch
+        from scripts.elpriskollen_kundpanel import summarize
+        with patch("scripts.elpriskollen_kundpanel.load_snapshot", return_value=(self.manifest, {})):
+            return summarize(self.catalog, self.root, a, b, self.root/"out", previous=previous)
+
+    def test_repeat_key_requires_independent_runs_and_verified_files(self):
+        a = self.evidence("first", "run-a", 777.0)
+        b = self.evidence("repeat", "run-b", 777.0)
+        report = self.summary(a,b)
+        self.assertEqual(len(report["triage_candidates"]), 1)
+        self.assertEqual(report["triage_candidates"], self.summary(a,b)["triage_candidates"])
+        self.assertIsNone(report["real_customers"])
+        prior = self.root / "prior.json"
+        prior.write_text(json.dumps(report), encoding="utf-8")
+        retest = self.summary(a,b,previous=prior)
+        self.assertEqual(retest["observations"][0]["retest_of"], list(report["triage_candidates"]))
+        with self.assertRaisesRegex(ValueError, "distinct_replay"):
+            self.summary(a,a)
+        record = json.loads((b / "report.json").read_text())
+        record["run_id"] = "run-a"
+        (b / "report.json").write_text(json.dumps(record))
+        with self.assertRaisesRegex(ValueError, "distinct_replay"):
+            self.summary(a,b)
+        record["run_id"] = "run-b"
+        record["snapshot_sha256"] = "c"*64
+        (b / "report.json").write_text(json.dumps(record))
+        with self.assertRaisesRegex(ValueError, "identity_changed"):
+            self.summary(a,b)
+        record["snapshot_sha256"] = self.identity
+        (b / "report.json").write_text(json.dumps(record))
+        (b / "p1-area.png").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "screenshot_changed"):
+            self.summary(a,b)
+
+    def test_disagreeing_reproduction_or_fixture_does_not_create_a_candidate(self):
+        a = self.evidence("first", "run-a", 777.0)
+        b = self.evidence("repeat", "run-b", 666.0)
+        self.assertFalse(self.summary(a,b)["triage_candidates"])
+        self.manifest.update(source_kind="synthetic_fixture")
+        for directory in (a,b):
+            doc = json.loads((directory / "report.json").read_text())
+            doc["source_kind"] = "synthetic_fixture"
+            doc["participants"][0]["observation"]["frames"][0]["rendered"]["price_at_18"] = 777.0
+            (directory / "report.json").write_text(json.dumps(doc))
+        self.assertFalse(self.summary(a,b)["triage_candidates"])
 
 
 if __name__ == "__main__":

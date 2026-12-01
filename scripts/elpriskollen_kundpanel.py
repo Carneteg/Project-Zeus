@@ -30,12 +30,24 @@ JOURNEY = {
 
 def participant_view(catalog, profile_id):
     profile, = (item for item in catalog["profiles"] if item["id"] == profile_id)
+    fields = {field: profile[field] for field in PROFILE_FIELDS}
+    if not all(isinstance(value, str) and value.strip() for value in fields.values()):
+        raise ValueError("participant_fields_must_be_text")
     tasks = {item["id"]: item for item in catalog["tasks"]}
-    return {"profile": {field: profile[field] for field in PROFILE_FIELDS},
-            "tasks": [{"id": key, "instruction": tasks[key]["instruction"]} for key in profile["task_ids"]]}
+    assigned = profile["task_ids"]
+    if (not isinstance(assigned, list) or not all(isinstance(key, str) and key in tasks for key in assigned)
+            or len(set(assigned)) != len(assigned)):
+        raise ValueError("invalid_task_assignment")
+    private_tasks = []
+    for key in assigned:
+        instruction = tasks[key]["instruction"]
+        if not isinstance(instruction, str) or not instruction.strip():
+            raise ValueError("participant_instruction_must_be_text")
+        private_tasks.append({"id": key, "instruction": instruction})
+    return {"profile": fields, "tasks": private_tasks}
 
 
-def validate_finding(finding):
+def validate_finding(finding, *, catalog=None, artifact_root=None):
     def nonempty(value):
         return isinstance(value, str) and bool(value.strip())
     if not isinstance(finding, dict) or finding.get("source") != "synthetic_panel":
@@ -45,12 +57,29 @@ def validate_finding(finding):
     for field in ("profile_id", "task_id", "observed_response", "recorded_at_utc", "artifact_reference"):
         if not nonempty(finding.get(field)):
             raise ValueError("missing_" + field)
+    if catalog is None:
+        catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+    assignments = {p["id"]: p["task_ids"] for p in catalog["profiles"]}
+    if finding["task_id"] not in assignments.get(finding["profile_id"], ()):
+        raise ValueError("unknown_or_unassigned_task")
     stamp = datetime.fromisoformat(finding["recorded_at_utc"].replace("Z", "+00:00"))
     if stamp.utcoffset() is None or stamp.utcoffset().total_seconds() != 0:
         raise ValueError("utc_time_required")
-    artifact = PurePosixPath(finding["artifact_reference"])
-    if artifact.is_absolute() or ".." in artifact.parts or "\\" in str(artifact):
+    reference = finding["artifact_reference"]
+    artifact = PurePosixPath(reference)
+    if (not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_./-]{0,255}", reference)
+            or reference != artifact.as_posix() or any(part.startswith(".") for part in artifact.parts)
+            or artifact.suffix not in {".png", ".json"}):
         raise ValueError("relative_artifact_required")
+    if artifact_root is not None:
+        root = Path(artifact_root).resolve(strict=True)
+        file = root / artifact
+        try:
+            contained = file.resolve(strict=True).is_relative_to(root)
+        except OSError:
+            contained = False
+        if not contained or file.is_symlink() or not file.is_file():
+            raise ValueError("artifact_outside_evidence_directory")
     identity = finding.get("release_or_content_identity")
     if not isinstance(identity, str) or not re.fullmatch(r"(?:sha256:[a-f0-9]{64}|git:[a-f0-9]{40})", identity):
         raise ValueError("pinned_identity_required")
@@ -134,17 +163,31 @@ def verify_report(directory, manifest, profiles):
     return report
 
 
-def summarize(catalog, snapshot, original, repeat, out):
+def summarize(catalog, snapshot, original, repeat, out, *, previous=None):
+    if original.parent.resolve() != repeat.parent.resolve():
+        raise ValueError("one_evidence_root_required")
     manifest, _ = load_snapshot(snapshot)
     first, second = [verify_report(directory, manifest, catalog["profiles"]) for directory in (original, repeat)]
     if original.resolve() == repeat.resolve() or first["run_id"] == second["run_id"]:
         raise ValueError("distinct_replay_required")
     report = {"product": "elpriskollen", "source_kind": manifest["source_kind"],
-              "release_or_content_identity": "sha256:" + manifest["snapshot_sha256"],
+              "release_or_content_identity": "sha256:" + manifest["snapshot_sha256"] if manifest["status"] == "available" else None,
+              "capture_manifest_sha256": manifest["manifest_sha256"],
               "source_status": manifest["status"], "source_http_status": manifest["http_status"], "source_reason": manifest.get("reason"),
               "price_input": "local_1218_fixture", "execution": "scripted_synthetic_profiles",
               "product_release_verified": False, "real_customers": None, "business_effect": None,
               "external_model_calls": 0, "journey": JOURNEY, "observations": [], "triage_candidates": {}}
+    report["previous_report"] = None
+    prior_candidates = {}
+    if previous is not None:
+        raw = previous.read_bytes()
+        prior = json.loads(raw)
+        if (prior.get("product") != report["product"] or prior.get("source_kind") != "public_alias_http"
+                or prior.get("source_status") != "available" or not isinstance(prior.get("triage_candidates"), dict)):
+            raise ValueError("invalid_previous_product_report")
+        prior_candidates = prior["triage_candidates"]
+        report["previous_report"] = {"report_sha256": hashlib.sha256(raw).hexdigest(),
+                                     "release_or_content_identity": prior["release_or_content_identity"]}
     for profile, p1, p2 in zip(catalog["profiles"], first["participants"], second["participants"]):
         for task in profile["task_ids"]:
             status, response = assess(task, p1, profile["device"] == "mobile")
@@ -152,10 +195,13 @@ def summarize(catalog, snapshot, original, repeat, out):
             item = {"profile_id": profile["id"], "task_id": task, "criteria": catalog["qa_only"]["acceptance_by_task"][task]["criteria"],
                     "result": status, "observed_response": response, "repeat_result": repeated,
                     "same_observation": response == second_response,
-                    "artifact": "first/report.json", "repeat_artifact": "repeat/report.json"}
+                    "artifact": original.name + "/report.json", "repeat_artifact": repeat.name + "/report.json"}
             frames = (p1["observation"] or {}).get("frames", [])
+            if prior_candidates:
+                item["retest_of"] = [key for key, candidate in prior_candidates.items()
+                                     if candidate["finding"]["task_id"] == task and candidate["finding"]["profile_id"] == profile["id"]]
             if frames:
-                item["artifact"] = "first/" + frames[-1]["screenshot"]
+                item["artifact"] = original.name + "/" + frames[-1]["screenshot"]
             if status == repeated == "deviation" and item["same_observation"] and manifest["source_kind"] == "public_alias_http":
                 finding = {"source":"synthetic_panel", "type":"observed_functional_failure",
                            "profile_id":profile["id"], "task_id":task, "observed_response":response,
@@ -163,9 +209,23 @@ def summarize(catalog, snapshot, original, repeat, out):
                            "artifact_reference":item["artifact"], "recorded_at_utc":first["finished_at"],
                            "action_trace":[frame["step"] for frame in frames], "reproduction_steps":[
                                "Öppna samma sparade innehåll i en ny webbläsarprocess och upprepa den tilldelade uppgiften."], "reproduced":True}
-                validate_finding(finding)
-                key = hashlib.sha256(("elpriskollen:" + manifest["snapshot_sha256"] + ":" + task).encode()).hexdigest()
-                report["triage_candidates"].setdefault(key, {"finding":finding, "queue_status":"underlag_for_teknisk_bedomning"})
+                validate_finding(finding, catalog=catalog, artifact_root=original.parent)
+                signals = frames[-1]["rendered"]
+                cause = task
+                if task == "pris_eget_omrade":
+                    expected = means(fixture(CLOCK.date(), "SE2"), CLOCK.date())[18]
+                    causes = []
+                    if abs(signals["price_at_18"] - expected) > 0.051:
+                        causes.append("fel_timpris")
+                    if not signals["unit_visible"]:
+                        causes.append("enhet_osynlig")
+                    if profile["device"] == "mobile" and frames[-1]["viewport"]["content"] > 360:
+                        causes.append("mobil_overbredd")
+                    cause += ":" + ",".join(causes)
+                key = hashlib.sha256(("elpriskollen:" + manifest["snapshot_sha256"] + ":" + cause).encode()).hexdigest()
+                report["triage_candidates"].setdefault(key, {"finding":finding, "queue_status":"underlag_for_teknisk_bedomning",
+                                                          "customer_consequence": next(t["instruction"] for t in catalog["tasks"] if t["id"] == task),
+                                                          "repair_cost":None, "production_write": False})
             report["observations"].append(item)
     out.mkdir(parents=True, exist_ok=True)
     write_json(out / "customer-panel.json", report)
@@ -180,12 +240,23 @@ def main():
     summary = subs.add_parser("summarize")
     for name in ("snapshot", "first", "repeat", "out"):
         summary.add_argument("--" + name, type=Path, required=True)
+    summary.add_argument("--previous", type=Path, help="Föregående sparade rapport vid omprov på rättad version")
     args = parser.parse_args()
     catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
     if args.command == "prepare":
         prepare(catalog, args.out)
     else:
-        report = summarize(catalog, args.snapshot, args.first, args.repeat, args.out)
+        report = summarize(catalog, args.snapshot, args.first, args.repeat, args.out, previous=args.previous)
+        if report["source_kind"] == "public_alias_http" and report["source_status"] == "available":
+            raw = json.loads((args.first / "report.json").read_text(encoding="utf-8"))
+            for entry in raw["participants"]:
+                obs = entry.get("observation") or {}
+                frames = obs.get("frames", [])
+                frame = frames[-1] if frames else {}
+                print(json.dumps({"profile_id": entry["id"], "browser_status": entry["status"], "problems": obs.get("problems"),
+                                  "landmarks": frame.get("landmarks"), "aria_excerpt": frame.get("aria", "")[:400]}, ensure_ascii=False))
+        for observation in report["observations"]:
+            print(json.dumps({key: observation[key] for key in ("profile_id", "task_id", "result", "repeat_result", "observed_response")}, ensure_ascii=False))
         counts = {key: sum(item["result"] == key for item in report["observations"]) for key in ("observed", "deviation", "unknown")}
         print(json.dumps({"source": report["source_kind"], "http": report["source_http_status"], "status": report["source_status"],
                           "reason": report["source_reason"], "identity": report["release_or_content_identity"], "outcomes":counts,

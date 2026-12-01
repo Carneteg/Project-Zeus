@@ -10,7 +10,7 @@
   "klart": "Fem blinda profiler kan köras mot isolerad produktkopia. Varje observation hänvisar till exakt material, syntetisk källa och scenario. En saknad kopia redovisas som hinder.",
   "beroenden": "#1218 för isolerad prisfixtur och nätregler. C13 för feltriage. #1248 för avgränsning mot verklig kundstatistik.",
   "kraver_tobias": "Inget nytt mandat eller någon kostnad.",
-  "lage": "Separat pilot utan utgående deltagartrafik, ägaråtgärd eller produktionsskrivning.",
+  "lage": "Fem profiler och sju uppgifter, med versionsbundet offentligt läsuttag, offline Chromium och oberoende omkörning. Ren testtrafik. C13:s ordinarie kö/rollogg och verkligt kundutfall kräver separata belägg.",
   "gren": "codex/elpriskollen-kundpanel",
-  "pr": null
+  "pr": 1250
 }

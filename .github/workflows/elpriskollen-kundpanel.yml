@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: elpriskollen-panel-${{ github.event.pull_request.number || github.ref }}
+  group: c13-elpriskollen-offline-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -43,6 +43,7 @@ jobs:
           browser=$("$RUNNER_TEMP/panelvenv/bin/python" -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')
           ln -s "$browser" "$RUNNER_TEMP/panelvenv/bin/chromium"
       - name: Förbered blinda deltagaruppgifter och läs endast de publika resurserna
+        id: capture
         shell: bash
         run: |
           set -euo pipefail
@@ -56,25 +57,55 @@ jobs:
           result = collect(Path("panel-artifacts/control/snapshot"), get=lambda *_: (200, HTML.encode(), {"content-type": "text/html"}, False))
           assert result["source_kind"] == "synthetic_fixture" and result["status"] == "available"
           PY
-      - name: Kör riktiga separata Chromium-processer med nätverk avstängt
+      - name: Bevara det offentliga HTTP-kvittot före programkörning
+        uses: actions/upload-artifact@v4
+        with:
+          name: elpriskollen-http-${{ github.run_id }}
+          path: panel-artifacts/public/snapshot/manifest.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Förbered en separat nätverksnamnrymd för varje körning
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/panelhome"
-          sudo unshare --net -- sh -euc '
+          cat >"$RUNNER_TEMP/panel-offline" <<'SH'
+          #!/bin/sh
+          set -eu
+          exec sudo unshare --net -- sh -euc '
             ip link set dev lo up
-            exec runuser -u "$1" -- env -i PATH="$2/panelvenv/bin:/usr/bin:/bin" HOME="$2/panelhome" \
-              PLAYWRIGHT_BROWSERS_PATH="$2/panelbrowsers" LANG=C.UTF-8 PYTHONUTF8=1 \
-              sh -eu -s
-          ' sh "$(id -un)" "$RUNNER_TEMP" <<'OFFLINE'
-          python -m unittest -v cloud.test_elpriskollen_panel_cases cloud.test_elpriskollen_panel_browser
-          for kind in control public; do
-            base="panel-artifacts/$kind"
-            for run in first repeat; do
-              python -m cloud.elpriskollen_panel_browser replay --snapshot "$base/snapshot" --scenarios panel-artifacts/briefs/scenarios.json --out "$base/$run" || test "$?" -eq 2
-            done
-            python -m scripts.elpriskollen_kundpanel summarize --snapshot "$base/snapshot" --first "$base/first" --repeat "$base/repeat" --out "$base"
+            actor=$1
+            tempat=$2
+            shift 2
+            exec runuser -u "$actor" -- env -i PATH="$tempat/panelvenv/bin:/usr/bin:/bin" HOME="$tempat/panelhome" \
+              PLAYWRIGHT_BROWSERS_PATH="$tempat/panelbrowsers" LANG=C.UTF-8 PYTHONUTF8=1 PYTHONUNBUFFERED=1 "$@"
+          ' sh "$(id -un)" "$RUNNER_TEMP" "$@"
+          SH
+      - name: Prova kundfynd och webbläsarens nätgräns
+        timeout-minutes: 3
+        run: sh "$RUNNER_TEMP/panel-offline" python -m unittest -v cloud.test_elpriskollen_panel_cases cloud.test_elpriskollen_panel_browser
+      - name: Kör de fem profilerna på den verkliga publikadressens bytes
+        if: always() && steps.capture.outcome == 'success'
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=panel-artifacts/public
+          for run in first repeat; do
+            sh "$RUNNER_TEMP/panel-offline" python -m cloud.elpriskollen_panel_browser replay --snapshot "$base/snapshot" --scenarios panel-artifacts/briefs/scenarios.json --out "$base/$run" || test "$?" -eq 2
           done
+          "$RUNNER_TEMP/panelvenv/bin/python" -m scripts.elpriskollen_kundpanel summarize --snapshot "$base/snapshot" --first "$base/first" --repeat "$base/repeat" --out "$base"
+      - name: Kontrollera syntetiskt facit med två skilda processer
+        if: always() && steps.capture.outcome == 'success'
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=panel-artifacts/control
+          for run in first repeat; do
+            sh "$RUNNER_TEMP/panel-offline" python -m cloud.elpriskollen_panel_browser replay --snapshot "$base/snapshot" --scenarios panel-artifacts/briefs/scenarios.json --out "$base/$run" || test "$?" -eq 2
+          done
+          "$RUNNER_TEMP/panelvenv/bin/python" -m scripts.elpriskollen_kundpanel summarize --snapshot "$base/snapshot" --first "$base/first" --repeat "$base/repeat" --out "$base"
           python - <<'PY'
           import json
           from pathlib import Path
@@ -83,7 +114,6 @@ jobs:
           assert len(seen) == 7 and all(x["result"] == x["repeat_result"] == "observed" for x in seen), seen
           print("Fixture control: five distinct contexts, seven tasks, two independent runs")
           PY
-          OFFLINE
       - uses: actions/upload-artifact@v4
         if: always()
         with:
