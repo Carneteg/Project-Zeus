@@ -1,0 +1,13 @@
+{
+  "id": "codex-c8-aterstallningsprov",
+  "vad": "C8: jämför två publicerade ändringar med den efterföljande återställningens verifierade Git-träd på Elpriskollens produktionsalias.",
+  "kedjesteg": "C8",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "scripts/elpriskollen_aterstallningsprov.py, cloud/test_elpriskollen_aterstallningsprov.py, docs/zeus/overlamning/codex-c8-aterstallningsprov.md, docs/zeus/reservationer/uppdrag/codex-c8-aterstallningsprov.json",
+  "klart": "Provköraren särskiljer ordinarie målcommit från den nya återställningscommit som har samma träd, och nekar fel SHA, ordning, release eller projekt. Lokal verifiering ger separat utfall för kod och produktkrav.",
+  "lage": "Staplad på #1218 för att återanvända samma validerare av releaseobservationer och produktprov. Ingen drift ingår.",
+  "gren": "codex/c8-aterstallningsprov"
+}
