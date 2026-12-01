@@ -43,8 +43,13 @@ declare
   v jsonb := public.zeus_projektslut_bindning_392(p_projekt);
   w public.zeus_projektslut_prov_392;
   k public.zeus_besok_prov_393;
+  v_slug text;
 begin
   if v is null then return null; end if;
+  select m.slug into v_slug from public.zeus_projektbyggen b
+    join public.zeus_besok_prov_mal_393 m on m.slug=b.slug
+    where b.project_id=p_projekt for key share of m nowait;
+  if not found then return null; end if;
   select * into w from public.zeus_projektslut_prov_392
    where arende_id = (v->>'arende_id')::uuid and project_id = p_projekt for share nowait;
   if w.resultat->>'code' is distinct from 'produktprov_klart' or w.bindning is distinct from v->>'digest'
@@ -56,8 +61,7 @@ begin
     where arende_id = w.arende_id and project_id = p_projekt and lease = w.senaste_lease
       and id::text = w.resultat->>'kvitto_id' and bindning = w.bindning and mottagna = 1
       and mottagen_at between skapad_at and forfaller_at and mottagen_at <= w.rapporterad_at
-      and slug = (select b.slug from public.zeus_projektbyggen b
-        join public.zeus_besok_prov_mal_393 m on m.slug=b.slug where b.project_id=p_projekt)
+      and slug = v_slug
       for share nowait;
   if not found then return null; end if;
   return v || jsonb_build_object('rapport',w.resultat,'rapporterad_at',w.rapporterad_at,

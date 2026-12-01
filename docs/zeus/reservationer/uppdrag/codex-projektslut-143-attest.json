@@ -1,0 +1,16 @@
+{
+  "id": "codex-projektslut-143-attest",
+  "vad": "Bind en oberoende produkt- och kodgranskning till den redan publicerade molnrelease som 394 har granskat och till 143:s verkliga leveransattest.",
+  "kedjesteg": "C7 efter 394:s fristående releasegranskning.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "köad",
+  "skrivomrade": "En separat Codex-gren, efter kontroll av aktiva reservationer. Befintliga 143-funktioner och publiceringsflöde påverkas först efter att det verkliga orderkvitto-, provider- och claimspåret har visats i kastbar kedja.",
+  "klart": "Ordinarie mottagare producerar en oberoende granskning av den exakta releasen, täcker samtliga låsta kriterier, knyter verifierad verklig publicering och stödjer 143:s attest med rätt aktiv claim. Tidigare leverans, tom byggarlogg, fel release, gamla krav och endast 394:s arbetskvittens får ingen attest.",
+  "beroenden": "#1214/390, #1222/392, #1229/393, #1233/394 samt 376:s faktiska order- och publiceringskvitton.",
+  "kraver_tobias": "Eventuell C-listad merge och separat driftbeslut. Oförändrade affärsbeslut och mandat.",
+  "lage": "Köad. 143:s givna workerflöde använder verklig granskning och egen push i ett pågående projektbyggsuppdrag. Motsvarande fristående mottagare för redan publicerad molnrelease behöver bevis eller byggas.",
+  "gren": null,
+  "pr": null
+}
