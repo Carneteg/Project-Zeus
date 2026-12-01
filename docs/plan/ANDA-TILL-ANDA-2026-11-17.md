@@ -1,3 +1,5 @@
+> **Uppdatering 2026-12-01.** Dagens portföljmål är att Zeus styr projekten och levererar enligt deras beslutade krav. Beloppsmålet och veckotaket för ägartid i den daterade planen nedan har utgått. [Tobias beslut](../zeus/AGARBESLUT.md#portföljens-mål-2026-12-01)
+
 > Tobias godkände planen 2026-11-17. Godkännandet är inte ett ja till de enskilda besluten i avsnittet "Beslut som behöver Tobias"; vart och ett ges för sig.
 
 > Rättelse efter godkännandet: planens mening om att `CLAUDE.md` och `docs/SAMARBETE.md` säger att Codex samordnar stämmer inte. Bara `AGENTS.md` säger det; de två andra säger att Codex är ute (2026-11-16). Planens text står kvar ordagrant nedan.

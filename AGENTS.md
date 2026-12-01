@@ -36,7 +36,7 @@ Kanon 2026-11-22 står kvar som historik i `ROLLER.md`.
 
 Kanon den 25 och 23 november ovan styr aktiv bemanning, granskning och samordning. Äldre beslut finns i [ägarprotokollet](docs/zeus/AGARBESLUT.md). Säkerhets-, budget-, mandat- och driftgrindarna gäller varje assistent och bot som arbetar i repot.
 
-**Målet:** Zeus tar en idé hela vägen, från analys till bygge, publicering, försäljning och support, tills projekten ger 75 000 kr i verifierad nettovinst per månad tre månader i rad med högst 5 timmar ägartid i veckan.
+**Målet** är att Zeus styr hela projektportföljen och levererar det som beställts. För varje aktivt projekt väljer Zeus nästa steg utifrån godkända krav och mandat, utför det, kontrollerar utfallet och fortsätter tills kraven är uppfyllda. Ett tekniskt hinder i ett projekt ska kunna hanteras medan oberoende arbete fortsätter. [Ägarbeslutet den 1 december](docs/zeus/AGARBESLUT.md#portföljens-mål-2026-12-01).
 
 **Läs i den här ordningen före varje pass:**
 

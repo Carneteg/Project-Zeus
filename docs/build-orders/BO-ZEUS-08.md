@@ -4,7 +4,7 @@
 
 ## Mål
 
-Förbättra vinnare, stoppa förlorare och minimera Tobias tid över flera affärer.
+Följ upp varje projekts resultat mot dess krav och föreslå vad som ska fortsätta, ändras, pausas eller stoppas.
 
 ## Omfattning
 
@@ -50,7 +50,7 @@ Befintligt som återanvänds:
 - Zeus föreslår fortsätt, ändra, pausa eller stoppa, med belägg.
 - Rutinuppdrag hanteras automatiskt eller genom synliga, manuellt godkända steg.
 - Tobias kan hantera portföljen i en samlad veckogenomgång.
-- Det finns mätning för målet om högst 5 ägartimmar per vecka och högst ett oförutsett tekniskt ingripande per projekt och månad.
+- Det finns mätning för målet om högst ett oförutsett tekniskt ingripande per projekt och månad.
 
 ## Rollback
 
@@ -78,7 +78,6 @@ Briefen, besluten i `zeus_beslutslogg` och veckans mätning av ägartid och ingr
 - Minst 99 % korrekta produktleveranser efter köp.
 - Alla kostnader är kopplade till ett projekt.
 - Verifierad lönsamhetsrapport och verifierad återställning per affärsmall.
-- Tobias lägger högst 5 timmar i veckan totalt.
 
 ## Nuläge (2026-10-19)
 
