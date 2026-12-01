@@ -117,8 +117,11 @@ class ProjektslutProvTest(unittest.TestCase):
         self.assertEqual('mottagarkvitto_saknas', result['code'])
         self.assertEqual(['pass', 'pass', 'pass', 'unknown', 'pass'],
                          [row['status'] for row in result['fynd']])
-        self.assertEqual({'deployment_id': 'dpl_First', 'sha': SHA, 'before_at': TIDER[0], 'after_at': TIDER[3]},
-                         result['release'])
+        self.assertEqual({
+            'deployment_id': 'dpl_First', 'sha': SHA, 'before_at': TIDER[0], 'after_at': TIDER[3],
+            'alias': produkt.ALIAS, 'project_id': produkt.PROJECT_ID, 'repo_id': produkt.REPO_ID,
+            'team_id': TEAM, 'deployment_url': 'https://elpriskollen-fixture.vercel.app',
+        }, result['release'])
         self.assertEqual(self.signatur, result['bindning']['signatur'])
         self.assertEqual(['before', 'probe', 'after', 'report'],
                          [args[0] for _, args, _ in self.runner.calls])
