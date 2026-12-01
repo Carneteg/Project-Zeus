@@ -41,12 +41,21 @@ verifiera "$PROV/tests/db/g0_388.sh" 71de081cc7dff06ffbc9e14cbded97b9951cc348
 verifiera "$PROV/tests/db/g0_388.sql" a707d7cf02857673620ee75b6bb26cf4903349ac
 
 printf '%s\n' 'Verifierade #1210 9576919e och #1213 a4bb93ee med ordinarie 386-ordning och byteidentiska 387-/388-rollbackfiler.'
-env -i PATH="$PATH" LANG=C.UTF-8 PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=postgres sh -eu -c '
+env -i PATH="$PATH" LANG=C.UTF-8 PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=postgres sh -eu -s "$PROV" <<'PROV_SQL'
     serverversion=$(psql -XAt -v ON_ERROR_STOP=1 -d postgres -c "show server_version_num")
     case "$serverversion" in
       16[0-9][0-9][0-9][0-9]) ;;
       *) printf "%s\n" "Förväntade PostgreSQL 16, fick $serverversion" >&2; exit 1 ;;
     esac
+    # Samma klusterroller som tests/db/selftest.sh skapar före Supabase-stubbarna.
+    psql -Xq -v ON_ERROR_STOP=1 -d postgres <<'ROLLER'
+do $$ begin
+  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+exception when duplicate_object then null; end $$;
+do $$ begin create role authenticator noinherit nologin;
+exception when duplicate_object then null; end $$;
+grant anon, authenticated, service_role to authenticator;
+ROLLER
     cd "$1"
     sh tests/db/g0_388.sh zeus_selftest_korsprov
-' korsprov "$PROV"
+PROV_SQL
