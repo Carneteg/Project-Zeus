@@ -181,6 +181,10 @@ def main():
                 # runs its own self-test, which needs the full production chain. It only writes rows to its own table
                 # zeus_rollhandelse and does not touch the three legacy consumers measured here.
                 continue
+            if number == 396:
+                # The legacy fixture omits 375's role-event table and the Supabase Realtime service.
+                # The 390 integration clone tests all 19 notification sources with the real project schema.
+                continue
             if number == 388:
                 # 388 requires 357 (zeus_steg_auto_max and 357's self-tests, checked by md5), which this probe defers, and
                 # 385's idea intake. 388 only changes the idea intake, the project build status and the automatic step

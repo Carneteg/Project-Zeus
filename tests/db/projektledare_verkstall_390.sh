@@ -60,4 +60,4 @@ sjalvtest
 [ "$(ordinarie_avtryck)" = "$fore" ] || fel 'ominstallation ändrade ordinarie kö/kvitton'
 printf '%s\n' '390: självtest 2/2 före och efter återställning; pilotrader arkiverades och ordinarie köer, kvitton och beslut bevarades'
 # Ägarvyns signal beror på 390:s tabell. Prova mot hela källschemat i denna kastbara kopia.
-q -v "agare_jwt={\"role\":\"authenticated\",\"email\":\"$AGARE\",\"sub\":\"00000000-0000-0000-0000-000000000000\"}" -f "$DIR/agarvy_396.sql"
+q -v "agare_jwt=$AGARE" -f "$DIR/agarvy_396.sql"
