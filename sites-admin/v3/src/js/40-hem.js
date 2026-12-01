@@ -1,5 +1,4 @@
 // ---------- v3: Hem ----------
-const TRAPPAN=[5000,25000,50000,75000];
 const HEM_PAGAR_SCHEMA=@contract("views/zeus_pagar_nu.row.schema.json");
 const HEM_AGENTNAMN={claude_code:'Claude',codex:'Codex',kimi:'Kimi',zeus_byggare:'Zeus',research:'Research',drift:'Drift'};
 // Cockpit A: Hem visar tre skilda tal i stället för "Projekt i drift" (som räknade projektceller): antalet
@@ -95,8 +94,15 @@ async function vyHem(){
   satBeslutAntal(ko.length);
   pcNotisKo(ko);
   const projKost=proj.reduce((s,c)=>s+Number(c.forbrukat_manad_sek),0),projIntakt=proj.reduce((s,c)=>s+Number(c.intakt_verifierad_sek),0),projNetto=proj.reduce((s,c)=>s+Number(c.netto_sek),0),projTotalt=proj.reduce((s,c)=>s+Number(c.forbrukat_totalt_sek),0);
-  const nasta=trappa&&trappa.next_threshold?Number(trappa.next_threshold):null;
-  const andel=nasta?Math.max(0,Math.min(100,Math.round(100*Number(trappa.net_this_month)/nasta))):0;
+  const boardNetto=trappa?.net_this_month==null?NaN:Number(trappa.net_this_month);
+  const boardSteg=Number(trappa?.next_step);
+  const boardTroskel=Number(trappa?.next_threshold);
+  const boardBeloppssteg=[2,3,4].includes(boardSteg)&&Number.isFinite(boardTroskel)&&boardTroskel>0;
+  const boardMilstolpe=boardSteg===1?'första verifierade kronan'
+   :boardBeloppssteg?krHel(boardTroskel)+' i månaden':'';
+  const boardAndel=boardBeloppssteg&&Number.isFinite(boardNetto)?Math.max(0,Math.min(100,Math.round(100*boardNetto/boardTroskel))):null;
+  const boardKvartal=Number(trappa?.step)>=5?'Styrelsen får föreslå kvartalsmål. Ägaren godkänner.'
+   :boardSteg===5?'Board OS-steg 5 gäller styrelsens rätt att föreslå kvartalsmål.':'';
   let h='';
   // Mätkort med count-up (F1). Värdena är de som lästes; inget räknas fram som inte finns i vyerna.
   const totTak=Number(tot?.budget_sek??NaN),totKost=Number(tot?.forbrukat_manad_sek??NaN);
@@ -131,10 +137,10 @@ async function vyHem(){
   h+='<section class="rutnat" aria-label="Läget i månaden">';
   // Perioderna hålls isär (Cockpit A): intäkten är sedan start, så nettot är också sedan start (netto_sek).
   h+='<div class="siffra"><div class="etikett">Netto sedan start, projekt</div><div class="varde">'+kr(projNetto)+'</div><div class="under">Intäkt '+kr(projIntakt)+' · kostnad sedan start '+kr(projTotalt)+' · i månaden '+kr(projKost)+' · <a href="#ekonomi">per cell</a></div></div>';
-  h+='<div class="siffra"><div class="etikett">Nästa milstolpe</div><div class="varde" style="font-family:var(--font);font-size:20px;font-weight:600">'
-   +(trappa?(nasta?krHel(nasta)+' i månaden':'Första kronan'):'Okänd')+'</div>'
-   +(trappa?'<div class="stapel projekt" role="img" aria-label="'+andel+' procent av milstolpen"><span style="width:'+andel+'%"></span></div>':'')
-   +'<div class="under">Trappan: '+TRAPPAN.map(krHel).join(' → ')+'</div></div>';
+  h+='<div class="siffra"><div class="etikett">Netto denna månad · Board OS</div><div class="varde">'+(Number.isFinite(boardNetto)?kr(boardNetto):'okänt')+'</div>'
+   +(boardAndel!==null?'<div class="stapel projekt" role="img" aria-label="'+boardAndel+' procent av Board OS-steget"><span style="width:'+boardAndel+'%"></span></div>':'')
+   +(boardMilstolpe?'<div class="under">Nästa Board OS-steg: '+boardMilstolpe+'</div>':'')
+   +(boardKvartal?'<div class="under">'+boardKvartal+'</div>':'')+'</div>';
   h+='<div class="siffra zeus"><div class="etikett">Zeus eget arbete · i månaden</div><div class="varde">'+kr(zeus?.forbrukat_manad_sek)+'</div><div class="under">Räknas inte på projekten · hela Zeus i månaden '+kr(tot?.forbrukat_manad_sek)+' av taket '+esc(takText)+'</div></div>';
   h+='</section>';
   h+=ritaHanderNu(d)+ritaForlopp(d);

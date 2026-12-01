@@ -2576,7 +2576,6 @@ function mottagetHtml(m,{rubrik='Mottaget · inte projekt än',max=12}={}){
   +'</section>';
 }
 // ---------- v3: Hem ----------
-const TRAPPAN=[5000,25000,50000,75000];
 const HEM_PAGAR_SCHEMA={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_pagar_nu.row.v1.json","title":"Vy zeus_pagar_nu: det som pågår just nu, för Kommandobryggans startsida (304)","description":"Security invoker över zeus_agent_pr och zeus_drift_vantar, så bara ägaren ser rader. En rad per pågående sak. typ pr: en öppen PR eller ett utkast i zeus_agent_pr; agent härleds i databasen ur grenen (221, 304), nummer är PR-numret, rubrik är PR:ens titel och uppdaterad_at PR:ens uppdaterad_at. typ drift: en mergad migration som inte är i drift (STATUS.json, ej_i_drift), rapporterad av scripts/agent_aktivitet.py; agent är null, nummer är migrationsnumret, rubrik är 'Migration NNN är godkänd och väntar på installation' när DRIFT_JA.json har ett ja som driftgrinden godtar (rätt form och, när posten är hashbunden, exakt SQL-hashen) och som är Tobias eget, inte Zeus lågriskpost, och annars 'Migration NNN väntar på ditt ja', och uppdaterad_at är rapporttiden. En migration som redan finns i supabase_migrations.schema_migrations sparas inte av rapporteringen. kalla_at är tiden för senaste lyckade rapport: för PR-rader zeus_agent_pr_rapport.senast_at (sätts av zeus_agent_pr_rapport_klar när alla omgångar av en rapport har lyckats, också när ingen PR ändrades), för driftrader rapporttiden i zeus_drift_vantar.","type":"object","additionalProperties":false,"required":["typ","agent","nummer","rubrik","uppdaterad_at","kalla_at"],"properties":{"typ":{"type":"string","enum":["pr","drift"]},"agent":{"type":["string","null"],"enum":["claude_code","codex","kimi","zeus_byggare","research","drift","annat",null]},"nummer":{"type":"integer","minimum":1},"rubrik":{"type":"string","maxLength":200},"uppdaterad_at":{"type":"string","format":"date-time"},"kalla_at":{"type":"string","format":"date-time"}},"allOf":[{"if":{"properties":{"typ":{"const":"drift"}}},"then":{"properties":{"agent":{"type":"null"},"nummer":{"maximum":999}}}},{"if":{"properties":{"typ":{"const":"pr"}}},"then":{"properties":{"agent":{"type":"string"}}}}]};
 const HEM_AGENTNAMN={claude_code:'Claude',codex:'Codex',kimi:'Kimi',zeus_byggare:'Zeus',research:'Research',drift:'Drift'};
 // Cockpit A: Hem visar tre skilda tal i stället för "Projekt i drift" (som räknade projektceller): antalet
@@ -2672,8 +2671,15 @@ async function vyHem(){
   satBeslutAntal(ko.length);
   pcNotisKo(ko);
   const projKost=proj.reduce((s,c)=>s+Number(c.forbrukat_manad_sek),0),projIntakt=proj.reduce((s,c)=>s+Number(c.intakt_verifierad_sek),0),projNetto=proj.reduce((s,c)=>s+Number(c.netto_sek),0),projTotalt=proj.reduce((s,c)=>s+Number(c.forbrukat_totalt_sek),0);
-  const nasta=trappa&&trappa.next_threshold?Number(trappa.next_threshold):null;
-  const andel=nasta?Math.max(0,Math.min(100,Math.round(100*Number(trappa.net_this_month)/nasta))):0;
+  const boardNetto=trappa?.net_this_month==null?NaN:Number(trappa.net_this_month);
+  const boardSteg=Number(trappa?.next_step);
+  const boardTroskel=Number(trappa?.next_threshold);
+  const boardBeloppssteg=[2,3,4].includes(boardSteg)&&Number.isFinite(boardTroskel)&&boardTroskel>0;
+  const boardMilstolpe=boardSteg===1?'första verifierade kronan'
+   :boardBeloppssteg?krHel(boardTroskel)+' i månaden':'';
+  const boardAndel=boardBeloppssteg&&Number.isFinite(boardNetto)?Math.max(0,Math.min(100,Math.round(100*boardNetto/boardTroskel))):null;
+  const boardKvartal=Number(trappa?.step)>=5?'Styrelsen får föreslå kvartalsmål. Ägaren godkänner.'
+   :boardSteg===5?'Board OS-steg 5 gäller styrelsens rätt att föreslå kvartalsmål.':'';
   let h='';
   // Mätkort med count-up (F1). Värdena är de som lästes; inget räknas fram som inte finns i vyerna.
   const totTak=Number(tot?.budget_sek??NaN),totKost=Number(tot?.forbrukat_manad_sek??NaN);
@@ -2708,10 +2714,10 @@ async function vyHem(){
   h+='<section class="rutnat" aria-label="Läget i månaden">';
   // Perioderna hålls isär (Cockpit A): intäkten är sedan start, så nettot är också sedan start (netto_sek).
   h+='<div class="siffra"><div class="etikett">Netto sedan start, projekt</div><div class="varde">'+kr(projNetto)+'</div><div class="under">Intäkt '+kr(projIntakt)+' · kostnad sedan start '+kr(projTotalt)+' · i månaden '+kr(projKost)+' · <a href="#ekonomi">per cell</a></div></div>';
-  h+='<div class="siffra"><div class="etikett">Nästa milstolpe</div><div class="varde" style="font-family:var(--font);font-size:20px;font-weight:600">'
-   +(trappa?(nasta?krHel(nasta)+' i månaden':'Första kronan'):'Okänd')+'</div>'
-   +(trappa?'<div class="stapel projekt" role="img" aria-label="'+andel+' procent av milstolpen"><span style="width:'+andel+'%"></span></div>':'')
-   +'<div class="under">Trappan: '+TRAPPAN.map(krHel).join(' → ')+'</div></div>';
+  h+='<div class="siffra"><div class="etikett">Netto denna månad · Board OS</div><div class="varde">'+(Number.isFinite(boardNetto)?kr(boardNetto):'okänt')+'</div>'
+   +(boardAndel!==null?'<div class="stapel projekt" role="img" aria-label="'+boardAndel+' procent av Board OS-steget"><span style="width:'+boardAndel+'%"></span></div>':'')
+   +(boardMilstolpe?'<div class="under">Nästa Board OS-steg: '+boardMilstolpe+'</div>':'')
+   +(boardKvartal?'<div class="under">'+boardKvartal+'</div>':'')+'</div>';
   h+='<div class="siffra zeus"><div class="etikett">Zeus eget arbete · i månaden</div><div class="varde">'+kr(zeus?.forbrukat_manad_sek)+'</div><div class="under">Räknas inte på projekten · hela Zeus i månaden '+kr(tot?.forbrukat_manad_sek)+' av taket '+esc(takText)+'</div></div>';
   h+='</section>';
   h+=ritaHanderNu(d)+ritaForlopp(d);
@@ -5246,7 +5252,12 @@ function instVisaVarde(rad){
  const v=rad.varde;
  return (v===true?'Ja':v===false?'Nej':v===null||v===''?'tomt':typeof v==='object'?JSON.stringify(v):String(v))+(rad.enhet&&v!==null&&typeof v!=='boolean'?' '+rad.enhet:'');
 }
-function instEtikett(item,rader){return INST_ETIKETT[item.id]||(item.kalla.nyckel&&rader?.[0]?.beskrivning)||item.id;}
+function instEtikett(item,rader){
+ const beskrivning=item.kalla.nyckel&&rader?.[0]?.beskrivning;
+ if(item.id==='trappa.steg5_sek'&&beskrivning==='Intäktstrappan steg 5, planens mål: nettovinst en hel kalendermånad.')
+  return 'Board OS steg 5 · tröskel för styrelsens kvartalsförslag';
+ return INST_ETIKETT[item.id]||beskrivning||item.id;
+}
 // Ett värde på själva raden: nyckelns varde, eller en tabellrad med en enda kolumn (arbetsyta.budget).
 // Flera kolumner eller flera rader har inget enda värde och ska visa Öppna, inte se ut som en rubrik.
 function instKortVarde(item,rader){
@@ -10436,7 +10447,7 @@ document.addEventListener('click',e=>{if(e.target?.closest?.('[data-fraga-rost]'
 const LEV_V3={
  // Kontraktets beskrivning nämner serverrollen; bara typ, krav och fält bäddas in, så sidan bär aldrig ordet.
  tidslogg:{type:"object",required:["id","datum","minuter","created_at"],properties:{"id":{"type":"string"},"datum":{"type":"string","format":"date"},"minuter":{"type":"integer","minimum":1,"maximum":1440},"vad":{"type":["string","null"]},"created_at":{"type":"string"}}},
- vecka:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_agartid_vecka.row.v2.json","title":"Vy zeus_agartid_vecka: Tobias tid per vecka (040)","description":"Bara läsning, bara ägaren (security_invoker över zeus_tidslogg). vecka är veckans måndag; minuter är summan. Villkoret i alla faser: snittet de fyra senaste hela veckorna högst 300 minuter (se zeus_plan_grindar, fas = null).","type":"object","required":["vecka","minuter"],"properties":{"vecka":{"type":"string","format":"date"},"minuter":{"type":"integer","minimum":0}}}
+ vecka:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_agartid_vecka.row.v2.json","title":"Vy zeus_agartid_vecka: Tobias tid per vecka (040)","description":"Bara läsning, bara ägaren (security_invoker över zeus_tidslogg). vecka är veckans måndag; minuter är summan av den loggade tiden. Vyn visar veckor med tidsloggar.","type":"object","required":["vecka","minuter"],"properties":{"vecka":{"type":"string","format":"date"},"minuter":{"type":"integer","minimum":0}}}
 };
 const LEV_AKTIVA=['pending','claimed','running'];
 const LEV_STEG=['Förslag','Expertgranskning och ronder','Styrelsen','Ditt versionsgodkännande','Bygge och leverans'];
@@ -10511,7 +10522,7 @@ function veckansMandag(nu=new Date()){
 function ritaTidslogg(d){
  let h='<section class="kort" id="hemTid"><h2>Tidslogg</h2>';
  const v=d.vecka.fel?null:d.vecka.data.find(r=>r.vecka===veckansMandag());
- h+='<p class="dampad">'+(d.vecka.fel?'Veckans tid: okänt.':esc((v?v.minuter:0)+' av 300 min denna vecka'))+'</p>';
+ h+='<p class="dampad">'+(d.vecka.fel?'Registrerad tid denna vecka: okänd.':esc('Registrerad tid denna vecka: '+(v?v.minuter:0)+' min'))+'</p>';
  h+=d.tidslogg.fel?'<p class="tom" role="alert">Okänt: '+esc(d.tidslogg.fel)+'.</p>'
   :d.tidslogg.data.length?tabell('Tidslogg',['Datum','Minuter','Vad'],d.tidslogg.data.map(r=>[esc(r.datum),'<span class="num">'+esc(r.minuter)+'</span>',esc(r.vad||'')])):'<p class="dampad">Ingen tid loggad.</p>';
  h+='<details'+(hemTidOsaker?' open':'')+'><summary>Logga tid</summary><form id="hemTidForm" class="formular">'+utvFalt('hemTidMinuter','Minuter','<input type="number" min="1" max="1440" step="1" required>')+utvFalt('hemTidVad','Vad (valfritt)','<input maxlength="500">')

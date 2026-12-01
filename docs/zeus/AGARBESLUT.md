@@ -1,5 +1,13 @@
 # Ägarbeslut
 
+## Portföljens mål 2026-12-01
+
+Tobias i Codex-chatten den 1 december, ordagrant.
+
+> Jag tycker att vi kan ta bort kravet på max 5 investerade ägar timmar i veckan, det är oväsentligt och likaså att målet är 75 000 kr. Just nu är fokuset på att få Zeus att agera som en hjärna och styra alla projekten samt kunna leverera på det. Vi skall ej heller fastna i polymorphic, det är bara ett exempel på när jag är skeptisk att Zeus klarar av det.
+
+Portföljmålet om 75 000 kr per månad i tre månader och taket på fem ägartimmar per vecka utgår. Zeus ska styra arbetet mellan projekten och driva varje aktivt projekt till en leverans som uppfyller dess beslutade krav. Tekniska hinder hanteras inom projektets mandat och affärsbeslut lyfts till Tobias enligt kanonen nedan. Polymorphic är ett exempel i bedömningen av den förmågan.
+
 ## 1/12 2026: G0, ett ägaruppdrag på en mening blir ett idékort utan kundbevis (385)
 
 Underlag: Tobias skickade 2026-12-01 en idé på en mening via Kommandobryggan → Idéer → Ny idé (inklistrad text, filnamn `egen_ide.txt`, 100 byte): "Bygg en sida som visar dagens vattenstånd och badtemperatur vid tre svenska badplatser, med prov." Underlaget blev `ofullstandigt` med saknas = {efterfragan, intaktsmodell, konkurrenter, kostnad, risker, stoppvillkor}, fast agenten själv skrev utkast för alla sex fälten. Inget idékort skapades och ingen ägarfråga kom. Tobias fick sedan frågan i ett formulär i Claude Code-sessionen. Orden står ordagrant.
