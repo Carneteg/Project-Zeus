@@ -1,0 +1,15 @@
+{
+  "id": "codex-elpriskollen-helhetsprov",
+  "vad": "Kör Elpriskollens fem frysta mandatkriterier mot en identifierad release och dess källrevision.",
+  "kedjesteg": "Helhetsverifiering efter tre orderkvitton, #1134 och #1214",
+  "byggare": "codex",
+  "granskare": "fristående granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "cloud/elpriskollen_*.py, cloud/test_elpriskollen_*.py, scripts/elpriskollen_helhetsprov.py och egna prov-/överlämningsfiler",
+  "klart": "De fem kriterierna har egna provutfall och ett fel på en känd release kan aldrig ge godkänd helhet.",
+  "beroenden": "Två betrodda observationer från #1215 runt produktprovet, källa på samma SHA, Chromium och isolerad npm-körning.",
+  "kraver_tobias": "Inget nytt mandat eller ny behörighet begärs.",
+  "lage": "Produktprov som kan lämnas till C13 och C7. Ingen databasändring eller drift.",
+  "gren": "codex/elpriskollen-helhetsprov"
+}
