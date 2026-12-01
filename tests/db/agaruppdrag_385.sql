@@ -86,8 +86,13 @@ begin
   perform pg_temp.ok385(exists (select 1 from agent_tasks where rad_id = rad and rad_roll = 'board')
     and exists (select 1 from agent_tasks where rad_id = rad and rad_roll = 'expert'),
     'idén går till rådets skills och The board som vanligt');
-  perform pg_temp.ok385(zeus_ide_fraga(ide) like '%Kundproblem: inget belägg%',
-    'frågan till rådet visar att efterfrågan inte är belagd');
+  perform pg_temp.ok385(zeus_ide_fraga(ide) like '%Kundproblem: inget belägg%'
+    and zeus_ide_fraga(ide) like '%ÄGARENS EGET UNDERLAG: efterfrågan är inte belagd och krävs inte före bygget%'
+    and zeus_ide_fraga(ide) like '%Zeus antaganden: efterfragan: Inte belagd; ägarens uppdrag, bevis krävs inte före bygget%'
+    and zeus_ide_fraga(ide) not like '%rekommendera inte KÖR%',
+    'frågan till rådet säger att efterfrågan inte är belagd och inte krävs, och visar Zeus antaganden');
+  perform pg_temp.ok385((select fraga like '%ÄGARENS EGET UNDERLAG%' from zeus_rad where id = rad),
+    'rådslaget (rådets skills, Domaren och The board) får samma fråga');
 
   -- 2. The board svarar: idén hamnar i beslutskön, där Tobias godkänner med budget och mandat.
   select id into bt from agent_tasks where rad_id = rad and rad_roll = 'board' order by created_at desc limit 1;
@@ -115,6 +120,9 @@ begin
   perform pg_temp.ok385((select i.kort -> 'efterfragan' = v_belagg and not i.kort ? 'antaganden'
                            from zeus_ideer i where i.id = (svar ->> 'ide_id')::uuid),
     'ett kort med belägg sparas oförändrat, utan antagande');
+  perform pg_temp.ok385(zeus_ide_fraga((svar ->> 'ide_id')::uuid) like '%saknar belägg för betalningsvilja%'
+    and zeus_ide_fraga((svar ->> 'ide_id')::uuid) not like '%ÄGARENS EGET UNDERLAG%',
+    'ett kort med belägg får samma fråga som förut');
 
   -- 4. Andra källor beter sig som förut: bevakningen och ägarens formulär kräver belagd efterfrågan.
   perform set_config('request.jwt.claims', '', true);

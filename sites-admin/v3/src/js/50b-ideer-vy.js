@@ -47,6 +47,8 @@ function ideResearchHtml(row,dis){
  return '<details data-ide-oppen="research:'+esc(row.ide_id)+'"'+ideOppen('research:'+row.ide_id)+'><summary>Mer research (rond '+esc(row.ronder+1)+' av högst '+esc(max)+')</summary><form class="formular" data-ide-form="research" data-ide-id="'+esc(row.ide_id)+'">'
   +'<label>Vad ska utredas? (10–1 000 tecken)<textarea name="fraga" minlength="10" maxlength="1000" rows="3" required></textarea></label><div class="rad"><button type="submit"'+dis+'>Starta ny analysrond</button></div></form></details>';
 }
+// 385: ägarens egna underlag utan belägg visar Zeus antagande under Belagd efterfrågan.
+function ideAntagande(row){const a=row.kort&&row.kort.antaganden;return a&&typeof a.efterfragan==='string'&&a.efterfragan.trim()?'<li data-antagande="efterfragan"><strong>Zeus antagande:</strong> '+esc(a.efterfragan)+'</li>':'';}
 function ideKortHtml(row){
  const dis=ideKanSkriva()?'':' disabled',p=ideProcess(row),rek=ideRekommendation(row),max=ideMaxRonder(row),id=esc(row.ide_id),aux=ideAuxFor(row);
  const avsla='<button type="button" data-ide-atgard="avsla" data-ide-id="'+id+'"'+dis+'>Avslå idén</button>';
@@ -80,7 +82,7 @@ function ideKortHtml(row){
  h+='<details class="ide-fordjupning" data-ide-oppen="bedomning:'+id+'"'+ideOppen('bedomning:'+row.ide_id)+'><summary>Läs hela bedömningen</summary><section><h3>Domaren'+(row.domare_kod?' · rekommendation: '+esc(IDE_KOD[row.domare_kod]||row.domare_kod):'')+'</h3><div class="ide-text">'+esc(row.domare_utlatande||'Inget utlåtande från Domaren ännu.')+'</div></section><section><h3>Styrelsen</h3><div class="ide-text">'+esc(row.board_utlatande||styrelseSaknas)+'</div></section></details>';
  h+=ideSignalHtml(row);
  if(row.status==='analys'||row.status==='vantar_godkannande')h+='<section aria-label="Analysens kostnad"><h3>Analysens kostnad</h3>'+(aux?ideKostnadDel(row,dis):'<p class="dampad">Hämtar kostnaden…</p>')+'</section>';
- const belagg=(row.kort.efterfragan||[]).map(e=>{const u=safeUrl(e.url),typ=ideSignalTyp(e);return '<li data-signal="'+typ+'"><strong>'+esc(IDE_SIGNAL.find(x=>x[0]===typ)[1])+':</strong> '+esc(e.belagg)+' — '+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(e.kalla||u)+'</a>':'–')+'</li>';}).join('');
+ const belagg=(row.kort.efterfragan||[]).map(e=>{const u=safeUrl(e.url),typ=ideSignalTyp(e);return '<li data-signal="'+typ+'"><strong>'+esc(IDE_SIGNAL.find(x=>x[0]===typ)[1])+':</strong> '+esc(e.belagg)+' — '+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(e.kalla||u)+'</a>':'–')+'</li>';}).join('')+ideAntagande(row);
  const gh=row.kalla==='github'?'<p>Repo: '+(safeUrl(row.kort.github?.repo)?'<a href="'+esc(safeUrl(row.kort.github.repo))+'" target="_blank" rel="noopener noreferrer">'+esc(row.kort.github.repo)+'</a>':'–')+' · Licens: '+esc(row.kort.github?.licens||'–')+' · Trend: '+esc(row.kort.github?.trend||'–')+'</p>':'';
  h+='<details class="ide-fordjupning" data-ide-oppen="kallor:'+id+'"'+ideOppen('kallor:'+row.ide_id)+'><summary>Idékort och källor</summary>'+gh+'<div class="ide-fakta">'
   +[['problem','Problem'],['malgrupp','Målgrupp'],['intaktsmodell','Intäktsmodell'],['efterfragan','Belagd efterfrågan'],['konkurrenter','Konkurrenter'],['kostnad','Kostnad'],['risker','Risker'],['stoppvillkor','Stoppvillkor']].map(([k,l])=>'<div><h4>'+l+'</h4>'+(k==='efterfragan'?'<ul class="ide-lista-punkt">'+belagg+'</ul>':'<p>'+esc(row.kort[k]||'–')+'</p>')+'</div>').join('')

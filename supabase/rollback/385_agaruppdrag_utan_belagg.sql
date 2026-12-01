@@ -1,5 +1,5 @@
--- Återställ 385: zeus_ide_skapa får tillbaka 148:s och zeus_ide_underlag_skicka 110:s definition ordagrant, och 385:s
--- funktioner tas bort. Inget annat objekt ändras. Idéer som skapats under 385 (med antaganden.efterfragan) och deras
+-- Återställ 385: zeus_ide_skapa får tillbaka 148:s, zeus_ide_underlag_skicka 110:s och zeus_ide_fraga 126:s definition
+-- ordagrant, och 385:s funktioner tas bort. Inget annat objekt ändras. Idéer som skapats under 385 (med antaganden.efterfragan) och deras
 -- underlag bevaras som historik; de går vidare som vanliga idéer. Ett nytt ägarunderlag med tom efterfrågan nekas igen,
 -- som före 385.
 do $kontroll$
@@ -11,6 +11,10 @@ begin
   if (select md5(prosrc) from pg_proc
        where oid = to_regprocedure('public.zeus_ide_underlag_skicka(text,text)')) is distinct from '60a3ba269daef67e3a526dc185f64aee' then
     raise exception '385 rollback: okänd källa för zeus_ide_underlag_skicka';
+  end if;
+  if (select md5(prosrc) from pg_proc
+       where oid = to_regprocedure('public.zeus_ide_fraga(uuid,text)')) is distinct from '505f8154d1ae9249192321847f73f1a1' then
+    raise exception '385 rollback: okänd källa för zeus_ide_fraga';
   end if;
 end
 $kontroll$;
@@ -199,6 +203,51 @@ begin
   perform set_config('zeus.ideunderlag_fn', '', true);
   return jsonb_build_object('underlag_id', v_id, 'task_id', v_task, 'status', 'vantar');
 end $$;
+
+-- 126:s definition ordagrant (rättigheterna behålls av create or replace).
+create or replace function public.zeus_ide_fraga(p_ide uuid, p_tillagg text default null)
+returns text language sql stable set search_path = public as $$
+  with i as (select x.*, zeus_ide_signaler(x.kort) as sig from zeus_ideer x where x.id = p_ide),
+  grupp as (
+    select i.id, t.typ, t.rubrik,
+           (select string_agg(coalesce(e ->> 'belagg', '') || ' (' || coalesce(e ->> 'kalla', '')
+                              || ', ' || coalesce(e ->> 'url', '') || ')', '; ')
+              from jsonb_array_elements(i.kort -> 'efterfragan') e
+             where case when t.typ = 'oklassad'
+                        then coalesce(e ->> 'signal', '') not in ('teknik', 'kundproblem', 'betalningsvilja')
+                        else e ->> 'signal' = t.typ end) as rad
+    from i, (values (1, 'teknik', 'Tekniksignal'), (2, 'kundproblem', 'Kundproblem'),
+                    (3, 'betalningsvilja', 'Betalningsvilja'), (4, 'oklassad', 'Oklassat belägg')) t(nr, typ, rubrik)
+  )
+  select left(
+    'IDÉ ATT BEDÖMA: ' || i.titel || E'\n\n'
+    || coalesce('GitHub-projekt: ' || (i.kort #>> '{github,repo}') || E'\n'
+                || 'Licens: ' || coalesce(i.kort #>> '{github,licens}', '') || E'\n'
+                || 'Varför det trendar: ' || coalesce(i.kort #>> '{github,trend}', '') || E'\n'
+                || 'Pröva särskilt: vad Zeus kan sälja kring projektet utan att utge sig för projektets upphovspersoner, '
+                || 'vad licensen tillåter kommersiellt, och om affären håller om projektet slutar trenda.' || E'\n\n', '')
+    || 'Problem: ' || coalesce(i.kort ->> 'problem', '') || E'\n'
+    || 'Målgrupp: ' || coalesce(i.kort ->> 'malgrupp', '') || E'\n'
+    || E'Belagd efterfrågan per signaltyp:\n'
+    || (select string_agg('- ' || g.rubrik || ': ' || coalesce(g.rad, 'inget belägg'), E'\n' order by
+                          array_position(array['teknik', 'kundproblem', 'betalningsvilja', 'oklassad'], g.typ))
+          from grupp g where g.typ <> 'oklassad' or g.rad is not null) || E'\n'
+    || 'Konkurrenter: ' || coalesce(i.kort ->> 'konkurrenter', '') || E'\n'
+    || 'Intäktsmodell: ' || coalesce(i.kort ->> 'intaktsmodell', '') || E'\n'
+    || 'Kostnad: ' || coalesce(i.kort ->> 'kostnad', '') || E'\n'
+    || 'Risker: ' || coalesce(i.kort ->> 'risker', '') || E'\n'
+    || 'Stoppvillkor: ' || coalesce(i.kort ->> 'stoppvillkor', '') || E'\n'
+    || E'\nSIGNALER: bedöm tekniksignal, kundproblem och betalningsvilja var för sig. En tekniksignal '
+    || 'visar inte att någon vill köpa. '
+    || case when (i.sig ->> 'kundproblem')::int = 0 and (i.sig ->> 'betalningsvilja')::int = 0
+            then 'Idén saknar belägg för både kundproblem och betalningsvilja; rekommendera inte KÖR, och säg vad som behöver beläggas. '
+            when (i.sig ->> 'betalningsvilja')::int = 0
+            then 'Idén saknar belägg för betalningsvilja; säg det och vad som behöver beläggas före ett bygge. '
+            else '' end || E'\n'
+    || coalesce(E'\nÄGARENS FRÅGA INFÖR DENNA ROND: ' || p_tillagg || E'\n', '')
+    || E'\nBedöm om Zeus ska bygga, marknadsföra och sälja detta inom ett mandat och en budget som Tobias sätter.', 4000)
+  from i
+$$;
 
 drop function if exists public.zeus_selftest_agaruppdrag_385();
 drop function if exists public.zeus_ide_agarkort_fel_385(jsonb);

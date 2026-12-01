@@ -23,7 +23,7 @@ Tobias fick sedan veta att `docs/ZEUS-UPPDRAG.md` (Flödet, punkt 1) fortfarande
 
 | Tobias ord, ordagrant | Gäller | Betyder i praktiken |
 |---|---|---|
-| "ändra ZEUS-UPPDRAG" | `docs/ZEUS-UPPDRAG.md`, Flödet punkt 1 | Idékortets fält är problem, målgrupp, efterfrågan (belägg med källor när de finns; krävs inte för ägarens egna idéer, ägarbeslut 2026-11-24 och 2026-11-28), konkurrenter, intäktsmodell, kostnad, risker och stoppvillkor. För ägarens egna idéer fyller Zeus i saknade affärsfält som märkta antaganden. Ändringsnotis daterad 2026-12-01 i filen. *Claudes tolkning:* inget annat i styrfilen ändras. |
+| "ändra ZEUS-UPPDRAG" | `docs/ZEUS-UPPDRAG.md`, Flödet punkt 1 | Idékortets fält är problem, målgrupp, efterfrågan (belägg med källor när de finns; krävs inte för ägarens egna underlag (idéunderlag), ägarbeslut 2026-11-24 och 2026-11-28), konkurrenter, intäktsmodell, kostnad, risker och stoppvillkor. För ägarens egna underlag (idéunderlag) fyller Zeus i saknade affärsfält som märkta antaganden. Ändringsnotis daterad 2026-12-01 i filen. *Claudes tolkning:* inget annat i styrfilen ändras. |
 
 Samma dag svarade Tobias i ett formulär om Codex reservation av `worker_v1_2.py`, ordagrant:
 

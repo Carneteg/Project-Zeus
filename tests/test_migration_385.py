@@ -71,6 +71,19 @@ class Kallan(unittest.TestCase):
         self.assertNotIn("Hittar du inte belägg", mal)
         self.assertNotRegex(mal, "Hemlig|offertmallar")  # 111/113/122:s självtest prövar målet mot underlagets text
 
+    def test_fragan_andras_bara_for_agarens_underlag(self):
+        f126 = (ROOT / "supabase/migrations/126_ide_signaltyper.sql").read_text(encoding="utf-8")
+        fore = funktion(f126, "zeus_ide_fraga")[1]
+        efter = funktion(SQL, "zeus_ide_fraga")[1]
+        self.assertIn("'%s'" % md5(fore), SQL)
+        nytt = efter.index("    || case when jsonb_typeof(i.kort -> 'efterfragan') = 'array'")
+        gammal = efter.index("            when (i.sig ->> 'kundproblem')::int = 0")
+        self.assertEqual(efter[:nytt] + "    || case " + efter[gammal + len("            "):], fore)
+        self.assertIn("ÄGARENS EGET UNDERLAG", efter[nytt:gammal])
+        self.assertIn("jsonb_each_text(i.kort -> 'antaganden')", efter[nytt:gammal])
+        self.assertEqual(funktion(ROLLBACK, "zeus_ide_fraga")[1], fore)
+        self.assertIn("'%s'" % md5(efter), ROLLBACK)
+
     def test_kortkravet_i_ovrigt_ar_126(self):
         m = re.search(r"foreach k in array (array\[[^\]]+\])", SQL)
         k126 = re.search(r"foreach k in array (array\[[^\]]+\])",
@@ -87,7 +100,7 @@ class Sakerhet(unittest.TestCase):
     def test_ingen_ny_rattighet_eller_destruktiv_sql(self):
         # Utanför de två kopierade funktionerna (prövade ordagrant ovan) skriver filen inget och ger inga rättigheter.
         low = SQL
-        for namn in ("zeus_ide_skapa", "zeus_ide_underlag_skicka"):
+        for namn in ("zeus_ide_skapa", "zeus_ide_underlag_skicka", "zeus_ide_fraga"):
             low = low.replace(funktion(SQL, namn)[0], "")
         low = "\n".join(r for r in low.lower().splitlines() if not r.lstrip().startswith("--"))
         self.assertNotRegex(low, r"\bgrant\s")
@@ -102,7 +115,7 @@ class Sakerhet(unittest.TestCase):
     def test_inga_sparrar_for_pengar_mandat_eller_nodstopp_andras(self):
         # Utanför de två kopierade funktionerna nämns varken mandat, budget, inställningar, nödstopp eller nycklar.
         kod = SQL
-        for namn in ("zeus_ide_skapa", "zeus_ide_underlag_skicka"):
+        for namn in ("zeus_ide_skapa", "zeus_ide_underlag_skicka", "zeus_ide_fraga"):
             kod = kod.replace(funktion(SQL, namn)[0], "")
         kod = "\n".join(r for r in kod.lower().splitlines() if not r.lstrip().startswith("--"))
         for ord_ in ("zeus_projektmandat", "budget", "zeus_installning", "nodstopp", "vault", "zeus_agarbeslut"):
@@ -133,7 +146,7 @@ class Bokforing(unittest.TestCase):
         self.assertIn(hashlib.sha256(MIG.read_bytes()).hexdigest(), post)
         self.assertIn(hashlib.sha256(ATER.read_bytes()).hexdigest(), post)
         self.assertIn("zeus_selftest_agaruppdrag_385", post)
-        self.assertIn("7/7", post)
+        self.assertIn("8/8", post)
         self.assertIn("26/0/163/1", post)
 
     def test_slutprovet_och_reservationen(self):
@@ -144,8 +157,8 @@ class Bokforing(unittest.TestCase):
         rad = json.loads((ROOT / "docs/zeus/reservationer/migrationer/385.json").read_text(encoding="utf-8"))
         self.assertEqual((rad["nummer"], rad["agare"], rad["gren"]), (385, "claude", "claude/g0-agaruppdrag-en-mening"))
         prov = (ROOT / "tests/db/agaruppdrag_385.sh").read_text(encoding="utf-8")
-        self.assertIn("test \"$r\" = 7/7", prov)
-        self.assertEqual(SQL.count("union all"), 6)  # sju delar i självtestet
+        self.assertIn("test \"$r\" = 8/8", prov)
+        self.assertEqual(SQL.count("union all"), 7)  # åtta delar i självtestet
 
     def test_agarbeslutet_ordagrant(self):
         ab = (ROOT / "docs/zeus/AGARBESLUT.md").read_text(encoding="utf-8")

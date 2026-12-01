@@ -4,13 +4,13 @@
 # $1 kedjans databas: bara namnet används som prefix. Provet bygger en egen driftlik bas i driftens ordning
 # (scripts/isolerat_prov.bas_ordning till 385), med 382 och 384 sist som i drift.
 # 1. Stopp innan något ändras vid en okänd källa i zeus_ide_skapa.
-# 2. 385 installeras; självtestet 7/7; en andra installation stoppas (redan installerad).
+# 2. 385 installeras; självtestet 8/8; en andra installation stoppas (redan installerad).
 # 3. Beteendet (tests/db/agaruppdrag_385.sql): ägarens underlag på en mening blir ett idékort med efterfrågan som Zeus
 #    antagande, går till rådet och The board och hamnar i beslutskön; kortkravet i övrigt, bevakningen och ägarens
 #    formulär beter sig som förut; ingen ny ägarfråga.
 # 4. Inga sviter som var gröna före 385 blir röda (bland dem 074/078:s zeus_selftest_ideer och 113/122/182:s prov av
 #    underlaget).
-# 5. Återställningen ger exakt före-lägets schema; 385 igen ger 7/7.
+# 5. Återställningen ger exakt före-lägets schema; 385 igen ger 8/8.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '385 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -75,14 +75,14 @@ grep -q 'oväntad källa för zeus_ide_skapa' "$TMP/kalla" || fel "fel orsak vid
 
 # ---------------------------------------------------------------- 2. installation
 inst "$DB" "$M385" '385 gick inte att installera'
-r=$(svit "$DB" zeus_selftest_agaruppdrag_385); test "$r" = 7/7 || fel "självtestet: $r"
+r=$(svit "$DB" zeus_selftest_agaruppdrag_385); test "$r" = 8/8 || fel "självtestet: $r"
 if $Q -1 -d "$DB" -f "$M385" >"$TMP/igen" 2>&1; then fel 'en andra installation gick igenom'; fi
 grep -q 'redan installerad' "$TMP/igen" || fel 'fel orsak vid andra installationen'
 
 # ---------------------------------------------------------------- 3. beteendet
 PGOPTIONS="-c client_min_messages=notice" $Q -d "$DB" -f "$DIR/agaruppdrag_385.sql" >"$TMP/prov" 2>&1 || { cat "$TMP/prov" >&2; fel 'beteendeprovet'; }
 grep -o '385 OK: .*' "$TMP/prov" | sed 's/^/  /'
-test "$(grep -c '385 OK: ' "$TMP/prov")" -ge 15 || fel 'beteendeprovet körde inte alla fall'
+test "$(grep -c '385 OK: ' "$TMP/prov")" -ge 17 || fel 'beteendeprovet körde inte alla fall'
 
 # ---------------------------------------------------------------- 4. andra sviter
 GRONA_EFTER=$(grona "$DB")
@@ -102,5 +102,5 @@ diff "$TMP/fore.sql" "$TMP/ater.sql" >"$TMP/diff" || { head -40 "$TMP/diff" >&2;
 if $Q -1 -d "$DB" -f "$A385" >"$TMP/ater2" 2>&1; then fel 'en andra återställning gick igenom över 148:s källa'; fi
 grep -q 'okänd källa för zeus_ide_skapa' "$TMP/ater2" || fel "fel orsak vid andra återställningen: $(cat "$TMP/ater2")"
 inst "$DB" "$M385" '385 gick inte att installera efter återställningen'
-r=$(svit "$DB" zeus_selftest_agaruppdrag_385); test "$r" = 7/7 || fel "självtestet efter ny installation: $r"
+r=$(svit "$DB" zeus_selftest_agaruppdrag_385); test "$r" = 8/8 || fel "självtestet efter ny installation: $r"
 echo '385 OK: alla prov gröna'

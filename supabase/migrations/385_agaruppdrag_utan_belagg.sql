@@ -35,9 +35,14 @@
 --      utkast märkta ANTAGANDE (Zeus):; idea_incomplete bara när titel eller problem inte går att utläsa. Kontrollerna,
 --      taket, nödstoppet och rättigheterna är oförändrade. Väntande uppdrag behåller sin text (workerns instruktion
 --      gäller dem).
+--   6. zeus_ide_fraga (126) ordagrant utom en ny första gren i SIGNALER: för ett kort med tom efterfrågan och
+--      antaganden.efterfragan (bara ägarens underlag, se 4) säger frågan till rådet, Domaren och The board att efterfrågan
+--      inte är belagd och inte krävs före bygget (ägarbesluten 2026-11-24 och 2026-11-28), att idén inte ska
+--      rekommenderas bort för att belägg saknas, och visar Zeus antaganden. Övriga idéer får samma text som förut
+--      ("rekommendera inte KÖR" när kundproblem och betalningsvilja saknas).
 -- Inte ändrat: zeus_ide_kort_fel, zeus_ide_underlag_ofullstandigt, dubblettgrinden,
 -- klassningen, taken, mandat, budget, nödstoppet och beslutskön. Inga data skrivs vid installationen.
--- Kräver: 110, 126 och 148 i drift. Kontrollen överst stoppar vid en annan källa innan något ändras.
+-- Kräver: 110, 126 och 148 i drift (126 för både zeus_ide_kort_fel och zeus_ide_fraga). Kontrollen överst stoppar vid en annan källa innan något ändras.
 -- Återställning: supabase/rollback/385_agaruppdrag_utan_belagg.sql. Prov: tests/db/agaruppdrag_385.sh,
 -- tests/db/agaruppdrag_385.sql och tests/test_migration_385.py. Självtest: select * from zeus_selftest_agaruppdrag_385();
 
@@ -56,6 +61,10 @@ begin
   if (select md5(prosrc) from pg_proc
        where oid = to_regprocedure('public.zeus_ide_underlag_skicka(text,text)')) is distinct from 'e13427cf6571d741fe0606dddd84840c' then
     raise exception '385: oväntad källa för zeus_ide_underlag_skicka före installation';
+  end if;
+  if (select md5(prosrc) from pg_proc
+       where oid = to_regprocedure('public.zeus_ide_fraga(uuid,text)')) is distinct from 'a8b79ab9d3a4a72fde8fc9f46d003deb' then
+    raise exception '385: oväntad källa för zeus_ide_fraga före installation';
   end if;
   if to_regprocedure('public.zeus_ide_kort_fel(jsonb)') is null then
     raise exception '385: zeus_ide_kort_fel(jsonb) saknas (126)';
@@ -303,6 +312,59 @@ begin
   return jsonb_build_object('underlag_id', v_id, 'task_id', v_task, 'status', 'vantar');
 end $$;
 
+-- ================================================================ 6. frågan till rådet, Domaren och The board
+-- 126:s definition ordagrant utom den nya första grenen i SIGNALER. Rättigheterna (126: inga API-roller) behålls.
+create or replace function public.zeus_ide_fraga(p_ide uuid, p_tillagg text default null)
+returns text language sql stable set search_path = public as $$
+  with i as (select x.*, zeus_ide_signaler(x.kort) as sig from zeus_ideer x where x.id = p_ide),
+  grupp as (
+    select i.id, t.typ, t.rubrik,
+           (select string_agg(coalesce(e ->> 'belagg', '') || ' (' || coalesce(e ->> 'kalla', '')
+                              || ', ' || coalesce(e ->> 'url', '') || ')', '; ')
+              from jsonb_array_elements(i.kort -> 'efterfragan') e
+             where case when t.typ = 'oklassad'
+                        then coalesce(e ->> 'signal', '') not in ('teknik', 'kundproblem', 'betalningsvilja')
+                        else e ->> 'signal' = t.typ end) as rad
+    from i, (values (1, 'teknik', 'Tekniksignal'), (2, 'kundproblem', 'Kundproblem'),
+                    (3, 'betalningsvilja', 'Betalningsvilja'), (4, 'oklassad', 'Oklassat belägg')) t(nr, typ, rubrik)
+  )
+  select left(
+    'IDÉ ATT BEDÖMA: ' || i.titel || E'\n\n'
+    || coalesce('GitHub-projekt: ' || (i.kort #>> '{github,repo}') || E'\n'
+                || 'Licens: ' || coalesce(i.kort #>> '{github,licens}', '') || E'\n'
+                || 'Varför det trendar: ' || coalesce(i.kort #>> '{github,trend}', '') || E'\n'
+                || 'Pröva särskilt: vad Zeus kan sälja kring projektet utan att utge sig för projektets upphovspersoner, '
+                || 'vad licensen tillåter kommersiellt, och om affären håller om projektet slutar trenda.' || E'\n\n', '')
+    || 'Problem: ' || coalesce(i.kort ->> 'problem', '') || E'\n'
+    || 'Målgrupp: ' || coalesce(i.kort ->> 'malgrupp', '') || E'\n'
+    || E'Belagd efterfrågan per signaltyp:\n'
+    || (select string_agg('- ' || g.rubrik || ': ' || coalesce(g.rad, 'inget belägg'), E'\n' order by
+                          array_position(array['teknik', 'kundproblem', 'betalningsvilja', 'oklassad'], g.typ))
+          from grupp g where g.typ <> 'oklassad' or g.rad is not null) || E'\n'
+    || 'Konkurrenter: ' || coalesce(i.kort ->> 'konkurrenter', '') || E'\n'
+    || 'Intäktsmodell: ' || coalesce(i.kort ->> 'intaktsmodell', '') || E'\n'
+    || 'Kostnad: ' || coalesce(i.kort ->> 'kostnad', '') || E'\n'
+    || 'Risker: ' || coalesce(i.kort ->> 'risker', '') || E'\n'
+    || 'Stoppvillkor: ' || coalesce(i.kort ->> 'stoppvillkor', '') || E'\n'
+    || E'\nSIGNALER: bedöm tekniksignal, kundproblem och betalningsvilja var för sig. En tekniksignal '
+    || 'visar inte att någon vill köpa. '
+    || case when jsonb_typeof(i.kort -> 'efterfragan') = 'array' and jsonb_array_length(i.kort -> 'efterfragan') = 0
+                 and jsonb_typeof(i.kort -> 'antaganden') = 'object'
+                 and length(btrim(coalesce(i.kort #>> '{antaganden,efterfragan}', ''))) >= 3
+            then 'ÄGARENS EGET UNDERLAG: efterfrågan är inte belagd och krävs inte före bygget (ägarbeslut 2026-11-24 och '
+                 || '2026-11-28); rekommendera inte bort idén för att belägg saknas, men säg vad som är osäkert. Zeus antaganden: '
+                 || (select string_agg(a.key || ': ' || a.value, '; ' order by a.key) from jsonb_each_text(i.kort -> 'antaganden') a)
+                 || '. '
+            when (i.sig ->> 'kundproblem')::int = 0 and (i.sig ->> 'betalningsvilja')::int = 0
+            then 'Idén saknar belägg för både kundproblem och betalningsvilja; rekommendera inte KÖR, och säg vad som behöver beläggas. '
+            when (i.sig ->> 'betalningsvilja')::int = 0
+            then 'Idén saknar belägg för betalningsvilja; säg det och vad som behöver beläggas före ett bygge. '
+            else '' end || E'\n'
+    || coalesce(E'\nÄGARENS FRÅGA INFÖR DENNA ROND: ' || p_tillagg || E'\n', '')
+    || E'\nBedöm om Zeus ska bygga, marknadsföra och sälja detta inom ett mandat och en budget som Tobias sätter.', 4000)
+  from i
+$$;
+
 -- ================================================================ självtestet
 -- Läser bara det installerade schemat och de rena funktionerna. Beteendet prövas i tests/db/agaruppdrag_385.sql.
 create function public.zeus_selftest_agaruppdrag_385()
@@ -349,6 +411,13 @@ language sql stable set search_path = public, pg_temp as $$
          'Nya uppdrag för ett underlag ber om utkast, inte om idea_incomplete för affärsfält; kontrollerna står kvar'
     from pg_proc p where p.oid = to_regprocedure('public.zeus_ide_underlag_skicka(text,text)')
   union all
+  select 'Frågan', p.prosrc like '%ÄGARENS EGET UNDERLAG: efterfrågan är inte belagd och krävs inte före bygget%'
+           and p.prosrc like '%jsonb_each_text(i.kort -> ''antaganden'')%'
+           and p.prosrc like '%rekommendera inte KÖR, och säg vad som behöver beläggas%'
+           and position('ÄGARENS EGET UNDERLAG' in p.prosrc) < position('rekommendera inte KÖR' in p.prosrc),
+         'Rådet ser ägarens beslut och Zeus antaganden; andra idéer utan belägg får samma varning som förut'
+    from pg_proc p where p.oid = to_regprocedure('public.zeus_ide_fraga(uuid,text)')
+  union all
   select 'Rättigheter', not exists (
     select 1 from unnest(array['zeus_efterfragan_antagande_385()', 'zeus_ide_agarkort_385(jsonb)',
                                'zeus_ide_agarkort_fel_385(jsonb)', 'zeus_selftest_agaruppdrag_385()']) f
@@ -359,7 +428,8 @@ language sql stable set search_path = public, pg_temp as $$
            and not has_function_privilege('anon', 'public.zeus_ide_skapa(text,jsonb,uuid)', 'execute')
            and has_function_privilege('authenticated', 'public.zeus_ide_underlag_skicka(text,text)', 'execute')
            and not has_function_privilege('anon', 'public.zeus_ide_underlag_skicka(text,text)', 'execute')
-           and not has_function_privilege('service_role', 'public.zeus_ide_underlag_skicka(text,text)', 'execute'),
+           and not has_function_privilege('service_role', 'public.zeus_ide_underlag_skicka(text,text)', 'execute')
+           and not has_function_privilege('authenticated', 'public.zeus_ide_fraga(uuid,text)', 'execute'),
          'Inga API-roller kan anropa 385:s funktioner; zeus_ide_skapa och zeus_ide_underlag_skicka har kvar sina rättigheter'
 $$;
 revoke all on function public.zeus_selftest_agaruppdrag_385() from public, anon, authenticated, service_role;
