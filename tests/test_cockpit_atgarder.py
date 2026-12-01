@@ -419,7 +419,7 @@ class AgarkortGrans(unittest.TestCase):
             if namn.startswith('test_') and p != 'tests/test_ci_databas_behovs.py':
                 continue
             self.assertKort([fil(p)], 'Claudes grind')
-        self.assertInget([fil('sites-admin/build.mjs'), fil('tests/db/agarkort_394.sh'), fil('tests/test_kvalitet.py')])
+        self.assertInget([fil('sites-admin/build.mjs'), fil('tests/db/agarkort_395.sh'), fil('tests/test_kvalitet.py')])
 
     def test_ny_workflow_ger_alltid_kort(self):
         for status in ('added', 'copied'):

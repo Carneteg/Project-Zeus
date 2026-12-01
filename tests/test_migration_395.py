@@ -1,7 +1,7 @@
-"""394: gränsen för ägarkortet, del 2 (Tobias 2026-12-01, "Bygg hela lösningen nu"). En kritisk PR utan ägarkort blir
+"""395: gränsen för ägarkortet, del 2 (Tobias 2026-12-01, "Bygg hela lösningen nu"). En kritisk PR utan ägarkort blir
 redo för Claudes merge efter fristående GODKÄNN på exakt head och grön CI, och mergevakten loggar mergen som
 självändring i stället för incident. Rapporten, vakten och 316:s och 320:s självtester är driftens text utom rader
-märkta 394."""
+märkta 395."""
 import difflib
 import hashlib
 import json
@@ -16,16 +16,16 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from scripts import zeus_drift_godkand as z  # noqa: E402
 import cockpit_atgarder as ca  # noqa: E402
 
-NAMN = "394_agarkort_godkann.sql"
+NAMN = "395_agarkort_godkann.sql"
 MIG = (ROOT / "supabase/migrations" / NAMN).read_text(encoding="utf-8")
 ATER = (ROOT / "supabase/rollback" / NAMN).read_text(encoding="utf-8")
 M316 = (ROOT / "supabase/migrations/316_mergevakt_cockpit_ja.sql").read_text(encoding="utf-8")
 M320 = (ROOT / "supabase/migrations/320_cockpit_fraga_uppfoljning.sql").read_text(encoding="utf-8")
-PROV = (ROOT / "tests/db/agarkort_394.sql").read_text(encoding="utf-8")
-PROVSH = (ROOT / "tests/db/agarkort_394.sh").read_text(encoding="utf-8")
+PROV = (ROOT / "tests/db/agarkort_395.sql").read_text(encoding="utf-8")
+PROVSH = (ROOT / "tests/db/agarkort_395.sh").read_text(encoding="utf-8")
 KEDJA = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
 RAPPORT, VAKT = "zeus_cockpit_rapportera_272", "zeus_merge_vakt"
-ST316, ST320, ST394 = "zeus_selftest_mergevakt_cockpit_ja_316", "zeus_selftest_cockpit_fraga_320", "zeus_selftest_agarkort_grans_394"
+ST316, ST320, ST395 = "zeus_selftest_mergevakt_cockpit_ja_316", "zeus_selftest_cockpit_fraga_320", "zeus_selftest_agarkort_grans_395"
 DRIFT = {RAPPORT: "d54dac9330b83520a51bae459411aa4e", VAKT: "f766d5de6f6984acbdcd848ae7e52f29",
          ST316: "e4371a03e8b22d8d3e8d3d49431efe32", ST320: "48b094344be5f938aa28cc5fe21c72ad"}
 KALLA = {RAPPORT: M320, VAKT: M316, ST316: M320, ST320: M320}
@@ -46,15 +46,15 @@ def andrat(gammal, ny):
     return [r[2:] for r in d if r.startswith("+ ")], [r[2:] for r in d if r.startswith("- ")]
 
 
-class Migration394(unittest.TestCase):
+class Migration395(unittest.TestCase):
     def test_drifts_kallor_ar_filernas(self):
         for namn, kalla in KALLA.items():
             self.assertEqual(md5(funktion(kalla, namn)), DRIFT[namn], namn)
 
     def test_skapade_funktioner_och_sjalvtester(self):
-        self.assertEqual(re.findall(r"^create or replace function (\w+)\(", MIG, re.M), [RAPPORT, VAKT, ST316, ST320, ST394])
+        self.assertEqual(re.findall(r"^create or replace function (\w+)\(", MIG, re.M), [RAPPORT, VAKT, ST316, ST320, ST395])
         self.assertEqual(re.findall(r"^create or replace function (\w+)\(", ATER, re.M), [RAPPORT, VAKT, ST316, ST320])
-        self.assertEqual(z.sjalvtester(MIG), [ST316, ST320, ST394])
+        self.assertEqual(z.sjalvtester(MIG), [ST316, ST320, ST395])
 
     def test_inga_destruktiva_satser_ingen_transaktionskontroll_ingen_execute(self):
         self.assertEqual(z.destruktiva_rader(MIG), [])
@@ -63,53 +63,53 @@ class Migration394(unittest.TestCase):
         for sql in (MIG, ATER):
             self.assertIsNone(re.search(r"^\s*execute\b", sql, re.M | re.I))
             self.assertNotIn(" execute v_", sql)
-        self.assertEqual([r for _, r in z.destruktiva_rader(ATER)], ["drop function if exists zeus_selftest_agarkort_grans_394();"])
+        self.assertEqual([r for _, r in z.destruktiva_rader(ATER)], ["drop function if exists zeus_selftest_agarkort_grans_395();"])
 
     def test_kallkontrollen_fore_all_ddl(self):
         fore = MIG[:MIG.index("create or replace function")]
-        self.assertIn("do $kalla394$", fore)
+        self.assertIn("do $kalla395$", fore)
         for namn, sig in ((RAPPORT, "zeus_cockpit_rapportera_272(jsonb)"), (VAKT, "zeus_merge_vakt()"),
                           (ST316, ST316 + "()"), (ST320, ST320 + "()")):
             self.assertIn("('%s', '%s', '%s')" % (sig, DRIFT[namn], md5(funktion(MIG, namn))), fore)
-        self.assertIn("v is distinct from '%s' then  -- egen394:sjalvtest" % md5(funktion(MIG, ST394)), fore)
+        self.assertIn("v is distinct from '%s' then  -- egen395:sjalvtest" % md5(funktion(MIG, ST395)), fore)
         for sig, m in (("zeus_kvalitet_giltig(jsonb,text)", "1bb9fec4194da7ae95447a8aef8e0652"),
                        ("zeus_merge_identitet_277(jsonb,integer,text)", "8b4a376f4205a5d6cfae7c514582a2cc"),
                        ("zeus_cockpit_agarja_316(integer,text,jsonb)", "c205dbbaaf73f66565885cd6f6f62967"),
                        ("zeus_arende_oppna(jsonb)", "76969530552bfdca8846fd3af2d2e343")):
             self.assertIn("('%s', '%s')" % (sig, m), fore)
         self.assertIn("Ingenting ändrat.", fore)
-        efter = MIG.split("do $efter394$", 1)[1]
-        for namn in (RAPPORT, VAKT, ST316, ST320, ST394):
+        efter = MIG.split("do $efter395$", 1)[1]
+        for namn in (RAPPORT, VAKT, ST316, ST320, ST395):
             self.assertIn("<> '%s'" % md5(funktion(MIG, namn)), efter)
 
-    def test_rapporten_ar_drifts_utom_394(self):
+    def test_rapporten_ar_drifts_utom_395(self):
         till, borta = andrat(funktion(M320, RAPPORT), funktion(MIG, RAPPORT))
         # Bara kvalitetsgrenens slut ändras (raden får en fortsättning), allt annat är tillägg.
         self.assertEqual(borta, ["             and p#>'{kvalitet,blockerande_fynd}' is not distinct from 'false'::jsonb) then  -- aldrig null: fail-closed"])
         r = funktion(MIG, RAPPORT)
-        self.assertIn("    and not v_godkann then  -- 394", r)
+        self.assertIn("    and not v_godkann then  -- 395", r)
         for villkor in ("p->'agare_kravs'='false'::jsonb", "p#>>'{kvalitet,riskklass}'='kritisk'",
                         "p#>'{kvalitet,blockerande_fynd}'='false'::jsonb", "p#>>'{kvalitet,head_sha}'=sha", "p->>'ci'='gron'",
                         "p#>>'{godkann,head_sha}'=sha", "#issuecomment-[0-9]+$"):
             self.assertIn(villkor, r)
         # Den nya grenen ligger efter CI-, redo- och typkontrollen och före grenen utan ägarkrav.
-        gren = "elsif v_godkann and not v_hinder then  -- 394"
+        gren = "elsif v_godkann and not v_hinder then  -- 395"
         self.assertLess(r.index("elsif jsonb_typeof(p->'agare_kravs') is distinct from 'boolean' then"), r.index(gren))
         self.assertLess(r.index(gren), r.index("elsif not (p->>'agare_kravs')::boolean and p#>>'{kvalitet,riskklass}'<>'kritisk' then"))
         # A2: v_godkann räknas efter frågeläsningen; ägarens nej och en väntande fråga för headen hindrar redo, och nej-
         # grenen (och den befintliga frågan) nås som förut.
         self.assertLess(r.index("giltigt_ja:=coalesce("), r.index("v_godkann:=coalesce("))
-        self.assertIn("and (x.status in ('nej','vantar') or x.svar='nej'));  -- 394", r)
+        self.assertIn("and (x.status in ('nej','vantar') or x.svar='nej'));  -- 395", r)
         self.assertLess(r.index(gren), r.index("elsif q.id is not null and (q.status='nej' or q.svar='nej') then"))
         self.assertIn("and coalesce(p->>'granskning','') in ('klar','saknas')", r)
         self.assertIn("blockerare:='Redo för Claudes merge';", r)
 
-    def test_vakten_ar_316s_utom_394(self):
+    def test_vakten_ar_316s_utom_395(self):
         till, borta = andrat(funktion(M316, VAKT), funktion(MIG, VAKT))
         self.assertEqual(borta, [])
         v = funktion(MIG, VAKT)
-        self.assertLess(v.index("-- 394 (Tobias 2026-12-01"), v.index("-- 253: ett incidentärende"))
-        self.assertLess(v.index("-- Verkställaren har mergat men inte hunnit"), v.index("-- 394 (Tobias 2026-12-01"))
+        self.assertLess(v.index("-- 395 (Tobias 2026-12-01"), v.index("-- 253: ett incidentärende"))
+        self.assertLess(v.index("-- Verkställaren har mergat men inte hunnit"), v.index("-- 395 (Tobias 2026-12-01"))
         for villkor in ("coalesce(r.auto_bevis->'egen_kod','[]'::jsonb)='[]'::jsonb", "zeus_merge_identitet_277(",
                         "v_cockpit.underlag->'agare_kravs'='false'::jsonb",
                         "v_cockpit.underlag#>>'{godkann,head_sha}'=r.auto_bevis->>'head_sha'", "insert into zeus_sjalvandring",
@@ -130,7 +130,7 @@ class Migration394(unittest.TestCase):
             self.assertIn(md5(funktion(MIG, namn)), funktion(MIG, ST320))
 
     def test_sjalvtestet(self):
-        st = funktion(MIG, ST394)
+        st = funktion(MIG, ST395)
         self.assertIn("security definer", st.split("$$", 1)[0])
         self.assertEqual(len(re.findall(r"^    '\d+\. ", st, re.M)), 7)
         self.assertIn("raise exception 'zeus_selftest_rollback';", st)
@@ -141,7 +141,7 @@ class Migration394(unittest.TestCase):
             self.assertIn(fall, st)
         for namn in (RAPPORT, VAKT, ST316, ST320):
             self.assertIn("<> '%s'" % md5(funktion(MIG, namn)), st)
-        self.assertIn("revoke all on function zeus_selftest_agarkort_grans_394() from public, anon, authenticated, service_role;", MIG)
+        self.assertIn("revoke all on function zeus_selftest_agarkort_grans_395() from public, anon, authenticated, service_role;", MIG)
 
     def test_rattigheter(self):
         for sql in (MIG, ATER):
@@ -154,18 +154,18 @@ class Migration394(unittest.TestCase):
             self.assertEqual(funktion(ATER, namn), funktion(kalla, namn), namn)
         fore = ATER[:ATER.index("create or replace function")]
         self.assertIn("okänd källtext", fore)
-        self.assertIn("v is distinct from '%s' then  -- egen394:sjalvtest" % md5(funktion(MIG, ST394)), fore)
-        efter = ATER.split("do $efter_ater394$", 1)[1]
+        self.assertIn("v is distinct from '%s' then  -- egen395:sjalvtest" % md5(funktion(MIG, ST395)), fore)
+        efter = ATER.split("do $efter_ater395$", 1)[1]
         for namn in KALLA:
             self.assertIn("<> '%s'" % DRIFT[namn], efter)
 
     def test_slutprovet_och_kedjan(self):
-        self.assertIn('if [ "$(basename "$f")" = "394_agarkort_godkann.sql" ]; then continue; fi', KEDJA)
-        self.assertIn('if hoppa 394; then :; elif ! sh "$DIR/agarkort_394.sh" "$DB"; then', KEDJA)
-        self.assertIn(" 394:3", KEDJA)
+        self.assertIn('if [ "$(basename "$f")" = "395_agarkort_godkann.sql" ]; then continue; fi', KEDJA)
+        self.assertIn('if hoppa 395; then :; elif ! sh "$DIR/agarkort_395.sh" "$DB"; then', KEDJA)
+        self.assertIn(" 395:3", KEDJA)
         self.assertEqual(PROV.count("\\i :mig"), 2)
         self.assertEqual(PROV.count("\\i :ater"), 1)
-        self.assertIn("pg_temp.sjalvtest394('zeus_selftest_agarkort_grans_394', 7)", PROV)
+        self.assertIn("pg_temp.sjalvtest395('zeus_selftest_agarkort_grans_395', 7)", PROV)
         self.assertTrue(PROV.rstrip().endswith("rollback;"))
         self.assertIn("okänd källtext", PROVSH)
 
@@ -182,22 +182,22 @@ class Migration394(unittest.TestCase):
 
     def test_status_och_reservation(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertNotEqual("394" in status["ej_i_drift"], "394" in status["i_drift"])
-        ordning = status["driftordning"]["394"]
+        self.assertNotEqual("395" in status["ej_i_drift"], "395" in status["i_drift"])
+        ordning = status["driftordning"]["395"]
         self.assertTrue(ordning.startswith("Ej i drift. Kräver 274, 277, 316, 317 och 320, som är i drift."))
         self.assertIn("C-listad", ordning)
         self.assertIn("RISK (delat konto)", ordning)
-        self.assertEqual(set(z.forutsattningar("394", MIG, status)), {"274", "277", "316", "317", "320"})
+        self.assertEqual(set(z.forutsattningar("395", MIG, status)), {"274", "277", "316", "317", "320"})
         sha = lambda p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest()
         self.assertIn(sha("supabase/migrations/" + NAMN), ordning)
         self.assertIn(sha("supabase/rollback/" + NAMN), ordning)
         drift_ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))
-        if "394" in drift_ja["migrationer"]:
-            self.assertEqual(drift_ja["migrationer"]["394"]["sql_sha256"], sha("supabase/migrations/" + NAMN))
+        if "395" in drift_ja["migrationer"]:
+            self.assertEqual(drift_ja["migrationer"]["395"]["sql_sha256"], sha("supabase/migrations/" + NAMN))
         else:
-            self.assertIn("394", status["ej_i_drift"])
-        res = json.loads((ROOT / "docs/zeus/reservationer/migrationer/394.json").read_text(encoding="utf-8"))
-        self.assertEqual((res["nummer"], res["agare"], res["gren"]), (394, "claude", "claude/agarkort-grans"))
+            self.assertIn("395", status["ej_i_drift"])
+        res = json.loads((ROOT / "docs/zeus/reservationer/migrationer/395.json").read_text(encoding="utf-8"))
+        self.assertEqual((res["nummer"], res["agare"], res["gren"]), (395, "claude", "claude/agarkort-grans"))
 
 
 if __name__ == "__main__":

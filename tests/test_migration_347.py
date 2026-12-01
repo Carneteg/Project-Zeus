@@ -105,7 +105,7 @@ class Migration347(unittest.TestCase):
             self.assertIn(rad, b)
         # merge_ci är de obligatoriska kontrollerna på merge-commiten i Cockpits läsning (inte PR:ens head).
         cockpit = (ROOT / "scripts/cockpit_atgarder.py").read_text(encoding="utf-8")
-        # 394-grenen (granskningen av 3190cab8, A1b): merge_ci läses på merge-commiten, bundet till rätt workflow.
+        # Gränsen för ägarkortet (granskningen av 3190cab8, A1b): merge_ci läses på merge-commiten, bundet till rätt workflow.
         self.assertIn('out["merge_ci"] = ci_bunden(pages(f"{ROOT}/commits/{merge}/check-runs", token, get, "check_runs"), merge,', cockpit)
         self.assertIn('run.get("name") not in REQUIRED', cockpit)
         # Mergevaktens egen bedömning på PR:ens head (auto_bevis) är inte belägget.
