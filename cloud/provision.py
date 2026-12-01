@@ -730,12 +730,15 @@ def prepare_own_repo(job, *, gh, gate, setup_token=None):
     """
     org, name = job['repo'].split('/')
     path = '/repos/' + job['repo']
+    pinned_repo_id = job.get('repo_id')
     marker = {'schema': 1, 'project_id': job['project_id'], 'slug': job['slug']}
     description = 'Privat källkod för ett projekt som Zeus bygger.'
     if setup_token is not None:
         description += ' Zeus setup ' + setup_token
     status, repo = gh.call(path)
     if status == 404:
+        if pinned_repo_id is not None:
+            raise Blocked('github', 'conflict')
         gate()
         status, created = gh.call('/orgs/' + org + '/repos', method='POST', data={
             'name': name, 'private': True, 'auto_init': True, 'has_wiki': False,
@@ -749,6 +752,8 @@ def prepare_own_repo(job, *, gh, gate, setup_token=None):
             or repo.get('archived') or repo.get('disabled') or repo.get('default_branch') != 'main'
             or type(repo.get('id')) is not int or repo['id'] <= 0):
         raise Blocked('github', 'configuration')
+    if pinned_repo_id is not None and str(repo['id']) != pinned_repo_id:
+        raise Blocked('github', 'conflict')
     status, content = gh.call(path + '/contents/ZEUS-PROJECT.json?ref=main')
     if status == 200:
         try:
@@ -757,7 +762,7 @@ def prepare_own_repo(job, *, gh, gate, setup_token=None):
         except Exception:
             raise Blocked('github', 'conflict') from None
     elif status == 404:
-        if setup_token is not None and repo.get('description') != description:
+        if pinned_repo_id is not None or (setup_token is not None and repo.get('description') != description):
             raise Blocked('github', 'conflict')
         status, commits = gh.call(path + '/commits?sha=main&per_page=2', maximum=1_000_000)
         if status != 200 or not isinstance(commits, list) or len(commits) != 1:
@@ -895,12 +900,19 @@ def main():
             print(json.dumps(result, ensure_ascii=True))
             if result['status']=='tom_ko':
                 break
-        for _ in range(5):
-            result = run_planrepo_one(run_id=run, rpc=rpc, github_token=token)
-            if result is None:
-                break
-            print(json.dumps(result, ensure_ascii=True))
-        rpc('zeus_planrepo_forlagg_383', {})
+        planrepo_failed = False
+        try:
+            for _ in range(5):
+                result = run_planrepo_one(run_id=run, rpc=rpc, github_token=token)
+                if result is None:
+                    break
+                print(json.dumps(result, ensure_ascii=True))
+            rpc('zeus_planrepo_forlagg_383', {})
+        except Exception:
+            # The lease may have changed state. Leave repo work for reconciliation,
+            # but keep collecting underlag for projects on the independent read path.
+            planrepo_failed = True
+            print('{"planrepo":"oklar","code":"infrastructure_transport_or_configuration"}')
         # 237: the projects' own material, read-only, for the baseline (a bounded batch).
         key = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
         def underlag_token(job):
@@ -936,7 +948,7 @@ def main():
                     break
         except Exception:
             print('{"underlag":"oklar"}')
-        return 0
+        return 1 if planrepo_failed else 0
     except Exception:
         print('{"status":"oklar","code":"infrastructure_transport_or_configuration"}')
         return 1

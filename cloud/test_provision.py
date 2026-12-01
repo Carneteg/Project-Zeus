@@ -151,6 +151,32 @@ class ProvisionTests(unittest.TestCase):
                 self.assertTrue(seed.call_args.kwargs['skip_ci'])
                 self.assertEqual(any(method == 'POST' for _, method in requests), not existing)
 
+    def test_pinned_own_repo_cannot_be_replaced_or_reseeded(self):
+        repo = 'zeus-projekt/' + JOB['slug']
+        job = dict(JOB, repo=repo, importerad=False, repo_id='42')
+        path = '/repos/' + repo
+        marker_path = path + '/contents/ZEUS-PROJECT.json?ref=main'
+        for responses in (
+            [(path, 404, {})],
+            [(path, 200, dict(self.repo, full_name=repo, id=77))],
+            [(path, 200, dict(self.repo, full_name=repo)), (marker_path, 404, {})],
+        ):
+            with self.subTest(responses=responses):
+                calls = []
+
+                def request(host, actual_path, headers, maximum, *, method, body):
+                    calls.append((host, actual_path, method))
+                    self.assertLessEqual(len(calls), len(responses))
+                    expected_path, status, raw = responses[len(calls) - 1]
+                    self.assertEqual((host, actual_path, method), ('api.github.com', expected_path, 'GET'))
+                    return status, json.dumps(raw).encode()
+
+                with self.assertRaises(Blocked) as error:
+                    prepare(job, rpc=lambda *args: job, github_token='synthetic-key',
+                            vercel_token='synthetic-vercel', request=request)
+                self.assertEqual(error.exception.code, 'conflict')
+                self.assertEqual(len(calls), len(responses))
+
     def test_allocate_and_replay_reads_same_owned_resources_without_another_write(self):
         self.assertEqual(self.prepare(),{'status':'klar','repo_id':'42','repo_sha':self.sha,'vercel_project':'prj_demo'})
         writes=len([x for x in self.calls if x[2] in ('POST','PUT')])

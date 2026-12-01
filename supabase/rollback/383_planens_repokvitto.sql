@@ -3,6 +3,8 @@
 lock table public.zeus_planrepo_383 in access exclusive mode;
 
 drop function public.zeus_planrepo_forlagg_383();
+drop trigger zeus_projekt_infra_repokvitto_383 on public.zeus_projekt_infra;
+drop function public.zeus_projekt_infra_repokvitto_383();
 drop trigger zeus_byggplaner_z_repokvitto_383 on public.zeus_byggplaner;
 drop function public.zeus_byggplan_repokvitto_383();
 drop function public.zeus_selftest_planens_repokvitto_383();

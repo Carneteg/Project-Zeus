@@ -74,7 +74,8 @@ declare
 begin
   if zeus_request_role() is distinct from 'service_role' then raise exception 'zeus_spärr: bara den betrodda provisioneringen'; end if;
   select * into k from zeus_planrepo_383 where project_id = p_project for update;
-  if not found or k.lease is distinct from p_lease or k.run_id is distinct from p_run_id
+  if not found or p_lease is null or coalesce(p_run_id, 0) <= 0
+     or k.lease is distinct from p_lease or k.run_id is distinct from p_run_id
      or k.retry_at <= clock_timestamp() or k.sha is not null
      or coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false)
      or not exists (select 1 from zeus_planrepo_mal_383(p_project) m where m.repo = k.repo) then
@@ -108,6 +109,28 @@ begin
 end $$;
 revoke all on function public.zeus_planrepo_resultat_383(uuid,uuid,bigint,jsonb) from public, anon, authenticated, service_role;
 grant execute on function public.zeus_planrepo_resultat_383(uuid,uuid,bigint,jsonb) to service_role;
+
+-- Den ordinarie leveransplatsen ska använda samma GitHub-repo som planeringen fick.
+create function public.zeus_projekt_infra_repokvitto_383()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  k zeus_planrepo_383;
+begin
+  if new.sjalv or new.importerad or new.repo = 'Carneteg/zeus-produkter' then return new; end if;
+  select * into k from zeus_planrepo_383 where project_id = new.project_id and sha is not null;
+  if found then
+    if new.repo is distinct from k.repo or (new.repo_id is not null and new.repo_id is distinct from k.repo_id) then
+      raise exception 'zeus_spärr: infrastrukturen matchar inte projektets förberedelserepo';
+    end if;
+    new.repo_id := k.repo_id;
+  end if;
+  return new;
+end $$;
+revoke all on function public.zeus_projekt_infra_repokvitto_383() from public, anon, authenticated, service_role;
+
+create trigger zeus_projekt_infra_repokvitto_383
+  before insert or update of repo, repo_id on public.zeus_projekt_infra
+  for each row execute function public.zeus_projekt_infra_repokvitto_383();
 
 -- Den vanliga källgrinden ser ett läsbart förberedelserepo innan Vercel är kopplat.
 do $kallrepo383$

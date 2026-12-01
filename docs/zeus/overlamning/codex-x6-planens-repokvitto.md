@@ -23,3 +23,5 @@
 - Main med X7 (#1201) intagen utan konflikt. På en lokal PostgreSQL 16-bas med driftens migrationsordning och 383 passerade alla tre incidentfall (status, åtgärd och återupptagning). 106 riktade Pythonprov kördes, ett hoppades över. SQL-filerna är oförändrade.
 
 - 1 december: tog in `origin/main` på `ead9bf21`. Enda filkonflikten var migrationsregistret. Både 383 och 384 finns kvar med respektive ordningspost. 383:s migration och återställning är byteoförändrade. Riktade Pythonprov: 153 körda, ett överhoppat, inga fel. Efter integration återstår en ny slutgranskning och obligatorisk GitHub CI på slutlig head.
+
+- Slutgranskningen fångade tre fel. En tom lease nekas nu även av databasen efter att ett repoförsök blockerats. Förberedelserepots GitHub-ID följer den ordinarie provisioneringens lease och spärrar byte till ett annat repo med samma namn. En oviss utgång i repokön avslutar den körningens repobatch och markeras i loggen medan den oberoende underlagsinsamlingen fortsätter. Driftprovet för 384 installerar nu 383 efter 384 och prövar båda. Nya SQL-hashar står i STATUS.json.

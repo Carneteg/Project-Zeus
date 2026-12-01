@@ -53,6 +53,20 @@ begin
     raise exception '383: godkänd baslinje fick inte ett giltigt repo-uppdrag';
   end if;
   perform zeus_planrepo_resultat_383(proj, (jobb ->> 'lease')::uuid, 38301,
+    '{"status":"blockerad","code":"transport"}');
+  begin
+    perform zeus_planrepo_resultat_383(proj, null, null,
+      jsonb_build_object('status', 'repo_klar', 'repo_id', '12345', 'repo_sha', repeat('a', 40)));
+    raise exception '383: en blockerad repoorder kvitterades utan lease';
+  exception when raise_exception then
+    if sqlerrm <> 'zeus_spärr: repots provisioneringslease är inte giltig' then raise; end if;
+  end;
+  if zeus_planrepo_ta_383(38301) is not null then
+    raise exception '383: det blockerade repot fick en ny lease under väntetiden';
+  end if;
+  update zeus_planrepo_383 set retry_at = clock_timestamp() where project_id = proj;
+  jobb := zeus_planrepo_ta_383(38301);
+  perform zeus_planrepo_resultat_383(proj, (jobb ->> 'lease')::uuid, 38301,
     jsonb_build_object('status', 'repo_klar', 'repo_id', '38301', 'repo_sha', repeat('a', 40)));
   if zeus_projekt_kallrepo(proj) is distinct from 'zeus-projekt-prov/planprov-383'
      or exists (select 1 from zeus_projekt_infra i where i.project_id = proj)
@@ -104,8 +118,14 @@ begin
     end if;
   end loop;
   if not exists (select 1 from zeus_projekt_infra where project_id = proj
-                  and repo = 'zeus-projekt-prov/planprov-383' and status = 'vantar') then
+                  and repo = 'zeus-projekt-prov/planprov-383' and repo_id = '38301' and status = 'vantar') then
     raise exception '383: plan-ja lade inte den ordinarie provisioneringen på samma repo';
   end if;
+  begin
+    update zeus_projekt_infra set repo_id = '77' where project_id = proj;
+    raise exception '383: infrastrukturkvittot kunde byta repo_id';
+  exception when raise_exception then
+    if sqlerrm <> 'zeus_spärr: infrastrukturen matchar inte projektets förberedelserepo' then raise; end if;
+  end;
 end
 $prov$;
