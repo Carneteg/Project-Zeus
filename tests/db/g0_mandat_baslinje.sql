@@ -172,6 +172,10 @@ update zeus_installningar set varde='true' where nyckel='bygge.planera_auto';
 select pg_temp.bekrafta(zeus_nasta_plan_hinder(:'projekt'::uuid) is null,
   'planering hindras i den positiva klonen: ' || coalesce(zeus_nasta_plan_hinder(:'projekt'::uuid), 'okänt'));
 select zeus_byggplan_planera() as g0_planering \gset
+commit;
+
+-- Nästa ordinarie svep ser det första uppdraget efter commit.
+begin;
 select zeus_byggplan_planera();
 select pg_temp.bekrafta((
   select count(*)=1 from agent_tasks t where t.goal like '[TEXTLÄGE] [BYGGPLAN ' || :'projekt' || ']%'
