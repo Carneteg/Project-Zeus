@@ -3,6 +3,19 @@ name: G0 till privat repo och läskvitto
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
+    paths:
+      - '.github/workflows/zeus-g0-repokvitto.yml'
+      - 'scripts/g0_*'
+      - 'tests/db/g0_*'
+      - 'worker_v1_2.py'
+      - 'cloud/provision.py'
+      - 'cloud/repo_las.py'
+      - 'cloud/rpc_http.py'
+      - 'projektmall/**'
+      - 'supabase/migrations/383_*.sql'
+      - 'supabase/migrations/388_*.sql'
+      - 'supabase/migrations/391_*.sql'
+      - 'supabase/rollback/383_*.sql'
 
 permissions:
   contents: read
@@ -15,7 +28,6 @@ jobs:
   g0_repokvitto:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.head.ref == 'codex/g0-projektets-repokvitto' &&
       contains(github.event.pull_request.labels.*.name, 'klar-for-merge')
     name: G0 till X6 och planeringsclaim på PG16
     runs-on: ubuntu-latest
@@ -24,10 +36,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - name: Hämta separat X6 endast för den staplade provgrenen
+        if: github.head_ref == 'codex/g0-projektets-repokvitto' && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
+        uses: actions/checkout@v4
         with:
           ref: 3264da733183115a9fbdf0610e98e5c055ba5d60
           path: .zeus-ci/x6-383
           persist-credentials: false
-      - name: Prova den privata repokön och lokal Git
+      - name: Prova kandidatens privata repokö och lokal Git
+        if: hashFiles('supabase/migrations/383_planens_repokvitto.sql') != ''
+        run: bash scripts/g0_repokvitto.sh
+      - name: Prova den staplade branchens exakt pinnade X6
+        if: github.head_ref == 'codex/g0-projektets-repokvitto' && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
         run: bash scripts/g0_repokvitto.sh .zeus-ci/x6-383

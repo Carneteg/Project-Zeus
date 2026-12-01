@@ -175,18 +175,32 @@ class LocalGitHub:
         raise AssertionError(f"Oväntat lokalt Githubanrop: {method} {p}")
 
 
-def setup(db):
+def read_fixture(db):
+    local = db.json("""
+select to_jsonb(current_database()=:'name'
+and current_setting('zeus.g0_fixture', true) = 'local-only' and inet_server_addr() is null
+and to_regclass('supabase_migrations.schema_migrations') is null);
+""", name=db.name)
+    if local is not True:
+        raise RuntimeError("G0/X6 kräver den markerade kastbara databasen via lokal socket.")
     value = db.json("""
 select jsonb_build_object('project', m.project_id, 'worker', w.id, 'board_sha', m.board_sha)
 from zeus_projektmandat m join zeus_ideer i on i.id = m.ide_id and i.project_id = m.project_id
 join zeus_malprofil k on k.project_id = m.project_id and k.status = 'gallande' and k.kalla = 'agare_proceed'
+join zeus_projektanalys a on a.project_id = m.project_id and a.id = k.analys_id and a.status = 'godkand'
+join zeus_agarbeslut b on b.id = a.agarbeslut_id and b.project_id = m.project_id and b.status = 'verkstalld'
 cross join agent_workers w
 where i.titel = 'G0 lokalt vattenstånd' and w.name = 'g0-mandat-fixture'
-and current_setting('zeus.g0_fixture', true) = 'local-only' and inet_server_addr() is null
-and to_regclass('supabase_migrations.schema_migrations') is null
 and zeus_projekt_baslinje_godkand(m.project_id)
 and (zeus_installning('bygge.planera_auto') #>> '{}') = 'false';
 """)
+    if not isinstance(value, dict) or not all(value.get(key) for key in ("project", "worker", "board_sha")):
+        raise RuntimeError("Samma aktiva Proceed, beslut och projektmandat måste finnas före provet.")
+    return value
+
+
+def setup(db):
+    value = read_fixture(db)
     db.execute("update zeus_installningar set varde=to_jsonb(:'org'::text) where nyckel='projekt.github_org';",
                org=REPO_ORG)
     assert db.json("select to_jsonb(zeus_projekt_kallrepo(:'p'::uuid));", p=value["project"]) is None
@@ -346,13 +360,19 @@ and data->>'project_id'=:'p' and data->>'orsak'='repo_saknas'));
 
 def main():
     container, name, temp_dir = sys.argv[1:]
-    assert name == PROBE_DB and re.fullmatch(r"zeus-g0-mandat-[a-zA-Z0-9]+", container)
+    if name != PROBE_DB or not re.fullmatch(r"zeus-g0-mandat-[a-zA-Z0-9]+", container):
+        raise RuntimeError("G0/X6 kräver den ordinarie provbehållaren och exakta projektdatabasen.")
+    network = run(["docker", "inspect", "--format", "{{.HostConfig.NetworkMode}}", container]).stdout.strip()
+    if network != b"none":
+        raise RuntimeError("G0/X6 kräver en PostgreSQL-behållare utan nätverk.")
+    original = Database(container, name)
+    read_fixture(original)
     late_name = PROBE_DB + "_tidig_plan"
     admin = Database(container, "postgres")
     admin.execute(f"create database {late_name} template {name};")
     try:
         admin.execute(f"alter database {late_name} set zeus.g0_fixture = 'local-only';")
-        prove(Database(container, name), Path(temp_dir) / "repo-forst", early=False)
+        prove(original, Path(temp_dir) / "repo-forst", early=False)
         prove(Database(container, late_name), Path(temp_dir) / "tidig-plan", early=True)
     finally:
         admin.execute(f"drop database {late_name};")

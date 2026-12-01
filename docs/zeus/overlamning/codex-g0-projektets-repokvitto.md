@@ -6,6 +6,8 @@ Det här provet återanvänder exakt projekt, låst mandat och simulerat Proceed
 - **Planeringen hinner före.** Det obundna plansvaret får ett ordinarie förslag och nekas av källgrinden. Efter repot körs den ordinarie omtagshjälpen, den gamla planen och frågan ersätts och ett nytt uppdrag läser rätt commit. Ett omstartat svep ska ge varken ny beställning eller ny fråga.
 - **Återställning.** Återställningen ger det tidigare schemat i provklonen och lämnar de versionsbundna händelserna och underlagen.
 
+CI använder den ordinarie Z0-etiketten och startar vid ändringar i de berörda källorna. När 383 ingår provar körningen kandidatens egna 383- och G0-filer. Endast den staplade provgrenen före X6 kan hämta den tidigare, exakt pinnade revisionen. Provskriptet verifierar nätlös behållare, lokal socket, databasmärkning och samma sparade Proceed före första databasändringen.
+
 Modellens plansvar och GitHub-adaptern är syntetiska. Modellkvalitet, ägarens faktiska planbeslut och övriga bygg- och driftsteg återstår.
 
 [Baslinjeprovet #1231](https://github.com/Carneteg/Project-Zeus/pull/1231) · [X6 #1187](https://github.com/Carneteg/Project-Zeus/pull/1187)

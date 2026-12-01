@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Fortsätt frysta #1231 i en separat kopia före dess avsiktliga svep utan repo.
 set -euo pipefail
-[[ $# == 1 ]]
-X6=$(cd "$1" && pwd)
+[[ $# -le 1 ]]
 REPO=$(cd "$(dirname "$0")/.." && pwd)
+X6="$REPO"
+if [[ $# == 1 ]]; then X6=$(cd "$1" && pwd); fi
 BASELINE=tests/db/g0_mandat_baslinje.sql
 HARNESS=scripts/g0_mandat.sh
 MIG=supabase/migrations/383_planens_repokvitto.sql
@@ -16,13 +17,19 @@ verifiera() {
         exit 1
     fi
 }
-[[ "$(git -C "$X6" rev-parse --verify HEAD)" == 3264da733183115a9fbdf0610e98e5c055ba5d60 ]]
-verifiera "$X6/$MIG" 98b60c81f513931e4e33b1580443324d57145957
-verifiera "$X6/$ATER" c0193b71c9c67e008fff85f9a0df8abb9d717718
-verifiera "$X6/cloud/provision.py" e1f03d3e8c087feeaa853d7f317b9e6f953e02c7
-verifiera "$X6/cloud/rpc_http.py" f82a4c5fcaf1aec8c2db4e3322bbee954c104d5f
-verifiera "$REPO/$BASELINE" 41a17d9b2a6c159d3ea2e6d0bf50959bc668d5fb
-verifiera "$REPO/$HARNESS" 296471f764ba32d75bf0baf0b14c9ffc6f66a4d5
+if [[ $# == 1 ]]; then
+    [[ "$(git -C "$X6" rev-parse --verify HEAD)" == 3264da733183115a9fbdf0610e98e5c055ba5d60 ]]
+    verifiera "$X6/$MIG" 98b60c81f513931e4e33b1580443324d57145957
+    verifiera "$X6/$ATER" c0193b71c9c67e008fff85f9a0df8abb9d717718
+    verifiera "$X6/cloud/provision.py" e1f03d3e8c087feeaa853d7f317b9e6f953e02c7
+    verifiera "$X6/cloud/rpc_http.py" f82a4c5fcaf1aec8c2db4e3322bbee954c104d5f
+    verifiera "$REPO/$BASELINE" 41a17d9b2a6c159d3ea2e6d0bf50959bc668d5fb
+    verifiera "$REPO/$HARNESS" 296471f764ba32d75bf0baf0b14c9ffc6f66a4d5
+    echo 'Stapelprov med separat pinnad 383.'
+else
+    [[ -r "$X6/$MIG" && -r "$X6/$ATER" ]]
+    echo 'Ordinarie regression med kandidatens 383- och baslinjefiler.'
+fi
 
 PROVTMP=$(mktemp -d)
 trap 'rm -rf -- "$PROVTMP"' EXIT
@@ -31,7 +38,12 @@ git -C "$REPO" archive --output="$PROVTMP/base.tar" HEAD
 tar -xf "$PROVTMP/base.tar" -C "$PROVTMP/repo"
 cp -- "$X6/$MIG" "$PROVTMP/repo/tests/db/g0_repokvitto_383.sql"
 cp -- "$X6/$ATER" "$PROVTMP/repo/tests/db/g0_repokvitto_383_ater.sql"
-cp -- "$X6/cloud/provision.py" "$X6/cloud/rpc_http.py" "$PROVTMP/repo/cloud/"
+if [[ $# == 1 ]]; then
+    cp -- "$X6/cloud/provision.py" "$X6/cloud/rpc_http.py" "$PROVTMP/repo/cloud/"
+else
+    # 383 installeras och rullas tillbaka i de två projektklonerna, inte i basen.
+    rm -- "$PROVTMP/repo/$MIG"
+fi
 python3 -I - "$PROVTMP/repo" <<'PY'
 from pathlib import Path
 import sys
