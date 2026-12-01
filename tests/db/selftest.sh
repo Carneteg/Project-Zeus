@@ -428,7 +428,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 389 provar före, efter och den exakta återställningen i en transaktion i slutprovet.
   if [ "$(basename "$f")" = "389_projektstyrning_rapportgrindar.sql" ]; then continue; fi
   # 390 ändrar 377:s måltext. Slutprov 390 installerar den i en egen kopia så att 377:s återställningsprov möter 377.
-  if [ "$(basename "$f")" = "390_projektledare_verkstall.sql" ]; then continue; fi
+  case "$(basename "$f")" in
+    390_projektledare_verkstall.sql|396_agarvy_realtid.sql) continue ;; # Båda provas i 390:s kastbara kopia.
+  esac
   if [ "$(basename "$f")" = "382_planverifiering.sql" ]; then
     $Q -d "$DB" -c 'begin' -f "$f" -f "$DIR/planverifiering_382.sql" -c 'rollback'
     echo '382: planverifiering och ärende OK'

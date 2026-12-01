@@ -1,0 +1,34 @@
+name: Ägarvyns privata ändringssignal i PostgreSQL 16
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/396_agarvy_realtid.sql'
+      - 'supabase/rollback/396_agarvy_realtid.sql'
+      - 'tests/db/agarvy_396*'
+      - '.github/workflows/agarvy-realtid-prov.yml'
+permissions:
+  contents: read
+jobs:
+  privat-signal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: zeus_selftest_signal396
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: zeus_selftest_signal396
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verifiera installerad policy, transaktionssignal och återställning
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f tests/db/agarvy_396_frikopplad.sql
+          psql -X -v ON_ERROR_STOP=1 -v agare_jwt='{"role":"authenticated"}' -f tests/db/agarvy_396.sql
