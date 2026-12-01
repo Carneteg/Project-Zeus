@@ -43,14 +43,14 @@ begin
      or not has_function_privilege('service_role','public.zeus_besok_prov_motta_393(text,text,text,text)','execute') then
     raise exception '393: fel behörigheter för mottagarspåret';
   end if;
-  for omgang in 1..2 loop
+  for omgang in 1..3 loop
     execute 'set local role service_role';
     perform set_config('request.jwt.claims', tjanst, true);
     claim := public.zeus_projektslut_hamta_392(p);
     if claim->>'code' is distinct from 'claimed' then raise exception '393: inget aktuellt 392-anspråk'; end if;
     arende := (claim->>'arende_id')::uuid;
     lease := (claim->>'lease')::uuid;
-    if omgang = 2 and lease = old_lease then raise exception '393: ett omtag fick föregående lease'; end if;
+    if omgang = 3 and lease = old_lease then raise exception '393: ett omtag fick föregående lease'; end if;
     markor := left(encode(sha256(convert_to(lease::text,'UTF8')),'hex'),32) || '.' || repeat('a',64);
     adress := host || '/?utm_source=zeus-helhetsprov-v1&utm_content=' || markor;
     release := jsonb_build_object('deployment_id','dpl_TestRelease','deployment_url',host,'alias','zeus-elpriskollen.vercel.app',
@@ -68,7 +68,7 @@ begin
     if public.zeus_besok_prov_motta_393('annat-projekt',host,adress,markor)
        or public.zeus_besok_prov_motta_393('elpriskollen','https://andra-releasen.vercel.app',adress,markor)
        or public.zeus_besok_prov_motta_393('elpriskollen',host,adress,left(markor,33)||repeat('b',64))
-       or (omgang = 2 and public.zeus_besok_prov_motta_393('elpriskollen',host,old_adress,old_markor)) then
+       or (omgang = 3 and public.zeus_besok_prov_motta_393('elpriskollen',host,old_adress,old_markor)) then
       raise exception '393: obundet, främmande eller gammalt POST kunde registreras';
     end if;
     mitt_fonster := release || jsonb_build_object('after_at',to_char(clock_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
@@ -83,6 +83,28 @@ begin
         'slutlig_mergad_sha',claim#>'{underlag,slutlig_mergad_sha}'),
       'fynd',(select jsonb_agg(jsonb_build_object('id','K'||n,'text',krit,'status','pass','detail','Syntetiskt annonsfritt prov.') order by n)
               from jsonb_array_elements(claim#>'{underlag,mandat_acceptanskriterier}') with ordinality as krav(krit,n)));
+    if omgang = 1 then
+      rapport := jsonb_set(rapport - 'kvitto_id', '{fynd,3,status}', '"unknown"'::jsonb)
+                 || jsonb_build_object('code','mottagarkvitto_saknas');
+      beslut := public.zeus_projektslut_rapportera_392(arende,lease,rapport);
+      if beslut->>'code' is distinct from 'recorded' then
+        raise exception '393: den ordinarie rapportvägen skapade inget mottagarhinder';
+      end if;
+      beslut := public.zeus_projektslut_hamta_392(p);
+      if beslut->>'code' is distinct from 'busy' then
+        raise exception '393: den gamla mottagarblockeringen höll inte kvar samma ärende';
+      end if;
+      beslut := public.zeus_besok_prov_ateruppta_393(p);
+      if beslut->>'code' is distinct from 'reopened' then
+        raise exception '393: föregående 392-blockering väcktes inte';
+      end if;
+      beslut := public.zeus_besok_prov_ateruppta_393(p);
+      if beslut->>'code' is distinct from 'idle' then
+        raise exception '393: samma ärendedigest väcktes igen';
+      end if;
+      execute 'reset role';
+      continue;
+    end if;
     begin
       perform public.zeus_projektslut_rapportera_392(arende,lease,rapport);
       raise exception '393: enbart klientens påstående godtogs';
@@ -90,13 +112,13 @@ begin
       if sqlerrm <> '393: K4 saknar aktuell betrodd mottagarrad' then raise; end if;
     end;
     if not public.zeus_besok_prov_motta_393('elpriskollen',host,adress,markor) then
-      raise exception '393: exakt POST För rätt lease och release nådde inte mottagaren';
+      raise exception '393: exakt POST för rätt lease och release nådde inte mottagaren';
     end if;
     mitt_fonster := release || jsonb_build_object('after_at',to_char(clock_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
     if (public.zeus_besok_prov_las_393(arende,lease,id,mitt_fonster)->>'code') is distinct from 'received'
        or (public.zeus_besok_prov_las_393(arende,lease,id,mitt_fonster || jsonb_build_object('deployment_id','dpl_Else'))->>'code')
           is distinct from 'inconclusive' then raise exception '393: mottagarraden matchar inte exakt samma release'; end if;
-    if omgang = 1 then
+    if omgang = 2 then
       perform public.zeus_besok_prov_motta_393('elpriskollen',host,adress,markor);
       if (public.zeus_besok_prov_las_393(arende,lease,id,mitt_fonster)->>'code') is distinct from 'inconclusive' then
         raise exception '393: ett replay gav grönt';

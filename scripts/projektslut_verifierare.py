@@ -19,6 +19,7 @@ from cloud.production_release import ProductionObservation, ProductionReleaseObs
 from scripts.elpriskollen_helhetsprov import _now
 
 GET = "zeus_projektslut_hamta_392"
+WAKE_RECEIVER = "zeus_besok_prov_ateruppta_393"
 RENEW = "zeus_projektslut_fornya_392"
 REPORT = "zeus_projektslut_rapportera_392"
 MAX_BYTES = 64000
@@ -115,7 +116,15 @@ def once(project, checkout, team_id, rpc, *, probe=execute):
     # APIs in this package presently cover the five owner-approved Elpriskollen criteria.
     if project != projektslut_prov.PROJECT_ID:
         return {"code": "projektadapter_saknas"}
-    case = rpc(GET, {"p_projekt": project})
+    scope = {"p_projekt": project}
+    case = rpc(GET, scope)
+    if isinstance(case, dict) and case.get("code") == "busy":
+        try:
+            wake = rpc(WAKE_RECEIVER, scope)
+        except Exception:
+            wake = None
+        if isinstance(wake, dict) and wake.get("code") == "reopened":
+            case = rpc(GET, scope)
     if not isinstance(case, dict) or case.get("code") not in {"idle", "busy", "claimed"}:
         raise ValueError("invalid claim response")
     if case["code"] != "claimed":

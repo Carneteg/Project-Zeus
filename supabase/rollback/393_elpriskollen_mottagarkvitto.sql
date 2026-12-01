@@ -54,3 +54,5 @@ drop function public.zeus_besok_prov_motta_393(text,text,text,text);
 drop function public.zeus_besok_prov_forbered_393(uuid,uuid,jsonb,text);
 drop function public.zeus_besok_prov_bindning_393(uuid,uuid);
 drop table public.zeus_besok_prov_393;
+drop function public.zeus_besok_prov_ateruppta_393(uuid);
+alter table public.zeus_projektslut_prov_392 drop column mottagaromtag_393;

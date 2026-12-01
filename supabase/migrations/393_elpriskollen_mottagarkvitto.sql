@@ -172,6 +172,36 @@ revoke all on function public.zeus_besok_prov_bindning_393(uuid,uuid),
 grant execute on function public.zeus_besok_prov_forbered_393(uuid,uuid,jsonb,text),
   public.zeus_besok_prov_motta_393(text,text,text,text), public.zeus_besok_prov_las_393(uuid,uuid,uuid,jsonb) to service_role;
 
+-- Den nya arbetaren får återöppna en redan blockerad mottagning en gång per
+-- aktuell versionsbindning. Den tidigare rapporten och ärendehistoriken bevaras.
+alter table public.zeus_projektslut_prov_392
+  add column mottagaromtag_393 text check (mottagaromtag_393 ~ '^[0-9a-f]{64}$');
+
+create function public.zeus_besok_prov_ateruppta_393(p_projekt uuid)
+returns jsonb language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v jsonb := public.zeus_projektslut_bindning_392(p_projekt);
+  v_arende uuid;
+begin
+  if v is null or not exists (select 1 from public.zeus_projektbyggen
+                              where project_id = p_projekt and slug = 'elpriskollen') then
+    return jsonb_build_object('code','idle');
+  end if;
+  v_arende := (v->>'arende_id')::uuid;
+  perform 1 from public.zeus_projektslut_prov_392 where arende_id = v_arende for update nowait;
+  update public.zeus_projektslut_prov_392 w
+     set nasta_at = clock_timestamp(), mottagaromtag_393 = w.bindning
+   where w.arende_id = v_arende and w.project_id = p_projekt and w.bindning = v->>'digest'
+     and (w.lease is null or w.lease_till <= clock_timestamp())
+     and w.resultat->>'code' = 'mottagarkvitto_saknas' and w.nasta_at = 'infinity'::timestamptz
+     and w.mottagaromtag_393 is distinct from w.bindning;
+  return jsonb_build_object('code',case when found then 'reopened' else 'idle' end);
+exception when lock_not_available then
+  return jsonb_build_object('code','idle');
+end $$;
+revoke all on function public.zeus_besok_prov_ateruppta_393(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.zeus_besok_prov_ateruppta_393(uuid) to service_role;
+
 -- 392 godtar K4 endast med verifierad kvittorad i samma DB-transaktion.
 do $installera393$
 declare

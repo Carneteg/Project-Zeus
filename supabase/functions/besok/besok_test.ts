@@ -52,13 +52,16 @@ Deno.test("393: ett separat mottagaranrop utan besökaridentitet", async () => {
                  utm: { source: PROVKALLA, content: markor } };
   const make = (headers: Record<string, string>, body: unknown) =>
     new Request("https://besok.test", { method: "POST", headers, body: JSON.stringify(body) });
-  const headers = { origin, "user-agent": "HeadlessChrome/120", "x-forwarded-for": "203.0.113.9", cookie: "ignore=1" };
+  const headers = { origin, "user-agent": "HeadlessChrome/120", "x-forwarded-for": "203.0.113.9" };
   assertEquals((await handler(make(headers, data))).status, 204);
   assertEquals(calls, [["zeus_besok_prov_motta_393", {
     p_slug: "elpriskollen", p_origin: origin, p_url: url, p_markor: markor,
   }]]);
   assertEquals((await handler(make({ ...headers, origin: "https://annan-release.vercel.app" }, data))).status, 204);
   assertEquals((await handler(make(headers, { ...data, referrer: "https://extern.test/" }))).status, 204);
+  assertEquals((await handler(make({ ...headers, cookie: "ignore=1" }, data))).status, 204);
+  assertEquals((await handler(make(headers, { ...data, utm: {} }))).status, 204);
+  assertEquals((await handler(make(headers, { ...data, utm: { source: "nyhetsbrev", content: markor } }))).status, 204);
   assertEquals((await handler(make(headers, { ...data, utm: { source: PROVKALLA, content: "gammal-format" } }))).status, 204);
   assertEquals((await handler(make(headers, { ...data, typ: "kopklick", klick_id: "abcdef1234" }))).status, 204);
   assertEquals(calls.length, 1);

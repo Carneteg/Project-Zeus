@@ -42,11 +42,12 @@ export function besokHandler(rpc: Rpc) {
     const b = text && tolka(text);
     if (!b) return klart();
     try {
-      if (b.utm.source === PROVKALLA) {
+      const provUrl = new URL(b.url).searchParams.getAll("utm_source").includes(PROVKALLA);
+      if (b.utm.source === PROVKALLA || provUrl) {
         const origin = req.headers.get("origin") ?? "";
         const markor = b.utm.content ?? "";
-        if (b.typ === "sidvisning" && !b.klick_id && !b.referrer &&
-            Object.keys(b.utm).length === 2 && PROVMARKOR.test(markor) &&
+        if (b.typ === "sidvisning" && !b.klick_id && !b.referrer && !req.headers.has("cookie") &&
+            b.utm.source === PROVKALLA && Object.keys(b.utm).length === 2 && PROVMARKOR.test(markor) &&
             PROVORIGIN.test(origin) &&
             b.url === origin + "/?utm_source=" + PROVKALLA + "&utm_content=" + markor) {
           await rpc("zeus_besok_prov_motta_393", {

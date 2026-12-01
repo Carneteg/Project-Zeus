@@ -30,12 +30,21 @@ class WorkerTests(TestCase):
         for code in ("idle", "busy"):
             rpc.return_value = {"code": code}
             self.assertEqual(self.run_once(rpc, probe), {"code": code})
-            rpc.assert_called_with(worker.GET, {"p_projekt": self.project})
+            last_rpc = worker.WAKE_RECEIVER if code == "busy" else worker.GET
+            rpc.assert_called_with(last_rpc, {"p_projekt": self.project})
         rpc.reset_mock()
         result = worker.once("other", Path("/unused"), "team_fixture", rpc, probe=probe)
         self.assertEqual(result["code"], "projektadapter_saknas")
         rpc.assert_not_called()
         probe.assert_not_called()
+
+    def test_receiver_retry_uses_the_existing_claim_after_the_bound_wake(self):
+        rpc = Mock(side_effect=[{"code": "busy"}, {"code": "reopened"}, self.case,
+                                {"code": "renewed"}, {"code": "recorded"}])
+        result = self.run_once(rpc, Mock(return_value=self.report))
+        self.assertEqual(result["code"], "recorded")
+        self.assertEqual([x.args[0] for x in rpc.call_args_list],
+                         [worker.GET, worker.WAKE_RECEIVER, worker.GET, worker.RENEW, worker.REPORT])
 
     def test_team_comes_from_registration_and_operator_mismatch_is_actionable(self):
         for requested_team, expected in ((None, "release_fore_okand"), ("team_other", "vercel_team_saknas")):

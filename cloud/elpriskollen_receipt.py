@@ -3,7 +3,7 @@ from hashlib import sha256
 import json
 import re
 from secrets import token_hex
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 from uuid import UUID
 
 from cloud.elpriskollen_browser import CLOCK, ENDPOINT, Network, launch_browser, origin, settle, unique_fields
@@ -45,7 +45,11 @@ class ReceiptNetwork(Network):
     def route(self, route):
         request = route.request
         if request.url != ENDPOINT or request.method != "POST":
-            if request.resource_type == "document" and request.url != self.base + self.probe_path:
+            navigation = request.resource_type == "document" and request.url == self.base + self.probe_path
+            if not navigation and self.probe_utm["content"] in unquote(request.url):
+                self.private_request = True
+                return route.abort()
+            if request.resource_type == "document" and not navigation:
                 self.unavailable = True
                 return route.abort()
             return super().route(route)

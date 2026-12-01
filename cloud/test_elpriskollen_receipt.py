@@ -1,6 +1,7 @@
 """Isolated native beacon and independent receiver checks for K4."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import unittest
@@ -12,6 +13,7 @@ from cloud import elpriskollen_receipt as receipt
 
 
 DEPLOY = "https://elpriskollen-fixed-release-123.vercel.app"
+BROWSER = shutil.which("chromium") or shutil.which("google-chrome")
 
 
 class Receiver(unittest.TestCase):
@@ -76,21 +78,29 @@ class Receiver(unittest.TestCase):
         self.assertEqual(rpc.call_count, 1)
 
 
-@unittest.skipUnless(importlib.util.find_spec("playwright") and shutil.which("chromium"),
-                     "Chromium and Playwright required")
+@unittest.skipUnless(
+    os.environ.get("ZEUS_KRAV_WEBBLASARE") == "1" or (importlib.util.find_spec("playwright") and BROWSER),
+    "Chromium and Playwright required",
+)
 class NativeBeacon(unittest.TestCase):
     def test_template_sends_generated_marker_without_passive_leak(self):
+        self.assertIsNotNone(BROWSER, "Chromium krävs i det ordinarie klientprovet")
+        self.assertIsNotNone(importlib.util.find_spec("playwright"))
         marker = receipt.new_marker(uuid4())
         tracker = (Path(__file__).resolve().parents[1] / "projektmall" / "zeus-besok.js").read_bytes()
         script = f'<script src="/zeus-besok.js" data-projekt="elpriskollen" data-url="{receipt.ENDPOINT}"></script>'
-        for count in (1, 2):
-            with self.subTest(count=count):
+        asset = """<img id="spare"><script>
+          const marker = new URLSearchParams(location.search).get("utm_content");
+          document.getElementById("spare").src = "/samma-origin.png?hint=" + encodeURIComponent(marker);
+        </script>"""
+        for count, tracking_asset in ((1, ""), (2, ""), (1, asset)):
+            with self.subTest(count=count, tracking_asset=bool(tracking_asset)):
                 paths, received = [], []
 
                 def get(_host, path, _headers, _limit):
                     paths.append(path)
                     if path == "/":
-                        return 200, ("<html><body>" + script * count + "</body></html>").encode(), {
+                        return 200, ("<html><body>" + script * count + tracking_asset + "</body></html>").encode(), {
                             "content-type": "text/html",
                         }, False
                     if path == "/zeus-besok.js":
@@ -103,11 +113,11 @@ class NativeBeacon(unittest.TestCase):
 
                 def launch(pw):
                     # Only the repository's own fixture is rendered in this test.
-                    return pw.chromium.launch(executable_path=shutil.which("chromium"), chromium_sandbox=False,
+                    return pw.chromium.launch(executable_path=BROWSER, chromium_sandbox=False,
                                               args=["--host-resolver-rules=MAP * ~NOTFOUND"])
 
                 self.assertEqual(receipt.probe_native_beacon(DEPLOY, marker, get=get, forward=forward,
-                                                            launch=launch), count == 1)
+                                                            launch=launch), count == 1 and not tracking_asset)
                 self.assertEqual(len(received), 1)
                 self.assertEqual(received[0][0], DEPLOY)
                 self.assertEqual(received[0][1]["utm"], {"source": receipt.SOURCE, "content": marker})
