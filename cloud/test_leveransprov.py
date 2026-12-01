@@ -1,17 +1,46 @@
 """Leveransprov på en HTML-fixtur och molnets riktiga publiceringsväg utan nät."""
 
+import json
+import os
+import sys
+import tempfile
 import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from cloud import projektpr
+from cloud import bevis, projektpr
 from cloud.leveransprov import utslag_i_dom
 from cloud.test_projektpr import ADRESS, MERGE_SHA, FakeGitHub, KvittoDb, pris_prov, vercel
 
 
 class UtslagIDom(unittest.TestCase):
-    def test_oversized_dom_does_not_skip_possible_duplicate_id(self):
-        dom = b'<p id="niva">42 cm</p>' + b' ' * 2_000_000 + b'<p id="niva">12 cm</p>'
+    @classmethod
+    def setUpClass(cls):
+        chrome = bevis.chrome()
+        if chrome is None:
+            raise unittest.SkipTest('Chrome saknas')
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            raise unittest.SkipTest('Playwright saknas') from None
+        profile = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(profile.cleanup)
+        playwright = sync_playwright().start()
+        cls.addClassCleanup(playwright.stop)
+        cls.browser = playwright.chromium.launch(executable_path=chrome, timeout=10000,
+            env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': profile.name})
+        cls.addClassCleanup(cls.browser.close)
+
+    def utslag(self, dom, krav):
+        page = self.browser.new_page()
+        try:
+            page.set_content(dom)
+            return utslag_i_dom(page, krav)
+        finally:
+            page.close()
+
+    def test_oversized_browser_output_is_rejected(self):
+        dom = b'{"niva":"' + b' ' * 9000 + b'"}'
         chrome = mock.Mock(return_value=SimpleNamespace(returncode=0, stdout=dom))
 
         result = projektpr.webblasarprov(ADRESS, run=chrome, binar='/bin/chrome', funktionskrav=['niva'])
@@ -27,13 +56,13 @@ class UtslagIDom(unittest.TestCase):
           <p id="niva">  +12&nbsp;<strong>cm</strong> \n i hamnen </p>
         """
 
-        self.assertEqual(utslag_i_dom(dom, ['niva', 'saknas']), {'niva': '+12 cm i hamnen'})
+        self.assertEqual(self.utslag(dom, ['niva', 'saknas']), {'niva': '+12 cm i hamnen'})
 
     def test_duplicate_requested_id_is_invalid_even_when_one_copy_is_hidden(self):
         for duplicate in ('<span id="niva">7 cm</span>', '<span id="niva" hidden>7 cm</span>'):
             with self.subTest(duplicate=duplicate):
                 dom = f'<p id="niva">12 cm</p>{duplicate}<p id="station">Uddevalla</p>'
-                self.assertEqual(utslag_i_dom(dom, ['niva', 'station']), {'station': 'Uddevalla'})
+                self.assertEqual(self.utslag(dom, ['niva', 'station']), {'station': 'Uddevalla'})
 
     def test_hidden_element_ancestor_and_descendant_cannot_supply_evidence(self):
         dom = """
@@ -48,7 +77,7 @@ class UtslagIDom(unittest.TestCase):
         """
 
         ids = ['egen', 'arvd', 'stil', 'aria', 'station', 'tom']
-        self.assertEqual(utslag_i_dom(dom, ids), {'station': 'Uddevalla'})
+        self.assertEqual(self.utslag(dom, ids), {'station': 'Uddevalla'})
 
     def test_head_script_style_and_template_do_not_supply_evidence(self):
         dom = """
@@ -65,13 +94,45 @@ class UtslagIDom(unittest.TestCase):
         """
 
         ids = ['rubrik', 'skript', 'stil', 'mall', 'innehall', 'station']
-        self.assertEqual(utslag_i_dom(dom, ids), {'station': 'Uddevalla'})
+        self.assertEqual(self.utslag(dom, ids), {'station': 'Uddevalla'})
+
+    def test_computed_style_and_closed_html_controls_cannot_supply_evidence(self):
+        dom = """
+          <style>
+            .no-display {display:none} .no-opacity {opacity:0} .no-visibility {visibility:hidden}
+            .clipped {position:absolute;clip:rect(0,0,0,0)} .collapsed {height:0;overflow:hidden}
+            .clear {color:transparent} .off-screen {position:fixed;top:-200px}
+            .partly-clipped {white-space:nowrap;width:6px;overflow:hidden}
+            .masked {mask-image:linear-gradient(transparent, transparent)}
+          </style>
+          <p id="d1" class="no-display">42 cm</p>
+          <div class="no-opacity"><p id="d2">42 cm</p></div>
+          <p id="d3" class="no-visibility">42 cm</p>
+          <p id="d4" class="clipped">42 cm</p>
+          <div class="collapsed"><p id="d5">42 cm</p></div>
+          <p id="d6" class="clear">42 cm</p>
+          <p id="d7" class="off-screen">42 cm</p>
+          <dialog><p id="d8">42 cm</p></dialog>
+          <canvas id="d9">42 cm</canvas><iframe id="d10">42 cm</iframe>
+          <details><summary id="synlig">Se värden</summary><p id="d11">42 cm</p></details>
+          <div class="partly-clipped"><span id="d12">42 cm</span></div>
+          <div class="masked"><span id="d13">42 cm</span></div>
+          <p id="ort">Göteborg <span class="no-opacity">Skövde</span></p>
+          <p id="niva">42<br>cm</p>
+          <script>
+             Document.prototype.querySelectorAll = () => { throw new Error('Sidans egen prototyp'); };
+             window.getComputedStyle = () => { throw new Error('Sidans egen stilfunktion'); };
+          </script>
+        """
+        ids = [f'd{i}' for i in range(1, 14)] + ['synlig', 'ort', 'niva']
+        self.assertEqual(self.utslag(dom, ids), {'synlig': 'Se värden', 'ort': 'Göteborg', 'niva': '42 cm'})
 
     def test_only_bounded_nonempty_samples_are_returned(self):
         maxprov = 'å' * 160
-        dom = f'<p id="grans">{maxprov}</p><p id="lang">{maxprov}ö</p><p id="tom">&nbsp;\n\t</p>'
+        dom = ('<style>p {overflow-wrap:anywhere}</style>'
+               f'<p id="grans">{maxprov}</p><p id="lang">{maxprov}ö</p><p id="tom">&nbsp;\n\t</p>')
 
-        self.assertEqual(utslag_i_dom(dom, ['grans', 'lang', 'tom']), {'grans': maxprov})
+        self.assertEqual(self.utslag(dom, ['grans', 'lang', 'tom']), {'grans': maxprov})
 
 
 class Funktionskvitto(unittest.TestCase):
@@ -106,7 +167,7 @@ class Funktionskvitto(unittest.TestCase):
 
     def test_browser_samples_are_bound_to_cloud_order_merge_and_probe_round(self):
         db = self.typed_db(funktionskrav=self.MALL, prov_start_at=self.START)
-        dom = b'<p id="vattenstand"> 42 cm </p><p id="ort">G\xc3\xb6teborg</p><p>Frakt 49 kr</p>'
+        dom = json.dumps({'vattenstand': '42 cm', 'ort': 'Göteborg'}).encode()
         chrome = mock.Mock(return_value=SimpleNamespace(returncode=0, stdout=dom))
 
         def prov(adress, *, funktionskrav):
@@ -118,6 +179,10 @@ class Funktionskvitto(unittest.TestCase):
 
         self.assertIs(result['klar'], True)
         chrome.assert_called_once()
+        command = chrome.call_args.args[0]
+        self.assertEqual(command[:5], [sys.executable, '-m', 'cloud.leveransprov', '/bin/chrome', self.MARKERAD_ADRESS])
+        self.assertEqual(command[-2:], self.MALL)
+        self.assertEqual(set(chrome.call_args.kwargs['env']), {'PATH', 'HOME'})
         self.assertEqual(db.rpc.call_args_list, [
             mock.call(self.PUBLICERAD, {'p_order': self.ORDER_ID, 'p_last_commit': self.LAST_COMMIT,
                                        'p_mergad_sha': MERGE_SHA, 'p_vercel': 'klar', 'p_adress': ADRESS}),

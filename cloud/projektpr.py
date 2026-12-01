@@ -410,21 +410,31 @@ def webblasarprov(url, *, run=subprocess.run, binar=None, funktionskrav=None):
     if not binar:
         return nej('ingen webbläsare i körningen')
     with tempfile.TemporaryDirectory(prefix='zeus-leverans-', ignore_cleanup_errors=True) as tmp:
-        args = [binar, '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-                '--disable-extensions', f'--user-data-dir={tmp}/profil', f'--user-agent={WEBBLASARE_UA}',
-                f'--virtual-time-budget={WEBBLASARE_BUDGET_MS}', '--dump-dom', url]
+        if funktionskrav is not None:
+            args = [sys.executable, '-m', 'cloud.leveransprov', binar, url, WEBBLASARE_UA, *funktionskrav]
+        else:
+            args = [binar, '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+                    '--disable-extensions', f'--user-data-dir={tmp}/profil', f'--user-agent={WEBBLASARE_UA}',
+                    f'--virtual-time-budget={WEBBLASARE_BUDGET_MS}', '--dump-dom', url]
         try:
             p = run(args, capture_output=True, timeout=WEBBLASARE_S,
                     env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': tmp})
         except (subprocess.TimeoutExpired, OSError):
             return nej('webbläsaren blev inte klar')
-    dom = p.stdout.decode('utf-8', 'replace') if isinstance(p.stdout, bytes) else str(p.stdout or '')
-    if p.returncode != 0 or not dom.strip():
+    if p.returncode != 0 or not p.stdout:
         return nej(f'webbläsaren gav ingen sida (kod {p.returncode})')
     if funktionskrav is not None:
-        if len(p.stdout) > 2_000_000:
-            return nej('webbläsarens DOM är för stor för ett fullständigt funktionsprov')
-        return {'gick': True, 'utslag': lp.utslag_i_dom(dom, funktionskrav)}
+        try:
+            utslag = json.loads(p.stdout) if len(p.stdout) <= 8192 else None
+        except (ValueError, RecursionError):
+            utslag = None
+        if (not isinstance(utslag, dict) or any(namn not in funktionskrav or not isinstance(varde, str)
+                or not 0 < len(varde) <= lp.MAX_TEXT for namn, varde in utslag.items())):
+            return nej('webbläsaren gav inget giltigt funktionsutfall')
+        return {'gick': True, 'utslag': utslag}
+    dom = p.stdout.decode('utf-8', 'replace') if isinstance(p.stdout, bytes) else str(p.stdout)
+    if not dom.strip():
+        return nej(f'webbläsaren gav ingen sida (kod {p.returncode})')
     antal, exempel = priser_i_dom(dom[:2_000_000])
     return {'gick': True, 'priser': antal, 'exempel': exempel, 'orsak': None if antal else 'inga priser på sidan'}
 
