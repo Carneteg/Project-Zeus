@@ -254,7 +254,19 @@ where id=:'task'::uuid and claimed_by=:'w'::uuid and status='running' returning 
 """, service=True, w=fixture["worker"], task=task,
         resultat="Syntetiskt plansvar.\n\u0060\u0060\u0060json\n" + json.dumps(MODEL_PLAN, ensure_ascii=False) + "\n\u0060\u0060\u0060")
     assert result == task
-    return plan_for(db, task)
+    proposal = plan_for(db, task)
+    if proposal is None:
+        evidence = db.json("""
+select jsonb_build_object(
+  'uppdrag', jsonb_build_object('id', t.id, 'status', t.status, 'svar', t.result),
+  'handelser', (select jsonb_agg(jsonb_build_object('typ', e.event_type, 'data', e.data) order by e.created_at, e.id)
+    from agent_events e where e.task_id=t.id),
+  'planer', (select jsonb_agg(jsonb_build_object('plan', p.id, 'status', p.status, 'repo_orsak', p.repo_orsak))
+    from zeus_byggplaner p where p.foreslagen_av_task=t.id))
+from agent_tasks t where t.id=:'task'::uuid;
+""", task=task)
+        raise AssertionError(f"Det ordinarie plansvaret skapade inget förslag med beslutsfråga: {evidence}")
+    return proposal
 
 
 def plan_for(db, task):
@@ -352,6 +364,7 @@ and data->>'project_id'=:'p' and data->>'orsak'='repo_saknas'));
 
     claim(db, fixture, task)
     proof = read_repo(db, fixture, task, github)
+    print(f"G0/X6: ordinarie worker sparade läskvitto för {github.repo} vid lokal Git-SHA {proof['sha']}.", flush=True)
     assert db.json("select count(*) from zeus_byggplaner where foreslagen_av_task=:'t'::uuid;", t=task) == 0
     plan = submit_plan(db, fixture, task)
     assert plan["repo_orsak"] is None and plan["repo_last_sha"] == proof["sha"]
