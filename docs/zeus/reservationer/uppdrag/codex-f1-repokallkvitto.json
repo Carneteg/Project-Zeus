@@ -10,7 +10,7 @@
   "klart": "Ordinarie extern läsare utfärdar verifierbart repo-ID, full commit, faktiskt träd-SHA och ett deterministiskt skrivfritt inventeringsunderlag. Samma pin ger samma inventering efter att main flyttats. Repo-ID-byte, annat träd och avkortade uppslag nekas utan upstream-exekvering.",
   "beroenden": "#1241, öppna #671:s byggscope och mergad #672. Befintlig GET-port och licensgrind. Import av ägarens befintliga repo fortsätter via 237/250/330.",
   "kraver_tobias": "Inget nytt kostnads-, konto- eller importmandat. Ingen produktionsskrivning eller extern installation ingår.",
-  "lage": "Reserverad före byggstart. Första F1-delen, avgränsad till extern källidentitet och replay.",
+  "lage": "Ordinarie #671-läsare har versionsbundet källkvitto och metadatareplay. Lokalt Git-omspel och styrda externa svar prövas i CI. Extern intagskö och autentiserat ägarsvar hanteras av #671:s fortsättning.",
   "gren": "codex/f1-repokallkvitto",
-  "pr": null
+  "pr": 1245
 }
