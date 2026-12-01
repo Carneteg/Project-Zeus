@@ -254,12 +254,22 @@ class Workflow(unittest.TestCase):
                                      ("sh tests/db/budget_5000_parallel.sh", "matrix.del == 'bas'")])
         (selftest,) = [s for s in delar["steps"] if s.get("run") == "sh tests/db/selftest.sh"]
         self.assertEqual(selftest["env"]["SELFTEST_DEL"], "${{ matrix.del }}")
+        checkout = [s for s in delar["steps"] if s.get("uses", "").startswith("actions/checkout@")]
+        primary, dependency = checkout
+        self.assertNotIn("if", primary)
+        self.assertIs(primary["with"]["persist-credentials"], False)
+        condition = "matrix.del == 'slut-3' && hashFiles('supabase/migrations/390_projektledare_verkstall.sql') == ''"
+        self.assertEqual(dependency["if"], condition)
+        self.assertEqual(dependency["with"], {
+            "ref": "30748357a228c9cf517af6748d5fade532506e04",
+            "path": ".zeus-ci/projektslut-390", "persist-credentials": False,
+        })
+        self.assertEqual(selftest["env"]["ZEUS_390_DEPENDENCY_ROOT"],
+                         "${{ github.workspace }}/.zeus-ci/projektslut-390")
         for s in delar["steps"]:
             self.assertNotIn("continue-on-error", s, s.get("name"))
-            self.assertIn(s.get("if"), (None, "matrix.del == 'bas'"), s.get("name"))
-        checkout = [s for s in delar["steps"] if s.get("uses", "").startswith("actions/checkout@")]
-        self.assertEqual(len(checkout), 1)
-        self.assertIs(checkout[0]["with"]["persist-credentials"], False)
+            if s is not dependency:
+                self.assertIn(s.get("if"), (None, "matrix.del == 'bas'"), s.get("name"))
 
     def test_namnen_i_skriptet_ar_workflowens(self):
         self.assertEqual(cdb.NAMN, self.jobb["databas"]["name"])
