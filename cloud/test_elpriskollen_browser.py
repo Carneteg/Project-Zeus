@@ -178,7 +178,8 @@ class BrowserTest(unittest.TestCase):
             page = browser.new_page()
             page.set_content("""<style>body:after{content:'';position:fixed;inset:0;pointer-events:none;
                           background:white;z-index:999}</style><button>Pris</button>""")
-            page.evaluate("window.clicks=0;document.onclick=()=>window.clicks++")
+            page.evaluate("() => {window.clicks=0;document.addEventListener('click',()=>window.clicks++);}")
+            self.assertEqual(page.evaluate("window.clicks"), 0)
             before = page.evaluate("document.adoptedStyleSheets.length")
             self.assertEqual(visible_text(page, "button"), "")
             self.assertEqual(page.evaluate("getComputedStyle(document.body,'::after').pointerEvents"),"none")
