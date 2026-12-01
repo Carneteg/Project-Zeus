@@ -34,3 +34,5 @@ En bunden granskning kan i dag bära högst 30 kriterier. Om ett större projekt
 ## Acceptans
 
 Det automatiska tvåprojektprovet körs i PostgreSQL 16 via `tests/db/projektledare_verkstall_390.sh` i databasdel `slut-3`. En genomförd produktleverans kräver också verklig modellkörning, styrkt releaseversion, prövade produktkrav och verifierad slutleverans. Före pilot i drift gäller C6 och strikt G0 enligt den beslutade byggordningen. [Byggordning](../BYGGPLAN.json) · [G0](https://github.com/Carneteg/Project-Zeus/pull/1187)
+
+Tvåprojektprovet med 390, inklusive återställning och ominstallation, passerade i nätverksisolerad PostgreSQL 16 även med 385, 386, 388 och 389 installerade. 386:s beteendeprov sparade baslinjerapporten när citatet ur `ide/efterfragan` var ordagrant. Ett påhittat citat gav två omförsök och därefter ett teknikärende. Provets modellsvar var fixturer. [386](https://github.com/Carneteg/Project-Zeus/pull/1211) · [388](https://github.com/Carneteg/Project-Zeus/pull/1213)

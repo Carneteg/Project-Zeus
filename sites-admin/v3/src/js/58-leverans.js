@@ -80,7 +80,7 @@ function veckansMandag(nu=new Date()){
 function ritaTidslogg(d){
  let h='<section class="kort" id="hemTid"><h2>Tidslogg</h2>';
  const v=d.vecka.fel?null:d.vecka.data.find(r=>r.vecka===veckansMandag());
- h+='<p class="dampad">'+(d.vecka.fel?'Veckans tid: okänt.':esc((v?v.minuter:0)+' av 300 min denna vecka'))+'</p>';
+ h+='<p class="dampad">'+(d.vecka.fel?'Registrerad tid denna vecka: okänd.':esc('Registrerad tid denna vecka: '+(v?v.minuter:0)+' min'))+'</p>';
  h+=d.tidslogg.fel?'<p class="tom" role="alert">Okänt: '+esc(d.tidslogg.fel)+'.</p>'
   :d.tidslogg.data.length?tabell('Tidslogg',['Datum','Minuter','Vad'],d.tidslogg.data.map(r=>[esc(r.datum),'<span class="num">'+esc(r.minuter)+'</span>',esc(r.vad||'')])):'<p class="dampad">Ingen tid loggad.</p>';
  h+='<details'+(hemTidOsaker?' open':'')+'><summary>Logga tid</summary><form id="hemTidForm" class="formular">'+utvFalt('hemTidMinuter','Minuter','<input type="number" min="1" max="1440" step="1" required>')+utvFalt('hemTidVad','Vad (valfritt)','<input maxlength="500">')

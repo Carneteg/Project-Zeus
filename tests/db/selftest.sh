@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:1 390:3"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:1 389:1 390:3"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -421,6 +421,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 364:s fristående prov kräver 042:s ursprungliga uppdragsvakt. Prova 382 i en transaktion.
   # 384 (styrstopp) kräver 382 som i drift och prövas på en egen driftlik bas (tests/db/styrstopp_384.sh, slutprov 384).
   if [ "$(basename "$f")" = "384_styrstopp_omplanering.sql" ]; then continue; fi
+  # 389 provar före, efter och den exakta återställningen i en transaktion i slutprovet.
+  if [ "$(basename "$f")" = "389_projektstyrning_rapportgrindar.sql" ]; then continue; fi
   # 390 ändrar 377:s måltext. Slutprov 390 installerar den i en egen kopia så att 377:s återställningsprov möter 377.
   if [ "$(basename "$f")" = "390_projektledare_verkstall.sql" ]; then continue; fi
   if [ "$(basename "$f")" = "382_planverifiering.sql" ]; then
@@ -2696,6 +2698,7 @@ if hoppa 384; then :; elif ! sh "$DIR/styrstopp_384.sh" "$DB"; then echo "prov 3
 # beslutskön, bevakningen och ägarens formulär nekas som förut, gröna sviter förblir gröna och återställningen ger
 # före-lägets schema (tests/db/agaruppdrag_385.sh).
 if hoppa 385; then :; elif ! sh "$DIR/agaruppdrag_385.sh" "$DB"; then echo "prov 385 misslyckades" >&2; fail=1; fi
+if hoppa 389; then :; elif ! sh "$DIR/rapportgrindar_389.sh" "$DB"; then echo "prov 389 misslyckades" >&2; fail=1; fi
 # 390: verkställ nästa handling per projekt och följ upp kvitton och hinder i en kastbar kopia.
 if hoppa 390; then :; elif ! sh "$DIR/projektledare_verkstall_390.sh" "$DB"; then echo "prov 390 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.

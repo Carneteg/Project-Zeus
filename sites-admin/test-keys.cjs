@@ -153,6 +153,12 @@ async function main(){
 
  // Overview is driven by current verified rows, not missing-data zeroes.
  a=setup({tableRows:{zeus_plan_grindar:[{fas:0,grind:'<img onerror=bad>',matt:0,krav:14,enhet:'dygn',uppfylld:false}],zeus_drift_dygn:[{dag:'2026-10-12',sjalvtester_ok:false,exekverare_ok:true,vaxel_ok:false,felko_ok:true,stabil:false}]}});await a.run('loadThin()');assert(a.node('overviewBudget').textContent.includes('saknas'));assert(a.node('overviewTime').textContent.includes('Ingen tid loggad'));assert(a.node('overviewGates').innerHTML.includes('Förslag'));assert(a.node('overviewGates').innerHTML.includes('ännu inte anslut'));assert(!a.node('overviewGates').innerHTML.includes('Uppfyllt'));assert(!a.node('overviewGates').innerHTML.includes('<img'));assert(a.node('overviewStability').innerHTML.includes('Budget (saknar värde)'));assert(a.node('overviewStability').innerHTML.includes('Självtester'));
+ const stockholm=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const mandag=new Date(stockholm+'T12:00:00Z');mandag.setUTCDate(mandag.getUTCDate()-((mandag.getUTCDay()+6)%7));
+ a=setup({tableRows:{zeus_agartid_vecka:[{vecka:mandag.toISOString().slice(0,10),minuter:365}]}});
+ await a.run('loadThin()');assert.equal(a.node('overviewTime').textContent,'365 min denna vecka');
+ assert(!html.includes('målet högst fem timmar i veckan'),'tidsloggen beskriver registrerad tid');
+ a.run('delete thinData.zeus_agartid_vecka;renderOverview()');assert.equal(a.node('overviewTime').textContent,'Tidsdata saknas');
  console.log('PASS overview distinguishes missing data, escapes text and explains failed conditions');
  const council={id:kid,arbetsyta:'zeus',fraga:'Granska mitt förslag',skills:['expert-one'],mapp:'docs/test',created_at:'2026-10-12',experter:[],status:'experterna'};
  a=setup({tableRows:{zeus_rad_status:[council,{...council,id:wid,arbetsyta:'other',status:'klar'}]}});await a.run('loadThin()');assert(a.node('overviewGates').innerHTML.includes('1 pågående råd · 0 avslutade'));assert(a.tables.find(t=>t.table==='zeus_rad_status').filters.some(([k,v])=>k==='arbetsyta'&&v==='zeus'));assert(!a.tables.some(t=>t.table==='zeus_plan_grindar'));
