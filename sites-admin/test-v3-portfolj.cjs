@@ -148,13 +148,13 @@ const sektion = (h, id) => { const i = h.indexOf('id="ark-' + id + '"'); assert(
   const klick = (t) => s.lyssnare.click.forEach((f) => f({ target: t }));
   klick({ closest: (q) => q === '[data-pf-filter]' ? { dataset: { pfFilter: 'pausad' } } : null });
   h = s.h();
-  assert(h.includes('Pausad sak') && !h.includes('Alfa bokning</a>') && h.includes('data-halsa="avslagen">Pausad<'), 'filtret byter urval');
+  assert(h.includes('Pausad sak') && !h.includes('data-pf-projekt="' + A + '"') && h.includes('data-halsa="avslagen">Pausad<'), 'filtret byter urval');
   klick({ closest: (q) => q === '[data-pf-filter]' ? { dataset: { pfFilter: 'dödad' } } : null });
   assert(radAv(s.h(), DD).includes('>Avvecklat<'), 'ett avvecklat projekt har hälsan och nästa steg Avvecklat');
   klick({ closest: (q) => q === 'tr[data-pf-projekt]' ? { dataset: { pfProjekt: A } } : null });
   assert.equal(s.ctx.location.hash, '#projektsida/' + A, 'ett klick på raden öppnar projektets cell');
   klick({ closest: (q) => q === 'tr[data-pf-projekt]' ? { dataset: { pfProjekt: 'javascript:x' } } : null });
-  assert.equal(s.ctx.location.hash, '#projekt/' + A, 'en rad utan giltigt id navigerar inte');
+  assert.equal(s.ctx.location.hash, '#projektsida/' + A, 'en rad utan giltigt id navigerar inte');
 
   // Okänt är okänt.
   s = setup(bas(), { felTabell: 'agent_tasks' }); await s.ctx.vyPortfolj(); h = s.h();

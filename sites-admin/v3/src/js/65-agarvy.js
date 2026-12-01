@@ -154,7 +154,7 @@ function agarRollista(roller,pid){
   +(interna.length?'<h4>Övriga interna roller</h4><ul class="agar-lista">'+interna.join('')+'</ul>':'')
   +(roller.fullt?'<p class="dampad">Äldre rollhändelser kan saknas.</p>':'');
 }
-function agarProjektHtml(pid,{extra,lr,hand,verifierat,projektAt}){
+function agarProjektHtml(pid,{extra,lr,hand,verifierat,fas,projektAt}){
  const roller=agarRollstatus(extra,pid),ledare=agarLedarModell(extra.projektledare);
  const klassade=extra.agarbeslut?.data;
  const beslut=klassade?.rader.filter(r=>r.project_id===pid)||[];
@@ -170,7 +170,8 @@ function agarProjektHtml(pid,{extra,lr,hand,verifierat,projektAt}){
   +agarFalt('Nästa förväntade resultat',ledare.forslag?.kontroll==='godkand'?ledare.forslag.mal:null)
   +'</dl><p><a href="'+esc(agarHref(pid,'team','projektledare'))+'">Öppna projektledarens underlag</a></p></section>'
   +'<div class="agar-rutnat"><section class="kort"><h3>Fas och leverans</h3><dl class="agar-uppgifter">'
-  +agarFalt('Fas',lageKant(lr)?lageStationText(lr):null)+agarFalt('Läge',lageKant(lr)?lageLageText(lr):null)
+  +agarFalt('Fas',fas)+agarFalt('Kedjestation',lageKant(lr)?lageStationText(lr):null)
+  +agarFalt('Läge',lageKant(lr)?lageLageText(lr):null)
   +agarFalt('Nästa åtgärd',lageKant(lr)?lr.nasta_steg:null)
   +agarFalt('Verifierat orderkvitto',prVerifieratText(verifierat))+'</dl></section>'
   +'<section class="kort"><h3>Teamen</h3>'+agarRollista(roller,pid)+'</section>'

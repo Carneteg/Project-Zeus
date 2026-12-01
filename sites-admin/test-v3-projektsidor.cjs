@@ -119,7 +119,7 @@ const ctx = {
   document, window: { addEventListener() {}, removeEventListener() {}, scrollY: 0, scrollTo() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) },
   location: { hash: '#cockpit', href: 'https://kb.test/v3/#cockpit' },
   localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-  navigator: {}, setInterval() { return 1; }, setTimeout: (f) => { f(); return 1; }, clearTimeout() {}, clearInterval() {},
+  navigator: {}, setInterval() { return 1; }, setTimeout, clearTimeout, clearInterval() {},
   fetch: async () => ({ ok: false, json: async () => ({}) }),
   crypto: { randomUUID: () => '11111111-2222-4333-8444-555555555555' },
   URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console,
@@ -212,6 +212,12 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   ];
   const tekniskt = U(93), oklassat = U(94);
   const originalKo = D.zeus_beslutsko.slice(), originalBeslut = D.zeus_agarbeslut.slice();
+  const originalProjekt = D.board_projects[0], originalLage = D.lage[0];
+  D.board_projects[0] = {...originalProjekt,phase:'Validering'};
+  D.lage[0] = {...originalLage,antal_vantar:3,vantar_pa_dig:[...originalLage.vantar_pa_dig,
+    {kalla:'agarbeslut',id:tekniskt,rubrik:'Teknikrad i gammal kö',skapad_at:min(1)},
+    {kalla:'agarbeslut',id:oklassat,rubrik:'Oklassad rad i gammal kö',skapad_at:min(1)},
+  ]};
   const baslinje = originalKo.find(r => r.id === ZB);
   D.zeus_beslutsko.push({...baslinje,id:tekniskt,rubrik:'Teknikrad i gammal kö'}, {...baslinje,id:oklassat,rubrik:'Oklassad rad i gammal kö'});
   D.zeus_agarbeslut = [
@@ -225,6 +231,8 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(sida.includes('Levererad PR #7') && !sida.includes('PR #8'), 'projektsidan visar klart kvitto, inte ofullständigt');
   assert(sida.includes('pr-sida') && sida.includes('pr-kedja'), 'projektsida med kedja');
   assert(sida.includes('pr-lage') && sida.includes('Svara Proceed eller Adjust'), 'projektläge med nästa åtgärd');
+  assert(sida.includes('<dt>Fas</dt><dd>Validering</dd>') &&
+    sida.includes('<dt>Kedjestation</dt><dd>Station 2 av 5 · Baslinje</dd>'), 'särskiljer registrerad fas och aktuell kedjestation');
   assert(sida.includes('preliminär') || sida.includes('Preliminär'), 'preliminär plan på projektsida');
   assert(sida.includes('Projektledarens sparade förslag'), 'projektledar-rad på sida');
   assert(sida.includes('Idé') && sida.includes('Baslinje') && sida.includes('Besök'), 'sex kedjesteg');
@@ -253,6 +261,8 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   delete fel.zeus_agarbeslut;
   D.zeus_beslutsko = originalKo;
   D.zeus_agarbeslut = originalBeslut;
+  D.board_projects[0] = originalProjekt;
+  D.lage[0] = originalLage;
 
   // ---- esc runt projektnamn (M3) ----
   const xss = ctx.prHuvudHtml({ name: 'A <b>X</b>' }, '#f00', null, null, null, 0);

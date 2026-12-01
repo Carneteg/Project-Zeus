@@ -182,11 +182,10 @@ function prKedjaHtml(lr,beslutPerSteg,publicerad,besok){
  }
  return h;
 }
-function prPanelHtml(lr,nuText,senast){
- const behov=lageDig(lr)||[];
- const behovHtml=behov.length
-  ?'<ul>'+behov.map(v=>'<li><a href="'+esc(lageVantarHref(v,lr?.project_id))+'">'+esc(lageVantarText(v))+'</a></li>').join('')+'</ul>'
-  :'<p class="dampad">'+(lageKant(lr)?'Inget väntar på dig just nu.':'Läget kunde inte läsas.')+'</p>';
+function prPanelHtml(pid,beslut,antal,nuText,senast){
+ const behovHtml=(beslut.length?agarBeslutslista(beslut,pid):'')
+  +(antal===null?'<p class="dampad">Ägarbeslutets klassning är ofullständig. <a href="#beslut">Öppna beslutskön</a></p>':
+   beslut.length?'':'<p class="dampad">Inga klassade öppna ägarbeslut för projektet.</p>');
  const nuHtml=nuText?'<p>'+esc(nuText)+'</p>':'<p class="dampad">Inget pågående i det lästa underlaget.</p>';
  const senHtml=senast&&senast.length
   ?'<ul>'+senast.map(x=>'<li><time>'+esc(x.tid||'')+'</time> '+esc(x.text||'')+'</li>').join('')+'</ul>'
@@ -448,12 +447,12 @@ async function vyProjektsida(pid,detalj=null){
   $('vyRubrik').textContent=p.name;
   $('vyBeskrivning').textContent='Projektets läge, kedja och de beslut som väntar på dig.';
   $('vy').innerHTML='<div class="pr-sida">'+prHuvudHtml(p,farg,lr,budgetText,mandatText,antal)
-   +agarProjektHtml(id,{extra,lr,hand:handRader,verifierat:d.verifierat,projektAt:p.updated_at})
+   +agarProjektHtml(id,{extra,lr,hand:handRader,verifierat:d.verifierat,fas:p.phase,projektAt:p.updated_at})
    +prLageKort(lr,puls,plan,forl,handRader,agarLedarModell(extra.projektledare).slutsats,d.verifierat)
    +'<div class="pr-layout"><div>'+prKedjaHtml(lr,per,publicerad,besok)
    +(antal===null?'<p class="dampad">Ägarbesluten kunde inte klassas fullständigt. <a href="#beslut">Öppna beslutskön</a></p>':
     mina.length?'':'<p class="dampad">Inga klassade öppna ägarbeslut för projektet.</p>')+'</div>'
-   +prPanelHtml(lr,nuText,senast)+'</div></div>';
+   +prPanelHtml(id,mina,antal,nuText,senast)+'</div></div>';
   // Uppdatera rälens badge för just detta projekt utan ny läsning.
   if(prRailModell){
    const rad=prRailModell.projekt.find(x=>x.id===id);
