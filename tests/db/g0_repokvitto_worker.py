@@ -448,7 +448,9 @@ where id=:'task'::uuid and status='completed';""", task=old_task)
     if not early:
         return db.json("""
 select jsonb_build_object('task', e.task_id, 'data', e.data, 'model', jsonb_build_array(l.provider,l.model))
-from agent_events e join zeus_vaxel_log l on l.task_id=e.task_id and l.status='klar'
+from agent_events e
+join zeus_byggplaner p on p.id::text=e.data->>'plan_id' and p.foreslagen_av_task=e.task_id and p.status='forslag'
+join zeus_vaxel_log l on l.task_id=e.task_id and l.status='klar' and l.klass='skriva'
 where e.task_id=:'task'::uuid and e.event_type='byggplan_foreslagen';
 """, task=task)
 
@@ -458,8 +460,10 @@ def record_model(db, task, model):
     # Ingen leverantör anropas. Belopp och tokens kommer från provfixturen.
     db.execute("""
 begin;
-insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, exekverare)
-select t.workspace_id,t.id,'skriva',:'provider',:'model','reserverad',0.01,'g0-lokal-fixtur'
+insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, exekverare,
+                            styrkontrakt_version, styrkontrakt_sha256)
+select t.workspace_id,t.id,'skriva',:'provider',:'model','reserverad',0.01,'g0-lokal-fixtur',
+       t.styrkontrakt_version,t.styrkontrakt_sha256
 from agent_tasks t where t.id=:'task'::uuid;
 update zeus_vaxel_log set status='klar', kostnad_sek=0.01, tokens_in=10,tokens_out=10
 where task_id=:'task'::uuid and status='reserverad' and exekverare='g0-lokal-fixtur';
@@ -522,7 +526,9 @@ select jsonb_build_object('status',t.status, 'reason',e.data->>'orsak',
      where l.task_id=t.id and l.status='klar'),
   'oppna', (select count(*) from zeus_arende a where a.project_id=:'p'::uuid and a.task_id=t.id
      and a.kalla='byggplan_omforsok' and a.migration='356' and a.status='oppen'
-     and a.beskrivning like '%' || (e.data->>'orsak') || '%'),
+     and a.ansvarig='claude' and a.klass='arbete' and a.beskrivning like '%' || (e.data->>'orsak') || '%'),
+  'oppna_totalt', (select count(*) from zeus_arende a where a.project_id=:'p'::uuid
+     and a.kalla='byggplan_omforsok' and a.migration='356' and a.status in ('oppen','pagar')),
   'resultat356', (select count(*) from agent_events x where x.task_id=t.id
      and x.event_type='byggplan_planering_misslyckad' and x.data->>'orsak'=e.data->>'orsak'
      and (x.data#>>'{lage,tillats}')::boolean=:'retry'::boolean),
@@ -533,8 +539,9 @@ select jsonb_build_object('status',t.status, 'reason',e.data->>'orsak',
 from agent_tasks t left join agent_events e on e.task_id=t.id and e.event_type='byggplan_forslag_nekat'
 where t.id=:'task'::uuid;
 """, task=task, p=fixture["project"], retry=bool(history))
-    assert result == {"status": "failed", "reason": reason, "budgetrad": True, "oppna": 0 if history else 1,
-                      "resultat356": 1, "plans": 0, "uppdrag": 1, "owner": owners}, result
+    open_count = 0 if history else 1
+    assert result == {"status": "failed", "reason": reason, "budgetrad": True, "oppna": open_count,
+                      "oppna_totalt": open_count, "resultat356": 1, "plans": 0, "uppdrag": 1, "owner": owners}, result
     if not history:
         print(f"G0/356 beständigt felutfall: {reason}. En kostnadsbokföring, ett tekniskt ärende, ingen ny ägarfråga.", flush=True)
         check_rollbacks(db, before, fixture, 0)
@@ -543,12 +550,12 @@ where t.id=:'task'::uuid;
     assert retry and retry != task
     retry_evidence = db.json("""
 select jsonb_build_object('via', e.data->>'via', 'orsak', t.goal,
-  'belagt', e.data#>'{omforsok_356,val_belagt}')
+  'belagt', e.data#>'{omforsok_356,val_belagt}', 'val', e.data#>>'{omforsok_356,vaxelns_val}')
 from agent_events e join agent_tasks t on t.id=e.task_id
 where e.task_id=:'retry'::uuid and e.event_type='byggplan_planering';
 """, retry=retry)
     assert retry_evidence["via"] == "omforsok_356" and retry_evidence["belagt"] is True, retry_evidence
-    assert reason in retry_evidence["orsak"]
+    assert reason in retry_evidence["orsak"] and retry_evidence["val"] == "/".join(history["model"]), retry_evidence
     assert db.json("select to_jsonb(zeus_byggplan_planera());") is None
     claim(db, fixture, retry)
     proof = read_repo(db, fixture, retry, github)
@@ -557,6 +564,13 @@ where e.task_id=:'retry'::uuid and e.event_type='byggplan_planering';
     assert fixed["repo_last_sha"] == proof["sha"] and fixed["repo_lasning_id"] == proof["id"]
     assert fixed["del"]["sokvagar"] == [LEVERABEL] and fixed["del"]["gap_steg"] == fixture["gap_step"]["nr"]
     assert fixed["fragestatus"] == "vantar"
+    saved_model = db.json("""
+select jsonb_agg(jsonb_build_object('model',l.provider||'/'||l.model,'cost',l.kostnad_sek))
+from agent_tasks t join agent_events e on e.task_id=t.id and e.event_type='byggplan_foreslagen'
+join zeus_vaxel_log l on l.task_id=t.id and l.klass='skriva' and l.status='klar'
+where t.id=:'task'::uuid and t.status='completed' and e.data->>'plan_id'=:'plan';
+""", task=retry, plan=fixed["plan"])
+    assert saved_model == [{"model": retry_evidence["val"], "cost": 0.01}], saved_model
     assert db.json("select to_jsonb(zeus_byggplan_planera());") is None
     counters = count_and_mandate(db, fixture)
     assert counters == {"mandat": fixture["board_sha"], "uppdrag": 2, "planer": 1, "bundna_planer": 1,
