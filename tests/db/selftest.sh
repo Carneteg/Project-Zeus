@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 386:1"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:1 386:1"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -2691,6 +2691,12 @@ if hoppa 907; then :; elif ! sh "$DIR/incidentprov_907.sh" "$DB"; then echo "pro
 # som förblir orört, Elpriskollens stopp som får ett nytt bygge utan ägarfråga, ett andra stopp som blir ett ärende, en
 # flagga om koden som inte rör ordern, svepet, 382/367/370 gröna efter 384 och återställningen (tests/db/styrstopp_384.sh).
 if hoppa 384; then :; elif ! sh "$DIR/styrstopp_384.sh" "$DB"; then echo "prov 384 misslyckades" >&2; fail=1; fi
+# 385: ett ägaruppdrag på en mening blir ett idékort utan kundbevis (G0, Tobias 2026-12-01). 385 körs i nummerloopen som
+# andra migrationer; slutprovet bygger en egen driftlik bas (382 och 384 sist): stopp vid okänd källa, installation och
+# en andra installation, ägarens underlag med tom efterfrågan blir ett idékort med Zeus antagande och hamnar i
+# beslutskön, bevakningen och ägarens formulär nekas som förut, gröna sviter förblir gröna och återställningen ger
+# före-lägets schema (tests/db/agaruppdrag_385.sh).
+if hoppa 385; then :; elif ! sh "$DIR/agaruppdrag_385.sh" "$DB"; then echo "prov 385 misslyckades" >&2; fail=1; fi
 # 386: en nekad baslinjeanalys görs om med nejets skäl som underlag, högst två gånger, och blir sedan ett ärende hos claude
 # (Tobias 2026-12-01). På en egen driftlik bas i driftens ordning (382 och 384 sist): stopp vid okänd källa, 386 och en
 # andra installation, pantinsamlingens svar nekat före och sparat efter, omförsöken, ärendet utan ägarfråga, svepet,

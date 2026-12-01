@@ -735,6 +735,10 @@ def idea_verification_evidence(client, task_id):
 def make_idea_ops(client, task_id):
     """{"idea_submit": fn} for a scouting task. The card is checked again by
     zeus_ide_skapa; a refusal is an answer for the agent, not a crash."""
+    return {"idea_submit": idempotent(client, task_id, "idea_submit", _idea_submit_fn(client, task_id))}
+
+
+def _idea_submit_fn(client, task_id):
     def idea_submit(args):
         titel = (args.get("titel") or "").strip()
         kort = {k: args.get(k) for k in IDEA_CARD_FIELDS}
@@ -750,7 +754,7 @@ def make_idea_ops(client, task_id):
         return {"success": True,
                 "message": ("Idén är lagd och analyseras nu av rådets skills, Domaren "
                             f"och The board ({(res or {}).get('ide_id')}). Tobias beslutar.")}
-    return {"idea_submit": idempotent(client, task_id, "idea_submit", idea_submit)}
+    return idea_submit
 
 
 # Migration 110: an owner's upload. The task is tagged [IDÉUNDERLAG] with the
@@ -945,11 +949,29 @@ def _underlag_stycke(rubrik, u):
             + "\n<<<UNDERLAG\n" + text + "\nUNDERLAG>>>")
 
 
+# Tobias 2026-12-01 ("Rätta Zeus, kör om G0 (Recommended)", AGARBESLUT): ett underlag från ägaren är hans uppdrag.
+# Det stannar inte som ofullständigt för att affärsfälten saknas; Zeus fyller dem med egna utkast märkta som antaganden
+# och idékortet går till rådet, Domaren, The board och beslutskön som vanligt. Kundbevis krävs inte före bygget
+# (ägarbesluten 2026-11-24 och 2026-11-28). Ofullständigt blir ett underlag bara när titel eller problem inte går att
+# utläsa; det är samma beteende som [KOR_ANDA] (2026-10-31), redan vid första körningen.
+AGARUPPDRAG_GRUNDFALT = ("titel", "problem")
+EFTERFRAGAN_ANTAGANDE = ("Inte belagd; ägarens uppdrag, bevis krävs inte före bygget (ägarbeslut 2026-11-28)")
+
 UTKAST_INSTRUKTION = (
-    "\n\nOM NÅGOT SAKNAS: anropa idea_incomplete med fälten som saknas och ett utkast per fält i utkast "
-    "({fält: text}). Utkastet är ditt bästa förslag som Tobias rättar innan han skickar det: skriv vad du fann "
-    "i underlaget eller i din sökning med källa (url), märk gissningar som ANTAGANDE och skriv aldrig en siffra "
-    "eller ett kundbelägg som fakta utan källa. Högst 2 000 tecken per fält.")
+    "\n\nTOBIAS UPPDRAG (ägarbeslut 2026-11-28 och 2026-12-01): ett underlag från Tobias stannar inte för att "
+    "affärsfält saknas, och bevis för att det finns kunder krävs inte före bygget. Lämna idékortet med idea_submit. "
+    "Fält som underlaget inte ger (malgrupp, konkurrenter, intaktsmodell, kostnad, risker, stoppvillkor) fyller du med ditt "
+    "bästa utkast, som börjar med 'ANTAGANDE (Zeus): ': vad du fann i din sökning med källa (url), annars din "
+    "bedömning. Skriv aldrig en siffra eller ett kundbelägg som fakta utan källa. efterfragan innehåller bara belägg "
+    "du faktiskt har sett, med url; finns inga lämnar du en tom lista, och Zeus märker efterfrågan som inte belagd. "
+    "Detta går före målets regel om idea_incomplete. Anropa idea_incomplete bara om titel eller problem "
+    "inte går att utläsa, med de fälten och ett utkast per fält i utkast ({fält: text}) som Tobias rättar; märk "
+    "gissningar som ANTAGANDE. Högst 2 000 tecken per fält.")
+
+AGARUPPDRAG_NEKAD = (
+    "Tobias uppdrag stannar inte för affärsfält (ägarbeslut 2026-11-28 och 2026-12-01). Lämna idékortet med "
+    "idea_submit: fyll de saknade fälten med dina utkast som börjar med 'ANTAGANDE (Zeus): ', och lämna efterfragan "
+    "som en tom lista om du inte har belägg med url. idea_incomplete gäller bara titel och problem.")
 
 
 KOR_ANDA_INSTRUKTION = (
@@ -1008,7 +1030,30 @@ def make_underlag_ops(client, task_id, kor_anda=False):
     """idea_submit (the database makes it kalla tobias) and idea_incomplete,
     which reports the missing field names and, since 182, a draft answer per
     missing field that Tobias corrects in Kommandobryggan before he sends it.
-    When Tobias has chosen to go ahead anyway, idea_incomplete is refused."""
+    When Tobias has chosen to go ahead anyway, idea_incomplete is refused.
+    Since 2026-12-01 (migration 385) idea_incomplete is also refused when only
+    business fields are missing: the card is filed with Zeus' drafts marked as
+    assumptions and an empty efterfragan, which 385 marks as not evidenced."""
+    bas_submit = _idea_submit_fn(client, task_id)
+
+    def idea_submit(args):
+        eft = args.get("efterfragan")
+        if eft is None or eft == []:
+            args = {**args, "efterfragan": []}
+        out = bas_submit(args)
+        if out.get("success") or args.get("efterfragan") != [] or "saknar belagd efterfrågan" not in out.get("message", ""):
+            return out
+        # Före 385 nekar databasen en tom efterfrågan också i ägarens uppdrag. Då markeras underlaget ofullständigt
+        # som förut, med Zeus antagande som utkast, så att uppdraget inte slutar utan utfall.
+        try:
+            client.rpc("zeus_ide_underlag_ofullstandigt", {"p_task": task_id, "p_saknas": ["efterfragan"],
+                                                           "p_utkast": {"efterfragan": EFTERFRAGAN_ANTAGANDE}}).execute()
+        except Exception as e:
+            return {"success": False, "message": f"Idén nekades och underlaget kunde inte markeras: {e}"}
+        return {"success": True, "message": "Databasen godtar ännu inte en idé utan belagd efterfrågan (migration 385 "
+                                            "är inte i drift). Underlaget är markerat ofullständigt med Zeus antagande "
+                                            "för efterfrågan som utkast."}
+
     def idea_incomplete(args):
         if kor_anda:
             return {"success": False, "message": "Tobias har valt att gå vidare trots luckorna. Skapa idékortet "
@@ -1016,6 +1061,8 @@ def make_underlag_ops(client, task_id, kor_anda=False):
         saknas = [f for f in (args.get("saknas") or []) if f in UNDERLAG_FALT]
         if not saknas:
             return {"success": False, "message": "Ange de fält som saknas: " + ", ".join(UNDERLAG_FALT) + "."}
+        if not set(saknas) & set(AGARUPPDRAG_GRUNDFALT):
+            return {"success": False, "message": AGARUPPDRAG_NEKAD}
         utkast = {}
         if isinstance(args.get("utkast"), dict):
             for falt, text in args["utkast"].items():
@@ -1039,7 +1086,7 @@ def make_underlag_ops(client, task_id, kor_anda=False):
         return {"success": True,
                 "message": "Underlaget är markerat ofullständigt. Tobias ser vilka fält som saknas"
                            + (" och dina utkast för " + ", ".join(sorted(utkast)) if utkast else "") + "."}
-    return {**make_idea_ops(client, task_id),
+    return {"idea_submit": idempotent(client, task_id, "idea_submit", idea_submit),
             "idea_incomplete": idempotent(client, task_id, "idea_incomplete", idea_incomplete, per_uppdrag=True)}
 
 
