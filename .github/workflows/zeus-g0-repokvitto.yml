@@ -7,6 +7,7 @@ on:
       - '.github/workflows/zeus-g0-repokvitto.yml'
       - 'scripts/g0_*'
       - 'tests/db/g0_*'
+      - 'tests/db/g0_orderkvitto_vatten/**'
       - 'worker_v1_2.py'
       - 'cloud/provision.py'
       - 'cloud/repo_las.py'
@@ -52,6 +53,10 @@ jobs:
           persist-credentials: false
       - name: Förbered produktmallens pinnade CI-avbildning
         run: docker pull node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da
+      - name: Förbered webbläsarklienten före nätisolering
+        run: |
+          python3 -m venv "$RUNNER_TEMP/g0-vatten"
+          "$RUNNER_TEMP/g0-vatten/bin/pip" install 'playwright==1.55.0'
       - name: Markera saknat X6-beroende
         if: (github.head_ref != 'codex/g0-projektets-repokvitto' && (github.head_ref != 'codex/g0-forsta-byggorder' && github.head_ref != 'codex/g0-orderkvitto-376')) && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
         run: |
@@ -59,7 +64,7 @@ jobs:
           exit 1
       - name: Prova kandidatens privata repokö och lokal Git
         if: hashFiles('supabase/migrations/383_planens_repokvitto.sql') != ''
-        run: sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups -- bash scripts/g0_repokvitto.sh
+        run: sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups -- env PATH="$RUNNER_TEMP/g0-vatten/bin:$PATH" bash scripts/g0_repokvitto.sh
       - name: Prova den staplade branchens exakt pinnade X6
         if: (github.head_ref == 'codex/g0-projektets-repokvitto' || (github.head_ref == 'codex/g0-forsta-byggorder' || github.head_ref == 'codex/g0-orderkvitto-376')) && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
-        run: sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups -- bash scripts/g0_repokvitto.sh .zeus-ci/x6-383
+        run: sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups -- env PATH="$RUNNER_TEMP/g0-vatten/bin:$PATH" bash scripts/g0_repokvitto.sh .zeus-ci/x6-383

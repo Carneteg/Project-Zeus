@@ -7,7 +7,7 @@ import subprocess
 import tarfile
 import tempfile
 
-from tests.db.g0_forsta_byggorder_git import _LocalSubmission, DELIVERABLE
+from tests.db.g0_forsta_byggorder_git import _LocalSubmission, DELIVERABLE, PR_NUMBER
 
 
 NODE_IMAGE = "node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da"
@@ -55,8 +55,9 @@ def project_ci(github, head):
 
 
 class LocalChecks(_LocalSubmission):
-    def __init__(self, github, slug, run_id, *, on_submitted):
-        super().__init__(github, slug, run_id)
+    def __init__(self, github, slug, run_id, *, on_submitted, facts=document_facts, number=PR_NUMBER):
+        super().__init__(github, slug, run_id, number=number)
+        self.check_facts = facts
         self.on_submitted = on_submitted
         self.slug = slug
         self.base = github.head()
@@ -73,7 +74,7 @@ class LocalChecks(_LocalSubmission):
             self.on_submitted(head)
             if self.ci_ok is None:
                 self.ci_ok = project_ci(self.github, head)
-                self.facts = document_facts(self.github, head)
+                self.facts = self.check_facts(self.github, head)
             return 200, json.dumps({"check_runs":[{"name":"test","app":{"slug":"github-actions"},
                        "status":"completed","conclusion":"success" if self.ci_ok else "failure"}]}).encode()
         if method == "GET" and path == self.prefix + f"/commits/{head}/status":

@@ -308,7 +308,7 @@ where p.foreslagen_av_task=:'task'::uuid;
 """, task=task)
 
 
-def read_repo(db, fixture, task, github):
+def read_repo(db, fixture, task, github, *, path=TEMPLATE_FILE):
     client = SimpleNamespace(rpc=lambda name, args: SimpleNamespace(
         execute=lambda: SimpleNamespace(data=db.rpc(name, args))))
     def open_local(org, slug, *_):
@@ -319,20 +319,21 @@ def read_repo(db, fixture, task, github):
     assert read is not None and run_model and github.repo in block
     tools = repo_las.repo_ops(read)
     listing = tools["repo_lista"]({})
-    source = tools["repo_las"]({"sokvag": TEMPLATE_FILE})
-    seed_content = dict(provision.template_files(github.repo.split("/")[1]))[TEMPLATE_FILE]
+    source = tools["repo_las"]({"sokvag": path})
     git_content = run(["git", "-C", str(github.directory), "show",
-                       f"{github.head()}:{TEMPLATE_FILE}"]).stdout.decode()
-    assert listing["sha"] == github.head() and TEMPLATE_FILE in listing["sokvagar"]
-    assert source["success"] and source["sha"] == github.head() and source["sokvag"] == TEMPLATE_FILE
-    assert not source["avkortad"] and source["innehall"] == git_content == seed_content
+                       f"{github.head()}:{path}"]).stdout.decode()
+    assert listing["sha"] == github.head() and path in listing["sokvagar"]
+    assert source["success"] and source["sha"] == github.head() and source["sokvag"] == path
+    assert not source["avkortad"] and source["innehall"] == git_content
+    if path == TEMPLATE_FILE:
+        assert git_content == dict(provision.template_files(github.repo.split("/")[1]))[TEMPLATE_FILE]
     worker.spara_repo_lasta(client, task, fixture["worker"], read)
     proof = db.json("""
 select jsonb_build_object('id', id, 'repo', repo, 'sha', sha, 'status', status, 'lasta', lasta)
 from zeus_repo_lasningar where project_id=:'p'::uuid and task_id=:'task'::uuid;
 """, p=fixture["project"], task=task)
     assert proof["repo"] == github.repo and proof["sha"] == github.head()
-    assert proof["status"] == "ok" and proof["lasta"] == [TEMPLATE_FILE], proof
+    assert proof["status"] == "ok" and proof["lasta"] == [path], proof
     return proof
 
 

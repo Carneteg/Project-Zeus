@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 from cloud import projektbygge, projektpr
 from cloud.test_projektbygge import FakeVaxel, tool
-from tests.db.g0_forsta_byggorder_git import DELIVERABLE, ORDER_SNAPSHOT, _forbid_shell, _submit_replay
-from tests.db.g0_orderkvitto_git import LocalChecks, specification_text
+from tests.db.g0_forsta_byggorder_git import DELIVERABLE, PR_NUMBER, ORDER_SNAPSHOT, _forbid_shell, _submit_replay
+from tests.db.g0_orderkvitto_git import LocalChecks, document_facts, specification_text
 from tests.db.g0_orderkvitto_runner import LocalClient
 from tests.db.g0_orderkvitto_376 import publication_for
 
@@ -17,11 +17,11 @@ def model_name(model):
     return f"{model['leverantor']}/{model['modell']}"
 
 
-def assessment():
+def assessment(product):
     # Klassificeringen går genom riktiga 203:s underlag, tolkning, sparande och modellval.
-    answer = {"typ": "text", "svarighet": "lag", "min_niva": 1, "tokens_in": 500, "tokens_out": 100,
+    answer = {"typ": "kod" if product else "text", "svarighet": "lag", "min_niva": 1, "tokens_in": 500, "tokens_out": 100,
               "minuter": 1, "risk_tid": "lag", "dela": False,
-              "motivering": "Första plandelen omfattar ett avgränsat tekniskt dokument."}
+              "motivering": "Avgränsad lokal vattensida." if product else "Första plandelen omfattar ett avgränsat tekniskt dokument."}
     return FakeVaxel([[{"type": "text", "text": json.dumps(answer, ensure_ascii=False)}]], kostnad=0)
 
 
@@ -38,21 +38,25 @@ class ReviewModel:
         state = self.state
         head = state["head"]
         git = state["repo"].git
-        assert git("show", f"{head}:{DELIVERABLE}") != git("show", f"{state['base']}:{DELIVERABLE}", allowed_failure=True)
-        assert git("show", f"{head}:index.html") == git("show", f"{state['base']}:index.html")
-        assert "Projektet byggs av Zeus." in git("show", f"{head}:index.html").decode()
-        assert "## Diff" in request["messages"][0]["content"] and DELIVERABLE in request["messages"][0]["content"]
+        path = state["path"]
+        assert git("show", f"{head}:{path}") != git("show", f"{state['base']}:{path}", allowed_failure=True)
+        other = DELIVERABLE if state["product"] else "index.html"
+        assert git("show", f"{head}:{other}") == git("show", f"{state['base']}:{other}")
+        assert "## Diff" in request["messages"][0]["content"] and path in request["messages"][0]["content"]
         for item in self.criteria:
             assert f"{item['nr']}. {item['text']}" in request["messages"][0]["content"]
         state["review"] = next(iter(self.modeller))
         findings = state["adapter"].facts
         assert findings is not None
-        reason = ("Specifikationens sex sakprov är uppfyllda." if all(findings.values())
-                  else "Specifikationens sakprov faller: " + ", ".join(k for k, ok in findings.items() if not ok) + ".")
-        reason += " Startsidan är fortfarande projektmallen och styrker inget av de tre produktkraven."
+        if state["product"]:
+            reason = "Den lokala sidan har prövats i Chromium med syntetiska mätvärden och feldata."
+        else:
+            reason = ("Specifikationens sex sakprov är uppfyllda." if all(findings.values())
+                      else "Specifikationens sakprov faller: " + ", ".join(k for k, ok in findings.items() if not ok) + ".")
+            reason += " Startsidan är fortfarande projektmallen och styrker inget av de tre produktkraven."
         changed = set(git("diff","--name-only",state["base"],head).decode().splitlines())
         journal = projektbygge.journal_path(state["payload"])
-        paths = {DELIVERABLE, journal, projektbygge.order_path(state["payload"])}
+        paths = {path, journal, projektbygge.order_path(state["payload"])}
         verified = {
             "Ordern är uppfylld: målet och varje klart-när är gjorda och syns i diffen.": all(findings.values()),
             "Det finns prov (tester eller en körd kontroll) som visar att ändringen fungerar.": all(findings.values()),
@@ -68,11 +72,13 @@ class ReviewModel:
         return {"content": [tool("utlatande", 1, godkand=state["review_ok"], motivering=reason, kriterier=verdict)]}
 
 
-def full_run(database, fixture, repo, plan, order, job, red):
+def full_run(database, fixture, repo, plan, order, job, red, *, product=False):
     client = LocalClient(database)
     base = repo.head()
     state = {"calls": [], "base": base, "head": None, "repo": repo, "review": None, "publication": None}
-    run_id = 123501
+    path = "index.html" if product else DELIVERABLE
+    state.update(product=product, path=path)
+    run_id = 123702 if product else 123501
 
     def on_submitted(head):
         if state["head"] is not None:
@@ -88,10 +94,16 @@ def full_run(database, fixture, repo, plan, order, job, red):
 
     def configure(payload, live_db, env):
         assert (payload["order_id"], payload["project_id"], payload["repo"]) == (order["id"], fixture["project"], repo.repo)
-        assert payload["sokvagar"] == plan["del"]["sokvagar"] == [DELIVERABLE]
+        assert payload["sokvagar"] == plan["del"]["sokvagar"] == [path]
         assert payload["klart_nar"] == plan["del"]["klart_nar"] and payload["forsok"] == 0
         settings = projektpr._projekt_forbered(payload, live_db, env)
-        adapter = LocalChecks(repo, payload["slug"], run_id, on_submitted=on_submitted)
+        facts = document_facts
+        if product:
+            from tests.db.g0_orderkvitto_vattenprov import water_facts
+            def facts(source_repo, head):
+                return water_facts(source_repo.directory, head, payload["slug"])
+        adapter = LocalChecks(repo, payload["slug"], run_id, on_submitted=on_submitted,
+                              number=PR_NUMBER + int(product), facts=facts)
         state.update(payload=payload, adapter=adapter)
         publish = publication_for(database, repo, state)
 
@@ -109,18 +121,25 @@ def full_run(database, fixture, repo, plan, order, job, red):
         state["calls"].append(prompt_version)
         if prompt_version == "zeus_forbedomning_v1":
             assert klass == "klassa"
-            return assessment()
+            return assessment(product)
         if prompt_version == "zeus_projektbygge_v1":
             assert klass == payload["klass"]
-            text = specification_text(payload)
-            if red:
-                # Ordlistan, rubrikerna och den citerade beställningen finns kvar. Saktexten är borttagen.
-                text = f"# {payload['titel']}\n\n## Klart när\n" + "\n".join(payload["klart_nar"]) + "\n"
+            journal_path = projektbygge.journal_path(payload)
+            previous_journal = (repo.git("show", f"{base}:{journal_path}", allowed_failure=True) or b"").decode()
+            if product:
+                source = Path(__file__).with_name("g0_orderkvitto_vatten") / "index.html"
+                text = source.read_text().replace("{{slug}}", payload["slug"])
+                note = "Skrev och provade vattensidan med syntetiska mätvärden. Nästa del behöver verifiera riktiga mätdata och publicering."
+            else:
+                text = specification_text(payload)
+                note = "Skrev specifikationen. Nästa del måste bygga den publika användarsidan."
+                if red:
+                    text = f"# {payload['titel']}\n\n## Klart när\n" + "\n".join(payload["klart_nar"]) + "\n"
+            journal = (previous_journal or "# Byggjournal") + f"\n\n## Del {payload['del_nr']}: {payload['titel']}\n{note}\n"
             builder = FakeVaxel([
-                [tool("write_file", 1, sokvag=DELIVERABLE, innehall=text)],
-                [tool("write_file", 2, sokvag=projektbygge.journal_path(payload),
-                      innehall=f"# Byggjournal\n\n## Del 1: {payload['titel']}\nSkrev {DELIVERABLE}. Nästa del måste bygga den publika användarsidan.\n"),
-                 tool("klar", 3, sammanfattning="Specifikationsdokumentet är inlämnat för prov.")],
+                [tool("write_file", 1, sokvag=path, innehall=text)],
+                [tool("write_file", 2, sokvag=journal_path, innehall=journal),
+                 tool("klar", 3, sammanfattning=f"{path} är inlämnad för lokalt prov.")],
             ], kostnad=0)
             builder.modeller = {model_name(payload["bygg"])}
             state["builder"] = next(iter(builder.modeller))
@@ -171,13 +190,13 @@ where k.id=:'id'::uuid group by k.status,t.status;
     assert repo.head() != base and repo.git("rev-parse", repo.head()+"^").decode() == base
     assert repo.git("rev-parse", repo.head()+"^{tree}") == repo.git("rev-parse",state["head"]+"^{tree}")
     adapter = state["adapter"]
-    assert adapter.ci_ok and all(value == (not red) for value in adapter.facts.values())
+    assert adapter.ci_ok and all(bool(value) == (not red) for value in adapter.facts.values())
     assert state["review"] and state["review_ok"] == (not red)
     assert bool(adapter.comments) == red
     if red:
         assert "stoppar inte" in adapter.comments[0]
     assert state["publication"]["utfall"] == "ofullstandig" and submitted["kvitton"] == 1
-    print("G0 orderprov " + json.dumps({"dokument":adapter.facts,"mall_ci":adapter.ci_ok,"projekt":fixture["project"],
+    print("G0 orderprov " + json.dumps({"sokvag":path,"sakprov":adapter.facts,"mall_ci":adapter.ci_ok,"projekt":fixture["project"],
           "plan":plan["plan"],"order":order["id"],"head":state["head"],"main":repo.head(),
           "granskarfamilj":state["review"],"rad":"underkand" if red else "godkand","forsok":counts,
           "saknas":state["publication"]["kvitto"]["saknas"],"produkt_verifierad":False}, ensure_ascii=False),flush=True)
@@ -201,5 +220,18 @@ def prove_cases(db, fixture, github, plan, order, job, directory):
             if variant == "gron":
                 from tests.db.g0_orderkvitto_aterhamtning import prove_recovery
                 prove_recovery(case, fixture, plan, order, state["publication"])
+                from tests.db.g0_orderkvitto_ny_baslinje import next_product_order
+                from tests.db.g0_orderkvitto_vattenprov import water_facts
+                site_plan, site_order = next_product_order(case, fixture, repo, plan, fixture["owner"])
+                assert site_order["id"] != order["id"] and site_plan["repo_last_sha"] == repo.head()
+                assert case.json("select to_jsonb(zeus_moln_nasta_bygge());") == site_order["id"]
+                site_job = case.json("select to_jsonb(zeus_moln_begar_bygge_intern());")
+                assert site_job and site_job != job
+                site = full_run(case, fixture, repo, site_plan, site_order, site_job, False, product=True)
+                observed = water_facts(repo.directory, repo.head(), site["payload"]["slug"])
+                assert observed == site["adapter"].facts
+                print("G0 SYNTHETISKT lokalt produktprov på den andra orderns squashade Git-revision: "
+                      + json.dumps({"head":site["head"],"squash":repo.head(),"observationer":observed,
+                                    "publicering":site["publication"]["utfall"]}, ensure_ascii=False), flush=True)
         finally:
             admin.execute(f"drop database {name};")

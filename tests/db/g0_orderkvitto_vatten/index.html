@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vattenstånd och badtemperatur</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #173d45; background: #edf4f3; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(100% - 2rem, 42rem); margin: clamp(2rem, 8vw, 5rem) auto; }
+    h1 { margin: 0 0 .7rem; font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.08; letter-spacing: -.035em; }
+    h2 { margin: 0; font-size: 1.25rem; }
+    p { line-height: 1.55; }
+    .source { color: #3a555b; margin: 0 0 1.6rem; }
+    label { display: block; font-weight: 650; margin-bottom: .35rem; }
+    select { max-width: 100%; padding: .55rem .7rem; font: inherit; color: inherit; background: white; border: 1px solid #728c90; border-radius: .45rem; }
+    select:focus-visible { outline: 3px solid #126878; outline-offset: 3px; }
+    section { margin-top: 1.5rem; border: 1px solid #c5d7d7; border-radius: .8rem; padding: 1.1rem; background: white; }
+    section > p { margin: .35rem 0 1rem; }
+    dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; margin: 0; }
+    dl > div { background: #f0f7f6; border-radius: .5rem; padding: .75rem; }
+    dt { color: #3a555b; } dd { margin: .25rem 0 0; font-weight: 700; font-size: 1.65rem; }
+    details { margin-top: 1.5rem; }
+    summary { cursor: pointer; }
+    #status { margin: 1rem 0 0; min-height: 1.55em; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Vattenstånd och badtemperatur</h1>
+    <p class="source">Syntetiska mätdata för prov. Sidan visar exempel, inte aktuella observationer.</p>
+
+    <label for="ort">Välj ort</label>
+    <select id="ort">
+      <option value="goteborg">Göteborg</option>
+      <option value="varberg">Varberg</option>
+      <option value="lysekil">Lysekil</option>
+      <option value="stromstad">Strömstad</option>
+    </select>
+
+    <section aria-labelledby="matort">
+      <h2 id="matort">Göteborg</h2>
+      <p>Mättid <time id="mattid">saknas</time></p>
+      <dl>
+        <div><dt>Vattenstånd</dt><dd id="vattenstand">Saknas</dd></div>
+        <div><dt>Badtemperatur</dt><dd id="badtemperatur">Saknas</dd></div>
+      </dl>
+      <p id="status" role="status" aria-live="polite"></p>
+    </section>
+    <details>
+      <summary>Kontakt och stöd</summary>
+    <section id="stod" aria-labelledby="stod-rubrik">
+      <h2 id="stod-rubrik">Stöd projektet</h2>
+      <p>Ställ dig i väntelistan så hör vi av oss när det finns mer att visa.</p>
+      <!-- Publicera inte. Sidan får inte publiceras förrän riktig mottagare och avregistrering finns. Avregistreringslänken är en låtsad adress. Publicering kräver eget ja. -->
+      <form id="vantelista"
+            method="post"
+            action="https://example.invalid/zeus-vantelista"
+            data-projekt="{{slug}}"
+            data-url="https://example.invalid/zeus-vantelista"
+            novalidate>
+        <p>
+          <label for="vantelista-email">E-post</label>
+          <input id="vantelista-email" name="email" type="email" required autocomplete="email">
+        </p>
+        <p>
+          <label>
+            <input name="samtycke" type="checkbox" required>
+            Jag samtycker till att ni sparar min e-postadress för väntelistan och tar bort den när jag avregistrerar mig.
+          </label>
+        </p>
+        <button type="submit">Ställ dig i väntelistan</button>
+      </form>
+      <p id="vantelista-status" role="status"></p>
+      <p>
+        <a id="vantelista-avregistrera"
+           href="https://example.invalid/zeus-vantelista/avregistrera">Avregistrera dig från väntelistan</a>
+      </p>
+    </section>
+
+    <section id="kontakt-sektion" aria-labelledby="kontakt-rubrik">
+      <h2 id="kontakt-rubrik">Kontakta oss</h2>
+      <p>Skriv till projektet. Meddelandet blir ett ärende hos Zeus.</p>
+      <form id="kontakt"
+            method="post"
+            action="https://example.invalid/zeus-kontakt"
+            data-projekt="{{slug}}"
+            data-url="https://example.invalid/zeus-kontakt"
+            novalidate>
+        <p>
+          <label for="kontakt-email">E-post</label>
+          <input id="kontakt-email" name="email" type="email" required autocomplete="email">
+        </p>
+        <p>
+          <label for="kontakt-meddelande">Meddelande</label>
+          <textarea id="kontakt-meddelande" name="meddelande" required rows="4" maxlength="4000"></textarea>
+        </p>
+        <button type="submit">Skicka meddelande</button>
+      </form>
+      <p id="kontakt-status" role="status"></p>
+    </section>
+    </details>
+  </main>
+  <script type="application/json" id="matningar">
+    {
+      "goteborg": {"tid": "2026-07-14T10:30:00Z", "vattenstand": 42, "badtemperatur": 18.5},
+      "varberg": {"tid": "2026-07-14T11:00:00Z", "vattenstand": null, "badtemperatur": 17.7},
+      "lysekil": null,
+      "stromstad": {"tid": "ej tidsatt", "vattenstand": "0", "badtemperatur": "ogiltigt"}
+    }
+  </script>
+  <script>
+    const ortval = document.getElementById('ort');
+    const matort = document.getElementById('matort');
+    const mattid = document.getElementById('mattid');
+    const vattenstand = document.getElementById('vattenstand');
+    const badtemperatur = document.getElementById('badtemperatur');
+    const status = document.getElementById('status');
+    let matningar = {};
+    try {
+      matningar = JSON.parse(document.getElementById('matningar').textContent) || {};
+    } catch (error) {
+      matningar = {};
+    }
+    const tal = new Intl.NumberFormat('sv-SE', { maximumFractionDigits: 2 });
+    const tid = new Intl.DateTimeFormat('sv-SE', {
+      dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Stockholm'
+    });
+
+    function harMatvarde(varde) {
+      return typeof varde === 'number' && Number.isFinite(varde);
+    }
+
+    function visaMatning() {
+      const val = ortval.options[ortval.selectedIndex];
+      const matning = Object.hasOwn(matningar, val.value) ? matningar[val.value] : null;
+      const tidsstampel = matning?.tid;
+      const matdatum = typeof tidsstampel === 'string'
+        && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/.test(tidsstampel)
+        ? new Date(tidsstampel) : null;
+      const harTid = matdatum !== null && Number.isFinite(matdatum.getTime());
+      const harVattenstand = harTid && harMatvarde(matning.vattenstand);
+      const harTemperatur = harTid && harMatvarde(matning.badtemperatur);
+
+      matort.textContent = val.textContent;
+      mattid.textContent = harTid ? `${tid.format(matdatum)} (svensk tid)` : 'saknas';
+      if (harTid) mattid.dateTime = matdatum.toISOString();
+      else mattid.removeAttribute('datetime');
+      vattenstand.textContent = harVattenstand ? `${tal.format(matning.vattenstand)} cm` : 'Saknas';
+      badtemperatur.textContent = harTemperatur ? `${tal.format(matning.badtemperatur)} °C` : 'Saknas';
+
+      if (!matning) status.textContent = 'Det finns ingen mätning för den valda orten.';
+      else if (!harTid) status.textContent = 'Mätningen saknar en giltig mättid.';
+      else if (!harVattenstand || !harTemperatur) status.textContent = 'Mätningen saknar ett eller flera värden.';
+      else status.textContent = '';
+    }
+
+    ortval.addEventListener('change', visaMatning);
+    visaMatning();
+  </script>
+  <script src="zeus-besok.js" data-projekt="{{slug}}"
+          data-url="https://zxxxmxrhvhxpvgqebqhb.supabase.co/functions/v1/besok" defer></script>
+  <script src="zeus-vantelista.js" defer></script>
+  <script src="zeus-kontakt.js" defer></script>
+</body>
+</html>
