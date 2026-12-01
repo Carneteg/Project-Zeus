@@ -36,14 +36,16 @@ En etikett som inte är `klar-for-merge` startar också en körning (GitHub kan 
 | Del | Innehåll | Tid (snabb till långsam löpare) |
 |---|---|---|
 | `bas` | Alla migrationer med proven i nummerloopen, alla `zeus_selftest_*`, de parallella blocken (271–318, 319, 320, 315–322, 328) och de tre samtidighetsproven (099, 146, 5000 kr) | 24–43 min |
-| `slut-1` | Basen, sedan slutproven 357, 358, 361, 367, 377, 385 | 27–45 min |
+| `slut-1` | Basen, sedan slutproven 357, 358, 361, 367, 377 | 27–45 min |
 | `slut-2` | Basen, sedan 339, 341, 352, 356, 373, 384 | 27–45 min |
-| `slut-3` | Basen, sedan 343, 344, 348, 350, 353, 375, 376 | 27–45 min |
+| `slut-3` | Basen, sedan 343, 344, 348, 350, 353, 375, 376, 385, 389 | 27–45 min |
 | `slut-4` | Basen, sedan 332, 336, 337, 340, 342, 347, 349, 354, 355, 364 | 27–45 min |
 
 Basen (14–24 minuter) är densamma i varje del, så ett slutprov möter samma databas som i en hel körning. Slutproven är blocken efter `parallella_klara` i `selftest.sh`; vart och ett arbetar bara i egna kastbara kopior eller på en egen bas. Tiderna är räknade på körningarna 45810756462, 45791480465 och 45801565237 (slutproven tog tillsammans 52–85 minuter, det längsta är 358 med 9–12). Tidsgränsen per del är 75 minuter.
 
 Fem delar kostar fler Actions-minuter per full körning än ett jobb (ungefär 130–220 mot 76–120), eftersom basen byggs fem gånger. I gengäld går ingen körning förlorad vid tidsgränsen, och en körning där kedjan inte behövs kostar två korta jobb.
+
+390 körs också i `slut-3`. På #1214 nådde den tidigare `slut-1` 75 minuter mitt i 385-provet. På #1211 gick `slut-3` med både 385 och 389 klart på 41 minuter. 390:s tvåprojekt- och återställningsfall tog cirka en sekund mellan första och sista provobservationen i #1214. [#1214](https://github.com/Carneteg/Project-Zeus/actions/runs/46618824781) · [#1211](https://github.com/Carneteg/Project-Zeus/actions/runs/46625575764)
 
 Ett nytt slutprov: lägg blocket sist i `selftest.sh` med `if hoppa NNN; then :; elif …` som de andra, och lägg `NNN:del` i `SLUTPROV` i den del som har minst att göra. Provet `tests/test_ci_databas_behovs.py` (klassen Delning) fäller ett slutprov som saknas i `SLUTPROV`, står i två delar eller saknar block, ett provskript efter de parallella blocken utan `hoppa`, och en matris i `kontrakt.yml` som inte är `bas` plus varje slutdel. `selftest.sh` gör samma kontroll när den körs och skriver vilka slutprov delen körde. Utan `SELFTEST_DEL` kör skriptet allt, som förut.
 
