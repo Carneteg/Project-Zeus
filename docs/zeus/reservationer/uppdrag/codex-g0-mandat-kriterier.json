@@ -1,14 +1,14 @@
 {
   "id": "codex-g0-mandat-kriterier",
-  "vad": "G0: reproducera vägen från ett deduplicerat ägarunderlag till ett versionsbundet mandat och visa vad som händer när Styrelsen utelämnar produktproven.",
+  "vad": "G0: ge nya idémandat riktiga produktprov och ett begränsat internt omtag vid otillräckligt underlag.",
   "kedjesteg": "G0",
   "byggare": "codex",
   "granskare": "fristående Codex-underagent på exakt head",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "tests/db/g0_mandat.sql, tests/db/g0_mandat.sh, docs/zeus/overlamning/codex-g0-mandat-kriterier.md, docs/zeus/reservationer/uppdrag/codex-g0-mandat-kriterier.json",
-  "klart": "Isolerade prov styrker steg och roller före och efter en simulerad attest samt visar vad v3 låser när Styrelsen saknar produkttester.",
-  "lage": "Fristående regression. Ändringar i Styrelsens och v3:s normala väg samordnas efter #1213.",
+  "skrivomrade": "sites-admin/src/js/05b-ide-produkttester.js, sites-admin/src/js/06-ideas.js, sites-admin/v3/src/js/50a-ideer.js, sites-admin/v3/src/js/50b-ideer-vy.js, sites-admin/v3/src/js/50c-ideer-skriv.js, sites-admin/index.html, sites-admin/v3/index.html, sites-admin/test-ideas.cjs, sites-admin/test-v3-ideer.cjs, worker_v1_2.py (build_rad_goal för idéer), tests/test_resa_ide.py, tests/test_g0_mandat_produkttester.py, scripts/g0_mandat.sh, tests/db/g0_mandat.sql, docs/zeus/overlamning/codex-g0-mandat-kriterier.md, docs/zeus/reservationer/uppdrag/codex-g0-mandat-kriterier.json, docs/zeus/reservationer/migrationer/391.json, supabase/migrations/391_mandat_produkttester.sql, supabase/rollback/391_mandat_produkttester.sql, supabase/migrations/STATUS.json (391)",
+  "klart": "Båda klienterna föreslår och redigerar verkliga produktkrav. Attest nekar känd administrativ utfyllnad. Ordinarie råd kompletterar ofullständigt underlag inom befintligt tak.",
+  "lage": "Byggt på pinnad kandidat #1213 för att behålla dess B5/B13-väg. Retargeta till aktuell main först efter 388 och verifiera omträdet.",
   "gren": "codex/g0-mandat-kriterier",
-  "pr": null
+  "pr": 1220
 }

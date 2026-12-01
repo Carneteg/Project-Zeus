@@ -3,7 +3,8 @@
 set -euo pipefail
 
 DIR=$(cd "$(dirname "$0")" && pwd)
-REPO=$(cd "$DIR/../.." && pwd)
+REPO=$(cd "$DIR/.." && pwd)
+DB_DIR="$REPO/tests/db"
 TMP=$(mktemp -d)
 PG_CONTAINER="zeus-g0-mandat-${TMP##*.}"
 DB=zeus_selftest_g0
@@ -18,7 +19,7 @@ trap cleanup EXIT
 # Om 388 ännu inte ingår i utcheckningen, använd kandidaten som beviset gäller.
 MIGRATION_388=supabase/migrations/388_g0_intag_och_status.sql
 if [[ ! -f "$REPO/$MIGRATION_388" ]]; then
-  G0_388_SHA=ed1b998231be54c2f96635181006ba071826215b
+  G0_388_SHA=3084f136b5ed072186efb46ab9c5dc60f20c68bb
   if ! git -C "$REPO" show "$G0_388_SHA:$MIGRATION_388" > "$TMP/388.sql"; then
     echo "Hämta den provade 388-versionen med git fetch --no-tags origin $G0_388_SHA." >&2
     exit 1
@@ -35,8 +36,8 @@ pg() { docker exec -i "$PG_CONTAINER" psql -X -U postgres -q -v ON_ERROR_STOP=1 
 pg -d postgres \
   -c 'create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role authenticator noinherit nologin; grant anon, authenticated, service_role to authenticator' \
   -c "create database $DB" -c "alter database $DB set zeus.g0_fixture = 'local-only'"
-pg -d "$DB" -f - < "$DIR/supabase_stubs.sql"
-python3 -I "$DIR/x7_lage.py" ordning "$REPO" > "$TMP/ordning"
+pg -d "$DB" -f - < "$DB_DIR/supabase_stubs.sql"
+python3 -I "$DB_DIR/x7_lage.py" ordning "$REPO" > "$TMP/ordning"
 if ! (
   while IFS= read -r fil; do
     if [[ "$fil" == - ]]; then
@@ -54,40 +55,35 @@ if [[ -f "$TMP/388.sql" ]]; then
   pg -d "$DB" -f - < "$TMP/388.sql"
 fi
 
-AGARE=$(sed -n "s/.*agare constant text := '\(.*\)';/\1/p" "$DIR/leveranskvitto_376_driftlik.sql")
-PRODUKTTESTER='Nästa 3 tester: (1) Vattenstånd i centimeter visas. (2) Mättid och ort visas. (3) Saknad data visas tydligt.'
-for fall in med_produkttester utan_produkttester; do
+AGARE=$(sed -n "s/.*agare constant text := '\(.*\)';/\1/p" "$DB_DIR/leveranskvitto_376_driftlik.sql")
+for fall in med_produkttester med_delprov utan_produkttester; do
+  case "$fall" in
+    med_produkttester) PRODUKTTESTER='Nästa 3 tester: (1) Vattenstånd i centimeter visas. (2) Mättid och ort visas. (3) Saknad data visas tydligt.' ;;
+    med_delprov) PRODUKTTESTER='Nästa 3 tester: (1) Vattenstånd i centimeter visas.' ;;
+    utan_produkttester) PRODUKTTESTER='' ;;
+  esac
   STYRELSESVAR=$(printf '%s\n' 'KÖR (medel): syntetiskt modellutfall för isolerat prov.' \
-    'Budget: bygge 10 kr, verktyg 0 kr, annonser 0 kr.' \
-    "$([[ "$fall" == med_produkttester ]] && printf '%s' "$PRODUKTTESTER")" \
+    'Budget: bygge 10 kr, verktyg 0 kr, annonser 0 kr.' "$PRODUKTTESTER" \
     'Stoppvillkor: mätstationen inte kan anges.' \
     'Effort: S — en lässida.' \
     'Teknisk svårighet: Låg — ett observationsvärde.' \
     'Affärspotential: Osäker — kundbevis ingår inte.')
-  KRITERIER=$(node - "$REPO/sites-admin/v3/src/js/50a-ideer.js" "$fall" "$STYRELSESVAR" <<'JS'
+  KRITERIER=$(node - "$REPO/sites-admin/src/js/05b-ide-produkttester.js" "$fall" "$STYRELSESVAR" <<'JS'
 const {readFileSync} = require("node:fs");
 const [path, testCase, boardText] = process.argv.slice(2);
-const source = readFileSync(path, "utf8");
-const start = source.indexOf("const IDE_KRITERIE_STANDARD");
-const end = source.indexOf("// Bara uttryckligen märkta bedömningar", start);
-if (start < 0 || end <= start) throw new Error("Hittar inte v3:s kriterieparser");
-const parse = Function(source.slice(start, end) + "\nreturn ideAutoKriterier")();
+const parse = Function(readFileSync(path, "utf8") + "\nreturn ideProdukttester")();
 const criteria = parse(boardText);
 const product = ["Vattenstånd i centimeter visas", "Mättid och ort visas", "Saknad data visas tydligt"];
-const stop = "Stoppa om mätstationen inte kan anges";
-const expected = testCase === "med_produkttester"
-  ? [...product, stop]
-  : [stop, "Kostnaden överstiger aldrig den godkända budgeten",
-    "Inga siffror eller prestandapåståenden publiceras utan källa eller mätning"];
+const expected = testCase === "med_produkttester" ? product : testCase === "med_delprov" ? product.slice(0, 1) : [];
 if (JSON.stringify(criteria) !== JSON.stringify(expected)) {
-  throw new Error("Utfallet från v3:s kriterieparser har ändrats. " + JSON.stringify(criteria));
+  throw new Error("Oväntade produktförslag från den delade klientkoden: " + JSON.stringify(criteria));
 }
 process.stdout.write(JSON.stringify(criteria));
 JS
   )
   printf '%s %s\n' "$fall" "$KRITERIER"
   pg -At -d "$DB" -v "g0_fixture_owner_claims=$AGARE" -v "g0_fixture_fall=$fall" \
-    -v "g0_fixture_boardsvar=$STYRELSESVAR" -v "g0_fixture_kriterier=$KRITERIER" -f - < "$DIR/g0_mandat.sql"
+    -v "g0_fixture_boardsvar=$STYRELSESVAR" -v "g0_fixture_kriterier=$KRITERIER" -f - < "$DB_DIR/g0_mandat.sql"
 done
 
 KVAR=$(pg -At -d "$DB" -c "select
@@ -96,4 +92,4 @@ KVAR=$(pg -At -d "$DB" -c "select
   (select count(*) from agent_workers where name = 'g0-mandat-fixture'),
   (select count(*) from storage.objects where name like '%/vattenstand.txt')")
 [[ "$KVAR" == '0|0|0|0' ]]
-printf '%s\n' 'G0: båda försöken återställda. Ett sparat mandat utan produkttester är det reproducerade felet.'
+printf '%s\n' 'G0: tre fall återställda. Förslagen och attestgrinden beter sig som väntat.'

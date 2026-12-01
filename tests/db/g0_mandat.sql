@@ -1,4 +1,4 @@
--- G0-mandat med samma idé som #1207. Kör via tests/db/g0_mandat.sh.
+-- G0-mandat med samma idé som #1207. Kör via scripts/g0_mandat.sh.
 -- PostgRESTs roller och statusuppdateringar prövas i PG. Bytesinnehåll i
 -- Storage och modellernas sluttexter är fixturer. Hela försöket återställs.
 \set ON_ERROR_STOP on
@@ -29,7 +29,13 @@ declare
   mening constant text := 'Bygg en enkel sida som visar aktuellt vattenstånd på en ort.';
   metadata constant jsonb := jsonb_build_object('size', octet_length(mening), 'mimetype', 'text/plain',
     'eTag', '"' || md5(mening) || '"');
-  kriterier constant jsonb := current_setting('zeus.g0_fixture_kriterier')::jsonb;
+  v_forslag constant jsonb := current_setting('zeus.g0_fixture_kriterier')::jsonb;
+  kriterier jsonb;
+  v_maskin jsonb;
+  v_omtag jsonb;
+  v_rond int := 1;
+  v_maxtak int := (zeus_installning('ide.max_ronder') #>> '{}')::int;
+  v_sista_beslut uuid;
   boardsvar constant text := current_setting('zeus.g0_fixture_boardsvar');
   kort constant jsonb := jsonb_build_object('problem', mening, 'malgrupp', 'Provpersona för lokal diagnostik',
     'konkurrenter', 'Syntetisk uppgift', 'intaktsmodell', 'Ingen i detta prov', 'kostnad', 'Syntetisk provbudget',
@@ -96,36 +102,56 @@ begin
      or not exists (select 1 from zeus_rad r where r.id = rad and r.ide_id = ide) then
     raise exception 'kort eller råd tappade identitet';
   end if;
-  select id into strict board from agent_tasks where rad_id = rad and rad_roll = 'board';
-  select id into strict domare from agent_tasks where rad_id = rad and rad_roll = 'domare';
-  select count(*) into expertantal from agent_tasks where rad_id = rad and rad_roll = 'expert';
-  if expertantal = 0 or exists (select 1 from claim_specific_task_ws(worker, array['zeus'], domare))
-     or exists (select 1 from claim_specific_task_ws(worker, array['zeus'], board)) then
-    raise exception 'rådets arbetsordning kringgicks';
-  end if;
-  raise notice 'G0 %', jsonb_build_object('fall',fall, 'stage','idékort', 'status',skapad->>'status',
-    'expertuppdrag',expertantal, 'tidig_domare_nekad',true, 'tidig_board_nekad',true, 'conditional',true);
+  loop
+    select id into strict board from agent_tasks where rad_id = rad and rad_roll = 'board';
+    select id into strict domare from agent_tasks where rad_id = rad and rad_roll = 'domare';
+    select count(*) into expertantal from agent_tasks where rad_id = rad and rad_roll = 'expert';
+    if expertantal = 0 or exists (select 1 from claim_specific_task_ws(worker, array['zeus'], domare))
+       or exists (select 1 from claim_specific_task_ws(worker, array['zeus'], board)) then
+      raise exception 'rådets arbetsordning kringgicks';
+    end if;
+    raise notice 'G0 %', jsonb_build_object('fall',fall, 'stage','idékort', 'status',skapad->>'status',
+      'expertuppdrag',expertantal, 'tidig_domare_nekad',true, 'tidig_board_nekad',true, 'conditional',true);
 
-  for steg in 1..expertantal + 2 loop
-    select id, rad_roll, rad_id into t from claim_next_task_ws(worker, array['zeus']);
-    if t.rad_id is distinct from rad
-       or t.rad_roll is distinct from (case when steg <= expertantal then 'expert' when steg = expertantal + 1 then 'domare' else 'board' end) then
-      raise exception 'ordinarie kö gav fel rådsskede (steg %, roll %, råd %)', steg, t.rad_roll, t.rad_id;
+    for steg in 1..expertantal + 2 loop
+      select id, rad_roll, rad_id into t from claim_next_task_ws(worker, array['zeus']);
+      if t.rad_id is distinct from rad
+         or t.rad_roll is distinct from (case when steg <= expertantal then 'expert' when steg = expertantal + 1 then 'domare' else 'board' end) then
+        raise exception 'ordinarie kö gav fel rådsskede (steg %, roll %, råd %)', steg, t.rad_roll, t.rad_id;
+      end if;
+      update agent_tasks set status = 'running', started_at = now() where id = t.id and claimed_by = worker;
+      radresultat := case t.rad_roll when 'board' then boardsvar when 'domare' then
+        'KÖR (medel): SYNTETISKT domarsvar, villkor för källbelagd mätning.'
+        else 'SYNTETISKT expertsvar för det isolerade provet.' end;
+      update agent_tasks set status = 'completed', result = radresultat, completed_at = now()
+      where id = t.id and claimed_by = worker;
+      get diagnostics updaterade = row_count;
+      if updaterade <> 1 then raise exception 'workerns ordinarie slutförande skrev % rader', updaterade; end if;
+      if t.rad_roll = 'domare'
+         and exists (select 1 from zeus_ide_bedomningar where ide_id = ide) then
+        raise exception 'styrelsens bedömning sparades före styrelsens svar';
+      end if;
+    end loop;
+    v_omtag := zeus_ide_auto_rond(board);
+    if fall = 'med_produkttester' or v_rond = v_maxtak then
+      if (v_omtag ->> 'startad')::boolean is distinct from false
+         or (fall <> 'med_produkttester' and v_omtag ->> 'orsak' <> 'taket för ronder är nått') then
+        raise exception 'oväntat omtag vid komplett underlag eller vid rondtak: %', v_omtag;
+      end if;
+      exit;
     end if;
-    update agent_tasks set status = 'running', started_at = now() where id = t.id and claimed_by = worker;
-    radresultat := case t.rad_roll when 'board' then boardsvar when 'domare' then
-      'KÖR (medel): SYNTETISKT domarsvar, villkor för källbelagd mätning.'
-      else 'SYNTETISKT expertsvar för det isolerade provet.' end;
-    update agent_tasks set status = 'completed', result = radresultat, completed_at = now()
-    where id = t.id and claimed_by = worker;
-    get diagnostics updaterade = row_count;
-    if updaterade <> 1 then raise exception 'workerns ordinarie slutförande skrev % rader', updaterade; end if;
-    if t.rad_roll = 'domare'
-       and exists (select 1 from zeus_ide_bedomningar where ide_id = ide) then
-      raise exception 'styrelsens bedömning sparades före styrelsens svar';
+    if (v_omtag ->> 'startad')::boolean is distinct from true
+       or (zeus_ide_auto_rond(board) ->> 'startad')::boolean is distinct from false then
+      raise exception 'ofullständigt underlag gav inget omtag eller ett upprepat omtag: %', v_omtag;
     end if;
+    rad := (v_omtag ->> 'rad_id')::uuid;
+    if not exists (select 1 from zeus_rad r where r.id = rad and r.ide_id = ide
+        and r.fraga like '%Komplettera styrelseunderlaget med tre separata, prövbara produkttester%'
+        and (fall <> 'med_delprov' or r.fraga like '%Vattenstånd i centimeter visas%')) then
+      raise exception 'omtaget saknar teknisk uppgift eller tidigare delprov';
+    end if;
+    v_rond := v_rond + 1;
   end loop;
-  perform zeus_ide_auto_rond(board);
   execute 'reset role';
 
   execute 'set local role authenticated';
@@ -134,11 +160,33 @@ begin
   select * into strict q from zeus_beslutsko where id = ide and kalla = 'ide';
   b_sha := v.board_sha;
   if v.status <> 'vantar_godkannande' or v.project_id is not null
-     or v.board_version <> 1 or v.board_kod <> 'KÖR' or v.domare_utlatande is null
+     or v.board_version <> v_rond or v.board_kod <> 'KÖR' or v.domare_utlatande is null
      or b_sha is distinct from encode(sha256(convert_to(boardsvar,'UTF8')), 'hex')
      or q.beskrivning is distinct from boardsvar
      or exists (select 1 from zeus_projektmandat where ide_id = ide) then
     raise exception 'väntande idé visar inte exakt fryst, orsaksbunden bedömning (status %, kod %, sha %)', v.status, v.board_kod, b_sha;
+  end if;
+  select b.id into strict v_sista_beslut from zeus_ide_bedomningar b
+  where b.ide_id = ide and b.rad_id = rad and b.board_task_id = board and b.sha = b_sha;
+  kriterier := case fall when 'med_produkttester' then v_forslag
+    else '["Vattenstånd i centimeter visas","Mättid och ort visas","Stoppa om sensorn står fel och visa varningen"]'::jsonb end;
+  if fall <> 'med_produkttester' then
+    -- Skicka den gamla klientens tidigare accepterade förslag genom RPC:n.
+    v_maskin := jsonb_build_array('Stoppa om mätstationen inte kan anges',
+      'Kostnaden överstiger aldrig den godkända budgeten',
+      case fall when 'med_delprov' then v_forslag ->> 0
+           else 'Inga siffror eller prestandapåståenden publiceras utan källa eller mätning' end);
+    begin
+      perform zeus_ide_godkann_kriterier(ide, b_sha, 10,0,0,0,array['publicera'],v_maskin,null,null);
+      raise exception 'den gamla klientens utfyllnad godtogs';
+    exception when raise_exception then
+      if sqlerrm not like 'zeus_spärr: ange minst tre produkttester%' then raise; end if;
+    end;
+    if exists (select 1 from board_projects where name = 'G0 lokalt vattenstånd')
+       or exists (select 1 from zeus_projektmandat where ide_id = ide)
+       or not exists (select 1 from zeus_beslutsko where id = ide and kalla = 'ide') then
+      raise exception 'nekad attest lämnade en halv projekt- eller beslutsrad';
+    end if;
   end if;
   raise notice 'G0 %', jsonb_build_object('fall',fall, 'stage','före simulerad attest', 'ide_id',ide, 'status',v.status,
     'board_version',v.board_version, 'board_sha',b_sha, 'i_beslutsko',true,
@@ -173,7 +221,7 @@ begin
      or m.board_sha is distinct from b_sha or m.budget_bygge_sek <> 10
      or not m.mandat @> array['publicera']
      or not exists (select 1 from zeus_ide_bedomningar b where b.id=m.ide_bedomning_id and b.ide_id=ide
-           and b.rad_id=rad and b.board_task_id=board and b.sha=b_sha)
+           and b.rad_id=rad and b.board_task_id=board and b.sha=b_sha and b.id=v_sista_beslut)
      or not exists (select 1 from board_projects p where p.id=projekt and p.status='aktiv')
      or exists (select 1 from zeus_beslutsko where id = ide and kalla = 'ide') then
     raise exception 'ordinarie ägarattest sparade fel objekt eller bindning';
@@ -181,7 +229,8 @@ begin
   raise notice 'G0 %', jsonb_build_object('fall',fall, 'stage','efter simulerad attest', 'ide_id',ide, 'status',v.status,
     'projekt_id',projekt, 'board_sha',m.board_sha, 'budget_bygge_sek',m.budget_bygge_sek, 'mandat',m.mandat,
     'acceptanskriterier',jsonb_array_length(m.acceptanskriterier), 'i_beslutsko',false,
-    'service_role_nekad',true, 'fel_sha_nekad',true, 'conditional',true);
+    'service_role_nekad',true, 'fel_sha_nekad',true, 'conditional',true,
+    'gammal_utfyllnad_nekad',fall <> 'med_produkttester', 'ronder',v_rond);
   execute 'reset role';
 end $mandat$;
 rollback;
