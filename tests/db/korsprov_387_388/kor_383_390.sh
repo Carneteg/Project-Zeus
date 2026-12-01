@@ -44,12 +44,12 @@ PL_BLOBS
 acceptans3=false
 if [ "$#" -eq 3 ]; then
     ACCEPT=$(cd "$3" && pwd)
-    [ "$(git -C "$ACCEPT" rev-parse --verify HEAD)" = 1afea9014db10181bd90e16af1ed41a1bb282780 ]
+    [ "$(git -C "$ACCEPT" rev-parse --verify HEAD)" = c2b067c96a3663457c81a280b31b53de6711bfb6 ]
     while read -r sokvag vantad; do
         verifiera "$ACCEPT/$sokvag" "$vantad"
         cp -- "$ACCEPT/$sokvag" "$PROV/$sokvag"
     done <<'ACCEPT_BLOBS'
-tests/db/projektledare_verkstall_390.sql 8eef26a7440411a17555f66403afb6b89724bf8d
+tests/db/projektledare_verkstall_390.sql af6fa259c36f995b4dc2ec55f5c250748e668bd7
 tests/db/acceptansprov_3.sh 8d29b757380e7399ca9f26741df349c8ab1b2b6d
 tests/db/acceptansprov_3_a.sql 8ec57570caabdcf931a6cd10d873680016f3f7f9
 tests/db/acceptansprov_3_avtryck.sql b53925078acd5fb50dfddd8337da19f962f5f13e
@@ -57,13 +57,13 @@ tests/db/acceptansprov_3_b.sql 316f701b4b035d709733628595b1fd6795f73510
 tests/db/acceptansprov_3_aterstart.sql a069dbd622ee6d6bf6f9d73f872ba1ccfa3a0582
 ACCEPT_BLOBS
     acceptans3=true
-    printf '%s\n' 'Verifierade acceptansprov 3 på #1230 1afea901. Endast testfiler kopierades.'
+    printf '%s\n' 'Verifierade acceptansprov 3 på #1230 c2b067c9. Endast testfiler kopierades.'
 fi
 k4repo=
 if [ "$#" -eq 4 ]; then
     [ "$4" = k4 ]
     K4=$(cd "$3" && pwd)
-    [ "$(git -C "$K4" rev-parse --verify HEAD)" = 68a9ec904580ad2e89294f0ed90681f638301d2d ]
+    [ "$(git -C "$K4" rev-parse --verify HEAD)" = 75fd0aad55eb8492efa5dbaf9d6db439a23090a3 ]
     while read -r sokvag vantad; do
         verifiera "$K4/$sokvag" "$vantad"
     done <<'K4_BLOBS'
@@ -73,8 +73,8 @@ tests/db/projektslut_verifierare_392.sql ede5fca0ec613c98c2996015e442b82baefb08d
 tests/db/projektslut_verifierare_392.sh b7b5a012f6cf025f40db8ad25f1c1669a70ceb16
 supabase/migrations/393_elpriskollen_mottagarkvitto.sql dba302703c4e74fee237bc25c11ab2e822c11551
 supabase/rollback/393_elpriskollen_mottagarkvitto.sql 84c05a644bac95ff43edda70c6593ad74b1dbdbc
-tests/db/elpriskollen_mottagarkvitto_393.sql 985615a52d5fc77bd41c66cd6bcb5eedaf442a1d
-tests/db/elpriskollen_mottagarkvitto_393.sh 6cc0b382bf6af06d1051e91988e6766cfdbc1640
+tests/db/elpriskollen_mottagarkvitto_393.sql c0237ee87de09b8b0b4b4d21914b14a62e132e4d
+tests/db/elpriskollen_mottagarkvitto_393.sh 40bab95e91d57d5ad1aa4d0e776f62d6970cc90f
 scripts/projektslut_verifierare.py 55197fae832de00b1a8f28a84112dbd2df01ec50
 scripts/elpriskollen_helhetsprov.py fa230c1c7b66c9230702b5db21662ac0217053c0
 cloud/test_projektslut_prov.py a10efa76cb6768bb21ad83c6735e4e565982c6a7
@@ -85,7 +85,7 @@ K4_BLOBS
     mkdir "$k4repo"
     git -C "$K4" archive --output="$TMP/k4.tar" HEAD
     tar -xf "$TMP/k4.tar" -C "$k4repo"
-    printf '%s\n' 'Verifierade #1229 68a9ec90 och de ordinarie 392- och 393-proven.'
+    printf '%s\n' 'Verifierade #1229 75fd0aad och de ordinarie 392- och 393-proven.'
 fi
 printf '%s\n' 'Verifierade #1187 3264da73 och #1214 951b2dc3 inklusive migrations- och rollbackfiler. Båda har samma 388-bas.'
 
@@ -141,9 +141,12 @@ while IFS= read -r fil; do
 done <"$TMP/ordning"
 
 if [ "$acceptans3" = true ]; then
-    q -1 -f supabase/migrations/383_planens_repokvitto.sql
     agare=$(sed -n "s/.*agare constant text := '\(.*\)';/\1/p" tests/db/projektledare_377_driftlik.sql)
     test -n "$agare"
+    printf '%s\n' 'Acceptansprov 3: ordinarie provbas utan X6.'
+    sh tests/db/acceptansprov_3.sh "$DB" "$agare"
+    q -1 -f supabase/migrations/383_planens_repokvitto.sql
+    printf '%s\n' 'Acceptansprov 3: samma bas med X6:s privata repokö.'
     sh tests/db/acceptansprov_3.sh "$DB" "$agare"
     exit 0
 fi
