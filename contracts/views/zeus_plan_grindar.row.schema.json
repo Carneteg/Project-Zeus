@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/views/zeus_plan_grindar.row.v2.json",
-  "title": "Vy zeus_plan_grindar: planens rapportgrindar (docs/PLAN.md, 040 och 388)",
-  "description": "Bara läsning, bara ägaren (security_invoker; måtten räknas ur intäkter, kostnader och drift). Från migration 388 kommer en rad per fas 0–4. matt jämförs med krav i enheten enhet; uppfylld är databasens svar. Sites visar raderna i fasordning.",
+  "title": "Vy zeus_plan_grindar: planens rapportgrindar (docs/PLAN.md, 040 och 389)",
+  "description": "Bara läsning, bara ägaren (security_invoker; måtten räknas ur intäkter, kostnader och drift). Från migration 389 kommer en rad per fas 0–4. matt jämförs med krav i enheten enhet; uppfylld är databasens svar. Sites visar raderna i fasordning.",
   "type": "object",
   "required": [
     "grind",
