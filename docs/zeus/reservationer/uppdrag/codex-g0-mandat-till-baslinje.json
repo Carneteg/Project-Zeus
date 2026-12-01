@@ -1,0 +1,14 @@
+{
+  "id": "codex-g0-mandat-till-baslinje",
+  "vad": "Pröva G0 från 391:s verkliga sparade mandat till 386:s citerade baslinjerapport och nästa beslutsfråga.",
+  "kedjesteg": "G0",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "scripts/g0_mandat.sh (endast anrop i kastbar klon efter positiv attest), tests/db/g0_mandat_baslinje.sql, docs/zeus/overlamning/codex-g0-mandat-till-baslinje.md, docs/zeus/reservationer/uppdrag/codex-g0-mandat-till-baslinje.json",
+  "klart": "Samma projekt och låsta krav går via ordinarie underlagssvep och citatgrind. Ett avslag ger automatiskt en ny analys på samma projekt, korrekt citat sparas och endast rätt beslutsfråga öppnas.",
+  "lage": "Byggs på befintligt kastbart prov i #1220. Modellsvar och ägarattest är uttryckligen syntetiska i försöket.",
+  "gren": "codex/g0-mandat-till-baslinje",
+  "pr": null
+}
