@@ -1,0 +1,16 @@
+{
+  "id": "codex-projektslut-attestoverlamning",
+  "vad": "Bygg överlämningen från sparade produktprov till en fristående projektleveransgranskning.",
+  "kedjesteg": "C7 mellan 392/393:s produktresultat och 143/390:s slutleverans.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "394 i supabase/migrations, supabase/rollback, STATUS och egna DB-prov, avgränsad ingång från nuvarande projektverifierare och denna uppdrags- och överlämningsrad",
+  "klart": "Ett lyckat aktuellt produktprov ger högst ett självständigt granskningsarbete för rätt release och aktuella krav. Avslag, gamla prov eller återspel skapar ingen attest och avslutar aldrig ett projekt.",
+  "beroenden": "390:s aktiva pilot, 392:s ärendelease, 393:s mottagarbevis och befintlig 143-attest.",
+  "kraver_tobias": "Merge enligt C-listan och separat drift-ja.",
+  "lage": "Reserverad för isolerad utveckling. Ingen drift eller skarpt produktprov.",
+  "gren": "codex/projektslut-attestoverlamning",
+  "pr": null
+}
