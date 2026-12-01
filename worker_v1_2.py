@@ -1582,16 +1582,16 @@ def build_rad_goal(rad, skill, experts=None, names=None, lage=None, domare=None)
                      f"{mapp}/the-board.md och avsluta med finish_task där summary "
                      f"börjar med KÖR, ÄNDRA, VÄNTA eller STOPPA (BUILD/CHANGE/WAIT/KILL) följt av säkerhet, föreslagen "
                      f"budget per post (bygge, verktyg, annonser) och stoppvillkor. "
+                     "När en idé får KÖR ska summary även innehålla 3–5 separata rader före bedömningsfälten. "
+                     "Börja varje rad med 'Produktprov: ' och beskriv ett observerbart beteende hos just den beställda "
+                     "produkten, med förutsättning och förväntat utfall. Skriv 10–300 tecken efter etiketten. "
+                     "Håll budget, stoppvillkor och marknadsundersökningar i sina egna avsnitt. "
                      "Avsluta summary med exakt tre separata rader med dessa fältetiketter först på raden:\n"
                      "Effort: [S, M eller L] — kort motivering till insatsen\n"
                      "Teknisk svårighet: [Låg, Medel eller Hög] — viktigaste tekniska orsaken\n"
                      "Affärspotential: [Låg, Medel, Hög eller Osäker] — köpare, betalvilja, kanal och belägg eller vad som saknas. "
                      "Välj ett av alternativen per rad utan hakparenteser. Skriv eventuell källstatus i motiveringen, inte före fältetiketten. "
                      "Ange aldrig påhittade intäkter. Bedöm den föreslagna versionen, inte en omarbetad idé.")
-            if rad.get("ide_id"):
-                tail += (
-                    "\n\nPRODUKTPROV: Före de tre bedömningsraderna, skriv en rad med "\n                    "Nästa 3 tester: (1) … (2) … (3) … . Varje test ska beskriva ett "\n                    "eget observerbart utfall i den föreslagna produkten. Spara relevanta "\n                    "prov från underlaget och komplettera där något saknas. Budget, "\n                    "stoppvillkor och krav på dokumentation anges separat. Om du ännu "\n                    "inte kan ange tre kontrollerbara produktprov, ange dem du har och "\n                    "vilket underlag som behövs under ÄNDRA."
-                )
         else:
             tail += (f"\n\nLEVERANS: skriv utlåtandet med write_file till "
                      f"{mapp}/utlatande.md och avsluta med finish_task.")

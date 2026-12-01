@@ -61,7 +61,7 @@ KRITERIER = ["Köpknappen leder till Stripe", "Mobilvyn har inga horisontella ru
              "Priset syns ovanför vecket på desktop"]
 UTLATANDE = ("KÖR med villkor.\nEFFORT: S — en enkel sida\nTEKNISK SVÅRIGHET: LÅG — statisk sajt\n"
              "AFFÄRSPOTENTIAL: MEDEL — tydligt problem\n"
-             "Nästa 3 tester: " + " ".join(f"({i}) {krav}" for i, krav in enumerate(AUTO_KRITERIER, 1)))
+             + "\n".join(f"Produktprov: {krav}" for krav in AUTO_KRITERIER))
 
 
 def nu():

@@ -6309,26 +6309,68 @@ function ideFlikFor(row){if(row.status==='vantar_godkannande')return 'vantar';if
 const ideAgarBeslut=row=>String(row?.board_utlatande||'').startsWith('ÄGARENS BESLUT');
 const ideMaxRonder=row=>Number.isInteger(row?.max_ronder)&&row.max_ronder>0?row.max_ronder:null;
 // 118: 3–5 kriterier, ett per rad, 10–300 tecken, inga dubbletter (samma regel som databasen).
-function ideKriterier(text){const k=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(k.length<3||k.length>5||k.some(x=>x.length<10||x.length>300)||new Set(k.map(x=>x.toLocaleLowerCase('sv-SE'))).size!==k.length)return null;return k;}
-// Kriterierna sätts automatiskt ur Styrelsens nästa tester och stoppvillkor, fyllt med standardrader.
-const IDE_KRITERIE_STANDARD=['Kostnaden överstiger aldrig den godkända budgeten','Inga siffror eller prestandapåståenden publiceras utan källa eller mätning','Resultatet redovisas med källor eller mätningar före nästa beslut'];
-function ideKriterieForslag(text){
- const ut=[],kort=t=>{t=t.replace(/\s+/g,' ').trim().replace(/[.;]+$/,'');if(t.length<=300)return t;const k=t.slice(0,300),p=k.lastIndexOf('. ');return p>=60?k.slice(0,p):k.slice(0,297).trimEnd()+'…';};
- for(const rad of String(text||'').split(/\r?\n/).map(x=>x.trim())){
-  const m=rad.match(/^(nästa\s+\d*\s*tester|stoppvillkor)[^:]*:\s*(.+)$/i);if(!m)continue;
-  const stopp=/^stopp/i.test(m[1]);
-  const delar=stopp?m[2].split(/;\s*/):m[2].split(/\s*\(\d+\)\s*/);
-  for(const d of delar){const t=kort(d);if(t.length>=10)ut.push(stopp?kort('Stoppa om '+t.charAt(0).toLowerCase()+t.slice(1)):t);}
- }
- for(const t of IDE_KRITERIE_STANDARD)ut.push(t);
- const sett=new Set();return ut.filter(t=>{const k=t.toLocaleLowerCase('sv-SE');if(sett.has(k))return false;sett.add(k);return true;});
+function ideKriterier(text,utlatande){return ideLasProduktprov(text,utlatande);}
+// Produktprov från Styrelsens frysta utlåtande. Samma regler används av båda idévyerna.
+const IDE_ADMINISTRATIVA_STANDARDKRAV = new Set([
+  'Kostnaden överstiger aldrig den godkända budgeten',
+  'Inga siffror eller prestandapåståenden publiceras utan källa eller mätning',
+  'Resultatet redovisas med källor eller mätningar före nästa beslut',
+].map(rad => rad.toLowerCase()));
+
+// Äldre klienter lade till exakt dessa rader från Styrelsens separata stoppvillkor.
+function ideUteslutnaMandatrader(utlatande) {
+  const undantag = new Set(IDE_ADMINISTRATIVA_STANDARDKRAV);
+  function korta(text) {
+    const ren = text.replace(/\s+/g, ' ').trim().replace(/[.;]+$/, '');
+    if (ren.length <= 300) return ren;
+    const slut = ren.slice(0, 300).lastIndexOf('. ');
+    return slut >= 60 ? ren.slice(0, slut) : ren.slice(0, 297).trimEnd() + '…';
+  }
+  for (const rad of String(utlatande || '').split(/\r?\n/)) {
+    const match = rad.trim().match(/^stoppvillkor[^:]*:\s*(.+)$/i);
+    if (!match) continue;
+    for (const del of match[1].split(/;\s*/)) {
+      const villkor = korta(del);
+      if (villkor.length >= 10) undantag.add(korta('Stoppa om ' + villkor.charAt(0).toLowerCase() + villkor.slice(1)).toLowerCase());
+    }
+  }
+  return undantag;
 }
-function ideAutoKriterier(text){
- const f=ideKriterieForslag(text),tester=f.filter(x=>!/^Stoppa om /.test(x)&&!IDE_KRITERIE_STANDARD.includes(x)),stopp=f.filter(x=>/^Stoppa om /.test(x));
- const ut=[...tester.slice(0,3),...stopp];
- for(const t of IDE_KRITERIE_STANDARD){if(ut.length>=3)break;if(!ut.includes(t))ut.push(t);}
- return ut.slice(0,5);
+
+function ideProduktprov(utlatande) {
+  const undantag = ideUteslutnaMandatrader(utlatande);
+  const kriterier = [];
+  const sedda = new Set();
+  for (const rad of String(utlatande || '').split(/\r?\n/)) {
+    const match = rad.trim().match(/^Produktprov:[ \t]*(.+)$/i);
+    if (!match) continue;
+    const krav = match[1].trim();
+    const nyckel = krav.toLowerCase();
+    const langd = Array.from(krav).length;
+    if (langd < 10 || langd > 300 ||
+        undantag.has(nyckel) || sedda.has(nyckel)) continue;
+    kriterier.push(krav);
+    sedda.add(nyckel);
+  }
+  return kriterier;
 }
+
+// Ägaren kan lämna egna produktkrav på samma villkor som de föreslagna.
+function ideLasProduktprov(text, utlatande) {
+  const undantag = ideUteslutnaMandatrader(utlatande);
+  const rader = String(text || '').split(/\r?\n/).map(rad => rad.trim()).filter(Boolean);
+  if (rader.length < 3 || rader.length > 5) return null;
+  const nycklar = rader.map(rad => rad.toLowerCase());
+  if (new Set(nycklar).size !== rader.length ||
+      nycklar.some(rad => undantag.has(rad))) return null;
+  for (const rad of rader) {
+    const langd = Array.from(rad).length;
+    if (langd < 10 || langd > 300) return null;
+  }
+  return rader;
+}
+
+function ideAutoKriterier(text){return ideProduktprov(text);}
 // Bara uttryckligen märkta bedömningar i Styrelsens frysta utlåtande räknas; inget fylls i efteråt.
 function ideBedomning(text){
  const rader=String(text||'').split(/\r?\n/),falt=[
@@ -6482,7 +6524,7 @@ async function ideLasKostnad(id){
 }
 // ---- tillstånd ----
 let ideData=null,ideAux=null,ideFlik=null,ideFlikVald=false,ideValdId=null,ideRedigerar=false;
-let ideUpptagen=false,ideOsaker=false,ideMeddelande='';
+let ideUpptagen=false,ideOsaker=false,ideMeddelande='',ideKriterieUtkast=null;
 // Länken Öppna idén (50c ideOppnaLank): meddelandet när idén inte kan öppnas, och vart vyn ska rulla efter ritningen.
 let ideLankMeddelande='',ideRullaMal=null,ideRitNr=0;
 let ideUppUpptagen=false,ideUppOsaker=false,ideOmUpptagen=false,ideOmOsaker=false,ideUppMeddelande='',ideUppKontrollerad=0;
@@ -6547,6 +6589,7 @@ function ideKostnadDel(r,dis){
 const ideKartaDel=(d,dis)=>!d||d.fel?ideKartaHtml(null):ideKartaHtml(d.data,dis);
 function ideGodkannHtml(row,dis){
  const besluta=ideKanBesluta(row),agare=ideAgarBeslut(row),mot=!agare&&IDE_MOT.includes(row.board_kod),eko=ideStyrelseEkonomi(row.board_utlatande),krit=ideAutoKriterier(row.board_utlatande);
+ const kriterieText=ideKriterieUtkast?.id===row.ide_id&&ideKriterieUtkast.sha===row.board_sha?ideKriterieUtkast.text:krit.join('\n');
  const lista=r=>'<ul>'+r.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
  return '<details class="ide-beslut" data-ide-oppen="beslut:'+esc(row.ide_id)+'"'+ideOppen('beslut:'+row.ide_id)+'><summary>Godkänn version '+esc(row.board_version??'–')+' med budget och mandat</summary>'
   +'<form class="formular" data-ide-form="godkann" data-ide-id="'+esc(row.ide_id)+'" data-board-sha="'+esc(row.board_sha||'')+'" data-mot="'+(mot?'1':'0')+'">'
@@ -6560,8 +6603,8 @@ function ideGodkannHtml(row,dis){
   +'<fieldset class="ide-falt"><legend>2 · Mandat och acceptanskriterier</legend><p class="ide-underrubrik">Zeus får</p>'
   +Object.entries(IDE_MANDAT).map(([k,l])=>'<label class="ide-kryss"><input type="checkbox" name="mandat" value="'+k+'"'+(k==='publicera'&&row.kalla==='tobias'?' checked':'')+'> '+l+'</label>').join('')
   +(row.kalla==='tobias'?'<p class="dampad">Publicera är förvalt eftersom idén är din egen. Kryssa ur om Zeus inte ska publicera.</p>':'')
-  +'<p class="ide-underrubrik">Acceptanskriterier (sätts automatiskt)</p><ol class="ide-kriterier">'+krit.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ol>'
-  +'<p class="dampad">Hämtade ur Styrelsens nästa tester och stoppvillkor. De låses i mandatet och granskaren prövar dem.</p><textarea name="kriterier" hidden aria-hidden="true" tabindex="-1">'+esc(krit.join('\n'))+'</textarea>'
+  +'<label>Produktprov som låses i mandatet<textarea name="kriterier" rows="4">'+esc(kriterieText)+'</textarea></label>'
+  +'<p class="dampad">'+(krit.length>=3&&krit.length<=5?'Styrelsens förslag är ifyllda. Du kan ändra dem före godkännandet.':'Styrelsen har inte lämnat 3–5 giltiga produktprov. Vid ett byggförslag kompletterar Zeus inom rondgränsen. Om försöken tar slut får den tekniska kön ett ärende. Du kan också ange egna produktprov.')+'</p>'
   +'<label>Designreferens (valfri https-länk)<input name="designref" type="url" maxlength="2000" placeholder="https://"></label>'
   +'<label>Kommentar (valfritt)<textarea name="kommentar" maxlength="2000" rows="2"></textarea></label></fieldset>'
   +'<fieldset class="ide-falt"><legend>3 · Sammanfattning</legend><ul data-ide-summering></ul><p class="dampad">Efter godkännandet skapar Zeus projektet, ritar systemkartan och startar bygget inom budget och mandat. Mandatet låses vid godkännandet. Nya handlingar (mandattillägg) och mer pengar (budgethöjning) godkänner du separat i projektet.</p>'
@@ -6790,7 +6833,7 @@ function ideBudgetVarden(form){return IDE_BUDGET_POSTER.map(([k])=>{const v=ideV
 function ideSummering(form,row){
  const sum=form.querySelector('[data-ide-summering]');if(!sum)return;
  const b=ideBudgetVarden(form),ok=b.every(v=>Number.isFinite(v)&&v>=0),total=ok?b.reduce((a,c)=>a+c,0):null;
- const mandat=ideMandatVal(form).map(k=>IDE_MANDAT[k]),k=ideKriterier(ideFalt(form,'kriterier')?.value),tot=form.querySelector('[data-ide-total]');
+ const mandat=ideMandatVal(form).map(k=>IDE_MANDAT[k]),k=ideKriterier(ideFalt(form,'kriterier')?.value,row.board_utlatande),tot=form.querySelector('[data-ide-total]');
  if(tot)tot.textContent=ok?kr(total):'Fyll i alla fyra posterna (0 går bra)';
  sum.innerHTML='<li><strong>Version:</strong> '+esc(row.board_version??'–')+(ideAgarBeslut(row)?' (ditt beslut utan Styrelsen)':' av Styrelsens utlåtande')+'</li><li><strong>Total budget:</strong> '+(ok?esc(kr(total)):'ej ifylld')+'</li><li><strong>Zeus får:</strong> '+esc(mandat.join(', ')||'inga externa handlingar')+'</li><li><strong>Acceptanskriterier:</strong> '+(k?k.length+' st, sätts automatiskt':'kunde inte sättas')+'</li>';
  const btn=form.querySelector('[data-ide-godkann-knapp]');
@@ -6807,7 +6850,7 @@ async function ideSkriv({rpc,args,argsSchema,svarSchema,fraga,kontroll,klart}){
   const r=await sb.rpc(rpc,args);
   if(ideSparr(r.error)){ideMeddelande=ideSparrText(r.error.message);if(ideMeddelande.includes('senaste utlåtande'))setTimeout(()=>vyIdeer(),0);return null;}
   if(r.error||!schemaCheck(svarSchema,r.data)||!kontroll(r.data))throw new Error('obekräftat');
-  ideMeddelande=klart;ideRedigerar=false;return r;
+  ideMeddelande=klart;ideRedigerar=false;ideKriterieUtkast=null;return r;
  }catch{ideOsaker=true;ideMeddelande=IDE_OBEKRAFTAT;return null;}
  finally{ideUpptagen=false;}
 }
@@ -6842,10 +6885,10 @@ async function ideGodkann(form){
  const row=ideVisad(form.dataset.ideId),fel=t=>{const p=form.querySelector('[data-ide-falt-fel]');if(p)p.textContent=t;ideMeddelande=t;return false;};
  if(!row||!ideKanBesluta(row))return false;
  if(form.dataset.boardSha!==row.board_sha)return fel('Utlåtandet har ändrats. Uppdatera och läs den nya versionen.');
- const b=ideBudgetVarden(form),mandat=ideMandatVal(form),kriterier=ideKriterier(ideFalt(form,'kriterier')?.value),designref=ideVarde(form,'designref')||null,mots=ideFalt(form,'motsagelse');
+ const b=ideBudgetVarden(form),mandat=ideMandatVal(form),kriterier=ideKriterier(ideFalt(form,'kriterier')?.value,row.board_utlatande),designref=ideVarde(form,'designref')||null,mots=ideFalt(form,'motsagelse');
  if(mots&&!mots.checked)return fel('Utlåtandet anger olika totalbelopp. Bekräfta under Budget att dina belopp är ditt entydiga beslut innan du godkänner.');
  if(b.some(v=>!Number.isFinite(v)||v<0||v>99999999.99||Math.abs(v*100-Math.round(v*100))>0.00001)||mandat.includes('annonser')&&b[2]<=0||mandat.includes('utskick')&&b[3]<=0)return fel('Ange alla fyra budgetbelopp (0 går bra), högst två decimaler. Annonser och kalla utskick kräver en egen budget större än 0.');
- if(!kriterier||designref!==null&&(!/^https:\/\/\S+$/.test(designref)||designref.length>2000))return fel('Acceptanskriterierna kunde inte sättas automatiskt, eller designreferensen är inte en https-länk. Uppdatera sidan.');
+ if(!kriterier||designref!==null&&(!/^https:\/\/\S+$/.test(designref)||designref.length>2000))return fel('Ange 3–5 olika produktprov om Styrelsens förslag behöver kompletteras. Designreferensen är valfri och ska vara en https-länk.');
  const args={p_ide:row.ide_id,p_board_sha:row.board_sha,p_budget_bygge_sek:b[0],p_budget_verktyg_sek:b[1],p_budget_annonser_sek:b[2],p_budget_utskick_sek:b[3],p_mandat:mandat,p_acceptanskriterier:kriterier,p_designreferens:designref,p_kommentar:ideVarde(form,'kommentar')||null};
  const total=b.reduce((a,c)=>a+c,0);
  const fraga=(IDE_MOT.includes(row.board_kod)&&!ideAgarBeslut(row)?'Styrelsen rekommenderar '+row.board_kod+'. Du godkänner ändå.\n\n':'')+'Godkänn '+row.titel+'?\nTotal budget: '+kr(total)+'\nMandatet låses vid godkännandet; nya handlingar läggs till som mandattillägg och mer pengar som budgethöjning.\nBygge: '+kr(b[0])+'\nVerktyg: '+kr(b[1])+'\nAnnonser: '+kr(b[2])+'\nUtskick: '+kr(b[3])
@@ -7009,7 +7052,7 @@ async function ideOmkor(taskId,hojTill=0){
  finally{ideOmUpptagen=false;if(ok)await vyIdeer();else ideRita();}
 }
 // ---- val i tratten ----
-function ideFragaByt(text){if(!ideRedigerar)return true;if(!confirm(text))return false;ideRedigerar=false;return true;}
+function ideFragaByt(text){if(!ideRedigerar)return true;if(!confirm(text))return false;ideRedigerar=false;ideKriterieUtkast=null;return true;}
 // Adressen följer valet på Idéer-sidan, så att en omladdning öppnar den idé som visas och inte en gammal länk.
 // replaceState ger varken hashchange eller ny ruttning. Rör aldrig adressen på en annan sida.
 function ideAdress(hash){try{if(typeof history!=='undefined'&&/^#ideer(\/|$)/.test(location.hash)&&location.hash!==hash)history.replaceState?.(null,'',hash);}catch{}}
@@ -7068,7 +7111,7 @@ async function ideByFlik(k){
 async function ideUppdatera(){
  if(ideUpptagen)return;
  if(ideRedigerar&&!confirm('Uppdatera listan och kasta osparade beslutsfält?'))return;
- ideRedigerar=false;await vyIdeer();
+ ideRedigerar=false;ideKriterieUtkast=null;await vyIdeer();
  if((ideOsaker||ideUppOsaker||ideOmOsaker)&&ideRaderna()&&confirm('Listan är nu hämtad. Har du kontrollerat om den tidigare åtgärden redan genomförts? Gör inget nytt försök om statusen fortfarande är oklar.')){ideOsaker=ideUppOsaker=ideOmOsaker=false;ideMeddelande='';ideRita();}
 }
 async function ideFormular(form){
@@ -7105,7 +7148,11 @@ document.addEventListener('click',e=>{
 function ideIndata(e){
  const t=e.target;if(!t?.closest)return;
  const g=t.closest('[data-ide-form="godkann"]');
- if(g){ideRedigerar=true;const r=ideRad(g.dataset.ideId);if(r)ideSummering(g,r);return;}
+ if(g){
+  ideRedigerar=true;
+  if(t===ideFalt(g,'kriterier'))ideKriterieUtkast={id:g.dataset.ideId,sha:g.dataset.boardSha,text:t.value};
+  const r=ideRad(g.dataset.ideId);if(r)ideSummering(g,r);return;
+ }
  if(t.closest('[data-ide-form="research"],[data-ide-form="overstyr"]'))ideRedigerar=true;
  if(t.matches?.('[data-ide-komp-text]'))ideKompText=t.value;
  if(t.matches?.('[data-ide-komp-not]'))ideKompNot=t.value;

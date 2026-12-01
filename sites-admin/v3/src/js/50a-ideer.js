@@ -89,9 +89,9 @@ function ideFlikFor(row){if(row.status==='vantar_godkannande')return 'vantar';if
 const ideAgarBeslut=row=>String(row?.board_utlatande||'').startsWith('ÄGARENS BESLUT');
 const ideMaxRonder=row=>Number.isInteger(row?.max_ronder)&&row.max_ronder>0?row.max_ronder:null;
 // 118: 3–5 kriterier, ett per rad, 10–300 tecken, inga dubbletter (samma regel som databasen).
-function ideKriterier(text){const k=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(k.length<3||k.length>5||k.some(x=>x.length<10||x.length>300)||new Set(k.map(x=>x.toLocaleLowerCase('sv-SE'))).size!==k.length)return null;return k;}
+function ideKriterier(text,utlatande){return ideLasProduktprov(text,utlatande);}
 // @shared("js/05b-ide-produkttester.js")
-const ideAutoKriterier = ideProdukttester;
+function ideAutoKriterier(text){return ideProduktprov(text);}
 // Bara uttryckligen märkta bedömningar i Styrelsens frysta utlåtande räknas; inget fylls i efteråt.
 function ideBedomning(text){
  const rader=String(text||'').split(/\r?\n/),falt=[

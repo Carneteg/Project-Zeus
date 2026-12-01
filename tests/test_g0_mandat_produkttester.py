@@ -13,4 +13,4 @@ class StyrelsensProduktprov(unittest.TestCase):
                     ctx = {**rad, "ide_id": "id" if ar_ide else None}
                     goal = build_rad_goal(ctx, {**skill, "roll": roll},
                                           experts=None if roll == "expert" else [])
-                    self.assertEqual("Nästa 3 tester:" in goal, ar_ide and roll == "board")
+                    self.assertEqual("Produktprov: " in goal, ar_ide and roll == "board")

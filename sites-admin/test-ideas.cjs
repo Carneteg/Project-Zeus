@@ -20,13 +20,16 @@ function button(action,{budget=['100','50','0','0'],mandat=['publicera'],read=tr
 }
 async function main(){
  {const b=setup();
-  b.ctx.t='KÖR.\nStoppvillkor: kostnad över 500 kr/mån.\nNästa 3 tester: (1) Vattenstånd visas i centimeter. (2) Ort och mättid visas. (3) Saknade värden visas tydligt.';
-  const a=JSON.parse(JSON.stringify(b.run('ideaAutoKriterier(t)')));
-  assert.deepEqual(a,['Vattenstånd visas i centimeter','Ort och mättid visas','Saknade värden visas tydligt']);
+  b.ctx.svar="Produktprov: Visar vattenståndet i centimeter.\nProduktprov: Visar orten och mätningens tid.\nProduktprov: Visar ett meddelande när mätvärdet saknas.";
+  const prov=b.run('ideaAutoKriterier(svar)');
+  assert.deepEqual(Array.from(prov),["Visar vattenståndet i centimeter.","Visar orten och mätningens tid.","Visar ett meddelande när mätvärdet saknas."]);
+  assert.equal(b.run('ideaAutoKriterier("Nästa 3 tester: (1) Tre kundintervjuer.").length'),0);
   assert.equal(b.run('ideaAutoKriterier("KÖR: rimligt").length'),0);
-  assert.equal(b.run('ideaAutoKriterier("Nästa 3 tester: (1) Ort och mättid visas. (2) Kostnaden överstiger aldrig den godkända budgeten.").length'),1);
-  console.log('PASS product tests exclude administrative defaults and stop conditions');}
- let b=setup();await b.run('loadIdeas()');assert(b.run('ideaCanApprove(ideaRows[0])'));assert(/<textarea data-idea-kriterier[^>]*>/.test(b.node('ideaDetail').innerHTML));assert(!b.node('ideaDetail').innerHTML.includes('Kostnaden överstiger aldrig den godkända budgeten'));assert(b.node('ideaDetail').innerHTML.indexOf('<h3>Domaren</h3>')<b.node('ideaDetail').innerHTML.indexOf('<h3>Styrelsen</h3>'));
+  assert(b.run('ideaCriteria(ideaAutoKriterier(svar).join("\\n"),svar)'));
+  b.ctx.utfyllnad='Stoppa om mätstationen inte kan anges\nKostnaden överstiger aldrig den godkända budgeten\nInga siffror eller prestandapåståenden publiceras utan källa eller mätning';
+  assert.equal(b.run('ideaCriteria(utfyllnad,"Stoppvillkor: mätstationen inte kan anges.")'),null);
+ }
+ let b=setup();await b.run('loadIdeas()');assert(b.run('ideaCanApprove(ideaRows[0])'));assert(b.node('ideaDetail').innerHTML.indexOf('<h3>Domaren</h3>')<b.node('ideaDetail').innerHTML.indexOf('<h3>Styrelsen</h3>'));
  for(const status of ['analys','godkand','avslagen']){b.ctx.r={...row,status};assert(!b.run('ideaCanApprove(r)'));}
  b.ctx.r={...row,domare_utlatande:null};assert(!b.run('ideaCanApprove(r)'));console.log('PASS only completed board + judge permit approval');
  b=setup({readError:true});await b.run('loadIdeas()');assert(!b.run('ideaReady'));assert(b.node('ideaSubmit').disabled);console.log('PASS absent migration or read failure closes controls');

@@ -36,8 +36,8 @@ function ideGodkannHtml(row,dis){
   +'<fieldset class="ide-falt"><legend>2 · Mandat och acceptanskriterier</legend><p class="ide-underrubrik">Zeus får</p>'
   +Object.entries(IDE_MANDAT).map(([k,l])=>'<label class="ide-kryss"><input type="checkbox" name="mandat" value="'+k+'"'+(k==='publicera'&&row.kalla==='tobias'?' checked':'')+'> '+l+'</label>').join('')
   +(row.kalla==='tobias'?'<p class="dampad">Publicera är förvalt eftersom idén är din egen. Kryssa ur om Zeus inte ska publicera.</p>':'')
-  +'<label>Produktens acceptanskriterier<textarea name="kriterier" rows="5" required>'+esc(kriterieText)+'</textarea></label>'
-  +'<p class="dampad">'+(krit.length<3?'Zeus har ännu inte lämnat tre produkttester. Zeus kompletterar underlaget i en ny rond om försök återstår. Du kan också ange egna krav.':'Zeus har föreslagit produktprov. Du kan justera dem innan de låses.')+' Ange tre till fem prövbara krav, ett per rad.</p>'
+  +'<label>Produktprov som låses i mandatet<textarea name="kriterier" rows="4">'+esc(kriterieText)+'</textarea></label>'
+  +'<p class="dampad">'+(krit.length>=3&&krit.length<=5?'Styrelsens förslag är ifyllda. Du kan ändra dem före godkännandet.':'Styrelsen har inte lämnat 3–5 giltiga produktprov. Vid ett byggförslag kompletterar Zeus inom rondgränsen. Om försöken tar slut får den tekniska kön ett ärende. Du kan också ange egna produktprov.')+'</p>'
   +'<label>Designreferens (valfri https-länk)<input name="designref" type="url" maxlength="2000" placeholder="https://"></label>'
   +'<label>Kommentar (valfritt)<textarea name="kommentar" maxlength="2000" rows="2"></textarea></label></fieldset>'
   +'<fieldset class="ide-falt"><legend>3 · Sammanfattning</legend><ul data-ide-summering></ul><p class="dampad">Efter godkännandet skapar Zeus projektet, ritar systemkartan och startar bygget inom budget och mandat. Mandatet låses vid godkännandet. Nya handlingar (mandattillägg) och mer pengar (budgethöjning) godkänner du separat i projektet.</p>'
