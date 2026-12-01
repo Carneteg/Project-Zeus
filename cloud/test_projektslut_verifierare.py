@@ -27,11 +27,13 @@ class WorkerTests(TestCase):
     def test_idle_busy_and_unsupported_do_not_start_probe(self):
         probe = Mock()
         rpc = Mock()
-        for code in ("idle", "busy"):
+        for code, expected in (("idle", [worker.GET]),
+                               ("busy", [worker.GET, worker.WAKE_RECEIVER, worker.QUEUE_REVIEW])):
+            rpc.reset_mock()
             rpc.return_value = {"code": code}
             self.assertEqual(self.run_once(rpc, probe), {"code": code})
-            last_rpc = worker.WAKE_RECEIVER if code == "busy" else worker.GET
-            rpc.assert_called_with(last_rpc, {"p_projekt": self.project})
+            self.assertEqual([x.args for x in rpc.call_args_list],
+                             [(name, {"p_projekt": self.project}) for name in expected])
         rpc.reset_mock()
         result = worker.once("other", Path("/unused"), "team_fixture", rpc, probe=probe)
         self.assertEqual(result["code"], "projektadapter_saknas")

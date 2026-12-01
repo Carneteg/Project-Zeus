@@ -20,6 +20,7 @@ from scripts.elpriskollen_helhetsprov import _now
 
 GET = "zeus_projektslut_hamta_392"
 WAKE_RECEIVER = "zeus_besok_prov_ateruppta_393"
+QUEUE_REVIEW = "zeus_projektslut_granskning_koa_394"
 RENEW = "zeus_projektslut_fornya_392"
 REPORT = "zeus_projektslut_rapportera_392"
 MAX_BYTES = 64000
@@ -132,7 +133,7 @@ def once(project, checkout, team_id, rpc, *, probe=execute):
             # 394 may have been installed after a positive 393 round. Catch up only
             # from that still-current persisted report, never from a caller verdict.
             try:
-                rpc("zeus_projektslut_granskning_koa_394", scope)
+                rpc(QUEUE_REVIEW, scope)
             except Exception:
                 pass  # Older databases and a locked binding retain the previous outcome.
         return {"code": case["code"]}
