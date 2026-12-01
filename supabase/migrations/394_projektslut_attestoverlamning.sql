@@ -110,8 +110,8 @@ begin
   select id into ws from public.zeus_workspaces where slug='zeus' and status='aktiv';
   if ws is null then return jsonb_build_object('code','workspace_unavailable'); end if;
   perform set_config('zeus.projektslut_granskning_fn','1',true);
-  insert into public.agent_tasks (goal,workspace_id,source)
-    values ('[TEXTLÄGE] Granska det låsta produktprovets releasebevis i ett separat uppdrag.',ws,'projektslut_granskning')
+  insert into public.agent_tasks (goal,workspace_id,source,kostnadsvag)
+    values ('[TEXTLÄGE] Granska det låsta produktprovets releasebevis i ett separat uppdrag.',ws,'projektslut_granskning','vaxel')
     returning id into t;
   perform set_config('zeus.projektslut_granskning_fn',flag,true);
   insert into public.zeus_projektslut_granskning_394(arende_id,project_id,bindning,prov_digest,task_id)
@@ -128,7 +128,14 @@ grant execute on function public.zeus_projektslut_granskning_koa_394(uuid) to se
 create function public.zeus_projektslut_granskning_efter_prov_394()
 returns trigger language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
-  perform public.zeus_projektslut_granskning_koa_394((new.data->>'project_id')::uuid);
+  begin
+    perform public.zeus_projektslut_granskning_koa_394((new.data->>'project_id')::uuid);
+  exception when others then
+    -- Själva produktprovet ska gå att återläsa även om den separata kön
+    -- för stunden inte går att skriva. Ordinarie verifierare kan hämta upp det.
+    insert into public.agent_events(event_type,data) values ('projektslut_granskning_ko_fel_394',
+      jsonb_build_object('project_id',new.data->'project_id','sqlstate',sqlstate));
+  end;
   return new;
 end $$;
 revoke all on function public.zeus_projektslut_granskning_efter_prov_394()
@@ -217,6 +224,7 @@ declare
   t uuid;
   antal int;
   kor_om boolean;
+  flag text := coalesce(current_setting('zeus.uppdrag_fn',true),'');
 begin
   if public.zeus_request_role() is distinct from 'service_role' then
     raise exception '394: bara exekveraren pausar aktuellt arbete';
@@ -235,11 +243,14 @@ begin
   if not found then return jsonb_build_object('code','lost'); end if;
   kor_om := p_reason <> 'release_ej_styrkt' and antal < 3;
   if kor_om then
+    perform set_config('zeus.uppdrag_fn','1',true);
     update public.agent_tasks set status='pending',claimed_at=null,claimed_by=null,started_at=null,
       nasta_forsok_at=clock_timestamp()+antal*interval '5 minutes',error='394: '||p_reason
       where id=t;
+    perform set_config('zeus.uppdrag_fn',flag,true);
   else
-    update public.agent_tasks set status='failed',completed_at=clock_timestamp(),error='394: '||p_reason
+    -- 042 behandlar explicit spärr som terminal även med egen felregex.
+    update public.agent_tasks set status='failed',completed_at=clock_timestamp(),error='zeus_spärr: 394 '||p_reason
       where id=t;
   end if;
   insert into public.agent_events(event_type,task_id,worker_id,data) values
