@@ -150,10 +150,17 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
 
   // ---- räl ur vantar-läsning ----
   const d = await ctx.vantarLas();
-  const m = ctx.prRailFranVantar(d);
+  const olastRalsiffror = ctx.prRailFranVantar(d);
+  assert.equal(olastRalsiffror.zeusAntal, null, 'Zeus väntande utan läsbar klassning räknas inte');
+  assert.equal(olastRalsiffror.projekt.find(p=>p.id===P1).antal, null, '308-raden ersätter inte saknad ägarklass');
+  const klinje={...d,agar:{data:[
+    { ...D.zeus_agarbeslut[0],beslutsklass:'affar' },
+    { ...D.zeus_agarbeslut[1],project_id:null,beslutsklass:'agaratgard' },
+  ]}};
+  const m = ctx.prRailFranVantar(klinje);
   assert(m && m.projekt.length === 2, 'rälen visar aktiva projekt, inte avvecklade');
-  assert.equal(m.zeusAntal, 1, 'Zeus-raden räknar Zeus-beslut');
-  assert(m.projekt.some((p) => p.id === P1 && p.antal >= 1), 'Mingle har beslutsbadge');
+  assert.equal(m.zeusAntal, 1, 'Zeus-raden räknar läsbart klassade Zeus-beslut');
+  assert(m.projekt.some(p=>p.id===P1&&p.antal===1), 'Mingle har en klassad fråga');
   const railHtml = ctx.prRailHtml(m, P1);
   assert(railHtml.includes('Zeus själv'), 'ZEUS-grupp');
   assert(railHtml.includes('Mingle') && railHtml.includes('Polymorphic'), 'projektrader');
@@ -226,7 +233,11 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
     { id:oklassat,project_id:P1,status:'vantar',beslutsklass:null },
   ];
   ctx.aktuellRutt = ctx.RUTT.projektsida;
-  await ctx.BYGGDA.projektsida(P1);
+  const minglesBadge=()=>el('projektRail').innerHTML.split('href="#projektsida/'+P1+'"')[1]?.split('</a>')[0]||'';
+  await ctx.visaRutt('#vantar');
+  assert(minglesBadge().includes('Antal okänt')&&!minglesBadge().includes('3 beslut väntar'), 'Väntar på dig räknar inte råa 308-rader i rälen');
+  await ctx.visaRutt('#projektsida/'+P1);
+  assert(minglesBadge().includes('Antal okänt')&&!minglesBadge().includes('3 beslut väntar'), 'återkomst till projektet behåller okänt antal');
   const sida = el('vy').innerHTML;
   assert(sida.includes('Levererad PR #7') && !sida.includes('PR #8'), 'projektsidan visar klart kvitto, inte ofullständigt');
   assert(sida.includes('pr-sida') && sida.includes('pr-kedja'), 'projektsida med kedja');

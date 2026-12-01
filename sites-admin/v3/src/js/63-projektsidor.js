@@ -42,26 +42,32 @@ function prBadgeHtml(n,etikett){
  const t=n===null||n===undefined?'Antal okänt':(n===1?'1 beslut väntar':n+' beslut väntar');
  return '<span class="pr-rail-badge" aria-label="'+esc(etikett||t)+'" title="'+esc(etikett||t)+'">'+esc(prAntalText(n))+'</span>';
 }
-// Bygger rälens modell ur Väntar-på-dig-läsningen (samma källor, inga nya anrop).
+// Använd redan läst beslutskö och ägarklass. En 272-fråga utan exakt aktuellt mergeunderlag,
+// en oläsbar rad eller en oklassad fråga gör antalet för sin nivå okänt.
 function prRailFranVantar(d){
  if(!d)return null;
- const projektFel=!!d.projekt?.fel,koFel=!!d.ko?.fel,lageFel=!!d.lage?.fel;
+ const projektFel=!!d.projekt?.fel,lageFel=!!d.lage?.fel;
  const projekt=(d.projekt?.data||[]).filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'&&!arArkiverad(p)&&p.status!=='dödad');
- const ko=d.ko?.data||[];
+ const koOk=!d.ko?.fel&&Array.isArray(d.ko?.data);
+ const klassad=new Map((d.agar?.data||[]).map(r=>[r.id,r]));
+ const antal=new Map(),okanda=new Set();
+ if(koOk)for(const r of d.ko.data){
+  const pid=r.niva==='zeus'||!r.project_id?null:r.project_id;
+  if(r.kalla==='agarbeslut'){
+   const a=klassad.get(r.id);
+   const krav=a&&(a.project_id??null)===pid?apAgarklass(a):null;
+   if(krav===null){okanda.add(pid);continue;}
+   if(!krav)continue;
+  }
+  antal.set(pid,(antal.get(pid)||0)+1);
+ }
+ const forNiva=pid=>koOk&&!okanda.has(pid)?antal.get(pid)||0:null;
  const lageMap=d.lage?.data instanceof Map?d.lage.data:null;
- const zeusN=koFel?null:ko.filter(r=>r.niva==='zeus'||!r.project_id).length;
  const rader=projekt.map((p,i)=>{
   const lr=lageFel?undefined:lageRad(p.id,lageMap);
-  let n;
-  if(koFel&&lageFel)n=null;
-  else if(!koFel){
-   const franKo=ko.filter(r=>r.project_id===p.id).length;
-   const franLage=lageKant(lr)?(lageAntalVantar(lr)||0):0;
-   n=Math.max(franKo,franLage);
-  }else n=lageKant(lr)?lageAntalVantar(lr):null;
-  return {id:p.id,name:p.name,slug:p.slug||null,farg:prFarg(p,i),steg:prStegText(lr),antal:n,lr};
+  return {id:p.id,name:p.name,slug:p.slug||null,farg:prFarg(p,i),steg:prStegText(lr),antal:forNiva(p.id),lr};
  });
- return {zeusAntal:zeusN,projekt:rader,fel:projektFel||(projekt.length===0&&lageFel),lastAt:d.lastAt||Date.now()};
+ return {zeusAntal:forNiva(null),projekt:rader,fel:projektFel||(projekt.length===0&&lageFel),lastAt:d.lastAt||Date.now()};
 }
 function prRailArProjekt(){return !!(aktuellRutt&&aktuellRutt.niva==='projekt');}
 function prRailSatKlasser(){

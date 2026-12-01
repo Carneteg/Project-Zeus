@@ -60,14 +60,19 @@ saknar(roster,'0 av 8');
 const projektledare=k.agarTeamHtml(P,'projektledare',{hamtat:tid,projektledare:{
  forslag:{data:[{atgard:'bestall_byggorder',kontroll:'godkand',mal:'En ny delorder i kön',created_at:tid}]},
  verkstallighet:{data:[{lage:'vantar_slutbevis',updated_at:tid}]}
-},kopplatBeslut:{data:[{id:D,project_id:P,rubrik:'Fråga med explicit 390-bindning'}]}});
+},kopplatBeslut:{data:[{id:D,project_id:P,rubrik:'Fråga med explicit 390-bindning',risk:'En lagrad beslutsrisk',
+ alternativ:['Ett lagrat alternativ']}]}});
 har(projektledare,'godkände förslaget i skuggläge');
 har(projektledare,'Väntar på slutverifiering');
 saknar(projektledare,'Slutgrinden passerad');
 har(projektledare,'href="#projektsida/'+P+'/beslut/'+D+'"');
+har(projektledare,'<dt>Alternativ i kopplat beslutsunderlag</dt><dd>Ett lagrat alternativ</dd>');
+har(projektledare,'<dt>Risk i kopplat beslutsunderlag</dt><dd>En lagrad beslutsrisk</dd>');
 const felkopplat=k.agarTeamHtml(P,'projektledare',{hamtat:tid,
- kopplatBeslut:{data:[{id:D,project_id:G,rubrik:'Beslut i grannprojektet'}]}});
+ kopplatBeslut:{data:[{id:D,project_id:G,rubrik:'Beslut i grannprojektet',risk:'Risk från annat projekt',alternativ:['Fel alternativ']}]}});
 saknar(felkopplat,'Beslut i grannprojektet');
+saknar(felkopplat,'Risk från annat projekt');
+saknar(felkopplat,'Fel alternativ');
 
 const r={id:D,project_id:P,rubrik:'Stanna eller fortsätt',status:'misslyckad',svar:'ja',svar_av:'Ägare',
  skapad_at:tid,besvarad_at:tid,verkstalld_at:tid,omklassificerad_at:tid,omklassificerad_skal:'Ägaren måste avgöra den ekonomiska frågan.',

@@ -84,7 +84,7 @@ async function agarLasProjektExtra(pid,detalj){
  const [roller,projektledare,tidigare,agarbeslut]=await Promise.all([logg,ledare,historik,klassade]);
  const beslutId=projektledare?.verkstallighet?.data?.[0]?.agarbeslut_id;
  const kopplatBeslut=detalj?.id==='projektledare'&&UUID_RE.test(beslutId||'')?await agarLasKalla(()=>agarLasRader(
-  sb.from('zeus_agarbeslut').select('id,project_id,rubrik').eq('project_id',pid).eq('id',beslutId).limit(1),
+  sb.from('zeus_agarbeslut').select('id,project_id,rubrik,risk,alternativ').eq('project_id',pid).eq('id',beslutId).limit(1),
   r=>r?.project_id===pid&&r.id===beslutId&&!!agarText(r.rubrik))):null;
  return {roller,projektledare,tidigare,agarbeslut,kopplatBeslut,hamtat:new Date().toISOString()};
 }
@@ -209,6 +209,8 @@ function agarTeamHtml(pid,roll,extra){
   +'<dl class="agar-uppgifter">'+agarFalt('Slutsats',slutsats)+agarFalt('Motivering',motivering)
   +agarFalt('Alternativ',null)+agarFalt('Underlag',belagg)
   +agarFalt('Risk',null)+agarFalt('Nästa resultat eller steg',nasta)
+  +(kopplat?agarFalt('Alternativ i kopplat beslutsunderlag',agarAlternativText(kopplat.alternativ))
+    +agarFalt('Risk i kopplat beslutsunderlag',kopplat.risk):'')
   +agarFalt('Läge',ledare?.arbeteLage||(rad?RK_STATUS[rad.status][0]:null))
   +(ledare?agarFalt('Mandatkontroll av förslaget',ledare.forslagLage):'')+'</dl>'
   +(kopplat?'<p><a href="'+esc(agarHref(pid,'beslut',kopplat.id))+'">'+esc(kopplat.rubrik)+'</a></p>':
