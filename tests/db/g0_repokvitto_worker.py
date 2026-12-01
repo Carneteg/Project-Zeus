@@ -1,5 +1,6 @@
 """Provadapter för X6 och den ordinarie workern, utan GitHub- eller modelltrafik."""
 import base64
+from contextlib import ExitStack
 import json
 from pathlib import Path
 import re
@@ -20,6 +21,8 @@ REPO_ORG = "zeus-projekt-kvitto-prov"
 SYNTHETIC_REPO_ID = 38301232
 TEMPLATE_FILE = "ORDER.md"
 LEVERABEL = "docs/specifikation.md"
+FEL_MODELL = ("deepseek", "deepseek-flash")
+ALTERNATIV_MODELL = ("anthropic", "claude-sonnet-5-5")
 RPC = {
     "zeus_planrepo_ta_383": ":'p_run_id'::bigint",
     "zeus_planrepo_kontrollera_383": ":'p_project'::uuid, :'p_lease'::uuid, :'p_run_id'::bigint",
@@ -352,21 +355,26 @@ select jsonb_build_object(
 """, p=fixture["project"])
 
 
-def check_rollbacks(db, before, fixture, count):
+def check_rollbacks(db, before, fixture, count, receipts=1):
     db.execute("begin;\n" + ROLLBACK_SQL.read_text() + "\ncommit;")
     assert db.schema() == before, "383 återgav inte exakt föreschema"
-    assert db.json("select count(*) from zeus_repo_lasningar where project_id=:'p'::uuid;", p=fixture["project"]) == 1
+    assert db.json("select count(*) from zeus_repo_lasningar where project_id=:'p'::uuid;", p=fixture["project"]) == receipts
     assert db.json("select to_jsonb(board_sha) from zeus_projektmandat where project_id=:'p'::uuid;", p=fixture["project"]) == fixture["board_sha"]
     assert db.json("select count(*) from zeus_byggplaner where project_id=:'p'::uuid;", p=fixture["project"]) == count
     print("G0/X6: rollback återgav föreschema och bevarade mandat, läskvitto och planposter.", flush=True)
 
 
-def prove(db, directory, early):
-    fixture = setup(db)
+def apply_x6(db):
     before = db.schema()
     db.execute("begin;\n" + READY_SQL.read_text() + "\ncommit;")
     test = db.json("select to_jsonb(count(*)=2 and bool_and(ok)) from zeus_selftest_planens_repokvitto_383();")
     assert test is True
+    return before
+
+
+def prove(db, directory, early):
+    fixture = setup(db)
+    before = apply_x6(db)
     github = LocalGitHub(directory)
 
     if early:
@@ -420,6 +428,7 @@ where id=:'task'::uuid and status='completed';""", task=old_task)
         check_rejected_plan(db, fixture, task, plansvar(fixture, gap_number=missing_gap),
                             "zeus_spärr: del 1 spårar inte till ett steg i gapet (gap_steg)")
         print("G0/X6: den ordinarie grinden nekade utelämnad baslinjereferens och okänt gapsteg.", flush=True)
+        record_model(db, task, ALTERNATIV_MODELL)
     assert db.json("select count(*) from zeus_byggplaner where foreslagen_av_task=:'t'::uuid;", t=task) == 0
     plan = submit_plan(db, fixture, task)
     assert plan["repo_orsak"] is None and plan["repo_last_sha"] == proof["sha"]
@@ -436,6 +445,132 @@ where id=:'task'::uuid and status='completed';""", task=old_task)
     name = "Tidig plan fick avslag och exakt ett omtag" if early else "Privat repo och korrekt läskvitto före plan"
     print(f"G0/X6: {name}. Repo {github.repo}, verifierad lokal Git-SHA {proof['sha']}.", flush=True)
     check_rollbacks(db, before, fixture, expected["planer"])
+    if not early:
+        return db.json("""
+select jsonb_build_object('task', e.task_id, 'data', e.data, 'model', jsonb_build_array(l.provider,l.model))
+from agent_events e join zeus_vaxel_log l on l.task_id=e.task_id and l.status='klar'
+where e.task_id=:'task'::uuid and e.event_type='byggplan_foreslagen';
+""", task=task)
+
+
+def record_model(db, task, model):
+    # Samma bokföringsövergång som Växelns normala reservation och kvittens.
+    # Ingen leverantör anropas. Belopp och tokens kommer från provfixturen.
+    db.execute("""
+begin;
+insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, exekverare)
+select t.workspace_id,t.id,'skriva',:'provider',:'model','reserverad',0.01,'g0-lokal-fixtur'
+from agent_tasks t where t.id=:'task'::uuid;
+update zeus_vaxel_log set status='klar', kostnad_sek=0.01, tokens_in=10,tokens_out=10
+where task_id=:'task'::uuid and status='reserverad' and exekverare='g0-lokal-fixtur';
+commit;
+""", service=True, task=task, provider=model[0], model=model[1])
+
+
+def seed_actual_model_history(db, history):
+    # Händelsen kommer från det lyckade, körda plansvaret i en systerklon.
+    # Replikera den som lokal historik för att prova det ordinarie modellvalet.
+    model = tuple(history["model"])
+    assert model == ALTERNATIV_MODELL and history["data"]["plan_id"], history
+    db.execute("""
+insert into agent_tasks (id, goal, workspace_id, status, created_at, completed_at)
+select :'task'::uuid, 'Tidigare lokalt verifierat modellförsök', w.id, 'completed',
+       now()-interval '3 days', now()-interval '3 days' from zeus_workspaces w where w.slug='zeus';
+""", task=history["task"])
+    record_model(db, history["task"], model)
+    db.execute("""
+insert into agent_events (task_id,event_type,data)
+values (:'task'::uuid,'byggplan_foreslagen',:'evidence'::jsonb);
+insert into agent_events (event_type,data)
+select 'modellval', jsonb_build_object('phase','ranking','klass','skriva','workspace_id',w.id,
+  'locked',false,'selected',jsonb_build_object('provider',:'provider','model',:'model'))
+from zeus_workspaces w where w.slug='zeus';
+""", task=history["task"], evidence=history["data"], provider=model[0], model=model[1])
+
+
+def prove_model_error(db, directory, missing_baseline, history=None):
+    fixture = setup(db)
+    before = apply_x6(db)
+    github = LocalGitHub(directory)
+    private_repo(db, fixture, github)
+    if history:
+        seed_actual_model_history(db, history)
+    task = queue(db, fixture)
+    claim(db, fixture, task)
+    read_repo(db, fixture, task, github)
+    owners = db.json("""
+select coalesce(jsonb_agg(to_jsonb(a) order by a.id), '[]'::jsonb)
+from zeus_agarbeslut a where a.project_id=:'p'::uuid;
+""", p=fixture["project"])
+    missing_gap = max(step["nr"] for step in fixture["gap"]) + 1
+    reply = (plansvar(fixture, bound=False) if missing_baseline
+             else plansvar(fixture, gap_number=missing_gap))
+    reason = (f"zeus_spärr: planen hänvisar inte till den godkända baslinjen ([BASELINE {fixture['baseline']}])"
+              if missing_baseline else "zeus_spärr: del 1 spårar inte till ett steg i gapet (gap_steg)")
+    record_model(db, task, FEL_MODELL)
+    db.execute("""
+update agent_tasks set status='completed', completed_at=clock_timestamp(), result=:'resultat'
+where id=:'task'::uuid and claimed_by=:'w'::uuid and status='running';
+""", service=True, w=fixture["worker"], task=task, resultat=reply)
+    if not history:
+        # Två nya svep får inte skapa ett dubblettärende.
+        assert db.json("select to_jsonb(zeus_byggplan_planera());") is None
+        assert db.json("select to_jsonb(zeus_byggplan_planera());") is None
+    result = db.json("""
+select jsonb_build_object('status',t.status, 'reason',e.data->>'orsak',
+  'budgetrad', (select count(*)=1 and bool_and(l.kostnad_sek=0.01) from zeus_vaxel_log l
+     where l.task_id=t.id and l.status='klar'),
+  'oppna', (select count(*) from zeus_arende a where a.project_id=:'p'::uuid and a.task_id=t.id
+     and a.kalla='byggplan_omforsok' and a.migration='356' and a.status='oppen'
+     and a.beskrivning like '%' || (e.data->>'orsak') || '%'),
+  'resultat356', (select count(*) from agent_events x where x.task_id=t.id
+     and x.event_type='byggplan_planering_misslyckad' and x.data->>'orsak'=e.data->>'orsak'
+     and (x.data#>>'{lage,tillats}')::boolean=:'retry'::boolean),
+  'plans', (select count(*) from zeus_byggplaner p where p.project_id=:'p'::uuid),
+  'uppdrag', (select count(*) from agent_tasks x where x.goal like '[TEXTLÄGE] [BYGGPLAN ' || :'p' || ']%'),
+  'owner', (select coalesce(jsonb_agg(to_jsonb(a) order by a.id), '[]'::jsonb)
+     from zeus_agarbeslut a where a.project_id=:'p'::uuid))
+from agent_tasks t left join agent_events e on e.task_id=t.id and e.event_type='byggplan_forslag_nekat'
+where t.id=:'task'::uuid;
+""", task=task, p=fixture["project"], retry=bool(history))
+    assert result == {"status": "failed", "reason": reason, "budgetrad": True, "oppna": 0 if history else 1,
+                      "resultat356": 1, "plans": 0, "uppdrag": 1, "owner": owners}, result
+    if not history:
+        print(f"G0/356 beständigt felutfall: {reason}. En kostnadsbokföring, ett tekniskt ärende, ingen ny ägarfråga.", flush=True)
+        check_rollbacks(db, before, fixture, 0)
+        return
+    retry = db.json("select to_jsonb(zeus_byggplan_planera());")
+    assert retry and retry != task
+    retry_evidence = db.json("""
+select jsonb_build_object('via', e.data->>'via', 'orsak', t.goal,
+  'belagt', e.data#>'{omforsok_356,val_belagt}')
+from agent_events e join agent_tasks t on t.id=e.task_id
+where e.task_id=:'retry'::uuid and e.event_type='byggplan_planering';
+""", retry=retry)
+    assert retry_evidence["via"] == "omforsok_356" and retry_evidence["belagt"] is True, retry_evidence
+    assert reason in retry_evidence["orsak"]
+    assert db.json("select to_jsonb(zeus_byggplan_planera());") is None
+    claim(db, fixture, retry)
+    proof = read_repo(db, fixture, retry, github)
+    record_model(db, retry, ALTERNATIV_MODELL)
+    fixed = submit_plan(db, fixture, retry)
+    assert fixed["repo_last_sha"] == proof["sha"] and fixed["repo_lasning_id"] == proof["id"]
+    assert fixed["del"]["sokvagar"] == [LEVERABEL] and fixed["del"]["gap_steg"] == fixture["gap_step"]["nr"]
+    assert fixed["fragestatus"] == "vantar"
+    assert db.json("select to_jsonb(zeus_byggplan_planera());") is None
+    counters = count_and_mandate(db, fixture)
+    assert counters == {"mandat": fixture["board_sha"], "uppdrag": 2, "planer": 1, "bundna_planer": 1,
+                        "vantar": 1, "byggplats": 0, "infra": 0, "vercel": 0, "order": 0}, counters
+    print(f"G0/356 beständigt felutfall: {reason}. Ett ordinarie omtag med belagd alternativ modell gav rätt plan.", flush=True)
+    check_rollbacks(db, before, fixture, 1, receipts=2)
+
+
+def clone_fixture(admin, stack, suffix):
+    name = PROBE_DB + suffix
+    admin.execute(f"create database {name} template {PROBE_DB};")
+    stack.callback(admin.execute, f"drop database {name};")
+    admin.execute(f"alter database {name} set zeus.g0_fixture = 'local-only';")
+    return Database(admin.container, name)
 
 
 def main():
@@ -447,15 +582,15 @@ def main():
         raise RuntimeError("G0/X6 kräver en PostgreSQL-behållare utan nätverk.")
     original = Database(container, name)
     read_fixture(original)
-    late_name = PROBE_DB + "_tidig_plan"
     admin = Database(container, "postgres")
-    admin.execute(f"create database {late_name} template {name};")
-    try:
-        admin.execute(f"alter database {late_name} set zeus.g0_fixture = 'local-only';")
-        prove(original, Path(temp_dir) / "repo-forst", early=False)
-        prove(Database(container, late_name), Path(temp_dir) / "tidig-plan", early=True)
-    finally:
-        admin.execute(f"drop database {late_name};")
+    with ExitStack() as stack:
+        late = clone_fixture(admin, stack, "_tidig_plan")
+        missing_baseline = clone_fixture(admin, stack, "_saknad_baslinje")
+        wrong_gap = clone_fixture(admin, stack, "_fel_gap")
+        history = prove(original, Path(temp_dir) / "repo-forst", early=False)
+        prove(late, Path(temp_dir) / "tidig-plan", early=True)
+        prove_model_error(missing_baseline, Path(temp_dir) / "saknad-baslinje", missing_baseline=True)
+        prove_model_error(wrong_gap, Path(temp_dir) / "fel-gap", missing_baseline=False, history=history)
 
 
 if __name__ == "__main__":

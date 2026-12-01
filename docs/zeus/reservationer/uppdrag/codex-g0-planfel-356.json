@@ -10,5 +10,5 @@
   "klart": "Neka fel baslinje eller okänt gap med sin verkliga orsak, en riktig kostnadsbokning, rätt 356-väg och ingen felaktig ägarfråga. Simulerad modelltrafik och endast lokal kastbar PG16/Git.",
   "lage": "Beställt 2026-12-01. Staplad efter frysta och riktat provade #1232. Byggorderprovet ägs separat.",
   "gren": "codex/g0-planfel-356",
-  "pr": null
+  "pr": 1236
 }
