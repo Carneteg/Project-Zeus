@@ -132,7 +132,8 @@ and current_setting('zeus.g0_fixture',true)='local-only' and to_regclass('supaba
         match = re.search(r"agare constant text := '([^']+)';", OWNER.read_text())
         assert match, "Den etablerade ägarfixturen saknas."
         fixture_capacity(db)
-        order = approval(db,fixture["project"],plan,json.loads(match.group(1)))
+        fixture = fixture | {"owner": json.loads(match.group(1))}
+        order = approval(db,fixture["project"],plan,fixture["owner"])
         print("G0: ett simulerat ägar-ja gav exakt en verklig planbunden byggorder efter två nekade anrop.",flush=True)
         started = start_worker(db, fixture, github, plan, order)
         status = db.json("select to_jsonb(status) from zeus_byggplaner where id=:'id'::uuid;", id=plan["plan"])
