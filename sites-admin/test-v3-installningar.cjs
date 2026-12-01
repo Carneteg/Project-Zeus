@@ -137,6 +137,24 @@ function formular(itemId, rad, falt) {
                      && !h.includes('data-inst-angra="' + U(9) + '"') && h.includes('Ångra återställer hela transaktionen'), 'loggen avgränsas och Ångra finns för Zeus rad');
   else assert(h.includes('Ändringslogg · 1') && h.includes('Avstängd') && !h.includes('data-inst-angra'), 'loggen avgränsas och Ångra är avstängt');
   assert(h.includes('✓ Ansluten') && !h.includes(' disabled>Spara'), 'redigering är på');
+  {
+    const data = bas();
+    const gammalStandard = 'Intäktstrappan steg 5, planens mål: nettovinst en hel kalendermånad.';
+    const steg5 = inst('trappa.steg5_sek', 75000, 'heltal', { min: 1, max: 10000000, enhet: 'kr per månad', beskrivning: gammalStandard });
+    const steg4 = inst('trappa.steg4_sek', 50000, 'heltal', { min: 1, max: 10000000, beskrivning: 'Ägarens beskrivning för steg 4' });
+    data.zeus_installningar.push(steg4, steg5);
+    const brygga = setup({ data });
+    await brygga.ctx.vy();
+    const standard = nbsp(brygga.nod('vy').innerHTML);
+    assert(standard.includes('Board OS steg 5 · tröskel för styrelsens kvartalsförslag') && !standard.includes(gammalStandard), 'den äldre standardbeskrivningen visas som Board OS-inställning');
+    assert(standard.includes('Ägarens beskrivning för steg 4') && standard.includes('value="75000"'), 'det mätta steget och övriga beskrivningar förändras inte');
+    assert.equal(steg5.beskrivning, gammalStandard, 'den lästa raden skrivs inte om');
+    steg5.beskrivning = 'Ägarens <egen> beskrivning för steg 5';
+    await brygga.ctx.vy();
+    const egen = nbsp(brygga.nod('vy').innerHTML);
+    assert(egen.includes('Ägarens &lt;egen&gt; beskrivning för steg 5') && !egen.includes('Board OS steg 5 · tröskel för styrelsens kvartalsförslag'), 'ägarens text behålls och escapas');
+    assert.deepEqual(brygga.skrivningar(), [], 'textnormaliseringen kräver inga skrivningar');
+  }
   // K7: kortet Pengar visar de tre taken med värde, förbrukat och Ändra. Zeus egen drift kommer från arbetsytan.
   const pengar = h.slice(h.indexOf('id="fkPengar"'), h.indexOf('Vad Zeus får göra själv'));
   assert(pengar.includes('Zeus egen drift') && pengar.includes('500 kr') && pengar.includes('Förbrukat denna månad: 40 kr'), 'Zeus egen drift syns med värde och förbrukat');

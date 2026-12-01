@@ -54,6 +54,8 @@ Gränssnittet ska visa projektstatus, körbarhet och senaste körningsresultat s
 ## v2.0 — Målet: från idé till försäljning
 
 ### Målet
+Tobias beslut den 1 december 2026 sätter självständig projektstyrning och verifierad leverans i centrum. Zeus håller reda på vad som återstår per projekt, hanterar tekniska hinder inom mandatet och återupptar arbetet efter avbrott. Varje leverans bedöms mot projektets godkända krav. [Ägarbeslut](zeus/AGARBESLUT.md#portföljens-mål-2026-12-01)
+
 Zeus hämtar och tar emot idéer som Tobias godkänner. När en idé är godkänd sköter Zeus allt: produktbygge, marknadsföring och försäljning.
 
 Ändrat 2026-12-01 (Tobias: "uppdatera och ändra till att zeus skall lösa blockers av teknisk grund själv men affärsbeslut som skall eskaleras till mig"): tekniska blockers löser Zeus själv och lämnar aldrig till Tobias; affärsbeslut (mål, målgrupp, prioritering, väsentlig omfattning, pris, budget, kostnader, externa åtaganden) eskaleras beslutsfärdiga med alternativ, konsekvenser och rekommendation. Se kanon 2026-12-01 i [AGENTS.md](../AGENTS.md).

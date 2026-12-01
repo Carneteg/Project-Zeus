@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zeus.contracts/views/zeus_agartid_vecka.row.v2.json",
   "title": "Vy zeus_agartid_vecka: Tobias tid per vecka (040)",
-  "description": "Bara läsning, bara ägaren (security_invoker över zeus_tidslogg). vecka är veckans måndag; minuter är summan. Villkoret i alla faser: snittet de fyra senaste hela veckorna högst 300 minuter (se zeus_plan_grindar, fas = null).",
+  "description": "Bara läsning, bara ägaren (security_invoker över zeus_tidslogg). vecka är veckans måndag; minuter är summan av den loggade tiden. Vyn visar veckor med tidsloggar.",
   "type": "object",
   "required": [
     "vecka",
