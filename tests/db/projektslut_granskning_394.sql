@@ -108,8 +108,12 @@ begin
   end if;
   execute 'reset role';
   begin
+    -- Databasägaren ändrar endast den kastbara fixturen. Återställ också JWT
+    -- från de tidigare RPC-proven, eftersom RESET ROLE inte ändrar den.
+    perform set_config('request.jwt.claims','',true);
     update public.zeus_installningar set varde='true' where nyckel='nodstopp';
     execute 'set local role service_role';
+    perform set_config('request.jwt.claims','{"role":"service_role"}',true);
     if public.zeus_projektslut_granskning_spara_394(t,w,andra,observation)->>'code' is distinct from 'stale' then
       raise exception '394: stoppet lät en redan tagen claim fortsätta';
     end if;
