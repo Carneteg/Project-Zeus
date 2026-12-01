@@ -1,0 +1,16 @@
+{
+  "id": "codex-f1-repokallkvitto",
+  "vad": "Bygg F1:s skrivfria lås och omspel för extern GitHub-källinventering i den befintliga #671-läsaren.",
+  "kedjesteg": "F1 Repository Intelligence i #1241, extern källbedömning som följer #671 och #672.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "cloud/repo_aterbruk.py, cloud/test_repo_aterbruk.py, egen reservations- och överlämningsfil. Befintliga #671-gränser, ingen ändring av 237/250/330:s projektimport, registerposter, budget eller infrastruktur.",
+  "klart": "Ordinarie extern läsare utfärdar verifierbart repo-ID, full commit, faktiskt träd-SHA och ett deterministiskt skrivfritt inventeringsunderlag. Samma pin ger samma inventering efter att main flyttats. Repo-ID-byte, annat träd och avkortade uppslag nekas utan upstream-exekvering.",
+  "beroenden": "#1241, öppna #671:s byggscope och mergad #672. Befintlig GET-port och licensgrind. Import av ägarens befintliga repo fortsätter via 237/250/330.",
+  "kraver_tobias": "Inget nytt kostnads-, konto- eller importmandat. Ingen produktionsskrivning eller extern installation ingår.",
+  "lage": "Reserverad före byggstart. Första F1-delen, avgränsad till extern källidentitet och replay.",
+  "gren": "codex/f1-repokallkvitto",
+  "pr": null
+}
