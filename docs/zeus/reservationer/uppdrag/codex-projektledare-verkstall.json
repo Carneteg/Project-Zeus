@@ -1,0 +1,16 @@
+{
+  "id": "codex-projektledare-verkstall",
+  "vad": "Verkställ ett godkänt nästa internt steg i aktiva projekt och verifiera återupptagning mellan två projekt enligt Tobias beställning.",
+  "kedjesteg": "C7 steg 2 (#1139)",
+  "byggare": "codex",
+  "granskare": "fristående granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/390_projektledare_verkstall.sql, supabase/rollback/390_projektledare_verkstall.sql, supabase/migrations/STATUS.json (egen post), tests/db/projektledare_verkstall_*, tests/db/selftest.sh (eget prov), workers med projektledarens huvud, tillhörande riktade tester, docs/zeus/overlamning/codex-projektledare-verkstall.md",
+  "klart": "Tvåprojektstestet visar en riktig beställning, oberoende framsteg, väntan på ägarbeslut och idempotent återupptagning utan ny leverans av gammalt arbete.",
+  "beroenden": "377 i drift; C6-facit och strikt G0 inför aktivering.",
+  "kraver_tobias": "Beslut som rör affär, behörighet och eventuella kvarvarande aktiveringsvillkor.",
+  "lage": "Ny separat del av C7 efter skuggsteget. Inga ändringar på Claude-grenar.",
+  "gren": "codex/projektledare-verkstall",
+  "pr": null
+}
