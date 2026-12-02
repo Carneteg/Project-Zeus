@@ -141,6 +141,7 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
   assert(h.includes('Mer research (rond 2 av högst 3)') && h.includes('data-ide-form="research"'), 'mer research under taket');
   assert(h.includes('data-ide-atgard="avsla" data-ide-id="' + U(1) + '"'), 'avslå finns för den visade idén');
   // Dina underlag.
+  assert.match(h, /<summary class="primar">Ny idé<\/summary>/, 'Ny idé använder primärknappens stil på den inbyggda utfällaren');
   assert(h.includes('plan.md') && h.includes('Saknas: målgrupp, kostnad') && h.includes('data-ide-komp="' + U(20) + '"') && h.includes('data-ide-kor-anda="' + U(20) + '"'), 'ofullständigt underlag kan kompletteras eller köras ändå');
   assert(h.includes('data-ide-omkor="' + U(30) + '"') && h.includes('32 steg'), 'analysera igen efter stegtaket');
   assert(h.includes('data-ide-hoj="' + U(31) + '"') && h.includes('Höj budget till 25 kr'), 'höj budget efter budgetspärr');
