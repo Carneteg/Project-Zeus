@@ -127,7 +127,7 @@ for fall in med_produkttester med_delprov utan_produkttester styrelsen_vantar st
   if [[ "$fall" == med_produkttester ]]; then
     STYRELSESVAR=$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).board)' "$ROLL_OUTPUTS")
   fi
-  KRITERIER=$(node - "$REPO/sites-admin/src/js/05b-ide-produkttester.js" "$fall" "$STYRELSESVAR" <<'JS'
+  KRITERIER=$(node - "$REPO/tests/fixtures/g0-ide-produkttester.js" "$fall" "$STYRELSESVAR" <<'JS'
 const {readFileSync} = require("node:fs");
 const [path, testCase, boardText] = process.argv.slice(2);
 const parse = Function(readFileSync(path, "utf8") + "\nreturn ideProduktprov")();

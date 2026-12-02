@@ -24,7 +24,7 @@ if [[ $# == 1 ]]; then
     verifiera "$X6/cloud/provision.py" e1f03d3e8c087feeaa853d7f317b9e6f953e02c7
     verifiera "$X6/cloud/rpc_http.py" f82a4c5fcaf1aec8c2db4e3322bbee954c104d5f
     verifiera "$REPO/$BASELINE" d4985b725fea8054f9173ff32728b681ca5349a8
-    verifiera "$REPO/$HARNESS" 60cbc83584f870b1060c8916f43b6bdc65c7b924
+    verifiera "$REPO/$HARNESS" 67877fb15ebae1ffb4f4ee94b835c917274de071
     echo 'Stapelprov med separat pinnad 383.'
 else
     [[ -r "$X6/$MIG" && -r "$X6/$ATER" ]]
