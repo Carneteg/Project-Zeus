@@ -2,8 +2,8 @@
 \set ON_ERROR_STOP on
 BEGIN;
 DO $$ BEGIN
-  IF current_database() <> 'zeus_baslinje_lagesprov' OR to_regclass('public.agent_tasks') IS NOT NULL THEN
-    RAISE EXCEPTION 'Provet kräver en tom lokal databas med namnet zeus_baslinje_lagesprov';
+  IF current_database() !~ '^zeus_baslinje_lagesprov(_[0-9]+)?$' OR to_regclass('public.agent_tasks') IS NOT NULL THEN
+    RAISE EXCEPTION 'Provet kräver en tom lokal databas med namnet zeus_baslinje_lagesprov, eventuellt följt av ett numeriskt process-id';
   END IF;
 END $$;
 CREATE TABLE public.agent_tasks (id int PRIMARY KEY, goal text, status text, created_at timestamptz DEFAULT now());

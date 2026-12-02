@@ -6,9 +6,9 @@
   "granskare": "fristående Codex-underagent",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "scripts/prov/baslinje_lageskontroll.sql, tests/db/baslinje_lageskontroll.sql, egen reservation och överlämning",
+  "skrivomrade": "scripts/prov/baslinje_lageskontroll.sql, tests/db/baslinje_lageskontroll.sql och .sh, inkoppling i den delade tests/db/selftest.sh och dess matrisprov i tests/test_ci_databas_behovs.py, egen reservation och överlämning",
   "klart": "Kontrollen visar omgång, ärende och uppdrag vid motsägelse. Verkligt omtag, rapport och okänt underlag kan särskiljas i PostgreSQL.",
   "lage": "Samordnat i #143. Skrivfri diagnostik för #1243.",
   "gren": "codex/baslinje-lageskontroll",
-  "pr": null
+  "pr": 1290
 }
