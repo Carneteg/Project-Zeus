@@ -1,21 +1,23 @@
 \set ON_ERROR_STOP on
-select current_database() ~ '^zeus_selftest_k4393_[0-9]+$'
-  and current_setting('zeus.k4_test_fixture',true) = 'local-only'
-  and to_regclass('supabase_migrations.schema_migrations') is null as isolerad \gset
-\if :isolerad
-\else
-  \echo '143-provet kräver en kastbar 393-provdatabas.'
-  \quit 1
-\endif
+do $isolering$
+begin
+  if current_database() !~ '^zeus_selftest_k4393_[0-9]+$'
+     or current_setting('zeus.k4_test_fixture',true) is distinct from 'local-only'
+     or to_regclass('supabase_migrations.schema_migrations') is not null then
+    raise exception 'C7_143_PROVBAS: 143-provet kräver en kastbar 393-provdatabas.';
+  end if;
+end $isolering$;
 
 begin;
 set local statement_timeout='20s';
 set local zeus.moln_dispatch_av='1';
+set local zeus.c7_provprojekt=:'projekt';
 do $prov$
 declare
+  kedja record;
   underlag jsonb;
   forberedelse public.agent_tasks;
-  projekt uuid;
+  projekt constant uuid := current_setting('zeus.c7_provprojekt')::uuid;
   kravversion integer;
   kravhash text;
   release_sha text;
@@ -29,12 +31,23 @@ declare
   bygglage jsonb;
   hinder text[] := '{}';
 begin
-  select e.data into strict underlag from public.zeus_projektslut_kravunderlag_397 u
+  select e.data as underlag, u.task_id, g.task_id as release_task_id, g.arende_id,
+         g.bindning, g.prov_digest, r.data->'release' as observerad_release
+    into strict kedja from public.zeus_projektslut_kravunderlag_397 u
     join public.agent_events e on e.id=u.underlag_event_id and e.task_id=u.task_id
-    where e.event_type='projektslut_kravunderlag_sparat_397';
-  select t.* into strict forberedelse from public.zeus_projektslut_kravunderlag_397 u
-    join public.agent_tasks t on t.id=u.task_id;
-  projekt := (underlag->>'project_id')::uuid;
+    join public.zeus_projektslut_granskning_394 g on g.task_id=u.release_task_id
+    join public.agent_events r on r.task_id=g.task_id and r.event_type='projektslut_granskat_394'
+    where e.event_type='projektslut_kravunderlag_sparat_397' and g.project_id=projekt
+      and g.utfall='release_styrkt' and r.data->>'utfall'='release_styrkt'
+      and r.data->>'project_id'=projekt::text and r.data->>'arende_id'=g.arende_id::text;
+  underlag := kedja.underlag;
+  if (underlag->>'project_id',underlag->>'arende_id',underlag->>'release_task_id',
+      underlag->>'binding',underlag->>'proof_digest',underlag->'release') is distinct from
+     (projekt::text,kedja.arende_id::text,kedja.release_task_id::text,
+      kedja.bindning,kedja.prov_digest,kedja.observerad_release) then
+    raise exception 'C7_143_RELEASEBINDNING: 397-underlaget avviker från projektets granskade 394-release.';
+  end if;
+  select t.* into strict forberedelse from public.agent_tasks t where t.id=kedja.task_id;
   kravversion := (underlag#>>'{krav,version}')::integer;
   kravhash := underlag#>>'{krav,hash}';
   release_sha := underlag#>>'{release,sha}';
@@ -46,6 +59,7 @@ begin
   if underlag->'project_requirements_verified' is distinct from 'false'::jsonb
      or byggarfamiljer is distinct from '["anthropic","google"]'::jsonb
      or jsonb_array_length(alla_kriterier) is distinct from 5
+     or coalesce(release_sha,'') !~ '^[0-9a-f]{40}$'
      or release_sha is distinct from underlag#>>'{git,released_sha}'
      or forberedelse.status <> 'completed' or forberedelse.projekt_id is not null then
     raise exception '143: provbasen saknar den verkliga 397-kvittensen';

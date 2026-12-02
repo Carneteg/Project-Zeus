@@ -13,6 +13,10 @@ sh tests/db/projektslut_verifierare_392.sh "$ZEUS_TEST_DB"
 ZEUS_C7_KRAV_KONSUMENT=1 sh tests/db/projektslut_verifierare_392.sh "$ZEUS_TEST_DB"
 ```
 
+393-köraren provar först en ogiltig fixturmarkering i en egen session på samma kastbara databas. PostgreSQL stoppar före provtransaktionen med `C7_143_PROVBAS` och psql ger en felkod. Samma skydd gäller vid fel databasnamn, saknad fixturmarkering eller en befintlig Supabase-migrationshistorik.
+
+För det beställda projektet hämtar provet 394:s tidigare releaseobservation genom 397-uppgiftens främmande nyckel. Det jämför 397:s projekt, ärende, granskningsuppgift, bindning, provdigest och hela releaseobjektet med 394:s kvitto. Avvikelsen stoppar före den syntetiska granskningsuppgiften med `C7_143_RELEASEBINDNING`.
+
 Ordinarie körning kontrollerar leveransgränsen och skriver ut öppna förvillkor med namn. Den verkliga 397-raden innehåller fem frysta kriterier, två byggarfamiljer och samma release-SHA i Git- och releasebeviset. 143 avvisar både granskning och frysning på det färdiga underlagsuppdraget. Den ordinarie 143-sparfunktionen godkänner syntetisk referens med annan familj och fem bedömda kriterier på en separat, lokalt tagen uppgift. Projektets leveransläge och alla granskningsrader återställs efter provet.
 
 Konsumentläget ska ge felkoden `C7_143_KONSUMENT_SAKNAS` så länge de två förvillkoren reproduceras. `C7_143_BYGGARFAMILJ` visar att 143:s sparfunktion endast jämför den egna uppgiftens leverantörer. `C7_143_KRAVTACKNING` visar att samma databasfunktion inte kontrollerar att varje fryst kriterium är uppfyllt. Den äldre Python-vägen har en separat kriteriekontroll. Resultatet gäller den saknade konsumenten mellan uppgifterna. En syntetisk referens visar vad 143:s databasfunktion lagrar, och lämnar produktens sakkrav och leverans öppna. [143:s sparfunktion](https://github.com/Carneteg/Project-Zeus/blob/5bc82bded2ab5d138514791a3a0d432e2b6a399f/supabase/migrations/143_projekt_tillagg.sql#L905-L935) · [Pythonkontrollen](https://github.com/Carneteg/Project-Zeus/blob/5bc82bded2ab5d138514791a3a0d432e2b6a399f/granskning.py#L174-L196)
