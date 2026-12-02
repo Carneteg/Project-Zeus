@@ -24,13 +24,21 @@ RATT = (
     "RECOMMENDATION: Vänta på källbelägg innan temperaturen visas."
 )
 FORE_SUMMARY = "VÄNTA (WAIT): Underlaget behöver källor."
-EFTER_SUMMARY = "VÄNTA (WAIT): Mätstation, mättid och kommunens källbelägg saknas."
+EFTER_SUMMARY = (
+    "ÄNDRA (CHANGE), låg säkerhet. Station och mättid saknar källbelägg.\n"
+    "Budget: bygge 0 kr, verktyg 0 kr, annonser 0 kr.\n"
+    "Stoppvillkor: Avbryt om mätstationen saknar en verifierbar källa.\n"
+    "Nästa tre prov: identifiera stationen, kontrollera mättiden och pröva felvisningen.\n"
+    "Effort: S — tre avgränsade källprov.\n"
+    "Teknisk svårighet: Medel — station och tidsstämpel måste matcha.\n"
+    "Affärspotential: Osäker — köpare, betalningsvilja och kanal saknar belägg."
+)
 WORKER = "syntetisk-worker"
 VERIFIER = "strict independent task-completion verifier"
 
 
 class G0BoardVerifieringsomtag(unittest.TestCase):
-    def kor(self, *, ide=True, godkann_vid=2):
+    def kor(self, *, ide=True, ratta_memot=True, ratta_summary=True):
         board = test_ideer.TheBoard()
         board.setUp()
         self.addCleanup(board.tearDown)
@@ -70,16 +78,22 @@ class G0BoardVerifieringsomtag(unittest.TestCase):
                 self.fail("Den begränsade modellsekvensen tog aldrig slut")
             steg = (len(requests) - 1) % 3
             number = (len(requests) - 1) // 3 + 1
-            memo, summary = (FEL, FORE_SUMMARY) if number == 1 else (RATT, EFTER_SUMMARY)
+            memo = RATT if number > 1 and ratta_memot else FEL
+            summary = EFTER_SUMMARY if number > 1 and ratta_summary else FORE_SUMMARY
             is_verifier = VERIFIER in body.get("system", "")
             self.assertEqual(is_verifier, steg == 2)
             self.assertEqual(task["status"], "running")
             response = svar(kostnad=0)
             if steg == 2:
-                self.assertEqual(file_path.read_text(encoding="utf-8"), memo)
-                self.assertIn("AGENT SUMMARY:\n" + summary, body["messages"][0]["content"])
+                written_memo = file_path.read_text(encoding="utf-8")
+                self.assertEqual(written_memo, memo)
+                verifier_prompt = body["messages"][0]["content"]
+                self.assertIn("AGENT SUMMARY:\n" + summary, verifier_prompt)
                 verifieringar.append(number)
-                verdict = "VERIFIED" if number == godkann_vid else "FAILED: " + AVSLAG
+                # This synthetic verifier accepts the corrected file and summary together.
+                # Keeping the first answer on a later attempt must still produce a rejection.
+                corrected = written_memo == RATT and ("AGENT SUMMARY:\n" + EFTER_SUMMARY in verifier_prompt)
+                verdict = "VERIFIED" if corrected else "FAILED: " + AVSLAG
                 response["content"] = [{"type": "text", "text": verdict}]
             else:
                 if steg == 0 and number > 1:
@@ -129,11 +143,14 @@ class G0BoardVerifieringsomtag(unittest.TestCase):
         self.assertFalse(follows)
 
     def test_idea_board_stops_on_third_semantic_rejection(self):
-        task, _, requests, verifieringar, events, follows = self.kor(godkann_vid=None)
-        self.assertEqual(task["status"], "failed", task["_logs"])
-        self.assertEqual((len(requests), verifieringar), (9, [1, 2, 3]), task["_logs"])
-        self.assertEqual(events["agent_verification_exhausted"]["attempts"], 3)
-        self.assertFalse(follows)
+        for ratta_memot, ratta_summary in [(False, False), (True, False), (False, True)]:
+            with self.subTest(ratta_memot=ratta_memot, ratta_summary=ratta_summary):
+                task, _, requests, verifieringar, events, follows = self.kor(
+                    ratta_memot=ratta_memot, ratta_summary=ratta_summary)
+                self.assertEqual(task["status"], "failed", task["_logs"])
+                self.assertEqual((len(requests), verifieringar), (9, [1, 2, 3]), task["_logs"])
+                self.assertEqual(events["agent_verification_exhausted"]["attempts"], 3)
+                self.assertFalse(follows)
 
 
 if __name__ == "__main__":

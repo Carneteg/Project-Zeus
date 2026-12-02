@@ -8,9 +8,9 @@
   "status": "pågår",
   "skrivomrade": "Endast tests/test_g0_board_verifieringsomtag.py, egen överlämning och denna uppdragsrad.",
   "klart": "Nätlöst omprov genom verklig worker visar ett rättat och verifierat memo samt bevarat tak för tre respektive ett avslag.",
-  "beroenden": "Claudes #1270 på d01ab1e331cf44355075b22e2544aa9583dd6e33.",
+  "beroenden": "Claudes #1270 på main 359002b1dc5e08a75e6cb9f22c73772486c173c0.",
   "kraver_tobias": "Inget nytt ägarsvar, modellbudget eller produktionsingrepp.",
   "lage": "Fristående svartlådeprov med ordinarie runtime och syntetiska databas- och Växelsvar.",
   "gren": "codex/g0-board-verifieringsomtag-prov",
-  "pr": null
+  "pr": 1271
 }

@@ -11,3 +11,11 @@ Kör testet med python3 -m unittest discover -s tests -p test_g0_board_verifieri
 ## Synk efter F0-rättningen
 
 Claude har fört in huvudgrenens F0-rättning på #1270 9bc50a86. Testgrenen behåller samma verifieringsprov och utgår från den rättade basen inför ordinarie CI.
+
+## Integration med den publicerade rättningen
+
+På main `359002b1` fick provet ett rättat ÄNDRA-svar med säkerhet, budget per post, stoppvillkor, nästa tre prov och de tre fält som Kommandobryggan visar. Den syntetiska verifieraren jämför det faktiskt skrivna memot och den sammanfattning som den ordinarie workern skickade. Enbart rättad fil, enbart rättad sammanfattning och helt oförändrat svar når alla försökstaket utan anrop till nästa rond.
+
+I ett separat lokalt integrationsprov fick v3-klienten och PostgreSQL 16 samma sammanfattning från den slutförda testuppgiften. Klienten läste ÄNDRA, de tre bedömningarna, budget och stoppvillkor. I en kastbar databas frystes texten byteidentiskt. Funktionen `zeus_ide_auto_rond` förde hela texten till rond två. Upprepad kvittens gav fortfarande två ronder, en händelse, noll projektmandat och inget projekt. Transaktionen rullades tillbaka.
+
+Pythonprovet körs i ordinarie CI. Samkörningen av klient och databas gjordes lokalt med simulerat modellsvar och syntetiska rådsrader. En verklig modellbedömning av hela mötesprotokollet och utfallet på pilotkortet följs separat i [G0-journalen](https://github.com/Carneteg/Project-Zeus/issues/1134).
