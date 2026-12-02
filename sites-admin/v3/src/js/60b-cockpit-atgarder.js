@@ -28,16 +28,36 @@ function ckAgarArenden(rader){
  return (Array.isArray(rader)?rader:[]).filter(a=>a&&ckAtgardUUID(a.id)&&a.ansvarig==='agaren'&&a.kalla!=='underlag_vakt'
   &&['oppen','pagar'].includes(a.status)&&ckAtgardUUID(a.project_id)&&typeof a.rubrik==='string');
 }
+// Läs historiken med ett oföränderligt rad-ID. En uppdaterad tidpunkt ska inte flytta en rad mellan sidorna.
+async function ckLasGranskningsunderlag(sluttid){
+ const rader=[];
+ let efter='';
+ while(Date.now()<sluttid){
+  let fraga=sb.from('zeus_arende').select('id,pr_nummer,status,underlag,uppdaterad_at')
+   .eq('kalla','cockpit_arbetslage').order('id',{ascending:true}).limit(CK_ATGARD_MAX);
+  if(efter)fraga=fraga.gt('id',efter);
+  const {data,error}=await fraga;
+  if(Date.now()>=sluttid||error||!Array.isArray(data)||data.length>CK_ATGARD_MAX)throw new Error();
+  for(const rad of data){
+   if(!ckAtgardUUID(rad?.id)||rad.id<=efter)throw new Error();
+   efter=rad.id;
+   rader.push(rad);
+  }
+  // Som vid den tidigare läsningen avgör uppdateringstiden om två underlag har samma kontrolltid.
+  if(data.length<CK_ATGARD_MAX)return {data:rader.sort((a,b)=>String(b.uppdaterad_at).localeCompare(String(a.uppdaterad_at)))};
+ }
+ throw new Error();
+}
 async function ckLasAtgardUnderlag(timeoutMs=20000){
- const read=async(name,query,valid)=>{
+ const read=async(name,query,valid,max=CK_ATGARD_MAX)=>{
   let timer;
-  try{const {data,error}=await Promise.race([query,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error()),timeoutMs);})]);if(error||!Array.isArray(data)||data.length>CK_ATGARD_MAX||!data.every(valid))throw new Error();return {data,fel:null};}
+  try{const {data,error}=await Promise.race([query,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error()),timeoutMs);})]);if(error||!Array.isArray(data)||data.length>max||!data.every(valid))throw new Error();return {data,fel:null};}
   catch{return {data:null,fel:name+' kunde inte läsas fullständigt'};}
   finally{clearTimeout(timer);}
  };
  const [arbete,arenden,svar,ko,larm,agar]=await Promise.all([
   read('Arbetsläget',sb.from('zeus_arbetslage').select('*').order('ordning').limit(CK_ATGARD_MAX+1),r=>r&&typeof r.nyckel==='string'&&['pr','steg'].includes(r.typ)&&typeof r.synkad_at==='string'&&typeof r.sak==='string'&&(r.typ!=='pr'||Number.isInteger(r.pr)&&r.pr>0&&['oppen','utkast','mergad','stangd'].includes(r.pr_lage)&&(ckAtgardSha(r.head_sha)||r.pr_lage==='mergad'&&r.head_sha==null))),
-  read('Granskningsunderlaget',sb.from('zeus_arende').select('id,pr_nummer,status,underlag,uppdaterad_at').eq('kalla','cockpit_arbetslage').order('uppdaterad_at',{ascending:false}).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&ckAtgardMeta(r.underlag)),
+  read('Granskningsunderlaget',ckLasGranskningsunderlag(Date.now()+timeoutMs),r=>ckAtgardMeta(r.underlag),Infinity),
   read('Tidigare godkännanden',sb.from('zeus_agarbeslut').select('id,typ,pr_nummer,status,bunt,fragat_av,vid_ja,vid_nej,besvarad_at').in('status',['vantar','ja']).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&['vantar','ja'].includes(r.status)),
   read('Beslutskön',sb.from('zeus_beslutsko').select('*').order('skapad_at',{ascending:false}).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&typeof r.kalla==='string'&&typeof r.rubrik==='string'),
   // 306: öppna larm om att ett projekts repo inte kan läsas. Bara rubrik, hinder och antal försök läses ur underlaget.
