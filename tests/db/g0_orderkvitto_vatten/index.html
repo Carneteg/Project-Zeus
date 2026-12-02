@@ -248,8 +248,12 @@
       ortval.replaceChildren(...platser.map(plats => new Option(plats.name, plats.name)));
       document.getElementById('gemensam-tid').hidden = true;
       document.querySelectorAll('[data-badplats]').forEach(falt => { falt.hidden = false; });
-      document.getElementById('nivafel').textContent = badplatsdata.level_issue === 'source_unavailable'
-        ? 'Uppgifterna om vattenstånd från SMHI och Sjöfartsverket kunde inte läsas.' : '';
+      const nivafel = document.getElementById('nivafel');
+      if (badplatsdata.level_issue === 'incomplete_station') {
+        nivafel.textContent = 'Den senaste vattenståndsmätningen vid Malmö hamn är ofullständig eller motsägelsefull.';
+      } else if (badplatsdata.level_issue === 'source_unavailable') {
+        nivafel.textContent = 'Uppgifterna om vattenstånd från SMHI och Sjöfartsverket kunde inte läsas.';
+      }
       const temperaturfel = document.getElementById('temperaturfel');
 
       function visaBadplats() {
@@ -258,7 +262,8 @@
         matort.textContent = plats.name;
         const niva = badplatsdata.level;
         const regional = niva?.station === document.getElementById('nivastation').textContent;
-        visaObservation(regional ? niva : null, hamtat, nu, vattenstand, nivatid, nivakalla, 'cm RH 2000');
+        visaObservation(regional ? niva : null, hamtat, nu, vattenstand, nivatid, nivakalla, 'cm RH 2000',
+                       badplatsdata.level_issue === 'incomplete_station');
         nivakvalitet.textContent = nivatid.hasAttribute('datetime') && Object.hasOwn(kvaliteter, niva.quality)
           ? kvaliteter[niva.quality] : '';
         visaObservation(plats.temperature, hamtat, nu, badtemperatur, temperaturtid, temperaturkalla, '°C',

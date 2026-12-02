@@ -40,10 +40,12 @@ def tre_matningar():
             line('A8404192B06024D4', 'Scaniabadet', '2026-12-01T23:15:00Z', 5.2)]
 
 
-def capture_rows(rows):
+def capture_rows(rows, *, sea_data=None):
+    if sea_data is None:
+        sea_data = sea()
     result = {'resource_id': RID, 'fields': [{'id': f} for f in kallor.FIELDS.split(',')],
               'records': rows, 'total': len(rows)}
-    data = {kallor.SEA: json.dumps(sea()).encode(), kallor.CATALOG: json.dumps(catalog()).encode(),
+    data = {kallor.SEA: json.dumps(sea_data).encode(), kallor.CATALOG: json.dumps(catalog()).encode(),
             kallor.records_url(RID): json.dumps({'success': True, 'result': result}).encode()}
     return kallor.capture(NOW, data.__getitem__)
 
@@ -217,13 +219,31 @@ class Kallor(unittest.TestCase):
                             kallor.original_csv(CSV_URL)
                         self.assertEqual(fetch.call_count, 1)
 
+    def test_nyaste_nivaraden_och_tidigare_entydig_matning(self):
+        base = sea()['value'][0]
+        stamp = base['date']
+        for extra in ({'date': stamp + 1000, 'value': None, 'quality': 'G'},
+                      {'date': stamp + 1000, 'value': '2', 'quality': '?'},
+                      {'date': 'saknas', 'value': '2', 'quality': 'G'}):
+            with self.subTest(extra=extra):
+                for rows in ([base, extra], [extra, base]):
+                    data = capture_rows(tre_matningar(), sea_data={**sea(), 'value': rows})
+                    self.assertEqual(data['level_issue'], 'incomplete_station')
+                    self.assertEqual((data['level']['value'], data['level']['quality']), (0, 'G'))
+                    self.assertEqual(data['temperatures_today'], 3)
+                    self.assertFalse(data['regional_level_today'])
+                    self.assertFalse(data['three_bathing_temperatures_and_regional_level_today'])
+        earlier = {'date': stamp - 1000, 'value': None, 'quality': 'G'}
+        data = capture_rows(tre_matningar(), sea_data={**sea(), 'value': [base, earlier, base]})
+        self.assertIsNone(data['level_issue'])
+        self.assertTrue(data['three_bathing_temperatures_and_regional_level_today'])
+
     def test_conflicting_points_and_future_do_not_establish_a_level(self):
         doc = sea()
         doc['value'].append({**doc['value'][0], 'value': '1'})
-        with self.assertRaises(ValueError):
-            kallor.sea_level(doc, NOW)
+        self.assertEqual(kallor.sea_level(doc, NOW), (None, 'incomplete_station'))
         doc['value'] = [{'date': int(NOW.timestamp()*1000) + 3600000, 'value': '3', 'quality': 'G'}]
-        self.assertIsNone(kallor.sea_level(doc, NOW))
+        self.assertEqual(kallor.sea_level(doc, NOW), (None, None))
 
 
 if __name__ == '__main__':

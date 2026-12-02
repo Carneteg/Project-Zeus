@@ -182,6 +182,20 @@ class Badplatser(unittest.TestCase):
         expect(self.page.locator('.source')).to_contain_text('Senaste källkontroll')
         self.assertNotIn('intern teknisk feltext', self.page.locator('body').inner_text())
 
+    def test_nyare_trasig_havsniva_bevarar_daterad_niva_vid_alla_bad(self):
+        doc = test_kallor.sea()
+        point = doc['value'][0]
+        doc['value'].append({**point, 'date': point['date'] + 1800000, 'value': None})
+        data = test_kallor.capture_rows(test_kallor.tre_matningar(), sea_data=doc)
+        receipt = self.browser_receipt(data)
+        self.assertEqual([p['temperature']['day_status'] for p in receipt['places']], ['i dag'] * 3)
+        self.assertEqual(receipt['level']['day_status'], 'senast verifierad')
+        self.assertEqual(receipt['level']['display'], '0 cm RH 2000')
+        self.assertEqual(receipt['level']['quality'], 'G')
+        self.assertIn('Malmö hamn', receipt['level']['issue_display'])
+        self.assertFalse(receipt['all_measured_today'])
+        self.assertFalse(receipt['project_verified'])
+
     def test_en_trasig_matrad_genom_kalla_webbsida_och_kvitto(self):
         rows = test_kallor.tre_matningar()
         incomplete = dict(rows[0])
@@ -292,6 +306,7 @@ def read_metric(page, row, kind, captured, viewed, issue):
     else:
         expected = {
             ('level', 'source_unavailable'): 'Uppgifterna om vattenstånd från SMHI och Sjöfartsverket kunde inte läsas.',
+            ('level', 'incomplete_station'): 'Den senaste vattenståndsmätningen vid Malmö hamn är ofullständig eller motsägelsefull.',
             ('temperature', 'source_unavailable'): 'Uppgifterna om badtemperatur från Malmö stad kunde inte läsas.',
             ('temperature', 'incomplete_station'): 'Malmö stads mätserie för den här badplatsen är ofullständig eller motsägelsefull.',
         }
@@ -313,7 +328,7 @@ def read_metric(page, row, kind, captured, viewed, issue):
         today = measurement_day == viewed.astimezone(kallor.SWEDEN).date().isoformat()
         status = 'i dag' if today else 'äldre'
         label = 'I dag' if today else 'Senast uppmätt'
-        if not level and issue == 'incomplete_station':
+        if issue == 'incomplete_station':
             status, label = 'senast verifierad', 'Senast verifierade mätning'
         number = display_number(page, row['value'])
         formatted = page.evaluate("""s => new Intl.DateTimeFormat('sv-SE',

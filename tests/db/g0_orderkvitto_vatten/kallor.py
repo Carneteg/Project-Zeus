@@ -190,8 +190,8 @@ def samples(table, month, now, url, times):
             yield name, dict(item, at=iso(stamp), time_source=time_source)
 
 
-def station_month(rows):
-    """Return the month's selected row, its most recent uncontested timed value, and whether the latest is uncertain."""
+def station_readings(rows):
+    """Return the selected row, its most recent uncontested timed value, and whether the latest is uncertain."""
     times = {'at': {}, 'local_time': {}}
     undated = False
     for row in rows:
@@ -221,30 +221,41 @@ def sea_level(doc, now):
     station, parameter = doc['station'], doc['parameter']
     if str(station['key']) != '35152' or str(station.get('name', '')).casefold() != 'malmö hamn' or str(parameter['key']) != '6' or parameter['unit'] != 'cm':
         raise ValueError('Fel vattenståndsstation, parameter eller enhet')
-    values = {}
-    for row in doc['value']:
-        if not isinstance(row, dict) or row.get('quality') not in ('G', 'Y', 'O'):
+    rows = doc['value']
+    if not isinstance(rows, list):
+        raise ValueError('SMHI:s nivåserie saknar mätrader')
+    # Use the same rule as for a bathing station. A newer unusable row may
+    # invalidate the latest status without invalidating an older known value.
+    observations = []
+    for row in rows:
+        if not isinstance(row, dict) or type(row.get('date')) is not int:
+            observations.append({'issue': 'incomplete_station'})
             continue
         try:
-            timestamp = row['date']
-            if type(timestamp) is not int:
-                continue
-            stamp = datetime.fromtimestamp(timestamp / 1000, tz=timezone.utc)
-            if isinstance(row['value'], bool):
-                continue
-            number = float(row['value'])
-        except (KeyError, TypeError, ValueError, OverflowError, OSError):
+            stamp = datetime.fromtimestamp(row['date'] / 1000, tz=timezone.utc)
+        except (OverflowError, ValueError, OSError):
+            observations.append({'issue': 'incomplete_station'})
             continue
-        if stamp <= now and math.isfinite(number):
-            values.setdefault(stamp, set()).add((number, row['quality']))
-    if not values:
-        return None
-    stamp = max(values)
-    if len(values[stamp]) != 1:
-        raise ValueError('Motstridiga havsnivåer för samma mättid')
-    value, quality = values[stamp].pop()
-    return {'at': iso(stamp), 'value': value, 'source': 'SMHI och Sjöfartsverket', 'station': 'Malmö hamn',
-            'id': '35152', 'quality': quality, 'url': SEA_PAGE}
+        if stamp > now:
+            continue
+        point = {'at': stamp.isoformat().replace('+00:00', 'Z')}
+        try:
+            number = float(row['value'])
+            valid = (not isinstance(row['value'], bool) and math.isfinite(number)
+                     and row.get('quality') in ('G', 'Y', 'O'))
+        except (KeyError, TypeError, ValueError, OverflowError):
+            valid = False
+        if valid:
+            point.update(value=number, quality=row['quality'])
+        else:
+            point['issue'] = 'incomplete_station'
+        observations.append(point)
+    if not observations:
+        return None, None
+    _, previous, incomplete = station_readings(observations)
+    if previous:
+        previous.update(source='SMHI och Sjöfartsverket', station='Malmö hamn', id='35152', url=SEA_PAGE)
+    return previous, 'incomplete_station' if incomplete else None
 
 
 def capture(now, fetch=get, raw_dir=None, fetch_original=None):
@@ -267,7 +278,9 @@ def capture(now, fetch=get, raw_dir=None, fetch_original=None):
     level = None
     failures = (URLError, TimeoutError, ValueError, KeyError, TypeError, csv.Error)
     try:
-        level = sea_level(json.loads(read(SEA)), now)
+        level, level_issue = sea_level(json.loads(read(SEA)), now)
+        if level_issue:
+            errors.append('Malmö hamn: den senaste vattenståndsmätningen kunde inte bestämmas')
     except failures as exc:
         errors.append(f'SMHI: {exc}')
         level_issue = 'source_unavailable'
@@ -291,7 +304,7 @@ def capture(now, fetch=get, raw_dir=None, fetch_original=None):
                 if name not in latest:
                     by_station.setdefault(name, []).append(row)
             for name, rows in by_station.items():
-                selected, previous, incomplete = station_month(rows)
+                selected, previous, incomplete = station_readings(rows)
                 if incomplete and name not in station_issues:
                     errors.append(f'{name}: den senaste mätningen kunde inte bestämmas')
                     station_issues[name] = 'incomplete_station'
@@ -318,10 +331,11 @@ def capture(now, fetch=get, raw_dir=None, fetch_original=None):
         return measurement is not None and utc(measurement['at']).astimezone(SWEDEN).date() == now.astimezone(SWEDEN).date()
 
     today = sum(is_today(p['temperature']) and p['temperature_issue'] is None for p in places)
-    all_today = today == len(PLACES) and is_today(level) and not errors
+    level_today = level_issue is None and is_today(level)
+    all_today = today == len(PLACES) and level_today and not errors
     return {'captured_at': iso(now), 'level': level, 'level_issue': level_issue, 'places': places, 'sources': receipt, 'errors': errors, 'missing_original_offset': original_status,
             'malmo_license_id': license_id, 'temperature_source_issue': temperature_source_issue,
-            'temperatures_today': today, 'regional_level_today': is_today(level),
+            'temperatures_today': today, 'regional_level_today': level_today,
             'three_bathing_temperatures_and_regional_level_today': all_today, 'project_verified': False}
 
 
@@ -349,7 +363,7 @@ def main():
     print(receipt)
     print(f"Temperaturer från dagens svenska datum: {record['temperatures_today']}/{len(PLACES)}. "
           f"Dagens regionala vattenstånd: {record['regional_level_today']}. Skarp produktleverans: ej prövad.")
-    if (record['level_issue'] or not record['level'] or record['temperature_source_issue']
+    if (not record['level'] or record['temperature_source_issue']
             or not any(p['temperature'] or p['reported_without_zone'] for p in record['places'])):
         raise SystemExit('Ofullständigt källprov. Mätunderlag och synliga luckor står i artefakten.')
 
