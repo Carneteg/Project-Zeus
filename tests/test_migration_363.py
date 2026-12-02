@@ -299,7 +299,11 @@ class Migration363(unittest.TestCase):
         self.assertIn("353", z.forutsattningar("363", MIG, STATUS))
 
     def test_vaxeln_och_molnet_rors_inte(self):
-        ut = subprocess.run(["git", "diff", "--name-only", "49233446", "--", "supabase/functions", "cloud", "cloud_runtime.py"],
+        # Kontrollera ändringen som införde 363 (#1112). Senare arbete i molnet
+        # hör inte till den historiska migrationens skrivområde.
+        mig_commit = "1789be6a0ed157bdaa7d939614498858493caf7e"
+        ut = subprocess.run(["git", "diff", "--name-only", f"{mig_commit}^", mig_commit,
+                             "--", "supabase/functions", "cloud", "cloud_runtime.py"],
                             cwd=ROOT, capture_output=True, text=True)
         if ut.returncode == 0:
             self.assertEqual(ut.stdout.strip(), "")

@@ -201,6 +201,62 @@ test('all required labels appear in the existing decision surface',()=>{
  c.set(s);const h=c.html(d);for(const x of ['Behöver min åtgärd nu','Väntar på Zeus eller extern part','Kommande beslut','Ansvarig','Blockerare','Konsekvens','Nästa steg','Bevis'])assert.ok(h.includes(x),x);
  assert.ok(h.includes('<details class="ck-atgard-grupp ck-atgard-vantar"'),'Zeus-väntan är hopfälld');
 });
+
+function pagedReviewSource({laterPage='ok',equalReviewTimes=null,newestEligible=true}={}){
+ const snapshot=question(ready());
+ const closedId='00000000-0000-4000-8000-000000009898';
+ const current=snapshot.arenden.data[0].underlag;
+ const closed={...current,pr:898,pr_lage:'mergad',grupp:'lost',beslut_id:closedId,
+  lank:'https://github.com/Carneteg/Project-Zeus/pull/898',
+  granskning_url:'https://github.com/Carneteg/Project-Zeus/pull/898#pullrequestreview-1'};
+ snapshot.arbete.data.push({...snapshot.arbete.data[0],nyckel:'pr-898',pr:898,
+  pr_lage:'mergad',lank:closed.lank});
+ snapshot.svar.data.push({...snapshot.svar.data[0],id:closedId,pr_nummer:898,bunt:'cockpit272:898:'+HEAD});
+ snapshot.ko.data.push({...snapshot.ko.data[0],id:closedId,rubrik:'Tidigare hanterad #898'});
+ const driftId='00000000-0000-4000-8000-000000009899';
+ snapshot.svar.data.push({id:driftId,pr_nummer:898,typ:'drift_migration',status:'vantar',fragat_av:'claude',bunt:'drift:349'});
+ snapshot.ko.data.push({...snapshot.ko.data[0],id:driftId,rubrik:'Separat driftfråga om den mergade PR:n'});
+ const waiting={...current,grupp:'vantar',redo:false};
+ const old={...(newestEligible?waiting:current)};
+ if(!equalReviewTimes)old.kontrollerad_at=new Date(NOW-1000).toISOString();
+ const rows=Array.from({length:500},(_,i)=>({...old,pr:2000+i,
+  lank:'https://github.com/Carneteg/Project-Zeus/pull/'+(2000+i),
+  granskning_url:'https://github.com/Carneteg/Project-Zeus/pull/'+(2000+i)+'#pullrequestreview-1'}));
+ rows[0]=old;
+ rows.push(closed,newestEligible?current:waiting);
+ const records=rows.map((m,i)=>({id:'00000000-0000-4000-8001-'+String(i+1).padStart(12,'0'),
+  pr_nummer:m.pr,status:m.pr_lage==='mergad'?'lost':'oppen',uppdaterad_at:m.kontrollerad_at,underlag:m}));
+ if(equalReviewTimes){
+  records[0].uppdaterad_at=equalReviewTimes[0];
+  records.at(-1).uppdaterad_at=equalReviewTimes[1];
+ }
+ const calls=[];
+ const tables={zeus_arbetslage:snapshot.arbete.data,zeus_agarbeslut:snapshot.svar.data,zeus_beslutsko:snapshot.ko.data};
+ const sb={from(table){
+  let source='',after='',limit,order;
+  return {
+   select(){return this;},
+   eq(column,value){if(column==='kalla')source=value;return this;},
+   in(){return this;},
+   order(column,options={}){order={column,ascending:options.ascending};return this;},
+   limit(value){limit=value;return this;},
+   gt(column,value){assert.equal(column,'id');after=value;return this;},
+   then(resolve,reject){
+    let result={data:tables[table]||[],error:null};
+    if(source==='cockpit_arbetslage'){
+     calls.push({after,limit,order});
+     result.data=records.filter(r=>r.id>after).slice(0,limit);
+     if(after&&laterPage==='timeout')return new Promise(()=>{});
+     if(after&&laterPage==='error')result={data:null,error:{message:'Syntetiskt läsfel efter första sidan'}};
+     if(after&&laterPage==='repeat')result.data.unshift(records[499]);
+    }
+    return Promise.resolve(result).then(resolve,reject);
+   }
+  };
+ }};
+ return {client:env(sb),calls,closedId,driftId};
+}
+
 async function asyncTests(){
  const make=(table,result)=>{const q={};for(const k of ['select','eq','in','order','limit'])q[k]=()=>q;q.then=(a,b)=>Promise.resolve(result).then(a,b);return q;};
  const sb={from:t=>make(t,{data:null,error:{message:'denied'}})};
@@ -214,6 +270,58 @@ async function asyncTests(){
  await stable.vyCockpit();assert.equal(stable.ckLive.sig,'existing-map','oförändrat beslutsunderlag får inte tvinga om kartan eller ta bort arbetssignalen');tests++;
  const hang=env({from:()=>({select(){return this},order(){return this},eq(){return this},in(){return this},limit(){return this},then(){}})});
  const timeout=await hang.read(5);assert.equal(timeout.ko.data,null);assert.match(timeout.ko.fel,/kunde inte läsas/);tests++;
+
+ const {client,calls,closedId}=pagedReviewSource();
+ const pages=await client.read();
+ assert.equal(pages.arenden.fel,null,'mer än en sida är en komplett granskningskälla');
+ assert.equal(pages.arenden.data.length,502);
+ assert.deepEqual(calls.map(x=>x.after),['','00000000-0000-4000-8001-000000000500']);
+ assert.ok(calls.every(x=>x.order.column==='id'&&x.order.ascending&&x.limit===500),'oföränderligt ID styr båda sidorna');
+ pages.lastAt=NOW;
+ const complete=client.project(d,pages,NOW);
+ assert.equal(complete.antal.nu,1,'aktuellt underlag läses på andra sidan');
+ assert.equal(complete.grupper.nu[0].knapp.url,'#beslut');
+ assert.equal(Object.values(complete.grupper).flat().some(r=>r.id==='pr-898'||r.id==='beslut-'+closedId),false,
+  'mergad PR med äldre kökort återkommer inte');
+ assert.equal(client.project(d,pages,NOW+60001).antal.nu,null,'gammal komplett läsning blir också okänd');
+ tests++;
+
+ const updateTimes=[
+  ['2026-11-08T18:00:00+00:00','2026-11-08T18:00:00.1+00:00'],
+  ['2026-11-08T18:00:00.000001+00:00','2026-11-08T18:00:00.000002+00:00'],
+  ['2026-11-08T19:00:00+01:00','2026-11-08T18:00:00.1+00:00']
+ ];
+ for(const times of updateTimes){
+  const {client}=pagedReviewSource({equalReviewTimes:times});
+  const result=await client.read();
+  result.lastAt=NOW;
+  assert.equal(client.project(d,result,NOW).antal.nu,1,'senaste uppdatering vinner vid samma kontrolltid: '+times.join(' / '));
+  tests++;
+ }
+ const {client:blockedClient}=pagedReviewSource({equalReviewTimes:updateTimes[0],newestEligible:false});
+ const blocked=await blockedClient.read();
+ blocked.lastAt=NOW;
+ const blockedPicture=blockedClient.project(d,blocked,NOW);
+ assert.equal(blockedPicture.antal.nu,0,'det äldre redo-kortet får inte dölja att PR:n väntar nu');
+ assert.equal(Object.values(blockedPicture.grupper).flat().some(r=>r.knapp),false);
+ tests++;
+
+ for(const laterPage of ['error','repeat','timeout']){
+  const {client,calls,closedId,driftId}=pagedReviewSource({laterPage});
+  const partial=await client.read(laterPage==='timeout'?60:20000);
+  assert.equal(calls.length,2);
+  assert.equal(partial.arenden.data,null,'en ofullständig serie lämnar inga delresultat');
+  assert.match(partial.arenden.fel,/Granskningsunderlaget kunde inte läsas/);
+  partial.lastAt=NOW;
+  const picture=client.project(d,partial,NOW);
+  assert.equal(picture.antal.nu,null);
+  assert.equal(Object.values(picture.grupper).flat().some(r=>r.knapp),false);
+  assert.equal(picture.grupper.kommande.some(r=>r.id==='beslut-'+closedId),false,
+   'en stängd mergefråga återkommer inte när granskningskällan är ofullständig: '+laterPage);
+  assert.equal(picture.grupper.kommande.some(r=>r.id==='beslut-'+driftId),true,
+   'en separat driftfråga om samma PR ligger kvar');
+  tests++;
+ }
  console.log(tests+' Cockpit action cases passed');
 }
 asyncTests().catch(e=>{console.error(e);process.exitCode=1;});
