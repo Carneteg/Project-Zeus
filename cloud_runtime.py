@@ -22,6 +22,13 @@ PREFIXES = ('docs/cloud/', 'docs/rad/')
 SUFFIXES = {'.md', '.txt', '.json', '.csv', '.html', '.css', '.js', '.mjs', '.ts', '.tsx', '.py', '.svg', '.yaml', '.yml', '.toml', '.sql'}
 DENIED = ('.env', 'secret', 'credential', 'password', 'token', 'private_key', 'id_rsa', 'node_modules', '__pycache__', '.git')
 CONTEXT_FILE = 'docs/cloud/KONTEXT.md'
+ZEUS_WRITE_SCOPE = {
+    'text': 'Arbeta endast med Zeus-noter i docs/cloud/.',
+    'rad_text': ('Rådsuppdrag: skriv endast den Markdown-fil som uppdraget anger '
+                 'i det tilldelade rådets mapp. Rådets verktyg kontrollerar sökvägen.'),
+    'bygge': ('Bygguppdrag: skriv endast inom bygguppdragets tilldelade arbetskopia '
+              'och de sökvägar som dess verktygspolicy tillåter.'),
+}
 MAX_CONTEXT = 8_000
 MAX_FILES = 1000
 # The workflow has a hard 30-minute timeout. Every task must stop after 20
@@ -577,12 +584,7 @@ def run_once(w, c, root):
             kwargs['tool_policy'] = task_tool_policy(root, mode, kwargs.get('tool_policy'))
             # Zeus's curated context belongs to Zeus tasks only.
             if slug == 'zeus':
-                goal = goal + '\n\n=== ZEUS CONTEXT ===\n' + context
-                if mode == 'rad_text':
-                    goal += ('\nRådsuppdrag: skriv endast den Markdown-fil som uppdraget anger '
-                             'i det tilldelade rådets mapp. Rådets verktyg kontrollerar sökvägen.')
-                else:
-                    goal += '\nArbeta endast med Zeus-noter i docs/cloud/.'
+                goal = goal + '\n\n=== ZEUS CONTEXT ===\n' + context + '\n' + ZEUS_WRITE_SCOPE[mode]
             return w.agent.run_agent(goal, **kwargs)
 
         patched = []

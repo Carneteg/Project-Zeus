@@ -10,7 +10,7 @@
   "klart": "Ordinarie molnadapter skickar rätt uppdragstext för råd och vanliga Zeus-noter. Befintlig behörighetskontroll nekar andra filer. Godkänd separat granskning och CI ska finnas före införande.",
   "beroenden": "main 359002b1dc5e08a75e6cb9f22c73772486c173c0. Körning 46872033988 visar motsägelsen.",
   "kraver_tobias": "Inget nytt mandat eller budgetbeslut.",
-  "lage": "Reserverad efter konstaterad konflikt mellan molnets gemensamma brief och rådets exakta anteckningsfil.",
+  "lage": "Första fristående läsningen fann samma äldre kollision i Zeus-byggläget. Rådets och byggets sökvägsbesked har riktade prov genom molnadaptern. 79 av 79 lokala molnadapterprov gröna.",
   "gren": "codex/g0-radets-molnkontext",
-  "pr": null
+  "pr": 1277
 }

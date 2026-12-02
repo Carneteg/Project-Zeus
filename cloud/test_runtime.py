@@ -765,6 +765,9 @@ class CloudBuildRun(unittest.TestCase):
     @patch.object(m, 'SPLIT_BUILD_READY', True)
     @patch.object(m, 'can_park', return_value=True)
     def test_zeus_build_keeps_the_zeus_context(self, _park):
+        import leverans
+
+        (self.root / m.CONTEXT_FILE).write_bytes((REPO / m.CONTEXT_FILE).read_bytes())
         w, db = self.worker()
         w.task = {'id': 'task-id', 'goal': 'Bygg funktionen', 'workspace_id': 'zeus-id', 'bygg_godkannande_id': 'g1'}
         db.rpc_rows['zeus_moln_zeus_sokvagar_for_uppdrag'] = {
@@ -772,8 +775,23 @@ class CloudBuildRun(unittest.TestCase):
             'sokvagar': ['scripts/zeus_cloud_probe_20261027_v5.py',
                          'tests/test_zeus_cloud_probe_20261027_v5.py'],
         }
+        def run_task(client, wid, task, timeout, runner):
+            delivery = leverans.Leverans(self.root / 'repo', task['id'])
+            runner(task['goal'], tool_policy=delivery.build_policy())
+
+        w.run_task = run_task
+        w.agent.run_agent = Mock(return_value={'status': 'completed'})
         self.assertEqual(m.run_once(w, db, self.root), 0)
-        self.assertIn('=== ZEUS CONTEXT ===', w.seen_goals[0])
+        w.agent.run_agent.assert_called_once()
+        goal = w.agent.run_agent.call_args.args[0]
+        self.assertIn('KONTEXT.md är en skyddad brief', goal)
+        self.assertIn('Bygguppdrag: skriv endast inom bygguppdragets tilldelade arbetskopia', goal)
+        self.assertNotIn('Arbeta endast med Zeus-noter i docs/cloud/.', goal)
+        policy = w.agent.run_agent.call_args.kwargs['tool_policy']
+        for path in db.rpc_rows['zeus_moln_zeus_sokvagar_for_uppdrag']['sokvagar']:
+            self.assertIsNone(policy('write_file', {'path': path}))
+        self.assertFalse(policy('write_file', {'path': 'docs/cloud/note.md'})['success'])
+        self.assertFalse(policy('write_file', {'path': 'scripts/other.py'})['success'])
 
     @patch.object(m, 'SPLIT_BUILD_READY', True)
     @patch.object(m, 'can_park', return_value=True)
