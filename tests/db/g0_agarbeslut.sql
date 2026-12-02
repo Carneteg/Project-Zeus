@@ -22,6 +22,8 @@ reset role;
 reset session authorization;
 select set_config('request.jwt.claims', '', true) as tom \gset
 
+-- Arbetande uppdrag som fallerar går genom databasens ordinarie felköhantering.
+update agent_tasks set status='running' where rad_id in (select rond from g0_rondfall);
 -- Exakt en expert misslyckas i varje rond. Den andra experten och Domaren hinner lämna sina svar.
 update agent_tasks set status='failed', error='Syntetiskt verifieringsfel' where id in
   (select distinct on (rad_id) id from agent_tasks join g0_rondfall on rond=rad_id
@@ -48,15 +50,16 @@ begin
   for f in select * from g0_rondfall loop
     select * into strict idekort from zeus_ide_status where ide_id=f.ide;
     if idekort.domare_kod is distinct from 'STOPPA'
-       or (select count(*) from agent_tasks where rad_id=f.rond and rad_roll='expert' and status='failed') <> 1 then
+       or (select count(*) from agent_tasks where rad_id=f.rond and rad_roll='expert' and status='failed' and i_felko) <> 1 then
       raise exception '%: domslut eller expertfel saknas', f.fall;
     end if;
     if f.fall='boardfel' then
       if idekort.status <> 'analys' or idekort.board_uppdrag_status is distinct from 'failed'
-         or idekort.board_sha is not null then raise exception 'Board-felet gav fel utgångsläge'; end if;
+         or idekort.board_uppdrag_i_felko is not true or idekort.board_sha is not null then raise exception 'Board-felet gav fel utgångsläge'; end if;
       beslut := zeus_ide_board_overstyr(f.ide, 'Jag går vidare med den syntetiska piloten efter domslutet.');
       select * into strict idekort from zeus_ide_status where ide_id=f.ide;
-      if idekort.board_kod is distinct from 'OKLAR' or idekort.board_sha is distinct from beslut->>'board_sha' then
+      if idekort.board_kod is distinct from 'OKLAR' or idekort.board_sha is distinct from beslut->>'board_sha'
+         or idekort.board_uppdrag_status is distinct from 'cancelled' or idekort.board_uppdrag_i_felko is not false then
         raise exception 'ägarens motivering gav inte en egen fryst version';
       end if;
     elsif idekort.board_uppdrag_status is distinct from 'completed' or idekort.board_kod is distinct from 'STOPPA'
