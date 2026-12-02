@@ -25,7 +25,6 @@ Config (env vars only):
 """
 
 import copy
-import board_memo
 import json
 import os
 import hashlib
@@ -38,6 +37,8 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from cloud import board_memo
 
 
 def load_dotenv(env_path=None, announce=True):
