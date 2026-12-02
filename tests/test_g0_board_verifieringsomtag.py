@@ -88,11 +88,20 @@ class G0BoardVerifieringsomtag(unittest.TestCase):
                 written_memo = file_path.read_text(encoding="utf-8")
                 self.assertEqual(written_memo, memo)
                 verifier_prompt = body["messages"][0]["content"]
-                self.assertIn("AGENT SUMMARY:\n" + summary, verifier_prompt)
+                goal_and_summary, history_and_state = verifier_prompt.split("\n\nACTION HISTORY:\n", 1)
+                visible_summary = goal_and_summary.rsplit("\n\nAGENT SUMMARY:\n", 1)[1]
+                self.assertEqual(visible_summary, summary)
+                history, _ = json.JSONDecoder().raw_decode(history_and_state)
+                writes = [entry for entry in history if entry["action"] == "write_file"]
+                self.assertTrue(writes, "Verifieraren fick inget skrivkvitto för Styrelsens memo")
+                last_write = writes[-1]
+                self.assertEqual(last_write["arguments"]["path"], report)
+                self.assertIs(last_write["execution_result"]["success"], True)
+                self.assertEqual(last_write["execution_result"]["path"], report)
+                visible_memo = last_write["arguments"]["content"]
+                self.assertEqual(visible_memo, written_memo)
                 verifieringar.append(number)
-                # This synthetic verifier accepts the corrected file and summary together.
-                # Keeping the first answer on a later attempt must still produce a rejection.
-                corrected = written_memo == RATT and ("AGENT SUMMARY:\n" + EFTER_SUMMARY in verifier_prompt)
+                corrected = visible_memo == RATT and visible_summary == EFTER_SUMMARY
                 verdict = "VERIFIED" if corrected else "FAILED: " + AVSLAG
                 response["content"] = [{"type": "text", "text": verdict}]
             else:
