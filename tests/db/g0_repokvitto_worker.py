@@ -236,7 +236,9 @@ def queue(db, fixture):
 def claim(db, fixture, task):
     goal = db.json("select to_jsonb(goal) from agent_tasks where id=:'task'::uuid;", task=task)
     assert goal.startswith(f"[TEXTLÄGE] [BYGGPLAN {fixture['project']}]"), goal
-    assert f"[BASELINE {fixture['baseline']}]" in goal and "vattenstånd och badtemperatur" in goal.lower(), goal
+    assert f"[BASELINE {fixture['baseline']}]" in goal, goal
+    for requirement in ("vattenstånd", "badtemperatur", "tre svenska badplatser"):
+        assert requirement in goal.lower(), (requirement, goal)
     claimed = db.json("""
 select to_jsonb(id) from claim_specific_task_ws(:'w'::uuid, array['zeus'], :'task'::uuid);
 """, service=True, w=fixture["worker"], task=task)
