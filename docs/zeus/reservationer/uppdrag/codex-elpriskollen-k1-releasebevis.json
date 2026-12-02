@@ -1,0 +1,16 @@
+{
+  "id": "codex-elpriskollen-k1-releasebevis",
+  "vad": "Läs om den registrerade Elpriskollen-releasen faktiskt serverar det oförändrade produktunderlaget med den i #1253 provade K1-rättningen.",
+  "kedjesteg": "Elpriskollen K1, uppföljning för #1243 och #1249 efter #1253.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-granskare på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "scripts/elpriskollen_k1_releaseprov.py, tests/test_elpriskollen_k1_releaseprov.py, docs/zeus/overlamning/codex-elpriskollen-k1-releasebevis.md och egen reservationsfil.",
+  "klart": "Kontrollen kan binda exakt produktunderlag till godkänd Vercel-identitet. Okänd release, annan källversion eller tappad bindning kan inte ge grönt.",
+  "beroenden": "#1253:s verifierade källfingeravtryck och femraders produktpatch, befintlig läsande releaseobservation.",
+  "kraver_tobias": "Befintlig läsbehörighet för registrerad release. Produktrepots ändring, faktisk publicering och kunddata ingår ej i uppdraget.",
+  "lage": "Byggs som en separat Codex-gren från #1253. Endast lokala prov och skrivfria HTTP-läsningar.",
+  "gren": "codex/elpriskollen-k1-releasebevis",
+  "pr": null
+}
