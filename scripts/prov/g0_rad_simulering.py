@@ -166,3 +166,5 @@ with tempfile.TemporaryDirectory() as root:
 Path('g0-rad-simulation-results.json').write_text(json.dumps(results, ensure_ascii=False, indent=2))
 print(json.dumps({'total': len(results), 'passed': sum(r['pass'] for r in results),
                   'failures': [r for r in results if not r['pass']]}, ensure_ascii=False, indent=2))
+
+raise SystemExit(0 if all(row['pass'] for row in results) else 1)

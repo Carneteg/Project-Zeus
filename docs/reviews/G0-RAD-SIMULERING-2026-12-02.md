@@ -27,7 +27,7 @@ Orsaken var att agenten bara prövade `max_tokens` före verktygsvalet. Övriga 
 
 Agenten stoppar nu före verktygsval om arbetssvaret saknar en godkänd slutstatus. Inget block ur det svaret körs eller lämnas till verifieraren. Ingen automatisk ny modellkörning görs för dessa fel.
 
-Efter rättningen passerade 55 av 55 scenarier och överlämningsprov. De 155 berörda regressionstesten passerade. Det nya regressionstestet prövar fem ofullständiga statustyper mot både filskrivning och avslut.
+Efter rättningen passerade 55 av 55 scenarier och överlämningsprov. Provskriptets slutkod kontrollerades också. Den felaktiga basversionen ger kod 1, medan den rättade ger kod 0. De 155 berörda regressionstesten passerade. Det nya regressionstestet prövar fem ofullständiga statustyper mot både filskrivning och avslut.
 
 Kodens SHA-256 vid provet är `4cc75d899b023d5b288d8ac0a1851d0f06ab9fece34be5889d70774676438a8b`.
 
