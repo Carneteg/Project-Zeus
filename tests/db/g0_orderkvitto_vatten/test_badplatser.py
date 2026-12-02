@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -35,7 +36,7 @@ def snapshot():
             ])
         ],
         'level': {'value': 0, 'at': '2026-11-30T22:40:00Z', 'source': 'SMHI och Sjöfartsverket',
-                  'station': 'Malmö hamn', 'url': kallor.SEA_PAGE},
+                  'station': 'Malmö hamn', 'url': kallor.SEA_PAGE, 'quality': 'O'},
     }
 
 
@@ -91,6 +92,10 @@ class Badplatser(unittest.TestCase):
 
     def test_tre_val_och_svenskt_dygnsskifte(self):
         data = snapshot()
+        data['places'][2]['reported_without_zone'] = {
+            'value': 5.0, 'local_time': '2026-12-01T21:00:00', 'source': 'Malmö stad',
+            'station': 'Scaniabadet', 'url': kallor.MALMO_PAGE,
+        }
         select = self.open(data)
         self.assertEqual(select.locator('option').all_text_contents(), PLACES)
         self.visible_text('matort', PLACES[0])
@@ -103,6 +108,7 @@ class Badplatser(unittest.TestCase):
         self.visible_text('nivastation', 'Malmö hamn')
         expect(self.page.locator('dt').first).to_contain_text('regional mätstation Malmö hamn')
         self.visible_text('vattenstand', '0 cm RH 2000')
+        self.visible_text('nivakvalitet', 'Okontrollerat värde (O)')
         level_time = self.visible_text('nivatid', 'Senast uppmätt')
         expect(level_time).to_contain_text('23:40')
         expect(level_time).to_have_attribute('datetime', '2026-11-30T22:40:00.000Z')
@@ -124,11 +130,16 @@ class Badplatser(unittest.TestCase):
         self.visible_text('matort', PLACES[2])
         self.visible_text('badtemperatur', 'Saknas')
         self.visible_text('temperaturtid', 'Mättid saknas')
+        self.visible_text('rapporterad-text', 'Senast rapporterat 5 °C vid Scaniabadet, 2026-12-01 kl. 21.00. Källan anger ingen tidszon.')
+        source = self.visible_text('rapporterad-kalla', 'Malmö stad')
+        expect(source).to_have_attribute('href', kallor.MALMO_PAGE)
         self.assertIsNone(temp_time.get_attribute('datetime'))
         self.assertIsNone(self.page.locator('#temperaturkalla').get_attribute('href'))
         self.visible_text('vattenstand', '0 cm RH 2000')
         expect(level_time).to_have_attribute('datetime', '2026-11-30T22:40:00.000Z')
         self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+        select.select_option(PLACES[0])
+        expect(self.page.locator('#utan-tidszon')).to_be_hidden()
 
     def test_ogiltiga_och_framtida_matningar(self):
         data = snapshot()
@@ -155,6 +166,52 @@ class Badplatser(unittest.TestCase):
         self.assertIsNone(self.page.locator('#nivatid').get_attribute('datetime'))
         self.visible_text('badtemperatur', '6,2 °C')
 
+    def test_kallfel_har_foretrade_i_webblasarkvittot(self):
+        data = snapshot()
+        now = kallor.utc(data['captured_at'])
+        for place in data['places']:
+            place['temperature'] = {**data['places'][0]['temperature'], 'station': place['name'], 'at': data['captured_at']}
+        data['level'].update(at=data['captured_at'], value=0.0, quality='Y')
+        data.update(errors=['Källans uttag avbröts'], three_bathing_temperatures_and_regional_level_today=True)
+        with tempfile.TemporaryDirectory() as name, patch(__name__ + '.datetime', wraps=datetime) as clock:
+            clock.now.return_value = now
+            directory = Path(name)
+            (directory / 'index.html').write_text(kallor.render(data))
+            (directory / 'matunderlag.json').write_text(json.dumps(data))
+            receipt = observera(directory)
+        self.assertEqual(receipt['level']['display'], '0 cm RH 2000')
+        self.assertEqual(receipt['level']['quality_display'], 'Preliminärt (Y)')
+        self.assertTrue(all(p['temperature']['day_status'] == 'i dag' for p in receipt['places']))
+        self.assertEqual(receipt['level']['day_status'], 'i dag')
+        self.assertFalse(receipt['all_measured_today'])
+        self.assertFalse(receipt['project_verified'])
+
+
+def display_number(page, number):
+    return page.evaluate("s => new Intl.NumberFormat('sv-SE', {maximumFractionDigits: 2}).format(JSON.parse(s))",
+                         json.dumps(number, allow_nan=False))
+
+
+def read_without_zone(page, row):
+    note = page.locator('#utan-tidszon')
+    if row is None:
+        expect(note).to_be_hidden()
+        return None
+    local = datetime.fromisoformat(row['local_time'])
+    assert local.tzinfo is None
+    clock = local.strftime('%H.%M.%S' if local.second else '%H.%M')
+    expected = (f"Senast rapporterat {display_number(page, row['value'])} °C vid {row['station']}, "
+                f"{local.date()} kl. {clock}. Källan anger ingen tidszon.")
+    text = page.locator('#rapporterad-text')
+    source = page.locator('#rapporterad-kalla')
+    expect(text).to_have_text(expected)
+    expect(source).to_have_text(row['source'])
+    expect(source).to_have_attribute('href', row['url'])
+    kundprov._painted(text)
+    kundprov._painted(source)
+    return {'display': text.inner_text(), 'local_time': row['local_time'],
+            'source': source.inner_text(), 'url': source.get_attribute('href')}
+
 
 def read_metric(page, row, kind, captured, viewed):
     level = kind == 'level'
@@ -179,7 +236,7 @@ def read_metric(page, row, kind, captured, viewed):
         measurement_day = at.astimezone(kallor.SWEDEN).date().isoformat()
         today = measurement_day == viewed.astimezone(kallor.SWEDEN).date().isoformat()
         status = 'i dag' if today else 'äldre'
-        number = page.evaluate("n => new Intl.NumberFormat('sv-SE', {maximumFractionDigits: 2}).format(n)", row['value'])
+        number = display_number(page, row['value'])
         formatted = page.evaluate("""s => new Intl.DateTimeFormat('sv-SE',
             {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Stockholm'}).format(new Date(s))""", row['at'])
         expect(value).to_have_text(f'{number} {unit}')
@@ -194,13 +251,22 @@ def read_metric(page, row, kind, captured, viewed):
         card_title = station.locator('xpath=ancestor::dt')
         expect(card_title).to_have_text('Vattenstånd vid regional mätstation Malmö hamn')
         kundprov._painted(card_title)
+        quality = page.locator('#nivakvalitet')
+        code = row.get('quality') if row else None
+        labels = {'O': 'Okontrollerat värde (O)', 'Y': 'Preliminärt (Y)', 'G': 'Kontrollerat (G)'}
+        expect(quality).to_have_text(labels[code] if code else '')
+        if code:
+            kundprov._painted(quality)
     if level or row:
         kundprov._painted(station)
     kundprov._painted(value)
     kundprov._painted(stamp)
-    return {'display': value.inner_text(), 'time_display': stamp.inner_text(), 'at': stamp.get_attribute('datetime'),
-            'station': station.inner_text() or None, 'source': source.inner_text() or None,
-            'url': source.get_attribute('href'), 'swedish_measurement_date': measurement_day, 'day_status': status}
+    metric = {'display': value.inner_text(), 'time_display': stamp.inner_text(), 'at': stamp.get_attribute('datetime'),
+              'station': station.inner_text() or None, 'source': source.inner_text() or None,
+              'url': source.get_attribute('href'), 'swedish_measurement_date': measurement_day, 'day_status': status}
+    if level:
+        metric.update(quality=code, quality_display=quality.inner_text() or None)
+    return metric
 
 
 def observera(artifact_dir):
@@ -216,7 +282,7 @@ def observera(artifact_dir):
     report = {'html_sha256': hashlib.sha256(html).hexdigest(),
               'matunderlag_sha256': hashlib.sha256(evidence).hexdigest(), 'captured_at': data['captured_at'],
               'observed_at': kallor.iso(viewed), 'swedish_viewing_date': viewed.astimezone(kallor.SWEDEN).date().isoformat(),
-              'places': []}
+              'places': [], 'project_verified': False, 'source_errors': data.get('errors')}
     screenshots = {}
     with browser_page(html, viewed) as page:
         assert json.loads(page.locator('#badplatsdata').text_content()) == data, 'HTML och källunderlag skiljer sig'
@@ -228,17 +294,19 @@ def observera(artifact_dir):
             expect(heading).to_have_text(place['name'])
             kundprov._painted(heading)
             temperature = read_metric(page, place['temperature'], 'temperature', captured, viewed)
+            reported = read_without_zone(page, place.get('reported_without_zone') if place['temperature'] is None else None)
             level = read_metric(page, data['level'], 'level', captured, viewed)
             filename = f'badplats-{index}.png'
             page.evaluate("window.scrollTo(0, 0)")
             image = page.screenshot(full_page=True, animations='disabled', caret='hide')
             screenshots[filename] = image
-            report['places'].append({'name': heading.inner_text(), 'temperature': temperature,
+            report['places'].append({'name': heading.inner_text(), 'temperature': temperature, 'reported_without_zone': reported,
                                      'screenshot': filename, 'screenshot_sha256': hashlib.sha256(image).hexdigest()})
             if 'level' in report:
                 assert report['level'] == level, 'Regionalt vattenstånd ändrades vid byte av badplats'
             report['level'] = level
-    report['all_measured_today'] = (report['level']['day_status'] == 'i dag' and
+    report['all_measured_today'] = (data.get('three_bathing_temperatures_and_regional_level_today') is True and
+                                    data.get('errors') == [] and report['level']['day_status'] == 'i dag' and
                                     all(place['temperature']['day_status'] == 'i dag' for place in report['places']))
     with tempfile.TemporaryDirectory(dir=directory) as staging:
         output = Path(staging)

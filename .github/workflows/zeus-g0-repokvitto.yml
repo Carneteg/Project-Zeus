@@ -103,7 +103,7 @@ jobs:
           sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups --
           "$RUNNER_TEMP/badplats-klient/bin/python" -m unittest -v tests.db.g0_orderkvitto_vatten.test_badplatser tests.db.g0_orderkvitto_vatten.test_kallor
       - name: Läs offentliga kommunala observationer och havsnivå
-        run: env -i PATH="$PATH" python3 tests/db/g0_orderkvitto_vatten/kallor.py --kommunala-hanvisningar "$RUNNER_TEMP/badplatsuttag"
+        run: env -i PATH="$PATH" python3 tests/db/g0_orderkvitto_vatten/kallor.py "$RUNNER_TEMP/badplatsuttag"
       - name: Läs de sparade mätningarna på vattensidan i nätlös Chromium
         if: ${{ !cancelled() }}
         run: >-

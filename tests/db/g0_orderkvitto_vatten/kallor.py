@@ -1,13 +1,15 @@
 """Read public observations for the offline water page. Only the two official sources are contacted."""
 
 import argparse
-from datetime import datetime, timezone
+import csv
+import io
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import math
 from pathlib import Path
 import re
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 from zoneinfo import ZoneInfo
@@ -60,6 +62,8 @@ def archive_files(document, now):
         if not match or match[1] > now.astimezone(SWEDEN).strftime('%Y-%m'):
             continue
         rid = row['id']
+        if not isinstance(row.get('url'), str):
+            raise ValueError('Malmös resurs saknar en giltig URL')
         address = urlsplit(row['url'])
         if not (RESOURCE_ID.fullmatch(rid) and address.scheme == 'https' and address.netloc == 'opendata-api.malmo.se'
                 and address.path.startswith(f'/dataset/{DATASET}/resource/{rid}/download/')
@@ -79,61 +83,9 @@ def place_for(sensor, address):
              'SIBBARPS_KALLBADHUS_PV': ('sibbarps kallbadhus', PLACES[1])}
     if sensor in names and address.casefold() == names[sensor][0]:
         return names[sensor][1]
-    if address.casefold() == 'scaniabadet' and sensor == 'SCANIABADET':
+    if address.casefold() == 'scaniabadet' and sensor == 'A8404192B06024D4':
         return PLACES[2]
     return None
-
-
-def linked_measurements():
-    """Look for the public measurement links on the city's two winter-bathing pages without executing site code."""
-    from html.parser import HTMLParser
-    from html import unescape
-    from urllib.parse import urljoin
-
-    class Scripts(HTMLParser):
-        def __init__(self):
-            super().__init__()
-            self.inline = []
-            self.src = []
-            self.active = False
-
-        def handle_starttag(self, tag, attrs):
-            if tag == 'script':
-                self.active = True
-                url = dict(attrs).get('src')
-                if url:
-                    self.src.append(url)
-
-        def handle_endtag(self, tag):
-            if tag == 'script':
-                self.active = False
-
-        def handle_data(self, data):
-            if self.active:
-                self.inline.append(data)
-
-    report = {}
-    for place in ('Ribersborgsstranden', 'Sibbarpsstranden'):
-        url = 'https://malmo.se/Uppleva-och-gora/Bada-och-simma/Strander-och-badplatser/' + place + '.html'
-        try:
-            parser = Scripts()
-            parser.feed(get(url).decode('utf-8'))
-            candidates = []
-            for script in parser.inline:
-                if re.search(r'(temperatur|badtemp|WaterQualityObserved|dateObserved)', script, re.I):
-                    candidates.extend(re.findall(r"['\"]((?:https?://|/)[^'\"\s<>]+)['\"]", script))
-            candidates.extend(item for item in parser.src if re.search('bad|vatten|temp', item, re.I))
-            links = set()
-            for candidate in candidates:
-                target = urlsplit(urljoin(url, unescape(candidate)))
-                if target.scheme == 'https' and target.hostname:
-                    # No headers, query strings, credentials, site code, or unrecognised third-party paths in the log.
-                    local = target.hostname == 'malmo.se' or target.hostname.endswith('.malmo.se')
-                    links.add(target.hostname + (target.path if local and len(target.path) < 225 else ''))
-            report[place] = sorted(links)
-        except (URLError, ValueError, TimeoutError) as exc:
-            report[place] = {'otillganglig': str(exc)}
-    return report
 
 
 def records_url(rid):
@@ -142,30 +94,96 @@ def records_url(rid):
     })
 
 
-def samples(doc, rid, month, now, url):
+def records(doc, rid):
     result = doc.get('result') if isinstance(doc, dict) else None
     if (not isinstance(result, dict) or doc.get('success') is not True or result.get('resource_id') != rid
             or not set(FIELDS.split(',')) <= {f.get('id') for f in result.get('fields', []) if isinstance(f, dict)}):
         raise ValueError('Datastore saknar rätt resurs, givare, mättid eller temperatur')
-    table = result['records']
+    table = result.get('records')
     if not isinstance(table, list) or type(result.get('total')) is not int or len(table) != result['total']:
         raise ValueError('Datastore har inte lämnat alla månadsrader')
+    return table
+
+
+def original_csv(url):
+    try:
+        return get(url)
+    except HTTPError as exc:
+        if exc.code not in (301, 302, 303, 307, 308):
+            raise
+        location = exc.headers.get('Location', '')
+    target = urlsplit(location)
+    host = target.hostname or ''
+    amazon_s3 = re.fullmatch(r'(?:[a-z0-9.-]+\.)?s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com', host)
+    storage = amazon_s3 or host.endswith(('.digitaloceanspaces.com', '.blob.core.windows.net',
+                                         '.storage.googleapis.com', '.datopian.com', '.malmo.se')) or host == 'storage.googleapis.com'
+    if not (target.scheme == 'https' and target.port in (None, 443) and storage and not target.username and not target.password):
+        raise ValueError('Originalfilens lagringsvärd kunde inte verifieras: ' + host)
+    # CKAN (not the caller) chooses this URL. A second redirect is refused by get().
+    # A signed download URL is transient: only the stable public CKAN resource URL is recorded.
+    return get(location)
+
+
+def original_times(data):
+    text = data.decode('utf-8-sig')
+    if not text.strip():
+        raise ValueError('Tom originalfil')
+    dialect = csv.Sniffer().sniff(text.splitlines()[0], delimiters=',;\t')
+    table = csv.DictReader(io.StringIO(text), dialect=dialect)
+    if not set(FIELDS.split(',')) <= set(table.fieldnames or []):
+        raise ValueError('Originalfilen saknar mätkolumner')
+    times = {}
+    for row in table:
+        try:
+            if row['type'] != 'WaterQualityObserved':
+                continue
+            stamp = datetime.fromisoformat(row['dateObserved'])
+            if stamp.tzinfo is None:
+                continue
+            key = row['id'], row['address'], stamp.replace(tzinfo=None), float(row['temperature'])
+        except (ValueError, TypeError):
+            continue
+        times.setdefault(key, set()).add(stamp.astimezone(timezone.utc))
+    return times
+
+
+def samples(table, month, now, url, times):
     for row in table:
         if not isinstance(row, dict) or not all(isinstance(row.get(k), str) for k in ('id', 'address')):
             continue
         sensor, address = row['id'].strip(), row['address'].strip()
         name = place_for(sensor, address)
-        if not name or row['type'] != 'WaterQualityObserved' or isinstance(row['temperature'], bool):
+        if not name:
+            continue
+        if not set(FIELDS.split(',')) <= row.keys():
+            raise ValueError(f'Ofullständig rad för {name}')
+        if row.get('type') != 'WaterQualityObserved' or isinstance(row.get('temperature'), bool):
             continue
         try:
-            stamp = utc(row['dateObserved'])
-            number = float(row['temperature'])
+            if not isinstance(row.get('dateObserved'), str) or 'T' not in row['dateObserved']:
+                continue
+            stamp = datetime.fromisoformat(row['dateObserved'])
+            number = float(row.get('temperature'))
         except (ValueError, TypeError):
             continue
         # Open coastal water. Unrealistic municipal sensor readings, e.g. -149.67 °C, cannot be observations.
-        if (stamp > now or month not in (stamp.strftime('%Y-%m'), stamp.astimezone(SWEDEN).strftime('%Y-%m')) or not math.isfinite(number) or not -2 <= number <= 40):
+        if not math.isfinite(number) or not -2 <= number <= 40:
             continue
-        yield name, {'at': iso(stamp), 'value': number, 'source': 'Malmö stad', 'station': address, 'id': sensor, 'url': url}
+        item = {'value': number, 'source': 'Malmö stad', 'station': address, 'id': sensor, 'url': url}
+        time_source = 'datastore'
+        if stamp.tzinfo is None:
+            matching = times.get((sensor, address, stamp, number), set())
+            if len(matching) == 1:
+                stamp, = matching
+                time_source = 'original_csv'
+            else:
+                # Preserve the source's civil clock. Assigning UTC or Swedish time would invent a day boundary.
+                if stamp.strftime('%Y-%m') == month and stamp <= now.replace(tzinfo=None) + timedelta(hours=14):
+                    yield name, dict(item, local_time=stamp.isoformat(timespec='seconds'))
+                continue
+        stamp = stamp.astimezone(timezone.utc)
+        if stamp <= now and month in (stamp.strftime('%Y-%m'), stamp.astimezone(SWEDEN).strftime('%Y-%m')):
+            yield name, dict(item, at=iso(stamp), time_source=time_source)
 
 
 def sea_level(doc, now):
@@ -198,21 +216,22 @@ def sea_level(doc, now):
             'id': '35152', 'quality': quality, 'url': SEA_PAGE}
 
 
-def capture(now, fetch=get, raw_dir=None):
-    receipt, errors, latest = [], [], {}
+def capture(now, fetch=get, raw_dir=None, fetch_original=None):
+    receipt, errors, original_status = [], [], []
+    license_id = None
+    latest = {}
 
-    def read(url):
-        data = fetch(url)
+    def read(url, *, original=False):
+        data = fetch_original(url) if original else fetch(url)
         digest = hashlib.sha256(data).hexdigest()
-        public_file = url == SEA or '/datastore_search?' in url
-        saved = digest + '.json' if public_file and raw_dir is not None else None
+        saved = digest + ('.csv' if original else '.json') if raw_dir is not None and url != CATALOG else None
         if saved:
             (raw_dir / saved).write_bytes(data)
         receipt.append({'url': url, 'bytes': len(data), 'sha256': digest, 'file': saved})
         return data
 
     level = None
-    failures = (URLError, TimeoutError, ValueError, KeyError, TypeError)
+    failures = (URLError, TimeoutError, ValueError, KeyError, TypeError, csv.Error)
     try:
         level = sea_level(json.loads(read(SEA)), now)
     except failures as exc:
@@ -220,30 +239,60 @@ def capture(now, fetch=get, raw_dir=None):
     try:
         catalog = json.loads(read(CATALOG))
         files = archive_files(catalog, now)
-        for month, rid, _ in files:
-            data = json.loads(read(records_url(rid)))
-            for name, row in samples(data, rid, month, now, MALMO_PAGE + '/' + rid):
-                previous = latest.get(name)
-                if previous is None or row['at'] > previous[0]:
-                    latest[name] = (row['at'], [row])
-                elif row['at'] == previous[0] and row not in previous[1]:
-                    previous[1].append(row)
+        license_id = catalog['result'].get('license_id')
+        for month, rid, public_url in files:
+            table = records(json.loads(read(records_url(rid))), rid)
+            result = list(samples(table, month, now, MALMO_PAGE + '/' + rid, {}))
+            if fetch_original and any(name not in latest and 'local_time' in row for name, row in result):
+                try:
+                    times = original_times(read(public_url, original=True))
+                    result = list(samples(table, month, now, MALMO_PAGE + '/' + rid, times))
+                except failures as exc:
+                    # No valid primary offset. Preserve the observed value with its zone explicitly unknown.
+                    reason = f'HTTP {exc.code}' if isinstance(exc, HTTPError) else str(exc)
+                    original_status.append({'resource_id': rid, 'reason': reason})
+            # Match the most recently reported sample within each authoritative monthly resource.
+            # A zone-less sample can never determine what was measured today in Sweden.
+            in_month = {}
+            for name, row in result:
+                if name in latest:
+                    continue
+                clock = row.get('at', row.get('local_time'))[:19]
+                key = name, 'at' if 'at' in row else 'local_time'
+                prev = in_month.get(key)
+                if prev is None or clock > prev[0]:
+                    in_month[key] = (clock, [row])
+                elif clock == prev[0] and row not in prev[1]:
+                    prev[1].append(row)
+            for name in PLACES:
+                timed = in_month.get((name, 'at'))
+                uncertain = in_month.get((name, 'local_time'))
+                selected = timed
+                if uncertain and (not timed or datetime.fromisoformat(uncertain[0]) + timedelta(hours=14) >= datetime.fromisoformat(timed[0])):
+                    selected = uncertain
+                if selected:
+                    if len(selected[1]) != 1:
+                        errors.append(f'{name}: flera mätningar med samma senaste tid')
+                        latest[name] = {}
+                    else:
+                        latest[name] = selected[1][0]
             if len(latest) == len(PLACES):
                 break
     except failures as exc:
         errors.append(f'Malmö stad: {exc}')
     places = []
     for name in PLACES:
-        candidates = latest.get(name, (None, []))[1]
-        if len(candidates) > 1:
-            errors.append(f'{name}: flera mätningar med samma senaste tid')
-        places.append({'name': name, 'temperature': candidates[0] if len(candidates) == 1 else None})
+        row = latest.get(name, {})
+        places.append({'name': name, 'temperature': row if 'at' in row else None,
+                       'reported_without_zone': row if 'local_time' in row else None})
+
     def is_today(measurement):
         return measurement is not None and utc(measurement['at']).astimezone(SWEDEN).date() == now.astimezone(SWEDEN).date()
 
     today = sum(is_today(p['temperature']) for p in places)
     all_today = today == len(PLACES) and is_today(level) and not errors
-    return {'captured_at': iso(now), 'level': level, 'places': places, 'sources': receipt, 'errors': errors,
+    return {'captured_at': iso(now), 'level': level, 'places': places, 'sources': receipt, 'errors': errors, 'missing_original_offset': original_status,
+            'malmo_license_id': license_id,
             'temperatures_today': today, 'regional_level_today': is_today(level),
             'three_bathing_temperatures_and_regional_level_today': all_today, 'project_verified': False}
 
@@ -261,21 +310,18 @@ def render(record):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--kommunala-hanvisningar', action='store_true')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     raw_dir = args.output / 'underlag'
     raw_dir.mkdir(exist_ok=True)
-    record = capture(datetime.now(timezone.utc), raw_dir=raw_dir)
-    if args.kommunala_hanvisningar:
-        record['kommunala_hanvisningar'] = linked_measurements()
+    record = capture(datetime.now(timezone.utc), raw_dir=raw_dir, fetch_original=original_csv)
     receipt = json.dumps(record, ensure_ascii=False, indent=2)
     (args.output / 'matunderlag.json').write_text(receipt + '\n')
     (args.output / 'index.html').write_text(render(record))
     print(receipt)
     print(f"Temperaturer från dagens svenska datum: {record['temperatures_today']}/{len(PLACES)}. "
           f"Dagens regionala vattenstånd: {record['regional_level_today']}. Skarp produktleverans: ej prövad.")
-    if record['errors'] or not record['level'] or not any(p['temperature'] for p in record['places']):
+    if record['errors'] or not record['level'] or not any(p['temperature'] or p['reported_without_zone'] for p in record['places']):
         raise SystemExit('Ofullständigt källprov. Mätunderlag och synliga luckor står i artefakten.')
 
 
