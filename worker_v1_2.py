@@ -960,7 +960,9 @@ EFTERFRAGAN_ANTAGANDE = ("Inte belagd; ägarens uppdrag, bevis krävs inte före
 UTKAST_INSTRUKTION = (
     "\n\nTOBIAS UPPDRAG (ägarbeslut 2026-11-28 och 2026-12-01): ett underlag från Tobias stannar inte för att "
     "affärsfält saknas, och bevis för att det finns kunder krävs inte före bygget. Lämna idékortet med idea_submit. "
-    "Fält som underlaget inte ger (malgrupp, konkurrenter, intaktsmodell, kostnad, risker, stoppvillkor) fyller du med ditt "
+    "I problem citerar du ägarens uttryckliga problem eller börjar din egen tolkning med 'ANTAGANDE (Zeus): '. "
+    "Har ägaren beställt en produkt är ett härlett kundbehov en sådan tolkning. "
+    "Övriga fält som underlaget inte ger (malgrupp, konkurrenter, intaktsmodell, kostnad, risker, stoppvillkor) fyller du med ditt "
     "bästa utkast, som börjar med 'ANTAGANDE (Zeus): ': vad du fann i din sökning med källa (url), annars din "
     "bedömning. Skriv aldrig en siffra eller ett kundbelägg som fakta utan källa. efterfragan innehåller bara belägg "
     "du faktiskt har sett, med url; finns inga lämnar du en tom lista, och Zeus märker efterfrågan som inte belagd. "
@@ -976,7 +978,8 @@ AGARUPPDRAG_NEKAD = (
 
 KOR_ANDA_INSTRUKTION = (
     "\n\nTOBIAS HAR VALT ATT GÅ VIDARE trots att underlaget har luckor. Anropa inte idea_incomplete. Skapa "
-    "idékortet med idea_submit. Fält där kompletteringen säger OKÄNT fyller du med 'OKÄNT: ' och vad som behövs "
+    "idékortet med idea_submit. I problem citerar du ägaren eller märker din tolkning med 'ANTAGANDE (Zeus): '. "
+    "Fält där kompletteringen säger OKÄNT fyller du med 'OKÄNT: ' och vad som behövs "
     "för att veta. Fält där kompletteringen ber Zeus ta fram uppgiften fyller du med det du hittar i din sökning, "
     "med källa (url); hittar du inget skriver du ANTAGANDE och varför. efterfragan får vara en tom lista om inga "
     "belägg finns: hitta aldrig på belägg, siffror eller kunder. Styrelsen bedömer kortet med luckorna synliga.")
@@ -1026,7 +1029,24 @@ def felsokning_block(task, lev):
 UTKAST_MAX_TECKEN = 2000
 
 
-def make_underlag_ops(client, task_id, kor_anda=False):
+def _underlag_problem_belagt(problem, underlag, kor_anda):
+    """Recognize a source quotation or an explicitly qualified interpretation before filing."""
+    if not isinstance(problem, str) or not problem.strip():
+        return False
+    problem = problem.strip()
+    for prefix in ("ANTAGANDE (Zeus):", "OKÄNT:"):
+        if problem.startswith(prefix):
+            return bool(problem[len(prefix):].strip()) and (prefix != "OKÄNT:" or kor_anda)
+    for part in [underlag, *underlag.get("tidigare", [])]:
+        for field in ("text", "anteckning"):
+            for line in (part.get(field) or "").splitlines():
+                line = re.sub(r"^\s*problem\s*:\s*", "", line, flags=re.IGNORECASE).strip()
+                if problem == line or problem in re.split(r"(?<=[.!?])\s+", line):
+                    return True
+    return False
+
+
+def make_underlag_ops(client, task_id, kor_anda=False, *, underlag=None):
     """idea_submit (the database makes it kalla tobias) and idea_incomplete,
     which reports the missing field names and, since 182, a draft answer per
     missing field that Tobias corrects in Kommandobryggan before he sends it.
@@ -1037,6 +1057,10 @@ def make_underlag_ops(client, task_id, kor_anda=False):
     bas_submit = _idea_submit_fn(client, task_id)
 
     def idea_submit(args):
+        if underlag is not None and not _underlag_problem_belagt(args.get("problem"), underlag, kor_anda):
+            return {"success": False, "message": "Inget idékort har sparats. Rätta problem i idea_submit: citera "
+                    "en hel mening eller rad från ägaren, eller börja en egen tolkning med 'ANTAGANDE (Zeus): '. "
+                    "Behåll övriga fält och skicka kortet igen."}
         eft = args.get("efterfragan")
         if eft is None or eft == []:
             args = {**args, "efterfragan": []}
@@ -4258,7 +4282,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                     board_ops=(repo_ops if repo_ops is not None
                                else make_board_ops(client, worker_id, task_id)
                                if BOARD_MODE_MARKER in routing_goal and not task.get("rad_id")
-                               else make_underlag_ops(client, task_id, bool(underlag.get("kor_anda")))
+                               else make_underlag_ops(client, task_id, bool(underlag.get("kor_anda")), underlag=underlag)
                                if underlag and not task.get("rad_id")
                                else make_systemkarta_ops(client, task_id, karta_underlag.get("project_id"))
                                if karta_underlag and not task.get("rad_id")

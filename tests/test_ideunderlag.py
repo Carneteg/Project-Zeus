@@ -227,6 +227,58 @@ class Uppdraget(unittest.TestCase):
         self.assertLess(block.index("idea_incomplete"), block.index("<<<UNDERLAG"))
         self.assertIn("ANTAGANDE", block)
 
+    def test_water_brief_corrects_an_inferred_need_before_the_council_starts(self):
+        self.db.storage = Storage("Bygg en sida som visar dagens vattenstånd och badtemperatur vid tre svenska badplatser.".encode())
+        calls = []
+        original_rpc = self.db.rpc
+
+        def rpc(name, args):
+            if name == "zeus_ide_skapa":
+                calls.append(args)
+                return types.SimpleNamespace(execute=lambda: Res({"ide_id": "water"}))
+            return original_rpc(name, args)
+
+        self.db.rpc = rpc
+
+        def run_agent(goal, **kw):
+            submit = kw["board_ops"]["idea_submit"]
+            problem = "Det kan vara svårt att hitta uppgifterna på ett ställe."
+            card = {"titel": "Badplatser", "problem": problem, "efterfragan": []}
+            result = submit(card)
+            self.assertFalse(result["success"])
+            self.assertIn("ANTAGANDE (Zeus):", result["message"])
+            self.assertEqual(calls, [])
+            marked = {**card, "problem": "ANTAGANDE (Zeus): " + problem}
+            self.assertTrue(submit(marked)["success"])
+            replay = submit(marked)
+            self.assertTrue(replay["redan_utfort"])
+            self.assertEqual([x["p_kort"]["problem"] for x in calls], [marked["problem"]])
+            self.assertEqual(calls[0]["p_kort"]["efterfragan"], [])
+            return {"status": "completed", "summary": "Idékort sparat."}
+
+        self.assertEqual(self.kor(run_agent)["status"], "completed")
+
+    def test_sources_for_an_explicit_problem_and_known_gaps(self):
+        previous = {"text": "Problem: Det saknas en samlad vy.", "anteckning": ""}
+        material = {"text": "Det är inte svårt att hitta mätningen. Värdet är gammalt.",
+                    "anteckning": "Två stationer saknar data.", "tidigare": [previous]}
+        for problem, go_ahead, expected in [
+            ("Det saknas en samlad vy.", False, True),
+            ("Värdet är gammalt.", False, True),
+            ("Två stationer saknar data.", False, True),
+            ("svårt att hitta mätningen.", False, False),
+            ("ANTAGANDE (Zeus):", False, False),
+            ("OKÄNT: Orten behöver bekräftas.", False, False),
+            ("OKÄNT: Orten behöver bekräftas.", True, True),
+        ]:
+            with self.subTest(problem=problem, go_ahead=go_ahead):
+                db = FakeDB()
+                base_rpc = db.rpc
+                db.rpc = lambda name, args: (types.SimpleNamespace(execute=lambda: Res({"ide_id": "idea"}))
+                                             if name == "zeus_ide_skapa" else base_rpc(name, args))
+                ops = worker.make_underlag_ops(db, "u1", go_ahead, underlag=material)
+                self.assertEqual(ops["idea_submit"]({"titel": "Mätning", "problem": problem})["success"], expected)
+
     def test_owner_assignment_does_not_stop_for_business_fields(self):
         """Tobias 2026-12-01 ("Rätta Zeus, kör om G0"): G0 stannade på egen_ide.txt med sex saknade affärsfält.
         Ett underlag från ägaren blir inte ofullständigt för affärsfält; agenten lämnar kortet med utkast märkta
