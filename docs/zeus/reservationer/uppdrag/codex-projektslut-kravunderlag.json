@@ -11,5 +11,6 @@
   "beroenden": "#1214/390, #1222/392, #1229/393, #1233/394 och #1234.",
   "kraver_tobias": "Gällande merge- och driftgrindar. Samma befintliga mandat, stopp och attest.",
   "lage": "Läsuppdraget är byggt och provat lokalt. Ordinarie CI och fristående granskning följer på exakt ändringsversion.",
-  "gren": "codex/projektslut-kravunderlag"
+  "gren": "codex/projektslut-kravunderlag",
+  "pr": 1257
 }

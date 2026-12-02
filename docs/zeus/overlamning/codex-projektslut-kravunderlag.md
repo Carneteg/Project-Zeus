@@ -1,6 +1,6 @@
 # C7 Förbereda fristående projektgranskning
 
-Gren `codex/projektslut-kravunderlag` bygger på #1234 `a7cf672d24a3394470c3f5ecfcd25d564357d235`. Migration 397 reserverades efter en kontroll av 35 aktuella Git-träd. Codex bygger, fristående Codex-underagent granskar och Claude är reserv.
+PR #1257 på `codex/projektslut-kravunderlag` bygger på #1234 `a7cf672d24a3394470c3f5ecfcd25d564357d235`. Migration 397 reserverades efter en kontroll av 35 aktuella Git-träd. Codex bygger, fristående Codex-underagent granskar och Claude är reserv.
 
 En styrkt 394-release för en aktiv 390-pilot utlöser ett nollbudgetuppdrag i `agent_tasks`. Ordinarie verifieraren kan hämta upp samma arbete om den positiva 394-raden redan fanns. Samma 394-uppgift kan bara få ett 397-uppdrag. 394:s befintliga bindningskontroll körs om för både läsning och sparande och omfattar aktuella krav, plan, mandat, nödstoppsläge och registrerat 393-kvitto.
 
