@@ -402,5 +402,10 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
   assert(s.ctx.kartaHtml({ ide_id: U(1), karta: null, uppdrag_status: 'pending' }).includes('ritar systemkartan just nu') && !s.ctx.kartaHtml({ ide_id: U(1), karta: null, uppdrag_status: 'pending' }).includes('<button'), 'pågående karta utan knapp');
   assert.equal(s.ctx.filnamn('rapport.EXE'), null); assert.equal(s.ctx.filnamn('Å ä.docx'), 'A_a.docx');
   assert.equal(s.ctx.process({ status: 'analys', rond_uppdrag: null }).lage, 'okand', 'okänt analysläge räknas inte som pågående');
+  // Ägarens överstyrning: ett misslyckat Board-uppdrag går före en misslyckad expert; bara en expert ger roll expert.
+  const bada = s.ctx.process({ status: 'analys', rond_uppdrag: [{ roll: 'expert', status: 'failed', i_felko: true }, { roll: 'domare', status: 'completed' }, { roll: 'board', status: 'failed', i_felko: true }] });
+  assert.equal(bada.roll, 'board'); assert.equal(bada.fas, 'styrelsen'); assert(bada.nasta.includes('Kör Styrelsen igen'), bada.nasta);
+  const expert = s.ctx.process({ status: 'analys', rond_uppdrag: [{ roll: 'expert', status: 'failed', i_felko: true }, { roll: 'expert', status: 'completed' }] });
+  assert.equal(expert.roll, 'expert'); assert.equal(expert.fas, 'experter');
   console.log('test-v3-ideer: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

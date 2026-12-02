@@ -29,6 +29,11 @@ assert.strictEqual(ctx.uploadOutcome({lage:'analyseras',uppdrag_status:'cancelle
 assert.strictEqual(ctx.uploadOutcome({lage:'analyseras',uppdrag_status:'aborted'}).text,'Analysen avslogs');
 assert.strictEqual(ctx.uploadOutcome({lage:'analyseras',uppdrag_status:'failed'}).text,'Analysen misslyckades');
 p=P({status:'analys',rond_uppdrag:[{roll:'expert',status:'cancelled'}]});assert.strictEqual(p.lage,'blockerad');assert(p.orsak.includes('avslogs'),p.orsak);
+// Ägarens överstyrning: ett misslyckat Board-uppdrag går före en misslyckad expert; bara en expert ger roll expert.
+p=P({status:'analys',rond_uppdrag:[{roll:'expert',status:'failed',i_felko:true},{roll:'expert',status:'completed'},{roll:'domare',status:'completed'},{roll:'board',status:'failed',i_felko:true}]});
+assert.strictEqual(p.roll,'board');assert.strictEqual(p.fas,'styrelsen');assert(p.nasta.includes('Kör Styrelsen igen'),p.nasta);
+p=P({status:'analys',rond_uppdrag:[{roll:'expert',status:'failed',i_felko:true},{roll:'expert',status:'completed'}]});
+assert.strictEqual(p.roll,'expert');assert.strictEqual(p.fas,'experter');
 p=P({status:'analys',board_uppdrag_status:'aborted'});assert(p.orsak.includes('Styrelsens uppdrag avslogs'),p.orsak);
 // En sammanfattning: idéer, blockerade analyser och uppdragsgodkännanden räknas ihop, okänt redovisas.
 vm.runInContext("var ideaReady=true,ideaRows=[{status:'vantar_godkannande',titel:'Nordic JobMatch'},{status:'analys',rond_uppdrag:[{roll:'board',status:'failed',i_felko:true}]}],commandApprovalCount=0,PF={loaded:true,requests:[]},ideaUploadCheckedAt=1,ideaUploadRows=[]",ctx);

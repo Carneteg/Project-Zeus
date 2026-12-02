@@ -35,7 +35,9 @@ function ideaProcess(row){
  const per=r=>t.filter(x=>x.roll===r),klar=x=>x.status==='completed'||x.status==='done_test';
  const exp=per('expert'),expKlara=exp.filter(klar).length,dom=per('domare'),brd=per('board');
  const fasFor=r=>r==='expert'?'experter':r==='domare'?'domaren':'styrelsen';
- const fel=t.find(x=>UX_FEL.includes(x.status));
+ // Ett misslyckat Board-uppdrag går före misslyckade experter, så att ägaren kan köra Styrelsen igen eller gå vidare
+ // utan Styrelsen även när en expert också har misslyckats (drift 2026-12-02, idé 48d7014a).
+ const fel=t.find(x=>x.roll==='board'&&UX_FEL.includes(x.status))||t.find(x=>UX_FEL.includes(x.status));
  if(fel){
   const r=fel.roll||'board',namn=UX_ROLL[r]||'Ett uppdrag';
   return {fas:fasFor(r),lage:'blockerad',roll:r,senast,rubrik:'Analysen blockerad',
