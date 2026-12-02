@@ -259,13 +259,16 @@ class Uppdraget(unittest.TestCase):
         self.assertEqual(self.kor(run_agent)["status"], "completed")
 
     def test_sources_for_an_explicit_problem_and_known_gaps(self):
-        previous = {"text": "Problem: Det saknas en samlad vy.", "anteckning": ""}
-        material = {"text": "Det är inte svårt att hitta mätningen. Värdet är gammalt.",
+        previous = {"text": "Förstudie\nProblem: Det saknas en\u00a0samlad\nvy.\nÄgare: Tobias", "anteckning": ""}
+        material = {"text": "Det är inte\nsvårt att hitta mätningen. Värdet är gammalt.",
                     "anteckning": "Två stationer saknar data.", "tidigare": [previous]}
         for problem, go_ahead, expected in [
             ("Det saknas en samlad vy.", False, True),
+            ("Det saknas en samlad\nvy.", False, True),
+            ("Det är inte svårt att hitta mätningen.", False, True),
             ("Värdet är gammalt.", False, True),
             ("Två stationer saknar data.", False, True),
+            ("Värdet är gammalt. Två stationer saknar data.", False, False),
             ("svårt att hitta mätningen.", False, False),
             ("ANTAGANDE (Zeus):", False, False),
             ("OKÄNT: Orten behöver bekräftas.", False, False),

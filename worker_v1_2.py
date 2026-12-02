@@ -1033,15 +1033,20 @@ def _underlag_problem_belagt(problem, underlag, kor_anda):
     """Recognize a source quotation or an explicitly qualified interpretation before filing."""
     if not isinstance(problem, str) or not problem.strip():
         return False
-    problem = problem.strip()
+    problem = " ".join(problem.split())
     for prefix in ("ANTAGANDE (Zeus):", "OKÄNT:"):
         if problem.startswith(prefix):
             return bool(problem[len(prefix):].strip()) and (prefix != "OKÄNT:" or kor_anda)
+    # PDF and DOCX line breaks are often visual wrapping. Preserve complete sentences,
+    # paragraphs and labelled fields so a quote cannot discard a preceding negation.
+    citation = re.compile(r"(?:^|(?<=[.!?]) )" + re.escape(problem) + r"(?=$|(?<=[.!?]) )")
     for part in [underlag, *underlag.get("tidigare", [])]:
         for field in ("text", "anteckning"):
-            for line in (part.get(field) or "").splitlines():
-                line = re.sub(r"^\s*problem\s*:\s*", "", line, flags=re.IGNORECASE).strip()
-                if problem == line or problem in re.split(r"(?<=[.!?])\s+", line):
+            source = (part.get(field) or "").replace("\r\n", "\n")
+            for block in re.split(r"\n[ \t]*\n|\n(?=[ \t]*[\w][\w -]{0,40}:[ \t])", source):
+                paragraph = " ".join(block.split())
+                paragraph = re.sub(r"^problem *: *", "", paragraph, flags=re.IGNORECASE)
+                if citation.search(paragraph):
                     return True
     return False
 
