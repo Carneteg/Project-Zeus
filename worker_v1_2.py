@@ -241,6 +241,9 @@ def register_worker(client, name):
     from cloud import projektslut_granskning
     if projektslut_granskning.available():
         capabilities.append(projektslut_granskning.SOURCE)
+    from cloud import projektslut_kravunderlag
+    if projektslut_kravunderlag.available():
+        capabilities.append(projektslut_kravunderlag.SOURCE)
     if os.environ.get("ZEUS_AUTO_UPDATE", "1") == "1":
         capabilities.append("auto_update")
     try:
@@ -3820,6 +3823,23 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             except Exception:
                 # The ordinary startup recovery can take the same unfinished task.
                 print("  Projektets releasegranskning väntar på återupptagning.")
+        return
+
+    if task.get("source") == "projektslut_kravunderlag":
+        from cloud import projektslut_kravunderlag
+        try:
+            result = projektslut_kravunderlag.run_bound_task(
+                lambda name, data: client.rpc(name, data).execute().data, task, worker_id,
+            )
+            print("  Projektets kravunderlag:", result.get("code"))
+        except Exception:
+            try:
+                client.rpc(projektslut_kravunderlag.WAIT, {
+                    "p_task": task_id, "p_worker": worker_id, "p_claimed_at": task["claimed_at"],
+                    "p_reason": "osakert_svar",
+                }).execute()
+            except Exception:
+                print("  Projektets kravunderlag väntar på återupptagning.")
         return
 
     if FORDELNING_UTFALL_MARKER in goal and not incident_goal:

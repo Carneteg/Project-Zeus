@@ -26,13 +26,30 @@ q -1 -f "$REPO/supabase/migrations/393_elpriskollen_mottagarkvitto.sql"
 test "$(q -c "select count(*) filter (where ok) || '/' || count(*) from public.zeus_selftest_elpriskollen_mottagarkvitto_393()")" = 3/3
 test "$(q -c "select count(*) filter (where ok) || '/' || count(*) from public.zeus_selftest_elpris_bort()")" = 2/2
 handoff="$REPO/supabase/migrations/394_projektslut_attestoverlamning.sql"
+underlag="$REPO/supabase/migrations/397_projektslut_kravunderlag.sql"
 if [ -f "$handoff" ]; then
   q -1 -f "$handoff"
   test "$(q -c "select count(*) filter (where ok) || '/' || count(*) from public.zeus_selftest_projektslut_granskning_394()")" = 3/3
 fi
 q -v "projekt=$P" -f "$DIR/elpriskollen_mottagarkvitto_393.sql"
 if [ -f "$handoff" ]; then
+  if [ -f "$underlag" ]; then
+    schema >"$TMP/fore397"
+    q -1 -f "$underlag"
+    test "$(q -c "select count(*) filter (where ok) || '/' || count(*) from public.zeus_selftest_projektslut_kravunderlag_397()")" = 3/3
+  fi
   q -v "projekt=$P" -f "$DIR/projektslut_granskning_394.sql"
+  if [ -f "$underlag" ]; then
+    if q -1 -f "$REPO/supabase/rollback/397_projektslut_kravunderlag.sql" 2>"$TMP/aktiv397"; then
+      echo '397: återställning dolde ett aktivt uppdrag' >&2; exit 1
+    fi
+    grep -q 'aktiva specialuppdrag måste hanteras' "$TMP/aktiv397"
+    q -v "projekt=$P" -f "$DIR/projektslut_kravunderlag_397.sql"
+    q -1 -f "$REPO/supabase/rollback/397_projektslut_kravunderlag.sql"
+    schema >"$TMP/efter397"
+    cmp "$TMP/fore397" "$TMP/efter397"
+    test "$(q -c "select count(*) from public.agent_events where event_type='projektslut_kravunderlag_sparat_397'")" = 1
+  fi
   q -1 -f "$REPO/supabase/rollback/394_projektslut_attestoverlamning.sql"
   test "$(q -c "select count(*) from agent_events where event_type='projektslut_granskning_aterstalld_394'")" = 1
 fi

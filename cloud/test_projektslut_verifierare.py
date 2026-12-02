@@ -28,7 +28,7 @@ class WorkerTests(TestCase):
         probe = Mock()
         rpc = Mock()
         for code, expected in (("idle", [worker.GET]),
-                               ("busy", [worker.GET, worker.WAKE_RECEIVER, worker.QUEUE_REVIEW])):
+                               ("busy", [worker.GET, worker.WAKE_RECEIVER, worker.QUEUE_REVIEW, worker.QUEUE_INPUT])):
             rpc.reset_mock()
             rpc.return_value = {"code": code}
             self.assertEqual(self.run_once(rpc, probe), {"code": code})

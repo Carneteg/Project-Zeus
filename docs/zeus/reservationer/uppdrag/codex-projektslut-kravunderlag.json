@@ -6,10 +6,10 @@
   "granskare": "fristående Codex-underagent",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "397 migration och rollback, STATUS, test/DB-fixture för 397, cloud/projektslut_kravunderlag.py och eget test, worker_v1_2.py endast den nya specialiserade uppdragsgrenen och förmågeannonsen, scripts/projektslut_verifierare.py endast upphämtning för 397, egen reservation och överlämning.",
+  "skrivomrade": "397 migration och rollback, STATUS, tests/db/projektslut_kravunderlag_397.sql, befintliga 392/393-testwrappers endast integration för 397, cloud/projektslut_kravunderlag.py och eget test, cloud/test_projektslut_verifierare.py endast anropslistan, worker_v1_2.py endast den nya specialiserade uppdragsgrenen och förmågeannonsen, scripts/projektslut_verifierare.py endast upphämtning för 397, egen reservation och överlämning.",
   "klart": "En riktig separat uppgift kan hämtas och återupptas via ordinarie kö. Underlaget binder exakt frysta krav, release och verifierat Git-träd. Ändrad bindning och gammal claim nekas. Produkt- och leveransattest kräver senare fristående arbete.",
   "beroenden": "#1214/390, #1222/392, #1229/393, #1233/394 och #1234.",
   "kraver_tobias": "Gällande merge- och driftgrindar. Samma befintliga mandat, stopp och attest.",
-  "lage": "Avgränsat läsande uppdrag under byggnad. Ingen produktionsåtgärd.",
+  "lage": "Läsuppdraget är byggt och provat lokalt. Ordinarie CI och fristående granskning följer på exakt ändringsversion.",
   "gren": "codex/projektslut-kravunderlag"
 }
