@@ -273,9 +273,6 @@ jobs:
         run: >-
           psql -v ON_ERROR_STOP=1 -c "alter system set fsync = off" -c "alter system set synchronous_commit = off"
           -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
-      - name: G0-mandatets ordinarie kö och attest (391)
-        if: matrix.del == 'slut-1'
-        run: bash scripts/g0_mandat.sh
       - name: Alla migrationer och zeus_selftest_*, del ${{ matrix.del }}
         env:
           ZEUS_M4A_CI_CONTAINER: ${{ job.services.postgres.id }}

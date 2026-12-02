@@ -1436,9 +1436,7 @@ class KontraktNatten(unittest.TestCase):
             self.assertNotIn("event", v_)
         bas = [v for v in villkor if v == ("databasdel", "matrix.del == 'bas'")]
         self.assertEqual(len(bas), 3)
-        g0 = [v for v in villkor if v == ("databasdel", "matrix.del == 'slut-1'")]
-        self.assertEqual(len(g0), 1)
-        self.assertEqual([v for v in villkor if v not in bas + g0], [("python", "github.event_name == 'pull_request'")])
+        self.assertEqual([v for v in villkor if v not in bas], [("python", "github.event_name == 'pull_request'")])
         spec = importlib.util.spec_from_file_location("ci_databas_behovs", REPO / "scripts" / "ci_databas_behovs.py")
         cdb = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cdb)

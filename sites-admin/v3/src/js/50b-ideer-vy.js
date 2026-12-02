@@ -22,7 +22,6 @@ function ideKostnadDel(r,dis){
 const ideKartaDel=(d,dis)=>!d||d.fel?ideKartaHtml(null):ideKartaHtml(d.data,dis);
 function ideGodkannHtml(row,dis){
  const besluta=ideKanBesluta(row),agare=ideAgarBeslut(row),mot=!agare&&IDE_MOT.includes(row.board_kod),eko=ideStyrelseEkonomi(row.board_utlatande),krit=ideAutoKriterier(row.board_utlatande);
- const kriterieText=ideKriterieUtkast?.id===row.ide_id&&ideKriterieUtkast.sha===row.board_sha?ideKriterieUtkast.text:krit.join('\n');
  const lista=r=>'<ul>'+r.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
  return '<details class="ide-beslut" data-ide-oppen="beslut:'+esc(row.ide_id)+'"'+ideOppen('beslut:'+row.ide_id)+'><summary>Godkänn version '+esc(row.board_version??'–')+' med budget och mandat</summary>'
   +'<form class="formular" data-ide-form="godkann" data-ide-id="'+esc(row.ide_id)+'" data-board-sha="'+esc(row.board_sha||'')+'" data-mot="'+(mot?'1':'0')+'">'
@@ -36,8 +35,8 @@ function ideGodkannHtml(row,dis){
   +'<fieldset class="ide-falt"><legend>2 · Mandat och acceptanskriterier</legend><p class="ide-underrubrik">Zeus får</p>'
   +Object.entries(IDE_MANDAT).map(([k,l])=>'<label class="ide-kryss"><input type="checkbox" name="mandat" value="'+k+'"'+(k==='publicera'&&row.kalla==='tobias'?' checked':'')+'> '+l+'</label>').join('')
   +(row.kalla==='tobias'?'<p class="dampad">Publicera är förvalt eftersom idén är din egen. Kryssa ur om Zeus inte ska publicera.</p>':'')
-  +'<label>Produktprov som låses i mandatet<textarea name="kriterier" rows="4">'+esc(kriterieText)+'</textarea></label>'
-  +'<p class="dampad">'+(krit.length>=3&&krit.length<=5?'Styrelsens förslag är ifyllda. Du kan ändra dem före godkännandet.':'Styrelsen har inte lämnat 3–5 giltiga produktprov. Vid ett byggförslag kompletterar Zeus inom rondgränsen. Om försöken tar slut får den tekniska kön ett ärende. Du kan också ange egna produktprov.')+'</p>'
+  +'<p class="ide-underrubrik">Acceptanskriterier (sätts automatiskt)</p><ol class="ide-kriterier">'+krit.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ol>'
+  +'<p class="dampad">Hämtade ur Styrelsens nästa tester och stoppvillkor. De låses i mandatet och granskaren prövar dem.</p><textarea name="kriterier" hidden aria-hidden="true" tabindex="-1">'+esc(krit.join('\n'))+'</textarea>'
   +'<label>Designreferens (valfri https-länk)<input name="designref" type="url" maxlength="2000" placeholder="https://"></label>'
   +'<label>Kommentar (valfritt)<textarea name="kommentar" maxlength="2000" rows="2"></textarea></label></fieldset>'
   +'<fieldset class="ide-falt"><legend>3 · Sammanfattning</legend><ul data-ide-summering></ul><p class="dampad">Efter godkännandet skapar Zeus projektet, ritar systemkartan och startar bygget inom budget och mandat. Mandatet låses vid godkännandet. Nya handlingar (mandattillägg) och mer pengar (budgethöjning) godkänner du separat i projektet.</p>'
@@ -64,7 +63,7 @@ function ideKortHtml(row){
   h+='<section class="ide-panel" aria-label="Hantera hindret"><h3>'+(p.roll==='board'?'Styrelsen kunde inte bedöma idén':'Analysen har stannat')+'</h3><p>'+esc((p.orsak||'')+' Välj hur du vill gå vidare.')+'</p><div class="rad">'
    +(row.board_uppdrag_i_felko&&row.board_uppdrag_status==='failed'&&p.roll==='board'&&row.board_uppdrag_id?'<button type="button" class="primar" data-ide-atgard="styrelsen-igen" data-ide-id="'+id+'"'+dis+'>Kör Styrelsen igen</button>':'')
    +(p.roll!=='board'?'<a href="#zeus">Öppna fastnade uppdrag under Zeus · Läge och drift</a>':'')+avsla+'</div>'
-   +(row.domare_utlatande&&p.roll==='board'?'<details data-ide-oppen="overstyr:'+id+'"'+ideOppen('overstyr:'+row.ide_id)+'><summary>Gå vidare utan Styrelsen</summary><form class="formular" data-ide-form="overstyr" data-ide-id="'+id+'"><label>Varför går du vidare utan Styrelsen? (20–2 000 tecken)<textarea name="motivering" minlength="20" maxlength="2000" rows="3" required></textarea></label><p class="dampad">Motiveringen sparas som ditt beslut i stället för Styrelsens utlåtande. Sedan godkänner du som vanligt med budget och acceptanskriterier.</p><div class="rad"><button type="submit" class="primar"'+dis+'>Spara mitt beslut</button></div></form></details>':'')
+   +(row.domare_utlatande&&p.roll==='board'&&p.overstyr?'<details data-ide-oppen="overstyr:'+id+'"'+ideOppen('overstyr:'+row.ide_id)+'><summary>Gå vidare utan Styrelsen</summary><form class="formular" data-ide-form="overstyr" data-ide-id="'+id+'"><label>Varför går du vidare utan Styrelsen? (20–2 000 tecken)<textarea name="motivering" minlength="20" maxlength="2000" rows="3" required></textarea></label><p class="dampad">Motiveringen sparas som ditt beslut i stället för Styrelsens utlåtande. Sedan godkänner du som vanligt med budget och acceptanskriterier.</p><div class="rad"><button type="submit" class="primar"'+dis+'>Spara mitt beslut</button></div></form></details>':'')
    +'</section>';
  }else if(row.status==='analys')h+='<section class="ide-panel tyst"><p>'+esc(p.lage==='kors'?'Analysen pågår. Du behöver inte göra något nu.':'Analysen väntar i kö. Inget körs just nu.')+'</p><div class="rad">'+avsla+'</div></section>';
  if(row.board_utlatande)h+='<section><h3>Styrelsens bedömning'+(row.board_sakerhet?' <span class="dampad">· säkerhet: '+esc(row.board_sakerhet)+'</span>':'')+'</h3>'+ideBedomningHtml(row.board_utlatande)+'</section>';

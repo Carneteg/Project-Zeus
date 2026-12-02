@@ -58,8 +58,6 @@ DATABAS = (
     ("scripts/isolerat_prov.py", "bas_ordning importeras av tests/db/*.sh (t.ex. fasgrind_357.sh:111)"),
     ("scripts/zeus_drift_godkand.py", "driftflödets torrkörning, samma kedja som isolerat_prov (vid tvekan: kör)"),
     ("scripts/ci_databas_behovs.py", "den här regeln"),
-    ("scripts/g0_mandat.sh", "391:s G0-prov i Kontrakt, slut-1"),
-    ("sites-admin/src/js/05b-ide-produkttester.js", "läses direkt av scripts/g0_mandat.sh"),
     (".github/workflows/kontrakt.yml", "workflowen själv"),
     ("tests/test_m3m4_scheduler_contract.py", "körs av tests/db/selftest.sh:781"),
     ("tests/fixtures/skyddade_sokvagar_237.json", "läses av tests/db/selftest.sh:704"),

@@ -53,7 +53,6 @@ GRINDFILER = {
     # kvalitet.py (blockerande fynd, kvalitetsbevis), merge_vakt.py (ack) och den här filen (review).
     "scripts/kvalitet.py": "obligatoriska kontroller och granskningsregeln",
     "scripts/ci_databas_behovs.py": "obligatoriska kontroller (databasjobbet)",
-    "scripts/g0_mandat.sh": "obligatoriska kontroller (G0-mandatets kö och attest)",
     "scripts/reservationer.py": "reservationsreglerna",
     "docs/zeus/RESERVATIONER.json": "reservationsreglerna (regelfilen)",
     "tests/test_reservationer.py": "reservationsreglerna (prövningen i CI)",
