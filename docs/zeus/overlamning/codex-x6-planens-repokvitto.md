@@ -28,4 +28,4 @@
 
 ## Synk den 2 december
 
-Codex integrerar #1187:s `c11f4456` med huvudgren `1068609c`. Migrationsregistret bevarar huvudgrenens driftkvitton, inklusive 385, och lägger till X6:s oförändrade 383-post som ej driftsatt. 383:s SQL, återställning och prov samt ägarprotokollet bevaras ordagrant. Ordinarie nya slutprov från huvudgrenen består. En ny exakt granskning och det lokala 383/390-korsprovet följer integrationsrevisionen.
+Codex integrerar #1187:s `c11f4456` med huvudgren `ebdbda81`. Migrationsregistret bevarar huvudgrenens driftkvitton för 385 och 388 och lägger till X6:s oförändrade 383-post som ej driftsatt. 383:s SQL, återställning och prov samt ägarprotokollet bevaras ordagrant. Ordinarie nya slutprov från huvudgrenen består. En ny exakt granskning och det lokala 383/390-korsprovet följer integrationsrevisionen.
