@@ -191,6 +191,37 @@ class AgarvyBrowser(ChromiumFall):
         beslut.get_by_text("Beslutet finns inte i det här projektets lästa underlag.").wait_for()
         self.assertNotIn(RUBRIK, beslut.inner_text())
 
+    def test_historiska_svar_visar_bara_det_som_finns_sparat(self):
+        cases = (
+            ("historiskt ja", "ja", "ja", "historik före 253", "Ja", "Svar sparades"),
+            ("ägarroll utan namn", "nej", "nej", "agaren", "Nej", "Svar sparades"),
+            ("historiskt verkställt", "verkstalld", None, None,
+             "Okänt i sparat underlag", "Svarsdatum registrerades"),
+        )
+        page = self.oppna("projektsida/" + P1)
+        for fall, status, svar, svarare, besked, handelse in cases:
+            with self.subTest(fall=fall):
+                page.locator("[data-agarprojekt]").wait_for()
+                page.evaluate("""([id, pid, status, svar, svarare, tid]) => {
+                  const databas = window.ownerTables;
+                  const rad = databas.zeus_agarbeslut[0];
+                  Object.assign(rad, {status, svar, svar_av: svarare, besvarad_at: tid});
+                  databas.zeus_beslutsko = [];
+                  databas.zeus_handelselogg = [{niva: 'projekt', project_id: pid, kalla_id: id,
+                    rubrik: rad.rubrik, typ: 'beslut', aktor: 'agaren', tid, detalj: 'Svar: ' + status}];
+                }""", [BESLUT_ID, P1, status, svar, svarare, "2026-11-29T11:05:00Z"])
+                page.evaluate("hash => { location.hash = hash; }", f"projektsida/{P1}/beslut/{BESLUT_ID}")
+                beslut = page.locator("[data-agarbeslut]")
+                beslut.get_by_role("heading", name=RUBRIK, exact=True).wait_for()
+                self.assertNotIn("historik före 253", beslut.inner_text())
+                self.assertNotIn(" · agaren", beslut.inner_text())
+                self.assertNotIn("Svar: " + status, beslut.inner_text())
+                for etikett, varde in (("Faktiskt beslut", besked), ("Sparad svarare", "Okänt i sparat underlag")):
+                    dd = beslut.get_by_text(etikett, exact=True).locator("xpath=following-sibling::dd")
+                    self.assertEqual(dd.inner_text(), varde)
+                self.assertIn(handelse, beslut.locator("ol li").last.inner_text())
+                beslut.get_by_role("link", name="Till projektöversikten").click()
+
 
 if __name__ == "__main__":
     unittest.main()

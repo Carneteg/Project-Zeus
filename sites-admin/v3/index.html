@@ -15298,15 +15298,18 @@ function agarBeslutHtml(pid,id,extra){
  const ram='<section class="kort agar-detalj" data-agarbeslut="'+esc(id)+'"><a href="'+esc(agarHref(pid))+'">Till projektöversikten</a>';
  if(!r)return ram+'<h2>Beslut</h2><p class="dampad">'+(extra.beslut?.fel?'Beslutet kunde inte läsas.':'Beslutet finns inte i det här projektets lästa underlag.')+'</p>'+agarFarskhetHtml(extra,null)+'</section>';
  const logg=extra.beslutshand?.data||[];
+ const svar=r.svar==='ja'?'Ja':r.svar==='nej'?'Nej':null;
+ const sparadSvarare=agarText(r.svar_av);
+ const svarare=svar&&!['historik före 253','agaren'].includes(sparadSvarare)?sparadSvarare:null;
+ const agarkrav=extra.agarkrav===true;
  const historik=[{tid:r.skapad_at,rubrik:'Frågan skapades',aktor:r.fragat_av}];
- if(agarTid(r.besvarad_at)&&!logg.some(h=>h.typ==='beslut'))historik.push({tid:r.besvarad_at,rubrik:'Ägarens svar sparades',aktor:r.svar_av});
+ // Svar och svarare kommer från beslutsposten. Händelsevyn använder dagens status och en generell ägarroll.
+ if(agarTid(r.besvarad_at))historik.push({tid:r.besvarad_at,rubrik:svar?'Svar sparades':'Svarsdatum registrerades',aktor:svarare,detalj:svar});
  if(agarTid(r.verkstalld_at)&&!logg.some(h=>h.typ==='verkstallt'))historik.push({tid:r.verkstalld_at,rubrik:'Verkställande registrerades'});
  if(agarTid(r.omklassificerad_at))historik.push({tid:r.omklassificerad_at,rubrik:'Beslutet omklassificerades',detalj:r.omklassificerad_skal});
  // Händelsevyn använder frågeställaren som aktör på verkställighetsraden. Verkställaren saknar egen källa.
- historik.push(...logg.map(h=>h.typ==='verkstallt'?{...h,aktor:null}:h));
+ historik.push(...logg.filter(h=>h.typ==='verkstallt').map(h=>({...h,aktor:null})));
  historik.sort((a,b)=>(Date.parse(a.tid)||0)-(Date.parse(b.tid)||0));
- const ansvarig=(extra.agarkrav===true?'Ägaren':null)||r.svar_av;
- const svar=r.svar==='ja'?'Ja':r.svar==='nej'?'Nej':null;
  const punkter=historik.map(h=>'<li>'+agarTidHtml(h.tid)+' · '+esc(h.rubrik)
   +(agarText(h.aktor)?' · '+esc(h.aktor):'')+(agarText(h.detalj)?'<p>'+esc(h.detalj)+'</p>':'')+'</li>').join('');
  return ram+'<h2>'+esc(r.rubrik)+'</h2>'+agarFarskhetHtml(extra,agarSenasteTider(null,extra,historik))
@@ -15314,13 +15317,14 @@ function agarBeslutHtml(pid,id,extra){
   +agarFalt('Motivering',r.forklaring)+agarFalt('Rekommendation',r.rekommendation)
   +agarFalt('Alternativ',agarAlternativText(r.alternativ))+agarFalt('Vid ja',r.vid_ja)+agarFalt('Vid nej',r.vid_nej)
   +agarFalt('Oenighet',null)
-  +agarFalt('Risk',r.risk)+agarFalt('Faktiskt beslut',svar)+agarFalt('Ansvarig för beslutet',ansvarig)
+  +agarFalt('Risk',r.risk)+agarFalt('Faktiskt beslut',svar)
+  +agarFalt(agarkrav?'Vem behöver svara':'Sparad svarare',agarkrav?'Ägaren':svarare)
   +agarFalt('Ställd av',r.fragat_av)+agarFalt('Verkställare',null)+agarFalt('Utfall',r.resultat)
   +agarFalt('Ändringsorsak',r.omklassificerad_skal)+agarFalt('Beslutskommentar',r.kommentar)+'</dl>'
   +(agarText(r.detaljer)?'<details><summary>Hela sparade beslutsunderlaget</summary><p class="agar-sparad-text">'+esc(r.detaljer)+'</p></details>':'')
   +'<h3>Beslutshistorik</h3><ol class="agar-lista">'+punkter+'</ol>'
   +(extra.beslutshand?.fel?'<p class="dampad">Händelseloggen kunde inte läsas. Historiken visar beslutspostens sparade tider.</p>':'')
-  +(extra.agarkrav===true?'<p><a href="#beslut">Svara i den ordinarie beslutskön</a></p>':'')+'</section>';
+  +(agarkrav?'<p><a href="#beslut">Svara i den ordinarie beslutskön</a></p>':'')+'</section>';
 }
 
 // Realtime är en signal att läsa om. Kanalens innehåll används aldrig som besluts- eller projektdata.
