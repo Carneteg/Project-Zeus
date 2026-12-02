@@ -6,10 +6,11 @@
   "granskare": "fristående granskare",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "desktop_agent_v1_2.py endast max_tokens-gren och körparameter, worker_v1_2.py endast aktivering i Växelns befintliga idéanalysgren, tests/test_failclosed_agent.py, eget rådskopplingsprov, reservation och överlämning.",
+  "skrivomrade": "desktop_agent_v1_2.py endast max_tokens-gren och körparameter, worker_v1_2.py endast aktivering i Växelns befintliga idéanalysgren och felköbesked, tests/test_vaxel_klient.py samt egen uppdragsrad och överlämning.",
   "klart": "Styrelsen kan göra ett kortare försök. Avklippta verktygsanrop utförs aldrig. Ny avklippning, nytt försök utan budget eller nekad verifiering ger ingen godkänd leverans.",
   "beroenden": "Befintlig idéanalysidentifiering och Växelns ordinarie reserv mot samma uppdragsbudget.",
   "kraver_tobias": "Ingen ändring av budget, tokentak eller mandat.",
   "lage": "Vattenpilotens styrelseuppdrag nådde 16 000 utgående tokens innan leverans, 2026-12-02.",
-  "gren": "codex/g0-styrelse-kort-svar"
+  "gren": "codex/g0-styrelse-kort-svar",
+  "pr": 1280
 }

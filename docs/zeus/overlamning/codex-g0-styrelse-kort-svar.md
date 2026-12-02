@@ -1,7 +1,7 @@
 # G0 · Styrelsens avklippta svar
 
 - Mål: ett helt styrelseutlåtande kan nå verifieraren efter att en modell avbrutit ett svar.
-- Ägare och reserv: Codex och Claude. Gren `codex/g0-styrelse-kort-svar` från `359002b1dc5e08a75e6cb9f22c73772486c173c0`.
+- Ägare och reserv: Codex och Claude. Gren `codex/g0-styrelse-kort-svar`, [PR #1280](https://github.com/Carneteg/Project-Zeus/pull/1280), senast provad kod `cf9f94ebcd6be02e9263747d93f08ade07f609d4`, från `359002b1dc5e08a75e6cb9f22c73772486c173c0`.
 - Belägg: [vattenpilotens körning](https://github.com/Carneteg/Project-Zeus/actions/runs/46874206153). Den 2 december kl. 12.50 avbröts steg 9 vid 16 000 utgående tokens. Styrelseuppgiftens nio faktiska modellanrop kostade sammanlagt 0,5018 kr enligt Växeln.
 - Byggt: ett kortare försök i nästföljande ordinarie steg vid avklippning, enbart för budgetbunden idé-Styrelse. Befintliga växelgränser, avbrott och verifiering gäller. Det avklippta innehållet når varken verktyg eller fortsatt historik.
 - Provat: 136 lokala test med syntetiska data. Budgetnekande, avbrott, sista steg, andra avklippningen, verifieringsavslag och uppdrag utan rätt typ omfattas.
