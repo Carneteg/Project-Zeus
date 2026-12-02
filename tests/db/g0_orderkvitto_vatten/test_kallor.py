@@ -1,6 +1,10 @@
 """Deterministiska kontroller av de två olika mätserierna."""
 
 import json
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from datetime import datetime, timezone
 import unittest
 from unittest.mock import patch
@@ -30,6 +34,20 @@ def line(sensor, address, at, value):
     return {'type': 'WaterQualityObserved', 'id': sensor, 'address': address, 'dateObserved': at, 'temperature': value}
 
 
+def tre_matningar():
+    return [line('RIBERSBORGS_KALLBADHUS_PV', 'Kallbadhuset Ribersborg', '2026-12-01T23:15:00Z', 5),
+            line('SIBBARPS_KALLBADHUS_PV', 'Sibbarps Kallbadhus', '2026-12-01T23:15:00Z', 4.9),
+            line('A8404192B06024D4', 'Scaniabadet', '2026-12-01T23:15:00Z', 5.2)]
+
+
+def capture_rows(rows):
+    result = {'resource_id': RID, 'fields': [{'id': f} for f in kallor.FIELDS.split(',')],
+              'records': rows, 'total': len(rows)}
+    data = {kallor.SEA: json.dumps(sea()).encode(), kallor.CATALOG: json.dumps(catalog()).encode(),
+            kallor.records_url(RID): json.dumps({'success': True, 'result': result}).encode()}
+    return kallor.capture(NOW, data.__getitem__)
+
+
 class Kallor(unittest.TestCase):
     def test_svensk_dag_station_och_enhet(self):
         rows = [line('RIBERSBORGS_KALLBADHUS_PV', 'Kallbadhuset Ribersborg', '2026-12-01T23:00:00Z', '0'),
@@ -43,7 +61,8 @@ class Kallor(unittest.TestCase):
         }).encode(),
                 kallor.SEA: json.dumps(sea()).encode()}
         record = kallor.capture(NOW, data.__getitem__)
-        self.assertEqual(record['errors'], [])
+        self.assertIn('Scaniabadet', ' '.join(record['errors']))
+        self.assertEqual([p['temperature_issue'] for p in record['places']], [None, None, 'incomplete_station'])
         self.assertEqual([p['temperature']['value'] if p['temperature'] else None for p in record['places']], [0, 6.5, None])
         self.assertEqual(record['temperatures_today'], 1)  # UTC 23.00 = svensk midnatt
         self.assertEqual(record['level']['value'], 0)
@@ -57,7 +76,9 @@ class Kallor(unittest.TestCase):
             raise URLError('test: domänen svarade inte')
         record = kallor.capture(NOW, fetch)
         self.assertEqual(record['level']['value'], 0)
-        self.assertTrue(all(p['temperature'] is None for p in record['places']))
+        self.assertTrue(all(p['temperature'] is None and p['temperature_issue'] == 'source_unavailable'
+                            for p in record['places']))
+        self.assertIsNone(record['level_issue'])
         self.assertTrue(record['errors'])
 
     def test_forsta_svenska_dagen_i_manaden_och_trasig_station(self):
@@ -69,7 +90,8 @@ class Kallor(unittest.TestCase):
                   'total': len(rows), 'records': rows}
         valid_rows = kallor.records({'success': True, 'result': result}, RID)
         parsed = list(kallor.samples(valid_rows, '2026-12', NOW, 'https://opendata.malmo.se/', {}))
-        self.assertEqual([(n, r['value']) for n, r in parsed], [('Ribersborgs kallbadhus', 4.1)])
+        self.assertEqual([(n, r.get('value'), r.get('issue')) for n, r in parsed],
+                         [('Ribersborgs kallbadhus', 4.1, None), ('Sibbarps kallbadhus', None, 'incomplete_station')])
         for broken in [[], {}, {'success': True, 'result': {**result, 'total': 999}}]:
             with self.assertRaises(ValueError):
                 kallor.records(broken, RID)
@@ -99,22 +121,85 @@ class Kallor(unittest.TestCase):
         self.assertEqual(list(kallor.samples(rows, '2026-12', NOW, 'https://opendata.malmo.se/', index))[0][1]['at'],
                          '2026-12-01T23:15:00Z')
 
-    def test_ofullstandig_manadsrad_far_inte_ge_gront_dagsutfall(self):
-        rows = [line('RIBERSBORGS_KALLBADHUS_PV', 'Kallbadhuset Ribersborg', '2026-12-01T23:15:00Z', 5),
-                line('SIBBARPS_KALLBADHUS_PV', 'Sibbarps Kallbadhus', '2026-12-01T23:15:00Z', 4.9),
-                line('A8404192B06024D4', 'Scaniabadet', '2026-12-01T23:15:00Z', 5.2)]
-        rows.append({**rows[0]})
-        del rows[-1]['type']
-        data = {kallor.SEA: json.dumps(sea()).encode(), kallor.CATALOG: json.dumps(catalog()).encode(),
-                kallor.records_url(RID): json.dumps({'success': True, 'result': {
-                    'resource_id': RID, 'fields': [{'id': f} for f in kallor.FIELDS.split(',')],
-                    'records': rows, 'total': len(rows),
-                }}).encode()}
+    def test_trasig_station_bevarar_grannarna_och_blockerar_falskt_dagsutfall(self):
+        rows = tre_matningar()
+
+        broken_type = {k: v for k, v in rows[0].items() if k != 'type'}
+        for extra in (broken_type, {**rows[0], 'dateObserved': 'ogiltigt'},
+                      {**rows[0], 'dateObserved': '2026-12-01T23:30:00Z', 'temperature': -149.67},
+                      {**rows[0], 'temperature': 9.0}):
+            with self.subTest(extra=extra):
+                record = capture_rows([*rows, extra])
+                self.assertEqual([p['temperature_issue'] for p in record['places']],
+                                 ['incomplete_station', None, None])
+                fallback = record['places'][0]['temperature']
+                if extra['dateObserved'] == rows[0]['dateObserved']:  # Two conflicting records at one instant.
+                    self.assertIsNone(fallback)
+                else:
+                    self.assertEqual((fallback['value'], fallback['at']), (5, rows[0]['dateObserved']))
+                self.assertEqual([p['temperature']['value'] for p in record['places'][1:]], [4.9, 5.2])
+                self.assertTrue(record['regional_level_today'])
+                self.assertEqual(record['temperatures_today'], 2)
+                self.assertFalse(record['three_bathing_temperatures_and_regional_level_today'])
+                self.assertFalse(record['project_verified'])
+                self.assertTrue(record['errors'])
+
+        # A clearly earlier bad sample cannot hide the later, healthy reading.
+        record = capture_rows([*rows, {**rows[0], 'dateObserved': '2026-12-01T23:00:00Z', 'temperature': -149.67}])
+        self.assertEqual(record['places'][0]['temperature']['value'], 5)
+        self.assertEqual(record['temperatures_today'], 3)
+        self.assertTrue(record['three_bathing_temperatures_and_regional_level_today'])
+        self.assertEqual(record['errors'], [])
+
+    def test_trasig_decembermatning_hamtar_entydigt_novemberutfall(self):
+        old_id = '11234567-89ab-cdef-0123-456789abcdef'
+        source = catalog()
+        source['result']['resources'].append({
+            'id': old_id, 'name': 'Vattentemperaturer 2026-11',
+            'url': CSV_URL.replace(RID, old_id).replace('december', 'november'),
+        })
+        rows = tre_matningar()
+        historical = {**rows[0], 'dateObserved': '2026-11-29T10:00:00Z', 'temperature': 7}
+        data = {kallor.SEA: json.dumps(sea()).encode(), kallor.CATALOG: json.dumps(source).encode()}
+        for rid, points in ((RID, [{**rows[0], 'temperature': -149.67}, *rows[1:]]), (old_id, [historical])):
+            data[kallor.records_url(rid)] = json.dumps({'success': True, 'result': {
+                'resource_id': rid, 'fields': [{'id': f} for f in kallor.FIELDS.split(',')],
+                'records': points, 'total': len(points)}}).encode()
         record = kallor.capture(NOW, data.__getitem__)
-        self.assertTrue(record['errors'])
-        self.assertTrue(record['regional_level_today'])
+        ribersborg = record['places'][0]
+        self.assertEqual((ribersborg['temperature']['value'], ribersborg['temperature']['at']),
+                         (7, historical['dateObserved']))
+        self.assertEqual(ribersborg['temperature_issue'], 'incomplete_station')
+        self.assertEqual(record['temperatures_today'], 2)
         self.assertFalse(record['three_bathing_temperatures_and_regional_level_today'])
-        self.assertEqual(record['temperatures_today'], 0)
+
+        # The source-reading job can publish this partial result while the daily acceptance remains false.
+        with TemporaryDirectory() as output, patch('sys.argv', ['kallor', output]), redirect_stdout(StringIO()):
+            with patch.object(kallor, 'capture', return_value=record):
+                kallor.main()
+            saved = json.loads((Path(output) / 'matunderlag.json').read_text())
+            self.assertEqual(saved, record)
+            with patch.object(kallor, 'capture', return_value={**record, 'temperature_source_issue': 'source_unavailable'}):
+                with self.assertRaises(SystemExit):
+                    kallor.main()
+
+    def test_tom_serie_och_niva_som_inte_kan_lasas(self):
+        def fetch(url):
+            if url == kallor.SEA:
+                raise URLError('test: SMHI svarar inte')
+            if url == kallor.CATALOG:
+                return json.dumps(catalog()).encode()
+            self.assertEqual(url, kallor.records_url(RID))
+            fields = [{'id': f} for f in kallor.FIELDS.split(',')]
+            return json.dumps({'success': True, 'result': {
+                'resource_id': RID, 'fields': fields, 'records': [], 'total': 0}}).encode()
+
+        record = kallor.capture(NOW, fetch)
+        self.assertIsNone(record['level'])
+        self.assertEqual(record['level_issue'], 'source_unavailable')
+        self.assertTrue(all(p['temperature'] is None and p['temperature_issue'] is None for p in record['places']))
+        self.assertFalse(record['regional_level_today'])
+        self.assertFalse(record['three_bathing_temperatures_and_regional_level_today'])
 
     def test_endast_kommunens_observerade_lagringskonto_foljs(self):
         host = '83025b28472d6aa2bf5ae59f3724aa78.eu.r2.cloudflarestorage.com'

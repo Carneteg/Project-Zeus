@@ -49,11 +49,11 @@
         <div><dt>Vattenstånd<span data-badplats hidden> vid regional mätstation <span id="nivastation">Malmö hamn</span></span></dt>
           <dd id="vattenstand">Saknas</dd>
           <dd class="matinfo" data-badplats hidden><time id="nivatid"></time>
-            <span id="nivakvalitet"></span><a id="nivakalla"></a></dd>
+            <span id="nivakvalitet"></span><a id="nivakalla"></a><span id="nivafel" role="status"></span></dd>
         </div>
         <div><dt>Badtemperatur</dt><dd id="badtemperatur">Saknas</dd>
           <dd class="matinfo" data-badplats hidden><span id="temperaturstation"></span>
-            <time id="temperaturtid"></time><a id="temperaturkalla"></a></dd>
+            <time id="temperaturtid"></time><a id="temperaturkalla"></a><span id="temperaturfel" role="status"></span></dd>
           <dd class="matinfo" id="utan-tidszon" hidden><span id="rapporterad-text"></span>
             <a id="rapporterad-kalla"></a></dd>
         </div>
@@ -184,7 +184,7 @@
         ? datum : null;
     }
 
-    function visaObservation(matning, datumgrans, nu, varde, tidsfalt, kalla, enhet) {
+    function visaObservation(matning, datumgrans, nu, varde, tidsfalt, kalla, enhet, tidigareVerifierad = false) {
       const datum = utcDatum(matning?.at);
       const url = typeof matning?.url === 'string' ? URL.parse(matning.url) : null;
       if (!datum || !datumgrans || datum > datumgrans || datum > nu || !harMatvarde(matning.value)
@@ -199,7 +199,8 @@
       }
       varde.textContent = `${tal.format(matning.value)} ${enhet}`;
       tidsfalt.dateTime = datum.toISOString();
-      const nar = dag.format(datum) === dag.format(nu) ? 'I dag' : 'Senast uppmätt';
+      let nar = dag.format(datum) === dag.format(nu) ? 'I dag' : 'Senast uppmätt';
+      if (tidigareVerifierad) nar = 'Senast verifierade mätning';
       tidsfalt.textContent = `${nar} ${tid.format(datum)} (svensk tid)`;
       kalla.href = url.href;
       kalla.textContent = matning.source;
@@ -241,12 +242,15 @@
       const temperaturkalla = document.getElementById('temperaturkalla');
       const temperaturstation = document.getElementById('temperaturstation');
       document.querySelector('.source').textContent = hamtat
-        ? `Mätningar för Malmös badplatser. Källorna hämtades ${tid.format(hamtat)} (svensk tid).`
+        ? `Mätningar för Malmös badplatser. Senaste källkontroll ${tid.format(hamtat)} (svensk tid).`
         : 'Mätningar för Malmös badplatser.';
       document.querySelector('label[for="ort"]').textContent = 'Välj badplats';
       ortval.replaceChildren(...platser.map(plats => new Option(plats.name, plats.name)));
       document.getElementById('gemensam-tid').hidden = true;
       document.querySelectorAll('[data-badplats]').forEach(falt => { falt.hidden = false; });
+      document.getElementById('nivafel').textContent = badplatsdata.level_issue === 'source_unavailable'
+        ? 'Uppgifterna om vattenstånd från SMHI och Sjöfartsverket kunde inte läsas.' : '';
+      const temperaturfel = document.getElementById('temperaturfel');
 
       function visaBadplats() {
         const plats = platser[ortval.selectedIndex];
@@ -257,8 +261,16 @@
         visaObservation(regional ? niva : null, hamtat, nu, vattenstand, nivatid, nivakalla, 'cm RH 2000');
         nivakvalitet.textContent = nivatid.hasAttribute('datetime') && Object.hasOwn(kvaliteter, niva.quality)
           ? kvaliteter[niva.quality] : '';
-        visaObservation(plats.temperature, hamtat, nu, badtemperatur, temperaturtid, temperaturkalla, '°C');
+        visaObservation(plats.temperature, hamtat, nu, badtemperatur, temperaturtid, temperaturkalla, '°C',
+                       plats.temperature_issue === 'incomplete_station');
         temperaturstation.textContent = temperaturtid.hasAttribute('datetime') ? plats.temperature.station : '';
+        if (plats.temperature_issue === 'incomplete_station') {
+          temperaturfel.textContent = 'Malmö stads mätserie för den här badplatsen är ofullständig eller motsägelsefull.';
+        } else if (plats.temperature_issue === 'source_unavailable') {
+          temperaturfel.textContent = 'Uppgifterna om badtemperatur från Malmö stad kunde inte läsas.';
+        } else {
+          temperaturfel.textContent = '';
+        }
         visaUtanTidszon(plats.temperature == null ? plats.reported_without_zone : null);
       }
 

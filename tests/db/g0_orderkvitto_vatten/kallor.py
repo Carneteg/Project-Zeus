@@ -154,21 +154,26 @@ def samples(table, month, now, url, times):
         name = place_for(sensor, address)
         if not name:
             continue
-        if not set(FIELDS.split(',')) <= row.keys():
-            raise ValueError(f'Ofullständig rad för {name}')
-        if row.get('type') != 'WaterQualityObserved' or isinstance(row.get('temperature'), bool):
+        # Other measurement types do not belong to this time series.
+        if row.get('type') not in ('WaterQualityObserved', None):
             continue
         try:
             if not isinstance(row.get('dateObserved'), str) or 'T' not in row['dateObserved']:
-                continue
+                raise ValueError
             stamp = datetime.fromisoformat(row['dateObserved'])
-            number = float(row.get('temperature'))
-        except (ValueError, TypeError):
+        except ValueError:
+            # There is no trustworthy instant to order this station's record within the month.
+            yield name, {'issue': 'incomplete_station'}
             continue
-        # Open coastal water. Unrealistic municipal sensor readings, e.g. -149.67 °C, cannot be observations.
-        if not math.isfinite(number) or not -2 <= number <= 40:
-            continue
-        item = {'value': number, 'source': 'Malmö stad', 'station': address, 'id': sensor, 'url': url}
+        try:
+            number = float(row['temperature'])
+            # Open coastal water. Malmö has reported sensor errors such as -149.67 °C.
+            valid = (row.get('type') == 'WaterQualityObserved' and not isinstance(row['temperature'], bool)
+                     and math.isfinite(number) and -2 <= number <= 40)
+        except (KeyError, ValueError, TypeError, OverflowError):
+            number, valid = None, False
+        item = ({'value': number, 'source': 'Malmö stad', 'station': address, 'id': sensor, 'url': url}
+                if valid else {'issue': 'incomplete_station'})
         time_source = 'datastore'
         if stamp.tzinfo is None:
             matching = times.get((sensor, address, stamp, number), set())
@@ -183,6 +188,33 @@ def samples(table, month, now, url, times):
         stamp = stamp.astimezone(timezone.utc)
         if stamp <= now and month in (stamp.strftime('%Y-%m'), stamp.astimezone(SWEDEN).strftime('%Y-%m')):
             yield name, dict(item, at=iso(stamp), time_source=time_source)
+
+
+def station_month(rows):
+    """Return the month's selected row, its most recent uncontested timed value, and whether the latest is uncertain."""
+    times = {'at': {}, 'local_time': {}}
+    undated = False
+    for row in rows:
+        kind = 'at' if 'at' in row else 'local_time'
+        if kind not in row:
+            undated = True
+            continue
+        clock = datetime.fromisoformat(row[kind]).replace(tzinfo=None)
+        points = times[kind].setdefault(clock, [])
+        if row not in points:
+            points.append(row)
+
+    timed = times['at']
+    verified = [clock for clock, points in timed.items() if len(points) == 1 and 'issue' not in points[0]]
+    previous = timed[max(verified)][0] if verified else None
+    clock = max(timed, default=None)
+    selected = timed[clock] if timed else []
+    # The civil time without a zone can represent an instant up to 14 hours later.
+    civil = max(times['local_time'], default=None)
+    if civil and (clock is None or civil + timedelta(hours=14) >= clock):
+        selected = times['local_time'][civil]
+    incomplete = undated or len(selected) != 1 or 'issue' in selected[0]
+    return (None if incomplete else selected[0]), previous, incomplete
 
 
 def sea_level(doc, now):
@@ -219,6 +251,9 @@ def capture(now, fetch=get, raw_dir=None, fetch_original=None):
     receipt, errors, original_status = [], [], []
     license_id = None
     latest = {}
+    station_issues = {}
+    level_issue = None
+    temperature_source_issue = None
 
     def read(url, *, original=False):
         data = fetch_original(url) if original else fetch(url)
@@ -235,6 +270,7 @@ def capture(now, fetch=get, raw_dir=None, fetch_original=None):
         level = sea_level(json.loads(read(SEA)), now)
     except failures as exc:
         errors.append(f'SMHI: {exc}')
+        level_issue = 'source_unavailable'
     try:
         catalog = json.loads(read(CATALOG))
         files = archive_files(catalog, now)
@@ -250,48 +286,41 @@ def capture(now, fetch=get, raw_dir=None, fetch_original=None):
                     # No valid primary offset. Preserve the observed value with its zone explicitly unknown.
                     reason = f'HTTP {exc.code}' if isinstance(exc, HTTPError) else str(exc)
                     original_status.append({'resource_id': rid, 'reason': reason})
-            # Match the most recently reported sample within each authoritative monthly resource.
-            # A zone-less sample can never determine what was measured today in Sweden.
-            in_month = {}
+            by_station = {}
             for name, row in result:
-                if name in latest:
-                    continue
-                clock = row.get('at', row.get('local_time'))[:19]
-                key = name, 'at' if 'at' in row else 'local_time'
-                prev = in_month.get(key)
-                if prev is None or clock > prev[0]:
-                    in_month[key] = (clock, [row])
-                elif clock == prev[0] and row not in prev[1]:
-                    prev[1].append(row)
-            for name in PLACES:
-                timed = in_month.get((name, 'at'))
-                uncertain = in_month.get((name, 'local_time'))
-                selected = timed
-                if uncertain and (not timed or datetime.fromisoformat(uncertain[0]) + timedelta(hours=14) >= datetime.fromisoformat(timed[0])):
-                    selected = uncertain
-                if selected:
-                    if len(selected[1]) != 1:
-                        errors.append(f'{name}: flera mätningar med samma senaste tid')
-                        latest[name] = {}
-                    else:
-                        latest[name] = selected[1][0]
+                if name not in latest:
+                    by_station.setdefault(name, []).append(row)
+            for name, rows in by_station.items():
+                selected, previous, incomplete = station_month(rows)
+                if incomplete and name not in station_issues:
+                    errors.append(f'{name}: den senaste mätningen kunde inte bestämmas')
+                    station_issues[name] = 'incomplete_station'
+                # After an incomplete newer month we may keep a dated, uncontested
+                # historical observation, but never upgrade that station to current.
+                observation = previous if name in station_issues else selected
+                if observation:
+                    latest[name] = observation
             if len(latest) == len(PLACES):
                 break
     except failures as exc:
         errors.append(f'Malmö stad: {exc}')
+        temperature_source_issue = 'source_unavailable'
+        for name in PLACES:
+            if name not in latest and name not in station_issues:
+                station_issues[name] = 'source_unavailable'
     places = []
     for name in PLACES:
         row = latest.get(name, {})
-        places.append({'name': name, 'temperature': row if 'at' in row else None,
+        places.append({'name': name, 'temperature_issue': station_issues.get(name), 'temperature': row if 'at' in row else None,
                        'reported_without_zone': row if 'local_time' in row else None})
 
     def is_today(measurement):
         return measurement is not None and utc(measurement['at']).astimezone(SWEDEN).date() == now.astimezone(SWEDEN).date()
 
-    today = sum(is_today(p['temperature']) for p in places)
+    today = sum(is_today(p['temperature']) and p['temperature_issue'] is None for p in places)
     all_today = today == len(PLACES) and is_today(level) and not errors
-    return {'captured_at': iso(now), 'level': level, 'places': places, 'sources': receipt, 'errors': errors, 'missing_original_offset': original_status,
-            'malmo_license_id': license_id,
+    return {'captured_at': iso(now), 'level': level, 'level_issue': level_issue, 'places': places, 'sources': receipt, 'errors': errors, 'missing_original_offset': original_status,
+            'malmo_license_id': license_id, 'temperature_source_issue': temperature_source_issue,
             'temperatures_today': today, 'regional_level_today': is_today(level),
             'three_bathing_temperatures_and_regional_level_today': all_today, 'project_verified': False}
 
@@ -320,7 +349,8 @@ def main():
     print(receipt)
     print(f"Temperaturer från dagens svenska datum: {record['temperatures_today']}/{len(PLACES)}. "
           f"Dagens regionala vattenstånd: {record['regional_level_today']}. Skarp produktleverans: ej prövad.")
-    if record['errors'] or not record['level'] or not any(p['temperature'] or p['reported_without_zone'] for p in record['places']):
+    if (record['level_issue'] or not record['level'] or record['temperature_source_issue']
+            or not any(p['temperature'] or p['reported_without_zone'] for p in record['places'])):
         raise SystemExit('Ofullständigt källprov. Mätunderlag och synliga luckor står i artefakten.')
 
 
