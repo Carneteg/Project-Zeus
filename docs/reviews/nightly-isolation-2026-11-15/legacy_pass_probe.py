@@ -183,7 +183,7 @@ def main():
                 continue
             if number == 396:
                 # The legacy fixture omits 375's role-event table and the Supabase Realtime service.
-                # The 390 integration clone tests all 19 notification sources with the real project schema.
+                # The 907 fixture tests all 19 notification sources after installing 375 and 390.
                 continue
             if number == 388:
                 # 388 requires 357 (zeus_steg_auto_max and 357's self-tests, checked by md5), which this probe defers, and

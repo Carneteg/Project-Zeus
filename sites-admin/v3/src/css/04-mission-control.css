@@ -24,9 +24,9 @@ body{background-color:var(--bg);background-image:var(--bg-glod);background-attac
 .meny-rubrik{letter-spacing:.12em;font-size:10.5px}
 .innehall h1{letter-spacing:-.01em}
 .inloggning{background:var(--glas);border-color:var(--glas-kant);backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur))}
-button{border-color:var(--glas-kant);background:var(--glas-2);transition:transform var(--snabb),border-color var(--snabb),background var(--snabb)}
-button:hover:not(:disabled){border-color:var(--glas-kant-2)}
-button.primar{color:var(--yta)}
+button,summary.primar{border-color:var(--glas-kant);background:var(--glas-2);transition:transform var(--snabb),border-color var(--snabb),background var(--snabb)}
+button:hover:not(:disabled),summary.primar:hover{border-color:var(--glas-kant-2)}
+button.primar,summary.primar{color:var(--yta)}
 /* Farliga knappar: röd text på röd ton, fylls vid hover. Vit text på --fel klarar inte AA i mörkt tema. */
 button.farlig{background:var(--fel-bg);border-color:var(--fel);color:var(--fel)}
 button.farlig:hover:not(:disabled){background:var(--fel);color:var(--yta)}

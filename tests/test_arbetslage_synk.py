@@ -34,6 +34,11 @@ område: C1 3A agent
 """
 
 
+
+# Granskningen av 3190cab8 (A1b): obligatoriska kontroller räknas bara från Kontrakt (GitHub Actions, rätt check suite).
+BUNDEN = {"app": {"id": 15368}, "check_suite": {"id": 1}}
+KONTRAKT_RUN = {"check_suite_id": 1, "path": ".github/workflows/kontrakt.yml"}
+
 class Block(unittest.TestCase):
     def test_the_hidden_block_gives_the_fields(self):
         self.assertEqual(s.lasa_block(BLOCK), {"lage": "vantar", "ansvarig": "tobias", "vantar_pa": "Merge (Tobias)",
@@ -240,8 +245,10 @@ class Parallellt(unittest.TestCase):
             if "/check-runs" in url:
                 sha = url.split("/commits/")[1].split("/")[0]
                 return {"check_runs": [{"id": int(sha, 16) % 97 + 1, "name": n, "head_sha": sha, "status": "completed",
-                                        "conclusion": "success" if int(sha, 16) % 4 else "failure"}
+                                        "conclusion": "success" if int(sha, 16) % 4 else "failure", **BUNDEN}
                                        for n in s.cockpit_atgarder.REQUIRED]}
+            if "/actions/runs?" in url:
+                return {"workflow_runs": [KONTRAKT_RUN]}
             if "/pulls?" in url:
                 q = dict(x.split("=", 1) for x in url.split("?", 1)[1].split("&"))
                 return prs if q["state"] == "open" and q["page"] == "1" else []
@@ -311,8 +318,10 @@ class PerHandelse(unittest.TestCase):
             anrop.append(url)
             if "/check-runs" in url:
                 sha = url.split("/commits/")[1].split("/")[0]
-                return {"check_runs": [{"id": 1, "name": n, "head_sha": sha, "status": "completed", "conclusion": "success"}
-                                       for n in s.cockpit_atgarder.REQUIRED]}
+                return {"check_runs": [{"id": 1, "name": n, "head_sha": sha, "status": "completed", "conclusion": "success",
+                                        **BUNDEN} for n in s.cockpit_atgarder.REQUIRED]}
+            if "/actions/runs?" in url:
+                return {"workflow_runs": [KONTRAKT_RUN]}
             if "/pulls?" in url:
                 q = dict(x.split("=", 1) for x in url.split("?", 1)[1].split("&"))
                 return prs if q["state"] == "open" and q["page"] == "1" else []
@@ -363,7 +372,8 @@ class PerHandelse(unittest.TestCase):
         kod, publicerade, skrivna = self.kor(self.handelse([self.event_pr(103)]), get)
         self.assertEqual((kod, publicerade, skrivna), (0, [103], []))
         self.assertFalse([u for u in anrop if "/pulls?" in u], "ingen listning av alla PR:er")
-        self.assertTrue(all("/pulls/103" in u or f"/commits/{4:040x}/" in u for u in anrop), anrop)
+        self.assertTrue(all("/pulls/103" in u or f"/commits/{4:040x}/" in u or f"/actions/runs?head_sha={4:040x}&" in u
+                            for u in anrop), anrop)
         self.assertLessEqual(len(anrop), 8, anrop)
 
     def test_pr_mot_annat_an_main_och_tom_handelse_gor_inga_anrop(self):

@@ -4,7 +4,7 @@
 -- från ett tidigare prov utan markör. En order godkänns, mergas och Vercel är klar. Provet visar att ett lyckat
 -- webbläsarprov utan en ny besöksrad inte ger klar, att den gamla adressen inte skrivs om, och att kvittot blir klart
 -- först när sidvisningen med kvittots nyckel kommer via zeus_besok_registrera. Skriver ut en rad per steg; ett fel
--- avbryter med raise. Allt sker i en transaktion som rullas tillbaka.
+-- avbryter med raise. Direktkörning rullar tillbaka. Det gemensamma rapportprovet läser om den namngivna kastbara klonen före borttagning.
 begin;
 do $driftlik376$
 declare
@@ -84,4 +84,9 @@ begin
   end if;
   perform set_config('request.jwt.claims', '', true);
 end $driftlik376$;
+\if :{?klassificerat_urval}
+  \ir projekt_besok_underlag_fixture.sql
+  -- Rapportfixturen har sparats i 376-provets egen klon för nästa läsprocess.
+  \quit
+\endif
 rollback;
