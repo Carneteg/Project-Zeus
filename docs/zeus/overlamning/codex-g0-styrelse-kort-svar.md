@@ -11,3 +11,5 @@
 
 Granskningsrättning efter `020103dc`: ett avklippt `VERIFIED` godtogs tidigare. Ordinarie verifiering kräver nu ett fullständigt modellsvar. Ofullständig attest sparar redan lämnad sammanfattning och stoppar, även med kvarvarande verifieringsförsök. Ett komplett negativt svar går genom ordinarie rättning. Fem olika icke-slutliga svar provades.
 
+
+Ägarbeställd simulering efter `01a4f349` fann ett nytt fel före verktygsval. Nio negativa fall hos tre roller gav filskrivning från felaktiga svar. Efter rättning passerade 55/55 scenarier och 155 regressionstest. Se `docs/reviews/G0-RAD-SIMULERING-2026-12-02.md`. Ny fristående granskning och CI krävs på sluthead.

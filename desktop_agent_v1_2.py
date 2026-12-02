@@ -2414,6 +2414,16 @@ def _run_agent(
                 outcome[DELSVAR_NYCKEL] = _baseline_model_text(response.content)
             return outcome
 
+        if stop_reason not in ("tool_use", "end_turn"):
+            task_state["status"] = "model_response_incomplete"
+            task_state["last_error_type"] = "model_response_incomplete"
+            emit("model_response_incomplete", {"step": step})
+            return {
+                "status": "model_response_incomplete",
+                "summary": "Modellen lämnade inget fullständigt svar. Inga verktyg från svaret utfördes.",
+                "task_state": task_state,
+            }
+
         calls = [b for b in response.content if b.type == "tool_use"]
         if not calls and _is_baseline_goal(goal):
             finish = _baseline_finish_call(response.content)
