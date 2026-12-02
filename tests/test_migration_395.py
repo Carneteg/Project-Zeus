@@ -182,9 +182,11 @@ class Migration395(unittest.TestCase):
 
     def test_status_och_reservation(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertNotEqual("395" in status["ej_i_drift"], "395" in status["i_drift"])
+        self.assertIn("395", status["i_drift"])
+        self.assertNotIn("395", status["ej_i_drift"])
         ordning = status["driftordning"]["395"]
-        self.assertTrue(ordning.startswith("Ej i drift. Kräver 274, 277, 316, 317 och 320, som är i drift."))
+        self.assertTrue(ordning.startswith("Kräver 274, 277, 316, 317 och 320, som är i drift."))
+        self.assertIn("Driftsatt 2026-12-02", ordning)
         self.assertIn("C-listad", ordning)
         self.assertIn("RISK (delat konto)", ordning)
         self.assertEqual(set(z.forutsattningar("395", MIG, status)), {"274", "277", "316", "317", "320"})
