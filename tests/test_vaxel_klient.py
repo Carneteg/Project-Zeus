@@ -383,7 +383,18 @@ class Verifieringsforsok(RunTask):
     def test_taggregeln_star_i_boards_mal_men_inte_hos_experten(self):
         board = self.kor({"goal": "[RÅD-BOARD] x", "rad_id": "r-ide", "rad_roll": "board", "rad_skill": "the-board"})
         self.assertIn(worker.BOARD_TAGGREGEL, board["goal"])
-        self.assertIn("ska inte taggas", board["goal"])
+        self.assertIn("taggas inte", board["goal"])
+        # Granskningen av d01ab1e3: regeln gäller filen, inte summary, vars fasta rader står utan tagg.
+        self.assertIn("gäller memot och mötet i the-board.md, inte summary i finish_task", board["goal"])
+        self.assertIn("Summary i finish_task taggas inte", board["goal"])
+        for etikett in ("Effort:", "Teknisk svårighet:", "Affärspotential:", "stoppvillkor", "budget per post"):
+            self.assertIn(etikett, worker.BOARD_TAGGREGEL)
+        # En rubrikrad bär bara rubriken; innehållet står på egna taggade rader.
+        self.assertIn("En rubrikrad, även ett numrerat avsnitt, bär bara rubriken", board["goal"])
+        self.assertIn("innehållet står på egna taggade rader", board["goal"])
+        # Summaryns krav i LEVERANS står kvar efter taggregeln och säger fortfarande etiketten först.
+        self.assertLess(board["goal"].index("TAGGREGELN"), board["goal"].index("LEVERANS: skriv bedömningen"))
+        self.assertIn("Effort: [S, M eller L]", board["goal"])
         expert = self.kor({"goal": "[RÅD-EXPERT] x", "rad_id": "r-ide", "rad_roll": "expert", "rad_skill": "butik"})
         self.assertNotIn("TAGGREGELN", expert["goal"])
 
