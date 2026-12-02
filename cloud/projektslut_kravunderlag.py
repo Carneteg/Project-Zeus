@@ -33,11 +33,12 @@ def run_bound_task(rpc, task, worker_id, *, observer=ProductionReleaseObserver,
 
     bound = rpc(READ, args)
     code = bound["code"]
-    if code in {"stale", "busy"}:
+    if code in {"stale", "busy", "byggproveniens_saknas"}:
         return wait(code)
     if code != "ready":
         return bound
 
+    family_digest = bound["byggproveniens_digest"]
     release = bound["release"]
     underlag = bound["underlag"]
     try:
@@ -65,12 +66,14 @@ def run_bound_task(rpc, task, worker_id, *, observer=ProductionReleaseObserver,
 
     git = asdict(observed.observation)
     git["order_merges"] = git.pop("orders")
-    evidence = args | {"p_release": selection, "p_git": git | asdict(observed.code_review_input)}
+    evidence = args | {"p_release": selection, "p_git": git | asdict(observed.code_review_input),
+                       "p_byggproveniens_digest": family_digest}
     try:
         result = rpc(SAVE, evidence)
     except Exception:
         # The exact claim can replay a committed receipt after a lost response.
         result = rpc(SAVE, evidence)
-    if result["code"] in {"stale", "busy", "invalid_git", "invalid_release"}:
+    if result["code"] in {"stale", "busy", "invalid_git", "invalid_release",
+                            "byggproveniens_saknas", "byggproveniens_andrad"}:
         return wait("release_changed" if result["code"] == "invalid_release" else result["code"])
     return result

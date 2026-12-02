@@ -115,6 +115,68 @@ create trigger zeus_projektslut_kravunderlag_397 after update of status on publi
   when (new.source='projektslut_granskning' and new.status='completed' and old.status is distinct from new.status)
   execute function public.zeus_projektslut_kravunderlag_efter_release_397();
 
+-- Inga planerade modellval räknas. Varje låst delkvitto måste ha precis ett
+-- godkänt försök i sin faktiska molnkörning och minst ett fullföljt V5-bygganrop.
+create function public.zeus_projektslut_byggfamiljer_397(p_projekt uuid,p_underlag jsonb) returns jsonb
+language sql stable set search_path=pg_catalog,public,pg_temp as $$
+  with delar as (
+    select d.del_nr,d.order_id,d.pr_nummer,d.head_sha,d.mergad_sha
+    from jsonb_to_recordset(p_underlag->'orderkvitton') as d(
+      del_nr integer,order_id uuid,pr_nummer integer,head_sha text,mergad_sha text)
+  ), accepterade as (
+    select d.*, o.task_id, o.klass, t.workspace_id, f.id as forsok_id, f.skapad_at,
+      k.id as korning_id, k.github_run_id, k.startad_at,
+      count(*) over (partition by d.order_id) as kandidater
+    from delar d
+    join public.zeus_byggorder o on o.id=d.order_id and o.project_id=p_projekt
+      and o.plan_id=(p_underlag->>'plan_id')::uuid and o.status='godkand'
+      and (o.pr_nummer,o.verifierad_sha,o.del_nr)=(d.pr_nummer,d.head_sha,d.del_nr)
+    join public.zeus_projekt_leveranskvitton c on c.order_id=o.id and c.project_id=p_projekt
+      and c.status='klar' and (c.pr_nummer,c.head_sha,c.mergad_sha)=(d.pr_nummer,d.head_sha,d.mergad_sha)
+    join public.agent_tasks t on t.id=o.task_id and t.projekt_id=p_projekt
+      and t.source='projekt' and t.projekt_typ='bygg'
+    join public.zeus_workspaces w on w.id=t.workspace_id and w.slug='projekt'
+    join public.zeus_forsok f on (f.project_id,f.order_id,f.task_id)=(p_projekt,o.id,t.id)
+      and (f.pr_nummer,f.head_sha)=(d.pr_nummer,d.head_sha) and f.uppgiftstyp='bygg'
+      and f.resultat='godkand' and f.version ~ '^[0-9a-f]{12} zeus_projektbygge_v1$'
+    join public.zeus_moln_korningar k on k.byggorder_id=o.id and k.task_id=t.id and k.status='klar'
+      and k.github_run_id is not null and f.skapad_at between k.startad_at and k.klar_at
+    where exists (
+      select 1 from public.agent_events e join public.agent_workers worker on worker.id=e.worker_id
+      where e.event_type='byggorder_startad' and e.task_id=t.id and worker.name='zeus-cloud'
+        and e.data->>'order'=o.id::text and e.data->>'korning_id'=k.id::text)
+  ), anrop as (
+    select a.order_id,l.id,public.zeus_modellanslutning_familj(nullif(l.provider,'')) as familj,
+      l.status,
+      (l.trace_id ~ ('^'||a.task_id::text||':'||a.klass||':[1-9][0-9]*$')
+        and l.idempotency_key=l.trace_id||':'||a.github_run_id::text
+        and l.updated_at between l.created_at and a.skapad_at) is true as styrkt,
+      l.kostnad_sek
+    from accepterade a join public.zeus_vaxel_log l on l.task_id=a.task_id and l.workspace_id=a.workspace_id
+      and l.klass=a.klass and l.exekverare='zeus-cloud' and l.prompt_version='zeus_projektbygge_v1'
+      and l.created_at between a.startad_at and a.skapad_at
+    where a.kandidater=1
+      -- En äldre körnings logg kan ha exakt samma trace. Nyckeln måste bära run-ID.
+      and (l.idempotency_key is null
+        or l.idempotency_key !~ ('^'||a.task_id::text||':'||a.klass||':[1-9][0-9]*:[1-9][0-9]*$')
+        or split_part(l.idempotency_key,':',4)=a.github_run_id::text)
+  ), verifierade as (
+    select a.del_nr,a.order_id,a.head_sha,a.mergad_sha,a.forsok_id,a.korning_id,
+      array_agg(distinct l.familj order by l.familj) filter (where l.status='klar') as familjer,
+      array_agg(l.id order by l.id) filter (where l.status='klar') as vaxel_id
+    from accepterade a join anrop l on l.order_id=a.order_id
+    group by a.del_nr,a.order_id,a.head_sha,a.mergad_sha,a.forsok_id,a.korning_id
+    having count(*) filter (where l.status='klar')>0
+       and bool_and(l.styrkt and l.familj is not null and (l.status='klar' or (l.status='fel' and l.kostnad_sek=0)))
+  )
+  select case when count(*)>0 and count(*)=(select count(*) from delar) then jsonb_build_object(
+    'ordrar',jsonb_agg(to_jsonb(v) order by v.del_nr),
+    'familjer',(select to_jsonb(array_agg(distinct f order by f))
+      from verifierade v2 cross join lateral unnest(v2.familjer) as f)) end
+  from verifierade v;
+$$;
+revoke all on function public.zeus_projektslut_byggfamiljer_397(uuid,jsonb) from public, anon, authenticated, service_role;
+
 create function public.zeus_projektslut_kravunderlag_hamta_397(p_task uuid,p_worker uuid,p_claimed_at timestamptz) returns jsonb
 language plpgsql security definer set search_path=pg_catalog,public,pg_temp as $$
 declare
@@ -122,6 +184,7 @@ declare
   v jsonb;
   s text;
   sparat bigint;
+  byggproveniens jsonb;
 begin
   if public.zeus_request_role() is distinct from 'service_role' then
     raise exception '397: bara exekveraren läser kravunderlaget';
@@ -143,16 +206,20 @@ begin
     end if;
     return jsonb_build_object('code','lost');
   end if;
+  byggproveniens := public.zeus_projektslut_byggfamiljer_397(g.project_id,v->'underlag');
+  if byggproveniens is null then return jsonb_build_object('code','byggproveniens_saknas'); end if;
   update public.agent_tasks set status='running',started_at=coalesce(started_at,clock_timestamp())
     where id=p_task and status='claimed';
   return jsonb_build_object('code','ready','project_id',g.project_id,'arende_id',g.arende_id,'release_task_id',g.task_id,
-    'binding',g.bindning,'proof_digest',g.prov_digest,'underlag',v->'underlag','release',v#>'{rapport,release}');
+    'binding',g.bindning,'proof_digest',g.prov_digest,'underlag',v->'underlag','release',v#>'{rapport,release}',
+    'byggproveniens',byggproveniens,
+    'byggproveniens_digest',encode(sha256(convert_to(byggproveniens::text,'UTF8')),'hex'));
 exception when lock_not_available then
   return jsonb_build_object('code','busy');
 end $$;
 
 create function public.zeus_projektslut_kravunderlag_spara_397(
-  p_task uuid,p_worker uuid,p_claimed_at timestamptz,p_release jsonb,p_git jsonb) returns jsonb
+  p_task uuid,p_worker uuid,p_claimed_at timestamptz,p_release jsonb,p_git jsonb,p_byggproveniens_digest text) returns jsonb
 language plpgsql security definer set search_path=pg_catalog,public,pg_temp as $$
 declare
   v jsonb := public.zeus_projektslut_kravunderlag_hamta_397(p_task,p_worker,p_claimed_at);
@@ -163,6 +230,9 @@ declare
   event_id bigint;
 begin
   if v->>'code' <> 'ready' then return v; end if;
+  if p_byggproveniens_digest is distinct from v->>'byggproveniens_digest' then
+    return jsonb_build_object('code','byggproveniens_andrad');
+  end if;
   if p_release is null or (select jsonb_object_agg(k,r->k) from unnest(f) as k) is distinct from p_release then
     return jsonb_build_object('code','invalid_release');
   end if;
@@ -220,7 +290,8 @@ begin
   if public.zeus_request_role() is distinct from 'service_role' then
     raise exception '397: bara exekveraren pausar aktuellt arbete';
   end if;
-  if p_reason is null or p_reason not in ('stale','busy','release_unavailable','release_changed','git_unavailable','invalid_git','osakert_svar') then
+  if p_reason is null or p_reason not in ('stale','busy','release_unavailable','release_changed','git_unavailable','invalid_git','osakert_svar',
+      'byggproveniens_saknas','byggproveniens_andrad') then
     raise exception '397: okänd uppföljningsorsak';
   end if;
   select r.* into g from public.zeus_projektslut_kravunderlag_397 u
@@ -247,7 +318,7 @@ begin
     update public.agent_tasks set status='cancelled',completed_at=clock_timestamp(),error='397: '||p_reason where id=p_task;
     if v->>'release_task_id'=g.task_id::text then
       perform public.zeus_arende_uppdatera(g.arende_id,'oppen',null,
-        'Tekniskt hinder vid kravunderlaget ('||p_reason||'). Återställ läsvägen eller styrk aktuell release före granskning.',null);
+        'Tekniskt hinder vid kravunderlaget ('||p_reason||'). Styrk aktuell release och byggproveniens före granskning.',null);
     end if;
   end if;
   insert into public.agent_events(event_type,task_id,worker_id,data) values ('projektslut_kravunderlag_hinder_397',p_task,p_worker,
@@ -258,10 +329,10 @@ exception when lock_not_available then
   return jsonb_build_object('code','busy');
 end $$;
 revoke all on function public.zeus_projektslut_kravunderlag_hamta_397(uuid,uuid,timestamptz),
-  public.zeus_projektslut_kravunderlag_spara_397(uuid,uuid,timestamptz,jsonb,jsonb),
+  public.zeus_projektslut_kravunderlag_spara_397(uuid,uuid,timestamptz,jsonb,jsonb,text),
   public.zeus_projektslut_kravunderlag_vanta_397(uuid,uuid,timestamptz,text) from public, anon, authenticated, service_role;
 grant execute on function public.zeus_projektslut_kravunderlag_hamta_397(uuid,uuid,timestamptz),
-  public.zeus_projektslut_kravunderlag_spara_397(uuid,uuid,timestamptz,jsonb,jsonb),
+  public.zeus_projektslut_kravunderlag_spara_397(uuid,uuid,timestamptz,jsonb,jsonb,text),
   public.zeus_projektslut_kravunderlag_vanta_397(uuid,uuid,timestamptz,text) to service_role;
 
 create function public.zeus_selftest_projektslut_kravunderlag_397()
@@ -269,7 +340,7 @@ returns table(test text,ok boolean,detalj text) language sql stable set search_p
   select 'Specialiserad uppdragsförmåga', public.zeus_uppdrag_kravd_formaga('projektslut_kravunderlag',false) = 'projektslut_kravunderlag', null::text
   union all select 'Privat köbindning', not has_table_privilege('service_role','public.zeus_projektslut_kravunderlag_397','insert,update,delete'), null::text
   union all select 'Bara exekverare får spara', has_function_privilege('service_role',
-    'public.zeus_projektslut_kravunderlag_spara_397(uuid,uuid,timestamptz,jsonb,jsonb)','execute') and not has_function_privilege('authenticated',
-    'public.zeus_projektslut_kravunderlag_spara_397(uuid,uuid,timestamptz,jsonb,jsonb)','execute'), null::text
+    'public.zeus_projektslut_kravunderlag_spara_397(uuid,uuid,timestamptz,jsonb,jsonb,text)','execute') and not has_function_privilege('authenticated',
+    'public.zeus_projektslut_kravunderlag_spara_397(uuid,uuid,timestamptz,jsonb,jsonb,text)','execute'), null::text
 $$;
 revoke all on function public.zeus_selftest_projektslut_kravunderlag_397() from public, anon, authenticated, service_role;

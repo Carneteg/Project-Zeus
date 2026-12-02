@@ -21,12 +21,13 @@ end $kontroll397$;
 drop trigger zeus_projektslut_kravunderlag_397 on public.agent_tasks;
 drop trigger zeus_zz_projektslut_kravunderlag_budget_397 on public.agent_tasks;
 drop function public.zeus_selftest_projektslut_kravunderlag_397();
-drop function public.zeus_projektslut_kravunderlag_spara_397(uuid,uuid,timestamptz,jsonb,jsonb);
+drop function public.zeus_projektslut_kravunderlag_spara_397(uuid,uuid,timestamptz,jsonb,jsonb,text);
 drop function public.zeus_projektslut_kravunderlag_hamta_397(uuid,uuid,timestamptz);
 drop function public.zeus_projektslut_kravunderlag_vanta_397(uuid,uuid,timestamptz,text);
 drop function public.zeus_projektslut_kravunderlag_efter_release_397();
 drop function public.zeus_projektslut_kravunderlag_koa_397(uuid);
 drop function public.zeus_projektslut_kravunderlag_grund_397(uuid);
+drop function public.zeus_projektslut_byggfamiljer_397(uuid,jsonb);
 drop function public.zeus_projektslut_kravunderlag_budget_397();
 drop table public.zeus_projektslut_kravunderlag_397;
 

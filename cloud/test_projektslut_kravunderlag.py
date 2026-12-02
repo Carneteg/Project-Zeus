@@ -20,7 +20,7 @@ class TestKravunderlag(unittest.TestCase):
         local = fixture.TestCodeReviewInput()
         local.setUp()
         self.release = RELEASE | {"repo_id": str(fixture.REPO_ID), "sha": local.revisions}
-        self.bound = {"code": "ready", "release": self.release, "underlag": {
+        self.bound = {"code": "ready", "release": self.release, "byggproveniens_digest": "c" * 64, "underlag": {
             "repo": fixture.REPO, "repo_id": fixture.REPO_ID, "orderkvitton": local.orders,
             "slutlig_mergad_sha": local.revisions,
         }}
@@ -45,6 +45,7 @@ class TestKravunderlag(unittest.TestCase):
         _, saved = rpc.call_args.args
         self.assertEqual(saved["p_claimed_at"], ARGS["p_claimed_at"])
         self.assertEqual(saved["p_release"], self.release)
+        self.assertEqual(saved["p_byggproveniens_digest"], self.bound["byggproveniens_digest"])
         code = saved["p_git"]
         self.assertEqual(code["release_tree_sha"], self.local.tree_sha(self.local.revisions))
         self.assertIn("temp.bin", code["intermediate_only_paths"])
@@ -59,6 +60,19 @@ class TestKravunderlag(unittest.TestCase):
         self.assertEqual(rpc.call_args_list, [call(worker.READ, ARGS), call(worker.WAIT, ARGS | {"p_reason": "stale"})])
         read.assert_not_called()
         self.observer.assert_not_called()
+
+    def test_missing_builder_identity_never_requests_external_evidence(self):
+        read = Mock()
+        rpc = Mock(side_effect=[{"code": "byggproveniens_saknas"}, {"code": "waiting"}])
+        self.assertEqual(self.run_work(rpc, read), {"code": "waiting"})
+        rpc.assert_called_with(worker.WAIT, ARGS | {"p_reason": "byggproveniens_saknas"})
+        self.observer.assert_not_called()
+        read.assert_not_called()
+
+    def test_changed_builder_identity_retries_the_bound_work(self):
+        rpc = Mock(side_effect=[self.bound, {"code": "byggproveniens_andrad"}, {"code": "waiting"}])
+        self.assertEqual(self.run_work(rpc), {"code": "waiting"})
+        rpc.assert_called_with(worker.WAIT, ARGS | {"p_reason": "byggproveniens_andrad"})
 
     def test_changes_to_alias_or_incomplete_trees_do_not_save_review_material(self):
         for reason in ("release_changed", "invalid_git"):
