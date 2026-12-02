@@ -2636,11 +2636,15 @@ def make_rad_tool_policy(root, mapp, *, memo=None):
             return deny("Texten saknas eller är för lång.")
         folder.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8")
-        if memo is not None:
+        receipt = {"success": True, "path": rel, "bytes": len(content.encode("utf-8")),
+                   "message": f"Wrote {len(content)} characters to {rel}"}
+        if memo is not None and rel == memo.path:
             memo.written(rel, content)
-        return {"success": True, "path": rel,
-                "bytes": len(content.encode("utf-8")),
-                "message": f"Wrote {len(content)} characters to {rel}"}
+            proof = memo.evidence()
+            receipt["board_memo_line_labels"] = proof
+            if proof.get("error"):
+                receipt["message"] += f". {proof['error']} Rätta rapporten med write_file före finish_task."
+        return receipt
 
     return policy
 

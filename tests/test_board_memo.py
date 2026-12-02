@@ -126,6 +126,58 @@ class BoardMemo(unittest.TestCase):
                 self.assertEqual(out["summary"], SUMMARY)
                 self.assertEqual(requests.call_count, 3 if semantic else 2)
 
+    def test_ordinary_write_feedback_can_be_repaired_before_the_single_verification(self):
+        import cloud_runtime
+        import test_vaxel_klient as switchboard
+
+        policy = cloud_runtime.task_tool_policy(self.root, "rad_text", self.policy)
+        requests = []
+        steps = iter(("bad_write", "repair", "finish", "semantic"))
+
+        def synthetic_model(req, timeout=None):
+            step = next(steps)
+            payload = json.loads(req.data)["request"]
+            requests.append(step)
+            if step == "semantic":
+                self.assertIn("AGENT SUMMARY:\n" + SUMMARY, payload["messages"][0]["content"])
+                response = {"type": "text", "text": "VERIFIED"}
+            else:
+                if step != "bad_write":
+                    blocks = payload["messages"][0]["content"]
+                    prompt = "\n".join(b.get("text", "") for b in blocks)
+                    history = json.loads(prompt.split("RECENT ACTION HISTORY:\n")[1].split("\n\n")[0])
+                    receipt = history[-1]["execution_result"]
+                    self.assertTrue(receipt["success"])  # the file itself was written
+                    proof = receipt["board_memo_line_labels"]
+                    self.assertEqual(proof["first_missing_lines"], [102] if step == "repair" else [])
+                    if step == "repair":
+                        self.assertIn("Rätta rapporten", receipt["message"])
+                name = "finish_task" if step == "finish" else "write_file"
+                text = PREFIX + ("Oklassad slutröst." if step == "bad_write" else TAIL)
+                fields = {"summary": SUMMARY} if step == "finish" else {"path": REPORT, "content": text}
+                response = {"type": "tool_use", "name": name, "id": step, "input": fields}
+            return switchboard.FakeResponse({"content": [response], "usage": {"input_tokens": 1, "output_tokens": 1},
+                "stop_reason": "end_turn" if step == "semantic" else "tool_use", "kostnad_sek": 0})
+
+        client = worker.VaxelClient("https://unused.invalid", "synthetic", "zeus",
+                                    switchboard.TASK, "skriva", "zeus-cloud", 1000)
+        with patch.object(worker.urllib.request, "urlopen", side_effect=synthetic_model):
+            out = agent.run_agent(self.goal, model_client=client, model="synthetic", tool_policy=policy,
+                                  max_verify_attempts=1, **self.opts)
+        self.assertEqual(out["status"], "completed", out)
+        self.assertEqual(requests, ["bad_write", "repair", "finish", "semantic"])
+        self.assertEqual((self.root / REPORT).read_text(encoding="utf-8"), PREFIX + TAIL)
+
+    def test_term_in_prose_establishes_presence_only_and_semantics_can_fail(self):
+        receipt = self.write("Den syntetiska texten nämner ordet QUESTION mitt i en mening.")
+        proof = receipt["board_memo_line_labels"]
+        self.assertEqual(proof["missing_labels"], 0)
+        self.assertIn("including in prose", proof["scope"])
+        with patch.object(agent, "_model_client") as client:
+            client.return_value.messages.create.return_value = SimpleNamespace(
+                content=[SimpleNamespace(type="text", text="FAILED: Ordet används inte som en källetikett.")])
+            self.assertFalse(agent.verify_completion(self.goal, SUMMARY, [], {}, **self.opts)["verified"])
+
     def test_scope_is_verified_catalog_rule_council_role_id_and_idea(self):
         self.assertIn("varje icke-tom rad", self.goal)
         for idea, role, role_id, rule in (

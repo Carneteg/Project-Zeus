@@ -32,8 +32,8 @@ class BoardMemoReceipt:
             self.size = len(data)
 
     def evidence(self):
-        proof = {"path": self.path, "scope": "Presence of a catalog label on each nonempty file line. "
-                 "Label meaning, memo content and finish_task.summary require independent review."}
+        proof = {"path": self.path, "scope": "Counts an exact catalog term anywhere on each nonempty file line, including in prose. "
+                 "Whether the term serves as a label, memo content and finish_task.summary require independent review."}
         if self.digest is None:
             return dict(proof, error="Styrelsens rapport saknar kvitterad write_file i denna körning.")
         path = self.root / self.path
