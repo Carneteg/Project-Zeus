@@ -7697,10 +7697,34 @@ function styrUppdragBudgetHtml(d){
 }
 
 // ---- byggplan och byggordrar (185) ----
+function styrForstaForsokHtml(ordrar){
+ const rubrik='<h3>Första byggförsöket</h3>';
+ if(!ordrar.length)return rubrik+'<p>Okänt. Projektet har inga byggorder ännu.</p>';
+ const delar=new Set(),forsok=new Set(),forsta=new Set();
+ const utfall={godkand:0,underkand:0,stoppad:0,pagaende:0};
+ for(const order of ordrar){
+  const del=order.plan_id+'/'+order.del_nr;
+  const nyckel=del+'/'+order.forsok;
+  if(order.forsok<0||forsok.has(nyckel))return rubrik+'<p>Okänt. Orderhistoriken är inkonsekvent.</p>';
+  delar.add(del);
+  forsok.add(nyckel);
+  if(order.forsok!==0)continue;
+  forsta.add(del);
+  if(['godkand','underkand','stoppad'].includes(order.status))utfall[order.status]++;
+  else utfall.pagaende++;
+ }
+ if(forsta.size!==delar.size)return rubrik+'<p>Okänt. Första försöket saknas för en eller flera plandelar.</p>';
+ const avslutade=forsta.size-utfall.pagaende;
+ const andel=avslutade ? Math.round(100*utfall.godkand/ordrar.length)+' %' : 'Okänt tills ett första försök har avslutats';
+ return rubrik+'<p><b>'+andel+'</b> · Godkända direkt: '+utfall.godkand+' av '+ordrar.length+' orderförsök.</p>'
+  +'<p class="dampad">Plandelarnas första försök: godkända '+utfall.godkand+', underkända '+utfall.underkand+', stoppade '+utfall.stoppad+', pågående '+utfall.pagaende+'. Omförsök: '+(ordrar.length-forsta.size)+'.</p>'
+  +'<p class="dampad">Källa: projektets byggordrar i alla planversioner. Andelen räknas på alla orderförsök, inklusive omförsök och pågående order.</p>';
+}
 function styrPlanHtml(d){
  if(d.plan.fel)return styrOkand('Byggplan och byggordrar',d.plan.fel+'; planen är okänd, inte tom','styrPlan');
  const {planer,ordrar,kvar_sek}=d.plan.data,aktuell=planer.find(p=>p.status==='forslag')||planer.find(p=>p.status==='godkand')||planer[0];
  let h='<section class="kort" id="styrPlan"><h2>Byggplan och byggordrar</h2><p class="dampad">Zeus föreslår planen i delar; du godkänner den en gång. Därefter ger Zeus en order i taget inom budgeten. Kvar av byggbudgeten: <span class="num">'+kr(kvar_sek)+'</span>.</p>';
+ h+=styrForstaForsokHtml(ordrar);
  if(!aktuell)return h+'<p class="dampad">Ingen byggplan ännu. Zeus föreslår en plan när projektet planeras.</p></section>';
  const [st,klass]=STYR_PLAN_STATUS[aktuell.status];
  h+='<div class="rad"><b>Version '+esc(aktuell.version)+'</b><span class="chip '+klass+'">'+esc(st)+'</span><span class="dampad">Total <span class="num">'+kr(aktuell.total_sek)+'</span> · '+esc(tid(aktuell.created_at))+'</span></div><p>'+esc(aktuell.motivering)+'</p>'
@@ -9830,7 +9854,7 @@ document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.tradForm)
 //    Codex läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'389',
+ migration:'390',
  datum:'2026-12-01',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Codex)

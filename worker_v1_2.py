@@ -2721,18 +2721,32 @@ def prepare_rad_task(client, task, root=None, snapshot=None):
 VAXEL_KLASSER = ("klassa", "sammanfatta", "skriva", "koda-liten", "research", "granska")
 VAXEL_TIMEOUT_S = 420
 KLASS_MARKER = "[KLASS:"
-# Migration 363 (Tobias 2026-11-25): planering och beslut går till den starkaste modellen. Byggplanens, omplaneringens
-# och utredningarnas mål märks [KRITISK] direkt efter sitt huvud; bara de målen räknas, så att en markering i annan text
-# (modellens eller ett ärendes) aldrig gör ett anrop dyrare. Växeln lägger då toppmodellerna först (useTopp i core.ts).
+# 363 och 377: kritisk planering använder Växelns topprutt inom dygnstaket.
+# En projektledares märkning hör till huvudet och styrks av uppdragets väckning.
 KRITISK_MARKER = "[KRITISK]"
 KRITISKA_HUVUDEN = re.compile(
     r"^\[TEXTLÄGE\] (?:\[BYGGPLAN [0-9a-f-]{36}\]|\[OMPLANERA [0-9a-f-]{36}\]|\[KLASS:skriva\] \[UTREDNING [0-9a-f-]{36}\]) ")
+PROJEKTLEDARE_KRITISKT_HUVUD = re.compile(
+    r"^\[TEXTLÄGE\] \[KLASS:skriva\] "
+    r"\[PROJEKTLEDARE ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\] \[KRITISK\](?: |$)")
 
 
 def kritiskt_mal(goal):
-    """363: målet är kritiskt när det börjar med byggplanens, omplaneringens eller utredningens huvud (databasen skriver
-    dem) och innehåller [KRITISK]."""
-    return isinstance(goal, str) and KRITISK_MARKER in goal and KRITISKA_HUVUDEN.match(goal) is not None
+    """Identifiera databasens kritiska målhuvuden (363, 377)."""
+    return (isinstance(goal, str) and KRITISK_MARKER in goal
+            and bool(KRITISKA_HUVUDEN.match(goal) or PROJEKTLEDARE_KRITISKT_HUVUD.match(goal)))
+
+
+def projektledare_vackt(client, task_id, project_id):
+    """377 binder uppdraget till projektet genom en databasägd väckningshändelse."""
+    try:
+        rows = (client.table("agent_events").select("data").eq("task_id", task_id)
+                .eq("event_type", "projektledare_vackt").order("id").limit(1).execute().data)
+    except Exception:
+        print("[warn] Projektledarens väckning kunde inte styrkas; anropet går utan kritisk.")
+        return False
+    event = rows[0].get("data") if isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], dict) else None
+    return isinstance(event, dict) and event.get("project_id") == project_id
 
 
 def kritisk_tillaten(client, workspace):
@@ -3000,7 +3014,9 @@ def make_vaxel_client(client, task, exekverare=None):
     vaxel.kostnadsvag = vag
     if kritiskt_mal(task.get("goal")):
         slug = ws_rows[0]["slug"]
-        vaxel.kritisk_kontroll = lambda: kritisk_tillaten(client, slug)
+        projektledare = PROJEKTLEDARE_KRITISKT_HUVUD.match(task["goal"])
+        if projektledare is None or (slug == "zeus" and projektledare_vackt(client, task.get("id"), projektledare[1])):
+            vaxel.kritisk_kontroll = lambda: kritisk_tillaten(client, slug)
     return vaxel
 
 
@@ -3761,14 +3777,17 @@ INTERN_KOD_NEJ = ("Zeus egen cell (datakategori intern_kod) byggs bara av zeus-s
 def run_task(client, worker_id, task, timeout_seconds, runner=None):
     task_id = task["id"]
     goal = task["goal"]
+    projektledare = PROJEKTLEDARE_KRITISKT_HUVUD.match(goal)
+    # 377: the goal body is project evidence, not worker routing metadata.
+    routing_goal = projektledare[0] if projektledare else goal
     task_start_ts = time.time()
     lev = None
     klar_begaran = {}      # 143: agentens projekt_klar, verkställs efter leveransen
     leverans_utfall = {}   # 143: den frysta tupeln från leveransen
 
     incident_goal = goal.startswith("[TEXTLÄGE] [KLASS:skriva] [UTREDNING ")
-    stale = [p for p in STALE_PLACEHOLDERS if p in goal]
-    stale += [t for t in REMOVED_TOOLS if t in goal]
+    stale = [p for p in STALE_PLACEHOLDERS if p in routing_goal]
+    stale += [t for t in REMOVED_TOOLS if t in routing_goal]
     if stale and not incident_goal:
         reason = ("Uppdraget kommer från ett avvecklat schema eller en gammal "
                   "mall: det bygger på " + ", ".join(stale) + " som inte "
@@ -3809,7 +3828,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             }, owner=worker_id)
         return
 
-    if FORDELNING_UTFALL_MARKER in goal and not incident_goal:
+    if FORDELNING_UTFALL_MARKER in routing_goal and not incident_goal:
         kor_fordelning_utfall(client, worker_id, task_id)
         return
 
@@ -3839,6 +3858,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     # A council task: the goal and the tool limits come from the council,
     # never from the goal string.
     extra = {}
+    if projektledare:
+        extra["allowed_tool_names"] = {"finish_task"}
     underlag = None
     karta_underlag = None
     fordelning_underlag = None
@@ -3861,7 +3882,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             log_db_event(client, "task_failed", {"error": str(e)[:500]},
                          task_id=task_id, worker_id=worker_id)
             return
-    elif utredning_underlag is None and IDEA_UNDERLAG_MARKER in goal:
+    elif utredning_underlag is None and IDEA_UNDERLAG_MARKER in routing_goal:
         # 110: the upload is read before the model is called; only a fixed
         # reason reaches the task, never the file's text.
         try:
@@ -3873,7 +3894,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             }, owner=worker_id)
             log_db_event(client, "task_failed", {"error": reason}, task_id=task_id, worker_id=worker_id)
             return
-    elif utredning_underlag is None and SYSTEMKARTA_MARKER in goal:
+    elif utredning_underlag is None and SYSTEMKARTA_MARKER in routing_goal:
         # 123: the project and the inventory are read before the model is called.
         try:
             karta_underlag = las_systemkarta_underlag(client, task_id)
@@ -3886,7 +3907,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             }, owner=worker_id)
             log_db_event(client, "task_failed", {"error": reason}, task_id=task_id, worker_id=worker_id)
             return
-    elif utredning_underlag is None and FORDELNING_BESLUT_MARKER in goal:
+    elif utredning_underlag is None and FORDELNING_BESLUT_MARKER in routing_goal:
         # 180: the proposal to decide and the month's data are read before the model is called.
         try:
             beslut_underlag = las_fordelning_beslut_underlag(client)
@@ -3897,7 +3918,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             }, owner=worker_id)
             log_db_event(client, "task_failed", {"error": reason}, task_id=task_id, worker_id=worker_id)
             return
-    elif utredning_underlag is None and FORDELNING_MARKER in goal:
+    elif utredning_underlag is None and FORDELNING_MARKER in routing_goal:
         # 180: läge, tak and the month's data are read before the model is called.
         try:
             fordelning_underlag = las_fordelning_underlag(client)
@@ -3908,7 +3929,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             }, owner=worker_id)
             log_db_event(client, "task_failed", {"error": reason}, task_id=task_id, worker_id=worker_id)
             return
-    elif utredning_underlag is None and BOARD_MODE_MARKER in goal and task.get("schedule_id"):
+    elif utredning_underlag is None and BOARD_MODE_MARKER in routing_goal and task.get("schedule_id"):
         # A scheduled board run gets the verdict of the council held before
         # it. Best-effort: the board runs as before when there is none.
         try:
@@ -4057,7 +4078,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                          task_id=task_id, worker_id=worker_id)
             print(f"  {vaxel.underkannanden} underkända försök före detta: växeln trappar upp inom budgeten.")
 
-    if (IDEA_SCOUT_MARKER in goal and task.get("schedule_id")
+    if (IDEA_SCOUT_MARKER in routing_goal and task.get("schedule_id")
             and not task.get("rad_id")):
         extra["verification_evidence"] = (
             lambda: idea_verification_evidence(client, task_id)
@@ -4156,7 +4177,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         run_goal += fordelning_block(fordelning_underlag)
     if beslut_underlag:
         run_goal += fordelning_beslut_block(beslut_underlag)
-    if UTSKICK_MARKER in goal:
+    if UTSKICK_MARKER in routing_goal:
         run_goal += (
             "\n\nVERIFIERINGSREGEL FÖR UTSKICK: utskick_lage är auktoritativt. "
             "Om både forslag och aktiva är tomma finns inget arbete denna körning; "
@@ -4205,7 +4226,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                     nudge_check=make_nudge_reader(client, task_id),
                     board_ops=(repo_ops if repo_ops is not None
                                else make_board_ops(client, worker_id, task_id)
-                               if BOARD_MODE_MARKER in goal and not task.get("rad_id")
+                               if BOARD_MODE_MARKER in routing_goal and not task.get("rad_id")
                                else make_underlag_ops(client, task_id, bool(underlag.get("kor_anda")))
                                if underlag and not task.get("rad_id")
                                else make_systemkarta_ops(client, task_id, karta_underlag.get("project_id"))
@@ -4215,10 +4236,10 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                                else make_fordelning_beslut_ops(client, task_id, beslut_underlag["forslag"]["id"])
                                if beslut_underlag and not task.get("rad_id")
                                else make_idea_ops(client, task_id)
-                               if IDEA_SCOUT_MARKER in goal and task.get("schedule_id")
+                               if IDEA_SCOUT_MARKER in routing_goal and task.get("schedule_id")
                                and not task.get("rad_id")
                                else make_utskick_ops(client, task_id)
-                               if UTSKICK_MARKER in goal and task.get("schedule_id")
+                               if UTSKICK_MARKER in routing_goal and task.get("schedule_id")
                                and not task.get("rad_id")
                                else make_projekt_ops(client, task_id, lev, worker_id, klar_begaran)
                                if task.get("projekt_id") and not task.get("rad_id") else None),
