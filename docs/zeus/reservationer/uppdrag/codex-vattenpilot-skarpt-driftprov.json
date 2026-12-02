@@ -6,7 +6,7 @@
   "reserv": "claude",
   "status": "pågår",
   "gren": "codex/vattenpilot-skarpt-driftprov",
-  "pr": null,
+  "pr": 1282,
   "kedjesteg": "G0, granskad kod till skarpt idéomtag och verifierat driftläge",
   "skrivomrade": "docs/zeus/AGARBESLUT.md endast ordagrant beslut om detta driftprov, egen uppdragsrad och överlämning.",
   "lage": "Tobias beställde uttryckligen skarp driftsättning efter det gröna isolerade byggstartsprovet. Budget, projektspecifikt mandat och befintliga driftgrindar prövas genom ordinarie vägar.",

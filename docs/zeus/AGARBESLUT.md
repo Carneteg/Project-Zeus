@@ -1133,7 +1133,7 @@ Tobias sade ordagrant i den pågående arbetschatten efter det isolerade provet 
 
 > då testar vi skarp driftsättning
 
-Beställningen avser att införa de granskade tekniska rättningarna och prova den befintliga vattenidén `679bfa2a-cc21-4e6a-ab19-64b1790b953b` i drift. Codex utför och följer upp detta driftprov på Tobias direkta beställning. Det separata isolerade provet finns i [#1281](https://github.com/Carneteg/Project-Zeus/pull/1281), med [slutförd körning på ebef59c0](https://github.com/Carneteg/Project-Zeus/actions/runs/46893985826).
+Beställningen avser att införa de granskade tekniska rättningarna och prova den befintliga vattenidén `679bfa2a-cc21-4e6a-ab19-64b1790b953b` i drift. Codex samordnar och följer upp driftprovet. Merge och drift utförs enligt gällande roller. Det separata isolerade provet finns i [#1281](https://github.com/Carneteg/Project-Zeus/pull/1281), med [slutförd körning på ebef59c0](https://github.com/Carneteg/Project-Zeus/actions/runs/46893985826).
 
 De förberedda rättningarna är #1277 på `0147919560139c15efc4a68873a59a32c075bbef`, #1278 på `b7611b53951bbf2c1d419f2bd99a73378187b5aa`, #1279 på `cf75ff3a26f9609852af830e8cbbadd07297690e` och #1280 på `84b3790934ab63f99ccc61bceb59060ee1aed3de`. Varje införande kräver fristående GODKÄNN och obligatorisk grön CI på versionen. Befintliga RPC:er används för samma idékorts omtag och för eventuella efterföljande ägarbeslut.
 
