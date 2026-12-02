@@ -34,8 +34,8 @@ body[data-vy="zeus/installningar"] .innehall{max-width:1800px}
 .kort,.siffra,.projektkort{border:1px solid var(--kant);border-radius:10px;background:var(--yta);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .kort{padding:22px 24px;margin:0 0 18px}
 .kort h2{font-size:15px;line-height:1.5;font-weight:600;margin:0 0 15px;letter-spacing:0}
-button,input,textarea,select{border-radius:6px}
-button.primar{background:light-dark(#6844c7,#7655d6);border-color:transparent;color:#fff}
+button,summary.primar,input,textarea,select{border-radius:6px}
+button.primar,summary.primar{background:light-dark(#6844c7,#7655d6);border-color:transparent;color:#fff}
 button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--fk-lila);outline-offset:3px}
 .fraga-flytande{display:none}
 #ckSkal.ck-modern{max-width:none}
