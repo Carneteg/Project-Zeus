@@ -115,6 +115,31 @@ class RuntimeTests(unittest.TestCase):
     def worker(self):
         db = DB(); return FakeWorker(self.root, db), db
 
+    def test_curated_write_scope_matches_the_claimed_council_not_the_goal_text(self):
+        # Replay the live conflict through run_once, including the shipped brief.
+        (self.root / m.CONTEXT_FILE).write_bytes((REPO / m.CONTEXT_FILE).read_bytes())
+        path = 'docs/rad/2026-12-02-cb586138/zeus-digital-product-storefront.md'
+        original_goal = f'Rådsuppdrag: skriv anteckningen i {path}.'
+        generic_scope = 'Arbeta endast med Zeus-noter i docs/cloud/.'
+        council_scope = 'Rådsuppdrag: skriv endast den Markdown-fil som uppdraget anger'
+        for council in (True, False):
+            with self.subTest(council=council):
+                w, db = self.worker()
+                w.task['goal'] = original_goal
+                if council:
+                    w.task['rad_id'] = 'cb586138-d542-4623-9f0d-0dbdc625e3fe'
+                w.agent.run_agent = Mock(return_value={'status': 'completed'})
+                self.assertEqual(m.run_once(w, db, self.root), 0)
+                w.agent.run_agent.assert_called_once()
+                goal = w.agent.run_agent.call_args.args[0]
+                self.assertIn(original_goal, goal)
+                self.assertIn('KONTEXT.md är en skyddad brief', goal)
+                self.assertEqual(council_scope in goal, council)
+                self.assertEqual(generic_scope in goal, not council)
+                # The prompt alone never grants access, even to the requested file.
+                policy = w.agent.run_agent.call_args.kwargs['tool_policy']
+                self.assertFalse(policy('write_file', {'path': path})['success'])
+
     def test_cloud_refuses_disabled_switchboard_before_claim(self):
         worker, db = self.worker()
         db.rows['zeus_installningar'][-1]['varde'] = False

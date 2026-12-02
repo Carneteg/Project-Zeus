@@ -578,6 +578,11 @@ def run_once(w, c, root):
             # Zeus's curated context belongs to Zeus tasks only.
             if slug == 'zeus':
                 goal = goal + '\n\n=== ZEUS CONTEXT ===\n' + context
+                if mode == 'rad_text':
+                    goal += ('\nRådsuppdrag: skriv endast den Markdown-fil som uppdraget anger '
+                             'i det tilldelade rådets mapp. Rådets verktyg kontrollerar sökvägen.')
+                else:
+                    goal += '\nArbeta endast med Zeus-noter i docs/cloud/.'
             return w.agent.run_agent(goal, **kwargs)
 
         patched = []
