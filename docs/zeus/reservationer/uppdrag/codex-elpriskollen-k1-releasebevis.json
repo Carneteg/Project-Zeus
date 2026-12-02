@@ -1,16 +1,16 @@
 {
   "id": "codex-elpriskollen-k1-releasebevis",
-  "vad": "Läs om den registrerade Elpriskollen-releasen faktiskt serverar det oförändrade produktunderlaget med den i #1253 provade K1-rättningen.",
+  "vad": "Läs om den registrerade Elpriskollen-releasen serverar den provade K1-rättningen. Upprepa de tre befintliga kunduppgifterna på exakt de hämtade filerna i nätlös Chromium.",
   "kedjesteg": "Elpriskollen K1, uppföljning för #1243 och #1249 efter #1253.",
   "byggare": "codex",
   "granskare": "fristående Codex-granskare på exakt head",
   "reserv": "claude",
   "status": "pågår",
   "skrivomrade": "scripts/elpriskollen_k1_releaseprov.py, tests/test_elpriskollen_k1_releaseprov.py, docs/zeus/overlamning/codex-elpriskollen-k1-releasebevis.md och egen reservationsfil.",
-  "klart": "Kontrollen kan binda exakt produktunderlag till godkänd Vercel-identitet. Okänd release, annan källversion eller tappad bindning kan inte ge grönt.",
+  "klart": "Källmatchning och upprepning av den syntetiska kunduppgiften har skilda kvitton. Det senare kräver tre positiva browserfall på samma verifierade release. Okänd release, annan källversion, tappad bindning eller ett uteblivet omprov kan inte ge grönt för kunduppgiften.",
   "beroenden": "#1253:s verifierade källfingeravtryck och femraders produktpatch, befintlig läsande releaseobservation.",
   "kraver_tobias": "Befintlig läsbehörighet för registrerad release. Produktrepots ändring, faktisk publicering och kunddata ingår ej i uppdraget.",
-  "lage": "Byggs som en separat Codex-gren från #1253. Endast lokala prov och skrivfria HTTP-läsningar.",
+  "lage": "Eget #1256 från #1253. Valbart lokalt Chromium-omprov med låsta bytes och utan produktionsbesök.",
   "gren": "codex/elpriskollen-k1-releasebevis",
-  "pr": null
+  "pr": 1256
 }

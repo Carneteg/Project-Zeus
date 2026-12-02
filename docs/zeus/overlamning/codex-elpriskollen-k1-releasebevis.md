@@ -7,14 +7,16 @@ Elpriskollens tidigare webbprov visade att ett sent äldre elområdessvar kunde 
 ```sh
 python3 scripts/elpriskollen_k1_releaseprov.py public
 python3 scripts/elpriskollen_k1_releaseprov.py release \
-  --team-id TEAM --project-id PROJEKT --repo-id REPO --git-sha KOMMITT
+  --team-id TEAM --project-id prj_CXVTv4RCVyMjOCkLPvnYz3BI41M7 --repo-id 1474406672 --git-sha KOMMITT
 ```
 
 `public` läser endast det offentliga aliasets fem statiska resurser två gånger. Resultatet visar de observerade fingeravtrycken och klassar dem som `baseline`, `fixed` eller `different`. Den observationen saknar commit- och deploymentbindning.
 
 `release` använder den registrerade projektidentiteten, förväntad full Git-SHA och befintlig `VERCEL_READ_TOKEN` i miljön. Vercels registrerade produktionsalias och fasta driftsättning kontrolleras kring läsningarna. Aliaset behöver en faktiskt rapporterad `updatedAt`. Samtliga bytes måste överensstämma mellan adresserna och vid upprepad läsning. Nekad läsning, aktiv utrullning eller en ändrad release lämnar underlaget okänt. Token används bara i Vercels metadataanrop.
 
-Exitkod 0 betyder `verified_fixed_bytes` för den exakta provade källversionen och den begärda releasen. En offentlig observation, ursprungsversionen och en senare eller okänd version ger exitkod 1 med ett strukturerat resultat. En ny kombination av filer behöver ett eget användarprov. Underlaget styrker bytes och releaseidentitet. Det saknar ny produktattest, faktiska kundmätningar och nya prisobservationer.
+Lägg till `--replay` för att upprepa de tre ursprungliga K1-scenarierna på exakt de fem hämtade filerna. De måste matcha den provade rättningen före Chromium får läsa dem. Provet kör den låsta `prova.py` från #1253. Det kräver en vanlig användare på en verifieringsvärd med Playwright, Chromium och befintlig rätt att köra `sudo -n unshare`. Webbläsaren körs med processandlåda i en separat nätverksnamnrymd och får ingen token. Använd värdens redan installerade Playwright-webbläsare eller ange dess katalog med `PLAYWRIGHT_BROWSERS_PATH`. Aliaset och filerna kontrolleras igen efter omprovet.
+
+`verified_fixed_bytes` styrker källmatchningen och releaseidentiteten. `replayed_fixed_journey` visar dessutom de tre syntetiska kunduppgifternas utfall på samma avlästa bytes. Båda ger exitkod 0. `journey_unverified` bevarar en styrkt källmatchning och ger exitkod 1 när omprovet saknar ett positivt utfall. En offentlig observation, annan källversion och okänd eller ändrad release ger också exitkod 1. En ny kombination av filer behöver ett eget användarprov. Projektets slutattest, faktisk kundnytta och nya prisobservationer har egna bevis.
 
 ## Källfingeravtryck
 

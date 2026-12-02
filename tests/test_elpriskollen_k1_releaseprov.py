@@ -1,5 +1,7 @@
 import io
 import json
+from pathlib import Path
+from types import SimpleNamespace
 import unittest
 from contextlib import redirect_stdout
 from hashlib import sha256
@@ -54,19 +56,53 @@ class ReleaseEvidence(unittest.TestCase):
         self.assertNotIn(TOKEN, json.dumps(result))
 
     def test_public_fixed_bytes_have_no_release_identity(self):
-        result = k1.verify(get=lambda host, path, headers, maximum: (200, LIVE[path]))
+        replay = Mock()
+        result = k1.verify(get=lambda host, path, headers, maximum: (200, LIVE[path]), replay=replay)
         self.assertEqual((result["status"], result["variant"]), ("observed", "fixed"))
         self.assertFalse(result["production_release_verified"])
         self.assertIsNone(result["production_release"])
+        replay.assert_not_called()
 
     def test_baseline_and_later_modified_reference_are_not_the_exact_patch(self):
         different_html = {**LIVE, "/": b"different script entry"}
         for files, variant in ((BASELINE, "baseline"), (different_html, "different")):
             with self.subTest(variant=variant):
                 observer, _ = self.observer()
-                result = k1.verify(observer=observer, get=lambda _host, path, _headers, _max: (200, files[path]))
+                replay = Mock()
+                result = k1.verify(observer=observer, get=lambda _host, path, _headers, _max: (200, files[path]),
+                                   replay=replay)
                 self.assertEqual((result["status"], result["variant"]), ("observed", variant))
                 self.assertTrue(result["production_release_verified"])
+                replay.assert_not_called()
+
+    def test_journey_uses_exact_fetched_bytes_between_release_observations(self):
+        observer, authority = self.observer()
+        get = Mock(side_effect=lambda host, path, headers, maximum: (200, LIVE[path]))
+        evidence = {"status": "passed", "cases": list(k1.REPLAY_CASES)}
+
+        def replay(assets):
+            self.assertEqual(authority.call_count, 5)
+            self.assertEqual(get.call_count, 10)
+            self.assertEqual(assets, {name: LIVE[path] for name, path in k1.ASSETS.items()})
+            return evidence
+
+        result = k1.verify(observer=observer, get=get, replay=replay)
+        self.assertEqual(authority.call_count, 10)
+        self.assertEqual(get.call_count, 20)
+        self.assertEqual(result["status"], "replayed_fixed_journey")
+        self.assertEqual(result["synthetic_customer_journey"], evidence)
+
+    def test_journey_failure_preserves_a_separately_verified_source_match(self):
+        observer, authority = self.observer()
+        replay = Mock(side_effect=k1.EvidenceError("journey_sandbox_unavailable"))
+        get = Mock(side_effect=lambda host, path, headers, maximum: (200, LIVE[path]))
+        result = k1.verify(observer=observer, get=get, replay=replay)
+        self.assertEqual(result["status"], "journey_unverified")
+        self.assertEqual(result["variant"], "fixed")
+        self.assertTrue(result["production_release_verified"])
+        self.assertEqual(authority.call_count, 10)
+        self.assertEqual(result["synthetic_customer_journey"],
+                         {"status": "inconclusive", "code": "journey_sandbox_unavailable"})
 
     def test_conflicting_alias_bytes_and_changes_during_the_probe_fail_closed(self):
         for index, code in ((5, "alias_and_deployment_assets_disagree"),
@@ -83,9 +119,11 @@ class ReleaseEvidence(unittest.TestCase):
         original = alias_response(alias=k1.ALIAS)
         reassigned = {**original, "updatedAt": UPDATED_AT + 1}
         authority.side_effect = observation_reads(original) + [response(reassigned)]
+        replay = Mock(return_value={"status": "passed"})
         with self.assertRaises(ProductionReleaseError) as error:
-            k1.verify(observer=observer, get=lambda host, path, headers, maximum: (200, LIVE[path]))
+            k1.verify(observer=observer, get=lambda host, path, headers, maximum: (200, LIVE[path]), replay=replay)
         self.assertEqual(error.exception.code, "alias_changed")
+        replay.assert_called_once()
 
     def test_creation_time_alone_cannot_bind_the_alias(self):
         observer, _ = self.observer(updatedAt=None)
@@ -111,7 +149,7 @@ class ReferenceAndCLI(unittest.TestCase):
         self.assertEqual(after["app.js"], k1.FIXED_APP_SHA)
 
     def test_unavailable_token_is_an_explicit_unverified_receipt(self):
-        target = ["release", "--team-id", TEAM_ID, "--project-id", PROJECT_ID, "--repo-id", str(REPO_ID),
+        target = ["release", "--team-id", TEAM_ID, "--project-id", k1.PROJECT_ID, "--repo-id", k1.REPO_ID,
                   "--git-sha", SHA]
         output = io.StringIO()
         with patch.dict("os.environ", {}, clear=True), redirect_stdout(output):
@@ -120,6 +158,62 @@ class ReferenceAndCLI(unittest.TestCase):
         self.assertEqual((result["status"], result["code"]), ("inconclusive", "missing_read_token"))
         self.assertFalse(result["production_release_verified"])
         self.assertFalse(result["project_requirements_verified"])
+
+    def test_alternate_project_and_repo_are_rejected_before_provider_access(self):
+        for project, repo in ((PROJECT_ID, k1.REPO_ID), (k1.PROJECT_ID, str(REPO_ID))):
+            target = ["release", "--team-id", TEAM_ID, "--project-id", project, "--repo-id", repo, "--git-sha", SHA]
+            output = io.StringIO()
+            with patch.object(k1, "ReleaseObserver") as observer, redirect_stdout(output):
+                self.assertEqual(k1.main(target), 1)
+            observer.assert_not_called()
+            self.assertEqual(json.loads(output.getvalue())["code"], "unregistered_product_scope")
+
+
+class BrowserReplay(unittest.TestCase):
+    def setUp(self):
+        self.assets = {name: LIVE[path] for name, path in k1.ASSETS.items()}
+        fixture = patch.object(k1, "expected_assets", return_value=(hashes(BASELINE), hashes(LIVE)))
+        self.addCleanup(fixture.stop)
+        fixture.start()
+        uid = patch.object(k1.os, "getuid", return_value=1000)
+        self.addCleanup(uid.stop)
+        uid.start()
+
+    def test_hash_matched_snapshot_and_pinned_probe_reach_token_free_sandbox(self):
+        def child(command, *, cwd, env, **kwargs):
+            self.assertTrue({"--net", "--pid", "--clear-groups", "-I"} <= set(command))
+            self.assertEqual(Path(command[-3]), cwd)
+            self.assertEqual({name: (cwd / name).read_bytes() for name in self.assets}, self.assets)
+            self.assertEqual(sha256((cwd / "prova.py").read_bytes()).hexdigest(), k1.REPLAY_SHA)
+            self.assertEqual(set(env), {"HOME", "LANG", "PATH", "PLAYWRIGHT_BROWSERS_PATH"})
+            self.assertNotIn(TOKEN, " ".join(command) + str(env))
+            return SimpleNamespace(returncode=0,
+                                   stdout="\n".join(json.dumps({"case": case}) for case in k1.REPLAY_CASES).encode())
+
+        with patch.dict("os.environ", {"VERCEL_READ_TOKEN": TOKEN, "SUPABASE_SERVICE_ROLE_KEY": TOKEN}), \
+             patch.object(k1.subprocess, "run", side_effect=child) as run:
+            result = k1.replay_journey(self.assets)
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["probe_sha256"], k1.REPLAY_SHA)
+        self.assertFalse(run.call_args.kwargs["cwd"].exists())
+
+    def test_changed_bytes_and_modified_probe_fail_before_chromium(self):
+        with patch.object(k1.subprocess, "run") as run:
+            with self.assertRaisesRegex(k1.EvidenceError, "journey_source_changed"):
+                k1.replay_journey({**self.assets, "app.js": b"unreviewed"})
+            with patch.object(k1, "REPLAY_SHA", "0" * 64):
+                with self.assertRaisesRegex(k1.EvidenceError, "journey_source_changed"):
+                    k1.replay_journey(self.assets)
+        run.assert_not_called()
+
+    def test_sandbox_denial_and_incomplete_probe_cannot_pass(self):
+        with patch.object(k1.subprocess, "run", side_effect=FileNotFoundError):
+            with self.assertRaisesRegex(k1.EvidenceError, "journey_sandbox_unavailable"):
+                k1.replay_journey(self.assets)
+        for exit_code, output in ((1, b""), (0, b'{"case":"older_success_last"}')):
+            with patch.object(k1.subprocess, "run", return_value=SimpleNamespace(returncode=exit_code, stdout=output)):
+                with self.assertRaisesRegex(k1.EvidenceError, "journey_replay_incomplete"):
+                    k1.replay_journey(self.assets)
 
 
 if __name__ == "__main__":

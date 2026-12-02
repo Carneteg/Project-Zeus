@@ -8,7 +8,9 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -20,6 +22,8 @@ from cloud.publish_flow import PublicationPending  # noqa: E402
 
 
 ALIAS = "zeus-elpriskollen.vercel.app"
+PROJECT_ID = "prj_CXVTv4RCVyMjOCkLPvnYz3BI41M7"
+REPO_ID = "1474406672"
 ASSETS = {
     "index.html": "/",
     "app.js": "/app.js",
@@ -32,6 +36,8 @@ SOURCE = ROOT / "docs/zeus/overlamning/elpriskollen-omradesbyte"
 MANIFEST_SHA = "b57483108cf871fe5a6f2d7100ee53d4606a07eb027870b9d0feb05c0c269317"
 PATCH_SHA = "c775d09db48221c2aeb06feba3599a715976f90f842a9567c10797a21d1e12c8"
 FIXED_APP_SHA = "ebf8203d9bf0e5ff835f259487ac2ac321b3d13f75674595dda215b9795e9421"
+REPLAY_SHA = "ddcaf61588981749b373f8a168afdbd18fd4c3f7d47387e5657ce7c20a0b225b"
+REPLAY_CASES = ("older_success_last", "older_error_first", "same_area_again")
 
 
 class EvidenceError(ValueError):
@@ -75,11 +81,54 @@ def read_assets(host, get):
         if (type(status) is not int or status != 200 or not isinstance(body, bytes)
                 or not 0 < len(body) <= MAX_ASSET_BYTES):
             raise EvidenceError("asset_unavailable")
-        observed[filename] = sha256(body).hexdigest()
+        observed[filename] = body
     return observed
 
 
-def verify(*, observer=None, get=bounded_get):
+def replay_journey(assets):
+    """Replay the original #1253 scenarios with known bytes and no inherited credentials."""
+    _, fixed = expected_assets()
+    if {name: sha256(body).hexdigest() for name, body in assets.items()} != fixed:
+        raise EvidenceError("journey_source_changed")
+    try:
+        probe = (SOURCE / "prova.py").read_bytes()
+    except OSError:
+        raise EvidenceError("journey_source_unavailable") from None
+    if sha256(probe).hexdigest() != REPLAY_SHA:
+        raise EvidenceError("journey_source_changed")
+    if os.getuid() == 0:
+        raise EvidenceError("journey_sandbox_unavailable")
+    browsers = os.environ.get("PLAYWRIGHT_BROWSERS_PATH", str(Path.home() / ".cache/ms-playwright"))
+    with tempfile.TemporaryDirectory(prefix="elpriskollen-k1-") as temporary:
+        root = Path(temporary)
+        for filename in ASSETS:
+            (root / filename).write_bytes(assets[filename])
+        script = root / "prova.py"
+        script.write_bytes(probe)
+        env = {"PATH": "/usr/bin:/bin", "HOME": temporary, "LANG": "C.UTF-8",
+               "PLAYWRIGHT_BROWSERS_PATH": browsers}
+        command = ["sudo", "-n", "unshare", "--net", "--pid", "--fork", "--mount-proc", "--kill-child", "--", "setpriv",
+                   "--reuid", str(os.getuid()), "--regid", str(os.getgid()), "--clear-groups", "--",
+                   "env", "-i", *(f"{name}={value}" for name, value in env.items()),
+                   sys.executable, "-I", str(script), temporary, "--expect", "fixed"]
+        try:
+            result = subprocess.run(command, cwd=root, env=env, stdin=subprocess.DEVNULL,
+                                    capture_output=True, timeout=90, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            raise EvidenceError("journey_sandbox_unavailable") from None
+    if result.returncode:
+        raise EvidenceError("journey_replay_incomplete")
+    try:
+        observations = [json.loads(line) for line in result.stdout.splitlines()]
+        cases = tuple(row["case"] for row in observations)
+    except (ValueError, KeyError, TypeError):
+        raise EvidenceError("journey_replay_incomplete") from None
+    if cases != REPLAY_CASES:
+        raise EvidenceError("journey_replay_incomplete")
+    return {"status": "passed", "cases": observations, "probe_sha256": REPLAY_SHA}
+
+
+def verify(*, observer=None, get=bounded_get, replay=None):
     baseline, fixed = expected_assets()
     release = observer.observe() if observer is not None else None
     live = read_assets(ALIAS, get)
@@ -87,19 +136,35 @@ def verify(*, observer=None, get=bounded_get):
         deployment = release.deployment_url.removeprefix("https://")
         if read_assets(deployment, get) != live:
             raise EvidenceError("alias_and_deployment_assets_disagree")
+    digests = {filename: sha256(body).hexdigest() for filename, body in live.items()}
+    variant = "fixed" if digests == fixed else "baseline" if digests == baseline else "different"
+    journey = None
+    if replay is not None and release is not None and variant == "fixed":
+        try:
+            journey = replay(live)
+        except EvidenceError as error:
+            journey = {"status": "inconclusive", "code": str(error)}
     if read_assets(ALIAS, get) != live:
         raise EvidenceError("alias_assets_changed")
     if release is not None:
         if read_assets(deployment, get) != live:
             raise EvidenceError("deployment_assets_changed")
         observer.recheck(release)
-    variant = "fixed" if live == fixed else "baseline" if live == baseline else "different"
+    status = "observed"
+    if release is not None and variant == "fixed":
+        if replay is None:
+            status = "verified_fixed_bytes"
+        elif journey is not None and journey.get("status") == "passed":
+            status = "replayed_fixed_journey"
+        else:
+            status = "journey_unverified"
     return {
-        "status": "verified_fixed_bytes" if release is not None and variant == "fixed" else "observed",
+        "status": status,
         "variant": variant,
-        "asset_sha256": live,
+        "asset_sha256": digests,
         "production_release_verified": release is not None,
         "production_release": asdict(release) if release is not None else None,
+        "synthetic_customer_journey": journey,
     }
 
 
@@ -112,17 +177,20 @@ def main(argv=None):
     release.add_argument("--project-id", required=True)
     release.add_argument("--repo-id", required=True)
     release.add_argument("--git-sha", required=True)
+    release.add_argument("--replay", action="store_true", help="Run the original three #1253 Chromium scenarios")
     args = parser.parse_args(argv)
     started_at = datetime.now(timezone.utc).isoformat()
     try:
         observer = None
         if args.mode == "release":
+            if (args.project_id, args.repo_id) != (PROJECT_ID, REPO_ID):
+                raise EvidenceError("unregistered_product_scope")
             token = os.environ.get("VERCEL_READ_TOKEN")
             if not token:
                 raise EvidenceError("missing_read_token")
             observer = ReleaseObserver(token=token, alias=ALIAS, team_id=args.team_id, project_id=args.project_id,
                                        repo_id=args.repo_id, sha=args.git_sha)
-        result = verify(observer=observer)
+        result = verify(observer=observer, replay=replay_journey if getattr(args, "replay", False) else None)
     except EvidenceError as error:
         result = {"status": "inconclusive", "code": str(error), "production_release_verified": False}
     except ProductionReleaseError as error:
@@ -134,7 +202,7 @@ def main(argv=None):
         "project_requirements_verified": False,
         **result,
     }, indent=2))
-    return 0 if result["status"] == "verified_fixed_bytes" else 1
+    return 0 if result["status"] in ("verified_fixed_bytes", "replayed_fixed_journey") else 1
 
 
 if __name__ == "__main__":
