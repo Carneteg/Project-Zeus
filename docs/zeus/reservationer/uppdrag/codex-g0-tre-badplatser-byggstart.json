@@ -6,7 +6,7 @@
   "reserv": "claude",
   "status": "pågår",
   "gren": "codex/g0-tre-badplatser-byggstart",
-  "pr": null,
+  "pr": 1281,
   "kedjesteg": "G0, idé till verklig lokal byggstart",
   "skrivomrade": "scripts/g0_mandat.sh, scripts/g0_repokvitto.sh, scripts/prov/g0_rad_simulering.py, tests/db/g0_mandat.sql, tests/db/g0_mandat_baslinje.sql, tests/db/g0_repokvitto_worker.py, tests/db/g0_forsta_byggorder.py, tests/db/g0_forsta_byggorder_git.py och .github/workflows/zeus-g0-repokvitto.yml samt exakt kopia av granskade #1277/#1279/#1280-runtime/prov i denna uttryckliga integrationsgren och egen överlämning.",
   "lage": "Provgrenen utgår från #1235 och ska aldrig mergas som produktionsrättning. Körningen sker i kastbar PG16 och lokal Git, med syntetiska modell-, ägar- och leverantörssvar.",
