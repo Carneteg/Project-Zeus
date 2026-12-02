@@ -585,6 +585,54 @@ class AgentLoop(unittest.TestCase):
         for line in signals:
             self.assertIn(line, visible)
 
+    def test_idea_expert_only_uses_the_latest_successful_canonical_report(self):
+        folder = "docs/rad/2030-01-01-01234567"
+        report = folder + "/expert.md"
+        early = ("- **Tekniksignal:** Äldre teknikuppgift.",
+                 "- **Kundproblem:** Äldre kunduppgift.",
+                 "- **Betalningsvilja:** Äldre uppgift om betalning.")
+        current = ("- **Tekniksignal:** Ny teknikuppgift.",
+                   "- **Kundproblem:** Ny kunduppgift.",
+                   "- **Betalningsvilja:** Ny uppgift om betalning.")
+        filler = "Syntetisk löptext.\n" * 180
+        for absolute in (False, True):
+            for rows, expect_excerpt in (
+                (current[:2], False),
+                ((*current[:2], "- **Betalningsvilja:**"), False),
+                (current, True),
+            ):
+                with self.subTest(absolute=absolute, rows=len(rows), expect_excerpt=expect_excerpt), \
+                     tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    policy = worker.make_rad_tool_policy(root, folder)
+
+                    def write(path, content):
+                        args = {"path": path, "content": content}
+                        return {"action": "write_file", "arguments": args,
+                                "execution_result": policy("write_file", args)}
+
+                    older_report = "\n".join(early) + "\n" + filler
+                    latest_report = filler + "\n".join(rows)
+                    alias = str(root / report) if absolute else "./" + report
+                    history = [write(report, older_report), write(alias, latest_report),
+                               write(folder + "/annan.md", filler + "\n".join(early)),
+                               write(folder + "/nekad.txt", filler + "\n".join(early))]
+                    self.assertEqual((root / report).read_text(encoding="utf-8"), latest_report)
+                    self.assertEqual([e["execution_result"]["success"] for e in history],
+                                     [True, True, True, False])
+                    self.assertEqual([e["execution_result"]["path"] for e in history[:2]], [report, report])
+                    shown = agent._verification_history(history, report)
+                    old, latest, other, denied = [e["arguments"]["content"] for e in shown]
+                    self.assertNotIn(early[2], old, "Den tidigare betalningsuppgiften är ersatt")
+                    self.assertIn("ersatts", old)
+                    self.assertEqual(shown[0]["execution_result"], history[0]["execution_result"])
+                    self.assertEqual(history[0]["arguments"]["content"], older_report)
+                    self.assertEqual("korta utdrag" in latest, expect_excerpt)
+                    for line in current:
+                        self.assertEqual(line in latest, expect_excerpt)
+                    self.assertNotIn("korta utdrag", other)
+                    self.assertNotIn("korta utdrag", denied)
+
     def test_budgeted_run_stops_after_first_rejected_verification(self):
         self.replies[:] = [
             {"content": [{"type": "tool_use", "id": "toolu_1", "name": "finish_task",

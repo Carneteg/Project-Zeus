@@ -1647,28 +1647,39 @@ def _compact_entry(entry, limit=_TRIM_LIMIT):
     return e
 
 
+def _idea_signal_excerpt(text):
+    if not isinstance(text, str) or len(text) <= _VERIFY_TRIM_LIMIT:
+        return None
+    signals = list(_IDEA_SIGNAL_LINE.finditer(text))
+    if (len(signals) != 3 or len({match[1].lower() for match in signals}) != 3
+            or not all(match[2].strip("*_ \t") for match in signals)
+            or all(match.end() <= _VERIFY_TRIM_LIMIT for match in signals)):
+        return None
+    rows = [match[0].strip() for match in signals]
+    excerpts = [row if len(row) <= 260 else row[:259] + "…" for row in rows]
+    suffix = "\n…[korta utdrag ur samma skrivning]\n" + "\n".join(excerpts)
+    return text[:_VERIFY_TRIM_LIMIT - len(suffix)] + suffix
+
+
 def _verification_history(history, council_signal_report):
     recent = history[-12:]
     visible = [_compact_entry(entry, _VERIFY_TRIM_LIMIT) for entry in recent]
     if not council_signal_report:
         return visible
+    current_found = False
     for index in reversed(range(len(recent))):
         entry = recent[index]
-        args, result = entry.get("arguments", {}), entry.get("execution_result", {})
-        if (entry.get("action") != "write_file" or args.get("path") != council_signal_report
-                or result.get("success") is not True or result.get("path") != council_signal_report):
+        result = entry.get("execution_result", {})
+        # Rådsverktygets skrivkvitto anger samma relativa väg även via giltiga alias.
+        if (entry.get("action") != "write_file" or result.get("success") is not True
+                or result.get("path") != council_signal_report):
             continue
-        text = args.get("content")
-        if isinstance(text, str) and len(text) > _VERIFY_TRIM_LIMIT:
-            signals = list(_IDEA_SIGNAL_LINE.finditer(text))
-            if (len(signals) == 3 and len({m[1].lower() for m in signals}) == 3
-                    and all(m[2].strip("*_ \t") for m in signals)
-                    and any(m.end() > _VERIFY_TRIM_LIMIT for m in signals)):
-                rows = [m[0].strip() for m in signals]
-                excerpts = [row if len(row) <= 260 else row[:259] + "…" for row in rows]
-                suffix = "\n…[korta utdrag ur samma skrivning]\n" + "\n".join(excerpts)
-                visible[index]["arguments"]["content"] = text[:_VERIFY_TRIM_LIMIT - len(suffix)] + suffix
-        break
+        content = ("[Rapporten har ersatts av en senare kvitterad skrivning.]" if current_found
+                   else _idea_signal_excerpt(entry.get("arguments", {}).get("content")))
+        current_found = True
+        if content is not None:
+            shown = visible[index]
+            visible[index] = {**shown, "arguments": {**shown.get("arguments", {}), "content": content}}
     return visible
 
 
