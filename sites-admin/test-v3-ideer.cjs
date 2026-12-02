@@ -407,5 +407,15 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
   assert.equal(bada.roll, 'board'); assert.equal(bada.fas, 'styrelsen'); assert(bada.nasta.includes('Kör Styrelsen igen'), bada.nasta);
   const expert = s.ctx.process({ status: 'analys', rond_uppdrag: [{ roll: 'expert', status: 'failed', i_felko: true }, { roll: 'expert', status: 'completed' }] });
   assert.equal(expert.roll, 'expert'); assert.equal(expert.fas, 'experter');
+  // Codex motfall (#1270): överstyrning bara när den senaste Board har misslyckats och inget uppdrag i ronden är aktivt (122).
+  assert.equal(bada.overstyr, true);
+  for (const aktiv of ['pending', 'claimed', 'running']) {
+    const q = s.ctx.process({ status: 'analys', rond_uppdrag: [{ roll: 'expert', status: aktiv }, { roll: 'domare', status: 'completed' }, { roll: 'board', status: 'failed', i_felko: true }] });
+    assert.notEqual(q.overstyr, true, aktiv); assert(!q.nasta.startsWith('Kör Styrelsen igen'), q.nasta);
+  }
+  for (const ny of ['pending', 'claimed', 'running']) {
+    const q = s.ctx.process({ status: 'analys', board_uppdrag_status: ny, rond_uppdrag: [{ roll: 'expert', status: 'completed' }, { roll: 'domare', status: 'completed' }, { roll: 'board', status: 'failed', i_felko: true }, { roll: 'board', status: ny }] });
+    assert.notEqual(q.overstyr, true, ny); assert.notEqual(q.lage, 'blockerad', ny);
+  }
   console.log('test-v3-ideer: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

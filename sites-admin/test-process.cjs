@@ -34,6 +34,18 @@ p=P({status:'analys',rond_uppdrag:[{roll:'expert',status:'failed',i_felko:true},
 assert.strictEqual(p.roll,'board');assert.strictEqual(p.fas,'styrelsen');assert(p.nasta.includes('Kör Styrelsen igen'),p.nasta);
 p=P({status:'analys',rond_uppdrag:[{roll:'expert',status:'failed',i_felko:true},{roll:'expert',status:'completed'}]});
 assert.strictEqual(p.roll,'expert');assert.strictEqual(p.fas,'experter');
+// Codex motfall (#1270): överstyrning bara när den senaste Board har misslyckats och inget uppdrag i ronden är aktivt (122).
+p=P({status:'analys',rond_uppdrag:[{roll:'expert',status:'failed',i_felko:true},{roll:'domare',status:'completed'},{roll:'board',status:'failed',i_felko:true}]});
+assert.strictEqual(p.overstyr,true);
+for(const aktiv of ['pending','claimed','running']){
+ p=P({status:'analys',rond_uppdrag:[{roll:'expert',status:aktiv},{roll:'domare',status:'completed'},{roll:'board',status:'failed',i_felko:true}]});
+ assert.notStrictEqual(p.overstyr,true,aktiv);assert(!p.nasta.startsWith('Kör Styrelsen igen'),p.nasta);
+}
+for(const ny of ['pending','claimed','running']){
+ p=P({status:'analys',board_uppdrag_status:ny,rond_uppdrag:[{roll:'expert',status:'completed'},{roll:'domare',status:'completed'},{roll:'board',status:'failed',i_felko:true},{roll:'board',status:ny}]});
+ assert.notStrictEqual(p.overstyr,true,ny);assert.notStrictEqual(p.lage,'blockerad',ny);
+}
+p=P({status:'analys',rond_uppdrag:[{roll:'board',status:'failed'},{roll:'board',status:'cancelled'}]});assert.strictEqual(p.overstyr,true);
 p=P({status:'analys',board_uppdrag_status:'aborted'});assert(p.orsak.includes('Styrelsens uppdrag avslogs'),p.orsak);
 // En sammanfattning: idéer, blockerade analyser och uppdragsgodkännanden räknas ihop, okänt redovisas.
 vm.runInContext("var ideaReady=true,ideaRows=[{status:'vantar_godkannande',titel:'Nordic JobMatch'},{status:'analys',rond_uppdrag:[{roll:'board',status:'failed',i_felko:true}]}],commandApprovalCount=0,PF={loaded:true,requests:[]},ideaUploadCheckedAt=1,ideaUploadRows=[]",ctx);

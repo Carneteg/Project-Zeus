@@ -7,3 +7,7 @@ Det nya provet går genom verklig worker, molnets rådspolicy, filskrivaren, Vä
 I nätlös Docker kördes samma test på main 5d60817f och Claudes #1270 d01ab1e3. Main passerade endast kontrollen för råd utan idé. #1270 passerade 3 av 3. Arbetsköns data, PostgREST och modellutfallen är fixturer. Filen skrivs i en kastbar katalog. Uppdragets arbetslogg och anropsidentiteter kontrolleras i de ordinarie kodvägarna. Oberoende produktionskörningar och verkliga modellanrop var noll.
 
 Kör testet med python3 -m unittest discover -s tests -p test_g0_board_verifieringsomtag.py. Ordinarie Python-CI hittar filen utan en ny workflow. Codex ansvarar för den separata testgrenen, medan Claude äger den befintliga worker- och UI-rättningen. [Claude #1270](https://github.com/Carneteg/Project-Zeus/pull/1270) · [Samordning #143](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-7337997434)
+
+## Synk efter F0-rättningen
+
+Claude har fört in huvudgrenens F0-rättning på #1270 9bc50a86. Testgrenen behåller samma verifieringsprov och utgår från den rättade basen inför ordinarie CI.

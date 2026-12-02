@@ -1611,13 +1611,19 @@ def ar_ideanalys(task, rad):
 
 # Taggregeln i The boards skilltext (073, "Tag every line ...") ligger i databasen och har kontrollsumma; den ändras
 # inte här. Den här raden står i målet, som både The board och verifieraren läser, så att de tolkar regeln lika:
-# rubriker, titel och metadatarader är struktur, inte påståenden (drift 2026-12-02, idé 48d7014a).
+# rubriker, titel och metadatarader är struktur, inte påståenden (drift 2026-12-02, idé 48d7014a). Regeln gäller
+# filen, inte summary: summaryns fasta rader läses av Kommandobryggan (ideBedomning, ideStyrelseEkonomi) och ska
+# stå utan tagg.
 BOARD_TAGGREGEL = (
-    "\n\nTAGGREGELN (gäller både dig och verifieraren): \"Tag every line\" gäller varje rad som säger något i "
-    "sak, alltså påstående, bedömning, siffra, röst, fråga eller rekommendation. Den raden ska börja med VERIFIED "
-    "FACT, ASSUMPTION, AGENT OPINION, QUESTION eller RECOMMENDATION. Titel, rubriker (ROUND 1–3, platsernas namn, "
-    "CHAIRMAN, BOARD MEMO och memots numrerade avsnitt) och metadatarader (Idea, Date, Decision being evaluated) "
-    "är struktur, inte påståenden, och ska inte taggas. En otaggad rubrik eller metadatarad är inget fel.")
+    "\n\nTAGGREGELN (gäller både dig och verifieraren): \"Tag every line\" gäller memot och mötet i the-board.md, "
+    "inte summary i finish_task. I filen ska varje rad som säger något i sak, alltså påstående, bedömning, siffra, "
+    "röst, fråga eller rekommendation, börja med VERIFIED FACT, ASSUMPTION, AGENT OPINION, QUESTION eller "
+    "RECOMMENDATION. Titel, rubriker (ROUND 1–3, platsernas namn, CHAIRMAN, BOARD MEMO och memots numrerade "
+    "avsnitt) och metadatarader (Idea, Date, Decision being evaluated) är struktur och taggas inte. En rubrikrad, "
+    "även ett numrerat avsnitt, bär bara rubriken: innehållet står på egna taggade rader under den. "
+    "Summary i finish_task taggas inte: beslutskoden först, säkerhet, budget per post, stoppvillkor och de tre "
+    "raderna Effort:, Teknisk svårighet: och Affärspotential: står exakt som LEVERANS kräver, med etiketten först "
+    "på raden och utan tagg.")
 
 
 # Migration 126 (BO-ZEUS-02): for an idea, the judge and The board weigh the
