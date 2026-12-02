@@ -1138,3 +1138,13 @@ Beställningen avser att införa de granskade tekniska rättningarna och prova d
 De förberedda rättningarna är #1277 på `0147919560139c15efc4a68873a59a32c075bbef`, #1278 på `b7611b53951bbf2c1d419f2bd99a73378187b5aa`, #1279 på `cf75ff3a26f9609852af830e8cbbadd07297690e` och #1280 på `84b3790934ab63f99ccc61bceb59060ee1aed3de`. Varje införande kräver fristående GODKÄNN och obligatorisk grön CI på versionen. Befintliga RPC:er används för samma idékorts omtag och för eventuella efterföljande ägarbeslut.
 
 Kostnader, projektets mandat och budget samt varje migrations versionsbundna drift-ja prövas genom projektets ordinarie gränser. Driftkvittot anger vad som faktiskt införts och vad den skarpa körningen nådde.
+
+
+### Engångsmandat för Codex i samma driftprov
+
+På den uttryckliga frågan ”Projektets AGENTS.md ger Claude rollen att merga och driftsätta och säger uttryckligen att Codex driftroll inte är avgjord. Ger du Codex engångsmandat att införa de fyra granskade rättningarna och genomföra detta skarpa driftprov när alla tester är gröna?” svarade Tobias ordagrant:
+
+> jag ger dig engångsmandatet
+> Starta driftprov
+
+Detta är engångsmandatet för Codex att genomföra införandet av de fyra ovan angivna rättningarna och det skarpa driftprovet. Det gäller detta tillfälle och de granskade versionerna. Befintliga kontroller av budget, projektspecifikt mandat och migrationernas drift-ja används i genomförandet.
