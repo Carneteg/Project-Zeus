@@ -10,6 +10,7 @@
   "klart": "Ett härlett problem i vattenståndsprovet kan rättas före första skrivningen. Ett belagt, uttryckligt problem kan lämnas med sin ursprungliga lydelse. Ingen ny rådsrunda startas vid upprepad inlämning.",
   "beroenden": "Befintlig migration 385. Övriga råds- och verifieringsuppdrag ligger utanför ändringen.",
   "kraver_tobias": "Teknisk rättning inom befintligt mandat.",
-  "lage": "Dagens sparade idékort innehöll en omärkt slutsats om kundbehov.",
-  "gren": "codex/g0-intag-problemkalla"
+  "lage": "Fristående kodgranskning och 53 lokala intags- och verktygsprov godkända. Rådets och Styrelsens separata rättningar finns i #1277 och #1280.",
+  "gren": "codex/g0-intag-problemkalla",
+  "pr": 1279
 }
