@@ -1949,6 +1949,10 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
     )
 
     _track_usage(verification)
+    if getattr(verification, "stop_reason", None) != "end_turn":
+        # A partial verdict can start with VERIFIED. The caller retains the
+        # submitted summary and records unavailable verification without replaying the work.
+        raise RuntimeError("Verifierarmodellen avslutade inte sitt utlåtande.")
     verdict = "\n".join(
         b.text for b in verification.content if b.type == "text"
     ).strip()

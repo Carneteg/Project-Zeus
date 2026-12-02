@@ -634,6 +634,25 @@ class AgentLoop(unittest.TestCase):
         self.assertNotIn("board_compact_step", last_step["task_state"])
         self.assertEqual(len(self.sent), 1)
 
+    def test_partial_verifier_verdict_preserves_submission_and_stops_without_another_attempt(self):
+        complete_finish = self.replies[0]
+        for reason in ("max_tokens", "error", "tool_use", "refusal", None):
+            with self.subTest(reason=reason):
+                self.sent.clear()
+                self.replies = [
+                    {"stop_reason": "max_tokens", "content": []}, complete_finish,
+                    {"stop_reason": reason, "content": [{"type": "text", "text": "VERIFIED: AVKLIPPT-DOM"}]},
+                ]
+                events = []
+                client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 8000)
+                out = agent.run_agent("Styrelsens memo", model_client=client, board_truncation_retry=True,
+                                      max_verify_attempts=3, on_event=lambda k, p: events.append((k, p)))
+                self.assertEqual(len(self.sent), 3)
+                self.assertEqual(out["status"], "verification_failed")
+                self.assertEqual(out["summary"], complete_finish["content"][0]["input"]["summary"])
+                self.assertEqual(events[-1][0], "verification_unavailable")
+                self.assertNotIn("AVKLIPPT-DOM", str((out, events)))
+
     def test_finish_task_through_the_switchboard_completes(self):
         self.assertIsInstance(worker._ns({"input": {"a": 1}}).input, dict)
         c = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "klassa", "tobias-pc-1", 1000)

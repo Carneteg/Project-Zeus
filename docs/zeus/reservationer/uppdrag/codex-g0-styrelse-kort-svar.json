@@ -6,7 +6,7 @@
   "granskare": "fristående granskare",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "desktop_agent_v1_2.py endast max_tokens-gren och körparameter, worker_v1_2.py endast aktivering i Växelns befintliga idéanalysgren och felköbesked, tests/test_vaxel_klient.py samt egen uppdragsrad och överlämning.",
+  "skrivomrade": "desktop_agent_v1_2.py endast verifierarens slutstatus och idé-Styrelsens avklippta svar, worker_v1_2.py endast aktivering i Växelns befintliga idéanalysgren och felköbesked, tests/test_vaxel_klient.py och verifierarens kompletta svarsfixturer i tests/test_verifiering_domslut.py och tests/test_baseline_report_request.py samt egen uppdragsrad och överlämning.",
   "klart": "Styrelsen kan göra ett kortare försök. Avklippta verktygsanrop utförs aldrig. Ny avklippning, nytt försök utan budget eller nekad verifiering ger ingen godkänd leverans.",
   "beroenden": "Befintlig idéanalysidentifiering och Växelns ordinarie reserv mot samma uppdragsbudget.",
   "kraver_tobias": "Ingen ändring av budget, tokentak eller mandat.",

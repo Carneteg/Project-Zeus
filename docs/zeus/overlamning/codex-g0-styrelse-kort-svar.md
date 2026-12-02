@@ -1,10 +1,12 @@
 # G0 · Styrelsens avklippta svar
 
 - Mål: ett helt styrelseutlåtande kan nå verifieraren efter att en modell avbrutit ett svar.
-- Ägare och reserv: Codex och Claude. Gren `codex/g0-styrelse-kort-svar`, [PR #1280](https://github.com/Carneteg/Project-Zeus/pull/1280), senast provad kod `cf9f94ebcd6be02e9263747d93f08ade07f609d4`, från `359002b1dc5e08a75e6cb9f22c73772486c173c0`.
+- Ägare och reserv: Codex och Claude. Gren `codex/g0-styrelse-kort-svar`, [PR #1280](https://github.com/Carneteg/Project-Zeus/pull/1280), från `359002b1dc5e08a75e6cb9f22c73772486c173c0`.
 - Belägg: [vattenpilotens körning](https://github.com/Carneteg/Project-Zeus/actions/runs/46874206153). Den 2 december kl. 12.50 avbröts steg 9 vid 16 000 utgående tokens. Styrelseuppgiftens nio faktiska modellanrop kostade sammanlagt 0,5018 kr enligt Växeln.
 - Byggt: ett kortare försök i nästföljande ordinarie steg vid avklippning, enbart för budgetbunden idé-Styrelse. Befintliga växelgränser, avbrott och verifiering gäller. Det avklippta innehållet når varken verktyg eller fortsatt historik.
-- Provat: 136 lokala test med syntetiska data. Budgetnekande, avbrott, sista steg, andra avklippningen, verifieringsavslag och uppdrag utan rätt typ omfattas.
+- Provat: 154 lokala test med syntetiska data. Budgetnekande, avbrott, sista steg, andra avklippningen, verifieringsavslag och uppdrag utan rätt typ omfattas.
 - Nästa steg: oberoende granskning av PR-head, CI och G0. Återuppta vid behov den befintliga Styrelseuppgiften via ordinarie ägaråtgärd efter drift. Ett läst molnkvitto krävs för att styrka återstart.
 - Hinder: ändringen har inget skarpt körkvitto.
 - Senast uppdaterad den 2 december 2026 av Codex. Andel byggorder godkända på första försöket 15 av 43, avläst 2 december.
+
+Granskningsrättning efter `020103dc`: ett avklippt `VERIFIED` godtogs tidigare. Ordinarie verifiering kräver nu ett fullständigt modellsvar. Ofullständig attest sparar redan lämnad sammanfattning och stoppar, även med kvarvarande verifieringsförsök. Ett komplett negativt svar går genom ordinarie rättning. Fem olika icke-slutliga svar provades.
