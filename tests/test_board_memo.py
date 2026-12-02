@@ -21,7 +21,7 @@ SUMMARY = ("VÄNTA (WAIT) — Låg säkerhet. Testa efterfrågan.\n"
            "Effort: S — ett isolerat prov.\nTeknisk svårighet: Låg — ett formulär.\n"
            "Affärspotential: Osäker — verifierad betalningsvilja saknas.")
 PREFIX = "## AGENT OPINION — preliminär slutsats\n" + "- ASSUMPTION: ett fristående antagande.\n" * 100
-TAIL = "| Kapital | [QUESTION] Vad återstår att pröva? |\nRECOMMENDATION — avvakta.\n"
+TAIL = "| [QUESTION] Vad återstår att pröva? | Kapital |\nRECOMMENDATION — avvakta.\n"
 
 
 class BoardMemo(unittest.TestCase):
@@ -65,19 +65,22 @@ class BoardMemo(unittest.TestCase):
                 self.assertIn("AGENT SUMMARY:\n" + SUMMARY, prompt)
                 proof = json.loads(prompt.split("AUTHORITATIVE EXTERNAL EVIDENCE:\n")[1])["board_memo_line_labels"]
                 self.assertEqual(proof["nonempty_lines"], 103)
-                self.assertEqual(proof["missing_labels"], 0)
+                self.assertEqual(proof["unprefixed_count"], 0)
                 self.assertEqual(proof["sha256"], hashlib.sha256((self.root / REPORT).read_bytes()).hexdigest())
 
-    def test_final_untagged_line_fails_before_verification_and_rewrite_can_repair_it(self):
+    def test_verifier_receives_late_unprefixed_content_from_the_last_write(self):
         self.write(PREFIX + TAIL)
         self.write(PREFIX + "\nOklassad slutröst.\n", FOLDER + "/./the-board.md")
         with patch.object(agent, "_model_client") as model:
+            model.return_value.messages.create.return_value = SimpleNamespace(
+                content=[SimpleNamespace(type="text", text="FAILED: Rad 103 är en omärkt slutröst.")])
             out = agent.verify_completion(self.goal, SUMMARY, [], {}, **self.opts)
             self.assertFalse(out["verified"])
-            self.assertIn("[103]", out["feedback"])
-            model.assert_not_called()
+            prompt = model.return_value.messages.create.call_args.kwargs["messages"][0]["content"]
+            proof = json.loads(prompt.split("AUTHORITATIVE EXTERNAL EVIDENCE:\n")[1])["board_memo_line_labels"]
+            self.assertEqual(proof["unprefixed_excerpts"], [{"line": 103, "text": "Oklassad slutröst."}])
         self.write(PREFIX + TAIL)
-        self.assertEqual(self.opts["board_memo_evidence"]()["missing_labels"], 0)
+        self.assertEqual(self.opts["board_memo_evidence"]()["unprefixed_count"], 0)
 
     def test_requires_a_current_successful_write_in_this_run(self):
         call = self.opts["board_memo_evidence"]
@@ -85,7 +88,7 @@ class BoardMemo(unittest.TestCase):
         _, _, new = self.prepare()
         self.assertIn("error", new["board_memo_evidence"]())
         self.write("QUESTION: sidofil?", FOLDER + "/other.md")
-        self.assertEqual(call()["missing_labels"], 0)
+        self.assertEqual(call()["unprefixed_count"], 0)
         self.assertFalse(self.write(None)["success"])
         self.assertIn("error", call())
         self.write("QUESTION: aktuell?")
@@ -102,7 +105,7 @@ class BoardMemo(unittest.TestCase):
 
         policy = cloud_runtime.task_tool_policy(self.root, "rad_text", self.policy)
         for text, semantic, expected in (
-                (PREFIX + "Oklassad slutröst.", None, "verification_failed"),
+                (PREFIX + "Oklassad slutröst.", "FAILED: Oklassad slutröst.", "verification_failed"),
                 (PREFIX + TAIL, "FAILED: Rösterna motiveras inte.", "verification_failed"),
                 (PREFIX + TAIL, "VERIFIED", "completed")):
             with self.subTest(expected=expected, semantic=semantic):
@@ -149,9 +152,10 @@ class BoardMemo(unittest.TestCase):
                     receipt = history[-1]["execution_result"]
                     self.assertTrue(receipt["success"])  # the file itself was written
                     proof = receipt["board_memo_line_labels"]
-                    self.assertEqual(proof["first_missing_lines"], [102] if step == "repair" else [])
+                    self.assertEqual(proof["sample_line_numbers"], [102] if step == "repair" else [])
                     if step == "repair":
-                        self.assertIn("Rätta rapporten", receipt["message"])
+                        self.assertIn("Kontrollera sakrader", receipt["message"])
+                        self.assertNotIn("unprefixed_excerpts", proof)
                 name = "finish_task" if step == "finish" else "write_file"
                 text = PREFIX + ("Oklassad slutröst." if step == "bad_write" else TAIL)
                 fields = {"summary": SUMMARY} if step == "finish" else {"path": REPORT, "content": text}
@@ -171,15 +175,28 @@ class BoardMemo(unittest.TestCase):
     def test_term_in_prose_establishes_presence_only_and_semantics_can_fail(self):
         receipt = self.write("Den syntetiska texten nämner ordet QUESTION mitt i en mening.")
         proof = receipt["board_memo_line_labels"]
-        self.assertEqual(proof["missing_labels"], 0)
-        self.assertIn("including in prose", proof["scope"])
+        self.assertEqual(proof["unprefixed_count"], 1)
+        self.assertIn("Prefix counts are lexical", proof["scope"])
         with patch.object(agent, "_model_client") as client:
             client.return_value.messages.create.return_value = SimpleNamespace(
                 content=[SimpleNamespace(type="text", text="FAILED: Ordet används inte som en källetikett.")])
             self.assertFalse(agent.verify_completion(self.goal, SUMMARY, [], {}, **self.opts)["verified"])
 
+    def test_unlabelled_structure_can_pass_and_text_samples_are_only_in_final_verification(self):
+        structure = "# Kundens idé\nIdea: Syntetiskt fall\nDate: 2030-01-01\nDecision being evaluated: Pilot\nROUND 1\nCHAIRMAN\nBOARD MEMO\n## 12 Board vote\n"
+        receipt = self.write(structure + "VERIFIED FACT — här finns ett lokalt test.\n")
+        self.assertEqual(receipt["board_memo_line_labels"]["unprefixed_count"], 8)
+        self.assertNotIn("unprefixed_excerpts", receipt["board_memo_line_labels"])
+        with patch.object(agent, "_model_client") as model:
+            model.return_value.messages.create.return_value = SimpleNamespace(
+                content=[SimpleNamespace(type="text", text="VERIFIED")])
+            self.assertTrue(agent.verify_completion(self.goal, SUMMARY, [], {}, **self.opts)["verified"])
+            proof = self.opts["board_memo_evidence"]()
+            self.assertEqual(proof["sample_line_numbers"], [1, 2, 6, 7, 8])
+            self.assertEqual(proof["unprefixed_excerpts"][-1], {"line": 8, "text": "## 12 Board vote"})
+
     def test_scope_is_verified_catalog_rule_council_role_id_and_idea(self):
-        self.assertIn("varje icke-tom rad", self.goal)
+        self.assertIn("board_memo_evidence", self.opts)
         for idea, role, role_id, rule in (
             (None, "board", "the-board", ROLE["text"]),
             ("ide", "board", "the-board", "En annan lagrad rolltext."),

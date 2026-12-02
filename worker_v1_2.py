@@ -1597,11 +1597,7 @@ def build_rad_goal(rad, skill, experts=None, names=None, lage=None, domare=None)
                      "Affärspotential: [Låg, Medel, Hög eller Osäker] — köpare, betalvilja, kanal och belägg eller vad som saknas. "
                      "Välj ett av alternativen per rad utan hakparenteser. Skriv eventuell källstatus i motiveringen, inte före fältetiketten. "
                      "Ange aldrig påhittade intäkter. Bedöm den föreslagna versionen, inte en omarbetad idé.")
-            if board_memo.applies(rad, skill):
-                tail += ("\nI den sparade filen ska varje icke-tom rad ha en av rollens fem "
-                         "etiketter, även rubriker, röster och budgetrader. I finish_task.summary "
-                         "gäller det separata formatet ovan med domslutet och de tre svenska "
-                         "fältetiketterna först på sina rader.")
+
         else:
             tail += (f"\n\nLEVERANS: skriv utlåtandet med write_file till "
                      f"{mapp}/utlatande.md och avsluta med finish_task.")
@@ -2641,10 +2637,13 @@ def make_rad_tool_policy(root, mapp, *, memo=None):
                    "message": f"Wrote {len(content)} characters to {rel}"}
         if memo is not None and rel == memo.path:
             memo.written(rel, content)
-            proof = memo.evidence()
+            proof = memo.evidence(excerpts=False)
             receipt["board_memo_line_labels"] = proof
             if proof.get("error"):
-                receipt["message"] += f". {proof['error']} Rätta rapporten med write_file före finish_task."
+                receipt["message"] += f". {proof['error']}"
+            elif proof["unprefixed_count"]:
+                receipt["message"] += (f". Exempel på rader utan inledande etikett: {proof['sample_line_numbers']}. "
+                                       "Kontrollera sakrader före finish_task. Titel, rubriker och metadata får vara otaggade.")
         return receipt
 
     return policy

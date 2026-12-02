@@ -7,7 +7,9 @@ from pathlib import Path
 
 
 ROLE_RULE = "Tag every line VERIFIED FACT, ASSUMPTION, AGENT OPINION, QUESTION, or RECOMMENDATION."
-LABEL = re.compile(r"\b(?:VERIFIED FACT|ASSUMPTION|AGENT OPINION|QUESTION|RECOMMENDATION)\b")
+# Strip common Markdown prefixes only for locating the first words. An
+# unprefixed line may be a valid heading, title or metadata in the Board role.
+PREFIX = re.compile(r"^[\s|>#*+_\[(-]*(?:VERIFIED FACT|ASSUMPTION|AGENT OPINION|QUESTION|RECOMMENDATION)\b")
 
 
 def applies(rad, skill):
@@ -31,9 +33,12 @@ class BoardMemoReceipt:
             self.digest = hashlib.sha256(data).hexdigest()
             self.size = len(data)
 
-    def evidence(self):
-        proof = {"path": self.path, "scope": "Counts an exact catalog term anywhere on each nonempty file line, including in prose. "
-                 "Whether the term serves as a label, memo content and finish_task.summary require independent review."}
+    def evidence(self, *, excerpts=True):
+        proof = {
+            "path": self.path,
+            "scope": "Prefix counts are lexical. Unprefixed lines can be titles, headings, metadata or "
+                     "substantive statements. Apply the Board role to the current memo and separate summary.",
+        }
         if self.digest is None:
             return dict(proof, error="Styrelsens rapport saknar kvitterad write_file i denna körning.")
         path = self.root / self.path
@@ -50,19 +55,20 @@ class BoardMemoReceipt:
         except (OSError, ValueError, RuntimeError):
             return dict(proof, error="Styrelsens aktuella fil stämmer inte med skrivkvittot.")
         nonempty = 0
-        missing = 0
-        examples = []
+        unprefixed = []
         for number, line in enumerate(lines, start=1):
             if line.strip():
                 nonempty += 1
-                if not LABEL.search(line):
-                    missing += 1
-                    if len(examples) < 5:
-                        examples.append(number)
+                if not PREFIX.match(line):
+                    unprefixed.append(number)
+        # Bounded head and tail make late changes visible even after lengthy front matter.
+        sample = unprefixed if len(unprefixed) <= 5 else unprefixed[:2] + unprefixed[-3:]
         proof.update(sha256=self.digest, bytes=self.size, nonempty_lines=nonempty,
-                     missing_labels=missing, first_missing_lines=examples)
+                     unprefixed_count=len(unprefixed), sample_line_numbers=sample)
+        if excerpts:
+            # Only the trusted verifier receives file text. The durable write receipt has numbers only.
+            proof["unprefixed_excerpts"] = [
+                {"line": number, "text": lines[number - 1][:180]} for number in sample]
         if not nonempty:
             proof["error"] = "Styrelsens kvitterade rapport är tom."
-        elif missing:
-            proof["error"] = f"{missing} rapportrader saknar rolletikett. Första radnummer: {examples}."
         return proof

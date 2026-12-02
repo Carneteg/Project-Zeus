@@ -1,7 +1,9 @@
-# Idé-Styrelsens memo och sammanfattning
+# Skrivkvitto för idé-Styrelsens memo
 
-Idé-Styrelsens katalogroll kräver en källetikett per rad i filen. Den separata sammanfattningen börjar med beslutskoden och avslutas med tre svenska bedömningsfält. Workern ger de båda instruktionerna i idé-Styrelsens befintliga mål.
+#1270 äger instruktionen för vad som är en sakrad och hur många verifieringsförsök idéanalysen får. En sakrad ska börja med en av rollens etiketter. Titel, rubriker och metadata får vara otaggade. Domslutet och de tre svenska bedömningsfälten hör till den separata sammanfattningen.
 
-Efter en lyckad filskrivning håller arbetaren ett kvitto för den aktuella körningen. Skrivkvittot anger vilka rader som bör rättas före avslut. Även vid avslut läser den om den exakta rapporten och jämför dess SHA-256 med skrivkvittot. Den räknar icke-tomma rader som saknar något av rollens fem etikettord och visar högst fem radnummer. En tom rapport, uteblivet kvitto, förändrad fil eller saknad etikett ger avslag. När radkontrollen passerar får den ordinarie innehållsverifieraren räkningen, den vanliga historiken och den aktuella sammanfattningen. En träff räknas även när etikettordet står i löptext. Verifieraren bedömer om ordet faktiskt fungerar som källetikett och sakinnehållet.
+Efter en lyckad filskrivning räknar workern icke-tomma rader och rader där en etikett saknas först efter vanlig Markdown-formatering. Agenten får exempel på radnummer för att kunna rätta sakrader i samma verktygsloop. Även strukturrader utan etikett ingår i det deskriptiva antalet. De leder aldrig till avslag på egen hand.
 
-Kör `python3 -m unittest discover -s tests -p test_board_memo.py`. Provet använder syntetiskt innehåll, en tillfällig rapportkatalog, molnets textpolicy och en lokal ersättning för nättransporten till Växeln. Både ett semantiskt avslag och en godkänd syntetisk inlämning prövas.
+Inför innehållsgranskningen läser workern den kvitterade filen igen och kontrollerar SHA-256. En saknad, gammal, förändrad eller tom fil stoppar avslutet. Den ordinarie verifieraren får det aktuella antalet, högst fem korta utdrag från rader utan etikett först, den vanliga historiken och separat summary. Vid fler än fem sådana rader visas de första två och de sista tre. Filtexten i dessa utdrag används bara i den ordinarie verifieringen. Verifieraren bedömer om raden är struktur eller ett påstående och om beläggen räcker.
+
+Kör `python3 -m unittest tests.test_board_memo`. Proven använder syntetiska rapporter, en tillfällig katalog, molnets ordinarie textpolicy och en lokal ersättning för Växelns nättransport. Förloppen omfattar rättning före finish, semantiskt avslag på en sen sakrad och godtagbar otaggad struktur. Ingen testkörning utgör ett verkligt ägarbeslut.

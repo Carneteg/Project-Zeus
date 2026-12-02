@@ -1903,7 +1903,7 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
         memo = board_memo_evidence()
         if memo.get("error"):
             return {"verified": False, "feedback": memo["error"]}
-        # This records only label presence in the final memo. Content, label meaning
+        # This records prefix counts and examples from the final memo. Structure, label meaning
         # and the distinct finish summary still go through the ordinary verifier.
         external_evidence = dict(external_evidence or {}, board_memo_line_labels=memo)
     recent_history = json.dumps(
@@ -2236,8 +2236,8 @@ def _run_agent(
         summary as one verification attempt, without a verifier model call,
         and goes back to the planner as the verifier's feedback.
     board_memo_evidence:
-        Optional readback of an idea Board report written by this run. Its line
-        counts can reject a format violation. The semantic verifier decides the rest.
+        Optional readback of an idea Board report written by this run. The semantic verifier
+        decides whether an unprefixed line is structural or makes an unlabelled claim.
     council_signal_report:
         Exact report path set by the worker for an idea expert. Include short
         recordings of the three signal assessments in the verifier's existing

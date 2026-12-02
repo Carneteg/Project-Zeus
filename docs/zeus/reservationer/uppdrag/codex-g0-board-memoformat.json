@@ -1,16 +1,16 @@
 {
   "id": "codex-g0-board-memoformat",
-  "vad": "Pröva radetiketter i hela idé-Styrelsens kvitterade rapport och bevara ordinarie sakgranskning och separat summary.",
+  "vad": "Bind idé-Styrelsens aktuella memo till ett skrivkvitto och ge den ordinarie verifieraren exempel på rader som behöver tolkas.",
   "kedjesteg": "G0 idéintag, Styrelsens rapport efter Domaren.",
   "byggare": "codex",
   "granskare": "fristående Codex-underagent på exakt slutversion",
   "reserv": "claude",
   "status": "pågår",
   "skrivomrade": "cloud/board_memo.py, worker_v1_2.py (idé-Styrelsens roll, mål och filpolicy), desktop_agent_v1_2.py (ordinarie finish-verifiering), tests/test_board_memo.py och egen reservation/överlämning.",
-  "klart": "Ett kvitterat helt memo ger avgränsat formatbelägg. En saknad etikett längst ned, saknad aktuell rapport och underkänt innehåll stoppar leveransen.",
-  "beroenden": "Ordinarie rådspolicy, katalogroll 073 och #1264:s gemensamma anropsyta.",
+  "klart": "Ett aktuellt memo ger lexikal återkoppling. Struktur kan vara otaggad, medan en sen omärkt sakrad syns i underlaget för den ordinarie granskningen. Ändrat eller saknat skrivkvitto stoppar avslut.",
+  "beroenden": "Katalogroll 073, #1264:s anropsyta och #1270:s gemensamma tolkningsregel och försöksbudget.",
   "kraver_tobias": "Särskilt kostnads- och driftmandat hanteras i ordinarie grindar.",
-  "lage": "Syntetiska normativa prov på egen gren.",
+  "lage": "Teknisk draft. Integrationsprov med #1270 krävs före merge av den samordnade vägen.",
   "gren": "codex/g0-board-memoformat",
   "pr": 1265
 }
