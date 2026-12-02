@@ -1125,3 +1125,9 @@ Tobias ord i Codex-chatten: ”du har mitt godkännande av merge och drift ja.�
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 17:38 | "du kn merga 1023 och 1024" | Merge-ja till Cursor för just [#1023](https://github.com/Carneteg/Project-Zeus/pull/1023) (Styrning projektvakt, C-lista `sites-admin/`) och [#1024](https://github.com/Carneteg/Project-Zeus/pull/1024) (kvitto #1008/#1014 + IDEKO #996), efter Exact GODKÄNN och grön obligatorisk CI på respektive tip. Ger ingen stående merge- eller driftroll utöver Polymorphic. | – |
+
+## Pilot för leveransprovet den 11 december (2026-12-02)
+
+Tobias föreslog att vattenståndssidan skulle ersätta Elpriskollen och svarade på rekommendationen i Codex-chatten: ”okey vi följer din rekommendation”.
+
+Vattenstånd och badtemperatur vid tre svenska badplatser blir pilot för C7/C8. Zeus ska leverera den inskickade beställningen, därefter en andra skild beställning och sedan återställa den till den första releasens funktion. Varje utfall behöver ett eget verifierat produktionskvitto. C15 fortsätter nattligen i sandlådan. Elpriskollens repo, data, historiska kvitton och egna uppdrag bevaras. Beslutet gäller valet av pilot. Budget och driftmandat följer befintliga beslut.
