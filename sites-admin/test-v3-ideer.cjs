@@ -409,6 +409,13 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
   assert.equal(expert.roll, 'expert'); assert.equal(expert.fas, 'experter');
   // Codex motfall (#1270): överstyrning bara när den senaste Board har misslyckats och inget uppdrag i ronden är aktivt (122).
   assert.equal(bada.overstyr, true);
+  // Codex P2 (review 6146860551): Domarens utlåtande ska höra till den senaste ronden (122:163).
+  const gammal = s.ctx.process({ status: 'analys', domare_utlatande: 'VÄNTA från rond 1', domare_kod: 'VÄNTA', rond_uppdrag: [{ roll: 'expert', status: 'failed', i_felko: true }, { roll: 'domare', status: 'failed', i_felko: true }, { roll: 'board', status: 'failed', i_felko: true }] });
+  assert.notEqual(gammal.overstyr, true, 'domslut från en äldre rond ger ingen överstyrning');
+  const okand = s.ctx.process({ status: 'analys', domare_utlatande: 'x', board_uppdrag_status: 'failed', board_uppdrag_i_felko: true, rond_uppdrag: null });
+  assert.equal(okand.lage, 'blockerad'); assert.equal(okand.overstyr, false, 'okänt rondläge ger ingen överstyrning');
+  const giltig = s.ctx.process({ status: 'analys', domare_utlatande: 'VÄNTA', rond_uppdrag: [{ roll: 'expert', status: 'completed' }, { roll: 'domare', status: 'completed' }, { roll: 'board', status: 'failed', i_felko: true }] });
+  assert.equal(giltig.overstyr, true); assert.equal(giltig.roll, 'board');
   for (const aktiv of ['pending', 'claimed', 'running']) {
     const q = s.ctx.process({ status: 'analys', rond_uppdrag: [{ roll: 'expert', status: aktiv }, { roll: 'domare', status: 'completed' }, { roll: 'board', status: 'failed', i_felko: true }] });
     assert.notEqual(q.overstyr, true, aktiv); assert(!q.nasta.startsWith('Kör Styrelsen igen'), q.nasta);

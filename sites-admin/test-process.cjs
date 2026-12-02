@@ -45,7 +45,17 @@ for(const ny of ['pending','claimed','running']){
  p=P({status:'analys',board_uppdrag_status:ny,rond_uppdrag:[{roll:'expert',status:'completed'},{roll:'domare',status:'completed'},{roll:'board',status:'failed',i_felko:true},{roll:'board',status:ny}]});
  assert.notStrictEqual(p.overstyr,true,ny);assert.notStrictEqual(p.lage,'blockerad',ny);
 }
-p=P({status:'analys',rond_uppdrag:[{roll:'board',status:'failed'},{roll:'board',status:'cancelled'}]});assert.strictEqual(p.overstyr,true);
+p=P({status:'analys',rond_uppdrag:[{roll:'domare',status:'completed'},{roll:'board',status:'failed'},{roll:'board',status:'cancelled'}]});assert.strictEqual(p.overstyr,true);
+// Codex P2 (review 6146860551): Domarens utlåtande ska höra till den senaste ronden (122:163).
+// (a) Domaren misslyckades i den senaste ronden; domare_utlatande är från en äldre rond: ingen överstyrning.
+p=P({status:'analys',domare_utlatande:'VÄNTA från rond 1',domare_kod:'VÄNTA',rond_uppdrag:[{roll:'expert',status:'failed',i_felko:true},{roll:'domare',status:'failed',i_felko:true},{roll:'board',status:'failed',i_felko:true}]});
+assert.notStrictEqual(p.overstyr,true);
+// (b) Rondläget okänt (rond_uppdrag null): ingen överstyrning.
+p=P({status:'analys',domare_utlatande:'x',board_uppdrag_status:'failed',board_uppdrag_i_felko:true,rond_uppdrag:null});
+assert.strictEqual(p.lage,'blockerad');assert.strictEqual(p.overstyr,false);
+// (c) Domaren klar i ronden, Board misslyckad och inget aktivt: överstyrning.
+p=P({status:'analys',domare_utlatande:'VÄNTA',rond_uppdrag:[{roll:'expert',status:'completed'},{roll:'domare',status:'completed'},{roll:'board',status:'failed',i_felko:true}]});
+assert.strictEqual(p.overstyr,true);assert.strictEqual(p.roll,'board');
 p=P({status:'analys',board_uppdrag_status:'aborted'});assert(p.orsak.includes('Styrelsens uppdrag avslogs'),p.orsak);
 // En sammanfattning: idéer, blockerade analyser och uppdragsgodkännanden räknas ihop, okänt redovisas.
 vm.runInContext("var ideaReady=true,ideaRows=[{status:'vantar_godkannande',titel:'Nordic JobMatch'},{status:'analys',rond_uppdrag:[{roll:'board',status:'failed',i_felko:true}]}],commandApprovalCount=0,PF={loaded:true,requests:[]},ideaUploadCheckedAt=1,ideaUploadRows=[]",ctx);

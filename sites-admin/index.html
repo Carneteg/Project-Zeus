@@ -2442,7 +2442,7 @@ function ideaProcess(row){
  const senast=t&&t.length?t.map(x=>x.andrad).filter(Boolean).sort().pop():null;
  if(!t){
   // Utan rondens uppdrag (äldre vy) räcker bara Styrelsens uppdrag som belägg.
-  if(UX_FEL.includes(row.board_uppdrag_status))return {fas:'styrelsen',lage:'blockerad',rubrik:'Analysen blockerad',orsak:'Styrelsens uppdrag '+(row.board_uppdrag_status==='failed'?'misslyckades':'avslogs')+(row.board_uppdrag_i_felko?' och har fastnat utan automatiskt omförsök.':'.'),nasta:'Kör Styrelsen igen eller gå vidare utan Styrelsen.',roll:'board',overstyr:true};
+  if(UX_FEL.includes(row.board_uppdrag_status))return {fas:'styrelsen',lage:'blockerad',rubrik:'Analysen blockerad',orsak:'Styrelsens uppdrag '+(row.board_uppdrag_status==='failed'?'misslyckades':'avslogs')+(row.board_uppdrag_i_felko?' och har fastnat utan automatiskt omförsök.':'.'),nasta:'Kör Styrelsen igen eller gå vidare utan Styrelsen.',roll:'board',overstyr:false};
   if(UX_KOR.includes(row.board_uppdrag_status))return {fas:'styrelsen',lage:'kors',rubrik:'Styrelsen arbetar',nasta:'Inget att göra nu.'};
   return {fas:null,lage:'okand',rubrik:'Analysläget kunde inte verifieras',nasta:'Uppdatera sidan. Okänt räknas inte som pågående.'};
  }
@@ -2454,7 +2454,9 @@ function ideaProcess(row){
  // pending, claimed eller running. Då går Board före misslyckade experter (drift 2026-12-02, idé 48d7014a).
  // Ett äldre Board-uppdrag som ersatts av ett nyare blockerar inte ronden.
  const senasteBoard=brd.length?brd[brd.length-1]:null,aktiv=t.some(x=>x.status==='pending'||UX_KOR.includes(x.status));
- const overstyr=!!senasteBoard&&UX_FEL.includes(senasteBoard.status)&&!aktiv;
+ // 122:163 kräver Domarens utlåtande i just den här ronden; Domaren skriver det när uppdraget blir completed.
+ // row.domare_utlatande kan vara från en äldre rond och räcker inte ensamt.
+ const overstyr=!!senasteBoard&&UX_FEL.includes(senasteBoard.status)&&!aktiv&&dom.some(x=>x.status==='completed');
  const fel=overstyr?senasteBoard:t.find(x=>UX_FEL.includes(x.status)&&!(x.roll==='board'&&x!==senasteBoard));
  if(fel){
   const r=fel.roll||'board',namn=UX_ROLL[r]||'Ett uppdrag';
