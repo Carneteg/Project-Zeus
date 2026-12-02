@@ -81,7 +81,7 @@ for (const [sel, krav] of [['.beslut{', 'border-left:4px solid var(--du)'], ['.b
   assert(rm.includes('*:not(#ckSkal.ck-motion-optin,#ckSkal.ck-motion-optin *)') && rm.includes('animation:none!important;transition:none!important'), 'reduced-motion gäller överallt utom cockpitens uttryckliga på-val');
   assert(!/color:#fff\b|color:white\b/i.test(skin), 'skinnet har ingen vit text på färgade ytor');
   // 01/02 har vit text på primär-, farlig- och ja-knappen; skinnet ersätter den med ytans färg eller tonad bakgrund.
-  for (const sel of ['button.primar{color:var(--yta)}', 'button.farlig{background:var(--fel-bg);border-color:var(--fel);color:var(--fel)}', '.beslut .ja,.beslut.niva-zeus .ja{background:var(--projekt-ton)'])
+  for (const sel of ['button.primar,summary.primar{color:var(--yta)}', 'button.farlig{background:var(--fel-bg);border-color:var(--fel);color:var(--fel)}', '.beslut .ja,.beslut.niva-zeus .ja{background:var(--projekt-ton)'])
     assert(skin.includes(sel), 'skinnet rättar vit text: ' + sel);
   assert(/\.beslut\{[^}]*animation:mcAndning/.test(skin) && /@keyframes mcAndning\{[^@]*var\(--glow-du\)/.test(skin), 'det som väntar andas i du-färgen (F2)');
   assert(/\.beslut \.vid-ja\{border-left-color:var\(--ok\)\}/.test(skin) && /\.beslut \.vid-nej\{border-left-color:var\(--fel\)\}/.test(skin), 'vid_ja och vid_nej har ok- och fel-linjer (F2)');

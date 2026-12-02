@@ -475,5 +475,28 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     s.ctx.rutt('projekt/styrning', P); await s.ctx.vy(P);
     assert(s.h().includes('data-styr-form="hoj" data-styr-projekt="' + P + '"') && s.h().includes('data-styr-atgard="godkann" data-steg="' + S1 + '" data-styr-projekt="' + P + '"'), 'tillbaka till P: formulär och knappar bär P igen');
   }
+  {
+    const grund = plan();
+    const order = grund.ordrar[0];
+    const prov = [
+      { ...order, status: 'stoppad' },
+      { ...order, id: U(61), forsok: 1, status: 'godkand' },
+      { ...order, id: U(62), plan_id: U(31), status: 'godkand' },
+      { ...order, id: U(63), plan_id: U(31), del_nr: 2, status: 'underkand' },
+      { ...order, id: U(64), plan_id: U(31), del_nr: 3, status: 'byggs' },
+    ];
+    async function lasMatt(ordrar) {
+      const sida = setup(bas(), { planSvar: { ...grund, ordrar } });
+      await sida.ctx.vy(P);
+      return sektion(sida.h(), 'styrPlan');
+    }
+    const matt = await lasMatt(prov);
+    assert(matt.includes('20 %') && matt.includes('Godkända direkt: 1 av 5 orderförsök'), 'ett senare godkännande räknas inte som första försök');
+    assert(matt.includes('godkända 1, underkända 1, stoppade 1, pågående 1. Omförsök: 1'), 'samma delnummer i två planer och alla första utfall särredovisas');
+    assert((await lasMatt([])).includes('Okänt. Projektet har inga byggorder'), 'tom historik saknar nämnare');
+    assert((await lasMatt([prov[4]])).includes('Okänt tills ett första försök'), 'ett påbörjat försök har ännu inget utfall');
+    assert((await lasMatt([prov[1]])).includes('Första försöket saknas'), 'föräldralöst omförsök kan inte bli ett utfall');
+    assert((await lasMatt([prov[0], prov[0]])).includes('Orderhistoriken är inkonsekvent'), 'en dublett kan inte sänka andelen');
+  }
   console.log('test-v3-styrning: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

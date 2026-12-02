@@ -182,7 +182,7 @@ function ideUnderlagHtml(){
 function ideNyHtml(){
  const dis=!ideRaderna()||ideUppUpptagen||ideUppOsaker?' disabled':'',skapaDis=ideKanSkriva()?'':' disabled',text=ideUppKalla==='text';
  const falt=(n,l,max=2000)=>'<label>'+l+'<textarea name="'+n+'" minlength="3" maxlength="'+max+'" rows="2" required></textarea></label>';
- return '<details class="ide-ny" data-ide-oppen="ny"'+ideOppen('ny')+'><summary>Ny idé</summary>'
+ return '<details class="ide-ny" data-ide-oppen="ny"'+ideOppen('ny')+'><summary class="primar">Ny idé</summary>'
   +'<ol class="ide-lista-punkt"><li><strong>Välj underlag:</strong> en fil (txt, md, pdf eller docx) eller inklistrad text.</li><li><strong>Ladda upp och analysera.</strong> Zeus läser underlaget och skapar ett idékort.</li><li><strong>Bedömning:</strong> expertgranskningar, Domaren och Styrelsen bedömer idén. Den dyker sedan upp i tratten för ditt beslut.</li></ol>'
   +'<p class="dampad">Underlaget lagras privat. Är molnet stoppat väntar uppdraget i kön och analyseras när molnet är igång igen; molnets läge syns under Zeus · Läge och drift.</p>'
   +'<form class="formular" id="ideLadda" data-ide-form="ladda"><fieldset class="ide-falt"><legend>Underlag</legend><label class="ide-kryss"><input type="radio" name="kallval" value="fil" data-ide-kallval'+(text?'':' checked')+'> Välj fil</label><label class="ide-kryss"><input type="radio" name="kallval" value="text" data-ide-kallval'+(text?' checked':'')+'> Klistra in text</label></fieldset>'

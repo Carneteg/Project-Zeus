@@ -17,4 +17,6 @@ Ett oberoende SELECT mot drift den 1 december kl. 10.58.13 CET fann åtta mandat
 
 PR-basen är main efter att 388 landade i `7ff776f9`. De fem mandatfallen passerade i [PostgreSQL 16 på föregående revision](https://github.com/Carneteg/Project-Zeus/actions/runs/46662317520/job/142695292454). `scripts/g0_mandat.sh` är ett fristående prov, och körs en gång i Kontrakts slut-1. Det prövar verklig kö och attest med tre, ett och noll produktprov, VÄNTA/STOPPA, omtagsgräns, återspel och exakt schemarollback. Ordinarie klienttester och 391:s självtest går också i Kontrakt.
 
+Synk mot `main` `36da159e` för samman idémandatets produktprov med #1227:s mätning av första byggförsöket. Den ordinarie generatorn återskapar båda Kommandobryggans sidor. Migrationsstatusen bevarar 390:s driftkvitto och 391:s status ej i drift. [#1227 på main](https://github.com/Carneteg/Project-Zeus/commit/36da159ea8976547fb1eb178b486e88cf7f7f771)
+
 Andelen byggorder godkända på första försöket var 14 av 42 vid #1207:s läsning den 1 december kl. 06.14 CET. [G0-överlämning](https://github.com/Carneteg/Project-Zeus/blob/6f300f6263c11a3d553956880188667d69baae77/docs/zeus/overlamning/codex-g0-simulering.md)
