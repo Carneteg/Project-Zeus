@@ -202,6 +202,8 @@ begin
   update public.agent_tasks set status='completed',completed_at=clock_timestamp(),error=null,
     result='Krav och kodunderlag bundna till observerad release. Fristående sakgranskning återstår.'
     where id=p_task and status='running';
+  perform public.zeus_arende_uppdatera((v->>'arende_id')::uuid,'oppen',null,
+    'Krav- och kodunderlag sparat (bevis '||event_id::text||'). Fristående sakgranskning och leveransattest återstår.',null);
   return jsonb_build_object('code','prepared','evidence_id',event_id,'project_requirements_verified',false);
 end $$;
 
@@ -211,6 +213,8 @@ language plpgsql security definer set search_path=pg_catalog,public,pg_temp as $
 declare
   antal integer;
   kor_om boolean;
+  g public.zeus_projektslut_granskning_394;
+  v jsonb;
   flag text := coalesce(current_setting('zeus.uppdrag_fn',true),'');
 begin
   if public.zeus_request_role() is distinct from 'service_role' then
@@ -219,6 +223,10 @@ begin
   if p_reason is null or p_reason not in ('stale','busy','release_unavailable','release_changed','git_unavailable','invalid_git','osakert_svar') then
     raise exception '397: okänd uppföljningsorsak';
   end if;
+  select r.* into g from public.zeus_projektslut_kravunderlag_397 u
+    join public.zeus_projektslut_granskning_394 r on r.task_id=u.release_task_id where u.task_id=p_task;
+  if not found then return jsonb_build_object('code','lost'); end if;
+  v := public.zeus_projektslut_kravunderlag_grund_397(g.project_id);
   perform 1 from public.agent_tasks t join public.agent_workers w on w.id=t.claimed_by
     where t.id=p_task and t.source='projektslut_kravunderlag' and t.status in ('claimed','running')
       and t.claimed_at=p_claimed_at and w.id=p_worker and w.enabled and 'projektslut_kravunderlag'=any(w.capabilities)
@@ -234,10 +242,17 @@ begin
       nasta_forsok_at=clock_timestamp()+antal*interval '5 minutes',error='397: '||p_reason where id=p_task;
     perform set_config('zeus.uppdrag_fn',flag,true);
   else
-    update public.agent_tasks set status='failed',completed_at=clock_timestamp(),error='zeus_spärr: 397 '||p_reason where id=p_task;
+    -- Behåll det redan öppna tekniska 390-ärendet. En terminal kvittens i den
+    -- vanliga felkön kan annars starta en annan uppgift med modellbudget.
+    update public.agent_tasks set status='cancelled',completed_at=clock_timestamp(),error='397: '||p_reason where id=p_task;
+    if v->>'release_task_id'=g.task_id::text then
+      perform public.zeus_arende_uppdatera(g.arende_id,'oppen',null,
+        'Tekniskt hinder vid kravunderlaget ('||p_reason||'). Återställ läsvägen eller styrk aktuell release före granskning.',null);
+    end if;
   end if;
   insert into public.agent_events(event_type,task_id,worker_id,data) values ('projektslut_kravunderlag_hinder_397',p_task,p_worker,
-    jsonb_build_object('orsak',p_reason,'aterforsok',antal,'kor_om',kor_om));
+    jsonb_build_object('project_id',g.project_id,'arende_id',g.arende_id,
+      'orsak',p_reason,'aterforsok',antal,'kor_om',kor_om));
   return jsonb_build_object('code',case when kor_om then 'waiting' else 'blocked' end);
 exception when lock_not_available then
   return jsonb_build_object('code','busy');

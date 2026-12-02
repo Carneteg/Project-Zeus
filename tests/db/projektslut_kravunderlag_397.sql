@@ -126,6 +126,22 @@ begin
     raise sqlstate 'P0397';
   exception when sqlstate 'P0397' then null;
   end;
+  begin
+    update public.zeus_projektslut_kravunderlag_397 set aterforsok=2 where task_id=t;
+    execute 'set local role service_role';
+    if public.zeus_projektslut_kravunderlag_vanta_397(t,w,claim,'git_unavailable')->>'code' is distinct from 'blocked' then
+      raise exception '397: tredje funktionsfelet avslutades inte';
+    end if;
+    execute 'reset role';
+    if not exists(select from public.agent_tasks where id=t and status='cancelled' and not i_felko)
+        or exists(select from public.agent_events where task_id=t and event_type='task_to_felko')
+        or not exists(select from public.zeus_arende where id=(v->>'arende_id')::uuid and status='oppen'
+                      and nasta_atgard like 'Tekniskt hinder vid kravunderlaget (git_unavailable)%') then
+      raise exception '397: terminalt läsfel gav generiskt felspår eller saknar fortsatt tekniskt ansvar';
+    end if;
+    raise sqlstate 'P0397';
+  exception when sqlstate 'P0397' then null;
+  end;
   execute 'set local role service_role';
   sparat:=public.zeus_projektslut_kravunderlag_spara_397(t,w,claim,release,git);
   replay:=public.zeus_projektslut_kravunderlag_spara_397(t,w,claim,release,git);

@@ -38,17 +38,33 @@ if [ -f "$handoff" ]; then
     q -1 -f "$underlag"
     test "$(q -c "select count(*) filter (where ok) || '/' || count(*) from public.zeus_selftest_projektslut_kravunderlag_397()")" = 3/3
   fi
-  q -v "projekt=$P" -f "$DIR/projektslut_granskning_394.sql"
   if [ -f "$underlag" ]; then
+    APP="zeus-397-las-$$"
+    PGAPPNAME="$APP" q -v "projekt=$P" -v test397_samtidigt=1 -f "$DIR/projektslut_granskning_394.sql" >"$TMP/394" 2>&1 &
+    HALLARE=$!
+    i=0
+    until [ "$(q -c "select exists(select from pg_stat_activity where datname=current_database() and application_name='$APP' and wait_event='PgSleep')")" = t ]; do
+      i=$((i + 1))
+      [ "$i" -lt 50 ] || { wait "$HALLARE" || true; cat "$TMP/394"; echo '397: saknar samtidig köläggning' >&2; exit 1; }
+      sleep 0.1
+    done
+    if q -1 -f "$REPO/supabase/rollback/397_projektslut_kravunderlag.sql" 2>"$TMP/upptagen397"; then
+      wait "$HALLARE"; echo '397: återställning gick förbi samtidig köläggning' >&2; exit 1
+    fi
+    grep -q 'could not obtain lock on relation' "$TMP/upptagen397"
+    wait "$HALLARE" || { cat "$TMP/394"; exit 1; }
+    cat "$TMP/394"
     if q -1 -f "$REPO/supabase/rollback/397_projektslut_kravunderlag.sql" 2>"$TMP/aktiv397"; then
       echo '397: återställning dolde ett aktivt uppdrag' >&2; exit 1
     fi
-    grep -q 'aktiva specialuppdrag måste hanteras' "$TMP/aktiv397"
+    grep -q 'aktiva eller omtagbara specialuppdrag måste hanteras' "$TMP/aktiv397"
     q -v "projekt=$P" -f "$DIR/projektslut_kravunderlag_397.sql"
     q -1 -f "$REPO/supabase/rollback/397_projektslut_kravunderlag.sql"
     schema >"$TMP/efter397"
     cmp "$TMP/fore397" "$TMP/efter397"
     test "$(q -c "select count(*) from public.agent_events where event_type='projektslut_kravunderlag_sparat_397'")" = 1
+  else
+    q -v "projekt=$P" -f "$DIR/projektslut_granskning_394.sql"
   fi
   q -1 -f "$REPO/supabase/rollback/394_projektslut_attestoverlamning.sql"
   test "$(q -c "select count(*) from agent_events where event_type='projektslut_granskning_aterstalld_394'")" = 1

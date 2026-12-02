@@ -169,4 +169,8 @@ begin
   end if;
   raise notice '394: 393 skapade ett riktigt köuppdrag. Ordinarie kö, fel worker, omtag, stopp, annan release och idempotent mottagning prövade. Ingen leveransattest.';
 end $andra$;
+\if :{?test397_samtidigt}
+-- Endast 397:s rollbackprov håller det riktigt köade arbetet ocommittat.
+select pg_sleep(5) as samtidighet \gset
+\endif
 commit;
