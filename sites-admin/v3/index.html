@@ -15254,7 +15254,8 @@ function agarBelaggText(belagg){
  const delar=belagg.flatMap(r=>{
   if(agarText(r))return [agarText(r)];
   if(!r||typeof r!=='object')return [];
-  const delar=[r.kalla,r.id,r.text,r.rubrik].map(agarText).filter(Boolean);
+  const referens=Number.isFinite(r.ref)?String(r.ref):agarText(r.ref);
+  const delar=[r.kalla,referens,r.id,r.text,r.rubrik].map(agarText).filter(Boolean);
   return delar.length?[delar.join(' · ')]:[];
  });
  return delar.length?delar.join('\n'):null;

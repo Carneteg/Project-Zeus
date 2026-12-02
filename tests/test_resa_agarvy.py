@@ -22,6 +22,12 @@ def underlag():
     return {
         "board_projects": PROJEKT,
         "zeus_rollhandelse": RADER,
+        "zeus_projektledare_beslut": [{
+            "id": 9, "project_id": P1, "fall": None, "lage": "skugga", "verkstalld": False,
+            "kontroll": "godkand", "atgard": "avvakta", "created_at": TID,
+            "belagg": [{"kalla": "zeus_arende", "ref": "kundprov <A>"},
+                       {"kalla": "zeus_projektbyggen", "ref": 41}],
+        }],
         "zeus_projektledare_arbete_390": [{
             "project_id": P1, "lage": "vantar_agare", "orsak": "Inväntar svaret",
             "agarbeslut_id": BESLUT_ID, "uppfoljning_at": None, "updated_at": TID,
@@ -127,6 +133,8 @@ class AgarvyBrowser(ChromiumFall):
         self.assertEqual(projekt.locator("[data-agarteams] a").count(), 8)
         projekt.locator(f'a[href="#projektsida/{P1}/team/projektledare"]').first.click()
         team = page.locator('[data-agarteam="projektledare"]')
+        belagg = team.get_by_text("Underlag", exact=True).locator("xpath=following-sibling::dd")
+        self.assertEqual(belagg.text_content(), "zeus_arende · kundprov <A>\nzeus_projektbyggen · 41")
         team.locator(f'a[href="#projektsida/{P1}/beslut/{BESLUT_ID}"]').click()
         beslut = page.locator("[data-agarbeslut]")
         beslut.get_by_role("heading", name=RUBRIK, exact=True).wait_for()
