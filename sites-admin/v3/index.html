@@ -1957,7 +1957,7 @@ const RUTTER=[
  {id:'ekonomi',niva:'global',etikett:'Ekonomi',beskrivning:'Kostnad, budget och netto, uppdelat på projekt och Zeus.'},
  {id:'arkiv',niva:'global',etikett:'Arkiv',beskrivning:'Avslagna idéer, stoppade projekt och avbrutet arbete.'},
  {id:'fraga',niva:'global',etikett:'Fråga Zeus',beskrivning:'Fråga med text eller röst.'},
- {id:'roadmap-byggare',niva:'global',etikett:'Roadmap och byggare',beskrivning:'Vad varje AI-byggare bygger nu och roadmapen Nu, Nästa, Senare.'},
+ {id:'roadmap-byggare',niva:'global',etikett:'Roadmap och byggare',beskrivning:'Öppna ändringar, senaste kodhändelser och ansvar i projekten.'},
  {id:'bygge-moln',niva:'global',etikett:'Bygge och moln',beskrivning:'Byggordrar, molnkörningar, rökprov och tak.'},
  {id:'granskning-pr',niva:'global',etikett:'Granskning och PR',beskrivning:'Byggare, granskning, CI och merge.'},
  {id:'vakter',niva:'global',etikett:'Vakter',beskrivning:'Hälsa, stoppvakt, merge- och DDL-vakt och nattpass.'},
@@ -13778,11 +13778,10 @@ function ofByggareKort(){
   +'<p class="dampad">Läses inte från RESERVATIONER. Öppna Växeln / modellfördelning för modellstatus.</p></article>';
 }
 async function ofLasBas(){
- const ut={ko:null,handelser:null,celler:null,roadmap:null,fel:[]};
+ const ut={ko:null,handelser:null,celler:null,fel:[]};
  try{ut.ko=await lasBeslutsko();}catch(e){ut.fel.push('beslutsko');}
  try{ut.handelser=await lasHandelser(12);}catch(e){ut.fel.push('handelser');}
  try{ut.celler=await lasCeller();}catch(e){ut.fel.push('celler');}
- try{ut.roadmap=await lasRoadmap();}catch(e){ut.fel.push('roadmap');}
  return ut;
 }
 // M-B: bara exakta fält från zeus_beslutsko (kalla/niva). Ingen löst regex på rubrik
@@ -13813,8 +13812,7 @@ function ofOmradeMeta(id){
   ekonomi:{rubrik:'Ekonomi',mening:'Zeus drift, projektbudget, intäkter och per leverantör.',kalla:r=>r.kalla==='budget',
    kort:[['Zeus drift (tak 500 kr)','okänt','Förbrukat','Tak','Kvar'],['Projektbudget','okänt','Allokerat','Förbrukat','Kvar'],['Intäkter','okänt','Verifierad','Väntar','Netto'],['Per leverantör','saknar källa','Kostnad','Andel','Tak']],
    matt:[['kostnad',null],['projektbudget',null],['intäkt',null],['netto',null]]},
-  'roadmap-byggare':{rubrik:'Roadmap och byggare',mening:'Vad varje AI-byggare bygger nu, och roadmapen Nu / Nästa / Senare.',kalla:null,
-   kort:[],matt:[['pågående uppdrag',null],['väntar Tobias',null],['utan PR',null],['mergade nyligen',null]]}
+  'roadmap-byggare':{rubrik:'Roadmap och byggare',mening:'Följ öppna ändringar, de senaste kodhändelserna och arbetet i projekten.'}
  }[id];
 }
 // M3: fyll mått/kort från redan laddade källor; saknad källa → null/"saknar källa".
@@ -13831,21 +13829,12 @@ function ofMattFor(id,meta,bas){
   const proj=bas.celler.filter(c=>c.niva==='projekt');
   matt=[['aktiva',proj.length?proj.length:null],['publicerade',null],['besök 7 dagar',null],['nivåmätare',null]];
  }
- if(id==='roadmap-byggare'){
-  const alla=Array.isArray(OF_RESERV?.uppdrag)?OF_RESERV.uppdrag:[];
-  const pagaende=alla.filter(ofArPagaende);
-  const vantar=pagaende.filter(u=>ofVantarTobiasLage(u.lage)).length;
-  const utanPr=pagaende.filter(u=>!u.pr).length;
-  const mergade=alla.filter(u=>/^\s*(Klar:\s*)?Mergad\b|^\s*Klar:.*mergad/i.test(String(u.lage||''))).length;
-  matt=[['pågående uppdrag',pagaende.length||null],['väntar Tobias',vantar||null],['utan PR',utanPr||null],['mergade nyligen',mergade||null]];
- }
  if(pred&&iKon!==null&&(id==='ideer'||id==='zeus')){
   if(matt[1]&&matt[1][0]==='väntar ja')matt[1]=['väntar ja',iKon];
  }
  return matt;
 }
 function ofKortFor(id,meta,bas){
- if(id==='roadmap-byggare')return [];
  if(id==='ekonomi'&&Array.isArray(bas.celler)){
   const tot=bas.celler.find(c=>c.niva==='totalt')||{};
   const kvar=tot.budget_sek!=null&&tot.forbrukat_manad_sek!=null?Number(tot.budget_sek)-Number(tot.forbrukat_manad_sek):null;
@@ -13884,32 +13873,41 @@ function ofKropp(id,meta,bas,beslutHtml){
   ?['Vissa källor kunde inte läsas ('+bas.fel.join(', ')+').','Siffror som saknas visas som okänt.','Inget räknas som noll vid läsfel.']
   :['Underlaget är läst för det här området.','Tal som saknar källa visas som okänt eller "saknar källa".','Beslut som gäller området står i den gula rutan.'];
  const senaste=(Array.isArray(bas.handelser)?bas.handelser:[]).slice(0,8).map(h=>({tid:tid(h.tid),text:(h.typ||h.rubrik||h.handelse||'händelse')+(h.projekt?' · '+h.projekt:'')}));
- let kropp=ofLage(lageRader,matt)+ofBehover(meta.rubrik,beslutHtml);
- if(id==='roadmap-byggare'){
-  const rm=Array.isArray(bas.roadmap)?bas.roadmap:[];
-  const kol=(namn,pred)=>'<div class="of-rm-kol"><h3>'+esc(namn)+'</h3>'
-   +(rm.filter(pred).slice(0,12).map(r=>'<p><b>'+esc(r.rubrik||r.namn||r.id||'rad')+'</b><br><span class="dampad">'
-    +esc([r.agare||r.ansvarig||'okänt',r.kedjesteg||r.steg||''].filter(Boolean).join(' · ')||'okänt')+'</span></p>').join('')
-    ||'<p class="dampad">Inget i underlaget.</p>')+'</div>';
-  kropp+='<section class="of-byggare"><h2>Byggare</h2><div class="of-bygggrid">'+ofByggareKort()+'</div></section>'
-   +'<section class="of-roadmap"><h2>Roadmap</h2><div class="of-rm-rad">'
-   +kol('Nu',r=>/nu|pågår|pagar|bygg/i.test(String(r.lage||r.status||r.fas||'')))
-   +kol('Nästa',r=>/nästa|nasta|kö|plan/i.test(String(r.lage||r.status||r.fas||'')))
-   +kol('Senare',r=>/senare|backlog|idé/i.test(String(r.lage||r.status||r.fas||''))||!(/nu|pågår|pagar|bygg|nästa|nasta|kö|plan/i.test(String(r.lage||r.status||r.fas||''))))
-   +'</div></section>';
- }else{
-  const kort=ofKortFor(id,meta,bas);
-  kropp+='<section class="of-funktioner"><h2>Funktioner</h2><div class="of-kortgrid">'
-   +kort.map((k,i)=>ofKort(i+1,k[0],k[1],k.slice(2))).join('')+'</div></section>';
- }
- kropp+=ofSenaste(meta.rubrik,senaste);
- return kropp;
+ const kort=ofKortFor(id,meta,bas);
+ return ofLage(lageRader,matt)+ofBehover(meta.rubrik,beslutHtml)
+  +'<section class="of-funktioner"><h2>Funktioner</h2><div class="of-kortgrid">'
+  +kort.map((k,i)=>ofKort(i+1,k[0],k[1],k.slice(2))).join('')+'</div></section>'+ofSenaste(meta.rubrik,senaste);
+}
+function ofArbetsplan(data){
+ const rader=data.roadmap;
+ const projekt=new Map((data.projekt||[]).map(r=>[r.project_id,r.projekt]));
+ const kolumn=(nyckel,namn)=>{
+  const poster=rader.filter(r=>r.kolumn===nyckel);
+  return '<div class="roadmap-kolumn"><h3>'+esc(namn)+' · '+poster.length+'</h3><ul>'
+   +(poster.map(r=>'<li><b>'+esc(r.rubrik)+'</b><span class="dampad">'
+    +esc(r.niva==='zeus'?'Zeus':projekt.get(r.project_id)||'Projekt med okänt namn')+'</span></li>').join('')
+    ||'<li class="dampad">Inga poster.</li>')+'</ul></div>';
+ };
+ const plan=rader===null?'<p role="alert">Planen kunde inte läsas.</p>'
+  :(rader.length===500?'<p>Visar de första 500 planposterna.</p>':'')
+   +'<div class="roadmap">'+KOLUMNER.map(([k,n])=>kolumn(k,n)).join('')+'</div>';
+ return '<details class="kort" id="byggarbete-plan"><summary>Roadmap</summary>'+plan+'</details>'
+  +'<details class="kort" id="byggarbete-reservationer"><summary>Uppdrag vid senaste publicering</summary>'
+  +(Array.isArray(OF_RESERV?.uppdrag)?'<div class="of-bygggrid">'+ofByggareKort()+'</div>':'<p>Reservationsbild saknas.</p>')+'</details>';
 }
 async function vyOmrade(id){
  const meta=ofOmradeMeta(id);if(!meta){$('vy').innerHTML=felRuta(new Error('Okänt område'));return;}
- const bas=await ofLasBas();
- const beslutHtml=ofFilterBeslut(bas.ko,meta.kalla);
- $('vy').innerHTML=ofSkal(id,meta.rubrik,meta.mening,ofKropp(id,meta,bas,beslutHtml),'');
+ const generation=vyNummer;
+ let innehall;
+ if(id==='roadmap-byggare'){
+  const data=await byggarbeteLas();
+  innehall=byggarbeteHtml(data)+ofArbetsplan(data);
+ }else{
+  const bas=await ofLasBas();
+  innehall=ofKropp(id,meta,bas,ofFilterBeslut(bas.ko,meta.kalla));
+ }
+ if(generation!==vyNummer||aktuellRutt?.id!==id)return;
+ $('vy').innerHTML=ofSkal(id,meta.rubrik,meta.mening,innehall,'');
 }
 function ofWrapCockpit(original){
  return async function(...args){
@@ -13941,7 +13939,7 @@ async function ofAterlaggOmrade(id){
  if(vy.querySelector?.('.of-skal'))return;
  const meta=ofOmradeMeta(id);if(!meta){vy.insertAdjacentHTML?.('afterbegin',ofFlikarHtml(id));return;}
  const gen=(ofAterlaggGen[id]=(ofAterlaggGen[id]|0)+1);
- let bas={ko:null,handelser:null,celler:null,roadmap:null,fel:[]};
+ let bas={ko:null,handelser:null,celler:null,fel:[]};
  try{bas=await ofLasBas();}catch{bas.fel=['bas'];}
  // L-A: gen är per id — skydda också mot byte till en annan rutt under await.
  if(gen!==ofAterlaggGen[id])return;
@@ -13971,6 +13969,98 @@ BYGGDA.portfolj=ofWrapOmrade('portfolj',BYGGDA.portfolj);
 BYGGDA.ekonomi=ofWrapOmrade('ekonomi',BYGGDA.ekonomi);
 BYGGDA['zeus/vaxeln']=ofWrapOmrade('zeus/vaxeln',BYGGDA['zeus/vaxeln']);
 BYGGDA.zeus=ofWrapOmrade('zeus',BYGGDA.zeus);
+// Byggarbete: återanvänd Kommandobryggans ägarläsningar och deras kontrakt.
+// En lyckad tom läsning är []; en nekad eller ogiltig läsning är null.
+const BYGGARBETE_SYNK_MAX=200; // 147: högst 200 rader i GitHub-synkens ögonblicksbild.
+
+async function byggarbeteLas(){
+ const [pagar,arbete,handelser,projekt,roadmap]=(await Promise.allSettled([
+  lasVy('zeus_pagar_nu',HEM_PAGAR_SCHEMA,q=>q.order('uppdaterad_at',{ascending:false})),
+  lasVy('zeus_arbetslage',VANTAR_ARBETE_SCHEMA,q=>q.eq('kalla','github').order('ordning').limit(BYGGARBETE_SYNK_MAX+1)),
+  lasVy('zeus_kodhandelser',KH_V3.rad,q=>q.order('tid',{ascending:false}).order('id',{ascending:false}).limit(12)),
+  lasProjektLage().then(karta=>karta===null?null:[...karta.values()]),
+  lasRoadmap()
+ ])).map(r=>r.status==='fulfilled'&&Array.isArray(r.value)&&r.value.every(Boolean)?r.value:null);
+ return {
+  pagar,
+  arbete:arbete?.length>BYGGARBETE_SYNK_MAX?null:arbete,
+  handelser,
+  projekt,
+  roadmap,
+  lastAt:new Date().toISOString()
+ };
+}
+// Läsningstid, källans rapport och den enskilda händelsen har olika betydelse.
+function byggarbeteTid(varde){
+ if(!varde||!Number.isFinite(Date.parse(varde)))return 'okänd tid';
+ return '<time datetime="'+esc(varde)+'">'+esc(khTid(varde))+'</time>';
+}
+function byggarbeteLista(rader,rad,tomt,grans,id){
+ if(!Array.isArray(rader))return '<p class="dampad" role="alert">Kunde inte läsa källan. Läget är okänt.</p>';
+ if(!rader.length)return '<p class="dampad">'+esc(tomt)+'</p>';
+ const lista=del=>'<ul class="byggarbete-lista">'+del.map(rad).join('')+'</ul>';
+ const forsta=lista(rader.slice(0,grans));
+ return rader.length<=grans?forsta:forsta+'<details id="'+id+'"><summary>Visa ytterligare '+(rader.length-grans)
+  +'</summary>'+lista(rader.slice(grans))+'</details>';
+}
+function byggarbetePr(data){
+ const oppna=Array.isArray(data.pagar)?data.pagar.filter(r=>r.typ==='pr')
+  .sort((a,b)=>Date.parse(b.uppdaterad_at)-Date.parse(a.uppdaterad_at)||b.nummer-a.nummer):null;
+ const arbeten=new Map((data.arbete||[]).filter(r=>r.typ==='pr').map(r=>[r.pr,r]));
+ const rapporttider=new Set((oppna||[]).map(r=>r.kalla_at));
+ const gemensam=rapporttider.size===1;
+ function rad(r){
+  const nr=Number.isSafeInteger(r.nummer)&&r.nummer>0?r.nummer:null;
+  const titel=esc(r.rubrik||'Titel saknas');
+  const arbete=arbeten.get(r.nummer);
+  // 305 saknar head_sha. Visa arbetslägets separat daterade PR-status, aldrig dess CI eller härledda nästa steg.
+  const arbetslage=arbete?'<span>Arbetsläget '+byggarbeteTid(arbete.synkad_at)+' · '+esc(UTV_PR[arbete.pr_lage]||'okänd status')+'</span>':'';
+  return '<li><div class="byggarbete-titel">'+(nr?'<a href="https://github.com/Carneteg/Project-Zeus/pull/'+nr+'">#'+nr+' '+titel+'</a>':titel)
+   +'<span class="chip">'+esc(HEM_AGENTNAMN[r.agent]||'Okänd part')+'</span></div><div class="byggarbete-meta"><span>PR ändrad '+byggarbeteTid(r.uppdaterad_at)+'</span>'
+   +(gemensam?'':'<span>PR-rapport '+byggarbeteTid(r.kalla_at)+'</span>')+arbetslage+'</div></li>';
+ }
+ return '<section class="kort byggarbete-panel" id="byggarbete-pr"><h2>Öppna PR:er</h2>'
+  +'<p class="dampad">Parten kommer från PR-grenens prefix.'+(gemensam?' Senaste PR-rapport '+byggarbeteTid(oppna[0].kalla_at)+'.':'')+'</p>'
+  +byggarbeteLista(oppna,rad,'Inga öppna PR:er eller utkast i den avlästa listan.',5,'byggarbete-pr-fler')
+  +(!Array.isArray(data.arbete)?'<p class="dampad" role="alert">Det kompletterande arbetsläget kunde inte läsas.</p>':'')+'</section>';
+}
+function byggarbeteHandelser(rader){
+ const senaste=Array.isArray(rader)?[...rader].sort((a,b)=>Date.parse(b.tid)-Date.parse(a.tid)||b.id-a.id).slice(0,12):null;
+ function rad(r){
+  const pr=Number.isSafeInteger(r.pr)&&r.pr>0;
+  const ref=pr&&/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(r.repo)&&r.repo.split('/').every(del=>del!=='.'&&del!=='..')
+   ?'<a href="https://github.com/'+esc(r.repo)+'/pull/'+r.pr+'">'+esc(r.repo)+'#'+r.pr+'</a>'
+   :pr?'#'+r.pr:'';
+  return '<li><div class="byggarbete-titel"><strong>'+esc(KH_HANDELSE[r.handelse]||'Okänd händelse')+'</strong> '+ref+'</div>'
+   +'<div class="byggarbete-meta"><span>Utförd av '+esc(r.aktor||'okänd aktör')+(r.via_app?' via '+esc(r.via_app):'')
+   +' · '+esc(KH_NAMN[r.aktor_part]||'okänd part')+'</span>'+byggarbeteTid(r.tid)+'</div>'
+   +(r.gren?'<code class="byggarbete-gren">'+esc(r.gren)+'</code>':'')+'</li>';
+ }
+ return '<section class="kort byggarbete-panel" id="byggarbete-handelser"><h2>Senaste kodhändelser</h2>'
+  +byggarbeteLista(senaste,rad,'Inga registrerade kodhändelser.',6,'byggarbete-handelser-fler')+'</section>';
+}
+function byggarbeteProjekt(rader){
+ const ordning={vantar_dig:0,blockerad:1,zeus_arbetar:2,klar:3,pausad:4};
+ const sorterade=Array.isArray(rader)?[...rader].sort((a,b)=>(ordning[a.lage]??5)-(ordning[b.lage]??5)
+  ||String(a.projekt).localeCompare(String(b.projekt),'sv')):null;
+ function rad(r){
+  const status=lageLageText(r),vantande=lageDig(r),vilande=lageVilandeText(r);
+  const namn=esc(r.projekt||'Projekt utan namn');
+  return '<li><div class="byggarbete-titel">'+(r.project_id?'<a href="#projekt/'+esc(encodeURIComponent(r.project_id))+'/arbetsrum">'+namn+'</a>':namn)
+   +'<span class="chip '+esc(lageChip(r))+'">'+esc(status)+'</span></div><div class="byggarbete-meta"><span>'+esc(lageStationText(r))
+   +'</span><span>Ansvarig: '+esc(LAGE_VEM[r.vem]||'Okänd')+'</span><span>Läge sedan '+byggarbeteTid(r.sedan)+'</span></div>'
+   +(r.lage==='blockerad'?'<p><strong>Hinder:</strong> '+esc(r.varfor||'Okänd orsak')+'</p>':r.varfor?'<p>'+esc(r.varfor)+'</p>':'')
+   +(vantande?.some(v=>v.kalla!=='nasta_steg')?'<p><strong>Väntar på dig:</strong> '+esc(vantande.filter(v=>v.kalla!=='nasta_steg').map(lageVantarText).join(' · '))+'</p>':'')
+   +(vilande?'<p class="dampad">'+esc(vilande)+'</p>':'')
+   +'<p><strong>Nästa steg:</strong> '+esc(r.nasta_steg||'Okänt')+'</p>'+lageMotsagelserHtml(r)+'</li>';
+ }
+ return '<section class="kort byggarbete-panel" id="byggarbete-projekt"><h2>Projektens läge</h2>'
+  +byggarbeteLista(sorterade,rad,'Inga projekt i lägesrapporten.',6,'byggarbete-projekt-fler')+'</section>';
+}
+function byggarbeteHtml(data){
+ return '<div class="byggarbete"><p class="dampad byggarbete-last">Vyn avläst '+byggarbeteTid(data.lastAt)+' (svensk tid). Synlig flik läses om var 30:e sekund vid normal svarstid. Enskilda underagenter utan egen rapport har ingen registrerad livssignal.</p>'
+  +byggarbetePr(data)+byggarbeteHandelser(data.handelser)+byggarbeteProjekt(data.projekt)+'</div>';
+}
 // ---------- v3: vänsterkolumn och projektsidor (#1091) ----------
 // Tobias 2026-11-26: "Smal ikonrad (Rekommenderas)". Zeus: ~56 px ihopfälld i flödet, fälls ut till
 // full kolumn (overlay, Escape/klick utanför). Projektnivå: alltid utfälld (pr-rail-skjut).
