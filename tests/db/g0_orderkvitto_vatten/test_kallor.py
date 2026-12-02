@@ -3,7 +3,8 @@
 import json
 from datetime import datetime, timezone
 import unittest
-from urllib.error import URLError
+from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 
 from tests.db.g0_orderkvitto_vatten import kallor
 
@@ -114,6 +115,22 @@ class Kallor(unittest.TestCase):
         self.assertTrue(record['regional_level_today'])
         self.assertFalse(record['three_bathing_temperatures_and_regional_level_today'])
         self.assertEqual(record['temperatures_today'], 0)
+
+    def test_endast_kommunens_observerade_lagringskonto_foljs(self):
+        host = '83025b28472d6aa2bf5ae59f3724aa78.eu.r2.cloudflarestorage.com'
+        correct = f'https://{host}/public-file'
+        for url in (correct, 'http://' + host + '/file', 'https://other.eu.r2.cloudflarestorage.com/file',
+                    f'https://test@{host}/file', f'https://{host}:8443/file'):
+            with self.subTest(url=url):
+                redirect = HTTPError(CSV_URL, 302, 'Found', {'Location': url}, None)
+                with patch.object(kallor, 'get', side_effect=[redirect, b'svenska observationer']) as fetch:
+                    if url == correct:
+                        self.assertEqual(kallor.original_csv(CSV_URL), b'svenska observationer')
+                        self.assertEqual(fetch.call_count, 2)
+                    else:
+                        with self.assertRaises(ValueError):
+                            kallor.original_csv(CSV_URL)
+                        self.assertEqual(fetch.call_count, 1)
 
     def test_conflicting_points_and_future_do_not_establish_a_level(self):
         doc = sea()

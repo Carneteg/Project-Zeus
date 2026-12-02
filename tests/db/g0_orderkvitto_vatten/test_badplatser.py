@@ -180,7 +180,7 @@ class Badplatser(unittest.TestCase):
             (directory / 'matunderlag.json').write_text(json.dumps(data))
             receipt = observera(directory)
         self.assertEqual(receipt['level']['display'], '0 cm RH 2000')
-        self.assertEqual(receipt['level']['quality_display'], 'Preliminärt (Y)')
+        self.assertEqual(receipt['level']['quality_display'], 'Grovt kontrollerat, misstänkt eller aggregerat värde (Y)')
         self.assertTrue(all(p['temperature']['day_status'] == 'i dag' for p in receipt['places']))
         self.assertEqual(receipt['level']['day_status'], 'i dag')
         self.assertFalse(receipt['all_measured_today'])
@@ -253,7 +253,7 @@ def read_metric(page, row, kind, captured, viewed):
         kundprov._painted(card_title)
         quality = page.locator('#nivakvalitet')
         code = row.get('quality') if row else None
-        labels = {'O': 'Okontrollerat värde (O)', 'Y': 'Preliminärt (Y)', 'G': 'Kontrollerat (G)'}
+        labels = {'O': 'Okontrollerat värde (O)', 'Y': 'Grovt kontrollerat, misstänkt eller aggregerat värde (Y)', 'G': 'Kontrollerat (G)'}
         expect(quality).to_have_text(labels[code] if code else '')
         if code:
             kundprov._painted(quality)
