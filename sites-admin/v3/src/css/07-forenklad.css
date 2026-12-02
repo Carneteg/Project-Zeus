@@ -7,6 +7,7 @@
  --glas:light-dark(#ffffff,#171e30);--glas-2:light-dark(#eef0f7,#1d263b);
  --glas-kant:light-dark(#d8ddea,#2b344b);--sidofalt:light-dark(#ffffff,#121829);
  --sidobredd:220px;--fk-lila:light-dark(#6844c7,#b4a1ff);
+ --fk-knapp:light-dark(#6844c7,#7655d6);
 }
 body{font-size:15px;line-height:1.55}
 label,.etikett,.ck-atgard-grupp h3,.fk-matt>span,.fk-fotnot{font-size:12px}
@@ -35,7 +36,21 @@ body[data-vy="zeus/installningar"] .innehall{max-width:1800px}
 .kort{padding:22px 24px;margin:0 0 18px}
 .kort h2{font-size:15px;line-height:1.5;font-weight:600;margin:0 0 15px;letter-spacing:0}
 button,summary.primar,input,textarea,select{border-radius:6px}
-button.primar,summary.primar{background:light-dark(#6844c7,#7655d6);border-color:transparent;color:#fff}
+/* Samma lila för vanliga åtgärder och ingångar till formulär. Val, flikar och
+   knappar med en särskild beslutsfärg behåller sina egna tillstånd. */
+button:where(:not([aria-pressed],[aria-selected],[aria-expanded],.farlig,.ja,.auk)),button.primar,
+details>summary:is(.primar,:has(~ form,~ fieldset,~ .ma-form)){
+ background:var(--fk-knapp);border-color:transparent;color:#fff
+}
+details>summary:is(.primar,:has(~ form,~ fieldset,~ .ma-form)){
+ display:inline-flex;align-items:center;min-height:44px;max-width:100%;padding:0 16px;
+ border:1px solid transparent;border-radius:6px;font-weight:600;overflow-wrap:anywhere;list-style:none;
+ transition:transform var(--snabb),border-color var(--snabb),background var(--snabb);
+ &:hover{background:var(--fk-knapp);border-color:var(--glas-kant-2)}
+ &::before,&::after{color:inherit}
+}
+.ide-panel>details{margin-block:8px}
+button:disabled{opacity:.6;cursor:not-allowed}
 button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--fk-lila);outline-offset:3px}
 .fraga-flytande{display:none}
 #ckSkal.ck-modern{max-width:none}
