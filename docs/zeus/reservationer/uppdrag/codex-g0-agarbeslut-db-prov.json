@@ -1,0 +1,14 @@
+{
+  "id": "codex-g0-agarbeslut-db-prov",
+  "vad": "Pröva ägarens två beslutsvägar efter expertfel i ordinarie databaskedjan.",
+  "kedjesteg": "G0 från idéanalys till projektmandat.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent på exakt slutrevision",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "tests/db/g0_agarbeslut.sql, dess anrop i tests/db/g0_388.sh, egen överlämning och uppdragsrad.",
+  "klart": "CI provar att ägaren kan skapa projekt och versionsbundet mandat både efter Board-fel och efter ett avgivet STOPPA.",
+  "lage": "Båda fallen passerar i kastbar PostgreSQL 16. Fristående granskning och CI följer.",
+  "gren": "codex/g0-agarbeslut-db-prov",
+  "pr": null
+}
