@@ -312,6 +312,82 @@ class Budget(RunTask):
         self.assertIn("förbrukat", row["error"])
 
 
+class Verifieringsforsok(RunTask):
+    """Drift 2026-12-02 (idé 48d7014a): idéanalysens uppdrag (rådets experter, Domaren och The board för en idé) får
+    tre verifieringsförsök via Växeln, som planeringen, så att agenten rättar sig med verifierarens skäl. Ett råd
+    utan idé och alla andra Växel-uppdrag har kvar ett försök. Varje försök går genom samma Växelklient och
+    reserverar därmed mot samma uppdragsbudget."""
+
+    def setUp(self):
+        super().setUp()
+        import hashlib
+        self.db.rows["zeus_klasser"].append({"klass": "skriva", "max_tokens_tak": 8000})
+        self.db.rows["zeus_rad"] = [
+            {"id": "r-ide", "fraga": "IDÉ ATT BEDÖMA: Vattenstånd", "mapp": "docs/rad/2026-12-02-48d7014a",
+             "skills": ["butik"], "ide_id": "48d7014a"},
+            {"id": "r-schema", "fraga": "Veckans fråga", "mapp": "docs/rad/2026-12-02-schema", "skills": ["butik"]},
+        ]
+        def skill(id_, roll):
+            text = f"Du är {id_}."
+            return {"id": id_, "namn": id_, "roll": roll, "text": text, "aktiv": True,
+                    "sha": hashlib.sha256(text.encode("utf-8")).hexdigest()}
+        self.db.rows["zeus_rad_skills"] = [skill("butik", "expert"), skill("domaren", "domare"),
+                                           skill("the-board", "board")]
+
+    def kor(self, task):
+        self.db.rows["zeus_installningar"] = [{"nyckel": "exekverare.via_vaxel", "varde": True}]
+        self.db.rows["agent_tasks"] = [{"id": TASK, "status": "claimed", "claimed_by": "w1", **task}]
+        seen = {}
+
+        def run_agent(g, **kw):
+            seen.update(kw, goal=g)
+            return {"status": "completed", "summary": "KÖR (BUILD)"}
+        agent.run_agent = run_agent
+        with mock.patch.object(worker.beslut, "registrera", return_value=None):
+            worker.run_task(self.db, "w1", {"id": TASK, "workspace_id": WS, **task}, 5)
+        return seen
+
+    def test_ideanalysens_tre_roller_far_tre_forsok_genom_samma_vaxelklient(self):
+        for roll, skill_id in (("expert", "butik"), ("domare", "domaren"), ("board", "the-board")):
+            with self.subTest(roll=roll):
+                seen = self.kor({"goal": f"[RÅD-{roll.upper()}] x", "rad_id": "r-ide", "rad_roll": roll,
+                                 "rad_skill": skill_id})
+                self.assertIsInstance(seen["model_client"], worker.VaxelClient)
+                self.assertEqual(seen["max_verify_attempts"], 3)
+                self.assertEqual(seen["model_client"].task_id, TASK, "varje försök reserverar mot uppdraget")
+
+    def test_rad_utan_ide_har_kvar_ett_forsok(self):
+        seen = self.kor({"goal": "[RÅD-DOMARE] x", "rad_id": "r-schema", "rad_roll": "domare",
+                         "rad_skill": "domaren"})
+        self.assertEqual(seen["max_verify_attempts"], 1)
+
+    def test_idemarkor_i_malet_racker_inte(self):
+        seen = self.kor({"goal": "[TEXTLÄGE] IDÉ ATT BEDÖMA: [RÅD-BOARD] x"})
+        self.assertEqual(seen["max_verify_attempts"], 1)
+
+    def test_annat_vaxeluppdrag_har_kvar_ett_forsok(self):
+        seen = self.kor({"goal": "[TEXTLÄGE] RESEARCH x"})
+        self.assertIsInstance(seen["model_client"], worker.VaxelClient)
+        self.assertEqual(seen["max_verify_attempts"], 1)
+
+    def test_planeringen_har_kvar_tre_forsok(self):
+        plan = "[TEXTLÄGE] [BYGGPLAN 33333333-3333-3333-3333-333333333333] Föreslå en byggplan."
+        omplan = "[TEXTLÄGE] [OMPLANERA 44444444-4444-4444-4444-444444444444] Planera om."
+        for goal in (plan, omplan):
+            with self.subTest(goal=goal[:30]), \
+                    mock.patch.object(worker, "forbered_repo_lasning", return_value=(None, "", True)):
+                seen = self.kor({"goal": goal})
+                self.assertIsInstance(seen["model_client"], worker.VaxelClient)
+                self.assertEqual(seen["max_verify_attempts"], 3)
+
+    def test_taggregeln_star_i_boards_mal_men_inte_hos_experten(self):
+        board = self.kor({"goal": "[RÅD-BOARD] x", "rad_id": "r-ide", "rad_roll": "board", "rad_skill": "the-board"})
+        self.assertIn(worker.BOARD_TAGGREGEL, board["goal"])
+        self.assertIn("ska inte taggas", board["goal"])
+        expert = self.kor({"goal": "[RÅD-EXPERT] x", "rad_id": "r-ide", "rad_roll": "expert", "rad_skill": "butik"})
+        self.assertNotIn("TAGGREGELN", expert["goal"])
+
+
 class Kostnadsvag(RunTask):
     """146 (C1 §7.2c): the task's kostnadsvag decides the path, never a
     fallback. A vaxel task runs only through växeln and writes no cost_sek
