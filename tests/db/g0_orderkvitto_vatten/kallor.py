@@ -114,10 +114,9 @@ def original_csv(url):
         location = exc.headers.get('Location', '')
     target = urlsplit(location)
     host = target.hostname or ''
-    amazon_s3 = re.fullmatch(r'(?:[a-z0-9.-]+\.)?s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com', host)
-    storage = amazon_s3 or host.endswith(('.digitaloceanspaces.com', '.blob.core.windows.net',
-                                         '.storage.googleapis.com', '.datopian.com', '.malmo.se')) or host == 'storage.googleapis.com'
-    if not (target.scheme == 'https' and target.port in (None, 443) and storage and not target.username and not target.password):
+    # The city's registered December and September resource URLs both designated this exact storage account.
+    if (target.scheme != 'https' or target.port not in (None, 443) or target.username or target.password
+            or host != '83025b28472d6aa2bf5ae59f3724aa78.eu.r2.cloudflarestorage.com'):
         raise ValueError('Originalfilens lagringsvärd kunde inte verifieras: ' + host)
     # CKAN (not the caller) chooses this URL. A second redirect is refused by get().
     # A signed download URL is transient: only the stable public CKAN resource URL is recorded.
