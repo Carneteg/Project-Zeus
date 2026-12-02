@@ -184,7 +184,7 @@
         ? datum : null;
     }
 
-    function visaObservation(matning, datumgrans, nu, varde, tidsfalt, kalla, enhet, tidigareVerifierad = false) {
+    function visaObservation(matning, datumgrans, nu, varde, tidsfalt, kalla, enhet, tidigareBesked = '') {
       const datum = utcDatum(matning?.at);
       const url = typeof matning?.url === 'string' ? URL.parse(matning.url) : null;
       if (!datum || !datumgrans || datum > datumgrans || datum > nu || !harMatvarde(matning.value)
@@ -200,7 +200,7 @@
       varde.textContent = `${tal.format(matning.value)} ${enhet}`;
       tidsfalt.dateTime = datum.toISOString();
       let nar = dag.format(datum) === dag.format(nu) ? 'I dag' : 'Senast uppmätt';
-      if (tidigareVerifierad) nar = 'Senast verifierade mätning';
+      if (tidigareBesked) nar = tidigareBesked;
       tidsfalt.textContent = `${nar} ${tid.format(datum)} (svensk tid)`;
       kalla.href = url.href;
       kalla.textContent = matning.source;
@@ -263,11 +263,11 @@
         const niva = badplatsdata.level;
         const regional = niva?.station === document.getElementById('nivastation').textContent;
         visaObservation(regional ? niva : null, hamtat, nu, vattenstand, nivatid, nivakalla, 'cm RH 2000',
-                       badplatsdata.level_issue === 'incomplete_station');
+                       badplatsdata.level_issue === 'incomplete_station' ? 'Tidigare avläst mätning' : '');
         nivakvalitet.textContent = nivatid.hasAttribute('datetime') && Object.hasOwn(kvaliteter, niva.quality)
           ? kvaliteter[niva.quality] : '';
         visaObservation(plats.temperature, hamtat, nu, badtemperatur, temperaturtid, temperaturkalla, '°C',
-                       plats.temperature_issue === 'incomplete_station');
+                       plats.temperature_issue === 'incomplete_station' ? 'Senast verifierade mätning' : '');
         temperaturstation.textContent = temperaturtid.hasAttribute('datetime') ? plats.temperature.station : '';
         if (plats.temperature_issue === 'incomplete_station') {
           temperaturfel.textContent = 'Malmö stads mätserie för den här badplatsen är ofullständig eller motsägelsefull.';

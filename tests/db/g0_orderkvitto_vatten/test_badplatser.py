@@ -183,18 +183,32 @@ class Badplatser(unittest.TestCase):
         self.assertNotIn('intern teknisk feltext', self.page.locator('body').inner_text())
 
     def test_nyare_trasig_havsniva_bevarar_daterad_niva_vid_alla_bad(self):
+        for quality in ('G', 'Y', 'O'):
+            with self.subTest(quality=quality):
+                doc = test_kallor.sea()
+                point = doc['value'][0]
+                point['quality'] = quality
+                doc['value'].append({**point, 'date': point['date'] + 1800000, 'value': None})
+                data = test_kallor.capture_rows(test_kallor.tre_matningar(), sea_data=doc)
+                receipt = self.browser_receipt(data)
+                self.assertEqual([p['temperature']['day_status'] for p in receipt['places']], ['i dag'] * 3)
+                self.assertEqual(receipt['level']['day_status'], 'tidigare avläst')
+                self.assertEqual(receipt['level']['display'], '0 cm RH 2000')
+                self.assertEqual(receipt['level']['quality'], quality)
+                self.assertIn('Malmö hamn', receipt['level']['issue_display'])
+                self.assertFalse(receipt['all_measured_today'])
+                self.assertFalse(receipt['project_verified'])
+
+    def test_havsnivans_millisekunder_ryms_inom_avlasningstiden(self):
+        capture_time = test_kallor.NOW.replace(microsecond=800000)
         doc = test_kallor.sea()
-        point = doc['value'][0]
-        doc['value'].append({**point, 'date': point['date'] + 1800000, 'value': None})
-        data = test_kallor.capture_rows(test_kallor.tre_matningar(), sea_data=doc)
+        doc['value'][0]['date'] = int(test_kallor.NOW.timestamp()) * 1000 + 500
+        data = test_kallor.capture_rows(test_kallor.tre_matningar(), sea_data=doc, now=capture_time)
         receipt = self.browser_receipt(data)
-        self.assertEqual([p['temperature']['day_status'] for p in receipt['places']], ['i dag'] * 3)
-        self.assertEqual(receipt['level']['day_status'], 'senast verifierad')
-        self.assertEqual(receipt['level']['display'], '0 cm RH 2000')
-        self.assertEqual(receipt['level']['quality'], 'G')
-        self.assertIn('Malmö hamn', receipt['level']['issue_display'])
-        self.assertFalse(receipt['all_measured_today'])
-        self.assertFalse(receipt['project_verified'])
+        self.assertEqual(kallor.utc(receipt['captured_at']), capture_time)
+        self.assertEqual(kallor.utc(receipt['level']['at']).microsecond, 500000)
+        self.assertEqual(receipt['level']['day_status'], 'i dag')
+        self.assertTrue(receipt['all_measured_today'])
 
     def test_en_trasig_matrad_genom_kalla_webbsida_och_kvitto(self):
         rows = test_kallor.tre_matningar()
@@ -329,7 +343,8 @@ def read_metric(page, row, kind, captured, viewed, issue):
         status = 'i dag' if today else 'äldre'
         label = 'I dag' if today else 'Senast uppmätt'
         if issue == 'incomplete_station':
-            status, label = 'senast verifierad', 'Senast verifierade mätning'
+            status, label = (('tidigare avläst', 'Tidigare avläst mätning') if level
+                             else ('senast verifierad', 'Senast verifierade mätning'))
         number = display_number(page, row['value'])
         formatted = page.evaluate("""s => new Intl.DateTimeFormat('sv-SE',
             {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Stockholm'}).format(new Date(s))""", row['at'])

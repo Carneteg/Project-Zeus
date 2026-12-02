@@ -49,8 +49,8 @@ def utc(value):
     return stamp.astimezone(timezone.utc)
 
 
-def iso(stamp):
-    return stamp.astimezone(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
+def iso(stamp, timespec='seconds'):
+    return stamp.astimezone(timezone.utc).isoformat(timespec=timespec).replace('+00:00', 'Z')
 
 
 def archive_files(document, now):
@@ -333,7 +333,7 @@ def capture(now, fetch=get, raw_dir=None, fetch_original=None):
     today = sum(is_today(p['temperature']) and p['temperature_issue'] is None for p in places)
     level_today = level_issue is None and is_today(level)
     all_today = today == len(PLACES) and level_today and not errors
-    return {'captured_at': iso(now), 'level': level, 'level_issue': level_issue, 'places': places, 'sources': receipt, 'errors': errors, 'missing_original_offset': original_status,
+    return {'captured_at': iso(now, 'milliseconds'), 'level': level, 'level_issue': level_issue, 'places': places, 'sources': receipt, 'errors': errors, 'missing_original_offset': original_status,
             'malmo_license_id': license_id, 'temperature_source_issue': temperature_source_issue,
             'temperatures_today': today, 'regional_level_today': level_today,
             'three_bathing_temperatures_and_regional_level_today': all_today, 'project_verified': False}

@@ -40,14 +40,14 @@ def tre_matningar():
             line('A8404192B06024D4', 'Scaniabadet', '2026-12-01T23:15:00Z', 5.2)]
 
 
-def capture_rows(rows, *, sea_data=None):
+def capture_rows(rows, *, sea_data=None, now=NOW):
     if sea_data is None:
         sea_data = sea()
     result = {'resource_id': RID, 'fields': [{'id': f} for f in kallor.FIELDS.split(',')],
               'records': rows, 'total': len(rows)}
     data = {kallor.SEA: json.dumps(sea_data).encode(), kallor.CATALOG: json.dumps(catalog()).encode(),
             kallor.records_url(RID): json.dumps({'success': True, 'result': result}).encode()}
-    return kallor.capture(NOW, data.__getitem__)
+    return kallor.capture(now, data.__getitem__)
 
 
 class Kallor(unittest.TestCase):
