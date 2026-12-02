@@ -61,6 +61,8 @@ if [ -f "$handoff" ]; then
     AGARE_397=$(sed -n "s/^  agare constant text := '\(.*\)';$/\1/p" "$DIR/leveranskvitto_376_driftlik.sql")
     test -n "$AGARE_397"
     q -v "projekt=$P" -v "agare=$AGARE_397" -f "$DIR/projektslut_kravunderlag_397.sql"
+    case "${ZEUS_C7_KRAV_KONSUMENT:-0}" in 0|1) ;; *) exit 1 ;; esac
+    q -v "krav_c7_konsument=${ZEUS_C7_KRAV_KONSUMENT:-0}" -f "$DIR/projektslut_attest_143_konsument.sql"
     q -1 -f "$REPO/supabase/rollback/397_projektslut_kravunderlag.sql"
     schema >"$TMP/efter397"
     cmp "$TMP/fore397" "$TMP/efter397"
