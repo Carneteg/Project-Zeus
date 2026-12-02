@@ -1,0 +1,16 @@
+{
+  "id": "codex-g0-radets-molnkontext",
+  "vad": "Ge rådets uppgift och verifierare samma skrivbesked som det redan godkända rådsverktyget.",
+  "kedjesteg": "G0 idéanalys. Rött i drift för vattenståndsprovet.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-granskare på exakt slutversion",
+  "reserv": "cursor",
+  "status": "pågår",
+  "skrivomrade": "cloud_runtime.py (molnets uppdragskontext), docs/cloud/KONTEXT.md (utdatatext), cloud/test_runtime.py (rådsprovet), egen överlämning och denna uppdragsrad.",
+  "klart": "Ordinarie molnadapter skickar rätt uppdragstext för råd och vanliga Zeus-noter. Befintlig behörighetskontroll nekar andra filer. Godkänd separat granskning och CI ska finnas före införande.",
+  "beroenden": "main 359002b1dc5e08a75e6cb9f22c73772486c173c0. Körning 46872033988 visar motsägelsen.",
+  "kraver_tobias": "Inget nytt mandat eller budgetbeslut.",
+  "lage": "Första fristående läsningen fann samma äldre kollision i Zeus-byggläget. Rådets och byggets sökvägsbesked har riktade prov genom molnadaptern. 79 av 79 lokala molnadapterprov gröna.",
+  "gren": "codex/g0-radets-molnkontext",
+  "pr": 1277
+}
