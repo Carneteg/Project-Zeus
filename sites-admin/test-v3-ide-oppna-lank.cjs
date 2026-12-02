@@ -33,6 +33,11 @@ function setup(data, { confirmSvar = true } = {}) {
       const n = { id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', disabled: false, addEventListener() {}, focus() { fokus.push('#' + id); }, setAttribute() {}, removeAttribute() {},
         querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } };
       if (id === 'vy') {
+        n.insertAdjacentHTML = (position, html) => {
+          if (position === 'afterbegin') n.innerHTML = html + n.innerHTML;
+          else if (position === 'beforeend') n.innerHTML += html;
+          else assert.fail(position);
+        };
         // Vyn är en sträng i provet. Det som länken behöver hitta (idékortet, beslutspanelen, meddelandet) läses ur
         // strängen, och rullning och fokus antecknas.
         const mal = (namn, idId) => ({ scrollIntoView(o) { rullat.push([namn, idId, o]); }, setAttribute() {}, focus(o) { fokus.push([namn, idId, o]); } });
@@ -45,7 +50,10 @@ function setup(data, { confirmSvar = true } = {}) {
             return { dataset: { ideKort: m[1] }, ...mal('kort', m[1]), querySelector: (s) => s === '[data-ide-beslutspanel]' ? (panel ? p : null) : rubrik };
           });
         };
-        n.querySelector = (sel) => sel === '#ideLankStatus' && n.innerHTML.includes('id="ideLankStatus"') ? mal('meddelande', null) : null;
+        n.querySelector = (sel) => {
+          if (sel === '.of-skal') return n.innerHTML.includes('class="of-skal"') ? {} : null;
+          return sel === '#ideLankStatus' && n.innerHTML.includes('id="ideLankStatus"') ? mal('meddelande', null) : null;
+        };
       }
       noder.set(id, n);
     }
@@ -118,7 +126,12 @@ function setup(data, { confirmSvar = true } = {}) {
   s.ctx.satt({ rutt: s.ctx.RUTT.ideer });
   await s.ctx.BYGGDA.ideer(); await s.tom();
   let h = s.h();
-  assert(h.includes('Behöver dig i Idéer') && h.includes('Befintlig vy'), 'områdessidan med rutan ligger ovanför idévyn');
+  const meny = h.indexOf('<nav class="of-flikar"'), ny = h.indexOf('>Ny idé</summary>'), oversikt = h.indexOf('Behöver dig i Idéer');
+  assert(meny >= 0 && ny > meny && oversikt > ny, 'huvudmenyn följs av idéformuläret före områdets sammanfattning');
+  const nav = h.slice(meny, h.indexOf('</nav>', meny));
+  assert.equal((nav.match(/<a class="of-flik" href=/g) || []).length, 10, 'tio områden med riktiga länkar');
+  assert.equal((nav.match(/aria-current="page"/g) || []).length, 1);
+  assert(nav.includes('href="#ideer" aria-current="page"'), 'bara Idéer är markerat som aktuell sida');
   assert(h.includes('<a href="#ideer/' + U(6) + '" data-ide-oppna="' + U(6) + '">Öppna idén →</a>'), 'rutans kort länkar till idén');
   assert.equal(s.ctx.tillstand().valdId, U(1), 'först visas den första väntande idén');
   assert(h.includes('<section class="ide-panel" data-ide-beslutspanel aria-label="Ditt beslut"><h3 tabindex="-1">Ditt beslut</h3>'), 'beslutspanelen går att rulla till och rubriken kan få fokus');

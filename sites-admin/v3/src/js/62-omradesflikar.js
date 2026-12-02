@@ -20,9 +20,9 @@ const OF_FLIKAR=[
 const OF_AKTIV=new Set(OF_FLIKAR.map(f=>f.id));
 function ofTal(v){return v===null||v===undefined||Number.isNaN(v)?'okänt':String(v);}
 function ofFlikarHtml(aktivId){
- return '<nav class="of-flikar" role="tablist" aria-label="Områden">'+OF_FLIKAR.map(f=>{
+ return '<nav class="of-flikar" aria-label="Områden">'+OF_FLIKAR.map(f=>{
   const vald=f.id===aktivId;
-  return '<a role="tab" class="of-flik'+(vald?' aktiv':'')+'" href="'+f.hash+'"'+(vald?' aria-selected="true"':' aria-selected="false"')+'>'+esc(f.etikett)+'</a>';
+  return '<a class="of-flik" href="'+f.hash+'"'+(vald?' aria-current="page"':'')+'>'+esc(f.etikett)+'</a>';
  }).join('')+'</nav>';
 }
 function ofKort(nr,titel,status,rader){
@@ -279,16 +279,21 @@ async function ofAterlaggOmrade(id){
  if(gen!==ofAterlaggGen[id])return;
  if(typeof aktuellRutt!=='undefined'&&aktuellRutt?.id!==id)return;
  const vyNu=$('vy');if(!vyNu||vyNu.querySelector?.('.of-skal'))return;
- // Läs under EFTER await: aktuell omritning, inte den som gällde när anropet startade.
- const under=vyNu.innerHTML;
  const beslutHtml=ofFilterBeslut(bas.ko,meta.kalla);
- const html=ofSkal(id,meta.rubrik,meta.mening,ofKropp(id,meta,bas,beslutHtml),under);
+ const kropp=ofKropp(id,meta,bas,beslutHtml);
  if(gen!==ofAterlaggGen[id])return;
  if(typeof aktuellRutt!=='undefined'&&aktuellRutt?.id!==id)return;
  if($('vy')!==vyNu||vyNu.querySelector?.('.of-skal'))return;
+ // Underlaget kan komma medan ägaren fyller i formuläret. Lägg navigation och
+ // översikt runt de levande kontrollerna så att fokus, filval och fritext bevaras.
+ if(id==='ideer'){
+  vyNu.insertAdjacentHTML('afterbegin','<div class="of-skal" data-of="ideer">'+ofFlikarHtml(id)+'</div>');
+  vyNu.insertAdjacentHTML('beforeend',kropp);
+  return;
+ }
  // innerHTML behålls medvetet: överlämningen kräver områdessida + befintlig vy under
  // ("Befintlig vy"); knappar använder document-delegation (samma mönster som övriga v3-vyer).
- vyNu.innerHTML=html;
+ vyNu.innerHTML=ofSkal(id,meta.rubrik,meta.mening,kropp,vyNu.innerHTML);
 }
 function ofWrapOmrade(id,original){
  return async function(...args){

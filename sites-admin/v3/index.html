@@ -1488,9 +1488,22 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,t
 #ckSkal.ck-modern .ck-atgard-vantar>summary h3{display:inline;margin:0}
 
 /* Områdesflikar (Tobias 2026-11-24) */
-.of-flikar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 22px;padding:4px;background:var(--bg);border:1px solid var(--kant);border-radius:8px}
-.of-flik{display:inline-flex;align-items:center;min-height:36px;padding:6px 14px;border-radius:5px;text-decoration:none;color:var(--dampad);font-size:13px;font-weight:500}
-.of-flik.aktiv,.of-flik[aria-selected="true"]{background:var(--yta-2);color:var(--text)}
+.of-flikar{
+ display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px;padding:12px;
+ background:light-dark(#f1edfc,#37334c);border:1px solid light-dark(#c7bcdf,#81759e);border-radius:12px
+}
+.of-flik{
+ display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;
+ border:1px solid light-dark(#87769e,#a696c4);border-radius:7px;
+ background:light-dark(#fff,#e5def4);color:#322749;font-size:14px;font-weight:600;
+ text-align:center;text-decoration:none
+}
+.of-flik:hover{background:#d9ccf4;color:#302045;text-decoration:underline;text-underline-offset:3px}
+.of-flik[aria-current="page"]{
+ background:#633bb2;color:#fff;border-color:light-dark(#633bb2,#dbccff);
+ text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px
+}
+.of-flik:focus-visible{outline:3px solid light-dark(#37205f,#fff);outline-offset:2px}
 .of-huvud{margin:0 0 22px}.of-huvud h1{margin:0 0 8px}.of-huvud p{margin:0;font-size:15px}
 .of-lage,.of-behover,.of-funktioner,.of-senaste,.of-byggare,.of-roadmap,.of-under{margin:0 0 22px}
 .of-behover{padding:16px 18px;border-radius:10px;border:1px solid var(--du);background:light-dark(#fff8e9,#242132)}
@@ -1508,8 +1521,12 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,t
 .of-senaste ul{list-style:none;margin:0;padding:0}.of-senaste li{padding:8px 0;border-top:1px solid var(--kant);font-size:14px}
 .of-senaste time{font-family:var(--mono);font-size:12px;color:var(--dampad);margin-right:8px}
 .of-under{border-top:1px dashed var(--kant);padding-top:18px}
-@media(max-width:900px){.of-matt-rad,.of-rm-rad{grid-template-columns:1fr 1fr}.of-flik{font-size:12px;padding:5px 10px}}
-@media(max-width:600px){.of-matt-rad,.of-rm-rad{grid-template-columns:1fr}}
+@media(max-width:900px){.of-matt-rad,.of-rm-rad{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){
+ .of-matt-rad,.of-rm-rad{grid-template-columns:1fr}
+ .of-flikar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}
+ .of-flik{padding:8px;overflow-wrap:anywhere}
+}
 </style>
 <style id="v3-vantar">/* Väntar på dig (41c-vantar.js, Tobias 2026-11-25). Orange är "du": allt som väntar på ditt ja (00-tokens.css). */
 .vantar-topp{border-color:var(--du-kant-2);background:var(--du-ton)}
@@ -13700,9 +13717,9 @@ const OF_FLIKAR=[
 const OF_AKTIV=new Set(OF_FLIKAR.map(f=>f.id));
 function ofTal(v){return v===null||v===undefined||Number.isNaN(v)?'okänt':String(v);}
 function ofFlikarHtml(aktivId){
- return '<nav class="of-flikar" role="tablist" aria-label="Områden">'+OF_FLIKAR.map(f=>{
+ return '<nav class="of-flikar" aria-label="Områden">'+OF_FLIKAR.map(f=>{
   const vald=f.id===aktivId;
-  return '<a role="tab" class="of-flik'+(vald?' aktiv':'')+'" href="'+f.hash+'"'+(vald?' aria-selected="true"':' aria-selected="false"')+'>'+esc(f.etikett)+'</a>';
+  return '<a class="of-flik" href="'+f.hash+'"'+(vald?' aria-current="page"':'')+'>'+esc(f.etikett)+'</a>';
  }).join('')+'</nav>';
 }
 function ofKort(nr,titel,status,rader){
@@ -13959,16 +13976,21 @@ async function ofAterlaggOmrade(id){
  if(gen!==ofAterlaggGen[id])return;
  if(typeof aktuellRutt!=='undefined'&&aktuellRutt?.id!==id)return;
  const vyNu=$('vy');if(!vyNu||vyNu.querySelector?.('.of-skal'))return;
- // Läs under EFTER await: aktuell omritning, inte den som gällde när anropet startade.
- const under=vyNu.innerHTML;
  const beslutHtml=ofFilterBeslut(bas.ko,meta.kalla);
- const html=ofSkal(id,meta.rubrik,meta.mening,ofKropp(id,meta,bas,beslutHtml),under);
+ const kropp=ofKropp(id,meta,bas,beslutHtml);
  if(gen!==ofAterlaggGen[id])return;
  if(typeof aktuellRutt!=='undefined'&&aktuellRutt?.id!==id)return;
  if($('vy')!==vyNu||vyNu.querySelector?.('.of-skal'))return;
+ // Underlaget kan komma medan ägaren fyller i formuläret. Lägg navigation och
+ // översikt runt de levande kontrollerna så att fokus, filval och fritext bevaras.
+ if(id==='ideer'){
+  vyNu.insertAdjacentHTML('afterbegin','<div class="of-skal" data-of="ideer">'+ofFlikarHtml(id)+'</div>');
+  vyNu.insertAdjacentHTML('beforeend',kropp);
+  return;
+ }
  // innerHTML behålls medvetet: överlämningen kräver områdessida + befintlig vy under
  // ("Befintlig vy"); knappar använder document-delegation (samma mönster som övriga v3-vyer).
- vyNu.innerHTML=html;
+ vyNu.innerHTML=ofSkal(id,meta.rubrik,meta.mening,kropp,vyNu.innerHTML);
 }
 function ofWrapOmrade(id,original){
  return async function(...args){

@@ -6,11 +6,11 @@
   "granskare": "fristående Codex",
   "reserv": "cursor",
   "status": "pågår",
-  "skrivomrade": "Områdesnavigationen i sites-admin/v3/src/css/07-forenklad.css och sites-admin/v3/src/js/62-omradesflikar.js, områdesflikarnas befintliga klientprov, genererad sites-admin/v3/index.html samt egen uppdragsrad och överlämning.",
+  "skrivomrade": "Områdesnavigationen i sites-admin/v3/src/css/07-forenklad.css och sites-admin/v3/src/js/62-omradesflikar.js, sites-admin/test-v3-ide-oppna-lank.cjs, tests/test_mission_control.py, genererad sites-admin/v3/index.html samt egen uppdragsrad och överlämning.",
   "klart": "Tio synliga länkar till befintliga rutter med tydligt valt område och tangentbordsfokus. Idétrattens befintliga formulär visas direkt efter huvudmenyn. Byggparitet och webbläsarprov för mobil, dator och båda temana.",
   "beroenden": "Befintliga hash-rutter och ordinarie idétratt. Ingen migration.",
   "kraver_tobias": "Direkt beställning 2026-12-02.",
-  "lage": "Byggs från main 359002b1.",
+  "lage": "Byggd. Byggparitet och lokala Node-prov passerar. Fristående granskning och GitHubs webbläsarprov återstår.",
   "gren": "codex/huvudmeny-omraden",
   "pr": null
 }
