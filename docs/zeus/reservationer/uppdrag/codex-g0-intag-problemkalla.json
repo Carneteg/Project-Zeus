@@ -1,0 +1,16 @@
+{
+  "id": "codex-g0-intag-problemkalla",
+  "vad": "Källmärk ett härlett problem innan ett ägarunderlag sparas och rådets analys startar.",
+  "kedjesteg": "G0, från inskickat underlag till idékort",
+  "byggare": "codex",
+  "granskare": "fristående granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "worker_v1_2.py endast ägarintagets problemfält och anropsplats, tests/test_ideunderlag.py samt egen uppdragsrad och överlämning.",
+  "klart": "Ett härlett problem i vattenståndsprovet kan rättas före första skrivningen. Ett belagt, uttryckligt problem kan lämnas med sin ursprungliga lydelse. Ingen ny rådsrunda startas vid upprepad inlämning.",
+  "beroenden": "Befintlig migration 385. Övriga råds- och verifieringsuppdrag ligger utanför ändringen.",
+  "kraver_tobias": "Teknisk rättning inom befintligt mandat.",
+  "lage": "Fristående kodgranskning och 53 lokala intags- och verktygsprov godkända. Rådets och Styrelsens separata rättningar finns i #1277 och #1280.",
+  "gren": "codex/g0-intag-problemkalla",
+  "pr": 1279
+}
