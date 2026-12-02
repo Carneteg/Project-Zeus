@@ -1,0 +1,79 @@
+"""Deterministiska kontroller av de två olika mätserierna."""
+
+import json
+from datetime import datetime, timezone
+import unittest
+from urllib.error import URLError
+
+from tests.db.g0_orderkvitto_vatten import kallor
+
+
+NOW = datetime(2026, 12, 2, 0, 15, tzinfo=timezone.utc)
+RID = '01234567-89ab-cdef-0123-456789abcdef'
+CSV_URL = f'https://opendata-api.malmo.se/dataset/{kallor.DATASET}/resource/{RID}/download/december.csv'
+HEADER = 'type,id,address,dateObserved,temperature\n'
+
+
+def catalog(url=CSV_URL):
+    return {'success': True, 'result': {'id': kallor.DATASET, 'resources': [
+        {'id': RID, 'name': 'Vattentemperaturer 2026-12', 'url': url},
+    ]}}
+
+
+def sea():
+    return {'station': {'key': '35152', 'name': 'Malmö Hamn'}, 'parameter': {'key': '6', 'unit': 'cm'},
+            'value': [{'date': 1796166000000, 'value': '0', 'quality': 'G'}]}
+
+
+def line(sensor, address, at, value):
+    return f'WaterQualityObserved,{sensor},{address},{at},{value}\n'
+
+
+class Kallor(unittest.TestCase):
+    def test_svensk_dag_station_och_enhet(self):
+        rows = (line('RIBERSBORGS_KALLBADHUS_PV', 'Kallbadhuset Ribersborg', '2026-12-01T23:00:00Z', '0')
+                + line('SIBBARPS_KALLBADHUS_PV', 'Sibbarps Kallbadhus', '2026-12-01T22:59:00Z', '6.5')
+                + line('SCANIABADET', 'Scaniabadet', '2026-12-02T00:00:00Z', '-149.6690476')
+                + line('SIBBARPS_KALLBADHUS_PV', 'Främmande givare', '2026-12-02T00:00:00Z', '19')
+                + line('RIBERSBORGS_KALLBADHUS_PV', 'Kallbadhuset Ribersborg', '2026-12-03T00:00:00Z', '18'))
+        data = {kallor.CATALOG: json.dumps(catalog()).encode(), CSV_URL: (HEADER + rows).encode(),
+                kallor.SEA: json.dumps(sea()).encode()}
+        record = kallor.capture(NOW, data.__getitem__)
+        self.assertEqual(record['errors'], [])
+        self.assertEqual([p['temperature']['value'] if p['temperature'] else None for p in record['places']], [0, 6.5, None])
+        self.assertEqual(record['temperatures_today'], 1)  # UTC 23.00 = svensk midnatt
+        self.assertEqual(record['level']['value'], 0)
+        self.assertFalse(record['project_verified'])
+        self.assertEqual(len(record['sources']), 3)
+
+    def test_fel_hos_ena_kallan_bevarar_den_andra(self):
+        def fetch(url):
+            if url == kallor.SEA:
+                return json.dumps(sea()).encode()
+            raise URLError('test: domänen svarade inte')
+        record = kallor.capture(NOW, fetch)
+        self.assertEqual(record['level']['value'], 0)
+        self.assertTrue(all(p['temperature'] is None for p in record['places']))
+        self.assertTrue(record['errors'])
+
+    def test_wrong_dataset_station_and_unit(self):
+        for field, attr, value in [('station', 'key', '2095'), ('parameter', 'key', '14'), ('parameter', 'unit', 'm')]:
+            with self.subTest(field=field, attr=attr):
+                doc = sea()
+                doc[field][attr] = value
+                with self.assertRaises(ValueError):
+                    kallor.sea_level(doc, NOW)
+        with self.assertRaises(ValueError):
+            kallor.archive_files(catalog('https://elsewhere.test/data.csv'), NOW)
+
+    def test_conflicting_points_and_future_do_not_establish_a_level(self):
+        doc = sea()
+        doc['value'].append({**doc['value'][0], 'value': '1'})
+        with self.assertRaises(ValueError):
+            kallor.sea_level(doc, NOW)
+        doc['value'] = [{'date': int(NOW.timestamp()*1000) + 3600000, 'value': '3', 'quality': 'G'}]
+        self.assertIsNone(kallor.sea_level(doc, NOW))
+
+
+if __name__ == '__main__':
+    unittest.main()

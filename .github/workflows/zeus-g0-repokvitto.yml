@@ -83,3 +83,35 @@ jobs:
           sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups --
           env PATH="$RUNNER_TEMP/g0-vatten/bin:$PATH" ZEUS_G0_B18_KALLA="$ZEUS_G0_B18_KALLA"
           bash scripts/g0_repokvitto.sh .zeus-ci/x6-383
+
+  badplatser_matunderlag:
+    if: github.event.pull_request.number == 1237 && github.head_ref == 'codex/g0-orderkvitto-376' && github.event.pull_request.head.repo.full_name == github.repository
+    name: Vattensidans publika mätkällor och nätlösa avläsning
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Förbered isolerad Chromium-klient
+        run: |
+          python3 -m venv "$RUNNER_TEMP/badplats-klient"
+          "$RUNNER_TEMP/badplats-klient/bin/pip" install 'playwright==1.55.0'
+      - name: Prova produkt och källtolkning med frysta indata
+        run: >-
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups --
+          "$RUNNER_TEMP/badplats-klient/bin/python" -m unittest -v tests.db.g0_orderkvitto_vatten.test_badplatser tests.db.g0_orderkvitto_vatten.test_kallor
+      - name: Läs offentliga kommunala observationer och havsnivå
+        run: env -i PATH="$PATH" python3 tests/db/g0_orderkvitto_vatten/kallor.py "$RUNNER_TEMP/badplatsuttag"
+      - name: Läs de sparade mätningarna på vattensidan i nätlös Chromium
+        if: ${{ !cancelled() }}
+        run: >-
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups --
+          "$RUNNER_TEMP/badplats-klient/bin/python" -m tests.db.g0_orderkvitto_vatten.test_badplatser --uttag "$RUNNER_TEMP/badplatsuttag"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: badplatser-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/badplatsuttag/
+          if-no-files-found: error
