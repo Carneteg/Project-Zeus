@@ -361,6 +361,18 @@ class Verifieringsforsok(RunTask):
                          "rad_skill": "domaren"})
         self.assertEqual(seen["max_verify_attempts"], 1)
 
+    def test_only_a_budgeted_idea_board_can_retry_a_truncated_answer(self):
+        for council, role, skill_id, budget, expected in (
+                ("r-ide", "board", "the-board", 10, True),
+                ("r-schema", "board", "the-board", 10, False),
+                ("r-ide", "board", "the-board", None, False),
+                ("r-ide", "domare", "domaren", 10, False),
+                ("r-ide", "expert", "butik", 10, False)):
+            with self.subTest(council=council, role=role, budget=budget):
+                kw = self.kor({"goal": "[RÅD-BOARD] IDÉ ATT BEDÖMA", "rad_id": council, "rad_roll": role,
+                               "rad_skill": skill_id, "budget_sek": budget})
+                self.assertEqual(bool(kw.get("board_truncation_retry")), expected)
+
     def test_idemarkor_i_malet_racker_inte(self):
         seen = self.kor({"goal": "[TEXTLÄGE] IDÉ ATT BEDÖMA: [RÅD-BOARD] x"})
         self.assertEqual(seen["max_verify_attempts"], 1)
@@ -553,6 +565,74 @@ class AgentLoop(unittest.TestCase):
 
     def tearDown(self):
         worker.urllib.request.urlopen = self._urlopen
+
+    def test_clipped_board_call_is_discarded_before_a_shorter_budgeted_step_and_verification(self):
+        clipped = {"stop_reason": "max_tokens", "content": [
+            {"type": "text", "text": "AVKLIPPT-UTKAST"},
+            {"type": "tool_use", "name": "write_file", "input": {"content": "AVKLIPPT-VERKTYG"}}]}
+        write = {"stop_reason": "tool_use", "content": [
+            {"type": "tool_use", "id": "toolu_2", "name": "write_file",
+             "input": {"path": "docs/rad/test/the-board.md", "content": "VERIFIED FACT Beslutsunderlaget."}}]}
+        self.replies[0:0] = [clipped, write]
+        client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 8000)
+        events = []
+        with mock.patch.object(agent, "execute_tool", return_value={"success": True, "message": "sparat"}) as execute, \
+                mock.patch.object(agent.time, "sleep"):
+            out = agent.run_agent("Styrelsens memo", model_client=client, board_truncation_retry=True,
+                                  on_event=lambda kind, payload: events.append((kind, payload)))
+        self.assertEqual(out["status"], "completed")
+        self.assertEqual(len(self.sent), 4)  # clipped write, corrected write, finish, independent verifier
+        self.assertEqual([x["request"]["max_tokens"] for x in self.sent], [8000, 4000, 8000, 8000])
+        self.assertEqual({x["task_id"] for x in self.sent}, {TASK})
+        execute.assert_called_once()
+        self.assertEqual(execute.call_args.args[1], write["content"][0]["input"])
+        self.assertIn("VERIFIED FACT Beslutsunderlaget.", str(self.sent[-1]))
+        for marker in ("AVKLIPPT-UTKAST", "AVKLIPPT-VERKTYG"):
+            self.assertNotIn(marker, str((self.sent, events, out)))
+
+    def test_repeated_truncation_and_a_refused_verification_still_fail(self):
+        clipped = {"stop_reason": "max_tokens", "content": []}
+        cases = [
+            ([clipped, clipped], "max_tokens"),
+            ([clipped, self.replies[0], {"content": [{"type": "text", "text": "NEJ"}],
+                                         "stop_reason": "end_turn"}], "verification_failed"),
+        ]
+        for replies, expected in cases:
+            with self.subTest(expected=expected):
+                self.replies = list(replies)
+                self.sent.clear()
+                client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+                out = agent.run_agent("Styrelsens memo", model_client=client, board_truncation_retry=True,
+                                      max_verify_attempts=1)
+                self.assertEqual(out["status"], expected)
+                self.assertEqual(len(self.sent), len(replies))
+                self.assertTrue(all(x["request"]["max_tokens"] <= 1000 for x in self.sent))
+                if expected == "max_tokens":
+                    self.assertIn("kortare försök", worker.agent_fel_orsak(out))
+
+    def test_budget_cancel_and_last_step_still_stop_a_clipped_board(self):
+        clipped = {"stop_reason": "max_tokens", "content": []}
+        client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 8000)
+        opts = {"model_client": client, "board_truncation_retry": True}
+        self.replies = [clipped, urllib.error.HTTPError("https://x.supabase.co", 402, "", {},
+                        io.BytesIO(b'{"fel":"budget_sparr"}'))]
+        with self.assertRaisesRegex(RuntimeError, "402 budget_sparr"):
+            agent._run_agent("Styrelsens memo", **opts)
+        self.assertEqual(len(self.sent), 2)
+
+        self.replies = [clipped]
+        self.sent.clear()
+        cancelled = agent._run_agent("Styrelsens memo", abort_check=mock.Mock(side_effect=[False, False, True]), **opts)
+        self.assertEqual(cancelled["status"], "aborted")
+        self.assertEqual(len(self.sent), 1)
+
+        self.replies = [clipped]
+        self.sent.clear()
+        with mock.patch.object(agent, "MAX_STEPS", 1):
+            last_step = agent._run_agent("Styrelsens memo", **opts)
+        self.assertEqual(last_step["status"], "max_tokens")
+        self.assertNotIn("board_compact_step", last_step["task_state"])
+        self.assertEqual(len(self.sent), 1)
 
     def test_finish_task_through_the_switchboard_completes(self):
         self.assertIsInstance(worker._ns({"input": {"a": 1}}).input, dict)

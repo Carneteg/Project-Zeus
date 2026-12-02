@@ -2296,6 +2296,8 @@ def agent_fel_orsak(outcome):
     if status == "max_steps":
         return "Agenten nådde stegtaket utan att bli klar."
     if status == "max_tokens":
+        if (outcome.get("task_state") or {}).get("board_compact_step"):
+            return "Styrelsens modell nådde max_tokens igen efter ett kortare försök. Uppdraget stoppades."
         return ("Modellsvaret nådde max_tokens. Körningen stoppades utan automatisk "
                 "fortsättning; minska uppgiften eller använd ett uttryckligen godkänt tokentak.")
     if status == "repeated_tool_failure":
@@ -4104,6 +4106,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             # Samma Växelklient används för varje rättning och verifiering: varje anrop reserverar mot samma
             # uppdragsbudget.
             extra["max_verify_attempts"] = IDEANALYS_VERIFIERINGSFORSOK
+            if task.get("rad_roll") == "board" and task.get("budget_sek") is not None:
+                extra["board_truncation_retry"] = True
         if vaxel.underkannanden:
             log_db_event(client, "task_escalated", {"underkannanden": vaxel.underkannanden},
                          task_id=task_id, worker_id=worker_id)
