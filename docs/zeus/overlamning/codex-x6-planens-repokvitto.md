@@ -35,3 +35,7 @@ Efter #1262 integrerar Codex `076dff14` i samma X6-gren. Huvudgrenens driftkvitt
 ## Synk efter 386:s driftkvitto
 
 Den 2 december integrerar Codex X6 på `dd73cf5d` med `main ddcbfdc8` enligt den befintliga reservationen. Enda konflikt var migrationsregistret. 386:s installerade version, kvitto och ordning bevaras från main, och 383:s oförändrade post förs vidare bland ännu ej driftsatta migrationer. Ägarprotokollet, 383:s SQL och återställning behåller samma bytes. Huvudgrenens tvåprojektsprov från #1230 följer med i det ordinarie 390-provet. [Samordning](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-7338484172)
+
+## Acceptansprov 3 i de ordinarie databasjobben
+
+På `503fd359` försökte `slut-3` installera 383 i en klon av den historiska gemensamma provbasen och föll eftersom 330:s självtest saknades. När både 330 och 363 har skjutits upp kör 390:s befintliga prov den uttryckliga kontrollen utan X6. Den ska behålla `repo_saknas` och `vantar_slutbevis`. `slut-1` kör samma acceptansprov i en separat klon av 367:s driftlika kedja, med 383 återinstallerad efter återställningsprovet och med 377 installerad före provets 390. Där ska B nå `klar` med samma repokvitto och A:s låsta projekt ska förbli isolerat. Ändringen gäller provens körvägar. Fristående granskning och ordinarie CI följer den nya revisionen. [Felrapport och samordning](https://github.com/Carneteg/Project-Zeus/pull/1187#issuecomment-7341676839)

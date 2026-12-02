@@ -716,6 +716,14 @@ for extra in "$@"; do
        end \$\$" -c 'rollback'
     inst "$DB" "$REPO/supabase/rollback/383_planens_repokvitto.sql" '383 gick inte att återställa'
     inst "$DB" "$extra" '383 gick inte att installera igen'
+    # Prova 390 med 383:s driftlika källor i en separat kopia, utan att ändra basen för 367.
+    PROV390="zeus_selftest_367p390_$$"
+    kopia "$DB" "$PROV390"
+    inst "$PROV390" "$REPO/supabase/migrations/377_projektledare.sql" '377 saknas i basen för tvåprojektsprovet'
+    test "$($Q -At -d "$PROV390" -c "select to_regclass('public.zeus_planrepo_383') is not null")" = t \
+      || fel 'tvåprojektsprovet kräver installerad 383'
+    sh "$DIR/acceptansprov_3.sh" "$PROV390" "$AGARE"
+    slang "$PROV390"
   fi
   echo "$nr OK: installerad efter 367 i driftlik kedja; självtest $r"
 done
