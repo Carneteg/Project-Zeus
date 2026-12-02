@@ -141,6 +141,42 @@ class AgarvyBrowser(ChromiumFall):
         beslut.get_by_text("Ny bedömning i källan.", exact=True).wait_for(timeout=7000)
         self.assertNotIn("Främmande meddelandetext", beslut.inner_text())
 
+    def test_verkstallaren_ar_okand_nar_loggen_bara_anger_fragestallaren(self):
+        data = underlag()
+        svarstid = "2026-11-29T11:05:00Z"
+        verkstallighetstid = "2026-11-29T11:10:00Z"
+        rad = data["zeus_agarbeslut"][0]
+        rad.update(status="verkstalld", svar="ja", svar_av="Tobias", besvarad_at=svarstid,
+                   verkstalld_at=verkstallighetstid, resultat="Villkoret tillämpades i projektet.")
+        data["zeus_beslutsko"] = []
+        data["zeus_projektledare_arbete_390"][0].update(lage="vantar_tid", updated_at=verkstallighetstid)
+        loggrad = {"niva": "projekt", "project_id": P1, "rubrik": RUBRIK, "kalla_id": BESLUT_ID}
+        data["zeus_handelselogg"] = [
+            {**loggrad, "tid": svarstid, "typ": "beslut", "detalj": "Svar: verkstalld", "aktor": "agaren"},
+            {**loggrad, "tid": verkstallighetstid, "typ": "verkstallt",
+             "detalj": "verkstalld · Villkoret tillämpades i projektet.", "aktor": rad["fragat_av"]},
+        ]
+
+        page = self.oppna("alla-projekt")
+        page.locator("[data-agarportfolj]").wait_for()
+        page.evaluate("data => Object.assign(window.ownerTables, data)", data)
+        page.locator(f'a.pr-alla-kort[href="#projektsida/{P1}"]').click()
+        projekt = page.locator("[data-agarprojekt]")
+        projekt.get_by_role("link", name="Öppna projektledarens underlag").click()
+        page.locator('[data-agarteam="projektledare"]').get_by_role("link", name=RUBRIK).click()
+        beslut = page.locator("[data-agarbeslut]")
+        beslut.get_by_role("heading", name=RUBRIK, exact=True).wait_for()
+        verkstallare = beslut.locator("dt").filter(has_text="Verkställare").locator("xpath=following-sibling::dd")
+        self.assertEqual(verkstallare.inner_text(), "Okänt i sparat underlag")
+        self.assertIn("Tobias", beslut.inner_text())
+        self.assertIn(rad["resultat"], beslut.inner_text())
+        self.assertEqual(beslut.locator("dd").get_by_text(rad["fragat_av"], exact=True).count(), 1)
+        historik = beslut.locator("ol li")
+        self.assertEqual(historik.count(), 3)
+        verkstallning = historik.filter(has=page.locator(f'time[datetime="{verkstallighetstid}"]'))
+        self.assertIn(rad["resultat"], verkstallning.inner_text())
+        self.assertNotIn(rad["fragat_av"], verkstallning.inner_text())
+
     def test_mobil_okant_team_och_isolerat_beslut(self):
         page = self.oppna("projektsida/" + P1, bredd=390)
         projekt = page.locator("[data-agarprojekt]")

@@ -15302,10 +15302,10 @@ function agarBeslutHtml(pid,id,extra){
  if(agarTid(r.besvarad_at)&&!logg.some(h=>h.typ==='beslut'))historik.push({tid:r.besvarad_at,rubrik:'Ägarens svar sparades',aktor:r.svar_av});
  if(agarTid(r.verkstalld_at)&&!logg.some(h=>h.typ==='verkstallt'))historik.push({tid:r.verkstalld_at,rubrik:'Verkställande registrerades'});
  if(agarTid(r.omklassificerad_at))historik.push({tid:r.omklassificerad_at,rubrik:'Beslutet omklassificerades',detalj:r.omklassificerad_skal});
- historik.push(...logg);
+ // Händelsevyn använder frågeställaren som aktör på verkställighetsraden. Verkställaren saknar egen källa.
+ historik.push(...logg.map(h=>h.typ==='verkstallt'?{...h,aktor:null}:h));
  historik.sort((a,b)=>(Date.parse(a.tid)||0)-(Date.parse(b.tid)||0));
  const ansvarig=(extra.agarkrav===true?'Ägaren':null)||r.svar_av;
- const verkstallare=logg.filter(h=>h.typ==='verkstallt'&&agarText(h.aktor)).at(-1)?.aktor;
  const svar=r.svar==='ja'?'Ja':r.svar==='nej'?'Nej':null;
  const punkter=historik.map(h=>'<li>'+agarTidHtml(h.tid)+' · '+esc(h.rubrik)
   +(agarText(h.aktor)?' · '+esc(h.aktor):'')+(agarText(h.detalj)?'<p>'+esc(h.detalj)+'</p>':'')+'</li>').join('');
@@ -15315,7 +15315,7 @@ function agarBeslutHtml(pid,id,extra){
   +agarFalt('Alternativ',agarAlternativText(r.alternativ))+agarFalt('Vid ja',r.vid_ja)+agarFalt('Vid nej',r.vid_nej)
   +agarFalt('Oenighet',null)
   +agarFalt('Risk',r.risk)+agarFalt('Faktiskt beslut',svar)+agarFalt('Ansvarig för beslutet',ansvarig)
-  +agarFalt('Ställd av',r.fragat_av)+agarFalt('Verkställare enligt loggen',verkstallare)+agarFalt('Utfall',r.resultat)
+  +agarFalt('Ställd av',r.fragat_av)+agarFalt('Verkställare',null)+agarFalt('Utfall',r.resultat)
   +agarFalt('Ändringsorsak',r.omklassificerad_skal)+agarFalt('Beslutskommentar',r.kommentar)+'</dl>'
   +(agarText(r.detaljer)?'<details><summary>Hela sparade beslutsunderlaget</summary><p class="agar-sparad-text">'+esc(r.detaljer)+'</p></details>':'')
   +'<h3>Beslutshistorik</h3><ol class="agar-lista">'+punkter+'</ol>'
