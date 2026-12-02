@@ -13,6 +13,9 @@ declare
   aktiv_uppdrag integer;
   granskat_uppdrag public.agent_tasks;
   legacy_efter_kvitterad_worker boolean;
+  leverans public.zeus_projekt_kravbindning;
+  nya_krav jsonb;
+  ko_efter_kravbyte boolean;
   provbesok integer;
   agarko integer;
   vecka text;
@@ -119,6 +122,40 @@ begin
       if not found then
         raise exception 'acceptansprov 4: provworkerns kvittens tappade sin claim';
       end if;
+      -- Låt ägarens ordinarie kravväg ändra B efter 143. Återställ
+      -- enbart detta sidoprov före jämförelsen med den aktuella leveransen.
+      select * into strict leverans from public.zeus_projekt_kravbindning
+        where id = bygge.levererad_kravbindning and task_id = granskat_uppdrag.id;
+      begin
+        perform set_config('request.jwt.claims', current_setting('zeus.acceptansprov4_agare'), true);
+        nya_krav := public.zeus_projekt_satt_produktkrav(b,
+          '["Visa morgondagens timmar i det valda elområdet."]', '[]', '[]', 'agaren');
+        if (nya_krav->>'ny')::boolean is distinct from true
+           or (nya_krav->>'version')::integer is distinct from leverans.kravversion + 1
+           or nya_krav->>'sha256' is not distinct from leverans.kravhash
+           or (select levererad_kravbindning from public.zeus_projektbyggen where project_id = b)
+                is distinct from leverans.id then
+          raise exception 'acceptansprov 4: kravbytet gav inte en ny version ovanpå samma 143-kvitto';
+        end if;
+        perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+        legacy_id := public.zeus_projekt_uppdrag(b, 'marknad');
+        ko_efter_kravbyte := legacy_id is not null;
+        if (select count(*) from public.agent_tasks where projekt_id = b and projekt_typ = 'marknad')
+              <> ko_efter_kravbyte::integer
+           or (ko_efter_kravbyte and not exists (
+             select from public.agent_tasks where id = legacy_id and projekt_id = b
+               and projekt_typ = 'marknad' and status = 'pending' and source = 'projekt'
+               and kravversion = (nya_krav->>'version')::integer and kravhash = nya_krav->>'sha256')) then
+          raise exception 'acceptansprov 4: köns svar och den sparade kravversionen stämmer inte';
+        end if;
+        raise exception using errcode = 'PZ005', message = 'återställ kravbytet och eventuell köpost';
+      exception when sqlstate 'PZ005' then
+        null;
+      end;
+      if (public.zeus_projekt_krav_senaste(b)).sha256 is distinct from leverans.kravhash
+         or exists (select from public.agent_tasks where projekt_id = b and projekt_typ = 'marknad') then
+        raise exception 'acceptansprov 4: kravbytet eller en köpost blev kvar';
+      end if;
       legacy_id := public.zeus_projekt_uppdrag(b, 'marknad');
       legacy_efter_kvitterad_worker := exists (select 1 from public.agent_tasks
         where id = legacy_id and projekt_id = b and source = 'projekt'
@@ -155,6 +192,8 @@ begin
     'legacy_kan_koa_med_giltigt_organiskt_fixturmandat', legacy_uppdrag, 'legacy_cron_redo', exekverare_finns,
     'aktivt_verifieringsuppdrag', granskat_uppdrag.id, 'aktivt_verifieringsuppdrag_status', granskat_uppdrag.status,
     'legacy_med_giltigt_fixturmandat_efter_worker_kvittens', legacy_efter_kvitterad_worker,
+    'verifierad_kravversion', leverans.kravversion, 'ny_kravversion_i_sidoprov', nya_krav->'version',
+    'legacy_ko_efter_kravbyte_fore_ny_143', ko_efter_kravbyte,
     'veckorapport_hittar_projekt', rapport_observerad, '091_sidvisningar', besoksgraf.sidvisningar,
     'tekniska_provbesok', provbesok, 'verifierat_kundutfall', null, 'vantar_pa_agaren', agarko);
 end
