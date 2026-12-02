@@ -19,7 +19,7 @@ PROBE_DB = "zeus_selftest_g0_med_produkttester"
 REPO_ORG = "zeus-projekt-kvitto-prov"
 SYNTHETIC_REPO_ID = 38301232
 TEMPLATE_FILE = "ORDER.md"
-LEVERABEL = "docs/specifikation.md"
+LEVERABEL = "index.html"
 RPC = {
     "zeus_planrepo_ta_383": ":'p_run_id'::bigint",
     "zeus_planrepo_kontrollera_383": ":'p_project'::uuid, :'p_lease'::uuid, :'p_run_id'::bigint",
@@ -194,8 +194,8 @@ and (zeus_installning('bygge.planera_auto') #>> '{}') = 'false';
         raise RuntimeError("Samma aktiva Proceed, beslut och projektmandat måste finnas före provet.")
     gaps = value.get("gap", [])
     technical = [step for step in gaps if step.get("typ") == "bygg" and step.get("klass") == "A"
-                 and step.get("steg") == "Teknisk specifikation och databasdesign"
-                 and step.get("utfall") == "Specifikation som textdokument"]
+                 and step.get("steg") == "Första vattenståndsvyn"
+                 and step.get("utfall") == "Körbar HTML med tre provplatser"]
     if len(technical) != 1 or type(technical[0].get("nr")) is not int:
         raise RuntimeError("Den sparade baslinjen saknar det entydiga tekniska steget för textleverabeln.")
     return value | {"gap_step": technical[0]}
@@ -252,11 +252,11 @@ def plansvar(fixture, *, bound=True, gap_number=None):
     stage = fixture["gap_step"]
     prefix = f"[BASELINE {fixture['baseline']}] " if bound else ""
     plan = {
-        "motivering": prefix + "Ta fram den tekniska specifikationen och databasdesignen först.",
+        "motivering": prefix + "Bygg den första vattenståndsvyn för tre badplatser.",
         "delar": [{"nr": 1, "gap_steg": stage["nr"] if gap_number is None else gap_number,
-                   "titel": stage["steg"], "mal": "Beskriv designen för vattenstånd och badtemperatur för en ort.",
-                   "klart_nar": [f"{LEVERABEL} beskriver dataflöde, centimeter, Celsius, mättid, ort och saknad data."],
-                   "sokvagar": [LEVERABEL], "nya": [LEVERABEL], "uppskattad_sek": 3, "klass": "koda-liten"}],
+                   "titel": stage["steg"], "mal": "Bygg en sida för dagens vattenstånd och badtemperatur vid tre svenska badplatser med tydliga provdata.",
+                   "klart_nar": [f"{LEVERABEL} visar exakt tre namngivna provbadplatser, centimeter, Celsius, mättid och saknad data."],
+                   "sokvagar": [LEVERABEL], "nya": [], "uppskattad_sek": 3, "klass": "koda-liten"}],
     }
     return "Syntetiskt plansvar.\n\u0060\u0060\u0060json\n" + json.dumps(plan, ensure_ascii=False) + "\n\u0060\u0060\u0060"
 
@@ -326,13 +326,18 @@ def read_repo(db, fixture, task, github):
     assert listing["sha"] == github.head() and TEMPLATE_FILE in listing["sokvagar"]
     assert source["success"] and source["sha"] == github.head() and source["sokvag"] == TEMPLATE_FILE
     assert not source["avkortad"] and source["innehall"] == git_content == seed_content
+    page = tools["repo_las"]({"sokvag": LEVERABEL})
+    initial_page = run(["git", "-C", str(github.directory), "show",
+                        f"{github.head()}:{LEVERABEL}"]).stdout.decode()
+    assert page["success"] and not page["avkortad"] and page["sha"] == github.head()
+    assert page["innehall"] == initial_page and initial_page.strip()
     worker.spara_repo_lasta(client, task, fixture["worker"], read)
     proof = db.json("""
 select jsonb_build_object('id', id, 'repo', repo, 'sha', sha, 'status', status, 'lasta', lasta)
 from zeus_repo_lasningar where project_id=:'p'::uuid and task_id=:'task'::uuid;
 """, p=fixture["project"], task=task)
     assert proof["repo"] == github.repo and proof["sha"] == github.head()
-    assert proof["status"] == "ok" and proof["lasta"] == [TEMPLATE_FILE], proof
+    assert proof["status"] == "ok" and set(proof["lasta"]) == {TEMPLATE_FILE, LEVERABEL}, proof
     return proof
 
 

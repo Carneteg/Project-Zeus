@@ -18,6 +18,7 @@ set statement_timeout = '30s';
 set zeus.moln_dispatch_av = '1';
 select set_config('zeus.g0_fixture_owner_claims', :'g0_fixture_owner_claims', false) as owner_claims,
        set_config('zeus.g0_fixture_fall', :'g0_fixture_fall', false) as probe_case,
+       set_config('zeus.g0_fixture_rolloutputs', :'g0_fixture_rolloutputs', false) as role_outputs,
        set_config('zeus.g0_fixture_boardsvar', :'g0_fixture_boardsvar', false) as board_result,
        set_config('zeus.g0_fixture_kriterier', :'g0_fixture_kriterier', false) as owner_criteria \gset
 
@@ -28,7 +29,7 @@ declare
   agare_id constant uuid := (agare::jsonb ->> 'sub')::uuid;
   fall constant text := current_setting('zeus.g0_fixture_fall');
   tjanst constant text := '{"role":"service_role"}';
-  mening constant text := 'Bygg en enkel sida som visar aktuellt vattenstånd och badtemperatur på en ort.';
+  mening constant text := 'Bygg en sida som visar dagens vattenstånd och badtemperatur vid tre svenska badplatser, med prov.';
   metadata constant jsonb := jsonb_build_object('size', octet_length(mening), 'mimetype', 'text/plain',
     'eTag', '"' || md5(mening) || '"');
   v_forslag constant jsonb := current_setting('zeus.g0_fixture_kriterier')::jsonb;
@@ -161,7 +162,7 @@ begin
             'claim_kalla', pg_get_functiondef('public.claim_next_task_ws(uuid,text[])'::regprocedure));
       end if;
       update agent_tasks set status = 'running', started_at = now() where id = t.id and claimed_by = worker;
-      radresultat := case t.rad_roll when 'board' then boardsvar when 'domare' then
+      radresultat := case when t.rad_roll = 'board' then boardsvar when fall = 'med_produkttester' then current_setting('zeus.g0_fixture_rolloutputs')::jsonb ->> t.rad_roll when t.rad_roll = 'domare' then
         'KÖR (medel): SYNTETISKT domarsvar, villkor för källbelagd mätning.'
         else 'SYNTETISKT expertsvar för det isolerade provet.' end;
       update agent_tasks set status = 'completed', result = radresultat, completed_at = now()

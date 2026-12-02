@@ -1,6 +1,8 @@
 """Nätlöst hemvist för G0:s första ordinarie inlämning mot det redan lästa repot."""
 
 from pathlib import Path
+import hashlib
+from html.parser import HTMLParser
 import json
 import subprocess
 
@@ -8,8 +10,49 @@ from cloud import github_app, projektbygge, projektpr
 from cloud.test_projektbygge import FakeVaxel, tool
 
 
-DELIVERABLE = "docs/specifikation.md"
+DELIVERABLE = "index.html"
 PR_NUMBER = 7
+
+
+def page_fixture():
+    return '''<!doctype html>
+<html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vattenstånd och badtemperatur</title>
+<style>body{font:18px system-ui;margin:2rem;color:#183346;background:#eef7fa}main{max-width:70rem;margin:auto}section{display:flex;flex-wrap:wrap;gap:1rem}article{padding:1.5rem;background:white;border-radius:12px;flex:1;min-width:220px}small{display:block;color:#435e70}</style>
+<main><h1>Vattenstånd och badtemperatur</h1><p>Simulerade provvärden för tre svenska badplatser.</p><section>
+<article data-station="1"><h2>Provbadplats 1</h2><p>Vattenstånd <strong>12 cm</strong></p><p>Badtemperatur <strong>17,4 °C</strong></p><small>Mättid <time datetime="2026-12-02T10:00:00+01:00">2 december 10.00</time></small></article>
+<article data-station="2"><h2>Provbadplats 2</h2><p>Vattenstånd <strong>−8 cm</strong></p><p>Badtemperatur <strong>16,9 °C</strong></p><small>Mättid <time datetime="2026-12-02T10:05:00+01:00">2 december 10.05</time></small></article>
+<article data-station="3"><h2>Provbadplats 3</h2><p>Vattenstånd <strong>4 cm</strong></p><p>Badtemperatur <strong>Temperatur saknas</strong></p><small>Mättid <time datetime="2026-12-02T10:10:00+01:00">2 december 10.10</time></small></article>
+</section></main></html>'''
+
+
+def check_page(content):
+    class Stations(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.stations = []
+            self.times = []
+            self.text = []
+
+        def handle_starttag(self, tag, attrs):
+            values = dict(attrs)
+            if tag == 'article':
+                self.stations.append(values.get('data-station'))
+            if tag == 'time':
+                self.times.append(values.get('datetime'))
+
+        def handle_data(self, data):
+            self.text.append(data)
+
+    page = Stations()
+    page.feed(content)
+    assert page.stations == ['1', '2', '3']
+    assert len(set(page.times)) == 3 and all(page.times)
+    text = ' '.join(page.text)
+    for required in ('Provbadplats 1', 'Provbadplats 2', 'Provbadplats 3', '12 cm', '−8 cm',
+                     '4 cm', '17,4 °C', '16,9 °C', 'Temperatur saknas', 'Simulerade provvärden'):
+        assert required in text, required
+    assert text.count('°C') == 2
 RPC = {
     "zeus_byggorder_kontext": ":'p_task'::uuid",
     "zeus_byggorder_inlamnad": ":'p_order'::uuid, :'p_kostnad_sek'::numeric, :'p_pr'::integer, :'p_head'::text",
@@ -124,18 +167,15 @@ where id=:'korning'::uuid and task_id=:'task'::uuid
 """, korning=payload["korning_id"], task=payload["task_id"], order_id=order["id"])
     assert type(run_id) is int and run_id > 0
 
-    criteria = "\n".join(f"- {item}" for item in payload["klart_nar"])
-    specification = (f"# {payload['titel']}\n\n{payload['mal']}\n\n"
-                     "Projektet visar vattenstånd och badtemperatur för platsen i den godkända baslinjen.\n\n"
-                     f"## Klart när\n\n{criteria}\n")
+    specification = page_fixture()
     journal = projektbygge.journal_path(payload)
     order_file = projektbygge.order_path(payload)
     builder = FakeVaxel([
         [tool("write_file", 1, sokvag=DELIVERABLE, innehall=specification)],
         [tool("write_file", 2, sokvag=journal,
               innehall=f"# Byggjournal\n\n## Del {payload['del_nr']}: {payload['titel']}\n"
-                       f"Skrev {DELIVERABLE} från den godkända plandelens kriterier.\n"),
-         tool("klar", 3, sammanfattning="Specifikationen finns för den godkända plandelen.")],
+                       f"Skrev {DELIVERABLE} med tre provplatser och ett saknat temperaturvärde.\n"),
+         tool("klar", 3, sammanfattning="Första vattenståndsvyn finns för den godkända plandelen.")],
     ], kostnad=0)
     builder.modeller = {"fixture/local"}
 
@@ -164,6 +204,8 @@ where id=:'korning'::uuid and task_id=:'task'::uuid
     paths = set(github.git("diff", "--name-only", "--no-renames", base, head).decode().splitlines())
     assert paths == {DELIVERABLE, order_file, journal}, paths
     assert github.git("show", f"{head}:{DELIVERABLE}").decode().strip() == specification.strip()
+    actual_page = github.git("show", f"{head}:{DELIVERABLE}").decode()
+    check_page(actual_page)
     assert github.git("show", f"{head}:ORDER.md") == github.git("show", f"{base}:ORDER.md")
 
     assert len(db_adapter.submissions) == 1
@@ -175,8 +217,16 @@ where id=:'korning'::uuid and task_id=:'task'::uuid
     assert row["verifierad_sha"] is None and submitted["kvitton"] == 0
     assert submitted["ordrar"] == initial["ordrar"] == 1
     _submit_replay(db, args, submitted)
-    return {
+    evidence = {
         "project_id": fixture["project"], "plan_id": plan["plan"], "order_id": order["id"],
         "repo": github.repo, "base_sha": base, "head_sha": head, "pr_nummer": PR_NUMBER, "run_id": run_id,
         "status": "granskas", "ok": False, "ci": "ej_observerad", "conditional": True,
+        "build_started": True, "start_status": initial['order']['status'],
+        "source_file": DELIVERABLE, "station_count": 3,
+        "source_sha256": hashlib.sha256(actual_page.encode()).hexdigest(),
     }
+    evidence_dir = Path(__file__).resolve().parents[2] / 'g0-buildstart-evidence'
+    evidence_dir.mkdir(exist_ok=True)
+    (evidence_dir / 'index.html').write_text(actual_page)
+    (evidence_dir / 'buildstart.json').write_text(json.dumps(evidence, ensure_ascii=False, indent=2))
+    return evidence

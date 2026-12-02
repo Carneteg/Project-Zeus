@@ -23,8 +23,8 @@ if [[ $# == 1 ]]; then
     verifiera "$X6/$ATER" c0193b71c9c67e008fff85f9a0df8abb9d717718
     verifiera "$X6/cloud/provision.py" e1f03d3e8c087feeaa853d7f317b9e6f953e02c7
     verifiera "$X6/cloud/rpc_http.py" f82a4c5fcaf1aec8c2db4e3322bbee954c104d5f
-    verifiera "$REPO/$BASELINE" 41a17d9b2a6c159d3ea2e6d0bf50959bc668d5fb
-    verifiera "$REPO/$HARNESS" 296471f764ba32d75bf0baf0b14c9ffc6f66a4d5
+    verifiera "$REPO/$BASELINE" d4985b725fea8054f9173ff32728b681ca5349a8
+    verifiera "$REPO/$HARNESS" 60cbc83584f870b1060c8916f43b6bdc65c7b924
     echo 'Stapelprov med separat pinnad 383.'
 else
     [[ -r "$X6/$MIG" && -r "$X6/$ATER" ]]
@@ -65,3 +65,8 @@ harness.write_text(old.replace(kallrad, kallrad +
     '    python3 -I "$DB_DIR/g0_repokvitto_worker.py" "$PG_CONTAINER" "$FALL_DB" "$TMP"\n'))
 PY
 env -i PATH="$PATH" LANG=C.UTF-8 LC_ALL=C.UTF-8 bash "$PROVTMP/repo/$HARNESS"
+mkdir -p "$REPO/.zeus-ci/buildstart-result"
+cp "$PROVTMP/repo/g0-buildstart-evidence/index.html" "$PROVTMP/repo/g0-buildstart-evidence/buildstart.json" \
+  "$PROVTMP/repo/g0-rad-rolloutputs.json" "$PROVTMP/repo/g0-rad-simulation-results.json" \
+  "$REPO/.zeus-ci/buildstart-result/"
+git -C "$REPO" rev-parse HEAD > "$REPO/.zeus-ci/buildstart-result/candidate-sha.txt"

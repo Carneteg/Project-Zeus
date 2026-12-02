@@ -8,6 +8,9 @@ DB_DIR="$REPO/tests/db"
 TMP=$(mktemp -d)
 PG_CONTAINER="zeus-g0-mandat-${TMP##*.}"
 DB=zeus_selftest_g0
+cd "$REPO"
+python3 scripts/prov/g0_rad_simulering.py
+ROLL_OUTPUTS=$(cat g0-rad-rolloutputs.json)
 cleanup() {
   if [[ -n "${PG_CONTAINER_ID:-}" ]]; then
     docker rm -f "$PG_CONTAINER_ID" >/dev/null 2>&1 || true
@@ -121,6 +124,9 @@ for fall in med_produkttester med_delprov utan_produkttester styrelsen_vantar st
     'Effort: S — en lässida.' \
     'Teknisk svårighet: Låg — två observationsvärden.' \
     'Affärspotential: Osäker — kundbevis ingår inte.')
+  if [[ "$fall" == med_produkttester ]]; then
+    STYRELSESVAR=$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).board)' "$ROLL_OUTPUTS")
+  fi
   KRITERIER=$(node - "$REPO/sites-admin/src/js/05b-ide-produkttester.js" "$fall" "$STYRELSESVAR" <<'JS'
 const {readFileSync} = require("node:fs");
 const [path, testCase, boardText] = process.argv.slice(2);
@@ -139,7 +145,7 @@ JS
   pg -d postgres -c "create database $FALL_DB template $DB" \
     -c "alter database $FALL_DB set zeus.g0_fixture = 'local-only'"
   pg -At -d "$FALL_DB" -v "g0_fixture_owner_claims=$AGARE" -v "g0_fixture_fall=$fall" \
-    -v "g0_fixture_boardsvar=$STYRELSESVAR" -v "g0_fixture_kriterier=$KRITERIER" -f - < "$DB_DIR/g0_mandat.sql"
+    -v "g0_fixture_rolloutputs=$ROLL_OUTPUTS" -v "g0_fixture_boardsvar=$STYRELSESVAR" -v "g0_fixture_kriterier=$KRITERIER" -f - < "$DB_DIR/g0_mandat.sql"
   if [[ "$fall" == med_produkttester ]]; then
     pg -At -d "$FALL_DB" -v "g0_fixture_owner_claims=$AGARE" -f - < "$DB_DIR/g0_mandat_baslinje.sql"
   fi

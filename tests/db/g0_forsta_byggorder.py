@@ -46,7 +46,7 @@ group by p.id,a.id;
     order, = saved["ordrar"]
     stage = plan["del"]
     assert order["del_nr"] == stage["nr"] == 1 and order["forsok"] == 0
-    assert order["status"] == "planerad" and order["sokvagar"] == stage["sokvagar"] == ["docs/specifikation.md"]
+    assert order["status"] == "planerad" and order["sokvagar"] == stage["sokvagar"] == ["index.html"]
     assert order["project_id"] == project
     assert order["plan_id"] == plan["plan"] and order["klart_nar"] == stage["klart_nar"]
     assert db.json(no_order, p=project) == 1
@@ -109,7 +109,7 @@ select jsonb_build_object('orderstatus',o.status,'modell',o.bygg_modell,'klass',
     payload = db.json("select public.zeus_moln_bygge_start(:'job'::uuid,:'r'::bigint);",
                       service=True,job=job,r=str(RUN_ID))
     assert payload and (payload["order_id"],payload["project_id"],payload["repo"]) == (oid,project,github.repo), payload
-    assert payload["del_nr"] == 1 and payload["sokvagar"] == ["docs/specifikation.md"]
+    assert payload["del_nr"] == 1 and payload["sokvagar"] == ["index.html"]
     assert db.json("select count(*) from zeus_moln_korningar where byggorder_id=:'o'::uuid and status='startad';",o=oid)==1
     return order | {"molnbygg_payload":payload}
 

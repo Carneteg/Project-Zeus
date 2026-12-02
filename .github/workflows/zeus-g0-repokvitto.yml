@@ -1,4 +1,4 @@
-name: G0 till privat repo och läskvitto
+name: G0 från tre badplatser till första sidfil
 
 on:
   pull_request:
@@ -29,7 +29,7 @@ jobs:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       contains(github.event.pull_request.labels.*.name, 'klar-for-merge')
-    name: G0 till X6 och planeringsclaim på PG16
+    name: G0 till första byggda sidfil på PG16
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -37,14 +37,14 @@ jobs:
         with:
           persist-credentials: false
       - name: Hämta separat X6 endast för den staplade provgrenen
-        if: (github.head_ref == 'codex/g0-projektets-repokvitto' || github.head_ref == 'codex/g0-forsta-byggorder') && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
+        if: (github.head_ref == 'codex/g0-projektets-repokvitto' || github.head_ref == 'codex/g0-forsta-byggorder' || github.head_ref == 'codex/g0-tre-badplatser-byggstart') && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
         uses: actions/checkout@v4
         with:
           ref: 3264da733183115a9fbdf0610e98e5c055ba5d60
           path: .zeus-ci/x6-383
           persist-credentials: false
       - name: Markera saknat X6-beroende
-        if: (github.head_ref != 'codex/g0-projektets-repokvitto' && github.head_ref != 'codex/g0-forsta-byggorder') && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
+        if: (github.head_ref != 'codex/g0-projektets-repokvitto' && github.head_ref != 'codex/g0-forsta-byggorder' && github.head_ref != 'codex/g0-tre-badplatser-byggstart') && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
         run: |
           echo 'G0-repokvittot kan inte prövas: kandidatgrenen saknar X6:s migration 383.' >&2
           exit 1
@@ -52,5 +52,11 @@ jobs:
         if: hashFiles('supabase/migrations/383_planens_repokvitto.sql') != ''
         run: sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups -- bash scripts/g0_repokvitto.sh
       - name: Prova den staplade branchens exakt pinnade X6
-        if: (github.head_ref == 'codex/g0-projektets-repokvitto' || github.head_ref == 'codex/g0-forsta-byggorder') && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
+        if: (github.head_ref == 'codex/g0-projektets-repokvitto' || github.head_ref == 'codex/g0-forsta-byggorder' || github.head_ref == 'codex/g0-tre-badplatser-byggstart') && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
         run: sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups -- bash scripts/g0_repokvitto.sh .zeus-ci/x6-383
+      - name: Spara första sidfilen och provets byggkvitto
+        uses: actions/upload-artifact@v4
+        with:
+          name: g0-tre-badplatser-byggstart
+          path: .zeus-ci/buildstart-result/
+          if-no-files-found: error

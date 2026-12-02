@@ -39,16 +39,16 @@ create function pg_temp.modellsvar(p_fel_citat boolean) returns text language sq
       'nulage', jsonb_build_object('finns', jsonb_build_array(
         jsonb_build_object('text', 'Idén är godkänd men inget är byggt: det finns inget repo och inga ägarfiler.',
           'kallor', jsonb_build_array(jsonb_build_object('sokvag', 'ide/kort', 'citat', 'Projektet har inget läsbart repo och inga ägarfiler; det här är dess underlag.'))),
-        jsonb_build_object('text', 'Mandatet kräver att vattenståndet visas i centimeter.',
+        jsonb_build_object('text', 'Mandatet kräver att vattenståndet visas i centimeter för tre svenska badplatser.',
           'kallor', jsonb_build_array(jsonb_build_object('sokvag', 'ide/kort', 'citat', 'Vattenstånd i centimeter visas'))),
         jsonb_build_object('text', 'Mandatet kräver att badtemperatur i grader Celsius, mättid och ort går att se.',
           'kallor', jsonb_build_array(jsonb_build_object('sokvag', 'ide/kort', 'citat',
             case when p_fel_citat then 'Vattenståndet är bekräftat av tiotusen betalande användare.'
                  else 'Badtemperatur i grader Celsius visas med mättid och ort' end))))),
       'action_plan', jsonb_build_array(
-        jsonb_build_object('nr', 1, 'text', 'Teknisk specifikation och databasdesign. Klart när båda ligger under docs/.'),
+        jsonb_build_object('nr', 1, 'text', 'Första vattenståndsvyn. Klart när index.html visar tre badplatser.'),
         jsonb_build_object('nr', 2, 'text', 'Prioriterad arbetslista för fas 1. Klart när den är ordnad efter beroenden.')),
-      'oppna_fragor', jsonb_build_array('Vilken mätort ska prioriteras?', 'Vilket är projektets syfte enligt dig?'),
+      'oppna_fragor', jsonb_build_array('Vilka stationer täcker de tre badplatserna?', 'Vilket är projektets syfte enligt dig?'),
       'agarens_avsikt', jsonb_build_object('syfte', 'okänt – fråga ägaren', 'malgrupp', 'okänt – fråga ägaren',
         'intaktsmodell', 'okänt – fråga ägaren', 'tillvaxtmal', 'okänt – fråga ägaren', 'exit_agande', 'okänt – fråga ägaren',
         'marknadsposition', 'okänt – fråga ägaren', 'framgang', 'okänt – fråga ägaren', 'hemsida', 'okänt – fråga ägaren',
@@ -59,7 +59,7 @@ create function pg_temp.modellsvar(p_fel_citat boolean) returns text language sq
       'intakt_3m_sek', null, 'intakt_12m_sek', null, 'aldrig', jsonb_build_array('Inga externa effekter utan mandat'),
       'karaktar', 'Kompletteras av ägaren'),
     'gap', jsonb_build_array(
-      jsonb_build_object('nr', 1, 'steg', 'Teknisk specifikation och databasdesign', 'utfall', 'Specifikation som textdokument',
+      jsonb_build_object('nr', 1, 'steg', 'Första vattenståndsvyn', 'utfall', 'Körbar HTML med tre provplatser',
         'flyttar', 'validering', 'typ', 'bygg', 'klass', 'A', 'arbetsform', 'isolerad', 'kraver', '[]'::jsonb,
         'avsikt', '[]'::jsonb, 'vantar_pa', '[]'::jsonb)))::text || E'\n```'
 $$;
