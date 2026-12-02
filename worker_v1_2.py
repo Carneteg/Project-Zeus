@@ -1570,6 +1570,7 @@ def build_rad_goal(rad, skill, experts=None, names=None, lage=None, domare=None)
             + ("\n\n".join(parts) if parts else "(inga experter)")
         )
         if skill.get("roll") == "board":
+            tail += BOARD_TAGGREGEL
             d = domare or {}
             if d.get("status") == "completed" and (d.get("result") or "").strip():
                 dtext = (d["result"] or "").strip()[:RAD_RESULT_MAX_CHARS]
@@ -1594,6 +1595,35 @@ def build_rad_goal(rad, skill, experts=None, names=None, lage=None, domare=None)
     if rad.get("ide_id") and experts is not None:
         tail += IDE_SIGNAL_REGEL
     return head + tail + BOARD_HARD_LINES
+
+
+# Idéanalysen (073): rådets experter, Domaren och The board för en idé. Känns igen på uppdragets rad_id och rad_roll
+# och på att rådsraden i databasen har ide_id, aldrig på målsträngen. Ett råd inför ett schema (utan ide_id) räknas inte.
+IDEANALYS_ROLLER = ("expert", "domare", "board")
+IDEANALYS_VERIFIERINGSFORSOK = 3
+
+
+def ar_ideanalys(task, rad):
+    """True bara för ett rådsuppdrag vars råd bedömer en idé (zeus_rad.ide_id)."""
+    return bool(task.get("rad_id") and task.get("rad_roll") in IDEANALYS_ROLLER
+                and rad and rad.get("id") == task.get("rad_id") and rad.get("ide_id"))
+
+
+# Taggregeln i The boards skilltext (073, "Tag every line ...") ligger i databasen och har kontrollsumma; den ändras
+# inte här. Den här raden står i målet, som både The board och verifieraren läser, så att de tolkar regeln lika:
+# rubriker, titel och metadatarader är struktur, inte påståenden (drift 2026-12-02, idé 48d7014a). Regeln gäller
+# filen, inte summary: summaryns fasta rader läses av Kommandobryggan (ideBedomning, ideStyrelseEkonomi) och ska
+# stå utan tagg.
+BOARD_TAGGREGEL = (
+    "\n\nTAGGREGELN (gäller både dig och verifieraren): \"Tag every line\" gäller memot och mötet i the-board.md, "
+    "inte summary i finish_task. I filen ska varje rad som säger något i sak, alltså påstående, bedömning, siffra, "
+    "röst, fråga eller rekommendation, börja med VERIFIED FACT, ASSUMPTION, AGENT OPINION, QUESTION eller "
+    "RECOMMENDATION. Titel, rubriker (ROUND 1–3, platsernas namn, CHAIRMAN, BOARD MEMO och memots numrerade "
+    "avsnitt) och metadatarader (Idea, Date, Decision being evaluated) är struktur och taggas inte. En rubrikrad, "
+    "även ett numrerat avsnitt, bär bara rubriken: innehållet står på egna taggade rader under den. "
+    "Summary i finish_task taggas inte: beslutskoden först, säkerhet, budget per post, stoppvillkor och de tre "
+    "raderna Effort:, Teknisk svårighet: och Affärspotential: står exakt som LEVERANS kräver, med etiketten först "
+    "på raden och utan tagg.")
 
 
 # Migration 126 (BO-ZEUS-02): for an idea, the judge and The board weigh the
@@ -2673,11 +2703,12 @@ def rad_utlatande_for_schema(client, schedule_id, now=None):
     )
 
 
-def prepare_rad_task(client, task, root=None, snapshot=None):
+def prepare_rad_task(client, task, root=None, snapshot=None, utfall=None):
     """(goal, tool_policy) for a council task. Raises when the council, the
     skill or the text does not check out; the task then fails without a
     model call. snapshot() gives the portfolio view for a council held
-    before a schedule."""
+    before a schedule. utfall, when given, gets ideanalys: True when the
+    council assesses an idea (zeus_rad.ide_id, migration 073)."""
     rad = _rad_one(client, "zeus_rad", "id", task["rad_id"])
     skill = _rad_one(client, "zeus_rad_skills", "id", task["rad_skill"],
                      "id,namn,roll,text,sha,aktiv")
@@ -2699,6 +2730,8 @@ def prepare_rad_task(client, task, root=None, snapshot=None):
         domare = rows[0] if rows else None
     lage = rad_lage(snapshot) if rad.get("schedule_id") and snapshot else None
     root = root or Path(__file__).resolve().parent
+    if utfall is not None:
+        utfall["ideanalys"] = ar_ideanalys(task, rad)
     return (build_rad_goal(rad, skill, experts, names, lage, domare),
             make_rad_tool_policy(root, rad["mapp"]))
 
@@ -3857,11 +3890,13 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     beslut_underlag = None
     projekt_underlag = None
     projekt_block = ""
+    rad_utfall = {}
     if task.get("rad_id"):
         try:
             goal, extra["tool_policy"] = prepare_rad_task(
                 client, task,
-                snapshot=lambda: make_board_ops(client, worker_id, task_id)["board_state"]({}))
+                snapshot=lambda: make_board_ops(client, worker_id, task_id)["board_state"]({}),
+                utfall=rad_utfall)
             if task.get("rad_roll") == "expert":
                 # build_rad_goal asks an expert for a summary in at most
                 # RAD_EXPERT_SUMMARY_LINES lines; the agent checks it in code.
@@ -4064,6 +4099,11 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         extra["model_client"] = vaxel
         # Other Växel tasks get one finish attempt to limit spend.
         extra["max_verify_attempts"] = 1
+        if rad_utfall.get("ideanalys"):
+            # Idéanalysen (rådet, Domaren, The board för en idé) rättar sig med verifierarens skäl, som planeringen.
+            # Samma Växelklient används för varje rättning och verifiering: varje anrop reserverar mot samma
+            # uppdragsbudget.
+            extra["max_verify_attempts"] = IDEANALYS_VERIFIERINGSFORSOK
         if vaxel.underkannanden:
             log_db_event(client, "task_escalated", {"underkannanden": vaxel.underkannanden},
                          task_id=task_id, worker_id=worker_id)
