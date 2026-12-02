@@ -76,8 +76,8 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);fon
 h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.15}
 a{color:var(--lank)}
 button,input,select,textarea{font:inherit;color:inherit}
-button{min-height:44px;padding:0 16px;border:1px solid var(--kant);background:var(--yta);border-radius:10px;cursor:pointer}
-button.primar{background:var(--lank);border-color:var(--lank);color:#fff;font-weight:600}
+button,summary.primar{min-height:44px;padding:0 16px;border:1px solid var(--kant);background:var(--yta);border-radius:10px;cursor:pointer}
+button.primar,summary.primar{background:var(--lank);border-color:var(--lank);color:#fff;font-weight:600}
 input,select,textarea{min-height:44px;width:100%;padding:0 12px;border:1px solid var(--kant);border-radius:10px;background:var(--yta)}
 /* 225 (Tobias skärmdump 2026-11-05): rullgardinens lista ritas av webbläsaren och ärvde ljus text på vit botten.
    Listan följer temat (color-scheme) och varje val har temats yta och text; ett inaktiverat val är dämpat men läsbart. */
@@ -285,6 +285,8 @@ label.ide-kryss,.ide-falt label.ide-kryss{flex-direction:row;align-items:center;
 .ide-underlag{background:var(--bg);border:1px solid var(--kant);border-radius:var(--radie-s);padding:10px 12px;min-width:0;overflow-wrap:anywhere}.ide-underlag p{margin:6px 0;font-size:14px}
 .ide-val{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}.ide-val label{display:flex;flex-direction:column;gap:4px;font-size:14px}
 .ide-ny{border-top:1px solid var(--kant);margin-top:8px}.ide-ny>.formular,.ide-ny form{max-width:720px}
+.ide-ny>summary.primar{display:inline-flex;align-items:center;margin-top:12px;list-style:none}
+.ide-ny>summary.primar::-webkit-details-marker{display:none}
 .ide-karta-rull{overflow-x:auto;max-width:100%;border:1px solid var(--kant);border-radius:var(--radie-s);background:var(--bg);padding:6px;margin:8px 0}
 .ide-karta-svg text{font:12px var(--font);fill:var(--text)}
 .ide-karta-svg .sk-lager{font-weight:600;fill:var(--dampad)}.ide-karta-svg .sk-status{font-size:11px;fill:var(--dampad)}
@@ -575,9 +577,9 @@ body{background-color:var(--bg);background-image:var(--bg-glod);background-attac
 .meny-rubrik{letter-spacing:.12em;font-size:10.5px}
 .innehall h1{letter-spacing:-.01em}
 .inloggning{background:var(--glas);border-color:var(--glas-kant);backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur))}
-button{border-color:var(--glas-kant);background:var(--glas-2);transition:transform var(--snabb),border-color var(--snabb),background var(--snabb)}
-button:hover:not(:disabled){border-color:var(--glas-kant-2)}
-button.primar{color:var(--yta)}
+button,summary.primar{border-color:var(--glas-kant);background:var(--glas-2);transition:transform var(--snabb),border-color var(--snabb),background var(--snabb)}
+button:hover:not(:disabled),summary.primar:hover{border-color:var(--glas-kant-2)}
+button.primar,summary.primar{color:var(--yta)}
 /* Farliga knappar: röd text på röd ton, fylls vid hover. Vit text på --fel klarar inte AA i mörkt tema. */
 button.farlig{background:var(--fel-bg);border-color:var(--fel);color:var(--fel)}
 button.farlig:hover:not(:disabled){background:var(--fel);color:var(--yta)}
@@ -1394,8 +1396,8 @@ body[data-vy="zeus/installningar"] .innehall{max-width:1800px}
 .kort,.siffra,.projektkort{border:1px solid var(--kant);border-radius:10px;background:var(--yta);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .kort{padding:22px 24px;margin:0 0 18px}
 .kort h2{font-size:15px;line-height:1.5;font-weight:600;margin:0 0 15px;letter-spacing:0}
-button,input,textarea,select{border-radius:6px}
-button.primar{background:light-dark(#6844c7,#7655d6);border-color:transparent;color:#fff}
+button,summary.primar,input,textarea,select{border-radius:6px}
+button.primar,summary.primar{background:light-dark(#6844c7,#7655d6);border-color:transparent;color:#fff}
 button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--fk-lila);outline-offset:3px}
 .fraga-flytande{display:none}
 #ckSkal.ck-modern{max-width:none}
@@ -6706,7 +6708,7 @@ function ideUnderlagHtml(){
 function ideNyHtml(){
  const dis=!ideRaderna()||ideUppUpptagen||ideUppOsaker?' disabled':'',skapaDis=ideKanSkriva()?'':' disabled',text=ideUppKalla==='text';
  const falt=(n,l,max=2000)=>'<label>'+l+'<textarea name="'+n+'" minlength="3" maxlength="'+max+'" rows="2" required></textarea></label>';
- return '<details class="ide-ny" data-ide-oppen="ny"'+ideOppen('ny')+'><summary>Ny idé</summary>'
+ return '<details class="ide-ny" data-ide-oppen="ny"'+ideOppen('ny')+'><summary class="primar">Ny idé</summary>'
   +'<ol class="ide-lista-punkt"><li><strong>Välj underlag:</strong> en fil (txt, md, pdf eller docx) eller inklistrad text.</li><li><strong>Ladda upp och analysera.</strong> Zeus läser underlaget och skapar ett idékort.</li><li><strong>Bedömning:</strong> expertgranskningar, Domaren och Styrelsen bedömer idén. Den dyker sedan upp i tratten för ditt beslut.</li></ol>'
   +'<p class="dampad">Underlaget lagras privat. Är molnet stoppat väntar uppdraget i kön och analyseras när molnet är igång igen; molnets läge syns under Zeus · Läge och drift.</p>'
   +'<form class="formular" id="ideLadda" data-ide-form="ladda"><fieldset class="ide-falt"><legend>Underlag</legend><label class="ide-kryss"><input type="radio" name="kallval" value="fil" data-ide-kallval'+(text?'':' checked')+'> Välj fil</label><label class="ide-kryss"><input type="radio" name="kallval" value="text" data-ide-kallval'+(text?' checked':'')+'> Klistra in text</label></fieldset>'
@@ -9802,8 +9804,8 @@ document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.tradForm)
 //    Codex läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'390',
- datum:'2026-12-01',
+ migration:'395',
+ datum:'2026-12-02',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Codex)
  // och mig (migrationen som införde kortet).
