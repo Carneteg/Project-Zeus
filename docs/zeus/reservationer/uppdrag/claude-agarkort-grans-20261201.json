@@ -1,0 +1,18 @@
+{
+  "id": "claude-agarkort-grans-20261201",
+  "vad": "Gränsen för ägarkortet \"Skyddad merge\" (Tobias 2026-12-01, ordagrant \"ja, bygg gränsen\"): scripts/cockpit_atgarder.py sätter agare_kravs med agarkort_krav(filer) i stället för hela C-listan. Kort bara när PR:en ändrar styrfilerna, Claudes egna grindar (mergevakten, driftgrinden, DRIFT_JA, obligatoriska kontroller, granskningsregeln, reservationsreglerna, gränsen själv), pengar, nycklar eller nödstopp, eller raderar data; varje stopp i driftklassaren ger kort utom en uttrycklig lista över ofarliga slag, och kontrakt.yml/zeus-quality.yml är fria bara för nya hela steg sist i ett jobb (YAML på bas och head); osäker klassning ger kort. Skälen följer med som agare_skal. Ingen migration, mergevakten och C-listan oförändrade.",
+  "kedjesteg": "Ägarkortets gräns",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "scripts/cockpit_atgarder.py, tests/test_cockpit_atgarder.py, tests/test_arbetslage_synk.py (mockar för actions/runs), tests/test_migration_347.py (en källrad), supabase/migrations/395_agarkort_godkann.sql, supabase/rollback/395_agarkort_godkann.sql, tests/test_migration_395.py, tests/db/agarkort_395.sh, tests/db/agarkort_395.sql, docs/zeus/reservationer/migrationer/395.json (egen rad), docs/zeus/reservationer/uppdrag/claude-agarkort-grans-20261201.json (egen rad); delade: supabase/migrations/STATUS.json (egen post 395), tests/db/selftest.sh (395 skjuts upp, slutprov 395 i slut-3), docs/zeus/CI.md (slut-3)",
+  "klart": "Mergad PR; Cockpit skapar inte längre Skyddad merge-kort för PR:er utanför de fyra punkterna (SELECT på zeus_agarbeslut efter nästa synk).",
+  "beroenden": [
+    "274, 277, 316, 317 och 320 i drift (395 kräver dem)"
+  ],
+  "kraver_tobias": "Ja: PR:en ändrar scripts/cockpit_atgarder.py (gränsen) och migration 395 ersätter mergevakten och Cockpits rapport; ägarkort och drift-ja bundet till 395:s sha256.",
+  "lage": "Byggd lokalt på claude/agarkort-grans; origin/main 7ff776f9 inmergad (ea302fd4), UNDERKÄNN på ea302fd4 rättad (39096558), och Tobias \"Bygg hela lösningen nu\" (2026-12-01) byggd ovanpå: GODKÄNN-vägen i Python och migration 395. UNDERKÄNN på 3190cab8 rättat ovanpå. Pushad som PR #1247 (av samordnaren). Migrationen omnumrerad 394 -> 395 (krock med Codex #1233, öppnad före).",
+  "gren": "claude/agarkort-grans",
+  "pr": 1247
+}
