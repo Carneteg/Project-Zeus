@@ -114,6 +114,26 @@ select jsonb_build_object('orderstatus',o.status,'modell',o.bygg_modell,'klass',
     return order | {"molnbygg_payload":payload}
 
 
+def prove_build_phase(db, project):
+    before = db.json("select to_jsonb(phase) from board_projects where id=:'p'::uuid;", p=project)
+    assert before == 'Idé', before
+    for expected in ('Validering', 'Bygge'):
+        db.json('select to_jsonb(public.zeus_fasgrind_svep());')
+        observed = db.json("""
+select jsonb_build_object('phase',p.phase,'grind',to_jsonb(s),
+ 'grindfel',(select jsonb_agg(data) from agent_events
+   where event_type='fassteg_auto_fel' and data->>'project_id'=p.id::text))
+from board_projects p left join zeus_cell_styrning s on s.project_id=p.id where p.id=:'p'::uuid;
+""", p=project)
+        assert observed['phase'] == expected, observed
+    changes = db.json("""
+select jsonb_agg(jsonb_build_object('fran',fran,'till',till) order by id)
+from zeus_sjalvandring where project_id=:'p'::uuid and vad='fas' and angrad_at is null;
+""", p=project)
+    assert changes == [{'fran':'Idé','till':'Validering'}, {'fran':'Validering','till':'Bygge'}], changes
+    print('G0: samma projekt nådde Bygge via två ordinarie och loggade fasgrindssvep.', flush=True)
+
+
 def prove_in_clone(original, fixture, github, plan, directory):
     # Unshare i CI ger testprocessen endast loopback, och nummer 1232 har verifierat databasens nätlösa behållare.
     if {name for _, name in socket.if_nameindex()} != {"lo"}:
@@ -131,6 +151,7 @@ and current_setting('zeus.g0_fixture',true)='local-only' and to_regclass('supaba
         assert match, "Den etablerade ägarfixturen saknas."
         fixture_capacity(db)
         order = approval(db,fixture["project"],plan,json.loads(match.group(1)))
+        prove_build_phase(db, fixture['project'])
         print("G0: ett simulerat ägar-ja gav exakt en verklig planbunden byggorder efter två nekade anrop.",flush=True)
         started = start_worker(db, fixture, github, plan, order)
         status = db.json("select to_jsonb(status) from zeus_byggplaner where id=:'id'::uuid;", id=plan["plan"])

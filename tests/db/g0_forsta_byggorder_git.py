@@ -156,6 +156,8 @@ def prove_submission(db, fixture, github, plan, order, checkout_dir):
     assert base == plan["repo_last_sha"] and plan["repo_lasning_id"]
     initial = db.json(ORDER_SNAPSHOT, order_id=order["id"])
     assert initial["order"]["status"] == "byggs"
+    project_phase = db.json("select to_jsonb(phase) from board_projects where id=:'p'::uuid;", p=fixture['project'])
+    assert project_phase == 'Bygge', project_phase
     assert initial["order"]["plan_id"] == plan["plan"] and initial["order"]["del_nr"] == payload["del_nr"]
     assert initial["order"]["head_sha"] is None and initial["order"]["pr_nummer"] is None
     assert initial["kvitton"] == 0
@@ -222,6 +224,7 @@ where id=:'korning'::uuid and task_id=:'task'::uuid
         "repo": github.repo, "base_sha": base, "head_sha": head, "pr_nummer": PR_NUMBER, "run_id": run_id,
         "status": "granskas", "ok": False, "ci": "ej_observerad", "conditional": True,
         "build_started": True, "start_status": initial['order']['status'],
+        "project_phase": project_phase,
         "source_file": DELIVERABLE, "station_count": 3,
         "source_sha256": hashlib.sha256(actual_page.encode()).hexdigest(),
     }
