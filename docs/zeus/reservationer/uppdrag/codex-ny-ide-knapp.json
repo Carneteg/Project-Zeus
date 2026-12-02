@@ -6,7 +6,7 @@
   "granskare": "fristående granskare",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "sites-admin/v3/src/js/50b-ideer-vy.js, befintliga primärknapps- och idéregler i sites-admin/v3/src/css, genererad sites-admin/v3/index.html samt idévyns klientprov och denna uppdragsrad.",
+  "skrivomrade": "sites-admin/v3/src/js/50b-ideer-vy.js, befintliga primärknapps- och idéregler i sites-admin/v3/src/css, genererad sites-admin/v3/index.html samt idévyns klientprov och v3:s designprov och denna uppdragsrad.",
   "klart": "Ny idé och Komplettera har samma primärknappsstil. Mus, Enter och mellanslag kan öppna och stänga formuläret.",
   "beroenden": "V3:s befintliga details/summary och gemensamma knappstil.",
   "kraver_tobias": "Direkt beställning den 2 december.",
