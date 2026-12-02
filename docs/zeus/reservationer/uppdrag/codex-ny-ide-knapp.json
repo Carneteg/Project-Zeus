@@ -11,5 +11,6 @@
   "beroenden": "V3:s befintliga details/summary och gemensamma knappstil.",
   "kraver_tobias": "Direkt beställning den 2 december.",
   "lage": "Samordnat i #143.",
-  "gren": "codex/ny-ide-knapp"
+  "gren": "codex/ny-ide-knapp",
+  "pr": 1263
 }
