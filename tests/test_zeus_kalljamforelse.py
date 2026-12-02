@@ -30,6 +30,7 @@ class SourceFixture:
         self.calls = []
         self.responses = {self.base: {"id": compare.REPO_ID, "full_name": compare.REPO, "private": False}}
         self.blobs = {}
+        self.tree_ids = {compare.BEFORE: "1" * 40, compare.AFTER: "2" * 40}
         for ref, text, date in (
             (compare.BEFORE, BEFORE, "2026-11-07T15:19:36Z"),
             (compare.AFTER, AFTER, "2026-12-01T15:05:49Z"),
@@ -37,9 +38,12 @@ class SourceFixture:
             raw = text.encode("utf-8")
             blob = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
             self.blobs[ref] = blob
-            self.responses[self.commit(ref)] = {"sha": ref, "commit": {"committer": {"date": date}}}
+            self.responses[self.commit(ref)] = {
+                "sha": ref, "commit": {"committer": {"date": date}, "tree": {"sha": self.tree_ids[ref]}},
+            }
             self.responses[self.tree(ref)] = {
-                "truncated": False, "tree": [{"path": compare.DOCUMENT, "type": "blob", "mode": "100644", "sha": blob}]
+                "sha": self.tree_ids[ref], "truncated": False,
+                "tree": [{"path": compare.DOCUMENT, "type": "blob", "mode": "100644", "sha": blob}],
             }
             self.responses[self.file(ref)] = {
                 "path": compare.DOCUMENT, "type": "file", "encoding": "base64",
@@ -50,7 +54,7 @@ class SourceFixture:
         return f"{self.base}/commits/{ref}"
 
     def tree(self, ref):
-        return f"{self.base}/git/trees/{ref}?recursive=1"
+        return f"{self.base}/git/trees/{self.tree_ids[ref]}?recursive=1"
 
     def file(self, ref):
         return f"{self.base}/contents/{compare.DOCUMENT}?ref={ref}"
@@ -110,6 +114,13 @@ class Kalljamforelse(unittest.TestCase):
                 with self.assertRaisesRegex(ReuseError, "repository_mismatch"):
                     source.read()
                 self.assertEqual(source.calls, [source.base])
+
+    def test_refuses_other_tree_before_reading_document(self):
+        source = SourceFixture()
+        source.responses[source.tree(compare.AFTER)]["sha"] = source.tree_ids[compare.BEFORE]
+        with self.assertRaisesRegex(ReuseError, "tree_mismatch"):
+            source.read()
+        self.assertNotIn(source.file(compare.AFTER), source.calls)
 
     def test_refuses_replaced_object_before_reading_document(self):
         source = SourceFixture()
