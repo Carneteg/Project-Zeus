@@ -145,21 +145,36 @@ language sql stable set search_path=pg_catalog,public,pg_temp as $$
       select 1 from public.agent_events e join public.agent_workers worker on worker.id=e.worker_id
       where e.event_type='byggorder_startad' and e.task_id=t.id and worker.name='zeus-cloud'
         and e.data->>'order'=o.id::text and e.data->>'korning_id'=k.id::text)
-  ), anrop as (
-    select a.order_id,l.id,public.zeus_modellanslutning_familj(nullif(l.provider,'')) as familj,
-      l.status,
-      (l.trace_id ~ ('^'||a.task_id::text||':'||a.klass||':[1-9][0-9]*$')
-        and l.idempotency_key=l.trace_id||':'||a.github_run_id::text
-        and l.updated_at between l.created_at and a.skapad_at) is true as styrkt,
-      l.kostnad_sek
+  ), loggar as (
+    select a.order_id,a.task_id,a.klass,a.github_run_id,l.id,l.provider,l.status,l.trace_id,
+      l.idempotency_key,l.kostnad_sek,
+      f.workspace_id as betal_arbetsyta,f.forsok as betal_forsok,
+      a.workspace_id,
+      f.request_key
     from accepterade a join public.zeus_vaxel_log l on l.task_id=a.task_id and l.workspace_id=a.workspace_id
       and l.klass=a.klass and l.exekverare='zeus-cloud' and l.prompt_version='zeus_projektbygge_v1'
       and l.created_at between a.startad_at and a.skapad_at
-    where a.kandidater=1
-      -- En äldre körnings logg kan ha exakt samma trace. Nyckeln måste bära run-ID.
-      and (l.idempotency_key is null
-        or l.idempotency_key !~ ('^'||a.task_id::text||':'||a.klass||':[1-9][0-9]*:[1-9][0-9]*$')
-        or split_part(l.idempotency_key,':',4)=a.github_run_id::text)
+    left join public.zeus_vaxel_forsok_324 f on f.log_id=l.id
+    where a.kandidater=1 and not (
+      -- 324 och Växeln bokför överhopp innan transport som noll kronor utan betalsteg.
+      l.status='hoppad' and l.kostnad_sek=0 and l.idempotency_key is null and f.log_id is null
+      and coalesce(l.tokens_in,0)=0 and coalesce(l.tokens_out,0)=0
+      and coalesce(l.cache_las_tokens,0)=0 and coalesce(l.cache_skriv_tokens,0)=0
+      and coalesce(l.web_search_requests,0)=0)
+  ), anrop as (
+    select l.order_id,l.id,public.zeus_modellanslutning_familj(nullif(l.provider,'')) as familj,
+      l.status,
+      (l.trace_id ~ ('^'||l.task_id::text||':'||l.klass||':[1-9][0-9]*$')
+        and l.request_key=l.trace_id||':'||l.github_run_id::text
+        and l.betal_arbetsyta=l.workspace_id
+        and (l.idempotency_key=l.request_key or l.idempotency_key=
+          'v5:'||encode(sha256(convert_to(l.workspace_id::text||':'||l.request_key,'UTF8')),'hex')||':'||l.betal_forsok)) is true as styrkt,
+      l.kostnad_sek
+    from loggar l
+    -- Samma trace kan förekomma i en tidigare körning. Bara välformade främmande run-ID:n utesluts.
+    where l.request_key is null
+       or l.request_key !~ ('^'||l.task_id::text||':'||l.klass||':[1-9][0-9]*:[1-9][0-9]*$')
+       or split_part(l.request_key,':',4)=l.github_run_id::text
   ), verifierade as (
     select a.del_nr,a.order_id,a.head_sha,a.mergad_sha,a.forsok_id,a.korning_id,
       array_agg(distinct l.familj order by l.familj) filter (where l.status='klar') as familjer,

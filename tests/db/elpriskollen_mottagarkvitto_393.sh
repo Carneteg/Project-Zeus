@@ -58,7 +58,9 @@ if [ -f "$handoff" ]; then
       echo '397: återställning dolde ett aktivt uppdrag' >&2; exit 1
     fi
     grep -q 'aktiva eller omtagbara specialuppdrag måste hanteras' "$TMP/aktiv397"
-    q -v "projekt=$P" -f "$DIR/projektslut_kravunderlag_397.sql"
+    AGARE_397=$(sed -n "s/^  agare constant text := '\(.*\)';$/\1/p" "$DIR/leveranskvitto_376_driftlik.sql")
+    test -n "$AGARE_397"
+    q -v "projekt=$P" -v "agare=$AGARE_397" -f "$DIR/projektslut_kravunderlag_397.sql"
     q -1 -f "$REPO/supabase/rollback/397_projektslut_kravunderlag.sql"
     schema >"$TMP/efter397"
     cmp "$TMP/fore397" "$TMP/efter397"

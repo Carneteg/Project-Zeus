@@ -8,6 +8,7 @@ select current_database() ~ '^zeus_selftest_k4393_[0-9]+$'
   \quit 1
 \endif
 select set_config('zeus.prov397.project',:'projekt',false) as s \gset
+select set_config('zeus.prov397.owner_claim',:'agare',false) as s \gset
 
 begin;
 set local statement_timeout='20s';
@@ -65,13 +66,28 @@ returns void language plpgsql as $$
 declare
   l uuid;
   trace text := p_task::text||':koda-liten:'||p_ordinal;
-  m text := (select model from public.zeus_model_prices where provider=p_provider and aktiv order by model limit 1);
+  begaransnyckel text := trace||':'||p_run;
+  row_payload jsonb;
+  receipt jsonb;
+  m text := (select model from public.zeus_model_prices where provider=p_provider and aktiv and tier<>'abonnemang'
+             order by model limit 1);
 begin
-  insert into public.zeus_vaxel_log(workspace_id,task_id,klass,provider,model,kostnad_sek,exekverare,
-    prompt_version,trace_id,idempotency_key)
-    select workspace_id,id,'koda-liten',p_provider,m,0.01,'zeus-cloud','zeus_projektbygge_v1',trace,trace||':'||p_run
-      from public.agent_tasks where id=p_task returning id into l;
+  perform set_config('request.jwt.claims',current_setting('zeus.prov397.owner_claim'),true);
+  update public.zeus_model_prices set kontrollerad_den=(now() at time zone 'Europe/Stockholm')::date,
+    kalla='https://example.invalid/lokal-prisfixtur-397' where provider=p_provider and model=m;
+  select jsonb_build_object('workspace_id',workspace_id,'task_id',id,'klass','koda-liten','provider',p_provider,'model',m,
+    'kostnad_sek',0.01,'exekverare','zeus-cloud','prompt_version','zeus_projektbygge_v1','trace_id',trace,'idempotency_key',begaransnyckel,
+    'styrkontrakt_version',styrkontrakt_version,'styrkontrakt_sha256',styrkontrakt_sha256)
+    into row_payload from public.agent_tasks where id=p_task;
+  perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+  receipt:=public.zeus_vaxel_reservera_324(row_payload,begaransnyckel,repeat('e',64),1,gen_random_uuid(),true);
+  l:=(receipt#>>'{rad,id}')::uuid;
+  if receipt->>'v5' is distinct from 'true' or receipt#>>'{rad,idempotency_key}' !~ '^v5:[0-9a-f]{64}:[1-9][0-9]*$'
+     or not exists(select from public.zeus_vaxel_forsok_324 f where f.log_id=l and f.request_key=begaransnyckel) then
+    raise exception '397: provet saknar en verklig 324-hashad loggnyckel';
+  end if;
   update public.zeus_vaxel_log set status='klar',kostnad_sek=0.01 where id=l;
+  perform set_config('request.jwt.claims','',true);
 end $$;
 
 begin;
@@ -85,13 +101,19 @@ declare
   k uuid;
   w uuid;
   run_id constant bigint := 39720001;
+  pilot jsonb;
 begin
   select * into strict o from public.zeus_byggorder where project_id=p and status='godkand';
   insert into public.agent_workers(name,enabled) values ('zeus-cloud',false) on conflict(name) do nothing;
   select id into strict w from public.agent_workers where name='zeus-cloud';
+  perform set_config('request.jwt.claims',current_setting('zeus.prov397.owner_claim'),true);
+  pilot:=public.zeus_v5_pilot_skapa('ZEUS_CLOUD_AUTH_V5_20991202','397:s kastbara betaladapterprov',
+    'Isolerat transaktionsprov av Växel-loggens faktiska 324-nyckel.','zeus-digital-product-storefront');
+  perform set_config('request.jwt.claims','',true);
   perform set_config('zeus.projekt_fn','1',true);
-  insert into public.agent_tasks(goal,workspace_id,source,projekt_id,projekt_typ,status)
-    select '[PROJEKT] Lokal fixtur för tidigare V5-arbete.',id,'projekt',p,'bygg','completed'
+  insert into public.agent_tasks(goal,workspace_id,source,projekt_id,projekt_typ,status,rad_id,rad_roll,rad_skill)
+    select '[PROJEKT] Lokal fixtur för tidigare V5-arbete.',id,'projekt',p,'bygg','completed',
+      (pilot->>'rad_id')::uuid,'expert','zeus-digital-product-storefront'
     from public.zeus_workspaces where slug='projekt' returning id into t;
   perform set_config('zeus.projekt_fn','',true);
   perform set_config('zeus.byggorder_fn','1',true);
@@ -103,6 +125,11 @@ begin
   update public.zeus_moln_korningar set status='startad',github_run_id=run_id,startad_at=now()-interval '1 minute' where id=k;
   insert into public.agent_events(task_id,worker_id,event_type,data) values(t,w,'byggorder_startad',
     jsonb_build_object('order',o.id,'korning_id',k));
+  insert into public.zeus_vaxel_log(workspace_id,task_id,klass,provider,model,status,kostnad_sek,exekverare,
+    prompt_version,trace_id,fel,styrkontrakt_version,styrkontrakt_sha256)
+    select workspace_id,id,'koda-liten','openai','codex','hoppad',0,'zeus-cloud','zeus_projektbygge_v1',
+      t::text||':koda-liten:1','operation_gate_before_transport',styrkontrakt_version,styrkontrakt_sha256
+    from public.agent_tasks where id=t;
   perform pg_temp.pl397_logg(t,run_id,1,'anthropic');
   perform pg_temp.pl397_logg(t,run_id,2,'gemini_aistudio');
   perform pg_temp.pl397_logg(t,run_id,3,'gemini_vertex_eu');
@@ -210,6 +237,17 @@ begin
   exception when sqlstate 'P0397' then null;
   end;
   begin
+    -- Prova ett ofullständigt historiskt underlag i den kastbara kopian.
+    delete from public.zeus_vaxel_forsok_324 where log_id=(v#>>'{byggproveniens,ordrar,0,vaxel_id,0}')::uuid;
+    execute 'set local role service_role';
+    if public.zeus_projektslut_kravunderlag_spara_397(t,w,claim,release,git,digest)->>'code'
+      is distinct from 'byggproveniens_saknas' then
+      raise exception '397: en loggrad utan säker betalstegsbindning gav granskningsunderlag';
+    end if;
+    raise sqlstate 'P0397';
+  exception when sqlstate 'P0397' then null;
+  end;
+  begin
     delete from public.zeus_besok_prov_mal_393 where slug='elpriskollen';
     execute 'set local role service_role';
     if public.zeus_projektslut_kravunderlag_spara_397(t,w,claim,release,git,digest)->>'code' is distinct from 'stale' then
@@ -256,3 +294,31 @@ begin
   raise notice '397: faktisk kö och omtag prövade. Aktiv run gav familjerna anthropic/google, fel run/projekt/del och ändrat eller obundet byggbevis nekades. 143 orörd.';
 end $spara$;
 commit;
+
+-- Ett senare omdöme ändrar updated_at, som inte är anropets första avräkningstid.
+begin;
+set local statement_timeout='20s';
+set local zeus.moln_dispatch_av='1';
+do $senare$
+declare
+  p uuid := current_setting('zeus.prov397.project')::uuid;
+  t uuid := current_setting('zeus.prov397.task')::uuid;
+  underlag jsonb := public.zeus_projektslut_granskningsgrund_394(p)->'underlag';
+  sparat jsonb;
+  byggproveniens jsonb;
+begin
+  select data->'byggproveniens' into strict sparat from public.agent_events
+    where task_id=t and event_type='projektslut_kravunderlag_sparat_397';
+  update public.zeus_vaxel_log set godkand=true
+    where id in (select value::uuid from jsonb_array_elements_text(sparat#>'{ordrar,0,vaxel_id}'));
+  if not exists(select from public.zeus_forsok f join public.zeus_vaxel_log l on f.task_id=l.task_id
+    where f.project_id=p and l.godkand and l.updated_at>f.skapad_at) then
+    raise exception '397: provet saknar senare omdöme';
+  end if;
+  byggproveniens:=public.zeus_projektslut_byggfamiljer_397(p,underlag);
+  if byggproveniens is distinct from sparat then
+    raise exception '397: senare omdöme ändrade historiska byggarfamiljer';
+  end if;
+  raise notice '397: 324:s hashnyckel, kostnadsfritt överhopp och senare omdöme prövade.';
+end $senare$;
+rollback;
