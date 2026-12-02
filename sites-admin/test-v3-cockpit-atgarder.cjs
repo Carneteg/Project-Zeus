@@ -213,6 +213,9 @@ function pagedReviewSource({laterPage='ok',equalReviewTimes=null,newestEligible=
   pr_lage:'mergad',lank:closed.lank});
  snapshot.svar.data.push({...snapshot.svar.data[0],id:closedId,pr_nummer:898,bunt:'cockpit272:898:'+HEAD});
  snapshot.ko.data.push({...snapshot.ko.data[0],id:closedId,rubrik:'Tidigare hanterad #898'});
+ const driftId='00000000-0000-4000-8000-000000009899';
+ snapshot.svar.data.push({id:driftId,pr_nummer:898,typ:'drift_migration',status:'vantar',fragat_av:'claude',bunt:'drift:349'});
+ snapshot.ko.data.push({...snapshot.ko.data[0],id:driftId,rubrik:'Separat driftfråga om den mergade PR:n'});
  const waiting={...current,grupp:'vantar',redo:false};
  const old={...(newestEligible?waiting:current)};
  if(!equalReviewTimes)old.kontrollerad_at=new Date(NOW-1000).toISOString();
@@ -243,6 +246,7 @@ function pagedReviewSource({laterPage='ok',equalReviewTimes=null,newestEligible=
     if(source==='cockpit_arbetslage'){
      calls.push({after,limit,order});
      result.data=records.filter(r=>r.id>after).slice(0,limit);
+     if(after&&laterPage==='timeout')return new Promise(()=>{});
      if(after&&laterPage==='error')result={data:null,error:{message:'Syntetiskt läsfel efter första sidan'}};
      if(after&&laterPage==='repeat')result.data.unshift(records[499]);
     }
@@ -250,7 +254,7 @@ function pagedReviewSource({laterPage='ok',equalReviewTimes=null,newestEligible=
    }
   };
  }};
- return {client:env(sb),calls,closedId};
+ return {client:env(sb),calls,closedId,driftId};
 }
 
 async function asyncTests(){
@@ -302,9 +306,9 @@ async function asyncTests(){
  assert.equal(Object.values(blockedPicture.grupper).flat().some(r=>r.knapp),false);
  tests++;
 
- for(const laterPage of ['error','repeat']){
-  const {client,calls}=pagedReviewSource({laterPage});
-  const partial=await client.read();
+ for(const laterPage of ['error','repeat','timeout']){
+  const {client,calls,closedId,driftId}=pagedReviewSource({laterPage});
+  const partial=await client.read(laterPage==='timeout'?60:20000);
   assert.equal(calls.length,2);
   assert.equal(partial.arenden.data,null,'en ofullständig serie lämnar inga delresultat');
   assert.match(partial.arenden.fel,/Granskningsunderlaget kunde inte läsas/);
@@ -312,6 +316,10 @@ async function asyncTests(){
   const picture=client.project(d,partial,NOW);
   assert.equal(picture.antal.nu,null);
   assert.equal(Object.values(picture.grupper).flat().some(r=>r.knapp),false);
+  assert.equal(picture.grupper.kommande.some(r=>r.id==='beslut-'+closedId),false,
+   'en stängd mergefråga återkommer inte när granskningskällan är ofullständig: '+laterPage);
+  assert.equal(picture.grupper.kommande.some(r=>r.id==='beslut-'+driftId),true,
+   'en separat driftfråga om samma PR ligger kvar');
   tests++;
  }
  console.log(tests+' Cockpit action cases passed');

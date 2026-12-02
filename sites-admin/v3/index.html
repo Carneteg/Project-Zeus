@@ -13024,12 +13024,13 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
  for(const name of ['arbete','arenden','svar','ko','larm','agar'])if(!snapshot?.[name]||snapshot[name].fel||!Array.isArray(snapshot[name].data))fel.push(snapshot?.[name]?.fel||name+' saknar underlag');
  if(snapshot&&(snapshot.lastAt>now||now-snapshot.lastAt>60000))fel.push('Cockpitens senaste avstämning är inaktuell');
  const arbete=snapshot?.arbete?.data||[],arenden=snapshot?.arenden?.data||[],svar=snapshot?.svar?.data||[];
- const koIds=new Set((ko||[]).map(b=>b.id)),brukade=new Set(),perPr=new Map();
+ const koIds=new Set((ko||[]).map(b=>b.id)),brukade=new Set(),avslutadePr=new Set(),perPr=new Map();
  for(const a of arenden){const m=a.underlag;if(!ckAtgardMeta(m))continue;const old=perPr.get(m.pr);if(!old||Date.parse(m.kontrollerad_at)>Date.parse(old.kontrollerad_at))perPr.set(m.pr,m);}
  for(const r of arbete.filter(x=>x.typ==='pr')){
   // Mergade och stängda PR:er visas inte i triage (Tobias 2026-11-24 flikar-överlämning).
   // Beslut_id måste ändå markeras brukat, annars dyker köposten upp igen (Gemini #1046).
   if(r.pr_lage==='mergad'||r.pr_lage==='stangd'){
+   avslutadePr.add(r.pr);
    const mSkip=perPr.get(r.pr);if(mSkip?.beslut_id)brukade.add(mSkip.beslut_id);continue;
   }
   const m=perPr.get(r.pr),q=svar.find(a=>a.id===m?.beslut_id);
@@ -13076,6 +13077,11 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
  for(const b of ko||[]){
   if(brukade.has(b.id))continue;
   const q=svar.find(x=>x.id===b.id),pr=q?.pr_nummer;
+  // Arbetsläget och själva mergefrågan räcker även när granskningshistoriken inte kunde läsas.
+  if(b.kalla==='agarbeslut'&&q?.typ==='ovrigt'&&q.fragat_av==='cockpit_atgard'&&avslutadePr.has(pr)&&typeof q.bunt==='string'){
+   const prefix='cockpit272:'+pr+':';
+   if(q.bunt.startsWith(prefix)&&ckAtgardSha(q.bunt.slice(prefix.length)))continue;
+  }
   if(['merge_vakt','ddl_vakt'].includes(q?.fragat_av))continue;
   const saknar=!!pr&&!arbete.some(r=>r.pr===pr)||b.kalla==='agarbeslut'&&!q;
   const prUtanKontroll=!!pr||b.kalla==='agarbeslut'&&(!q||q.typ==='merge_pr'||q.typ==='drift_migration');
