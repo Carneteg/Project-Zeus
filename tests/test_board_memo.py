@@ -1,0 +1,144 @@
+"""One real council write policy + ordinary verifier, with a synthetic model response."""
+
+import hashlib
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_board_os as harness
+
+agent = harness.agent
+worker = harness.worker
+FOLDER = "docs/rad/synthetic-board"
+REPORT = FOLDER + "/the-board.md"
+ROLE = json.loads((harness.REPO / "contracts/rad/skills/the-board.json").read_text(encoding="utf-8"))
+SUMMARY = ("VÄNTA (WAIT) — Låg säkerhet. Testa efterfrågan.\n"
+           "Effort: S — ett isolerat prov.\nTeknisk svårighet: Låg — ett formulär.\n"
+           "Affärspotential: Osäker — verifierad betalningsvilja saknas.")
+PREFIX = "## AGENT OPINION — preliminär slutsats\n" + "- ASSUMPTION: ett fristående antagande.\n" * 100
+TAIL = "| Kapital | [QUESTION] Vad återstår att pröva? |\nRECOMMENDATION — avvakta.\n"
+
+
+class BoardMemo(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.db = harness.FakeDB()
+        self.db.rows["zeus_rad"] = [{"id": "rad", "ide_id": "ide", "mapp": FOLDER, "fraga": "En syntetisk idé?"}]
+        self.db.rows["zeus_rad_skills"] = [dict(ROLE, aktiv=True)]
+        self.db.rows["agent_tasks"] = []
+        self.goal, self.policy, self.opts = self.prepare()
+
+    def prepare(self):
+        opts = {}
+        skill = self.db.rows["zeus_rad_skills"][0]
+        goal, policy = worker.prepare_rad_task(
+            self.db, {"rad_id": "rad", "rad_skill": skill["id"], "rad_roll": skill["roll"]},
+            self.root, agent_options=opts)
+        return goal, policy, opts
+
+    def write(self, text, path=REPORT):
+        return self.policy("write_file", {"path": path, "content": text})
+
+    def test_full_memo_and_separate_summary_keep_the_normal_content_verdict(self):
+        text = PREFIX + TAIL
+        receipt = self.write(text)
+        self.assertEqual(receipt["path"], REPORT)
+        history = [{"action": "write_file", "arguments": {"path": REPORT, "content": text},
+                    "execution_result": receipt}]
+        self.assertNotIn(TAIL.strip(), json.dumps(agent._verification_history(history, None), ensure_ascii=False))
+        for verdict, expected in (("FAILED: Kundunderlaget saknas.", False), ("VERIFIED", True)):
+            with self.subTest(verdict=verdict), patch.object(agent, "_model_client") as client:
+                client.return_value.messages.create.return_value = SimpleNamespace(
+                    content=[SimpleNamespace(type="text", text=verdict)])
+                result = agent.verify_completion(self.goal, SUMMARY, history, {}, **self.opts)
+                self.assertIs(result["verified"], expected, result)
+                send = client.return_value.messages.create
+                send.assert_called_once()
+                prompt = send.call_args.kwargs["messages"][0]["content"]
+                self.assertIn("AGENT SUMMARY:\n" + SUMMARY, prompt)
+                proof = json.loads(prompt.split("AUTHORITATIVE EXTERNAL EVIDENCE:\n")[1])["board_memo_line_labels"]
+                self.assertEqual(proof["nonempty_lines"], 103)
+                self.assertEqual(proof["missing_labels"], 0)
+                self.assertEqual(proof["sha256"], hashlib.sha256((self.root / REPORT).read_bytes()).hexdigest())
+
+    def test_final_untagged_line_fails_before_verification_and_rewrite_can_repair_it(self):
+        self.write(PREFIX + TAIL)
+        self.write(PREFIX + "\nOklassad slutröst.\n", FOLDER + "/./the-board.md")
+        with patch.object(agent, "_model_client") as model:
+            out = agent.verify_completion(self.goal, SUMMARY, [], {}, **self.opts)
+            self.assertFalse(out["verified"])
+            self.assertIn("[103]", out["feedback"])
+            model.assert_not_called()
+        self.write(PREFIX + TAIL)
+        self.assertEqual(self.opts["board_memo_evidence"]()["missing_labels"], 0)
+
+    def test_requires_a_current_successful_write_in_this_run(self):
+        call = self.opts["board_memo_evidence"]
+        self.write("ASSUMPTION: tidigare körning.")
+        _, _, new = self.prepare()
+        self.assertIn("error", new["board_memo_evidence"]())
+        self.write("QUESTION: sidofil?", FOLDER + "/other.md")
+        self.assertEqual(call()["missing_labels"], 0)
+        self.assertFalse(self.write(None)["success"])
+        self.assertIn("error", call())
+        self.write("QUESTION: aktuell?")
+        (self.root / REPORT).write_text("ASSUMPTION: annan skribent.", encoding="utf-8")
+        self.assertIn("error", call())
+        self.write("  \n")
+        self.assertIn("tom", call()["error"])
+        (self.root / REPORT).unlink()
+        self.assertIn("error", call())
+
+    def test_cloud_council_finish_dispatches_the_bound_check_once(self):
+        import cloud_runtime
+        import test_vaxel_klient as switchboard
+
+        policy = cloud_runtime.task_tool_policy(self.root, "rad_text", self.policy)
+        for text, semantic, expected in (
+                (PREFIX + "Oklassad slutröst.", None, "verification_failed"),
+                (PREFIX + TAIL, "FAILED: Rösterna motiveras inte.", "verification_failed"),
+                (PREFIX + TAIL, "VERIFIED", "completed")):
+            with self.subTest(expected=expected, semantic=semantic):
+                calls = (
+                    ("write_file", {"path": REPORT, "content": text}),
+                    ("finish_task", {"summary": SUMMARY}))
+                replies = [{"content": [{"type": "tool_use", "name": name, "id": "tool_" + str(i),
+                                         "input": fields}], "stop_reason": "tool_use"}
+                           for i, (name, fields) in enumerate(calls)]
+                if semantic:
+                    replies.append({"content": [{"type": "text", "text": semantic}], "stop_reason": "end_turn"})
+                for reply in replies:
+                    reply.update(usage={"input_tokens": 1, "output_tokens": 1}, kostnad_sek=0)
+                client = worker.VaxelClient("https://unused.invalid", "synthetic", "zeus",
+                                            switchboard.TASK, "skriva", "zeus-cloud", 1000)
+                responses = [switchboard.FakeResponse(reply) for reply in replies]
+                with patch.object(worker.urllib.request, "urlopen", side_effect=responses) as requests:
+                    out = agent.run_agent(self.goal, model_client=client, model="synthetic",
+                                          tool_policy=policy, max_verify_attempts=1, **self.opts)
+                self.assertEqual(out["status"], expected, out)
+                self.assertEqual(out["summary"], SUMMARY)
+                self.assertEqual(requests.call_count, 3 if semantic else 2)
+
+    def test_scope_is_verified_catalog_rule_council_role_id_and_idea(self):
+        self.assertIn("varje icke-tom rad", self.goal)
+        for idea, role, role_id, rule in (
+            (None, "board", "the-board", ROLE["text"]),
+            ("ide", "board", "the-board", "En annan lagrad rolltext."),
+            ("ide", "board", "different-board", ROLE["text"]),
+            ("ide", "expert", "expert", ROLE["text"]),
+            ("ide", "domare", "domaren", ROLE["text"]),
+        ):
+            with self.subTest(idea=idea, role=role, role_id=role_id):
+                self.db.rows["zeus_rad"][0]["ide_id"] = idea
+                self.db.rows["zeus_rad_skills"] = [dict(ROLE, roll=role, id=role_id,
+                    text=rule, sha=hashlib.sha256(rule.encode()).hexdigest())]
+                goal, _, opts = self.prepare()
+                self.assertNotIn("board_memo_evidence", opts)
+                self.assertNotIn("varje icke-tom rad", goal)
