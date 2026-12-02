@@ -59,3 +59,5 @@ sjalvtest
 [ "$(q -c 'select count(*) from public.zeus_projektledare_arbete_390')" = 0 ] || fel 'ominstallation återaktiverade gamla pilotrader'
 [ "$(ordinarie_avtryck)" = "$fore" ] || fel 'ominstallation ändrade ordinarie kö/kvitton'
 printf '%s\n' '390: självtest 2/2 före och efter återställning; pilotrader arkiverades och ordinarie köer, kvitton och beslut bevarades'
+
+sh "$DIR/acceptansprov_3.sh" "$BASE" "$AGARE"
