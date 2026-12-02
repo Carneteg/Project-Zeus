@@ -31,3 +31,7 @@
 Codex integrerar #1187:s `c11f4456` med huvudgren `ebdbda81`. Migrationsregistret bevarar huvudgrenens driftkvitton för 385 och 388 och lägger till X6:s oförändrade 383-post som ej driftsatt. 383:s SQL, återställning och prov samt ägarprotokollet bevaras ordagrant. Ordinarie nya slutprov från huvudgrenen består. En ny exakt granskning och det lokala 383/390-korsprovet följer integrationsrevisionen.
 
 Efter #1262 integrerar Codex `076dff14` i samma X6-gren. Huvudgrenens driftkvitton för 385, 388 och 395 bevaras tillsammans med det tidigare 390-kvittot. Endast 383:s befintliga reservation tillkommer i migrationsregistret. Samma SQL och korsprov gäller.
+
+## Synk efter 386:s driftkvitto
+
+Den 2 december integrerar Codex X6 på `dd73cf5d` med `main ddcbfdc8` enligt den befintliga reservationen. Enda konflikt var migrationsregistret. 386:s installerade version, kvitto och ordning bevaras från main, och 383:s oförändrade post förs vidare bland ännu ej driftsatta migrationer. Ägarprotokollet, 383:s SQL och återställning behåller samma bytes. Huvudgrenens tvåprojektsprov från #1230 följer med i det ordinarie 390-provet. [Samordning](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-7338484172)
