@@ -45,7 +45,7 @@ echo "376 ok: självtestet 10/10 i kedjan"
 
 # 2
 kopia "$BASE" "${BASE}_lk376d_$ID"
-ut=$(PGOPTIONS="-c client_min_messages=notice" $Q -d "${BASE}_lk376d_$ID" -f "$DIR/leveranskvitto_376_driftlik.sql" 2>&1) \
+ut=$(PGOPTIONS="-c client_min_messages=notice" $Q -d "${BASE}_lk376d_$ID" -v klassificerat_urval=1 -f "$DIR/leveranskvitto_376_driftlik.sql" 2>&1) \
   || { printf '%s\n' "$ut" >&2; fel "det driftlika provet föll"; }
 printf '%s\n' "$ut" | sed -n 's/^.*NOTICE:  //p'
 printf '%s\n' "$ut" | grep -q 'driftlik 376: utan besöksrad: status ofullstandig korning gick saknas \["besoksrad"\]' \
@@ -53,6 +53,7 @@ printf '%s\n' "$ut" | grep -q 'driftlik 376: utan besöksrad: status ofullstandi
 printf '%s\n' "$ut" | grep -q 'driftlik 376: med besöksraden: status klar och 10 av 10 värden' \
   || fel "det driftlika provet blev inte klart med besöksraden"
 echo "376 ok: driftlikt prov (utan besöksrad ofullständigt, med besöksraden klart)"
+PGDATABASE="${BASE}_lk376d_$ID" python3 "$DIR/projekt_besok_underlag_prov.py"
 
 # 5 (först: kopian efter återställningen är basen för 3)
 EFTER="$TMP/efter.sql"; avtryck "$BASE" "$EFTER"

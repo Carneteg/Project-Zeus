@@ -28,16 +28,44 @@ function ckAgarArenden(rader){
  return (Array.isArray(rader)?rader:[]).filter(a=>a&&ckAtgardUUID(a.id)&&a.ansvarig==='agaren'&&a.kalla!=='underlag_vakt'
   &&['oppen','pagar'].includes(a.status)&&ckAtgardUUID(a.project_id)&&typeof a.rubrik==='string');
 }
+// Läs historiken med ett oföränderligt rad-ID. En uppdaterad tidpunkt ska inte flytta en rad mellan sidorna.
+async function ckLasGranskningsunderlag(sluttid){
+ const rader=[];
+ let efter='';
+ while(Date.now()<sluttid){
+  let fraga=sb.from('zeus_arende').select('id,pr_nummer,status,underlag,uppdaterad_at')
+   .eq('kalla','cockpit_arbetslage').order('id',{ascending:true}).limit(CK_ATGARD_MAX);
+  if(efter)fraga=fraga.gt('id',efter);
+  const {data,error}=await fraga;
+  if(Date.now()>=sluttid||error||!Array.isArray(data)||data.length>CK_ATGARD_MAX)throw new Error();
+  for(const rad of data){
+   if(!ckAtgardUUID(rad?.id)||rad.id<=efter)throw new Error();
+   // PostgREST kan utelämna nollfraktionen. Spara PostgreSQL:s mikrosekunder utanför JS Date.
+   const tid=/^([^.]+)(?:\.(\d{1,6}))?(Z|[+-]\d{2}:\d{2})$/.exec(rad.uppdaterad_at);
+   const helTid=tid?Date.parse(tid[1]+tid[3]):NaN;
+   if(!Number.isFinite(helTid))throw new Error();
+   const mikro=Number((tid[2]||'').padEnd(6,'0'));
+   efter=rad.id;
+   rader.push({rad,helTid,mikro});
+  }
+  // Som vid den tidigare läsningen avgör uppdateringstiden om två underlag har samma kontrolltid.
+  if(data.length<CK_ATGARD_MAX){
+   rader.sort((a,b)=>b.helTid-a.helTid||b.mikro-a.mikro);
+   return {data:rader.map(x=>x.rad)};
+  }
+ }
+ throw new Error();
+}
 async function ckLasAtgardUnderlag(timeoutMs=20000){
- const read=async(name,query,valid)=>{
+ const read=async(name,query,valid,max=CK_ATGARD_MAX)=>{
   let timer;
-  try{const {data,error}=await Promise.race([query,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error()),timeoutMs);})]);if(error||!Array.isArray(data)||data.length>CK_ATGARD_MAX||!data.every(valid))throw new Error();return {data,fel:null};}
+  try{const {data,error}=await Promise.race([query,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error()),timeoutMs);})]);if(error||!Array.isArray(data)||data.length>max||!data.every(valid))throw new Error();return {data,fel:null};}
   catch{return {data:null,fel:name+' kunde inte läsas fullständigt'};}
   finally{clearTimeout(timer);}
  };
  const [arbete,arenden,svar,ko,larm,agar]=await Promise.all([
   read('Arbetsläget',sb.from('zeus_arbetslage').select('*').order('ordning').limit(CK_ATGARD_MAX+1),r=>r&&typeof r.nyckel==='string'&&['pr','steg'].includes(r.typ)&&typeof r.synkad_at==='string'&&typeof r.sak==='string'&&(r.typ!=='pr'||Number.isInteger(r.pr)&&r.pr>0&&['oppen','utkast','mergad','stangd'].includes(r.pr_lage)&&(ckAtgardSha(r.head_sha)||r.pr_lage==='mergad'&&r.head_sha==null))),
-  read('Granskningsunderlaget',sb.from('zeus_arende').select('id,pr_nummer,status,underlag,uppdaterad_at').eq('kalla','cockpit_arbetslage').order('uppdaterad_at',{ascending:false}).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&ckAtgardMeta(r.underlag)),
+  read('Granskningsunderlaget',ckLasGranskningsunderlag(Date.now()+timeoutMs),r=>ckAtgardMeta(r.underlag),Infinity),
   read('Tidigare godkännanden',sb.from('zeus_agarbeslut').select('id,typ,pr_nummer,status,bunt,fragat_av,vid_ja,vid_nej,besvarad_at').in('status',['vantar','ja']).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&['vantar','ja'].includes(r.status)),
   read('Beslutskön',sb.from('zeus_beslutsko').select('*').order('skapad_at',{ascending:false}).limit(CK_ATGARD_MAX+1),r=>r&&ckAtgardUUID(r.id)&&typeof r.kalla==='string'&&typeof r.rubrik==='string'),
   // 306: öppna larm om att ett projekts repo inte kan läsas. Bara rubrik, hinder och antal försök läses ur underlaget.
@@ -58,12 +86,13 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
  for(const name of ['arbete','arenden','svar','ko','larm','agar'])if(!snapshot?.[name]||snapshot[name].fel||!Array.isArray(snapshot[name].data))fel.push(snapshot?.[name]?.fel||name+' saknar underlag');
  if(snapshot&&(snapshot.lastAt>now||now-snapshot.lastAt>60000))fel.push('Cockpitens senaste avstämning är inaktuell');
  const arbete=snapshot?.arbete?.data||[],arenden=snapshot?.arenden?.data||[],svar=snapshot?.svar?.data||[];
- const koIds=new Set((ko||[]).map(b=>b.id)),brukade=new Set(),perPr=new Map();
+ const koIds=new Set((ko||[]).map(b=>b.id)),brukade=new Set(),avslutadePr=new Set(),perPr=new Map();
  for(const a of arenden){const m=a.underlag;if(!ckAtgardMeta(m))continue;const old=perPr.get(m.pr);if(!old||Date.parse(m.kontrollerad_at)>Date.parse(old.kontrollerad_at))perPr.set(m.pr,m);}
  for(const r of arbete.filter(x=>x.typ==='pr')){
   // Mergade och stängda PR:er visas inte i triage (Tobias 2026-11-24 flikar-överlämning).
   // Beslut_id måste ändå markeras brukat, annars dyker köposten upp igen (Gemini #1046).
   if(r.pr_lage==='mergad'||r.pr_lage==='stangd'){
+   avslutadePr.add(r.pr);
    const mSkip=perPr.get(r.pr);if(mSkip?.beslut_id)brukade.add(mSkip.beslut_id);continue;
   }
   const m=perPr.get(r.pr),q=svar.find(a=>a.id===m?.beslut_id);
@@ -110,6 +139,11 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
  for(const b of ko||[]){
   if(brukade.has(b.id))continue;
   const q=svar.find(x=>x.id===b.id),pr=q?.pr_nummer;
+  // Arbetsläget och själva mergefrågan räcker även när granskningshistoriken inte kunde läsas.
+  if(b.kalla==='agarbeslut'&&q?.typ==='ovrigt'&&q.fragat_av==='cockpit_atgard'&&avslutadePr.has(pr)&&typeof q.bunt==='string'){
+   const prefix='cockpit272:'+pr+':';
+   if(q.bunt.startsWith(prefix)&&ckAtgardSha(q.bunt.slice(prefix.length)))continue;
+  }
   if(['merge_vakt','ddl_vakt'].includes(q?.fragat_av))continue;
   const saknar=!!pr&&!arbete.some(r=>r.pr===pr)||b.kalla==='agarbeslut'&&!q;
   const prUtanKontroll=!!pr||b.kalla==='agarbeslut'&&(!q||q.typ==='merge_pr'||q.typ==='drift_migration');
