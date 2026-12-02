@@ -12978,11 +12978,19 @@ async function ckLasGranskningsunderlag(sluttid){
   if(Date.now()>=sluttid||error||!Array.isArray(data)||data.length>CK_ATGARD_MAX)throw new Error();
   for(const rad of data){
    if(!ckAtgardUUID(rad?.id)||rad.id<=efter)throw new Error();
+   // PostgREST kan utelämna nollfraktionen. Spara PostgreSQL:s mikrosekunder utanför JS Date.
+   const tid=/^([^.]+)(?:\.(\d{1,6}))?(Z|[+-]\d{2}:\d{2})$/.exec(rad.uppdaterad_at);
+   const helTid=tid?Date.parse(tid[1]+tid[3]):NaN;
+   if(!Number.isFinite(helTid))throw new Error();
+   const mikro=Number((tid[2]||'').padEnd(6,'0'));
    efter=rad.id;
-   rader.push(rad);
+   rader.push({rad,helTid,mikro});
   }
   // Som vid den tidigare läsningen avgör uppdateringstiden om två underlag har samma kontrolltid.
-  if(data.length<CK_ATGARD_MAX)return {data:rader.sort((a,b)=>String(b.uppdaterad_at).localeCompare(String(a.uppdaterad_at)))};
+  if(data.length<CK_ATGARD_MAX){
+   rader.sort((a,b)=>b.helTid-a.helTid||b.mikro-a.mikro);
+   return {data:rader.map(x=>x.rad)};
+  }
  }
  throw new Error();
 }

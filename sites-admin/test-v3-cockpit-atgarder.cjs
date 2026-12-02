@@ -202,7 +202,7 @@ test('all required labels appear in the existing decision surface',()=>{
  assert.ok(h.includes('<details class="ck-atgard-grupp ck-atgard-vantar"'),'Zeus-väntan är hopfälld');
 });
 
-function pagedReviewSource(laterPage='ok'){
+function pagedReviewSource({laterPage='ok',equalReviewTimes=null,newestEligible=true}={}){
  const snapshot=question(ready());
  const closedId='00000000-0000-4000-8000-000000009898';
  const current=snapshot.arenden.data[0].underlag;
@@ -213,14 +213,20 @@ function pagedReviewSource(laterPage='ok'){
   pr_lage:'mergad',lank:closed.lank});
  snapshot.svar.data.push({...snapshot.svar.data[0],id:closedId,pr_nummer:898,bunt:'cockpit272:898:'+HEAD});
  snapshot.ko.data.push({...snapshot.ko.data[0],id:closedId,rubrik:'Tidigare hanterad #898'});
- const old={...current,kontrollerad_at:new Date(NOW-1000).toISOString(),grupp:'vantar',redo:false};
+ const waiting={...current,grupp:'vantar',redo:false};
+ const old={...(newestEligible?waiting:current)};
+ if(!equalReviewTimes)old.kontrollerad_at=new Date(NOW-1000).toISOString();
  const rows=Array.from({length:500},(_,i)=>({...old,pr:2000+i,
   lank:'https://github.com/Carneteg/Project-Zeus/pull/'+(2000+i),
   granskning_url:'https://github.com/Carneteg/Project-Zeus/pull/'+(2000+i)+'#pullrequestreview-1'}));
  rows[0]=old;
- rows.push(closed,current);
+ rows.push(closed,newestEligible?current:waiting);
  const records=rows.map((m,i)=>({id:'00000000-0000-4000-8001-'+String(i+1).padStart(12,'0'),
   pr_nummer:m.pr,status:m.pr_lage==='mergad'?'lost':'oppen',uppdaterad_at:m.kontrollerad_at,underlag:m}));
+ if(equalReviewTimes){
+  records[0].uppdaterad_at=equalReviewTimes[0];
+  records.at(-1).uppdaterad_at=equalReviewTimes[1];
+ }
  const calls=[];
  const tables={zeus_arbetslage:snapshot.arbete.data,zeus_agarbeslut:snapshot.svar.data,zeus_beslutsko:snapshot.ko.data};
  const sb={from(table){
@@ -276,8 +282,28 @@ async function asyncTests(){
  assert.equal(client.project(d,pages,NOW+60001).antal.nu,null,'gammal komplett läsning blir också okänd');
  tests++;
 
+ const updateTimes=[
+  ['2026-11-08T18:00:00+00:00','2026-11-08T18:00:00.1+00:00'],
+  ['2026-11-08T18:00:00.000001+00:00','2026-11-08T18:00:00.000002+00:00'],
+  ['2026-11-08T19:00:00+01:00','2026-11-08T18:00:00.1+00:00']
+ ];
+ for(const times of updateTimes){
+  const {client}=pagedReviewSource({equalReviewTimes:times});
+  const result=await client.read();
+  result.lastAt=NOW;
+  assert.equal(client.project(d,result,NOW).antal.nu,1,'senaste uppdatering vinner vid samma kontrolltid: '+times.join(' / '));
+  tests++;
+ }
+ const {client:blockedClient}=pagedReviewSource({equalReviewTimes:updateTimes[0],newestEligible:false});
+ const blocked=await blockedClient.read();
+ blocked.lastAt=NOW;
+ const blockedPicture=blockedClient.project(d,blocked,NOW);
+ assert.equal(blockedPicture.antal.nu,0,'det äldre redo-kortet får inte dölja att PR:n väntar nu');
+ assert.equal(Object.values(blockedPicture.grupper).flat().some(r=>r.knapp),false);
+ tests++;
+
  for(const laterPage of ['error','repeat']){
-  const {client,calls}=pagedReviewSource(laterPage);
+  const {client,calls}=pagedReviewSource({laterPage});
   const partial=await client.read();
   assert.equal(calls.length,2);
   assert.equal(partial.arenden.data,null,'en ofullständig serie lämnar inga delresultat');
