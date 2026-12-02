@@ -1626,6 +1626,11 @@ CURRENT TASK STATE.
 # error messages) — only bulk page dumps get cut.
 _TRIM_LIMIT = 300
 _VERIFY_TRIM_LIMIT = 2000
+_IDEA_SIGNAL_LINE = re.compile(
+    r"^[ \t]*(?:[-*][ \t]+|#{1,6}[ \t]+)?(?:\*\*)?"
+    r"(tekniksignal|kundproblem|betalningsvilja)(?:\*\*)?[ \t]*:(?:\*\*)?[ \t]*"
+    r"(\S[^\r\n]*)", re.IGNORECASE | re.MULTILINE,
+)
 
 
 def _compact_entry(entry, limit=_TRIM_LIMIT):
@@ -1640,6 +1645,31 @@ def _compact_entry(entry, limit=_TRIM_LIMIT):
                 if isinstance(v, str) and len(v) > limit:
                     d[k] = v[:limit] + f"…[trimmed, {len(v)} chars total]"
     return e
+
+
+def _verification_history(history, council_signal_report):
+    recent = history[-12:]
+    visible = [_compact_entry(entry, _VERIFY_TRIM_LIMIT) for entry in recent]
+    if not council_signal_report:
+        return visible
+    for index in reversed(range(len(recent))):
+        entry = recent[index]
+        args, result = entry.get("arguments", {}), entry.get("execution_result", {})
+        if (entry.get("action") != "write_file" or args.get("path") != council_signal_report
+                or result.get("success") is not True or result.get("path") != council_signal_report):
+            continue
+        text = args.get("content")
+        if isinstance(text, str) and len(text) > _VERIFY_TRIM_LIMIT:
+            signals = list(_IDEA_SIGNAL_LINE.finditer(text))
+            if (len(signals) == 3 and len({m[1].lower() for m in signals}) == 3
+                    and all(m[2].strip("*_ \t") for m in signals)
+                    and any(m.end() > _VERIFY_TRIM_LIMIT for m in signals)):
+                rows = [m[0].strip() for m in signals]
+                excerpts = [row if len(row) <= 260 else row[:259] + "…" for row in rows]
+                suffix = "\n…[korta utdrag ur samma skrivning]\n" + "\n".join(excerpts)
+                visible[index]["arguments"]["content"] = text[:_VERIFY_TRIM_LIMIT - len(suffix)] + suffix
+        break
+    return visible
 
 
 HISTORY_BLOCK = 8
@@ -1856,9 +1886,9 @@ def verdict_verified(verdict):
     return not any(_VERDICT_NEKAR.match(o) for o in falt)
 
 
-def verify_completion(goal, summary, history, task_state, external_evidence=None):
+def verify_completion(goal, summary, history, task_state, external_evidence=None, *, council_signal_report=None):
     recent_history = json.dumps(
-        [_compact_entry(x, _VERIFY_TRIM_LIMIT) for x in history[-12:]],
+        _verification_history(history, council_signal_report),
         ensure_ascii=False,
     )
     external_evidence_json = json.dumps(
@@ -2147,6 +2177,7 @@ def _run_agent(
     max_summary_lines=None,
     allowed_tool_names=None,
     plan_regelkontroll=None,
+    council_signal_report=None,
 ):
     """Run one task.
 
@@ -2184,6 +2215,10 @@ def _run_agent(
         (planregler.granska_plan, byggregel 7). A returned text rejects the
         summary as one verification attempt, without a verifier model call,
         and goes back to the planner as the verifier's feedback.
+    council_signal_report:
+        Exact report path set by the worker for an idea expert. Include short
+        recordings of the three signal assessments in the verifier's existing
+        history limit when the report's normal prefix would omit them.
     """
 
     if approval_handler is None:
@@ -2504,6 +2539,7 @@ def _run_agent(
                                 verify_completion(
                                     goal, args["summary"], history, task_state,
                                     refresh_external_evidence(),
+                                    **({"council_signal_report": council_signal_report} if council_signal_report else {}),
                                 ))
             except Exception as exc:
                 # The summary already exists. If the independent verifier

@@ -6,8 +6,10 @@ import io
 import json
 import os
 import sys
+import tempfile
 import unittest
 import urllib.error
+from contextlib import chdir
 from pathlib import Path
 from unittest import mock
 
@@ -508,6 +510,80 @@ class AgentLoop(unittest.TestCase):
         verifier_text = self.sent[1]["request"]["messages"][0]["content"]
         self.assertIn("AUTHORITATIVE EXTERNAL EVIDENCE", verifier_text)
         self.assertIn('"count": 3', verifier_text)
+
+    def test_idea_expert_verifier_sees_report_signals_after_the_truncation_boundary(self):
+        report = "docs/rad/2030-01-01-01234567/expert.md"
+        labels = ("- **Tekniksignal:** Ingen återanvändbar källa verifierades.",
+                  "- **Kundproblem:** Inget belägg direkt från användare.",
+                  "- **Betalningsvilja:** Okänd, ingen betalning observerad.")
+        prefix = "Äldre antaganden förklaras i rapporten. " * 62 + "\n"
+        self.assertGreater(len(prefix), 2000)
+        summary = "VÄNTA. De externa uppgifterna har inte verifierats."
+        history = {"step": 1, "action": "write_file", "arguments": {"path": report},
+                   "execution_result": {"success": True, "path": report}}
+        for name, path, success, lines, expected in (
+            ("exakt rapport", report, True, labels, labels),
+            ("nekad skrivning", report, False, labels, ()),
+            ("annan rapport", "docs/rad/2030-01-01-01234567/annan.md", True, labels, ()),
+            ("saknat fält", report, True, labels[:2], ()),
+            ("dubbelt fält", report, True, (*labels, labels[0]), ()),
+            ("tomt fält", report, True, (*labels[:2], "- **Betalningsvilja:**"), ()),
+        ):
+            with self.subTest(name=name):
+                content = prefix + "\n".join(lines) + "\n" + "Efterföljande råtext. " * 200
+                entry = {**history, "arguments": {"path": path, "content": content},
+                         "execution_result": {"path": path, "success": success}}
+                self.replies[:] = [self._rejected("sammanfattningen bedömer inte tre separata signaler")]
+                client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+                with mock.patch.object(agent, "_model_client", return_value=client):
+                    out = agent.verify_completion("Idéexpert", summary, [entry], {}, council_signal_report=report)
+                prompt = self.sent[-1]["request"]["messages"][0]["content"]
+                visible = json.loads(prompt.split("ACTION HISTORY:\n", 1)[1].split("\n\nTASK STATE:", 1)[0])
+                excerpt = visible[0]["arguments"]["content"]
+                self.assertLessEqual(len(excerpt), 2000 if expected else 2050)
+                self.assertEqual(tuple(line for line in labels if line in excerpt), expected)
+                self.assertFalse(out["verified"], "Verifierarens underkännande måste bestå")
+
+        def write(lines):
+            return {**history, "arguments": {"path": report, "content": prefix + "\n".join(lines)}}
+
+        original = json.dumps(agent._verification_history([write(labels)], None), ensure_ascii=False)
+        latest = json.dumps(agent._verification_history([write(labels), write(labels[:2])], report), ensure_ascii=False)
+        for line in labels:
+            self.assertNotIn(line, original)
+            self.assertNotIn(line, latest, "En överskriven äldre rapport får inte bidra med utdrag")
+
+    def test_idea_expert_runs_the_normal_file_writer_before_a_separate_verdict(self):
+        folder = "docs/rad/2030-01-01-01234567"
+        report = folder + "/expert.md"
+        signals = ("- **Tekniksignal:** Extern källa ej verifierad.",
+                   "- **Kundproblem:** Direkta användarbelägg saknas.",
+                   "- **Betalningsvilja:** Betalningsviljan är okänd.")
+        document = "# Syntetisk expertrapport\n\n" + "Tidigare kontext.\n" * 170 + "\n".join(signals)
+        self.assertGreater(document.index(signals[0]), 2000)
+        self.replies[:] = [
+            {**svar(), "content": [{"type": "tool_use", "id": "toolu_report", "name": "write_file",
+                                     "input": {"path": report, "content": document}}], "stop_reason": "tool_use"},
+            self._finish("VÄNTA. Sammanfattningen skiljer ännu inte på signaltyperna."),
+            self._rejected("sammanfattningen saknar tre separata bedömningar"),
+        ]
+        client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+        with tempfile.TemporaryDirectory() as root, chdir(root):
+            policy = worker.make_rad_tool_policy(Path(root), folder)
+            out = agent.run_agent("[TEXTLÄGE] Idéexpert", model_client=client,
+                                  tool_policy=policy, approval_handler=lambda *_: True,
+                                  max_verify_attempts=1, council_signal_report=report)
+            self.assertEqual(Path(report).read_text(encoding="utf-8"), document)
+        self.assertEqual(out["status"], "verification_failed")
+        self.assertEqual(len(self.sent), 3)
+        prompt = self.sent[-1]["request"]["messages"][0]["content"]
+        history = json.loads(prompt.split("ACTION HISTORY:\n", 1)[1].split("\n\nTASK STATE:", 1)[0])
+        self.assertTrue(history[0]["execution_result"]["success"])
+        self.assertEqual(history[0]["execution_result"]["path"], report)
+        visible = history[0]["arguments"]["content"]
+        self.assertLessEqual(len(visible), 2000)
+        for line in signals:
+            self.assertIn(line, visible)
 
     def test_budgeted_run_stops_after_first_rejected_verification(self):
         self.replies[:] = [

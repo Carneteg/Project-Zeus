@@ -1553,6 +1553,13 @@ def build_rad_goal(rad, skill, experts=None, names=None, lage=None, domare=None)
             f"din slutsats i högst {RAD_EXPERT_SUMMARY_LINES} rader: rekommendation, de viktigaste "
             f"skälen och vad som är verifierat och antaget."
         )
+        if rad.get("ide_id"):
+            tail += (
+                "\n\nSIGNALERNAS BEDÖMNING: bedöm de tre signalerna på var sin kort rad tidigt i "
+                "både rapporten och finish_task.summary. Börja raderna med Tekniksignal:, "
+                "Kundproblem: respektive Betalningsvilja:. Ange källa eller skriv att belägg "
+                "saknas för varje signal. Markera antaganden för sig. Raderna ingår i sammanfattningens radtak."
+            )
     else:
         names = names or {}
         parts = []
@@ -2673,11 +2680,12 @@ def rad_utlatande_for_schema(client, schedule_id, now=None):
     )
 
 
-def prepare_rad_task(client, task, root=None, snapshot=None):
+def prepare_rad_task(client, task, root=None, snapshot=None, *, agent_options=None):
     """(goal, tool_policy) for a council task. Raises when the council, the
     skill or the text does not check out; the task then fails without a
     model call. snapshot() gives the portfolio view for a council held
-    before a schedule."""
+    before a schedule. When supplied, agent_options binds the exact report
+    path for the evaluation of a named idea expert."""
     rad = _rad_one(client, "zeus_rad", "id", task["rad_id"])
     skill = _rad_one(client, "zeus_rad_skills", "id", task["rad_skill"],
                      "id,namn,roll,text,sha,aktiv")
@@ -2699,6 +2707,8 @@ def prepare_rad_task(client, task, root=None, snapshot=None):
         domare = rows[0] if rows else None
     lage = rad_lage(snapshot) if rad.get("schedule_id") and snapshot else None
     root = root or Path(__file__).resolve().parent
+    if agent_options is not None and rad.get("ide_id") and skill["roll"] == "expert":
+        agent_options["council_signal_report"] = f"{rad['mapp']}/{skill['id']}.md"
     return (build_rad_goal(rad, skill, experts, names, lage, domare),
             make_rad_tool_policy(root, rad["mapp"]))
 
@@ -3861,7 +3871,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         try:
             goal, extra["tool_policy"] = prepare_rad_task(
                 client, task,
-                snapshot=lambda: make_board_ops(client, worker_id, task_id)["board_state"]({}))
+                snapshot=lambda: make_board_ops(client, worker_id, task_id)["board_state"]({}),
+                agent_options=extra)
             if task.get("rad_roll") == "expert":
                 # build_rad_goal asks an expert for a summary in at most
                 # RAD_EXPERT_SUMMARY_LINES lines; the agent checks it in code.
