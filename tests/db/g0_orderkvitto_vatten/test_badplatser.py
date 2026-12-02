@@ -7,7 +7,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 
@@ -218,6 +217,7 @@ def observera(artifact_dir):
               'matunderlag_sha256': hashlib.sha256(evidence).hexdigest(), 'captured_at': data['captured_at'],
               'observed_at': kallor.iso(viewed), 'swedish_viewing_date': viewed.astimezone(kallor.SWEDEN).date().isoformat(),
               'places': []}
+    screenshots = {}
     with browser_page(html, viewed) as page:
         assert json.loads(page.locator('#badplatsdata').text_content()) == data, 'HTML och källunderlag skiljer sig'
         select = page.get_by_label('Välj badplats')
@@ -231,7 +231,8 @@ def observera(artifact_dir):
             level = read_metric(page, data['level'], 'level', captured, viewed)
             filename = f'badplats-{index}.png'
             page.evaluate("window.scrollTo(0, 0)")
-            image = page.screenshot(path=directory / filename, full_page=True, animations='disabled', caret='hide')
+            image = page.screenshot(full_page=True, animations='disabled', caret='hide')
+            screenshots[filename] = image
             report['places'].append({'name': heading.inner_text(), 'temperature': temperature,
                                      'screenshot': filename, 'screenshot_sha256': hashlib.sha256(image).hexdigest()})
             if 'level' in report:
@@ -239,17 +240,17 @@ def observera(artifact_dir):
             report['level'] = level
     report['all_measured_today'] = (report['level']['day_status'] == 'i dag' and
                                     all(place['temperature']['day_status'] == 'i dag' for place in report['places']))
-    text = json.dumps(report, ensure_ascii=False, indent=2)
-    with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=directory, delete=False) as out:
-        out.write(text + '\n')
-    os.replace(out.name, directory / 'webblasarkvitto.json')
+    with tempfile.TemporaryDirectory(dir=directory) as staging:
+        output = Path(staging)
+        for filename, image in screenshots.items():
+            (output / filename).write_bytes(image)
+        (output / 'webblasarkvitto.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        for filename in [*screenshots, 'webblasarkvitto.json']:
+            (output / filename).replace(directory / filename)
     return report
 
 
 if __name__ == '__main__':
-    if '--uttag' in sys.argv:
-        parser = argparse.ArgumentParser(description=observera.__doc__)
-        parser.add_argument('--uttag', type=Path, required=True)
-        print(json.dumps(observera(parser.parse_args().uttag), ensure_ascii=False, indent=2))
-    else:
-        unittest.main()
+    parser = argparse.ArgumentParser(description=observera.__doc__)
+    parser.add_argument('--uttag', type=Path, required=True)
+    print(json.dumps(observera(parser.parse_args().uttag), ensure_ascii=False, indent=2))

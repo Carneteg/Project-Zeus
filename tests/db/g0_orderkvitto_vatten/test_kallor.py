@@ -11,7 +11,7 @@ from tests.db.g0_orderkvitto_vatten import kallor
 NOW = datetime(2026, 12, 2, 0, 15, tzinfo=timezone.utc)
 RID = '01234567-89ab-cdef-0123-456789abcdef'
 CSV_URL = f'https://opendata-api.malmo.se/dataset/{kallor.DATASET}/resource/{RID}/download/december.csv'
-HEADER = 'type,id,address,dateObserved,temperature\n'
+
 
 
 def catalog(url=CSV_URL):
@@ -26,17 +26,20 @@ def sea():
 
 
 def line(sensor, address, at, value):
-    return f'WaterQualityObserved,{sensor},{address},{at},{value}\n'
+    return {'type': 'WaterQualityObserved', 'id': sensor, 'address': address, 'dateObserved': at, 'temperature': value}
 
 
 class Kallor(unittest.TestCase):
     def test_svensk_dag_station_och_enhet(self):
-        rows = (line('RIBERSBORGS_KALLBADHUS_PV', 'Kallbadhuset Ribersborg', '2026-12-01T23:00:00Z', '0')
-                + line('SIBBARPS_KALLBADHUS_PV', 'Sibbarps Kallbadhus', '2026-12-01T22:59:00Z', '6.5')
-                + line('SCANIABADET', 'Scaniabadet', '2026-12-02T00:00:00Z', '-149.6690476')
-                + line('SIBBARPS_KALLBADHUS_PV', 'Främmande givare', '2026-12-02T00:00:00Z', '19')
-                + line('RIBERSBORGS_KALLBADHUS_PV', 'Kallbadhuset Ribersborg', '2026-12-03T00:00:00Z', '18'))
-        data = {kallor.CATALOG: json.dumps(catalog()).encode(), CSV_URL: (HEADER + rows).encode(),
+        rows = [line('RIBERSBORGS_KALLBADHUS_PV', 'Kallbadhuset Ribersborg', '2026-12-01T23:00:00Z', '0'),
+                line('SIBBARPS_KALLBADHUS_PV', 'Sibbarps Kallbadhus', '2026-12-01T22:59:00Z', '6.5'),
+                line('SCANIABADET', 'Scaniabadet', '2026-12-02T00:00:00Z', '-149.6690476'),
+                line('SIBBARPS_KALLBADHUS_PV', 'Främmande givare', '2026-12-02T00:00:00Z', '19'),
+                line('RIBERSBORGS_KALLBADHUS_PV', 'Kallbadhuset Ribersborg', '2026-12-03T00:00:00Z', '18')]
+        data = {kallor.CATALOG: json.dumps(catalog()).encode(), kallor.records_url(RID): json.dumps({
+            'success': True, 'result': {'fields': [{'id': key} for key in kallor.FIELDS.split(',')],
+            'resource_id': RID, 'records': rows, 'total': len(rows)},
+        }).encode(),
                 kallor.SEA: json.dumps(sea()).encode()}
         record = kallor.capture(NOW, data.__getitem__)
         self.assertEqual(record['errors'], [])
@@ -55,6 +58,19 @@ class Kallor(unittest.TestCase):
         self.assertEqual(record['level']['value'], 0)
         self.assertTrue(all(p['temperature'] is None for p in record['places']))
         self.assertTrue(record['errors'])
+
+    def test_forsta_svenska_dagen_i_manaden_och_trasig_station(self):
+        rows = [line('RIBERSBORGS_KALLBADHUS_PV', 'Kallbadhuset Ribersborg', '2026-11-30T23:15:00Z', '4.1'),
+                {'type': 'WaterQualityObserved', 'id': None, 'address': None, 'dateObserved': '', 'temperature': None},
+                line('FRAMMANDE', 'Scaniabadet', '2026-12-01T04:00:00Z', 19),
+                line('SIBBARPS_KALLBADHUS_PV', 'Sibbarps Kallbadhus', '2026-12-01T03:00:00Z', True)]
+        result = {'resource_id': RID, 'fields': [{'id': f} for f in kallor.FIELDS.split(',')],
+                  'total': len(rows), 'records': rows}
+        parsed = list(kallor.samples({'success': True, 'result': result}, RID, '2026-12', NOW, 'https://opendata.malmo.se/'))
+        self.assertEqual([(n, r['value']) for n, r in parsed], [('Ribersborgs kallbadhus', 4.1)])
+        for broken in [[], {}, {'success': True, 'result': {**result, 'total': 999}}]:
+            with self.assertRaises(ValueError):
+                list(kallor.samples(broken, RID, '2026-12', NOW, 'https://opendata.malmo.se/'))
 
     def test_wrong_dataset_station_and_unit(self):
         for field, attr, value in [('station', 'key', '2095'), ('parameter', 'key', '14'), ('parameter', 'unit', 'm')]:
