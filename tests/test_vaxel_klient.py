@@ -361,13 +361,13 @@ class Verifieringsforsok(RunTask):
                          "rad_skill": "domaren"})
         self.assertEqual(seen["max_verify_attempts"], 1)
 
-    def test_only_a_budgeted_idea_board_can_retry_a_truncated_answer(self):
+    def test_all_budgeted_idea_roles_get_compact_output_and_one_truncation_retry(self):
         for council, role, skill_id, budget, expected in (
                 ("r-ide", "board", "the-board", 10, True),
                 ("r-schema", "board", "the-board", 10, False),
                 ("r-ide", "board", "the-board", None, False),
-                ("r-ide", "domare", "domaren", 10, False),
-                ("r-ide", "expert", "butik", 10, False)):
+                ("r-ide", "domare", "domaren", 10, True),
+                ("r-ide", "expert", "butik", 10, True)):
             with self.subTest(council=council, role=role, budget=budget):
                 kw = self.kor({"goal": "[RÅD-BOARD] IDÉ ATT BEDÖMA", "rad_id": council, "rad_roll": role,
                                "rad_skill": skill_id, "budget_sek": budget})
@@ -582,7 +582,7 @@ class AgentLoop(unittest.TestCase):
                                   on_event=lambda kind, payload: events.append((kind, payload)))
         self.assertEqual(out["status"], "completed")
         self.assertEqual(len(self.sent), 4)  # clipped write, corrected write, finish, independent verifier
-        self.assertEqual([x["request"]["max_tokens"] for x in self.sent], [8000, 4000, 8000, 8000])
+        self.assertEqual([x["request"]["max_tokens"] for x in self.sent], [4000, 4000, 4000, 4000])
         self.assertEqual({x["task_id"] for x in self.sent}, {TASK})
         execute.assert_called_once()
         self.assertEqual(execute.call_args.args[1], write["content"][0]["input"])

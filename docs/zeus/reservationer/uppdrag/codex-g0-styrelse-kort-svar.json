@@ -1,16 +1,16 @@
 {
   "id": "codex-g0-styrelse-kort-svar",
-  "vad": "Ge idé-Styrelsen ett kortare försök efter ett avklippt modellsvar i samma budgetbundna körning.",
-  "kedjesteg": "G0, idé-Styrelsens verifierade utlåtande",
+  "vad": "Ge alla budgeterade AI-roller i idéanalysen kort utdata från första svaret och ett säkert kort omtag efter avklippning.",
+  "kedjesteg": "G0, experters, Domarens och Styrelsens verifierade utlåtanden",
   "byggare": "codex",
   "granskare": "fristående granskare",
   "reserv": "claude",
   "status": "pågår",
   "skrivomrade": "desktop_agent_v1_2.py endast verifierarens slutstatus och idé-Styrelsens avklippta svar, worker_v1_2.py endast aktivering i Växelns befintliga idéanalysgren och felköbesked, tests/test_vaxel_klient.py och verifierarens kompletta svarsfixturer i tests/test_verifiering_domslut.py och tests/test_baseline_report_request.py samt egen uppdragsrad och överlämning.",
-  "klart": "Styrelsen kan göra ett kortare försök. Avklippta verktygsanrop utförs aldrig. Ny avklippning, nytt försök utan budget eller nekad verifiering ger ingen godkänd leverans.",
+  "klart": "Experter, Domaren och Styrelsen börjar med kort rapportform. Avklippta verktygsanrop utförs aldrig. Ny avklippning, budgetnej eller ofullständig verifiering ger ingen godkänd leverans.",
   "beroenden": "Befintlig idéanalysidentifiering och Växelns ordinarie reserv mot samma uppdragsbudget.",
   "kraver_tobias": "Ingen ändring av budget, tokentak eller mandat.",
-  "lage": "Vattenpilotens styrelseuppdrag nådde 16 000 utgående tokens innan leverans, 2026-12-02.",
+  "lage": "Vattenpilotens Styrelse nådde 16 000 utgående tokens. Ägaren kräver samma förebyggande regel för alla AI-roller i kedjan.",
   "gren": "codex/g0-styrelse-kort-svar",
   "pr": 1280
 }

@@ -4106,7 +4106,9 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             # Samma Växelklient används för varje rättning och verifiering: varje anrop reserverar mot samma
             # uppdragsbudget.
             extra["max_verify_attempts"] = IDEANALYS_VERIFIERINGSFORSOK
-            if task.get("rad_roll") == "board" and task.get("budget_sek") is not None:
+            # Alla budgeterade roller i idéanalysen får kort utdata från första
+            # anropet och högst ett kort omtag om transporten ändå klipper svaret.
+            if task.get("rad_roll") in ("expert", "domare", "board") and task.get("budget_sek") is not None:
                 extra["board_truncation_retry"] = True
         if vaxel.underkannanden:
             log_db_event(client, "task_escalated", {"underkannanden": vaxel.underkannanden},

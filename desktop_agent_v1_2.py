@@ -1780,13 +1780,17 @@ def ask_agent(goal, history, task_state):
         "messages": [{"role": "user", "content": content}],
     }
     effort = _request_output_config(goal)
-    if task_state.get("board_compact_step") and task_state["board_compact_step"] == task_state.get("current_step"):
+    if task_state.get("compact_role_output"):
         request["max_tokens"] = min(request["max_tokens"], BOARD_COMPACT_TOKENS)
         request["system"].append({"type": "text", "text": (
-            "Föregående svar blev avklippt och kasserades. Använd redan kvitterade steg. "
-            "Gör nästa återstående åtgärd kortfattat. Behåll alla obligatoriska delar i "
-            "Styrelsens memo och avslutande sammanfattning, inklusive källmärkning och slutsats. "
-            "Använd korta meningar."
+            "Du arbetar i en namngiven rådsroll. Varje svar ska vara kort och inriktat på en "
+            "enda återstående åtgärd. Rapport och avslutande sammanfattning ska följa rollens "
+            "mall och behålla obligatoriska källor, bedömning och slutsats. Använd korta meningar."
+        )})
+    if task_state.get("board_compact_step") and task_state["board_compact_step"] == task_state.get("current_step"):
+        request["system"].append({"type": "text", "text": (
+            "Föregående svar blev avklippt och kasserades. Använd redan kvitterade steg och "
+            "gör nästa återstående åtgärd utan att upprepa analysen."
         )})
     if effort:
         request["output_config"] = effort
@@ -1877,7 +1881,8 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
 
     verification = _model_client().messages.create(
         model=_run_model(),
-        max_tokens=MAX_TOKENS,
+        max_tokens=(min(MAX_TOKENS, BOARD_COMPACT_TOKENS)
+                    if task_state.get("compact_role_output") else MAX_TOKENS),
         system=(
             "You are a strict independent task-completion verifier. "
             "Determine whether the user's ORIGINAL GOAL is actually complete. "
@@ -2271,6 +2276,8 @@ def _run_agent(
         "files_written": [],
         "external_verification_evidence": None,
     }
+    if board_truncation_retry:
+        task_state["compact_role_output"] = True
 
     def refresh_external_evidence():
         if verification_evidence is None:
