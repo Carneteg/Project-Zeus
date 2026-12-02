@@ -2407,7 +2407,7 @@ def _run_agent(
                 "task_state": task_state,
             }
             if "board_compact_step" in task_state:
-                outcome["summary"] = "Styrelsens modell nådde max_tokens igen efter ett kortare försök."
+                outcome["summary"] = "Rådsrollens modell nådde max_tokens igen efter ett kortare försök."
             elif _is_baseline_goal(goal):
                 # 318/319: hela modelltexten (utan tak) till workern, som sparar de hela avsnitten med
                 # zeus_projektanalys_delsvar_spara före statusen. Aldrig i händelser, loggar eller task_state.

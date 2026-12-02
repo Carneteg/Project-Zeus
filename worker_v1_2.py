@@ -2297,7 +2297,7 @@ def agent_fel_orsak(outcome):
         return "Agenten nådde stegtaket utan att bli klar."
     if status == "max_tokens":
         if (outcome.get("task_state") or {}).get("board_compact_step"):
-            return "Styrelsens modell nådde max_tokens igen efter ett kortare försök. Uppdraget stoppades."
+            return "Rådsrollens modell nådde max_tokens igen efter ett kortare försök. Uppdraget stoppades."
         return ("Modellsvaret nådde max_tokens. Körningen stoppades utan automatisk "
                 "fortsättning; minska uppgiften eller använd ett uttryckligen godkänt tokentak.")
     if status == "repeated_tool_failure":
