@@ -20,12 +20,17 @@ INSERT INTO fall(nr, vantat) VALUES
   (1,'larm_visar_aktiv_baslinje'), (2,'overlamnat_for_rattning'), (3,'analys_pending'),
   (4,'analys_running'), (5,'analys_waiting_approval'), (6,'rapport_sparad'), (7,'aldre_omgang'),
   (8,'okant_underlag'), (9,'okant_underlag'), (10,'larm_visar_aktiv_baslinje'), (11,NULL),
-  (12,'okant_underlag'), (13,'analys_claimed');
+  (12,'okant_underlag'), (13,'analys_claimed'), (14,'okant_underlag'), (15,'okant_underlag'),
+  (16,'okant_underlag'), (17,'okant_underlag');
 INSERT INTO public.zeus_arende (id, project_id, task_id, underlag, kalla, migration, status)
 SELECT nr,projekt,nr,'{"omgang":1}','baslinje_omforsok','386',
        CASE WHEN nr=11 THEN 'lost' ELSE 'oppen' END FROM fall;
 INSERT INTO projektion(project_id,lage)
 SELECT projekt,CASE WHEN nr=2 THEN 'blockerad' ELSE 'zeus_arbetar' END FROM fall WHERE nr<>12;
+UPDATE projektion SET station=NULL WHERE project_id=(SELECT projekt FROM fall WHERE nr=14);
+UPDATE projektion SET station='ny_station' WHERE project_id=(SELECT projekt FROM fall WHERE nr=15);
+UPDATE projektion SET lage=NULL WHERE project_id=(SELECT projekt FROM fall WHERE nr=16);
+UPDATE projektion SET lage='ny_status' WHERE project_id=(SELECT projekt FROM fall WHERE nr=17);
 INSERT INTO public.zeus_projekt_underlag_ko SELECT projekt,CASE WHEN nr=7 THEN 2 ELSE 1 END FROM fall WHERE nr<>8;
 INSERT INTO public.agent_tasks(id,status) SELECT nr,'failed' FROM fall;
 INSERT INTO public.agent_events
@@ -42,9 +47,9 @@ DO $$ DECLARE fel text; BEGIN
   SELECT string_agg(format('%s förväntat %s, fick %s',nr, vantat, u.utfall), ', ' ORDER BY nr) INTO fel
   FROM fall f FULL JOIN utfall u ON u.arende_id=f.nr
   WHERE u.utfall IS DISTINCT FROM f.vantat OR f.nr IS NULL;
-  IF fel IS NOT NULL OR (SELECT count(*) FROM utfall) <> 12 THEN
+  IF fel IS NOT NULL OR (SELECT count(*) FROM utfall) <> 16 THEN
     RAISE EXCEPTION 'Fel utfall i lägeskontrollen: %', coalesce(fel, 'fel antal rader');
   END IF;
 END $$;
-SELECT '13 provfall godkända' AS prov;
+SELECT '17 provfall godkända' AS prov;
 ROLLBACK;

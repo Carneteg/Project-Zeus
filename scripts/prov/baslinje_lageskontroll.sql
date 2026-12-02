@@ -7,7 +7,9 @@ WITH projektlage AS MATERIALIZED (
 SELECT z.project_id, z.id AS arende_id, z.task_id AS felande_uppdrag, q.omgang,
        l.station, l.lage, aktiv.status AS analysstatus,
        CASE
-         WHEN q.omgang IS NULL OR l.lage IS NULL OR z.underlag->>'omgang' IS NULL
+         WHEN q.omgang IS NULL OR z.underlag->>'omgang' IS NULL
+           OR l.station IS NULL OR l.station NOT IN ('ide', 'baslinje', 'byggplan', 'bygg', 'mal')
+           OR l.lage IS NULL OR l.lage NOT IN ('pausad', 'vantar_dig', 'blockerad', 'zeus_arbetar', 'klar')
            THEN 'okant_underlag'
          WHEN z.underlag->>'omgang' <> q.omgang::text THEN 'aldre_omgang'
          WHEN rapport.id IS NOT NULL THEN 'rapport_sparad'
