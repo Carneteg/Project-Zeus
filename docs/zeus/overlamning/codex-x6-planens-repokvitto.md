@@ -25,3 +25,7 @@
 - 1 december: tog in `origin/main` på `ead9bf21`. Enda filkonflikten var migrationsregistret. Både 383 och 384 finns kvar med respektive ordningspost. 383:s migration och återställning är byteoförändrade. Riktade Pythonprov: 153 körda, ett överhoppat, inga fel. Efter integration återstår en ny slutgranskning och obligatorisk GitHub CI på slutlig head.
 
 - Slutgranskningen fångade tre fel. En tom lease nekas nu även av databasen efter att ett repoförsök blockerats. Förberedelserepots GitHub-ID följer den ordinarie provisioneringens lease och spärrar byte till ett annat repo med samma namn. En oviss utgång i repokön avslutar den körningens repobatch och markeras i loggen medan den oberoende underlagsinsamlingen fortsätter. Driftprovet för 384 installerar nu 383 efter 384 och prövar båda. Nya SQL-hashar står i STATUS.json.
+
+## Synk den 2 december
+
+Codex integrerar #1187:s `c11f4456` med huvudgren `1068609c`. Migrationsregistret bevarar huvudgrenens driftkvitton, inklusive 385, och lägger till X6:s oförändrade 383-post som ej driftsatt. 383:s SQL, återställning och prov samt ägarprotokollet bevaras ordagrant. Ordinarie nya slutprov från huvudgrenen består. En ny exakt granskning och det lokala 383/390-korsprovet följer integrationsrevisionen.
