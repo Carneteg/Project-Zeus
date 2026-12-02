@@ -1148,3 +1148,17 @@ På den uttryckliga frågan ”Projektets AGENTS.md ger Claude rollen att merga 
 > Starta driftprov
 
 Detta är engångsmandatet för Codex att genomföra införandet av de fyra ovan angivna rättningarna och det skarpa driftprovet. Det gäller detta tillfälle och de granskade versionerna. Befintliga kontroller av budget, projektspecifikt mandat och migrationernas drift-ja används i genomförandet.
+
+## Produktförslag med huvudagent och underagenter 2026-12-02
+
+Tobias i Codex-chatten, ordagrant:
+
+> I denna modellen skulle en subagent ta fram ett förslag som sedan huvudagenten godkänner efter ettt tag och sedan godkönner jag det
+
+Efter svaret att huvudagenten granskar mot mål, kod och mandat, att Tobias godkänner hela den avgränsade leveransen och att tekniska rättningar inom den inte kräver nya ja svarade Tobias ordagrant:
+
+> Bra. Då gör vi detta till en regel men beskriv tydligt vilken ai modell som gör vad o när respektivr avroopar en huvudagent o subagent.
+>
+> Vad är kvar att lösa innan zeus börjar bygga?
+
+Genomförandebeskrivning i [PRODUKTFORSLAG-AGENTER.md](PRODUKTFORSLAG-AGENTER.md), uppdrag [#1284](https://github.com/Carneteg/Project-Zeus/issues/1284). Codex tolkning: nya produkter och större produktförändringar följer underagentens förslag, huvudagentens belagda granskning och Tobias samlade beslut före bygge. Godkännande sker när underlaget håller, inte efter viss tid. Ett giltigt tidigare ja återanvänds; tekniska rättningar inom godkänd omfattning kräver inget nytt projekt-ja. Modellkandidater, utlösare och svarslängd i beskrivningen är Codex genomförandeförslag, inte Tobias ordagranna modellval. Befintliga modellbehörigheter, mandat, budget och driftgrindar består. Dokumentationen aktiverar inga modellvägar och bevisar ingen automatisk runtime-delegation.
