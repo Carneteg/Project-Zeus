@@ -11,7 +11,25 @@ function byggarbeteLista(rader,rad,tomt,grans,id){
  return rader.length<=grans?forsta:forsta+'<details id="'+id+'"><summary>Visa ytterligare '+(rader.length-grans)
   +'</summary>'+lista(rader.slice(grans))+'</details>';
 }
+function byggarbetePrRapport(tidpunkt,last){
+ const alder=last-Date.parse(tidpunkt);
+ const tidslage=Number.isFinite(alder)&&alder>=0?alderText(Math.floor(alder/1000))+' före avläsningen':'okänd ålder';
+ return byggarbeteTid(tidpunkt)+' ('+esc(tidslage)+')';
+}
+function byggarbeteArbetssynk(arbete,pr,last){
+ if(!arbete)return '';
+ const synk=Date.parse(arbete.synkad_at),andring=Date.parse(pr.uppdaterad_at),rapport=Date.parse(pr.kalla_at);
+ const klocka=byggarbeteTid(arbete.synkad_at);
+ if(!Number.isFinite(synk)||!Number.isFinite(andring)||!Number.isFinite(last)||synk>last)
+  return '<span>Arbetsläge med okänd färskhet · '+klocka+'</span>';
+ const stangd=['stangd','mergad'].includes(arbete.pr_lage);
+ if(synk<andring||last-synk>VANTAR_SYNK_MAX_MS||(stangd&&synk<rapport))
+  return '<span>Äldre arbetsläge · '+klocka+'</span>';
+ if(stangd&&!(synk>rapport))return '<span>Motstridiga PR-statusar · arbetsläge '+klocka+'</span>';
+ return '<span>Arbetsläget '+klocka+' · '+esc(UTV_PR[arbete.pr_lage]||'okänd status')+'</span>';
+}
 function byggarbetePr(data){
+ const last=Date.parse(data.lastAt);
  const oppna=Array.isArray(data.pagar)?data.pagar.filter(r=>r.typ==='pr')
   .sort((a,b)=>Date.parse(b.uppdaterad_at)-Date.parse(a.uppdaterad_at)||b.nummer-a.nummer):null;
  const arbeten=new Map((data.arbete||[]).filter(r=>r.typ==='pr').map(r=>[r.pr,r]));
@@ -22,13 +40,13 @@ function byggarbetePr(data){
   const titel=esc(r.rubrik||'Titel saknas');
   const arbete=arbeten.get(r.nummer);
   // 305 saknar head_sha. Visa arbetslägets separat daterade PR-status, aldrig dess CI eller härledda nästa steg.
-  const arbetslage=arbete?'<span>Arbetsläget '+byggarbeteTid(arbete.synkad_at)+' · '+esc(UTV_PR[arbete.pr_lage]||'okänd status')+'</span>':'';
+  const arbetslage=byggarbeteArbetssynk(arbete,r,last);
   return '<li><div class="byggarbete-titel">'+(nr?'<a href="https://github.com/Carneteg/Project-Zeus/pull/'+nr+'">#'+nr+' '+titel+'</a>':titel)
    +'<span class="chip">'+esc(HEM_AGENTNAMN[r.agent]||'Okänd part')+'</span></div><div class="byggarbete-meta"><span>PR ändrad '+byggarbeteTid(r.uppdaterad_at)+'</span>'
-   +(gemensam?'':'<span>PR-rapport '+byggarbeteTid(r.kalla_at)+'</span>')+arbetslage+'</div></li>';
+   +(gemensam?'':'<span>PR-rapport '+byggarbetePrRapport(r.kalla_at,last)+'</span>')+arbetslage+'</div></li>';
  }
  return '<section class="kort byggarbete-panel" id="byggarbete-pr"><h2>Öppna PR:er</h2>'
-  +'<p class="dampad">Parten kommer från PR-grenens prefix.'+(gemensam?' Senaste PR-rapport '+byggarbeteTid(oppna[0].kalla_at)+'.':'')+'</p>'
+  +'<p class="dampad">Parten kommer från PR-grenens prefix.'+(gemensam?' Senaste PR-rapport '+byggarbetePrRapport(oppna[0].kalla_at,last)+'.':'')+'</p>'
   +byggarbeteLista(oppna,rad,'Inga öppna PR:er eller utkast i den avlästa listan.',5,'byggarbete-pr-fler')
   +(!Array.isArray(data.arbete)?'<p class="dampad" role="alert">Det kompletterande arbetsläget kunde inte läsas.</p>':'')+'</section>';
 }

@@ -36,7 +36,7 @@ function fixture() {
     zeus_pagar_nu: [{typ: 'pr', agent: 'codex', nummer: 72, rubrik: 'Prova strandkartan',
       uppdaterad_at: sourceTime, kalla_at: sourceTime}],
     zeus_arbetslage: [{nyckel: 'pr:72', typ: 'pr', lage: 'pagar', sak: 'Bygg strandkartan',
-      ansvarig: 'codex', ordning: 1, kalla: 'github', synkad_at: sourceTime,
+      ansvarig: 'codex', ordning: 1, kalla: 'github', synkad_at: '2026-12-02T07:27:00.000Z',
       pr: 72, pr_lage: 'oppen', ci: 'gron', andrad_at: sourceTime}],
     zeus_kodhandelser: [{id: 9, github_id: 'push:9', tid: sourceTime, repo: 'Carneteg/Project-Zeus',
       pr: 72, handelse: 'pushad', aktor: 'Provaktör', aktor_part: 'cursor', via_app: null,
@@ -52,7 +52,9 @@ function fixture() {
 
 function environment() {
   const rows = fixture();
+  const timers = new Map();
   let unavailable = null;
+  let held;
   let now = Date.parse(readTime);
   class Clock extends Date {
     constructor(...args) { super(...(args.length ? args : [now])); }
@@ -63,28 +65,114 @@ function environment() {
     return table === unavailable ? {data: null, error: {message: 'Källan är nere'}}
       : {data: structuredClone(rows[table]), error: null};
   }
+  function queryFor(table) {
+    let signal;
+    const query = {
+      select() { return query; }, eq() { return query; }, limit() { return query; }, order() { return query; },
+      abortSignal(value) { signal = value; return query; },
+      then(resolve, reject) {
+        const snapshot = response(table);
+        if (held?.table === table && !held.release) {
+          held.signal = signal;
+          held.release = () => resolve(snapshot); // Simulera en transport som svarar trots avbrottet.
+          return;
+        }
+        return Promise.resolve(snapshot).then(resolve, reject);
+      },
+    };
+    return query;
+  }
   const sb = {
     auth: {onAuthStateChange() {}},
-    from(table) {
-      const query = {
-        select() { return query; }, eq() { return query; }, limit() { return query; }, order() { return query; },
-        then(resolve, reject) { return Promise.resolve(response(table)).then(resolve, reject); },
-      };
-      return query;
-    },
-    async rpc(name) {
+    from: queryFor,
+    rpc(name) {
       assert.equal(name, 'zeus_projektens_lage', 'endast läs-RPC:n får användas');
-      return response(name);
+      return queryFor(name);
     },
   };
   const ctx = vm.createContext({
-    createClient: () => sb, Date: Clock, URL, Intl, console,
+    createClient: () => sb, Date: Clock, URL, Intl, console, AbortController,
+    setTimeout(fn, delay) { const id = Symbol(); timers.set(id, {fn, at: now + delay}); return id; },
+    clearTimeout(id) { timers.delete(id); },
     document: {addEventListener() {}, getElementById() { return {addEventListener() {}}; }},
     window: {addEventListener() {}}, location: {href: 'https://kb.example/v3/', hash: ''},
   });
-  vm.runInContext(script + '\nthis.read=byggarbeteLas;this.render=data=>byggarbeteHtml(data)+ofArbetsplan(data);', ctx);
-  return {rows, read: ctx.read, render: ctx.render, fail(table) { unavailable=table; },
-    later() { now += 60000; }};
+  vm.runInContext(script + '\nthis.read=byggarbeteLas;this.render=data=>byggarbeteHtml(data)+ofArbetsplan(data);'
+    + 'this.readProjects=lasProjektLage;this.project=lageRad;', ctx);
+  return {
+    rows, read: ctx.read, render: ctx.render, readProjects: ctx.readProjects, project: ctx.project,
+    fail(table) { unavailable = table; },
+    hold(table) { held = {table}; return held; },
+    advance(ms) {
+      now += ms;
+      for (const [id, timer] of timers) if (timer.at <= now) { timers.delete(id); timer.fn(); }
+    },
+  };
+}
+
+async function timeoutAndRecovery(key) {
+  const env = environment();
+  const table = tables[key];
+  const held = env.hold(table);
+  const turn = () => new Promise(resolve => setImmediate(resolve));
+  let partial;
+  const initialRead = env.read().then(data => { partial = data; });
+  await turn();
+  assert.equal(typeof held.release, 'function');
+  env.advance(19999);
+  await turn();
+  assert.equal(partial, undefined, 'den långsamma källan får sin svarstid');
+  env.advance(1);
+  await turn();
+  assert.ok(partial, 'en hängande källa får inte hålla kvar hela vyn');
+  await initialRead;
+  assert.equal(held.signal?.aborted, true, 'även transporten får avbrottssignalen');
+  assert.equal(partial[key], null);
+  assert.match(panel(env.render(partial), key), /role="alert"/);
+  for (const other of Object.keys(tables).filter(k => k !== key)) assert.equal(partial[other]?.length, 1);
+
+  const field = key === 'roadmap' ? 'rubrik' : 'nasta_steg';
+  env.rows[table][0][field] = 'Bekräftad efter timeout';
+  const recovered = await env.read();
+  assert.ok(panel(env.render(recovered), key).includes('Bekräftad efter timeout'));
+  if (key === 'projekt') await env.readProjects();
+  held.release();
+  await turn();
+  assert.equal(partial[key], null, 'det sena svaret ändrar inte den utlupna läsningen');
+  assert.ok(panel(env.render(recovered), key).includes('Bekräftad efter timeout'));
+  if (key === 'projekt') assert.equal(env.project(projectId).nasta_steg, 'Bekräftad efter timeout');
+}
+
+async function olderWorkStatus() {
+  const env = environment();
+  const workRow = env.rows.zeus_arbetslage[0];
+  const openRow = env.rows.zeus_pagar_nu[0];
+  openRow.kalla_at = '2026-12-02T09:19:00.000Z';
+  const cases = [
+    {sync: '2026-12-02T09:00:00.000Z', changed: '2026-12-02T09:05:00.000Z', status: 'stangd'},
+    {sync: '2026-12-02T06:28:59.999Z', changed: '2026-12-02T06:04:00.000Z', status: 'mergad'},
+  ];
+  for (const sample of cases) {
+    workRow.pr_lage = sample.status;
+    workRow.synkad_at = sample.sync;
+    workRow.andrad_at = sample.sync;
+    openRow.uppdaterad_at = sample.changed;
+    const data = await env.read();
+    assert.equal(data.arbete[0].pr_lage, sample.status);
+    const pr = panel(env.render(data), 'pagar');
+    assert.ok(pr.includes('Prova strandkartan'));
+    assert.match(pr, /Äldre arbetsläge/i);
+    assert.ok(pr.includes('datetime="' + sample.sync + '"'), 'källans synktid ska fortfarande visas');
+    assert.doesNotMatch(pr, /stängd|mergad|sammanslagen/i, 'äldre arbetsstatus ska inte motsäga aktuell öppen PR');
+  }
+  workRow.synkad_at = '2026-12-02T09:22:00.000Z';
+  workRow.pr_lage = 'oppen';
+  const fresh = panel(env.render(await env.read()), 'pagar');
+  assert.match(fresh, /Arbetsläget[\s\S]*?öppen/i);
+  assert.doesNotMatch(fresh, /Äldre arbetsläge/i);
+  assert.ok(fresh.includes('datetime="2026-12-02T09:19:00.000Z"'), 'PR-rapporten har källans rapporttid');
+  assert.ok(fresh.includes('datetime="2026-12-02T09:22:00.000Z"'), 'arbetsläget har sin egen synktid');
+  assert.match(fresh, /10\s*(min|minuter)\b[^<]*före avläsningen/i, 'PR-rapportens ålder är relativ till läsningen');
 }
 
 async function main() {
@@ -128,7 +216,7 @@ async function main() {
   env.rows.zeus_pagar_nu[0].rubrik = 'Ny läsning av stranden ' + xss;
   env.rows.zeus_kodhandelser[0].aktor = xss;
   env.rows.zeus_projektens_lage[0].nasta_steg = xss;
-  env.later();
+  env.advance(60000);
   const second = await env.read();
   assert.equal(second.lastAt, '2026-12-02T09:30:00.000Z');
   assert.equal(second.handelser[0].tid, sourceTime, 'omläsning föryngrar inte kodhändelsen');
@@ -142,6 +230,9 @@ async function main() {
   assert.match(firstHtml, /Prova strandkartan/, 'tidigare avläsning behåller sitt eget innehåll');
   assert.match(secondHtml, /Vyn avläst <time[^>]*>[^<]*10:30/);
   assert.match(panel(secondHtml, 'handelser'), /07:14/);
+  await timeoutAndRecovery('roadmap');
+  await timeoutAndRecovery('projekt');
+  await olderWorkStatus();
 }
 
 main().then(() => console.log('Byggarbete: läsning och rendering godkända.')).catch(error => {

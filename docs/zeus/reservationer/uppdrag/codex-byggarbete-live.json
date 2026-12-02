@@ -10,6 +10,7 @@
   "klart": "Ägaren ser aktuella öppna ändringar, kodhändelser och projekt med ansvar och tid genom ordinarie automatisk omläsning. Källfel framgår.",
   "beroenden": "Ägarläsningarna för öppna PR:er, arbetsläge, kodhändelser, projektläge och roadmap.",
   "kraver_tobias": "Beställt den 2 december. Inget ytterligare beslut för byggarbetet.",
-  "lage": "Byggs och provas enligt samordningen i #143.",
-  "gren": "codex/byggarbete-live"
+  "lage": "Se aktuellt läge och granskning i PR #1274.",
+  "gren": "codex/byggarbete-live",
+  "pr": 1274
 }
