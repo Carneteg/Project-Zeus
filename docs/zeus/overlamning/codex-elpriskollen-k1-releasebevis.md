@@ -10,7 +10,7 @@ python3 scripts/elpriskollen_k1_releaseprov.py release \
   --team-id TEAM --project-id prj_CXVTv4RCVyMjOCkLPvnYz3BI41M7 --repo-id 1474406672 --git-sha KOMMITT
 ```
 
-`public` läser endast det offentliga aliasets fem statiska resurser två gånger. Resultatet visar de observerade fingeravtrycken och klassar dem som `baseline`, `fixed` eller `different`. Den observationen saknar commit- och deploymentbindning.
+`public` läser det offentliga aliasets fem statiska resurser två gånger. `baseline` anger ursprungsversionen, `fixed` den första K1-rättningen och `fixed_with_price_intervals` den provade kombinationen från #1266. Övriga kombinationer ger `different`. Den offentliga observationen saknar commit- och deploymentbindning.
 
 `release` använder den registrerade projektidentiteten, förväntad full Git-SHA och befintlig `VERCEL_READ_TOKEN` i miljön. Vercels registrerade produktionsalias och fasta driftsättning kontrolleras kring läsningarna. Aliaset behöver en faktiskt rapporterad `updatedAt`. Samtliga bytes måste överensstämma mellan adresserna och vid upprepad läsning. Nekad läsning, aktiv utrullning eller en ändrad release lämnar underlaget okänt. Token används bara i Vercels metadataanrop.
 
@@ -23,3 +23,7 @@ Lägg till `--replay` för att upprepa de tre ursprungliga K1-scenarierna på ex
 De fem ursprungsfilerna jämfördes med #1253:s `kallfiler.sha256`. Exakt `omradesbyte.patch` applicerades med `patch --fuzz=0` i en separat kopia. Bara `app.js` ändrades, från `10613e2974b71d12e96c33b15ee94988d911170ba952e0a1b3bec682546ce4f4` till `ebf8203d9bf0e5ff835f259487ac2ac321b3d13f75674595dda215b9795e9421`. Läsaren förankrar både fingeravtrycksfilen och patchen i sina SHA-256-värden. [Låst källunderlag](https://github.com/Carneteg/Project-Zeus/tree/63eec517260d8c63f4550fa0a99c894e1ff780bc/docs/zeus/overlamning/elpriskollen-omradesbyte)
 
 Reservationsspåret bygger på #1253. K1-ändringen ska fortfarande landa i Elpriskollens eget repo innan den registrerade driftsättningen kan visa den i produktion. [Ägaruppdrag och ansvar](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-7322445446)
+
+## K1-omprov på prisintervallrättningen
+
+Produktteamets kandidat kombinerar områdesbyte, svensk prisdag, klockskiften och korrigerade prisintervall. På #1266:s frysta fem filer applicerades patchen `acce9fe46b5904e6dc304050966ca2f9b13821c1eb009cf1acddf584bbe5ba60`. Fingeravtrycken för samtliga fem resultatfiler kontrollerades mot eftermanifestet `b43959fce6c9418e42529eef01a2cc5a3c28f5016c62db36fab26cb662715bf1`. Samma tre K1-kundfall gav 17/21 öre vid samtliga områdesbyten i nätlös Chromium med syntetiska priser. Läsaren kan därför upprepa K1-provet även på denna exakta kombination. K2:s egna prov och produktteamets publiceringskvitto redovisas separat. [Patch och fem filhashar](https://github.com/Carneteg/Project-Zeus/pull/1266#issuecomment-7343754195) · [K2-granskning](https://github.com/Carneteg/Project-Zeus/pull/1266#issuecomment-7343773874)
