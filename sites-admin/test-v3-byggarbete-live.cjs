@@ -147,28 +147,32 @@ async function olderWorkStatus() {
   const env = environment();
   const workRow = env.rows.zeus_arbetslage[0];
   const openRow = env.rows.zeus_pagar_nu[0];
-  openRow.kalla_at = '2026-12-02T09:19:00.000Z';
   const cases = [
-    {sync: '2026-12-02T09:00:00.000Z', changed: '2026-12-02T09:05:00.000Z', status: 'stangd'},
-    {sync: '2026-12-02T06:28:59.999Z', changed: '2026-12-02T06:04:00.000Z', status: 'mergad'},
+    {sync: '09:00:00.000', changed: '09:05:00.000', reported: '09:19:00.000', status: 'utkast'},
+    {sync: '06:28:59.999', changed: '06:04:00.000', reported: '06:15:00.000', status: 'mergad'},
+    {sync: '09:10:00.000', changed: '09:05:00.000', reported: '09:19:00.000', status: 'stangd'},
   ];
+  const stamp = clock => '2026-12-02T' + clock + 'Z';
   for (const sample of cases) {
     workRow.pr_lage = sample.status;
-    workRow.synkad_at = sample.sync;
-    workRow.andrad_at = sample.sync;
-    openRow.uppdaterad_at = sample.changed;
+    workRow.synkad_at = stamp(sample.sync);
+    workRow.andrad_at = stamp(sample.sync);
+    openRow.uppdaterad_at = stamp(sample.changed);
+    openRow.kalla_at = stamp(sample.reported);
     const data = await env.read();
     assert.equal(data.arbete[0].pr_lage, sample.status);
     const pr = panel(env.render(data), 'pagar');
     assert.ok(pr.includes('Prova strandkartan'));
     assert.match(pr, /Äldre arbetsläge/i);
-    assert.ok(pr.includes('datetime="' + sample.sync + '"'), 'källans synktid ska fortfarande visas');
-    assert.doesNotMatch(pr, /stängd|mergad|sammanslagen/i, 'äldre arbetsstatus ska inte motsäga aktuell öppen PR');
+    assert.ok(pr.includes('datetime="' + stamp(sample.sync) + '"'), 'källans synktid ska fortfarande visas');
+    assert.doesNotMatch(pr, /stängd|mergad|sammanslagen|· utkast/i, 'äldre arbetsstatus ska inte motsäga aktuell öppen PR');
   }
-  workRow.synkad_at = '2026-12-02T09:22:00.000Z';
-  workRow.pr_lage = 'oppen';
+  workRow.synkad_at = openRow.kalla_at;
+  const conflict = panel(env.render(await env.read()), 'pagar');
+  assert.match(conflict, /Motstridiga PR-statusar/i);
+  workRow.synkad_at = stamp('09:22:00.000');
   const fresh = panel(env.render(await env.read()), 'pagar');
-  assert.match(fresh, /Arbetsläget[\s\S]*?öppen/i);
+  assert.match(fresh, /Arbetsläget[\s\S]*?stängd/i, 'en färskare stängning får sin egen daterade status');
   assert.doesNotMatch(fresh, /Äldre arbetsläge/i);
   assert.ok(fresh.includes('datetime="2026-12-02T09:19:00.000Z"'), 'PR-rapporten har källans rapporttid');
   assert.ok(fresh.includes('datetime="2026-12-02T09:22:00.000Z"'), 'arbetsläget har sin egen synktid');
