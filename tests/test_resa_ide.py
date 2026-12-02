@@ -824,8 +824,13 @@ class ResaIdeFranFil(unittest.TestCase):
         tid = str(uuid.uuid4())
         self.db.uppgifter.append({"id": tid, "status": "failed", "i_felko": True, "goal": "[RÅD] board",
                                   "result": "No executable action returned.", "error": None})
+        # Senaste ronden (126:s rond_uppdrag): Domaren klar, Styrelsen misslyckad, inget aktivt.
+        # Överstyrningen kräver Domarens klara uppdrag i just den ronden (122:163).
+        rond = [{"id": str(uuid.uuid4()), "roll": "domare", "status": "completed", "i_felko": False, "andrad": nu()},
+                {"id": tid, "roll": "board", "status": "failed", "i_felko": True, "andrad": nu()}]
         ide = self.db.lagg_till_ide("Fast idé", "analys", board_uppdrag_id=tid,
-                                    board_uppdrag_status="failed", board_uppdrag_i_felko=True)
+                                    board_uppdrag_status="failed", board_uppdrag_i_felko=True,
+                                    rond_uppdrag=rond)
         p = self.page
         self._logga_in()
         p.goto(HEM + "#ideas")
@@ -837,6 +842,7 @@ class ResaIdeFranFil(unittest.TestCase):
 
         # Om den misslyckas igen går ägaren vidare med en egen motivering.
         ide.update(board_uppdrag_status="failed", board_uppdrag_i_felko=True)
+        rond[1].update(status="failed", i_felko=True)
         self.db.uppgifter[0].update(status="failed", i_felko=True)
         p.click("#ideaRefresh")
         p.wait_for_selector("[data-idea-action=override-open]", timeout=15000)
