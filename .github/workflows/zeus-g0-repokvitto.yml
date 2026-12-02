@@ -35,6 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - name: Hämta separat X6 endast för den staplade provgrenen
         if: (github.head_ref == 'codex/g0-projektets-repokvitto' || github.head_ref == 'codex/g0-forsta-byggorder' || github.head_ref == 'codex/g0-tre-badplatser-byggstart') && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''

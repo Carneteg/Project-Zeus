@@ -43,9 +43,7 @@ declare
   v_last_record jsonb;
   v_kod text := case fall when 'styrelsen_vantar' then 'VÄNTA' when 'styrelsen_stoppar' then 'STOPPA' else 'KÖR' end;
   boardsvar constant text := current_setting('zeus.g0_fixture_boardsvar');
-  kort constant jsonb := jsonb_build_object('problem', mening, 'malgrupp', 'Provpersona för lokal diagnostik',
-    'konkurrenter', 'Syntetisk uppgift', 'intaktsmodell', 'Ingen i detta prov', 'kostnad', 'Syntetisk provbudget',
-    'risker', 'Inga i isolerat prov', 'stoppvillkor', 'Ingen extern effekt tillåts', 'efterfragan', '[]'::jsonb);
+  kort constant jsonb := current_setting('zeus.g0_fixture_rolloutputs')::jsonb -> 'kort';
   sokvag1 text := gen_random_uuid()::text || '/vattenstand.txt';
   sokvag2 text := gen_random_uuid()::text || '/vattenstand.txt';
   forsta jsonb;
@@ -74,6 +72,10 @@ declare
   v_roll text;
   steg int;
 begin
+  if jsonb_typeof(kort) is distinct from 'object'
+     or kort->>'problem' not like 'ANTAGANDE (Zeus): %' then
+    raise exception 'Det verkliga intagsprovets källkontrollerade kort måste finnas före inlämning';
+  end if;
   -- Fixtur för vanlig Storage-uppladdning. Inget idé-, rond-, besluts- eller mandatobjekt sätts in för hand.
   insert into storage.objects (bucket_id, name, owner, metadata)
   values ('zeus-ideunderlag', sokvag1, agare_id, metadata),

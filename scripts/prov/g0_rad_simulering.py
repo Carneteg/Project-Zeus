@@ -5,6 +5,7 @@ import json
 import tempfile
 import urllib.error
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 import sys
 
@@ -15,6 +16,29 @@ agent, worker = suite.agent, suite.worker
 results = []
 role_outputs = {}
 
+# Exercise the real intake tool before handing its card to the PostgreSQL scenario.
+brief = 'Bygg en sida som visar dagens vattenstånd och badtemperatur vid tre svenska badplatser, med prov.'
+intake_db = suite.base.FakeDB()
+submitted_cards = []
+original_rpc = intake_db.rpc
+
+
+def intake_rpc(name, args):
+    if name == 'zeus_ide_skapa':
+        submitted_cards.append(args['p_kort'])
+        return SimpleNamespace(execute=lambda: suite.base.Res({'ide_id': 'synthetic-water'}))
+    return original_rpc(name, args)
+
+
+intake_db.rpc = intake_rpc
+intake_fixture = suite.AgentLoop()
+intake_fixture.setUp()
+card = {'titel': 'G0 lokalt vattenstånd', 'problem': 'Det är svårt att hitta mätvärden för badplatser.',
+        'malgrupp': 'ANTAGANDE (Zeus): badgäster', 'konkurrenter': 'ANTAGANDE (Zeus): observationstjänster',
+        'intaktsmodell': 'ANTAGANDE (Zeus): okänd intäktsväg', 'kostnad': 'ANTAGANDE (Zeus): provbudget',
+        'risker': 'ANTAGANDE (Zeus): källor kan saknas', 'stoppvillkor': 'ANTAGANDE (Zeus): okänd station',
+        'efterfragan': []}
+
 
 def call(name, args, reason='tool_use'):
     return {'stop_reason': reason, 'content': [{'type': 'tool_use', 'id': 'tool_sim',
@@ -23,6 +47,26 @@ def call(name, args, reason='tool_use'):
 
 def verdict(text='VERIFIED', reason='end_turn'):
     return {'stop_reason': reason, 'content': [{'type': 'text', 'text': text}]}
+
+
+try:
+    marked = {**card, 'problem': 'ANTAGANDE (Zeus): ' + card['problem']}
+    intake_fixture.replies = [call('idea_submit', card), call('idea_submit', marked),
+                             call('finish_task', {'summary': 'Ett idékort har sparats med synliga antaganden.'}),
+                             verdict()]
+    intake_client = worker.VaxelClient('https://x.supabase.co', 'synthetic', 'zeus', 'synthetic-intake',
+                                       'skriva', 'zeus-cloud', 4000)
+    with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(agent.time, 'sleep'):
+        outcome = agent._run_agent(brief, model_client=intake_client, max_verify_attempts=1,
+            board_ops=worker.make_underlag_ops(intake_db, 'synthetic-intake', underlag={
+                'text': brief, 'anteckning': '', 'tidigare': []}))
+    assert outcome['status'] == 'completed' and len(submitted_cards) == 1
+    assert submitted_cards[0]['problem'] == marked['problem']
+    role_outputs['kort'] = submitted_cards[0]
+    results.append({'role': 'intake', 'case': 'unmarked_need_corrected_before_submission', 'pass': True,
+                    'status': outcome['status'], 'card_count': len(submitted_cards)})
+finally:
+    intake_fixture.tearDown()
 
 
 def run_case(role, case):
