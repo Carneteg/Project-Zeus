@@ -38,3 +38,7 @@ Kör `python scripts/prov/g0_rad_simulering.py` från repots rot. Utfallet skriv
 ## Kvarvarande bevis
 
 Modellernas verkliga sakbedömning och förmåga att producera ett komplett memo inom 4 000 tokens behöver ett separat körkvitto. Inget i de syntetiska svaren visar att rekommendationen är affärsmässigt korrekt. Detta prov omfattar rådets analyskedja. Bygge, publicering och leveranskvitto ingår i det separata G0-provet.
+
+## Kompatibilitetsprov efter granskning
+
+Sju befintliga avbrottsprov utanför urvalet kördes separat. Fyra använde testdata utan slutstatus även för ett komplett svar. Dessa testdata är uppdaterade med end_turn för kompletta textsvar och tool_use för kompletta verktygsval. Alla sju prov passerade efter uppdateringen. Kontrollen som underkänner genuint saknad slutstatus behålls.

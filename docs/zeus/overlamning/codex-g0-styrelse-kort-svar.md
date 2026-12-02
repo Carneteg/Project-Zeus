@@ -14,4 +14,4 @@ Granskningsrättning efter `020103dc`: ett avklippt `VERIFIED` godtogs tidigare.
 
 Ägarbeställd simulering efter `01a4f349` fann ett nytt fel före verktygsval. Nio negativa fall hos tre roller gav filskrivning från felaktiga svar. Efter rättning passerade 55/55 scenarier och 155 regressionstest. Se `docs/reviews/G0-RAD-SIMULERING-2026-12-02.md`. Ny fristående granskning och CI krävs på sluthead.
 
-Granskningsrättning av provskriptet gör ett rött simuleringsfall till felkod 1. Basversionen 01a4f349 och rättad version kördes var för sig med förväntade slutkoder 1 respektive 0.
+Provskriptet ger nu felkod 1 vid rött utfall och 0 vid grönt. Dessutom passerade 7 befintliga avbrottsprov efter att fullständiga låtsassvar fått korrekt slutstatus. Negativa prov för saknad status behålls.
