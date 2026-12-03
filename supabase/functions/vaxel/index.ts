@@ -479,7 +479,7 @@ Deno.serve(async (req: Request) => {
         // only the locked route. Keys, prices, budget, connection and load gates above still apply.
         const provbank = r.workspace === "provbank" && ws[0].is_test === true && !recoveryProbe && provbankLock !== null &&
           provbankLock.provider === route.provider && provbankLock.model === route.model;
-        return {route,assessment:assess(route,price,{...observed,capability_not_before:keyEpoch??undefined,provbank},r.request,wsId,r.klass,new Date())};
+        return {route,assessment:assess(route,price,{...observed,capability_not_before:keyEpoch??undefined,provbank,last:lock!==null},r.request,wsId,r.klass,new Date())};
       }));
       selectionCandidates = assessed;
       const ranked = rank(assessed,r.task_id ?? r.idempotency_key ?? r.trace_id);
@@ -548,7 +548,7 @@ Deno.serve(async (req: Request) => {
           // A database-owned fallback may append a route after initial ranking.
           // It needs the same current exact-role proof before a paid attempt.
           const observed=await evidence(db,route,wsId,r.klass,r.task_id ?? null);
-          const current={route,assessment:assess(route,price,{...observed,capability_not_before:nyckel.get(route.provider)?.nyckel_satt_den??undefined},r.request,wsId,r.klass,new Date())};
+          const current={route,assessment:assess(route,price,{...observed,capability_not_before:nyckel.get(route.provider)?.nyckel_satt_den??undefined,last:lock!==null},r.request,wsId,r.klass,new Date())};
           if(oldAssessment<0)selectionCandidates.push(current);else selectionCandidates[oldAssessment]=current;
         }
         if (!proofFresh(route)) return false;

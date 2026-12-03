@@ -16,6 +16,7 @@ export type Receipt = {
 export const INNEHALLSOMDOME = /^governance_escalation: |: ogiltigt strukturerat svar: /;
 /** Tak för innehållsomdömen: en modell med minst INNEHALL_TAK omdömen (styrflagga eller underkänt format) inom
  *  INNEHALL_FONSTER_MS i samma arbetsyta och klass spärras i den klassen tills de äldsta klingat av ur fönstret.
+ *  Bara textklasser (inte STYRFLAGGA_ESKALERAR) och aldrig en låst väg (Evidence.last).
  *  Räknas på loggläsningen i evidence() (de senaste 100 klar/fel-raderna för arbetsyta, klass och modell): har
  *  modellen fler än 100 sådana anrop inom fönstret räknas bara omdömena bland de 100 senaste. */
 export const INNEHALL_TAK = 3;
@@ -29,6 +30,8 @@ export type Evidence = { history: Receipt[]; active: number; blocker: string | n
   /** 293: the provbank workspace's own short model lock points at this route. A benchmark call there is
    * itself how capability is established, so a missing receipt is not a blocker. Nothing else is relaxed. */
   provbank?: boolean;
+  /** Vägen är låst (byggorder, utredning, kontrollprov eller arbetsytans lås): innehållstaket gäller aldrig då. */
+  last?: boolean;
   /** Uppdraget som modellen väljs för; ett innehållsomdöme i just det uppdraget spärrar modellen där. */
   task_id?: string | null };
 export type Assessment = {
@@ -99,11 +102,13 @@ export function assess(route: Route, price: Price | undefined, evidence: Evidenc
   const omdome=(r: Receipt)=>r.status==='fel'&&typeof r.fel==='string'&&INNEHALLSOMDOME.test(r.fel)&&
     !(evidence.task_id!=null&&r.task_id===evidence.task_id);
   // Taket: omdömen räknas oavsett uppdrag och nyckel (de gäller innehållet, inte anslutningen). Provbänken undantas
-  // som ovan (där är ett underkänt svar ett mätresultat).
+  // som ovan (där är ett underkänt svar ett mätresultat). Taket gäller bara textklasser: i STYRFLAGGA_ESKALERAR
+  // eskalerar flaggan redan direkt, och en tyst spärr där kunde lägga en byggorder och dess syskon i upp till ett
+  // dygn utan ärende. Av samma skäl gäller det aldrig en låst väg (byggorder, utredning, kontrollprov, lås).
   const fonsterStart=nowMicros===null?null:nowMicros-BigInt(INNEHALL_FONSTER_MS)*1000n;
   const omdomen=history.filter(r=>r.status==='fel'&&typeof r.fel==='string'&&INNEHALLSOMDOME.test(r.fel)&&
     fonsterStart!==null&&timestampMicros(r.created_at)!>fonsterStart).length;
-  if (omdomen>=INNEHALL_TAK && evidence.provbank !== true) { a.reason=INNEHALL_TAK_REASON; return a; }
+  if (omdomen>=INNEHALL_TAK && evidence.provbank !== true && evidence.last !== true && !styrflaggaEskalerar(klass)) { a.reason=INNEHALL_TAK_REASON; return a; }
   const latest=history.filter(r=>['klar','fel'].includes(r.status)&&freshCapability(r.created_at,now)&&
     (keyEpoch===null||timestampMicros(r.created_at)!>=keyEpoch)&&
     !(r.status==='fel'&&typeof r.fel==='string'&&/_before_transport$/.test(r.fel))&&!omdome(r))

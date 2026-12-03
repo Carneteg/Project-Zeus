@@ -219,6 +219,8 @@ Deno.test('Granskning 399: tre innehållsomdömen på 24 timmar spärrar modelle
   // Driftfel räknas inte; provbänken undantas.
   assert.equal(bed([kvitto,omdome(1,2,'gpt-6-luna: HTTP 500'),omdome(2,3,'gpt-6-luna: HTTP 500'),omdome(3,4,'gpt-6-luna: HTTP 500')]).reason,'eligible');
   assert.equal(bed(tre,{provbank:true}).eligible,true);
+  // Deltagranskningen av 1114a393: en låst väg (byggorder, utredning, lås) spärras aldrig av taket.
+  assert.equal(bed(tre,{last:true}).eligible,true);
   // Taket gäller klassen: omdömen i en annan klass räknas inte (evidence läser per klass; assess filtrerar också).
   assert.equal(bed([kvitto,omdome(1,2,undefined,'granska'),omdome(2,3,undefined,'granska'),omdome(3,4,undefined,'granska')]).eligible,true);
 });
@@ -239,4 +241,24 @@ Deno.test('G0 2026-12-02 (356): efter en styrflagga i planeringen går nästa an
   assert.deepEqual(samma.map(x=>x.route.provider),['mistral']);
   const annat=rank(kandidater('plan-2'),'plan-2:1');
   assert.deepEqual(annat.map(x=>x.route.provider).sort(),['mistral','openai']);
+});
+
+Deno.test('Deltagranskning 1114a393: taket gäller bara textklasser och aldrig en låst väg',()=>{
+  const now=new Date('2026-12-03T12:00:00Z');
+  const route={provider:'openai',model:'gpt-6-luna',ordning:1} as Route;
+  const price={provider:'openai',model:'gpt-6-luna',aktiv:true,sek_per_mtok_in:1,sek_per_mtok_out:1} as Price;
+  const req={messages:[{role:'user',content:'x'}],max_tokens:100};
+  const rader=(klass:string)=>[1,2,3].map(n=>({id:'o'+n,provider:'openai',model:'gpt-6-luna',workspace_id:'ws',klass,
+    status:'fel',created_at:new Date(now.getTime()-n*3600_000).toISOString(),tokens_out:10,kostnad_sek:0.01,godkand:null,
+    fel:n===2?'gpt-6-luna: ogiltigt strukturerat svar: inget JSON-block':'governance_escalation: [GOVERNANCE_FLAG] Regel: x',
+    task_id:'t'+n}));
+  const bed=(klass:string,last=false)=>assess(route,price,{history:rader(klass),active:0,blocker:null,task_id:'nytt',last},
+    req,'ws',klass,now);
+  // Låst väg med tre omdömen: fortfarande vald.
+  assert.equal(bed('skriva',true).eligible,true);
+  // koda-liten (och övriga i STYRFLAGGA_ESKALERAR) med tre omdömen: fortfarande vald.
+  for (const klass of ['koda-liten','koda-stor','granska']) assert.equal(bed(klass).eligible,true,klass);
+  // skriva med tre omdömen: spärrad.
+  const s=bed('skriva');
+  assert.equal(s.eligible,false); assert.equal(s.reason,INNEHALL_TAK_REASON);
 });
