@@ -13,7 +13,7 @@
 #    stänger det; det generiska provet med ärende om kriteriet; 376:s gamla väg; svepet och nödstoppet; kapplöpningen
 #    och dygnsspärren; stoppvaktens ärenden; ersatta kvitton och flera delar i svepet; en trasig startsida med API-krav;
 #    planbudgeten (inom, exakt, över, flera planer, ägarens ja och nej, utan budget, ordrar som ryms och inte ryms); 388:s
-#    förbehåll.
+#    förbehåll; verifierarens krasch i planeringen spärrar inte 356:s omförsök (Codex på #1294).
 # 4. Inga sviter som var gröna före 400 blir röda; 376:s, 356:s och 388:s självtester är gröna efter 400.
 # 5. Återställningen ger exakt före-lägets schema; en andra återställning går; 400 igen ger 5/5.
 set -eu
@@ -105,7 +105,8 @@ echo "400 OK: installationen utan skrivna rader, självtestet $r och en andra in
 # ---------------------------------------------------------------- 3. beteendet
 kopia "$DB" "${DB}_prov"
 PGOPTIONS="-c client_min_messages=notice" $Q -d "${DB}_prov" -f "$DIR/g0_kedja_400.sql" >"$TMP/prov" 2>&1 || { cat "$TMP/prov" >&2; fel 'beteendeprovet'; }
-test "$(grep -c '400 OK: ' "$TMP/prov")" = 18 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 18 delar'; }
+test "$(grep -c '400 OK: ' "$TMP/prov")" = 19 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 19 delar'; }
+grep -o '400 verifierare .*' "$TMP/prov" | sed 's/^/  /'
 grep -o '400 OK: .*' "$TMP/prov" | sed 's/^/  /'
 dropdb -- "${DB}_prov"; KOPIOR=""
 

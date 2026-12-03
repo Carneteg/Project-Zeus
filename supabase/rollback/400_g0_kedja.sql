@@ -17,7 +17,7 @@ begin
   if md5(pg_get_functiondef('public.zeus_plan_formatfel_356(uuid)'::regprocedure)) not in ('b58d65364e8d19f65960bb5f80698e3f', '0597fd89dfcf76e04550b84a147108d2') then
     raise exception '400 återställning: oväntad källa för public.zeus_plan_formatfel_356(uuid); ingenting ändrat';
   end if;
-  if md5(pg_get_functiondef('public.zeus_plan_omforsok_356(uuid)'::regprocedure)) not in ('263c5c987ee1fc3c071db74769fc400c', '975fe98559d0707167b5cf18a92db6ec') then
+  if md5(pg_get_functiondef('public.zeus_plan_omforsok_356(uuid)'::regprocedure)) not in ('9470bbeeeb58a4cd6279fcaf78b42f0f', '975fe98559d0707167b5cf18a92db6ec') then
     raise exception '400 återställning: oväntad källa för public.zeus_plan_omforsok_356(uuid); ingenting ändrat';
   end if;
   if md5(pg_get_functiondef('public.zeus_byggplan_fran_beslutsko()'::regprocedure)) not in ('0d7d48fa129d2c6b98997deb57281a19', 'cc024fda5271b81be9742311bb2795cc') then
@@ -69,6 +69,8 @@ begin
     join lateral (select v.provider from zeus_vaxel_log v where v.task_id = t.id and v.status in ('klar', 'fel')  -- 400
                   union select e.data -> 'selected' ->> 'provider' from agent_events e
                    where e.task_id = t.id and e.event_type = 'modellval' and e.data -> 'selected' ->> 'provider' is not null) l on true$n$, $g$    from agent_tasks t join zeus_vaxel_log l on l.task_id = t.id and l.status = 'klar'$g$);
+    efter := replace(efter, $n$when v_lev = any (v_fam) and not zeus_plan_verifierarfel_400(v_senaste) then$n$, $g$when v_lev = any (v_fam) then$g$);
+    efter := replace(efter, $n$when not v_belagt and not zeus_plan_verifierarfel_400(v_senaste) then$n$, $g$when not v_belagt then$g$);
     if md5(efter) <> '975fe98559d0707167b5cf18a92db6ec' then raise exception '400 återställning: public.zeus_plan_omforsok_356(uuid) blev inte den gamla'; end if;
     execute efter;
   end if;
@@ -204,6 +206,7 @@ drop function if exists public.zeus_plan_budgetbrist_400(uuid);
 drop function if exists public.zeus_projekt_atagande_400(uuid);
 drop function if exists public.zeus_budget_undantag_400(uuid);
 drop function if exists public.zeus_projekt_budget_400(uuid);
+drop function if exists public.zeus_plan_verifierarfel_400(uuid);
 drop function if exists public.zeus_plan_tekniskt_fel_400(uuid);
 drop function if exists public.zeus_leveranskvitto_svep_400();
 drop function if exists public.zeus_projekt_leveranskvitto_arende_400(uuid);

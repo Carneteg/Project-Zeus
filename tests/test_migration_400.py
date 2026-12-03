@@ -27,7 +27,7 @@ ERSATTA = {
     "zeus_projekt_leveranskvitto_bedom(uuid)": ("350b477923b97dd789dc1d9e5b7b7f9b", "ac95395d5ebd60121e4cf078e0b174e0"),
     "zeus_byggplan_planera()": ("506446cf6c4489d2fe4da3da5fd7a9e5", "2c54584a06859209526e56fe1aa4f5ed"),
     "zeus_plan_formatfel_356(uuid)": ("0597fd89dfcf76e04550b84a147108d2", "b58d65364e8d19f65960bb5f80698e3f"),
-    "zeus_plan_omforsok_356(uuid)": ("975fe98559d0707167b5cf18a92db6ec", "263c5c987ee1fc3c071db74769fc400c"),
+    "zeus_plan_omforsok_356(uuid)": ("975fe98559d0707167b5cf18a92db6ec", "9470bbeeeb58a4cd6279fcaf78b42f0f"),
     "zeus_byggplan_fran_beslutsko()": ("cc024fda5271b81be9742311bb2795cc", "0d7d48fa129d2c6b98997deb57281a19"),
     "zeus_verkstall_plan_370()": ("b9d1fe052e69ef9d3942dac92ee3b886", "c686dd0678ce38bc2980ae05c15e5ad3"),
     "zeus_byggorder_vantar(uuid)": ("6a8f539de1c65d9c7e633fe045ddf2e5", "0c53f802ac9402d8da704bd6621e5dbb"),
@@ -147,8 +147,8 @@ class Listor(unittest.TestCase):
         self.assertEqual(RESERVATION["gren"], "claude/g0-kedja-rattning")
 
     def test_beteendeprovet_raknar_alla_delar(self):
-        self.assertEqual(PROV_SQL.count("raise notice '400 OK:"), 12)
-        self.assertIn("= 18 ||", PROV_SH)
+        self.assertEqual(PROV_SQL.count("raise notice '400 OK:"), 13)
+        self.assertIn("= 19 ||", PROV_SH)
 
 
 class Planbudget(unittest.TestCase):

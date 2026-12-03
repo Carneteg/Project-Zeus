@@ -682,8 +682,23 @@ $function$$def$;
 end $formatfel400$;
 
 
+-- Det senaste planeringsuppdraget föll på verifieraren (den kunde inte köras), inte på modellens förslag eller
+-- leverantören: ingen byggplan_foreslagen och inget nekat förslag, men agent_verification_unavailable eller felet
+-- 'verifieraren kunde inte köras'.
+create function public.zeus_plan_verifierarfel_400(p_task uuid)
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select p_task is not null
+     and not exists (select 1 from agent_events e where e.task_id = p_task
+                       and e.event_type in ('byggplan_foreslagen', 'byggplan_forslag_nekat'))
+     and (exists (select 1 from agent_events e where e.task_id = p_task and e.event_type = 'agent_verification_unavailable')
+          or exists (select 1 from agent_tasks t where t.id = p_task
+                       and coalesce(t.error, '') like '%verifieraren kunde inte köras%'))
+$$;
+
 -- 356: leverantörerna som fick planförslaget nekat räknas också ur misslyckade loggrader och uppdragets modellval (ett
--- tekniskt fel kan ha skett utan någon klar loggrad).
+-- tekniskt fel kan ha skett utan någon klar loggrad). När det senaste försöket föll på verifieraren (inte på modellen)
+-- spärrar varken familjen eller kravet på godtaget planförslag; taket (v_max) och kravet på ett färskt modellval gäller.
+-- Leverantörsfel (Växelns 409/429/5xx, avbruten förbindelse) och nej i sak behandlas som förut.
 do $fam400$
 declare
   f regprocedure := 'public.zeus_plan_omforsok_356(uuid)'::regprocedure;
@@ -693,13 +708,24 @@ declare
     join lateral (select v.provider from zeus_vaxel_log v where v.task_id = t.id and v.status in ('klar', 'fel')  -- 400
                   union select e.data -> 'selected' ->> 'provider' from agent_events e
                    where e.task_id = t.id and e.event_type = 'modellval' and e.data -> 'selected' ->> 'provider' is not null) l on true$n$;
+  -- 400: verifierarens krasch spärrar varken familjen eller kravet på godtaget planförslag (taket och det färska valet gäller).
+  gammal2 constant text := $g$when v_lev = any (v_fam) then$g$;
+  ny2 constant text := $n$when v_lev = any (v_fam) and not zeus_plan_verifierarfel_400(v_senaste) then$n$;
+  gammal3 constant text := $g$when not v_belagt then$g$;
+  ny3 constant text := $n$when not v_belagt and not zeus_plan_verifierarfel_400(v_senaste) then$n$;
   efter text;
 begin
   if (length(fore) - length(replace(fore, gammal, ''))) / length(gammal) <> 1 then
     raise exception '400: 356:s familjeräkning finns inte exakt en gång';
   end if;
-  efter := replace(fore, gammal, ny);
-  if md5(efter) is distinct from '263c5c987ee1fc3c071db74769fc400c' then
+  if (length(fore) - length(replace(fore, gammal2, ''))) / length(gammal2) <> 1 then
+    raise exception '400: 356:s familjespärr finns inte exakt en gång';
+  end if;
+  if (length(fore) - length(replace(fore, gammal3, ''))) / length(gammal3) <> 1 then
+    raise exception '400: 356:s krav på godtaget planförslag finns inte exakt en gång';
+  end if;
+  efter := replace(replace(replace(fore, gammal, ny), gammal2, ny2), gammal3, ny3);
+  if md5(efter) is distinct from '9470bbeeeb58a4cd6279fcaf78b42f0f' then
     raise exception '400: oväntad zeus_plan_omforsok_356 efter ändring (md5 %)', md5(efter);
   end if;
   execute efter;
@@ -1212,6 +1238,7 @@ begin
       'zeus_order_provkrav_400(uuid)', 'zeus_leveranskvitto_innehall_400(jsonb)', 'zeus_provkrav_arende_400(uuid)',
       'zeus_leveranskvitto_ersatt_400(uuid)', 'zeus_leveranskvitto_oppna_400(uuid)',
       'zeus_leveranskvitto_arende_intern_400(uuid)', 'zeus_leveranskvitto_svep_400()', 'zeus_plan_tekniskt_fel_400(uuid)',
+      'zeus_plan_verifierarfel_400(uuid)',
       'zeus_projekt_budget_400(uuid)', 'zeus_budget_undantag_400(uuid)', 'zeus_projekt_atagande_400(uuid)',
       'zeus_plan_budgetbrist_400(uuid)', 'zeus_order_budgetbrist_400(uuid)', 'zeus_byggplan_budget_guard_400()',
       'zeus_budgetfraga_400(uuid,uuid,numeric)', 'zeus_projekt_restbrist_400(uuid)', 'zeus_budgetsvar_fore_400()',
@@ -1238,7 +1265,7 @@ begin
   --   zeus_projekt_leveranskvitto_bedom(uuid)  350b477923b97dd789dc1d9e5b7b7f9b -> ac95395d5ebd60121e4cf078e0b174e0
   --   zeus_byggplan_planera()                  506446cf6c4489d2fe4da3da5fd7a9e5 -> 2c54584a06859209526e56fe1aa4f5ed
   --   zeus_plan_formatfel_356(uuid)            0597fd89dfcf76e04550b84a147108d2 -> b58d65364e8d19f65960bb5f80698e3f
-  --   zeus_plan_omforsok_356(uuid)             975fe98559d0707167b5cf18a92db6ec -> 263c5c987ee1fc3c071db74769fc400c
+  --   zeus_plan_omforsok_356(uuid)             975fe98559d0707167b5cf18a92db6ec -> 9470bbeeeb58a4cd6279fcaf78b42f0f
   --   zeus_byggplan_fran_beslutsko()           cc024fda5271b81be9742311bb2795cc -> 0d7d48fa129d2c6b98997deb57281a19
   --   zeus_verkstall_plan_370()                b9d1fe052e69ef9d3942dac92ee3b886 -> c686dd0678ce38bc2980ae05c15e5ad3
   --   zeus_byggorder_vantar(uuid)              6a8f539de1c65d9c7e633fe045ddf2e5 -> 0c53f802ac9402d8da704bd6621e5dbb
@@ -1250,7 +1277,7 @@ begin
     md5(pg_get_functiondef('public.zeus_projekt_leveranskvitto_bedom(uuid)'::regprocedure)) = 'ac95395d5ebd60121e4cf078e0b174e0'
     and md5(pg_get_functiondef('public.zeus_byggplan_planera()'::regprocedure)) = '2c54584a06859209526e56fe1aa4f5ed'
     and md5(pg_get_functiondef('public.zeus_plan_formatfel_356(uuid)'::regprocedure)) = 'b58d65364e8d19f65960bb5f80698e3f'
-    and md5(pg_get_functiondef('public.zeus_plan_omforsok_356(uuid)'::regprocedure)) = '263c5c987ee1fc3c071db74769fc400c'
+    and md5(pg_get_functiondef('public.zeus_plan_omforsok_356(uuid)'::regprocedure)) = '9470bbeeeb58a4cd6279fcaf78b42f0f'
     and md5(pg_get_functiondef('public.zeus_byggplan_fran_beslutsko()'::regprocedure)) = '0d7d48fa129d2c6b98997deb57281a19'
     and md5(pg_get_functiondef('public.zeus_verkstall_plan_370()'::regprocedure)) = 'c686dd0678ce38bc2980ae05c15e5ad3'
     and md5(pg_get_functiondef('public.zeus_byggorder_vantar(uuid)'::regprocedure)) = '0c53f802ac9402d8da704bd6621e5dbb'
