@@ -92,7 +92,7 @@ JOB_KEYS = {'project_id','slug','repo','team_id','lease','run_id','existing_proj
 
 def identity(job):
     # 237: the job also says whether the repository is imported; older databases do not send the key.
-    # 398: an optional 'mall' names the project template (MALLAR); older databases do not send it.
+    # 401: an optional 'mall' names the project template (MALLAR); older databases do not send it.
     if isinstance(job, dict) and 'mall' in job and job['mall'] not in MALLAR:
         raise Blocked('system', 'configuration')
     if (not isinstance(job, dict) or set(job) - {'mall'} not in (JOB_KEYS, JOB_KEYS | {'importerad'}, JOB_KEYS | {'importerad', 'repo_id'})
@@ -658,13 +658,13 @@ def run_underlag_one(*, run_id, rpc, github_token, storage, request=bounded_requ
 
 MALL = Path(__file__).resolve().parents[1] / 'projektmall'
 MALL_MAX = 48000
-# 398: the project templates by name. Builder 4 (projektmall/ and the workflows) adds templates here and fills
+# 401: the project templates by name. Builder 4 (projektmall/ and the workflows) adds templates here and fills
 # mall_for_plan; this module only seeds the template the job names, and an unknown name is refused.
 MALLAR = {'statisk': MALL}
 
 
 def mall_for_plan(plan):
-    """398: the template name (a key in MALLAR) for an approved build plan (zeus_byggplaner: 'delar', 'motivering').
+    """401: the template name (a key in MALLAR) for an approved build plan (zeus_byggplaner: 'delar', 'motivering').
 
     The interface is fixed: one argument (the plan as a dict, or None) and a name back. Until more templates exist
     every plan gets the static template. Never raises: an unknown or malformed plan also gets 'statisk'."""
@@ -672,7 +672,7 @@ def mall_for_plan(plan):
 
 
 def mall_rot(mall):
-    """398: the directory of a named template; an unknown name is a configuration error, never a fallback."""
+    """401: the directory of a named template; an unknown name is a configuration error, never a fallback."""
     if not isinstance(mall, str) or mall not in MALLAR:
         raise Blocked('system', 'configuration')
     return MALLAR[mall]
@@ -844,7 +844,7 @@ TJANST_MAX = 8000
 
 
 def tjanst_identity(job, run_id):
-    """398: one claimed project service. Every field is checked before any key is read."""
+    """401: one claimed project service. Every field is checked before any key is read."""
     if (not isinstance(job, dict) or set(job) != TJANST_JOB_KEYS
             or not _uuid(job['tjanst_id']) or not _uuid(job['project_id']) or not _uuid(job['lease'])
             or type(job['run_id']) is not int or job['run_id'] != run_id
@@ -857,21 +857,21 @@ def tjanst_identity(job, run_id):
 
 
 def run_tjanst_env_one(*, run_id, rpc, request=bounded_request):
-    """398: set one project service's secret as an encrypted environment variable in the project's own Vercel project.
+    """401: set one project service's secret as an encrypted environment variable in the project's own Vercel project.
 
-    The database hands out one service under a lease (zeus_projekt_tjanst_ta_398). The Vercel key and the secret are
-    read through the server for exactly that lease (zeus_projekt_tjanst_nyckel_398, zeus_projekt_tjanst_varde_398;
+    The database hands out one service under a lease (zeus_projekt_tjanst_ta_401). The Vercel key and the secret are
+    read through the server for exactly that lease (zeus_projekt_tjanst_nyckel_401, zeus_projekt_tjanst_varde_401;
     Vault, audited without the value). The secret goes only into the request body to api.vercel.com: never into the
     repository, a log line, an exception text or the result, which carries a fixed code only."""
-    job = rpc('zeus_projekt_tjanst_ta_398', {'p_run_id': run_id})
+    job = rpc('zeus_projekt_tjanst_ta_401', {'p_run_id': run_id})
     if job is None:
         return {'status': 'tom_ko'}
     job = tjanst_identity(job, run_id)
     args = {'p_tjanst': job['tjanst_id'], 'p_lease': job['lease'], 'p_run_id': run_id}
     try:
         try:
-            token = rpc('zeus_projekt_tjanst_nyckel_398', args)
-            secret = rpc('zeus_projekt_tjanst_varde_398', args)
+            token = rpc('zeus_projekt_tjanst_nyckel_401', args)
+            secret = rpc('zeus_projekt_tjanst_varde_401', args)
         except Blocked:
             raise
         except Exception:
@@ -889,7 +889,12 @@ def run_tjanst_env_one(*, run_id, rpc, request=bounded_request):
     except Blocked as error:
         secret = None
         result = {'ok': False, 'service': error.service, 'code': error.code}
-    receipt = rpc('zeus_projekt_tjanst_resultat_398', {**args, 'p_resultat': result})
+    except Exception:
+        # Any other failure still ends the lease with a fixed code; the exception text is never kept (it could
+        # quote the request body).
+        secret = None
+        result = {'ok': False, 'service': 'system', 'code': 'transport'}
+    receipt = rpc('zeus_projekt_tjanst_resultat_401', {**args, 'p_resultat': result})
     if (not isinstance(receipt, dict) or receipt.get('tjanst_id') != job['tjanst_id']
             or receipt.get('status') != ('satt' if result['ok'] else 'fel')):
         raise Blocked('system', 'transport')
@@ -932,8 +937,8 @@ def main():
             print(json.dumps(result, ensure_ascii=True))
             if result['status']=='tom_ko':
                 break
-        # 398: the projects' services (Stripe, e-mail, Supabase, API keys) into their own Vercel projects, from Vault
-        # through the server. Before migration 398 is installed the RPC does not exist; nothing above is affected.
+        # 401: the projects' services (Stripe, e-mail, Supabase, API keys) into their own Vercel projects, from Vault
+        # through the server. Before migration 401 is installed the RPC does not exist; nothing above is affected.
         try:
             for _ in range(5):
                 result = run_tjanst_env_one(run_id=run, rpc=rpc)

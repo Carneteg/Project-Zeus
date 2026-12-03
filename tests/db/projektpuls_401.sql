@@ -1,183 +1,256 @@
--- 398: beteendeprov för projektpulsen och tjänsteregistret. Körs i en transaktion som rullas tillbaka
--- (tests/db/projektpuls_398.sh). Fixturer för andra tabeller läggs med session_replication_role = replica så att
--- deras egna vakter inte prövas här; 398:s egna rader skrivs bara genom 398:s funktioner.
+-- 401: beteendeprov för projektpulsen och tjänsteregistret. Körs i en transaktion som rullas tillbaka
+-- (tests/db/projektpuls_401.sh). Fixturer för andra tabeller läggs med session_replication_role = replica så att
+-- deras egna vakter inte prövas här; 401:s egna rader skrivs bara genom 401:s funktioner.
 \set ON_ERROR_STOP 1
 begin;
-create temp table prov398 (nr int, namn text, ok boolean);
+create temp table prov401 (nr int, namn text, ok boolean);
+create temp table ws401 as select (select id from zeus_workspaces where slug = 'zeus') as zeus,
+                                  (select id from zeus_workspaces where slug = 'projekt') as projekt;
 
 -- ---------------------------------------------------------------- fixturer
 set local session_replication_role = replica;
-insert into board_projects (id, name, status, phase) values
-  ('40100000-0000-4000-8000-000000000001', 'Prov 398 butik', 'aktiv', 'Bygge'),
-  ('40100000-0000-4000-8000-000000000002', 'Prov 398 tyst', 'aktiv', 'Validering'),
-  ('40100000-0000-4000-8000-000000000003', 'Prov 398 pausad', 'pausad', 'Pausat');
+-- P1 butik (mandat salja, godkänd plan med kontaktformulär), P2 tyst, P3 pausad, P4 förslag, P5 negationer, P6 fält.
+insert into board_projects (id, name, status, phase, created_at) values
+  ('40100000-0000-4000-8000-000000000001', 'Prov 401 butik', 'aktiv', 'Bygge', now() - interval '30 days'),
+  ('40100000-0000-4000-8000-000000000002', 'Prov 401 tyst', 'aktiv', 'Validering', now() - interval '30 days'),
+  ('40100000-0000-4000-8000-000000000003', 'Prov 401 pausad', 'pausad', 'Pausat', now() - interval '30 days'),
+  ('40100000-0000-4000-8000-000000000004', 'Prov 401 förslag', 'aktiv', 'Validering', now() - interval '30 days'),
+  ('40100000-0000-4000-8000-000000000005', 'Prov 401 negationer', 'aktiv', 'Validering', now() - interval '30 days'),
+  ('40100000-0000-4000-8000-000000000006', 'Prov 401 fält', 'aktiv', 'Validering', now() - interval '30 days');
 insert into zeus_projektmandat (project_id, ide_id, budget_bygge_sek, budget_verktyg_sek, budget_annonser_sek, mandat,
                                 kalla, acceptanskriterier)
 values ('40100000-0000-4000-8000-000000000001', gen_random_uuid(), 300, 0, 0, '{salja}', 'import',
         '["Sidan har ett kontaktformulär som skickar e-post till ägaren", "Sidan visar tre produkter med pris", "Köpknappen leder till betalningen"]'::jsonb);
--- Felkön: ett uppdrag utan ärende och ett med ett öppet ärende som redan bär task_id.
+insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering) values
+  ('40100000-0000-4000-8000-000000000001', 1, '[{"titel": "Butiken", "mal": "Produkter och köp"}]', 100, repeat('1', 64), 'godkand', 'prov 401 planfixtur'),
+  ('40100000-0000-4000-8000-000000000004', 1, '[{"titel": "Kontaktformulär med e-post och inloggning"}]', 100, repeat('4', 64), 'forslag', 'prov 401 planfixtur'),
+  ('40100000-0000-4000-8000-000000000005', 1,
+   '[{"titel": "Statisk sida", "epost_inloggning_databas_api-nyckel": "Visa vattenstånd",
+      "krav": ["Sidan kräver ingen inloggning och ingen databas", "Ingen e-post samlas in",
+               "Använd inte någon API-nyckel", "Ingen egen domän behövs"]}]', 100, repeat('5', 64), 'godkand', 'prov 401 planfixtur'),
+  ('40100000-0000-4000-8000-000000000006', 1,
+   '[{"titel": "Medlemssida", "tjanster": ["supabase"], "mal": "Nyhetsbrev via e-post och egen domän"}]', 100,
+   repeat('6', 64), 'klar', 'prov 401 planfixtur');
+-- Felkön: ett uppdrag utan ärende, ett med ett öppet ärende som redan bär task_id, och ett i det pausade projektet.
 insert into agent_tasks (id, goal, status, i_felko, felko_at, felko_orsak, projekt_id, created_at, completed_at, workspace_id,
                          styrkontrakt_version, styrkontrakt_sha256)
-select x.*, (select id from zeus_workspaces where slug = 'zeus'), 'zeus-governance-v2',
+select x.*, (select zeus from ws401), 'zeus-governance-v2',
        '9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd' from (values
-  ('40100000-0000-4000-8000-0000000000a1'::uuid, '[TEXTLÄGE] [BYGGPLAN 40100000-0000-4000-8000-000000000002] prov 398 felkö', 'failed', true, now() - interval '3 hours',
-   'Felet går inte att lösa genom att köra igen.', null::uuid, now() - interval '40 hours',
-   now() - interval '30 hours'),
-  ('40100000-0000-4000-8000-0000000000a2', '[TEXTLÄGE] [BYGGPLAN 40100000-0000-4000-8000-000000000002] prov 398 felkö med ärende', 'failed', true,
-   now() - interval '3 hours', 'x', null, now() - interval '40 hours',
-   now() - interval '30 hours'),
-  ('40100000-0000-4000-8000-0000000000a3', '[TEXTLÄGE] [BYGGPLAN 40100000-0000-4000-8000-000000000002] prov 398 osäkert anrop', 'failed', false, null::timestamptz, null,
-   null, now() - interval '40 hours', now() - interval '30 hours')) x;
+  ('40100000-0000-4000-8000-0000000000a1'::uuid, '[TEXTLÄGE] [BYGGPLAN 40100000-0000-4000-8000-000000000002] prov 401 felkö',
+   'failed', true, now() - interval '3 hours', 'Felet går inte att lösa genom att köra igen.', null::uuid,
+   now() - interval '40 hours', now() - interval '30 hours'),
+  ('40100000-0000-4000-8000-0000000000a2', '[TEXTLÄGE] [BYGGPLAN 40100000-0000-4000-8000-000000000002] prov 401 felkö med ärende',
+   'failed', true, now() - interval '3 hours', 'x', null, now() - interval '40 hours', now() - interval '30 hours'),
+  ('40100000-0000-4000-8000-0000000000a3', '[TEXTLÄGE] [BYGGPLAN 40100000-0000-4000-8000-000000000002] prov 401 osäkert anrop',
+   'failed', false, null::timestamptz, null, null, now() - interval '40 hours', now() - interval '30 hours'),
+  ('40100000-0000-4000-8000-0000000000a4', '[TEXTLÄGE] [BYGGPLAN 40100000-0000-4000-8000-000000000003] prov 401 pausad felkö',
+   'failed', true, now() - interval '3 hours', 'x', null, now() - interval '40 hours', now() - interval '30 hours')) x;
 set local session_replication_role = origin;
-select zeus_arende_oppna(jsonb_build_object('klass', 'arbete', 'kalla', 'stoppvakt', 'signatur', 'prov398:a2',
-  'rubrik', 'Prov 398 befintligt ärende', 'ansvarig', 'zeus', 'task_id', '40100000-0000-4000-8000-0000000000a2'));
+select zeus_arende_oppna(jsonb_build_object('klass', 'arbete', 'kalla', 'stoppvakt', 'signatur', 'prov401:a2',
+  'rubrik', 'Prov 401 befintligt ärende', 'ansvarig', 'zeus', 'task_id', '40100000-0000-4000-8000-0000000000a2'));
 set local session_replication_role = replica;
--- Infrastruktur som väntat i tre timmar, och en klar rad med Vercel-projekt för butiken.
+-- Infrastruktur som väntat i tre timmar (tyst och pausat projekt), och en klar rad med Vercel-projekt för butiken.
 insert into zeus_projekt_infra (project_id, slug, repo, team_id, status, created_at, vercel_project) values
-  ('40100000-0000-4000-8000-000000000002', 'prov-398-tyst', 'zeus-projekt/prov-398-tyst', 'team_prov398', 'vantar',
+  ('40100000-0000-4000-8000-000000000002', 'prov-401-tyst', 'zeus-projekt/prov-401-tyst', 'team_prov401', 'vantar',
    now() - interval '3 hours', null),
-  ('40100000-0000-4000-8000-000000000001', 'prov-398-butik', 'zeus-projekt/prov-398-butik', 'team_prov398', 'klar',
-   now() - interval '3 days', 'prj_prov398');
--- Ett osäkert anrop med reservation 4,4430 kr och en modellanslutning i reconcile.
+  ('40100000-0000-4000-8000-000000000003', 'prov-401-pausad', 'zeus-projekt/prov-401-pausad', 'team_prov401', 'vantar',
+   now() - interval '3 hours', null),
+  ('40100000-0000-4000-8000-000000000001', 'prov-401-butik', 'zeus-projekt/prov-401-butik', 'team_prov401', 'klar',
+   now() - interval '3 days', 'prj_prov401');
+-- Ett osäkert anrop med reservation 4,4430 kr.
 insert into zeus_vaxel_log (id, workspace_id, task_id, klass, provider, model, status, kostnad_sek, fel, created_at)
-values ('40100000-0000-4000-8000-0000000000b1', (select id from zeus_workspaces where slug = 'zeus'),
-        '40100000-0000-4000-8000-0000000000a3', 'skriva', 'prov398', 'prov398-modell', 'osaker', 4.4430,
-        'prov398-modell: bokforing_misslyckades; reservation behålls; HTTP 200', now() - interval '20 hours');
--- Ett ofullständigt senaste leveranskvitto (en timme gammalt) och ett klart kvitto som är äldre.
+values ('40100000-0000-4000-8000-0000000000b1', (select zeus from ws401),
+        '40100000-0000-4000-8000-0000000000a3', 'skriva', 'prov401', 'prov401-modell', 'osaker', 4.4430,
+        'prov401-modell: bokforing_misslyckades; reservation behålls; HTTP 200', now() - interval '20 hours'),
+       ('40100000-0000-4000-8000-0000000000b2', (select zeus from ws401), null, 'skriva', 'prov401', 'prov401-modell',
+        'osaker', 1.0000, 'prov401-modell: leverantorssvar_osakert', now() - interval '19 hours');
+-- Ett ofullständigt senaste leveranskvitto (en timme gammalt) för butiken.
 insert into zeus_projekt_leveranskvitton (order_id, project_id, nyckel, mergad_sha, adress, status, saknas, created_at)
 values (gen_random_uuid(), '40100000-0000-4000-8000-000000000001', 'lk-40100000000000a1', repeat('a', 40),
-        'https://zeus-prov-398-butik.vercel.app', 'ofullstandig', '{webblasarprov}', now() - interval '1 hour');
--- En Stripe-nyckel i Vault (stubben) för ägarens koppling.
+        'https://zeus-prov-401-butik.vercel.app', 'ofullstandig', '{webblasarprov}', now() - interval '1 hour');
+-- Nycklar (Vault-stubben): Zeus egen Stripe-nyckel, en projektnyckel med fel etikett och två projektbundna nycklar.
 insert into zeus_secrets (id, grupp_id, workspace_id, kind, label, vault_secret_id, last4, status, aktiv, nyckel_satt_den)
-values ('40100000-0000-4000-8000-0000000000c1', gen_random_uuid(), (select id from zeus_workspaces where slug = 'zeus'),
-        'stripe', 'prov 398', vault.create_secret('sk_test_PROV398_HEMLIGT_VARDE'), '_VARDE', 'fungerar', true,
-        now() - interval '1 day');
+values ('40100000-0000-4000-8000-0000000000c0', gen_random_uuid(), (select zeus from ws401), 'stripe',
+        'projekt:40100000-0000-4000-8000-000000000001', vault.create_secret('sk_test_ZEUS_EGEN_401'), '_401', 'fungerar',
+        true, now() - interval '2 days'),
+       ('40100000-0000-4000-8000-0000000000c9', gen_random_uuid(), (select projekt from ws401), 'stripe',
+        'projekt:40100000-0000-4000-8000-000000000002', vault.create_secret('sk_test_ANNAT_PROJEKT_401'), '_401',
+        'fungerar', true, now() - interval '2 days'),
+       ('40100000-0000-4000-8000-0000000000c1', gen_random_uuid(), (select projekt from ws401), 'stripe',
+        'projekt:40100000-0000-4000-8000-000000000001', vault.create_secret('sk_test_PROV401_HEMLIGT_VARDE'), '_VARDE',
+        'fungerar', true, now() - interval '1 day'),
+       ('40100000-0000-4000-8000-0000000000c2', gen_random_uuid(), (select projekt from ws401), 'stripe',
+        'projekt:40100000-0000-4000-8000-000000000001', vault.create_secret('sk_test_PROV401_NY_NYCKEL'), '_NYCK',
+        'fungerar', true, now() - interval '1 hour'),
+       ('40100000-0000-4000-8000-0000000000c3', gen_random_uuid(), (select zeus from ws401), 'vercel', 'Zeus Vercel',
+        vault.create_secret('vercel_PROV401_TOKEN'), 'OKEN', 'fungerar', true, now() - interval '1 day');
 set local session_replication_role = origin;
 
 -- ---------------------------------------------------------------- 1. pulsen
-select zeus_projektpuls_398();
-insert into prov398 select 1, 'salja utan Stripe blir en ägarfråga med två val, inte ett stopp',
-  exists (select 1 from zeus_projekt_tjanst t join zeus_agarbeslut b on b.id = t.agarbeslut_id
-           where t.project_id = '40100000-0000-4000-8000-000000000001' and t.typ = 'stripe' and t.status = 'fragad'
-             and t.kalla = 'mandat' and b.status = 'vantar' and b.kategori = 'konto'
-             and b.beslutsklass = 'agaratgard' and jsonb_array_length(b.alternativ) = 2
-             and b.bunt = 'projektpuls:tjanst:' || t.id);
-insert into prov398 select 2, 'kontaktformuläret i kriterierna ger en e-posttjänst med fråga',
-  exists (select 1 from zeus_projekt_tjanst t where t.project_id = '40100000-0000-4000-8000-000000000001'
-            and t.typ = 'epost' and t.kalla = 'plan' and t.status = 'fragad' and t.env_namn = 'EPOST_API_KEY');
-insert into prov398 select 3, 'ett projekt utan livstecken får ett ärende hos claude; butiken (väntande fråga) får inget',
-  exists (select 1 from zeus_arende where signatur = 'projektpuls:still:40100000-0000-4000-8000-000000000002'
-            and ansvarig = 'claude' and status = 'oppen')
-  and not exists (select 1 from zeus_arende where signatur = 'projektpuls:still:40100000-0000-4000-8000-000000000001')
-  and not exists (select 1 from zeus_arende where signatur = 'projektpuls:still:40100000-0000-4000-8000-000000000003');
-insert into prov398 select 4, 'felkö utan ärende ger ett ärende med task_id; ett befintligt ärende återanvänds',
+select zeus_projektpuls_401();
+insert into prov401 select 1, 'salja och kontaktformuläret i den godkända planens kriterier blir EN samlad ägarfråga',
+  (select count(*) from zeus_agarbeslut where bunt = 'projektpuls:tjanster:40100000-0000-4000-8000-000000000001') = 1
+  and exists (select 1 from zeus_agarbeslut b where b.bunt = 'projektpuls:tjanster:40100000-0000-4000-8000-000000000001'
+                and b.status = 'vantar' and b.kategori = 'konto' and b.beslutsklass = 'agaratgard'
+                and jsonb_array_length(b.alternativ) = 2)
+  and (select array_agg(t.typ order by t.typ) from zeus_projekt_tjanst t join zeus_agarbeslut b on b.id = t.agarbeslut_id
+        where t.project_id = '40100000-0000-4000-8000-000000000001' and t.status = 'fragad') = '{epost,stripe}';
+insert into prov401 select 2, 'ett planförslag och fyra negationer ger 0 tjänster; JSON-nycklar räknas inte',
+  not exists (select 1 from zeus_projekt_tjanst where project_id in ('40100000-0000-4000-8000-000000000004',
+                                                                     '40100000-0000-4000-8000-000000000005'))
+  and not exists (select 1 from zeus_agarbeslut where bunt in ('projektpuls:tjanster:40100000-0000-4000-8000-000000000004',
+                                                               'projektpuls:tjanster:40100000-0000-4000-8000-000000000005'));
+insert into prov401 select 3, 'planens strukturerade fält tjanster går före fritexten',
+  (select array_agg(typ) from zeus_projekt_tjanst where project_id = '40100000-0000-4000-8000-000000000006') = '{supabase}';
+insert into prov401 select 4, 'felkö utan ärende ger ett ärende med task_id; ett befintligt ärende återanvänds',
   exists (select 1 from zeus_arende where signatur = 'projektpuls:felko:40100000-0000-4000-8000-0000000000a1'
             and task_id = '40100000-0000-4000-8000-0000000000a1' and project_id = '40100000-0000-4000-8000-000000000002')
   and not exists (select 1 from zeus_arende where signatur = 'projektpuls:felko:40100000-0000-4000-8000-0000000000a2');
-insert into prov398 select 5, 'infrastruktur som väntat över två timmar ger ett ärende',
+insert into prov401 select 5, 'infrastruktur som väntat över två timmar ger ett ärende',
   exists (select 1 from zeus_arende where signatur = 'projektpuls:infra:40100000-0000-4000-8000-000000000002');
-insert into prov398 select 6, 'osäker reservation ger en ägarfråga med belopp och RPC-väg',
+insert into prov401 select 6, 'ett pausat projekt med felkö och infrastruktur som väntar ger 0 ärenden',
+  not exists (select 1 from zeus_arende where project_id = '40100000-0000-4000-8000-000000000003')
+  and not exists (select 1 from zeus_arende where signatur = 'projektpuls:felko:40100000-0000-4000-8000-0000000000a4');
+insert into prov401 select 7, 'osäker reservation ger en ägarfråga med belopp och RPC-väg (också utan projekt)',
   exists (select 1 from zeus_agarbeslut where bunt = 'projektpuls:avst:40100000-0000-4000-8000-0000000000b1'
             and status = 'vantar' and kostnad_sek = 4.4430 and kategori = 'pengar_ut'
-            and forklaring like '%zeus_avstamning_agare_398%' and project_id = '40100000-0000-4000-8000-000000000002');
-insert into prov398 select 7, 'ofullständigt kvitto utan uppföljning ger ett ärende',
+            and forklaring like '%zeus_avstamning_agare_401%' and project_id = '40100000-0000-4000-8000-000000000002')
+  and exists (select 1 from zeus_agarbeslut where bunt = 'projektpuls:avst:40100000-0000-4000-8000-0000000000b2'
+                and project_id is null);
+insert into prov401 select 8, 'ofullständigt kvitto utan uppföljning ger ett ärende',
   exists (select 1 from zeus_arende where signatur = 'projektpuls:kvitto:40100000-0000-4000-8000-000000000001');
+insert into prov401 select 9, 'tysta projekt utan något annat får ett stillhetsärende; butiken (väntande fråga) inget',
+  exists (select 1 from zeus_arende where signatur = 'projektpuls:still:40100000-0000-4000-8000-000000000005'
+            and ansvarig = 'claude' and status = 'oppen')
+  and not exists (select 1 from zeus_arende where signatur = 'projektpuls:still:40100000-0000-4000-8000-000000000001');
 
--- Ingen flod: en andra körning räknar upp i stället för att öppna nytt.
-select zeus_projektpuls_398();
-insert into prov398 select 8, 'samma orsak räknar upp samma ärende och samma fråga; stillheten stängs när andra ärenden finns',
-  (select antal from zeus_arende where signatur = 'projektpuls:infra:40100000-0000-4000-8000-000000000002' and status = 'oppen') = 2
-  and (select count(*) from zeus_arende where signatur = 'projektpuls:felko:40100000-0000-4000-8000-0000000000a1') = 1
-  and exists (select 1 from zeus_arende where signatur = 'projektpuls:still:40100000-0000-4000-8000-000000000002'
-                and status = 'lost')
-  and (select count(*) from zeus_agarbeslut where bunt = 'projektpuls:avst:40100000-0000-4000-8000-0000000000b1') = 1
-  and (select count(*) from zeus_agarbeslut where bunt like 'projektpuls:tjanst:%'
-         and project_id = '40100000-0000-4000-8000-000000000001') = 2;
+-- Ingen flod: en andra körning öppnar inget nytt och ställer ingen ny fråga.
+create temp table fore401 as select (select count(*) from zeus_arende where kalla = 'projektpuls') a,
+                                    (select count(*) from zeus_agarbeslut where bunt like 'projektpuls:%') b;
+create temp table korning401 as select zeus_projektpuls_401() as r;
+insert into prov401 select 10, 'en andra körning öppnar inget nytt (nya = 0) och samma orsak ger aldrig två öppna ärenden',
+  (select (r ->> 'nya')::int from korning401) = 0
+  and (select count(*) from zeus_arende where kalla = 'projektpuls') = (select a from fore401)
+  and (select count(*) from zeus_agarbeslut where bunt like 'projektpuls:%') = (select b from fore401)
+  and not exists (select 1 from zeus_arende where kalla = 'projektpuls' and status in ('oppen', 'pagar')
+                   group by signatur having count(*) > 1);
 
 -- ---------------------------------------------------------------- 2. rättigheter
 select set_config('request.jwt.claims', '{"role":"authenticated","email":"nagon.annan@example.com"}', true);
 do $$ begin
-  perform zeus_avstamning_agare_398('40100000-0000-4000-8000-0000000000b1', null);
-  insert into prov398 values (9, 'någon annan än ägaren kan inte stämma av', false);
+  perform zeus_avstamning_agare_401('40100000-0000-4000-8000-0000000000b1', null, false);
+  insert into prov401 values (11, 'någon annan än ägaren kan inte stämma av', false);
 exception when others then
-  insert into prov398 values (9, 'någon annan än ägaren kan inte stämma av', sqlerrm like '%bara ägaren%');
+  insert into prov401 values (11, 'någon annan än ägaren kan inte stämma av', sqlerrm like '%bara ägaren%');
 end $$;
 do $$ begin
   set local session_replication_role = origin;
   insert into zeus_projekt_tjanst (project_id, typ, kalla, motivering)
   values ('40100000-0000-4000-8000-000000000002', 'stripe', 'agare', 'direkt insättning');
-  insert into prov398 values (10, 'registret kan inte skrivas direkt', false);
+  insert into prov401 values (12, 'registret kan inte skrivas direkt', false);
 exception when others then
-  insert into prov398 values (10, 'registret kan inte skrivas direkt', sqlerrm like '%398:s funktioner%');
+  insert into prov401 values (12, 'registret kan inte skrivas direkt', sqlerrm like '%401:s funktioner%');
 end $$;
-insert into prov398 select 11, 'API-rollerna kan inte läsa en hemlighet eller köra pulsen',
-  not has_function_privilege('authenticated', 'zeus_projekt_tjanst_varde_398(uuid,uuid,bigint)', 'EXECUTE')
-  and not has_function_privilege('anon', 'zeus_projekt_tjanst_ta_398(bigint)', 'EXECUTE')
-  and not has_function_privilege('authenticated', 'zeus_projektpuls_398()', 'EXECUTE');
+insert into prov401 select 13, 'API-rollerna kan inte läsa en hemlighet eller köra pulsen',
+  not has_function_privilege('authenticated', 'zeus_projekt_tjanst_varde_401(uuid,uuid,bigint)', 'EXECUTE')
+  and not has_function_privilege('anon', 'zeus_projekt_tjanst_ta_401(bigint)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'zeus_projektpuls_401()', 'EXECUTE');
 
--- ---------------------------------------------------------------- 3. ägarens svar
+-- ---------------------------------------------------------------- 3. ägarens svar och koppling
 select set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com"}', true);
+do $$ begin
+  perform zeus_avstamning_agare_401('40100000-0000-4000-8000-0000000000b2', 5.00, false);
+  insert into prov401 values (14, 'ett belopp över reservationen kräver den uttryckliga flaggan', false);
+exception when others then
+  insert into prov401 values (14, 'ett belopp över reservationen kräver den uttryckliga flaggan',
+                              sqlerrm like '%över reservationen%');
+end $$;
 update zeus_agarbeslut set status = 'ja', besvarad_at = now()
  where bunt = 'projektpuls:avst:40100000-0000-4000-8000-0000000000b1';
-insert into prov398 select 12, 'ja på avstämningen bokför hela reservationen och loggar knappens väg',
+insert into prov401 select 15, 'ja på avstämningen bokför hela reservationen och loggar knappens väg',
   (select status = 'klar' and kostnad_sek = 4.4430 from zeus_vaxel_log where id = '40100000-0000-4000-8000-0000000000b1')
-  and exists (select 1 from agent_events where event_type = 'avstamning_agare_398'
+  and exists (select 1 from agent_events where event_type = 'avstamning_agare_401'
                 and data ->> 'anrop_id' = '40100000-0000-4000-8000-0000000000b1');
-update zeus_agarbeslut set status = 'nej', besvarad_at = now()
- where bunt = (select 'projektpuls:tjanst:' || id from zeus_projekt_tjanst
-                where project_id = '40100000-0000-4000-8000-000000000001' and typ = 'epost');
-insert into prov398 select 13, 'nej på en tjänst avböjer den och ger ett planeringsärende hos claude',
-  exists (select 1 from zeus_projekt_tjanst t join zeus_arende a on a.signatur = 'projektpuls:avbojd:' || t.id
-           where t.project_id = '40100000-0000-4000-8000-000000000001' and t.typ = 'epost' and t.status = 'avbojd'
-             and a.ansvarig = 'claude');
 update zeus_agarbeslut set status = 'ja', besvarad_at = now()
- where bunt = (select 'projektpuls:tjanst:' || id from zeus_projekt_tjanst
-                where project_id = '40100000-0000-4000-8000-000000000001' and typ = 'stripe');
-insert into prov398 select 14, 'ja på Stripe sätter vantar_agare',
-  (select status from zeus_projekt_tjanst where project_id = '40100000-0000-4000-8000-000000000001' and typ = 'stripe')
-  = 'vantar_agare';
-do $$ begin
-  perform zeus_projekt_tjanst_koppla_398((select id from zeus_projekt_tjanst
-    where project_id = '40100000-0000-4000-8000-000000000001' and typ = 'epost'), '40100000-0000-4000-8000-0000000000c1');
-  insert into prov398 values (15, 'en nyckel av fel slag kopplas inte', false);
-exception when others then
-  insert into prov398 values (15, 'en nyckel av fel slag kopplas inte', sqlerrm like '%fel slag%');
+ where bunt = 'projektpuls:tjanster:40100000-0000-4000-8000-000000000001' and status = 'vantar';
+insert into prov401 select 16, 'ja på den samlade frågan sätter vantar_agare för alla dess tjänster',
+  (select array_agg(distinct status) from zeus_projekt_tjanst where project_id = '40100000-0000-4000-8000-000000000001')
+  = '{vantar_agare}';
+update zeus_agarbeslut set status = 'nej', besvarad_at = now()
+ where bunt = 'projektpuls:tjanster:40100000-0000-4000-8000-000000000006' and status = 'vantar';
+insert into prov401 select 17, 'nej avböjer tjänsterna och ger ett planeringsärende hos claude',
+  exists (select 1 from zeus_projekt_tjanst t join zeus_arende a on a.signatur = 'projektpuls:avbojd:' || t.agarbeslut_id
+           where t.project_id = '40100000-0000-4000-8000-000000000006' and t.typ = 'supabase' and t.status = 'avbojd'
+             and a.ansvarig = 'claude');
+create temp table stripe401 as select id from zeus_projekt_tjanst
+ where project_id = '40100000-0000-4000-8000-000000000001' and typ = 'stripe';
+do $$ declare n int := 0; f text; begin
+  foreach f in array array['40100000-0000-4000-8000-0000000000c0', '40100000-0000-4000-8000-0000000000c9'] loop
+    begin
+      perform zeus_projekt_tjanst_koppla_401((select id from stripe401), f::uuid);
+    exception when others then
+      if sqlerrm like '%inte bunden till projektet%' then n := n + 1; end if;
+    end;
+  end loop;
+  insert into prov401 values (18, 'Zeus egen nyckel och ett annat projekts nyckel kan inte kopplas', n = 2);
 end $$;
-select zeus_projekt_tjanst_koppla_398((select id from zeus_projekt_tjanst
-  where project_id = '40100000-0000-4000-8000-000000000001' and typ = 'stripe'), '40100000-0000-4000-8000-0000000000c1');
-insert into prov398 select 16, 'ägaren kopplar Stripe-nyckeln: klar med Vault-referens',
-  exists (select 1 from zeus_projekt_tjanst where project_id = '40100000-0000-4000-8000-000000000001' and typ = 'stripe'
+do $$ begin
+  perform zeus_projekt_tjanst_koppla_401((select id from zeus_projekt_tjanst
+    where project_id = '40100000-0000-4000-8000-000000000001' and typ = 'epost'), '40100000-0000-4000-8000-0000000000c1');
+  insert into prov401 values (19, 'en nyckel av fel slag kopplas inte', false);
+exception when others then
+  insert into prov401 values (19, 'en nyckel av fel slag kopplas inte', sqlerrm like '%fel slag%');
+end $$;
+select zeus_projekt_tjanst_koppla_401((select id from stripe401), '40100000-0000-4000-8000-0000000000c1');
+insert into prov401 select 20, 'ägaren kopplar den projektbundna Stripe-nyckeln: klar med Vault-referens',
+  exists (select 1 from zeus_projekt_tjanst where id = (select id from stripe401)
             and status = 'klar' and secret_id = '40100000-0000-4000-8000-0000000000c1');
 
 -- ---------------------------------------------------------------- 4. Vercel-miljön med lease
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
-create temp table jobb398 as select zeus_projekt_tjanst_ta_398(901) as j;
-insert into prov398 select 17, 'molnet tar den kopplade tjänsten med lease',
-  (select j ->> 'env_namn' = 'STRIPE_SECRET_KEY' and j ->> 'vercel_project' = 'prj_prov398'
-          and j ->> 'team_id' = 'team_prov398' and not (j::text like '%PROV398_HEMLIGT%') from jobb398);
-create temp table varde398 as
-  select zeus_projekt_tjanst_varde_398((select (j ->> 'tjanst_id')::uuid from jobb398),
-                                       (select (j ->> 'lease')::uuid from jobb398), 901) as v;
-insert into prov398 select 18, 'hemligheten lämnas bara med rätt lease, och läsningen granskas utan värdet',
-  (select v from varde398) = 'sk_test_PROV398_HEMLIGT_VARDE'
+create temp table jobb401 as select zeus_projekt_tjanst_ta_401(901) as j;
+insert into prov401 select 21, 'molnet tar den kopplade tjänsten med lease',
+  (select j ->> 'env_namn' = 'STRIPE_SECRET_KEY' and j ->> 'vercel_project' = 'prj_prov401'
+          and j ->> 'team_id' = 'team_prov401' and not (j::text like '%PROV401_HEMLIGT%') from jobb401);
+create temp table varde401 as
+  select zeus_projekt_tjanst_varde_401((select (j ->> 'tjanst_id')::uuid from jobb401),
+                                       (select (j ->> 'lease')::uuid from jobb401), 901) as v,
+         zeus_projekt_tjanst_nyckel_401((select (j ->> 'tjanst_id')::uuid from jobb401),
+                                        (select (j ->> 'lease')::uuid from jobb401), 901) as n;
+insert into prov401 select 22, 'hemligheten och Vercel-nyckeln lämnas med rätt lease; båda läsningarna granskas utan värde',
+  (select v from varde401) = 'sk_test_PROV401_HEMLIGT_VARDE' and (select n from varde401) = 'vercel_PROV401_TOKEN'
   and exists (select 1 from zeus_secret_audit where secret_id = '40100000-0000-4000-8000-0000000000c1'
                 and handling = 'läst för projektets Vercel-miljö')
-  and not exists (select 1 from zeus_secret_audit where coalesce(detalj, '') like '%HEMLIGT%')
-  and not exists (select 1 from agent_events where data::text like '%HEMLIGT%');
+  and exists (select 1 from zeus_secret_audit where secret_id = '40100000-0000-4000-8000-0000000000c3'
+                and aktor = 'molnet (provision, 401)')
+  and not exists (select 1 from zeus_secret_audit where coalesce(detalj, '') ~ '(HEMLIGT|TOKEN)')
+  and not exists (select 1 from agent_events where data::text ~ '(HEMLIGT|PROV401_TOKEN)');
 do $$ begin
-  perform zeus_projekt_tjanst_varde_398((select (j ->> 'tjanst_id')::uuid from jobb398), gen_random_uuid(), 901);
-  insert into prov398 values (19, 'fel lease ger ingen hemlighet', false);
+  perform zeus_projekt_tjanst_varde_401((select (j ->> 'tjanst_id')::uuid from jobb401), gen_random_uuid(), 901);
+  insert into prov401 values (23, 'fel lease ger ingen hemlighet', false);
 exception when others then
-  insert into prov398 values (19, 'fel lease ger ingen hemlighet', sqlerrm like '%lease%');
+  insert into prov401 values (23, 'fel lease ger ingen hemlighet', sqlerrm like '%lease%');
 end $$;
-select zeus_projekt_tjanst_resultat_398((select (j ->> 'tjanst_id')::uuid from jobb398),
-                                        (select (j ->> 'lease')::uuid from jobb398), 901, '{"ok": true}');
-insert into prov398 select 20, 'satt miljö tas inte igen; en roterad nyckel sätts om',
-  zeus_projekt_tjanst_ta_398(902) is null;
+select zeus_projekt_tjanst_resultat_401((select (j ->> 'tjanst_id')::uuid from jobb401),
+                                        (select (j ->> 'lease')::uuid from jobb401), 901, '{"ok": true}');
+insert into prov401 select 24, 'satt miljö tas inte igen; en roterad nyckel sätts om',
+  zeus_projekt_tjanst_ta_401(902) is null;
 set local session_replication_role = replica;
 update zeus_secrets set nyckel_satt_den = now() where id = '40100000-0000-4000-8000-0000000000c1';
 set local session_replication_role = origin;
-update prov398 set ok = ok and zeus_projekt_tjanst_ta_398(903) is not null where nr = 20;
+create temp table jobb401b as select zeus_projekt_tjanst_ta_401(903) as j;
+update prov401 set ok = ok and (select j from jobb401b) is not null where nr = 24;
+-- En ny koppling under en pågående lease gör leasen ogiltig.
+select set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com"}', true);
+select zeus_projekt_tjanst_koppla_401((select id from stripe401), '40100000-0000-4000-8000-0000000000c2');
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+do $$ begin
+  perform zeus_projekt_tjanst_varde_401((select (j ->> 'tjanst_id')::uuid from jobb401b),
+                                        (select (j ->> 'lease')::uuid from jobb401b), 903);
+  insert into prov401 values (25, 'en ny koppling avslutar den pågående leasen', false);
+exception when others then
+  insert into prov401 values (25, 'en ny koppling avslutar den pågående leasen', sqlerrm like '%lease%');
+end $$;
 
 -- ---------------------------------------------------------------- 5. stängning när orsaken är borta
 select set_config('request.jwt.claims', '', true);
@@ -185,18 +258,61 @@ set local session_replication_role = replica;
 update agent_tasks set i_felko = false where id = '40100000-0000-4000-8000-0000000000a1';
 update zeus_projekt_infra set status = 'klar' where project_id = '40100000-0000-4000-8000-000000000002';
 set local session_replication_role = origin;
-select zeus_projektpuls_398();
-insert into prov398 select 21, '398:s ärenden stängs (lost) när orsaken är borta',
+select zeus_projektpuls_401();
+insert into prov401 select 26, '401:s ärenden stängs (lost) när orsaken är borta',
   exists (select 1 from zeus_arende where signatur = 'projektpuls:felko:40100000-0000-4000-8000-0000000000a1' and status = 'lost')
   and exists (select 1 from zeus_arende where signatur = 'projektpuls:infra:40100000-0000-4000-8000-000000000002' and status = 'lost');
 
 -- ---------------------------------------------------------------- utfall
-select event_type, data from agent_events where event_type like 'projektpuls398%';
-select nr, ok, namn from prov398 order by nr;
+select nr, ok, namn from prov401 order by nr;
 do $$ declare n int; begin
-  select count(*) into n from prov398 where ok is not true;
-  if n > 0 or (select count(*) from prov398) <> 21 then
-    raise exception '398: % av % prov föll', n, (select count(*) from prov398);
+  select count(*) into n from prov401 where ok is not true;
+  if n > 0 or (select count(*) from prov401) <> 26 then
+    raise exception '401: % av % prov föll', n, (select count(*) from prov401);
+  end if;
+end $$;
+rollback;
+
+-- ================================================================ kvoten: 25 stillastående projekt
+-- Kvoten (20 per del) får inte svälta felkö-, infrastruktur- eller avstämningsdelen, och projekt 21–25 får sina
+-- ärenden i nästa körning eftersom en uppräkning aldrig räknas mot kvoten.
+begin;
+create temp table kvot401 (nr int, namn text, ok boolean);
+set local session_replication_role = replica;
+insert into board_projects (id, name, status, phase, created_at)
+select ('40100000-0000-4000-8000-1000000000' || lpad(g::text, 2, '0'))::uuid, 'Prov 401 still ' || g, 'aktiv',
+       'Validering', now() - interval '60 days' + make_interval(secs => g)
+  from generate_series(1, 25) g;
+insert into agent_tasks (id, goal, status, i_felko, felko_at, felko_orsak, created_at, completed_at, workspace_id,
+                         styrkontrakt_version, styrkontrakt_sha256)
+values ('40100000-0000-4000-8000-1000000000f1', '[TEXTLÄGE] [BYGGPLAN 40100000-0000-4000-8000-100000000025] prov 401 kvot felkö',
+        'failed', true, now() - interval '3 hours', 'x', now() - interval '40 hours', now() - interval '30 hours',
+        (select id from zeus_workspaces where slug = 'zeus'), 'zeus-governance-v2',
+        '9e4ee2938c4b8564d9061d69059dc6619863bfde98c56d1101ceee6d33709fdd');
+insert into zeus_projekt_infra (project_id, slug, repo, team_id, status, created_at)
+values ('40100000-0000-4000-8000-100000000024', 'prov-401-kvot', 'zeus-projekt/prov-401-kvot', 'team_prov401', 'vantar',
+        now() - interval '3 hours');
+insert into zeus_vaxel_log (id, workspace_id, klass, provider, model, status, kostnad_sek, created_at)
+values ('40100000-0000-4000-8000-1000000000b1', (select id from zeus_workspaces where slug = 'zeus'), 'skriva', 'prov401',
+        'prov401-modell', 'osaker', 2.0, now() - interval '5 hours');
+set local session_replication_role = origin;
+select zeus_projektpuls_401();
+insert into kvot401 select 1, 'första körningen: felkö, infrastruktur och avstämning trots 25 stillastående projekt',
+  exists (select 1 from zeus_arende where signatur = 'projektpuls:felko:40100000-0000-4000-8000-1000000000f1')
+  and exists (select 1 from zeus_arende where signatur = 'projektpuls:infra:40100000-0000-4000-8000-100000000024')
+  and exists (select 1 from zeus_agarbeslut where bunt = 'projektpuls:avst:40100000-0000-4000-8000-1000000000b1');
+insert into kvot401 select 2, 'första körningen: högst 20 nya stillhetsärenden',
+  (select count(*) from zeus_arende where signatur like 'projektpuls:still:%') <= 20
+  and (select count(*) from zeus_arende where signatur like 'projektpuls:still:40100000-0000-4000-8000-1000000000%') >= 1;
+select zeus_projektpuls_401();
+insert into kvot401 select 3, 'andra körningen: alla 25 projekt har ett öppet ärende',
+  (select count(*) from board_projects b where b.id::text like '40100000-0000-4000-8000-1000000000%'
+     and exists (select 1 from zeus_arende a where a.project_id = b.id and a.status in ('oppen', 'pagar'))) = 25;
+select nr, ok, namn from kvot401 order by nr;
+do $$ declare n int; begin
+  select count(*) into n from kvot401 where ok is not true;
+  if n > 0 or (select count(*) from kvot401) <> 3 then
+    raise exception '401 kvot: % av % prov föll', n, (select count(*) from kvot401);
   end if;
 end $$;
 rollback;

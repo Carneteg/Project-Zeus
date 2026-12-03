@@ -1,4 +1,4 @@
-"""398: projektets tjänster (Stripe, e-post, Supabase, API-nycklar) till projektets eget Vercel-projekt.
+"""401: projektets tjänster (Stripe, e-post, Supabase, API-nycklar) till projektets eget Vercel-projekt.
 
 Ett fejkat Vercel-API och en fejkad databas visar att miljövariabeln sätts från Vault genom servern (med lease), att
 hemligheten bara finns i anropets kropp till api.vercel.com och aldrig i en loggrad, ett undantag, resultatet, databasens
@@ -13,8 +13,8 @@ import unittest
 from cloud import provision
 from cloud.provision import Blocked, identity, mall_for_plan, mall_rot, run_tjanst_env_one, template_files
 
-HEMLIGHET = 'sk_live_PROV398_aldrig_i_logg_9f3c'
-VERCEL_NYCKEL = 'vercel_PROV398_token_77aa'
+HEMLIGHET = 'sk_live_PROV401_aldrig_i_logg_9f3c'
+VERCEL_NYCKEL = 'vercel_PROV401_token_77aa'
 TJANST = '33333333-3333-4333-8333-333333333333'
 PROJEKT = '11111111-1111-4111-8111-111111111111'
 LEASE = '44444444-4444-4444-8444-444444444444'
@@ -23,7 +23,7 @@ JOBB = {'tjanst_id': TJANST, 'project_id': PROJEKT, 'team_id': 'team_demo', 'ver
 
 
 class FejkDB:
-    """Databasens fyra funktioner för tjänsten, med lease-kontroll som i 398."""
+    """Databasens fyra funktioner för tjänsten, med lease-kontroll som i 401."""
 
     def __init__(self, jobb=JOBB, varde=HEMLIGHET):
         self.jobb, self.varde = copy.deepcopy(jobb), varde
@@ -32,16 +32,16 @@ class FejkDB:
 
     def __call__(self, namn, args):
         self.anrop.append((namn, copy.deepcopy(args)))
-        if namn == 'zeus_projekt_tjanst_ta_398':
+        if namn == 'zeus_projekt_tjanst_ta_401':
             return copy.deepcopy(self.jobb)
         lease = {'p_tjanst': TJANST, 'p_lease': LEASE, 'p_run_id': 77}
         if {k: args.get(k) for k in lease} != lease:
-            raise RuntimeError('zeus_spärr: tjänstens lease gäller inte (398)')
-        if namn == 'zeus_projekt_tjanst_nyckel_398':
+            raise RuntimeError('zeus_spärr: tjänstens lease gäller inte (401)')
+        if namn == 'zeus_projekt_tjanst_nyckel_401':
             return VERCEL_NYCKEL
-        if namn == 'zeus_projekt_tjanst_varde_398':
+        if namn == 'zeus_projekt_tjanst_varde_401':
             return self.varde
-        if namn == 'zeus_projekt_tjanst_resultat_398':
+        if namn == 'zeus_projekt_tjanst_resultat_401':
             self.kvitto = args['p_resultat']
             return {'tjanst_id': TJANST, 'status': 'satt' if args['p_resultat'].get('ok') else 'fel'}
         raise AssertionError('okänd funktion ' + namn)
@@ -79,8 +79,8 @@ class VercelMiljo(unittest.TestCase):
         res, undantag, logg = kor(db, vercel)
         self.assertIsNone(undantag)
         self.assertEqual(res, {'status': 'satt', 'tjanst_id': TJANST})
-        self.assertEqual([n for n, _ in db.anrop], ['zeus_projekt_tjanst_ta_398', 'zeus_projekt_tjanst_nyckel_398',
-                                                    'zeus_projekt_tjanst_varde_398', 'zeus_projekt_tjanst_resultat_398'])
+        self.assertEqual([n for n, _ in db.anrop], ['zeus_projekt_tjanst_ta_401', 'zeus_projekt_tjanst_nyckel_401',
+                                                    'zeus_projekt_tjanst_varde_401', 'zeus_projekt_tjanst_resultat_401'])
         self.assertEqual(len(vercel.anrop), 1)
         a = vercel.anrop[0]
         self.assertEqual((a['host'], a['method']), ('api.vercel.com', 'POST'))
@@ -123,12 +123,30 @@ class VercelMiljo(unittest.TestCase):
         self.assertNotIn(HEMLIGHET, logg)
         self.assertNotIn(HEMLIGHET, json.dumps(db.kvitto))
 
+    def test_ett_ovantat_fel_avslutar_leasen_med_fast_kod(self):
+        db, vercel = FejkDB(), FejkVercel()
+        original = provision.API
+
+        class TrasigAPI:
+            def __init__(self, *a, **k):
+                raise KeyError('ovantat ' + HEMLIGHET)
+        provision.API = TrasigAPI
+        try:
+            res, undantag, logg = kor(db, vercel)
+        finally:
+            provision.API = original
+        self.assertIsNone(undantag)
+        self.assertEqual(res, {'status': 'fel', 'tjanst_id': TJANST, 'code': 'transport'})
+        self.assertEqual(db.kvitto, {'ok': False, 'service': 'system', 'code': 'transport'})
+        self.assertEqual(db.anrop[-1][0], 'zeus_projekt_tjanst_resultat_401')
+        self.assertNotIn(HEMLIGHET, logg + json.dumps(db.anrop))
+
     def test_databasens_nej_ger_inget_vercelanrop(self):
         db, vercel = FejkDB(), FejkVercel()
 
         def nej(namn, args):
-            if namn == 'zeus_projekt_tjanst_varde_398':
-                raise RuntimeError('zeus_spärr: tjänstens nyckel är inaktiv (398)')
+            if namn == 'zeus_projekt_tjanst_varde_401':
+                raise RuntimeError('zeus_spärr: tjänstens nyckel är inaktiv (401)')
             return db(namn, args)
         res, undantag, logg = kor(nej, vercel)
         self.assertIsNone(undantag)
@@ -148,7 +166,7 @@ class VercelMiljo(unittest.TestCase):
         db.jobb = None
         res, undantag, _ = kor(db, FejkVercel())
         self.assertEqual(res, {'status': 'tom_ko'})
-        self.assertEqual([n for n, _ in db.anrop], ['zeus_projekt_tjanst_ta_398'])
+        self.assertEqual([n for n, _ in db.anrop], ['zeus_projekt_tjanst_ta_401'])
 
     def test_ett_avvikande_jobb_stoppas_innan_nagon_nyckel_lases(self):
         for andring in ({'env_namn': 'stripe; rm'}, {'vercel_project': '../prj'}, {'team_id': 'x'},
@@ -157,7 +175,7 @@ class VercelMiljo(unittest.TestCase):
                 db, vercel = FejkDB(jobb={**JOBB, **andring}), FejkVercel()
                 res, undantag, _ = kor(db, vercel)
                 self.assertIsInstance(undantag, Blocked)
-                self.assertEqual([n for n, _ in db.anrop], ['zeus_projekt_tjanst_ta_398'])
+                self.assertEqual([n for n, _ in db.anrop], ['zeus_projekt_tjanst_ta_401'])
                 self.assertEqual(vercel.anrop, [])
 
     def test_databasens_kvitto_maste_stamma(self):
@@ -165,7 +183,7 @@ class VercelMiljo(unittest.TestCase):
 
         def fel_kvitto(namn, args):
             svar = db(namn, args)
-            return {'tjanst_id': TJANST, 'status': 'fel'} if namn == 'zeus_projekt_tjanst_resultat_398' else svar
+            return {'tjanst_id': TJANST, 'status': 'fel'} if namn == 'zeus_projekt_tjanst_resultat_401' else svar
         _, undantag, logg = kor(fel_kvitto, vercel)
         self.assertIsInstance(undantag, Blocked)
         self.assertNotIn(HEMLIGHET, str(undantag) + logg)
