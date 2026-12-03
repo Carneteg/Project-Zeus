@@ -6,10 +6,10 @@ const arkiv = {
   "34892b56-244f-4bb0-b2f0-b39827af8644": {
     slug: "elpriskollen",
     provtid: "2026-12-01T18:09:32.817274+00:00",
-    sammanfattning: "Fem skriptade profiler gjorde sju uppgifter. Alla sju gav samma observerade utfall i omprovet.",
+    sammanfattning: "Historiskt prov med fem skriptade profiler och sju uppgifter. Morgondagens 404-svar för valt område saknas i underlaget.",
     omfattning: "Priser i valt elområde, billigaste tretimmarsperioden, återbesök och besked om morgondagens priser. Provet använde fasta prisdata.",
     krav: "K1, K2, K3 och K5",
-    rapport: "https://github.com/Carneteg/Project-Zeus/blob/7541d309f9d1529a938936ea50b7808239a75f74/docs/prov/kundpanel/elpriskollen-46711184138/README.md",
+    rapport: "https://github.com/Carneteg/Project-Zeus/blob/78247a4b087483255f3080ab3f3a760676052199/docs/prov/kundpanel/elpriskollen-46711184138/README.md",
     provfall: "https://github.com/Carneteg/Project-Zeus/blob/0e4054b68eae6fba15ad22709dae61a7b688d9f5/cloud/elpriskollen_panel_cases.json",
     fynd: {
       tid: "2026-12-01T18:48:49Z",
