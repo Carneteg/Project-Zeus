@@ -546,7 +546,7 @@ STYRFLAGGA = re.compile(
 
 
 def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis=None, ci_lage='gron',
-            familjer=None, dolj=None):
+            familjer=None, dolj=None, orderbilagor=()):
     """(godkand, motivering, utslag). 203 (F39): godkänt kräver att granskaren godkänner och att varje
     kriterium har ett utslag och är uppfyllt. Ett svar utan giltigt utlåtande underkänns.
 
@@ -563,6 +563,12 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
             + ('\n\n## Bevis\n' + bevis if bevis else '')
             + '\n\n## Diff\n```diff\n' + diff + '\n```')
     system = GRANSKA_SYSTEM if ci_lage == 'gron' else GRANSKA_SYSTEM.replace('CI är grön. ', GRANSKA_INGEN_CI)
+    if orderbilagor:
+        sokvagar = ', '.join(f'`{path}`' for path in orderbilagor)
+        system += (f' Zeus har kontrollerat att följande exakta sökvägar är orderns tekniska PR-bilagor: {sokvagar}. '
+                   'De hör till ordern även om listan över produktfiler inte nämner dem. '
+                   'Granska bilagornas innehåll och all kod som visas i diffen. '
+                   'Övriga sökvägar omfattas av orderns vanliga regel.')
     try:
         svar = client.create(system=system, messages=[{'role': 'user', 'content': text}],
                              tools=[GRANSKA_TOOL], tool_choice={'type': 'auto'},
@@ -782,10 +788,13 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         except OSError:
             journaltext = None
         som_i_basen(journal)
+    orderfil_blob = None
     if orderfil_i_pr:
         p = wt / orderfil
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(ordertext, encoding='utf-8')
+        if automerge:
+            orderfil_blob = git(gitdir, wt, 'hash-object', '--no-filters', str(p), run=run).strip()
     entries = changed_entries(gitdir, wt, base, run=run)
     if not [e for e in entries if e[2] not in (pb.ORDERFIL, orderfil)]:
         raise pb.ByggFel('byggaren ändrade inga filer')
@@ -874,7 +883,25 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         vald = order.get('granskare')
         familjer = None
         fel = None
-        if vald is None and granskarfamiljer is not None:
+        orderbilagor = []
+        if automerge and imp is None:
+            for status, mode, path in entries:
+                if path not in (journal, orderfil):
+                    continue
+                try:
+                    if path == orderfil:
+                        blob = git(gitdir, wt, 'rev-parse', f'{head}:{path}', run=run).strip()
+                        styrkt = orderfil_blob is not None and blob == orderfil_blob
+                    else:
+                        journalrader = git(gitdir, wt, 'show', f'{head}:{path}', run=run).splitlines()
+                        styrkt = any(rad.startswith(pb.journal_rubrik(order)) for rad in journalrader)
+                except (pb.ByggFel, UnicodeError):
+                    styrkt = False
+                if status not in ('A', 'M') or mode != '100644' or not styrkt:
+                    fel = f'Orderbilagan {path} kunde inte styrkas för den inlämnade revisionen.'
+                    break
+                orderbilagor.append(path)
+        if not fel and vald is None and granskarfamiljer is not None:
             byggmodeller = utfall['modeller']
             byggfamiljer = {modell.partition('/')[0] for modell in byggmodeller}
             if diff_kortad or re.search(r'^Binary files .* differ$', diff, flags=re.MULTILINE):
@@ -894,12 +921,12 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                     familjer = [familj for familj in tillgangliga if familj not in byggfamiljer][:20]
             if not familjer and not fel:
                 fel = 'Ingen granskarfamilj skild från den faktiska byggaren är tillgänglig.'
-        if vald is not None or familjer:
+        if not fel and (vald is not None or familjer):
             granskare = vaxel_factory('granska', 'zeus_projektgranskning_v1')
             try:
                 ok, mot, utslag = granska(order, granskare, diff, rader, utfall['sammanfattning'],
                                           kontext.get('kriterier'), bevistext, ci_lage=lage, familjer=familjer,
-                                          dolj=skydd.dolj)
+                                          dolj=skydd.dolj, orderbilagor=orderbilagor)
             except pb.ByggFel:
                 if vald is not None and not rad:
                     raise
