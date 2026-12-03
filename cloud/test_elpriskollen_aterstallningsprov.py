@@ -112,6 +112,8 @@ class Aterstallningsprov(unittest.TestCase):
         self.release(3, fristaende)
         self.assertNotEqual(self.kor()[0], 0)
         self.assertNotEqual(self.kor(mal=fristaende)[0], 0)
+        (self.repo / '.git/info/grafts').write_text(f'{fristaende} {self.commits[2]}\n', encoding='utf-8')
+        self.assertNotEqual(self.kor()[0], 0)
         # 210 kan använda en verifierad PR-head före squash som mål för en ny återställningscommit.
         self.release(3, self.commits[3])
         self.assertEqual(self.kor(mal=fristaende)[0], 0)

@@ -22,6 +22,7 @@ SHA = re.compile(r'[0-9a-f]{40}')
 
 def git(repo, *args):
     env = {'PATH': os.defpath, 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull,
+           'GIT_GRAFT_FILE': os.devnull,
            'GIT_NO_LAZY_FETCH': '1', 'GIT_ALLOW_PROTOCOL': '', 'GIT_TERMINAL_PROMPT': '0'}
     try:
         return subprocess.check_output(
