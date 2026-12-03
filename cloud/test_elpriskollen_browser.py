@@ -99,6 +99,15 @@ class BrowserTest(unittest.TestCase):
         broken = broken.replace("url:location.origin+'/'", "url:location.href")
         self.assertEqual(self.run_page(broken), dict.fromkeys(probe.KEYS,"fail"))
 
+    def test_tomorrow_technical_errors_cannot_use_the_publication_notice(self):
+        wrong = HTML.replace("catch {alertBox.textContent=", """catch {
+          if(offset===1) {statusBox.textContent='Morgondagens priser kommer efter kl. 13.';continue;}
+          alertBox.textContent=""")
+        result = fixture_probe(wrong)["felhantering"]
+        self.assertEqual(result["status"], "fail")
+        for mode in probe.TOMORROW_ERRORS:
+            self.assertIn(mode, result["detail"])
+
     def test_wrong_hourly_average_fails_its_own_requirement(self):
         actual = self.run_page(HTML.replace('avg[h].toFixed(1)', 'sums[h][0].toFixed(1)'))
         self.assertEqual(actual["priser_och_markeringar"], "fail")

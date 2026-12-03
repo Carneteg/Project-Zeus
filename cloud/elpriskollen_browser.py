@@ -16,6 +16,7 @@ CLOCK = datetime(2026, 2, 11, 10, 17, tzinfo=STOCKHOLM)
 ENDPOINT = "https://zxxxmxrhvhxpvgqebqhb.supabase.co/functions/v1/besok"
 PRICE_HOSTS = {"elprisetjustnu.se", "www.elprisetjustnu.se"}
 AREAS = ("SE1", "SE2", "SE3", "SE4")
+TOMORROW_ERRORS = ("tomorrow_http", "tomorrow_network", "tomorrow_invalid")
 KEYS = ("dagens_priser", "priser_och_markeringar", "felhantering", "beacon_och_kalla", "mobil_och_resurser")
 # Standardprofilen kan ersättas med en granskad uppsättning CSS-selektorer för den aktuella sidan.
 PROFILE = {
@@ -178,7 +179,11 @@ class Network:
                 self.attempted.add((date, area))
                 status = 200
                 headers = {"access-control-allow-origin": "*", "content-type": "application/json"}
-                if self.mode == "live":
+                mode = self.mode
+                if mode in TOMORROW_ERRORS:
+                    # SE4 has valid prices for both days, to test recovery on a new selection.
+                    mode = mode.removeprefix("tomorrow_") if date != self.today and area == "SE3" else "fixture"
+                if mode == "live":
                     status, payload, headers, cookie = self.get(url.hostname, url.path, {"Origin": self.base}, 128_000)
                     self.server_cookie |= cookie
                     if status in (200, 404) and headers.get("access-control-allow-origin") not in ("*", self.base):
@@ -192,12 +197,12 @@ class Network:
                         self.missing.add((date, area))
                     else:
                         self.unavailable = True
-                elif self.mode == "network":
+                elif mode == "network":
                     return route.abort("connectionfailed")
-                elif self.mode == "invalid":
+                elif mode == "invalid":
                     payload = b"invalid json"
-                elif self.mode == "http" or (self.mode == "missing" and date != self.today):
-                    status, payload = (503 if self.mode == "http" else 404), b""
+                elif mode == "http" or (mode == "missing" and date != self.today):
+                    status, payload = (503 if mode == "http" else 404), b""
                 else:
                     records = fixture(date, area)
                     self.prices[date, area] = means(records, date)
@@ -234,6 +239,33 @@ def same_prices(rows, expected):
     return rows.keys() == expected.keys() and all(abs(rows[h][0] - value) <= 0.051 for h, value in expected.items())
 
 
+def check_tomorrow_error(page, net, profile, today):
+    from playwright.sync_api import TimeoutError as BrowserTimeout
+
+    tomorrow = today + timedelta(days=1)
+    error = visible_text(page, profile["error"])
+    missing = visible_text(page, profile["missing"])
+    failed_day = (
+        (tomorrow, "SE3") in net.attempted and (today, "SE3") in net.prices
+        and same_prices(table(page, profile["today"], profile), means(fixture(today, "SE3"), today))
+        and not visible_rows(page, profile["tomorrow"], profile)
+        and ERROR_TEXT.search(error) and not MISSING_TEXT.search(error + " " + missing)
+    )
+    page.locator(profile["zone"]).select_option("SE4")
+    try:
+        page.wait_for_function("""p => document.querySelector(p.tomorrow)?.querySelectorAll(p.row).length === 24""",
+                               arg=profile, timeout=2500)
+    except BrowserTimeout:
+        return False
+    recovered = all(
+        (day, "SE4") in net.prices
+        and same_prices(table(page, profile[section], profile), means(fixture(day, "SE4"), day))
+        for day, section in ((today, "today"), (tomorrow, "tomorrow"))
+    )
+    return bool(failed_day and recovered and not ERROR_TEXT.search(visible_text(page, profile["error"]))
+                and not MISSING_TEXT.search(visible_text(page, profile["missing"])))
+
+
 def highlighted(rows, flag, expected):
     marked = {h for h, (_, row) in rows.items() if row[flag][0]}
     if marked != expected:
@@ -266,7 +298,7 @@ def probe_browser(deployment_url, profile=None, *, get=bounded_browser_get, laun
             prices, marking, errors, mobile_out = [], [], [], []
             resources = set()
             price_failures, marking_failures, error_failures = [], [], []
-            for mode in ("fixture", "live", "missing", "http", "network", "invalid"):
+            for mode in ("fixture", "live", "missing", "http", "network", "invalid", *TOMORROW_ERRORS):
                 context = browser.new_context(viewport={"width": 360, "height": 780}, timezone_id="Europe/Stockholm",
                                               locale="sv-SE", service_workers="block")
                 context.route_web_socket("**/*", lambda ws: ws.close())
@@ -279,7 +311,7 @@ def probe_browser(deployment_url, profile=None, *, get=bounded_browser_get, laun
                 page.on("pageerror", lambda _: bad.append(True))
                 page.add_init_script("window.addEventListener('unhandledrejection',()=>{window.__zeusRejection=true})")
                 if mode != "live":
-                    page.clock.set_fixed_time(CLOCK)
+                    page.clock.set_fixed_time(CLOCK.replace(hour=16) if mode in TOMORROW_ERRORS else CLOCK)
                 def navigate():
                     page.goto(base + "/?qa-check=zeus-probe%40example.invalid", wait_until="domcontentloaded", timeout=10000)
                     settle(page)
@@ -336,13 +368,16 @@ def probe_browser(deployment_url, profile=None, *, get=bounded_browser_get, laun
                                 prices.append(False)
                         if net.unavailable:
                             output["dagens_priser"] = outcome("unknown", "Livepriserna kunde inte läsas och jämföras.")
+                    elif mode in TOMORROW_ERRORS:
+                        errors.append(check_tomorrow_error(page, net, p, today))
                     elif mode == "missing":
                         errors.append((today + timedelta(days=1), "SE3") in net.attempted
                                       and same_prices(table(page, p["today"], p), means(fixture(today,"SE3"),today))
+                                      and not visible_rows(page, p["tomorrow"], p)
                                       and bool(MISSING_TEXT.search(visible_text(page, p["missing"]))))
                     else:
                         errors.append((today, "SE3") in net.attempted and bool(ERROR_TEXT.search(visible_text(page,p["error"]))))
-                    if mode in ("missing","http","invalid","network") and not errors[-1]:
+                    if mode in ("missing","http","invalid","network", *TOMORROW_ERRORS) and not errors[-1]:
                         error_failures.append(mode)
                     if mode == "fixture":
                         client.append(footer_credit(page, p["footer"]))
@@ -361,7 +396,7 @@ def probe_browser(deployment_url, profile=None, *, get=bounded_browser_get, laun
             output["dagens_priser"] = outcome("pass" if all(prices) else "fail", "SE1–SE4, båda dygn, timpriser, enhet, sparat val och jämförelse med dagens API-svar." + ((" Avvikande priser: " + ", ".join(price_failures)) if price_failures else ""))
         for key, checks, detail in (
             ("priser_och_markeringar", marking,"96 kvartsvärden per dygn, tre skilda lågpristimmar, ett separat 3-timmarsfönster och aktuell timme 10. Facit varierar mellan datum och elområden." + ((" Fel markering: " + ", ".join(marking_failures)) if marking_failures else "")),
-            ("felhantering", errors,"404 för morgondagen, HTTP 503, nätverksfel, trasig JSON samt JS- och promise-fel." + ((" Uteblivet felbesked: " + ", ".join(error_failures)) if error_failures else "")),
+            ("felhantering", errors,"404 för morgondagen, 503, nätverksfel och trasig JSON. Separata morgondagsfel, dagens priser och återhämtning vid områdesbyte samt JS- och promise-fel." + ((" Uteblivet felbesked: " + ", ".join(error_failures)) if error_failures else "")),
             ("beacon_och_kalla", client,"Native sendBeacon per sidvisning, payload, integritetsmarkör, klientcookies och synlig källänk. Alla POST fångades lokalt."),
             ("mobil_och_resurser", mobile_out + [not resources],"360 px, områdesbyte, horisontell bredd samt förfrågningar om externa skript, stilmallar och typsnitt."),
         ):

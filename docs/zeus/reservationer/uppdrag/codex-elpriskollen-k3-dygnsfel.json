@@ -1,0 +1,16 @@
+{
+  "id": "codex-elpriskollen-k3-dygnsfel",
+  "vad": "Pröva och rätta beskedet när morgondagens prisflöde ensamt får ett tekniskt fel.",
+  "kedjesteg": "Elpriskollen K3, ordinarie webbläsarprov och versionerad produktöverlämning för #1249.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-granskare på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "cloud/elpriskollen_browser.py, cloud/test_elpriskollen_browser.py, scripts/elpriskollen_k1_releaseprov.py, tests/test_elpriskollen_k1_releaseprov.py, egen överlämning med produktpatch och manifest under docs/zeus/overlamning samt denna uppdragsrad.",
+  "klart": "Riktig 404 får besked om publicering. Vid 503, nätfel och oläsbar JSON enbart för morgondagen finns dagens priser kvar och användaren får ett felbesked. Nytt områdesval återställer korrekta priser.",
+  "beroenden": "#1218, #1249, #1266 och #1283. Bas aa17722895d87d4d4c2642dfad00d1328f99ba5a.",
+  "kraver_tobias": "Inget nytt affärsbeslut. Produkt-PR, produkt-CI och publicering ligger hos Claude.",
+  "lage": "Nätlöst Chromiumprov på den frysta publika kopian och #1266-kandidaten.",
+  "gren": "codex/elpriskollen-k3-dygnsfel",
+  "pr": null
+}

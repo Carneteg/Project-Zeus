@@ -70,7 +70,7 @@ class ReleaseEvidence(unittest.TestCase):
             return 200, files[path]
 
         fixture_digest = sha256(manifest.encode()).hexdigest()
-        for variant in ("fixed_with_price_intervals", "fixed_with_open_day"):
+        for variant in ("fixed_with_price_intervals", "fixed_with_open_day", "fixed_with_tomorrow_error_handling"):
             with self.subTest(variant=variant), patch.dict(k1.COMBINED_VARIANTS, {fixture_digest: variant}):
                 replay = Mock(return_value={"status": "passed"})
                 public = k1.verify(get=get, replay=replay)
@@ -167,7 +167,9 @@ class ReferenceAndCLI(unittest.TestCase):
                      "elpris.js": "d29376c8e798005add2c426b433e6d1ca11bb567fb095aae983b70bd62a92bcd",
                      "stil.css": "dcb5bf14078d77c6b74e44f6d4c15722f794ca31db27bfd7b0ae7bbb0c5f4e79"}
         open_day = {**candidate, "app.js": "556e68f4594038e924ddb6317d601ea1ccacc1c1d34acab8d3ff5080338f0229"}
-        for variant, files in (("fixed_with_price_intervals", candidate), ("fixed_with_open_day", open_day)):
+        tomorrow_errors = {**open_day, "app.js": "ff1232fce719098814fc4aee95e4ade4a97eb90ca0fa99098111ed7da96b1626"}
+        for variant, files in (("fixed_with_price_intervals", candidate), ("fixed_with_open_day", open_day),
+                               ("fixed_with_tomorrow_error_handling", tomorrow_errors)):
             with self.subTest(variant=variant):
                 self.assertEqual(k1.asset_variant(files, reference), variant)
                 for name in files:
