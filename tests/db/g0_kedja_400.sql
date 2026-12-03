@@ -418,7 +418,7 @@ begin
   values ('modellval', jsonb_build_object('phase', 'ranking', 'klass', 'skriva', 'workspace_id', ws, 'locked', false,
                                          'selected', jsonb_build_object('provider', 'openai', 'model', 'gpt-6-luna')));
   v := zeus_plan_omforsok_356(pid);
-  if not (v ->> 'nekad')::boolean or not (v ->> 'tillats')::boolean or not (v -> 'misslyckade_familjer') ? 'openai' then
+  if not (v ->> 'nekad')::boolean or not (v ->> 'tillats')::boolean or (v -> 'misslyckade_familjer') <> '[]'::jsonb then
     raise exception '400: verifierarens krasch spärrade samma familj: %', v;
   end if;
   raise notice '400 verifierare (a): samma familj efter verifierarens krasch: tillats=%, val=%, familjer=%',
@@ -477,9 +477,51 @@ begin
     raise exception '400: taket släpptes efter verifierarens krasch: %', v;
   end if;
   raise notice '400 verifierare (d): taket efter verifierarens krasch: tillats=%, orsak=%', v ->> 'tillats', v ->> 'orsak';
+  update board_projects set status = 'pausad' where id = pid;
+  -- (e) Granskningen av 0d187103: t1 OpenAI fick nej i sak för 20 minuter sedan, t2 (omförsök med Mistral) föll på
+  -- verifieraren. Växelns fria val OpenAI är familjen med nej i sak och spärras; en obelagd modell spärras också.
+  pid := pg_temp.projekt('Prov 400 verifierare e', null, null, 500, 'godkand', false);
+  mal := '[TEXTLÄGE] [BYGGPLAN ' || pid || '] Prov 400 verifierare e.';
+  delete from agent_events where event_type = 'modellval';
+  insert into agent_tasks (goal, status, workspace_id) values (mal, 'pending', ws) returning id into t;
+  update agent_tasks set status = 'failed', created_at = now() - interval '20 minutes', error = 'Ingen plan.' where id = t;
+  insert into agent_events (task_id, event_type, data)
+  values (t, 'byggplan_forslag_nekat', '{"orsak": "zeus_spärr: planen följer inte reglerna"}'::jsonb);
+  insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, exekverare)
+  values (ws, t, 'skriva', 'openai', 'gpt-6-luna', 'reserverad', 0.5, 'selftest');
+  update zeus_vaxel_log set status = 'klar', kostnad_sek = 0.5, tokens_in = 10, tokens_out = 10 where task_id = t;
+  insert into agent_tasks (goal, status, workspace_id) values (mal, 'pending', ws) returning id into t;
+  update agent_tasks set status = 'failed', created_at = now() - interval '5 minutes',
+         error = 'Agenten blev inte godkänd i verifieringen: verifieraren kunde inte köras (RuntimeError).' where id = t;
+  insert into agent_events (task_id, event_type, data, created_at)
+  values (t, 'byggplan_planering', '{"via": "omforsok_356"}'::jsonb, now() - interval '5 minutes'),
+         (t, 'modellval', jsonb_build_object('phase', 'ranking', 'klass', 'skriva', 'workspace_id', ws, 'locked', false,
+                                             'selected', jsonb_build_object('provider', 'mistral', 'model', 'mistral-large-prov400')),
+          now() - interval '5 minutes'),
+         (t, 'agent_verification_unavailable', '{}'::jsonb, now() - interval '5 minutes');
+  if not zeus_plan_verifierarfel_400(t) then raise exception '400 (e): t2 är inte en verifierarkrasch'; end if;
+  insert into agent_events (event_type, data)
+  values ('modellval', jsonb_build_object('phase', 'ranking', 'klass', 'skriva', 'workspace_id', ws, 'locked', false,
+                                         'selected', jsonb_build_object('provider', 'openai', 'model', 'gpt-6-luna')));
+  v := zeus_plan_omforsok_356(pid);
+  if (v ->> 'tillats')::boolean or v ->> 'orsak' not like '%samma modellfamilj som fick planförslaget nekat'
+     or (v -> 'misslyckade_familjer') <> '["openai"]'::jsonb then
+    raise exception '400 (e): familjen med nej i sak släpptes efter en verifierarkrasch: %', v;
+  end if;
+  raise notice '400 verifierare (e): nej i sak (OpenAI) och sedan verifierarkrasch (Mistral), val OpenAI: tillats=%, familjer=%, orsak=%',
+    v ->> 'tillats', v -> 'misslyckade_familjer', v ->> 'orsak';
+  insert into agent_events (event_type, data, created_at)
+  values ('modellval', jsonb_build_object('phase', 'ranking', 'klass', 'skriva', 'workspace_id', ws, 'locked', false,
+                                         'selected', jsonb_build_object('provider', 'mistral', 'model', 'mistral-large-prov400')),
+          now() + interval '1 second');
+  v := zeus_plan_omforsok_356(pid);
+  if (v ->> 'tillats')::boolean or v ->> 'orsak' not like '%den modellen har inget godtaget planförslag' then
+    raise exception '400 (e): kravet på godtaget planförslag hävdes trots ett nej i sak i fönstret: %', v;
+  end if;
+  raise notice '400 verifierare (e): samma sekvens, obelagt val Mistral: tillats=%, orsak=%', v ->> 'tillats', v ->> 'orsak';
   delete from agent_events where event_type = 'modellval';
   update board_projects set status = 'pausad' where id = pid;
-  raise notice '400 OK: verifierarens krasch spärrar varken familjen eller kravet på godtaget planförslag (Codex på #1294); ett nej i sak och taket spärrar som förut';
+  raise notice '400 OK: verifierarens krasch räknar inte familjen som misslyckad och häver kravet på godtaget planförslag bara när alla nekade försök är krascher (Codex på #1294, granskningen av 0d187103); ett nej i sak och taket spärrar som förut';
 end $verifierare$;
 
 -- ---------------------------------------------------------------- 7. stoppvaktens ärenden (R13)

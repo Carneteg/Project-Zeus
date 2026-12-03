@@ -17,7 +17,7 @@ begin
   if md5(pg_get_functiondef('public.zeus_plan_formatfel_356(uuid)'::regprocedure)) not in ('b58d65364e8d19f65960bb5f80698e3f', '0597fd89dfcf76e04550b84a147108d2') then
     raise exception '400 återställning: oväntad källa för public.zeus_plan_formatfel_356(uuid); ingenting ändrat';
   end if;
-  if md5(pg_get_functiondef('public.zeus_plan_omforsok_356(uuid)'::regprocedure)) not in ('9470bbeeeb58a4cd6279fcaf78b42f0f', '975fe98559d0707167b5cf18a92db6ec') then
+  if md5(pg_get_functiondef('public.zeus_plan_omforsok_356(uuid)'::regprocedure)) not in ('0530a48b2a83a0a4dffb9762ceb924f3', '975fe98559d0707167b5cf18a92db6ec') then
     raise exception '400 återställning: oväntad källa för public.zeus_plan_omforsok_356(uuid); ingenting ändrat';
   end if;
   if md5(pg_get_functiondef('public.zeus_byggplan_fran_beslutsko()'::regprocedure)) not in ('0d7d48fa129d2c6b98997deb57281a19', 'cc024fda5271b81be9742311bb2795cc') then
@@ -69,8 +69,12 @@ begin
     join lateral (select v.provider from zeus_vaxel_log v where v.task_id = t.id and v.status in ('klar', 'fel')  -- 400
                   union select e.data -> 'selected' ->> 'provider' from agent_events e
                    where e.task_id = t.id and e.event_type = 'modellval' and e.data -> 'selected' ->> 'provider' is not null) l on true$n$, $g$    from agent_tasks t join zeus_vaxel_log l on l.task_id = t.id and l.status = 'klar'$g$);
-    efter := replace(efter, $n$when v_lev = any (v_fam) and not zeus_plan_verifierarfel_400(v_senaste) then$n$, $g$when v_lev = any (v_fam) then$g$);
-    efter := replace(efter, $n$when not v_belagt and not zeus_plan_verifierarfel_400(v_senaste) then$n$, $g$when not v_belagt then$g$);
+    efter := replace(efter, $n$
+     and zeus_plan_formatfel_356(t.id) and not zeus_plan_verifierarfel_400(t.id);  -- 400$n$, $g$
+     and zeus_plan_formatfel_356(t.id);$g$);
+    efter := replace(efter, $n$when not v_belagt and exists (  -- 400: något nekat försök i fönstret är inte en verifierarkrasch
+      select 1 from agent_tasks t where t.goal like v_mal and (t.id = v_senaste or t.created_at > now() - interval '24 hours')
+         and zeus_plan_formatfel_356(t.id) and not zeus_plan_verifierarfel_400(t.id)) then$n$, $g$when not v_belagt then$g$);
     if md5(efter) <> '975fe98559d0707167b5cf18a92db6ec' then raise exception '400 återställning: public.zeus_plan_omforsok_356(uuid) blev inte den gamla'; end if;
     execute efter;
   end if;
