@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import { STYRFLAGGA_ESKALERAR, styrflaggaEskalerar } from "./selection.ts";
+
+// Granskningens rättning (G0-körning 2): en styrflagga i granska, koda-liten eller koda-stor eskalerar direkt (409),
+// så att nästa kandidats godkännande aldrig ersätter flaggan (tyst godkännande). En textklass prövar nästa kandidat.
+// Ett underkänt format är ingen flagga och prövar nästa kandidat i alla klasser. Hela HTTP-hanteraren körs med varje
+// nätverksanrop fångat: ingen miljö, inga nycklar, ingen kostnad.
+
+// cloud/projektpr.py STYRFLAGGA, utan prefixet "växeln HTTP 409 internt_fel: " som klienten lägger till.
+const STYRFLAGGA = /^([a-z0-9_]+\/[A-Za-z0-9._:-]+): governance_escalation: (\[GOVERNANCE_FLAG\].*)$/s;
+const FLAGGA = "[GOVERNANCE_FLAG] Regel: projects.isolation_required. Belägg: diffen rör ett annat projekt.";
+const TASK = "5b1e0a52-1f7e-4b55-9a4e-3a0c3f2d9e01";
+
+async function hanterare(): Promise<(req: Request) => Promise<Response>> {
+  let handler: ((req: Request) => Promise<Response>) | undefined;
+  const originalGet = Deno.env.get, originalServe = Deno.serve;
+  try {
+    Deno.env.get = (name: string) => ({ SUPABASE_URL: "https://db.invalid", SUPABASE_SERVICE_ROLE_KEY: "test-only" }[name]);
+    Deno.serve = ((h: unknown) => { handler = h as typeof handler; }) as typeof Deno.serve;
+    await import("./index.ts?styrflagga_klass_fixture");
+  } finally {
+    Deno.env.get = originalGet; Deno.serve = originalServe;
+  }
+  assert(handler);
+  return handler!;
+}
+
+type Utfall = { status: number; body: Record<string, unknown>; modeller: string[]; rader: Record<string, unknown>[] };
+
+/** Första modellen (med kvitto, alltså rankad först) svarar `forsta`; den andra godkänner med ett giltigt JSON-block. */
+async function kor(handler: (req: Request) => Promise<Response>, klass: string, forsta: string,
+                   kraverJson = false): Promise<Utfall> {
+  const keyEpoch = new Date(Date.now() - 3_600_000).toISOString();
+  const modeller: string[] = [];
+  const rader: Record<string, unknown>[] = [];
+  let n = 0;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string | URL | Request, init: RequestInit = {}) => {
+    const address = String(url);
+    if (address === "https://api.anthropic.com/v1/messages") {
+      const model = JSON.parse(String(init.body)).model as string;
+      modeller.push(model);
+      const text = model === "claude-flagga" ? forsta : "Godkänt.\n```json\n{\"godkand\": true}\n```";
+      return Response.json({ content: [{ type: "text", text }], stop_reason: "end_turn",
+        usage: { input_tokens: 10, output_tokens: 5 } });
+    }
+    assert(address.startsWith("https://db.invalid/rest/v1/"), "oväntad adress: " + address);
+    const u = new URL(address);
+    const path = u.pathname.split("/").pop()!;
+    if (path === "agent_events") return new Response(null, { status: 204 });
+    if (path === "zeus_edge_read_secret_bunden") return Response.json("fake-provider-key");
+    if (init.method === "PATCH") {
+      const id = u.searchParams.get("id")?.replace(/^eq\./, "") ?? "";
+      const rad = rader.find((r) => r.id === id) ?? {};
+      Object.assign(rad, JSON.parse(String(init.body)));
+      return Response.json([rad]);
+    }
+    if (path === "zeus_vaxel_reservera_324") {
+      const p = JSON.parse(String(init.body));
+      const rad = { ...p.p_rad, status: "reserverad", id: `rad-${++n}`,
+        pris_snapshot: { sek_per_mtok_in: 10, sek_per_mtok_out: 30 } };
+      rader.push(rad);
+      return Response.json({ duplicate: false, v5: false, request_key: p.p_request_key, request_sha256: p.p_request_sha256,
+        forsok: p.p_forsok, http_id: p.p_http_id, ordinal: p.p_forsok, rad });
+    }
+    if (path === "zeus_vaxel_log" && init.method !== "POST") {
+      if (u.searchParams.get("status") === "eq.reserverad") return Response.json([]);
+      const model = u.searchParams.get("model")?.replace(/^eq\./, "");
+      return Response.json(model !== "claude-flagga" ? [] : [{ id: "kvitto", workspace_id: "ws", provider: "anthropic",
+        model, klass, status: "klar", tokens_out: 1, created_at: new Date(Date.now() - 1000).toISOString(),
+        kostnad_sek: 0.01, godkand: null, fel: null, task_id: null }]);
+    }
+    if (path === "zeus_vaxel_log") {
+      rader.push({ ...JSON.parse(String(init.body)), id: `hopp-${++n}` });
+      return Response.json([rader.at(-1)]);
+    }
+    const data: Record<string, unknown> = {
+      zeus_installningar: [],
+      zeus_workspaces: [{ id: "ws", status: "aktiv", vaxel_pa: true, tillatna_leverantorer: ["anthropic"] }],
+      zeus_klasser: [{ max_tokens_tak: 1000, aktiv: true }],
+      zeus_routing: ["claude-flagga", "claude-godkand"].map((model, i) => ({ ordning: i + 1, provider: "anthropic", model })),
+      zeus_model_locks: [], zeus_utredning: [], zeus_byggorder: [],
+      zeus_model_prices_idag: ["claude-flagga", "claude-godkand"].map((model) => ({ provider: "anthropic", model, aktiv: true,
+        sek_per_mtok_in: 10, sek_per_mtok_out: 30 })),
+      zeus_providers: [{ id: "anthropic" }],
+      zeus_secrets: [{ id: "b1550000-0000-4000-8000-000000000001", kind: "anthropic", status: "ok",
+        nyckel_satt_den: keyEpoch, senast_kontrollerad: keyEpoch }],
+    };
+    assert(path in data, "oväntat databasanrop: " + path);
+    return Response.json(data[path]);
+  }) as typeof fetch;
+  try {
+    const response = await handler(new Request("https://edge.invalid", { method: "POST",
+      headers: { Authorization: "Bearer test-only" },
+      body: JSON.stringify({ contract_version: 2, workspace: "zeus", klass, task_id: TASK,
+        idempotency_key: `styrflagga-${klass}-${crypto.randomUUID()}`, trace_id: "styrflagga-trace", prompt_version: "test",
+        exekverare: "test", ...(kraverJson ? { kraver_json_block: true } : {}),
+        request: { max_tokens: 100, messages: [{ role: "user", content: "granska diffen" }] } }),
+    }));
+    return { status: response.status, body: await response.json(), modeller, rader };
+  } finally { globalThis.fetch = originalFetch; }
+}
+
+Deno.test("styrflagga: granska och kodning eskalerar direkt, en textklass prövar nästa kandidat", async (t) => {
+  assert.deepEqual(STYRFLAGGA_ESKALERAR, ["granska", "koda-liten", "koda-stor"]);
+  assert(!styrflaggaEskalerar("skriva") && !styrflaggaEskalerar("planera") && !styrflaggaEskalerar("sammanfatta"));
+  const handler = await hanterare();
+  for (const klass of STYRFLAGGA_ESKALERAR) {
+    await t.step(`${klass}: första flaggar, andra skulle godkänna -> 409 underkänt, inget tyst godkännande`, async () => {
+      const u = await kor(handler, klass, FLAGGA);
+      assert.equal(u.status, 409, JSON.stringify(u.body));
+      assert.equal(u.body.fel, "internt_fel");
+      assert.deepEqual(u.modeller, ["claude-flagga"], "nästa kandidat får inte anropas efter en flagga");
+      const meddelande = String(u.body.meddelande);
+      const m = STYRFLAGGA.exec(meddelande);
+      assert(m, meddelande);
+      assert.equal(m![1], "anthropic/claude-flagga");
+      assert(m![2].startsWith("[GOVERNANCE_FLAG] Regel: projects.isolation_required"));
+      // 384:s position('governance_escalation: [GOVERNANCE_FLAG]' in error) hittar flaggan.
+      assert(meddelande.includes("governance_escalation: [GOVERNANCE_FLAG]"));
+      const flaggrad = u.rader.find((r) => r.model === "claude-flagga" && r.status === "fel");
+      assert(flaggrad && String(flaggrad.fel).startsWith("governance_escalation: [GOVERNANCE_FLAG]"));
+    });
+  }
+  await t.step("skriva (text): första flaggar, andra godkänner -> 200 från den andra", async () => {
+    const u = await kor(handler, "skriva", FLAGGA);
+    assert.equal(u.status, 200, JSON.stringify(u.body));
+    assert.deepEqual(u.modeller, ["claude-flagga", "claude-godkand"]);
+    assert.equal(u.body.model, "claude-godkand");
+  });
+  for (const klass of [...STYRFLAGGA_ESKALERAR, "skriva"]) {
+    await t.step(`${klass}: ett underkänt format (ingen flagga) prövar nästa kandidat`, async () => {
+      const u = await kor(handler, klass, "Inget JSON-block här.", true);
+      assert.equal(u.status, 200, JSON.stringify(u.body));
+      assert.deepEqual(u.modeller, ["claude-flagga", "claude-godkand"]);
+      assert.equal(u.body.model, "claude-godkand");
+      const formrad = u.rader.find((r) => r.model === "claude-flagga" && r.status === "fel");
+      assert(formrad && /ogiltigt strukturerat svar/.test(String(formrad.fel)));
+    });
+  }
+});

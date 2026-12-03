@@ -190,10 +190,20 @@ def main():
                 # 385's idea intake. 388 only changes the idea intake, the project build status and the automatic step
                 # to Bygge, not the three legacy consumers measured here.
                 continue
+            if number == 400:
+                # 400 checks the md5 of eight functions from 356, 370, 376 and 388 (388 is deferred above), so its check at
+                # the top stops in this probe. 400 only changes the delivery receipt, planning and the project budget gate,
+                # not the three legacy consumers measured here.
+                continue
             if number == 386:
                 # 386 requires 352 (352's zeus_pastaende_kontroll and zeus_selftest_underlag_ide_352, checked by md5),
                 # which this probe never installs (see above). 386 only retries a rejected baseline analysis and lets the
                 # current state cite the idea's demand excerpt, not the three legacy consumers measured here.
+                continue
+            if number == 399:
+                # 399 requires the production sources of 279's connection gate, 386 and 335's self-test (checked by md5),
+                # which this probe's base does not reproduce. 399 only changes how a reconcile blocks model connections
+                # and the baseline retry sweep, not the three legacy consumers measured here.
                 continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:

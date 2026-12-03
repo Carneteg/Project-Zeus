@@ -2015,6 +2015,26 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
     return {"verified": verified, "feedback": verdict}
 
 
+# G0-körning 2 (2/12, byggplanen 0277ee9e): verifieraren själv föll (Växeln: governance_escalation, eller ett
+# transportfel) och uppdraget gick direkt till felkön. Ett sådant fel är inget underkännande: verifieraren prövas en
+# gång till på samma sammanfattning, utan att räknas som ett verifieringsförsök. Växeln väljer då en annan modell (en
+# styrflagga eller ett formfel spärrar modellen inom samma uppdrag, selection.ts). Budget-, spärr- och nödstoppsbesked
+# och ett avklippt utlåtande prövas inte om (de upprepas eller kostar utan att hjälpa).
+VERIFIERARE_TEKNISKA_OMFORSOK = 1
+VERIFIERARE_INGET_OMFORSOK = re.compile(
+    r"budget|sp[aä]rr|n[oö]dstopp|redan_kort|avslutade inte sitt utlåtande", re.IGNORECASE)
+
+
+def _verifiera_med_omforsok(goal, summary, history, task_state, evidence, emit, **verify_kwargs):
+    for forsok in range(VERIFIERARE_TEKNISKA_OMFORSOK + 1):
+        try:
+            return verify_completion(goal, summary, history, task_state, evidence(), **verify_kwargs)
+        except Exception as exc:
+            if forsok >= VERIFIERARE_TEKNISKA_OMFORSOK or VERIFIERARE_INGET_OMFORSOK.search(str(exc)):
+                raise
+            emit("verification_retry", {"fel": f"{type(exc).__name__}: {str(exc)[:300]}", "forsok": forsok + 1})
+
+
 def classify_error(result):
     if result.get("blocked"):
         return {
@@ -2599,9 +2619,9 @@ def _run_agent(
                     emit("plan_regelkontroll_fel", {"fel": type(exc).__name__})
             try:
                 verification = ({"verified": False, "feedback": regelbrist} if regelbrist else
-                                verify_completion(
+                                _verifiera_med_omforsok(
                                     goal, args["summary"], history, task_state,
-                                    refresh_external_evidence(),
+                                    refresh_external_evidence, emit,
                                     **({"council_signal_report": council_signal_report} if council_signal_report else {}),
                                     **({"board_memo_evidence": board_memo_evidence} if board_memo_evidence else {}),
                                 ))

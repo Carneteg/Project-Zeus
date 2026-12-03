@@ -1,0 +1,70 @@
+--- a/app.js
++++ b/app.js
+@@ -21,7 +21,7 @@
+   } catch { return null; }
+ }
+
+-function dag(rubrik, timmar, nu) {
++function dag(rubrik, timmar, arIdag) {
+   const sek = document.createElement('section');
+   sek.className = 'dag';
+   const h = document.createElement('h2');
+@@ -49,7 +49,7 @@
+   for (const t of timmar) {
+     const li = document.createElement('li');
+     if (billig.has(t.start)) li.classList.add('billig');
+-    if (nu != null && nu >= t.start && nu < t.start + TIMME_MS) li.classList.add('nu');
++    if (arIdag) li.dataset.prisstart = String(t.start);
+     const [klockslag, offset] = pristid(t.start).split(' ');
+     const k = document.createElement('span'); k.className = 'kl'; k.textContent = klockslag;
+     if (offset) {
+@@ -67,6 +67,25 @@
+ }
+
+ let senasteLasning = 0;
++let lastPrisUrl;
++let klocktimer;
++
++function markeraAktuellTimme(nu) {
++  const timstart = Math.floor(nu / TIMME_MS) * TIMME_MS;
++  for (const rad of ut.querySelectorAll('[data-prisstart]')) {
++    rad.classList.toggle('nu', Number(rad.dataset.prisstart) === timstart);
++  }
++}
++
++function uppdateraKlockan() {
++  clearTimeout(klocktimer);
++  if (document.hidden) return;
++  const nu = new Date();
++  if (prisUrl(nu, valj.value) !== lastPrisUrl) visa();
++  else markeraAktuellTimme(nu.getTime());
++  klocktimer = setTimeout(uppdateraKlockan, TIMME_MS - nu.getTime() % TIMME_MS);
++}
++
+ async function visa() {
+   const lasning = ++senasteLasning;
+   const omrade = valj.value;
+@@ -75,17 +94,22 @@
+   ut.textContent = 'Hämtar priser…';
+   spannP.textContent = spannText(null);
+   const nu = new Date();
++  lastPrisUrl = prisUrl(nu, omrade);
+   const [idag, imorgon] = await Promise.all([hamta(nu, omrade, 0), hamta(nu, omrade, 1)]);
+   if (lasning !== senasteLasning) return;
+   // Läs också korsande prisposter i grannens svar, utan att blanda dygnens priser.
+   const a = perTimme(idag, imorgon);
+   const b = perTimme(imorgon, idag);
+   spannP.textContent = spannText(spann(a));
+-  ut.replaceChildren(dag('I dag', a, nu.getTime()), dag('I morgon', b, null));
++  ut.replaceChildren(dag('I dag', a, true), dag('I morgon', b, false));
++  markeraAktuellTimme(Date.now());
+   ut.removeAttribute('aria-busy');
+ }
+
+ const start = sparat();
+ if (OMRADEN.includes(start)) valj.value = start;
+ valj.addEventListener('change', visa);
++document.addEventListener('visibilitychange', uppdateraKlockan);
++window.addEventListener('pageshow', uppdateraKlockan);
+ visa();
++uppdateraKlockan();
