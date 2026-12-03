@@ -199,7 +199,9 @@ class UtslagIDom(unittest.TestCase):
         """
         self.assertEqual(self.utslag(dom, ['water']), {})
         compressed = dom + """
-          <style>#water span:first-child {display:inline-block;transform-origin:left;transform:scaleX(0.06)}</style>
+          <style>
+            #water span:first-child {position:relative;left:6px;display:inline-block;transform-origin:left;transform:scaleX(0.06)}
+          </style>
         """
         self.assertEqual(self.utslag(compressed, ['water']), {})
 
