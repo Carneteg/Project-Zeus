@@ -177,17 +177,23 @@
 
     function utcDatum(text) {
       if (typeof text !== 'string'
-          || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$/.test(text)) return null;
+          || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6}0*)?(?:Z|\+00:00)$/.test(text)) return null;
       const datum = new Date(text);
       // Date räknar annars om t.ex. 31 november till 1 december.
       return Number.isFinite(datum.getTime()) && datum.toISOString().slice(0, 19) === text.slice(0, 19)
         ? datum : null;
     }
 
-    function visaObservation(matning, datumgrans, nu, varde, tidsfalt, kalla, enhet, tidigareBesked = '') {
+    // Validerad UTC med sex decimalsiffror kan ordnas utan att Date tappar mikrosekunder.
+    function jamforbarUtc(text) {
+      const fraktion = /\.(\d+)/.exec(text)?.[1] || '';
+      return text.slice(0, 19) + fraktion.slice(0, 6).padEnd(6, '0');
+    }
+
+    function visaObservation(matning, kallgrans, nu, varde, tidsfalt, kalla, enhet, tidigareBesked = '') {
       const datum = utcDatum(matning?.at);
       const url = typeof matning?.url === 'string' ? URL.parse(matning.url) : null;
-      if (!datum || !datumgrans || datum > datumgrans || datum > nu || !harMatvarde(matning.value)
+      if (!datum || !kallgrans || jamforbarUtc(matning.at) > kallgrans || datum > nu || !harMatvarde(matning.value)
           || typeof matning.station !== 'string' || !matning.station.trim()
           || typeof matning.source !== 'string' || !matning.source.trim() || url?.protocol !== 'https:') {
         varde.textContent = 'Saknas';
@@ -198,7 +204,8 @@
         return;
       }
       varde.textContent = `${tal.format(matning.value)} ${enhet}`;
-      tidsfalt.dateTime = datum.toISOString();
+      // Date har bara millisekunder. Behåll en mer exakt tidsstämpel från källan.
+      tidsfalt.dateTime = /\.\d{4}/.test(matning.at) ? matning.at : datum.toISOString();
       let nar = dag.format(datum) === dag.format(nu) ? 'I dag' : 'Senast uppmätt';
       if (tidigareBesked) nar = tidigareBesked;
       tidsfalt.textContent = `${nar} ${tid.format(datum)} (svensk tid)`;
@@ -212,7 +219,7 @@
       const kalla = document.getElementById('rapporterad-kalla');
       const lokal = rapport?.local_time;
       const datumOchTid = typeof lokal === 'string'
-        && /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})$/.exec(lokal);
+        && /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?$/.exec(lokal);
       const url = typeof rapport?.url === 'string' ? URL.parse(rapport.url) : null;
       // Validera kalenderfälten utan att tilldela rapporten en tidszon.
       if (!datumOchTid || !utcDatum(lokal + 'Z') || !harMatvarde(rapport.value)
@@ -233,6 +240,7 @@
 
     if (Array.isArray(badplatsdata?.places) && badplatsdata.places.length) {
       const hamtat = utcDatum(badplatsdata.captured_at);
+      const kallgrans = hamtat ? jamforbarUtc(badplatsdata.captured_at) : null;
       const platser = badplatsdata.places;
       const nivatid = document.getElementById('nivatid');
       const nivakalla = document.getElementById('nivakalla');
@@ -262,11 +270,11 @@
         matort.textContent = plats.name;
         const niva = badplatsdata.level;
         const regional = niva?.station === document.getElementById('nivastation').textContent;
-        visaObservation(regional ? niva : null, hamtat, nu, vattenstand, nivatid, nivakalla, 'cm RH 2000',
+        visaObservation(regional ? niva : null, kallgrans, nu, vattenstand, nivatid, nivakalla, 'cm RH 2000',
                        badplatsdata.level_issue === 'incomplete_station' ? 'Tidigare avläst mätning' : '');
         nivakvalitet.textContent = nivatid.hasAttribute('datetime') && Object.hasOwn(kvaliteter, niva.quality)
           ? kvaliteter[niva.quality] : '';
-        visaObservation(plats.temperature, hamtat, nu, badtemperatur, temperaturtid, temperaturkalla, '°C',
+        visaObservation(plats.temperature, kallgrans, nu, badtemperatur, temperaturtid, temperaturkalla, '°C',
                        plats.temperature_issue === 'incomplete_station' ? 'Senast verifierade mätning' : '');
         temperaturstation.textContent = temperaturtid.hasAttribute('datetime') ? plats.temperature.station : '';
         if (plats.temperature_issue === 'incomplete_station') {

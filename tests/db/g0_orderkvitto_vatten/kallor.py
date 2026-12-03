@@ -22,8 +22,16 @@ SEA_PAGE = 'https://www.smhi.se/data/hitta-data-for-en-plats/ladda-ner-observati
 MALMO_PAGE = 'https://opendata.malmo.se/@malmo/vattentemperaturer'
 SWEDEN = ZoneInfo('Europe/Stockholm')
 PLACES = ('Ribersborgs kallbadhus', 'Sibbarps kallbadhus', 'Scaniabadet')
+STATIONS = {
+    'RIBERSBORGS_KALLBADHUS_PV': (PLACES[0], 'kallbadhuset ribersborg'),
+    'SIBBARPS_KALLBADHUS_PV': (PLACES[1], 'sibbarps kallbadhus'),
+    'A8404192B06024D4': (PLACES[2], 'scaniabadet'),
+}
 MONTH = re.compile(r'Vattentemperaturer (20\d\d-(?:0[1-9]|1[0-2]))(?:\.csv)?', re.I)
 FIELDS = 'type,id,address,dateObserved,temperature'
+SOURCE_TIME = re.compile(
+    r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:[.,]\d{1,6}0*)?)?'
+    r'(?:Z|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)?', re.ASCII)
 RESOURCE_ID = re.compile(r'[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}')
 TAG = '<script id="badplatsdata" type="application/json">null</script>'
 
@@ -78,16 +86,6 @@ def archive_files(document, now):
     return [(month, *months[month]) for month in sorted(months, reverse=True)[:6]]
 
 
-def place_for(sensor, address):
-    names = {'RIBERSBORGS_KALLBADHUS_PV': ('kallbadhuset ribersborg', PLACES[0]),
-             'SIBBARPS_KALLBADHUS_PV': ('sibbarps kallbadhus', PLACES[1])}
-    if sensor in names and address.casefold() == names[sensor][0]:
-        return names[sensor][1]
-    if address.casefold() == 'scaniabadet' and sensor == 'A8404192B06024D4':
-        return PLACES[2]
-    return None
-
-
 def records_url(rid):
     return 'https://opendata-api.malmo.se/api/3/action/datastore_search?' + urlencode({
         'resource_id': rid, 'limit': 16000, 'fields': FIELDS, 'include_total': 'true',
@@ -123,6 +121,13 @@ def original_csv(url):
     return get(location)
 
 
+def source_stamp(value):
+    # fromisoformat truncates excess precision and normalizes malformed UTC offsets.
+    if not isinstance(value, str) or not SOURCE_TIME.fullmatch(value):
+        raise ValueError('Ogiltig mättid eller tidszon')
+    return datetime.fromisoformat(value)
+
+
 def original_times(data):
     text = data.decode('utf-8-sig')
     if not text.strip():
@@ -136,7 +141,7 @@ def original_times(data):
         try:
             if row['type'] != 'WaterQualityObserved':
                 continue
-            stamp = datetime.fromisoformat(row['dateObserved'])
+            stamp = source_stamp(row['dateObserved'])
             if stamp.tzinfo is None:
                 continue
             key = row['id'], row['address'], stamp.replace(tzinfo=None), float(row['temperature'])
@@ -148,19 +153,20 @@ def original_times(data):
 
 def samples(table, month, now, url, times):
     for row in table:
-        if not isinstance(row, dict) or not all(isinstance(row.get(k), str) for k in ('id', 'address')):
+        if not isinstance(row, dict) or not isinstance(row.get('id'), str):
             continue
-        sensor, address = row['id'].strip(), row['address'].strip()
-        name = place_for(sensor, address)
-        if not name:
+        sensor = row['id'].strip()
+        if sensor not in STATIONS:
+            continue
+        name, expected_address = STATIONS[sensor]
+        address = row['address'].strip() if isinstance(row.get('address'), str) else ''
+        if address and address.casefold() != expected_address:
             continue
         # Other measurement types do not belong to this time series.
         if row.get('type') not in ('WaterQualityObserved', None):
             continue
         try:
-            if not isinstance(row.get('dateObserved'), str) or 'T' not in row['dateObserved']:
-                raise ValueError
-            stamp = datetime.fromisoformat(row['dateObserved'])
+            stamp = source_stamp(row.get('dateObserved'))
         except ValueError:
             # There is no trustworthy instant to order this station's record within the month.
             yield name, {'issue': 'incomplete_station'}
@@ -168,7 +174,7 @@ def samples(table, month, now, url, times):
         try:
             number = float(row['temperature'])
             # Open coastal water. Malmö has reported sensor errors such as -149.67 °C.
-            valid = (row.get('type') == 'WaterQualityObserved' and not isinstance(row['temperature'], bool)
+            valid = (bool(address) and row.get('type') == 'WaterQualityObserved' and not isinstance(row['temperature'], bool)
                      and math.isfinite(number) and -2 <= number <= 40)
         except (KeyError, ValueError, TypeError, OverflowError):
             number, valid = None, False
@@ -183,11 +189,11 @@ def samples(table, month, now, url, times):
             else:
                 # Preserve the source's civil clock. Assigning UTC or Swedish time would invent a day boundary.
                 if stamp.strftime('%Y-%m') == month and stamp <= now.replace(tzinfo=None) + timedelta(hours=14):
-                    yield name, dict(item, local_time=stamp.isoformat(timespec='seconds'))
+                    yield name, dict(item, local_time=stamp.isoformat())
                 continue
         stamp = stamp.astimezone(timezone.utc)
         if stamp <= now and month in (stamp.strftime('%Y-%m'), stamp.astimezone(SWEDEN).strftime('%Y-%m')):
-            yield name, dict(item, at=iso(stamp), time_source=time_source)
+            yield name, dict(item, at=iso(stamp, 'auto'), time_source=time_source)
 
 
 def station_readings(rows):
@@ -333,7 +339,7 @@ def capture(now, fetch=get, raw_dir=None, fetch_original=None):
     today = sum(is_today(p['temperature']) and p['temperature_issue'] is None for p in places)
     level_today = level_issue is None and is_today(level)
     all_today = today == len(PLACES) and level_today and not errors
-    return {'captured_at': iso(now, 'milliseconds'), 'level': level, 'level_issue': level_issue, 'places': places, 'sources': receipt, 'errors': errors, 'missing_original_offset': original_status,
+    return {'captured_at': iso(now, 'auto'), 'level': level, 'level_issue': level_issue, 'places': places, 'sources': receipt, 'errors': errors, 'missing_original_offset': original_status,
             'malmo_license_id': license_id, 'temperature_source_issue': temperature_source_issue,
             'temperatures_today': today, 'regional_level_today': level_today,
             'three_bathing_temperatures_and_regional_level_today': all_today, 'project_verified': False}

@@ -153,6 +153,42 @@ class Kallor(unittest.TestCase):
         self.assertTrue(record['three_bathing_temperatures_and_regional_level_today'])
         self.assertEqual(record['errors'], [])
 
+    def test_ogiltig_offset_och_for_precis_matning_kan_inte_verifieras(self):
+        rows = tre_matningar()
+        now = NOW.replace(microsecond=812345)
+        for stamp in ('2026-12-02T00:15:00.8123459Z', '2026-12-02T02:30:00+01:99'):
+            with self.subTest(stamp=stamp):
+                bad = dict(rows[0], dateObserved=stamp, temperature=19)
+                data = capture_rows([*rows, bad], now=now)
+                self.assertEqual(data['temperatures_today'], 2)
+                self.assertEqual(data['places'][0]['temperature_issue'], 'incomplete_station')
+                self.assertEqual(data['places'][0]['temperature']['value'], rows[0]['temperature'])
+                csv = kallor.FIELDS + '\n' + ','.join(str(bad[key]) for key in kallor.FIELDS.split(','))
+                self.assertEqual(kallor.original_times(csv.encode()), {})
+        exact = dict(rows[0], dateObserved='2026-12-02T01:15:00.812345000+0100', temperature=6)
+        data = capture_rows([*rows, exact], now=now)
+        self.assertEqual(data['temperatures_today'], 3)
+        self.assertEqual(kallor.utc(data['places'][0]['temperature']['at']), now)
+
+    def test_stationens_givarid_och_adress(self):
+        rows = tre_matningar()
+        for place_index, base in enumerate(rows):
+            later = dict(base, dateObserved='2026-12-01T23:20:00Z', temperature=19)
+            for address in (None, '', ' ', []):
+                with self.subTest(station=base['id'], missing=address):
+                    data = capture_rows([*rows, dict(later, address=address)])
+                    self.assertEqual([p['temperature_issue'] for p in data['places']],
+                                     ['incomplete_station' if i == place_index else None for i in range(3)])
+                    self.assertEqual(data['places'][place_index]['temperature']['at'], base['dateObserved'])
+                    self.assertEqual(data['temperatures_today'], 2)
+            other = rows[(place_index + 1) % len(rows)]
+            data = capture_rows([*rows, dict(later, address=other['address']),
+                                 dict(later, id='okänd givare'), dict(later, id=None),
+                                 dict(base, address=None, dateObserved='2026-12-01T23:00:00Z')])
+            self.assertEqual(data['temperatures_today'], 3)
+            self.assertEqual(data['errors'], [])
+            self.assertEqual(data['places'][place_index]['temperature']['value'], base['temperature'])
+
     def test_trasig_decembermatning_hamtar_entydigt_novemberutfall(self):
         old_id = '11234567-89ab-cdef-0123-456789abcdef'
         source = catalog()

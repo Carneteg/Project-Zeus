@@ -210,6 +210,63 @@ class Badplatser(unittest.TestCase):
         self.assertEqual(receipt['level']['day_status'], 'i dag')
         self.assertTrue(receipt['all_measured_today'])
 
+    def test_kand_givare_utan_adress_bevarar_foregaende_verifierade_matning(self):
+        rows = test_kallor.tre_matningar()
+        newer = dict(rows[0], dateObserved='2026-12-01T23:30:00Z', temperature=18)
+        del newer['address']
+        data = test_kallor.capture_rows([*rows, newer])
+        self.assertEqual(data['temperatures_today'], 2)
+        receipt = self.browser_receipt(data)
+        metrics = [place['temperature'] for place in receipt['places']]
+        self.assertEqual([item['display'] for item in metrics], ['5 °C', '4,9 °C', '5,2 °C'])
+        self.assertEqual([item['issue'] for item in metrics], ['incomplete_station', None, None])
+        self.assertEqual([item['day_status'] for item in metrics], ['senast verifierad', 'i dag', 'i dag'])
+        self.assertEqual(receipt['level']['day_status'], 'i dag')
+        self.assertFalse(receipt['all_measured_today'])
+
+    def test_webbsidan_nekar_matningar_efter_kallkontrollens_mikrosekund(self):
+        data = snapshot()
+        data['captured_at'] = '2026-12-01T22:58:00.123400Z'
+        stamps = ('2026-12-01T22:58:00.123401Z', '2026-12-01T22:58:00.123400+00:00',
+                  '2026-12-01T22:58:00.1234009Z')
+        for place, stamp in zip(data['places'], stamps):
+            place['temperature'] = dict(data['places'][0]['temperature'], at=stamp)
+        select = self.open(data)
+        for place, value in zip(PLACES, ('Saknas', '6,2 °C', 'Saknas')):
+            select.select_option(place)
+            self.visible_text('badtemperatur', value)
+        self.assertIsNone(self.page.locator('#temperaturtid').get_attribute('datetime'))
+
+    def test_badtemperaturer_inom_samma_sekund_kommer_i_kallans_ordning(self):
+        rows = test_kallor.tre_matningar()
+        now = test_kallor.NOW.replace(microsecond=812345)
+        for stamp, value in [('2026-12-02T00:15:00.812346Z', 19),
+                             ('2026-12-02T01:15:00.812345+01:00', 6),
+                             ('2026-12-02T00:15:00.812300Z', 4)]:
+            rows.append(dict(rows[0], dateObserved=stamp, temperature=value))
+        data = test_kallor.capture_rows(rows, now=now)
+        self.assertEqual(data['temperatures_today'], 3)
+        receipt = self.browser_receipt(data)
+        ribersborg = receipt['places'][0]['temperature']
+        self.assertEqual(ribersborg['display'], '6 °C')
+        self.assertEqual(kallor.utc(ribersborg['at']), now)
+        self.assertTrue(receipt['all_measured_today'])
+        self.assertFalse(receipt['project_verified'])
+
+    def test_del_av_sekund_utan_kallans_tidszon_visas_som_rapporterad(self):
+        rows = test_kallor.tre_matningar()
+        stamps = ('2026-12-01T23:30:00.300100', '2026-12-01T23:30:00.300200')
+        rows.extend(dict(rows[0], dateObserved=stamp, temperature=value) for stamp, value in zip(stamps, (4, 6)))
+        data = test_kallor.capture_rows(rows)
+        self.assertEqual(data['temperatures_today'], 2)
+        self.assertIsNone(data['places'][0]['temperature'])
+        receipt = self.browser_receipt(data)
+        station = receipt['places'][0]
+        self.assertEqual(station['reported_without_zone']['local_time'], stamps[1])
+        self.assertIn('6 °C', station['reported_without_zone']['display'])
+        self.assertEqual(station['temperature']['day_status'], 'saknas')
+        self.assertFalse(receipt['all_measured_today'])
+
     def test_en_trasig_matrad_genom_kalla_webbsida_och_kvitto(self):
         rows = test_kallor.tre_matningar()
         incomplete = dict(rows[0])
