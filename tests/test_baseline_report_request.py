@@ -63,7 +63,7 @@ class BaselineRequest(unittest.TestCase):
             for verdict, accepted in (('VERIFIED', True), ('FAILED: missing citation', False)):
                 with self.subTest(goal=goal, configured=configured, verdict=verdict):
                     client = mock.Mock()
-                    client.messages.create.return_value = SimpleNamespace(content=[
+                    client.messages.create.return_value = SimpleNamespace(stop_reason='end_turn', content=[
                         SimpleNamespace(type='text', text=verdict)])
                     with mock.patch.object(agent, '_model_client', return_value=client), \
                          mock.patch.object(agent, '_track_usage'), \
