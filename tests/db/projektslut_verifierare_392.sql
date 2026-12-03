@@ -1,4 +1,4 @@
--- En 118-fixtur som går genom 390:s riktiga pilot och 376-kvittokedja.
+-- 118-mandat med eller utan 140-krav genom 390:s riktiga pilot och 376-kvittokedja.
 \set ON_ERROR_STOP on
 select current_database() ~ '^zeus_selftest_pl392_[0-9]+$' as lokal \gset
 \if :lokal
@@ -7,9 +7,14 @@ select current_database() ~ '^zeus_selftest_pl392_[0-9]+$' as lokal \gset
   select 1 / 0;
 \endif
 
+\if :{?produktkrav}
+\else
+  \set produktkrav false
+\endif
 begin;
 set local statement_timeout = '15s';
 select set_config('zeus.prov392_agare', :'agare', true) as satt \gset
+select set_config('zeus.prov392_produktkrav', :'produktkrav', true) as satt \gset
 select set_config('zeus.prov392_kriterier', :'kriterier', true) as satt \gset
 update zeus_installningar set varde = 'false' where nyckel in ('nodstopp', 'bygge.planera_auto');
 update zeus_installningar set varde = '30' where nyckel in ('boardos.platser_max', 'boardos.platser_fran_start', 'projektledare.kr_per_dygn');
@@ -24,6 +29,9 @@ declare
   agare constant text := current_setting('zeus.prov392_agare');
   tjanst constant text := '{"role":"service_role"}';
   kriterier constant jsonb := current_setting('zeus.prov392_kriterier')::jsonb;
+  med_produktkrav constant boolean := current_setting('zeus.prov392_produktkrav')::boolean;
+  mandatkrav constant jsonb := case when med_produktkrav then (kriterier - 4) - 3 else kriterier end;
+  plantid constant timestamptz := case when med_produktkrav then now() else now() - interval '1 day' end;
   ws uuid := (select id from zeus_workspaces where slug = 'projekt');
   board_sha constant text := repeat('a8', 32);
   delar jsonb := jsonb_build_array(jsonb_build_object('nr', 1, 'titel', 'Elpriskollens låsta krav',
@@ -62,9 +70,13 @@ begin
     (project_id, ide_id, ide_bedomning_id, board_sha, budget_bygge_sek, budget_verktyg_sek, budget_annonser_sek,
      mandat, kommentar, kalla, godkand_at, acceptanskriterier)
   values (p, ide, bedomning, board_sha, 100, 0, 0, '{}', 'Ägaren godkände fem kriterier.', 'ide',
-          now() - interval '2 days', kriterier);
+          now() - interval '2 days', mandatkrav);
   perform set_config('zeus.ide_fn', '', true);
   perform set_config('request.jwt.claims', agare, true);
+  if med_produktkrav then
+    perform zeus_projekt_satt_produktkrav(p, jsonb_build_array(kriterier->3),
+      jsonb_build_array(kriterier->4), '[]', 'agaren');
+  end if;
   perform zeus_projektmandat_tillagg_lagg(p, array['publicera'], 'Den historiska publiceringen var godkänd.');
   perform set_config('request.jwt.claims', '', true);
 
@@ -80,10 +92,10 @@ begin
   insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering,
     created_at, beslutad_at, foreslagen_av_task)
   values (p, 1, delar, 10, encode(sha256(convert_to(p || '|1|' || delar, 'UTF8')), 'hex'), 'godkand',
-    'Godkänd plan utifrån ägarens kriterier.', now() - interval '1 day', now() - interval '1 day', planeringsuppdrag)
+    'Godkänd plan utifrån ägarens kriterier.', plantid, plantid, planeringsuppdrag)
   returning id into plan;
   perform set_config('zeus.byggorder_fn', '', true);
-  perform pg_temp.pl390_orderkvitto(p, plan, 1, repeat('99', 20), repeat('a', 40), now() - interval '1 minute');
+  perform pg_temp.pl390_orderkvitto(p, plan, 1, repeat('99', 20), repeat('a', 40), greatest(plantid, now() - interval '1 minute'));
   perform zeus_byggplan_markera_klar(plan);
   perform set_config('request.jwt.claims', tjanst, true);
   perform zeus_projektledare_start_390(p);
@@ -91,9 +103,17 @@ begin
   if r ->> 'lage' is distinct from 'vantar_slutbevis'
      or not exists (
        select from zeus_arende where id = (r->>'arende_id')::uuid and kalla = 'projektslut_verifiering'
-       and underlag @> jsonb_build_object('kravversion', 0, 'mandat_acceptanskriterier', kriterier,
-                                         'produktkrav', null::jsonb, 'slutlig_mergad_sha', repeat('a', 40))) then
-    raise exception '392: 390 skapade inget fryst ärende med ursprungliga 118-kriterier: %', r;
+       and underlag @> jsonb_build_object('kravversion', med_produktkrav::int, 'mandat_acceptanskriterier', mandatkrav,
+                                         'produktkrav', case when med_produktkrav then jsonb_build_object('version', 1) end,
+                                         'slutlig_mergad_sha', repeat('a', 40))) then
+    raise exception '392: 390 skapade inget fryst ärende med rätt kravversion och mandatkriterier: %', r;
   end if;
 end $legacy$;
-commit;
+\if :produktkrav
+  set local role service_role;
+  set local request.jwt.claims = '{"role":"service_role"}';
+  select public.zeus_projektslut_hamta_392(:'projekt'::uuid);
+  rollback;
+\else
+  commit;
+\endif

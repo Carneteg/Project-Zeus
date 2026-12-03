@@ -71,7 +71,8 @@ def _bind(underlag, signatur):
         mandat_data = mandat
     else:
         aktuella = underlag.get('produktkrav')
-        if (not _uuid(underlag.get('krav_id')) or not _sha(kravhash, 64)
+        krav_id = underlag.get('krav_id')
+        if (type(krav_id) is not int or not 1 <= krav_id <= 2**63 - 1 or not _sha(kravhash, 64)
                 or not isinstance(aktuella, dict) or type(aktuella.get('version')) is not int
                 or aktuella['version'] != version or aktuella.get('sha256') != kravhash):
             return None, 'arendeunderlag_ogiltigt'
