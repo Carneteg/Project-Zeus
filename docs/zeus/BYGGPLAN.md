@@ -2,9 +2,9 @@
 
 Tobias 2026-11-28, ordagrant: "Kan du ta fram en byggplan för er och fördela uppgifterna mellan er som ni följer automatiskt". Planen bygger på [Elpriskollens leveransuppdrag #1134](https://github.com/Carneteg/Project-Zeus/issues/1134), Codex uppdrag [#1140](https://github.com/Carneteg/Project-Zeus/issues/1140) och Cursors uppdrag [#1141](https://github.com/Carneteg/Project-Zeus/issues/1141).
 
-**Mål:** Zeus tar själv en ändring i Elpriskollen från byggorder till verifierad drift två gånger, och gör en återställning, utan att någon tar över ett steg. Avstämning sker fredag 11/12 2026.
+**Mål:** Zeus levererar vattenståndssidan till produktion för tre svenska badplatser, gör en andra beställd ändring och återställer den. Alla tre utfall verifieras utan att någon tar över ett tekniskt steg. Avstämning sker fredag 11/12 2026.
 
-Datumet och målet kommer från #1134 och planen 28/11. Uppgifterna, med beroenden och status, finns i [`BYGGPLAN.json`](BYGGPLAN.json). Den filen gäller. Tabellerna nedan är en översikt.
+Datum och provform kommer från #1134 och planen 28/11. Tobias valde vattenståndssidan som pilot den 2 december. Det beslutet uppdaterar projektvalet i de äldre citaten nedan. Uppgifterna, med beroenden och status, finns i [`BYGGPLAN.json`](BYGGPLAN.json). Den filen gäller. Tabellerna nedan är en översikt.
 
 **Ordern "Zeus klarar sina uppdrag" (Tobias 2026-11-28, ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)) lägger stegen Z0–Z5 till planen.** Måttet i ordern är andelen byggorder som godkänns på första försöket, från 8 av 35 till minst 70 %, och det ska stå i varje överlämning. Företrädet står i ordern själv: steg 0 (Actions-kostnaden) går först, och "Byggplanens prov 11/12 på Elpriskollen står kvar och går före steg 3–5 om de krockar". Z-stegen är därför inget beroende för leveranskedjan: C2–C15 och K2–K9 har kvar sina tekniska beroenden, och krockar de med steg 3–5 går 11/12-provet före.
 
@@ -20,7 +20,7 @@ Datumet och målet kommer från #1134 och planen 28/11. Uppgifterna, med beroend
 8. **Tobias** behövs bara där kolumnen *Tobias* säger det. Det gäller drift-ja med sha256, merge av C-listan och facit i skuggläget. Allt annat fortsätter utan honom.
 9. **Uppföljning:** Claudes timkontroll läser planen och skriver i ärende #1134 när en uppgift har stått i `hinder` mer än ett dygn.
 
-C8 beror medvetet inte på X5 och X6. Provet ska gå så snart leveransvägen finns, och fastnar det där blir det ett hinder i planen.
+C15 kontrolleras mot de tre nattliga kvittona inför det skarpa provet. Den löpande nattkörningen får fortsätta medan vattenprojektet går från intag till bygge. C8 beror medvetet inte på X5 och X6. Provet ska gå så snart leveransvägen finns, och fastnar det där blir det ett hinder i planen.
 
 Granskning, CI, C-listan och drift följer `AGENTS.md`, `AUTONOMI.md` och `DRIFT.md` som förut. Planen ändrar inga grindar.
 
@@ -35,14 +35,14 @@ Granskning, CI, C-listan och drift följer `AGENTS.md`, `AUTONOMI.md` och `DRIFT
 | C5 | `PROJEKT.md` i Elpriskollens repo | – | – |
 | C6 | Skuggläge med facit | C5 | läser facit |
 | C7 | Projektledaren | C3, C6 | drift-ja |
-| C8 | Provet 1.6 med jämförelse, andra ändring och återställning | C1, C2, C3, C4, C7, K1, X2, X3 | – |
+| C8 | Vattenståndssidan i produktion, jämförelse, andra beställning och verifierad återställning | C1, C2, C3, C7, K1, X2, X3 | – |
 | C9 | Kartlägg gamla körvägar | C8 | – |
 | C10 | Driftansvarigs första uppdrag | C8 | – |
 | C11 | Roll-loggen: vad, varför, status och belägg per roll och projekt | C1 | drift-ja |
 | C12 | Rådslag mellan modeller före en ägarfråga | C1, C11 | drift-ja |
 | C13 | QA-rollen | C3, C11 | drift-ja |
 | C14 | Zeus driftbudget 2000 kr (klar 28/11) | – | ändrar inställningen |
-| C15 | Rökprovet hela vägen i sandlådan med de tre incidenterna som fall | C1 | drift-ja |
+| C15 | Nattligt rökprov i sandlådan med de tre incidenterna som fall. Tre godkända nätter före det skarpa vattenprovet | C1 | drift-ja |
 | Z0 | Steg 0: Actions-kostnaden (ögonblicksbild, kedjan vid klar för merge, småjobben) | – | merge (C-listan) |
 | Z1 | Steg 1: körmiljön, de vanligaste felen per slag rättas | Z0 | drift-ja om migration |
 | Z2 | Steg 2: Växelns spärrar (okvitterat fel, låst modell, ingen modell) | Z1 | drift-ja |

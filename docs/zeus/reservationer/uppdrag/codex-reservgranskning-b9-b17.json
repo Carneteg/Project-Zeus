@@ -1,0 +1,17 @@
+{
+  "id": "codex-reservgranskning-b9-b17",
+  "vad": "Spåra B9/B17 för Elpriskollens PR 4–6 och förtydliga dokumentationen av verkliga orderbilagor i reservgranskningen.",
+  "kedjesteg": "B9/B17, G0 och C8",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "arende": 1134,
+  "status": "pågår",
+  "skrivomrade": "cloud/projektpr.py (enbart granskarens uppdrag och underlag i granska och run_order), cloud/test_reservgranskning_b9_b17.py (ny), docs/zeus/overlamning/codex-reservgranskning-b9-b17.md och den här uppdragsraden.",
+  "klart": "De tre uteblivna granskningarna har kandidater och villkor styrkta från driftens läsloggar. Ett lokalt återspel visar att en granskare får se både full diff och de faktiska orderbilagorna. Familje-, behörighets- och budgetkontroller håller.",
+  "beroenden": "365 och 373. Kombinationsprov med B18 efter push. Pausen för #1198 gäller.",
+  "kraver_tobias": "Produktionsändringar följer gällande merge- och driftgrindar.",
+  "lage": "Samordnat skrivområde i granskningsvägen. B18:s webbläsarprov och #1198:s publiceringsflöde hanteras i respektive PR.",
+  "gren": "codex/reservgranskning-b9-b17",
+  "pr": null
+}

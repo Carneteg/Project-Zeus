@@ -960,7 +960,9 @@ EFTERFRAGAN_ANTAGANDE = ("Inte belagd; ägarens uppdrag, bevis krävs inte före
 UTKAST_INSTRUKTION = (
     "\n\nTOBIAS UPPDRAG (ägarbeslut 2026-11-28 och 2026-12-01): ett underlag från Tobias stannar inte för att "
     "affärsfält saknas, och bevis för att det finns kunder krävs inte före bygget. Lämna idékortet med idea_submit. "
-    "Fält som underlaget inte ger (malgrupp, konkurrenter, intaktsmodell, kostnad, risker, stoppvillkor) fyller du med ditt "
+    "I problem citerar du ägarens uttryckliga problem eller börjar din egen tolkning med 'ANTAGANDE (Zeus): '. "
+    "Har ägaren beställt en produkt är ett härlett kundbehov en sådan tolkning. "
+    "Övriga fält som underlaget inte ger (malgrupp, konkurrenter, intaktsmodell, kostnad, risker, stoppvillkor) fyller du med ditt "
     "bästa utkast, som börjar med 'ANTAGANDE (Zeus): ': vad du fann i din sökning med källa (url), annars din "
     "bedömning. Skriv aldrig en siffra eller ett kundbelägg som fakta utan källa. efterfragan innehåller bara belägg "
     "du faktiskt har sett, med url; finns inga lämnar du en tom lista, och Zeus märker efterfrågan som inte belagd. "
@@ -976,7 +978,8 @@ AGARUPPDRAG_NEKAD = (
 
 KOR_ANDA_INSTRUKTION = (
     "\n\nTOBIAS HAR VALT ATT GÅ VIDARE trots att underlaget har luckor. Anropa inte idea_incomplete. Skapa "
-    "idékortet med idea_submit. Fält där kompletteringen säger OKÄNT fyller du med 'OKÄNT: ' och vad som behövs "
+    "idékortet med idea_submit. I problem citerar du ägaren eller märker din tolkning med 'ANTAGANDE (Zeus): '. "
+    "Fält där kompletteringen säger OKÄNT fyller du med 'OKÄNT: ' och vad som behövs "
     "för att veta. Fält där kompletteringen ber Zeus ta fram uppgiften fyller du med det du hittar i din sökning, "
     "med källa (url); hittar du inget skriver du ANTAGANDE och varför. efterfragan får vara en tom lista om inga "
     "belägg finns: hitta aldrig på belägg, siffror eller kunder. Styrelsen bedömer kortet med luckorna synliga.")
@@ -1026,7 +1029,29 @@ def felsokning_block(task, lev):
 UTKAST_MAX_TECKEN = 2000
 
 
-def make_underlag_ops(client, task_id, kor_anda=False):
+def _underlag_problem_belagt(problem, underlag, kor_anda):
+    """Recognize a source quotation or an explicitly qualified interpretation before filing."""
+    if not isinstance(problem, str) or not problem.strip():
+        return False
+    problem = " ".join(problem.split())
+    for prefix in ("ANTAGANDE (Zeus):", "OKÄNT:"):
+        if problem.startswith(prefix):
+            return bool(problem[len(prefix):].strip()) and (prefix != "OKÄNT:" or kor_anda)
+    # PDF and DOCX line breaks are often visual wrapping. Preserve complete sentences,
+    # paragraphs and labelled fields so a quote cannot discard a preceding negation.
+    citation = re.compile(r"(?:^|(?<=[.!?]) )" + re.escape(problem) + r"(?=$|(?<=[.!?]) )")
+    for part in [underlag, *underlag.get("tidigare", [])]:
+        for field in ("text", "anteckning"):
+            source = (part.get(field) or "").replace("\r\n", "\n")
+            for block in re.split(r"\n[ \t]*\n|\n(?=[ \t]*[\w][\w -]{0,40}:[ \t])", source):
+                paragraph = " ".join(block.split())
+                paragraph = re.sub(r"^problem *: *", "", paragraph, flags=re.IGNORECASE)
+                if citation.search(paragraph):
+                    return True
+    return False
+
+
+def make_underlag_ops(client, task_id, kor_anda=False, *, underlag=None):
     """idea_submit (the database makes it kalla tobias) and idea_incomplete,
     which reports the missing field names and, since 182, a draft answer per
     missing field that Tobias corrects in Kommandobryggan before he sends it.
@@ -1037,6 +1062,10 @@ def make_underlag_ops(client, task_id, kor_anda=False):
     bas_submit = _idea_submit_fn(client, task_id)
 
     def idea_submit(args):
+        if underlag is not None and not _underlag_problem_belagt(args.get("problem"), underlag, kor_anda):
+            return {"success": False, "message": "Inget idékort har sparats. Rätta problem i idea_submit: citera "
+                    "en hel mening eller rad från ägaren, eller börja en egen tolkning med 'ANTAGANDE (Zeus): '. "
+                    "Behåll övriga fält och skicka kortet igen."}
         eft = args.get("efterfragan")
         if eft is None or eft == []:
             args = {**args, "efterfragan": []}
@@ -1570,6 +1599,7 @@ def build_rad_goal(rad, skill, experts=None, names=None, lage=None, domare=None)
             + ("\n\n".join(parts) if parts else "(inga experter)")
         )
         if skill.get("roll") == "board":
+            tail += BOARD_TAGGREGEL
             d = domare or {}
             if d.get("status") == "completed" and (d.get("result") or "").strip():
                 dtext = (d["result"] or "").strip()[:RAD_RESULT_MAX_CHARS]
@@ -1578,10 +1608,19 @@ def build_rad_goal(rad, skill, experts=None, names=None, lage=None, domare=None)
             else:
                 tail += ("\n\nDOMARENS UTLÅTANDE SAKNAS ("
                          f"{d.get('status') or 'inget uppdrag'}). Säg det i bedömningen.")
+            produktprov = ""
+            if rad.get("ide_id"):
+                produktprov = (
+                    "När en idé får KÖR ska summary även innehålla 3–5 separata rader före bedömningsfälten. "
+                    "Börja varje rad med 'Produktprov: ' och beskriv ett observerbart beteende hos just den beställda "
+                    "produkten, med förutsättning och förväntat utfall. Skriv 10–300 tecken efter etiketten. "
+                    "Håll budget, stoppvillkor och marknadsundersökningar i sina egna avsnitt. "
+                )
             tail += (f"\n\nLEVERANS: skriv bedömningen med write_file till "
                      f"{mapp}/the-board.md och avsluta med finish_task där summary "
                      f"börjar med KÖR, ÄNDRA, VÄNTA eller STOPPA (BUILD/CHANGE/WAIT/KILL) följt av säkerhet, föreslagen "
                      f"budget per post (bygge, verktyg, annonser) och stoppvillkor. "
+                     f"{produktprov}"
                      "Avsluta summary med exakt tre separata rader med dessa fältetiketter först på raden:\n"
                      "Effort: [S, M eller L] — kort motivering till insatsen\n"
                      "Teknisk svårighet: [Låg, Medel eller Hög] — viktigaste tekniska orsaken\n"
@@ -1594,6 +1633,35 @@ def build_rad_goal(rad, skill, experts=None, names=None, lage=None, domare=None)
     if rad.get("ide_id") and experts is not None:
         tail += IDE_SIGNAL_REGEL
     return head + tail + BOARD_HARD_LINES
+
+
+# Idéanalysen (073): rådets experter, Domaren och The board för en idé. Känns igen på uppdragets rad_id och rad_roll
+# och på att rådsraden i databasen har ide_id, aldrig på målsträngen. Ett råd inför ett schema (utan ide_id) räknas inte.
+IDEANALYS_ROLLER = ("expert", "domare", "board")
+IDEANALYS_VERIFIERINGSFORSOK = 3
+
+
+def ar_ideanalys(task, rad):
+    """True bara för ett rådsuppdrag vars råd bedömer en idé (zeus_rad.ide_id)."""
+    return bool(task.get("rad_id") and task.get("rad_roll") in IDEANALYS_ROLLER
+                and rad and rad.get("id") == task.get("rad_id") and rad.get("ide_id"))
+
+
+# Taggregeln i The boards skilltext (073, "Tag every line ...") ligger i databasen och har kontrollsumma; den ändras
+# inte här. Den här raden står i målet, som både The board och verifieraren läser, så att de tolkar regeln lika:
+# rubriker, titel och metadatarader är struktur, inte påståenden (drift 2026-12-02, idé 48d7014a). Regeln gäller
+# filen, inte summary: summaryns fasta rader läses av Kommandobryggan (ideBedomning, ideStyrelseEkonomi) och ska
+# stå utan tagg.
+BOARD_TAGGREGEL = (
+    "\n\nTAGGREGELN (gäller både dig och verifieraren): \"Tag every line\" gäller memot och mötet i the-board.md, "
+    "inte summary i finish_task. I filen ska varje rad som säger något i sak, alltså påstående, bedömning, siffra, "
+    "röst, fråga eller rekommendation, börja med VERIFIED FACT, ASSUMPTION, AGENT OPINION, QUESTION eller "
+    "RECOMMENDATION. Titel, rubriker (ROUND 1–3, platsernas namn, CHAIRMAN, BOARD MEMO och memots numrerade "
+    "avsnitt) och metadatarader (Idea, Date, Decision being evaluated) är struktur och taggas inte. En rubrikrad, "
+    "även ett numrerat avsnitt, bär bara rubriken: innehållet står på egna taggade rader under den. "
+    "Summary i finish_task taggas inte: beslutskoden först, säkerhet, budget per post, stoppvillkor och de tre "
+    "raderna Effort:, Teknisk svårighet: och Affärspotential: står exakt som LEVERANS kräver, med etiketten först "
+    "på raden och utan tagg.")
 
 
 # Migration 126 (BO-ZEUS-02): for an idea, the judge and The board weigh the
@@ -2266,6 +2334,8 @@ def agent_fel_orsak(outcome):
     if status == "max_steps":
         return "Agenten nådde stegtaket utan att bli klar."
     if status == "max_tokens":
+        if (outcome.get("task_state") or {}).get("board_compact_step"):
+            return "Rådsrollens modell nådde max_tokens igen efter ett kortare försök. Uppdraget stoppades."
         return ("Modellsvaret nådde max_tokens. Körningen stoppades utan automatisk "
                 "fortsättning; minska uppgiften eller använd ett uttryckligen godkänt tokentak.")
     if status == "repeated_tool_failure":
@@ -2673,11 +2743,12 @@ def rad_utlatande_for_schema(client, schedule_id, now=None):
     )
 
 
-def prepare_rad_task(client, task, root=None, snapshot=None):
+def prepare_rad_task(client, task, root=None, snapshot=None, utfall=None):
     """(goal, tool_policy) for a council task. Raises when the council, the
     skill or the text does not check out; the task then fails without a
     model call. snapshot() gives the portfolio view for a council held
-    before a schedule."""
+    before a schedule. utfall, when given, gets ideanalys: True when the
+    council assesses an idea (zeus_rad.ide_id, migration 073)."""
     rad = _rad_one(client, "zeus_rad", "id", task["rad_id"])
     skill = _rad_one(client, "zeus_rad_skills", "id", task["rad_skill"],
                      "id,namn,roll,text,sha,aktiv")
@@ -2699,6 +2770,8 @@ def prepare_rad_task(client, task, root=None, snapshot=None):
         domare = rows[0] if rows else None
     lage = rad_lage(snapshot) if rad.get("schedule_id") and snapshot else None
     root = root or Path(__file__).resolve().parent
+    if utfall is not None:
+        utfall["ideanalys"] = ar_ideanalys(task, rad)
     return (build_rad_goal(rad, skill, experts, names, lage, domare),
             make_rad_tool_policy(root, rad["mapp"]))
 
@@ -3857,11 +3930,13 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     beslut_underlag = None
     projekt_underlag = None
     projekt_block = ""
+    rad_utfall = {}
     if task.get("rad_id"):
         try:
             goal, extra["tool_policy"] = prepare_rad_task(
                 client, task,
-                snapshot=lambda: make_board_ops(client, worker_id, task_id)["board_state"]({}))
+                snapshot=lambda: make_board_ops(client, worker_id, task_id)["board_state"]({}),
+                utfall=rad_utfall)
             if task.get("rad_roll") == "expert":
                 # build_rad_goal asks an expert for a summary in at most
                 # RAD_EXPERT_SUMMARY_LINES lines; the agent checks it in code.
@@ -4064,6 +4139,15 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         extra["model_client"] = vaxel
         # Other Växel tasks get one finish attempt to limit spend.
         extra["max_verify_attempts"] = 1
+        if rad_utfall.get("ideanalys"):
+            # Idéanalysen (rådet, Domaren, The board för en idé) rättar sig med verifierarens skäl, som planeringen.
+            # Samma Växelklient används för varje rättning och verifiering: varje anrop reserverar mot samma
+            # uppdragsbudget.
+            extra["max_verify_attempts"] = IDEANALYS_VERIFIERINGSFORSOK
+            # Alla budgeterade roller i idéanalysen får kort utdata från första
+            # anropet och högst ett kort omtag om transporten ändå klipper svaret.
+            if task.get("rad_roll") in ("expert", "domare", "board") and task.get("budget_sek") is not None:
+                extra["board_truncation_retry"] = True
         if vaxel.underkannanden:
             log_db_event(client, "task_escalated", {"underkannanden": vaxel.underkannanden},
                          task_id=task_id, worker_id=worker_id)
@@ -4218,7 +4302,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                     board_ops=(repo_ops if repo_ops is not None
                                else make_board_ops(client, worker_id, task_id)
                                if BOARD_MODE_MARKER in routing_goal and not task.get("rad_id")
-                               else make_underlag_ops(client, task_id, bool(underlag.get("kor_anda")))
+                               else make_underlag_ops(client, task_id, bool(underlag.get("kor_anda")), underlag=underlag)
                                if underlag and not task.get("rad_id")
                                else make_systemkarta_ops(client, task_id, karta_underlag.get("project_id"))
                                if karta_underlag and not task.get("rad_id")

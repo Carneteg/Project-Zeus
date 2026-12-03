@@ -11,7 +11,7 @@ const RUTTER=[
  {id:'ekonomi',niva:'global',etikett:'Ekonomi',beskrivning:'Kostnad, budget och netto, uppdelat på projekt och Zeus.'},
  {id:'arkiv',niva:'global',etikett:'Arkiv',beskrivning:'Avslagna idéer, stoppade projekt och avbrutet arbete.'},
  {id:'fraga',niva:'global',etikett:'Fråga Zeus',beskrivning:'Fråga med text eller röst.'},
- {id:'roadmap-byggare',niva:'global',etikett:'Roadmap och byggare',beskrivning:'Vad varje AI-byggare bygger nu och roadmapen Nu, Nästa, Senare.'},
+ {id:'roadmap-byggare',niva:'global',etikett:'Roadmap och byggare',beskrivning:'Öppna ändringar, senaste kodhändelser och ansvar i projekten.'},
  {id:'bygge-moln',niva:'global',etikett:'Bygge och moln',beskrivning:'Byggordrar, molnkörningar, rökprov och tak.'},
  {id:'granskning-pr',niva:'global',etikett:'Granskning och PR',beskrivning:'Byggare, granskning, CI och merge.'},
  {id:'vakter',niva:'global',etikett:'Vakter',beskrivning:'Hälsa, stoppvakt, merge- och DDL-vakt och nattpass.'},
@@ -39,7 +39,7 @@ const RUTTER=[
 const RUTT=Object.fromEntries(RUTTER.map(r=>[r.id,r]));
 const UUID='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const CELL_HASH=new RegExp('^projekt/('+UUID+')(?:/(arbetsrum|styrning|roadmap|agent|underhuven|drift))?$');
-const PROJEKTSIDA_HASH=new RegExp('^projektsida/('+UUID+')$','i');
+const PROJEKTSIDA_HASH=new RegExp('^projektsida/('+UUID+')(?:/(team|beslut)/([a-z0-9-]+))?$','i');
 // #ideer/<ide_id> öppnar Idéer med just den idén vald (länken Öppna idén i beslutskorten, 41-beslut.js). Det som står
 // efter snedstrecket lämnas oprövat i ide; ideOppnaLank (50c) prövar det mot UUID-mönstret och säger till om det inte
 // är en idé i listan, i stället för att adressen tyst hamnar på Hem.
@@ -50,7 +50,14 @@ function tolkaHash(hash){
  if(!id)return {rutt:RUTT.cockpit,projekt:null};
  if(id==='alla-projekt')return {rutt:RUTT['alla-projekt'],projekt:null};
  const ps=PROJEKTSIDA_HASH.exec(id);
- if(ps)return {rutt:RUTT.projektsida,projekt:ps[1].toLowerCase()};
+ if(ps){
+  const projekt=ps[1].toLowerCase(),typ=ps[2]?.toLowerCase(),val=ps[3]?.toLowerCase();
+  if(!typ)return {rutt:RUTT.projektsida,projekt};
+  if((typ==='beslut'&&new RegExp('^'+UUID+'$').test(val))||
+     (typ==='team'&&typeof AGAR_ROLLNAMN!=='undefined'&&Object.hasOwn(AGAR_ROLLNAMN,val)))
+   return {rutt:RUTT.projektsida,projekt,detalj:{typ,id:val}};
+  return {rutt:RUTT.projektsida,projekt};
+ }
  const ide=IDE_HASH.exec(id);
  if(ide)return {rutt:RUTT.ideer,projekt:null,ide:ide[1]};
  const cell=CELL_HASH.exec(id);
@@ -103,7 +110,7 @@ async function ritaVy(r){
 }
 async function visaRutt(hash,fokus=false){
  omritning?.slutaFolj?.();
- const {rutt,projekt,ide}=tolkaHash(hash);
+ const {rutt,projekt,ide,detalj}=tolkaHash(hash);
  if(projekt)valtProjekt=projekt;
  ritaMeny(rutt);
  document.body?.setAttribute?.('data-vy',rutt.id);
@@ -119,7 +126,7 @@ async function visaRutt(hash,fokus=false){
  // Sidbytet syns direkt: senast ritade innehåll för adressen, annars "Läser…". Klick fungerar i det
  // sparade innehållet eftersom alla knappar hanteras på document. En äldre, långsam vy som blir klar
  // efter ett nytt byte får inte skriva över den nya; då läggs den nya vyns senaste innehåll tillbaka.
- const nyckel=rutt.id+'|'+(projekt||''),mitt=++vyNummer;
+ const nyckel=rutt.id+'|'+(projekt||'')+(detalj?'|'+detalj.typ+'|'+detalj.id:''),mitt=++vyNummer;
  // Projektpulsen (206) står överst i varje cellvy och är tom utanför cellerna.
  if(!rutt.cell)pulsYtaRita(null);
  const vy=$('vy');
@@ -130,8 +137,9 @@ async function visaRutt(hash,fokus=false){
  aktuellNyckel=nyckel;
  // Den första läsningen registreras som pågående omritning, så att en synlig flik eller intervallet inte
  // startar en andra läsning av samma vy medan den här pågår.
- const p=Promise.resolve(ritaAktuell(rutt,projekt));
+ const p=Promise.resolve(ritaAktuell(rutt,projekt,detalj));
  omritning={n:nyckel,mitt,p};
+ if(typeof agarRealtimeSynka==='function')agarRealtimeSynka();
  try{await p;}finally{if(omritning&&omritning.p===p)omritning=null;if(mitt===vyNummer)vyUpptagen(false);if(VY_SLINGA)lasStampla(VY_SLINGA);}
  if(mitt===vyNummer){if($('vy'))VY_MINNE.set(nyckel,$('vy').innerHTML);if(rutt.cell)await pulsYtaRita(projekt||valtProjekt);}
  else if(VY_MINNE.has(aktuellNyckel)&&$('vy'))$('vy').innerHTML=VY_MINNE.get(aktuellNyckel);
@@ -190,8 +198,11 @@ function vyTillstandFolj(t,n,mitt){
 // var 30:e sekund när fliken syns, och när fliken blir synlig igen om läsningen då är äldre (09-lasrytm.js),
 // så att kön och siffrorna inte blir gamla. Datans ålder visas i vyerna (36-sanning.js); äldre än 60 s är "Inaktuellt".
 const BYGGDA={hem:()=>vyHem(),karta:()=>vyKarta(),cockpit:()=>vyCockpit(),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/kodhandelser':()=>vyKodhandelser(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt),'projekt/arbetsrum':(projekt)=>vyArbetsrum(projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder(),fraga:()=>vyFraga(),'projekt/drift':(projekt)=>vyProjektDrift(projekt||valtProjekt),'projekt/underhuven':(projekt)=>vyProjektUnderhuven(projekt||valtProjekt),'roadmap-byggare':()=>vyOmrade('roadmap-byggare'),'bygge-moln':()=>vyOmrade('bygge-moln'),'granskning-pr':()=>vyOmrade('granskning-pr'),vakter:()=>vyOmrade('vakter')};
-let aktuellRutt=null;
-async function ritaAktuell(rutt,projekt){aktuellRutt=rutt;if(BYGGDA[rutt.id])await BYGGDA[rutt.id](projekt);else await ritaVy(rutt);}
+let aktuellRutt=null,aktuellDetalj=null;
+async function ritaAktuell(rutt,projekt,detalj=null){
+ aktuellRutt=rutt;aktuellDetalj=detalj;
+ if(BYGGDA[rutt.id])await BYGGDA[rutt.id](projekt,detalj);else await ritaVy(rutt);
+}
 // Omritning av den öppna vyn. Anropas av intervallet, när fliken blir synlig och av testet (tvingad omritning).
 // Överlappande hämtningar: medan en omritning pågår startar ingen ny för samma vy; samma löfte lämnas
 // tillbaka. Vyerna har dessutom egna sekvensnummer, så att ett sent svar aldrig ritar över ett nyare.
@@ -201,7 +212,7 @@ function omritaAktuell(){
  if(omritning&&omritning.n===n&&omritning.mitt===mitt)return omritning.p;
  const tillstand=vyTillstandTa(),slutaFolj=vyTillstandFolj(tillstand,n,mitt);
  let resultat;
- try{resultat=BYGGDA[aktuellRutt.id](valtProjekt);}catch(e){slutaFolj();throw e;}
+ try{resultat=BYGGDA[aktuellRutt.id](valtProjekt,aktuellDetalj);}catch(e){slutaFolj();throw e;}
  const p=Promise.resolve(resultat).then(()=>{
   slutaFolj();
   if(mitt===vyNummer&&n===aktuellNyckel&&$('vy')){vyTillstandSatt(tillstand);VY_MINNE.set(n,$('vy').innerHTML);}
