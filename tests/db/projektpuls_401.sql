@@ -263,11 +263,27 @@ insert into prov401 select 26, '401:s ärenden stängs (lost) när orsaken är b
   exists (select 1 from zeus_arende where signatur = 'projektpuls:felko:40100000-0000-4000-8000-0000000000a1' and status = 'lost')
   and exists (select 1 from zeus_arende where signatur = 'projektpuls:infra:40100000-0000-4000-8000-000000000002' and status = 'lost');
 
+-- ---------------------------------------------------------------- 6. negationsfiltret och frågans text
+insert into prov401 select 27, 'negationer, satsgränser, efterföljande "behövs ej" och engelska nyckelord',
+  not zeus_projekt_tjanst_traff_401('behöver ej databas', 'databas|database|inloggning|login')
+  and not zeus_projekt_tjanst_traff_401('saknar databas', 'databas|database|inloggning|login')
+  and not zeus_projekt_tjanst_traff_401('inloggning behövs ej', 'databas|database|inloggning|login')
+  and not zeus_projekt_tjanst_traff_401('no login', 'databas|database|inloggning|login')
+  and zeus_projekt_tjanst_traff_401('login required', 'inloggning|logga in|användarkonto|databas|supabase|login|log in|sign in|user account|database')
+  and zeus_projekt_tjanst_traff_401('ingen betalning, men e-post till ägaren', 'kontaktformulär|formulär|e-post|epost|mejl|e-?mail')
+  and not zeus_projekt_tjanst_traff_401('ingen betalning, men e-post till ägaren', 'betalning|betallänk|kassa|payment|checkout|stripe')
+  and zeus_projekt_tjanst_traff_401('ingen inloggning. kontaktformulär finns', 'kontaktformulär|formulär|e-post|epost|mejl|e-?mail')
+  and not zeus_projekt_tjanst_traff_401('a database is not required', 'databas|database');
+insert into prov401 select 28, 'frågan säger exakt vad ägaren gör: slaget, etiketten och att Zeus kopplar själv inom en timme',
+  exists (select 1 from zeus_agarbeslut where bunt = 'projektpuls:tjanster:40100000-0000-4000-8000-000000000001'
+            and vid_ja like '%etiketten projekt:40100000-0000-4000-8000-000000000001%' and vid_ja like '%slaget stripe%'
+            and vid_ja like '%slaget annan%' and vid_ja like '%inom en timme%' and vid_ja like '%Ingen SQL%');
+
 -- ---------------------------------------------------------------- utfall
 select nr, ok, namn from prov401 order by nr;
 do $$ declare n int; begin
   select count(*) into n from prov401 where ok is not true;
-  if n > 0 or (select count(*) from prov401) <> 26 then
+  if n > 0 or (select count(*) from prov401) <> 28 then
     raise exception '401: % av % prov föll', n, (select count(*) from prov401);
   end if;
 end $$;
@@ -313,6 +329,54 @@ do $$ declare n int; begin
   select count(*) into n from kvot401 where ok is not true;
   if n > 0 or (select count(*) from kvot401) <> 3 then
     raise exception '401 kvot: % av % prov föll', n, (select count(*) from kvot401);
+  end if;
+end $$;
+rollback;
+
+-- ================================================================ automatisk koppling efter ägarens ja
+-- A: exakt en projektbunden nyckel ger koppling. B: två kandidater ger ingen koppling men en fråga. C: bara en nyckel i
+-- Zeus arbetsyta (med rätt etikett) ger ingen koppling.
+begin;
+create temp table auto401 (nr int, namn text, ok boolean);
+set local session_replication_role = replica;
+insert into board_projects (id, name, status, phase, created_at)
+select ('40100000-0000-4000-8000-2000000000' || x)::uuid, 'Prov 401 auto ' || x, 'aktiv', 'Bygge', now() - interval '10 days'
+  from unnest(array['0a', '0b', '0c']) x;
+insert into zeus_projektmandat (project_id, ide_id, budget_bygge_sek, budget_verktyg_sek, budget_annonser_sek, mandat, kalla)
+select ('40100000-0000-4000-8000-2000000000' || x)::uuid, gen_random_uuid(), 300, 0, 0, '{salja}', 'import'
+  from unnest(array['0a', '0b', '0c']) x;
+insert into zeus_secrets (id, grupp_id, workspace_id, kind, label, vault_secret_id, last4, status, aktiv, nyckel_satt_den)
+select ('40100000-0000-4000-8000-2000000000' || k)::uuid, gen_random_uuid(),
+       (select id from zeus_workspaces where slug = w), 'stripe', 'projekt:40100000-0000-4000-8000-2000000000' || p,
+       vault.create_secret('sk_test_AUTO401_' || k), right(k, 4), 'fungerar', true, now() - interval '1 hour'
+  from (values ('a1', '0a', 'projekt'), ('b1', '0b', 'projekt'), ('b2', '0b', 'projekt'), ('c1', '0c', 'zeus')) v(k, p, w);
+set local session_replication_role = origin;
+select zeus_projektpuls_401();
+select set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com"}', true);
+update zeus_agarbeslut set status = 'ja', besvarad_at = now()
+ where bunt like 'projektpuls:tjanster:40100000-0000-4000-8000-2000000000%' and status = 'vantar';
+select set_config('request.jwt.claims', '', true);
+select zeus_projektpuls_401();
+insert into auto401 select 1, 'en kandidat: pulsen kopplar den projektbundna nyckeln utan SQL från ägaren',
+  exists (select 1 from zeus_projekt_tjanst where project_id = '40100000-0000-4000-8000-20000000000a' and typ = 'stripe'
+            and status = 'klar' and secret_id = '40100000-0000-4000-8000-2000000000a1');
+insert into auto401 select 2, 'två kandidater: ingen koppling men en fråga om vilken nyckel som gäller',
+  exists (select 1 from zeus_projekt_tjanst where project_id = '40100000-0000-4000-8000-20000000000b' and typ = 'stripe'
+            and status = 'vantar_agare' and secret_id is null)
+  and exists (select 1 from zeus_agarbeslut b join zeus_projekt_tjanst t on b.bunt = 'projektpuls:nyckelval:' || t.id
+               where t.project_id = '40100000-0000-4000-8000-20000000000b' and b.status = 'vantar' and b.kategori = 'nyckel');
+insert into auto401 select 3, 'en nyckel i Zeus arbetsyta kopplas aldrig',
+  exists (select 1 from zeus_projekt_tjanst where project_id = '40100000-0000-4000-8000-20000000000c' and typ = 'stripe'
+            and status = 'vantar_agare' and secret_id is null);
+-- En tredje körning ställer ingen ny nyckelfråga.
+select zeus_projektpuls_401();
+insert into auto401 select 4, 'nyckelfrågan ställs bara en gång',
+  (select count(*) from zeus_agarbeslut where bunt like 'projektpuls:nyckelval:%') = 1;
+select nr, ok, namn from auto401 order by nr;
+do $$ declare n int; begin
+  select count(*) into n from auto401 where ok is not true;
+  if n > 0 or (select count(*) from auto401) <> 4 then
+    raise exception '401 auto: % av % prov föll', n, (select count(*) from auto401);
   end if;
 end $$;
 rollback;

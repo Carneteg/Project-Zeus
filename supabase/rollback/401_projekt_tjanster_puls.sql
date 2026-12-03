@@ -17,6 +17,7 @@ drop trigger if exists zeus_projektpuls_svar_401 on public.zeus_agarbeslut;
 drop function if exists public.zeus_selftest_projektpuls_401();
 drop function if exists public.zeus_projektpuls_svar_401();
 drop function if exists public.zeus_projektpuls_401();
+drop function if exists public.zeus_projekt_tjanst_auto_401(uuid);
 drop function if exists public.zeus_projektpuls_oppna_401(jsonb);
 drop function if exists public.zeus_projektpuls_livstecken_401(uuid, interval);
 drop function if exists public.zeus_projektpuls_aktivt_401(uuid);
@@ -33,6 +34,7 @@ drop function if exists public.zeus_projekt_tjanst_begar_401(uuid, text, text, t
 drop function if exists public.zeus_projekt_tjanst_krav_401(uuid);
 drop function if exists public.zeus_projekt_tjanst_varden_401(jsonb);
 drop function if exists public.zeus_projekt_tjanst_traff_401(text, text);
+drop function if exists public.zeus_projekt_tjanst_slag_401(text);
 drop function if exists public.zeus_projekt_tjanst_lagg_401(uuid, text, text, text, text);
 drop table if exists public.zeus_projekt_tjanst;
 drop function if exists public.zeus_projekt_tjanst_text_401(text);

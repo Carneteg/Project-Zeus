@@ -6,7 +6,8 @@
 # 2. Beteendet (tests/db/projektpuls_401.sql, två transaktioner): 26 prov (en samlad fråga med belopp och val,
 #    negationer, planförslag och JSON-nycklar ger inga frågor, planens fält tjanster, ärenden per orsak utan flod,
 #    pausade projekt ger inga ärenden, återanvända ärenden, ägarens svar, avstämningens knapp och tak, projektbundna
-#    nycklar, lease och Vault för Vercel-miljön, stängning) och 3 kvotprov (25 stillastående projekt).
+#    nycklar, lease och Vault för Vercel-miljön, stängning, negationsfiltret, frågans text), 3 kvotprov (25
+#    stillastående projekt) och 4 prov för den automatiska kopplingen efter ägarens ja.
 # 3. Inga självtester som var gröna före 401 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 401 igen ger 7/7.
 set -eu
@@ -72,8 +73,8 @@ echo '401 OK: installerad, självtestet 7/7, en andra installation stoppas'
 # ---------------------------------------------------------------- 2. beteendet
 PGOPTIONS="-c client_min_messages=warning" $Q -d "$DB" -f "$DIR/projektpuls_401.sql" >"$TMP/prov" 2>&1 \
   || { cat "$TMP/prov" >&2; fel 'beteendeprovet föll'; }
-test "$(grep -cE '^ +[0-9]+ \| t +\|' "$TMP/prov")" = 29 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 26/26 och 3/3'; }
-echo '401 OK: beteendet 26/26 och kvoten 3/3'
+test "$(grep -cE '^ +[0-9]+ \| t +\|' "$TMP/prov")" = 35 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 28/28, 3/3 och 4/4'; }
+echo '401 OK: beteendet 28/28, kvoten 3/3 och den automatiska kopplingen 4/4'
 
 # ---------------------------------------------------------------- 3. inga gröna sviter blir röda
 for s in $GRONA_FORE; do

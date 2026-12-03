@@ -42,7 +42,7 @@ class Kallor(unittest.TestCase):
     def test_ingen_befintlig_funktion_ersatts(self):
         self.assertNotRegex(utan_kommentarer(SQL), r"(?i)create\s+or\s+replace\s+function")
         self.assertNotRegex(utan_kommentarer(SQL), r"(?i)\b(drop|alter)\s+function")
-        self.assertEqual(len(FUNKTIONER), 24)
+        self.assertEqual(len(FUNKTIONER), 26)
         for namn in FUNKTIONER:
             self.assertTrue(namn.endswith("_401"), namn)
         self.assertNotIn("_398", SQL)
@@ -108,7 +108,15 @@ class Granskningen(unittest.TestCase):
         self.assertNotIn("'forslag'", krav)
         self.assertIn("'lax $.**.tjanster'", krav)
         self.assertLess(krav.index("tjanster"), krav.index("zeus_projekt_tjanst_traff_401"))
-        self.assertIn("(ingen|inget|inga|utan|inte)", kropp("zeus_projekt_tjanst_traff_401"))
+        traff = kropp("zeus_projekt_tjanst_traff_401")
+        self.assertIn("(ingen|inget|inga|utan|inte|ej|saknar|no|not|without)", traff)
+        self.assertIn("[^\\s.,;:!?]", traff)
+        self.assertIn("(behövs|krävs)\\s+(ej|inte)|(is\\s+)?not\\s+required", traff)
+        for engelska in ("payment", "e-?mail", "login", "database", "custom domain", "api[- ]?key"):
+            self.assertIn(engelska, krav)
+        for mening in ("behöver ej databas", "saknar databas", "inloggning behövs ej", "no login", "login required",
+                       "ingen betalning, men e-post till ägaren", "ingen inloggning. kontaktformulär finns"):
+            self.assertIn(mening, PROV_SQL)
         self.assertIn("jsonb_typeof(v) = 'string'", SQL)
         self.assertIn("'projektpuls:tjanster:' || p_project", kropp("zeus_projekt_tjanster_fraga_401"))
         for mening in ("kräver ingen inloggning och ingen databas", "Ingen e-post samlas in",
@@ -119,6 +127,21 @@ class Granskningen(unittest.TestCase):
         k = kropp("zeus_projekt_tjanst_koppla_401")
         self.assertIn("s.slug = 'zeus' or s.label is distinct from 'projekt:' || t.project_id", k)
         self.assertIn("Zeus egen nyckel och ett annat projekts nyckel kan inte kopplas", PROV_SQL)
+
+    def test_4b_automatisk_koppling_efter_agarens_ja(self):
+        auto = kropp("zeus_projekt_tjanst_auto_401")
+        self.assertIn("x.status = 'vantar_agare'", auto)
+        self.assertIn("z.label = 'projekt:' || p_project and w.slug <> 'zeus'", auto)
+        self.assertIn("= 1 then\n      perform zeus_projekt_tjanst_koppla_401(t.id, v_kand[1]);", auto)
+        self.assertIn("'projektpuls:nyckelval:' || t.id", auto)
+        self.assertIn("v_kvot := v_kvot + zeus_projekt_tjanst_auto_401(p.id);", kropp("zeus_projektpuls_401"))
+        fraga = kropp("zeus_projekt_tjanster_fraga_401")
+        for bit in ("etiketten projekt:", "slaget", "Zeus kopplar nyckeln själv inom en timme", "Ingen SQL behövs"):
+            self.assertIn(bit, fraga)
+        self.assertNotIn("och kopplar den (zeus_projekt_tjanst_koppla_401)", fraga)
+        for namn in ("en kandidat: pulsen kopplar", "två kandidater: ingen koppling men en fråga",
+                     "en nyckel i Zeus arbetsyta kopplas aldrig"):
+            self.assertIn(namn, PROV_SQL)
 
     def test_5_avstamningens_tak(self):
         k = kropp("zeus_avstamning_agare_401")
@@ -184,7 +207,7 @@ class AterstallningOchListor(unittest.TestCase):
         self.assertIn('sh "$DIR/projektpuls_401.sh" "$DB"', KEDJA)
         self.assertIn("384, 401 |", CI)
         self.assertIn("projektpuls_401.sql", PROV_SH)
-        self.assertIn("= 29", PROV_SH)
+        self.assertIn("= 35", PROV_SH)
 
     def test_status_och_sha256(self):
         self.assertIn("401", STATUS["ej_i_drift"])
