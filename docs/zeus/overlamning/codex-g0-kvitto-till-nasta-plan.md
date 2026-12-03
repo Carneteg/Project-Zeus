@@ -16,4 +16,4 @@ python3 -I tests/db/planerarens_leveranskvitto.py --kandidat /sökväg/till/kand
 
 Provet gör ordinarie ordergodkännande, innehållsprov, ärendeuppdatering och nästa planering i den kastbara databasen. Projekt, mandat och plan är fixtures. Git, CI, besök och HTTP använder syntetiska fakta. Den lokala tidsgränsen mellan avslutad plan och nästa omgång är noll. Order, kvitto och uppgift får skilda transaktionstider. Utfallet läses i `agent_tasks.goal` efter matchning mot planeringshändelsens projekt och föregående plan.
 
-En teständring som läste det egna projektets öppna kvittofel vid planeringen gav felkod 0. Samma prov omfattar ett annat projekts 503 och ett avslutat 404-ärende. Provets PR-beskrivning innehåller SQL och kommando för att upprepa motprovet.
+En teständring som läste det egna projektets öppna kvittofel vid planeringen gav felkod 0. Samma prov omfattar ett annat projekts 503 och ett avslutat 404-ärende. Två avsiktligt felaktiga motprov föll på just korsprojekt respektive löst ärende. [SQL och kommando för motprovet i #1312](https://github.com/Carneteg/Project-Zeus/pull/1312)

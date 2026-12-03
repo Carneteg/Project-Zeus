@@ -8,7 +8,7 @@
   "status": "pågår",
   "skrivomrade": "tests/db/planerarens_leveranskvitto.py, tests/db/planerarens_leveranskvitto.sql, egen uppdragsrad och överlämning",
   "klart": "Samma acceptansprov kan köras mot nuvarande och framtida planerare. Det identifierar projektets öppna kvittofel, behåller den interna orderns godkännande och prövar korsprojekt och lösta ärenden.",
-  "lage": "Fristående testunderlag till databasansvarig för vattenpiloten enligt #1134 och #1243.",
+  "lage": "Öppet provunderlag till databasansvarig i #1312. Referens, motprov och två negativa kontroller är provade i PG16.",
   "gren": "codex/g0-kvitto-till-nasta-plan",
-  "pr": null
+  "pr": 1312
 }
