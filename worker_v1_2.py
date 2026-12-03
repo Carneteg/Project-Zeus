@@ -2331,6 +2331,13 @@ def projekt_repo_finns():
     return bool(repo) and (Path(repo) / ".git").exists()
 
 
+# Verifieraren kunde inte köras av ett skäl som inte är tekniskt: budget-, spärr- och nödstoppsbesked ska eskaleras,
+# inte köras om. En styrflagga från verifieraren (governance_escalation) räknas som tekniskt: verifieraren är ingen
+# underkännare av styrningen, och agenten har redan prövat en annan modell (desktop_agent_v1_2._verifiera_med_omforsok).
+# Prövas mot verifierarens feedback (agent_events), som aldrig följer med till error.
+VERIFIERARSTOPP = re.compile(r"budget|sp[aä]rr|n[oö]dstopp|redan_kort", re.IGNORECASE)
+
+
 def agent_fel_orsak(outcome):
     """131: a readable reason when a run ends without success. The failure
     queue showed only "kördes klart men lyckades inte" with an empty error."""
@@ -2357,6 +2364,13 @@ def agent_fel_orsak(outcome):
         feedback = (outcome.get("feedback") or "").strip()
         m = re.match(r"Verifieringen kunde inte slutföras; agentens sammanfattning sparades: "
                      r"([A-Za-z_][A-Za-z0-9_]{0,63}):", feedback)
+        if m and not VERIFIERARSTOPP.search(feedback):
+            # G0-körning 2 (2/12, uppdragen 0277ee9e och 24eb8bc5): verifieraren själv kraschade och uppdraget gick
+            # direkt till felkön ("Felet går inte att lösa genom att köra igen"). Det är ett tekniskt fel: ordet
+            # "tillfälligt" gör att uppdragsvakten (382, zeus_tillfalligt_fel) lägger ordinarie omförsök
+            # (exekverare.omforsok) i stället för felkön. Inget nytt tak och ingen ny inställning.
+            return (f"Agenten blev inte godkänd i verifieringen: verifieraren kunde inte köras ({m.group(1)}); "
+                    "tillfälligt tekniskt fel, uppdraget körs om. Detaljerna står i uppdragets agent_events.")
         if m:
             return (f"Agenten blev inte godkänd i verifieringen: verifieraren kunde inte köras ({m.group(1)}). "
                     "Detaljerna står i uppdragets agent_events.")
@@ -4209,6 +4223,11 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         extra["model_client"] = vaxel
         # Other Växel tasks get one finish attempt to limit spend.
         extra["max_verify_attempts"] = 1
+        if SYSTEMKARTA_MARKER in routing_goal and not task.get("rad_id"):
+            # G0-körning 2 (systemkartan e8a321aa, 2/12): ett enda försök gjorde verifierarens första invändning
+            # (lagring markerad som saknad trots plattform.databas) till felkö. Kartan rättar sig med verifierarens
+            # skäl, som idéanalysen; varje försök sparar en ny version genom databasens kontroll (systemkarta_spara).
+            extra["max_verify_attempts"] = IDEANALYS_VERIFIERINGSFORSOK
         if rad_utfall.get("ideanalys"):
             # Idéanalysen (rådet, Domaren, The board för en idé) rättar sig med verifierarens skäl, som planeringen.
             # Samma Växelklient används för varje rättning och verifiering: varje anrop reserverar mot samma

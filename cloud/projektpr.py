@@ -539,6 +539,12 @@ GRANSKA_INGEN_CI = (
     'kod utan att ordern kräver det. ')
 
 
+# Växelns 409 när alla granskarkandidater flaggat (index.ts): "växeln HTTP 409 internt_fel: <leverantör>/<modell>:
+# governance_escalation: [GOVERNANCE_FLAG] ...". Bara den formen blir ett underkänt utlåtande; allt annat är fel som förut.
+STYRFLAGGA = re.compile(
+    r'^växeln HTTP 409 internt_fel: ([a-z0-9_]+/[A-Za-z0-9._:-]+): governance_escalation: (\[GOVERNANCE_FLAG\].*)$', re.S)
+
+
 def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis=None, ci_lage='gron',
             familjer=None, dolj=None, orderbilagor=()):
     """(godkand, motivering, utslag). 203 (F39): godkänt kräver att granskaren godkänner och att varje
@@ -563,9 +569,22 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
                    'De hör till ordern även om listan över produktfiler inte nämner dem. '
                    'Granska bilagornas innehåll och all kod som visas i diffen. '
                    'Övriga sökvägar omfattas av orderns vanliga regel.')
-    svar = client.create(system=system, messages=[{'role': 'user', 'content': text}],
-                         tools=[GRANSKA_TOOL], tool_choice={'type': 'auto'},
-                         max_tokens=2500, **({'las_familjer': familjer} if familjer else {}))
+    try:
+        svar = client.create(system=system, messages=[{'role': 'user', 'content': text}],
+                             tools=[GRANSKA_TOOL], tool_choice={'type': 'auto'},
+                             max_tokens=2500, **({'las_familjer': familjer} if familjer else {}))
+    except pb.ByggFel as exc:
+        flagga = STYRFLAGGA.match(str(exc))
+        if not flagga:
+            raise
+        # G0-körning 2 (rökprovet 41f7adae, 2026-12-03): granskaren svarade med [GOVERNANCE_FLAG], och Växeln gav 409
+        # när alla kandidater hade flaggat. Flaggan är granskarens omdöme om leveransen: utlåtandet blir underkänt med
+        # flaggtexten som fynd för varje kriterium, inte ett tekniskt fel. Den flaggande modellen (Växelns svar bär den
+        # först) räknas som granskare, så att familjen prövas som för ett vanligt utlåtande.
+        client.modeller.add(flagga.group(1))
+        skal = dolj(flagga.group(2).strip())
+        mot = ('Granskaren underkände med en styrflagga: ' + skal)[:2000]
+        return False, mot, [{'nr': int(k['nr']), 'uppfyllt': False, 'motivering': skal[:500]} for k in kriterier]
     for b in svar['content']:
         if isinstance(b, dict) and b.get('type') == 'tool_use' and b.get('name') == 'utlatande':
             inp = b.get('input') if isinstance(b.get('input'), dict) else {}

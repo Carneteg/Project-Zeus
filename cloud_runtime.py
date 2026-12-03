@@ -29,6 +29,42 @@ ZEUS_WRITE_SCOPE = {
     'bygge': ('Bygguppdrag: skriv endast inom bygguppdragets tilldelade arbetskopia '
               'och de sökvägar som dess verktygspolicy tillåter.'),
 }
+# G0-körning 2 (2/12, byggplanen 0277ee9e): ett projektbundet textuppdrag i arbetsytan zeus fick Zeus-briefen ("Denna
+# brief gäller endast arbetsytan zeus. Andra arbetsytor, projekt och dokument ingår inte") och skrivbeskedet för
+# Zeus-noter. Agenten vägrade planera, och verifieraren svarade med [GOVERNANCE_FLAG] (projektisolering), som Växeln
+# gör till governance_escalation och verifieraren till RuntimeError. Ett uppdrag om ett namngivet projekt eller en idé
+# får därför inte Zeus-briefen eller Zeus avgränsning, utan bara en neutral avgränsning till sitt eget projekt.
+# Regeln är markören, inte en lista över projektkällor: en uppdragsmarkör med projektets eller idéns id i målets
+# inledande taggar (BYGGPLAN, OMPLANERA, PROJEKTANALYS, PROJEKTLEDARE, SYSTEMKARTA med eller utan IDE), oavsett om
+# projektet kommer från en idé, en import eller ett ägaruppdrag. Ett uppdrag med projekt_id går redan sin egen väg
+# (bygge). Verktygspolicyn ändras inte (text: docs/cloud/). Före markören tillåts bara [KLASS:x] och [KRITISK]: en
+# annan uppdragsmarkör först (till exempel [UTREDNING x] [BYGGPLAN y]) betyder ett annat slags uppdrag, som behåller
+# Zeus-briefen.
+UUID = r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+PROJEKTBUNDET_MAL = re.compile(
+    r'^\[TEXTLÄGE\](?: (?:\[KLASS:[a-z-]+\]|\[KRITISK\]))* (?:\[(?:BYGGPLAN|OMPLANERA|PROJEKTANALYS|PROJEKTLEDARE) (' + UUID + r')\]'
+    r'|\[SYSTEMKARTA\] (?:IDE )?(' + UUID + r')(?:\s|$))')
+PROJEKTBUNDET_BESKED = (
+    'Uppdraget gäller det namngivna projektet eller idén ({id}), bundet av databasen; det är uppdragets eget ämne och '
+    'ingen kontext från ett annat projekt. Använd bara underlaget i uppdraget och leverera via uppdragets verktyg. '
+    'Inget annat projekts underlag och ingen annan arbetsytas avgränsning gäller här.')
+
+
+def projektbundet(goal):
+    """Projektets eller idéns id när målet är projektbundet, annars None."""
+    m = PROJEKTBUNDET_MAL.match(goal) if isinstance(goal, str) else None
+    return (m.group(1) or m.group(2)) if m else None
+
+
+def zeus_kontext(goal, context, mode):
+    """Det som läggs efter målet i arbetsytan zeus: Zeus-briefen och skrivbeskedet, eller för ett projektbundet
+    textmål bara den neutrala avgränsningen till det egna projektet."""
+    pid = projektbundet(goal) if mode == 'text' else None
+    if pid:
+        return '\n\n=== AVGRÄNSNING ===\n' + PROJEKTBUNDET_BESKED.format(id=pid)
+    return '\n\n=== ZEUS CONTEXT ===\n' + context + '\n' + ZEUS_WRITE_SCOPE[mode]
+
+
 MAX_CONTEXT = 8_000
 MAX_FILES = 1000
 # The workflow has a hard 30-minute timeout. Every task must stop after 20
@@ -584,7 +620,7 @@ def run_once(w, c, root):
             kwargs['tool_policy'] = task_tool_policy(root, mode, kwargs.get('tool_policy'))
             # Zeus's curated context belongs to Zeus tasks only.
             if slug == 'zeus':
-                goal = goal + '\n\n=== ZEUS CONTEXT ===\n' + context + '\n' + ZEUS_WRITE_SCOPE[mode]
+                goal = goal + zeus_kontext(goal, context, mode)
             return w.agent.run_agent(goal, **kwargs)
 
         patched = []

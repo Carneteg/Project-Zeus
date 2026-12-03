@@ -195,6 +195,11 @@ def main():
                 # which this probe never installs (see above). 386 only retries a rejected baseline analysis and lets the
                 # current state cite the idea's demand excerpt, not the three legacy consumers measured here.
                 continue
+            if number == 399:
+                # 399 requires the production sources of 279's connection gate, 386 and 335's self-test (checked by md5),
+                # which this probe's base does not reproduce. 399 only changes how a reconcile blocks model connections
+                # and the baseline retry sweep, not the three legacy consumers measured here.
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path
