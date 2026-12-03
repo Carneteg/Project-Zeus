@@ -6,11 +6,11 @@
   "granskare": "fristående Codex-underagent på exakt slutversion",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "worker_v1_2.py (idéexpertens leverans och bundna rapportväg), desktop_agent_v1_2.py (befintlig verifieringshistorik för exakt expertrapport), tests/test_ideer.py, tests/test_vaxel_klient.py samt denna uppdragsrad.",
+  "skrivomrade": "worker_v1_2.py (idéexpertens leverans och bundna rapportväg), desktop_agent_v1_2.py (befintlig verifieringshistorik för exakt expertrapport), tests/test_ideer.py, tests/test_vaxel_klient.py samt egen uppdragsrad och överlämning.",
   "klart": "Verifieraren ser tre separata signalbedömningar i den kvitterade rapporten även efter normal avkortning. Uteblivet eller ogiltigt underlag kan fortfarande underkännas.",
   "beroenden": "Ordinarie ideexpert, write_file och Växelverifiering samt 126:s signaltyper och 385:s ägarintag.",
   "kraver_tobias": "Särskilt kostnads- och driftmandat hanteras i ordinarie grindar.",
-  "lage": "Avgränsad lokal kod och prov. Styrelsens egen rapportväg följs separat.",
+  "lage": "Synkad mot main. Idéexpertens rapportbindning och Styrelsens avklippningsomtag är båda provade. Fortsatt granskning och CI följs i #1264.",
   "gren": "codex/g0-ideexpert-signaler",
   "pr": 1264
 }

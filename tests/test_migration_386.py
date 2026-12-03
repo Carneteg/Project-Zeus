@@ -173,8 +173,8 @@ class Omforsok(unittest.TestCase):
 
 class Listor(unittest.TestCase):
     def test_status_och_driftordning(self):
-        self.assertIn("386", STATUS["ej_i_drift"])
-        self.assertNotIn("386", STATUS["i_drift"])
+        self.assertIn("386", STATUS["i_drift"])
+        self.assertNotIn("386", STATUS["ej_i_drift"])
         text = STATUS["driftordning"]["386"]
         self.assertIn(hashlib.sha256((ROOT / "supabase/migrations" / NAMN).read_bytes()).hexdigest(), text)
         self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / NAMN).read_bytes()).hexdigest(), text)

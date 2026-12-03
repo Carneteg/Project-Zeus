@@ -314,6 +314,105 @@ class Budget(RunTask):
         self.assertIn("förbrukat", row["error"])
 
 
+class Verifieringsforsok(RunTask):
+    """Drift 2026-12-02 (idé 48d7014a): idéanalysens uppdrag (rådets experter, Domaren och The board för en idé) får
+    tre verifieringsförsök via Växeln, som planeringen, så att agenten rättar sig med verifierarens skäl. Ett råd
+    utan idé och alla andra Växel-uppdrag har kvar ett försök. Varje försök går genom samma Växelklient och
+    reserverar därmed mot samma uppdragsbudget."""
+
+    def setUp(self):
+        super().setUp()
+        import hashlib
+        self.db.rows["zeus_klasser"].append({"klass": "skriva", "max_tokens_tak": 8000})
+        self.db.rows["zeus_rad"] = [
+            {"id": "r-ide", "fraga": "IDÉ ATT BEDÖMA: Vattenstånd", "mapp": "docs/rad/2026-12-02-48d7014a",
+             "skills": ["butik"], "ide_id": "48d7014a"},
+            {"id": "r-schema", "fraga": "Veckans fråga", "mapp": "docs/rad/2026-12-02-schema", "skills": ["butik"]},
+        ]
+        def skill(id_, roll):
+            text = f"Du är {id_}."
+            return {"id": id_, "namn": id_, "roll": roll, "text": text, "aktiv": True,
+                    "sha": hashlib.sha256(text.encode("utf-8")).hexdigest()}
+        self.db.rows["zeus_rad_skills"] = [skill("butik", "expert"), skill("domaren", "domare"),
+                                           skill("the-board", "board")]
+
+    def kor(self, task):
+        self.db.rows["zeus_installningar"] = [{"nyckel": "exekverare.via_vaxel", "varde": True}]
+        self.db.rows["agent_tasks"] = [{"id": TASK, "status": "claimed", "claimed_by": "w1", **task}]
+        seen = {}
+
+        def run_agent(g, **kw):
+            seen.update(kw, goal=g)
+            return {"status": "completed", "summary": "KÖR (BUILD)"}
+        agent.run_agent = run_agent
+        with mock.patch.object(worker.beslut, "registrera", return_value=None):
+            worker.run_task(self.db, "w1", {"id": TASK, "workspace_id": WS, **task}, 5)
+        return seen
+
+    def test_ideanalysens_tre_roller_far_tre_forsok_genom_samma_vaxelklient(self):
+        for roll, skill_id in (("expert", "butik"), ("domare", "domaren"), ("board", "the-board")):
+            with self.subTest(roll=roll):
+                seen = self.kor({"goal": f"[RÅD-{roll.upper()}] x", "rad_id": "r-ide", "rad_roll": roll,
+                                 "rad_skill": skill_id})
+                self.assertIsInstance(seen["model_client"], worker.VaxelClient)
+                self.assertEqual(seen["max_verify_attempts"], 3)
+                self.assertEqual(seen["model_client"].task_id, TASK, "varje försök reserverar mot uppdraget")
+
+    def test_rad_utan_ide_har_kvar_ett_forsok(self):
+        seen = self.kor({"goal": "[RÅD-DOMARE] x", "rad_id": "r-schema", "rad_roll": "domare",
+                         "rad_skill": "domaren"})
+        self.assertEqual(seen["max_verify_attempts"], 1)
+
+    def test_all_budgeted_idea_roles_get_compact_output_and_one_truncation_retry(self):
+        for council, role, skill_id, budget, expected in (
+                ("r-ide", "board", "the-board", 10, True),
+                ("r-schema", "board", "the-board", 10, False),
+                ("r-ide", "board", "the-board", None, False),
+                ("r-ide", "domare", "domaren", 10, True),
+                ("r-ide", "expert", "butik", 10, True)):
+            with self.subTest(council=council, role=role, budget=budget):
+                kw = self.kor({"goal": "[RÅD-BOARD] IDÉ ATT BEDÖMA", "rad_id": council, "rad_roll": role,
+                               "rad_skill": skill_id, "budget_sek": budget})
+                self.assertEqual(bool(kw.get("board_truncation_retry")), expected)
+
+    def test_idemarkor_i_malet_racker_inte(self):
+        seen = self.kor({"goal": "[TEXTLÄGE] IDÉ ATT BEDÖMA: [RÅD-BOARD] x"})
+        self.assertEqual(seen["max_verify_attempts"], 1)
+
+    def test_annat_vaxeluppdrag_har_kvar_ett_forsok(self):
+        seen = self.kor({"goal": "[TEXTLÄGE] RESEARCH x"})
+        self.assertIsInstance(seen["model_client"], worker.VaxelClient)
+        self.assertEqual(seen["max_verify_attempts"], 1)
+
+    def test_planeringen_har_kvar_tre_forsok(self):
+        plan = "[TEXTLÄGE] [BYGGPLAN 33333333-3333-3333-3333-333333333333] Föreslå en byggplan."
+        omplan = "[TEXTLÄGE] [OMPLANERA 44444444-4444-4444-4444-444444444444] Planera om."
+        for goal in (plan, omplan):
+            with self.subTest(goal=goal[:30]), \
+                    mock.patch.object(worker, "forbered_repo_lasning", return_value=(None, "", True)):
+                seen = self.kor({"goal": goal})
+                self.assertIsInstance(seen["model_client"], worker.VaxelClient)
+                self.assertEqual(seen["max_verify_attempts"], 3)
+
+    def test_taggregeln_star_i_boards_mal_men_inte_hos_experten(self):
+        board = self.kor({"goal": "[RÅD-BOARD] x", "rad_id": "r-ide", "rad_roll": "board", "rad_skill": "the-board"})
+        self.assertIn(worker.BOARD_TAGGREGEL, board["goal"])
+        self.assertIn("taggas inte", board["goal"])
+        # Granskningen av d01ab1e3: regeln gäller filen, inte summary, vars fasta rader står utan tagg.
+        self.assertIn("gäller memot och mötet i the-board.md, inte summary i finish_task", board["goal"])
+        self.assertIn("Summary i finish_task taggas inte", board["goal"])
+        for etikett in ("Effort:", "Teknisk svårighet:", "Affärspotential:", "stoppvillkor", "budget per post"):
+            self.assertIn(etikett, worker.BOARD_TAGGREGEL)
+        # En rubrikrad bär bara rubriken; innehållet står på egna taggade rader.
+        self.assertIn("En rubrikrad, även ett numrerat avsnitt, bär bara rubriken", board["goal"])
+        self.assertIn("innehållet står på egna taggade rader", board["goal"])
+        # Summaryns krav i LEVERANS står kvar efter taggregeln och säger fortfarande etiketten först.
+        self.assertLess(board["goal"].index("TAGGREGELN"), board["goal"].index("LEVERANS: skriv bedömningen"))
+        self.assertIn("Effort: [S, M eller L]", board["goal"])
+        expert = self.kor({"goal": "[RÅD-EXPERT] x", "rad_id": "r-ide", "rad_roll": "expert", "rad_skill": "butik"})
+        self.assertNotIn("TAGGREGELN", expert["goal"])
+
+
 class Kostnadsvag(RunTask):
     """146 (C1 §7.2c): the task's kostnadsvag decides the path, never a
     fallback. A vaxel task runs only through växeln and writes no cost_sek
@@ -468,6 +567,93 @@ class AgentLoop(unittest.TestCase):
 
     def tearDown(self):
         worker.urllib.request.urlopen = self._urlopen
+
+    def test_clipped_board_call_is_discarded_before_a_shorter_budgeted_step_and_verification(self):
+        clipped = {"stop_reason": "max_tokens", "content": [
+            {"type": "text", "text": "AVKLIPPT-UTKAST"},
+            {"type": "tool_use", "name": "write_file", "input": {"content": "AVKLIPPT-VERKTYG"}}]}
+        write = {"stop_reason": "tool_use", "content": [
+            {"type": "tool_use", "id": "toolu_2", "name": "write_file",
+             "input": {"path": "docs/rad/test/the-board.md", "content": "VERIFIED FACT Beslutsunderlaget."}}]}
+        self.replies[0:0] = [clipped, write]
+        client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 8000)
+        events = []
+        with mock.patch.object(agent, "execute_tool", return_value={"success": True, "message": "sparat"}) as execute, \
+                mock.patch.object(agent.time, "sleep"):
+            out = agent.run_agent("Styrelsens memo", model_client=client, board_truncation_retry=True,
+                                  on_event=lambda kind, payload: events.append((kind, payload)))
+        self.assertEqual(out["status"], "completed")
+        self.assertEqual(len(self.sent), 4)  # clipped write, corrected write, finish, independent verifier
+        self.assertEqual([x["request"]["max_tokens"] for x in self.sent], [4000, 4000, 4000, 4000])
+        self.assertEqual({x["task_id"] for x in self.sent}, {TASK})
+        execute.assert_called_once()
+        self.assertEqual(execute.call_args.args[1], write["content"][0]["input"])
+        self.assertIn("VERIFIED FACT Beslutsunderlaget.", str(self.sent[-1]))
+        for marker in ("AVKLIPPT-UTKAST", "AVKLIPPT-VERKTYG"):
+            self.assertNotIn(marker, str((self.sent, events, out)))
+
+    def test_repeated_truncation_and_a_refused_verification_still_fail(self):
+        clipped = {"stop_reason": "max_tokens", "content": []}
+        cases = [
+            ([clipped, clipped], "max_tokens"),
+            ([clipped, self.replies[0], {"content": [{"type": "text", "text": "NEJ"}],
+                                         "stop_reason": "end_turn"}], "verification_failed"),
+        ]
+        for replies, expected in cases:
+            with self.subTest(expected=expected):
+                self.replies = list(replies)
+                self.sent.clear()
+                client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+                out = agent.run_agent("Styrelsens memo", model_client=client, board_truncation_retry=True,
+                                      max_verify_attempts=1)
+                self.assertEqual(out["status"], expected)
+                self.assertEqual(len(self.sent), len(replies))
+                self.assertTrue(all(x["request"]["max_tokens"] <= 1000 for x in self.sent))
+                if expected == "max_tokens":
+                    self.assertIn("kortare försök", worker.agent_fel_orsak(out))
+
+    def test_budget_cancel_and_last_step_still_stop_a_clipped_board(self):
+        clipped = {"stop_reason": "max_tokens", "content": []}
+        client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 8000)
+        opts = {"model_client": client, "board_truncation_retry": True}
+        self.replies = [clipped, urllib.error.HTTPError("https://x.supabase.co", 402, "", {},
+                        io.BytesIO(b'{"fel":"budget_sparr"}'))]
+        with self.assertRaisesRegex(RuntimeError, "402 budget_sparr"):
+            agent._run_agent("Styrelsens memo", **opts)
+        self.assertEqual(len(self.sent), 2)
+
+        self.replies = [clipped]
+        self.sent.clear()
+        cancelled = agent._run_agent("Styrelsens memo", abort_check=mock.Mock(side_effect=[False, False, True]), **opts)
+        self.assertEqual(cancelled["status"], "aborted")
+        self.assertEqual(len(self.sent), 1)
+
+        self.replies = [clipped]
+        self.sent.clear()
+        with mock.patch.object(agent, "MAX_STEPS", 1):
+            last_step = agent._run_agent("Styrelsens memo", **opts)
+        self.assertEqual(last_step["status"], "max_tokens")
+        self.assertNotIn("board_compact_step", last_step["task_state"])
+        self.assertEqual(len(self.sent), 1)
+
+    def test_partial_verifier_verdict_preserves_submission_and_stops_without_another_attempt(self):
+        complete_finish = self.replies[0]
+        for reason in ("max_tokens", "error", "tool_use", "refusal", None):
+            with self.subTest(reason=reason):
+                self.sent.clear()
+                self.replies = [
+                    {"stop_reason": "max_tokens", "content": []}, complete_finish,
+                    {"stop_reason": reason, "content": [{"type": "text", "text": "VERIFIED: AVKLIPPT-DOM"}]},
+                ]
+                events = []
+                client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 8000)
+                out = agent.run_agent("Styrelsens memo", model_client=client, board_truncation_retry=True,
+                                      max_verify_attempts=3, on_event=lambda k, p: events.append((k, p)))
+                self.assertEqual(len(self.sent), 3)
+                self.assertEqual(out["status"], "verification_failed")
+                self.assertEqual(out["summary"], complete_finish["content"][0]["input"]["summary"])
+                self.assertEqual(events[-1][0], "verification_unavailable")
+                self.assertNotIn("AVKLIPPT-DOM", str((out, events)))
 
     def test_finish_task_through_the_switchboard_completes(self):
         self.assertIsInstance(worker._ns({"input": {"a": 1}}).input, dict)

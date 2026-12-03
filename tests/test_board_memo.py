@@ -56,6 +56,7 @@ class BoardMemo(unittest.TestCase):
         for verdict, expected in (("FAILED: Kundunderlaget saknas.", False), ("VERIFIED", True)):
             with self.subTest(verdict=verdict), patch.object(agent, "_model_client") as client:
                 client.return_value.messages.create.return_value = SimpleNamespace(
+                    stop_reason="end_turn",
                     content=[SimpleNamespace(type="text", text=verdict)])
                 result = agent.verify_completion(self.goal, SUMMARY, history, {}, **self.opts)
                 self.assertIs(result["verified"], expected, result)
@@ -73,6 +74,7 @@ class BoardMemo(unittest.TestCase):
         self.write(PREFIX + "\nOklassad slutröst.\n", FOLDER + "/./the-board.md")
         with patch.object(agent, "_model_client") as model:
             model.return_value.messages.create.return_value = SimpleNamespace(
+                stop_reason="end_turn",
                 content=[SimpleNamespace(type="text", text="FAILED: Rad 103 är en omärkt slutröst.")])
             out = agent.verify_completion(self.goal, SUMMARY, [], {}, **self.opts)
             self.assertFalse(out["verified"])
@@ -179,6 +181,7 @@ class BoardMemo(unittest.TestCase):
         self.assertIn("Prefix counts are lexical", proof["scope"])
         with patch.object(agent, "_model_client") as client:
             client.return_value.messages.create.return_value = SimpleNamespace(
+                stop_reason="end_turn",
                 content=[SimpleNamespace(type="text", text="FAILED: Ordet används inte som en källetikett.")])
             self.assertFalse(agent.verify_completion(self.goal, SUMMARY, [], {}, **self.opts)["verified"])
 
@@ -189,6 +192,7 @@ class BoardMemo(unittest.TestCase):
         self.assertNotIn("unprefixed_excerpts", receipt["board_memo_line_labels"])
         with patch.object(agent, "_model_client") as model:
             model.return_value.messages.create.return_value = SimpleNamespace(
+                stop_reason="end_turn",
                 content=[SimpleNamespace(type="text", text="VERIFIED")])
             self.assertTrue(agent.verify_completion(self.goal, SUMMARY, [], {}, **self.opts)["verified"])
             proof = self.opts["board_memo_evidence"]()
