@@ -20,17 +20,20 @@
 --   2. Kraven (zeus_projekt_tjanst_krav_401): mandatet salja ger stripe och utskick ger epost. Den godkända planen
 --      (status godkand eller klar, aldrig ett förslag): har den ett strukturerat fält tjanster går det före all fritext;
 --      annars läses bara värdena (inte JSON-nycklarna) i planens delar och i acceptanskriterierna, och en träff räknas
---      inte när en negation (ingen, inget, inga, utan, inte, ej, saknar, no, not, without) står inom tre ord före i samma
+--      inte när en negation (ingen, inget, inga, utan, inte, ej, saknar, no, not, without, don't, nobody, never) står inom
+--      sex ord före i samma
 --      sats, eller när "behövs ej/inte", "krävs ej/inte" eller "not required" följer; svenska och engelska nyckelord
---      (också betalning/payment för stripe). Planeraren och molnet kan också begära en
+--      (hela ord, med böjningar; för stripe betallänk, kassa, checkout och payment link, inte ordet betalning ensamt).
+--      Planeraren och molnet kan också begära en
 --      tjänst uttryckligen (zeus_projekt_tjanst_begar_401, bara service_role).
 --   3. Ägarfrågan (zeus_projekt_tjanster_fraga_401): projektets krävda tjänster blir en enda fråga i beslutskön (bunt
 --      projektpuls:tjanster:<projekt>) med summerat belopp per månad (inställningen tjanst.kostnad_sek_man, annars fasta
 --      uppskattningar) och två tydliga val. Ja: ägaren skaffar kontona eller nycklarna och kopplar dem
 --      (zeus_projekt_tjanst_koppla_401); nej: tjänsterna är avböjda och claude får ett ärende att planera om utan dem.
 --      Ingenting stoppas medan frågan väntar. En ny krävd tjänst ersätter en väntande fråga med en samlad ny.
---   4. Kopplingen kräver en projektbunden nyckel: etiketten projekt:<projektets id>, inte i arbetsytan zeus (den nyckel
---      som zeus_edge_read_secret läser för Zeus kan aldrig kopplas till ett affärsprojekt). Efter ägarens ja kopplar
+--   4. Kopplingen kräver en nyckel bunden till projektet och tjänsten: etiketten projekt:<id>:<typ> (för en extern nyckel
+--      projekt:<id>:api:<namn>), inte i arbetsytan zeus och inte i en nyckelgrupp med en aktiv rad där (den nyckel som
+--      zeus_edge_read_secret läser för Zeus kan aldrig kopplas till ett affärsprojekt). Efter ägarens ja kopplar
 --      pulsen nyckeln själv (zeus_projekt_tjanst_auto_401) när exakt en sådan nyckel av rätt slag finns; etiketten är
 --      ägarens samtycke, flera kandidater ger en fråga om vilken som gäller. Ägaren behöver aldrig SQL.
 --   5. Vercel-miljön: molnet (cloud/provision.py) tar en kopplad tjänst (zeus_projekt_tjanst_ta_401, lease bunden till
@@ -112,7 +115,8 @@ create table public.zeus_projekt_tjanst (
   id uuid primary key default gen_random_uuid(),
   project_id uuid not null references public.board_projects(id) on delete cascade,
   typ text not null check (typ in ('stripe', 'epost', 'supabase', 'doman', 'extern_api_nyckel')),
-  namn text not null default '' check (namn ~ '^[a-z0-9_-]{0,40}$'),
+  -- Högst 30 tecken: etiketten projekt:<id>:api:<namn> ryms då i zeus_secrets.label (80).
+  namn text not null default '' check (namn ~ '^[a-z0-9_-]{0,30}$'),
   env_namn text check (env_namn is null or env_namn ~ '^[A-Z][A-Z0-9_]{1,63}$'),
   status text not null default 'kravs' check (status in ('kravs', 'fragad', 'vantar_agare', 'klar', 'avbojd')),
   kalla text not null check (kalla in ('mandat', 'plan', 'zeus', 'agare')),
@@ -213,9 +217,10 @@ begin
   return v_id;
 end $$;
 
--- En träff på ett nyckelord räknas bara när
---   * ingen negation (ingen, inget, inga, utan, inte, ej, saknar, no, not, without) står inom tre ord före, i samma
---     sats: fönstret slutar vid . , ; : ! ? (också vid värdeavgränsaren ' . '), så att en negation inte läcker över, och
+-- En träff på ett nyckelord (hela ord: \m...\M) räknas bara när
+--   * ingen negation (ingen, inget, inga, utan, inte, ej, saknar, no, not, without, don't, nobody, never) står inom sex
+--     ord före, i samma sats: fönstret slutar vid . , ; : ! ? (också vid värdeavgränsaren ' . '), så att en negation inte
+--     läcker över (sex ord, inte fem: "utan några som helst krav på inloggning" har negationen sex ord före), och
 --   * ordet inte följs av "behövs ej", "behövs inte", "krävs ej", "krävs inte" eller "(is) not required".
 create function public.zeus_projekt_tjanst_traff_401(p_text text, p_monster text)
 returns boolean language plpgsql immutable set search_path = public as $$
@@ -223,8 +228,8 @@ declare
   m text[];
 begin
   for m in select regexp_matches(coalesce(p_text, ''),
-             '((?:[^\s.,;:!?]+\s+){0,3})(' || p_monster || ')((?:\s+[^\s.,;:!?]+){0,3})', 'g') loop
-    continue when coalesce(m[1], '') ~ '(^|\s)(ingen|inget|inga|utan|inte|ej|saknar|no|not|without)(\s|$)';
+             '((?:[^\s.,;:!?]+\s+){0,6})(\m(?:' || p_monster || ')\M)((?:\s+[^\s.,;:!?]+){0,3})', 'g') loop
+    continue when coalesce(m[1], '') ~ '(^|\s)(ingen|inget|inga|utan|inte|ej|saknar|no|not|without|don''t|nobody|never)(\s|$)';
     continue when coalesce(m[3], '') ~ '^\s+((behövs|krävs)\s+(ej|inte)|(is\s+)?not\s+required)(\s|$)';
     return true;
   end loop;
@@ -235,6 +240,23 @@ end $$;
 create function public.zeus_projekt_tjanst_slag_401(p_typ text)
 returns text language sql immutable set search_path = public as $$
   select case p_typ when 'stripe' then 'stripe' when 'supabase' then 'supabase' when 'doman' then null else 'annan' end
+$$;
+
+-- Den exakta etiketten för en tjänsts nyckel: projekt:<id>:<typ>, och för en extern nyckel projekt:<id>:api:<namn>.
+-- Etiketten binder nyckeln till projektet och till just den tjänsten; den är ägarens samtycke till kopplingen.
+create function public.zeus_projekt_tjanst_etikett_401(p_project uuid, p_typ text, p_namn text)
+returns text language sql immutable set search_path = public as $$
+  select case p_typ when 'doman' then null
+                    when 'extern_api_nyckel' then 'projekt:' || p_project || ':api' || coalesce(nullif(':' || p_namn, ':'), '')
+                    else 'projekt:' || p_project || ':' || p_typ end
+$$;
+
+-- Sant när nyckeln ligger i arbetsytan zeus eller tillhör en nyckelgrupp med en aktiv rad där (Zeus egna nycklar).
+create function public.zeus_projekt_tjanst_zeusnyckel_401(p_secret uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from zeus_secrets z join zeus_secrets g on g.grupp_id = z.grupp_id
+                   join zeus_workspaces w on w.id = g.workspace_id
+                  where z.id = p_secret and w.slug = 'zeus' and (g.aktiv or g.id = z.id))
 $$;
 
 -- Bara värdena i ett JSON-dokument (strängar på alla nivåer), aldrig nycklarna.
@@ -290,17 +312,17 @@ begin
   end if;
   v_text := lower(zeus_projekt_tjanst_varden_401(v_plan) || ' . ' ||
                   zeus_projekt_tjanst_varden_401(v_krit));
-  if zeus_projekt_tjanst_traff_401(v_text, 'betalning|betallänk|kassa|payment|checkout|stripe') then
+  if zeus_projekt_tjanst_traff_401(v_text, 'betallänk(en|ar)?|kassa(n)?|checkout|stripe|payment links?') then
     perform zeus_projekt_tjanst_lagg_401(p_project, 'stripe', '', 'plan',
       'Den godkända planen eller kriterierna tar betalt; betalningen kräver ett Stripe-konto med nyckel.');
   end if;
   if zeus_projekt_tjanst_traff_401(v_text,
-       'kontaktformulär|formulär|nyhetsbrev|väntelista|e-post|epost|mejl|e-?mail|contact form|newsletter') then
+       'kontaktformulär(et|en)?|formulär(et|en)?|nyhetsbrev(et)?|väntelista(n)?|e-post(en)?|epost(en)?|mejl(et|en)?|e-?mails?|contact forms?|newsletters?') then
     perform zeus_projekt_tjanst_lagg_401(p_project, 'epost', '', 'plan',
       'Den godkända planen eller kriterierna tar emot formulär eller skickar e-post; det behöver en e-postleverantör.');
   end if;
   if zeus_projekt_tjanst_traff_401(v_text,
-       'inloggning|logga in|användarkonto|databas|supabase|login|log in|sign in|user account|database') then
+       'inloggning(en|ar)?|logga in|användarkonto(t|n)?|databas(en|er)?|supabase|login|log in|sign in|user accounts?|databases?') then
     perform zeus_projekt_tjanst_lagg_401(p_project, 'supabase', '', 'plan',
       'Den godkända planen eller kriterierna kräver inloggning eller en databas; det kräver ett eget Supabase-projekt.');
   end if;
@@ -308,7 +330,7 @@ begin
     perform zeus_projekt_tjanst_lagg_401(p_project, 'doman', '', 'plan',
       'Den godkända planen eller kriterierna kräver en egen domän i stället för projektets vercel.app-adress.');
   end if;
-  if zeus_projekt_tjanst_traff_401(v_text, 'api-?nyckel|api[- ]?key') then
+  if zeus_projekt_tjanst_traff_401(v_text, 'api-?nyckel(n|ar)?|api[- ]?keys?') then
     perform zeus_projekt_tjanst_lagg_401(p_project, 'extern_api_nyckel', '', 'plan',
       'Den godkända planen eller kriterierna kräver en extern tjänst med API-nyckel.');
   end if;
@@ -323,7 +345,7 @@ begin
     raise exception 'zeus_spärr: bara molnet begär en tjänst (401)';
   end if;
   if p_typ is null or p_typ not in ('stripe', 'epost', 'supabase', 'doman', 'extern_api_nyckel')
-     or coalesce(p_namn, '') !~ '^[a-z0-9_-]{0,40}$' or length(coalesce(p_motivering, '')) < 3
+     or coalesce(p_namn, '') !~ '^[a-z0-9_-]{0,30}$' or length(coalesce(p_motivering, '')) < 3
      or not exists (select 1 from board_projects where id = p_project) then
     raise exception 'zeus_spärr: okänd tjänst, ogiltigt namn eller okänt projekt (401)';
   end if;
@@ -354,7 +376,8 @@ begin
          string_agg(zeus_projekt_tjanst_text_401(t.typ) || ' (' || t.motivering || ')', '; ' order by t.created_at),
          sum(coalesce(t.kostnad_sek_man, 0)), bool_or(t.typ = 'extern_api_nyckel'),
          string_agg(case when t.typ = 'doman' then 'egen domän: köp domänen och peka den mot projektets Vercel-projekt'
-                         else zeus_projekt_tjanst_text_401(t.typ) || ': slaget ' || zeus_projekt_tjanst_slag_401(t.typ) end,
+                         else zeus_projekt_tjanst_text_401(t.typ) || ': slaget ' || zeus_projekt_tjanst_slag_401(t.typ)
+                              || ' och etiketten ' || zeus_projekt_tjanst_etikett_401(t.project_id, t.typ, t.namn) end,
                     '; ' order by t.created_at)
     into v_ids, v_typer, v_lista, v_kostnad, v_nyckel, v_gor
     from zeus_projekt_tjanst t where t.project_id = p_project and t.status in ('kravs', 'fragad');
@@ -368,9 +391,9 @@ begin
                || case when 'stripe' = any(v_typer) then ', plus Stripes avgift per köp' else '' end
                || case when 'supabase' = any(v_typer) then '; Supabases betalda nivå kostar cirka 270 kr per månad' else '' end
                || '. Inget annat i projektet stoppas medan frågan väntar.', 4000),
-          left('Skaffa kontona och spara varje nyckel under Nycklar i arbetsytan projekt med etiketten projekt:' || p_project
-               || ' och slaget: ' || v_gor || '. Zeus kopplar nyckeln själv inom en timme och sätter den i projektets '
-               || 'Vercel-miljö, aldrig i repot. Ingen SQL behövs.', 1000),
+          left('Skaffa kontona och spara varje nyckel under Nycklar i arbetsytan projekt, med exakt det slag och den '
+               || 'etikett som står här: ' || v_gor || '. Zeus kopplar nyckeln själv inom en timme och sätter den i '
+               || 'projektets Vercel-miljö, aldrig i repot. Ingen SQL behövs.', 1000),
           'Tjänsterna avböjs för projektet, och Claude får ett ärende att planera om projektet utan dem.',
           case when v_kostnad > 0 then v_kostnad end, 'projektpuls', p_project, 'normal',
           'Ja om projektet ska ha funktionerna som kräver tjänsterna; annars nej.',
@@ -407,16 +430,16 @@ begin
     end if;
   else
     v_kind := zeus_projekt_tjanst_slag_401(t.typ);
-    select z.id, z.kind, z.aktiv, z.label, w.slug into s
+    select z.id, z.kind, z.aktiv, z.label, w.slug, zeus_projekt_tjanst_zeusnyckel_401(z.id) as zeus into s
       from zeus_secrets z join zeus_workspaces w on w.id = z.workspace_id where z.id = p_secret;
     if s.id is null or s.aktiv is not true or s.kind <> v_kind then
       raise exception 'zeus_spärr: nyckeln saknas, är inaktiv eller är av fel slag (väntat %) (401)', v_kind;
     end if;
-    -- Bara en projektbunden nyckel: aldrig en nyckel i Zeus arbetsyta (den som zeus_edge_read_secret läser) och
-    -- aldrig en nyckel för ett annat projekt.
-    if s.slug = 'zeus' or s.label is distinct from 'projekt:' || t.project_id then
-      raise exception 'zeus_spärr: nyckeln är inte bunden till projektet (etiketten projekt:% utanför arbetsytan zeus krävs) (401)',
-        t.project_id;
+    -- Bara en nyckel bunden till projektet och tjänsten: aldrig en nyckel i Zeus arbetsyta eller i en nyckelgrupp med en
+    -- aktiv rad där (den som zeus_edge_read_secret läser), aldrig en nyckel för ett annat projekt eller en annan tjänst.
+    if s.slug = 'zeus' or s.zeus or s.label is distinct from zeus_projekt_tjanst_etikett_401(t.project_id, t.typ, t.namn) then
+      raise exception 'zeus_spärr: nyckeln är inte bunden till projektet och tjänsten (etiketten % utanför Zeus nycklar krävs) (401)',
+        zeus_projekt_tjanst_etikett_401(t.project_id, t.typ, t.namn);
     end if;
   end if;
   perform set_config('zeus.tjanst_fn', '1', true);
@@ -678,22 +701,29 @@ declare
   v_nya int := 0;
   v_bunt text;
 begin
-  for t in select x.id, x.typ, zeus_projekt_tjanst_slag_401(x.typ) as slag from zeus_projekt_tjanst x
+  for t in select x.id, x.typ, zeus_projekt_tjanst_slag_401(x.typ) as slag,
+                  zeus_projekt_tjanst_etikett_401(x.project_id, x.typ, x.namn) as etikett from zeus_projekt_tjanst x
             where x.project_id = p_project and x.status = 'vantar_agare' and x.typ <> 'doman' order by x.created_at loop
     select array_agg(z.id order by z.nyckel_satt_den desc) into v_kand
       from zeus_secrets z join zeus_workspaces w on w.id = z.workspace_id
-     where z.aktiv and z.kind = t.slag and z.label = 'projekt:' || p_project and w.slug <> 'zeus';
+     where z.aktiv and z.kind = t.slag and z.label = t.etikett and w.slug <> 'zeus'
+       and not zeus_projekt_tjanst_zeusnyckel_401(z.id);
     if coalesce(array_length(v_kand, 1), 0) = 1 then
       perform zeus_projekt_tjanst_koppla_401(t.id, v_kand[1]);
       update zeus_agarbeslut set status = 'inaktuell' where bunt = 'projektpuls:nyckelval:' || t.id and status = 'vantar';
     elsif coalesce(array_length(v_kand, 1), 0) > 1 then
       v_bunt := 'projektpuls:nyckelval:' || t.id;
-      if not exists (select 1 from zeus_agarbeslut where bunt = v_bunt and status = 'vantar') then
+      -- En fråga per kandidatmängd: efter ett svar ställs den inte om så länge samma nycklar är kandidater.
+      update zeus_agarbeslut set status = 'inaktuell'
+       where bunt = v_bunt and status = 'vantar'
+         and (detaljer::jsonb -> 'kandidater') is distinct from to_jsonb(v_kand);
+      if not exists (select 1 from zeus_agarbeslut where bunt = v_bunt and status <> 'inaktuell'
+                       and (detaljer::jsonb -> 'kandidater') = to_jsonb(v_kand)) then
         insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet,
                                      rekommendation, alternativ, bunt, kategori, detaljer)
         values ('ovrigt', left('Flera nycklar för ' || zeus_projekt_tjanst_text_401(t.typ) || ': vilken gäller?', 200),
-                left('Det finns ' || array_length(v_kand, 1) || ' aktiva nycklar av slaget ' || t.slag || ' med etiketten projekt:'
-                     || p_project || '. Zeus kopplar ingen av dem förrän bara en återstår.', 4000),
+                left('Det finns ' || array_length(v_kand, 1) || ' aktiva nycklar av slaget ' || t.slag || ' med etiketten '
+                     || t.etikett || '. Zeus kopplar ingen av dem förrän bara en återstår.', 4000),
                 'Inaktivera under Nycklar de nycklar som inte gäller; Zeus kopplar den som återstår inom en timme.',
                 'Ingen nyckel kopplas; tjänsten väntar.', 'projektpuls', p_project, 'normal',
                 'Behåll bara den nyckel som ska användas.',
@@ -972,6 +1002,8 @@ revoke all on function public.zeus_projekt_tjanst_text_401(text) from public, an
 revoke all on function public.zeus_projekt_tjanst_lagg_401(uuid, text, text, text, text) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_projekt_tjanst_traff_401(text, text) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_projekt_tjanst_slag_401(text) from public, anon, authenticated, service_role;
+revoke all on function public.zeus_projekt_tjanst_etikett_401(uuid, text, text) from public, anon, authenticated, service_role;
+revoke all on function public.zeus_projekt_tjanst_zeusnyckel_401(uuid) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_projekt_tjanst_auto_401(uuid) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_projekt_tjanst_varden_401(jsonb) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_projekt_tjanst_krav_401(uuid) from public, anon, authenticated, service_role;

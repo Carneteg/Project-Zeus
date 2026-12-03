@@ -71,16 +71,16 @@ values (gen_random_uuid(), '40100000-0000-4000-8000-000000000001', 'lk-401000000
 -- Nycklar (Vault-stubben): Zeus egen Stripe-nyckel, en projektnyckel med fel etikett och två projektbundna nycklar.
 insert into zeus_secrets (id, grupp_id, workspace_id, kind, label, vault_secret_id, last4, status, aktiv, nyckel_satt_den)
 values ('40100000-0000-4000-8000-0000000000c0', gen_random_uuid(), (select zeus from ws401), 'stripe',
-        'projekt:40100000-0000-4000-8000-000000000001', vault.create_secret('sk_test_ZEUS_EGEN_401'), '_401', 'fungerar',
+        'projekt:40100000-0000-4000-8000-000000000001:stripe', vault.create_secret('sk_test_ZEUS_EGEN_401'), '_401', 'fungerar',
         true, now() - interval '2 days'),
        ('40100000-0000-4000-8000-0000000000c9', gen_random_uuid(), (select projekt from ws401), 'stripe',
-        'projekt:40100000-0000-4000-8000-000000000002', vault.create_secret('sk_test_ANNAT_PROJEKT_401'), '_401',
+        'projekt:40100000-0000-4000-8000-000000000002:stripe', vault.create_secret('sk_test_ANNAT_PROJEKT_401'), '_401',
         'fungerar', true, now() - interval '2 days'),
        ('40100000-0000-4000-8000-0000000000c1', gen_random_uuid(), (select projekt from ws401), 'stripe',
-        'projekt:40100000-0000-4000-8000-000000000001', vault.create_secret('sk_test_PROV401_HEMLIGT_VARDE'), '_VARDE',
+        'projekt:40100000-0000-4000-8000-000000000001:stripe', vault.create_secret('sk_test_PROV401_HEMLIGT_VARDE'), '_VARDE',
         'fungerar', true, now() - interval '1 day'),
        ('40100000-0000-4000-8000-0000000000c2', gen_random_uuid(), (select projekt from ws401), 'stripe',
-        'projekt:40100000-0000-4000-8000-000000000001', vault.create_secret('sk_test_PROV401_NY_NYCKEL'), '_NYCK',
+        'projekt:40100000-0000-4000-8000-000000000001:stripe', vault.create_secret('sk_test_PROV401_NY_NYCKEL'), '_NYCK',
         'fungerar', true, now() - interval '1 hour'),
        ('40100000-0000-4000-8000-0000000000c3', gen_random_uuid(), (select zeus from ws401), 'vercel', 'Zeus Vercel',
         vault.create_secret('vercel_PROV401_TOKEN'), 'OKEN', 'fungerar', true, now() - interval '1 day');
@@ -274,6 +274,18 @@ insert into prov401 select 27, 'negationer, satsgränser, efterföljande "behöv
   and not zeus_projekt_tjanst_traff_401('ingen betalning, men e-post till ägaren', 'betalning|betallänk|kassa|payment|checkout|stripe')
   and zeus_projekt_tjanst_traff_401('ingen inloggning. kontaktformulär finns', 'kontaktformulär|formulär|e-post|epost|mejl|e-?mail')
   and not zeus_projekt_tjanst_traff_401('a database is not required', 'databas|database');
+insert into prov401 select 29, 'hela ord, sex ords fönster, don''t/nobody: inga falska träffar',
+  not zeus_projekt_tjanst_traff_401('betalning via swish', 'betallänk(en|ar)?|kassa(n)?|checkout|stripe|payment links?')
+  and not zeus_projekt_tjanst_traff_401('betalningsvillkor', 'betallänk(en|ar)?|kassa(n)?|checkout|stripe|payment links?')
+  and not zeus_projekt_tjanst_traff_401('kassaflöde', 'betallänk(en|ar)?|kassa(n)?|checkout|stripe|payment links?')
+  and zeus_projekt_tjanst_traff_401('köp via betallänken', 'betallänk(en|ar)?|kassa(n)?|checkout|stripe|payment links?')
+  and not zeus_projekt_tjanst_traff_401('utan några som helst krav på inloggning', 'inloggning(en|ar)?|login|databas(en|er)?')
+  and not zeus_projekt_tjanst_traff_401('nobody needs login', 'inloggning(en|ar)?|login|databas(en|er)?')
+  and not zeus_projekt_tjanst_traff_401('don''t need login', 'inloggning(en|ar)?|login|databas(en|er)?')
+  and zeus_projekt_tjanst_traff_401('data sparas i databasen', 'inloggning(en|ar)?|login|databas(en|er)?')
+  and not zeus_projekt_tjanst_traff_401('e-postadress visas för kontakt', 'e-post(en)?|epost(en)?|mejl(et|en)?|e-?mails?')
+  -- "notifications by email" är en riktig träff: aviseringar per e-post kräver en e-postleverantör.
+  and zeus_projekt_tjanst_traff_401('notifications by email', 'e-post(en)?|epost(en)?|mejl(et|en)?|e-?mails?');
 insert into prov401 select 28, 'frågan säger exakt vad ägaren gör: slaget, etiketten och att Zeus kopplar själv inom en timme',
   exists (select 1 from zeus_agarbeslut where bunt = 'projektpuls:tjanster:40100000-0000-4000-8000-000000000001'
             and vid_ja like '%etiketten projekt:40100000-0000-4000-8000-000000000001%' and vid_ja like '%slaget stripe%'
@@ -283,7 +295,7 @@ insert into prov401 select 28, 'frågan säger exakt vad ägaren gör: slaget, e
 select nr, ok, namn from prov401 order by nr;
 do $$ declare n int; begin
   select count(*) into n from prov401 where ok is not true;
-  if n > 0 or (select count(*) from prov401) <> 28 then
+  if n > 0 or (select count(*) from prov401) <> 29 then
     raise exception '401: % av % prov föll', n, (select count(*) from prov401);
   end if;
 end $$;
@@ -347,7 +359,7 @@ select ('40100000-0000-4000-8000-2000000000' || x)::uuid, gen_random_uuid(), 300
   from unnest(array['0a', '0b', '0c']) x;
 insert into zeus_secrets (id, grupp_id, workspace_id, kind, label, vault_secret_id, last4, status, aktiv, nyckel_satt_den)
 select ('40100000-0000-4000-8000-2000000000' || k)::uuid, gen_random_uuid(),
-       (select id from zeus_workspaces where slug = w), 'stripe', 'projekt:40100000-0000-4000-8000-2000000000' || p,
+       (select id from zeus_workspaces where slug = w), 'stripe', 'projekt:40100000-0000-4000-8000-2000000000' || p || ':stripe',
        vault.create_secret('sk_test_AUTO401_' || k), right(k, 4), 'fungerar', true, now() - interval '1 hour'
   from (values ('a1', '0a', 'projekt'), ('b1', '0b', 'projekt'), ('b2', '0b', 'projekt'), ('c1', '0c', 'zeus')) v(k, p, w);
 set local session_replication_role = origin;
@@ -372,10 +384,81 @@ insert into auto401 select 3, 'en nyckel i Zeus arbetsyta kopplas aldrig',
 select zeus_projektpuls_401();
 insert into auto401 select 4, 'nyckelfrågan ställs bara en gång',
   (select count(*) from zeus_agarbeslut where bunt like 'projektpuls:nyckelval:%') = 1;
+-- Efter ägarens svar ställs den inte om så länge kandidaterna är desamma; en ny kandidat ger en ny fråga.
+select set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com"}', true);
+update zeus_agarbeslut set status = 'nej', besvarad_at = now() where bunt like 'projektpuls:nyckelval:%' and status = 'vantar';
+select set_config('request.jwt.claims', '', true);
+select zeus_projektpuls_401();
+insert into auto401 select 5, 'efter ett svar ställs nyckelfrågan inte om med samma kandidater',
+  (select count(*) from zeus_agarbeslut where bunt like 'projektpuls:nyckelval:%') = 1;
+set local session_replication_role = replica;
+insert into zeus_secrets (id, grupp_id, workspace_id, kind, label, vault_secret_id, last4, status, aktiv, nyckel_satt_den)
+values ('40100000-0000-4000-8000-2000000000b3', gen_random_uuid(), (select id from zeus_workspaces where slug = 'projekt'),
+        'stripe', 'projekt:40100000-0000-4000-8000-20000000000b:stripe', vault.create_secret('sk_test_AUTO401_b3'), '0_b3',
+        'fungerar', true, now());
+set local session_replication_role = origin;
+select zeus_projektpuls_401();
+insert into auto401 select 6, 'en ändrad kandidatmängd ger en ny fråga',
+  (select count(*) from zeus_agarbeslut where bunt like 'projektpuls:nyckelval:%' and status = 'vantar') = 1
+  and (select count(*) from zeus_agarbeslut where bunt like 'projektpuls:nyckelval:%') = 2;
+-- Slaget annan: e-post och en extern nyckel kopplas var och en till sin egen tjänst via etiketten; en nyckel i en grupp
+-- med en aktiv rad i Zeus arbetsyta kopplas aldrig.
+set local session_replication_role = replica;
+insert into board_projects (id, name, status, phase, created_at) values
+  ('40100000-0000-4000-8000-20000000000d', 'Prov 401 annan', 'aktiv', 'Bygge', now() - interval '10 days'),
+  ('40100000-0000-4000-8000-20000000000e', 'Prov 401 zeusgrupp', 'aktiv', 'Bygge', now() - interval '10 days');
+insert into zeus_projektmandat (project_id, ide_id, budget_bygge_sek, budget_verktyg_sek, budget_annonser_sek, mandat, kalla,
+                                budget_utskick_sek)
+values ('40100000-0000-4000-8000-20000000000d', gen_random_uuid(), 300, 0, 0, '{utskick}', 'import', 100),
+       ('40100000-0000-4000-8000-20000000000e', gen_random_uuid(), 300, 0, 0, '{salja}', 'import', 0);
+insert into zeus_secrets (id, grupp_id, workspace_id, kind, label, vault_secret_id, last4, status, aktiv, nyckel_satt_den)
+values ('40100000-0000-4000-8000-2000000000d1', gen_random_uuid(), (select id from zeus_workspaces where slug = 'projekt'),
+        'annan', 'projekt:40100000-0000-4000-8000-20000000000d:epost', vault.create_secret('epost_AUTO401_d1'), '0_d1',
+        'fungerar', true, now()),
+       ('40100000-0000-4000-8000-2000000000d2', gen_random_uuid(), (select id from zeus_workspaces where slug = 'projekt'),
+        'annan', 'projekt:40100000-0000-4000-8000-20000000000d:api:karta', vault.create_secret('karta_AUTO401_d2'), '0_d2',
+        'fungerar', true, now()),
+       ('40100000-0000-4000-8000-2000000000e1', '40100000-0000-4000-8000-2000000000e9', (select id from zeus_workspaces where slug = 'projekt'),
+        'stripe', 'projekt:40100000-0000-4000-8000-20000000000e:stripe', vault.create_secret('sk_test_AUTO401_e1'), '0_e1',
+        'fungerar', true, now()),
+       ('40100000-0000-4000-8000-2000000000e0', '40100000-0000-4000-8000-2000000000e9', (select id from zeus_workspaces where slug = 'zeus'),
+        'stripe', 'Zeus Stripe', vault.create_secret('sk_test_AUTO401_e0'), '0_e0', 'fungerar', true, now());
+set local session_replication_role = origin;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+select zeus_projekt_tjanst_begar_401('40100000-0000-4000-8000-20000000000d', 'extern_api_nyckel', 'karta', 'Kartan kräver en API-nyckel.');
+select set_config('request.jwt.claims', '', true);
+select zeus_projektpuls_401();
+select set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com"}', true);
+insert into auto401 select 7, 'frågan visar den exakta etiketten för varje tjänst',
+  exists (select 1 from zeus_agarbeslut where bunt = 'projektpuls:tjanster:40100000-0000-4000-8000-20000000000d'
+            and status = 'vantar' and vid_ja like '%projekt:40100000-0000-4000-8000-20000000000d:epost%'
+            and vid_ja like '%projekt:40100000-0000-4000-8000-20000000000d:api:karta%');
+update zeus_agarbeslut set status = 'ja', besvarad_at = now()
+ where bunt in ('projektpuls:tjanster:40100000-0000-4000-8000-20000000000d',
+                'projektpuls:tjanster:40100000-0000-4000-8000-20000000000e') and status = 'vantar';
+select set_config('request.jwt.claims', '', true);
+select zeus_projektpuls_401();
+insert into auto401 select 8, 'e-postnyckeln kopplas bara till e-post och kartnyckeln bara till den externa tjänsten',
+  (select secret_id from zeus_projekt_tjanst where project_id = '40100000-0000-4000-8000-20000000000d' and typ = 'epost')
+    = '40100000-0000-4000-8000-2000000000d1'
+  and (select secret_id from zeus_projekt_tjanst where project_id = '40100000-0000-4000-8000-20000000000d'
+         and typ = 'extern_api_nyckel' and namn = 'karta') = '40100000-0000-4000-8000-2000000000d2'
+  and (select env_namn from zeus_projekt_tjanst where project_id = '40100000-0000-4000-8000-20000000000d'
+         and typ = 'extern_api_nyckel') = 'KARTA_API_KEY';
+insert into auto401 select 9, 'en nyckelgrupp med en aktiv rad i Zeus arbetsyta kopplas aldrig',
+  exists (select 1 from zeus_projekt_tjanst where project_id = '40100000-0000-4000-8000-20000000000e' and typ = 'stripe'
+            and status = 'vantar_agare' and secret_id is null);
+do $$ begin
+  perform zeus_projekt_tjanst_koppla_401((select id from zeus_projekt_tjanst
+    where project_id = '40100000-0000-4000-8000-20000000000e' and typ = 'stripe'), '40100000-0000-4000-8000-2000000000e1');
+  update auto401 set ok = false where nr = 9;
+exception when others then
+  update auto401 set ok = ok and sqlerrm like '%inte bunden%' where nr = 9;
+end $$;
 select nr, ok, namn from auto401 order by nr;
 do $$ declare n int; begin
   select count(*) into n from auto401 where ok is not true;
-  if n > 0 or (select count(*) from auto401) <> 4 then
+  if n > 0 or (select count(*) from auto401) <> 9 then
     raise exception '401 auto: % av % prov föll', n, (select count(*) from auto401);
   end if;
 end $$;
