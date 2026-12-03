@@ -50,7 +50,7 @@ class ArbetslageWorkflow(unittest.TestCase):
         permissions = self.header.split("permissions:", 1)[1].split("concurrency:", 1)[0]
         self.assertEqual(
             {line.strip() for line in permissions.splitlines() if line.strip()},
-            {"contents: read", "pull-requests: read", "checks: read"},
+            {"contents: read", "pull-requests: read", "checks: read", "actions: read"},
         )
         self.assertEqual(self.text.count("SUPABASE_SERVICE_ROLE_KEY"), 2)
         self.assertIn("GITHUB_TOKEN: ${{ github.token }}", self.jobs)
