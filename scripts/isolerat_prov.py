@@ -117,6 +117,7 @@ SELFTEST_UPPSKJUTNA = (
     "373_granskarprov.sql",
     "375_rollhandelse.sql",
     "388_g0_intag_och_status.sql",
+    "400_g0_kedja.sql",
 )
 # Den driftlika basen har 364 installerad. Lägg 374 sist så att även
 # 364:s självtest får rätt fixtur; den enklare CI-basen saknar 364.
