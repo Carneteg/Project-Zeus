@@ -10,12 +10,16 @@ export const UNACKNOWLEDGED_HOLD_MS = 60 * 60 * 1000;
 export type Receipt = {
   id: string; provider: string; model: string; workspace_id: string; klass: string;
   status: string; created_at: string; tokens_out: number | null;
-  kostnad_sek: number | string | null; godkand: boolean | null; fel?: string | null;
+  kostnad_sek: number | string | null; godkand: boolean | null; fel?: string | null; task_id?: string | null;
 };
+/** Felet för en styrflagga (index.ts: governance_escalation) eller ett underkänt strukturerat svar (core.ts). */
+export const INNEHALLSOMDOME = /^governance_escalation: |: ogiltigt strukturerat svar: /;
 export type Evidence = { history: Receipt[]; active: number; blocker: string | null; capability_not_before?: string;
   /** 293: the provbank workspace's own short model lock points at this route. A benchmark call there is
    * itself how capability is established, so a missing receipt is not a blocker. Nothing else is relaxed. */
-  provbank?: boolean };
+  provbank?: boolean;
+  /** Uppdraget som modellen väljs för; ett innehållsomdöme i just det uppdraget spärrar modellen där. */
+  task_id?: string | null };
 export type Assessment = {
   provider: string; model: string; eligible: boolean; reason: string;
   receipt_id: string | null; receipt_at: string | null; approved: number; rejected: number;
@@ -78,9 +82,14 @@ export function assess(route: Route, price: Price | undefined, evidence: Evidenc
   // 2026-11-25 (cursor-vaxel-kvittering): efter UNACKNOWLEDGED_HOLD_MS klingar felet av så familjen
   // inte stängs ute permanent (mistral-small / gpt-6-luna ≈120 hopp/dygn). Klar efter fel = kvittering
   // som tidigare; lyckat kontrollprov som skriver klar kvitterar också.
+  // G0-körning 2 (2026-12-02): en styrflagga ([GOVERNANCE_FLAG], fel governance_escalation) eller ett underkänt
+  // strukturerat svar är modellens omdöme om innehållet, ingen driftstörning: det spärrar inte modellen för andra
+  // uppdrag. Inom samma uppdrag räknas det (så att nästa försök där går till en annan modell).
+  const omdome=(r: Receipt)=>r.status==='fel'&&typeof r.fel==='string'&&INNEHALLSOMDOME.test(r.fel)&&
+    !(evidence.task_id!=null&&r.task_id===evidence.task_id);
   const latest=history.filter(r=>['klar','fel'].includes(r.status)&&freshCapability(r.created_at,now)&&
     (keyEpoch===null||timestampMicros(r.created_at)!>=keyEpoch)&&
-    !(r.status==='fel'&&typeof r.fel==='string'&&/_before_transport$/.test(r.fel)))
+    !(r.status==='fel'&&typeof r.fel==='string'&&/_before_transport$/.test(r.fel))&&!omdome(r))
     .sort((x,y)=>Number(timestampMicros(y.created_at)!-timestampMicros(x.created_at)!))[0];
   if (latest && latest.status==='fel' && evidence.provbank !== true) {
     const felAt=timestampMicros(latest.created_at)!;
@@ -126,15 +135,22 @@ export type ReadDb = (path: string, init?: RequestInit) => Promise<unknown>;
 /** Read a bounded, explicitly recorded quality sample per model. Load is read
  * separately so a busy model is not mistaken for idle when history is capped.
  * Any truncated active set or failed read makes that candidate ineligible. */
-export async function evidence(db: ReadDb, route: Route, workspace: string, klass: string): Promise<Evidence> {
+export async function evidence(db: ReadDb, route: Route, workspace: string, klass: string, taskId: string | null = null): Promise<Evidence> {
   const providerFilter=`provider=eq.${encodeURIComponent(route.provider)}&model=eq.${encodeURIComponent(route.model)}`;
   const filter=`workspace_id=eq.${encodeURIComponent(workspace)}&${providerFilter}`;
   try {
     const [history,active]=await Promise.all([
-      db(`zeus_vaxel_log?${filter}&klass=eq.${encodeURIComponent(klass)}&select=id,provider,model,workspace_id,klass,status,created_at,tokens_out,kostnad_sek,godkand,fel&status=in.(klar,fel)&order=created_at.desc,id.desc&limit=100`),
+      db(`zeus_vaxel_log?${filter}&klass=eq.${encodeURIComponent(klass)}&select=id,provider,model,workspace_id,klass,status,created_at,tokens_out,kostnad_sek,godkand,fel,task_id&status=in.(klar,fel)&order=created_at.desc,id.desc&limit=100`),
       db(`zeus_vaxel_log?${providerFilter}&status=eq.reserverad&select=id&limit=1001`),
     ]);
     if (!Array.isArray(history) || !Array.isArray(active) || active.length>=1001) throw new Error('evidence_unknown');
-    return {history:history as Receipt[],active:active.length,blocker:null};
+    return {history:history as Receipt[],active:active.length,blocker:null,task_id:taskId};
   } catch { return {history:[],active:0,blocker:'evidence_read_failed'}; }
+}
+
+/** Växelns 409 ingen_modell efter modellvalet: varje kandidats faktiska skäl, kort (G0-körning 2, 2026-12-02: samma
+ *  text om kvittoregeln visades när skälet var anslutning och format). */
+export function ingenModellText(candidates: Pick<Assessment,'provider'|'model'|'reason'>[]): string {
+  const skal=candidates.map(x=>`${x.provider}/${x.model}: ${x.reason||'okänt'}`).join('; ');
+  return `ingen kandidat har förmåga, tillgänglighet och kostnad (${skal || 'inga kandidater'})`.slice(0,900);
 }

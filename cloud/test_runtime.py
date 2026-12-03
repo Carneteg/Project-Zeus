@@ -140,6 +140,49 @@ class RuntimeTests(unittest.TestCase):
                 policy = w.agent.run_agent.call_args.kwargs['tool_policy']
                 self.assertFalse(policy('write_file', {'path': path})['success'])
 
+    def test_project_bound_goal_gets_its_own_scope_never_zeus_or_another_projects(self):
+        # G0-körning 2 (byggplanen 0277ee9e, 2/12): Zeus-briefen ("Andra ... projekt ... ingår inte") och skrivbeskedet
+        # för Zeus-noter fick agenten att vägra och verifieraren att flagga projektisolering. Ett projektbundet mål får
+        # bara en neutral avgränsning till sitt eget projekt; två projekt parallellt får var sitt id och aldrig det andras.
+        # Verktygspolicyn är oförändrad.
+        (self.root / m.CONTEXT_FILE).write_bytes((REPO / m.CONTEXT_FILE).read_bytes())
+        a, b = '6d8f06ac-8bd8-49dc-9570-92fe20ff4474', '14ba21a7-1037-47fc-9eba-d9390f8303c8'
+        ide = '679bfa2a-cc21-4e6a-ab19-64b1790b953b'
+        fall = {
+            f'[TEXTLÄGE] [BYGGPLAN {a}] [KLASS:skriva] [KRITISK] Föreslå en byggplan.': a,
+            f'[TEXTLÄGE] [BYGGPLAN {b}] [KLASS:skriva] Föreslå en byggplan.': b,
+            f'[TEXTLÄGE] [OMPLANERA {b}] Planera om.': b,
+            f'[TEXTLÄGE] [PROJEKTANALYS {a}] omgång 1 mall 5 [KORT_STARTUNDERLAG_332] Rapport.': a,
+            f'[TEXTLÄGE] [KLASS:skriva] [PROJEKTLEDARE {b}] [KRITISK] Nästa handling.': b,
+            f'[TEXTLÄGE] [SYSTEMKARTA] IDE {ide} Rita kartan.': ide,
+            f'[TEXTLÄGE] [SYSTEMKARTA] {a} Rita projektets karta.': a,
+            '[TEXTLÄGE] Skriv en Zeus-not.': None,
+            f'[TEXTLÄGE] [KLASS:skriva] [UTREDNING {a}] Utred incidenten.': None,
+            f'Planera [BYGGPLAN {a}] i texten.': None,
+        }
+        for original_goal, pid in fall.items():
+            with self.subTest(goal=original_goal):
+                w, db = self.worker()
+                w.task['goal'] = original_goal
+                w.agent.run_agent = Mock(return_value={'status': 'completed'})
+                self.assertEqual(m.run_once(w, db, self.root), 0)
+                goal = w.agent.run_agent.call_args.args[0]
+                self.assertTrue(goal.startswith(original_goal))
+                tillagg = goal[len(original_goal):]
+                if pid:
+                    self.assertNotIn('ZEUS CONTEXT', tillagg)
+                    self.assertNotIn('Denna brief gäller', tillagg)
+                    self.assertNotIn('Zeus-noter', tillagg)
+                    self.assertIn(m.PROJEKTBUNDET_BESKED.format(id=pid), tillagg)
+                    for annat in {a, b, ide} - {pid}:
+                        self.assertNotIn(annat, tillagg)
+                else:
+                    self.assertIn('=== ZEUS CONTEXT ===', tillagg)
+                    self.assertIn('Arbeta endast med Zeus-noter i docs/cloud/.', tillagg)
+                    self.assertNotIn('AVGRÄNSNING', tillagg)
+                policy = w.agent.run_agent.call_args.kwargs['tool_policy']
+                self.assertFalse(policy('write_file', {'path': 'docs/rad/x.md', 'content': 'x'})['success'])
+
     def test_cloud_refuses_disabled_switchboard_before_claim(self):
         worker, db = self.worker()
         db.rows['zeus_installningar'][-1]['varde'] = False

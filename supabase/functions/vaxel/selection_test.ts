@@ -1,6 +1,7 @@
 
 import assert from 'node:assert/strict';
-import {assess,rank,evidence,CAPABILITY_MAX_AGE_MS, UNACKNOWLEDGED_HOLD_MS, PROVBANK_REASON, UNVERIFIED_REASON, UNACKNOWLEDGED_REASON, type Evidence, timestampMicros} from './selection.ts';
+import type { Price, Route } from './core.ts';
+import {assess,rank,evidence,CAPABILITY_MAX_AGE_MS, UNACKNOWLEDGED_HOLD_MS, PROVBANK_REASON, UNVERIFIED_REASON, UNACKNOWLEDGED_REASON, type Evidence, timestampMicros, ingenModellText} from './selection.ts';
 const now=new Date('2026-11-09T12:00:00Z');
 const request={max_tokens:100,messages:[{role:'user',content:'test'}]};
 const route=(provider: string,ordning=1)=>({provider,model:'model',ordning});
@@ -142,4 +143,30 @@ Deno.test('2026-11-25 kvittering: unacknowledged failure decays after HOLD; klar
   assert.equal(assess(u,price(u),{history:[felSen,klarEfter],active:0,blocker:null},request,'ws','skriva',now).reason,'eligible');
   // HOLD must be shorter than CAPABILITY so decay can happen inside the capability window.
   assert.ok(UNACKNOWLEDGED_HOLD_MS<CAPABILITY_MAX_AGE_MS);
+});
+
+Deno.test('G0 2026-12-02: ett innehållsomdöme (styrflagga, underkänt format) spärrar inte modellen för andra uppdrag',()=>{
+  const now=new Date('2026-12-02T18:00:00Z');
+  const route={provider:'openai',model:'gpt-6-luna',ordning:1} as Route;
+  const price={provider:'openai',model:'gpt-6-luna',aktiv:true,sek_per_mtok_in:1,sek_per_mtok_out:1} as Price;
+  const req={messages:[{role:'user',content:'x'}],max_tokens:100};
+  const rad=(fel:string,task:string)=>({id:'r1',provider:'openai',model:'gpt-6-luna',workspace_id:'ws',klass:'skriva',
+    status:'fel',created_at:'2026-12-02T17:50:00Z',tokens_out:10,kostnad_sek:0.01,godkand:null,fel,task_id:task});
+  for (const fel of ['governance_escalation: [GOVERNANCE_FLAG] Regel: x','gpt-6-luna: ogiltigt strukturerat svar: inget JSON-block']) {
+    const annat=assess(route,price,{history:[rad(fel,'t1')],active:0,blocker:null,task_id:'t2'},req,'ws','skriva',now);
+    assert.equal(annat.eligible,true,fel);
+    const samma=assess(route,price,{history:[rad(fel,'t1')],active:0,blocker:null,task_id:'t1'},req,'ws','skriva',now);
+    assert.equal(samma.reason,UNACKNOWLEDGED_REASON,fel);
+  }
+  // Ett driftfel spärrar som förut, också i andra uppdrag.
+  const drift=assess(route,price,{history:[rad('gpt-6-luna: HTTP 500','t1')],active:0,blocker:null,task_id:'t2'},req,'ws','skriva',now);
+  assert.equal(drift.reason,UNACKNOWLEDGED_REASON);
+});
+
+Deno.test('G0 2026-12-02: 409 ingen_modell anger varje kandidats skäl',()=>{
+  const t=ingenModellText([{provider:'anthropic',model:'claude-sonnet-5-5',reason:'connection_unavailable'},
+                           {provider:'mistral',model:'mistral-small-2603',reason:'output_config stöds inte i OpenAI-formatet'}]);
+  assert.ok(t.startsWith('ingen kandidat har förmåga, tillgänglighet och kostnad ('));
+  assert.ok(t.includes('anthropic/claude-sonnet-5-5: connection_unavailable'));
+  assert.ok(!t.includes('kvitterat'));
 });

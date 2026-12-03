@@ -51,7 +51,7 @@ import {
   type ResearchUsage, hoppOrsakKod, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
-import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, UNVERIFIED_REASON, type Assessment } from "./selection.ts";
+import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, UNVERIFIED_REASON, ingenModellText, type Assessment } from "./selection.ts";
 import { RECOVERY_SETTING, recoveryReason, providerResetAt, probeRequest, probeCapabilityOK, probeForm, probeStopp, sameRouteRetryMs, type RecoveryClaim } from "./recovery.ts";
 import { confirmedAttempt, confirmedRow, confirmedSettlement, type PaymentAttempt } from "./payment.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
@@ -474,7 +474,7 @@ Deno.serve(async (req: Request) => {
           } catch { blocker = "evidence_read_failed"; }
         }
         if (!blocker && !recoveredAvailable) blocker = keySkipReason(nyckel.get(route.provider),new Date(),viloMinuter);
-        const observed = blocker ? {history:[],active:0,blocker} : await evidence(db,route,wsId,r.klass);
+        const observed = blocker ? {history:[],active:0,blocker} : await evidence(db,route,wsId,r.klass,r.task_id ?? null);
         // 293: only the provbank test workspace, only its own lock (not an order's, an inquiry's or a probe's),
         // only the locked route. Keys, prices, budget, connection and load gates above still apply.
         const provbank = r.workspace === "provbank" && ws[0].is_test === true && !recoveryProbe && provbankLock !== null &&
@@ -500,11 +500,13 @@ Deno.serve(async (req: Request) => {
       if (lock && !order.length && assessed.some(x=>x.assessment.reason === "connection_unavailable")) {
         order = permitted;
       }
-      if (!order.length) return json(409,errorBody("ingen_modell","ingen kandidat har förmåga, tillgänglighet och kostnad; en modell som inte har kvitterat sitt senaste arbete får inget mer (driftstörning)",trace,null,hoppade));
+      // G0-körning 2: texten var densamma oavsett skäl; den anger nu varje kandidats faktiska skäl.
+      if (!order.length) return json(409,errorBody("ingen_modell",ingenModellText(assessed.map(x=>x.assessment)),trace,null,hoppade));
     }
 
     let lastError = "leverantören svarade inte";
     let lastProviderFailure: ProviderFailure | null = null;
+    let lastGovernance: string | null = null;
     let forsok = 0;
     let sameRouteRetried = false;
     for (let i = 0; i < order.length && forsok < maxForsok; i++) {
@@ -545,7 +547,7 @@ Deno.serve(async (req: Request) => {
         if (!recoveryProbe && (oldAssessment<0 || selectionCandidates[oldAssessment].assessment.reason === "policy_lock_excludes_candidate")) {
           // A database-owned fallback may append a route after initial ranking.
           // It needs the same current exact-role proof before a paid attempt.
-          const observed=await evidence(db,route,wsId,r.klass);
+          const observed=await evidence(db,route,wsId,r.klass,r.task_id ?? null);
           const current={route,assessment:assess(route,price,{...observed,capability_not_before:nyckel.get(route.provider)?.nyckel_satt_den??undefined},r.request,wsId,r.klass,new Date())};
           if(oldAssessment<0)selectionCandidates.push(current);else selectionCandidates[oldAssessment]=current;
         }
@@ -741,6 +743,9 @@ Deno.serve(async (req: Request) => {
       const started = Date.now();
       let status: number | null = null;
       let phase = "transport";
+      // G0-körning 2 (anropet 3eabdbd8, 2/12): HTTP 200 med känd usage men avräkningen föll. Den uträknade kostnaden
+      // och felets typ följer med i felraden, så att avstämningen har beloppet; reservationen behålls som förut.
+      let kandAvrakning: string | null = null;
       try {
         const res = await fetch(url, {
           method: "POST",
@@ -971,6 +976,8 @@ Deno.serve(async (req: Request) => {
         const cost = actualCostSek(usage, price!);
         if (!Number.isFinite(cost) || cost < 0) throw new Error("cost_invalid");
         phase = "accounting";
+        kandAvrakning = `beräknad kostnad ${cost.toFixed(4)} kr, tokens in ${(usage.input_tokens ?? 0) +
+          (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0)}, ut ${usage.output_tokens ?? 0}`;
         const flag = governanceFlag(svar.content);
         if (flag) {
           const escalation = `governance_escalation: ${flag}`;
@@ -981,7 +988,16 @@ Deno.serve(async (req: Request) => {
             fel: escalation.slice(0, 500),
             ...cacheFields(usage),
           });
-          return json(409, errorBody("internt_fel", escalation, trace, anropId, hoppade));
+          // G0-körning 2 (2026-12-02): en styrflagga är modellens omdöme om innehållet. Inom försökstaket
+          // (vaxel.max_forsok) prövas nästa kandidat, som i underkänt strukturerat svar; flaggar alla blir svaret
+          // eskaleringen som förut. Kontrollprov, las-stor och typat_beslut eskalerar direkt som förut.
+          lastGovernance = escalation;
+          lastError = `${route.model}: ${escalation}`;
+          rejectCandidate(route, "governance_flag");
+          if (recoveryProbe || lasStor || typat) {
+            return json(409, errorBody("internt_fel", escalation, trace, anropId, hoppade));
+          }
+          continue;
         }
         // Strukturerat svar: beslutet (fel, inte klar; nästa kandidat, inte tyst return)
         // ligger i struktureratSvarBeslut. Kostnaden bokförs så 353:s felspärr hoppar över modellen.
@@ -1036,7 +1052,8 @@ Deno.serve(async (req: Request) => {
         // reservation and never retry a different model on uncertain usage.
         // Do not expose raw exceptions: they may contain credentials or prompts.
         const accounting = phase === "accounting";
-        lastError = `${route.model}: ${accounting ? "bokforing_misslyckades" : "leverantorssvar_osakert"}; reservation behålls; HTTP ${status ?? "okänd"}`;
+        lastError = `${route.model}: ${accounting ? "bokforing_misslyckades" : "leverantorssvar_osakert"}; reservation behålls; HTTP ${status ?? "okänd"}` +
+          (accounting && kandAvrakning ? `; ${kandAvrakning}; ${e instanceof Error ? e.name : "okänt"}` : "");
         try {
           // Research (146): mark uncertain explicitly so zeus_vaxel_avstam finds the row.
           await finish(anropId, { ...((research || pilotBound) ? {status:"osaker"} : {}), latency_ms: Date.now() - started, fel: lastError });
@@ -1061,6 +1078,9 @@ Deno.serve(async (req: Request) => {
     }
     if (forsok === 0) {
       return json(409, errorBody("ingen_modell", `ingen modell i klassen ${r.klass} är tillgänglig för arbetsytan ${r.workspace}`, trace, null, hoppade));
+    }
+    if (lastGovernance) {
+      return json(409, errorBody("internt_fel", lastGovernance, trace, anropId, hoppade));
     }
     if (lastProviderFailure) {
       const refusal = providerFailureReply(lastProviderFailure, lastError, trace, anropId, hoppade);

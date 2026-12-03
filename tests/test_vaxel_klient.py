@@ -787,6 +787,36 @@ class AgentLoop(unittest.TestCase):
                                               if k == "agent_verification_unavailable"))
         self.assertFalse(any(k == "agent_verification_exhausted" for k, _ in events))
 
+    @staticmethod
+    def _vaxelfel(status, body):
+        return urllib.error.HTTPError("https://x.supabase.co/functions/v1/vaxel", status, "x", {}, io.BytesIO(body))
+
+    def test_a_crashed_verifier_is_retried_once_without_counting_as_a_rejection(self):
+        # G0-körning 2 (byggplanen 0277ee9e, 2/12): verifieraren kraschade och uppdraget gick till felkön utan omförsök.
+        # Ett transportfel eller en styrflagga i verifieraren prövas en gång till på samma sammanfattning.
+        for fel in (self._vaxelfel(502, b'{"fel":"leverantor_fel","meddelande":"claude: leverantorssvar_osakert"}'),
+                    self._vaxelfel(409, b'{"fel":"internt_fel","meddelande":"governance_escalation: [GOVERNANCE_FLAG] Regel: x"}')):
+            with self.subTest(status=fel.code):
+                self.sent.clear()
+                self.replies[:] = [self._finish("Plan 1"), fel, self._VERIFIED]
+                task, events = self._run_planner("BYGGPLAN")
+                self.assertEqual((task["status"], task["result"]), ("completed", "Plan 1"))
+                self.assertEqual(len(self.sent), 3)
+                self.assertTrue(any(k == "agent_verification_retry" for k, _ in events))
+                self.assertIn(("agent_completed", {"summary": "Plan 1", "verification_attempt": 1}), events)
+
+    def test_a_verifier_that_keeps_crashing_gets_the_ordinary_task_retry(self):
+        # Föll verifieraren två gånger: en fast text med "tillfälligt", som uppdragsvakten (382) kör om.
+        krasch = self._vaxelfel(502, b'{"fel":"leverantor_fel","meddelande":"claude: leverantorssvar_osakert"}')
+        flagga = self._vaxelfel(409, b'{"fel":"internt_fel","meddelande":"governance_escalation: [GOVERNANCE_FLAG] x"}')
+        self.replies[:] = [self._finish("Plan 1"), krasch, flagga]
+        task, events = self._run_planner("BYGGPLAN")
+        self.assertEqual((task["status"], task["result"]), ("failed", "Plan 1"))
+        self.assertIn("tillfälligt tekniskt fel", task["error"])
+        self.assertNotIn("GOVERNANCE_FLAG", task["error"])
+        self.assertEqual(len(self.sent), 3)
+        self.assertIn("governance_escalation", next(p["feedback"] for k, p in events if k == "agent_verification_unavailable"))
+
     def test_a_too_long_summary_is_sent_back_without_a_verifier_call(self):
         # Expert 634a9c72: 29 lines where 15 were asked for went straight to the
         # felkö on the run's only verify attempt. The agent now gets it back first.
