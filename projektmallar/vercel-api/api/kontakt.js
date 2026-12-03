@@ -12,9 +12,9 @@ export function mottagare(env = process.env) {
 }
 
 function kropp(req) {
-  const text = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
-  if (Buffer.byteLength(text) > MAX_BYTE) return 'stor';
   try {
+    const text = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
+    if (Buffer.byteLength(text) > MAX_BYTE) return 'stor';
     const b = JSON.parse(text);
     return b && typeof b === 'object' && !Array.isArray(b) ? b : {};
   } catch {

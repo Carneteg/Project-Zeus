@@ -78,7 +78,11 @@ def hamta(api: str, repo: str, token: str) -> list[dict]:
 def main(env=os.environ, hamta=hamta, sov=time.sleep, klocka=time.monotonic) -> int:
     egen = int(env['GITHUB_RUN_ID'])
     gransen = tak(env.get('ZEUS_MOLN_MAX_PARALLELL'))
-    slut = klocka() + int(env.get('ZEUS_PLATS_VANTA_S') or 480)
+    try:
+        vanta_s = int(str(env.get('ZEUS_PLATS_VANTA_S') or '').strip() or 480)
+    except ValueError:
+        vanta_s = 480
+    slut = klocka() + vanta_s
     sett_fullt = False
     while True:
         try:
