@@ -121,7 +121,7 @@ test('arlighet: nycklar, miljöfiler, service_role och odeklarerade markörer', 
 });
 
 // ---- supabase-app/tests/rls.js (textgranskningen; det riktiga databasprovet är tests/db/projektmall_rls.sh)
-import { rlsFel } from '../supabase-app/tests/rls.js';
+import { rensa, rlsFel } from '../supabase-app/tests/rls.js';
 
 test('rls grönt: rätt policy, citerad roll, ociterat namn, privat schema, vy med security_invoker, trigger', () => {
   const t = 'create table public.x (id int, user_id uuid);\nalter table public.x enable row level security;\n';
@@ -161,5 +161,24 @@ test('rls rött: varje hål som gav falskt grönt', () => {
     [`${ratt}\ngrant select on public.x to authenticated, anon;`, 'anon'],
     [`${ratt}\ngrant select on public.x to authenticated, "public";`, 'anon/public'],
     [`${ratt}\nalter table public.x disable row level security;`, 'stänger av'],
+    [`create table public.x (id int, user_id uuid);\n/* alter table public.x enable row level security; */\n`
+      + 'create policy a on public.x for select to authenticated using (auth.uid() = user_id);', 'enable row'],
+    ["create table public.x (id int, user_id uuid);\nselect 'alter table public.x enable row level security';\n"
+      + 'create policy a on public.x for select to authenticated using (auth.uid() = user_id);', 'enable row'],
+    [`${ratt}\ncreate materialized view public.m as select * from public.x;`, 'materialiserad'],
+    [`${ratt}\ncreate view public.v /* with (security_invoker = true) */ as select 1;`, 'security_invoker'],
+    [`${ratt}\ncreate view public.v -- with (security_invoker = true)\nas select 1;`, 'security_invoker'],
+    [`${ratt}\ndo language plpgsql $$ begin perform 1; end $$;`, 'do-block'],
+    [`${ratt}\ndo language plpgsql 'begin perform 1; end';`, 'do-block'],
   ]) ok(rlsFel(sql).some((f) => f.includes(ord)), `${ord}: ${sql}`);
+});
+
+test('rls: kommentarer och strängar granskas inte som kod', () => {
+  const ratt = 'create table public.x (id int, user_id uuid);\nalter table public.x enable row level security;\n'
+    + 'create policy a on public.x for select to authenticated using (auth.uid() = user_id);\n';
+  for (const sql of [`${ratt}comment on table public.x is 'execute later';`, `${ratt}comment on table public.x is 'it''s security definer';`,
+    `${ratt}/* grant select on public.x to anon; do $$ $$ */`, `${ratt}-- create materialized view m as select 1;`]) {
+    eq(rlsFel(sql), [], sql);
+  }
+  eq(rensa("a 'b''c' /* d */ e -- f\ng"), "a ''   e \ng");
 });

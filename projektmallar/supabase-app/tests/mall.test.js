@@ -34,7 +34,6 @@ test('migrationerna har RLS på varje tabell; öppna policyer och anon-rättighe
   const filer = readdirSync(dir).filter((f) => f.endsWith('.sql'));
   assert.ok(filer.length > 0);
   for (const f of filer) assert.deepEqual(rlsFel(readFileSync(join(dir, f), 'utf8'), f), [], f);
-  // Granskarens egna fall (falskt rött och falskt grönt): Project-Zeus projektmallar/prov/verktyg.test.mjs.
 });
 
 function klient({ session = null, rader = [] } = {}) {

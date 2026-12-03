@@ -1,14 +1,10 @@
-// Varje tabell i public (som API:t exponerar) har RLS; varje policy gäller exakt authenticated och binder raden
-// med auth.uid() = user_id i using och with check. Schema och tabell läses var för sig.
-const namn = (s) => {
-  const [a, b] = s.replace(/"/g, '').split('.');
-  return b ? `${a}.${b}` : `public.${a}`;
-};
+// RLS på varje tabell i public; policyer exakt för authenticated med auth.uid() = user_id (prov: Zeus verktyg.test.mjs).
+const namn = (s) => (s.includes('.') ? s : `public.${s}`).replace(/"/g, '');
 const ID = '((?:"?[a-z_][a-z0-9_]*"?\\.)?"?[a-z_][a-z0-9_]*"?)';
 const bunden = (uttr) => /^\(*(auth\.uid\(\)=user_id|user_id=auth\.uid\(\))\)*$/.test(
-  (uttr || '').replace(/\s+/g, '').replace(/\(select auth\.uid\(\)\)/g, 'auth.uid()').replace(/\(selectauth\.uid\(\)\)/g, 'auth.uid()'));
+  (uttr || '').replace(/\s+/g, '').replace(/\(selectauth\.uid\(\)\)/g, 'auth.uid()'));
 
-// Uttrycket inom parenteserna efter nyckelordet (using / with check), med balanserade parenteser.
+// Uttrycket inom parenteserna efter using / with check.
 function inom(text, ord) {
   const m = new RegExp(`\\b${ord}\\s*\\(`).exec(text);
   if (!m) return null;
@@ -20,9 +16,27 @@ function inom(text, ord) {
   return null;
 }
 
+// Utan kommentarer; strängar ('…', med '') tömda.
+export function rensa(sql) {
+  let ut = '';
+  for (let i = 0; i < sql.length; i++) {
+    if (sql.startsWith('--', i)) { const n = sql.indexOf('\n', i); i = n < 0 ? sql.length : n - 1; continue; }
+    if (sql.startsWith('/*', i)) { const n = sql.indexOf('*/', i + 2); i = n < 0 ? sql.length : n + 1; ut += ' '; continue; }
+    if (sql[i] === "'") {
+      let j = i + 1;
+      while (j < sql.length && !(sql[j] === "'" && sql[j + 1] !== "'")) j += sql[j] === "'" ? 2 : 1;
+      ut += "''";
+      i = j;
+      continue;
+    }
+    ut += sql[i];
+  }
+  return ut.toLowerCase();
+}
+
 export function rlsFel(sql, fil = 'migration') {
   const fel = [];
-  const ren = sql.replace(/--.*$/gm, '').toLowerCase();
+  const ren = rensa(sql);
   const tabeller = [...ren.matchAll(new RegExp(`create\\s+(?:(?:unlogged|temp|temporary)\\s+)?table\\s+(?:if\\s+not\\s+exists\\s+)?${ID}`, 'g'))]
     .map((m) => namn(m[1])).filter((t) => t.startsWith('public.'));
   const rls = new Set([...ren.matchAll(new RegExp(`alter\\s+table\\s+(?:only\\s+)?${ID}\\s+enable\\s+row\\s+level\\s+security`, 'g'))]
@@ -49,7 +63,8 @@ export function rlsFel(sql, fil = 'migration') {
     if (!/security_invoker\s*=\s*(true|on)/.test(m[1])) fel.push(`${fil}: vy utan with (security_invoker = true)`);
   }
   const forbjudet = [[/disable\s+row\s+level\s+security/, 'stänger av RLS'], [/\balter\s+policy\b/, 'alter policy (gör drop + create)'],
-    [/\bsecurity\s+definer\b/, 'security definer'], [/\bdo\s+(\$\w*\$|')/, 'do-block'],
+    [/\bsecurity\s+definer\b/, 'security definer'], [/\bdo\s+(language\s+\w+\s+)?(\$\w*\$|')/, 'do-block'],
+    [/\bcreate\s+(or\s+replace\s+)?materialized\s+view\b/, 'materialiserad vy (ingen RLS)'],
     [/\bexecute\b/, 'execute (dynamisk sql)']];
   const utanGrantExecute = ren.replace(/\b(grant|revoke)\s+execute\s+on\b|\bexecute\s+(function|procedure)\b/g, '');
   for (const [re, ord] of forbjudet) if (re.test(utanGrantExecute)) fel.push(`${fil}: ${ord}`);

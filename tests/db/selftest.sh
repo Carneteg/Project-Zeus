@@ -1053,7 +1053,7 @@ if [ -f "$REPO/supabase/migrations/310_felko_textlage_omtagning.sql" ]; then
 fi
 # Projektmallen supabase-app (byggare 4): mallens migrationer med RLS i en egen databas (aldrig $DB), med mutationsprov.
 # Några sekunder; körs i varje del som resten av basen (ingen ny DEL-gren).
-if ! sh "$DIR/projektmall_rls.sh"; then echo "prov projektmall_rls misslyckades" >&2; fail=1; fi
+if ! ZEUS_RLS_DB="${DB}_rls" sh "$DIR/projektmall_rls.sh"; then echo "prov projektmall_rls misslyckades" >&2; fail=1; fi
 # 4b: härifrån till slutet arbetar varje block bara i egna kastbara kopior. Fyra grupper körs parallellt: 271-318
 # (271:s kopia ovan och 300–318), 319, 320 och 315-322; parallella_klara (överst) väntar in dem sist. 328 är en femte
 # grupp av samma slag (en egen kastbar kopia med 319).

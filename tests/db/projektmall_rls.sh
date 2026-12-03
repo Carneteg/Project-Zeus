@@ -12,7 +12,9 @@ REPO=$(cd "$DIR/../.." && pwd)
 MIG=${1:-$REPO/projektmallar/supabase-app/supabase/migrations}
 DB=${ZEUS_RLS_DB:-zeus_projektmall_rls}
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"; dropdb --if-exists "$DB" >/dev/null 2>&1 || true' EXIT
+stada() { rm -rf "$TMP"; dropdb --if-exists "$DB" >/dev/null 2>&1 || true; }
+trap 'stada' EXIT
+trap 'stada; exit 1' INT TERM HUP
 A=aaaaaaaa-0000-4000-8000-000000000001
 B=bbbbbbbb-0000-4000-8000-000000000002
 
@@ -56,10 +58,10 @@ SQL
   som authenticated "$A" "insert into public.anteckningar (text) values ('A:s rad')" >/dev/null || nej "A kunde inte lägga in en rad"
   [ "$(som authenticated "$A" 'select count(*) from public.anteckningar')" = 1 ] || nej "A ser inte sin rad"
   [ "$(som authenticated "$B" 'select count(*) from public.anteckningar')" = 0 ] || nej "B ser A:s rad"
-  som authenticated "$B" "update public.anteckningar set text = 'B' returning id" >"$TMP/u" 2>&1 || true
-  [ ! -s "$TMP/u" ] || grep -q 'ERROR' "$TMP/u" || nej "B uppdaterade A:s rad"
-  som authenticated "$B" "delete from public.anteckningar returning id" >"$TMP/d" 2>&1 || true
-  [ ! -s "$TMP/d" ] || grep -q 'ERROR' "$TMP/d" || nej "B tog bort A:s rad"
+  # Utan returning: RETURNING tillämpar select-policyn och skulle dölja en öppen update- eller delete-policy.
+  # Utfallet kontrolleras i stället som superuser efteråt (A:s rad finns och är oförändrad).
+  som authenticated "$B" "update public.anteckningar set text = 'B'" >/dev/null 2>&1 || true
+  som authenticated "$B" "delete from public.anteckningar" >/dev/null 2>&1 || true
   if som authenticated "$B" "insert into public.anteckningar (user_id, text) values ('$A', 'falsk')" >/dev/null 2>&1; then
     nej "B skrev en rad i A:s namn"
   fi
@@ -68,23 +70,29 @@ SQL
   else
     grep -q 'permission denied' "$TMP/a" || nej "anon nekades av fel orsak: $(cat "$TMP/a")"
   fi
-  [ "$(psql -X -A -t -q -d "$DB" -c "select string_agg(text, ',') from public.anteckningar")" = "A:s rad" ] \
-    || nej "A:s rad ändrades"
+  rad=$(psql -X -A -t -q -d "$DB" -c "select count(*) || ':' || coalesce(string_agg(user_id || '/' || text, ','), '') from public.anteckningar")
+  [ "$rad" = "1:$A/A:s rad" ] || nej "A:s rad ändrades eller togs bort av B ($rad)"
   return $f
 }
 
 fail=0
 if prova "$MIG"; then echo "projektmall_rls: mallens migrationer: ok"; else fail=1; fi
-# Mutationsprov: select-policyn öppen för alla inloggade ska fällas (B ser A:s rad).
-mkdir "$TMP/trasig"
-for f in "$MIG"/*.sql; do
-  sed '/for select to authenticated/s/using ((select auth.uid()) = user_id)/using (true)/' "$f" >"$TMP/trasig/$(basename "$f")"
-done
-if diff -rq "$MIG" "$TMP/trasig" >/dev/null; then
-  echo "projektmall_rls: mutationen ändrade ingenting" >&2; fail=1
-elif prova "$TMP/trasig" >"$TMP/mut" 2>&1; then
-  echo "projektmall_rls: den trasiga migrationen (using (true)) gick igenom" >&2; fail=1
-else
-  echo "projektmall_rls: trasig migration fälld: $(tr '\n' ' ' <"$TMP/mut")"
-fi
+# Mutationsprov: varje öppen policy ska fällas. sed-uttrycket gäller raden med policyns kommando.
+mutera() { # mutera <namn> <sed-uttryck>
+  rm -rf "$TMP/trasig"; mkdir "$TMP/trasig"
+  for m in "$MIG"/*.sql; do sed "$2" "$m" >"$TMP/trasig/$(basename "$m")"; done
+  if diff -rq "$MIG" "$TMP/trasig" >/dev/null; then
+    echo "projektmall_rls: mutationen $1 ändrade ingenting" >&2; fail=1
+  elif prova "$TMP/trasig" >"$TMP/mut" 2>&1; then
+    echo "projektmall_rls: mutationen $1 gick igenom" >&2; fail=1
+  else
+    echo "projektmall_rls: mutationen $1 fälld: $(tr '\n' ' ' <"$TMP/mut")"
+  fi
+}
+U='using ((select auth.uid()) = user_id)'
+C='with check ((select auth.uid()) = user_id)'
+mutera 'select using (true)' "/for select to authenticated/s/$U/using (true)/"
+mutera 'delete using (true)' "/for delete to authenticated/s/$U/using (true)/"
+mutera 'update using (true) with check (true)' "/for update to authenticated/s/$U $C/using (true) with check (true)/"
+mutera 'insert with check (true)' "/for insert to authenticated/s/$C/with check (true)/"
 exit $fail
