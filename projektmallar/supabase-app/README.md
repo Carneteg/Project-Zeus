@@ -11,10 +11,9 @@ egna rader i Supabase. Varje byggorder blir en PR mot `main`:
 
 ## Supabase
 
-- `supabase/migrations/` körs med Supabase CLI (`supabase db push`). Varje tabell har RLS och policyer för
-  `authenticated` som binder raden till `auth.uid()`; `tests/rls.js` fäller annat.
-- `SUPABASE_URL` och `SUPABASE_ANON_KEY` (publik nyckel) sätts i Vercel, aldrig i repot. `api/konfig.js` läser
-  `process.env` och lämnar aldrig ut en hemlig nyckel. Utan dem visas varken inloggning eller data.
+- `supabase/migrations/` (`supabase db push`): RLS på varje tabell, policyer för `authenticated` med `auth.uid()`;
+  `tests/rls.js` fäller annat.
+- `SUPABASE_URL` och `SUPABASE_ANON_KEY` (publik) sätts i Vercel, aldrig i repot; utan dem varken inloggning eller data.
 - Markörerna `data-zeus-prov` (sida, besok, inloggning, data) läses av leveranskvittot.
 
 Grenar heter `zeus/p-{{slug}}-<körning>`. I projektrepon (zeus-projekt) räcker grön CI för merge; en modellgranskning är råd, inte krav.

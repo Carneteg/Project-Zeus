@@ -14,18 +14,15 @@ const jwt = (roll) => ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ role
 const URL_ = 'https://abcdefgh.supabase.co';
 
 test('/api/konfig: bara från process.env, bara publik nyckel, 503 utan konfiguration', () => {
-  assert.equal(konfig({}), null);
-  assert.equal(konfig({ SUPABASE_URL: 'http://abc.supabase.co', SUPABASE_ANON_KEY: jwt('anon') }), null);
-  assert.equal(konfig({ SUPABASE_URL: URL_, SUPABASE_ANON_KEY: jwt('service_' + 'role') }), null, 'hemlig nyckel lämnas aldrig ut');
-  assert.equal(publik('sb_' + 'secret_abcdefgh'), false);
-  assert.equal(publik('sb_publishable_abc'), true);
+  for (const env of [{}, { SUPABASE_URL: 'http://a.supabase.co', SUPABASE_ANON_KEY: jwt('anon') },
+    { SUPABASE_URL: URL_, SUPABASE_ANON_KEY: jwt('service_' + 'role') }]) assert.equal(konfig(env), null);
+  assert.deepEqual([publik('sb_' + 'secret_abcdefgh'), publik('sb_publishable_abc')], [false, true]);
   assert.deepEqual(konfig({ SUPABASE_URL: URL_ + '/', SUPABASE_ANON_KEY: jwt('anon') }),
     { supabaseUrl: URL_, supabaseAnonKey: jwt('anon') });
   const res = { h: {}, setHeader(k, v) { res.h[k] = v; }, status(k) { res.kod = k; return res; }, json: () => res };
   delete process.env.SUPABASE_URL;
   konfigHandler({ method: 'GET' }, res);
-  assert.equal(res.kod, 503);
-  assert.equal(res.h['cache-control'], 'no-store');
+  assert.deepEqual([res.kod, res.h['cache-control']], [503, 'no-store']);
   assert.match(readFileSync(join(mall, 'api/konfig.js'), 'utf8'), /env = process\.env/);
 });
 

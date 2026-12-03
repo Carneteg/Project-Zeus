@@ -61,7 +61,14 @@ SQL
   # Utan returning: RETURNING tillämpar select-policyn och skulle dölja en öppen update- eller delete-policy.
   # Utfallet kontrolleras i stället som superuser efteråt (A:s rad finns och är oförändrad).
   som authenticated "$B" "update public.anteckningar set text = 'B'" >/dev/null 2>&1 || true
+  som authenticated "$B" "update public.anteckningar set user_id = '$B'" >/dev/null 2>&1 || true
   som authenticated "$B" "delete from public.anteckningar" >/dev/null 2>&1 || true
+  # B:s egen rad får inte flyttas över till A (with check på update).
+  som authenticated "$B" "insert into public.anteckningar (text) values ('B:s rad')" >/dev/null || nej "B kunde inte lägga in en egen rad"
+  # Med where läser satsen kolumner och Postgres prövar då också select-policyn mot den nya raden; utan where gäller
+  # bara update-policyn (using och with check). Båda formerna körs, så att en öppen with check inte döljs.
+  som authenticated "$B" "update public.anteckningar set user_id = '$A' where user_id = '$B'" >/dev/null 2>&1 || true
+  som authenticated "$B" "update public.anteckningar set user_id = '$A'" >/dev/null 2>&1 || true
   if som authenticated "$B" "insert into public.anteckningar (user_id, text) values ('$A', 'falsk')" >/dev/null 2>&1; then
     nej "B skrev en rad i A:s namn"
   fi
@@ -70,8 +77,12 @@ SQL
   else
     grep -q 'permission denied' "$TMP/a" || nej "anon nekades av fel orsak: $(cat "$TMP/a")"
   fi
-  rad=$(psql -X -A -t -q -d "$DB" -c "select count(*) || ':' || coalesce(string_agg(user_id || '/' || text, ','), '') from public.anteckningar")
-  [ "$rad" = "1:$A/A:s rad" ] || nej "A:s rad ändrades eller togs bort av B ($rad)"
+  # Som superuser: på A står exakt A:s oförändrade rad (ingen övertagen, borttagen eller ditflyttad rad).
+  rad=$(psql -X -A -t -q -d "$DB" -c "select count(*) || ':' || coalesce(string_agg(user_id || '/' || text, ','), '')
+    from public.anteckningar where user_id = '$A'")
+  [ "$rad" = "1:$A/A:s rad" ] || nej "A:s rader är fel efter B:s försök ($rad)"
+  [ "$(psql -X -A -t -q -d "$DB" -c "select count(*) from public.anteckningar where text <> 'A:s rad' and user_id = '$A'")" = 0 ] \
+    || nej "en av B:s rader står på A"
   return $f
 }
 
@@ -95,4 +106,6 @@ mutera 'select using (true)' "/for select to authenticated/s/$U/using (true)/"
 mutera 'delete using (true)' "/for delete to authenticated/s/$U/using (true)/"
 mutera 'update using (true) with check (true)' "/for update to authenticated/s/$U $C/using (true) with check (true)/"
 mutera 'insert with check (true)' "/for insert to authenticated/s/$C/with check (true)/"
+mutera 'update med bara using (true)' "/for update to authenticated/s/$U $C/using (true) $C/"
+mutera 'update med bara with check (true)' "/for update to authenticated/s/$U $C/$U with check (true)/"
 exit $fail

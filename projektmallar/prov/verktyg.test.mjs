@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import { deepEqual as eq, ok } from 'node:assert/strict';
 import { granska, KATALOG, LANK } from '../../projektmall/tests/vercelignore.js';
+import { filerUtanforOrder, lasFarAndras } from '../../projektmall/tests/orderfiler.js';
 import { formularFel as ff, granskaMall, latsadAdress, textFel } from '../../projektmall/tests/arlighet.js';
 
 const S = '<link rel="stylesheet" href="s.css"><script src="a.js"></script><a href="https://x.invalid/">x</a><a href="#t">t</a>';
@@ -181,4 +182,38 @@ test('rls: kommentarer och strängar granskas inte som kod', () => {
     eq(rlsFel(sql), [], sql);
   }
   eq(rensa("a 'b''c' /* d */ e -- f\ng"), "a ''   e \ng");
+});
+
+test('rls rött: granskarens sex sätt att lura rensa() (och ett sjunde)', () => {
+  const t = 'create table public.x (id int, user_id uuid);\n';
+  const p = '\ncreate policy a on public.x for select to authenticated using (auth.uid() = user_id);';
+  const rls = 'alter table public.x enable row level security;';
+  for (const [sql, ord] of [
+    [`${t}select $$ ${rls} $$;${p}`, 'enable row'],
+    [`${t}select $q$ ${rls} $q$;${p}`, 'dollar-sträng utanför'],
+    [`${t}select e'\\' ; ${rls} --';${p}`, 'E-sträng'],
+    [`${t}/* /* */ ${rls} */${p}`, 'enable row'],
+    [`${t}select 1 as "a--b";\n${rls}${p}`, 'citerat namn'],
+    [`${t}select 1 as "a'b";\n${rls}${p}`, 'citerat namn'],
+    [`${t}select 1 as "a/*b";\n${rls}${p}`, 'citerat namn'],
+  ]) ok(rlsFel(sql).some((f) => f.includes(ord)), `${ord}: ${sql}`);
+});
+
+test('rls grönt: funktion med dollar-kropp, kapslad kommentar och vanliga citerade namn', () => {
+  const ratt = 'create table public."X" (id int, user_id uuid);\nalter table public."X" enable row level security;\n'
+    + 'create policy "egna rader" on public."X" for select to authenticated using (auth.uid() = user_id);\n';
+  for (const sql of [`${ratt}create or replace function public.f() returns int language sql as $$ select 'x' $$;`,
+    `${ratt}create function g() returns int as $body$ select 1 $body$ language sql;`, `${ratt}/* a /* b */ c */`, ratt]) {
+    eq(rlsFel(sql), [], sql);
+  }
+  eq(rensa('a /* x /* y */ z */ b'), 'a   b');
+});
+
+// ---- orderfiler.js (verktyget ligger i varje mall; provet här)
+test('ändring utanför ORDER.md fälls; tillåtna sökvägar går igenom', () => {
+  const order = '# Byggorder\n\n## Får ändras\n\n- `index.html`\n- `src/`\n- `tests/*.test.js`\n\nAllt annat nekas.\n';
+  eq(lasFarAndras(order), ['index.html', 'src/', 'tests/*.test.js']);
+  eq(filerUtanforOrder(order, ['index.html', 'src/app.js', 'tests/mall.test.js']), []);
+  eq(filerUtanforOrder(order, ['secret.env', 'index.html']), ['secret.env']);
+  eq(filerUtanforOrder(order, ['.github/workflows/ci.yml']), ['.github/workflows/ci.yml']);
 });

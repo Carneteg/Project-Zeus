@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { filerUtanforOrder, lasFarAndras } from './orderfiler.js';
 import { exempelSomKravPreview, lasCi, mallTextfiler, OBLIGATORISK_CHECK, previewKravIText, readmeMergeBrister } from './mergekrav.js';
 
 const mall = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -14,14 +13,6 @@ test('package.json har ett testskript; ORDER.md har formen Får ändras', () => 
   assert.equal(typeof JSON.parse(las('package.json')).scripts.test, 'string');
   assert.match(las('ORDER.md'), /Får ändras/);
   assert.match(las('ORDER.md'), /backticks|`sokvag`|sökvägar/i);
-});
-
-test('ändring utanför ORDER.md fälls; tillåtna sökvägar går igenom', () => {
-  const order = '# Byggorder\n\n## Får ändras\n\n- `index.html`\n- `src/`\n- `tests/*.test.js`\n\nAllt annat nekas.\n';
-  assert.deepEqual(lasFarAndras(order), ['index.html', 'src/', 'tests/*.test.js']);
-  assert.deepEqual(filerUtanforOrder(order, ['index.html', 'src/app.js', 'tests/mall.test.js']), []);
-  assert.deepEqual(filerUtanforOrder(order, ['secret.env', 'index.html']), ['secret.env']);
-  assert.deepEqual(filerUtanforOrder(order, ['.github/workflows/ci.yml']), ['.github/workflows/ci.yml']);
 });
 
 test('CI har bara jobbet test som kör npm test (Elpriskollen-prov)', () => {
