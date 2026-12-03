@@ -2690,6 +2690,22 @@
       "anmarkning": "25 kr (0–100, 0 = av; Tobias 2026-11-28: \"25 kr per projekt och dygn\"): så mycket får projektledarens modellanrop kosta per projekt och Stockholmsdygn, på Zeus driftbudget. Ett projektledaruppdrag läggs bara när hela dess budget (uppdrag.standardbudget_sek) ryms i det som är kvar, och Växeln håller varje uppdrag inom sin budget. Taket gäller också den kostnad projektledaren anger för en åtgärd. En oläslig inställning ger 0."
     },
     {
+      "id": "projektpuls.avst_agartroskel_sek",
+      "omrade": "budgetar",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "projektpuls.avst_agartroskel_sek"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "projektpuls.avst_agartroskel_sek"
+      },
+      "angra": true,
+      "status": "migration 403",
+      "sites": "att_bygga",
+      "anmarkning": "5 kr (0–1000, 0 = av; Tobias 2026-12-03: \"fortsätt och bygg den\"): en osäker modellkostnad vars reservation är under tröskeln stäms av av projektpulsen utan ägarfråga, med hela reservationen som kostnad (401:s regel), när inget tecken på credits eller quota finns. Lika med eller över tröskeln blir det en ägarfråga. En oläslig inställning ger 0."
+    },
+    {
       "id": "halsa.fel_antal",
       "omrade": "granskning",
       "kalla": {
