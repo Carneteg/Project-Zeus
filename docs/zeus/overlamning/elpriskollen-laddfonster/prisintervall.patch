@@ -1,0 +1,127 @@
+--- a/app.js
++++ b/app.js
+@@ -16,7 +16,8 @@
+   try {
+     const r = await fetch(prisUrl(datum, omrade, dygnFramat), { credentials: 'omit' });
+     if (!r.ok) return null;
+-    return perTimme(await r.json());
++    const rader = await r.json();
++    return Array.isArray(rader) ? rader : null;
+   } catch { return null; }
+ }
+ 
+@@ -74,8 +75,11 @@
+   ut.textContent = 'Hämtar priser…';
+   spannP.textContent = spannText(null);
+   const nu = new Date();
+-  const [a, b] = await Promise.all([hamta(nu, omrade, 0), hamta(nu, omrade, 1)]);
++  const [idag, imorgon] = await Promise.all([hamta(nu, omrade, 0), hamta(nu, omrade, 1)]);
+   if (lasning !== senasteLasning) return;
++  // Läs också korsande prisposter i grannens svar, utan att blanda dygnens priser.
++  const a = perTimme(idag, imorgon);
++  const b = perTimme(imorgon, idag);
+   spannP.textContent = spannText(spann(a));
+   ut.replaceChildren(dag('I dag', a, nu.getTime()), dag('I morgon', b, null));
+   ut.removeAttribute('aria-busy');
+--- a/elpris.js
++++ b/elpris.js
+@@ -21,31 +21,74 @@
+   return `https://www.elprisetjustnu.se/api/v1/prices/${leveransdag.slice(0, 4)}/${leveransdag.slice(5)}_${omrade}.json`;
+ }
+ 
+-// API:t ger kvartspriser. Slå ihop till timmedel i öre/kWh (utan moms och avgifter).
++// Timmedel i öre/kWh (utan moms och avgifter). Laddfönster kräver full intervalltäckning.
++const KVART_MS = TIMME_MS / 4;
+ const TID_MED_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
+ 
+-export function perTimme(rader) {
+-  const timmar = new Map();
++function heltTimintervall(timme, perioder) {
++  let kant = timme;
++  for (const [start, { slut }] of perioder) {
++    if (start !== kant || (slut - start !== KVART_MS && slut - start !== TIMME_MS)) return false;
++    kant = slut;
++  }
++  return kant === timme + TIMME_MS;
++}
++
++function prisTidMs(tid) {
++  return typeof tid === 'string' && TID_MED_OFFSET.test(tid) ? Date.parse(tid) : NaN;
++}
++
++function prisperioder(rader) {
++  const perioder = [];
+   for (const r of rader || []) {
+-    const pris = Number(r.SEK_per_kWh);
+-    if (!TID_MED_OFFSET.test(r.time_start) || !Number.isFinite(pris)) continue;
+-    const start = Math.floor(Date.parse(r.time_start) / TIMME_MS) * TIMME_MS;
+-    if (!Number.isFinite(start)) continue;
+-    const v = timmar.get(start) || { summa: 0, antal: 0 };
+-    v.summa += pris; v.antal += 1;
+-    timmar.set(start, v);
++    const pris = r?.SEK_per_kWh;
++    const start = prisTidMs(r?.time_start);
++    if (!Number.isFinite(pris) || !Number.isFinite(start)) continue;
++    const slut = prisTidMs(r.time_end);
++    const timme = Math.floor(start / TIMME_MS) * TIMME_MS;
++    perioder.push({ pris, start, slut, timme });
++  }
++  return perioder;
++}
++
++const korsarTimgrans = ({ timme, slut }) => slut > timme + TIMME_MS;
++
++export function perTimme(rader, angransandeRader) {
++  const perioder = prisperioder(rader);
++  const korsande = [...perioder, ...prisperioder(angransandeRader)].filter(korsarTimgrans);
++  const grupper = new Map();
++  for (const period of perioder) {
++    if (korsarTimgrans(period)) continue;
++    const { pris, start, slut, timme } = period;
++    const grupp = grupper.get(timme) || { priser: new Map(), motstridigt: false };
++    const tidigare = grupp.priser.get(start);
++    if (tidigare) {
++      if (tidigare.pris !== pris || !Object.is(tidigare.slut, slut)) grupp.motstridigt = true;
++    } else {
++      grupp.priser.set(start, { pris, slut });
++    }
++    grupper.set(timme, grupp);
++  }
++
++  const timmar = [];
++  for (const [start, grupp] of grupper) {
++    if (grupp.motstridigt ||
++      korsande.some((p) => p.start < start + TIMME_MS && p.slut > start)) continue;
++    const timperioder = [...grupp.priser].sort(([a], [b]) => a - b);
++    const summa = timperioder.reduce((s, [, { pris }]) => s + pris, 0);
++    timmar.push({ start, timme: stockholmsTid(new Date(start)).timme,
++      ore: Math.round((summa / timperioder.length) * 1000) / 10,
++      komplett: heltTimintervall(start, timperioder) });
+   }
+-  return [...timmar.entries()]
+-    .sort((a, b) => a[0] - b[0])
+-    .map(([start, v]) => ({ start, timme: stockholmsTid(new Date(start)).timme,
+-      ore: Math.round((v.summa / v.antal) * 1000) / 10 }));
++  return timmar.sort((a, b) => a.start - b.start);
+ }
+ 
+ const ordning = (t) => t.start ?? t.timme * TIMME_MS;
+ 
+ // De n billigaste timmarna, i tidsordning.
+ export function billigaste(timmar, n = 3) {
+-  return [...timmar].sort((a, b) => a.ore - b.ore || ordning(a) - ordning(b))
++  return timmar.filter((t) => t.komplett !== false)
++    .sort((a, b) => a.ore - b.ore || ordning(a) - ordning(b))
+     .slice(0, n).sort((a, b) => ordning(a) - ordning(b));
+ }
+ 
+@@ -77,7 +120,8 @@
+   let bastSumma = Infinity;
+   for (let i = 0; i + langd <= timmar.length; i++) {
+     const del = timmar.slice(i, i + langd);
+-    if (del.some((t, k) => k > 0 && ordning(t) !== ordning(del[k - 1]) + TIMME_MS)) continue;
++    if (del.some((t, k) => t.komplett === false ||
++      (k > 0 && ordning(t) !== ordning(del[k - 1]) + TIMME_MS))) continue;
+     const summa = del.reduce((s, t) => s + Math.round(t.ore * 10), 0);
+     if (summa >= bastSumma) continue;
+     bastSumma = summa;

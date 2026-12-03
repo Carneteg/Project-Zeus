@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify that Elpriskollen serves the exact static bundle tested in #1253."""
+"""Verify that Elpriskollen serves one of the exact bundles tested for K1."""
 
 import argparse
 from dataclasses import asdict
@@ -36,6 +36,12 @@ SOURCE = ROOT / "docs/zeus/overlamning/elpriskollen-omradesbyte"
 MANIFEST_SHA = "b57483108cf871fe5a6f2d7100ee53d4606a07eb027870b9d0feb05c0c269317"
 PATCH_SHA = "c775d09db48221c2aeb06feba3599a715976f90f842a9567c10797a21d1e12c8"
 FIXED_APP_SHA = "ebf8203d9bf0e5ff835f259487ac2ac321b3d13f75674595dda215b9795e9421"
+# Reviewed #1266 five-file manifests, serialized in ASSETS order.
+COMBINED_VARIANTS = {
+    "b43959fce6c9418e42529eef01a2cc5a3c28f5016c62db36fab26cb662715bf1": "fixed_with_price_intervals",
+    "e8a03d033f407c2086cecea5ee47d5b3e5d73b818fd331c9eaa14ea6fb343e7e": "fixed_with_open_day",
+}
+FIXED_VARIANTS = {"fixed", *COMBINED_VARIANTS.values()}
 REPLAY_SHA = "ddcaf61588981749b373f8a168afdbd18fd4c3f7d47387e5657ce7c20a0b225b"
 REPLAY_CASES = ("older_success_last", "older_error_first", "same_area_again")
 
@@ -71,6 +77,18 @@ def expected_assets():
     return baseline, {**baseline, "app.js": FIXED_APP_SHA}
 
 
+def asset_variant(digests, reference):
+    baseline, fixed = reference
+    if digests == fixed:
+        return "fixed"
+    if digests == baseline:
+        return "baseline"
+    if digests.keys() == ASSETS.keys():
+        manifest = "".join(f"{digests[name]}  {name}\n" for name in ASSETS)
+        return COMBINED_VARIANTS.get(sha256(manifest.encode("ascii")).hexdigest(), "different")
+    return "different"
+
+
 def read_assets(host, get):
     observed = {}
     for filename, path in ASSETS.items():
@@ -87,8 +105,8 @@ def read_assets(host, get):
 
 def replay_journey(assets):
     """Replay the original #1253 scenarios with known bytes and no inherited credentials."""
-    _, fixed = expected_assets()
-    if {name: sha256(body).hexdigest() for name, body in assets.items()} != fixed:
+    digests = {name: sha256(body).hexdigest() for name, body in assets.items()}
+    if asset_variant(digests, expected_assets()) not in FIXED_VARIANTS:
         raise EvidenceError("journey_source_changed")
     try:
         probe = (SOURCE / "prova.py").read_bytes()
@@ -129,7 +147,7 @@ def replay_journey(assets):
 
 
 def verify(*, observer=None, get=bounded_get, replay=None):
-    baseline, fixed = expected_assets()
+    reference = expected_assets()
     release = observer.observe() if observer is not None else None
     live = read_assets(ALIAS, get)
     if release is not None:
@@ -137,9 +155,9 @@ def verify(*, observer=None, get=bounded_get, replay=None):
         if read_assets(deployment, get) != live:
             raise EvidenceError("alias_and_deployment_assets_disagree")
     digests = {filename: sha256(body).hexdigest() for filename, body in live.items()}
-    variant = "fixed" if digests == fixed else "baseline" if digests == baseline else "different"
+    variant = asset_variant(digests, reference)
     journey = None
-    if replay is not None and release is not None and variant == "fixed":
+    if replay is not None and release is not None and variant in FIXED_VARIANTS:
         try:
             journey = replay(live)
         except EvidenceError as error:
@@ -151,7 +169,7 @@ def verify(*, observer=None, get=bounded_get, replay=None):
             raise EvidenceError("deployment_assets_changed")
         observer.recheck(release)
     status = "observed"
-    if release is not None and variant == "fixed":
+    if release is not None and variant in FIXED_VARIANTS:
         if replay is None:
             status = "verified_fixed_bytes"
         elif journey is not None and journey.get("status") == "passed":
