@@ -22,7 +22,7 @@ Verifierat produktfel och uteblivet mottagarkvitto ger ett separat tekniskt äre
 
 ## Isolerat prov och återställning
 
-Ordinarie `Kontrakt` kör `tests/db/projektslut_verifierare_392.sh` i PostgreSQL 16, del `slut-3`. Provet tar en kopia av en kastbar `zeus_selftest*`-databas. Det kör riktiga 390 och 392, använder två separata tjänstesessioner, tappar ett transportsvar efter commit och kontrollerar kvarvarande arbete efter rollback. Release- och produkttrafik är fixturer. Om grenen ännu saknar 390 läser endast denna provdel två innehållskontrollerade filer från #1214, commit `30748357a228c9cf517af6748d5fade532506e04`. Finns filerna i den aktuella arbetskopian används de därifrån.
+Ordinarie `Kontrakt` kör `tests/db/projektslut_verifierare_392.sh` i PostgreSQL 16, del `slut-3`. Provet tar en kopia av en kastbar `zeus_selftest*`-databas. Det kör riktiga 390 och 392, använder två separata tjänstesessioner, tappar ett transportsvar efter commit och kontrollerar kvarvarande arbete efter rollback. Release- och produkttrafik är fixturer. Migration 390 och provfixturen läses från samma arbetskopia. Synken bevarar huvudgrenens driftkvitton, 391:s G0-prov och befintliga databasspår.
 
 ```sh
 python3 -m unittest cloud.test_projektslut_verifierare cloud.test_projektslut_prov

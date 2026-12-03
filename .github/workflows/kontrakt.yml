@@ -267,24 +267,19 @@ jobs:
         with:
           # Qodo på #883: ingen token i git config medan PR-koden körs. Inget steg här använder git mot nätet.
           persist-credentials: false
-      - name: Hämta provberoendet för 392 när den aktuella grenen ännu saknar 390
-        if: matrix.del == 'slut-3' && hashFiles('supabase/migrations/390_projektledare_verkstall.sql') == ''
-        uses: actions/checkout@v4
-        with:
-          ref: 30748357a228c9cf517af6748d5fade532506e04
-          path: .zeus-ci/projektslut-390
-          persist-credentials: false
       # Kastbar testdatabas: inga väntande diskskrivningar vid commit. Inget prov startar om servern, så
       # proven påverkas inte; checkpoints på upp till 270 s drog ut kedjan över tidsgränsen (#755).
       - name: Testdatabasen utan fsync
         run: >-
           psql -v ON_ERROR_STOP=1 -c "alter system set fsync = off" -c "alter system set synchronous_commit = off"
           -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
+      - name: G0-mandatets ordinarie kö och attest (391)
+        if: matrix.del == 'slut-1'
+        run: bash scripts/g0_mandat.sh
       - name: Alla migrationer och zeus_selftest_*, del ${{ matrix.del }}
         env:
           ZEUS_M4A_CI_CONTAINER: ${{ job.services.postgres.id }}
           SELFTEST_DEL: ${{ matrix.del }}
-          ZEUS_390_DEPENDENCY_ROOT: ${{ github.workspace }}/.zeus-ci/projektslut-390
         run: sh tests/db/selftest.sh
       # De tre samtidighetsproven körs mot kedjans databas i delen bas, som de gjorde efter hela selftest.sh.
       - name: Mandatreglernas lås med två samtidiga sessioner (099)

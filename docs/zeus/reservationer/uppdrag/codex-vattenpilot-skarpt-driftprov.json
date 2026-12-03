@@ -1,0 +1,14 @@
+{
+  "id": "codex-vattenpilot-skarpt-driftprov",
+  "vad": "Dokumentera Tobias beställning av skarpt driftprov och följ granskade tekniska rättningar till samma vattenidé.",
+  "byggare": "codex",
+  "granskare": "fristående granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "gren": "codex/vattenpilot-skarpt-driftprov",
+  "pr": 1282,
+  "kedjesteg": "G0, granskad kod till skarpt idéomtag och verifierat driftläge",
+  "skrivomrade": "docs/zeus/AGARBESLUT.md endast ordagrant beslut om detta driftprov, egen uppdragsrad och överlämning.",
+  "lage": "Tobias beställde uttryckligen skarp driftsättning efter det gröna isolerade byggstartsprovet. Budget, projektspecifikt mandat och befintliga driftgrindar prövas genom ordinarie vägar.",
+  "klart": "Versionsbundna releasebeslut och lästa skarpa kvitton är registrerade."
+}

@@ -585,7 +585,7 @@ class Avbrott(unittest.TestCase):
 
         def ask_agent(goal, history, task_state):
             time.sleep(0.4)  # the model call; the watcher fires meanwhile
-            return types.SimpleNamespace(content=[types.SimpleNamespace(
+            return types.SimpleNamespace(stop_reason="tool_use", content=[types.SimpleNamespace(
                 type="tool_use", name="write_file", input={"path": "docs/x.md", "content": "x"})])
         saved = agent.ask_agent, agent.ABORT_POLL_S
         agent.ask_agent, agent.ABORT_POLL_S = ask_agent, 0.05
@@ -603,7 +603,7 @@ class Avbrott(unittest.TestCase):
 
         def ask_agent(goal, history, task_state):
             asked.append(1)
-            return replies.pop(0) if replies else types.SimpleNamespace(content=[])
+            return replies.pop(0) if replies else types.SimpleNamespace(stop_reason="end_turn", content=[])
         saved = agent.ask_agent
         agent.ask_agent = ask_agent
         try:
@@ -614,8 +614,8 @@ class Avbrott(unittest.TestCase):
     def test_an_empty_model_reply_is_asked_again_not_taken_as_the_answer(self):
         # Gemini via Vertex returned 0 tokens on three board runs; the task
         # failed with "No executable action returned".
-        empty = types.SimpleNamespace(content=[])
-        text = types.SimpleNamespace(content=[types.SimpleNamespace(type="text", text="ÄNDRA (CHANGE)")])
+        empty = types.SimpleNamespace(stop_reason="end_turn", content=[])
+        text = types.SimpleNamespace(stop_reason="end_turn", content=[types.SimpleNamespace(type="text", text="ÄNDRA (CHANGE)")])
         out, asked = self._run_with_replies([empty, text])
         # empty (asked again), text (pushed back to a tool call), empty (asked
         # again, the last allowed), empty: the run stops and keeps the text.
@@ -633,13 +633,13 @@ class Avbrott(unittest.TestCase):
     def test_a_text_reply_is_pushed_back_to_a_tool_call_with_the_text_kept(self):
         # QA 2026-10-19: the system map was written as text and nothing was saved.
         seen = []
-        replies = [types.SimpleNamespace(content=[types.SimpleNamespace(type="text", text="Komponenter: A, B")]),
-                   types.SimpleNamespace(content=[types.SimpleNamespace(
+        replies = [types.SimpleNamespace(stop_reason="end_turn", content=[types.SimpleNamespace(type="text", text="Komponenter: A, B")]),
+                   types.SimpleNamespace(stop_reason="tool_use", content=[types.SimpleNamespace(
                        type="tool_use", name="write_file", input={"path": "docs/x.md", "content": "A, B"})])]
 
         def ask_agent(goal, history, task_state):
             seen.append([dict(h) for h in history])
-            return replies.pop(0) if replies else types.SimpleNamespace(content=[])
+            return replies.pop(0) if replies else types.SimpleNamespace(stop_reason="end_turn", content=[])
         ran = []
         saved = agent.ask_agent
         agent.ask_agent = ask_agent
@@ -654,7 +654,7 @@ class Avbrott(unittest.TestCase):
         self.assertIn("called no tool", pushed["execution_result"]["message"])
 
     def test_text_replies_are_pushed_back_only_a_bounded_number_of_times(self):
-        text = lambda: types.SimpleNamespace(content=[types.SimpleNamespace(type="text", text="Bara text")])
+        text = lambda: types.SimpleNamespace(stop_reason="end_turn", content=[types.SimpleNamespace(type="text", text="Bara text")])
         out, asked = self._run_with_replies([text() for _ in range(10)])
         self.assertEqual(asked, agent.TEXT_REPLY_RETRIES + 1)
         self.assertEqual(out["status"], "stopped")

@@ -1436,10 +1436,9 @@ class KontraktNatten(unittest.TestCase):
             self.assertNotIn("event", v_)
         bas = [v for v in villkor if v == ("databasdel", "matrix.del == 'bas'")]
         self.assertEqual(len(bas), 3)
-        self.assertEqual([v for v in villkor if v not in bas], [
-            ("python", "github.event_name == 'pull_request'"),
-            ("databasdel", "matrix.del == 'slut-3' && hashFiles('supabase/migrations/390_projektledare_verkstall.sql') == ''"),
-        ])
+        g0 = [v for v in villkor if v == ("databasdel", "matrix.del == 'slut-1'")]
+        self.assertEqual(len(g0), 1)
+        self.assertEqual([v for v in villkor if v not in bas + g0], [("python", "github.event_name == 'pull_request'")])
         spec = importlib.util.spec_from_file_location("ci_databas_behovs", REPO / "scripts" / "ci_databas_behovs.py")
         cdb = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cdb)
@@ -1470,11 +1469,8 @@ class KontraktNatten(unittest.TestCase):
         # Qodo på #883: ingen token i git config medan PR-koden körs.
         for namn in ("databasvag", "databasdel"):
             checkout = [s for s in self.wf["jobs"][namn]["steps"] if s.get("uses", "").startswith("actions/checkout@")]
-            self.assertEqual(len(checkout), {"databasvag": 1, "databasdel": 2}[namn])
-            for step in checkout:
-                self.assertIs(step["with"]["persist-credentials"], False)
-            if namn == "databasdel":
-                self.assertEqual(checkout[1]["with"]["ref"], "30748357a228c9cf517af6748d5fade532506e04")
+            self.assertEqual(len(checkout), 1)
+            self.assertIs(checkout[0]["with"]["persist-credentials"], False)
         self.assertEqual([s for s in db["steps"] if "uses" in s], [])
         self.assertEqual([k for k in self.wf["jobs"] if k.startswith("databas")], ["databasvag", "databasdel", "databas"])
 
