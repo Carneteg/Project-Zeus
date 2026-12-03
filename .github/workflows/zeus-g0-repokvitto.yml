@@ -40,7 +40,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Hämta separat X6 endast för den staplade provgrenen
-        if: (github.head_ref == 'codex/g0-projektets-repokvitto' || (github.head_ref == 'codex/g0-forsta-byggorder' || github.head_ref == 'codex/g0-orderkvitto-376')) && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
+        if: ((github.head_ref == 'codex/g0-projektets-repokvitto' || (github.head_ref == 'codex/g0-forsta-byggorder' || github.head_ref == 'codex/g0-orderkvitto-376')) || github.head_ref == 'codex/g0-planfel-356') && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
         uses: actions/checkout@v4
         with:
           ref: 3264da733183115a9fbdf0610e98e5c055ba5d60
@@ -67,7 +67,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/g0-vatten"
           "$RUNNER_TEMP/g0-vatten/bin/pip" install 'playwright==1.55.0'
       - name: Markera saknat X6-beroende
-        if: (github.head_ref != 'codex/g0-projektets-repokvitto' && (github.head_ref != 'codex/g0-forsta-byggorder' && github.head_ref != 'codex/g0-orderkvitto-376')) && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
+        if: ((github.head_ref != 'codex/g0-projektets-repokvitto' && (github.head_ref != 'codex/g0-forsta-byggorder' && github.head_ref != 'codex/g0-orderkvitto-376')) && github.head_ref != 'codex/g0-planfel-356') && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
         run: |
           echo 'G0-repokvittot kan inte prövas: kandidatgrenen saknar X6:s migration 383.' >&2
           exit 1
@@ -78,7 +78,7 @@ jobs:
           env PATH="$RUNNER_TEMP/g0-vatten/bin:$PATH" ZEUS_G0_B18_KALLA="$ZEUS_G0_B18_KALLA"
           bash scripts/g0_repokvitto.sh
       - name: Prova den staplade branchens exakt pinnade X6
-        if: (github.head_ref == 'codex/g0-projektets-repokvitto' || (github.head_ref == 'codex/g0-forsta-byggorder' || github.head_ref == 'codex/g0-orderkvitto-376')) && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
+        if: ((github.head_ref == 'codex/g0-projektets-repokvitto' || (github.head_ref == 'codex/g0-forsta-byggorder' || github.head_ref == 'codex/g0-orderkvitto-376')) || github.head_ref == 'codex/g0-planfel-356') && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
         run: >-
           sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups --
           env PATH="$RUNNER_TEMP/g0-vatten/bin:$PATH" ZEUS_G0_B18_KALLA="$ZEUS_G0_B18_KALLA"
