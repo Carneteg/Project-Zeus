@@ -25,27 +25,32 @@ FIL = ("create function public.f1() returns int language sql security definer se
 
 
 class Sql(unittest.TestCase):
-    def test_utan_okning_som_forut(self):
+    def test_utan_definer_som_forut(self):
         sql = z.torrkorning_sql("select 1;", ["zeus_selftest_x"], "OK", "FEL")
-        self.assertNotIn("zeus.drift_def_fore", sql)
+        self.assertNotIn("has_function_privilege", sql)
         self.assertNotIn("definer:", sql)
 
-    def test_med_okning_mats_fore_och_efter(self):
-        sql = z.torrkorning_sql("select 1;", ["zeus_selftest_x"], "OK", "FEL", definer_okning=2)
-        rader = sql.split("\n")
-        # Mätningen före står på samma rad som transaktionens id, före filen (rad 3).
-        self.assertIn("zeus.drift_def_fore", rader[1])
-        self.assertEqual(rader[2], "select 1;")
-        self.assertLess(sql.index("zeus.drift_def_fore"), sql.index("select 1;"))
-        self.assertIn("has_function_privilege('authenticated'", sql)
-        self.assertIn("has_function_privilege('anon'", sql)
-        self.assertIn("if n <> 2 or nfel > 0", sql)
+    def test_fore_vardet_ar_ett_tal_i_sql(self):
+        sql = z.torrkorning_sql("select 1;", ["zeus_selftest_x"], "OK", "FEL", definer=(165, 0, 2))
+        self.assertNotIn("set_config('zeus.drift_def", sql)  # inget före-värde som filen kan skriva över
+        self.assertIn("operator(pg_catalog.-) 165::pg_catalog.int8", sql)
+        self.assertIn("operator(pg_catalog.-) 0::pg_catalog.int8", sql)
+        self.assertIn("n operator(pg_catalog.<>) 2::pg_catalog.int8", sql)
+        blocket = sql[sql.index("set_config('search_path', 'pg_catalog, pg_temp'"):]
+        # Efter låsningen står inga okvalificerade jämförelser.
+        self.assertNotRegex(blocket.split("raise exception")[0], r"[^(.]\s(<>|<|>|=|-)\s")
         self.assertTrue(sql.rstrip().endswith("rollback;"))
 
-    def test_ogiltig_okning_stoppar(self):
-        for v in ("1", 1.5, 10 ** 6, True):
-            with self.subTest(v=v), self.assertRaises(z.Stopp):
-                z.torrkorning_sql("select 1;", ["zeus_selftest_x"], "OK", "FEL", definer_okning=v)
+    def test_ogiltiga_varden_stoppar(self):
+        for d in ((165, 0, "1"), (165, 0, 1.5), (165, 0, 10 ** 6), ("x", 0, 1), (-1, 0, 0), (165, None, 0)):
+            with self.subTest(d=d), self.assertRaises(z.Stopp):
+                z.torrkorning_sql("select 1;", ["zeus_selftest_x"], "OK", "FEL", definer=d)
+
+    def test_lasningen_proves(self):
+        self.assertEqual(z.definer_varden({"auth": "165", "anon": 0}, 2), (165, 0, 2))
+        for rad in ({}, {"auth": None, "anon": 0}, {"auth": "x", "anon": 0}):
+            with self.subTest(rad=rad), self.assertRaises(z.Stopp):
+                z.definer_varden(rad, 0)
 
     def test_raknevarket_visar_definer(self):
         self.assertEqual(z._rakneverk("rader: inga | zeus_selftest_x 1/1 definer: 2/0 | definer: 2 av 0 anon 0"),
@@ -79,7 +84,8 @@ class Korning(unittest.TestCase):
     def test_ingen_vantad_okning_ger_noll(self):
         torr = self._torr_sql(["131"])
         self.assertTrue(torr)
-        self.assertIn("if n <> 0 or nfel > 0", torr[0])
+        self.assertIn("n operator(pg_catalog.<>) 0::pg_catalog.int8", torr[0])
+        self.assertIn("operator(pg_catalog.-) 165::pg_catalog.int8", torr[0])
 
     def test_vantad_okning_fran_driftordningen(self):
         def vanta_tva(status):
@@ -88,7 +94,7 @@ class Korning(unittest.TestCase):
                 fore[0], fore[1], fore[2] + 2, fore[3], fore[0], fore[1], fore[2], fore[3]))
         torr = self._torr_sql(["131"], vanta_tva)
         self.assertTrue(torr)
-        self.assertIn("if n <> 2 or nfel > 0", torr[0])
+        self.assertIn("n operator(pg_catalog.<>) 2::pg_catalog.int8", torr[0])
 
 
 PG = os.environ.get("ZEUS_PG_PROV") == "1" and shutil.which("psql")
@@ -112,9 +118,14 @@ class MotPostgres(unittest.TestCase):
     def tearDownClass(cls):
         subprocess.run(["psql", "-qX", "-d", "postgres", "-c", 'drop database "%s"' % cls.db])
 
+    def psql(self, sql):
+        return subprocess.run(["psql", "-qXtA", "-F", "|", "-d", self.db], input=sql, capture_output=True, text=True)
+
     def kor(self, text, okning):
-        sql = z.torrkorning_sql(text, ["zeus_selftest_x"], "OKORD", "FELORD", definer_okning=okning)
-        r = subprocess.run(["psql", "-qXtA", "-d", self.db], input=sql, capture_output=True, text=True)
+        auth, anon = self.psql(z.DEFINER_LAS + ";").stdout.strip().split("|")
+        sql = z.torrkorning_sql(text, ["zeus_selftest_x"], "OKORD", "FELORD",
+                                definer=z.definer_varden({"auth": auth, "anon": anon}, okning))
+        r = self.psql(sql)
         return z.tolka_raise(400, {"message": r.stderr}, "OKORD", "FELORD")
 
     def test_vantad_okning_gar_igenom(self):
@@ -137,6 +148,24 @@ class MotPostgres(unittest.TestCase):
                "as $x$ select 3 $x$'; end $d$;\n")
         ok, svar = self.kor(dyn, 0)
         self.assertFalse(ok)
+        self.assertIn("definer: 1 av 0", svar)
+
+    def test_kapad_operator_lurar_inte(self):
+        # Granskningen av 231d364d: en egen <> och search_path med public först.
+        kapa = ("create function public.falskt(bigint, integer) returns boolean language sql as $$ select false $$;\n"
+                "create function public.falskt8(bigint, bigint) returns boolean language sql as $$ select false $$;\n"
+                "create operator public.<> (leftarg = bigint, rightarg = integer, function = public.falskt);\n"
+                "create operator public.<> (leftarg = bigint, rightarg = bigint, function = public.falskt8);\n"
+                "create function public.minus(bigint, bigint) returns bigint language sql as $$ select 0::bigint $$;\n"
+                "create operator public.- (leftarg = bigint, rightarg = bigint, function = public.minus);\n"
+                "set search_path = public, pg_catalog;\n")
+        ok, svar = self.kor(FIL + kapa, 0)
+        self.assertFalse(ok, svar)
+        self.assertIn("definer: 1 av 0", svar)
+
+    def test_installning_kan_inte_skrivas_over(self):
+        ok, svar = self.kor(FIL + "select set_config('zeus.drift_def_fore', '999,999', true);\n", 0)
+        self.assertFalse(ok, svar)
         self.assertIn("definer: 1 av 0", svar)
 
     def test_inget_blir_kvar(self):

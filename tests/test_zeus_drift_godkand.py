@@ -186,6 +186,8 @@ class FakeApi:
             sammanf = " ".join("%s 3/3" % t for t in tester)
             return 400, {"message": "ERROR: P0001: %s:%s%s\nCONTEXT: PL/pgSQL" % (
                 ok_ord, "rader: inga | " if torr else " ", sammanf)}
+        if "has_function_privilege('authenticated'" in sql and sql.startswith("select "):
+            return 201, [{"auth": 165, "anon": 0}]
         if "from zeus_installningar where nyckel = 'nodstopp'" in sql:
             return 201, [{"varde": self.nodstopp}]
         if "to_regprocedure('public.zeus_ddl_drift_kvitto_314()')" in sql:

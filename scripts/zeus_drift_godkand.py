@@ -1108,7 +1108,7 @@ def sha256(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def sjalvtest_block(tester, ok_ord, fel_ord, rader=False, forvantat=None, definer_okning=None):
+def sjalvtest_block(tester, ok_ord, fel_ord, rader=False, forvantat=None, definer=None):
     """Ett DO-block som kör självtesterna och alltid slutar med raise, så att inget blir kvar.
     Meddelandet bär räkneverk och namnen på fallande fall, aldrig detalj/svar.
     Namn kodas som ett avgränsat hextoken så att de inte kan förfalska markörer."""
@@ -1139,7 +1139,7 @@ def sjalvtest_block(tester, ok_ord, fel_ord, rader=False, forvantat=None, define
             "end $zeus_drift_kontroll$;" % (
                 "'rader: ' || coalesce(current_setting('zeus.drift_rader', true), '?') || ' |'" if rader else "''",
                 TX_VAKT % fel_ord if rader else "", "".join(delar),
-                "" if definer_okning is None else definer_block(definer_okning, fel_ord), ok_ord, fel_ord))
+                "" if definer is None else definer_block(definer), ok_ord, fel_ord))
 
 
 # Advisors hink 3 (authenticated_security_definer_function_executable) och anons motsvarighet räknar
@@ -1150,34 +1150,47 @@ DEFINER_RAKNA = ("(select pg_catalog.count(*) from pg_catalog.pg_proc p join pg_
                  " on s.oid operator(pg_catalog.=) p.pronamespace where s.nspname operator(pg_catalog.=) 'public'"
                  " and p.prosecdef and p.prokind operator(pg_catalog.=) 'f'"
                  " and pg_catalog.has_function_privilege('%s', p.oid, 'execute'))")
-DEFINER_FORE = ("select pg_catalog.set_config('zeus.drift_def_fore', %s::pg_catalog.text || ',' || %s::pg_catalog.text,"
-                " true);" % (DEFINER_RAKNA % "authenticated", DEFINER_RAKNA % "anon"))
+DEFINER_LAS = ("select %s::pg_catalog.int8 as auth, %s::pg_catalog.int8 as anon"
+               % (DEFINER_RAKNA % "authenticated", DEFINER_RAKNA % "anon"))
 
 
-def definer_block(okning, fel_ord):
-    """DO-del som jämför ökningen av exponerade security definer-funktioner med den väntade (hink 3) och kräver
-    att anon inte ökar. Lägger ' definer: a av b' i fel vid avvikelse; ingen apply följer då."""
-    if type(okning) is not int or not -1000 <= okning <= 1000:
-        raise Stopp("ogiltig väntad ökning av definer-funktioner")
-    return ("  zeus_drift_sp := pg_catalog.current_setting('zeus.drift_def_fore', true);\n"
-            "  if zeus_drift_sp is null then fel := fel || ' definer: ?'; else\n"
-            "    n := %s - pg_catalog.split_part(zeus_drift_sp, ',', 1)::bigint;\n"
-            "    nfel := %s - pg_catalog.split_part(zeus_drift_sp, ',', 2)::bigint;\n"
-            "    sammanf := sammanf || ' definer: ' || n || '/' || %d;\n"
-            "    if n <> %d or nfel > 0 then fel := fel || ' definer: ' || n || ' av ' || %d || ' anon ' || nfel;"
-            " end if;\n  end if;\n" % (DEFINER_RAKNA % "authenticated", DEFINER_RAKNA % "anon", okning, okning, okning))
+def definer_varden(rad, okning):
+    """(före authenticated, före anon, väntad ökning) ur en läsning med DEFINER_LAS, prövat som heltal."""
+    try:
+        auth, anon = int(rad["auth"]), int(rad["anon"])
+    except (KeyError, TypeError, ValueError):
+        raise Stopp("räkningen av security definer-funktioner kunde inte läsas; inget körs") from None
+    if type(okning) is not int or not -1000 <= okning <= 1000 or not (0 <= auth <= 100000 and 0 <= anon <= 100000):
+        raise Stopp("ogiltig räkning av security definer-funktioner; inget körs")
+    return auth, anon, okning
 
 
-def torrkorning_sql(kortext, tester, ok_ord, fel_ord, forvantat=None, definer_okning=None):
+def definer_block(definer):
+    """DO-del sist i torrkörningen. Före-värdena är lästa av Python före torrkörningen och står här som tal, så att
+    filen inte kan skriva över dem. search_path låses till pg_catalog, pg_temp och varje operator och cast är
+    kvalificerad, så att filen inte kan kapa jämförelsen (granskningen av 231d364d). Efter-värdet för authenticated
+    måste vara före + väntad ökning och anon får inte öka; annars ' definer: a av b' i fel och ingen apply."""
+    auth, anon, okning = definer_varden({"auth": definer[0], "anon": definer[1]}, definer[2])
+    return ("  perform pg_catalog.set_config('search_path', 'pg_catalog, pg_temp', true);\n"
+            "  n := %s operator(pg_catalog.-) %d::pg_catalog.int8;\n"
+            "  nfel := %s operator(pg_catalog.-) %d::pg_catalog.int8;\n"
+            "  sammanf := sammanf operator(pg_catalog.||) ' definer: ' operator(pg_catalog.||) n::pg_catalog.text"
+            " operator(pg_catalog.||) '/' operator(pg_catalog.||) '%d';\n"
+            "  if n operator(pg_catalog.<>) %d::pg_catalog.int8 or nfel operator(pg_catalog.>) 0::pg_catalog.int8 then"
+            " fel := fel operator(pg_catalog.||) ' definer: ' operator(pg_catalog.||) n::pg_catalog.text"
+            " operator(pg_catalog.||) ' av %d anon ' operator(pg_catalog.||) nfel::pg_catalog.text; end if;\n"
+            % (DEFINER_RAKNA % "authenticated", auth, DEFINER_RAKNA % "anon", anon, okning, okning, okning))
+
+
+def torrkorning_sql(kortext, tester, ok_ord, fel_ord, forvantat=None, definer=None):
     """Hela körtexten i begin … rollback, med ett avslutande raise.
     Det håller bara om filen inte själv styr transaktionen: en toppnivå-commit i filen skulle committa allt före
     sig. Därför avvisar forbered sådana filer (transaktionskontroll). Som extra vakt sparas transaktionens id
     direkt efter begin; om det inte är samma id vid självtesterna har transaktionen brutits, och torrkörningen
     räknas som fel med okänt utfall (TX_BRUTEN)."""
-    fore = "" if definer_okning is None else " " + DEFINER_FORE  # samma rad som TX_SPARA
-    return "begin;\n%s%s\n%s\n;\n%s\n%s\nrollback;" % (
-        TX_SPARA, fore, kortext, RADER_SQL,
-        sjalvtest_block(tester, ok_ord, fel_ord, rader=True, forvantat=forvantat, definer_okning=definer_okning))
+    return "begin;\n%s\n%s\n;\n%s\n%s\nrollback;" % (
+        TX_SPARA, kortext, RADER_SQL,
+        sjalvtest_block(tester, ok_ord, fel_ord, rader=True, forvantat=forvantat, definer=definer))
 
 
 TX_BRUTEN = "zeus_drift_tx_bruten"
@@ -1246,7 +1259,7 @@ def kor_sjalvtestprov(sb, p, ok_ord, fel_ord, kortext=None):
     for tester in grupper:
         text = '\n'.join(x for x in (kortext, p.get('testtext')) if x)
         sql = (torrkorning_sql(text, tester, ok_ord, fel_ord, forvantat=p.get('antal'),
-                               definer_okning=p.get('definer_okning') if kortext is not None else None)
+                               definer=p.get('definer') if kortext is not None else None)
                if kortext is not None or p.get('testtext') or delat
                else sjalvtest_block(tester, ok_ord, fel_ord))
         if p.get('nr') in ('279', '280'):
@@ -1596,7 +1609,9 @@ class Korning:
                 nr, hinkar_text(fore), hinkar_text(fran)))
         vantat = forvantat_efter(nr, fore, status)  # en ökning av övriga stoppar här, före apply
         # Hink 3 är exponerade security definer-funktioner: torrkörningen mäter ökningen före apply.
-        p = dict(p, definer_okning=vantat[2] - fore[2])
+        # Före-värdet läses här, utanför torrkörningen, så att filen inte kan ändra det.
+        rad = self.sb.rader(DEFINER_LAS)
+        p = dict(p, definer=definer_varden(rad[0] if rad else {}, vantat[2] - fore[2]))
         arenden = har_arenden(self.sb)
         ja = agarens_ja(self.sb, nr)
         ja_id = ja[0].get("id") if ja else None
