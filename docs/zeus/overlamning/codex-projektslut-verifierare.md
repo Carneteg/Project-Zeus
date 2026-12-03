@@ -28,6 +28,8 @@ Ordinarie `Kontrakt` kör `tests/db/projektslut_verifierare_392.sh` i PostgreSQL
 
 Efter #1292 och #1294 är grenen samkörd med huvudgrenen på `bf4972e5`. Slutproven för 399 och 400 körs i `slut-1`, medan 392 körs i `slut-3`. I samma lokala PostgreSQL 16-databas gav 392:s självtest 2/2, 399:s 5/5 och 400:s 5/5. Verifieraren läste det numeriska krav-id:t från 140 via 390 och rapporterade fyra godkända prov och ett saknat mottagarkvitto för K4.
 
+Efter G0-stapeln (#1236) är grenen synkad med `main` på `aa17722895d87d4d4c2642dfad00d1328f99ba5a`. Körschemat innehåller även huvudgrenens 401 i `slut-2`. Migration 392, dess återställning och dess prov har samma innehåll som på den granskade revisionen `dc2b3e77359a9d8873223a0189efefaa48756c6c`. Den nya revisionen följs upp med fristående granskning och ordinarie CI på #1222.
+
 ```sh
 python3 -m unittest cloud.test_projektslut_verifierare cloud.test_projektslut_prov
 sh tests/db/projektslut_verifierare_392.sh zeus_selftest

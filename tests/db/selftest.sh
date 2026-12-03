@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:4 390:3 395:3 392:3 399:1 400:1"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:4 390:3 395:3 392:3 399:1 400:1 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -436,6 +436,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 395 (gränsen för ägarkortet) ersätter 320:s rapport, 316:s vakt och två självtester, som de parallella blocken för
   # 316, 317 och 320 läser i kastbara kopior; den prövas i slutprovet, i en transaktion (tests/db/agarkort_395.sh).
   if [ "$(basename "$f")" = "395_agarkort_godkann.sql" ]; then continue; fi
+  # 401 (projektpulsen och tjänsteregistret) prövas på en egen driftlik bas i slutprovet (tests/db/projektpuls_401.sh).
+  if [ "$(basename "$f")" = "401_projekt_tjanster_puls.sql" ]; then continue; fi
   # 399 (reconcile spärrar bara den berörda modellen; ett tekniskt fel förbrukar inget baslinjeförsök) ersätter 273:s
   # grind, 279:s interna grind och 386:s hantering; den kräver 386 som i drift och prövas på en egen driftlik bas
   # (tests/db/avstamning_399.sh, slutprov 399).
@@ -2757,6 +2759,13 @@ if hoppa 399; then :; elif ! sh "$DIR/avstamning_399.sh" "$DB"; then echo "prov 
 # 390: verkställ nästa handling per projekt och följ upp kvitton och hinder i en kastbar kopia.
 if hoppa 390; then :; elif ! sh "$DIR/projektledare_verkstall_390.sh" "$DB"; then echo "prov 390 misslyckades" >&2; fail=1; fi
 if hoppa 392; then :; elif ! sh "$DIR/projektslut_verifierare_392.sh" "$DB"; then echo "prov 392 misslyckades" >&2; fail=1; fi
+# 401: projektpulsen och tjänsteregistret per projekt (scenario C). På en egen driftlik bas: installation, självtest 7/7,
+# en andra installation stoppas, beteendet 29/29 (en samlad fråga med belopp och val, negationer och planförslag ger
+# inga frågor, ärenden per orsak utan flod, pausade projekt ger inga ärenden, projektbundna nycklar, avstämningens knapp
+# och tak, lease och Vault för Vercel-miljön, stängning, negationsfiltret, frågans text), kvoten 3/3 (25 stillastående
+# projekt) och den automatiska kopplingen 10/10, gröna sviter förblir gröna
+# och återställningen ger före-lägets schema (tests/db/projektpuls_401.sh).
+if hoppa 401; then :; elif ! sh "$DIR/projektpuls_401.sh" "$DB"; then echo "prov 401 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac
