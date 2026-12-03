@@ -75,17 +75,18 @@ window.__ckEvent=(task,m=1)=>({id:'event-'+task,task_id:task,event_type:'agent_r
 export function createClient(){
  const q=(t)=>{const f=[],orders=[];let first=0,last=Infinity;const k={select(){return k},order(c,o={}){orders.push([c,o]);return k},limit(n){last=first+n;return k},range(a,b){first=a;last=b+1;return k},
   gte(c,v){f.push(r=>r[c]>=v);return k},lt(c,v){f.push(r=>r[c]<v);return k},
-  eq(c,v){f.push(r=>r[c]===v);return k},in(c,v){f.push(r=>v.includes(r[c]));return k},maybeSingle:async()=>({data:null}),
+  eq(c,v){f.push(r=>r[c]===v);return k},neq(c,v){f.push(r=>r[c]!==v);return k},in(c,v){f.push(r=>v.includes(r[c]));return k},maybeSingle:async()=>({data:null}),
   or(s){f.push(r=>s.split(',').some(x=>{const m=/^(\w+)\.eq\.(.*)$/.exec(x);return m&&r[m[1]]===m[2]}));return k},
   then(ok,nej){if(window.__ckHang?.[t])return new Promise(()=>{});
    const run=()=>{const rows=(window.__ckD[t]||[]).filter(r=>f.every(fn=>fn(r)));
    rows.sort((a,b)=>{for(const [c,o] of orders){if(a[c]===b[c])continue;if(a[c]==null)return o.nullsFirst?-1:1;if(b[c]==null)return o.nullsFirst?1:-1;return (a[c]<b[c]?-1:1)*(o.ascending===false?-1:1)}return 0});
-   return {data:window.__ckErrors?.[t]?null:rows.slice(first,last),error:window.__ckErrors?.[t]||null}};
+   return {data:window.__ckErrors?.[t]?null:rows.slice(first,last),count:rows.length,error:window.__ckErrors?.[t]||null}};
    // __ckGateOnce[t]: nästa läsning av t väntar på löftet och läser data och fel först när det släpps.
    const g=window.__ckGateOnce?.[t];if(g){delete window.__ckGateOnce[t];return g.then(run).then(ok,nej);}
    return Promise.resolve(run()).then(ok,nej)}};return k};
  return {auth:{getSession:async()=>({data:{session:{user:{email:'agare@example.se',id:'1'},access_token:'x'}}}),onAuthStateChange(){},signOut:async()=>({})},
   rpc:async(n,a)=>{window.__ckRpc=(window.__ckRpc||[]).concat([[n,a]]);
+   if(window.__ckRpcSvar?.[n])return window.__ckRpcSvar[n](a);
    if(n==='zeus_projekt_puls')return {data:window.__ckD.puls,error:null};
    // Utan __ckD.lage är 308 inte i drift: funktionen saknas.
    if(n==='zeus_projektens_lage')return window.__ckD.lage?{data:window.__ckD.lage,error:null}:{data:null,error:{code:'PGRST202',message:'Could not find the function public.zeus_projektens_lage'}};
@@ -188,7 +189,7 @@ class CockpitLive(unittest.TestCase):
             return route.fulfill(content_type="application/json", body=self.paritet)
         return route.abort()  # inget annat når nätet
 
-    def _kontext(self, tema="dark", **ctx):
+    def _kontext(self, tema="dark", dialog=None, **ctx):
         """En sida med den fejkade Supabase-klienten; delas med tests/test_mission_control.py."""
         c = self.browser.new_context(viewport=ctx.pop("viewport", {"width": 1440, "height": 1000}),
                                      color_scheme=tema, **ctx)
@@ -196,7 +197,7 @@ class CockpitLive(unittest.TestCase):
         p = c.new_page()
         fel = []
         p.on("pageerror", lambda e: fel.append(str(e)))
-        p.on("dialog", lambda d: d.dismiss())
+        p.on("dialog", dialog or (lambda d: d.dismiss()))
         p.route("**/*", self._svara)
         return p, fel
 
@@ -210,6 +211,94 @@ class CockpitLive(unittest.TestCase):
         """Äldre ekonomi- och leverantörskort finns kvar under Fler detaljer."""
         if not p.locator('.ck-extra').evaluate('e => e.open'):
             p.click('.ck-extra > summary')
+
+    def test_ideatgarder_fran_blockerad_till_ratt_budget_i_bada_teman(self):
+        from tests.test_resa_ide import KORT
+
+        bakgrund = "e => getComputedStyle(e).backgroundColor"
+        rubrik = "Godkänn version 1 med budget och mandat"
+        motivering = "Jag vill gå vidare till ett separat beslut om budget och mandat."
+        for tema, lila in (("dark", "rgb(118, 85, 214)"), ("light", "rgb(104, 68, 199)")):
+            with self.subTest(tema=tema):
+                fragor = []
+
+                def svara(dialog):
+                    fragor.append(dialog.message)
+                    if len(fragor) == 2:
+                        dialog.accept()
+                    else:
+                        dialog.dismiss()
+
+                p, fel = self._sida(tema=tema, dialog=svara)
+                ide_id = p.evaluate("""kort => {
+                    const D = window.__ckD, U = window.__ckU, tid = new Date().toISOString();
+                    const bas = {kalla:'tobias', kort, ronder:1, created_at:tid, domare_utlatande:'Rimligt.'};
+                    const blockerad = {...bas, status:'analys', rond_uppdrag:[
+                        {roll:'domare',status:'completed'}, {roll:'board',status:'failed'}]};
+                    const vantande = {...bas, status:'vantar_godkannande', board_version:1,
+                        board_kod:'KÖR', board_utlatande:'Styrelsen rekommenderar idén.', board_sha:'a'.repeat(64)};
+                    D.zeus_ide_status = [
+                        {...vantande, ide_id:U(810), titel:'Tidigare väntande idé', created_at:'2025-02-01T00:00:00Z'},
+                        {...blockerad, ide_id:U(809), titel:'Ytterligare blockerad idé'},
+                        {...blockerad, ide_id:U(808), titel:'Idén som överstyrs', created_at:'2025-01-01T00:00:00Z'}];
+                    D.zeus_ide_underlag_status = [{underlag_id:U(811), filnamn:'underlag.md', typ:'md',
+                        storlek:100, status:'ofullstandigt', lage:'ofullstandigt', saknas:['kostnad'], created_at:tid}];
+                    window.__ckRpcSvar = {zeus_ide_board_overstyr: ({p_ide, p_motivering}) => {
+                        const rad = D.zeus_ide_status.find(r => r.ide_id === p_ide);
+                        Object.assign(rad, {status:'vantar_godkannande', board_version:1, board_kod:'OKLAR',
+                            board_utlatande:'ÄGARENS BESLUT: ' + p_motivering, board_sha:'b'.repeat(64)});
+                        return {data:{ide_id:p_ide, status:rad.status, board_sha:rad.board_sha}, error:null};
+                    }};
+                    location.hash = '#ideer';
+                    return U(808);
+                }""", KORT)
+                komp = p.get_by_role("button", name="Komplettera", exact=True)
+                self.assertEqual(komp.evaluate(bakgrund), lila)
+                # Den äldre idéns formulär ska först öppnas av ägaren.
+                budget = p.get_by_text(rubrik, exact=True)
+                gammalt_falt = p.locator('[data-ide-form="godkann"] input[name="bygge"]')
+                self.assertFalse(gammalt_falt.is_visible())
+                self.assertEqual(budget.evaluate(bakgrund), lila)
+                budget.press("Shift+Tab")
+                p.keyboard.press("Tab")
+                self.assertTrue(budget.evaluate("e => e.matches(':focus-visible')"))
+                p.keyboard.press("Enter")
+                self.assertTrue(gammalt_falt.is_visible())
+                budget.press("Space")
+                self.assertFalse(gammalt_falt.is_visible())
+
+                p.locator('[data-ide-flik="blockerad"]').click()
+                p.locator(f'[data-ide-valj="{ide_id}"]').click()
+                overstyr = p.get_by_text("Gå vidare utan Styrelsen", exact=True)
+                self.assertEqual(overstyr.evaluate(bakgrund), lila)
+                overstyr.press("Shift+Tab")
+                p.keyboard.press("Tab")
+                self.assertTrue(overstyr.evaluate("e => e.matches(':focus-visible')"))
+                p.keyboard.press("Space")
+                form = p.locator('[data-ide-form="overstyr"]')
+                form.locator("textarea").fill(motivering)
+                spara = form.get_by_role("button", name="Spara mitt beslut")
+                spara.press("Enter")
+                ideanrop = "() => window.__ckRpc.filter(([n]) => n.startsWith('zeus_ide_'))"
+                self.assertEqual(p.evaluate(ideanrop), [])
+                form.locator("textarea").fill(motivering)
+                spara.press("Enter")
+
+                aktuell = p.locator(f'[data-ide-kort="{ide_id}"][data-ide-status="vantar_godkannande"]')
+                falt = aktuell.locator('[data-ide-form="godkann"] input[name="bygge"]')
+                falt.wait_for(timeout=5000)
+                self.assertEqual(p.locator('[data-ide-flik="vantar"]').get_attribute("aria-selected"), "true")
+                self.assertEqual(aktuell.get_by_text(rubrik, exact=True).evaluate(bakgrund), lila)
+                self.assertTrue(aktuell.locator('[data-ide-form="godkann"] [name="mandat"]').first.is_visible())
+                p.wait_for_function("document.activeElement?.textContent === 'Ditt beslut'", timeout=5000)
+                self.assertEqual(len(fragor), 2)
+                self.assertTrue(all("Idén som överstyrs" in fraga for fraga in fragor))
+                self.assertEqual(p.evaluate(ideanrop), [
+                    ["zeus_ide_board_overstyr", {"p_ide": ide_id, "p_motivering": motivering}]])
+                p.evaluate("location.hash = '#beslut'")
+                detaljer = p.get_by_role("button", name="Detaljer →").first
+                self.assertEqual(detaljer.evaluate(bakgrund), lila)
+                self.assertEqual(fel, [])
 
     def test_arbetsrum_vantar_pa_agaren_utan_gron_tomgang(self):
         p, fel = self._sida()

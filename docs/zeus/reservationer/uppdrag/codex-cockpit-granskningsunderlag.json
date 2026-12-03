@@ -1,0 +1,16 @@
+{
+  "id": "codex-cockpit-granskningsunderlag",
+  "vad": "Läs Cockpits granskningsunderlag även när mängden historik överskrider en sida.",
+  "kedjesteg": "Kommandobryggans versionsbundna underlag inför ägarbeslut",
+  "byggare": "codex",
+  "granskare": "fristående granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "sites-admin/v3/src/js/60b-cockpit-atgarder.js, sites-admin/test-v3-cockpit-atgarder.cjs, genererade sites-admin/v3/index.html och denna uppdragsrad.",
+  "klart": "Fler än 500 granskningsrader ger ett komplett underlag. Ett fel efter den första sidan visar okänt. Redan hanterade PR- och ägarköposter dyker inte upp igen.",
+  "beroenden": "Befintliga ägarvyns läskällor och ordinarie klientprov. Genererad v3-sida byggs från aktuell gren.",
+  "kraver_tobias": "Avgränsad teknisk rättning av rapporterad avvikelse den 2 december 2026.",
+  "lage": "Samordnat med huvuduppdraget #143.",
+  "gren": "codex/cockpit-granskningsunderlag",
+  "pr": 1268
+}

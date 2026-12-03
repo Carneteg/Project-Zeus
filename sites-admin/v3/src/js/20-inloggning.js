@@ -25,6 +25,7 @@ $('skickaLank').onclick=()=>{
 };
 $('loggaUt').onclick=async()=>{await sb.auth.signOut();location.reload();};
 function visaInloggning(meddelande){
+ if(typeof agarRealtimeStoppa==='function')agarRealtimeStoppa();
  inloggadId=null;$('inloggning').hidden=false;$('app').hidden=true;$('loggaUt').hidden=true;
  if(meddelande)$('inloggningMeddelande').textContent=meddelande;
 }
@@ -34,9 +35,11 @@ async function starta(){
  if(gen!==startGen)return;
  $('vem').textContent=session?.user.email||'';
  if(!session){$('synk').textContent='Inte ansluten';visaInloggning();return;}
+ if(inloggadId&&inloggadId!==session.user?.id&&typeof agarRealtimeStoppa==='function')agarRealtimeStoppa();
  const atkomst=await sb.rpc('is_admin');
  if(gen!==startGen)return;
  if(atkomst.error){
+  if(typeof agarRealtimeStoppa==='function')agarRealtimeStoppa();
   // Ett nätverksfel är ingen utloggning: behåll sessionen och försök igen.
   $('inloggning').hidden=true;$('synk').textContent='Kunde inte kontrollera åtkomst, försöker igen';
   if(atkomstForsok++<6)setTimeout(()=>{if(gen===startGen)starta();},5000);

@@ -120,7 +120,7 @@ def bounded_infrastructure_request(host, path, headers, maximum, *, method='GET'
     return bounded_request(host, path, headers, maximum, method=method, body=body)
 
 
-def _bounded_request(host, path, headers, maximum, *, method, body, methods):
+def _bounded_request(host, path, headers, maximum, *, method, body, methods, browser_headers=False):
     """No redirects, proxies, cookies, decompression or automatic retries."""
     connection = None
     try:
@@ -151,6 +151,13 @@ def _bounded_request(host, path, headers, maximum, *, method, body, methods):
             raise ResponseTooLarge()
         if size is not None and len(chunks) != int(size):
             raise ValueError()
+        if browser_headers:
+            # Preserve browser policy on read-only replay. No upstream cookie values are needed.
+            allowed = ('content-type', 'content-security-policy', 'access-control-allow-origin',
+                       'access-control-allow-credentials', 'x-content-type-options', 'referrer-policy',
+                       'cross-origin-opener-policy', 'cross-origin-embedder-policy', 'cross-origin-resource-policy')
+            policy = {k: response.getheader(k) for k in allowed if response.getheader(k) is not None}
+            return response.status, bytes(chunks), policy, response.getheader('set-cookie') is not None
         return response.status, bytes(chunks)
     except ResponseTooLarge:
         raise
@@ -165,6 +172,12 @@ def _bounded_request(host, path, headers, maximum, *, method, body, methods):
 
 def bounded_get(host, path, headers, maximum):
     return bounded_request(host, path, headers, maximum)
+
+
+def bounded_browser_get(host, path, headers, maximum):
+    """GET without redirects; retain browser security headers and the presence of Set-Cookie."""
+    return _bounded_request(host, path, headers, maximum, method='GET', body=None, methods=('GET',),
+                            browser_headers=True)
 
 
 class VercelObserver:

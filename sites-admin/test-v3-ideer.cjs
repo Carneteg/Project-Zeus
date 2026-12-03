@@ -15,7 +15,7 @@ const U = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const SHA = 'a'.repeat(64), T = '2026-11-01T10:00:00+00:00', T2 = '2026-11-01T12:00:00+00:00';
 const kort = { problem: 'Team <b>tappar</b> tid', malgrupp: 'Småföretag', konkurrenter: 'Retool', intaktsmodell: 'Abonnemang', kostnad: '100 kr', risker: 'Ingen köper', stoppvillkor: 'Ingen kund',
   efterfragan: [{ belagg: 'Kunder frågar', kalla: 'Forum', url: 'https://example.org/a', signal: 'kundproblem' }, { belagg: 'Elak länk', kalla: 'X', url: 'http://example.org/"><script>' }] };
-const UTL = 'KÖR (BUILD). Säkerhet: medel.\nEFFORT: M — två veckor\nTEKNISK SVÅRIGHET: LÅG — känd teknik\nAFFÄRSPOTENTIAL: OSÄKER — oprövad\nBudget (förslag): totalt 400 kr.\nStoppvillkor: högst 900 kr totalt; ingen kund på 8 veckor.\nNästa 3 tester: (1) Tio kundintervjuer med team som betalar (2) En landningssida med pris och mätning';
+const UTL = 'KÖR (BUILD). Säkerhet: medel.\nEFFORT: M — två veckor\nTEKNISK SVÅRIGHET: LÅG — känd teknik\nAFFÄRSPOTENTIAL: OSÄKER — oprövad\nBudget (förslag): totalt 400 kr.\nStoppvillkor: högst 900 kr totalt; ingen kund på 8 veckor.\nNästa 3 tester: (1) Tio kundintervjuer med team som betalar (2) En landningssida med pris och mätning\nProduktprov: Visar vattenståndet i centimeter.\nProduktprov: Visar orten och mätningens tid.\nProduktprov: Visar ett meddelande när mätvärdet saknas.';
 const ide = (n, o) => ({ ide_id: U(n), titel: 'Idé ' + n, kalla: 'tobias', status: 'vantar_godkannande', kort, ronder: 1, max_ronder: 3, created_at: T, updated_at: T, domare_kod: 'KÖR', domare_utlatande: 'KÖR: rimligt', board_version: 2, board_kod: 'KÖR', board_sakerhet: 'medel', board_utlatande: UTL, board_sha: SHA, rond_uppdrag: [], ...o });
 const bas = () => ({
   zeus_ide_status: [
@@ -132,14 +132,16 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
   assert(h.includes('href="https://example.org/a"') && !h.includes('<script>') && !h.includes('href="http://example.org/"'), 'bara säkra länkar, inget skript');
   assert(h.includes('Arbetsinsats') && h.includes('Medel') && h.includes('låg') && h.includes('osäker'), 'Styrelsens bedömningar ur utlåtandet');
   assert(h.includes('Utlåtandet nämner olika totalbelopp: 400 kr, 900 kr') && h.includes('name="motsagelse"'), 'motsägande belopp markeras');
-  assert(h.includes('Tio kundintervjuer med team som betalar') && h.includes('name="kriterier"'), 'acceptanskriterierna sätts automatiskt');
-  assert(/name="bygge"[^>]*value="500"/.test(h) && /name="utskick"[^>]*value="0"/.test(h) && !h.includes('type="checkbox" name="mandat" value="publicera" checked'), '500 kr bygge förvalt, inget mandat förkryssat');
+  assert(h.includes('<textarea name="kriterier" rows="4">Visar vattenståndet i centimeter.\nVisar orten och mätningens tid.\nVisar ett meddelande när mätvärdet saknas.</textarea>'), 'tre produktprov förifylls ordagrant');
+  assert(/name="bygge"[^>]*value="500"/.test(h) && /name="utskick"[^>]*value="0"/.test(h) && h.includes('type="checkbox" name="mandat" value="publicera" checked') && !/name="mandat" value="(organiskt|annonser|salja|utskick)" checked/.test(h) && h.includes('Publicera är förvalt eftersom idén är din egen'), '500 kr bygge förvalt; publicera förkryssat för ägarens egen idé (388, B5), inget annat mandat');
+  assert(h.includes('Mandatet låses vid godkännandet. Nya handlingar (mandattillägg)') && !h.includes('Mandatet ändras aldrig i efterhand'), '388: mandattillägg finns, mandatet ändras inte "aldrig"');
   assert(h.includes('Taket är nått') && h.includes('data-ide-kostnad-nadd="1"') && h.includes('Större &lt;b&gt;analys&lt;/b&gt;') && /class="ide-tak" open/.test(h), 'kostnadstaket: nått, escapad motivering, öppet formulär');
   assert(h.includes('<svg class="ide-karta-svg"') && h.includes('Landningssida &lt;script&gt;') && h.includes('Före beslutet: 1 del saknas') && h.includes('data-ide-karta-ide="' + U(1) + '"') && h.includes('stoppar inte godkännandet'), 'systemkartan före beslut');
   assert(h.includes('Signaler: Kundproblem: 1') && h.includes('Belägg för betalningsvilja saknas'), 'signaler och varning');
   assert(h.includes('Mer research (rond 2 av högst 3)') && h.includes('data-ide-form="research"'), 'mer research under taket');
   assert(h.includes('data-ide-atgard="avsla" data-ide-id="' + U(1) + '"'), 'avslå finns för den visade idén');
   // Dina underlag.
+  assert.match(h, /<summary class="primar">Ny idé<\/summary>/, 'Ny idé använder primärknappens stil på den inbyggda utfällaren');
   assert(h.includes('plan.md') && h.includes('Saknas: målgrupp, kostnad') && h.includes('data-ide-komp="' + U(20) + '"') && h.includes('data-ide-kor-anda="' + U(20) + '"'), 'ofullständigt underlag kan kompletteras eller köras ändå');
   assert(h.includes('data-ide-omkor="' + U(30) + '"') && h.includes('32 steg'), 'analysera igen efter stegtaket');
   assert(h.includes('data-ide-hoj="' + U(31) + '"') && h.includes('Höj budget till 25 kr'), 'höj budget efter budgetspärr');
@@ -168,6 +170,12 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
     const s7 = setup(d); await s7.ctx.vy(); const h7 = s7.h();
     assert(h7.includes('data-ide-valj="' + U(7) + '"') && h7.includes('data-antagande="efterfragan"') && h7.includes('<strong>Zeus antagande:</strong> ' + ant), '385: antagandet visas');
     assert(h7.indexOf('Belagd efterfrågan') < h7.indexOf('Zeus antagande:'), '385: under Belagd efterfrågan');
+  }
+  // 388 (B5): publicera är förvalt bara för ägarens egen idé (kalla tobias); en idé från bevakningen har inget förvalt.
+  {
+    const d = bas(); d.zeus_ide_status = [ide(8, { kalla: 'bevakning' })];
+    const s8 = setup(d); await s8.ctx.vy(); const h8 = s8.h();
+    assert(h8.includes('type="checkbox" name="mandat" value="publicera">') && !h8.includes('value="publicera" checked') && !h8.includes('Publicera är förvalt'), '388: bevakningens idé har inget förvalt mandat');
   }
   // Okända källor är okända, inte tomma.
   // 237 skapar ett projekt med ett kort som bara har problem och import.repo.
@@ -231,6 +239,7 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
   assert.deepEqual(s.rpc('zeus_ide_godkann_kriterier'), [{ p_ide: U(1), p_board_sha: SHA, p_budget_bygge_sek: 100, p_budget_verktyg_sek: 50, p_budget_annonser_sek: 0, p_budget_utskick_sek: 25, p_mandat: ['utskick'], p_acceptanskriterier: KRIT.split('\n'), p_designreferens: 'https://example.org/ref.png', p_kommentar: 'Kommentar' }]);
   const fg = nbsp(s.fragor.at(-1));
   assert(fg.includes('Total budget: 175 kr') && fg.includes('Utskick: 25 kr') && fg.includes('Designreferens: https://example.org/ref.png') && fg.includes('Version 2 · ' + SHA), 'bekräftelsen visar budget, mandat och version');
+  assert(fg.includes('Mandatet låses vid godkännandet; nya handlingar läggs till som mandattillägg') && !fg.includes('kan inte ändras i efterhand'), '388: bekräftelsen säger att mandattillägg finns');
   assert(!s.ctx.tillstand().osaker && s.ctx.tillstand().meddelande.includes('Godkännandet är sparat'), 'bekräftat godkännande');
   s = setup(bas(), { confirmSvar: false }); await s.ctx.vy();
   await s.ctx.formular(godkannForm({}, { motsagelse: { checked: true } }));
@@ -315,6 +324,17 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
   s = setup(bas(), { rpcFel: { zeus_ide_underlag_skicka: 'zeus_spärr: dygnets tak för underlag (5) är nått' } }); await s.ctx.vy();
   s.ctx.satt({ kalla: 'text' }); await s.ctx.formular(form('ladda', {}, { text: 'Min idé om en app', not: '' }));
   assert(s.anrop.some((a) => a[0] === 'remove' && a[2][0] === U(200) + '/egen_ide.txt') && s.ctx.tillstand().uppMeddelande.includes('Dygnets tak är nått: högst 5') && !s.ctx.tillstand().uppOsaker, 'nekat uppdrag tar bort filen');
+  // 388 (B13): samma innehåll var redan lämnat. Databasen ger samma underlag tillbaka; den nya kopian tas bort.
+  s = setup(bas(), { rpcSvar: { zeus_ide_underlag_skicka: { underlag_id: U(73), task_id: U(74), status: 'ide_skapad', aterbrukad: true, sokvag: U(73) + '/egen_ide.txt' } } }); await s.ctx.vy();
+  s.ctx.satt({ kalla: 'text' }); await s.ctx.formular(form('ladda', {}, { text: 'Min idé om en app', not: '' }));
+  assert(s.anrop.some((a) => a[0] === 'remove' && a[2][0] === U(200) + '/egen_ide.txt') && s.ctx.tillstand().uppMeddelande.includes('Samma underlag var redan lämnat') && !s.ctx.tillstand().uppOsaker, '388: samma underlag tillbaka, ingen ny kopia, inget nytt uppdrag');
+  // 388: en omsändning med samma filväg och begärande-ID: svarets sokvag är den uppladdade filen, som då inte tas bort.
+  s = setup(bas(), { rpcSvar: { zeus_ide_underlag_skicka: { underlag_id: U(73), task_id: U(74), status: 'vantar', aterbrukad: true, sokvag: U(200) + '/egen_ide.txt' } } }); await s.ctx.vy();
+  s.ctx.satt({ kalla: 'text' }); await s.ctx.formular(form('ladda', {}, { text: 'Min idé om en app', not: '' }));
+  assert(!s.anrop.some((a) => a[0] === 'remove') && s.ctx.tillstand().uppMeddelande.includes('Samma underlag var redan lämnat') && !s.ctx.tillstand().uppOsaker, '388: underlagets egen fil tas aldrig bort');
+  s = setup(bas(), { rpcSvar: { zeus_ide_underlag_skicka: { underlag_id: U(73), task_id: U(74), status: 'klar' } } }); await s.ctx.vy();
+  await s.ctx.formular(form('ladda', {}, { not: '' }, { filer: { fil: [fil('a.txt')] } }));
+  assert(s.ctx.tillstand().uppOsaker, '388: en okänd status följer inte kontraktet och är obekräftad');
   s = setup(bas(), { rpcSvar: { zeus_ide_underlag_skicka: { ok: true } } }); await s.ctx.vy();
   await s.ctx.formular(form('ladda', {}, { not: '' }, { filer: { fil: [fil('a.txt')] } }));
   await s.ctx.formular(form('ladda', {}, { not: '' }, { filer: { fil: [fil('a.txt')] } }));
@@ -370,9 +390,9 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
   for (const [k, p] of Object.entries(karta)) assert.deepEqual(JSON.parse(JSON.stringify(s.ctx.S[k])), JSON.parse(read('../contracts/' + p + '.schema.json')), k);
 
   // Rena regler från nuvarande sida.
-  const auto = s.ctx.auto('VÄNTA.\nStoppvillkor: färre än 3 av ca 10 intervjuade team beskriver problemet själva; kostnad över 500 kr/mån.\nNästa 3 tester: (1) Ca 10 problemintervjuer med team som betalar för Retool (2) Betalsignal: pilot eller förbeställning till angivet pris (3) Mätdemo och kostnadskalkyl efter separat beslut.');
-  assert(auto.length === 5 && auto[0].startsWith('Ca 10 problemintervjuer') && auto[3].startsWith('Stoppa om färre än 3'), 'testerna först, sedan stoppvillkoren');
-  assert.equal(s.ctx.auto('KÖR: rimligt').length, 3, 'utan förslag: tre standardrader');
+  assert.deepEqual(Array.from(s.ctx.auto(UTL)), ["Visar vattenståndet i centimeter.","Visar orten och mätningens tid.","Visar ett meddelande när mätvärdet saknas."]);
+  assert.equal(s.ctx.auto('KÖR: rimligt').length, 0);
+  assert.equal(s.ctx.auto('Nästa 3 tester: (1) Tio kundintervjuer.').length, 0);
   assert(s.ctx.kostnadHtml(null, 'ej_installerad').includes('inte installerat än') && !s.ctx.kostnadHtml(null, 'ej_installerad').includes('data-ide-form'), 'saknad 128 är ett känt läge utan formulär');
   assert(s.ctx.kostnadSaknas({ code: 'PGRST205', message: 'Could not find the table' }) && !s.ctx.kostnadSaknas({ code: '42501', message: 'permission denied' }));
   const under = nbsp(s.ctx.kostnadHtml({ ide_id: U(1), kostnad_sek: 6.5, tak_sek: 25, eget_tak: false, motivering: null }));
@@ -382,5 +402,27 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
   assert(s.ctx.kartaHtml({ ide_id: U(1), karta: null, uppdrag_status: 'pending' }).includes('ritar systemkartan just nu') && !s.ctx.kartaHtml({ ide_id: U(1), karta: null, uppdrag_status: 'pending' }).includes('<button'), 'pågående karta utan knapp');
   assert.equal(s.ctx.filnamn('rapport.EXE'), null); assert.equal(s.ctx.filnamn('Å ä.docx'), 'A_a.docx');
   assert.equal(s.ctx.process({ status: 'analys', rond_uppdrag: null }).lage, 'okand', 'okänt analysläge räknas inte som pågående');
+  // Ägarens överstyrning: ett misslyckat Board-uppdrag går före en misslyckad expert; bara en expert ger roll expert.
+  const bada = s.ctx.process({ status: 'analys', rond_uppdrag: [{ roll: 'expert', status: 'failed', i_felko: true }, { roll: 'domare', status: 'completed' }, { roll: 'board', status: 'failed', i_felko: true }] });
+  assert.equal(bada.roll, 'board'); assert.equal(bada.fas, 'styrelsen'); assert(bada.nasta.includes('Kör Styrelsen igen'), bada.nasta);
+  const expert = s.ctx.process({ status: 'analys', rond_uppdrag: [{ roll: 'expert', status: 'failed', i_felko: true }, { roll: 'expert', status: 'completed' }] });
+  assert.equal(expert.roll, 'expert'); assert.equal(expert.fas, 'experter');
+  // Codex motfall (#1270): överstyrning bara när den senaste Board har misslyckats och inget uppdrag i ronden är aktivt (122).
+  assert.equal(bada.overstyr, true);
+  // Codex P2 (review 6146860551): Domarens utlåtande ska höra till den senaste ronden (122:163).
+  const gammal = s.ctx.process({ status: 'analys', domare_utlatande: 'VÄNTA från rond 1', domare_kod: 'VÄNTA', rond_uppdrag: [{ roll: 'expert', status: 'failed', i_felko: true }, { roll: 'domare', status: 'failed', i_felko: true }, { roll: 'board', status: 'failed', i_felko: true }] });
+  assert.notEqual(gammal.overstyr, true, 'domslut från en äldre rond ger ingen överstyrning');
+  const okand = s.ctx.process({ status: 'analys', domare_utlatande: 'x', board_uppdrag_status: 'failed', board_uppdrag_i_felko: true, rond_uppdrag: null });
+  assert.equal(okand.lage, 'blockerad'); assert.equal(okand.overstyr, false, 'okänt rondläge ger ingen överstyrning');
+  const giltig = s.ctx.process({ status: 'analys', domare_utlatande: 'VÄNTA', rond_uppdrag: [{ roll: 'expert', status: 'completed' }, { roll: 'domare', status: 'completed' }, { roll: 'board', status: 'failed', i_felko: true }] });
+  assert.equal(giltig.overstyr, true); assert.equal(giltig.roll, 'board');
+  for (const aktiv of ['pending', 'claimed', 'running']) {
+    const q = s.ctx.process({ status: 'analys', rond_uppdrag: [{ roll: 'expert', status: aktiv }, { roll: 'domare', status: 'completed' }, { roll: 'board', status: 'failed', i_felko: true }] });
+    assert.notEqual(q.overstyr, true, aktiv); assert(!q.nasta.startsWith('Kör Styrelsen igen'), q.nasta);
+  }
+  for (const ny of ['pending', 'claimed', 'running']) {
+    const q = s.ctx.process({ status: 'analys', board_uppdrag_status: ny, rond_uppdrag: [{ roll: 'expert', status: 'completed' }, { roll: 'domare', status: 'completed' }, { roll: 'board', status: 'failed', i_felko: true }, { roll: 'board', status: ny }] });
+    assert.notEqual(q.overstyr, true, ny); assert.notEqual(q.lage, 'blockerad', ny);
+  }
   console.log('test-v3-ideer: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
