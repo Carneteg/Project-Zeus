@@ -3,8 +3,8 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);fon
 h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.15}
 a{color:var(--lank)}
 button,input,select,textarea{font:inherit;color:inherit}
-button{min-height:44px;padding:0 16px;border:1px solid var(--kant);background:var(--yta);border-radius:10px;cursor:pointer}
-button.primar{background:var(--lank);border-color:var(--lank);color:#fff;font-weight:600}
+button,summary.primar{min-height:44px;padding:0 16px;border:1px solid var(--kant);background:var(--yta);border-radius:10px;cursor:pointer}
+button.primar,summary.primar{background:var(--lank);border-color:var(--lank);color:#fff;font-weight:600}
 input,select,textarea{min-height:44px;width:100%;padding:0 12px;border:1px solid var(--kant);border-radius:10px;background:var(--yta)}
 /* 225 (Tobias skärmdump 2026-11-05): rullgardinens lista ritas av webbläsaren och ärvde ljus text på vit botten.
    Listan följer temat (color-scheme) och varje val har temats yta och text; ett inaktiverat val är dämpat men läsbart. */

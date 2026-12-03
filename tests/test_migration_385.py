@@ -140,8 +140,8 @@ class Aterstallning(unittest.TestCase):
 class Bokforing(unittest.TestCase):
     def test_status_och_summor(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("385", status["ej_i_drift"])
-        self.assertNotIn("385", status["i_drift"])
+        self.assertIn("385", status["i_drift"])
+        self.assertNotIn("385", status["ej_i_drift"])
         post = status["driftordning"]["385"]
         self.assertIn(hashlib.sha256(MIG.read_bytes()).hexdigest(), post)
         self.assertIn(hashlib.sha256(ATER.read_bytes()).hexdigest(), post)

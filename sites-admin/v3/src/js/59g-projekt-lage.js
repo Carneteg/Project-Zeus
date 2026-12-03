@@ -13,17 +13,22 @@ const LAGE_STATIONSORDNING=Object.keys(LAGE_STATIONER);
 const LAGE_LAGEN={pausad:['Pausad',''],vantar_dig:['Väntar på dig','hog'],blockerad:['Blockerad','fel'],zeus_arbetar:['Zeus arbetar','projekt'],klar:['Klar','projekt']};
 const LAGE_VEM={tobias:'Du',zeus:'Zeus',ingen:'Ingen'};
 let lageData=null;
-async function lasProjektLage(){
+async function lasProjektLageKalla(signal){
  try{
-  const {data,error}=await sb.rpc('zeus_projektens_lage');
-  if(error||!schemaCheck(LAGE_V3.svar,data)){lageData=null;return null;}
+  const fraga=sb.rpc('zeus_projektens_lage');
+  const {data,error}=await (signal&&typeof fraga.abortSignal==='function'?fraga.abortSignal(signal):fraga);
+  if(signal?.aborted||error||!schemaCheck(LAGE_V3.svar,data))return null;
   // Kontraktet prövar typerna, inte sambandet: i 308/313 är antal_vantar alltid längden av vantar_pa_dig.
   // En rad som säger emot sig själv gör hela läsningen okänd (Codex på #815).
-  if(data.some(r=>r.antal_vantar!==r.vantar_pa_dig.length)){lageData=null;return null;}
+  if(data.some(r=>r.antal_vantar!==r.vantar_pa_dig.length))return null;
   // Qodo på #815: ett projekt har ett läge. Två rader med samma project_id gör hela läsningen okänd.
-  if(new Set(data.map(r=>r.project_id)).size!==data.length){lageData=null;return null;}
-  lageData=new Map(data.map(r=>[r.project_id,r]));return lageData;
- }catch{lageData=null;return null;}
+  if(new Set(data.map(r=>r.project_id)).size!==data.length)return null;
+  return new Map(data.map(r=>[r.project_id,r]));
+ }catch{return null;}
+}
+async function lasProjektLage(){
+ lageData=await lasProjektLageKalla();
+ return lageData;
 }
 // undefined: läget är okänt (inte läst). null: läget är läst men projektet saknas i det. Annars raden.
 function lageRad(pid,karta=lageData){if(!karta)return undefined;return karta.get(pid)||null;}

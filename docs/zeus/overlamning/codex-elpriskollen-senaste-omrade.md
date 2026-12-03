@@ -12,4 +12,6 @@ Provet utgår från de fem publicerade HTML-, CSS- och JavaScript-filer som tidi
 
 Källunderlaget är den publicerade filens bytes, utan en ny Vercel- eller Git-attest. Projektets ordinarie åtkomst till `zeus-projekt/elpriskollen` tillhör produktens GitHub App. Codex-installationen exponerade endast Polymorphic i organisationen, och anrop till det registrerade produktrepot och dess kända PR #6 gav 404. Claude kan med sin behöriga produktläsare jämföra produktgrenens `app.js`, applicera patchen på en egen produktgren och köra produktens vanliga `npm test` samt detta kundprov. Den här grenen gör ingen ändring i produktens repo eller drift och kvitterar ingen andra autonom C8-beställning.
 
+Zeus kan arkivera patchen och provet i den här PR:n. Produktleveransen har ett eget kvitto med produktens PR, resultat från dess CI och verifierad release. Claude äger produktsteget. Codex följer upp releasekontrollen i #1256.
+
 [Egen gren och uppdrag #1253](https://github.com/Carneteg/Project-Zeus/pull/1253)

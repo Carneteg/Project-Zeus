@@ -1,0 +1,16 @@
+{
+  "id": "codex-f0-kalljamforelse",
+  "vad": "Daterad kundläsbar jämförelse av två fastställda versioner av ett tillåtet källdokument i det Firecrawl-inspirerade projektspåret (#1241).",
+  "kedjesteg": "F0: projektets första lästa och källbundna produktresultat",
+  "byggare": "codex",
+  "granskare": "fristående granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "scripts/zeus_kalljamforelse.py, tests/test_zeus_kalljamforelse.py samt egen reservations- och överlämningsfil.",
+  "klart": "En lokal läsbar jämförelse visar verkligt ändrat innehåll med daterade kanoniska källor för båda versionerna. Fel repo, fel objekt och okänd källa avvisas före rapport.",
+  "beroenden": "Befintlig GitHub-objektläsare i cloud/repo_aterbruk.py och skrivfri referens i #671. Eget prov, separat från #1245 och Claudes webbunderlag för nya idéprojekt.",
+  "kraver_tobias": "Inget nytt mandat för den läsande jämförelsen.",
+  "lage": "Avgränsat direktbygge enligt #1241 och #1243. Inga nya betalda anrop eller drift.",
+  "gren": "codex/f0-kalljamforelse",
+  "pr": 1255
+}
