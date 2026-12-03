@@ -178,6 +178,17 @@ class UtslagIDom(unittest.TestCase):
         """
         self.assertEqual(self.utslag(dom, ['water']), {})
 
+    def test_covered_leading_digit_is_not_returned_when_other_digits_are_visible(self):
+        dom = """
+          <style>
+            body {margin:0} span {font:24px monospace}
+            .cover {position:absolute;inset:0 auto 0 0;width:17px;background:white;pointer-events:none}
+          </style>
+          <span id="water">123456 cm</span>
+        """
+        self.assertEqual(self.utslag(dom + '<div class="cover"></div>', ['water']), {})
+        self.assertEqual(self.utslag(dom, ['water']), {'water': '123456 cm'})
+
     def test_generated_cover_text_is_not_paint_from_the_dom_value(self):
         dom = """
           <style>

@@ -55,6 +55,7 @@ _FUNKTIONSPROV = r"""
     const ignored = 'head,noscript,script,style,template,canvas,iframe,object,embed,dialog:not([open])';
     const clipping = new Set(['hidden', 'clip']);
     const styles = new WeakMap();
+    const graphemes = new Intl.Segmenter('sv', {granularity: 'grapheme'});
     const styleFor = element => {
         if (!styles.has(element)) styles.set(element, getComputedStyle(element));
         return styles.get(element);
@@ -92,23 +93,15 @@ _FUNKTIONSPROV = r"""
         const rects = Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
         if (rects.length === 0 || rects.some(rect => rect.left < left - 0.5 || rect.top < top - 0.5 ||
             rect.right > right + 0.5 || rect.bottom > bottom + 0.5)) return null;
-        const utsnitt = rects.map(rect => {
-            const x = Math.max(0, Math.floor(rect.left)), y = Math.max(0, Math.floor(rect.top));
-            const width = Math.min(innerWidth, Math.ceil(rect.right)) - x;
-            const height = Math.min(innerHeight, Math.ceil(rect.bottom)) - y;
-            return {x, y, width, height};
-        });
-        return {range, utsnitt};
+        return {range, lines: rects.length};
     }
 
     const element = matches[0];
     element.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-    const fragments = [], rects = [];
-    const owners = new Map();
-    globalThis.zeusProbeTextOwners = [];
+    const fragments = [], cells = [];
     globalThis.zeusProbeTextRanges = [];
-    let length = 0;
+    let length = 0, lines = 0;
     while (walker.nextNode()) {
         const node = walker.currentNode;
         if (node.nodeType === Node.ELEMENT_NODE && node.localName === 'br' && node.getClientRects().length > 0) {
@@ -117,72 +110,87 @@ _FUNKTIONSPROV = r"""
         } else if (node.nodeType === Node.TEXT_NODE) {
             const seen = textRects(node);
             if (seen === null) continue;
-            const owner = node.parentElement;
-            if (!owners.has(owner)) {
-                owners.set(owner, globalThis.zeusProbeTextOwners.length);
-                globalThis.zeusProbeTextOwners.push(owner);
+            length += node.length;
+            lines += seen.lines;
+            if (length > 4 * maxText || lines > maxRects) return null;
+            const glyph = document.createRange();
+            for (const {segment, index} of graphemes.segment(node.data)) {
+                if (!segment.trim()) continue;
+                glyph.setStart(node, index);
+                glyph.setEnd(node, index + segment.length);
+                const rect = glyph.getBoundingClientRect();
+                const left = Math.max(0, Math.ceil(rect.left - 0.5));
+                const top = Math.max(0, Math.ceil(rect.top - 0.5));
+                const right = Math.min(innerWidth, Math.ceil(rect.right - 0.5));
+                const bottom = Math.min(innerHeight, Math.ceil(rect.bottom - 0.5));
+                if (right <= left || bottom <= top || cells.length >= maxText) return null;
+                cells.push([left, top, right, bottom]);
             }
             globalThis.zeusProbeTextRanges.push(seen.range);
-            for (const rect of seen.utsnitt) rects.push([owners.get(owner), rect]);
             fragments.push(node.data);
-            length += node.length;
         }
-        if (length > 4 * maxText || rects.length > maxRects) return null;
     }
     const value = fragments.join('').replace(/\s+/gu, ' ').trim();
-    return value && Array.from(value).length <= maxText ? {value, rects} : null;
+    return value && cells.length && Array.from(value).length <= maxText ? {value, cells} : null;
 }
 """
 
 
-def _chrome_eval(session, context, expression, *, by_value=True):
+_PIXELPROV = r"""
+async ({before, hidden, x, y, width, height, cells}) => {
+    async function pixels(png) {
+        const bytes = Uint8Array.from(atob(png), char => char.charCodeAt(0));
+        const bitmap = await createImageBitmap(new Blob([bytes], {type: 'image/png'}));
+        try {
+            if (bitmap.width !== width || bitmap.height !== height) return null;
+            const context = new OffscreenCanvas(width, height).getContext('2d');
+            context.drawImage(bitmap, 0, 0);
+            return context.getImageData(0, 0, width, height).data;
+        } finally {
+            bitmap.close();
+        }
+    }
+    const shown = await pixels(before), removed = await pixels(hidden);
+    if (!shown || !removed) return false;
+    return cells.every(([left, top, right, bottom]) => {
+        for (let row = top - y; row < bottom - y; row++) {
+            for (let col = left - x; col < right - x; col++) {
+                const i = 4 * (row * width + col);
+                if (shown[i] !== removed[i] || shown[i + 1] !== removed[i + 1] ||
+                    shown[i + 2] !== removed[i + 2] || shown[i + 3] !== removed[i + 3]) return true;
+            }
+        }
+        return false;
+    });
+}
+"""
+
+
+def _chrome_eval(session, context, expression, *, await_promise=False):
     reply = session.send('Runtime.evaluate', {
-        'contextId': context, 'expression': expression, 'returnByValue': by_value, 'timeout': 8000,
+        'contextId': context, 'expression': expression, 'returnByValue': True,
+        'awaitPromise': await_promise, 'timeout': 8000,
     })
     if 'exceptionDetails' in reply:
         raise ValueError('Chrome lämnade inget funktionsutfall')
     return reply['result']
 
 
-def _textutsnitt(session, context, rects):
-    """Avgränsa pixelprovet ytterligare där en annan nod fångar träffpunkten."""
-    owners = {}
-    utsnitt = []
-    for index, ruta in rects:
-        if index not in owners:
-            owner = _chrome_eval(session, context, f'globalThis.zeusProbeTextOwners[{index}]', by_value=False)
-            owners[index] = session.send('DOM.describeNode', {'objectId': owner['objectId']})['node']['backendNodeId']
-        x, y, width, height = (ruta[key] for key in ('x', 'y', 'width', 'height'))
-        if width < 1 or height < 1:
-            return []
-        targets = (
-            session.send('DOM.getNodeForLocation', {
-                'x': x + int(width * andel), 'y': y + height // 2, 'ignorePointerEventsNone': True,
-            })['backendNodeId']
-            for andel in (0.2, 0.5, 0.8)
-        )
-        if all(target == owners[index] for target in targets):
-            utsnitt.append(ruta)
-        else:
-            borders = [x, x + width // 3, x + width * 2 // 3, x + width]
-            utsnitt.extend(dict(ruta, x=left, width=right - left)
-                           for left, right in zip(borders, borders[1:]) if right > left)
-    if len(utsnitt) > _MAX_UTSNITT or sum(ruta['width'] * ruta['height'] for ruta in utsnitt) > _MAX_PIXLAR:
-        return []
-    return utsnitt
-
-
 def _synlig_text(session, context, namn, sample):
-    utsnitt = _textutsnitt(session, context, sample['rects'])
-    if not utsnitt:
+    cells = sample['cells']
+    x = min(cell[0] for cell in cells)
+    y = min(cell[1] for cell in cells)
+    width = max(cell[2] for cell in cells) - x
+    height = max(cell[3] for cell in cells) - y
+    if width * height > _MAX_PIXLAR:
         return False
     viewport = session.send('Page.getLayoutMetrics')['cssVisualViewport']
+    clip = {'x': x + viewport['pageX'], 'y': y + viewport['pageY'], 'width': width, 'height': height, 'scale': 1}
 
-    def bild(ruta):
-        clip = dict(ruta, x=ruta['x'] + viewport['pageX'], y=ruta['y'] + viewport['pageY'], scale=1)
+    def bild():
         return session.send('Page.captureScreenshot', {'clip': clip, 'captureBeyondViewport': False})['data']
 
-    ursprungliga = [bild(ruta) for ruta in utsnitt]
+    ursprunglig = bild()
     try:
         # A custom highlight changes only the sampled text ranges.
         gomt = _chrome_eval(session, context, f"""
@@ -193,11 +201,16 @@ def _synlig_text(session, context, namn, sample):
                 return CSS.highlights.get({namn}) === marker;
             }})()
         """)['value']
-        if not gomt or any(bild(ruta) == ursprunglig for ruta, ursprunglig in zip(utsnitt, ursprungliga)):
+        if not gomt:
             return False
+        dold = bild()
     finally:
         _chrome_eval(session, context, f'CSS.highlights.delete({namn})')
-    return all(bild(ruta) == ursprunglig for ruta, ursprunglig in zip(utsnitt, ursprungliga))
+    if dold == ursprunglig or bild() != ursprunglig:
+        return False
+    inputs = json.dumps({'before': ursprunglig, 'hidden': dold, 'x': x, 'y': y,
+                         'width': width, 'height': height, 'cells': cells})
+    return _chrome_eval(session, context, f'({_PIXELPROV})({inputs})', await_promise=True)['value'] is True
 
 
 def utslag_i_dom(page, krav):
