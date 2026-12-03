@@ -6,7 +6,7 @@
   "granskare": "fristående Codex-granskare på exakt head",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": ".github/workflows/zeus-arbetslage-synk.yml (sync), .github/workflows/zeus-agarbeslut.yml (synk), cloud/test_arbetslage_workflow.py, tests/test_agarbeslut.py (WorkflowKostnad) och egen reservationsrad.",
+  "skrivomrade": ".github/workflows/zeus-arbetslage-synk.yml (sync), .github/workflows/zeus-agarbeslut.yml (synk), cloud/test_arbetslage_workflow.py, tests/test_agarbeslut.py (WorkflowKostnad), de två workflow-hasharna i cloud/test_workflow_secret_boundary.py och egen reservationsrad.",
   "klart": "Båda synkjobben får actions: read för den befintliga GET-läsningen. Prov binder effektiva rättigheter till fyra läsrätter för varje synkjobb. Befintliga händelser och verkställarens rättigheter bevaras.",
   "gren": "codex/cockpit-synk-actions-lasratt",
   "kraver_tobias": "Skyddad merge av beslutsköns workflow och kontrolltest. Merge av #1209 kräver sitt eget versionsbundna ägarkort.",
