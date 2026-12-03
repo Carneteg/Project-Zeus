@@ -292,8 +292,7 @@ function ideVald(){
  return {per,antal,lista,rad:lista.find(x=>x.ide_id===ideValdId)||null};
 }
 // Kostnad, karta och projektkarta läses bara för den valda idén, var för sig.
-async function ideLasValda(){
- const r=ideVald()?.rad;
+async function ideLasValda(r){
  if(!r){ideAux=null;return;}
  const [kostnad,karta,projektKarta]=await Promise.all([
   ['analys','vantar_godkannande'].includes(r.status)?las(()=>ideLasKostnad(r.ide_id)):null,
@@ -302,12 +301,22 @@ async function ideLasValda(){
  ]);
  ideAux={id:r.ide_id,kostnad,karta,projektKarta};
 }
-async function vyIdeer(){
+async function vyIdeer(beslutFor=null){
+ const vy=vyNummer;
  const [rader,underlag]=await Promise.all([las(ideLasRader),las(ideLasUnderlag)]);
+ if(vy!==vyNummer||(aktuellRutt&&aktuellRutt.id!=='ideer')||(beslutFor&&beslutFor!==ideValdId))return;
  if(rader.fel)ideKontraktFel=[];
  ideData={rader,underlag};if(!underlag.fel)ideUppKontrollerad=Date.now();
- await ideLasValda();
- ideRita();
+ // Följ idén från Blockerade när den omlästa raden bekräftar nästa beslutssteg.
+ const fortsatt=beslutFor&&ideRad(beslutFor)?.status==='vantar_godkannande';
+ if(fortsatt){ideFlik='vantar';ideFlikVald=true;}
+ const vald=ideVald()?.rad,valtId=ideValdId;
+ await ideLasValda(vald);
+ if(vy!==vyNummer||valtId!==ideValdId)return;
+ let meddelande=ideMeddelande;
+ if(beslutFor)meddelande=fortsatt?'Ditt beslut är sparat. Kontrollera budget och mandat och godkänn versionen.'
+  :'Ditt beslut är sparat. Uppdatera idélistan för att se idéns aktuella steg.';
+ ideRita(fortsatt,meddelande);
 }
 // Ett val i listan läser bara den valda idéns egna källor.
-async function ideVisa(){await ideLasValda();ideRita();}
+async function ideVisa(){await ideLasValda(ideVald()?.rad);ideRita();}

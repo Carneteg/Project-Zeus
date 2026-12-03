@@ -53,6 +53,7 @@ client = anthropic.Anthropic()
 # without touching gated code: AGENT_MODEL, AGENT_EFFORT (low..max).
 MODEL = os.environ.get("AGENT_MODEL", "").strip() or "claude-opus-5"
 MAX_TOKENS = 16000
+BOARD_COMPACT_TOKENS = 4000
 
 # Per-run overrides, set by run_agent(model=..., effort=...). The worker uses
 # this to run pure-text research tasks on a cheaper model tier without
@@ -1779,6 +1780,18 @@ def ask_agent(goal, history, task_state):
         "messages": [{"role": "user", "content": content}],
     }
     effort = _request_output_config(goal)
+    if task_state.get("compact_role_output"):
+        request["max_tokens"] = min(request["max_tokens"], BOARD_COMPACT_TOKENS)
+        request["system"].append({"type": "text", "text": (
+            "Du arbetar i en namngiven rådsroll. Varje svar ska vara kort och inriktat på en "
+            "enda återstående åtgärd. Rapport och avslutande sammanfattning ska följa rollens "
+            "mall och behålla obligatoriska källor, bedömning och slutsats. Använd korta meningar."
+        )})
+    if task_state.get("board_compact_step") and task_state["board_compact_step"] == task_state.get("current_step"):
+        request["system"].append({"type": "text", "text": (
+            "Föregående svar blev avklippt och kasserades. Använd redan kvitterade steg och "
+            "gör nästa återstående åtgärd utan att upprepa analysen."
+        )})
     if effort:
         request["output_config"] = effort
 
@@ -1868,7 +1881,8 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
 
     verification = _model_client().messages.create(
         model=_run_model(),
-        max_tokens=MAX_TOKENS,
+        max_tokens=(min(MAX_TOKENS, BOARD_COMPACT_TOKENS)
+                    if task_state.get("compact_role_output") else MAX_TOKENS),
         system=(
             "You are a strict independent task-completion verifier. "
             "Determine whether the user's ORIGINAL GOAL is actually complete. "
@@ -1940,6 +1954,10 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
     )
 
     _track_usage(verification)
+    if getattr(verification, "stop_reason", None) != "end_turn":
+        # A partial verdict can start with VERIFIED. The caller retains the
+        # submitted summary and records unavailable verification without replaying the work.
+        raise RuntimeError("Verifierarmodellen avslutade inte sitt utlåtande.")
     verdict = "\n".join(
         b.text for b in verification.content if b.type == "text"
     ).strip()
@@ -2147,6 +2165,7 @@ def _run_agent(
     max_summary_lines=None,
     allowed_tool_names=None,
     plan_regelkontroll=None,
+    board_truncation_retry=False,
 ):
     """Run one task.
 
@@ -2167,6 +2186,8 @@ def _run_agent(
     max_verify_attempts:
         Optional per-run cap. The switchboard can reserve each correction
         and verification against the same task budget on planning runs.
+    board_truncation_retry:
+        The worker enables one shorter next step for a budgeted idea board.
     verification_evidence:
         Optional value or zero-argument callable supplied by the trusted
         worker. It is read once for the agent's initial task state and again
@@ -2255,6 +2276,8 @@ def _run_agent(
         "files_written": [],
         "external_verification_evidence": None,
     }
+    if board_truncation_retry:
+        task_state["compact_role_output"] = True
 
     def refresh_external_evidence():
         if verification_evidence is None:
@@ -2352,12 +2375,6 @@ def _run_agent(
 
         stop_reason = str(getattr(response, "stop_reason", "") or "")
         if stop_reason == "max_tokens":
-            task_state["status"] = "max_tokens"
-            task_state["last_error_type"] = "max_tokens"
-            task_state["recovery_hint"] = (
-                "Minska uppgiften eller höj ett uttryckligen godkänt tokentak; "
-                "fortsätt inte automatiskt."
-            )
             # Counts only: never persist response text, thinking or tool inputs.
             counts = dict.fromkeys(("text", "tool_use", "thinking", "redacted_thinking", "other"), 0)
             text_chars = 0
@@ -2369,6 +2386,17 @@ def _run_agent(
                     text_chars += len(text)
             emit("max_tokens", {"step": step, "stop_reason": stop_reason,
                                 "response_blocks": counts, "text_chars": text_chars})
+            if (board_truncation_retry and model_client is not None
+                    and "board_compact_step" not in task_state and step < MAX_STEPS):
+                task_state["board_compact_step"] = step + 1
+                emit("board_truncation_retry", {"step": step, "next_step": step + 1})
+                continue  # Discard every block. The ordinary abort and budget checks precede the new call.
+            task_state["status"] = "max_tokens"
+            task_state["last_error_type"] = "max_tokens"
+            task_state["recovery_hint"] = (
+                "Minska uppgiften eller höj ett uttryckligen godkänt tokentak; "
+                "fortsätt inte automatiskt."
+            )
             print("SAFETY STOP: model response reached max_tokens.")
             outcome = {
                 "status": "max_tokens",
@@ -2378,11 +2406,23 @@ def _run_agent(
                 ),
                 "task_state": task_state,
             }
-            if _is_baseline_goal(goal):
+            if "board_compact_step" in task_state:
+                outcome["summary"] = "Rådsrollens modell nådde max_tokens igen efter ett kortare försök."
+            elif _is_baseline_goal(goal):
                 # 318/319: hela modelltexten (utan tak) till workern, som sparar de hela avsnitten med
                 # zeus_projektanalys_delsvar_spara före statusen. Aldrig i händelser, loggar eller task_state.
                 outcome[DELSVAR_NYCKEL] = _baseline_model_text(response.content)
             return outcome
+
+        if stop_reason not in ("tool_use", "end_turn"):
+            task_state["status"] = "model_response_incomplete"
+            task_state["last_error_type"] = "model_response_incomplete"
+            emit("model_response_incomplete", {"step": step})
+            return {
+                "status": "model_response_incomplete",
+                "summary": "Modellen lämnade inget fullständigt svar. Inga verktyg från svaret utfördes.",
+                "task_state": task_state,
+            }
 
         calls = [b for b in response.content if b.type == "tool_use"]
         if not calls and _is_baseline_goal(goal):

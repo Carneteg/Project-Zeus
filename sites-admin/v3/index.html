@@ -1369,6 +1369,7 @@ body:has(#app[hidden]) .mobil-marke{display:inline-flex;color:var(--text);text-d
  --glas:light-dark(#ffffff,#171e30);--glas-2:light-dark(#eef0f7,#1d263b);
  --glas-kant:light-dark(#d8ddea,#2b344b);--sidofalt:light-dark(#ffffff,#121829);
  --sidobredd:220px;--fk-lila:light-dark(#6844c7,#b4a1ff);
+ --fk-knapp:light-dark(#6844c7,#7655d6);
 }
 body{font-size:15px;line-height:1.55}
 label,.etikett,.ck-atgard-grupp h3,.fk-matt>span,.fk-fotnot{font-size:12px}
@@ -1397,7 +1398,21 @@ body[data-vy="zeus/installningar"] .innehall{max-width:1800px}
 .kort{padding:22px 24px;margin:0 0 18px}
 .kort h2{font-size:15px;line-height:1.5;font-weight:600;margin:0 0 15px;letter-spacing:0}
 button,summary.primar,input,textarea,select{border-radius:6px}
-button.primar,summary.primar{background:light-dark(#6844c7,#7655d6);border-color:transparent;color:#fff}
+/* Samma lila för vanliga åtgärder och ingångar till formulär. Val, flikar och
+   knappar med en särskild beslutsfärg behåller sina egna tillstånd. */
+button:where(:not([aria-pressed],[aria-selected],[aria-expanded],.farlig,.ja,.auk)),button.primar,
+details>summary:is(.primar,:has(~ form,~ fieldset,~ .ma-form)){
+ background:var(--fk-knapp);border-color:transparent;color:#fff
+}
+details>summary:is(.primar,:has(~ form,~ fieldset,~ .ma-form)){
+ display:inline-flex;align-items:center;min-height:44px;max-width:100%;padding:0 16px;
+ border:1px solid transparent;border-radius:6px;font-weight:600;overflow-wrap:anywhere;list-style:none;
+ transition:transform var(--snabb),border-color var(--snabb),background var(--snabb);
+ &:hover{background:var(--fk-knapp);border-color:var(--glas-kant-2)}
+ &::before,&::after{color:inherit}
+}
+.ide-panel>details{margin-block:8px}
+button:disabled{opacity:.6;cursor:not-allowed}
 button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--fk-lila);outline-offset:3px}
 .fraga-flytande{display:none}
 #ckSkal.ck-modern{max-width:none}
@@ -1488,9 +1503,22 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,t
 #ckSkal.ck-modern .ck-atgard-vantar>summary h3{display:inline;margin:0}
 
 /* Områdesflikar (Tobias 2026-11-24) */
-.of-flikar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 22px;padding:4px;background:var(--bg);border:1px solid var(--kant);border-radius:8px}
-.of-flik{display:inline-flex;align-items:center;min-height:36px;padding:6px 14px;border-radius:5px;text-decoration:none;color:var(--dampad);font-size:13px;font-weight:500}
-.of-flik.aktiv,.of-flik[aria-selected="true"]{background:var(--yta-2);color:var(--text)}
+.of-flikar{
+ display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px;padding:12px;
+ background:light-dark(#f1edfc,#37334c);border:1px solid light-dark(#c7bcdf,#81759e);border-radius:12px
+}
+.of-flik{
+ display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;
+ border:1px solid light-dark(#87769e,#a696c4);border-radius:7px;
+ background:light-dark(#fff,#e5def4);color:#322749;font-size:14px;font-weight:600;
+ text-align:center;text-decoration:none
+}
+.of-flik:hover{background:#d9ccf4;color:#302045;text-decoration:underline;text-underline-offset:3px}
+.of-flik[aria-current="page"]{
+ background:#633bb2;color:#fff;border-color:light-dark(#633bb2,#dbccff);
+ text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px
+}
+.of-flik:focus-visible{outline:3px solid light-dark(#37205f,#fff);outline-offset:2px}
 .of-huvud{margin:0 0 22px}.of-huvud h1{margin:0 0 8px}.of-huvud p{margin:0;font-size:15px}
 .of-lage,.of-behover,.of-funktioner,.of-senaste,.of-byggare,.of-roadmap,.of-under{margin:0 0 22px}
 .of-behover{padding:16px 18px;border-radius:10px;border:1px solid var(--du);background:light-dark(#fff8e9,#242132)}
@@ -1508,8 +1536,12 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,t
 .of-senaste ul{list-style:none;margin:0;padding:0}.of-senaste li{padding:8px 0;border-top:1px solid var(--kant);font-size:14px}
 .of-senaste time{font-family:var(--mono);font-size:12px;color:var(--dampad);margin-right:8px}
 .of-under{border-top:1px dashed var(--kant);padding-top:18px}
-@media(max-width:900px){.of-matt-rad,.of-rm-rad{grid-template-columns:1fr 1fr}.of-flik{font-size:12px;padding:5px 10px}}
-@media(max-width:600px){.of-matt-rad,.of-rm-rad{grid-template-columns:1fr}}
+@media(max-width:900px){.of-matt-rad,.of-rm-rad{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){
+ .of-matt-rad,.of-rm-rad{grid-template-columns:1fr}
+ .of-flikar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}
+ .of-flik{padding:8px;overflow-wrap:anywhere}
+}
 </style>
 <style id="v3-vantar">/* Väntar på dig (41c-vantar.js, Tobias 2026-11-25). Orange är "du": allt som väntar på ditt ja (00-tokens.css). */
 .vantar-topp{border-color:var(--du-kant-2);background:var(--du-ton)}
@@ -6515,8 +6547,7 @@ function ideVald(){
  return {per,antal,lista,rad:lista.find(x=>x.ide_id===ideValdId)||null};
 }
 // Kostnad, karta och projektkarta läses bara för den valda idén, var för sig.
-async function ideLasValda(){
- const r=ideVald()?.rad;
+async function ideLasValda(r){
  if(!r){ideAux=null;return;}
  const [kostnad,karta,projektKarta]=await Promise.all([
   ['analys','vantar_godkannande'].includes(r.status)?las(()=>ideLasKostnad(r.ide_id)):null,
@@ -6525,15 +6556,25 @@ async function ideLasValda(){
  ]);
  ideAux={id:r.ide_id,kostnad,karta,projektKarta};
 }
-async function vyIdeer(){
+async function vyIdeer(beslutFor=null){
+ const vy=vyNummer;
  const [rader,underlag]=await Promise.all([las(ideLasRader),las(ideLasUnderlag)]);
+ if(vy!==vyNummer||(aktuellRutt&&aktuellRutt.id!=='ideer')||(beslutFor&&beslutFor!==ideValdId))return;
  if(rader.fel)ideKontraktFel=[];
  ideData={rader,underlag};if(!underlag.fel)ideUppKontrollerad=Date.now();
- await ideLasValda();
- ideRita();
+ // Följ idén från Blockerade när den omlästa raden bekräftar nästa beslutssteg.
+ const fortsatt=beslutFor&&ideRad(beslutFor)?.status==='vantar_godkannande';
+ if(fortsatt){ideFlik='vantar';ideFlikVald=true;}
+ const vald=ideVald()?.rad,valtId=ideValdId;
+ await ideLasValda(vald);
+ if(vy!==vyNummer||valtId!==ideValdId)return;
+ let meddelande=ideMeddelande;
+ if(beslutFor)meddelande=fortsatt?'Ditt beslut är sparat. Kontrollera budget och mandat och godkänn versionen.'
+  :'Ditt beslut är sparat. Uppdatera idélistan för att se idéns aktuella steg.';
+ ideRita(fortsatt,meddelande);
 }
 // Ett val i listan läser bara den valda idéns egna källor.
-async function ideVisa(){await ideLasValda();ideRita();}
+async function ideVisa(){await ideLasValda(ideVald()?.rad);ideRita();}
 // ---------- v3: Idéer → ritning ----------
 // Allt ritas ur det som lästs (ideData, ideAux). Formulär ligger i <details> så att omritningen var
 // 30:e sekund väntar medan ägaren skriver; öppna fördjupningar står kvar när vyn ritas om.
@@ -6588,7 +6629,7 @@ function ideResearchHtml(row,dis){
 function ideAntagande(row){const a=row.kort&&row.kort.antaganden;return a&&typeof a.efterfragan==='string'&&a.efterfragan.trim()?'<li data-antagande="efterfragan"><strong>Zeus antagande:</strong> '+esc(a.efterfragan)+'</li>':'';}
 function ideKortHtml(row){
  const dis=ideKanSkriva()?'':' disabled',p=ideProcess(row),rek=ideRekommendation(row),max=ideMaxRonder(row),id=esc(row.ide_id),aux=ideAuxFor(row);
- const avsla='<button type="button" data-ide-atgard="avsla" data-ide-id="'+id+'"'+dis+'>Avslå idén</button>';
+ const avsla='<button type="button" class="farlig" data-ide-atgard="avsla" data-ide-id="'+id+'"'+dis+'>Avslå idén</button>';
  const styrelseSaknas=p.lage==='blockerad'&&p.roll==='board'?'Styrelsen lämnade inget utlåtande: uppdraget stoppades.':row.domare_kod?'Inget utlåtande från Styrelsen ännu.':'Styrelsen väntar på Domaren.';
  let h='<article class="kort ide-kort" data-ide-kort="'+id+'" data-ide-status="'+esc(row.status)+'">'
   +'<p class="dampad ide-overrad">'+esc(ideKallaText(row))+' · rond '+esc(row.ronder)+' av högst '+esc(max??'–')+'</p><h2>'+esc(row.titel)+'</h2>'
@@ -6753,23 +6794,32 @@ function ideTrattHtml(){
   +'<div class="ide-detalj">'+(v.rad?ideKortHtml(v.rad):'<p class="tom">Välj en idé i listan.</p>')+'</div></div>';
  return h;
 }
-function ideToppHtml(){
+function ideToppHtml(meddelande=ideMeddelande){
  const rader=ideRaderna(),n=rader?rader.filter(x=>x.status==='vantar_godkannande').length:null;
  return '<section class="kort ide-topp"><div class="rad"><span class="chip projekt">Projekt</span><p class="ide-sammanfattning">'+(n===null?'Idéerna kunde inte läsas. Inga beslut kan skickas.':esc(n+(n===1?' idé väntar':' idéer väntar')+' på ditt beslut. Expertgranskningar, Domaren och sist Styrelsen bedömer varje idé.'))+'</p><button type="button" data-ide-uppdatera>Uppdatera</button></div>'
-  +'<p role="status" aria-live="polite" id="ideStatus" class="'+(ideOsaker?'ide-fel':'dampad')+'">'+esc(ideMeddelande)+'</p>'
+  +'<p role="status" aria-live="polite" id="ideStatus" class="'+(ideOsaker?'ide-fel':'dampad')+'">'+esc(meddelande)+'</p>'
   +(ideLankMeddelande?'<p class="ide-fel" role="alert" id="ideLankStatus" tabindex="-1">'+esc(ideLankMeddelande)+'</p>':'')+ideNyHtml()+'</section>';
 }
-function ideRita(){
+function ideRita(oppnaBeslut=false,meddelande=ideMeddelande){
  const vy=$('vy');
  ideOppna=new Set([...(vy.querySelectorAll?.('details[data-ide-oppen][open]')||[])].map(d=>d.dataset.ideOppen));
- vy.innerHTML=ideToppHtml()+ideUnderlagHtml()+ideTrattHtml();
+ if(oppnaBeslut){
+  ideOppna.add('beslut:'+ideValdId);ideLankMeddelande='';
+  ideRullaMal={id:ideValdId,till:Date.now()+IDE_LANK_MS};
+  ideAdress('#ideer/'+ideValdId);
+ }
+ vy.innerHTML=ideToppHtml(meddelande)+ideUnderlagHtml()+ideTrattHtml();
  const f=vy.querySelector?.('[data-ide-form="godkann"]'),r=f&&(ideRaderna()||[]).find(x=>x.ide_id===f.dataset.ideId);
  if(f&&r)ideSummering(f,r);
  // M2: områdesflikar/skal försvinner när vyn ritas om — lägg tillbaka utan att vänta på nästa navigering.
- // Länken Öppna idén: rulla direkt, och en gång till när skalet har lagts tillbaka. Skalet byter ut vyns noder och
- // lägger områdessidan ovanför, så både läget och fokus måste sättas om. Bara den senaste ritningen släpper målet.
+ // Återställ läget när skalet läggs tillbaka, om ägaren fortfarande har kvar fokus där vi satte det.
  const nr=++ideRitNr;ideRulla();
- if(typeof ofAterlaggOmrade==='function')Promise.resolve().then(()=>ofAterlaggOmrade('ideer')).catch(()=>{}).then(()=>{if(nr!==ideRitNr)return;ideRulla();ideRullaMal=null;});
+ const fokus=document.activeElement;
+ if(typeof ofAterlaggOmrade==='function')Promise.resolve().then(()=>ofAterlaggOmrade('ideer')).catch(()=>{}).then(()=>{
+  if(nr!==ideRitNr)return;
+  if(document.activeElement===fokus)ideRulla();
+  ideRullaMal=null;
+ });
  else ideRullaMal=null;
 }
 // Rullar till den valda idéns beslutspanel (eller till meddelandet när idén inte kunde öppnas) och sätter fokus på
@@ -6822,7 +6872,7 @@ async function ideSkriv({rpc,args,argsSchema,svarSchema,fraga,kontroll,klart}){
  }catch{ideOsaker=true;ideMeddelande=IDE_OBEKRAFTAT;return null;}
  finally{ideUpptagen=false;}
 }
-async function ideEfter(r){if(r)await vyIdeer();else ideRita();return !!r;}
+async function ideEfter(r,beslutFor=null){if(r)await vyIdeer(beslutFor);else ideRita();return !!r;}
 // ---- knappar på kortet: avslå, radera, kör Styrelsen igen ----
 async function ideAtgard(atgard,id){
  const row=ideVisad(id);if(!row||!ideKanSkriva())return false;
@@ -6875,13 +6925,14 @@ async function ideResearch(form){
  return ideEfter(r);
 }
 async function ideOverstyr(form){
- const row=ideVisad(form.dataset.ideId),m=ideVarde(form,'motivering');
+ const vy=vyNummer,row=ideVisad(form.dataset.ideId),m=ideVarde(form,'motivering');
  if(!row||row.status!=='analys')return false;
  const p=ideProcess(row);if(p.lage!=='blockerad'||p.roll!=='board'||!row.domare_utlatande)return false;
  if(m.length<20||m.length>2000){ideMeddelande='Skriv en motivering på 20–2 000 tecken.';ideRita();return false;}
  const r=await ideSkriv({rpc:'zeus_ide_board_overstyr',args:{p_ide:row.ide_id,p_motivering:m},argsSchema:IDE_V3.overstyrArgs,svarSchema:IDE_V3.overstyrSvar,
-  fraga:'Gå vidare med '+row.titel+' utan Styrelsens utlåtande?\nDin motivering sparas som beslutet. Du godkänner sedan budget och acceptanskriterier som vanligt.',kontroll:d=>d.ide_id===row.ide_id&&d.status==='vantar_godkannande',klart:'Ditt beslut är sparat. Fyll i budget och acceptanskriterier för att godkänna.'});
- return ideEfter(r);
+  fraga:'Gå vidare med '+row.titel+' utan Styrelsens utlåtande?\nDin motivering sparas som beslutet. Du godkänner sedan budget och acceptanskriterier som vanligt.',kontroll:d=>d.ide_id===row.ide_id&&d.status==='vantar_godkannande',klart:''});
+ if(vy!==vyNummer||row.ide_id!==ideValdId)return !!r;
+ return ideEfter(r,row.ide_id);
 }
 async function ideTak(form){
  const row=ideVisad(form.dataset.ideId);
@@ -13700,9 +13751,9 @@ const OF_FLIKAR=[
 const OF_AKTIV=new Set(OF_FLIKAR.map(f=>f.id));
 function ofTal(v){return v===null||v===undefined||Number.isNaN(v)?'okänt':String(v);}
 function ofFlikarHtml(aktivId){
- return '<nav class="of-flikar" role="tablist" aria-label="Områden">'+OF_FLIKAR.map(f=>{
+ return '<nav class="of-flikar" aria-label="Områden">'+OF_FLIKAR.map(f=>{
   const vald=f.id===aktivId;
-  return '<a role="tab" class="of-flik'+(vald?' aktiv':'')+'" href="'+f.hash+'"'+(vald?' aria-selected="true"':' aria-selected="false"')+'>'+esc(f.etikett)+'</a>';
+  return '<a class="of-flik" href="'+f.hash+'"'+(vald?' aria-current="page"':'')+'>'+esc(f.etikett)+'</a>';
  }).join('')+'</nav>';
 }
 function ofKort(nr,titel,status,rader){
@@ -13959,16 +14010,21 @@ async function ofAterlaggOmrade(id){
  if(gen!==ofAterlaggGen[id])return;
  if(typeof aktuellRutt!=='undefined'&&aktuellRutt?.id!==id)return;
  const vyNu=$('vy');if(!vyNu||vyNu.querySelector?.('.of-skal'))return;
- // Läs under EFTER await: aktuell omritning, inte den som gällde när anropet startade.
- const under=vyNu.innerHTML;
  const beslutHtml=ofFilterBeslut(bas.ko,meta.kalla);
- const html=ofSkal(id,meta.rubrik,meta.mening,ofKropp(id,meta,bas,beslutHtml),under);
+ const kropp=ofKropp(id,meta,bas,beslutHtml);
  if(gen!==ofAterlaggGen[id])return;
  if(typeof aktuellRutt!=='undefined'&&aktuellRutt?.id!==id)return;
  if($('vy')!==vyNu||vyNu.querySelector?.('.of-skal'))return;
+ // Underlaget kan komma medan ägaren fyller i formuläret. Lägg navigation och
+ // översikt runt de levande kontrollerna så att fokus, filval och fritext bevaras.
+ if(id==='ideer'){
+  vyNu.insertAdjacentHTML('afterbegin','<div class="of-skal" data-of="ideer">'+ofFlikarHtml(id)+'</div>');
+  vyNu.insertAdjacentHTML('beforeend',kropp);
+  return;
+ }
  // innerHTML behålls medvetet: överlämningen kräver områdessida + befintlig vy under
  // ("Befintlig vy"); knappar använder document-delegation (samma mönster som övriga v3-vyer).
- vyNu.innerHTML=html;
+ vyNu.innerHTML=ofSkal(id,meta.rubrik,meta.mening,kropp,vyNu.innerHTML);
 }
 function ofWrapOmrade(id,original){
  return async function(...args){
