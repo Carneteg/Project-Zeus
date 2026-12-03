@@ -33,7 +33,7 @@ async function ideSkriv({rpc,args,argsSchema,svarSchema,fraga,kontroll,klart}){
  }catch{ideOsaker=true;ideMeddelande=IDE_OBEKRAFTAT;return null;}
  finally{ideUpptagen=false;}
 }
-async function ideEfter(r){if(r)await vyIdeer();else ideRita();return !!r;}
+async function ideEfter(r,beslutFor=null){if(r)await vyIdeer(beslutFor);else ideRita();return !!r;}
 // ---- knappar på kortet: avslå, radera, kör Styrelsen igen ----
 async function ideAtgard(atgard,id){
  const row=ideVisad(id);if(!row||!ideKanSkriva())return false;
@@ -86,13 +86,14 @@ async function ideResearch(form){
  return ideEfter(r);
 }
 async function ideOverstyr(form){
- const row=ideVisad(form.dataset.ideId),m=ideVarde(form,'motivering');
+ const vy=vyNummer,row=ideVisad(form.dataset.ideId),m=ideVarde(form,'motivering');
  if(!row||row.status!=='analys')return false;
  const p=ideProcess(row);if(p.lage!=='blockerad'||p.roll!=='board'||!row.domare_utlatande)return false;
  if(m.length<20||m.length>2000){ideMeddelande='Skriv en motivering på 20–2 000 tecken.';ideRita();return false;}
  const r=await ideSkriv({rpc:'zeus_ide_board_overstyr',args:{p_ide:row.ide_id,p_motivering:m},argsSchema:IDE_V3.overstyrArgs,svarSchema:IDE_V3.overstyrSvar,
-  fraga:'Gå vidare med '+row.titel+' utan Styrelsens utlåtande?\nDin motivering sparas som beslutet. Du godkänner sedan budget och acceptanskriterier som vanligt.',kontroll:d=>d.ide_id===row.ide_id&&d.status==='vantar_godkannande',klart:'Ditt beslut är sparat. Fyll i budget och acceptanskriterier för att godkänna.'});
- return ideEfter(r);
+  fraga:'Gå vidare med '+row.titel+' utan Styrelsens utlåtande?\nDin motivering sparas som beslutet. Du godkänner sedan budget och acceptanskriterier som vanligt.',kontroll:d=>d.ide_id===row.ide_id&&d.status==='vantar_godkannande',klart:''});
+ if(vy!==vyNummer||row.ide_id!==ideValdId)return !!r;
+ return ideEfter(r,row.ide_id);
 }
 async function ideTak(form){
  const row=ideVisad(form.dataset.ideId);

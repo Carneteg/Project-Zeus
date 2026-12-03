@@ -348,9 +348,7 @@
       "sites-admin/test-kort-baslinje-*.cjs",
       "sites-admin/v3/src/js/40-hem.js",
       "sites-admin/v3/src/js/40b-hem-*.js",
-      "sites-admin/test-v3-hem*.cjs"
-    ],
-    "cursor": [
+      "sites-admin/test-v3-hem*.cjs",
       "docs/projekt/polymorphic/**"
     ],
     "delade": [

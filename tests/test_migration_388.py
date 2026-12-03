@@ -233,7 +233,8 @@ class Sakerhet(unittest.TestCase):
 class Leveransen(unittest.TestCase):
     def test_status_reservation_och_selftest(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("388", status["ej_i_drift"])
+        self.assertIn("388", status["i_drift"])
+        self.assertNotIn("388", status["ej_i_drift"])
         rad = status["driftordning"]["388"]
         self.assertIn(hashlib.sha256(MIG.read_bytes()).hexdigest(), rad)
         self.assertIn(hashlib.sha256(ATER.read_bytes()).hexdigest(), rad)
