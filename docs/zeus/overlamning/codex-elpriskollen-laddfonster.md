@@ -38,3 +38,30 @@ Kunden väljer billigaste sammanhängande laddfönstret för samma elområde, SE
 | Normal dag till dygnsslut | 21:00–24:00 för 6 öre | 21:00–24:00 för 6 öre |
 
 På samma produktbytes passerade även alla 20 tidigare prisdygnsfall från #1261 och alla tre områdesbytesfall från #1253. Dessa resultat avser mellansteget med tidsomställningspatchen. Prisintervallpatchen lägger till grinden för komplett täckning innan priserna kan ge billigmarkering och laddfönster.
+
+## Dagens laddfönster i en öppen flik
+
+Vid svenskt midnattsskifte fortsatte den sammansatta kandidaten efter `prisintervall.patch` att visa föregående prisdygn. I SE2 låg gårdagens laddfönster 05.00–08.00 kvar under I dag. Kunden som läste timpriset kl. 18 fick 19 öre/kWh. Efter `oppet-prisdygn.patch` visade samma öppna flik det nya dygnets billigaste fönster 09.00–12.00, 44 öre/kWh kl. 18 och den aktuella raden 00.00. Ordinarie timbyte och höstens andra 02.00 uppdaterade markeringen utan ytterligare prisanrop. Vid nytt svenskt dygn hämtades det nya dygnets och morgondagens priser för valt område. [Prisuppgift och laddfönster](https://github.com/Carneteg/Project-Zeus/pull/1250) · [Svenskt prisdygn och aktuell timme](https://github.com/Carneteg/Project-Zeus/pull/1261)
+
+Rättningen gäller endast `app.js` efter #1266:s befintliga femfilsmanifest `efter-prisintervall.sha256` med SHA-256 `b43959fce6c9418e42529eef01a2cc5a3c28f5016c62db36fab26cb662715bf1`. Patchens SHA-256 är `a33f4ae96b79f0e82fcc4ebcf494ff2000c71104b6340856fcef48a8939f9f93`. Det nya femfilsmanifestet har SHA-256 `e8a03d033f407c2086cecea5ee47d5b3e5d73b818fd331c9eaa14ea6fb343e7e`. [Föregående produkthandoff](https://github.com/Carneteg/Project-Zeus/pull/1266#issuecomment-7343754195)
+
+Kör med samma nätisolering och Chromium som ovan. `K2` ska peka på produktkopian efter prisintervallpatchen. Kör föreprovet separat. Det ger exitkod 1 när de tre observerade felen återkommer.
+
+~~~sh
+prov="$PWD/docs/zeus/overlamning/elpriskollen-laddfonster"
+(cd "$K2" && sha256sum --check "$prov/efter-prisintervall.sha256")
+python3 "$prov/prova_oppet_dygn.py" "$K2" --manifest "$prov/efter-prisintervall.sha256"
+~~~
+
+~~~sh
+kandidat=$(mktemp -d)
+for fil in index.html app.js elpris.js stil.css zeus-besok.js; do
+  cp "$K2/$fil" "$kandidat/$fil"
+done
+(cd "$kandidat" && patch --batch --fuzz=0 -p1 < "$prov/oppet-prisdygn.patch")
+(cd "$kandidat" && sha256sum --check "$prov/efter-oppet-prisdygn.sha256")
+python3 "$prov/prova_oppet_dygn.py" "$kandidat" --manifest "$prov/efter-oppet-prisdygn.sha256"
+python3 "$prov/prova.py" "$kandidat" --manifest "$prov/efter-oppet-prisdygn.sha256"
+~~~
+
+Två separata starter av Chromium 154 gav 0/3 före och 3/3 efter med fasta prisdata. På den nya kandidaten passerade även tre tidigare områdesbyten, 20 prisdygnsfall, tolv K2-avläsningar över klockskiften och 32 avläsningar av prisintervall. Båda körningarna av de sju ordinarie paneluppgifterna fick sju förväntade utfall. Produktens egen PR, CI och skarpa release återstår hos produktteamet. För denna kandidat behöver releasesteget i #1283 kunna kontrollera det nya manifestet och samma produktcommit på alias och fast driftsättning. [Releaseverifieraren](https://github.com/Carneteg/Project-Zeus/pull/1283)
