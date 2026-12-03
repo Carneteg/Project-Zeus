@@ -146,6 +146,8 @@ class UtslagIDom(unittest.TestCase):
           <p id="water">42 cm</p><div class="loading">Laddar</div>
         """
         self.assertEqual(self.utslag(dom, ['water']), {})
+        compressed = dom.replace('body {margin:0}', 'body {margin:0} span:first-child {display:inline-block;transform-origin:left;transform:scaleX(0.06)}')
+        self.assertEqual(self.utslag(compressed, ['water']), {})
         self.assertEqual(self.utslag(dom.replace('z-index:5', 'z-index:5;pointer-events:none'), ['water']), {})
         self.assertEqual(self.utslag('<p id="water">42 cm</p>', ['water']), {'water': '42 cm'})
 

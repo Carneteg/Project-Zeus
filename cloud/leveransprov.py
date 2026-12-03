@@ -155,10 +155,18 @@ async ({before, hidden, x, y, width, height, cells}) => {
     }
     const shown = await pixels(before), removed = await pixels(hidden);
     if (!shown || !removed) return false;
+    const coverage = new Uint8Array(width * height);
+    for (const [left, top, right, bottom] of cells) {
+        for (let row = top - y; row < bottom - y; row++) {
+            for (let col = left - x; col < right - x; col++) coverage[row * width + col]++;
+        }
+    }
     return cells.every(([left, top, right, bottom]) => {
         for (let row = top - y; row < bottom - y; row++) {
             for (let col = left - x; col < right - x; col++) {
-                const i = 4 * (row * width + col);
+                const pixel = row * width + col;
+                if (coverage[pixel] !== 1) continue;
+                const i = 4 * pixel;
                 if (shown[i] !== removed[i] || shown[i + 1] !== removed[i + 1] ||
                     shown[i + 2] !== removed[i + 2] || shown[i + 3] !== removed[i + 3]) return true;
             }
