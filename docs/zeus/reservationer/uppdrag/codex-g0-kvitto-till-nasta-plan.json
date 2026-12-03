@@ -1,0 +1,14 @@
+{
+  "id": "codex-g0-kvitto-till-nasta-plan",
+  "vad": "Pröva i nätlös PG16 om uppföljningen av en godkänd intern order tar med det senare underkända innehållsprovet.",
+  "kedjesteg": "G0, från projektets leveranskvitto till nästa planeringsuppdrag.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "tests/db/planerarens_leveranskvitto.py, tests/db/planerarens_leveranskvitto.sql, egen uppdragsrad och överlämning",
+  "klart": "Samma acceptansprov kan köras mot nuvarande och framtida planerare. Det identifierar projektets öppna kvittofel, behåller den interna orderns godkännande och prövar korsprojekt och lösta ärenden.",
+  "lage": "Fristående testunderlag till databasansvarig för vattenpiloten enligt #1134 och #1243.",
+  "gren": "codex/g0-kvitto-till-nasta-plan",
+  "pr": null
+}
