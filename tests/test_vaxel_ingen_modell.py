@@ -93,6 +93,15 @@ class NoModelTests(unittest.TestCase):
         self.assertEqual(self.client_error({"fel": "ingen_modell", "meddelande": RECONCILE}),
                          "växeln HTTP 409 ingen_modell: " + RECONCILE)
 
+    def test_reservation_denial_remains_a_mandate_block_with_skipped_candidates(self):
+        denial = "zeus_spärr: research otillgänglig: reservationen saknar prisvärden"
+        body = {"fel": "ingen_modell", "meddelande": denial,
+                "hoppade": [skipped("p", "m", "class_constraint_excludes_candidate")]}
+        message = self.client_error(body)
+        self.assertIn("1x policy", message)
+        self.assertNotIn(denial, message)
+        self.assertEqual(worker.utfall_for_fel(message), ("blockerad", "mandat"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2968,7 +2968,9 @@ class VaxelClient:
             "las_familjer lämnade ingen kandidat; ingen tyst fallback till andra modellfamiljer",
             "ingen Jev-modell i routningen för typat_beslut",
         )
-        if stop in final_stops:
+        if isinstance(stop, str) and stop.startswith("zeus_spärr:"):
+            detail = f"zeus_spärr: Växeln stoppade modellanropet. {detail}"
+        elif stop in final_stops:
             detail = f"{stop}. {detail}"
         return f"växeln HTTP 409 ingen_modell: {detail}. Se Växelns logg."
 
