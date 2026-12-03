@@ -124,6 +124,9 @@ _FUNKTIONSPROV = r"""
                 const right = Math.min(innerWidth, Math.ceil(rect.right - 0.5));
                 const bottom = Math.min(innerHeight, Math.ceil(rect.bottom - 0.5));
                 if (right <= left || bottom <= top || cells.length >= maxText) return null;
+                // Chromium can round neighbouring ranges onto one shared boundary pixel.
+                if (cells.some(([a, b, c, d]) => Math.min(right, c) - Math.max(left, a) > 1 &&
+                    Math.min(bottom, d) - Math.max(top, b) > 1)) return null;
                 cells.push([left, top, right, bottom]);
             }
             globalThis.zeusProbeTextRanges.push(seen.range);

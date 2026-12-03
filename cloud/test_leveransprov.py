@@ -189,6 +189,16 @@ class UtslagIDom(unittest.TestCase):
         self.assertEqual(self.utslag(dom + '<div class="cover"></div>', ['water']), {})
         self.assertEqual(self.utslag(dom, ['water']), {'water': '123456 cm'})
 
+    def test_overlapping_text_cannot_supply_pixels_for_a_hidden_digit(self):
+        dom = """
+          <style>
+            body {margin:0} #water {position:relative;font:24px monospace}
+            .cover {position:absolute;top:0;left:0;background:white;white-space:nowrap}
+          </style>
+          <div id="water"><span>1</span><span class="cover">23456 cm</span></div>
+        """
+        self.assertEqual(self.utslag(dom, ['water']), {})
+
     def test_generated_cover_text_is_not_paint_from_the_dom_value(self):
         dom = """
           <style>
