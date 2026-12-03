@@ -1,0 +1,16 @@
+{
+  "id": "codex-f0-kalljamforelse-tradfixtur",
+  "vad": "Återställ F0:s jämförelseprov när den gemensamma läsaren begär det träd som varje källcommit anger.",
+  "kedjesteg": "F0, daterad källjämförelse för Firecrawl-projektet i #1241.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "tests/test_zeus_kalljamforelse.py och egna reservations- och överlämningsfiler.",
+  "klart": "Ordinarie F0-prov är gröna med två distinkta träd. Fel träd avvisas före innehållsläsning.",
+  "beroenden": "Källjämförelsen i #1255 och den versionsbundna läsaren i #1245.",
+  "kraver_tobias": "Inget nytt beslut.",
+  "lage": "Sju läsningar av XStates låsta källpar och fem visuella radkontroller vid två bredder verifierade på main bc0204e0. Fixturen har anpassats till samma GitHub-svar.",
+  "gren": "codex/f0-kalljamforelse-tradfixtur",
+  "pr": null
+}

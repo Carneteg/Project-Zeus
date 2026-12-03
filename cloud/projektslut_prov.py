@@ -14,6 +14,7 @@ import sys
 import tempfile
 from uuid import UUID
 
+from cloud.elpriskollen_source import PROBE_CONTAINER
 from scripts import elpriskollen_helhetsprov as produkt
 
 
@@ -146,7 +147,7 @@ def _outcome(code, fynd, nasta, bindning=None, release=None):
     return {'code': code, 'fynd': fynd, 'nasta': nasta, 'bindning': bindning, 'release': release}
 
 
-def run_case(underlag, checkout, team_id, *, signatur, invoke=None, receipt_scope=False):
+def run_case(underlag, checkout, team_id, *, signatur, profile=None, invoke=None, receipt_scope=False):
     """Pröva ett betrott ärendeunderlag utan att skriva en attest eller ett besök."""
 
     bindning, fel = _bind(underlag, signatur)
@@ -156,6 +157,8 @@ def run_case(underlag, checkout, team_id, *, signatur, invoke=None, receipt_scop
         return _outcome('vercel_team_saknas', [], 'Använd projektets registrerade Vercel-team.')
     env = {key: os.environ[key] for key in PROV_MILJO if key in os.environ}
     observer_env = env | {TOKEN: os.environ.get(TOKEN, '')}
+    if PROBE_CONTAINER in os.environ:
+        env[PROBE_CONTAINER] = os.environ[PROBE_CONTAINER]
     invoke = _invoke if invoke is None else invoke
     scope = [
         '--team-id', team_id, '--project-id', produkt.PROJECT_ID, '--repo-id', produkt.REPO_ID,
@@ -173,8 +176,10 @@ def run_case(underlag, checkout, team_id, *, signatur, invoke=None, receipt_scop
             observation = produkt._release(before, before=True)['observation']
             if observation['team_id'] != team_id or observation['sha'] != bindning['slutlig_mergad_sha']:
                 return _outcome('releasebindning_avviker', [], nasta, bindning)
-            _stage(invoke, PROVKORARE, ['probe', '--before-file', str(before), '--checkout', str(checkout)],
-                   env, run, (0,))
+            probe_args = ['probe', '--before-file', str(before), '--checkout', str(checkout)]
+            if profile is not None:
+                probe_args.extend(['--profile', str(profile)])
+            _stage(invoke, PROVKORARE, probe_args, env, run, (0,))
             efter = _stage(invoke, OBSERVATOR, ['after', *scope, '--before-file', str(before)], observer_env, after, (0, 1, 2))
             if efter.get('status') != 'same_release':
                 return _outcome('release_efter_okand', [], nasta, bindning)

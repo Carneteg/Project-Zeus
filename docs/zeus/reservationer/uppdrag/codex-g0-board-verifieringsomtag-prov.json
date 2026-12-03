@@ -1,0 +1,16 @@
+{
+  "id": "codex-g0-board-verifieringsomtag-prov",
+  "vad": "Pröva att ordinarie worker låter idé-Styrelsen rätta sitt memo efter ett semantiskt nej.",
+  "kedjesteg": "G0 idéanalys, idé-Styrelsens verifiering före ägarens mandatbeslut.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent på exakt slutversion",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "Endast tests/test_g0_board_verifieringsomtag.py, egen överlämning och denna uppdragsrad.",
+  "klart": "Nätlöst omprov genom verklig worker visar ett rättat och verifierat memo samt bevarat tak för tre respektive ett avslag.",
+  "beroenden": "Claudes #1270 på main 359002b1dc5e08a75e6cb9f22c73772486c173c0.",
+  "kraver_tobias": "Inget nytt ägarsvar, modellbudget eller produktionsingrepp.",
+  "lage": "Fristående svartlådeprov med ordinarie runtime och syntetiska databas- och Växelsvar.",
+  "gren": "codex/g0-board-verifieringsomtag-prov",
+  "pr": 1271
+}

@@ -115,6 +115,31 @@ class RuntimeTests(unittest.TestCase):
     def worker(self):
         db = DB(); return FakeWorker(self.root, db), db
 
+    def test_curated_write_scope_matches_the_claimed_council_not_the_goal_text(self):
+        # Replay the live conflict through run_once, including the shipped brief.
+        (self.root / m.CONTEXT_FILE).write_bytes((REPO / m.CONTEXT_FILE).read_bytes())
+        path = 'docs/rad/2026-12-02-cb586138/zeus-digital-product-storefront.md'
+        original_goal = f'Rådsuppdrag: skriv anteckningen i {path}.'
+        generic_scope = 'Arbeta endast med Zeus-noter i docs/cloud/.'
+        council_scope = 'Rådsuppdrag: skriv endast den Markdown-fil som uppdraget anger'
+        for council in (True, False):
+            with self.subTest(council=council):
+                w, db = self.worker()
+                w.task['goal'] = original_goal
+                if council:
+                    w.task['rad_id'] = 'cb586138-d542-4623-9f0d-0dbdc625e3fe'
+                w.agent.run_agent = Mock(return_value={'status': 'completed'})
+                self.assertEqual(m.run_once(w, db, self.root), 0)
+                w.agent.run_agent.assert_called_once()
+                goal = w.agent.run_agent.call_args.args[0]
+                self.assertIn(original_goal, goal)
+                self.assertIn('KONTEXT.md är en skyddad brief', goal)
+                self.assertEqual(council_scope in goal, council)
+                self.assertEqual(generic_scope in goal, not council)
+                # The prompt alone never grants access, even to the requested file.
+                policy = w.agent.run_agent.call_args.kwargs['tool_policy']
+                self.assertFalse(policy('write_file', {'path': path})['success'])
+
     def test_cloud_refuses_disabled_switchboard_before_claim(self):
         worker, db = self.worker()
         db.rows['zeus_installningar'][-1]['varde'] = False
@@ -582,6 +607,7 @@ class RuntimeTests(unittest.TestCase):
         fn = next(x for x in source.body if isinstance(x, ast.FunctionDef) and x.name == 'run_task')
         statuses = []
         scope = {'time': time, 'os': os, 'STALE_PLACEHOLDERS': [], 'REMOVED_TOOLS': [], 'BOARD_MODE_MARKER': '[BOARD]', 'set_task_status': lambda c, tid, f, owner=None: statuses.append((f['status'], owner)), 'now_iso': lambda: 'now', 'log_db_event': lambda *a, **kw: None, 'usage_fields': lambda *a: {}, 'make_approval_handler': lambda *a: None, 'make_abort_check': lambda *a: lambda: False, 'make_nudge_reader': lambda *a: None, 'make_board_ops': lambda *a: None, 'IDEA_SCOUT_MARKER': '[IDÉBEVAKNING]', 'IDEA_UNDERLAG_MARKER': '[IDÉUNDERLAG]', 'SYSTEMKARTA_MARKER': '[SYSTEMKARTA]', 'make_systemkarta_ops': lambda *a: None, 'FORDELNING_MARKER': '[FORDELNING]', 'FORDELNING_BESLUT_MARKER': '[FORDELNING-BESLUT]', 'FORDELNING_UTFALL_MARKER': '[FORDELNING-UTFALL]', 'make_fordelning_beslut_ops': lambda *a: None, 'make_fordelning_ops': lambda *a: None, 'make_idea_ops': lambda *a: None, 'UTSKICK_MARKER': '[UTSKICK]', 'make_utskick_ops': lambda *a: None, 'make_vaxel_client': lambda *a: None, 'make_text_policy': lambda root: None, 'Path': Path, '__file__': __file__, 'vaxel_usage': lambda f, v: f, 'sync_reports': lambda *a: None, 'logga_baslinje_provning': lambda *a, **kw: None, 'agent': types.SimpleNamespace(run_agent=lambda *a, **kw: self.fail('Global runner used'), _goal_for_stdout=lambda goal: goal)}
+        scope['PROJEKTLEDARE_KRITISKT_HUVUD'] = types.SimpleNamespace(match=lambda goal: None)
         # 228: run_task nekar intern kod med INTERN_KOD_NEJ; konstanten följer med från arbetarens källa.
         hinder = [x for x in source.body
                   if isinstance(x, ast.Assign) and any(getattr(t, 'id', '') == 'INTERN_KOD_NEJ' for t in x.targets)]
@@ -739,6 +765,9 @@ class CloudBuildRun(unittest.TestCase):
     @patch.object(m, 'SPLIT_BUILD_READY', True)
     @patch.object(m, 'can_park', return_value=True)
     def test_zeus_build_keeps_the_zeus_context(self, _park):
+        import leverans
+
+        (self.root / m.CONTEXT_FILE).write_bytes((REPO / m.CONTEXT_FILE).read_bytes())
         w, db = self.worker()
         w.task = {'id': 'task-id', 'goal': 'Bygg funktionen', 'workspace_id': 'zeus-id', 'bygg_godkannande_id': 'g1'}
         db.rpc_rows['zeus_moln_zeus_sokvagar_for_uppdrag'] = {
@@ -746,8 +775,23 @@ class CloudBuildRun(unittest.TestCase):
             'sokvagar': ['scripts/zeus_cloud_probe_20261027_v5.py',
                          'tests/test_zeus_cloud_probe_20261027_v5.py'],
         }
+        def run_task(client, wid, task, timeout, runner):
+            delivery = leverans.Leverans(self.root / 'repo', task['id'])
+            runner(task['goal'], tool_policy=delivery.build_policy())
+
+        w.run_task = run_task
+        w.agent.run_agent = Mock(return_value={'status': 'completed'})
         self.assertEqual(m.run_once(w, db, self.root), 0)
-        self.assertIn('=== ZEUS CONTEXT ===', w.seen_goals[0])
+        w.agent.run_agent.assert_called_once()
+        goal = w.agent.run_agent.call_args.args[0]
+        self.assertIn('KONTEXT.md är en skyddad brief', goal)
+        self.assertIn('Bygguppdrag: skriv endast inom bygguppdragets tilldelade arbetskopia', goal)
+        self.assertNotIn('Arbeta endast med Zeus-noter i docs/cloud/.', goal)
+        policy = w.agent.run_agent.call_args.kwargs['tool_policy']
+        for path in db.rpc_rows['zeus_moln_zeus_sokvagar_for_uppdrag']['sokvagar']:
+            self.assertIsNone(policy('write_file', {'path': path}))
+        self.assertFalse(policy('write_file', {'path': 'docs/cloud/note.md'})['success'])
+        self.assertFalse(policy('write_file', {'path': 'scripts/other.py'})['success'])
 
     @patch.object(m, 'SPLIT_BUILD_READY', True)
     @patch.object(m, 'can_park', return_value=True)
