@@ -58,19 +58,27 @@ function ideProcess(row){
  const t=Array.isArray(row.rond_uppdrag)?row.rond_uppdrag:null;
  const senast=t&&t.length?t.map(x=>x.andrad).filter(Boolean).sort().pop():null;
  if(!t){
-  if(IDE_FEL.includes(row.board_uppdrag_status))return {fas:'styrelsen',lage:'blockerad',rubrik:'Analysen blockerad',orsak:'Styrelsens uppdrag '+(row.board_uppdrag_status==='failed'?'misslyckades':'avslogs')+(row.board_uppdrag_i_felko?' och har fastnat utan automatiskt omförsök.':'.'),nasta:'Kör Styrelsen igen eller gå vidare utan Styrelsen.',roll:'board'};
+  if(IDE_FEL.includes(row.board_uppdrag_status))return {fas:'styrelsen',lage:'blockerad',rubrik:'Analysen blockerad',orsak:'Styrelsens uppdrag '+(row.board_uppdrag_status==='failed'?'misslyckades':'avslogs')+(row.board_uppdrag_i_felko?' och har fastnat utan automatiskt omförsök.':'.'),nasta:'Kör Styrelsen igen eller gå vidare utan Styrelsen.',roll:'board',overstyr:false};
   if(IDE_KOR.includes(row.board_uppdrag_status))return {fas:'styrelsen',lage:'kors',rubrik:'Styrelsen arbetar',nasta:'Inget att göra nu.'};
   return {fas:null,lage:'okand',rubrik:'Analysläget kunde inte verifieras',nasta:'Uppdatera sidan. Okänt räknas inte som pågående.'};
  }
  const per=r=>t.filter(x=>x.roll===r),klar=x=>x.status==='completed'||x.status==='done_test';
  const exp=per('expert'),expKlara=exp.filter(klar).length,dom=per('domare'),brd=per('board');
  const fasFor=r=>r==='expert'?'experter':r==='domare'?'domaren':'styrelsen';
- const fel=t.find(x=>IDE_FEL.includes(x.status));
+ // Ägarens överstyrning går bara när databasen tar emot den (122, zeus_ide_board_overstyr): det senaste
+ // Board-uppdraget i ronden (rond_uppdrag är sorterad på created_at) har misslyckats och inget uppdrag i ronden är
+ // pending, claimed eller running. Då går Board före misslyckade experter (drift 2026-12-02, idé 48d7014a).
+ // Ett äldre Board-uppdrag som ersatts av ett nyare blockerar inte ronden.
+ const senasteBoard=brd.length?brd[brd.length-1]:null,aktiv=t.some(x=>x.status==='pending'||IDE_KOR.includes(x.status));
+ // 122:163 kräver Domarens utlåtande i just den här ronden; Domaren skriver det när uppdraget blir completed.
+ // row.domare_utlatande kan vara från en äldre rond och räcker inte ensamt.
+ const overstyr=!!senasteBoard&&IDE_FEL.includes(senasteBoard.status)&&!aktiv&&dom.some(x=>x.status==='completed');
+ const fel=overstyr?senasteBoard:t.find(x=>IDE_FEL.includes(x.status)&&!(x.roll==='board'&&x!==senasteBoard));
  if(fel){
   const r=fel.roll||'board',namn=IDE_ROLL[r]||'Ett uppdrag';
-  return {fas:fasFor(r),lage:'blockerad',roll:r,senast,rubrik:'Analysen blockerad',
+  return {fas:fasFor(r),lage:'blockerad',roll:r,overstyr:r==='board'&&overstyr,senast,rubrik:'Analysen blockerad',
    orsak:namn+(r==='expert'?': en granskning':'')+' '+(fel.status==='failed'?'misslyckades':'avslogs')+(fel.i_felko?' och har fastnat utan automatiskt omförsök.':'.'),
-   nasta:r==='board'?'Kör Styrelsen igen eller gå vidare utan Styrelsen.':'Kör om uppdraget under Fastnade uppdrag i Zeus · Läge och drift, eller avslå idén.'};
+   nasta:r==='board'?(overstyr?'Kör Styrelsen igen eller gå vidare utan Styrelsen.':'Vänta tills rådets pågående uppdrag är klara. Sedan kan du köra Styrelsen igen eller gå vidare utan Styrelsen.'):'Kör om uppdraget under Fastnade uppdrag i Zeus · Läge och drift, eller avslå idén.'};
  }
  const pagar=t.find(x=>IDE_KOR.includes(x.status));
  const nuvarande=exp.some(x=>!klar(x))?'expert':dom.some(x=>!klar(x))||!dom.length?'domare':'board';
@@ -284,8 +292,7 @@ function ideVald(){
  return {per,antal,lista,rad:lista.find(x=>x.ide_id===ideValdId)||null};
 }
 // Kostnad, karta och projektkarta läses bara för den valda idén, var för sig.
-async function ideLasValda(){
- const r=ideVald()?.rad;
+async function ideLasValda(r){
  if(!r){ideAux=null;return;}
  const [kostnad,karta,projektKarta]=await Promise.all([
   ['analys','vantar_godkannande'].includes(r.status)?las(()=>ideLasKostnad(r.ide_id)):null,
@@ -294,12 +301,22 @@ async function ideLasValda(){
  ]);
  ideAux={id:r.ide_id,kostnad,karta,projektKarta};
 }
-async function vyIdeer(){
+async function vyIdeer(beslutFor=null){
+ const vy=vyNummer;
  const [rader,underlag]=await Promise.all([las(ideLasRader),las(ideLasUnderlag)]);
+ if(vy!==vyNummer||(aktuellRutt&&aktuellRutt.id!=='ideer')||(beslutFor&&beslutFor!==ideValdId))return;
  if(rader.fel)ideKontraktFel=[];
  ideData={rader,underlag};if(!underlag.fel)ideUppKontrollerad=Date.now();
- await ideLasValda();
- ideRita();
+ // Följ idén från Blockerade när den omlästa raden bekräftar nästa beslutssteg.
+ const fortsatt=beslutFor&&ideRad(beslutFor)?.status==='vantar_godkannande';
+ if(fortsatt){ideFlik='vantar';ideFlikVald=true;}
+ const vald=ideVald()?.rad,valtId=ideValdId;
+ await ideLasValda(vald);
+ if(vy!==vyNummer||valtId!==ideValdId)return;
+ let meddelande=ideMeddelande;
+ if(beslutFor)meddelande=fortsatt?'Ditt beslut är sparat. Kontrollera budget och mandat och godkänn versionen.'
+  :'Ditt beslut är sparat. Uppdatera idélistan för att se idéns aktuella steg.';
+ ideRita(fortsatt,meddelande);
 }
 // Ett val i listan läser bara den valda idéns egna källor.
-async function ideVisa(){await ideLasValda();ideRita();}
+async function ideVisa(){await ideLasValda(ideVald()?.rad);ideRita();}
