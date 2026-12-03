@@ -435,6 +435,9 @@ where id=:'task'::uuid and status='completed';""", task=old_task)
     assert count_and_mandate(db, fixture) == expected
     name = "Tidig plan fick avslag och exakt ett omtag" if early else "Privat repo och korrekt läskvitto före plan"
     print(f"G0/X6: {name}. Repo {github.repo}, verifierad lokal Git-SHA {proof['sha']}.", flush=True)
+    if not early:
+        from tests.db.g0_forsta_byggorder import prove_in_clone
+        prove_in_clone(db, fixture, github, plan, directory)
     check_rollbacks(db, before, fixture, expected["planer"])
 
 
