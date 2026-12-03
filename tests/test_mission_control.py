@@ -50,6 +50,57 @@ class MissionControl(unittest.TestCase):
                 self.assertEqual(bf, "none", f"{sel} är platt i {tema} enligt designstudien ({bf})")
             self.assertEqual(fel, [])
 
+    def test_huvudmenyns_lankar_och_ideformular(self):
+        for tema, bredd in (("dark", 360), ("light", 1280)):
+            with self.subTest(tema=tema, bredd=bredd):
+                p, fel = self._sida("https://kommandobryggan.test/v3/#ideer", tema,
+                                    viewport={"width": bredd, "height": 900})
+                meny = p.get_by_role("navigation", name="Områden")
+                lankar = meny.get_by_role("link")
+                self.assertEqual(lankar.count(), 10)
+                self.assertEqual(meny.locator('[aria-current="page"]').inner_text(), "Idéer")
+                for lank in lankar.all():
+                    ruta = lank.bounding_box()
+                    self.assertGreaterEqual(ruta["height"], 44)
+                    self.assertGreaterEqual(ruta["x"], 0)
+                    self.assertLessEqual(ruta["x"] + ruta["width"], bredd)
+
+                ny = p.locator(".ide-ny > summary")
+                ny.press("Enter")
+                self.assertTrue(p.locator("#ideLadda").is_visible())
+                ny.press("Space")
+                self.assertFalse(p.locator("#ideLadda").is_visible())
+                meny.get_by_role("link", name="Idéer", exact=True).focus()
+                p.keyboard.press("Tab")
+                self.assertEqual(p.locator(":focus").inner_text(), "Projekt")
+                self.assertGreaterEqual(p.locator(":focus").evaluate(
+                    "e => parseFloat(getComputedStyle(e).outlineWidth)"), 2)
+                p.keyboard.press("Enter")
+                meny.locator('a[href="#portfolj"][aria-current="page"]').wait_for()
+                meny.get_by_role("link", name="Idéer", exact=True).click()
+                meny.locator('a[href="#ideer"][aria-current="page"]').wait_for()
+                self.assertEqual(fel, [])
+
+    def test_sen_omradeslasning_bevarar_paborjat_ideunderlag(self):
+        p, fel = self._kontext()
+        # Fyll de verkliga fälten när formuläret har ritats men innan översikten läggs till.
+        p.add_init_script("""new MutationObserver((_, observer) => {
+            const form = document.querySelector('#ideLadda');
+            if (!form) return;
+            observer.disconnect();
+            form.closest('details').open = true;
+            const files = new DataTransfer();
+            files.items.add(new File(['Prov'], 'badplatser.txt', {type: 'text/plain'}));
+            form.elements.fil.files = files.files;
+            form.elements.not.value = 'Kontrollera tre badplatser';
+            form.elements.not.focus();
+        }).observe(document, {subtree: true, childList: true})""")
+        p.goto("https://kommandobryggan.test/v3/#ideer")
+        p.locator(".of-behover").wait_for()
+        self.assertEqual(p.locator("#ideLadda [name=fil]").evaluate("e => e.files[0]?.name"), "badplatser.txt")
+        self.assertEqual(p.locator(":focus").input_value(), "Kontrollera tre badplatser")
+        self.assertEqual(fel, [])
+
     def test_vantande_beslut_andas(self):
         p, fel = self._sida(BESLUT, "dark")
         namn = p.eval_on_selector(".beslut", "e => getComputedStyle(e).animationName")
