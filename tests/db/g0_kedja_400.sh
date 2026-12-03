@@ -4,7 +4,7 @@
 # $1 kedjans databas: bara namnet används som prefix. Provet bygger en egen driftlik bas i driftens ordning
 # (scripts/isolerat_prov.bas_ordning till 400), med 382, 384, 385, 386 och 388 sist som i drift; 395 hoppas över (den
 # kräver de parallella blockens 274–320 och rör inget som 400 läser).
-# 1. Stopp innan något ändras vid en okänd källa i någon av de tio ersatta funktionerna (376, 356, 370, 227/250, 388 och självtesterna 252 och 332).
+# 1. Stopp innan något ändras vid en okänd källa i någon av de elva ersatta funktionerna (376, 356, 370, 227/250, 252:s byggstart, 388 och självtesterna 252 och 332).
 # 2. 400 installeras utan att skriva rader i kvitton, ärenden, planer eller projekt; självtestet 5/5; en andra
 #    installation stoppas (redan installerad).
 # 3. Beteendet (tests/db/g0_kedja_400.sql, i en kopia): sju projekttyper (informationssida med data, prissajt,
@@ -82,7 +82,8 @@ RADER_FORE=$(rader "$DB")
 # ---------------------------------------------------------------- 1. okänd källa stoppar
 for f in 'zeus_projekt_leveranskvitto_bedom(uuid)' 'zeus_byggplan_planera()' 'zeus_plan_formatfel_356(uuid)' \
          'zeus_plan_omforsok_356(uuid)' 'zeus_byggplan_fran_beslutsko()' 'zeus_verkstall_plan_370()' \
-         'zeus_byggorder_vantar(uuid)' 'zeus_projektbygge_klar_388(uuid)' 'zeus_selftest_inga_smatak_252()' \
+         'zeus_byggorder_vantar(uuid)' 'zeus_moln_begar_bygge_intern()' 'zeus_projektbygge_klar_388(uuid)' \
+         'zeus_selftest_inga_smatak_252()' \
          'zeus_selftest_kort_startunderlag_332()'; do
   kopia "$DB" "${DB}_kalla"
   $Q -d "${DB}_kalla" -c "do \$\$ begin execute replace(pg_get_functiondef('public.$f'::regprocedure), 'select', 'select /* prov 400 */'); end \$\$;" >/dev/null
@@ -91,7 +92,7 @@ for f in 'zeus_projekt_leveranskvitto_bedom(uuid)' 'zeus_byggplan_planera()' 'ze
   test -z "$($Q -At -d "${DB}_kalla" -c "select 1 from pg_proc where proname like '%\_400'")" || fel "något installerades före stoppet ($f)"
   dropdb -- "${DB}_kalla"; KOPIOR=""
 done
-echo '400 OK: en okänd källa i någon av de tio ersatta funktionerna stoppar 400 innan något ändras (10/10)'
+echo '400 OK: en okänd källa i någon av de elva ersatta funktionerna stoppar 400 innan något ändras (11/11)'
 
 # ---------------------------------------------------------------- 2. installation
 inst "$DB" "$M400" '400 gick inte att installera'
@@ -104,7 +105,7 @@ echo "400 OK: installationen utan skrivna rader, självtestet $r och en andra in
 # ---------------------------------------------------------------- 3. beteendet
 kopia "$DB" "${DB}_prov"
 PGOPTIONS="-c client_min_messages=notice" $Q -d "${DB}_prov" -f "$DIR/g0_kedja_400.sql" >"$TMP/prov" 2>&1 || { cat "$TMP/prov" >&2; fel 'beteendeprovet'; }
-test "$(grep -c '400 OK: ' "$TMP/prov")" = 17 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 17 delar'; }
+test "$(grep -c '400 OK: ' "$TMP/prov")" = 18 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 18 delar'; }
 grep -o '400 OK: .*' "$TMP/prov" | sed 's/^/  /'
 dropdb -- "${DB}_prov"; KOPIOR=""
 

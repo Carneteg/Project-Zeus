@@ -406,9 +406,14 @@ INLOGGNING = re.compile(r'(?i)<(a|button)\b[^>]*>\s*(logga in|log in|sign in)\s*
 BETALLANK = re.compile(r'(?i)(?:href|action)\s*=\s*["\']https://(?:buy|checkout)\.stripe\.com/')
 BETALKNAPP = re.compile(r'(?i)<(a|button)\b[^>]*>\s*(köp|betala|beställ|förbeställ|till kassan|buy|checkout)\b[^<]{0,60}</\1>')
 OHANTERAT = re.compile(r'CONSOLE[(:]\d+\)?\].*Uncaught|Uncaught (?:\w*Error|exception|\(in promise\))')
-# Felgränser i ramverk och värdar: sidan svarar men visar ett fel i stället för innehållet.
-FELGRANS = re.compile(r'(?i)application error|unhandled runtime error|something went wrong|internal server error|'
-                      r'this page could not be found|404: not_found|500: internal_server_error')
+# Felgränser i ramverk och värdar: sidan svarar men visar ett fel i stället för innehållet. Allmänna ord prövas bara i
+# rubriker (<title>, h1, h2); i den synliga texten räknas bara kända felsidor, så att vanlig text om fel inte ger en brist.
+FELGRANS_RUBRIK = re.compile(r'(?i)application error|unhandled runtime error|something went wrong|internal server error|'
+                             r'this page could not be found|page not found|^\s*(?:404|500|502|503)\b')
+FELGRANS_SIDA = re.compile(r'(?i)application error: a client-side exception has occurred|unhandled runtime error|'
+                           r'404: not_found|500: internal_server_error|this serverless function has crashed|'
+                           r'function_invocation_failed|deployment_not_found')
+RUBRIKER = re.compile(r'(?is)<(title|h1|h2)\b[^>]*>(.*?)</\1\s*>')
 # Projektmallens orörda sida (projektmall/index.html): byggordern har inte ersatt den.
 MALLSIDA = 'Den första byggordern ersätter den här sidan.'
 API_SOKVAG = re.compile(r'^/[A-Za-z0-9._~/-]{0,200}$')
@@ -456,7 +461,8 @@ def sidfakta(dom, logg='', krav=None):
         'formular': len([f for f in FORMULAR.findall(dom) if 'example.invalid' not in f.lower()]),
         'inloggning': len(LOSENORD.findall(dom)) + len(INLOGGNING.findall(dom)),
         'betalning': len(BETALLANK.findall(dom)) + len(BETALKNAPP.findall(dom)),
-        'felgrans': FELGRANS.search(text) is not None,
+        'felgrans': (FELGRANS_SIDA.search(text) is not None
+                     or any(FELGRANS_RUBRIK.search(_text(m.group(2))) for m in RUBRIKER.finditer(dom))),
         'mall': MALLSIDA in text,
         'webbprov': webbprov_utslag(text, krav),
         'konsolfel': len([r for r in str(logg or '').splitlines() if OHANTERAT.search(r)]),

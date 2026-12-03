@@ -31,6 +31,7 @@ ERSATTA = {
     "zeus_byggplan_fran_beslutsko()": ("cc024fda5271b81be9742311bb2795cc", "0d7d48fa129d2c6b98997deb57281a19"),
     "zeus_verkstall_plan_370()": ("b9d1fe052e69ef9d3942dac92ee3b886", "c686dd0678ce38bc2980ae05c15e5ad3"),
     "zeus_byggorder_vantar(uuid)": ("6a8f539de1c65d9c7e633fe045ddf2e5", "0c53f802ac9402d8da704bd6621e5dbb"),
+    "zeus_moln_begar_bygge_intern()": ("75e60203e61a6d814e42cb84bd79c05d", "94b94f6d20394fb04f681aa08cc81553"),
     "zeus_projektbygge_klar_388(uuid)": ("d0af9e1ade32cbb191e857372cf0f104", "2e7112ba3502a3bf79ec82388b6ea145"),
     "zeus_selftest_kort_startunderlag_332()": ("fc8e28f728be9e59e41c8c27d99e9af1", "95f142edb86b6b7ee2e2fdde4c3df4e6"),
     "zeus_selftest_inga_smatak_252()": ("6f0ff1c4c1f6e6c975ac292eba3fa763", "7dfc66dd10c8fd39b84b1753fb67aadd"),
@@ -146,8 +147,8 @@ class Listor(unittest.TestCase):
         self.assertEqual(RESERVATION["gren"], "claude/g0-kedja-rattning")
 
     def test_beteendeprovet_raknar_alla_delar(self):
-        self.assertEqual(PROV_SQL.count("raise notice '400 OK:"), 11)
-        self.assertIn("= 17 ||", PROV_SH)
+        self.assertEqual(PROV_SQL.count("raise notice '400 OK:"), 12)
+        self.assertIn("= 18 ||", PROV_SH)
 
 
 class Planbudget(unittest.TestCase):
@@ -163,10 +164,19 @@ class Planbudget(unittest.TestCase):
         # Exakt på gränsen går: bristen är greatest(..., 0) och spärren gäller bara > 0.
         self.assertIn("if v_brist > 0 then", SQL)
         self.assertIn("errcode = 'P0400'", SQL)
+        # Höjningen är högst frågans belopp; spärren gäller både insert och statusbyte; svaret kräver ägarens svar.
+        self.assertIn("v_brist := least(ceil(v_brist * 100) / 100, coalesce((new.detaljer::jsonb ->> 'brist_sek')::numeric, 0));", SQL)
+        self.assertIn("before update of status on public.zeus_byggplaner", SQL)
+        self.assertEqual(SQL.count("and new.svar is not distinct from new.status)"), 2)
+
+    def test_cron_aldrig_mellan_03_och_03_45_svensk_tid(self):
+        for jobb in re.findall(r"cron\.schedule\('([^']+)', '([^']+)'", SQL):
+            self.assertEqual(jobb[1].split()[1], "0,3-23", jobb)
 
     def test_beteendeprovet_tacker_kraven(self):
         for fras in ("Prov 400 budget inom", "Prov 400 budget exakt", "Prov 400 budget över", "Prov 400 budget flera",
-                     "Prov 400 budget null", "Prov 400 budget ordrar", "'nej'"):
+                     "Prov 400 budget null", "Prov 400 budget ordrar", "'nej'", "Prov 400 delta höjning",
+                     "Prov 400 delta nej ordrar", "Prov 400 delta stängt"):
             self.assertIn(fras, PROV_SQL, fras)
 
 

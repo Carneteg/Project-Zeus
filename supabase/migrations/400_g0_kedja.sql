@@ -32,7 +32,7 @@
 --   2. Ärendet (R10). Ett ärende per projekt (kalla leveranskvitto, ansvarig zeus) för ofullständiga kvitton som inte
 --      är ersatta (ett nyare kvitto för samma plan och del, eller en ersatt plan); det stängs först när inget sådant
 --      kvitto finns kvar, och en order vars ärende har stängts ger aldrig ett nytt (spärr per order, som 356:s L2).
---      Svepet (pg_cron minut 11, 31 och 51 utom 02, alltså aldrig 03:00–03:45 CET) rör också kvitton från före
+--      Svepet (pg_cron minut 11, 31 och 51 utom timme 01 och 02 UTC, aldrig 03:00–03:45 svensk tid) rör också kvitton från före
 --      installationen, yngre än 14 dygn. Rökprovets sandlåda (343) undantas, den har sitt eget kvitto.
 --   3. Kapplöpningen (R1). Timplaneringen lägger inget planeringsuppdrag för ett nytt projekt (yngre än en timme) med
 --      mandat men utan förståelserad, byggplan och projektbygge, vilken källa mandatet än har.
@@ -42,8 +42,10 @@
 --      saknas. En plan godkänns inte och en order startar inte när kostnaden (planens total_sek respektive orderns
 --      budget_sek) plus det förbrukade och reserverade på projektet överstiger budgeten (exakt på gränsen går).
 --      Spärren ger en ägarfråga i beslutskön med beloppen (Ja: höj med bristen; Nej: minska omfattningen). Ja höjer
---      budgeten (133:s tabell) och verkställer den väntande planen; Nej avslår planen med en kommentar om taket, så att
---      Zeus föreslår en mindre. Oberoende delar som ryms fortsätter (zeus_byggorder_vantar per order). Zeus driftbudget,
+--      budgeten med högst frågans belopp (133:s tabell) och verkställer den väntande planen; en brist som vuxit ger en ny
+--      fråga. Nej avslår planen med en kommentar om taket, så att Zeus föreslår en mindre; ett nej om ordrar ersätter den
+--      godkända planen som en ny planversion gör (ordrar som inte startat stoppas). Samma fråga ställs aldrig igen efter
+--      ett nej (spärr per projekt, plan och belopp). Oberoende delar som ryms fortsätter (zeus_byggorder_vantar per order). Zeus driftbudget,
 --      månadstaken och 252:s zeus_byggplan_kvar (99999999) rörs inte. Rökprovet och Zeus egen cell undantas.
 --   6. Stoppvaktens ärenden (R13) får project_id ur målet.
 --   7. 388: ett projektbygge vars kvitton bara klarat det generiska provet skrivs klart med förbehåll i sammanfattningen.
@@ -77,6 +79,7 @@ begin
       ('public.zeus_byggplan_fran_beslutsko()', 'cc024fda5271b81be9742311bb2795cc'),
       ('public.zeus_verkstall_plan_370()', 'b9d1fe052e69ef9d3942dac92ee3b886'),
       ('public.zeus_byggorder_vantar(uuid)', '6a8f539de1c65d9c7e633fe045ddf2e5'),
+      ('public.zeus_moln_begar_bygge_intern()', '75e60203e61a6d814e42cb84bd79c05d'),
       ('public.zeus_projektbygge_klar_388(uuid)', 'd0af9e1ade32cbb191e857372cf0f104'),
       ('public.zeus_selftest_inga_smatak_252()', '6f0ff1c4c1f6e6c975ac292eba3fa763'),
       ('public.zeus_selftest_kort_startunderlag_332()', 'fc8e28f728be9e59e41c8c27d99e9af1'),
@@ -353,7 +356,10 @@ begin
   select * into k from zeus_projekt_leveranskvitton where order_id = p_order;
   if k.order_id is null or k.project_id = zeus_rokprov_projekt()
      or not (coalesce((k.webblasarprov ->> 'generiskt')::boolean, false)
-             or coalesce(k.webblasarprov -> 'krav' @> '[{"typ": "oprovbart"}]'::jsonb, false)) then
+             or coalesce(k.webblasarprov -> 'krav' @> '[{"typ": "oprovbart"}]'::jsonb, false))
+     -- Ett ärende som har stängts efter kvittots prov öppnas inte igen.
+     or exists (select 1 from zeus_arende x where x.kalla = 'leveranskvitto_prov' and x.signatur = 'provkrav400:' || k.project_id
+                  and x.status not in ('oppen', 'pagar') and x.stangd_at > coalesce(k.webblasarprov_at, k.created_at)) then
     return null;
   end if;
   v_oprovbart := k.webblasarprov -> 'krav' @> '[{"typ": "oprovbart"}]'::jsonb;
@@ -510,7 +516,11 @@ begin
                                        and x.status in ('oppen', 'pagar');
   if k.status = 'klar' or zeus_leveranskvitto_ersatt_400(p_order)
      or exists (select 1 from agent_events e where e.event_type = 'leveranskvitto400_spärr'
-                  and e.data ->> 'order_id' = p_order::text) then
+                  and e.data ->> 'order_id' = p_order::text)
+     -- Ett ärende som någon annan har stängt (till exempel 261) efter kvittots prov öppnas inte igen.
+     or exists (select 1 from zeus_arende x where x.kalla = 'leveranskvitto' and x.signatur = 'leveranskvitto400:' || k.project_id
+                  and x.status not in ('oppen', 'pagar')
+                  and x.stangd_at > coalesce(k.webblasarprov_at, k.created_at)) then
     -- Stängs bara när inget ofullständigt, icke ersatt kvitto finns kvar. Orderna i ärendet spärras: de ger aldrig ett
     -- nytt ärende (en spärrad order behandlas här som klar).
     if a.id is not null and zeus_leveranskvitto_oppna_400(k.project_id) = 0 then
@@ -575,6 +585,9 @@ begin
                 and not zeus_leveranskvitto_ersatt_400(k.order_id)
                 and not exists (select 1 from agent_events e where e.event_type = 'leveranskvitto400_spärr'
                                   and e.data ->> 'order_id' = k.order_id::text)
+                and not exists (select 1 from zeus_arende x where x.kalla = 'leveranskvitto'
+                                  and x.signatur = 'leveranskvitto400:' || k.project_id and x.status not in ('oppen', 'pagar')
+                                  and x.stangd_at > coalesce(k.webblasarprov_at, k.created_at))
              union
              select (select k.order_id from zeus_projekt_leveranskvitton k where k.project_id = a.project_id
                       order by k.created_at desc, k.order_id desc limit 1), now()
@@ -596,12 +609,12 @@ begin
   return n;
 end $$;
 
--- Minut 11, 31 och 51 (inte 7/17/…, 13, 23, 29, 41, 47, 49 eller 53, som andra svep har, och inte timme 02 UTC,
--- alltså aldrig 03:00–03:45 CET).
+-- Minut 11, 31 och 51 (inte 7/17/…, 13, 23, 29, 41, 47, 49 eller 53, som andra svep har), inte timme 01 och 02 UTC:
+-- aldrig 03:00–03:45 svensk tid, vare sig vintertid (CET, 02 UTC) eller sommartid (CEST, 01 UTC).
 do $cron400$
 begin
   if exists (select 1 from pg_namespace where nspname = 'cron') then
-    perform cron.schedule('zeus-leveranskvitto-400', '11,31,51 0,1,3-23 * * *',
+    perform cron.schedule('zeus-leveranskvitto-400', '11,31,51 0,3-23 * * *',
       $c$select set_config('request.jwt.claims', '', false); select zeus_leveranskvitto_svep_400()$c$);
   end if;
 end $cron400$;
@@ -740,8 +753,11 @@ returns trigger language plpgsql security definer set search_path = public, pg_t
 declare
   v_brist numeric;
 begin
-  if new.status = 'godkand' and old.status is distinct from 'godkand' then
-    v_brist := zeus_plan_budgetbrist_400(new.id);
+  if new.status = 'godkand' and (tg_op = 'INSERT' or old.status is distinct from 'godkand') then
+    -- Ur raden själv (vid insert finns den inte i tabellen än).
+    v_brist := case when zeus_budget_undantag_400(new.project_id) then 0
+                    else greatest(coalesce(new.total_sek, 0) + zeus_projekt_atagande_400(new.project_id)
+                                  - zeus_projekt_budget_400(new.project_id), 0) end;
     if v_brist > 0 then
       raise exception using errcode = 'P0400',
         message = format('zeus_spärr: byggbudgeten räcker inte: planen kostar %s kr, %s kr är förbrukat eller reserverat och budgeten är %s kr; höj med %s kr eller minska planen (400)',
@@ -752,6 +768,11 @@ begin
   return new;
 end $$;
 
+-- Spärren gäller statusbytet till godkand, den enda väg en plan godkänns i drift: ingen API-roll får skriva i
+-- zeus_byggplaner, 185:s vakt släpper bara funktioner med flaggan, och de enda funktioner utanför självtesterna som lägger
+-- planer (zeus_byggplan_foresla, zeus_aterstall) lägger förslag. En spärr också vid insert prövades (deltagranskningen av
+-- 7791bb82) men fäller elva äldre självtester (193, 237, 308, 313, 341, 344, 349, 355, 375 m.fl.) som lägger godkända
+-- planer direkt i projekt utan mandat; att skriva om dem alla vore en större risk än vägen de stänger.
 create trigger zeus_byggplaner_z_budget_400 before update of status on public.zeus_byggplaner
   for each row execute function public.zeus_byggplan_budget_guard_400();
 
@@ -771,6 +792,13 @@ begin
   select id into v_id from zeus_agarbeslut where project_id = p_projekt and bunt = 'budget400' and status = 'vantar' limit 1;
   if v_id is not null then
     return v_id;
+  end if;
+  -- Spärr per projekt och plan (som 356:s L2): ägaren har sagt nej till samma brist för samma plan (eller samma rest).
+  if exists (select 1 from zeus_agarbeslut a
+              where a.project_id = p_projekt and a.bunt = 'budget400' and a.svar = 'nej'
+                and (a.detaljer::jsonb ->> 'plan_id') is not distinct from p_plan::text
+                and (a.detaljer::jsonb ->> 'brist_sek')::numeric = v_brist) then
+    return null;
   end if;
   insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet, rekommendation,
                                bunt, kostnad_sek, detaljer)
@@ -870,6 +898,29 @@ begin
   execute efter;
 end $vantar400$;
 
+-- Starten: bristen prövas igen efter det globala budgetlåset (zeus_budget_globalt_lasa, 252), så att två samtidiga
+-- starter inte båda ryms i samma budget.
+do $begar400$
+declare
+  f regprocedure := 'public.zeus_moln_begar_bygge_intern()'::regprocedure;
+  fore text := pg_get_functiondef(f);
+  gammal constant text := $g$  perform zeus_budget_globalt_lasa();  -- 252$g$;
+  ny constant text := $n$  perform zeus_budget_globalt_lasa();  -- 252
+  if zeus_order_budgetbrist_400(o.id) > 0 then  -- 400: projektets byggbudget, prövad efter låset
+    return null;
+  end if;$n$;
+  efter text;
+begin
+  if (length(fore) - length(replace(fore, gammal, ''))) / length(gammal) <> 1 then
+    raise exception '400: byggstartens budgetlås finns inte exakt en gång';
+  end if;
+  efter := replace(fore, gammal, ny);
+  if md5(efter) is distinct from '94b94f6d20394fb04f681aa08cc81553' then
+    raise exception '400: oväntad zeus_moln_begar_bygge_intern efter ändring (md5 %)', md5(efter);
+  end if;
+  execute efter;
+end $begar400$;
+
 -- Svaret före sparandet: ett Nej utan kommentar får taket som kommentar, så att Zeus planerar om inom budgeten (189:s
 -- regel om ett nej utan kommentar väntar annars sju dagar).
 create function public.zeus_budgetsvar_fore_400()
@@ -883,7 +934,8 @@ begin
 end $$;
 
 create trigger zeus_budgetsvar_fore_400 before update of status on public.zeus_agarbeslut
-  for each row when (new.bunt = 'budget400' and old.status = 'vantar' and new.status in ('ja', 'nej'))
+  for each row when (new.bunt = 'budget400' and old.status = 'vantar' and new.status in ('ja', 'nej')
+                     and new.svar is not distinct from new.status)
   execute function public.zeus_budgetsvar_fore_400();
 
 -- Svaret: Ja höjer budgeten med det som saknas nu (133:s tabell, högst 5000 kr per rad, arbetsytan projekt får samma
@@ -900,9 +952,10 @@ declare
   v_res text;
 begin
   if new.status = 'ja' then
+    -- Höjningen är högst det belopp som stod i frågan; en brist som har vuxit sedan dess ger en ny fråga nedan.
     v_brist := greatest(coalesce(case when v_plan is not null then zeus_plan_budgetbrist_400(v_plan) end, 0),
                         zeus_projekt_restbrist_400(new.project_id));
-    v_brist := ceil(v_brist * 100) / 100;
+    v_brist := least(ceil(v_brist * 100) / 100, coalesce((new.detaljer::jsonb ->> 'brist_sek')::numeric, 0));
     while v_brist > 0 loop
       v_del := least(v_brist, 5000);
       perform set_config('zeus.projekt_fn', '1', true);
@@ -938,6 +991,10 @@ begin
                  resultat = left('Budgeten höjdes. Planen kunde inte verkställas: ' || sqlerrm, 2000) where id = b.id;
       end;
     end loop;
+    -- Ordrar: räcker höjningen inte för det som återstår ställs en ny fråga med det nya beloppet.
+    if v_plan is null and zeus_projekt_restbrist_400(new.project_id) > 0 then
+      perform zeus_budgetfraga_400(new.project_id, null, zeus_projekt_restbrist_400(new.project_id));
+    end if;
   else
     for b in select a.id, a.byggplan_id from zeus_agarbeslut a join zeus_byggplaner p on p.id = a.byggplan_id
               where p.project_id = new.project_id and a.status = 'ja' and a.resultat like '400: väntar på budgeten.%' loop
@@ -949,15 +1006,22 @@ begin
              resultat = left('Budgeten höjdes inte (400): planen avslogs. Zeus föreslår en plan inom budgeten.', 2000)
        where id = b.id;
     end loop;
-    if zeus_projekt_restbrist_400(new.project_id) > 0 then
-      perform zeus_arende_oppna(jsonb_build_object(
-        'klass', 'arbete', 'kalla', 'budget', 'signatur', 'budget400:' || new.project_id, 'ansvarig', 'zeus',
-        'project_id', new.project_id, 'migration', '400',
-        'rubrik', left('Minska omfattningen: byggdelar ryms inte i budgeten', 200),
-        'beskrivning', left('Ägaren höjde inte byggbudgeten (' || round(zeus_projekt_budget_400(new.project_id), 2)
-                            || ' kr). Delar för ' || round(zeus_projekt_restbrist_400(new.project_id), 2)
-                            || ' kr över budgeten väntar; delar som ryms fortsätter.', 4000),
-        'nasta_atgard', 'Ta fram en mindre plan (färre eller billigare delar) inom budgeten och ersätt den godkända planen.'));
+    -- Ordrar: den godkända planen ersätts som när en ny planversion godkänns (zeus_byggplan_godkann_intern): ordrar
+    -- som inte har startat stoppas, delar som byggs eller granskas går klart, och planeringen släpper så att Zeus
+    -- föreslår en plan inom budgeten (ägarens kommentar säger taket).
+    if v_plan is null and zeus_projekt_restbrist_400(new.project_id) > 0 then
+      perform set_config('zeus.byggorder_fn', '1', true);
+      update zeus_byggorder o set status = 'stoppad', uppdaterad_at = now(),
+             utfall = 'Budgeten räcker inte och ägaren höjde den inte (400); Zeus föreslår en plan inom budgeten.'
+       where o.project_id = new.project_id and o.status = 'planerad' and o.task_id is null
+         and exists (select 1 from zeus_byggplaner x where x.id = o.plan_id and x.status = 'godkand');
+      perform set_config('zeus.byggorder_fn', '1', true);
+      update zeus_byggplaner set status = 'ersatt', beslutad_at = coalesce(new.besvarad_at, now()) - interval '1 second'
+       where project_id = new.project_id and status = 'godkand';
+      perform set_config('zeus.byggorder_fn', '', true);
+      insert into agent_events (event_type, data)
+      values ('budget400_nej', jsonb_build_object('project_id', new.project_id, 'agarbeslut', new.id,
+                                                  'brist_sek', new.detaljer::jsonb ->> 'brist_sek', 'migration', '400'));
     end if;
     v_res := 'Budgeten står kvar (400).';
   end if;
@@ -966,11 +1030,13 @@ begin
 end $$;
 
 create trigger zeus_budgetsvar_400 after update of status on public.zeus_agarbeslut
-  for each row when (new.bunt = 'budget400' and old.status = 'vantar' and new.status in ('ja', 'nej'))
+  for each row when (new.bunt = 'budget400' and old.status = 'vantar' and new.status in ('ja', 'nej')
+                     and new.svar is not distinct from new.status)
   execute function public.zeus_budgetsvar_400();
 
 -- Svepet: en ägarfråga för projekt vars planerade delar inte ryms och för planförslag som väntar på ägarens ja och
--- inte ryms (så att frågan om budgeten kommer samtidigt). Minut 2, 22 och 42 utom timme 02 UTC.
+-- inte ryms (så att frågan om budgeten kommer samtidigt). Minut 2, 22 och 42, inte timme 01 och 02 UTC (aldrig
+-- 03:00–03:45 svensk tid, vinter- eller sommartid).
 create function public.zeus_budget_svep_400()
 returns integer language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -995,7 +1061,7 @@ end $$;
 do $cronbudget400$
 begin
   if exists (select 1 from pg_namespace where nspname = 'cron') then
-    perform cron.schedule('zeus-budget-400', '2,22,42 0,1,3-23 * * *',
+    perform cron.schedule('zeus-budget-400', '2,22,42 0,3-23 * * *',
       $c$select set_config('request.jwt.claims', '', false); select zeus_budget_svep_400()$c$);
   end if;
 end $cronbudget400$;
@@ -1152,6 +1218,7 @@ begin
   --   zeus_byggplan_fran_beslutsko()           cc024fda5271b81be9742311bb2795cc -> 0d7d48fa129d2c6b98997deb57281a19
   --   zeus_verkstall_plan_370()                b9d1fe052e69ef9d3942dac92ee3b886 -> c686dd0678ce38bc2980ae05c15e5ad3
   --   zeus_byggorder_vantar(uuid)              6a8f539de1c65d9c7e633fe045ddf2e5 -> 0c53f802ac9402d8da704bd6621e5dbb
+  --   zeus_moln_begar_bygge_intern()           75e60203e61a6d814e42cb84bd79c05d -> 94b94f6d20394fb04f681aa08cc81553
   --   zeus_projektbygge_klar_388(uuid)         d0af9e1ade32cbb191e857372cf0f104 -> 2e7112ba3502a3bf79ec82388b6ea145
   --   zeus_selftest_kort_startunderlag_332()   fc8e28f728be9e59e41c8c27d99e9af1 -> 95f142edb86b6b7ee2e2fdde4c3df4e6
   --   zeus_selftest_inga_smatak_252()          6f0ff1c4c1f6e6c975ac292eba3fa763 -> 7dfc66dd10c8fd39b84b1753fb67aadd
@@ -1163,10 +1230,11 @@ begin
     and md5(pg_get_functiondef('public.zeus_byggplan_fran_beslutsko()'::regprocedure)) = '0d7d48fa129d2c6b98997deb57281a19'
     and md5(pg_get_functiondef('public.zeus_verkstall_plan_370()'::regprocedure)) = 'c686dd0678ce38bc2980ae05c15e5ad3'
     and md5(pg_get_functiondef('public.zeus_byggorder_vantar(uuid)'::regprocedure)) = '0c53f802ac9402d8da704bd6621e5dbb'
+    and md5(pg_get_functiondef('public.zeus_moln_begar_bygge_intern()'::regprocedure)) = '94b94f6d20394fb04f681aa08cc81553'
     and md5(pg_get_functiondef('public.zeus_projektbygge_klar_388(uuid)'::regprocedure)) = '2e7112ba3502a3bf79ec82388b6ea145'
     and md5(pg_get_functiondef('public.zeus_selftest_inga_smatak_252()'::regprocedure)) = '7dfc66dd10c8fd39b84b1753fb67aadd'
     and md5(pg_get_functiondef('public.zeus_selftest_kort_startunderlag_332()'::regprocedure)) = '95f142edb86b6b7ee2e2fdde4c3df4e6',
-    'de tio ersatta funktionerna har 400:s källa';
+    'de elva ersatta funktionerna har 400:s källa';
   return query select '2. rättigheter'::text,
     (select bool_and(coalesce(p.proacl::text, '') = '{postgres=X/postgres,service_role=X/postgres}' and p.prosecdef)
        from pg_proc p where p.oid in ('public.zeus_projekt_provkrav_moln_400(uuid)'::regprocedure,

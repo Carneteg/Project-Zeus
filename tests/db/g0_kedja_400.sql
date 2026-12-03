@@ -593,3 +593,70 @@ begin
   end if;
   raise notice '400 OK: 388 skriver projektbygget klart med förbehåll när kvittot bara klarat det generiska provet';
 end $forbehall$;
+
+-- ---------------------------------------------------------------- 12. deltagranskningen: höjningen, nej om ordrar, stängda ärenden
+do $delta$
+declare
+  pid uuid; pl uuid; fr uuid; fr2 uuid; ob uuid; o uuid; n int; i int; h text;
+begin
+  -- R12-1: bristen växer mellan fråga och svar. Ja höjer bara med frågans 20 kr; resten blir en ny fråga.
+  pid := pg_temp.projekt('Prov 400 delta höjning', null, null, 100);
+  pl := pg_temp.plan(pid, 120);
+  perform pg_temp.svara((select id from zeus_agarbeslut where byggplan_id = pl), 'ja');
+  select id into fr from zeus_agarbeslut where project_id = pid and bunt = 'budget400' and status = 'vantar';
+  perform pg_temp.forbruka(pid, 30);
+  perform pg_temp.svara(fr, 'ja');
+  select id into fr2 from zeus_agarbeslut where project_id = pid and bunt = 'budget400' and status = 'vantar';
+  if (select sum(belopp_sek) from zeus_projekt_budgethojningar where project_id = pid) <> 20
+     or (select status from zeus_byggplaner where id = pl) <> 'forslag'
+     or fr2 is null or (select kostnad_sek from zeus_agarbeslut where id = fr2) <> 30 then
+    raise exception '400: höjningen följde inte frågans belopp (höjt %, ny fråga %)',
+      (select sum(belopp_sek) from zeus_projekt_budgethojningar where project_id = pid),
+      (select kostnad_sek from zeus_agarbeslut where id = fr2);
+  end if;
+  perform pg_temp.svara(fr2, 'ja');
+  if (select status from zeus_byggplaner where id = pl) <> 'godkand'
+     or (select sum(belopp_sek) from zeus_projekt_budgethojningar where project_id = pid) <> 50 then
+    raise exception '400: den andra höjningen släppte inte planen';
+  end if;
+  -- R12-2: nej om ordrar. Planen ersätts, ordrar som inte startat stoppas, två svep frågar inte igen och planeringen släpper.
+  pid := pg_temp.projekt('Prov 400 delta nej ordrar', null, null, 100);
+  pl := pg_temp.plan(pid, 100);
+  perform pg_temp.svara((select id from zeus_agarbeslut where byggplan_id = pl), 'ja');
+  perform pg_temp.forbruka(pid, 15);
+  perform set_config('zeus.byggorder_fn', '1', true);
+  insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status)
+  values (pl, pid, 7, 'Stor del', 'Fixtur för prov 400.', array['x'], array['a.html'], 90, 'planerad') returning id into ob;
+  perform set_config('zeus.byggorder_fn', '', true);
+  perform zeus_budget_svep_400();
+  select id into fr from zeus_agarbeslut where project_id = pid and bunt = 'budget400' and status = 'vantar';
+  if fr is null then raise exception '400: svepet frågade inte om ordrarna'; end if;
+  perform pg_temp.svara(fr, 'nej');
+  perform zeus_budget_svep_400();
+  perform zeus_budget_svep_400();
+  select count(*) into n from zeus_agarbeslut where project_id = pid and bunt = 'budget400';
+  h := zeus_nasta_plan_hinder(pid);
+  if n <> 1 or (select status from zeus_byggorder where id = ob) <> 'stoppad'
+     or (select status from zeus_byggplaner where id = pl) <> 'ersatt'
+     or coalesce(h, '') like '%en plan väntar på ja eller byggs%' then
+    raise exception '400: nej om ordrar: frågor %, order %, plan %, hinder %', n,
+      (select status from zeus_byggorder where id = ob), (select status from zeus_byggplaner where id = pl), h;
+  end if;
+  -- D-1: ett ärende som stängs utifrån (till exempel av 261) öppnas inte igen av svepet.
+  pid := pg_temp.projekt('Prov 400 delta stängt', '["Besökaren kan lämna en intresseanmälan i ett formulär","Sidan fungerar på mobil","Texten är saklig"]', null);
+  o := pg_temp.order_for(pid, array['x'], 1);
+  perform pg_temp.leverera(o, pg_temp.fakta(), false);
+  perform pg_temp.aldra(o, 40);
+  perform zeus_leveranskvitto_svep_400();
+  for i in 1 .. 3 loop
+    update zeus_arende set status = 'stangd', stangd_at = clock_timestamp(), uppdaterad_at = now(), utfall = 'Stängt utifrån (prov 400).'
+     where kalla in ('leveranskvitto', 'leveranskvitto_prov') and project_id = pid and status in ('oppen', 'pagar');
+    perform zeus_leveranskvitto_svep_400();
+  end loop;
+  select count(*) into n from zeus_arende where kalla = 'leveranskvitto' and project_id = pid;
+  if n <> 1 or exists (select 1 from zeus_arende where project_id = pid and status in ('oppen', 'pagar')
+                         and kalla in ('leveranskvitto', 'leveranskvitto_prov')) then
+    raise exception '400: ett ärende som stängts utifrån öppnades igen (% rader)', n;
+  end if;
+  raise notice '400 OK: deltagranskningen: Ja höjer bara med frågans belopp och en växt brist ger en ny fråga; nej om ordrar ersätter planen utan nya frågor och planeringen släpper; ett ärende som stängts utifrån öppnas inte igen';
+end $delta$;

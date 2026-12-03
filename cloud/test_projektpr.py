@@ -1936,6 +1936,12 @@ class Granskningen400(unittest.TestCase):
         self.assertIs(f['mall'], True)
         self.assertEqual(f['formular'], 0)  # mallens låtsade formulär (example.invalid) räknas inte
         self.assertIs(pp.sidfakta('<html><body><h2>Application error: a client-side exception has occurred</h2></body></html>')['felgrans'], True)
+        self.assertIs(pp.sidfakta('<html><head><title>500</title></head><body><p>Fel</p></body></html>')['felgrans'], True)
+        self.assertIs(pp.sidfakta('<main><p>404: NOT_FOUND</p></main>')['felgrans'], True)
+        # Vanlig text om fel är ingen felgräns.
+        for vanlig in ('<main><h1>Badplatser</h1><p>Something went wrong? Kontakta oss så hjälper vi till.</p></main>',
+                       '<main><h1>Elpris</h1><p>Om hämtningen ger internal server error visas gårdagens priser.</p></main>'):
+            self.assertIs(pp.sidfakta(vanlig)['felgrans'], False, vanlig)
         f = pp.sidfakta('<main><form action="/api/anmalan"><input name="e"></form><p>Riktig sida.</p></main>')
         self.assertEqual((f['mall'], f['felgrans'], f['formular']), (False, False, 1))
 

@@ -29,6 +29,9 @@ begin
   if md5(pg_get_functiondef('public.zeus_byggorder_vantar(uuid)'::regprocedure)) not in ('0c53f802ac9402d8da704bd6621e5dbb', '6a8f539de1c65d9c7e633fe045ddf2e5') then
     raise exception '400 återställning: oväntad källa för public.zeus_byggorder_vantar(uuid); ingenting ändrat';
   end if;
+  if md5(pg_get_functiondef('public.zeus_moln_begar_bygge_intern()'::regprocedure)) not in ('94b94f6d20394fb04f681aa08cc81553', '75e60203e61a6d814e42cb84bd79c05d') then
+    raise exception '400 återställning: oväntad källa för public.zeus_moln_begar_bygge_intern(); ingenting ändrat';
+  end if;
   if md5(pg_get_functiondef('public.zeus_projektbygge_klar_388(uuid)'::regprocedure)) not in ('2e7112ba3502a3bf79ec82388b6ea145', 'd0af9e1ade32cbb191e857372cf0f104') then
     raise exception '400 återställning: oväntad källa för public.zeus_projektbygge_klar_388(uuid); ingenting ändrat';
   end if;
@@ -102,6 +105,16 @@ begin
   if zeus_byggorder_kallhinder(p_order) is not null then  -- 250$n$, $g$begin
   if zeus_byggorder_kallhinder(p_order) is not null then  -- 250$g$);
     if md5(efter) <> '6a8f539de1c65d9c7e633fe045ddf2e5' then raise exception '400 återställning: public.zeus_byggorder_vantar(uuid) blev inte den gamla'; end if;
+    execute efter;
+  end if;
+  fore := pg_get_functiondef('public.zeus_moln_begar_bygge_intern()'::regprocedure);
+  if md5(fore) <> '75e60203e61a6d814e42cb84bd79c05d' then
+    efter := fore;
+    efter := replace(efter, $n$  perform zeus_budget_globalt_lasa();  -- 252
+  if zeus_order_budgetbrist_400(o.id) > 0 then  -- 400: projektets byggbudget, prövad efter låset
+    return null;
+  end if;$n$, $g$  perform zeus_budget_globalt_lasa();  -- 252$g$);
+    if md5(efter) <> '75e60203e61a6d814e42cb84bd79c05d' then raise exception '400 återställning: public.zeus_moln_begar_bygge_intern() blev inte den gamla'; end if;
     execute efter;
   end if;
   fore := pg_get_functiondef('public.zeus_projektbygge_klar_388(uuid)'::regprocedure);
