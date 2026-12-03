@@ -1,7 +1,7 @@
 
 import assert from 'node:assert/strict';
 import type { Price, Route } from './core.ts';
-import {assess,rank,evidence,CAPABILITY_MAX_AGE_MS, UNACKNOWLEDGED_HOLD_MS, PROVBANK_REASON, UNVERIFIED_REASON, UNACKNOWLEDGED_REASON, type Evidence, timestampMicros, ingenModellText} from './selection.ts';
+import {assess,rank,evidence,CAPABILITY_MAX_AGE_MS, UNACKNOWLEDGED_HOLD_MS, PROVBANK_REASON, UNVERIFIED_REASON, UNACKNOWLEDGED_REASON, type Evidence, timestampMicros, ingenModellText, ingenModellSkal, DRIFT_TILLFALLIGA_FEL, INNEHALL_TAK, INNEHALL_TAK_REASON} from './selection.ts';
 const now=new Date('2026-11-09T12:00:00Z');
 const request={max_tokens:100,messages:[{role:'user',content:'test'}]};
 const route=(provider: string,ordning=1)=>({provider,model:'model',ordning});
@@ -167,8 +167,60 @@ Deno.test('G0 2026-12-02: 409 ingen_modell anger varje kandidats skäl',()=>{
   const t=ingenModellText([{provider:'anthropic',model:'claude-sonnet-5-5',reason:'connection_unavailable'},
                            {provider:'mistral',model:'mistral-small-2603',reason:'output_config stöds inte i OpenAI-formatet'}]);
   assert.ok(t.startsWith('ingen kandidat har förmåga, tillgänglighet och kostnad ('));
-  assert.ok(t.includes('anthropic/claude-sonnet-5-5: connection_unavailable'));
+  assert.ok(t.includes('anthropic/claude-sonnet-5-5: anslutning_ej_tillganglig'));
   assert.ok(!t.includes('kvitterat'));
+});
+
+Deno.test('Granskning 399: 409-texten matchar inte driftens exekverare.tillfalliga_fel (042 gav annars omförsök)',()=>{
+  // Värdet i zeus_installningar i drift 2026-12-03, ordagrant (Postgres ~*, \m/\M = ordgräns).
+  const drift='timeout|timed out|overloaded|rate.?limit|\\m429\\M|\\m50[0234]\\M|\\m529\\M|connection|temporar|tillfällig|econnreset|remotedisconnected|server disconnected|slutade svara';
+  const pg=new RegExp(drift.replaceAll('\\m','\\b').replaceAll('\\M','\\b'),'i');
+  assert.equal(pg.source,DRIFT_TILLFALLIGA_FEL.source);
+  // Före rättningen matchade skälet: connection_unavailable.
+  assert.ok(pg.test('växeln HTTP 409 ingen_modell: x (anthropic/claude-sonnet-5-5: connection_unavailable)'));
+  const skal=['connection_unavailable',UNACKNOWLEDGED_REASON,UNVERIFIED_REASON,PROVBANK_REASON,INNEHALL_TAK_REASON,
+    'evidence_read_failed','active_key_missing','key_epoch_unknown','policy_lock_excludes_candidate',
+    'class_constraint_excludes_candidate','utanför las_familjer','active_price_missing','load_unknown','cost_unknown',
+    'output_config stöds inte i OpenAI-formatet','leverantören är avstängd','modellen saknar aktivt pris',
+    'anthropic saknar krediter; prövas igen efter 60 min eller vid Kontrollera igen','governance_flag',
+    'ogiltigt_strukturerat_svar','',
+    // Fri text som matchar ersätts.
+    'leverantören är tillfälligt otillgänglig','HTTP 503 timeout'];
+  const t=ingenModellText(skal.map((reason,i)=>({provider:'anthropic',model:`claude-${i}`,reason})));
+  assert.ok(!pg.test('växeln HTTP 409 ingen_modell: '+t),t);
+  assert.ok(t.includes('claude-0: anslutning_ej_tillganglig') && t.includes('claude-1: tillfalligt_spärrad'),t);
+  assert.equal(ingenModellSkal('HTTP 503 timeout'),'skäl_utelämnat');
+  assert.equal(ingenModellSkal('evidence_read_failed'),'evidence_read_failed');
+  // Ett modellnamn som matchar ger texten utan lista.
+  assert.ok(!pg.test(ingenModellText([{provider:'x',model:'temporary-1',reason:'cost_unknown'}])));
+});
+
+Deno.test('Granskning 399: tre innehållsomdömen på 24 timmar spärrar modellen i klassen tills de klingat av',()=>{
+  const now=new Date('2026-12-03T12:00:00Z');
+  const route={provider:'openai',model:'gpt-6-luna',ordning:1} as Route;
+  const price={provider:'openai',model:'gpt-6-luna',aktiv:true,sek_per_mtok_in:1,sek_per_mtok_out:1} as Price;
+  const req={messages:[{role:'user',content:'x'}],max_tokens:100};
+  const omdome=(n:number,timmar:number,fel='governance_escalation: [GOVERNANCE_FLAG] Regel: x',klass='skriva')=>({id:'o'+n,
+    provider:'openai',model:'gpt-6-luna',workspace_id:'ws',klass,status:'fel',
+    created_at:new Date(now.getTime()-timmar*3600_000).toISOString(),tokens_out:10,kostnad_sek:0.01,godkand:null,fel,task_id:'t'+n});
+  const kvitto={id:'k',provider:'openai',model:'gpt-6-luna',workspace_id:'ws',klass:'skriva',status:'klar',
+    created_at:new Date(now.getTime()-60_000).toISOString(),tokens_out:10,kostnad_sek:0.01,godkand:null,fel:null,task_id:'k'};
+  const bed=(history: unknown[],extra: Partial<Evidence>={})=>assess(route,price,{history:history as Evidence['history'],active:0,
+    blocker:null,task_id:'nytt',...extra},req,'ws','skriva',now);
+  assert.equal(INNEHALL_TAK,3);
+  // Två omdömen (flagga och format) i andra uppdrag: valbar, också med ett nyare kvitto.
+  assert.equal(bed([kvitto,omdome(1,2),omdome(2,5,'gpt-6-luna: ogiltigt strukturerat svar: inget JSON-block')]).eligible,true);
+  // Tre inom 24 timmar, blandat flagga och format, oavsett uppdrag och nyare kvitto: spärrad.
+  const tre=[kvitto,omdome(1,2),omdome(2,5,'gpt-6-luna: ogiltigt strukturerat svar: inget JSON-block'),omdome(3,23)];
+  const a=bed(tre);
+  assert.equal(a.eligible,false); assert.equal(a.reason,INNEHALL_TAK_REASON);
+  // Det äldsta klingar av ur fönstret: åter valbar.
+  assert.equal(bed([kvitto,omdome(1,2),omdome(2,5),omdome(3,24.01)]).eligible,true);
+  // Driftfel räknas inte; provbänken undantas.
+  assert.equal(bed([kvitto,omdome(1,2,'gpt-6-luna: HTTP 500'),omdome(2,3,'gpt-6-luna: HTTP 500'),omdome(3,4,'gpt-6-luna: HTTP 500')]).reason,'eligible');
+  assert.equal(bed(tre,{provbank:true}).eligible,true);
+  // Taket gäller klassen: omdömen i en annan klass räknas inte (evidence läser per klass; assess filtrerar också).
+  assert.equal(bed([kvitto,omdome(1,2,undefined,'granska'),omdome(2,3,undefined,'granska'),omdome(3,4,undefined,'granska')]).eligible,true);
 });
 
 Deno.test('G0 2026-12-02 (356): efter en styrflagga i planeringen går nästa anrop i samma uppdrag till en annan familj',()=>{

@@ -51,7 +51,7 @@ import {
   type ResearchUsage, hoppOrsakKod, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
-import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, UNVERIFIED_REASON, ingenModellText, type Assessment } from "./selection.ts";
+import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, UNVERIFIED_REASON, ingenModellText, styrflaggaEskalerar, type Assessment } from "./selection.ts";
 import { RECOVERY_SETTING, recoveryReason, providerResetAt, probeRequest, probeCapabilityOK, probeForm, probeStopp, sameRouteRetryMs, type RecoveryClaim } from "./recovery.ts";
 import { confirmedAttempt, confirmedRow, confirmedSettlement, type PaymentAttempt } from "./payment.ts";
 import { OPENAI_FORMAT } from "./contract.ts";
@@ -988,16 +988,22 @@ Deno.serve(async (req: Request) => {
             fel: escalation.slice(0, 500),
             ...cacheFields(usage),
           });
-          // G0-körning 2 (2026-12-02): en styrflagga är modellens omdöme om innehållet. Inom försökstaket
-          // (vaxel.max_forsok) prövas nästa kandidat, som i underkänt strukturerat svar; flaggar alla blir svaret
-          // eskaleringen som förut. Kontrollprov, las-stor och typat_beslut eskalerar direkt som förut.
-          // Svaret efter slingan bär den sist flaggande modellen först, så att anroparen (granskningen i
-          // cloud/projektpr.py) kan pröva familjen; "governance_escalation: [GOVERNANCE_FLAG]" står kvar (384).
+          // G0-körning 2 (2026-12-02): en styrflagga är modellens omdöme om innehållet. Kontrollprov, las-stor och
+          // typat_beslut eskalerar direkt som förut. Granskning och kodning (STYRFLAGGA_ESKALERAR) eskalerar också
+          // direkt: en granskare som flaggar får aldrig ersättas av nästa kandidats godkännande (då vore svaret
+          // ett vanligt 200 och flaggan borta, alltså ett tyst godkännande). Svaret bär den flaggande modellen först,
+          // så att granskningen i cloud/projektpr.py (STYRFLAGGA) kan pröva familjen; "governance_escalation:
+          // [GOVERNANCE_FLAG]" står kvar (384:s position(...)). Bara textklasser prövar nästa kandidat inom
+          // försökstaket (vaxel.max_forsok); flaggar alla blir svaret eskaleringen. Ett underkänt format (nedan)
+          // är ingen flagga och prövar nästa kandidat i alla klasser.
           lastGovernance = `${route.provider}/${route.model}: ${escalation}`;
           lastError = `${route.model}: ${escalation}`;
           rejectCandidate(route, "governance_flag");
           if (recoveryProbe || lasStor || typat) {
             return json(409, errorBody("internt_fel", escalation, trace, anropId, hoppade));
+          }
+          if (styrflaggaEskalerar(r.klass)) {
+            return json(409, errorBody("internt_fel", lastGovernance, trace, anropId, hoppade));
           }
           continue;
         }

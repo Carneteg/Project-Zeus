@@ -1,4 +1,5 @@
--- 396: ett osäkert anrop på en modell låser inte längre leverantörens alla modeller i arbetsytan för alltid.
+-- 399: ett osäkert anrop på en modell låser inte längre leverantörens alla modeller i arbetsytan för alltid.
+-- Omnumrerad från 396 (2026-12-03): 396 är reserverat av #1252 (codex/agarvy-realtid-396); 400 och 401 är andra byggares.
 --
 -- Läget i drift 2026-12-02 (G0-körning 2, projekt 6d8f06ac): baslinjeanalysen (uppdragen 9163d50b, e07d9f1b och 04e22120)
 -- nekades tre gånger av Växeln med 409 ingen_modell. Modellvalet (agent_events 116877, 116919, 116931) visar varför:
@@ -6,8 +7,9 @@
 -- connection_unavailable kom från zeus_modellanslutning_gate: anslutningskortet anthropic/claude-opus-5-5 (skriva) i
 -- arbetsytan zeus stod i reconcile sedan 2026-12-02 03:33 UTC. Anropet 3eabdbd8 (uppdraget 8809d4c6, failed) fick
 -- HTTP 200 men bokföringen föll (bokforing_misslyckades); 264 släppte raden som osaker efter 67 minuter med hela
--- reservationen, 4,4430 kr, kvar som osäker kostnad i taket. 273:s grind låter ett kort i reconcile stänga ALLA modeller
--- som delar nyckelgruppen (första kontrollen och syskonkontrollen), och reconcile släpps bara när ägaren stämmer av
+-- reservationen, 4,4430 kr, kvar som osäker kostnad i taket (uppdatering 2026-12-03: raden är nu avstämd, klar med
+-- 4,44 kr, och båda Anthropic-korten står som available; 399 behövs för nästa gång). 273:s grind låter ett kort i
+-- reconcile stänga ALLA modeller som delar nyckelgruppen (första kontrollen och syskonkontrollen), och reconcile släpps bara när ägaren stämmer av
 -- (zeus_vaxel_avstam och zeus_modellanslutning_atgard). Därför stängdes även claude-sonnet-5-5 ute, i 23 timmar och
 -- framåt, fast inget anrop pågick och ingen kostnad var okontrollerad.
 --
@@ -15,7 +17,9 @@
 -- fel klingar av efter UNACKNOWLEDGED_HOLD_MS = 60 minuter): kortet i reconcile står kvar, och modellen själv får inget
 -- mer arbete förrän ägaren stämt av. Bara SYSKONEN (andra modeller med samma nyckel) släpps, och bara när osäkerheten
 -- är avgränsad:
---   * kortets orsak är inte credits eller quota (då kan kontot vara tomt; 273:s kreditspärr gäller som förut),
+--   * kortets orsak är inte credits eller quota (då kan kontot vara tomt; 273:s kreditspärr gäller som förut). Ett kort
+--     utan orsak (reason null) räknas som 'unknown' (coalesce) och SLÄPPER alltså syskonen när övriga villkor håller,
+--     eftersom ingen känd kontobrist finns; bara credits och quota håller kvar syskonen,
 --   * inget kontrollprov på kortet är claimed, transport eller reconcile (ett pågående eller utgånget prov spärrar som förut),
 --   * kortets senaste anrop finns, står inte som reserverad och har ett belopp (värsta fallet ligger i taket, 264),
 --   * ingen rad för modellen i arbetsytan står som reserverad (inget levande anrop),
@@ -25,7 +29,7 @@
 -- släppa en reservation (minst 2 × molnkörningens tidstak på 30 minuter och minst 2 × vaxel.timeout_s). Ett växelanrop
 -- lever bara så länge som ett HTTP-anrop till leverantören (vaxel.timeout_s, 120 s i drift) och en molnkörning högst
 -- 30 minuter, så en rad som är äldre än 60 minuter tillhör inget levande anrop. Pågår ändå ett anrop på den osäkra
--- modellen står dess rad som reserverad, och då spärrar kortet syskonen som före 396 (villkoret "ingen reserverad rad"),
+-- modellen står dess rad som reserverad, och då spärrar kortet syskonen som före 399 (villkoret "ingen reserverad rad"),
 -- tills raden är avräknad eller 264 har släppt den. Ett yngre osaker-anrop eller ett osaker-anrop i ett uppdrag som
 -- fortfarande pågår spärrar också som förut. Spärren gäller modellen, inte modell och klass: ett anslutningskort är per
 -- arbetsyta, leverantör och modell (273), så klassen ändrar inte vilken nyckel och vilket konto anropet gick mot.
@@ -35,66 +39,69 @@
 -- försök i det uppdrag som har den osäkra raden.
 --
 -- Ändrat: zeus_modellanslutning_gate (273, Växelns grind) och zeus_modellanslutning_gate_intern_279 (279, rankningen i
--- SQL) får samma undantag för avklingade syskon. Nytt: zeus_modellanslutning_avklingad_396(uuid) (bara ägaren postgres
--- kör den, via grindarna). 335:s självtest (senast i 363), som låser grindens källa, godtar 396:s grind (en rad).
+-- SQL) får samma undantag för avklingade syskon. Nytt: zeus_modellanslutning_avklingad_399(uuid) (bara ägaren postgres
+-- kör den, via grindarna). 335:s självtest (senast i 363), som låser grindens källa, godtar 399:s grind (en rad).
 --
 -- Baslinjen (386): ett tekniskt fel är inget nej. De tre analysuppdragen föll på Växelns 409 ingen_modell; 386 räknade
 -- dem som tre förbrukade försök, beställde om direkt (tre försök på åtta minuter) och öppnade ärendet "Baslinjeanalysen
--- nekades igen". Nu: zeus_baslinje_tekniskt_fel_396 (failed med "växeln HTTP 409 ingen_modell:") räknas inte som försök
--- och beställs inte om av 386:s trigger; zeus_baslinje_omforsok_hantera_386 ersätts ordagrant utom två rader märkta 396.
--- Svepet zeus_avstamning_baslinje_svep_396 (pg_cron minut 23) beställer om ett sådant projekt i lugn takt (högst en gång
+-- nekades igen". Nu: zeus_baslinje_tekniskt_fel_399 (failed med "växeln HTTP 409 ingen_modell:") räknas inte som försök
+-- och beställs inte om av 386:s trigger; zeus_baslinje_omforsok_hantera_386 ersätts ordagrant utom två rader märkta 399.
+-- Svepet zeus_avstamning_baslinje_svep_399 (pg_cron minut 23) beställer om ett sådant projekt i lugn takt (högst en gång
 -- per 55 minuter och sex gånger per dygn och projekt), stänger projektets öppna 386-ärende och avfärdar originalet ur
--- felkön. Vid taket blir det ett ärende hos claude (slutsteg). Ett projekts tekniska fel rör aldrig ett annat projekts kö.
+-- felkön. Vid taket blir det ett ärende hos claude (slutsteg) och 386-ärendet stängs. Ett projekts tekniska fel rör
+-- aldrig ett annat projekts kö.
 -- Samma svep gör en anslutning i reconcile äldre än en timme till ett ärende hos claude (ägaren stämmer av pengarna).
 --
--- Självtestet zeus_selftest_avstamning_396() (5 delar) läser bara schemat; beteendet prövas i tests/db/avstamning_396.sh.
+-- Självtestet zeus_selftest_avstamning_399() (5 delar) läser bara schemat; beteendet prövas i tests/db/avstamning_399.sh.
 -- Inga rader ändras vid installationen, inga nya tabeller, inställningar eller rättigheter för anon, authenticated eller
 -- service_role utöver självtestet för service_role. Växeln anropar grinden som förut. Återställning:
--- supabase/rollback/396_avstamning_klingar_av.sql.
+-- supabase/rollback/399_avstamning_klingar_av.sql.
 --
 -- md5(prosrc) före -> efter:
---   zeus_modellanslutning_gate(uuid,text,text,uuid)               565fe95f4603278dbec3bac69d1f0a15 -> 4c2cdadc141179a41b7ab31dc63801d7
---   zeus_modellanslutning_gate_intern_279(uuid,text,text,uuid)    bdaaf71640b693f0d6d048db4bbd6515 -> 0940c6255ecd0724719ab8967287e71e
---   zeus_baslinje_omforsok_hantera_386(uuid)                       ac9544b21b8e78c9eb6f251caa11fb17 -> ee1237694c36cfc0ecc338ee0fa7bc63
---   zeus_selftest_kontrollprov_335()                               ad0b08cfbb48d63007b6a97497925398 -> 1ee3a5a30d12a53496d1e70c45a21673
--- (Efter-värdena prövas i blocket efter installationen och i självtestet; tests/test_migration_396.py räknar fram dem ur filen.)
+--   zeus_modellanslutning_gate(uuid,text,text,uuid)               565fe95f4603278dbec3bac69d1f0a15 -> fd91345efa0db6fbc6d32b86c6fcfbcb
+--   zeus_modellanslutning_gate_intern_279(uuid,text,text,uuid)    bdaaf71640b693f0d6d048db4bbd6515 -> fb1effe2ccaeba24c12d3feee8b9d775
+--   zeus_baslinje_omforsok_hantera_386(uuid)                       ac9544b21b8e78c9eb6f251caa11fb17 -> c2b83702263c7cbd92abacbfc00bed5a
+--   zeus_selftest_kontrollprov_335()                               ad0b08cfbb48d63007b6a97497925398 -> ffbab8acc6199986b3c8ac7a1107c8da
+-- (Efter-värdena prövas i blocket efter installationen och i självtestet; tests/test_migration_399.py räknar fram dem ur filen.)
 --
 -- Väntad effekt i drift: zeus_modellanslutning_gate(zeus, 'anthropic', 'claude-sonnet-5-5') ger allowed=true och status
--- available; claude-opus-5-5 står kvar som reconcile och spärrad tills ägaren stämmer av 3eabdbd8. Kontroll-SELECT:
+-- available (2026-12-03 redan så: 3eabdbd8 är klar med 4,44 kr och claude-opus-5-5 står som available; före avstämningen
+-- stod opus kvar som reconcile och spärrad medan sonnet släpptes). Kontroll-SELECT:
 --   select zeus_modellanslutning_gate(w.id,'anthropic',m) from zeus_workspaces w,
 --          unnest(array['claude-sonnet-5-5','claude-opus-5-5']) m where w.slug='zeus';
--- (kräver service_role; i SQL-redigeraren: select * from zeus_selftest_avstamning_396()).
+-- (kräver service_role; i SQL-redigeraren: select * from zeus_selftest_avstamning_399()).
 
-do $kalla396$
+do $kalla399$
 begin
-  if to_regprocedure('public.zeus_modellanslutning_avklingad_396(uuid)') is not null
-     or to_regprocedure('public.zeus_selftest_avstamning_396()') is not null then
-    raise exception '396: redan installerad';
+  if to_regprocedure('public.zeus_modellanslutning_avklingad_399(uuid)') is not null
+     or to_regprocedure('public.zeus_selftest_avstamning_399()') is not null then
+    raise exception '399: redan installerad';
   end if;
   if (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_modellanslutning_gate(uuid,text,text,uuid)'))
      is distinct from '565fe95f4603278dbec3bac69d1f0a15' then
-    raise exception '396: oväntad källa för zeus_modellanslutning_gate';
+    raise exception '399: oväntad källa för zeus_modellanslutning_gate';
   end if;
   if (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_modellanslutning_gate_intern_279(uuid,text,text,uuid)'))
      is distinct from 'bdaaf71640b693f0d6d048db4bbd6515' then
-    raise exception '396: oväntad källa för zeus_modellanslutning_gate_intern_279';
+    raise exception '399: oväntad källa för zeus_modellanslutning_gate_intern_279';
   end if;
   if (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_baslinje_omforsok_hantera_386(uuid)'))
      is distinct from 'ac9544b21b8e78c9eb6f251caa11fb17' then
-    raise exception '396: oväntad källa för zeus_baslinje_omforsok_hantera_386';
+    raise exception '399: oväntad källa för zeus_baslinje_omforsok_hantera_386';
   end if;
   if (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_selftest_kontrollprov_335()'))
      is distinct from 'ad0b08cfbb48d63007b6a97497925398' then
-    raise exception '396: oväntad källa för zeus_selftest_kontrollprov_335';
+    raise exception '399: oväntad källa för zeus_selftest_kontrollprov_335';
   end if;
   if to_regprocedure('public.zeus_arende_oppna(jsonb)') is null or to_regprocedure('public.zeus_projektanalys_begar(uuid,text)') is null
      or to_regprocedure('public.zeus_projekt_baslinje_godkand(uuid)') is null or to_regprocedure('public.zeus_projekt_pausar(uuid)') is null then
-    raise exception '396 kräver 253 (ärenden), 328 (zeus_projektanalys_begar) och 386';
+    raise exception '399 kräver 253 (ärenden), 328 (zeus_projektanalys_begar) och 386';
   end if;
-end $kalla396$;
+end $kalla399$;
 
 -- Ett kort i reconcile vars osäkerhet är avgränsad (se ovan). Spärrar inte längre andra modeller med samma nyckel.
-create function public.zeus_modellanslutning_avklingad_396(p_id uuid)
+-- coalesce(c.reason,'unknown'): ett kort utan orsak släpper syskonen (bara credits och quota håller kvar dem).
+create function public.zeus_modellanslutning_avklingad_399(p_id uuid)
 returns boolean language sql stable security definer set search_path=public as $$
   select exists(
     select 1 from zeus_modellanslutningar c
@@ -115,7 +122,7 @@ returns boolean language sql stable security definer set search_path=public as $
                                  and t.status is distinct from 'completed' and t.status is distinct from 'failed'
                                  and t.status is distinct from 'cancelled' and t.status is distinct from 'done_test')))
 $$;
-revoke all on function public.zeus_modellanslutning_avklingad_396(uuid) from public,anon,authenticated,service_role;
+revoke all on function public.zeus_modellanslutning_avklingad_399(uuid) from public,anon,authenticated,service_role;
 
 create or replace function zeus_modellanslutning_gate(p_workspace uuid,p_provider text,p_model text,p_probe uuid default null)
 returns jsonb language plpgsql security definer set search_path=public as $$
@@ -123,15 +130,15 @@ declare c zeus_modellanslutningar; p zeus_modellanslutning_prov; allowed boolean
 begin
   perform zeus_modellanslutning_service();
   select * into c from zeus_modellanslutningar where workspace_id=p_workspace and provider=p_provider and model=p_model and access_path='vaxel';
-  -- 396: ett syskon i reconcile med avgränsad osäkerhet spärrar inte; kortet självt spärras nedan av sin status.
+  -- 399: ett syskon i reconcile med avgränsad osäkerhet spärrar inte; kortet självt spärras nedan av sin status.
   if exists(select 1 from zeus_modellanslutningar x join zeus_secrets s on s.grupp_id=x.secret_group
     where s.workspace_id=p_workspace and s.kind=p_provider and s.aktiv and x.access_path='vaxel' and x.status='reconcile'
-      and (x.id is not distinct from c.id or not zeus_modellanslutning_avklingad_396(x.id))) then
+      and (x.id is not distinct from c.id or not zeus_modellanslutning_avklingad_399(x.id))) then
     return jsonb_build_object('allowed',false,'status','reconcile','id',c.id,'last_anrop_id',c.last_anrop_id);end if;
   if not found then
     if exists(select 1 from zeus_modellanslutningar x join zeus_secrets s on s.grupp_id=x.secret_group
       where s.workspace_id=p_workspace and s.kind=p_provider and s.aktiv and x.access_path='vaxel'
-      and (x.status='paused' or x.status='reconcile' and not zeus_modellanslutning_avklingad_396(x.id)
+      and (x.status='paused' or x.status='reconcile' and not zeus_modellanslutning_avklingad_399(x.id)
            or x.status<>'available' and x.reason='credits')) then
       return jsonb_build_object('allowed',false,'status','shared_connection_blocked','id',null,'last_anrop_id',null);end if;
     return jsonb_build_object('allowed',p_probe is null,'status','untracked','id',null,'last_anrop_id',null);end if;
@@ -143,7 +150,7 @@ begin
       and zeus_modellanslutning_prov_tillaten(c.id);
   end if;
   if exists(select 1 from zeus_modellanslutningar x where x.secret_group=c.secret_group and x.access_path=c.access_path
-    and x.id<>c.id and (x.status='paused' or x.status='reconcile' and not zeus_modellanslutning_avklingad_396(x.id)
+    and x.id<>c.id and (x.status='paused' or x.status='reconcile' and not zeus_modellanslutning_avklingad_399(x.id)
       or p_probe is null and x.status<>'available' and x.reason='credits')) then allowed:=false;end if;
   return jsonb_build_object('allowed',coalesce(allowed,false),'status',c.status,'id',c.id,'last_anrop_id',c.last_anrop_id);
 end $$;
@@ -153,15 +160,15 @@ returns jsonb language plpgsql stable security definer set search_path=public as
 declare c zeus_modellanslutningar; p zeus_modellanslutning_prov; allowed boolean;
 begin
   select * into c from zeus_modellanslutningar where workspace_id=p_workspace and provider=p_provider and model=p_model and access_path='vaxel';
-  -- 396: samma undantag för avklingade syskon som zeus_modellanslutning_gate.
+  -- 399: samma undantag för avklingade syskon som zeus_modellanslutning_gate.
   if exists(select 1 from zeus_modellanslutningar x join zeus_secrets s on s.grupp_id=x.secret_group
     where s.workspace_id=p_workspace and s.kind=p_provider and s.aktiv and x.access_path='vaxel' and x.status='reconcile'
-      and (x.id is not distinct from c.id or not zeus_modellanslutning_avklingad_396(x.id))) then
+      and (x.id is not distinct from c.id or not zeus_modellanslutning_avklingad_399(x.id))) then
     return jsonb_build_object('allowed',false,'status','reconcile','id',c.id,'last_anrop_id',c.last_anrop_id);end if;
   if not found then
     if exists(select 1 from zeus_modellanslutningar x join zeus_secrets s on s.grupp_id=x.secret_group
       where s.workspace_id=p_workspace and s.kind=p_provider and s.aktiv and x.access_path='vaxel'
-      and (x.status='paused' or x.status='reconcile' and not zeus_modellanslutning_avklingad_396(x.id)
+      and (x.status='paused' or x.status='reconcile' and not zeus_modellanslutning_avklingad_399(x.id)
            or x.status<>'available' and x.reason='credits')) then
       return jsonb_build_object('allowed',false,'status','shared_connection_blocked','id',null,'last_anrop_id',null);end if;
     return jsonb_build_object('allowed',p_probe is null,'status','untracked','id',null,'last_anrop_id',null);end if;
@@ -173,7 +180,7 @@ begin
       and zeus_modellanslutning_prov_tillaten(c.id);
   end if;
   if exists(select 1 from zeus_modellanslutningar x where x.secret_group=c.secret_group and x.access_path=c.access_path
-    and x.id<>c.id and (x.status='paused' or x.status='reconcile' and not zeus_modellanslutning_avklingad_396(x.id)
+    and x.id<>c.id and (x.status='paused' or x.status='reconcile' and not zeus_modellanslutning_avklingad_399(x.id)
       or p_probe is null and x.status<>'available' and x.reason='credits')) then allowed:=false;end if;
   return jsonb_build_object('allowed',coalesce(allowed,false),'status',c.status,'id',c.id,'last_anrop_id',c.last_anrop_id);
 end $$;
@@ -182,14 +189,14 @@ end $$;
 -- G0-körning 2: de tre analysuppdragen föll på Växelns 409 ingen_modell (ingen modell gick att anropa) och 386 räknade
 -- dem som tre förbrukade försök, beställde om direkt (tre försök på åtta minuter) och öppnade sedan ärendet
 -- 32a61604 ("Baslinjeanalysen nekades igen"). Ett sådant fel säger inget om underlaget.
-create function public.zeus_baslinje_tekniskt_fel_396(p_status text, p_error text)
+create function public.zeus_baslinje_tekniskt_fel_399(p_status text, p_error text)
 returns boolean language sql immutable set search_path = public, pg_temp as $$
   select p_status = 'failed' and coalesce(p_error, '') like 'växeln HTTP 409 ingen_modell:%'
 $$;
-revoke all on function public.zeus_baslinje_tekniskt_fel_396(text, text) from public, anon, authenticated, service_role;
+revoke all on function public.zeus_baslinje_tekniskt_fel_399(text, text) from public, anon, authenticated, service_role;
 
--- 386:s hantering, ordagrant utom två rader märkta 396: ett tekniskt fel lämnas åt 396:s svep och räknas inte som
--- försök. md5(prosrc) ac9544b21b8e78c9eb6f251caa11fb17 -> ee1237694c36cfc0ecc338ee0fa7bc63.
+-- 386:s hantering, ordagrant utom två rader märkta 399: ett tekniskt fel lämnas åt 399:s svep och räknas inte som
+-- försök. md5(prosrc) ac9544b21b8e78c9eb6f251caa11fb17 -> c2b83702263c7cbd92abacbfc00bed5a.
 create or replace function public.zeus_baslinje_omforsok_hantera_386(p_task uuid)
 returns text language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -236,9 +243,9 @@ begin
                and x.event_type in ('baslinje_omforsok_386', 'baslinje_omforsok_386_arende')) then
     return null;
   end if;
-  -- 396: ett tekniskt fel (Växeln hade ingen modell) är inget nej och förbrukar inget försök. 396:s svep beställer
+  -- 399: ett tekniskt fel (Växeln hade ingen modell) är inget nej och förbrukar inget försök. 399:s svep beställer
   -- om i lugn takt (högst en gång i timmen och sex gånger per dygn), annars beställde triggern om direkt i en tät loop.
-  if zeus_baslinje_tekniskt_fel_396(t.status, t.error) then
+  if zeus_baslinje_tekniskt_fel_399(t.status, t.error) then
     return null;
   end if;
   v_skal := case when e.id is not null then
@@ -251,7 +258,7 @@ begin
   select count(*) into v_forsok from agent_tasks x
    where x.goal like '[TEXTLÄGE] [PROJEKTANALYS ' || p || '] omgång ' || coalesce(v_omg_nu, -1) || ' %'
      and x.created_at >= greatest(zeus_baslinje_omforsok_fran_386(), coalesce(v_sista, '-infinity'::timestamptz))
-     and not zeus_baslinje_tekniskt_fel_396(x.status, x.error);
+     and not zeus_baslinje_tekniskt_fel_399(x.status, x.error);
 
   if v_forsok < max_forsok then
     if coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then
@@ -304,15 +311,16 @@ begin
 end $$;
 revoke all on function public.zeus_baslinje_omforsok_hantera_386(uuid) from public, anon, authenticated, service_role;
 
--- Svepet (pg_cron zeus-avstamning-baslinje-396, minut 23 varje timme):
+-- Svepet (pg_cron zeus-avstamning-baslinje-399, minut 23 varje timme):
 -- 1. P2: en modellanslutning som stått i reconcile mer än en timme blir ett ärende hos claude (klass arbete), ett per
 --    anslutning och anrop; ärendet stängs när anslutningen inte längre står i reconcile. Zeus stämmer aldrig av pengar.
 -- 2. Ett projekt vars senaste analysuppdrag (efter 386) föll på ett tekniskt fel får ett nytt analysuppdrag genom
 --    zeus_projektanalys_begar, högst en gång per 55 minuter och sex gånger per dygn och projekt. Ett öppet 386-ärende för
 --    projektet stängs (lost) med det nya uppdraget, och det gamla uppdraget avfärdas ur felkön som i 386. Vid taket
---    öppnas ett ärende hos claude, som är slutsteget; inget mer beställs förrän ett dygn har gått.
+--    öppnas ett ärende hos claude, som är slutsteget, och projektets öppna 386-ärende stängs (lost) så att det bara
+--    finns ett; inget mer beställs förrän ett dygn har gått.
 -- Nödstoppet stoppar allt; ett fel på en rad loggas och nästa rad hanteras.
-create function public.zeus_avstamning_baslinje_svep_396()
+create function public.zeus_avstamning_baslinje_svep_399()
 returns int language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   c record;
@@ -333,12 +341,12 @@ begin
     begin
       perform zeus_arende_oppna(jsonb_build_object(
         'klass', 'arbete', 'kalla', 'vaxel_avstamning',
-        'signatur', 'avstamning396:' || c.id || ':' || coalesce(c.last_anrop_id::text, '-'),
-        'ansvarig', 'claude', 'migration', '396',
+        'signatur', 'avstamning399:' || c.id || ':' || coalesce(c.last_anrop_id::text, '-'),
+        'ansvarig', 'claude', 'migration', '399',
         'rubrik', left('Modellanslutningen väntar på avstämning: ' || c.provider || '/' || c.model, 200),
         'beskrivning', 'Anslutningen ' || c.provider || '/' || c.model || ' (' || coalesce(c.klass, '-')
                        || ') står i reconcile sedan ' || to_char(c.updated_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI')
-                       || ' UTC. Modellen får inget arbete. Andra modeller med samma nyckel släpps efter 60 minuter (396). '
+                       || ' UTC. Modellen får inget arbete. Andra modeller med samma nyckel släpps efter 60 minuter (399). '
                        || 'Anropet ' || coalesce(c.last_anrop_id::text, 'okänt')
                        || ' har en osäker kostnad som står kvar i månadstaket tills ägaren stämt av.',
         'nasta_atgard', 'Utred varför avräkningen föll för anropet i zeus_vaxel_log. Ägaren stämmer av beloppet '
@@ -346,7 +354,7 @@ begin
         'underlag', jsonb_build_object('connection_id', c.id, 'anrop_id', c.last_anrop_id)));
     exception when others then
       insert into agent_events (event_type, data)
-      values ('avstamning396_fel', jsonb_build_object('fel', left(sqlerrm, 300), 'connection_id', c.id));
+      values ('avstamning399_fel', jsonb_build_object('fel', left(sqlerrm, 300), 'connection_id', c.id));
     end;
   end loop;
   update zeus_arende z set status = 'lost', stangd_at = clock_timestamp(), uppdaterad_at = clock_timestamp(),
@@ -363,7 +371,7 @@ begin
               from agent_tasks t
              where t.goal like '[TEXTLÄGE] [PROJEKTANALYS %' and t.created_at >= zeus_baslinje_omforsok_fran_386()
              order by substring(t.goal from '^\[TEXTLÄGE\] \[PROJEKTANALYS ([0-9a-f-]{36})\]'), t.created_at desc, t.id desc) l
-     where zeus_baslinje_tekniskt_fel_396(l.status, l.error)
+     where zeus_baslinje_tekniskt_fel_399(l.status, l.error)
        and not exists (select 1 from zeus_projektanalys a where a.project_id = l.p and a.skapad_at >= l.created_at)
   loop
     begin
@@ -373,18 +381,22 @@ begin
         continue;
       end if;
       select count(*), max(e.created_at) into v_24, v_sist from agent_events e
-       where e.event_type = 'baslinje_omforsok_396' and e.data ->> 'project_id' = r.p::text
+       where e.event_type = 'baslinje_omforsok_399' and e.data ->> 'project_id' = r.p::text
          and e.created_at > now() - interval '24 hours';
       if v_sist > now() - interval '55 minutes' then
         continue;
       end if;
       if v_24 >= 6 then
         perform zeus_arende_oppna(jsonb_build_object(
-          'klass', 'arbete', 'kalla', 'baslinje_tekniskt', 'signatur', 'baslinje396:' || r.p,
-          'ansvarig', 'claude', 'migration', '396', 'project_id', r.p, 'task_id', r.id,
+          'klass', 'arbete', 'kalla', 'baslinje_tekniskt', 'signatur', 'baslinje399:' || r.p,
+          'ansvarig', 'claude', 'migration', '399', 'project_id', r.p, 'task_id', r.id,
           'rubrik', left('Baslinjen stoppas av ett tekniskt fel: ' || bp.name, 200),
           'beskrivning', 'Sex nya analysuppdrag på ett dygn föll på samma tekniska fel. Senaste: ' || left(r.error, 500),
           'nasta_atgard', 'Rätta orsaken (Växelns modellval i agent_events, modellval) innan nästa försök. Ingen fråga till ägaren.'));
+        -- Projektets öppna 386-ärende stängs (lost, som 386 själv stänger), så att taket ger ett ärende och inte två.
+        update zeus_arende z set status = 'lost', stangd_at = clock_timestamp(), uppdaterad_at = clock_timestamp(),
+               utfall = 'Ett tekniskt fel stoppade analysen, inte underlaget; ärendet följs i 399:s ärende (baslinje399).'
+         where z.kalla = 'baslinje_omforsok' and z.migration = '386' and z.project_id = r.p and z.status in ('oppen', 'pagar');
         continue;
       end if;
       v_ny := zeus_projektanalys_begar(r.p, null);
@@ -392,45 +404,45 @@ begin
         continue;
       end if;
       insert into agent_events (task_id, event_type, data)
-      values (r.id, 'baslinje_omforsok_396', jsonb_build_object('project_id', r.p, 'fran_uppdrag', r.id,
+      values (r.id, 'baslinje_omforsok_399', jsonb_build_object('project_id', r.p, 'fran_uppdrag', r.id,
               'nytt_uppdrag', v_ny, 'forsok_dygn', v_24 + 1, 'fel', left(r.error, 300)));
       update zeus_arende z set status = 'lost', stangd_at = clock_timestamp(), uppdaterad_at = clock_timestamp(),
-             utfall = left('Ett tekniskt fel stoppade analysen, inte underlaget; 396 beställde ett nytt försök (' || v_ny || ').', 2000)
+             utfall = left('Ett tekniskt fel stoppade analysen, inte underlaget; 399 beställde ett nytt försök (' || v_ny || ').', 2000)
        where z.kalla = 'baslinje_omforsok' and z.migration = '386' and z.project_id = r.p and z.status in ('oppen', 'pagar');
       perform set_config('zeus.uppdrag_fn', '1', true);
       update agent_tasks
          set i_felko = false,
-             felko_orsak = left(coalesce(felko_orsak || ' ', '') || 'Avfärdad av Zeus (396): tekniskt fel, ett nytt försök är beställt ('
+             felko_orsak = left(coalesce(felko_orsak || ' ', '') || 'Avfärdad av Zeus (399): tekniskt fel, ett nytt försök är beställt ('
                                 || v_ny || ').', 2000)
        where id = r.id and i_felko and status = 'failed';
       if found then
         insert into agent_events (task_id, event_type, data)
-        values (r.id, 'felko_avfarda', jsonb_build_object('aktor', 'zeus', 'migration', '396', 'nytt_uppdrag', v_ny));
+        values (r.id, 'felko_avfarda', jsonb_build_object('aktor', 'zeus', 'migration', '399', 'nytt_uppdrag', v_ny));
       end if;
       perform set_config('zeus.uppdrag_fn', '', true);
       v_n := v_n + 1;
     exception when others then
       begin
         insert into agent_events (task_id, event_type, data)
-        values (r.id, 'baslinje396_fel', jsonb_build_object('fel', left(sqlerrm, 300)));
+        values (r.id, 'baslinje399_fel', jsonb_build_object('fel', left(sqlerrm, 300)));
       exception when others then null;
       end;
     end;
   end loop;
   return v_n;
 end $$;
-revoke all on function public.zeus_avstamning_baslinje_svep_396() from public, anon, authenticated, service_role;
+revoke all on function public.zeus_avstamning_baslinje_svep_399() from public, anon, authenticated, service_role;
 
-do $cron396$
+do $cron399$
 begin
   if exists (select 1 from pg_namespace where nspname = 'cron') then
-    perform cron.schedule('zeus-avstamning-baslinje-396', '23 * * * *',
-      $c$select set_config('request.jwt.claims', '', false); select zeus_avstamning_baslinje_svep_396()$c$);
+    perform cron.schedule('zeus-avstamning-baslinje-399', '23 * * * *',
+      $c$select set_config('request.jwt.claims', '', false); select zeus_avstamning_baslinje_svep_399()$c$);
   end if;
-end $cron396$;
+end $cron399$;
 
--- 335:s självtest (senast i 363) låser grindens källa; det godtar nu också 396:s grind. Ordagrant utom den raden.
--- md5(prosrc) ad0b08cfbb48d63007b6a97497925398 -> 1ee3a5a30d12a53496d1e70c45a21673.
+-- 335:s självtest (senast i 363) låser grindens källa; det godtar nu också 399:s grind. Ordagrant utom den raden.
+-- md5(prosrc) ad0b08cfbb48d63007b6a97497925398 -> ffbab8acc6199986b3c8ac7a1107c8da.
 CREATE OR REPLACE FUNCTION public.zeus_selftest_kontrollprov_335()
  RETURNS TABLE(test text, ok boolean, detalj text)
  LANGUAGE plpgsql
@@ -515,7 +527,7 @@ begin
           and md5((select prosrc from pg_proc where oid = 'zeus_utredning_valj_modell(jsonb)'::regprocedure)) <> '4f13eac80ef46397226ab407cf21e13f'  -- 363
         or md5((select prosrc from pg_proc where oid = 'zeus_utredning_agarfraga_269(uuid)'::regprocedure)) <> '51e8a2693029681173a395b99f5c5754'
         or md5((select prosrc from pg_proc where oid = 'zeus_modell_ranking(text,text,boolean)'::regprocedure)) <> 'ccbb8ebb3babd2005dfef84f98cfc0fd'
-        or md5((select prosrc from pg_proc where oid = 'zeus_modellanslutning_gate(uuid,text,text,uuid)'::regprocedure)) not in ('565fe95f4603278dbec3bac69d1f0a15', '4c2cdadc141179a41b7ab31dc63801d7') then
+        or md5((select prosrc from pg_proc where oid = 'zeus_modellanslutning_gate(uuid,text,text,uuid)'::regprocedure)) not in ('565fe95f4603278dbec3bac69d1f0a15', 'fd91345efa0db6fbc6d32b86c6fcfbcb') then
     m[1] := 'valet, ägarfrågan, rankningen eller anslutningsgrinden är ändrad';
   end if;
 
@@ -1156,69 +1168,81 @@ begin
 end $function$;
 
 -- create or replace behåller rättigheterna (273: bara service_role på grinden; 279: ingen på den interna).
-do $efter396$
+do $efter399$
 begin
   if (select md5(prosrc) from pg_proc where oid = 'public.zeus_modellanslutning_gate(uuid,text,text,uuid)'::regprocedure)
-     is distinct from '4c2cdadc141179a41b7ab31dc63801d7' then
-    raise exception '396: zeus_modellanslutning_gate fick oväntad källa';
+     is distinct from 'fd91345efa0db6fbc6d32b86c6fcfbcb' then
+    raise exception '399: zeus_modellanslutning_gate fick oväntad källa';
   end if;
   if (select md5(prosrc) from pg_proc where oid = 'public.zeus_modellanslutning_gate_intern_279(uuid,text,text,uuid)'::regprocedure)
-     is distinct from '0940c6255ecd0724719ab8967287e71e' then
-    raise exception '396: zeus_modellanslutning_gate_intern_279 fick oväntad källa';
+     is distinct from 'fb1effe2ccaeba24c12d3feee8b9d775' then
+    raise exception '399: zeus_modellanslutning_gate_intern_279 fick oväntad källa';
   end if;
   if (select md5(prosrc) from pg_proc where oid = 'public.zeus_baslinje_omforsok_hantera_386(uuid)'::regprocedure)
-     is distinct from 'ee1237694c36cfc0ecc338ee0fa7bc63' then
-    raise exception '396: zeus_baslinje_omforsok_hantera_386 fick oväntad källa';
+     is distinct from 'c2b83702263c7cbd92abacbfc00bed5a' then
+    raise exception '399: zeus_baslinje_omforsok_hantera_386 fick oväntad källa';
   end if;
   if (select md5(prosrc) from pg_proc where oid = 'public.zeus_selftest_kontrollprov_335()'::regprocedure)
-     is distinct from '1ee3a5a30d12a53496d1e70c45a21673' then
-    raise exception '396: zeus_selftest_kontrollprov_335 fick oväntad källa';
+     is distinct from 'ffbab8acc6199986b3c8ac7a1107c8da' then
+    raise exception '399: zeus_selftest_kontrollprov_335 fick oväntad källa';
   end if;
   if has_function_privilege('anon', 'public.zeus_modellanslutning_gate(uuid,text,text,uuid)', 'execute')
      or has_function_privilege('authenticated', 'public.zeus_modellanslutning_gate(uuid,text,text,uuid)', 'execute')
      or not has_function_privilege('service_role', 'public.zeus_modellanslutning_gate(uuid,text,text,uuid)', 'execute')
-     or has_function_privilege('service_role', 'public.zeus_modellanslutning_avklingad_396(uuid)', 'execute')
-     or has_function_privilege('authenticated', 'public.zeus_modellanslutning_avklingad_396(uuid)', 'execute')
-     or has_function_privilege('service_role', 'public.zeus_avstamning_baslinje_svep_396()', 'execute')
+     or has_function_privilege('service_role', 'public.zeus_modellanslutning_avklingad_399(uuid)', 'execute')
+     or has_function_privilege('authenticated', 'public.zeus_modellanslutning_avklingad_399(uuid)', 'execute')
+     or has_function_privilege('service_role', 'public.zeus_avstamning_baslinje_svep_399()', 'execute')
      or has_function_privilege('service_role', 'public.zeus_baslinje_omforsok_hantera_386(uuid)', 'execute') then
-    raise exception '396: oväntade rättigheter efter installationen';
+    raise exception '399: oväntade rättigheter efter installationen';
   end if;
-end $efter396$;
+end $efter399$;
 
--- Driftprovet läser bara schemat och kör ingen fixtur; beteendet prövas i tests/db/avstamning_396.sql.
-create function public.zeus_selftest_avstamning_396()
+-- Driftprovet läser bara schemat och kör ingen fixtur; beteendet prövas i tests/db/avstamning_399.sql.
+-- Security definer med fast search_path (som 395): del 4 anropar zeus_baslinje_tekniskt_fel_399, som är återkallad
+-- från service_role; som invoker gav självtestet permission denied för service_role.
+create function public.zeus_selftest_avstamning_399()
 returns table(test text, ok boolean, detalj text)
-language sql stable security invoker set search_path = public, pg_temp as $test396$
+language sql stable security definer set search_path = public, pg_temp as $test399$
   select 'Växelns grind', exists (
     select 1 from pg_proc p where p.oid = to_regprocedure('public.zeus_modellanslutning_gate(uuid,text,text,uuid)')
-       and md5(p.prosrc) = '4c2cdadc141179a41b7ab31dc63801d7' and p.prosecdef),
+       and md5(p.prosrc) = 'fd91345efa0db6fbc6d32b86c6fcfbcb' and p.prosecdef),
     'Ett avklingat syskon i reconcile spärrar inte; kortet självt spärras av sin status'
   union all
   select 'Rankningens grind', exists (
     select 1 from pg_proc p where p.oid = to_regprocedure('public.zeus_modellanslutning_gate_intern_279(uuid,text,text,uuid)')
-       and md5(p.prosrc) = '0940c6255ecd0724719ab8967287e71e' and p.prosecdef),
+       and md5(p.prosrc) = 'fb1effe2ccaeba24c12d3feee8b9d775' and p.prosecdef),
     'Samma undantag i SQL-rankningen'
   union all
   select 'Avklingningens rättigheter',
-    to_regprocedure('public.zeus_modellanslutning_avklingad_396(uuid)') is not null
-      and not has_function_privilege('service_role', 'public.zeus_modellanslutning_avklingad_396(uuid)', 'execute')
-      and not has_function_privilege('authenticated', 'public.zeus_modellanslutning_avklingad_396(uuid)', 'execute')
-      and not has_function_privilege('anon', 'public.zeus_modellanslutning_avklingad_396(uuid)', 'execute'),
+    to_regprocedure('public.zeus_modellanslutning_avklingad_399(uuid)') is not null
+      and not has_function_privilege('service_role', 'public.zeus_modellanslutning_avklingad_399(uuid)', 'execute')
+      and not has_function_privilege('authenticated', 'public.zeus_modellanslutning_avklingad_399(uuid)', 'execute')
+      and not has_function_privilege('anon', 'public.zeus_modellanslutning_avklingad_399(uuid)', 'execute'),
     'Bara grindarna (ägaren) kör avklingningen'
   union all
   select 'Baslinjens tekniska fel', exists (
     select 1 from pg_proc p where p.oid = to_regprocedure('public.zeus_baslinje_omforsok_hantera_386(uuid)')
-       and md5(p.prosrc) = 'ee1237694c36cfc0ecc338ee0fa7bc63')
-      and zeus_baslinje_tekniskt_fel_396('failed', 'växeln HTTP 409 ingen_modell: ingen kandidat')
-      and not zeus_baslinje_tekniskt_fel_396('completed', 'växeln HTTP 409 ingen_modell: x')
-      and not zeus_baslinje_tekniskt_fel_396('failed', 'zeus_spärr: nuläget beläggs inte'),
+       and md5(p.prosrc) = 'c2b83702263c7cbd92abacbfc00bed5a')
+      and zeus_baslinje_tekniskt_fel_399('failed', 'växeln HTTP 409 ingen_modell: ingen kandidat')
+      and not zeus_baslinje_tekniskt_fel_399('completed', 'växeln HTTP 409 ingen_modell: x')
+      and not zeus_baslinje_tekniskt_fel_399('failed', 'zeus_spärr: nuläget beläggs inte'),
     'Ett tekniskt fel förbrukar inget baslinjeförsök i 386'
   union all
   select 'Svepets rättigheter',
-    to_regprocedure('public.zeus_avstamning_baslinje_svep_396()') is not null
-      and not has_function_privilege('service_role', 'public.zeus_avstamning_baslinje_svep_396()', 'execute')
-      and not has_function_privilege('authenticated', 'public.zeus_avstamning_baslinje_svep_396()', 'execute'),
+    to_regprocedure('public.zeus_avstamning_baslinje_svep_399()') is not null
+      and not has_function_privilege('service_role', 'public.zeus_avstamning_baslinje_svep_399()', 'execute')
+      and not has_function_privilege('authenticated', 'public.zeus_avstamning_baslinje_svep_399()', 'execute'),
     'Bara pg_cron (ägaren) kör svepet'
-$test396$;
-revoke all on function public.zeus_selftest_avstamning_396() from public, anon, authenticated;
-grant execute on function public.zeus_selftest_avstamning_396() to service_role;
+$test399$;
+revoke all on function public.zeus_selftest_avstamning_399() from public, anon, authenticated;
+grant execute on function public.zeus_selftest_avstamning_399() to service_role;
+do $sjalvtest399$
+begin
+  if not (select p.prosecdef and p.proconfig @> array['search_path=public, pg_temp'] from pg_proc p
+           where p.oid = 'public.zeus_selftest_avstamning_399()'::regprocedure)
+     or has_function_privilege('anon', 'public.zeus_selftest_avstamning_399()', 'execute')
+     or has_function_privilege('authenticated', 'public.zeus_selftest_avstamning_399()', 'execute')
+     or not has_function_privilege('service_role', 'public.zeus_selftest_avstamning_399()', 'execute') then
+    raise exception '399: självtestet är inte security definer med search_path, eller har fel rättigheter';
+  end if;
+end $sjalvtest399$;

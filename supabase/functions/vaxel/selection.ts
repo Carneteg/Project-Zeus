@@ -14,6 +14,17 @@ export type Receipt = {
 };
 /** Felet för en styrflagga (index.ts: governance_escalation) eller ett underkänt strukturerat svar (core.ts). */
 export const INNEHALLSOMDOME = /^governance_escalation: |: ogiltigt strukturerat svar: /;
+/** Tak för innehållsomdömen: en modell med minst INNEHALL_TAK omdömen (styrflagga eller underkänt format) inom
+ *  INNEHALL_FONSTER_MS i samma arbetsyta och klass spärras i den klassen tills de äldsta klingat av ur fönstret.
+ *  Räknas på loggläsningen i evidence() (de senaste 100 klar/fel-raderna för arbetsyta, klass och modell): har
+ *  modellen fler än 100 sådana anrop inom fönstret räknas bara omdömena bland de 100 senaste. */
+export const INNEHALL_TAK = 3;
+export const INNEHALL_FONSTER_MS = 24 * 60 * 60 * 1000;
+export const INNEHALL_TAK_REASON = 'innehallsomdomen_over_tak';
+/** Klasser där en styrflagga eskalerar direkt (409) i stället för att pröva nästa kandidat: en granskares eller
+ *  kodares flagga får aldrig ersättas av en annan modells godkännande (tyst godkännande). Övriga klasser är text. */
+export const STYRFLAGGA_ESKALERAR = ['granska', 'koda-liten', 'koda-stor'];
+export function styrflaggaEskalerar(klass: string): boolean { return STYRFLAGGA_ESKALERAR.includes(klass); }
 export type Evidence = { history: Receipt[]; active: number; blocker: string | null; capability_not_before?: string;
   /** 293: the provbank workspace's own short model lock points at this route. A benchmark call there is
    * itself how capability is established, so a missing receipt is not a blocker. Nothing else is relaxed. */
@@ -87,6 +98,12 @@ export function assess(route: Route, price: Price | undefined, evidence: Evidenc
   // uppdrag. Inom samma uppdrag räknas det (så att nästa försök där går till en annan modell).
   const omdome=(r: Receipt)=>r.status==='fel'&&typeof r.fel==='string'&&INNEHALLSOMDOME.test(r.fel)&&
     !(evidence.task_id!=null&&r.task_id===evidence.task_id);
+  // Taket: omdömen räknas oavsett uppdrag och nyckel (de gäller innehållet, inte anslutningen). Provbänken undantas
+  // som ovan (där är ett underkänt svar ett mätresultat).
+  const fonsterStart=nowMicros===null?null:nowMicros-BigInt(INNEHALL_FONSTER_MS)*1000n;
+  const omdomen=history.filter(r=>r.status==='fel'&&typeof r.fel==='string'&&INNEHALLSOMDOME.test(r.fel)&&
+    fonsterStart!==null&&timestampMicros(r.created_at)!>fonsterStart).length;
+  if (omdomen>=INNEHALL_TAK && evidence.provbank !== true) { a.reason=INNEHALL_TAK_REASON; return a; }
   const latest=history.filter(r=>['klar','fel'].includes(r.status)&&freshCapability(r.created_at,now)&&
     (keyEpoch===null||timestampMicros(r.created_at)!>=keyEpoch)&&
     !(r.status==='fel'&&typeof r.fel==='string'&&/_before_transport$/.test(r.fel))&&!omdome(r))
@@ -148,9 +165,25 @@ export async function evidence(db: ReadDb, route: Route, workspace: string, klas
   } catch { return {history:[],active:0,blocker:'evidence_read_failed'}; }
 }
 
+/** Driftens exekverare.tillfalliga_fel (042; värdet i zeus_installningar 2026-12-03, prövas med ~*). Ett 409 vars text
+ *  matchar den får omförsök i varje uppdrag (042:s vakt), så skälen i ingenModellText får aldrig matcha. \m/\M i
+ *  Postgres är ordgränser (\b här). */
+export const DRIFT_TILLFALLIGA_FEL = new RegExp('timeout|timed out|overloaded|rate.?limit|\\b429\\b|\\b50[0234]\\b|' +
+  '\\b529\\b|connection|temporar|tillfällig|econnreset|remotedisconnected|server disconnected|slutade svara', 'i');
+/** Skälkoder i 409-texten. Bedömningens egna koder (agent_events, hoppade) ändras inte. */
+const SKALKOD: Record<string,string> = {
+  connection_unavailable: 'anslutning_ej_tillganglig',
+  [UNACKNOWLEDGED_REASON]: 'tillfalligt_spärrad',
+};
+export function ingenModellSkal(reason: string): string {
+  const kod = SKALKOD[reason] ?? (reason || 'okänt');
+  return DRIFT_TILLFALLIGA_FEL.test(kod) ? 'skäl_utelämnat' : kod;
+}
 /** Växelns 409 ingen_modell efter modellvalet: varje kandidats faktiska skäl, kort (G0-körning 2, 2026-12-02: samma
  *  text om kvittoregeln visades när skälet var anslutning och format). */
 export function ingenModellText(candidates: Pick<Assessment,'provider'|'model'|'reason'>[]): string {
-  const skal=candidates.map(x=>`${x.provider}/${x.model}: ${x.reason||'okänt'}`).join('; ');
-  return `ingen kandidat har förmåga, tillgänglighet och kostnad (${skal || 'inga kandidater'})`.slice(0,900);
+  const skal=candidates.map(x=>`${x.provider}/${x.model}: ${ingenModellSkal(x.reason)}`).join('; ');
+  const text=`ingen kandidat har förmåga, tillgänglighet och kostnad (${skal || 'inga kandidater'})`.slice(0,900);
+  // Ett modellnamn som råkar matcha driftens mönster får inte heller ge omförsök: då utelämnas listan.
+  return DRIFT_TILLFALLIGA_FEL.test(text) ? 'ingen kandidat har förmåga, tillgänglighet och kostnad' : text;
 }

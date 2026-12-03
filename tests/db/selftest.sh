@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:4 390:3 395:3 396:1"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:4 390:3 395:3 399:1"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -432,10 +432,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 395 (gränsen för ägarkortet) ersätter 320:s rapport, 316:s vakt och två självtester, som de parallella blocken för
   # 316, 317 och 320 läser i kastbara kopior; den prövas i slutprovet, i en transaktion (tests/db/agarkort_395.sh).
   if [ "$(basename "$f")" = "395_agarkort_godkann.sql" ]; then continue; fi
-  # 396 (reconcile spärrar bara den berörda modellen; ett tekniskt fel förbrukar inget baslinjeförsök) ersätter 273:s
+  # 399 (reconcile spärrar bara den berörda modellen; ett tekniskt fel förbrukar inget baslinjeförsök) ersätter 273:s
   # grind, 279:s interna grind och 386:s hantering; den kräver 386 som i drift och prövas på en egen driftlik bas
-  # (tests/db/avstamning_396.sh, slutprov 396).
-  if [ "$(basename "$f")" = "396_avstamning_klingar_av.sql" ]; then continue; fi
+  # (tests/db/avstamning_399.sh, slutprov 399).
+  if [ "$(basename "$f")" = "399_avstamning_klingar_av.sql" ]; then continue; fi
   if [ "$(basename "$f")" = "382_planverifiering.sql" ]; then
     $Q -d "$DB" -c 'begin' -f "$f" -f "$DIR/planverifiering_382.sql" -c 'rollback'
     echo '382: planverifiering och ärende OK'
@@ -2733,12 +2733,12 @@ if hoppa 389; then :; elif ! sh "$DIR/rapportgrindar_389.sh" "$DB"; then echo "p
 # 317:s självtester gröna efteråt, inga kvarlämnade rader, rättigheter som förut, och återställningen ger före-läget; allt
 # i en transaktion som rullas tillbaka (tests/db/agarkort_395.sh).
 if hoppa 395; then :; elif ! sh "$DIR/agarkort_395.sh" "$DB"; then echo "prov 395 misslyckades" >&2; fail=1; fi
-# 396: G0-körning 2 (2026-12-02). På en egen driftlik bas som 386:s (382, 384 och 386 sist): stopp vid okänd källa, driftens
-# läge före 396 (Opus i reconcile stänger ute Sonnet), installation och en andra installation, självtestet 5/5, syskonet
+# 399: G0-körning 2 (2026-12-02). På en egen driftlik bas som 386:s (382, 384 och 386 sist): stopp vid okänd källa, driftens
+# läge före 399 (Opus i reconcile stänger ute Sonnet), installation och en andra installation, självtestet 5/5 (också som service_role), syskonet
 # släppt och modellen själv spärrad, varje gräns, ärendet för reconcile äldre än en timme, två projekt parallellt där det
 # ena faller tekniskt och det andra går vidare, takt och tak för omförsöken, gröna sviter och återställningen
-# (tests/db/avstamning_396.sh).
-if hoppa 396; then :; elif ! sh "$DIR/avstamning_396.sh" "$DB"; then echo "prov 396 misslyckades" >&2; fail=1; fi
+# (tests/db/avstamning_399.sh).
+if hoppa 399; then :; elif ! sh "$DIR/avstamning_399.sh" "$DB"; then echo "prov 399 misslyckades" >&2; fail=1; fi
 # 390: verkställ nästa handling per projekt och följ upp kvitton och hinder i en kastbar kopia.
 if hoppa 390; then :; elif ! sh "$DIR/projektledare_verkstall_390.sh" "$DB"; then echo "prov 390 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.

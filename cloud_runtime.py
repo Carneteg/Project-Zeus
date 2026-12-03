@@ -37,10 +37,12 @@ ZEUS_WRITE_SCOPE = {
 # Regeln är markören, inte en lista över projektkällor: en uppdragsmarkör med projektets eller idéns id i målets
 # inledande taggar (BYGGPLAN, OMPLANERA, PROJEKTANALYS, PROJEKTLEDARE, SYSTEMKARTA med eller utan IDE), oavsett om
 # projektet kommer från en idé, en import eller ett ägaruppdrag. Ett uppdrag med projekt_id går redan sin egen väg
-# (bygge). Verktygspolicyn ändras inte (text: docs/cloud/).
+# (bygge). Verktygspolicyn ändras inte (text: docs/cloud/). Före markören tillåts bara [KLASS:x] och [KRITISK]: en
+# annan uppdragsmarkör först (till exempel [UTREDNING x] [BYGGPLAN y]) betyder ett annat slags uppdrag, som behåller
+# Zeus-briefen.
 UUID = r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
 PROJEKTBUNDET_MAL = re.compile(
-    r'^\[TEXTLÄGE\](?: \[[^\]\n]*\])*? (?:\[(?:BYGGPLAN|OMPLANERA|PROJEKTANALYS|PROJEKTLEDARE) (' + UUID + r')\]'
+    r'^\[TEXTLÄGE\](?: (?:\[KLASS:[a-z-]+\]|\[KRITISK\]))* (?:\[(?:BYGGPLAN|OMPLANERA|PROJEKTANALYS|PROJEKTLEDARE) (' + UUID + r')\]'
     r'|\[SYSTEMKARTA\] (?:IDE )?(' + UUID + r')(?:\s|$))')
 PROJEKTBUNDET_BESKED = (
     'Uppdraget gäller det namngivna projektet eller idén ({id}), bundet av databasen; det är uppdragets eget ämne och '

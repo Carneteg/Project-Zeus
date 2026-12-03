@@ -158,6 +158,9 @@ class RuntimeTests(unittest.TestCase):
             f'[TEXTLÄGE] [SYSTEMKARTA] {a} Rita projektets karta.': a,
             '[TEXTLÄGE] Skriv en Zeus-not.': None,
             f'[TEXTLÄGE] [KLASS:skriva] [UTREDNING {a}] Utred incidenten.': None,
+            f'[TEXTLÄGE] [UTREDNING x] [BYGGPLAN {a}] Utred byggplanen.': None,
+            f'[TEXTLÄGE] [KLASS:skriva] [UTREDNING {b}] [BYGGPLAN {a}] Utred.': None,
+            f'[TEXTLÄGE] [ANNAT] [OMPLANERA {b}] Planera om.': None,
             f'Planera [BYGGPLAN {a}] i texten.': None,
         }
         for original_goal, pid in fall.items():

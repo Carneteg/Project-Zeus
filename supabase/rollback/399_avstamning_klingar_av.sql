@@ -1,36 +1,36 @@
--- Återställning av 396: zeus_modellanslutning_gate (273) och zeus_modellanslutning_gate_intern_279 (279) får tillbaka
--- sina källor före 396, och zeus_modellanslutning_avklingad_396 och zeus_selftest_avstamning_396 tas bort. md5 före och
+-- Återställning av 399: zeus_modellanslutning_gate (273) och zeus_modellanslutning_gate_intern_279 (279) får tillbaka
+-- sina källor före 399, och zeus_modellanslutning_avklingad_399 och zeus_selftest_avstamning_399 tas bort. md5 före och
 -- efter prövas; en okänd källa stoppar innan något ändras. Kan köras igen. Inga rader ändras: ett kort i reconcile spärrar
--- efter återställningen åter alla modeller med samma nyckel tills ägaren stämt av, som före 396.
-do $kalla396r$
+-- efter återställningen åter alla modeller med samma nyckel tills ägaren stämt av, som före 399.
+do $kalla399r$
 declare
   g text := (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_modellanslutning_gate(uuid,text,text,uuid)'));
   gi text := (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_modellanslutning_gate_intern_279(uuid,text,text,uuid)'));
 begin
-  if g is distinct from '4c2cdadc141179a41b7ab31dc63801d7' and g is distinct from '565fe95f4603278dbec3bac69d1f0a15' then
-    raise exception '396 återställning: oväntad källa för zeus_modellanslutning_gate (md5 %)', g;
+  if g is distinct from 'fd91345efa0db6fbc6d32b86c6fcfbcb' and g is distinct from '565fe95f4603278dbec3bac69d1f0a15' then
+    raise exception '399 återställning: oväntad källa för zeus_modellanslutning_gate (md5 %)', g;
   end if;
-  if gi is distinct from '0940c6255ecd0724719ab8967287e71e' and gi is distinct from 'bdaaf71640b693f0d6d048db4bbd6515' then
-    raise exception '396 återställning: oväntad källa för zeus_modellanslutning_gate_intern_279 (md5 %)', gi;
+  if gi is distinct from 'fb1effe2ccaeba24c12d3feee8b9d775' and gi is distinct from 'bdaaf71640b693f0d6d048db4bbd6515' then
+    raise exception '399 återställning: oväntad källa för zeus_modellanslutning_gate_intern_279 (md5 %)', gi;
   end if;
   if (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_baslinje_omforsok_hantera_386(uuid)'))
-     not in ('ee1237694c36cfc0ecc338ee0fa7bc63', 'ac9544b21b8e78c9eb6f251caa11fb17') then
-    raise exception '396 återställning: oväntad källa för zeus_baslinje_omforsok_hantera_386';
+     not in ('c2b83702263c7cbd92abacbfc00bed5a', 'ac9544b21b8e78c9eb6f251caa11fb17') then
+    raise exception '399 återställning: oväntad källa för zeus_baslinje_omforsok_hantera_386';
   end if;
   if (select md5(prosrc) from pg_proc where oid = to_regprocedure('public.zeus_selftest_kontrollprov_335()'))
-     not in ('1ee3a5a30d12a53496d1e70c45a21673', 'ad0b08cfbb48d63007b6a97497925398') then
-    raise exception '396 återställning: oväntad källa för zeus_selftest_kontrollprov_335';
+     not in ('ffbab8acc6199986b3c8ac7a1107c8da', 'ad0b08cfbb48d63007b6a97497925398') then
+    raise exception '399 återställning: oväntad källa för zeus_selftest_kontrollprov_335';
   end if;
-end $kalla396r$;
+end $kalla399r$;
 
-do $cron396r$
+do $cron399r$
 begin
   if to_regclass('cron.job') is not null then
-    if exists (select 1 from cron.job where jobname = 'zeus-avstamning-baslinje-396') then
-      perform cron.unschedule('zeus-avstamning-baslinje-396');
+    if exists (select 1 from cron.job where jobname = 'zeus-avstamning-baslinje-399') then
+      perform cron.unschedule('zeus-avstamning-baslinje-399');
     end if;
   end if;
-end $cron396r$;
+end $cron399r$;
 
 -- 335:s självtest (363), ordagrant.
 CREATE OR REPLACE FUNCTION public.zeus_selftest_kontrollprov_335()
@@ -920,7 +920,7 @@ begin
   return jsonb_build_object('allowed',coalesce(allowed,false),'status',c.status,'id',c.id,'last_anrop_id',c.last_anrop_id);
 end $$;
 
-do $efter396r$
+do $efter399r$
 begin
   if (select md5(prosrc) from pg_proc where oid = 'public.zeus_modellanslutning_gate(uuid,text,text,uuid)'::regprocedure)
      is distinct from '565fe95f4603278dbec3bac69d1f0a15'
@@ -930,11 +930,11 @@ begin
      is distinct from 'ac9544b21b8e78c9eb6f251caa11fb17'
      or (select md5(prosrc) from pg_proc where oid = 'public.zeus_selftest_kontrollprov_335()'::regprocedure)
      is distinct from 'ad0b08cfbb48d63007b6a97497925398' then
-    raise exception '396 återställning: grindarna fick inte tillbaka sina källor före 396';
+    raise exception '399 återställning: grindarna fick inte tillbaka sina källor före 399';
   end if;
-end $efter396r$;
+end $efter399r$;
 
-drop function if exists public.zeus_selftest_avstamning_396();
-drop function if exists public.zeus_avstamning_baslinje_svep_396();
-drop function if exists public.zeus_modellanslutning_avklingad_396(uuid);
-drop function if exists public.zeus_baslinje_tekniskt_fel_396(text, text);
+drop function if exists public.zeus_selftest_avstamning_399();
+drop function if exists public.zeus_avstamning_baslinje_svep_399();
+drop function if exists public.zeus_modellanslutning_avklingad_399(uuid);
+drop function if exists public.zeus_baslinje_tekniskt_fel_399(text, text);
