@@ -57,6 +57,8 @@ declare
   svar jsonb;
   uppfyllda jsonb;
   godkant boolean;
+  med_sparvillkor constant boolean := to_regprocedure('public.zeus_projektslut_granskningsvillkor_402()') is not null;
+  antal_nekade integer := 0;
   antal_scenarier integer := 0;
   antal_godkanda integer := 0;
 begin
@@ -181,10 +183,36 @@ begin
         when 'ej_uppfyllt' then jsonb_set(kriterier,'{0,uppfyllt}','false')
         when 'tomt_belagg' then jsonb_set(kriterier,'{0,belagg}','""') else kriterier end;
       execute 'set local role service_role';
-      sparat := public.zeus_granskning_spara(uppdrag,
-        case when scenario='annan_sha' then repeat('f',40) else kedja.data#>>'{release,sha}' end,
-        'godkann',uppfyllda,case when scenario='blockerande' then '["Öppet sakfel"]'::jsonb else '[]'::jsonb end,
-        '[]','Syntetiskt granskningssvar.',(kedja.data#>>'{krav,version}')::integer,kedja.data#>>'{krav,hash}','{}');
+      godkant := scenario in ('vanlig','v5');
+      if med_sparvillkor and scenario='vanlig' then
+        begin
+          perform public.zeus_granskning_spara(uppdrag,kedja.data#>>'{release,sha}','godkann',uppfyllda-0,
+            '[]','[]','Ofullständigt första svar.',(kedja.data#>>'{krav,version}')::integer,kedja.data#>>'{krav,hash}','{}');
+          raise exception '402: första ofullständiga försöket skulle ha avbrutits';
+        exception when sqlstate 'P0402' then null;
+        end;
+        if public.zeus_projektslut_granskarbevis_398(uppdrag,granskararbetare,claim,kedja.id) is distinct from bindning then
+          raise exception '402: avbruten sparning förbrukade underlag eller begäransnyckel';
+        end if;
+      end if;
+      begin
+        sparat := public.zeus_granskning_spara(uppdrag,
+          case when scenario='annan_sha' then repeat('f',40) else kedja.data#>>'{release,sha}' end,
+          'godkann',uppfyllda,case when scenario='blockerande' then '["Öppet sakfel"]'::jsonb else '[]'::jsonb end,
+          '[]','Syntetiskt granskningssvar.',(kedja.data#>>'{krav,version}')::integer,kedja.data#>>'{krav,hash}','{}');
+        if med_sparvillkor and not godkant then
+          raise exception '402: ordinarie 143 sparade det otillåtna omdömet i %',scenario;
+        end if;
+      exception when sqlstate 'P0402' then
+        if not med_sparvillkor or godkant or exists(select from public.zeus_granskningar where task_id=uppdrag)
+           or public.zeus_projektslut_granskarbevis_398(uppdrag,granskararbetare,claim,kedja.id)->>'request_key'
+              is distinct from bindning->>'request_key' then
+          raise exception '402: oväntad avvisning eller tappat omtag i %: %',scenario,sqlerrm;
+        end if;
+        antal_nekade := antal_nekade+1;
+        raise notice '402: inget 143-godkännande sparades i %',scenario;
+        raise sqlstate 'P0398';
+      end;
       granskning_id := (sparat->>'granskning_id')::uuid;
       if granskning_id is null or sparat->'oberoende' is distinct from 'true'::jsonb then
         raise exception '398: 143 sparade inte det avsedda omdömet i %',scenario;
@@ -195,7 +223,6 @@ begin
         raise exception '398: befintligt 143-omdöme öppnade en ny begäran i %',scenario;
       end if;
       svar := public.zeus_projektslut_granskarbevis_398(uppdrag,granskararbetare,claim,kedja.id,granskning_id,logg_id);
-      godkant := scenario in ('vanlig','v5');
       if svar->>'code' is distinct from (case when godkant then 'review_observed' else 'review_unconfirmed' end)
          or (godkant and svar->'project_requirements_verified' is distinct from 'false'::jsonb) then
         raise exception '398: oväntat granskarutfall i %: %',scenario,svar;
@@ -204,6 +231,17 @@ begin
         antal_godkanda := antal_godkanda+1;
         if public.zeus_projektslut_granskarbevis_398(uppdrag,granskararbetare,claim,kedja.id,granskning_id,logg_id) is distinct from svar then
           raise exception '398: återläsning av samma redan observerade granskning ändrades';
+        end if;
+        if med_sparvillkor then
+          -- Arbetaren startar en tagen uppgift med denna villkorade uppdatering.
+          update public.agent_tasks set status='running',started_at=clock_timestamp()
+            where id=uppdrag and claimed_by=granskararbetare and status='claimed';
+          sparat := public.zeus_projekt_frys_kravbindning(uppdrag,granskararbetare,kedja.data#>>'{release,sha}',granskning_id);
+          if sparat->>'kravbindning_id' is null or
+             public.zeus_projekt_frys_kravbindning(uppdrag,granskararbetare,kedja.data#>>'{release,sha}',granskning_id)
+               ->>'kravbindning_id' is distinct from sparat->>'kravbindning_id' then
+            raise exception '402: en styrkt granskning kunde inte frysas och återläsas i %',scenario;
+          end if;
         end if;
         execute 'reset role';
         -- Ändra bara kravversionstupeln i provet på samma sätt som 143:s ombindning.
@@ -232,6 +270,9 @@ begin
     exception when sqlstate 'P0398' then null;
     end;
   end loop;
+  if antal_scenarier<>14 or antal_godkanda<>2 or (med_sparvillkor and antal_nekade<>11) then
+    raise exception '398/402: fel antal scenarier, godkända eller avvisade omdömen (%, %, %)',antal_scenarier,antal_godkanda,antal_nekade;
+  end if;
   raise notice '398: % scenarier. % positiva granskarbevis: vanlig 324-nyckel och V5-hash. Samtidiga anrop från samma modell, omspel och review_exists prövade. Projektets leveransläge bevarades.',
     antal_scenarier,antal_godkanda;
 end $prov$;

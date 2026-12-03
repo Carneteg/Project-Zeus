@@ -29,7 +29,7 @@ declare
   uppdrag uuid;
   arbetare uuid;
   bygglage jsonb;
-  hinder text[] := '{}';
+
 begin
   select e.data as underlag, u.task_id, g.task_id as release_task_id, g.arende_id,
          g.bindning, g.prov_digest, r.data->'release' as observerad_release
@@ -119,18 +119,22 @@ begin
       if not exists(select from public.claim_specific_task_ws(arbetare,array['projekt'],uppdrag)) then
         raise exception '143: ordinarie kö saknar provets granskaranspråk';
       end if;
-      svar := public.zeus_granskning_spara(uppdrag,release_sha,'godkann',scenario.kriterier,'[]','[]',
-        'Syntetiskt omdöme som jämför granskningens databasvillkor.',kravversion,kravhash,'{}');
-      if svar->'godkand' is distinct from 'true'::jsonb or svar->'oberoende' is distinct from 'true'::jsonb
-         or svar->'byggare' is distinct from '[]'::jsonb or svar->>'granskare' is distinct from budgetstyrd_lasarlogg.provider then
-        raise exception '143: referensen % har ändrats. Pröva den faktiska konsumenten och uppdatera förvillkorsprovet.',scenario.namn;
+      begin
+        perform public.zeus_granskning_spara(uppdrag,release_sha,'godkann',scenario.kriterier,'[]','[]',
+          'Syntetiskt omdöme som jämför granskningens databasvillkor.',kravversion,kravhash,'{}');
+        raise exception '402: obundet 143-godkännande sparades i %',scenario.namn;
+      exception when sqlstate 'P0402' then
+        if sqlerrm not like '%kräver 398-bindning%' then raise; end if;
+      end;
+      if exists(select from public.zeus_granskningar where task_id=uppdrag) then
+        raise exception '402: det stoppade omdömet blev kvar i %',scenario.namn;
       end if;
-      if scenario.namn = 'positiv_referens' then
-        raise notice '143: sparfunktionen accepterade den syntetiska referensen med annan familj och fem kriterier.';
-      else
-        hinder := array_append(hinder,scenario.namn);
-        raise warning '% öppet: den äldre 143-funktionen accepterade det syntetiska motprovet utan 397-bindning.',scenario.namn;
+      svar := public.zeus_granskning_spara(uppdrag,release_sha,'andra',scenario.kriterier,'["Sakprov saknas"]','[]',
+        'En verklig invändning ska kunna sparas.',kravversion,kravhash,'{}');
+      if svar->'godkand' is distinct from 'false'::jsonb or svar->>'utlatande' is distinct from 'andra' then
+        raise exception '402: omdömet att ändra kunde inte sparas i %',scenario.namn;
       end if;
+      raise notice '402: obundet godkännande avvisades och reellt nej sparades i %',scenario.namn;
       raise sqlstate 'P0143';
     exception when sqlstate 'P0143' then null;
     end;
@@ -140,15 +144,5 @@ begin
      or (select to_jsonb(b) from public.zeus_projektbyggen b where b.project_id=projekt) is distinct from bygglage then
     raise exception '143: förvillkorsprovet ändrade granskningsrader eller projektets leveransläge';
   end if;
-  perform set_config('zeus.c7_143_prov_hinder',array_to_string(hinder,', '),true);
 end $prov$;
-
-\if :krav_c7_konsument
-do $krav$
-begin
-  if nullif(current_setting('zeus.c7_143_prov_hinder',true),'') is not null then
-    raise exception 'C7_143_KONSUMENT_SAKNAS. Öppna förvillkor: %',current_setting('zeus.c7_143_prov_hinder');
-  end if;
-end $krav$;
-\endif
 rollback;

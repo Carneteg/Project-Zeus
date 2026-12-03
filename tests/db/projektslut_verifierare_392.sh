@@ -28,8 +28,13 @@ tjanst() {
 fel() { printf '%s\n' "392: $1" >&2; exit 1; }
 krav() { [ "$1" = "$2" ] || fel "väntade $2, fick $1"; }
 
-# Klonen kan redan ha fulla kedjan från Kontrakts nummerloop. Ta av de två
-# yttre stegen i ordning. Både original-392 och de nya slutproven får rätt bas.
+# Klonen kan redan ha fulla kedjan från Kontrakts nummerloop.
+if [ "$(q -c "select to_regprocedure('public.zeus_projektslut_granskningsvillkor_402()') is not null")" = t ]; then
+  q -1 -f "$REPO/supabase/rollback/402_projektslut_granskningsvillkor.sql"
+fi
+if [ "$(q -c "select to_regclass('public.zeus_projektslut_granskarbindning_398') is not null")" = t ]; then
+  q -1 -f "$REPO/supabase/rollback/398_projektslut_granskarbevis.sql"
+fi
 if [ "$(q -c "select to_regclass('public.zeus_projektslut_kravunderlag_397') is not null")" = t ]; then
   q -1 -f "$REPO/supabase/rollback/397_projektslut_kravunderlag.sql"
 fi
