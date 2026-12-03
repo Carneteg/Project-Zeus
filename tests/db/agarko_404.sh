@@ -1,16 +1,17 @@
 #!/bin/sh
 # 404: spärren mot tekniska frågor i ägarens kö. Bara kastbara lokala databaser (zeus_selftest*). Inga nycklar, inga
 # anrop utåt. $1 kedjans databas: bara namnet används som prefix. Provet bygger en egen driftlik bas i driftens ordning
-# (scripts/isolerat_prov.bas_ordning till 404, med 382, 384, 385, 386, 388, 395, 399, 400 och 401 sist som i drift;
+# (scripts/isolerat_prov.bas_ordning till 404, med 382, 384, 385, 386, 388, 395, 399, 400, 401 och 403 sist som i drift;
 # 383 och 391 är inte i drift och ingår inte).
-# 1. 404 installeras; självtestet 6/6; en andra installation stoppas (redan installerad).
+# 1. 404 installeras; självtestet 7/7; en andra installation stoppas (redan installerad).
 # 2. Beteendet (tests/db/agarko_404.sql, en transaktion som rullas tillbaka), 12 prov: ett affärsprefix syns i kön; ett
-#    tekniskt prefix (projektpulsens avstämning, genom 401:s puls) syns inte i kön men får ett ärende, och en andra
-#    likadan rad dubblerar inte ärendet; ett okänt prefix ger ett ärende och ingen ägarfråga; vattenbyggets tre
-#    korttyper (avsikt, baslinje och planens ja utan bunt) syns i kön; undantagen (utredning hos ägaren, nyckel, budget,
-#    kostnad över taket), UPDATE till vantar, ett äldre självtest, svepet och vyn.
+#    tekniskt prefix (avstämning under 403:s ägartröskel) syns inte i kön men får ett ärende, och en andra likadan rad
+#    dubblerar inte ärendet; ett okänt prefix väntar i kön och ger ett ärende om att klassen saknas; vattenbyggets tre
+#    korttyper (avsikt, baslinje och planens ja utan bunt) syns i kön; 253:s affärsbeslut och undantagen (tröskeln,
+#    okänt anrop, nyckel, 403:s quota-hinder, utredning hos ägaren), UPDATE till vantar, ett äldre självtest, svepet
+#    med lost_av och vyn.
 # 3. Inga självtester som var gröna före 404 blir röda.
-# 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 404 igen ger 6/6.
+# 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 404 igen ger 7/7.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '404 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -58,7 +59,8 @@ while read -r f; do
   mig "$DB" "$REPO/$f" || { tail -5 "$TMP/mig.err" >&2; fel "$f gick inte att köra i basen"; }
 done <"$TMP/ordning"
 for n in 382_planverifiering 384_styrstopp_omplanering 385_agaruppdrag_utan_belagg 386_baslinje_omforsok \
-         388_g0_intag_och_status 395_agarkort_godkann 399_avstamning_klingar_av 400_g0_kedja 401_projekt_tjanster_puls; do
+         388_g0_intag_och_status 395_agarkort_godkann 399_avstamning_klingar_av 400_g0_kedja 401_projekt_tjanster_puls \
+         403_tekniska_kort_auto; do
   mig "$DB" "$REPO/supabase/migrations/$n.sql" || { tail -5 "$TMP/mig.err" >&2; fel "$n gick inte att köra i basen"; }
 done
 echo "404: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer)"
@@ -67,10 +69,10 @@ GRONA_FORE=$(grona "$DB")
 
 # ---------------------------------------------------------------- 1. installation
 inst "$DB" "$M404" '404 gick inte att installera'
-r=$(svit "$DB" zeus_selftest_agarko_404); test "$r" = 6/6 || fel "självtestet: $r"
+r=$(svit "$DB" zeus_selftest_agarko_404); test "$r" = 7/7 || fel "självtestet: $r"
 if $Q -1 -d "$DB" -f "$M404" >"$TMP/igen" 2>&1; then fel 'en andra installation gick igenom'; fi
 grep -q '404: redan installerad' "$TMP/igen" || fel 'fel orsak vid en andra installation'
-echo '404 OK: installerad, självtestet 6/6, en andra installation stoppas'
+echo '404 OK: installerad, självtestet 7/7, en andra installation stoppas'
 
 # ---------------------------------------------------------------- 2. beteendet
 PGOPTIONS="-c client_min_messages=warning" $Q -d "$DB" -f "$DIR/agarko_404.sql" >"$TMP/prov" 2>&1 \
@@ -78,7 +80,7 @@ PGOPTIONS="-c client_min_messages=warning" $Q -d "$DB" -f "$DIR/agarko_404.sql" 
 test "$(grep -cE '^ +[0-9]+ \| .* \| t$' "$TMP/prov")" = 12 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 12/12'; }
 test "$($Q -At -d "$DB" -c "select count(*) from zeus_arende where kalla = 'agarko_sparr'")" = 0 \
   || fel 'beteendeprovet lämnade ärenden kvar'
-echo '404 OK: beteendet 12/12 (affärsprefix i kön, tekniskt prefix som ärende utan dubblett, okänt prefix, vattenbyggets tre kort)'
+echo '404 OK: beteendet 12/12 (affärsprefix i kön, tekniskt prefix som ärende utan dubblett, okänt prefix i kön med ärende, vattenbyggets tre kort)'
 
 # ---------------------------------------------------------------- 3. inga gröna sviter blir röda
 for s in $GRONA_FORE; do
@@ -93,5 +95,5 @@ schema "$DB" >"$TMP/efter.sql"
 diff -q "$TMP/fore.sql" "$TMP/efter.sql" >/dev/null || { diff "$TMP/fore.sql" "$TMP/efter.sql" | head -20 >&2; fel 'återställningen gav inte före-lägets schema'; }
 inst "$DB" "$A404" 'en andra återställning gick inte'
 inst "$DB" "$M404" '404 gick inte att installera igen'
-r=$(svit "$DB" zeus_selftest_agarko_404); test "$r" = 6/6 || fel "självtestet efter ny installation: $r"
-echo '404 OK: återställningen ger före-lägets schema, kan köras igen, och 404 igen ger 6/6'
+r=$(svit "$DB" zeus_selftest_agarko_404); test "$r" = 7/7 || fel "självtestet efter ny installation: $r"
+echo '404 OK: återställningen ger före-lägets schema, kan köras igen, och 404 igen ger 7/7'

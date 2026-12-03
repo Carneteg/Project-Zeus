@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:4 390:3 395:3 404:3 399:1 400:1 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:4 390:3 395:3 403:3 404:4 399:1 400:1 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -438,7 +438,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "395_agarkort_godkann.sql" ]; then continue; fi
   # 401 (projektpulsen och tjänsteregistret) prövas på en egen driftlik bas i slutprovet (tests/db/projektpuls_401.sh).
   if [ "$(basename "$f")" = "401_projekt_tjanster_puls.sql" ]; then continue; fi
-  # 404 (spärren mot tekniska frågor i ägarens kö) kräver 401 som i drift och prövas på en egen driftlik bas i slutprovet
+  # 403 (tekniska kort och små avstämningar) ändrar 401:s puls och prövas på en egen driftlik bas i slutprovet
+  # (tests/db/tekniska_kort_403.sh).
+  if [ "$(basename "$f")" = "403_tekniska_kort_auto.sql" ]; then continue; fi
+  # 404 (spärren mot tekniska frågor i ägarens kö) kräver 401 och 403 som i drift och prövas på en egen driftlik bas i slutprovet
   # (tests/db/agarko_404.sh).
   if [ "$(basename "$f")" = "404_agarko_sparr.sql" ]; then continue; fi
   # 399 (reconcile spärrar bara den berörda modellen; ett tekniskt fel förbrukar inget baslinjeförsök) ersätter 273:s
@@ -2768,10 +2771,16 @@ if hoppa 390; then :; elif ! sh "$DIR/projektledare_verkstall_390.sh" "$DB"; the
 # projekt) och den automatiska kopplingen 10/10, gröna sviter förblir gröna
 # och återställningen ger före-lägets schema (tests/db/projektpuls_401.sh).
 if hoppa 401; then :; elif ! sh "$DIR/projektpuls_401.sh" "$DB"; then echo "prov 401 misslyckades" >&2; fail=1; fi
-# 404: spärren mot tekniska frågor i ägarens kö (Tobias 2026-12-03). På en egen driftlik bas: installation, självtest 6/6,
-# en andra installation stoppas, beteendet 12/12 (ett affärsprefix syns i kön, ett tekniskt prefix syns inte men får ett
-# ärende utan dubblett, ett okänt prefix ger ett ärende och ingen ägarfråga, vattenbyggets tre korttyper syns i kön,
-# undantagen, svepet och vyn), gröna sviter förblir gröna och återställningen ger före-lägets schema
+# 403: tekniska kort i ägarens beslutskö stängs av svepet och små osäkra modellkostnader stäms av utan fråga. På en egen
+# driftlik bas (382, 384, 386, 400 och 401 sist): stopp vid okänd källa, installation utan ändrade rader, självtestet 6/6,
+# beteendet (mergat PR-kort stängs men öppen PR på samma head står kvar; utredningskort med löst orsak stängs men
+# kvarstående står kvar; 0,18 kr avstäms utan fråga men 10 kr blir fråga), gröna sviter och återställningen
+# (tests/db/tekniska_kort_403.sh).
+if hoppa 403; then :; elif ! sh "$DIR/tekniska_kort_403.sh" "$DB"; then echo "prov 403 misslyckades" >&2; fail=1; fi
+# 404: spärren mot tekniska frågor i ägarens kö (Tobias 2026-12-03). På en egen driftlik bas med 403: installation,
+# självtest 7/7, en andra installation stoppas, beteendet 12/12 (ett affärsprefix syns i kön, ett tekniskt prefix syns
+# inte men får ett ärende utan dubblett, ett okänt prefix väntar i kön och ger ett ärende, vattenbyggets tre korttyper
+# syns i kön, 253:s affärsbeslut och undantagen, svepet med lost_av och vyn), gröna sviter förblir gröna och återställningen ger före-lägets schema
 # (tests/db/agarko_404.sh).
 if hoppa 404; then :; elif ! sh "$DIR/agarko_404.sh" "$DB"; then echo "prov 404 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.

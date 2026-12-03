@@ -278,8 +278,8 @@ class Kallor(unittest.TestCase):
         self.assertNotRegex(ren, r"(?i)create\s+or\s+replace")
         self.assertNotRegex(ren, r"(?i)\b(drop|alter)\s+(function|trigger|view)")
         self.assertEqual(sorted(FUNKTIONER), sorted([
-            "zeus_agarko_prefix_404", "zeus_agarko_i_sjalvtest_404", "zeus_agarko_undantag_404",
-            "zeus_agarko_sparr_404", "zeus_agarko_svep_404", "zeus_selftest_agarko_404"]))
+            "zeus_agarko_prefix_404", "zeus_agarko_i_sjalvtest_404", "zeus_agarko_undantag_404", "zeus_agarko_del_404",
+            "zeus_agarko_sparr_404", "zeus_arende_lost_av_404", "zeus_agarko_svep_404", "zeus_selftest_agarko_404"]))
 
     def test_kontrollen_overst_stoppar_innan_nagot_andras(self):
         kontroll = SQL[SQL.index("do $kontroll404$"):SQL.index("$kontroll404$;")]
@@ -288,6 +288,9 @@ class Kallor(unittest.TestCase):
         self.assertIn("'5420bd72df9e139a8c6d9820d4ca0c5d'", kontroll)  # zeus_agarbeslut_routning (253)
         self.assertIn("'76969530552bfdca8846fd3af2d2e343'", kontroll)  # zeus_arende_oppna (253)
         self.assertIn("omklassificerad", kontroll)
+        self.assertIn("'f4fbf63752b37d95927b2f3f5630fa17'", kontroll)  # zeus_avstamning_troskel_403
+        self.assertIn("'77f34ebbd6514fdbea12c983040dd1dc'", kontroll)  # zeus_avstamning_hinder_403
+        self.assertIn("public.zeus_tekniska_kort_403()", kontroll)
 
     def test_inga_befintliga_rader_skrivs_vid_installationen(self):
         toppniva = re.sub(r"(?s)\$\$.*?\$\$|\$(\w+)\$.*?\$\1\$", "", utan_kommentarer(SQL))
@@ -307,6 +310,12 @@ class Kallor(unittest.TestCase):
         self.assertIn("'agarko404:' || new.bunt", kropp)
         self.assertIn("'agarko404:saknar_klass:' || v_forsta", kropp)
         self.assertLess(kropp.index("new.bunt is null"), kropp.index("zeus_agarko_prefix_404"))
+        # Ett okänt prefix döljs aldrig, och bara ett uttryckligen tekniskt prefix utan 253:s affar.
+        okand = kropp[kropp.index("if v_prefix is null then"):kropp.index("select * into k")]
+        self.assertIn("return new;", okand)
+        self.assertNotIn("omklassificerad", okand)
+        self.assertIn("if k.klass is distinct from 'teknisk' or new.beslutsklass = 'affar' then", kropp)
+        self.assertLess(kropp.index("new.beslutsklass = 'affar'"), kropp.index("new.status := 'omklassificerad'"))
 
     def test_undantagen_for_agaren(self):
         start = SQL.index("create function public.zeus_agarko_undantag_404(")
@@ -314,8 +323,21 @@ class Kallor(unittest.TestCase):
         for kategori in ("nyckel", "konto", "mandat", "nodstopp", "budget_over_mandat", "c_lista", "destruktiv_sql",
                          "takt_larm", "publicering", "pengar_in", "juridik"):
             self.assertIn("'%s'" % kategori, kropp)
-        self.assertIn("kostnad_tak_sek", kropp)
+        self.assertIn("p_kostnad_sek >= zeus_avstamning_troskel_403()", kropp)
+        self.assertIn("zeus_avstamning_hinder_403(v_del::uuid)", kropp)
+        self.assertNotIn("kostnad_tak", SQL)
         self.assertIn("a.ansvarig = 'agaren'", kropp)
+
+    def test_lost_av_och_svepet(self):
+        self.assertIn("alter table public.zeus_arende add column lost_av text", SQL)
+        self.assertIn("lost_av in ('zeus', 'claude', 'codex', 'agaren')", SQL)
+        svep = SQL[SQL.index("create function public.zeus_agarko_svep_404()"):]
+        svep = svep[:svep.index("end $$;")]
+        self.assertIn("s.vad = 'reservation' and s.nyckel = 'avstamning:'", svep)
+        self.assertIn("l.status <> 'osaker'", svep)  # ett anrop som saknas står kvar
+        self.assertNotIn("substring(", svep)
+        self.assertIn("alter table public.zeus_arende drop column if exists lost_av;", ROLLBACK)
+        self.assertIn("a.lost_av = 'zeus'", SQL)
 
 
 class Rattigheter(unittest.TestCase):
@@ -351,7 +373,7 @@ class AterstallningOchListor(unittest.TestCase):
         self.assertRegex(KEDJA, r'SLUTPROV="[^"]*\b404:[1-4] ')
         self.assertIn('if [ "$(basename "$f")" = "404_agarko_sparr.sql" ]; then continue; fi', KEDJA)
         self.assertIn('sh "$DIR/agarko_404.sh" "$DB"', KEDJA)
-        self.assertIn("395, 404 |", CI)
+        self.assertIn("388, 404 |", CI)
         self.assertIn("agarko_404.sql", PROV_SH)
         self.assertIn("= 12", PROV_SH)
         self.assertIn("6d8f06ac-8bd8-49dc-9570-92fe20ff4474", PROV_SQL)
@@ -361,6 +383,9 @@ class AterstallningOchListor(unittest.TestCase):
         self.assertIn("404", STATUS["ej_i_drift"])
         self.assertNotIn("404", STATUS["i_drift"])
         self.assertIn("Advisors väntas bli 26/0/165/1 från 26/0/165/1.", STATUS["driftordning"]["404"])
+        self.assertIn("Kräver 253, 269, 401 och 403 i drift", STATUS["driftordning"]["404"])
+        ordning = list(STATUS["driftordning"])
+        self.assertLess(ordning.index("403"), ordning.index("404"))
 
     def test_reservationen(self):
         self.assertEqual(RESERVATION["nummer"], 404)
