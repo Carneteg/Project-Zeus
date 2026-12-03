@@ -358,11 +358,13 @@ def ci(runs, head):
     return "gron" if all(r.get("conclusion") == "success" for r in latest.values()) else "okand"
 
 
-def underagent_review(item, head, head_tid):
+def underagent_review(item, head, head_tid, *, beslut="GODKÄNN"):
     """Recognize a trusted publisher's exact-head report of an independent review."""
+    if beslut not in ("GODKÄNN", "UNDERKÄNN"):
+        return False
     body = item.get("body") or ""
     declaration = re.match(
-        r"\A\s*\*\*GODKÄNN(?:\*\* på exakt \x60([0-9a-f]{40})\x60| på exakt \x60([0-9a-f]{40})\x60\*\*)",
+        r"\A\s*\*\*" + re.escape(beslut) + r"(?:\*\* på exakt \x60([0-9a-f]{40})\x60| på exakt \x60([0-9a-f]{40})\x60\*\*)",
         body,
     )
     submitted, committed = _tid(item.get("submitted_at")), _tid(head_tid)
@@ -376,7 +378,8 @@ def underagent_review(item, head, head_tid):
         and declaration is not None
         and head in declaration.groups()
         and re.search(r"fristående[^\n.]{0,80}(?:underagent|granskare)", body, re.I) is not None
-        and submitted is not None and committed is not None and submitted > committed
+        and submitted is not None
+        and (beslut == "UNDERKÄNN" or (committed is not None and submitted > committed))
         and type(review_id) is int and review_id > 0
         and isinstance(link, str)
         and re.fullmatch(re.escape(WEB) + r"/pull/[0-9]+#pullrequestreview-" + str(review_id), link) is not None
@@ -391,6 +394,9 @@ def review(reviews, comments, head, *, head_tid=None):
     current = [r for r in reviews if r.get('state') != 'DISMISSED']
     ids_all = {r.get('id') for r in current}
     findings = any(r.get('state') == 'CHANGES_REQUESTED' or HIGH.search(r.get('body') or '') for r in current)
+    # A publisher reviewing their own PR cannot submit CHANGES_REQUESTED.
+    # Retain exact-commit negative reports even after the PR advances to a new head.
+    findings |= any(underagent_review(r, r.get('commit_id'), None, beslut="UNDERKÄNN") for r in current)
     findings |= any(c.get('pull_request_review_id') in ids_all and HIGH.search(c.get('body') or '') for c in comments)
     matching = [r for r in current if r.get("commit_id") == head
                 and r.get("state") in ("COMMENTED", "APPROVED", "CHANGES_REQUESTED")

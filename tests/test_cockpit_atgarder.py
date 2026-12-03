@@ -458,7 +458,7 @@ class AgarkortGrans(unittest.TestCase):
         fall.append((SQL_FN.format(n='zeus_prov_fn_999', b="insert into public.zeus_mandat (namn) values ('x');"),
                      'zeus_mandat'))
         for n in ('zeus_leveranskvitto_for_merge', 'zeus_automerge_besluta', 'zeus_request_role'):
-            fall.append((SQL_FN.format(n=n, b=''), 'hård C'))
+            fall.append((SQL_FN.format(n=n, b=''), n))
         for sql, ord_ in fall:
             krav, skal = self.krav(m, sql)
             self.assertTrue(krav, sql)
@@ -730,6 +730,20 @@ class UnderagentReview(unittest.TestCase):
         self.assertFalse(item['kvalitet']['kontroller']['isolerad_provning'])
         self.assertFalse(item['kvalitet']['kontroller']['rollback'])
         self.assertFalse(c.kvalitet.giltig(item['kvalitet'], HEAD))
+
+    def test_formal_rejection_remains_blocking(self):
+        rejected = self.report()
+        rejected.update(id=43, html_url=c.WEB + '/pull/666#pullrequestreview-43',
+                        submitted_at='2026-11-08T17:40:00Z',
+                        body=rejected['body'].replace('GODKÄNN', 'UNDERKÄNN'))
+        for negative_head in (HEAD, 'b' * 40):
+            negative = {**rejected, 'commit_id': negative_head,
+                        'body': rejected['body'].replace(HEAD, negative_head)}
+            self.assertEqual(c.review([self.report(), negative], [], HEAD,
+                                     head_tid='2026-11-08T17:00:00Z')[0], 'fynd')
+        rejected['author_association'] = 'NONE'
+        self.assertEqual(c.review([self.report(), rejected], [], HEAD,
+                                 head_tid='2026-11-08T17:00:00Z')[0], 'klar')
 
 
 if __name__ == '__main__':unittest.main()
