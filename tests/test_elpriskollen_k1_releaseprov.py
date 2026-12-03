@@ -70,7 +70,7 @@ class ReleaseEvidence(unittest.TestCase):
             return 200, files[path]
 
         fixture_digest = sha256(manifest.encode()).hexdigest()
-        for variant in ("fixed_with_price_intervals", "fixed_with_open_day", "fixed_with_tomorrow_error_handling"):
+        for variant in k1.COMBINED_VARIANTS.values():
             with self.subTest(variant=variant), patch.dict(k1.COMBINED_VARIANTS, {fixture_digest: variant}):
                 replay = Mock(return_value={"status": "passed"})
                 public = k1.verify(get=get, replay=replay)
