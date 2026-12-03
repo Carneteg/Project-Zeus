@@ -31,7 +31,9 @@ Fyra lägen, ett per jobb:
   För varje migration, i ordning; första fel stoppar och inget mer ändras:
   3. migrationen finns inte redan i drift (list_migrations), och anger driftordningen "Advisors väntas bli a/b/c/d
      från e/f/g/h" är advisors före just e/f/g/h (annars körs inget); med "från e/f/g/h (+m övriga)" också exakt m
-     övriga, och "a/b/c/d (+n övriga)" godtas bara om n är högst övriga före;
+     övriga, och "a/b/c/d (+n övriga)" godtas bara om n är högst övriga före; skapar filen security
+     definer-funktioner som anon, authenticated eller public får köra stoppar forbered redan före allt annat om
+     driftordningen inte anger "Advisors väntas bli a/b/c/d från e/f/g/h" med just så många fler WARN (401);
   4. ett ja på drift_migration för NNN i beslutskön skrivs ut om det finns (läses, skrivs aldrig);
   5. torrkörning: begin, transaktionens id, markören, hela filen, självtesterna och ett avslutande raise, rollback.
      Är transaktionens id ett annat vid självtesterna har transaktionen brutits: ingen apply, STOPP-kvitto med
@@ -535,6 +537,7 @@ def forbered(nummer, status=None, rot=None):
         saknas = [k for k in krav if k not in fore]
         if saknas:
             raise Stopp("%s kräver %s, som inte är i drift (och inte står före i listan)" % (nr, ", ".join(saknas)))
+        advisors_vantas_kontroll(nr, text, status, rot)
         tester = sjalvtester(text) + [t for t in paket.get('sjalvtester', []) if t not in sjalvtester(text)]
         if not tester:
             raise Stopp("%s skapar inget självtest zeus_selftest_* utan argument; N/N kan inte prövas" % p.name)
@@ -1276,6 +1279,54 @@ def baslinje(status):
         if traffar:
             return tuple(int(x) for x in traffar[-1]), "STATUS.json, %s (senast i i_drift)" % sista
     return BASLINJE_RESERV, "reservvärdet i koden (inget registrerat för den senaste i i_drift)"
+
+
+# 401 (2026-12-03) och 373 (2026-11-28) stoppade efter apply: en ny security definer-funktion som authenticated eller
+# anon får köra ger en WARN till (authenticated_/anon_security_definer_function_executable), och driftordningen
+# saknade "Advisors väntas bli". Tobias: "Felet för 401, det måste vi åtgärda så det inte sker igen". Därför prövar
+# forbered före allt annat att driftordningen anger exakt så många fler WARN som filen skapar sådana funktioner.
+_SKAPA_FN = re.compile(r"create\s+(or\s+replace\s+)?function\s+(?:public\.)?(\w+)\s*\(", re.I)
+_GRANT_FN = re.compile(r"grant\s+execute\s+on\s+function\s+(?:public\.)?(\w+)\s*\([^)]*\)\s+to\s+([^;]+);", re.I)
+
+
+def exponerade_definer(nr, text, rot=None):
+    """Nya security definer-funktioner i text som anon, authenticated eller public får köra (grant execute), sorterade.
+    En "create or replace" av en funktion som en tidigare migration redan skapat räknas inte (dess WARN finns)."""
+    t = re.sub(r"--[^\n]*", "", text)
+    definer = {}
+    for m in _SKAPA_FN.finditer(t):
+        rest = t[m.end():m.end() + 3000]
+        huvud = rest[:rest.find("$")] if "$" in rest else rest[:400]
+        if re.search(r"security\s+definer", huvud, re.I):
+            definer[m.group(2).lower()] = bool(m.group(1))
+    exp = {g.group(1).lower() for g in _GRANT_FN.finditer(t)
+           if re.search(r"\b(anon|authenticated|public)\b", g.group(2), re.I)}
+    ut = sorted(n for n in definer if n in exp)
+    ersatta = [n for n in ut if definer[n]]
+    if ersatta:
+        tidigare = ""
+        for f in sorted(((rot or ROOT) / "supabase" / "migrations").glob("*.sql")):
+            if f.name.split("_", 1)[0] < str(nr):
+                tidigare += f.read_text(encoding="utf-8", errors="replace").lower()
+        ut = [n for n in ut if not (definer[n] and re.search(r"function\s+(?:public\.)?%s\s*\(" % n, tidigare))]
+    return ut
+
+
+def advisors_vantas_kontroll(nr, text, status, rot=None):
+    """Stopp om nr skapar exponerade security definer-funktioner utan att driftordningen anger
+    "Advisors väntas bli a/b/c/d från e/f/g/h" med c - g lika med antalet."""
+    exp = exponerade_definer(nr, text, rot)
+    if not exp:
+        return
+    m = _vantas(nr, status)
+    if not m or m.group(6) is None:
+        raise Stopp("%s skapar %d security definer-funktioner som inloggade eller anon får köra (%s); var och en ger en "
+                    "advisors-WARN till. Driftordningen i STATUS.json måste ange \"Advisors väntas bli a/b/c/d från "
+                    "e/f/g/h\" med %d fler WARN; inget körs" % (nr, len(exp), ", ".join(exp), len(exp)))
+    okning = int(m.group(3)) - int(m.group(8))
+    if okning != len(exp):
+        raise Stopp("%s skapar %d exponerade security definer-funktioner (%s) men driftordningen anger %d fler WARN; "
+                    "inget körs" % (nr, len(exp), ", ".join(exp), okning))
 
 
 def _vantas(nr, status):
