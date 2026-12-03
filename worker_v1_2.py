@@ -2963,6 +2963,45 @@ class VaxelClient:
             **({"kritisk": True} if kritisk else {}),
         }
 
+    @staticmethod
+    def _skipped_error(body):
+        # The gateway's hoppade[].orsak is free text. Emit only local labels, never
+        # model names or raw reasons: the persisted error also drives retry decisions.
+        known = {
+            "connection_unavailable": "anslutning",
+            "output_config stöds inte i OpenAI-formatet": "format",
+            "systemprompten innehåller annat än text": "format",
+            "ett verktygssvar innehåller annat än text": "verktyg",
+            "budgeten räcker inte för toppmodellen": "kvot",
+            "unacknowledged_recent_failure": "okvitterat",
+            "policy_lock_excludes_candidate": "lås",
+            "utanför las_familjer": "lås",
+            "class_constraint_excludes_candidate": "policy",
+        }
+        counts = {}
+        skipped = body.get("hoppade")
+        if isinstance(skipped, list):
+            for row in skipped:
+                reason = row.get("orsak") if isinstance(row, dict) else None
+                label = known.get(reason, "okänd") if isinstance(reason, str) else "okänd"
+                counts[label] = counts.get(label, 0) + 1
+        # A count like 429 must not match the database's standalone HTTP-code regexp.
+        detail = ", ".join(f"{counts[label]}x {label}" for label in sorted(counts)) or "hopporsaker saknas"
+        # Earlier skips can accompany a separate final stop. Preserve that stop's
+        # trusted wording so an unresolved debit or a family lock stays visible.
+        stop = body.get("meddelande")
+        final_stops = (
+            "uppdragets tidigare verkställighet eller debitering måste stämmas av före nytt anrop",
+            "tillgänglighetsbeslutet återkallades eller löpte ut före transport",
+            "las_familjer lämnade ingen kandidat; ingen tyst fallback till andra modellfamiljer",
+            "ingen Jev-modell i routningen för typat_beslut",
+        )
+        if isinstance(stop, str) and stop.startswith("zeus_spärr:"):
+            detail = f"zeus_spärr: Växeln stoppade modellanropet. {detail}"
+        elif stop in final_stops:
+            detail = f"{stop}. {detail}"
+        return f"växeln HTTP 409 ingen_modell: {detail}. Se Växelns logg."
+
     def create(self, **request):
         data = json.dumps(self.body(request)).encode("utf-8")
         req = urllib.request.Request(self.url, data=data, method="POST", headers={
@@ -2978,6 +3017,8 @@ class VaxelClient:
                 fel = {}
             if not isinstance(fel, dict):
                 fel = {}
+            if e.code == 409 and fel.get("fel") == "ingen_modell" and "hoppade" in fel:
+                raise RuntimeError(self._skipped_error(fel)) from None
             classified = vaxel_provider_error(fel, e.code)
             if classified:
                 raise RuntimeError(classified) from None
