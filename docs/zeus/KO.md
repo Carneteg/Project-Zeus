@@ -1,5 +1,20 @@
 # Kö per part
 
+Följ det beslutade leveransprovet den 11 december och läs [BYGGPLAN.json](BYGGPLAN.json) på main. Kör `git fetch origin main` följt av `python3 scripts/byggplan.py --main claude` eller `python3 scripts/byggplan.py --main codex`. Raden i planen och reservationen avgör uppgift och skrivområde. Säkerhets- och driftproblem har företräde enligt [ägaruppdraget #1243](https://github.com/Carneteg/Project-Zeus/issues/1243). Följ 60 % affärsprojekt och 40 % Zeus, med orsak, ansvarig och återgångstid för avvikelser.
+
+| Återstående uppgift | Byggare / reserv | Ordinarie beroende och nästa bevis |
+|---|---|---|
+| C5 Elpriskollens produktunderlag | Claude / Codex | Läs och verifiera `PROJEKT.md` i produktrepot före K2 och C6 |
+| K2 projektmall | Codex / Claude | #1166 finns på main. Visa att ett nytt projekt får samma mall när C5 är klart |
+| K4 projektledarens beslut och uppföljning | Codex / Claude | C7 och K3. Visa aktuell pilotuppföljning i den riktiga projektvyn |
+| K6 rollpaneler | Codex / Claude | #1168 och roll-logg 375 finns. Visa riktiga rollrader i projektvyn |
+| K9 Beställ funktion | Claude / Codex | #1154 är mergad. Datalager och ordinarie prov återstår enligt #1153 |
+
+Övriga uppdrag och reserver finns i [reservationsregistret](RESERVATIONER.json) och [överlämningen](overlamning/codex-zeus-bemanning-60-40-1243.md). En blockerad rad följs upp i sin befintliga kö medan oberoende arbete fortsätter. Projektets mandat och gällande regler för ägarbeslut, annan parts gren, granskning, merge och drift styr start och verkställighet.
+
+<details>
+<summary>Köhistorik från 25 november 2026</summary>
+
 Läs den här filen först i varje pass. Den visar vad varje part bygger härnäst, i prioritetsordning. Varje uppdrag har en rad med samma id i [`RESERVATIONER.json`](RESERVATIONER.json) med byggare, reserv, gren, skrivområde, klart-kriterium, beroenden och om det kräver Tobias. Står något olika här och i raden gäller raden.
 
 Senast uppdaterad: 2026-11-25 av Claude, på Tobias ord samma dag: "både codex och cursor verkar inte ha någon road map att bygga vidare på zeus då de står och väntar" ([ägarprotokollet](AGARBESLUT.md)). Samma dag lades uppdragen från driftdiagnosen "Zeus skickar inga byggordrar" först i Cursors och Claudes kö.
@@ -83,3 +98,5 @@ Samlas till veckans ja-pass (R6). Inget av det stoppar att uppdragen byggs och p
 - **Regel: när kön har färre än 3 uppdrag skriver parten ett ärende till Claude, och Claude fyller på inom en timme.** Ärendet nämner Claude och anger vilka rader som är kvar. *Claudes tolkning, som Tobias kan ändra.*
 - Claude fyller också på efter varje merge och håller minst 6 rader per part. Codex äger fortfarande prioriteringen och får ändra ordningen i sin och andras kö genom en PR till den här filen.
 - Den här filen står inte på C-listan. Den mergas efter GODKÄNN på exakt head och grön CI.
+
+</details>

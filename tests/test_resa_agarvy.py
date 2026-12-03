@@ -1,5 +1,7 @@
 """Ägarens ordinarie resa i Chromium med lokala Supabase-svar."""
 import json
+import subprocess
+from pathlib import Path
 import unittest
 from urllib.parse import urlparse
 
@@ -98,14 +100,20 @@ export function createClient() {
 
 
 class AgarvyBrowser(ChromiumFall):
-    def oppna(self, hashdel, bredd=1280):
+    def oppna(self, hashdel, bredd=1280, tabeller=None, panelrad=None):
         context = self.browser.new_context(viewport={"width": bredd, "height": 900})
         self.addCleanup(context.close)
         page = context.new_page()
-        page.add_init_script("window.ownerTables = " + json.dumps(underlag()) + ";")
+        page.add_init_script("window.ownerTables = " + json.dumps(underlag() if tabeller is None else tabeller) + ";")
 
         def svara(route):
             url = urlparse(route.request.url)
+            if url.hostname == "kommandobryggan.test" and url.path == "/api/kundprov":
+                pid = url.query.removeprefix("projekt=")
+                if route.request.headers.get("authorization") != "Bearer fixture":
+                    return route.fulfill(status=401)
+                reply = panelrad if panelrad and panelrad["projekt_id"] == pid else {"projekt_id": pid, "prov": None}
+                return route.fulfill(content_type="application/json", body=json.dumps(reply))
             if url.hostname == "esm.sh":
                 return route.fulfill(content_type="application/javascript", body=SUPABASE)
             if url.hostname == "kommandobryggan.test" and url.path == "/v3/":
@@ -118,6 +126,40 @@ class AgarvyBrowser(ChromiumFall):
         page.goto("https://kommandobryggan.test/v3/#" + hashdel, wait_until="domcontentloaded")
         page.wait_for_selector("#app:not([hidden])")
         return page
+
+    def test_panelrapporten_ar_bunden_till_last_projekt(self):
+        pid = "34892b56-244f-4bb0-b2f0-b39827af8644"
+        team = "customer-intelligence"
+        data = underlag()
+        projekt = dict(PROJEKT[0], id=pid)
+        data["board_projects"] = [projekt, PROJEKT[0]]
+        api_test = Path(__file__).with_name("agarvy_kundprov.mjs")
+        rad_fran_api = json.loads(subprocess.check_output(["node", str(api_test), "--json"]))
+        page = self.oppna(f"projektsida/{pid}", bredd=390, tabeller=data, panelrad=rad_fran_api)
+        rad = page.locator(f'a[href="#projektsida/{pid}/team/{team}"]')
+        self.assertIn("Fynd i kundprov", rad.locator("..").inner_text())
+        rad.click()
+        panel = page.locator("[data-kundprov]")
+        self.assertIn("sju uppgifter", panel.inner_text())
+        self.assertIn("404-svar för valt område saknas", panel.inner_text())
+        fynd = page.locator("[data-kundfynd]")
+        self.assertIn("Fel pris efter snabbt byte", fynd.inner_text())
+        self.assertIn("Nästa steg", fynd.inner_text())
+        self.assertIn("/pull/1253", fynd.locator("a").get_attribute("href"))
+        self.assertIn("Koppling saknas", panel.inner_text())
+        self.assertEqual(panel.locator("time").get_attribute("datetime"), "2026-12-01T18:09:32.817274+00:00")
+        rapport = panel.get_by_role("link", name="Öppna rapporten med observationer och bilder")
+        self.assertIn("/blob/78247a4b087483255f3080ab3f3a760676052199/", rapport.get_attribute("href"))
+        self.assertEqual(panel.get_by_text("K1, K2, K3 och K5").count(), 1)
+        self.assertEqual(panel.get_by_text("Öppna projektets styrning och mandat").get_attribute("href"), f"#projekt/{pid}/styrning")
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 1)
+
+        for identifier, slug in [(P1, "elpriskollen"), (pid, "annat-projekt")]:
+            with self.subTest(id=identifier, slug=slug):
+                data["board_projects"] = [dict(projekt, id=identifier, slug=slug)]
+                annat = self.oppna(f"projektsida/{identifier}/team/{team}", tabeller=data)
+                annat.locator("[data-agarteam]").wait_for()
+                self.assertEqual(annat.locator("[data-kundprov]").count(), 0)
 
     def test_portfolj_projekt_team_beslut_och_realtid(self):
         page = self.oppna("alla-projekt")

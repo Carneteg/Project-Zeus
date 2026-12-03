@@ -28,7 +28,7 @@ declare
   agare_id constant uuid := (agare::jsonb ->> 'sub')::uuid;
   fall constant text := current_setting('zeus.g0_fixture_fall');
   tjanst constant text := '{"role":"service_role"}';
-  mening constant text := 'Bygg en enkel sida som visar aktuellt vattenstånd på en ort.';
+  mening constant text := 'Bygg en enkel sida som visar aktuellt vattenstånd och badtemperatur på en ort.';
   metadata constant jsonb := jsonb_build_object('size', octet_length(mening), 'mimetype', 'text/plain',
     'eTag', '"' || md5(mening) || '"');
   v_forslag constant jsonb := current_setting('zeus.g0_fixture_kriterier')::jsonb;
