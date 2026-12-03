@@ -77,6 +77,9 @@ parallella_klara() {
   rm -rf "$PAR"
 }
 
+if [ "$DEL" = alla ] || [ "$DEL" = bas ]; then
+  sh "$DIR/baslinje_lageskontroll.sh"
+fi
 $Q -d postgres -c "drop database if exists $DB" -c "create database $DB"
 $Q -d postgres -c "do \$\$ begin
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;

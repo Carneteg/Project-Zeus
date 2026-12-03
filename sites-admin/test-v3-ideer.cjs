@@ -15,7 +15,7 @@ const U = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const SHA = 'a'.repeat(64), T = '2026-11-01T10:00:00+00:00', T2 = '2026-11-01T12:00:00+00:00';
 const kort = { problem: 'Team <b>tappar</b> tid', malgrupp: 'Småföretag', konkurrenter: 'Retool', intaktsmodell: 'Abonnemang', kostnad: '100 kr', risker: 'Ingen köper', stoppvillkor: 'Ingen kund',
   efterfragan: [{ belagg: 'Kunder frågar', kalla: 'Forum', url: 'https://example.org/a', signal: 'kundproblem' }, { belagg: 'Elak länk', kalla: 'X', url: 'http://example.org/"><script>' }] };
-const UTL = 'KÖR (BUILD). Säkerhet: medel.\nEFFORT: M — två veckor\nTEKNISK SVÅRIGHET: LÅG — känd teknik\nAFFÄRSPOTENTIAL: OSÄKER — oprövad\nBudget (förslag): totalt 400 kr.\nStoppvillkor: högst 900 kr totalt; ingen kund på 8 veckor.\nNästa 3 tester: (1) Tio kundintervjuer med team som betalar (2) En landningssida med pris och mätning';
+const UTL = 'KÖR (BUILD). Säkerhet: medel.\nEFFORT: M — två veckor\nTEKNISK SVÅRIGHET: LÅG — känd teknik\nAFFÄRSPOTENTIAL: OSÄKER — oprövad\nBudget (förslag): totalt 400 kr.\nStoppvillkor: högst 900 kr totalt; ingen kund på 8 veckor.\nNästa 3 tester: (1) Tio kundintervjuer med team som betalar (2) En landningssida med pris och mätning\nProduktprov: Visar vattenståndet i centimeter.\nProduktprov: Visar orten och mätningens tid.\nProduktprov: Visar ett meddelande när mätvärdet saknas.';
 const ide = (n, o) => ({ ide_id: U(n), titel: 'Idé ' + n, kalla: 'tobias', status: 'vantar_godkannande', kort, ronder: 1, max_ronder: 3, created_at: T, updated_at: T, domare_kod: 'KÖR', domare_utlatande: 'KÖR: rimligt', board_version: 2, board_kod: 'KÖR', board_sakerhet: 'medel', board_utlatande: UTL, board_sha: SHA, rond_uppdrag: [], ...o });
 const bas = () => ({
   zeus_ide_status: [
@@ -132,7 +132,7 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
   assert(h.includes('href="https://example.org/a"') && !h.includes('<script>') && !h.includes('href="http://example.org/"'), 'bara säkra länkar, inget skript');
   assert(h.includes('Arbetsinsats') && h.includes('Medel') && h.includes('låg') && h.includes('osäker'), 'Styrelsens bedömningar ur utlåtandet');
   assert(h.includes('Utlåtandet nämner olika totalbelopp: 400 kr, 900 kr') && h.includes('name="motsagelse"'), 'motsägande belopp markeras');
-  assert(h.includes('Tio kundintervjuer med team som betalar') && h.includes('name="kriterier"'), 'acceptanskriterierna sätts automatiskt');
+  assert(h.includes('<textarea name="kriterier" rows="4">Visar vattenståndet i centimeter.\nVisar orten och mätningens tid.\nVisar ett meddelande när mätvärdet saknas.</textarea>'), 'tre produktprov förifylls ordagrant');
   assert(/name="bygge"[^>]*value="500"/.test(h) && /name="utskick"[^>]*value="0"/.test(h) && h.includes('type="checkbox" name="mandat" value="publicera" checked') && !/name="mandat" value="(organiskt|annonser|salja|utskick)" checked/.test(h) && h.includes('Publicera är förvalt eftersom idén är din egen'), '500 kr bygge förvalt; publicera förkryssat för ägarens egen idé (388, B5), inget annat mandat');
   assert(h.includes('Mandatet låses vid godkännandet. Nya handlingar (mandattillägg)') && !h.includes('Mandatet ändras aldrig i efterhand'), '388: mandattillägg finns, mandatet ändras inte "aldrig"');
   assert(h.includes('Taket är nått') && h.includes('data-ide-kostnad-nadd="1"') && h.includes('Större &lt;b&gt;analys&lt;/b&gt;') && /class="ide-tak" open/.test(h), 'kostnadstaket: nått, escapad motivering, öppet formulär');
@@ -390,9 +390,9 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
   for (const [k, p] of Object.entries(karta)) assert.deepEqual(JSON.parse(JSON.stringify(s.ctx.S[k])), JSON.parse(read('../contracts/' + p + '.schema.json')), k);
 
   // Rena regler från nuvarande sida.
-  const auto = s.ctx.auto('VÄNTA.\nStoppvillkor: färre än 3 av ca 10 intervjuade team beskriver problemet själva; kostnad över 500 kr/mån.\nNästa 3 tester: (1) Ca 10 problemintervjuer med team som betalar för Retool (2) Betalsignal: pilot eller förbeställning till angivet pris (3) Mätdemo och kostnadskalkyl efter separat beslut.');
-  assert(auto.length === 5 && auto[0].startsWith('Ca 10 problemintervjuer') && auto[3].startsWith('Stoppa om färre än 3'), 'testerna först, sedan stoppvillkoren');
-  assert.equal(s.ctx.auto('KÖR: rimligt').length, 3, 'utan förslag: tre standardrader');
+  assert.deepEqual(Array.from(s.ctx.auto(UTL)), ["Visar vattenståndet i centimeter.","Visar orten och mätningens tid.","Visar ett meddelande när mätvärdet saknas."]);
+  assert.equal(s.ctx.auto('KÖR: rimligt').length, 0);
+  assert.equal(s.ctx.auto('Nästa 3 tester: (1) Tio kundintervjuer.').length, 0);
   assert(s.ctx.kostnadHtml(null, 'ej_installerad').includes('inte installerat än') && !s.ctx.kostnadHtml(null, 'ej_installerad').includes('data-ide-form'), 'saknad 128 är ett känt läge utan formulär');
   assert(s.ctx.kostnadSaknas({ code: 'PGRST205', message: 'Could not find the table' }) && !s.ctx.kostnadSaknas({ code: '42501', message: 'permission denied' }));
   const under = nbsp(s.ctx.kostnadHtml({ ide_id: U(1), kostnad_sek: 6.5, tak_sek: 25, eget_tak: false, motivering: null }));
