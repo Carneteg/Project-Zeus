@@ -136,7 +136,8 @@ class Aterstallning(unittest.TestCase):
 
 class Listor(unittest.TestCase):
     def test_status_och_kedjan(self):
-        self.assertIn("400", STATUS["ej_i_drift"])
+        self.assertIn("400", STATUS["i_drift"])
+        self.assertNotIn("400", STATUS["ej_i_drift"])
         post = STATUS["driftordning"]["400"]
         self.assertIn(hashlib.sha256((ROOT / "supabase/migrations" / NAMN).read_bytes()).hexdigest(), post)
         self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / NAMN).read_bytes()).hexdigest(), post)

@@ -208,9 +208,11 @@ class Migration375(unittest.TestCase):
         self.assertIn(hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest(), text)
         self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest(), text)
         # Baslinjen före 375 är den som står för den senaste migrationen i drift, och 375 väntas inte ändra den.
-        fore, _ = z.baslinje(status)
-        self.assertEqual(z.forvantat_fore("375", status), fore[:4])
-        self.assertEqual(z.forvantat_efter("375", fore + (0,), status), fore[:4] + (0,))
+        # Jämförelsen gäller bara före driften; när senare migrationer ändrat baslinjen (401: 26/0/165/1) är 375:s rad historisk.
+        if "375" in status["ej_i_drift"]:
+            fore, _ = z.baslinje(status)
+            self.assertEqual(z.forvantat_fore("375", status), fore[:4])
+            self.assertEqual(z.forvantat_efter("375", fore + (0,), status), fore[:4] + (0,))
         krav = z.forutsattningar("375", MIG, status)
         self.assertEqual(krav, ["081", "085", "185", "343"])
         for nr in krav:
