@@ -22,6 +22,7 @@ function ideKostnadDel(r,dis){
 const ideKartaDel=(d,dis)=>!d||d.fel?ideKartaHtml(null):ideKartaHtml(d.data,dis);
 function ideGodkannHtml(row,dis){
  const besluta=ideKanBesluta(row),agare=ideAgarBeslut(row),mot=!agare&&IDE_MOT.includes(row.board_kod),eko=ideStyrelseEkonomi(row.board_utlatande),krit=ideAutoKriterier(row.board_utlatande);
+ const kriterieText=ideKriterieUtkast?.id===row.ide_id&&ideKriterieUtkast.sha===row.board_sha?ideKriterieUtkast.text:krit.join('\n');
  const lista=r=>'<ul>'+r.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
  return '<details class="ide-beslut" data-ide-oppen="beslut:'+esc(row.ide_id)+'"'+ideOppen('beslut:'+row.ide_id)+'><summary>Godkänn version '+esc(row.board_version??'–')+' med budget och mandat</summary>'
   +'<form class="formular" data-ide-form="godkann" data-ide-id="'+esc(row.ide_id)+'" data-board-sha="'+esc(row.board_sha||'')+'" data-mot="'+(mot?'1':'0')+'">'
@@ -33,12 +34,13 @@ function ideGodkannHtml(row,dis){
   +IDE_BUDGET_POSTER.map(([k,l])=>'<label>'+l+' (kr)<input name="'+k+'" type="number" min="0" max="99999999.99" step="0.01" inputmode="decimal" placeholder="0" value="'+(k==='bygge'?IDE_STANDARD_BUDGET:0)+'" required></label>').join('')
   +'</div><p>Din totala budget: <strong data-ide-total>'+esc(kr(IDE_STANDARD_BUDGET))+'</strong></p></fieldset>'
   +'<fieldset class="ide-falt"><legend>2 · Mandat och acceptanskriterier</legend><p class="ide-underrubrik">Zeus får</p>'
-  +Object.entries(IDE_MANDAT).map(([k,l])=>'<label class="ide-kryss"><input type="checkbox" name="mandat" value="'+k+'"> '+l+'</label>').join('')
-  +'<p class="ide-underrubrik">Acceptanskriterier (sätts automatiskt)</p><ol class="ide-kriterier">'+krit.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ol>'
-  +'<p class="dampad">Hämtade ur Styrelsens nästa tester och stoppvillkor. De låses i mandatet och granskaren prövar dem.</p><textarea name="kriterier" hidden aria-hidden="true" tabindex="-1">'+esc(krit.join('\n'))+'</textarea>'
+  +Object.entries(IDE_MANDAT).map(([k,l])=>'<label class="ide-kryss"><input type="checkbox" name="mandat" value="'+k+'"'+(k==='publicera'&&row.kalla==='tobias'?' checked':'')+'> '+l+'</label>').join('')
+  +(row.kalla==='tobias'?'<p class="dampad">Publicera är förvalt eftersom idén är din egen. Kryssa ur om Zeus inte ska publicera.</p>':'')
+  +'<label>Produktprov som låses i mandatet<textarea name="kriterier" rows="4">'+esc(kriterieText)+'</textarea></label>'
+  +'<p class="dampad">'+(krit.length>=3&&krit.length<=5?'Styrelsens förslag är ifyllda. Du kan ändra dem före godkännandet.':'Styrelsen har inte lämnat 3–5 giltiga produktprov. Vid ett byggförslag kompletterar Zeus inom rondgränsen. Om försöken tar slut får den tekniska kön ett ärende. Du kan också ange egna produktprov.')+'</p>'
   +'<label>Designreferens (valfri https-länk)<input name="designref" type="url" maxlength="2000" placeholder="https://"></label>'
   +'<label>Kommentar (valfritt)<textarea name="kommentar" maxlength="2000" rows="2"></textarea></label></fieldset>'
-  +'<fieldset class="ide-falt"><legend>3 · Sammanfattning</legend><ul data-ide-summering></ul><p class="dampad">Efter godkännandet skapar Zeus projektet, ritar systemkartan och startar bygget inom budget och mandat. Mandatet ändras aldrig i efterhand; mer pengar eller nya handlingar kräver ett nytt godkännande.</p>'
+  +'<fieldset class="ide-falt"><legend>3 · Sammanfattning</legend><ul data-ide-summering></ul><p class="dampad">Efter godkännandet skapar Zeus projektet, ritar systemkartan och startar bygget inom budget och mandat. Mandatet låses vid godkännandet. Nya handlingar (mandattillägg) och mer pengar (budgethöjning) godkänner du separat i projektet.</p>'
   +'<p class="ide-fel" data-ide-falt-fel role="alert"></p><div class="rad"><button type="submit" class="primar" data-ide-godkann-knapp'+(besluta?dis:' disabled')+'>Godkänn version '+esc(row.board_version??'–')+(mot?' (mot rekommendationen)':'')+'</button></div></fieldset></form></details>';
 }
 function ideResearchHtml(row,dis){
@@ -51,7 +53,7 @@ function ideResearchHtml(row,dis){
 function ideAntagande(row){const a=row.kort&&row.kort.antaganden;return a&&typeof a.efterfragan==='string'&&a.efterfragan.trim()?'<li data-antagande="efterfragan"><strong>Zeus antagande:</strong> '+esc(a.efterfragan)+'</li>':'';}
 function ideKortHtml(row){
  const dis=ideKanSkriva()?'':' disabled',p=ideProcess(row),rek=ideRekommendation(row),max=ideMaxRonder(row),id=esc(row.ide_id),aux=ideAuxFor(row);
- const avsla='<button type="button" data-ide-atgard="avsla" data-ide-id="'+id+'"'+dis+'>Avslå idén</button>';
+ const avsla='<button type="button" class="farlig" data-ide-atgard="avsla" data-ide-id="'+id+'"'+dis+'>Avslå idén</button>';
  const styrelseSaknas=p.lage==='blockerad'&&p.roll==='board'?'Styrelsen lämnade inget utlåtande: uppdraget stoppades.':row.domare_kod?'Inget utlåtande från Styrelsen ännu.':'Styrelsen väntar på Domaren.';
  let h='<article class="kort ide-kort" data-ide-kort="'+id+'" data-ide-status="'+esc(row.status)+'">'
   +'<p class="dampad ide-overrad">'+esc(ideKallaText(row))+' · rond '+esc(row.ronder)+' av högst '+esc(max??'–')+'</p><h2>'+esc(row.titel)+'</h2>'
@@ -62,7 +64,7 @@ function ideKortHtml(row){
   h+='<section class="ide-panel" aria-label="Hantera hindret"><h3>'+(p.roll==='board'?'Styrelsen kunde inte bedöma idén':'Analysen har stannat')+'</h3><p>'+esc((p.orsak||'')+' Välj hur du vill gå vidare.')+'</p><div class="rad">'
    +(row.board_uppdrag_i_felko&&row.board_uppdrag_status==='failed'&&p.roll==='board'&&row.board_uppdrag_id?'<button type="button" class="primar" data-ide-atgard="styrelsen-igen" data-ide-id="'+id+'"'+dis+'>Kör Styrelsen igen</button>':'')
    +(p.roll!=='board'?'<a href="#zeus">Öppna fastnade uppdrag under Zeus · Läge och drift</a>':'')+avsla+'</div>'
-   +(row.domare_utlatande&&p.roll==='board'?'<details data-ide-oppen="overstyr:'+id+'"'+ideOppen('overstyr:'+row.ide_id)+'><summary>Gå vidare utan Styrelsen</summary><form class="formular" data-ide-form="overstyr" data-ide-id="'+id+'"><label>Varför går du vidare utan Styrelsen? (20–2 000 tecken)<textarea name="motivering" minlength="20" maxlength="2000" rows="3" required></textarea></label><p class="dampad">Motiveringen sparas som ditt beslut i stället för Styrelsens utlåtande. Sedan godkänner du som vanligt med budget och acceptanskriterier.</p><div class="rad"><button type="submit" class="primar"'+dis+'>Spara mitt beslut</button></div></form></details>':'')
+   +(row.domare_utlatande&&p.roll==='board'&&p.overstyr?'<details data-ide-oppen="overstyr:'+id+'"'+ideOppen('overstyr:'+row.ide_id)+'><summary>Gå vidare utan Styrelsen</summary><form class="formular" data-ide-form="overstyr" data-ide-id="'+id+'"><label>Varför går du vidare utan Styrelsen? (20–2 000 tecken)<textarea name="motivering" minlength="20" maxlength="2000" rows="3" required></textarea></label><p class="dampad">Motiveringen sparas som ditt beslut i stället för Styrelsens utlåtande. Sedan godkänner du som vanligt med budget och acceptanskriterier.</p><div class="rad"><button type="submit" class="primar"'+dis+'>Spara mitt beslut</button></div></form></details>':'')
    +'</section>';
  }else if(row.status==='analys')h+='<section class="ide-panel tyst"><p>'+esc(p.lage==='kors'?'Analysen pågår. Du behöver inte göra något nu.':'Analysen väntar i kö. Inget körs just nu.')+'</p><div class="rad">'+avsla+'</div></section>';
  if(row.board_utlatande)h+='<section><h3>Styrelsens bedömning'+(row.board_sakerhet?' <span class="dampad">· säkerhet: '+esc(row.board_sakerhet)+'</span>':'')+'</h3>'+ideBedomningHtml(row.board_utlatande)+'</section>';
@@ -180,7 +182,7 @@ function ideUnderlagHtml(){
 function ideNyHtml(){
  const dis=!ideRaderna()||ideUppUpptagen||ideUppOsaker?' disabled':'',skapaDis=ideKanSkriva()?'':' disabled',text=ideUppKalla==='text';
  const falt=(n,l,max=2000)=>'<label>'+l+'<textarea name="'+n+'" minlength="3" maxlength="'+max+'" rows="2" required></textarea></label>';
- return '<details class="ide-ny" data-ide-oppen="ny"'+ideOppen('ny')+'><summary>Ny idé</summary>'
+ return '<details class="ide-ny" data-ide-oppen="ny"'+ideOppen('ny')+'><summary class="primar">Ny idé</summary>'
   +'<ol class="ide-lista-punkt"><li><strong>Välj underlag:</strong> en fil (txt, md, pdf eller docx) eller inklistrad text.</li><li><strong>Ladda upp och analysera.</strong> Zeus läser underlaget och skapar ett idékort.</li><li><strong>Bedömning:</strong> expertgranskningar, Domaren och Styrelsen bedömer idén. Den dyker sedan upp i tratten för ditt beslut.</li></ol>'
   +'<p class="dampad">Underlaget lagras privat. Är molnet stoppat väntar uppdraget i kön och analyseras när molnet är igång igen; molnets läge syns under Zeus · Läge och drift.</p>'
   +'<form class="formular" id="ideLadda" data-ide-form="ladda"><fieldset class="ide-falt"><legend>Underlag</legend><label class="ide-kryss"><input type="radio" name="kallval" value="fil" data-ide-kallval'+(text?'':' checked')+'> Välj fil</label><label class="ide-kryss"><input type="radio" name="kallval" value="text" data-ide-kallval'+(text?' checked':'')+'> Klistra in text</label></fieldset>'
@@ -216,23 +218,32 @@ function ideTrattHtml(){
   +'<div class="ide-detalj">'+(v.rad?ideKortHtml(v.rad):'<p class="tom">Välj en idé i listan.</p>')+'</div></div>';
  return h;
 }
-function ideToppHtml(){
+function ideToppHtml(meddelande=ideMeddelande){
  const rader=ideRaderna(),n=rader?rader.filter(x=>x.status==='vantar_godkannande').length:null;
  return '<section class="kort ide-topp"><div class="rad"><span class="chip projekt">Projekt</span><p class="ide-sammanfattning">'+(n===null?'Idéerna kunde inte läsas. Inga beslut kan skickas.':esc(n+(n===1?' idé väntar':' idéer väntar')+' på ditt beslut. Expertgranskningar, Domaren och sist Styrelsen bedömer varje idé.'))+'</p><button type="button" data-ide-uppdatera>Uppdatera</button></div>'
-  +'<p role="status" aria-live="polite" id="ideStatus" class="'+(ideOsaker?'ide-fel':'dampad')+'">'+esc(ideMeddelande)+'</p>'
+  +'<p role="status" aria-live="polite" id="ideStatus" class="'+(ideOsaker?'ide-fel':'dampad')+'">'+esc(meddelande)+'</p>'
   +(ideLankMeddelande?'<p class="ide-fel" role="alert" id="ideLankStatus" tabindex="-1">'+esc(ideLankMeddelande)+'</p>':'')+ideNyHtml()+'</section>';
 }
-function ideRita(){
+function ideRita(oppnaBeslut=false,meddelande=ideMeddelande){
  const vy=$('vy');
  ideOppna=new Set([...(vy.querySelectorAll?.('details[data-ide-oppen][open]')||[])].map(d=>d.dataset.ideOppen));
- vy.innerHTML=ideToppHtml()+ideUnderlagHtml()+ideTrattHtml();
+ if(oppnaBeslut){
+  ideOppna.add('beslut:'+ideValdId);ideLankMeddelande='';
+  ideRullaMal={id:ideValdId,till:Date.now()+IDE_LANK_MS};
+  ideAdress('#ideer/'+ideValdId);
+ }
+ vy.innerHTML=ideToppHtml(meddelande)+ideUnderlagHtml()+ideTrattHtml();
  const f=vy.querySelector?.('[data-ide-form="godkann"]'),r=f&&(ideRaderna()||[]).find(x=>x.ide_id===f.dataset.ideId);
  if(f&&r)ideSummering(f,r);
  // M2: områdesflikar/skal försvinner när vyn ritas om — lägg tillbaka utan att vänta på nästa navigering.
- // Länken Öppna idén: rulla direkt, och en gång till när skalet har lagts tillbaka. Skalet byter ut vyns noder och
- // lägger områdessidan ovanför, så både läget och fokus måste sättas om. Bara den senaste ritningen släpper målet.
+ // Återställ läget när skalet läggs tillbaka, om ägaren fortfarande har kvar fokus där vi satte det.
  const nr=++ideRitNr;ideRulla();
- if(typeof ofAterlaggOmrade==='function')Promise.resolve().then(()=>ofAterlaggOmrade('ideer')).catch(()=>{}).then(()=>{if(nr!==ideRitNr)return;ideRulla();ideRullaMal=null;});
+ const fokus=document.activeElement;
+ if(typeof ofAterlaggOmrade==='function')Promise.resolve().then(()=>ofAterlaggOmrade('ideer')).catch(()=>{}).then(()=>{
+  if(nr!==ideRitNr)return;
+  if(document.activeElement===fokus)ideRulla();
+  ideRullaMal=null;
+ });
  else ideRullaMal=null;
 }
 // Rullar till den valda idéns beslutspanel (eller till meddelandet när idén inte kunde öppnas) och sätter fokus på

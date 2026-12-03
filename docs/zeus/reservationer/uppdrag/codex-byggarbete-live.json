@@ -1,0 +1,16 @@
+{
+  "id": "codex-byggarbete-live",
+  "vad": "Visa vad som byggs, vem som ansvarar eller har agerat och när det hände i Kommandobryggan.",
+  "kedjesteg": "Ägarens uppföljning av pågående byggarbete och projekt fram till leverans.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "Roadmap och byggare i sites-admin/v3/src, genererad v3/index.html och riktade klientprov.",
+  "klart": "Ägaren ser aktuella öppna ändringar, kodhändelser och projekt med ansvar och tid genom ordinarie automatisk omläsning. Källfel framgår.",
+  "beroenden": "Ägarläsningarna för öppna PR:er, arbetsläge, kodhändelser, projektläge och roadmap.",
+  "kraver_tobias": "Beställt den 2 december. Inget ytterligare beslut för byggarbetet.",
+  "lage": "Se aktuellt läge och granskning i PR #1274.",
+  "gren": "codex/byggarbete-live",
+  "pr": 1274
+}
