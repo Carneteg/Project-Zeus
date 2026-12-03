@@ -1,109 +1,149 @@
-"""Driftflödet stoppar före apply när en migration skapar security definer-funktioner som inloggade eller anon får
-köra utan att driftordningen anger "Advisors väntas bli a/b/c/d från e/f/g/h" med lika många fler WARN.
+"""Torrkörningen mäter ökningen av exponerade security definer-funktioner före apply.
 
-373 (2026-11-28) och 401 (2026-12-03) installerades och stoppade först efter apply på advisors. Tobias 2026-12-03:
+401 (2026-12-03) och 373 (2026-11-28) installerades och stoppade först efter apply: varje ny security
+definer-funktion i public som authenticated får köra ger en advisors-WARN i hink 3, och driftordningen väntade
+ingen ökning. Nu räknar torrkörningen sådana funktioner i katalogen före och efter filen, i samma transaktion som
+rullas tillbaka, och apply körs bara om ökningen är den väntade (anon får inte öka). Tobias 2026-12-03:
 "Felet för 401, det måste vi åtgärda så det inte sker igen"."""
-import json
+import os
+import shutil
+import subprocess
 import sys
 import unittest
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
 import zeus_drift_godkand as z  # noqa: E402
+import test_zeus_drift_godkand as t  # noqa: E402
 
-STATUS = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-
-
-def fil(nr):
-    return next((ROOT / "supabase/migrations").glob("%s_*.sql" % nr)).read_text(encoding="utf-8")
-
-
-def status_med(nr, rad):
-    return {"driftordning": {nr: rad}}
+FIL = ("create function public.f1() returns int language sql security definer set search_path = public as $$ select 1 $$;\n"
+       "revoke all on function public.f1() from public, anon, authenticated;\n"
+       "grant execute on function public.f1() to authenticated;\n")
 
 
-class Rakna(unittest.TestCase):
-    def test_373_och_401_rakna_som_i_drift(self):
-        self.assertEqual(z.exponerade_definer("373", fil("373"), ROOT), ["zeus_granskarprov_bestall"])
-        self.assertEqual(z.exponerade_definer("401", fil("401"), ROOT),
-                         ["zeus_avstamning_agare_401", "zeus_projekt_tjanst_koppla_401"])
+class Sql(unittest.TestCase):
+    def test_utan_okning_som_forut(self):
+        sql = z.torrkorning_sql("select 1;", ["zeus_selftest_x"], "OK", "FEL")
+        self.assertNotIn("zeus.drift_def_fore", sql)
+        self.assertNotIn("definer:", sql)
 
-    def test_inga_i_399_och_400(self):
-        self.assertEqual(z.exponerade_definer("399", fil("399"), ROOT), [])
-        self.assertEqual(z.exponerade_definer("400", fil("400"), ROOT), [])
+    def test_med_okning_mats_fore_och_efter(self):
+        sql = z.torrkorning_sql("select 1;", ["zeus_selftest_x"], "OK", "FEL", definer_okning=2)
+        rader = sql.split("\n")
+        # Mätningen före står på samma rad som transaktionens id, före filen (rad 3).
+        self.assertIn("zeus.drift_def_fore", rader[1])
+        self.assertEqual(rader[2], "select 1;")
+        self.assertLess(sql.index("zeus.drift_def_fore"), sql.index("select 1;"))
+        self.assertIn("has_function_privilege('authenticated'", sql)
+        self.assertIn("has_function_privilege('anon'", sql)
+        self.assertIn("if n <> 2 or nfel > 0", sql)
+        self.assertTrue(sql.rstrip().endswith("rollback;"))
 
-    def test_invoker_eller_utan_grant_raknas_inte(self):
-        sql = ("create function public.a() returns int language sql security invoker as $$ select 1 $$;\n"
-               "grant execute on function public.a() to authenticated;\n"
-               "create function public.b() returns int language sql security definer set search_path = public as $$ select 1 $$;\n"
-               "grant execute on function public.b() to service_role;\n"
-               "-- grant execute on function public.b() to authenticated;\n")
-        self.assertEqual(z.exponerade_definer("999", sql, ROOT), [])
+    def test_ogiltig_okning_stoppar(self):
+        for v in ("1", 1.5, 10 ** 6, True):
+            with self.subTest(v=v), self.assertRaises(z.Stopp):
+                z.torrkorning_sql("select 1;", ["zeus_selftest_x"], "OK", "FEL", definer_okning=v)
 
-    def test_ersatt_befintlig_raknas_inte(self):
-        sql = ("create or replace function public.zeus_granskarprov_bestall(p text, q text) returns uuid "
-               "language plpgsql security definer set search_path = public as $$ begin return null; end $$;\n"
-               "grant execute on function public.zeus_granskarprov_bestall(text, text) to authenticated;\n")
-        self.assertEqual(z.exponerade_definer("999", sql, ROOT), [])
-
-    def test_ny_med_anon_raknas(self):
-        sql = ("create function public.ny_999() returns int language sql stable security definer "
-               "set search_path = public as $$ select 1 $$;\n"
-               "grant execute on function public.ny_999() to anon, authenticated;\n")
-        self.assertEqual(z.exponerade_definer("999", sql, ROOT), ["ny_999"])
+    def test_raknevarket_visar_definer(self):
+        self.assertEqual(z._rakneverk("rader: inga | zeus_selftest_x 1/1 definer: 2/0 | definer: 2 av 0 anon 0"),
+                         "rader: inga | zeus_selftest_x 1/1 definer: 2/0 | definer: 2 av 0 anon 0")
 
 
-class Kontroll(unittest.TestCase):
-    def test_401_utan_rad_stoppar(self):
-        with self.assertRaises(z.Stopp) as e:
-            z.advisors_vantas_kontroll("401", fil("401"), status_med("401", "Ej i drift."), ROOT)
-        self.assertIn("Advisors väntas bli", str(e.exception))
+class Korning(unittest.TestCase):
+    """Flödet skickar driftordningens väntade ökning (hink 3, annars 0) till torrkörningen."""
 
-    def test_401_med_fel_okning_stoppar(self):
-        rad = "Advisors väntas bli 26/0/164/1 från 26/0/163/1."
-        with self.assertRaises(z.Stopp):
-            z.advisors_vantas_kontroll("401", fil("401"), status_med("401", rad), ROOT)
+    @classmethod
+    def setUpClass(cls):
+        t.setUpModule()
 
-    def test_401_utan_fran_stoppar(self):
-        with self.assertRaises(z.Stopp):
-            z.advisors_vantas_kontroll("401", fil("401"), status_med("401", "Advisors väntas bli 26/0/165/1."), ROOT)
+    @classmethod
+    def tearDownClass(cls):
+        t.tearDownModule()
 
-    def test_401_med_ratt_rad_gar(self):
-        rad = "Advisors väntas bli 26/0/165/1 från 26/0/163/1."
-        z.advisors_vantas_kontroll("401", fil("401"), status_med("401", rad), ROOT)
+    def _torr_sql(self, nummer, status_andring=None):
+        api = t.FakeApi()
+        status, plan, godkand = t.status_och_plan(nummer)
+        if status_andring:
+            status_andring(status)
+        k = z.Korning(z.Supabase(t.TOKEN, http=api), z.GitHub("gh-prov", http=api), t.RUN, t.MAIN,
+                      logg=lambda _t: None, nu=lambda: t.NU, vanta=lambda _s: None)
+        try:
+            k.kor(plan, godkand, status)
+        except z.Stopp:
+            pass
+        return [b["query"] for (_u, _m, _h, b) in api.anrop if b and str(b.get("query", "")).startswith("begin;")]
 
-    def test_forbered_anropar_kontrollen(self):
-        src = (ROOT / "scripts/zeus_drift_godkand.py").read_text(encoding="utf-8")
-        i = src.index("def forbered(")
-        self.assertIn("advisors_vantas_kontroll(nr, text, status, rot)", src[i:src.index("\ndef ", i + 10)])
+    def test_ingen_vantad_okning_ger_noll(self):
+        torr = self._torr_sql(["131"])
+        self.assertTrue(torr)
+        self.assertIn("if n <> 0 or nfel > 0", torr[0])
+
+    def test_vantad_okning_fran_driftordningen(self):
+        def vanta_tva(status):
+            fore = z.baslinje(status)[0]
+            status["driftordning"]["131"] = (status["driftordning"].get("131", "") + " Advisors väntas bli %d/%d/%d/%d från %d/%d/%d/%d." % (
+                fore[0], fore[1], fore[2] + 2, fore[3], fore[0], fore[1], fore[2], fore[3]))
+        torr = self._torr_sql(["131"], vanta_tva)
+        self.assertTrue(torr)
+        self.assertIn("if n <> 2 or nfel > 0", torr[0])
 
 
-class Invariant(unittest.TestCase):
-    def test_varje_migration_som_vantar_pa_drift_har_ratt_rad(self):
-        """Fångar felet redan i PR:en, inte först i driftflödet."""
-        for nr in STATUS["ej_i_drift"]:
-            p = list((ROOT / "supabase/migrations").glob("%s_*.sql" % nr))
-            if not p:
-                continue
-            with self.subTest(nr=nr):
-                z.advisors_vantas_kontroll(nr, p[0].read_text(encoding="utf-8"), STATUS, ROOT)
+PG = os.environ.get("ZEUS_PG_PROV") == "1" and shutil.which("psql")
 
-    def test_alla_raknade_i_drift_stammer_med_sin_rad(self):
-        """Där driftordningen anger en väntad ökning stämmer räkningen (237, 248, 253, 264, 265, 267, 273, 286, 300,
-        332, 334): räkningen är samma regel som advisors."""
-        provade = 0
-        for nr in STATUS["i_drift"]:
-            m = z._vantas(nr, STATUS)
-            p = list((ROOT / "supabase/migrations").glob("%s_*.sql" % nr))
-            if not m or m.group(6) is None or not p:
-                continue
-            exp = z.exponerade_definer(nr, p[0].read_text(encoding="utf-8", errors="replace"), ROOT)
-            if exp:
-                provade += 1
-                with self.subTest(nr=nr):
-                    self.assertEqual(int(m.group(3)) - int(m.group(8)), len(exp))
-        self.assertGreaterEqual(provade, 10)
+
+@unittest.skipUnless(PG, "kräver Postgres (ZEUS_PG_PROV=1 och PG*-variablerna)")
+class MotPostgres(unittest.TestCase):
+    """Samma SQL mot en riktig Postgres med Supabase-stubbarna: rätt ökning går igenom, allt annat stoppar."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.db = "defprov_" + uuid.uuid4().hex[:8]
+        subprocess.run(["psql", "-qX", "-d", "postgres", "-c", 'create database "%s"' % cls.db], check=True)
+        subprocess.run(["psql", "-qX", "-d", cls.db, "-f", str(ROOT / "tests/db/supabase_stubs.sql")],
+                       check=True, capture_output=True)
+        subprocess.run(["psql", "-qX", "-d", cls.db, "-c",
+                        "create function public.zeus_selftest_x() returns table(test text, ok boolean) "
+                        "language sql as $$ select 'a'::text, true $$;"], check=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        subprocess.run(["psql", "-qX", "-d", "postgres", "-c", 'drop database "%s"' % cls.db])
+
+    def kor(self, text, okning):
+        sql = z.torrkorning_sql(text, ["zeus_selftest_x"], "OKORD", "FELORD", definer_okning=okning)
+        r = subprocess.run(["psql", "-qXtA", "-d", self.db], input=sql, capture_output=True, text=True)
+        return z.tolka_raise(400, {"message": r.stderr}, "OKORD", "FELORD")
+
+    def test_vantad_okning_gar_igenom(self):
+        ok, svar = self.kor(FIL, 1)
+        self.assertTrue(ok, svar)
+        self.assertIn("definer: 1/1", svar)
+
+    def test_ovantad_okning_stoppar(self):
+        ok, svar = self.kor(FIL, 0)
+        self.assertFalse(ok)
+        self.assertIn("definer: 1 av 0", svar)
+
+    def test_anon_stoppar(self):
+        ok, svar = self.kor(FIL + "grant execute on function public.f1() to anon;\n", 1)
+        self.assertFalse(ok)
+        self.assertIn("anon 1", svar)
+
+    def test_dynamisk_sql_raknas(self):
+        dyn = ("do $d$ begin execute 'create function public.f3() returns int language sql security definer "
+               "as $x$ select 3 $x$'; end $d$;\n")
+        ok, svar = self.kor(dyn, 0)
+        self.assertFalse(ok)
+        self.assertIn("definer: 1 av 0", svar)
+
+    def test_inget_blir_kvar(self):
+        self.kor(FIL, 1)
+        r = subprocess.run(["psql", "-qXtA", "-d", self.db, "-c", "select count(*) from pg_proc where proname = 'f1'"],
+                           capture_output=True, text=True, check=True)
+        self.assertEqual(r.stdout.strip(), "0")
 
 
 if __name__ == "__main__":

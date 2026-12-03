@@ -31,11 +31,12 @@ Fyra lägen, ett per jobb:
   För varje migration, i ordning; första fel stoppar och inget mer ändras:
   3. migrationen finns inte redan i drift (list_migrations), och anger driftordningen "Advisors väntas bli a/b/c/d
      från e/f/g/h" är advisors före just e/f/g/h (annars körs inget); med "från e/f/g/h (+m övriga)" också exakt m
-     övriga, och "a/b/c/d (+n övriga)" godtas bara om n är högst övriga före; skapar filen security
-     definer-funktioner som anon, authenticated eller public får köra stoppar forbered redan före allt annat om
-     driftordningen inte anger "Advisors väntas bli a/b/c/d från e/f/g/h" med just så många fler WARN (401);
+     övriga, och "a/b/c/d (+n övriga)" godtas bara om n är högst övriga före;
   4. ett ja på drift_migration för NNN i beslutskön skrivs ut om det finns (läses, skrivs aldrig);
   5. torrkörning: begin, transaktionens id, markören, hela filen, självtesterna och ett avslutande raise, rollback.
+     I samma transaktion räknas security definer-funktioner i public som authenticated och anon får köra, före och
+     efter filen; ökningen för authenticated måste vara den som driftordningen väntar för advisors hink 3 (annars
+     0), och anon får inte öka. Annars körs ingen apply (401, 2026-12-03).
      Är transaktionens id ett annat vid självtesterna har transaktionen brutits: ingen apply, STOPP-kvitto med
      okänt utfall. Vakten skriver varje anrop med pg_catalog och sätter search_path säkert medan den prövar;
   6. apply: POST /v1/projects/{ref}/database/migrations (samma endpoint som apply_migration; den skriver posten i
@@ -537,7 +538,6 @@ def forbered(nummer, status=None, rot=None):
         saknas = [k for k in krav if k not in fore]
         if saknas:
             raise Stopp("%s kräver %s, som inte är i drift (och inte står före i listan)" % (nr, ", ".join(saknas)))
-        advisors_vantas_kontroll(nr, text, status, rot)
         tester = sjalvtester(text) + [t for t in paket.get('sjalvtester', []) if t not in sjalvtester(text)]
         if not tester:
             raise Stopp("%s skapar inget självtest zeus_selftest_* utan argument; N/N kan inte prövas" % p.name)
@@ -1108,7 +1108,7 @@ def sha256(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def sjalvtest_block(tester, ok_ord, fel_ord, rader=False, forvantat=None):
+def sjalvtest_block(tester, ok_ord, fel_ord, rader=False, forvantat=None, definer_okning=None):
     """Ett DO-block som kör självtesterna och alltid slutar med raise, så att inget blir kvar.
     Meddelandet bär räkneverk och namnen på fallande fall, aldrig detalj/svar.
     Namn kodas som ett avgränsat hextoken så att de inte kan förfalska markörer."""
@@ -1133,22 +1133,51 @@ def sjalvtest_block(tester, ok_ord, fel_ord, rader=False, forvantat=None):
             delar.append("  if n <> %d then fel := fel || ' %s: fel antal rader'; end if;\n" % (antal, t))
     return ("do $zeus_drift_kontroll$\n"
             "declare n bigint; nfel bigint; fall text; sammanf text := %s; fel text := ''; zeus_drift_sp text;\n"
-            "begin\n%s%s"
+            "begin\n%s%s%s"
             "  if fel = '' then raise exception '%s:%%', sammanf; end if;\n"
             "  raise exception '%s:%% |%%', sammanf, fel;\n"
             "end $zeus_drift_kontroll$;" % (
                 "'rader: ' || coalesce(current_setting('zeus.drift_rader', true), '?') || ' |'" if rader else "''",
-                TX_VAKT % fel_ord if rader else "", "".join(delar), ok_ord, fel_ord))
+                TX_VAKT % fel_ord if rader else "", "".join(delar),
+                "" if definer_okning is None else definer_block(definer_okning, fel_ord), ok_ord, fel_ord))
 
 
-def torrkorning_sql(kortext, tester, ok_ord, fel_ord, forvantat=None):
+# Advisors hink 3 (authenticated_security_definer_function_executable) och anons motsvarighet räknar
+# security definer-funktioner i public som rollen får köra. Samma räkning i katalogen före och efter filen,
+# i torrkörningens transaktion, visar ökningen innan något installeras. 401 (2026-12-03) och 373 (2026-11-28)
+# stoppade först efter apply; Tobias: "Felet för 401, det måste vi åtgärda så det inte sker igen".
+DEFINER_RAKNA = ("(select pg_catalog.count(*) from pg_catalog.pg_proc p join pg_catalog.pg_namespace s"
+                 " on s.oid operator(pg_catalog.=) p.pronamespace where s.nspname operator(pg_catalog.=) 'public'"
+                 " and p.prosecdef and p.prokind operator(pg_catalog.=) 'f'"
+                 " and pg_catalog.has_function_privilege('%s', p.oid, 'execute'))")
+DEFINER_FORE = ("select pg_catalog.set_config('zeus.drift_def_fore', %s::pg_catalog.text || ',' || %s::pg_catalog.text,"
+                " true);" % (DEFINER_RAKNA % "authenticated", DEFINER_RAKNA % "anon"))
+
+
+def definer_block(okning, fel_ord):
+    """DO-del som jämför ökningen av exponerade security definer-funktioner med den väntade (hink 3) och kräver
+    att anon inte ökar. Lägger ' definer: a av b' i fel vid avvikelse; ingen apply följer då."""
+    if type(okning) is not int or not -1000 <= okning <= 1000:
+        raise Stopp("ogiltig väntad ökning av definer-funktioner")
+    return ("  zeus_drift_sp := pg_catalog.current_setting('zeus.drift_def_fore', true);\n"
+            "  if zeus_drift_sp is null then fel := fel || ' definer: ?'; else\n"
+            "    n := %s - pg_catalog.split_part(zeus_drift_sp, ',', 1)::bigint;\n"
+            "    nfel := %s - pg_catalog.split_part(zeus_drift_sp, ',', 2)::bigint;\n"
+            "    sammanf := sammanf || ' definer: ' || n || '/' || %d;\n"
+            "    if n <> %d or nfel > 0 then fel := fel || ' definer: ' || n || ' av ' || %d || ' anon ' || nfel;"
+            " end if;\n  end if;\n" % (DEFINER_RAKNA % "authenticated", DEFINER_RAKNA % "anon", okning, okning, okning))
+
+
+def torrkorning_sql(kortext, tester, ok_ord, fel_ord, forvantat=None, definer_okning=None):
     """Hela körtexten i begin … rollback, med ett avslutande raise.
     Det håller bara om filen inte själv styr transaktionen: en toppnivå-commit i filen skulle committa allt före
     sig. Därför avvisar forbered sådana filer (transaktionskontroll). Som extra vakt sparas transaktionens id
     direkt efter begin; om det inte är samma id vid självtesterna har transaktionen brutits, och torrkörningen
     räknas som fel med okänt utfall (TX_BRUTEN)."""
-    return "begin;\n%s\n%s\n;\n%s\n%s\nrollback;" % (TX_SPARA, kortext, RADER_SQL,
-                                                       sjalvtest_block(tester, ok_ord, fel_ord, rader=True, forvantat=forvantat))
+    fore = "" if definer_okning is None else " " + DEFINER_FORE  # samma rad som TX_SPARA
+    return "begin;\n%s%s\n%s\n;\n%s\n%s\nrollback;" % (
+        TX_SPARA, fore, kortext, RADER_SQL,
+        sjalvtest_block(tester, ok_ord, fel_ord, rader=True, forvantat=forvantat, definer_okning=definer_okning))
 
 
 TX_BRUTEN = "zeus_drift_tx_bruten"
@@ -1167,7 +1196,7 @@ TX_VAKT = ("  zeus_drift_sp := pg_catalog.current_setting('search_path');\n"
 
 def _rakneverk(text):
     """Räkneverk och avgränsade fallnamn; övrig API-text maskas som tidigare."""
-    ord_ok = re.compile(r"^(zeus_selftest_[a-z0-9_]+:?|zeus_drift_tx_bruten|[0-9]+(/[0-9]+)?|[0-9?]+|rader:?|av|inte|ok|inga|\|)$")
+    ord_ok = re.compile(r"^(zeus_selftest_[a-z0-9_]+:?|zeus_drift_tx_bruten|-?[0-9]+(/-?[0-9]+)?|[0-9?]+|rader:?|av|inte|ok|inga|definer:|anon|\|)$")
     def ordet(w):
         if re.fullmatch(r'fall_hex:(?:[0-9a-f]{2}){1,640}', w):
             try:
@@ -1216,7 +1245,8 @@ def kor_sjalvtestprov(sb, p, ok_ord, fel_ord, kortext=None):
     svar = []
     for tester in grupper:
         text = '\n'.join(x for x in (kortext, p.get('testtext')) if x)
-        sql = (torrkorning_sql(text, tester, ok_ord, fel_ord, forvantat=p.get('antal'))
+        sql = (torrkorning_sql(text, tester, ok_ord, fel_ord, forvantat=p.get('antal'),
+                               definer_okning=p.get('definer_okning') if kortext is not None else None)
                if kortext is not None or p.get('testtext') or delat
                else sjalvtest_block(tester, ok_ord, fel_ord))
         if p.get('nr') in ('279', '280'):
@@ -1279,54 +1309,6 @@ def baslinje(status):
         if traffar:
             return tuple(int(x) for x in traffar[-1]), "STATUS.json, %s (senast i i_drift)" % sista
     return BASLINJE_RESERV, "reservvärdet i koden (inget registrerat för den senaste i i_drift)"
-
-
-# 401 (2026-12-03) och 373 (2026-11-28) stoppade efter apply: en ny security definer-funktion som authenticated eller
-# anon får köra ger en WARN till (authenticated_/anon_security_definer_function_executable), och driftordningen
-# saknade "Advisors väntas bli". Tobias: "Felet för 401, det måste vi åtgärda så det inte sker igen". Därför prövar
-# forbered före allt annat att driftordningen anger exakt så många fler WARN som filen skapar sådana funktioner.
-_SKAPA_FN = re.compile(r"create\s+(or\s+replace\s+)?function\s+(?:public\.)?(\w+)\s*\(", re.I)
-_GRANT_FN = re.compile(r"grant\s+execute\s+on\s+function\s+(?:public\.)?(\w+)\s*\([^)]*\)\s+to\s+([^;]+);", re.I)
-
-
-def exponerade_definer(nr, text, rot=None):
-    """Nya security definer-funktioner i text som anon, authenticated eller public får köra (grant execute), sorterade.
-    En "create or replace" av en funktion som en tidigare migration redan skapat räknas inte (dess WARN finns)."""
-    t = re.sub(r"--[^\n]*", "", text)
-    definer = {}
-    for m in _SKAPA_FN.finditer(t):
-        rest = t[m.end():m.end() + 3000]
-        huvud = rest[:rest.find("$")] if "$" in rest else rest[:400]
-        if re.search(r"security\s+definer", huvud, re.I):
-            definer[m.group(2).lower()] = bool(m.group(1))
-    exp = {g.group(1).lower() for g in _GRANT_FN.finditer(t)
-           if re.search(r"\b(anon|authenticated|public)\b", g.group(2), re.I)}
-    ut = sorted(n for n in definer if n in exp)
-    ersatta = [n for n in ut if definer[n]]
-    if ersatta:
-        tidigare = ""
-        for f in sorted(((rot or ROOT) / "supabase" / "migrations").glob("*.sql")):
-            if f.name.split("_", 1)[0] < str(nr):
-                tidigare += f.read_text(encoding="utf-8", errors="replace").lower()
-        ut = [n for n in ut if not (definer[n] and re.search(r"function\s+(?:public\.)?%s\s*\(" % n, tidigare))]
-    return ut
-
-
-def advisors_vantas_kontroll(nr, text, status, rot=None):
-    """Stopp om nr skapar exponerade security definer-funktioner utan att driftordningen anger
-    "Advisors väntas bli a/b/c/d från e/f/g/h" med c - g lika med antalet."""
-    exp = exponerade_definer(nr, text, rot)
-    if not exp:
-        return
-    m = _vantas(nr, status)
-    if not m or m.group(6) is None:
-        raise Stopp("%s skapar %d security definer-funktioner som inloggade eller anon får köra (%s); var och en ger en "
-                    "advisors-WARN till. Driftordningen i STATUS.json måste ange \"Advisors väntas bli a/b/c/d från "
-                    "e/f/g/h\" med %d fler WARN; inget körs" % (nr, len(exp), ", ".join(exp), len(exp)))
-    okning = int(m.group(3)) - int(m.group(8))
-    if okning != len(exp):
-        raise Stopp("%s skapar %d exponerade security definer-funktioner (%s) men driftordningen anger %d fler WARN; "
-                    "inget körs" % (nr, len(exp), ", ".join(exp), okning))
 
 
 def _vantas(nr, status):
@@ -1612,7 +1594,9 @@ class Korning:
         if fran is not None and tuple(fore[:len(fran)]) != fran:
             raise Stopp("advisors före %s är %s, driftordningen väntar %s före; inget körs" % (
                 nr, hinkar_text(fore), hinkar_text(fran)))
-        forvantat_efter(nr, fore, status)  # en ökning av övriga stoppar här, före apply
+        vantat = forvantat_efter(nr, fore, status)  # en ökning av övriga stoppar här, före apply
+        # Hink 3 är exponerade security definer-funktioner: torrkörningen mäter ökningen före apply.
+        p = dict(p, definer_okning=vantat[2] - fore[2])
         arenden = har_arenden(self.sb)
         ja = agarens_ja(self.sb, nr)
         ja_id = ja[0].get("id") if ja else None
