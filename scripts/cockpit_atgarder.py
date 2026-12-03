@@ -358,7 +358,32 @@ def ci(runs, head):
     return "gron" if all(r.get("conclusion") == "success" for r in latest.values()) else "okand"
 
 
-def review(reviews, comments, head):
+def underagent_review(item, head, head_tid):
+    """Recognize a trusted publisher's exact-head report of an independent review."""
+    body = item.get("body") or ""
+    declaration = re.match(
+        r"\A\s*\*\*GODKÄNN(?:\*\* på exakt \x60([0-9a-f]{40})\x60| på exakt \x60([0-9a-f]{40})\x60\*\*)",
+        body,
+    )
+    submitted, committed = _tid(item.get("submitted_at")), _tid(head_tid)
+    review_id = item.get("id")
+    link = item.get("html_url")
+    return (
+        item.get("commit_id") == head
+        and item.get("state") in ("COMMENTED", "APPROVED")
+        and item.get("author_association") in BETRODDA
+        and item.get("user", {}).get("type") == "User"
+        and declaration is not None
+        and head in declaration.groups()
+        and re.search(r"fristående[^\n.]{0,80}(?:underagent|granskare)", body, re.I) is not None
+        and submitted is not None and committed is not None and submitted > committed
+        and type(review_id) is int and review_id > 0
+        and isinstance(link, str)
+        and re.fullmatch(re.escape(WEB) + r"/pull/[0-9]+#pullrequestreview-" + str(review_id), link) is not None
+    )
+
+
+def review(reviews, comments, head, *, head_tid=None):
     # Optional review is still evidence of concrete faults, whatever provider
     # raised them. An unavailable reviewer cannot erase another provider's high.
     # REST cannot prove resolution of an old inline finding. A new commit must
@@ -367,10 +392,11 @@ def review(reviews, comments, head):
     ids_all = {r.get('id') for r in current}
     findings = any(r.get('state') == 'CHANGES_REQUESTED' or HIGH.search(r.get('body') or '') for r in current)
     findings |= any(c.get('pull_request_review_id') in ids_all and HIGH.search(c.get('body') or '') for c in comments)
-    matching = [r for r in reviews if r.get("commit_id") == head
-                and r.get("user", {}).get("id") == GEMINI_ID
-                and r.get("user", {}).get("login") == "gemini-code-assist[bot]"
-                and r.get("state") in ("COMMENTED", "APPROVED", "CHANGES_REQUESTED")]
+    matching = [r for r in current if r.get("commit_id") == head
+                and r.get("state") in ("COMMENTED", "APPROVED", "CHANGES_REQUESTED")
+                and ((r.get("user", {}).get("id") == GEMINI_ID
+                      and r.get("user", {}).get("login") == "gemini-code-assist[bot]")
+                     or underagent_review(r, head, head_tid))]
     if findings and not matching:
         return 'fynd', None
     if not matching:
@@ -478,16 +504,16 @@ def evidence(pr, runs, token, get, now):
         out["ci"], runs, out["frammande_kontroller"] = ci_bunden(runs, out["head_sha"], token, get)
         reviews = pages(f"{ROOT}/pulls/{nr}/reviews", token, get)
         comments = pages(f"{ROOT}/pulls/{nr}/comments", token, get)
-        out["granskning"], out["granskning_url"] = review(reviews, comments, out["head_sha"])
+        commit = get(f"{ROOT}/commits/{out['head_sha']}", token)
+        head_tid = ((commit.get("commit") or {}).get("committer") or {}).get("date") if isinstance(commit, dict) else None
+        if not isinstance(commit, dict) or commit.get("sha") != out["head_sha"] or _tid(head_tid) is None:
+            raise ValueError("Headens commit-tid kunde inte läsas")
+        out["granskning"], out["granskning_url"] = review(reviews, comments, out["head_sha"], head_tid=head_tid)
         out['kvalitet'] = kvalitet.fran_ci(files, runs, out['head_sha'], protected=c_traffar(files),
                                          ci_gron=out['ci'] == 'gron',
                                          blockerande_fynd=out['granskning'] == 'fynd')
         out["godkann"] = None
         if out["agare_kravs"] is False and out["kvalitet"]["riskklass"] == "kritisk":
-            commit = get(f"{ROOT}/commits/{out['head_sha']}", token)
-            head_tid = ((commit.get("commit") or {}).get("committer") or {}).get("date") if isinstance(commit, dict) else None
-            if not isinstance(commit, dict) or commit.get("sha") != out["head_sha"] or _tid(head_tid) is None:
-                raise ValueError("Headens commit-tid kunde inte läsas")
             out["godkann"] = godkann_pa_head(pages(f"{ROOT}/issues/{nr}/comments", token, get), out["head_sha"],
                                              head_tid)
         out["pr_lage"] = "mergad" if detail.get("merged") else "stangd" if detail.get("state") == "closed" else "oppen"
@@ -616,3 +642,4 @@ def publish(items, send=rpc):
     # No approval or RPC writes in --torr. An uncertain publish fails the sync;
     # the UI then sees stale evidence instead of a fabricated fresh empty queue.
     return {nr: send(item) for nr, item in items.items()}
+

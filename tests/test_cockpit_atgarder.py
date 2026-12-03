@@ -668,4 +668,69 @@ class GodkannUtanKort391(unittest.TestCase):
             self.assertFalse(item['redo'], andring)
 
 
+
+class UnderagentReview(unittest.TestCase):
+    def report(self):
+        return {
+            'id': 42, 'commit_id': HEAD, 'author_association': 'OWNER',
+            'user': {'login': 'publisher', 'type': 'User'}, 'state': 'COMMENTED',
+            'submitted_at': '2026-11-08T17:30:00Z',
+            'html_url': c.WEB + '/pull/666#pullrequestreview-42',
+            'body': '**GODKÄNN** på exakt ' + chr(96) + HEAD + chr(96) + '. Fristående Codex-underagent (OpenAI).',
+        }
+
+    def test_exact_head_report_is_visible(self):
+        report = self.report()
+        self.assertEqual(c.review([report], [], HEAD, head_tid='2026-11-08T17:00:00Z'),
+                         ('klar', report['html_url']))
+
+    def test_both_published_heading_formats(self):
+        report = self.report()
+        report['body'] = '**GODKÄNN på exakt ' + chr(96) + HEAD + chr(96) + '**. Fristående Claude-underagent.'
+        self.assertTrue(c.underagent_review(report, HEAD, '2026-11-08T17:00:00Z'))
+
+    def test_untrusted_or_unbound_reports_are_rejected(self):
+        invalid = [
+            {'author_association': 'CONTRIBUTOR'},
+            {'commit_id': 'b' * 40},
+            {'body': '**GODKÄNN** på exakt ' + chr(96) + 'b' * 40 + chr(96) + '. Fristående Codex-underagent.'},
+            {'body': '**GODKÄNN EFTER RÄTTNING** på exakt ' + chr(96) + HEAD + chr(96) + '. Fristående Codex-underagent.'},
+            {'body': '**GODKÄNN** på exakt ' + chr(96) + HEAD + chr(96) + '. Byggarens egen granskning.'},
+            {'submitted_at': '2026-11-08T16:00:00Z'},
+            {'submitted_at': None}, {'state': 'DISMISSED'},
+            {'user': {'type': 'Bot'}},
+            {'html_url': 'https://other.invalid/pull/666#pullrequestreview-42'},
+            {'html_url': c.WEB + '/pull/666#pullrequestreview-43'},
+        ]
+        for change in invalid:
+            with self.subTest(change=change):
+                report = self.report()
+                report.update(change)
+                self.assertEqual(c.review([report], [], HEAD, head_tid='2026-11-08T17:00:00Z'),
+                                 ('saknas', None))
+        self.assertEqual(c.review([self.report()], [], HEAD), ('saknas', None))
+
+    def test_new_positive_report_preserves_existing_findings(self):
+        old = review('b' * 40)
+        old['body'] = '[P1] existing defect'
+        self.assertEqual(c.review([old, self.report()], [], HEAD, head_tid='2026-11-08T17:00:00Z')[0], 'fynd')
+        self.assertEqual(c.review([self.report()], [{'pull_request_review_id': 42, 'body': '[P0] defect'}],
+                                 HEAD, head_tid='2026-11-08T17:00:00Z')[0], 'fynd')
+
+    def test_protected_pr_keeps_critical_evidence_requirements(self):
+        item = Evidence().result({
+            'files': [{'filename': 'scripts/kvalitet.py', 'status': 'modified'}],
+            'reviews': [self.report()],
+        })
+        self.assertTrue(item['kallor_ok'])
+        self.assertTrue(item['agare_kravs'])
+        self.assertEqual(item['granskning'], 'klar')
+        self.assertEqual(item['granskning_url'], self.report()['html_url'])
+        self.assertIsNone(item['godkann'])
+        self.assertFalse(item['kvalitet']['kontroller']['isolerad_provning'])
+        self.assertFalse(item['kvalitet']['kontroller']['rollback'])
+        self.assertFalse(c.kvalitet.giltig(item['kvalitet'], HEAD))
+
+
 if __name__ == '__main__':unittest.main()
+
