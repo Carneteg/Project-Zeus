@@ -122,6 +122,13 @@ Frågan var: "Hur går vi vidare?" Alternativen var att Codex tar över, ett und
 |---|---|---|
 | "Undantag: Claude pushar" | Rättningen av migration 382 (#1190) | *Claudes tolkning:* ett engångsundantag. Claude lägger samma rättning, med oförändrad SQL och summa, på grenen `codex/382-sjalvtest-kolumn`, eftersom 382 ägs av codex. Undantaget gäller bara den här rättningen och inte andra migrationer. Raden för 382 i reservationsfilen behåller `agare` codex, och spärren ändras inte. Drift-ja för `5b950cf1…` gäller som förut. |
 
+## 2026-11-30 – X6, privat repo före plan-ja
+
+Tobias i Codex-chatten: ”japp då godkänner vi det att zeus får skapa projekt eget privata github repo”. Godkännandet följde förslaget att skapa projektets privata GitHub-repo efter godkänd baslinje. Vercel, byggstart och publicering ligger kvar bakom sina ordinarie grindar.
+
+Tobias 2026-12-01 i Codex formulär: ”Ja, för just #1187”. Frågan gällde om Codex får merga [#1187](https://github.com/Carneteg/Project-Zeus/pull/1187) med den här bokföringen i ägarprotokollet när granskning, CI och övriga tillämpliga villkor är gröna. Ja gäller mergen av just #1187. Ordinarie drift- och G0-grindar gäller.
+
+
 ## 29/11 2026: ägarens ord under dagen
 
 Underlag: Tobias i Claude Code-sessionen 2026-11-29. Orden står ordagrant inom citattecken, i den ordning de sades. Tiderna är inte antecknade. Flera av orden "NNN du mergar" sades mer än en gång (flera gånger); vilka och hur många gånger är inte antecknat. Allt i kolumnen *Betyder i praktiken* som inte står inom citattecken är Claudes beskrivning, och tolkningar är märkta *Claudes tolkning:*. Uppdragsraden: `claude-plan-agarbeslut-20261129` i [`reservationer/uppdrag/`](reservationer/uppdrag/claude-plan-agarbeslut-20261129.json).
