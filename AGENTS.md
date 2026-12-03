@@ -1,5 +1,16 @@
 # Project Zeus — agentinstruktioner
 
+## Kanon 2026-12-01: bemanning och 60/40
+
+Tobias beslut i [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243), ordagrant återgivet i [ägarprotokollet](docs/zeus/AGARBESLUT.md#bemanning-och-6040-den-1-december-2026), styr bemanning, fördelning och prioritet där äldre beslut kolliderar.
+
+- ChatGPT samordnar strategiskt, prioriterar, analyserar och följer upp leveranser. Codex leder den tekniska planeringen, fördelar arbete, utvecklar, testar och integrerar. Claude ansvarar för arkitektur, systemutveckling, databas, felsökning och driftsättning. Zeus driver projekt och verksamhet, väljer modell och fördelar arbetsuppdrag inom mandat.
+- De aktiva utvecklingsparterna är Claude och Codex. Läs [ordinarie och reserv](docs/zeus/ROLLER.md) före tilldelning. Historiska Cursor-PR:er, grenprefix och granskningsbevis behåller sin ursprungliga identitet. Regeln för en annan parts PR eller gren gäller även dem.
+- Lägg 60 % av arbetet på utveckling och drift av affärsprojekten och 40 % på utveckling och stabilisering av Zeus. Kritiska säkerhets- och driftproblem och det redan beslutade leveransprovet den 11 december går först. För en avvikelse anges orsak, ansvarig och när arbetet kan återgå till fördelningen.
+- Claude och Codex får driva produktarbete direkt inom respektive mandat. Kvittera det separat från Zeus autonoma leveranser i det befintliga [leveransramverket](docs/zeus/LEVERANSRAMVERK.md). Följ varje projekts godkända krav, budget och isolering. Gransknings-, merge- och driftgrindarna gäller.
+
+## Produktförslag från 2026-12-02
+
 Produktförslag från och med 2026-12-02 följer [huvudagent–underagent–ägare](docs/zeus/PRODUKTFORSLAG-AGENTER.md), med versionsbundet förslag, faktiska modell-ID:n och återanvändning av tidigare giltigt ja. Befintliga säkerhets-, budget- och driftgrindar består.
 
 ## Kanon 2026-12-01: tekniska blockers löser Zeus, affärsbeslut tar Tobias
@@ -24,7 +35,7 @@ Tobias 2026-11-25, ordagrant i [ägarprotokollet](docs/zeus/AGARBESLUT.md): "det
 
 Tobias 2026-11-23, ordagrant i [ägarprotokollet](docs/zeus/AGARBESLUT.md): "Du kan skriva ändringen. Bortse från 1019 order utan uppdaterq den istället". Kanon ersätter kanon 2026-11-22 (#1019) och har företräde framför äldre roll-, gransknings- och samordningsregler. [Roller](docs/zeus/ROLLER.md)
 
-1. **Aktiva parter:** Claude, Codex och Cursor arbetar med Zeus. Kimi är inte part. Gemini är inte part, och kravet på extra Gemini-granskning är fortsatt pausat (kvarstår från kanon 2026-11-22; Tobias sade inget om Gemini).
+1. **Bemanning 2026-11-23 (historisk):** Claude, Codex och Cursor arbetar med Zeus. Kimi är inte part. Gemini är inte part, och kravet på extra Gemini-granskning är fortsatt pausat (kvarstår från kanon 2026-11-22; Tobias sade inget om Gemini).
 2. **Planering och kö:** Codex äger planering, prioritering, arbetsfördelning och reservationsfilen. Varje part får lägga och uppdatera sina egna uppdragsrader och överlämningsfiler.
 3. **Ordinarie och reserv:** Varje område har en ordinarie part och en reserv (tabellen i `ROLLER.md`). Ett uppdrag kan ange `reserv` i `RESERVATIONER.json`. Har ordinarie inte pushat eller uppdaterat överlämningen på **4 timmar** medan uppdraget är öppet, tar reserven över utan att fråga, från överlämningsfilen och samma gren. Byte av part förs in i uppdragsraden. Reserven får skriva i ordinarie partens skrivområde, men bara för det uppdraget, och fortsätter på samma gren, så att migrationsradens ägare och grenprefix inte ändras.
 4. **Överlämning i repot:** Varje pågående uppdrag har en fil `docs/zeus/overlamning/<uppdrag-id>.md` med mål, gren och sha, gjort, nästa steg och hinder (mall i `docs/zeus/overlamning/README.md`). Den uppdateras vid varje push. Den som tar över läser filen, inte chatthistorik.
@@ -36,7 +47,7 @@ Kanon 2026-11-22 står kvar som historik i `ROLLER.md`.
 
 ## Arbetsregler och läsordning
 
-Kanon den 25 och 23 november ovan styr aktiv bemanning, granskning och samordning. Äldre beslut finns i [ägarprotokollet](docs/zeus/AGARBESLUT.md). Säkerhets-, budget-, mandat- och driftgrindarna gäller varje assistent och bot som arbetar i repot.
+Kanon 2026-12-01 styr aktiv bemanning och prioritering. Läs granskning och samordning tillsammans med reglerna den 25 och 23 november. Äldre beslut finns i [ägarprotokollet](docs/zeus/AGARBESLUT.md). Säkerhets-, budget-, mandat- och driftgrindarna gäller varje assistent och bot som arbetar i repot.
 
 **Målet** är att Zeus styr hela projektportföljen och levererar det som beställts. För varje aktivt projekt väljer Zeus nästa steg utifrån godkända krav och mandat, utför det, kontrollerar utfallet och fortsätter tills kraven är uppfyllda. Ett tekniskt hinder i ett projekt ska kunna hanteras medan oberoende arbete fortsätter. [Ägarbeslutet den 1 december](docs/zeus/AGARBESLUT.md#portföljens-mål-2026-12-01).
 
@@ -61,10 +72,9 @@ Kanon den 25 och 23 november ovan styr aktiv bemanning, granskning och samordnin
 **Vem gör vad** (fullständigt i `ROLLER.md`; rollerna ändras bara av Tobias):
 
 - Tobias sätter mål och budget och fattar ägarreserverade beslut.
-- Codex planerar och fördelar Zeus-uppdragen, äger reservationsfilen och bygger molnet (`cloud/`).
-- Claude bygger databas och migrationer, driftsätter och är reserv för Växeln och projektmallen.
-- Cursor bygger Växeln och projektmallen och är reserv för molnet.
-- Varje part är reserv enligt `ROLLER.md` och tar över efter 4 timmar utan push. Kimi och Gemini är inte parter.
+- ChatGPT samordnar strategin och följer leveranserna. Codex äger den tekniska kön och reservationsfilen samt bygger moln, projektmall och Kommandobryggan.
+- Claude ansvarar för arkitektur, databas, migrationer, Växeln, felsökning och driftsättning. Claude och Codex är tekniska reserver för varandra enligt `ROLLER.md` och gällande reservation.
+- Fyratimmarsregeln gäller mellan de utsedda aktiva reserverna. Ändringar av historiska Cursor-PR:er eller grenar följer kanon 2026-11-25.
 - Zeus, systemet: väljer modell i Växeln (modellväxeln i `supabase/functions/vaxel/`) när Zeus bygger sig själv eller ett projekt. Zeus egen verkställare (`scripts/auto_merge.py`, migration 286) mergar bara det Zeus själv har byggt, inom det mandat för automatisk merge som bara Tobias sätter och återkallar, och på villkoren i skriptets huvud. Dit hör att självbyggets granskare har godkänt exakt den versionen och att granskaren kommer från en annan leverantör än byggaren; databasen nekar annars (`zeus_leveranskvitto`, migration 253).
 
 Reservationsfilen `docs/zeus/RESERVATIONER.json` är enda källan för vem som skriver var: migrationsnummer, skrivområden och pågående uppdrag. Ärende #143 är logg.
@@ -73,7 +83,7 @@ Reservationsfilen `docs/zeus/RESERVATIONER.json` är enda källan för vem som s
 
 1. Reservera innan du skriver. Ett migrationsnummer, en fil utanför ditt skrivområde eller ett nytt uppdrag förs in i reservationsfilen först. En skrivare per fil, utom de delade filerna där.
 2. Ange kedjesteget i PR:en. Mallen [`.github/pull_request_template.md`](.github/pull_request_template.md) har raden.
-3. En fristående underagent från byggarens leverantör granskar exakt slutversion och lämnar ett versionsbundet utlåtande. Detta gäller Codex och Cursor, även för BK-C och C-listan.
+3. En fristående underagent från byggarens leverantör granskar exakt slutversion och lämnar ett versionsbundet utlåtande. Detta gäller Claude och Codex, även för BK-C och C-listan.
 4. Merge kräver GODKÄNN på samma slutversion, grön obligatorisk CI och behörighet enligt kanon och AUTONOMI.md. Codex samordnar överlämningen.
 5. En migration går i drift bara genom driftflödet, med en post i `supabase/migrations/DRIFT_JA.json` enligt [`docs/zeus/DRIFT.md`](docs/zeus/DRIFT.md).
 6. Ändringar på C-listan (det som aldrig mergas utan Tobias: filerna, migrationerna och inställningarna som listas i [`docs/zeus/AUTONOMI.md`](docs/zeus/AUTONOMI.md)) mergar Tobias, utom där han uttryckligen har gett ett undantag. Ett undantag gäller bara i två fall: det står i `docs/SAMARBETE.md`, som själv står på C-listan, eller det står i `docs/zeus/AGARBESLUT.md` för en namngiven PR och granskaren har ställt raden mot Tobias ordagranna svar och säger det i utlåtandet. `AGARBESLUT.md` är ett protokoll och ger ingen befogenhet i sig.
@@ -85,7 +95,9 @@ Reservationsfilen `docs/zeus/RESERVATIONER.json` är enda källan för vem som s
 
 **Slut på varje svar:** `Klart.` eller `Inte klart: <vad återstår> – <vem gör det> – <vad Tobias konkret ska göra, om något>.` Inget får återstå utan namngiven ägare.
 
-## Instruktioner för Cursor Cloud
+## Historik: instruktioner för Cursor Cloud före 2026-12-01
+
+Detta avsnitt dokumenterar tidigare tilldelning. Aktuell bemanning och gränsen för historiska grenar står överst.
 
 - Ta nästa reserverade Zeus-uppdrag med byggare `cursor` och exakt gren i [reservationsfilen](docs/zeus/RESERVATIONER.json). Codex ansvarar för ordning, prioritering och skrivområden. Cursor är reserv för Codex område och tar över enligt kanonpunkt 3–4 (4 timmar utan push, överlämningsfil i `docs/zeus/overlamning/`). Cursor uppdaterar överlämningsfilen vid varje push.
 - Arbeta inom uppdragets skrivområde på en `cursor/`-gren och öppna en PR. Cursor får arbeta med kod och prov för Zeus. Produktions-SQL, publicering, merge och drift hanteras av den som har mandat enligt kanon.

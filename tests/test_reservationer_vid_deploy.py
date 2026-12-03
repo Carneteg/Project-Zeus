@@ -20,6 +20,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SIDA = "sites-admin/v3/index.html"
 RESERVATIONER = "docs/zeus/RESERVATIONER.json"
+BYGGPLAN = "docs/zeus/BYGGPLAN.json"
 BYGG = ["node", "sites-admin/build.mjs"]
 
 
@@ -60,6 +61,7 @@ class Deploybygget(unittest.TestCase):
             shutil.copytree(ROOT / d, cls.rot / d)
         (cls.rot / "docs/zeus").mkdir(parents=True)
         shutil.copy2(ROOT / RESERVATIONER, cls.rot / RESERVATIONER)
+        shutil.copy2(ROOT / BYGGPLAN, cls.rot / BYGGPLAN)
 
     @classmethod
     def tearDownClass(cls):
@@ -80,6 +82,7 @@ class Deploybygget(unittest.TestCase):
         r = kor(self.rot, "--reservationer")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         html = (self.rot / SIDA).read_text(encoding="utf-8")
+        self.assertIn('"aktiva_byggare":["claude","codex"]', html)
         self.assertIn("prov-k8", html)
         self.assertIn("en rad som ska nå den publicerade sidan", html)
         # Deploybygget får aldrig checkas in oupptäckt.
@@ -243,6 +246,7 @@ class Saneringen(unittest.TestCase):
             for d in ("sites-admin", "contracts", "docs/projekt/import"):
                 shutil.copytree(ROOT / d, rot / d)
             (rot / "docs/zeus").mkdir(parents=True)
+            shutil.copy2(ROOT / BYGGPLAN, rot / BYGGPLAN)
             fil = json.loads((ROOT / RESERVATIONER).read_text(encoding="utf-8"))
             fil["uppdrag"] = [{"id": "prov-l1", "vad": "ok",
                                "kedjesteg": ["docs/IMPLEMENTATION_STATUS.md",

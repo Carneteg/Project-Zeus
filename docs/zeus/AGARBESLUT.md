@@ -1,5 +1,25 @@
 # Ägarbeslut
 
+## Bemanning och 60/40 den 1 december 2026
+
+Tobias ord i ägaruppdraget [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243):
+
+> Cursor tas bort som aktiv utvecklingspart.
+>
+> - **ChatGPT:** strategisk samordning, prioritering, analys och leveransuppföljning.
+> - **Codex:** teknisk planering, arbetsfördelning, systemutveckling, testning och integrationer.
+> - **Claude:** arkitektur, systemutveckling, databas, felsökning och driftsättning.
+> - **Zeus:** autonom projektledning, modellval, arbetsfördelning och löpande verksamhetsstyrning.
+
+> - 60 % – utveckling och drift av affärsprojekten.
+> - 40 % – utveckling och stabilisering av Zeus.
+
+> Affärsprojekten får inte stå stilla i väntan på att Zeus blir färdigutvecklat. Claude och Codex får utveckla projekten direkt inom respektive mandat. Sådana leveranser redovisas separat från Zeus autonoma leveranser.
+
+Ägaruppdraget anger att kritiska säkerhets- eller driftproblem och det beslutade provet den 11 december går först. För varje avvikelse anges orsak, ansvarig och när arbetet kan återföras till den normala fördelningen. Befintliga mandat, budgetar, projektisolering, oberoende granskning och driftgrindar gäller.
+
+Den operativa arbetsfördelningen står i [ROLLER.md](ROLLER.md) och [BYGGPLAN.json](BYGGPLAN.json). Historiska Cursor-grenar och PR-kvitton behåller sin ursprungliga ägare. Tobias äger merge av denna styrändring.
+
 ## Portföljens mål 2026-12-01
 
 Tobias i Codex-chatten den 1 december, ordagrant.
@@ -1126,6 +1146,11 @@ Tobias ord i Codex-chatten: ”du har mitt godkännande av merge och drift ja.�
 |---|---|---|---|
 | 17:38 | "du kn merga 1023 och 1024" | Merge-ja till Cursor för just [#1023](https://github.com/Carneteg/Project-Zeus/pull/1023) (Styrning projektvakt, C-lista `sites-admin/`) och [#1024](https://github.com/Carneteg/Project-Zeus/pull/1024) (kvitto #1008/#1014 + IDEKO #996), efter Exact GODKÄNN och grön obligatorisk CI på respektive tip. Ger ingen stående merge- eller driftroll utöver Polymorphic. | – |
 
+## Pilot för leveransprovet den 11 december (2026-12-02)
+
+Tobias föreslog att vattenståndssidan skulle ersätta Elpriskollen och svarade på rekommendationen i Codex-chatten: ”okey vi följer din rekommendation”.
+
+Vattenstånd och badtemperatur vid tre svenska badplatser blir pilot för C7/C8. Zeus ska leverera den inskickade beställningen, därefter en andra skild beställning och sedan återställa den till den första releasens funktion. Varje utfall behöver ett eget verifierat produktionskvitto. C15 fortsätter nattligen i sandlådan. Elpriskollens repo, data, historiska kvitton och egna uppdrag bevaras. Beslutet gäller valet av pilot. Budget och driftmandat följer befintliga beslut.
 
 ## Skarpt driftprov av vattenpiloten 2026-12-02
 
@@ -1162,3 +1187,7 @@ Efter svaret att huvudagenten granskar mot mål, kod och mandat, att Tobias godk
 > Vad är kvar att lösa innan zeus börjar bygga?
 
 Genomförandebeskrivning i [PRODUKTFORSLAG-AGENTER.md](PRODUKTFORSLAG-AGENTER.md), uppdrag [#1284](https://github.com/Carneteg/Project-Zeus/issues/1284). Codex tolkning: nya produkter och större produktförändringar följer underagentens förslag, huvudagentens belagda granskning och Tobias samlade beslut före bygge. Godkännande sker när underlaget håller, inte efter viss tid. Ett giltigt tidigare ja återanvänds; tekniska rättningar inom godkänd omfattning kräver inget nytt projekt-ja. Modellkandidater, utlösare och svarslängd i beskrivningen är Codex genomförandeförslag, inte Tobias ordagranna modellval. Befintliga modellbehörigheter, mandat, budget och driftgrindar består. Dokumentationen aktiverar inga modellvägar och bevisar ingen automatisk runtime-delegation.
+
+## Mergebeslut för tre styr-PR:er 2026-12-03
+
+På frågan om Codex fick merga #1276, sedan #1246 och #1285 var för sig efter godkänd granskning och grön CI svarade Tobias ordagrant: "Ja, för alla tre namngivna PR:er". Beslutet gäller de tre PR:erna.
