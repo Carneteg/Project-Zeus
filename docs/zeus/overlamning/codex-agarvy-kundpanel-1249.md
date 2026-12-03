@@ -1,6 +1,6 @@
 # Kundprov i ägarvyn
 
-PR #1254 bygger på #1251 och tar hand om ägarens läsväg i #1249. Grenen är `codex/agarvy-kundpanel-1249`. De två Chromium-körningarna och källrapporten från #1250 finns arkiverade på `7541d309f9d1529a938936ea50b7808239a75f74`. Arkivet är oberoende av Actions tidsbegränsade lagring. Den svenska sammanställningen återger de sju provuppgifterna och länkar till bilderna, de bägge körprotokollen och den versionsbundna kravkopplingen.
+PR #1254 bygger på #1251 och tar hand om ägarens läsväg i #1249. Grenen är `codex/agarvy-kundpanel-1249`. De två Chromium-körningarna och källrapporten från #1250 finns arkiverade på `78247a4b087483255f3080ab3f3a760676052199`. Arkivet är oberoende av Actions tidsbegränsade lagring. Den svenska sammanställningen länkar till bilder, körprotokoll och den versionsbundna kravkopplingen. Morgondagsuppgiften dokumenterar det visade beskedet. 404-svaret för det valda området saknas i det historiska underlaget.
 
 Vercel-funktionen `/api/kundprov` prövar ägarens befintliga Supabase-session mot `is_admin` och läser projektet under RLS med samma session. Projektets ID och slug måste matcha det arkiverade provet. Den statiska byggkatalogen utesluter API-koden. Svaret lagras inte i gemensam cache. Uppgifter i klienten saknas när läsningen misslyckas. Inga nya databasbehörigheter eller hemligheter behövs.
 
