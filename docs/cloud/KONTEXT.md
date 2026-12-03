@@ -16,7 +16,7 @@ Denna brief gäller endast arbetsytan zeus. Andra arbetsytor, projekt och dokume
 
 ## Utdata
 
-Arbeta endast med Zeus-noter i docs/cloud/. Spara endast ändrade textfiler. KONTEXT.md är en skyddad brief och kan inte skrivas av agenten. Andra projekt under products/ och blandade dokument som LESSONS/SAMARBETE får inte läsas av agenten. Vid behov kan gemensamma kodfiler och contracts läsas utan att ändras. Shell är avstängt i denna granskningsadapter.
+Spara endast ändrade textfiler. KONTEXT.md är en skyddad brief och kan inte skrivas av agenten. Andra projekt under products/ och blandade dokument som LESSONS/SAMARBETE får inte läsas av agenten. Vid behov kan gemensamma kodfiler och contracts läsas utan att ändras. Shell är avstängt i denna granskningsadapter.
 
 Inget publiceras utan Tobias beslut. Ingen domän, affiliate eller koppling till Refraim AB är godkänd.
 
