@@ -10,15 +10,9 @@ DB="zeus_selftest_pl392_$$"
 P=34892b56-244f-4bb0-b2f0-b39827af8644
 AGARE=$(sed -n "s/.*agare constant text := '\(.*\)';/\1/p" "$DIR/projektledare_377_driftlik.sql")
 test -n "$AGARE"
-DEP="$REPO"
-MIG="supabase/migrations/390_projektledare_verkstall.sql"
-FIX="tests/db/projektledare_verkstall_390_kvitto_fixtur.sql"
-if [ ! -r "$DEP/$MIG" ] || [ ! -r "$DEP/$FIX" ]; then
-  DEP=${ZEUS_390_DEPENDENCY_ROOT:?Verifikat för 390 krävs före det här provet}
-  test "$(sha256sum "$DEP/$MIG" | cut -d ' ' -f 1)" = 2ce816e01ff389f21bbf2d37708dc9b408b1a3cd963c9f8e0b6a4b1bd671c21c
-  test "$(git hash-object "$DEP/$FIX")" = fa72bc6963cd7bcd7962597dc6dc129834363a5d
-fi
-FIXTURE="$DEP/$FIX"
+MIG="$REPO/supabase/migrations/390_projektledare_verkstall.sql"
+FIXTURE="$DIR/projektledare_verkstall_390_kvitto_fixtur.sql"
+test -r "$MIG" && test -r "$FIXTURE" || { echo '392: version 390 och provfixturen måste finnas i repot' >&2; exit 1; }
 KRAV=$(cd "$REPO" && python3 -c 'import json; from scripts.elpriskollen_helhetsprov import CRITERIA; print(json.dumps([text for _, text, _ in CRITERIA], ensure_ascii=False))')
 TMP=$(mktemp -d)
 trap 'dropdb --if-exists -- "$DB"; rm -rf -- "$TMP"' EXIT
@@ -55,7 +49,7 @@ select public.zeus_projektslut_hamta_392(:'projekt'::uuid)->>'code';
 SQL
 )
   krav "$utan390" idle
-  q -1 -f "$DEP/$MIG"
+  q -1 -f "$MIG"
 fi
 q -v "agare=$AGARE" -v "kriterier=$KRAV" -v "kvitto_fixture=$FIXTURE" -f "$DIR/projektslut_verifierare_392.sql"
 

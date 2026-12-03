@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:1 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:1 389:1 392:3"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:4 390:3 395:3 392:3"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -77,6 +77,9 @@ parallella_klara() {
   rm -rf "$PAR"
 }
 
+if [ "$DEL" = alla ] || [ "$DEL" = bas ]; then
+  sh "$DIR/baslinje_lageskontroll.sh"
+fi
 $Q -d postgres -c "drop database if exists $DB" -c "create database $DB"
 $Q -d postgres -c "do \$\$ begin
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
@@ -413,6 +416,7 @@ m367=""
 m370plus=""
 m373=""
 m375=""
+m388=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -421,8 +425,16 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 364:s fristående prov kräver 042:s ursprungliga uppdragsvakt. Prova 382 i en transaktion.
   # 384 (styrstopp) kräver 382 som i drift och prövas på en egen driftlik bas (tests/db/styrstopp_384.sh, slutprov 384).
   if [ "$(basename "$f")" = "384_styrstopp_omplanering.sql" ]; then continue; fi
+  # 386 (omförsök av en nekad baslinjeanalys) kräver 382 och 384 som i drift och prövas på en egen driftlik bas
+  # (tests/db/baslinje_386.sh, slutprov 386).
+  if [ "$(basename "$f")" = "386_baslinje_omforsok.sql" ]; then continue; fi
   # 389 provar före, efter och den exakta återställningen i en transaktion i slutprovet.
   if [ "$(basename "$f")" = "389_projektstyrning_rapportgrindar.sql" ]; then continue; fi
+  # 390 ändrar 377:s måltext. Slutprov 390 installerar den i en egen kopia så att 377:s återställningsprov möter 377.
+  if [ "$(basename "$f")" = "390_projektledare_verkstall.sql" ]; then continue; fi
+  # 395 (gränsen för ägarkortet) ersätter 320:s rapport, 316:s vakt och två självtester, som de parallella blocken för
+  # 316, 317 och 320 läser i kastbara kopior; den prövas i slutprovet, i en transaktion (tests/db/agarkort_395.sh).
+  if [ "$(basename "$f")" = "395_agarkort_godkann.sql" ]; then continue; fi
   if [ "$(basename "$f")" = "382_planverifiering.sql" ]; then
     $Q -d "$DB" -c 'begin' -f "$f" -f "$DIR/planverifiering_382.sql" -c 'rollback'
     echo '382: planverifiering och ärende OK'
@@ -573,6 +585,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
   # (tests/db/rollogg_375.sh).
   if [ "$(basename "$f")" = "375_rollhandelse.sql" ]; then m375="$f"; continue; fi
+  # 388 (G0: intaget och statusen) ersätter 357:s zeus_steg_auto_max och tre självtester, som 357 (ovan uppskjuten) först
+  # lägger, och 385:s zeus_ide_underlag_skicka; den prövas sist, på en egen driftlik bas i driftens ordning med 385 före 388
+  # (tests/db/g0_388.sh).
+  if [ "$(basename "$f")" = "388_g0_intag_och_status.sql" ]; then m388="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2696,7 +2712,28 @@ if hoppa 384; then :; elif ! sh "$DIR/styrstopp_384.sh" "$DB"; then echo "prov 3
 # beslutskön, bevakningen och ägarens formulär nekas som förut, gröna sviter förblir gröna och återställningen ger
 # före-lägets schema (tests/db/agaruppdrag_385.sh).
 if hoppa 385; then :; elif ! sh "$DIR/agaruppdrag_385.sh" "$DB"; then echo "prov 385 misslyckades" >&2; fail=1; fi
+# 388: G0, intaget och statusen (Codex G0-simulering 2026-12-01: B13, B15, B10). 388 skjuts upp ur nummerloopen (357
+# finns där bara i kastbara kopior); slutprovet bygger en egen driftlik bas (382, 384 och 385 sist): provet fångar G0:s dubblett utan 388, stopp
+# utan 385 och vid okänd källa, installation utan skrivna rader och en andra installation, samma innehåll eller samma
+# begärande-ID ger samma underlag, ett projektbygge blir klart när den aktiva planens kvitton är klara, Zeus höjer
+# Validering -> Bygge själv medan Lansering är en fråga, gröna sviter förblir gröna och återställningen ger före-lägets
+# schema (tests/db/g0_388.sh).
+if hoppa 388; then :; elif [ -z "$m388" ]; then echo "388 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/g0_388.sh" "$DB"; then echo "prov 388 misslyckades" >&2; fail=1; fi
+# 386: en nekad baslinjeanalys görs om med nejets skäl som underlag, högst två gånger, och blir sedan ett ärende hos claude
+# (Tobias 2026-12-01). På en egen driftlik bas i driftens ordning (382 och 384 sist): stopp vid okänd källa, 386 och en
+# andra installation, pantinsamlingens svar nekat före och sparat efter, omförsöken, ärendet utan ägarfråga, svepet,
+# failed, nödstoppet, felskyddet, ett nej från före installationen som förblir orört, de berörda sviterna gröna efter
+# 386 och återställningen (tests/db/baslinje_386.sh).
+if hoppa 386; then :; elif ! sh "$DIR/baslinje_386.sh" "$DB"; then echo "prov 386 misslyckades" >&2; fail=1; fi
 if hoppa 389; then :; elif ! sh "$DIR/rapportgrindar_389.sh" "$DB"; then echo "prov 389 misslyckades" >&2; fail=1; fi
+# 395: gränsen för ägarkortet, del 2 (Tobias 2026-12-01 "Bygg hela lösningen nu"): stopp vid okänd källa (eget självtest,
+# läst funktion, vakten), installation och en andra installation, 395:s självtest 7/7 och 316:s, 320:s, 272:s, 246:s och
+# 317:s självtester gröna efteråt, inga kvarlämnade rader, rättigheter som förut, och återställningen ger före-läget; allt
+# i en transaktion som rullas tillbaka (tests/db/agarkort_395.sh).
+if hoppa 395; then :; elif ! sh "$DIR/agarkort_395.sh" "$DB"; then echo "prov 395 misslyckades" >&2; fail=1; fi
+# 390: verkställ nästa handling per projekt och följ upp kvitton och hinder i en kastbar kopia.
+if hoppa 390; then :; elif ! sh "$DIR/projektledare_verkstall_390.sh" "$DB"; then echo "prov 390 misslyckades" >&2; fail=1; fi
 if hoppa 392; then :; elif ! sh "$DIR/projektslut_verifierare_392.sh" "$DB"; then echo "prov 392 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do

@@ -36,6 +36,19 @@ gång i timmen), workflow_dispatch (beslutsköns dispatch efter ett ja ingår) o
 är medvetet att spara anrop, eftersom kvoten annars stoppar driften.
 Fel i händelsen (saknad fil, ogiltig JSON, fel typer, för stor) stänger körningen utan anrop.
 
+Cockpits väntande frågor om skyddad merge (B6/B16, 2026-12-01): en fråga (zeus_agarbeslut, fragat_av cockpit_atgard,
+bunt cockpit272:<pr>:<head>, status vantar, utan svar) gäller exakt en head. Både full och delvis körning gör samma
+avstämning (avstam_cockpitfragor):
+  - Före publiceringen läses de väntande frågorna och sedan deras PR:er (en listning av de senast ändrade PR:erna,
+    och bara de som saknas där en och en; inga frågor ger inga anrop). En PR som är mergad eller stängd tas med i Cockpits
+    bevis också i en delvis körning (förut bara i full genomgång), så att Cockpits ärende visar mergad eller stängd
+    och det ordinarie svepet (zeus_fraga_stada, 341: zeus_fraga_giltig_cockpit272_341) stänger frågan.
+  - Efter publiceringen läses frågorna igen (bara databasen). En fråga som lästes före PR:en, fortfarande väntar
+    och vars head inte längre är PR:ens head (ny push, eller mergad eller stängd på en annan head) blir inaktuell med en loggad orsak genom den befintliga
+    RPC:n zeus_agarbeslut_verkstall (183: en väntande fråga kan bli inaktuell). En fråga för en öppen PR på samma head
+    rörs aldrig, och en mergad eller stängd PR på samma head lämnas till svepet (som låser raden och kräver svar null).
+  Okänt (ogiltig rad, PR som inte kunde läsas, ogiltig head) ändrar ingenting.
+
   python3 scripts/arbetslage_synk.py --torr   # visar bilden, skriver inget
 """
 from __future__ import annotations
@@ -307,6 +320,8 @@ def delvis_genomgang(repo: str, token: str, nummer: list[int], nu: dt.datetime, 
     get = get or _get
     if repo != cockpit_atgarder.REPO:
         raise ValueError("Cockpits avstämning är bunden till Zeus eget repo")
+    fragor, fprs = fragor_och_prs_tryggt(token, get)  # B6: väntande Cockpit-frågor och deras PR:er
+    stangda = stangda_prs(fprs)
     lasta = cockpit_atgarder.parallellt(lambda n: get(f"{cockpit_atgarder.ROOT}/pulls/{n}", token), nummer)
     oppna = {}
     for nr, p in zip(nummer, lasta):
@@ -320,12 +335,140 @@ def delvis_genomgang(repo: str, token: str, nummer: list[int], nu: dt.datetime, 
         sha = urllib.parse.quote(oppna[nr]["head"]["sha"])
         return cockpit_atgarder.pages(f"{cockpit_atgarder.ROOT}/commits/{sha}/check-runs", token, get, "check_runs")
     checks = dict(zip(nycklar, cockpit_atgarder.parallellt(kontroller, nycklar)))
-    underlag = cockpit_atgarder.collect(list(oppna.values()), checks, token, get, nu)
+    underlag = cockpit_atgarder.collect(list(oppna.values()) + [p for n, p in stangda.items() if n not in oppna],
+                                        checks, token, get, nu, set(stangda))
     try:
         cockpit_atgarder.publish(underlag)
     except cockpit_atgarder.DatabaseNotReady:
         print("Cockpits beslutsavstämning väntar på godkänd 272.", file=sys.stderr)
+    _logga_stangda(avstam_cockpitfragor(fragor, fprs))
     return underlag
+
+
+def _logga_stangda(stangda: list[dict]) -> None:
+    for f in stangda:
+        print(f"Cockpits fråga {f['id']} (PR #{f['pr']}) blev inaktuell: {f['orsak']}")
+
+
+# ---------------------------------------------------------------- B6/B16: Cockpits väntande frågor (se huvudet)
+
+FRAGA_BUNT = re.compile(r"^cockpit272:([1-9][0-9]{0,8}):([0-9a-f]{40})$")
+MAX_FRAGOR = 200
+
+
+def _supabase(path: str, body: dict | None = None) -> object:
+    url = os.environ["SUPABASE_URL"].rstrip("/") + path
+    key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+    req = urllib.request.Request(url, method="GET" if body is None else "POST",
+                                 data=None if body is None else json.dumps(body).encode("utf-8"),
+                                 headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        raw = r.read().decode("utf-8")
+    return json.loads(raw) if raw else None
+
+
+def vantande_cockpitfragor(las=None) -> list[dict]:
+    """Cockpits väntande frågor utan svar: [{'id', 'pr', 'head'}]. Rader med annan form ignoreras (rörs aldrig);
+    ett svar som inte är en lista, eller fler än MAX_FRAGOR rader, stoppar avstämningen (fail-closed)."""
+    las = las or _supabase
+    rader = las("/rest/v1/zeus_agarbeslut?select=id,pr_nummer,bunt,status,svar,typ,fragat_av"
+                "&status=eq.vantar&fragat_av=eq.cockpit_atgard&typ=eq.ovrigt&bunt=like.cockpit272:*"
+                f"&order=skapad_at.asc&limit={MAX_FRAGOR + 1}")
+    if not isinstance(rader, list) or len(rader) > MAX_FRAGOR:
+        raise ValueError("Cockpits väntande frågor kunde inte läsas fullständigt")
+    ut = []
+    for r in rader:
+        if not isinstance(r, dict):
+            continue
+        m = FRAGA_BUNT.fullmatch(r.get("bunt") or "") if isinstance(r.get("bunt"), str) else None
+        if (m and isinstance(r.get("id"), str) and type(r.get("pr_nummer")) is int and int(m.group(1)) == r["pr_nummer"]
+                and r.get("status") == "vantar" and r.get("svar") is None and r.get("typ") == "ovrigt"
+                and r.get("fragat_av") == "cockpit_atgard"):
+            ut.append({"id": r["id"], "pr": r["pr_nummer"], "head": m.group(2)})
+    return ut
+
+
+def _pr_head(pr: object, nr: int) -> str | None:
+    if not isinstance(pr, dict) or pr.get("number") != nr:
+        return None
+    sha = (pr.get("head") or {}).get("sha") if isinstance(pr.get("head"), dict) else None
+    return sha if isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha) else None
+
+
+def inaktuell_orsak(fraga: dict, pr: object) -> str | None:
+    """Orsaken när frågan inte längre gäller PR:ens head, annars None. Samma head ger alltid None (en öppen PR:s
+    fråga rörs aldrig; en mergad eller stängd PR på samma head stängs av svepet efter Cockpits rapport)."""
+    head = _pr_head(pr, fraga["pr"])
+    if head is None or head == fraga["head"] or pr.get("state") not in ("open", "closed"):
+        return None
+    lage = ("mergad" if pr.get("merged") or pr.get("merged_at") else "stängd utan merge") if pr.get("state") == "closed" else "öppen"
+    return (f"Inaktuell (B6, arbetsläget): PR #{fraga['pr']} är {lage} med head {head}; frågan om skyddad merge "
+            f"gällde head {fraga['head']} och gäller inte längre. Ett ja för en annan head godtas aldrig av mergevakten.")
+
+
+def stang_fraga(fraga_id: str, orsak: str, send=None) -> None:
+    """Den befintliga RPC:n (183): en väntande fråga blir inaktuell med resultatet som loggad orsak."""
+    (send or _supabase)("/rest/v1/rpc/zeus_agarbeslut_verkstall",
+                        {"p_id": fraga_id, "p_status": "inaktuell", "p_resultat": orsak[:2000]})
+
+
+def fragor_och_prs(token: str, get, las=None) -> tuple[list[dict], dict[int, dict]]:
+    """Före publiceringen: de väntande frågorna, sedan deras PR:er (frågan läses före PR:en, så att en PR:s head
+    aldrig är äldre än frågan). En listning av de senast ändrade PR:erna (ett anrop) täcker de flesta; resten läses
+    en och en. Ingen fråga: inga anrop mot GitHub."""
+    fragor = (las or vantande_cockpitfragor)()
+    nummer = sorted({f["pr"] for f in fragor})
+    if not nummer:
+        return fragor, {}
+    lista = get(f"{cockpit_atgarder.ROOT}/pulls?state=all&sort=updated&direction=desc&per_page=100&page=1", token)
+    prs = {p["number"]: p for p in (lista if isinstance(lista, list) else [])
+           if isinstance(p, dict) and p.get("number") in nummer}
+    saknade = [n for n in nummer if n not in prs]
+    for nr, p in zip(saknade, cockpit_atgarder.parallellt(
+            lambda n: get(f"{cockpit_atgarder.ROOT}/pulls/{n}", token), saknade)):
+        prs[nr] = p
+    return fragor, {nr: p for nr, p in prs.items() if _pr_head(p, nr)}
+
+
+def fragor_och_prs_tryggt(token: str, get, las=None) -> tuple[list[dict], dict[int, dict]]:
+    """Som fragor_och_prs, men ett fel i läsningen av frågorna eller deras PR:er stoppar aldrig Cockpits publicering
+    eller ögonblicksbilden: B6 hoppas då över i den här körningen (inget stängs, inget rapporteras extra)."""
+    try:
+        return fragor_och_prs(token, get, las)
+    except Exception as e:  # noqa: BLE001 - B6 är en avstämning; synken ska gå som före B6
+        print(f"B6: väntande Cockpit-frågor kunde inte läsas ({type(e).__name__}); avstämningen hoppas över.",
+              file=sys.stderr)
+        return [], {}
+
+
+def stangda_prs(prs: dict[int, dict]) -> dict[int, dict]:
+    """Mergade eller stängda PR:er mot main som har en väntande fråga: de tas med i Cockpits bevis."""
+    return {nr: p for nr, p in prs.items() if p.get("state") == "closed" and (p.get("base") or {}).get("ref") == "main"}
+
+
+def avstam_cockpitfragor(fragor: list[dict], prs: dict[int, dict], las=None, stang=None) -> list[dict]:
+    """Efter publiceringen: bara frågor som lästes före PR:en och fortfarande väntar utan svar (läses om) prövas,
+    så att en fråga som Cockpits rapport skapade eller stängde under publiceringen aldrig rörs. En fråga för en
+    annan head än PR:ens blir inaktuell. Returnerar de stängda."""
+    if not fragor:
+        return []
+    try:
+        vantar = {f["id"] for f in (las or vantande_cockpitfragor)()}
+    except Exception as e:  # noqa: BLE001 - efter bilden: ett läsfel stänger inget och ger inget rött jobb
+        print(f"B6: väntande Cockpit-frågor kunde inte läsas om ({type(e).__name__}); inget stängs.", file=sys.stderr)
+        return []
+    stang = stang or stang_fraga
+    stangda = []
+    for f in fragor:
+        orsak = inaktuell_orsak(f, prs.get(f["pr"])) if f["id"] in vantar else None
+        if orsak:
+            try:
+                stang(f["id"], orsak)
+            except Exception as e:  # noqa: BLE001 - t.ex. ägaren svarade nej just nu; nästa fråga prövas ändå
+                print(f"B6: frågan {f['id']} (PR #{f['pr']}) stängdes inte ({type(e).__name__}).", file=sys.stderr)
+                continue
+            stangda.append({"id": f["id"], "pr": f["pr"], "orsak": orsak})
+    return stangda
 
 
 def skriv(rader: list[dict]) -> dict:
@@ -364,6 +507,12 @@ def main(argv: list[str] | None = None) -> int:
     if repo != cockpit_atgarder.REPO:
         raise ValueError("Cockpits avstämning är bunden till Zeus eget repo")
     sparade = () if args.torr else cockpit_atgarder.tracked_prs()
+    fragor, fprs = ([], {}) if args.torr else fragor_och_prs_tryggt(token, _get)
+    if not args.torr:  # B6: mergad eller stängd PR med väntande Cockpit-fråga rapporteras alltid
+        stangda = stangda_prs(fprs)
+        kanda = {int(p["number"]) for p in prs}
+        prs = prs + [p for n, p in stangda.items() if n not in kanda]
+        sparade = set(sparade) | set(stangda)
     underlag = cockpit_atgarder.collect(prs, checks, token, _get, nu, sparade)
     rader = [cockpit_atgarder.apply_to_row(r, underlag[r['pr']]) if r.get('pr') in underlag else r for r in rader]
     lasning = time.monotonic() - start
@@ -383,6 +532,7 @@ def main(argv: list[str] | None = None) -> int:
                      nasta='Öppna Cockpit: granskningsbevis, befintligt ja och konkret åtgärd visas där.')
     svar = skriv(rader)
     print(f"arbetsläget: {svar.get('skrivna')} rader skrivna, {svar.get('borttagna')} borttagna")
+    _logga_stangda(avstam_cockpitfragor(fragor, fprs))  # B6: efter bilden, så att ett fel här inte stoppar den
     # Punkt 6: tiderna i loggen, så att veckorapporten kan se att synken håller sig under en debiterad minut.
     print(f"tider: GitHub {lasning:.1f} s ({len(underlag)} PR:er), avstämning och skrivning "
           f"{time.monotonic() - start - lasning:.1f} s")
