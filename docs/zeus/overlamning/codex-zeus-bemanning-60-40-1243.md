@@ -17,7 +17,7 @@ Uppdrag [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243). Byggare C
 
 Tidigare Cursor-reserv byts till Claude i åtta ännu aktiva Codex-rader: `kommandobryggan-hem-fyra-block-20261121`, `byggplan-jsonblock-20261123`, `codex-projektpr-orderfiler-20261125`, `codex-1096-rokprov`, `codex-moln-rokprov-publicering-20261125`, `codex-k2-mingle-omprov-20261125`, `codex-elpriskollen-forsta-order-20261125` och `codex-hem-kostnad-per-projekt-20261125`. Start för ett projekt följer gällande mandat och faktisk pausstatus. [Reservationsregister](../RESERVATIONER.json).
 
-Codex äger det tidigare Cursor-området `docs/projekt/polymorphic/**`, med Claude som reserv. Tilldelningen av skrivområdet ändrar inte projektets paus eller mandat. K9 ligger hos Claude och C15 behåller vattenpiloten enligt #1276.
+Codex äger det tidigare Cursor-området `docs/projekt/polymorphic/**`, med Claude som reserv. Tilldelningen av skrivområdet ändrar inte projektets paus eller mandat. K9 ligger hos Claude och C15 behåller vattenpiloten enligt #1276. Cursor-regeln följer ägarbeslutet och Kommandobryggans aktiva byggarkort läser bemanningen från byggplanen i deploybygget.
 
 ## Historiska PR och versioner
 

@@ -13813,10 +13813,12 @@ function ofByggareNyckel(byggare){
 }
 function ofByggareKort(){
  const uppdrag=(Array.isArray(OF_RESERV?.uppdrag)?OF_RESERV.uppdrag:[]).filter(ofArPagaende);
- const grupper={claude:[],codex:[],cursor:[]};
+ const namn={claude:'Claude',codex:'Codex',cursor:'Cursor'};
+ const aktiva=OF_RESERV?.aktiva_byggare??['claude','codex'];
+ const grupper=Object.fromEntries(aktiva.filter(k=>Object.hasOwn(namn,k)).map(k=>[k,[]]));
  for(const u of uppdrag){
   const key=ofByggareNyckel(u.byggare);
-  if(!key)continue;
+  if(!key||!Object.hasOwn(grupper,key))continue;
   if(!u.pr&&!/bygger|granskas|väntar|ci/i.test(String(u.lage||'')))continue;
   grupper[key].push(u);
  }
@@ -13827,8 +13829,8 @@ function ofByggareKort(){
   if(/bygg|ci/.test(l))return 2;
   return 3;
  };
- const namn={claude:'Claude',codex:'Codex',cursor:'Cursor'};
- const kort=Object.entries(namn).map(([k,t])=>{
+ const kort=Object.keys(grupper).map(k=>{
+  const t=namn[k];
   const lista=grupper[k].slice().sort((a,b)=>ordning(a)-ordning(b)).slice(0,3);
   return '<article class="of-byggkort"><h3>'+esc(t)+' · '+esc(ofTal(grupper[k].length||null))+'</h3>'
    +(lista.length?'<ul>'+lista.map(u=>{
