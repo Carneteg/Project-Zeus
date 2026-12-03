@@ -1608,10 +1608,19 @@ def build_rad_goal(rad, skill, experts=None, names=None, lage=None, domare=None)
             else:
                 tail += ("\n\nDOMARENS UTLÅTANDE SAKNAS ("
                          f"{d.get('status') or 'inget uppdrag'}). Säg det i bedömningen.")
+            produktprov = ""
+            if rad.get("ide_id"):
+                produktprov = (
+                    "När en idé får KÖR ska summary även innehålla 3–5 separata rader före bedömningsfälten. "
+                    "Börja varje rad med 'Produktprov: ' och beskriv ett observerbart beteende hos just den beställda "
+                    "produkten, med förutsättning och förväntat utfall. Skriv 10–300 tecken efter etiketten. "
+                    "Håll budget, stoppvillkor och marknadsundersökningar i sina egna avsnitt. "
+                )
             tail += (f"\n\nLEVERANS: skriv bedömningen med write_file till "
                      f"{mapp}/the-board.md och avsluta med finish_task där summary "
                      f"börjar med KÖR, ÄNDRA, VÄNTA eller STOPPA (BUILD/CHANGE/WAIT/KILL) följt av säkerhet, föreslagen "
                      f"budget per post (bygge, verktyg, annonser) och stoppvillkor. "
+                     f"{produktprov}"
                      "Avsluta summary med exakt tre separata rader med dessa fältetiketter först på raden:\n"
                      "Effort: [S, M eller L] — kort motivering till insatsen\n"
                      "Teknisk svårighet: [Låg, Medel eller Hög] — viktigaste tekniska orsaken\n"
