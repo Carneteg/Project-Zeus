@@ -9,6 +9,10 @@ Tobias beslut i [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243), o
 - Lägg 60 % av arbetet på utveckling och drift av affärsprojekten och 40 % på utveckling och stabilisering av Zeus. Kritiska säkerhets- och driftproblem och det redan beslutade leveransprovet den 11 december går först. För en avvikelse anges orsak, ansvarig och när arbetet kan återgå till fördelningen.
 - Claude och Codex får driva produktarbete direkt inom respektive mandat. Kvittera det separat från Zeus autonoma leveranser i det befintliga [leveransramverket](docs/zeus/LEVERANSRAMVERK.md). Följ varje projekts godkända krav, budget och isolering. Gransknings-, merge- och driftgrindarna gäller.
 
+## Produktförslag från 2026-12-02
+
+Produktförslag från och med 2026-12-02 följer [huvudagent–underagent–ägare](docs/zeus/PRODUKTFORSLAG-AGENTER.md), med versionsbundet förslag, faktiska modell-ID:n och återanvändning av tidigare giltigt ja. Befintliga säkerhets-, budget- och driftgrindar består.
+
 ## Kanon 2026-12-01: tekniska blockers löser Zeus, affärsbeslut tar Tobias
 
 Tobias 2026-12-01, ordagrant i [ägarprotokollet](docs/zeus/AGARBESLUT.md): "uppdatera och ändra till att zeus skall lösa blockers av teknisk grund själv men affärsbeslut som skall eskaleras till mig", och i formulär samma dag "Ja, med grindar (Recommended)" på alternativet "Claude/Zeus mergar och driftar tekniska rättningar själv efter fristående GODKÄNN, grön CI och grön G0-simulering. Inget 03:00–03:45. Undantag som kvarstår hos dig: pengar, nycklar/konton, nödstopp, budgettak, radering av data, ändrade ägarbeslut och styrfilerna."

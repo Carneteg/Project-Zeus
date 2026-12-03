@@ -15,6 +15,10 @@ En gällande projekt- eller byggplansrad kan ha en annan uttrycklig fördelning 
 
 Arbetsfördelningen är 60 % affärsprojekt och 40 % utveckling och stabilisering av Zeus. Kritisk säkerhet, drift och leveransprovet den 11 december går först. Ange orsak, ansvarig och återgångstid vid avvikelse. Claude och Codex kan leverera direkt inom projektmandatet. Uppföljningen anger om Zeus drev leveransen eller om Claude/Codex byggde den.
 
+## Produktförslag från 2026-12-02
+
+Produktförslag från och med 2026-12-02 följer [huvudagent–underagent–ägare](PRODUKTFORSLAG-AGENTER.md), med versionsbundet förslag, faktiska modell-ID:n och återanvändning av tidigare giltigt ja. Befintliga säkerhets-, budget- och driftgrindar består.
+
 ## Ändring 2026-11-25: andras PR:er och grenar
 
 Tobias 2026-11-25, ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md): "det var cursor som gjorde , punkt 3" och "ja rgeln". Bakgrund: 2026-11-25 07:08:43–07:08:48 CET stängde Cursor 13 PR:er från ägarens konto utan kommentar, och samma konto pushade 07:42 CET en main-merge till Claudes gren `claude/routning-skriva-353`.
