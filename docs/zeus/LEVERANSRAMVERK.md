@@ -37,7 +37,7 @@ Körstatus (vad som hände) och acceptansstatus (om resultatet godtas) hålls is
 Proven följer redan beslutade uppdrag i `BYGGPLAN.json`. De skapar ingen ny plan.
 
 1. **G0, en ny idé från en mening.** Vattenstånd och badtemperatur. Kedjan går från idékort, mandat och baslinje till läst repo, plan, byggorder, granskning, merge, publicering och ett klart leveranskvitto, med noll tekniska ingrepp. Simuleringen (`scripts/zeus_g0_simulering.py`) är inte en skarp leverans.
-2. **Elpriskollen, C7/C8, avstämning 11 december.** Två verkliga ändringar från order till verifierad drift och en återställning, utan att någon tar över ett tekniskt steg. Varje prov binds till repo, kravversion och release.
+2. **Vattenståndssidan, C7/C8, avstämning 11 december.** Leverera dagens vattenstånd och badtemperatur vid tre svenska badplatser via den ordinarie kedjan. Verifiera plats, mätvärde, enhet, observationstid och hur saknad uppgift visas. Verifiera därefter en andra skild beställning i produktion och återställ den till första releasens funktion. Varje utfall ska ha ett kvitto med rätt projekt, order, kravversion, release och användarprov. Särredovisa tekniska ingrepp. C15 fortsätter varje natt i sandlådan.
 3. **Två samtidiga projekt.** Ett tekniskt hinder i projekt A och en affärsfråga i ett delspår. Projekt B fortsätter inom sitt mandat. Ingen data, kostnad eller behörighet korsar gränsen. Efter en omstart görs varje steg en gång.
 4. **Affärsdrift efter leverans.** Zeus väljer nästa verksamhetsresultat inom mandatet, märker antaganden och mäter utfallet. Bara den affärsfråga som verkligen kräver ägaren hamnar i beslutskön, med 2–4 alternativ och en rekommendation.
 

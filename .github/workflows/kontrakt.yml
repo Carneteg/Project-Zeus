@@ -125,6 +125,7 @@ jobs:
           node sites-admin/test-v3-glesare-lasning.cjs
           node sites-admin/test-v3-audit-cache.cjs
           node sites-admin/test-v3-projektsidor.cjs
+          node sites-admin/test-v3-agarvy.cjs
           node sites-admin/test-v3-company-map.cjs
           node sites-admin/test-v3-ide-oppna-lank.cjs
           node sites-admin/test-v3-funktion-bestall.cjs
@@ -194,7 +195,7 @@ jobs:
         env:
           ZEUS_KRAV_WEBBLASARE: "1"
           ZEUS_WEBBLASARKANAL: "chrome"
-        run: python3 -m unittest tests.test_company_map_browser -v
+        run: python3 -m unittest tests.test_company_map_browser tests.test_resa_agarvy -v
 
   # Databaskedjan i delar (2026-11-26): kedjan i ett jobb tog 70–112 minuter och avbröts vid 120 utan att något prov föll.
   # Tre jobb: databasvag avgör om kedjan behövs (snabbspåret), databasdel kör en del av kedjan per matrisrad, och databas
@@ -273,6 +274,9 @@ jobs:
         run: >-
           psql -v ON_ERROR_STOP=1 -c "alter system set fsync = off" -c "alter system set synchronous_commit = off"
           -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
+      - name: G0-mandatets ordinarie kö och attest (391)
+        if: matrix.del == 'slut-1'
+        run: bash scripts/g0_mandat.sh
       - name: Alla migrationer och zeus_selftest_*, del ${{ matrix.del }}
         env:
           ZEUS_M4A_CI_CONTAINER: ${{ job.services.postgres.id }}
