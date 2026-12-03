@@ -21,6 +21,14 @@
 --   * ingen rad för modellen i arbetsytan står som reserverad (inget levande anrop),
 --   * varje osaker rad för modellen i arbetsytan är minst 60 minuter gammal (samma fönster som Växelns kvittoregel och
 --     264:s gräns) och hör till ett avslutat uppdrag eller inget uppdrag.
+-- Varför 60 minuter: samma fönster som Växelns kvittoregel (selection.ts UNACKNOWLEDGED_HOLD_MS) och 264:s gräns för att
+-- släppa en reservation (minst 2 × molnkörningens tidstak på 30 minuter och minst 2 × vaxel.timeout_s). Ett växelanrop
+-- lever bara så länge som ett HTTP-anrop till leverantören (vaxel.timeout_s, 120 s i drift) och en molnkörning högst
+-- 30 minuter, så en rad som är äldre än 60 minuter tillhör inget levande anrop. Pågår ändå ett anrop på den osäkra
+-- modellen står dess rad som reserverad, och då spärrar kortet syskonen som före 396 (villkoret "ingen reserverad rad"),
+-- tills raden är avräknad eller 264 har släppt den. Ett yngre osaker-anrop eller ett osaker-anrop i ett uppdrag som
+-- fortfarande pågår spärrar också som förut. Spärren gäller modellen, inte modell och klass: ett anslutningskort är per
+-- arbetsyta, leverantör och modell (273), så klassen ändrar inte vilken nyckel och vilket konto anropet gick mot.
 -- Kostnaden är fortsatt kontrollerad: den osäkra raden står kvar med hela reservationen i månadstaket tills ägaren stämmer
 -- av, varje nytt anrop reserverar mot uppdragets, arbetsytans och totalens tak som förut, och modellen som inte kvitterat
 -- får inget mer. Uppdragets egen grind (279:s zeus_modellanslutning_opgate_intern_279) stoppar fortfarande ett nytt betalt
