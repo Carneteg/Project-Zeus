@@ -1,6 +1,6 @@
 # Elpriskollens syntetiska kundprov den 1 december 2026
 
-Fem skriptade profiler genomförde sju uppgifter två gånger. Alla sju gav samma observerade utfall i omprovet. Provet kördes i Chromium på en sparad kopia av den publika sidan med fasta prisdata. Prisvisningen efter snabba byten mellan elområden ingick inte. Kundnöjdhet, betalningsvilja och affärseffekt är okända.
+Fem skriptade profiler genomförde sju uppgifter två gånger i Chromium på en sparad kopia av den publika sidan med fasta prisdata. Den ursprungliga sammanställningen gav samma utfall för alla uppgifter. För morgondagsuppgiften saknas ett sparat 404-svar för det valda området, så bilden belägger den visade texten men lämnar hanteringen av 404 öppen. Prisvisningen efter snabba byten mellan elområden ingick inte. Kundnöjdhet, betalningsvilja och affärseffekt är okända. [Omprovets korrigering](https://github.com/Carneteg/Project-Zeus/pull/1250)
 
 ## Uppgifter och observationer
 

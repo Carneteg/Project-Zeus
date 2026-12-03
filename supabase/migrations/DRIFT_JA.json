@@ -769,6 +769,34 @@
       "kalla": "Tobias i Claude Code-sessionen 2026-12-01 cirka 17:25 CET, ordagrant: \"drift-ja på 2ce816e01ff389f21bbf2d37708dc9b408b1a3cd963c9f8e0b6a4b1bd671c21c.\" Gäller migration 390 (C7 steg 2, projektledaren verkställer), PR #1214 mergad 4389242b på Tobias \"1214 du mergar\" efter tre fristående GODKÄNN på exakt 8e6dd789 (Claude 7316704708, Codex 6135047725 och 6135058870) och grön CI inklusive hela databaskedjan. sha256 för SQL-filen och återställningen räknade om på main 4389242b. Förkontroll i drift (SELECT 2026-12-01): zeus_projektledare_mal md5 0b2b74cb… som 390 väntar sig. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
       "sql_sha256": "2ce816e01ff389f21bbf2d37708dc9b408b1a3cd963c9f8e0b6a4b1bd671c21c",
       "rollback_sha256": "55a40e67f05cf7c519e14d49b054c952b0ff6978174ae8ee259deda5618c3bea"
+    },
+    "385": {
+      "datum": "2026-12-02",
+      "citat": "drift-ja på 385 1e97f2e19d7ba3f3bd69113e8d91f9c91f05528bd19d04517c8f7e07cb2f689f och 388 64fec6c4be3cd6149df68a476c921d79dd0ffcc4e82408e76e3abc31f98274d7. du mergar DRIFT_JA för 385 och 388.",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-02 cirka 05:45 CET, ordagrant: \"drift-ja på 385 1e97f2e19d7ba3f3bd69113e8d91f9c91f05528bd19d04517c8f7e07cb2f689f och 388 64fec6c4be3cd6149df68a476c921d79dd0ffcc4e82408e76e3abc31f98274d7. du mergar DRIFT_JA för 385 och 388.\" Gäller migration 385 (ägaruppdrag utan belägg, #1208 mergad 043b667a). sha256 för SQL-filen och återställningen räknade om på main 36da159e. Låset: drift av 385/388 väntade på grön strikt G0, medan G0 i drift inte kan passera idéintaget utan dem; Codex lokala körning av intaget med 385+388 gav ett uppdrag och ett idékort. Driftordning 385 före 388 (Codex korsprov på #1213). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "1e97f2e19d7ba3f3bd69113e8d91f9c91f05528bd19d04517c8f7e07cb2f689f",
+      "rollback_sha256": "e6648de15efbea3f2770e30d44075fb2120045f1ded420f51e7adc935c5ec289"
+    },
+    "388": {
+      "datum": "2026-12-02",
+      "citat": "drift-ja på 385 1e97f2e19d7ba3f3bd69113e8d91f9c91f05528bd19d04517c8f7e07cb2f689f och 388 64fec6c4be3cd6149df68a476c921d79dd0ffcc4e82408e76e3abc31f98274d7. du mergar DRIFT_JA för 385 och 388.",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-02 cirka 05:45 CET, ordagrant: \"drift-ja på 385 1e97f2e19d7ba3f3bd69113e8d91f9c91f05528bd19d04517c8f7e07cb2f689f och 388 64fec6c4be3cd6149df68a476c921d79dd0ffcc4e82408e76e3abc31f98274d7. du mergar DRIFT_JA för 385 och 388.\" Gäller migration 388 (G0-intag och status, #1213 mergad 7ff776f9). sha256 för SQL-filen och återställningen räknade om på main 36da159e. Låset: drift av 385/388 väntade på grön strikt G0, medan G0 i drift inte kan passera idéintaget utan dem; Codex lokala körning av intaget med 385+388 gav ett uppdrag och ett idékort. Driftordning 385 före 388 (Codex korsprov på #1213). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "64fec6c4be3cd6149df68a476c921d79dd0ffcc4e82408e76e3abc31f98274d7",
+      "rollback_sha256": "b779bb4c22a2b806e6ebad1d268a266cec523fbc9ec1be48750f0cd03fb8c472"
+    },
+    "395": {
+      "datum": "2026-12-02",
+      "citat": "du mergar 1247. drift-ja på 395 cec9b0b1cbdf0e06b8db6bdd11ad0ab6d29eaa91928b8eec6f42bf5c0f48fca2. du mergar DRIFT_JA för 395.",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-02 cirka 05:50 CET, ordagrant: \"du mergar 1247. drift-ja på 395 cec9b0b1cbdf0e06b8db6bdd11ad0ab6d29eaa91928b8eec6f42bf5c0f48fca2. du mergar DRIFT_JA för 395.\" Gäller migration 395 (ägarkortets gräns och GODKÄNN-fältet), PR #1247 mergad 3b866265 på det beskedet efter fristående GODKÄNN på exakt 4600cb0a (kommentar 7322306290) och grön CI inklusive hela databaskedjan. sha256 för SQL-filen och återställningen räknade om på main 3b866265. Driftordning efter 385 och 388. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "cec9b0b1cbdf0e06b8db6bdd11ad0ab6d29eaa91928b8eec6f42bf5c0f48fca2",
+      "rollback_sha256": "c5787ace85b025e72a3e6c35a6086f61de17aa33b1b7fba0a9dbf67fbd410e47"
+    },
+    "386": {
+      "datum": "2026-12-02",
+      "citat": "drift-ja på 386 d3c8bf97b45c2ebcb6cbf5b062a7111ff108935f58e6579969c9f0ab2575cdc6. du mergar DRIFT_JA för 386.",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-02 cirka 08:10 CET, ordagrant: \"drift-ja på 386 d3c8bf97b45c2ebcb6cbf5b062a7111ff108935f58e6579969c9f0ab2575cdc6. du mergar DRIFT_JA för 386.\" Gäller migration 386 (omförsök av nekad baslinjeanalys, #1211 mergad d33e820c). sha256 för SQL-filen och återställningen räknade om på main 5d60817f. Förkontrollerna i 386 läser md5 för zeus_pastaende_kontroll, zeus_baslinjehinder_fraga_270 och 352:s självtest i drift. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "d3c8bf97b45c2ebcb6cbf5b062a7111ff108935f58e6579969c9f0ab2575cdc6",
+      "rollback_sha256": "e0cb08bba0d2a5215fdbbb7db78b7ccf2511c8d53a8f19c0c3e81ba1449a04d0"
     }
   },
   "readback_environment_audit": {

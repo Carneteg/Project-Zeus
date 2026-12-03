@@ -74,23 +74,33 @@ saknar(felkopplat,'Beslut i grannprojektet');
 saknar(felkopplat,'Risk från annat projekt');
 saknar(felkopplat,'Fel alternativ');
 
-const r={id:D,project_id:P,rubrik:'Stanna eller fortsätt',status:'misslyckad',svar:'ja',svar_av:'Ägare',
+const r={id:D,project_id:P,rubrik:'Stanna eller fortsätt',status:'misslyckad',svar:'ja',svar_av:'Tobias',
+ fragat_av:'Projektledaren',
  skapad_at:tid,besvarad_at:tid,verkstalld_at:tid,omklassificerad_at:tid,omklassificerad_skal:'Ägaren måste avgöra den ekonomiska frågan.',
  kommentar:'Kommentar till ett faktiskt svar',resultat:'Order skapades inte',rekommendation:'Prova begränsat',
  risk:'Bind inte budgeten före svar',detaljer:'<script>källa</script>',alternativ:[{titel:'A',konsekvens:'Vänta'},'B']};
 const beslut=k.agarBeslutHtml(P,D,{hamtat:tid,beslut:{data:[r]},beslutshand:{data:[
- {tid,typ:'beslut',rubrik:'Sparad svarshändelse',aktor:'Ägare'},
- {tid,typ:'verkstallt',rubrik:'Sparad verkställighet',aktor:'Projektets arbetare'}
+ {tid,typ:'beslut',rubrik:r.rubrik,aktor:'agaren',detalj:'Svar: misslyckad'},
+ {tid,typ:'verkstallt',rubrik:'Sparad verkställighet',aktor:r.fragat_av}
 ]},agarkrav:false});
 har(beslut,'Verkställandet misslyckades');
 har(beslut,'<dt>Faktiskt beslut</dt><dd>Ja</dd>');
 har(beslut,'Order skapades inte');
 har(beslut,'Ägaren måste avgöra den ekonomiska frågan.');
-har(beslut,'Sparad svarshändelse');
-har(beslut,'<dt>Verkställare enligt loggen</dt><dd>Projektets arbetare</dd>');
+har(beslut,'<dt>Sparad svarare</dt><dd>Tobias</dd>');
+har(beslut,'Svar sparades · Tobias');
+saknar(beslut,'Svar: misslyckad');
+har(beslut,'<dt>Ställd av</dt><dd>Projektledaren</dd>');
+har(beslut,'<dt>Verkställare</dt><dd class="dampad">Okänt i sparat underlag</dd>');
+har(beslut,'Sparad verkställighet');
+saknar(beslut,'Sparad verkställighet · Projektledaren');
 har(beslut,'A · Vänta');
 har(beslut,'&lt;script&gt;källa');
 saknar(beslut,'Svara i den ordinarie beslutskön');
+const utanLogg=k.agarBeslutHtml(P,D,{hamtat:tid,beslut:{data:[r]},beslutshand:{fel:true}});
+har(utanLogg,'Svar sparades · Tobias');
+har(utanLogg,'Verkställande registrerades');
+har(utanLogg,'Händelseloggen kunde inte läsas');
 
 (async()=>{
  const filter=[];
