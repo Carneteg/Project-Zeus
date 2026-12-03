@@ -20,9 +20,9 @@ const OF_FLIKAR=[
 const OF_AKTIV=new Set(OF_FLIKAR.map(f=>f.id));
 function ofTal(v){return v===null||v===undefined||Number.isNaN(v)?'okänt':String(v);}
 function ofFlikarHtml(aktivId){
- return '<nav class="of-flikar" role="tablist" aria-label="Områden">'+OF_FLIKAR.map(f=>{
+ return '<nav class="of-flikar" aria-label="Områden">'+OF_FLIKAR.map(f=>{
   const vald=f.id===aktivId;
-  return '<a role="tab" class="of-flik'+(vald?' aktiv':'')+'" href="'+f.hash+'"'+(vald?' aria-selected="true"':' aria-selected="false"')+'>'+esc(f.etikett)+'</a>';
+  return '<a class="of-flik" href="'+f.hash+'"'+(vald?' aria-current="page"':'')+'>'+esc(f.etikett)+'</a>';
  }).join('')+'</nav>';
 }
 function ofKort(nr,titel,status,rader){
@@ -112,11 +112,10 @@ function ofByggareKort(){
   +'<p class="dampad">Läses inte från RESERVATIONER. Öppna Växeln / modellfördelning för modellstatus.</p></article>';
 }
 async function ofLasBas(){
- const ut={ko:null,handelser:null,celler:null,roadmap:null,fel:[]};
+ const ut={ko:null,handelser:null,celler:null,fel:[]};
  try{ut.ko=await lasBeslutsko();}catch(e){ut.fel.push('beslutsko');}
  try{ut.handelser=await lasHandelser(12);}catch(e){ut.fel.push('handelser');}
  try{ut.celler=await lasCeller();}catch(e){ut.fel.push('celler');}
- try{ut.roadmap=await lasRoadmap();}catch(e){ut.fel.push('roadmap');}
  return ut;
 }
 // M-B: bara exakta fält från zeus_beslutsko (kalla/niva). Ingen löst regex på rubrik
@@ -147,8 +146,7 @@ function ofOmradeMeta(id){
   ekonomi:{rubrik:'Ekonomi',mening:'Zeus drift, projektbudget, intäkter och per leverantör.',kalla:r=>r.kalla==='budget',
    kort:[['Zeus drift (tak 500 kr)','okänt','Förbrukat','Tak','Kvar'],['Projektbudget','okänt','Allokerat','Förbrukat','Kvar'],['Intäkter','okänt','Verifierad','Väntar','Netto'],['Per leverantör','saknar källa','Kostnad','Andel','Tak']],
    matt:[['kostnad',null],['projektbudget',null],['intäkt',null],['netto',null]]},
-  'roadmap-byggare':{rubrik:'Roadmap och byggare',mening:'Vad varje AI-byggare bygger nu, och roadmapen Nu / Nästa / Senare.',kalla:null,
-   kort:[],matt:[['pågående uppdrag',null],['väntar Tobias',null],['utan PR',null],['mergade nyligen',null]]}
+  'roadmap-byggare':{rubrik:'Roadmap och byggare',mening:'Följ öppna ändringar, de senaste kodhändelserna och arbetet i projekten.'}
  }[id];
 }
 // M3: fyll mått/kort från redan laddade källor; saknad källa → null/"saknar källa".
@@ -165,21 +163,12 @@ function ofMattFor(id,meta,bas){
   const proj=bas.celler.filter(c=>c.niva==='projekt');
   matt=[['aktiva',proj.length?proj.length:null],['publicerade',null],['besök 7 dagar',null],['nivåmätare',null]];
  }
- if(id==='roadmap-byggare'){
-  const alla=Array.isArray(OF_RESERV?.uppdrag)?OF_RESERV.uppdrag:[];
-  const pagaende=alla.filter(ofArPagaende);
-  const vantar=pagaende.filter(u=>ofVantarTobiasLage(u.lage)).length;
-  const utanPr=pagaende.filter(u=>!u.pr).length;
-  const mergade=alla.filter(u=>/^\s*(Klar:\s*)?Mergad\b|^\s*Klar:.*mergad/i.test(String(u.lage||''))).length;
-  matt=[['pågående uppdrag',pagaende.length||null],['väntar Tobias',vantar||null],['utan PR',utanPr||null],['mergade nyligen',mergade||null]];
- }
  if(pred&&iKon!==null&&(id==='ideer'||id==='zeus')){
   if(matt[1]&&matt[1][0]==='väntar ja')matt[1]=['väntar ja',iKon];
  }
  return matt;
 }
 function ofKortFor(id,meta,bas){
- if(id==='roadmap-byggare')return [];
  if(id==='ekonomi'&&Array.isArray(bas.celler)){
   const tot=bas.celler.find(c=>c.niva==='totalt')||{};
   const kvar=tot.budget_sek!=null&&tot.forbrukat_manad_sek!=null?Number(tot.budget_sek)-Number(tot.forbrukat_manad_sek):null;
@@ -218,32 +207,41 @@ function ofKropp(id,meta,bas,beslutHtml){
   ?['Vissa källor kunde inte läsas ('+bas.fel.join(', ')+').','Siffror som saknas visas som okänt.','Inget räknas som noll vid läsfel.']
   :['Underlaget är läst för det här området.','Tal som saknar källa visas som okänt eller "saknar källa".','Beslut som gäller området står i den gula rutan.'];
  const senaste=(Array.isArray(bas.handelser)?bas.handelser:[]).slice(0,8).map(h=>({tid:tid(h.tid),text:(h.typ||h.rubrik||h.handelse||'händelse')+(h.projekt?' · '+h.projekt:'')}));
- let kropp=ofLage(lageRader,matt)+ofBehover(meta.rubrik,beslutHtml);
- if(id==='roadmap-byggare'){
-  const rm=Array.isArray(bas.roadmap)?bas.roadmap:[];
-  const kol=(namn,pred)=>'<div class="of-rm-kol"><h3>'+esc(namn)+'</h3>'
-   +(rm.filter(pred).slice(0,12).map(r=>'<p><b>'+esc(r.rubrik||r.namn||r.id||'rad')+'</b><br><span class="dampad">'
-    +esc([r.agare||r.ansvarig||'okänt',r.kedjesteg||r.steg||''].filter(Boolean).join(' · ')||'okänt')+'</span></p>').join('')
-    ||'<p class="dampad">Inget i underlaget.</p>')+'</div>';
-  kropp+='<section class="of-byggare"><h2>Byggare</h2><div class="of-bygggrid">'+ofByggareKort()+'</div></section>'
-   +'<section class="of-roadmap"><h2>Roadmap</h2><div class="of-rm-rad">'
-   +kol('Nu',r=>/nu|pågår|pagar|bygg/i.test(String(r.lage||r.status||r.fas||'')))
-   +kol('Nästa',r=>/nästa|nasta|kö|plan/i.test(String(r.lage||r.status||r.fas||'')))
-   +kol('Senare',r=>/senare|backlog|idé/i.test(String(r.lage||r.status||r.fas||''))||!(/nu|pågår|pagar|bygg|nästa|nasta|kö|plan/i.test(String(r.lage||r.status||r.fas||''))))
-   +'</div></section>';
- }else{
-  const kort=ofKortFor(id,meta,bas);
-  kropp+='<section class="of-funktioner"><h2>Funktioner</h2><div class="of-kortgrid">'
-   +kort.map((k,i)=>ofKort(i+1,k[0],k[1],k.slice(2))).join('')+'</div></section>';
- }
- kropp+=ofSenaste(meta.rubrik,senaste);
- return kropp;
+ const kort=ofKortFor(id,meta,bas);
+ return ofLage(lageRader,matt)+ofBehover(meta.rubrik,beslutHtml)
+  +'<section class="of-funktioner"><h2>Funktioner</h2><div class="of-kortgrid">'
+  +kort.map((k,i)=>ofKort(i+1,k[0],k[1],k.slice(2))).join('')+'</div></section>'+ofSenaste(meta.rubrik,senaste);
+}
+function ofArbetsplan(data){
+ const rader=data.roadmap;
+ const projekt=new Map((data.projekt||[]).map(r=>[r.project_id,r.projekt]));
+ const kolumn=(nyckel,namn)=>{
+  const poster=rader.filter(r=>r.kolumn===nyckel);
+  return '<div class="roadmap-kolumn"><h3>'+esc(namn)+' · '+poster.length+'</h3><ul>'
+   +(poster.map(r=>'<li><b>'+esc(r.rubrik)+'</b><span class="dampad">'
+    +esc(r.niva==='zeus'?'Zeus':projekt.get(r.project_id)||'Projekt med okänt namn')+'</span></li>').join('')
+    ||'<li class="dampad">Inga poster.</li>')+'</ul></div>';
+ };
+ const plan=rader===null?'<p role="alert">Planen kunde inte läsas.</p>'
+  :(rader.length===500?'<p>Visar de första 500 planposterna.</p>':'')
+   +'<div class="roadmap">'+KOLUMNER.map(([k,n])=>kolumn(k,n)).join('')+'</div>';
+ return '<details class="kort" id="byggarbete-plan"><summary>Roadmap</summary>'+plan+'</details>'
+  +'<details class="kort" id="byggarbete-reservationer"><summary>Uppdrag vid senaste publicering</summary>'
+  +(Array.isArray(OF_RESERV?.uppdrag)?'<div class="of-bygggrid">'+ofByggareKort()+'</div>':'<p>Reservationsbild saknas.</p>')+'</details>';
 }
 async function vyOmrade(id){
  const meta=ofOmradeMeta(id);if(!meta){$('vy').innerHTML=felRuta(new Error('Okänt område'));return;}
- const bas=await ofLasBas();
- const beslutHtml=ofFilterBeslut(bas.ko,meta.kalla);
- $('vy').innerHTML=ofSkal(id,meta.rubrik,meta.mening,ofKropp(id,meta,bas,beslutHtml),'');
+ const generation=vyNummer;
+ let innehall;
+ if(id==='roadmap-byggare'){
+  const data=await byggarbeteLas();
+  innehall=byggarbeteHtml(data)+ofArbetsplan(data);
+ }else{
+  const bas=await ofLasBas();
+  innehall=ofKropp(id,meta,bas,ofFilterBeslut(bas.ko,meta.kalla));
+ }
+ if(generation!==vyNummer||aktuellRutt?.id!==id)return;
+ $('vy').innerHTML=ofSkal(id,meta.rubrik,meta.mening,innehall,'');
 }
 function ofWrapCockpit(original){
  return async function(...args){
@@ -275,22 +273,27 @@ async function ofAterlaggOmrade(id){
  if(vy.querySelector?.('.of-skal'))return;
  const meta=ofOmradeMeta(id);if(!meta){vy.insertAdjacentHTML?.('afterbegin',ofFlikarHtml(id));return;}
  const gen=(ofAterlaggGen[id]=(ofAterlaggGen[id]|0)+1);
- let bas={ko:null,handelser:null,celler:null,roadmap:null,fel:[]};
+ let bas={ko:null,handelser:null,celler:null,fel:[]};
  try{bas=await ofLasBas();}catch{bas.fel=['bas'];}
  // L-A: gen är per id — skydda också mot byte till en annan rutt under await.
  if(gen!==ofAterlaggGen[id])return;
  if(typeof aktuellRutt!=='undefined'&&aktuellRutt?.id!==id)return;
  const vyNu=$('vy');if(!vyNu||vyNu.querySelector?.('.of-skal'))return;
- // Läs under EFTER await: aktuell omritning, inte den som gällde när anropet startade.
- const under=vyNu.innerHTML;
  const beslutHtml=ofFilterBeslut(bas.ko,meta.kalla);
- const html=ofSkal(id,meta.rubrik,meta.mening,ofKropp(id,meta,bas,beslutHtml),under);
+ const kropp=ofKropp(id,meta,bas,beslutHtml);
  if(gen!==ofAterlaggGen[id])return;
  if(typeof aktuellRutt!=='undefined'&&aktuellRutt?.id!==id)return;
  if($('vy')!==vyNu||vyNu.querySelector?.('.of-skal'))return;
+ // Underlaget kan komma medan ägaren fyller i formuläret. Lägg navigation och
+ // översikt runt de levande kontrollerna så att fokus, filval och fritext bevaras.
+ if(id==='ideer'){
+  vyNu.insertAdjacentHTML('afterbegin','<div class="of-skal" data-of="ideer">'+ofFlikarHtml(id)+'</div>');
+  vyNu.insertAdjacentHTML('beforeend',kropp);
+  return;
+ }
  // innerHTML behålls medvetet: överlämningen kräver områdessida + befintlig vy under
  // ("Befintlig vy"); knappar använder document-delegation (samma mönster som övriga v3-vyer).
- vyNu.innerHTML=html;
+ vyNu.innerHTML=ofSkal(id,meta.rubrik,meta.mening,kropp,vyNu.innerHTML);
 }
 function ofWrapOmrade(id,original){
  return async function(...args){
