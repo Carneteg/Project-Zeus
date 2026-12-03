@@ -1,6 +1,7 @@
 
 import assert from 'node:assert/strict';
-import {assess,rank,evidence,CAPABILITY_MAX_AGE_MS, UNACKNOWLEDGED_HOLD_MS, PROVBANK_REASON, UNVERIFIED_REASON, UNACKNOWLEDGED_REASON, type Evidence, timestampMicros} from './selection.ts';
+import type { Price, Route } from './core.ts';
+import {assess,rank,evidence,CAPABILITY_MAX_AGE_MS, UNACKNOWLEDGED_HOLD_MS, PROVBANK_REASON, UNVERIFIED_REASON, UNACKNOWLEDGED_REASON, type Evidence, timestampMicros, ingenModellText, ingenModellSkal, DRIFT_TILLFALLIGA_FEL, INNEHALL_TAK, INNEHALL_TAK_REASON} from './selection.ts';
 const now=new Date('2026-11-09T12:00:00Z');
 const request={max_tokens:100,messages:[{role:'user',content:'test'}]};
 const route=(provider: string,ordning=1)=>({provider,model:'model',ordning});
@@ -142,4 +143,122 @@ Deno.test('2026-11-25 kvittering: unacknowledged failure decays after HOLD; klar
   assert.equal(assess(u,price(u),{history:[felSen,klarEfter],active:0,blocker:null},request,'ws','skriva',now).reason,'eligible');
   // HOLD must be shorter than CAPABILITY so decay can happen inside the capability window.
   assert.ok(UNACKNOWLEDGED_HOLD_MS<CAPABILITY_MAX_AGE_MS);
+});
+
+Deno.test('G0 2026-12-02: ett innehållsomdöme (styrflagga, underkänt format) spärrar inte modellen för andra uppdrag',()=>{
+  const now=new Date('2026-12-02T18:00:00Z');
+  const route={provider:'openai',model:'gpt-6-luna',ordning:1} as Route;
+  const price={provider:'openai',model:'gpt-6-luna',aktiv:true,sek_per_mtok_in:1,sek_per_mtok_out:1} as Price;
+  const req={messages:[{role:'user',content:'x'}],max_tokens:100};
+  const rad=(fel:string,task:string)=>({id:'r1',provider:'openai',model:'gpt-6-luna',workspace_id:'ws',klass:'skriva',
+    status:'fel',created_at:'2026-12-02T17:50:00Z',tokens_out:10,kostnad_sek:0.01,godkand:null,fel,task_id:task});
+  for (const fel of ['governance_escalation: [GOVERNANCE_FLAG] Regel: x','gpt-6-luna: ogiltigt strukturerat svar: inget JSON-block']) {
+    const annat=assess(route,price,{history:[rad(fel,'t1')],active:0,blocker:null,task_id:'t2'},req,'ws','skriva',now);
+    assert.equal(annat.eligible,true,fel);
+    const samma=assess(route,price,{history:[rad(fel,'t1')],active:0,blocker:null,task_id:'t1'},req,'ws','skriva',now);
+    assert.equal(samma.reason,UNACKNOWLEDGED_REASON,fel);
+  }
+  // Ett driftfel spärrar som förut, också i andra uppdrag.
+  const drift=assess(route,price,{history:[rad('gpt-6-luna: HTTP 500','t1')],active:0,blocker:null,task_id:'t2'},req,'ws','skriva',now);
+  assert.equal(drift.reason,UNACKNOWLEDGED_REASON);
+});
+
+Deno.test('G0 2026-12-02: 409 ingen_modell anger varje kandidats skäl',()=>{
+  const t=ingenModellText([{provider:'anthropic',model:'claude-sonnet-5-5',reason:'connection_unavailable'},
+                           {provider:'mistral',model:'mistral-small-2603',reason:'output_config stöds inte i OpenAI-formatet'}]);
+  assert.ok(t.startsWith('ingen kandidat har förmåga, tillgänglighet och kostnad ('));
+  assert.ok(t.includes('anthropic/claude-sonnet-5-5: anslutning_ej_tillganglig'));
+  assert.ok(!t.includes('kvitterat'));
+});
+
+Deno.test('Granskning 399: 409-texten matchar inte driftens exekverare.tillfalliga_fel (042 gav annars omförsök)',()=>{
+  // Värdet i zeus_installningar i drift 2026-12-03, ordagrant (Postgres ~*, \m/\M = ordgräns).
+  const drift='timeout|timed out|overloaded|rate.?limit|\\m429\\M|\\m50[0234]\\M|\\m529\\M|connection|temporar|tillfällig|econnreset|remotedisconnected|server disconnected|slutade svara';
+  const pg=new RegExp(drift.replaceAll('\\m','\\b').replaceAll('\\M','\\b'),'i');
+  assert.equal(pg.source,DRIFT_TILLFALLIGA_FEL.source);
+  // Före rättningen matchade skälet: connection_unavailable.
+  assert.ok(pg.test('växeln HTTP 409 ingen_modell: x (anthropic/claude-sonnet-5-5: connection_unavailable)'));
+  const skal=['connection_unavailable',UNACKNOWLEDGED_REASON,UNVERIFIED_REASON,PROVBANK_REASON,INNEHALL_TAK_REASON,
+    'evidence_read_failed','active_key_missing','key_epoch_unknown','policy_lock_excludes_candidate',
+    'class_constraint_excludes_candidate','utanför las_familjer','active_price_missing','load_unknown','cost_unknown',
+    'output_config stöds inte i OpenAI-formatet','leverantören är avstängd','modellen saknar aktivt pris',
+    'anthropic saknar krediter; prövas igen efter 60 min eller vid Kontrollera igen','governance_flag',
+    'ogiltigt_strukturerat_svar','',
+    // Fri text som matchar ersätts.
+    'leverantören är tillfälligt otillgänglig','HTTP 503 timeout'];
+  const t=ingenModellText(skal.map((reason,i)=>({provider:'anthropic',model:`claude-${i}`,reason})));
+  assert.ok(!pg.test('växeln HTTP 409 ingen_modell: '+t),t);
+  assert.ok(t.includes('claude-0: anslutning_ej_tillganglig') && t.includes('claude-1: tillfalligt_spärrad'),t);
+  assert.equal(ingenModellSkal('HTTP 503 timeout'),'skäl_utelämnat');
+  assert.equal(ingenModellSkal('evidence_read_failed'),'evidence_read_failed');
+  // Ett modellnamn som matchar ger texten utan lista.
+  assert.ok(!pg.test(ingenModellText([{provider:'x',model:'temporary-1',reason:'cost_unknown'}])));
+});
+
+Deno.test('Granskning 399: tre innehållsomdömen på 24 timmar spärrar modellen i klassen tills de klingat av',()=>{
+  const now=new Date('2026-12-03T12:00:00Z');
+  const route={provider:'openai',model:'gpt-6-luna',ordning:1} as Route;
+  const price={provider:'openai',model:'gpt-6-luna',aktiv:true,sek_per_mtok_in:1,sek_per_mtok_out:1} as Price;
+  const req={messages:[{role:'user',content:'x'}],max_tokens:100};
+  const omdome=(n:number,timmar:number,fel='governance_escalation: [GOVERNANCE_FLAG] Regel: x',klass='skriva')=>({id:'o'+n,
+    provider:'openai',model:'gpt-6-luna',workspace_id:'ws',klass,status:'fel',
+    created_at:new Date(now.getTime()-timmar*3600_000).toISOString(),tokens_out:10,kostnad_sek:0.01,godkand:null,fel,task_id:'t'+n});
+  const kvitto={id:'k',provider:'openai',model:'gpt-6-luna',workspace_id:'ws',klass:'skriva',status:'klar',
+    created_at:new Date(now.getTime()-60_000).toISOString(),tokens_out:10,kostnad_sek:0.01,godkand:null,fel:null,task_id:'k'};
+  const bed=(history: unknown[],extra: Partial<Evidence>={})=>assess(route,price,{history:history as Evidence['history'],active:0,
+    blocker:null,task_id:'nytt',...extra},req,'ws','skriva',now);
+  assert.equal(INNEHALL_TAK,3);
+  // Två omdömen (flagga och format) i andra uppdrag: valbar, också med ett nyare kvitto.
+  assert.equal(bed([kvitto,omdome(1,2),omdome(2,5,'gpt-6-luna: ogiltigt strukturerat svar: inget JSON-block')]).eligible,true);
+  // Tre inom 24 timmar, blandat flagga och format, oavsett uppdrag och nyare kvitto: spärrad.
+  const tre=[kvitto,omdome(1,2),omdome(2,5,'gpt-6-luna: ogiltigt strukturerat svar: inget JSON-block'),omdome(3,23)];
+  const a=bed(tre);
+  assert.equal(a.eligible,false); assert.equal(a.reason,INNEHALL_TAK_REASON);
+  // Det äldsta klingar av ur fönstret: åter valbar.
+  assert.equal(bed([kvitto,omdome(1,2),omdome(2,5),omdome(3,24.01)]).eligible,true);
+  // Driftfel räknas inte; provbänken undantas.
+  assert.equal(bed([kvitto,omdome(1,2,'gpt-6-luna: HTTP 500'),omdome(2,3,'gpt-6-luna: HTTP 500'),omdome(3,4,'gpt-6-luna: HTTP 500')]).reason,'eligible');
+  assert.equal(bed(tre,{provbank:true}).eligible,true);
+  // Deltagranskningen av 1114a393: en låst väg (byggorder, utredning, lås) spärras aldrig av taket.
+  assert.equal(bed(tre,{last:true}).eligible,true);
+  // Taket gäller klassen: omdömen i en annan klass räknas inte (evidence läser per klass; assess filtrerar också).
+  assert.equal(bed([kvitto,omdome(1,2,undefined,'granska'),omdome(2,3,undefined,'granska'),omdome(3,4,undefined,'granska')]).eligible,true);
+});
+
+Deno.test('G0 2026-12-02 (356): efter en styrflagga i planeringen går nästa anrop i samma uppdrag till en annan familj',()=>{
+  const now=new Date('2026-12-02T18:00:00Z');
+  const req={messages:[{role:'user',content:'planera'}],max_tokens:100};
+  const pris=(r: Route)=>({provider:r.provider,model:r.model,aktiv:true,sek_per_mtok_in:1,sek_per_mtok_out:1} as Price);
+  const luna={provider:'openai',model:'gpt-6-luna',ordning:1} as Route;
+  const mistral={provider:'mistral',model:'mistral-medium',ordning:2} as Route;
+  const flagga={id:'f1',provider:'openai',model:'gpt-6-luna',workspace_id:'ws',klass:'skriva',status:'fel',
+    created_at:'2026-12-02T17:59:00Z',tokens_out:40,kostnad_sek:0.02,godkand:null,task_id:'plan-1',
+    fel:'governance_escalation: [GOVERNANCE_FLAG] Regel: projektisolering krävs'};
+  const kandidater=(task: string)=>[luna,mistral].map(r=>({route:r,assessment:assess(r,pris(r),
+    {history:r.provider==='openai'?[flagga]:[],active:0,blocker:null,task_id:task},req,'ws','skriva',now)}));
+  // I samma uppdrag är Luna utesluten efter sin flagga; i ett annat uppdrag är båda valbara.
+  const samma=rank(kandidater('plan-1'),'plan-1:2');
+  assert.deepEqual(samma.map(x=>x.route.provider),['mistral']);
+  const annat=rank(kandidater('plan-2'),'plan-2:1');
+  assert.deepEqual(annat.map(x=>x.route.provider).sort(),['mistral','openai']);
+});
+
+Deno.test('Deltagranskning 1114a393: taket gäller bara textklasser och aldrig en låst väg',()=>{
+  const now=new Date('2026-12-03T12:00:00Z');
+  const route={provider:'openai',model:'gpt-6-luna',ordning:1} as Route;
+  const price={provider:'openai',model:'gpt-6-luna',aktiv:true,sek_per_mtok_in:1,sek_per_mtok_out:1} as Price;
+  const req={messages:[{role:'user',content:'x'}],max_tokens:100};
+  const rader=(klass:string)=>[1,2,3].map(n=>({id:'o'+n,provider:'openai',model:'gpt-6-luna',workspace_id:'ws',klass,
+    status:'fel',created_at:new Date(now.getTime()-n*3600_000).toISOString(),tokens_out:10,kostnad_sek:0.01,godkand:null,
+    fel:n===2?'gpt-6-luna: ogiltigt strukturerat svar: inget JSON-block':'governance_escalation: [GOVERNANCE_FLAG] Regel: x',
+    task_id:'t'+n}));
+  const bed=(klass:string,last=false)=>assess(route,price,{history:rader(klass),active:0,blocker:null,task_id:'nytt',last},
+    req,'ws',klass,now);
+  // Låst väg med tre omdömen: fortfarande vald.
+  assert.equal(bed('skriva',true).eligible,true);
+  // koda-liten (och övriga i STYRFLAGGA_ESKALERAR) med tre omdömen: fortfarande vald.
+  for (const klass of ['koda-liten','koda-stor','granska']) assert.equal(bed(klass).eligible,true,klass);
+  // skriva med tre omdömen: spärrad.
+  const s=bed('skriva');
+  assert.equal(s.eligible,false); assert.equal(s.reason,INNEHALL_TAK_REASON);
 });
