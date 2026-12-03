@@ -192,6 +192,7 @@ class RecoveryRunnerTests(unittest.TestCase):
             writes = []
             scope = {"time": types.SimpleNamespace(time=lambda: 0), "json": json,
                      "STALE_PLACEHOLDERS": [], "REMOVED_TOOLS": [], "now_iso": lambda: "now",
+                     "PROJEKTLEDARE_KRITISKT_HUVUD": types.SimpleNamespace(match=lambda goal: None),
                      "set_task_status": lambda c, t, fields, owner: writes.append(fields)}
             exec(compile(ast.Module(body=[node], type_ignores=[]), "worker_v1_2.py", "exec"), scope)
             fake = types.ModuleType("scripts.modellanslutning_aterprov")
