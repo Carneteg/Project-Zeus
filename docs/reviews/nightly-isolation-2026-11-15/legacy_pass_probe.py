@@ -200,6 +200,12 @@ def main():
                 # which this probe never installs (see above). 386 only retries a rejected baseline analysis and lets the
                 # current state cite the idea's demand excerpt, not the three legacy consumers measured here.
                 continue
+            if number == 401:
+                # 401 (the project pulse and per-project service register) checks at the top that 273's connection actions,
+                # 376's delivery receipts, the stop guard and other production tables and columns exist, which this probe's
+                # base does not reproduce with certainty. 401 only adds its own table, functions, an answer trigger and a
+                # cron job, and does not touch the three legacy consumers measured here.
+                continue
             if number == 399:
                 # 399 requires the production sources of 279's connection gate, 386 and 335's self-test (checked by md5),
                 # which this probe's base does not reproduce. 399 only changes how a reconcile blocks model connections
