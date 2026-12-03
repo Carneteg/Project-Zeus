@@ -37,7 +37,7 @@ class VerdictTest(unittest.TestCase):
 
     def test_verify_completion_godkanner_svenskt_svar(self):
         client = mock.Mock()
-        client.messages.create.return_value = SimpleNamespace(content=[
+        client.messages.create.return_value = SimpleNamespace(stop_reason="end_turn", content=[
             SimpleNamespace(type="text", text="VERIFIERAT ÅTGÄRD: AVFÄRDA")])
         with mock.patch.object(agent, "_model_client", return_value=client), \
              mock.patch.object(agent, "_track_usage"):
