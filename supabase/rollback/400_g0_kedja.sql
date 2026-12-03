@@ -29,7 +29,7 @@ begin
   if md5(pg_get_functiondef('public.zeus_byggorder_vantar(uuid)'::regprocedure)) not in ('0c53f802ac9402d8da704bd6621e5dbb', '6a8f539de1c65d9c7e633fe045ddf2e5') then
     raise exception '400 återställning: oväntad källa för public.zeus_byggorder_vantar(uuid); ingenting ändrat';
   end if;
-  if md5(pg_get_functiondef('public.zeus_moln_begar_bygge_intern()'::regprocedure)) not in ('94b94f6d20394fb04f681aa08cc81553', '75e60203e61a6d814e42cb84bd79c05d') then
+  if md5(pg_get_functiondef('public.zeus_moln_begar_bygge_intern()'::regprocedure)) not in ('709ced2c7063f9fb1262b4a81cbc9a4a', '75e60203e61a6d814e42cb84bd79c05d') then
     raise exception '400 återställning: oväntad källa för public.zeus_moln_begar_bygge_intern(); ingenting ändrat';
   end if;
   if md5(pg_get_functiondef('public.zeus_projektbygge_klar_388(uuid)'::regprocedure)) not in ('2e7112ba3502a3bf79ec82388b6ea145', 'd0af9e1ade32cbb191e857372cf0f104') then
@@ -112,6 +112,14 @@ begin
     efter := fore;
     efter := replace(efter, $n$  perform zeus_budget_globalt_lasa();  -- 252
   if zeus_order_budgetbrist_400(o.id) > 0 then  -- 400: projektets byggbudget, prövad efter låset
+    -- 400: en händelse per order och timme när starten nekas efter omprövningen.
+    if not exists (select 1 from agent_events e where e.event_type = 'budget400_start_nekad'
+                    and e.data ->> 'order_id' = o.id::text and e.created_at > now() - interval '1 hour') then
+      insert into agent_events (event_type, data)
+      values ('budget400_start_nekad', jsonb_build_object('project_id', o.project_id, 'order_id', o.id,
+                                                          'del_nr', o.del_nr, 'brist_sek', zeus_order_budgetbrist_400(o.id),
+                                                          'migration', '400'));
+    end if;
     return null;
   end if;$n$, $g$  perform zeus_budget_globalt_lasa();  -- 252$g$);
     if md5(efter) <> '75e60203e61a6d814e42cb84bd79c05d' then raise exception '400 återställning: public.zeus_moln_begar_bygge_intern() blev inte den gamla'; end if;

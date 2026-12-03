@@ -907,6 +907,14 @@ declare
   gammal constant text := $g$  perform zeus_budget_globalt_lasa();  -- 252$g$;
   ny constant text := $n$  perform zeus_budget_globalt_lasa();  -- 252
   if zeus_order_budgetbrist_400(o.id) > 0 then  -- 400: projektets byggbudget, prövad efter låset
+    -- 400: en händelse per order och timme när starten nekas efter omprövningen.
+    if not exists (select 1 from agent_events e where e.event_type = 'budget400_start_nekad'
+                    and e.data ->> 'order_id' = o.id::text and e.created_at > now() - interval '1 hour') then
+      insert into agent_events (event_type, data)
+      values ('budget400_start_nekad', jsonb_build_object('project_id', o.project_id, 'order_id', o.id,
+                                                          'del_nr', o.del_nr, 'brist_sek', zeus_order_budgetbrist_400(o.id),
+                                                          'migration', '400'));
+    end if;
     return null;
   end if;$n$;
   efter text;
@@ -915,7 +923,7 @@ begin
     raise exception '400: byggstartens budgetlås finns inte exakt en gång';
   end if;
   efter := replace(fore, gammal, ny);
-  if md5(efter) is distinct from '94b94f6d20394fb04f681aa08cc81553' then
+  if md5(efter) is distinct from '709ced2c7063f9fb1262b4a81cbc9a4a' then
     raise exception '400: oväntad zeus_moln_begar_bygge_intern efter ändring (md5 %)', md5(efter);
   end if;
   execute efter;
@@ -950,6 +958,8 @@ declare
   pl zeus_byggplaner;
   r jsonb;
   v_res text;
+  v_stoppade text;
+  v_ersatta text;
 begin
   if new.status = 'ja' then
     -- Höjningen är högst det belopp som stod i frågan; en brist som har vuxit sedan dess ger en ny fråga nedan.
@@ -1009,21 +1019,35 @@ begin
     -- Ordrar: den godkända planen ersätts som när en ny planversion godkänns (zeus_byggplan_godkann_intern): ordrar
     -- som inte har startat stoppas, delar som byggs eller granskas går klart, och planeringen släpper så att Zeus
     -- föreslår en plan inom budgeten (ägarens kommentar säger taket).
+    v_res := 'Budgeten står kvar (400).';
     if v_plan is null and zeus_projekt_restbrist_400(new.project_id) > 0 then
       perform set_config('zeus.byggorder_fn', '1', true);
-      update zeus_byggorder o set status = 'stoppad', uppdaterad_at = now(),
-             utfall = 'Budgeten räcker inte och ägaren höjde den inte (400); Zeus föreslår en plan inom budgeten.'
-       where o.project_id = new.project_id and o.status = 'planerad' and o.task_id is null
-         and exists (select 1 from zeus_byggplaner x where x.id = o.plan_id and x.status = 'godkand');
+      with s as (
+        update zeus_byggorder o set status = 'stoppad', uppdaterad_at = now(),
+               utfall = 'Budgeten räcker inte och ägaren höjde den inte (400); Zeus föreslår en plan inom budgeten.'
+         where o.project_id = new.project_id and o.status = 'planerad' and o.task_id is null
+           and exists (select 1 from zeus_byggplaner x where x.id = o.plan_id and x.status = 'godkand')
+        returning o.del_nr, o.titel)
+      select string_agg('del ' || del_nr || ' (' || coalesce(titel, 'utan titel') || ')', ', ' order by del_nr)
+        into v_stoppade from s;
       perform set_config('zeus.byggorder_fn', '1', true);
-      update zeus_byggplaner set status = 'ersatt', beslutad_at = coalesce(new.besvarad_at, now()) - interval '1 second'
-       where project_id = new.project_id and status = 'godkand';
+      with e as (
+        update zeus_byggplaner set status = 'ersatt', beslutad_at = coalesce(new.besvarad_at, now()) - interval '1 second'
+         where project_id = new.project_id and status = 'godkand'
+        returning version)
+      select string_agg(version::text, ', ' order by version) into v_ersatta from e;
       perform set_config('zeus.byggorder_fn', '', true);
+      -- Synligt för ägaren: vilka delar som stoppades och att planen ersattes.
+      v_res := v_res || ' Stoppade delar: ' || coalesce(v_stoppade, 'inga') || '. '
+               || case when v_ersatta is not null
+                       then 'Byggplanen version ' || v_ersatta || ' ersattes; Zeus föreslår en plan inom budgeten.'
+                       else 'Ingen godkänd plan att ersätta.' end;
       insert into agent_events (event_type, data)
       values ('budget400_nej', jsonb_build_object('project_id', new.project_id, 'agarbeslut', new.id,
-                                                  'brist_sek', new.detaljer::jsonb ->> 'brist_sek', 'migration', '400'));
+                                                  'brist_sek', new.detaljer::jsonb ->> 'brist_sek',
+                                                  'stoppade', v_stoppade, 'ersatta_planer', v_ersatta,
+                                                  'migration', '400'));
     end if;
-    v_res := 'Budgeten står kvar (400).';
   end if;
   update zeus_agarbeslut set status = 'verkstalld', verkstalld_at = now(), resultat = left(v_res, 2000) where id = new.id;
   return null;
@@ -1218,7 +1242,7 @@ begin
   --   zeus_byggplan_fran_beslutsko()           cc024fda5271b81be9742311bb2795cc -> 0d7d48fa129d2c6b98997deb57281a19
   --   zeus_verkstall_plan_370()                b9d1fe052e69ef9d3942dac92ee3b886 -> c686dd0678ce38bc2980ae05c15e5ad3
   --   zeus_byggorder_vantar(uuid)              6a8f539de1c65d9c7e633fe045ddf2e5 -> 0c53f802ac9402d8da704bd6621e5dbb
-  --   zeus_moln_begar_bygge_intern()           75e60203e61a6d814e42cb84bd79c05d -> 94b94f6d20394fb04f681aa08cc81553
+  --   zeus_moln_begar_bygge_intern()           75e60203e61a6d814e42cb84bd79c05d -> 709ced2c7063f9fb1262b4a81cbc9a4a
   --   zeus_projektbygge_klar_388(uuid)         d0af9e1ade32cbb191e857372cf0f104 -> 2e7112ba3502a3bf79ec82388b6ea145
   --   zeus_selftest_kort_startunderlag_332()   fc8e28f728be9e59e41c8c27d99e9af1 -> 95f142edb86b6b7ee2e2fdde4c3df4e6
   --   zeus_selftest_inga_smatak_252()          6f0ff1c4c1f6e6c975ac292eba3fa763 -> 7dfc66dd10c8fd39b84b1753fb67aadd
@@ -1230,7 +1254,7 @@ begin
     and md5(pg_get_functiondef('public.zeus_byggplan_fran_beslutsko()'::regprocedure)) = '0d7d48fa129d2c6b98997deb57281a19'
     and md5(pg_get_functiondef('public.zeus_verkstall_plan_370()'::regprocedure)) = 'c686dd0678ce38bc2980ae05c15e5ad3'
     and md5(pg_get_functiondef('public.zeus_byggorder_vantar(uuid)'::regprocedure)) = '0c53f802ac9402d8da704bd6621e5dbb'
-    and md5(pg_get_functiondef('public.zeus_moln_begar_bygge_intern()'::regprocedure)) = '94b94f6d20394fb04f681aa08cc81553'
+    and md5(pg_get_functiondef('public.zeus_moln_begar_bygge_intern()'::regprocedure)) = '709ced2c7063f9fb1262b4a81cbc9a4a'
     and md5(pg_get_functiondef('public.zeus_projektbygge_klar_388(uuid)'::regprocedure)) = '2e7112ba3502a3bf79ec82388b6ea145'
     and md5(pg_get_functiondef('public.zeus_selftest_inga_smatak_252()'::regprocedure)) = '7dfc66dd10c8fd39b84b1753fb67aadd'
     and md5(pg_get_functiondef('public.zeus_selftest_kort_startunderlag_332()'::regprocedure)) = '95f142edb86b6b7ee2e2fdde4c3df4e6',

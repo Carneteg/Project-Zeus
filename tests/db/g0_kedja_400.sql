@@ -642,6 +642,12 @@ begin
     raise exception '400: nej om ordrar: frågor %, order %, plan %, hinder %', n,
       (select status from zeus_byggorder where id = ob), (select status from zeus_byggplaner where id = pl), h;
   end if;
+  -- Ägarbeslutets resultat säger vilka delar som stoppades och att planen ersattes.
+  if (select resultat from zeus_agarbeslut where id = fr) not like '%Stoppade delar: del 7 (Stor del).%'
+     or (select resultat from zeus_agarbeslut where id = fr) not like '%Byggplanen version % ersattes%' then
+    raise exception '400: nej om ordrar: resultatet saknar stoppade delar eller ersatt plan: %',
+      (select resultat from zeus_agarbeslut where id = fr);
+  end if;
   -- D-1: ett ärende som stängs utifrån (till exempel av 261) öppnas inte igen av svepet.
   pid := pg_temp.projekt('Prov 400 delta stängt', '["Besökaren kan lämna en intresseanmälan i ett formulär","Sidan fungerar på mobil","Texten är saklig"]', null);
   o := pg_temp.order_for(pid, array['x'], 1);
