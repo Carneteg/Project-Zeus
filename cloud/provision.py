@@ -92,7 +92,10 @@ JOB_KEYS = {'project_id','slug','repo','team_id','lease','run_id','existing_proj
 
 def identity(job):
     # 237: the job also says whether the repository is imported; older databases do not send the key.
-    if (not isinstance(job, dict) or set(job) not in (JOB_KEYS, JOB_KEYS | {'importerad'}, JOB_KEYS | {'importerad', 'repo_id'})
+    # 398: an optional 'mall' names the project template (MALLAR); older databases do not send it.
+    if isinstance(job, dict) and 'mall' in job and job['mall'] not in MALLAR:
+        raise Blocked('system', 'configuration')
+    if (not isinstance(job, dict) or set(job) - {'mall'} not in (JOB_KEYS, JOB_KEYS | {'importerad'}, JOB_KEYS | {'importerad', 'repo_id'})
             or job.get('importerad', False) not in (True, False)
             or not (job.get('repo_id') is None or (isinstance(job['repo_id'], str) and re.fullmatch('[1-9][0-9]{0,19}', job['repo_id'])))
             or not _uuid(job['project_id']) or not _uuid(job['lease'])
@@ -655,6 +658,24 @@ def run_underlag_one(*, run_id, rpc, github_token, storage, request=bounded_requ
 
 MALL = Path(__file__).resolve().parents[1] / 'projektmall'
 MALL_MAX = 48000
+# 398: the project templates by name. Builder 4 (projektmall/ and the workflows) adds templates here and fills
+# mall_for_plan; this module only seeds the template the job names, and an unknown name is refused.
+MALLAR = {'statisk': MALL}
+
+
+def mall_for_plan(plan):
+    """398: the template name (a key in MALLAR) for an approved build plan (zeus_byggplaner: 'delar', 'motivering').
+
+    The interface is fixed: one argument (the plan as a dict, or None) and a name back. Until more templates exist
+    every plan gets the static template. Never raises: an unknown or malformed plan also gets 'statisk'."""
+    return 'statisk'
+
+
+def mall_rot(mall):
+    """398: the directory of a named template; an unknown name is a configuration error, never a fallback."""
+    if not isinstance(mall, str) or mall not in MALLAR:
+        raise Blocked('system', 'configuration')
+    return MALLAR[mall]
 
 
 def template_files(slug, root=MALL):
@@ -693,7 +714,7 @@ def seed_template(gh, path, job, marker, gate):
     if status != 200 or not _sha(base_tree):
         raise Blocked('github', 'transport')
     entries = [{'path': rel, 'mode': '100644', 'type': 'blob', 'content': text}
-               for rel, text in template_files(job['slug'])]
+               for rel, text in template_files(job['slug'], mall_rot(job.get('mall') or 'statisk'))]
     entries.append({'path': 'ZEUS-PROJECT.json', 'mode': '100644', 'type': 'blob',
                     'content': json.dumps(marker, sort_keys=True) + '\n'})
     gate()
@@ -818,6 +839,64 @@ def run_one(*, run_id, rpc, github_token, vercel_token, request=bounded_request)
     return receipt
 
 
+TJANST_JOB_KEYS = {'tjanst_id', 'project_id', 'team_id', 'vercel_project', 'env_namn', 'lease', 'run_id'}
+TJANST_MAX = 8000
+
+
+def tjanst_identity(job, run_id):
+    """398: one claimed project service. Every field is checked before any key is read."""
+    if (not isinstance(job, dict) or set(job) != TJANST_JOB_KEYS
+            or not _uuid(job['tjanst_id']) or not _uuid(job['project_id']) or not _uuid(job['lease'])
+            or type(job['run_id']) is not int or job['run_id'] != run_id
+            or not isinstance(job['team_id'], str) or not re.fullmatch('team_[A-Za-z0-9]+', job['team_id'])
+            or not isinstance(job['vercel_project'], str)
+            or not re.fullmatch('prj_[A-Za-z0-9]+', job['vercel_project'])
+            or not isinstance(job['env_namn'], str) or not re.fullmatch('[A-Z][A-Z0-9_]{1,63}', job['env_namn'])):
+        raise Blocked('system', 'configuration')
+    return job
+
+
+def run_tjanst_env_one(*, run_id, rpc, request=bounded_request):
+    """398: set one project service's secret as an encrypted environment variable in the project's own Vercel project.
+
+    The database hands out one service under a lease (zeus_projekt_tjanst_ta_398). The Vercel key and the secret are
+    read through the server for exactly that lease (zeus_projekt_tjanst_nyckel_398, zeus_projekt_tjanst_varde_398;
+    Vault, audited without the value). The secret goes only into the request body to api.vercel.com: never into the
+    repository, a log line, an exception text or the result, which carries a fixed code only."""
+    job = rpc('zeus_projekt_tjanst_ta_398', {'p_run_id': run_id})
+    if job is None:
+        return {'status': 'tom_ko'}
+    job = tjanst_identity(job, run_id)
+    args = {'p_tjanst': job['tjanst_id'], 'p_lease': job['lease'], 'p_run_id': run_id}
+    try:
+        try:
+            token = rpc('zeus_projekt_tjanst_nyckel_398', args)
+            secret = rpc('zeus_projekt_tjanst_varde_398', args)
+        except Blocked:
+            raise
+        except Exception:
+            raise Blocked('system', 'credentials') from None
+        if not isinstance(secret, str) or not 8 <= len(secret) <= TJANST_MAX:
+            raise Blocked('system', 'credentials')
+        vc = API('vercel', token, request)
+        path = ('/v10/projects/' + job['vercel_project'] + '/env?upsert=true&teamId=' + job['team_id'])
+        status, svar = vc.call(path, method='POST', data={
+            'key': job['env_namn'], 'value': secret, 'type': 'encrypted', 'target': ['production', 'preview']})
+        secret = None
+        if status not in (200, 201):
+            vc.denied(status, svar)
+        result = {'ok': True}
+    except Blocked as error:
+        secret = None
+        result = {'ok': False, 'service': error.service, 'code': error.code}
+    receipt = rpc('zeus_projekt_tjanst_resultat_398', {**args, 'p_resultat': result})
+    if (not isinstance(receipt, dict) or receipt.get('tjanst_id') != job['tjanst_id']
+            or receipt.get('status') != ('satt' if result['ok'] else 'fel')):
+        raise Blocked('system', 'transport')
+    return {'status': receipt['status'], 'tjanst_id': job['tjanst_id'],
+            **({} if result['ok'] else {'code': result['code']})}
+
+
 def main():
     try:
         if (not PROVISIONING_APPROVED or os.environ.get('GITHUB_REPOSITORY') != 'Carneteg/Project-Zeus'
@@ -853,6 +932,17 @@ def main():
             print(json.dumps(result, ensure_ascii=True))
             if result['status']=='tom_ko':
                 break
+        # 398: the projects' services (Stripe, e-mail, Supabase, API keys) into their own Vercel projects, from Vault
+        # through the server. Before migration 398 is installed the RPC does not exist; nothing above is affected.
+        try:
+            for _ in range(5):
+                result = run_tjanst_env_one(run_id=run, rpc=rpc)
+                print(json.dumps({'tjanst': result['status'], **({'code': result['code']} if 'code' in result else {})},
+                                 ensure_ascii=True))
+                if result['status'] == 'tom_ko':
+                    break
+        except Exception:
+            print('{"tjanst":"oklar"}')
         # 237: the projects' own material, read-only, for the baseline (a bounded batch).
         key = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
         def underlag_token(job):
