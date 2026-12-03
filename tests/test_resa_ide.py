@@ -54,13 +54,14 @@ KORT = {
     "efterfragan": [{"belagg": "Forumtrådar om missade samtal", "kalla": "Exempelkälla",
                      "url": "https://example.com/belagg"}],
 }
-AUTO_KRITERIER = ["Kostnaden överstiger aldrig den godkända budgeten",
-                  "Inga siffror eller prestandapåståenden publiceras utan källa eller mätning",
-                  "Resultatet redovisas med källor eller mätningar före nästa beslut"]
+AUTO_KRITERIER = ["Lediga tider visas för vald dag",
+                  "En skickad bokning bekräftas på skärmen",
+                  "En upptagen tid går inte att boka"]
 KRITERIER = ["Köpknappen leder till Stripe", "Mobilvyn har inga horisontella rullister",
              "Priset syns ovanför vecket på desktop"]
 UTLATANDE = ("KÖR med villkor.\nEFFORT: S — en enkel sida\nTEKNISK SVÅRIGHET: LÅG — statisk sajt\n"
-             "AFFÄRSPOTENTIAL: MEDEL — tydligt problem")
+             "AFFÄRSPOTENTIAL: MEDEL — tydligt problem\n"
+             + "\n".join(f"Produktprov: {krav}" for krav in AUTO_KRITERIER))
 
 
 def nu():
@@ -584,7 +585,7 @@ class ResaIdeFranFil(unittest.TestCase):
         self.assertIn("max 300", p.inner_text("[data-idea-action=approve]"))
         p.check("[data-idea-mandat=publicera]")
         # Acceptanskriterierna sätts automatiskt (Tobias 2026-10-31); inget att fylla i.
-        self.assertEqual(p.locator("#ideaDetail .idea-kriterier-auto li").count(), 3)
+        self.assertEqual(p.input_value("[data-idea-kriterier]").splitlines(), AUTO_KRITERIER)
         self._fyll("[data-idea-designref]", "https://example.com/referens.png")
         p.click("[data-idea-action=approve]")
         p.wait_for_selector("#ideaDetail [data-idea-status=godkand]", timeout=15000)
@@ -1100,7 +1101,7 @@ class ResaIdeFranFil(unittest.TestCase):
 
     def test_acceptance_criteria_are_set_automatically(self):
         """Tobias 2026-10-31: "jag tycker inte jag skall behöva ange acceptanskriterier alls". Kriterierna
-        visas som en lista ur Styrelsens nästa tester och stoppvillkor och skickas med godkännandet."""
+        hämtas ur Styrelsens produkttester och skickas med godkännandet."""
         p = self.page
         self._logga_in()
         self._ladda_upp("En idé med Styrelsens förslag.")
@@ -1110,20 +1111,14 @@ class ResaIdeFranFil(unittest.TestCase):
         ide.update(status="vantar_godkannande", board_kod="VÄNTA", board_version=1, board_sha=SHA,
                    domare_utlatande="VÄNTA: rimligt", board_utlatande=(
                        "VÄNTA. Säkerhet: medel.\nStoppvillkor (ANTAGANDEN): färre än 3 av 10 team känner igen problemet; "
-                       "kostnad över 500 kr/mån.\nNästa 3 tester: (1) Tio problemintervjuer med betalande team. "
-                       "(2) En betalsignal i form av pilot eller förbeställning. (3) Mätdemo efter separat beslut."))
+                       "kostnad över 500 kr/mån.\n"
+                       + "\n".join(f"Produktprov: {krav}" for krav in AUTO_KRITERIER)))
         p.click("#ideaUploadRefresh")
         self._visa_ide()
-        p.wait_for_selector("#ideaDetail .idea-kriterier-auto li", timeout=15000)
-        self.assertEqual(p.locator("#ideaDetail .idea-kriterier-auto select, #ideaDetail [data-idea-kriterie-val]").count(), 0, "inga rullgardiner")
-        self.assertTrue(p.is_hidden("[data-idea-kriterier]"), "ingen fritextruta")
-        punkter = p.locator("#ideaDetail .idea-kriterier-auto li").all_inner_texts()
-        self.assertEqual(punkter, ["Tio problemintervjuer med betalande team",
-                                   "En betalsignal i form av pilot eller förbeställning",
-                                   "Mätdemo efter separat beslut",
-                                   "Stoppa om färre än 3 av 10 team känner igen problemet",
-                                   "Stoppa om kostnad över 500 kr/mån"])
-        self.assertIn("5 st, sätts automatiskt", p.inner_text("[data-idea-summary]"))
+        p.wait_for_selector("[data-idea-kriterier]", timeout=15000)
+        punkter = p.input_value("[data-idea-kriterier]").splitlines()
+        self.assertEqual(punkter, AUTO_KRITERIER)
+        self.assertIn("3 st", p.inner_text("[data-idea-summary]"))
         for post in ("bygge", "verktyg", "annonser", "utskick"):
             self._fyll(f"[data-idea-budget={post}]", "0")
         p.click("[data-idea-action=approve]")
