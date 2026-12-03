@@ -30,6 +30,8 @@ Efter #1292 och #1294 är grenen samkörd med huvudgrenen på `bf4972e5`. Slutpr
 
 Efter G0-stapeln (#1236) är grenen synkad med `main` på `aa17722895d87d4d4c2642dfad00d1328f99ba5a`. Körschemat innehåller även huvudgrenens 401 i `slut-2`. Migration 392, dess återställning och dess prov har samma innehåll som på den granskade revisionen `dc2b3e77359a9d8873223a0189efefaa48756c6c`. Den nya revisionen följs upp med fristående granskning och ordinarie CI på #1222.
 
+Den 3 december synkades #1222 med `main` på `bca0fa4a110786331c46f50043fd66645ccc708a` efter driftsättningen av 399, 400 och 401. `STATUS.json` bevarar huvudgrenens tre driftkvitton och anger fortfarande 392 som ej i drift. SQL, återställning och prov för 392 kommer från `60c8a5913cbd30bf30911bb130b0e450b4667212`. Nästa steg är fristående granskning och ordinarie CI för den synkade revisionen.
+
 ```sh
 python3 -m unittest cloud.test_projektslut_verifierare cloud.test_projektslut_prov
 sh tests/db/projektslut_verifierare_392.sh zeus_selftest

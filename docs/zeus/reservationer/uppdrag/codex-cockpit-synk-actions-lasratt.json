@@ -1,0 +1,15 @@
+{
+  "id": "codex-cockpit-synk-actions-lasratt",
+  "vad": "Låt de två befintliga Cockpit-synkjobben läsa vilka GitHub Actions-körningar som gav en PR dess CI.",
+  "kedjesteg": "Kommandobryggans versionsbundna ägarunderlag för #1209, enligt #1243.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-granskare på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": ".github/workflows/zeus-arbetslage-synk.yml (sync), .github/workflows/zeus-agarbeslut.yml (synk), cloud/test_arbetslage_workflow.py, tests/test_agarbeslut.py (WorkflowKostnad), de två workflow-hasharna i cloud/test_workflow_secret_boundary.py och egen reservationsrad.",
+  "klart": "Båda synkjobben får actions: read för den befintliga GET-läsningen. Prov binder effektiva rättigheter till fyra läsrätter för varje synkjobb. Befintliga händelser och verkställarens rättigheter bevaras.",
+  "gren": "codex/cockpit-synk-actions-lasratt",
+  "kraver_tobias": "Skyddad merge av beslutsköns workflow och kontrolltest. Merge av #1209 kräver sitt eget versionsbundna ägarkort.",
+  "pr": null,
+  "lage": "Reserverat i #143 den 3 december. Synkjobben visade otillräcklig behörighet vid avläsningen av #1209."
+}

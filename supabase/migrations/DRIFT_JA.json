@@ -797,6 +797,27 @@
       "kalla": "Tobias i Claude Code-sessionen 2026-12-02 cirka 08:10 CET, ordagrant: \"drift-ja på 386 d3c8bf97b45c2ebcb6cbf5b062a7111ff108935f58e6579969c9f0ab2575cdc6. du mergar DRIFT_JA för 386.\" Gäller migration 386 (omförsök av nekad baslinjeanalys, #1211 mergad d33e820c). sha256 för SQL-filen och återställningen räknade om på main 5d60817f. Förkontrollerna i 386 läser md5 för zeus_pastaende_kontroll, zeus_baslinjehinder_fraga_270 och 352:s självtest i drift. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
       "sql_sha256": "d3c8bf97b45c2ebcb6cbf5b062a7111ff108935f58e6579969c9f0ab2575cdc6",
       "rollback_sha256": "e0cb08bba0d2a5215fdbbb7db78b7ccf2511c8d53a8f19c0c3e81ba1449a04d0"
+    },
+    "399": {
+      "datum": "2026-12-03",
+      "citat": "drift-ja 399 df88483830810deb0bc6611a107f4fcf8685155832377b52ef3ab53f764e313e, 400 5116910dda03c2301c07758efd8e061f9eda32f138af6fc9a084c567ea337759, 401 9b0f367f9acc119d76a0b0f56921f2eb939335f6554dcc1cdc17013c77ec422f",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-03 cirka 16:40 CET, ordagrant: \"drift-ja 399 df88483830810deb0bc6611a107f4fcf8685155832377b52ef3ab53f764e313e, 400 5116910dda03c2301c07758efd8e061f9eda32f138af6fc9a084c567ea337759, 401 9b0f367f9acc119d76a0b0f56921f2eb939335f6554dcc1cdc17013c77ec422f\". Mandat för merge av DRIFT_JA tidigare samma pass, ordagrant: \"Du mergar Drift ja för 399,400 och 401\". Gäller migration 399 (avstämning som klingar av (#1292, abdfb8ae)). sha256 för SQL-filen och återställningen räknade om på main aa177228. Driftordning 399 → 400 → 401; 400 körs bara när inga molnkörningar eller kvitton pågår. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "df88483830810deb0bc6611a107f4fcf8685155832377b52ef3ab53f764e313e",
+      "rollback_sha256": "09472609901af801ea6acf83b248319161f9d68f282e421b32d55433d58cbd49"
+    },
+    "400": {
+      "datum": "2026-12-03",
+      "citat": "drift-ja 399 df88483830810deb0bc6611a107f4fcf8685155832377b52ef3ab53f764e313e, 400 5116910dda03c2301c07758efd8e061f9eda32f138af6fc9a084c567ea337759, 401 9b0f367f9acc119d76a0b0f56921f2eb939335f6554dcc1cdc17013c77ec422f",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-03 cirka 16:40 CET, ordagrant: \"drift-ja 399 df88483830810deb0bc6611a107f4fcf8685155832377b52ef3ab53f764e313e, 400 5116910dda03c2301c07758efd8e061f9eda32f138af6fc9a084c567ea337759, 401 9b0f367f9acc119d76a0b0f56921f2eb939335f6554dcc1cdc17013c77ec422f\". Mandat för merge av DRIFT_JA tidigare samma pass, ordagrant: \"Du mergar Drift ja för 399,400 och 401\". Gäller migration 400 (G0-kedjan (#1294, bf4972e5)). sha256 för SQL-filen och återställningen räknade om på main aa177228. Driftordning 399 → 400 → 401; 400 körs bara när inga molnkörningar eller kvitton pågår. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "5116910dda03c2301c07758efd8e061f9eda32f138af6fc9a084c567ea337759",
+      "rollback_sha256": "12a0d1e8a1e36f2c217b1493a4115fda27b95d8a5b6b1fa0b92afdb1cb1a883e"
+    },
+    "401": {
+      "datum": "2026-12-03",
+      "citat": "drift-ja 399 df88483830810deb0bc6611a107f4fcf8685155832377b52ef3ab53f764e313e, 400 5116910dda03c2301c07758efd8e061f9eda32f138af6fc9a084c567ea337759, 401 9b0f367f9acc119d76a0b0f56921f2eb939335f6554dcc1cdc17013c77ec422f",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-03 cirka 16:40 CET, ordagrant: \"drift-ja 399 df88483830810deb0bc6611a107f4fcf8685155832377b52ef3ab53f764e313e, 400 5116910dda03c2301c07758efd8e061f9eda32f138af6fc9a084c567ea337759, 401 9b0f367f9acc119d76a0b0f56921f2eb939335f6554dcc1cdc17013c77ec422f\". Mandat för merge av DRIFT_JA tidigare samma pass, ordagrant: \"Du mergar Drift ja för 399,400 och 401\". Gäller migration 401 (projektens tjänster och puls (#1293, ca971657)). sha256 för SQL-filen och återställningen räknade om på main aa177228. Driftordning 399 → 400 → 401; 400 körs bara när inga molnkörningar eller kvitton pågår. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "9b0f367f9acc119d76a0b0f56921f2eb939335f6554dcc1cdc17013c77ec422f",
+      "rollback_sha256": "01b6b12abad48155cb86a767da8948eed72db3881e6fc2208bc2b799b3769a4a"
     }
   },
   "readback_environment_audit": {
