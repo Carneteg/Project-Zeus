@@ -8,6 +8,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_board_os as base  # stubs the desktop modules and loads the worker
@@ -206,8 +207,25 @@ class IdeaScouting(unittest.TestCase):
         self.assertIn('name.startswith("board_") or name in ("idea_submit", "idea_incomplete", "systemkarta_spara", "leveranssteg_foresla", "fordelning_spara", "fordelning_besluta", "budget_begar") or name.startswith(("utskick_", "projekt_"))', src)
 
     def test_only_a_scheduled_scouting_task_gets_the_tool(self):
-        src = Path(worker.__file__).read_text(encoding="utf-8")
-        self.assertIn("if IDEA_SCOUT_MARKER in goal and task.get(\"schedule_id\")", src)
+        marker = worker.IDEA_SCOUT_MARKER
+        project = "33333333-4444-4555-8666-777777777777"
+        evidence = f"[TEXTLÄGE] [KLASS:skriva] [PROJEKTLEDARE {project}] [KRITISK] Underlag: {marker}"
+        cases = ((f"[TEXTLÄGE] {marker} Hitta idéer.", "schema", True),
+                 (f"[TEXTLÄGE] {marker} Hitta idéer.", None, False),
+                 ("[TEXTLÄGE] Följ upp.", "schema", False),
+                 (evidence, "schema", False))
+        with mock.patch.object(worker, "make_vaxel_client", return_value=None), mock.patch.object(worker, "sync_reports"):
+            for goal, schedule_id, expected in cases:
+                with self.subTest(goal=goal, schedule_id=schedule_id):
+                    db = FakeDB()
+                    task = {"id": "t1", "goal": goal, "schedule_id": schedule_id, "claimed_by": "w1"}
+                    db.rows["agent_tasks"] = [task]
+                    runner = mock.Mock(return_value={"status": "completed", "summary": "OK"})
+                    worker.run_task(db, "w1", task, 180, runner=runner)
+                    runner.assert_called_once()
+                    kwargs = runner.call_args.kwargs
+                    self.assertEqual("idea_submit" in (kwargs["board_ops"] or {}), expected)
+                    self.assertEqual("verification_evidence" in kwargs, expected)
 
     def test_the_schedule_and_the_marker_agree(self):
         sql = (REPO / "supabase" / "migrations" / "073_ideer_och_mandat.sql").read_text(encoding="utf-8")

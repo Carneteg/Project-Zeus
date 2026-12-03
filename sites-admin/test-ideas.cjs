@@ -19,19 +19,24 @@ function button(action,{budget=['100','50','0','0'],mandat=['publicera'],read=tr
  return {dataset:{ideaAction:action},closest:()=>card};
 }
 async function main(){
- {const b=setup();const t='VÄNTA (WAIT). Säkerhet: medel.\nBudget (förslag, Tobias beslutar): Bygge 0 kr.\nStoppvillkor (siffrorna är ANTAGANDEN som Tobias fastställer): färre än 3 av ca 10 intervjuade team beskriver problemet själva; under 15 anmälningar efter ca 300 riktade besök på 4 veckor; kostnad över 500 kr/mån.\nNästa 3 tester: (1) Ca 10 problemintervjuer med team som betalar för Retool. Tobias godkänner varje meddelande, ca 0 kr, ca 1 vecka. (2) Betalsignal: pilot, förbeställning eller betalt paket till angivet pris. (3) Mätdemo och kostnadskalkyl efter separat beslut.';
-  b.ctx.t=t;const f=b.run('ideaKriterieForslag(t)');
-  assert.equal(f[0],'Stoppa om färre än 3 av ca 10 intervjuade team beskriver problemet själva');
-  assert(f.includes('Ca 10 problemintervjuer med team som betalar för Retool. Tobias godkänner varje meddelande, ca 0 kr, ca 1 vecka'));
-  assert(f.includes('Mätdemo och kostnadskalkyl efter separat beslut'));
-  assert(f.every(x=>x.length>=10&&x.length<=300));assert.equal(new Set(f).size,f.length);
-  b.ctx.f=f;assert.deepEqual(b.run('ideaCriteria(f.slice(0,4).join("\\n"))'),f.slice(0,4),'förslagen klarar ideaCriteria');
-  assert.deepEqual(b.run('ideaKriterieForslag("KÖR: rimligt")'),b.run('IDEA_KRITERIE_STANDARD'),'utan tester eller stoppvillkor: bara standardraderna');
-  b.ctx.t=t;const a=b.run('ideaAutoKriterier(t)');
-  assert.deepEqual(a.slice(0,3),['Ca 10 problemintervjuer med team som betalar för Retool. Tobias godkänner varje meddelande, ca 0 kr, ca 1 vecka','Betalsignal: pilot, förbeställning eller betalt paket till angivet pris','Mätdemo och kostnadskalkyl efter separat beslut'],'testerna först');
-  assert.equal(a.length,5);assert(a[3].startsWith('Stoppa om '));b.ctx.a=a;assert.deepEqual(b.run('ideaCriteria(a.join("\\n"))'),a);
-  const s=b.run('ideaAutoKriterier("KÖR: rimligt")');assert.equal(s.length,3);b.ctx.s=s;assert.deepEqual(b.run('ideaCriteria(s.join("\\n"))'),s,'utan förslag: tre standardrader');
-  console.log('PASS acceptance criteria are set automatically from the board verdict and pass validation');}
+ {const b=setup();
+  b.ctx.svar="Produktprov: Visar vattenståndet i centimeter.\nProduktprov: Visar orten och mätningens tid.\nProduktprov: Visar ett meddelande när mätvärdet saknas.";
+  const prov=b.run('ideaAutoKriterier(svar)');
+  assert.deepEqual(Array.from(prov),["Visar vattenståndet i centimeter.","Visar orten och mätningens tid.","Visar ett meddelande när mätvärdet saknas."]);
+  assert.equal(b.run('ideaAutoKriterier("Nästa 3 tester: (1) Tre kundintervjuer.").length'),0);
+  assert.equal(b.run('ideaAutoKriterier("KÖR: rimligt").length'),0);
+  assert(b.run('ideaCriteria(ideaAutoKriterier(svar).join("\\n"),svar)'));
+  b.ctx.sammaProv = ['Vattenstånd visas i centimeter.', 'VATTENSTÅND  visas i centimeter ;', 'Vattenstånd visas i centimeter'];
+  const unika = b.run('ideaAutoKriterier(sammaProv.map(rad => "Produktprov: " + rad).join("\\n"))');
+  assert.deepEqual(Array.from(unika), [b.ctx.sammaProv[0]]);
+  assert.equal(b.run('ideaCriteria(sammaProv.join("\\n"), svar)'), null);
+  assert.equal(b.run('ideaAutoKriterier("Produktprov: ............").length'), 0);
+  b.ctx.standardfras = 'Kostnaden överstiger  aldrig den godkända budgeten . ;';
+  assert.equal(b.run('ideaAutoKriterier("Produktprov: " + standardfras).length'), 0);
+  assert.equal(b.run('ideaCriteria([standardfras, ...ideaAutoKriterier(svar)].join("\\n"), svar)'), null);
+  b.ctx.utfyllnad='Stoppa om mätstationen inte kan anges\nKostnaden överstiger aldrig den godkända budgeten\nInga siffror eller prestandapåståenden publiceras utan källa eller mätning';
+  assert.equal(b.run('ideaCriteria(utfyllnad,"Stoppvillkor: mätstationen inte kan anges.")'),null);
+ }
  let b=setup();await b.run('loadIdeas()');assert(b.run('ideaCanApprove(ideaRows[0])'));assert(b.node('ideaDetail').innerHTML.indexOf('<h3>Domaren</h3>')<b.node('ideaDetail').innerHTML.indexOf('<h3>Styrelsen</h3>'));
  for(const status of ['analys','godkand','avslagen']){b.ctx.r={...row,status};assert(!b.run('ideaCanApprove(r)'));}
  b.ctx.r={...row,domare_utlatande:null};assert(!b.run('ideaCanApprove(r)'));console.log('PASS only completed board + judge permit approval');
@@ -42,7 +47,25 @@ async function main(){
   console.log('PASS 385: an owner idea with empty demand and Zeus assumption validates and shows the assumption');}
  b=setup({rows:[{...row,titel:'<img onerror=alert(1)>',board_utlatande:'<script>bad</script>',kort:{...kort,efterfragan:[{belagg:'Frågor',kalla:'Länk',url:'https://example.org/"evil'}]}}]});await b.run('loadIdeas()');assert(!b.node('ideaDetail').innerHTML.includes('<script>bad'));assert(!b.node('ideaDetail').innerHTML.includes('<img onerror'));assert.equal(b.run('ideaSafeUrl("javascript:alert(1)")'),null);console.log('PASS escaped reports and safe source links');
  b=setup();await b.run('loadIdeas()');b.run('ideaEditing=true');b.node('ideaDetail').innerHTML='draft';await b.run('loadIdeas(false,true)');assert.equal(b.node('ideaDetail').innerHTML,'draft');console.log('PASS polling preserves open decision drafts');
+ // 388 (B5): publicera är förvalt för ägarens egen idé, inte för en idé från bevakningen; bekräftelsen nämner mandattillägg.
+ b=setup();await b.run('loadIdeas()');{const h=b.node('ideaDetail').innerHTML;assert(h.includes('data-idea-mandat="publicera" checked')&&!/data-idea-mandat="(organiskt|annonser|salja|utskick)" checked/.test(h)&&h.includes('Publicera är förvalt')&&h.includes('Nya handlingar (mandattillägg)')&&!h.includes('Mandatet ändras aldrig i efterhand'),'388: publicera förvalt för ägarens idé');}
+ b=setup({rows:[{...row,kalla:'bevakning'}]});await b.run('loadIdeas()');{const h=b.node('ideaDetail').innerHTML;assert(h.includes('data-idea-mandat="publicera">')&&!h.includes('checked')&&!h.includes('Publicera är förvalt'),'388: inget förvalt mandat för bevakningens idé');}
+ console.log('PASS 388: publish is preselected only for the owner\'s own idea');
+ // 388 (B13): ett återbrukat underlag. Den uppladdade filen tas bort bara när svarets sokvag är en annan (samma innehåll),
+ // aldrig när den är underlagets egen fil (en omsändning med samma filväg och begärande-ID).
+ for(const [egen,namn] of [[false,'annan fil'],[true,'samma fil']]){
+  const P='22222222-2222-4222-8222-222222222222',up=P+'/egen_ide.txt',bort=[];
+  b=setup({rpc:async(name,args)=>({data:{underlag_id:id,task_id:id,status:'ide_skapad',aterbrukad:true,sokvag:egen?args.p_sokvag:id+'/egen_ide.txt'},error:null})});
+  b.ctx.crypto={randomUUID:()=>P};b.ctx.sb.storage={from:()=>({upload:async()=>({error:null}),remove:async(x)=>{bort.push(...x);return {error:null};}})};
+  b.run('loadIdeaUploads=async()=>{};ideaUploadGate=()=>{}');b.ctx.fil={size:3};
+  const ok=await b.run("ideaUploadSkicka(fil,'egen_ide.txt','')");
+  assert(ok===true&&b.calls.some(c=>c.name==='zeus_ide_underlag_skicka'&&c.args.p_sokvag===up),'388: '+namn+' bekräftas');
+  assert.deepEqual(bort,egen?[]:[up],'388: '+namn+': '+(egen?'underlagets egen fil tas inte bort':'den nya kopian tas bort'));
+  assert(b.node('ideaUploadMessage').textContent.startsWith('Samma underlag var redan lämnat'),'388: '+namn+' visar det befintliga underlaget');
+ }
+ console.log('PASS 388: a reused upload removes only a different copy, never the upload\'s own file');
  b=setup({rpc:async(name,args)=>({data:{ide_id:id,project_id:id,status:'godkand',budget_sek:150,mandat:args.p_mandat},error:null})});await b.run('loadIdeas()');b.ctx.btn=button('approve');await b.run('ideaAction(btn)');assert.equal(b.calls.length,1);assert.deepEqual(b.calls[0].args,{p_ide:id,p_board_sha:sha,p_budget_bygge_sek:100,p_budget_verktyg_sek:50,p_budget_annonser_sek:0,p_budget_utskick_sek:0,p_mandat:['publicera'],p_acceptanskriterier:['Köpknappen leder till Stripe','Mobilvyn har inga rullister','Priset syns ovanför vecket'],p_designreferens:null,p_kommentar:'Kommentar'});assert.equal(b.calls[0].name,'zeus_ide_godkann_kriterier');assert(b.confirms[0].includes('1. Köpknappen leder till Stripe'));assert(b.confirms.some(x=>x.includes(sha)&&x.includes('100 kr')));console.log('PASS exact version, budget, mandate and confirmation');
+ assert(b.confirms[0].includes('Mandatet låses vid godkännandet; nya handlingar läggs till som mandattillägg')&&!b.confirms[0].includes('kan inte ändras i efterhand'),'388: bekräftelsen nämner mandattillägg');
  for(const opt of [{cardSha:'b'.repeat(64)},{budget:['','','']},{budget:['-1','0','0']},{budget:['0','0','0'],mandat:['annonser']},{budget:['0.001','0','0']}]){b=setup();await b.run('loadIdeas()');b.ctx.btn=button('approve',opt);await b.run('ideaAction(btn)');assert.equal(b.calls.length,0);}console.log('PASS stale version and invalid budgets never dispatched');
  for(const opt of [{kriterier:''},{kriterier:'Köpknappen leder till Stripe\nMobilvyn har inga rullister'},{kriterier:KRIT+'\nA1234567890\nB1234567890\nC1234567890'},{kriterier:'kort\nMobilvyn har inga rullister\nPriset syns ovanför vecket'},{kriterier:'Köpknappen leder till Stripe\nköpknappen leder till stripe\nPriset syns ovanför vecket'},{designref:'http://example.org/bild.png'},{designref:'javascript:alert(1)'}]){b=setup();await b.run('loadIdeas()');b.ctx.btn=button('approve',opt);await b.run('ideaAction(btn)');assert.equal(b.calls.length,0,JSON.stringify(opt));}
  b=setup({rpc:async(name,args)=>({data:{ide_id:id,project_id:id,status:'godkand',budget_sek:150,mandat:args.p_mandat},error:null})});await b.run('loadIdeas()');b.ctx.btn=button('approve',{designref:'https://example.org/referens.png'});await b.run('ideaAction(btn)');assert.equal(b.calls[0].args.p_designreferens,'https://example.org/referens.png');assert(b.confirms[0].includes('Designreferens: https://example.org/referens.png'));

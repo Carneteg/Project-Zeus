@@ -39,6 +39,32 @@ Samma dag svarade Tobias i ett formulär om Codex reservation av `worker_v1_2.py
 |---|---|---|---|
 | "Rättning 385 (idéintaget för G0) ändrar worker_v1_2.py, som Codex har reserverat. Får Claude skriva i den filen för 385?" | "Undantag: Claude skriver (Recommended)" | `worker_v1_2.py`, som står i Codex öppna uppdrag `codex-1185-planverifiering` | *Claudes tolkning:* ett engångsundantag. Det gäller bara 385-rättningen på grenen `claude/g0-agaruppdrag-en-mening` (`make_idea_ops`, `make_underlag_ops` och `UTKAST_INSTRUKTION`). Codex reservation i övrigt är orörd: raden `codex-1185-planverifiering` ändras inte, varken `agare`, `gren` eller skrivområdet. |
 
+## 1/12 2026: G0, intaget och statusen (388)
+
+Underlag: Codex G0-simulering 2026-12-01 (`docs/zeus/overlamning/codex-g0-simulering.md` på grenen `codex/g0-simulering`), blockerarna B13 (två underlag och två uppdrag för samma mening), B5 (publicera omarkerat i idébeslutet), B15 (projektbygget står på `vantar` fast leveranskvittona är klara) och B10 (en extra ägarfråga om steget Validering → Bygge). Inget nytt ägarbeslut; rättningen bygger på två beslut som redan står i protokollet, ordagrant:
+
+| Datum | Tobias ord, ordagrant | Var |
+|---|---|---|
+| 2026-12-01 | "uppdatera och ändra till att zeus skall lösa blockers av teknisk grund själv men affärsbeslut som skall eskaleras till mig" | Kanon 2026-12-01 i `AGENTS.md` och avsnittet 1/12 2026 nedan |
+| 2026-11-27 | "Zeus sköter steget till bygge." | Avsnittet 2026-11-27 nedan |
+
+- *Claudes tolkning:* B13, B15 och B5 är tekniska blockers enligt kanon 2026-12-01: dubbletter i intaget, en status som inte följer leveransen och ett förval i formuläret ändrar inget affärsmål, pris, budget eller åtagande. De löses i migration 388 och i Kommandobryggan utan ny ägarfråga.
+- *Claudes tolkning:* B10 genomför beslutet 2026-11-27 "Zeus sköter steget till bygge.", som ersatte valet 2026-11-25 (357) men aldrig byggdes: `zeus_steg_auto_max()` blir 2, så Zeus höjer Validering → Bygge själv, loggat och möjligt att ångra. Lansering och uppåt (första gången projektet når andra människor) frågar fortfarande ägaren. Projektets första byggplan och varje plan som höjer budgeten godkänner ägaren som förut (2026-11-27, "Bara första planen och ändrad budget (Rekommenderas)").
+- *Claudes tolkning:* B5: publicera är förkryssat i idébeslutet när idén är ägarens egen (källan `tobias`), och ägaren kan kryssa ur. Budget och övriga mandat är oförändrade, och inget godkänns utan ägarens klick. Dialogtexten "Mandatet kan inte ändras i efterhand" var fel, eftersom mandattillägg finns (334). Den rättas.
+- *Claudes tolkning:* historiska rader rörs inte. Elpriskollens projektbygge står kvar på `vantar` tills en engångsrättning körs. Den skriver befintliga rader och kräver Tobias ja; den är inte byggd (`docs/reviews/FELRAPPORT-388.md`). Väntande frågor om Validering → Bygge står också kvar tills ägaren svarar.
+- 388 är C-listad. Drift sker efter fristående GODKÄNN på exakt head, grön CI och grön G0-simulering (kanon 2026-12-01 punkt 4), med DRIFT_JA bundet till SQL-filens sha256. Det här avsnittet står i en styrfil och mergas av Tobias.
+
+## 1/12 2026: en nekad baslinjeanalys görs om i stället för att bli stående (386, grind G0)
+
+Underlag: Tobias i ett frågeformulär i Claude-sessionen 2026-12-01, efter utredningen av grind G0 (nytt projekt från ett ägaruppdrag på en mening till verifierad produktion). Utredningen (läsning av main och SELECT i drift): baslinjeanalysen för Lokal pantinsamling och Claude-BugHunter nekades fem gånger 24/11–27/11 med skälet `citatet "…" står inte i ide/efterfragan`, fast citaten står ordagrant i utdraget. 352:s citatkontroll godtar inte `ide/efterfragan` som källa för nuläget, och efter ett nej kommer varken ett nytt försök eller en fråga om Proceed eller Adjust. Orden står ordagrant.
+
+| Tobias ord, ordagrant | Gäller | Betyder i praktiken |
+|---|---|---|
+| "Rätta Zeus, kör om G0 (Recommended)" | Grind G0 och baslinjens nej | Zeus rättas så att ett nej på baslinjeanalysen ger ett nästa steg, och G0 körs om från början när rättningen är i drift. |
+| "kör alla tre förslagen" | Förslagen i samma formulär | *Claudes tolkning:* de tre delarna i uppdraget för migration 386: (1) en nekad baslinjeanalys görs om automatiskt med nejets skäl som underlag, högst två gånger, med trigger och svep varje timme, bara för analysuppdrag skapade efter installationen; (2) citatkontrollen godtar ett ordagrant citat ur idéns `ide/efterfragan` för nuläget; (3) efter sista försöket ett ärende hos claude (klass arbete), ingen ägarfråga. Vilka tre förslag formuläret visade står inte ordagrant här. |
+
+*Claudes tolkning:* av de två vägarna för citaten (godta idékortets fält som källa, eller släppa citatkravet för nuläget hos idéprojekt utan repo) är den första den minsta säkra: citatet prövas fortfarande ordagrant, `ide/efterfragan` skrivs bara av databasen ur den godkända idén, och syftet beläggs fortfarande inte ur efterfrågan. Rapporten avgör inget om efterfrågebevis (Tobias 2026-11-24: "det är jag som avgör det och inte zeus"); den visar citatet med källan, och ägaren svarar Proceed eller Adjust. Ramarna från 2026-11-27 ("Zeus skall hantera dessa") och 2026-11-30 ("Det får inte bli en ägarfråga." och "Ett stopp av det slaget ska alltid ge ett nästa steg inom en timme, så att ordern aldrig står still.") gäller också här. Mandat, budget, nycklar och nödstopp ändras inte. Pantinsamlingens och BugHunters nekade uppdrag skapades före installationen och rörs inte av 386. Migrationen kräver fristående granskning och Tobias drift-ja bundet till sha256; inget drift-ja är givet.
+
 ## 1/12 2026: tekniska blockers löser Zeus, affärsbeslut tar Tobias
 
 Underlag: Tobias i en Claude-chatt 2026-12-01 cirka 07 CET, efter en förmågeanalys av Zeus, och hans svar i ett frågeformulär samma morgon. Orden står ordagrant.
@@ -1099,3 +1125,31 @@ Tobias ord i Codex-chatten: ”du har mitt godkännande av merge och drift ja.�
 | Tid (cirka) | Tobias ord, ordagrant | Betyder i praktiken | Återstår hos Tobias |
 |---|---|---|---|
 | 17:38 | "du kn merga 1023 och 1024" | Merge-ja till Cursor för just [#1023](https://github.com/Carneteg/Project-Zeus/pull/1023) (Styrning projektvakt, C-lista `sites-admin/`) och [#1024](https://github.com/Carneteg/Project-Zeus/pull/1024) (kvitto #1008/#1014 + IDEKO #996), efter Exact GODKÄNN och grön obligatorisk CI på respektive tip. Ger ingen stående merge- eller driftroll utöver Polymorphic. | – |
+
+## Pilot för leveransprovet den 11 december (2026-12-02)
+
+Tobias föreslog att vattenståndssidan skulle ersätta Elpriskollen och svarade på rekommendationen i Codex-chatten: ”okey vi följer din rekommendation”.
+
+Vattenstånd och badtemperatur vid tre svenska badplatser blir pilot för C7/C8. Zeus ska leverera den inskickade beställningen, därefter en andra skild beställning och sedan återställa den till den första releasens funktion. Varje utfall behöver ett eget verifierat produktionskvitto. C15 fortsätter nattligen i sandlådan. Elpriskollens repo, data, historiska kvitton och egna uppdrag bevaras. Beslutet gäller valet av pilot. Budget och driftmandat följer befintliga beslut.
+
+## Skarpt driftprov av vattenpiloten 2026-12-02
+
+Tobias sade ordagrant i den pågående arbetschatten efter det isolerade provet från idé till faktisk byggstart:
+
+> då testar vi skarp driftsättning
+
+Beställningen avser att införa de granskade tekniska rättningarna och prova den befintliga vattenidén `679bfa2a-cc21-4e6a-ab19-64b1790b953b` i drift. Codex samordnar och följer upp driftprovet. Merge och drift utförs enligt gällande roller. Det separata isolerade provet finns i [#1281](https://github.com/Carneteg/Project-Zeus/pull/1281), med [slutförd körning på ebef59c0](https://github.com/Carneteg/Project-Zeus/actions/runs/46893985826).
+
+De förberedda rättningarna är #1277 på `0147919560139c15efc4a68873a59a32c075bbef`, #1278 på `b7611b53951bbf2c1d419f2bd99a73378187b5aa`, #1279 på `cf75ff3a26f9609852af830e8cbbadd07297690e` och #1280 på `84b3790934ab63f99ccc61bceb59060ee1aed3de`. Varje införande kräver fristående GODKÄNN och obligatorisk grön CI på versionen. Befintliga RPC:er används för samma idékorts omtag och för eventuella efterföljande ägarbeslut.
+
+Kostnader, projektets mandat och budget samt varje migrations versionsbundna drift-ja prövas genom projektets ordinarie gränser. Driftkvittot anger vad som faktiskt införts och vad den skarpa körningen nådde.
+
+
+### Engångsmandat för Codex i samma driftprov
+
+På den uttryckliga frågan ”Projektets AGENTS.md ger Claude rollen att merga och driftsätta och säger uttryckligen att Codex driftroll inte är avgjord. Ger du Codex engångsmandat att införa de fyra granskade rättningarna och genomföra detta skarpa driftprov när alla tester är gröna?” svarade Tobias ordagrant:
+
+> jag ger dig engångsmandatet
+> Starta driftprov
+
+Detta är engångsmandatet för Codex att genomföra införandet av de fyra ovan angivna rättningarna och det skarpa driftprovet. Det gäller detta tillfälle och de granskade versionerna. Befintliga kontroller av budget, projektspecifikt mandat och migrationernas drift-ja används i genomförandet.
