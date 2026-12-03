@@ -64,7 +64,7 @@ for n in 253 343 356 376 382 384 385 386 388; do
   grep -q "^supabase/migrations/${n}_" "$TMP/ordning" || fel "basen saknar $n"
 done
 while read -r f; do
-  case "$f" in */382_*|*/384_*|*/385_*|*/386_*|*/388_*|*/395_*) continue ;; esac
+  case "$f" in */382_*|*/384_*|*/385_*|*/386_*|*/388_*|*/395_*|*/399_*) continue ;; esac
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
