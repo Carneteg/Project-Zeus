@@ -181,7 +181,7 @@ test('rls: kommentarer och strängar granskas inte som kod', () => {
     `${ratt}/* grant select on public.x to anon; do $$ $$ */`, `${ratt}-- create materialized view m as select 1;`]) {
     eq(rlsFel(sql), [], sql);
   }
-  eq(rensa("a 'b''c' /* d */ e -- f\ng"), "a ''   e \ng");
+  eq(rensa("a 'b''c' /* d */ e -- f\ng"), "a '' e g");
 });
 
 test('rls rött: granskarens sex sätt att lura rensa() (och ett sjunde)', () => {
@@ -206,7 +206,7 @@ test('rls grönt: funktion med dollar-kropp, kapslad kommentar och vanliga citer
     `${ratt}create function g() returns int as $body$ select 1 $body$ language sql;`, `${ratt}/* a /* b */ c */`, ratt]) {
     eq(rlsFel(sql), [], sql);
   }
-  eq(rensa('a /* x /* y */ z */ b'), 'a   b');
+  eq(rensa('a /* x /* y */ z */ b'), 'a b');
 });
 
 // ---- orderfiler.js (verktyget ligger i varje mall; provet här)
@@ -216,4 +216,35 @@ test('ändring utanför ORDER.md fälls; tillåtna sökvägar går igenom', () =
   eq(filerUtanforOrder(order, ['index.html', 'src/app.js', 'tests/mall.test.js']), []);
   eq(filerUtanforOrder(order, ['secret.env', 'index.html']), ['secret.env']);
   eq(filerUtanforOrder(order, ['.github/workflows/ci.yml']), ['.github/workflows/ci.yml']);
+});
+
+test('rls rött: N1–N4 (DDL i funktionskropp, anrop på toppnivå, citerat namn som text, U&-strängar)', () => {
+  const ratt = 'create table public.x (id int, user_id uuid);\nalter table public.x enable row level security;\n'
+    + 'create policy a on public.x for select to authenticated using (auth.uid() = user_id);\n';
+  const fn = (kropp) => `${ratt}create function public.f() returns void language plpgsql as $$ begin ${kropp} end $$;`;
+  for (const [sql, ord] of [
+    [fn('alter table public.x disable row level security;'), 'funktionskropp'], // N1
+    [fn("execute 'drop policy a on public.x';"), 'funktionskropp'],
+    [fn('create policy b on public.x using (true);'), 'funktionskropp'],
+    [fn('grant select on public.x to anon;'), 'funktionskropp'],
+    [fn('revoke all on public.x from authenticated;'), 'funktionskropp'],
+    [fn('set role postgres;'), 'funktionskropp'],
+    [`${fn('perform 1;')}\nselect public.f();`, 'toppnivå'], // N2
+    [`${ratt}perform public.f();`, 'toppnivå'],
+    [`${ratt}call public.p();`, 'toppnivå'],
+    ['create table public.x (id int, user_id uuid);\nselect 1 as "alter table public.x enable row level security";\n'
+      + 'create policy a on public.x for select to authenticated using (auth.uid() = user_id);', 'enable row'], // N3
+    [`create table public.x (id int);\ncreate view public.v with (x = "security_invoker = true") as select 1;`, 'security_invoker'],
+    [`${ratt}select U&'\\0027';`, 'U&'], // N4
+    [`${ratt}select 1 as U&"a\\0022b";`, 'U&'],
+  ]) ok(rlsFel(sql).some((f) => f.includes(ord)), `${ord}: ${sql}`);
+});
+
+test('rls grönt: triggerfunktion som bara sätter new.user_id := auth.uid()', () => {
+  const sql = 'create table public.x (id int, user_id uuid);\nalter table public.x enable row level security;\n'
+    + 'create policy a on public.x for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);\n'
+    + 'create or replace function public.satt_agare() returns trigger language plpgsql as $$\n'
+    + 'begin\n  new.user_id := auth.uid();\n  return new;\nend $$;\n'
+    + 'create trigger satt_agare before insert on public.x for each row execute function public.satt_agare();';
+  eq(rlsFel(sql), []);
 });
