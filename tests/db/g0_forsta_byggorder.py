@@ -96,12 +96,22 @@ def start_worker(db, fixture, github, plan, order):
                      service=True,p=project,lease=infra["lease"],r=str(RUN_ID),stub=stub)
     assert result["status"] == "klar" and result["project_id"] == project
     assert plan["repo_last_sha"] == github.head()
+    budget_probe = Path(__file__).with_name("g0_forsta_byggorder_budget.sql")
+    blocked = db.json(budget_probe.read_text(), p=project, o=oid)
+    shortfall = order["budget_sek"] - 10
+    assert shortfall > 0 and blocked == {
+        "brist": shortfall, "vantar": True, "order_vald": False,
+        "fragor": 1, "efterfragat_belopp": shortfall,
+    }, blocked
+    print(f"G0: med 10 kr kvar väntade samma order och två svep gav en budgetfråga på {shortfall:g} kr.",
+          flush=True)
     next_order = db.json("select to_jsonb(public.zeus_moln_nasta_bygge());")
     if next_order != oid:
         diagnostic = db.json("""
 select jsonb_build_object('orderstatus',o.status,'modell',o.bygg_modell,'klass',o.klass,'budget',o.budget_sek,
  'byggare',zeus_byggorder_byggare(o.id),'molnhinder',zeus_moln_hinder(),'vantar',zeus_byggorder_vantar(o.id),
- 'budget_kvar',zeus_byggplan_kvar(o.project_id)) from zeus_byggorder o where o.id=:'o'::uuid;
+ 'projektbudget',zeus_projekt_budget_400(o.project_id),'bundet',zeus_projekt_atagande_400(o.project_id),
+ 'orderbrist',zeus_order_budgetbrist_400(o.id)) from zeus_byggorder o where o.id=:'o'::uuid;
 """, o=oid)
         raise AssertionError(f"Den ordinarie byggkön valde inte första ordern: {diagnostic}")
     job = db.json("select to_jsonb(public.zeus_moln_begar_bygge_intern());")
