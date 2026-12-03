@@ -731,6 +731,11 @@ def vercel(state, context='Vercel'):
     return {'context': context, 'state': state, 'target_url': 'https://vercel.com/zeus/zeus-polymorphic/x'}
 
 
+class SaknadProvkravsfunktion(Exception):
+    code = 'PGRST202'
+    message = 'Could not find the function public.zeus_projekt_provkrav_moln_400(p_order) in the schema cache'
+
+
 class KvittoDb(FakeDb):
     """376: databasens leveranskvitto i liten skala. De fem värden databasen själv läser (PR, head, granskad sha,
     zeus_projektbyggen.url och besöksraden) står här som fält; klar bara när alla tio finns, som
@@ -764,6 +769,9 @@ class KvittoDb(FakeDb):
         return dict(k)
 
     def rpc(self, name, args):
+        if name == 'zeus_projekt_provkrav_moln_400':
+            self.rpcs.append((name, args))
+            raise SaknadProvkravsfunktion()
         if name == 'zeus_projekt_publicerad_moln':
             self.rpcs.append((name, args))
             if self.kv is None:
@@ -808,7 +816,8 @@ class Publiceringen(Flodet):
         def publicering(order, db, gh, sha, *, sleep):
             def sov(s):
                 self.sovningar.append(s)
-            return pp.registrera_publicering(order, db, gh, sha, sleep=sov, prov=self.prov, **kw)
+            return pp.registrera_publicering(order, db, gh, sha, sleep=sov, prov=self.prov,
+                                             now=lambda: sum(self.sovningar), **kw)
         db = db or KvittoDb()
         granskare = FakeVaxel([[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
                                  'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.',
@@ -836,9 +845,9 @@ class Publiceringen(Flodet):
         gh.sha_statuses[MERGE_SHA] = [vercel('success')]
         res, db = self.kor_pub(gh, db=KvittoDb(besok_efter=2))
         self.assertTrue(res['ok'])
-        # 400: kraven frågas först; en databas utan 400 (här: inget svar) ger 376:s prov med priser.
+        # 400: kraven frågas först. En databas där just funktionen saknas ger 376:s prov med priser.
         self.assertEqual(db.namn(), ['zeus_byggorder_inlamnad', 'zeus_byggorder_granskad', 'zeus_projekt_publicerad_moln',
-                                     'zeus_projekt_provkrav_moln_400',
+                                     'zeus_projekt_provkrav_moln_400', 'zeus_projekt_provkrav_moln_400',
                                      'zeus_projekt_webblasarprov_moln', 'zeus_projekt_leveranskvitto_prova',
                                      'zeus_projekt_leveranskvitto_prova'])
         self.assertEqual(self.anrop(db, 'zeus_projekt_publicerad_moln'), [{
@@ -871,9 +880,30 @@ class Publiceringen(Flodet):
         self.assertEqual(res['publicering']['kvitto']['saknas'], ['besoksrad'])
         self.assertIn('saknas: besoksrad', res['text'])
         self.assertNotIn('alla tio', res['text'])
-        # Väntan på besöksraden är begränsad.
-        self.assertEqual(self.sovningar, [pp.BESOK_INTERVALL_S] * (pp.BESOK_VANTA_S // pp.BESOK_INTERVALL_S))
+        # 376 får två försök, vardera med databasens hela tidsfönster.
+        self.assertEqual(self.sovningar, [pp.BESOK_INTERVALL_S] * (2 * pp.BESOK_VANTA_S // pp.BESOK_INTERVALL_S))
+        self.assertEqual(res['publicering']['forsok'], 2)
         self.assertIs(self.anrop(db, 'zeus_byggorder_granskad')[0]['p_godkand'], True)
+
+    def test_sista_lasningen_kan_hitta_besok_utan_nytt_fonster(self):
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        res, db = self.kor_pub(gh, db=KvittoDb(besok_efter=8), besok_vanta_s=200, besok_intervall_s=17)
+        self.assertTrue(res['publicering']['klar'])
+        self.assertEqual(self.sovningar, [17] * 7 + [1])
+        self.assertEqual(res['publicering']['forsok'], 1)
+        self.assertEqual(len(self.anrop(db, 'zeus_projekt_publicerad_moln')), 1)
+
+    def test_prisprovet_utan_400_far_nytt_fonster_pa_samma_merge(self):
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        provsvar = iter([pris_prov(priser=0), pris_prov()])
+        res, db = self.kor_pub(gh, prov=lambda url: next(provsvar)(url))
+        self.assertTrue(res['publicering']['klar'])
+        self.assertEqual(res['publicering']['forsok'], 2)
+        forsta, andra = self.anrop(db, 'zeus_projekt_publicerad_moln')
+        self.assertEqual(forsta, andra)
+        self.assertEqual(andra['p_mergad_sha'], MERGE_SHA)
 
     def test_utan_vercelstatus_racker_inget_200_svar(self):
         gh = FakeGitHub()
@@ -1120,7 +1150,7 @@ class Webblasarprovet(unittest.TestCase):
         res = pp.registrera_publicering(order(), db, pp.GitHub('zeus-projekt/polymorphic', 'tok-1', gh), MERGE_SHA,
                                         sleep=lambda s: None, prov=lambda url: None)
         self.assertIs(res['klar'], False)
-        self.assertEqual([a['p_gick'] for n, a in db.rpcs if n == 'zeus_projekt_webblasarprov_moln'], [False])
+        self.assertEqual([a['p_gick'] for n, a in db.rpcs if n == 'zeus_projekt_webblasarprov_moln'], [False, False])
 
     def test_sida_utan_priser(self):
         res = self.kor('<html><body><p class="tom">Hämtar priser…</p><p>Spotpris i öre/kWh</p></body></html>')
@@ -1894,6 +1924,86 @@ class Publiceringen400(Publiceringen):
         self.assertEqual(fakta['markorer'], {'matvarde': '7'})
         self.assertEqual(self.prov.anrop[0][1], db.krav)
         self.assertEqual(db.arende, [self.order['order_id']])  # stänger ett eventuellt ärende
+
+    def test_sent_besok_for_400_kraver_inga_priser_eller_nytt_prov(self):
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        res, db = self.kor_pub(gh, prov=fakta_prov(), db=KvittoDb400(besok_efter=12))
+        self.assertTrue(res['publicering']['klar'])
+        self.assertEqual(sum(self.sovningar), 120)
+        self.assertEqual(res['publicering']['forsok'], 1)
+        self.assertEqual(len(self.anrop(db, 'zeus_projekt_innehallsprov_moln_400')), 1)
+
+    def test_timeout_pa_provkraven_far_inte_ersattas_av_priser(self):
+        class KravTimeout(KvittoDb400):
+            def rpc(self, name, args):
+                if name == 'zeus_projekt_provkrav_moln_400':
+                    raise TimeoutError('förbindelsen tog för lång tid')
+                return super().rpc(name, args)
+
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        res, db = self.kor_pub(gh, db=KravTimeout())
+        self.assertTrue(res['ok'])
+        self.assertFalse(res['publicering']['klar'])
+        self.assertEqual(res['publicering']['forsok'], 0)
+        self.assertEqual(self.prov.anrop, [])
+        self.assertEqual(self.anrop(db, 'zeus_projekt_webblasarprov_moln'), [])
+
+    def test_nytt_prov_anvander_400_nar_kraven_blir_tillgangliga(self):
+        class Sen400(KvittoDb400):
+            def rpc(self, name, args):
+                if name == 'zeus_projekt_provkrav_moln_400' \
+                        and not any(n == 'zeus_projekt_webblasarprov_moln' for n, _ in self.rpcs):
+                    self.rpcs.append((name, args))
+                    raise SaknadProvkravsfunktion()
+                return super().rpc(name, args)
+
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        res, db = self.kor_pub(gh, prov=fakta_prov(), db=Sen400())
+        self.assertTrue(res['publicering']['klar'])
+        self.assertEqual(res['publicering']['forsok'], 2)
+        self.assertEqual(len(self.anrop(db, 'zeus_projekt_publicerad_moln')), 1)
+        self.assertEqual(len(self.anrop(db, 'zeus_projekt_webblasarprov_moln')), 1)
+        self.assertEqual(len(self.anrop(db, 'zeus_projekt_innehallsprov_moln_400')), 1)
+
+    def test_prisprov_kvitteras_inte_om_400_aktiveras_under_webblasningen(self):
+        class Sen400(KvittoDb400):
+            har_400 = False
+
+            def rpc(self, name, args):
+                if name == 'zeus_projekt_provkrav_moln_400' and not self.har_400:
+                    raise SaknadProvkravsfunktion()
+                return super().rpc(name, args)
+
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        db = Sen400()
+        priser = iter([0, 1])
+
+        def prov(url):
+            antal = next(priser)
+            db.har_400 = antal > 0
+            return pris_prov(priser=antal)(url)
+
+        res, db = self.kor_pub(gh, prov=prov, db=db)
+        self.assertTrue(res['ok'])
+        self.assertFalse(res['publicering']['klar'])
+        self.assertEqual(res['publicering']['forsok'], 2)
+        self.assertEqual(len(self.anrop(db, 'zeus_projekt_webblasarprov_moln')), 1)
+        self.assertEqual(db.arende, [self.order['order_id']])
+
+    def test_klart_kvitto_ger_arendeavstamning_utan_nytt_prov(self):
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        db = KvittoDb400()
+        db.kv = {'status': 'klar', 'nyckel': db.NYCKEL}
+        res, db = self.kor_pub(gh, prov=fakta_prov(), db=db)
+        self.assertTrue(res['publicering']['klar'])
+        self.assertEqual(res['publicering']['forsok'], 0)
+        self.assertEqual(self.prov.anrop, [])
+        self.assertEqual(db.arende, [self.order['order_id']])
 
     def test_ofullstandigt_kvitto_far_nytt_prov_och_arende(self):
         gh = FakeGitHub()

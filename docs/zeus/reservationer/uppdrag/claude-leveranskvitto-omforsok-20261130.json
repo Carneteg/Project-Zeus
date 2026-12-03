@@ -1,0 +1,18 @@
+{
+  "id": "claude-leveranskvitto-omforsok-20261130",
+  "vad": "Rättning A av leveranskvittot (376): registrera_publicering väntar på besöksraden i databasens hela fönster (120 s, aldrig längre) och gör högst ett nytt försök (webbläsarprov plus väntan) när provet gav 0 priser eller besöksraden saknas efter väntan. Det nya fönstret öppnas med zeus_projekt_publicerad_moln och samma merge-commit; ett klart kvitto rörs aldrig, och ett fel i det nya försöket stoppar inget. Ingen migration.",
+  "kedjesteg": "C3 (leveranskvittot)",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent (OpenAI)",
+  "reserv": "claude",
+  "status": "oppen",
+  "skrivomrade": "cloud/projektpr.py, cloud/test_projektpr.py, docs/zeus/reservationer/uppdrag/claude-leveranskvitto-omforsok-20261130.json, docs/zeus/overlamning/claude-leveranskvitto-omforsok-20261130.md",
+  "klart": "Mergad av Tobias efter prov 1.6 eller hans beslut; fristående GODKÄNN på exakt head och grön CI.",
+  "beroenden": [
+    "#1294"
+  ],
+  "kraver_tobias": "Ja: cloud/ står på C-listan, Tobias mergar. Tobias 2026-11-30: \"Bygg A\".",
+  "lage": "Codex tog över som angiven reserv efter prov 1.6 och mer än fyra timmar utan uppdatering. #1210 är stängd på ägarens beslut. Omtaget före migration 400 och väntan samordnas med #1294, som har det ordinarie innehållsprovet. Mergebehörigheten följer aktuell kanon.",
+  "gren": "claude/leveranskvitto-omforsok",
+  "pr": 1198
+}

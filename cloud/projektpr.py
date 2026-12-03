@@ -356,8 +356,9 @@ WEBBLASARE_S = 60
 WEBBLASARE_UA = ('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 '
                  'Safari/537.36')
 WEBBLASARE_BUDGET_MS = 15000
-# Besöksraden går via Edge Function besok och kommer en stund efter provet.
-BESOK_VANTA_S = 60
+# 376 godtar besöksraden till och med två minuter efter det sparade webbläsarprovet.
+BESOK_FONSTER_S = 120
+BESOK_VANTA_S = BESOK_FONSTER_S
 BESOK_INTERVALL_S = 10
 # Ett pris på sidan: ett tal (med tusental och decimaler som på svenska) följt av öre eller kr.
 PRIS = re.compile(r'(?<![\w.,])-?\d{1,6}(?:[   ]\d{3})*(?:,\d{1,2})?[   ]?(?:öre|kr)(?![\w])',
@@ -556,7 +557,8 @@ FAKTA_NYCKLAR = ('gick', 'http_status', 'annan_vard', 'text_tecken', 'konsolfel'
 
 def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblasarprov,
                            vanta_s=PUBLICERING_VANTA_S, intervall_s=PUBLICERING_INTERVALL_S,
-                           besok_vanta_s=BESOK_VANTA_S, besok_intervall_s=BESOK_INTERVALL_S):
+                           besok_vanta_s=BESOK_VANTA_S, besok_intervall_s=BESOK_INTERVALL_S,
+                           now=time.monotonic):
     """376 (#1134): leveranskvittot efter en lyckad merge till main. Returnerar {'registrerad', 'utfall', 'bevis',
     'klar', 'kvitto', 'text'}; klar är sant bara när databasen har satt kvittot till klar (alla tio värden).
 
@@ -566,7 +568,9 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
        projektet saknar adress; en befintlig adress skrivs aldrig över. Ett 200-svar ersätter aldrig Vercels status.
     3. Bara när Vercel är klar: webbläsarprovet av adressen med kvittots markör, till zeus_projekt_webblasarprov_moln.
     4. Besöksraden kommer från sajtens eget skript under provet; zeus_projekt_leveranskvitto_prova frågas tills den
-       finns eller tiden är slut.
+       finns eller databasens tvåminutersfönster är slut.
+    5. Ett ofullständigt prisprov kan få ett nytt fönster på samma merge-commit. 400 gör ett andra innehållsprov
+       på samma kvitto och ger sedan eventuella kvarstående brister ett ärende.
     Förhandsvisningen (PR:ens head) läses aldrig här. Databasens nej (till exempel mandatet) kastas vidare till
     anroparen, som bara loggar det."""
     def utfall(kod, text, bevis=None, kvitto=None):
@@ -589,8 +593,9 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
             break
         if i < varv - 1:
             sleep(intervall_s)
-    kvitto = db.rpc('zeus_projekt_publicerad_moln', {'p_order': order['order_id'], 'p_last_commit': last,
-                                                     'p_mergad_sha': sha, 'p_vercel': lage, 'p_adress': url})
+    publicering = {'p_order': order['order_id'], 'p_last_commit': last, 'p_mergad_sha': sha,
+                   'p_vercel': lage, 'p_adress': url}
+    kvitto = db.rpc('zeus_projekt_publicerad_moln', publicering)
     if lage != 'klar':
         kod, grund = {'fel': ('deploy_misslyckad', 'misslyckades'), 'vantar': ('deploy_ej_klar', 'är inte klar')}.get(
             lage, ('ingen_status', 'gav ingen status'))
@@ -601,16 +606,54 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
         return utfall('ofullstandig', 'databasen gav inget leveranskvitto med nyckel; webbläsarprovet görs inte',
                       'vercel_success', kvitto)
     adress_med_markor = f'{url}/?utm_source={LEVERANS_MARKOR}&utm_content={nyckel}'
-    # 400: kraven ur projektets egna kriterier. En databas utan 400 (funktionen saknas) ger 376:s prov med priser.
+    order_argument = {'p_order': order['order_id']}
+
+    def las_provkrav():
+        # 376:s prisprov är reservväg när just 400:s funktion saknas i det exponerade schemat.
+        funktion = 'zeus_projekt_provkrav_moln_400'
+        try:
+            svar = db.rpc(funktion, order_argument)
+        except Exception as exc:
+            if getattr(exc, 'code', None) == 'PGRST202' and f'public.{funktion}(' in str(getattr(exc, 'message', '')):
+                return None
+            raise
+        if not isinstance(svar, dict) or not isinstance(svar.get('krav'), list):
+            raise ValueError('databasen gav inga giltiga provkrav')
+        return svar['krav']
+
+    def stam_av_arende(kv):
+        # 400:s svep tar hand om fall där nätfel hindrar avstämningen här.
+        innehall = kv.get('innehall') if isinstance(kv, dict) else None
+        try:
+            senast = db.rpc('zeus_projekt_leveranskvitto_arende_400', order_argument)
+        except Avbruten:
+            raise
+        except Exception:
+            return kv
+        if not isinstance(senast, dict):
+            return kv
+        if innehall is not None and 'innehall' not in senast:
+            return {'innehall': innehall, **senast}
+        return senast
+
     try:
-        krav = db.rpc('zeus_projekt_provkrav_moln_400', {'p_order': order['order_id']})
-    except Exception as exc:  # Databasen utan 400, eller ett nej: 376:s väg. Orsaken loggas.
-        print(f'Leveranskvittot: provkraven (400) kunde inte läsas, 376:s prov görs: {type(exc).__name__}: '
-              f'{str(exc)[:200]}', file=sys.stderr)
-        krav = None
-    krav = krav.get('krav') if isinstance(krav, dict) and isinstance(krav.get('krav'), list) else None
+        krav = las_provkrav()
+    except Avbruten:
+        raise
+    except Exception as exc:
+        if kvitto.get('status') == 'klar':
+            return utfall('klar', f'leveransen är redan kvitterad för {sha[:12]} på {url}',
+                          'vercel_success', kvitto) | {'forsok': 0}
+        return utfall('ofullstandig', f'databasens provkrav kunde inte läsas ({type(exc).__name__})',
+                      'vercel_success', kvitto) | {'forsok': 0}
+    if kvitto.get('status') == 'klar':
+        if krav is not None:
+            kvitto = stam_av_arende(kvitto)
+        return utfall('klar', f'leveransen är redan kvitterad för {sha[:12]} på {url}',
+                      'vercel_success', kvitto) | {'forsok': 0}
 
     def ett_prov():
+        nonlocal krav
         if krav is None:
             resultat = prov(adress_med_markor)
         else:
@@ -619,6 +662,10 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
             resultat = {'gick': False, 'orsak': 'webbläsarprovet gav inget svar'}
         gick = resultat.get('gick') is True
         if krav is None:
+            krav = las_provkrav()
+            if krav is not None:
+                # Ett påbörjat prisprov kan inte styrka innehållskrav som blev tillgängliga under provet.
+                return {'gick': False, 'orsak': 'provkraven ändrades under prisprovet'}, False, kvitto
             priser = resultat.get('priser') if gick and type(resultat.get('priser')) is int else 0
             exempel = [str(e)[:80] for e in (resultat.get('exempel') or []) if str(e).strip()][:5] if gick else []
             kv = db.rpc('zeus_projekt_webblasarprov_moln', {'p_order': order['order_id'], 'p_adress': url, 'p_gick': gick,
@@ -631,41 +678,73 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
                                                                'p_fakta': fakta})
         return resultat, gick, kv
 
-    def besok_vanta(gick, kv):
-        for _ in range(max(0, int(besok_vanta_s // max(1, besok_intervall_s)))):
-            if not gick or not isinstance(kv, dict) or kv.get('status') == 'klar' \
+    def besok_vanta(resultat, gick, kv):
+        priser = resultat.get('priser')
+        if not gick or (krav is None and (type(priser) is not int or priser < 1)):
+            return kv
+        intervall = max(1, besok_intervall_s)
+        planerad_vantan = max(0, min(besok_vanta_s, BESOK_FONSTER_S))
+        slut = now() + planerad_vantan
+        while planerad_vantan > 0:
+            if not isinstance(kv, dict) or kv.get('status') == 'klar' \
                     or 'besoksrad' not in (kv.get('saknas') or []):
                 break
-            sleep(besok_intervall_s)
-            kv = db.rpc('zeus_projekt_leveranskvitto_prova', {'p_order': order['order_id']})
+            paus = max(0, min(intervall, planerad_vantan, slut - now()))
+            if paus:
+                sleep(paus)
+            planerad_vantan -= paus
+            sista = now() >= slut or planerad_vantan <= 0
+            kv = db.rpc('zeus_projekt_leveranskvitto_prova', order_argument)
+            if sista:
+                break
         return kv
 
     resultat, gick, kvitto = ett_prov()
-    kvitto = besok_vanta(gick, kvitto)
-    if krav is not None and not (isinstance(kvitto, dict) and kvitto.get('status') == 'klar'):
-        # 400: ett nytt prov innan kvittot lämnas ofullständigt (sidans data kan ha laddats sent, besöket gått förlorat).
-        resultat, gick, kvitto = ett_prov()
-        kvitto = besok_vanta(gick, kvitto)
-    if krav is not None:
-        # 400: kvittots ärende: öppnas för ett ofullständigt kvitto (och för det generiska provet), stängs när klart.
-        # Svepet zeus-leveranskvitto-400 gör samma sak om körningen avbröts här.
-        innehall = kvitto.get('innehall') if isinstance(kvitto, dict) else None
+    kvitto = besok_vanta(resultat, gick, kvitto)
+    forsok, omforsok = 1, ''
+    saknade_falt = (kvitto.get('saknas') or []) if isinstance(kvitto, dict) else []
+    if isinstance(kvitto, dict) and kvitto.get('status') != 'klar' \
+            and (krav is not None or 'webblasarprov' in saknade_falt or 'besoksrad' in saknade_falt):
         try:
-            kv = db.rpc('zeus_projekt_leveranskvitto_arende_400', {'p_order': order['order_id']})
-            if isinstance(kv, dict):
-                kvitto = {'innehall': innehall, **kv} if innehall is not None and 'innehall' not in kv else kv
-        except Exception:  # Svepet tar det; kedjan stoppas aldrig av ärendet.
-            pass
+            if krav is None:
+                # Om 400 precis blev tillgänglig ska nästa prov använda de aktuella kraven.
+                krav = las_provkrav()
+            if krav is None:
+                # 376 öppnar ett nytt fönster enbart för ett ofullständigt kvitto på samma merge-commit.
+                nytt = db.rpc('zeus_projekt_publicerad_moln', publicering)
+                if not isinstance(nytt, dict) or nytt.get('nyckel') != nyckel:
+                    omforsok = ' (databasen öppnade inget nytt provfönster)'
+                else:
+                    kvitto = nytt
+            if not omforsok and kvitto.get('status') != 'klar':
+                forsok = 2
+                resultat, gick, kvitto = ett_prov()
+                kvitto = besok_vanta(resultat, gick, kvitto)
+        except Avbruten:
+            raise
+        except Exception as exc:
+            omforsok = f' (nytt försök misslyckades: {type(exc).__name__})'
+            try:
+                senast = db.rpc('zeus_projekt_leveranskvitto_prova', order_argument)
+                if isinstance(senast, dict):
+                    kvitto = senast
+            except Avbruten:
+                raise
+            except Exception:
+                pass
+    if krav is not None:
+        kvitto = stam_av_arende(kvitto)
     if isinstance(kvitto, dict) and kvitto.get('status') == 'klar':
-        return utfall('klar', f'leveransen är klar: alla tio värden finns för {sha[:12]} på {url}',
-                      'vercel_success', kvitto)
+        prov_text = ' efter två webbläsarprov' if forsok == 2 else ''
+        return utfall('klar', f'leveransen är klar: alla tio värden finns för {sha[:12]} på {url}{prov_text}',
+                      'vercel_success', kvitto) | {'forsok': forsok}
     saknas = ', '.join(str(s) for s in (kvitto.get('saknas') if isinstance(kvitto, dict) else None) or ['okänt'])
     orsak = '' if gick else f" (webbläsarprovet: {str(resultat.get('orsak') or 'gick inte')[:120]})"
     brister = (kvitto.get('innehall') or {}).get('brister') if isinstance(kvitto, dict) else None
     if gick and isinstance(brister, list) and brister:
         orsak = ' (provet: ' + '; '.join(str(b) for b in brister)[:200] + ')'
-    return utfall('ofullstandig', f'leveranskvittot för {sha[:12]} på {url} är ofullständigt; saknas: {saknas}{orsak}',
-                  'vercel_success', kvitto)
+    return utfall('ofullstandig', f'leveranskvittot för {sha[:12]} på {url} är ofullständigt efter {forsok} '
+                  f'försök; saknas: {saknas}{orsak}{omforsok}', 'vercel_success', kvitto) | {'forsok': forsok}
 
 
 def wait_ci(gh, sha, *, timeout=CI_VANTA_S, interval=CI_INTERVALL_S, sleep=time.sleep, now=None,
