@@ -32,6 +32,8 @@ Efter G0-stapeln (#1236) är grenen synkad med `main` på `aa17722895d87d4d4c264
 
 Den 3 december synkades #1222 med `main` på `bca0fa4a110786331c46f50043fd66645ccc708a` efter driftsättningen av 399, 400 och 401. `STATUS.json` bevarar huvudgrenens tre driftkvitton och anger fortfarande 392 som ej i drift. SQL, återställning och prov för 392 kommer från `60c8a5913cbd30bf30911bb130b0e450b4667212`. Nästa steg är fristående granskning och ordinarie CI för den synkade revisionen.
 
+Efter #1307 och #1305 ingår `abecfc3f348c4784196914d13ff47dd70c8abea4`. Migrationsregistret behåller huvudgrenens driftuppgifter för 399–401 och 403. 392 och 403 ligger båda i `slut-3`, med varsin ordinarie provkörare och återställning.
+
 ```sh
 python3 -m unittest cloud.test_projektslut_verifierare cloud.test_projektslut_prov
 sh tests/db/projektslut_verifierare_392.sh zeus_selftest
