@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Kör högst ett befintligt 390-ärende med den ordinarie tjänsterollen. Inget projekt aktiveras."""
 import argparse
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -8,13 +9,15 @@ import signal
 import subprocess
 import sys
 import tempfile
-from uuid import UUID
+from uuid import UUID, uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from cloud import projektslut_prov
+from cloud.elpriskollen_source import PROBE_CONTAINER
+from cloud.sandlada import remove_container
 
 GET = "zeus_projektslut_hamta_392"
 RENEW = "zeus_projektslut_fornya_392"
@@ -35,7 +38,7 @@ def _child():
         return 2
     case = json.loads(data)
     result = projektslut_prov.run_case(case["underlag"], Path(case["checkout"]), case["team_id"],
-                                      signatur=case["signatur"])
+                                      signatur=case["signatur"], profile=case["profile"])
     print(json.dumps(result, ensure_ascii=False))
     return 0
 
@@ -47,17 +50,25 @@ def _stop(process):
         os.killpg(process.pid, signal.SIGTERM)
         process.wait(timeout=3)
     except subprocess.TimeoutExpired:
+        pass
+    except ProcessLookupError:
+        return
+    # The session leader can exit before a descendant that ignored SIGTERM.
+    try:
         os.killpg(process.pid, signal.SIGKILL)
-        process.wait(timeout=5)
     except ProcessLookupError:
         pass
+    process.wait(timeout=5)
 
 
-def execute(case, checkout, team_id, renew):
+def execute(case, checkout, team_id, renew, *, profile=None):
     payload = {"underlag": case["underlag"], "signatur": case["signatur"],
-               "team_id": team_id, "checkout": str(checkout)}
+               "team_id": team_id, "checkout": str(checkout),
+               "profile": str(profile.resolve()) if profile is not None else None}
     # Neither the Supabase session nor its key is accessible to this subtree.
     env = {key: os.environ[key] for key in (*projektslut_prov.PROV_MILJO, projektslut_prov.TOKEN) if key in os.environ}
+    container_name = 'zeus-elprisprov-' + uuid4().hex
+    env[PROBE_CONTAINER] = container_name
     with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as input_file:
         input_file.write(json.dumps(payload).encode())
         input_file.seek(0)
@@ -82,8 +93,13 @@ def execute(case, checkout, team_id, renew):
                 raise ValueError("probe report missing")
             return value
         finally:
-            if process.poll() is None:
-                _stop(process)
+            try:
+                if process.poll() is None:
+                    _stop(process)
+            finally:
+                # The Docker daemon is outside the process group. Its container can
+                # remain when the child that normally cleans it up is interrupted.
+                remove_container(container_name)
 
 
 def once(project, checkout, team_id, rpc, *, probe=execute):
@@ -138,6 +154,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--projekt", required=True, help="Registrerat projekt-ID för en redan aktiv 390-pilot")
     parser.add_argument("--checkout", required=True, type=Path, help="Betrodd ren checkout från projektets registrerade repo")
+    parser.add_argument("--profile", type=Path, help="Valfri betrodd DOM-profil för exakt publicerad Git-revision")
     parser.add_argument("--team-id", help="Valfri extra kontroll mot registrerat Vercel-team")
     args = parser.parse_args(argv)
     try:
@@ -147,7 +164,8 @@ def main(argv=None):
             from supabase import create_client
             client = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
             result = once(args.projekt, args.checkout, args.team_id,
-                          lambda name, data: client.rpc(name, data).execute().data)
+                          lambda name, data: client.rpc(name, data).execute().data,
+                          probe=partial(execute, profile=args.profile))
     except Exception:
         result = {"code":"verifieringsarbetare_otillganglig"}
     print(json.dumps(result, ensure_ascii=False))

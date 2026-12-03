@@ -1,6 +1,7 @@
 """Source evidence from the exact Elpriskollen commit, independent of the browser probe."""
 from html.parser import HTMLParser
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -13,6 +14,7 @@ from cloud import sandlada
 from cloud.projektbygge import IMAGE
 
 KEYS = ('static_template', 'npm_tests', 'no_external_libraries')
+PROBE_CONTAINER = 'ZEUS_ELPRISPROV_CONTAINER'
 ORIGINS = {prefix + 'zeus-projekt/elpriskollen' + suffix
            for prefix in ('https://github.com/', 'git@github.com:', 'ssh://git@github.com/')
            for suffix in ('', '.git')}
@@ -89,7 +91,9 @@ def _source_checks(tree):
 
 
 def _npm(tree):
-    name = 'zeus-elprisprov-' + uuid.uuid4().hex
+    name = os.environ.get(PROBE_CONTAINER, '')
+    if not re.fullmatch(r'zeus-elprisprov-[0-9a-f]{32}', name):
+        name = 'zeus-elprisprov-' + uuid.uuid4().hex
     command = sandlada.docker_command(tree, name, image=IMAGE, command=('npm', 'test'))
     try:
         code, tail, stopped = sandlada.stream_output(command, 90, on_stop=lambda: sandlada.remove_container(name))

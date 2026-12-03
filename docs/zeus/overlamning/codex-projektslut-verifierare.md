@@ -12,7 +12,9 @@ python3 scripts/projektslut_verifierare.py \
   --checkout /srv/zeus/checkouts/elpriskollen
 ```
 
-Varje anrop tar högst ett ärende. Databasen lämnar en lease på tio minuter, knuten till exakt ärendesignatur och fryst underlag. Under pågående prov ber arbetaren om en förlängning var 45:e sekund. När processen avslutas kan en annan värd fortsätta efter utgången lease. En förlorad lease avbryter den lokala processgruppen. Om svaret på sista sparandet försvinner kan samma rapport och lease skickas igen utan dubbla omtag. Gammal lease, ändrade krav, annan release och paus kan aldrig skapa ett nytt godkänt resultat.
+Om standardprofilen saknar sidans selektorer, ange en betrodd DOM-profil med `--profile`. Produktprovet kontrollerar att profilens Git-revision stämmer med releaseobservationen.
+
+Varje anrop tar högst ett ärende. Databasen lämnar en lease på tio minuter, knuten till exakt ärendesignatur och fryst underlag. Under pågående prov ber arbetaren om en förlängning var 45:e sekund. När processen avslutas kan en annan värd fortsätta efter utgången lease. En förlorad lease avbryter den lokala processgruppen och arbetaren städar upp provets Docker-behållare. Om svaret på sista sparandet försvinner kan samma rapport och lease skickas igen utan dubbla omtag. Gammal lease, ändrade krav, annan release och paus kan aldrig skapa ett nytt godkänt resultat.
 
 ## Vad ett utfall betyder
 
@@ -29,6 +31,6 @@ python3 -m unittest cloud.test_projektslut_verifierare cloud.test_projektslut_pr
 sh tests/db/projektslut_verifierare_392.sh zeus_selftest
 ```
 
-För lokal provning innan 390 finns på grenen pekar `ZEUS_390_DEPENDENCY_ROOT` på en separat checkout av samma commit. Återställ `supabase/rollback/392_projektslut_verifierare.sql` i en transaktion när arbetaren är stoppad. Den arkiverar arbetsstatus utan lease-token och bevarar redan öppnade verifierings- och specialistärenden samt sparade händelser.
+Återställ `supabase/rollback/392_projektslut_verifierare.sql` i en transaktion när arbetaren är stoppad. Den arkiverar arbetsstatus utan lease-token och bevarar redan öppnade verifierings- och specialistärenden samt sparade händelser.
 
 Paketet är C-listat och ej installerat i drift. Prov mot den registrerade Elpriskollen-releasen och dess mottagarkvitto är separata från databastestet.

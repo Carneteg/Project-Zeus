@@ -88,15 +88,18 @@ class WorkerTests(TestCase):
         process = Mock(pid=1234)
         process.wait.side_effect = subprocess.TimeoutExpired("probe", 45)
         process.poll.return_value = None
+        containers = []
         def launch(*args, **kwargs):
             self.assertNotIn("SUPABASE_SERVICE_ROLE_KEY", kwargs["env"])
             self.assertNotIn("GITHUB_TOKEN", kwargs["env"])
+            containers.append(kwargs["env"][worker.PROBE_CONTAINER])
             self.assertTrue(kwargs["start_new_session"])
             self.assertEqual(json.load(kwargs["stdin"])["signatur"], self.case["signatur"])
             return process
         with patch.dict("os.environ", {"SUPABASE_SERVICE_ROLE_KEY": "fixture",
                                        "GITHUB_TOKEN": "fixture"}, clear=True):
             with patch.object(worker.subprocess, "Popen", side_effect=launch):
-                with patch.object(worker, "_stop") as stop:
+                with patch.object(worker, "_stop") as stop, patch.object(worker, "remove_container") as cleanup:
                     self.assertIsNone(worker.execute(self.case, Path("checkout"), "team_fixture", lambda: False))
                     stop.assert_called_once_with(process)
+                    cleanup.assert_called_once_with(containers[0])
