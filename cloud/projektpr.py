@@ -445,7 +445,7 @@ def synlig_dom(dom):
     class Lasare(HTMLParser):
         def __init__(self):
             super().__init__(convert_charrefs=False)
-            self.stack, self.dolda = [], []
+            self.stack, self.dolda, self.antal = [], [], {}
 
         def _pos(self):
             rad, kol = self.getpos()
@@ -456,9 +456,25 @@ def synlig_dom(dom):
             if tag in ('template', 'noscript') or 'hidden' in a or DOLD_STIL.search(a.get('style', '')):
                 return True
             # Innehållet i en stängd <details> visas inte, utom <summary>.
-            if self.stack and self.stack[-1][0] == 'details' and not self.stack[-1][3] and tag != 'summary':
-                return True
-            return False
+            return self._i_stangd_details() and tag != 'summary'
+
+        def _i_stangd_details(self):
+            return bool(self.stack) and self.stack[-1][0] == 'details' and not self.stack[-1][3]
+
+        def _dold_text(self, langd):
+            # Text direkt i en stängd <details> (utanför <summary>) visas inte heller.
+            if self._i_stangd_details():
+                start = self._pos()
+                self.dolda.append((start, start + langd))
+
+        def handle_data(self, data):
+            self._dold_text(len(data))
+
+        def handle_entityref(self, name):
+            self._dold_text(len(name) + 2)
+
+        def handle_charref(self, name):
+            self._dold_text(len(name) + 3)
 
         def handle_starttag(self, tag, attrs):
             if tag in VOID:
@@ -466,14 +482,16 @@ def synlig_dom(dom):
             start = self._pos()
             oppen = tag != 'details' or any(k.lower() == 'open' for k, _ in attrs)
             self.stack.append((tag, start, self._dold(tag, attrs), oppen))
+            self.antal[tag] = self.antal.get(tag, 0) + 1
 
         def handle_endtag(self, tag):
-            if not any(t == tag for t, *_ in self.stack):
+            if not self.antal.get(tag):
                 return
             slut = dom.find('>', self._pos())
             slut = len(dom) if slut < 0 else slut + 1
             while self.stack:
                 t, start, dold, _ = self.stack.pop()
+                self.antal[t] -= 1
                 if dold:
                     self.dolda.append((start, slut))
                 if t == tag:

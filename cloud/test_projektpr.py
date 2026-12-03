@@ -1972,6 +1972,8 @@ class Granskningen400(unittest.TestCase):
             '<main><template><p>7,1 cm 5,3 °C</p></template></main>',
             '<main><noscript>7,1 cm 5,3 °C</noscript></main>',
             '<main><details><summary>Mer</summary><p>7,1 cm 5,3 °C</p></details></main>',
+            '<main><details><summary>Mätning</summary>Nivå 7,1 cm, vatten 5,3 &deg;C</details></main>',
+            '<main><details><summary>Mätning</summary>7,1 cm<b>x</b>5,3 &#176;C</details></main>',
             '<main><div hidden><p>7,1 cm<br>5,3 °C</div></main>',
             '<main><div hidden><p>7,1 cm 5,3 °C',
         ]
@@ -1983,6 +1985,13 @@ class Granskningen400(unittest.TestCase):
         self.assertEqual(f['webbprov'], {'niva': True, 'temp': False})
         f = pp.sidfakta('<details open><summary>Mätning</summary><p>7,1 cm 5,3 °C</p></details>', krav=krav)
         self.assertEqual(f['webbprov'], {'niva': True, 'temp': True})
+        f = pp.sidfakta('<details><summary>Nivå 7,1 cm</summary>dolt</details><p>5,3 °C</p>', krav=krav)
+        self.assertEqual(f['webbprov'], {'niva': True, 'temp': True})
+        # Främmande sluttaggar ger inte kvadratisk tid.
+        import time
+        t0 = time.monotonic()
+        pp.synlig_dom('<b>' * 20000 + '</i>' * 20000 + '<p>7,1 cm</p>')
+        self.assertLess(time.monotonic() - t0, 3)
         # Markörer och priser i dolda delar räknas inte heller.
         f = pp.sidfakta('<div hidden><span data-zeus-prov="niva">7,1</span></div><p>Text</p>')
         self.assertEqual(f['markorer'], {})
