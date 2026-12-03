@@ -155,8 +155,10 @@ class Migration375(unittest.TestCase):
 
     def test_kedjan_och_listorna(self):
         u = ip.SELFTEST_UPPSKJUTNA
-        # 388 (G0, kräver 357) skjuts upp efter 375; 375 står närmast efter 373 som förut.
-        self.assertEqual(u[u.index(MIG_NAMN) + 1:], ("388_g0_intag_och_status.sql",))
+        # 388 (G0, kräver 357) skjuts upp efter 375 och står närmast efter den; 400 (G0-kedjan) kräver 388 och står
+        # sist. 375 står närmast efter 373 som förut.
+        self.assertEqual(u[u.index(MIG_NAMN) + 1], "388_g0_intag_och_status.sql")
+        self.assertEqual(u[u.index(MIG_NAMN) + 1:], ("388_g0_intag_och_status.sql", "400_g0_kedja.sql"))
         self.assertEqual(u[u.index(MIG_NAMN) - 1], "373_granskarprov.sql")
         self.assertIn('if [ "$(basename "$f")" = "375_rollhandelse.sql" ]; then m375="$f"; continue; fi', KEDJA)
         self.assertIn('elif ! sh "$DIR/rollogg_375.sh" "$DB"; then echo "prov 375 misslyckades" >&2; fail=1; fi', KEDJA)

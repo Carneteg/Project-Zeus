@@ -8,8 +8,8 @@ Den första fulla Kontrakt-körningen på `eca104b9` visade två olika fel i tes
 
 G0-mandatets fristående bas i `slut-1` saknar också Realtime. Den lämnar därför installationen och prövningen av 396 till 907-fixturen, precis som den ordinarie testbasen gör. G0 kör fortsatt 391:s installation, fem mandatfall och återställning. [Det reproducerade felet i slut-1](https://github.com/Carneteg/Project-Zeus/actions/runs/47043780126/job/144041989730)
 
-## Integrering med migration 399 den 3 december
+## Integrering med migration 399 och 400 den 3 december
 
-Bassynken från `3e412f97` till main `46ba24f6` behåller huvudgrenens driftkvitton och lägger 396 mellan 391 och 399 i listan över väntande migrationer. 907 provar 396 på de 19 källtabellerna. 399 behåller sitt eget slutprov. [Samordning](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-7375348120)
+Bassynken från `3e412f97` till main `bf4972e5` behåller huvudgrenens driftkvitton och lägger 396 mellan 391 och 399 i listan över väntande migrationer. 907 provar 396 på de 19 källtabellerna och installerar sedan 396, 399 och 400 i sin kedja. 399 och 400 har också sina egna slutprov. 400:s separat byggda bas saknar Realtime och lämnar därför 396 till 907. [Samordning](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-7375348120) · [Migration 400](https://github.com/Carneteg/Project-Zeus/pull/1294)
 
 Före rättningen föll `Listor.test_status_och_sha256` eftersom 399:s prov för omnumreringen förbjöd även den riktiga 396-posten. Nu kontrollerar provet att 399:s SQL-hash ligger under 399 och avvisar samma hash under 396. Alla 12 prov i `tests.test_migration_399` passerade. Två ändrade testunderlag underkändes som väntat när 399:s kvitto låg enbart på 396 respektive på båda numren. Det fristående signalprovet passerade i PostgreSQL 16.16. Fem Chromiumprov passerade på integrationsgrenens byggda ägarvy, inklusive källavgränsning, omläsning och mobilvyn. G0:s fem mandatfall och återställning passerade i kastbara databaser.
