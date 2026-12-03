@@ -4,6 +4,10 @@ K2 kräver att kunden ser det billigaste sammanhängande tretimmarsfönstret. De
 
 Patchen använder prisradens tidsstämpel med offset för timmedlen och tre verkligt sammanhängande timmar. Det går fortfarande inte att hoppa över en saknad timme. De två hösttimmarna visar varsin offset och eget pris. Aktuell timme och de tre billigaste enskilda timmarna markeras på respektive rad. När en fönstergräns är tvetydig får den också en offset. Visningen behåller 24:00 vid dagens slut och låter användaren läsa upprepade timmar på 360 och 1 280 px.
 
+## Aktuell kandidat för K2
+
+Den fristående granskningen visade att tidsomställningspatchen lämnar fel vid ofullständiga timmar och prisintervall över tim- och dygnsgränser. Produktens kandidat består av tidsomställningspatchen följd av [prisintervall.patch](elpriskollen-laddfonster/prisintervall.patch), som ska appliceras på de fem filer som matchar `efter.sha256`. Den färdiga kopian ska matcha [efter-prisintervall.sha256](elpriskollen-laddfonster/efter-prisintervall.sha256). Båda filerna har samma SHA-256 som i den granskade överlämningen. Claude ansvarar för produktens egen PR, CI och release. [Körbevis för prisintervall](https://github.com/Carneteg/Project-Zeus/pull/1266#issuecomment-7343754195) · [Fristående granskning](https://github.com/Carneteg/Project-Zeus/pull/1266#issuecomment-7343773874)
+
 ## Version och omprov
 
 Produktens original tillhör det registrerade produktrepot zeus-projekt/elpriskollen. Underlaget är de fem statiska produktfilerna som tidigare hämtades för K1, efter de två frysta patcharna i #1253 och #1261. Basen här är exakt d053b6924270ece5e5e2f9e9a63273e4d8f50a1e i Zeus. fore.sha256 låser produktkopian i det läget och efter.sha256 låser den ytterligare patchens resultat. Det aktuella GitHub-kontot får 404 från produktrepot och patchen lämnas därför i Zeus överlämningsrepo. Produktrepots npm-prov, faktiska produktcommit och identitetsverifierad release hör till nästa ordinarie leveranssteg. [Områdespatchen](https://github.com/Carneteg/Project-Zeus/pull/1253) · [Prisdygnspatchen](https://github.com/Carneteg/Project-Zeus/pull/1261)
@@ -33,4 +37,4 @@ Kunden väljer billigaste sammanhängande laddfönstret för samma elområde, SE
 | Verkligt saknad timme | 03:00–06:00 för 15 öre | 03:00–06:00 för 15 öre |
 | Normal dag till dygnsslut | 21:00–24:00 för 6 öre | 21:00–24:00 för 6 öre |
 
-På samma produktbytes passerade även alla 20 tidigare prisdygnsfall från #1261 och alla tre områdesbytesfall från #1253. Ändringen gäller hela timmar. En delvis rapporterad timme använder fortfarande prisraderna som finns för timmen.
+På samma produktbytes passerade även alla 20 tidigare prisdygnsfall från #1261 och alla tre områdesbytesfall från #1253. Dessa resultat avser mellansteget med tidsomställningspatchen. Prisintervallpatchen lägger till grinden för komplett täckning innan priserna kan ge billigmarkering och laddfönster.

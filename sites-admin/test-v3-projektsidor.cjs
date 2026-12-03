@@ -119,7 +119,7 @@ const ctx = {
   document, window: { addEventListener() {}, removeEventListener() {}, scrollY: 0, scrollTo() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) },
   location: { hash: '#cockpit', href: 'https://kb.test/v3/#cockpit' },
   localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-  navigator: {}, setInterval() { return 1; }, setTimeout: (f) => { f(); return 1; }, clearTimeout() {}, clearInterval() {},
+  navigator: {}, setInterval() { return 1; }, setTimeout, clearTimeout, clearInterval() {},
   fetch: async () => ({ ok: false, json: async () => ({}) }),
   crypto: { randomUUID: () => '11111111-2222-4333-8444-555555555555' },
   URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console,
@@ -150,10 +150,17 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
 
   // ---- räl ur vantar-läsning ----
   const d = await ctx.vantarLas();
-  const m = ctx.prRailFranVantar(d);
+  const olastRalsiffror = ctx.prRailFranVantar(d);
+  assert.equal(olastRalsiffror.zeusAntal, null, 'Zeus väntande utan läsbar klassning räknas inte');
+  assert.equal(olastRalsiffror.projekt.find(p=>p.id===P1).antal, null, '308-raden ersätter inte saknad ägarklass');
+  const klinje={...d,agar:{data:[
+    { ...D.zeus_agarbeslut[0],beslutsklass:'affar' },
+    { ...D.zeus_agarbeslut[1],project_id:null,beslutsklass:'agaratgard' },
+  ]}};
+  const m = ctx.prRailFranVantar(klinje);
   assert(m && m.projekt.length === 2, 'rälen visar aktiva projekt, inte avvecklade');
-  assert.equal(m.zeusAntal, 1, 'Zeus-raden räknar Zeus-beslut');
-  assert(m.projekt.some((p) => p.id === P1 && p.antal >= 1), 'Mingle har beslutsbadge');
+  assert.equal(m.zeusAntal, 1, 'Zeus-raden räknar läsbart klassade Zeus-beslut');
+  assert(m.projekt.some(p=>p.id===P1&&p.antal===1), 'Mingle har en klassad fråga');
   const railHtml = ctx.prRailHtml(m, P1);
   assert(railHtml.includes('Zeus själv'), 'ZEUS-grupp');
   assert(railHtml.includes('Mingle') && railHtml.includes('Polymorphic'), 'projektrader');
@@ -185,7 +192,7 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(ctx.prLageKort(lrP1, null, null, null, [], null, { fel: false, rad: null }).includes('Inget verifierat resultat ännu.'), 'inget kvitto');
   assert(ctx.prLageKortKort(lrP1, null, null, null, { fel: true, rad: null }).includes('Verifierat:</b> Kunde inte läsas.'), 'kompakt läsfel');
   assert(lageHtml.includes('Hinder') && lageHtml.includes('När Zeus agerar igen'), 'hinder och agerar igen');
-  assert(lageHtml.includes('Projektledarens senaste beslut') && lageHtml.includes(ctx.PR_LEDARBESLUT_PLATS), 'plats för projektledare');
+  assert(lageHtml.includes('Projektledarens sparade förslag') && lageHtml.includes(ctx.PR_LEDARBESLUT_PLATS), 'plats för projektledare');
   assert(lageHtml.includes('preliminär') && lageHtml.includes('ingen läsning av repot registrerades'), 'preliminär med mänsklig orsak');
   assert(!lageHtml.includes('repo_ej_last'), 'rå repo_orsak-kod visas inte');
   assert((lageHtml.match(/preliminär/gi) || []).length === 1, 'preliminär bara en gång (inte i hinder)');
@@ -210,14 +217,35 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
     { order_id: U(61), project_id: P1, pr_nummer: 8, mergad_sha: 'b'.repeat(40), adress: 'https://zeus-mingle.vercel.app', status: 'ofullstandig', klar_at: null },
     kvitto,
   ];
+  const tekniskt = U(93), oklassat = U(94);
+  const originalKo = D.zeus_beslutsko.slice(), originalBeslut = D.zeus_agarbeslut.slice();
+  const originalProjekt = D.board_projects[0], originalLage = D.lage[0];
+  D.board_projects[0] = {...originalProjekt,phase:'Validering'};
+  D.lage[0] = {...originalLage,antal_vantar:3,vantar_pa_dig:[...originalLage.vantar_pa_dig,
+    {kalla:'agarbeslut',id:tekniskt,rubrik:'Teknikrad i gammal kö',skapad_at:min(1)},
+    {kalla:'agarbeslut',id:oklassat,rubrik:'Oklassad rad i gammal kö',skapad_at:min(1)},
+  ]};
+  const baslinje = originalKo.find(r => r.id === ZB);
+  D.zeus_beslutsko.push({...baslinje,id:tekniskt,rubrik:'Teknikrad i gammal kö'}, {...baslinje,id:oklassat,rubrik:'Oklassad rad i gammal kö'});
+  D.zeus_agarbeslut = [
+    {...originalBeslut[0],beslutsklass:'affar'}, ...originalBeslut.slice(1),
+    { id:tekniskt,project_id:P1,status:'vantar',beslutsklass:'teknisk' },
+    { id:oklassat,project_id:P1,status:'vantar',beslutsklass:null },
+  ];
   ctx.aktuellRutt = ctx.RUTT.projektsida;
-  await ctx.BYGGDA.projektsida(P1);
+  const minglesBadge=()=>el('projektRail').innerHTML.split('href="#projektsida/'+P1+'"')[1]?.split('</a>')[0]||'';
+  await ctx.visaRutt('#vantar');
+  assert(minglesBadge().includes('Antal okänt')&&!minglesBadge().includes('3 beslut väntar'), 'Väntar på dig räknar inte råa 308-rader i rälen');
+  await ctx.visaRutt('#projektsida/'+P1);
+  assert(minglesBadge().includes('Antal okänt')&&!minglesBadge().includes('3 beslut väntar'), 'återkomst till projektet behåller okänt antal');
   const sida = el('vy').innerHTML;
   assert(sida.includes('Levererad PR #7') && !sida.includes('PR #8'), 'projektsidan visar klart kvitto, inte ofullständigt');
   assert(sida.includes('pr-sida') && sida.includes('pr-kedja'), 'projektsida med kedja');
   assert(sida.includes('pr-lage') && sida.includes('Svara Proceed eller Adjust'), 'projektläge med nästa åtgärd');
+  assert(sida.includes('<dt>Fas</dt><dd>Validering</dd>') &&
+    sida.includes('<dt>Kedjestation</dt><dd>Station 2 av 5 · Baslinje</dd>'), 'särskiljer registrerad fas och aktuell kedjestation');
   assert(sida.includes('preliminär') || sida.includes('Preliminär'), 'preliminär plan på projektsida');
-  assert(sida.includes('Projektledarens senaste beslut'), 'projektledar-rad på sida');
+  assert(sida.includes('Projektledarens sparade förslag'), 'projektledar-rad på sida');
   assert(sida.includes('Idé') && sida.includes('Baslinje') && sida.includes('Besök'), 'sex kedjesteg');
   assert(sida.includes('Baslinje Proceed'), 'P1-beslut syns');
   assert(!sida.includes('Godkänn idé'), 'P2-beslut saknas på P1 (M3)');
@@ -234,6 +262,18 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   const kortHtml = ctx.beslutKort(p1Rad);
   assert(kortHtml && /class="[^"]*beslut/.test(kortHtml), 'beslutKort ger beslut-klass');
   assert(sida.includes(kortHtml), 'projektsidan bäddar in beslutKort-HTML oförändrad (M3)');
+  assert(!sida.includes('Teknikrad i gammal kö')&&!sida.includes('Oklassad rad i gammal kö'), 'teknisk och oklassad rad visas inte som ägaråtgärd i kedjan');
+  assert(sida.includes('Ägarbesluten kunde inte klassas fullständigt.')&&sida.includes('href="#beslut">Öppna beslutskön'), 'oklassad rad ger okänd täckning och fungerande källväg');
+  fel.zeus_agarbeslut = true;
+  await ctx.BYGGDA.projektsida(P1);
+  const olast = el('vy').innerHTML;
+  assert(olast.includes('Ägarbesluten kunde inte klassas fullständigt.')&&!olast.includes('Inga klassade öppna ägarbeslut'), 'läsfel räknas aldrig som tom beslutskö');
+  assert(!olast.includes('Teknikrad i gammal kö')&&!olast.includes('Oklassad rad i gammal kö'));
+  delete fel.zeus_agarbeslut;
+  D.zeus_beslutsko = originalKo;
+  D.zeus_agarbeslut = originalBeslut;
+  D.board_projects[0] = originalProjekt;
+  D.lage[0] = originalLage;
 
   // ---- esc runt projektnamn (M3) ----
   const xss = ctx.prHuvudHtml({ name: 'A <b>X</b>' }, '#f00', null, null, null, 0);
@@ -260,6 +300,40 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(alla.includes('Preliminär plan') || alla.includes('preliminär'), 'preliminär markering på Alla projekt');
   assert(!alla.includes('Avvecklat'), 'avvecklade visas inte');
   assert(alla.includes('Verifierat:</b> ') && alla.includes('Levererad PR #7') && alla.includes('Inget verifierat resultat ännu.'), 'Alla projekt: kvitto för Mingle, inget för Polymorphic');
+
+  const oversikt=()=>el('vy').innerHTML.split('<h2>Projekt</h2>')[0];
+  const ritaOversikt=async()=>{
+    ctx.aktuellRutt=ctx.RUTT['alla-projekt'];
+    await ctx.BYGGDA['alla-projekt']();
+    return oversikt();
+  };
+  assert(oversikt().includes('data-agarportfolj') && oversikt().includes('Vad har Zeus levererat?'));
+  assert(oversikt().includes('1</strong> projekt med verifierad leverans'));
+  assert(oversikt().includes('Affärsnyttan är okänd.') && oversikt().includes('Kundupplevelse'));
+  assert(oversikt().includes('Senast hämtat') && oversikt().includes('Senaste kända källhändelse'));
+  assert(oversikt().includes('Minst 1</strong> ägarbeslut'), 'Klass saknas på äldre frågor. Idén har ett uttryckligt ägarbeslut.');
+  const provaMerge=(krav,head,tidpunkt=min(1))=>{
+    const sha='a'.repeat(40);
+    const rad={status:'vantar',beslutsklass:'agaratgard',bunt:'cockpit272:42:'+sha};
+    return ctx.apAgarklass(rad,new Map([['pr:42',{pr:42,head,kallor:true,krav,lage:'oppen',tid:tidpunkt}]]));
+  };
+  assert.strictEqual(provaMerge(true,'a'.repeat(40)),true);
+  assert.strictEqual(provaMerge(false,'a'.repeat(40)),false);
+  assert.strictEqual(provaMerge(true,'b'.repeat(40)),null);
+  assert.strictEqual(provaMerge(true,'a'.repeat(40),min(240)),null);
+  D.zeus_agarbeslut[0].beslutsklass='affar';
+  D.zeus_agarbeslut[1].beslutsklass='teknisk';
+  D.zeus_agarbeslut[1].project_id=null;
+  const beslutat=await ritaOversikt();
+  assert(beslutat.includes('2</strong> ägarbeslut i kön') && beslutat.includes('#projektsida/'+P1+'/beslut/'+ZB));
+  assert(!beslutat.includes('Merga PR'), 'Den tekniska raden hamnar utanför ägarfrågorna.');
+  fel.zeus_beslutsko=true;
+  fel.zeus_projekt_leveranskvitton=true;
+  const utanUnderlag=await ritaOversikt();
+  assert(utanUnderlag.includes('Okänt</strong> ägarbeslut') && utanUnderlag.includes('Okänt</strong> projekt med verifierad leverans'));
+  assert(utanUnderlag.includes('1</strong> projekt med pågående arbete'), 'Läsfel i två källor påverkar inte projektläget.');
+  delete fel.zeus_beslutsko;
+  delete fel.zeus_projekt_leveranskvitton;
 
   // ---- Alla projekt: läsfel ska synas, inte tom lista (Gemini på #1105) ----
   fel.board_projects = true;
