@@ -146,8 +146,6 @@ class UtslagIDom(unittest.TestCase):
           <p id="water">42 cm</p><div class="loading">Laddar</div>
         """
         self.assertEqual(self.utslag(dom, ['water']), {})
-        compressed = dom.replace('body {margin:0}', 'body {margin:0} span:first-child {display:inline-block;transform-origin:left;transform:scaleX(0.06)}')
-        self.assertEqual(self.utslag(compressed, ['water']), {})
         self.assertEqual(self.utslag(dom.replace('z-index:5', 'z-index:5;pointer-events:none'), ['water']), {})
         self.assertEqual(self.utslag('<p id="water">42 cm</p>', ['water']), {'water': '42 cm'})
 
@@ -200,6 +198,10 @@ class UtslagIDom(unittest.TestCase):
           <div id="water"><span>1</span><span class="cover">23456 cm</span></div>
         """
         self.assertEqual(self.utslag(dom, ['water']), {})
+        compressed = dom + """
+          <style>#water span:first-child {display:inline-block;transform-origin:left;transform:scaleX(0.06)}</style>
+        """
+        self.assertEqual(self.utslag(compressed, ['water']), {})
 
     def test_generated_cover_text_is_not_paint_from_the_dom_value(self):
         dom = """
