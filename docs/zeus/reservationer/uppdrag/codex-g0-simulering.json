@@ -1,0 +1,14 @@
+{
+  "id": "codex-g0-simulering",
+  "vad": "G0: kör samma leveranssteg i strikt läge och i felsökningsläge med ett separat underlag per miljö.",
+  "kedjesteg": "G0",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "scripts/zeus_g0_simulering.py, tests/test_zeus_g0_simulering.py, tests/db/g0_simulering.sql, docs/zeus/overlamning/codex-g0-simulering.md, docs/zeus/reservationer/uppdrag/codex-g0-simulering.json",
+  "klart": "Samma underlag ger samma blockerande slutstatus i strikt läge och felsökningsläge. Lokal körning och läsunderlag från drift ger spårbara stopp.",
+  "lage": "Tobias godkände att Codex kör G0-simuleringen parallellt med X6 den 1 december.",
+  "gren": "codex/g0-simulering",
+  "pr": null
+}

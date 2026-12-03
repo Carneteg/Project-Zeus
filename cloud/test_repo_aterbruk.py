@@ -1,8 +1,14 @@
 """Network-free contract probes. These are not database or production proofs."""
 import base64
 import copy
+from dataclasses import replace
 import hashlib
 import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -10,6 +16,7 @@ from cloud import repo_aterbruk as r
 
 
 SHA = "a" * 40
+TREE_SHA = "b" * 40
 LICENSE = "A test licence fixture, not an upstream licence proof.\n"
 CODE = "def twice(value):\n    return value * 2\n"
 
@@ -35,9 +42,11 @@ class Fixture:
         self.responses = {}
         self.base = "/repos/example/sample"
         self.responses[self.base] = (200, {"full_name": "example/sample", "id": 42, "default_branch": "main"})
-        self.responses[self.base + "/commits/main"] = (200, {"sha": SHA})
-        self.responses[self.base + "/git/trees/" + SHA + "?recursive=1"] = (200, {
-            "truncated": False, "tree": [{"path": path, "sha": blob(text), "type": "blob", "mode": "100644"}
+        commit = {"sha": SHA, "commit": {"tree": {"sha": TREE_SHA}}}
+        self.responses[self.base + "/commits/main"] = (200, commit)
+        self.responses[self.base + "/commits/" + SHA] = (200, copy.deepcopy(commit))
+        self.responses[self.base + "/git/trees/" + TREE_SHA + "?recursive=1"] = (200, {
+            "sha": TREE_SHA, "truncated": False, "tree": [{"path": path, "sha": blob(text), "type": "blob", "mode": "100644"}
                                          for path, text in self.files.items()]})
         for path, text in self.files.items():
             self.responses[self.base + "/contents/" + path + "?ref=" + SHA] = (200, {
@@ -48,8 +57,8 @@ class Fixture:
         self.calls.append(path)
         return copy.deepcopy(self.responses.get(path, (404, None)))
 
-    def reader(self):
-        return r.PinnedReader(r.github_link("https://github.com/example/sample"), self.get).pin()
+    def reader(self, *, expected=None):
+        return r.PinnedReader(r.github_link("https://github.com/example/sample"), self.get).pin(expected=expected)
 
     def proof(self, path, sha):
         return {"allowed": True, "spdx": "MIT", "sha": sha, "license_path": "LICENSE",
@@ -92,14 +101,16 @@ class ReaderTests(unittest.TestCase):
 
     def test_incomplete_tree_never_gives_a_safe_import(self):
         f = Fixture()
-        f.responses[f.base + "/git/trees/" + SHA + "?recursive=1"][1]["truncated"] = True
+        f.responses[f.base + "/git/trees/" + TREE_SHA + "?recursive=1"][1]["truncated"] = True
         with self.assertRaisesRegex(r.ReuseError, "incomplete_tree"):
             f.reader()
 
-    def test_symlink_and_executable_file_rejected_without_content_read(self):
-        for mode in ["120000", "160000", "100755"]:
+    def test_symlink_submodule_and_executable_file_rejected_without_content_read(self):
+        for kind, mode in [("blob", "120000"), ("commit", "160000"), ("blob", "100755")]:
             f = Fixture()
-            f.responses[f.base + "/git/trees/" + SHA + "?recursive=1"][1]["tree"][1]["mode"] = mode
+            f.responses[f.base + "/git/trees/" + TREE_SHA + "?recursive=1"][1]["tree"][1].update(
+                type=kind, mode=mode,
+            )
             reader = f.reader()
             with self.assertRaisesRegex(r.ReuseError, "not_regular_file"):
                 reader.read("src/pure.py")
@@ -124,6 +135,206 @@ class ReaderTests(unittest.TestCase):
         with self.assertRaisesRegex(r.ReuseError, "read_failed"):
             f.reader()
         self.assertEqual(f.calls, [f.base])
+
+
+class SourceReplayTests(unittest.TestCase):
+    def test_inventory_remains_metadata_and_keeps_external_scope(self):
+        fixture = Fixture({
+            "tests/test_pure.py": "fixture",
+            "package.json": '{"scripts":{"postinstall":"echo never-run"}}',
+            "uv.lock": "fixture",
+            ".env": "private",
+            "dev/dispatch": "not read",
+            "NOTICE.md": "fixture, not licence verification",
+        })
+        tree = fixture.responses[fixture.base + "/git/trees/" + TREE_SHA + "?recursive=1"][1]["tree"]
+        next(item for item in tree if item["path"] == "dev/dispatch")["mode"] = "120000"
+        tree.extend([
+            {"path": "dev", "sha": "a" * 40, "type": "tree", "mode": "040000"},
+            {"path": "vendor", "sha": "b" * 40, "type": "commit", "mode": "160000"},
+            {"path": "run.sh", "sha": "c" * 40, "type": "blob", "mode": "100755"},
+        ])
+
+        inventory = fixture.reader().inventory()
+
+        self.assertEqual(inventory["source"]["repository_id"], 42)
+        self.assertEqual(inventory["source"]["sha"], SHA)
+        self.assertEqual(inventory["source"]["tree_sha"], TREE_SHA)
+        self.assertEqual(inventory["purpose"], "external_reuse")
+        self.assertEqual(inventory["paths"]["test_candidates"], ["tests/test_pure.py"])
+        self.assertEqual(inventory["paths"]["dependency_candidates"], ["package.json", "uv.lock"])
+        self.assertEqual(inventory["paths"]["license_candidates"], ["LICENSE", "NOTICE.md"])
+        self.assertNotIn(".env", inventory["paths"]["files"])
+        self.assertNotIn("dev/dispatch", inventory["paths"]["files"])
+        self.assertNotIn("vendor", inventory["paths"]["files"])
+        self.assertIn("run.sh", inventory["paths"]["files"])
+        self.assertFalse(any("/contents/" in path for path in fixture.calls))
+
+    def test_inconsistent_git_mode_and_type_fail_fresh_pin_and_replay(self):
+        for replay in (False, True):
+            with self.subTest(replay=replay):
+                fixture = Fixture()
+                link = r.github_link("https://github.com/example/sample")
+                reader = r.PinnedReader(link, fixture.get)
+                expected = None
+                if replay:
+                    expected = reader.pin().source_lock
+                    self.assertEqual(reader.read("src/pure.py"), CODE)
+                fixture.calls.clear()
+                address = fixture.base + "/git/trees/" + TREE_SHA + "?recursive=1"
+                fixture.responses[address][1]["tree"][1]["mode"] = "160000"
+
+                with self.assertRaisesRegex(r.ReuseError, "^invalid_tree$"):
+                    reader.pin(expected=expected)
+                self.assertIsNone(reader.source_lock)
+                with self.assertRaisesRegex(r.ReuseError, "^not_pinned$"):
+                    reader.inventory()
+                with self.assertRaisesRegex(r.ReuseError, "^not_pinned$"):
+                    reader.read("src/pure.py")
+                self.assertFalse(any("/contents/" in path for path in fixture.calls))
+
+    def test_expected_repo_id_rejects_replaced_repository_before_commits(self):
+        fixture = Fixture()
+        previous = fixture.reader().source_lock
+        fixture.calls.clear()
+        fixture.responses[fixture.base][1]["id"] = 43
+
+        with self.assertRaisesRegex(r.ReuseError, "^repository_mismatch$"):
+            fixture.reader(expected=previous)
+
+        self.assertEqual(fixture.calls, [fixture.base])
+
+    def test_commit_tree_and_response_root_must_both_match(self):
+        for changed in ("commit_tree", "response_tree"):
+            with self.subTest(changed=changed):
+                fixture = Fixture()
+                previous = fixture.reader().source_lock
+                fixture.calls.clear()
+                address = fixture.base + "/git/trees/" + TREE_SHA + "?recursive=1"
+                if changed == "commit_tree":
+                    fixture.responses[fixture.base + "/commits/" + SHA][1]["commit"]["tree"]["sha"] = "c" * 40
+                else:
+                    fixture.responses[address][1]["sha"] = "c" * 40
+
+                with self.assertRaisesRegex(r.ReuseError, "^tree_mismatch$"):
+                    fixture.reader(expected=previous)
+
+                self.assertEqual(address in fixture.calls, changed == "response_tree")
+                self.assertFalse(any("/contents/" in path for path in fixture.calls))
+
+    def test_changed_entries_under_same_claimed_root_deny_replay_and_clear_cache(self):
+        fixture = Fixture()
+        reader = fixture.reader()
+        previous = reader.source_lock
+        self.assertEqual(reader.read("src/pure.py"), CODE)
+        fixture.calls.clear()
+        address = fixture.base + "/git/trees/" + TREE_SHA + "?recursive=1"
+        tree = fixture.responses[address][1]["tree"]
+        tree[1]["sha"] = "c" * 40
+
+        with self.assertRaisesRegex(r.ReuseError, "^tree_index_mismatch$"):
+            reader.pin(expected=previous)
+        with self.assertRaisesRegex(r.ReuseError, "^not_pinned$"):
+            reader.inventory()
+        with self.assertRaisesRegex(r.ReuseError, "^not_pinned$"):
+            reader.read("src/pure.py")
+        self.assertFalse(any("/contents/" in path for path in fixture.calls))
+
+    def test_replay_does_not_accept_a_truncated_tree_or_import_authority(self):
+        fixture = Fixture()
+        previous = fixture.reader().source_lock
+        with self.assertRaisesRegex(r.ReuseError, "^invalid_source_lock$"):
+            fixture.reader(expected={"purpose": "project_import", "repository_id": 42, "sha": SHA})
+        fixture.responses[fixture.base + "/git/trees/" + TREE_SHA + "?recursive=1"][1]["truncated"] = True
+
+        with self.assertRaisesRegex(r.ReuseError, "^incomplete_tree$"):
+            fixture.reader(expected=previous)
+
+        self.assertFalse(any("/contents/" in path for path in fixture.calls))
+
+    def test_disagreeing_explicit_sha_and_malformed_lock_fail_without_a_read(self):
+        fixture = Fixture()
+        previous = fixture.reader().source_lock
+        fixture.calls.clear()
+        with self.assertRaisesRegex(r.ReuseError, "^invalid_source_lock$"):
+            fixture.reader(expected=replace(previous, repository_id=True))
+        link = r.github_link("https://github.com/example/sample/commit/" + "c" * 40)
+        with self.assertRaisesRegex(r.ReuseError, "^source_lock_mismatch$"):
+            r.PinnedReader(link, fixture.get).pin(expected=previous)
+        self.assertEqual(fixture.calls, [])
+
+    @unittest.skipUnless(shutil.which("git"), "git is required for the local object replay")
+    def test_real_git_tree_replays_after_the_default_branch_has_advanced(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            directory = Path(scratch)
+            gitenv = {
+                "PATH": os.environ.get("PATH", os.defpath),
+                "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+                "GIT_AUTHOR_NAME": "Fixture", "GIT_AUTHOR_EMAIL": "test@example.invalid",
+                "GIT_COMMITTER_NAME": "Fixture", "GIT_COMMITTER_EMAIL": "test@example.invalid",
+            }
+
+            def git(*args):
+                return subprocess.run(("git", "-C", scratch, *args), check=True, capture_output=True,
+                                      env=gitenv, timeout=10).stdout
+
+            def checkpoint(message, *parents):
+                git("add", "--", ".")
+                tree = git("write-tree").decode().strip()
+                sha = git("commit-tree", tree, *parents, "-m", message).decode().strip()
+                git("update-ref", "refs/heads/main", sha)
+                return sha, tree
+
+            git("init", "--quiet")
+            (directory / "src").mkdir()
+            (directory / "src" / "pure.py").write_text(CODE, encoding="utf-8")
+            (directory / "LICENSE").write_text(LICENSE, encoding="utf-8")
+            old_sha, old_tree = checkpoint("Initial fixture")
+            (directory / "README.md").write_text("New material on main", encoding="utf-8")
+            new_sha, new_tree = checkpoint("Main advances", "-p", old_sha)
+            self.assertNotEqual(old_tree, new_tree)
+            git("update-ref", "refs/heads/main", old_sha)
+            calls = []
+            base = "/repos/example/sample"
+
+            def get(path):
+                calls.append(path)
+                if path == base:
+                    return 200, {"full_name": "example/sample", "id": 42, "default_branch": "main"}
+                if path.startswith(base + "/commits/"):
+                    ref = path.removeprefix(base + "/commits/")
+                    sha = git("rev-parse", ref).decode().strip()
+                    tree = git("rev-parse", sha + "^{tree}").decode().strip()
+                    return 200, {"sha": sha, "commit": {"tree": {"sha": tree}}}
+                tree_prefix = base + "/git/trees/"
+                if path.startswith(tree_prefix) and path.endswith("?recursive=1"):
+                    tree = path.removeprefix(tree_prefix).removesuffix("?recursive=1")
+                    entries = []
+                    for entry in git("ls-tree", "-r", "-t", "-z", tree).split(b"\0"):
+                        if entry:
+                            info, file_path = entry.split(b"\t", 1)
+                            mode, kind, object_sha = info.decode().split()
+                            entries.append({"mode": mode, "type": kind, "sha": object_sha,
+                                            "path": file_path.decode()})
+                    return 200, {"sha": tree, "truncated": False, "tree": entries}
+                raise AssertionError(path)
+
+            link = r.github_link("https://github.com/example/sample")
+            original = r.PinnedReader(link, get).pin().inventory()
+            self.assertEqual(original["source"]["tree_sha"], old_tree)
+            git("update-ref", "refs/heads/main", new_sha)
+            calls.clear()
+
+            saved = r.SourceLock(**json.loads(json.dumps(original["source"])))
+            replay = r.PinnedReader(link, get).pin(expected=saved).inventory()
+
+            self.assertEqual(replay, original)
+            self.assertEqual(calls, [base, base + "/commits/" + old_sha,
+                                    base + "/git/trees/" + old_tree + "?recursive=1"])
+            latest = r.PinnedReader(link, get).pin().inventory()
+            self.assertEqual(latest["source"]["sha"], new_sha)
+            self.assertIn("README.md", latest["paths"]["files"])
+            self.assertNotIn("README.md", replay["paths"]["files"])
 
 
 class PolicyTests(unittest.TestCase):

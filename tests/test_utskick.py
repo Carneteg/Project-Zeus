@@ -136,8 +136,23 @@ class Outreach(unittest.TestCase):
         self.assertEqual(set(worker.make_utskick_ops(FakeDB(), "t1")), {n for n in names if n.startswith("utskick_")})
 
     def test_only_the_scheduled_outreach_task_gets_the_tools(self):
-        src = Path(worker.__file__).read_text(encoding="utf-8")
-        self.assertIn('if UTSKICK_MARKER in goal and task.get("schedule_id")', src)
+        marker = worker.UTSKICK_MARKER
+        project = "33333333-4444-4555-8666-777777777777"
+        evidence = f"[TEXTLÄGE] [KLASS:skriva] [PROJEKTLEDARE {project}] [KRITISK] Underlag: {marker}"
+        cases = ((f"[TEXTLÄGE] {marker} Följ upp utskick.", "schema", True),
+                 (f"[TEXTLÄGE] {marker} Följ upp utskick.", None, False),
+                 ("[TEXTLÄGE] Följ upp.", "schema", False),
+                 (evidence, "schema", False))
+        with mock.patch.object(worker, "make_vaxel_client", return_value=None), mock.patch.object(worker, "sync_reports"):
+            for goal, schedule_id, expected in cases:
+                with self.subTest(goal=goal, schedule_id=schedule_id):
+                    db = FakeDB()
+                    task = {"id": "t1", "goal": goal, "schedule_id": schedule_id, "claimed_by": "w1"}
+                    db.rows["agent_tasks"] = [task]
+                    runner = mock.Mock(return_value={"status": "completed", "summary": "OK"})
+                    worker.run_task(db, "w1", task, 180, runner=runner)
+                    runner.assert_called_once()
+                    self.assertEqual("utskick_skicka" in (runner.call_args.kwargs["board_ops"] or {}), expected)
         sql = (REPO / "supabase" / "migrations" / "079_utskick_leverans.sql").read_text(encoding="utf-8")
         self.assertIn("'[TEXTLÄGE] [UTSKICK] ", sql)
         self.assertIn("utskick_skicka", sql)
