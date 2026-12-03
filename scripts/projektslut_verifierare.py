@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Kör högst ett befintligt 390-ärende med den ordinarie tjänsterollen. Inget projekt aktiveras."""
 import argparse
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -8,14 +9,16 @@ import signal
 import subprocess
 import sys
 import tempfile
-from uuid import UUID
+from uuid import UUID, uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from cloud import elpriskollen_receipt, projektslut_prov
+from cloud.elpriskollen_source import PROBE_CONTAINER
 from cloud.production_release import ProductionObservation, ProductionReleaseObserver
+from cloud.sandlada import remove_container
 from scripts.elpriskollen_helhetsprov import _now
 
 GET = "zeus_projektslut_hamta_392"
@@ -41,7 +44,7 @@ def _child(receipt=False):
         print(json.dumps({"sent": elpriskollen_receipt.probe_native_beacon(case["deployment_url"], case["marker"])}))
         return 0
     result = projektslut_prov.run_case(case["underlag"], Path(case["checkout"]), case["team_id"],
-                                      signatur=case["signatur"], receipt_scope=True)
+                                      signatur=case["signatur"], profile=case["profile"], receipt_scope=True)
     print(json.dumps(result, ensure_ascii=False))
     return 0
 
@@ -53,10 +56,15 @@ def _stop(process):
         os.killpg(process.pid, signal.SIGTERM)
         process.wait(timeout=3)
     except subprocess.TimeoutExpired:
+        pass
+    except ProcessLookupError:
+        return
+    # The session leader can exit before a descendant that ignored SIGTERM.
+    try:
         os.killpg(process.pid, signal.SIGKILL)
-        process.wait(timeout=5)
     except ProcessLookupError:
         pass
+    process.wait(timeout=5)
 
 
 def _execute_child(payload, mode, env, renew):
@@ -88,12 +96,20 @@ def _execute_child(payload, mode, env, renew):
                 _stop(process)
 
 
-def execute(case, checkout, team_id, renew):
+def execute(case, checkout, team_id, renew, *, profile=None):
     payload = {"underlag": case["underlag"], "signatur": case["signatur"],
-               "team_id": team_id, "checkout": str(checkout)}
+               "team_id": team_id, "checkout": str(checkout),
+               "profile": str(profile.resolve()) if profile is not None else None}
     # Neither the Supabase session nor its key is accessible to this subtree.
     env = {key: os.environ[key] for key in (*projektslut_prov.PROV_MILJO, projektslut_prov.TOKEN) if key in os.environ}
-    return _execute_child(payload, "--probe-child", env, renew)
+    container_name = 'zeus-elprisprov-' + uuid4().hex
+    env[PROBE_CONTAINER] = container_name
+    try:
+        return _execute_child(payload, "--probe-child", env, renew)
+    finally:
+        # Docker is outside the process group and may outlive the local probe.
+        cleanup_env = {key: value for key, value in env.items() if key != projektslut_prov.TOKEN}
+        remove_container(container_name, run=partial(subprocess.run, env=cleanup_env))
 
 
 def _with_receiver(report, observation, token, rpc, renew):
@@ -186,6 +202,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--projekt", required=True, help="Registrerat projekt-ID för en redan aktiv 390-pilot")
     parser.add_argument("--checkout", required=True, type=Path, help="Betrodd ren checkout från projektets registrerade repo")
+    parser.add_argument("--profile", type=Path, help="Valfri betrodd DOM-profil för exakt publicerad Git-revision")
     parser.add_argument("--team-id", help="Valfri extra kontroll mot registrerat Vercel-team")
     args = parser.parse_args(argv)
     try:
@@ -195,7 +212,8 @@ def main(argv=None):
             from supabase import create_client
             client = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
             result = once(args.projekt, args.checkout, args.team_id,
-                          lambda name, data: client.rpc(name, data).execute().data)
+                          lambda name, data: client.rpc(name, data).execute().data,
+                          probe=partial(execute, profile=args.profile))
     except Exception:
         result = {"code":"verifieringsarbetare_otillganglig"}
     print(json.dumps(result, ensure_ascii=False))
