@@ -105,6 +105,12 @@ def prepare(catalog, out):
     return scenarios
 
 
+def price_mismatches(rendered, expected):
+    observed = rendered["today_prices"]
+    return [hour for hour, price in expected.items()
+            if str(hour) not in observed or abs(observed[str(hour)] - price) > 0.051]
+
+
 def assess(task, participant, mobile):
     if participant["status"] != "observed" or not participant.get("observation"):
         return "unknown", "Ofullständig webbläsarobservation."
@@ -115,16 +121,25 @@ def assess(task, participant, mobile):
         return "unknown", "Dagens läsbara timpriser eller prisanrop saknar verifierbart underlag."
     prices = means(fixture(CLOCK.date(), "SE2"), CLOCK.date())
     if task == "saknat_morgondagspris":
+        if obs["selected_area"] != "SE2" or "SE2" not in obs.get("tomorrow_404_areas", []):
+            return "unknown", "Morgondagens 404-svar för valt område saknar belägg."
         if not result["tomorrow_notice"]:
             return "unknown", "Inget entydigt läsbart morgondagsbesked kunde identifieras i denna profil."
-        okay = (result["tomorrow_hours"] == 0 and bool(re.search(r"(?:efter|från).{0,24}13", result["tomorrow_notice"], re.I)))
-        return ("observed" if okay else "deviation"), result["tomorrow_notice"][:220]
+        notice = result["tomorrow_notice"]
+        time_matches = bool(re.search(r"(?:efter|från)\s+(?:kl(?:\.|ockan)?\s*)?13(?:[.:]00)?(?!\d|[.:]\d)", notice, re.I))
+        wrong_hours = price_mismatches(result, prices)
+        okay = result["tomorrow_hours"] == 0 and time_matches and not wrong_hours
+        return ("observed" if okay else "deviation"), (
+            f"{notice[:220]} Morgondagens timrader: {result['tomorrow_hours']}. Fel timpris i dag: {wrong_hours}.")
     if task == "aterkomst":
         if not obs["reloaded"] or obs["area_after_reload"] is None:
             return "unknown", "Återbesök eller synligt områdesval saknar underlag."
-        okay = obs["area_after_reload"] == "SE2" and all(
-            abs(result["today_prices"].get(str(h), -100000) - value) <= 0.051 for h, value in prices.items())
-        return ("observed" if okay else "deviation"), f"Återbesöket visade {obs['area_after_reload']} och {result['today_hours']} läsbara timmar."
+        wrong_hours = price_mismatches(result, prices)
+        okay = obs["area_after_reload"] == "SE2" and not wrong_hours
+        wrong_prices = {str(hour): result["today_prices"].get(str(hour)) for hour in wrong_hours}
+        return ("observed" if okay else "deviation"), (
+            f"Återbesöket visade {obs['area_after_reload']} och {result['today_hours']} läsbara timmar."
+            f" Avvikande timpriser: {wrong_prices}.")
     if obs["selected_area"] != "SE2":
         return "unknown", "Områdesvalet kunde inte bekräftas."
     if task == "pris_eget_omrade":
@@ -233,6 +248,8 @@ def summarize(catalog, snapshot, original, repeat, out, *, previous=None):
                 validate_finding(finding, catalog=catalog, artifact_root=original.parent)
                 signals = frames[-1]["rendered"]
                 cause = task
+                if task in {"aterkomst", "saknat_morgondagspris"}:
+                    cause += ":" + response
                 if task == "pris_eget_omrade":
                     expected = means(fixture(CLOCK.date(), "SE2"), CLOCK.date())[18]
                     causes = []

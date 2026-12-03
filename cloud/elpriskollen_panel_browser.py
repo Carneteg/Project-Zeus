@@ -1,6 +1,6 @@
 """Collect the public Elpriskollen UI, then replay scripted observations offline."""
 import argparse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from html.parser import HTMLParser
 import json
@@ -385,6 +385,8 @@ def run_participant(browser, cache, scenario, out):
     if network["unexpected_blocked"]:
         problems.append("unexpected_network_blocked")
     observation["price_requests"] = len(net.attempted)
+    observation["tomorrow_404_areas"] = sorted(area for day, area in net.missing
+                                               if day == CLOCK.date() + timedelta(days=1))
     observation["client_beacons_valid"] = all(net.beacons) if net.beacons else None
     return {"id": scenario["id"], "status": "incomplete" if problems else "observed", "observation": observation}
 

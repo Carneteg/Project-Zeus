@@ -299,6 +299,48 @@ class PanelReportTests(unittest.TestCase):
             (directory / "report.json").write_text(json.dumps(doc))
         self.assertFalse(self.summary(a,b)["triage_candidates"])
 
+    def test_tomorrow_notice_requires_the_selected_areas_404_and_usable_today_prices(self):
+        from scripts.elpriskollen_kundpanel import CLOCK, assess, fixture, means
+
+        prices = {str(hour): price for hour, price in means(fixture(CLOCK.date(), "SE2"), CLOCK.date()).items()}
+        rendered = {"today_hours": 24, "today_prices": prices, "tomorrow_hours": 0,
+                    "tomorrow_notice": "Priserna kommer efter kl. 13.00."}
+        observation = {"frames": [{"rendered": rendered}], "price_requests": 1, "selected_area": "SE2"}
+        participant = {"status": "observed", "observation": observation}
+        self.assertEqual(assess("saknat_morgondagspris", participant, False)[0], "unknown")
+        observation["tomorrow_404_areas"] = ["SE3"]
+        self.assertEqual(assess("saknat_morgondagspris", participant, False)[0], "unknown")
+        observation["tomorrow_404_areas"] = ["SE2"]
+        self.assertEqual(assess("saknat_morgondagspris", participant, False)[0], "observed")
+        rendered["tomorrow_notice"] = "Priserna kommer efter kl. 13.45."
+        self.assertEqual(assess("saknat_morgondagspris", participant, False)[0], "deviation")
+        rendered["tomorrow_notice"] = "Priserna kommer efter kl. 13.00."
+        prices["0"] += 100
+        self.assertEqual(assess("saknat_morgondagspris", participant, False)[0], "deviation")
+
+    def test_return_errors_on_different_hours_are_distinct(self):
+        from scripts.elpriskollen_kundpanel import CLOCK, fixture, means
+
+        task = "aterkomst"
+        self.catalog["profiles"][0]["task_ids"] = [task]
+        self.catalog["tasks"] = [{"id": task, "instruction": "Läs samma områdespriser igen."}]
+        self.catalog["qa_only"]["acceptance_by_task"] = {task: {"criteria": ["K1"]}}
+        runs = [self.evidence(name, name, 19.0) for name in ("first", "repeat")]
+        for directory, wrong_hour in zip(runs, ("0", "21")):
+            path = directory / "report.json"
+            record = json.loads(path.read_text())
+            observation = record["participants"][0]["observation"]
+            observation.update(reloaded=True, area_after_reload="SE2")
+            prices = {str(hour): price for hour, price in means(fixture(CLOCK.date(), "SE2"), CLOCK.date()).items()}
+            prices[wrong_hour] += 100
+            observation["frames"][-1]["rendered"]["today_prices"] = prices
+            path.write_text(json.dumps(record))
+        report = self.summary(*runs)
+        item, = report["observations"]
+        self.assertEqual((item["result"], item["repeat_result"]), ("deviation", "deviation"))
+        self.assertFalse(item["same_observation"])
+        self.assertFalse(report["triage_candidates"])
+
 
 if __name__ == "__main__":
     unittest.main()
