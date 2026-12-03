@@ -38,6 +38,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from cloud import board_memo
+
 
 def load_dotenv(env_path=None, announce=True):
     """Load KEY=VALUE lines from a local .env file into the environment.
@@ -1634,6 +1636,7 @@ def build_rad_goal(rad, skill, experts=None, names=None, lage=None, domare=None)
                      "Affärspotential: [Låg, Medel, Hög eller Osäker] — köpare, betalvilja, kanal och belägg eller vad som saknas. "
                      "Välj ett av alternativen per rad utan hakparenteser. Skriv eventuell källstatus i motiveringen, inte före fältetiketten. "
                      "Ange aldrig påhittade intäkter. Bedöm den föreslagna versionen, inte en omarbetad idé.")
+
         else:
             tail += (f"\n\nLEVERANS: skriv utlåtandet med write_file till "
                      f"{mapp}/utlatande.md och avsluta med finish_task.")
@@ -2659,7 +2662,7 @@ def make_projekt_ops(client, task_id, lev=None, worker_id=None, klar=None):
             "projekt_annons": idempotent(client, task_id, "projekt_annons", projekt_annons)}
 
 
-def make_rad_tool_policy(root, mapp):
+def make_rad_tool_policy(root, mapp, *, memo=None):
     """Text only, and writes only into the council's folder. The write is
     done here (Markdown, size-capped), so the owner is not asked to approve
     each file; everything else that is allowed goes through the normal
@@ -2691,6 +2694,8 @@ def make_rad_tool_policy(root, mapp):
                     or any(m in low for m in RAD_READ_BLOCKLIST)):
                 return deny("Rådet läser bara under docs/, products/ och contracts/.")
             return None
+        if memo is not None and rel == memo.path:
+            memo.digest = None  # A failed rewrite cannot reuse the previous submission.
         content = args.get("content")
         if p.parent != folder or p.suffix != ".md":
             return deny(f"Rådet skriver bara .md-filer direkt i {mapp}/.")
@@ -2698,9 +2703,18 @@ def make_rad_tool_policy(root, mapp):
             return deny("Texten saknas eller är för lång.")
         folder.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8")
-        return {"success": True, "path": rel,
-                "bytes": len(content.encode("utf-8")),
-                "message": f"Wrote {len(content)} characters to {rel}"}
+        receipt = {"success": True, "path": rel, "bytes": len(content.encode("utf-8")),
+                   "message": f"Wrote {len(content)} characters to {rel}"}
+        if memo is not None and rel == memo.path:
+            memo.written(rel, content)
+            proof = memo.evidence(excerpts=False)
+            receipt["board_memo_line_labels"] = proof
+            if proof.get("error"):
+                receipt["message"] += f". {proof['error']}"
+            elif proof["unprefixed_count"]:
+                receipt["message"] += (f". Exempel på rader utan inledande etikett: {proof['sample_line_numbers']}. "
+                                       "Kontrollera sakrader före finish_task. Titel, rubriker och metadata får vara otaggade.")
+        return receipt
 
     return policy
 
@@ -2782,8 +2796,12 @@ def prepare_rad_task(client, task, root=None, snapshot=None, utfall=None, *, age
         utfall["ideanalys"] = ar_ideanalys(task, rad)
     if agent_options is not None and rad.get("ide_id") and skill["roll"] == "expert":
         agent_options["council_signal_report"] = f"{rad['mapp']}/{skill['id']}.md"
+    memo = None
+    if agent_options is not None and board_memo.applies(rad, skill):
+        memo = board_memo.BoardMemoReceipt(root, f"{rad['mapp']}/the-board.md")
+        agent_options["board_memo_evidence"] = memo.evidence
     return (build_rad_goal(rad, skill, experts, names, lage, domare),
-            make_rad_tool_policy(root, rad["mapp"]))
+            make_rad_tool_policy(root, rad["mapp"], memo=memo))
 
 
 # Växeln (B3, ZEUS-UPPDRAG B6): the agent's model calls go through the
