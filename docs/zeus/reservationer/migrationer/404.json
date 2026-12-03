@@ -1,0 +1,8 @@
+{
+  "nummer": 404,
+  "agare": "claude",
+  "gren": "claude/agarko-sparr",
+  "pr": null,
+  "syfte": "Spärren mot tekniska frågor i ägarens kö (Tobias 2026-12-03: \"kör, bygg spärren direkt MEN det är ju otroligt viktigt att zeus klarar av att lösa de tekniska problemen själv\"). Ny klasstabell zeus_agarko_klass (bunt-prefix -> affar, agarundantag eller teknisk, med motivering och ansvarig part) och triggern zeus_agarbeslut_s_agarko_404 (BEFORE INSERT och UPDATE till vantar, efter 253:s routning): en teknisk eller okänd bunt läggs in som omklassificerad (insert ... returning ger fortfarande id) och blir ett deduplicerat ärende i zeus_arende (kalla agarko_sparr) hos ansvarig part; ett okänt prefix ger också ett ärende om att klassen saknas. Rader utan bunt, ägarens undantagskategorier, kostnader över prefixets tak och utredningar vars ärende ligger hos ägaren passerar som förut. Vyn zeus_tekniska_arenden_lage (per vecka och part) och svepet zeus_agarko_svep_404 (stänger ärenden vars källa är avklarad). Ingen befintlig rad skrivs vid installationen och ingen befintlig funktion ersätts. 402 är Codex (#1297) och 403 är reserverat för claude/tekniska-kort-auto; 404 rör inte dess funktioner. Kräver 253, 269 och 401 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
+  "status": "reserverad"
+}
