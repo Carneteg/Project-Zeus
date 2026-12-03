@@ -1,5 +1,25 @@
 # Ägarbeslut
 
+## Bemanning och 60/40 den 1 december 2026
+
+Tobias ord i ägaruppdraget [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243):
+
+> Cursor tas bort som aktiv utvecklingspart.
+>
+> - **ChatGPT:** strategisk samordning, prioritering, analys och leveransuppföljning.
+> - **Codex:** teknisk planering, arbetsfördelning, systemutveckling, testning och integrationer.
+> - **Claude:** arkitektur, systemutveckling, databas, felsökning och driftsättning.
+> - **Zeus:** autonom projektledning, modellval, arbetsfördelning och löpande verksamhetsstyrning.
+
+> - 60 % – utveckling och drift av affärsprojekten.
+> - 40 % – utveckling och stabilisering av Zeus.
+
+> Affärsprojekten får inte stå stilla i väntan på att Zeus blir färdigutvecklat. Claude och Codex får utveckla projekten direkt inom respektive mandat. Sådana leveranser redovisas separat från Zeus autonoma leveranser.
+
+Ägaruppdraget anger att kritiska säkerhets- eller driftproblem och det beslutade provet den 11 december går först. För varje avvikelse anges orsak, ansvarig och när arbetet kan återföras till den normala fördelningen. Befintliga mandat, budgetar, projektisolering, oberoende granskning och driftgrindar gäller.
+
+Den operativa arbetsfördelningen står i [ROLLER.md](ROLLER.md) och [BYGGPLAN.json](BYGGPLAN.json). Historiska Cursor-grenar och PR-kvitton behåller sin ursprungliga ägare. Tobias äger merge av denna styrändring.
+
 ## Portföljens mål 2026-12-01
 
 Tobias i Codex-chatten den 1 december, ordagrant.
