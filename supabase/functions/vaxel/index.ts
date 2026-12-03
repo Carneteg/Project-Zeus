@@ -991,7 +991,9 @@ Deno.serve(async (req: Request) => {
           // G0-körning 2 (2026-12-02): en styrflagga är modellens omdöme om innehållet. Inom försökstaket
           // (vaxel.max_forsok) prövas nästa kandidat, som i underkänt strukturerat svar; flaggar alla blir svaret
           // eskaleringen som förut. Kontrollprov, las-stor och typat_beslut eskalerar direkt som förut.
-          lastGovernance = escalation;
+          // Svaret efter slingan bär den sist flaggande modellen först, så att anroparen (granskningen i
+          // cloud/projektpr.py) kan pröva familjen; "governance_escalation: [GOVERNANCE_FLAG]" står kvar (384).
+          lastGovernance = `${route.provider}/${route.model}: ${escalation}`;
           lastError = `${route.model}: ${escalation}`;
           rejectCandidate(route, "governance_flag");
           if (recoveryProbe || lasStor || typat) {

@@ -170,3 +170,21 @@ Deno.test('G0 2026-12-02: 409 ingen_modell anger varje kandidats skäl',()=>{
   assert.ok(t.includes('anthropic/claude-sonnet-5-5: connection_unavailable'));
   assert.ok(!t.includes('kvitterat'));
 });
+
+Deno.test('G0 2026-12-02 (356): efter en styrflagga i planeringen går nästa anrop i samma uppdrag till en annan familj',()=>{
+  const now=new Date('2026-12-02T18:00:00Z');
+  const req={messages:[{role:'user',content:'planera'}],max_tokens:100};
+  const pris=(r: Route)=>({provider:r.provider,model:r.model,aktiv:true,sek_per_mtok_in:1,sek_per_mtok_out:1} as Price);
+  const luna={provider:'openai',model:'gpt-6-luna',ordning:1} as Route;
+  const mistral={provider:'mistral',model:'mistral-medium',ordning:2} as Route;
+  const flagga={id:'f1',provider:'openai',model:'gpt-6-luna',workspace_id:'ws',klass:'skriva',status:'fel',
+    created_at:'2026-12-02T17:59:00Z',tokens_out:40,kostnad_sek:0.02,godkand:null,task_id:'plan-1',
+    fel:'governance_escalation: [GOVERNANCE_FLAG] Regel: projektisolering krävs'};
+  const kandidater=(task: string)=>[luna,mistral].map(r=>({route:r,assessment:assess(r,pris(r),
+    {history:r.provider==='openai'?[flagga]:[],active:0,blocker:null,task_id:task},req,'ws','skriva',now)}));
+  // I samma uppdrag är Luna utesluten efter sin flagga; i ett annat uppdrag är båda valbara.
+  const samma=rank(kandidater('plan-1'),'plan-1:2');
+  assert.deepEqual(samma.map(x=>x.route.provider),['mistral']);
+  const annat=rank(kandidater('plan-2'),'plan-2:1');
+  assert.deepEqual(annat.map(x=>x.route.provider).sort(),['mistral','openai']);
+});

@@ -817,6 +817,17 @@ class AgentLoop(unittest.TestCase):
         self.assertEqual(len(self.sent), 3)
         self.assertIn("governance_escalation", next(p["feedback"] for k, p in events if k == "agent_verification_unavailable"))
 
+    def test_a_planner_that_fails_on_no_model_is_a_technical_error_not_an_exhausted_plan(self):
+        # 356/382: ett planeringsuppdrag som faller för att Växeln inte hade någon modell är ett tekniskt fel med
+        # Växelns egen text (som databasen känner igen), aldrig "[planverifiering_uttomd]" och aldrig ett underkännande.
+        self.replies[:] = [self._vaxelfel(409, b'{"fel":"ingen_modell","meddelande":"ingen kandidat har f\xc3\xb6rm\xc3\xa5ga, '
+                                               b'tillg\xc3\xa4nglighet och kostnad (anthropic/claude-opus-5-5: connection_unavailable)"}')]
+        task, events = self._run_planner("BYGGPLAN")
+        self.assertEqual(task["status"], "failed")
+        self.assertTrue(task["error"].startswith("växeln HTTP 409 ingen_modell: "), task["error"])
+        self.assertFalse(task["error"].startswith("[planverifiering_uttomd]"))
+        self.assertFalse(any(k in ("agent_verification_failed", "agent_verification_exhausted") for k, _ in events))
+
     def test_a_too_long_summary_is_sent_back_without_a_verifier_call(self):
         # Expert 634a9c72: 29 lines where 15 were asked for went straight to the
         # felkö on the run's only verify attempt. The agent now gets it back first.
