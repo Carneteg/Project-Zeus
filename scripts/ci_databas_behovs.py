@@ -62,6 +62,7 @@ DATABAS = (
     ("tests/test_m3m4_scheduler_contract.py", "körs av tests/db/selftest.sh:781"),
     ("tests/fixtures/skyddade_sokvagar_237.json", "läses av tests/db/selftest.sh:704"),
     ("tests/test_board_os.py", "importeras av tests/db/projektanalys_grind_319.py:17"),
+    ("cloud/board_memo.py", "importeras av worker_v1_2.py, som laddas av tests/test_board_os.py"),
     ("cloud/project_context.py", "importeras av worker_v1_2.py:105 och granskning.py:14, som "
                                  "tests/test_board_os.py:30 laddar"),
     ("docs/reviews/nightly-isolation-2026-11-15/*", "nattproberna (tests/db/natt_isolering_322.sh, "

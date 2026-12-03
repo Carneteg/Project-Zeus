@@ -6,7 +6,7 @@
   "granskare": "fristående Codex-underagent på exakt slutversion",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "cloud/board_memo.py, worker_v1_2.py (idé-Styrelsens roll, mål och filpolicy), desktop_agent_v1_2.py (ordinarie finish-verifiering), tests/test_board_memo.py och egen reservation/överlämning.",
+  "skrivomrade": "cloud/board_memo.py, worker_v1_2.py (idé-Styrelsens roll, mål och filpolicy), desktop_agent_v1_2.py (ordinarie finish-verifiering), tests/test_board_memo.py, scripts/ci_databas_behovs.py (modulens direkta beroende), tests/test_ci_databas_behovs.py (importkontroll) och egen reservation/överlämning.",
   "klart": "Ett aktuellt memo ger lexikal återkoppling. Struktur kan vara otaggad, medan en sen omärkt sakrad syns i underlaget för den ordinarie granskningen. Ändrat eller saknat skrivkvitto stoppar avslut.",
   "beroenden": "Katalogroll 073, #1264:s anropsyta och #1270:s gemensamma tolkningsregel och försöksbudget.",
   "kraver_tobias": "Särskilt kostnads- och driftmandat hanteras i ordinarie grindar.",

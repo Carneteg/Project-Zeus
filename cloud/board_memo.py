@@ -1,11 +1,13 @@
 """Format evidence for the idea council's catalogued Board memo."""
 
 import hashlib
+import json
 import os
 import re
 from pathlib import Path
 
 
+MAX_UNPREFIXED_EVIDENCE_BYTES = 1800
 ROLE_RULE = "Tag every line VERIFIED FACT, ASSUMPTION, AGENT OPINION, QUESTION, or RECOMMENDATION."
 # Strip common Markdown prefixes only for locating the first words. An
 # unprefixed line may be a valid heading, title or metadata in the Board role.
@@ -61,14 +63,17 @@ class BoardMemoReceipt:
                 nonempty += 1
                 if not PREFIX.match(line):
                     unprefixed.append(number)
-        # Bounded head and tail make late changes visible even after lengthy front matter.
+        # The write receipt uses a short sample of line numbers. Verification needs every line.
         sample = unprefixed if len(unprefixed) <= 5 else unprefixed[:2] + unprefixed[-3:]
         proof.update(sha256=self.digest, bytes=self.size, nonempty_lines=nonempty,
                      unprefixed_count=len(unprefixed), sample_line_numbers=sample)
-        if excerpts:
+        evidence = [{"line": number, "text": lines[number - 1]} for number in unprefixed]
+        if len(json.dumps(evidence, ensure_ascii=False).encode("utf-8")) > MAX_UNPREFIXED_EVIDENCE_BYTES:
+            proof["error"] = ("Styrelsens rader utan inledande etikett ryms inte i verifieringsunderlaget. "
+                              "Märk sakraderna, korta strukturraderna och skriv om rapporten.")
+        elif excerpts:
             # Only the trusted verifier receives file text. The durable write receipt has numbers only.
-            proof["unprefixed_excerpts"] = [
-                {"line": number, "text": lines[number - 1][:180]} for number in sample]
+            proof["unprefixed_excerpts"] = evidence
         if not nonempty:
             proof["error"] = "Styrelsens kvitterade rapport är tom."
         return proof

@@ -116,8 +116,17 @@ class Beroenden(unittest.TestCase):
         for p in sorted(REPO.glob("*.py")):
             self.assertTrue(cdb.kategori(p.name)[0], p.name)
             for n in ast.parse(p.read_text(encoding="utf-8")).body:
-                if isinstance(n, ast.ImportFrom) and (n.module or "").startswith("cloud."):
-                    f = n.module.replace(".", "/") + ".py"
+                if not isinstance(n, ast.ImportFrom):
+                    continue
+                module = n.module or ""
+                if module == "cloud":
+                    modules = [f"cloud.{alias.name}" for alias in n.names]
+                elif module.startswith("cloud."):
+                    modules = [module]
+                else:
+                    continue
+                for imported in modules:
+                    f = imported.replace(".", "/") + ".py"
                     with self.subTest(fil=p.name, modul=f):
                         self.assertTrue(cdb.kategori(f)[0], f)
 

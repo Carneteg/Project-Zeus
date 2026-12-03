@@ -197,7 +197,26 @@ class BoardMemo(unittest.TestCase):
             self.assertTrue(agent.verify_completion(self.goal, SUMMARY, [], {}, **self.opts)["verified"])
             proof = self.opts["board_memo_evidence"]()
             self.assertEqual(proof["sample_line_numbers"], [1, 2, 6, 7, 8])
+            self.assertEqual([row["line"] for row in proof["unprefixed_excerpts"]], list(range(1, 9)))
             self.assertEqual(proof["unprefixed_excerpts"][-1], {"line": 8, "text": "## 12 Board vote"})
+
+    def test_middle_untagged_claim_is_not_lost_before_verification(self):
+        structure = ["# Pilot", "ROUND 1", "Omärkt sakpåstående i mitten.", "ROUND 2", "CHAIRMAN", "BOARD MEMO"]
+        self.write(PREFIX + "\n".join(structure) + "\n")
+        with patch.object(agent, "_model_client") as model:
+            model.return_value.messages.create.return_value = SimpleNamespace(
+                stop_reason="end_turn", content=[SimpleNamespace(type="text", text="FAILED: Omärkt sakrad.")])
+            self.assertFalse(agent.verify_completion(self.goal, SUMMARY, [], {}, **self.opts)["verified"])
+            prompt = model.return_value.messages.create.call_args.kwargs["messages"][0]["content"]
+            self.assertIn(structure[2], prompt)
+
+    def test_rejects_memo_when_all_untagged_lines_do_not_fit(self):
+        receipt = self.write(("Otillräckligt märkt underlag " + "å" * 200 + "\n") * 7)
+        self.assertIn("ryms inte", receipt["message"])
+        with patch.object(agent, "_model_client") as model:
+            result = agent.verify_completion(self.goal, SUMMARY, [], {}, **self.opts)
+            self.assertFalse(result["verified"])
+            model.assert_not_called()
 
     def test_scope_is_verified_catalog_rule_council_role_id_and_idea(self):
         self.assertIn("board_memo_evidence", self.opts)
