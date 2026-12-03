@@ -168,7 +168,9 @@ class ReferenceAndCLI(unittest.TestCase):
                      "stil.css": "dcb5bf14078d77c6b74e44f6d4c15722f794ca31db27bfd7b0ae7bbb0c5f4e79"}
         open_day = {**candidate, "app.js": "556e68f4594038e924ddb6317d601ea1ccacc1c1d34acab8d3ff5080338f0229"}
         tomorrow_errors = {**open_day, "app.js": "ff1232fce719098814fc4aee95e4ade4a97eb90ca0fa99098111ed7da96b1626"}
-        for variant, files in (("fixed_with_price_intervals", candidate), ("fixed_with_open_day", open_day),
+        delivery_day = {**tomorrow_errors, "app.js": "c8353be056fd38be42ec7fe7f2bbcf8ad3b4b8504de9f3dd22f71d5d17e10c8e"}
+        for variant, files in (("fixed_with_delivery_day", delivery_day),
+                               ("fixed_with_price_intervals", candidate), ("fixed_with_open_day", open_day),
                                ("fixed_with_tomorrow_error_handling", tomorrow_errors)):
             with self.subTest(variant=variant):
                 self.assertEqual(k1.asset_variant(files, reference), variant)

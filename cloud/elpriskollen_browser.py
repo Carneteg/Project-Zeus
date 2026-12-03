@@ -16,7 +16,7 @@ CLOCK = datetime(2026, 2, 11, 10, 17, tzinfo=STOCKHOLM)
 ENDPOINT = "https://zxxxmxrhvhxpvgqebqhb.supabase.co/functions/v1/besok"
 PRICE_HOSTS = {"elprisetjustnu.se", "www.elprisetjustnu.se"}
 AREAS = ("SE1", "SE2", "SE3", "SE4")
-TOMORROW_ERRORS = ("tomorrow_http", "tomorrow_network", "tomorrow_invalid")
+TOMORROW_ERRORS = ("tomorrow_http", "tomorrow_network", "tomorrow_invalid", "tomorrow_wrong_day")
 KEYS = ("dagens_priser", "priser_och_markeringar", "felhantering", "beacon_och_kalla", "mobil_och_resurser")
 # Standardprofilen kan ersättas med en granskad uppsättning CSS-selektorer för den aktuella sidan.
 PROFILE = {
@@ -197,6 +197,8 @@ class Network:
                         self.missing.add((date, area))
                     else:
                         self.unavailable = True
+                elif mode == "wrong_day":
+                    payload = json.dumps(fixture(self.today, area))
                 elif mode == "network":
                     return route.abort("connectionfailed")
                 elif mode == "invalid":
@@ -396,7 +398,7 @@ def probe_browser(deployment_url, profile=None, *, get=bounded_browser_get, laun
             output["dagens_priser"] = outcome("pass" if all(prices) else "fail", "SE1–SE4, båda dygn, timpriser, enhet, sparat val och jämförelse med dagens API-svar." + ((" Avvikande priser: " + ", ".join(price_failures)) if price_failures else ""))
         for key, checks, detail in (
             ("priser_och_markeringar", marking,"96 kvartsvärden per dygn, tre skilda lågpristimmar, ett separat 3-timmarsfönster och aktuell timme 10. Facit varierar mellan datum och elområden." + ((" Fel markering: " + ", ".join(marking_failures)) if marking_failures else "")),
-            ("felhantering", errors,"404 för morgondagen, 503, nätverksfel och trasig JSON. Separata morgondagsfel, dagens priser och återhämtning vid områdesbyte samt JS- och promise-fel." + ((" Uteblivet felbesked: " + ", ".join(error_failures)) if error_failures else "")),
+            ("felhantering", errors,"404 för morgondagen, 503, nätverksfel och trasig JSON. Fel leveransdatum för morgondagen, dagens priser och återhämtning vid områdesbyte samt JS- och promise-fel." + ((" Uteblivet felbesked: " + ", ".join(error_failures)) if error_failures else "")),
             ("beacon_och_kalla", client,"Native sendBeacon per sidvisning, payload, integritetsmarkör, klientcookies och synlig källänk. Alla POST fångades lokalt."),
             ("mobil_och_resurser", mobile_out + [not resources],"360 px, områdesbyte, horisontell bredd samt förfrågningar om externa skript, stilmallar och typsnitt."),
         ):

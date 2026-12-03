@@ -38,6 +38,7 @@ PATCH_SHA = "c775d09db48221c2aeb06feba3599a715976f90f842a9567c10797a21d1e12c8"
 FIXED_APP_SHA = "ebf8203d9bf0e5ff835f259487ac2ac321b3d13f75674595dda215b9795e9421"
 # Exact handoff manifests for combined patches, serialized in ASSETS order.
 COMBINED_VARIANTS = {
+    "fb6ae0f75020f8d237a9f4b72a906425a829c8f27077f99d041460c7b543b56a": "fixed_with_delivery_day",
     "a7d63082bd5b0d7e81e9d73b8a1762641f988a158016136c1310a59595b6c47e": "fixed_with_tomorrow_error_handling",
     "b43959fce6c9418e42529eef01a2cc5a3c28f5016c62db36fab26cb662715bf1": "fixed_with_price_intervals",
     "e8a03d033f407c2086cecea5ee47d5b3e5d73b818fd331c9eaa14ea6fb343e7e": "fixed_with_open_day",
