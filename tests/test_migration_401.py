@@ -243,9 +243,9 @@ class AterstallningOchListor(unittest.TestCase):
         self.assertIn("= 42", PROV_SH)
 
     def test_status_och_sha256(self):
-        self.assertIn("401", STATUS["ej_i_drift"])
+        self.assertNotIn("401", STATUS["ej_i_drift"])
         self.assertNotIn("398", STATUS["ej_i_drift"])
-        self.assertNotIn("401", STATUS["i_drift"])
+        self.assertIn("401", STATUS["i_drift"])
         text = STATUS["driftordning"]["401"]
         self.assertIn(hashlib.sha256(SQL.encode()).hexdigest(), text)
         self.assertIn(hashlib.sha256(ROLLBACK.encode()).hexdigest(), text)
