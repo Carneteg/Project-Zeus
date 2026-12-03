@@ -1,0 +1,16 @@
+{
+  "id": "codex-elpriskollen-senaste-omrade",
+  "vad": "Rätta K1 så det senast valda elområdet styr dagens och morgondagens priser vid överlappande anrop.",
+  "kedjesteg": "Direkt produktförbättring enligt #1243 och Elpriskollens låsta K1.",
+  "byggare": "codex",
+  "granskare": "fristående granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "Endast egen produktpatch och egna körbara regressionsprov för zeus-projekt/elpriskollen i docs/zeus/overlamning/elpriskollen-omradesbyte/, egen överlämning och uppdragsrad. Det avgränsade PR-provet i .github/workflows/elpriskollen-omradesbyte.yml använder en nätlös Chromium-körning.",
+  "klart": "Fördröjda äldre områdessvar skriver aldrig över de nya timpriserna, dagens spann eller laddningsstatus. Belägg både före och efter på kontrollerade produktbytes.",
+  "beroenden": "K1 i #1218, faktisk produktinhämtning i #1250. Produktens egen ordinarie åtkomst krävs för en produkt-PR.",
+  "kraver_tobias": "Inget köp eller nytt affärsbeslut.",
+  "lage": "Fem oförändrade publicerade filer är låsta till #1250:s tidigare källkvitto. Produktpatch och nätlöst Chromium-prov är klara för riktad verifiering. Produktens egen PR kräver läsrätt i rätt repo.",
+  "gren": "codex/elpriskollen-senaste-omrade",
+  "pr": 1253
+}
