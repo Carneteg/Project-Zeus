@@ -106,6 +106,8 @@ select jsonb_build_object('orderstatus',o.status,'modell',o.bygg_modell,'klass',
         raise AssertionError(f"Den ordinarie byggkön valde inte första ordern: {diagnostic}")
     job = db.json("select to_jsonb(public.zeus_moln_begar_bygge_intern());")
     assert job, db.json("select to_jsonb(zeus_moln_hinder());")
+    from tests.db.g0_orderkvitto_floede import prove_cases
+    prove_cases(db, fixture, github, plan, order, job, github.directory)
     payload = db.json("select public.zeus_moln_bygge_start(:'job'::uuid,:'r'::bigint);",
                       service=True,job=job,r=str(RUN_ID))
     assert payload and (payload["order_id"],payload["project_id"],payload["repo"]) == (oid,project,github.repo), payload
@@ -130,7 +132,8 @@ and current_setting('zeus.g0_fixture',true)='local-only' and to_regclass('supaba
         match = re.search(r"agare constant text := '([^']+)';", OWNER.read_text())
         assert match, "Den etablerade ägarfixturen saknas."
         fixture_capacity(db)
-        order = approval(db,fixture["project"],plan,json.loads(match.group(1)))
+        fixture = fixture | {"owner": json.loads(match.group(1))}
+        order = approval(db,fixture["project"],plan,fixture["owner"])
         print("G0: ett simulerat ägar-ja gav exakt en verklig planbunden byggorder efter två nekade anrop.",flush=True)
         started = start_worker(db, fixture, github, plan, order)
         status = db.json("select to_jsonb(status) from zeus_byggplaner where id=:'id'::uuid;", id=plan["plan"])

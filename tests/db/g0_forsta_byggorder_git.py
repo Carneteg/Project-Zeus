@@ -39,13 +39,14 @@ class _BuildDatabase:
 
 
 class _LocalSubmission:
-    def __init__(self, github, slug, run_id):
+    def __init__(self, github, slug, run_id, *, number=PR_NUMBER):
         self.github = github
         self.remote = f"https://github.com/{github.repo}.git"
         self.prefix = f"/repos/{github.repo}"
         self.branch = f"zeus/p-{slug}-{run_id}"
         self.permissions = []
         self.pr = None
+        self.number = number
         self.check_sha = None
 
     def token(self, permissions):
@@ -68,8 +69,8 @@ class _LocalSubmission:
             assert data["base"] == "main" and data["head"] == self.branch
             assert data["maintainer_can_modify"] is False
             head = self.github.git("rev-parse", f"refs/heads/{self.branch}").decode().strip()
-            self.pr = {"number": PR_NUMBER, "head": head}
-            payload = {"number": PR_NUMBER, "html_url": f"https://github.com/{self.github.repo}/pull/{PR_NUMBER}"}
+            self.pr = {"number": self.number, "head": head}
+            payload = {"number": self.number, "html_url": f"https://github.com/{self.github.repo}/pull/{self.number}"}
             raw = json.dumps(payload).encode()
             assert len(raw) <= maximum
             return 201, raw
