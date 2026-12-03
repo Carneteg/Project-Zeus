@@ -51,8 +51,9 @@ for n in 367 370 371 375 377 382; do
   grep -q "^supabase/migrations/${n}_" "$TMP/ordning" || fel "basen saknar $n"
 done
 # 382 kördes i drift efter 363 och 364 (som bas_ordning lägger sist, efter selftest.sh): den körs här sist.
+# 383 fanns inte före 384. Den provas efter 384, på samma driftlika bas.
 while read -r f; do
-  case "$f" in */382_*) continue ;; esac
+  case "$f" in */382_*|*/383_*) continue ;; esac
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
@@ -98,3 +99,12 @@ inst "$DB" "$A384" 'den andra återställningen gick inte att köra'
 inst "$DB" "$M384" '384 gick inte att installera efter återställningen'
 r=$(svit "$DB" zeus_selftest_styrstopp_384); test "$r" = 8/8 || fel "självtestet efter ny installation: $r"
 echo '384 OK: alla prov gröna'
+
+if [ -f "$REPO/supabase/migrations/383_planens_repokvitto.sql" ]; then
+  inst "$DB" "$REPO/supabase/migrations/383_planens_repokvitto.sql" '383 gick inte att installera efter 384'
+  $Q -d "$DB" -c 'begin' -f "$DIR/planens_repokvitto_383.sql" -c 'rollback' || fel '383:s beteendeprov efter 384'
+  r=$(svit "$DB" zeus_selftest_styrstopp_384); test "$r" = 8/8 || fel "384:s självtest efter 383: $r"
+  inst "$DB" "$REPO/supabase/rollback/383_planens_repokvitto.sql" '383 gick inte att återställa efter 384'
+  r=$(svit "$DB" zeus_selftest_styrstopp_384); test "$r" = 8/8 || fel "384:s självtest efter återställning av 383: $r"
+  echo '383 OK: beteendeprov och återställning efter 384; 384 fortfarande grönt'
+fi

@@ -163,6 +163,10 @@ def main():
                 # (how the owner's answer about intent is read). It does not touch the three legacy consumers measured
                 # here.
                 continue
+            if number == 383:
+                # X6 patches 333's plan reader, which is installed later by this probe.
+                # Repository provisioning and approval are outside its three legacy readers.
+                continue
             if number in (370, 371, 372):
                 # 370–372 require 367's isolated production-shaped chain and do not touch these legacy readers.
                 continue

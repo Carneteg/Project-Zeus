@@ -1910,7 +1910,15 @@ def verdict_verified(verdict):
     return not any(_VERDICT_NEKAR.match(o) for o in falt)
 
 
-def verify_completion(goal, summary, history, task_state, external_evidence=None, *, council_signal_report=None):
+def verify_completion(goal, summary, history, task_state, external_evidence=None, *,
+                      council_signal_report=None, board_memo_evidence=None):
+    if board_memo_evidence is not None:
+        memo = board_memo_evidence()
+        if memo.get("error"):
+            return {"verified": False, "feedback": memo["error"]}
+        # This records prefix counts and examples from the final memo. Structure, label meaning
+        # and the distinct finish summary still go through the ordinary verifier.
+        external_evidence = dict(external_evidence or {}, board_memo_line_labels=memo)
     recent_history = json.dumps(
         _verification_history(history, council_signal_report),
         ensure_ascii=False,
@@ -2228,6 +2236,7 @@ def _run_agent(
     plan_regelkontroll=None,
     board_truncation_retry=False,
     council_signal_report=None,
+    board_memo_evidence=None,
 ):
     """Run one task.
 
@@ -2267,6 +2276,9 @@ def _run_agent(
         (planregler.granska_plan, byggregel 7). A returned text rejects the
         summary as one verification attempt, without a verifier model call,
         and goes back to the planner as the verifier's feedback.
+    board_memo_evidence:
+        Optional readback of an idea Board report written by this run. The semantic verifier
+        decides whether an unprefixed line is structural or makes an unlabelled claim.
     council_signal_report:
         Exact report path set by the worker for an idea expert. Include short
         recordings of the three signal assessments in the verifier's existing
@@ -2611,6 +2623,7 @@ def _run_agent(
                                     goal, args["summary"], history, task_state,
                                     refresh_external_evidence, emit,
                                     **({"council_signal_report": council_signal_report} if council_signal_report else {}),
+                                    **({"board_memo_evidence": board_memo_evidence} if board_memo_evidence else {}),
                                 ))
             except Exception as exc:
                 # The summary already exists. If the independent verifier

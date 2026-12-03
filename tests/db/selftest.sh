@@ -580,7 +580,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # (tests/db/stoppad_omplanering_367.sh).
   if [ "$(basename "$f")" = "367_stoppad_omplanering.sql" ]; then m367="$f"; continue; fi
   # 370–372 provas i samma driftlika kedja som 367.
-  case "$(basename "$f")" in 370_*.sql|371_*.sql|372_*.sql) m370plus="$m370plus $f"; continue;; esac
+  case "$(basename "$f")" in 370_*.sql|371_*.sql|372_*.sql|383_*.sql) m370plus="$m370plus $f"; continue;; esac
   # 373 (granskarprov i återprovskedjan; ersätter den strukna 368) ersätter 273:s zeus_modellanslutning_slutfor och
   # zeus_modellanslutning_kandidat, som 365:s prov kräver i 273:s form; den prövas sist, på en egen driftlik bas i driftens
   # ordning (tests/db/granskarprov_373.sh).

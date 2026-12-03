@@ -1,0 +1,1068 @@
+{
+  "schema": 1,
+  "run_id": "e4518c7d-c613-4992-8140-b5075a0de351",
+  "source_kind": "public_alias_http",
+  "status": "observed",
+  "snapshot_sha256": "12ec3739b0cf222093c87561bcc4128afb2e6a0825195fdefaf47e6747e00a2c",
+  "started_at": "2026-12-01T18:09:15.516156+00:00",
+  "product_release_verified": false,
+  "price_input": "local_1218_fixture",
+  "participants": [
+    {
+      "id": "forsta_timavtalet",
+      "status": "observed",
+      "observation": {
+        "selected_area": "SE2",
+        "reloaded": false,
+        "area_after_reload": null,
+        "network": {
+          "beacons_blocked": 1,
+          "unexpected_blocked": 0,
+          "missing_assets": 0
+        },
+        "frames": [
+          {
+            "step": "start",
+            "observed_at": "2026-12-01T18:09:17.338383+00:00",
+            "aria": "- main:\n  - heading \"Elpriskollen\" [level=1]\n  - paragraph: Elpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n  - text: Elområde\n  - combobox \"Elområde\":\n    - option \"SE1 – Luleå\"\n    - option \"SE2 – Sundsvall\"\n    - option \"SE3 – Stockholm\" [selected]\n    - option \"SE4 – Malmö\"\n  - region \"Dagens lägsta och högsta timpris\":\n    - heading \"Dagens lägsta och högsta timpris\" [level=2]\n    - paragraph: Lägst 23:00 10 öre, högst 22:00 102 öre\n  - heading \"I dag\" [level=2]\n  - paragraph: \"Snitt 72,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (29 öre).\"\n  - list:\n    - listitem: 00:00 80 öre\n    - listitem: 01:00 81 öre\n    - listitem: 02:00 82 öre\n    - listitem: 03:00 83 öre\n    - listitem: 04:00 15 öre\n    - listitem: 05:00 85 öre\n    - listitem: 06:00 86 öre\n    - listitem: 07:00 87 öre\n    - listitem: 08:00 88 öre\n    - listitem: 09:00 89 öre\n    - listitem: 10:00 90 öre\n    - listitem: 11:00 91 öre\n    - listitem: 12:00 92 öre\n    - listitem: 13:00 13 öre\n    - listitem: 14:00 94 öre\n    - listitem: 15:00 95 öre\n    - listitem: 16:00 28 öre\n    - listitem: 17:00 29 öre\n    - listitem: 18:00 30 öre\n    - listitem: 19:00 99 öre\n    - listitem: 20:00 100 öre\n    - listitem: 21:00 101 öre\n    - listitem: 22:00 102 öre\n    - listitem: 23:00 10 öre\n  - heading \"I morgon\" [level=2]\n  - paragraph: \"Snitt 76,2 öre/kWh. Billigast tre timmar i rad: 15:00–18:00 (32 öre).\"\n  - list:\n    - listitem: 00:00 83 öre\n    - listitem: 01:00 84 öre\n    - listitem: 02:00 85 öre\n    - listitem: 03:00 18 öre\n    - listitem: 04:00 87 öre\n    - listitem: 05:00 88 öre\n    - listitem: 06:00 89 öre\n    - listitem: 07:00 90 öre\n    - listitem: 08:00 91 öre\n    - listitem: 09:00 92 öre\n    - listitem: 10:00 93 öre\n    - listitem: 11:00 94 öre\n    - listitem: 12:00 16 öre\n    - listitem: 13:00 96 öre\n    - listitem: 14:00 97 öre\n    - listitem: 15:00 31 öre\n    - listitem: 16:00 32 öre\n    - listitem: 17:00 33 öre\n    - listitem: 18:00 101 öre\n    - listitem: 19:00 102 öre\n    - listitem: 20:00 103 öre\n    - listitem: 21:00 104 öre\n    - listitem: 22:00 13 öre\n    - listitem: 23:00 106 öre\n  - paragraph: Spotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n  - paragraph:\n    - link \"Elpriser tillhandahålls av Elpriset just nu.se\":\n      - /url: https://www.elprisetjustnu.se",
+            "text": "Elpriskollen\n\nElpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n\nElområde\nSE1 – Luleå\nSE2 – Sundsvall\nSE3 – Stockholm\nSE4 – Malmö\nDagens lägsta och högsta timpris\n\nLägst 23:00 10 öre, högst 22:00 102 öre\n\nI dag\n\nSnitt 72,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (29 öre).\n\n00:00\n80 öre\n01:00\n81 öre\n02:00\n82 öre\n03:00\n83 öre\n04:00\n15 öre\n05:00\n85 öre\n06:00\n86 öre\n07:00\n87 öre\n08:00\n88 öre\n09:00\n89 öre\n10:00\n90 öre\n11:00\n91 öre\n12:00\n92 öre\n13:00\n13 öre\n14:00\n94 öre\n15:00\n95 öre\n16:00\n28 öre\n17:00\n29 öre\n18:00\n30 öre\n19:00\n99 öre\n20:00\n100 öre\n21:00\n101 öre\n22:00\n102 öre\n23:00\n10 öre\nI morgon\n\nSnitt 76,2 öre/kWh. Billigast tre timmar i rad: 15:00–18:00 (32 öre).\n\n00:00\n83 öre\n01:00\n84 öre\n02:00\n85 öre\n03:00\n18 öre\n04:00\n87 öre\n05:00\n88 öre\n06:00\n89 öre\n07:00\n90 öre\n08:00\n91 öre\n09:00\n92 öre\n10:00\n93 öre\n11:00\n94 öre\n12:00\n16 öre\n13:00\n96 öre\n14:00\n97 öre\n15:00\n31 öre\n16:00\n32 öre\n17:00\n33 öre\n18:00\n101 öre\n19:00\n102 öre\n20:00\n103 öre\n21:00\n104 öre\n22:00\n13 öre\n23:00\n106 öre\n\nSpotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n\nElpriser tillhandahålls av Elpriset just nu.se",
+            "landmarks": [
+              {
+                "tag": "h1",
+                "id": "",
+                "name": "Elpriskollen",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "idag-spann-rubrik",
+                "name": "Dagens lägsta och högsta timpris",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I dag",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I morgon",
+                "rows": 0
+              }
+            ],
+            "rendered": {
+              "today_hours": 24,
+              "tomorrow_hours": 24,
+              "price_at_18": 30.0,
+              "today_prices": {
+                "0": 80.0,
+                "1": 81.0,
+                "2": 82.0,
+                "3": 83.0,
+                "4": 15.0,
+                "5": 85.0,
+                "6": 86.0,
+                "7": 87.0,
+                "8": 88.0,
+                "9": 89.0,
+                "10": 90.0,
+                "11": 91.0,
+                "12": 92.0,
+                "13": 13.0,
+                "14": 94.0,
+                "15": 95.0,
+                "16": 28.0,
+                "17": 29.0,
+                "18": 30.0,
+                "19": 99.0,
+                "20": 100.0,
+                "21": 101.0,
+                "22": 102.0,
+                "23": 10.0
+              },
+              "window_hours": [
+                16,
+                17,
+                18
+              ],
+              "window_evidence_method": "visible_day_summary",
+              "window_marking_visible": null,
+              "unit_visible": true,
+              "tomorrow_notice": "",
+              "source_profile": "publicerade_dagslistor"
+            },
+            "content_truncated": false,
+            "viewport": {
+              "viewport": 360,
+              "content": 360
+            },
+            "screenshot": "forsta_timavtalet-start.png",
+            "screenshot_sha256": "ea8b00f07814cfb3494f1216f45b533269f8bf2cc2eb66213cfad864c4b306b8"
+          },
+          {
+            "step": "area",
+            "observed_at": "2026-12-01T18:09:17.542960+00:00",
+            "aria": "- main:\n  - heading \"Elpriskollen\" [level=1]\n  - paragraph: Elpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n  - text: Elområde\n  - combobox \"Elområde\":\n    - option \"SE1 – Luleå\"\n    - option \"SE2 – Sundsvall\" [selected]\n    - option \"SE3 – Stockholm\"\n    - option \"SE4 – Malmö\"\n  - region \"Dagens lägsta och högsta timpris\":\n    - heading \"Dagens lägsta och högsta timpris\" [level=2]\n    - paragraph: Lägst 00:00 0 öre, högst 23:00 93 öre\n  - heading \"I dag\" [level=2]\n  - paragraph: \"Snitt 63,7 öre/kWh. Billigast tre timmar i rad: 17:00–20:00 (19 öre).\"\n  - list:\n    - listitem: 00:00 0 öre\n    - listitem: 01:00 71 öre\n    - listitem: 02:00 72 öre\n    - listitem: 03:00 73 öre\n    - listitem: 04:00 74 öre\n    - listitem: 05:00 5 öre\n    - listitem: 06:00 76 öre\n    - listitem: 07:00 77 öre\n    - listitem: 08:00 78 öre\n    - listitem: 09:00 79 öre\n    - listitem: 10:00 80 öre\n    - listitem: 11:00 81 öre\n    - listitem: 12:00 82 öre\n    - listitem: 13:00 83 öre\n    - listitem: 14:00 3 öre\n    - listitem: 15:00 85 öre\n    - listitem: 16:00 86 öre\n    - listitem: 17:00 18 öre\n    - listitem: 18:00 19 öre\n    - listitem: 19:00 20 öre\n    - listitem: 20:00 90 öre\n    - listitem: 21:00 91 öre\n    - listitem: 22:00 92 öre\n    - listitem: 23:00 93 öre\n  - heading \"I morgon\" [level=2]\n  - paragraph: \"Snitt 65,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (22 öre).\"\n  - list:\n    - listitem: 00:00 73 öre\n    - listitem: 01:00 74 öre\n    - listitem: 02:00 75 öre\n    - listitem: 03:00 76 öre\n    - listitem: 04:00 8 öre\n    - listitem: 05:00 78 öre\n    - listitem: 06:00 79 öre\n    - listitem: 07:00 80 öre\n    - listitem: 08:00 81 öre\n    - listitem: 09:00 82 öre\n    - listitem: 10:00 83 öre\n    - listitem: 11:00 84 öre\n    - listitem: 12:00 85 öre\n    - listitem: 13:00 6 öre\n    - listitem: 14:00 87 öre\n    - listitem: 15:00 88 öre\n    - listitem: 16:00 21 öre\n    - listitem: 17:00 22 öre\n    - listitem: 18:00 23 öre\n    - listitem: 19:00 92 öre\n    - listitem: 20:00 93 öre\n    - listitem: 21:00 94 öre\n    - listitem: 22:00 95 öre\n    - listitem: 23:00 3 öre\n  - paragraph: Spotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n  - paragraph:\n    - link \"Elpriser tillhandahålls av Elpriset just nu.se\":\n      - /url: https://www.elprisetjustnu.se",
+            "text": "Elpriskollen\n\nElpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n\nElområde\nSE1 – Luleå\nSE2 – Sundsvall\nSE3 – Stockholm\nSE4 – Malmö\nDagens lägsta och högsta timpris\n\nLägst 00:00 0 öre, högst 23:00 93 öre\n\nI dag\n\nSnitt 63,7 öre/kWh. Billigast tre timmar i rad: 17:00–20:00 (19 öre).\n\n00:00\n0 öre\n01:00\n71 öre\n02:00\n72 öre\n03:00\n73 öre\n04:00\n74 öre\n05:00\n5 öre\n06:00\n76 öre\n07:00\n77 öre\n08:00\n78 öre\n09:00\n79 öre\n10:00\n80 öre\n11:00\n81 öre\n12:00\n82 öre\n13:00\n83 öre\n14:00\n3 öre\n15:00\n85 öre\n16:00\n86 öre\n17:00\n18 öre\n18:00\n19 öre\n19:00\n20 öre\n20:00\n90 öre\n21:00\n91 öre\n22:00\n92 öre\n23:00\n93 öre\nI morgon\n\nSnitt 65,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (22 öre).\n\n00:00\n73 öre\n01:00\n74 öre\n02:00\n75 öre\n03:00\n76 öre\n04:00\n8 öre\n05:00\n78 öre\n06:00\n79 öre\n07:00\n80 öre\n08:00\n81 öre\n09:00\n82 öre\n10:00\n83 öre\n11:00\n84 öre\n12:00\n85 öre\n13:00\n6 öre\n14:00\n87 öre\n15:00\n88 öre\n16:00\n21 öre\n17:00\n22 öre\n18:00\n23 öre\n19:00\n92 öre\n20:00\n93 öre\n21:00\n94 öre\n22:00\n95 öre\n23:00\n3 öre\n\nSpotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n\nElpriser tillhandahålls av Elpriset just nu.se",
+            "landmarks": [
+              {
+                "tag": "h1",
+                "id": "",
+                "name": "Elpriskollen",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "idag-spann-rubrik",
+                "name": "Dagens lägsta och högsta timpris",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I dag",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I morgon",
+                "rows": 0
+              }
+            ],
+            "rendered": {
+              "today_hours": 24,
+              "tomorrow_hours": 24,
+              "price_at_18": 19.0,
+              "today_prices": {
+                "0": 0.0,
+                "1": 71.0,
+                "2": 72.0,
+                "3": 73.0,
+                "4": 74.0,
+                "5": 5.0,
+                "6": 76.0,
+                "7": 77.0,
+                "8": 78.0,
+                "9": 79.0,
+                "10": 80.0,
+                "11": 81.0,
+                "12": 82.0,
+                "13": 83.0,
+                "14": 3.0,
+                "15": 85.0,
+                "16": 86.0,
+                "17": 18.0,
+                "18": 19.0,
+                "19": 20.0,
+                "20": 90.0,
+                "21": 91.0,
+                "22": 92.0,
+                "23": 93.0
+              },
+              "window_hours": [
+                17,
+                18,
+                19
+              ],
+              "window_evidence_method": "visible_day_summary",
+              "window_marking_visible": null,
+              "unit_visible": true,
+              "tomorrow_notice": "",
+              "source_profile": "publicerade_dagslistor"
+            },
+            "content_truncated": false,
+            "viewport": {
+              "viewport": 360,
+              "content": 360
+            },
+            "screenshot": "forsta_timavtalet-area.png",
+            "screenshot_sha256": "de15cdf9627b86d56a400928d6932b8d8bb39af3e93efebb7c7ead879a468486"
+          }
+        ],
+        "problems": [],
+        "price_requests": 4,
+        "client_beacons_valid": true
+      }
+    },
+    {
+      "id": "skiftarbetaren",
+      "status": "observed",
+      "observation": {
+        "selected_area": "SE2",
+        "reloaded": false,
+        "area_after_reload": null,
+        "network": {
+          "beacons_blocked": 1,
+          "unexpected_blocked": 0,
+          "missing_assets": 0
+        },
+        "frames": [
+          {
+            "step": "start",
+            "observed_at": "2026-12-01T18:09:18.503384+00:00",
+            "aria": "- main:\n  - heading \"Elpriskollen\" [level=1]\n  - paragraph: Elpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n  - text: Elområde\n  - combobox \"Elområde\":\n    - option \"SE1 – Luleå\"\n    - option \"SE2 – Sundsvall\"\n    - option \"SE3 – Stockholm\" [selected]\n    - option \"SE4 – Malmö\"\n  - region \"Dagens lägsta och högsta timpris\":\n    - heading \"Dagens lägsta och högsta timpris\" [level=2]\n    - paragraph: Lägst 23:00 10 öre, högst 22:00 102 öre\n  - heading \"I dag\" [level=2]\n  - paragraph: \"Snitt 72,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (29 öre).\"\n  - list:\n    - listitem: 00:00 80 öre\n    - listitem: 01:00 81 öre\n    - listitem: 02:00 82 öre\n    - listitem: 03:00 83 öre\n    - listitem: 04:00 15 öre\n    - listitem: 05:00 85 öre\n    - listitem: 06:00 86 öre\n    - listitem: 07:00 87 öre\n    - listitem: 08:00 88 öre\n    - listitem: 09:00 89 öre\n    - listitem: 10:00 90 öre\n    - listitem: 11:00 91 öre\n    - listitem: 12:00 92 öre\n    - listitem: 13:00 13 öre\n    - listitem: 14:00 94 öre\n    - listitem: 15:00 95 öre\n    - listitem: 16:00 28 öre\n    - listitem: 17:00 29 öre\n    - listitem: 18:00 30 öre\n    - listitem: 19:00 99 öre\n    - listitem: 20:00 100 öre\n    - listitem: 21:00 101 öre\n    - listitem: 22:00 102 öre\n    - listitem: 23:00 10 öre\n  - heading \"I morgon\" [level=2]\n  - paragraph: \"Snitt 76,2 öre/kWh. Billigast tre timmar i rad: 15:00–18:00 (32 öre).\"\n  - list:\n    - listitem: 00:00 83 öre\n    - listitem: 01:00 84 öre\n    - listitem: 02:00 85 öre\n    - listitem: 03:00 18 öre\n    - listitem: 04:00 87 öre\n    - listitem: 05:00 88 öre\n    - listitem: 06:00 89 öre\n    - listitem: 07:00 90 öre\n    - listitem: 08:00 91 öre\n    - listitem: 09:00 92 öre\n    - listitem: 10:00 93 öre\n    - listitem: 11:00 94 öre\n    - listitem: 12:00 16 öre\n    - listitem: 13:00 96 öre\n    - listitem: 14:00 97 öre\n    - listitem: 15:00 31 öre\n    - listitem: 16:00 32 öre\n    - listitem: 17:00 33 öre\n    - listitem: 18:00 101 öre\n    - listitem: 19:00 102 öre\n    - listitem: 20:00 103 öre\n    - listitem: 21:00 104 öre\n    - listitem: 22:00 13 öre\n    - listitem: 23:00 106 öre\n  - paragraph: Spotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n  - paragraph:\n    - link \"Elpriser tillhandahålls av Elpriset just nu.se\":\n      - /url: https://www.elprisetjustnu.se",
+            "text": "Elpriskollen\n\nElpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n\nElområde\nSE1 – Luleå\nSE2 – Sundsvall\nSE3 – Stockholm\nSE4 – Malmö\nDagens lägsta och högsta timpris\n\nLägst 23:00 10 öre, högst 22:00 102 öre\n\nI dag\n\nSnitt 72,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (29 öre).\n\n00:00\n80 öre\n01:00\n81 öre\n02:00\n82 öre\n03:00\n83 öre\n04:00\n15 öre\n05:00\n85 öre\n06:00\n86 öre\n07:00\n87 öre\n08:00\n88 öre\n09:00\n89 öre\n10:00\n90 öre\n11:00\n91 öre\n12:00\n92 öre\n13:00\n13 öre\n14:00\n94 öre\n15:00\n95 öre\n16:00\n28 öre\n17:00\n29 öre\n18:00\n30 öre\n19:00\n99 öre\n20:00\n100 öre\n21:00\n101 öre\n22:00\n102 öre\n23:00\n10 öre\nI morgon\n\nSnitt 76,2 öre/kWh. Billigast tre timmar i rad: 15:00–18:00 (32 öre).\n\n00:00\n83 öre\n01:00\n84 öre\n02:00\n85 öre\n03:00\n18 öre\n04:00\n87 öre\n05:00\n88 öre\n06:00\n89 öre\n07:00\n90 öre\n08:00\n91 öre\n09:00\n92 öre\n10:00\n93 öre\n11:00\n94 öre\n12:00\n16 öre\n13:00\n96 öre\n14:00\n97 öre\n15:00\n31 öre\n16:00\n32 öre\n17:00\n33 öre\n18:00\n101 öre\n19:00\n102 öre\n20:00\n103 öre\n21:00\n104 öre\n22:00\n13 öre\n23:00\n106 öre\n\nSpotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n\nElpriser tillhandahålls av Elpriset just nu.se",
+            "landmarks": [
+              {
+                "tag": "h1",
+                "id": "",
+                "name": "Elpriskollen",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "idag-spann-rubrik",
+                "name": "Dagens lägsta och högsta timpris",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I dag",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I morgon",
+                "rows": 0
+              }
+            ],
+            "rendered": {
+              "today_hours": 24,
+              "tomorrow_hours": 24,
+              "price_at_18": 30.0,
+              "today_prices": {
+                "0": 80.0,
+                "1": 81.0,
+                "2": 82.0,
+                "3": 83.0,
+                "4": 15.0,
+                "5": 85.0,
+                "6": 86.0,
+                "7": 87.0,
+                "8": 88.0,
+                "9": 89.0,
+                "10": 90.0,
+                "11": 91.0,
+                "12": 92.0,
+                "13": 13.0,
+                "14": 94.0,
+                "15": 95.0,
+                "16": 28.0,
+                "17": 29.0,
+                "18": 30.0,
+                "19": 99.0,
+                "20": 100.0,
+                "21": 101.0,
+                "22": 102.0,
+                "23": 10.0
+              },
+              "window_hours": [
+                16,
+                17,
+                18
+              ],
+              "window_evidence_method": "visible_day_summary",
+              "window_marking_visible": null,
+              "unit_visible": true,
+              "tomorrow_notice": "",
+              "source_profile": "publicerade_dagslistor"
+            },
+            "content_truncated": false,
+            "viewport": {
+              "viewport": 360,
+              "content": 360
+            },
+            "screenshot": "skiftarbetaren-start.png",
+            "screenshot_sha256": "ea8b00f07814cfb3494f1216f45b533269f8bf2cc2eb66213cfad864c4b306b8"
+          },
+          {
+            "step": "area",
+            "observed_at": "2026-12-01T18:09:18.692930+00:00",
+            "aria": "- main:\n  - heading \"Elpriskollen\" [level=1]\n  - paragraph: Elpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n  - text: Elområde\n  - combobox \"Elområde\":\n    - option \"SE1 – Luleå\"\n    - option \"SE2 – Sundsvall\" [selected]\n    - option \"SE3 – Stockholm\"\n    - option \"SE4 – Malmö\"\n  - region \"Dagens lägsta och högsta timpris\":\n    - heading \"Dagens lägsta och högsta timpris\" [level=2]\n    - paragraph: Lägst 00:00 0 öre, högst 23:00 93 öre\n  - heading \"I dag\" [level=2]\n  - paragraph: \"Snitt 63,7 öre/kWh. Billigast tre timmar i rad: 17:00–20:00 (19 öre).\"\n  - list:\n    - listitem: 00:00 0 öre\n    - listitem: 01:00 71 öre\n    - listitem: 02:00 72 öre\n    - listitem: 03:00 73 öre\n    - listitem: 04:00 74 öre\n    - listitem: 05:00 5 öre\n    - listitem: 06:00 76 öre\n    - listitem: 07:00 77 öre\n    - listitem: 08:00 78 öre\n    - listitem: 09:00 79 öre\n    - listitem: 10:00 80 öre\n    - listitem: 11:00 81 öre\n    - listitem: 12:00 82 öre\n    - listitem: 13:00 83 öre\n    - listitem: 14:00 3 öre\n    - listitem: 15:00 85 öre\n    - listitem: 16:00 86 öre\n    - listitem: 17:00 18 öre\n    - listitem: 18:00 19 öre\n    - listitem: 19:00 20 öre\n    - listitem: 20:00 90 öre\n    - listitem: 21:00 91 öre\n    - listitem: 22:00 92 öre\n    - listitem: 23:00 93 öre\n  - heading \"I morgon\" [level=2]\n  - paragraph: \"Snitt 65,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (22 öre).\"\n  - list:\n    - listitem: 00:00 73 öre\n    - listitem: 01:00 74 öre\n    - listitem: 02:00 75 öre\n    - listitem: 03:00 76 öre\n    - listitem: 04:00 8 öre\n    - listitem: 05:00 78 öre\n    - listitem: 06:00 79 öre\n    - listitem: 07:00 80 öre\n    - listitem: 08:00 81 öre\n    - listitem: 09:00 82 öre\n    - listitem: 10:00 83 öre\n    - listitem: 11:00 84 öre\n    - listitem: 12:00 85 öre\n    - listitem: 13:00 6 öre\n    - listitem: 14:00 87 öre\n    - listitem: 15:00 88 öre\n    - listitem: 16:00 21 öre\n    - listitem: 17:00 22 öre\n    - listitem: 18:00 23 öre\n    - listitem: 19:00 92 öre\n    - listitem: 20:00 93 öre\n    - listitem: 21:00 94 öre\n    - listitem: 22:00 95 öre\n    - listitem: 23:00 3 öre\n  - paragraph: Spotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n  - paragraph:\n    - link \"Elpriser tillhandahålls av Elpriset just nu.se\":\n      - /url: https://www.elprisetjustnu.se",
+            "text": "Elpriskollen\n\nElpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n\nElområde\nSE1 – Luleå\nSE2 – Sundsvall\nSE3 – Stockholm\nSE4 – Malmö\nDagens lägsta och högsta timpris\n\nLägst 00:00 0 öre, högst 23:00 93 öre\n\nI dag\n\nSnitt 63,7 öre/kWh. Billigast tre timmar i rad: 17:00–20:00 (19 öre).\n\n00:00\n0 öre\n01:00\n71 öre\n02:00\n72 öre\n03:00\n73 öre\n04:00\n74 öre\n05:00\n5 öre\n06:00\n76 öre\n07:00\n77 öre\n08:00\n78 öre\n09:00\n79 öre\n10:00\n80 öre\n11:00\n81 öre\n12:00\n82 öre\n13:00\n83 öre\n14:00\n3 öre\n15:00\n85 öre\n16:00\n86 öre\n17:00\n18 öre\n18:00\n19 öre\n19:00\n20 öre\n20:00\n90 öre\n21:00\n91 öre\n22:00\n92 öre\n23:00\n93 öre\nI morgon\n\nSnitt 65,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (22 öre).\n\n00:00\n73 öre\n01:00\n74 öre\n02:00\n75 öre\n03:00\n76 öre\n04:00\n8 öre\n05:00\n78 öre\n06:00\n79 öre\n07:00\n80 öre\n08:00\n81 öre\n09:00\n82 öre\n10:00\n83 öre\n11:00\n84 öre\n12:00\n85 öre\n13:00\n6 öre\n14:00\n87 öre\n15:00\n88 öre\n16:00\n21 öre\n17:00\n22 öre\n18:00\n23 öre\n19:00\n92 öre\n20:00\n93 öre\n21:00\n94 öre\n22:00\n95 öre\n23:00\n3 öre\n\nSpotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n\nElpriser tillhandahålls av Elpriset just nu.se",
+            "landmarks": [
+              {
+                "tag": "h1",
+                "id": "",
+                "name": "Elpriskollen",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "idag-spann-rubrik",
+                "name": "Dagens lägsta och högsta timpris",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I dag",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I morgon",
+                "rows": 0
+              }
+            ],
+            "rendered": {
+              "today_hours": 24,
+              "tomorrow_hours": 24,
+              "price_at_18": 19.0,
+              "today_prices": {
+                "0": 0.0,
+                "1": 71.0,
+                "2": 72.0,
+                "3": 73.0,
+                "4": 74.0,
+                "5": 5.0,
+                "6": 76.0,
+                "7": 77.0,
+                "8": 78.0,
+                "9": 79.0,
+                "10": 80.0,
+                "11": 81.0,
+                "12": 82.0,
+                "13": 83.0,
+                "14": 3.0,
+                "15": 85.0,
+                "16": 86.0,
+                "17": 18.0,
+                "18": 19.0,
+                "19": 20.0,
+                "20": 90.0,
+                "21": 91.0,
+                "22": 92.0,
+                "23": 93.0
+              },
+              "window_hours": [
+                17,
+                18,
+                19
+              ],
+              "window_evidence_method": "visible_day_summary",
+              "window_marking_visible": null,
+              "unit_visible": true,
+              "tomorrow_notice": "",
+              "source_profile": "publicerade_dagslistor"
+            },
+            "content_truncated": false,
+            "viewport": {
+              "viewport": 360,
+              "content": 360
+            },
+            "screenshot": "skiftarbetaren-area.png",
+            "screenshot_sha256": "a93bce20be00b5e4285bb864290d9a67ddc77b31b0bd5ce0553ccfaf162d7d4f"
+          }
+        ],
+        "problems": [],
+        "price_requests": 4,
+        "client_beacons_valid": true
+      }
+    },
+    {
+      "id": "regelbunden_prislasare",
+      "status": "observed",
+      "observation": {
+        "selected_area": "SE2",
+        "reloaded": true,
+        "area_after_reload": "SE2",
+        "network": {
+          "beacons_blocked": 2,
+          "unexpected_blocked": 0,
+          "missing_assets": 0
+        },
+        "frames": [
+          {
+            "step": "start",
+            "observed_at": "2026-12-01T18:09:19.671254+00:00",
+            "aria": "- main:\n  - heading \"Elpriskollen\" [level=1]\n  - paragraph: Elpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n  - text: Elområde\n  - combobox \"Elområde\":\n    - option \"SE1 – Luleå\"\n    - option \"SE2 – Sundsvall\"\n    - option \"SE3 – Stockholm\" [selected]\n    - option \"SE4 – Malmö\"\n  - region \"Dagens lägsta och högsta timpris\":\n    - heading \"Dagens lägsta och högsta timpris\" [level=2]\n    - paragraph: Lägst 23:00 10 öre, högst 22:00 102 öre\n  - heading \"I dag\" [level=2]\n  - paragraph: \"Snitt 72,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (29 öre).\"\n  - list:\n    - listitem: 00:00 80 öre\n    - listitem: 01:00 81 öre\n    - listitem: 02:00 82 öre\n    - listitem: 03:00 83 öre\n    - listitem: 04:00 15 öre\n    - listitem: 05:00 85 öre\n    - listitem: 06:00 86 öre\n    - listitem: 07:00 87 öre\n    - listitem: 08:00 88 öre\n    - listitem: 09:00 89 öre\n    - listitem: 10:00 90 öre\n    - listitem: 11:00 91 öre\n    - listitem: 12:00 92 öre\n    - listitem: 13:00 13 öre\n    - listitem: 14:00 94 öre\n    - listitem: 15:00 95 öre\n    - listitem: 16:00 28 öre\n    - listitem: 17:00 29 öre\n    - listitem: 18:00 30 öre\n    - listitem: 19:00 99 öre\n    - listitem: 20:00 100 öre\n    - listitem: 21:00 101 öre\n    - listitem: 22:00 102 öre\n    - listitem: 23:00 10 öre\n  - heading \"I morgon\" [level=2]\n  - paragraph: \"Snitt 76,2 öre/kWh. Billigast tre timmar i rad: 15:00–18:00 (32 öre).\"\n  - list:\n    - listitem: 00:00 83 öre\n    - listitem: 01:00 84 öre\n    - listitem: 02:00 85 öre\n    - listitem: 03:00 18 öre\n    - listitem: 04:00 87 öre\n    - listitem: 05:00 88 öre\n    - listitem: 06:00 89 öre\n    - listitem: 07:00 90 öre\n    - listitem: 08:00 91 öre\n    - listitem: 09:00 92 öre\n    - listitem: 10:00 93 öre\n    - listitem: 11:00 94 öre\n    - listitem: 12:00 16 öre\n    - listitem: 13:00 96 öre\n    - listitem: 14:00 97 öre\n    - listitem: 15:00 31 öre\n    - listitem: 16:00 32 öre\n    - listitem: 17:00 33 öre\n    - listitem: 18:00 101 öre\n    - listitem: 19:00 102 öre\n    - listitem: 20:00 103 öre\n    - listitem: 21:00 104 öre\n    - listitem: 22:00 13 öre\n    - listitem: 23:00 106 öre\n  - paragraph: Spotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n  - paragraph:\n    - link \"Elpriser tillhandahålls av Elpriset just nu.se\":\n      - /url: https://www.elprisetjustnu.se",
+            "text": "Elpriskollen\n\nElpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n\nElområde\nSE1 – Luleå\nSE2 – Sundsvall\nSE3 – Stockholm\nSE4 – Malmö\nDagens lägsta och högsta timpris\n\nLägst 23:00 10 öre, högst 22:00 102 öre\n\nI dag\n\nSnitt 72,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (29 öre).\n\n00:00\n80 öre\n01:00\n81 öre\n02:00\n82 öre\n03:00\n83 öre\n04:00\n15 öre\n05:00\n85 öre\n06:00\n86 öre\n07:00\n87 öre\n08:00\n88 öre\n09:00\n89 öre\n10:00\n90 öre\n11:00\n91 öre\n12:00\n92 öre\n13:00\n13 öre\n14:00\n94 öre\n15:00\n95 öre\n16:00\n28 öre\n17:00\n29 öre\n18:00\n30 öre\n19:00\n99 öre\n20:00\n100 öre\n21:00\n101 öre\n22:00\n102 öre\n23:00\n10 öre\nI morgon\n\nSnitt 76,2 öre/kWh. Billigast tre timmar i rad: 15:00–18:00 (32 öre).\n\n00:00\n83 öre\n01:00\n84 öre\n02:00\n85 öre\n03:00\n18 öre\n04:00\n87 öre\n05:00\n88 öre\n06:00\n89 öre\n07:00\n90 öre\n08:00\n91 öre\n09:00\n92 öre\n10:00\n93 öre\n11:00\n94 öre\n12:00\n16 öre\n13:00\n96 öre\n14:00\n97 öre\n15:00\n31 öre\n16:00\n32 öre\n17:00\n33 öre\n18:00\n101 öre\n19:00\n102 öre\n20:00\n103 öre\n21:00\n104 öre\n22:00\n13 öre\n23:00\n106 öre\n\nSpotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n\nElpriser tillhandahålls av Elpriset just nu.se",
+            "landmarks": [
+              {
+                "tag": "h1",
+                "id": "",
+                "name": "Elpriskollen",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "idag-spann-rubrik",
+                "name": "Dagens lägsta och högsta timpris",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I dag",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I morgon",
+                "rows": 0
+              }
+            ],
+            "rendered": {
+              "today_hours": 24,
+              "tomorrow_hours": 24,
+              "price_at_18": 30.0,
+              "today_prices": {
+                "0": 80.0,
+                "1": 81.0,
+                "2": 82.0,
+                "3": 83.0,
+                "4": 15.0,
+                "5": 85.0,
+                "6": 86.0,
+                "7": 87.0,
+                "8": 88.0,
+                "9": 89.0,
+                "10": 90.0,
+                "11": 91.0,
+                "12": 92.0,
+                "13": 13.0,
+                "14": 94.0,
+                "15": 95.0,
+                "16": 28.0,
+                "17": 29.0,
+                "18": 30.0,
+                "19": 99.0,
+                "20": 100.0,
+                "21": 101.0,
+                "22": 102.0,
+                "23": 10.0
+              },
+              "window_hours": [
+                16,
+                17,
+                18
+              ],
+              "window_evidence_method": "visible_day_summary",
+              "window_marking_visible": null,
+              "unit_visible": true,
+              "tomorrow_notice": "",
+              "source_profile": "publicerade_dagslistor"
+            },
+            "content_truncated": false,
+            "viewport": {
+              "viewport": 1280,
+              "content": 1280
+            },
+            "screenshot": "regelbunden_prislasare-start.png",
+            "screenshot_sha256": "decfa54c5ecf309f09baff30c065e378ec03fcd2dbe06f90e948312e0c921172"
+          },
+          {
+            "step": "area",
+            "observed_at": "2026-12-01T18:09:19.878185+00:00",
+            "aria": "- main:\n  - heading \"Elpriskollen\" [level=1]\n  - paragraph: Elpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n  - text: Elområde\n  - combobox \"Elområde\":\n    - option \"SE1 – Luleå\"\n    - option \"SE2 – Sundsvall\" [selected]\n    - option \"SE3 – Stockholm\"\n    - option \"SE4 – Malmö\"\n  - region \"Dagens lägsta och högsta timpris\":\n    - heading \"Dagens lägsta och högsta timpris\" [level=2]\n    - paragraph: Lägst 00:00 0 öre, högst 23:00 93 öre\n  - heading \"I dag\" [level=2]\n  - paragraph: \"Snitt 63,7 öre/kWh. Billigast tre timmar i rad: 17:00–20:00 (19 öre).\"\n  - list:\n    - listitem: 00:00 0 öre\n    - listitem: 01:00 71 öre\n    - listitem: 02:00 72 öre\n    - listitem: 03:00 73 öre\n    - listitem: 04:00 74 öre\n    - listitem: 05:00 5 öre\n    - listitem: 06:00 76 öre\n    - listitem: 07:00 77 öre\n    - listitem: 08:00 78 öre\n    - listitem: 09:00 79 öre\n    - listitem: 10:00 80 öre\n    - listitem: 11:00 81 öre\n    - listitem: 12:00 82 öre\n    - listitem: 13:00 83 öre\n    - listitem: 14:00 3 öre\n    - listitem: 15:00 85 öre\n    - listitem: 16:00 86 öre\n    - listitem: 17:00 18 öre\n    - listitem: 18:00 19 öre\n    - listitem: 19:00 20 öre\n    - listitem: 20:00 90 öre\n    - listitem: 21:00 91 öre\n    - listitem: 22:00 92 öre\n    - listitem: 23:00 93 öre\n  - heading \"I morgon\" [level=2]\n  - paragraph: \"Snitt 65,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (22 öre).\"\n  - list:\n    - listitem: 00:00 73 öre\n    - listitem: 01:00 74 öre\n    - listitem: 02:00 75 öre\n    - listitem: 03:00 76 öre\n    - listitem: 04:00 8 öre\n    - listitem: 05:00 78 öre\n    - listitem: 06:00 79 öre\n    - listitem: 07:00 80 öre\n    - listitem: 08:00 81 öre\n    - listitem: 09:00 82 öre\n    - listitem: 10:00 83 öre\n    - listitem: 11:00 84 öre\n    - listitem: 12:00 85 öre\n    - listitem: 13:00 6 öre\n    - listitem: 14:00 87 öre\n    - listitem: 15:00 88 öre\n    - listitem: 16:00 21 öre\n    - listitem: 17:00 22 öre\n    - listitem: 18:00 23 öre\n    - listitem: 19:00 92 öre\n    - listitem: 20:00 93 öre\n    - listitem: 21:00 94 öre\n    - listitem: 22:00 95 öre\n    - listitem: 23:00 3 öre\n  - paragraph: Spotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n  - paragraph:\n    - link \"Elpriser tillhandahålls av Elpriset just nu.se\":\n      - /url: https://www.elprisetjustnu.se",
+            "text": "Elpriskollen\n\nElpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n\nElområde\nSE1 – Luleå\nSE2 – Sundsvall\nSE3 – Stockholm\nSE4 – Malmö\nDagens lägsta och högsta timpris\n\nLägst 00:00 0 öre, högst 23:00 93 öre\n\nI dag\n\nSnitt 63,7 öre/kWh. Billigast tre timmar i rad: 17:00–20:00 (19 öre).\n\n00:00\n0 öre\n01:00\n71 öre\n02:00\n72 öre\n03:00\n73 öre\n04:00\n74 öre\n05:00\n5 öre\n06:00\n76 öre\n07:00\n77 öre\n08:00\n78 öre\n09:00\n79 öre\n10:00\n80 öre\n11:00\n81 öre\n12:00\n82 öre\n13:00\n83 öre\n14:00\n3 öre\n15:00\n85 öre\n16:00\n86 öre\n17:00\n18 öre\n18:00\n19 öre\n19:00\n20 öre\n20:00\n90 öre\n21:00\n91 öre\n22:00\n92 öre\n23:00\n93 öre\nI morgon\n\nSnitt 65,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (22 öre).\n\n00:00\n73 öre\n01:00\n74 öre\n02:00\n75 öre\n03:00\n76 öre\n04:00\n8 öre\n05:00\n78 öre\n06:00\n79 öre\n07:00\n80 öre\n08:00\n81 öre\n09:00\n82 öre\n10:00\n83 öre\n11:00\n84 öre\n12:00\n85 öre\n13:00\n6 öre\n14:00\n87 öre\n15:00\n88 öre\n16:00\n21 öre\n17:00\n22 öre\n18:00\n23 öre\n19:00\n92 öre\n20:00\n93 öre\n21:00\n94 öre\n22:00\n95 öre\n23:00\n3 öre\n\nSpotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n\nElpriser tillhandahålls av Elpriset just nu.se",
+            "landmarks": [
+              {
+                "tag": "h1",
+                "id": "",
+                "name": "Elpriskollen",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "idag-spann-rubrik",
+                "name": "Dagens lägsta och högsta timpris",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I dag",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I morgon",
+                "rows": 0
+              }
+            ],
+            "rendered": {
+              "today_hours": 24,
+              "tomorrow_hours": 24,
+              "price_at_18": 19.0,
+              "today_prices": {
+                "0": 0.0,
+                "1": 71.0,
+                "2": 72.0,
+                "3": 73.0,
+                "4": 74.0,
+                "5": 5.0,
+                "6": 76.0,
+                "7": 77.0,
+                "8": 78.0,
+                "9": 79.0,
+                "10": 80.0,
+                "11": 81.0,
+                "12": 82.0,
+                "13": 83.0,
+                "14": 3.0,
+                "15": 85.0,
+                "16": 86.0,
+                "17": 18.0,
+                "18": 19.0,
+                "19": 20.0,
+                "20": 90.0,
+                "21": 91.0,
+                "22": 92.0,
+                "23": 93.0
+              },
+              "window_hours": [
+                17,
+                18,
+                19
+              ],
+              "window_evidence_method": "visible_day_summary",
+              "window_marking_visible": null,
+              "unit_visible": true,
+              "tomorrow_notice": "",
+              "source_profile": "publicerade_dagslistor"
+            },
+            "content_truncated": false,
+            "viewport": {
+              "viewport": 1280,
+              "content": 1280
+            },
+            "screenshot": "regelbunden_prislasare-area.png",
+            "screenshot_sha256": "885b895103cff7530062a952bbb6f7a340e6bc3327ef193721ad8a177f192f1f"
+          },
+          {
+            "step": "reload",
+            "observed_at": "2026-12-01T18:09:20.813936+00:00",
+            "aria": "- main:\n  - heading \"Elpriskollen\" [level=1]\n  - paragraph: Elpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n  - text: Elområde\n  - combobox \"Elområde\":\n    - option \"SE1 – Luleå\"\n    - option \"SE2 – Sundsvall\" [selected]\n    - option \"SE3 – Stockholm\"\n    - option \"SE4 – Malmö\"\n  - region \"Dagens lägsta och högsta timpris\":\n    - heading \"Dagens lägsta och högsta timpris\" [level=2]\n    - paragraph: Lägst 00:00 0 öre, högst 23:00 93 öre\n  - heading \"I dag\" [level=2]\n  - paragraph: \"Snitt 63,7 öre/kWh. Billigast tre timmar i rad: 17:00–20:00 (19 öre).\"\n  - list:\n    - listitem: 00:00 0 öre\n    - listitem: 01:00 71 öre\n    - listitem: 02:00 72 öre\n    - listitem: 03:00 73 öre\n    - listitem: 04:00 74 öre\n    - listitem: 05:00 5 öre\n    - listitem: 06:00 76 öre\n    - listitem: 07:00 77 öre\n    - listitem: 08:00 78 öre\n    - listitem: 09:00 79 öre\n    - listitem: 10:00 80 öre\n    - listitem: 11:00 81 öre\n    - listitem: 12:00 82 öre\n    - listitem: 13:00 83 öre\n    - listitem: 14:00 3 öre\n    - listitem: 15:00 85 öre\n    - listitem: 16:00 86 öre\n    - listitem: 17:00 18 öre\n    - listitem: 18:00 19 öre\n    - listitem: 19:00 20 öre\n    - listitem: 20:00 90 öre\n    - listitem: 21:00 91 öre\n    - listitem: 22:00 92 öre\n    - listitem: 23:00 93 öre\n  - heading \"I morgon\" [level=2]\n  - paragraph: \"Snitt 65,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (22 öre).\"\n  - list:\n    - listitem: 00:00 73 öre\n    - listitem: 01:00 74 öre\n    - listitem: 02:00 75 öre\n    - listitem: 03:00 76 öre\n    - listitem: 04:00 8 öre\n    - listitem: 05:00 78 öre\n    - listitem: 06:00 79 öre\n    - listitem: 07:00 80 öre\n    - listitem: 08:00 81 öre\n    - listitem: 09:00 82 öre\n    - listitem: 10:00 83 öre\n    - listitem: 11:00 84 öre\n    - listitem: 12:00 85 öre\n    - listitem: 13:00 6 öre\n    - listitem: 14:00 87 öre\n    - listitem: 15:00 88 öre\n    - listitem: 16:00 21 öre\n    - listitem: 17:00 22 öre\n    - listitem: 18:00 23 öre\n    - listitem: 19:00 92 öre\n    - listitem: 20:00 93 öre\n    - listitem: 21:00 94 öre\n    - listitem: 22:00 95 öre\n    - listitem: 23:00 3 öre\n  - paragraph: Spotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n  - paragraph:\n    - link \"Elpriser tillhandahålls av Elpriset just nu.se\":\n      - /url: https://www.elprisetjustnu.se",
+            "text": "Elpriskollen\n\nElpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n\nElområde\nSE1 – Luleå\nSE2 – Sundsvall\nSE3 – Stockholm\nSE4 – Malmö\nDagens lägsta och högsta timpris\n\nLägst 00:00 0 öre, högst 23:00 93 öre\n\nI dag\n\nSnitt 63,7 öre/kWh. Billigast tre timmar i rad: 17:00–20:00 (19 öre).\n\n00:00\n0 öre\n01:00\n71 öre\n02:00\n72 öre\n03:00\n73 öre\n04:00\n74 öre\n05:00\n5 öre\n06:00\n76 öre\n07:00\n77 öre\n08:00\n78 öre\n09:00\n79 öre\n10:00\n80 öre\n11:00\n81 öre\n12:00\n82 öre\n13:00\n83 öre\n14:00\n3 öre\n15:00\n85 öre\n16:00\n86 öre\n17:00\n18 öre\n18:00\n19 öre\n19:00\n20 öre\n20:00\n90 öre\n21:00\n91 öre\n22:00\n92 öre\n23:00\n93 öre\nI morgon\n\nSnitt 65,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (22 öre).\n\n00:00\n73 öre\n01:00\n74 öre\n02:00\n75 öre\n03:00\n76 öre\n04:00\n8 öre\n05:00\n78 öre\n06:00\n79 öre\n07:00\n80 öre\n08:00\n81 öre\n09:00\n82 öre\n10:00\n83 öre\n11:00\n84 öre\n12:00\n85 öre\n13:00\n6 öre\n14:00\n87 öre\n15:00\n88 öre\n16:00\n21 öre\n17:00\n22 öre\n18:00\n23 öre\n19:00\n92 öre\n20:00\n93 öre\n21:00\n94 öre\n22:00\n95 öre\n23:00\n3 öre\n\nSpotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n\nElpriser tillhandahålls av Elpriset just nu.se",
+            "landmarks": [
+              {
+                "tag": "h1",
+                "id": "",
+                "name": "Elpriskollen",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "idag-spann-rubrik",
+                "name": "Dagens lägsta och högsta timpris",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I dag",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I morgon",
+                "rows": 0
+              }
+            ],
+            "rendered": {
+              "today_hours": 24,
+              "tomorrow_hours": 24,
+              "price_at_18": 19.0,
+              "today_prices": {
+                "0": 0.0,
+                "1": 71.0,
+                "2": 72.0,
+                "3": 73.0,
+                "4": 74.0,
+                "5": 5.0,
+                "6": 76.0,
+                "7": 77.0,
+                "8": 78.0,
+                "9": 79.0,
+                "10": 80.0,
+                "11": 81.0,
+                "12": 82.0,
+                "13": 83.0,
+                "14": 3.0,
+                "15": 85.0,
+                "16": 86.0,
+                "17": 18.0,
+                "18": 19.0,
+                "19": 20.0,
+                "20": 90.0,
+                "21": 91.0,
+                "22": 92.0,
+                "23": 93.0
+              },
+              "window_hours": [
+                17,
+                18,
+                19
+              ],
+              "window_evidence_method": "visible_day_summary",
+              "window_marking_visible": null,
+              "unit_visible": true,
+              "tomorrow_notice": "",
+              "source_profile": "publicerade_dagslistor"
+            },
+            "content_truncated": false,
+            "viewport": {
+              "viewport": 1280,
+              "content": 1280
+            },
+            "screenshot": "regelbunden_prislasare-reload.png",
+            "screenshot_sha256": "885b895103cff7530062a952bbb6f7a340e6bc3327ef193721ad8a177f192f1f"
+          }
+        ],
+        "problems": [],
+        "price_requests": 4,
+        "client_beacons_valid": true
+      }
+    },
+    {
+      "id": "morgondagsplaneraren",
+      "status": "observed",
+      "observation": {
+        "selected_area": "SE2",
+        "reloaded": false,
+        "area_after_reload": null,
+        "network": {
+          "beacons_blocked": 1,
+          "unexpected_blocked": 0,
+          "missing_assets": 0
+        },
+        "frames": [
+          {
+            "step": "start",
+            "observed_at": "2026-12-01T18:09:21.784420+00:00",
+            "aria": "- main:\n  - heading \"Elpriskollen\" [level=1]\n  - paragraph: Elpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n  - text: Elområde\n  - combobox \"Elområde\":\n    - option \"SE1 – Luleå\"\n    - option \"SE2 – Sundsvall\"\n    - option \"SE3 – Stockholm\" [selected]\n    - option \"SE4 – Malmö\"\n  - region \"Dagens lägsta och högsta timpris\":\n    - heading \"Dagens lägsta och högsta timpris\" [level=2]\n    - paragraph: Lägst 23:00 10 öre, högst 22:00 102 öre\n  - heading \"I dag\" [level=2]\n  - paragraph: \"Snitt 72,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (29 öre).\"\n  - list:\n    - listitem: 00:00 80 öre\n    - listitem: 01:00 81 öre\n    - listitem: 02:00 82 öre\n    - listitem: 03:00 83 öre\n    - listitem: 04:00 15 öre\n    - listitem: 05:00 85 öre\n    - listitem: 06:00 86 öre\n    - listitem: 07:00 87 öre\n    - listitem: 08:00 88 öre\n    - listitem: 09:00 89 öre\n    - listitem: 10:00 90 öre\n    - listitem: 11:00 91 öre\n    - listitem: 12:00 92 öre\n    - listitem: 13:00 13 öre\n    - listitem: 14:00 94 öre\n    - listitem: 15:00 95 öre\n    - listitem: 16:00 28 öre\n    - listitem: 17:00 29 öre\n    - listitem: 18:00 30 öre\n    - listitem: 19:00 99 öre\n    - listitem: 20:00 100 öre\n    - listitem: 21:00 101 öre\n    - listitem: 22:00 102 öre\n    - listitem: 23:00 10 öre\n  - heading \"I morgon\" [level=2]\n  - paragraph: Morgondagens priser kommer vanligtvis efter klockan 13.\n  - paragraph: Spotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n  - paragraph:\n    - link \"Elpriser tillhandahålls av Elpriset just nu.se\":\n      - /url: https://www.elprisetjustnu.se",
+            "text": "Elpriskollen\n\nElpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n\nElområde\nSE1 – Luleå\nSE2 – Sundsvall\nSE3 – Stockholm\nSE4 – Malmö\nDagens lägsta och högsta timpris\n\nLägst 23:00 10 öre, högst 22:00 102 öre\n\nI dag\n\nSnitt 72,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (29 öre).\n\n00:00\n80 öre\n01:00\n81 öre\n02:00\n82 öre\n03:00\n83 öre\n04:00\n15 öre\n05:00\n85 öre\n06:00\n86 öre\n07:00\n87 öre\n08:00\n88 öre\n09:00\n89 öre\n10:00\n90 öre\n11:00\n91 öre\n12:00\n92 öre\n13:00\n13 öre\n14:00\n94 öre\n15:00\n95 öre\n16:00\n28 öre\n17:00\n29 öre\n18:00\n30 öre\n19:00\n99 öre\n20:00\n100 öre\n21:00\n101 öre\n22:00\n102 öre\n23:00\n10 öre\nI morgon\n\nMorgondagens priser kommer vanligtvis efter klockan 13.\n\nSpotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n\nElpriser tillhandahålls av Elpriset just nu.se",
+            "landmarks": [
+              {
+                "tag": "h1",
+                "id": "",
+                "name": "Elpriskollen",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "idag-spann-rubrik",
+                "name": "Dagens lägsta och högsta timpris",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I dag",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I morgon",
+                "rows": 0
+              }
+            ],
+            "rendered": {
+              "today_hours": 24,
+              "tomorrow_hours": 0,
+              "price_at_18": 30.0,
+              "today_prices": {
+                "0": 80.0,
+                "1": 81.0,
+                "2": 82.0,
+                "3": 83.0,
+                "4": 15.0,
+                "5": 85.0,
+                "6": 86.0,
+                "7": 87.0,
+                "8": 88.0,
+                "9": 89.0,
+                "10": 90.0,
+                "11": 91.0,
+                "12": 92.0,
+                "13": 13.0,
+                "14": 94.0,
+                "15": 95.0,
+                "16": 28.0,
+                "17": 29.0,
+                "18": 30.0,
+                "19": 99.0,
+                "20": 100.0,
+                "21": 101.0,
+                "22": 102.0,
+                "23": 10.0
+              },
+              "window_hours": [
+                16,
+                17,
+                18
+              ],
+              "window_evidence_method": "visible_day_summary",
+              "window_marking_visible": null,
+              "unit_visible": true,
+              "tomorrow_notice": "Morgondagens priser kommer vanligtvis efter klockan 13.",
+              "source_profile": "publicerade_dagslistor"
+            },
+            "content_truncated": false,
+            "viewport": {
+              "viewport": 360,
+              "content": 360
+            },
+            "screenshot": "morgondagsplaneraren-start.png",
+            "screenshot_sha256": "ea8b00f07814cfb3494f1216f45b533269f8bf2cc2eb66213cfad864c4b306b8"
+          },
+          {
+            "step": "area",
+            "observed_at": "2026-12-01T18:09:21.960249+00:00",
+            "aria": "- main:\n  - heading \"Elpriskollen\" [level=1]\n  - paragraph: Elpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n  - text: Elområde\n  - combobox \"Elområde\":\n    - option \"SE1 – Luleå\"\n    - option \"SE2 – Sundsvall\" [selected]\n    - option \"SE3 – Stockholm\"\n    - option \"SE4 – Malmö\"\n  - region \"Dagens lägsta och högsta timpris\":\n    - heading \"Dagens lägsta och högsta timpris\" [level=2]\n    - paragraph: Lägst 00:00 0 öre, högst 23:00 93 öre\n  - heading \"I dag\" [level=2]\n  - paragraph: \"Snitt 63,7 öre/kWh. Billigast tre timmar i rad: 17:00–20:00 (19 öre).\"\n  - list:\n    - listitem: 00:00 0 öre\n    - listitem: 01:00 71 öre\n    - listitem: 02:00 72 öre\n    - listitem: 03:00 73 öre\n    - listitem: 04:00 74 öre\n    - listitem: 05:00 5 öre\n    - listitem: 06:00 76 öre\n    - listitem: 07:00 77 öre\n    - listitem: 08:00 78 öre\n    - listitem: 09:00 79 öre\n    - listitem: 10:00 80 öre\n    - listitem: 11:00 81 öre\n    - listitem: 12:00 82 öre\n    - listitem: 13:00 83 öre\n    - listitem: 14:00 3 öre\n    - listitem: 15:00 85 öre\n    - listitem: 16:00 86 öre\n    - listitem: 17:00 18 öre\n    - listitem: 18:00 19 öre\n    - listitem: 19:00 20 öre\n    - listitem: 20:00 90 öre\n    - listitem: 21:00 91 öre\n    - listitem: 22:00 92 öre\n    - listitem: 23:00 93 öre\n  - heading \"I morgon\" [level=2]\n  - paragraph: Morgondagens priser kommer vanligtvis efter klockan 13.\n  - paragraph: Spotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n  - paragraph:\n    - link \"Elpriser tillhandahålls av Elpriset just nu.se\":\n      - /url: https://www.elprisetjustnu.se",
+            "text": "Elpriskollen\n\nElpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n\nElområde\nSE1 – Luleå\nSE2 – Sundsvall\nSE3 – Stockholm\nSE4 – Malmö\nDagens lägsta och högsta timpris\n\nLägst 00:00 0 öre, högst 23:00 93 öre\n\nI dag\n\nSnitt 63,7 öre/kWh. Billigast tre timmar i rad: 17:00–20:00 (19 öre).\n\n00:00\n0 öre\n01:00\n71 öre\n02:00\n72 öre\n03:00\n73 öre\n04:00\n74 öre\n05:00\n5 öre\n06:00\n76 öre\n07:00\n77 öre\n08:00\n78 öre\n09:00\n79 öre\n10:00\n80 öre\n11:00\n81 öre\n12:00\n82 öre\n13:00\n83 öre\n14:00\n3 öre\n15:00\n85 öre\n16:00\n86 öre\n17:00\n18 öre\n18:00\n19 öre\n19:00\n20 öre\n20:00\n90 öre\n21:00\n91 öre\n22:00\n92 öre\n23:00\n93 öre\nI morgon\n\nMorgondagens priser kommer vanligtvis efter klockan 13.\n\nSpotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n\nElpriser tillhandahålls av Elpriset just nu.se",
+            "landmarks": [
+              {
+                "tag": "h1",
+                "id": "",
+                "name": "Elpriskollen",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "idag-spann-rubrik",
+                "name": "Dagens lägsta och högsta timpris",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I dag",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I morgon",
+                "rows": 0
+              }
+            ],
+            "rendered": {
+              "today_hours": 24,
+              "tomorrow_hours": 0,
+              "price_at_18": 19.0,
+              "today_prices": {
+                "0": 0.0,
+                "1": 71.0,
+                "2": 72.0,
+                "3": 73.0,
+                "4": 74.0,
+                "5": 5.0,
+                "6": 76.0,
+                "7": 77.0,
+                "8": 78.0,
+                "9": 79.0,
+                "10": 80.0,
+                "11": 81.0,
+                "12": 82.0,
+                "13": 83.0,
+                "14": 3.0,
+                "15": 85.0,
+                "16": 86.0,
+                "17": 18.0,
+                "18": 19.0,
+                "19": 20.0,
+                "20": 90.0,
+                "21": 91.0,
+                "22": 92.0,
+                "23": 93.0
+              },
+              "window_hours": [
+                17,
+                18,
+                19
+              ],
+              "window_evidence_method": "visible_day_summary",
+              "window_marking_visible": null,
+              "unit_visible": true,
+              "tomorrow_notice": "Morgondagens priser kommer vanligtvis efter klockan 13.",
+              "source_profile": "publicerade_dagslistor"
+            },
+            "content_truncated": false,
+            "viewport": {
+              "viewport": 360,
+              "content": 360
+            },
+            "screenshot": "morgondagsplaneraren-area.png",
+            "screenshot_sha256": "a93bce20be00b5e4285bb864290d9a67ddc77b31b0bd5ce0553ccfaf162d7d4f"
+          }
+        ],
+        "problems": [],
+        "price_requests": 4,
+        "client_beacons_valid": true
+      }
+    },
+    {
+      "id": "flyttat_mellan_elomraden",
+      "status": "observed",
+      "observation": {
+        "selected_area": "SE2",
+        "reloaded": true,
+        "area_after_reload": "SE2",
+        "network": {
+          "beacons_blocked": 2,
+          "unexpected_blocked": 0,
+          "missing_assets": 0
+        },
+        "frames": [
+          {
+            "step": "start",
+            "observed_at": "2026-12-01T18:09:22.937354+00:00",
+            "aria": "- main:\n  - heading \"Elpriskollen\" [level=1]\n  - paragraph: Elpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n  - text: Elområde\n  - combobox \"Elområde\":\n    - option \"SE1 – Luleå\"\n    - option \"SE2 – Sundsvall\"\n    - option \"SE3 – Stockholm\" [selected]\n    - option \"SE4 – Malmö\"\n  - region \"Dagens lägsta och högsta timpris\":\n    - heading \"Dagens lägsta och högsta timpris\" [level=2]\n    - paragraph: Lägst 23:00 10 öre, högst 22:00 102 öre\n  - heading \"I dag\" [level=2]\n  - paragraph: \"Snitt 72,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (29 öre).\"\n  - list:\n    - listitem: 00:00 80 öre\n    - listitem: 01:00 81 öre\n    - listitem: 02:00 82 öre\n    - listitem: 03:00 83 öre\n    - listitem: 04:00 15 öre\n    - listitem: 05:00 85 öre\n    - listitem: 06:00 86 öre\n    - listitem: 07:00 87 öre\n    - listitem: 08:00 88 öre\n    - listitem: 09:00 89 öre\n    - listitem: 10:00 90 öre\n    - listitem: 11:00 91 öre\n    - listitem: 12:00 92 öre\n    - listitem: 13:00 13 öre\n    - listitem: 14:00 94 öre\n    - listitem: 15:00 95 öre\n    - listitem: 16:00 28 öre\n    - listitem: 17:00 29 öre\n    - listitem: 18:00 30 öre\n    - listitem: 19:00 99 öre\n    - listitem: 20:00 100 öre\n    - listitem: 21:00 101 öre\n    - listitem: 22:00 102 öre\n    - listitem: 23:00 10 öre\n  - heading \"I morgon\" [level=2]\n  - paragraph: \"Snitt 76,2 öre/kWh. Billigast tre timmar i rad: 15:00–18:00 (32 öre).\"\n  - list:\n    - listitem: 00:00 83 öre\n    - listitem: 01:00 84 öre\n    - listitem: 02:00 85 öre\n    - listitem: 03:00 18 öre\n    - listitem: 04:00 87 öre\n    - listitem: 05:00 88 öre\n    - listitem: 06:00 89 öre\n    - listitem: 07:00 90 öre\n    - listitem: 08:00 91 öre\n    - listitem: 09:00 92 öre\n    - listitem: 10:00 93 öre\n    - listitem: 11:00 94 öre\n    - listitem: 12:00 16 öre\n    - listitem: 13:00 96 öre\n    - listitem: 14:00 97 öre\n    - listitem: 15:00 31 öre\n    - listitem: 16:00 32 öre\n    - listitem: 17:00 33 öre\n    - listitem: 18:00 101 öre\n    - listitem: 19:00 102 öre\n    - listitem: 20:00 103 öre\n    - listitem: 21:00 104 öre\n    - listitem: 22:00 13 öre\n    - listitem: 23:00 106 öre\n  - paragraph: Spotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n  - paragraph:\n    - link \"Elpriser tillhandahålls av Elpriset just nu.se\":\n      - /url: https://www.elprisetjustnu.se",
+            "text": "Elpriskollen\n\nElpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n\nElområde\nSE1 – Luleå\nSE2 – Sundsvall\nSE3 – Stockholm\nSE4 – Malmö\nDagens lägsta och högsta timpris\n\nLägst 23:00 10 öre, högst 22:00 102 öre\n\nI dag\n\nSnitt 72,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (29 öre).\n\n00:00\n80 öre\n01:00\n81 öre\n02:00\n82 öre\n03:00\n83 öre\n04:00\n15 öre\n05:00\n85 öre\n06:00\n86 öre\n07:00\n87 öre\n08:00\n88 öre\n09:00\n89 öre\n10:00\n90 öre\n11:00\n91 öre\n12:00\n92 öre\n13:00\n13 öre\n14:00\n94 öre\n15:00\n95 öre\n16:00\n28 öre\n17:00\n29 öre\n18:00\n30 öre\n19:00\n99 öre\n20:00\n100 öre\n21:00\n101 öre\n22:00\n102 öre\n23:00\n10 öre\nI morgon\n\nSnitt 76,2 öre/kWh. Billigast tre timmar i rad: 15:00–18:00 (32 öre).\n\n00:00\n83 öre\n01:00\n84 öre\n02:00\n85 öre\n03:00\n18 öre\n04:00\n87 öre\n05:00\n88 öre\n06:00\n89 öre\n07:00\n90 öre\n08:00\n91 öre\n09:00\n92 öre\n10:00\n93 öre\n11:00\n94 öre\n12:00\n16 öre\n13:00\n96 öre\n14:00\n97 öre\n15:00\n31 öre\n16:00\n32 öre\n17:00\n33 öre\n18:00\n101 öre\n19:00\n102 öre\n20:00\n103 öre\n21:00\n104 öre\n22:00\n13 öre\n23:00\n106 öre\n\nSpotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n\nElpriser tillhandahålls av Elpriset just nu.se",
+            "landmarks": [
+              {
+                "tag": "h1",
+                "id": "",
+                "name": "Elpriskollen",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "idag-spann-rubrik",
+                "name": "Dagens lägsta och högsta timpris",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I dag",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I morgon",
+                "rows": 0
+              }
+            ],
+            "rendered": {
+              "today_hours": 24,
+              "tomorrow_hours": 24,
+              "price_at_18": 30.0,
+              "today_prices": {
+                "0": 80.0,
+                "1": 81.0,
+                "2": 82.0,
+                "3": 83.0,
+                "4": 15.0,
+                "5": 85.0,
+                "6": 86.0,
+                "7": 87.0,
+                "8": 88.0,
+                "9": 89.0,
+                "10": 90.0,
+                "11": 91.0,
+                "12": 92.0,
+                "13": 13.0,
+                "14": 94.0,
+                "15": 95.0,
+                "16": 28.0,
+                "17": 29.0,
+                "18": 30.0,
+                "19": 99.0,
+                "20": 100.0,
+                "21": 101.0,
+                "22": 102.0,
+                "23": 10.0
+              },
+              "window_hours": [
+                16,
+                17,
+                18
+              ],
+              "window_evidence_method": "visible_day_summary",
+              "window_marking_visible": null,
+              "unit_visible": true,
+              "tomorrow_notice": "",
+              "source_profile": "publicerade_dagslistor"
+            },
+            "content_truncated": false,
+            "viewport": {
+              "viewport": 1280,
+              "content": 1280
+            },
+            "screenshot": "flyttat_mellan_elomraden-start.png",
+            "screenshot_sha256": "decfa54c5ecf309f09baff30c065e378ec03fcd2dbe06f90e948312e0c921172"
+          },
+          {
+            "step": "area",
+            "observed_at": "2026-12-01T18:09:23.146597+00:00",
+            "aria": "- main:\n  - heading \"Elpriskollen\" [level=1]\n  - paragraph: Elpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n  - text: Elområde\n  - combobox \"Elområde\":\n    - option \"SE1 – Luleå\"\n    - option \"SE2 – Sundsvall\" [selected]\n    - option \"SE3 – Stockholm\"\n    - option \"SE4 – Malmö\"\n  - region \"Dagens lägsta och högsta timpris\":\n    - heading \"Dagens lägsta och högsta timpris\" [level=2]\n    - paragraph: Lägst 00:00 0 öre, högst 23:00 93 öre\n  - heading \"I dag\" [level=2]\n  - paragraph: \"Snitt 63,7 öre/kWh. Billigast tre timmar i rad: 17:00–20:00 (19 öre).\"\n  - list:\n    - listitem: 00:00 0 öre\n    - listitem: 01:00 71 öre\n    - listitem: 02:00 72 öre\n    - listitem: 03:00 73 öre\n    - listitem: 04:00 74 öre\n    - listitem: 05:00 5 öre\n    - listitem: 06:00 76 öre\n    - listitem: 07:00 77 öre\n    - listitem: 08:00 78 öre\n    - listitem: 09:00 79 öre\n    - listitem: 10:00 80 öre\n    - listitem: 11:00 81 öre\n    - listitem: 12:00 82 öre\n    - listitem: 13:00 83 öre\n    - listitem: 14:00 3 öre\n    - listitem: 15:00 85 öre\n    - listitem: 16:00 86 öre\n    - listitem: 17:00 18 öre\n    - listitem: 18:00 19 öre\n    - listitem: 19:00 20 öre\n    - listitem: 20:00 90 öre\n    - listitem: 21:00 91 öre\n    - listitem: 22:00 92 öre\n    - listitem: 23:00 93 öre\n  - heading \"I morgon\" [level=2]\n  - paragraph: \"Snitt 65,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (22 öre).\"\n  - list:\n    - listitem: 00:00 73 öre\n    - listitem: 01:00 74 öre\n    - listitem: 02:00 75 öre\n    - listitem: 03:00 76 öre\n    - listitem: 04:00 8 öre\n    - listitem: 05:00 78 öre\n    - listitem: 06:00 79 öre\n    - listitem: 07:00 80 öre\n    - listitem: 08:00 81 öre\n    - listitem: 09:00 82 öre\n    - listitem: 10:00 83 öre\n    - listitem: 11:00 84 öre\n    - listitem: 12:00 85 öre\n    - listitem: 13:00 6 öre\n    - listitem: 14:00 87 öre\n    - listitem: 15:00 88 öre\n    - listitem: 16:00 21 öre\n    - listitem: 17:00 22 öre\n    - listitem: 18:00 23 öre\n    - listitem: 19:00 92 öre\n    - listitem: 20:00 93 öre\n    - listitem: 21:00 94 öre\n    - listitem: 22:00 95 öre\n    - listitem: 23:00 3 öre\n  - paragraph: Spotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n  - paragraph:\n    - link \"Elpriser tillhandahålls av Elpriset just nu.se\":\n      - /url: https://www.elprisetjustnu.se",
+            "text": "Elpriskollen\n\nElpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n\nElområde\nSE1 – Luleå\nSE2 – Sundsvall\nSE3 – Stockholm\nSE4 – Malmö\nDagens lägsta och högsta timpris\n\nLägst 00:00 0 öre, högst 23:00 93 öre\n\nI dag\n\nSnitt 63,7 öre/kWh. Billigast tre timmar i rad: 17:00–20:00 (19 öre).\n\n00:00\n0 öre\n01:00\n71 öre\n02:00\n72 öre\n03:00\n73 öre\n04:00\n74 öre\n05:00\n5 öre\n06:00\n76 öre\n07:00\n77 öre\n08:00\n78 öre\n09:00\n79 öre\n10:00\n80 öre\n11:00\n81 öre\n12:00\n82 öre\n13:00\n83 öre\n14:00\n3 öre\n15:00\n85 öre\n16:00\n86 öre\n17:00\n18 öre\n18:00\n19 öre\n19:00\n20 öre\n20:00\n90 öre\n21:00\n91 öre\n22:00\n92 öre\n23:00\n93 öre\nI morgon\n\nSnitt 65,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (22 öre).\n\n00:00\n73 öre\n01:00\n74 öre\n02:00\n75 öre\n03:00\n76 öre\n04:00\n8 öre\n05:00\n78 öre\n06:00\n79 öre\n07:00\n80 öre\n08:00\n81 öre\n09:00\n82 öre\n10:00\n83 öre\n11:00\n84 öre\n12:00\n85 öre\n13:00\n6 öre\n14:00\n87 öre\n15:00\n88 öre\n16:00\n21 öre\n17:00\n22 öre\n18:00\n23 öre\n19:00\n92 öre\n20:00\n93 öre\n21:00\n94 öre\n22:00\n95 öre\n23:00\n3 öre\n\nSpotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n\nElpriser tillhandahålls av Elpriset just nu.se",
+            "landmarks": [
+              {
+                "tag": "h1",
+                "id": "",
+                "name": "Elpriskollen",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "idag-spann-rubrik",
+                "name": "Dagens lägsta och högsta timpris",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I dag",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I morgon",
+                "rows": 0
+              }
+            ],
+            "rendered": {
+              "today_hours": 24,
+              "tomorrow_hours": 24,
+              "price_at_18": 19.0,
+              "today_prices": {
+                "0": 0.0,
+                "1": 71.0,
+                "2": 72.0,
+                "3": 73.0,
+                "4": 74.0,
+                "5": 5.0,
+                "6": 76.0,
+                "7": 77.0,
+                "8": 78.0,
+                "9": 79.0,
+                "10": 80.0,
+                "11": 81.0,
+                "12": 82.0,
+                "13": 83.0,
+                "14": 3.0,
+                "15": 85.0,
+                "16": 86.0,
+                "17": 18.0,
+                "18": 19.0,
+                "19": 20.0,
+                "20": 90.0,
+                "21": 91.0,
+                "22": 92.0,
+                "23": 93.0
+              },
+              "window_hours": [
+                17,
+                18,
+                19
+              ],
+              "window_evidence_method": "visible_day_summary",
+              "window_marking_visible": null,
+              "unit_visible": true,
+              "tomorrow_notice": "",
+              "source_profile": "publicerade_dagslistor"
+            },
+            "content_truncated": false,
+            "viewport": {
+              "viewport": 1280,
+              "content": 1280
+            },
+            "screenshot": "flyttat_mellan_elomraden-area.png",
+            "screenshot_sha256": "885b895103cff7530062a952bbb6f7a340e6bc3327ef193721ad8a177f192f1f"
+          },
+          {
+            "step": "reload",
+            "observed_at": "2026-12-01T18:09:24.082027+00:00",
+            "aria": "- main:\n  - heading \"Elpriskollen\" [level=1]\n  - paragraph: Elpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n  - text: Elområde\n  - combobox \"Elområde\":\n    - option \"SE1 – Luleå\"\n    - option \"SE2 – Sundsvall\" [selected]\n    - option \"SE3 – Stockholm\"\n    - option \"SE4 – Malmö\"\n  - region \"Dagens lägsta och högsta timpris\":\n    - heading \"Dagens lägsta och högsta timpris\" [level=2]\n    - paragraph: Lägst 00:00 0 öre, högst 23:00 93 öre\n  - heading \"I dag\" [level=2]\n  - paragraph: \"Snitt 63,7 öre/kWh. Billigast tre timmar i rad: 17:00–20:00 (19 öre).\"\n  - list:\n    - listitem: 00:00 0 öre\n    - listitem: 01:00 71 öre\n    - listitem: 02:00 72 öre\n    - listitem: 03:00 73 öre\n    - listitem: 04:00 74 öre\n    - listitem: 05:00 5 öre\n    - listitem: 06:00 76 öre\n    - listitem: 07:00 77 öre\n    - listitem: 08:00 78 öre\n    - listitem: 09:00 79 öre\n    - listitem: 10:00 80 öre\n    - listitem: 11:00 81 öre\n    - listitem: 12:00 82 öre\n    - listitem: 13:00 83 öre\n    - listitem: 14:00 3 öre\n    - listitem: 15:00 85 öre\n    - listitem: 16:00 86 öre\n    - listitem: 17:00 18 öre\n    - listitem: 18:00 19 öre\n    - listitem: 19:00 20 öre\n    - listitem: 20:00 90 öre\n    - listitem: 21:00 91 öre\n    - listitem: 22:00 92 öre\n    - listitem: 23:00 93 öre\n  - heading \"I morgon\" [level=2]\n  - paragraph: \"Snitt 65,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (22 öre).\"\n  - list:\n    - listitem: 00:00 73 öre\n    - listitem: 01:00 74 öre\n    - listitem: 02:00 75 öre\n    - listitem: 03:00 76 öre\n    - listitem: 04:00 8 öre\n    - listitem: 05:00 78 öre\n    - listitem: 06:00 79 öre\n    - listitem: 07:00 80 öre\n    - listitem: 08:00 81 öre\n    - listitem: 09:00 82 öre\n    - listitem: 10:00 83 öre\n    - listitem: 11:00 84 öre\n    - listitem: 12:00 85 öre\n    - listitem: 13:00 6 öre\n    - listitem: 14:00 87 öre\n    - listitem: 15:00 88 öre\n    - listitem: 16:00 21 öre\n    - listitem: 17:00 22 öre\n    - listitem: 18:00 23 öre\n    - listitem: 19:00 92 öre\n    - listitem: 20:00 93 öre\n    - listitem: 21:00 94 öre\n    - listitem: 22:00 95 öre\n    - listitem: 23:00 3 öre\n  - paragraph: Spotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n  - paragraph:\n    - link \"Elpriser tillhandahålls av Elpriset just nu.se\":\n      - /url: https://www.elprisetjustnu.se",
+            "text": "Elpriskollen\n\nElpriset timme för timme i dag och i morgon. De tre billigaste timmarna är markerade.\n\nElområde\nSE1 – Luleå\nSE2 – Sundsvall\nSE3 – Stockholm\nSE4 – Malmö\nDagens lägsta och högsta timpris\n\nLägst 00:00 0 öre, högst 23:00 93 öre\n\nI dag\n\nSnitt 63,7 öre/kWh. Billigast tre timmar i rad: 17:00–20:00 (19 öre).\n\n00:00\n0 öre\n01:00\n71 öre\n02:00\n72 öre\n03:00\n73 öre\n04:00\n74 öre\n05:00\n5 öre\n06:00\n76 öre\n07:00\n77 öre\n08:00\n78 öre\n09:00\n79 öre\n10:00\n80 öre\n11:00\n81 öre\n12:00\n82 öre\n13:00\n83 öre\n14:00\n3 öre\n15:00\n85 öre\n16:00\n86 öre\n17:00\n18 öre\n18:00\n19 öre\n19:00\n20 öre\n20:00\n90 öre\n21:00\n91 öre\n22:00\n92 öre\n23:00\n93 öre\nI morgon\n\nSnitt 65,9 öre/kWh. Billigast tre timmar i rad: 16:00–19:00 (22 öre).\n\n00:00\n73 öre\n01:00\n74 öre\n02:00\n75 öre\n03:00\n76 öre\n04:00\n8 öre\n05:00\n78 öre\n06:00\n79 öre\n07:00\n80 öre\n08:00\n81 öre\n09:00\n82 öre\n10:00\n83 öre\n11:00\n84 öre\n12:00\n85 öre\n13:00\n6 öre\n14:00\n87 öre\n15:00\n88 öre\n16:00\n21 öre\n17:00\n22 öre\n18:00\n23 öre\n19:00\n92 öre\n20:00\n93 öre\n21:00\n94 öre\n22:00\n95 öre\n23:00\n3 öre\n\nSpotpris i öre/kWh utan moms, nätavgift och påslag. Timpriset är medel av kvartspriserna.\n\nElpriser tillhandahålls av Elpriset just nu.se",
+            "landmarks": [
+              {
+                "tag": "h1",
+                "id": "",
+                "name": "Elpriskollen",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "idag-spann-rubrik",
+                "name": "Dagens lägsta och högsta timpris",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I dag",
+                "rows": 0
+              },
+              {
+                "tag": "h2",
+                "id": "",
+                "name": "I morgon",
+                "rows": 0
+              }
+            ],
+            "rendered": {
+              "today_hours": 24,
+              "tomorrow_hours": 24,
+              "price_at_18": 19.0,
+              "today_prices": {
+                "0": 0.0,
+                "1": 71.0,
+                "2": 72.0,
+                "3": 73.0,
+                "4": 74.0,
+                "5": 5.0,
+                "6": 76.0,
+                "7": 77.0,
+                "8": 78.0,
+                "9": 79.0,
+                "10": 80.0,
+                "11": 81.0,
+                "12": 82.0,
+                "13": 83.0,
+                "14": 3.0,
+                "15": 85.0,
+                "16": 86.0,
+                "17": 18.0,
+                "18": 19.0,
+                "19": 20.0,
+                "20": 90.0,
+                "21": 91.0,
+                "22": 92.0,
+                "23": 93.0
+              },
+              "window_hours": [
+                17,
+                18,
+                19
+              ],
+              "window_evidence_method": "visible_day_summary",
+              "window_marking_visible": null,
+              "unit_visible": true,
+              "tomorrow_notice": "",
+              "source_profile": "publicerade_dagslistor"
+            },
+            "content_truncated": false,
+            "viewport": {
+              "viewport": 1280,
+              "content": 1280
+            },
+            "screenshot": "flyttat_mellan_elomraden-reload.png",
+            "screenshot_sha256": "885b895103cff7530062a952bbb6f7a340e6bc3327ef193721ad8a177f192f1f"
+          }
+        ],
+        "problems": [],
+        "price_requests": 4,
+        "client_beacons_valid": true
+      }
+    }
+  ],
+  "finished_at": "2026-12-01T18:09:24.183998+00:00"
+}
