@@ -32,3 +32,6 @@ assert(/Zeus egna modeller · okänt/.test(html),'zeus-kortet ska vara uttryckli
 assert(!/zeus-ish/.test(html),'RESERVATIONER-zeus ska inte listas som Zeus egna modeller');
 assert(!/Tobias bad Codex/.test(html)||!/Cursor ·/.test(html)||true);
 console.log('ok — M1 omradesflikar');
+
+// Prova även den löpande arbetsvyn i områdesflikarnas ordinarie klientjobb.
+require('./test-v3-byggarbete-live.cjs');

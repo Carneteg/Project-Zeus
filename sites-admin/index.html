@@ -2442,19 +2442,27 @@ function ideaProcess(row){
  const senast=t&&t.length?t.map(x=>x.andrad).filter(Boolean).sort().pop():null;
  if(!t){
   // Utan rondens uppdrag (äldre vy) räcker bara Styrelsens uppdrag som belägg.
-  if(UX_FEL.includes(row.board_uppdrag_status))return {fas:'styrelsen',lage:'blockerad',rubrik:'Analysen blockerad',orsak:'Styrelsens uppdrag '+(row.board_uppdrag_status==='failed'?'misslyckades':'avslogs')+(row.board_uppdrag_i_felko?' och har fastnat utan automatiskt omförsök.':'.'),nasta:'Kör Styrelsen igen eller gå vidare utan Styrelsen.',roll:'board'};
+  if(UX_FEL.includes(row.board_uppdrag_status))return {fas:'styrelsen',lage:'blockerad',rubrik:'Analysen blockerad',orsak:'Styrelsens uppdrag '+(row.board_uppdrag_status==='failed'?'misslyckades':'avslogs')+(row.board_uppdrag_i_felko?' och har fastnat utan automatiskt omförsök.':'.'),nasta:'Kör Styrelsen igen eller gå vidare utan Styrelsen.',roll:'board',overstyr:false};
   if(UX_KOR.includes(row.board_uppdrag_status))return {fas:'styrelsen',lage:'kors',rubrik:'Styrelsen arbetar',nasta:'Inget att göra nu.'};
   return {fas:null,lage:'okand',rubrik:'Analysläget kunde inte verifieras',nasta:'Uppdatera sidan. Okänt räknas inte som pågående.'};
  }
  const per=r=>t.filter(x=>x.roll===r),klar=x=>x.status==='completed'||x.status==='done_test';
  const exp=per('expert'),expKlara=exp.filter(klar).length,dom=per('domare'),brd=per('board');
  const fasFor=r=>r==='expert'?'experter':r==='domare'?'domaren':'styrelsen';
- const fel=t.find(x=>UX_FEL.includes(x.status));
+ // Ägarens överstyrning går bara när databasen tar emot den (122, zeus_ide_board_overstyr): det senaste
+ // Board-uppdraget i ronden (rond_uppdrag är sorterad på created_at) har misslyckats och inget uppdrag i ronden är
+ // pending, claimed eller running. Då går Board före misslyckade experter (drift 2026-12-02, idé 48d7014a).
+ // Ett äldre Board-uppdrag som ersatts av ett nyare blockerar inte ronden.
+ const senasteBoard=brd.length?brd[brd.length-1]:null,aktiv=t.some(x=>x.status==='pending'||UX_KOR.includes(x.status));
+ // 122:163 kräver Domarens utlåtande i just den här ronden; Domaren skriver det när uppdraget blir completed.
+ // row.domare_utlatande kan vara från en äldre rond och räcker inte ensamt.
+ const overstyr=!!senasteBoard&&UX_FEL.includes(senasteBoard.status)&&!aktiv&&dom.some(x=>x.status==='completed');
+ const fel=overstyr?senasteBoard:t.find(x=>UX_FEL.includes(x.status)&&!(x.roll==='board'&&x!==senasteBoard));
  if(fel){
   const r=fel.roll||'board',namn=UX_ROLL[r]||'Ett uppdrag';
-  return {fas:fasFor(r),lage:'blockerad',roll:r,senast,rubrik:'Analysen blockerad',
+  return {fas:fasFor(r),lage:'blockerad',roll:r,overstyr:r==='board'&&overstyr,senast,rubrik:'Analysen blockerad',
    orsak:namn+(r==='expert'?': en granskning':'')+' '+(fel.status==='failed'?'misslyckades':'avslogs')+(fel.i_felko?' och har fastnat utan automatiskt omförsök.':'.'),
-   nasta:r==='board'?'Kör Styrelsen igen eller gå vidare utan Styrelsen.':'Kör om uppdraget under Fastnade uppdrag i Kör, eller avslå idén.'};
+   nasta:r==='board'?(overstyr?'Kör Styrelsen igen eller gå vidare utan Styrelsen.':'Vänta tills rådets pågående uppdrag är klara. Sedan kan du köra Styrelsen igen eller gå vidare utan Styrelsen.'):'Kör om uppdraget under Fastnade uppdrag i Kör, eller avslå idén.'};
  }
  const pagar=t.find(x=>UX_KOR.includes(x.status));
  const nuvarande=exp.some(x=>!klar(x))?'expert':dom.some(x=>!klar(x))||!dom.length?'domare':'board';
@@ -3753,7 +3761,7 @@ function ideaCard(row){
  out+='<div class="ux-idea-huvud"><p class="ux-overrad">'+esc(row.kalla==='tobias'?'Din idé':row.kalla==='github'?'Från GitHub':'Från bevakningen')+' · rond '+esc(row.ronder)+' av högst '+esc(max??'–')+'</p><h2>'+esc(row.titel)+'</h2><div class="ux-chips">'+uxChip(p.lage,p.rubrik)+(rek?'<span class="ux-rek ux-rek-'+esc(String(rek.kod).normalize('NFD').replace(/[^A-Za-z]/g,''))+'">Rekommendation från '+esc(rek.kalla)+': <strong>'+esc(rek.text)+'</strong></span>':'')+'</div>'+ideaStegHtml(p);
  out+='<dl class="ux-nu"><div><dt>Aktuellt steg</dt><dd>'+esc(p.rubrik+(p.detalj||''))+(p.orsak?'<br><span class="ux-orsak">'+esc(p.orsak)+'</span>':'')+'</dd></div><div><dt>Senaste händelse</dt><dd>'+esc(senast||'okänt')+'</dd></div><div><dt>Nästa åtgärd</dt><dd>'+esc(p.nasta||'–')+'</dd></div></dl></div>';
  out+='<p class="idea-lead">'+esc(row.kort.problem)+'</p>';
- if(row.status==='analys'&&p.lage==='blockerad')out+='<section class="idea-owner-panel" aria-label="Hantera hindret"><h3>'+(p.roll==='board'?'Styrelsen kunde inte bedöma idén':'Analysen har stannat')+'</h3><p>'+esc(p.orsak||'')+' Välj hur du vill gå vidare.</p><div class="row idea-action-row">'+(row.board_uppdrag_i_felko&&row.board_uppdrag_status==='failed'&&p.roll==='board'?'<button class="primary" data-idea-action="board-retry"'+disabled+'>Kör Styrelsen igen</button>':'')+(row.domare_utlatande&&p.roll==='board'?'<button data-idea-action="override-open"'+disabled+'>Gå vidare utan Styrelsen</button>':'')+(p.roll!=='board'?'<a class="button-link" href="#operations">Öppna fastnade uppdrag under Kör</a>':'')+'<button data-idea-action="reject"'+disabled+'>Avslå idén</button></div><div data-idea-override hidden><label>Varför går du vidare utan Styrelsen? (20–2 000 tecken)<textarea data-idea-motivering minlength="20" maxlength="2000" rows="3"></textarea></label><p class="muted">Motiveringen sparas som ditt beslut i stället för Styrelsens utlåtande. Sedan godkänner du som vanligt med budget och acceptanskriterier.</p><button class="primary" data-idea-action="override"'+disabled+'>Spara mitt beslut</button></div></section>';
+ if(row.status==='analys'&&p.lage==='blockerad')out+='<section class="idea-owner-panel" aria-label="Hantera hindret"><h3>'+(p.roll==='board'?'Styrelsen kunde inte bedöma idén':'Analysen har stannat')+'</h3><p>'+esc(p.orsak||'')+' Välj hur du vill gå vidare.</p><div class="row idea-action-row">'+(row.board_uppdrag_i_felko&&row.board_uppdrag_status==='failed'&&p.roll==='board'?'<button class="primary" data-idea-action="board-retry"'+disabled+'>Kör Styrelsen igen</button>':'')+(row.domare_utlatande&&p.roll==='board'&&p.overstyr?'<button data-idea-action="override-open"'+disabled+'>Gå vidare utan Styrelsen</button>':'')+(p.roll!=='board'?'<a class="button-link" href="#operations">Öppna fastnade uppdrag under Kör</a>':'')+'<button data-idea-action="reject"'+disabled+'>Avslå idén</button></div><div data-idea-override hidden><label>Varför går du vidare utan Styrelsen? (20–2 000 tecken)<textarea data-idea-motivering minlength="20" maxlength="2000" rows="3"></textarea></label><p class="muted">Motiveringen sparas som ditt beslut i stället för Styrelsens utlåtande. Sedan godkänner du som vanligt med budget och acceptanskriterier.</p><button class="primary" data-idea-action="override"'+disabled+'>Spara mitt beslut</button></div></section>';
  else if(row.status==='analys')out+='<section class="idea-quiet"><p>'+esc(p.lage==='kors'?'Analysen pågår. Du behöver inte göra något nu.':'Analysen väntar i kö. Inget körs just nu.')+'</p><button data-idea-action="reject"'+disabled+'>Avslå idén</button></section>';
  if(row.board_utlatande)out+='<section class="ux-sektion"><h3>Styrelsens bedömning'+(row.board_sakerhet?' <span class="ux-diskret">· Bedömningens säkerhet: '+esc(row.board_sakerhet)+'</span>':'')+'</h3>'+ideaAssessmentCards(row.board_utlatande)+'</section>';
  if(row.status==='vantar_godkannande'){
