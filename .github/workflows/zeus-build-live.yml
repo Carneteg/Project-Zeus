@@ -18,10 +18,16 @@ on:
         description: Exact reviewed main commit bound by database CAS
         required: true
         type: string
+      projekt:
+        description: Board project UUID of the targeted task (concurrency per project); empty gives projekt-okant
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: read
+# Samma grupper som zeus-cloud-run.yml: en per projekt, aldrig Zeus egen grupp (zeus-cloud-executor-zeus).
 concurrency:
-  group: zeus-cloud-executor
+  group: zeus-cloud-executor-projekt-${{ inputs.projekt || 'okant' }}
   cancel-in-progress: false
 jobs:
   gate:
@@ -43,12 +49,14 @@ jobs:
           ZEUS_V5_MARKER: ${{ inputs.v5_marker }}
           ZEUS_V5_DISPATCH_NONCE: ${{ inputs.v5_dispatch_nonce }}
           ZEUS_V5_SHA: ${{ inputs.v5_sha }}
+          ZEUS_PROJEKT_ID: ${{ inputs.projekt }}
         run: |
           python - <<'PY'
           import os, re
           uuid = r'[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
           ok = (
               re.fullmatch(uuid, os.environ.get('ZEUS_TARGET_TASK_ID', ''))
+              and re.fullmatch('(' + uuid + ')?', os.environ.get('ZEUS_PROJEKT_ID', ''))
               and re.fullmatch(r'ZEUS_CLOUD_AUTH_V5_[0-9]{8}', os.environ.get('ZEUS_V5_MARKER', ''))
               and re.fullmatch(uuid, os.environ.get('ZEUS_V5_DISPATCH_NONCE', ''))
               and re.fullmatch(r'[0-9a-f]{40}', os.environ.get('ZEUS_V5_SHA', ''))

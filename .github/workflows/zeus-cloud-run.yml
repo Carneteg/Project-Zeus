@@ -6,13 +6,21 @@ on:
         description: Exact Zeus cloud-run UUID to execute
         required: true
         type: string
+      projekt:
+        description: Board project UUID of the run's task; empty for Zeus own work (its own concurrency group)
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: read
+# En grupp per projekt och en egen för Zeus egna uppdrag: två körningar i samma projekt krockar aldrig, olika
+# projekt kör parallellt och Zeus blockeras inte av projekt. Det globala taket: jobbet plats (.github/zeus_moln_plats.py).
 concurrency:
-  group: zeus-cloud-executor
+  group: zeus-cloud-executor-${{ inputs.projekt && format('projekt-{0}', inputs.projekt) || 'zeus' }}
   cancel-in-progress: false
 jobs:
   run_once:
+    needs: plats
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -49,6 +57,34 @@ jobs:
           ZEUS_BYGGARE_APP_ID: ${{ vars.ZEUS_BYGGARE_APP_ID }}
           ZEUS_BYGGARE_APP_KEY: ${{ secrets.ZEUS_BYGGARE_APP_KEY }}
           ZEUS_KORNING_ID: ${{ inputs.korning_id }}
+          ZEUS_PROJEKT_ID: ${{ inputs.projekt }}
         run: |
           python3 scripts/github_run_settlement.py bind
           python cloud/v172_dispatch.py
+  # Står efter run_once men körs före (needs). Ingen miljö, inga hemligheter; bara GITHUB_TOKEN med actions: read.
+  plats:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Validate the project id before anything else
+        env:
+          ZEUS_PROJEKT_ID: ${{ inputs.projekt }}
+        run: |
+          if [[ -n "$ZEUS_PROJEKT_ID" && ! "$ZEUS_PROJEKT_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]]; then
+            echo "Invalid lowercase project UUID" >&2
+            exit 64
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Global cap on concurrent cloud runs, oldest first
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ZEUS_MOLN_MAX_PARALLELL: ${{ vars.ZEUS_MOLN_MAX_PARALLELL }}
+          ZEUS_PLATS_VANTA_S: '480'
+        run: python3 .github/zeus_moln_plats.py

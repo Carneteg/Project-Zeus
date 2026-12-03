@@ -1,43 +1,50 @@
-// Kontakt utan nycklar: POST meddelande till data-url (låtsad eller Zeus endpoint).
+// Kontakt utan nycklar. Byggs BARA när data-url på #kontakt-plats är en riktig https-mottagare; annars inget formulär.
 (function () {
-  var form = document.getElementById("kontakt");
-  if (!form) return;
-  var url = form.getAttribute("data-url") || "";
-  var status = document.getElementById("kontakt-status");
+  var plats = document.getElementById("kontakt-plats");
+  if (!plats) return;
+  var url = plats.getAttribute("data-url") || "";
+  if (!riktig(url)) return;
+
+  function riktig(u) {
+    var m = /^https:\/\/([a-z0-9-]+\.[a-z0-9.-]+)(?::\d+)?(?:[/?#]|$)/i.exec(u);
+    return !!m && !/(^|\.)(invalid|test|example|localhost|local)$|(^|\.)example\.(com|net|org)$/i.test(m[1]);
+  }
+  function el(tag, egen, barn) {
+    var e = Object.assign(document.createElement(tag), egen);
+    (barn || []).forEach(function (b) { e.appendChild(b); });
+    return e;
+  }
+
+  var email = el("input", { id: "kontakt-email", name: "email", type: "email", required: true, autocomplete: "email" });
+  var meddelande = el("textarea", { id: "kontakt-meddelande", name: "meddelande", required: true, rows: 4, maxLength: 4000 });
+  var status = el("p", { id: "kontakt-status", role: "status" });
+  var form = el("form", { id: "kontakt", method: "post", action: url, noValidate: true }, [
+    el("p", {}, [el("label", { htmlFor: "kontakt-email", textContent: "E-post" }), email]),
+    el("p", {}, [el("label", { htmlFor: "kontakt-meddelande", textContent: "Meddelande" }), meddelande]),
+    el("button", { type: "submit", textContent: "Skicka meddelande" }),
+  ]);
+  form.dataset.zeusProv = "kontakt";
+  plats.appendChild(el("section", { id: "kontakt-sektion" }, [
+    el("h2", { textContent: "Kontakta oss" }),
+    form,
+    status,
+  ]));
+
   form.addEventListener("submit", function (ev) {
     ev.preventDefault();
-    var email = ((form.email && form.email.value) || "").trim();
-    var meddelande = ((form.meddelande && form.meddelande.value) || "").trim();
-    if (!email || !meddelande) {
-      if (status) status.textContent = "E-post och meddelande krävs.";
-      return;
+    var adress = (email.value || "").trim();
+    var text = (meddelande.value || "").trim();
+    if (!adress || !text) {
+      return void (status.textContent = "E-post och meddelande krävs.");
     }
-    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      if (status) status.textContent = "Ange en giltig e-postadress.";
-      return;
+    if (adress.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adress)) {
+      return void (status.textContent = "Ange en giltig e-postadress.");
     }
-    if (!url || url.indexOf("example.invalid") !== -1) {
-      if (status) status.textContent = "Kontaktformuläret är inte kopplat än.";
-      return;
-    }
-    if (status) status.textContent = "Skickar…";
-    fetch(url, {
-      method: "POST",
-      credentials: "omit",
-      headers: { "content-type": "text/plain" },
-      body: JSON.stringify({
-        typ: "kontakt",
-        email: email,
-        meddelande: meddelande.slice(0, 4000),
-        projekt: form.getAttribute("data-projekt") || "",
-      }),
-      keepalive: true,
-    })
-      .then(function (r) {
-        if (status) status.textContent = r.ok ? "Meddelandet är skickat." : "Kunde inte skicka just nu.";
-      })
-      .catch(function () {
-        if (status) status.textContent = "Kunde inte skicka just nu.";
-      });
+    var projekt = plats.getAttribute("data-projekt") || "";
+    var body = JSON.stringify({ projekt: projekt, typ: "kontakt", email: adress, meddelande: text.slice(0, 4000) });
+    fetch(url, { method: "POST", body: body, credentials: "omit", headers: { "content-type": "text/plain" } })
+      .then(function (r) { return r && r.ok; }, function () { return false; })
+      .then(function (ok) { status.textContent = ok ? "Meddelandet är skickat." : "Det gick inte att skicka. Försök igen."; });
+    status.textContent = "Skickar …";
   });
 })();

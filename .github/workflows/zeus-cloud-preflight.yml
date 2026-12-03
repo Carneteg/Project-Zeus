@@ -11,8 +11,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Som förut i samma grupp som Zeus egna molnkörningar (zeus-cloud-run.yml utan projekt).
 concurrency:
-  group: zeus-cloud-executor
+  group: zeus-cloud-executor-zeus
   cancel-in-progress: false
 jobs:
   preflight:

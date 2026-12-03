@@ -7,6 +7,12 @@ Privat projektrepo som Zeus bygger. Varje byggorder blir en PR mot `main`:
 - `PROJEKT.md` är arbetsunderlaget i fem rubriker.
 - `.vercelignore` släpper bara ut filer som sidan laddar; en ny sådan fil ska stå där.
 - `tests/` innehåller proven. `npm test` kör `node --test`, som hittar alla `*.test.js`.
+- `.zeus/mall.json` anger mallen (`statisk`), versionen och markörerna `data-zeus-prov` som leveranskvittot läser.
+
+## Formulär
+
+Väntelista och kontakt syns bara med en riktig mottagare: `data-url` (väntelistan också
+`data-avregistrera-url`) och `data-zeus-prov` på platsen. Tom adress = inget formulär; en låtsad fäller CI.
 
 Grenar heter `zeus/p-{{slug}}-<körning>`. I projektrepon (zeus-projekt) räcker grön CI för merge; en modellgranskning är råd, inte krav.
 
