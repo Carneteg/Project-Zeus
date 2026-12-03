@@ -11,3 +11,5 @@ En positiv releasegranskning lämnar produktens öppna 390-ärende kvar. Den ska
 Det kastbara provet använder den riktiga positiva 393-rapporten, 394:s verkliga trigger och den vanliga PostgreSQL-kön. Extern releaseobservation är en namngiven fixtur i provet. Python-provet prövar mottagaradaptern utan produktionsanrop. 394:s rollback tar bort mottagartriggrarna, återställer den ordinarie förmågegrinden ordagrant och arkiverar 394:s eventuella uppgiftsrapporter. Triggerns egna oavslutade uppgifter stoppas i kön. Ingen drift eller skarp produktionsobservation ingår.
 
 [#1229](https://github.com/Carneteg/Project-Zeus/pull/1229) · [#1222](https://github.com/Carneteg/Project-Zeus/pull/1222)
+
+Synken med #1229 på `fce35233` bevarar registreringen av 394 tillsammans med 399 och 400. I en lokal PostgreSQL 16-databas med båda installerade gav 393:s mottagarkvitto ett riktigt 394-granskningsuppdrag. Ordinarie kö, omtag, stopp, byte av release och återspelning passerade utan att skapa en leveransattest.

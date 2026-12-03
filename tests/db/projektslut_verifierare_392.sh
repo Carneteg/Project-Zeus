@@ -1,5 +1,5 @@
 #!/bin/sh
-# Riktig 390-kö, två tjänstesessioner och 118 genom den ordinarie provadaptern.
+# Riktig 390-kö, två tjänstesessioner samt 118- och 140-krav genom den ordinarie provadaptern.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '392 kräver testdatabas' >&2; exit 1;; esac
@@ -48,7 +48,31 @@ SQL
   krav "$utan390" idle
   q -1 -f "$MIG"
 fi
-q -v "agare=$AGARE" -v "kriterier=$KRAV" -v "kvitto_fixture=$FIXTURE" -f "$DIR/projektslut_verifierare_392.sql"
+skapa_fixture() {
+  q -v "agare=$AGARE" -v "kriterier=$KRAV" -v "kvitto_fixture=$FIXTURE" \
+    -v "projekt=$P" -v "produktkrav=$1" -f "$DIR/projektslut_verifierare_392.sql"
+}
+skapa_fixture true > "$TMP/krav140.json"
+(cd "$REPO" && python3 - "$TMP/krav140.json" <<'PY140'
+import json
+from pathlib import Path
+import sys
+
+from cloud.projektslut_prov import run_case
+from cloud.test_projektslut_prov import LocalRunner
+
+claim = json.loads(Path(sys.argv[1]).read_text())
+underlag = claim['underlag']
+assert claim['code'] == 'claimed' and underlag['kravversion'] == 1
+assert type(underlag['krav_id']) is int and underlag['krav_id'] > 0
+report = run_case(underlag, Path('/isolerad-produkt'), claim['team_id'],
+                  signatur=claim['signatur'], invoke=LocalRunner())
+assert report['code'] == 'mottagarkvitto_saknas', report
+assert [row['status'] for row in report['fynd']] == ['pass', 'pass', 'pass', 'unknown', 'pass']
+print(f"392: produktkrav v1 med krav_id={underlag['krav_id']} gav fem fynd, mottagarkvittot saknas.")
+PY140
+)
+skapa_fixture false
 
 if [ -r "$REPO/supabase/migrations/393_elpriskollen_mottagarkvitto.sql" ]; then
   sh "$DIR/elpriskollen_mottagarkvitto_393.sh" "$DB" "$P"

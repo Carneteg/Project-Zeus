@@ -1,0 +1,16 @@
+{
+  "id": "codex-elpriskollen-laddfonster",
+  "vad": "Rätta valet av billigaste sammanhängande tre timmar vid ett svenskt klockskifte.",
+  "kedjesteg": "Elpriskollen K2, billigaste sammanhängande laddfönster i kundresan.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent på exakt slutversion",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "Endast egen produktpatch och eget körbart regressionsprov för zeus-projekt/elpriskollen i docs/zeus/overlamning/elpriskollen-laddfonster/, egen överlämning och denna uppdragsrad.",
+  "klart": "Samma kunduppgift väljer tre fysiskt sammanhängande timmar vid vår- och höstomställning, och hoppar inte över verkligt saknade timmar.",
+  "beroenden": "#1218, #1250, fryst produktunderlag efter #1253 och #1261.",
+  "kraver_tobias": "Inget nytt mandat eller ny behörighet begärs; publicering följer produktprojektets ordinarie väg.",
+  "lage": "Avgränsad Chromium-reproduktion på frysta lokala produktbytes, med syntetisk prisdata.",
+  "gren": "codex/elpriskollen-laddfonster",
+  "pr": null
+}
