@@ -427,6 +427,79 @@ def _text(fragment):
     return re.sub(r'\s+', ' ', html.unescape(re.sub(r'(?s)<[^>]*>', ' ', text))).strip()
 
 
+VOID = frozenset('area base br col embed hr img input link meta param source track wbr'.split())
+DOLD_STIL = re.compile(r'(?i)(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse))\b')
+
+
+def synlig_dom(dom):
+    """400: den färdiga DOM:en utan delträd som inte visas: attributet hidden, inline display:none eller
+    visibility:hidden, <template>, <noscript> och innehållet i en stängd <details> utom dess <summary>. En inaktiv
+    flik som döljs med hidden räknas alltså inte. Döljs något bara med en CSS-klass syns det inte i --dump-dom; det
+    är en känd gräns. Kan DOM:en inte läsas blir resultatet tomt (inget räknas som synligt)."""
+    from html.parser import HTMLParser
+    rader = [0]
+    for i, c in enumerate(dom):
+        if c == '\n':
+            rader.append(i + 1)
+
+    class Lasare(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=False)
+            self.stack, self.dolda = [], []
+
+        def _pos(self):
+            rad, kol = self.getpos()
+            return rader[rad - 1] + kol
+
+        def _dold(self, tag, attrs):
+            a = {k.lower(): (v or '') for k, v in attrs}
+            if tag in ('template', 'noscript') or 'hidden' in a or DOLD_STIL.search(a.get('style', '')):
+                return True
+            # Innehållet i en stängd <details> visas inte, utom <summary>.
+            if self.stack and self.stack[-1][0] == 'details' and not self.stack[-1][3] and tag != 'summary':
+                return True
+            return False
+
+        def handle_starttag(self, tag, attrs):
+            if tag in VOID:
+                return
+            start = self._pos()
+            oppen = tag != 'details' or any(k.lower() == 'open' for k, _ in attrs)
+            self.stack.append((tag, start, self._dold(tag, attrs), oppen))
+
+        def handle_endtag(self, tag):
+            if not any(t == tag for t, *_ in self.stack):
+                return
+            slut = dom.find('>', self._pos())
+            slut = len(dom) if slut < 0 else slut + 1
+            while self.stack:
+                t, start, dold, _ = self.stack.pop()
+                if dold:
+                    self.dolda.append((start, slut))
+                if t == tag:
+                    break
+
+    try:
+        lasare = Lasare()
+        lasare.feed(dom)
+        lasare.close()
+        for _, start, dold, _ in lasare.stack:
+            if dold:
+                lasare.dolda.append((start, len(dom)))
+    except Exception:
+        return ''
+    delar, pos = [], 0
+    for start, slut in sorted(lasare.dolda):
+        if start >= pos:
+            delar.append(dom[pos:start])
+            delar.append(' ')
+            pos = slut
+        elif slut > pos:
+            pos = slut
+    delar.append(dom[pos:])
+    return ''.join(delar)
+
+
 def webbprov_utslag(text, krav):
     """387 i 400: varje beställd WEBBPROV-rad (text: literalen syns; tal: ett tal följt av enheten syns) -> sant/falskt."""
     utslag = {}
@@ -448,13 +521,14 @@ def sidfakta(dom, logg='', krav=None):
     formulär mot example.invalid räknas inte), inloggning, betalning, felgräns, orörd mallsida, WEBBPROV-utslag och
     ohanterade skriptfel ur webbläsarens logg."""
     dom = dom[:2_000_000]
-    antal, exempel = priser_i_dom(dom)
+    synlig = synlig_dom(dom)
+    antal, exempel = priser_i_dom(synlig)
     markorer = {}
-    for m in MARKOR.finditer(dom):
+    for m in MARKOR.finditer(synlig):
         if len(markorer) >= 20:
             break
         markorer.setdefault(m.group(4).lower(), _text(m.group(6))[:80])
-    text = _text(dom)
+    text = _text(synlig)
     return {
         'text_tecken': len(text),
         'priser': antal, 'exempel': exempel, 'markorer': markorer,
@@ -462,7 +536,7 @@ def sidfakta(dom, logg='', krav=None):
         'inloggning': len(LOSENORD.findall(dom)) + len(INLOGGNING.findall(dom)),
         'betalning': len(BETALLANK.findall(dom)) + len(BETALKNAPP.findall(dom)),
         'felgrans': (FELGRANS_SIDA.search(text) is not None
-                     or any(FELGRANS_RUBRIK.search(_text(m.group(2))) for m in RUBRIKER.finditer(dom))),
+                     or any(FELGRANS_RUBRIK.search(_text(m.group(2))) for m in RUBRIKER.finditer(synlig))),
         'mall': MALLSIDA in text,
         'webbprov': webbprov_utslag(text, krav),
         'konsolfel': len([r for r in str(logg or '').splitlines() if OHANTERAT.search(r)]),

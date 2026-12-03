@@ -1956,6 +1956,37 @@ class Granskningen400(unittest.TestCase):
         f = pp.sidfakta('<h1>Om tjänsten</h1><p>Vattnet håller 17,4 °C i dag.</p>', krav=krav)
         self.assertEqual(f['webbprov'], {'rubrik': True, 'temp': True, 'pris': False})
 
+    def test_webbprov_dolda_varden_raknas_inte(self):
+        # Codex prov på #1294: vattenpilotens värden bara i en inaktiv flik godkändes. Synligt godkänns, dolt inte.
+        krav = [{'typ': 'webbprov', 'id': 'niva', 'art': 'tal', 'varde': 'cm'},
+                {'typ': 'webbprov', 'id': 'temp', 'art': 'tal', 'varde': '°C'}]
+        synlig = '<main><p>Nivå 7,1 cm</p><p>Vatten 5,3 °C</p></main>'
+        self.assertEqual(pp.sidfakta(synlig, krav=krav)['webbprov'], {'niva': True, 'temp': True})
+        self.assertEqual(pp.sidfakta('<main><p>Väntar på uppgifter</p></main>', krav=krav)['webbprov'],
+                         {'niva': False, 'temp': False})
+        dolda = [
+            '<main><p>Väntar på uppgifter</p><section role="tabpanel" hidden=""><div><p>Nivå 7,1 cm</p>'
+            '<p>Vatten 5,3 °C</p></div></section></main>',
+            '<main><div style="color:red; display: none"><p>7,1 cm 5,3 °C</p></div></main>',
+            '<main><div style="visibility:hidden">7,1 cm 5,3 °C</div></main>',
+            '<main><template><p>7,1 cm 5,3 °C</p></template></main>',
+            '<main><noscript>7,1 cm 5,3 °C</noscript></main>',
+            '<main><details><summary>Mer</summary><p>7,1 cm 5,3 °C</p></details></main>',
+            '<main><div hidden><p>7,1 cm<br>5,3 °C</div></main>',
+            '<main><div hidden><p>7,1 cm 5,3 °C',
+        ]
+        for dom in dolda:
+            f = pp.sidfakta(dom, krav=krav)
+            self.assertEqual(f['webbprov'], {'niva': False, 'temp': False}, dom)
+        # Det som står utanför det dolda räknas fortfarande, och en öppen <details> visas.
+        f = pp.sidfakta('<main><div hidden>5,3 °C</div><p>Nivå 7,1 cm</p></main>', krav=krav)
+        self.assertEqual(f['webbprov'], {'niva': True, 'temp': False})
+        f = pp.sidfakta('<details open><summary>Mätning</summary><p>7,1 cm 5,3 °C</p></details>', krav=krav)
+        self.assertEqual(f['webbprov'], {'niva': True, 'temp': True})
+        # Markörer och priser i dolda delar räknas inte heller.
+        f = pp.sidfakta('<div hidden><span data-zeus-prov="niva">7,1</span></div><p>Text</p>')
+        self.assertEqual(f['markorer'], {})
+
     def test_omdirigering_till_annan_vard(self):
         import http.server
         import threading
