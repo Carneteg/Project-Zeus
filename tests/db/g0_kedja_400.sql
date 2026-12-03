@@ -8,8 +8,9 @@ update zeus_installningar set varde = 'true' where nyckel = 'bygge.planera_auto'
 alter table board_projects disable trigger board_projects_cap;
 
 -- ---------------------------------------------------------------- hjälpare (bara i provets kopia)
-create function pg_temp.projekt(p_namn text, p_kriterier jsonb, p_delar jsonb, p_budget numeric default 0,
-                                p_plan_status text default 'godkand', p_bygge boolean default true)
+create function pg_temp.projekt(p_namn text, p_kriterier jsonb, p_delar jsonb, p_budget numeric default 1000,
+                                p_plan_status text default 'godkand', p_bygge boolean default true,
+                                p_mandat boolean default true)
 returns uuid language plpgsql as $$
 declare
   pid uuid; ide uuid; plan uuid; o uuid;
@@ -22,9 +23,11 @@ begin
   insert into zeus_ideer (workspace_id, titel, kort, kalla, status, project_id)
   values ((select id from zeus_workspaces where slug = 'zeus'), p_namn, '{"sammanfattning":"Fixtur för prov 400."}'::jsonb,
           'tobias', 'godkand', pid) returning id into ide;
-  insert into zeus_projektmandat (project_id, ide_id, budget_bygge_sek, budget_verktyg_sek, budget_annonser_sek, mandat,
-                                  kommentar, kalla, acceptanskriterier)
-  values (pid, ide, p_budget, 0, 0, '{publicera}', 'Fixtur för prov 400.', 'import', p_kriterier);
+  if p_mandat then
+    insert into zeus_projektmandat (project_id, ide_id, budget_bygge_sek, budget_verktyg_sek, budget_annonser_sek, mandat,
+                                    kommentar, kalla, acceptanskriterier)
+    values (pid, ide, p_budget, 0, 0, '{publicera}', 'Fixtur för prov 400.', 'import', p_kriterier);
+  end if;
   if p_bygge then
     perform set_config('zeus.projekt_fn', '1', true);
     insert into zeus_projektbyggen (project_id, slug) values (pid, v_slug) on conflict (project_id) do nothing;
@@ -44,7 +47,8 @@ begin
 end $$;
 
 -- En godkänd order med PR och head i projektets plan (en egen plan om projektet saknar en).
-create function pg_temp.order_for(pid uuid) returns uuid language plpgsql as $$
+create function pg_temp.order_for(pid uuid, p_klart_nar text[] default array['x'], p_del int default null)
+returns uuid language plpgsql as $$
 declare plan uuid; o uuid; n int;
 begin
   select id into plan from zeus_byggplaner where project_id = pid order by version desc limit 1;
@@ -54,14 +58,64 @@ begin
     values (pid, 1, '[{"nr":1,"titel":"Del 1","mal":"Fixtur","klart_nar":["x"],"sokvagar":["index.html"],"budget_sek":10}]',
             10, repeat('d', 64), 'forslag', 'Fixtur för prov 400 (kastbar kopia).') returning id into plan;
   end if;
-  select coalesce(max(del_nr), 0) + 1 into n from zeus_byggorder where plan_id = plan;
-  insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, head_sha, pr_nummer)
-  values (plan, pid, n, 'Del ' || n, 'Fixtur för prov 400.', array['x'], array['index.html'], 10, 'granskas',
-          md5(pid::text || n)::text || '00000000', 7 + n)
+  n := coalesce(p_del, (select coalesce(max(del_nr), 0) + 1 from zeus_byggorder where plan_id = plan));
+  insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, titel, mal, klart_nar, sokvagar, budget_sek, status, head_sha, pr_nummer)
+  values (plan, pid, n, (select count(*) from zeus_byggorder where plan_id = plan and del_nr = n)::int,
+          'Del ' || n, 'Fixtur för prov 400.', p_klart_nar, array['index.html'], 10, 'granskas',
+          md5(pid::text || n || clock_timestamp()::text)::text || '00000000',
+          7 + (select count(*) from zeus_byggorder where project_id = pid)::int)
   returning id into o;
   update zeus_byggorder set status = 'godkand', uppdaterad_at = now() where id = o;
   perform set_config('zeus.byggorder_fn', '', true);
   return o;
+end $$;
+
+-- Ett kvitto blir äldre (svepet tar bara kvitton äldre än tio minuter); bara i provets kopia.
+create function pg_temp.aldra(o uuid, p_min int) returns void language plpgsql as $$
+begin
+  alter table zeus_projekt_leveranskvitton disable trigger zeus_projekt_leveranskvitto_guard;
+  update zeus_projekt_leveranskvitton set created_at = now() - make_interval(mins => p_min) where order_id = o;
+  alter table zeus_projekt_leveranskvitton enable trigger zeus_projekt_leveranskvitto_guard;
+end $$;
+
+-- En plan (forslag) och en fråga om den i beslutskön, som ägaren svarar på med pg_temp.svara.
+create function pg_temp.plan(pid uuid, p_total numeric, p_version int default 1) returns uuid language plpgsql as $$
+declare plan uuid;
+begin
+  perform set_config('zeus.byggorder_fn', '1', true);
+  insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering)
+  values (pid, p_version, jsonb_build_array(jsonb_build_object('nr', 1, 'titel', 'Del 1', 'mal', 'Fixtur', 'klart_nar',
+          jsonb_build_array('x'), 'sokvagar', jsonb_build_array('index.html'), 'budget_sek', p_total)),
+          p_total, md5(pid::text || p_version)::text || md5(p_version::text || pid::text)::text, 'forslag',
+          'Fixtur för prov 400 (kastbar kopia).')
+  returning id into plan;
+  perform set_config('zeus.byggorder_fn', '', true);
+  perform set_config('zeus.beslut_routning_prov', '1', true);
+  insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, byggplan_id)
+  values ('ovrigt', 'Godkänn byggplanen (prov 400)', 'Fixtur för prov 400: byggplanen väntar på ägarens ja.',
+          'Ja: planen godkänns.', 'Nej: planen avslås.', 'zeus', plan);
+  perform set_config('zeus.beslut_routning_prov', '', true);
+  return plan;
+end $$;
+
+create function pg_temp.svara(p_id uuid, p_svar text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', true);
+  update zeus_agarbeslut set status = p_svar, besvarad_at = now() where id = p_id;
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+
+create function pg_temp.forbruka(pid uuid, p_sek numeric) returns void language plpgsql as $$
+begin
+  perform set_config('zeus.projekt_fn', '1', true);
+  perform set_config('zeus.moln_bygge_uppdrag', '1', true);
+  insert into agent_tasks (goal, status, workspace_id, projekt_id, projekt_typ)
+  values ('[TEXTLÄGE] [PROJEKT] Prov 400 förbrukat', 'pending', (select id from zeus_workspaces where slug = 'projekt'),
+          pid, 'bygg');
+  perform set_config('zeus.moln_bygge_uppdrag', '', true);
+  perform set_config('zeus.projekt_fn', '', true);
+  update agent_tasks set status = 'completed', cost_sek = p_sek
+   where projekt_id = pid and goal = '[TEXTLÄGE] [PROJEKT] Prov 400 förbrukat' and cost_sek is null;
 end $$;
 
 -- Molnets väg för en order: Vercel klar, webbläsarprovets fakta, besöksraden (om besok) och en ny bedömning.
@@ -127,13 +181,13 @@ begin
      '["GET /api/status svarar med JSON och status ok","Tjänsten har ingen egen webbsida","Svaret dokumenteras i README"]'::jsonb,
      null, '{"http_status":404,"api":{"/api/status":{"status":200,"json":true}}}'::jsonb,
      '{"http_status":404,"api":{"/api/status":{"status":500,"json":false}}}'::jsonb, 'api,sida'),
-    ('innehållssajt utan dynamik',
+    ('innehållssajt utan dynamik (387:s WEBBPROV i ordern)',
      '["Sidan beskriver tjänsten tydligt på svenska","Texten är korrekturläst och saklig","Sidan fungerar på mobil"]'::jsonb,
-     null, '{}'::jsonb, '{"http_status":404}'::jsonb, 'sida')
+     null, '{"webbprov":{"rubrik":true}}'::jsonb, '{"webbprov":{"rubrik":false}}'::jsonb, 'sida,webbprov')
   ) v(namn, kriterier, delar, bra, dalig, krav) loop
     pid := pg_temp.projekt('Prov 400 ' || r.namn, r.kriterier, r.delar);
     -- Ett dåligt prov ger inte klar, och webbläsarprovet står som saknat med en brist.
-    o := pg_temp.order_for(pid);
+    o := pg_temp.order_for(pid, case when r.krav like '%webbprov%' then array['WEBBPROV: rubrik | text | Om tjänsten'] else array['x'] end);
     res := pg_temp.leverera(o, pg_temp.fakta(r.dalig));
     if res ->> 'status' <> 'ofullstandig' or not (res -> 'saknas') ? 'webblasarprov' then
       raise exception '400 (%): ett dåligt prov gav %', r.namn, res;
@@ -142,7 +196,7 @@ begin
       raise exception '400 (%): kraven blev %, inte %', r.namn, pg_temp.krav(o), r.krav;
     end if;
     -- Ett bra prov ger klar med alla tio värden.
-    o := pg_temp.order_for(pid);
+    o := pg_temp.order_for(pid, case when r.krav like '%webbprov%' then array['WEBBPROV: rubrik | text | Om tjänsten'] else array['x'] end);
     res := pg_temp.leverera(o, pg_temp.fakta(r.bra));
     if res ->> 'status' <> 'klar' then
       raise exception '400 (%): ett bra prov gav %', r.namn, res;
@@ -191,21 +245,39 @@ begin
   raise notice '400 OK: en trasig sida (skriptfel, tomt värde) blir inte klar, ger ett ärende per projekt, och ett nytt prov gör kvittot klart och stänger ärendet';
 end $trasig$;
 
--- ---------------------------------------------------------------- 3. generiskt prov och okänt läge
+-- ---------------------------------------------------------------- 3. oprovbara kriterier, generiskt prov och okänt läge
 do $generiskt$
 declare
   pid uuid; o uuid; res jsonb; a zeus_arende;
 begin
-  pid := pg_temp.projekt('Prov 400 utan provbart kriterium', '["Sidan beskriver erbjudandet tydligt","Texten är saklig och korrekt","Sidan fungerar på mobil"]', null);
+  -- Kriterier finns men inget går att pröva: ofullständigt kvitto och ett ärende, öppnat av databasen.
+  pid := pg_temp.projekt('Prov 400 oprovbart', '["Sidan beskriver erbjudandet tydligt","Texten är saklig och korrekt","Sidan fungerar på mobil"]', null);
   o := pg_temp.order_for(pid);
   res := pg_temp.leverera(o, pg_temp.fakta());
-  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
-  res := zeus_projekt_leveranskvitto_arende_400(o);
-  perform set_config('request.jwt.claims', '', true);
   select * into a from zeus_arende where kalla = 'leveranskvitto_prov' and signatur = 'provkrav400:' || pid;
-  if res ->> 'status' <> 'klar' or a.id is null or a.status <> 'oppen' or a.nasta_atgard not like '%data-zeus-prov%' then
+  if res ->> 'status' <> 'ofullstandig' or a.id is null or a.status <> 'oppen' or a.nasta_atgard not like '%data-zeus-prov%'
+     or a.beskrivning not like '%inget av dem går att pröva%' then
+    raise exception '400: oprovbara kriterier: kvitto %, ärende %', res, row_to_json(a);
+  end if;
+  -- Inga kriterier alls: det generiska provet, flaggan generiskt och ett ärende (utan molnets anrop).
+  pid := pg_temp.projekt('Prov 400 utan kriterier', null, null);
+  o := pg_temp.order_for(pid);
+  res := pg_temp.leverera(o, pg_temp.fakta());
+  select * into a from zeus_arende where kalla = 'leveranskvitto_prov' and signatur = 'provkrav400:' || pid;
+  if res ->> 'status' <> 'klar' or a.id is null
+     or not (select (webblasarprov ->> 'generiskt')::boolean from zeus_projekt_leveranskvitton where order_id = o) then
     raise exception '400: generiskt prov: kvitto %, ärende %', res, row_to_json(a);
   end if;
+  -- Generiskt: under 200 tecken, mallsidan och en felgräns räcker inte.
+  o := pg_temp.order_for(pid);
+  res := pg_temp.leverera(o, pg_temp.fakta('{"text_tecken":150}'));
+  if res ->> 'status' <> 'ofullstandig' then raise exception '400: 150 tecken räckte: %', res; end if;
+  o := pg_temp.order_for(pid);
+  res := pg_temp.leverera(o, pg_temp.fakta('{"mall":true}'));
+  if res ->> 'status' <> 'ofullstandig' then raise exception '400: mallsidan räckte: %', res; end if;
+  o := pg_temp.order_for(pid);
+  res := pg_temp.leverera(o, pg_temp.fakta('{"felgrans":true}'));
+  if res ->> 'status' <> 'ofullstandig' then raise exception '400: en felgräns räckte: %', res; end if;
   -- Saknade fakta (molnet kunde inte avgöra skriptfelen) blir aldrig klart.
   o := pg_temp.order_for(pid);
   res := pg_temp.leverera(o, pg_temp.fakta() - 'konsolfel');
@@ -218,7 +290,7 @@ begin
   if res ->> 'status' <> 'ofullstandig' or res ->> 'korning' <> 'fel' then
     raise exception '400: ett prov som inte gick: %', res;
   end if;
-  raise notice '400 OK: utan provbart kriterium ger det generiska provet ett klart kvitto och ett ärende om kriteriet; ett oavgjort prov och ett prov som inte gick blir inte klara';
+  raise notice '400 OK: oprovbara kriterier ger ofullständigt kvitto och ärende; utan kriterier ger det generiska provet klart med flagga och ärende, men inte under 200 tecken, på mallsidan, med felgräns, utan avgjorda skriptfel eller när provet inte gick';
 end $generiskt$;
 
 -- ---------------------------------------------------------------- 4. 376:s gamla väg och nekade anrop
@@ -304,7 +376,8 @@ begin
   insert into agent_tasks (goal, status, workspace_id)
   values ('[TEXTLÄGE] [BYGGPLAN ' || pid || '] Prov 400 b.', 'pending', (select id from zeus_workspaces where slug = 'zeus'))
   returning id into t;
-  update agent_tasks set status = 'failed', error = 'Agenten blev inte godkänd i verifieringen. Verifierarens skäl står i uppdragets agent_events.'
+  update agent_tasks set status = 'failed', error = 'Agenten blev inte godkänd i verifieringen. Verifierarens skäl står i uppdragets agent_events.',
+         created_at = now() + interval '1 second'  -- det senaste uppdraget (samma transaktion som det första)
    where id = t;
   if zeus_plan_formatfel_356(t) then raise exception '400: ett nej i sak räknades som tekniskt fel'; end if;
   h := zeus_nasta_plan_hinder(pid);
@@ -336,3 +409,187 @@ begin
   if (select project_id from zeus_arende where id = a) is not null then raise exception '400: en annan källa fick projekt'; end if;
   raise notice '400 OK: stoppvaktens ärenden får projektet ur målet (plan, order); ett okänt projekt och andra källor lämnas';
 end $stoppvakt$;
+
+-- ---------------------------------------------------------------- 8. svepet: ersatta kvitton och flera delar (granskning HÖG 1)
+do $ersatt$
+declare
+  pid uuid; o1 uuid; o2 uuid; d1 uuid; d2 uuid; n int; i int; a zeus_arende;
+begin
+  -- o1 ofullständig, o2 (samma plan och del, nyare) klar: tre svep ger inget ärende.
+  pid := pg_temp.projekt('Prov 400 ersatt', '["Besökaren kan lämna en intresseanmälan i ett formulär","Sidan fungerar på mobil","Texten är saklig"]', null);
+  o1 := pg_temp.order_for(pid, array['x'], 1);
+  perform pg_temp.leverera(o1, pg_temp.fakta(), false);
+  o2 := pg_temp.order_for(pid, array['x'], 1);
+  perform pg_temp.leverera(o2, pg_temp.fakta('{"formular":1}'));
+  perform pg_temp.aldra(o1, 40);
+  perform pg_temp.aldra(o2, 30);
+  for i in 1 .. 3 loop perform zeus_leveranskvitto_svep_400(); end loop;
+  select count(*) into n from zeus_arende where kalla = 'leveranskvitto' and project_id = pid;
+  if n <> 0 then raise exception '400: ett ersatt kvitto gav % ärenden', n; end if;
+  -- Flera delar: del 1 ofullständig, del 2 klar. Ärendet öppnas en gång och står öppet genom tre svep.
+  pid := pg_temp.projekt('Prov 400 flerdel', '["Besökaren kan lämna en intresseanmälan i ett formulär","Sidan fungerar på mobil","Texten är saklig"]', null);
+  d1 := pg_temp.order_for(pid, array['x'], 1);
+  perform pg_temp.leverera(d1, pg_temp.fakta(), false);
+  d2 := pg_temp.order_for(pid, array['x'], 2);
+  perform pg_temp.leverera(d2, pg_temp.fakta('{"formular":1}'));
+  perform pg_temp.aldra(d1, 40);
+  perform pg_temp.aldra(d2, 30);
+  for i in 1 .. 3 loop
+    perform zeus_leveranskvitto_svep_400();
+    select * into a from zeus_arende where kalla = 'leveranskvitto' and project_id = pid;
+    if a.id is null or a.status <> 'oppen' or a.stangd_at is not null then
+      raise exception '400: flerdelsärendet växlade (svep %): %', i, row_to_json(a);
+    end if;
+  end loop;
+  select count(*) into n from zeus_arende where kalla = 'leveranskvitto' and project_id = pid;
+  if n <> 1 then raise exception '400: flerdel gav % ärenden', n; end if;
+  -- Del 1 levereras på nytt (nyare kvitto, klart): ärendet stängs, och den gamla ordern spärras.
+  o1 := pg_temp.order_for(pid, array['x'], 1);
+  perform pg_temp.leverera(o1, pg_temp.fakta('{"formular":1}'));
+  perform pg_temp.aldra(o1, 20);
+  perform zeus_leveranskvitto_svep_400();
+  if (select status from zeus_arende where kalla = 'leveranskvitto' and project_id = pid) <> 'lost' then
+    raise exception '400: ärendet stängdes inte när del 1 blev klar';
+  end if;
+  for i in 1 .. 3 loop perform zeus_leveranskvitto_svep_400(); end loop;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform zeus_projekt_leveranskvitto_arende_400(d1);
+  perform set_config('request.jwt.claims', '', true);
+  select count(*) into n from zeus_arende where kalla = 'leveranskvitto' and project_id = pid and status in ('oppen', 'pagar');
+  if n <> 0 then raise exception '400: en stängd orders ärende öppnades igen'; end if;
+  -- Spärren per order: en spärrad order som inte är ersatt ger inget nytt ärende.
+  pid := pg_temp.projekt('Prov 400 spärr', '["Besökaren kan lämna en intresseanmälan i ett formulär","Sidan fungerar på mobil","Texten är saklig"]', null);
+  o1 := pg_temp.order_for(pid, array['x'], 1);
+  perform pg_temp.leverera(o1, pg_temp.fakta(), false);
+  perform pg_temp.aldra(o1, 40);
+  insert into agent_events (event_type, data) values ('leveranskvitto400_spärr', jsonb_build_object('order_id', o1));
+  for i in 1 .. 3 loop perform zeus_leveranskvitto_svep_400(); end loop;
+  select count(*) into n from zeus_arende where kalla = 'leveranskvitto' and project_id = pid;
+  if n <> 0 then raise exception '400: en spärrad order gav ett ärende'; end if;
+  -- Rökprovets sandlåda: inget ärende.
+  if exists (select 1 from zeus_arende where kalla = 'leveranskvitto' and project_id = zeus_rokprov_projekt()) then
+    raise exception '400: rökprovet fick ett ärende';
+  end if;
+  raise notice '400 OK: ett ersatt kvitto ger inget ärende i tre svep; flera delar ger ett ärende som står öppet utan att växla och stängs när delen levereras; en stängd eller spärrad order ger aldrig ett nytt';
+end $ersatt$;
+
+-- ---------------------------------------------------------------- 9. trasig startsida med API-krav (granskning HÖG 2)
+do $startsida$
+declare
+  pid uuid; o uuid; res jsonb;
+begin
+  pid := pg_temp.projekt('Prov 400 startsida', '["GET /api/status svarar med JSON","Sidan visar timpris i öre för varje timme","Sidan fungerar på mobil"]', null);
+  o := pg_temp.order_for(pid);
+  res := pg_temp.leverera(o, pg_temp.fakta('{"http_status":500,"text_tecken":0,"priser":3,"api":{"/api/status":{"status":200,"json":true}}}'));
+  if res ->> 'status' <> 'ofullstandig' then
+    raise exception '400: en trasig startsida (500, 0 tecken) blev klar med API-krav och andra krav: %', res;
+  end if;
+  o := pg_temp.order_for(pid);
+  res := pg_temp.leverera(o, pg_temp.fakta('{"priser":3,"api":{"/api/status":{"status":200,"json":true}}}'));
+  if res ->> 'status' <> 'klar' then raise exception '400: en hel sida med API och priser blev inte klar: %', res; end if;
+  raise notice '400 OK: med API-krav och andra krav prövas startsidan (500 och 0 tecken räcker inte)';
+end $startsida$;
+
+-- ---------------------------------------------------------------- 10. planbudgeten mot projektets budget (R12)
+do $budget$
+declare
+  pid uuid; pl uuid; fr uuid; ob uuid; os uuid; n int; h text;
+begin
+  -- Inom budget och exakt på gränsen: planen godkänns.
+  pid := pg_temp.projekt('Prov 400 budget inom', null, null, 100);
+  pl := pg_temp.plan(pid, 80);
+  perform pg_temp.svara((select id from zeus_agarbeslut where byggplan_id = pl), 'ja');
+  if (select status from zeus_byggplaner where id = pl) <> 'godkand' then raise exception '400: en plan inom budget godkändes inte'; end if;
+  pid := pg_temp.projekt('Prov 400 budget exakt', null, null, 100);
+  pl := pg_temp.plan(pid, 100);
+  perform pg_temp.svara((select id from zeus_agarbeslut where byggplan_id = pl), 'ja');
+  if (select status from zeus_byggplaner where id = pl) <> 'godkand' then raise exception '400: en plan exakt på budgeten godkändes inte'; end if;
+  -- Över budget: planen väntar, en ägarfråga med beloppet; Ja höjer och godkänner planen.
+  pid := pg_temp.projekt('Prov 400 budget över', null, null, 100);
+  pl := pg_temp.plan(pid, 120);
+  perform pg_temp.svara((select id from zeus_agarbeslut where byggplan_id = pl), 'ja');
+  select id into fr from zeus_agarbeslut where project_id = pid and bunt = 'budget400' and status = 'vantar';
+  if (select status from zeus_byggplaner where id = pl) <> 'forslag'
+     or (select resultat from zeus_agarbeslut where byggplan_id = pl) not like '400: väntar på budgeten.%'
+     or fr is null or (select kostnad_sek from zeus_agarbeslut where id = fr) <> 20
+     or (select vid_ja from zeus_agarbeslut where id = fr) not like '%höj byggbudgeten med 20%' then
+    raise exception '400: en plan över budget: plan %, fråga %', (select status from zeus_byggplaner where id = pl),
+      (select row_to_json(x) from zeus_agarbeslut x where x.id = fr);
+  end if;
+  perform pg_temp.svara(fr, 'ja');
+  if (select status from zeus_byggplaner where id = pl) <> 'godkand'
+     or (select status from zeus_agarbeslut where byggplan_id = pl) <> 'verkstalld'
+     or (select status from zeus_agarbeslut where id = fr) <> 'verkstalld'
+     or (select sum(belopp_sek) from zeus_projekt_budgethojningar where project_id = pid) <> 20
+     or zeus_projekt_budget_400(pid) <> 120 then
+    raise exception '400: ägarens ja släppte inte planen';
+  end if;
+  -- Flera planer: 70 kr redan förbrukade, en ny plan för 50 kr går över budgeten 100 kr.
+  pid := pg_temp.projekt('Prov 400 budget flera', null, null, 100);
+  perform pg_temp.forbruka(pid, 70);
+  pl := pg_temp.plan(pid, 50, 2);
+  perform pg_temp.svara((select id from zeus_agarbeslut where byggplan_id = pl), 'ja');
+  if (select status from zeus_byggplaner where id = pl) <> 'forslag'
+     or (select kostnad_sek from zeus_agarbeslut where project_id = pid and bunt = 'budget400' and status = 'vantar') <> 20 then
+    raise exception '400: två planer över budgeten godkändes';
+  end if;
+  -- Nej: planen avslås med en kommentar om taket, och Zeus kan planera om utan sju dagars väntan.
+  perform pg_temp.svara((select id from zeus_agarbeslut where project_id = pid and bunt = 'budget400' and status = 'vantar'), 'nej');
+  h := zeus_nasta_plan_hinder(pid);
+  if (select status from zeus_byggplaner where id = pl) <> 'avslagen'
+     or (select kommentar from zeus_agarbeslut where project_id = pid and bunt = 'budget400') not like 'Budgeten höjs inte%'
+     or coalesce(h, '') like '%sju dagar%' or coalesce(h, '') like '%7 dagar%' then
+    raise exception '400: ägarens nej: plan %, hinder %', (select status from zeus_byggplaner where id = pl), h;
+  end if;
+  -- Utan mandat (budget null): räknas som 0 och ger samma fråga.
+  pid := pg_temp.projekt('Prov 400 budget null', null, null, 0, 'godkand', true, false);
+  pl := pg_temp.plan(pid, 10);
+  perform pg_temp.svara((select id from zeus_agarbeslut where byggplan_id = pl), 'ja');
+  if zeus_projekt_budget_400(pid) <> 0 or (select status from zeus_byggplaner where id = pl) <> 'forslag'
+     or (select kostnad_sek from zeus_agarbeslut where project_id = pid and bunt = 'budget400' and status = 'vantar') <> 10 then
+    raise exception '400: ett projekt utan budget behandlades inte som 0';
+  end if;
+  -- Ordrar: en del som inte ryms väntar, en oberoende del som ryms fortsätter; svepet frågar om resten.
+  pid := pg_temp.projekt('Prov 400 budget ordrar', null, null, 100);
+  pl := pg_temp.plan(pid, 100);
+  perform pg_temp.svara((select id from zeus_agarbeslut where byggplan_id = pl), 'ja');
+  perform pg_temp.forbruka(pid, 15);
+  perform set_config('zeus.byggorder_fn', '1', true);
+  insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status)
+  values (pl, pid, 7, 'Stor del', 'Fixtur för prov 400.', array['x'], array['a.html'], 90, 'planerad') returning id into ob;
+  perform set_config('zeus.byggorder_fn', '1', true);  -- orderns triggrar nollställer flaggan
+  insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status)
+  values (pl, pid, 8, 'Liten del', 'Fixtur för prov 400.', array['x'], array['b.html'], 10, 'planerad') returning id into os;
+  perform set_config('zeus.byggorder_fn', '', true);
+  if not zeus_byggorder_vantar(ob) or zeus_order_budgetbrist_400(ob) <> 5 then
+    raise exception '400: en order som inte ryms väntar inte (brist %)', zeus_order_budgetbrist_400(ob);
+  end if;
+  if zeus_order_budgetbrist_400(os) <> 0 then raise exception '400: en order som ryms fick en brist'; end if;
+  perform zeus_budget_svep_400();
+  if (select count(*) from zeus_agarbeslut where project_id = pid and bunt = 'budget400' and status = 'vantar') <> 1 then
+    raise exception '400: svepet frågade inte om budgeten för ordrarna';
+  end if;
+  perform zeus_budget_svep_400();
+  if (select count(*) from zeus_agarbeslut where project_id = pid and bunt = 'budget400') <> 1 then
+    raise exception '400: svepet frågade två gånger';
+  end if;
+  raise notice '400 OK: planbudgeten: inom och exakt godkänns, över ger ägarfråga med beloppet och Ja släpper planen, flera planer räknas ihop, Nej avslår med kommentar, utan budget är 0, en order som inte ryms väntar medan en som ryms fortsätter';
+end $budget$;
+
+-- ---------------------------------------------------------------- 11. 388: klart med förbehåll efter det generiska provet
+do $forbehall$
+declare
+  pid uuid; o uuid; res jsonb;
+begin
+  -- Planens enda del har bara styrtexter (budget), så projektet saknar provbara kriterier: det generiska provet.
+  pid := pg_temp.projekt('Prov 400 förbehåll', null,
+    '[{"nr":1,"titel":"Del 1","mal":"Håll budgeten","klart_nar":["Inom budget"],"sokvagar":["index.html"],"budget_sek":10}]');
+  o := pg_temp.order_for(pid, array['x'], 1);
+  res := pg_temp.leverera(o, pg_temp.fakta());
+  if res ->> 'status' <> 'klar' then raise exception '400: förbehållsprovets kvitto: %', res; end if;
+  if (select status from zeus_projektbyggen where project_id = pid) <> 'klar'
+     or (select sammanfattning from zeus_projektbyggen where project_id = pid) not like 'Klart med förbehåll (400)%' then
+    raise exception '400: 388 skrev inget förbehåll: %', (select row_to_json(b) from zeus_projektbyggen b where b.project_id = pid);
+  end if;
+  raise notice '400 OK: 388 skriver projektbygget klart med förbehåll när kvittot bara klarat det generiska provet';
+end $forbehall$;

@@ -186,6 +186,11 @@ def main():
                 # 385's idea intake. 388 only changes the idea intake, the project build status and the automatic step
                 # to Bygge, not the three legacy consumers measured here.
                 continue
+            if number == 400:
+                # 400 checks the md5 of eight functions from 356, 370, 376 and 388 (388 is deferred above), so its check at
+                # the top stops in this probe. 400 only changes the delivery receipt, planning and the project budget gate,
+                # not the three legacy consumers measured here.
+                continue
             if number == 386:
                 # 386 requires 352 (352's zeus_pastaende_kontroll and zeus_selftest_underlag_ide_352, checked by md5),
                 # which this probe never installs (see above). 386 only retries a rejected baseline analysis and lets the

@@ -587,8 +587,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # lägger, och 385:s zeus_ide_underlag_skicka; den prövas sist, på en egen driftlik bas i driftens ordning med 385 före 388
   # (tests/db/g0_388.sh).
   if [ "$(basename "$f")" = "388_g0_intag_och_status.sql" ]; then m388="$f"; continue; fi
-  # 400 (G0-kedjan: innehållsprovet, kvittots ärende, planeringen, stoppvaktens ärenden) ersätter 376:s
-  # bedömning och 356:s planering och nekade försök med md5-kontroll mot driftens källor; den prövas sist, på en egen
+  # 400 (G0-kedjan: innehållsprovet, kvittots ärende, planeringen, planbudgeten, stoppvaktens ärenden) ersätter 376:s
+  # bedömning, 356:s planering, beslutskön, 370, 227:s väntan och 388 med md5-kontroll mot driftens källor; den prövas sist, på en egen
   # driftlik bas i driftens ordning (tests/db/g0_kedja_400.sh).
   if [ "$(basename "$f")" = "400_g0_kedja.sql" ]; then m400="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
@@ -2737,7 +2737,7 @@ if hoppa 395; then :; elif ! sh "$DIR/agarkort_395.sh" "$DB"; then echo "prov 39
 # 400: G0-kedjan efter idébeslutet (testrapport scenario A 2026-12-03; ägarkravet att olika affärsprojekt inte får
 # blockeras). På en egen driftlik bas (382, 384, 385, 386 och 388 sist): stopp vid okänd källa, installation utan skrivna
 # rader och en andra installation, sju projekttyper med en väg till klart var, trasig sida, ärendet och ett nytt prov,
-# det generiska provet med ärende, 376:s gamla väg, svepet, kapplöpningen och tekniska fel i planeringen, stoppvaktens
+# det generiska provet med ärende, 376:s gamla väg, svepet, kapplöpningen och tekniska fel i planeringen, planbudgeten, stoppvaktens
 # ärenden, gröna sviter före och efter och återställningen (tests/db/g0_kedja_400.sh).
 if hoppa 400; then :; elif [ -z "$m400" ]; then echo "400 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/g0_kedja_400.sh" "$DB"; then echo "prov 400 misslyckades" >&2; fail=1; fi

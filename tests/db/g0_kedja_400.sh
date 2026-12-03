@@ -4,14 +4,16 @@
 # $1 kedjans databas: bara namnet används som prefix. Provet bygger en egen driftlik bas i driftens ordning
 # (scripts/isolerat_prov.bas_ordning till 400), med 382, 384, 385, 386 och 388 sist som i drift; 395 hoppas över (den
 # kräver de parallella blockens 274–320 och rör inget som 400 läser).
-# 1. Stopp innan något ändras vid en okänd källa i bedömningen (376), planeringen eller zeus_plan_formatfel_356 (356).
+# 1. Stopp innan något ändras vid en okänd källa i någon av de tio ersatta funktionerna (376, 356, 370, 227/250, 388 och självtesterna 252 och 332).
 # 2. 400 installeras utan att skriva rader i kvitton, ärenden, planer eller projekt; självtestet 5/5; en andra
 #    installation stoppas (redan installerad).
 # 3. Beteendet (tests/db/g0_kedja_400.sql, i en kopia): sju projekttyper (informationssida med data, prissajt,
 #    formulär/leads, digital butik, SaaS med inloggning, API utan sida, innehållssajt utan dynamik) får var och en en väg
 #    till klart och ett ofullständigt kvitto för ett dåligt prov; en trasig sida, ärendet per projekt, ett nytt prov som
 #    stänger det; det generiska provet med ärende om kriteriet; 376:s gamla väg; svepet och nödstoppet; kapplöpningen
-#    och dygnsspärren; stoppvaktens ärenden.
+#    och dygnsspärren; stoppvaktens ärenden; ersatta kvitton och flera delar i svepet; en trasig startsida med API-krav;
+#    planbudgeten (inom, exakt, över, flera planer, ägarens ja och nej, utan budget, ordrar som ryms och inte ryms); 388:s
+#    förbehåll.
 # 4. Inga sviter som var gröna före 400 blir röda; 376:s, 356:s och 388:s självtester är gröna efter 400.
 # 5. Återställningen ger exakt före-lägets schema; en andra återställning går; 400 igen ger 5/5.
 set -eu
@@ -78,7 +80,10 @@ GRONA_FORE=$(grona "$DB")
 RADER_FORE=$(rader "$DB")
 
 # ---------------------------------------------------------------- 1. okänd källa stoppar
-for f in 'zeus_projekt_leveranskvitto_bedom(uuid)' 'zeus_byggplan_planera()' 'zeus_plan_formatfel_356(uuid)'; do
+for f in 'zeus_projekt_leveranskvitto_bedom(uuid)' 'zeus_byggplan_planera()' 'zeus_plan_formatfel_356(uuid)' \
+         'zeus_plan_omforsok_356(uuid)' 'zeus_byggplan_fran_beslutsko()' 'zeus_verkstall_plan_370()' \
+         'zeus_byggorder_vantar(uuid)' 'zeus_projektbygge_klar_388(uuid)' 'zeus_selftest_inga_smatak_252()' \
+         'zeus_selftest_kort_startunderlag_332()'; do
   kopia "$DB" "${DB}_kalla"
   $Q -d "${DB}_kalla" -c "do \$\$ begin execute replace(pg_get_functiondef('public.$f'::regprocedure), 'select', 'select /* prov 400 */'); end \$\$;" >/dev/null
   if $Q -1 -d "${DB}_kalla" -f "$M400" >"$TMP/kalla" 2>&1; then fel "400 installerades över en okänd källa ($f)"; fi
@@ -86,7 +91,7 @@ for f in 'zeus_projekt_leveranskvitto_bedom(uuid)' 'zeus_byggplan_planera()' 'ze
   test -z "$($Q -At -d "${DB}_kalla" -c "select 1 from pg_proc where proname like '%\_400'")" || fel "något installerades före stoppet ($f)"
   dropdb -- "${DB}_kalla"; KOPIOR=""
 done
-echo '400 OK: en okänd källa i bedömningen, planeringen eller 356:s nekade försök stoppar 400 innan något ändras (3/3)'
+echo '400 OK: en okänd källa i någon av de tio ersatta funktionerna stoppar 400 innan något ändras (10/10)'
 
 # ---------------------------------------------------------------- 2. installation
 inst "$DB" "$M400" '400 gick inte att installera'
@@ -99,7 +104,7 @@ echo "400 OK: installationen utan skrivna rader, självtestet $r och en andra in
 # ---------------------------------------------------------------- 3. beteendet
 kopia "$DB" "${DB}_prov"
 PGOPTIONS="-c client_min_messages=notice" $Q -d "${DB}_prov" -f "$DIR/g0_kedja_400.sql" >"$TMP/prov" 2>&1 || { cat "$TMP/prov" >&2; fel 'beteendeprovet'; }
-test "$(grep -c '400 OK: ' "$TMP/prov")" = 13 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 13 delar'; }
+test "$(grep -c '400 OK: ' "$TMP/prov")" = 17 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 17 delar'; }
 grep -o '400 OK: .*' "$TMP/prov" | sed 's/^/  /'
 dropdb -- "${DB}_prov"; KOPIOR=""
 
@@ -108,7 +113,7 @@ GRONA_EFTER=$(grona "$DB")
 for s in $GRONA_FORE; do
   case " $GRONA_EFTER " in *" $s "*) ;; *) fel "$s var grön före 400 men inte efter ($(svit "$DB" "$s"))" ;; esac
 done
-for s in zeus_selftest_leveranskvitto_376 zeus_selftest_plan_omforsok_356 zeus_selftest_g0_388; do
+for s in zeus_selftest_leveranskvitto_376 zeus_selftest_plan_omforsok_356 zeus_selftest_g0_388 zeus_selftest_inga_smatak_252 zeus_selftest_kort_startunderlag_332; do
   r=$(svit "$DB" "$s"); test "${r%/*}" = "${r#*/}" && test "$r" != 0/0 || fel "$s efter 400: $r"
   echo "  $s efter 400: $r"
 done
