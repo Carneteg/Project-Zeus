@@ -1,0 +1,16 @@
+{
+  "id": "codex-ide-atgardsknappar",
+  "vad": "Gör åtgärdsknappar synliga i Kommandobryggan och gör budgetformuläret lätt att hitta efter överstyrning.",
+  "kedjesteg": "Ägarens beslut om att starta ett projekt",
+  "byggare": "codex",
+  "granskare": "fristående granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "Befintliga knappregler i v3, idévyns rendering och interaktion, klient- och webbläsarprov för knapparna och flikbytet, genererad v3/index.html samt denna uppdragsrad.",
+  "klart": "Ägaren kan hitta och använda båda beslutsstegen med mus och tangentbord. Lila åtgärdsknappar syns i ljust och mörkt tema.",
+  "beroenden": "V3:s befintliga details/summary och gemensamma knappstil.",
+  "kraver_tobias": "Direkt beställning den 2 december.",
+  "lage": "Samordnad i #143, kommentar 7352320785.",
+  "gren": "codex/ide-atgardsknappar",
+  "pr": 1289
+}

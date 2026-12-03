@@ -23,6 +23,19 @@ def response(stop_reason="tool_use", name="write_file", args=None, text=None):
 
 
 class AgentFailClosedTests(unittest.TestCase):
+    def test_incomplete_worker_reply_never_executes_tools_or_finishes(self):
+        for reason in ("error", "refusal", None, "unknown", "pause_turn"):
+            for action in ("write_file", "finish_task"):
+                with self.subTest(reason=reason, action=action), \
+                     mock.patch.object(agent, "ask_agent", return_value=response(reason, name=action)) as ask, \
+                     mock.patch.object(agent, "execute_tool") as execute, \
+                     mock.patch.object(agent, "verify_completion") as verify:
+                    outcome = agent._run_agent("test")
+                self.assertEqual(outcome["status"], "model_response_incomplete")
+                self.assertEqual(ask.call_count, 1)
+                execute.assert_not_called()
+                verify.assert_not_called()
+
     def setUp(self):
         agent.ABORT.clear()
 
