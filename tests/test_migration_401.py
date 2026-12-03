@@ -113,6 +113,14 @@ class Granskningen(unittest.TestCase):
         self.assertIn("\\m(men|och|but|and|utan\\s+också)\\M", traff)
         self.assertIn("\\minte\\s+bara\\M.*\\mutan\\M", traff)
         self.assertIn("Känd falsk träff", krav)
+        # Efterföljande kontext läses ur sista gruppen, och kravens mönster har inga fångande grupper.
+        self.assertIn("m[array_length(m, 1)]", traff)
+        self.assertNotIn("m[3]", traff)
+        for monster in re.findall(r"traff_401\(v_text,\s*'([^']*)'", krav):
+            self.assertNotRegex(monster, r"\((?!\?)", monster)
+        self.assertIn("databasen behövs ej", PROV_SQL)
+        self.assertIn("kräver inte inloggning och databas behövs ej", PROV_SQL)
+        self.assertIn("strpos(lower(coalesce(p_goal, '')), p.id::text)", kropp("zeus_projektpuls_projekt_401"))
         self.assertIn("{0,6})(\\m(?:' || p_monster || ')\\M)", traff)
         self.assertIn("[^\\s.,;:!?]", traff)
         self.assertIn("(behövs|krävs)\\s+(ej|inte)|(is\\s+)?not\\s+required", traff)

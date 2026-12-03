@@ -275,31 +275,36 @@ insert into prov401 select 27, 'negationer, satsgränser, efterföljande "behöv
   and zeus_projekt_tjanst_traff_401('ingen inloggning. kontaktformulär finns', 'kontaktformulär|formulär|e-post|epost|mejl|e-?mail')
   and not zeus_projekt_tjanst_traff_401('a database is not required', 'databas|database');
 insert into prov401 select 29, 'hela ord, sex ords fönster, don''t/nobody: inga falska träffar',
-  not zeus_projekt_tjanst_traff_401('betalning via swish', 'betallänk(en|ar)?|kassa(n)?|checkout|stripe|payment links?')
-  and not zeus_projekt_tjanst_traff_401('betalningsvillkor', 'betallänk(en|ar)?|kassa(n)?|checkout|stripe|payment links?')
-  and not zeus_projekt_tjanst_traff_401('kassaflöde', 'betallänk(en|ar)?|kassa(n)?|checkout|stripe|payment links?')
-  and zeus_projekt_tjanst_traff_401('köp via betallänken', 'betallänk(en|ar)?|kassa(n)?|checkout|stripe|payment links?')
-  and not zeus_projekt_tjanst_traff_401('utan några som helst krav på inloggning', 'inloggning(en|ar)?|login|databas(en|er)?')
-  and not zeus_projekt_tjanst_traff_401('nobody needs login', 'inloggning(en|ar)?|login|databas(en|er)?')
-  and not zeus_projekt_tjanst_traff_401('don''t need login', 'inloggning(en|ar)?|login|databas(en|er)?')
-  and zeus_projekt_tjanst_traff_401('data sparas i databasen', 'inloggning(en|ar)?|login|databas(en|er)?')
-  and not zeus_projekt_tjanst_traff_401('e-postadress visas för kontakt', 'e-post(en)?|epost(en)?|mejl(et|en)?|e-?mails?')
+  not zeus_projekt_tjanst_traff_401('betalning via swish', 'betallänk(?:en|ar)?|kassa(?:n)?|checkout|stripe|payment links?')
+  and not zeus_projekt_tjanst_traff_401('betalningsvillkor', 'betallänk(?:en|ar)?|kassa(?:n)?|checkout|stripe|payment links?')
+  and not zeus_projekt_tjanst_traff_401('kassaflöde', 'betallänk(?:en|ar)?|kassa(?:n)?|checkout|stripe|payment links?')
+  and zeus_projekt_tjanst_traff_401('köp via betallänken', 'betallänk(?:en|ar)?|kassa(?:n)?|checkout|stripe|payment links?')
+  and not zeus_projekt_tjanst_traff_401('utan några som helst krav på inloggning', 'inloggning(?:en|ar)?|login|databas(?:en|er)?')
+  and not zeus_projekt_tjanst_traff_401('nobody needs login', 'inloggning(?:en|ar)?|login|databas(?:en|er)?')
+  and not zeus_projekt_tjanst_traff_401('don''t need login', 'inloggning(?:en|ar)?|login|databas(?:en|er)?')
+  and zeus_projekt_tjanst_traff_401('data sparas i databasen', 'inloggning(?:en|ar)?|login|databas(?:en|er)?')
+  and not zeus_projekt_tjanst_traff_401('e-postadress visas för kontakt', 'e-post(?:en)?|epost(?:en)?|mejl(?:et|en)?|e-?mails?')
   -- "notifications by email" är en riktig träff: aviseringar per e-post kräver en e-postleverantör.
-  and zeus_projekt_tjanst_traff_401('notifications by email', 'e-post(en)?|epost(en)?|mejl(et|en)?|e-?mails?')
-  and not zeus_projekt_tjanst_traff_401('dont need login', 'inloggning(en|ar)?|login|databas(en|er)?')
+  and zeus_projekt_tjanst_traff_401('notifications by email', 'e-post(?:en)?|epost(?:en)?|mejl(?:et|en)?|e-?mails?')
+  -- Ett mönster med grupper följt av "behövs ej" (den efterföljande kontexten är alltid sista gruppen).
+  and not zeus_projekt_tjanst_traff_401('databasen behövs ej', 'inloggning(?:en|ar)?|logga in|databas(?:en|er)?|login')
+  and not zeus_projekt_tjanst_traff_401('kräver inte inloggning och databas behövs ej',
+        'inloggning(?:en|ar)?|logga in|databas(?:en|er)?|login')
+  and not zeus_projekt_tjanst_traff_401('databasen behövs ej', 'inloggning(en|ar)?|logga in|databas(en|er)?|login')
+  and not zeus_projekt_tjanst_traff_401('dont need login', 'inloggning(?:en|ar)?|login|databas(?:en|er)?')
   -- Granskarens fyra meningar: konjunktionen avslutar fönstret, och "inte bara ... utan" är ingen negation.
   and zeus_projekt_tjanst_traff_401('inte bara en landningssida utan också inloggning för kunder',
-        'inloggning(en|ar)?|logga in|användarkonto(t|n)?|databas(en|er)?|login')
+        'inloggning(?:en|ar)?|logga in|användarkonto(?:t|n)?|databas(?:en|er)?|login')
   and zeus_projekt_tjanst_traff_401('sidan ska inte vara långsam och ha ett kontaktformulär',
-        'kontaktformulär(et|en)?|formulär(et|en)?|nyhetsbrev(et)?|e-post(en)?')
+        'kontaktformulär(?:et|en)?|formulär(?:et|en)?|nyhetsbrev(?:et)?|e-post(?:en)?')
   and zeus_projekt_tjanst_traff_401('ingen reklam på sidan men ett nyhetsbrev',
-        'kontaktformulär(et|en)?|formulär(et|en)?|nyhetsbrev(et)?|e-post(en)?')
+        'kontaktformulär(?:et|en)?|formulär(?:et|en)?|nyhetsbrev(?:et)?|e-post(?:en)?')
   and zeus_projekt_tjanst_traff_401('kunden kan inte logga in men får nyhetsbrev',
-        'kontaktformulär(et|en)?|formulär(et|en)?|nyhetsbrev(et)?|e-post(en)?')
+        'kontaktformulär(?:et|en)?|formulär(?:et|en)?|nyhetsbrev(?:et)?|e-post(?:en)?')
   and not zeus_projekt_tjanst_traff_401('kunden kan inte logga in men får nyhetsbrev',
-        'inloggning(en|ar)?|logga in|användarkonto(t|n)?|databas(en|er)?|login')
+        'inloggning(?:en|ar)?|logga in|användarkonto(?:t|n)?|databas(?:en|er)?|login')
   and not zeus_projekt_tjanst_traff_401('kräver ingen inloggning och ingen databas',
-        'inloggning(en|ar)?|logga in|användarkonto(t|n)?|databas(en|er)?|login');
+        'inloggning(?:en|ar)?|logga in|användarkonto(?:t|n)?|databas(?:en|er)?|login');
 insert into prov401 select 28, 'frågan säger exakt vad ägaren gör: slaget, etiketten och att Zeus kopplar själv inom en timme',
   exists (select 1 from zeus_agarbeslut where bunt = 'projektpuls:tjanster:40100000-0000-4000-8000-000000000001'
             and vid_ja like '%etiketten projekt:40100000-0000-4000-8000-000000000001%' and vid_ja like '%slaget stripe%'
@@ -489,7 +494,10 @@ reset enable_bitmapscan;
 insert into auto401 select 10, 'detaljer som inte är JSON kraschar inte pulsen, också med en annan plan',
   (select (r ->> 'fel')::int from json401) = 0
   and zeus_projekt_tjanst_json_401('fri text') is null and zeus_projekt_tjanst_json_401('{trasig') is null
-  and zeus_projekt_tjanst_json_401('{"a": 1}') = '{"a": 1}'::jsonb;
+  and zeus_projekt_tjanst_json_401('{"a": 1}') = '{"a": 1}'::jsonb
+  -- Ett mål med projektets id i versaler hittar projektet.
+  and zeus_projektpuls_projekt_401(null, null, '[TEXTLÄGE] prov ' || upper('40100000-0000-4000-8000-20000000000a'))
+      = '40100000-0000-4000-8000-20000000000a';
 select nr, ok, namn from auto401 order by nr;
 do $$ declare n int; begin
   select count(*) into n from auto401 where ok is not true;

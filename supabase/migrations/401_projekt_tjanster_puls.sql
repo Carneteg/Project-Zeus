@@ -236,7 +236,8 @@ begin
     -- En konjunktion avslutar fönstret: det som står före den gäller ett annat led.
     v_fore := regexp_replace(v_fore, '^.*\m(men|och|but|and|utan\s+också)\M', '');
     continue when v_fore ~ '(^|\s)(ingen|inget|inga|utan|inte|ej|saknar|no|not|without|don''t|dont|nobody|never)(\s|$)';
-    continue when coalesce(m[3], '') ~ '^\s+((behövs|krävs)\s+(ej|inte)|(is\s+)?not\s+required)(\s|$)';
+    -- Den efterföljande kontexten är alltid sista gruppen, oavsett hur många grupper det inskickade mönstret har.
+    continue when coalesce(m[array_length(m, 1)], '') ~ '^\s+((behövs|krävs)\s+(ej|inte)|(is\s+)?not\s+required)(\s|$)';
     return true;
   end loop;
   return false;
@@ -331,17 +332,17 @@ begin
   v_text := lower(zeus_projekt_tjanst_varden_401(v_plan) || ' . ' ||
                   zeus_projekt_tjanst_varden_401(v_krit));
   -- Känd falsk träff: "kassa" i fysisk betydelse (en butikskassa) ger också en fråga; ägaren svarar då nej.
-  if zeus_projekt_tjanst_traff_401(v_text, 'betallänk(en|ar)?|kassa(n)?|checkout|stripe|payment links?') then
+  if zeus_projekt_tjanst_traff_401(v_text, 'betallänk(?:en|ar)?|kassa(?:n)?|checkout|stripe|payment links?') then
     perform zeus_projekt_tjanst_lagg_401(p_project, 'stripe', '', 'plan',
       'Den godkända planen eller kriterierna tar betalt; betalningen kräver ett Stripe-konto med nyckel.');
   end if;
   if zeus_projekt_tjanst_traff_401(v_text,
-       'kontaktformulär(et|en)?|formulär(et|en)?|nyhetsbrev(et)?|väntelista(n)?|e-post(en)?|epost(en)?|mejl(et|en)?|e-?mails?|contact forms?|newsletters?') then
+       'kontaktformulär(?:et|en)?|formulär(?:et|en)?|nyhetsbrev(?:et)?|väntelista(?:n)?|e-post(?:en)?|epost(?:en)?|mejl(?:et|en)?|e-?mails?|contact forms?|newsletters?') then
     perform zeus_projekt_tjanst_lagg_401(p_project, 'epost', '', 'plan',
       'Den godkända planen eller kriterierna tar emot formulär eller skickar e-post; det behöver en e-postleverantör.');
   end if;
   if zeus_projekt_tjanst_traff_401(v_text,
-       'inloggning(en|ar)?|logga in|användarkonto(t|n)?|databas(en|er)?|supabase|login|log in|sign in|user accounts?|databases?') then
+       'inloggning(?:en|ar)?|logga in|användarkonto(?:t|n)?|databas(?:en|er)?|supabase|login|log in|sign in|user accounts?|databases?') then
     perform zeus_projekt_tjanst_lagg_401(p_project, 'supabase', '', 'plan',
       'Den godkända planen eller kriterierna kräver inloggning eller en databas; det kräver ett eget Supabase-projekt.');
   end if;
@@ -349,7 +350,7 @@ begin
     perform zeus_projekt_tjanst_lagg_401(p_project, 'doman', '', 'plan',
       'Den godkända planen eller kriterierna kräver en egen domän i stället för projektets vercel.app-adress.');
   end if;
-  if zeus_projekt_tjanst_traff_401(v_text, 'api-?nyckel(n|ar)?|api[- ]?keys?') then
+  if zeus_projekt_tjanst_traff_401(v_text, 'api-?nyckel(?:n|ar)?|api[- ]?keys?') then
     perform zeus_projekt_tjanst_lagg_401(p_project, 'extern_api_nyckel', '', 'plan',
       'Den godkända planen eller kriterierna kräver en extern tjänst med API-nyckel.');
   end if;
@@ -667,7 +668,7 @@ end $$;
 create function public.zeus_projektpuls_projekt_401(p_task_projekt uuid, p_board uuid, p_goal text)
 returns uuid language sql stable security definer set search_path = public as $$
   select coalesce(p_task_projekt, p_board, zeus_kalluppdrag_projekt(coalesce(p_goal, '')),
-                  (select p.id from board_projects p where strpos(coalesce(p_goal, ''), p.id::text) > 0
+                  (select p.id from board_projects p where strpos(lower(coalesce(p_goal, '')), p.id::text) > 0
                     order by p.created_at limit 1))
 $$;
 
@@ -686,13 +687,13 @@ create function public.zeus_projektpuls_livstecken_401(p uuid, p_fonster interva
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from agent_tasks t
                   where t.status in ('pending', 'claimed', 'running', 'waiting_approval')
-                    and (t.projekt_id = p or t.board_project_id = p or strpos(coalesce(t.goal, ''), p::text) > 0))
+                    and (t.projekt_id = p or t.board_project_id = p or strpos(lower(coalesce(t.goal, '')), p::text) > 0))
       or exists (select 1 from zeus_arende a where a.project_id = p and a.status in ('oppen', 'pagar')
                     and a.signatur <> 'projektpuls:still:' || p)
       or exists (select 1 from zeus_agarbeslut b where b.project_id = p and b.status = 'vantar')
       or exists (select 1 from agent_tasks t
                   where greatest(t.created_at, coalesce(t.completed_at, t.created_at)) > now() - p_fonster
-                    and (t.projekt_id = p or t.board_project_id = p or strpos(coalesce(t.goal, ''), p::text) > 0))
+                    and (t.projekt_id = p or t.board_project_id = p or strpos(lower(coalesce(t.goal, '')), p::text) > 0))
       or exists (select 1 from zeus_byggorder o where o.project_id = p and o.uppdaterad_at > now() - p_fonster)
 $$;
 
