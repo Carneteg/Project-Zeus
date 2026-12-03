@@ -16,7 +16,7 @@ const pfArProjekt=p=>!!p&&typeof p.id==='string'&&PF_UUID.test(p.id)&&typeof p.n
  &&(p.phase==null||typeof p.phase==='string')&&(p.next_action==null||typeof p.next_action==='string')&&(p.thesis==null||typeof p.thesis==='string');
 const pfArUppdrag=t=>!!t&&typeof t.id==='string'&&typeof t.status==='string'&&(t.goal==null||typeof t.goal==='string');
 const pfArIntakt=r=>!!r&&typeof r.project_id==='string'&&r.kind==='verifierad'&&Number.isFinite(Number(r.amount_sek));
-const pfHref=id=>PF_UUID.test(String(id))?'#projekt/'+String(id).toLowerCase():'#portfolj';
+const pfHref=id=>PF_UUID.test(String(id))?'#projektsida/'+String(id).toLowerCase():'#portfolj';
 
 // ---- regler (samma som 24c, 24d, 19 och 07) ----
 // Ett uppdrag hör till projektet via board_project_id (portföljen) eller projekt_id (projektkedjan, 081).
@@ -233,9 +233,10 @@ function pfMissionControl(d,alla,radFor){
 // puls: pulsens "Just nu" (59-puls.js). F4 visar mätraden och projektraderna först, därefter pulsen.
 function ritaPortfolj(d,puls=''){
  // Importera projekt (49c) står överst i alla lägen, även när projekten inte kan läsas.
- if(d.projekt.fel)return pimHtml()+puls+kortFel('Portföljen',d.projekt.fel+'; projektläget är okänt, inte tomt');
+ const agare=d.agaroversikt||'';
+ if(d.projekt.fel)return agare+pimHtml()+puls+kortFel('Portföljen',d.projekt.fel+'; projektläget är okänt, inte tomt');
  const alla=d.projekt.data;
- if(!alla.length)return pimHtml()+puls+'<section class="kort"><h2>Inga projekt ännu</h2><p>Ett projekt skapas först när du godkänner en idé med budget och mandat, eller när du importerar ett repo. Då ritar Zeus också projektets systemkarta: vad som redan finns, vad som saknas och vad som behöver göras.</p>'
+ if(!alla.length)return agare+pimHtml()+puls+'<section class="kort"><h2>Inga projekt ännu</h2><p>Ett projekt skapas först när du godkänner en idé med budget och mandat, eller när du importerar ett repo. Då ritar Zeus också projektets systemkarta: vad som redan finns, vad som saknas och vad som behöver göras.</p>'
   +'<ol><li>Lämna eller ladda upp en idé</li><li>Expertgranskningar, Domaren och Styrelsen bedömer</li><li>Du godkänner en version med budget och mandat</li><li>Projektet och systemkartan visas här</li></ol><p><a href="#ideer">Gå till Idéer</a></p></section>';
  const antal=pfAntalPerFilter(alla),radFor=pfRadFor(d),lageFor=pfLageFor(d);
  const urval=pfSortera(alla.filter(p=>pfHink(p)===pfFilter),lageFor);
@@ -245,10 +246,10 @@ function ritaPortfolj(d,puls=''){
  const levande=alla.filter(p=>!arArkiverad(p)),fullt=lageFullstandigt(d.lage,levande.map(p=>p.id));
  const dig=fullt?levande.flatMap(p=>{const lr=lageFor(p.id);return lageDig(lr)?.map(x=>({p,x}))||[];}):null;
  const digAntal=fullt?levande.reduce((n,p)=>n+(lageAntalVantar(lageFor(p.id))||0),0):null;
- let h=pfMissionControl(d,alla,radFor)+pimHtml();
+ let h=agare+pfMissionControl(d,alla,radFor)+pimHtml();
  h+='<div class="filter" role="group" aria-label="Visa projekt">'+Object.keys(PF_FILTER).map(k=>'<button type="button" data-pf-filter="'+k+'" aria-pressed="'+(k===pfFilter)+'">'+PF_FILTER[k]+' · '+antal[k]+'</button>').join('')+'</div>';
- if(dig===null)h+='<section class="kort utv-dig" role="status" data-pf-vantar="okand"><h2>Väntar på dig · okänt</h2><p class="styr-okand">'+esc(LAGE_OKAND)+'. Det som väntar på dig visas inte som noll.</p></section>';
- else if(dig.length)h+='<section class="kort utv-dig" role="status"><h2>Väntar på dig · '+digAntal+'</h2><ul>'+dig.map(x=>'<li><a href="'+pfHref(x.p.id)+'"><b>'+esc(x.p.name||'Projekt')+':</b></a> '+esc(lageVantarText(x.x))+' <a href="'+lageVantarHref(x.x,x.p.id)+'">'+({nasta:'Öppna Arbetsrum',arende:'Öppna åtgärdslistan',beslut:'Svara'}[lageVantarTyp(x.x)])+' →</a></li>').join('')+'</ul></section>';
+ if(dig===null)h+='<section class="kort utv-dig" role="status" data-pf-vantar="okand"><h2>Projektsteg som väntar på dig · okänt</h2><p class="styr-okand">'+esc(LAGE_OKAND)+'. Det som väntar på dig visas inte som noll.</p></section>';
+ else if(dig.length)h+='<section class="kort utv-dig" role="status"><h2>Projektsteg som väntar på dig · '+digAntal+'</h2><ul>'+dig.map(x=>'<li><a href="'+pfHref(x.p.id)+'"><b>'+esc(x.p.name||'Projekt')+':</b></a> '+esc(lageVantarText(x.x))+' <a href="'+lageVantarHref(x.x,x.p.id)+'">'+({nasta:'Öppna Arbetsrum',arende:'Öppna åtgärdslistan',beslut:'Svara'}[lageVantarTyp(x.x)])+' →</a></li>').join('')+'</ul></section>';
  const noter=[];
  if(d.forlopp.fel)noter.push('Förloppet kunde inte läsas, så budgeten är okänd.');
  if(d.uppdrag.fel)noter.push('Projektens uppdrag kunde inte läsas; pågående arbete är okänt, inte tomt.');
@@ -258,7 +259,7 @@ function ritaPortfolj(d,puls=''){
  if(urval.length)h+='<div class="projektlista" aria-label="Projekt i översikt">'+urval.map(p=>pfProjRad(p,radFor(p.id),lageFor(p.id))).join('')+'</div>';
  h+=puls;
  h+='<section class="kort" aria-label="Projektportfölj">'+(noter.length?'<p class="pf-not" role="status">'+esc(noter.join(' '))+'</p>':'')
-  +'<p class="dampad">Klicka på en rad för att öppna projektets cell. Byggt, pågår och backlogg per område finns i projektets flikar.</p>'
+  +'<p class="dampad">Klicka på projektnamnet för att läsa projektledarens slutsats. Byggt, pågår och backlogg per område finns i projektets flikar.</p>'
   +(urval.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Projekt"><table class="tabell pf-tabell"><thead><tr><th scope="col">Projekt</th><th scope="col">Station</th><th scope="col">Läge</th><th scope="col" class="num">Budget bygge</th><th scope="col" class="num" title="Utfall mot prognos för byggförsöken">Mot prognos</th><th scope="col" class="num">Intäkt</th><th scope="col">Nästa steg</th></tr></thead><tbody>'
    +urval.map(p=>pfRadHtml(p,d)).join('')+'</tbody></table></div>'
    :'<p class="dampad">Inga '+PF_FILTER[pfFilter].toLowerCase()+' projekt.</p>')+'</section>';
@@ -287,16 +288,21 @@ function pfLageKartaForFilter(){
 }
 async function vyPortfolj(){
  const nr=sekvNy('portfolj');
- const [d,,mottaget,ko]=await Promise.all([
+ const [d,,mottaget,beslut]=await Promise.all([
   lasPortfolj(),lasPuls(),lasMottaget().catch(()=>null),
-  lasBeslutsko().catch(()=>[]),
+  apLasBeslut(),
  ]);
  if(!sekvAktuell('portfolj',nr))return;
+ const lista=d.projekt.fel?null:d.projekt.data.filter(p=>!arArkiverad(p)&&p.status!=='dödad');
+ const kvitton=new Map(await Promise.all((lista||[]).map(async p=>[p.id,await prLasVerifieratSakert(p.id)])));
+ if(!sekvAktuell('portfolj',nr)||aktuellRutt&&aktuellRutt.id!=='portfolj')return;
+ d.agaroversikt=apPortfoljHtml(lista,d.lage,kvitton,beslut,d.intakt,new Date().toISOString());
  pfData=d;
- pfPulsKo=Array.isArray(ko)?ko:[];
+ pfPulsKo=beslut.ko;
  if(pfPulsKo.length&&typeof lasStannaIds==='function'){
   try{await lasStannaIds(pfPulsKo);}catch{/* Ja-texter saknas → beslutKort visar vad den kan */}
  }
+ if(!sekvAktuell('portfolj',nr)||aktuellRutt&&aktuellRutt.id!=='portfolj')return;
  // Mottaget (Cockpit A): underlag och idéer som inte är projekt än, bredvid de registrerade projekten.
  pfVisa(ritaPortfolj(pfData,pulsLista(pfLageKartaForFilter(),pfPulsKo))+mottagetHtml(mottaget));
  mcRaknaUpp($('vy'));

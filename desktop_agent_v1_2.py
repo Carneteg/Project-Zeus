@@ -1627,6 +1627,11 @@ CURRENT TASK STATE.
 # error messages) — only bulk page dumps get cut.
 _TRIM_LIMIT = 300
 _VERIFY_TRIM_LIMIT = 2000
+_IDEA_SIGNAL_LINE = re.compile(
+    r"^[ \t]*(?:[-*][ \t]+|#{1,6}[ \t]+)?(?:\*\*)?"
+    r"(tekniksignal|kundproblem|betalningsvilja)(?:\*\*)?[ \t]*:(?:\*\*)?[ \t]*"
+    r"(\S[^\r\n]*)", re.IGNORECASE | re.MULTILINE,
+)
 
 
 def _compact_entry(entry, limit=_TRIM_LIMIT):
@@ -1641,6 +1646,42 @@ def _compact_entry(entry, limit=_TRIM_LIMIT):
                 if isinstance(v, str) and len(v) > limit:
                     d[k] = v[:limit] + f"…[trimmed, {len(v)} chars total]"
     return e
+
+
+def _idea_signal_excerpt(text):
+    if not isinstance(text, str) or len(text) <= _VERIFY_TRIM_LIMIT:
+        return None
+    signals = list(_IDEA_SIGNAL_LINE.finditer(text))
+    if (len(signals) != 3 or len({match[1].lower() for match in signals}) != 3
+            or not all(match[2].strip("*_ \t") for match in signals)
+            or all(match.end() <= _VERIFY_TRIM_LIMIT for match in signals)):
+        return None
+    rows = [match[0].strip() for match in signals]
+    excerpts = [row if len(row) <= 260 else row[:259] + "…" for row in rows]
+    suffix = "\n…[korta utdrag ur samma skrivning]\n" + "\n".join(excerpts)
+    return text[:_VERIFY_TRIM_LIMIT - len(suffix)] + suffix
+
+
+def _verification_history(history, council_signal_report):
+    recent = history[-12:]
+    visible = [_compact_entry(entry, _VERIFY_TRIM_LIMIT) for entry in recent]
+    if not council_signal_report:
+        return visible
+    current_found = False
+    for index in reversed(range(len(recent))):
+        entry = recent[index]
+        result = entry.get("execution_result", {})
+        # Rådsverktygets skrivkvitto anger samma relativa väg även via giltiga alias.
+        if (entry.get("action") != "write_file" or result.get("success") is not True
+                or result.get("path") != council_signal_report):
+            continue
+        content = ("[Rapporten har ersatts av en senare kvitterad skrivning.]" if current_found
+                   else _idea_signal_excerpt(entry.get("arguments", {}).get("content")))
+        current_found = True
+        if content is not None:
+            shown = visible[index]
+            visible[index] = {**shown, "arguments": {**shown.get("arguments", {}), "content": content}}
+    return visible
 
 
 HISTORY_BLOCK = 8
@@ -1869,9 +1910,9 @@ def verdict_verified(verdict):
     return not any(_VERDICT_NEKAR.match(o) for o in falt)
 
 
-def verify_completion(goal, summary, history, task_state, external_evidence=None):
+def verify_completion(goal, summary, history, task_state, external_evidence=None, *, council_signal_report=None):
     recent_history = json.dumps(
-        [_compact_entry(x, _VERIFY_TRIM_LIMIT) for x in history[-12:]],
+        _verification_history(history, council_signal_report),
         ensure_ascii=False,
     )
     external_evidence_json = json.dumps(
@@ -2166,6 +2207,7 @@ def _run_agent(
     allowed_tool_names=None,
     plan_regelkontroll=None,
     board_truncation_retry=False,
+    council_signal_report=None,
 ):
     """Run one task.
 
@@ -2205,6 +2247,10 @@ def _run_agent(
         (planregler.granska_plan, byggregel 7). A returned text rejects the
         summary as one verification attempt, without a verifier model call,
         and goes back to the planner as the verifier's feedback.
+    council_signal_report:
+        Exact report path set by the worker for an idea expert. Include short
+        recordings of the three signal assessments in the verifier's existing
+        history limit when the report's normal prefix would omit them.
     """
 
     if approval_handler is None:
@@ -2544,6 +2590,7 @@ def _run_agent(
                                 verify_completion(
                                     goal, args["summary"], history, task_state,
                                     refresh_external_evidence(),
+                                    **({"council_signal_report": council_signal_report} if council_signal_report else {}),
                                 ))
             except Exception as exc:
                 # The summary already exists. If the independent verifier
