@@ -109,6 +109,9 @@ PGOPTIONS="-c client_min_messages=notice" $Q -d "$DB" -f "$DIR/g0_388.sql" >"$TM
 grep -o '388 OK: .*' "$TMP/prov" | sed 's/^/  /'
 test "$(grep -c '388 OK: ' "$TMP/prov")" -ge 30 || fel 'beteendeprovet körde inte alla fall'
 
+# G0:s två ägarbeslut efter domslut och expertfel, på samma kastbara bas.
+$Q -d "$DB" -f "$DIR/g0_agarbeslut.sql"
+
 # ---------------------------------------------------------------- 5. andra sviter
 GRONA_EFTER=$(grona "$DB")
 for s in $GRONA_FORE; do
