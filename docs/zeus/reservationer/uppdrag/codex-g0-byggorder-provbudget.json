@@ -9,5 +9,6 @@
   "skrivomrade": "scripts/g0_mandat.sh, dess pinne i scripts/g0_repokvitto.sh, tests/db/g0_mandat.sql, tests/db/g0_forsta_byggorder.py och tests/db/g0_forsta_byggorder_budget.sql, egen uppdragsrad och överlämning",
   "klart": "I nätlös testdatabas startar första ordern inom godkänd budget. När samma order har 10 kr kvar väljs den inte och två budgetkontroller ger exakt en ägarfråga på bristen.",
   "lage": "Samordnad med #143 och #1243 efter att G0/X6 stannade på första ordern på integrerad main aa177228. Endast provdata.",
-  "gren": "codex/g0-byggorder-provbudget"
+  "gren": "codex/g0-byggorder-provbudget",
+  "pr": 1299
 }
