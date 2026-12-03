@@ -1,0 +1,21 @@
+--- a/app.js
++++ b/app.js
+@@ -60,13 +60,18 @@
+   return sek;
+ }
+ 
++let senasteLasning = 0;
+ async function visa() {
++  const lasning = ++senasteLasning;
+   const omrade = valj.value;
+   spara(omrade);
+   ut.setAttribute('aria-busy', 'true');
++  ut.textContent = 'Hämtar priser…';
++  spannP.textContent = spannText(null);
+   const idag = new Date();
+   const imorgon = new Date(idag); imorgon.setDate(idag.getDate() + 1);
+   const [a, b] = await Promise.all([hamta(idag, omrade), hamta(imorgon, omrade)]);
++  if (lasning !== senasteLasning) return;
+   spannP.textContent = spannText(spann(a));
+   ut.replaceChildren(dag('I dag', a, idag.getHours()), dag('I morgon', b, null));
+   ut.removeAttribute('aria-busy');

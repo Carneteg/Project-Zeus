@@ -202,7 +202,10 @@ class Network:
                     records = fixture(date, area)
                     self.prices[date, area] = means(records, date)
                     payload = json.dumps(records)
-                return route.fulfill(status=status, body=payload, headers=headers)
+                result = route.fulfill(status=status, body=payload, headers=headers)
+                if self.mode == "missing" and status == 404:
+                    self.missing.add((date, area))
+                return result
             if request.resource_type in ("script", "stylesheet", "font", "worker"):
                 self.external_assets.add(request.resource_type)
             return route.abort()

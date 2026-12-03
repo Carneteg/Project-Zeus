@@ -990,19 +990,41 @@ const textOf = (c: unknown): string | null => {
   return parts.join("\n");
 };
 
+/** G0-körning 2 (2026-12-02): baslinjen skickar output_config.format (ett JSON-schema) och kunde därför bara gå
+ *  till Anthropic; när Anthropics anslutning stod i avstämning fanns ingen kandidat alls (409 ingen_modell).
+ *  Leverantörerna här tar ett strikt json_schema i OpenAI-formatet (response_format, Responses: text.format).
+ *  Övriga (deepseek, moonshot, xiaomi_mimo) hoppas över som förut: de tar inte ett strikt schema. */
+export const JSON_SCHEMA_LEVERANTORER = ["openai", "mistral", "gemini_aistudio", "gemini_vertex_eu"];
+
+/** output_config i OpenAI-formatet: effort släpps, ett JSON-schema (type json_schema och ett schemaobjekt, inget
+ *  annat) blir schema för en leverantör i JSON_SCHEMA_LEVERANTORER, allt annat är en orsak att hoppa över. */
+export function openAIFormat(request: Record<string, unknown>, provider?: string):
+  { schema: Record<string, unknown> | null } | { orsak: string } {
+  const NEJ = { orsak: "output_config stöds inte i OpenAI-formatet" };
+  if (!("output_config" in request) || request.output_config == null) return { schema: null };
+  const oc = request.output_config;
+  if (typeof oc !== "object" || Array.isArray(oc)) return NEJ;
+  const rec = oc as Record<string, unknown>;
+  if (Object.keys(rec).some((k) => k !== "effort" && k !== "format")) return NEJ;
+  if (rec.format == null) return { schema: null };
+  const f = rec.format as Record<string, unknown>;
+  if (typeof f !== "object" || Array.isArray(f) || f.type !== "json_schema" ||
+      Object.keys(f).some((k) => k !== "type" && k !== "schema") ||
+      typeof f.schema !== "object" || f.schema === null || Array.isArray(f.schema)) return NEJ;
+  if (!provider || !JSON_SCHEMA_LEVERANTORER.includes(provider)) return NEJ;
+  return { schema: f.schema as Record<string, unknown> };
+}
+
 /** Kontraktets request till en kropp för POST {bas}/chat/completions, eller
  *  en orsak att hoppa över modellen. */
 export function toOpenAIChat(request: Record<string, unknown>, model: string, provider?: string):
   { body: Record<string, unknown> } | { orsak: string } {
-  // M2 (2026-11-20): bara effort släpps (det är en kostnadsinställning, inte ett krav på svaret); allt annat i
-  // output_config, till exempel format, hoppar fortfarande över modellen.
+  // M2 (2026-11-20): bara effort släpps (det är en kostnadsinställning, inte ett krav på svaret). G0-körning 2
+  // (2026-12-02): ett JSON-schema i output_config.format översätts för leverantörer med strikt json_schema
+  // (JSON_SCHEMA_LEVERANTORER); allt annat i output_config hoppar fortfarande över modellen.
   // Ett utelämnat värde (null eller undefined) räknas som att fältet saknas (Gemini #924).
-  if ("output_config" in request && request.output_config != null) {
-    const oc = request.output_config;
-    const ovriga = typeof oc === "object" && !Array.isArray(oc)
-      ? Object.keys(oc as Record<string, unknown>).filter((k) => k !== "effort") : ["?"];
-    if (ovriga.length) return { orsak: "output_config stöds inte i OpenAI-formatet" };
-  }
+  const format = openAIFormat(request, provider);
+  if ("orsak" in format) return format;
   const messages: Record<string, unknown>[] = [];
   if (request.system !== undefined) {
     const s = textOf(request.system);
@@ -1066,6 +1088,9 @@ export function toOpenAIChat(request: Record<string, unknown>, model: string, pr
   // OpenAI nekar tool_choice utan verktyg; none eller auto utan verktyg betyder detsamma som inget tool_choice.
   if (provider === "openai" && !verktyg) delete body.tool_choice;
   if (provider === "openai" && verktyg) body.reasoning_effort = OPENAI_CHAT_VERKTYG[model];
+  if (format.schema) {
+    body.response_format = { type: "json_schema", json_schema: { name: "svar", schema: format.schema, strict: true } };
+  }
   return { body };
 }
 
@@ -1176,12 +1201,9 @@ export function toOpenAIResponses(request: Record<string, unknown>, model: strin
   if (!OPENAI_RESPONSES_MODELS.includes(model)) {
     return { orsak: `${model} har ingen Responses-väg i växeln` };
   }
-  if ("output_config" in request && request.output_config != null) {
-    const oc = request.output_config;
-    const ovriga = typeof oc === "object" && !Array.isArray(oc)
-      ? Object.keys(oc as Record<string, unknown>).filter((k) => k !== "effort") : ["?"];
-    if (ovriga.length) return { orsak: "output_config stöds inte i OpenAI-formatet" };
-  }
+  // Responses-vägen är bara OpenAI; formatet översätts som i toOpenAIChat.
+  const format = openAIFormat(request, "openai");
+  if ("orsak" in format) return format;
   // Opakt block för Responses-items som måste rundturas med store:false
   // (t.ex. reasoning med encrypted_content). Behålls oförändrat i content.
   const OPAQUE = "openai_responses_item";
@@ -1269,6 +1291,7 @@ export function toOpenAIResponses(request: Record<string, unknown>, model: strin
     else if (tc.type === "tool") body.tool_choice = { type: "function", name: tc.name };
     else return { orsak: `tool_choice ${String(tc.type)} stöds inte i OpenAI Responses` };
   }
+  if (format.schema) body.text = { format: { type: "json_schema", name: "svar", schema: format.schema, strict: true } };
   return { body };
 }
 
