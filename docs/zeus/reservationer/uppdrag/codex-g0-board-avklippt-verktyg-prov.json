@@ -1,0 +1,16 @@
+{
+  "id": "codex-g0-board-avklippt-verktyg-prov",
+  "vad": "Återskapa vattenidéns två avklippta verktygssvar med den fulla historiska styrelsemallen enligt #1286 punkt 4.",
+  "kedjesteg": "G0, Styrelsens verifierade leverans före mandat",
+  "byggare": "codex",
+  "granskare": "fristående Codex-granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "tests/test_g0_board_truncated_tool_response.py och egen uppdragsrad.",
+  "klart": "Den verkliga Växelöversättningen och agentloopen ger ett avgränsat omtag och ett stopp efter två avklippta verktygsanrop på samma uppdrag. Både fil och verifieringsanrop uteblir.",
+  "beroenden": "#1280:s testtransport, 073:s styrelsemall och driftfallet i #1286.",
+  "kraver_tobias": "Inget nytt modell- eller driftanrop.",
+  "lage": "Isolerat regressionsprov med syntetiska verktygsfragment och prisfria svar.",
+  "gren": "codex/g0-board-avklippt-verktyg-prov",
+  "pr": null
+}
