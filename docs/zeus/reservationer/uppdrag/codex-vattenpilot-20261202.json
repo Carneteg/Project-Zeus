@@ -1,0 +1,14 @@
+{
+  "id": "codex-vattenpilot-20261202",
+  "vad": "För in Tobias pilotbyte i plan och beslut för avstämningen den 11 december.",
+  "kedjesteg": "C7/C8/C15",
+  "byggare": "codex",
+  "granskare": "oberoende granskare på exakt slutversion",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/AGARBESLUT.md (ny daterad post sist), docs/zeus/BYGGPLAN.json (mål, C7, C8, C15), docs/zeus/BYGGPLAN.md (mål och pilotrader), docs/zeus/LEVERANSRAMVERK.md (acceptansprov 2), docs/plan/EXTERNA-FORMAGOR-1241.md (pilot och verifieringsordning), docs/zeus/reservationer/uppdrag/codex-vattenpilot-20261202.json, docs/zeus/overlamning/codex-vattenpilot-20261202.md",
+  "klart": "Beslut och plan anger samma vattenpilot, två verifierade produktionsleveranser och återställning. Det nattliga rökprovet fortsätter. Befintliga produktkvitton bevaras.",
+  "lage": "Avgränsad dokumentändring på egen gren. #1246 avser bemanning och #1225 är en äldre ramverksversion. Samordna vid granskning av respektive gren.",
+  "gren": "codex/vattenpilot-20261202",
+  "pr": null
+}
