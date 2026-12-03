@@ -58,6 +58,9 @@ declare
   uppfyllda jsonb;
   godkant boolean;
   med_sparvillkor constant boolean := to_regprocedure('public.zeus_projektslut_granskningsvillkor_402()') is not null;
+  provvillkor text;
+  frysning bigint;
+  url text;
   antal_nekade integer := 0;
   antal_scenarier integer := 0;
   antal_godkanda integer := 0;
@@ -236,12 +239,65 @@ begin
           -- Arbetaren startar en tagen uppgift med denna villkorade uppdatering.
           update public.agent_tasks set status='running',started_at=clock_timestamp()
             where id=uppdrag and claimed_by=granskararbetare and status='claimed';
-          sparat := public.zeus_projekt_frys_kravbindning(uppdrag,granskararbetare,kedja.data#>>'{release,sha}',granskning_id);
-          if sparat->>'kravbindning_id' is null or
-             public.zeus_projekt_frys_kravbindning(uppdrag,granskararbetare,kedja.data#>>'{release,sha}',granskning_id)
-               ->>'kravbindning_id' is distinct from sparat->>'kravbindning_id' then
-            raise exception '402: en styrkt granskning kunde inte frysas och återläsas i %',scenario;
+          url := 'https://'||(kedja.data#>>'{release,alias}');
+          for ordning in 1..2 loop
+            if ordning=2 then
+              sparat := public.zeus_projekt_frys_kravbindning(uppdrag,granskararbetare,kedja.data#>>'{release,sha}',granskning_id);
+              frysning := (sparat->>'kravbindning_id')::bigint;
+              if frysning is null then raise exception '402: saknad frysning'; end if;
+            end if;
+            foreach provvillkor in array array['senare_claim','gammal_release'] loop
+              begin
+                execute 'reset role';
+                if provvillkor='senare_claim' then
+                  update public.agent_tasks set claimed_at=claim+interval '1 microsecond' where id=uppdrag;
+                else
+                  delete from public.zeus_besok_prov_mal_393 where slug='elpriskollen';
+                end if;
+                execute 'set local role service_role';
+                begin
+                  perform public.zeus_projekt_frys_kravbindning(uppdrag,granskararbetare,kedja.data#>>'{release,sha}',granskning_id);
+                  raise exception '402: frysning/återläsning släpptes genom i % %, tid %',scenario,provvillkor,ordning;
+                exception when sqlstate 'P0402' then null;
+                end;
+                if ordning=2 then
+                  -- Arbetaren kan redan ha sparat tupel-ID:t och gå direkt till leverans.
+                  perform public.zeus_projekt_kvitto(uppdrag,kedja.data#>>'{release,sha}','{}',frysning);
+                  begin
+                    perform public.zeus_projekt_leverans_verifierad(uppdrag,granskararbetare,frysning,kedja.data#>>'{release,sha}',url);
+                    raise exception '402: gamla tupeln levererades i % %',scenario,provvillkor;
+                  exception when sqlstate 'P0402' then null;
+                  end;
+                  if exists(select from public.zeus_projektbyggen where project_id=projekt and levererad_kravbindning=frysning) then
+                    raise exception '402: leveransläge ändrades trots avslag';
+                  end if;
+                end if;
+                raise sqlstate 'P2402';
+              exception when sqlstate 'P2402' then null;
+              end;
+            end loop;
+          end loop;
+          if public.zeus_projekt_frys_kravbindning(uppdrag,granskararbetare,kedja.data#>>'{release,sha}',granskning_id)
+               ->>'kravbindning_id' is distinct from frysning::text then
+            raise exception '402: en styrkt granskning kunde inte återläsas i %',scenario;
           end if;
+          begin
+            perform public.zeus_projekt_kvitto(uppdrag,kedja.data#>>'{release,sha}','{}',frysning);
+            begin
+              perform public.zeus_projekt_leverans_verifierad(uppdrag,granskararbetare,frysning,kedja.data#>>'{release,sha}','https://annan.example');
+              raise exception '402: en annan produktadress godkändes';
+            exception when sqlstate 'P0402' then null;
+            end;
+            for omtag in 1..2 loop
+              svar := public.zeus_projekt_leverans_verifierad(uppdrag,granskararbetare,frysning,kedja.data#>>'{release,sha}',url);
+              if svar->'levererad' is distinct from 'true'::jsonb or svar->>'kravbindning_id' is distinct from frysning::text then
+                raise exception '402: positiv leverans eller idempotent omtag misslyckades i %',scenario;
+              end if;
+            end loop;
+            raise notice '402: positiv frysning och leverans idempotenta i %, claimbyte och gammal release avvisade före/efter frysning',scenario;
+            raise sqlstate 'P2402';
+          exception when sqlstate 'P2402' then null;
+          end;
         end if;
         execute 'reset role';
         -- Ändra bara kravversionstupeln i provet på samma sätt som 143:s ombindning.

@@ -7,10 +7,10 @@
   "reserv": "claude",
   "status": "pågår",
   "skrivomrade": "Migration 402, rollback, dess STATUS-rad, befintliga 143/398 SQL-prov och inkopplingen i tests/db/projektslut_verifierare_392.sh och tests/db/elpriskollen_mottagarkvitto_393.sh. Egen reservation och överlämning.",
-  "klart": "Ordinarie 143-sparning och första frysning kräver samma projekt, frusen order och release, aktiv claim, entydig modellhändelse, oberoende familj och fulla beslutade krav. Reellt nej och omtag bevaras.",
+  "klart": "Ordinarie 143-sparning, frysning, återläsning och verifierad leverans kräver samma projekt, frusen order och release, aktiv claim, entydig modellhändelse, oberoende familj och fulla beslutade krav. Reellt nej och omtag bevaras.",
   "beroenden": "#1287, #1275 och #1257.",
   "kraver_tobias": "Gällande merge- och driftgrindar.",
   "lage": "Reserverat i #143 kommentar 7376639521. Syntetiska produktomdömen genom ordinarie RPC i lokal PostgreSQL 16.",
   "gren": "codex/projektslut-143-konsument",
-  "pr": null
+  "pr": 1297
 }
