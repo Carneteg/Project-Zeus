@@ -20,4 +20,6 @@ projektmall, inte från repot. En ändring här ändrar alltså inte reglerna.
     prövar det som projektets acceptanskriterier och planen säger. Märk det sidan ska visa med `data-zeus-prov="namn"`
     på elementet som bär värdet (till exempel `<span data-zeus-prov="matvarde">12,4</span>`), låt felfall visa ett
     meddelande utan ohanterade skriptfel, och behåll `zeus-besok.js`. Ett API utan sida prövas med de `GET /sökväg`
-    som kriterierna nämner och ska svara 200 med JSON.
+    som kriterierna nämner och ska svara 200 med JSON. En rad `WEBBPROV: id | text | <text>` eller
+    `WEBBPROV: id | tal | <enhet>` i orderns klart-när prövas mot den synliga sidan. Mallens egen startsida räknas
+    aldrig som levererad.

@@ -1924,3 +1924,65 @@ class Publiceringen400(Publiceringen):
         res, db = self.kor_pub(gh, prov=fakta_prov(), db=FelDb(prov_ok=(False,)))
         self.assertTrue(res['ok'])
         self.assertIs(res['publicering']['klar'], False)
+
+
+class Granskningen400(unittest.TestCase):
+    """400: granskningens fynd på 59cc0ee5 i molnets del (mallsidan, felgränsen, mallens formulär, WEBBPROV från 387,
+    omdirigering bara till samma värd, markörnamn utan skiftläge)."""
+
+    def test_mallsidan_felgransen_och_mallens_formular(self):
+        mall = (ROOT / 'projektmall/index.html').read_text(encoding='utf-8')
+        f = pp.sidfakta(mall)
+        self.assertIs(f['mall'], True)
+        self.assertEqual(f['formular'], 0)  # mallens låtsade formulär (example.invalid) räknas inte
+        self.assertIs(pp.sidfakta('<html><body><h2>Application error: a client-side exception has occurred</h2></body></html>')['felgrans'], True)
+        f = pp.sidfakta('<main><form action="/api/anmalan"><input name="e"></form><p>Riktig sida.</p></main>')
+        self.assertEqual((f['mall'], f['felgrans'], f['formular']), (False, False, 1))
+
+    def test_markornamn_utan_skiftlage(self):
+        f = pp.sidfakta('<p><span DATA-ZEUS-PROV="MatVarde">7</span></p>')
+        self.assertEqual(f['markorer'], {'matvarde': '7'})
+
+    def test_webbprov_fran_387(self):
+        krav = [{'typ': 'webbprov', 'id': 'rubrik', 'art': 'text', 'varde': 'Om tjänsten'},
+                {'typ': 'webbprov', 'id': 'temp', 'art': 'tal', 'varde': '°C'},
+                {'typ': 'webbprov', 'id': 'pris', 'art': 'tal', 'varde': 'kr'}]
+        f = pp.sidfakta('<h1>Om tjänsten</h1><p>Vattnet håller 17,4 °C i dag.</p>', krav=krav)
+        self.assertEqual(f['webbprov'], {'rubrik': True, 'temp': True, 'pris': False})
+
+    def test_omdirigering_till_annan_vard(self):
+        import http.server
+        import threading
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == '/annan':
+                    self.send_response(302)
+                    self.send_header('Location', 'http://localhost:%d/mal' % self.server.server_port)
+                elif self.path == '/samma':
+                    self.send_response(302)
+                    self.send_header('Location', '/mal')
+                else:
+                    self.send_response(200)
+                self.end_headers()
+                if self.path == '/mal':
+                    self.wfile.write(b'{"ok": true}')
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(('127.0.0.1', 0), H)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            bas = 'http://127.0.0.1:%d' % srv.server_port
+            self.assertEqual(pp.http_hamta(bas + '/annan', timeout=5)[0], 'annan_vard')
+            self.assertEqual(pp.http_hamta(bas + '/samma', timeout=5), (200, b'{"ok": true}'))
+        finally:
+            srv.shutdown()
+
+    def test_webblasarprov_med_annan_vard(self):
+        def run(args, **kw):
+            return subprocess.CompletedProcess(args, 0, b'<html><body><p>Sida</p></body></html>', b'')
+        res = pp.webblasarprov(Webblasarprovet.URL, run=run, binar='/usr/bin/chrome',
+                               hamta=lambda url: ('annan_vard', b''), krav=[{'typ': 'sida'}])
+        self.assertEqual((res['annan_vard'], res['http_status']), (True, None))

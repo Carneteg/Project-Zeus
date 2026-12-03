@@ -398,15 +398,21 @@ def priser_i_dom(dom):
 
 
 # 400: fakta om sidan för vilken projekttyp som helst. Databasen avgör ur projektets egna kriterier vilka som krävs
-# (zeus_projekt_provkrav_400); molnet räknar bara det som syns i den färdiga DOM:en efter sidans skript.
+# (zeus_order_provkrav_400); molnet räknar bara det som syns i den färdiga DOM:en efter sidans skript.
 MARKOR = re.compile(r'(?is)<([a-z][a-z0-9-]*)\b([^>]*?)\bdata-zeus-prov\s*=\s*(["\'])([a-z0-9][a-z0-9_-]{0,39})\3([^>]*)>(.*?)</\1\s*>')
-FORMULAR = re.compile(r'(?i)<form\b')
+FORMULAR = re.compile(r'(?is)<form\b[^>]*>')
 LOSENORD = re.compile(r'(?i)<input\b[^>]*\btype\s*=\s*["\']?password\b')
 INLOGGNING = re.compile(r'(?i)<(a|button)\b[^>]*>\s*(logga in|log in|sign in)\s*</\1>')
 BETALLANK = re.compile(r'(?i)(?:href|action)\s*=\s*["\']https://(?:buy|checkout)\.stripe\.com/')
 BETALKNAPP = re.compile(r'(?i)<(a|button)\b[^>]*>\s*(köp|betala|beställ|förbeställ|till kassan|buy|checkout)\b[^<]{0,60}</\1>')
 OHANTERAT = re.compile(r'CONSOLE[(:]\d+\)?\].*Uncaught|Uncaught (?:\w*Error|exception|\(in promise\))')
+# Felgränser i ramverk och värdar: sidan svarar men visar ett fel i stället för innehållet.
+FELGRANS = re.compile(r'(?i)application error|unhandled runtime error|something went wrong|internal server error|'
+                      r'this page could not be found|404: not_found|500: internal_server_error')
+# Projektmallens orörda sida (projektmall/index.html): byggordern har inte ersatt den.
+MALLSIDA = 'Den första byggordern ersätter den här sidan.'
 API_SOKVAG = re.compile(r'^/[A-Za-z0-9._~/-]{0,200}$')
+WEBBPROV_TAL = r'(?<![\w.,])-?\d{1,9}(?:[  ]\d{3})*(?:[.,]\d+)?[  ]?'
 HTTP_S = 15
 
 
@@ -416,34 +422,72 @@ def _text(fragment):
     return re.sub(r'\s+', ' ', html.unescape(re.sub(r'(?s)<[^>]*>', ' ', text))).strip()
 
 
-def sidfakta(dom, logg=''):
-    """400: det som syns på den färdiga sidan: text, priser, data-zeus-prov (namn -> text), formulär, inloggning,
-    betalning och ohanterade skriptfel ur webbläsarens logg."""
+def webbprov_utslag(text, krav):
+    """387 i 400: varje beställd WEBBPROV-rad (text: literalen syns; tal: ett tal följt av enheten syns) -> sant/falskt."""
+    utslag = {}
+    for k in krav if isinstance(krav, list) else []:
+        if not isinstance(k, dict) or k.get('typ') != 'webbprov' or len(utslag) >= 5:
+            continue
+        ident, art, varde = k.get('id'), k.get('art'), k.get('varde')
+        if not isinstance(ident, str) or not isinstance(varde, str) or not varde:
+            continue
+        if art == 'text':
+            utslag[ident] = varde in text
+        elif art == 'tal':
+            utslag[ident] = re.search(WEBBPROV_TAL + re.escape(varde) + r'(?![\w])', text) is not None
+    return utslag
+
+
+def sidfakta(dom, logg='', krav=None):
+    """400: det som syns på den färdiga sidan: text, priser, data-zeus-prov (namn -> text), formulär (mallens låtsade
+    formulär mot example.invalid räknas inte), inloggning, betalning, felgräns, orörd mallsida, WEBBPROV-utslag och
+    ohanterade skriptfel ur webbläsarens logg."""
     dom = dom[:2_000_000]
     antal, exempel = priser_i_dom(dom)
     markorer = {}
     for m in MARKOR.finditer(dom):
         if len(markorer) >= 20:
             break
-        markorer.setdefault(m.group(4), _text(m.group(6))[:80])
+        markorer.setdefault(m.group(4).lower(), _text(m.group(6))[:80])
+    text = _text(dom)
     return {
-        'text_tecken': len(_text(dom)),
+        'text_tecken': len(text),
         'priser': antal, 'exempel': exempel, 'markorer': markorer,
-        'formular': len(FORMULAR.findall(dom)),
+        'formular': len([f for f in FORMULAR.findall(dom) if 'example.invalid' not in f.lower()]),
         'inloggning': len(LOSENORD.findall(dom)) + len(INLOGGNING.findall(dom)),
         'betalning': len(BETALLANK.findall(dom)) + len(BETALKNAPP.findall(dom)),
+        'felgrans': FELGRANS.search(text) is not None,
+        'mall': MALLSIDA in text,
+        'webbprov': webbprov_utslag(text, krav),
         'konsolfel': len([r for r in str(logg or '').splitlines() if OHANTERAT.search(r)]),
     }
 
 
+class _SammaVard(Exception):
+    pass
+
+
 def http_hamta(url, *, timeout=HTTP_S, max_bytes=1_000_000):
-    """400: GET utan skript (statusen och kroppen). Bara projektets Vercel-adress; inga nycklar, inga kakor."""
+    """400: GET utan skript (statusen och kroppen). Bara projektets Vercel-adress; inga nycklar, inga kakor. En
+    omdirigering följs bara till samma värd; en annan värd ger statusen 'annan_vard'."""
     import urllib.error
+    import urllib.parse
     import urllib.request
+    vard = urllib.parse.urlsplit(url).hostname
+
+    class Omdirigering(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            if urllib.parse.urlsplit(urllib.parse.urljoin(req.full_url, newurl)).hostname != vard:
+                raise _SammaVard(newurl)
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+    oppnare = urllib.request.build_opener(Omdirigering)
     req = urllib.request.Request(url, headers={'User-Agent': WEBBLASARE_UA, 'Accept': '*/*'})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 (adressen prövas av anroparen)
+        with oppnare.open(req, timeout=timeout) as r:  # noqa: S310 (adressen prövas av anroparen)
             return r.status, r.read(max_bytes)
+    except _SammaVard:
+        return 'annan_vard', b''
     except urllib.error.HTTPError as e:
         return e.code, b''
     except Exception:  # Nätet eller tidsgränsen: statusen kunde inte avgöras.
@@ -476,18 +520,20 @@ def webblasarprov(url, *, run=subprocess.run, binar=None, krav=None, hamta=http_
     if p.returncode != 0 or not dom.strip():
         return nej(f'webbläsaren gav ingen sida (kod {p.returncode})')
     logg = p.stderr.decode('utf-8', 'replace') if isinstance(p.stderr, bytes) else str(getattr(p, 'stderr', '') or '')
-    fakta = sidfakta(dom, logg)
+    fakta = sidfakta(dom, logg, krav)
     resultat = {'gick': True, **fakta,
                 'orsak': None if fakta['priser'] or krav is not None else 'inga priser på sidan'}
     if krav is not None:
         status, _ = hamta(bas.rstrip('/') + '/')
-        resultat['http_status'] = status
+        resultat['annan_vard'] = status == 'annan_vard'
+        resultat['http_status'] = status if isinstance(status, int) else None
         api = {}
         for k in krav if isinstance(krav, list) else []:
             sokvag = k.get('sokvag') if isinstance(k, dict) and k.get('typ') == 'api' else None
             if not isinstance(sokvag, str) or not API_SOKVAG.fullmatch(sokvag) or len(api) >= 5:
                 continue
             st, kropp = hamta(bas.rstrip('/') + sokvag)
+            st = st if isinstance(st, int) else None
             try:
                 json.loads(kropp.decode('utf-8'))
                 ar_json = True
@@ -498,8 +544,8 @@ def webblasarprov(url, *, run=subprocess.run, binar=None, krav=None, hamta=http_
     return resultat
 
 
-FAKTA_NYCKLAR = ('gick', 'http_status', 'text_tecken', 'konsolfel', 'priser', 'formular', 'betalning', 'inloggning',
-                 'markorer', 'api', 'exempel', 'orsak')
+FAKTA_NYCKLAR = ('gick', 'http_status', 'annan_vard', 'text_tecken', 'konsolfel', 'felgrans', 'mall', 'priser',
+                 'formular', 'betalning', 'inloggning', 'markorer', 'api', 'webbprov', 'exempel', 'orsak')
 
 
 def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblasarprov,
@@ -552,7 +598,9 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
     # 400: kraven ur projektets egna kriterier. En databas utan 400 (funktionen saknas) ger 376:s prov med priser.
     try:
         krav = db.rpc('zeus_projekt_provkrav_moln_400', {'p_order': order['order_id']})
-    except Exception:  # Databasen utan 400, eller ett nej: 376:s väg.
+    except Exception as exc:  # Databasen utan 400, eller ett nej: 376:s väg. Orsaken loggas.
+        print(f'Leveranskvittot: provkraven (400) kunde inte läsas, 376:s prov görs: {type(exc).__name__}: '
+              f'{str(exc)[:200]}', file=sys.stderr)
         krav = None
     krav = krav.get('krav') if isinstance(krav, dict) and isinstance(krav.get('krav'), list) else None
 
