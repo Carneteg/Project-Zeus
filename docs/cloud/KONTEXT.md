@@ -3,7 +3,7 @@
 **Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitet](../zeus/KVALITET.md) ersätter generellt obligatoriskt AI-ACK. Intern verifiering får användas men får aldrig kallas oberoende. Säkerhets-, mandat-, budget-, CI- och ägargrindar består. Historiska uppgifter bevaras.
 
 
-Denna brief gäller endast arbetsytan zeus. Andra arbetsytor, projekt och dokument ingår inte. Uppdragets mål är den aktuella begäran; hämta bara extra fakta som krävs för den. Läs ingen full chatt-, pass- eller projekthistorik automatiskt.
+Denna brief gäller Zeus egna filer i arbetsytan zeus. Uppdrag om ett namngivet projekt eller en idé är tillåtna inom det projektets underlag; andra projekts underlag och dokument ingår inte. Uppdragets mål är den aktuella begäran; hämta bara extra fakta som krävs för den. Läs ingen full chatt-, pass- eller projekthistorik automatiskt.
 
 ## Roller och regler
 

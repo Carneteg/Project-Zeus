@@ -61,7 +61,7 @@ def stub(rader) -> bytes:
 
 
 @unittest.skipUnless(HAR_PLAYWRIGHT or KRAV, "Playwright saknas (sätt ZEUS_KRAV_WEBBLASARE=1 för att kräva testet)")
-class CompanyMapBrowser(unittest.TestCase):
+class ChromiumFall(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from playwright.sync_api import sync_playwright
@@ -87,6 +87,9 @@ class CompanyMapBrowser(unittest.TestCase):
         cls.browser.close()
         cls.pw.stop()
 
+
+
+class CompanyMapBrowser(ChromiumFall):
     def oppna(self, rader, lage="rader", bredd=1280, tema="dark"):
         context = self.browser.new_context(viewport={"width": bredd, "height": 900}, color_scheme=tema)
         self.addCleanup(context.close)

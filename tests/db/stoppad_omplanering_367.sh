@@ -702,6 +702,29 @@ for extra in "$@"; do
     test "$($Q -At -F'|' -d "$DB" -c "select count(*) filter (where ok), count(*) from $fn")" = "$r" \
       || fel '372:s självtest ändrades efter återinstallation'
   fi
+  if [ "$nr" = 383 ]; then
+    $Q -d "$DB" -c 'begin' -f "$DIR/planens_repokvitto_383.sql" -c 'rollback'
+    $Q -d "$DB" -c 'begin' \
+      -c "create temp table fore383 as with rad as (
+          insert into zeus_planrepo_383(project_id, repo, lease, run_id)
+          select id, 'zeus-projekt-prov/rollback-383', gen_random_uuid(), 1 from board_projects limit 1
+          returning setup_token) select setup_token from rad" \
+      -f "$REPO/supabase/rollback/383_planens_repokvitto.sql" -f "$extra" \
+      -c "do \$\$ begin
+         if (select count(*) from fore383 f join zeus_planrepo_383 r using (setup_token)) <> 1
+         then raise exception '383: repots markör överlevde inte återställning och ominstallation'; end if;
+       end \$\$" -c 'rollback'
+    inst "$DB" "$REPO/supabase/rollback/383_planens_repokvitto.sql" '383 gick inte att återställa'
+    inst "$DB" "$extra" '383 gick inte att installera igen'
+    # Prova 390 med 383:s driftlika källor i en separat kopia, utan att ändra basen för 367.
+    PROV390="zeus_selftest_367p390_$$"
+    kopia "$DB" "$PROV390"
+    inst "$PROV390" "$REPO/supabase/migrations/377_projektledare.sql" '377 saknas i basen för tvåprojektsprovet'
+    test "$($Q -At -d "$PROV390" -c "select to_regclass('public.zeus_planrepo_383') is not null")" = t \
+      || fel 'tvåprojektsprovet kräver installerad 383'
+    sh "$DIR/acceptansprov_3.sh" "$PROV390" "$AGARE"
+    slang "$PROV390"
+  fi
   echo "$nr OK: installerad efter 367 i driftlik kedja; självtest $r"
 done
 echo '367 OK: alla prov gröna'

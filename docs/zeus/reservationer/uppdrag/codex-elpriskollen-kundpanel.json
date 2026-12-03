@@ -1,0 +1,16 @@
+{
+  "id": "codex-elpriskollen-kundpanel",
+  "vad": "Elpriskollens fem syntetiska kundprofiler och avskilt webbläsarprov för C13 enligt #1249.",
+  "kedjesteg": "Kundinsikt och QA efter produktbygget. Kompletterar #1218 och #1248.",
+  "byggare": "codex",
+  "granskare": "fristående granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "cloud/elpriskollen_panel_cases.json och cloud/test_elpriskollen_panel_cases.py (datagruppen), cloud/elpriskollen_panel_browser.py och cloud/test_elpriskollen_panel_browser.py (webbläsargruppen), scripts/elpriskollen_kundpanel.py, .github/workflows/elpriskollen-kundpanel.yml och egen överlämning (Codex samordnare).",
+  "klart": "Fem blinda profiler kan köras mot isolerad produktkopia. Varje observation hänvisar till exakt material, syntetisk källa och scenario. En saknad kopia redovisas som hinder.",
+  "beroenden": "#1218 för isolerad prisfixtur och nätregler. C13 för feltriage. #1248 för avgränsning mot verklig kundstatistik.",
+  "kraver_tobias": "Inget nytt mandat eller någon kostnad.",
+  "lage": "Fem profiler och sju uppgifter, med versionsbundet offentligt läsuttag, offline Chromium och oberoende omkörning. Ren testtrafik. C13:s ordinarie kö/rollogg och verkligt kundutfall kräver separata belägg.",
+  "gren": "codex/elpriskollen-kundpanel",
+  "pr": 1250
+}
