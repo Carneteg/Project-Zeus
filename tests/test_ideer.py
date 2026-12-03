@@ -78,6 +78,22 @@ class TheBoard(unittest.TestCase):
             self.assertIn("SIGNALER (126)", goal)
             self.assertIn("rekommendera inte KÖR", goal)
 
+    def test_a_real_idea_expert_binds_the_report_and_names_each_signal(self):
+        task = {"id": "e1", "rad_id": "r1", "rad_roll": "expert", "rad_skill": "butik"}
+        options = {}
+        goal, _ = worker.prepare_rad_task(self.db, task, self.root, agent_options=options)
+        self.assertEqual(options, {"council_signal_report": f"{MAPP}/butik.md"})
+        rules = goal.split("LEVERANS:", 1)[-1]
+        self.assertIn("både rapporten och finish_task.summary", rules)
+        for name in ("Tekniksignal:", "Kundproblem:", "Betalningsvilja:"):
+            self.assertIn(name, rules)
+        self.assertNotIn("rekommendera inte KÖR", rules)
+        self.db.rows["zeus_rad"][0]["ide_id"] = None
+        options = {}
+        goal, _ = worker.prepare_rad_task(self.db, task, self.root, agent_options=options)
+        self.assertFalse(options)
+        self.assertNotIn("Betalningsvilja:", goal)
+
     def test_experts_and_councils_without_an_idea_get_no_signal_rule(self):
         goal, _ = worker.prepare_rad_task(self.db, {"id": "e1", "rad_id": "r1", "rad_roll": "expert",
                                                     "rad_skill": "butik"}, self.root)
