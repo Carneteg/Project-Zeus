@@ -360,9 +360,13 @@ class Delning(unittest.TestCase):
         self.assertEqual(efter[0], "fi")
         self.assertTrue(efter[1].startswith('if [ "$DEL" = bas ]; then '), efter[1])
         self.assertIn("exit $fail; fi", efter[1])
-        # Ingen annan kod väljs bort per del: DEL läses bara i huvudet, vid 271:s kopia, kring blocken och i slutet.
+        # Lägeskontrollens 17 fall har en egen tom databas och körs en gång i matrisen.
+        lage = 'sh "$DIR/baslinje_lageskontroll.sh"'
+        self.assertEqual(self.text.count(lage), 1)
+        self.assertIn(f'if [ "$DEL" = alla ] || [ "$DEL" = bas ]; then\n  {lage}\nfi', self.text)
+        # DEL läses i huvudet, vid lägeskontrollen, vid 271:s kopia, kring blocken och i slutet.
         rader = [r for r in self.text.split("\n") if "$DEL" in r and not r.lstrip().startswith("#")]
-        self.assertEqual(len(rader), 10, rader)
+        self.assertEqual(len(rader), 11, rader)
 
     def test_okand_del_och_dubbelt_prov_stoppar_fore_databasen(self):
         import os
