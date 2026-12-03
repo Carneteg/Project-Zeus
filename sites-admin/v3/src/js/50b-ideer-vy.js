@@ -22,6 +22,7 @@ function ideKostnadDel(r,dis){
 const ideKartaDel=(d,dis)=>!d||d.fel?ideKartaHtml(null):ideKartaHtml(d.data,dis);
 function ideGodkannHtml(row,dis){
  const besluta=ideKanBesluta(row),agare=ideAgarBeslut(row),mot=!agare&&IDE_MOT.includes(row.board_kod),eko=ideStyrelseEkonomi(row.board_utlatande),krit=ideAutoKriterier(row.board_utlatande);
+ const kriterieText=ideKriterieUtkast?.id===row.ide_id&&ideKriterieUtkast.sha===row.board_sha?ideKriterieUtkast.text:krit.join('\n');
  const lista=r=>'<ul>'+r.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
  return '<details class="ide-beslut" data-ide-oppen="beslut:'+esc(row.ide_id)+'"'+ideOppen('beslut:'+row.ide_id)+'><summary>Godkänn version '+esc(row.board_version??'–')+' med budget och mandat</summary>'
   +'<form class="formular" data-ide-form="godkann" data-ide-id="'+esc(row.ide_id)+'" data-board-sha="'+esc(row.board_sha||'')+'" data-mot="'+(mot?'1':'0')+'">'
@@ -35,8 +36,8 @@ function ideGodkannHtml(row,dis){
   +'<fieldset class="ide-falt"><legend>2 · Mandat och acceptanskriterier</legend><p class="ide-underrubrik">Zeus får</p>'
   +Object.entries(IDE_MANDAT).map(([k,l])=>'<label class="ide-kryss"><input type="checkbox" name="mandat" value="'+k+'"'+(k==='publicera'&&row.kalla==='tobias'?' checked':'')+'> '+l+'</label>').join('')
   +(row.kalla==='tobias'?'<p class="dampad">Publicera är förvalt eftersom idén är din egen. Kryssa ur om Zeus inte ska publicera.</p>':'')
-  +'<p class="ide-underrubrik">Acceptanskriterier (sätts automatiskt)</p><ol class="ide-kriterier">'+krit.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ol>'
-  +'<p class="dampad">Hämtade ur Styrelsens nästa tester och stoppvillkor. De låses i mandatet och granskaren prövar dem.</p><textarea name="kriterier" hidden aria-hidden="true" tabindex="-1">'+esc(krit.join('\n'))+'</textarea>'
+  +'<label>Produktprov som låses i mandatet<textarea name="kriterier" rows="4">'+esc(kriterieText)+'</textarea></label>'
+  +'<p class="dampad">'+(krit.length>=3&&krit.length<=5?'Styrelsens förslag är ifyllda. Du kan ändra dem före godkännandet.':'Styrelsen har inte lämnat 3–5 giltiga produktprov. Vid ett byggförslag kompletterar Zeus inom rondgränsen. Om försöken tar slut får den tekniska kön ett ärende. Du kan också ange egna produktprov.')+'</p>'
   +'<label>Designreferens (valfri https-länk)<input name="designref" type="url" maxlength="2000" placeholder="https://"></label>'
   +'<label>Kommentar (valfritt)<textarea name="kommentar" maxlength="2000" rows="2"></textarea></label></fieldset>'
   +'<fieldset class="ide-falt"><legend>3 · Sammanfattning</legend><ul data-ide-summering></ul><p class="dampad">Efter godkännandet skapar Zeus projektet, ritar systemkartan och startar bygget inom budget och mandat. Mandatet låses vid godkännandet. Nya handlingar (mandattillägg) och mer pengar (budgethöjning) godkänner du separat i projektet.</p>'
@@ -52,7 +53,7 @@ function ideResearchHtml(row,dis){
 function ideAntagande(row){const a=row.kort&&row.kort.antaganden;return a&&typeof a.efterfragan==='string'&&a.efterfragan.trim()?'<li data-antagande="efterfragan"><strong>Zeus antagande:</strong> '+esc(a.efterfragan)+'</li>':'';}
 function ideKortHtml(row){
  const dis=ideKanSkriva()?'':' disabled',p=ideProcess(row),rek=ideRekommendation(row),max=ideMaxRonder(row),id=esc(row.ide_id),aux=ideAuxFor(row);
- const avsla='<button type="button" data-ide-atgard="avsla" data-ide-id="'+id+'"'+dis+'>Avslå idén</button>';
+ const avsla='<button type="button" class="farlig" data-ide-atgard="avsla" data-ide-id="'+id+'"'+dis+'>Avslå idén</button>';
  const styrelseSaknas=p.lage==='blockerad'&&p.roll==='board'?'Styrelsen lämnade inget utlåtande: uppdraget stoppades.':row.domare_kod?'Inget utlåtande från Styrelsen ännu.':'Styrelsen väntar på Domaren.';
  let h='<article class="kort ide-kort" data-ide-kort="'+id+'" data-ide-status="'+esc(row.status)+'">'
   +'<p class="dampad ide-overrad">'+esc(ideKallaText(row))+' · rond '+esc(row.ronder)+' av högst '+esc(max??'–')+'</p><h2>'+esc(row.titel)+'</h2>'
@@ -217,23 +218,32 @@ function ideTrattHtml(){
   +'<div class="ide-detalj">'+(v.rad?ideKortHtml(v.rad):'<p class="tom">Välj en idé i listan.</p>')+'</div></div>';
  return h;
 }
-function ideToppHtml(){
+function ideToppHtml(meddelande=ideMeddelande){
  const rader=ideRaderna(),n=rader?rader.filter(x=>x.status==='vantar_godkannande').length:null;
  return '<section class="kort ide-topp"><div class="rad"><span class="chip projekt">Projekt</span><p class="ide-sammanfattning">'+(n===null?'Idéerna kunde inte läsas. Inga beslut kan skickas.':esc(n+(n===1?' idé väntar':' idéer väntar')+' på ditt beslut. Expertgranskningar, Domaren och sist Styrelsen bedömer varje idé.'))+'</p><button type="button" data-ide-uppdatera>Uppdatera</button></div>'
-  +'<p role="status" aria-live="polite" id="ideStatus" class="'+(ideOsaker?'ide-fel':'dampad')+'">'+esc(ideMeddelande)+'</p>'
+  +'<p role="status" aria-live="polite" id="ideStatus" class="'+(ideOsaker?'ide-fel':'dampad')+'">'+esc(meddelande)+'</p>'
   +(ideLankMeddelande?'<p class="ide-fel" role="alert" id="ideLankStatus" tabindex="-1">'+esc(ideLankMeddelande)+'</p>':'')+ideNyHtml()+'</section>';
 }
-function ideRita(){
+function ideRita(oppnaBeslut=false,meddelande=ideMeddelande){
  const vy=$('vy');
  ideOppna=new Set([...(vy.querySelectorAll?.('details[data-ide-oppen][open]')||[])].map(d=>d.dataset.ideOppen));
- vy.innerHTML=ideToppHtml()+ideUnderlagHtml()+ideTrattHtml();
+ if(oppnaBeslut){
+  ideOppna.add('beslut:'+ideValdId);ideLankMeddelande='';
+  ideRullaMal={id:ideValdId,till:Date.now()+IDE_LANK_MS};
+  ideAdress('#ideer/'+ideValdId);
+ }
+ vy.innerHTML=ideToppHtml(meddelande)+ideUnderlagHtml()+ideTrattHtml();
  const f=vy.querySelector?.('[data-ide-form="godkann"]'),r=f&&(ideRaderna()||[]).find(x=>x.ide_id===f.dataset.ideId);
  if(f&&r)ideSummering(f,r);
  // M2: områdesflikar/skal försvinner när vyn ritas om — lägg tillbaka utan att vänta på nästa navigering.
- // Länken Öppna idén: rulla direkt, och en gång till när skalet har lagts tillbaka. Skalet byter ut vyns noder och
- // lägger områdessidan ovanför, så både läget och fokus måste sättas om. Bara den senaste ritningen släpper målet.
+ // Återställ läget när skalet läggs tillbaka, om ägaren fortfarande har kvar fokus där vi satte det.
  const nr=++ideRitNr;ideRulla();
- if(typeof ofAterlaggOmrade==='function')Promise.resolve().then(()=>ofAterlaggOmrade('ideer')).catch(()=>{}).then(()=>{if(nr!==ideRitNr)return;ideRulla();ideRullaMal=null;});
+ const fokus=document.activeElement;
+ if(typeof ofAterlaggOmrade==='function')Promise.resolve().then(()=>ofAterlaggOmrade('ideer')).catch(()=>{}).then(()=>{
+  if(nr!==ideRitNr)return;
+  if(document.activeElement===fokus)ideRulla();
+  ideRullaMal=null;
+ });
  else ideRullaMal=null;
 }
 // Rullar till den valda idéns beslutspanel (eller till meddelandet när idén inte kunde öppnas) och sätter fokus på

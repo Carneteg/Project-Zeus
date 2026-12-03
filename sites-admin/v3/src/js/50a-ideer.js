@@ -97,26 +97,9 @@ function ideFlikFor(row){if(row.status==='vantar_godkannande')return 'vantar';if
 const ideAgarBeslut=row=>String(row?.board_utlatande||'').startsWith('ÄGARENS BESLUT');
 const ideMaxRonder=row=>Number.isInteger(row?.max_ronder)&&row.max_ronder>0?row.max_ronder:null;
 // 118: 3–5 kriterier, ett per rad, 10–300 tecken, inga dubbletter (samma regel som databasen).
-function ideKriterier(text){const k=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(k.length<3||k.length>5||k.some(x=>x.length<10||x.length>300)||new Set(k.map(x=>x.toLocaleLowerCase('sv-SE'))).size!==k.length)return null;return k;}
-// Kriterierna sätts automatiskt ur Styrelsens nästa tester och stoppvillkor, fyllt med standardrader.
-const IDE_KRITERIE_STANDARD=['Kostnaden överstiger aldrig den godkända budgeten','Inga siffror eller prestandapåståenden publiceras utan källa eller mätning','Resultatet redovisas med källor eller mätningar före nästa beslut'];
-function ideKriterieForslag(text){
- const ut=[],kort=t=>{t=t.replace(/\s+/g,' ').trim().replace(/[.;]+$/,'');if(t.length<=300)return t;const k=t.slice(0,300),p=k.lastIndexOf('. ');return p>=60?k.slice(0,p):k.slice(0,297).trimEnd()+'…';};
- for(const rad of String(text||'').split(/\r?\n/).map(x=>x.trim())){
-  const m=rad.match(/^(nästa\s+\d*\s*tester|stoppvillkor)[^:]*:\s*(.+)$/i);if(!m)continue;
-  const stopp=/^stopp/i.test(m[1]);
-  const delar=stopp?m[2].split(/;\s*/):m[2].split(/\s*\(\d+\)\s*/);
-  for(const d of delar){const t=kort(d);if(t.length>=10)ut.push(stopp?kort('Stoppa om '+t.charAt(0).toLowerCase()+t.slice(1)):t);}
- }
- for(const t of IDE_KRITERIE_STANDARD)ut.push(t);
- const sett=new Set();return ut.filter(t=>{const k=t.toLocaleLowerCase('sv-SE');if(sett.has(k))return false;sett.add(k);return true;});
-}
-function ideAutoKriterier(text){
- const f=ideKriterieForslag(text),tester=f.filter(x=>!/^Stoppa om /.test(x)&&!IDE_KRITERIE_STANDARD.includes(x)),stopp=f.filter(x=>/^Stoppa om /.test(x));
- const ut=[...tester.slice(0,3),...stopp];
- for(const t of IDE_KRITERIE_STANDARD){if(ut.length>=3)break;if(!ut.includes(t))ut.push(t);}
- return ut.slice(0,5);
-}
+function ideKriterier(text,utlatande){return ideLasProduktprov(text,utlatande);}
+// @shared("js/05b-ide-produkttester.js")
+function ideAutoKriterier(text){return ideProduktprov(text);}
 // Bara uttryckligen märkta bedömningar i Styrelsens frysta utlåtande räknas; inget fylls i efteråt.
 function ideBedomning(text){
  const rader=String(text||'').split(/\r?\n/),falt=[
@@ -270,7 +253,7 @@ async function ideLasKostnad(id){
 }
 // ---- tillstånd ----
 let ideData=null,ideAux=null,ideFlik=null,ideFlikVald=false,ideValdId=null,ideRedigerar=false;
-let ideUpptagen=false,ideOsaker=false,ideMeddelande='';
+let ideUpptagen=false,ideOsaker=false,ideMeddelande='',ideKriterieUtkast=null;
 // Länken Öppna idén (50c ideOppnaLank): meddelandet när idén inte kan öppnas, och vart vyn ska rulla efter ritningen.
 let ideLankMeddelande='',ideRullaMal=null,ideRitNr=0;
 let ideUppUpptagen=false,ideUppOsaker=false,ideOmUpptagen=false,ideOmOsaker=false,ideUppMeddelande='',ideUppKontrollerad=0;
@@ -292,8 +275,7 @@ function ideVald(){
  return {per,antal,lista,rad:lista.find(x=>x.ide_id===ideValdId)||null};
 }
 // Kostnad, karta och projektkarta läses bara för den valda idén, var för sig.
-async function ideLasValda(){
- const r=ideVald()?.rad;
+async function ideLasValda(r){
  if(!r){ideAux=null;return;}
  const [kostnad,karta,projektKarta]=await Promise.all([
   ['analys','vantar_godkannande'].includes(r.status)?las(()=>ideLasKostnad(r.ide_id)):null,
@@ -302,12 +284,22 @@ async function ideLasValda(){
  ]);
  ideAux={id:r.ide_id,kostnad,karta,projektKarta};
 }
-async function vyIdeer(){
+async function vyIdeer(beslutFor=null){
+ const vy=vyNummer;
  const [rader,underlag]=await Promise.all([las(ideLasRader),las(ideLasUnderlag)]);
+ if(vy!==vyNummer||(aktuellRutt&&aktuellRutt.id!=='ideer')||(beslutFor&&beslutFor!==ideValdId))return;
  if(rader.fel)ideKontraktFel=[];
  ideData={rader,underlag};if(!underlag.fel)ideUppKontrollerad=Date.now();
- await ideLasValda();
- ideRita();
+ // Följ idén från Blockerade när den omlästa raden bekräftar nästa beslutssteg.
+ const fortsatt=beslutFor&&ideRad(beslutFor)?.status==='vantar_godkannande';
+ if(fortsatt){ideFlik='vantar';ideFlikVald=true;}
+ const vald=ideVald()?.rad,valtId=ideValdId;
+ await ideLasValda(vald);
+ if(vy!==vyNummer||valtId!==ideValdId)return;
+ let meddelande=ideMeddelande;
+ if(beslutFor)meddelande=fortsatt?'Ditt beslut är sparat. Kontrollera budget och mandat och godkänn versionen.'
+  :'Ditt beslut är sparat. Uppdatera idélistan för att se idéns aktuella steg.';
+ ideRita(fortsatt,meddelande);
 }
 // Ett val i listan läser bara den valda idéns egna källor.
-async function ideVisa(){await ideLasValda();ideRita();}
+async function ideVisa(){await ideLasValda(ideVald()?.rad);ideRita();}
