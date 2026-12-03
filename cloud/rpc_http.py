@@ -25,6 +25,10 @@ METHODS = {
     'zeus_projekt_infra_ta': ({'p_run_id'}, set()),
     'zeus_projekt_infra_kontrollera': ({'p_project', 'p_lease', 'p_run_id'}, set()),
     'zeus_projekt_infra_resultat': ({'p_project', 'p_lease', 'p_run_id', 'p_result'}, set()),
+    'zeus_planrepo_ta_383': ({'p_run_id'}, set()),
+    'zeus_planrepo_kontrollera_383': ({'p_project', 'p_lease', 'p_run_id'}, set()),
+    'zeus_planrepo_resultat_383': ({'p_project', 'p_lease', 'p_run_id', 'p_result'}, set()),
+    'zeus_planrepo_forlagg_383': (set(), set()),
     'zeus_projekt_infra_nyckel': ({'p_project', 'p_lease', 'p_run_id', 'p_kind'}, set()),
     # 237: projektets underlag, skrivskyddat insamlat av provisioneringen.
     'zeus_projekt_underlag_ta': ({'p_run_id'}, set()),
@@ -96,6 +100,10 @@ class CloudRPC:
                 raise DatabaseDenied('Cloud database access denied')
             data = _json(b'{"value":' + raw + b'}', 64020)['value']
             if not 200 <= status < 300:
+                # Main can contain X6 before migration 383 is installed.
+                if (status == 404 and name in ('zeus_planrepo_ta_383', 'zeus_planrepo_forlagg_383')
+                        and isinstance(data, dict) and data.get('code') == 'PGRST202'):
+                    return None
                 if status in (401, 403) or (
                         isinstance(data, dict) and data.get('code') == 'P0001'
                         and isinstance(data.get('message'), str)

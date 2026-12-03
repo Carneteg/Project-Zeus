@@ -1,0 +1,14 @@
+{
+  "id": "codex-g0-mandat-till-baslinje",
+  "vad": "Pröva G0 från 391:s sparade mandat via 386:s citerade baslinje till autentiserad Proceed och ordinarie planeringsuppdrag.",
+  "kedjesteg": "G0",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "scripts/g0_mandat.sh och tests/db/g0_mandat.sql (G0:s båda mätvärden och kopplingen till den positiva mandatklonen), tests/db/g0_mandat_baslinje.sql, docs/zeus/overlamning/codex-g0-mandat-till-baslinje.md, docs/zeus/reservationer/uppdrag/codex-g0-mandat-till-baslinje.json",
+  "klart": "Samma projekt och låsta krav går via ordinarie underlagssvep och citatgrind. Ett avslag ger ny analys. Rätt baslinje blir en enda fråga; simulerad Proceed sparar målprofilen och planeringssvepet håller sig till högst ett korrekt internt A-uppdrag.",
+  "lage": "Byggs på befintligt kastbart prov i #1220. Modellsvar och ägarattester är syntetiska i försöket. Lokal planeringsinställning är en provförutsättning.",
+  "gren": "codex/g0-mandat-till-baslinje",
+  "pr": 1231
+}
