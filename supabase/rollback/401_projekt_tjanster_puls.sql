@@ -35,6 +35,7 @@ drop function if exists public.zeus_projekt_tjanst_krav_401(uuid);
 drop function if exists public.zeus_projekt_tjanst_varden_401(jsonb);
 drop function if exists public.zeus_projekt_tjanst_traff_401(text, text);
 drop function if exists public.zeus_projekt_tjanst_slag_401(text);
+drop function if exists public.zeus_projekt_tjanst_json_401(text);
 drop function if exists public.zeus_projekt_tjanst_etikett_401(uuid, text, text);
 drop function if exists public.zeus_projekt_tjanst_zeusnyckel_401(uuid);
 drop function if exists public.zeus_projekt_tjanst_lagg_401(uuid, text, text, text, text);

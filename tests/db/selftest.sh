@@ -2737,7 +2737,7 @@ if hoppa 390; then :; elif ! sh "$DIR/projektledare_verkstall_390.sh" "$DB"; the
 # en andra installation stoppas, beteendet 29/29 (en samlad fråga med belopp och val, negationer och planförslag ger
 # inga frågor, ärenden per orsak utan flod, pausade projekt ger inga ärenden, projektbundna nycklar, avstämningens knapp
 # och tak, lease och Vault för Vercel-miljön, stängning, negationsfiltret, frågans text), kvoten 3/3 (25 stillastående
-# projekt) och den automatiska kopplingen 9/9, gröna sviter förblir gröna
+# projekt) och den automatiska kopplingen 10/10, gröna sviter förblir gröna
 # och återställningen ger före-lägets schema (tests/db/projektpuls_401.sh).
 if hoppa 401; then :; elif ! sh "$DIR/projektpuls_401.sh" "$DB"; then echo "prov 401 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.

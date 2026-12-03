@@ -20,9 +20,9 @@
 --   2. Kraven (zeus_projekt_tjanst_krav_401): mandatet salja ger stripe och utskick ger epost. Den godkända planen
 --      (status godkand eller klar, aldrig ett förslag): har den ett strukturerat fält tjanster går det före all fritext;
 --      annars läses bara värdena (inte JSON-nycklarna) i planens delar och i acceptanskriterierna, och en träff räknas
---      inte när en negation (ingen, inget, inga, utan, inte, ej, saknar, no, not, without, don't, nobody, never) står inom
---      sex ord före i samma
---      sats, eller när "behövs ej/inte", "krävs ej/inte" eller "not required" följer; svenska och engelska nyckelord
+--      inte när en negation (ingen, inget, inga, utan, inte, ej, saknar, no, not, without, don't, dont, nobody, never) står
+--      inom sex ord före i samma sats (fönstret slutar också vid men, och, but, and och "utan också"; "inte bara ... utan"
+--      är ingen negation), eller när "behövs ej/inte", "krävs ej/inte" eller "not required" följer; svenska och engelska nyckelord
 --      (hela ord, med böjningar; för stripe betallänk, kassa, checkout och payment link, inte ordet betalning ensamt).
 --      Planeraren och molnet kan också begära en
 --      tjänst uttryckligen (zeus_projekt_tjanst_begar_401, bara service_role).
@@ -218,18 +218,24 @@ begin
 end $$;
 
 -- En träff på ett nyckelord (hela ord: \m...\M) räknas bara när
---   * ingen negation (ingen, inget, inga, utan, inte, ej, saknar, no, not, without, don't, nobody, never) står inom sex
---     ord före, i samma sats: fönstret slutar vid . , ; : ! ? (också vid värdeavgränsaren ' . '), så att en negation inte
---     läcker över (sex ord, inte fem: "utan några som helst krav på inloggning" har negationen sex ord före), och
+--   * ingen negation (ingen, inget, inga, utan, inte, ej, saknar, no, not, without, don't, dont, nobody, never) står
+--     inom sex ord före, i samma sats: fönstret slutar vid . , ; : ! ? (också vid värdeavgränsaren ' . ') och vid
+--     men, och, but, and och "utan också", så att en negation inte läcker över (sex ord, inte fem: "utan några som
+--     helst krav på inloggning" har negationen sex ord före); "inte bara ... utan" är ingen negation, och
 --   * ordet inte följs av "behövs ej", "behövs inte", "krävs ej", "krävs inte" eller "(is) not required".
 create function public.zeus_projekt_tjanst_traff_401(p_text text, p_monster text)
 returns boolean language plpgsql immutable set search_path = public as $$
 declare
   m text[];
+  v_fore text;
 begin
   for m in select regexp_matches(coalesce(p_text, ''),
              '((?:[^\s.,;:!?]+\s+){0,6})(\m(?:' || p_monster || ')\M)((?:\s+[^\s.,;:!?]+){0,3})', 'g') loop
-    continue when coalesce(m[1], '') ~ '(^|\s)(ingen|inget|inga|utan|inte|ej|saknar|no|not|without|don''t|nobody|never)(\s|$)';
+    -- "inte bara X utan Y": allt till och med utan hör till jämförelsen, inte till Y.
+    v_fore := regexp_replace(coalesce(m[1], ''), '^.*\minte\s+bara\M.*\mutan\M', '');
+    -- En konjunktion avslutar fönstret: det som står före den gäller ett annat led.
+    v_fore := regexp_replace(v_fore, '^.*\m(men|och|but|and|utan\s+också)\M', '');
+    continue when v_fore ~ '(^|\s)(ingen|inget|inga|utan|inte|ej|saknar|no|not|without|don''t|dont|nobody|never)(\s|$)';
     continue when coalesce(m[3], '') ~ '^\s+((behövs|krävs)\s+(ej|inte)|(is\s+)?not\s+required)(\s|$)';
     return true;
   end loop;
@@ -258,6 +264,18 @@ returns boolean language sql stable security definer set search_path = public as
                    join zeus_workspaces w on w.id = g.workspace_id
                   where z.id = p_secret and w.slug = 'zeus' and (g.aktiv or g.id = z.id))
 $$;
+
+-- Tolkar text som JSON utan att kunna krascha: annat än ett JSON-objekt ger null (beslutsköns detaljer är ofta fri text).
+create function public.zeus_projekt_tjanst_json_401(p text)
+returns jsonb language plpgsql immutable set search_path = public as $$
+begin
+  if p is null or p !~ '^\s*\{' then
+    return null;
+  end if;
+  return p::jsonb;
+exception when others then
+  return null;
+end $$;
 
 -- Bara värdena i ett JSON-dokument (strängar på alla nivåer), aldrig nycklarna.
 create function public.zeus_projekt_tjanst_varden_401(p jsonb)
@@ -312,6 +330,7 @@ begin
   end if;
   v_text := lower(zeus_projekt_tjanst_varden_401(v_plan) || ' . ' ||
                   zeus_projekt_tjanst_varden_401(v_krit));
+  -- Känd falsk träff: "kassa" i fysisk betydelse (en butikskassa) ger också en fråga; ägaren svarar då nej.
   if zeus_projekt_tjanst_traff_401(v_text, 'betallänk(en|ar)?|kassa(n)?|checkout|stripe|payment links?') then
     perform zeus_projekt_tjanst_lagg_401(p_project, 'stripe', '', 'plan',
       'Den godkända planen eller kriterierna tar betalt; betalningen kräver ett Stripe-konto med nyckel.');
@@ -716,9 +735,9 @@ begin
       -- En fråga per kandidatmängd: efter ett svar ställs den inte om så länge samma nycklar är kandidater.
       update zeus_agarbeslut set status = 'inaktuell'
        where bunt = v_bunt and status = 'vantar'
-         and (detaljer::jsonb -> 'kandidater') is distinct from to_jsonb(v_kand);
+         and (zeus_projekt_tjanst_json_401(detaljer) -> 'kandidater') is distinct from to_jsonb(v_kand);
       if not exists (select 1 from zeus_agarbeslut where bunt = v_bunt and status <> 'inaktuell'
-                       and (detaljer::jsonb -> 'kandidater') = to_jsonb(v_kand)) then
+                       and (zeus_projekt_tjanst_json_401(detaljer) -> 'kandidater') = to_jsonb(v_kand)) then
         insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, prioritet,
                                      rekommendation, alternativ, bunt, kategori, detaljer)
         values ('ovrigt', left('Flera nycklar för ' || zeus_projekt_tjanst_text_401(t.typ) || ': vilken gäller?', 200),
@@ -1002,6 +1021,7 @@ revoke all on function public.zeus_projekt_tjanst_text_401(text) from public, an
 revoke all on function public.zeus_projekt_tjanst_lagg_401(uuid, text, text, text, text) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_projekt_tjanst_traff_401(text, text) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_projekt_tjanst_slag_401(text) from public, anon, authenticated, service_role;
+revoke all on function public.zeus_projekt_tjanst_json_401(text) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_projekt_tjanst_etikett_401(uuid, text, text) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_projekt_tjanst_zeusnyckel_401(uuid) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_projekt_tjanst_auto_401(uuid) from public, anon, authenticated, service_role;

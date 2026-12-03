@@ -285,7 +285,21 @@ insert into prov401 select 29, 'hela ord, sex ords fönster, don''t/nobody: inga
   and zeus_projekt_tjanst_traff_401('data sparas i databasen', 'inloggning(en|ar)?|login|databas(en|er)?')
   and not zeus_projekt_tjanst_traff_401('e-postadress visas för kontakt', 'e-post(en)?|epost(en)?|mejl(et|en)?|e-?mails?')
   -- "notifications by email" är en riktig träff: aviseringar per e-post kräver en e-postleverantör.
-  and zeus_projekt_tjanst_traff_401('notifications by email', 'e-post(en)?|epost(en)?|mejl(et|en)?|e-?mails?');
+  and zeus_projekt_tjanst_traff_401('notifications by email', 'e-post(en)?|epost(en)?|mejl(et|en)?|e-?mails?')
+  and not zeus_projekt_tjanst_traff_401('dont need login', 'inloggning(en|ar)?|login|databas(en|er)?')
+  -- Granskarens fyra meningar: konjunktionen avslutar fönstret, och "inte bara ... utan" är ingen negation.
+  and zeus_projekt_tjanst_traff_401('inte bara en landningssida utan också inloggning för kunder',
+        'inloggning(en|ar)?|logga in|användarkonto(t|n)?|databas(en|er)?|login')
+  and zeus_projekt_tjanst_traff_401('sidan ska inte vara långsam och ha ett kontaktformulär',
+        'kontaktformulär(et|en)?|formulär(et|en)?|nyhetsbrev(et)?|e-post(en)?')
+  and zeus_projekt_tjanst_traff_401('ingen reklam på sidan men ett nyhetsbrev',
+        'kontaktformulär(et|en)?|formulär(et|en)?|nyhetsbrev(et)?|e-post(en)?')
+  and zeus_projekt_tjanst_traff_401('kunden kan inte logga in men får nyhetsbrev',
+        'kontaktformulär(et|en)?|formulär(et|en)?|nyhetsbrev(et)?|e-post(en)?')
+  and not zeus_projekt_tjanst_traff_401('kunden kan inte logga in men får nyhetsbrev',
+        'inloggning(en|ar)?|logga in|användarkonto(t|n)?|databas(en|er)?|login')
+  and not zeus_projekt_tjanst_traff_401('kräver ingen inloggning och ingen databas',
+        'inloggning(en|ar)?|logga in|användarkonto(t|n)?|databas(en|er)?|login');
 insert into prov401 select 28, 'frågan säger exakt vad ägaren gör: slaget, etiketten och att Zeus kopplar själv inom en timme',
   exists (select 1 from zeus_agarbeslut where bunt = 'projektpuls:tjanster:40100000-0000-4000-8000-000000000001'
             and vid_ja like '%etiketten projekt:40100000-0000-4000-8000-000000000001%' and vid_ja like '%slaget stripe%'
@@ -455,10 +469,31 @@ do $$ begin
 exception when others then
   update auto401 set ok = ok and sqlerrm like '%inte bunden%' where nr = 9;
 end $$;
+-- Beslutsköns detaljer är ofta fri text: pulsen får inte krascha på dem, oavsett plan.
+set local session_replication_role = replica;
+insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, status, bunt, detaljer)
+values ('ovrigt', 'Prov 401 fri text', 'Detaljerna är inte JSON.', 'Prov ja', 'Prov nej', 'zeus', 'vantar', null, 'fri text, inte json'),
+       ('ovrigt', 'Prov 401 trasig', 'Detaljerna ser ut som JSON men är trasiga.', 'Prov ja', 'Prov nej', 'zeus', 'nej',
+        (select 'projektpuls:nyckelval:' || id from zeus_projekt_tjanst
+          where project_id = '40100000-0000-4000-8000-20000000000b' and typ = 'stripe'), '{trasig'),
+       ('ovrigt', 'Prov 401 fri text 2', 'Detaljerna är inte JSON.', 'Prov ja', 'Prov nej', 'zeus', 'vantar',
+        (select 'projektpuls:nyckelval:' || id from zeus_projekt_tjanst
+          where project_id = '40100000-0000-4000-8000-20000000000b' and typ = 'stripe'), 'Kandidaterna: tre nycklar');
+set local session_replication_role = origin;
+set local enable_indexscan = off;
+set local enable_bitmapscan = off;
+set local enable_seqscan = on;
+create temp table json401 as select zeus_projektpuls_401() as r;
+reset enable_indexscan;
+reset enable_bitmapscan;
+insert into auto401 select 10, 'detaljer som inte är JSON kraschar inte pulsen, också med en annan plan',
+  (select (r ->> 'fel')::int from json401) = 0
+  and zeus_projekt_tjanst_json_401('fri text') is null and zeus_projekt_tjanst_json_401('{trasig') is null
+  and zeus_projekt_tjanst_json_401('{"a": 1}') = '{"a": 1}'::jsonb;
 select nr, ok, namn from auto401 order by nr;
 do $$ declare n int; begin
   select count(*) into n from auto401 where ok is not true;
-  if n > 0 or (select count(*) from auto401) <> 9 then
+  if n > 0 or (select count(*) from auto401) <> 10 then
     raise exception '401 auto: % av % prov föll', n, (select count(*) from auto401);
   end if;
 end $$;

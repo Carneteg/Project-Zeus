@@ -42,7 +42,7 @@ class Kallor(unittest.TestCase):
     def test_ingen_befintlig_funktion_ersatts(self):
         self.assertNotRegex(utan_kommentarer(SQL), r"(?i)create\s+or\s+replace\s+function")
         self.assertNotRegex(utan_kommentarer(SQL), r"(?i)\b(drop|alter)\s+function")
-        self.assertEqual(len(FUNKTIONER), 28)
+        self.assertEqual(len(FUNKTIONER), 29)
         for namn in FUNKTIONER:
             self.assertTrue(namn.endswith("_401"), namn)
         self.assertNotIn("_398", SQL)
@@ -109,14 +109,20 @@ class Granskningen(unittest.TestCase):
         self.assertIn("'lax $.**.tjanster'", krav)
         self.assertLess(krav.index("tjanster"), krav.index("zeus_projekt_tjanst_traff_401"))
         traff = kropp("zeus_projekt_tjanst_traff_401")
-        self.assertIn("(ingen|inget|inga|utan|inte|ej|saknar|no|not|without|don''t|nobody|never)", traff)
+        self.assertIn("(ingen|inget|inga|utan|inte|ej|saknar|no|not|without|don''t|dont|nobody|never)", traff)
+        self.assertIn("\\m(men|och|but|and|utan\\s+också)\\M", traff)
+        self.assertIn("\\minte\\s+bara\\M.*\\mutan\\M", traff)
+        self.assertIn("Känd falsk träff", krav)
         self.assertIn("{0,6})(\\m(?:' || p_monster || ')\\M)", traff)
         self.assertIn("[^\\s.,;:!?]", traff)
         self.assertIn("(behövs|krävs)\\s+(ej|inte)|(is\\s+)?not\\s+required", traff)
         self.assertNotIn("'betalning|", krav)
         for engelska in ("payment links?", "e-?mails?", "login", "databases?", "custom domain", "api[- ]?keys?"):
             self.assertIn(engelska, krav)
-        for mening in ("betalning via swish", "betalningsvillkor", "kassaflöde", "utan några som helst krav på inloggning",
+        for mening in ("inte bara en landningssida utan också inloggning för kunder",
+                       "sidan ska inte vara långsam och ha ett kontaktformulär",
+                       "ingen reklam på sidan men ett nyhetsbrev", "kunden kan inte logga in men får nyhetsbrev",
+                       "dont need login", "betalning via swish", "betalningsvillkor", "kassaflöde", "utan några som helst krav på inloggning",
                        "nobody needs login", "don''t need login", "e-postadress visas för kontakt", "notifications by email",
                        "behöver ej databas", "saknar databas", "inloggning behövs ej", "no login", "login required",
                        "ingen betalning, men e-post till ägaren", "ingen inloggning. kontaktformulär finns"):
@@ -137,7 +143,10 @@ class Granskningen(unittest.TestCase):
         self.assertIn("x.status = 'vantar_agare'", auto)
         self.assertIn("z.label = t.etikett and w.slug <> 'zeus'", auto)
         self.assertIn("not zeus_projekt_tjanst_zeusnyckel_401(z.id)", auto)
-        self.assertIn("(detaljer::jsonb -> 'kandidater') = to_jsonb(v_kand)", auto)
+        self.assertIn("(zeus_projekt_tjanst_json_401(detaljer) -> 'kandidater') = to_jsonb(v_kand)", auto)
+        self.assertNotIn("detaljer::jsonb", SQL)
+        self.assertIn("exception when others then\n  return null;", kropp("zeus_projekt_tjanst_json_401"))
+        self.assertIn("set local enable_indexscan = off;", PROV_SQL)
         etikett = kropp("zeus_projekt_tjanst_etikett_401")
         self.assertIn("'projekt:' || p_project || ':api'", etikett)
         self.assertIn("'projekt:' || p_project || ':' || p_typ", etikett)
@@ -223,7 +232,7 @@ class AterstallningOchListor(unittest.TestCase):
         self.assertIn('sh "$DIR/projektpuls_401.sh" "$DB"', KEDJA)
         self.assertIn("384, 401 |", CI)
         self.assertIn("projektpuls_401.sql", PROV_SH)
-        self.assertIn("= 41", PROV_SH)
+        self.assertIn("= 42", PROV_SH)
 
     def test_status_och_sha256(self):
         self.assertIn("401", STATUS["ej_i_drift"])
