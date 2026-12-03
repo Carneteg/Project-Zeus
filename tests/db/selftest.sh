@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:4 390:3 395:3"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:4 390:3 395:3 400:1"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -414,6 +414,7 @@ m370plus=""
 m373=""
 m375=""
 m388=""
+m400=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -586,6 +587,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # lägger, och 385:s zeus_ide_underlag_skicka; den prövas sist, på en egen driftlik bas i driftens ordning med 385 före 388
   # (tests/db/g0_388.sh).
   if [ "$(basename "$f")" = "388_g0_intag_och_status.sql" ]; then m388="$f"; continue; fi
+  # 400 (G0-kedjan: innehållsprovet, kvittots ärende, planeringen, stoppvaktens ärenden) ersätter 376:s
+  # bedömning och 356:s planering och nekade försök med md5-kontroll mot driftens källor; den prövas sist, på en egen
+  # driftlik bas i driftens ordning (tests/db/g0_kedja_400.sh).
+  if [ "$(basename "$f")" = "400_g0_kedja.sql" ]; then m400="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2729,6 +2734,13 @@ if hoppa 389; then :; elif ! sh "$DIR/rapportgrindar_389.sh" "$DB"; then echo "p
 # 317:s självtester gröna efteråt, inga kvarlämnade rader, rättigheter som förut, och återställningen ger före-läget; allt
 # i en transaktion som rullas tillbaka (tests/db/agarkort_395.sh).
 if hoppa 395; then :; elif ! sh "$DIR/agarkort_395.sh" "$DB"; then echo "prov 395 misslyckades" >&2; fail=1; fi
+# 400: G0-kedjan efter idébeslutet (testrapport scenario A 2026-12-03; ägarkravet att olika affärsprojekt inte får
+# blockeras). På en egen driftlik bas (382, 384, 385, 386 och 388 sist): stopp vid okänd källa, installation utan skrivna
+# rader och en andra installation, sju projekttyper med en väg till klart var, trasig sida, ärendet och ett nytt prov,
+# det generiska provet med ärende, 376:s gamla väg, svepet, kapplöpningen och tekniska fel i planeringen, stoppvaktens
+# ärenden, gröna sviter före och efter och återställningen (tests/db/g0_kedja_400.sh).
+if hoppa 400; then :; elif [ -z "$m400" ]; then echo "400 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/g0_kedja_400.sh" "$DB"; then echo "prov 400 misslyckades" >&2; fail=1; fi
 # 390: verkställ nästa handling per projekt och följ upp kvitton och hinder i en kastbar kopia.
 if hoppa 390; then :; elif ! sh "$DIR/projektledare_verkstall_390.sh" "$DB"; then echo "prov 390 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.

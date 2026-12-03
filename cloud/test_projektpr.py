@@ -836,7 +836,9 @@ class Publiceringen(Flodet):
         gh.sha_statuses[MERGE_SHA] = [vercel('success')]
         res, db = self.kor_pub(gh, db=KvittoDb(besok_efter=2))
         self.assertTrue(res['ok'])
+        # 400: kraven frågas först; en databas utan 400 (här: inget svar) ger 376:s prov med priser.
         self.assertEqual(db.namn(), ['zeus_byggorder_inlamnad', 'zeus_byggorder_granskad', 'zeus_projekt_publicerad_moln',
+                                     'zeus_projekt_provkrav_moln_400',
                                      'zeus_projekt_webblasarprov_moln', 'zeus_projekt_leveranskvitto_prova',
                                      'zeus_projekt_leveranskvitto_prova'])
         self.assertEqual(self.anrop(db, 'zeus_projekt_publicerad_moln'), [{
@@ -1085,8 +1087,10 @@ class Webblasarprovet(unittest.TestCase):
                '<li><span>01:00</span><span>-2,1 öre</span></li><li>1 234 kr</li></ol>'
                '<footer>Spotpris i öre/kWh</footer></body></html>')
         res = self.kor(dom)
-        self.assertEqual(res, {'gick': True, 'priser': 4, 'exempel': ['45,3 öre', '31,5 öre', '-2,1 öre', '1 234 kr'],
-                               'orsak': None})
+        self.assertEqual({k: res[k] for k in ('gick', 'priser', 'exempel', 'orsak')},
+                         {'gick': True, 'priser': 4, 'exempel': ['45,3 öre', '31,5 öre', '-2,1 öre', '1 234 kr'],
+                          'orsak': None})
+        self.assertNotIn('http_status', res)  # utan 400:s krav görs ingen HTTP-hämtning
         args, kw = self.args[0]
         self.assertEqual(args[-1], self.URL)
         self.assertIn('--dump-dom', args)
@@ -1770,3 +1774,153 @@ class Workflowet(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+# ---------------------------------------------------------------- 400: innehållsprovet för alla projekttyper
+
+class Sidfakta400(unittest.TestCase):
+    """400: molnet räknar det som syns i den färdiga DOM:en; databasen avgör ur projektets kriterier vad som krävs."""
+
+    def test_projekttyper(self):
+        fall = {
+            'informationssida med data': ('<main><p>Värde: <span data-zeus-prov="matvarde">12,4</span> (källa 06:00)</p></main>',
+                                          {'markorer': {'matvarde': '12,4'}, 'priser': 0}),
+            'prissajt': ('<ul><li>31,5 öre</li><li>1 234 kr</li></ul>', {'priser': 2}),
+            'formulär': ('<form action="/api/anmalan"><input name="epost"><button>Skicka</button></form>', {'formular': 1}),
+            'butik': ('<a href="https://buy.stripe.com/test_abc">Köp guiden</a>', {'betalning': 2}),
+            'saas': ('<form><input type="password" name="l"></form><a href="/in">Logga in</a>', {'inloggning': 2}),
+            'innehåll': ('<article><h1>Om tjänsten</h1><p>Text utan siffror.</p></article>', {'priser': 0, 'markorer': {}}),
+        }
+        for namn, (dom, vant) in fall.items():
+            with self.subTest(namn=namn):
+                f = pp.sidfakta('<html><body>' + dom + '</body></html>')
+                for k, v in vant.items():
+                    self.assertEqual(f[k], v, (k, f))
+                self.assertGreater(f['text_tecken'], 0)
+                self.assertEqual(f['konsolfel'], 0)
+
+    def test_trasig_sida(self):
+        dom = '<html><body><p>Värde: <span data-zeus-prov="matvarde"></span></p><script>x()</script></body></html>'
+        logg = ('[1203/032201.1:INFO:CONSOLE(3)] "Uncaught ReferenceError: x is not defined", source: https://zeus-a.vercel.app/ (3)\n'
+                '[1203/032201.2:INFO:CONSOLE(4)] "laddar", source: https://zeus-a.vercel.app/ (4)\n')
+        f = pp.sidfakta(dom, logg)
+        self.assertEqual(f['markorer'], {'matvarde': ''})
+        self.assertEqual(f['konsolfel'], 1)
+
+    def test_webblasarprov_med_krav_hamtar_status_och_api(self):
+        hamtade = []
+
+        def hamta(url):
+            hamtade.append(url)
+            return (404, b'') if url.endswith('.app/') else (200, b'{"status": "ok"}')
+
+        def run(args, **kw):
+            return subprocess.CompletedProcess(args, 0, b'<html><body><p>404</p></body></html>', b'')
+        res = pp.webblasarprov(Webblasarprovet.URL, run=run, binar='/usr/bin/chrome', hamta=hamta,
+                               krav=[{'typ': 'sida'}, {'typ': 'api', 'sokvag': '/api/status'},
+                                     {'typ': 'api', 'sokvag': 'https://annan.se/x'}])
+        self.assertEqual(res['http_status'], 404)
+        self.assertEqual(res['api'], {'/api/status': {'status': 200, 'json': True}})
+        self.assertEqual(hamtade, [ADRESS + '/', ADRESS + '/api/status'])  # bara projektets egen adress
+        self.assertIsNone(res['orsak'])
+
+
+class KvittoDb400(KvittoDb):
+    """400: databasen med kraven ur projektets kriterier. ok avgör om innehållsprovet räknas (som
+    zeus_leveranskvitto_innehall_400); prov_ok är en lista med ett utfall per prov."""
+
+    def __init__(self, *, krav=None, prov_ok=(True,), **kw):
+        super().__init__(**kw)
+        self.krav = krav or [{'typ': 'sida'}, {'typ': 'varden'}]
+        self.prov_ok = list(prov_ok)
+        self.arende = []
+
+    def bedom(self):
+        k = self.kv
+        if k['status'] == 'klar':
+            return dict(k)
+        w = k['webblasarprov']
+        if w is not None and 'ok' in w:
+            k['webblasarprov'] = {'gick': w['gick'], 'priser': 1 if w['ok'] else 0}
+            r = super().bedom()
+            k['webblasarprov'] = w
+            return r
+        return super().bedom()
+
+    def rpc(self, name, args):
+        if name == 'zeus_projekt_provkrav_moln_400':
+            self.rpcs.append((name, args))
+            return {'krav': self.krav, 'generiskt': False}
+        if name == 'zeus_projekt_innehallsprov_moln_400':
+            self.rpcs.append((name, args))
+            ok = self.prov_ok.pop(0) if len(self.prov_ok) > 1 else self.prov_ok[0]
+            self.kv['webblasarprov'] = {'gick': args['p_fakta']['gick'], 'ok': ok and args['p_fakta']['gick']}
+            r = self.bedom()
+            r['innehall'] = {'ok': ok, 'brister': [] if ok else ['inga värden på sidan']}
+            return r
+        if name == 'zeus_projekt_leveranskvitto_arende_400':
+            self.rpcs.append((name, args))
+            self.arende.append(args['p_order'])
+            r = self.bedom()
+            r['arende'] = None if r['status'] == 'klar' else 'a-1'
+            return r
+        return super().rpc(name, args)
+
+
+def fakta_prov(gick=True):
+    anrop = []
+
+    def prov(url, krav=None):
+        anrop.append((url, krav))
+        return {'gick': gick, 'priser': 0, 'exempel': [], 'markorer': {'matvarde': '7'}, 'text_tecken': 40,
+                'konsolfel': 0, 'formular': 0, 'betalning': 0, 'inloggning': 0, 'http_status': 200, 'api': {},
+                'orsak': None if gick else 'webbläsaren blev inte klar'}
+    prov.anrop = anrop
+    return prov
+
+
+class Publiceringen400(Publiceringen):
+    """400: kraven frågas, fakta lämnas, ett andra prov görs före ett ofullständigt kvitto och ärendet öppnas
+    eller stängs. En databas utan 400 ger 376:s väg (Publiceringen ovan)."""
+
+    def test_informationssida_utan_priser_blir_klar(self):
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        db = KvittoDb400(besok_efter=1)
+        res, db = self.kor_pub(gh, prov=fakta_prov(), db=db)
+        self.assertIs(res['publicering']['klar'], True)
+        self.assertEqual(self.anrop(db, 'zeus_projekt_webblasarprov_moln'), [])
+        fakta = self.anrop(db, 'zeus_projekt_innehallsprov_moln_400')[0]['p_fakta']
+        self.assertEqual(fakta['markorer'], {'matvarde': '7'})
+        self.assertEqual(self.prov.anrop[0][1], db.krav)
+        self.assertEqual(db.arende, [self.order['order_id']])  # stänger ett eventuellt ärende
+
+    def test_ofullstandigt_kvitto_far_nytt_prov_och_arende(self):
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        db = KvittoDb400(prov_ok=(False, False))
+        res, db = self.kor_pub(gh, prov=fakta_prov(), db=db)
+        self.assertIs(res['publicering']['klar'], False)
+        self.assertEqual(len(self.anrop(db, 'zeus_projekt_innehallsprov_moln_400')), 2)  # ett nytt prov
+        self.assertEqual(db.arende, [self.order['order_id']])
+        self.assertIn('inga värden på sidan', res['publicering']['text'])
+        self.assertTrue(res['ok'])  # kedjan stoppas aldrig av kvittot
+
+    def test_andra_provet_kan_ge_klar(self):
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        db = KvittoDb400(prov_ok=(False, True))
+        res, db = self.kor_pub(gh, prov=fakta_prov(), db=db)
+        self.assertIs(res['publicering']['klar'], True)
+
+    def test_arendets_fel_stoppar_inget(self):
+        class FelDb(KvittoDb400):
+            def rpc(self, name, args):
+                if name == 'zeus_projekt_leveranskvitto_arende_400':
+                    raise RuntimeError('nätet')
+                return super().rpc(name, args)
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        res, db = self.kor_pub(gh, prov=fakta_prov(), db=FelDb(prov_ok=(False,)))
+        self.assertTrue(res['ok'])
+        self.assertIs(res['publicering']['klar'], False)
