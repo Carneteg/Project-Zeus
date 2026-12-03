@@ -17,3 +17,9 @@ Före rättningen föll `Listor.test_status_och_sha256` eftersom 399:s prov för
 ## Integrering med G0-stapeln och migration 401 den 3 december
 
 På main `aa17722895d87d4d4c2642dfad00d1328f99ba5a` har både 396 och 401 ett eget slutprov. Det gemensamma provet lämnar 396 till 907 och 401 till projektpulsens befintliga prov. När 401 byggde sin egen databas från migrationskatalogen stannade PostgreSQL 16.16 vid 396 med felet ”396 kräver Supabase Realtime med RLS och privat Broadcast”. Med enbart Realtime-testdubbeln på plats föll 396 därför att ordningen lade den före 375:s rolltabell. Fixturen laddar nu testdubbeln och installerar 396 när alla 19 källtabeller finns. 401:s ordinarie beteendeprov och återställning körs sedan med signalen installerad. 907 provar också 396 och fortsätter med 399, 400 och 401. [Reservation och reproduktion](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-7382493997)
+
+## Driftkvitton för 399, 400 och 401 den 3 december
+
+Main `bca0fa4a` har driftkvitton för 399, 400 och 401. Ägarvygrenen behåller huvudgrenens driftordning och alla dess kvitton. Migration 396 ligger kvar bland väntande migrationer med sin egen beskrivning. 399:s prov kräver nu att 399 är i drift och att dess SQL-hash ligger under rätt nummer. Det kontrollerar också att 396:s beskrivning saknar 399:s hash. [Samordning](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-7386462941)
+
+G0/X6:s separata budgeträttning finns i [#1299](https://github.com/Carneteg/Project-Zeus/pull/1299). När den har nått main behöver ägarvygrenen synkas på nytt och granskas på den nya revisionen. Nästa steg för 396 är fristående granskning och ordinarie CI. Den inloggade ägarens kvitto i produktion återstår efter behörig driftsättning.

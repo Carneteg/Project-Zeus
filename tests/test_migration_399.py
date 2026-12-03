@@ -124,7 +124,8 @@ class Rattigheter(unittest.TestCase):
 class Listor(unittest.TestCase):
     def test_status_och_sha256(self):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
-        self.assertIn("399", status["ej_i_drift"])
+        self.assertIn("399", status["i_drift"])
+        self.assertNotIn("399", status["ej_i_drift"])
         sql_sha = "SQL sha256 " + hashlib.sha256((ROOT / "supabase/migrations" / NAMN).read_bytes()).hexdigest()
         text = status["driftordning"]["399"]
         self.assertIn(sql_sha, text)
