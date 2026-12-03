@@ -119,3 +119,47 @@ test('arlighet: nycklar, miljöfiler, service_role och odeklarerade markörer', 
     ok(granskaMall({ ...bas, ...extra }).some((f) => f.includes(ord)), ord);
   }
 });
+
+// ---- supabase-app/tests/rls.js (textgranskningen; det riktiga databasprovet är tests/db/projektmall_rls.sh)
+import { rlsFel } from '../supabase-app/tests/rls.js';
+
+test('rls grönt: rätt policy, citerad roll, ociterat namn, privat schema, vy med security_invoker, trigger', () => {
+  const t = 'create table public.x (id int, user_id uuid);\nalter table public.x enable row level security;\n';
+  for (const sql of [
+    `${t}create policy "a" on public.x for all to authenticated using ((select auth.uid()) = user_id) with check (user_id = auth.uid());`,
+    `${t}create policy a on x for select to "authenticated" using (auth.uid() = user_id);`,
+    'create table private.y (id int);',
+    `${t}create policy "a" on public.x for select to authenticated using (auth.uid() = user_id);\n`
+      + 'create view public.v with (security_invoker = true) as select id from public.x;\n'
+      + 'grant select on public.v to authenticated;\ncreate trigger t before insert on public.x for each row execute function f();',
+  ]) eq(rlsFel(sql), [], sql);
+});
+
+test('rls rött: varje hål som gav falskt grönt', () => {
+  const t = 'create table public.x (id int, user_id uuid);\nalter table public.x enable row level security;\n';
+  const p = (rest) => `${t}create policy "a" on public.x ${rest};`;
+  const ratt = p('for select to authenticated using (auth.uid() = user_id)');
+  for (const [sql, ord] of [
+    ['create table public.x (id int);', 'enable row'], [t, 'saknar policy'],
+    ['create unlogged table public.x (id int);', 'enable row'], ['create temp table x (id int);', 'enable row'],
+    [p('for select to authenticated using (true)'), 'using'],
+    [p('for select to authenticated, anon using (auth.uid() is not null)'), 'exakt authenticated'],
+    [p('for select to authenticated using (auth.uid() is not null)'), 'using'],
+    [p('for select using (auth.uid() = user_id)'), 'exakt authenticated'],
+    [p('for update to authenticated using (auth.uid() = user_id)'), 'with check'],
+    [p('for insert to authenticated with check (auth.uid() = user_id or true)'), 'with check'],
+    [`${t}create policy a on public.x for select to authenticated, anon using (auth.uid() = user_id);`, 'exakt authenticated'],
+    [`${t}create policy "a" on private.x for select to authenticated using (auth.uid() = user_id);`, 'saknar policy'],
+    [`${ratt}\nalter policy "a" on public.x using (true);`, 'alter policy'],
+    [`${ratt}\ncreate view public.v as select * from public.x;`, 'security_invoker'],
+    [`${ratt}\ncreate or replace view v with (security_barrier) as select 1;`, 'security_invoker'],
+    [`${ratt}\ncreate function f() returns int language sql security definer as 'select 1';`, 'security definer'],
+    [`${ratt}\ndo $$ begin execute 'create policy b on public.x using (true)'; end $$;`, 'do-block'],
+    [`${ratt}\ndo $$ begin perform 1; end $$;`, 'do-block'],
+    [`${ratt}\nselect 1; execute p;`, 'execute'],
+    [`${ratt}\ngrant select on public.x to anon;`, 'anon'],
+    [`${ratt}\ngrant select on public.x to authenticated, anon;`, 'anon'],
+    [`${ratt}\ngrant select on public.x to authenticated, "public";`, 'anon/public'],
+    [`${ratt}\nalter table public.x disable row level security;`, 'stänger av'],
+  ]) ok(rlsFel(sql).some((f) => f.includes(ord)), `${ord}: ${sql}`);
+});

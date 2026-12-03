@@ -27,6 +27,19 @@ GEMENSAMMA = (
     'tests/orderfiler.js', 'tests/vercelignore.js', 'tests/vercelignore.test.js',
 )
 LANGSTA_SLUG = 'a' * 30
+
+
+def kraver(*program):
+    """Hoppar över lokalt när programmet saknas, men fäller i CI (miljövariabeln CI satt): där ska node finnas."""
+    saknas = [p for p in program if not shutil.which(p)]
+    if saknas and os.environ.get('CI'):
+        def fall(fn):
+            def prov(self):
+                self.fail(f'{", ".join(saknas)} saknas i CI; mallarnas prov kan inte köras')
+            prov.__name__ = fn.__name__
+            return prov
+        return fall
+    return unittest.skipIf(saknas, f'{", ".join(saknas)} krävs')
 MARGINAL = 1024  # byte under MALL_MAX, så att en byggorder kan växa utan att provisioneringen stannar
 
 
@@ -74,7 +87,7 @@ class Projektmallar(unittest.TestCase):
             self.assertIn('!/api/', regler)
             self.assertFalse(any('supabase' in r for r in regler if r.startswith('!')))
 
-    @unittest.skipUnless(shutil.which('node'), 'node krävs')
+    @kraver('node')
     def test_de_gemensamma_verktygens_prov(self):
         r = subprocess.run(['node', '--test', str(ROOT / 'projektmallar' / 'prov' / 'verktyg.test.mjs')],
                            capture_output=True, text=True, encoding='utf-8')
@@ -88,7 +101,7 @@ class Projektmallar(unittest.TestCase):
                 self.assertRegex((rot / 'index.html').read_text(encoding='utf-8'),
                                  r'<script src="zeus-besok\.js" data-projekt="\{\{slug\}\}" data-zeus-prov="besok"')
 
-    @unittest.skipUnless(shutil.which('npm') and shutil.which('node'), 'npm/node krävs')
+    @kraver('npm', 'node')
     def test_varje_provisionerad_mall_far_gron_npm_test_utan_nycklar(self):
         for namn, rot in MALLAR.items():
             with self.subTest(namn), tempfile.TemporaryDirectory() as tmp:
