@@ -10,7 +10,7 @@ python3 scripts/elpriskollen_k1_releaseprov.py release \
   --team-id TEAM --project-id prj_CXVTv4RCVyMjOCkLPvnYz3BI41M7 --repo-id 1474406672 --git-sha KOMMITT
 ```
 
-`public` läser det offentliga aliasets fem statiska resurser två gånger. `baseline` anger ursprungsversionen, `fixed` den första K1-rättningen och `fixed_with_price_intervals` den provade kombinationen från #1266. Övriga kombinationer ger `different`. Den offentliga observationen saknar commit- och deploymentbindning.
+`public` läser det offentliga aliasets fem statiska resurser två gånger. `baseline` anger ursprungsversionen, `fixed` den första K1-rättningen, `fixed_with_price_intervals` kombinationen med prisintervall och `fixed_with_open_day` efterföljaren som även hanterar en öppen flik över svenskt dygnsskifte. Övriga kombinationer ger `different`. Den offentliga observationen saknar commit- och deploymentbindning.
 
 `release` använder den registrerade projektidentiteten, förväntad full Git-SHA och befintlig `VERCEL_READ_TOKEN` i miljön. Vercels registrerade produktionsalias och fasta driftsättning kontrolleras kring läsningarna. Aliaset behöver en faktiskt rapporterad `updatedAt`. Samtliga bytes måste överensstämma mellan adresserna och vid upprepad läsning. Nekad läsning, aktiv utrullning eller en ändrad release lämnar underlaget okänt. Token används bara i Vercels metadataanrop.
 
@@ -27,3 +27,9 @@ Reservationsspåret bygger på #1253. K1-ändringen ska fortfarande landa i Elpr
 ## K1-omprov på prisintervallrättningen
 
 Produktteamets kandidat kombinerar områdesbyte, svensk prisdag, klockskiften och korrigerade prisintervall. På #1266:s frysta fem filer applicerades patchen `acce9fe46b5904e6dc304050966ca2f9b13821c1eb009cf1acddf584bbe5ba60`. Fingeravtrycken för samtliga fem resultatfiler kontrollerades mot eftermanifestet `b43959fce6c9418e42529eef01a2cc5a3c28f5016c62db36fab26cb662715bf1`. Samma tre K1-kundfall gav 17/21 öre vid samtliga områdesbyten i nätlös Chromium med syntetiska priser. Läsaren kan därför upprepa K1-provet även på denna exakta kombination. K2:s egna prov och produktteamets publiceringskvitto redovisas separat. [Patch och fem filhashar](https://github.com/Carneteg/Project-Zeus/pull/1266#issuecomment-7343754195) · [K2-granskning](https://github.com/Carneteg/Project-Zeus/pull/1266#issuecomment-7343773874)
+
+## K1-omprov på rättningen för en öppen flik
+
+På #1266:s källversion `3462e5cf0c45276af65fe76060f357f0a970751a` applicerades produktpatchen `a33f4ae96b79f0e82fcc4ebcf494ff2000c71104b6340856fcef48a8939f9f93` på de fem filerna efter prisintervallrättningen. Det nya femfilsmanifestet har SHA-256 `e8a03d033f407c2086cecea5ee47d5b3e5d73b818fd331c9eaa14ea6fb343e7e`. Vid svenskt midnattsskifte visade en öppen flik i SE2 det nya dygnets syntetiska pris 44 öre/kWh kl. 18 och laddfönster 09.00–12.00. Kundprovet för dygnsskiftet finns i produktöverlämningen. [Produktpatch och prov](https://github.com/Carneteg/Project-Zeus/tree/3462e5cf0c45276af65fe76060f357f0a970751a/docs/zeus/overlamning/elpriskollen-laddfonster)
+
+På föregående verifierare `2cbfbe11` gav de nya filerna `different` och K1-omprovet uteblev. Med det nya manifestet gav ordinarie `release --replay` nu `fixed_with_open_day` och `replayed_fixed_journey` på testvärden. De tre tidigare områdesbytena gav 17/21 syntetiska öre i nätlös Chromium. Alias, fast driftsättning och Vercelmetadata var kontrollerade testsvar. Produktteamets verifiering i drift kräver den publicerade produktens egen fullständiga Git-SHA och läsbehörighet till rätt Vercelprojekt.

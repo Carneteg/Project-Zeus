@@ -63,21 +63,23 @@ class ReleaseEvidence(unittest.TestCase):
         self.assertIsNone(result["production_release"])
         replay.assert_not_called()
 
-    def test_price_interval_candidate_still_requires_a_stable_release_for_replay(self):
+    def test_reviewed_combinations_still_require_a_stable_release_for_replay(self):
         files = {**LIVE, "/app.js": b"updated area display", "/elpris.js": b"complete price intervals"}
         manifest = "".join(f"{sha256(files[path]).hexdigest()}  {name}\n" for name, path in k1.ASSETS.items())
         def get(host, path, headers, maximum):
             return 200, files[path]
 
-        replay = Mock(return_value={"status": "passed"})
-        with patch.object(k1, "PRICE_INTERVAL_MANIFEST_SHA", sha256(manifest.encode()).hexdigest()):
-            public = k1.verify(get=get, replay=replay)
-            self.assertEqual((public["variant"], public["status"]), ("fixed_with_price_intervals", "observed"))
-            replay.assert_not_called()
-            observer, _ = self.observer()
-            bound = k1.verify(observer=observer, get=get, replay=replay)
-        self.assertEqual((bound["variant"], bound["status"]), ("fixed_with_price_intervals", "replayed_fixed_journey"))
-        replay.assert_called_once_with({name: files[path] for name, path in k1.ASSETS.items()})
+        fixture_digest = sha256(manifest.encode()).hexdigest()
+        for variant in ("fixed_with_price_intervals", "fixed_with_open_day"):
+            with self.subTest(variant=variant), patch.dict(k1.COMBINED_VARIANTS, {fixture_digest: variant}):
+                replay = Mock(return_value={"status": "passed"})
+                public = k1.verify(get=get, replay=replay)
+                self.assertEqual((public["variant"], public["status"]), (variant, "observed"))
+                replay.assert_not_called()
+                observer, _ = self.observer()
+                bound = k1.verify(observer=observer, get=get, replay=replay)
+                self.assertEqual((bound["variant"], bound["status"]), (variant, "replayed_fixed_journey"))
+                replay.assert_called_once_with({name: files[path] for name, path in k1.ASSETS.items()})
 
     def test_baseline_and_later_modified_reference_are_not_the_exact_patch(self):
         different_html = {**LIVE, "/": b"different script entry"}
@@ -164,12 +166,16 @@ class ReferenceAndCLI(unittest.TestCase):
                      "app.js": "c1cbbed85e3aa2196e4ee7ef3d3a1902edc30f96d5dfc50d5c8694a74599006c",
                      "elpris.js": "d29376c8e798005add2c426b433e6d1ca11bb567fb095aae983b70bd62a92bcd",
                      "stil.css": "dcb5bf14078d77c6b74e44f6d4c15722f794ca31db27bfd7b0ae7bbb0c5f4e79"}
-        self.assertEqual(k1.asset_variant(candidate, reference), "fixed_with_price_intervals")
-        for name in candidate:
-            with self.subTest(file=name):
-                self.assertEqual(k1.asset_variant({**candidate, name: "0" * 64}, reference), "different")
-        self.assertEqual(k1.asset_variant({**candidate, "unexpected": "0" * 64}, reference), "different")
-        self.assertEqual(k1.asset_variant({n: d for n, d in candidate.items() if n != "app.js"}, reference), "different")
+        open_day = {**candidate, "app.js": "556e68f4594038e924ddb6317d601ea1ccacc1c1d34acab8d3ff5080338f0229"}
+        for variant, files in (("fixed_with_price_intervals", candidate), ("fixed_with_open_day", open_day)):
+            with self.subTest(variant=variant):
+                self.assertEqual(k1.asset_variant(files, reference), variant)
+                for name in files:
+                    with self.subTest(file=name):
+                        self.assertEqual(k1.asset_variant({**files, name: "0" * 64}, reference), "different")
+                self.assertEqual(k1.asset_variant({**files, "unexpected": "0" * 64}, reference), "different")
+                incomplete = {name: digest for name, digest in files.items() if name != "app.js"}
+                self.assertEqual(k1.asset_variant(incomplete, reference), "different")
 
     def test_exact_reference_changes_only_the_same_app_file_as_1253(self):
         before, after = k1.expected_assets()
