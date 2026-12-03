@@ -99,7 +99,8 @@ def execute(case, checkout, team_id, renew, *, profile=None):
             finally:
                 # The Docker daemon is outside the process group. Its container can
                 # remain when the child that normally cleans it up is interrupted.
-                remove_container(container_name)
+                cleanup_env = {key: value for key, value in env.items() if key != projektslut_prov.TOKEN}
+                remove_container(container_name, run=partial(subprocess.run, env=cleanup_env))
 
 
 def once(project, checkout, team_id, rpc, *, probe=execute):
