@@ -50,11 +50,11 @@ const fri=k.agarTeamHtml(P,'qa',{hamtat:tid,roller:{data:{lage:'ok',rader:[
 ]}}});
 saknar(fri,'Intern modellkonversation');
 const sales=k.agarTeamHtml(P,'sales',{hamtat:tid,roller:{data:{lage:'ok',rader:[]}}});
-har(sales,'Underlag saknas. Oklart om teamet arbetar.');
+har(sales,'Aktuell rollstatus saknas. Oklart om teamet arbetar.');
 const roster=k.agarRollista({ok:true,perRoll:new Map([[P+'|utvecklare',{rad:roll(P,4,'Kodarbete')} ]])},P);
 for(const label of ['Engineering','Development','Customer Intelligence','Sales','Marketing','Customer Care','Finance','Risk &amp; Compliance'])har(roster,label);
 har(roster,'Minst 1 av 8 team');
-har(roster,'Underlag saknas för 7 team');
+har(roster,'Rollstatus saknas för 7 team');
 saknar(roster,'0 av 8');
 
 const projektledare=k.agarTeamHtml(P,'projektledare',{hamtat:tid,projektledare:{

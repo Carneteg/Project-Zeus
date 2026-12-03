@@ -4,6 +4,7 @@ loggar den fasta orsaken, och felorsaken för verification_failed är en fast te
 verifierarens skäl står bara i agent_events. Orsaken skrivs aldrig till stdout (PA L4), och baslinjemålet kräver
 gemena hexsiffror som databasen (PA L2)."""
 import contextlib
+import re
 import io
 import sys
 import unittest
@@ -169,6 +170,33 @@ class FelOrsak(unittest.TestCase):
                 text = worker.agent_fel_orsak({"status": "verification_failed", "feedback": falsk})
                 self.assertEqual(text, "Agenten blev inte godkänd i verifieringen. "
                                        "Verifierarens skäl står i uppdragets agent_events.")
+
+    def test_verifierare_som_kraschar_far_omforsok_men_inte_stopp(self):
+        # G0-körning 2 (2/12): verifieraren kraschade (RuntimeError) och uppdraget gick direkt till felkön.
+        # Ett tekniskt fel ska ge uppdragsvaktens omförsök (382: zeus_tillfalligt_fel matchar exekverare.tillfalliga_fel,
+        # standardvärdet i 042 och driftens värde 2026-12-03), också verifierarens styrflagga; budget, spärr och nödstopp inte.
+        tillfalliga = re.compile(
+            r"timeout|timed out|overloaded|rate.?limit|\b429\b|\b50[0234]\b|\b529\b|connection|temporar|tillfällig"
+            r"|econnreset|remotedisconnected|server disconnected|slutade svara", re.IGNORECASE)
+        stopp_db = re.compile(r"zeus_spärr|vaxel_spärr|budget_spärr|avbrutet av omstart|avvecklat schema", re.IGNORECASE)
+        forled = "Verifieringen kunde inte slutföras; agentens sammanfattning sparades: "
+        for fel in ("RuntimeError: växeln HTTP 502 leverantor_fel: claude: leverantorssvar_osakert",
+                    "RuntimeError: växeln HTTP 409 internt_fel: governance_escalation: [GOVERNANCE_FLAG] Regel: x",
+                    "RuntimeError: Verifierarmodellen avslutade inte sitt utlåtande.",
+                    "URLError: <urlopen error [Errno 104] reset by peer>"):
+            with self.subTest(fel=fel):
+                text = worker.agent_fel_orsak({"status": "verification_failed", "feedback": forled + fel})
+                self.assertIn("verifieraren kunde inte köras", text)
+                self.assertTrue(tillfalliga.search(text), text)
+                self.assertFalse(stopp_db.search(text), text)
+                self.assertNotIn(fel.split(": ", 1)[1], text)  # str(exc) följer aldrig med
+        for fel in ("RuntimeError: växeln HTTP 402 budget_sparr: Uppdragets tak är nått",
+                    "RuntimeError: växeln HTTP 503 nodstopp: nödstoppet är på",
+                    "RuntimeError: växeln HTTP 409 ingen_modell: zeus_spärr: research är spärrad"):
+            with self.subTest(stopp=fel):
+                text = worker.agent_fel_orsak({"status": "verification_failed", "feedback": forled + fel})
+                self.assertFalse(tillfalliga.search(text), text)
+                self.assertIn("verifieraren kunde inte köras (RuntimeError)", text)
 
     def test_utan_feedback_visas_ingen_sammanfattning(self):
         for outcome in ({"status": "verification_failed", "summary": "AGENTENS EGEN TEXT"},

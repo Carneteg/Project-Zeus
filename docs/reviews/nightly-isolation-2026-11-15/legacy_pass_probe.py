@@ -163,6 +163,10 @@ def main():
                 # (how the owner's answer about intent is read). It does not touch the three legacy consumers measured
                 # here.
                 continue
+            if number == 383:
+                # X6 patches 333's plan reader, which is installed later by this probe.
+                # Repository provisioning and approval are outside its three legacy readers.
+                continue
             if number in (370, 371, 372):
                 # 370–372 require 367's isolated production-shaped chain and do not touch these legacy readers.
                 continue
@@ -194,6 +198,11 @@ def main():
                 # 386 requires 352 (352's zeus_pastaende_kontroll and zeus_selftest_underlag_ide_352, checked by md5),
                 # which this probe never installs (see above). 386 only retries a rejected baseline analysis and lets the
                 # current state cite the idea's demand excerpt, not the three legacy consumers measured here.
+                continue
+            if number == 399:
+                # 399 requires the production sources of 279's connection gate, 386 and 335's self-test (checked by md5),
+                # which this probe's base does not reproduce. 399 only changes how a reconcile blocks model connections
+                # and the baseline retry sweep, not the three legacy consumers measured here.
                 continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:

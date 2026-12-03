@@ -183,6 +183,68 @@ class Flodet(unittest.TestCase):
         self.assertNotIn('zeus_byggorder_granskningshinder', db.namn())
         self.assertEqual(len(self.merges(gh)), 1)
 
+    # Rökprovet 41f7adae (2026-12-03): reservgranskaren openai/gpt-6.1-sol svarade med [GOVERNANCE_FLAG], och Växeln gav
+    # 409 när den enda kandidaten flaggat. Utlåtandet blir underkänt med flaggtexten som fynd (råd på PR:en).
+    FLAGGA_41F7 = ('[GOVERNANCE_FLAG] Regelkonflikt: kriterium 4 kräver byggjournal, men ordern tillåter endast index.html '
+                   'och tests/rokprov.test.js; diffen innehåller även två dokumentationsfiler.')
+
+    def _flaggande_granskare(self, meddelande):
+        original = FakeVaxel.create
+
+        def create(fake, **req):
+            if any(t.get('name') == 'utlatande' for t in req.get('tools') or []):
+                fake.anrop.append(req)
+                fake.modeller.clear()  # ett 409 ger inget svar och därmed ingen modell i klienten
+                raise pb.ByggFel(meddelande)
+            return original(fake, **req)
+        return mock.patch.object(FakeVaxel, 'create', create)
+
+    def test_granskarens_styrflagga_blir_underkant_rad_med_fynd(self):
+        gh = FakeGitHub()
+        kontext = {**FakeDb().kontext, 'kriterier': [{'nr': 1, 'text': 'Sidan går att läsa.'},
+                                                     {'nr': 4, 'text': 'Byggjournalen är uppdaterad.'}]}
+        fel = 'växeln HTTP 409 internt_fel: openai/gpt-6.1-sol: governance_escalation: ' + self.FLAGGA_41F7
+        with self._flaggande_granskare(fel[:300 + len('växeln HTTP 409 internt_fel: ')]):
+            res, db, reviewer = self.kor(self.BYGG, gh, db=FakeDb(kontext), granskare=None,
+                                         familjer=lambda: ['anthropic', 'openai'], rad=True)
+        self.assertEqual(reviewer.anrop[0]['las_familjer'], ['openai'])
+        self.assertEqual((res['ok'], res['granskning']), (True, 'underkand'))
+        rad = res['granskningsrad']
+        self.assertEqual(rad['granskare'], 'openai/gpt-6.1-sol')
+        self.assertIn('styrflagga', rad['motivering'])
+        self.assertIn('Regelkonflikt: kriterium 4', rad['motivering'])
+        self.assertEqual([f['nr'] for f in rad['fynd']], [1, 4])
+        self.assertTrue(all('[GOVERNANCE_FLAG] Regelkonflikt' in f['motivering'] for f in rad['fynd']))
+        self.assertEqual(len(self.merges(gh)), 1)
+        self.assertTrue(any('Granskningens råd' in k and 'Regelkonflikt' in k for k in self.kommentarer(gh)))
+
+    def test_vaxelns_svar_vid_flagga_har_formen_som_granskningen_lasar(self):
+        # Växeln (index.ts) svarar efter slingan med den sist flaggande modellen först; klienten (projektbygge.Vaxel)
+        # gör det till "växeln HTTP 409 internt_fel: <meddelande>" och klipper meddelandet vid 300 tecken.
+        index = (Path(pp.__file__).resolve().parents[1] / 'supabase/functions/vaxel/index.ts').read_text(encoding='utf-8')
+        self.assertIn('lastGovernance = `${route.provider}/${route.model}: ${escalation}`;', index)
+        self.assertIn('return json(409, errorBody("internt_fel", lastGovernance, trace, anropId, hoppade));', index)
+        meddelande = ('openai/gpt-6.1-sol: governance_escalation: ' + self.FLAGGA_41F7 + ' x' * 200)[:300]
+        m = pp.STYRFLAGGA.match('växeln HTTP 409 internt_fel: ' + meddelande)
+        self.assertEqual(m.group(1), 'openai/gpt-6.1-sol')
+        self.assertTrue(m.group(2).startswith('[GOVERNANCE_FLAG] Regelkonflikt'))
+
+    def test_andra_vaxelfel_hos_granskaren_ar_fortfarande_tekniska(self):
+        # Bara Växelns form för en styrflagga blir ett utlåtande; ett annat fel, eller en flagga från en okänd modell,
+        # är det tekniska hindret som förut (rad_ej_genomford).
+        for run_id, fel in enumerate(('växeln HTTP 502 leverantor_fel: openai: leverantorssvar_osakert',
+                                      'växeln HTTP 409 internt_fel: governance_escalation: ' + self.FLAGGA_41F7,
+                                      'växeln HTTP 409 ingen_modell: openai/gpt-6.1-sol: governance_escalation: '
+                                      + self.FLAGGA_41F7), 1):
+            with self.subTest(fel=fel[:40]):
+                gh = FakeGitHub()
+                self.work = self.work.parent / f'tekniskt{run_id}'
+                self.work.mkdir()
+                with self._flaggande_granskare(fel):
+                    res, _, _ = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ['anthropic', 'openai'],
+                                         rad=True, run_id=run_id)
+                self.assertEqual((res['ok'], res['granskning']), (True, 'rad_ej_genomford'))
+
     def test_projektvagen_underkant_rad_mergas_och_sparas(self):
         gh = FakeGitHub()
         kontext = {**FakeDb().kontext, 'kriterier': [{'nr': 1, 'text': 'Sidan går att läsa.'}]}

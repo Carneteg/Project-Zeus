@@ -1,5 +1,25 @@
 # Ägarbeslut
 
+## Bemanning och 60/40 den 1 december 2026
+
+Tobias ord i ägaruppdraget [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243):
+
+> Cursor tas bort som aktiv utvecklingspart.
+>
+> - **ChatGPT:** strategisk samordning, prioritering, analys och leveransuppföljning.
+> - **Codex:** teknisk planering, arbetsfördelning, systemutveckling, testning och integrationer.
+> - **Claude:** arkitektur, systemutveckling, databas, felsökning och driftsättning.
+> - **Zeus:** autonom projektledning, modellval, arbetsfördelning och löpande verksamhetsstyrning.
+
+> - 60 % – utveckling och drift av affärsprojekten.
+> - 40 % – utveckling och stabilisering av Zeus.
+
+> Affärsprojekten får inte stå stilla i väntan på att Zeus blir färdigutvecklat. Claude och Codex får utveckla projekten direkt inom respektive mandat. Sådana leveranser redovisas separat från Zeus autonoma leveranser.
+
+Ägaruppdraget anger att kritiska säkerhets- eller driftproblem och det beslutade provet den 11 december går först. För varje avvikelse anges orsak, ansvarig och när arbetet kan återföras till den normala fördelningen. Befintliga mandat, budgetar, projektisolering, oberoende granskning och driftgrindar gäller.
+
+Den operativa arbetsfördelningen står i [ROLLER.md](ROLLER.md) och [BYGGPLAN.json](BYGGPLAN.json). Historiska Cursor-grenar och PR-kvitton behåller sin ursprungliga ägare. Tobias äger merge av denna styrändring.
+
 ## Portföljens mål 2026-12-01
 
 Tobias i Codex-chatten den 1 december, ordagrant.
@@ -101,6 +121,13 @@ Frågan var: "Hur går vi vidare?" Alternativen var att Codex tar över, ett und
 | Tobias ord, ordagrant | Gäller | Betyder i praktiken |
 |---|---|---|
 | "Undantag: Claude pushar" | Rättningen av migration 382 (#1190) | *Claudes tolkning:* ett engångsundantag. Claude lägger samma rättning, med oförändrad SQL och summa, på grenen `codex/382-sjalvtest-kolumn`, eftersom 382 ägs av codex. Undantaget gäller bara den här rättningen och inte andra migrationer. Raden för 382 i reservationsfilen behåller `agare` codex, och spärren ändras inte. Drift-ja för `5b950cf1…` gäller som förut. |
+
+## 2026-11-30 – X6, privat repo före plan-ja
+
+Tobias i Codex-chatten: ”japp då godkänner vi det att zeus får skapa projekt eget privata github repo”. Godkännandet följde förslaget att skapa projektets privata GitHub-repo efter godkänd baslinje. Vercel, byggstart och publicering ligger kvar bakom sina ordinarie grindar.
+
+Tobias 2026-12-01 i Codex formulär: ”Ja, för just #1187”. Frågan gällde om Codex får merga [#1187](https://github.com/Carneteg/Project-Zeus/pull/1187) med den här bokföringen i ägarprotokollet när granskning, CI och övriga tillämpliga villkor är gröna. Ja gäller mergen av just #1187. Ordinarie drift- och G0-grindar gäller.
+
 
 ## 29/11 2026: ägarens ord under dagen
 
@@ -1153,3 +1180,21 @@ På den uttryckliga frågan ”Projektets AGENTS.md ger Claude rollen att merga 
 > Starta driftprov
 
 Detta är engångsmandatet för Codex att genomföra införandet av de fyra ovan angivna rättningarna och det skarpa driftprovet. Det gäller detta tillfälle och de granskade versionerna. Befintliga kontroller av budget, projektspecifikt mandat och migrationernas drift-ja används i genomförandet.
+
+## Produktförslag med huvudagent och underagenter 2026-12-02
+
+Tobias i Codex-chatten, ordagrant:
+
+> I denna modellen skulle en subagent ta fram ett förslag som sedan huvudagenten godkänner efter ettt tag och sedan godkönner jag det
+
+Efter svaret att huvudagenten granskar mot mål, kod och mandat, att Tobias godkänner hela den avgränsade leveransen och att tekniska rättningar inom den inte kräver nya ja svarade Tobias ordagrant:
+
+> Bra. Då gör vi detta till en regel men beskriv tydligt vilken ai modell som gör vad o när respektivr avroopar en huvudagent o subagent.
+>
+> Vad är kvar att lösa innan zeus börjar bygga?
+
+Genomförandebeskrivning i [PRODUKTFORSLAG-AGENTER.md](PRODUKTFORSLAG-AGENTER.md), uppdrag [#1284](https://github.com/Carneteg/Project-Zeus/issues/1284). Codex tolkning: nya produkter och större produktförändringar följer underagentens förslag, huvudagentens belagda granskning och Tobias samlade beslut före bygge. Godkännande sker när underlaget håller, inte efter viss tid. Ett giltigt tidigare ja återanvänds; tekniska rättningar inom godkänd omfattning kräver inget nytt projekt-ja. Modellkandidater, utlösare och svarslängd i beskrivningen är Codex genomförandeförslag, inte Tobias ordagranna modellval. Befintliga modellbehörigheter, mandat, budget och driftgrindar består. Dokumentationen aktiverar inga modellvägar och bevisar ingen automatisk runtime-delegation.
+
+## Mergebeslut för tre styr-PR:er 2026-12-03
+
+På frågan om Codex fick merga #1276, sedan #1246 och #1285 var för sig efter godkänd granskning och grön CI svarade Tobias ordagrant: "Ja, för alla tre namngivna PR:er". Beslutet gäller de tre PR:erna.

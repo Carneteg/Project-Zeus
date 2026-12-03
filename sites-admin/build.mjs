@@ -79,6 +79,7 @@ export function sharedJs(rel) {
 
 // Roadmap-fliken (Tobias 2026-11-24): bara uppdragets synliga fält, ingen hemlighet.
 // Texten ska inte bära strängar ur Mingle/Aurefold-importfilerna (test-v3-projektimport.cjs).
+const BYGGPLAN_FIL = join(DIR, "..", "docs", "zeus", "BYGGPLAN.json");
 const RESERVATIONER_FIL = join(DIR, "..", "docs", "zeus", "RESERVATIONER.json");
 // Nya uppdragsrader ligger som en fil per rad (docs/zeus/reservationer/uppdrag/<id>.json, Tobias 2026-11-29),
 // så att PR:er inte krockar sist i huvudfilen. Samma sammanslagning som ladda() i scripts/reservationer.py:
@@ -158,7 +159,9 @@ export function reservationerPublic() {
       RESERVATIONER_FALT.filter((k) => Object.hasOwn(u, k)).map((k) => [k, scrubReservationerText(u[k], forb)]),
     ),
   );
-  return JSON.stringify({ uppdrag }).replace(/</g, "\\u003c");
+  const plan = JSON.parse(read(BYGGPLAN_FIL));
+  const aktiva_byggare = plan.aktiva_byggare ?? plan.parter.filter((part) => part !== "tobias");
+  return JSON.stringify({ uppdrag, aktiva_byggare }).replace(/</g, "\\u003c");
 }
 
 // Platshållaren när uppdragsraderna inte bäddas in. Samma form som reservationerPublic() ger,
@@ -170,7 +173,7 @@ export const RESERVATIONER_TOM = "null";
 // repots infrastruktur hör inte i deployen (och filen fanns inte alls före K8). Med ett buildCommand och
 // outputDirectory "." hade hela katalogen kopierats, och de två filerna hade börjat publiceras.
 // Bygget skriver därför deployen i en egen katalog med exakt den filyta som serverades före K8.
-export const UTE_UR_DEPLOY = ["vercel.json", "README.md", ".gitignore", "node_modules", ".vercel"];
+export const UTE_UR_DEPLOY = ["vercel.json", "README.md", ".gitignore", "node_modules", ".vercel", "api"];
 
 // Bara ett namn tillåts. Raden efter kontrollen är rmSync med force, och med vilket ettledat namn
 // som helst raderade "--ut src" hela sites-admin/src/ utan en varning (granskningens N1). Namnet är

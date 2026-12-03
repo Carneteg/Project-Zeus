@@ -60,4 +60,11 @@ sjalvtest
 [ "$(ordinarie_avtryck)" = "$fore" ] || fel 'ominstallation ändrade ordinarie kö/kvitton'
 printf '%s\n' '390: självtest 2/2 före och efter återställning; pilotrader arkiverades och ordinarie köer, kvitton och beslut bevarades'
 
-sh "$DIR/acceptansprov_3.sh" "$BASE" "$AGARE"
+# Den gemensamma historiska basen skjuter avsiktligt upp 330 och 363.
+# Det positiva provet på 383:s driftlika schema körs i stoppad_omplanering_367.sh.
+if [ "$(q -c "select to_regprocedure('public.zeus_selftest_kallrepo_import_330()') is null
+    and to_regprocedure('public.zeus_selftest_kritisk_planering_363()') is null")" = t ]; then
+  sh "$DIR/acceptansprov_3.sh" "$BASE" "$AGARE" utan-x6
+else
+  sh "$DIR/acceptansprov_3.sh" "$BASE" "$AGARE"
+fi
