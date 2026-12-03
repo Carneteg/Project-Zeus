@@ -2,7 +2,8 @@
 
 Grupputtrycken läses ur workflowfilerna och räknas ut med en liten utvärderare av GitHubs uttryck (&&, ||, format,
 strängar och inputs.*), så att provet visar vad GitHub faktiskt får: två projekt får olika grupper, samma projekt
-samma grupp i båda flödena, och Zeus egna uppdrag en egen grupp som inget projekt kan få.
+samma grupp i båda flödena, Zeus egna uppdrag en egen grupp som inget projekt kan få, och tom projekt-indata (allt som
+dispatchas tills arbetarnamnet är unikt per körning) samma grupp i alla tre flödena, som förut.
 """
 from __future__ import annotations
 
@@ -97,12 +98,22 @@ class ConcurrencyPerProjekt(unittest.TestCase):
 
     def test_zeus_blockeras_aldrig_av_projekt(self):
         zeus = grupp('zeus-cloud-run.yml')
-        for p in (A, B, 'zeus', ''):
+        for p in (A, B, 'zeus'):
             self.assertNotEqual(grupp('zeus-build-live.yml', projekt=p), zeus, p)
-            if p:
-                self.assertNotEqual(grupp('zeus-cloud-run.yml', projekt=p), zeus, p)
-        self.assertEqual(grupp('zeus-build-live.yml'), 'zeus-cloud-executor-projekt-okant')
-        self.assertEqual(grupp('zeus-cloud-preflight.yml'), zeus)
+            self.assertNotEqual(grupp('zeus-cloud-run.yml', projekt=p), zeus, p)
+
+    def test_tom_projekt_ger_samma_grupp_i_alla_tre_floden(self):
+        """Samma arbetarnamn zeus-cloud i alla körningar: utan projekt får två körningar aldrig gå samtidigt."""
+        grupper = {f: grupp(f) for f in ('zeus-cloud-run.yml', 'zeus-build-live.yml', 'zeus-cloud-preflight.yml')}
+        self.assertEqual(set(grupper.values()), {'zeus-cloud-executor-zeus'}, grupper)
+        self.assertEqual(grupp('zeus-build-live.yml', projekt=''), grupp('zeus-cloud-run.yml', projekt=''))
+
+    def test_villkoret_om_arbetarnamn_star_uttryckligen(self):
+        for text in ((WF / 'zeus-cloud-run.yml').read_text(encoding='utf-8'),
+                     (WF / 'zeus-build-live.yml').read_text(encoding='utf-8'),
+                     (ROOT / '.github' / 'zeus_moln_plats.py').read_text(encoding='utf-8')):
+            self.assertIn('får inte skicka', text)
+            self.assertIn('arbetarnamnet är unikt per körning', text)
 
     def test_ingen_global_seriegrupp_finns_kvar(self):
         for p in WF.glob('*.yml'):
@@ -161,15 +172,55 @@ class GlobaltTak(unittest.TestCase):
         # Nyare körningar och färdiga räknas inte; den egna räknas inte.
         self.assertEqual(self.korning((100, 'in_progress'), (120, 'in_progress'), (80, 'completed'))[0], 0)
 
-    def test_natfel_provas_igen_och_taket_galler_alltid(self):
+    def test_natfel_provas_igen_och_slapps_igenom_nar_tiden_tar_slut(self):
         kod, anrop = self.korning(egen=100, fel=1)
-        self.assertEqual(kod, 0)
-        self.assertEqual(anrop['sov'], 1)
-        kod, _ = self.korning(egen=100, fel=99)
-        self.assertEqual(kod, 75)
+        self.assertEqual((kod, anrop['sov']), (0, 1))
+        # API-fel hela väntetiden: databasen är taket, ingen utebliven start (starter_uteblir) härifrån.
+        self.assertEqual(self.korning((90, 'in_progress'), (95, 'in_progress'), egen=100, fel=99)[0], 0)
+
+    def test_fullt_sedan_api_fel_vid_slutet_slapps_igenom(self):
+        svar = iter([[{'id': 90, 'status': 'in_progress'}, {'id': 95, 'status': 'in_progress'}]] * 2)
+        tid = {'t': 0.0}
+
+        def hamta(*_):
+            try:
+                return next(svar)
+            except StopIteration:
+                raise OSError('nät') from None
+
+        env = {'GITHUB_RUN_ID': '100', 'GITHUB_REPOSITORY': 'o/r', 'GITHUB_TOKEN': 'x', 'ZEUS_PLATS_VANTA_S': '60',
+               'ZEUS_MOLN_MAX_PARALLELL': '2'}
+        self.assertEqual(plats.main(env, hamta=hamta, sov=lambda s: tid.__setitem__('t', tid['t'] + s),
+                                    klocka=lambda: tid['t']), 0)
+
+    def test_bara_zeus_cloud_run_raknas(self):
+        urls = []
+
+        class Svar:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self, *a):
+                return b'{"workflow_runs": [{"id": 1, "status": "in_progress"}]}'
+
+        def urlopen(req, timeout):
+            urls.append(req.full_url)
+            return Svar()
+
+        orig = plats.urllib.request.urlopen
+        plats.urllib.request.urlopen = urlopen
+        try:
+            plats.hamta('https://api.github.com', 'o/r', 'x')
+        finally:
+            plats.urllib.request.urlopen = orig
+        self.assertEqual(len(urls), 2)
+        self.assertTrue(all('/actions/workflows/zeus-cloud-run.yml/runs?status=' in u for u in urls), urls)
 
     def test_taket_har_standard_och_granser(self):
-        self.assertEqual([plats.tak(v) for v in (None, '', 'x', '0', '4', '999')], [3, 3, 3, 1, 4, 20])
+        self.assertEqual([plats.tak(v) for v in (None, '', 'x', '0', '1', '2', '4', '999')], [3, 3, 3, 2, 2, 2, 4, 20])
         self.assertTrue(plats.ledig(10, [{'id': 5, 'status': 'in_progress'}], 2))
         self.assertFalse(plats.ledig(10, [{'id': 5, 'status': 'in_progress'}, {'id': 6, 'status': 'queued'}], 2))
 

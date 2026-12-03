@@ -1,5 +1,6 @@
-# Bara sidan, skriptet och api/ släpps ut; supabase/ publiceras aldrig.
+# Bara sidan, skripten och api/ släpps ut; supabase/ publiceras aldrig.
 /*
 !/index.html
 !/app.js
+!/zeus-besok.js
 !/api/

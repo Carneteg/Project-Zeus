@@ -6,7 +6,7 @@ egna rader i Supabase. Varje byggorder blir en PR mot `main`:
 - `ORDER.md` beskriver ordern: mål, klart när och vilka filer som får ändras.
 - `.github/workflows/ci.yml` kör `npm test` utan nycklar (Supabase och nätet mockade). Byggaren kan inte ändra CI.
 - `PROJEKT.md` är arbetsunderlaget i fem rubriker.
-- `.vercelignore` släpper bara ut `index.html`, `app.js` och `api/`.
+- `.vercelignore` släpper bara ut `index.html`, `app.js`, `zeus-besok.js` och `api/`.
 - `tests/` innehåller proven. `npm test` kör `node --test`, som hittar alla `*.test.js`.
 
 ## Supabase
@@ -15,7 +15,7 @@ egna rader i Supabase. Varje byggorder blir en PR mot `main`:
   `authenticated` som binder raden till `auth.uid()`; `tests/rls.js` fäller annat.
 - `SUPABASE_URL` och `SUPABASE_ANON_KEY` (publik nyckel) sätts i Vercel, aldrig i repot. `api/konfig.js` läser
   `process.env` och lämnar aldrig ut en hemlig nyckel. Utan dem visas varken inloggning eller data.
-- Markörerna `data-zeus-prov` (sida, inloggning, data) läses av leveranskvittot.
+- Markörerna `data-zeus-prov` (sida, besok, inloggning, data) läses av leveranskvittot.
 
 Grenar heter `zeus/p-{{slug}}-<körning>`. I projektrepon (zeus-projekt) räcker grön CI för merge; en modellgranskning är råd, inte krav.
 

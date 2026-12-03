@@ -1,4 +1,4 @@
-// Lika i alla Zeus projektmallar. Prov som kräver Zeus-provision: Project-Zeus tests/test_projektmall*.py.
+// Lika i alla Zeus projektmallar. Verktygens egna prov och Zeus-provisionens: Project-Zeus projektmallar/prov/ och tests/.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

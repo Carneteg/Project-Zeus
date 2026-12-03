@@ -35,10 +35,20 @@ test('migrationerna har RLS på varje tabell; öppna policyer och anon-rättighe
   assert.ok(filer.length > 0);
   for (const f of filer) assert.deepEqual(rlsFel(readFileSync(join(dir, f), 'utf8'), f), [], f);
   const t = 'create table public.x (id int, user_id uuid);\nalter table public.x enable row level security;\n';
-  const p = 'create policy "a" on public.x for select ';
-  for (const [sql, ord] of [[t.split('\n')[0], 'enable row'], [t, 'saknar policy'], [t + p + 'to authenticated using (true);', 'öppen'],
-    [t + p + 'using (auth.uid() = user_id);', 'authenticated'], [t + 'grant select on public.x to anon;', 'anon']]) {
-    assert.ok(rlsFel(sql).some((f) => f.includes(ord)), ord);
+  const p = (rest) => `${t}create policy "a" on public.x ${rest};`;
+  const ratt = p('for all to authenticated using ((select auth.uid()) = user_id) with check (user_id = auth.uid())');
+  assert.deepEqual(rlsFel(ratt), []);
+  assert.deepEqual(rlsFel('create table private.y (id int);'), [], 'private exponeras inte av API:t');
+  for (const [sql, ord] of [[t.split('\n')[0], 'enable row'], [t, 'saknar policy'],
+    [p('for select to authenticated using (true)'), 'using'],
+    [p('for select to authenticated, anon using (auth.uid() is not null)'), 'exakt authenticated'],
+    [p('for select to authenticated using (auth.uid() is not null)'), 'using'],
+    [p('for select using (auth.uid() = user_id)'), 'exakt authenticated'],
+    [p('for update to authenticated using (auth.uid() = user_id)'), 'with check'],
+    [p('for insert to authenticated with check (auth.uid() = user_id or true)'), 'with check'],
+    [`${t}create policy "a" on private.x for select to authenticated using (auth.uid() = user_id);`, 'saknar policy'],
+    [t + 'grant select on public.x to anon;', 'anon']]) {
+    assert.ok(rlsFel(sql).some((f) => f.includes(ord)), `${ord}: ${sql}`);
   }
 });
 

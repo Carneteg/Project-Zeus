@@ -9,7 +9,7 @@
 
   function riktig(u) {
     var m = /^https:\/\/([a-z0-9-]+\.[a-z0-9.-]+)(?::\d+)?(?:[/?#]|$)/i.exec(u);
-    return !!m && !/(^|\.)(invalid|test|example|localhost|local)$|(^|\.)example\.(com|net|org)$/i.test(m[1]);
+    return !!m && !/^[\d.]+$/.test(m[1]) && !/(^|\.)(invalid|test|example|localhost|local)$|(^|\.)example\.(com|net|org)$/i.test(m[1]);
   }
   function el(tag, egen, barn) {
     var e = Object.assign(document.createElement(tag), egen);

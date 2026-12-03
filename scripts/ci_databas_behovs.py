@@ -87,6 +87,8 @@ KANDA = (
     "sites-admin/*",
     "admin/*",
     "projektmall/*",
+    # Projektmallarna (byggare 4): kopieras till projektrepon, kedjan läser dem aldrig.
+    "projektmallar/*",
     "cloud/*",
     "contracts/*",
     "scripts/*",

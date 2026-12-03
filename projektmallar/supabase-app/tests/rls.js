@@ -1,18 +1,45 @@
-// Migrationerna: RLS på varje tabell, policyer bara för authenticated och bundna till auth.uid().
+// Varje tabell i public (som API:t exponerar) har RLS; varje policy gäller exakt authenticated och binder raden
+// med auth.uid() = user_id i using och with check. Schema och tabell läses var för sig.
+const namn = (s) => {
+  const [a, b] = s.replace(/"/g, '').split('.');
+  return b ? `${a}.${b}` : `public.${a}`;
+};
+const ID = '((?:"?[a-z_][a-z0-9_]*"?\\.)?"?[a-z_][a-z0-9_]*"?)';
+const bunden = (uttr) => /^\(*(auth\.uid\(\)=user_id|user_id=auth\.uid\(\))\)*$/.test(
+  (uttr || '').replace(/\s+/g, '').replace(/\(select auth\.uid\(\)\)/g, 'auth.uid()').replace(/\(selectauth\.uid\(\)\)/g, 'auth.uid()'));
+
+// Uttrycket inom parenteserna efter nyckelordet (using / with check), med balanserade parenteser.
+function inom(text, ord) {
+  const m = new RegExp(`\\b${ord}\\s*\\(`).exec(text);
+  if (!m) return null;
+  let d = 0;
+  for (let i = m.index + m[0].length - 1; i < text.length; i++) {
+    d += text[i] === '(' ? 1 : text[i] === ')' ? -1 : 0;
+    if (d === 0) return text.slice(m.index + m[0].length, i);
+  }
+  return null;
+}
+
 export function rlsFel(sql, fil = 'migration') {
   const fel = [];
   const ren = sql.replace(/--.*$/gm, '').toLowerCase();
-  const tabeller = [...ren.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?([a-z_][a-z0-9_]*)"?/g)].map((m) => m[1]);
+  const tabeller = [...ren.matchAll(new RegExp(`create\\s+table\\s+(?:if\\s+not\\s+exists\\s+)?${ID}`, 'g'))]
+    .map((m) => namn(m[1])).filter((t) => t.startsWith('public.'));
+  const rls = new Set([...ren.matchAll(new RegExp(`alter\\s+table\\s+(?:only\\s+)?${ID}\\s+enable\\s+row\\s+level\\s+security`, 'g'))]
+    .map((m) => namn(m[1])));
+  const policyer = [...ren.matchAll(new RegExp(`create\\s+policy\\s+"[^"]*"\\s+on\\s+${ID}([\\s\\S]*?);`, 'g'))]
+    .map((m) => ({ tabell: namn(m[1]), text: m[2] }));
   for (const t of tabeller) {
-    if (!new RegExp(`alter\\s+table\\s+(?:public\\.)?${t}\\s+enable\\s+row\\s+level\\s+security`).test(ren)) {
-      fel.push(`${fil}: ${t} saknar enable row level security`);
-    }
-    const policyer = [...ren.matchAll(new RegExp(`create\\s+policy\\s+"[^"]*"\\s+on\\s+(?:public\\.)?${t}\\b([\\s\\S]*?);`, 'g'))].map((m) => m[1]);
-    if (!policyer.length) fel.push(`${fil}: ${t} saknar policy`);
-    for (const p of policyer) {
-      if (!/\bto\s+authenticated\b/.test(p)) fel.push(`${fil}: policy på ${t} inte bara authenticated`);
-      if (!/auth\.uid\(\)/.test(p)) fel.push(`${fil}: policy på ${t} utan auth.uid()`);
-      if (/\b(using|check)\s*\(\s*true\s*\)/.test(p)) fel.push(`${fil}: öppen policy på ${t}`);
+    if (!rls.has(t)) fel.push(`${fil}: ${t} saknar enable row level security`);
+    if (!policyer.some((p) => p.tabell === t)) fel.push(`${fil}: ${t} saknar policy`);
+  }
+  for (const { tabell: t, text: p } of policyer) {
+    const roller = (/\bto\s+([\s\S]*?)(?=\busing\b|\bwith\s+check\b|$)/.exec(p) || [])[1];
+    if ((roller || '').replace(/\s+/g, '') !== 'authenticated') fel.push(`${fil}: policy på ${t} gäller inte exakt authenticated`);
+    const kommando = (/\bfor\s+(all|select|insert|update|delete)\b/.exec(p) || [, 'all'])[1];
+    if (kommando !== 'insert' && !bunden(inom(p, 'using'))) fel.push(`${fil}: policy på ${t}: using binder inte auth.uid() = user_id`);
+    if (['insert', 'update', 'all'].includes(kommando) && !bunden(inom(p, 'with\\s+check'))) {
+      fel.push(`${fil}: policy på ${t}: with check binder inte auth.uid() = user_id`);
     }
   }
   if (/\bgrant\b[^;]*\bto\s+(anon|public)\b/.test(ren)) fel.push(`${fil}: grant till anon/public`);

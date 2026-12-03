@@ -13,8 +13,10 @@ on:
         type: string
 permissions:
   contents: read
-# En grupp per projekt och en egen för Zeus egna uppdrag: två körningar i samma projekt krockar aldrig, olika
-# projekt kör parallellt och Zeus blockeras inte av projekt. Det globala taket: jobbet plats (.github/zeus_moln_plats.py).
+# En grupp per projekt och en egen för Zeus egna uppdrag (samma uttryck i zeus-build-live.yml): två körningar i samma
+# projekt krockar aldrig och olika projekt kan köra parallellt. Det globala taket: jobbet plats (.github/zeus_moln_plats.py).
+# VILLKOR: databasen får inte skicka projekt förrän arbetarnamnet är unikt per körning. I dag heter varje körning
+# zeus-cloud (cloud_runtime.WORKER_NAME), så tills dess ger tom projekt en enda grupp, zeus, som förut.
 concurrency:
   group: zeus-cloud-executor-${{ inputs.projekt && format('projekt-{0}', inputs.projekt) || 'zeus' }}
   cancel-in-progress: false

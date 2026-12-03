@@ -44,7 +44,8 @@ class Beslut(unittest.TestCase):
                  "docs/LESSONS.md", "docs/reviews/MIGRATION-337-DRIFT-2026-11-23.md", "docs/plan/x.md",
                  "docs/reviews/annan-granskning.md", "supabase/migrations/STATUS.json",
                  "supabase/migrations/DRIFT_JA.json", "sites-admin/v3/src/js/50a-ideer.js", "sites-admin/v3/index.html",
-                 "sites-admin/test-v3-puls.cjs", "admin/index.html", "projektmall/index.html", "README.md", "AGENTS.md",
+                 "sites-admin/test-v3-puls.cjs", "admin/index.html", "projektmall/index.html", "projektmallar/supabase-app/app.js", "projektmallar/mallar.json",
+                 "README.md", "AGENTS.md",
                  ".gitignore", "sites-admin/.gitignore"]
         for h in ("pull_request", "push"):
             with self.subTest(h=h):

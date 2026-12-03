@@ -2,9 +2,13 @@
   "schema": 2,
   "mall": "supabase-app",
   "version": 1,
-  "miljovariabler": ["SUPABASE_URL", "SUPABASE_ANON_KEY"],
+  "miljovariabler": [
+    "SUPABASE_URL",
+    "SUPABASE_ANON_KEY"
+  ],
   "prov": {
     "sida": "alltid",
+    "besok": "alltid",
     "inloggning": "villkor",
     "data": "villkor"
   }

@@ -1,31 +1,37 @@
-// Lika i alla Zeus projektmallar: (1) inget formulär pekar på en låtsad mottagare, ett okopplat syns inte;
-// (2) varje kärnfunktion har data-zeus-prov="<namn>", deklarerad i .zeus/mall.json; (3) inga nycklar i repot.
+// Lika i alla Zeus projektmallar: (1) inget formulär eller ingen plats pekar på en låtsad mottagare, en okopplad
+// plats syns inte; (2) varje kärnfunktion har data-zeus-prov="<namn>", deklarerad i .zeus/mall.json; (3) inga nycklar.
+// Verktygens egna prov ligger i Project-Zeus (projektmallar/prov/verktyg.test.mjs).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-// Tom = inte konfigurerad (ok); /api/... = egen funktion (ok).
+// Låtsad, osäker eller intern mottagare. Tom, relativ adress och mailto: är tillåtna.
 export function latsadAdress(v) {
-  if (!v || /^\/api\/[a-z0-9/_-]+$/i.test(v)) return false;
-  const m = /^https:\/\/([a-z0-9.-]+)(?::\d+)?(?:[/?#]|$)/i.exec(v);
-  return !m || !m[1].includes('.')
+  if (!v || /^mailto:/i.test(v) || !/^[a-z][\w+.-]*:|^\/\//i.test(v)) return false;
+  const m = /^https:\/\/([a-z0-9-]+\.[a-z0-9.-]+)(?::\d+)?(?:[/?#]|$)/i.exec(v);
+  return !m || /^[\d.]+$/.test(m[1])
     || /(^|\.)(invalid|test|example|localhost|local)$|(^|\.)example\.(com|net|org)$/i.test(m[1]);
 }
 
 const utanKommentarer = (t) => t.replace(/<!--[\s\S]*?-->/g, '');
-const attr = (tagg, namn) => (new RegExp(`\\s${namn}\\s*=\\s*"([^"]*)"`, 'i').exec(tagg) || [])[1] ?? null;
+const attr = (tagg, namn) => {
+  const m = new RegExp(`\\s${namn}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(tagg);
+  return m ? m[1] ?? m[2] : null;
+};
 
 export function formularFel(html, fil = 'index.html') {
   const fel = [];
   for (const [tagg] of utanKommentarer(html).matchAll(/<[a-z][^>]*>/gi)) {
-    for (const namn of ['action', 'data-url', 'data-avregistrera-url']) {
-      const v = attr(tagg, namn);
-      if (v !== null && latsadAdress(v)) fel.push(`${fil}: ${namn}="${v}" pekar på en låtsad mottagare`);
+    const id = attr(tagg, 'id') || '';
+    const prov = attr(tagg, 'data-zeus-prov');
+    const plats = id.endsWith('-plats');
+    const namn = ['action', 'formaction', ...(plats || prov ? ['data-url', 'data-avregistrera-url'] : [])];
+    for (const n of namn) {
+      const v = attr(tagg, n);
+      if (v !== null && latsadAdress(v)) fel.push(`${fil}: ${n}="${v}" pekar på en låtsad mottagare`);
     }
-    if (/^<form\b/i.test(tagg) && !attr(tagg, 'action')) fel.push(`${fil}: formulär utan riktig mottagare (action saknas)`);
-    const id = attr(tagg, 'id');
-    if (id && id.endsWith('-plats')) {
+    if (/^<form\b/i.test(tagg) && prov && !attr(tagg, 'action')) fel.push(`${fil}: formuläret ${prov} saknar mottagare`);
+    if (plats) {
       const url = attr(tagg, 'data-url') || '';
-      const prov = attr(tagg, 'data-zeus-prov');
       if (!url && prov) fel.push(`${fil}: #${id} har markör ${prov} men ingen mottagare`);
       if (url && !latsadAdress(url) && !prov) fel.push(`${fil}: #${id} har mottagare men saknar data-zeus-prov`);
     }
@@ -40,13 +46,14 @@ export function textFel(text, fil) {
   const fel = [];
   if (/example\.invalid/i.test(text)) fel.push(`${fil}: nämner example.invalid`);
   for (const re of NYCKLAR) if (re.test(text)) fel.push(`${fil}: liknar en nyckel (${re.source.slice(0, 16)})`);
-  if (/\.(m?js|html)$/.test(fil) && /SERVICE_ROLE/i.test(text)) fel.push(`${fil}: service_role hör inte hemma i mallens kod`);
+  // I api/ får en service_role-nyckel bara läsas från process.env; i sidans kod aldrig.
+  const kod = fil.startsWith('api/') ? text.replace(/process\.env\.\w+/g, '') : text;
+  if (/\.(m?js|html)$/.test(fil) && /SERVICE_ROLE/i.test(kod)) fel.push(`${fil}: service_role hör inte hemma här`);
   return fel;
 }
 
 export function markorerIText(text) {
-  return new Set([...utanKommentarer(text).matchAll(/(?:data-zeus-prov|zeusProv)\s*=\s*["']([a-z0-9-]+)["']/g)]
-    .map((m) => m[1]));
+  return new Set([...utanKommentarer(text).matchAll(/(?:data-zeus-prov|zeusProv)\s*=\s*["']([a-z0-9-]+)["']/g)].map((m) => m[1]));
 }
 
 export function mallfiler(root) {
@@ -76,7 +83,7 @@ export function granskaMall(filer) {
     if (/\.html?$/.test(fil)) fel.push(...formularFel(text, fil));
     if (/\.(html?|m?js)$/.test(fil)) markorerIText(text).forEach((m) => funna.add(m));
     if (/(^|\/)\.env(\.|$)/.test(fil) && fil !== '.env.example') fel.push(`${fil}: miljöfiler checkas aldrig in`);
-    if (fil === '.env.example' && /=[ \t]*\S/.test(text.replace(/^#.*$/gm, ''))) fel.push('.env.example får bara ha namn, inga värden');
+    if (fil === '.env.example' && /=[ \t]*\S/.test(text.replace(/^#.*$/gm, ''))) fel.push('.env.example: bara namn, inga värden');
   }
   for (const [namn, nar] of Object.entries(mall.prov)) {
     if (!['alltid', 'villkor'].includes(nar)) fel.push(`prov ${namn}: okänt läge ${nar}`);

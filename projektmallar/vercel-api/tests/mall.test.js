@@ -33,7 +33,7 @@ function natet(svar = { ok: true }) {
 
 test('.vercelignore släpper ut api/ och sidan, inget annat', () => {
   const regler = readFileSync(join(mall, '.vercelignore'), 'utf8').split('\n').filter((r) => r && !r.startsWith('#'));
-  assert.deepEqual(regler, ['/*', '!/index.html', '!/app.js', '!/api/']);
+  assert.deepEqual(regler, ['/*', '!/index.html', '!/app.js', '!/zeus-besok.js', '!/api/']);
 });
 
 test('api/halsa svarar 200 ok utan konfiguration', async () => {
@@ -44,7 +44,8 @@ test('api/halsa svarar 200 ok utan konfiguration', async () => {
 
 test('mottagaren läses bara från process.env och måste vara en riktig https-adress', async () => {
   assert.equal(mottagare({}), null);
-  for (const fel of ['http://hooks.riktig.se/', 'https://localhost/x', `https://${['example', 'invalid'].join('.')}/x`]) {
+  for (const fel of ['http://hooks.riktig.se/', 'https://localhost/x', `https://${['example', 'invalid'].join('.')}/x`,
+    'https://127.0.0.1/x', 'https://169.254.169.254/x', 'https://[::1]/x', 'https://db.internal/x']) {
     assert.equal(mottagare({ KONTAKT_WEBHOOK_URL: fel }), null, fel);
   }
   assert.equal(mottagare({ KONTAKT_WEBHOOK_URL: RIKTIG }), RIKTIG);
@@ -72,6 +73,11 @@ test('api/kontakt med mottagare: validerar, skickar vidare en gång och svarar 2
   assert.equal(anrop.length, 1);
   assert.equal(anrop[0].url, RIKTIG);
   assert.deepEqual(JSON.parse(anrop[0].opts.body), { typ: 'kontakt', email: 'a@b.co', meddelande: 'Hej' });
+  assert.equal((await post({ email: 'a@b.co', meddelande: 'Hej', webbplats: 'http://spam' })).kod, 202, 'honungsfällan');
+  assert.equal((await post({ email: 'a@b.co', meddelande: 'Hej', extra: 1 })).kod, 400, 'okänt fält');
+  assert.equal((await post({ email: 'a@b.co', meddelande: 'x'.repeat(4001) })).kod, 400, 'för långt meddelande');
+  assert.equal((await post(JSON.stringify({ email: 'a@b.co', meddelande: 'x'.repeat(9000) }))).kod, 413, 'för stor kropp');
+  assert.equal(anrop.length, 1, 'inget av ovanstående skickas vidare');
   natet({ ok: false });
   assert.equal((await post({ email: 'a@b.co', meddelande: 'Hej' })).kod, 502);
 });

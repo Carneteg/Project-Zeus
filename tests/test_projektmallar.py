@@ -1,7 +1,9 @@
 """Zeus-prov för de versionsbundna projektmallarna (statisk, vercel-api, supabase-app).
 
 Mallarnas egna prov (`npm test`) körs här på en provisionerad kopia (template_files med mallens rot), utan nycklar
-och utan nätverk. Registret projektmallar/mallar.json är det som mall_for_plan (cloud/provision.py) väljer ur.
+och utan nätverk, och de gemensamma verktygens prov (projektmallar/prov/verktyg.test.mjs) körs med node.
+Valet av mall är inte kopplat än: byggare 3 kopplar registret projektmallar/mallar.json till provisioneringen
+(cloud/provision.py, mall_for_plan). Tills dess provisioneras alltid statisk.
 """
 from __future__ import annotations
 
@@ -25,6 +27,7 @@ GEMENSAMMA = (
     'tests/orderfiler.js', 'tests/vercelignore.js', 'tests/vercelignore.test.js',
 )
 LANGSTA_SLUG = 'a' * 30
+MARGINAL = 1024  # byte under MALL_MAX, så att en byggorder kan växa utan att provisioneringen stannar
 
 
 class Projektmallar(unittest.TestCase):
@@ -45,7 +48,7 @@ class Projektmallar(unittest.TestCase):
             with self.subTest(namn):
                 files = dict(template_files(LANGSTA_SLUG, root=rot))
                 total = sum(len(t.encode()) for t in files.values())
-                self.assertLessEqual(total, MALL_MAX, (namn, total))
+                self.assertLessEqual(total, MALL_MAX - MARGINAL, (namn, total, MALL_MAX))
                 for f in ('.github/workflows/ci.yml', 'README.md', 'index.html', 'tests/mall.test.js', '.vercelignore'):
                     self.assertIn(f, files)
                 self.assertNotIn('{{slug}}', ''.join(files.values()))
@@ -70,6 +73,20 @@ class Projektmallar(unittest.TestCase):
             regler = (MALLAR[namn] / '.vercelignore').read_text(encoding='utf-8').split()
             self.assertIn('!/api/', regler)
             self.assertFalse(any('supabase' in r for r in regler if r.startswith('!')))
+
+    @unittest.skipUnless(shutil.which('node'), 'node krävs')
+    def test_de_gemensamma_verktygens_prov(self):
+        r = subprocess.run(['node', '--test', str(ROOT / 'projektmallar' / 'prov' / 'verktyg.test.mjs')],
+                           capture_output=True, text=True, encoding='utf-8')
+        self.assertEqual(r.returncode, 0, r.stdout[-4000:] + r.stderr[-2000:])
+
+    def test_alla_mallar_har_besoksraknaren(self):
+        for namn, rot in MALLAR.items():
+            with self.subTest(namn):
+                self.assertEqual((rot / 'zeus-besok.js').read_bytes(), (MALLAR['statisk'] / 'zeus-besok.js').read_bytes())
+                self.assertIn('!/zeus-besok.js', (rot / '.vercelignore').read_text(encoding='utf-8').split())
+                self.assertRegex((rot / 'index.html').read_text(encoding='utf-8'),
+                                 r'<script src="zeus-besok\.js" data-projekt="\{\{slug\}\}" data-zeus-prov="besok"')
 
     @unittest.skipUnless(shutil.which('npm') and shutil.which('node'), 'npm/node krävs')
     def test_varje_provisionerad_mall_far_gron_npm_test_utan_nycklar(self):

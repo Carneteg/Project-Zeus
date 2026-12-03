@@ -64,7 +64,7 @@ test('index.html har tomma platser för väntelista och kontakt, inget färdigt 
 });
 
 test('utan riktig mottagare renderas inget formulär', () => {
-  for (const url of ['', `https://${['example', 'invalid'].join('.')}/x`, 'http://formular.riktig.se/x', 'https://localhost/x']) {
+  for (const url of ['', `https://${['example', 'invalid'].join('.')}/x`, 'http://formular.riktig.se/x', 'https://localhost/x', 'https://10.0.0.1/x']) {
     assert.equal(vantelista(url).plats.children.length, 0, url);
     assert.equal(kontakt(url).plats.children.length, 0, url);
   }
