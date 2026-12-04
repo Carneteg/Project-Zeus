@@ -12,6 +12,12 @@ PROJECTS = ('admin', 'ship', 'sites-admin')
 
 
 class VercelIgnore(unittest.TestCase):
+    def test_ignore_commands_fit_vercel_schema_limit(self):
+        for project in PROJECTS:
+            with self.subTest(project=project):
+                command = json.loads((ROOT / project / 'vercel.json').read_text())['ignoreCommand']
+                self.assertLessEqual(len(command), 256)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -28,6 +34,8 @@ class VercelIgnore(unittest.TestCase):
         # måste bygga om Kommandobryggan fast filen ligger utanför sites-admin/.
         (self.repo / 'docs' / 'zeus').mkdir(parents=True)
         (self.repo / 'docs/zeus/RESERVATIONER.json').write_text('{"uppdrag": []}\n')
+        helper = Path('sites-admin/ignore-build.sh')
+        (self.repo / helper).write_text((ROOT / helper).read_text())
         self.base = self.commit('initial')
 
     def git(self, *args):

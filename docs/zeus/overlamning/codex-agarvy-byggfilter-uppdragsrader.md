@@ -9,3 +9,9 @@ Det lokala provet kör varje projekts riktiga byggfilter på Git-commits som lä
 Den fristående granskningen visade också att en ändring i byggplanens bemanning ändrade den byggda sidan medan Vercel hoppade över bygget. Byggaren läser dessutom projektimportfilerna. Ett utökat Git-prov blev rött för alla tre filerna och grönt när filtret inkluderade byggplanen och importunderlagen. Vercel följer de två inbäddade importerna. En ändring i en importanteckning eller en oanvänd importfil ger noll byggen. Regressionen läser även de importnamn som sidornas källor hänvisar till, så att en framtida ny import täcks av samma prov.
 
 Codex har utfört de lokala proven. Efter ordinarie granskning, CI och publicering kan samma jämförelse göras mot den publicerade revisionen. En uppdragsrad visar tilldelat arbete. Att en utförare har börjat kräver en knuten order och körning.
+
+## Rättning av publiceringsfelet den 4 december
+
+Vercel nekade ignoreCommand på367 tecken (högst256). Det nya längdprovet reproducerade felet. Samma oförändrade filter har flyttats till sites-admin/ignore-build.sh, anropat som sh ignore-build.sh. De verkliga Git-proven kör hjälparen i projektets arbetskatalog även i ytlig klon. Reservation: #1243 kommentar7406345818. Nya tester, fristående granskning och aktuell Vercel-förhandsvisning krävs före merge. Ingen ändring av vilka filer som ska bygga, budget eller publiceringsmandat ingår.
+
+65 riktade Pythonprov och skalsyntax passerar efter rättningen. Längdprovet gav först367>256 och passerar med det nya anropet på18 tecken. Den extraherade filterkroppen är oförändrad.
