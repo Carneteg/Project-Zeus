@@ -36,11 +36,12 @@ def main():
         manifest.append(f"{sha256(data).hexdigest()}  {name}\n")
     fingerprint = sha256("".join(manifest).encode("ascii")).hexdigest()
     variants = {
+        "fb6ae0f75020f8d237a9f4b72a906425a829c8f27077f99d041460c7b543b56a": "leveransdygn",
         "e8a03d033f407c2086cecea5ee47d5b3e5d73b818fd331c9eaa14ea6fb343e7e": "före",
         "a7d63082bd5b0d7e81e9d73b8a1762641f988a158016136c1310a59595b6c47e": "efter",
     }
     if fingerprint not in variants:
-        parser.error("De fem filerna stämmer inte med något av de två låsta manifesten.")
+        parser.error("De fem filerna stämmer inte med något av de låsta manifesten.")
 
     def get(host, path, _headers, _maximum):
         resource = urlsplit(path).path
