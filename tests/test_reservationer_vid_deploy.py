@@ -268,7 +268,8 @@ class Deploykonfigurationen(unittest.TestCase):
         conf = json.loads((ROOT / "sites-admin/vercel.json").read_text(encoding="utf-8"))
         self.assertEqual(conf["buildCommand"], "node build.mjs --reservationer --ut dist")
         self.assertEqual(conf["outputDirectory"], "dist")
-        self.assertIn(RESERVATIONER, conf["ignoreCommand"])
+        self.assertEqual(conf["ignoreCommand"], "sh ignore-build.sh")
+        self.assertIn(RESERVATIONER, (ROOT / "sites-admin/ignore-build.sh").read_text(encoding="utf-8"))
 
     def test_utkatalogen_ar_ignorerad_i_git(self):
         # Regeln ligger i sites-admin/.gitignore, inte i repots. En ändring av en okänd rotfil
@@ -331,3 +332,4 @@ class Deploykonfigurationen(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

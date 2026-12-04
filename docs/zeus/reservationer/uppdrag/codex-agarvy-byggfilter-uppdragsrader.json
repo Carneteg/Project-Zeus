@@ -6,7 +6,7 @@
   "reserv": "claude",
   "granskare": "fristående underagent på exakt revision",
   "status": "pågår",
-  "skrivomrade": "sites-admin/vercel.json, cloud/test_vercel_forhandsvisning.py, tests/test_vercel_ignore.py samt egen uppdragsrad och överlämning. sites-admin/ignore-build.sh (samma filter, kort ignoreCommand inom Vercels schema).",
+  "skrivomrade": "sites-admin/vercel.json, cloud/test_vercel_forhandsvisning.py, tests/test_vercel_ignore.py samt egen uppdragsrad och överlämning. sites-admin/ignore-build.sh (samma filter, kort ignoreCommand inom Vercels schema). tests/test_reservationer_vid_deploy.py (oförändrat registerkrav via nya hjälparen).",
   "klart": "Det ordinarie byggfiltret tar med en separat uppdragsrad. Klientproven passerar och den publicerade roadmapen återger uppdragen i den publicerade revisionen.",
   "lage": "Fyra uppdragsrader saknades i den publicerade sidan vid jämförelsen med 5963f188. Samordning i #143, kommentar 7404239423.",
   "gren": "codex/agarvy-byggfilter-uppdragsrader",

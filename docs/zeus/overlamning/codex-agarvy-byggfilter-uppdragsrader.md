@@ -15,3 +15,5 @@ Codex har utfört de lokala proven. Efter ordinarie granskning, CI och publiceri
 Vercel nekade ignoreCommand på367 tecken (högst256). Det nya längdprovet reproducerade felet. Samma oförändrade filter har flyttats till sites-admin/ignore-build.sh, anropat som sh ignore-build.sh. De verkliga Git-proven kör hjälparen i projektets arbetskatalog även i ytlig klon. Reservation: #1243 kommentar7406345818. Nya tester, fristående granskning och aktuell Vercel-förhandsvisning krävs före merge. Ingen ändring av vilka filer som ska bygga, budget eller publiceringsmandat ingår.
 
 65 riktade Pythonprov och skalsyntax passerar efter rättningen. Längdprovet gav först367>256 och passerar med det nya anropet på18 tecken. Den extraherade filterkroppen är oförändrad.
+
+Fulla Pythonjobbet144930727760 gav ett ytterligare följdfel: deploykonfigurationens äldre prov sökte registervägen direkt i ignoreCommand. Samma krav kontrolleras nu i den verkliga hjälparen, tillsammans med det fasta korta anropet.66 riktade tester passerar. Ingen körbar kod ändras i denna följdrättning. Skrivområdet anmäldes i #1243 kommentar7406611400. Ny exakt granskning och CI krävs.
