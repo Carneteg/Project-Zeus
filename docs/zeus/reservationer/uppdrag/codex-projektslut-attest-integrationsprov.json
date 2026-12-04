@@ -1,0 +1,16 @@
+{
+  "id": "codex-projektslut-attest-integrationsprov",
+  "vad": "Lägg ett ordinarie PostgreSQL-prov för överlämningen från 397 till 143 och visa öppna förvillkor för den fristående konsumenten.",
+  "kedjesteg": "C7 efter #1257/397 och före 143:s leveransattest",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "tests/db/projektslut_attest_143_konsument.sql, endast anropet till det provet i tests/db/elpriskollen_mottagarkvitto_393.sh, egen uppdragsrad och överlämning",
+  "klart": "Ordinarie nätlösa PG16-provet granskar bevarad krav- och byggproveniens från 397 och redovisar den äldre 143-gränsen. Det strikta läget visar öppna förvillkor med ett misslyckat prov. Inga produktionsobjekt skrivs.",
+  "beroenden": "#1243, fryst #1257 5bc82bded2ab5d138514791a3a0d432e2b6a399f och befintlig 143",
+  "kraver_tobias": "Ordinarie grindar vid eventuell merge enligt gällande mandat.",
+  "lage": "Provdelen reserverad i #143, kommentar 7343726811. Den riktiga efterföljande 143-konsumenten ingår inte i reservationen.",
+  "gren": "codex/projektslut-attest-integrationsprov",
+  "pr": 1275
+}

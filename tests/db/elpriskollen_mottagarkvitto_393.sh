@@ -61,6 +61,12 @@ if [ -f "$handoff" ]; then
     AGARE_397=$(sed -n "s/^  agare constant text := '\(.*\)';$/\1/p" "$DIR/leveranskvitto_376_driftlik.sql")
     test -n "$AGARE_397"
     q -v "projekt=$P" -v "agare=$AGARE_397" -f "$DIR/projektslut_kravunderlag_397.sql"
+    case "${ZEUS_C7_KRAV_KONSUMENT:-0}" in 0|1) ;; *) exit 1 ;; esac
+    if PGOPTIONS="${PGOPTIONS:-} -c zeus.k4_test_fixture=ogiltig" q -f "$DIR/projektslut_attest_143_konsument.sql" >"$TMP/nekad143" 2>&1; then
+      echo '143: provet gav godkänt med ogiltig fixturmarkering' >&2; exit 1
+    fi
+    grep -q 'C7_143_PROVBAS' "$TMP/nekad143" || { cat "$TMP/nekad143" >&2; exit 1; }
+    q -v "projekt=$P" -v "krav_c7_konsument=${ZEUS_C7_KRAV_KONSUMENT:-0}" -f "$DIR/projektslut_attest_143_konsument.sql"
     q -1 -f "$REPO/supabase/rollback/397_projektslut_kravunderlag.sql"
     schema >"$TMP/efter397"
     cmp "$TMP/fore397" "$TMP/efter397"
