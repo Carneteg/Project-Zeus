@@ -166,6 +166,10 @@ jobs:
         run: |
           python3 -m pip install --quiet "playwright==1.56.0"
           google-chrome --version
+      - name: Elpriskollens sidvisning i Chromium (syntetisk mottagare)
+        env:
+          ZEUS_KRAV_WEBBLASARE: "1"
+        run: python3 -m unittest cloud.test_elpriskollen_receipt -v
       - name: Användarresa i webbläsare, idé från fil (Supabase fejkad)
         env:
           ZEUS_KRAV_WEBBLASARE: "1"
