@@ -1,0 +1,8 @@
+{
+  "nummer": 408,
+  "agare": "claude",
+  "gren": "claude/ett-agarkort-408",
+  "pr": null,
+  "syfte": "Ett ägarkort per projekt (Tobias 2026-12-04: \"kör borttagning 1–4\", punkt 1). Ägarens ja på idékortet (\"Bygg <idé> för högst <budget> kr\") räknas också som Proceed, avsikt och planens ja för samma projekt: avsiktsfrågan läggs in som omklassificerad när inget i projektet väntar på avsikten, och Proceed och planens ja svaras med källan agarkort_408 och verkställs av de befintliga svarstriggrarna när planen ryms i budgeten (400) och baslinjen inte ändrar målgrupp eller omfattning. Tre nya triggrar och fjorton funktioner (två av dem bara för självtestet); zeus_agarens_session (237) ersätts med en rad (sann också inom 408:s verkställning av Proceed, prövat på anropsstacken). Idékortets knapp i Kommandobryggan v3 säger \"Bygg X för högst Y kr\". 405, 406 och 407 rörs inte. Kräver 237, 253, 265, 317, 332, 400 och 404 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, docs/zeus/CI.md och legacy_pass_probe.py.",
+  "status": "reserverad"
+}

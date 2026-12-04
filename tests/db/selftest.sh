@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:2 361:1 363:1 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:4 390:3 395:3 403:3 404:4 392:3 399:1 400:1 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:2 361:1 363:1 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:4 390:3 395:3 403:3 404:4 392:3 399:1 400:1 401:2 408:1"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -444,6 +444,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 404 (spärren mot tekniska frågor i ägarens kö) kräver 401 och 403 som i drift och prövas på en egen driftlik bas i slutprovet
   # (tests/db/agarko_404.sh).
   if [ "$(basename "$f")" = "404_agarko_sparr.sql" ]; then continue; fi
+  # 408 (ett ägarkort per projekt) ersätter 237:s zeus_agarens_session och prövas på en egen driftlik bas i slutprovet
+  # (tests/db/agarkort_408.sh).
+  if [ "$(basename "$f")" = "408_ett_agarkort.sql" ]; then continue; fi
   # 399 (reconcile spärrar bara den berörda modellen; ett tekniskt fel förbrukar inget baslinjeförsök) ersätter 273:s
   # grind, 279:s interna grind och 386:s hantering; den kräver 386 som i drift och prövas på en egen driftlik bas
   # (tests/db/avstamning_399.sh, slutprov 399).
@@ -2784,6 +2787,11 @@ if hoppa 403; then :; elif ! sh "$DIR/tekniska_kort_403.sh" "$DB"; then echo "pr
 # syns i kön, 253:s affärsbeslut och undantagen, svepet med lost_av och vyn), gröna sviter förblir gröna och återställningen ger före-lägets schema
 # (tests/db/agarko_404.sh).
 if hoppa 404; then :; elif ! sh "$DIR/agarko_404.sh" "$DB"; then echo "prov 404 misslyckades" >&2; fail=1; fi
+# 408: ett ägarkort per projekt (Tobias 2026-12-04, "kör borttagning 1–4"). På en egen driftlik bas med 404:
+# installation, självtest 5/5 utan kvarlämnade rader, en andra installation stoppas, beteendet 12/12 (vattenbyggets väg
+# utan kort till ägaren, plan över budget, nej, ny målgrupp, ägarsteg, avsikt som väntar, tekniskt kort, falskt ja),
+# gröna sviter förblir gröna och återställningen ger före-lägets schema (tests/db/agarkort_408.sh).
+if hoppa 408; then :; elif ! sh "$DIR/agarkort_408.sh" "$DB"; then echo "prov 408 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac
