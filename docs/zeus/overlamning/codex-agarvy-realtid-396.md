@@ -33,5 +33,11 @@ I kastbar PostgreSQL 16 avbröts både 403:s och 404:s ordinarie prov när 396 k
 ## Integrering med 393 den 4 december
 
 Codex integrerar main `b9a7530aafe4fbe8c92f6a9b91128bf6979c7265` med tidigare godkända `b4acfc2ccd359fa9116b2b968865042ea200504e`. Enda överlappande konflikt är STATUS. Hela huvudgrenens driftmetadata och väntande 393 bevaras; bara 396:s egna väntande post tillkommer. Alla övriga inkommande filer behåller huvudgrenens blobbar och alla egna sakändringar behåller föregående granskade innehåll. Reservation anmäld i #1243, kommentar 7405521364. Ny fristående granskning och full CI inklusive G0/X6 och separat privat-signalprov krävs före merge. Ingen produktionsmigration, aktivering eller ny ägarsessionsverifiering ingår.
- 
+
 Lokalt verifierades 638 tillgängliga filer mot kandidatens Git-blobbar. 63 riktade Pythonprov samt syntaxkontroll av åtta skalskript passerade. Detta är inte en ny PostgreSQL-, Realtime- eller Chromiumkörning; tidigare nativebevis är ärvt och aktuell CI följs separat.
+
+## Efter driftkvittot för migration 405 den 4 december
+
+På main `6d4f9bdc` är 405 i drift och 396 väntar. I provet av installationen som redan gjorts av 405 försökte den historiska basen läsa 396 före Realtime och stannade. Den basen hoppar nu över 396. I 907 installeras och provas den privata signalen på samtliga 19 källtabeller.
+
+I en separat PostgreSQL 16.16-kopia provades både 396 före 405 och 405 före 396. I båda ordningarna fanns de 19 signaltriggrarna, 405:s självtest gav 9/9 och beteendeprovet gav 11/11. Slutschemat var identiskt och varje återställning i omvänd ordning gav tillbaka det föregående schemat. De fyra migrations- och återställningsfilerna är byteidentiska med sina respektive källrevisioner. Det skarpa kvittot för ägarens inloggade vy återstår efter behörig driftsättning av 396. [Samordning och reservation](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-7412818847)
