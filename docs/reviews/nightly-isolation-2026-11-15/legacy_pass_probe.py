@@ -232,6 +232,12 @@ def main():
                 # check and the baseline, intent, plan and budget answer paths), and 404 is skipped above. 408 only lets the owner's yes on the idea card count as
                 # Proceed, intent and plan approval for the same project, not the three legacy consumers measured here.
                 continue
+            if number == 410:
+                # 410 checks the md5 of 390's step, 357's view zeus_fasgrind_status and the self-tests of 230, 253, 262 and
+                # 388 it amends (357 and 388 are deferred or skipped above), so its check at the top stops in this probe.
+                # 410 only changes how the project manager (390) treats owner cards, the time before the first plan and the
+                # launch gate's product proof, not the three legacy consumers measured here.
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path
