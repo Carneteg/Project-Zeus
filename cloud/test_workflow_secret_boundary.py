@@ -16,7 +16,9 @@ WORKFLOWS = {
     ".github/workflows/zeus-build-live.yml": {
         # Publiceringen av typ 'zeus' går via appen Zeus byggare (vars.ZEUS_BYGGARE_APP_ID och nyckeln),
         # bara i publiceringssteget; den tidigare separata skrivtoken-hemligheten fanns aldrig i miljön.
-        "blob": "bce2e1227814304c3ad19814dffe8857f95e6087",
+        # Byggare 4 (parallell körning per projekt): indata projekt, samma concurrency-uttryck som zeus-cloud-run.yml
+        # (tom projekt = gruppen zeus) och projekt-id-kontroll i gate; inga hemligheter flyttade.
+        "blob": "1523d1dce21b07c1628884bfeecce2237d284c3c",
         "jobs": {
             "prepare": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_PRODUKTER_TOKEN"},
             "agent": {"SUPABASE_SERVICE_ROLE_KEY"},
@@ -46,7 +48,9 @@ WORKFLOWS = {
     ".github/workflows/zeus-cloud-run.yml": {
         # 172 (#287): korning_id in, cloud/v172_dispatch.py runs; the secrets only in the same last step.
         # 250: appens nyckel (Zeus byggare) för att planeraren ska läsa projektets privata repo.
-        "blob": "294d5c80ac269bab690546ca8eb5c8fe210d95d2",
+        # Byggare 4: indata projekt, concurrency per projekt och jobbet plats (globalt tak, bara github.token med
+        # actions: read, ingen miljö). Hemligheterna kvar i run_once steg 7.
+        "blob": "7c277eb51d3b29a159575797f6079ec967d9e7cf",
         "jobs": {"run_once": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"}},
         "placements": [("run_once", 7, "SUPABASE_SERVICE_ROLE_KEY"), ("run_once", 7, "ZEUS_BYGGARE_APP_KEY")],
     },

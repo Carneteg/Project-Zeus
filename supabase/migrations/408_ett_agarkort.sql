@@ -464,7 +464,8 @@ create trigger zeus_projektanalys_agarkort_408 after update of agarbeslut_id on 
 -- Anropsstacken som ramar, innerst först. Varje rad ska gå att tolka: en PL/pgSQL-ram, en SQL-funktions ram eller en
 -- (ev. flerradig) SQL-sats eller ett uttryck; annars null. En ram får sitt namn bara när funktionen säkert ligger i
 -- schemat public: namnet är kvalificerat med public., eller okvalificerat och ingen funktion med samma namn finns i
--- något annat schema. Annars blir ramen '-'.
+-- något annat schema. Annars blir ramen '-'. Ett anonymt DO-block (exakt "PL/pgSQL function inline_code_block line N at
+-- ...", driftflödets torrkörning kör självtesterna så) går att tolka och blir också '-'.
 create function public.zeus_agarkort_ramar_408(p_kontext text)
 returns text[] language plpgsql stable set search_path = public, pg_temp as $$
 declare
@@ -485,7 +486,8 @@ begin
       i_sats := substring(rad from position('"' in rad) + 1) !~ '"$';
       continue;
     end if;
-    nm := coalesce(substring(rad from '^PL/pgSQL function ((?:[a-z0-9_]+\.)?[a-z0-9_]+)\(.*\) (?:line [0-9]+ at |while |during ).+$'),
+    nm := coalesce(case when rad ~ '^PL/pgSQL function inline_code_block line [0-9]+ at .+$' then '-' end,
+                   substring(rad from '^PL/pgSQL function ((?:[a-z0-9_]+\.)?[a-z0-9_]+)\(.*\) (?:line [0-9]+ at |while |during ).+$'),
                    substring(rad from '^SQL function "([a-z0-9_]+)" (?:statement [0-9]+|during startup|during inlining)$'));
     if nm is null then
       return null;
