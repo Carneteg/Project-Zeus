@@ -88,8 +88,14 @@ class Ordern(unittest.TestCase):
         self.assertIn('- CI grön', t)
         self.assertIn('`src/*`', t)
 
+    def test_order_md_kan_lasas_av_tidigare_provisionerade_mallar(self):
+        # Äldre installerade mallar kontrollerar både rubriken och förklaringen till listan.
+        t = pb.order_md(order())
+        self.assertIn('Får ändras', t)
+        self.assertRegex(t, r'(?i)backticks|`sokvag`|sökvägar')
+
     @unittest.skipUnless(shutil.which('node'), 'Projektmallens prov kräver Node')
-    def test_genererade_orderfiler_i_provisionerad_mall(self):
+    def test_byggarens_order_md_i_provisionerad_mall(self):
         byggorder = order(sokvagar=['index.html', 'tests/skeleton.test.js'])
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
@@ -98,22 +104,23 @@ class Ordern(unittest.TestCase):
                 fil.parent.mkdir(parents=True, exist_ok=True)
                 fil.write_text(innehall, encoding='utf-8')
             (repo / 'ZEUS-PROJECT.json').write_text('{"schema": 1}\n', encoding='utf-8')
+            # run_order skriver samma rotfil även vid import. Det avgränsade importkvittot hör till PR:en.
+            (repo / 'ORDER.md').write_text(pb.order_md(byggorder), encoding='utf-8')
+            prov = subprocess.run(['node', '--test'], cwd=repo, capture_output=True, text=True)
+            self.assertEqual(prov.returncode, 0, prov.stdout + prov.stderr)
 
-            for typ, md in [('byggorder', pb.order_md(byggorder)),
-                            ('importorder', pb.import_order_md(byggorder, {}))]:
-                with self.subTest(typ=typ):
-                    (repo / 'ORDER.md').write_text(md, encoding='utf-8')
-                    prov = subprocess.run(['node', '--test', '--test-name-pattern=ORDER.md'],
-                                          cwd=repo, capture_output=True, text=True)
-                    self.assertEqual(prov.returncode, 0, prov.stdout + prov.stderr)
-
-                    lasare = """
-                        import { readFileSync } from 'node:fs';
-                        import { lasFarAndras } from './tests/orderfiler.js';
-                        console.log(JSON.stringify(lasFarAndras(readFileSync('ORDER.md', 'utf8'))));
-                    """
-                    ut = subprocess.check_output(['node', '--input-type=module', '-e', lasare], cwd=repo)
-                    self.assertEqual(json.loads(ut), byggorder['sokvagar'])
+            nekade = ['ORDER.md', 'tests/mall.test.js', 'secret.txt', 'src/index.html']
+            lasare = """
+                import { readFileSync } from 'node:fs';
+                import { lasFarAndras, filerUtanforOrder } from './tests/orderfiler.js';
+                const md = readFileSync('ORDER.md', 'utf8');
+                console.log(JSON.stringify([lasFarAndras(md), filerUtanforOrder(md, process.argv.slice(1))]));
+            """
+            andrade = byggorder['sokvagar'] + nekade
+            svar = subprocess.run(['node', '--input-type=module', '-e', lasare, *andrade],
+                                  cwd=repo, capture_output=True, text=True)
+            self.assertEqual(svar.returncode, 0, svar.stderr)
+            self.assertEqual(json.loads(svar.stdout), [byggorder['sokvagar'], nekade])
 
 
 class Katalogen(unittest.TestCase):

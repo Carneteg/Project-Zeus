@@ -211,6 +211,12 @@ def main():
                 # threshold and hindrance by md5), and both are skipped above. 404 only classifies new waiting rows in the
                 # owner's queue by bunt prefix and adds lost_av to zeus_arende, not the three legacy consumers measured here.
                 continue
+            if number == 405:
+                # 405 checks the md5 of 262's zeus_workflow_dispatch and 332's zeus_projekt_infra_ta and runs its own
+                # self-test, which needs the production chain (334's mandate, 332's start readiness). 405 only starts the
+                # provisioning workflow for a new project whose infrastructure waits, not the three legacy consumers
+                # measured here.
+                continue
             if number == 403:
                 # 403 replaces 401's zeus_projektpuls_401 (checked by md5) and reads 272's and 269's cards; 401 is skipped
                 # above, so its check at the top stops in this probe. 403 only closes stale technical cards in the owner's

@@ -1,14 +1,14 @@
 {
   "id": "codex-g0-orderfil-sokvagar",
-  "vad": "Låt en genererad ORDER.md klara den befintliga projektmallens orderprov.",
+  "vad": "Pröva byggarens genererade rotorder med den provisionerade projektmallens riktiga prov och sökvägsläsare.",
   "kedjesteg": "G0, från tagen byggorder till projektets egna prov.",
   "byggare": "codex",
   "reserv": "claude",
   "granskare": "fristående Codex-underagent",
   "status": "pågår",
-  "skrivomrade": "cloud/projektbygge.py, cloud/test_projektbygge.py, egen uppdragsrad och överlämning",
-  "klart": "Mallens riktiga orderprov godtar både vanlig och importerad order. Mallens läsare får exakt orderns tillåtna sökvägar.",
-  "lage": "Reserverad i #143, kommentar 7409509218, efter vattenorderns stopp. Båda orderformaten är prövade lokalt.",
+  "skrivomrade": "cloud/test_projektbygge.py, egen uppdragsrad och överlämning",
+  "klart": "Befintliga provisionerade mallar och #1295 accepterar rotordern. Läsaren tillåter exakt de beställda filerna.",
+  "lage": "Generatorrättningen finns på main via #1327. Kvar på #1326 är regressionsprov som även fungerar med #1295:s flyttade JavaScript-prov.",
   "gren": "codex/g0-orderfil-sokvagar",
-  "pr": null
+  "pr": 1326
 }
