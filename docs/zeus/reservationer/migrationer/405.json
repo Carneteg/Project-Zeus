@@ -1,0 +1,8 @@
+{
+  "nummer": 405,
+  "agare": "claude",
+  "gren": "claude/infra-start-405",
+  "pr": null,
+  "syfte": "Infrastarten för ett nytt projekt (Tobias 2026-12-04: \"bygg rättningen\"). G0-blockeraren: vattenbyggets (6d8f06ac) infrarad står i vantar eftersom zeus-project-infrastructure.yml bara körs på GitHubs schema, som hoppas över, och databasen bara startar arbetsflödet för underlagskön och importerade repon (262). zeus_infra_start_vantar_405 väljer som zeus_projekt_infra_ta:s icke-importerade gren; zeus_infra_start_405 startar arbetsflödet genom 262:s zeus_workflow_dispatch (orsak infra_405) med nödstopp, strypning (infra.start_intervall_min, standard 15, minst 5, alla orsaker) och tak (infra.start_max_forsok, standard 6, ett ärende hos claude); pg_cron var femte minut. Startloggens check-villkor för orsak får infra_405. Ingen befintlig funktion ersätts och ingen befintlig rad skrivs. Kräver 214, 253, 262 och 332 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, docs/zeus/CI.md och nattprovets legacy_pass_probe.py.",
+  "status": "reserverad"
+}
