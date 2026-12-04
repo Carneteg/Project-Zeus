@@ -1,6 +1,7 @@
 """Execute Vercel's real ignore commands: 0 skips, 1 builds, other codes fail."""
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -79,9 +80,12 @@ class VercelIgnore(unittest.TestCase):
         self.run_commands({'admin': 0, 'ship': 0, 'sites-admin': 1}, self.base)
 
     def test_staffing_plan_and_embedded_import_files_build_sites_admin(self):
-        for name in ('docs/zeus/BYGGPLAN.json',
-                     'docs/projekt/import/mingle.import.json',
-                     'docs/projekt/import/aurefold.import.json'):
+        imports = {'mingle', 'aurefold'}  # Used for sanitizing assignments as well as in the page.
+        for source in (ROOT / 'sites-admin/src', ROOT / 'sites-admin/v3/src'):
+            for script in source.rglob('*.js'):
+                imports.update(re.findall(r'@projektimport\("([a-z0-9-]+)"\)', script.read_text()))
+        inputs = ['docs/zeus/BYGGPLAN.json', *(f'docs/projekt/import/{name}.import.json' for name in sorted(imports))]
+        for name in inputs:
             with self.subTest(path=name):
                 path = self.repo / name
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -89,12 +93,14 @@ class VercelIgnore(unittest.TestCase):
                 self.commit('change dashboard input')
                 self.run_commands({'admin': 0, 'ship': 0, 'sites-admin': 1})
 
-    def test_import_notes_alone_skip(self):
-        path = self.repo / 'docs/projekt/import/notes.md'
-        path.parent.mkdir(parents=True)
-        path.write_text('example\n')
-        self.commit('change import notes')
-        self.run_commands(dict.fromkeys(PROJECTS, 0), self.base)
+    def test_unused_import_files_skip(self):
+        directory = self.repo / 'docs/projekt/import'
+        directory.mkdir(parents=True)
+        for name in ('notes.md', 'unused.import.json'):
+            with self.subTest(path=name):
+                (directory / name).write_text('{}\n')
+                self.commit('change unused import file')
+                self.run_commands(dict.fromkeys(PROJECTS, 0))
 
     def test_parent_fallback(self):
         (self.repo / 'ship/file.txt').unlink()

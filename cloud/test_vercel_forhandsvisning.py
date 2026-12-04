@@ -269,7 +269,7 @@ class VercelJson(unittest.TestCase):
             # build.mjs läser ../contracts, så en kontraktsändring ska bygga om Kommandobryggan.
             # K8 (2026-11-29): deployen kör build.mjs --reservationer, och uppdragsraderna ligger
             # utanför sites-admin/. Bygget läser också byggplanen och projektimportfilerna.
-            "sites-admin": bas + " ../contracts ../docs/zeus/BYGGPLAN.json ../docs/zeus/RESERVATIONER.json ':(top,glob)docs/projekt/import/*.import.json' ':(top,glob)docs/zeus/reservationer/uppdrag/*.json'; then exit 0; else exit 1; fi",
+            "sites-admin": bas + " ../contracts ../docs/zeus/BYGGPLAN.json ../docs/zeus/RESERVATIONER.json ../docs/projekt/import/mingle.import.json ../docs/projekt/import/aurefold.import.json ':(top,glob)docs/zeus/reservationer/uppdrag/*.json'; then exit 0; else exit 1; fi",
         }
         self.assertEqual(sorted(vantat), sorted(ROTAR))
         for rot, kommando in vantat.items():
