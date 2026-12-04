@@ -92,7 +92,7 @@ class Ordern(unittest.TestCase):
         t = pb.order_md(order())
         self.assertRegex(t, 'Får ändras')
         self.assertTrue(re.search(r'backticks|`sokvag`|sökvägar', t, re.I), t)
-        mall = (Path(__file__).resolve().parents[1] / 'projektmall' / 'tests' / 'mall.test.js').read_text()
+        mall = (Path(__file__).resolve().parents[1] / 'projektmall' / 'tests' / 'mall.test.js').read_text(encoding='utf-8')
         self.assertIn("/backticks|`sokvag`|sökvägar/i", mall)
 
 
