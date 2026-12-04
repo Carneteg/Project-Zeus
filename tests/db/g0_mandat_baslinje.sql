@@ -104,55 +104,62 @@ reset role;
 select set_config('request.jwt.claims', '', false);
 select zeus_baslinje_omforsok_svep_386();
 select zeus_projektforstaelse_svep();
+-- 408 (Tobias 2026-12-04, "kör borttagning 1–4"): ägarens ja på idékortet räknas som Proceed för projektets första
+-- baslinje när den bara har byggsteg i klass A och målkunden är okänd. Beslutsraden finns och är besvarad med källan
+-- agarkort_408, och målprofilen är sparad från just den citerade baslinjen.
 select pg_temp.bekrafta((
   select count(*) = 1 from zeus_projektanalys a join zeus_agarbeslut b on b.id=a.agarbeslut_id
   where a.project_id=:'projekt'::uuid and b.project_id=a.project_id
-    and a.citat=3 and a.status='vantar_svar' and b.bunt='baslinje' and b.status='vantar'
+    and a.citat=3 and b.bunt='baslinje'
+) and exists (
+  select 1 from zeus_projektanalys a join zeus_agarbeslut b on b.id=a.agarbeslut_id
+   where a.project_id=:'projekt'::uuid and a.citat=3 and a.status='godkand' and b.bunt='baslinje'
+     and b.status='verkstalld' and b.svar='ja' and b.svar_av like 'agarkort_408%'
+     and exists (select 1 from zeus_malprofil m where m.project_id=a.project_id and m.analys_id=a.id and m.status='gallande')
 ) and (select count(*)=2 from agent_tasks where goal like '[TEXTLÄGE] [PROJEKTANALYS ' || :'projekt' || ']%')
   and exists (select 1 from zeus_projektmandat where project_id=:'projekt'::uuid and board_sha=:'board_sha'),
-  'omtaget och nytt svep ska bevara mandatet och ge precis en citerad rapport med dess Proceed/Adjust-beslut');
-\echo G0: samma attesterade projekt gav tre låsta krav i ide/kort. Ett felcitat gav omtag, tre korrekta citat gav en sparad baslinje och en väntande beslutsfråga.
+  'omtaget och nytt svep ska bevara mandatet och ge precis en citerad rapport med dess Proceed/Adjust-beslut, besvarat av idékortets ja (agarkort_408) med en sparad målprofil');
+\echo G0: samma attesterade projekt gav tre låsta krav i ide/kort. Ett felcitat gav omtag, tre korrekta citat gav en sparad baslinje vars Proceed besvarades av idékortets ja (408).
 
--- Fortsätt med den öppna beslutsraden från just den citerade baslinjen.
+-- Fortsätt med beslutsraden från just den citerade baslinjen.
 select a.id as g0_analys, a.agarbeslut_id as g0_beslut
 from zeus_projektanalys a join zeus_agarbeslut b on b.id=a.agarbeslut_id
-where a.project_id=:'projekt'::uuid and a.status='vantar_svar'
-  and b.project_id=a.project_id and b.bunt='baslinje' and b.status='vantar' \gset
+where a.project_id=:'projekt'::uuid and a.citat=3
+  and b.project_id=a.project_id and b.bunt='baslinje' \gset
 
 begin;
--- 332 kan erbjuda ett isolerat A-steg redan före Proceed. Det är ett
--- provisoriskt utkast. I detta prov står den ordinarie planinställningen av.
-select pg_temp.bekrafta((zeus_startprofil_332(:'projekt'::uuid)).status='utkast'
+-- Efter 408:s Proceed är startprofilen den gällande målprofilen (inte 332:s provisoriska utkast). I detta prov står
+-- den ordinarie planinställningen av.
+select pg_temp.bekrafta((zeus_startprofil_332(:'projekt'::uuid)).status='gallande'
+  and (zeus_startprofil_332(:'projekt'::uuid)).analys_id=:'g0_analys'::uuid
   and zeus_startklar_332(:'projekt'::uuid)
   and (zeus_installning('bygge.planera_auto') #>> '{}')='false'
-  and not exists (select 1 from zeus_malprofil where project_id=:'projekt'::uuid),
-  'ett provisoriskt internt A-steg ska vara möjligt utan sparad ägarprofil; automatiken är av');
+  and (select count(*)=1 from zeus_malprofil where project_id=:'projekt'::uuid),
+  'startprofilen ska vara den gällande målprofilen från den citerade baslinjen; automatiken är av');
 
+-- Ägarclaims i direkt SQL (utan authenticator) ändrar inget: beslutet är redan besvarat och låst (317), och
+-- målprofilen står kvar som den är.
 create function pg_temp.neka_falsk_proceed(beslut uuid)
 returns void language plpgsql as $$
 begin
   perform zeus_agarbeslut_svara(beslut, 'ja', null);
   raise exception 'G0: ägarclaims i direkt SQL gick igenom utan authenticator';
 exception when raise_exception then
-  if sqlerrm not like 'zeus_spärr: bara ägaren svarar på baslinjen%' then raise; end if;
+  if sqlerrm not like 'zeus_spärr: bara ägaren svarar på baslinjen%'
+     and sqlerrm not like 'zeus_spärr: frågan är redan besvarad%' then raise; end if;
 end $$;
 
 set local role authenticated;
 select set_config('request.jwt.claims', :'g0_fixture_owner_claims', true) as satt \gset
 select pg_temp.neka_falsk_proceed(:'g0_beslut'::uuid);
 reset role;
-select pg_temp.bekrafta(exists (select 1 from zeus_agarbeslut where id=:'g0_beslut'::uuid and status='vantar')
-  and not exists (select 1 from zeus_malprofil where project_id=:'projekt'::uuid),
-  'försöket med falsk SQL-session lämnade en halv attest');
-
--- Simulerat ägarbeslut genom samma autentiseringsväg som PostgREST använder.
-set local session authorization authenticator;
-set local role authenticated;
-select set_config('request.jwt.claims', :'g0_fixture_owner_claims', true) as satt \gset
-select zeus_agarbeslut_svara(:'g0_beslut'::uuid, 'ja', null) as svar \gset
-reset role;
-reset session authorization;
 select set_config('request.jwt.claims', '', true) as satt \gset
+select pg_temp.bekrafta(exists (select 1 from zeus_agarbeslut where id=:'g0_beslut'::uuid and status='verkstalld'
+                                  and svar='ja' and svar_av like 'agarkort_408%')
+  and (select count(*)=1 from zeus_malprofil where project_id=:'projekt'::uuid),
+  'försöket med falsk SQL-session ändrade beslutet eller målprofilen');
+
+-- Proceed (408:s, med idékortets ja) sparade den exakta målprofilen genom samma svarsväg som ägarens Proceed.
 select pg_temp.bekrafta((
   select count(*)=1 from zeus_malprofil m
   join zeus_projektanalys a on a.id=m.analys_id and a.project_id=m.project_id
@@ -160,6 +167,7 @@ select pg_temp.bekrafta((
   where m.project_id=:'projekt'::uuid and m.analys_id=:'g0_analys'::uuid and b.id=:'g0_beslut'::uuid
     and m.status='gallande' and m.kalla='agare_proceed' and m.profil=a.framtid and m.gap=a.gap
     and a.status='godkand' and a.godkand_kalla='beslutskon' and b.status='verkstalld'
+    and b.svar='ja' and b.svar_av like 'agarkort_408%'
     and m.intakt_3m_sek is null and m.intakt_12m_sek is null
 ) and zeus_projekt_baslinje_godkand(:'projekt'::uuid)
   and not exists (select 1 from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || :'projekt' || ']%')
@@ -192,4 +200,4 @@ select pg_temp.bekrafta((
   and not exists (select 1 from zeus_byggorder where project_id=:'projekt'::uuid),
   'svepet ska köa exakt en A-planering med samma baslinje och båda mätvärdena, utan repo, plan eller order');
 commit;
-\echo G0: simulerat Proceed sparade samma projekts målprofil. Automatiken av gav ingen planering. Lokalt påslagen automatik gav exakt ett A-planeringsuppdrag, inget repokvitto, ingen order.
+\echo G0: Proceed genom idékortets ja (408) sparade samma projekts målprofil. Automatiken av gav ingen planering. Lokalt påslagen automatik gav exakt ett A-planeringsuppdrag, inget repokvitto, ingen order.

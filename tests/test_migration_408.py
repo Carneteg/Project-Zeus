@@ -76,9 +76,15 @@ class Migration408(unittest.TestCase):
     def test_inga_nya_sparrar_pa_producenterna(self):
         # Triggrarna på avsikten och planen kastar aldrig: kortet går in som förut eller blir besvarat. Proceed fångar
         # sitt eget fel och lämnar kortet till ägaren.
-        for f in ("zeus_agarkort_avsikt_408", "zeus_agarkort_plan_408", "zeus_agarkort_efter_proceed_408"):
-            self.assertNotIn("raise", kropp(f), f)
-        self.assertIn("exception when others then", kropp("zeus_agarkort_efter_proceed_408"))
+        self.assertNotIn("raise", kropp("zeus_agarkort_avsikt_408"))
+        # Planens två vägar kastar bara inne i sin egen felfångst, efter svaret, när planen inte godkändes; kortet
+        # väntar då på ägaren.
+        for f in ("zeus_agarkort_plan_408", "zeus_agarkort_efter_proceed_408"):
+            k = kropp(f)
+            self.assertIn("exception when others then", k, f)
+            self.assertEqual(k.count("raise exception"), 1, f)
+            self.assertLess(k.index("perform zeus_agarkort_svara_408"), k.index("raise exception"), f)
+            self.assertLess(k.index("raise exception"), k.index("exception when others then"), f)
         p = kropp("zeus_agarkort_proceed_408")
         self.assertIn("exception when others then", p)
         self.assertEqual(p.count("raise exception"), 1)

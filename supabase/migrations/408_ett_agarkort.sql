@@ -366,6 +366,12 @@ begin
   end if;
   begin
     perform zeus_agarkort_svara_408(new.id, zeus_agarkort_ide_408(v_projekt));
+    -- Godkändes planen inte (till exempel en teknisk spärr i godkännandet eller 400:s budgetfråga), rullas svaret
+    -- tillbaka och kortet väntar på ägaren, i stället för att bli misslyckad eller ja utan verkställning.
+    if not exists (select 1 from zeus_agarbeslut b join zeus_byggplaner p on p.id = b.byggplan_id
+                    where b.id = new.id and b.status = 'verkstalld' and p.status = 'godkand') then
+      raise exception 'zeus_spärr: planen godkändes inte (%)', coalesce((select resultat from zeus_agarbeslut where id = new.id), 'okänt');
+    end if;
     perform zeus_agarkort_logg_408(new.id, v_projekt, 'byggplan', 'svarat', 'planen ryms i idébudgeten');
   exception when others then
     perform zeus_agarkort_logg_408(new.id, v_projekt, 'byggplan', 'fel', sqlerrm);
@@ -399,6 +405,12 @@ begin
     end if;
     begin
       perform zeus_agarkort_svara_408(k, zeus_agarkort_ide_408(new.project_id));
+      -- Godkändes planen inte (till exempel en teknisk spärr i godkännandet eller 400:s budgetfråga), rullas svaret
+      -- tillbaka och kortet väntar på ägaren, i stället för att bli misslyckad eller ja utan verkställning.
+      if not exists (select 1 from zeus_agarbeslut b join zeus_byggplaner p on p.id = b.byggplan_id
+                      where b.id = k and b.status = 'verkstalld' and p.status = 'godkand') then
+        raise exception 'zeus_spärr: planen godkändes inte (%)', coalesce((select resultat from zeus_agarbeslut where id = k), 'okänt');
+      end if;
       perform zeus_agarkort_logg_408(k, new.project_id, 'byggplan', 'svarat', 'planen ryms i idébudgeten; prövad efter Proceed');
     exception when others then
       perform zeus_agarkort_logg_408(k, new.project_id, 'byggplan', 'fel', sqlerrm);
