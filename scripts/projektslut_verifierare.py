@@ -24,6 +24,7 @@ from scripts.elpriskollen_helhetsprov import _now
 GET = "zeus_projektslut_hamta_392"
 WAKE_RECEIVER = "zeus_besok_prov_ateruppta_393"
 QUEUE_REVIEW = "zeus_projektslut_granskning_koa_394"
+QUEUE_INPUT = "zeus_projektslut_kravunderlag_koa_397"
 RENEW = "zeus_projektslut_fornya_392"
 REPORT = "zeus_projektslut_rapportera_392"
 MAX_BYTES = 64000
@@ -148,10 +149,11 @@ def once(project, checkout, team_id, rpc, *, probe=execute):
         if case["code"] == "busy":
             # 394 may have been installed after a positive 393 round. Catch up only
             # from that still-current persisted report, never from a caller verdict.
-            try:
-                rpc(QUEUE_REVIEW, scope)
-            except Exception:
-                pass  # Older databases and a locked binding retain the previous outcome.
+            for queue in (QUEUE_REVIEW, QUEUE_INPUT):
+                try:
+                    rpc(queue, scope)
+                except Exception:
+                    pass  # Older databases and a locked binding retain the previous outcome.
         return {"code": case["code"]}
     if (case.get("project_id") != project or not _uuid(case.get("arende_id")) or not _uuid(case.get("lease"))
             or not isinstance(case.get("underlag"), dict) or not isinstance(case.get("signatur"), str)):

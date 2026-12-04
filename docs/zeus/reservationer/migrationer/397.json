@@ -1,0 +1,8 @@
+{
+  "nummer": 397,
+  "agare": "codex",
+  "gren": "codex/projektslut-kravunderlag",
+  "syfte": "För över frysta projektkrav och verifierad Git- och produktionsrelease till en varaktig granskningsuppgift efter 394.",
+  "status": "reserverad",
+  "pr": 1257
+}

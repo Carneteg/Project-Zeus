@@ -30,6 +30,9 @@ krav() { [ "$1" = "$2" ] || fel "väntade $2, fick $1"; }
 
 # Klonen kan redan ha fulla kedjan från Kontrakts nummerloop. Ta av de två
 # yttre stegen i ordning. Både original-392 och de nya slutproven får rätt bas.
+if [ "$(q -c "select to_regclass('public.zeus_projektslut_kravunderlag_397') is not null")" = t ]; then
+  q -1 -f "$REPO/supabase/rollback/397_projektslut_kravunderlag.sql"
+fi
 if [ "$(q -c "select to_regclass('public.zeus_projektslut_granskning_394') is not null")" = t ]; then
   q -1 -f "$REPO/supabase/rollback/394_projektslut_attestoverlamning.sql"
 fi
