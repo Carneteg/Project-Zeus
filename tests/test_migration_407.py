@@ -97,6 +97,19 @@ class Borttagning407(unittest.TestCase):
         self.assertIn("and active and username = current_user and schedule = $2 and command = $3", kontroll)
         self.assertIn("en trigger anropar en av vakterna; ingenting ändrat", kontroll)
 
+    def test_utan_pg_cron(self):
+        # Som 294, 306 och 364: en bas utan cron.job (CI:s stubbar, scripts/g0_mandat.sh) får en notice och ingen
+        # jobbdel; i drift (med pg_cron) stoppar varje avvikelse som förut.
+        kontroll = block(SQL, "kontroll407")
+        self.assertIn("raise notice '407: ingen pg_cron i den här databasen (cron.job saknas); inga cron-jobb att stänga av';",
+                      kontroll)
+        self.assertLess(kontroll.index("raise notice '407: ingen pg_cron"), kontroll.index("select count(*) from cron.job"))
+        self.assertNotIn("kräver pg_cron", SQL)
+        self.assertRegex(block(SQL, "cron407"), r"(?s)^\s*declare.*?begin\s*if to_regclass\('cron\.job'\) is null then\s*return;")
+        self.assertIn("v_cron constant boolean := to_regclass('cron.job') is not null;", SQL)
+        self.assertIn("if to_regclass('cron.job') is null then\n    return;", ROLLBACK)
+        self.assertIn("407: ingen pg_cron i den här databasen", PROV_SH)
+
     def test_jobben(self):
         cron = block(SQL, "cron407")
         self.assertIn("perform cron.unschedule(v_id);", cron)

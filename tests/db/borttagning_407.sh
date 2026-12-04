@@ -7,8 +7,10 @@
 # jobb utom zeus-sjalvtester, med samma id, namn, schema och kommando som i drift 2026-12-04.
 # 1. Före 407 går fasgrinden att nå från pg_cron. 407 installeras; självtestet 9/9; 36 jobb blir 34; en andra
 #    installation stoppas (redan installerad).
-# 2. Kontrollen överst: ett ändrat jobbkommando, en ändrad funktion och en bas utan cron.job stoppar med
-#    "; ingenting ändrat", och inget ändras.
+# 2. Kontrollen överst: ett ändrat jobbkommando och en ändrad funktion stoppar med "; ingenting ändrat", och inget
+#    ändras. En bas utan pg_cron (cron.job saknas, som i CI:s stubbar och scripts/g0_mandat.sh) installerar utan
+#    cron-ändringar: en notice, självtestet 9/9, samma schemaändring som med pg_cron, och återställningen ger före-lägets
+#    schema.
 # 3. Beteendet (tests/db/borttagning_407.sql, en transaktion som rullas tillbaka), 11 prov: jobben, att fasgrinden och
 #    vakterna inte går att nå från pg_cron i något led, nödstoppet, att reservationerna släpps och beslutskön städas som
 #    förut, inga nya ärenden, frågor eller fasbyten, 262:s omskrivna prov 17 (grönt nu, rött om vakten eller fasgrinden
@@ -156,6 +158,7 @@ for k in k1 k2 k3; do $Q -d postgres -c "create database \"${DB}_$k\" template \
 # ---------------------------------------------------------------- 1. installation
 test "$(nar_fasen "$DB")" = t || fel 'före 407 gick fasgrinden inte att nå från pg_cron (provet prövar inget)'
 inst "$DB" "$M407" '407 gick inte att installera'
+schema "$DB" >"$TMP/efter407.sql"
 r=$(svit "$DB" zeus_selftest_borttagning_407)
 test "$r" = 9/9 || { $Q -d "$DB" -c "select * from zeus_selftest_borttagning_407() where ok is not true" >&2; fel "självtestet: $r"; }
 test "$($Q -At -d "$DB" -c 'select count(*) from cron.job')" = 34 || fel 'antalet cron-jobb efter 407 är inte 34 (36 - 4 + 2)'
@@ -176,9 +179,25 @@ $Q -d "${DB}_k1" -c "update cron.job set command = 'select zeus_takt_larm(); sel
 stopp "${DB}_k1" '407: cron-jobbet zeus-takt-larm är inte påslaget med väntat schema, kommando och ägare'
 $Q -d "${DB}_k2" -c "create or replace function public.zeus_fasgrind_svep() returns integer language sql as 'select 0'"
 stopp "${DB}_k2" '407: public.zeus_fasgrind_svep() har ändrats sedan kartläggningen'
-$Q -d "${DB}_k3" -c "drop table cron.job cascade"
-stopp "${DB}_k3" '407: kräver pg_cron'
-echo '407 OK: kontrollen överst stoppar vid ändrat jobb, ändrad funktion och saknat pg_cron, och inget ändras'
+echo '407 OK: kontrollen överst stoppar vid ändrat jobb och ändrad funktion, och inget ändras'
+# Utan pg_cron: cron.job och stubbens schedule/unschedule bort, som i basen före stubben.
+$Q -d "${DB}_k3" -c "drop table cron.job" -c "drop function cron.unschedule(bigint)" -c "drop function cron.unschedule(text)"
+schema "${DB}_k3" >"$TMP/k3_fore.sql"
+PGOPTIONS="-c client_min_messages=notice" $Q -1 -d "${DB}_k3" -f "$M407" >"$TMP/k3" 2>&1 || { cat "$TMP/k3" >&2; fel '407 gick inte att installera utan pg_cron'; }
+grep -q '407: ingen pg_cron i den här databasen' "$TMP/k3" || { cat "$TMP/k3" >&2; fel 'ingen notice utan pg_cron'; }
+test "$($Q -At -d "${DB}_k3" -c "select to_regclass('cron.job') is null")" = t || fel 'en cron.job uppstod utan pg_cron'
+r=$(svit "${DB}_k3" zeus_selftest_borttagning_407); test "$r" = 9/9 || { $Q -d "${DB}_k3" -c "select * from zeus_selftest_borttagning_407() where ok is not true" >&2; fel "självtestet utan pg_cron: $r"; }
+test "$($Q -At -d "${DB}_k3" -c "select count(*) from zeus_selftest_borttagning_407() where detalj like 'ingen pg_cron%'")" = 3 \
+  || fel 'utan pg_cron ska jobbproven 1, 3 och 5 ange orsaken'
+schema "${DB}_k3" >"$TMP/k3_efter.sql"
+inst "${DB}_k3" "$A407" 'återställningen gick inte utan pg_cron'
+schema "${DB}_k3" >"$TMP/k3_ater.sql"
+diff -q "$TMP/k3_fore.sql" "$TMP/k3_ater.sql" >/dev/null || { diff "$TMP/k3_fore.sql" "$TMP/k3_ater.sql" | head -20 >&2; fel 'återställningen utan pg_cron gav inte före-lägets schema'; }
+# Samma schemaändring med och utan pg_cron: 262:s och 388:s självtester och 407:s självtest.
+diff "$TMP/fore.sql" "$TMP/efter407.sql" | grep '^[<>]' >"$TMP/andring_cron" || true
+diff "$TMP/k3_fore.sql" "$TMP/k3_efter.sql" | grep '^[<>]' >"$TMP/andring_utan" || true
+cmp -s "$TMP/andring_cron" "$TMP/andring_utan" || { diff "$TMP/andring_cron" "$TMP/andring_utan" | head -20 >&2; fel 'schemaändringen utan pg_cron skiljer sig från den med pg_cron'; }
+echo '407 OK: utan pg_cron installeras 407 utan cron-ändringar (notice, självtestet 9/9) och återställs till före-lägets schema'
 
 # ---------------------------------------------------------------- 3. beteendet
 R0=$(rader "$DB")

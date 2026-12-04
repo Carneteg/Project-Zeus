@@ -39,8 +39,10 @@
 -- av vakterna har en trigger). Öppna ärenden från vakterna stängs inte här; se driftordningen i STATUS.json.
 -- Rörs inte: budgettaket (zeus-budget-400, budget-guards, 315), nödstoppet och pausen, skydden för datakategori,
 -- arbetsyta och Zeus egen cell, stoppvakten, 403:s och 404:s svep och projektpulsen 401.
--- Kräver pg_cron (cron.job) och 230, 262, 264, 306, 341, 344, 357 och 388 i drift. Kontrollen överst stoppar innan
--- något ändras.
+-- Kräver 230, 262, 264, 306, 341, 344, 357 och 388 i drift. Kontrollen överst stoppar innan något ändras. I drift finns
+-- pg_cron, och då stoppar varje avvikelse i jobben. En bas utan pg_cron (cron.job saknas, som i CI:s stubbar och
+-- scripts/g0_mandat.sh) har inga jobb att stänga av: då ger 407 en notice och hoppar över jobbdelen (som 294, 306 och
+-- 364), men md5-kontrollen, omskrivningen av 262:s och 388:s självtester och självtestet gäller som vanligt.
 -- Självtest: zeus_selftest_borttagning_407(). Prov: tests/db/borttagning_407.sh och .sql, tests/test_migration_407.py.
 -- Återställning: supabase/rollback/407_borttagning_vakter.sql.
 
@@ -54,10 +56,6 @@ declare
 begin
   if to_regprocedure('public.zeus_selftest_borttagning_407()') is not null then
     raise exception '407: redan installerad';
-  end if;
-  if to_regclass('cron.job') is null or to_regprocedure('cron.unschedule(bigint)') is null
-     or to_regprocedure('cron.schedule(text,text,text)') is null then
-    raise exception '407: kräver pg_cron (cron.job, cron.schedule och cron.unschedule); ingenting ändrat';
   end if;
   -- Funktionerna som jobben anropar, och 262:s och 388:s självtester som skrivs om: källan ska vara den som är läst i drift.
   for r in select * from (values
@@ -78,6 +76,13 @@ begin
       raise exception '407: % har ändrats sedan kartläggningen; ingenting ändrat', r.sig;
     end if;
   end loop;
+  -- Utan pg_cron (cron.job saknas) finns inga jobb att pröva eller stänga av; jobbdelen hoppas över.
+  if to_regclass('cron.job') is null then
+    raise notice '407: ingen pg_cron i den här databasen (cron.job saknas); inga cron-jobb att stänga av';
+  else
+  if to_regprocedure('cron.unschedule(bigint)') is null or to_regprocedure('cron.schedule(text,text,text)') is null then
+    raise exception '407: cron.job finns men cron.schedule eller cron.unschedule saknas; ingenting ändrat';
+  end if;
   -- De fyra jobben: exakt ett med namnet, påslaget, ägt av rollen som kör migrationen, med väntat schema och kommando.
   for r in select * from (values
       ('zeus-takt-larm', '*/10 * * * *', 'select zeus_takt_larm()'),
@@ -105,6 +110,7 @@ begin
   execute $q$select count(*) from cron.job where command like '%zeus_reservation_slapp(%' or command like '%zeus_fraga_stada(%'$q$ into n;
   if n <> 0 then
     raise exception '407: ett cron-jobb anropar redan zeus_reservation_slapp eller zeus_fraga_stada; ingenting ändrat';
+  end if;
   end if;
   -- Inga triggers anropar funktionerna som stängs av (ingen av vakterna har en trigger).
   if exists (select 1 from pg_trigger t where not t.tgisinternal and t.tgfoid in (
@@ -141,6 +147,9 @@ declare
   r record;
   v_id bigint;
 begin
+  if to_regclass('cron.job') is null then
+    return;  -- ingen pg_cron (kontrollen ovan har gett en notice)
+  end if;
   for r in select * from (values ('zeus-takt-larm'), ('zeus-underlag-larm'), ('zeus-halsa-svep'), ('zeus-fasgrind-svep')) j(namn) loop
     execute 'select jobid from cron.job where jobname = $1 and username = current_user' into v_id using r.namn;
     perform cron.unschedule(v_id);
@@ -236,16 +245,27 @@ declare
     'zeus_tekniska_kort_403()', 'a72c81987ddb6034d5094b4c59f0ce62',
     'zeus_agarko_svep_404()', 'fa18771c28116f09e30f6d711104c329',
     'zeus_agarko_sparr_404()', '1665f3fb03d84c12043f498edb0e1c06');
+  -- Utan pg_cron (cron.job saknas, som i CI:s stubbar) finns inga jobb: jobbproven är då gröna med den orsaken.
+  v_cron constant boolean := to_regclass('cron.job') is not null;
+  v_utan constant text := 'ingen pg_cron i den här databasen (cron.job saknas); inga jobb att pröva';
 begin
   -- 1. Jobben är borta.
-  select count(*) into n from cron.job
-   where jobname in ('zeus-takt-larm', 'zeus-underlag-larm', 'zeus-halsa-svep', 'zeus-fasgrind-svep');
   test := '1. jobben zeus-takt-larm, zeus-underlag-larm, zeus-halsa-svep och zeus-fasgrind-svep är borta';
-  ok := n = 0; detalj := case when ok then 'ok' else n || ' av jobben finns kvar' end; return next;
+  if v_cron then
+    select count(*) into n from cron.job
+     where jobname in ('zeus-takt-larm', 'zeus-underlag-larm', 'zeus-halsa-svep', 'zeus-fasgrind-svep');
+    ok := n = 0; detalj := case when ok then 'ok' else n || ' av jobben finns kvar' end;
+  else
+    ok := true; detalj := v_utan;
+  end if;
+  return next;
 
   -- 2. Inget jobb och ingen trigger kör vakterna eller fasgrinden.
-  select string_agg(j.jobname, ', ') into v from cron.job j
-   where j.command ~ 'zeus_(takt_larm|underlag_larm_306|halsa_kor|beteendevakt_kor|fasgrind_svep)\(';
+  v := null;
+  if v_cron then
+    select string_agg(j.jobname, ', ') into v from cron.job j
+     where j.command ~ 'zeus_(takt_larm|underlag_larm_306|halsa_kor|beteendevakt_kor|fasgrind_svep)\(';
+  end if;
   select count(*) into n from pg_trigger t where not t.tgisinternal and t.tgfoid in (
     select p.oid from pg_proc p where p.pronamespace = 'public'::regnamespace
        and p.proname in ('zeus_takt_larm', 'zeus_underlag_larm_306', 'zeus_halsa_kor', 'zeus_beteendevakt_kor', 'zeus_fasgrind_svep'));
@@ -253,14 +273,18 @@ begin
   ok := v is null and n = 0; detalj := case when ok then 'ok' else 'jobb: ' || coalesce(v, '-') || '; triggers: ' || n end; return next;
 
   -- 3. Det som åtgärdade något körs vidare, med nödstoppet som förut.
+  test := '3. reservationerna släpps (264) och beslutskön städas (341) som förut, utom vid nödstopp';
+  if not v_cron then
+    ok := true; detalj := v_utan; return next;
+  else
   select count(*) into n from cron.job j where j.active and (
     (j.jobname = 'zeus-reservation-slapp-407' and j.schedule = '41 * * * *'
      and j.command = $c$select set_config('request.jwt.claims', '', false); select zeus_reservation_slapp() where not coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false)$c$)
     or (j.jobname = 'zeus-fraga-stada-407' and j.schedule = '53 * * * *'
      and j.command = $c$select set_config('request.jwt.claims', '', false); select zeus_fraga_stada(null) where not coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false)$c$));
-  test := '3. reservationerna släpps (264) och beslutskön städas (341) som förut, utom vid nödstopp';
   ok := n = 2 and (select count(*) from cron.job where jobname in ('zeus-reservation-slapp-407', 'zeus-fraga-stada-407')) = 2;
   detalj := case when ok then 'ok' else n || ' av 2 jobb med väntat schema och kommando' end; return next;
+  end if;
 
   -- 4. Inga funktioner har ändrats: de avstängda, det som körs vidare och allt som behålls.
   select string_agg(k, ', ' order by k) into v from jsonb_each_text(v_md5) e(k, m)
@@ -270,6 +294,10 @@ begin
   ok := v is null; detalj := coalesce('ändrade eller saknas: ' || v, 'ok'); return next;
 
   -- 5. Behållna jobb: budget, stoppvakten, 401, 403/404 och vakterna som åtgärdar något.
+  test := '5. budgetsvepet, stoppvakten, projektpulsen, 404:s svep och vakterna som åtgärdar något går som förut';
+  if not v_cron then
+    ok := true; detalj := v_utan; return next;
+  else
   select string_agg(x.namn, ', ' order by x.namn) into v from (values
       ('zeus-budget-400', 'zeus_budget_svep_400()'), ('zeus-stoppvakt', 'zeus_stoppvakt()'),
       ('zeus-projektpuls', 'zeus_projektpuls_401()'), ('zeus-agarko-svep', 'zeus_agarko_svep_404()'),
@@ -277,8 +305,8 @@ begin
       ('zeus-kvitto-startvag-skriva-335', 'zeus_kvitto_startvag_skriva_335()'), ('zeus-stoppforslag', 'zeus_stoppforslag()'),
       ('zeus-merge-vakt', 'zeus_merge_vakt()'), ('zeus-leveranskvitto-400', 'zeus_leveranskvitto_svep_400()')) x(namn, anrop)
    where (select count(*) from cron.job j where j.jobname = x.namn and j.active and strpos(j.command, x.anrop) > 0) <> 1;
-  test := '5. budgetsvepet, stoppvakten, projektpulsen, 404:s svep och vakterna som åtgärdar något går som förut';
   ok := v is null; detalj := coalesce('saknas eller ändrat: ' || v, 'ok'); return next;
+  end if;
 
   -- 6. Behållna triggers: budget, skydden och 401/404, påslagna och på rätt funktion.
   select string_agg(x.tab || '.' || x.namn, ', ' order by x.namn) into v from (values
