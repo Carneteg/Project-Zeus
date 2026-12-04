@@ -6,4 +6,6 @@ Byggfiltret läser nu även Git-ändringar av enskilda uppdragsfiler under `docs
 
 Det lokala provet kör varje projekts riktiga byggfilter på Git-commits som lägger till, ändrar eller tar bort en uppdragsrad. På basen hoppade Kommandobryggan över alla tre byggena. Med rättningen valde den att bygga i alla tre fallen. En ensam migrationsreservation gav fortfarande noll byggen. Provsviterna för byggfilter, reservationer vid publicering, Vercels förhandsvisning, kontrakt och reservationer körde 276 prov. Ett grenberoende prov hoppades över vid lokal körning.
 
+Den fristående granskningen visade också att en ändring i byggplanens bemanning ändrade den byggda sidan medan Vercel hoppade över bygget. Byggaren läser dessutom projektimportfilerna. Ett utökat Git-prov blev rött för alla tre filerna och grönt när filtret inkluderade byggplanen och importunderlagen. En ändring i en importanteckning gav fortsatt noll byggen.
+
 Codex har utfört de lokala proven. Efter ordinarie granskning, CI och publicering kan samma jämförelse göras mot den publicerade revisionen. En uppdragsrad visar tilldelat arbete. Att en utförare har börjat kräver en knuten order och körning.

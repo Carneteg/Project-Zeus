@@ -78,6 +78,24 @@ class VercelIgnore(unittest.TestCase):
         self.commit('reservationer')
         self.run_commands({'admin': 0, 'ship': 0, 'sites-admin': 1}, self.base)
 
+    def test_staffing_plan_and_embedded_import_files_build_sites_admin(self):
+        for name in ('docs/zeus/BYGGPLAN.json',
+                     'docs/projekt/import/mingle.import.json',
+                     'docs/projekt/import/aurefold.import.json'):
+            with self.subTest(path=name):
+                path = self.repo / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('{}\n')
+                self.commit('change dashboard input')
+                self.run_commands({'admin': 0, 'ship': 0, 'sites-admin': 1})
+
+    def test_import_notes_alone_skip(self):
+        path = self.repo / 'docs/projekt/import/notes.md'
+        path.parent.mkdir(parents=True)
+        path.write_text('example\n')
+        self.commit('change import notes')
+        self.run_commands(dict.fromkeys(PROJECTS, 0), self.base)
+
     def test_parent_fallback(self):
         (self.repo / 'ship/file.txt').unlink()
         self.commit('delete ship file')
