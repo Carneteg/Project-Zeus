@@ -762,6 +762,15 @@ class Flodet(unittest.TestCase):
         self.assertFalse(res['ok'])
         self.assertIn('kunde inte mergas', db.rpcs[-1][1]['p_motivering'])
 
+    def test_enbart_byggjournal_raknas_inte_som_leverans(self):
+        gh = FakeGitHub()
+        db = FakeDb()
+        with self.assertRaisesRegex(pb.ByggFel, 'byggaren ändrade inga filer'):
+            self.kor([[journal_anrop(1), tool('klar', 2, sammanfattning='Bara journal')]], gh, db=db)
+        self.assertEqual(gh.anrop, [])
+        self.assertEqual(db.namn(), [])
+        self.assertEqual(len(self.tokens), 1)  # Ingen publiceringsnyckel.
+
     def test_byggare_som_inte_blir_klar_lamnar_inte_in(self):
         with self.assertRaises(pb.ByggFel):
             self.kor([[{'type': 'text', 'text': 'x'}], [{'type': 'text', 'text': 'x'}]], FakeGitHub())
