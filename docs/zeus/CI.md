@@ -36,7 +36,7 @@ En etikett som inte är `klar-for-merge` startar också en körning (GitHub kan 
 | Del | Innehåll | Tid (snabb till långsam löpare) |
 |---|---|---|
 | `bas` | Alla migrationer med proven i nummerloopen, alla `zeus_selftest_*`, de parallella blocken (271–318, 319, 320, 315–322, 328) och de tre samtidighetsproven (099, 146, 5000 kr) | 24–43 min |
-| `slut-1` | Basen, sedan slutproven 357, 361, 363, 367, 377, 399, 400 | 27–45 min |
+| `slut-1` | Basen, sedan slutproven 357, 361, 363, 367, 377, 399, 400, 407 | 27–45 min |
 | `slut-2` | Basen, sedan 339, 341, 352, 356, 358, 365, 373, 384, 401 | 27–45 min |
 | `slut-3` | Basen, sedan 343, 344, 348, 350, 353, 375, 376, 385, 389, 390, 395, 403 | 27–45 min |
 | `slut-4` | Basen, sedan 332, 336, 337, 340, 342, 347, 349, 354, 355, 364, 386, 388, 404 | 27–45 min |

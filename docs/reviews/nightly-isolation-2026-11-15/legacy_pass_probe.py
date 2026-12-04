@@ -211,6 +211,12 @@ def main():
                 # threshold and hindrance by md5), and both are skipped above. 404 only classifies new waiting rows in the
                 # owner's queue by bunt prefix and adds lost_av to zeus_arende, not the three legacy consumers measured here.
                 continue
+            if number == 407:
+                # 407 (removal week, Tobias 2026-12-04) unschedules four pg_cron jobs, checks the md5 of 341's, 357's and
+                # 388's functions and self-tests (341 and 357 are deferred above, 388 is skipped) and requires the
+                # production jobs in cron.job. 407 only turns off watchers that open tickets and the phase gate, not the
+                # three legacy consumers measured here.
+                continue
             if number == 403:
                 # 403 replaces 401's zeus_projektpuls_401 (checked by md5) and reads 272's and 269's cards; 401 is skipped
                 # above, so its check at the top stops in this probe. 403 only closes stale technical cards in the owner's
