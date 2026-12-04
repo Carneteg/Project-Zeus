@@ -833,6 +833,13 @@
       "sql_sha256": "0971a462682f24e636204f304a1815d4ddfef68d2f3a660cd57f567259573e01",
       "rollback_sha256": "6f4319cd2b77bc974207a11bc40a193044aa9c967db2f2728f1934d54b2f6fb7"
     },
+    "405": {
+      "datum": "2026-12-04",
+      "citat": "Drift-ja för 405 med summan 48ca3df22fb5453a2814f7b2a0c26ecd9546f66b038c89cf0d1ec9bb7a57ab5a",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-04 cirka 06:45 CET, ordagrant: \"Drift-ja för 405 med summan 48ca3df22fb5453a2814f7b2a0c26ecd9546f66b038c89cf0d1ec9bb7a57ab5a\". Merge-mandat: \"du mergar 405\". Bakgrund: Tobias \"bygg rättningen\" för G0-hindret (projekt 6d8f06ac, infra vantar; GitHub hoppar över provisioneringens schema). Gäller migration 405 (databasen startar provisioneringen för ett nytt projekt vars infra väntar, #1319). sha256 för SQL-filen och återställningen räknade om på PR-headen cbdf77bb. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "48ca3df22fb5453a2814f7b2a0c26ecd9546f66b038c89cf0d1ec9bb7a57ab5a",
+      "rollback_sha256": "ccd20bf7e9029dbcbd0aab2aebb30c928a0fda0496126b01792c3d709e68d70d"
+    },
     "408": {
       "datum": "2026-12-04",
       "citat": "Drift-ja för 408 med summan 62ccb654c5511e4176451623940e889cf28c77fea95ecf6db7274fa3f47faeb8",

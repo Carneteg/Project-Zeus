@@ -204,8 +204,45 @@ and (zeus_installning('bygge.planera_auto') #>> '{}') = 'false';
     return value | {"gap_step": technical[0]}
 
 
-def setup(db):
+def setup(db, med_408=False):
     value = read_fixture(db)
+    # 408 (Tobias 2026-12-04, "kör borttagning 1–4"): ägarens ja på idékortet räknas som Proceed, avsikt och planens ja
+    # inom idébudgeten. Basen har redan gått den vägen: Proceed besvarades med källan agarkort_408 (read_fixture), och
+    # avsiktsfrågorna lades in som omklassificerade eftersom inget i projektet väntade på avsikten. Kräv det läget.
+    state = db.json("""
+select jsonb_build_object(
+  'proceed', (select count(*) from zeus_agarbeslut where project_id=:'p'::uuid and bunt='baslinje'
+                and status='verkstalld' and svar='ja' and svar_av like 'agarkort_408%'),
+  'avsikt_dolda', (select count(*) from zeus_agarbeslut where project_id=:'p'::uuid and bunt='agarens_avsikt'
+                     and status='omklassificerad' and omklassificerad_skal like 'agarkort_408:%'),
+  'vantar', (select count(*) from zeus_agarbeslut where project_id=:'p'::uuid and status='vantar'));
+""", p=value["project"])
+    assert state["proceed"] == 1 and state["avsikt_dolda"] >= 1 and state["vantar"] == 0, state
+    if med_408:
+        db.execute("update zeus_installningar set varde=to_jsonb(:'org'::text) where nyckel='projekt.github_org';",
+                   org=REPO_ORG)
+        return value
+    # Övriga körningar gäller 383:s läskvitto och ägarens egna vägar efter planen: 390:s projektledare som väntar på
+    # en affärsfråga i den ordinarie kön, ägarens svar på avsikten, Proceed på en ny baslinje och ägarens ja på planen
+    # (g0_forsta_byggorder, g0_orderkvitto_*). 408:s egen väg prövas i prove_408 (klonen _med_408) och i
+    # tests/db/agarkort_408.sh. I den databas setup() körs på (fallets kastbara projektdatabas, som g0_mandat.sh tar bort
+    # efteråt, och de kloner som skapas ur den efter setup) står därför 408:s fyra triggrar av, och avsiktsfrågan ställs
+    # av sin ordinarie producent (zeus_avsikt_fraga), som före 408.
+    db.execute("""
+do $$begin
+  if to_regprocedure('public.zeus_agarkort_plan_408()') is not null then
+    alter table public.zeus_agarbeslut disable trigger zeus_agarbeslut_s_agarkort_408;
+    alter table public.zeus_agarbeslut disable trigger zeus_agarbeslut_agarkort_plan_408;
+    alter table public.zeus_projektanalys disable trigger zeus_projektanalys_agarkort_408;
+    alter table public.zeus_projektanalys disable trigger zeus_projektanalys_agarkort_plan_408;
+  end if;
+end$$;
+""")
+    question = db.json("select to_jsonb(zeus_avsikt_fraga(:'p'::uuid));", p=value["project"])
+    assert question and db.json("""
+select to_jsonb(cardinality(r.nycklar)=9 and b.status='vantar' and b.beslutsklass='affar')
+from zeus_avsikt_fraga_rad r join zeus_agarbeslut b on b.id=r.agarbeslut_id where r.agarbeslut_id=:'q'::uuid;
+""", q=question), question
     db.execute("update zeus_installningar set varde=to_jsonb(:'org'::text) where nyckel='projekt.github_org';",
                org=REPO_ORG)
     assert db.json("select to_jsonb(zeus_projekt_kallrepo(:'p'::uuid));", p=value["project"]) is None
@@ -354,6 +391,37 @@ select jsonb_build_object(
   'vercel', (select count(*) from zeus_moln_deployment_mal where projekt_id=:'p'::uuid),
   'order', (select count(*) from zeus_byggorder where project_id=:'p'::uuid));
 """, p=fixture["project"])
+
+
+def prove_408(db, directory):
+    """408 påslaget i samma G0-kedja: planen med 383:s läskvitto får idékortets ja när producenten kopplar kortet."""
+    fixture = setup(db, med_408=True)
+    before = apply_x6(db)
+    github = LocalGitHub(directory)
+    private_repo(db, fixture, github)
+    task = queue(db, fixture)
+    claim(db, fixture, task)
+    proof = read_repo(db, fixture, task, github)
+    plan = submit_plan(db, fixture, task)
+    assert plan["repo_orsak"] is None and plan["repo_last_sha"] == proof["sha"], plan
+    assert plan["repo_lasning_id"] == proof["id"], plan
+    assert plan["status"] == "godkand" and plan["fragestatus"] == "verkstalld", plan
+    answer = db.json("""
+select jsonb_build_object('svar', a.svar, 'kalla', a.svar_av,
+  'ordrar', (select count(*) from zeus_byggorder o where o.plan_id=p.id and o.project_id=p.project_id and o.status='planerad'),
+  'kon', (select count(*) from zeus_beslutsko q where q.project_id=p.project_id),
+  'avsikt_vantar', (select count(*) from zeus_agarbeslut x where x.project_id=p.project_id and x.bunt='agarens_avsikt'
+                      and x.status='vantar'))
+from zeus_byggplaner p join zeus_agarbeslut a on a.byggplan_id=p.id where p.id=:'plan'::uuid;
+""", plan=plan["plan"])
+    assert answer["svar"] == "ja" and answer["kalla"].startswith("agarkort_408: ja på idékortet "), answer
+    assert answer["ordrar"] == 1 and answer["kon"] == 0 and answer["avsikt_vantar"] == 0, answer
+    counts = count_and_mandate(db, fixture)
+    assert counts["mandat"] == fixture["board_sha"] and counts["vantar"] == 0 and counts["order"] == 1, counts
+    print("G0/408: planen med 383:s läskvitto fick idékortets ja (agarkort_408) när producenten kopplade kortet: "
+          + json.dumps({"plan": plan["plan"], "lasning": proof["id"], "sha": proof["sha"], "lage": counts},
+                       ensure_ascii=False), flush=True)
+    check_rollbacks(db, before, fixture, counts["planer"])
 
 
 def check_rollbacks(db, before, fixture, count, receipts=1):
@@ -602,9 +670,11 @@ def main():
     read_fixture(original)
     admin = Database(container, "postgres")
     with ExitStack() as stack:
+        med_408 = clone_fixture(admin, stack, "_med_408")
         late = clone_fixture(admin, stack, "_tidig_plan")
         missing_baseline = clone_fixture(admin, stack, "_saknad_baslinje")
         wrong_gap = clone_fixture(admin, stack, "_fel_gap")
+        prove_408(med_408, Path(temp_dir) / "med-408")
         history = prove(original, Path(temp_dir) / "repo-forst", early=False)
         prove(late, Path(temp_dir) / "tidig-plan", early=True)
         prove_model_error(missing_baseline, Path(temp_dir) / "saknad-baslinje", missing_baseline=True)
