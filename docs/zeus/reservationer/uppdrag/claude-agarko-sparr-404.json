@@ -1,0 +1,16 @@
+{
+  "id": "claude-agarko-sparr-404",
+  "vad": "Migration 404: spärren som klassar varje ny väntande rad i zeus_agarbeslut efter bunt-prefix, så att bara affärsbeslut och ägarens undantag når Tobias och tekniska frågor blir ärenden hos ansvarig part. Mätvyn zeus_tekniska_arenden_lage och CI-provet att varje bunt-prefix i migrationerna har en klass.",
+  "kedjesteg": "Z (Zeus klarar sina uppdrag): tekniska blockers löser Zeus, affärsbeslut tar Tobias (kanon 2026-12-01)",
+  "byggare": "claude",
+  "granskare": "fristående granskare (ordnas av samordnaren)",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/404_agarko_sparr.sql, supabase/rollback/404_agarko_sparr.sql, supabase/migrations/STATUS.json (egen post), tests/db/agarko_404.sh, tests/db/agarko_404.sql, tests/db/selftest.sh, tests/test_migration_404.py, docs/zeus/CI.md, docs/zeus/reservationer/migrationer/404.json, docs/zeus/reservationer/uppdrag/claude-agarko-sparr-404.json",
+  "klart": "Migration i drift; en teknisk fråga syns inte i kön men har ett ärende; vattenbyggets kort når kön. Fristående GODKÄNN på exakt head, grön CI, Tobias drift-ja med sha256.",
+  "beroenden": [],
+  "kraver_tobias": "Ja: drift-ja med sha256 (trigger på zeus_agarbeslut är BK-C)",
+  "lage": "Byggd på grenen claude/agarko-sparr; ingen PR öppnad.",
+  "gren": "claude/agarko-sparr",
+  "pr": null
+}

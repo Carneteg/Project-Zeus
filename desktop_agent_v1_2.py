@@ -1910,7 +1910,15 @@ def verdict_verified(verdict):
     return not any(_VERDICT_NEKAR.match(o) for o in falt)
 
 
-def verify_completion(goal, summary, history, task_state, external_evidence=None, *, council_signal_report=None):
+def verify_completion(goal, summary, history, task_state, external_evidence=None, *,
+                      council_signal_report=None, board_memo_evidence=None):
+    if board_memo_evidence is not None:
+        memo = board_memo_evidence()
+        if memo.get("error"):
+            return {"verified": False, "feedback": memo["error"]}
+        # This records prefix counts and examples from the final memo. Structure, label meaning
+        # and the distinct finish summary still go through the ordinary verifier.
+        external_evidence = dict(external_evidence or {}, board_memo_line_labels=memo)
     recent_history = json.dumps(
         _verification_history(history, council_signal_report),
         ensure_ascii=False,
@@ -2005,6 +2013,26 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
     verified = verdict_verified(verdict)
 
     return {"verified": verified, "feedback": verdict}
+
+
+# G0-körning 2 (2/12, byggplanen 0277ee9e): verifieraren själv föll (Växeln: governance_escalation, eller ett
+# transportfel) och uppdraget gick direkt till felkön. Ett sådant fel är inget underkännande: verifieraren prövas en
+# gång till på samma sammanfattning, utan att räknas som ett verifieringsförsök. Växeln väljer då en annan modell (en
+# styrflagga eller ett formfel spärrar modellen inom samma uppdrag, selection.ts). Budget-, spärr- och nödstoppsbesked
+# och ett avklippt utlåtande prövas inte om (de upprepas eller kostar utan att hjälpa).
+VERIFIERARE_TEKNISKA_OMFORSOK = 1
+VERIFIERARE_INGET_OMFORSOK = re.compile(
+    r"budget|sp[aä]rr|n[oö]dstopp|redan_kort|avslutade inte sitt utlåtande", re.IGNORECASE)
+
+
+def _verifiera_med_omforsok(goal, summary, history, task_state, evidence, emit, **verify_kwargs):
+    for forsok in range(VERIFIERARE_TEKNISKA_OMFORSOK + 1):
+        try:
+            return verify_completion(goal, summary, history, task_state, evidence(), **verify_kwargs)
+        except Exception as exc:
+            if forsok >= VERIFIERARE_TEKNISKA_OMFORSOK or VERIFIERARE_INGET_OMFORSOK.search(str(exc)):
+                raise
+            emit("verification_retry", {"fel": f"{type(exc).__name__}: {str(exc)[:300]}", "forsok": forsok + 1})
 
 
 def classify_error(result):
@@ -2208,6 +2236,7 @@ def _run_agent(
     plan_regelkontroll=None,
     board_truncation_retry=False,
     council_signal_report=None,
+    board_memo_evidence=None,
 ):
     """Run one task.
 
@@ -2247,6 +2276,9 @@ def _run_agent(
         (planregler.granska_plan, byggregel 7). A returned text rejects the
         summary as one verification attempt, without a verifier model call,
         and goes back to the planner as the verifier's feedback.
+    board_memo_evidence:
+        Optional readback of an idea Board report written by this run. The semantic verifier
+        decides whether an unprefixed line is structural or makes an unlabelled claim.
     council_signal_report:
         Exact report path set by the worker for an idea expert. Include short
         recordings of the three signal assessments in the verifier's existing
@@ -2587,10 +2619,11 @@ def _run_agent(
                     emit("plan_regelkontroll_fel", {"fel": type(exc).__name__})
             try:
                 verification = ({"verified": False, "feedback": regelbrist} if regelbrist else
-                                verify_completion(
+                                _verifiera_med_omforsok(
                                     goal, args["summary"], history, task_state,
-                                    refresh_external_evidence(),
+                                    refresh_external_evidence, emit,
                                     **({"council_signal_report": council_signal_report} if council_signal_report else {}),
+                                    **({"board_memo_evidence": board_memo_evidence} if board_memo_evidence else {}),
                                 ))
             except Exception as exc:
                 # The summary already exists. If the independent verifier

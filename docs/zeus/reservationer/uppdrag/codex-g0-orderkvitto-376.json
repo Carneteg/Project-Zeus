@@ -1,0 +1,14 @@
+{
+  "id": "codex-g0-orderkvitto-376",
+  "vad": "Pröva ordinarie projekt-CI, oberoende granskning, lokal merge och 376-kvitto för G0:s första inlämnade order. Fortsätt från den redan väntande avsiktsfrågan i klonen och pröva synlig produktsida samt felvisning på samma projekt. Pröva även två förhandsgodkända WEBBPROV mot pinnad #1210 och verklig 091 i en separat klon.",
+  "kedjesteg": "G0, från exakt samma frysta plan och order till versionsbundet simulerat utfall för beställd specifikation.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "tests/db/g0_orderkvitto_*.py, efterlöpande anropsställe i G0-provets befintliga Pythonfiler, egen provgren i .github/workflows/zeus-g0-repokvitto.yml, egen överlämning och uppdragsrad, nätlös 390-testpin i scripts/g0_repokvitto.sh vid behov, tests/db/g0_orderkvitto_vatten/ (lokalt indexunderlag och Chromium-prov)., G0-korsprov i tests/db/g0_orderkvitto_b18.py och tests/db/g0_orderkvitto_korsprov.py med exakt B18-paket via egen provworkflow och scripts/g0_repokvitto.sh.",
+  "klart": "Nätlös PG16 + lokal Git kör normal produkt-CI, oberoende granskning och 376 för ett verifierbart utfall. Negativ kontroll och knytning till samma order och SHA. Kvitto, avslag och kvarstående externa effekter redovisas.",
+  "lage": "Tobias fortsättning 1 december. Upprepa tidigare dokument- och 376-resultat. Pröva syntetiskt ägarsvar genom befintlig beslutskö samt eventuell behörig omplanering och produktsida. Håll maskinens verkliga återhämtning och ett uttryckligt extra ägaringrepp åtskilda. Korsprovet har samma lokala merge-SHA och order med respektive utan mottagen besöksrad. 2 december: visa observerade värden vid tre namngivna badplatser i samma lokala produktvy. Prova separata svenska mätdatum och källor mot offentliga läsanrop. Vid ofullständig stationsrad eller källfel ska olika badplatsers användbara mätningar bevaras och felet visas vid rätt värde.",
+  "gren": "codex/g0-orderkvitto-376",
+  "pr": 1237
+}

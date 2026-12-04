@@ -81,9 +81,37 @@ class UnderlagResponseBounds(unittest.TestCase):
         env = {'GITHUB_REPOSITORY': 'Carneteg/Project-Zeus', 'GITHUB_REF': 'refs/heads/main', 'GITHUB_RUN_ID': '9'}
         with patch.dict(os.environ, env), patch.object(provision, 'CloudRPC'), \
              patch.object(provision, 'run_one', return_value={'status': 'tom_ko'}), \
+             patch.object(provision, 'run_planrepo_one', return_value=None), \
              patch.object(provision, 'run_underlag_one', side_effect=[
                  {'status': 'blockerad', 'felklass': 'for_stort_svar'}, {'status': 'tom_ko'}]), \
              contextlib.redirect_stdout(output):
             self.assertEqual(provision.main(), 0)
         rows = [json.loads(row) for row in output.getvalue().splitlines()]
         self.assertIn({'underlag': 'blockerad', 'felklass': 'for_stort_svar'}, rows)
+
+    def test_planrepo_failure_stops_its_batch_and_leaves_underlag_running(self):
+        env = {'GITHUB_REPOSITORY': 'Carneteg/Project-Zeus', 'GITHUB_REF': 'refs/heads/main', 'GITHUB_RUN_ID': '9'}
+        for earlier_responses in ([], [None]):
+            with self.subTest(during_followup=bool(earlier_responses)):
+                output = io.StringIO()
+                with patch.dict(os.environ, env), patch.object(provision, 'CloudRPC') as make_rpc, \
+                     patch.object(provision, 'run_one', return_value={'status': 'tom_ko'}), \
+                     patch.object(provision, 'run_tjanst_env_one', return_value={'status': 'tom_ko'}), \
+                     patch.object(provision, 'run_underlag_one', return_value={'status': 'tom_ko'}) as underlag, \
+                     contextlib.redirect_stdout(output):
+                    rpc = make_rpc.return_value
+                    rpc.side_effect = [*earlier_responses, provision.DatabaseDenied('SECRET_REMOTE_TEXT')]
+                    self.assertEqual(provision.main(), 1)
+
+                rpc_names = [call.args[0] for call in rpc.call_args_list]
+                expected = ['zeus_planrepo_ta_383']
+                if earlier_responses:
+                    expected.append('zeus_planrepo_forlagg_383')
+                self.assertEqual(rpc_names, expected)
+                underlag.assert_called_once()
+                self.assertNotIn('SECRET_REMOTE_TEXT', output.getvalue())
+                rows = [json.loads(row) for row in output.getvalue().splitlines()]
+                self.assertEqual(rows[-2:], [
+                    {'planrepo': 'oklar', 'code': 'infrastructure_transport_or_configuration'},
+                    {'underlag': 'tom_ko'},
+                ])

@@ -38,6 +38,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from cloud import board_memo
+
 
 def load_dotenv(env_path=None, announce=True):
     """Load KEY=VALUE lines from a local .env file into the environment.
@@ -1634,6 +1636,7 @@ def build_rad_goal(rad, skill, experts=None, names=None, lage=None, domare=None)
                      "Affärspotential: [Låg, Medel, Hög eller Osäker] — köpare, betalvilja, kanal och belägg eller vad som saknas. "
                      "Välj ett av alternativen per rad utan hakparenteser. Skriv eventuell källstatus i motiveringen, inte före fältetiketten. "
                      "Ange aldrig påhittade intäkter. Bedöm den föreslagna versionen, inte en omarbetad idé.")
+
         else:
             tail += (f"\n\nLEVERANS: skriv utlåtandet med write_file till "
                      f"{mapp}/utlatande.md och avsluta med finish_task.")
@@ -2328,6 +2331,13 @@ def projekt_repo_finns():
     return bool(repo) and (Path(repo) / ".git").exists()
 
 
+# Verifieraren kunde inte köras av ett skäl som inte är tekniskt: budget-, spärr- och nödstoppsbesked ska eskaleras,
+# inte köras om. En styrflagga från verifieraren (governance_escalation) räknas som tekniskt: verifieraren är ingen
+# underkännare av styrningen, och agenten har redan prövat en annan modell (desktop_agent_v1_2._verifiera_med_omforsok).
+# Prövas mot verifierarens feedback (agent_events), som aldrig följer med till error.
+VERIFIERARSTOPP = re.compile(r"budget|sp[aä]rr|n[oö]dstopp|redan_kort", re.IGNORECASE)
+
+
 def agent_fel_orsak(outcome):
     """131: a readable reason when a run ends without success. The failure
     queue showed only "kördes klart men lyckades inte" with an empty error."""
@@ -2354,6 +2364,13 @@ def agent_fel_orsak(outcome):
         feedback = (outcome.get("feedback") or "").strip()
         m = re.match(r"Verifieringen kunde inte slutföras; agentens sammanfattning sparades: "
                      r"([A-Za-z_][A-Za-z0-9_]{0,63}):", feedback)
+        if m and not VERIFIERARSTOPP.search(feedback):
+            # G0-körning 2 (2/12, uppdragen 0277ee9e och 24eb8bc5): verifieraren själv kraschade och uppdraget gick
+            # direkt till felkön ("Felet går inte att lösa genom att köra igen"). Det är ett tekniskt fel: ordet
+            # "tillfälligt" gör att uppdragsvakten (382, zeus_tillfalligt_fel) lägger ordinarie omförsök
+            # (exekverare.omforsok) i stället för felkön. Inget nytt tak och ingen ny inställning.
+            return (f"Agenten blev inte godkänd i verifieringen: verifieraren kunde inte köras ({m.group(1)}); "
+                    "tillfälligt tekniskt fel, uppdraget körs om. Detaljerna står i uppdragets agent_events.")
         if m:
             return (f"Agenten blev inte godkänd i verifieringen: verifieraren kunde inte köras ({m.group(1)}). "
                     "Detaljerna står i uppdragets agent_events.")
@@ -2659,7 +2676,7 @@ def make_projekt_ops(client, task_id, lev=None, worker_id=None, klar=None):
             "projekt_annons": idempotent(client, task_id, "projekt_annons", projekt_annons)}
 
 
-def make_rad_tool_policy(root, mapp):
+def make_rad_tool_policy(root, mapp, *, memo=None):
     """Text only, and writes only into the council's folder. The write is
     done here (Markdown, size-capped), so the owner is not asked to approve
     each file; everything else that is allowed goes through the normal
@@ -2691,6 +2708,8 @@ def make_rad_tool_policy(root, mapp):
                     or any(m in low for m in RAD_READ_BLOCKLIST)):
                 return deny("Rådet läser bara under docs/, products/ och contracts/.")
             return None
+        if memo is not None and rel == memo.path:
+            memo.digest = None  # A failed rewrite cannot reuse the previous submission.
         content = args.get("content")
         if p.parent != folder or p.suffix != ".md":
             return deny(f"Rådet skriver bara .md-filer direkt i {mapp}/.")
@@ -2698,9 +2717,18 @@ def make_rad_tool_policy(root, mapp):
             return deny("Texten saknas eller är för lång.")
         folder.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8")
-        return {"success": True, "path": rel,
-                "bytes": len(content.encode("utf-8")),
-                "message": f"Wrote {len(content)} characters to {rel}"}
+        receipt = {"success": True, "path": rel, "bytes": len(content.encode("utf-8")),
+                   "message": f"Wrote {len(content)} characters to {rel}"}
+        if memo is not None and rel == memo.path:
+            memo.written(rel, content)
+            proof = memo.evidence(excerpts=False)
+            receipt["board_memo_line_labels"] = proof
+            if proof.get("error"):
+                receipt["message"] += f". {proof['error']}"
+            elif proof["unprefixed_count"]:
+                receipt["message"] += (f". Exempel på rader utan inledande etikett: {proof['sample_line_numbers']}. "
+                                       "Kontrollera sakrader före finish_task. Titel, rubriker och metadata får vara otaggade.")
+        return receipt
 
     return policy
 
@@ -2782,8 +2810,12 @@ def prepare_rad_task(client, task, root=None, snapshot=None, utfall=None, *, age
         utfall["ideanalys"] = ar_ideanalys(task, rad)
     if agent_options is not None and rad.get("ide_id") and skill["roll"] == "expert":
         agent_options["council_signal_report"] = f"{rad['mapp']}/{skill['id']}.md"
+    memo = None
+    if agent_options is not None and board_memo.applies(rad, skill):
+        memo = board_memo.BoardMemoReceipt(root, f"{rad['mapp']}/the-board.md")
+        agent_options["board_memo_evidence"] = memo.evidence
     return (build_rad_goal(rad, skill, experts, names, lage, domare),
-            make_rad_tool_policy(root, rad["mapp"]))
+            make_rad_tool_policy(root, rad["mapp"], memo=memo))
 
 
 # Växeln (B3, ZEUS-UPPDRAG B6): the agent's model calls go through the
@@ -2945,6 +2977,45 @@ class VaxelClient:
             **({"kritisk": True} if kritisk else {}),
         }
 
+    @staticmethod
+    def _skipped_error(body):
+        # The gateway's hoppade[].orsak is free text. Emit only local labels, never
+        # model names or raw reasons: the persisted error also drives retry decisions.
+        known = {
+            "connection_unavailable": "anslutning",
+            "output_config stöds inte i OpenAI-formatet": "format",
+            "systemprompten innehåller annat än text": "format",
+            "ett verktygssvar innehåller annat än text": "verktyg",
+            "budgeten räcker inte för toppmodellen": "kvot",
+            "unacknowledged_recent_failure": "okvitterat",
+            "policy_lock_excludes_candidate": "lås",
+            "utanför las_familjer": "lås",
+            "class_constraint_excludes_candidate": "policy",
+        }
+        counts = {}
+        skipped = body.get("hoppade")
+        if isinstance(skipped, list):
+            for row in skipped:
+                reason = row.get("orsak") if isinstance(row, dict) else None
+                label = known.get(reason, "okänd") if isinstance(reason, str) else "okänd"
+                counts[label] = counts.get(label, 0) + 1
+        # A count like 429 must not match the database's standalone HTTP-code regexp.
+        detail = ", ".join(f"{counts[label]}x {label}" for label in sorted(counts)) or "hopporsaker saknas"
+        # Earlier skips can accompany a separate final stop. Preserve that stop's
+        # trusted wording so an unresolved debit or a family lock stays visible.
+        stop = body.get("meddelande")
+        final_stops = (
+            "uppdragets tidigare verkställighet eller debitering måste stämmas av före nytt anrop",
+            "tillgänglighetsbeslutet återkallades eller löpte ut före transport",
+            "las_familjer lämnade ingen kandidat; ingen tyst fallback till andra modellfamiljer",
+            "ingen Jev-modell i routningen för typat_beslut",
+        )
+        if isinstance(stop, str) and stop.startswith("zeus_spärr:"):
+            detail = f"zeus_spärr: Växeln stoppade modellanropet. {detail}"
+        elif stop in final_stops:
+            detail = f"{stop}. {detail}"
+        return f"växeln HTTP 409 ingen_modell: {detail}. Se Växelns logg."
+
     def create(self, **request):
         data = json.dumps(self.body(request)).encode("utf-8")
         req = urllib.request.Request(self.url, data=data, method="POST", headers={
@@ -2960,6 +3031,8 @@ class VaxelClient:
                 fel = {}
             if not isinstance(fel, dict):
                 fel = {}
+            if e.code == 409 and fel.get("fel") == "ingen_modell" and "hoppade" in fel:
+                raise RuntimeError(self._skipped_error(fel)) from None
             classified = vaxel_provider_error(fel, e.code)
             if classified:
                 raise RuntimeError(classified) from None
@@ -4150,6 +4223,11 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         extra["model_client"] = vaxel
         # Other Växel tasks get one finish attempt to limit spend.
         extra["max_verify_attempts"] = 1
+        if SYSTEMKARTA_MARKER in routing_goal and not task.get("rad_id"):
+            # G0-körning 2 (systemkartan e8a321aa, 2/12): ett enda försök gjorde verifierarens första invändning
+            # (lagring markerad som saknad trots plattform.databas) till felkö. Kartan rättar sig med verifierarens
+            # skäl, som idéanalysen; varje försök sparar en ny version genom databasens kontroll (systemkarta_spara).
+            extra["max_verify_attempts"] = IDEANALYS_VERIFIERINGSFORSOK
         if rad_utfall.get("ideanalys"):
             # Idéanalysen (rådet, Domaren, The board för en idé) rättar sig med verifierarens skäl, som planeringen.
             # Samma Växelklient används för varje rättning och verifiering: varje anrop reserverar mot samma
