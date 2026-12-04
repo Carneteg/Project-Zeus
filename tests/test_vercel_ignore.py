@@ -1,6 +1,7 @@
 """Execute Vercel's real ignore commands: 0 skips, 1 builds, other codes fail."""
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -11,6 +12,12 @@ PROJECTS = ('admin', 'ship', 'sites-admin')
 
 
 class VercelIgnore(unittest.TestCase):
+    def test_ignore_commands_fit_vercel_schema_limit(self):
+        for project in PROJECTS:
+            with self.subTest(project=project):
+                command = json.loads((ROOT / project / 'vercel.json').read_text())['ignoreCommand']
+                self.assertLessEqual(len(command), 256)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -27,6 +34,8 @@ class VercelIgnore(unittest.TestCase):
         # måste bygga om Kommandobryggan fast filen ligger utanför sites-admin/.
         (self.repo / 'docs' / 'zeus').mkdir(parents=True)
         (self.repo / 'docs/zeus/RESERVATIONER.json').write_text('{"uppdrag": []}\n')
+        helper = Path('sites-admin/ignore-build.sh')
+        (self.repo / helper).write_text((ROOT / helper).read_text())
         self.base = self.commit('initial')
 
     def git(self, *args):
@@ -78,10 +87,53 @@ class VercelIgnore(unittest.TestCase):
         self.commit('reservationer')
         self.run_commands({'admin': 0, 'ship': 0, 'sites-admin': 1}, self.base)
 
+    def test_staffing_plan_and_embedded_import_files_build_sites_admin(self):
+        imports = {'mingle', 'aurefold'}  # Used for sanitizing assignments as well as in the page.
+        for source in (ROOT / 'sites-admin/src', ROOT / 'sites-admin/v3/src'):
+            for script in source.rglob('*.js'):
+                imports.update(re.findall(r'@projektimport\("([a-z0-9-]+)"\)', script.read_text()))
+        inputs = ['docs/zeus/BYGGPLAN.json', *(f'docs/projekt/import/{name}.import.json' for name in sorted(imports))]
+        for name in inputs:
+            with self.subTest(path=name):
+                path = self.repo / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('{}\n')
+                self.commit('change dashboard input')
+                self.run_commands({'admin': 0, 'ship': 0, 'sites-admin': 1})
+
+    def test_unused_import_files_skip(self):
+        directory = self.repo / 'docs/projekt/import'
+        directory.mkdir(parents=True)
+        for name in ('notes.md', 'unused.import.json'):
+            with self.subTest(path=name):
+                (directory / name).write_text('{}\n')
+                self.commit('change unused import file')
+                self.run_commands(dict.fromkeys(PROJECTS, 0))
+
     def test_parent_fallback(self):
         (self.repo / 'ship/file.txt').unlink()
         self.commit('delete ship file')
         self.run_commands({'admin': 0, 'ship': 1, 'sites-admin': 0})
+
+    def test_separate_assignment_added_changed_and_deleted_builds_sites_admin(self):
+        path = self.repo / 'docs/zeus/reservationer/uppdrag/k8.json'
+        path.parent.mkdir(parents=True)
+        path.write_text('{"id":"k8","status":"öppen"}\n')
+        added = self.commit('add assignment')
+        self.run_commands({'admin': 0, 'ship': 0, 'sites-admin': 1}, self.base)
+        path.write_text('{"id":"k8","status":"klar"}\n')
+        changed = self.commit('update assignment')
+        self.run_commands({'admin': 0, 'ship': 0, 'sites-admin': 1}, added)
+        path.unlink()
+        self.commit('delete assignment')
+        self.run_commands({'admin': 0, 'ship': 0, 'sites-admin': 1}, changed)
+
+    def test_migration_reservation_alone_skips(self):
+        path = self.repo / 'docs/zeus/reservationer/migrationer/405.json'
+        path.parent.mkdir(parents=True)
+        path.write_text('{"nummer":405}\n')
+        self.commit('reserve migration')
+        self.run_commands(dict.fromkeys(PROJECTS, 0), self.base)
 
     def test_first_commit_without_parent_builds(self):
         self.run_commands(dict.fromkeys(PROJECTS, 1))

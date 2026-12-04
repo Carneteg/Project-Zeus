@@ -15,11 +15,14 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from cloud import projektslut_prov
+from cloud import elpriskollen_receipt, projektslut_prov
 from cloud.elpriskollen_source import PROBE_CONTAINER
+from cloud.production_release import ProductionObservation, ProductionReleaseObserver
 from cloud.sandlada import remove_container
+from scripts.elpriskollen_helhetsprov import _now
 
 GET = "zeus_projektslut_hamta_392"
+WAKE_RECEIVER = "zeus_besok_prov_ateruppta_393"
 RENEW = "zeus_projektslut_fornya_392"
 REPORT = "zeus_projektslut_rapportera_392"
 MAX_BYTES = 64000
@@ -32,13 +35,16 @@ def _uuid(value):
         return False
 
 
-def _child():
+def _child(receipt=False):
     data = sys.stdin.buffer.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         return 2
     case = json.loads(data)
+    if receipt:
+        print(json.dumps({"sent": elpriskollen_receipt.probe_native_beacon(case["deployment_url"], case["marker"])}))
+        return 0
     result = projektslut_prov.run_case(case["underlag"], Path(case["checkout"]), case["team_id"],
-                                      signatur=case["signatur"], profile=case["profile"])
+                                      signatur=case["signatur"], profile=case["profile"], receipt_scope=True)
     print(json.dumps(result, ensure_ascii=False))
     return 0
 
@@ -61,18 +67,11 @@ def _stop(process):
     process.wait(timeout=5)
 
 
-def execute(case, checkout, team_id, renew, *, profile=None):
-    payload = {"underlag": case["underlag"], "signatur": case["signatur"],
-               "team_id": team_id, "checkout": str(checkout),
-               "profile": str(profile.resolve()) if profile is not None else None}
-    # Neither the Supabase session nor its key is accessible to this subtree.
-    env = {key: os.environ[key] for key in (*projektslut_prov.PROV_MILJO, projektslut_prov.TOKEN) if key in os.environ}
-    container_name = 'zeus-elprisprov-' + uuid4().hex
-    env[PROBE_CONTAINER] = container_name
+def _execute_child(payload, mode, env, renew):
     with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as input_file:
         input_file.write(json.dumps(payload).encode())
         input_file.seek(0)
-        process = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--probe-child"],
+        process = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), mode],
             stdin=input_file, stdout=output, stderr=subprocess.DEVNULL, env=env, start_new_session=True)
         try:
             while True:
@@ -93,21 +92,55 @@ def execute(case, checkout, team_id, renew, *, profile=None):
                 raise ValueError("probe report missing")
             return value
         finally:
-            try:
-                if process.poll() is None:
-                    _stop(process)
-            finally:
-                # The Docker daemon is outside the process group. Its container can
-                # remain when the child that normally cleans it up is interrupted.
-                cleanup_env = {key: value for key, value in env.items() if key != projektslut_prov.TOKEN}
-                remove_container(container_name, run=partial(subprocess.run, env=cleanup_env))
+            if process.poll() is None:
+                _stop(process)
+
+
+def execute(case, checkout, team_id, renew, *, profile=None):
+    payload = {"underlag": case["underlag"], "signatur": case["signatur"],
+               "team_id": team_id, "checkout": str(checkout),
+               "profile": str(profile.resolve()) if profile is not None else None}
+    # Neither the Supabase session nor its key is accessible to this subtree.
+    env = {key: os.environ[key] for key in (*projektslut_prov.PROV_MILJO, projektslut_prov.TOKEN) if key in os.environ}
+    container_name = 'zeus-elprisprov-' + uuid4().hex
+    env[PROBE_CONTAINER] = container_name
+    try:
+        return _execute_child(payload, "--probe-child", env, renew)
+    finally:
+        # Docker is outside the process group and may outlive the local probe.
+        cleanup_env = {key: value for key, value in env.items() if key != projektslut_prov.TOKEN}
+        remove_container(container_name, run=partial(subprocess.run, env=cleanup_env))
+
+
+def _with_receiver(report, observation, token, rpc, renew):
+    expected = ProductionObservation(**observation)
+    observer = ProductionReleaseObserver(
+        token=os.environ.get(projektslut_prov.TOKEN, ""), alias=expected.alias, team_id=expected.team_id,
+        project_id=expected.project_id, repo_id=expected.repo_id, sha=expected.sha,
+    )
+
+    def browser(deployment_url, marker):
+        env = {key: os.environ[key] for key in projektslut_prov.PROV_MILJO if key in os.environ}
+        value = _execute_child({"deployment_url": deployment_url, "marker": marker},
+                               "--probe-receipt-child", env, renew)
+        return None if value is None else value.get("sent") is True
+
+    return elpriskollen_receipt.verify_receiver(report, expected, token, rpc, browser, observer, _now)
 
 
 def once(project, checkout, team_id, rpc, *, probe=execute):
     # APIs in this package presently cover the five owner-approved Elpriskollen criteria.
     if project != projektslut_prov.PROJECT_ID:
         return {"code": "projektadapter_saknas"}
-    case = rpc(GET, {"p_projekt": project})
+    scope = {"p_projekt": project}
+    case = rpc(GET, scope)
+    if isinstance(case, dict) and case.get("code") == "busy":
+        try:
+            wake = rpc(WAKE_RECEIVER, scope)
+        except Exception:
+            wake = None
+        if isinstance(wake, dict) and wake.get("code") == "reopened":
+            case = rpc(GET, scope)
     if not isinstance(case, dict) or case.get("code") not in {"idle", "busy", "claimed"}:
         raise ValueError("invalid claim response")
     if case["code"] != "claimed":
@@ -135,6 +168,18 @@ def once(project, checkout, team_id, rpc, *, probe=execute):
                   "bindning": None, "nasta": "Kontrollera provkörarens miljö och pröva samma aktuella ärende igen."}
     if report is None:
         return {"code":"lost"}
+    if "_mottagarscope" in report:
+        report = dict(report)
+        observation = report.pop("_mottagarscope")
+        if not renew():
+            return {"code":"lost"}
+        try:
+            report = _with_receiver(report, observation, token, rpc, renew)
+        except Exception:
+            # Behåll det ursprungliga K4-hindret när en separat kontroll saknas.
+            pass
+        if report is None:
+            return {"code":"lost"}
     args = token | {"p_rapport": report}
     # A transport error can follow a committed transaction. Repeating the same token/report is idempotent.
     try:
@@ -152,6 +197,8 @@ def once(project, checkout, team_id, rpc, *, probe=execute):
 def main(argv=None):
     if argv == ["--probe-child"]:
         return _child()
+    if argv == ["--probe-receipt-child"]:
+        return _child(receipt=True)
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--projekt", required=True, help="Registrerat projekt-ID för en redan aktiv 390-pilot")
     parser.add_argument("--checkout", required=True, type=Path, help="Betrodd ren checkout från projektets registrerade repo")

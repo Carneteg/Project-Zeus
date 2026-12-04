@@ -85,6 +85,16 @@ class Ordern(unittest.TestCase):
         self.assertIn('- CI grön', t)
         self.assertIn('`src/*`', t)
 
+    def test_order_md_klarar_projektmallens_prov(self):
+        # projektmall/tests/mall.test.js ("ORDER.md nämner Zeus-formen Får ändras") körs i varje projektrepo
+        # på den ORDER.md som Zeus skriver; byggaren får varken ändra ORDER.md eller provet (G0 2026-12-04).
+        import re
+        t = pb.order_md(order())
+        self.assertRegex(t, 'Får ändras')
+        self.assertTrue(re.search(r'backticks|`sokvag`|sökvägar', t, re.I), t)
+        mall = (Path(__file__).resolve().parents[1] / 'projektmall' / 'tests' / 'mall.test.js').read_text(encoding='utf-8')
+        self.assertIn("/backticks|`sokvag`|sökvägar/i", mall)
+
 
 class Katalogen(unittest.TestCase):
     def setUp(self):
