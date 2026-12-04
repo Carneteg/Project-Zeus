@@ -2806,9 +2806,9 @@ if hoppa 408; then :; elif ! sh "$DIR/agarkort_408.sh" "$DB"; then echo "prov 40
 # (tests/db/infra_start_405.sh).
 if hoppa 405; then :; elif ! sh "$DIR/infra_start_405.sh" "$DB"; then echo "prov 405 misslyckades" >&2; fail=1; fi
 # 409: ett tekniskt planstopp stannar hos Zeus, och ett kvotstopp är inget nekat planförslag (#1334 punkt 1–2). På en egen
-# driftlik bas med 405: självtestet 4/4 utan rader, beteendet 11/11 (vattenstoppet, ärendet hos zeus, omtaget efter
+# driftlik bas med 405: självtestet 4/4 utan rader, beteendet 13/13 (vattenstoppet, ärendet hos zeus, omtaget efter
 # dygnsskiftet, behörig reserv, nekat format, policy/otillgänglig/429/verifierare, taket, ägarreserverat, nekat omtag,
-# upprepat kvotstopp, pausat projekt), gröna sviter
+# upprepat kvotstopp, pausat projekt, i rad, kännetecken), gröna sviter
 # förblir gröna och återställningen ger före-lägets schema (tests/db/planstopp_409.sh).
 if hoppa 409; then :; elif ! sh "$DIR/planstopp_409.sh" "$DB"; then echo "prov 409 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.

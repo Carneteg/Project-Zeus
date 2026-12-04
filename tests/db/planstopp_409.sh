@@ -5,13 +5,14 @@
 # 382, 384, 385, 386, 388, 395, 399, 400, 401, 403, 404 och 405 sist som i drift; 383, 391, 392, 393 och 408 är inte i
 # drift och ingår inte).
 # 1. 409 installeras; självtestet 4/4 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/planstopp_409.sql, en transaktion som rullas tillbaka), 11 delar: vattenstoppet (kvot utan
+# 2. Beteendet (tests/db/planstopp_409.sql, en transaktion som rullas tillbaka), 13 delar: vattenstoppet (kvot utan
 #    reserv, vänteläge till nästa dygn, en annan cells färskare rankning styr inte, ingen ny uppgift), samma ärende hos
 #    zeus utan utredning eller fråga (underlaget hålls aktuellt utan händelse), omtaget efter dygnsskiftet i samma
 #    projekt och ärende, en behörig reserv och dess villkor, ett faktiskt nekat planformat, policyspärr/otillgänglighet/
 #    429/verifieraren, taket, det ägarreserverade (budget, nödstopp, inga frågor, godkännanden, höjningar eller ändrade
 #    tak), ett nekat svar på omtaget (ärendet tillbaka hos claude med 356:s texter), ett upprepat kvotstopp (utreds,
-#    inget omtag varje dygn) och ett pausat projekts ärende (rörs inte).
+#    med omprövningstid), ett pausat projekts ärende (rörs inte), upprepad otillgänglighet och "i rad" (ett nekat
+#    förslag emellan nollställer), och 409:s kännetecken (händelsen, inte rubriken).
 # 3. Inga självtester som var gröna före 409 blir röda (356:s och 400:s inräknade).
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 409 igen ger 4/4.
 set -eu
@@ -85,10 +86,10 @@ echo '409 OK: installerad, självtestet 4/4 utan rader, en andra installation st
 # ---------------------------------------------------------------- 2. beteendet
 PGOPTIONS="-c client_min_messages=notice" $Q -d "$DB" -f "$DIR/planstopp_409.sql" >"$TMP/prov" 2>&1 \
   || { cat "$TMP/prov" >&2; fel 'beteendeprovet föll'; }
-test "$(grep -c '409 OK:' "$TMP/prov")" = 11 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 11/11'; }
+test "$(grep -c '409 OK:' "$TMP/prov")" = 13 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 13/13'; }
 test "$(rader "$DB")" = "$FORE" || fel 'beteendeprovet lämnade rader kvar'
 sed -n 's/^.*NOTICE:  //p' "$TMP/prov"
-echo '409 OK: beteendet 11/11 (vattenstoppet, ärendet, omtaget, reserven, nekat format, policy/otillgänglig/429/verifierare, taket, ägarreserverat, nekat omtag, upprepat kvotstopp, pausat projekt)'
+echo '409 OK: beteendet 13/13 (vattenstoppet, ärendet, omtaget, reserven, nekat format, policy/otillgänglig/429/verifierare, taket, ägarreserverat, nekat omtag, upprepat kvotstopp, pausat projekt, i rad, kännetecken)'
 
 # ---------------------------------------------------------------- 3. inga gröna sviter blir röda
 for s in $GRONA_FORE; do

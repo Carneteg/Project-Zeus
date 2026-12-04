@@ -382,8 +382,8 @@ begin
   update agent_tasks set completed_at = completed_at - interval '2 days' where goal like '[TEXTLÄGE] [BYGGPLAN ' || pid || ']%';
   v := zeus_plan_omforsok_356(pid);
   if (v ->> 'tillats')::boolean or (v ->> 'omforsok_dygn')::int <> max
-     or v ->> 'nasta_provning' is not null or (v ->> 'upprepade')::int <> max
-     or v ->> 'orsak' not like 'tekniskt vänteläge: ' || max || ' av högst ' || max || ' omförsök%; Zeus utreder' then
+     or (v ->> 'nasta_provning')::timestamptz <> forsta + interval '24 hours' or (v ->> 'upprepade')::int <> max
+     or v ->> 'orsak' not like 'tekniskt vänteläge: ' || max || ' av högst ' || max || ' omförsök%; nästa omprövning %' then
     raise exception '409: taket släpptes: %', v;
   end if;
   if zeus_byggplan_planera() is not null and exists (select 1 from agent_tasks t where t.goal like '[TEXTLÄGE] [BYGGPLAN ' || pid || ']%'
@@ -391,7 +391,7 @@ begin
     raise exception '409: timplaneringen lade ett uppdrag över taket';
   end if;
   update board_projects set status = 'pausad' where id = pid;
-  raise notice '409 OK: taket (% omförsök per dygn) håller också när ramen har återställts; Zeus utreder', max;
+  raise notice '409 OK: taket (% omförsök per dygn) håller också när ramen har återställts; nästa omprövning när det första faller ur fönstret', max;
 end $tak$;
 
 -- ---------------------------------------------------------------- 8. ägarreserverat är oförändrat
@@ -483,9 +483,9 @@ declare
   pid uuid := pg_temp.projekt('Prov 409 upprepat');
   ws uuid := (select id from zeus_workspaces where slug = 'zeus');
   gar timestamptz := (date_trunc('day', now() at time zone 'Europe/Stockholm') at time zone 'Europe/Stockholm') - interval '1 hour';
+  imorgon timestamptz := (date_trunc('day', now() at time zone 'Europe/Stockholm') + interval '1 day') at time zone 'Europe/Stockholm';
   t uuid;
   ny uuid;
-  n uuid;
   a uuid;
   v jsonb;
   r zeus_arende;
@@ -495,37 +495,36 @@ begin
   a := zeus_plan_arende_356(pid, zeus_plan_omforsok_356(pid), null);
   ny := zeus_byggplan_planera();
   if ny is null then raise exception '409: inget första omtag (%)', zeus_nasta_plan_hinder(pid); end if;
-  -- Omtaget efter återställd ram stoppas igen av kvot (saldo eller krediter, som Växeln också kallar kvot).
+  -- Omtaget efter återställd ram stoppas i dag igen av kvot (saldo eller krediter, som Växeln också kallar kvot).
   insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, fel, exekverare, steg, topp)
   values (ws, ny, 'skriva', 'anthropic', 'claude-opus-5-5', 'hoppad', 0, 'kvot', 'selftest', 1, true);
-  update agent_tasks set status = 'failed', i_felko = true, felko_at = gar, completed_at = gar, created_at = gar - interval '2 minutes',
+  update agent_tasks set status = 'failed', i_felko = true, felko_at = now(), completed_at = now(), created_at = now() - interval '2 minutes',
          error = 'växeln HTTP 409 ingen_modell: 1x kvot. Se Växelns logg.' where id = ny;
   v := zeus_plan_omforsok_356(pid);
-  if (v ->> 'tillats')::boolean or v ->> 'nasta_provning' is not null or (v ->> 'upprepade')::int <> 2
-     or v ->> 'orsak' not like 'tekniskt stopp (upprepat): 2 planeringsuppdrag i rad%Zeus utreder' then
+  if (v ->> 'tillats')::boolean or (v ->> 'nasta_provning')::timestamptz <> imorgon or (v ->> 'upprepade')::int <> 2
+     or v ->> 'orsak' not like 'tekniskt stopp (upprepat): 2 planeringsuppdrag i rad%Zeus utreder; nästa omprövning %svensk tid' then
     raise exception '409: upprepat kvotstopp: %', v;
   end if;
   if zeus_byggplan_planera() is not null and exists (select 1 from agent_tasks x where x.goal like '[TEXTLÄGE] [BYGGPLAN ' || pid || ']%'
                                                        and x.status = 'pending') then
-    raise exception '409: ett tredje omtag lades efter ett upprepat kvotstopp';
+    raise exception '409: ett omtag lades före omprövningstiden';
   end if;
   select * into r from zeus_arende where id = a;
-  if r.ansvarig <> 'zeus' or r.klass <> 'arbete' or r.nasta_atgard not like 'Tekniskt stopp (409): tekniskt stopp (upprepat)%Zeus utreder ärendet (261)%'
+  if r.ansvarig <> 'zeus' or r.klass <> 'arbete'
+     or r.nasta_atgard not like 'Tekniskt stopp (409): tekniskt stopp (upprepat)%Zeus utreder ärendet (261)%planeringen prövar igen %svensk tid.%'
      or not (r.status = 'oppen' and r.klass in ('incident', 'arbete') and r.ansvarig <> 'agaren'
              and (r.klass = 'incident' or r.ansvarig = 'zeus')) then
     raise exception '409: ärendet efter upprepat kvotstopp: % % %', r.ansvarig, r.klass, r.nasta_atgard;
   end if;
-  -- En behörig reserv ger fortfarande ett omtag (bara i provets transaktion).
-  insert into zeus_modell_godkannande (klass, provider, model, godkand, klarade, totalt, kontrollerad_at)
-  values ('skriva', 'openai', 'gpt-6-luna', true, 1, 1, now());
-  insert into agent_tasks (goal, status, workspace_id) values ('Prov 409: reservens tidigare anrop (10).', 'completed', ws) returning id into n;
-  insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, exekverare)
-  values (ws, n, 'skriva', 'openai', 'gpt-6-luna', 'reserverad', 0.5, 'selftest');
-  update zeus_vaxel_log set status = 'klar', kostnad_sek = 0.5, tokens_in = 10, tokens_out = 10 where task_id = n;
-  if not (zeus_plan_omforsok_356(pid) ->> 'tillats')::boolean then raise exception '409: reserven gav inget omtag efter upprepat stopp'; end if;
-  delete from zeus_modell_godkannande where klass = 'skriva';
+  -- Ingen frysning: när tiden har passerats (stoppet skedde före dygnsskiftet) får omtaget läggas inom taket, och
+  -- ärendet står kvar som klass arbete hos zeus.
+  update agent_tasks set felko_at = gar, completed_at = gar where id = ny;
+  v := zeus_plan_omforsok_356(pid);
+  if not (v ->> 'tillats')::boolean or (v ->> 'upprepade')::int <> 2 then raise exception '409: upprepat stopp frös: %', v; end if;
+  perform zeus_plan_arenden_409();
+  if (select klass from zeus_arende where id = a) <> 'arbete' then raise exception '409: upprepat stopp blev info'; end if;
   update board_projects set status = 'pausad' where id = pid;
-  raise notice '409 OK: två kvotstopp i rad (också efter återställd ram) ger inget nytt omtag med samma familj; ärendet blir klass arbete hos zeus för 261; en behörig reserv ger fortfarande omtag';
+  raise notice '409 OK: två kvotstopp i rad (också efter återställd ram) ger klass arbete hos zeus för 261 och en omprövningstid (nästa dygn); efter den får omtaget läggas, ingen frysning';
 end $upprepat$;
 
 -- ---------------------------------------------------------------- 11. ett pausat projekts ärende rörs inte (L1, som Mingle 9baae363)
@@ -549,5 +548,91 @@ begin
   end if;
   raise notice '409 OK: ett pausat projekts ärende (som 9baae363) står kvar som det är; ingen text om att Zeus planerar om';
 end $pausat$;
+
+-- ---------------------------------------------------------------- 12. upprepad otillgänglighet och "i rad" (M2)
+do $irad$
+declare
+  pid uuid := pg_temp.projekt('Prov 409 503');
+  p2 uuid := pg_temp.projekt('Prov 409 nollstallt');
+  ws uuid := (select id from zeus_workspaces where slug = 'zeus');
+  t uuid;
+  n uuid;
+  a uuid;
+  v jsonb;
+begin
+  -- Två 503 i rad: omprövning sex timmar efter det senaste, ärendet klass arbete hos zeus.
+  t := pg_temp.stopp(pid, 'växeln HTTP 503 leverantören svarade inte', array[]::text[], now() - interval '3 hours');
+  t := pg_temp.stopp(pid, 'växeln HTTP 503 leverantören svarade inte', array[]::text[], now() - interval '10 minutes');
+  v := zeus_plan_omforsok_356(pid);
+  if (v ->> 'tillats')::boolean or (v ->> 'upprepade')::int <> 2
+     or (v ->> 'nasta_provning')::timestamptz <> (select completed_at from agent_tasks where id = t) + interval '6 hours'
+     or v ->> 'orsak' not like 'tekniskt stopp (upprepat)%nästa omprövning %' then
+    raise exception '409: två 503: %', v;
+  end if;
+  a := zeus_plan_arende_356(pid, v, null);
+  perform zeus_plan_arenden_409();
+  if (select klass from zeus_arende where id = a) <> 'arbete' or (select ansvarig from zeus_arende where id = a) <> 'zeus' then
+    raise exception '409: ärendet efter två 503';
+  end if;
+  update agent_tasks set completed_at = now() - interval '7 hours' where id = t;
+  if not (zeus_plan_omforsok_356(pid) ->> 'tillats')::boolean then raise exception '409: två 503 släpptes inte efter sex timmar'; end if;
+  -- Kvot, sedan ett faktiskt nekat förslag, sedan kvot: inte i rad (räkningen nollställs), vanligt vänteläge.
+  t := pg_temp.stopp(p2, 'växeln HTTP 409 ingen_modell: 1x kvot. Se Växelns logg.', array['anthropic:claude-opus-5-5:kvot'],
+                     now() - interval '3 hours');
+  insert into agent_tasks (goal, status, workspace_id)
+  values ('[TEXTLÄGE] [BYGGPLAN ' || p2 || '] Prov 409 nekat emellan.', 'pending', ws) returning id into n;
+  update agent_tasks set status = 'failed', created_at = now() - interval '2 hours', completed_at = now() - interval '2 hours',
+         error = 'Planeringsförslaget nekades (356): prov 409' where id = n;
+  insert into agent_events (task_id, event_type, data) values (n, 'byggplan_forslag_nekat', '{"orsak": "prov 409"}'::jsonb);
+  insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, exekverare)
+  values (ws, n, 'skriva', 'anthropic', 'claude-sonnet-5-5', 'reserverad', 0.5, 'selftest');
+  update zeus_vaxel_log set status = 'klar', kostnad_sek = 0.5, tokens_in = 10, tokens_out = 10 where task_id = n;
+  t := pg_temp.stopp(p2, 'växeln HTTP 409 ingen_modell: 1x kvot. Se Växelns logg.', array['anthropic:claude-opus-5-5:kvot'],
+                     now() - interval '10 minutes');
+  v := zeus_plan_omforsok_356(p2);
+  if (v ->> 'upprepade')::int <> 1 or v ->> 'orsak' not like 'tekniskt vänteläge (kvot)%' then
+    raise exception '409: ett nekat förslag emellan nollställde inte räkningen: %', v;
+  end if;
+  a := zeus_plan_arende_356(p2, v, null);
+  perform zeus_plan_arenden_409();
+  if (select klass from zeus_arende where id = a) <> 'info' then raise exception '409: nollställt stopp blev inte info'; end if;
+  update board_projects set status = 'pausad' where id in (pid, p2);
+  raise notice '409 OK: två 503 i rad ger omprövning sex timmar efter det senaste och klass arbete; ett nekat förslag emellan nollställer räkningen';
+end $irad$;
+
+-- ---------------------------------------------------------------- 13. 409:s ärende känns igen på händelsen, inte rubriken (L5)
+do $kannetecken$
+declare
+  pid uuid := pg_temp.projekt('Prov 409 kannetecken');
+  ws uuid := (select id from zeus_workspaces where slug = 'zeus');
+  n uuid;
+  a uuid;
+begin
+  insert into agent_tasks (goal, status, workspace_id)
+  values ('[TEXTLÄGE] [BYGGPLAN ' || pid || '] Prov 409 kännetecken.', 'pending', ws) returning id into n;
+  update agent_tasks set status = 'failed', created_at = now() - interval '5 minutes', error = 'Planeringsförslaget nekades (356): prov 409'
+   where id = n;
+  insert into agent_events (task_id, event_type, data) values (n, 'byggplan_forslag_nekat', '{"orsak": "prov 409"}'::jsonb);
+  insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, exekverare)
+  values (ws, n, 'skriva', 'anthropic', 'claude-sonnet-5-5', 'reserverad', 0.5, 'selftest');
+  update zeus_vaxel_log set status = 'klar', kostnad_sek = 0.5, tokens_in = 10, tokens_out = 10 where task_id = n;
+  a := zeus_plan_arende_356(pid, zeus_plan_omforsok_356(pid), null);
+  -- 409:s rubrik utan 409:s händelse: ärendet rörs inte.
+  update zeus_arende set ansvarig = 'zeus', rubrik = 'Planeringen för Prov 409 kannetecken har ett tekniskt stopp hos Zeus (kvot)'
+   where id = a;
+  perform zeus_plan_arenden_409();
+  if (select ansvarig from zeus_arende where id = a) <> 'zeus' then raise exception '409: rubriken räckte som kännetecken'; end if;
+  -- 409:s händelse med annan rubrik: 356:s ärende hos claude igen.
+  update zeus_arende set rubrik = 'Annan rubrik' where id = a;
+  insert into agent_events (task_id, event_type, data)
+  values (n, 'byggplan_tekniskt_stopp_409', jsonb_build_object('arende', a, 'project_id', pid, 'ansvarig', 'zeus', 'klass', 'info'));
+  perform zeus_plan_arenden_409();
+  if (select ansvarig from zeus_arende where id = a) <> 'claude'
+     or (select rubrik from zeus_arende where id = a) <> 'Planeringen för Prov 409 kannetecken står still: planförslaget nekades' then
+    raise exception '409: händelsen räckte inte som kännetecken';
+  end if;
+  update board_projects set status = 'pausad' where id = pid;
+  raise notice '409 OK: ett nekat förslag ger claude tillbaka bara när 409:s händelse för ärendet finns, oavsett rubrik';
+end $kannetecken$;
 
 rollback;
