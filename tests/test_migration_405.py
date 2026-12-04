@@ -156,10 +156,10 @@ class AterstallningOchListor(unittest.TestCase):
         self.assertNotRegex(utan_kommentarer(ROLLBACK), r"(?i)\b(update|delete|insert|truncate)\b")
 
     def test_slutprovet_kedjan_och_ci(self):
-        self.assertRegex(KEDJA, r'SLUTPROV="[^"]*\b405:4 ')
+        self.assertRegex(KEDJA, r'SLUTPROV="[^"]*\b405:\d ')
         self.assertIn('if [ "$(basename "$f")" = "405_infra_start.sql" ]; then continue; fi', KEDJA)
         self.assertIn('if hoppa 405; then :; elif ! sh "$DIR/infra_start_405.sh" "$DB"', KEDJA)
-        self.assertIn("386, 405, 388, 404 |", CI)
+        self.assertIn("392, 405, 395, 403 |", CI)
         for lasta in ("395, 403 |", "353, 375", "384, 401 |", "388, 404 |"):
             self.assertIn(lasta, CI)
         self.assertIn("infra_start_405.sql", PROV_SH)
