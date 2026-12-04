@@ -244,6 +244,27 @@ insert into prov408 select 14, 'efter ägarens Adjust väntar planen kvar i kön
   and not exists (select 1 from zeus_byggplaner where project_id = (select projekt from p408 where namn = 'Prov 408 Adjust')
                     and status = 'godkand');
 
+-- ---------------------------------------------------------------- 16. Adjust, v2 och Proceed: planen på v1 väntar kvar, en plan på v2 svaras
+-- Fortsätter projektet från 14: producenten ersätter v1 (som 265/332 gör efter Adjust) och lägger baslinje v2, som går
+-- till ägaren (ägaren har svarat Adjust tidigare). Ägaren svarar Proceed på v2.
+select set_config('zeus.forstaelse_fn', '1', true);
+update zeus_projektanalys set status = 'ersatt' where id = (select analys from p408 where namn = 'Prov 408 Adjust');
+select set_config('zeus.forstaelse_fn', '', true);
+select pg_temp.baslinje('Prov 408 Adjust', 'okänt – fråga ägaren', null) as adj_baslinje2 \gset
+set session authorization authenticator;
+set role authenticated;
+select pg_temp.agaren_svarar(:'adj_baslinje2', 'ja', null);
+reset role;
+reset session authorization;
+select pg_temp.plan('Prov 408 Adjust', 30) as adj_plan2 \gset
+insert into prov408 select 16, 'Adjust → v2 → Proceed: planen på v1 väntar kvar hos ägaren, en plan på v2 svaras med källan agarkort_408',
+  (select status = 'verkstalld' and svar = 'ja' from zeus_agarbeslut where id = :'adj_baslinje2')
+  and (select status = 'vantar' and svar is null from zeus_agarbeslut where id = :'adj_plan') and pg_temp.i_kon(:'adj_plan')
+  and exists (select 1 from agent_events where event_type = 'agarkort_408' and data ->> 'agarbeslut_id' = :'adj_plan'
+                and data ->> 'orsak' like 'planen bygger inte på den godkända baslinjen%')
+  and (select status = 'verkstalld' and svar = 'ja' and svar_av like 'agarkort_408:%' and resultat like 'Byggplanen version % godkänd%'
+         from zeus_agarbeslut where id = :'adj_plan2');
+
 -- ---------------------------------------------------------------- 15. ramen: bara schemat public och en stack som går att tolka
 create schema evil;
 create function evil.zeus_baslinje_svar() returns boolean language plpgsql set search_path = evil, public as $$

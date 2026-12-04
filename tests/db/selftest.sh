@@ -2788,9 +2788,9 @@ if hoppa 403; then :; elif ! sh "$DIR/tekniska_kort_403.sh" "$DB"; then echo "pr
 # (tests/db/agarko_404.sh).
 if hoppa 404; then :; elif ! sh "$DIR/agarko_404.sh" "$DB"; then echo "prov 404 misslyckades" >&2; fail=1; fi
 # 408: ett ägarkort per projekt (Tobias 2026-12-04, "kör borttagning 1–4"). På en egen driftlik bas med 404:
-# installation, självtest 5/5 utan kvarlämnade rader, en andra installation stoppas, beteendet 15/15 (vattenbyggets väg
+# installation, självtest 5/5 utan kvarlämnade rader, en andra installation stoppas, beteendet 16/16 (vattenbyggets väg
 # utan kort till ägaren, plan över budget, nej, ny målgrupp, ägarsteg, avsikt som väntar, tekniskt kort, falskt ja,
-# plan före Proceed och före Adjust, ramen),
+# plan före Proceed och före Adjust, Adjust → v2 → Proceed, ramen),
 # gröna sviter förblir gröna och återställningen ger före-lägets schema (tests/db/agarkort_408.sh).
 if hoppa 408; then :; elif ! sh "$DIR/agarkort_408.sh" "$DB"; then echo "prov 408 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.

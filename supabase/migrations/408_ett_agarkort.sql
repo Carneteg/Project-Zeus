@@ -36,7 +36,8 @@
 --      (400:s budget minus det som är förbrukat eller reserverat, och zeus_byggplan_kvar), planen är ett förslag,
 --      projektet inte har en godkänd eller klar plan som ersätts (omfattningen ändras), ägaren inte har sagt nej till en
 --      plan i projektet (ett nej på kortet eller en avslagen plan), kortets kategori är riktning, och baslinjen är
---      godkänd (en gällande målprofil, ingen baslinje som väntar på svar eller justeras). Saknas budget eller går den
+--      godkänd (en gällande målprofil, ingen baslinje som väntar på svar eller justeras) och planens motivering börjar
+--      med 332:s märkning [BASELINE <analys>] för den gällande målprofilens analys. Saknas budget eller går den
 --      inte att räkna ut går kortet till ägaren. Verkställningen är den befintliga (zeus_byggplan_fran_beslutsko med
 --      400:s budgetvakt). Annars väntar kortet på ägaren som förut. En plan som kom före Proceed prövas igen när
 --      baslinjen blir godkänd (triggern zeus_projektanalys_agarkort_plan_408, AFTER UPDATE OF status till godkand, vare
@@ -219,6 +220,14 @@ begin
      or exists (select 1 from zeus_projektanalys a where a.project_id = pl.project_id
                   and a.status in ('vantar_svar', 'justeras')) then
     return 'baslinjen är inte godkänd (Proceed saknas, eller en baslinje väntar på svar eller justeras)';
+  end if;
+  -- Planen ska bygga på den godkända baslinjen: motiveringen börjar med 332:s märkning [BASELINE <analys_id>] för
+  -- den gällande målprofilens analys (zeus_byggplan_baslinje_guard). En plan på en äldre baslinje (till exempel en
+  -- som ägaren svarade Adjust på) väntar på ägaren.
+  if not exists (select 1 from zeus_malprofil m where m.project_id = pl.project_id and m.status = 'gallande'
+                   and m.analys_id is not null
+                   and strpos(coalesce(pl.motivering, ''), '[BASELINE ' || m.analys_id || ']') = 1) then
+    return 'planen bygger inte på den godkända baslinjen (motiveringen börjar inte med [BASELINE <analys>])';
   end if;
   return null;
 end $$;

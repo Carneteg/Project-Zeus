@@ -166,9 +166,9 @@ class Migration408(unittest.TestCase):
         self.assertIn('sh "$DIR/agarkort_408.sh" "$DB"', KEDJA)
         self.assertIn("377, 408, 399, 400 |", CI)
         self.assertIn("agarkort_408.sql", PROV_SH)
-        self.assertIn("= 15", PROV_SH)
+        self.assertIn("= 16", PROV_SH)
         self.assertIn("= 5/5", PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^insert into prov408 select \d+,", PROV_SQL)), 15)
+        self.assertEqual(len(re.findall(r"(?m)^insert into prov408 select \d+,", PROV_SQL)), 16)
 
     def test_status(self):
         self.assertIn("408", STATUS["ej_i_drift"])
