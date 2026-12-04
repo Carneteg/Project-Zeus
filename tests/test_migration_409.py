@@ -144,7 +144,10 @@ class Beteende(unittest.TestCase):
 
     def test_arendet_ligger_hos_zeus_och_inget_agarreserverat_skrivs(self):
         a = kropp("zeus_plan_arenden_409")
-        self.assertIn("set ansvarig = 'zeus'", a)
+        self.assertIn("v_ansvarig := 'zeus';", a)
+        self.assertIn("set ansvarig = v_ansvarig", a)
+        # claude bara i grenen för ett faktiskt nekat förslag (356:s ärende tillbaka).
+        self.assertEqual(utan_kommentarer(SQL).count("'claude'"), 1)
         self.assertIn("a.status = 'oppen'", a)
         self.assertIn("' Ingen fråga till ägaren och ingen överlämning till Claude eller Codex.'", a)
         self.assertIn("in ('kvot', 'otillganglig', 'policy', 'verifierare')", a)
@@ -155,6 +158,36 @@ class Beteende(unittest.TestCase):
         self.assertNotIn("'ansvarig', 'claude'", ren)
         self.assertNotIn("ansvarig = 'claude'", ren)
         self.assertNotIn("'agaren'", ren)
+
+    def test_nekat_efter_tekniskt_stopp_ger_356s_arende(self):
+        a = kropp("zeus_plan_arenden_409")
+        nekat = a[a.index("if v_stopp = 'nekat' then"):a.index("continue when v_stopp not in")]
+        self.assertIn("continue when r.ansvarig <> 'zeus' or r.rubrik not like '% har ett tekniskt stopp hos Zeus (%';", nekat)
+        self.assertIn("v_ansvarig := 'claude';", nekat)
+        self.assertIn("v_klass := 'arbete';", nekat)
+        self.assertIn("' står still: planförslaget nekades', 200)", nekat)
+        # Samma åtgärdstext som 356:s zeus_plan_arende_356, ordagrant.
+        m356 = (MIGRATIONER / "356_plan_omforsok.sql").read_text(encoding="utf-8")
+        text356 = re.search(r"'nasta_atgard', ('Ge planeringen.*?'Ingen fråga till ägaren\.')", m356, re.S).group(1)
+        text409 = re.search(r"v_atgard := ('Ge planeringen.*?'Ingen fråga till ägaren\.');", nekat, re.S).group(1)
+        delar = lambda t: "".join(re.findall(r"'((?:[^']|'')*)'", t))
+        self.assertEqual(delar(text356), delar(text409))
+
+    def test_upprepat_kvotstopp_och_inaktiva_projekt(self):
+        v = kropp("zeus_plan_vantelage_409")
+        self.assertIn("when v_upprepade >= 2 then null", v)
+        self.assertIn("e.event_type = 'byggplan_foreslagen'", v)
+        self.assertIn("zeus_plan_stopp_409(x.id) in ('kvot', 'otillganglig')", v)
+        self.assertIn("'tekniskt stopp (upprepat): '", v)
+        a = kropp("zeus_plan_arenden_409")
+        self.assertIn("and bp.status = 'aktiv' and bp.phase not in ('Pausat', 'Avvecklat') and not zeus_projekt_pausar(bp.id)", a)
+        # Underlaget hålls aktuellt utan händelse när det synliga läget är oförändrat.
+        self.assertIn("update zeus_arende set underlag = v\n       where id = r.id and status = 'oppen' and underlag is distinct from v;", a)
+
+    def test_nattprovet_hoppar_over_409(self):
+        probe = (ROOT / "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py").read_text(encoding="utf-8")
+        start = probe.index("if number == 409:")
+        self.assertIn("continue", probe[start:probe.index("\n            dependency = ", start)])
 
     def test_rattigheter_och_search_path(self):
         ratt = SQL[SQL.index("do $ratt409$"):SQL.index("$ratt409$;")]
@@ -175,10 +208,10 @@ class Prov(unittest.TestCase):
         self.assertTrue(PROV_SQL.split("\n\\set ON_ERROR_STOP 1", 1)[1].lstrip().startswith("set client_min_messages"))
         self.assertIn("\nbegin;\n", PROV_SQL)
         self.assertTrue(PROV_SQL.rstrip().endswith("rollback;"))
-        self.assertEqual(len(re.findall(r"raise notice '409 OK: ", PROV_SQL)), 8)
+        self.assertEqual(len(re.findall(r"raise notice '409 OK: ", PROV_SQL)), 11)
         # Godkännandet i del 4 finns bara i provets transaktion och tas bort före nästa del.
-        self.assertEqual(PROV_SQL.count("insert into zeus_modell_godkannande"), 1)
-        self.assertIn("delete from zeus_modell_godkannande where klass = 'skriva';", PROV_SQL)
+        self.assertEqual(PROV_SQL.count("insert into zeus_modell_godkannande"), 2)
+        self.assertEqual(PROV_SQL.count("delete from zeus_modell_godkannande where klass = 'skriva';"), 2)
         # Vattenstoppets hopp som i drift: ett kvothopp för Opus och sex policyhopp.
         self.assertIn("'växeln HTTP 409 ingen_modell: 1x kvot, 6x okänd. Se Växelns logg.'", PROV_SQL)
         self.assertEqual(PROV_SQL.count(":policy'", PROV_SQL.index("insert into vatten"), PROV_SQL.index("-- ---", PROV_SQL.index("insert into vatten"))), 6)
@@ -191,7 +224,7 @@ class Prov(unittest.TestCase):
         for lasta in ("395, 403 |", "384, 401 |", "388, 404 |", "399, 400 |"):
             self.assertIn(lasta, CI)
         self.assertIn("planstopp_409.sql", PROV_SH)
-        self.assertIn("= 8 ", PROV_SH)
+        self.assertIn("= 11 ", PROV_SH)
         self.assertIn("= 4/4", PROV_SH)
         self.assertIn("405_infra_start", PROV_SH)
 

@@ -33,14 +33,19 @@
 --          använder den när den spärrade modellen hoppas över; eller
 --        - samma familj kan prövas igen: kvot efter dygnsram vid nästa Stockholmsdygn (363:s och leverantörernas
 --          dygnsram), 429 och otillgänglighet en timme efter stoppet. En policyspärr har ingen tidsgräns.
+--      Två tekniska stopp (kvot, otillgänglig) i rad utan planförslag, alltså också omtaget efter återställd ram, ger
+--      inget nytt omtag med samma familj: Växeln klassar också saldo, krediter och fakturering som kvot, så tiden är då
+--      inte lösningen, och ärendet blir klass arbete hos zeus för 261 (bara en behörig reserv ger ett omtag till).
 --      Annars: tekniskt vänteläge med orsak och nästa omprövning. Ingen blind loop (taket och tiden gäller), ingen
 --      ägarfråga, ingen Claude/Codex. Kostnadstaken (363, det gemensamma månadstaket, 400:s planbudget) rörs inte.
 --   3. Ärendet (samma byggplan356:<projekt>, inget nytt) för ett tekniskt stopp ligger hos zeus (zeus_plan_arenden_409,
 --      anropat i timplaneringens 356-del): ett vänteläge med känd omprövning eller ett omförsök som redan får läggas har
 --      klass info (planeringen återhämtar själv; ingen utredning och ingen fråga), ett stopp utan tidsgräns (policy,
 --      verifieraren) klass arbete hos zeus, som 261:s utredare tar. Rubrik och nästa åtgärd säger vad som gäller.
---      Nekade planförslag och 356:s egna kodfel går till claude som förut. Ärendet stängs av 356:s timplanering när
---      projektet har ett planförslag eller en godkänd plan.
+--      Nekade planförslag och 356:s egna kodfel går till claude som förut; nekas ett förslag efter ett tekniskt stopp
+--      får ärendet som 409 lade hos zeus tillbaka 356:s ansvarig, klass, rubrik och åtgärd. Ett projekt som inte är
+--      aktivt (pausat, avvecklat) rörs inte. Underlaget hålls aktuellt utan händelse när inget synligt ändras. Ärendet
+--      stängs av 356:s timplanering när projektet har ett planförslag eller en godkänd plan.
 --   4. Omförsökets stycke i planeringsmålet (zeus_nasta_plan_lagg) säger efter ett tekniskt stopp att inget planförslag
 --      underkändes. Stycket börjar som förut med "Omförsök (356): ", som 367 kräver.
 --   5. 400:s självtest får 409:s md5 för zeus_plan_omforsok_356 och zeus_byggplan_planera. Inget annat ändras i det.
@@ -173,6 +178,7 @@ declare
   v_slut timestamptz;
   v_nasta timestamptz;
   v_tillats boolean;
+  v_upprepade int := 0;
   v_orsak text;
   v_tid text;
 begin
@@ -218,8 +224,18 @@ begin
                    and l.status = 'klar' and l.kostnad_sek is not null and l.tokens_out > 0)
    order by r.ordning, r.provider, r.model
    limit 1;
+  -- Tekniska stopp (kvot, otillgänglig) i rad i projektet utan planförslag emellan, de senaste sju dygnen. Ett omtag med
+  -- samma familj efter återställd ram skiljer en dygnsram från saldo, krediter eller fakturering (som Växeln också
+  -- klassar som kvot): stoppas också omtaget, är tiden inte lösningen, och Zeus utreder i stället för att försöka varje dygn.
+  select count(*) into v_upprepade from agent_tasks x
+   where x.goal like v_mal and x.created_at > now() - interval '7 days'
+     and x.created_at > coalesce((select max(e.created_at) from agent_tasks y
+                                    join agent_events e on e.task_id = y.id and e.event_type = 'byggplan_foreslagen'
+                                   where y.goal like v_mal), '-infinity'::timestamptz)
+     and zeus_plan_stopp_409(x.id) in ('kvot', 'otillganglig');
   v_slut := coalesce(t.completed_at, t.felko_at, t.created_at);
   v_nasta := case
+    when v_upprepade >= 2 then null
     when v_stopp = 'kvot' and coalesce(t.error, '') !~ '^växeln HTTP 429'
       then (date_trunc('day', v_slut at time zone 'Europe/Stockholm') + interval '1 day') at time zone 'Europe/Stockholm'
     when v_stopp in ('kvot', 'otillganglig') then v_slut + interval '1 hour'
@@ -233,7 +249,11 @@ begin
     when v_tillats then null
     when v_omf >= v_max then
       'tekniskt vänteläge: ' || v_omf || ' av högst ' || v_max || ' omförsök har gjorts det senaste dygnet'
-      || coalesce('; nästa omprövning ' || v_tid, '')
+      || coalesce('; nästa omprövning ' || v_tid, '; Zeus utreder')
+    when v_upprepade >= 2 then
+      'tekniskt stopp (upprepat): ' || v_upprepade || ' planeringsuppdrag i rad stoppades av kvot eller otillgänglighet '
+      || 'utan planförslag (senast ' || p_task || ', ' || coalesce(v_lev || '/' || v_mod, 'modellen') || '), också efter '
+      || 'omtag, och ingen behörig reserv finns i klassen skriva; Zeus utreder'
     when v_stopp = 'kvot' then
       'tekniskt vänteläge (kvot): ' || coalesce(v_lev || '/' || v_mod, 'modellen') || ' nådde sin kvot eller dygnsram i '
       || 'planeringsuppdraget ' || p_task || ', och ingen behörig reserv finns i klassen skriva; nästa omprövning ' || v_tid
@@ -249,65 +269,87 @@ begin
                             'nekade_dygn', v_nekade, 'omforsok_dygn', v_omf, 'max', v_max,
                             'misslyckade_familjer', '[]'::jsonb, 'stopp', v_stopp,
                             'blockerad', case when v_lev is not null and v_mod is not null then v_lev || '/' || v_mod end,
-                            'reserv', v_reserv, 'nasta_provning', v_nasta, 'migration', '409');
+                            'reserv', v_reserv, 'nasta_provning', v_nasta, 'upprepade', v_upprepade,
+                            'migration', '409');
 end $$;
 
 -- ================================================================ 3. ärendet hos zeus
--- Öppna ärenden byggplan356:<projekt> vars läge är ett tekniskt stopp (kvot, otillgänglig, policy, verifieraren) ligger
--- hos zeus. Ett vänteläge med känd omprövning, eller ett omförsök som redan får läggas, återhämtas av planeringen själv
--- (klass info: ingen utredning, ingen fråga); ett stopp utan tidsgräns utreds av Zeus (klass arbete, 261). Ett ärende
--- som utreds (pagar) rörs inte. Högst 20 per körning. Returnerar antalet ändrade ärenden.
+-- Öppna ärenden byggplan356:<projekt> i aktiva projekt vars läge är ett tekniskt stopp (kvot, otillgänglig, policy,
+-- verifieraren) ligger hos zeus. Ett vänteläge med känd omprövning, eller ett omförsök som redan får läggas, återhämtas
+-- av planeringen själv (klass info: ingen utredning, ingen fråga); ett stopp utan tidsgräns, också ett upprepat
+-- kvotstopp, utreds av Zeus (klass arbete, 261). Ett nekat förslag efter 409:s ärende ger 356:s ärende hos claude igen.
+-- Ett ärende som utreds (pagar) rörs inte. Högst 20 per körning. Returnerar antalet ändrade ärenden.
 create function public.zeus_plan_arenden_409()
 returns int language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   r record;
   v jsonb;
   v_stopp text;
-  v_namn text;
   v_klass text;
+  v_ansvarig text;
   v_rubrik text;
   v_atgard text;
   v_tid text;
   n int := 0;
 begin
   for r in
-    select a.id, a.project_id from zeus_arende a
-     where a.kalla = 'byggplan_omforsok' and a.status = 'oppen' and a.project_id is not null
-       and a.signatur = 'byggplan356:' || a.project_id
+    select a.id, a.project_id, a.rubrik, a.ansvarig, bp.name from zeus_arende a join board_projects bp on bp.id = a.project_id
+     where a.kalla = 'byggplan_omforsok' and a.status = 'oppen' and a.signatur = 'byggplan356:' || a.project_id
+       -- Ett projekt som inte är aktivt planeras inte (356:s hinder); dess ärende står kvar som det är.
+       and bp.status = 'aktiv' and bp.phase not in ('Pausat', 'Avvecklat') and not zeus_projekt_pausar(bp.id)
      order by a.skapad_at, a.id
      limit 20
   loop
     v := zeus_plan_omforsok_356(r.project_id);
     v_stopp := v ->> 'stopp';
-    continue when not coalesce((v ->> 'nekad')::boolean, false) or v_stopp is null
-                  or v_stopp not in ('kvot', 'otillganglig', 'policy', 'verifierare');
-    select bp.name into v_namn from board_projects bp where bp.id = r.project_id;
-    v_tid := to_char((v ->> 'nasta_provning')::timestamptz at time zone 'Europe/Stockholm', 'YYYY-MM-DD HH24:MI');
-    v_klass := case when coalesce((v ->> 'tillats')::boolean, false) or v_tid is not null then 'info' else 'arbete' end;
-    v_rubrik := left('Planeringen för ' || coalesce(v_namn, 'projektet') || ' har ett tekniskt stopp hos Zeus ('
-                     || case v_stopp when 'kvot' then 'kvot' when 'otillganglig' then 'otillgänglig leverantör'
-                                     when 'policy' then 'policyspärr' else 'verifieraren' end || ')', 200);
-    v_atgard := left(case
-      when coalesce((v ->> 'tillats')::boolean, false) then
-        'Zeus planerar om själv (409) i samma projekt och ärende'
-        || coalesce(' med den behöriga reserven ' || (v ->> 'reserv'), ' när ramen har återställts')
-        || '. Ärendet stängs när projektet har ett planförslag.'
-      when v_tid is not null then
-        'Tekniskt vänteläge (409): ' || coalesce(v ->> 'orsak', 'inget nytt planförsök ännu')
-        || '. Planeringen prövar igen ' || v_tid || ' svensk tid och stänger ärendet när projektet har ett planförslag.'
-      else
-        'Tekniskt stopp (409): ' || coalesce(v ->> 'orsak', 'inget nytt planförsök kan läggas')
-        || '. Zeus utreder ärendet (261) i samma projekt; planeringen prövar igen när en behörig modell finns.'
-      end || ' Ingen fråga till ägaren och ingen överlämning till Claude eller Codex.', 1000);
+    continue when not coalesce((v ->> 'nekad')::boolean, false) or v_stopp is null;
+    if v_stopp = 'nekat' then
+      -- Ett faktiskt nekat planförslag efter ett tekniskt stopp: ärendet som 409 lade hos zeus får tillbaka 356:s
+      -- ansvarig, klass, rubrik och nästa åtgärd (samma texter som zeus_plan_arende_356). Andra ärenden rörs inte.
+      continue when r.ansvarig <> 'zeus' or r.rubrik not like '% har ett tekniskt stopp hos Zeus (%';
+      v_ansvarig := 'claude';
+      v_klass := 'arbete';
+      v_rubrik := left('Planeringen för ' || coalesce(r.name, 'projektet') || ' står still: planförslaget nekades', 200);
+      v_atgard := 'Ge planeringen en modell med ett godtaget planförslag (Växeln kan låsa en modell per uppdrag bara för '
+        || 'utredningar och byggordrar), eller rätta planeringsmålet. Projektet planeras igen när 356:s villkor håller. '
+        || 'Timplaneringen stänger ärendet (lost) när projektet har ett planförslag eller en godkänd plan efter ett lyckat '
+        || 'försök. Stängs det före dess öppnas det inte igen för samma nekade uppdrag, bara vid ett nytt nekande. '
+        || 'Ingen fråga till ägaren.';
+    else
+      continue when v_stopp not in ('kvot', 'otillganglig', 'policy', 'verifierare');
+      v_ansvarig := 'zeus';
+      v_tid := to_char((v ->> 'nasta_provning')::timestamptz at time zone 'Europe/Stockholm', 'YYYY-MM-DD HH24:MI');
+      v_klass := case when coalesce((v ->> 'tillats')::boolean, false) or v_tid is not null then 'info' else 'arbete' end;
+      v_rubrik := left('Planeringen för ' || coalesce(r.name, 'projektet') || ' har ett tekniskt stopp hos Zeus ('
+                       || case v_stopp when 'kvot' then 'kvot' when 'otillganglig' then 'otillgänglig leverantör'
+                                       when 'policy' then 'policyspärr' else 'verifieraren' end || ')', 200);
+      v_atgard := left(case
+        when coalesce((v ->> 'tillats')::boolean, false) then
+          'Zeus planerar om själv (409) i samma projekt och ärende'
+          || coalesce(' med den behöriga reserven ' || (v ->> 'reserv'), ' när ramen har återställts')
+          || '. Ärendet stängs när projektet har ett planförslag.'
+        when v_tid is not null then
+          'Tekniskt vänteläge (409): ' || coalesce(v ->> 'orsak', 'inget nytt planförsök ännu')
+          || '. Planeringen prövar igen ' || v_tid || ' svensk tid och stänger ärendet när projektet har ett planförslag.'
+        else
+          'Tekniskt stopp (409): ' || coalesce(v ->> 'orsak', 'inget nytt planförsök kan läggas')
+          || '. Zeus utreder ärendet (261) i samma projekt; planeringen prövar igen när en behörig modell finns.'
+        end || ' Ingen fråga till ägaren och ingen överlämning till Claude eller Codex.', 1000);
+    end if;
     update zeus_arende
-       set ansvarig = 'zeus', klass = v_klass, rubrik = v_rubrik, nasta_atgard = v_atgard, underlag = v, uppdaterad_at = now()
+       set ansvarig = v_ansvarig, klass = v_klass, rubrik = v_rubrik, nasta_atgard = v_atgard, underlag = v, uppdaterad_at = now()
      where id = r.id and status = 'oppen'
-       and (ansvarig, klass, rubrik, nasta_atgard) is distinct from ('zeus', v_klass, v_rubrik, v_atgard);
+       and (ansvarig, klass, rubrik, nasta_atgard) is distinct from (v_ansvarig, v_klass, v_rubrik, v_atgard);
     if found then
       n := n + 1;
       insert into agent_events (task_id, event_type, data)
       values ((v ->> 'senaste_task')::uuid, 'byggplan_tekniskt_stopp_409',
-              jsonb_build_object('arende', r.id, 'project_id', r.project_id, 'klass', v_klass, 'lage', v));
+              jsonb_build_object('arende', r.id, 'project_id', r.project_id, 'ansvarig', v_ansvarig, 'klass', v_klass, 'lage', v));
+    else
+      -- Samma synliga läge: underlaget hålls ändå aktuellt (till exempel omforsok_dygn eller senaste_task), utan
+      -- händelse och utan att räkna som ändring.
+      update zeus_arende set underlag = v
+       where id = r.id and status = 'oppen' and underlag is distinct from v;
     end if;
   end loop;
   return n;
