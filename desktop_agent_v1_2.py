@@ -88,11 +88,17 @@ def _anthropic_tools():
     name/description carry over, `parameters` becomes `input_schema`."""
     converted = []
     allowed = RUN_CONFIG.get("allowed_tool_names")
+    repo_bound = "repo_las" in BOARD_OPS
     for tool in TOOLS:
-        if allowed is not None and tool["name"] not in allowed:
+        name = tool["name"]
+        if allowed is not None and name not in allowed:
+            continue
+        # Repository planning binds its reader through BOARD_OPS. Advertising
+        # unavailable board operations adds their schemas to every reservation.
+        if repo_bound and name.startswith("board_") and name not in BOARD_OPS:
             continue
         converted.append({
-            "name": tool["name"],
+            "name": name,
             "description": tool["description"],
             "input_schema": tool["parameters"],
         })
