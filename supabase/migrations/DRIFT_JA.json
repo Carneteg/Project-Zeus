@@ -825,6 +825,13 @@
       "kalla": "Tobias i Claude Code-sessionen 2026-12-03 cirka 20:15 CET, ordagrant: \"Drift-ja för 403 med summan 0b944a17f81fbfb69549f383e16c09ec4391d0fedbd7b4f35eeeecdae0e8fd77\". Mandat för merge av DRIFT_JA och kvitto i samma pass, formulärsvar ordagrant: \"Du mergar allt (Recommended)\" (DRIFT_JA och kvitton för 403 och 404, efter oberoende GODKÄNN och grön CI). Gäller migration 403 (tekniska kort stängs automatiskt (#1307, 03b59a0d)). sha256 för SQL-filen och återställningen räknade om på main 03b59a0d. Driftordning 403 före 404. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
       "sql_sha256": "0b944a17f81fbfb69549f383e16c09ec4391d0fedbd7b4f35eeeecdae0e8fd77",
       "rollback_sha256": "c73284f5ffeda60596b606b5df25bc17eb1ee78f25ec39a7f6cba4d20e1f906f"
+    },
+    "404": {
+      "datum": "2026-12-03",
+      "citat": "Drift-ja för 404 med summan 0971a462682f24e636204f304a1815d4ddfef68d2f3a660cd57f567259573e01",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-03 cirka 20:15 CET, ordagrant: \"Drift-ja för 404 med summan 0971a462682f24e636204f304a1815d4ddfef68d2f3a660cd57f567259573e01\". Merge-mandat: \"du mergar 1308\" och formulärsvaret \"Du mergar allt (Recommended)\" (DRIFT_JA och kvitton för 403 och 404, efter oberoende GODKÄNN och grön CI). Gäller migration 404 (spärren: bara affärsbeslut når ägarens kö (#1308, 720f1d14)). sha256 för SQL-filen och återställningen räknade om på main 720f1d14. Driftordning: 403 (i drift 2026-12-03, version 20261203195354) före 404. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "0971a462682f24e636204f304a1815d4ddfef68d2f3a660cd57f567259573e01",
+      "rollback_sha256": "6f4319cd2b77bc974207a11bc40a193044aa9c967db2f2728f1934d54b2f6fb7"
     }
   },
   "readback_environment_audit": {
