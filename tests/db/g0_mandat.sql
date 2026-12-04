@@ -17,6 +17,7 @@ end $guard$;
 set statement_timeout = '30s';
 set zeus.moln_dispatch_av = '1';
 select set_config('zeus.g0_fixture_owner_claims', :'g0_fixture_owner_claims', false) as owner_claims,
+       set_config('zeus.g0_fixture_byggbudget', :'g0_fixture_byggbudget', false) as probe_budget,
        set_config('zeus.g0_fixture_fall', :'g0_fixture_fall', false) as probe_case,
        set_config('zeus.g0_fixture_boardsvar', :'g0_fixture_boardsvar', false) as board_result,
        set_config('zeus.g0_fixture_kriterier', :'g0_fixture_kriterier', false) as owner_criteria \gset
@@ -26,9 +27,10 @@ language plpgsql as $mandat$
 declare
   agare constant text := current_setting('zeus.g0_fixture_owner_claims');
   agare_id constant uuid := (agare::jsonb ->> 'sub')::uuid;
+  byggbudget constant numeric := current_setting('zeus.g0_fixture_byggbudget')::numeric;
   fall constant text := current_setting('zeus.g0_fixture_fall');
   tjanst constant text := '{"role":"service_role"}';
-  mening constant text := 'Bygg en enkel sida som visar aktuellt vattenstånd på en ort.';
+  mening constant text := 'Bygg en enkel sida som visar aktuellt vattenstånd och badtemperatur på en ort.';
   metadata constant jsonb := jsonb_build_object('size', octet_length(mening), 'mimetype', 'text/plain',
     'eTag', '"' || md5(mening) || '"');
   v_forslag constant jsonb := current_setting('zeus.g0_fixture_kriterier')::jsonb;
@@ -244,13 +246,13 @@ begin
       case fall when 'med_delprov' then v_forslag ->> 0
            else 'Inga siffror eller prestandapåståenden publiceras utan källa eller mätning' end);
     begin
-      perform zeus_ide_godkann_kriterier(ide, b_sha, 10,0,0,0,array['publicera'],v_maskin,null,null);
+      perform zeus_ide_godkann_kriterier(ide, b_sha, byggbudget,0,0,0,array['publicera'],v_maskin,null,null);
       raise exception 'den gamla klientens utfyllnad godtogs';
     exception when raise_exception then
       if sqlerrm not like 'zeus_spärr: ange minst tre produkttester%' then raise; end if;
     end;
     begin
-      perform zeus_ide_godkann_kriterier(ide, b_sha, 10,0,0,0,array['publicera'],
+      perform zeus_ide_godkann_kriterier(ide, b_sha, byggbudget,0,0,0,array['publicera'],
         '["Vattenstånd i centimeter visas","VATTENSTÅND I CENTIMETER VISAS.","Vattenstånd  i centimeter visas ;"]'::jsonb,
         null,null);
       raise exception 'formvarianter av ett enda prov godtogs';
@@ -268,7 +270,7 @@ begin
     'projektrad',false, 'mandatrad',false, 'owner_input','budget, mandat och låsta kriterier', 'conditional',true);
 
   begin
-    perform zeus_ide_godkann_kriterier(ide, repeat('0',64), 10,0,0,0,array['publicera'],kriterier,null,null);
+    perform zeus_ide_godkann_kriterier(ide, repeat('0',64), byggbudget,0,0,0,array['publicera'],kriterier,null,null);
     raise exception 'stale_sha_godtogs';
   exception when raise_exception then
     if sqlerrm not like '%gäller inte The boards senaste utlåtande%' then raise; end if;
@@ -278,7 +280,7 @@ begin
   execute 'set local role service_role';
   perform set_config('request.jwt.claims', tjanst, true);
   begin
-    perform zeus_ide_godkann_kriterier(ide, b_sha, 10,0,0,0,array['publicera'],kriterier,null,null);
+    perform zeus_ide_godkann_kriterier(ide, b_sha, byggbudget,0,0,0,array['publicera'],kriterier,null,null);
     raise exception 'service_role_attest_godtogs';
   exception when insufficient_privilege then
     null;
@@ -287,13 +289,13 @@ begin
 
   execute 'set local role authenticated';
   perform set_config('request.jwt.claims', agare, true);
-  beslut := zeus_ide_godkann_kriterier(ide, b_sha, 10,0,0,0,array['publicera'],kriterier,null,
+  beslut := zeus_ide_godkann_kriterier(ide, b_sha, byggbudget,0,0,0,array['publicera'],kriterier,null,
     'SYNTETISK ägarattest i det isolerade mandatprovet.');
   projekt := (beslut ->> 'project_id')::uuid;
   select * into strict v from zeus_ide_status where ide_id = ide;
   select * into strict m from zeus_projektmandat where ide_id = ide and project_id = projekt;
   if v.status <> 'godkand' or v.project_id is distinct from projekt or v.acceptanskriterier is distinct from kriterier
-     or m.board_sha is distinct from b_sha or m.budget_bygge_sek <> 10
+     or m.board_sha is distinct from b_sha or m.budget_bygge_sek <> byggbudget
      or not m.mandat @> array['publicera']
      or not exists (select 1 from zeus_ide_bedomningar b where b.id=m.ide_bedomning_id and b.ide_id=ide
            and b.rad_id=rad and b.board_task_id=board and b.sha=b_sha and b.id=v_sista_beslut)

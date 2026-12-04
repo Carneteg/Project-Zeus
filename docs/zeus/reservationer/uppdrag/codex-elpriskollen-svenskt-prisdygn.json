@@ -1,0 +1,16 @@
+{
+  "id": "codex-elpriskollen-svenskt-prisdygn",
+  "vad": "Visa svenska prisdygn i Elpriskollen även när kundens webbläsare har en annan tidszon.",
+  "kedjesteg": "Elpriskollen K1, uppföljning av produktprovet i #1249 efter #1253.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-granskare på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "En produktpatch och ett Chromium-prov i docs/zeus/overlamning/elpriskollen-prisdygn/, docs/zeus/overlamning/codex-elpriskollen-svenskt-prisdygn.md och egen reservation. Endast lokala kopior av app.js och elpris.js justeras.",
+  "klart": "I dag, I morgon och markeringen nu följer svensk tid över dygns- och årsskifte samt sommar- och vintertid. De fyra elområdenas priser hålls åtskilda.",
+  "beroenden": "Frysta #1253 63eec517, verifierade fem källfiler och oförändrad bas för #1256.",
+  "kraver_tobias": "Produktens egen ändring, CI och publicering följer det befintliga projektmandatet och den behöriga repoägaren.",
+  "lage": "Avgränsat omprov på kopia av det tidigare hämtade produktgränssnittet för zeus-projekt/elpriskollen.",
+  "gren": "codex/elpriskollen-svenskt-prisdygn",
+  "pr": null
+}

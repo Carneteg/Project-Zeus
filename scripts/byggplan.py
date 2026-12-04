@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Byggplanen docs/zeus/BYGGPLAN.json: vilken uppgift varje part tar härnäst.
 
-    python3 scripts/byggplan.py            # nästa uppgift per part
+    python3 scripts/byggplan.py            # nästa uppgift per aktiv byggare
     python3 scripts/byggplan.py claude     # nästa uppgift för en part
     python3 scripts/byggplan.py --prova    # prövar filen, utfall 0 eller 1
     python3 scripts/byggplan.py --main     # läser planen på origin/main (efter git fetch), inte den lokala grenen
@@ -22,10 +22,25 @@ def las(fil: Path = FIL) -> dict:
     return json.loads(fil.read_text(encoding="utf-8"))
 
 
+def aktiva_byggare(plan: dict) -> list[str]:
+    """Skilj dagens tilldelning från de historiskt kända byggarna."""
+    if "aktiva_byggare" in plan:
+        return plan["aktiva_byggare"]
+    return [p for p in plan["parter"] if p != "tobias"]
+
+
 def fel(plan: dict) -> list[str]:
     """Alla fel i planen på en gång."""
     ut: list[str] = []
     parter, statusar = set(plan.get("parter", [])), set(plan.get("statusar", []))
+    aktiva = plan.get("aktiva_byggare")
+    if "aktiva_byggare" in plan and (
+        not isinstance(aktiva, list) or not aktiva
+        or any(not isinstance(p, str) or p == "tobias" or p not in parter for p in aktiva)
+        or len(aktiva) != len(set(aktiva))
+    ):
+        ut.append("aktiva_byggare ska vara en lista av unika kända byggare")
+        aktiva = None
     uppg = plan.get("uppgifter", [])
     ids = [u.get("id") for u in uppg]
     if len(ids) != len(set(ids)):
@@ -41,6 +56,11 @@ def fel(plan: dict) -> list[str]:
             ut.append(f"{i}: okänd eller otillåten part {u.get('part')}")
         if u.get("reserv") not in parter or u.get("reserv") == u.get("part"):
             ut.append(f"{i}: reserven måste vara en annan part")
+        if aktiva is not None and u.get("status") in ("redo", "pågår", "hinder"):
+            if u.get("part") not in aktiva:
+                ut.append(f"{i}: pågående eller väntande uppgift har en inaktiv byggare")
+            if u.get("reserv") not in aktiva:
+                ut.append(f"{i}: pågående eller väntande uppgift har en inaktiv reserv")
         if u.get("status") not in statusar:
             ut.append(f"{i}: okänd status {u.get('status')}")
         for b in u.get("beror_pa", []):
@@ -69,6 +89,8 @@ def fel(plan: dict) -> list[str]:
 
 def nasta(plan: dict, part: str) -> dict | None:
     """Första uppgiften för parten som pågår, annars första redo vars beroenden är klara."""
+    if part not in aktiva_byggare(plan):
+        return None
     uppg = plan["uppgifter"]
     status = {u["id"]: u["status"] for u in uppg}
     egna = [u for u in uppg if u["part"] == part]
@@ -98,8 +120,12 @@ def main(argv: list[str]) -> int:
         for r in f:
             print(r)
         return 1 if f else 0
-    parter = [a for a in argv if not a.startswith("-")] or [p for p in plan["parter"] if p != "tobias"]
+    aktiva = aktiva_byggare(plan)
+    parter = [a for a in argv if not a.startswith("-")] or aktiva
     for p in parter:
+        if p not in aktiva:
+            print(f"{p}: ingen aktiv byggare")
+            continue
         u = nasta(plan, p)
         print(f"{p}: " + (f"{u['id']} ({u['status']}) {u['uppgift']}" if u else "ingen uppgift är redo"))
     return 0

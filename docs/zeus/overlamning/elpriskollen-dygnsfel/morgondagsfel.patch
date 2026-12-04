@@ -1,0 +1,43 @@
+--- a/app.js
++++ b/app.js
+@@ -15,13 +15,13 @@
+ async function hamta(datum, omrade, dygnFramat) {
+   try {
+     const r = await fetch(prisUrl(datum, omrade, dygnFramat), { credentials: 'omit' });
+-    if (!r.ok) return null;
++    if (!r.ok) return { status: r.status, rader: [] };
+     const rader = await r.json();
+-    return Array.isArray(rader) ? rader : null;
+-  } catch { return null; }
++    return { status: r.status, rader: Array.isArray(rader) ? rader : [] };
++  } catch { return { status: null, rader: [] }; }
+ }
+
+-function dag(rubrik, timmar, arIdag) {
++function dag(rubrik, timmar, arIdag, opublicerat = false) {
+   const sek = document.createElement('section');
+   sek.className = 'dag';
+   const h = document.createElement('h2');
+@@ -30,7 +30,7 @@
+   if (!timmar || !timmar.length) {
+     const p = document.createElement('p');
+     p.className = 'tom';
+-    p.textContent = rubrik === 'I morgon'
++    p.textContent = opublicerat
+       ? 'Morgondagens priser kommer vanligtvis efter klockan 13.'
+       : 'Priserna kunde inte hämtas just nu. Försök igen om en stund.';
+     sek.append(p);
+@@ -98,10 +98,10 @@
+   const [idag, imorgon] = await Promise.all([hamta(nu, omrade, 0), hamta(nu, omrade, 1)]);
+   if (lasning !== senasteLasning) return;
+   // Läs också korsande prisposter i grannens svar, utan att blanda dygnens priser.
+-  const a = perTimme(idag, imorgon);
+-  const b = perTimme(imorgon, idag);
++  const a = perTimme(idag.rader, imorgon.rader);
++  const b = perTimme(imorgon.rader, idag.rader);
+   spannP.textContent = spannText(spann(a));
+-  ut.replaceChildren(dag('I dag', a, true), dag('I morgon', b, false));
++  ut.replaceChildren(dag('I dag', a, true), dag('I morgon', b, false, imorgon.status === 404));
+   markeraAktuellTimme(Date.now());
+   ut.removeAttribute('aria-busy');
+ }

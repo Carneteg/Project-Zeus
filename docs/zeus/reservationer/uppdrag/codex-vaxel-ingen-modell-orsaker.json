@@ -1,0 +1,14 @@
+{
+  "id": "codex-vaxel-ingen-modell-orsaker",
+  "vad": "Bevara Växelns kända hopporsaker och deras antal i det ordinarie arbetsfelet när ingen kandidat väljs.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-granskare på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "pr": null,
+  "gren": "codex/vaxel-ingen-modell-orsaker",
+  "kedjesteg": "G0, diagnos av ett stopp före vattenprojektets baslinje",
+  "skrivomrade": "worker_v1_2.py endast VaxelClient:s återgivning av 409 ingen_modell, tests/test_vaxel_ingen_modell.py samt egen uppdragsrad och överlämning.",
+  "lage": "Skrivområdet är samordnat i #143. Claude äger baslinjeärendet 32a61604 och Växelns modellrättning.",
+  "klart": "Sex verklighetsnära kandidatavslag ger rätt antal per känd orsak i ordinarie arbetsfel, med bevarade felvägar för annan status."
+}

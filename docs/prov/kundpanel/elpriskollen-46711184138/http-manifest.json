@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "origin": "https://zeus-elpriskollen.vercel.app",
+  "source_kind": "public_alias_http",
+  "started_at": "2026-12-01T18:08:14.643997+00:00",
+  "status": "available",
+  "http_status": 200,
+  "assets": {
+    "/": {
+      "sha256": "ab03c365bc373a5bfff5aca3bfe390d60ecb7537d908a6ef73b932cfa2cbf934",
+      "size": 1566,
+      "headers": {
+        "content-type": "text/html; charset=utf-8"
+      }
+    },
+    "/stil.css": {
+      "sha256": "797288eeed994dc694c4f0ec77aa5aed8b50d70b552ff1ab5ecc30ed59907a4d",
+      "size": 1500,
+      "headers": {
+        "content-type": "text/css; charset=utf-8"
+      }
+    },
+    "/app.js": {
+      "sha256": "10613e2974b71d12e96c33b15ee94988d911170ba952e0a1b3bec682546ce4f4",
+      "size": 3183,
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8"
+      }
+    },
+    "/zeus-besok.js": {
+      "sha256": "1771ad41e3d58a6fb7086f9f2d35cd9cd70ba7ad4f50b705acf8da9d8fb0b56b",
+      "size": 1689,
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8"
+      }
+    },
+    "/elpris.js": {
+      "sha256": "84024b6560e4894a5d0a42585e0a8b9ca2914709692691fc0b71b565dd1820b4",
+      "size": 3143,
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8"
+      }
+    }
+  },
+  "finished_at": "2026-12-01T18:08:15.739116+00:00",
+  "snapshot_sha256": "12ec3739b0cf222093c87561bcc4128afb2e6a0825195fdefaf47e6747e00a2c",
+  "manifest_sha256": "3e79d8de84bebecb89a4d579821b53c48b3e7917cc1c8eeb6d0e87bd523f3b7a"
+}
