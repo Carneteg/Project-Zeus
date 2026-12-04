@@ -1,0 +1,105 @@
+#!/bin/sh
+# 409: ett tekniskt planstopp stannar hos Zeus, och ett kvotstopp är inget nekat planförslag (#1334 punkt 1–2). Bara
+# kastbara lokala databaser (zeus_selftest*). Inga nycklar, inga anrop utåt. $1 kedjans databas: bara namnet används
+# som prefix. Provet bygger en egen driftlik bas i driftens ordning (scripts/isolerat_prov.bas_ordning till 409, med
+# 382, 384, 385, 386, 388, 395, 399, 400, 401, 403, 404 och 405 sist som i drift; 383, 391, 392, 393 och 408 är inte i
+# drift och ingår inte).
+# 1. 409 installeras; självtestet 4/4 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
+# 2. Beteendet (tests/db/planstopp_409.sql, en transaktion som rullas tillbaka), 8 delar: vattenstoppet (kvot utan
+#    reserv, vänteläge till nästa dygn, en annan cells färskare rankning styr inte, ingen ny uppgift), samma ärende hos
+#    zeus utan utredning eller fråga, omtaget efter dygnsskiftet i samma projekt och ärende, en behörig reserv och dess
+#    villkor, ett faktiskt nekat planformat, policyspärr/otillgänglighet/429/verifieraren, taket, och det ägarreserverade
+#    (budget, nödstopp, inga frågor, godkännanden, höjningar eller ändrade tak).
+# 3. Inga självtester som var gröna före 409 blir röda (356:s och 400:s inräknade).
+# 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 409 igen ger 4/4.
+set -eu
+BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
+case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '409 kräver en kastbar testdatabas' >&2; exit 1;; esac
+DB="${BASE}_planstopp409_$$"
+DIR=$(cd "$(dirname "$0")" && pwd)
+REPO=$(cd "$DIR/../.." && pwd)
+M409="$REPO/supabase/migrations/409_planstopp_reserv.sql"
+A409="$REPO/supabase/rollback/409_planstopp_reserv.sql"
+TMP=$(mktemp -d)
+cleanup() {
+  dropdb --if-exists -- "$DB" >/dev/null 2>&1 || true
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
+Q="psql -X -v ON_ERROR_STOP=1 -q"
+fel() { echo "409 FEL: $1" >&2; exit 1; }
+schema() { pg_dump --schema-only --no-owner -d "$1" | sed '/^\\restrict /d; /^\\unrestrict /d'; }
+mig() { sed 's/^create extension if not exists pg_cron;/-- pg_cron (stubb)/' "$2" | PGOPTIONS="-c client_min_messages=warning" $Q -d "$1" -f - >/dev/null 2>"$TMP/mig.err"; }
+inst() { PGOPTIONS="-c client_min_messages=warning" $Q -1 -d "$1" -f "$2" >"$TMP/inst" 2>&1 || { cat "$TMP/inst" >&2; fel "$3"; }; }
+svit() { $Q -At -d "$1" -c "select count(*) filter (where ok is true) || '/' || count(*) from $2()" 2>/dev/null || echo fel; }
+rader() { $Q -At -d "$1" -c "select (select count(*) from zeus_arende) || ':' || (select count(*) from agent_events) || ':'
+  || (select count(*) from agent_tasks) || ':' || (select count(*) from zeus_vaxel_log) || ':' || (select count(*) from zeus_agarbeslut)
+  || ':' || (select count(*) from zeus_modell_godkannande)"; }
+grona() {
+  for s in $($Q -At -d "$1" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname like 'zeus\_selftest\_%' and p.pronargs = 0 and p.proretset
+        and p.proname <> 'zeus_selftest_planstopp_409' order by 1"); do
+    r=$(svit "$1" "$s")
+    case "$r" in fel|0/0) ;; *) [ "${r%/*}" = "${r#*/}" ] && printf '%s ' "$s" ;; esac
+  done
+}
+
+# ---------------------------------------------------------------- driftlik bas i driftens ordning
+$Q -d postgres -c "create database \"$DB\""
+$Q -d "$DB" -f "$DIR/supabase_stubs.sql" >/dev/null
+(cd "$REPO" && python3 -c "
+import sys; sys.path.insert(0, 'scripts'); import isolerat_prov as ip
+for f in ip.bas_ordning('.', 409): print(f or '-')") >"$TMP/ordning"
+for n in 253 261 273 356 363 367 382 384 385 386 388 395 399 400 401 403 404 405; do
+  grep -q "^supabase/migrations/${n}_" "$TMP/ordning" || fel "basen saknar $n"
+done
+while read -r f; do
+  case "$f" in */382_*|*/383_*|*/384_*|*/385_*|*/386_*|*/388_*|*/391_*|*/392_*|*/393_*|*/395_*|*/399_*|*/400_*|*/401_*|*/402_*|*/403_*|*/404_*|*/405_*|*/406_*|*/407_*|*/408_*|*/409_*) continue ;; esac
+  if [ "$f" = - ]; then
+    $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
+    continue
+  fi
+  mig "$DB" "$REPO/$f" || { tail -5 "$TMP/mig.err" >&2; fel "$f gick inte att köra i basen"; }
+done <"$TMP/ordning"
+for n in 382_planverifiering 384_styrstopp_omplanering 385_agaruppdrag_utan_belagg 386_baslinje_omforsok \
+         388_g0_intag_och_status 395_agarkort_godkann 399_avstamning_klingar_av 400_g0_kedja 401_projekt_tjanster_puls \
+         403_tekniska_kort_auto 404_agarko_sparr 405_infra_start; do
+  mig "$DB" "$REPO/supabase/migrations/$n.sql" || { tail -5 "$TMP/mig.err" >&2; fel "$n gick inte att köra i basen"; }
+done
+echo "409: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer)"
+schema "$DB" >"$TMP/fore.sql"
+GRONA_FORE=$(grona "$DB")
+
+# ---------------------------------------------------------------- 1. installation och självtest
+inst "$DB" "$M409" '409 gick inte att installera'
+FORE=$(rader "$DB")
+r=$(svit "$DB" zeus_selftest_planstopp_409)
+test "$r" = 4/4 || { $Q -d "$DB" -c "select * from zeus_selftest_planstopp_409()" >&2; fel "självtestet: $r"; }
+test "$(rader "$DB")" = "$FORE" || fel "självtestet lämnade rader kvar ($FORE före, $(rader "$DB") efter)"
+if $Q -1 -d "$DB" -f "$M409" >"$TMP/igen" 2>&1; then fel 'en andra installation gick igenom'; fi
+grep -q '409: redan installerad' "$TMP/igen" || fel 'fel orsak vid en andra installation'
+echo '409 OK: installerad, självtestet 4/4 utan rader, en andra installation stoppas'
+
+# ---------------------------------------------------------------- 2. beteendet
+PGOPTIONS="-c client_min_messages=notice" $Q -d "$DB" -f "$DIR/planstopp_409.sql" >"$TMP/prov" 2>&1 \
+  || { cat "$TMP/prov" >&2; fel 'beteendeprovet föll'; }
+test "$(grep -c '409 OK:' "$TMP/prov")" = 8 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 8/8'; }
+test "$(rader "$DB")" = "$FORE" || fel 'beteendeprovet lämnade rader kvar'
+sed -n 's/^.*NOTICE:  //p' "$TMP/prov"
+echo '409 OK: beteendet 8/8 (vattenstoppet, ärendet, omtaget, reserven, nekat format, policy/otillgänglig/429/verifierare, taket, ägarreserverat)'
+
+# ---------------------------------------------------------------- 3. inga gröna sviter blir röda
+for s in $GRONA_FORE; do
+  r=$(svit "$DB" "$s")
+  [ "${r%/*}" = "${r#*/}" ] || fel "självtestet $s var grönt före 409 och är $r efter"
+done
+echo "409 OK: inga självtester som var gröna före blev röda ($(printf '%s\n' $GRONA_FORE | grep -c .) gröna)"
+
+# ---------------------------------------------------------------- 4. återställningen
+inst "$DB" "$A409" 'återställningen gick inte'
+schema "$DB" >"$TMP/efter.sql"
+diff -q "$TMP/fore.sql" "$TMP/efter.sql" >/dev/null || { diff "$TMP/fore.sql" "$TMP/efter.sql" | head -20 >&2; fel 'återställningen gav inte före-lägets schema'; }
+inst "$DB" "$A409" 'en andra återställning gick inte'
+inst "$DB" "$M409" '409 gick inte att installera igen'
+r=$(svit "$DB" zeus_selftest_planstopp_409); test "$r" = 4/4 || fel "självtestet efter ny installation: $r"
+echo '409 OK: återställningen ger före-lägets schema, kan köras igen, och 409 igen ger 4/4'
