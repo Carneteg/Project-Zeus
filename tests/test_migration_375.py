@@ -183,7 +183,7 @@ class Migration375(unittest.TestCase):
             self.assertRegex(text, r"373, ?375[)}]", f)
         self.assertIn("if number == 375:", (ROOT / "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py").read_text(encoding="utf-8"))
         self.assertRegex((ROOT / "docs/zeus/CI.md").read_text(encoding="utf-8"),
-                         r"\| `slut-3` \| Basen, sedan 343, 344, 348, 350, 353, 375(?:, [0-9]{3})* \|")
+                         r"\| `slut-3` \| Basen, sedan (?:[0-9]{3}, )*375(?:, [0-9]{3})* \|")
 
     def test_dbprovet(self):
         for s in ("stopp ", "torrkörningens mönster", "nattpasset", "återställningen", "mutationer", "zeus_vaxel_log",

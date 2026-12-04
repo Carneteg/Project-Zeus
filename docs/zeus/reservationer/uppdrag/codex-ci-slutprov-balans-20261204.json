@@ -6,7 +6,7 @@
   "granskare": "fristående Codex-underagent",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "tests/db/selftest.sh (endast339:2 till339:3 och358:2 till358:4), docs/zeus/CI.md (fördelning och uppmätta körningar), egen uppdragsrad och överlämning.",
+  "skrivomrade": "tests/db/selftest.sh (endast339:2 till339:3 och358:2 till358:4), docs/zeus/CI.md (fördelning och uppmätta körningar), egen uppdragsrad och överlämning. Avgränsade integrationsprov i tests/test_migration_375.py och tests/test_migration_403.py: respektive prov ska finnas i rätt slut-3-rad utan låst grannordning.",
   "klart": "Alla slutprov finns exakt en gång, oförändrade provblock och obligatoriska kontroller, fristående GODKÄNN och full grön CI på exakt head.",
   "kraver_tobias": "Inget nytt affärsbeslut; ingen drift eller ändring av obligatoriska grindar ingår.",
   "lage": "Anmält i #1243 kommentar7406192841.75min i slut-2;339=8min10s och358=15min40s. Tider efter omfördelning måste verifieras i CI.",

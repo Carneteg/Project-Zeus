@@ -152,7 +152,7 @@ class AterstallningOchListor(unittest.TestCase):
         self.assertRegex(KEDJA, r'SLUTPROV="[^"]*\b403:3\b')
         self.assertIn('if [ "$(basename "$f")" = "403_tekniska_kort_auto.sql" ]; then continue; fi', KEDJA)
         self.assertIn('sh "$DIR/tekniska_kort_403.sh" "$DB"', KEDJA)
-        self.assertIn("395, 403 |", CI)
+        self.assertRegex(CI, r"\| `slut-3` \| Basen, sedan (?:[0-9]{3}, )*403(?:, [0-9]{3})* \|")
         self.assertIn("tekniska_kort_403.sql", PROV_SH)
         self.assertIn("6/6", PROV_SH)
 
