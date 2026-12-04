@@ -1,0 +1,198 @@
+{
+  "source": "4118862b6406e9072d652a3cbb44eb7cc2fbef39",
+  "project": "c98ea801-aacb-4702-85fc-d7b22927eb96",
+  "task": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21",
+  "source_repo": {
+    "repo": "zeus-projekt-kvitto-prov/v1334-5c6bec06",
+    "sha": "0281caaa01102ced81c5ba096d3b43e62c3af88e"
+  },
+  "status": "failed",
+  "error": "växeln HTTP 409 ingen_modell: 1x kvot, 6x okänd. Se Växelns logg.",
+  "technical_error": true,
+  "repo_read": {
+    "id": "3ec2ac9b-6e8e-499f-9bca-f2ea5a8da987",
+    "sha": "0281caaa01102ced81c5ba096d3b43e62c3af88e",
+    "gren": "main",
+    "repo": "zeus-projekt-kvitto-prov/v1334-5c6bec06",
+    "lasta": [
+      "README.md"
+    ],
+    "orsak": null,
+    "status": "ok",
+    "task_id": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21",
+    "felklass": null,
+    "sokvagar": [
+      "README.md"
+    ],
+    "skapad_at": "2026-12-04T14:44:15.673996+00:00",
+    "trunkerad": false,
+    "project_id": "c98ea801-aacb-4702-85fc-d7b22927eb96",
+    "uppdaterad_at": "2026-12-04T14:44:22.902169+00:00"
+  },
+  "actual_rejections": 0,
+  "decision": {
+    "max": 3,
+    "nekad": true,
+    "orsak": "Växeln väljer anthropic/claude-opus-5-5 i klassen skriva, samma modellfamilj som fick planförslaget nekat",
+    "tillats": false,
+    "val_belagt": false,
+    "nekade_dygn": 1,
+    "vaxelns_val": "anthropic/claude-opus-5-5",
+    "senaste_task": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21",
+    "omforsok_dygn": 0,
+    "misslyckade_familjer": [
+      "anthropic"
+    ]
+  },
+  "incident": {
+    "id": "92c163a4-110c-439e-8857-937a1eb5f82a",
+    "status": "oppen",
+    "ansvarig": "claude",
+    "order_id": null
+  },
+  "inquiries": [],
+  "plans": [],
+  "orders": [],
+  "calls": [
+    {
+      "task": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21",
+      "trace": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21:1",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "task": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21",
+      "trace": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21:2",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "task": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21",
+      "trace": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21:3",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "task": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21",
+      "trace": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21:4",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "task": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21",
+      "trace": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21:5",
+      "model": "claude-opus-5-5"
+    }
+  ],
+  "journal": [
+    {
+      "id": "1013b2e9-a156-4655-ad0d-ede6bf20a063",
+      "cost": 0.418,
+      "model": "claude-opus-5-5",
+      "trace": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21:1",
+      "reason": null,
+      "status": "klar",
+      "provider": "anthropic"
+    },
+    {
+      "id": "f028add9-bac0-4881-ab0d-1484cd23dbc1",
+      "cost": 0.418,
+      "model": "claude-opus-5-5",
+      "trace": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21:2",
+      "reason": null,
+      "status": "klar",
+      "provider": "anthropic"
+    },
+    {
+      "id": "cb33344b-e273-490e-ae3c-221188796acc",
+      "cost": 0.418,
+      "model": "claude-opus-5-5",
+      "trace": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21:3",
+      "reason": null,
+      "status": "klar",
+      "provider": "anthropic"
+    },
+    {
+      "id": "b164013a-3ad3-4b4f-89d2-7254f6fb721a",
+      "cost": 0.418,
+      "model": "claude-opus-5-5",
+      "trace": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21:4",
+      "reason": null,
+      "status": "klar",
+      "provider": "anthropic"
+    },
+    {
+      "id": "19ab3ba7-1da5-44bd-a7bc-5c38fd026a24",
+      "cost": 0.418,
+      "model": "claude-opus-5-5",
+      "trace": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21:5",
+      "reason": null,
+      "status": "klar",
+      "provider": "anthropic"
+    },
+    {
+      "id": "4b0b1764-f9cb-486d-bff2-64e1c434a527",
+      "cost": 0.0,
+      "model": "claude-opus-5-5",
+      "trace": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21:6",
+      "reason": "kvot",
+      "status": "hoppad",
+      "provider": "anthropic"
+    },
+    {
+      "id": "75e004cb-b77e-47fb-826b-d78febc85cbd",
+      "cost": 0.0,
+      "model": "gpt-6-astra",
+      "trace": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21:6",
+      "reason": "policy",
+      "status": "hoppad",
+      "provider": "openai"
+    },
+    {
+      "id": "e96f2bbc-a002-4fd6-9856-35312a50a980",
+      "cost": 0.0,
+      "model": "gpt-6-luna",
+      "trace": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21:6",
+      "reason": "policy",
+      "status": "hoppad",
+      "provider": "openai"
+    },
+    {
+      "id": "df7b604a-8c8a-472b-99e3-6595723e2265",
+      "cost": 0.0,
+      "model": "mistral-small-2603",
+      "trace": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21:6",
+      "reason": "policy",
+      "status": "hoppad",
+      "provider": "mistral"
+    },
+    {
+      "id": "8370e4e3-dad7-4c7c-a4e6-2d1a77aae3f7",
+      "cost": 0.0,
+      "model": "mimo-v2.6-pro",
+      "trace": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21:6",
+      "reason": "policy",
+      "status": "hoppad",
+      "provider": "xiaomi_mimo"
+    },
+    {
+      "id": "a2097a0d-b6bf-48e3-b75c-fc2ca76a8a1a",
+      "cost": 0.0,
+      "model": "deepseek-flash",
+      "trace": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21:6",
+      "reason": "policy",
+      "status": "hoppad",
+      "provider": "deepseek"
+    },
+    {
+      "id": "945a6db6-39d6-4846-86dc-705aa6216c26",
+      "cost": 0.0,
+      "model": "claude-sonnet-5-5",
+      "trace": "9c13dcd7-8994-4be0-a7ee-27dff78b8b21:6",
+      "reason": "policy",
+      "status": "hoppad",
+      "provider": "anthropic"
+    }
+  ],
+  "initial_owner_questions": 0,
+  "owner_questions": 0,
+  "external_cost_sek": 0,
+  "simulated_cost_sek": 2.09,
+  "production_cost_sek": 2.3111
+}
