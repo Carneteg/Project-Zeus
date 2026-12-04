@@ -1,5 +1,13 @@
 # Ägarbeslut
 
+## 401 godtas med advisors 26/0/165/1, den 3 december 2026
+
+Driften av 401 stoppade efter installationen eftersom advisors blev 26/0/165/1 i stället för väntade 26/0/163/1. De två nya varningarna gäller ägarens två funktioner `zeus_projekt_tjanst_koppla_401` och `zeus_avstamning_agare_401`, som får anropas av inloggade och själva prövar att anroparen är ägaren. Frågan var om 401 ska stå kvar i drift eller återställas.
+
+Tobias i formuläret 2026-12-03, ordagrant: "Godta 401 (Recommended)".
+
+Samma pass, ordagrant: "Felet för 401, det måste vi åtgärda så det inte sker igen". Det byggs som ett prov i en egen PR.
+
 ## Bemanning och 60/40 den 1 december 2026
 
 Tobias ord i ägaruppdraget [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243):

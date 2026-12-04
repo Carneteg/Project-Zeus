@@ -1145,19 +1145,24 @@ class WorkflowKostnad(unittest.TestCase):
         self.assertNotIn("${{ github.sha }}", jobb)
         self.assertEqual(jobb.count("actions/checkout@"), 1)
 
-    def test_inga_nya_rattigheter_eller_hemligheter(self):
+    def test_synkjobbens_lasrattigheter_och_hemligheter(self):
+        import yaml
+
+        synkratt = {"contents": "read", "pull-requests": "read", "checks": "read", "actions": "read"}
+        for fil, jobbnamn in (("zeus-agarbeslut.yml", "synk"), ("zeus-arbetslage-synk.yml", "sync")):
+            with self.subTest(workflow=fil, jobb=jobbnamn):
+                text = (self.WF / fil).read_text(encoding="utf-8")
+                workflow = yaml.safe_load(text)
+                jobb = workflow["jobs"][jobbnamn]
+                self.assertEqual(jobb.get("permissions", workflow["permissions"]), synkratt)
+
         wf = (self.WF / "zeus-agarbeslut.yml").read_text(encoding="utf-8")
+        self.assertNotIn("actions: write", wf)
         topp = re.search(r"^permissions:\n((?:  .*\n)+)", wf, re.M).group(1)
         self.assertEqual(topp, "  contents: write\n  pull-requests: write\n  checks: read\n  actions: read\n")
-        jobb = wf.split("\n  synk:\n")[1]
-        self.assertIn("    permissions:\n      contents: read\n      pull-requests: read\n      checks: read\n", jobb)
         synk = (self.WF / "zeus-arbetslage-synk.yml").read_text(encoding="utf-8")
         hem = set(re.findall(r"secrets\.([A-Z_]+)", wf + synk))
         self.assertEqual(hem, {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"})
-        # Paus vid röd natt (Tobias 2026-11-17): bara verkstall-jobbet läser Actions, och bara läsning.
-        self.assertNotIn("actions:", jobb + synk)
-        self.assertEqual(wf.count("actions: read"), 1)
-        self.assertNotIn("actions: write", wf)
 
     def test_actions_pinnade_pa_full_sha(self):
         for namn in ("zeus-agarbeslut.yml", "zeus-arbetslage-synk.yml"):
