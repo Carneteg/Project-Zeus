@@ -14,7 +14,8 @@ set local session_replication_role = replica;
 insert into board_projects (id, name, status, phase, created_at) values
   ('6d8f06ac-8bd8-49dc-9570-92fe20ff4474', 'Dagens vattenstånd och badtemperatur (prov 406)', 'aktiv', 'Idé', now() - interval '2 days');
 -- Utredningarnas ärenden, som i drift: en körning utan GitHub-kvitto (315) under och över tröskeln, ett stopp som
--- utredningen klassade som riktning (261), och ett tekniskt stopp där två försök misslyckades.
+-- utredningen klassade som riktning (261), ett tekniskt stopp där två försök misslyckades och samma körning utan
+-- kvitto sju gånger (antal 7, som 32fd1a20 i drift).
 insert into zeus_arende (id, klass, kalla, signatur, rubrik, beskrivning, ansvarig, nasta_atgard, underlag) values
   ('40600000-0000-4000-8000-0000000000a1', 'incident', 'moln_okvitterad', 'prov406:moln1',
    'Molnkörning utan GitHub-kvitto bokförd på sitt tak', 'Taket per körning, 2.40 kr, är bokfört.', 'agaren',
@@ -24,19 +25,24 @@ insert into zeus_arende (id, klass, kalla, signatur, rubrik, beskrivning, ansvar
    'Molnkörning utan GitHub-kvitto bokförd på sitt tak', 'Taket per körning, 6.00 kr, är bokfört.', 'agaren',
    'Kontrollera i GitHub Actions om körningen startade och vad den kostade.',
    '{"orsak": "start_uteblev", "kostnad_sek": 6.00}'),
+  ('40600000-0000-4000-8000-0000000000a5', 'incident', 'moln_okvitterad', 'prov406:moln7',
+   'Molnkörning utan GitHub-kvitto bokförd på sitt tak', 'Taket per körning, 2.40 kr, är bokfört (sju gånger, som 32fd1a20).',
+   'agaren', 'Kontrollera i GitHub Actions om körningen startade och vad den kostade.',
+   '{"orsak": "start_uteblev", "kostnad_sek": 2.4}'),
   ('40600000-0000-4000-8000-0000000000a3', 'incident', 'stoppvakt', 'prov406:riktning',
    'Zeus har stannat: prov 406 idé att bedöma', 'Felet ligger i uppdraget.', 'agaren',
    'Behöver ägaren (261, riktning): utredningen klassade stoppet som riktning.', '{}'),
   ('40600000-0000-4000-8000-0000000000a4', 'incident', 'stoppvakt', 'prov406:tekniskt',
    'Zeus har stannat: prov 406 tekniskt', 'Agenten blev inte godkänd i verifieringen.', 'zeus',
    'Zeus utreder stoppet (261): kör igen, avfärda eller rätta orsaken.', '{}');
+update zeus_arende set antal = 7 where id = '40600000-0000-4000-8000-0000000000a5';
 insert into zeus_utredning (arende_id, forsok, status, leverantor, modell, tak_sek, atgard, orsak, utfall, avslutad_at) values
   ('40600000-0000-4000-8000-0000000000a3', 1, 'klar', 'prov406', 'prov406-modell', 5, 'agaren', 'riktning', 'Riktning.', now()),
   ('40600000-0000-4000-8000-0000000000a4', 1, 'misslyckad', 'prov406', 'prov406-modell', 5, null, null, 'Inget resultat.', now()),
   ('40600000-0000-4000-8000-0000000000a4', 2, 'misslyckad', 'prov406', 'prov406-modell', 5, null, null, 'Inget resultat.', now());
 set local session_replication_role = origin;
 
--- 269:s kort i reservmallen (som 4ebb1233 och 50abc906 i drift).
+-- 269:s kort i reservmallen (som 4ebb1233 och 50abc906 i drift; u5 är 50abc906:s efterbild).
 with x as (
   insert into zeus_agarbeslut (typ, fragat_av, project_id, prioritet, kategori, bunt, rubrik, forklaring, rekommendation,
                                risk, alternativ, vid_ja, vid_nej)
@@ -49,7 +55,7 @@ with x as (
          'Ditt prioriteringsbeslut sparas. Åtgärden behöver sedan genomföras manuellt; inga uppdrag, modellförsök eller budgetändringar startas av svaret.',
          'Ärendet och beroende arbete står kvar stoppade; inga nya modellförsök.'
     from zeus_arende a where a.id in ('40600000-0000-4000-8000-0000000000a1', '40600000-0000-4000-8000-0000000000a2',
-                                      '40600000-0000-4000-8000-0000000000a3')
+                                      '40600000-0000-4000-8000-0000000000a3', '40600000-0000-4000-8000-0000000000a5')
   returning id, bunt)
 insert into id406 select 'u' || right(bunt, 1), id from x;
 
@@ -95,18 +101,18 @@ with x as (
 insert into id406 select 'planja', id from x;
 
 -- Före svepet väntar alla kort i kön (404 rör dem inte).
-insert into prov406 select 1, 'före svepet: alla elva kort väntar i kön och 404 gav inga ärenden',
-  (select count(*) from zeus_beslutsko where id in (select id from id406)) = 11
+insert into prov406 select 1, 'före svepet: alla tolv kort väntar i kön och 404 gav inga ärenden',
+  (select count(*) from zeus_beslutsko where id in (select id from id406)) = 12
   and not exists (select 1 from zeus_arende where kalla = 'agarko_sparr')
   and (select count(*) from zeus_agarbeslut where id in (select id from id406 where namn like 'u%')
-         and beslutsklass = 'affar' and kategori = 'riktning') = 3
+         and beslutsklass = 'affar' and kategori = 'riktning') = 4
   and (select kategori from zeus_agarbeslut where id = (select id from id406 where namn = 's1')) = 'aterupptagning';
 
 insert into svep406 select 1, zeus_agarko_svep_406();
 insert into svep406 select 2, zeus_agarko_svep_406();
 
 -- ---------------------------------------------------------------- 1. utredningskorten
-insert into prov406 select 2, 'körningen utan kvitto under tröskeln (som 50abc906): omklassificerad, ett ärende hos codex med 404:s signatur',
+insert into prov406 select 2, 'en körning utan kvitto under tröskeln (antal 1, 2,40 kr): omklassificerad, ett ärende hos codex med 404:s signatur',
   (select status = 'omklassificerad' and beslutsklass = 'teknisk' and omklassificerad_skal like '%406%'
      from zeus_agarbeslut where id = (select id from id406 where namn = 'u1'))
   and not exists (select 1 from zeus_beslutsko where id = (select id from id406 where namn = 'u1'))
@@ -116,11 +122,12 @@ insert into prov406 select 2, 'körningen utan kvitto under tröskeln (som 50abc
                 and a.underlag ->> 'prefix' = 'utredning269' and a.underlag ->> 'del' = '40600000-0000-4000-8000-0000000000a1'
                 and a.underlag ->> 'agarbeslut_id' = (select id::text from id406 where namn = 'u1')
                 and a.rubrik like 'Utredning behöver ditt beslut:%');
-insert into prov406 select 3, 'ägarens riktning (som 4ebb1233) och en körning på 6 kr (över tröskeln) väntar kvar utan ärende',
-  (select count(*) from zeus_beslutsko where id in (select id from id406 where namn in ('u2', 'u3'))) = 2
+insert into prov406 select 3, 'ägarens riktning (som 4ebb1233), en körning på 6 kr och sju körningar à 2,40 kr (16,80 kr, som 50abc906) väntar kvar utan ärende',
+  (select count(*) from zeus_beslutsko where id in (select id from id406 where namn in ('u2', 'u3', 'u5'))) = 3
   and not exists (select 1 from zeus_arende where kalla = 'agarko_sparr'
                     and signatur in ('agarko404:utredning269:40600000-0000-4000-8000-0000000000a2',
-                                     'agarko404:utredning269:40600000-0000-4000-8000-0000000000a3'));
+                                     'agarko404:utredning269:40600000-0000-4000-8000-0000000000a3',
+                                     'agarko404:utredning269:40600000-0000-4000-8000-0000000000a5'));
 
 -- ---------------------------------------------------------------- 2. stoppvaktens kort
 insert into prov406 select 4, 'stoppvaktens omförsök (som 6ff40934): omklassificerat, ett ärende hos claude för projektet',

@@ -29,8 +29,9 @@
 --        är exakt 269:s mall för reservkategorin (269 väljer budget_over_mandat eller nyckel, med andra texter, när
 --        utredningen gällde budget eller nyckel). Ärendet i bunten finns, är öppet, klass incident eller arbete, och
 --        källan (kalla) är en teknisk vakt: stoppvakt, beteendevakt eller merge_vakt med ansvarig zeus, claude eller
---        codex, eller moln_okvitterad (315, ansvarig agaren av producenten) med bokfört tak under 403:s ägartröskel
---        (som 404:s avstämning). Ärendet får inte bära 261:s eller 335:s ägarmarkering ("Behöver ägaren (...)"), ingen
+--        codex, eller moln_okvitterad (315, ansvarig agaren av producenten) vars samlade kostnad ligger under 403:s
+--        ägartröskel (som 404:s avstämning): det högsta av antal gånger den senaste körningens tak och summan av
+--        körningarna utan kvitto sedan ärendet öppnades. Ärendet får inte bära 261:s eller 335:s ägarmarkering ("Behöver ägaren (...)"), ingen
 --        utredning av det får ha orsak budget, nyckel eller riktning, och inget av dess uppdrag får ha nekats på saldo
 --        (insufficient_balance, 269:s egen diagnos).
 --      stoppvaktskortet: fragat_av stoppvakt, kategori aterupptagning, beslutsklass agaratgard, utan bunt, och regeln som
@@ -45,9 +46,9 @@
 --      signatur är agarko406:stoppvakt:<projekt> (en upprepning räknar upp antal).
 --   4. Svepet zeus_agarko_svep_406 (pg_cron minut 8, 23, 38 och 53 varje timme utom 01 och 02 UTC, som 404): varje
 --      väntande kandidat (utan gräns, så att kort som stannar hos ägaren aldrig skymmer nyare), var för sig i en egen
---      felfångst (ett fel blir händelsen agarko406_fel). Stänger också ett stoppvaktsärende när projektet har rört sig
---      efter kortet (ett nytt uppdrag eller en begärd molnkörning, stoppvaktens egen regel) eller inte längre är aktivt;
---      lost_av är då ansvarig part.
+--      felfångst (ett fel blir händelsen agarko406_fel, högst en per kort och dygn). Stänger också ett stoppvaktsärende
+--      när projektet har rört sig efter kortet (ett nytt uppdrag eller en begärd molnkörning, stoppvaktens egen regel)
+--      eller inte längre är aktivt; lost_av är då ansvarig part.
 -- Cockpitens kort (Skyddad merge, cockpit272), planens ja och vattenbyggets (6d8f06ac) avsikt och baslinje rörs inte.
 -- Kräver 253 (routning, regler, ärenden), 269 (utredningskorten), 270 och senare (stoppvaktens kort), 403 (tröskeln)
 -- och 404 (klasstabellen, undantagen och svepet) i drift. Kontrollen överst stoppar innan något ändras och prövar md5
@@ -105,7 +106,8 @@ begin
     end if;
   end loop;
   foreach f in array array['zeus_agarbeslut.regel_id', 'zeus_agarbeslut.rekommendation', 'zeus_agarbeslut.svar',
-      'zeus_arende.lost_av', 'zeus_utredning.orsak', 'zeus_utredning.task_id', 'agent_tasks.error'] loop
+      'zeus_arende.lost_av', 'zeus_arende.antal', 'zeus_utredning.orsak', 'zeus_utredning.task_id', 'agent_tasks.error',
+      'zeus_moln_korningar.okvitterad_at_315', 'zeus_moln_korningar.kostnad_sek'] loop
     if not exists (select 1 from information_schema.columns
                     where table_schema = 'public' and table_name = split_part(f, '.', 1)
                       and column_name = split_part(f, '.', 2)) then
@@ -164,12 +166,18 @@ begin
         return null;
       end if;
     elsif a.kalla = 'moln_okvitterad' then
-      -- 315: en körning utan GitHub-kvitto är redan bokförd på sitt tak (den övre gränsen); att kontrollera körningen
-      -- är bokföring, som 404:s avstämning, och bara under 403:s ägartröskel.
-      if coalesce(a.underlag ->> 'kostnad_sek', '') !~ '^[0-9]+(\.[0-9]+)?$' then
+      -- 315: en körning utan GitHub-kvitto är redan bokförd på sitt tak (den övre gränsen); att kontrollera körningarna
+      -- är bokföring, som 404:s avstämning, och bara när ärendets samlade kostnad ligger under 403:s ägartröskel. 315
+      -- öppnar ärendet med en fast signatur, så zeus_arende_oppna räknar upp antal och skriver över underlaget med den
+      -- senaste körningen. Kostnaden räknas därför konservativt som det högsta av antal gånger den senaste körningens
+      -- tak och summan av de körningar utan kvitto som bokförts sedan ärendet öppnades. Saknas belopp eller antal
+      -- stannar kortet hos ägaren.
+      if coalesce(a.underlag ->> 'kostnad_sek', '') !~ '^[0-9]+(\.[0-9]+)?$' or coalesce(a.antal, 0) < 1 then
         return null;
       end if;
-      v_kostnad := (a.underlag ->> 'kostnad_sek')::numeric;
+      v_kostnad := greatest(a.antal * (a.underlag ->> 'kostnad_sek')::numeric,
+                            coalesce((select sum(m.kostnad_sek) from zeus_moln_korningar m
+                                       where m.okvitterad_at_315 >= a.skapad_at), 0));
       if v_kostnad >= zeus_avstamning_troskel_403() then
         return null;
       end if;
@@ -271,8 +279,12 @@ begin
         n := n + 1;
       end if;
     exception when others then
-      insert into agent_events (event_type, data)
-      values ('agarko406_fel', jsonb_build_object('agarbeslut_id', q.id, 'kod', sqlstate, 'fel', left(sqlerrm, 300)));
+      -- Högst en händelse per kort och dygn: svepet går var 15:e minut.
+      if not exists (select 1 from agent_events e where e.event_type = 'agarko406_fel'
+                       and e.data ->> 'agarbeslut_id' = q.id::text and e.created_at > now() - interval '1 day') then
+        insert into agent_events (event_type, data)
+        values ('agarko406_fel', jsonb_build_object('agarbeslut_id', q.id, 'kod', sqlstate, 'fel', left(sqlerrm, 300)));
+      end if;
     end;
   end loop;
   -- Ett stoppvaktsärende är avklarat när projektet har rört sig efter kortet (stoppvaktens egen regel för sina frågor)
@@ -318,6 +330,8 @@ declare
   v_uk uuid;
   v_ub uuid;
   v_ur uuid;
+  v_am uuid;
+  v_um uuid;
   v_s uuid;
   v_sb uuid;
   v_sk uuid;
@@ -337,6 +351,13 @@ begin
     values ('incident', 'stoppvakt', 'selftest406:riktning', 'Självtest 406: riktning', 'Utredningen gällde riktningen.',
             'agaren', 'Behöver ägaren (261, riktning): självtest 406')
     returning id into v_ar;
+    -- En körning utan kvitto som har upprepats: 2,40 kr per körning men 3 × 2,40 = 7,20 kr totalt, över tröskeln 5 kr.
+    insert into zeus_arende (klass, kalla, signatur, rubrik, beskrivning, ansvarig, nasta_atgard, antal, underlag)
+    values ('incident', 'moln_okvitterad', 'selftest406:moln', 'Självtest 406: körningar utan kvitto',
+            'Taket per körning, 2.40 kr, är bokfört.', 'agaren',
+            'Kontrollera i GitHub Actions om körningen startade och vad den kostade.', 3,
+            '{"orsak": "start_uteblev", "kostnad_sek": 2.4}')
+    returning id into v_am;
     -- Utredningskort: tekniskt, med kostnad, budgetmallen och ett ärende med ägarens riktning.
     insert into zeus_agarbeslut (typ, rubrik, forklaring, rekommendation, vid_ja, vid_nej, fragat_av, prioritet, kategori,
                                  bunt, kostnad_sek)
@@ -370,6 +391,14 @@ begin
             'Ärendet och beroende arbete står kvar stoppade; inga nya modellförsök.', 'zeus', 'hog', 'riktning',
             'utredning269:' || v_ar)
     returning id into v_ur;
+    insert into zeus_agarbeslut (typ, rubrik, forklaring, rekommendation, vid_ja, vid_nej, fragat_av, prioritet, kategori,
+                                 bunt)
+    values ('ovrigt', 'Självtest 406: utredning om körningar utan kvitto', 'Utredningen kräver en ägaråtgärd.',
+            'Prioritera manuell rättning av Codex och nytt testbevis. Ingen automatisk omkörning eller utökad försöksgräns.',
+            'Ditt prioriteringsbeslut sparas. Åtgärden behöver sedan genomföras manuellt; inga uppdrag, modellförsök eller budgetändringar startas av svaret.',
+            'Ärendet och beroende arbete står kvar stoppade; inga nya modellförsök.', 'zeus', 'hog', 'riktning',
+            'utredning269:' || v_am)
+    returning id into v_um;
     -- Stoppvaktskort: omförsök, budgeten och omförsök med kostnad.
     insert into zeus_agarbeslut (typ, rubrik, forklaring, rekommendation, vid_ja, vid_nej, fragat_av, prioritet, kostnad_sek)
     values ('ovrigt', 'Projektet står still: Självtest 406', E'Rekommendation: Ja – starta delen.\nVarför: delen väntar på ett omförsök.',
@@ -415,11 +444,13 @@ begin
     v_ok := zeus_agarko_dolj_406(v_uk) is null;
     v_ok := v_ok and zeus_agarko_dolj_406(v_ub) is null;
     v_ok := v_ok and zeus_agarko_dolj_406(v_ur) is null;
+    v_ok := v_ok and zeus_agarko_dolj_406(v_um) is null;
     v_o := v_o || (v_ok
-      and (select count(*) from zeus_agarbeslut where id in (v_uk, v_ub, v_ur) and status = 'vantar') = 3
-      and not exists (select 1 from zeus_arende where kalla = 'agarko_sparr' and signatur = 'agarko404:utredning269:' || v_ar));
+      and (select count(*) from zeus_agarbeslut where id in (v_uk, v_ub, v_ur, v_um) and status = 'vantar') = 4
+      and not exists (select 1 from zeus_arende where kalla = 'agarko_sparr'
+                        and signatur in ('agarko404:utredning269:' || v_ar, 'agarko404:utredning269:' || v_am)));
     v_t := v_t || 'Utredningskort med kostnad, budget eller ägarens riktning stannar'::text;
-    v_d := v_d || 'Kostnad 3 kr, kategori budget_over_mandat och ett ärende med "Behöver ägaren (261, riktning)" väntar kvar'::text;
+    v_d := v_d || 'Kostnad 3 kr, kategori budget_over_mandat, ett ärende med "Behöver ägaren (261, riktning)" och tre körningar utan kvitto (7,20 kr totalt, 2,40 kr var) väntar kvar'::text;
 
     v_ok := exists (select 1 from zeus_agarbeslut b join zeus_beslut_regel r on r.id = b.regel_id
                      where b.id = v_s and b.kategori = 'aterupptagning' and r.ny_kategori = 'aterupptagning');

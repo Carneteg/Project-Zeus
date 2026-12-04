@@ -88,6 +88,10 @@ class Kallor(unittest.TestCase):
         self.assertIn("u.orsak in ('budget', 'nyckel', 'riktning')", k)
         self.assertIn("insufficient_balance", k)
         self.assertIn("v_kostnad >= zeus_avstamning_troskel_403()", k)
+        # Granskningen av #1320 (HÖG 1): ärendets samlade kostnad, inte bara den senaste körningens.
+        self.assertIn("greatest(a.antal * (a.underlag ->> 'kostnad_sek')::numeric", k)
+        self.assertIn("m.okvitterad_at_315 >= a.skapad_at", k)
+        self.assertIn("coalesce(a.antal, 0) < 1", k)
         self.assertIn("b.kategori is distinct from 'riktning'", k)
         self.assertIn("r.ny_kategori is distinct from 'aterupptagning'", k)
         self.assertNotIn("cockpit", k)
@@ -103,6 +107,8 @@ class Kallor(unittest.TestCase):
         svep = kropp("zeus_agarko_svep_406")
         self.assertNotIn("limit", svep)
         self.assertIn("exception when others", svep)
+        # Granskningen av #1320 (LÅG 1): högst en felhändelse per kort och dygn.
+        self.assertIn("e.data ->> 'agarbeslut_id' = q.id::text and e.created_at > now() - interval '1 day'", svep)
         self.assertIn("cron.schedule('zeus-agarko-svep-406', '8,23,38,53 0,3-23 * * *'", SQL)
 
 
