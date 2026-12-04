@@ -1,0 +1,17 @@
+--- a/app.js
++++ b/app.js
+@@ -98,8 +98,12 @@
+   const [idag, imorgon] = await Promise.all([hamta(nu, omrade, 0), hamta(nu, omrade, 1)]);
+   if (lasning !== senasteLasning) return;
+   // Läs också korsande prisposter i grannens svar, utan att blanda dygnens priser.
+-  const a = perTimme(idag.rader, imorgon.rader);
+-  const b = perTimme(imorgon.rader, idag.rader);
++  function priserForDygn(rader, granndygn, dygnFramat) {
++    const prisadress = prisUrl(nu, omrade, dygnFramat);
++    return perTimme(rader, granndygn).filter((t) => prisUrl(new Date(t.start), omrade) === prisadress);
++  }
++  const a = priserForDygn(idag.rader, imorgon.rader, 0);
++  const b = priserForDygn(imorgon.rader, idag.rader, 1);
+   spannP.textContent = spannText(spann(a));
+   ut.replaceChildren(dag('I dag', a, true), dag('I morgon', b, false, imorgon.status === 404));
+   markeraAktuellTimme(Date.now());
