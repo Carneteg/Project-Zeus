@@ -169,8 +169,9 @@ class AterstallningOchListor(unittest.TestCase):
         self.assertEqual(len(re.findall(r"(?m)^insert into prov405 select \d+,", PROV_SQL)), 11)
 
     def test_status(self):
-        self.assertIn("405", STATUS["ej_i_drift"])
-        self.assertNotIn("405", STATUS["i_drift"])
+        # 405 är i drift sedan 2026-12-04 (zeus-drift-godkand run 47330930840, version 20261204120542).
+        self.assertNotIn("405", STATUS["ej_i_drift"])
+        self.assertIn("405", STATUS["i_drift"])
         text = STATUS["driftordning"]["405"]
         self.assertIn('Tobias 2026-12-04, ordagrant: "bygg rättningen"', text)
         self.assertIn("Kräver 214, 253, 262 och 332 i drift", text)
