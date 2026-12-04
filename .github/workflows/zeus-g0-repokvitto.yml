@@ -7,6 +7,7 @@ on:
       - '.github/workflows/zeus-g0-repokvitto.yml'
       - 'scripts/g0_*'
       - 'tests/db/g0_*'
+      - 'tests/db/g0_orderkvitto_vatten/**'
       - 'worker_v1_2.py'
       - 'cloud/provision.py'
       - 'cloud/repo_las.py'
@@ -32,25 +33,85 @@ jobs:
     name: G0 till X6 och planeringsclaim på PG16
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      ZEUS_G0_B18_KALLA: ${{ github.event.pull_request.number == 1237 && github.head_ref == 'codex/g0-orderkvitto-376' && '.zeus-ci/b18-387' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Hämta separat X6 endast för den staplade provgrenen
-        if: github.head_ref == 'codex/g0-projektets-repokvitto' && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
+        if: ((github.head_ref == 'codex/g0-projektets-repokvitto' || (github.head_ref == 'codex/g0-forsta-byggorder' || github.head_ref == 'codex/g0-orderkvitto-376')) || github.head_ref == 'codex/g0-planfel-356') && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
         uses: actions/checkout@v4
         with:
           ref: 3264da733183115a9fbdf0610e98e5c055ba5d60
           path: .zeus-ci/x6-383
           persist-credentials: false
+      - name: Hämta projektledare 390 för den namngivna kvittostapeln
+        if: github.head_ref == 'codex/g0-orderkvitto-376' && hashFiles('supabase/migrations/390_projektledare_verkstall.sql') == ''
+        uses: actions/checkout@v4
+        with:
+          ref: 8e6dd789fb9abab0207a373962718dffdf1efbc1
+          path: .zeus-ci/g0-390
+          persist-credentials: false
+      - name: Hämta pinnad B18 för det separata korsprovet i PR 1237
+        if: env.ZEUS_G0_B18_KALLA != ''
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: b7ed988f054cf506e64868fc0cf813a6d7f00146
+          path: .zeus-ci/b18-387
+          persist-credentials: false
+      - name: Förbered produktmallens pinnade CI-avbildning
+        run: docker pull node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da
+      - name: Förbered webbläsarklienten före nätisolering
+        run: |
+          python3 -m venv "$RUNNER_TEMP/g0-vatten"
+          "$RUNNER_TEMP/g0-vatten/bin/pip" install 'playwright==1.55.0'
       - name: Markera saknat X6-beroende
-        if: github.head_ref != 'codex/g0-projektets-repokvitto' && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
+        if: ((github.head_ref != 'codex/g0-projektets-repokvitto' && (github.head_ref != 'codex/g0-forsta-byggorder' && github.head_ref != 'codex/g0-orderkvitto-376')) && github.head_ref != 'codex/g0-planfel-356') && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
         run: |
           echo 'G0-repokvittot kan inte prövas: kandidatgrenen saknar X6:s migration 383.' >&2
           exit 1
       - name: Prova kandidatens privata repokö och lokal Git
         if: hashFiles('supabase/migrations/383_planens_repokvitto.sql') != ''
-        run: bash scripts/g0_repokvitto.sh
+        run: >-
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups --
+          env PATH="$RUNNER_TEMP/g0-vatten/bin:$PATH" ZEUS_G0_B18_KALLA="$ZEUS_G0_B18_KALLA"
+          bash scripts/g0_repokvitto.sh
       - name: Prova den staplade branchens exakt pinnade X6
-        if: github.head_ref == 'codex/g0-projektets-repokvitto' && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
-        run: bash scripts/g0_repokvitto.sh .zeus-ci/x6-383
+        if: ((github.head_ref == 'codex/g0-projektets-repokvitto' || (github.head_ref == 'codex/g0-forsta-byggorder' || github.head_ref == 'codex/g0-orderkvitto-376')) || github.head_ref == 'codex/g0-planfel-356') && hashFiles('supabase/migrations/383_planens_repokvitto.sql') == ''
+        run: >-
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups --
+          env PATH="$RUNNER_TEMP/g0-vatten/bin:$PATH" ZEUS_G0_B18_KALLA="$ZEUS_G0_B18_KALLA"
+          bash scripts/g0_repokvitto.sh .zeus-ci/x6-383
+
+  badplatser_matunderlag:
+    if: github.event.pull_request.number == 1237 && github.head_ref == 'codex/g0-orderkvitto-376' && github.event.pull_request.head.repo.full_name == github.repository
+    name: Vattensidans publika mätkällor och nätlösa avläsning
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Förbered isolerad Chromium-klient
+        run: |
+          python3 -m venv "$RUNNER_TEMP/badplats-klient"
+          "$RUNNER_TEMP/badplats-klient/bin/pip" install 'playwright==1.55.0'
+      - name: Prova produkt och källtolkning med frysta indata
+        run: >-
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups --
+          "$RUNNER_TEMP/badplats-klient/bin/python" -m unittest -v tests.db.g0_orderkvitto_vatten.test_badplatser tests.db.g0_orderkvitto_vatten.test_kallor
+      - name: Läs offentliga kommunala observationer och havsnivå
+        run: env -i PATH="$PATH" python3 tests/db/g0_orderkvitto_vatten/kallor.py "$RUNNER_TEMP/badplatsuttag"
+      - name: Läs de sparade mätningarna på vattensidan i nätlös Chromium
+        if: ${{ !cancelled() }}
+        run: >-
+          sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups --
+          "$RUNNER_TEMP/badplats-klient/bin/python" -m tests.db.g0_orderkvitto_vatten.test_badplatser --uttag "$RUNNER_TEMP/badplatsuttag"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: badplatser-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/badplatsuttag/
+          if-no-files-found: error

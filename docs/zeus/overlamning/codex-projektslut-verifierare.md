@@ -28,6 +28,12 @@ Ordinarie `Kontrakt` kör `tests/db/projektslut_verifierare_392.sh` i PostgreSQL
 
 Efter #1292 och #1294 är grenen samkörd med huvudgrenen på `bf4972e5`. Slutproven för 399 och 400 körs i `slut-1`, medan 392 körs i `slut-3`. I samma lokala PostgreSQL 16-databas gav 392:s självtest 2/2, 399:s 5/5 och 400:s 5/5. Verifieraren läste det numeriska krav-id:t från 140 via 390 och rapporterade fyra godkända prov och ett saknat mottagarkvitto för K4.
 
+Efter G0-stapeln (#1236) är grenen synkad med `main` på `aa17722895d87d4d4c2642dfad00d1328f99ba5a`. Körschemat innehåller även huvudgrenens 401 i `slut-2`. Migration 392, dess återställning och dess prov har samma innehåll som på den granskade revisionen `dc2b3e77359a9d8873223a0189efefaa48756c6c`. Den nya revisionen följs upp med fristående granskning och ordinarie CI på #1222.
+
+Den 3 december synkades #1222 med `main` på `bca0fa4a110786331c46f50043fd66645ccc708a` efter driftsättningen av 399, 400 och 401. `STATUS.json` bevarar huvudgrenens tre driftkvitton och anger fortfarande 392 som ej i drift. SQL, återställning och prov för 392 kommer från `60c8a5913cbd30bf30911bb130b0e450b4667212`. Nästa steg är fristående granskning och ordinarie CI för den synkade revisionen.
+
+Efter #1307 och #1305 ingår `abecfc3f348c4784196914d13ff47dd70c8abea4`. Migrationsregistret behåller huvudgrenens driftuppgifter för 399–401 och 403. 392 och 403 ligger båda i `slut-3`, med varsin ordinarie provkörare och återställning.
+
 ```sh
 python3 -m unittest cloud.test_projektslut_verifierare cloud.test_projektslut_prov
 sh tests/db/projektslut_verifierare_392.sh zeus_selftest
@@ -36,3 +42,5 @@ sh tests/db/projektslut_verifierare_392.sh zeus_selftest
 Återställ `supabase/rollback/392_projektslut_verifierare.sql` i en transaktion när arbetaren är stoppad. Den arkiverar arbetsstatus utan lease-token och bevarar redan öppnade verifierings- och specialistärenden samt sparade händelser.
 
 Paketet är C-listat och ej installerat i drift. Prov mot den registrerade Elpriskollen-releasen och dess mottagarkvitto är separata från databastestet.
+
+Den 4 december integrerades huvudgrenen `472c44b34e36056ffbd3a6beabc08ca7d37eac06`. STATUS bevarar samtliga driftmetadata för 399–404 och lägger bara tillbaka 392 som ej i drift. Slutprovens fördelning behåller huvudgrenens 358:2, 363:1 och 404:4 samt lägger till 392:3. 392:s SQL, återställning, prov och arbetare är oförändrade från `8e8cd1a177df7c00c672bd244a4d068179915273`. Fristående granskning och ordinarie CI följs på den nya exakta revisionen före merge. Ingen drift eller aktivering ingår.

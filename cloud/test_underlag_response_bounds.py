@@ -96,6 +96,7 @@ class UnderlagResponseBounds(unittest.TestCase):
                 output = io.StringIO()
                 with patch.dict(os.environ, env), patch.object(provision, 'CloudRPC') as make_rpc, \
                      patch.object(provision, 'run_one', return_value={'status': 'tom_ko'}), \
+                     patch.object(provision, 'run_tjanst_env_one', return_value={'status': 'tom_ko'}), \
                      patch.object(provision, 'run_underlag_one', return_value={'status': 'tom_ko'}) as underlag, \
                      contextlib.redirect_stdout(output):
                     rpc = make_rpc.return_value
