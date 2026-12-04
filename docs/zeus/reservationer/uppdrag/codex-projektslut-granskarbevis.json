@@ -1,0 +1,16 @@
+{
+  "id": "codex-projektslut-granskarbevis",
+  "vad": "Förbered en separat projektgranskning från 397 och återläs granskarens avslutade bevis.",
+  "kedjesteg": "C7 efter 397 och före 143:s slutattest.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "398 migration, rollback, enda nya STATUS-raden, tests/db/projektslut_granskarbevis_398.sql och dess separata anrop i 393-provköraren, egen reservation och överlämning. Avgränsad integrationsrättning i tests/test_migration_401.py: pröva projektpulsens gamla identitet under 398 i stället för att förbjuda C7:s reserverade nummer.",
+  "klart": "Ordinarie RPC och nätlöst PG16-prov för aktuellt granskaranspråk, omtag och avslutad granskning knuten till samma projekt, release, krav och familjeproveniens.",
+  "beroenden": "#1257, #1275 och befintlig 143.",
+  "kraver_tobias": "Gällande merge- och driftgrindar.",
+  "lage": "Reserverat i #143, kommentar 7350273209. Denna del beställer ingen modell och attesterar ingen leverans.",
+  "gren": "codex/projektslut-granskarbevis",
+  "pr": 1287
+}

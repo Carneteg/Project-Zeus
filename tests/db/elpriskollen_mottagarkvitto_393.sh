@@ -67,6 +67,7 @@ if [ -f "$handoff" ]; then
     fi
     grep -q 'C7_143_PROVBAS' "$TMP/nekad143" || { cat "$TMP/nekad143" >&2; exit 1; }
     q -v "projekt=$P" -v "krav_c7_konsument=${ZEUS_C7_KRAV_KONSUMENT:-0}" -f "$DIR/projektslut_attest_143_konsument.sql"
+    q -v "projekt=$P" -v "agare=$AGARE_397" -f "$DIR/projektslut_granskarbevis_398.sql"
     q -1 -f "$REPO/supabase/rollback/397_projektslut_kravunderlag.sql"
     schema >"$TMP/efter397"
     cmp "$TMP/fore397" "$TMP/efter397"
