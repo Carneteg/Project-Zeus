@@ -44,7 +44,8 @@ class Beslut(unittest.TestCase):
                  "docs/LESSONS.md", "docs/reviews/MIGRATION-337-DRIFT-2026-11-23.md", "docs/plan/x.md",
                  "docs/reviews/annan-granskning.md", "supabase/migrations/STATUS.json",
                  "supabase/migrations/DRIFT_JA.json", "sites-admin/v3/src/js/50a-ideer.js", "sites-admin/v3/index.html",
-                 "sites-admin/test-v3-puls.cjs", "admin/index.html", "projektmall/index.html", "README.md", "AGENTS.md",
+                 "sites-admin/test-v3-puls.cjs", "admin/index.html", "projektmall/index.html", "projektmallar/supabase-app/app.js", "projektmallar/mallar.json",
+                 "README.md", "AGENTS.md",
                  ".gitignore", "sites-admin/.gitignore"]
         for h in ("pull_request", "push"):
             with self.subTest(h=h):
@@ -254,7 +255,7 @@ class Workflow(unittest.TestCase):
     def test_varje_del_kor_selftest_med_sin_del_och_inget_steg_far_falla_tyst(self):
         delar = self.jobb["databasdel"]
         self.assertIs(delar["strategy"]["fail-fast"], False)
-        self.assertLessEqual(delar["timeout-minutes"], 75)
+        self.assertLessEqual(delar["timeout-minutes"], 90)
         self.assertNotIn("continue-on-error", delar)
         korningar = [(s["run"], s.get("if")) for s in delar["steps"] if s.get("run", "").startswith("sh ")]
         self.assertEqual(korningar, [("sh tests/db/selftest.sh", None),

@@ -167,7 +167,7 @@ class Borttagning407(unittest.TestCase):
         self.assertRegex(KEDJA, r'SLUTPROV="[^"]*\b407:1 ')
         self.assertIn('if [ "$(basename "$f")" = "407_borttagning_vakter.sql" ]; then continue; fi', KEDJA)
         self.assertIn('if hoppa 407; then :; elif ! sh "$DIR/borttagning_407.sh" "$DB"; then', KEDJA)
-        self.assertIn("| `slut-1` | Basen, sedan slutproven 357, 361, 363, 367, 377, 399, 400, 407 |", CI)
+        self.assertIn("| `slut-1` | Basen, sedan slutproven 357, 361, 363, 367, 407, 377, 408, 399, 400 |", CI)
         for last in ("384, 401 |", "395, 403 |", "388, 404 |"):
             self.assertIn(last, CI)
         self.assertIn("borttagning_407.sql", PROV_SH)

@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:2 361:1 363:1 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:4 390:3 395:3 403:3 404:4 392:3 399:1 400:1 407:1 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:2 386:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -447,6 +447,12 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 407 (borttagningen av vakterna som bara öppnar ärenden och fasgrinden) kräver pg_cron:s cron.job som i drift och
   # prövas på en egen driftlik bas i slutprovet (tests/db/borttagning_407.sh).
   if [ "$(basename "$f")" = "407_borttagning_vakter.sql" ]; then continue; fi
+  # 408 (ett ägarkort per projekt) ersätter 237:s zeus_agarens_session och prövas på en egen driftlik bas i slutprovet
+  # (tests/db/agarkort_408.sh).
+  if [ "$(basename "$f")" = "408_ett_agarkort.sql" ]; then continue; fi
+  # 405 (infrastarten för ett nytt projekt) bygger på 332:s zeus_projekt_infra_ta och prövas på en egen driftlik bas i
+  # slutprovet (tests/db/infra_start_405.sh).
+  if [ "$(basename "$f")" = "405_infra_start.sql" ]; then continue; fi
   # 399 (reconcile spärrar bara den berörda modellen; ett tekniskt fel förbrukar inget baslinjeförsök) ersätter 273:s
   # grind, 279:s interna grind och 386:s hantering; den kräver 386 som i drift och prövas på en egen driftlik bas
   # (tests/db/avstamning_399.sh, slutprov 399).
@@ -1074,6 +1080,9 @@ $Q -d "$DB" -f "$DIR/totaltak_5000_268.sql"
 if [ -f "$REPO/supabase/migrations/310_felko_textlage_omtagning.sql" ]; then
   $Q -d "$DB" -f "$DIR/felko_textlage_310.sql"
 fi
+# Projektmallen supabase-app (byggare 4): mallens migrationer med RLS i en egen databas (aldrig $DB), med mutationsprov.
+# Några sekunder; körs i varje del som resten av basen (ingen ny DEL-gren).
+if ! ZEUS_RLS_DB="${DB}_rls" sh "$DIR/projektmall_rls.sh"; then echo "prov projektmall_rls misslyckades" >&2; fail=1; fi
 # 4b: härifrån till slutet arbetar varje block bara i egna kastbara kopior. Fyra grupper körs parallellt: 271-318
 # (271:s kopia ovan och 300–318), 319, 320 och 315-322; parallella_klara (överst) väntar in dem sist. 328 är en femte
 # grupp av samma slag (en egen kastbar kopia med 319).
@@ -2793,6 +2802,18 @@ if hoppa 404; then :; elif ! sh "$DIR/agarko_404.sh" "$DB"; then echo "prov 404 
 # pg_cron, reservationerna och beslutskön som förut, nödstoppet, 262:s prov 17), gröna sviter förblir gröna, självtestet
 # lämnar inga rader och återställningen ger före-lägets schema och jobb (tests/db/borttagning_407.sh).
 if hoppa 407; then :; elif ! sh "$DIR/borttagning_407.sh" "$DB"; then echo "prov 407 misslyckades" >&2; fail=1; fi
+# 408: ett ägarkort per projekt (Tobias 2026-12-04, "kör borttagning 1–4"). På en egen driftlik bas med 404:
+# installation, självtest 5/5 utan kvarlämnade rader, en andra installation stoppas, beteendet 16/16 (vattenbyggets väg
+# utan kort till ägaren, plan över budget, nej, ny målgrupp, ägarsteg, avsikt som väntar, tekniskt kort, falskt ja,
+# plan före Proceed och före Adjust, Adjust → v2 → Proceed, ramen),
+# gröna sviter förblir gröna och återställningen ger före-lägets schema (tests/db/agarkort_408.sh).
+if hoppa 408; then :; elif ! sh "$DIR/agarkort_408.sh" "$DB"; then echo "prov 408 misslyckades" >&2; fail=1; fi
+# 405: databasen startar provisioneringen för ett nytt projekt vars infrastruktur väntar (Tobias 2026-12-04). På en egen
+# driftlik bas med 404: installation, självtest 9/9, en andra installation stoppas, beteendet 11/11 (tom kö, vattenbygget
+# väljs som av zeus_projekt_infra_ta, start med orsak infra_405, strypning, ordning, nödstopp, tak med ett ärende,
+# rättigheter), gröna sviter förblir gröna, självtestet lämnar inga rader och återställningen ger före-lägets schema
+# (tests/db/infra_start_405.sh).
+if hoppa 405; then :; elif ! sh "$DIR/infra_start_405.sh" "$DB"; then echo "prov 405 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac
