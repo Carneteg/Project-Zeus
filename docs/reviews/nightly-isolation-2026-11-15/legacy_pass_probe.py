@@ -227,6 +227,11 @@ def main():
                 # which this probe's base does not reproduce. 399 only changes how a reconcile blocks model connections
                 # and the baseline retry sweep, not the three legacy consumers measured here.
                 continue
+            if number == 408:
+                # 408 requires 404's barrier on zeus_agarbeslut (checked at its top, with the md5 of the owner-session
+                # check and the baseline, intent, plan and budget answer paths), and 404 is skipped above. 408 only lets the owner's yes on the idea card count as
+                # Proceed, intent and plan approval for the same project, not the three legacy consumers measured here.
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path
