@@ -1,0 +1,67 @@
+name: Elpriskollen – överlappande områdesval
+on:
+  pull_request:
+    paths:
+      - 'docs/zeus/overlamning/elpriskollen-omradesbyte/**'
+      - '.github/workflows/elpriskollen-omradesbyte.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  omradesbyte:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Hämta kända statiska produktfiler och kontrollera dem mot det ursprungliga HTTP-kvittot
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/elpris-original"
+          mkdir "$base"
+          for file in index.html app.js elpris.js stil.css zeus-besok.js; do
+            remote=$file
+            if [ "$file" = index.html ]; then remote=""; fi
+            curl --fail --silent --show-error --proto '=https' --max-time 15 --max-filesize 65536 \
+              "https://zeus-elpriskollen.vercel.app/$remote" -o "$base/$file"
+          done
+          (cd "$base" && sha256sum --check "$GITHUB_WORKSPACE/docs/zeus/overlamning/elpriskollen-omradesbyte/kallfiler.sha256")
+          cp -a "$base" "$RUNNER_TEMP/elpris-fix"
+          cd "$RUNNER_TEMP/elpris-fix"
+          patch --batch --fuzz=0 -p1 < "$GITHUB_WORKSPACE/docs/zeus/overlamning/elpriskollen-omradesbyte/omradesbyte.patch"
+      - name: Förbered webbläsaren
+        run: |
+          python -m venv "$RUNNER_TEMP/elpris-venv"
+          "$RUNNER_TEMP/elpris-venv/bin/pip" install 'playwright==1.55.0'
+          PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/elpris-chromium" "$RUNNER_TEMP/elpris-venv/bin/playwright" install --with-deps chromium
+      - name: Kör samma tre kundfall före och efter rättelsen i en nätlös Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/elpris-home"
+          for stage in baseline fixed; do
+            product=elpris-original
+            if [ "$stage" = fixed ]; then product=elpris-fix; fi
+            sudo unshare --net -- sh -euc '
+              ip link set dev lo up
+              exec runuser -u "$1" -- env -i HOME="$2/elpris-home" PATH="$2/elpris-venv/bin:/usr/bin:/bin" \
+                PLAYWRIGHT_BROWSERS_PATH="$2/elpris-chromium" PYTHONUTF8=1 LANG=C.UTF-8 \
+                python "$3/docs/zeus/overlamning/elpriskollen-omradesbyte/prova.py" "$2/$4" --expect "$5"
+            ' sh "$(id -un)" "$RUNNER_TEMP" "$GITHUB_WORKSPACE" "$product" "$stage" | tee "$RUNNER_TEMP/$stage.jsonl"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: elpris-omradesbyte-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/baseline.jsonl
+            ${{ runner.temp }}/fixed.jsonl
+          if-no-files-found: warn

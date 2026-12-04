@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:1 361:1 363:4 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:4 390:3 395:3 392:3"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:2 361:1 363:1 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:4 390:3 395:3 403:3 404:4 392:3 399:1 400:1 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -417,6 +417,7 @@ m370plus=""
 m373=""
 m375=""
 m388=""
+m400=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
@@ -435,6 +436,18 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 395 (gränsen för ägarkortet) ersätter 320:s rapport, 316:s vakt och två självtester, som de parallella blocken för
   # 316, 317 och 320 läser i kastbara kopior; den prövas i slutprovet, i en transaktion (tests/db/agarkort_395.sh).
   if [ "$(basename "$f")" = "395_agarkort_godkann.sql" ]; then continue; fi
+  # 401 (projektpulsen och tjänsteregistret) prövas på en egen driftlik bas i slutprovet (tests/db/projektpuls_401.sh).
+  if [ "$(basename "$f")" = "401_projekt_tjanster_puls.sql" ]; then continue; fi
+  # 403 (tekniska kort och små avstämningar) ändrar 401:s puls och prövas på en egen driftlik bas i slutprovet
+  # (tests/db/tekniska_kort_403.sh).
+  if [ "$(basename "$f")" = "403_tekniska_kort_auto.sql" ]; then continue; fi
+  # 404 (spärren mot tekniska frågor i ägarens kö) kräver 401 och 403 som i drift och prövas på en egen driftlik bas i slutprovet
+  # (tests/db/agarko_404.sh).
+  if [ "$(basename "$f")" = "404_agarko_sparr.sql" ]; then continue; fi
+  # 399 (reconcile spärrar bara den berörda modellen; ett tekniskt fel förbrukar inget baslinjeförsök) ersätter 273:s
+  # grind, 279:s interna grind och 386:s hantering; den kräver 386 som i drift och prövas på en egen driftlik bas
+  # (tests/db/avstamning_399.sh, slutprov 399).
+  if [ "$(basename "$f")" = "399_avstamning_klingar_av.sql" ]; then continue; fi
   if [ "$(basename "$f")" = "382_planverifiering.sql" ]; then
     $Q -d "$DB" -c 'begin' -f "$f" -f "$DIR/planverifiering_382.sql" -c 'rollback'
     echo '382: planverifiering och ärende OK'
@@ -576,7 +589,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # (tests/db/stoppad_omplanering_367.sh).
   if [ "$(basename "$f")" = "367_stoppad_omplanering.sql" ]; then m367="$f"; continue; fi
   # 370–372 provas i samma driftlika kedja som 367.
-  case "$(basename "$f")" in 370_*.sql|371_*.sql|372_*.sql) m370plus="$m370plus $f"; continue;; esac
+  case "$(basename "$f")" in 370_*.sql|371_*.sql|372_*.sql|383_*.sql) m370plus="$m370plus $f"; continue;; esac
   # 373 (granskarprov i återprovskedjan; ersätter den strukna 368) ersätter 273:s zeus_modellanslutning_slutfor och
   # zeus_modellanslutning_kandidat, som 365:s prov kräver i 273:s form; den prövas sist, på en egen driftlik bas i driftens
   # ordning (tests/db/granskarprov_373.sh).
@@ -589,6 +602,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # lägger, och 385:s zeus_ide_underlag_skicka; den prövas sist, på en egen driftlik bas i driftens ordning med 385 före 388
   # (tests/db/g0_388.sh).
   if [ "$(basename "$f")" = "388_g0_intag_och_status.sql" ]; then m388="$f"; continue; fi
+  # 400 (G0-kedjan: innehållsprovet, kvittots ärende, planeringen, planbudgeten, stoppvaktens ärenden) ersätter 376:s
+  # bedömning, 356:s planering, beslutskön, 370, 227:s väntan och 388 med md5-kontroll mot driftens källor; den prövas sist, på en egen
+  # driftlik bas i driftens ordning (tests/db/g0_kedja_400.sh).
+  if [ "$(basename "$f")" = "400_g0_kedja.sql" ]; then m400="$f"; continue; fi
   efter=$(sed -n '1s/^-- körs efter: \([0-9][0-9][0-9]\)$/\1/p' "$f")
   if [ -n "$efter" ]; then uppskjutna="$uppskjutna $efter:$f"; continue; fi
   if [ "$(basename "$f")" = "266_incidentverktyg.sql" ]; then prov261; fi
@@ -2732,9 +2749,41 @@ if hoppa 389; then :; elif ! sh "$DIR/rapportgrindar_389.sh" "$DB"; then echo "p
 # 317:s självtester gröna efteråt, inga kvarlämnade rader, rättigheter som förut, och återställningen ger före-läget; allt
 # i en transaktion som rullas tillbaka (tests/db/agarkort_395.sh).
 if hoppa 395; then :; elif ! sh "$DIR/agarkort_395.sh" "$DB"; then echo "prov 395 misslyckades" >&2; fail=1; fi
+# 400: G0-kedjan efter idébeslutet (testrapport scenario A 2026-12-03; ägarkravet att olika affärsprojekt inte får
+# blockeras). På en egen driftlik bas (382, 384, 385, 386 och 388 sist): stopp vid okänd källa, installation utan skrivna
+# rader och en andra installation, sju projekttyper med en väg till klart var, trasig sida, ärendet och ett nytt prov,
+# det generiska provet med ärende, 376:s gamla väg, svepet, kapplöpningen och tekniska fel i planeringen, planbudgeten, stoppvaktens
+# ärenden, gröna sviter före och efter och återställningen (tests/db/g0_kedja_400.sh).
+if hoppa 400; then :; elif [ -z "$m400" ]; then echo "400 saknas i kedjan" >&2; fail=1
+elif ! sh "$DIR/g0_kedja_400.sh" "$DB"; then echo "prov 400 misslyckades" >&2; fail=1; fi
+# 399: G0-körning 2 (2026-12-02). På en egen driftlik bas som 386:s (382, 384 och 386 sist): stopp vid okänd källa, driftens
+# läge före 399 (Opus i reconcile stänger ute Sonnet), installation och en andra installation, självtestet 5/5 (också som service_role), syskonet
+# släppt och modellen själv spärrad, varje gräns, ärendet för reconcile äldre än en timme, två projekt parallellt där det
+# ena faller tekniskt och det andra går vidare, takt och tak för omförsöken, gröna sviter och återställningen
+# (tests/db/avstamning_399.sh).
+if hoppa 399; then :; elif ! sh "$DIR/avstamning_399.sh" "$DB"; then echo "prov 399 misslyckades" >&2; fail=1; fi
 # 390: verkställ nästa handling per projekt och följ upp kvitton och hinder i en kastbar kopia.
 if hoppa 390; then :; elif ! sh "$DIR/projektledare_verkstall_390.sh" "$DB"; then echo "prov 390 misslyckades" >&2; fail=1; fi
 if hoppa 392; then :; elif ! sh "$DIR/projektslut_verifierare_392.sh" "$DB"; then echo "prov 392 misslyckades" >&2; fail=1; fi
+# 401: projektpulsen och tjänsteregistret per projekt (scenario C). På en egen driftlik bas: installation, självtest 7/7,
+# en andra installation stoppas, beteendet 29/29 (en samlad fråga med belopp och val, negationer och planförslag ger
+# inga frågor, ärenden per orsak utan flod, pausade projekt ger inga ärenden, projektbundna nycklar, avstämningens knapp
+# och tak, lease och Vault för Vercel-miljön, stängning, negationsfiltret, frågans text), kvoten 3/3 (25 stillastående
+# projekt) och den automatiska kopplingen 10/10, gröna sviter förblir gröna
+# och återställningen ger före-lägets schema (tests/db/projektpuls_401.sh).
+if hoppa 401; then :; elif ! sh "$DIR/projektpuls_401.sh" "$DB"; then echo "prov 401 misslyckades" >&2; fail=1; fi
+# 403: tekniska kort i ägarens beslutskö stängs av svepet och små osäkra modellkostnader stäms av utan fråga. På en egen
+# driftlik bas (382, 384, 386, 400 och 401 sist): stopp vid okänd källa, installation utan ändrade rader, självtestet 6/6,
+# beteendet (mergat PR-kort stängs men öppen PR på samma head står kvar; utredningskort med löst orsak stängs men
+# kvarstående står kvar; 0,18 kr avstäms utan fråga men 10 kr blir fråga), gröna sviter och återställningen
+# (tests/db/tekniska_kort_403.sh).
+if hoppa 403; then :; elif ! sh "$DIR/tekniska_kort_403.sh" "$DB"; then echo "prov 403 misslyckades" >&2; fail=1; fi
+# 404: spärren mot tekniska frågor i ägarens kö (Tobias 2026-12-03). På en egen driftlik bas med 403: installation,
+# självtest 7/7, en andra installation stoppas, beteendet 12/12 (ett affärsprefix syns i kön, ett tekniskt prefix syns
+# inte men får ett ärende utan dubblett, ett okänt prefix väntar i kön och ger ett ärende, vattenbyggets tre korttyper
+# syns i kön, 253:s affärsbeslut och undantagen, svepet med lost_av och vyn), gröna sviter förblir gröna och återställningen ger före-lägets schema
+# (tests/db/agarko_404.sh).
+if hoppa 404; then :; elif ! sh "$DIR/agarko_404.sh" "$DB"; then echo "prov 404 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac

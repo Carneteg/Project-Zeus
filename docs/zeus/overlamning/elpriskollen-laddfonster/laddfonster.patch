@@ -1,0 +1,180 @@
+--- a/app.js
++++ b/app.js
+@@ -1,4 +1,4 @@
+-import { OMRADEN, prisUrl, stockholmsTid, perTimme, billigaste, billigasteBlock, medel, tid, spann, spannText } from './elpris.js';
++import { OMRADEN, TIMME_MS, prisUrl, perTimme, billigaste, billigasteBlock, medel, pristid, spann, spannText } from './elpris.js';
+
+ const valj = document.getElementById('omrade');
+ const ut = document.getElementById('dagar');
+@@ -35,21 +35,26 @@
+     sek.append(p);
+     return sek;
+   }
+-  const billig = new Set(billigaste(timmar, 3).map((t) => t.timme));
++  const billig = new Set(billigaste(timmar, 3).map((t) => t.start));
+   const block = billigasteBlock(timmar, 3);
+   const max = Math.max(...timmar.map((t) => t.ore), 1);
+   const sammanfattning = document.createElement('p');
+   sammanfattning.className = 'sammanfattning';
+   sammanfattning.textContent = `Snitt ${medel(timmar).toLocaleString('sv-SE')} öre/kWh.`
+-    + (block ? ` Billigast tre timmar i rad: ${tid(block.start)}–${tid(block.slut)} (${block.medel.toLocaleString('sv-SE')} öre).` : '');
++    + (block ? ` Billigast tre timmar i rad: ${pristid(block.startVid)}–${pristid(block.slutVid, true)} (${block.medel.toLocaleString('sv-SE')} öre).` : '');
+   sek.append(sammanfattning);
+   const lista = document.createElement('ol');
+   lista.className = 'timmar';
+   for (const t of timmar) {
+     const li = document.createElement('li');
+-    if (billig.has(t.timme)) li.classList.add('billig');
+-    if (nu === t.timme) li.classList.add('nu');
+-    const k = document.createElement('span'); k.className = 'kl'; k.textContent = tid(t.timme);
++    if (billig.has(t.start)) li.classList.add('billig');
++    if (nu != null && nu >= t.start && nu < t.start + TIMME_MS) li.classList.add('nu');
++    const [klockslag, offset] = pristid(t.start).split(' ');
++    const k = document.createElement('span'); k.className = 'kl'; k.textContent = klockslag;
++    if (offset) {
++      const etikett = document.createElement('small'); etikett.textContent = ` ${offset}`;
++      k.append(etikett);
++    }
+     const s = document.createElement('span'); s.className = 'stapel';
+     s.style.setProperty('--w', `${Math.max(2, (Math.max(t.ore, 0) / max) * 100)}%`);
+     const v = document.createElement('span'); v.className = 'ore'; v.textContent = `${t.ore.toLocaleString('sv-SE')} öre`;
+@@ -72,7 +77,7 @@
+   const [a, b] = await Promise.all([hamta(nu, omrade, 0), hamta(nu, omrade, 1)]);
+   if (lasning !== senasteLasning) return;
+   spannP.textContent = spannText(spann(a));
+-  ut.replaceChildren(dag('I dag', a, stockholmsTid(nu).timme), dag('I morgon', b, null));
++  ut.replaceChildren(dag('I dag', a, nu.getTime()), dag('I morgon', b, null));
+   ut.removeAttribute('aria-busy');
+ }
+
+--- a/elpris.js
++++ b/elpris.js
+@@ -1,14 +1,16 @@
+ // Elpriskollen: rena funktioner för priser per timme. Används av app.js och av proven.
+ export const OMRADEN = ['SE1', 'SE2', 'SE3', 'SE4'];
++export const TIMME_MS = 3_600_000;
+
+ const STOCKHOLMSKLOCKA = new Intl.DateTimeFormat('sv-SE', {
+   timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit',
+-  hour: '2-digit', hourCycle: 'h23',
++  hour: '2-digit', hourCycle: 'h23', timeZoneName: 'longOffset',
+ });
+
+ export function stockholmsTid(datum) {
+   const delar = Object.fromEntries(STOCKHOLMSKLOCKA.formatToParts(datum).map(({ type, value }) => [type, value]));
+-  return { ar: Number(delar.year), manad: Number(delar.month), dag: Number(delar.day), timme: Number(delar.hour) };
++  return { ar: Number(delar.year), manad: Number(delar.month), dag: Number(delar.day),
++    timme: Number(delar.hour), offset: delar.timeZoneName.replace(/^GMT/, 'UTC') };
+ }
+
+ export function prisUrl(datum, omrade, dygnFramat = 0) {
+@@ -20,27 +22,31 @@
+ }
+
+ // API:t ger kvartspriser. Slå ihop till timmedel i öre/kWh (utan moms och avgifter).
++const TID_MED_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
++
+ export function perTimme(rader) {
+   const timmar = new Map();
+   for (const r of rader || []) {
+     const pris = Number(r.SEK_per_kWh);
+-    const start = String(r.time_start || '');
+-    const m = start.match(/T(\d{2}):/);
+-    if (!m || !Number.isFinite(pris)) continue;
+-    const t = Number(m[1]);
+-    const v = timmar.get(t) || { summa: 0, antal: 0 };
++    if (!TID_MED_OFFSET.test(r.time_start) || !Number.isFinite(pris)) continue;
++    const start = Math.floor(Date.parse(r.time_start) / TIMME_MS) * TIMME_MS;
++    if (!Number.isFinite(start)) continue;
++    const v = timmar.get(start) || { summa: 0, antal: 0 };
+     v.summa += pris; v.antal += 1;
+-    timmar.set(t, v);
++    timmar.set(start, v);
+   }
+   return [...timmar.entries()]
+     .sort((a, b) => a[0] - b[0])
+-    .map(([timme, v]) => ({ timme, ore: Math.round((v.summa / v.antal) * 1000) / 10 }));
++    .map(([start, v]) => ({ start, timme: stockholmsTid(new Date(start)).timme,
++      ore: Math.round((v.summa / v.antal) * 1000) / 10 }));
+ }
+
++const ordning = (t) => t.start ?? t.timme * TIMME_MS;
++
+ // De n billigaste timmarna, i tidsordning.
+ export function billigaste(timmar, n = 3) {
+-  return [...timmar].sort((a, b) => a.ore - b.ore || a.timme - b.timme)
+-    .slice(0, n).sort((a, b) => a.timme - b.timme);
++  return [...timmar].sort((a, b) => a.ore - b.ore || ordning(a) - ordning(b))
++    .slice(0, n).sort((a, b) => ordning(a) - ordning(b));
+ }
+
+ // Dagens lägsta och högsta timpris. Vid lika pris väljs den tidigaste timmen.
+@@ -50,31 +56,37 @@
+   let lagst = timmar[0];
+   let hogst = timmar[0];
+   for (const t of timmar) {
+-    if (t.ore < lagst.ore || (t.ore === lagst.ore && t.timme < lagst.timme)) lagst = t;
+-    if (t.ore > hogst.ore || (t.ore === hogst.ore && t.timme < hogst.timme)) hogst = t;
++    if (t.ore < lagst.ore || (t.ore === lagst.ore && ordning(t) < ordning(lagst))) lagst = t;
++    if (t.ore > hogst.ore || (t.ore === hogst.ore && ordning(t) < ordning(hogst))) hogst = t;
+   }
+-  return {
+-    lagst: { timme: lagst.timme, ore: lagst.ore },
+-    hogst: { timme: hogst.timme, ore: hogst.ore },
+-  };
++  return { lagst, hogst };
+ }
+
+ // Text för rutan överst: 'Lägst 03:00 X öre, högst 18:00 Y öre'. Utan spann: 'Inga priser än'.
+ export function spannText(s) {
+   if (!s || !s.lagst || !s.hogst) return 'Inga priser än';
+   const ore = (v) => v.toLocaleString('sv-SE');
+-  return `Lägst ${tid(s.lagst.timme)} ${ore(s.lagst.ore)} öre, högst ${tid(s.hogst.timme)} ${ore(s.hogst.ore)} öre`;
++  const klockslag = (t) => t.start == null ? tid(t.timme) : pristid(t.start);
++  return `Lägst ${klockslag(s.lagst)} ${ore(s.lagst.ore)} öre, högst ${klockslag(s.hogst)} ${ore(s.hogst.ore)} öre`;
+ }
+
+ // Billigaste sammanhängande block om `langd` timmar (t.ex. för att ladda bilen).
+ export function billigasteBlock(timmar, langd = 3) {
+   if (timmar.length < langd) return null;
+   let bast = null;
++  let bastSumma = Infinity;
+   for (let i = 0; i + langd <= timmar.length; i++) {
+     const del = timmar.slice(i, i + langd);
+-    if (del.some((t, k) => k > 0 && t.timme !== del[k - 1].timme + 1)) continue;
+-    const medel = del.reduce((s, t) => s + t.ore, 0) / langd;
+-    if (!bast || medel < bast.medel) bast = { start: del[0].timme, slut: del[langd - 1].timme + 1, medel: Math.round(medel * 10) / 10 };
++    if (del.some((t, k) => k > 0 && ordning(t) !== ordning(del[k - 1]) + TIMME_MS)) continue;
++    const summa = del.reduce((s, t) => s + Math.round(t.ore * 10), 0);
++    if (summa >= bastSumma) continue;
++    bastSumma = summa;
++    const forsta = del[0], sista = del[langd - 1];
++    bast = { start: forsta.timme, slut: sista.timme + 1, medel: Math.round(summa / langd) / 10 };
++    if (forsta.start != null) {
++      bast.startVid = forsta.start;
++      bast.slutVid = sista.start + TIMME_MS;
++    }
+   }
+   return bast;
+ }
+@@ -85,3 +97,10 @@
+ }
+
+ export const tid = (h) => `${String(h).padStart(2, '0')}:00`;
++
++export function pristid(start, dygnsslut = false) {
++  const { timme, offset } = stockholmsTid(new Date(start));
++  if (dygnsslut && timme === 0) return tid(24);
++  const upprepad = [-TIMME_MS, TIMME_MS].some((steg) => stockholmsTid(new Date(start + steg)).timme === timme);
++  return upprepad ? `${tid(timme)} (${offset})` : tid(timme);
++}
+--- a/stil.css
++++ b/stil.css
+@@ -17,5 +17,7 @@
+ .ore{text-align:right}
+ .billig .stapel{background:var(--cheap)} .billig .ore{color:var(--cheap);font-weight:600}
+ .nu .kl{color:var(--now);font-weight:700}
++.timmar:has(.kl small) li{grid-template-columns:5.25em minmax(0,1fr) 6.5em}
++.kl small{display:block;font-size:.75em;white-space:nowrap}
+ footer{margin-top:32px;font-size:.85rem}
+ footer a{color:inherit}

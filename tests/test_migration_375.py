@@ -155,8 +155,10 @@ class Migration375(unittest.TestCase):
 
     def test_kedjan_och_listorna(self):
         u = ip.SELFTEST_UPPSKJUTNA
-        # 388 (G0, kräver 357) skjuts upp efter 375; 375 står närmast efter 373 som förut.
-        self.assertEqual(u[u.index(MIG_NAMN) + 1:], ("388_g0_intag_och_status.sql",))
+        # 388 (G0, kräver 357) skjuts upp efter 375 och står närmast efter den; 400 (G0-kedjan) kräver 388 och står
+        # sist. 375 står närmast efter 373 som förut.
+        self.assertEqual(u[u.index(MIG_NAMN) + 1], "388_g0_intag_och_status.sql")
+        self.assertEqual(u[u.index(MIG_NAMN) + 1:], ("388_g0_intag_och_status.sql", "400_g0_kedja.sql"))
         self.assertEqual(u[u.index(MIG_NAMN) - 1], "373_granskarprov.sql")
         self.assertIn('if [ "$(basename "$f")" = "375_rollhandelse.sql" ]; then m375="$f"; continue; fi', KEDJA)
         self.assertIn('elif ! sh "$DIR/rollogg_375.sh" "$DB"; then echo "prov 375 misslyckades" >&2; fail=1; fi', KEDJA)
@@ -206,9 +208,13 @@ class Migration375(unittest.TestCase):
         self.assertIn(hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest(), text)
         self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / MIG_NAMN).read_bytes()).hexdigest(), text)
         # Baslinjen före 375 är den som står för den senaste migrationen i drift, och 375 väntas inte ändra den.
-        fore, _ = z.baslinje(status)
-        self.assertEqual(z.forvantat_fore("375", status), fore[:4])
-        self.assertEqual(z.forvantat_efter("375", fore + (0,), status), fore[:4] + (0,))
+        # Tillståndet före 375: i_drift utan 375 och senare nummer, så att senare baslinjer (401: 26/0/165/1) inte
+        # tar över. Då pekar baslinjen på 373 och ska stämma med 375:s "från".
+        fore_375 = dict(status, i_drift=[m for m in status["i_drift"] if m.isdigit() and int(m) < 375],
+                        ej_i_drift=sorted(set(status["ej_i_drift"]) | {"375"}))
+        fore, _ = z.baslinje(fore_375)
+        self.assertEqual(z.forvantat_fore("375", fore_375), fore[:4])
+        self.assertEqual(z.forvantat_efter("375", fore + (0,), fore_375), fore[:4] + (0,))
         krav = z.forutsattningar("375", MIG, status)
         self.assertEqual(krav, ["081", "085", "185", "343"])
         for nr in krav:

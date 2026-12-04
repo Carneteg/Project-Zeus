@@ -108,25 +108,29 @@ fi
 AGARE=$(sed -n "s/.*agare constant text := '\(.*\)';/\1/p" "$DB_DIR/leveranskvitto_376_driftlik.sql")
 for fall in med_produkttester med_delprov utan_produkttester styrelsen_vantar styrelsen_stoppar; do
   BESLUT=KÖR
+  BYGGBUDGET=10
   case "$fall" in
-    med_produkttester) PRODUKTTESTER=$'Produktprov: Vattenstånd i centimeter visas\nProduktprov: Mättid och ort visas\nProduktprov: Saknad data visas tydligt' ;;
+    med_produkttester)
+      BYGGBUDGET=500
+      PRODUKTTESTER=$'Produktprov: Vattenstånd i centimeter visas\nProduktprov: Badtemperatur i grader Celsius visas med mättid och ort\nProduktprov: Saknad data visas tydligt'
+      ;;
     med_delprov) PRODUKTTESTER=$'Produktprov: Vattenstånd i centimeter visas\nProduktprov: VATTENSTÅND I CENTIMETER VISAS.\nProduktprov: Vattenstånd  i centimeter visas ;' ;;
     utan_produkttester) PRODUKTTESTER='' ;;
     styrelsen_vantar) PRODUKTTESTER=''; BESLUT=VÄNTA ;;
     styrelsen_stoppar) PRODUKTTESTER=''; BESLUT=STOPPA ;;
   esac
   STYRELSESVAR=$(printf '%s\n' "$BESLUT (medel): syntetiskt modellutfall för isolerat prov." \
-    'Budget: bygge 10 kr, verktyg 0 kr, annonser 0 kr.' "$PRODUKTTESTER" \
+    "Budget: bygge $BYGGBUDGET kr, verktyg 0 kr, annonser 0 kr." "$PRODUKTTESTER" \
     'Stoppvillkor: mätstationen inte kan anges.' \
     'Effort: S — en lässida.' \
-    'Teknisk svårighet: Låg — ett observationsvärde.' \
+    'Teknisk svårighet: Låg — två observationsvärden.' \
     'Affärspotential: Osäker — kundbevis ingår inte.')
   KRITERIER=$(node - "$REPO/sites-admin/src/js/05b-ide-produkttester.js" "$fall" "$STYRELSESVAR" <<'JS'
 const {readFileSync} = require("node:fs");
 const [path, testCase, boardText] = process.argv.slice(2);
 const parse = Function(readFileSync(path, "utf8") + "\nreturn ideProduktprov")();
 const criteria = parse(boardText);
-const product = ["Vattenstånd i centimeter visas", "Mättid och ort visas", "Saknad data visas tydligt"];
+const product = ["Vattenstånd i centimeter visas", "Badtemperatur i grader Celsius visas med mättid och ort", "Saknad data visas tydligt"];
 const expected = testCase === "med_produkttester" ? product : testCase === "med_delprov" ? product.slice(0, 1) : [];
 if (JSON.stringify(criteria) !== JSON.stringify(expected)) {
   throw new Error("Oväntade produktförslag från den delade klientkoden: " + JSON.stringify(criteria));
@@ -138,8 +142,11 @@ JS
   FALL_DB="${DB}_$fall"
   pg -d postgres -c "create database $FALL_DB template $DB" \
     -c "alter database $FALL_DB set zeus.g0_fixture = 'local-only'"
-  pg -At -d "$FALL_DB" -v "g0_fixture_owner_claims=$AGARE" -v "g0_fixture_fall=$fall" \
+  pg -At -d "$FALL_DB" -v "g0_fixture_owner_claims=$AGARE" -v "g0_fixture_fall=$fall" -v "g0_fixture_byggbudget=$BYGGBUDGET" \
     -v "g0_fixture_boardsvar=$STYRELSESVAR" -v "g0_fixture_kriterier=$KRITERIER" -f - < "$DB_DIR/g0_mandat.sql"
+  if [[ "$fall" == med_produkttester ]]; then
+    pg -At -d "$FALL_DB" -v "g0_fixture_owner_claims=$AGARE" -f - < "$DB_DIR/g0_mandat_baslinje.sql"
+  fi
   pg -d postgres -c "drop database $FALL_DB"
 done
 

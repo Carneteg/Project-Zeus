@@ -1,0 +1,14 @@
+{
+  "id": "codex-zeus-bemanning-60-40-1243",
+  "vad": "För in Tobias ordagranna beslut om bemanning, 60/40 och produktleveranser i gällande styrning. Fördela om aktiv kö till Claude/Codex och bevara historiskt ägarskap.",
+  "kedjesteg": "Ägaruppdrag #1243, teknisk styrning och kö",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "AGENTS.md, docs/zeus/{AGARBESLUT,ROLLER,KO,BYGGPLAN}.md, docs/zeus/{BYGGPLAN,RESERVATIONER}.json, docs/SAMARBETE.md, scripts/byggplan.py, tests/test_byggplan.py, överlämning under docs/zeus/overlamning/, egna uppdragsraden samt enbart statusproveniens i cursor-k9-bestall-funktion-20261128.json och claude-k3-projektlage-verifierat-20261129.json. Tobias mergar styrändringen. Aktiva ingångar: .cursor/rules/zeus-workflow.mdc, sites-admin/build.mjs, sites-admin/v3/src/js/62-omradesflikar.js och byggd v3/index.html samt tests/test_reservationer_vid_deploy.py och sites-admin/test-v3-omradesflikar-m1.cjs.",
+  "klart": "Aktiva Zeus-uppdrag väljs för Claude/Codex, reserv- och 11/12-villkor gäller, historiska Cursor-PR/ägare och grenprov bevaras, ordagrann källa och överlämning finns.",
+  "lage": "Beställt 2026-12-01 i #1243. Ingen ändring av Cursor-PR, drift-, konto- eller skrivbehörigheter.",
+  "gren": "codex/zeus-bemanning-60-40-1243",
+  "pr": 1246
+}
