@@ -148,7 +148,7 @@ def _outcome(code, fynd, nasta, bindning=None, release=None):
     return {'code': code, 'fynd': fynd, 'nasta': nasta, 'bindning': bindning, 'release': release}
 
 
-def run_case(underlag, checkout, team_id, *, signatur, profile=None, invoke=None):
+def run_case(underlag, checkout, team_id, *, signatur, profile=None, invoke=None, receipt_scope=False):
     """Pröva ett betrott ärendeunderlag utan att skriva en attest eller ett besök."""
 
     bindning, fel = _bind(underlag, signatur)
@@ -207,6 +207,10 @@ def run_case(underlag, checkout, team_id, *, signatur, profile=None, invoke=None
     if any(row['status'] == 'unknown' and row['id'] != 'K4' for row in fynd):
         return _outcome('produktprov_ofullstandigt', fynd,
                         'Ordna den saknade provmiljön och upprepa de ofullständiga proven.', bindning, release)
-    return _outcome('mottagarkvitto_saknas', fynd,
-                    'Verifiera en faktisk sidvisning och exakt en mottagen rad i samma releasebundna session via befintlig ägarläsning.',
-                    bindning, release)
+    result = _outcome('mottagarkvitto_saknas', fynd,
+                      'Verifiera en faktiskt mottagen sidvisning från den bundna releasen.',
+                      bindning, release)
+    if (receipt_scope and report.get('browser', {}).get('beacon_och_kalla', {}).get('status') == 'pass'
+            and all(row['status'] == 'pass' or row['id'] == 'K4' for row in fynd)):
+        result['_mottagarscope'] = observation
+    return result
