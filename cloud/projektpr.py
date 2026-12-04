@@ -1064,7 +1064,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         if automerge:
             orderfil_blob = git(gitdir, wt, 'hash-object', '--no-filters', str(p), run=run).strip()
     entries = changed_entries(gitdir, wt, base, run=run)
-    if not [e for e in entries if e[2] not in (pb.ORDERFIL, orderfil)]:
+    # Den obligatoriska byggjournalen är ett kvitto, inte själva leveransen.
+    if not any(path not in (pb.ORDERFIL, orderfil, journal) for _, _, path in entries):
         raise pb.ByggFel('byggaren ändrade inga filer')
     pb.check_changes(entries, arbetsvagar)
     if vakt is not None:
