@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{slug}}</title>
+</head>
+<body>
+  <main data-zeus-prov="sida">
+    <h1>{{slug}}</h1>
+    <p>Projektet byggs av Zeus. Den första byggordern ersätter den här sidan.</p>
+    <p id="api-status" data-zeus-prov="api" role="status">Kontrollerar funktionen …</p>
+    <!-- Kontaktformuläret visas bara när /api/konfig säger att KONTAKT_WEBHOOK_URL är satt. -->
+    <div id="kontakt-plats"></div>
+  </main>
+  <script src="zeus-besok.js" data-projekt="{{slug}}" data-zeus-prov="besok"
+          data-url="https://zxxxmxrhvhxpvgqebqhb.supabase.co/functions/v1/besok" defer></script>
+  <script src="app.js" type="module"></script>
+</body>
+</html>

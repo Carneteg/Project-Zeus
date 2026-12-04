@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "beskrivning": "Zeus projektmallar. Valet av mall är INTE kopplat än: byggare 3 kopplar det i cloud/provision.py (mall_for_plan(plan) -> mallnamn, enligt 'val' nedan). Tills dess provisioneras alltid statisk (projektmall/). Kopplad provisionering kopierar mappen 'sokvag' (relativ till repots rot) med template_files(slug, root=...). Versionen står också i mappens .zeus/mall.json och höjs vid varje ändring av mallen.",
+  "mallar": {
+    "statisk": {
+      "sokvag": "projektmall",
+      "version": 2,
+      "innehall": "Statisk HTML, besöksräknare; väntelista och kontakt bara med registrerad mottagare (data-url).",
+      "miljovariabler": [],
+      "prov": [
+        "sida",
+        "besok",
+        "vantelista",
+        "kontakt"
+      ]
+    },
+    "vercel-api": {
+      "sokvag": "projektmallar/vercel-api",
+      "version": 1,
+      "innehall": "Statisk sida + serverlösa Vercel-funktioner i api/ (process.env); kontakt via KONTAKT_WEBHOOK_URL.",
+      "miljovariabler": [
+        "KONTAKT_WEBHOOK_URL"
+      ],
+      "prov": [
+        "sida",
+        "besok",
+        "api",
+        "kontakt"
+      ]
+    },
+    "supabase-app": {
+      "sokvag": "projektmallar/supabase-app",
+      "version": 1,
+      "innehall": "Inloggning (e-postlänk) och användarens egna rader i Supabase med RLS; konfiguration via /api/konfig.",
+      "miljovariabler": [
+        "SUPABASE_URL",
+        "SUPABASE_ANON_KEY"
+      ],
+      "prov": [
+        "sida",
+        "besok",
+        "inloggning",
+        "data"
+      ]
+    }
+  },
+  "val": [
+    {
+      "mall": "supabase-app",
+      "nar_planen_behover": [
+        "inloggning",
+        "användarkonton",
+        "databas",
+        "data per användare"
+      ]
+    },
+    {
+      "mall": "vercel-api",
+      "nar_planen_behover": [
+        "serverlogik",
+        "api",
+        "webhook",
+        "hemlig nyckel mot extern tjänst",
+        "formulär till egen mottagare"
+      ]
+    },
+    {
+      "mall": "statisk",
+      "nar_planen_behover": []
+    }
+  ],
+  "val_regel": "Första regeln i 'val' vars behov planen har vinner; annars statisk. En plan som inte säger något behov får statisk. Ett redan provisionerat repo byter aldrig mall i efterhand."
+}

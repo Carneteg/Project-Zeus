@@ -842,9 +842,9 @@
     },
     "408": {
       "datum": "2026-12-04",
-      "citat": "Drift-ja för 408 med summan 62ccb654c5511e4176451623940e889cf28c77fea95ecf6db7274fa3f47faeb8",
-      "kalla": "Tobias i Claude Code-sessionen 2026-12-04 cirka 12:45 CET, ordagrant: \"Drift-ja för 408 med summan 62ccb654c5511e4176451623940e889cf28c77fea95ecf6db7274fa3f47faeb8\". Merge-mandat: \"Du mergar 408 och drift ja för 408\". Bakgrund: Tobias 2026-12-04 \"kör borttagning 1–4\", punkt 1: ett ägarkort per projekt (\"bygg X för högst Y kr\"); idékortets ja räknas som Proceed, avsikt och planens ja inom budgeten. Gäller migration 408 (#1324, head 4da006f5). sha256 för SQL-filen och återställningen omräknade av den fristående granskaren på 4da006f5. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
-      "sql_sha256": "62ccb654c5511e4176451623940e889cf28c77fea95ecf6db7274fa3f47faeb8",
+      "citat": "kör på Drift-ja för 408 med summan baee612f80d34603c1a0b149a9054a3136045eae49b1e3fdebbead1bb3e4b359\".",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-04 cirka 15:55 CET, ordagrant: \"kör på Drift-ja för 408 med summan baee612f80d34603c1a0b149a9054a3136045eae49b1e3fdebbead1bb3e4b359\\\".\" Merge-mandat samma dag: \"du mergar rättningen av 408\". Ersätter ja:t för 62ccb654… (se ersatta_godkannanden 408_2026_12_04_62ccb654): driftens torrkörning (run 47350608905) stoppade på att 408 inte tolkade DO-blockets ram i anropsstacken; rättningen godtar exakt formen \"PL/pgSQL function inline_code_block line N at …\" som en anonym ram. Gäller migration 408 med nedanstående SHA256; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "baee612f80d34603c1a0b149a9054a3136045eae49b1e3fdebbead1bb3e4b359",
       "rollback_sha256": "e72d96307c4e83035b236b0b7d880de7e07366e445845275c54ab5801b980fc2"
     }
   },
@@ -971,6 +971,16 @@
         "rollback_sha256": "89b14d80b4e546df03c833e085a307d1a2a88b855865d0356268f071b5e4e6c8"
       },
       "orsak": "Bunden till SQL add4d3498e483f36903e8d407ef8538f25ec2866363ef6c0a44bec4e82a40a16 (återställningen 89b14d80b4e546df03c833e085a307d1a2a88b855865d0356268f071b5e4e6c8). Torrkörningen i drift (run 46430161273, 2026-11-30) stoppade: självtestet returnerade kolumnen del, driftflödet läser test. SQL ändrad till 5b950cf11573587b0d6a102259b5e29cc5286506dc036093d40db422cbc6b2d9; nytt ja \"382 drift-ja 5b950cf11573587b0d6a102259b5e29cc5286506dc036093d40db422cbc6b2d9\"."
+    },
+    "408_2026_12_04_62ccb654": {
+      "orsak": "Bunden till SQL 62ccb654c5511e4176451623940e889cf28c77fea95ecf6db7274fa3f47faeb8. Driften 2026-12-04 (run 47350608905) stoppade i torrkörningen: självtestet 4/5, fallet \"Ja på idékortet räcker inom budgeten\", eftersom zeus_agarkort_ramar_408 inte tolkade DO-blockets ram (inline_code_block) i anropsstacken och Proceed därför nekades. Rättad tolkning ger ny SQL baee612f80d34603c1a0b149a9054a3136045eae49b1e3fdebbead1bb3e4b359 (återställningen oförändrad); nytt ja från Tobias samma dag.",
+      "tidigare_beslut": {
+        "datum": "2026-12-04",
+        "citat": "Drift-ja för 408 med summan 62ccb654c5511e4176451623940e889cf28c77fea95ecf6db7274fa3f47faeb8",
+        "kalla": "Tobias i Claude Code-sessionen 2026-12-04 cirka 12:45 CET, ordagrant: \"Drift-ja för 408 med summan 62ccb654c5511e4176451623940e889cf28c77fea95ecf6db7274fa3f47faeb8\". Merge-mandat: \"Du mergar 408 och drift ja för 408\". Bakgrund: Tobias 2026-12-04 \"kör borttagning 1–4\", punkt 1: ett ägarkort per projekt (\"bygg X för högst Y kr\"); idékortets ja räknas som Proceed, avsikt och planens ja inom budgeten. Gäller migration 408 (#1324, head 4da006f5). sha256 för SQL-filen och återställningen omräknade av den fristående granskaren på 4da006f5. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+        "sql_sha256": "62ccb654c5511e4176451623940e889cf28c77fea95ecf6db7274fa3f47faeb8",
+        "rollback_sha256": "e72d96307c4e83035b236b0b7d880de7e07366e445845275c54ab5801b980fc2"
+      }
     }
   },
   "foreslag_drift_ja": {

@@ -128,6 +128,10 @@ class Migration408(unittest.TestCase):
         self.assertIn("if nm is null then\n      return null;", ramar)
         self.assertIn("split_part(nm, '.', 1) = 'public'", ramar)
         self.assertIn("p.pronamespace <> 'public'::regnamespace", ramar)
+        # DO-blockets ram (driftflödets torrkörning) går att tolka, exakt den formen, och blir '-'
+        self.assertIn("case when rad ~ '^PL/pgSQL function inline_code_block line [0-9]+ at .+$' then '-' end", ramar)
+        self.assertIn("inline_code_block line 2 at SQL statement')\n      = array['zeus_x', '-']", PROV_SQL)
+        self.assertIn("from zeus_selftest_agarkort_408();\n  if r <> '5/5'", PROV_SH)
 
     def test_triggrarnas_plats(self):
         self.assertIn("create trigger zeus_agarbeslut_s_agarkort_408 before insert on public.zeus_agarbeslut", SQL)

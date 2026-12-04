@@ -275,7 +275,17 @@ insert into prov408 select 15, 'en kedja evil.zeus_agarkort_proceed_408 → evil
   evil.zeus_agarkort_proceed_408() is false
   and zeus_agarkort_ramar_408(E'PL/pgSQL function zeus_x() line 1 at PERFORM\nokänd rad') is null
   and zeus_agarkort_ramar_408(E'PL/pgSQL function zeus_baslinje_svar() line 9 at IF')
-      = array['-'];  -- evil.zeus_baslinje_svar finns: namnet är inte säkert public
+      = array['-']  -- evil.zeus_baslinje_svar finns: namnet är inte säkert public
+  -- DO-blockets ram (driftflödets torrkörning): exakt formen går att tolka och blir '-'
+  and zeus_agarkort_ramar_408(E'PL/pgSQL function zeus_x() line 1 at PERFORM\nPL/pgSQL function inline_code_block line 2 at SQL statement')
+      = array['zeus_x', '-']
+  -- inget nytt blir tolkbart: med parenteser som förut (vanlig ram med namnet), utan exakt namn eller utan "at" som förut null
+  and zeus_agarkort_ramar_408('PL/pgSQL function inline_code_block() line 2 at X') = array['inline_code_block']
+  and zeus_agarkort_ramar_408('PL/pgSQL function inline_code_blockx line 2 at X') is null
+  and zeus_agarkort_ramar_408('PL/pgSQL function public.inline_code_block line 2 at X') is null
+  and zeus_agarkort_ramar_408('PL/pgSQL function inline_code_block line 2') is null
+  and zeus_agarkort_ramar_408('PL/pgSQL function inline_code_block line x at X') is null
+  and zeus_agarkort_ramar_408('xPL/pgSQL function inline_code_block line 2 at X') is null;
 
 select nr, namn, ok from prov408 order by nr;
 rollback;
