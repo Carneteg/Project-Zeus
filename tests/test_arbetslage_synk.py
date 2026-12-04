@@ -242,6 +242,10 @@ class Parallellt(unittest.TestCase):
             time.sleep(0.002)
             with lock:
                 samtidiga[0] -= 1
+            commit_match = re.search(r"/commits/([0-9a-f]{40})$", url)
+            if commit_match and any(p["head"]["sha"] == commit_match.group(1) for p in alla.values()):
+                return {"sha": commit_match.group(1),
+                        "commit": {"committer": {"date": "2026-10-22T08:00:00Z"}}}
             if "/check-runs" in url:
                 sha = url.split("/commits/")[1].split("/")[0]
                 return {"check_runs": [{"id": int(sha, 16) % 97 + 1, "name": n, "head_sha": sha, "status": "completed",
@@ -316,6 +320,10 @@ class PerHandelse(unittest.TestCase):
 
         def get(url, token):
             anrop.append(url)
+            commit_match = re.search(r"/commits/([0-9a-f]{40})$", url)
+            if commit_match and any(p["head"]["sha"] == commit_match.group(1) for p in alla.values()):
+                return {"sha": commit_match.group(1),
+                        "commit": {"committer": {"date": "2026-10-22T08:00:00Z"}}}
             if "/check-runs" in url:
                 sha = url.split("/commits/")[1].split("/")[0]
                 return {"check_runs": [{"id": 1, "name": n, "head_sha": sha, "status": "completed", "conclusion": "success",
@@ -372,9 +380,10 @@ class PerHandelse(unittest.TestCase):
         kod, publicerade, skrivna = self.kor(self.handelse([self.event_pr(103)]), get)
         self.assertEqual((kod, publicerade, skrivna), (0, [103], []))
         self.assertFalse([u for u in anrop if "/pulls?" in u], "ingen listning av alla PR:er")
-        self.assertTrue(all("/pulls/103" in u or f"/commits/{4:040x}/" in u or f"/actions/runs?head_sha={4:040x}&" in u
+        self.assertEqual(sum(u.endswith(f"/commits/{4:040x}") for u in anrop), 1)
+        self.assertTrue(all("/pulls/103" in u or (f"/commits/{4:040x}/" in u or u.endswith(f"/commits/{4:040x}")) or f"/actions/runs?head_sha={4:040x}&" in u
                             for u in anrop), anrop)
-        self.assertLessEqual(len(anrop), 8, anrop)
+        self.assertLessEqual(len(anrop), 9, anrop)
 
     def test_pr_mot_annat_an_main_och_tom_handelse_gor_inga_anrop(self):
         for prs in ([], [self.event_pr(103, base="annan")]):
@@ -418,7 +427,7 @@ class PerHandelse(unittest.TestCase):
             get, anrop = self.natet()
             env = {**self.handelse([self.event_pr(103)]), "GITHUB_WORKFLOW": namn}
             self.assertEqual(self.kor(env, get), (0, [103], []), namn)
-            self.assertLessEqual(len(anrop), 8, namn)
+            self.assertLessEqual(len(anrop), 9, namn)
 
     def test_schema_och_dispatch_och_okand_handelse_kor_full_genomgang_som_forut(self):
         for env in ({"GITHUB_EVENT_NAME": "schedule", "GITHUB_WORKFLOW": self.FLODEN[0]},
@@ -448,7 +457,7 @@ class PerHandelse(unittest.TestCase):
         self.kor(self.handelse([self.event_pr(100)]), get)
         get2, full = self.natet(30)
         self.kor({"GITHUB_EVENT_NAME": "schedule"}, get2)
-        self.assertLessEqual(len(delvis), 8)
+        self.assertLessEqual(len(delvis), 9)
         self.assertGreater(len(full), 30 * 5)
 
     def test_stangd_pr_i_handelsen_ger_inget_bevis(self):
@@ -615,3 +624,4 @@ class Workflow(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

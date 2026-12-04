@@ -6,7 +6,7 @@
   "granskare": "fristående Codex-underagent",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "scripts/cockpit_atgarder.py, tests/test_cockpit_atgarder.py, docs/zeus/overlamning/codex-1306-granskningsunderlag.md och egen reservationsrad",
+  "skrivomrade": "scripts/cockpit_atgarder.py, tests/test_cockpit_atgarder.py, docs/zeus/overlamning/codex-1306-granskningsunderlag.md och egen reservationsrad tests/test_arbetslage_synk.py (uppdatera GitHub-fixturer för befintligt commitläskvitto).",
   "klart": "Betrodda versionsbundna granskningsutlåtanden visas med rätt källa, bevarade fynd och oförändrade krav på kritiska testkvitton och ägarbeslut.",
   "gren": "codex/1306-granskningsunderlag",
   "arende": 1306,
