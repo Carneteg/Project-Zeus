@@ -88,11 +88,17 @@ class Ordern(unittest.TestCase):
         self.assertIn('- CI grön', t)
         self.assertIn('`src/*`', t)
 
-    def test_order_md_kan_lasas_av_tidigare_provisionerade_mallar(self):
-        # Äldre installerade mallar kontrollerar både rubriken och förklaringen till listan.
+    def test_order_md_klarar_projektmallens_prov(self):
+        # projektmall/tests/gemensam.test.js ("ORDER.md nämner Zeus-formen Får ändras") körs i varje projektrepo
+        # på den ORDER.md som Zeus skriver; byggaren får varken ändra ORDER.md eller provet (G0 2026-12-04).
+        # Provet flyttades från mall.test.js till gemensam.test.js med projektmallarna (#1295).
+        import re
         t = pb.order_md(order())
-        self.assertIn('Får ändras', t)
-        self.assertRegex(t, r'(?i)backticks|`sokvag`|sökvägar')
+        self.assertRegex(t, 'Får ändras')
+        self.assertTrue(re.search(r'backticks|`sokvag`|sökvägar', t, re.I), t)
+        mall = (Path(__file__).resolve().parents[1] / 'projektmall' / 'tests' / 'gemensam.test.js').read_text(encoding='utf-8')
+        self.assertIn("/backticks|`sokvag`|sökvägar/i", mall)
+
 
     @unittest.skipUnless(shutil.which('node'), 'Projektmallens prov kräver Node')
     def test_byggarens_order_md_i_provisionerad_mall(self):
@@ -109,7 +115,7 @@ class Ordern(unittest.TestCase):
             prov = subprocess.run(['node', '--test'], cwd=repo, capture_output=True, text=True)
             self.assertEqual(prov.returncode, 0, prov.stdout + prov.stderr)
 
-            nekade = ['ORDER.md', 'tests/mall.test.js', 'secret.txt', 'src/index.html']
+            nekade = ['ORDER.md', 'tests/mall.test.js', 'tests/gemensam.test.js', 'secret.txt', 'src/index.html']
             lasare = """
                 import { readFileSync } from 'node:fs';
                 import { lasFarAndras, filerUtanforOrder } from './tests/orderfiler.js';

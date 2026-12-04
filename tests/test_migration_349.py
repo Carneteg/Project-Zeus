@@ -122,8 +122,11 @@ class Driftsparr(unittest.TestCase):
         self.assertIn("Driftsätts inte förrän PR #1002 är mergad", status["driftordning"]["349"])
 
     def test_molnkorningen_far_ingen_ny_indata(self):
-        """zeus-cloud-run.yml har bara korning_id; 349 skickar timeout_min bara till projektbygget."""
-        self.assertEqual(dispatch_inputs(WF_MOLN), ["korning_id"])
+        """zeus-cloud-run.yml har korning_id och den valfria projekt (byggare 4, default ''); 349 skickar timeout_min
+        bara till projektbygget. En valfri indata som dispatchen inte skickar avvisas inte av GitHub."""
+        self.assertEqual(dispatch_inputs(WF_MOLN), ["korning_id", "projekt"])
+        self.assertRegex(WF_MOLN.read_text(encoding="utf-8"),
+                         r"(?m)^      projekt:\n        description: .+\n        required: false\n        default: ''\n")
         f = MIG[MIG.index("create or replace function public.zeus_moln_dispatch_inputs("):]
         f = f[:f.index("\n$$;\n")]
         self.assertIn("case when p_flode = 'zeus-project-build.yml'", f)
