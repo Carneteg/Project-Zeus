@@ -2,7 +2,7 @@
 
 ## Operativt ansvar från 2026-12-04
 
-I den ordinarie affärsdriften leder Zeus portföljen och varje repos P/T-projektledare äger det operativa utförandet. Specialister/LLM:er utför avgränsade uppdrag med kvitto; de tar inte över projektansvaret. Projektledaren rapporterar hinder till Zeus, får ett konkret nästa steg och återrapporterar verifierat utfall. Claude och Codex behåller sina roller för implementation av Zeus och separat uttryckligt direktarbete; de är inte automatisk reservägare för Zeus projekt. [Roller och arbetsgång för Zeus](OPERATIVT-MANDAT.md) · [Införande #1334](https://github.com/Carneteg/Project-Zeus/issues/1334).
+I den ordinarie affärsdriften leder Zeus portföljen och varje repos P/T-projektledare äger det operativa utförandet. Specialister/LLM:er utför avgränsade uppdrag med kvitto; de tar inte över projektansvaret. Projektledaren rapporterar hinder till Zeus, får ett konkret nästa steg och återrapporterar verifierat utfall. Claude och Codex behåller sina roller för implementation av Zeus och får utföra direkt produktarbete inom respektive befintliga mandat enligt kanon 2026-12-01. Det direkta arbetet redovisas separat. Ordinarie tekniska hinder i Zeus-projekt stannar hos Zeus och P/T-projektledaren. [Roller och arbetsgång för Zeus](OPERATIVT-MANDAT.md) · [Införande #1334](https://github.com/Carneteg/Project-Zeus/issues/1334).
 
 ## Gällande bemanning från 2026-12-01
 
@@ -13,9 +13,9 @@ Tobias beslut i [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243) st
 | Databas, migrationer, Växeln, arkitektur, felsökning och drift | Claude | Codex |
 | Molnet, startunderlaget, projektmallen och Kommandobryggan | Codex | Claude |
 | Teknisk planering, kö och reservationsfil | Codex | Claude |
-| Aktivt affärsprojekt | Angiven Claude- eller Codex-byggare i ordinarie kö och projektmandat | Den andra byggaren enligt uppdragsraden |
+| Direkt produktarbete som redan är tilldelat Claude eller Codex | Byggaren på den befintliga uppdragsraden inom projektmandatet | Den andra byggaren enligt samma uppdragsrad |
 
-En gällande projekt- eller byggplansrad kan ha en annan uttrycklig fördelning inom sitt scope. Den tekniska reserven följer överlämningsregeln i [AGENTS.md](../../AGENTS.md) och har de merge- och driftbefogenheter som Tobias har beslutat för just arbetsdelen. Historiskt Cursor-arbete behåller sina källor och grenägare. Ett nytt tilldelat uppdrag utgår från en egen reserverad gren.
+En gällande projekt- eller byggplansrad kan ha en annan uttrycklig fördelning inom sitt scope. Den tekniska reserven följer överlämningsregeln i [AGENTS.md](../../AGENTS.md) och har de merge- och driftbefogenheter som Tobias har beslutat för just arbetsdelen. Fyratimmarsregeln gäller redan tilldelade bygguppdrag och är inte en regel för att flytta ett ordinarie Zeus-ärende från Zeus eller P/T-projektledaren. Historiskt Cursor-arbete behåller sina källor och grenägare. Ett nytt tilldelat uppdrag utgår från en egen reserverad gren.
 
 Arbetsfördelningen är 60 % affärsprojekt och 40 % utveckling och stabilisering av Zeus. Kritisk säkerhet, drift och leveransprovet den 11 december går först. Ange orsak, ansvarig och återgångstid vid avvikelse. Claude och Codex kan leverera direkt inom projektmandatet. Uppföljningen anger om Zeus drev leveransen eller om Claude/Codex byggde den.
 

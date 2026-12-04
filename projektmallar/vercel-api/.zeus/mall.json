@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "mall": "vercel-api",
+  "version": 1,
+  "miljovariabler": [
+    "KONTAKT_WEBHOOK_URL"
+  ],
+  "prov": {
+    "sida": "alltid",
+    "besok": "alltid",
+    "api": "alltid",
+    "kontakt": "villkor"
+  }
+}

@@ -2,7 +2,13 @@
 
 ## Zeus som operativ vd och projekteskalering, den 4 december 2026
 
-Tobias godkände att projektledarna rapporterar hinder till Zeus, att Zeus föreslår nästa steg och att projektledaren genomför samt återrapporterar med verifierat bevis. Han godkände tydliga kvitterade överlämningar och bad att arbetssättet fastslås, införs och förtydligas för Zeus och övriga agenter. Detta gäller ordinarie Zeus-drivna projekt, med modeller avropade av Zeus inom mandatet, inte automatiskt övertagande av Claude eller Codex. [Operativt mandat](OPERATIVT-MANDAT.md) · [Införande #1334](https://github.com/Carneteg/Project-Zeus/issues/1334). Befintliga säkerhets-, budget- och driftgrindar samt ägarens reserverade befogenheter ändras inte.
+Tobias i ChatGPT den 4 december 2026, ordagrant:
+
+> Här det ju viktigt att projektledarna i varje avrapporterar till zeus om de stöter på hinder och zeus ger förslag på lösning tänker jag. men jag håller med om överlämningen
+
+> bra, då tycker jag att vi fastslår detta och genomför och förtydligar uppdraget till zeus men även de andra agenterna involverade
+
+Beslutet är registrerat i [#1334](https://github.com/Carneteg/Project-Zeus/issues/1334) och [förmedlat i samordningen #1243](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-7414230318). Kvittens, uppföljning och återrapportering med verifierat bevis anges i [det operativa mandatet](OPERATIVT-MANDAT.md) som genomförande av beslutet, inte som separata ägarbeslut. Gäller ordinarie Zeus-drivna projekt utan automatiskt övertagande av Claude eller Codex. Befintliga säkerhets-, budget- och driftgrindar samt ägarens reserverade befogenheter ändras inte.
 
 ## 401 godtas med advisors 26/0/165/1, den 3 december 2026
 

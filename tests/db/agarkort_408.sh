@@ -81,7 +81,13 @@ test "$r" = 5/5 || { $Q -d "$DB" -c "select * from zeus_selftest_agarkort_408()"
 test "$(rader "$DB")" = "$FORE" || fel "självtestet lämnade rader kvar ($FORE före, $(rader "$DB") efter)"
 if $Q -1 -d "$DB" -f "$M408" >"$TMP/igen" 2>&1; then fel 'en andra installation gick igenom'; fi
 grep -q '408: redan installerad' "$TMP/igen" || fel 'fel orsak vid en andra installation'
-echo '408 OK: installerad, självtestet 5/5 utan kvarlämnade rader, en andra installation stoppas'
+# Driftflödets torrkörning kör självtestet inifrån ett DO-block: stackens yttersta ram är inline_code_block.
+$Q -d "$DB" -c "do \$\$ declare r text; begin
+  select count(*) filter (where ok is true) || '/' || count(*) into r from zeus_selftest_agarkort_408();
+  if r <> '5/5' then raise exception 'självtestet i DO-block: %', r; end if; end \$\$" >"$TMP/do" 2>&1 \
+  || { cat "$TMP/do" >&2; $Q -d "$DB" -c "select * from zeus_selftest_agarkort_408()" >&2; fel 'självtestet inifrån ett DO-block gav inte 5/5'; }
+test "$(rader "$DB")" = "$FORE" || fel 'självtestet i DO-block lämnade rader kvar'
+echo '408 OK: installerad, självtestet 5/5 utan kvarlämnade rader (också inifrån ett DO-block), en andra installation stoppas'
 
 # ---------------------------------------------------------------- 2. beteendet
 PGOPTIONS="-c client_min_messages=warning" $Q -d "$DB" -f "$DIR/agarkort_408.sql" >"$TMP/prov" 2>&1 \
