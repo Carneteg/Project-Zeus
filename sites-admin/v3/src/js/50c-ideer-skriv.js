@@ -16,7 +16,7 @@ function ideSummering(form,row){
  if(tot)tot.textContent=ok?kr(total):'Fyll i alla fyra posterna (0 går bra)';
  sum.innerHTML='<li><strong>Version:</strong> '+esc(row.board_version??'–')+(ideAgarBeslut(row)?' (ditt beslut utan Styrelsen)':' av Styrelsens utlåtande')+'</li><li><strong>Total budget:</strong> '+(ok?esc(kr(total)):'ej ifylld')+'</li><li><strong>Zeus får:</strong> '+esc(mandat.join(', ')||'inga externa handlingar')+'</li><li><strong>Acceptanskriterier:</strong> '+(k?k.length+' st, sätts automatiskt':'kunde inte sättas')+'</li>';
  const btn=form.querySelector('[data-ide-godkann-knapp]');
- if(btn)btn.textContent='Godkänn version '+(row.board_version??'–')+(ok?' · max '+kr(total):'')+(form.dataset.mot==='1'?' (mot rekommendationen)':'');
+ if(btn)btn.textContent=(ok?'Bygg '+row.titel+' för högst '+kr(total):'Godkänn version '+(row.board_version??'–'))+(form.dataset.mot==='1'?' (mot rekommendationen)':'');
 }
 const ideSparr=e=>String(e?.message||'').includes('zeus_spärr:');
 const IDE_OBEKRAFTAT='Svaret kunde inte bekräftas. Åtgärden kan ha genomförts. Uppdatera idélistan och kontrollera status före ett nytt försök. Automatisk omsändning är avstängd.';
@@ -70,7 +70,7 @@ async function ideGodkann(form){
  if(!kriterier||designref!==null&&(!/^https:\/\/\S+$/.test(designref)||designref.length>2000))return fel('Ange 3–5 olika produktprov om Styrelsens förslag behöver kompletteras. Designreferensen är valfri och ska vara en https-länk.');
  const args={p_ide:row.ide_id,p_board_sha:row.board_sha,p_budget_bygge_sek:b[0],p_budget_verktyg_sek:b[1],p_budget_annonser_sek:b[2],p_budget_utskick_sek:b[3],p_mandat:mandat,p_acceptanskriterier:kriterier,p_designreferens:designref,p_kommentar:ideVarde(form,'kommentar')||null};
  const total=b.reduce((a,c)=>a+c,0);
- const fraga=(IDE_MOT.includes(row.board_kod)&&!ideAgarBeslut(row)?'Styrelsen rekommenderar '+row.board_kod+'. Du godkänner ändå.\n\n':'')+'Godkänn '+row.titel+'?\nTotal budget: '+kr(total)+'\nMandatet låses vid godkännandet; nya handlingar läggs till som mandattillägg och mer pengar som budgethöjning.\nBygge: '+kr(b[0])+'\nVerktyg: '+kr(b[1])+'\nAnnonser: '+kr(b[2])+'\nUtskick: '+kr(b[3])
+ const fraga=(IDE_MOT.includes(row.board_kod)&&!ideAgarBeslut(row)?'Styrelsen rekommenderar '+row.board_kod+'. Du godkänner ändå.\n\n':'')+'Bygg '+row.titel+' för högst '+kr(total)+'?\nDitt ja gäller också baslinjen (Proceed), avsikten och byggplanen så länge planen ryms i budgeten. Mer pengar, en annan målgrupp eller större omfattning frågas igen.\nTotal budget: '+kr(total)+'\nMandatet låses vid godkännandet; nya handlingar läggs till som mandattillägg och mer pengar som budgethöjning.\nBygge: '+kr(b[0])+'\nVerktyg: '+kr(b[1])+'\nAnnonser: '+kr(b[2])+'\nUtskick: '+kr(b[3])
   +'\nMandat: '+(mandat.map(x=>IDE_MANDAT[x]).join(', ')||'inga externa handlingar')+'\nAcceptanskriterier (låses):\n'+kriterier.map((k,n)=>(n+1)+'. '+k).join('\n')+(designref?'\nDesignreferens: '+designref:'')+'\nVersion '+row.board_version+' · '+row.board_sha;
  const r=await ideSkriv({rpc:'zeus_ide_godkann_kriterier',args,argsSchema:IDE_V3.godkannArgs,svarSchema:IDE_V3.godkannSvar,fraga,
   kontroll:d=>d.ide_id===row.ide_id&&d.status==='godkand'&&Math.abs(d.budget_sek-total)<=0.001&&JSON.stringify([...d.mandat].sort())===JSON.stringify([...mandat].sort()),

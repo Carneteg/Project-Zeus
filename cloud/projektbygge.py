@@ -173,7 +173,7 @@ def order_md(order):
              f"Order: `{order['order_id']}`, försök {order['forsok']}, budget {order['budget_sek']} kr.", '',
              order['mal'].strip(), '', '## Klart när', *[f'- {x}' for x in order['klart_nar']], '',
              '## Får ändras', *[f'- `{x}`' for x in order['sokvagar']], '',
-             'Allt annat nekas. Filen skrivs av Zeus och ändras inte av byggaren.', '']
+             'Allt annat än de listade sökvägarna nekas. Filen skrivs av Zeus och ändras inte av byggaren.', '']
     return '\n'.join(rader)
 
 

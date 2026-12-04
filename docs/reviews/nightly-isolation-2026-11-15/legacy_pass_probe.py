@@ -211,6 +211,12 @@ def main():
                 # threshold and hindrance by md5), and both are skipped above. 404 only classifies new waiting rows in the
                 # owner's queue by bunt prefix and adds lost_av to zeus_arende, not the three legacy consumers measured here.
                 continue
+            if number == 405:
+                # 405 checks the md5 of 262's zeus_workflow_dispatch and 332's zeus_projekt_infra_ta and runs its own
+                # self-test, which needs the production chain (334's mandate, 332's start readiness). 405 only starts the
+                # provisioning workflow for a new project whose infrastructure waits, not the three legacy consumers
+                # measured here.
+                continue
             if number == 403:
                 # 403 replaces 401's zeus_projektpuls_401 (checked by md5) and reads 272's and 269's cards; 401 is skipped
                 # above, so its check at the top stops in this probe. 403 only closes stale technical cards in the owner's
@@ -220,6 +226,11 @@ def main():
                 # 399 requires the production sources of 279's connection gate, 386 and 335's self-test (checked by md5),
                 # which this probe's base does not reproduce. 399 only changes how a reconcile blocks model connections
                 # and the baseline retry sweep, not the three legacy consumers measured here.
+                continue
+            if number == 408:
+                # 408 requires 404's barrier on zeus_agarbeslut (checked at its top, with the md5 of the owner-session
+                # check and the baseline, intent, plan and budget answer paths), and 404 is skipped above. 408 only lets the owner's yes on the idea card count as
+                # Proceed, intent and plan approval for the same project, not the three legacy consumers measured here.
                 continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:

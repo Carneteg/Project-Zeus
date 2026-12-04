@@ -6,7 +6,7 @@
   "granskare": "fristående Codex-underagent",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "394 i supabase/migrations, supabase/rollback och STATUS, eget PG-prov, anrop i 393:s provwrapper och nedtagning av den egna 394-overlayen ur 392:s kastbara bas, releasegranskningsadaptern och dess prov i cloud/, smal förmåge- och källrutt i worker_v1_2.py, omtag i projektslut_verifierare.py, egna reservationer och överlämning.",
+  "skrivomrade": "394 i supabase/migrations, supabase/rollback och STATUS, eget PG-prov, anrop i 393:s provwrapper och nedtagning av den egna 394-overlayen ur 392:s kastbara bas, releasegranskningsadaptern och dess prov i cloud/, smal förmåge- och källrutt i worker_v1_2.py, omtag i projektslut_verifierare.py, basurvalet för 394 i 408:s historiska databasprov samt egna reservationer och överlämning.",
   "klart": "Ett lyckat aktuellt produktprov ger högst ett självständigt granskningsarbete för rätt release och aktuella krav. Avslag, gamla prov eller återspel skapar ingen attest och avslutar aldrig ett projekt.",
   "beroenden": "390:s aktiva pilot, 392:s ärendelease, 393:s mottagarbevis och befintlig 143-attest.",
   "kraver_tobias": "Merge enligt C-listan och separat drift-ja.",
