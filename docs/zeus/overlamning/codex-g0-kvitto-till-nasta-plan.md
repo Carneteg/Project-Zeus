@@ -17,3 +17,9 @@ python3 -I tests/db/planerarens_leveranskvitto.py --kandidat /sökväg/till/kand
 Provet gör ordinarie ordergodkännande, innehållsprov, ärendeuppdatering och nästa planering i den kastbara databasen. Projekt, mandat och plan är fixtures. Git, CI, besök och HTTP använder syntetiska fakta. Den lokala tidsgränsen mellan avslutad plan och nästa omgång är noll. Order, kvitto och uppgift får skilda transaktionstider. Utfallet läses i `agent_tasks.goal` efter matchning mot planeringshändelsens projekt och föregående plan.
 
 En teständring som läste det egna projektets öppna kvittofel vid planeringen gav felkod 0. Samma prov omfattar ett annat projekts 503 och ett avslutat 404-ärende. Två avsiktligt felaktiga motprov föll på just korsprojekt respektive löst ärende. [SQL och kommando för motprovet i #1312](https://github.com/Carneteg/Project-Zeus/pull/1312)
+
+## Omprov på main den 4 december
+
+Codex körde de två oförändrade provfilerna från `81e609a0` på main `5963f188d4d2d96bfe4bab36eaa13e4a8edd26a0` i två nätlösa PostgreSQL 16.16-databaser. Referensen gav felkod 1 när nästa sparade uppdrag saknade det öppna ärendets id, orderns id eller den exakta bristen. Det transaktionsbundna motprovet från PR-beskrivningen gav felkod 0 för de två öppna kvittona och det lösta ärendet. Claude äger den permanenta databasrättningen.
+
+Ordinarie Kontrakt på den äldre provrevisionen klarade mandatprovet 391 och hela slutprovet 400. Databasdelen slut-1 nådde därefter sin tidsgräns på 75 minuter. Den här grenens särskilda prov av nästa planeringsuppdrag körs separat med kommandot ovan. [Ordinarie CI-logg](https://github.com/Carneteg/Project-Zeus/actions/runs/47190433298/job/144554378400)
