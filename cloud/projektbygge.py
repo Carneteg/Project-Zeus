@@ -172,7 +172,8 @@ def order_md(order):
     rader = [f"# Byggorder del {order['del_nr']}: {order['titel']}", '',
              f"Order: `{order['order_id']}`, försök {order['forsok']}, budget {order['budget_sek']} kr.", '',
              order['mal'].strip(), '', '## Klart när', *[f'- {x}' for x in order['klart_nar']], '',
-             '## Får ändras', *[f'- `{x}`' for x in order['sokvagar']], '',
+             '## Får ändras', '', 'Ordern tillåter följande sökvägar.', '',
+             *[f'- `{x}`' for x in order['sokvagar']], '',
              'Allt annat nekas. Filen skrivs av Zeus och ändras inte av byggaren.', '']
     return '\n'.join(rader)
 
@@ -606,7 +607,8 @@ def import_order_md(order, imp):
     if isinstance(st, dict):
         rader += [f"Gapsteg {st.get('nr')}: {str(st.get('steg') or '')[:300]}", '']
     rader += ['## Klart när', *[f'- {x}' for x in order['klart_nar']], '',
-              '## Får ändras', *[f'- `{x}`' for x in order['sokvagar']], '']
+              '## Får ändras', '', 'Ordern tillåter följande sökvägar.', '',
+              *[f'- `{x}`' for x in order['sokvagar']], '']
     return '\n'.join(rader)
 
 

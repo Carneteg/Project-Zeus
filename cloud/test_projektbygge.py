@@ -2,6 +2,8 @@
 import json
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -10,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from cloud import projektbygge as pb  # noqa: E402
+from cloud.provision import template_files  # noqa: E402
 
 U = '11111111-2222-4333-8444-555555555555'
 
@@ -84,6 +87,33 @@ class Ordern(unittest.TestCase):
         self.assertIn('Minsta sida', t)
         self.assertIn('- CI grön', t)
         self.assertIn('`src/*`', t)
+
+    @unittest.skipUnless(shutil.which('node'), 'Projektmallens prov kräver Node')
+    def test_genererade_orderfiler_i_provisionerad_mall(self):
+        byggorder = order(sokvagar=['index.html', 'tests/skeleton.test.js'])
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            for sokvag, innehall in template_files(byggorder['slug']):
+                fil = repo / sokvag
+                fil.parent.mkdir(parents=True, exist_ok=True)
+                fil.write_text(innehall, encoding='utf-8')
+            (repo / 'ZEUS-PROJECT.json').write_text('{"schema": 1}\n', encoding='utf-8')
+
+            for typ, md in [('byggorder', pb.order_md(byggorder)),
+                            ('importorder', pb.import_order_md(byggorder, {}))]:
+                with self.subTest(typ=typ):
+                    (repo / 'ORDER.md').write_text(md, encoding='utf-8')
+                    prov = subprocess.run(['node', '--test', '--test-name-pattern=ORDER.md'],
+                                          cwd=repo, capture_output=True, text=True)
+                    self.assertEqual(prov.returncode, 0, prov.stdout + prov.stderr)
+
+                    lasare = """
+                        import { readFileSync } from 'node:fs';
+                        import { lasFarAndras } from './tests/orderfiler.js';
+                        console.log(JSON.stringify(lasFarAndras(readFileSync('ORDER.md', 'utf8'))));
+                    """
+                    ut = subprocess.check_output(['node', '--input-type=module', '-e', lasare], cwd=repo)
+                    self.assertEqual(json.loads(ut), byggorder['sokvagar'])
 
 
 class Katalogen(unittest.TestCase):
