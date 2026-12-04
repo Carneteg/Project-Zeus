@@ -1,5 +1,4 @@
-// GET /api/konfig: Supabase-adressen och den PUBLIKA nyckeln från process.env. Bara en JWT med rollen anon
-// eller en publishable-nyckel lämnas ut, aldrig en hemlig.
+// GET /api/konfig: adressen och den PUBLIKA nyckeln (anon-JWT eller publishable) ur process.env, aldrig en hemlig.
 export function konfig(env = process.env) {
   const url = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
   const nyckel = String(env.SUPABASE_ANON_KEY || '');

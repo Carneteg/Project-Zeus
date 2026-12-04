@@ -1,4 +1,4 @@
-// Inloggning och egna rader (RLS). Utan /api/konfig (miljövariabler) visas ingen inloggning och inga data.
+// Inloggning och egna rader (RLS); utan /api/konfig varken inloggning eller data.
 export async function starta({ document, fetch, skapaKlient, location }) {
   const el = (tag, egen = {}, barn = []) => {
     const e = Object.assign(document.createElement(tag), egen);

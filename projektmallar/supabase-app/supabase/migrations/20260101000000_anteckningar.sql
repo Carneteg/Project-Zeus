@@ -1,4 +1,4 @@
--- Exempel: varje inloggad användare ser och ändrar bara sina egna rader (RLS).
+-- Exempel: bara egna rader (RLS).
 create table public.anteckningar (
   id bigint generated always as identity primary key,
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
