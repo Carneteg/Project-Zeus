@@ -832,6 +832,13 @@
       "kalla": "Tobias i Claude Code-sessionen 2026-12-03 cirka 20:15 CET, ordagrant: \"Drift-ja för 404 med summan 0971a462682f24e636204f304a1815d4ddfef68d2f3a660cd57f567259573e01\". Merge-mandat: \"du mergar 1308\" och formulärsvaret \"Du mergar allt (Recommended)\" (DRIFT_JA och kvitton för 403 och 404, efter oberoende GODKÄNN och grön CI). Gäller migration 404 (spärren: bara affärsbeslut når ägarens kö (#1308, 720f1d14)). sha256 för SQL-filen och återställningen räknade om på main 720f1d14. Driftordning: 403 (i drift 2026-12-03, version 20261203195354) före 404. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
       "sql_sha256": "0971a462682f24e636204f304a1815d4ddfef68d2f3a660cd57f567259573e01",
       "rollback_sha256": "6f4319cd2b77bc974207a11bc40a193044aa9c967db2f2728f1934d54b2f6fb7"
+    },
+    "408": {
+      "datum": "2026-12-04",
+      "citat": "Drift-ja för 408 med summan 62ccb654c5511e4176451623940e889cf28c77fea95ecf6db7274fa3f47faeb8",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-04 cirka 12:45 CET, ordagrant: \"Drift-ja för 408 med summan 62ccb654c5511e4176451623940e889cf28c77fea95ecf6db7274fa3f47faeb8\". Merge-mandat: \"Du mergar 408 och drift ja för 408\". Bakgrund: Tobias 2026-12-04 \"kör borttagning 1–4\", punkt 1: ett ägarkort per projekt (\"bygg X för högst Y kr\"); idékortets ja räknas som Proceed, avsikt och planens ja inom budgeten. Gäller migration 408 (#1324, head 4da006f5). sha256 för SQL-filen och återställningen omräknade av den fristående granskaren på 4da006f5. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "62ccb654c5511e4176451623940e889cf28c77fea95ecf6db7274fa3f47faeb8",
+      "rollback_sha256": "e72d96307c4e83035b236b0b7d880de7e07366e445845275c54ab5801b980fc2"
     }
   },
   "readback_environment_audit": {
