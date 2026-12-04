@@ -26,3 +26,7 @@ Arbetande modell: OpenAI Codex (exakt modell-ID inte exponerat här). Oberoende 
 ## Integrationsrättning den 4 december
 
 FullaCI-jobbet144532030372 föll på synkprovens ofullständiga GitHub-fixturer: de saknade commitmetadata för exakt head. Två nätfixturer ger nu SHA och giltig committertid enbart för kända PR-headar. Okända anrop fälls fortfarande. Urvalsprovet tillåter det nödvändiga extra commitanropet och räknar att det sker exakt en gång. Övre gränsen justeras från8 till9 anrop; delkörningen är fortfarande avgränsad till händelsens PR och gör ingen hel listning. Godkännandereglerna ändras inte.96 riktade tester, inklusive de oförändrade negativa gransknings- och ägarkortsfallen och Node-klientprovet, passerar. Ingen körbar kod eller databas har ändrats. Skrivområdet anmäldes i #1243 kommentar7406651517. Ny fristående granskning och full CI krävs på exakt slutrevision.
+
+## Uppdragsradens lägesfält
+
+Fulla Pythonjobbet144937972648 visade ett kvarvarande formfel: den egna uppdragsraden saknade obligatoriska lage. Det befintliga testet DagensFil.test_formen_ar_giltig reproducerade felet lokalt. Raden kompletteras med faktisk status och PR1310. Ingen körbar kod eller granskningsregel ändras. Samma formprov och de96 tidigare riktade testen passerar efter kompletteringen. Ny exakt granskning och fullCI krävs; skyddat ägarunderlag kvarstår.

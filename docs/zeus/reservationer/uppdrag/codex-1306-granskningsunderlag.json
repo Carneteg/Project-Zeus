@@ -10,5 +10,6 @@
   "klart": "Betrodda versionsbundna granskningsutlåtanden visas med rätt källa, bevarade fynd och oförändrade krav på kritiska testkvitton och ägarbeslut.",
   "gren": "codex/1306-granskningsunderlag",
   "arende": 1306,
-  "pr": null
+  "pr": 1310,
+  "lage": "Testfixturerna är rättade och 96 riktade tester gröna. Uppdragsradens aktuella läge är kompletterat; full CI, fristående slutgranskning och skyddat ägarunderlag följs separat."
 }
