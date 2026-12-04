@@ -117,10 +117,10 @@ insert into prov408 select 4, 'kön är tom för projektet och varje utfall är 
 
 -- ---------------------------------------------------------------- 5. en ny plan som ersätter den godkända: ägaren
 select pg_temp.plan('Prov 408 vattenbygget', 20) as g0_plan2 \gset
-insert into prov408 select 5, 'en ny plan som ersätter en godkänd plan (ändrad omfattning) väntar på ägaren',
+insert into prov408 select 5, 'en ny plan som ersätter en godkänd eller klar plan (ändrad omfattning) väntar på ägaren',
   (select status = 'vantar' and svar is null from zeus_agarbeslut where id = :'g0_plan2') and pg_temp.i_kon(:'g0_plan2')
   and exists (select 1 from agent_events where event_type = 'agarkort_408' and data ->> 'agarbeslut_id' = :'g0_plan2'
-                and data ->> 'orsak' = 'planen ersätter en godkänd plan (ändrad omfattning)');
+                and data ->> 'orsak' = 'planen ersätter en godkänd eller klar plan (ändrad omfattning)');
 
 -- ---------------------------------------------------------------- 6. över budgeten: ägaren
 select pg_temp.ide('Prov 408 dyr plan', 50);
@@ -201,6 +201,60 @@ insert into prov408 select 12, 'ett ja på baslinjen utanför 408:s verkställni
   pg_temp.falskt_ja(:'ny_kund') like 'zeus_spärr: bara ägaren svarar på baslinjen%'
   and not zeus_agarens_session()
   and (select status from zeus_agarbeslut where id = :'ny_kund') = 'vantar';
+
+-- ---------------------------------------------------------------- 13. plan före Proceed: väntar, och svaras när ägaren svarar Proceed
+-- Ägarens riktiga session som i Kommandobryggan (PostgREST: session_user authenticator, rollen authenticated).
+create function pg_temp.agaren_svarar(p uuid, p_svar text, p_kommentar text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', true);
+  perform zeus_agarbeslut_svara(p, p_svar, p_kommentar);
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+grant execute on function pg_temp.agaren_svarar(uuid, text, text) to authenticated;
+select pg_temp.ide('Prov 408 plan före Proceed', 500);
+select pg_temp.baslinje('Prov 408 plan före Proceed', 'Kommuner som driver badplatser', null) as fore_baslinje \gset
+select pg_temp.plan('Prov 408 plan före Proceed', 30) as fore_plan \gset
+select (select status = 'vantar' and svar is null from zeus_agarbeslut where id = :'fore_plan')
+   and exists (select 1 from agent_events where event_type = 'agarkort_408' and data ->> 'agarbeslut_id' = :'fore_plan'
+                 and data ->> 'orsak' like 'baslinjen är inte godkänd%') as fore_vantade \gset
+set session authorization authenticator;
+set role authenticated;
+select pg_temp.agaren_svarar(:'fore_baslinje', 'ja', null);
+reset role;
+reset session authorization;
+insert into prov408 select 13, 'en plan före Proceed väntar; när ägaren svarar Proceed svaras planen med källan agarkort_408',
+  :'fore_vantade'::boolean
+  and (select status = 'verkstalld' and svar = 'ja' and svar_av like 'tobias%' from zeus_agarbeslut where id = :'fore_baslinje')
+  and (select status = 'verkstalld' and svar = 'ja' and svar_av like 'agarkort_408:%' and resultat like 'Byggplanen version 1 godkänd%'
+         from zeus_agarbeslut where id = :'fore_plan')
+  and not exists (select 1 from zeus_beslutsko where project_id = (select projekt from p408 where namn = 'Prov 408 plan före Proceed'));
+
+-- ---------------------------------------------------------------- 14. plan före Proceed och ägaren svarar Adjust: planen väntar kvar
+select pg_temp.ide('Prov 408 Adjust', 500);
+select pg_temp.baslinje('Prov 408 Adjust', 'Kommuner som driver badplatser', null) as adj_baslinje \gset
+select pg_temp.plan('Prov 408 Adjust', 30) as adj_plan \gset
+set session authorization authenticator;
+set role authenticated;
+select pg_temp.agaren_svarar(:'adj_baslinje', 'nej', 'Målgruppen är badande, inte kommuner.');
+reset role;
+reset session authorization;
+insert into prov408 select 14, 'efter ägarens Adjust väntar planen kvar i kön (baslinjen justeras)',
+  (select status = 'justeras' from zeus_projektanalys where id = (select analys from p408 where namn = 'Prov 408 Adjust'))
+  and (select status = 'vantar' and svar is null from zeus_agarbeslut where id = :'adj_plan') and pg_temp.i_kon(:'adj_plan')
+  and not exists (select 1 from zeus_byggplaner where project_id = (select projekt from p408 where namn = 'Prov 408 Adjust')
+                    and status = 'godkand');
+
+-- ---------------------------------------------------------------- 15. ramen: bara schemat public och en stack som går att tolka
+create schema evil;
+create function evil.zeus_baslinje_svar() returns boolean language plpgsql set search_path = evil, public as $$
+begin return public.zeus_agarens_session(); end $$;
+create function evil.zeus_agarkort_proceed_408() returns boolean language plpgsql set search_path = evil, public as $$
+begin return evil.zeus_baslinje_svar(); end $$;
+insert into prov408 select 15, 'en kedja evil.zeus_agarkort_proceed_408 → evil.zeus_baslinje_svar ger falskt, liksom en rad som inte går att tolka',
+  evil.zeus_agarkort_proceed_408() is false
+  and zeus_agarkort_ramar_408(E'PL/pgSQL function zeus_x() line 1 at PERFORM\nokänd rad') is null
+  and zeus_agarkort_ramar_408(E'PL/pgSQL function zeus_baslinje_svar() line 9 at IF')
+      = array['-'];  -- evil.zeus_baslinje_svar finns: namnet är inte säkert public
 
 select nr, namn, ok from prov408 order by nr;
 rollback;

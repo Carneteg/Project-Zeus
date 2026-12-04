@@ -8,6 +8,7 @@ returns boolean language sql stable set search_path = public as $$
   select session_user::text = 'authenticator' and zeus_request_role() = 'authenticated' and public.is_admin()
 $$;
 
+drop trigger if exists zeus_projektanalys_agarkort_plan_408 on public.zeus_projektanalys;
 drop trigger if exists zeus_projektanalys_agarkort_408 on public.zeus_projektanalys;
 drop trigger if exists zeus_agarbeslut_agarkort_plan_408 on public.zeus_agarbeslut;
 drop trigger if exists zeus_agarbeslut_s_agarkort_408 on public.zeus_agarbeslut;
@@ -15,6 +16,8 @@ drop function if exists public.zeus_selftest_agarkort_408();
 drop function if exists public.zeus_agarkort_provplan_408(uuid, uuid, numeric);
 drop function if exists public.zeus_agarkort_provprojekt_408(text, numeric, text);
 drop function if exists public.zeus_agarkort_ram_408();
+drop function if exists public.zeus_agarkort_ramar_408(text);
+drop function if exists public.zeus_agarkort_efter_proceed_408();
 drop function if exists public.zeus_agarkort_proceed_408();
 drop function if exists public.zeus_agarkort_plan_408();
 drop function if exists public.zeus_agarkort_avsikt_408();

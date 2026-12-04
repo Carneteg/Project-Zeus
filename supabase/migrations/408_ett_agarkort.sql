@@ -28,22 +28,30 @@
 --      på idékortet (zeus_ide_besluta avslagen) ger inget projekt och därmed inget att räkna.
 --   2. Avsikten: triggern zeus_agarbeslut_s_agarkort_408 (BEFORE INSERT, efter 253:s routning och 404:s spärr) lägger in
 --      avsiktsfrågan som omklassificerad med en hänvisning till idébeslutet när projektet har ägarens ja på idékortet och
---      inget i projektet väntar på avsikten (ingen öppen flagga av typ vantar i zeus_avsikt_flagga). Väntar något på
+--      inget i projektet väntar på avsikten (ingen öppen flagga av typ vantar i zeus_avsikt_flagga) och kortet har
+--      kategorin riktning. Väntar något på
 --      avsikten (intäktsmodell, exit, hemsida: ändrad målgrupp eller omfattning) ställs frågan som förut.
 --   3. Planens ja: triggern zeus_agarbeslut_agarkort_plan_408 (AFTER UPDATE OF byggplan_id, när producenten kopplar
 --      kortet till planen) svarar ja med källan agarkort_408 när planen ryms i det som återstår av byggbudgeten
 --      (400:s budget minus det som är förbrukat eller reserverat, och zeus_byggplan_kvar), planen är ett förslag,
---      projektet inte har en godkänd plan som ersätts (omfattningen ändras) och ägaren inte har sagt nej till en plan i
---      projektet. Verkställningen är den befintliga
---      (zeus_byggplan_fran_beslutsko med 400:s budgetvakt). Annars väntar kortet på ägaren som förut.
+--      projektet inte har en godkänd eller klar plan som ersätts (omfattningen ändras), ägaren inte har sagt nej till en
+--      plan i projektet (ett nej på kortet eller en avslagen plan), kortets kategori är riktning, och baslinjen är
+--      godkänd (en gällande målprofil, ingen baslinje som väntar på svar eller justeras). Saknas budget eller går den
+--      inte att räkna ut går kortet till ägaren. Verkställningen är den befintliga (zeus_byggplan_fran_beslutsko med
+--      400:s budgetvakt). Annars väntar kortet på ägaren som förut. En plan som kom före Proceed prövas igen när
+--      baslinjen blir godkänd (triggern zeus_projektanalys_agarkort_plan_408, AFTER UPDATE OF status till godkand, vare
+--      sig ägaren eller 408 svarade Proceed), så att vattenbyggets ordning fortfarande ger ett enda kort; efter Adjust
+--      väntar planen kvar.
 --   4. Proceed: triggern zeus_projektanalys_agarkort_408 (AFTER UPDATE OF agarbeslut_id, när zeus_baslinje_fraga har
---      kopplat kortet) svarar ja med källan agarkort_408 när baslinjen är projektets första (ingen målprofil finns),
+--      kopplat kortet) svarar ja med källan agarkort_408 när kortet har kategorin riktning och kommer från zeus,
+--      baslinjen är projektets första (ingen målprofil finns),
 --      bara har byggsteg i klass A (inga ägarsteg: konton, juridik, live-data, andra människor; ingen publicering eller
 --      prissättning i klass B eller C), målkunden är okänd eller densamma som idéns, det finns byggbudget kvar och
 --      ägaren inte har svarat Adjust tidigare. Verkställningen är den befintliga zeus_baslinje_svar.
 --   5. zeus_agarens_session ersätts (en rad): den är också sann när anropet kommer från zeus_baslinje_svar eller från
 --      målprofilens vakt direkt under zeus_baslinje_svar, inom 408:s verkställning av ett ja på idékortet (anropsstacken,
---      mönstret från 355 och 404). Alla andra anropare (nycklar, konton, mandat, modellanslutningar, importer, avsikten
+--      mönstret från 355 och 404). Stacken tolkas rad för rad (zeus_agarkort_ramar_408): en rad som inte går att tolka
+--      ger falskt, och en ram räknas bara när funktionen säkert ligger i schemat public. Alla andra anropare (nycklar, konton, mandat, modellanslutningar, importer, avsikten
 --      och kontrollkvitton) får exakt samma svar som förut. Det är det enda som ersätts.
 --   Svaret sparas som ägarens svar ja med svar_av 'agarkort_408: ja på idékortet <idé> (<datum>): Bygg <titel> för högst
 --   <budget> kr' (svaret låses av 317), och varje utfall (svarat, till ägaren med orsak, fel) loggas som agent_events
@@ -103,7 +111,8 @@ begin
     end if;
   end loop;
   if exists (select 1 from pg_trigger where not tgisinternal and tgname in ('zeus_agarbeslut_s_agarkort_408',
-               'zeus_agarbeslut_agarkort_plan_408', 'zeus_projektanalys_agarkort_408')) then
+               'zeus_agarbeslut_agarkort_plan_408', 'zeus_projektanalys_agarkort_408',
+               'zeus_projektanalys_agarkort_plan_408')) then
     raise exception '408: en trigger med 408:s namn finns redan; ingenting ändrat';
   end if;
   if not exists (select 1 from pg_trigger where tgrelid = 'public.zeus_agarbeslut'::regclass
@@ -143,7 +152,7 @@ $$;
 
 -- Svarets källa i svar_av (3–200 tecken, låst av 317).
 create function public.zeus_agarkort_kalla_408(p_ide jsonb)
-returns text language sql immutable set search_path = public, pg_temp as $$
+returns text language sql stable set search_path = public, pg_temp as $$
   select left('agarkort_408: ja på idékortet ' || (p_ide ->> 'ide_id') || ' ('
               || to_char((p_ide ->> 'godkand_at')::timestamptz at time zone 'Europe/Stockholm', 'YYYY-MM-DD') || '): '
               || (p_ide ->> 'kort'), 200)
@@ -184,23 +193,32 @@ begin
   if b.kostnad_sek is null or pl.total_sek is null or b.kostnad_sek <> pl.total_sek then
     return 'planens kostnad är inte känd på kortet';
   end if;
-  if zeus_budget_undantag_400(pl.project_id) then
+  if coalesce(zeus_budget_undantag_400(pl.project_id), true) then
     return 'projektet har undantag från 400:s budgetvakt; ägaren beslutar om pengarna';
   end if;
   -- 400:s budget (idébeslutets byggbudget plus ägarens höjningar) minus det som redan är förbrukat eller reserverat,
   -- och 230:s kvarvarande byggbudget: det minsta av dem.
   v_kvar := least(zeus_projekt_budget_400(pl.project_id) - zeus_projekt_atagande_400(pl.project_id),
                   zeus_byggplan_kvar(pl.project_id));
-  if pl.total_sek > v_kvar then
-    return 'planen kostar ' || round(pl.total_sek, 2) || ' kr men ' || round(greatest(v_kvar, 0), 2)
+  if v_kvar is null or pl.total_sek > v_kvar then
+    return 'planen kostar ' || round(pl.total_sek, 2) || ' kr men ' || coalesce(round(greatest(v_kvar, 0), 2)::text, 'okänt')
            || ' kr återstår av byggbudgeten (mer pengar är ett affärsbeslut)';
   end if;
-  if exists (select 1 from zeus_byggplaner x where x.project_id = pl.project_id and x.status = 'godkand' and x.id <> pl.id) then
-    return 'planen ersätter en godkänd plan (ändrad omfattning)';
+  if exists (select 1 from zeus_byggplaner x where x.project_id = pl.project_id and x.status in ('godkand', 'klar')
+               and x.id <> pl.id) then
+    return 'planen ersätter en godkänd eller klar plan (ändrad omfattning)';
   end if;
   if exists (select 1 from zeus_agarbeslut x join zeus_byggplaner y on y.id = x.byggplan_id
-              where y.project_id = pl.project_id and x.svar = 'nej') then
+              where y.project_id = pl.project_id and x.svar = 'nej')
+     or exists (select 1 from zeus_byggplaner y where y.project_id = pl.project_id and y.status = 'avslagen') then
     return 'ägaren har sagt nej till en plan i projektet';
+  end if;
+  -- Planen bygger på baslinjen: Proceed först (av ägaren eller av 408), och ingen baslinje får vänta på svar eller
+  -- justeras. Kortet väntar då och prövas igen när Proceed kommer (zeus_agarkort_efter_proceed_408).
+  if not exists (select 1 from zeus_malprofil m where m.project_id = pl.project_id and m.status = 'gallande')
+     or exists (select 1 from zeus_projektanalys a where a.project_id = pl.project_id
+                  and a.status in ('vantar_svar', 'justeras')) then
+    return 'baslinjen är inte godkänd (Proceed saknas, eller en baslinje väntar på svar eller justeras)';
   end if;
   return null;
 end $$;
@@ -219,6 +237,10 @@ begin
   v_ide := zeus_agarkort_ide_408(a.project_id);
   if v_ide is null then
     return 'projektet har inget ja på idékortet (eller nödstopp, eller projektet är inte aktivt)';
+  end if;
+  if not exists (select 1 from zeus_agarbeslut b where b.id = a.agarbeslut_id and b.fragat_av = 'zeus'
+                   and coalesce(b.kategori, 'riktning') = 'riktning') then
+    return 'kortets kategori är ägarens';
   end if;
   if a.kalla <> 'uppdrag' then
     return 'baslinjen kom med en import';
@@ -242,9 +264,9 @@ begin
   if v_kund <> '' and v_kund !~* '^(okänt|okand|\?)' and lower(v_kund) <> lower(btrim(coalesce(v_ide ->> 'malgrupp', ''))) then
     return 'baslinjen anger en annan målkund än idén (ändrad målgrupp)';
   end if;
-  if zeus_budget_undantag_400(a.project_id)
-     or least(zeus_projekt_budget_400(a.project_id) - zeus_projekt_atagande_400(a.project_id),
-              zeus_byggplan_kvar(a.project_id)) <= 0 then
+  if coalesce(zeus_budget_undantag_400(a.project_id), true)
+     or coalesce(least(zeus_projekt_budget_400(a.project_id) - zeus_projekt_atagande_400(a.project_id),
+                       zeus_byggplan_kvar(a.project_id)), 0) <= 0 then
     return 'byggbudgeten är slut eller undantagen från 400:s budgetvakt';
   end if;
   return null;
@@ -253,14 +275,20 @@ end $$;
 -- ================================================================ 3. svaret
 -- Ägarens ja på idékortet förs in som svaret ja på kortet; de befintliga svarstriggrarna verkställer. Svaret sparas
 -- genom 317:s väg för ett svar utanför ägarens session (zeus.svar_backfill, transaktionslokalt och tömt direkt).
+-- Kommer anropet från ägarens session (planen prövas igen när ägaren svarar Proceed) töms dess claims under
+-- uppdateringen, så att svaret bär källan agarkort_408 och inte ägarens e-post; de sätts tillbaka direkt efter.
 create function public.zeus_agarkort_svara_408(p_kort uuid, p_ide jsonb)
 returns void language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_claims text := current_setting('request.jwt.claims', true);
 begin
+  perform set_config('request.jwt.claims', '', true);
   perform set_config('zeus.svar_backfill', '1', true);
   update zeus_agarbeslut
      set status = 'ja', svar = 'ja', svar_av = zeus_agarkort_kalla_408(p_ide), besvarad_at = now()
    where id = p_kort and status = 'vantar' and svar is null;
   perform set_config('zeus.svar_backfill', '', true);
+  perform set_config('request.jwt.claims', coalesce(v_claims, ''), true);
 end $$;
 
 create function public.zeus_agarkort_logg_408(p_kort uuid, p_projekt uuid, p_typ text, p_utfall text, p_orsak text)
@@ -279,7 +307,7 @@ declare
   v_kontext text;
 begin
   if new.status is distinct from 'vantar' or new.bunt is distinct from 'agarens_avsikt' or new.project_id is null
-     or new.fragat_av is distinct from 'zeus' then
+     or new.fragat_av is distinct from 'zeus' or coalesce(new.kategori, 'riktning') <> 'riktning' then
     return new;
   end if;
   get diagnostics v_kontext = pg_context;
@@ -340,6 +368,40 @@ create trigger zeus_agarbeslut_agarkort_plan_408 after update of byggplan_id on 
   for each row when (old.byggplan_id is null and new.byggplan_id is not null and new.status = 'vantar')
   execute function public.zeus_agarkort_plan_408();
 
+-- När baslinjen blir godkänd (ägarens Proceed i beslutskön eller 408:s) prövas projektets väntande plankort igen, så
+-- att en plan som kom före Proceed inte blir ett eget kort. Varje kort prövas för sig i en egen felfångst.
+create function public.zeus_agarkort_efter_proceed_408()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_kontext text;
+  k uuid;
+  v_hinder text;
+begin
+  get diagnostics v_kontext = pg_context;
+  if zeus_agarkort_i_sjalvtest_408(v_kontext) or zeus_agarkort_ide_408(new.project_id) is null then
+    return null;
+  end if;
+  for k in select b.id from zeus_agarbeslut b join zeus_byggplaner pl on pl.id = b.byggplan_id
+            where pl.project_id = new.project_id and b.status = 'vantar' order by b.skapad_at, b.id loop
+    v_hinder := zeus_agarkort_plan_hinder_408(k);
+    if v_hinder is not null then
+      perform zeus_agarkort_logg_408(k, new.project_id, 'byggplan', 'till_agaren', v_hinder);
+      continue;
+    end if;
+    begin
+      perform zeus_agarkort_svara_408(k, zeus_agarkort_ide_408(new.project_id));
+      perform zeus_agarkort_logg_408(k, new.project_id, 'byggplan', 'svarat', 'planen ryms i idébudgeten; prövad efter Proceed');
+    exception when others then
+      perform zeus_agarkort_logg_408(k, new.project_id, 'byggplan', 'fel', sqlerrm);
+    end;
+  end loop;
+  return null;
+end $$;
+
+create trigger zeus_projektanalys_agarkort_plan_408 after update of status on public.zeus_projektanalys
+  for each row when (new.status = 'godkand' and old.status is distinct from 'godkand')
+  execute function public.zeus_agarkort_efter_proceed_408();
+
 -- ================================================================ 6. Proceed
 create function public.zeus_agarkort_proceed_408()
 returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
@@ -378,9 +440,52 @@ create trigger zeus_projektanalys_agarkort_408 after update of agarbeslut_id on 
   execute function public.zeus_agarkort_proceed_408();
 
 -- ================================================================ 7. ägarens session inom 408:s verkställning
+-- Anropsstacken som ramar, innerst först. Varje rad ska gå att tolka: en PL/pgSQL-ram, en SQL-funktions ram eller en
+-- (ev. flerradig) SQL-sats eller ett uttryck; annars null. En ram får sitt namn bara när funktionen säkert ligger i
+-- schemat public: namnet är kvalificerat med public., eller okvalificerat och ingen funktion med samma namn finns i
+-- något annat schema. Annars blir ramen '-'.
+create function public.zeus_agarkort_ramar_408(p_kontext text)
+returns text[] language plpgsql stable set search_path = public, pg_temp as $$
+declare
+  rad text;
+  i_sats boolean := false;
+  f text[] := '{}';
+  nm text;
+begin
+  if p_kontext is null then
+    return null;
+  end if;
+  foreach rad in array string_to_array(p_kontext, E'\n') loop
+    if i_sats then
+      if rad ~ '"$' then i_sats := false; end if;
+      continue;
+    end if;
+    if rad ~ '^(SQL statement|SQL expression|PL/pgSQL expression|PL/pgSQL assignment) "' then
+      i_sats := substring(rad from position('"' in rad) + 1) !~ '"$';
+      continue;
+    end if;
+    nm := coalesce(substring(rad from '^PL/pgSQL function ((?:[a-z0-9_]+\.)?[a-z0-9_]+)\(.*\) (?:line [0-9]+ at |while |during ).+$'),
+                   substring(rad from '^SQL function "([a-z0-9_]+)" (?:statement [0-9]+|during startup|during inlining)$'));
+    if nm is null then
+      return null;
+    end if;
+    if nm like '%.%' then
+      nm := case when split_part(nm, '.', 1) = 'public' then split_part(nm, '.', 2) else '-' end;
+    end if;
+    if nm <> '-' and exists (select 1 from pg_proc p where p.proname = nm and p.pronamespace <> 'public'::regnamespace) then
+      nm := '-';
+    end if;
+    f := f || nm;
+  end loop;
+  if i_sats then
+    return null;
+  end if;
+  return f;
+end $$;
+
 -- Sant bara när anroparen är zeus_baslinje_svar, eller målprofilens vakt direkt under zeus_baslinje_svar, och 408:s
--- verkställning av Proceed finns längre upp i stacken. Ramarna är funktionsnamn; ingen inställning eller claim kan sätta
--- dem.
+-- verkställning av Proceed finns längre upp i stacken, alla i schemat public och med en stack som går att tolka.
+-- Ramarna är funktionsnamn; ingen inställning eller claim kan sätta dem.
 create function public.zeus_agarkort_ram_408()
 returns boolean language plpgsql stable set search_path = public, pg_temp as $$
 declare
@@ -388,9 +493,7 @@ declare
   f text[];
 begin
   get diagnostics v_kontext = pg_context;
-  select array_agg(coalesce(m[1], m[2]) order by n) into f
-    from regexp_matches(v_kontext, '(?:^|\n)(?:PL/pgSQL function (?:public\.)?([a-z0-9_]+)\(|SQL function "([a-z0-9_]+)")', 'g')
-         with ordinality x(m, n);
+  f := zeus_agarkort_ramar_408(v_kontext);
   return coalesce(f[1] = 'zeus_agarkort_ram_408' and f[2] = 'zeus_agarens_session'
                   and (f[3] = 'zeus_baslinje_svar' or (f[3] = 'zeus_forstaelse_guard' and f[4] = 'zeus_baslinje_svar'))
                   and 'zeus_agarkort_proceed_408' = any(f), false);
@@ -414,6 +517,8 @@ revoke all on function public.zeus_agarkort_avsikt_408() from public, anon, auth
 revoke all on function public.zeus_agarkort_plan_408() from public, anon, authenticated, service_role;
 revoke all on function public.zeus_agarkort_proceed_408() from public, anon, authenticated, service_role;
 revoke all on function public.zeus_agarkort_ram_408() from public, anon, authenticated, service_role;
+revoke all on function public.zeus_agarkort_ramar_408(text) from public, anon, authenticated, service_role;
+revoke all on function public.zeus_agarkort_efter_proceed_408() from public, anon, authenticated, service_role;
 
 -- ================================================================ 8. självtestet
 -- Provprojekt för självtestet: idékortet besvaras som ägaren gör (zeus_ide_skapa, rådets utlåtande, zeus_ide_godkann i
@@ -567,11 +672,23 @@ begin
                                and x.status = 'vantar' and x.svar is null)
         and exists (select 1 from agent_events e where e.event_type = 'agarkort_408' and e.data ->> 'project_id' = b ->> 'project_id'
                       and e.data ->> 'orsak' = 'baslinjen anger en annan målkund än idén (ändrad målgrupp)');
-    r_test := r_test || 'Tekniska kort och ändrad målgrupp'::text; r_ok := r_ok || v_ok;
-    r_detalj := r_detalj || '404:s spärr klassar ett tekniskt kort och körs före 408; en baslinje med en annan målkund väntar på ägaren'::text;
+    -- En plan inom budgeten medan baslinjen väntar på ägaren väntar också.
+    k := zeus_agarkort_provplan_408((b ->> 'project_id')::uuid, (b ->> 'analys_id')::uuid, 30);
+    v_ok := v_ok and exists (select 1 from zeus_agarbeslut x where x.id = k and x.status = 'vantar' and x.svar is null)
+        and exists (select 1 from agent_events e where e.event_type = 'agarkort_408' and e.data ->> 'agarbeslut_id' = k::text
+                      and e.data ->> 'orsak' like 'baslinjen är inte godkänd%');
+    r_test := r_test || 'Tekniska kort, ändrad målgrupp och plan före Proceed'::text; r_ok := r_ok || v_ok;
+    r_detalj := r_detalj || ('404:s spärr klassar ett tekniskt kort och körs före 408; en baslinje med en annan målkund väntar på '
+                             || 'ägaren, och en plan på 30 kr väntar så länge baslinjen inte är godkänd')::text;
 
     -- 5. Rättigheter och ägarens session: ett ja på baslinjen utanför 408:s verkställning nekas fortfarande.
-    v_ok := not zeus_agarens_session() and not zeus_agarkort_ram_408();
+    v_ok := not zeus_agarens_session() and not zeus_agarkort_ram_408()
+        and zeus_agarkort_ramar_408(E'PL/pgSQL function zeus_x() line 1 at PERFORM\nnågot annat') is null
+        and zeus_agarkort_ramar_408(E'SQL statement "update x\n set y = 1') is null
+        and zeus_agarkort_ramar_408(E'PL/pgSQL function evil.zeus_baslinje_svar() line 9 at IF\nSQL statement "select 1"\nPL/pgSQL function public.zeus_agarkort_proceed_408() line 3 at PERFORM')
+            = array['-', 'zeus_agarkort_proceed_408']
+        and zeus_agarkort_ramar_408(E'SQL function "zeus_agarens_session" statement 1\nSQL statement "update a\n set b = 1"\nPL/pgSQL function zeus_baslinje_svar() line 9 at IF')
+            = array['zeus_agarens_session', 'zeus_baslinje_svar'];
     begin
       perform set_config('zeus.svar_backfill', '1', true);
       update zeus_agarbeslut set status = 'ja', svar = 'ja', svar_av = 'prov 408 utan ram', besvarad_at = now()
@@ -591,7 +708,8 @@ begin
         and not has_function_privilege('anon', 'public.zeus_selftest_agarkort_408()', 'execute');
     r_test := r_test || 'Rättigheter'::text; r_ok := r_ok || v_ok;
     r_detalj := r_detalj || ('Ingen API-roll kör 408:s funktioner eller zeus_agarens_session (' || v_n || ' rätter); ett ja på baslinjen '
-                             || 'utanför 408:s verkställning nekas av zeus_baslinje_svar som förut')::text;
+                             || 'utanför 408:s verkställning nekas av zeus_baslinje_svar som förut; en stack som inte går att tolka ger '
+                             || 'inga ramar och en ram utanför schemat public får inget namn')::text;
     raise sqlstate 'P4080';
   exception when sqlstate 'P4080' then
     null;
@@ -614,7 +732,7 @@ begin
     raise exception '408: ägarens session är sann utanför ägarens session';
   end if;
   if (select count(*) from pg_trigger where not tgisinternal and tgname in ('zeus_agarbeslut_s_agarkort_408',
-        'zeus_agarbeslut_agarkort_plan_408', 'zeus_projektanalys_agarkort_408')) <> 3 then
+        'zeus_agarbeslut_agarkort_plan_408', 'zeus_projektanalys_agarkort_408', 'zeus_projektanalys_agarkort_plan_408')) <> 4 then
     raise exception '408: triggrarna saknas';
   end if;
 end $efter408$;

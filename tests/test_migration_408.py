@@ -49,7 +49,7 @@ class Migration408(unittest.TestCase):
         # Inga andra befintliga objekt: alla nya funktioner har 408 i namnet.
         for f in NYA:
             self.assertTrue(f.endswith("_408"), f)
-        self.assertEqual(len(NYA), 14)
+        self.assertEqual(len(NYA), 16)
 
     def test_kontrollen_overst_stoppar_innan_nagot_andras(self):
         forsta = min(SQL.index("create function"), SQL.index("create trigger"), SQL.index("create or replace"))
@@ -76,8 +76,9 @@ class Migration408(unittest.TestCase):
     def test_inga_nya_sparrar_pa_producenterna(self):
         # Triggrarna på avsikten och planen kastar aldrig: kortet går in som förut eller blir besvarat. Proceed fångar
         # sitt eget fel och lämnar kortet till ägaren.
-        for f in ("zeus_agarkort_avsikt_408", "zeus_agarkort_plan_408"):
+        for f in ("zeus_agarkort_avsikt_408", "zeus_agarkort_plan_408", "zeus_agarkort_efter_proceed_408"):
             self.assertNotIn("raise", kropp(f), f)
+        self.assertIn("exception when others then", kropp("zeus_agarkort_efter_proceed_408"))
         p = kropp("zeus_agarkort_proceed_408")
         self.assertIn("exception when others then", p)
         self.assertEqual(p.count("raise exception"), 1)
@@ -89,16 +90,25 @@ class Migration408(unittest.TestCase):
         self.assertIn("b.fragat_av <> 'zeus'", plan)
         self.assertIn("zeus_budget_undantag_400", plan)
         self.assertIn("zeus_projekt_budget_400(pl.project_id) - zeus_projekt_atagande_400(pl.project_id)", plan)
-        self.assertIn("ersätter en godkänd plan", plan)
+        self.assertIn("x.status in ('godkand', 'klar')", plan)
+        self.assertIn("y.status = 'avslagen'", plan)
         self.assertIn("x.svar = 'nej'", plan)
+        self.assertIn("if v_kvar is null or pl.total_sek > v_kvar then", plan)
+        self.assertIn("coalesce(zeus_budget_undantag_400(pl.project_id), true)", plan)
+        # Planen kräver en godkänd baslinje.
+        self.assertIn("m.status = 'gallande'", plan)
+        self.assertIn("a.status in ('vantar_svar', 'justeras')", plan)
         bas = kropp("zeus_agarkort_baslinje_hinder_408")
-        for krav in ("<> 'bygg'", "<> 'A'", "zeus_malprofil", "x.svar = 'nej'", "annan målkund"):
+        for krav in ("<> 'bygg'", "<> 'A'", "zeus_malprofil", "x.svar = 'nej'", "annan målkund",
+                     "coalesce(b.kategori, 'riktning') = 'riktning'", "zeus_byggplan_kvar(a.project_id)), 0) <= 0"):
             self.assertIn(krav, bas)
         ide = re.search(r"(?ms)^create function public\.zeus_agarkort_ide_408\(.*?^\$\$;", SQL).group(0)
         for krav in ("i.status = 'godkand'", "b.status = 'aktiv'", "m.kalla = 'ide'", "nodstopp"):
             self.assertIn(krav, ide)
         # Bara de tre korttyperna: avsikten (bunt), planen (byggplan_id) och baslinjen (bunt).
         self.assertIn("new.bunt is distinct from 'agarens_avsikt'", kropp("zeus_agarkort_avsikt_408"))
+        self.assertIn("coalesce(new.kategori, 'riktning') <> 'riktning'", kropp("zeus_agarkort_avsikt_408"))
+        self.assertRegex(SQL, r"create function public\.zeus_agarkort_kalla_408\(p_ide jsonb\)\nreturns text language sql stable ")
         self.assertIn("b.bunt = 'baslinje'", kropp("zeus_agarkort_proceed_408"))
 
     def test_ramen_ar_smal(self):
@@ -107,11 +117,18 @@ class Migration408(unittest.TestCase):
         self.assertIn("(f[3] = 'zeus_baslinje_svar' or (f[3] = 'zeus_forstaelse_guard' and f[4] = 'zeus_baslinje_svar'))", ram)
         self.assertIn("'zeus_agarkort_proceed_408' = any(f)", ram)
         self.assertNotIn("current_setting", ram)
+        self.assertIn("f := zeus_agarkort_ramar_408(v_kontext);", ram)
+        ramar = kropp("zeus_agarkort_ramar_408")
+        self.assertIn("if nm is null then\n      return null;", ramar)
+        self.assertIn("split_part(nm, '.', 1) = 'public'", ramar)
+        self.assertIn("p.pronamespace <> 'public'::regnamespace", ramar)
 
     def test_triggrarnas_plats(self):
         self.assertIn("create trigger zeus_agarbeslut_s_agarkort_408 before insert on public.zeus_agarbeslut", SQL)
         self.assertIn("create trigger zeus_agarbeslut_agarkort_plan_408 after update of byggplan_id on public.zeus_agarbeslut", SQL)
         self.assertIn("create trigger zeus_projektanalys_agarkort_408 after update of agarbeslut_id on public.zeus_projektanalys", SQL)
+        self.assertIn("create trigger zeus_projektanalys_agarkort_plan_408 after update of status on public.zeus_projektanalys\n"
+                      "  for each row when (new.status = 'godkand' and old.status is distinct from 'godkand')", SQL)
         ordning = sorted(["zeus_agarbeslut_routning", "zeus_agarbeslut_s_agarko_404", "zeus_agarbeslut_s_agarkort_408",
                           "zeus_agarbeslut_svar_spara"])
         self.assertEqual(ordning, ["zeus_agarbeslut_routning", "zeus_agarbeslut_s_agarko_404",
@@ -136,7 +153,7 @@ class Migration408(unittest.TestCase):
                         ROLLBACK.index("drop function if exists public.zeus_agarkort_ram_408()"))
         for f in NYA:
             self.assertRegex(ROLLBACK, r"drop function if exists public\." + f + r"\(", f)
-        for t in ("zeus_projektanalys_agarkort_408", "zeus_agarbeslut_agarkort_plan_408", "zeus_agarbeslut_s_agarkort_408"):
+        for t in ("zeus_projektanalys_agarkort_plan_408", "zeus_projektanalys_agarkort_408", "zeus_agarbeslut_agarkort_plan_408", "zeus_agarbeslut_s_agarkort_408"):
             self.assertIn("drop trigger if exists " + t, ROLLBACK)
 
     def test_idekortets_text(self):
@@ -149,9 +166,9 @@ class Migration408(unittest.TestCase):
         self.assertIn('sh "$DIR/agarkort_408.sh" "$DB"', KEDJA)
         self.assertIn("377, 408, 399, 400 |", CI)
         self.assertIn("agarkort_408.sql", PROV_SH)
-        self.assertIn("= 12", PROV_SH)
+        self.assertIn("= 15", PROV_SH)
         self.assertIn("= 5/5", PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^insert into prov408 select \d+,", PROV_SQL)), 12)
+        self.assertEqual(len(re.findall(r"(?m)^insert into prov408 select \d+,", PROV_SQL)), 15)
 
     def test_status(self):
         self.assertIn("408", STATUS["ej_i_drift"])

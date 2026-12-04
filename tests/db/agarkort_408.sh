@@ -4,10 +4,11 @@
 # egen driftlik bas i driftens ordning (scripts/isolerat_prov.bas_ordning till 408, med 382, 384, 385, 386, 388, 395,
 # 399, 400, 401, 403 och 404 sist som i drift; 383, 391, 392 och 393 är inte i drift och ingår inte).
 # 1. 408 installeras; självtestet 5/5 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/agarkort_408.sql, en transaktion som rullas tillbaka), 12 prov: vattenbyggets väg (avsikten två
+# 2. Beteendet (tests/db/agarkort_408.sql, en transaktion som rullas tillbaka), 15 prov: vattenbyggets väg (avsikten två
 #    gånger, Proceed och planens ja inom budgeten når inte ägaren, och kön är tom), en ny plan som ersätter en godkänd,
 #    en plan över budgeten, ägarens nej på en plan, ett nej på idékortet, en ny målkund och ett ägarsteg i baslinjen,
-#    en avsikt som något väntar på, ett tekniskt kort (404) och ett falskt ja utan 408:s ram.
+#    en avsikt som något väntar på, ett tekniskt kort (404), ett falskt ja utan 408:s ram, en plan före Proceed (väntar,
+#    och svaras när ägaren svarar Proceed), en plan före ägarens Adjust (väntar kvar) och ramen utanför schemat public.
 # 3. Inga självtester som var gröna före 408 blir röda.
 # 4. Återställningen ger exakt före-lägets schema (zeus_agarens_session med 237:s källa); en andra återställning går;
 #    408 igen ger 5/5.
@@ -82,9 +83,9 @@ echo '408 OK: installerad, självtestet 5/5 utan kvarlämnade rader, en andra in
 # ---------------------------------------------------------------- 2. beteendet
 PGOPTIONS="-c client_min_messages=warning" $Q -d "$DB" -f "$DIR/agarkort_408.sql" >"$TMP/prov" 2>&1 \
   || { cat "$TMP/prov" >&2; fel 'beteendeprovet föll'; }
-test "$(grep -cE '^ +[0-9]+ \| .* \| t$' "$TMP/prov")" = 12 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 12/12'; }
+test "$(grep -cE '^ +[0-9]+ \| .* \| t$' "$TMP/prov")" = 15 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 15/15'; }
 test "$(rader "$DB")" = "$FORE" || fel 'beteendeprovet lämnade rader kvar'
-echo '408 OK: beteendet 12/12 (vattenbyggets väg utan kort till ägaren, plan över budget, nej, ny målgrupp, ägarsteg, avsikt som väntar, tekniskt kort, falskt ja)'
+echo '408 OK: beteendet 15/15 (vattenbyggets väg utan kort till ägaren, plan över budget, nej, ny målgrupp, ägarsteg, avsikt som väntar, tekniskt kort, falskt ja, plan före Proceed och före Adjust, ramen)'
 
 # ---------------------------------------------------------------- 3. inga gröna sviter blir röda
 for s in $GRONA_FORE; do
