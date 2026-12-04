@@ -2,7 +2,7 @@
 # 408: ett ägarkort per projekt (Tobias 2026-12-04, "kör borttagning 1–4"). Bara kastbara lokala databaser
 # (zeus_selftest*). Inga nycklar, inga anrop utåt. $1 kedjans databas: bara namnet används som prefix. Provet bygger en
 # egen driftlik bas i driftens ordning (scripts/isolerat_prov.bas_ordning till 408, med 382, 384, 385, 386, 388, 395,
-# 399, 400, 401, 403 och 404 sist som i drift; 383, 391, 392, 393 och 394 är inte i drift och ingår inte).
+# 399, 400, 401, 403 och 404 sist som i drift; 383, 391, 392, 393 och 394 ingår inte i den historiska basen).
 # 1. 408 installeras; självtestet 5/5 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
 # 2. Beteendet (tests/db/agarkort_408.sql, en transaktion som rullas tillbaka), 16 prov: vattenbyggets väg (avsikten två
 #    gånger, Proceed och planens ja inom budgeten når inte ägaren, och kön är tom), en ny plan som ersätter en godkänd,
@@ -55,7 +55,7 @@ for n in 237 253 265 317 332 382 384 385 386 388 395 399 400 401 403 404; do
   grep -q "^supabase/migrations/${n}_" "$TMP/ordning" || fel "basen saknar $n"
 done
 while read -r f; do
-  case "$f" in */382_*|*/383_*|*/384_*|*/385_*|*/386_*|*/388_*|*/391_*|*/392_*|*/393_*|*/394_*|*/395_*|*/399_*|*/400_*|*/401_*|*/402_*|*/403_*|*/404_*|*/405_*|*/406_*|*/407_*) continue ;; esac
+  case "$f" in */382_*|*/383_*|*/384_*|*/385_*|*/386_*|*/388_*|*/391_*|*/392_*|*/393_*|*/394_projektslut_attestoverlamning.sql|*/395_*|*/399_*|*/400_*|*/401_*|*/402_*|*/403_*|*/404_*|*/405_*|*/406_*|*/407_*) continue ;; esac
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
@@ -79,7 +79,13 @@ test "$r" = 5/5 || { $Q -d "$DB" -c "select * from zeus_selftest_agarkort_408()"
 test "$(rader "$DB")" = "$FORE" || fel "självtestet lämnade rader kvar ($FORE före, $(rader "$DB") efter)"
 if $Q -1 -d "$DB" -f "$M408" >"$TMP/igen" 2>&1; then fel 'en andra installation gick igenom'; fi
 grep -q '408: redan installerad' "$TMP/igen" || fel 'fel orsak vid en andra installation'
-echo '408 OK: installerad, självtestet 5/5 utan kvarlämnade rader, en andra installation stoppas'
+# Driftflödets torrkörning kör självtestet inifrån ett DO-block: stackens yttersta ram är inline_code_block.
+$Q -d "$DB" -c "do \$\$ declare r text; begin
+  select count(*) filter (where ok is true) || '/' || count(*) into r from zeus_selftest_agarkort_408();
+  if r <> '5/5' then raise exception 'självtestet i DO-block: %', r; end if; end \$\$" >"$TMP/do" 2>&1 \
+  || { cat "$TMP/do" >&2; $Q -d "$DB" -c "select * from zeus_selftest_agarkort_408()" >&2; fel 'självtestet inifrån ett DO-block gav inte 5/5'; }
+test "$(rader "$DB")" = "$FORE" || fel 'självtestet i DO-block lämnade rader kvar'
+echo '408 OK: installerad, självtestet 5/5 utan kvarlämnade rader (också inifrån ett DO-block), en andra installation stoppas'
 
 # ---------------------------------------------------------------- 2. beteendet
 PGOPTIONS="-c client_min_messages=warning" $Q -d "$DB" -f "$DIR/agarkort_408.sql" >"$TMP/prov" 2>&1 \
