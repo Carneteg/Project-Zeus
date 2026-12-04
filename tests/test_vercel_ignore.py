@@ -83,6 +83,26 @@ class VercelIgnore(unittest.TestCase):
         self.commit('delete ship file')
         self.run_commands({'admin': 0, 'ship': 1, 'sites-admin': 0})
 
+    def test_separate_assignment_added_changed_and_deleted_builds_sites_admin(self):
+        path = self.repo / 'docs/zeus/reservationer/uppdrag/k8.json'
+        path.parent.mkdir(parents=True)
+        path.write_text('{"id":"k8","status":"öppen"}\n')
+        added = self.commit('add assignment')
+        self.run_commands({'admin': 0, 'ship': 0, 'sites-admin': 1}, self.base)
+        path.write_text('{"id":"k8","status":"klar"}\n')
+        changed = self.commit('update assignment')
+        self.run_commands({'admin': 0, 'ship': 0, 'sites-admin': 1}, added)
+        path.unlink()
+        self.commit('delete assignment')
+        self.run_commands({'admin': 0, 'ship': 0, 'sites-admin': 1}, changed)
+
+    def test_migration_reservation_alone_skips(self):
+        path = self.repo / 'docs/zeus/reservationer/migrationer/405.json'
+        path.parent.mkdir(parents=True)
+        path.write_text('{"nummer":405}\n')
+        self.commit('reserve migration')
+        self.run_commands(dict.fromkeys(PROJECTS, 0), self.base)
+
     def test_first_commit_without_parent_builds(self):
         self.run_commands(dict.fromkeys(PROJECTS, 1))
 
