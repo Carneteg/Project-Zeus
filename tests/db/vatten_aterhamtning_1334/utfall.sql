@@ -7,6 +7,7 @@ select jsonb_build_object(
   'repo_read',(select to_jsonb(r) from zeus_repo_lasningar r where r.task_id=t.id),
   'journal',(select jsonb_agg(jsonb_build_object('id',v.id,'status',v.status,'model',v.model,'provider',v.provider,'cost',v.kostnad_sek,'trace',v.trace_id,'reason',v.fel) order by v.created_at,v.id) from zeus_vaxel_log v where v.task_id=t.id),
   'actual_rejections',(select count(*) from agent_events where task_id=t.id and event_type='byggplan_forslag_nekat'),
+  'wait_events',coalesce((select jsonb_agg(e.data) from agent_events e where e.task_id=t.id and e.event_type='byggplan_tekniskt_stopp_409'),'[]'),
   'decision',zeus_plan_omforsok_356(:'p'),
   'incident',(select jsonb_build_object('id',a.id,'ansvarig',a.ansvarig,'status',a.status,'order_id',a.order_id) from zeus_arende a where a.task_id=t.id and a.project_id=:'p' and a.kalla='byggplan_omforsok'),
   'inquiries',coalesce((select jsonb_agg(u.task_id) from zeus_utredning u join zeus_arende a on a.id=u.arende_id where a.task_id=t.id),'[]'),

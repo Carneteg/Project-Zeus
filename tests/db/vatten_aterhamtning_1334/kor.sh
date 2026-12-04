@@ -9,8 +9,10 @@ shift || true
 if [[ $(postgres --version) != *' 16.'* ]]; then echo 'PG16 krävs.' >&2; exit 2; fi
 for verktyg in initdb pg_ctl psql postgrest node python3 git; do command -v "$verktyg" >/dev/null; done
 python3 -c 'import postgrest, jwt'
+unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGOPTIONS
 export PGHOST PGUSER=postgres PGDATABASE=zeus_selftest_water1334 PGPORT=5432
 bas=$(mktemp -d)
+export ZEUS_1334_PGDATA="$bas/pg"
 PGHOST="$bas/socket"
 mkdir "$PGHOST"
 restpid=''
@@ -22,6 +24,7 @@ avslut() {
 trap avslut EXIT
 initdb -U postgres -D "$bas/pg" -A trust --no-locale --encoding=UTF8 >/dev/null
 pg_ctl -D "$bas/pg" -w -l "$bas/pg.log" -o "-k '$PGHOST' -c listen_addresses='' -c zeus.moln_dispatch_av=1" start >/dev/null
+python3 "$har/privat_pg.py"
 psql -Xq -v ON_ERROR_STOP=1 -d postgres <<'SQL'
 create role anon; create role authenticated; create role service_role bypassrls; create role authenticator login noinherit;
 grant anon,authenticated,service_role to authenticator;

@@ -26,7 +26,7 @@ globalThis.fetch = async (url, init) => {
   const body = JSON.parse(init.body);
   const count = (counts.get(input.task_id) ?? 0) + 1;
   counts.set(input.task_id, count);
-  note({kind:'provider',worker:input,provider:body});
+  note({kind:'provider',worker:input,provider:body,provider_host:dest.hostname});
   if (count > 5 && dest.hostname === 'api.anthropic.com') {
     return Response.json({error:{type:'rate_limit_error',message:'Synthetic quota exhausted'}}, {status:429});
   }

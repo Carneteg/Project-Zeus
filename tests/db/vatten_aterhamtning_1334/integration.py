@@ -8,8 +8,10 @@ from pathlib import Path
 import subprocess
 import sys
 import time
-from collections import Counter
 from unittest.mock import patch
+
+from privat_pg import private_psql
+from stopp import project_transport, verify_stop, verify_wait
 
 import jwt
 from postgrest import SyncPostgrestClient
@@ -38,6 +40,7 @@ def main():
     args = ap.parse_args()
     out = args.directory.resolve()
     out.mkdir(parents=True, exist_ok=True)
+    psql = private_psql()
     github = LocalGitHub(out / "git")
     github.directory.mkdir()
     github.git("init", "--quiet", "--initial-branch=main")
@@ -48,7 +51,6 @@ def main():
     )
     github.git("add", "README.md")
     github.git("commit", "--quiet", "-m", "Lokal källrevision för vattenprojektet")
-    psql = ["psql", "-XAtq", "-v", "ON_ERROR_STOP=1", "-d", "zeus_selftest_water1334"]
     result = run([*psql, "-v", "sha=" + github.head(), "-f", str(HERE / "seed.sql")])
     fixture = json.loads(result.splitlines()[-1])
     github.repo = REPO_ORG + "/" + fixture["slug"]
@@ -132,26 +134,7 @@ def main():
         state["task"] = task_id
         state["source_repo"] = {"repo": github.repo, "sha": github.head()}
         wire = [json.loads(line) for line in trace.read_text().splitlines()]
-        state["calls"] = [
-            {
-                "task": item["worker"]["task_id"],
-                "trace": item["worker"]["trace_id"],
-                "model": item["provider"]["model"],
-            }
-            for item in wire
-            if item["kind"] == "provider"
-        ]
-        state["responses"] = [
-            {
-                "trace": item["trace"],
-                "status": item["status"],
-                "model": item["result"].get("model"),
-                "id": item["result"].get("anrop_id"),
-                "skipped": item["result"].get("hoppade", []),
-            }
-            for item in wire
-            if item["kind"] == "response"
-        ]
+        state["calls"], state["responses"] = project_transport(wire)
         (out / "result.json").write_text(
             json.dumps(state, ensure_ascii=False, indent=2) + "\n"
         )
@@ -172,36 +155,11 @@ def verify(result, mode):
         result["source_repo"]["sha"],
     )
     assert read["status"] == "ok" and "README.md" in read["lasta"], read
-    calls, responses, journal = result["calls"], result["responses"], result["journal"]
-    paid = {r["id"]: r for r in journal if r["status"] == "klar"}
-    # Each external response claiming success must have the corresponding persisted payment and actual request.
-    for response in responses:
-        if response["status"] == 200:
-            row = paid[response["id"]]
-            assert (
-                row["trace"] == response["trace"]
-                and row["model"] == response["model"]
-                and row["cost"] > 0
-            ), row
-            assert any(
-                c["trace"] == row["trace"] and c["model"] == row["model"] for c in calls
-            ), row
-    assert len(calls) >= 5 and [r["status"] for r in responses[:5]] == [200] * 5
-    assert (
-        result["actual_rejections"] == 0
-    ), "ett verkligt formatavslag uppstod under kvotförsöket"
     if mode == "baslinje":
+        verify_stop(result)
         assert result["status"] == "failed" and result["technical_error"] is True
-        assert (
-            len(calls) == 5 and len(responses) == 6 and responses[-1]["status"] == 409
-        ), responses
-        assert len(paid) == 5 and sum(row["cost"] for row in paid.values()) == 2.09
-        labels = Counter(
-            row["reason"]
-            for row in journal
-            if row["status"] == "hoppad" and row["trace"] == responses[-1]["trace"]
-        )
-        assert labels == {"policy": 6, "kvot": 1}, labels
+        paid = [r for r in result["journal"] if r["status"] == "klar"]
+        assert sum(row["cost"] for row in paid) == 2.09
         assert (
             result["decision"]["nekad"] is True
             and result["decision"]["tillats"] is False
@@ -216,17 +174,7 @@ def verify(result, mode):
             and result["orders"] == []
         ), result
     else:
-        # This fixture has NO role-approved standby. A correct implementation should produce an observable wait.
-        issue = result["incident"]
-        assert (
-            issue and issue["ansvarig"] == "zeus"
-        ), f"Tekniskt stopp lämnades till {issue}"
-        assert (
-            issue["status"] in ("oppen", "pagar")
-            and result["orders"] == []
-            and result["plans"] == []
-        )
-        assert result["owner_questions"] == result["initial_owner_questions"]
+        verify_wait(result)
 
 
 if __name__ == "__main__":
