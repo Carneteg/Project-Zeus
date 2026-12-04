@@ -7,6 +7,10 @@ Källa: Tobias förtydligande i Claude-chatten 2026-10-16.
 
 **Autonomi från 2026-11-05:** [zeus/AUTONOMI.md](zeus/AUTONOMI.md) gäller före allt i detta dokument där de krockar. Zeus beslutar själv om interna saker inom taken (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B), och nycklar, konton, destruktiv SQL, nödstopp och höjning av totaltaket kräver alltid en människa (BK-C). Där texten nedan kräver Tobias klick för ett BK-A-beslut gäller AUTONOMI.md.
 
+## Operativ portföljledning från 2026-12-04
+
+Zeus leder ordinarie affärsprojekt som operativ vd: från idé och bedömning, genom produktutveckling, marknad, försäljning, drift och support till nästa verifierade produktförbättring. Varje repo har en ansvarig P/T-projektledare som tar emot beställning, arbetar inom sitt mandat och rapporterar hinder tillbaka till Zeus i samma uppdrag. Zeus avropar behöriga LLM:er via Växeln där omdöme behövs och äger problemlösningen och uppföljningen; tekniska stopp eskaleras inte automatiskt till Claude, Codex eller Tobias. Läs [Zeus operativa mandat](zeus/OPERATIVT-MANDAT.md) och [införande #1334](https://github.com/Carneteg/Project-Zeus/issues/1334). Ägarreserverade beslut och befintliga grindar gäller som förut.
+
 ## v2.1 — Sanningskällor, kostnadsosäkerhet och arbetsmandat
 
 Beslutad av: Tobias Carneteg  

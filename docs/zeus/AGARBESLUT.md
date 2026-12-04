@@ -1,5 +1,9 @@
 # Ägarbeslut
 
+## Zeus som operativ vd och projekteskalering, den 4 december 2026
+
+Tobias godkände att projektledarna rapporterar hinder till Zeus, att Zeus föreslår nästa steg och att projektledaren genomför samt återrapporterar med verifierat bevis. Han godkände tydliga kvitterade överlämningar och bad att arbetssättet fastslås, införs och förtydligas för Zeus och övriga agenter. Detta gäller ordinarie Zeus-drivna projekt, med modeller avropade av Zeus inom mandatet, inte automatiskt övertagande av Claude eller Codex. [Operativt mandat](OPERATIVT-MANDAT.md) · [Införande #1334](https://github.com/Carneteg/Project-Zeus/issues/1334). Befintliga säkerhets-, budget- och driftgrindar samt ägarens reserverade befogenheter ändras inte.
+
 ## 401 godtas med advisors 26/0/165/1, den 3 december 2026
 
 Driften av 401 stoppade efter installationen eftersom advisors blev 26/0/165/1 i stället för väntade 26/0/163/1. De två nya varningarna gäller ägarens två funktioner `zeus_projekt_tjanst_koppla_401` och `zeus_avstamning_agare_401`, som får anropas av inloggade och själva prövar att anroparen är ägaren. Frågan var om 401 ska stå kvar i drift eller återställas.
