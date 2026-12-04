@@ -2,7 +2,7 @@
 
 ## Operativt ansvar från 2026-12-04
 
-För ordinarie Zeus-drivna affärsprojekt arbetar Zeus och projektledarna enligt [Zeus operativa mandat](docs/zeus/OPERATIVT-MANDAT.md) och införandeuppdrag [#1334](https://github.com/Carneteg/Project-Zeus/issues/1334). Zeus leder portföljen, avropar modeller genom Växeln och ser till att tekniska hinder får verifierad återhämtning. Varje repos P/T-projektledare äger utförandet och rapporterar hinder till Zeus på samma uppdrag. Ett tekniskt stopp lämnas inte automatiskt till Claude eller Codex. Direkt produktarbete enligt separat uttryckligt mandat redovisas som sådant, inte som Zeus autonoma leverans. Befintliga säkerhets-, budget-, merge- och driftgrindar består.
+För ordinarie Zeus-drivna affärsprojekt arbetar Zeus och projektledarna enligt [Zeus operativa mandat](docs/zeus/OPERATIVT-MANDAT.md) och införandeuppdrag [#1334](https://github.com/Carneteg/Project-Zeus/issues/1334). Zeus leder portföljen, avropar modeller genom Växeln och ser till att tekniska hinder får verifierad återhämtning. Varje repos P/T-projektledare äger utförandet och rapporterar hinder till Zeus på samma uppdrag. Ett tekniskt stopp lämnas inte automatiskt till Claude eller Codex. Claude och Codex får arbeta direkt i produkterna inom respektive befintliga mandat enligt kanon 2026-12-01 ([#1243](https://github.com/Carneteg/Project-Zeus/issues/1243)). Det redovisas separat från Zeus autonoma leveranser. Befintliga säkerhets-, budget-, merge- och driftgrindar består.
 
 ## Kanon 2026-12-01: bemanning och 60/40
 
