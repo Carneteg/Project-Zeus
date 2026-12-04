@@ -42,3 +42,5 @@ sh tests/db/projektslut_verifierare_392.sh zeus_selftest
 Återställ `supabase/rollback/392_projektslut_verifierare.sql` i en transaktion när arbetaren är stoppad. Den arkiverar arbetsstatus utan lease-token och bevarar redan öppnade verifierings- och specialistärenden samt sparade händelser.
 
 Paketet är C-listat och ej installerat i drift. Prov mot den registrerade Elpriskollen-releasen och dess mottagarkvitto är separata från databastestet.
+
+Den 4 december integrerades huvudgrenen `472c44b34e36056ffbd3a6beabc08ca7d37eac06`. STATUS bevarar samtliga driftmetadata för 399–404 och lägger bara tillbaka 392 som ej i drift. Slutprovens fördelning behåller huvudgrenens 358:2, 363:1 och 404:4 samt lägger till 392:3. 392:s SQL, återställning, prov och arbetare är oförändrade från `8e8cd1a177df7c00c672bd244a4d068179915273`. Fristående granskning och ordinarie CI följs på den nya exakta revisionen före merge. Ingen drift eller aktivering ingår.
