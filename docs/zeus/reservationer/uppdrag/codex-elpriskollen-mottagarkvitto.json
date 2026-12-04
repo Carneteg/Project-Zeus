@@ -1,0 +1,16 @@
+{
+  "id": "codex-elpriskollen-mottagarkvitto",
+  "vad": "Verifiera att Elpriskollens befintliga sidvisningskod från exakt aktuell release nådde den betrodda mottagaren.",
+  "kedjesteg": "C7:s helhetsprov för K4, efter byggorderkvitton och före attesterna 143/390.",
+  "byggare": "codex",
+  "granskare": "fristående granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/functions/besok, migration och rollback 393, 393 i STATUS.json, tests/db/elpriskollen_mottagarkvitto_393.*, anslutningen från tests/db/projektslut_verifierare_392.sh, cloud/elpriskollen_receipt.py och dess prov, cloud/projektslut_prov.py, cloud/test_projektslut_verifierare.py, scripts/projektslut_verifierare.py och den egna överlämningen, .github/workflows/kontrakt.yml för det obligatoriska Chromiumprovet",
+  "klart": "K4 får ett entydigt tekniskt bevis när ett riktigt browserbeacon från den bundna releasen resulterar i en ny, unik registrerad provrad utan besökaridentitet.",
+  "beroenden": "091:s besöksmottagare, #1215:s releaseobservation, #1218:s produktprov och #1222:s aktiva 392-lease.",
+  "kraver_tobias": "Drift och eventuellt faktiskt produktionsprov hanteras separat.",
+  "lage": "Utkast för isolerad verifiering. Ingen aktivering eller drift.",
+  "gren": "codex/elpriskollen-mottagarkvitto",
+  "pr": 1229
+}
