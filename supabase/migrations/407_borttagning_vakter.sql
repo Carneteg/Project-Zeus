@@ -273,7 +273,7 @@ begin
   select string_agg(x.namn, ', ' order by x.namn) into v from (values
       ('zeus-budget-400', 'zeus_budget_svep_400()'), ('zeus-stoppvakt', 'zeus_stoppvakt()'),
       ('zeus-projektpuls', 'zeus_projektpuls_401()'), ('zeus-agarko-svep', 'zeus_agarko_svep_404()'),
-      ('zeus-vaktarende-svep', 'zeus_vaktarende_svep()'), ('zeus-kvitto-startvag-287', 'zeus_kvitto_startvag_schemalagd_295()'),
+      ('zeus-vaktarende-svep', 'vaktarende_svep()'), ('zeus-kvitto-startvag-287', 'zeus_kvitto_startvag_schemalagd_295()'),
       ('zeus-kvitto-startvag-skriva-335', 'zeus_kvitto_startvag_skriva_335()'), ('zeus-stoppforslag', 'zeus_stoppforslag()'),
       ('zeus-merge-vakt', 'zeus_merge_vakt()'), ('zeus-leveranskvitto-400', 'zeus_leveranskvitto_svep_400()')) x(namn, anrop)
    where (select count(*) from cron.job j where j.jobname = x.namn and j.active and strpos(j.command, x.anrop) > 0) <> 1;
@@ -307,11 +307,13 @@ begin
         = '286cf715e3e1eb1c6b06fc9faf9e475e';
   detalj := case when ok then 'ok' else 'zeus_selftest_beteende_262 eller zeus_selftest_g0_388 har en annan källa' end; return next;
 
-  -- 8. Självtesterna som rör det avstängda är gröna (de var gröna i drift före 407).
+  -- 8. Självtesterna som rör det avstängda är gröna (de var gröna i drift före 407). 347:s självtest körs inte här
+  -- (347:s prov kräver att ingen annan migration nämner dess funktioner); det prövas med alla gröna sviter i
+  -- tests/db/borttagning_407.sh.
   foreach s in array array['zeus_selftest_beteende_262', 'zeus_selftest_g0_388', 'zeus_selftest_fasgrind_357', 'zeus_selftest_nasta_steg_230',
       'zeus_selftest_halsa_341', 'zeus_selftest_underlagshinder_306', 'zeus_selftest_inga_smatak_252',
       'zeus_selftest_reservation_264', 'zeus_selftest_gamla_larm_309', 'zeus_selftest_rokprov_343',
-      'zeus_selftest_vaktarenden_347', 'zeus_selftest_kvitto_startvag_287', 'zeus_selftest_startvag_paus_294'] loop
+      'zeus_selftest_kvitto_startvag_287', 'zeus_selftest_startvag_paus_294'] loop
     begin
       if to_regprocedure('public.' || s || '()') is null then
         v_roda := v_roda || (s || ' saknas');
@@ -325,7 +327,7 @@ begin
       v_roda := v_roda || (s || ' föll: ' || left(sqlerrm, 120));
     end;
   end loop;
-  test := '8. självtesterna för 230, 252, 262, 264, 287, 294, 306, 309, 341, 343, 347, 357 och 388 är gröna';
+  test := '8. självtesterna för 230, 252, 262, 264, 287, 294, 306, 309, 341, 343, 357 och 388 är gröna';
   ok := cardinality(v_roda) = 0; detalj := coalesce(nullif(array_to_string(v_roda, '; '), ''), 'ok'); return next;
 
   -- 9. Rättigheter.
