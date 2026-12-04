@@ -1,5 +1,9 @@
 # Roller och definition av klart
 
+## Operativt ansvar från 2026-12-04
+
+I den ordinarie affärsdriften leder Zeus portföljen och varje repos P/T-projektledare äger det operativa utförandet. Specialister/LLM:er utför avgränsade uppdrag med kvitto; de tar inte över projektansvaret. Projektledaren rapporterar hinder till Zeus, får ett konkret nästa steg och återrapporterar verifierat utfall. Claude och Codex behåller sina roller för implementation av Zeus och separat uttryckligt direktarbete; de är inte automatisk reservägare för Zeus projekt. [Roller och arbetsgång för Zeus](OPERATIVT-MANDAT.md) · [Införande #1334](https://github.com/Carneteg/Project-Zeus/issues/1334).
+
 ## Gällande bemanning från 2026-12-01
 
 Tobias beslut i [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243) står ordagrant i [ägarprotokollet](AGARBESLUT.md#bemanning-och-6040-den-1-december-2026). Det går före äldre bemanning och fördelning där de kolliderar. ChatGPT samordnar strategiskt och följer upp resultat. Codex sköter teknisk planering, fördelning, systemutveckling, testning och integrationer. Claude ansvarar för arkitektur, systemutveckling, databas, felsökning och driftsättning. Zeus ansvarar inom mandat för projektledning, modellval, arbetsfördelning och löpande verksamhet. Tobias äger affärsbeslut och övriga reserverade beslut.
