@@ -1,0 +1,8 @@
+{
+  "nummer": 403,
+  "agare": "claude",
+  "gren": "claude/tekniska-kort-auto",
+  "pr": null,
+  "syfte": "Tekniska kort i ägarens beslutskö stängs av svepet (Tobias 2026-12-03: \"fortsätt och bygg den\"; AGARBESLUT 2026-12-01: tekniska blockers ägs av Zeus och Claude). 1) Cockpits \"Skyddad merge\"-kort (bunt cockpit272:<pr>:<sha>) blir inaktuella när Cockpits verifierade läsning visar att PR:en är mergad, stängd eller har en ny head; aldrig för en öppen PR på samma head. 2) 269:s utredningskort blir inaktuella när 269:s signal inte längre gäller (ärendet löst eller info, 309:s gröna beteendekontroll, stoppvaktens uppdrag utanför felkön). 3) Osäkra modellkostnader under inställningen projektpuls.avst_agartroskel_sek (5 kr) stäms av utan fråga med 401:s regel (hela reservationen); över tröskeln eller vid credits/quota som förut en ägarfråga. Svepet zeus_tekniska_kort_403 anropas först i projektpulsen (401:s puls ändras vid ett ankare, md5-kontroll). Inga engångsrader. Kräver 269, 272/395, 309 och 401 i drift och drift-ja bundet till SQL sha256. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh och docs/zeus/CI.md. 402 är Codex (#1297).",
+  "status": "reserverad"
+}

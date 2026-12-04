@@ -1,6 +1,6 @@
 # C7 · Ett separat granskaranspråk efter 397
 
-Codex bygger 398 i den reserverade grenen `codex/projektslut-granskarbevis` på #1275 `5edf489c`. En fristående Codex-underagent granskar och Claude är reserv. [Reservation i #143](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-7350273209) · [Underlag från 397](https://github.com/Carneteg/Project-Zeus/pull/1257) · [Diagnostik före 398](https://github.com/Carneteg/Project-Zeus/pull/1275)
+Codex bygger 398 i den reserverade grenen `codex/projektslut-granskarbevis` på #1275 `ea66109b28dd48d4e551bfa6beaa74a652a95704`. En fristående Codex-underagent granskar och Claude är reserv. [Reservation i #143](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-7350273209) · [Underlag från 397](https://github.com/Carneteg/Project-Zeus/pull/1257) · [Diagnostik före 398](https://github.com/Carneteg/Project-Zeus/pull/1275)
 
 ## Anrop med ett redan taget separat projektuppdrag
 
@@ -17,3 +17,7 @@ För återläsning skickas samma fyra parametrar samt `p_anrop` och `p_gransknin
 Kör `sh tests/db/projektslut_verifierare_392.sh "$ZEUS_TEST_DB"` mot projektets kastbara PG16-bas och den tidigare låsta 390-fixturen. Den ordinarie kedjan tar först en verklig 397-kvittens. 398-provet skapar egna normala projektanspråk, använder 324:s bokföring och sparar syntetiska omdömen genom 143. Varje fall återställs. Externa modell- eller produktanrop behövs aldrig i provet.
 
 Återställ i omvänd ordning med 398 före 397. 398:s rollback tar lås och avbryter om ett bundet uppdrag fortfarande kan återupptas. Avslutade bindningars händelser med underlags-ID, digest och release sparas som historik. Den nya RPC:n lämnar `dependency_unavailable` om ett redan installerat 397 tillfälligt tagits bort. Separata merge- och driftgrindar gäller.
+
+## Integration den 4 december
+
+#1275:s uppdaterade revision är integrerad. STATUS bevarar förälderns fullständiga driftmetadata och lägger endast till 398 som ej i drift. 398:s SQL, återställning, beteendeprov och provwrapper behåller exakt tidigare granskade innehåll från `5e4c614f36736a3d6c64fb57daa724b31670fa5a`. De egna reservationsradernas PR-nummer har kompletterats till 1287. 55 riktade Pythonprov och syntaxkontroll av 392/393:s skalskript passerar lokalt. Det är inte en ny full native PostgreSQL-körning: ordinarie full CI och fristående granskning ska slutföras på den nya exakta revisionen före merge. Föreschemats separata återställningsprov krävs fortfarande före eventuell drift. Bas och utkast behålls tills #1275 är verifierat mergad. Ingen produktionsmigration, aktivering eller modellkörning ingår.

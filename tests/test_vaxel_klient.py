@@ -6,8 +6,10 @@ import io
 import json
 import os
 import sys
+import tempfile
 import unittest
 import urllib.error
+from contextlib import chdir
 from pathlib import Path
 from unittest import mock
 
@@ -695,6 +697,128 @@ class AgentLoop(unittest.TestCase):
         self.assertIn("AUTHORITATIVE EXTERNAL EVIDENCE", verifier_text)
         self.assertIn('"count": 3', verifier_text)
 
+    def test_idea_expert_verifier_sees_report_signals_after_the_truncation_boundary(self):
+        report = "docs/rad/2030-01-01-01234567/expert.md"
+        labels = ("- **Tekniksignal:** Ingen återanvändbar källa verifierades.",
+                  "- **Kundproblem:** Inget belägg direkt från användare.",
+                  "- **Betalningsvilja:** Okänd, ingen betalning observerad.")
+        prefix = "Äldre antaganden förklaras i rapporten. " * 62 + "\n"
+        self.assertGreater(len(prefix), 2000)
+        summary = "VÄNTA. De externa uppgifterna har inte verifierats."
+        history = {"step": 1, "action": "write_file", "arguments": {"path": report},
+                   "execution_result": {"success": True, "path": report}}
+        for name, path, success, lines, expected in (
+            ("exakt rapport", report, True, labels, labels),
+            ("nekad skrivning", report, False, labels, ()),
+            ("annan rapport", "docs/rad/2030-01-01-01234567/annan.md", True, labels, ()),
+            ("saknat fält", report, True, labels[:2], ()),
+            ("dubbelt fält", report, True, (*labels, labels[0]), ()),
+            ("tomt fält", report, True, (*labels[:2], "- **Betalningsvilja:**"), ()),
+        ):
+            with self.subTest(name=name):
+                content = prefix + "\n".join(lines) + "\n" + "Efterföljande råtext. " * 200
+                entry = {**history, "arguments": {"path": path, "content": content},
+                         "execution_result": {"path": path, "success": success}}
+                self.replies[:] = [self._rejected("sammanfattningen bedömer inte tre separata signaler")]
+                client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+                with mock.patch.object(agent, "_model_client", return_value=client):
+                    out = agent.verify_completion("Idéexpert", summary, [entry], {}, council_signal_report=report)
+                prompt = self.sent[-1]["request"]["messages"][0]["content"]
+                visible = json.loads(prompt.split("ACTION HISTORY:\n", 1)[1].split("\n\nTASK STATE:", 1)[0])
+                excerpt = visible[0]["arguments"]["content"]
+                self.assertLessEqual(len(excerpt), 2000 if expected else 2050)
+                self.assertEqual(tuple(line for line in labels if line in excerpt), expected)
+                self.assertFalse(out["verified"], "Verifierarens underkännande måste bestå")
+
+        def write(lines):
+            return {**history, "arguments": {"path": report, "content": prefix + "\n".join(lines)}}
+
+        original = json.dumps(agent._verification_history([write(labels)], None), ensure_ascii=False)
+        latest = json.dumps(agent._verification_history([write(labels), write(labels[:2])], report), ensure_ascii=False)
+        for line in labels:
+            self.assertNotIn(line, original)
+            self.assertNotIn(line, latest, "En överskriven äldre rapport får inte bidra med utdrag")
+
+    def test_idea_expert_runs_the_normal_file_writer_before_a_separate_verdict(self):
+        folder = "docs/rad/2030-01-01-01234567"
+        report = folder + "/expert.md"
+        signals = ("- **Tekniksignal:** Extern källa ej verifierad.",
+                   "- **Kundproblem:** Direkta användarbelägg saknas.",
+                   "- **Betalningsvilja:** Betalningsviljan är okänd.")
+        document = "# Syntetisk expertrapport\n\n" + "Tidigare kontext.\n" * 170 + "\n".join(signals)
+        self.assertGreater(document.index(signals[0]), 2000)
+        self.replies[:] = [
+            {**svar(), "content": [{"type": "tool_use", "id": "toolu_report", "name": "write_file",
+                                     "input": {"path": report, "content": document}}], "stop_reason": "tool_use"},
+            self._finish("VÄNTA. Sammanfattningen skiljer ännu inte på signaltyperna."),
+            self._rejected("sammanfattningen saknar tre separata bedömningar"),
+        ]
+        client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 1000)
+        with tempfile.TemporaryDirectory() as root, chdir(root):
+            policy = worker.make_rad_tool_policy(Path(root), folder)
+            out = agent.run_agent("[TEXTLÄGE] Idéexpert", model_client=client,
+                                  tool_policy=policy, approval_handler=lambda *_: True,
+                                  max_verify_attempts=1, council_signal_report=report)
+            self.assertEqual(Path(report).read_text(encoding="utf-8"), document)
+        self.assertEqual(out["status"], "verification_failed")
+        self.assertEqual(len(self.sent), 3)
+        prompt = self.sent[-1]["request"]["messages"][0]["content"]
+        history = json.loads(prompt.split("ACTION HISTORY:\n", 1)[1].split("\n\nTASK STATE:", 1)[0])
+        self.assertTrue(history[0]["execution_result"]["success"])
+        self.assertEqual(history[0]["execution_result"]["path"], report)
+        visible = history[0]["arguments"]["content"]
+        self.assertLessEqual(len(visible), 2000)
+        for line in signals:
+            self.assertIn(line, visible)
+
+    def test_idea_expert_only_uses_the_latest_successful_canonical_report(self):
+        folder = "docs/rad/2030-01-01-01234567"
+        report = folder + "/expert.md"
+        early = ("- **Tekniksignal:** Äldre teknikuppgift.",
+                 "- **Kundproblem:** Äldre kunduppgift.",
+                 "- **Betalningsvilja:** Äldre uppgift om betalning.")
+        current = ("- **Tekniksignal:** Ny teknikuppgift.",
+                   "- **Kundproblem:** Ny kunduppgift.",
+                   "- **Betalningsvilja:** Ny uppgift om betalning.")
+        filler = "Syntetisk löptext.\n" * 180
+        for absolute in (False, True):
+            for rows, expect_excerpt in (
+                (current[:2], False),
+                ((*current[:2], "- **Betalningsvilja:**"), False),
+                (current, True),
+            ):
+                with self.subTest(absolute=absolute, rows=len(rows), expect_excerpt=expect_excerpt), \
+                     tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    policy = worker.make_rad_tool_policy(root, folder)
+
+                    def write(path, content):
+                        args = {"path": path, "content": content}
+                        return {"action": "write_file", "arguments": args,
+                                "execution_result": policy("write_file", args)}
+
+                    older_report = "\n".join(early) + "\n" + filler
+                    latest_report = filler + "\n".join(rows)
+                    alias = str(root / report) if absolute else "./" + report
+                    history = [write(report, older_report), write(alias, latest_report),
+                               write(folder + "/annan.md", filler + "\n".join(early)),
+                               write(folder + "/nekad.txt", filler + "\n".join(early))]
+                    self.assertEqual((root / report).read_text(encoding="utf-8"), latest_report)
+                    self.assertEqual([e["execution_result"]["success"] for e in history],
+                                     [True, True, True, False])
+                    self.assertEqual([e["execution_result"]["path"] for e in history[:2]], [report, report])
+                    shown = agent._verification_history(history, report)
+                    old, latest, other, denied = [e["arguments"]["content"] for e in shown]
+                    self.assertNotIn(early[2], old, "Den tidigare betalningsuppgiften är ersatt")
+                    self.assertIn("ersatts", old)
+                    self.assertEqual(shown[0]["execution_result"], history[0]["execution_result"])
+                    self.assertEqual(history[0]["arguments"]["content"], older_report)
+                    self.assertEqual("korta utdrag" in latest, expect_excerpt)
+                    for line in current:
+                        self.assertEqual(line in latest, expect_excerpt)
+                    self.assertNotIn("korta utdrag", other)
+                    self.assertNotIn("korta utdrag", denied)
+
     def test_budgeted_run_stops_after_first_rejected_verification(self):
         self.replies[:] = [
             {"content": [{"type": "tool_use", "id": "toolu_1", "name": "finish_task",
@@ -786,6 +910,47 @@ class AgentLoop(unittest.TestCase):
         self.assertIn("402 budget_sparr", next(p["feedback"] for k, p in events
                                               if k == "agent_verification_unavailable"))
         self.assertFalse(any(k == "agent_verification_exhausted" for k, _ in events))
+
+    @staticmethod
+    def _vaxelfel(status, body):
+        return urllib.error.HTTPError("https://x.supabase.co/functions/v1/vaxel", status, "x", {}, io.BytesIO(body))
+
+    def test_a_crashed_verifier_is_retried_once_without_counting_as_a_rejection(self):
+        # G0-körning 2 (byggplanen 0277ee9e, 2/12): verifieraren kraschade och uppdraget gick till felkön utan omförsök.
+        # Ett transportfel eller en styrflagga i verifieraren prövas en gång till på samma sammanfattning.
+        for fel in (self._vaxelfel(502, b'{"fel":"leverantor_fel","meddelande":"claude: leverantorssvar_osakert"}'),
+                    self._vaxelfel(409, b'{"fel":"internt_fel","meddelande":"governance_escalation: [GOVERNANCE_FLAG] Regel: x"}')):
+            with self.subTest(status=fel.code):
+                self.sent.clear()
+                self.replies[:] = [self._finish("Plan 1"), fel, self._VERIFIED]
+                task, events = self._run_planner("BYGGPLAN")
+                self.assertEqual((task["status"], task["result"]), ("completed", "Plan 1"))
+                self.assertEqual(len(self.sent), 3)
+                self.assertTrue(any(k == "agent_verification_retry" for k, _ in events))
+                self.assertIn(("agent_completed", {"summary": "Plan 1", "verification_attempt": 1}), events)
+
+    def test_a_verifier_that_keeps_crashing_gets_the_ordinary_task_retry(self):
+        # Föll verifieraren två gånger: en fast text med "tillfälligt", som uppdragsvakten (382) kör om.
+        krasch = self._vaxelfel(502, b'{"fel":"leverantor_fel","meddelande":"claude: leverantorssvar_osakert"}')
+        flagga = self._vaxelfel(409, b'{"fel":"internt_fel","meddelande":"governance_escalation: [GOVERNANCE_FLAG] x"}')
+        self.replies[:] = [self._finish("Plan 1"), krasch, flagga]
+        task, events = self._run_planner("BYGGPLAN")
+        self.assertEqual((task["status"], task["result"]), ("failed", "Plan 1"))
+        self.assertIn("tillfälligt tekniskt fel", task["error"])
+        self.assertNotIn("GOVERNANCE_FLAG", task["error"])
+        self.assertEqual(len(self.sent), 3)
+        self.assertIn("governance_escalation", next(p["feedback"] for k, p in events if k == "agent_verification_unavailable"))
+
+    def test_a_planner_that_fails_on_no_model_is_a_technical_error_not_an_exhausted_plan(self):
+        # 356/382: ett planeringsuppdrag som faller för att Växeln inte hade någon modell är ett tekniskt fel med
+        # Växelns egen text (som databasen känner igen), aldrig "[planverifiering_uttomd]" och aldrig ett underkännande.
+        self.replies[:] = [self._vaxelfel(409, b'{"fel":"ingen_modell","meddelande":"ingen kandidat har f\xc3\xb6rm\xc3\xa5ga, '
+                                               b'tillg\xc3\xa4nglighet och kostnad (anthropic/claude-opus-5-5: connection_unavailable)"}')]
+        task, events = self._run_planner("BYGGPLAN")
+        self.assertEqual(task["status"], "failed")
+        self.assertTrue(task["error"].startswith("växeln HTTP 409 ingen_modell: "), task["error"])
+        self.assertFalse(task["error"].startswith("[planverifiering_uttomd]"))
+        self.assertFalse(any(k in ("agent_verification_failed", "agent_verification_exhausted") for k, _ in events))
 
     def test_a_too_long_summary_is_sent_back_without_a_verifier_call(self):
         # Expert 634a9c72: 29 lines where 15 were asked for went straight to the

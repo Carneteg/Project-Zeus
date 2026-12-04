@@ -20,6 +20,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SIDA = "sites-admin/v3/index.html"
 RESERVATIONER = "docs/zeus/RESERVATIONER.json"
+BYGGPLAN = "docs/zeus/BYGGPLAN.json"
 BYGG = ["node", "sites-admin/build.mjs"]
 
 
@@ -60,6 +61,7 @@ class Deploybygget(unittest.TestCase):
             shutil.copytree(ROOT / d, cls.rot / d)
         (cls.rot / "docs/zeus").mkdir(parents=True)
         shutil.copy2(ROOT / RESERVATIONER, cls.rot / RESERVATIONER)
+        shutil.copy2(ROOT / BYGGPLAN, cls.rot / BYGGPLAN)
 
     @classmethod
     def tearDownClass(cls):
@@ -80,6 +82,7 @@ class Deploybygget(unittest.TestCase):
         r = kor(self.rot, "--reservationer")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         html = (self.rot / SIDA).read_text(encoding="utf-8")
+        self.assertIn('"aktiva_byggare":["claude","codex"]', html)
         self.assertIn("prov-k8", html)
         self.assertIn("en rad som ska nå den publicerade sidan", html)
         # Deploybygget får aldrig checkas in oupptäckt.
@@ -214,6 +217,7 @@ class Deploybygget_med_riktig_data(unittest.TestCase):
         publiceras — den nollkonfigurerade statiska deployen hoppade över dem (404)."""
         self.assertFalse((self.dist / "vercel.json").exists())
         self.assertFalse((self.dist / "README.md").exists())
+        self.assertFalse((self.dist / "api").exists(), "Funktionskod får inte publiceras som statiska filer")
         # Granskningens N11: .gitignore hör till samma klass, och filen fanns inte före K8.
         self.assertFalse((self.dist / ".gitignore").exists())
         for kvar in ("KEYS_CONTRACT.md", "version.json", "src/layout.html", "v3/index.html",
@@ -221,7 +225,7 @@ class Deploybygget_med_riktig_data(unittest.TestCase):
             self.assertTrue((self.dist / kvar).exists(), kvar)
         # UTE_UR_DEPLOY ur build.mjs, plus utkatalogen själv: en utvecklares egen
         # sites-admin/node_modules/ ska inte göra provet falskt rött.
-        utanfor = {self.UT, "vercel.json", "README.md", ".gitignore", "node_modules", ".vercel"}
+        utanfor = {self.UT, "vercel.json", "README.md", ".gitignore", "node_modules", ".vercel", "api"}
         i_repot = {rel.as_posix()
                    for rel in (p.relative_to(ROOT / "sites-admin")
                                for p in (ROOT / "sites-admin").rglob("*") if p.is_file())
@@ -243,6 +247,7 @@ class Saneringen(unittest.TestCase):
             for d in ("sites-admin", "contracts", "docs/projekt/import"):
                 shutil.copytree(ROOT / d, rot / d)
             (rot / "docs/zeus").mkdir(parents=True)
+            shutil.copy2(ROOT / BYGGPLAN, rot / BYGGPLAN)
             fil = json.loads((ROOT / RESERVATIONER).read_text(encoding="utf-8"))
             fil["uppdrag"] = [{"id": "prov-l1", "vad": "ok",
                                "kedjesteg": ["docs/IMPLEMENTATION_STATUS.md",

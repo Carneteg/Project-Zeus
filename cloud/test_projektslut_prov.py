@@ -46,12 +46,13 @@ def case(version=0):
     canonical_mandat = mandat
     if version:
         kravhash = 'e' * 64
-        mandat = KNOWN_CRITERIA[:2]
-        canonical_mandat = {'designreferens': 'Saklig design', 'acceptanskriterier': mandat}
-        underlag.update(krav_id='22222222-2222-4222-8222-222222222222',
-                         kravhash=kravhash, designreferens='Saklig design',
+        mandat = KNOWN_CRITERIA[:3]
+        designreferens = 'https://example.org/design'
+        canonical_mandat = {'designreferens': designreferens, 'acceptanskriterier': mandat}
+        underlag.update(krav_id=4,
+                         kravhash=kravhash, designreferens=designreferens,
                          produktkrav={'version': version, 'sha256': kravhash,
-                                      'bestallda': KNOWN_CRITERIA[2:4], 'acceptans': KNOWN_CRITERIA[4:],
+                                      'bestallda': KNOWN_CRITERIA[3:4], 'acceptans': KNOWN_CRITERIA[4:],
                                       'tillagg': []})
     mandat_hash = postgres_sha(canonical_mandat)
     underlag.update(mandat_acceptanskriterier=mandat, mandat_kriteriehash=mandat_hash)
@@ -164,6 +165,14 @@ class ProjektslutProvTest(unittest.TestCase):
         self.underlag['produktkrav']['bestallda'].append('Ett ytterligare beslutat krav.')
         self.assertEqual('kravprofil_saknas', self.run_case()['code'])
         self.assertEqual(4, len(self.runner.calls))
+
+    def test_version_140_rejects_invalid_database_ids_before_probing(self):
+        self.underlag, self.signatur = case(1)
+        for invalid_id in (None, True, 0, -1, 2**63, 4.0, '4', PLAN):
+            with self.subTest(krav_id=invalid_id):
+                self.underlag['krav_id'] = invalid_id
+                self.assertEqual('arendeunderlag_ogiltigt', self.run_case()['code'])
+        self.assertFalse(self.runner.calls)
 
     def test_local_k4_success_cannot_be_substituted_for_a_server_receipt(self):
         self.runner.forge_pass = True

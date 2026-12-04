@@ -94,7 +94,9 @@ RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_grans
        'zeus_byggorder_forbedomning_underlag', 'zeus_byggorder_forbedomning_spara', 'zeus_forsok_logga',
        'zeus_byggorder_kontext', 'zeus_skyddsbrott_logga', 'zeus_bevis_logga', 'zeus_sjalv_granskad',
        'zeus_import_granskad', 'zeus_byggorder_granskningshinder', 'zeus_projekt_publicerad_moln',
-       'zeus_projekt_webblasarprov_moln', 'zeus_projekt_leveranskvitto_prova')
+       'zeus_projekt_webblasarprov_moln', 'zeus_projekt_leveranskvitto_prova',
+       # 400: kraven ur projektets kriterier, webbläsarprovets fakta och ärendet för ett kvitto som förblir ofullständigt.
+       'zeus_projekt_provkrav_moln_400', 'zeus_projekt_innehallsprov_moln_400', 'zeus_projekt_leveranskvitto_arende_400')
 BEVIS_SOKVAG = re.compile(r'^[0-9a-f-]{36}/[0-9a-f-]{36}/(fore|efter)-(desktop|mobil)-(ljus|mork)\.png$')
 
 
@@ -395,9 +397,205 @@ def priser_i_dom(dom):
     return len(traffar), traffar[:5]
 
 
-def webblasarprov(url, *, run=subprocess.run, binar=None):
+# 400: fakta om sidan för vilken projekttyp som helst. Databasen avgör ur projektets egna kriterier vilka som krävs
+# (zeus_order_provkrav_400); molnet räknar bara det som syns i den färdiga DOM:en efter sidans skript.
+MARKOR = re.compile(r'(?is)<([a-z][a-z0-9-]*)\b([^>]*?)\bdata-zeus-prov\s*=\s*(["\'])([a-z0-9][a-z0-9_-]{0,39})\3([^>]*)>(.*?)</\1\s*>')
+FORMULAR = re.compile(r'(?is)<form\b[^>]*>')
+LOSENORD = re.compile(r'(?i)<input\b[^>]*\btype\s*=\s*["\']?password\b')
+INLOGGNING = re.compile(r'(?i)<(a|button)\b[^>]*>\s*(logga in|log in|sign in)\s*</\1>')
+BETALLANK = re.compile(r'(?i)(?:href|action)\s*=\s*["\']https://(?:buy|checkout)\.stripe\.com/')
+BETALKNAPP = re.compile(r'(?i)<(a|button)\b[^>]*>\s*(köp|betala|beställ|förbeställ|till kassan|buy|checkout)\b[^<]{0,60}</\1>')
+OHANTERAT = re.compile(r'CONSOLE[(:]\d+\)?\].*Uncaught|Uncaught (?:\w*Error|exception|\(in promise\))')
+# Felgränser i ramverk och värdar: sidan svarar men visar ett fel i stället för innehållet. Allmänna ord prövas bara i
+# rubriker (<title>, h1, h2); i den synliga texten räknas bara kända felsidor, så att vanlig text om fel inte ger en brist.
+FELGRANS_RUBRIK = re.compile(r'(?i)application error|unhandled runtime error|something went wrong|internal server error|'
+                             r'this page could not be found|page not found|^\s*(?:404|500|502|503)\b')
+FELGRANS_SIDA = re.compile(r'(?i)application error: a client-side exception has occurred|unhandled runtime error|'
+                           r'404: not_found|500: internal_server_error|this serverless function has crashed|'
+                           r'function_invocation_failed|deployment_not_found')
+RUBRIKER = re.compile(r'(?is)<(title|h1|h2)\b[^>]*>(.*?)</\1\s*>')
+# Projektmallens orörda sida (projektmall/index.html): byggordern har inte ersatt den.
+MALLSIDA = 'Den första byggordern ersätter den här sidan.'
+API_SOKVAG = re.compile(r'^/[A-Za-z0-9._~/-]{0,200}$')
+WEBBPROV_TAL = r'(?<![\w.,])-?\d{1,9}(?:[  ]\d{3})*(?:[.,]\d+)?[  ]?'
+HTTP_S = 15
+
+
+def _text(fragment):
+    import html
+    text = re.sub(r'(?is)<(script|style)\b.*?</\1\s*>', ' ', fragment)
+    return re.sub(r'\s+', ' ', html.unescape(re.sub(r'(?s)<[^>]*>', ' ', text))).strip()
+
+
+VOID = frozenset('area base br col embed hr img input link meta param source track wbr'.split())
+DOLD_STIL = re.compile(r'(?i)(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse))\b')
+
+
+def synlig_dom(dom):
+    """400: den färdiga DOM:en utan delträd som inte visas: attributet hidden, inline display:none eller
+    visibility:hidden, <template>, <noscript> och innehållet i en stängd <details> utom dess <summary>. En inaktiv
+    flik som döljs med hidden räknas alltså inte. Döljs något bara med en CSS-klass syns det inte i --dump-dom; det
+    är en känd gräns. Kan DOM:en inte läsas blir resultatet tomt (inget räknas som synligt)."""
+    from html.parser import HTMLParser
+    rader = [0]
+    for i, c in enumerate(dom):
+        if c == '\n':
+            rader.append(i + 1)
+
+    class Lasare(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=False)
+            self.stack, self.dolda, self.antal = [], [], {}
+
+        def _pos(self):
+            rad, kol = self.getpos()
+            return rader[rad - 1] + kol
+
+        def _dold(self, tag, attrs):
+            a = {k.lower(): (v or '') for k, v in attrs}
+            if tag in ('template', 'noscript') or 'hidden' in a or DOLD_STIL.search(a.get('style', '')):
+                return True
+            # Innehållet i en stängd <details> visas inte, utom <summary>.
+            return self._i_stangd_details() and tag != 'summary'
+
+        def _i_stangd_details(self):
+            return bool(self.stack) and self.stack[-1][0] == 'details' and not self.stack[-1][3]
+
+        def _dold_text(self, langd):
+            # Text direkt i en stängd <details> (utanför <summary>) visas inte heller.
+            if self._i_stangd_details():
+                start = self._pos()
+                self.dolda.append((start, start + langd))
+
+        def handle_data(self, data):
+            self._dold_text(len(data))
+
+        def handle_entityref(self, name):
+            self._dold_text(len(name) + 2)
+
+        def handle_charref(self, name):
+            self._dold_text(len(name) + 3)
+
+        def handle_starttag(self, tag, attrs):
+            if tag in VOID:
+                return
+            start = self._pos()
+            oppen = tag != 'details' or any(k.lower() == 'open' for k, _ in attrs)
+            self.stack.append((tag, start, self._dold(tag, attrs), oppen))
+            self.antal[tag] = self.antal.get(tag, 0) + 1
+
+        def handle_endtag(self, tag):
+            if not self.antal.get(tag):
+                return
+            slut = dom.find('>', self._pos())
+            slut = len(dom) if slut < 0 else slut + 1
+            while self.stack:
+                t, start, dold, _ = self.stack.pop()
+                self.antal[t] -= 1
+                if dold:
+                    self.dolda.append((start, slut))
+                if t == tag:
+                    break
+
+    try:
+        lasare = Lasare()
+        lasare.feed(dom)
+        lasare.close()
+        for _, start, dold, _ in lasare.stack:
+            if dold:
+                lasare.dolda.append((start, len(dom)))
+    except Exception:
+        return ''
+    delar, pos = [], 0
+    for start, slut in sorted(lasare.dolda):
+        if start >= pos:
+            delar.append(dom[pos:start])
+            delar.append(' ')
+            pos = slut
+        elif slut > pos:
+            pos = slut
+    delar.append(dom[pos:])
+    return ''.join(delar)
+
+
+def webbprov_utslag(text, krav):
+    """387 i 400: varje beställd WEBBPROV-rad (text: literalen syns; tal: ett tal följt av enheten syns) -> sant/falskt."""
+    utslag = {}
+    for k in krav if isinstance(krav, list) else []:
+        if not isinstance(k, dict) or k.get('typ') != 'webbprov' or len(utslag) >= 5:
+            continue
+        ident, art, varde = k.get('id'), k.get('art'), k.get('varde')
+        if not isinstance(ident, str) or not isinstance(varde, str) or not varde:
+            continue
+        if art == 'text':
+            utslag[ident] = varde in text
+        elif art == 'tal':
+            utslag[ident] = re.search(WEBBPROV_TAL + re.escape(varde) + r'(?![\w])', text) is not None
+    return utslag
+
+
+def sidfakta(dom, logg='', krav=None):
+    """400: det som syns på den färdiga sidan: text, priser, data-zeus-prov (namn -> text), formulär (mallens låtsade
+    formulär mot example.invalid räknas inte), inloggning, betalning, felgräns, orörd mallsida, WEBBPROV-utslag och
+    ohanterade skriptfel ur webbläsarens logg."""
+    dom = dom[:2_000_000]
+    synlig = synlig_dom(dom)
+    antal, exempel = priser_i_dom(synlig)
+    markorer = {}
+    for m in MARKOR.finditer(synlig):
+        if len(markorer) >= 20:
+            break
+        markorer.setdefault(m.group(4).lower(), _text(m.group(6))[:80])
+    text = _text(synlig)
+    return {
+        'text_tecken': len(text),
+        'priser': antal, 'exempel': exempel, 'markorer': markorer,
+        'formular': len([f for f in FORMULAR.findall(dom) if 'example.invalid' not in f.lower()]),
+        'inloggning': len(LOSENORD.findall(dom)) + len(INLOGGNING.findall(dom)),
+        'betalning': len(BETALLANK.findall(dom)) + len(BETALKNAPP.findall(dom)),
+        'felgrans': (FELGRANS_SIDA.search(text) is not None
+                     or any(FELGRANS_RUBRIK.search(_text(m.group(2))) for m in RUBRIKER.finditer(synlig))),
+        'mall': MALLSIDA in text,
+        'webbprov': webbprov_utslag(text, krav),
+        'konsolfel': len([r for r in str(logg or '').splitlines() if OHANTERAT.search(r)]),
+    }
+
+
+class _SammaVard(Exception):
+    pass
+
+
+def http_hamta(url, *, timeout=HTTP_S, max_bytes=1_000_000):
+    """400: GET utan skript (statusen och kroppen). Bara projektets Vercel-adress; inga nycklar, inga kakor. En
+    omdirigering följs bara till samma värd; en annan värd ger statusen 'annan_vard'."""
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    vard = urllib.parse.urlsplit(url).hostname
+
+    class Omdirigering(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            if urllib.parse.urlsplit(urllib.parse.urljoin(req.full_url, newurl)).hostname != vard:
+                raise _SammaVard(newurl)
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+    oppnare = urllib.request.build_opener(Omdirigering)
+    req = urllib.request.Request(url, headers={'User-Agent': WEBBLASARE_UA, 'Accept': '*/*'})
+    try:
+        with oppnare.open(req, timeout=timeout) as r:  # noqa: S310 (adressen prövas av anroparen)
+            return r.status, r.read(max_bytes)
+    except _SammaVard:
+        return 'annan_vard', b''
+    except urllib.error.HTTPError as e:
+        return e.code, b''
+    except Exception:  # Nätet eller tidsgränsen: statusen kunde inte avgöras.
+        return None, b''
+
+
+def webblasarprov(url, *, run=subprocess.run, binar=None, krav=None, hamta=http_hamta):
     """376: Chrome i körningen öppnar url, kör sidans skript (också zeus-besok.js) och läser den färdiga DOM:en.
-    Returnerar {'gick', 'priser', 'exempel', 'orsak'}. Tom miljö (inga nycklar), bara projektets Vercel-adress."""
+    400: också sidans fakta (sidfakta), adressens HTTP-status och svaret från de API-sökvägar kraven nämner.
+    Returnerar {'gick', 'priser', 'exempel', 'orsak', ...fakta}. Tom miljö (inga nycklar), bara projektets Vercel-adress."""
     def nej(orsak):
         return {'gick': False, 'priser': 0, 'exempel': [], 'orsak': orsak}
     bas = url.split('?', 1)[0] if isinstance(url, str) else None
@@ -409,6 +607,7 @@ def webblasarprov(url, *, run=subprocess.run, binar=None):
     with tempfile.TemporaryDirectory(prefix='zeus-leverans-', ignore_cleanup_errors=True) as tmp:
         args = [binar, '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
                 '--disable-extensions', f'--user-data-dir={tmp}/profil', f'--user-agent={WEBBLASARE_UA}',
+                '--enable-logging=stderr', '--v=0',
                 f'--virtual-time-budget={WEBBLASARE_BUDGET_MS}', '--dump-dom', url]
         try:
             p = run(args, capture_output=True, timeout=WEBBLASARE_S,
@@ -418,8 +617,33 @@ def webblasarprov(url, *, run=subprocess.run, binar=None):
     dom = p.stdout.decode('utf-8', 'replace') if isinstance(p.stdout, bytes) else str(p.stdout or '')
     if p.returncode != 0 or not dom.strip():
         return nej(f'webbläsaren gav ingen sida (kod {p.returncode})')
-    antal, exempel = priser_i_dom(dom[:2_000_000])
-    return {'gick': True, 'priser': antal, 'exempel': exempel, 'orsak': None if antal else 'inga priser på sidan'}
+    logg = p.stderr.decode('utf-8', 'replace') if isinstance(p.stderr, bytes) else str(getattr(p, 'stderr', '') or '')
+    fakta = sidfakta(dom, logg, krav)
+    resultat = {'gick': True, **fakta,
+                'orsak': None if fakta['priser'] or krav is not None else 'inga priser på sidan'}
+    if krav is not None:
+        status, _ = hamta(bas.rstrip('/') + '/')
+        resultat['annan_vard'] = status == 'annan_vard'
+        resultat['http_status'] = status if isinstance(status, int) else None
+        api = {}
+        for k in krav if isinstance(krav, list) else []:
+            sokvag = k.get('sokvag') if isinstance(k, dict) and k.get('typ') == 'api' else None
+            if not isinstance(sokvag, str) or not API_SOKVAG.fullmatch(sokvag) or len(api) >= 5:
+                continue
+            st, kropp = hamta(bas.rstrip('/') + sokvag)
+            st = st if isinstance(st, int) else None
+            try:
+                json.loads(kropp.decode('utf-8'))
+                ar_json = True
+            except (ValueError, UnicodeDecodeError, AttributeError):
+                ar_json = False
+            api[sokvag] = {'status': st, 'json': ar_json}
+        resultat['api'] = api
+    return resultat
+
+
+FAKTA_NYCKLAR = ('gick', 'http_status', 'annan_vard', 'text_tecken', 'konsolfel', 'felgrans', 'mall', 'priser',
+                 'formular', 'betalning', 'inloggning', 'markorer', 'api', 'webbprov', 'exempel', 'orsak')
 
 
 def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblasarprov,
@@ -468,26 +692,70 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
     if not isinstance(nyckel, str) or not KVITTO_NYCKEL.fullmatch(nyckel):
         return utfall('ofullstandig', 'databasen gav inget leveranskvitto med nyckel; webbläsarprovet görs inte',
                       'vercel_success', kvitto)
-    resultat = prov(f'{url}/?utm_source={LEVERANS_MARKOR}&utm_content={nyckel}')
-    if not isinstance(resultat, dict):
-        resultat = {'gick': False, 'orsak': 'webbläsarprovet gav inget svar'}
-    gick = resultat.get('gick') is True
-    priser = resultat.get('priser') if gick and type(resultat.get('priser')) is int else 0
-    exempel = [str(e)[:80] for e in (resultat.get('exempel') or []) if str(e).strip()][:5] if gick else []
-    kvitto = db.rpc('zeus_projekt_webblasarprov_moln', {'p_order': order['order_id'], 'p_adress': url, 'p_gick': gick,
-                                                        'p_priser': max(0, min(100000, priser)), 'p_exempel': exempel})
-    varv = max(0, int(besok_vanta_s // max(1, besok_intervall_s)))
-    for _ in range(varv):
-        if not gick or not isinstance(kvitto, dict) or kvitto.get('status') == 'klar' \
-                or 'besoksrad' not in (kvitto.get('saknas') or []):
-            break
-        sleep(besok_intervall_s)
-        kvitto = db.rpc('zeus_projekt_leveranskvitto_prova', {'p_order': order['order_id']})
+    adress_med_markor = f'{url}/?utm_source={LEVERANS_MARKOR}&utm_content={nyckel}'
+    # 400: kraven ur projektets egna kriterier. En databas utan 400 (funktionen saknas) ger 376:s prov med priser.
+    try:
+        krav = db.rpc('zeus_projekt_provkrav_moln_400', {'p_order': order['order_id']})
+    except Exception as exc:  # Databasen utan 400, eller ett nej: 376:s väg. Orsaken loggas.
+        print(f'Leveranskvittot: provkraven (400) kunde inte läsas, 376:s prov görs: {type(exc).__name__}: '
+              f'{str(exc)[:200]}', file=sys.stderr)
+        krav = None
+    krav = krav.get('krav') if isinstance(krav, dict) and isinstance(krav.get('krav'), list) else None
+
+    def ett_prov():
+        if krav is None:
+            resultat = prov(adress_med_markor)
+        else:
+            resultat = prov(adress_med_markor, krav=krav)
+        if not isinstance(resultat, dict):
+            resultat = {'gick': False, 'orsak': 'webbläsarprovet gav inget svar'}
+        gick = resultat.get('gick') is True
+        if krav is None:
+            priser = resultat.get('priser') if gick and type(resultat.get('priser')) is int else 0
+            exempel = [str(e)[:80] for e in (resultat.get('exempel') or []) if str(e).strip()][:5] if gick else []
+            kv = db.rpc('zeus_projekt_webblasarprov_moln', {'p_order': order['order_id'], 'p_adress': url, 'p_gick': gick,
+                                                           'p_priser': max(0, min(100000, priser)), 'p_exempel': exempel})
+        else:
+            fakta = {k: resultat[k] for k in FAKTA_NYCKLAR if k in resultat}
+            fakta['gick'] = gick
+            fakta['exempel'] = [str(e)[:80] for e in (resultat.get('exempel') or []) if str(e).strip()][:5] if gick else []
+            kv = db.rpc('zeus_projekt_innehallsprov_moln_400', {'p_order': order['order_id'], 'p_adress': url,
+                                                               'p_fakta': fakta})
+        return resultat, gick, kv
+
+    def besok_vanta(gick, kv):
+        for _ in range(max(0, int(besok_vanta_s // max(1, besok_intervall_s)))):
+            if not gick or not isinstance(kv, dict) or kv.get('status') == 'klar' \
+                    or 'besoksrad' not in (kv.get('saknas') or []):
+                break
+            sleep(besok_intervall_s)
+            kv = db.rpc('zeus_projekt_leveranskvitto_prova', {'p_order': order['order_id']})
+        return kv
+
+    resultat, gick, kvitto = ett_prov()
+    kvitto = besok_vanta(gick, kvitto)
+    if krav is not None and not (isinstance(kvitto, dict) and kvitto.get('status') == 'klar'):
+        # 400: ett nytt prov innan kvittot lämnas ofullständigt (sidans data kan ha laddats sent, besöket gått förlorat).
+        resultat, gick, kvitto = ett_prov()
+        kvitto = besok_vanta(gick, kvitto)
+    if krav is not None:
+        # 400: kvittots ärende: öppnas för ett ofullständigt kvitto (och för det generiska provet), stängs när klart.
+        # Svepet zeus-leveranskvitto-400 gör samma sak om körningen avbröts här.
+        innehall = kvitto.get('innehall') if isinstance(kvitto, dict) else None
+        try:
+            kv = db.rpc('zeus_projekt_leveranskvitto_arende_400', {'p_order': order['order_id']})
+            if isinstance(kv, dict):
+                kvitto = {'innehall': innehall, **kv} if innehall is not None and 'innehall' not in kv else kv
+        except Exception:  # Svepet tar det; kedjan stoppas aldrig av ärendet.
+            pass
     if isinstance(kvitto, dict) and kvitto.get('status') == 'klar':
         return utfall('klar', f'leveransen är klar: alla tio värden finns för {sha[:12]} på {url}',
                       'vercel_success', kvitto)
     saknas = ', '.join(str(s) for s in (kvitto.get('saknas') if isinstance(kvitto, dict) else None) or ['okänt'])
     orsak = '' if gick else f" (webbläsarprovet: {str(resultat.get('orsak') or 'gick inte')[:120]})"
+    brister = (kvitto.get('innehall') or {}).get('brister') if isinstance(kvitto, dict) else None
+    if gick and isinstance(brister, list) and brister:
+        orsak = ' (provet: ' + '; '.join(str(b) for b in brister)[:200] + ')'
     return utfall('ofullstandig', f'leveranskvittot för {sha[:12]} på {url} är ofullständigt; saknas: {saknas}{orsak}',
                   'vercel_success', kvitto)
 
@@ -539,8 +807,14 @@ GRANSKA_INGEN_CI = (
     'kod utan att ordern kräver det. ')
 
 
+# Växelns 409 när alla granskarkandidater flaggat (index.ts): "växeln HTTP 409 internt_fel: <leverantör>/<modell>:
+# governance_escalation: [GOVERNANCE_FLAG] ...". Bara den formen blir ett underkänt utlåtande; allt annat är fel som förut.
+STYRFLAGGA = re.compile(
+    r'^växeln HTTP 409 internt_fel: ([a-z0-9_]+/[A-Za-z0-9._:-]+): governance_escalation: (\[GOVERNANCE_FLAG\].*)$', re.S)
+
+
 def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis=None, ci_lage='gron',
-            familjer=None, dolj=None):
+            familjer=None, dolj=None, orderbilagor=()):
     """(godkand, motivering, utslag). 203 (F39): godkänt kräver att granskaren godkänner och att varje
     kriterium har ett utslag och är uppfyllt. Ett svar utan giltigt utlåtande underkänns.
 
@@ -557,9 +831,28 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
             + ('\n\n## Bevis\n' + bevis if bevis else '')
             + '\n\n## Diff\n```diff\n' + diff + '\n```')
     system = GRANSKA_SYSTEM if ci_lage == 'gron' else GRANSKA_SYSTEM.replace('CI är grön. ', GRANSKA_INGEN_CI)
-    svar = client.create(system=system, messages=[{'role': 'user', 'content': text}],
-                         tools=[GRANSKA_TOOL], tool_choice={'type': 'auto'},
-                         max_tokens=2500, **({'las_familjer': familjer} if familjer else {}))
+    if orderbilagor:
+        sokvagar = ', '.join(f'`{path}`' for path in orderbilagor)
+        system += (f' Zeus har kontrollerat att följande exakta sökvägar är orderns tekniska PR-bilagor: {sokvagar}. '
+                   'De hör till ordern även om listan över produktfiler inte nämner dem. '
+                   'Granska bilagornas innehåll och all kod som visas i diffen. '
+                   'Övriga sökvägar omfattas av orderns vanliga regel.')
+    try:
+        svar = client.create(system=system, messages=[{'role': 'user', 'content': text}],
+                             tools=[GRANSKA_TOOL], tool_choice={'type': 'auto'},
+                             max_tokens=2500, **({'las_familjer': familjer} if familjer else {}))
+    except pb.ByggFel as exc:
+        flagga = STYRFLAGGA.match(str(exc))
+        if not flagga:
+            raise
+        # G0-körning 2 (rökprovet 41f7adae, 2026-12-03): granskaren svarade med [GOVERNANCE_FLAG], och Växeln gav 409
+        # när alla kandidater hade flaggat. Flaggan är granskarens omdöme om leveransen: utlåtandet blir underkänt med
+        # flaggtexten som fynd för varje kriterium, inte ett tekniskt fel. Den flaggande modellen (Växelns svar bär den
+        # först) räknas som granskare, så att familjen prövas som för ett vanligt utlåtande.
+        client.modeller.add(flagga.group(1))
+        skal = dolj(flagga.group(2).strip())
+        mot = ('Granskaren underkände med en styrflagga: ' + skal)[:2000]
+        return False, mot, [{'nr': int(k['nr']), 'uppfyllt': False, 'motivering': skal[:500]} for k in kriterier]
     for b in svar['content']:
         if isinstance(b, dict) and b.get('type') == 'tool_use' and b.get('name') == 'utlatande':
             inp = b.get('input') if isinstance(b.get('input'), dict) else {}
@@ -763,10 +1056,13 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         except OSError:
             journaltext = None
         som_i_basen(journal)
+    orderfil_blob = None
     if orderfil_i_pr:
         p = wt / orderfil
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(ordertext, encoding='utf-8')
+        if automerge:
+            orderfil_blob = git(gitdir, wt, 'hash-object', '--no-filters', str(p), run=run).strip()
     entries = changed_entries(gitdir, wt, base, run=run)
     if not [e for e in entries if e[2] not in (pb.ORDERFIL, orderfil)]:
         raise pb.ByggFel('byggaren ändrade inga filer')
@@ -855,7 +1151,25 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         vald = order.get('granskare')
         familjer = None
         fel = None
-        if vald is None and granskarfamiljer is not None:
+        orderbilagor = []
+        if automerge and imp is None:
+            for status, mode, path in entries:
+                if path not in (journal, orderfil):
+                    continue
+                try:
+                    if path == orderfil:
+                        blob = git(gitdir, wt, 'rev-parse', f'{head}:{path}', run=run).strip()
+                        styrkt = orderfil_blob is not None and blob == orderfil_blob
+                    else:
+                        journalrader = git(gitdir, wt, 'show', f'{head}:{path}', run=run).splitlines()
+                        styrkt = any(rad.startswith(pb.journal_rubrik(order)) for rad in journalrader)
+                except (pb.ByggFel, UnicodeError):
+                    styrkt = False
+                if status not in ('A', 'M') or mode != '100644' or not styrkt:
+                    fel = f'Orderbilagan {path} kunde inte styrkas för den inlämnade revisionen.'
+                    break
+                orderbilagor.append(path)
+        if not fel and vald is None and granskarfamiljer is not None:
             byggmodeller = utfall['modeller']
             byggfamiljer = {modell.partition('/')[0] for modell in byggmodeller}
             if diff_kortad or re.search(r'^Binary files .* differ$', diff, flags=re.MULTILINE):
@@ -875,12 +1189,12 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                     familjer = [familj for familj in tillgangliga if familj not in byggfamiljer][:20]
             if not familjer and not fel:
                 fel = 'Ingen granskarfamilj skild från den faktiska byggaren är tillgänglig.'
-        if vald is not None or familjer:
+        if not fel and (vald is not None or familjer):
             granskare = vaxel_factory('granska', 'zeus_projektgranskning_v1')
             try:
                 ok, mot, utslag = granska(order, granskare, diff, rader, utfall['sammanfattning'],
                                           kontext.get('kriterier'), bevistext, ci_lage=lage, familjer=familjer,
-                                          dolj=skydd.dolj)
+                                          dolj=skydd.dolj, orderbilagor=orderbilagor)
             except pb.ByggFel:
                 if vald is not None and not rad:
                     raise
