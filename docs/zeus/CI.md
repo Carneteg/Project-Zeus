@@ -45,7 +45,7 @@ Basen (14–24 minuter) är densamma i varje del, så ett slutprov möter samma 
 
 Fem delar kostar fler Actions-minuter per full körning än ett jobb (ungefär 130–220 mot 76–120), eftersom basen byggs fem gånger. I gengäld går ingen körning förlorad vid tidsgränsen, och en körning där kedjan inte behövs kostar två korta jobb.
 
-410 (egen driftlik bas som 405:s, med 408 och 409, och nio mutationsprov, cirka 4 minuter lokalt på PG16) lades i `slut-2`, som hade mest marginal på de senast redovisade körningarna (43 minuter mot 68–75 för de andra). Numret står före 384 och 401 i tabellen och före 401 i `SLUTPROV`, så att raden fortfarande slutar på "384, 401 |" och `SLUTPROV` på 401. 409 (#1339) står närmast före 410 i båda listorna.
+410 (egen driftlik bas som 405:s, med 408 och 409, och tio mutationsprov, cirka 4 minuter lokalt på PG16) lades i `slut-2`, som hade mest marginal på de senast redovisade körningarna (43 minuter mot 68–75 för de andra). Numret står före 384 och 401 i tabellen och före 401 i `SLUTPROV`, så att raden fortfarande slutar på "384, 401 |" och `SLUTPROV` på 401. 409 (#1339) står närmast före 410 i båda listorna.
 
 408 (egen driftlik bas som 404:s, cirka 5 minuter lokalt på PG16) lades i `slut-1`, eftersom 405 och 406 lägger sina i `slut-2` och `slut-3`. Numret står före 399 och 400 i tabellen, så att raden fortfarande slutar på "399, 400 |".
 

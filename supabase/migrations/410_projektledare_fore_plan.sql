@@ -173,10 +173,10 @@ begin
       return exists (select 1 from zeus_byggplaner b where b.project_id = p_projekt
                      and b.status in ('godkand', 'klar') and b.beslutad_at is not null);
     when 'agarbeslut_besvarat' then
-      -- Klart bara när just det refererade kortet hör till projektet och har ett svar (183:s statusar utom vantar).
+      -- Klart bara när just det refererade kortet hör till projektet och har ett svar (253:s CHECK på status utom vantar).
       -- Saknad referens, saknat kort och ett kort i ett annat projekt är aldrig klart.
       return exists (select 1 from zeus_agarbeslut b where b.id = nullif(p_ref ->> 'agarbeslut_id', '')::uuid
-                     and b.project_id = p_projekt and b.status in ('ja', 'nej', 'verkstalld', 'misslyckad', 'inaktuell'));
+                     and b.project_id = p_projekt and b.status in ('ja', 'nej', 'verkstalld', 'misslyckad', 'inaktuell', 'omklassificerad'));
     when 'leveranskvitton_fulla' then
       v_kv := zeus_projektslut_kvitton_390(p_projekt, nullif(p_ref ->> 'plan_id', '')::uuid);
       return v_kv is not null and (v_kv ->> 'kravs')::int > 0 and v_kv -> 'saknas' = '[]'::jsonb

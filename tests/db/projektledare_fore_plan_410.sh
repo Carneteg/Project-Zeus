@@ -6,18 +6,20 @@
 # som i drift, och därefter 408 och 409 i nummerordning, så att 410 installeras och återställs ihop med dem; 383, 391,
 # 392 och 393 är inte i drift och ingår inte).
 # 1. 410 installeras; självtestet 5/5 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/projektledare_fore_plan_410.sql, en transaktion som rullas tillbaka), 22 prov: Pant före första
+# 2. Beteendet (tests/db/projektledare_fore_plan_410.sql, en transaktion som rullas tillbaka), 23 prov: Pant före första
 #    planen (start, sparad baslinje och återanvänt ja, hinder hos zeus, stängt på kriteriet, planen, 390 tar vid), Vatten
 #    (lanseringsgrinden röd utan fullt kvitto, korten stoppar bara sin klass, hinder hos projektledaren och tobias,
 #    besvarat kort, juridik stoppar allt), Elpris (annonser utan mandat stoppas utan nytt kort, intern order läggs, kort
 #    för planen stoppar bara ordern utan nytt modellanrop), start utan godkänd idé och okända kriterier, kriteriet
 #    agarbeslut_besvarat (saknad referens, saknat kort, annat projekt, eget väntande, eget besvarat), taktlarm (teknik hos
-#    zeus utan ägarfråga) och V1→V2 (ett väntande kort för en ersatt plan blir inget ägarhinder).
+#    zeus utan ägarfråga), V1→V2 (ett väntande kort för en ersatt plan blir inget ägarhinder) och ett kort för en annan
+#    aktuell plan än den projektledaren arbetar i (behålls inte).
 # 3. Inga självtester som var gröna före 410 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 410 igen ger 5/5.
-# 5. Mutationsprov: nio ändringar i 410 (riktning stoppar order, produktbeviset alltid sant, fel ägare för baslinjen,
+# 5. Mutationsprov: tio ändringar i 410 (riktning stoppar order, produktbeviset alltid sant, fel ägare för baslinjen,
 #    hinder stängs aldrig, plankort stoppar inte ordern, mandatet prövas inte, inget återanvänt ja, kriteriet räknar
-#    ett saknat kort som besvarat, ett kort för en ersatt plan behålls) fäller beteendet.
+#    ett saknat kort som besvarat, ett kort för en ersatt plan behålls, ett kort för en annan aktuell plan behålls)
+#    fäller beteendet.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '410 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -103,9 +105,9 @@ echo '410 OK: installerad, självtestet 5/5 utan kvarlämnade rader, en andra in
 
 # ---------------------------------------------------------------- 2. beteendet
 beteende "$DB" "$TMP/prov" || { cat "$TMP/prov" >&2; fel 'beteendeprovet föll'; }
-test "$(antal_ok "$TMP/prov")" = 22 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 22/22'; }
+test "$(antal_ok "$TMP/prov")" = 23 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 23/23'; }
 test "$(rader "$DB")" = "$FORE" || fel 'beteendeprovet lämnade rader kvar'
-echo '410 OK: beteendet 22/22 (Pant före första planen, Vatten utan produktbevis och med kort som gäller annat, Elpris med blandat mandat, plankort, start och kriterier, kortets svar, taktlarm, V1→V2)'
+echo '410 OK: beteendet 23/23 (Pant före första planen, Vatten utan produktbevis och med kort som gäller annat, Elpris med blandat mandat, plankort, start och kriterier, kortets svar, taktlarm, V1→V2, annan plan)'
 
 # ---------------------------------------------------------------- 3. inga gröna sviter blir röda
 for s in $GRONA_FORE; do
@@ -136,11 +138,11 @@ open(dst, "w", encoding="utf-8").write(s.replace(gammal, ny))
 PY
   kopia "${DB}_fore" "$m"
   inst "$m" "$TMP/$1.sql" "mutationen $1 gick inte att installera"
-  if beteende "$m" "$TMP/$1.prov" && [ "$(antal_ok "$TMP/$1.prov")" = 22 ]; then
+  if beteende "$m" "$TMP/$1.prov" && [ "$(antal_ok "$TMP/$1.prov")" = 23 ]; then
     fel "mutationen $1 fälldes inte av beteendet"
   fi
   dropdb --if-exists -- "$m" >/dev/null 2>&1 || true
-  echo "410 OK: mutationen $1 fälls ($(antal_ok "$TMP/$1.prov")/22)"
+  echo "410 OK: mutationen $1 fälls ($(antal_ok "$TMP/$1.prov")/23)"
 }
 mutera m1 "when p_kortklass = 'riktning' then p_atgard = 'plan'" "when p_kortklass = 'riktning' then true"
 mutera m2 "WHEN 'produktbevis'::text THEN COALESCE(((f.plan_delar > 0) AND (f.plan_kvitton = f.plan_delar) AND (f.plan_slutlig IS NOT NULL)), false)" \
@@ -152,9 +154,11 @@ mutera m5 "when p_kortklass = 'plan' then p_atgard = 'bygge' and p_kortplan is n
 mutera m6 "     and not coalesce(zeus_projekt_mandat_tillater(p_projekt, p_atgard), false) then" "     and false then"
 mutera m7 "b.status in ('ja', 'verkstalld') and b.svar is distinct from 'nej'" "b.status in ('verkstalld') and b.svar is distinct from 'nej'"
 mutera m8 "      return exists (select 1 from zeus_agarbeslut b where b.id = nullif(p_ref ->> 'agarbeslut_id', '')::uuid
-                     and b.project_id = p_projekt and b.status in ('ja', 'nej', 'verkstalld', 'misslyckad', 'inaktuell'));" \
+                     and b.project_id = p_projekt and b.status in ('ja', 'nej', 'verkstalld', 'misslyckad', 'inaktuell', 'omklassificerad'));" \
   "      return not exists (select 1 from zeus_agarbeslut b where b.id = nullif(p_ref ->> 'agarbeslut_id', '')::uuid
                          and b.project_id = p_projekt and b.status = 'vantar');"
 mutera m9 "       and (x.byggplan_id is null or (x.byggplan_id = p_plan and exists (select 1 from zeus_byggplaner pl" \
   "       and (true or (x.byggplan_id = p_plan and exists (select 1 from zeus_byggplaner pl"
-echo '410 OK: nio mutationer fälls av beteendet'
+mutera m10 "       and (x.byggplan_id is null or (x.byggplan_id = p_plan and exists (select 1 from zeus_byggplaner pl" \
+  "       and (x.byggplan_id is null or (exists (select 1 from zeus_byggplaner pl"
+echo '410 OK: tio mutationer fälls av beteendet'

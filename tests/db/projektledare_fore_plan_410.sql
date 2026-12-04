@@ -317,7 +317,7 @@ do $kriterium$
 declare
   p constant uuid := '41000000-0000-4000-8000-000000000006';
   q constant uuid := '41000000-0000-4000-8000-000000000007';
-  k_eget uuid; k_annat uuid;
+  k_eget uuid; k_annat uuid; k_inaktuell uuid; k_omkl uuid;
   fore boolean;
 begin
   perform pg_temp.projekt(p, 'Prov 410 kriterium', '{}', 100);
@@ -338,8 +338,16 @@ begin
   perform set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', true);
   perform zeus_agarbeslut_svara(k_eget, 'nej', null);
   perform set_config('request.jwt.claims', '', true);
-  insert into prov410 values (20, 'Kriteriet agarbeslut_besvarat: eget väntande kort är inte klart, eget besvarat kort är klart',
-    not fore and zeus_projektledare_kriterium_410(p, 'agarbeslut_besvarat', jsonb_build_object('agarbeslut_id', k_eget)));
+  -- Två andra svar i 253:s CHECK: inaktuell och omklassificerad (253:s svep, vantar → omklassificerad).
+  k_inaktuell := pg_temp.kort(p, 'riktning', 'Prov 410 kriterium: inaktuellt kort', null);
+  k_omkl := pg_temp.kort(p, 'riktning', 'Prov 410 kriterium: omklassificerat kort', null);
+  update zeus_agarbeslut set status = 'inaktuell', besvarad_at = now() where id = k_inaktuell;
+  update zeus_agarbeslut set status = 'omklassificerad', omklassificerad_at = now(),
+    omklassificerad_skal = 'Prov 410: kortet var tekniskt och flyttades.' where id = k_omkl;
+  insert into prov410 values (20, 'Kriteriet agarbeslut_besvarat: eget väntande kort är inte klart; eget kort med nej, inaktuell eller omklassificerad är klart',
+    not fore and zeus_projektledare_kriterium_410(p, 'agarbeslut_besvarat', jsonb_build_object('agarbeslut_id', k_eget))
+    and zeus_projektledare_kriterium_410(p, 'agarbeslut_besvarat', jsonb_build_object('agarbeslut_id', k_inaktuell))
+    and zeus_projektledare_kriterium_410(p, 'agarbeslut_besvarat', jsonb_build_object('agarbeslut_id', k_omkl)));
 end $kriterium$;
 
 -- ---------------------------------------------------------------- taktlarm: teknik hos zeus, ingen ägarfråga
@@ -399,6 +407,28 @@ begin
     and not exists (select 1 from zeus_projektledare_hinder_410 where project_id = p and nyckel = 'agarbeslut:' || k_v1)
     and (select count(*) from zeus_agarbeslut) = kort_fore);
 end $v1v2$;
+
+-- ---------------------------------------------------------------- ett kort för en annan aktuell plan
+do $annanplan$
+declare
+  p constant uuid := '41000000-0000-4000-8000-00000000000a';
+  pa uuid; pb uuid;
+  k_b uuid;
+  behallen uuid;
+begin
+  perform pg_temp.projekt(p, 'Prov 410 annan plan', '{}', 100);
+  pa := pg_temp.plan(p, 'godkand', 1, 1);
+  pb := pg_temp.plan(p, 'forslag', 1, 2);
+  k_b := pg_temp.kort(p, 'riktning', 'Prov 410: budgeten för förslaget V2', pb);
+  -- Projektledaren väntade på kortet (p_behall) men arbetar i V1; grinden körs före frågan, som i 390:s steg.
+  behallen := zeus_projektledare_agargrind_410(p, pa, k_b);
+  insert into prov410 values (23, 'Annan plan: ett väntande kort för förslaget V2 behålls inte när projektledaren arbetar i V1 och stoppar inte ordern i V1',
+    k_b is not null
+    and behallen is null
+    and zeus_projektledare_sparr_410(p, 'bygge', pa) is null
+    and exists (select 1 from zeus_projektledare_hinder_410 where project_id = p and nyckel = 'agarbeslut:' || k_b
+                and atgardsklass = 'plan' and agare = 'tobias' and status = 'oppen'));
+end $annanplan$;
 
 select nr, text, ok from prov410 order by nr;
 rollback;
