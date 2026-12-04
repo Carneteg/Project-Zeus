@@ -1,0 +1,16 @@
+{
+  "id": "codex-elpriskollen-leveransdygn",
+  "vad": "Kontrollera leveransdygnet innan timpriser visas i dagens eller morgondagens sektion.",
+  "kedjesteg": "Elpriskollen K1/K3, webbläsarprov och källbunden produktpatch för #1249.",
+  "byggare": "codex",
+  "granskare": "fristående granskare på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "Ordinarie K3-webbläsarprov och test, K1-releaseverifieraren och dess test, överlämning med produktpatch och manifest samt denna uppdragsrad.",
+  "klart": "Fel leveransdygn för morgondagen ger tekniskt besked. Dagens timpriser står kvar. Nytt område återställer båda dygnens korrekta priser. Riktig 404 och tidigare tekniska fel provas separat.",
+  "beroenden": "#1298, 3a19a582717215fdd2cd3e370c9fd8cc16a20dd5. Före manifest a7d63082.",
+  "kraver_tobias": "Inget nytt affärsbeslut. Claude äger produkt-PR, produkt-CI och publicering.",
+  "lage": "Reproducerat i nätlös Chromium på 360 och 1280 px. Reservation i #143 och #1249.",
+  "gren": "codex/elpriskollen-leveransdygn",
+  "pr": null
+}
