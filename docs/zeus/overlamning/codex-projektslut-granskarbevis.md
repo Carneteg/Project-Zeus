@@ -21,3 +21,7 @@ Kör `sh tests/db/projektslut_verifierare_392.sh "$ZEUS_TEST_DB"` mot projektets
 ## Integration den 4 december
 
 #1275:s uppdaterade revision är integrerad. STATUS bevarar förälderns fullständiga driftmetadata och lägger endast till 398 som ej i drift. 398:s SQL, återställning, beteendeprov och provwrapper behåller exakt tidigare granskade innehåll från `5e4c614f36736a3d6c64fb57daa724b31670fa5a`. De egna reservationsradernas PR-nummer har kompletterats till 1287. 55 riktade Pythonprov och syntaxkontroll av 392/393:s skalskript passerar lokalt. Det är inte en ny full native PostgreSQL-körning: ordinarie full CI och fristående granskning ska slutföras på den nya exakta revisionen före merge. Föreschemats separata återställningsprov krävs fortfarande före eventuell drift. Bas och utkast behålls tills #1275 är verifierat mergad. Ingen produktionsmigration, aktivering eller modellkörning ingår.
+
+## Rättning av integrationsprov för 401
+
+Full CI 47290057043 hittade två globala förbud mot nummer 398 i tests/test_migration_401.py. Felet reproducerades lokalt (2 av 24 prov). 401:s egen reservation anger att den omnumrerades eftersom C7 redan äger 398. Testet kontrollerar nu att projektpulsens gamla STATUS-identitet, gren och SQL-/rollbacknamn inte ligger under 398; C7:s oberoende reservation tillåts. Reservation anmäld i #1243, kommentar 7405027120. Ingen ändring av 401:s SQL, återställning eller driftmetadata. Ny exakt granskning och full CI krävs före merge.

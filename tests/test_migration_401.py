@@ -244,7 +244,9 @@ class AterstallningOchListor(unittest.TestCase):
 
     def test_status_och_sha256(self):
         self.assertNotIn("401", STATUS["ej_i_drift"])
-        self.assertNotIn("398", STATUS["ej_i_drift"])
+        # 398 tillhör C7:s granskarbevis. Bara projektpulsens gamla identitet är förbjuden.
+        self.assertNotRegex(STATUS["driftordning"].get("398", "").lower(),
+                            r"projektpuls|projekt_tjanster_puls|tjänsteregistr")
         self.assertIn("401", STATUS["i_drift"])
         text = STATUS["driftordning"]["401"]
         self.assertIn(hashlib.sha256(SQL.encode()).hexdigest(), text)
@@ -254,7 +256,14 @@ class AterstallningOchListor(unittest.TestCase):
         self.assertEqual(RESERVATION["nummer"], 401)
         self.assertEqual(RESERVATION["agare"], "claude")
         self.assertEqual(RESERVATION["gren"], "claude/projekt-tjanster-puls")
-        self.assertFalse((ROOT / "docs/zeus/reservationer/migrationer/398.json").exists())
+        gammal = ROOT / "docs/zeus/reservationer/migrationer/398.json"
+        if gammal.exists():
+            annan = json.loads(gammal.read_text(encoding="utf-8"))
+            self.assertNotEqual(annan["gren"], RESERVATION["gren"])
+
+    def test_omnumreringen_lamnar_inga_gamla_projektpulsfiler(self):
+        for katalog in ("supabase/migrations", "supabase/rollback"):
+            self.assertFalse((ROOT / katalog / "398_projekt_tjanster_puls.sql").exists())
 
 
 if __name__ == "__main__":
