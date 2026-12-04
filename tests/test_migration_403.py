@@ -157,8 +157,9 @@ class AterstallningOchListor(unittest.TestCase):
         self.assertIn("6/6", PROV_SH)
 
     def test_status_sha256_och_advisors(self):
-        self.assertIn("403", STATUS["ej_i_drift"])
-        self.assertNotIn("403", STATUS["i_drift"])
+        # 403 är i drift sedan 2026-12-03 (zeus-drift-godkand run 47189852410, version 20261203195354).
+        self.assertNotIn("403", STATUS["ej_i_drift"])
+        self.assertIn("403", STATUS["i_drift"])
         text = STATUS["driftordning"]["403"]
         self.assertIn(hashlib.sha256(SQL.encode()).hexdigest(), text)
         self.assertIn(hashlib.sha256(ROLLBACK.encode()).hexdigest(), text)
