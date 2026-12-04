@@ -1,6 +1,6 @@
 # C7 Förbereda fristående projektgranskning
 
-PR #1257 på `codex/projektslut-kravunderlag` bygger på #1234 `a7cf672d24a3394470c3f5ecfcd25d564357d235`. Migration 397 reserverades efter en kontroll av 35 aktuella Git-träd. Ändringen för byggarfamiljer ligger i samma ännu odriftsatta migration. Codex bygger, fristående Codex-underagent granskar och Claude är reserv.
+PR #1257 på `codex/projektslut-kravunderlag` bygger på #1234 `e5aee63633d21635cfa79baf1f7a70ba768da201`. Migration 397 reserverades efter en kontroll av 35 aktuella Git-träd. Ändringen för byggarfamiljer ligger i samma ännu odriftsatta migration. Codex bygger, fristående Codex-underagent granskar och Claude är reserv.
 
 En styrkt 394-release för en aktiv 390-pilot utlöser ett nollbudgetuppdrag i `agent_tasks`. Ordinarie verifieraren kan hämta upp samma arbete om den positiva 394-raden redan fanns. Samma 394-uppgift kan bara få ett 397-uppdrag. 394:s befintliga bindningskontroll körs om för både läsning och sparande och omfattar aktuella krav, plan, mandat, nödstoppsläge och registrerat 393-kvitto.
 
@@ -13,5 +13,11 @@ En sparad händelse har ett stabilt bevis-ID. Samma claim får samma bevis-ID vi
 `sh tests/db/projektslut_verifierare_392.sh <lokal testdatabas>` använder befintlig kastbar 390/392/393/394-fixtur. PostgreSQL-provet kör de riktiga kö- och rapport-RPC:erna. Git- och Vercel-leverantörssignaler är fixturer där. Provet täcker också samtidigt sparande i 394 och försök till återställning, ett terminalt läsfel, saknad byggaridentitet samt fel, tillkommande och oidentifierad körningsproveniens. Provet anropar 324:s ordinarie RPC för att få riktiga hashnycklar och testade kostnadsfria överhopp och senare omdömen. Moln- och modellsvaren är tydligt märkta externa fixturer. `python -m unittest cloud.test_projektslut_kravunderlag` matar den riktiga Git-läsporten med objekt från ett lokalt Git-repo och fixtursvar i leverantörstransporten. Ingen provkörning kräver produktion, externa anrop eller modellbudget.
 
 Det sparade underlaget har `project_requirements_verified=false`. Ärendet står kvar öppet. Nästa projektsteg ägs av Codex och omfattar ett ordinarie val av en kompetent produktgranskare utanför familjerna i det bundna beviset och kan bära såväl frysta, observerade kriterier som faktisk releaseproveniens till 143. Den här uppgiften skapar ingen 143-granskningsrad eller leveransattest.
+
+### Integrationsprov den 4 december
+
+Codex sammanförde #1257 på `7a3bb77451ca2f7b2ce11918d28ff09899ae1214` med #1234:s granskade revision. Registret på den nya basen har kvar driftläget genom 404 och lägger till 397 som väntande migration. Båda grenarnas ändringar i arbetaren och 392:s provskript ingår.
+
+I en kastbar PostgreSQL 16.16 installerade Codex den sammanslagna källans X7-bas med 403 och 404 och körde 392:s ordinarie provskript. Det passerade genom 393, 394 och 397. 397:s tre självtester passerade. Provet styrkte köanspråk och omtag, avvisade återställning under pågående arbete och återställde sedan samma schema med bevarat bevis. Dessutom passerade 27 Pythonprov för projektavslut och syntaxkontrollen för de två skalskripten. Git- och leverantörssignalerna i databasprovet är fixturer. Fristående omdöme och GitHub CI följs på PR:ens slutrevision.
 
 [#1234](https://github.com/Carneteg/Project-Zeus/pull/1234) · [#1233](https://github.com/Carneteg/Project-Zeus/pull/1233) · [#143](https://github.com/Carneteg/Project-Zeus/issues/143)

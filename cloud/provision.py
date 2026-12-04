@@ -92,7 +92,10 @@ JOB_KEYS = {'project_id','slug','repo','team_id','lease','run_id','existing_proj
 
 def identity(job):
     # 237: the job also says whether the repository is imported; older databases do not send the key.
-    if (not isinstance(job, dict) or set(job) not in (JOB_KEYS, JOB_KEYS | {'importerad'}, JOB_KEYS | {'importerad', 'repo_id'})
+    # 401: an optional 'mall' names the project template (MALLAR); older databases do not send it.
+    if isinstance(job, dict) and 'mall' in job and job['mall'] not in MALLAR:
+        raise Blocked('system', 'configuration')
+    if (not isinstance(job, dict) or set(job) - {'mall'} not in (JOB_KEYS, JOB_KEYS | {'importerad'}, JOB_KEYS | {'importerad', 'repo_id'})
             or job.get('importerad', False) not in (True, False)
             or not (job.get('repo_id') is None or (isinstance(job['repo_id'], str) and re.fullmatch('[1-9][0-9]{0,19}', job['repo_id'])))
             or not _uuid(job['project_id']) or not _uuid(job['lease'])
@@ -655,6 +658,24 @@ def run_underlag_one(*, run_id, rpc, github_token, storage, request=bounded_requ
 
 MALL = Path(__file__).resolve().parents[1] / 'projektmall'
 MALL_MAX = 48000
+# 401: the project templates by name. Builder 4 (projektmall/ and the workflows) adds templates here and fills
+# mall_for_plan; this module only seeds the template the job names, and an unknown name is refused.
+MALLAR = {'statisk': MALL}
+
+
+def mall_for_plan(plan):
+    """401: the template name (a key in MALLAR) for an approved build plan (zeus_byggplaner: 'delar', 'motivering').
+
+    The interface is fixed: one argument (the plan as a dict, or None) and a name back. Until more templates exist
+    every plan gets the static template. Never raises: an unknown or malformed plan also gets 'statisk'."""
+    return 'statisk'
+
+
+def mall_rot(mall):
+    """401: the directory of a named template; an unknown name is a configuration error, never a fallback."""
+    if not isinstance(mall, str) or mall not in MALLAR:
+        raise Blocked('system', 'configuration')
+    return MALLAR[mall]
 
 
 def template_files(slug, root=MALL):
@@ -679,7 +700,7 @@ def template_files(slug, root=MALL):
     return files
 
 
-def seed_template(gh, path, job, marker, gate):
+def seed_template(gh, path, job, marker, gate, *, skip_ci=False):
     """Steg 3: projektmarkören och projektmallen (CI, prov, ORDER.md) i en commit ovanpå den enda
     initiala commiten, med en ref-uppdatering utan force. Byggets nycklar kan aldrig ändra CI;
     bara provisioneringen har behörigheten Workflows."""
@@ -693,7 +714,7 @@ def seed_template(gh, path, job, marker, gate):
     if status != 200 or not _sha(base_tree):
         raise Blocked('github', 'transport')
     entries = [{'path': rel, 'mode': '100644', 'type': 'blob', 'content': text}
-               for rel, text in template_files(job['slug'])]
+               for rel, text in template_files(job['slug'], mall_rot(job.get('mall') or 'statisk'))]
     entries.append({'path': 'ZEUS-PROJECT.json', 'mode': '100644', 'type': 'blob',
                     'content': json.dumps(marker, sort_keys=True) + '\n'})
     gate()
@@ -703,7 +724,8 @@ def seed_template(gh, path, job, marker, gate):
         gh.denied(status, tree)
     gate()
     status, candidate = gh.call(path + '/git/commits', method='POST', data={
-        'message': 'Bind repository to approved Zeus project ' + job['slug'] + ' (projektmall 1)',
+        'message': ('Bind repository to approved Zeus project ' + job['slug'] + ' (projektmall 1)'
+                    + (' [skip ci]' if skip_ci else '')),
         'tree': tree_sha, 'parents': [head]})
     candidate_sha = candidate.get('sha') if isinstance(candidate, dict) else None
     if status != 201 or not _sha(candidate_sha):
@@ -720,8 +742,8 @@ def seed_template(gh, path, job, marker, gate):
     return candidate_sha
 
 
-def prepare_own(job, *, gh, gate, vercel_token, request):
-    """186: the project's own private repository and a Vercel project bound to the whole repository.
+def prepare_own_repo(job, *, gh, gate, setup_token=None):
+    """Prepare the project's own private repository.
 
     The repository is created in the organisation only when missing. An existing repository is
     adopted only if its root marker names this project, or if it still holds nothing but the
@@ -729,13 +751,19 @@ def prepare_own(job, *, gh, gate, vercel_token, request):
     """
     org, name = job['repo'].split('/')
     path = '/repos/' + job['repo']
+    pinned_repo_id = job.get('repo_id')
     marker = {'schema': 1, 'project_id': job['project_id'], 'slug': job['slug']}
+    description = 'Privat källkod för ett projekt som Zeus bygger.'
+    if setup_token is not None:
+        description += ' Zeus setup ' + setup_token
     status, repo = gh.call(path)
     if status == 404:
+        if pinned_repo_id is not None:
+            raise Blocked('github', 'conflict')
         gate()
         status, created = gh.call('/orgs/' + org + '/repos', method='POST', data={
             'name': name, 'private': True, 'auto_init': True, 'has_wiki': False,
-            'description': 'Privat källkod för ett projekt som Zeus bygger.'})
+            'description': description})
         if status not in (201, 422):
             gh.denied(status, created)
         status, repo = gh.call(path)
@@ -745,6 +773,8 @@ def prepare_own(job, *, gh, gate, vercel_token, request):
             or repo.get('archived') or repo.get('disabled') or repo.get('default_branch') != 'main'
             or type(repo.get('id')) is not int or repo['id'] <= 0):
         raise Blocked('github', 'configuration')
+    if pinned_repo_id is not None and str(repo['id']) != pinned_repo_id:
+        raise Blocked('github', 'conflict')
     status, content = gh.call(path + '/contents/ZEUS-PROJECT.json?ref=main')
     if status == 200:
         try:
@@ -753,10 +783,12 @@ def prepare_own(job, *, gh, gate, vercel_token, request):
         except Exception:
             raise Blocked('github', 'conflict') from None
     elif status == 404:
+        if pinned_repo_id is not None or (setup_token is not None and repo.get('description') != description):
+            raise Blocked('github', 'conflict')
         status, commits = gh.call(path + '/commits?sha=main&per_page=2', maximum=1_000_000)
         if status != 200 or not isinstance(commits, list) or len(commits) != 1:
             raise Blocked('github', 'conflict')
-        seed_template(gh, path, job, marker, gate)
+        seed_template(gh, path, job, marker, gate, skip_ci=setup_token is not None)
         status, content = gh.call(path + '/contents/ZEUS-PROJECT.json?ref=main')
         try:
             if status != 200 or _json(base64.b64decode(content['content']), 1024) != marker:
@@ -770,6 +802,13 @@ def prepare_own(job, *, gh, gate, vercel_token, request):
     if status != 200 or not _sha(head):
         gh.denied(status, branch)
 
+    gate()
+    return str(repo['id']), head
+
+
+def prepare_own(job, *, gh, gate, vercel_token, request):
+    repo_id, head = prepare_own_repo(job, gh=gh, gate=gate)
+    org, name = job['repo'].split('/')
     gate()
     token = vercel_token(job, 'vercel') if callable(vercel_token) else vercel_token
     vc = API('vercel', token, request)
@@ -790,11 +829,11 @@ def prepare_own(job, *, gh, gate, vercel_token, request):
     if (not isinstance(project, dict) or project.get('name') != project_name
             or project.get('accountId') != job['team_id'] or project.get('rootDirectory') not in (None, '')
             or link.get('type') != 'github' or link.get('org') != org or link.get('repo') != name
-            or str(link.get('repoId')) != str(repo['id'])
+            or str(link.get('repoId')) != repo_id
             or not isinstance(project.get('id'), str) or not re.fullmatch('prj_[A-Za-z0-9]+', project['id'])):
         raise Blocked('vercel', 'conflict')
     gate()
-    return {'status': 'klar', 'repo_id': str(repo['id']), 'repo_sha': head, 'vercel_project': project['id']}
+    return {'status': 'klar', 'repo_id': repo_id, 'repo_sha': head, 'vercel_project': project['id']}
 
 
 def run_one(*, run_id, rpc, github_token, vercel_token, request=bounded_request):
@@ -815,6 +854,98 @@ def run_one(*, run_id, rpc, github_token, vercel_token, request=bounded_request)
     if (not isinstance(receipt,dict) or set(receipt)!={'project_id','status'}
             or receipt['project_id']!=job['project_id'] or receipt['status'] not in (result['status'],'blockerad')):
         raise Blocked('system','transport')
+    return receipt
+
+
+TJANST_JOB_KEYS = {'tjanst_id', 'project_id', 'team_id', 'vercel_project', 'env_namn', 'lease', 'run_id'}
+TJANST_MAX = 8000
+
+
+def tjanst_identity(job, run_id):
+    """401: one claimed project service. Every field is checked before any key is read."""
+    if (not isinstance(job, dict) or set(job) != TJANST_JOB_KEYS
+            or not _uuid(job['tjanst_id']) or not _uuid(job['project_id']) or not _uuid(job['lease'])
+            or type(job['run_id']) is not int or job['run_id'] != run_id
+            or not isinstance(job['team_id'], str) or not re.fullmatch('team_[A-Za-z0-9]+', job['team_id'])
+            or not isinstance(job['vercel_project'], str)
+            or not re.fullmatch('prj_[A-Za-z0-9]+', job['vercel_project'])
+            or not isinstance(job['env_namn'], str) or not re.fullmatch('[A-Z][A-Z0-9_]{1,63}', job['env_namn'])):
+        raise Blocked('system', 'configuration')
+    return job
+
+
+def run_tjanst_env_one(*, run_id, rpc, request=bounded_request):
+    """401: set one project service's secret as an encrypted environment variable in the project's own Vercel project.
+
+    The database hands out one service under a lease (zeus_projekt_tjanst_ta_401). The Vercel key and the secret are
+    read through the server for exactly that lease (zeus_projekt_tjanst_nyckel_401, zeus_projekt_tjanst_varde_401;
+    Vault, audited without the value). The secret goes only into the request body to api.vercel.com: never into the
+    repository, a log line, an exception text or the result, which carries a fixed code only."""
+    job = rpc('zeus_projekt_tjanst_ta_401', {'p_run_id': run_id})
+    if job is None:
+        return {'status': 'tom_ko'}
+    job = tjanst_identity(job, run_id)
+    args = {'p_tjanst': job['tjanst_id'], 'p_lease': job['lease'], 'p_run_id': run_id}
+    try:
+        try:
+            token = rpc('zeus_projekt_tjanst_nyckel_401', args)
+            secret = rpc('zeus_projekt_tjanst_varde_401', args)
+        except Blocked:
+            raise
+        except Exception:
+            raise Blocked('system', 'credentials') from None
+        if not isinstance(secret, str) or not 8 <= len(secret) <= TJANST_MAX:
+            raise Blocked('system', 'credentials')
+        vc = API('vercel', token, request)
+        path = ('/v10/projects/' + job['vercel_project'] + '/env?upsert=true&teamId=' + job['team_id'])
+        status, svar = vc.call(path, method='POST', data={
+            'key': job['env_namn'], 'value': secret, 'type': 'encrypted', 'target': ['production', 'preview']})
+        secret = None
+        if status not in (200, 201):
+            vc.denied(status, svar)
+        result = {'ok': True}
+    except Blocked as error:
+        secret = None
+        result = {'ok': False, 'service': error.service, 'code': error.code}
+    except Exception:
+        # Any other failure still ends the lease with a fixed code; the exception text is never kept (it could
+        # quote the request body).
+        secret = None
+        result = {'ok': False, 'service': 'system', 'code': 'transport'}
+    receipt = rpc('zeus_projekt_tjanst_resultat_401', {**args, 'p_resultat': result})
+    if (not isinstance(receipt, dict) or receipt.get('tjanst_id') != job['tjanst_id']
+            or receipt.get('status') != ('satt' if result['ok'] else 'fel')):
+        raise Blocked('system', 'transport')
+    return {'status': receipt['status'], 'tjanst_id': job['tjanst_id'],
+            **({} if result['ok'] else {'code': result['code']})}
+
+
+def run_planrepo_one(*, run_id, rpc, github_token, request=bounded_request):
+    """383: repo and template only. Never call Vercel from this lease."""
+    job = rpc('zeus_planrepo_ta_383', {'p_run_id': run_id})
+    if job is None:
+        return None
+    if (not isinstance(job, dict) or set(job) != {'project_id', 'slug', 'repo', 'lease', 'run_id', 'setup_token'}
+            or not _uuid(job['project_id']) or not _uuid(job['lease']) or not _uuid(job['setup_token'])
+            or type(job['run_id']) is not int or job['run_id'] != run_id
+            or not own_repo(job['repo'], job['slug'])):
+        raise Blocked('system', 'configuration')
+    args = {'p_project': job['project_id'], 'p_lease': job['lease'], 'p_run_id': run_id}
+
+    def gate():
+        if rpc('zeus_planrepo_kontrollera_383', args) != job:
+            raise Blocked('system', 'configuration')
+
+    try:
+        gate()
+        gh = API('github', github_token(job, 'github'), request)
+        repo_id, sha = prepare_own_repo(job, gh=gh, gate=gate, setup_token=job['setup_token'])
+        result = {'status': 'repo_klar', 'repo_id': repo_id, 'repo_sha': sha}
+    except Blocked as error:
+        result = {'status': 'blockerad', 'code': error.code}
+    receipt = rpc('zeus_planrepo_resultat_383', dict(args, p_result=result))
+    if receipt != {'project_id': job['project_id'], 'status': result['status']}:
+        raise Blocked('system', 'transport')
     return receipt
 
 
@@ -853,6 +984,30 @@ def main():
             print(json.dumps(result, ensure_ascii=True))
             if result['status']=='tom_ko':
                 break
+        # 401: the projects' services (Stripe, e-mail, Supabase, API keys) into their own Vercel projects, from Vault
+        # through the server. Before migration 401 is installed the RPC does not exist; nothing above is affected.
+        try:
+            for _ in range(5):
+                result = run_tjanst_env_one(run_id=run, rpc=rpc)
+                print(json.dumps({'tjanst': result['status'], **({'code': result['code']} if 'code' in result else {})},
+                                 ensure_ascii=True))
+                if result['status'] == 'tom_ko':
+                    break
+        except Exception:
+            print('{"tjanst":"oklar"}')
+        planrepo_failed = False
+        try:
+            for _ in range(5):
+                result = run_planrepo_one(run_id=run, rpc=rpc, github_token=token)
+                if result is None:
+                    break
+                print(json.dumps(result, ensure_ascii=True))
+            rpc('zeus_planrepo_forlagg_383', {})
+        except Exception:
+            # The lease may have changed state. Leave repo work for reconciliation,
+            # but keep collecting underlag for projects on the independent read path.
+            planrepo_failed = True
+            print('{"planrepo":"oklar","code":"infrastructure_transport_or_configuration"}')
         # 237: the projects' own material, read-only, for the baseline (a bounded batch).
         key = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
         def underlag_token(job):
@@ -888,7 +1043,7 @@ def main():
                     break
         except Exception:
             print('{"underlag":"oklar"}')
-        return 0
+        return 1 if planrepo_failed else 0
     except Exception:
         print('{"status":"oklar","code":"infrastructure_transport_or_configuration"}')
         return 1

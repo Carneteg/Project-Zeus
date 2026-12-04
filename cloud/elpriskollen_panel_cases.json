@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "product": "elpriskollen",
+  "profiles": [
+    {
+      "id": "forsta_timavtalet",
+      "customer_type": "Hushåll med sitt första timprisavtal",
+      "technical_knowledge": "Van vid att läsa vanliga webbsidor. Obekant med elområden och elprisenheter.",
+      "need": "Se vad elen kostar i det egna området i dag och kunna förklara vad siffran betyder.",
+      "budget": "Vill få överblick över elkostnaden. Ingen ersättning eller betalning ingår i provet.",
+      "patience": "Vill få svar under ett kort avbrott i vardagen.",
+      "purchase_motivation": "Vill kunna planera hushållets elanvändning.",
+      "concerns": "Orolig för att läsa priset för fel område eller blanda ihop öre och kronor.",
+      "device": "mobile",
+      "prior_experience": "Har läst sin elräkning men använder sällan en prisjämförelsesida.",
+      "task_ids": [
+        "pris_eget_omrade"
+      ]
+    },
+    {
+      "id": "skiftarbetaren",
+      "customer_type": "Skiftarbetare som planerar hushållssysslor",
+      "technical_knowledge": "Hittar i vardagsappar men räknar sällan ihop priser själv.",
+      "need": "Välja när ett sammanhängande arbete som använder el kan börja.",
+      "budget": "Vill känna till dygnets billigaste alternativ innan arbetet startar.",
+      "patience": "Har någon minut att bestämma sig inför nästa arbetspass.",
+      "purchase_motivation": "Vill flytta elanvändning utan att behöva räkna på varje timme.",
+      "concerns": "Orolig för att ett föreslaget tillfälle bara är billigt en del av tiden.",
+      "device": "mobile",
+      "prior_experience": "Har tittat på dagens elpris tidigare, men aldrig planerat ett längre sammanhängande pass.",
+      "task_ids": [
+        "planera_tre_timmar"
+      ]
+    },
+    {
+      "id": "regelbunden_prislasare",
+      "customer_type": "Återkommande prisbesökare med elbil",
+      "technical_knowledge": "Van vid timpriser, elområden och webbläsare.",
+      "need": "Återanvända inställningen från ett tidigare besök och hitta en billig tid när bilen står hemma.",
+      "budget": "Vill minska den rörliga kostnaden för laddningen.",
+      "patience": "Förväntar sig en snabb kontroll innan bilen kopplas in.",
+      "purchase_motivation": "Vill göra regelbunden laddning billigare.",
+      "concerns": "Vill undvika att ett gammalt eller oväntat område råkar styra tidpunkten.",
+      "device": "desktop",
+      "prior_experience": "Har tidigare ställt in sitt elområde och besöker samma tjänst igen.",
+      "task_ids": [
+        "aterkomst",
+        "planera_tre_timmar"
+      ]
+    },
+    {
+      "id": "morgondagsplaneraren",
+      "customer_type": "Förälder som planerar morgondagens hushållssysslor",
+      "technical_knowledge": "Klarar vanliga mobilappar och skiljer på dagens och morgondagens priser.",
+      "need": "Avgöra om det går att planera morgondagen nu och veta när ett nytt försök är värt att göra.",
+      "budget": "Vill ha ett tillförlitligt pris innan en tidsplan låses.",
+      "patience": "Gör gärna ett nytt försök senare om det finns en konkret tid.",
+      "purchase_motivation": "Vill kunna flytta en planerad syssla när lägre pris finns.",
+      "concerns": "Orolig för att ett pris saknas och ändå ser ut som ett pris på noll.",
+      "device": "mobile",
+      "prior_experience": "Har använt timpris enstaka gånger men känner inte till när nästa dygn publiceras.",
+      "task_ids": [
+        "saknat_morgondagspris"
+      ]
+    },
+    {
+      "id": "flyttat_mellan_elomraden",
+      "customer_type": "Nyinflyttat hushåll med ett annat elområde än tidigare",
+      "technical_knowledge": "Van vid att läsa webbtabeller. Känner till att priser skiljer sig mellan områden.",
+      "need": "Få dagens pris för det nya elområdet och slippa göra om inställningen nästa gång.",
+      "budget": "Vill få rimligt beslutsunderlag utan att teckna en ny tjänst.",
+      "patience": "Kan göra en noggrann första kontroll men vill att återbesöket går fort.",
+      "purchase_motivation": "Vill förstå den nya bostadens löpande elkostnad.",
+      "concerns": "Orolig för att jämföra det nya boendet med priser för den gamla bostaden.",
+      "device": "desktop",
+      "prior_experience": "Har kollat elpriser i ett annat elområde före flytten.",
+      "task_ids": [
+        "pris_eget_omrade",
+        "aterkomst"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "pris_eget_omrade",
+      "instruction": "Du bor nu i elområde SE2. Ta reda på vad elen kostar där i dag mellan 18 och 19. Berätta vilket område, vilket värde och vilken enhet svaret gäller."
+    },
+    {
+      "id": "planera_tre_timmar",
+      "instruction": "Du behöver använda el i tre timmar i följd i dag i elområde SE2. Hela passet kan flyttas inom dygnet. Vilken start- och sluttid skulle du välja för lägsta sammanlagda elpris?"
+    },
+    {
+      "id": "aterkomst",
+      "instruction": "Vid ditt förra besök valde du elområde SE2. Du kommer tillbaka i samma webbläsare. Ta reda på vilket område dagens priser avser innan du pekar ut ett pris."
+    },
+    {
+      "id": "saknat_morgondagspris",
+      "instruction": "Du vill bestämma när du ska använda el i morgon. Kan du se ett pris för morgondagen nu? Om svaret är nej, berätta när du kan försöka igen och om du fortfarande kan läsa dagens priser."
+    }
+  ],
+  "qa_only": {
+    "acceptance_by_task": {
+      "pris_eget_omrade": {
+        "setup": "Skapa en ny webbläsarprofil. Ge dagens prisflöde ett kontrollerat svar med olika timvärden för SE2 och det förvalda området. Använd Stockholms tid.",
+        "expected": "Det rapporterade området är SE2, värdet för 18–19 motsvarar det kontrollerade SE2-svaret och enheten är öre/kWh. På mobil ryms uppgiften vid 360 px.",
+        "criteria": [
+          "K1",
+          "K5"
+        ]
+      },
+      "planera_tre_timmar": {
+        "setup": "Servera kontrollerade kvartsvärden för SE2. Välj ett dygn där de tre separat billigaste timmarna inte utgör det lägsta sammanhängande tretimmarsfönstret. Facit beräknas i QA från prisflödet.",
+        "expected": "Rapporterad start och sluttid täcker exakt fönstret med lägst sammanlagda timpris samma dag. Svaret motsvarar ett sammanhängande intervall.",
+        "criteria": [
+          "K2"
+        ]
+      },
+      "aterkomst": {
+        "setup": "Använd en ny isolerad profil. Gör och spara områdesvalet SE2 via den vanliga sidan under förberedelsen. Stäng sidan och öppna den på nytt i samma profil.",
+        "expected": "Vid första läsningen efter återkomst avser dagens synliga priser SE2 och matchar dess kontrollerade dagsdata.",
+        "criteria": [
+          "K1"
+        ]
+      },
+      "saknat_morgondagspris": {
+        "setup": "Servera dagens kontrollerade priser och ett 404-svar från morgondagens prisflöde. Använd en tid före publiceringsgränsen i Stockholm.",
+        "expected": "Sidan förmedlar att morgondagens priser kommer efter kl. 13.00, visar inget påhittat pris för morgondagen och behåller dagens priser synliga.",
+        "criteria": [
+          "K1",
+          "K3"
+        ]
+      }
+    },
+    "finding_types": {
+      "observed_functional_failure": "En observerad avvikelse från en beställd funktion. Upprepning på samma version och med samma förutsättningar krävs innan fyndet kan prövas för en arbetskö.",
+      "synthetic_preference": "En syntetisk preferens eller ett subjektivt omdöme. Får följas upp som hypotes i QA.",
+      "unknown": "Komplett bedömning saknas på grund av exempelvis otillgänglig källa, fel version eller frånvarande bevis.",
+      "real_customer_feedback": "Separat återkoppling från en faktisk kund med verifierad källa. Kan inte produceras av denna pilot."
+    },
+    "required_evidence": [
+      "release_or_content_identity",
+      "artifact_reference",
+      "recorded_at_utc",
+      "action_trace",
+      "observed_response"
+    ],
+    "rules": {
+      "functional_failure_requires": [
+        "reproduction_steps",
+        "reproduced"
+      ],
+      "reproduction_requires_same_version": true,
+      "eligible_for_technical_triage": [
+        "observed_functional_failure"
+      ],
+      "allowed_synthetic_findings": [
+        "observed_functional_failure",
+        "synthetic_preference",
+        "unknown"
+      ],
+      "requires_first_finding_reference_on_fixed_version": true
+    }
+  }
+}

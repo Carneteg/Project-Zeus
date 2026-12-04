@@ -1,0 +1,8 @@
+{
+  "nummer": 383,
+  "agare": "codex",
+  "gren": "codex/x6-planens-repokvitto",
+  "pr": null,
+  "syfte": "X6: bind uppdragsgenererade byggplaner till ett läskvitto vid samma commit.",
+  "status": "reserverad"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "codex-produktforslag-agentregel",
+  "vad": "Dokumentera ägarregeln i #1284: underagent föreslår, huvudagent granskar och Tobias beslutar produktleveransen, med versionsbunden modellredovisning.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "gren": "codex/produktforslag-agentregel",
+  "pr": 1285,
+  "kedjesteg": "G0, begripligt produktförslag till versionsbundet byggmandat",
+  "skrivomrade": "AGENTS.md och docs/zeus/ROLLER.md endast hänvisning till #1284-regeln; AGARBESLUT.md endast nytt ägarbeslut; docs/zeus/PRODUKTFORSLAG-AGENTER.md; egen uppdragsrad och överlämning.",
+  "lage": "Regelbeskrivningen och ägarprotokollet finns i PR #1285; runtimeinförandet är separat #1284. Vattenprovets expert klar, Styrelsen slog svarstaket två gånger.",
+  "klart": "Regeln har egen versionsgranskad PR och anger vad som återstår för runtimeinförandet."
+}

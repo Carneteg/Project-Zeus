@@ -34,6 +34,7 @@ async function show() {
       if(offset===1 && response.status===404){statusBox.textContent='Morgondagens priser kommer efter kl. 13.';continue;}
       if(!response.ok) throw Error();
       const records=await response.json(), sums=Array.from({length:24},()=>[]);
+      if (!records.every(x => new Date(x.time_start).toDateString() === d.toDateString())) throw Error();
       for (const x of records) sums[new Date(x.time_start).getHours()].push(x.SEK_per_kWh*100);
       const avg=sums.map(s=>s.reduce((a,b)=>a+b,0)/s.length);
       const cheap=Array.from(avg.keys()).sort((a,b)=>avg[a]-avg[b]).slice(0,3);
@@ -98,6 +99,23 @@ class BrowserTest(unittest.TestCase):
         broken = broken.replace("Kunde inte hämta priserna. Försök igen.", "TypeError")
         broken = broken.replace("url:location.origin+'/'", "url:location.href")
         self.assertEqual(self.run_page(broken), dict.fromkeys(probe.KEYS,"fail"))
+
+    def test_tomorrow_technical_errors_cannot_use_the_publication_notice(self):
+        wrong = HTML.replace("catch {alertBox.textContent=", """catch {
+          if(offset===1) {statusBox.textContent='Morgondagens priser kommer efter kl. 13.';continue;}
+          alertBox.textContent=""")
+        result = fixture_probe(wrong)["felhantering"]
+        self.assertEqual(result["status"], "fail")
+        for mode in probe.TOMORROW_ERRORS:
+            self.assertIn(mode, result["detail"])
+
+    def test_yesterdays_records_cannot_be_shown_as_tomorrows_prices(self):
+        broken = HTML.replace("if (!records.every(", "if (false && !records.every(")
+        receipt = fixture_probe(broken)["felhantering"]
+        self.assertEqual(receipt["status"], "fail")
+        self.assertIn("tomorrow_wrong_day", receipt["detail"])
+        for mode in ("tomorrow_http", "tomorrow_network", "tomorrow_invalid"):
+            self.assertNotIn(mode, receipt["detail"])
 
     def test_wrong_hourly_average_fails_its_own_requirement(self):
         actual = self.run_page(HTML.replace('avg[h].toFixed(1)', 'sums[h][0].toFixed(1)'))

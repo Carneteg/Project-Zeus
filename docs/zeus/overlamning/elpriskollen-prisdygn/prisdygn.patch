@@ -1,0 +1,68 @@
+diff --git a/app.js b/app.js
+--- a/app.js
++++ b/app.js
+@@ -1,4 +1,4 @@
+-import { OMRADEN, prisUrl, perTimme, billigaste, billigasteBlock, medel, tid, spann, spannText } from './elpris.js';
++import { OMRADEN, prisUrl, stockholmsTid, perTimme, billigaste, billigasteBlock, medel, tid, spann, spannText } from './elpris.js';
+
+ const valj = document.getElementById('omrade');
+ const ut = document.getElementById('dagar');
+@@ -12,9 +12,9 @@
+ function sparat() { try { return localStorage.getItem(NYCKEL); } catch { return null; } }
+ function spara(v) { try { localStorage.setItem(NYCKEL, v); } catch { /* inget */ } }
+
+-async function hamta(datum, omrade) {
++async function hamta(datum, omrade, dygnFramat) {
+   try {
+-    const r = await fetch(prisUrl(datum, omrade), { credentials: 'omit' });
++    const r = await fetch(prisUrl(datum, omrade, dygnFramat), { credentials: 'omit' });
+     if (!r.ok) return null;
+     return perTimme(await r.json());
+   } catch { return null; }
+@@ -68,12 +68,11 @@
+   ut.setAttribute('aria-busy', 'true');
+   ut.textContent = 'Hämtar priser…';
+   spannP.textContent = spannText(null);
+-  const idag = new Date();
+-  const imorgon = new Date(idag); imorgon.setDate(idag.getDate() + 1);
+-  const [a, b] = await Promise.all([hamta(idag, omrade), hamta(imorgon, omrade)]);
++  const nu = new Date();
++  const [a, b] = await Promise.all([hamta(nu, omrade, 0), hamta(nu, omrade, 1)]);
+   if (lasning !== senasteLasning) return;
+   spannP.textContent = spannText(spann(a));
+-  ut.replaceChildren(dag('I dag', a, idag.getHours()), dag('I morgon', b, null));
++  ut.replaceChildren(dag('I dag', a, stockholmsTid(nu).timme), dag('I morgon', b, null));
+   ut.removeAttribute('aria-busy');
+ }
+
+diff --git a/elpris.js b/elpris.js
+--- a/elpris.js
++++ b/elpris.js
+@@ -1,12 +1,22 @@
+ // Elpriskollen: rena funktioner för priser per timme. Används av app.js och av proven.
+ export const OMRADEN = ['SE1', 'SE2', 'SE3', 'SE4'];
+
+-export function prisUrl(datum, omrade) {
++const STOCKHOLMSKLOCKA = new Intl.DateTimeFormat('sv-SE', {
++  timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit',
++  hour: '2-digit', hourCycle: 'h23',
++});
++
++export function stockholmsTid(datum) {
++  const delar = Object.fromEntries(STOCKHOLMSKLOCKA.formatToParts(datum).map(({ type, value }) => [type, value]));
++  return { ar: Number(delar.year), manad: Number(delar.month), dag: Number(delar.day), timme: Number(delar.hour) };
++}
++
++export function prisUrl(datum, omrade, dygnFramat = 0) {
+   if (!OMRADEN.includes(omrade)) throw new Error('okänt elområde');
+-  const y = datum.getFullYear();
+-  const m = String(datum.getMonth() + 1).padStart(2, '0');
+-  const d = String(datum.getDate()).padStart(2, '0');
+-  return `https://www.elprisetjustnu.se/api/v1/prices/${y}/${m}-${d}_${omrade}.json`;
++  const { ar, manad, dag } = stockholmsTid(datum);
++  // Stega i den svenska kalendern, även när ett prisdygn är 23 eller 25 timmar.
++  const leveransdag = new Date(Date.UTC(ar, manad - 1, dag + dygnFramat)).toISOString().slice(0, 10);
++  return `https://www.elprisetjustnu.se/api/v1/prices/${leveransdag.slice(0, 4)}/${leveransdag.slice(5)}_${omrade}.json`;
+ }
+
+ // API:t ger kvartspriser. Slå ihop till timmedel i öre/kWh (utan moms och avgifter).
