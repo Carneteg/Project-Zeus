@@ -110,15 +110,31 @@ echo '409 OK: återställningen ger före-lägets schema, kan köras igen, och 4
 # Ordningen för en framtida installation av 396 hos en användare som redan har 409.
 $Q -d "$DB" -f "$DIR/agarvy_396_realtime_stub.sql" >/dev/null
 schema "$DB" >"$TMP/med409.sql"
-$Q -d "$DB" -f "$REPO/supabase/migrations/396_agarvy_realtid.sql" >/dev/null
+# 396:s CREATE TRIGGER uppdaterar DDL-vaktens ärende i samma session. Installationens COMMIT
+# gör dess privata signal synlig innan 409:s prov börjar. Spara alla ID:n som rollback ska bevara.
+signal_idn="select coalesce(array_agg(id order by id), '{}'::uuid[]) from realtime.messages"
+INSTALLERADE=$($Q -At -d "$DB" -f "$REPO/supabase/migrations/396_agarvy_realtid.sql" -c "$signal_idn
+  having bool_and(private and topic = 'zeus-agarvy' and extension = 'broadcast' and event = 'underlag_andrat'
+                  and payload is not distinct from jsonb_build_object('id', id))
+     and exists (select 1 from public.zeus_arende where kalla = 'ddl_vakt'
+                 and underlag->>'pid' = pg_backend_pid()::text and underlag->>'kommando' = 'CREATE TRIGGER')")
+test -n "$INSTALLERADE" || fel '396:s installation saknar DDL-vaktens ärende eller dess privata signal'
+echo "396: installationens committade signal-ID:n $INSTALLERADE"
 test "$($Q -At -d "$DB" -c "select count(*) from pg_trigger where tgfoid = 'public.zeus_agarvy_signal_396()'::regprocedure
   and tgname = 'zeus_agarvy_396' and tgenabled = 'O'")" = 19 || fel '396 saknar källtriggers efter 409'
 test "$(svit "$DB" zeus_selftest_planstopp_409)" = 4/4 || fel '409:s självtest med 396 installerad'
-PGOPTIONS="-c client_min_messages=notice" $Q -d "$DB" -f "$DIR/planstopp_409.sql" >"$TMP/med396" 2>&1 \
+# Lägg en läsning precis före beteendeprovets egen rollback. Alla tretton fall och rollback-satsen körs ordagrant.
+awk -v matning="select '396 före rollback ' || id from realtime.messages where id <> all (:'installerade'::uuid[]);" \
+  '/^rollback;$/ { print matning } { print }' "$DIR/planstopp_409.sql" >"$TMP/prov396.sql"
+PGOPTIONS="-c client_min_messages=notice" $Q -At -d "$DB" -v "installerade=$INSTALLERADE" -f "$TMP/prov396.sql" >"$TMP/med396" 2>&1 \
   || { cat "$TMP/med396" >&2; fel '409:s beteendeprov med 396 installerad'; }
 test "$(grep -c '409 OK:' "$TMP/med396")" = 13 || fel '409 gav inte 13/13 med 396 installerad'
-test "$($Q -At -d "$DB" -c 'select count(*) from realtime.messages')" = 0 || fel '409:s prov lämnade en signal efter rollback'
+test "$(grep -c '^396 före rollback ' "$TMP/med396")" = 1 || { cat "$TMP/med396" >&2; fel '409:s transaktion ska skapa exakt en ny signal'; }
+sed -n '/^396 före rollback /p' "$TMP/med396"
+EFTER_ROLLBACK=$($Q -At -d "$DB" -c "$signal_idn")
+test "$EFTER_ROLLBACK" = "$INSTALLERADE" || fel "409:s rollback ändrade signalerna ($INSTALLERADE före, $EFTER_ROLLBACK efter)"
+echo "396: signal-ID:n efter 409:s rollback $EFTER_ROLLBACK"
 $Q -d "$DB" -f "$REPO/supabase/rollback/396_agarvy_realtid.sql" >/dev/null
 schema "$DB" >"$TMP/utan396.sql"
 diff -u "$TMP/med409.sql" "$TMP/utan396.sql" || fel '396:s återställning ändrade 409:s schema'
-echo '396 och 409 OK: 19 signaltriggers, 409 gav 4/4 och 13/13, provets rollback lämnade noll signaler och återställningen av 396 gav tillbaka hela föregående schema'
+echo '396 och 409 OK: 19 signaltriggers, 409 gav 4/4 och 13/13, provets nya signal försvann vid rollback och återställningen av 396 gav tillbaka hela föregående schema'
