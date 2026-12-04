@@ -1,0 +1,15 @@
+{
+  "id": "codex-1295-mallintegrationsprov",
+  "vad": "Separat patch till1295:s verifierade integrationsfel: gemensamma instruktioner och mallstorlek.",
+  "kedjesteg": "G0: affärsprojektens projektmallar",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent för patchen; Claude gör slutlig PR-granskning efter integration",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "projektmall/AGENTS.md, projektmallar/vercel-api/AGENTS.md, projektmallar/supabase-app/AGENTS.md (byteidentiska med mainc0d2ad63), projektmallar/supabase-app/README.md (komprimera dokumentation med bevarade säkerhets-/merge-/konfigurationskrav), egen reservation och överlämning.",
+  "klart": "Båda observerade mallfelen reproducerade och åtgärdade med oförändrade MALL_MAX48000/marginal1024; provisionerade npm-prov och fristående patchgranskning. Claude integrerar i1295 och kör aktuell fullCI/slutgranskning.",
+  "lage": "80 mallblobbar matchade f6609726 före patchen. Likhetsfelet reproducerat mot mainregeln; full synkning gav47665>46976. Patchen ger46966 och8 mallprov gröna. Claudes gren är inte ändrad.",
+  "gren": "codex/1295-mallintegrationsprov",
+  "pr": null
+}
+
