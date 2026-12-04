@@ -206,6 +206,17 @@ and (zeus_installning('bygge.planera_auto') #>> '{}') = 'false';
 
 def setup(db):
     value = read_fixture(db)
+    # 408 (Tobias 2026-12-04): ägarens ja på idékortet svarar ja på en plan inom idébudgeten, prövat i
+    # tests/db/agarkort_408.sh. Det här provet gäller 383:s läskvitto och ägarens egen väg för planens ja
+    # (g0_forsta_byggorder.approval), så 408:s två plantriggrar står av i just den kastbara klonen.
+    db.execute("""
+do $$begin
+  if to_regprocedure('public.zeus_agarkort_plan_408()') is not null then
+    alter table public.zeus_agarbeslut disable trigger zeus_agarbeslut_agarkort_plan_408;
+    alter table public.zeus_projektanalys disable trigger zeus_projektanalys_agarkort_plan_408;
+  end if;
+end$$;
+""")
     db.execute("update zeus_installningar set varde=to_jsonb(:'org'::text) where nyckel='projekt.github_org';",
                org=REPO_ORG)
     assert db.json("select to_jsonb(zeus_projekt_kallrepo(:'p'::uuid));", p=value["project"]) is None
