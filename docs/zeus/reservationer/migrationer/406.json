@@ -1,0 +1,8 @@
+{
+  "nummer": 406,
+  "agare": "claude",
+  "gren": "claude/agarko-sparr-406",
+  "pr": null,
+  "syfte": "Spärrättningen (Tobias 2026-12-04: \"bygg spärrättningen\"). Två tekniska kort som 404 inte når blir ärenden hos ansvarig part: 269:s utredningskort i reservmallen (manuell rättning av Codex, utan kostnad, ärende från en teknisk vakt eller en körning utan kvitto under 403:s tröskel, utan ägarmarkering) går till codex, och stoppvaktens kort där ja bara väljer modell igen och släpper ett omförsök (253:s reservregel, utan kostnad) går till claude. Två rader i 404:s klasstabell och svepet zeus_agarko_svep_406 (status omklassificerad och ett ärende med kalla agarko_sparr, som 404), eftersom 269 verifierar att kortet väntar direkt efter sin insert. Ingen befintlig funktion ersätts och ingen rad skrivs vid installationen. 405 är claude/infra-start-405; 406 beror inte på den. Kräver 253, 269, 270, 403 och 404 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, docs/zeus/CI.md och legacy_pass_probe.py.",
+  "status": "reserverad"
+}

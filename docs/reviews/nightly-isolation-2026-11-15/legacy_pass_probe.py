@@ -206,6 +206,11 @@ def main():
                 # base does not reproduce with certainty. 401 only adds its own table, functions, an answer trigger and a
                 # cron job, and does not touch the three legacy consumers measured here.
                 continue
+            if number == 406:
+                # 406 builds on 404 (checked at its top: 404's exceptions and sweep by md5), which is skipped below. 406 only
+                # turns two kinds of technical cards in the owner's queue into tickets, not the three legacy consumers
+                # measured here.
+                continue
             if number == 404:
                 # 404 requires 401's and 403's production sources (checked at its top: zeus_projektpuls_401, 403's
                 # threshold and hindrance by md5), and both are skipped above. 404 only classifies new waiting rows in the

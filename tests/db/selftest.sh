@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:2 361:1 363:1 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:4 390:3 395:3 403:3 404:4 399:1 400:1 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:2 361:1 363:1 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:3 386:4 389:3 388:4 390:3 395:3 403:3 406:3 404:4 399:1 400:1 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -441,6 +441,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 403 (tekniska kort och små avstämningar) ändrar 401:s puls och prövas på en egen driftlik bas i slutprovet
   # (tests/db/tekniska_kort_403.sh).
   if [ "$(basename "$f")" = "403_tekniska_kort_auto.sql" ]; then continue; fi
+  # 406 (spärrättningen: utredningskort och stoppvaktens kort blir ärenden) bygger på 404 och prövas på en egen driftlik
+  # bas i slutprovet (tests/db/agarko_406.sh).
+  if [ "$(basename "$f")" = "406_agarko_rattning.sql" ]; then continue; fi
   # 404 (spärren mot tekniska frågor i ägarens kö) kräver 401 och 403 som i drift och prövas på en egen driftlik bas i slutprovet
   # (tests/db/agarko_404.sh).
   if [ "$(basename "$f")" = "404_agarko_sparr.sql" ]; then continue; fi
@@ -2777,6 +2780,11 @@ if hoppa 401; then :; elif ! sh "$DIR/projektpuls_401.sh" "$DB"; then echo "prov
 # kvarstående står kvar; 0,18 kr avstäms utan fråga men 10 kr blir fråga), gröna sviter och återställningen
 # (tests/db/tekniska_kort_403.sh).
 if hoppa 403; then :; elif ! sh "$DIR/tekniska_kort_403.sh" "$DB"; then echo "prov 403 misslyckades" >&2; fail=1; fi
+# 406: spärrättningen (Tobias 2026-12-04, "bygg spärrättningen"). På en egen driftlik bas med 403 och 404: installation,
+# självtest 8/8 utan kvarlämnade rader, en andra installation stoppas, beteendet 12/12 (driftens tre kort i efterbild,
+# tröskeln, stoppvaktens andra kort, cockpit och planens ja, 269:s egen väg, svepen och vyn), gröna sviter förblir gröna
+# och återställningen ger före-lägets schema (tests/db/agarko_406.sh).
+if hoppa 406; then :; elif ! sh "$DIR/agarko_406.sh" "$DB"; then echo "prov 406 misslyckades" >&2; fail=1; fi
 # 404: spärren mot tekniska frågor i ägarens kö (Tobias 2026-12-03). På en egen driftlik bas med 403: installation,
 # självtest 7/7, en andra installation stoppas, beteendet 12/12 (ett affärsprefix syns i kön, ett tekniskt prefix syns
 # inte men får ett ärende utan dubblett, ett okänt prefix väntar i kön och ger ett ärende, vattenbyggets tre korttyper
