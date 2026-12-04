@@ -1,0 +1,15 @@
+{
+  "id": "codex-ci-slutprov-balans-20261204",
+  "vad": "Fördela två tunga slutprov över befintliga CI-delar efter verifierad 75-minuterstimeout.",
+  "kedjesteg": "K4: undanröj teknisk CI-blockerare för godkända integrationer",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "tests/db/selftest.sh (endast339:2 till339:3 och358:2 till358:4), docs/zeus/CI.md (fördelning och uppmätta körningar), egen uppdragsrad och överlämning.",
+  "klart": "Alla slutprov finns exakt en gång, oförändrade provblock och obligatoriska kontroller, fristående GODKÄNN och full grön CI på exakt head.",
+  "kraver_tobias": "Inget nytt affärsbeslut; ingen drift eller ändring av obligatoriska grindar ingår.",
+  "lage": "Anmält i #1243 kommentar7406192841.75min i slut-2;339=8min10s och358=15min40s. Tider efter omfördelning måste verifieras i CI.",
+  "gren": "codex/ci-slutprov-balans-20261204",
+  "pr": null
+}
