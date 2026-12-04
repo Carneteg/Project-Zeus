@@ -2819,9 +2819,10 @@ if hoppa 405; then :; elif ! sh "$DIR/infra_start_405.sh" "$DB"; then echo "prov
 # förblir gröna och återställningen ger före-lägets schema (tests/db/planstopp_409.sh).
 if hoppa 409; then :; elif ! sh "$DIR/planstopp_409.sh" "$DB"; then echo "prov 409 misslyckades" >&2; fail=1; fi
 # 410: projektledaren (390) före första planen, ägargrinden per åtgärdsklass, produktbevis före lansering och hinder med
-# ägare, nästa försök och klart-kriterium (vd-provet 2026-12-04, #1334). På en egen driftlik bas med 405: självtestet 5/5
-# utan rader, beteendet 18/18 (Pant, Vatten, Elpris, plankort, start), gröna sviter förblir gröna, återställningen ger
-# före-lägets schema och sju mutationer fälls (tests/db/projektledare_fore_plan_410.sh).
+# ägare, nästa försök och klart-kriterium (vd-provet 2026-12-04, #1334). På en egen driftlik bas med 405, 408 och 409:
+# självtestet 5/5 utan rader, beteendet 22/22 (Pant, Vatten, Elpris, plankort, start, kortets svar, taktlarm, V1→V2),
+# gröna sviter förblir gröna, återställningen ger före-lägets schema och nio mutationer fälls
+# (tests/db/projektledare_fore_plan_410.sh).
 if hoppa 410; then :; elif ! sh "$DIR/projektledare_fore_plan_410.sh" "$DB"; then echo "prov 410 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do

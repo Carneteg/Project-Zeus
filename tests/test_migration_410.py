@@ -131,7 +131,7 @@ class Migration410(unittest.TestCase):
         self.assertIn("rollback;", PROV_SQL.strip().splitlines()[-1])
         self.assertIn("_pl410_", PROV_SQL)
         self.assertIn("zeus_selftest|zeus_selftest_*", PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9] ", PROV_SH)), 7)
+        self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9] ", PROV_SH)), 9)
 
     def test_listorna(self):
         self.assertIn("410", STATUS["ej_i_drift"])

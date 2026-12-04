@@ -3,17 +3,21 @@
 # ägare, nästa försök och klart-kriterium. Bara kastbara lokala databaser (zeus_selftest*). Inga nycklar, inga anrop
 # utåt. $1 kedjans databas: bara namnet används som prefix. Provet bygger en egen driftlik bas i driftens ordning
 # (scripts/isolerat_prov.bas_ordning till 410, med 382, 384, 385, 386, 388, 395, 399, 400, 401, 403, 404 och 405 sist
-# som i drift; 383, 391, 392, 393 och 408 är inte i drift och ingår inte).
+# som i drift, och därefter 408 och 409 i nummerordning, så att 410 installeras och återställs ihop med dem; 383, 391,
+# 392 och 393 är inte i drift och ingår inte).
 # 1. 410 installeras; självtestet 5/5 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/projektledare_fore_plan_410.sql, en transaktion som rullas tillbaka), 18 prov: Pant före första
+# 2. Beteendet (tests/db/projektledare_fore_plan_410.sql, en transaktion som rullas tillbaka), 22 prov: Pant före första
 #    planen (start, sparad baslinje och återanvänt ja, hinder hos zeus, stängt på kriteriet, planen, 390 tar vid), Vatten
 #    (lanseringsgrinden röd utan fullt kvitto, korten stoppar bara sin klass, hinder hos projektledaren och tobias,
 #    besvarat kort, juridik stoppar allt), Elpris (annonser utan mandat stoppas utan nytt kort, intern order läggs, kort
-#    för planen stoppar bara ordern utan nytt modellanrop), start utan godkänd idé och okända kriterier.
+#    för planen stoppar bara ordern utan nytt modellanrop), start utan godkänd idé och okända kriterier, kriteriet
+#    agarbeslut_besvarat (saknad referens, saknat kort, annat projekt, eget väntande, eget besvarat), taktlarm (teknik hos
+#    zeus utan ägarfråga) och V1→V2 (ett väntande kort för en ersatt plan blir inget ägarhinder).
 # 3. Inga självtester som var gröna före 410 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 410 igen ger 5/5.
-# 5. Mutationsprov: sju ändringar i 410 (riktning stoppar order, produktbeviset alltid sant, fel ägare för baslinjen,
-#    hinder stängs aldrig, plankort stoppar inte ordern, mandatet prövas inte, inget återanvänt ja) fäller beteendet.
+# 5. Mutationsprov: nio ändringar i 410 (riktning stoppar order, produktbeviset alltid sant, fel ägare för baslinjen,
+#    hinder stängs aldrig, plankort stoppar inte ordern, mandatet prövas inte, inget återanvänt ja, kriteriet räknar
+#    ett saknat kort som besvarat, ett kort för en ersatt plan behålls) fäller beteendet.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '410 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -65,7 +69,7 @@ $Q -d "$DB" -f "$DIR/supabase_stubs.sql" >/dev/null
 (cd "$REPO" && python3 -c "
 import sys; sys.path.insert(0, 'scripts'); import isolerat_prov as ip
 for f in ip.bas_ordning('.', 410): print(f or '-')") >"$TMP/ordning"
-for n in 357 382 384 385 386 388 389 390 395 399 400 401 403 404 405; do
+for n in 357 382 384 385 386 388 389 390 395 399 400 401 403 404 405 408 409; do
   grep -q "^supabase/migrations/${n}_" "$TMP/ordning" || fel "basen saknar $n"
 done
 while read -r f; do
@@ -78,7 +82,7 @@ while read -r f; do
 done <"$TMP/ordning"
 for n in 382_planverifiering 384_styrstopp_omplanering 385_agaruppdrag_utan_belagg 386_baslinje_omforsok \
          388_g0_intag_och_status 395_agarkort_godkann 399_avstamning_klingar_av 400_g0_kedja 401_projekt_tjanster_puls \
-         403_tekniska_kort_auto 404_agarko_sparr 405_infra_start; do
+         403_tekniska_kort_auto 404_agarko_sparr 405_infra_start 408_ett_agarkort 409_planstopp_reserv; do
   mig "$DB" "$REPO/supabase/migrations/$n.sql" || { tail -5 "$TMP/mig.err" >&2; fel "$n gick inte att köra i basen"; }
 done
 echo "410: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer)"
@@ -99,9 +103,9 @@ echo '410 OK: installerad, självtestet 5/5 utan kvarlämnade rader, en andra in
 
 # ---------------------------------------------------------------- 2. beteendet
 beteende "$DB" "$TMP/prov" || { cat "$TMP/prov" >&2; fel 'beteendeprovet föll'; }
-test "$(antal_ok "$TMP/prov")" = 18 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 18/18'; }
+test "$(antal_ok "$TMP/prov")" = 22 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 22/22'; }
 test "$(rader "$DB")" = "$FORE" || fel 'beteendeprovet lämnade rader kvar'
-echo '410 OK: beteendet 18/18 (Pant före första planen, Vatten utan produktbevis och med kort som gäller annat, Elpris med blandat mandat, plankort, start och kriterier)'
+echo '410 OK: beteendet 22/22 (Pant före första planen, Vatten utan produktbevis och med kort som gäller annat, Elpris med blandat mandat, plankort, start och kriterier, kortets svar, taktlarm, V1→V2)'
 
 # ---------------------------------------------------------------- 3. inga gröna sviter blir röda
 for s in $GRONA_FORE; do
@@ -132,11 +136,11 @@ open(dst, "w", encoding="utf-8").write(s.replace(gammal, ny))
 PY
   kopia "${DB}_fore" "$m"
   inst "$m" "$TMP/$1.sql" "mutationen $1 gick inte att installera"
-  if beteende "$m" "$TMP/$1.prov" && [ "$(antal_ok "$TMP/$1.prov")" = 18 ]; then
+  if beteende "$m" "$TMP/$1.prov" && [ "$(antal_ok "$TMP/$1.prov")" = 22 ]; then
     fel "mutationen $1 fälldes inte av beteendet"
   fi
   dropdb --if-exists -- "$m" >/dev/null 2>&1 || true
-  echo "410 OK: mutationen $1 fälls ($(antal_ok "$TMP/$1.prov")/18)"
+  echo "410 OK: mutationen $1 fälls ($(antal_ok "$TMP/$1.prov")/22)"
 }
 mutera m1 "when p_kortklass = 'riktning' then p_atgard = 'plan'" "when p_kortklass = 'riktning' then true"
 mutera m2 "WHEN 'produktbevis'::text THEN COALESCE(((f.plan_delar > 0) AND (f.plan_kvitton = f.plan_delar) AND (f.plan_slutlig IS NOT NULL)), false)" \
@@ -147,4 +151,10 @@ mutera m5 "when p_kortklass = 'plan' then p_atgard = 'bygge' and p_kortplan is n
   "when p_kortklass = 'plan' then false"
 mutera m6 "     and not coalesce(zeus_projekt_mandat_tillater(p_projekt, p_atgard), false) then" "     and false then"
 mutera m7 "b.status in ('ja', 'verkstalld') and b.svar is distinct from 'nej'" "b.status in ('verkstalld') and b.svar is distinct from 'nej'"
-echo '410 OK: sju mutationer fälls av beteendet'
+mutera m8 "      return exists (select 1 from zeus_agarbeslut b where b.id = nullif(p_ref ->> 'agarbeslut_id', '')::uuid
+                     and b.project_id = p_projekt and b.status in ('ja', 'nej', 'verkstalld', 'misslyckad', 'inaktuell'));" \
+  "      return not exists (select 1 from zeus_agarbeslut b where b.id = nullif(p_ref ->> 'agarbeslut_id', '')::uuid
+                         and b.project_id = p_projekt and b.status = 'vantar');"
+mutera m9 "       and (x.byggplan_id is null or (x.byggplan_id = p_plan and exists (select 1 from zeus_byggplaner pl" \
+  "       and (true or (x.byggplan_id = p_plan and exists (select 1 from zeus_byggplaner pl"
+echo '410 OK: nio mutationer fälls av beteendet'

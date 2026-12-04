@@ -29,10 +29,13 @@
 --      Före första planen gör steget inget modellanrop: det sparar hindret (baslinje eller plan saknas) med ägare zeus,
 --      nästa försök inom en timme och klart-kriteriet, och går vidare som 390 när en godkänd plan finns.
 --   2. Ägargrinden per åtgärdsklass: ett väntande affar-kort klassas efter vad det gäller (zeus_agarkort_atgardsklass_410:
---      plan när det är bundet till en plan, fas för "Steg upp", publicera, riktning, annonser, utskick, salja, organiskt,
---      research, pengar, annars okand). Bara okand stoppar hela projektledaren som förut. En order stoppas av ett kort för
---      just den godkända planen, av pengar och av okand (zeus_projektledare_sparr_410). Övriga kort stoppar sin egen klass
---      och sparas som hinder hos tobias med kortet som referens, utan nytt kort. zeus_projektledare_far_410 prövar en
+--      teknik för ett taktlarm, plan när det är bundet till en plan, fas för "Steg upp", publicera, riktning, annonser,
+--      utskick, salja, organiskt, research, pengar, annars okand). Bara okand stoppar hela projektledaren som förut. En order
+--      stoppas av ett kort för just den godkända planen, av pengar och av okand (zeus_projektledare_sparr_410). Ett kort för
+--      en ersatt eller nekad plan räknas inte, och ett väntande kort behålls bara när det gäller den aktuella planen eller
+--      ingen plan. Övriga kort stoppar sin egen klass och sparas som hinder hos tobias med kortet som referens, utan nytt
+--      kort; ett taktlarm (teknik) stoppar inget och sparas hos zeus (åtgärdsklass bygge) utan ägarfråga. Hindret stängs
+--      först när just det kortet i projektet har ett svar. zeus_projektledare_far_410 prövar en
 --      åtgärdsklass mot mandatet (zeus_projekt_mandat_tillater) och mot korten; annonser utan mandat ger inget nytt kort.
 --   3. Lanseringsklart kräver produktbevis: ett nytt globalt fasgrindskrav (typ produktbevis, id f4100000-…-000000000410,
 --      steg 3, obligatoriskt; vyn visar det med kontraktets typ byggplan_klar och egen rubrik, så att Kommandobryggans
@@ -170,8 +173,10 @@ begin
       return exists (select 1 from zeus_byggplaner b where b.project_id = p_projekt
                      and b.status in ('godkand', 'klar') and b.beslutad_at is not null);
     when 'agarbeslut_besvarat' then
-      return not exists (select 1 from zeus_agarbeslut b where b.id = nullif(p_ref ->> 'agarbeslut_id', '')::uuid
-                         and b.project_id = p_projekt and b.status = 'vantar');
+      -- Klart bara när just det refererade kortet hör till projektet och har ett svar (183:s statusar utom vantar).
+      -- Saknad referens, saknat kort och ett kort i ett annat projekt är aldrig klart.
+      return exists (select 1 from zeus_agarbeslut b where b.id = nullif(p_ref ->> 'agarbeslut_id', '')::uuid
+                     and b.project_id = p_projekt and b.status in ('ja', 'nej', 'verkstalld', 'misslyckad', 'inaktuell'));
     when 'leveranskvitton_fulla' then
       v_kv := zeus_projektslut_kvitton_390(p_projekt, nullif(p_ref ->> 'plan_id', '')::uuid);
       return v_kv is not null and (v_kv ->> 'kravs')::int > 0 and v_kv -> 'saknas' = '[]'::jsonb
@@ -250,6 +255,7 @@ end $$;
 create function public.zeus_agarkort_atgardsklass_410(p_kategori text, p_rubrik text, p_byggplan uuid)
 returns text language sql immutable set search_path = public, pg_temp as $$
   select case
+    when p_kategori = 'takt_larm' then 'teknik'
     when p_byggplan is not null then 'plan'
     when p_kategori = 'publicering' and p_rubrik like 'Steg upp:%' then 'fas'
     when p_kategori = 'publicering' then 'publicera'
@@ -258,7 +264,7 @@ returns text language sql immutable set search_path = public, pg_temp as $$
     when p_kategori in ('utskick', 'kontakt') then 'utskick'
     when p_kategori = 'pengar_in' then 'salja'
     when p_kategori in ('organiskt', 'research') then p_kategori
-    when p_kategori in ('pengar_ut', 'budget', 'budget_over_mandat', 'kostnad', 'affar_fritext', 'takt_larm') then 'pengar'
+    when p_kategori in ('pengar_ut', 'budget', 'budget_over_mandat', 'kostnad', 'affar_fritext') then 'pengar'
     else 'okand' end;
 $$;
 
@@ -329,11 +335,16 @@ begin
   if p_behall is not null then
     select x.id into v_kort from zeus_agarbeslut x
      where x.id = p_behall and x.project_id = p_projekt and x.status = 'vantar' and x.beslutsklass = 'affar'
+       and (x.byggplan_id is null or (x.byggplan_id = p_plan and exists (select 1 from zeus_byggplaner pl
+         where pl.id = x.byggplan_id and pl.project_id = p_projekt and pl.status in ('forslag', 'godkand', 'klar'))))
+       and zeus_agarkort_atgardsklass_410(x.kategori, x.rubrik, x.byggplan_id) <> 'teknik'
      for update nowait;
   end if;
   if v_kort is null then
     select x.id into v_kort from zeus_agarbeslut x
      where x.project_id = p_projekt and x.status = 'vantar' and x.beslutsklass = 'affar'
+       and (x.byggplan_id is null or exists (select 1 from zeus_byggplaner pl
+         where pl.id = x.byggplan_id and pl.project_id = p_projekt and pl.status in ('forslag', 'godkand', 'klar')))
        and zeus_agarkort_atgardsklass_410(x.kategori, x.rubrik, x.byggplan_id) = 'okand'
      order by x.skapad_at, x.id limit 1 for update nowait;
   end if;
@@ -344,8 +355,12 @@ begin
               and (x.byggplan_id is null or exists (select 1 from zeus_byggplaner pl
                 where pl.id = x.byggplan_id and pl.project_id = p_projekt and pl.status in ('forslag', 'godkand', 'klar')))
             order by x.skapad_at, x.id loop
-    perform zeus_projektledare_hinder_satt_410(p_projekt, 'agarbeslut:' || b.id::text, b.klass, 'tobias',
-      'Ägarens kort väntar och gäller bara åtgärdsklassen ' || b.klass || ': ' || left(coalesce(b.rubrik, ''), 200),
+    -- Ett tekniskt larm (teknik) är Zeus sak: hindret sparas hos zeus med åtgärdsklassen bygge, utan ägarfråga.
+    perform zeus_projektledare_hinder_satt_410(p_projekt, 'agarbeslut:' || b.id::text,
+      case when b.klass = 'teknik' then 'bygge' else b.klass end,
+      case when b.klass = 'teknik' then 'zeus' else 'tobias' end,
+      case when b.klass = 'teknik' then 'Zeus utreder tekniskt larm; begär inget ägarbeslut: '
+           else 'Ägarens kort väntar: ' end || b.klass || ': ' || left(coalesce(b.rubrik, ''), 200),
       least(coalesce(b.forfaller_at, now() + interval '1 day'), now() + interval '1 day'), 'agarbeslut_besvarat',
       'Kortet ' || b.id::text || ' har ett svar (status annat än vantar).',
       jsonb_build_object('agarbeslut_id', b.id, 'plan_id', b.byggplan_id, 'stoppar_hela',
@@ -830,6 +845,9 @@ begin
     and zeus_agarkort_atgardsklass_410('annons', 'X', null) = 'annonser'
     and zeus_agarkort_atgardsklass_410('juridik', 'X', null) = 'okand'
     and zeus_agarkort_atgardsklass_410('budget_over_mandat', 'X', null) = 'pengar'
+    and zeus_agarkort_atgardsklass_410('takt_larm', 'X', null) = 'teknik'
+    and zeus_agarkort_atgardsklass_410('takt_larm', 'X', '00000000-0000-0000-0000-000000000410'::uuid) = 'teknik'
+    and not zeus_agarkort_stoppar_410('teknik', null, 'bygge', null)
     and zeus_agarkort_atgardsklass_410(null, 'X', null) = 'okand'
     and not zeus_agarkort_stoppar_410('annonser', null, 'bygge', null)
     and zeus_agarkort_stoppar_410('annonser', null, 'annonser', null)
@@ -849,6 +867,9 @@ begin
   return query select '5. okänt är aldrig klart'::text,
     not zeus_projektledare_kriterium_410('00000000-0000-0000-0000-000000000410'::uuid, 'plan_godkand', '{}')
     and not zeus_projektledare_kriterium_410(null, 'baslinje_godkand', '{}')
+    and not zeus_projektledare_kriterium_410('00000000-0000-0000-0000-000000000410'::uuid, 'agarbeslut_besvarat', '{}')
+    and not zeus_projektledare_kriterium_410('00000000-0000-0000-0000-000000000410'::uuid, 'agarbeslut_besvarat',
+      '{"agarbeslut_id": "00000000-0000-0000-0000-000000000411"}')
     and zeus_produktbevis_410('00000000-0000-0000-0000-000000000410'::uuid) is null,
     'ett okänt projekt uppfyller inget kriterium och har inget produktbevis';
 end $$;

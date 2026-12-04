@@ -59,7 +59,7 @@ begin
   return v;
 end $$;
 
-create function pg_temp.plan(p_projekt uuid, p_status text, p_delar int) returns uuid
+create function pg_temp.plan(p_projekt uuid, p_status text, p_delar int, p_version int default 1) returns uuid
 language plpgsql as $$
 declare
   v uuid;
@@ -69,7 +69,7 @@ declare
 begin
   perform set_config('zeus.byggorder_fn', '1', true);
   insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at, klar_at)
-  values (p_projekt, 1, d, 10 * p_delar, encode(sha256(convert_to(p_projekt || '|1|' || d, 'UTF8')), 'hex'),
+  values (p_projekt, p_version, d, 10 * p_delar, encode(sha256(convert_to(p_projekt || '|' || p_version || '|' || d, 'UTF8')), 'hex'),
           p_status, 'Godkänt underlag för prov 410.', now() - interval '2 hours',
           case when p_status = 'klar' then now() - interval '1 hour' end)
   returning id into v;
@@ -311,6 +311,94 @@ begin
     not zeus_projektledare_kriterium_410(p, 'finns_inte', '{}')
     and not zeus_projektledare_kriterium_410('41000000-0000-4000-8000-0000000000ff', 'plan_godkand', '{}'));
 end $start$;
+
+-- ---------------------------------------------------------------- klart-kriteriet för ett kort (Codex 7425740038)
+do $kriterium$
+declare
+  p constant uuid := '41000000-0000-4000-8000-000000000006';
+  q constant uuid := '41000000-0000-4000-8000-000000000007';
+  k_eget uuid; k_annat uuid;
+  fore boolean;
+begin
+  perform pg_temp.projekt(p, 'Prov 410 kriterium', '{}', 100);
+  perform pg_temp.projekt(q, 'Prov 410 kriterium annat', '{}', 100);
+  k_eget := pg_temp.kort(p, 'riktning', 'Prov 410 kriterium: eget kort', null);
+  k_annat := pg_temp.kort(q, 'riktning', 'Prov 410 kriterium: kort i ett annat projekt', null);
+  perform set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', true);
+  perform zeus_agarbeslut_svara(k_annat, 'nej', null);
+  perform set_config('request.jwt.claims', '', true);
+  insert into prov410 values (19, 'Kriteriet agarbeslut_besvarat: saknad referens, saknat kort och ett besvarat kort i ett annat projekt är aldrig klart',
+    not zeus_projektledare_kriterium_410(p, 'agarbeslut_besvarat', '{}')
+    and not zeus_projektledare_kriterium_410(p, 'agarbeslut_besvarat', '{"agarbeslut_id": ""}')
+    and not zeus_projektledare_kriterium_410(p, 'agarbeslut_besvarat',
+      jsonb_build_object('agarbeslut_id', '41000000-0000-4000-8000-0000000000fe'))
+    and not zeus_projektledare_kriterium_410(p, 'agarbeslut_besvarat', jsonb_build_object('agarbeslut_id', k_annat))
+    and zeus_projektledare_kriterium_410(q, 'agarbeslut_besvarat', jsonb_build_object('agarbeslut_id', k_annat)));
+  fore := zeus_projektledare_kriterium_410(p, 'agarbeslut_besvarat', jsonb_build_object('agarbeslut_id', k_eget));
+  perform set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', true);
+  perform zeus_agarbeslut_svara(k_eget, 'nej', null);
+  perform set_config('request.jwt.claims', '', true);
+  insert into prov410 values (20, 'Kriteriet agarbeslut_besvarat: eget väntande kort är inte klart, eget besvarat kort är klart',
+    not fore and zeus_projektledare_kriterium_410(p, 'agarbeslut_besvarat', jsonb_build_object('agarbeslut_id', k_eget)));
+end $kriterium$;
+
+-- ---------------------------------------------------------------- taktlarm: teknik hos zeus, ingen ägarfråga
+do $takt$
+declare
+  p constant uuid := '41000000-0000-4000-8000-000000000008';
+  pl uuid;
+  k uuid;
+  r jsonb;
+  h zeus_projektledare_hinder_410;
+  kort_fore bigint;
+begin
+  perform pg_temp.projekt(p, 'Prov 410 takt', '{}', 100);
+  pl := pg_temp.plan(p, 'godkand', 1);
+  -- I drifts form (252:s zeus_takt_larm via 253): frågat av takt_larm, bunten takt_larm.
+  insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, beslutsklass, kategori, status, bunt)
+  values ('ovrigt', 'Prov 410 takt: förbrukningen över taktlarmet', 'Prov 410: ett tekniskt larm.', 'Känt; inget ändras.',
+          'Claude utreder.', 'takt_larm', p, 'affar', 'takt_larm', 'vantar', 'takt_larm')
+  returning id into k;
+  kort_fore := (select count(*) from zeus_agarbeslut);
+  perform zeus_projektledare_start_410(p);
+  r := zeus_projektledare_steg_390(p);
+  select * into h from zeus_projektledare_hinder_410 where project_id = p and nyckel = 'agarbeslut:' || k;
+  insert into prov410 values (21, 'Taktlarm: klassas teknik, stoppar varken steget eller ordern och sparas hos zeus (bygge) utan ägarfråga; behålls inte som väntat kort',
+    k is not null
+    and zeus_agarkort_atgardsklass_410('takt_larm', 'X', null) = 'teknik'
+    and zeus_agarkort_atgardsklass_410('takt_larm', 'X', pl) = 'teknik'
+    and r ->> 'lage' = 'vantar_beslut' and r ->> 'agarbeslut_id' is null
+    and h.status = 'oppen' and h.agare = 'zeus' and h.atgardsklass = 'bygge' and h.klart_kriterium = 'agarbeslut_besvarat'
+    and h.orsak like 'Zeus utreder tekniskt larm; begär inget ägarbeslut: %'
+    and zeus_projektledare_sparr_410(p, 'bygge', pl) is null
+    and zeus_projektledare_agargrind_410(p, pl, k) is null
+    and not exists (select 1 from zeus_projektledare_hinder_410 where project_id = p and agare = 'tobias')
+    and (select count(*) from zeus_agarbeslut) = kort_fore);
+end $takt$;
+
+-- ---------------------------------------------------------------- V1→V2: ett inaktuellt plankort (Dot)
+do $v1v2$
+declare
+  p constant uuid := '41000000-0000-4000-8000-000000000009';
+  v1 uuid; v2 uuid;
+  k_v1 uuid;
+  r jsonb;
+  kort_fore bigint;
+begin
+  perform pg_temp.projekt(p, 'Prov 410 v1 v2', '{}', 100);
+  v1 := pg_temp.plan(p, 'ersatt', 1, 1);
+  k_v1 := pg_temp.kort(p, 'riktning', 'Prov 410: höj budgeten för plan V1', v1);
+  v2 := pg_temp.plan(p, 'godkand', 1, 2);
+  kort_fore := (select count(*) from zeus_agarbeslut);
+  perform zeus_projektledare_start_410(p);
+  r := zeus_projektledare_steg_390(p);
+  insert into prov410 values (22, 'V1→V2: ett väntande affärskort för den ersatta planen V1 blir inget ägarhinder och behålls inte när V2 är godkänd',
+    zeus_projektledare_agargrind_410(p, v2, k_v1) is null
+    and zeus_projektledare_sparr_410(p, 'bygge', v2) is null
+    and r ->> 'lage' <> 'vantar_agare' and r ->> 'agarbeslut_id' is null
+    and not exists (select 1 from zeus_projektledare_hinder_410 where project_id = p and nyckel = 'agarbeslut:' || k_v1)
+    and (select count(*) from zeus_agarbeslut) = kort_fore);
+end $v1v2$;
 
 select nr, text, ok from prov410 order by nr;
 rollback;
