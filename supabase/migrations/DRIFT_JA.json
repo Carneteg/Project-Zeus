@@ -818,6 +818,20 @@
       "kalla": "Tobias i Claude Code-sessionen 2026-12-03 cirka 16:40 CET, ordagrant: \"drift-ja 399 df88483830810deb0bc6611a107f4fcf8685155832377b52ef3ab53f764e313e, 400 5116910dda03c2301c07758efd8e061f9eda32f138af6fc9a084c567ea337759, 401 9b0f367f9acc119d76a0b0f56921f2eb939335f6554dcc1cdc17013c77ec422f\". Mandat för merge av DRIFT_JA tidigare samma pass, ordagrant: \"Du mergar Drift ja för 399,400 och 401\". Gäller migration 401 (projektens tjänster och puls (#1293, ca971657)). sha256 för SQL-filen och återställningen räknade om på main aa177228. Driftordning 399 → 400 → 401; 400 körs bara när inga molnkörningar eller kvitton pågår. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
       "sql_sha256": "9b0f367f9acc119d76a0b0f56921f2eb939335f6554dcc1cdc17013c77ec422f",
       "rollback_sha256": "01b6b12abad48155cb86a767da8948eed72db3881e6fc2208bc2b799b3769a4a"
+    },
+    "403": {
+      "datum": "2026-12-03",
+      "citat": "Drift-ja för 403 med summan 0b944a17f81fbfb69549f383e16c09ec4391d0fedbd7b4f35eeeecdae0e8fd77",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-03 cirka 20:15 CET, ordagrant: \"Drift-ja för 403 med summan 0b944a17f81fbfb69549f383e16c09ec4391d0fedbd7b4f35eeeecdae0e8fd77\". Mandat för merge av DRIFT_JA och kvitto i samma pass, formulärsvar ordagrant: \"Du mergar allt (Recommended)\" (DRIFT_JA och kvitton för 403 och 404, efter oberoende GODKÄNN och grön CI). Gäller migration 403 (tekniska kort stängs automatiskt (#1307, 03b59a0d)). sha256 för SQL-filen och återställningen räknade om på main 03b59a0d. Driftordning 403 före 404. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "0b944a17f81fbfb69549f383e16c09ec4391d0fedbd7b4f35eeeecdae0e8fd77",
+      "rollback_sha256": "c73284f5ffeda60596b606b5df25bc17eb1ee78f25ec39a7f6cba4d20e1f906f"
+    },
+    "404": {
+      "datum": "2026-12-03",
+      "citat": "Drift-ja för 404 med summan 0971a462682f24e636204f304a1815d4ddfef68d2f3a660cd57f567259573e01",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-03 cirka 20:15 CET, ordagrant: \"Drift-ja för 404 med summan 0971a462682f24e636204f304a1815d4ddfef68d2f3a660cd57f567259573e01\". Merge-mandat: \"du mergar 1308\" och formulärsvaret \"Du mergar allt (Recommended)\" (DRIFT_JA och kvitton för 403 och 404, efter oberoende GODKÄNN och grön CI). Gäller migration 404 (spärren: bara affärsbeslut når ägarens kö (#1308, 720f1d14)). sha256 för SQL-filen och återställningen räknade om på main 720f1d14. Driftordning: 403 (i drift 2026-12-03, version 20261203195354) före 404. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "0971a462682f24e636204f304a1815d4ddfef68d2f3a660cd57f567259573e01",
+      "rollback_sha256": "6f4319cd2b77bc974207a11bc40a193044aa9c967db2f2728f1934d54b2f6fb7"
     }
   },
   "readback_environment_audit": {

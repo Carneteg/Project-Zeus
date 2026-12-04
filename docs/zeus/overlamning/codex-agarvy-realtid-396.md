@@ -23,3 +23,9 @@ På main `aa17722895d87d4d4c2642dfad00d1328f99ba5a` har både 396 och 401 ett eg
 Main `bca0fa4a` har driftkvitton för 399, 400 och 401. Ägarvygrenen behåller huvudgrenens driftordning och alla dess kvitton. Migration 396 ligger kvar bland väntande migrationer med sin egen beskrivning. 399:s prov kräver nu att 399 är i drift och att dess SQL-hash ligger under rätt nummer. Det kontrollerar också att 396:s beskrivning saknar 399:s hash. [Samordning](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-7386462941)
 
 G0/X6:s separata budgeträttning finns i [#1299](https://github.com/Carneteg/Project-Zeus/pull/1299). När den har nått main behöver ägarvygrenen synkas på nytt och granskas på den nya revisionen. Nästa steg för 396 är fristående granskning och ordinarie CI. Den inloggade ägarens kvitto i produktion återstår efter behörig driftsättning.
+
+## Integrering med 392 och ägarkön den 4 december
+
+Codex integrerade huvudgrenen `5963f188d4d2d96bfe4bab36eaa13e4a8edd26a0` med den granskade ägarvygrenen `cf8728e62859c4653944d525f43dc3f311289521`. Migrationsregistret följer hela huvudgrenen med 392 kvar som väntande och driftkvittona för 403 och 404. Bara 396:s väntande post tillkommer. 396:s migrations- och återställningsfiler är byteidentiska med den förra revisionen. Huvudgrenen innehåller också budgetprovets finansierade och underfinansierade fall från [#1299](https://github.com/Carneteg/Project-Zeus/pull/1299).
+
+I kastbar PostgreSQL 16 avbröts både 403:s och 404:s ordinarie prov när 396 krävde privat Realtime. Båda provbaserna laddar nu den befintliga testdubbeln och skjuter upp 396 tills källtabellerna finns. Nästa kontroll gäller 403, 404, 907 och det isolerade G0/X6-provet på den nya revisionen. Fristående granskning och ordinarie CI följs på [#1252](https://github.com/Carneteg/Project-Zeus/pull/1252). Produktionskvittot kräver en publicerad ägarvy och en ordinarie ändring efter behörig drift av 396.

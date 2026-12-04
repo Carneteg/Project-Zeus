@@ -210,6 +210,16 @@ def main():
                 # base does not reproduce with certainty. 401 only adds its own table, functions, an answer trigger and a
                 # cron job, and does not touch the three legacy consumers measured here.
                 continue
+            if number == 404:
+                # 404 requires 401's and 403's production sources (checked at its top: zeus_projektpuls_401, 403's
+                # threshold and hindrance by md5), and both are skipped above. 404 only classifies new waiting rows in the
+                # owner's queue by bunt prefix and adds lost_av to zeus_arende, not the three legacy consumers measured here.
+                continue
+            if number == 403:
+                # 403 replaces 401's zeus_projektpuls_401 (checked by md5) and reads 272's and 269's cards; 401 is skipped
+                # above, so its check at the top stops in this probe. 403 only closes stale technical cards in the owner's
+                # queue and reconciles small model costs, not the three legacy consumers measured here.
+                continue
             if number == 399:
                 # 399 requires the production sources of 279's connection gate, 386 and 335's self-test (checked by md5),
                 # which this probe's base does not reproduce. 399 only changes how a reconcile blocks model connections

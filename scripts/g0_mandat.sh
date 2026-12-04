@@ -111,15 +111,19 @@ fi
 AGARE=$(sed -n "s/.*agare constant text := '\(.*\)';/\1/p" "$DB_DIR/leveranskvitto_376_driftlik.sql")
 for fall in med_produkttester med_delprov utan_produkttester styrelsen_vantar styrelsen_stoppar; do
   BESLUT=KÖR
+  BYGGBUDGET=10
   case "$fall" in
-    med_produkttester) PRODUKTTESTER=$'Produktprov: Vattenstånd i centimeter visas\nProduktprov: Badtemperatur i grader Celsius visas med mättid och ort\nProduktprov: Saknad data visas tydligt' ;;
+    med_produkttester)
+      BYGGBUDGET=500
+      PRODUKTTESTER=$'Produktprov: Vattenstånd i centimeter visas\nProduktprov: Badtemperatur i grader Celsius visas med mättid och ort\nProduktprov: Saknad data visas tydligt'
+      ;;
     med_delprov) PRODUKTTESTER=$'Produktprov: Vattenstånd i centimeter visas\nProduktprov: VATTENSTÅND I CENTIMETER VISAS.\nProduktprov: Vattenstånd  i centimeter visas ;' ;;
     utan_produkttester) PRODUKTTESTER='' ;;
     styrelsen_vantar) PRODUKTTESTER=''; BESLUT=VÄNTA ;;
     styrelsen_stoppar) PRODUKTTESTER=''; BESLUT=STOPPA ;;
   esac
   STYRELSESVAR=$(printf '%s\n' "$BESLUT (medel): syntetiskt modellutfall för isolerat prov." \
-    'Budget: bygge 10 kr, verktyg 0 kr, annonser 0 kr.' "$PRODUKTTESTER" \
+    "Budget: bygge $BYGGBUDGET kr, verktyg 0 kr, annonser 0 kr." "$PRODUKTTESTER" \
     'Stoppvillkor: mätstationen inte kan anges.' \
     'Effort: S — en lässida.' \
     'Teknisk svårighet: Låg — två observationsvärden.' \
@@ -141,7 +145,7 @@ JS
   FALL_DB="${DB}_$fall"
   pg -d postgres -c "create database $FALL_DB template $DB" \
     -c "alter database $FALL_DB set zeus.g0_fixture = 'local-only'"
-  pg -At -d "$FALL_DB" -v "g0_fixture_owner_claims=$AGARE" -v "g0_fixture_fall=$fall" \
+  pg -At -d "$FALL_DB" -v "g0_fixture_owner_claims=$AGARE" -v "g0_fixture_fall=$fall" -v "g0_fixture_byggbudget=$BYGGBUDGET" \
     -v "g0_fixture_boardsvar=$STYRELSESVAR" -v "g0_fixture_kriterier=$KRITERIER" -f - < "$DB_DIR/g0_mandat.sql"
   if [[ "$fall" == med_produkttester ]]; then
     pg -At -d "$FALL_DB" -v "g0_fixture_owner_claims=$AGARE" -f - < "$DB_DIR/g0_mandat_baslinje.sql"
