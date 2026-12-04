@@ -839,6 +839,13 @@
       "kalla": "Tobias i Claude Code-sessionen 2026-12-04 cirka 06:45 CET, ordagrant: \"Drift-ja för 405 med summan 48ca3df22fb5453a2814f7b2a0c26ecd9546f66b038c89cf0d1ec9bb7a57ab5a\". Merge-mandat: \"du mergar 405\". Bakgrund: Tobias \"bygg rättningen\" för G0-hindret (projekt 6d8f06ac, infra vantar; GitHub hoppar över provisioneringens schema). Gäller migration 405 (databasen startar provisioneringen för ett nytt projekt vars infra väntar, #1319). sha256 för SQL-filen och återställningen räknade om på PR-headen cbdf77bb. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
       "sql_sha256": "48ca3df22fb5453a2814f7b2a0c26ecd9546f66b038c89cf0d1ec9bb7a57ab5a",
       "rollback_sha256": "ccd20bf7e9029dbcbd0aab2aebb30c928a0fda0496126b01792c3d709e68d70d"
+    },
+    "408": {
+      "datum": "2026-12-04",
+      "citat": "Drift-ja för 408 med summan 62ccb654c5511e4176451623940e889cf28c77fea95ecf6db7274fa3f47faeb8",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-04 cirka 12:45 CET, ordagrant: \"Drift-ja för 408 med summan 62ccb654c5511e4176451623940e889cf28c77fea95ecf6db7274fa3f47faeb8\". Merge-mandat: \"Du mergar 408 och drift ja för 408\". Bakgrund: Tobias 2026-12-04 \"kör borttagning 1–4\", punkt 1: ett ägarkort per projekt (\"bygg X för högst Y kr\"); idékortets ja räknas som Proceed, avsikt och planens ja inom budgeten. Gäller migration 408 (#1324, head 4da006f5). sha256 för SQL-filen och återställningen omräknade av den fristående granskaren på 4da006f5. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "62ccb654c5511e4176451623940e889cf28c77fea95ecf6db7274fa3f47faeb8",
+      "rollback_sha256": "e72d96307c4e83035b236b0b7d880de7e07366e445845275c54ab5801b980fc2"
     }
   },
   "readback_environment_audit": {
