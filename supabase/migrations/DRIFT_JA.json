@@ -874,6 +874,13 @@
       "kalla": "Kanon 2026-12-01 punkt 4 i AGENTS.md: Tobias svar \"Ja, med grindar (Recommended)\" 2026-12-01 på alternativet \"Claude/Zeus mergar och driftar tekniska rättningar själv efter fristående GODKÄNN, grön CI och grön G0-simulering. Inget 03:00–03:45.\" (ordagrant i docs/zeus/AGARBESLUT.md), och projektinstruktionerna 2026-12-05 (\"Claude får merga och driftsätta tekniska ändringar efter fristående GODKÄNN på exakt head, grön obligatorisk CI och grön G0-simulering\"). 411 är en teknisk rättning av rött i drift (Elpriskollens och Vattnets byggordrar stannade på PostgREST:s tidsgräns), utan pengar, nycklar, nödstopp, budgettak, radering av data eller styrfiler. Avgränsat till SQL 411 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "729a7fe53c23fab1f738a162115adb98a3b58d6b3e8ab172a3cb4cb2f9b4c008",
       "rollback_sha256": "03f5b730d2bd52e033f6a5e4edb4f959bb2d340a35a4c1a370f936f581246f2e"
+    },
+    "412": {
+      "datum": "2026-12-05",
+      "citat": "Ja, med grindar (Recommended)",
+      "kalla": "Kanon 2026-12-01 punkt 4 i AGENTS.md: Tobias svar \"Ja, med grindar (Recommended)\" 2026-12-01 på alternativet \"Claude/Zeus mergar och driftar tekniska rättningar själv efter fristående GODKÄNN, grön CI och grön G0-simulering. Inget 03:00–03:45.\" (ordagrant i docs/zeus/AGARBESLUT.md), och projektinstruktionerna 2026-12-05 (\"Claude får merga och driftsätta tekniska ändringar efter fristående GODKÄNN på exakt head, grön obligatorisk CI och grön G0-simulering\"). 412 är en teknisk rättning av rött i drift (MiMo stod utestängd i Växeln efter en avstämd osäker kostnad, så kritiska anrop gick till dyrare modeller) och fullföljer 403:s ägarbeslut (Tobias 2026-12-03, \"fortsätt och bygg den\": kontrollprov för anslutningen efter avstämningen), utan pengar, nycklar, nödstopp, budgettak, radering av data eller styrfiler. Avgränsat till SQL 412 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "036f4645771b3abe16c1f9e568f44b6328eef9fd292f9e4a6e961d557cf0781f",
+      "rollback_sha256": "db75282d19ead8ea650abb9ee21dc8f19238157a17641c13ffdd93f94bf1da97"
     }
   },
   "readback_environment_audit": {
