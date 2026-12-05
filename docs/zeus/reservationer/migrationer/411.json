@@ -2,7 +2,7 @@
   "nummer": 411,
   "agare": "claude",
   "gren": "claude/granskarval-utan-granskare-411",
-  "pr": null,
+  "pr": 1357,
   "syfte": "Rött i drift 2026-12-05 (Elpriskollen och Vatten, ordrar f3e1ab93 och 027f73d9): molnets anrop zeus_moln_bygge_start och zeus_moln_klar föll på PostgREST:s tidsgräns 8 s (57014), eftersom zeus_granskare_valbar räknade fram alla granskarkandidater (cirka 1 s) också för en order utan granskare, flera gånger per order och under begäranslåset (zeus_moln_nasta_bygge 4,4 s, zeus-parallelbygge-fyll 16–20 s). 411 låter zeus_granskare_valbar svara false direkt för null (samma svar som förut); inget annat ändras. Teknisk rättning enligt kanon 2026-12-01 punkt 4. Delade filer: supabase/migrations/STATUS.json, supabase/migrations/DRIFT_JA.json, tests/db/selftest.sh och docs/zeus/CI.md.",
   "status": "reserverad"
 }
