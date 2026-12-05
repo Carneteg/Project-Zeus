@@ -1,0 +1,19 @@
+{
+  "id": "claude-roller-c12-c13-support-20261205",
+  "vad": "Bygg support, QA (C13) och rådslaget (C12) enligt docs/zeus/ROLLKARTA.md och rollpaketen i docs/zeus/roller/ på egna grenar (412, 413, 414), prövade på lokal PG16 och Supabase-gren/torrkörning. Tobias bygg-ja 2026-12-05: ingen migration i prod och ingen driftsättning före 12 december, då via zeus-drift-godkand med Tobias drift-ja. QA läser Codex webbläsarprov och kundpanel via leveranskvittot och rör inte deras kod.",
+  "kedjesteg": "C12, C13 och support",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/412_qa_roll.sql, 413_*.sql, 414_*.sql och deras supabase/rollback/-filer, tests/db/qa_412.*, tests/db/radslag_413.*, tests/db/support_414.*, tests/test_migration_412.py, tests/test_migration_413.py, tests/test_migration_414.py, worker_v1_2.py (bara [FAMILJ:...] till las_familjer, 413) med test, docs/zeus/reservationer/migrationer/412.json, 413.json, 414.json, denna fil; delade: supabase/migrations/STATUS.json (egna poster), tests/db/selftest.sh (412–414 skjuts upp, egna slutprov), docs/zeus/CI.md (slut-4)",
+  "klart": "Tre PR:er med GODKÄNN på exakt head och grön CI, redo för drift 12 december; efter drift självtest 6/6 (412) och motsvarande för 413 och 414.",
+  "beroenden": [
+    "375, 376, 377 och 400 i drift",
+    "Codex webbläsarprov och kundpanel (#1218, #1249) läses, ändras inte"
+  ],
+  "kraver_tobias": "Ja: drift-ja per migration 12 december (ny trigger, cron och rollmandat).",
+  "lage": "412 byggd och grön lokalt (självtest 6/6, beteende 13/13, återställning, sex mutationer). 413 och 414 byggs staplade.",
+  "gren": "claude/qa-roll-412",
+  "pr": null
+}
