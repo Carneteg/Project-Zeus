@@ -256,6 +256,11 @@ def main():
                 # (tests/db/plan_sparr_418.sh). 418 only adds the owner's plan block (status sparrad), a guard in the build
                 # start and a clean abort in the cloud start, not the three legacy consumers measured here.
                 continue
+            if number == 411:
+                # 411 checks the md5 of 279's zeus_granskare_valbar at its top, and 279 is deferred above, so its check stops
+                # in this probe. 411 only answers false for a null reviewer without computing the reviewer candidates, not
+                # the three legacy consumers measured here.
+                continue
             if number in (415, 416, 417):
                 # 415 (QA role), 416 (council) and 417 (support) require 375, 376, 377 and 400 (skipped or deferred above),
                 # so their checks at the top stop in this probe. They only add the new roles' own tables, triggers and

@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 409:2 410:2 415:4 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 409:2 410:2 415:4 411:2 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -463,6 +463,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 418 (ägarens planspärr: planstatus sparrad och en vakt i zeus_byggorder_starta) prövas på en egen driftlik bas med
   # 408, 409 och 410 i slutprovet (tests/db/plan_sparr_418.sh).
   if [ "$(basename "$f")" = "418_plan_sparr.sql" ]; then continue; fi
+  # 411 (en byggorder utan granskare räknar inte fram granskarkandidaterna) ersätter 279:s zeus_granskare_valbar, som
+  # skjuts upp ovan; den prövas på en egen driftlik bas i slutprovet (tests/db/granskarval_411.sh).
+  if [ "$(basename "$f")" = "411_granskarval_utan_granskare.sql" ]; then continue; fi
   # 415 (QA-rollen och rollernas väg till Växeln) bygger på 377, 400 och 410 som i drift och prövas på en egen driftlik
   # bas i slutprovet (tests/db/qa_415.sh).
   if [ "$(basename "$f")" = "415_qa_roll.sql" ]; then continue; fi
@@ -2845,6 +2848,10 @@ if hoppa 410; then :; elif ! sh "$DIR/projektledare_fore_plan_410.sh" "$DB"; the
 # återställningen vägrar med en spärrad plan och ger annars före-lägets schema, och tre mutationer fälls
 # (tests/db/plan_sparr_418.sh).
 if hoppa 418; then :; elif ! sh "$DIR/plan_sparr_418.sh" "$DB"; then echo "prov 418 misslyckades" >&2; fail=1; fi
+# 411: en byggorder utan granskare räknar inte fram granskarkandidaterna (zeus_granskare_valbar svarar false direkt för
+# null). Självtestet 6/6 utan rader, beteendet 3/3, gröna sviter förblir gröna, återställningen ger före-lägets schema och
+# en mutation utan null-vägen fälls (tests/db/granskarval_411.sh).
+if hoppa 411; then :; elif ! sh "$DIR/granskarval_411.sh" "$DB"; then echo "prov 411 misslyckades" >&2; fail=1; fi
 # 415: QA-rollen (C13) och rollernas väg till Växeln. På en egen driftlik bas med 410: självtestet 6/6 utan rader,
 # beteendet 13/13 (väckning ur klart kvitto, godkänt, underkänt med ärende, nekat med alla orsaker och högst två försök,
 # taket med projektledarens anrop, nödstopp, rättigheter, isolering, qa.automatisk), gröna sviter förblir gröna,
