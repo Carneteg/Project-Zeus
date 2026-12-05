@@ -6,14 +6,14 @@
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "supabase/migrations/412_qa_roll.sql, 413_*.sql, 414_*.sql och deras supabase/rollback/-filer, tests/db/qa_412.*, tests/db/radslag_413.*, tests/db/support_414.*, tests/test_migration_412.py, tests/test_migration_413.py, tests/test_migration_414.py, worker_v1_2.py (bara [FAMILJ:...] till las_familjer, 413) med test, docs/zeus/reservationer/migrationer/412.json, 413.json, 414.json, denna fil; delade: supabase/migrations/STATUS.json (egna poster), tests/db/selftest.sh (412–414 skjuts upp, egna slutprov), docs/zeus/CI.md (slut-4)",
+  "skrivomrade": "supabase/migrations/412_qa_roll.sql, 413_*.sql, 414_*.sql och deras supabase/rollback/-filer, tests/db/qa_412.*, tests/db/radslag_413.*, tests/db/support_414.*, tests/test_migration_412.py, tests/test_migration_413.py, tests/test_migration_414.py, worker_v1_2.py (bara [FAMILJ:...] till las_familjer, 413) med test, docs/zeus/reservationer/migrationer/412.json, 413.json, 414.json, denna fil; delade: supabase/migrations/STATUS.json (egna poster), tests/db/selftest.sh (412–414 skjuts upp, egna slutprov), docs/zeus/CI.md (slut-3 och slut-4), sites-admin/v3/src/js/63b-company-map.js och 65-agarvy.js (bara supportrollernas namn, 414) med de byggda sites-admin/index.html och v3/index.html",
   "klart": "Tre PR:er med GODKÄNN på exakt head och grön CI, redo för drift 12 december; efter drift självtest 6/6 (412) och motsvarande för 413 och 414.",
   "beroenden": [
     "375, 376, 377 och 400 i drift",
     "Codex webbläsarprov och kundpanel (#1218, #1249) läses, ändras inte"
   ],
   "kraver_tobias": "Ja: drift-ja per migration 12 december (ny trigger, cron och rollmandat).",
-  "lage": "412 i utkast-PR #1364, 413 i utkast-PR #1366 (staplad på 412), 414 på claude/support-roll-414 (staplad på 413). Alla tre gröna lokalt på PG16: självtest 6/6, beteende 13/13, återställning till före-lägets schema och sex mutationer vardera; arbetarens familjelås med prov. Väntar fristående granskning, CI och drift 12 december.",
+  "lage": "412 i utkast-PR #1364, 413 i #1366 (staplad på 412), 414 i #1367 (staplad på 413). Första fristående granskningen gav rättningar (412 försöksgräns, 413 dubblettspärr, 414 svepet); rättade och gröna lokalt på PG16: beteende 14/14 vardera, sju, sju och åtta mutationer, återställning till före-lägets schema. Väntar ny fristående granskning, CI (etiketten klar-for-merge) och drift 12 december.",
   "gren": "claude/qa-roll-412",
   "pr": 1364
 }
