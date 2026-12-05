@@ -2,7 +2,7 @@
 
 - Mål: Tobias beslut 2026-12-05 om rollkarta, eskalering, AI-tillgång, skills och produktytor står i repot (docs/zeus/ROLLKARTA.md). Ingen effekt i databasen än; spärrarna byggs efter 11 december.
 - Ägare / reserv: claude / codex
-- Gren och sha: claude/rollkarta-20261205, PR öppnas
+- Gren och sha: claude/rollkarta-20261205, PR #1353
 - Gjort: ROLLKARTA.md, avsnitt i ROLLER.md och AGARBESLUT.md, reservationsrad.
 - Nästa steg: fristående granskning på exakt head, grön CI, Tobias mergar.
 - Hinder: inga

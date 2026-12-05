@@ -10,7 +10,7 @@
   "klart": "Mergad PR av Tobias (styrfiler).",
   "beroenden": [],
   "kraver_tobias": "Ja: merge, eftersom ROLLER.md och AGARBESLUT.md är styrfiler.",
-  "lage": "PR öppnas 2026-12-05.",
+  "lage": "PR #1353 öppen (utkast) 2026-12-05.",
   "gren": "claude/rollkarta-20261205",
-  "pr": null
+  "pr": 1353
 }
