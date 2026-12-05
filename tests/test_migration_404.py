@@ -29,7 +29,7 @@ RESERVATION = json.loads((ROOT / "docs/zeus/reservationer/migrationer/404.json")
 
 FUNKTIONER = re.findall(r"(?m)^create function public\.(\w+)\(", SQL)
 KLASSER = dict(re.findall(r"\(\s*'([a-z0-9_:-]+)',\s*'(affar|agarundantag|teknisk)'", SQL))
-# Senare migrationer lägger egna rader i klasstabellen (413: radslag) med samma insert-form.
+# Senare migrationer lägger egna rader i klasstabellen (416: radslag) med samma insert-form.
 for _f in sorted(MIGRATIONER.glob("4[1-9][0-9]_*.sql")):
     _t = _f.read_text(encoding="utf-8")
     for _m in re.finditer(r"insert into public\.zeus_agarko_klass \(bunt_prefix[^)]*\) values(.*?);", _t, re.S):

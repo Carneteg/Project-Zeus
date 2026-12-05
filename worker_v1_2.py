@@ -2951,7 +2951,7 @@ class VaxelClient:
         self.kostnadsvag = None   # 146: satt av make_vaxel_client
         self.kritisk_kontroll = None  # 363: satt av make_vaxel_client för ett kritiskt mål; anropas före varje anrop
         self.kritiska_anrop = 0
-        self.las_familjer = None  # 413: satt av make_vaxel_client ur rollhuvudets [FAMILJ:...]
+        self.las_familjer = None  # 416: satt av make_vaxel_client ur rollhuvudets [FAMILJ:...]
         self.messages = self
 
     def body(self, request):
@@ -2976,7 +2976,7 @@ class VaxelClient:
             **({"underkannanden": min(int(self.underkannanden), 10)} if self.underkannanden else {}),
             # 363: kritisk bara för ett kritiskt mål inom dygnets tak.
             **({"kritisk": True} if kritisk else {}),
-            # 413: rådslagets familjelås; Växeln faller aldrig tyst tillbaka till en annan familj.
+            # 416: rådslagets familjelås; Växeln faller aldrig tyst tillbaka till en annan familj.
             **({"las_familjer": list(self.las_familjer)} if self.las_familjer else {}),
         }
 
@@ -3054,15 +3054,15 @@ class VaxelClient:
 SAMMANFATTA_BORJAN = re.compile(r"^(?:\s*\[[^\]]*\])*\s*(sammanfatta|summera|g[öo]r en sammanfattning)\b", re.IGNORECASE)
 
 
-# 413: rådslaget låser ett rolluppdrag till en modellfamilj. Låset läses bara ur rollhuvudet som databasen skriver
-# först i målet (412:s zeus_roll_vack_412), aldrig ur text längre in, så att underlag eller modellsvar inte kan låsa.
+# 416: rådslaget låser ett rolluppdrag till en modellfamilj. Låset läses bara ur rollhuvudet som databasen skriver
+# först i målet (415:s zeus_roll_vack_415), aldrig ur text längre in, så att underlag eller modellsvar inte kan låsa.
 ROLL_FAMILJ_HUVUD = re.compile(
     r"^\[TEXTLÄGE\] \[KLASS:[a-z-]+\] \[ROLL:[a-z]{2,20} [0-9a-f-]{36}\] "
     r"\[FAMILJ:([a-z0-9_]{2,40}(?:,[a-z0-9_]{2,40}){0,9})\] ")
 
 
 def task_las_familjer(goal):
-    """413: leverantörsfamiljerna i rollhuvudets [FAMILJ:a,b], eller None."""
+    """416: leverantörsfamiljerna i rollhuvudets [FAMILJ:a,b], eller None."""
     m = ROLL_FAMILJ_HUVUD.match(goal or "")
     if not m:
         return None
