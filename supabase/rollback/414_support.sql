@@ -37,6 +37,8 @@ drop function if exists public.zeus_support_ur_radslag_414();
 drop function if exists public.zeus_support_avsluta_414(uuid, text, text);
 drop function if exists public.zeus_support_ur_uppdrag_414();
 drop function if exists public.zeus_support_agarkort_414(uuid);
+drop function if exists public.zeus_support_chef_vack_414(uuid);
+drop function if exists public.zeus_support_radslag_414(uuid);
 drop function if exists public.zeus_support_ta_emot(uuid, text, text, boolean);
 drop function if exists public.zeus_support_agent_vack_414(uuid);
 drop function if exists public.zeus_support_satt_414(uuid, jsonb);

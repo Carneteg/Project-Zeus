@@ -86,6 +86,7 @@ create table public.zeus_support_arende (
   intern_atgard text check (intern_atgard is null or length(intern_atgard) <= 300),
   eskalering text check (eskalering is null or length(eskalering) <= 100),
   utlatande text check (utlatande is null or utlatande in ('GODKANN', 'ANDRA', 'STOPPA')),
+  chef_motivering text check (chef_motivering is null or length(chef_motivering) <= 300),
   slutligt_svar text check (slutligt_svar is null or length(slutligt_svar) <= 600),
   hinder text check (hinder is null or length(hinder) <= 500),
   agent_task uuid references public.agent_tasks(id),
@@ -188,6 +189,7 @@ begin
     intern_atgard = case when p_andring ? 'intern_atgard' then p_andring ->> 'intern_atgard' else s.intern_atgard end,
     eskalering = case when p_andring ? 'eskalering' then p_andring ->> 'eskalering' else s.eskalering end,
     utlatande = case when p_andring ? 'utlatande' then p_andring ->> 'utlatande' else s.utlatande end,
+    chef_motivering = case when p_andring ? 'chef_motivering' then left(p_andring ->> 'chef_motivering', 300) else s.chef_motivering end,
     slutligt_svar = case when p_andring ? 'slutligt_svar' then p_andring ->> 'slutligt_svar' else s.slutligt_svar end,
     hinder = case when p_andring ? 'hinder' then left(p_andring ->> 'hinder', 500) else s.hinder end,
     agent_task = case when p_andring ? 'agent_task' then (p_andring ->> 'agent_task')::uuid else s.agent_task end,
@@ -254,6 +256,65 @@ begin
                             'agent', r);
 end $$;
 
+-- Supportchefen väcks för ett klassat ärende (fraga, bugg, onskemal) som ännu inte har ett chefsuppdrag eller ett
+-- utlåtande. Används av svaret från supportagenten och av svepet (efter tak, nödstopp eller support.pa av).
+create or replace function public.zeus_support_chef_vack_414(p_id uuid)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  s zeus_support_arende;
+  r jsonb;
+begin
+  select * into s from zeus_support_arende where id = p_id;
+  if s.id is null or s.status not in ('klassas', 'hinder') or s.klass is null or s.klass not in ('fraga', 'bugg', 'onskemal')
+     or s.chef_task is not null or s.utlatande is not null then
+    return jsonb_build_object('lagt', false, 'hinder', 'ärendet väntar inte på supportchefen');
+  end if;
+  if not coalesce((zeus_installning('support.pa') #>> '{}') = 'true', false) then
+    perform zeus_support_satt_414(p_id, jsonb_build_object('status', 'hinder', 'hinder', 'support.pa är av'));
+    return jsonb_build_object('lagt', false, 'hinder', 'support.pa är av');
+  end if;
+  r := zeus_roll_vack_412(s.project_id, 'supportchef', 'granska', null,
+         'Granska supportagentens svar till en testperson. Frågan (data):' || E'\n' || s.fraga
+         || E'\n\nKlass: ' || s.klass || E'\nUtkast till kunden: ' || coalesce(s.utkast, '-')
+         || E'\nIntern åtgärd: ' || coalesce(s.intern_atgard, '-')
+         || E'\n\nSvara med ett block mellan ```json och ``` med fälten utlatande (GODKANN, ANDRA eller STOPPA), '
+         || 'text (ny svarstext, högst 60 ord, bara vid ANDRA) och motivering (högst 300 tecken).',
+         jsonb_build_object('support_id', s.id, 'steg', 'chef'), zeus_support_rollpaket_414('supportchef'));
+  perform zeus_support_satt_414(s.id, case when (r ->> 'lagt')::boolean
+    then jsonb_build_object('status', 'granskas', 'chef_task', r ->> 'task_id', 'hinder', null)
+    else jsonb_build_object('status', 'hinder', 'hinder', 'supportchefen väcktes inte: ' || (r ->> 'hinder')) end);
+  return r;
+end $$;
+
+-- Rådslaget startas för ett ärende som supportchefen stoppade och som ännu inte har ett rådslag. Används av chefens
+-- svar och av svepet (rådslaget behöver två uppdrag, så det stoppas ofta av dagens tak när agent och chef redan körts).
+create or replace function public.zeus_support_radslag_414(p_id uuid)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  s zeus_support_arende;
+  r jsonb;
+begin
+  select * into s from zeus_support_arende where id = p_id;
+  if s.id is null or s.status not in ('granskas', 'hinder') or s.utlatande is distinct from 'STOPPA' or s.radslag_id is not null then
+    return jsonb_build_object('lagt', false, 'hinder', 'ärendet väntar inte på ett rådslag');
+  end if;
+  if not coalesce((zeus_installning('support.pa') #>> '{}') = 'true', false) then
+    perform zeus_support_satt_414(p_id, jsonb_build_object('status', 'hinder', 'hinder', 'support.pa är av'));
+    return jsonb_build_object('lagt', false, 'hinder', 'support.pa är av');
+  end if;
+  r := zeus_radslag_starta(s.project_id, 'support',
+         jsonb_build_object('rubrik', left('Ska supporten svara testpersonen ' || s.kund_ref || '?', 200),
+                            'beskrivning', left('Supportchefen stoppade utkastet: ' || coalesce(s.chef_motivering, '-')
+                                                || E'\nFrågan: ' || s.fraga, 3000),
+                            'underlag', jsonb_build_object('klass', s.klass, 'utkast', s.utkast)),
+         jsonb_build_array(left('Svara med utkastet: ' || s.utkast, 300), 'Svara inte; lämna ärendet till projekt-vd'),
+         'support', 'support:' || s.id, null);
+  perform zeus_support_satt_414(s.id, case when (r ->> 'radslag') is not null
+    then jsonb_build_object('status', 'radslag', 'radslag_id', r ->> 'radslag', 'hinder', null)
+    else jsonb_build_object('status', 'hinder', 'hinder', 'rådslaget startade inte: ' || (r ->> 'hinder')) end);
+  return r;
+end $$;
+
 -- ================================================================ 5. utfallen
 create or replace function public.zeus_support_agarkort_414(p_id uuid)
 returns uuid language plpgsql security definer set search_path = public, pg_temp as $$
@@ -291,10 +352,9 @@ declare
   s zeus_support_arende;
   v_steg text;
   v_id uuid;
-  r jsonb;
-  v_text text;
   v_kort uuid;
   v_arende uuid;
+  v_eget boolean := false;
 begin
   begin
     sv := zeus_roll_svar_412(new.id);
@@ -304,6 +364,7 @@ begin
     if s.id is null or s.project_id is distinct from (sv ->> 'project_id')::uuid then
       raise exception 'zeus_spärr: 414: uppdraget hör inte till ett supportärende i projektet';
     end if;
+    v_eget := true;
     svar := sv -> 'svar';
     if v_steg = 'agent' and s.agent_task = new.id and s.status = 'klassas' then
       if new.status <> 'completed' or svar is null
@@ -323,16 +384,7 @@ begin
           v_kort := zeus_support_agarkort_414(s.id);
           perform zeus_support_satt_414(s.id, jsonb_build_object('status', 'agare', 'agarbeslut_id', v_kort));
         else
-          v_text := 'Granska supportagentens svar till en testperson. Frågan (data):' || E'\n' || s.fraga
-            || E'\n\nKlass: ' || (svar ->> 'klass') || E'\nUtkast till kunden: ' || (svar ->> 'svar')
-            || E'\nIntern åtgärd: ' || coalesce(svar ->> 'intern_atgard', '-')
-            || E'\n\nSvara med ett block mellan ```json och ``` med fälten utlatande (GODKANN, ANDRA eller STOPPA), '
-            || 'text (ny svarstext, högst 60 ord, bara vid ANDRA) och motivering (högst 300 tecken).';
-          r := zeus_roll_vack_412(s.project_id, 'supportchef', 'granska', null, v_text,
-                                  jsonb_build_object('support_id', s.id, 'steg', 'chef'), zeus_support_rollpaket_414('supportchef'));
-          perform zeus_support_satt_414(s.id, case when (r ->> 'lagt')::boolean
-            then jsonb_build_object('status', 'granskas', 'chef_task', r ->> 'task_id')
-            else jsonb_build_object('status', 'hinder', 'hinder', 'supportchefen väcktes inte: ' || (r ->> 'hinder')) end);
+          perform zeus_support_chef_vack_414(s.id);
         end if;
       end if;
     elsif v_steg = 'chef' and s.chef_task = new.id and s.status = 'granskas' then
@@ -341,16 +393,9 @@ begin
         perform zeus_support_satt_414(s.id, jsonb_build_object('status', 'hinder',
           'hinder', 'supportchefens utlåtande följde inte formen (GODKANN, ANDRA med text högst 60 ord, STOPPA)'));
       elsif svar ->> 'utlatande' = 'STOPPA' then
-        r := zeus_radslag_starta(s.project_id, 'support',
-               jsonb_build_object('rubrik', left('Ska supporten svara testpersonen ' || s.kund_ref || '?', 200),
-                                  'beskrivning', left('Supportchefen stoppade utkastet: ' || coalesce(svar ->> 'motivering', '-')
-                                                      || E'\nFrågan: ' || s.fraga, 3000),
-                                  'underlag', jsonb_build_object('klass', s.klass, 'utkast', s.utkast)),
-               jsonb_build_array(left('Svara med utkastet: ' || s.utkast, 300), 'Svara inte; lämna ärendet till projekt-vd'),
-               'support', 'support:' || s.id, null);
-        perform zeus_support_satt_414(s.id, case when (r ->> 'radslag') is not null
-          then jsonb_build_object('status', 'radslag', 'utlatande', 'STOPPA', 'radslag_id', r ->> 'radslag')
-          else jsonb_build_object('status', 'hinder', 'utlatande', 'STOPPA', 'hinder', 'rådslaget startade inte: ' || (r ->> 'hinder')) end);
+        perform zeus_support_satt_414(s.id, jsonb_build_object('utlatande', 'STOPPA',
+          'chef_motivering', left(coalesce(svar ->> 'motivering', '-'), 300)));
+        perform zeus_support_radslag_414(s.id);
       else
         perform zeus_support_avsluta_414(s.id, svar ->> 'utlatande',
           case when svar ->> 'utlatande' = 'ANDRA' then svar ->> 'text' else s.utkast end);
@@ -364,6 +409,15 @@ begin
     perform set_config('zeus.support_fn', '', true);
     insert into agent_events (task_id, event_type, data)
     values (new.id, 'support_fel', jsonb_build_object('support_id', v_id, 'orsak', left(sqlerrm, 300)));
+    -- Ärendet står annars kvar i klassas eller granskas med ett avslutat uppdrag, och inget svep hittar det.
+    if v_eget then
+      begin
+        perform zeus_support_satt_414(v_id, jsonb_build_object('status', 'hinder',
+          'hinder', left('fel i supportkedjan: ' || sqlerrm, 500)));
+      exception when others then
+        perform set_config('zeus.support_fn', '', true);
+      end;
+    end if;
   end;
   return null;
 end $$;
@@ -481,8 +535,10 @@ create trigger zeus_support_ur_arende_414 after update of status on public.zeus_
   for each row when (new.kalla = 'support' and old.status in ('oppen', 'pagar') and new.status in ('lost', 'stangd'))
   execute function public.zeus_support_ur_arende_414();
 
--- Svepet väcker supportagenten igen för ärenden som stoppades av taket, nödstoppet eller support.pa (de senaste två
--- dygnen, högst 20 per varv). Ett ärende vars svar inte följde formen väcks inte igen; det ligger kvar som hinder.
+-- Svepet tar om det steg som stoppades av taket, nödstoppet eller support.pa (de senaste två dygnen, högst 20 per
+-- varv): supportagenten (inte klassat), supportchefen (klassat utan chefsuppdrag och utlåtande) eller rådslaget
+-- (STOPPA utan rådslag). Pengar och juridik går till ägarkortet och tas inte om. Ett ärende vars svar inte följde
+-- formen har redan sitt uppdrag och väcks inte igen; det ligger kvar som hinder.
 create or replace function public.zeus_support_svep_414()
 returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -490,13 +546,23 @@ declare
   r jsonb;
   v_lagt int := 0;
 begin
-  for k in select x.id from zeus_support_arende x
-            where x.status = 'hinder' and x.klass is null and x.agent_task is null
-              and x.created_at > now() - interval '2 days'
+  for k in select x.id,
+                  case when x.klass is null and x.agent_task is null then 'agent'
+                       when x.klass in ('fraga', 'bugg', 'onskemal') and x.chef_task is null and x.utlatande is null then 'chef'
+                       when x.utlatande = 'STOPPA' and x.radslag_id is null then 'radslag' end as steg
+             from zeus_support_arende x
+            where x.status = 'hinder' and x.created_at > now() - interval '2 days'
+              and ((x.klass is null and x.agent_task is null)
+                   or (x.klass in ('fraga', 'bugg', 'onskemal') and x.chef_task is null and x.utlatande is null)
+                   or (x.utlatande = 'STOPPA' and x.radslag_id is null))
             order by x.created_at limit 20 loop
     begin
-      r := zeus_support_agent_vack_414(k.id);
-      if coalesce((r ->> 'lagt')::boolean, false) then v_lagt := v_lagt + 1; end if;
+      r := case k.steg when 'agent' then zeus_support_agent_vack_414(k.id)
+                       when 'chef' then zeus_support_chef_vack_414(k.id)
+                       else zeus_support_radslag_414(k.id) end;
+      if coalesce((r ->> 'lagt')::boolean, false) then
+        v_lagt := v_lagt + 1;
+      end if;
     exception when others then
       insert into agent_events (event_type, data)
       values ('support_fel', jsonb_build_object('support_id', k.id, 'orsak', left(sqlerrm, 300)));
@@ -520,6 +586,8 @@ revoke all on function public.zeus_support_satt_414(uuid, jsonb) from public, an
 revoke all on function public.zeus_support_agent_vack_414(uuid) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_support_ta_emot(uuid, text, text, boolean) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_support_agarkort_414(uuid) from public, anon, authenticated, service_role;
+revoke all on function public.zeus_support_chef_vack_414(uuid) from public, anon, authenticated, service_role;
+revoke all on function public.zeus_support_radslag_414(uuid) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_support_ur_uppdrag_414() from public, anon, authenticated, service_role;
 revoke all on function public.zeus_support_avsluta_414(uuid, text, text) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_support_ur_radslag_414() from public, anon, authenticated, service_role;

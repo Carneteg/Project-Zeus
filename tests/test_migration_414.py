@@ -99,17 +99,17 @@ class Migration414(unittest.TestCase):
         self.assertIn("support_414.sql", PROV_SH)
         self.assertIn("supabase/rollback/414_support.sql", PROV_SH)
         self.assertIn("413_radslag.sql", PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9] ", PROV_SH)), 6)
-        self.assertIn("ANTAL=13", PROV_SH)
-        self.assertEqual(len(re.findall(r"insert into prov414 values \((\d+),", PROV_SQL)), 13)
+        self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9] ", PROV_SH)), 8)
+        self.assertIn("ANTAL=14", PROV_SH)
+        self.assertEqual(len(re.findall(r"insert into prov414 values \((\d+),", PROV_SQL)), 14)
 
     def test_listorna(self):
         self.assertIn("414", STATUS["ej_i_drift"])
         self.assertNotIn("414", STATUS["i_drift"])
-        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 413:3 414:1 (?:\d{3}:\d )*401:2"$')
+        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 413:3 414:4 (?:\d{3}:\d )*401:2"$')
         self.assertIn("414_support.sql", KEDJA)
         self.assertIn("support_414.sh", KEDJA)
-        self.assertIn("367, 414, 377, 408, 399, 400 |", CI)
+        self.assertIn("364, 414, 386, 412, 388, 404 |", CI)
         self.assertEqual(RESERVATION["nummer"], 414)
         self.assertEqual(RESERVATION["gren"], "claude/support-roll-414")
 

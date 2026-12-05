@@ -158,7 +158,15 @@ class Lagena(unittest.TestCase):
         self.assertEqual(o[-len(sist):], sist)
         filer = sorted(f for f in os.listdir(REPO / "supabase" / "migrations") if re.match(r"^[0-9]{3}_.*\.sql$", f))
         self.assertEqual(len([f for f in o if f != "-"]), len(set(f for f in o if f != "-")))
-        self.assertTrue(set("supabase/migrations/" + f for f in filer if int(f[:3]) >= x7.SIST_FRAN) <= set(o))
+        self.assertTrue(set("supabase/migrations/" + f for f in filer
+                            if int(f[:3]) >= x7.SIST_FRAN and f[:3] not in x7.EFTER) <= set(o))
+
+    def test_407_installeras_efter_410(self):
+        # 407 md5-låser 410:s källor för 262:s och 388:s självtester; före 410 stoppar 407 med "ingenting ändrat".
+        o = x7.ordning(str(REPO))
+        i407 = next(i for i, f in enumerate(o) if f.endswith("/407_borttagning_vakter.sql"))
+        i410 = next(i for i, f in enumerate(o) if f.endswith("/410_projektledare_fore_plan.sql"))
+        self.assertGreater(i407, i410)
 
     def test_372_installeras_efter_376(self):
         # 372:s vy läser zeus_projekt_leveranskvitton (376); fel ordning fäller basbygget.

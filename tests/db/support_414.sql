@@ -209,6 +209,40 @@ begin
   insert into prov414 values (13, 'Ett falskt supportagentuppdrag ger bara support_fel och ändrar inget supportärende',
     exists (select 1 from agent_events e where e.task_id = '41400000-0000-4000-8000-0000000000b1' and e.event_type = 'support_fel')
     and not exists (select 1 from zeus_support_arende where slutligt_svar = 'Falskt svar.' or utkast = 'Falskt svar.'));
+
+  -- 14. Driftens värden (tak 25 kr/projekt/dygn, standardbudget 10 kr) med två frågor samtidigt: den andra frågans
+  --     väntande uppdrag binder 10 kr, så rådslaget (två uppdrag, 20 kr) ryms inte efter chefens STOPPA och står som
+  --     hinder; svepet startar det när taket räcker. Chefen som stoppades av support.pa väcks av svepet när support.pa
+  --     slås på igen.
+  perform pg_temp.projekt('41400000-0000-4000-8000-000000000003', 'Drift 414', 'aktiv');
+  update zeus_installningar set varde = '25' where nyckel = 'roller.kr_per_dygn';
+  update zeus_installningar set varde = '10' where nyckel = 'uppdrag.standardbudget_sek';
+  id1 := pg_temp.ta_emot('41400000-0000-4000-8000-000000000003', 'test-14', 'Varför visas inget pris efter midnatt?');
+  id3 := pg_temp.ta_emot('41400000-0000-4000-8000-000000000003', 'test-16', 'Varför är priset högre i dag?');
+  select * into s from zeus_support_arende where id = id1;
+  perform pg_temp.svara(s.agent_task, pg_temp.agent('fraga', 'Priset för nästa dygn visas från midnatt.'));
+  select * into s from zeus_support_arende where id = id1;
+  perform pg_temp.svara(s.chef_task, '{"utlatande":"STOPPA","motivering":"Osäkert om midnatt stämmer."}');
+  select * into s from zeus_support_arende where id = id1;
+  n := case when s.status = 'hinder' and s.utlatande = 'STOPPA' and s.radslag_id is null
+                 and s.hinder like 'rådslaget startade inte:%'
+                 and (select status from zeus_support_arende where id = id3) = 'klassas' then 1 else 0 end;
+  update zeus_installningar set varde = '100' where nyckel = 'roller.kr_per_dygn';
+  id2 := pg_temp.ta_emot('41400000-0000-4000-8000-000000000003', 'test-15', 'Kan jag se priset för elområde 3?');
+  update zeus_installningar set varde = 'false' where nyckel = 'support.pa';
+  select * into s from zeus_support_arende where id = id2;
+  perform pg_temp.svara(s.agent_task, pg_temp.agent('fraga', 'Ja, välj elområde 3 i listan.'));
+  n := n + case when (select status || ':' || klass || ':' || coalesce(chef_task::text, '-') from zeus_support_arende where id = id2)
+                     = 'hinder:fraga:-' then 1 else 0 end;
+  update zeus_installningar set varde = 'true' where nyckel = 'support.pa';
+  perform zeus_support_svep_414();
+  insert into prov414 values (14, 'Med driftens tak och budget och en andra fråga i kö stoppas rådslaget efter chefens STOPPA och står som hinder; svepet startar rådslaget (med chefens motivering) och väcker chefen som stoppades av support.pa',
+    n = 2
+    and exists (select 1 from zeus_support_arende x join zeus_radslag rs on rs.id = x.radslag_id
+                 where x.id = id1 and x.status = 'radslag' and x.hinder is null
+                   and rs.fraga ->> 'beskrivning' like 'Supportchefen stoppade utkastet: Osäkert om midnatt stämmer.%')
+    and exists (select 1 from zeus_support_arende x where x.id = id2 and x.status = 'granskas' and x.chef_task is not null
+                 and (select goal from agent_tasks where id = x.chef_task) like '%Utkast till kunden: Ja, välj elområde 3 i listan.%'));
 end $prov$;
 
 select nr, text, ok from prov414 order by nr;

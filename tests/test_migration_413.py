@@ -89,9 +89,9 @@ class Migration413(unittest.TestCase):
         self.assertIn("radslag_413.sql", PROV_SH)
         self.assertIn("supabase/rollback/413_radslag.sql", PROV_SH)
         self.assertIn("412_qa_roll.sql", PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9] ", PROV_SH)), 6)
-        self.assertIn("ANTAL=13", PROV_SH)
-        self.assertEqual(len(re.findall(r"insert into prov413 values \((\d+),", PROV_SQL)), 13)
+        self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9] ", PROV_SH)), 7)
+        self.assertIn("ANTAL=14", PROV_SH)
+        self.assertEqual(len(re.findall(r"insert into prov413 values \((\d+),", PROV_SQL)), 14)
 
     def test_listorna(self):
         self.assertIn("413", STATUS["ej_i_drift"])

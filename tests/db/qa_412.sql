@@ -194,7 +194,7 @@ begin
     and exists (select 1 from zeus_qa_prov q where q.task_id = t2 and q.utfall = 'nekad'
                   and q.orsaker = '{"svaret saknar ett JSON-block med provet"}')
     and pg_temp.qa_uppdrag(o3) = t2
-    and (zeus_qa_vack_412(o3, 'svep') ->> 'hinder') like 'två nekade svar%');
+    and (zeus_qa_vack_412(o3, 'svep') ->> 'hinder') like 'två QA-försök%');
 
   -- 7. Godkänt kräver ett klart kvitto; ofullständigt kräver kan_ej_provas.
   r := zeus_qa_vack_412(o4, 'agaren');
@@ -288,6 +288,24 @@ begin
   o5 := pg_temp.order_kvitto(p, pl, 3, true);
   insert into prov412 values (13, 'Med qa.automatisk false väcker ett klart kvitto inte QA och svepet hoppar över',
     pg_temp.qa_uppdrag(o5) is null and zeus_roller_svep_412() ->> 'hoppat' = 'qa.automatisk');
+
+  -- 14. Misslyckade och avbrutna QA-uppdrag räknas: högst två per kvittoläge, sedan ett ärende hos zeus.
+  update zeus_installningar set varde = '100' where nyckel = 'roller.kr_per_dygn';
+  update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+  o4 := pg_temp.order_kvitto(p, pl, 4, true);
+  r := zeus_qa_vack_412(o4, 'agaren');
+  t := (r ->> 'task_id')::uuid;
+  update agent_tasks set status = 'running', started_at = now() where id = t;
+  update agent_tasks set status = 'failed', completed_at = now(), error = 'Växeln: ingen modell' where id = t;
+  r := zeus_qa_vack_412(o4, 'agaren');
+  t2 := (r ->> 'task_id')::uuid;
+  update agent_tasks set status = 'cancelled', completed_at = now() where id = t2;
+  r := zeus_qa_vack_412(o4, 'svep');
+  insert into prov412 values (14, 'Ett misslyckat och ett avbrutet QA-uppdrag för samma kvitto räknas som två försök: ett tredje väcks inte, och ett ärende hos zeus (qa:forsok:<order>) säger varför',
+    t is not null and t2 is not null and t2 <> t
+    and r ->> 'hinder' = 'två QA-försök för samma kvitto; ärendet ligger hos zeus'
+    and (select count(*) from agent_events e where e.event_type = 'roll_vackt' and e.data -> 'ref' ->> 'order_id' = o4::text) = 2
+    and exists (select 1 from zeus_arende a where a.signatur = 'qa:forsok:' || o4 and a.ansvarig = 'zeus' and a.status = 'oppen'));
 end $prov$;
 
 select nr, text, ok from prov412 order by nr;

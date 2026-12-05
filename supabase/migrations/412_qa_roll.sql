@@ -367,10 +367,21 @@ begin
      and v_senaste.kvitto_uppdaterad_at is not distinct from k.uppdaterad_at then
     return jsonb_build_object('lagt', false, 'hinder', 'kvittot är redan provat (prov ' || v_senaste.id || ')');
   end if;
-  if v_senaste.id is not null and v_senaste.utfall = 'nekad'
-     and (select count(*) from zeus_qa_prov q where q.order_id = p_order and q.utfall = 'nekad'
-            and q.kvitto_uppdaterad_at is not distinct from k.uppdaterad_at) >= 2 then
-    return jsonb_build_object('lagt', false, 'hinder', 'två nekade svar för samma kvitto; ärendet ligger hos zeus');
+  -- Högst två QA-uppdrag per kvittoläge, vad de än slutade med (nekat svar, failed, cancelled): ett tredje väcks inte,
+  -- och ett ärende hos zeus (en per order) säger varför. Ägaren stoppar QA för en order genom att avbryta uppdraget.
+  if (select count(*) from agent_events e
+       where e.event_type = 'roll_vackt' and e.data ->> 'roll' = 'qa'
+         and e.data -> 'ref' ->> 'order_id' = p_order::text
+         and (e.data -> 'ref' ->> 'kvitto_uppdaterad_at')::timestamptz is not distinct from k.uppdaterad_at) >= 2 then
+    perform zeus_arende_oppna(jsonb_build_object(
+      'klass', 'arbete', 'kalla', 'qa', 'signatur', 'qa:forsok:' || p_order,
+      'rubrik', left('QA gav inget giltigt prov på två försök för ' || coalesce(o.titel, 'leveransen'), 200),
+      'beskrivning', 'Två QA-uppdrag för samma leveranskvitto slutade utan ett giltigt prov (nekat svar, misslyckat eller avbrutet uppdrag). QA väcks inte igen förrän kvittot ändras.',
+      'ansvarig', 'zeus',
+      'nasta_atgard', 'Zeus läser QA-uppdragens fel och åtgärdar orsaken (modell, underlag eller kvitto); QA väcks igen när kvittot ändras.',
+      'project_id', o.project_id, 'order_id', p_order,
+      'underlag', jsonb_build_object('kvitto_uppdaterad_at', k.uppdaterad_at)));
+    return jsonb_build_object('lagt', false, 'hinder', 'två QA-försök för samma kvitto; ärendet ligger hos zeus');
   end if;
   v_underlag := zeus_qa_underlag_412(p_order);
   v_text := 'Prova leveransen för ordern "' || left(coalesce(o.titel, '?'), 200) || '". Väckt av: ' || p_orsak || '.'

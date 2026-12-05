@@ -89,8 +89,8 @@ class Migration412(unittest.TestCase):
     def test_provet_kor_mutationer_och_aterstallning(self):
         self.assertIn("qa_412.sql", PROV_SH)
         self.assertIn("supabase/rollback/412_qa_roll.sql", PROV_SH)
-        self.assertGreaterEqual(len(re.findall(r"\bm[1-9]\b", PROV_SH)), 6)
-        self.assertIn("ANTAL=13", PROV_SH)
+        self.assertGreaterEqual(len(re.findall(r"\bm[1-9]\b", PROV_SH)), 7)
+        self.assertIn("ANTAL=14", PROV_SH)
         self.assertEqual(PROV_SQL.count("pg_temp.qa_uppdrag("), 13)
 
     def test_listorna(self):

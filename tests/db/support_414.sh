@@ -3,13 +3,13 @@
 # Inga nycklar, inga anrop utåt. $1 kedjans databas: bara namnet används som prefix. Provet bygger en egen driftlik bas
 # i driftens ordning (som 412:s och 414:s prov, till 410 med 382–410 sist som i drift) och installerar 412 och 414 först.
 # 1. 414 installeras; självtestet 6/6 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/support_414.sql, en transaktion som rullas tillbaka), 13 prov: mottagning, fråga med GODKANN,
+# 2. Beteendet (tests/db/support_414.sql, en transaktion som rullas tillbaka), 14 prov: mottagning, fråga med GODKANN,
 #    ANDRA och önskemål, pengar och juridik till Tobias, bugg med ärende, STOPPA till rådslaget (enigt och oenigt),
 #    svar utanför formen, verkliga kunder och personuppgifter nekas, pausat projekt och support.pa, rättigheterna och
-#    ett falskt uppdrag.
+#    ett falskt uppdrag, och driftens tak och budget där svepet tar om rådslaget och chefen.
 # 3. Inga självtester som var gröna före 414 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 414 igen ger 6/6.
-# 5. Mutationsprov: sex ändringar i 414 fälls av beteendet.
+# 5. Mutationsprov: åtta ändringar i 414 fälls av beteendet.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '414 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -19,7 +19,7 @@ REPO=$(cd "$DIR/../.." && pwd)
 M="$REPO/supabase/migrations/414_support.sql"
 A="$REPO/supabase/rollback/414_support.sql"
 P="$DIR/support_414.sql"
-ANTAL=13
+ANTAL=14
 TMP=$(mktemp -d)
 MUT=""
 cleanup() {
@@ -151,4 +151,6 @@ mutera m3 "'\\s+')) between 1 and 60" "'\\s+')) between 1 and 600"
 mutera m4 "    if new.status in ('enig', 'avgjord') and new.resultat = 'A1' then" "    if new.status in ('enig', 'avgjord') then"
 mutera m5 "  if s.klass = 'bugg' then" "  if false then"
 mutera m6 "          case when svar ->> 'utlatande' = 'ANDRA' then svar ->> 'text' else s.utkast end);" "          s.utkast);"
-echo '414 OK: sex mutationer fälls av beteendet'
+mutera m7 "                       when 'chef' then zeus_support_chef_vack_414(k.id)" "                       when 'chef' then null"
+mutera m8 "                       else zeus_support_radslag_414(k.id) end;" "                       else null end;"
+echo '414 OK: åtta mutationer fälls av beteendet'

@@ -3,13 +3,13 @@
 # databas: bara namnet används som prefix. Provet bygger en egen driftlik bas i driftens ordning (som 412:s prov, till
 # 410 med 382–410 sist som i drift) och installerar 412 (rollernas väg) först.
 # 1. 413 installeras; självtestet 6/6 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/radslag_413.sql, en transaktion som rullas tillbaka), 13 prov: två låsta uppdrag, samma
+# 2. Beteendet (tests/db/radslag_413.sql, en transaktion som rullas tillbaka), 14 prov: två låsta uppdrag, samma
 #    referens, enigt inom mandatet, oenigt med ägarkort, ägarens nej ger linje B, enig affärsfråga till ägaren, handling
 #    utanför rollmandatet, nekat och misslyckat svar ger ärende, taket för båda uppdragen, nödstopp/pausat/av,
 #    ogiltig indata, rättigheterna, ett falskt uppdrag och ett inaktuellt kort.
 # 3. Inga självtester som var gröna före 413 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 413 igen ger 6/6.
-# 5. Mutationsprov: sex ändringar i 413 fälls av beteendet.
+# 5. Mutationsprov: sju ändringar i 413 fälls av beteendet.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '413 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -19,7 +19,7 @@ REPO=$(cd "$DIR/../.." && pwd)
 M="$REPO/supabase/migrations/413_radslag.sql"
 A="$REPO/supabase/rollback/413_radslag.sql"
 P="$DIR/radslag_413.sql"
-ANTAL=13
+ANTAL=14
 TMP=$(mktemp -d)
 MUT=""
 cleanup() {
@@ -148,4 +148,5 @@ mutera m4 "  ra := zeus_roll_vack_412(p_project, 'radslag', 'granska', array[v_f
 mutera m5 "    v_res := case when new.status = 'ja' then r.val_a
                   when new.status = 'nej' and r.val_a is distinct from r.val_b then r.val_b end;" "    v_res := r.val_a;"
 mutera m6 "  if not (ka ->> 'giltig')::boolean or not (kb ->> 'giltig')::boolean then" "  if not (ka ->> 'giltig')::boolean and not (kb ->> 'giltig')::boolean then"
-echo '413 OK: sex mutationer fälls av beteendet'
+mutera m7 "r.ref = p_ref and r.status in ('pagar', 'agare');" "r.ref = p_ref and r.status = 'pagar';"
+echo '413 OK: sju mutationer fälls av beteendet'
