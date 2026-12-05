@@ -1734,7 +1734,7 @@ class Installningar(unittest.TestCase):
                 "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 251",
                 "migration 252", "migration 240", "migration 261", "migration 262", "migration 286", "migration 306",
                 "migration 335", "migration 341", "migration 343", "migration 363", "migration 364", "migration 377",
-                "migration 403", "migration 412", "migration 413", "migration 414",
+                "migration 403", "migration 415", "migration 416", "migration 417",
             ))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]

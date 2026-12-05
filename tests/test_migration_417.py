@@ -1,6 +1,6 @@
-"""414: supporten (supportagent och supportchef, bara testpersoner).
+"""417: supporten (supportagent och supportchef, bara testpersoner).
 
-Beteendet prövas i databasen (tests/db/support_414.sh och .sql, slutprov 414 i tests/db/selftest.sh). Här prövas att
+Beteendet prövas i databasen (tests/db/support_417.sh och .sql, slutprov 417 i tests/db/selftest.sh). Här prövas att
 filerna gör det de säger: kontrollen överst, att bara testpersoner tas emot, att rollpaketen står ordagrant, att inget
 skickas utåt och inget ägarreserverat skrivs, att rollmandatet inte ändras, rättigheterna, cron-tiden, återställningen
 och listorna (STATUS, SLUTPROV, CI.md, reservationen) med sha256.
@@ -13,17 +13,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONER = ROOT / "supabase/migrations"
-NAMN = "414_support.sql"
+NAMN = "417_support.sql"
 SQL = (MIGRATIONER / NAMN).read_text(encoding="utf-8")
 ROLLBACK = (ROOT / "supabase/rollback" / NAMN).read_text(encoding="utf-8")
-ROLLBACK_413 = (ROOT / "supabase/rollback/413_radslag.sql").read_text(encoding="utf-8")
-ROLLBACK_412 = (ROOT / "supabase/rollback/412_qa_roll.sql").read_text(encoding="utf-8")
+ROLLBACK_416 = (ROOT / "supabase/rollback/416_radslag.sql").read_text(encoding="utf-8")
+ROLLBACK_415 = (ROOT / "supabase/rollback/415_qa_roll.sql").read_text(encoding="utf-8")
 STATUS = json.loads((MIGRATIONER / "STATUS.json").read_text(encoding="utf-8"))
 KEDJA = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
 CI = (ROOT / "docs/zeus/CI.md").read_text(encoding="utf-8")
-PROV_SH = (ROOT / "tests/db/support_414.sh").read_text(encoding="utf-8")
-PROV_SQL = (ROOT / "tests/db/support_414.sql").read_text(encoding="utf-8")
-RESERVATION = json.loads((ROOT / "docs/zeus/reservationer/migrationer/414.json").read_text(encoding="utf-8"))
+PROV_SH = (ROOT / "tests/db/support_417.sh").read_text(encoding="utf-8")
+PROV_SQL = (ROOT / "tests/db/support_417.sql").read_text(encoding="utf-8")
+RESERVATION = json.loads((ROOT / "docs/zeus/reservationer/migrationer/417.json").read_text(encoding="utf-8"))
 ROLLER = ROOT / "docs/zeus/roller"
 
 
@@ -32,15 +32,15 @@ def utan_kommentarer(sql):
 
 
 def utan_sjalvtest(sql):
-    return sql[:sql.index("function public.zeus_selftest_support_414()")]
+    return sql[:sql.index("function public.zeus_selftest_support_417()")]
 
 
-class Migration414(unittest.TestCase):
+class Migration417(unittest.TestCase):
     def test_kontrollen_overst_stoppar_innan_nagot_andras(self):
-        slut = SQL.index("end $kontroll414$;")
+        slut = SQL.index("end $kontroll417$;")
         self.assertLess(slut, SQL.index("alter table public.zeus_rollhandelse"))
         self.assertLess(slut, SQL.index("create table public.zeus_support_arende"))
-        self.assertIn("414: redan installerad; ingenting ändrat.", SQL[:slut])
+        self.assertIn("417: redan installerad; ingenting ändrat.", SQL[:slut])
         self.assertIn("zeus_radslag_starta(uuid,text,jsonb,jsonb,text,text,text)') is null", SQL[:slut])
 
     def test_bara_testpersoner(self):
@@ -74,7 +74,7 @@ class Migration414(unittest.TestCase):
         self.assertNotRegex(ren, r"(?i)create\s+or\s+replace\s+function\s+public\.zeus_rollhandelse")
         namn = re.findall(r"(?i)create\s+(?:or\s+replace\s+)?function\s+public\.([a-z0-9_]+)\(", ren)
         for n in namn:
-            self.assertRegex(n, r"_414$|^zeus_support_ta_emot$", n)
+            self.assertRegex(n, r"_417$|^zeus_support_ta_emot$", n)
 
     def test_rattigheter_och_cron(self):
         ren = utan_kommentarer(SQL)
@@ -92,34 +92,34 @@ class Migration414(unittest.TestCase):
         self.assertIn("check (roll in ('pm', 'em', 'utvecklare', 'qa', 'granskare', 'drift', 'ekonomi'));", ROLLBACK)
         self.assertIn("raderas bara med ägarens SQL-villkor", ROLLBACK)
         self.assertNotRegex(utan_kommentarer(ROLLBACK), r"(?i)delete\s+from\s+public\.zeus_rollhandelse")
-        for rb in (ROLLBACK_413, ROLLBACK_412):
+        for rb in (ROLLBACK_416, ROLLBACK_415):
             self.assertIn("to_regclass('public.zeus_support_arende') is not null", rb)
 
     def test_provet_kor_mutationer_och_aterstallning(self):
-        self.assertIn("support_414.sql", PROV_SH)
-        self.assertIn("supabase/rollback/414_support.sql", PROV_SH)
-        self.assertIn("413_radslag.sql", PROV_SH)
+        self.assertIn("support_417.sql", PROV_SH)
+        self.assertIn("supabase/rollback/417_support.sql", PROV_SH)
+        self.assertIn("416_radslag.sql", PROV_SH)
         self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9] ", PROV_SH)), 8)
         self.assertIn("ANTAL=14", PROV_SH)
-        self.assertEqual(len(re.findall(r"insert into prov414 values \((\d+),", PROV_SQL)), 14)
+        self.assertEqual(len(re.findall(r"insert into prov417 values \((\d+),", PROV_SQL)), 14)
 
     def test_listorna(self):
-        self.assertIn("414", STATUS["ej_i_drift"])
-        self.assertNotIn("414", STATUS["i_drift"])
-        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 413:3 414:4 (?:\d{3}:\d )*401:2"$')
-        self.assertIn("414_support.sql", KEDJA)
-        self.assertIn("support_414.sh", KEDJA)
-        self.assertIn("364, 414, 386, 412, 388, 404 |", CI)
-        self.assertEqual(RESERVATION["nummer"], 414)
+        self.assertIn("417", STATUS["ej_i_drift"])
+        self.assertNotIn("417", STATUS["i_drift"])
+        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 416:3 417:4 (?:\d{3}:\d )*401:2"$')
+        self.assertIn("417_support.sql", KEDJA)
+        self.assertIn("support_417.sh", KEDJA)
+        self.assertIn("364, 417, 386, 415, 388, 404 |", CI)
+        self.assertEqual(RESERVATION["nummer"], 417)
         self.assertEqual(RESERVATION["gren"], "claude/support-roll-414")
 
     def test_sha256_i_status(self):
-        text = STATUS["driftordning"]["414"]
+        text = STATUS["driftordning"]["417"]
         sql = hashlib.sha256((MIGRATIONER / NAMN).read_bytes()).hexdigest()
         rb = hashlib.sha256((ROOT / "supabase/rollback" / NAMN).read_bytes()).hexdigest()
         self.assertIn("SQL sha256 " + sql, text)
         self.assertIn("återställningen " + rb, text)
-        self.assertIn("zeus_selftest_support_414(); väntat 6/6", text)
+        self.assertIn("zeus_selftest_support_417(); väntat 6/6", text)
 
 
 if __name__ == "__main__":

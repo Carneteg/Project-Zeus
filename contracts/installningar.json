@@ -2701,9 +2701,9 @@
         "falt": "roller.kr_per_dygn"
       },
       "angra": true,
-      "status": "migration 412",
+      "status": "migration 415",
       "sites": "att_bygga",
-      "anmarkning": "25 kr (0–100, 0 = av; Tobias 2026-11-28 \"25 kr per projekt och dygn\", ROLLKARTA 2026-12-05): så mycket får rollernas modellanrop (QA 412, rådslaget 413, supporten 414) kosta per projekt och Stockholmsdygn, på Zeus driftbudget. Projektledarens anrop räknas in i det som är använt. Ett rolluppdrag läggs bara när hela dess budget (uppdrag.standardbudget_sek) ryms i det som är kvar. En oläslig inställning ger 0."
+      "anmarkning": "25 kr (0–100, 0 = av; Tobias 2026-11-28 \"25 kr per projekt och dygn\", ROLLKARTA 2026-12-05): så mycket får rollernas modellanrop (QA 415, rådslaget 416, supporten 417) kosta per projekt och Stockholmsdygn, på Zeus driftbudget. Projektledarens anrop räknas in i det som är använt. Ett rolluppdrag läggs bara när hela dess budget (uppdrag.standardbudget_sek) ryms i det som är kvar. En oläslig inställning ger 0."
     },
     {
       "id": "qa.automatisk",
@@ -2717,9 +2717,9 @@
         "falt": "qa.automatisk"
       },
       "angra": true,
-      "status": "migration 412",
+      "status": "migration 415",
       "sites": "att_bygga",
-      "anmarkning": "true: ett leveranskvitto som blir klart väcker QA-rollen (412), som provar leveransen mot orderns krav. false: QA väcks bara med zeus_qa_vack_412."
+      "anmarkning": "true: ett leveranskvitto som blir klart väcker QA-rollen (415), som provar leveransen mot orderns krav. false: QA väcks bara med zeus_qa_vack_415."
     },
     {
       "id": "radslag.pa",
@@ -2733,9 +2733,9 @@
         "falt": "radslag.pa"
       },
       "angra": true,
-      "status": "migration 413",
+      "status": "migration 416",
       "sites": "att_bygga",
-      "anmarkning": "true: rådslaget (413) läggs när en roll ber om det; två modellfamiljer svarar var för sig och databasen jämför. false: inga nya rådslag; pågående avgörs som förut."
+      "anmarkning": "true: rådslaget (416) läggs när en roll ber om det; två modellfamiljer svarar var för sig och databasen jämför. false: inga nya rådslag; pågående avgörs som förut."
     },
     {
       "id": "support.pa",
@@ -2749,9 +2749,9 @@
         "falt": "support.pa"
       },
       "angra": true,
-      "status": "migration 414",
+      "status": "migration 417",
       "sites": "att_bygga",
-      "anmarkning": "true: en kundfråga från en testperson väcker supportagenten och supportchefen (414). false: frågor tas emot men ingen roll väcks; svepet väcker dem när den slås på igen. Verkliga kunder kräver BK-B 6."
+      "anmarkning": "true: en kundfråga från en testperson väcker supportagenten och supportchefen (417). false: frågor tas emot men ingen roll väcks; svepet väcker dem när den slås på igen. Verkliga kunder kräver BK-B 6."
     },
     {
       "id": "projektpuls.avst_agartroskel_sek",

@@ -1,6 +1,6 @@
-"""413: arbetaren läser rådslagets familjelås ([FAMILJ:...]) ur rollhuvudet och skickar det som las_familjer.
+"""416: arbetaren läser rådslagets familjelås ([FAMILJ:...]) ur rollhuvudet och skickar det som las_familjer.
 
-Låset läses bara ur huvudet som databasen skriver först i målet (412:s zeus_roll_vack_412); text längre in i målet
+Låset läses bara ur huvudet som databasen skriver först i målet (415:s zeus_roll_vack_415); text längre in i målet
 (underlag, frågan, modellsvar) kan inte låsa eller låsa upp. Växeln (supabase/functions/vaxel/core.ts) prövar listan
 och faller aldrig tyst tillbaka till en annan familj.
 """
@@ -51,7 +51,7 @@ class Familjelas(unittest.TestCase):
         self.assertEqual(c.body({"max_tokens": 100, "messages": []})["las_familjer"], ["openai"])
 
     def test_samma_form_som_databasen_skriver(self):
-        sql = (REPO / "supabase/migrations/412_qa_roll.sql").read_text(encoding="utf-8")
+        sql = (REPO / "supabase/migrations/415_qa_roll.sql").read_text(encoding="utf-8")
         self.assertIn("'[FAMILJ:' || array_to_string(p_familjer, ',') || '] '", sql)
         self.assertIn("f !~ '^[a-z0-9_]{2,40}$'", sql)
         src = (REPO / "worker_v1_2.py").read_text(encoding="utf-8")
