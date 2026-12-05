@@ -211,6 +211,12 @@ def main():
                 # threshold and hindrance by md5), and both are skipped above. 404 only classifies new waiting rows in the
                 # owner's queue by bunt prefix and adds lost_av to zeus_arende, not the three legacy consumers measured here.
                 continue
+            if number == 407:
+                # 407 (removal week, Tobias 2026-12-04) unschedules four pg_cron jobs, checks the md5 of 341's, 357's and
+                # 388's functions and self-tests (341 and 357 are deferred above, 388 is skipped) and requires the
+                # production jobs in cron.job. 407 only turns off watchers that open tickets and the phase gate, not the
+                # three legacy consumers measured here.
+                continue
             if number == 405:
                 # 405 checks the md5 of 262's zeus_workflow_dispatch and 332's zeus_projekt_infra_ta and runs its own
                 # self-test, which needs the production chain (334's mandate, 332's start readiness). 405 only starts the

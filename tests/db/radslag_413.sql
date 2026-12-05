@@ -114,6 +114,14 @@ begin
                   and b.forklaring like '%oeniga%' and b.detaljer like '%"svar_b"%')
     and zeus_agarko_prefix_404('radslag:' || id2) = 'radslag');
 
+  -- 14. Medan kortet väntar på ägaren startas inget nytt rådslag för samma källa och referens.
+  n := (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [KLASS:granska] [ROLL:radslag %');
+  r := zeus_radslag_starta(p, 'support', fr, alt, 'support', 'prov:2', null);
+  insert into prov413 values (14, 'Ett rådslag som väntar på ägaren dubbleras inte: samma rådslag, inga nya uppdrag, inget nytt kort',
+    (r ->> 'radslag')::uuid = id2 and not (r ->> 'lagt')::boolean
+    and (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [KLASS:granska] [ROLL:radslag %') = n
+    and (select count(*) from zeus_radslag where kalla = 'support' and ref = 'prov:2') = 1);
+
   -- 5. Ägarens svar: nej på det oeniga kortet ger linje B.
   perform pg_temp.agaren_svarar(rs.agarbeslut_id, 'nej');
   insert into prov413 values (5, 'Nej på ett oenigt kort ger utfallet avgjord med linje B (A2)',

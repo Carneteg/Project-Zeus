@@ -4,13 +4,14 @@
 # ordning (scripts/isolerat_prov.bas_ordning till 410, med 382, 384, 385, 386, 388, 395, 399, 400, 401, 403, 404, 405,
 # 408, 409 och 410 sist som i drift; 383, 391, 392 och 393 är inte i drift och ingår inte).
 # 1. 412 installeras; självtestet 6/6 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/qa_412.sql, en transaktion som rullas tillbaka), 13 prov: väckningen ur ett klart kvitto, inget
+# 2. Beteendet (tests/db/qa_412.sql, en transaktion som rullas tillbaka), 14 prov: väckningen ur ett klart kvitto, inget
 #    andra uppdrag, godkänt, samma kvitto provas inte igen, underkänt med ärende, nekat med alla orsaker och högst två
 #    försök, godkänt kräver klart kvitto, taket med projektledarens anrop, nödstopp och pausat projekt, rättigheterna, ett
-#    uppdrag som inte lades av väckningen, fel projekt och qa.automatisk.
+#    uppdrag som inte lades av väckningen, fel projekt, qa.automatisk och högst två försök även när uppdragen
+#    misslyckas eller avbryts.
 # 3. Inga självtester som var gröna före 412 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 412 igen ger 6/6.
-# 5. Mutationsprov: sex ändringar i 412 fälls av beteendet.
+# 5. Mutationsprov: sju ändringar i 412 fälls av beteendet.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '412 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -20,7 +21,7 @@ REPO=$(cd "$DIR/../.." && pwd)
 M="$REPO/supabase/migrations/412_qa_roll.sql"
 A="$REPO/supabase/rollback/412_qa_roll.sql"
 P="$DIR/qa_412.sql"
-ANTAL=13
+ANTAL=14
 TMP=$(mktemp -d)
 MUT=""
 cleanup() {
@@ -150,4 +151,6 @@ mutera m4 "  if v_senaste.id is not null and v_senaste.utfall <> 'nekad'
 mutera m5 "    if v_utfall in ('underkand', 'ofullstandigt', 'nekad') then" "    if v_utfall in ('ofullstandigt', 'nekad') then"
 mutera m6 "    select * into o from zeus_byggorder where id = v_order and project_id = v_pid;" \
   "    select * into o from zeus_byggorder where id = v_order;"
-echo '412 OK: sex mutationer fälls av beteendet'
+mutera m7 "         and (e.data -> 'ref' ->> 'kvitto_uppdaterad_at')::timestamptz is not distinct from k.uppdaterad_at) >= 2 then" \
+  "         and (e.data -> 'ref' ->> 'kvitto_uppdaterad_at')::timestamptz is not distinct from k.uppdaterad_at) >= 99 then"
+echo '412 OK: sju mutationer fälls av beteendet'

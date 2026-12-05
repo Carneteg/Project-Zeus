@@ -101,7 +101,7 @@ create table public.zeus_radslag (
 );
 comment on table public.zeus_radslag is
   '413: rådslaget. Två modellfamiljer svarar var för sig; databasen jämför valen. Enigt inom mandatet: källan verkställer resultatet. Annars ett ägarkort med båda linjerna. Skrivs bara av 413:s funktioner; tas aldrig bort.';
-create unique index zeus_radslag_en_pagaende on public.zeus_radslag (kalla, ref) where status = 'pagar';
+create unique index zeus_radslag_en_pagaende on public.zeus_radslag (kalla, ref) where status in ('pagar', 'agare');
 create index zeus_radslag_projekt on public.zeus_radslag (project_id, created_at desc);
 alter table public.zeus_radslag enable row level security;
 revoke all on table public.zeus_radslag from public, anon, authenticated, service_role;
@@ -186,9 +186,9 @@ begin
     raise exception 'zeus_spärr: 413: 2-4 alternativ, var och ett en text på 3-300 tecken';
   end if;
   perform pg_advisory_xact_lock(413, hashtext(p_kalla || ':' || p_ref));
-  select r.id into v_befintlig from zeus_radslag r where r.kalla = p_kalla and r.ref = p_ref and r.status = 'pagar';
+  select r.id into v_befintlig from zeus_radslag r where r.kalla = p_kalla and r.ref = p_ref and r.status in ('pagar', 'agare');
   if v_befintlig is not null then
-    return jsonb_build_object('lagt', false, 'radslag', v_befintlig, 'hinder', 'rådslaget pågår redan');
+    return jsonb_build_object('lagt', false, 'radslag', v_befintlig, 'hinder', 'rådslaget pågår redan eller väntar på ägaren');
   end if;
   select * into p from board_projects where id = p_project;
   if p.id is null then
