@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:2 386:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 409:2 410:2 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:2 386:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 409:2 410:2 411:2 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -457,6 +457,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 357:s vy och fyra självtester med md5-kontroll och prövas på en egen driftlik bas i slutprovet
   # (tests/db/projektledare_fore_plan_410.sh).
   if [ "$(basename "$f")" = "410_projektledare_fore_plan.sql" ]; then continue; fi
+  # 411 (en byggorder utan granskare räknar inte fram granskarkandidaterna) ersätter 279:s zeus_granskare_valbar, som
+  # skjuts upp ovan; den prövas på en egen driftlik bas i slutprovet (tests/db/granskarval_411.sh).
+  if [ "$(basename "$f")" = "411_granskarval_utan_granskare.sql" ]; then continue; fi
   # 399 (reconcile spärrar bara den berörda modellen; ett tekniskt fel förbrukar inget baslinjeförsök) ersätter 273:s
   # grind, 279:s interna grind och 386:s hantering; den kräver 386 som i drift och prövas på en egen driftlik bas
   # (tests/db/avstamning_399.sh, slutprov 399).
@@ -2824,6 +2827,10 @@ if hoppa 409; then :; elif ! sh "$DIR/planstopp_409.sh" "$DB"; then echo "prov 4
 # annan plan), gröna sviter förblir gröna, återställningen ger före-lägets schema och tio mutationer fälls
 # (tests/db/projektledare_fore_plan_410.sh).
 if hoppa 410; then :; elif ! sh "$DIR/projektledare_fore_plan_410.sh" "$DB"; then echo "prov 410 misslyckades" >&2; fail=1; fi
+# 411: en byggorder utan granskare räknar inte fram granskarkandidaterna (zeus_granskare_valbar svarar false direkt för
+# null). Självtestet 6/6 utan rader, beteendet 3/3, gröna sviter förblir gröna, återställningen ger före-lägets schema och
+# en mutation utan null-vägen fälls (tests/db/granskarval_411.sh).
+if hoppa 411; then :; elif ! sh "$DIR/granskarval_411.sh" "$DB"; then echo "prov 411 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac

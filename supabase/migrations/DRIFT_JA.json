@@ -860,6 +860,13 @@
       "kalla": "Tobias i Claude Code-sessionen 2026-12-05, ordagrant: \"Drift-ja för 410 med summan e8d6247c251f47422255bf922d968331dd50179fce2c5167b1c23b70f767fd84\". Merge-mandat samma natt: \"Du mergar 410 och drift ja för 410\". #1343 mergad som 76cd06eb efter fristående GODKÄNN på 94fefc16 och deltagranskning på 2ee6c9a7 samt grön CI. Gäller migration 410 med nedanstående SHA256; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
       "sql_sha256": "e8d6247c251f47422255bf922d968331dd50179fce2c5167b1c23b70f767fd84",
       "rollback_sha256": "b2c4fc4b1bebf9d522bfad4d5d1e1f0af88c1bab7212a3c6a834324435cd958c"
+    },
+    "411": {
+      "datum": "2026-12-05",
+      "citat": "Ja, med grindar (Recommended)",
+      "kalla": "Kanon 2026-12-01 punkt 4 i AGENTS.md: Tobias svar \"Ja, med grindar (Recommended)\" 2026-12-01 på alternativet \"Claude/Zeus mergar och driftar tekniska rättningar själv efter fristående GODKÄNN, grön CI och grön G0-simulering. Inget 03:00–03:45.\" (ordagrant i docs/zeus/AGARBESLUT.md), och projektinstruktionerna 2026-12-05 (\"Claude får merga och driftsätta tekniska ändringar efter fristående GODKÄNN på exakt head, grön obligatorisk CI och grön G0-simulering\"). 411 är en teknisk rättning av rött i drift (Elpriskollens och Vattnets byggordrar stannade på PostgREST:s tidsgräns), utan pengar, nycklar, nödstopp, budgettak, radering av data eller styrfiler. Avgränsat till SQL 411 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "729a7fe53c23fab1f738a162115adb98a3b58d6b3e8ab172a3cb4cb2f9b4c008",
+      "rollback_sha256": "03f5b730d2bd52e033f6a5e4edb4f959bb2d340a35a4c1a370f936f581246f2e"
     }
   },
   "readback_environment_audit": {
