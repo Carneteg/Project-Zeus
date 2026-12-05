@@ -20,7 +20,7 @@
       - Säljare.
       - Supportagent.
 
-Utförarna får sitt uppdrag från projekt-vd:n, och deras arbete granskas av chefen för funktionen i poolen. Hinder går till projekt-vd:n. En chef kan stoppa eller underkänna en leverans men kan inte ge order i ett projekt, så varje projekt har en enda röst som beslutar. Delad pool och egen projekt-vd per projekt följer ägarbeslutet 2026-11-28 om rollagenter.
+Utförarna får sitt uppdrag från projekt-vd:n, och deras arbete granskas av chefen för funktionen i poolen. Hinder går till projekt-vd:n. En chef kan stoppa eller underkänna en leverans men kan inte ge order i ett projekt, så varje projekt har en enda röst som beslutar. Tobias valde "Delad pool från start" den 28 november 2026. Att projekt-vd:n är egen per projekt var då Claudes tolkning, och Tobias bekräftade den den 5 december 2026. Kartan ändrar också tolkningen från den 28 november om vilka roller som delas: PM och utvecklaragent arbetar nu per projekt, och EM finns både i projektet och i poolen.
 
 **Projekt-vd** äger projektets affärsmål inom mandatet och mäts på projektets eget mål (`goal_metric` och `goal_target` i `board_projects`) och på att affärsfrågor når Tobias beslutsfärdiga. Det finns ingen extra nivå mellan projekt-vd och Zeus. Namnen `projektledare` i kod, G0 och äldre text avser samma roll tills de byts i en egen ändring.
 
@@ -80,7 +80,7 @@ Ingen roll har en egen modell eller en egen nyckel. En roll ber Växeln om en kl
 - Varje anrop gäller ett projekt och får bara det projektets underlag (isoleringen i [UPPDRAG.md](UPPDRAG.md)).
 - Kunddata skickas aldrig till en modell utanför reglerna i `docs/specs/MODELLROLLER.md`. `las-stor` körs bara på Vertex AI i EU.
 - `research` är i dag bara tillåten i lärandeloopen (146). Marknadsförarens tillgång kräver en egen ändring.
-- Rollernas modellanrop delar taket på 25 kr per projekt och dygn (ägarbeslut 2026-11-28).
+- Rollernas modellanrop delar taket på 25 kr per projekt och dygn. Tobias satte "25 kr per projekt och dygn" den 28 november 2026. Att taket gäller rollernas anrop är Claudes tolkning från samma dag.
 
 ## Skills per roll
 
@@ -120,9 +120,11 @@ Ingen nivå hoppas över, utom vid pågående kundskada: då larmar Zeus Tobias 
 | Ny kanal, ny målgrupp eller nytt påstående om produkten | Zeus förbereder | Ja, affärsbeslut |
 | Första mejl till ny mottagare eller domän | Zeus förbereder | Ja, BK-B 2 |
 | Första betalning, pris eller betallänk | Zeus förbereder | Ja, BK-B 3 |
-| Pris eller rabatt utanför godkänt band | Zeus förbereder | Ja |
+| Pris eller rabatt utanför godkänt band | Zeus förbereder | Ja, affärsbeslut |
 | Avtal eller villkor | Zeus förbereder | Ja, BK-B 5 (nytt konto är BK-C) |
 | Första gången riktiga personuppgifter tas emot | Zeus förbereder | Ja, BK-B 6 |
+| Första kontakt med en enskild person | Zeus förbereder | Ja, BK-B 7 |
+| Större riktningsändring av portföljen | Zeus förbereder | Ja, BK-B 8 |
 | Supportfråga med svar i kunskapsbasen | Utförare | Nej |
 | Bugg som kunden rapporterar | Projekt-vd, Zeus vid hinder | Nej |
 | Återbetalning | Zeus förbereder | Ja, BK-C |
