@@ -2690,6 +2690,38 @@
       "anmarkning": "25 kr (0–100, 0 = av; Tobias 2026-11-28: \"25 kr per projekt och dygn\"): så mycket får projektledarens modellanrop kosta per projekt och Stockholmsdygn, på Zeus driftbudget. Ett projektledaruppdrag läggs bara när hela dess budget (uppdrag.standardbudget_sek) ryms i det som är kvar, och Växeln håller varje uppdrag inom sin budget. Taket gäller också den kostnad projektledaren anger för en åtgärd. En oläslig inställning ger 0."
     },
     {
+      "id": "roller.kr_per_dygn",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "roller.kr_per_dygn"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "roller.kr_per_dygn"
+      },
+      "angra": true,
+      "status": "migration 415",
+      "sites": "att_bygga",
+      "anmarkning": "25 kr (0–100, 0 = av; Tobias 2026-11-28 \"25 kr per projekt och dygn\", ROLLKARTA 2026-12-05): så mycket får rollernas modellanrop (QA 415, rådslaget 416, supporten 417) kosta per projekt och Stockholmsdygn, på Zeus driftbudget. Projektledarens anrop räknas in i det som är använt. Ett rolluppdrag läggs bara när hela dess budget (uppdrag.standardbudget_sek) ryms i det som är kvar. En oläslig inställning ger 0."
+    },
+    {
+      "id": "qa.automatisk",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "qa.automatisk"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "qa.automatisk"
+      },
+      "angra": true,
+      "status": "migration 415",
+      "sites": "att_bygga",
+      "anmarkning": "true: ett leveranskvitto som blir klart väcker QA-rollen (415), som provar leveransen mot orderns krav. false: QA väcks bara med zeus_qa_vack_415."
+    },
+    {
       "id": "projektpuls.avst_agartroskel_sek",
       "omrade": "budgetar",
       "kalla": {
