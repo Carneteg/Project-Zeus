@@ -27,7 +27,8 @@ select jsonb_build_object('orders',(select count(*) from zeus_byggorder where pr
     # 410 (ägargrinden per åtgärdsklass): ett väntande affärskort stoppar bara hela projektledaren när dess klass är
     # okand. Avsiktsfrågan (riktning) blir ett hinder hos tobias, och 390 går vidare till slutbeviset. Utan 410 väntar
     # projektledaren på kortet i ordinarie beslutskö som förut.
-    if initial["lage"] == "vantar_slutbevis":
+    if db.json("select to_jsonb(to_regprocedure('public.zeus_agarkort_atgardsklass_410(text,text,uuid)') is not null);"):
+        assert initial["lage"] == "vantar_slutbevis", initial
         return prove_recovery_410(db, fixture, plan, order, before, counts, rpc, initial)
     assert initial["lage"] == "vantar_agare" and initial["orsak"] == "affarsbeslut_i_ordinarie_beslutsko", initial
     decision_id = initial["agarbeslut_id"]
@@ -71,6 +72,7 @@ from zeus_agarbeslut b where b.project_id=:'p'::uuid and b.status='vantar' and b
 """, p=project)
     print("G0 väntande affärskort efter 410: " + json.dumps(cards, ensure_ascii=False), flush=True)
     assert cards and all(c["klass"] != "okand" for c in cards), cards
+    assert [c["klass"] for c in cards if c["bunt"] == "agarens_avsikt"] == ["riktning"], cards
     missing = db.json("select zeus_projektslut_kvitton_390(:'p'::uuid,:'plan'::uuid);",p=project,plan=plan["plan"])
     row, = missing["saknas"]
     assert row["order_id"] == order["id"] and row["hinder"] == "ofullstandigt_kvitto" and not row["moln_aktivt"]

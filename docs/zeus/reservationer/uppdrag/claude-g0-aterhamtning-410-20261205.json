@@ -12,5 +12,5 @@
   "kraver_tobias": "Nej",
   "lage": "Grön lokalt: scripts/g0_repokvitto.sh i nätlös namnrymd med Docker och playwright 1.55.0, exit 0.",
   "gren": "claude/g0-aterhamtning-408",
-  "pr": null
+  "pr": 1373
 }
