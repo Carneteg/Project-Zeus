@@ -143,7 +143,8 @@ class Borttagning407(unittest.TestCase):
         kropp = re.search(r"\$test407\$(.*?)\$test407\$;", SQL, re.S).group(1)
         self.assertEqual(len(re.findall(r"(?m)^  test := '\d+\. ", kropp)), 9)
         for s in ("zeus_selftest_beteende_262", "zeus_selftest_g0_388", "zeus_selftest_fasgrind_357",
-                  "zeus_selftest_reservation_264", "zeus_selftest_gamla_larm_309"):
+                  "zeus_selftest_reservation_264", "zeus_selftest_gamla_larm_309",
+                  "zeus_selftest_kvitto_startvag_287", "zeus_selftest_startvag_paus_294"):
             self.assertIn("'%s'" % s, SQL)
         # Driftflödets torrkörning väntar högst 120 s: de långsamma sviterna (230, 252, 306, 341, 343; cirka 139 s i
         # drift) får inte köras inifrån 407:s självtest.
