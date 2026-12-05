@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:2 386:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 409:2 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:2 386:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 409:2 410:2 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -453,6 +453,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 409 (ett tekniskt planstopp stannar hos Zeus; ett kvotstopp är inget nekat planförslag) ersätter 356:s och 400:s
   # planeringsfunktioner och prövas på en egen driftlik bas i slutprovet (tests/db/planstopp_409.sh).
   if [ "$(basename "$f")" = "409_planstopp_reserv.sql" ]; then continue; fi
+  # 410 (projektledaren före första planen, ägargrinden per åtgärdsklass, produktbevis före lansering) ersätter 390:s steg,
+  # 357:s vy och fyra självtester med md5-kontroll och prövas på en egen driftlik bas i slutprovet
+  # (tests/db/projektledare_fore_plan_410.sh).
+  if [ "$(basename "$f")" = "410_projektledare_fore_plan.sql" ]; then continue; fi
   # 399 (reconcile spärrar bara den berörda modellen; ett tekniskt fel förbrukar inget baslinjeförsök) ersätter 273:s
   # grind, 279:s interna grind och 386:s hantering; den kräver 386 som i drift och prövas på en egen driftlik bas
   # (tests/db/avstamning_399.sh, slutprov 399).
@@ -2814,6 +2818,12 @@ if hoppa 405; then :; elif ! sh "$DIR/infra_start_405.sh" "$DB"; then echo "prov
 # upprepat kvotstopp, pausat projekt, i rad, kännetecken), gröna sviter
 # förblir gröna och återställningen ger före-lägets schema (tests/db/planstopp_409.sh).
 if hoppa 409; then :; elif ! sh "$DIR/planstopp_409.sh" "$DB"; then echo "prov 409 misslyckades" >&2; fail=1; fi
+# 410: projektledaren (390) före första planen, ägargrinden per åtgärdsklass, produktbevis före lansering och hinder med
+# ägare, nästa försök och klart-kriterium (vd-provet 2026-12-04, #1334). På en egen driftlik bas med 405, 408 och 409:
+# självtestet 5/5 utan rader, beteendet 23/23 (Pant, Vatten, Elpris, plankort, start, kortets svar, taktlarm, V1→V2,
+# annan plan), gröna sviter förblir gröna, återställningen ger före-lägets schema och tio mutationer fälls
+# (tests/db/projektledare_fore_plan_410.sh).
+if hoppa 410; then :; elif ! sh "$DIR/projektledare_fore_plan_410.sh" "$DB"; then echo "prov 410 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac

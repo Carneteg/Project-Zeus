@@ -223,10 +223,10 @@ class Prov(unittest.TestCase):
         self.assertEqual(PROV_SQL.count(":policy'", PROV_SQL.index("insert into vatten"), PROV_SQL.index("-- ---", PROV_SQL.index("insert into vatten"))), 6)
 
     def test_slutprovet_kedjan_och_ci(self):
-        self.assertRegex(KEDJA, r'SLUTPROV="[^"]*\b409:2 401:2"')
+        self.assertRegex(KEDJA, r'SLUTPROV="[^"]*\b409:2 (?:\d{3}:\d )*401:2"')
         self.assertIn('if [ "$(basename "$f")" = "409_planstopp_reserv.sql" ]; then continue; fi', KEDJA)
         self.assertIn('if hoppa 409; then :; elif ! sh "$DIR/planstopp_409.sh" "$DB"', KEDJA)
-        self.assertIn("385, 409, 384, 401 |", CI)
+        self.assertRegex(CI, r"385, 409, (?:\d{3}, )*384, 401 \|")
         for lasta in ("395, 403 |", "384, 401 |", "388, 404 |", "399, 400 |"):
             self.assertIn(lasta, CI)
         self.assertIn("planstopp_409.sql", PROV_SH)
