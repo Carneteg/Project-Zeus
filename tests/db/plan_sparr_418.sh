@@ -5,16 +5,18 @@
 # 399, 400, 401, 403, 404 och 405 sist som i drift, och därefter 408, 409 och 410; 383, 391, 392, 393 och 407 är inte
 # i drift och ingår inte, och 411–417 finns inte på main).
 # 1. 418 installeras; självtestet 5/5 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/plan_sparr_418.sql, en transaktion som rullas tillbaka), 19 prov: före spärren väljs ordern;
+# 2. Beteendet (tests/db/plan_sparr_418.sql, en transaktion som rullas tillbaka), 24 prov: före spärren väljs ordern;
 #    bara ägaren spärrar och orsaken krävs; spärren sparar orsaken; zeus_moln_nasta_bygge, zeus_byggorder_nasta,
 #    zeus_byggorder_fyll_ko och zeus_byggorder_starta hoppar över planen; en andra spärr är idempotent; bara ägaren
-#    häver; efter hävningen väljs ordern igen; planeringen behandlar en spärrad plan som avslutad och lägger ett
-#    planeringsuppdrag; en ny plan godkänns; spärren kan inte hävas när en senare plan finns.
+#    häver; efter hävningen väljs ordern igen; en körning som begärts före spärren avbryts rent vid molnstarten (F2);
+#    planeringen behandlar en spärrad plan som avslutad och lägger ett planeringsuppdrag; spärren hävs inte när en senare plan bara
+#    är ett förslag; en ny plan godkänns och den spärrade står kvar; hävningen gör den spärrade planen ersatt (F1); återställningen går och gör den ersatt (F1).
 # 3. Inga självtester som var gröna före 418 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 418 igen ger 5/5; återställningen vägrar
-#    medan en plan är spärrad.
-# 5. Mutationsprov: tre ändringar i 418 (ingen ägarkontroll, ingen vakt i starten, hävningen utan kontroll av andra
-#    planer i projektet) fäller beteendet.
+#    medan en plan är spärrad utan senare version; efter spärr och ny godkänd plan (beteendet med sparr418_commit,
+#    sparat) går återställningen, planen blir ersatt och schemat är före-lägets (F1).
+# 5. Mutationsprov: fem ändringar i 418 (ingen ägarkontroll, ingen vakt i starten, hävningen utan kontroll av andra
+#    planer i projektet, hävningen utan ersatt-vägen, molnstarten utan ren avbrytning) fäller beteendet.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '418 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -42,7 +44,10 @@ svit() { $Q -At -d "$1" -c "select count(*) filter (where ok is true) || '/' || 
 rader() { $Q -At -d "$1" -c "select (select count(*) from board_projects) || ':' || (select count(*) from zeus_byggplaner) || ':'
   || (select count(*) from zeus_byggorder) || ':' || (select count(*) from agent_events) || ':' || (select count(*) from agent_tasks)"; }
 kopia() { $Q -d postgres -c "create database \"$2\" template \"$1\" strategy file_copy"; }
-beteende() { PGOPTIONS="-c client_min_messages=notice" $Q -d "$1" -f "$P418" >"$2" 2>&1; }
+beteende() {  # databas, utfil[, fler psql-flaggor]
+  b_db=$1; b_ut=$2; shift 2
+  PGOPTIONS="-c client_min_messages=notice" $Q -v rollback418="$A418" "$@" -d "$b_db" -f "$P418" >"$b_ut" 2>&1
+}
 antal_ok() { grep -c '418 OK:' "$1" || true; }
 grona() {
   for s in $($Q -At -d "$1" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -100,10 +105,10 @@ echo '418 OK: installerad, självtestet 5/5 utan kvarlämnade rader, en andra in
 
 # ---------------------------------------------------------------- 2. beteendet
 beteende "$DB" "$TMP/prov" || { cat "$TMP/prov" >&2; fel 'beteendeprovet föll'; }
-test "$(antal_ok "$TMP/prov")" = 19 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 19/19'; }
+test "$(antal_ok "$TMP/prov")" = 24 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 24/24'; }
 test "$(rader "$DB")" = "$FORE" || fel 'beteendeprovet lämnade rader kvar'
 sed -n 's/^.*NOTICE:  //p' "$TMP/prov"
-echo '418 OK: beteendet 19/19'
+echo '418 OK: beteendet 24/24'
 
 # ---------------------------------------------------------------- 3. inga gröna sviter blir röda
 for s in $GRONA_FORE; do
@@ -122,17 +127,31 @@ select id, 418, '[]'::jsonb, 1, repeat('a', 64), 'sparrad', 'Isolerat prov 418: 
 \i $A418
 rollback;
 SQL
-grep -q '418 återställning: en plan är spärrad' "$TMP/vagrar" || { cat "$TMP/vagrar" >&2; fel 'återställningen vägrade inte med rätt orsak'; }
+grep -q '418 återställning: en plan är spärrad utan senare godkänd version' "$TMP/vagrar" || { cat "$TMP/vagrar" >&2; fel 'återställningen vägrade inte med rätt orsak'; }
+# F1: spärr, ny plan godkänd och sparad (beteendet med sparr418_commit) i en kopia; återställningen går, den spärrade
+# planen blir ersatt och schemat är före-lägets.
+kopia "$DB" "${DB}_f1"; MUT="$MUT ${DB}_f1"
+beteende "${DB}_f1" "$TMP/f1" -v sparr418_commit=1 || { cat "$TMP/f1" >&2; fel 'beteendet med sparr418_commit föll'; }
+test "$(antal_ok "$TMP/f1")" = 23 || { cat "$TMP/f1" >&2; fel 'beteendet med sparr418_commit gav inte 23/23'; }
+test "$($Q -At -d "${DB}_f1" -c "select count(*) from zeus_byggplaner where status = 'sparrad'")" = 1 || fel 'F1: ingen spärrad plan sparad'
+inst "${DB}_f1" "$A418" 'F1: återställningen gick inte efter spärr och ny godkänd plan'
+test "$($Q -At -d "${DB}_f1" -c "select count(*) from zeus_byggplaner where status = 'sparrad'")" = 0 || fel 'F1: en plan är fortfarande spärrad'
+test "$($Q -At -d "${DB}_f1" -c "select count(*) from agent_events where event_type = 'byggplan_sparr_ersatt_418' and data ->> 'av' = 'återställning'")" = 1 \
+  || fel 'F1: återställningen skrev inte ersatt-händelsen'
+schema "${DB}_f1" >"$TMP/f1.sql"
+diff -q "$TMP/fore.sql" "$TMP/f1.sql" >/dev/null || { diff "$TMP/fore.sql" "$TMP/f1.sql" | head -20 >&2; fel 'F1: återställningen gav inte före-lägets schema'; }
+dropdb --if-exists -- "${DB}_f1" >/dev/null 2>&1 || true
+echo '418 OK: efter spärr och ny godkänd plan går återställningen; den spärrade planen blir ersatt och schemat är före-lägets (F1)'
 inst "$DB" "$A418" 'återställningen gick inte'
 schema "$DB" >"$TMP/efter.sql"
 diff -q "$TMP/fore.sql" "$TMP/efter.sql" >/dev/null || { diff "$TMP/fore.sql" "$TMP/efter.sql" | head -20 >&2; fel 'återställningen gav inte före-lägets schema'; }
 inst "$DB" "$A418" 'en andra återställning gick inte'
 inst "$DB" "$M418" '418 gick inte att installera igen'
 r=$(svit "$DB" zeus_selftest_plan_sparr_418); test "$r" = 5/5 || fel "självtestet efter ny installation: $r"
-echo '418 OK: återställningen vägrar med en spärrad plan, ger annars före-lägets schema, kan köras igen, och 418 igen ger 5/5'
+echo '418 OK: återställningen vägrar med en spärrad plan utan senare version, ger annars före-lägets schema, kan köras igen, och 418 igen ger 5/5'
 
 # ---------------------------------------------------------------- 5. mutationsprov
-mutera() {  # namn, gammal text, ny text (exakt en förekomst i migrationen)[, ny md5 för startens källa]
+mutera() {  # namn, gammal text, ny text (exakt en förekomst i migrationen)[, gammal_md5:ny_md5 för en ersatt källa]
   m="${DB}_$1"; MUT="$MUT $m"
   python3 - "$M418" "$TMP/$1.sql" "$2" "$3" "${4:-}" <<'PY'
 import sys
@@ -142,23 +161,29 @@ if s.count(gammal) != 1:
     sys.exit("mutationen hittar inte exakt en förekomst: " + gammal[:80])
 s = s.replace(gammal, ny)
 if md5:
-    s = s.replace("949cee94f13cce25e6a8dc758c59ae64", md5)
+    gammal_md5, ny_md5 = md5.split(":")
+    s = s.replace(gammal_md5, ny_md5)
 open(dst, "w", encoding="utf-8").write(s)
 PY
   kopia "${DB}_fore" "$m"
   inst "$m" "$TMP/$1.sql" "mutationen $1 gick inte att installera"
-  if beteende "$m" "$TMP/$1.prov" && [ "$(antal_ok "$TMP/$1.prov")" = 19 ]; then
+  if beteende "$m" "$TMP/$1.prov" && [ "$(antal_ok "$TMP/$1.prov")" = 24 ]; then
     fel "mutationen $1 fälldes inte av beteendet"
   fi
   dropdb --if-exists -- "$m" >/dev/null 2>&1 || true
-  echo "418 OK: mutationen $1 fälls ($(antal_ok "$TMP/$1.prov")/19)"
+  echo "418 OK: mutationen $1 fälls ($(antal_ok "$TMP/$1.prov")/24)"
 }
 mutera m1 "  if not public.is_admin() then
     raise exception 'zeus_spärr: bara ägaren spärrar en byggplan (418)';" "  if false then
     raise exception 'zeus_spärr: bara ägaren spärrar en byggplan (418)';"
 mutera m2 "              where o.id = p_order and pl.status = 'sparrad') then
     raise exception 'zeus_spärr: planen är spärrad av ägaren (418)';" "              where o.id = p_order and pl.status = 'sparrad' and false) then
-    raise exception 'zeus_spärr: planen är spärrad av ägaren (418)';" 9663a7b54e1f59dcdaa8425227ded47c
+    raise exception 'zeus_spärr: planen är spärrad av ägaren (418)';" 949cee94f13cce25e6a8dc758c59ae64:9663a7b54e1f59dcdaa8425227ded47c
 mutera m3 "               and (b.version > pl.version or b.status in ('forslag', 'godkand'))) then" \
   "               and false) then"
-echo '418 OK: tre mutationer fälls av beteendet'
+mutera m4 "               and b.version > pl.version and b.status in ('godkand', 'klar', 'ersatt')) then" \
+  "               and false) then"
+mutera m5 "     and exists (select 1 from zeus_byggplaner pl where pl.id = o.plan_id and pl.status = 'sparrad') then
+    perform set_config('zeus.moln_korning_fn', '1', true);" "     and exists (select 1 from zeus_byggplaner pl where pl.id = o.plan_id and pl.status = 'sparrad' and false) then
+    perform set_config('zeus.moln_korning_fn', '1', true);" 8a813ae1d8cd4f7c0fb494b3e0b2d78e:f680782c3035ae5691eb831b33b47f20
+echo '418 OK: fem mutationer fälls av beteendet'

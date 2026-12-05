@@ -175,6 +175,32 @@ select pg_temp.agare();
 select pg_temp.ok418(pg_temp.fel418(format('select zeus_byggplan_hav_sparr(%L)', (select pl from p418)))
                        like 'zeus_spärr: planen är inte spärrad%', 'en plan som inte är spärrad kan inte hävas');
 
+-- 6b. F2: en körning begärs medan planen är godkänd, ägaren spärrar innan molnet startar den. Starten avbryter
+-- körningen rent (som sina andra kontroller) i stället för att kasta; ordern står kvar som planerad.
+savepoint f2_418;
+create temporary table k418 (k uuid, t uuid);
+select pg_temp.ingen();
+insert into k418 (t) select zeus_byggorder_uppdrag((select o from p418));
+select set_config('zeus.moln_korning_fn','1',true);
+with k as (insert into zeus_moln_korningar(task_id, forsok, byggorder_id)
+           select t, (select forsok from agent_tasks where id = t), (select o from p418) from k418 returning id)
+update k418 set k = (select id from k);
+select set_config('zeus.moln_korning_fn','',true);
+select pg_temp.agare();
+select zeus_byggplan_sparra((select pl from p418), 'Spärr medan en körning är begärd');
+select set_config('request.jwt.claims','{"role":"service_role"}',true);
+create temporary table start418 as select zeus_moln_bygge_start((select k from k418), 418002) as r;
+select pg_temp.ok418((select r from start418) is null
+  and (select status || ':' || orsak from zeus_moln_korningar where id = (select k from k418))
+      = 'avbruten:stoppad_fore_start:plan_sparrad'
+  and exists (select 1 from agent_events where event_type = 'moln_stoppad_fore_start'
+                and data ->> 'korning_id' = (select k from k418)::text and data ->> 'orsak' = 'plan_sparrad')
+  and (select status from zeus_byggorder where id = (select o from p418)) = 'planerad'
+  and (select status from agent_tasks where id = (select t from k418)) = 'pending',
+  'en begärd körning avbryts rent vid starten när planen har spärrats efter begäran (F2)');
+select pg_temp.ingen();
+rollback to savepoint f2_418;
+
 -- 7. Spärra igen: planeringen behandlar planen som avslutad, och en ny, smalare plan kan planeras och godkännas.
 select zeus_byggplan_sparra((select pl from p418), 'Smalare första leverans');
 select pg_temp.ingen();
@@ -192,16 +218,54 @@ create temporary table ny418 as select zeus_byggplan_foresla((select p from p418
       'beror_pa','[]'::jsonb,'uppskattad_sek',5)),
   'Isolerat prov 418, plan 2 (smalare).') as r;
 select pg_temp.agare();
+select pg_temp.ok418(pg_temp.fel418(format('select zeus_byggplan_hav_sparr(%L)', (select pl from p418)))
+                       like 'zeus_spärr: projektet har en senare eller annan aktuell plan%'
+  and (select status from zeus_byggplaner where id = (select pl from p418)) = 'sparrad',
+  'spärren kan inte hävas när en senare plan bara är ett förslag; planen blir inte ersatt');
 select zeus_byggplan_godkann((select (r ->> 'plan_id')::uuid from ny418), (select r ->> 'sha256' from ny418));
 select pg_temp.ok418((select status from zeus_byggplaner where id = (select (r ->> 'plan_id')::uuid from ny418)) = 'godkand'
   and (select status from zeus_byggplaner where id = (select pl from p418)) = 'sparrad'
   and exists (select 1 from zeus_byggorder where plan_id = (select (r ->> 'plan_id')::uuid from ny418))
   and (select status from zeus_byggorder where id = (select o from p418)) = 'stoppad',
   'en ny plan godkänns och får sin första order; den spärrade står kvar som sparrad och dess order stoppas');
-select pg_temp.ok418(pg_temp.fel418(format('select zeus_byggplan_hav_sparr(%L)', (select pl from p418)))
-                       like 'zeus_spärr: projektet har en senare eller annan aktuell plan%'
-  and (select status from zeus_byggplaner where id = (select pl from p418)) = 'sparrad',
-  'spärren kan inte hävas när en senare plan finns');
-select pg_temp.ingen();
 
+-- 8. F1: ångervägen låser sig inte. Hävningen gör en spärrad plan med en senare godkänd version till ersatt.
+savepoint f1_418;
+select pg_temp.annan();
+select pg_temp.ok418(pg_temp.fel418(format('select zeus_byggplan_hav_sparr(%L)', (select pl from p418)))
+                       like 'zeus_spärr: bara ägaren häver%'
+  and (select status from zeus_byggplaner where id = (select pl from p418)) = 'sparrad',
+  'en annan inloggad kan inte häva spärren när en senare plan finns');
+select pg_temp.agare();
+create temporary table ers418 as select zeus_byggplan_hav_sparr((select pl from p418)) as s;
+select pg_temp.ok418((select s ->> 'status' from ers418) = 'ersatt'
+  and (select status from zeus_byggplaner where id = (select pl from p418)) = 'ersatt'
+  and (select status from zeus_byggplaner where id = (select (r ->> 'plan_id')::uuid from ny418)) = 'godkand'
+  and (select count(*) from agent_events where event_type = 'byggplan_sparr_ersatt_418'
+         and data ->> 'plan_id' = (select pl from p418)::text) = 1
+  and (select count(*) from agent_events where event_type = 'byggplan_sparr_havd_418') = 1,
+  'hävningen gör den spärrade planen ersatt när en senare plan har godkänts (F1); den nya planen står kvar');
+select pg_temp.ingen();
+rollback to savepoint f1_418;
+select pg_temp.ok418((select status from zeus_byggplaner where id = (select pl from p418)) = 'sparrad',
+  'den spärrade planen står kvar som sparrad efter den nya planens godkännande (till hävning eller återställning)');
+
+\if :{?sparr418_commit}
+commit;
+\else
+-- 9. F1: återställningen går med en spärrad plan och en senare godkänd version: planen blir ersatt, och 418:s
+-- källor, villkor och funktioner är borta (schemat mot före-läget prövas i plan_sparr_418.sh med sparr418_commit).
+\i :rollback418
+select pg_temp.ok418((select status from zeus_byggplaner where id = (select pl from p418)) = 'ersatt'
+  and not exists (select 1 from zeus_byggplaner where status = 'sparrad')
+  and exists (select 1 from agent_events where event_type = 'byggplan_sparr_ersatt_418'
+                and data ->> 'plan_id' = (select pl from p418)::text and data ->> 'av' = 'återställning')
+  and md5(pg_get_functiondef('public.zeus_byggorder_starta(uuid,uuid)'::regprocedure)) = 'd1086a11509e6359962df49545b30c12'
+  and md5(pg_get_functiondef('public.zeus_moln_bygge_start(uuid,bigint)'::regprocedure)) = 'd0ac55676134deb05a7a6b7f552ec208'
+  and to_regprocedure('public.zeus_byggplan_hav_sparr(uuid)') is null
+  and (select pg_get_constraintdef(c.oid) from pg_constraint c
+        where c.conrelid = 'public.zeus_byggplaner'::regclass and c.conname = 'zeus_byggplaner_status_check')
+      = $c$CHECK ((status = ANY (ARRAY['forslag'::text, 'godkand'::text, 'ersatt'::text, 'avslagen'::text, 'klar'::text])))$c$,
+  'återställningen går efter spärr och ny godkänd plan; den spärrade planen blir ersatt (F1)');
 rollback;
+\endif

@@ -251,10 +251,10 @@ def main():
                 # launch gate's product proof, not the three legacy consumers measured here.
                 continue
             if number == 418:
-                # 418 checks the md5 of 185's zeus_byggorder_starta and the exact plan status check before it changes
-                # them, and is tested on its own production-shaped base (tests/db/plan_sparr_418.sh). 418 only adds the
-                # owner's plan block (status sparrad) and a guard in the build start, not the three legacy consumers
-                # measured here.
+                # 418 checks the md5 of 185's zeus_byggorder_starta, 280's zeus_moln_bygge_start and the exact plan status
+                # check before it changes them, and is tested on its own production-shaped base
+                # (tests/db/plan_sparr_418.sh). 418 only adds the owner's plan block (status sparrad), a guard in the build
+                # start and a clean abort in the cloud start, not the three legacy consumers measured here.
                 continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
