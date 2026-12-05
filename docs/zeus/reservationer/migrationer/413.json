@@ -2,7 +2,7 @@
   "nummer": 413,
   "agare": "claude",
   "gren": "claude/radslag-413",
-  "pr": null,
+  "pr": 1366,
   "syfte": "C12 rådslaget: två granska-uppdrag i olika modellfamiljer (worker skickar las_familjer ur [FAMILJ:...]) jämförs deterministiskt; enigt inom mandatet verkställs, oenigt eller affärskategori blir ägarkort med båda linjerna. Staplad på 412. Drift tidigast 12 december.",
-  "status": "reserverad"
+  "status": "oppen"
 }

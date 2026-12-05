@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:2 386:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 409:2 410:2 412:4 413:3 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:2 386:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 409:2 410:2 412:4 413:3 414:1 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -462,6 +462,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "412_qa_roll.sql" ]; then continue; fi
   # 413 (rådslaget) bygger på 412 och prövas på en egen driftlik bas med 412 i slutprovet (tests/db/radslag_413.sh).
   if [ "$(basename "$f")" = "413_radslag.sql" ]; then continue; fi
+  # 414 (supporten) bygger på 412 och 413 och prövas på en egen driftlik bas i slutprovet (tests/db/support_414.sh).
+  if [ "$(basename "$f")" = "414_support.sql" ]; then continue; fi
   # 399 (reconcile spärrar bara den berörda modellen; ett tekniskt fel förbrukar inget baslinjeförsök) ersätter 273:s
   # grind, 279:s interna grind och 386:s hantering; den kräver 386 som i drift och prövas på en egen driftlik bas
   # (tests/db/avstamning_399.sh, slutprov 399).
@@ -2837,6 +2839,9 @@ if hoppa 412; then :; elif ! sh "$DIR/qa_412.sh" "$DB"; then echo "prov 412 miss
 # 413: rådslaget (C12). På en egen driftlik bas med 410 och 412: självtestet 6/6 utan rader, beteendet 13/13, gröna
 # sviter förblir gröna, återställningen ger före-lägets schema och sex mutationer fälls (tests/db/radslag_413.sh).
 if hoppa 413; then :; elif ! sh "$DIR/radslag_413.sh" "$DB"; then echo "prov 413 misslyckades" >&2; fail=1; fi
+# 414: supporten (testpersoner). På en egen driftlik bas med 410, 412 och 413: självtestet 6/6 utan rader, beteendet
+# 13/13, gröna sviter förblir gröna, återställningen ger före-lägets schema och sex mutationer fälls (tests/db/support_414.sh).
+if hoppa 414; then :; elif ! sh "$DIR/support_414.sh" "$DB"; then echo "prov 414 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac

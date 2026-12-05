@@ -36,7 +36,7 @@ En etikett som inte är `klar-for-merge` startar också en körning (GitHub kan 
 | Del | Innehåll | Tid (snabb till långsam löpare) |
 |---|---|---|
 | `bas` | Alla migrationer med proven i nummerloopen, alla `zeus_selftest_*`, de parallella blocken (271–318, 319, 320, 315–322, 328) och de tre samtidighetsproven (099, 146, 5000 kr) | 24–43 min |
-| `slut-1` | Basen, sedan slutproven 357, 361, 363, 367, 377, 408, 399, 400 | 27–45 min |
+| `slut-1` | Basen, sedan slutproven 357, 361, 363, 367, 414, 377, 408, 399, 400 | 27–45 min |
 | `slut-2` | Basen, sedan 339, 341, 352, 356, 365, 366, 373, 907, 385, 409, 410, 384, 401 | 27–45 min |
 | `slut-3` | Basen, sedan 343, 344, 348, 350, 353, 375, 376, 358, 389, 390, 413, 392, 405, 395, 403 | 27–45 min |
 | `slut-4` | Basen, sedan 332, 336, 337, 340, 342, 347, 349, 354, 355, 364, 386, 412, 388, 404 | 27–45 min |
@@ -50,6 +50,8 @@ Fem delar kostar fler Actions-minuter per full körning än ett jobb (ungefär 1
 408 (egen driftlik bas som 404:s, cirka 5 minuter lokalt på PG16) lades i `slut-1`, eftersom 405 och 406 lägger sina i `slut-2` och `slut-3`. Numret står före 399 och 400 i tabellen, så att raden fortfarande slutar på "399, 400 |".
 
 412 (egen driftlik bas som 410:s, med 410, och sex mutationsprov, cirka 3 minuter lokalt på PG16) lades i `slut-4`, som efter flytten av 405 till `slut-3` hade ett prov mindre. Numret står före 388 och 404 i tabellen och före 401 i `SLUTPROV`, så att raden fortfarande slutar på "388, 404 |" och `SLUTPROV` på 401.
+
+414 (supporten; egen driftlik bas med 412 och 413 installerade först, och sex mutationsprov, cirka 3 minuter lokalt på PG16) lades i `slut-1`, som hade minst antal slutprov. Numret står före 377 i tabellen, så att raden fortfarande slutar på "377, 408, 399, 400 |", och efter 413 i `SLUTPROV`.
 
 413 (rådslaget; egen driftlik bas som 412:s, med 412 installerad först, och sex mutationsprov, cirka 3 minuter lokalt på PG16) lades i `slut-3`, så att 412 och 413 inte förlänger samma del. Numret står före 392 i tabellen, så att raden fortfarande slutar på "392, 405, 395, 403 |", och efter 412 i `SLUTPROV`.
 
