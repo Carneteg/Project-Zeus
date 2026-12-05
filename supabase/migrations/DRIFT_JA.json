@@ -843,9 +843,23 @@
     "408": {
       "datum": "2026-12-04",
       "citat": "kör på Drift-ja för 408 med summan baee612f80d34603c1a0b149a9054a3136045eae49b1e3fdebbead1bb3e4b359\".",
-      "kalla": "Tobias i Claude Code-sessionen 2026-12-04 cirka 15:55 CET, ordagrant: \"kör på Drift-ja för 408 med summan baee612f80d34603c1a0b149a9054a3136045eae49b1e3fdebbead1bb3e4b359\\\".\" Merge-mandat samma dag: \"du mergar rättningen av 408\". Ersätter ja:t för 62ccb654… (se ersatta_godkannanden 408_2026_12_04_62ccb654): driftens torrkörning (run 47350608905) stoppade på att 408 inte tolkade DO-blockets ram i anropsstacken; rättningen godtar exakt formen \"PL/pgSQL function inline_code_block line N at …\" som en anonym ram. Gäller migration 408 med nedanstående SHA256; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-04 cirka 15:55 CET, ordagrant: \"kör på Drift-ja för 408 med summan baee612f80d34603c1a0b149a9054a3136045eae49b1e3fdebbead1bb3e4b359\".\" Merge-mandat samma dag: \"du mergar rättningen av 408\". Ersätter ja:t för 62ccb654… (se ersatta_godkannanden 408_2026_12_04_62ccb654): driftens torrkörning (run 47350608905) stoppade på att 408 inte tolkade DO-blockets ram i anropsstacken; rättningen godtar exakt formen \"PL/pgSQL function inline_code_block line N at …\" som en anonym ram. Gäller migration 408 med nedanstående SHA256; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
       "sql_sha256": "baee612f80d34603c1a0b149a9054a3136045eae49b1e3fdebbead1bb3e4b359",
       "rollback_sha256": "e72d96307c4e83035b236b0b7d880de7e07366e445845275c54ab5801b980fc2"
+    },
+    "409": {
+      "datum": "2026-12-04",
+      "citat": "Drift-ja för 409 med summan 3e5be9dac4a46009b5c29996b0765390b7bb5fc13c3f1bf3d23a80864bc78231",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-04, ordagrant: \"Drift-ja för 409 med summan 3e5be9dac4a46009b5c29996b0765390b7bb5fc13c3f1bf3d23a80864bc78231\". Merge-mandat samma dag: \"du mergar 1339\" och \"du mergar DRIFT_JA för 409\". #1339 mergad som 594c6861 efter fristående GODKÄNN på a83eca20 och grön CI. Gäller migration 409 med nedanstående SHA256; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "3e5be9dac4a46009b5c29996b0765390b7bb5fc13c3f1bf3d23a80864bc78231",
+      "rollback_sha256": "9aa3aaaa356ce7c4ffb737c6ea4670889840cb9ae141616bde2b0d9de1b7ba09"
+    },
+    "410": {
+      "datum": "2026-12-05",
+      "citat": "Drift-ja för 410 med summan e8d6247c251f47422255bf922d968331dd50179fce2c5167b1c23b70f767fd84",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-05, ordagrant: \"Drift-ja för 410 med summan e8d6247c251f47422255bf922d968331dd50179fce2c5167b1c23b70f767fd84\". Merge-mandat samma natt: \"Du mergar 410 och drift ja för 410\". #1343 mergad som 76cd06eb efter fristående GODKÄNN på 94fefc16 och deltagranskning på 2ee6c9a7 samt grön CI. Gäller migration 410 med nedanstående SHA256; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "e8d6247c251f47422255bf922d968331dd50179fce2c5167b1c23b70f767fd84",
+      "rollback_sha256": "b2c4fc4b1bebf9d522bfad4d5d1e1f0af88c1bab7212a3c6a834324435cd958c"
     }
   },
   "readback_environment_audit": {
