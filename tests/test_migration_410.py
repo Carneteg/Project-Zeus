@@ -137,7 +137,7 @@ class Migration410(unittest.TestCase):
         self.assertNotIn("410", STATUS["ej_i_drift"])
         self.assertIn("410", STATUS["i_drift"])
         self.assertIn("410", STATUS["driftordning"])
-        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 409:2 410:2 401:2"$')
+        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 409:2 410:2 (?:\d{3}:\d )*401:2"$')
         self.assertIn('if hoppa 410; then :; elif ! sh "$DIR/projektledare_fore_plan_410.sh" "$DB"', KEDJA)
         self.assertIn('"410_projektledare_fore_plan.sql" ]; then continue; fi', KEDJA)
         self.assertIn("385, 409, 410, 384, 401 |", CI)

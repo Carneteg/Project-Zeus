@@ -208,7 +208,7 @@ class Prov(unittest.TestCase):
         self.assertRegex(KEDJA, r'SLUTPROV="[^"]* 386:4 418:4 389:3 ')
         self.assertIn('if [ "$(basename "$f")" = "418_plan_sparr.sql" ]; then continue; fi', KEDJA)
         self.assertIn('if hoppa 418; then :; elif ! sh "$DIR/plan_sparr_418.sh" "$DB"', KEDJA)
-        self.assertIn("364, 418, 386, 388, 404 |", CI)
+        self.assertIn("364, 418, 386, 415, 388, 404 |", CI)
         self.assertIn("= 24 ", PROV_SH)
         self.assertIn("-v sparr418_commit=1", PROV_SH)
         self.assertIn("= 23 ", PROV_SH)

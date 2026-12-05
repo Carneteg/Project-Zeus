@@ -1,0 +1,8 @@
+{
+  "nummer": 415,
+  "agare": "claude",
+  "gren": "claude/qa-roll-412",
+  "pr": 1364,
+  "syfte": "C13 QA-rollen (docs/zeus/ROLLKARTA.md, docs/zeus/roller/): varje fullt leveranskvitto prövas mot orderns klart_nar, provkrav och acceptanskriterier via ett granska-uppdrag; svaret kontrolleras deterministiskt i databasen; underkänt blir ärende hos zeus. Gemensam rollväckning (zeus_roll_vack_415, zeus_roll_kvar, tak 25 kr/projekt/dygn) som 416 och 417 använder. Tobias bygg-ja 2026-12-05, drift tidigast 12 december. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, docs/zeus/CI.md.",
+  "status": "reserverad"
+}
