@@ -80,8 +80,8 @@ class Borttagning407(unittest.TestCase):
             if m.group(1) != "407: redan installerad":
                 self.assertTrue(m.group(1).endswith("; ingenting ändrat"), m.group(1))
         # md5 för varje funktion som skrivs om och för funktionerna jobben anropar.
-        for sig, md5 in (("public.zeus_selftest_beteende_262()", "7e4298251107c0658dfd6fd57416df7d"),
-                         ("public.zeus_selftest_g0_388()", "c5e273ea019a73c649e6df8250967c6c"),
+        for sig, md5 in (("public.zeus_selftest_beteende_262()", "4519614a2573d0013ade1e62d7651a22"),
+                         ("public.zeus_selftest_g0_388()", "611a670f8a51bef907b4ee59e3140c1b"),
                          ("public.zeus_fasgrind_svep()", "02b3b2e66292394befdcf0ecb5f53d33"),
                          ("public.zeus_beteendevakt_kor(uuid[],timestamp with time zone)", "8d17cb3b8aa0713643b9762b3cb0a6cd"),
                          ("public.zeus_halsa_kor(timestamp with time zone)", "42100ec5b455e9553aceef12a3e06f13"),
@@ -130,10 +130,13 @@ class Borttagning407(unittest.TestCase):
     def test_262_och_388(self):
         ankare = re.search(r"v_ankare text := \$ankare\$(.*?)\$ankare\$;", SQL, re.S).group(1)
         self.assertIn(ankare, (MIGRATIONER / "357_fasgrind_agaren_avgor.sql").read_text(encoding="utf-8"))
-        self.assertIn("578ce0830730a0f1f67b3cda8b1c5b09", SQL)
-        self.assertIn("286cf715e3e1eb1c6b06fc9faf9e475e", SQL)
+        self.assertIn("4ea231d6975bfd20d4bad95bf005ae52", SQL)
+        self.assertIn("a8d8f1fc8d4919c684c619a39e399c1a", SQL)
+        # 388 skrev låset med 262:s md5 och 410 bytte den mot 410:s (4519614a…); 407 bygger på 410:s källa.
         self.assertIn("to_regprocedure('public.zeus_selftest_beteende_262()')) = '7e4298251107c0658dfd6fd57416df7d'",
                       (MIGRATIONER / "388_g0_intag_och_status.sql").read_text(encoding="utf-8"))
+        self.assertIn("'7e4298251107c0658dfd6fd57416df7d', '4519614a2573d0013ade1e62d7651a22'",
+                      (MIGRATIONER / "410_projektledare_fore_plan.sql").read_text(encoding="utf-8"))
 
     def test_sjalvtestet(self):
         self.assertRegex(SQL, r"create function public\.zeus_selftest_borttagning_407\(\)\s*returns table\(test text, ok boolean, detalj text\)")
@@ -153,8 +156,8 @@ class Borttagning407(unittest.TestCase):
             self.assertIn("'%s'" % kommando, re.sub(r"\s*\n\s*", " ", ROLLBACK))
         for namn in VIDARE:
             self.assertIn("perform cron.unschedule('%s');" % namn, ROLLBACK)
-        self.assertIn("'7e4298251107c0658dfd6fd57416df7d'", ROLLBACK)
-        self.assertIn("'c5e273ea019a73c649e6df8250967c6c'", ROLLBACK)
+        self.assertIn("'4519614a2573d0013ade1e62d7651a22'", ROLLBACK)
+        self.assertIn("'611a670f8a51bef907b4ee59e3140c1b'", ROLLBACK)
         self.assertIn("drop function if exists public.zeus_selftest_borttagning_407();", ROLLBACK)
         # Samma text för prov 17 i migrationen och återställningen.
         ny_m = re.search(r"v_ny text := \$ny\$(.*?)\$ny\$;", SQL, re.S).group(1)
@@ -185,7 +188,7 @@ class Borttagning407(unittest.TestCase):
         self.assertIn("SQL sha256 " + hashlib.sha256(SQL.encode("utf-8")).hexdigest(), d)
         self.assertIn("återställningen " + hashlib.sha256(ROLLBACK.encode("utf-8")).hexdigest(), d)
         self.assertIn("select count(*) filter (where ok is true), count(*) from public.zeus_selftest_borttagning_407()", d)
-        self.assertIn("Advisors väntas bli 26/0/165/1 från 26/0/165/1.", d)
+        self.assertIn("Advisors väntas bli 26/0/166/1 från 26/0/166/1.", d)
         ordning = list(STATUS["driftordning"])
         self.assertLess(ordning.index("404"), ordning.index("407"))
 

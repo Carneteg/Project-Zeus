@@ -3,7 +3,8 @@
 -- byggvägen, och migrationerna får bara ta bort saker. 407 är punkt 2 (vakter som bara öppnar ärenden) och punkt 3
 -- (fasgrinden) i kartläggningen av byggvägen 2026-12-04, avsnitt 4c.
 --
--- Läget i drift (läst med SELECT 2026-12-04, inget skrivet): 37 aktiva pg_cron-jobb och 351 triggers i public. Varje
+-- Läget i drift (läst med SELECT 2026-12-04, inget skrivet): 37 aktiva pg_cron-jobb och 351 triggers i public (2026-12-05,
+-- efter 405, 408, 409 och 410: 38 jobb och 355 triggers; de fyra jobben och funktionerna är oförändrade). Varje
 -- jobb i kartläggningens punkt 2 är läst i källan och prövat mot vad det har gjort de senaste 14 dagarna:
 --   zeus-takt-larm (*/10, zeus_takt_larm): en informationsfråga till ägaren ("larmet stoppar ingenting"); har aldrig
 --     ställt en fråga (0 rader med fragat_av takt_larm). Det enda penningtaket är månadstaket (252), som inte rörs.
@@ -34,12 +35,16 @@
 --   3. 262:s självtest prov 17 krävde att zeus-fasgrind-svep kör vakten och fasgrinden. Provet skrivs om (md5 före och
 --      efter): inget cron-jobb får längre köra vakten eller fasgrinden. 388:s självtest (prov "Självtesterna") låser
 --      262:s självtest med md5; där byts bara den md5:en mot den nya (md5 före och efter).
+--      Före-värdena är 410:s (i drift 2026-12-05): 262 4519614a2573d0013ade1e62d7651a22 och 388
+--      611a670f8a51bef907b4ee59e3140c1b, lästa med SELECT i drift 2026-12-05.
 -- Ingen funktion, tabell, trigger eller rad tas bort eller ändras utöver detta: funktionerna finns kvar oförändrade
 -- (deras självtester anropar dem direkt), loggarna och ärendena bevaras som historik, och inga triggers berörs (ingen
 -- av vakterna har en trigger). Öppna ärenden från vakterna stängs inte här; se driftordningen i STATUS.json.
 -- Rörs inte: budgettaket (zeus-budget-400, budget-guards, 315), nödstoppet och pausen, skydden för datakategori,
 -- arbetsyta och Zeus egen cell, stoppvakten, 403:s och 404:s svep och projektpulsen 401.
--- Kräver 230, 262, 264, 306, 341, 344, 357 och 388 i drift. Kontrollen överst stoppar innan något ändras. I drift finns
+-- Kräver 230, 262, 264, 306, 341, 344, 357, 388 och 410 i drift (410 ersatte 262:s och 388:s självtester; 407 bygger på
+-- 410:s källor). Återställ 407 före 410: 410:s återställning hoppar över 262 och 388 om de har 407:s källa.
+-- Kontrollen överst stoppar innan något ändras. I drift finns
 -- pg_cron, och då stoppar varje avvikelse i jobben. En bas utan pg_cron (cron.job saknas, som i CI:s stubbar och
 -- scripts/g0_mandat.sh) har inga jobb att stänga av: då ger 407 en notice och hoppar över jobbdelen (som 294, 306 och
 -- 364), men md5-kontrollen, omskrivningen av 262:s och 388:s självtester och självtestet gäller som vanligt.
@@ -67,8 +72,8 @@ begin
       ('public.zeus_reservation_slapp(uuid[],timestamp with time zone)', '5642983cc2e072e80b0c4ae39da3879c'),
       ('public.zeus_fraga_stada(integer)', '93dc751072f7369d2957d008e925e0be'),
       ('public.zeus_installning(text)', '9056a8988688fa9fa4bfcdc1fbe40d1f'),
-      ('public.zeus_selftest_beteende_262()', '7e4298251107c0658dfd6fd57416df7d'),
-      ('public.zeus_selftest_g0_388()', 'c5e273ea019a73c649e6df8250967c6c')) x(sig, md5) loop
+      ('public.zeus_selftest_beteende_262()', '4519614a2573d0013ade1e62d7651a22'),
+      ('public.zeus_selftest_g0_388()', '611a670f8a51bef907b4ee59e3140c1b')) x(sig, md5) loop
     if to_regprocedure(r.sig) is null then
       raise exception '407: kräver %; ingenting ändrat', r.sig;
     end if;
@@ -133,7 +138,7 @@ $ankare$;
   end if;
   -- 388:s prov "Självtesterna": 262:s md5 finns exakt en gång.
   v_def := pg_get_functiondef('public.zeus_selftest_g0_388()'::regprocedure);
-  f := $ankare$to_regprocedure('public.zeus_selftest_beteende_262()')) = '7e4298251107c0658dfd6fd57416df7d'$ankare$;
+  f := $ankare$to_regprocedure('public.zeus_selftest_beteende_262()')) = '4519614a2573d0013ade1e62d7651a22'$ankare$;
   n := (length(v_def) - length(replace(v_def, f, ''))) / length(f);
   if n <> 1 then
     raise exception '407: 388:s självtest låser inte 262:s självtest som väntat (% gånger); ingenting ändrat', n;
@@ -186,7 +191,7 @@ $ny$;
 begin
   execute replace(v_def, v_ankare, v_ny);
   select md5(prosrc) into v from pg_proc where oid = 'public.zeus_selftest_beteende_262()'::regprocedure;
-  if v is distinct from '578ce0830730a0f1f67b3cda8b1c5b09' then
+  if v is distinct from '4ea231d6975bfd20d4bad95bf005ae52' then
     raise exception '407: zeus_selftest_beteende_262 fick en oväntad källtext (md5 %) efter omskrivningen', v;
   end if;
 end $prov262$;
@@ -198,10 +203,10 @@ declare
   v text;
 begin
   execute replace(v_def,
-    $a$to_regprocedure('public.zeus_selftest_beteende_262()')) = '7e4298251107c0658dfd6fd57416df7d'$a$,
-    $b$to_regprocedure('public.zeus_selftest_beteende_262()')) = '578ce0830730a0f1f67b3cda8b1c5b09'$b$);
+    $a$to_regprocedure('public.zeus_selftest_beteende_262()')) = '4519614a2573d0013ade1e62d7651a22'$a$,
+    $b$to_regprocedure('public.zeus_selftest_beteende_262()')) = '4ea231d6975bfd20d4bad95bf005ae52'$b$);
   select md5(prosrc) into v from pg_proc where oid = 'public.zeus_selftest_g0_388()'::regprocedure;
-  if v is distinct from '286cf715e3e1eb1c6b06fc9faf9e475e' then
+  if v is distinct from 'a8d8f1fc8d4919c684c619a39e399c1a' then
     raise exception '407: zeus_selftest_g0_388 fick en oväntad källtext (md5 %) efter bytet', v;
   end if;
 end $prov388$;
@@ -330,9 +335,9 @@ begin
   -- 7. 262:s prov 17 är omskrivet, och 388:s självtest låser den nya källan.
   test := '7. 262:s prov 17 kräver att inget cron-jobb kör vakten eller fasgrinden, och 388 låser den nya källan';
   ok := (select md5(p.prosrc) from pg_proc p where p.oid = 'public.zeus_selftest_beteende_262()'::regprocedure)
-        = '578ce0830730a0f1f67b3cda8b1c5b09'
+        = '4ea231d6975bfd20d4bad95bf005ae52'
         and (select md5(p.prosrc) from pg_proc p where p.oid = 'public.zeus_selftest_g0_388()'::regprocedure)
-        = '286cf715e3e1eb1c6b06fc9faf9e475e';
+        = 'a8d8f1fc8d4919c684c619a39e399c1a';
   detalj := case when ok then 'ok' else 'zeus_selftest_beteende_262 eller zeus_selftest_g0_388 har en annan källa' end; return next;
 
   -- 8. Självtesterna som rör det avstängda är gröna (de var gröna i drift före 407). 347:s självtest körs inte här

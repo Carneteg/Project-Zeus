@@ -1,6 +1,6 @@
 -- Återställ 407: de fyra cron-jobben tillbaka med exakt samma namn, schema och kommando (pg_cron ger dem nya jobbid),
--- de två jobben som körde vidare bort, 262:s prov 17 tillbaka till sin källa (md5 7e4298251107c0658dfd6fd57416df7d),
--- 388:s självtest tillbaka till sin källa (md5 c5e273ea019a73c649e6df8250967c6c) och 407:s självtest bort. 407 ändrade
+-- de två jobben som körde vidare bort, 262:s prov 17 tillbaka till sin källa (md5 4519614a2573d0013ade1e62d7651a22),
+-- 388:s självtest tillbaka till sin källa (md5 611a670f8a51bef907b4ee59e3140c1b) och 407:s självtest bort. 407 ändrade
 -- ingen annan funktion, tabell, trigger eller rad, så inget annat återställs. Ärenden, frågor och loggar bevaras.
 -- Kan köras igen.
 do $cron407$
@@ -52,7 +52,7 @@ begin
     execute replace(v_def, v_ny, v_gammal);
   end if;
   select md5(prosrc) into v from pg_proc where oid = 'public.zeus_selftest_beteende_262()'::regprocedure;
-  if v is distinct from '7e4298251107c0658dfd6fd57416df7d' then
+  if v is distinct from '4519614a2573d0013ade1e62d7651a22' then
     raise exception 'återställning 407: zeus_selftest_beteende_262 har inte 262:s källa (md5 %)', v;
   end if;
 end $prov262$;
@@ -63,10 +63,10 @@ declare
   v text;
 begin
   execute replace(v_def,
-    $b$to_regprocedure('public.zeus_selftest_beteende_262()')) = '578ce0830730a0f1f67b3cda8b1c5b09'$b$,
-    $a$to_regprocedure('public.zeus_selftest_beteende_262()')) = '7e4298251107c0658dfd6fd57416df7d'$a$);
+    $b$to_regprocedure('public.zeus_selftest_beteende_262()')) = '4ea231d6975bfd20d4bad95bf005ae52'$b$,
+    $a$to_regprocedure('public.zeus_selftest_beteende_262()')) = '4519614a2573d0013ade1e62d7651a22'$a$);
   select md5(prosrc) into v from pg_proc where oid = 'public.zeus_selftest_g0_388()'::regprocedure;
-  if v is distinct from 'c5e273ea019a73c649e6df8250967c6c' then
+  if v is distinct from '611a670f8a51bef907b4ee59e3140c1b' then
     raise exception 'återställning 407: zeus_selftest_g0_388 har inte 388:s källa (md5 %)', v;
   end if;
 end $prov388$;

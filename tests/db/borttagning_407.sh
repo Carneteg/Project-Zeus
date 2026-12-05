@@ -2,10 +2,10 @@
 # 407: borttagningen av vakterna som bara öppnar ärenden och fasgrinden. Bara kastbara lokala databaser
 # (zeus_selftest*). Inga nycklar, inga anrop utåt. $1 kedjans databas: bara namnet används som prefix. Provet bygger en
 # egen driftlik bas i driftens ordning (scripts/isolerat_prov.bas_ordning till 407, med 382, 384, 385, 386, 388, 395,
-# 399, 400, 401, 403 och 404 sist som i drift; 383 och 391 är inte i drift och ingår inte) och lägger sedan pg_cron:s
-# cron.job som i pg_cron 1.6 (unikt på namn och roll; schedule gör upsert, unschedule på id eller namn) med driftens 36
-# jobb utom zeus-sjalvtester, med samma id, namn, schema och kommando som i drift 2026-12-04.
-# 1. Före 407 går fasgrinden att nå från pg_cron. 407 installeras; självtestet 9/9; 36 jobb blir 34; en andra
+# 399, 400, 401, 403, 404, 405, 408, 409 och 410 sist som i drift; 383 och 391 är inte i drift och ingår inte) och lägger sedan pg_cron:s
+# cron.job som i pg_cron 1.6 (unikt på namn och roll; schedule gör upsert, unschedule på id eller namn) med driftens 37
+# jobb utom zeus-sjalvtester, med samma id, namn, schema och kommando som i drift 2026-12-05.
+# 1. Före 407 går fasgrinden att nå från pg_cron. 407 installeras; självtestet 9/9; 37 jobb blir 35; en andra
 #    installation stoppas (redan installerad).
 # 2. Kontrollen överst: ett ändrat jobbkommando och en ändrad funktion stoppar med "; ingenting ändrat", och inget
 #    ändras. En bas utan pg_cron (cron.job saknas, som i CI:s stubbar och scripts/g0_mandat.sh) installerar utan
@@ -73,7 +73,7 @@ $Q -d "$DB" -f "$DIR/supabase_stubs.sql" >/dev/null
 (cd "$REPO" && python3 -c "
 import sys; sys.path.insert(0, 'scripts'); import isolerat_prov as ip
 for f in ip.bas_ordning('.', 407): print(f or '-')") >"$TMP/ordning"
-for n in 230 262 264 306 341 344 357 382 384 385 386 388 395 399 400 401 403 404; do
+for n in 230 262 264 306 341 344 357 382 384 385 386 388 389 390 395 399 400 401 403 404; do
   grep -q "^supabase/migrations/${n}_" "$TMP/ordning" || fel "basen saknar $n"
 done
 while read -r f; do
@@ -86,7 +86,7 @@ while read -r f; do
 done <"$TMP/ordning"
 for n in 382_planverifiering 384_styrstopp_omplanering 385_agaruppdrag_utan_belagg 386_baslinje_omforsok \
          388_g0_intag_och_status 395_agarkort_godkann 399_avstamning_klingar_av 400_g0_kedja 401_projekt_tjanster_puls \
-         403_tekniska_kort_auto 404_agarko_sparr; do
+         403_tekniska_kort_auto 404_agarko_sparr 405_infra_start 408_ett_agarkort 409_planstopp_reserv 410_projektledare_fore_plan; do
   mig "$DB" "$REPO/supabase/migrations/$n.sql" || { tail -5 "$TMP/mig.err" >&2; fel "$n gick inte att köra i basen"; }
 done
 # pg_cron som i drift (1.6): cron.job, schedule med upsert på namn och roll, unschedule på id och på namn.
@@ -146,8 +146,9 @@ insert into cron.job (jobid, jobname, schedule, command) overriding system value
   (81, 'zeus-leveranskvitto-400', '11,31,51 0,3-23 * * *', 'select set_config(''request.jwt.claims'', '''', false); select zeus_leveranskvitto_svep_400()'),
   (82, 'zeus-budget-400', '2,22,42 0,3-23 * * *', 'select set_config(''request.jwt.claims'', '''', false); select zeus_budget_svep_400()'),
   (84, 'zeus-projektpuls', '13 0,3-23 * * *', 'select set_config(''request.jwt.claims'', '''', false); select zeus_projektpuls_401()'),
-  (86, 'zeus-agarko-svep', '23 0,3-23 * * *', 'select zeus_agarko_svep_404()');
-select setval(pg_get_serial_sequence('cron.job', 'jobid'), 86);
+  (86, 'zeus-agarko-svep', '23 0,3-23 * * *', 'select zeus_agarko_svep_404()'),
+  (88, 'zeus-infra-start-405', '*/5 * * * *', 'select public.zeus_infra_start_405(''cron'')');
+select setval(pg_get_serial_sequence('cron.job', 'jobid'), 88);
 SQL
 echo "407: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, $($Q -At -d "$DB" -c 'select count(*) from cron.job') cron-jobb)"
 schema "$DB" >"$TMP/fore.sql"
@@ -161,11 +162,11 @@ inst "$DB" "$M407" '407 gick inte att installera'
 schema "$DB" >"$TMP/efter407.sql"
 r=$(svit "$DB" zeus_selftest_borttagning_407)
 test "$r" = 9/9 || { $Q -d "$DB" -c "select * from zeus_selftest_borttagning_407() where ok is not true" >&2; fel "självtestet: $r"; }
-test "$($Q -At -d "$DB" -c 'select count(*) from cron.job')" = 34 || fel 'antalet cron-jobb efter 407 är inte 34 (36 - 4 + 2)'
+test "$($Q -At -d "$DB" -c 'select count(*) from cron.job')" = 35 || fel 'antalet cron-jobb efter 407 är inte 35 (37 - 4 + 2)'
 test "$(nar_fasen "$DB")" = f || fel 'efter 407 går fasgrinden fortfarande att nå från pg_cron'
 if $Q -1 -d "$DB" -f "$M407" >"$TMP/igen" 2>&1; then fel 'en andra installation gick igenom'; fi
 grep -q '407: redan installerad' "$TMP/igen" || fel 'fel orsak vid en andra installation'
-echo '407 OK: installerad, självtestet 9/9, 36 cron-jobb blev 34, fasgrinden nås inte från pg_cron, en andra installation stoppas'
+echo '407 OK: installerad, självtestet 9/9, 37 cron-jobb blev 35, fasgrinden nås inte från pg_cron, en andra installation stoppas'
 
 # ---------------------------------------------------------------- 2. kontrollen överst
 stopp() {  # $1 databas, $2 förväntad text i felet
