@@ -1,5 +1,9 @@
 # Roller och definition av klart
 
+## Rollkarta från 2026-12-05
+
+Tobias beslut 2026-12-05, ordagrant i [ägarprotokollet](AGARBESLUT.md#rollkarta-och-ai-tillgång-den-5-december-2026): projektledaren heter projekt-vd och äger projektets affärsmål inom mandatet, utan extra nivå mot Zeus, som är vd (CEO) för portföljen. Roller, eskalering, AI-tillgång per roll, skills och produktytor står i [ROLLKARTA.md](ROLLKARTA.md). Grindarna ändras inte.
+
 ## Operativt ansvar från 2026-12-04
 
 I den ordinarie affärsdriften leder Zeus portföljen och varje repos P/T-projektledare äger det operativa utförandet. Specialister/LLM:er utför avgränsade uppdrag med kvitto; de tar inte över projektansvaret. Projektledaren rapporterar hinder till Zeus, får ett konkret nästa steg och återrapporterar verifierat utfall. Claude och Codex behåller sina roller för implementation av Zeus och får utföra direkt produktarbete inom respektive befintliga mandat enligt kanon 2026-12-01. Det direkta arbetet redovisas separat. Ordinarie tekniska hinder i Zeus-projekt stannar hos Zeus och P/T-projektledaren. [Roller och arbetsgång för Zeus](OPERATIVT-MANDAT.md) · [Införande #1334](https://github.com/Carneteg/Project-Zeus/issues/1334).

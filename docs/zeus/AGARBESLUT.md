@@ -1,5 +1,25 @@
 # Ägarbeslut
 
+## Rollkarta och AI-tillgång, den 5 december 2026
+
+Tobias i Claude-projektet Zeus den 5 december 2026, ordagrant:
+
+> kan du arbeta med hur marknads, sälj, support, agenterna skall arbeta och hur de jobbar? och när de behöver eskalera till zeus, ceo och mig?
+>
+> Likaså är många av mina produkter och tjänster som skall ha en hemsida, app eller administrationssida och liknande, det måste zeus förstå eller fråga
+
+Beslutskort samma dag, frågan "Vem är 'CEO' i eskaleringen agent → Zeus → CEO → dig?": "Zeus är CEO".
+
+> Gör en rejäl utredning och analys av detta och hur det skall fungera i rollerna, vem om skall ha tillgång till en LLM modell
+>
+> Jag tänker på alla roller och vem som gör vad
+>
+> Zeus-CEO-Projektledare-Engineering manager - PRoduct manager - Utvecklar agent, Försäljningschef, säljare, marknadschef, marknadsförare, supportchef, support agent och så vidare
+
+Svar på utredningens fyra beslut (projektledaren blir projekt-vd utan extra nivå; chefsrollerna granskar i en delad pool och aktiveras vid verklig aktivitet; klasslistan per roll gäller och modellsvar är förslag som kod prövar; dokumentet nu och bygget efter 11 december med C13, C12 och support först), ordagrant: "Godkänt", "Godkänt, viktigt att alla får tillgång till väsentliga skills som gör dem bättre.", "Godkänt" och "Godkänt".
+
+Genomförandet står i [ROLLKARTA.md](ROLLKARTA.md). *Claudes tolkning, som Tobias kan ändra:* eskaleringstabellen och avsnittet om produktytor kommer från förslaget samma morgon, som utredningen byggde vidare på; Tobias besvarade CEO-frågan i det förslaget men gav inget separat ja till produktytorna. Inga säkerhets-, budget-, mandat- eller driftgrindar och inga BK-B- eller BK-C-kategorier ändras. Tobias mergar ändringen eftersom `ROLLER.md` och den här filen är styrfiler.
+
 ## Zeus som operativ vd och projekteskalering, den 4 december 2026
 
 Tobias i ChatGPT den 4 december 2026, ordagrant:
