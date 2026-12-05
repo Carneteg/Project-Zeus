@@ -36,7 +36,7 @@ En etikett som inte är `klar-for-merge` startar också en körning (GitHub kan 
 | Del | Innehåll | Tid (snabb till långsam löpare) |
 |---|---|---|
 | `bas` | Alla migrationer med proven i nummerloopen, alla `zeus_selftest_*`, de parallella blocken (271–318, 319, 320, 315–322, 328) och de tre samtidighetsproven (099, 146, 5000 kr) | 24–43 min |
-| `slut-1` | Basen, sedan slutproven 357, 361, 363, 367, 377, 408, 399, 400 | 27–45 min |
+| `slut-1` | Basen, sedan slutproven 412, 357, 361, 363, 367, 377, 408, 399, 400 | 27–45 min |
 | `slut-2` | Basen, sedan 339, 341, 352, 356, 365, 366, 373, 907, 385, 409, 410, 384, 401 | 27–45 min |
 | `slut-3` | Basen, sedan 343, 344, 348, 350, 353, 375, 376, 358, 389, 390, 392, 405, 395, 403 | 27–45 min |
 | `slut-4` | Basen, sedan 332, 336, 337, 340, 342, 347, 349, 354, 355, 364, 386, 388, 404 | 27–45 min |
@@ -46,6 +46,8 @@ Basen (14–24 minuter) är densamma i varje del, så ett slutprov möter samma 
 Fem delar kostar fler Actions-minuter per full körning än ett jobb (ungefär 130–220 mot 76–120), eftersom basen byggs fem gånger. I gengäld går ingen körning förlorad vid tidsgränsen, och en körning där kedjan inte behövs kostar två korta jobb.
 
 410 (egen driftlik bas som 405:s, med 408 och 409, och tio mutationsprov, cirka 4 minuter lokalt på PG16) lades i `slut-2`, som hade mest marginal på de senast redovisade körningarna (43 minuter mot 68–75 för de andra). Numret står före 384 och 401 i tabellen och före 401 i `SLUTPROV`, så att raden fortfarande slutar på "384, 401 |" och `SLUTPROV` på 401. 409 (#1339) står närmast före 410 i båda listorna.
+
+412 (egen driftlik bas med 403 och 404 som i drift; installationen och provet tar sekunder, basen några minuter) lades i `slut-1`, eftersom 411 ligger i `slut-2`. Numret står först i raden, så att den fortfarande slutar på "377, 408, 399, 400 |".
 
 408 (egen driftlik bas som 404:s, cirka 5 minuter lokalt på PG16) lades i `slut-1`, eftersom 405 och 406 lägger sina i `slut-2` och `slut-3`. Numret står före 399 och 400 i tabellen, så att raden fortfarande slutar på "399, 400 |".
 
