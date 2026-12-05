@@ -250,6 +250,12 @@ def main():
                 # 410 only changes how the project manager (390) treats owner cards, the time before the first plan and the
                 # launch gate's product proof, not the three legacy consumers measured here.
                 continue
+            if number == 418:
+                # 418 checks the md5 of 185's zeus_byggorder_starta, 280's zeus_moln_bygge_start and the exact plan status
+                # check before it changes them, and is tested on its own production-shaped base
+                # (tests/db/plan_sparr_418.sh). 418 only adds the owner's plan block (status sparrad), a guard in the build
+                # start and a clean abort in the cloud start, not the three legacy consumers measured here.
+                continue
             if number == 412:
                 # 412 adds an hourly pg_cron job that moves a reconciled model connection (273) to its automatic control
                 # probe after 403's pulse, and 403 is skipped above. It does not touch the three legacy consumers measured
