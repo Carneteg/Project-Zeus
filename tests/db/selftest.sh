@@ -2804,8 +2804,8 @@ if hoppa 403; then :; elif ! sh "$DIR/tekniska_kort_403.sh" "$DB"; then echo "pr
 # (tests/db/agarko_404.sh).
 if hoppa 404; then :; elif ! sh "$DIR/agarko_404.sh" "$DB"; then echo "prov 404 misslyckades" >&2; fail=1; fi
 # 407: borttagningen av vakterna som bara öppnar ärenden och fasgrinden (Tobias 2026-12-04, "kör borttagning 1–4"). På
-# en egen driftlik bas med 404 och driftens cron-jobb i en cron.job som i pg_cron: installation, självtest 9/9, 36 jobb
-# blir 34, kontrollen överst stoppar utan att ändra något, beteendet 11/11 (fasgrinden och vakterna nås inte från
+# en egen driftlik bas med 404–410 i drift och driftens cron-jobb i en cron.job som i pg_cron: installation, självtest 9/9, 37 jobb
+# blir 35, kontrollen överst stoppar utan att ändra något, beteendet 11/11 (fasgrinden och vakterna nås inte från
 # pg_cron, reservationerna och beslutskön som förut, nödstoppet, 262:s prov 17), gröna sviter förblir gröna, självtestet
 # lämnar inga rader och återställningen ger före-lägets schema och jobb (tests/db/borttagning_407.sh).
 if hoppa 407; then :; elif ! sh "$DIR/borttagning_407.sh" "$DB"; then echo "prov 407 misslyckades" >&2; fail=1; fi

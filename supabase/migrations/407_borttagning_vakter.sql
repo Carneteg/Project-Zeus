@@ -43,7 +43,7 @@
 -- Rörs inte: budgettaket (zeus-budget-400, budget-guards, 315), nödstoppet och pausen, skydden för datakategori,
 -- arbetsyta och Zeus egen cell, stoppvakten, 403:s och 404:s svep och projektpulsen 401.
 -- Kräver 230, 262, 264, 306, 341, 344, 357, 388 och 410 i drift (410 ersatte 262:s och 388:s självtester; 407 bygger på
--- 410:s källor). Återställ 407 före 410: 410:s återställning hoppar över 262 och 388 om de har 407:s källa.
+-- 410:s källor). Återställ 407 före 410: 410:s återställning stoppar (okänd källa, ingenting ändrat) om 262 eller 388 har 407:s källa.
 -- Kontrollen överst stoppar innan något ändras. I drift finns
 -- pg_cron, och då stoppar varje avvikelse i jobben. En bas utan pg_cron (cron.job saknas, som i CI:s stubbar och
 -- scripts/g0_mandat.sh) har inga jobb att stänga av: då ger 407 en notice och hoppar över jobbdelen (som 294, 306 och
