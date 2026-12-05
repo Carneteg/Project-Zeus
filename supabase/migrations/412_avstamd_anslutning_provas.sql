@@ -16,7 +16,7 @@
 --   403:s avsikt (ägarkrav Tobias 2026-12-03, "fortsätt och bygg den") var "hela reservationen, väntande fråga
 --   inaktuell och kontrollprov för anslutningen". Kontrollprovet nås alltså aldrig på pulsens väg.
 --
--- 412 gör, och inget annat:
+-- 412 gör, och inget annat (ingen befintlig funktion ändras):
 --   1. zeus_avstamda_anslutningar_412(): för varje anslutningskort i reconcile (access_path vaxel) där orsaken varken är
 --      credits eller quota (kortets och ägarens), kortet redan är bundet till den gällande nyckeln
 --      (zeus_modellanslutning_nyckel_gallande; 412 binder aldrig om en nyckel, det är ägarens), inget kontrollprov är
@@ -26,36 +26,36 @@
 --      försök) står kortet kvar i reconcile hos ägaren som förut. Det är beredskap för ett kontrollprov, aldrig bevis för
 --      att modellen fungerar: Växelns grind släpper modellen först när 273:s eget kontrollprov (zeus_modellanslutning_koa,
 --      varje minut) har lyckats, och provets kostnad går genom Växelns tak som förut. Varje övergång loggas (agent_events
---      anslutning_avstamd_412). Körs bara av pulsen (zeus_request_role() = ''), högst 20 kort per varv. Det gäller varje
+--      anslutning_avstamd_412). Körs bara av pg_cron (zeus_request_role() = ''), högst 20 kort per varv. Det gäller varje
 --      kort vars pengar är avstämda, vare sig pulsen (403) eller ägaren stämde av, och också när ett prov har löpt ut.
---   2. zeus_tekniska_kort_403() får delen anslutningar direkt efter avstämningen, i egen felfångst som de andra delarna,
---      och räknar dem i sin händelse. Resten av svepet är ordagrant 403:s.
+--   2. pg_cron-jobbet zeus-avstamda-anslutningar-412 (minut 17 varje timme utom 01 och 02 UTC, som projektpulsen på
+--      minut 13, så att det aldrig körs 03:00–03:45 svensk tid) kör funktionen, efter pulsens avstämning. Vid nödstopp
+--      gör funktionen ingenting. Ingen befintlig funktion ersätts: 403:s svep (som 407:s självtest låser med md5) är
+--      orört.
 --
 -- Credits och quota rörs inte: där kan kontot vara tomt, och ägarens väg (273, 401) gäller som förut. Ett kort som
 -- ägaren pausat står inte i reconcile och rörs inte. zeus_modellanslutning_atgard, zeus_avstamning_agare_401,
--- zeus_avstamning_auto_403, grindarna, Växeln, budget, tak och nödstopp ändras inte.
--- Återställning: supabase/rollback/412_avstamd_anslutning_provas.sql (403:s svep tillbaka, 412:s funktioner bort).
+-- zeus_avstamning_auto_403, zeus_tekniska_kort_403, grindarna, Växeln, budget, tak och nödstopp ändras inte.
+-- Återställning: supabase/rollback/412_avstamd_anslutning_provas.sql (cron-jobbet och 412:s funktioner bort).
 -- Prov: tests/db/avstamd_anslutning_412.sh (slutprov 412 i tests/db/selftest.sh).
 
 do $fore412$
 declare
-  v_src text;
   v text;
+  v_cron boolean := false;
 begin
-  foreach v in array array['public.zeus_tekniska_kort_403()', 'public.zeus_modellanslutning_avstamd(uuid)',
-      'public.zeus_request_role()', 'public.zeus_modellanslutning_nyckel_gallande(uuid)',
+  foreach v in array array['public.zeus_modellanslutning_avstamd(uuid)', 'public.zeus_request_role()',
+      'public.zeus_installning(text)', 'public.zeus_modellanslutning_nyckel_gallande(uuid)',
       'public.zeus_modellanslutning_nasta(text,timestamp with time zone,timestamp with time zone,integer,timestamp with time zone,timestamp with time zone)'] loop
     if to_regprocedure(v) is null then
       raise exception '412 kräver %; ingenting ändrat', v;
     end if;
   end loop;
-  if to_regprocedure('public.zeus_avstamda_anslutningar_412()') is not null then
-    raise exception '412: redan installerad; ingenting ändrat.';
+  if to_regclass('cron.job') is not null then
+    execute $q$select exists (select 1 from cron.job where jobname = 'zeus-avstamda-anslutningar-412')$q$ into v_cron;
   end if;
-  select p.prosrc into v_src from pg_proc p where p.oid = 'public.zeus_tekniska_kort_403()'::regprocedure;
-  -- 403:s källa (md5 a72c81987ddb6034d5094b4c59f0ce62, läst i drift 2026-12-05). En annan källa ändras inte.
-  if md5(v_src) <> 'a72c81987ddb6034d5094b4c59f0ce62' then
-    raise exception '412: zeus_tekniska_kort_403 har en annan källa än 403:s (md5 %); ingenting ändrat.', md5(v_src);
+  if to_regprocedure('public.zeus_avstamda_anslutningar_412()') is not null or v_cron then
+    raise exception '412: redan installerad; ingenting ändrat.';
   end if;
 end $fore412$;
 
@@ -67,7 +67,10 @@ declare
   n integer := 0;
 begin
   if zeus_request_role() <> '' then
-    raise exception 'zeus_spärr: avstämda anslutningar flyttas bara av pulsen (412)';
+    raise exception 'zeus_spärr: avstämda anslutningar flyttas bara av pg_cron (412)';
+  end if;
+  if coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then
+    return 0;
   end if;
   for c in select * from zeus_modellanslutningar m
             where m.status = 'reconcile' and m.access_path = 'vaxel'
@@ -101,82 +104,36 @@ begin
 end $$;
 revoke all on function public.zeus_avstamda_anslutningar_412() from public, anon, authenticated, service_role;
 
-create or replace function public.zeus_tekniska_kort_403()
-returns jsonb language plpgsql security definer set search_path = public as $$
-declare
-  r record;
-  v jsonb;
-  v_avst int := 0;
-  v_ansl int := 0;
-  v_cockpit int := 0;
-  v_utredning int := 0;
-  v_fel int := 0;
+-- pg_cron: minut 17, inte 01 och 02 UTC (som projektpulsen 401). Saknas pg_cron (CI:s stubbar) läggs inget jobb.
+do $cron412$
 begin
-  if zeus_request_role() <> '' then
-    raise exception 'zeus_spärr: svepet för tekniska kort körs bara av pulsen (403)';
+  if exists (select 1 from pg_namespace where nspname = 'cron') then
+    perform cron.schedule('zeus-avstamda-anslutningar-412', '17 0,3-23 * * *',
+      $c$select set_config('request.jwt.claims', '', false); select public.zeus_avstamda_anslutningar_412()$c$);
   end if;
-  if zeus_avstamning_troskel_403() > 0 then
-    for r in select l.id from zeus_vaxel_log l
-              where l.status = 'osaker' and l.kostnad_sek < zeus_avstamning_troskel_403()
-              order by l.created_at limit 50 loop
-      begin
-        v := zeus_avstamning_auto_403(r.id);
-        if (v ->> 'avstamd')::boolean then
-          v_avst := v_avst + 1;
-        end if;
-      exception when others then
-        v_fel := v_fel + 1;
-        insert into agent_events (event_type, data)
-        values ('tekniska_kort403_fel', jsonb_build_object('del', 'avstamning', 'anrop_id', r.id, 'fel', left(sqlerrm, 300)));
-      end;
-    end loop;
-  end if;
-  -- 412: en avstämd anslutning går vidare till kontrollprov (ägarens probe_now nås inte från pulsen).
-  begin
-    v_ansl := zeus_avstamda_anslutningar_412();
-  exception when others then
-    v_fel := v_fel + 1;
-    insert into agent_events (event_type, data)
-    values ('tekniska_kort403_fel', jsonb_build_object('del', 'anslutningar', 'fel', left(sqlerrm, 300)));
-  end;
-  begin
-    v_cockpit := zeus_cockpit_kort_403();
-  exception when others then
-    v_fel := v_fel + 1;
-    insert into agent_events (event_type, data)
-    values ('tekniska_kort403_fel', jsonb_build_object('del', 'cockpit', 'fel', left(sqlerrm, 300)));
-  end;
-  begin
-    v_utredning := zeus_utredning_kort_403();
-  exception when others then
-    v_fel := v_fel + 1;
-    insert into agent_events (event_type, data)
-    values ('tekniska_kort403_fel', jsonb_build_object('del', 'utredning', 'fel', left(sqlerrm, 300)));
-  end;
-  v := jsonb_build_object('avstamda', v_avst, 'anslutningar', v_ansl, 'cockpit', v_cockpit, 'utredning', v_utredning,
-                          'fel', v_fel);
-  if v_avst + v_ansl + v_cockpit + v_utredning + v_fel > 0 then
-    insert into agent_events (event_type, data) values ('tekniska_kort_403', v);
-  end if;
-  return v;
-end $$;
-revoke all on function public.zeus_tekniska_kort_403() from public, anon, authenticated, service_role;
+end $cron412$;
 
 -- Självtest: 5 rader. Skriver inget.
 create function public.zeus_selftest_avstamd_anslutning_412()
 returns table(test text, ok boolean, detalj text)
 language plpgsql stable security definer set search_path = public as $$
 declare
-  v_svep text := (select prosrc from pg_proc where oid = 'public.zeus_tekniska_kort_403()'::regprocedure);
   v_fn text := (select prosrc from pg_proc where oid = 'public.zeus_avstamda_anslutningar_412()'::regprocedure);
+  v_cron boolean;
 begin
-  test := 'svepet anropar 412 efter avstämningen'; detalj := null;
-  ok := position('zeus_avstamda_anslutningar_412()' in v_svep) > position('zeus_avstamning_auto_403(r.id)' in v_svep)
-        and position('zeus_avstamning_auto_403(r.id)' in v_svep) > 0
-        and position('zeus_avstamda_anslutningar_412()' in v_svep) < position('zeus_cockpit_kort_403()' in v_svep);
+  test := 'cron-jobbet kör funktionen'; detalj := null;
+  if to_regclass('cron.job') is null then
+    ok := true; detalj := 'ingen pg_cron i den här databasen (cron.job saknas)';
+  else
+    execute $q$select exists (select 1 from cron.job where jobname = 'zeus-avstamda-anslutningar-412' and active
+                                and schedule = '17 0,3-23 * * *' and command like '%zeus_avstamda_anslutningar_412()%')$q$
+      into v_cron;
+    ok := v_cron;
+  end if;
   return next;
+  detalj := null;
   test := 'credits och quota rörs inte';
-  ok := position('not in (''credits'', ''quota'')' in v_fn) > 0
+  ok := position('coalesce(m.reason, ''unknown'') not in (''credits'', ''quota'')' in v_fn) > 0
         and position('coalesce(m.owner_reason, ''unknown'') not in (''credits'', ''quota'')' in v_fn) > 0;
   return next;
   test := '273:s avstämning, takt och nyckel';
@@ -186,14 +143,14 @@ begin
         and position('zeus_modellanslutning_nyckel_gallande(m.id)' in v_fn) > 0
         and position('secret_id' in v_fn) = 0;
   return next;
-  test := 'bara pulsen kör';
-  ok := position('if zeus_request_role() <> '''' then' in v_fn) > 0;
+  test := 'bara pg_cron kör, inte vid nödstopp';
+  ok := position('if zeus_request_role() <> '''' then' in v_fn) > 0
+        and position('zeus_installning(''nodstopp'')' in v_fn) > 0;
   return next;
   test := 'inga rättigheter för webbrollerna';
   select bool_and(not has_function_privilege(r, f, 'execute')) into ok
     from unnest(array['anon', 'authenticated', 'service_role']) r,
          unnest(array['public.zeus_avstamda_anslutningar_412()'::regprocedure,
-                      'public.zeus_tekniska_kort_403()'::regprocedure,
                       'public.zeus_selftest_avstamd_anslutning_412()'::regprocedure]) f;
   return next;
 end $$;

@@ -47,7 +47,7 @@ Fem delar kostar fler Actions-minuter per full körning än ett jobb (ungefär 1
 
 410 (egen driftlik bas som 405:s, med 408 och 409, och tio mutationsprov, cirka 4 minuter lokalt på PG16) lades i `slut-2`, som hade mest marginal på de senast redovisade körningarna (43 minuter mot 68–75 för de andra). Numret står före 384 och 401 i tabellen och före 401 i `SLUTPROV`, så att raden fortfarande slutar på "384, 401 |" och `SLUTPROV` på 401. 409 (#1339) står närmast före 410 i båda listorna.
 
-412 (egen driftlik bas med 403 och 404 som i drift; installationen och provet tar sekunder, basen några minuter) lades i `slut-4`, eftersom 407 lades i `slut-1` och 411 i `slut-2`. Numret står först i raden, så att den fortfarande slutar på "386, 388, 404 |".
+412 (egen driftlik bas med 403 och 404 som i drift; installationen och provet tar sekunder, basen några minuter) lades i `slut-4`, eftersom 407 lades i `slut-1`. Numret står först i raden, så att den fortfarande slutar på "386, 388, 404 |".
 
 408 (egen driftlik bas som 404:s, cirka 5 minuter lokalt på PG16) lades i `slut-1`, eftersom 405 och 406 lägger sina i `slut-2` och `slut-3`. Numret står före 399 och 400 i tabellen, så att raden fortfarande slutar på "399, 400 |".
 

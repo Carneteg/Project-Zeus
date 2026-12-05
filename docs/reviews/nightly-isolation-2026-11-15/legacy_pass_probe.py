@@ -251,9 +251,9 @@ def main():
                 # launch gate's product proof, not the three legacy consumers measured here.
                 continue
             if number == 412:
-                # 412 checks the md5 of 403's zeus_tekniska_kort_403 at its top, and 403 is skipped above, so its check stops
-                # in this probe. 412 only lets the hourly pulse move a reconciled model connection to its control probe,
-                # not the three legacy consumers measured here.
+                # 412 adds an hourly pg_cron job that moves a reconciled model connection (273) to its automatic control
+                # probe after 403's pulse, and 403 is skipped above. It does not touch the three legacy consumers measured
+                # here.
                 continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:

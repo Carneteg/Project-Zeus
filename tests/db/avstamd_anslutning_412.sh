@@ -1,5 +1,5 @@
 #!/bin/sh
-# 412: en avstämd modellanslutning går vidare till kontrollprov från pulsen. Bara kastbara lokala databaser
+# 412: en avstämd modellanslutning går vidare till kontrollprov (eget pg_cron-jobb efter pulsen). Bara kastbara lokala databaser
 # (zeus_selftest*). Inga nycklar, inga anrop utåt. $1 kedjans databas: bara namnet används som prefix. Provet bygger
 # en egen driftlik bas i driftens ordning (scripts/isolerat_prov.bas_ordning till 412, med 382, 384, 385, 386, 388,
 # 395, 399, 400, 401, 403, 404 och 405 sist som i drift, och därefter 408, 409 och 410; 383, 391, 392, 393 och 411 är
@@ -9,10 +9,10 @@
 #    (osäkert anrop 0,18 kr under tröskeln, kort i reconcile med orsaken temporary) stäms av och kortet blir
 #    unavailable med nästa prov enligt 273:s takt i samma svep; credits (kortets eller ägarens), ett kvarvarande osäkert
 #    anrop, ett pågående kontrollprov, en bytt nyckel och ett kort utan tid i takten lämnas i reconcile; ett andra svep
-#    rör inget; en webbroll stoppas.
+#    och nödstopp rör inget; en webbroll stoppas.
 # 3. Inga självtester som var gröna före 412 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 412 igen ger 5/5.
-# 5. Mutationsprov: 403:s svep (utan 412) fäller beteendet: kortet står kvar i reconcile, som i drift 2026-12-05.
+# 5. Mutationsprov: basen utan 412 fäller beteendet: kortet står kvar i reconcile, som i drift 2026-12-05.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '412 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -58,6 +58,7 @@ declare
   c record;
   v jsonb;
   a uuid;
+  n int;
 begin
   insert into zeus_secrets (id, grupp_id, workspace_id, kind, label, vault_secret_id, last4, nyckel_satt_den)
   values (k, g, ws, 'xiaomi_mimo', 'prov 412', gen_random_uuid(), 'x412', now() - interval '1 day');
@@ -97,6 +98,11 @@ begin
   -- Svepet körs med triggrarna på, som i drift (Växelns avstämning bygger på dem).
   perform set_config('session_replication_role', 'origin', true);
   v := zeus_tekniska_kort_403();
+  -- 412:s cron-jobb (minut 17) efter pulsen (minut 13). Utan 412 (mutationsprovet) finns ingen funktion att köra.
+  n := 0;
+  if to_regprocedure('public.zeus_avstamda_anslutningar_412()') is not null then
+    execute 'select public.zeus_avstamda_anslutningar_412()' into n;
+  end if;
   select * into c from zeus_modellanslutningar where model = 'm412-drift';
   if c.status <> 'unavailable' then
     raise exception '412 prov 1: driftens kort står som % efter svepet (%)', c.status, v;
@@ -108,8 +114,8 @@ begin
   if (select status from zeus_vaxel_log where model = 'm412-drift') = 'osaker' then
     raise exception '412 prov 1: anropet stämdes inte av';
   end if;
-  if (v ->> 'anslutningar')::int <> 1 or (v ->> 'avstamda')::int < 1 then
-    raise exception '412 prov 1: svepets händelse %', v;
+  if n <> 1 or (v ->> 'avstamda')::int < 1 then
+    raise exception '412 prov 1: pulsen avstämde % och 412 flyttade %', v, n;
   end if;
   if not exists (select 1 from agent_events where event_type = 'anslutning_avstamd_412' and data ->> 'model' = 'm412-drift') then
     raise exception '412 prov 1: övergången loggades inte';
@@ -119,21 +125,26 @@ begin
                'm412-prov', 'm412-nyckel', 'm412-okand', 'm412-tre') and (status <> 'reconcile' or version <> 1)) then
     raise exception '412 prov 2: ett kort som ska stå kvar flyttades';
   end if;
-  -- Ett andra svep rör inget mer (driftens kort är inte längre i reconcile).
-  v := zeus_tekniska_kort_403();
-  if (v ->> 'anslutningar')::int <> 0 or (select version from zeus_modellanslutningar where model = 'm412-drift') <> 2 then
-    raise exception '412 prov 2: ett andra svep flyttade igen (%)', v;
+  -- Ett andra varv rör inget mer (driftens kort är inte längre i reconcile).
+  if zeus_avstamda_anslutningar_412() <> 0 or (select version from zeus_modellanslutningar where model = 'm412-drift') <> 2 then
+    raise exception '412 prov 2: ett andra varv flyttade igen';
   end if;
-  raise notice '412 OK: credits, ägarens credits, osäkert anrop, pågående prov, bytt nyckel och kort utan tid i takten står kvar; ett andra svep rör inget';
+  -- Vid nödstopp gör 412 ingenting.
+  update zeus_modellanslutningar set status = 'reconcile', version = 1 where model = 'm412-drift';
+  update zeus_installningar set varde = 'true' where nyckel = 'nodstopp';
+  if zeus_avstamda_anslutningar_412() <> 0 or (select status from zeus_modellanslutningar where model = 'm412-drift') <> 'reconcile' then
+    raise exception '412 prov 2: 412 flyttade ett kort vid nödstopp';
+  end if;
+  raise notice '412 OK: credits, ägarens credits, osäkert anrop, pågående prov, bytt nyckel och kort utan tid i takten står kvar; ett andra varv och nödstopp rör inget';
   perform set_config('request.jwt.claims', '{"role": "authenticated"}', true);
   begin
     perform zeus_avstamda_anslutningar_412();
     raise exception '412 prov 3: en webbroll körde funktionen';
   exception when raise_exception then
-    if sqlerrm not like 'zeus_spärr: avstämda anslutningar flyttas bara av pulsen (412)%' then raise; end if;
+    if sqlerrm not like 'zeus_spärr: avstämda anslutningar flyttas bara av pg_cron (412)%' then raise; end if;
   end;
   perform set_config('request.jwt.claims', '', true);
-  raise notice '412 OK: bara pulsen kör';
+  raise notice '412 OK: bara pg_cron kör';
 end $p$;
 rollback;
 SQL
@@ -194,15 +205,13 @@ echo "412 OK: inga självtester som var gröna före blev röda ($(printf '%s\n'
 inst "$DB" "$A412" 'återställningen gick inte'
 schema "$DB" >"$TMP/efter.sql"
 diff -q "$TMP/fore.sql" "$TMP/efter.sql" >/dev/null || { diff "$TMP/fore.sql" "$TMP/efter.sql" | head -20 >&2; fel 'återställningen gav inte före-lägets schema'; }
-test "$($Q -At -d "$DB" -c "select md5(prosrc) from pg_proc where oid = 'public.zeus_tekniska_kort_403()'::regprocedure")" = a72c81987ddb6034d5094b4c59f0ce62 \
-  || fel 'återställningen gav inte 403:s källa'
 inst "$DB" "$A412" 'en andra återställning gick inte'
 inst "$DB" "$M412" '412 gick inte att installera igen'
 r=$(svit "$DB" zeus_selftest_avstamd_anslutning_412); test "$r" = 5/5 || fel "självtestet efter ny installation: $r"
-echo '412 OK: återställningen ger före-lägets schema och 403:s källa, kan köras igen, och 412 igen ger 5/5'
+echo '412 OK: återställningen ger före-lägets schema, kan köras igen, och 412 igen ger 5/5'
 
 # ---------------------------------------------------------------- 5. mutationsprov
-# Utan 412 (403:s svep, kopian av basen före installationen) stäms anropet av men kortet står kvar i reconcile.
-if beteende "${DB}_mut" "$TMP/mutprov"; then fel '403:s svep fälldes inte av beteendet'; fi
-grep -q '412 prov 1: driftens kort står som reconcile' "$TMP/mutprov" || { cat "$TMP/mutprov" >&2; fel '403:s svep föll av fel orsak'; }
-echo '412 OK: 403:s svep (utan 412) fälls av beteendet: kortet står kvar i reconcile'
+# Utan 412 (kopian av basen före installationen) stäms anropet av i pulsen men kortet står kvar i reconcile.
+if beteende "${DB}_mut" "$TMP/mutprov"; then fel 'basen utan 412 fälldes inte av beteendet'; fi
+grep -q '412 prov 1: driftens kort står som reconcile' "$TMP/mutprov" || { cat "$TMP/mutprov" >&2; fel 'basen utan 412 föll av fel orsak'; }
+echo '412 OK: utan 412 fälls beteendet: kortet står kvar i reconcile efter pulsen'
