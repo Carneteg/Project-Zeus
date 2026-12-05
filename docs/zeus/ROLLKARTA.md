@@ -62,7 +62,7 @@ Ingen roll har en egen modell eller en egen nyckel. En roll ber Växeln om en kl
 | Roll | AI-modell | Klasser | Modellnivå | Läser | Kan orsaka |
 | --- | --- | --- | --- | --- | --- |
 | Zeus | Ja, för omdöme | `typat_beslut`, `klassa`, `sammanfatta`, `granska` (rådslag) | Stark vid portföljbeslut, annars billig | Alla projekts läge, inga kunddata | Beställning, val av reservmodell, ägarkort |
-| Projekt-vd | Ja, i drift sedan 377 (skuggläge) | `skriva` (dagens anrop i 377), `typat_beslut`, `sammanfatta` | Stark vid affärsavvägning, annars billig. Tak 25 kr per projekt och dygn (`projektledare.kr_per_dygn`) | Ett projekts mandat, mått och logg | Beställning, publicering och återställning enligt `zeus_rollmandat` |
+| Projekt-vd | Ja, i drift: 377 (skugga) och 390 (verkställer i anslutna pilotprojekt) | `skriva` (det som körs i 377 och 390); `typat_beslut` och `sammanfatta` är mål, används inte ännu | Stark vid affärsavvägning, annars billig. Separat tak för modellanrop: 25 kr per projekt och dygn (`projektledare.kr_per_dygn`) | Ett projekts mandat, mått och logg | Beställning, publicering och återställning enligt `zeus_rollmandat` |
 | PM | Ja | `skriva`, `sammanfatta`, `las-stor` | Mellan | Ett projekts krav, ärenden och besöksdata | Kravförslag som projekt-vd godkänner |
 | EM | Ja | `typat_beslut`, `granska` | Mellan till stark | Ett projekts repo och plan | Byggplan och order |
 | Utvecklaragent | Ja | `koda-liten`, `koda-stor` | Billigast godkända, högre vid fel | Ett projekts repo vid exakt SHA | PR, aldrig merge |
