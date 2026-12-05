@@ -2843,8 +2843,8 @@ if hoppa 410; then :; elif ! sh "$DIR/projektledare_fore_plan_410.sh" "$DB"; the
 # taket med projektledarens anrop, nödstopp, rättigheter, isolering, qa.automatisk), gröna sviter förblir gröna,
 # återställningen ger före-lägets schema och sex mutationer fälls (tests/db/qa_415.sh).
 if hoppa 415; then :; elif ! sh "$DIR/qa_415.sh" "$DB"; then echo "prov 415 misslyckades" >&2; fail=1; fi
-# 416: rådslaget (C12). På en egen driftlik bas med 410 och 415: självtestet 6/6 utan rader, beteendet 13/13, gröna
-# sviter förblir gröna, återställningen ger före-lägets schema och sex mutationer fälls (tests/db/radslag_416.sh).
+# 416: rådslaget (C12). På en egen driftlik bas med 410 och 415: självtestet 6/6 utan rader, beteendet 14/14, gröna
+# sviter förblir gröna, återställningen ger före-lägets schema och sju mutationer fälls (tests/db/radslag_416.sh).
 if hoppa 416; then :; elif ! sh "$DIR/radslag_416.sh" "$DB"; then echo "prov 416 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do

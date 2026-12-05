@@ -143,7 +143,7 @@ PY
 }
 mutera m1 "  elsif ka ->> 'val' = kb ->> 'val' and not v_affar and v_mandat then" "  elsif ka ->> 'val' = kb ->> 'val' and v_mandat then"
 mutera m2 "  v_mandat := r.handling is null or coalesce(zeus_rollmandat_tillater('projektledare', r.handling), false);" "  v_mandat := true;"
-mutera m3 "    when v_budget is null or v_budget <= 0 or 2 * v_budget > (v_kvar ->> 'kvar')::numeric then" "    when v_budget is null or v_budget <= 0 or v_budget > (v_kvar ->> 'kvar')::numeric then"
+mutera m3 "    when v_budget is null or v_budget <= 0 or 2 * v_budget > coalesce((v_kvar ->> 'kvar')::numeric, 0) then" "    when v_budget is null or v_budget <= 0 or v_budget > coalesce((v_kvar ->> 'kvar')::numeric, 0) then"
 mutera m4 "  ra := zeus_roll_vack_415(p_project, 'radslag', 'granska', array[v_fam[1]], v_text," "  ra := zeus_roll_vack_415(p_project, 'radslag', 'granska', array[v_fam[2]], v_text,"
 mutera m5 "    v_res := case when new.status = 'ja' then r.val_a
                   when new.status = 'nej' and r.val_a is distinct from r.val_b then r.val_b end;" "    v_res := r.val_a;"
