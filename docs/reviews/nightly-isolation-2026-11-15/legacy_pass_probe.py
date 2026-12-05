@@ -244,6 +244,11 @@ def main():
                 # 410 only changes how the project manager (390) treats owner cards, the time before the first plan and the
                 # launch gate's product proof, not the three legacy consumers measured here.
                 continue
+            if number == 411:
+                # 411 checks the md5 of 279's zeus_granskare_valbar at its top, and 279 is deferred above, so its check stops
+                # in this probe. 411 only answers false for a null reviewer without computing the reviewer candidates, not
+                # the three legacy consumers measured here.
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path
