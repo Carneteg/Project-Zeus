@@ -79,9 +79,17 @@ class Kallor(unittest.TestCase):
         self.assertIn("if not zeus_modellanslutning_avstamd(c.id) then", kropp)
         self.assertIn("p.status in ('claimed', 'transport', 'reconcile')", kropp)
         self.assertIn("if zeus_request_role() <> '' then", kropp)
-        self.assertIn("set status = 'ready_to_probe', secret_id = k.id, secret_group = k.grupp_id, "
-                      "secret_set_at = k.nyckel_satt_den,\n           signal_at = now(), manual_probe = true, "
-                      "next_probe_at = now(), version = version + 1, updated_at = now()", kropp)
+        # Granskningen #1365 (HÖG 1): nyckeln är ägarens; 412 kräver gällande nyckel och binder aldrig om.
+        self.assertIn("and zeus_modellanslutning_nyckel_gallande(m.id)", kropp)
+        self.assertNotIn("secret_", utan_kommentarer(kropp))
+        self.assertNotIn("zeus_secrets", utan_kommentarer(kropp))
+        # Granskningen #1365 (MEDEL 2): 273:s automatiska takt, inget manuellt prov.
+        self.assertIn("v_nasta := zeus_modellanslutning_nasta(c.reason, c.provider_reset_at, c.owner_reset_at, "
+                      "c.temporary_attempts, now(),", kropp)
+        self.assertIn("if v_nasta is null then\n      continue;", kropp)
+        self.assertIn("set status = 'unavailable', next_probe_at = v_nasta, manual_probe = false, version = version + 1, "
+                      "updated_at = now()", kropp)
+        self.assertNotIn("manual_probe = true", kropp)
         self.assertIn("limit 20 for update skip locked", kropp)
 
     def test_rattigheter_och_sjalvtestet(self):
@@ -114,7 +122,8 @@ class Listor(unittest.TestCase):
     def test_provet_kraver_kastbar_databas_och_proven_rader(self):
         self.assertIn("zeus_selftest|zeus_selftest_*) ;;", PROV_SH)
         for rad in ("självtestet 5/5", "beteendet 3/3", "återställningen ger före-lägets schema",
-                    "403:s svep (utan 412) fälls av beteendet", "412 prov 1: driftens kort står som reconcile"):
+                    "403:s svep (utan 412) fälls av beteendet", "412 prov 1: driftens kort står som reconcile",
+                    "bytt nyckel", "ett andra svep rör inget", "m412-agarkredit"):
             self.assertIn(rad, PROV_SH)
 
     def test_drift_ja_bunden_till_filen(self):

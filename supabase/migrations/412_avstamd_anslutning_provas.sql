@@ -18,12 +18,16 @@
 --
 -- 412 gör, och inget annat:
 --   1. zeus_avstamda_anslutningar_412(): för varje anslutningskort i reconcile (access_path vaxel) där orsaken varken är
---      credits eller quota (kortets och ägarens), zeus_modellanslutning_avstamd(kortet) är sant, inget kontrollprov är
---      claimed, transport eller reconcile och en aktiv nyckel finns: samma övergång som ägarens probe_now i 273
---      (status ready_to_probe, nyckeln binds om till den aktiva, signal_at, manual_probe, next_probe_at nu, version + 1).
---      Det är beredskap för ett kontrollprov, aldrig bevis för att modellen fungerar: Växelns grind släpper modellen
---      först när 273:s eget kontrollprov (zeus_modellanslutning_koa, varje minut) har lyckats. Varje övergång loggas
---      (agent_events anslutning_avstamd_412). Körs bara av pulsen (zeus_request_role() = ''), högst 20 kort per varv.
+--      credits eller quota (kortets och ägarens), kortet redan är bundet till den gällande nyckeln
+--      (zeus_modellanslutning_nyckel_gallande; 412 binder aldrig om en nyckel, det är ägarens), inget kontrollprov är
+--      claimed, transport eller reconcile och zeus_modellanslutning_avstamd(kortet) är sant: kortet blir unavailable med
+--      nästa prov enligt 273:s automatiska takt (zeus_modellanslutning_nasta: temporary efter 5, 15 och 60 minuter och
+--      sedan stopp), manual_probe false. Ger takten ingen tid (unknown, eller temporary efter tre
+--      försök) står kortet kvar i reconcile hos ägaren som förut. Det är beredskap för ett kontrollprov, aldrig bevis för
+--      att modellen fungerar: Växelns grind släpper modellen först när 273:s eget kontrollprov (zeus_modellanslutning_koa,
+--      varje minut) har lyckats, och provets kostnad går genom Växelns tak som förut. Varje övergång loggas (agent_events
+--      anslutning_avstamd_412). Körs bara av pulsen (zeus_request_role() = ''), högst 20 kort per varv. Det gäller varje
+--      kort vars pengar är avstämda, vare sig pulsen (403) eller ägaren stämde av, och också när ett prov har löpt ut.
 --   2. zeus_tekniska_kort_403() får delen anslutningar direkt efter avstämningen, i egen felfångst som de andra delarna,
 --      och räknar dem i sin händelse. Resten av svepet är ordagrant 403:s.
 --
@@ -39,7 +43,8 @@ declare
   v text;
 begin
   foreach v in array array['public.zeus_tekniska_kort_403()', 'public.zeus_modellanslutning_avstamd(uuid)',
-      'public.zeus_request_role()'] loop
+      'public.zeus_request_role()', 'public.zeus_modellanslutning_nyckel_gallande(uuid)',
+      'public.zeus_modellanslutning_nasta(text,timestamp with time zone,timestamp with time zone,integer,timestamp with time zone,timestamp with time zone)'] loop
     if to_regprocedure(v) is null then
       raise exception '412 kräver %; ingenting ändrat', v;
     end if;
@@ -58,7 +63,7 @@ create function public.zeus_avstamda_anslutningar_412()
 returns integer language plpgsql security definer set search_path = public as $$
 declare
   c zeus_modellanslutningar;
-  k record;
+  v_nasta timestamptz;
   n integer := 0;
 begin
   if zeus_request_role() <> '' then
@@ -68,29 +73,28 @@ begin
             where m.status = 'reconcile' and m.access_path = 'vaxel'
               and coalesce(m.reason, 'unknown') not in ('credits', 'quota')
               and coalesce(m.owner_reason, 'unknown') not in ('credits', 'quota')
+              -- Nyckeln är ägarens: kortet måste redan vara bundet till den gällande nyckeln (273), 412 binder aldrig om.
+              and zeus_modellanslutning_nyckel_gallande(m.id)
+              and not exists (select 1 from zeus_modellanslutning_prov p
+                               where p.connection_id = m.id and p.status in ('claimed', 'transport', 'reconcile'))
             order by m.updated_at, m.id limit 20 for update skip locked loop
     -- 273:s egen kontroll: inga osäkra eller reserverade rader för modellen, och inga prov kvar att stämma av.
     if not zeus_modellanslutning_avstamd(c.id) then
       continue;
     end if;
-    if exists (select 1 from zeus_modellanslutning_prov p
-                where p.connection_id = c.id and p.status in ('claimed', 'transport', 'reconcile')) then
-      continue;
-    end if;
-    -- Samma nyckelbindning som ägarens probe_now (273): den nyaste aktiva nyckeln, aldrig dess gamla tillgänglighet.
-    select s.id, s.grupp_id, s.nyckel_satt_den into k from zeus_secrets s
-     where s.workspace_id = c.workspace_id and s.kind = c.provider and s.aktiv
-     order by s.nyckel_satt_den desc, s.id limit 1;
-    if k.id is null then
+    -- 273:s automatiska takt (5, 15 och 60 minuter för temporary, sedan stopp). Ger takten
+    -- ingen tid (unknown, eller temporary efter tre försök) står kortet kvar hos ägaren som förut.
+    v_nasta := zeus_modellanslutning_nasta(c.reason, c.provider_reset_at, c.owner_reset_at, c.temporary_attempts, now(),
+                 (select max(p.finished_at) from zeus_modellanslutning_prov p where p.connection_id = c.id));
+    if v_nasta is null then
       continue;
     end if;
     update zeus_modellanslutningar
-       set status = 'ready_to_probe', secret_id = k.id, secret_group = k.grupp_id, secret_set_at = k.nyckel_satt_den,
-           signal_at = now(), manual_probe = true, next_probe_at = now(), version = version + 1, updated_at = now()
+       set status = 'unavailable', next_probe_at = v_nasta, manual_probe = false, version = version + 1, updated_at = now()
      where id = c.id and status = 'reconcile';
     insert into agent_events (event_type, data)
     values ('anslutning_avstamd_412', jsonb_build_object('anslutning', c.id, 'provider', c.provider, 'model', c.model,
-            'klass', c.klass, 'reason', c.reason, 'last_anrop_id', c.last_anrop_id));
+            'klass', c.klass, 'reason', c.reason, 'last_anrop_id', c.last_anrop_id, 'next_probe_at', v_nasta));
     n := n + 1;
   end loop;
   return n;
@@ -175,10 +179,12 @@ begin
   ok := position('not in (''credits'', ''quota'')' in v_fn) > 0
         and position('coalesce(m.owner_reason, ''unknown'') not in (''credits'', ''quota'')' in v_fn) > 0;
   return next;
-  test := '273:s avstämningskontroll och provspärr';
+  test := '273:s avstämning, takt och nyckel';
   ok := position('zeus_modellanslutning_avstamd(c.id)' in v_fn) > 0
         and position('p.status in (''claimed'', ''transport'', ''reconcile'')' in v_fn) > 0
-        and position('status = ''ready_to_probe''' in v_fn) > 0;
+        and position('status = ''unavailable'', next_probe_at = v_nasta, manual_probe = false' in v_fn) > 0
+        and position('zeus_modellanslutning_nyckel_gallande(m.id)' in v_fn) > 0
+        and position('secret_id' in v_fn) = 0;
   return next;
   test := 'bara pulsen kör';
   ok := position('if zeus_request_role() <> '''' then' in v_fn) > 0;

@@ -8,6 +8,6 @@
   403:s svep utan 412 fälls av beteendet), `tests/test_migration_412.py`, listorna och DRIFT_JA-posten enligt kanon
   2026-12-01 punkt 4.
 - **Nästa steg:** fristående GODKÄNN på exakt head, grön CI, merge, `zeus-drift-godkand` med 412, kvitto-PR, och
-  kontroll i G0 att kortet 3f0a6ccf går till `ready_to_probe` vid nästa puls (minut 13) och till `available` efter
-  273:s kontrollprov.
+  kontroll i G0 att kortet 3f0a6ccf går till `unavailable` med nästa prov om 5 minuter vid nästa puls (minut 13) och
+  till `available` efter 273:s kontrollprov.
 - **Hinder:** inga kända.

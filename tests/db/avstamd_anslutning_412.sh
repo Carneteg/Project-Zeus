@@ -7,8 +7,9 @@
 # 1. 412 installeras; självtestet 5/5 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
 # 2. Beteendet, i en transaktion som rullas tillbaka (raderna läggs in med triggrarna av, svepet körs med dem på): driftens fall
 #    (osäkert anrop 0,18 kr under tröskeln, kort i reconcile med orsaken temporary) stäms av och kortet blir
-#    ready_to_probe i samma svep; credits, ett kvarvarande osäkert anrop, ett pågående kontrollprov och en saknad nyckel
-#    lämnar kortet i reconcile; en webbroll stoppas.
+#    unavailable med nästa prov enligt 273:s takt i samma svep; credits (kortets eller ägarens), ett kvarvarande osäkert
+#    anrop, ett pågående kontrollprov, en bytt nyckel och ett kort utan tid i takten lämnas i reconcile; ett andra svep
+#    rör inget; en webbroll stoppas.
 # 3. Inga självtester som var gröna före 412 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 412 igen ger 5/5.
 # 5. Mutationsprov: 403:s svep (utan 412) fäller beteendet: kortet står kvar i reconcile, som i drift 2026-12-05.
@@ -60,38 +61,49 @@ declare
 begin
   insert into zeus_secrets (id, grupp_id, workspace_id, kind, label, vault_secret_id, last4, nyckel_satt_den)
   values (k, g, ws, 'xiaomi_mimo', 'prov 412', gen_random_uuid(), 'x412', now() - interval '1 day');
-  -- Driftens fall: osäkert anrop under tröskeln, kortet i reconcile (temporary).
+  -- Driftens fall: osäkert anrop under tröskeln, kortet i reconcile (temporary) och bundet till den gällande nyckeln.
   insert into zeus_vaxel_log (workspace_id, klass, provider, model, status, kostnad_sek, fel, created_at)
   values (ws, 'skriva', 'xiaomi_mimo', 'm412-drift', 'osaker', 0.1806, 'HTTP 500', now() - interval '2 hours')
   returning id into a;
-  insert into zeus_modellanslutningar (workspace_id, provider, model, klass, status, reason, last_anrop_id, secret_id, secret_group)
-  values (ws, 'xiaomi_mimo', 'm412-drift', 'skriva', 'reconcile', 'temporary', a, k, g);
-  -- Credits: rörs inte.
-  insert into zeus_modellanslutningar (workspace_id, provider, model, klass, status, reason)
-  values (ws, 'xiaomi_mimo', 'm412-credits', 'skriva', 'reconcile', 'credits');
+  insert into zeus_modellanslutningar (workspace_id, provider, model, klass, status, reason, last_anrop_id, secret_id,
+                                       secret_group, secret_set_at)
+  values (ws, 'xiaomi_mimo', 'm412-drift', 'skriva', 'reconcile', 'temporary', a, k, g, now() - interval '1 day');
+  -- Credits (kortets eller ägarens): rörs inte.
+  insert into zeus_modellanslutningar (workspace_id, provider, model, klass, status, reason, secret_id, secret_group, secret_set_at)
+  values (ws, 'xiaomi_mimo', 'm412-credits', 'skriva', 'reconcile', 'credits', k, g, now() - interval '1 day');
+  insert into zeus_modellanslutningar (workspace_id, provider, model, klass, status, reason, owner_reason, secret_id,
+                                       secret_group, secret_set_at)
+  values (ws, 'xiaomi_mimo', 'm412-agarkredit', 'skriva', 'reconcile', 'temporary', 'credits', k, g, now() - interval '1 day');
   -- Ett osäkert anrop över tröskeln står kvar: rörs inte.
   insert into zeus_vaxel_log (workspace_id, klass, provider, model, status, kostnad_sek, created_at)
   values (ws, 'skriva', 'xiaomi_mimo', 'm412-osaker', 'osaker', 9, now() - interval '2 hours');
-  insert into zeus_modellanslutningar (workspace_id, provider, model, klass, status, reason)
-  values (ws, 'xiaomi_mimo', 'm412-osaker', 'skriva', 'reconcile', 'temporary');
+  insert into zeus_modellanslutningar (workspace_id, provider, model, klass, status, reason, secret_id, secret_group, secret_set_at)
+  values (ws, 'xiaomi_mimo', 'm412-osaker', 'skriva', 'reconcile', 'temporary', k, g, now() - interval '1 day');
   -- Ett pågående kontrollprov: rörs inte.
-  insert into zeus_modellanslutningar (workspace_id, provider, model, klass, status, reason)
-  values (ws, 'xiaomi_mimo', 'm412-prov', 'skriva', 'reconcile', 'unknown') returning id into a;
+  insert into zeus_modellanslutningar (workspace_id, provider, model, klass, status, reason, secret_id, secret_group, secret_set_at)
+  values (ws, 'xiaomi_mimo', 'm412-prov', 'skriva', 'reconcile', 'temporary', k, g, now() - interval '1 day') returning id into a;
   insert into zeus_modellanslutning_prov (connection_id, status, automatic, connection_version)
   values (a, 'claimed', true, 1);
-  -- Ingen aktiv nyckel för leverantören: rörs inte.
-  insert into zeus_modellanslutningar (workspace_id, provider, model, klass, status, reason)
-  values (ws, 'deepseek', 'm412-nyckel', 'skriva', 'reconcile', 'temporary');
+  -- Bytt nyckel (kortet bundet till en äldre nyckel): rörs inte, nyckeln binds bara av ägaren.
+  insert into zeus_modellanslutningar (workspace_id, provider, model, klass, status, reason, secret_id, secret_group, secret_set_at)
+  values (ws, 'xiaomi_mimo', 'm412-nyckel', 'skriva', 'reconcile', 'temporary', gen_random_uuid(), g, now() - interval '9 days');
+  -- Ingen tid i 273:s takt (unknown, och temporary efter tre försök): står kvar hos ägaren.
+  insert into zeus_modellanslutningar (workspace_id, provider, model, klass, status, reason, secret_id, secret_group, secret_set_at)
+  values (ws, 'xiaomi_mimo', 'm412-okand', 'skriva', 'reconcile', 'unknown', k, g, now() - interval '1 day');
+  insert into zeus_modellanslutningar (workspace_id, provider, model, klass, status, reason, temporary_attempts, secret_id,
+                                       secret_group, secret_set_at)
+  values (ws, 'xiaomi_mimo', 'm412-tre', 'skriva', 'reconcile', 'temporary', 3, k, g, now() - interval '1 day');
 
   -- Svepet körs med triggrarna på, som i drift (Växelns avstämning bygger på dem).
   perform set_config('session_replication_role', 'origin', true);
   v := zeus_tekniska_kort_403();
   select * into c from zeus_modellanslutningar where model = 'm412-drift';
-  if c.status <> 'ready_to_probe' then
+  if c.status <> 'unavailable' then
     raise exception '412 prov 1: driftens kort står som % efter svepet (%)', c.status, v;
   end if;
-  if c.next_probe_at is null or c.next_probe_at > now() or not c.manual_probe or c.secret_id <> k or c.version <> 2 then
-    raise exception '412 prov 1: övergången är inte 273:s probe_now (%)', row_to_json(c);
+  if c.next_probe_at is null or c.next_probe_at < now() + interval '4 minutes' or c.next_probe_at > now() + interval '6 minutes'
+     or c.manual_probe or c.secret_id <> k or c.version <> 2 then
+    raise exception '412 prov 1: övergången följer inte 273:s automatiska takt (%)', row_to_json(c);
   end if;
   if (select status from zeus_vaxel_log where model = 'm412-drift') = 'osaker' then
     raise exception '412 prov 1: anropet stämdes inte av';
@@ -103,11 +115,16 @@ begin
     raise exception '412 prov 1: övergången loggades inte';
   end if;
   raise notice '412 OK: avstämt i pulsen och kortet går till kontrollprov i samma svep';
-  if exists (select 1 from zeus_modellanslutningar where model in ('m412-credits', 'm412-osaker', 'm412-prov', 'm412-nyckel')
-               and status <> 'reconcile') then
+  if exists (select 1 from zeus_modellanslutningar where model in ('m412-credits', 'm412-agarkredit', 'm412-osaker',
+               'm412-prov', 'm412-nyckel', 'm412-okand', 'm412-tre') and (status <> 'reconcile' or version <> 1)) then
     raise exception '412 prov 2: ett kort som ska stå kvar flyttades';
   end if;
-  raise notice '412 OK: credits, osäkert anrop, pågående prov och saknad nyckel står kvar i reconcile';
+  -- Ett andra svep rör inget mer (driftens kort är inte längre i reconcile).
+  v := zeus_tekniska_kort_403();
+  if (v ->> 'anslutningar')::int <> 0 or (select version from zeus_modellanslutningar where model = 'm412-drift') <> 2 then
+    raise exception '412 prov 2: ett andra svep flyttade igen (%)', v;
+  end if;
+  raise notice '412 OK: credits, ägarens credits, osäkert anrop, pågående prov, bytt nyckel och kort utan tid i takten står kvar; ett andra svep rör inget';
   perform set_config('request.jwt.claims', '{"role": "authenticated"}', true);
   begin
     perform zeus_avstamda_anslutningar_412();
