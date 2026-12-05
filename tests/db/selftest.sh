@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:2 386:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 409:2 410:2 412:4 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:2 386:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 409:2 410:2 412:4 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -444,6 +444,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 404 (spärren mot tekniska frågor i ägarens kö) kräver 401 och 403 som i drift och prövas på en egen driftlik bas i slutprovet
   # (tests/db/agarko_404.sh).
   if [ "$(basename "$f")" = "404_agarko_sparr.sql" ]; then continue; fi
+  # 407 (borttagningen av vakterna som bara öppnar ärenden och fasgrinden) kräver pg_cron:s cron.job som i drift och
+  # prövas på en egen driftlik bas i slutprovet (tests/db/borttagning_407.sh).
+  if [ "$(basename "$f")" = "407_borttagning_vakter.sql" ]; then continue; fi
   # 408 (ett ägarkort per projekt) ersätter 237:s zeus_agarens_session och prövas på en egen driftlik bas i slutprovet
   # (tests/db/agarkort_408.sh).
   if [ "$(basename "$f")" = "408_ett_agarkort.sql" ]; then continue; fi
@@ -2803,6 +2806,12 @@ if hoppa 403; then :; elif ! sh "$DIR/tekniska_kort_403.sh" "$DB"; then echo "pr
 # syns i kön, 253:s affärsbeslut och undantagen, svepet med lost_av och vyn), gröna sviter förblir gröna och återställningen ger före-lägets schema
 # (tests/db/agarko_404.sh).
 if hoppa 404; then :; elif ! sh "$DIR/agarko_404.sh" "$DB"; then echo "prov 404 misslyckades" >&2; fail=1; fi
+# 407: borttagningen av vakterna som bara öppnar ärenden och fasgrinden (Tobias 2026-12-04, "kör borttagning 1–4"). På
+# en egen driftlik bas med 404–410 i drift och driftens cron-jobb i en cron.job som i pg_cron: installation, självtest 9/9, 37 jobb
+# blir 35, kontrollen överst stoppar utan att ändra något, beteendet 11/11 (fasgrinden och vakterna nås inte från
+# pg_cron, reservationerna och beslutskön som förut, nödstoppet, 262:s prov 17), gröna sviter förblir gröna, självtestet
+# lämnar inga rader och återställningen ger före-lägets schema och jobb (tests/db/borttagning_407.sh).
+if hoppa 407; then :; elif ! sh "$DIR/borttagning_407.sh" "$DB"; then echo "prov 407 misslyckades" >&2; fail=1; fi
 # 408: ett ägarkort per projekt (Tobias 2026-12-04, "kör borttagning 1–4"). På en egen driftlik bas med 404:
 # installation, självtest 5/5 utan kvarlämnade rader, en andra installation stoppas, beteendet 16/16 (vattenbyggets väg
 # utan kort till ägaren, plan över budget, nej, ny målgrupp, ägarsteg, avsikt som väntar, tekniskt kort, falskt ja,
