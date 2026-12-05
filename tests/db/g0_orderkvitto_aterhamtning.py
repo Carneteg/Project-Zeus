@@ -98,7 +98,16 @@ from zeus_arende where id=:'c'::uuid and project_id=:'p'::uuid;
         {"läge": first["lage"], "väntande_kort": cards, "saknas": row["saknas"], "samma_arende_vid_omstart": case,
          "nya_produktordrar": 0, "nya_ägarfrågor": 0, "produkt_slutattesterad": False},
         ensure_ascii=False), flush=True)
-    return case
+    # Ägaren svarar på den väntande avsiktsfrågan som förut; nästa baslinje bygger på de nio svaren.
+    intent, = [c["id"] for c in cards if c["bunt"] == "agarens_avsikt"]
+    assert cards[[c["id"] for c in cards].index(intent)]["hinder"]["agare"] == "tobias", cards
+    answered = answer_existing_intent(db, fixture, plan, order, intent, before, counts, rpc)
+    assert answered["id"] == case["id"], (answered, case)
+    assert db.json("""
+select count(*) from zeus_projektledare_hinder_410 where project_id=:'p'::uuid and status='oppen'
+ and ref->>'agarbeslut_id'=:'d';
+""", p=project, d=intent) == 0
+    return answered
 
 
 def answer_existing_intent(db, fixture, plan, order, decision, before, counts, rpc):
