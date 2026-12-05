@@ -460,7 +460,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 357:s vy och fyra självtester med md5-kontroll och prövas på en egen driftlik bas i slutprovet
   # (tests/db/projektledare_fore_plan_410.sh).
   if [ "$(basename "$f")" = "410_projektledare_fore_plan.sql" ]; then continue; fi
-  # 412 (en avstämd modellanslutning går vidare till kontrollprov från pulsen) ersätter 403:s zeus_tekniska_kort_403 med
+  # 412 (en avstämd modellanslutning går vidare till kontrollprov från pulsen) har ett eget cron-jobb och rör inte 403:s zeus_tekniska_kort_403; den installeras med
   # md5-kontroll och kräver 403 som i drift; den prövas på en egen driftlik bas i slutprovet
   # (tests/db/avstamd_anslutning_412.sh).
   if [ "$(basename "$f")" = "412_avstamd_anslutning_provas.sql" ]; then continue; fi
@@ -2837,7 +2837,7 @@ if hoppa 409; then :; elif ! sh "$DIR/planstopp_409.sh" "$DB"; then echo "prov 4
 # annan plan), gröna sviter förblir gröna, återställningen ger före-lägets schema och tio mutationer fälls
 # (tests/db/projektledare_fore_plan_410.sh).
 if hoppa 410; then :; elif ! sh "$DIR/projektledare_fore_plan_410.sh" "$DB"; then echo "prov 410 misslyckades" >&2; fail=1; fi
-# 412: en avstämd modellanslutning går vidare till kontrollprov från pulsen (403:s svep får delen anslutningar).
+# 412: en avstämd modellanslutning går vidare till kontrollprov från pulsen (eget cron-jobb, 403:s svep orört).
 # Självtestet 5/5 utan rader, beteendet 3/3, gröna sviter förblir gröna, återställningen ger före-lägets schema och 403:s
 # svep utan 412 fälls (tests/db/avstamd_anslutning_412.sh).
 if hoppa 412; then :; elif ! sh "$DIR/avstamd_anslutning_412.sh" "$DB"; then echo "prov 412 misslyckades" >&2; fail=1; fi
