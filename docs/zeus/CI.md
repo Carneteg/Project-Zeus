@@ -51,7 +51,7 @@ Fem delar kostar fler Actions-minuter per full körning än ett jobb (ungefär 1
 
 415 (egen driftlik bas som 410:s, med 410, och sju mutationsprov, cirka 3 minuter lokalt på PG16) lades i `slut-4`, som efter flytten av 405 till `slut-3` hade ett prov mindre. Numret står före 388 och 404 i tabellen och före 401 i `SLUTPROV`, så att raden fortfarande slutar på "388, 404 |" och `SLUTPROV` på 401.
 
-417 (supporten; egen driftlik bas med 415 och 416 installerade först, och åtta mutationsprov, cirka 2,5 minuter lokalt på PG16) lades i `slut-4`. Numret står före 386 i tabellen, så att raden fortfarande slutar på "386, 415, 388, 404 |" och `slut-1`-raden är oförändrad (407:s listprov), och efter 416 i `SLUTPROV`.
+417 (supporten; egen driftlik bas med 415 och 416 installerade först, och nio mutationsprov, cirka 2,5 minuter lokalt på PG16) lades i `slut-4`. Numret står före 386 i tabellen, så att raden fortfarande slutar på "386, 415, 388, 404 |" och `slut-1`-raden är oförändrad (407:s listprov), och efter 416 i `SLUTPROV`.
 
 416 (rådslaget; egen driftlik bas som 415:s, med 415 installerad först, och sju mutationsprov, cirka 4,5 minuter lokalt på PG16) lades i `slut-3`, så att 415 och 416 inte förlänger samma del. Numret står före 392 i tabellen, så att raden fortfarande slutar på "392, 405, 395, 403 |", och efter 415 i `SLUTPROV`.
 

@@ -314,7 +314,8 @@ begin
                 'mergad_sha', k.mergad_sha, 'vercel_status', k.vercel_status, 'adress', k.adress,
                 'projekt_url', k.projekt_url, 'url_registrerad', k.url_registrerad, 'besok_id', k.besok_id,
                 'webblasarprov_at', k.webblasarprov_at, 'uppdaterad_at', k.uppdaterad_at,
-                'webblasarprov', case when length(k.webblasarprov::text) <= 8000 then k.webblasarprov
+                'webblasarprov', case when k.webblasarprov is null then null
+                                      when length(k.webblasarprov::text) <= 8000 then k.webblasarprov
                                       else jsonb_build_object('for_stort', length(k.webblasarprov::text)) end) end,
     'provkrav', v_provkrav,
     'acceptanskriterier', (select case when length(m.acceptanskriterier::text) <= 3000 then m.acceptanskriterier end

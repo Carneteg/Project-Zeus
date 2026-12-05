@@ -9,7 +9,7 @@
 #    ett falskt uppdrag, och driftens tak och budget där svepet tar om rådslaget och chefen.
 # 3. Inga självtester som var gröna före 417 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 417 igen ger 6/6.
-# 5. Mutationsprov: åtta ändringar i 417 fälls av beteendet.
+# 5. Mutationsprov: nio ändringar i 417 fälls av beteendet.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '417 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -153,4 +153,5 @@ mutera m5 "  if s.klass = 'bugg' then" "  if false then"
 mutera m6 "          case when svar ->> 'utlatande' = 'ANDRA' then svar ->> 'text' else s.utkast end);" "          s.utkast);"
 mutera m7 "                       when 'chef' then zeus_support_chef_vack_417(k.id)" "                       when 'chef' then null"
 mutera m8 "                       else zeus_support_radslag_417(k.id) end;" "                       else null end;"
-echo '417 OK: åtta mutationer fälls av beteendet'
+mutera m9 "jsonb_build_object('hinder', 'Support inväntar verifierad rättning på exakt kundrelease')" "jsonb_build_object('status', 'klar')"
+echo '417 OK: nio mutationer fälls av beteendet'

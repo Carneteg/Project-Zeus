@@ -174,7 +174,7 @@ $f$;
 -- Ett svar till kunden: 1-60 ord, högst 600 tecken.
 create or replace function public.zeus_support_svar_ok_417(p_text text)
 returns boolean language sql immutable set search_path = public, pg_temp as $$
-  select p_text is not null and length(p_text) between 2 and 600
+  select p_text is not null and length(btrim(p_text)) between 2 and 600
      and cardinality(regexp_split_to_array(btrim(p_text), '\s+')) between 1 and 60
 $$;
 
@@ -367,7 +367,7 @@ begin
     v_eget := true;
     svar := sv -> 'svar';
     if v_steg = 'agent' and s.agent_task = new.id and s.status = 'klassas' then
-      if new.status <> 'completed' or svar is null
+      if new.status <> 'completed' or svar is null or jsonb_typeof(svar) is distinct from 'object'
          or coalesce(svar ->> 'klass', '') not in ('fraga', 'bugg', 'onskemal', 'pengar', 'juridik')
          or not zeus_support_svar_ok_417(svar ->> 'svar')
          or length(coalesce(svar ->> 'intern_atgard', '')) > 300 or length(coalesce(svar ->> 'eskalering', '')) > 100 then
@@ -388,7 +388,8 @@ begin
         end if;
       end if;
     elsif v_steg = 'chef' and s.chef_task = new.id and s.status = 'granskas' then
-      if new.status <> 'completed' or svar is null or coalesce(svar ->> 'utlatande', '') not in ('GODKANN', 'ANDRA', 'STOPPA')
+      if new.status <> 'completed' or svar is null or jsonb_typeof(svar) is distinct from 'object'
+         or coalesce(svar ->> 'utlatande', '') not in ('GODKANN', 'ANDRA', 'STOPPA')
          or (svar ->> 'utlatande' = 'ANDRA' and not zeus_support_svar_ok_417(svar ->> 'text')) then
         perform zeus_support_satt_417(s.id, jsonb_build_object('status', 'hinder',
           'hinder', 'supportchefens utlåtande följde inte formen (GODKANN, ANDRA med text högst 60 ord, STOPPA)'));
@@ -520,9 +521,12 @@ declare
   s zeus_support_arende;
 begin
   begin
-    select * into s from zeus_support_arende where arende_id = new.id and status = 'bugg' for update;
+    -- Ett stängt teknikärende är ingen verifierad rättning: supportärendet står kvar i bugg med ett läsbart hinder
+    -- tills en verifierad kundrelease finns (den vägen byggs separat).
+    select * into s from zeus_support_arende
+     where arende_id = new.id and project_id = new.project_id and klass = 'bugg' and status = 'bugg' for update;
     if s.id is not null then
-      perform zeus_support_satt_417(s.id, jsonb_build_object('status', 'klar'));
+      perform zeus_support_satt_417(s.id, jsonb_build_object('hinder', 'Support inväntar verifierad rättning på exakt kundrelease'));
     end if;
   exception when others then
     perform set_config('zeus.support_fn', '', true);
@@ -607,7 +611,7 @@ declare
     '2. roller och inställning: supportagent och supportchef i roll-loggen, rollmandatet orört, support.pa true, support är affar, rollpaketen finns',
     '3. mottagningen: en verklig kund, en e-postadress och ett mobilnummer nekas; en testperson ger ett ärende, ett kvitto och ett supportagentuppdrag med rollens huvud',
     '4. fråga och pengar: GODKANN ger klar med utkastet; ANDRA ger klar med chefens text; pengar går till Tobias som ägarkort (pengar_ut) och ja ger klar',
-    '5. bugg och STOPPA: en godkänd bugg ger ett ärende hos zeus och klar när ärendet stängs; STOPPA startar rådslaget (kategori support)',
+    '5. bugg och STOPPA: en godkänd bugg ger ett ärende hos zeus; ett stängt ärende ger inte klar utan releasebevis; STOPPA startar rådslaget (kategori support)',
     '6. spärren: ett supportärende kan inte skrivas, ändras eller tas bort utan funktionerna'];
   fel text[] := array_fill(null::text, array[6]);
   rulla constant text := 'zeus_selftest_417_rulla';
@@ -744,8 +748,8 @@ begin
         fel[5] := 'en godkänd bugg gav inget ärende hos zeus: ' || s.status;
       end if;
       update zeus_arende set status = 'lost', stangd_at = now(), utfall = 'Rättad i prov 417.' where id = s.arende_id;
-      if (select status from zeus_support_arende where id = id3) <> 'klar' then
-        fel[5] := coalesce(fel[5] || '; ', '') || 'ett stängt buggärende gav inte klar';
+      if (select status from zeus_support_arende where id = id3) <> 'bugg' then
+        fel[5] := coalesce(fel[5] || '; ', '') || 'ett stängt buggärende gav klar utan releasebevis';
       end if;
       id4 := (zeus_support_ta_emot(pid, 'test-4', 'Varför är priset så högt i dag?', true) ->> 'support_id')::uuid;
       select * into s from zeus_support_arende where id = id4;

@@ -206,9 +206,9 @@ begin
     when coalesce((zeus_installning('nodstopp') #>> '{}') = 'true', true) then 'nödstoppet är på'
     when p.status is distinct from 'aktiv' then 'projektet är inte aktivt'
     when cardinality(v_fam) < 2 then 'färre än två modellfamiljer för granska i zeus_routing'
-    when v_budget is null or v_budget <= 0 or 2 * v_budget > (v_kvar ->> 'kvar')::numeric then
+    when v_budget is null or v_budget <= 0 or 2 * v_budget > coalesce((v_kvar ->> 'kvar')::numeric, 0) then
       'dygnstaket: två uppdrag à ' || coalesce(trim_scale(v_budget)::text, '?') || ' kr ryms inte i '
-      || trim_scale((v_kvar ->> 'kvar')::numeric) || ' kr kvar av ' || trim_scale((v_kvar ->> 'tak')::numeric)
+      || coalesce(trim_scale((v_kvar ->> 'kvar')::numeric)::text, '0') || ' kr kvar av ' || coalesce(trim_scale((v_kvar ->> 'tak')::numeric)::text, '0')
       || ' kr (roller.kr_per_dygn)'
   end;
   if v_hinder is not null then

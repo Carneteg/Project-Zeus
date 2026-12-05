@@ -116,7 +116,7 @@ begin
     (select kategori from zeus_agarbeslut where id = s.agarbeslut_id) = 'juridik'
     and (select status || ':' || slutligt_svar from zeus_support_arende where id = id4) = 'klar:Jag tar reda på det.');
 
-  -- 6. Bugg: godkänt svar, ärende hos zeus (kalla support), klar först när ärendet stängs.
+  -- 6. Bugg: godkänt svar, ärende hos zeus (kalla support); ett stängt ärende räcker inte för klar (releasebevis saknas).
   id5 := pg_temp.ta_emot(p, 'test-5', 'Sidan visar fel timme för priset.');
   select * into s from zeus_support_arende where id = id5;
   perform pg_temp.svara(s.agent_task, pg_temp.agent('bugg', 'Tack, vi tittar på det.'));
@@ -125,9 +125,9 @@ begin
   select * into s from zeus_support_arende where id = id5;
   n := (select case when s.status = 'bugg' and s.slutligt_svar = 'Tack, vi tittar på det.' then 1 else 0 end);
   update zeus_arende set status = 'lost', stangd_at = now(), utfall = 'Rättad i prov 417.' where id = s.arende_id;
-  insert into prov417 values (6, 'En godkänd bugg ger status bugg och ett ärende hos zeus (kalla support, signatur support:bugg:<id>); när ärendet stängs blir supportärendet klart',
+  insert into prov417 values (6, 'En godkänd bugg ger status bugg och ett ärende hos zeus (kalla support, signatur support:bugg:<id>); när ärendet stängs står supportärendet kvar i bugg och väntar på en verifierad kundrelease',
     n = 1 and exists (select 1 from zeus_arende a where a.id = s.arende_id and a.ansvarig = 'zeus' and a.signatur = 'support:bugg:' || id5)
-    and (select status from zeus_support_arende where id = id5) = 'klar');
+    and (select status || ':' || hinder from zeus_support_arende where id = id5) = 'bugg:Support inväntar verifierad rättning på exakt kundrelease');
 
   -- 7. STOPPA startar rådslaget (kategori support); enigt A1 ger klar med utkastet.
   id6 := pg_temp.ta_emot(p, 'test-6', 'Varför är priset så högt i dag?');

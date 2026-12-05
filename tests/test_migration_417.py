@@ -99,7 +99,7 @@ class Migration417(unittest.TestCase):
         self.assertIn("support_417.sql", PROV_SH)
         self.assertIn("supabase/rollback/417_support.sql", PROV_SH)
         self.assertIn("416_radslag.sql", PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9] ", PROV_SH)), 8)
+        self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9] ", PROV_SH)), 9)
         self.assertIn("ANTAL=14", PROV_SH)
         self.assertEqual(len(re.findall(r"insert into prov417 values \((\d+),", PROV_SQL)), 14)
 
