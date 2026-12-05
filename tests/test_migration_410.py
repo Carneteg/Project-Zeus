@@ -134,7 +134,8 @@ class Migration410(unittest.TestCase):
         self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9]+ ", PROV_SH)), 10)
 
     def test_listorna(self):
-        self.assertIn("410", STATUS["ej_i_drift"])
+        self.assertNotIn("410", STATUS["ej_i_drift"])
+        self.assertIn("410", STATUS["i_drift"])
         self.assertIn("410", STATUS["driftordning"])
         self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 409:2 410:2 401:2"$')
         self.assertIn('if hoppa 410; then :; elif ! sh "$DIR/projektledare_fore_plan_410.sh" "$DB"', KEDJA)
