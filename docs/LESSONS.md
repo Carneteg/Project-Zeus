@@ -1383,3 +1383,7 @@ K7-mallen får kontaktformulär med `data-url` på `https://example.invalid/zeus
 ## 2026-12-05 — En väntande migration med md5-lås måste läsas om mot drift före merge
 
 407 (#1325) var godkänd och grön, men 410 hann i drift först och ersatte 262:s och 388:s självtester, som 407 md5-låser. En ren uppdatering mot main hade gett en PR som är grön i CI:s stubbaser men stoppar i driften ("har ändrats sedan kartläggningen; ingenting ändrat"). Före merge av en migration som ändrar eller låser befintliga funktioner: läs md5(prosrc) i drift med SELECT för varje låst funktion, och låt slutprovets driftlika bas ta med alla migrationer som har gått i drift sedan PR:en byggdes (här 405, 408, 409 och 410). Efter-värdena räknas fram genom att köra slutprovet lokalt på PG16 och läsa md5 i felmeddelandet.
+
+## 2026-12-05 — En migrations självtest måste rymmas i driftflödets 120 sekunder
+
+407:s självtest körde tolv andra sviter, cirka 146 s i drift (nattkörningens tider i `zeus_natt.result`). Driftflödets torrkörning väntar högst 120 s (`_http`), så körning 47512741374 stoppade med "nätverksfel: TimeoutError; inget ändrat". Läs sviternas tider i `zeus_natt.result` innan ett självtest anropar andra sviter, och låt de långsamma ligga i nattkörningen och slutprovet.
