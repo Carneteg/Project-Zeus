@@ -181,10 +181,11 @@ class Migration408(unittest.TestCase):
         self.assertEqual(len(re.findall(r"(?m)^insert into prov408 select \d+,", PROV_SQL)), 16)
 
     def test_status(self):
-        self.assertIn("408", STATUS["ej_i_drift"])
-        self.assertNotIn("408", STATUS["i_drift"])
+        # 408 är i drift sedan 2026-12-04 (zeus-drift-godkand run 47371022637, version 20261204160118).
+        self.assertNotIn("408", STATUS["ej_i_drift"])
+        self.assertIn("408", STATUS["i_drift"])
         text = STATUS["driftordning"]["408"]
-        self.assertIn("Ej i drift.", text)
+        self.assertNotIn("Ej i drift.", text)
         self.assertIn("\"kör borttagning 1–4\"", text)
         self.assertIn("Advisors väntas bli 26/0/165/1 från 26/0/165/1.", text)
         self.assertIn("Kräver 237, 253, 265, 317, 332, 400 och 404 i drift", text)
