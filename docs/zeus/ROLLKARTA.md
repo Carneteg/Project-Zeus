@@ -80,7 +80,7 @@ Ingen roll har en egen modell eller en egen nyckel. En roll ber Växeln om en kl
 - Varje anrop gäller ett projekt och får bara det projektets underlag (isoleringen i [UPPDRAG.md](UPPDRAG.md)).
 - Kunddata skickas aldrig till en modell utanför reglerna i `docs/specs/MODELLROLLER.md`. `las-stor` körs bara på Vertex AI i EU.
 - `research` är i dag bara tillåten i lärandeloopen (146). Marknadsförarens tillgång kräver en egen ändring.
-- Rollernas modellanrop delar taket på 25 kr per projekt och dygn. Tobias satte "25 kr per projekt och dygn" den 28 november 2026. Att taket gäller rollernas anrop är Claudes tolkning från samma dag.
+- Rollernas modellanrop delar taket på 25 kr per projekt och dygn. Tobias satte "25 kr per projekt och dygn" den 28 november 2026. Att taket gäller rollernas anrop är Claudes tolkning från samma dag. I databasen begränsar `projektledare.kr_per_dygn` i dag bara projekt-vd:ns egna anrop (`zeus_projektledare_kvar`, 377); att övriga roller räknas in byggs med klasslistan per roll efter den 11 december.
 
 ## Skills per roll
 
