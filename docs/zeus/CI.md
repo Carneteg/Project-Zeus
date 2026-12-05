@@ -37,7 +37,7 @@ En etikett som inte är `klar-for-merge` startar också en körning (GitHub kan 
 |---|---|---|
 | `bas` | Alla migrationer med proven i nummerloopen, alla `zeus_selftest_*`, de parallella blocken (271–318, 319, 320, 315–322, 328) och de tre samtidighetsproven (099, 146, 5000 kr) | 24–43 min |
 | `slut-1` | Basen, sedan slutproven 357, 361, 363, 367, 407, 377, 408, 399, 400 | 27–45 min |
-| `slut-2` | Basen, sedan 339, 341, 352, 356, 373, 907, 411, 385, 409, 410, 384, 401 | 27–45 min |
+| `slut-2` | Basen, sedan 339, 341, 412, 352, 356, 373, 907, 411, 385, 409, 410, 384, 401 | 27–45 min |
 | `slut-3` | Basen, sedan 343, 344, 348, 350, 353, 375, 376, 358, 389, 390, 392, 405, 395, 403 | 27–45 min |
 | `slut-4` | Basen, sedan 332, 336, 337, 340, 342, 347, 349, 354, 355, 364, 365, 366, 418, 386, 415, 388, 404 | 27–45 min |
 
@@ -52,6 +52,8 @@ Fem delar kostar fler Actions-minuter per full körning än ett jobb (ungefär 1
 411 (egen driftlik bas som 410:s, med 410, och ett mutationsprov; installationen och provet tar sekunder, basen några minuter) lades i `slut-2` före 385, så att raden fortfarande slutar på "385, 409, 410, 384, 401 |" och `SLUTPROV` på 401.
 
 2026-12-05 nådde `slut-2` gränsen 90 minuter både på main (538bf2bc, efter 407) och på #1357 (859f7141: bas 35, slut-4 38, slut-3 58, slut-1 70, slut-2 avbruten i 411 efter 90; slutproven i slut-2 tog 5–8 minuter styck på långsam löpare). Därför flyttades 352 och 356 till `slut-3` och 365 och 366 till `slut-4`, de två kortaste delarna; listproven för 375 och 403 låser början och slutet av raden för slut-3, så de står mitt i. Beräknat blir slut-2 cirka 70, slut-3 cirka 70 och slut-4 cirka 50–75 minuter på långsam löpare. Fyra delar räcker inte länge till: nästa steg är en femte del i arbetsflödet (C-listad fil, kräver Tobias). På nästa körning (56de765c) blev slut-2 klar på 61, slut-1 67 och slut-4 44 minuter, men slut-3 nådde gränsen i sitt sista prov (405): basen 24 minuter och 358 ensamt 16. Därför flyttades 352 och 356 tillbaka till `slut-2`, och 358 står kvar i `slut-3` (i `slut-4` hade den gett cirka 98 minuter på långsam löpare, där slut-4 med sina 13 gamla prov tog 70 på d3bad086). Beräknat på långsam löpare: slut-2 cirka 83, slut-3 cirka 85 och slut-4 cirka 83 minuter. Marginalen är liten; en femte del behövs.
+
+412 (egen driftlik bas med 403 och 404 som i drift; installationen och provet tar sekunder, basen några minuter) lades i `slut-2`, som var kortast på 2026-12-05 (65 minuter på ad3eed11 mot 77–83 för de andra; slut-4 har redan 365, 366 och 415). Numret står efter 341 i raden.
 
 408 (egen driftlik bas som 404:s, cirka 5 minuter lokalt på PG16) lades i `slut-1`, eftersom 405 och 406 lägger sina i `slut-2` och `slut-3`. Numret står före 399 och 400 i tabellen, så att raden fortfarande slutar på "399, 400 |".
 

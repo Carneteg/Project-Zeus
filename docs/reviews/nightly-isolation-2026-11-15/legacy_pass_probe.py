@@ -256,6 +256,11 @@ def main():
                 # (tests/db/plan_sparr_418.sh). 418 only adds the owner's plan block (status sparrad), a guard in the build
                 # start and a clean abort in the cloud start, not the three legacy consumers measured here.
                 continue
+            if number == 412:
+                # 412 adds an hourly pg_cron job that moves a reconciled model connection (273) to its automatic control
+                # probe after 403's pulse, and 403 is skipped above. It does not touch the three legacy consumers measured
+                # here.
+                continue
             if number == 411:
                 # 411 checks the md5 of 279's zeus_granskare_valbar at its top, and 279 is deferred above, so its check stops
                 # in this probe. 411 only answers false for a null reviewer without computing the reviewer candidates, not
