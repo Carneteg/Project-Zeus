@@ -2,7 +2,7 @@
 
 Ägarbeslut 2026-12-05, ordagrant i [ägarprotokollet](AGARBESLUT.md#rollkarta-och-ai-tillgång-den-5-december-2026). Filen beskriver hur rollerna i Zeus och i varje projekt arbetar, vem som rapporterar till vem och vilka modellklasser varje roll får använda. Den ändrar inga säkerhets-, budget-, mandat-, gransknings-, merge- eller driftgrindar och inga BK-B- eller BK-C-kategorier i [AUTONOMI.md](AUTONOMI.md). Vid skillnad gäller [AGENTS.md](../../AGENTS.md), [ROLLER.md](ROLLER.md) och [OPERATIVT-MANDAT.md](OPERATIVT-MANDAT.md).
 
-**Införande:** Texten gäller från merge. Spärrarna i databasen (klasslista per roll, nya roller i roll-loggen och `zeus_rollmandat`, fältet `ytor`) byggs efter leveransprovet den 11 december, i den ordning som står sist i filen. Fram till dess är spärrarna ett mål, inte ett faktum.
+**Införande:** Texten gäller från merge. Spärrarna i databasen (klasslista per roll, nya roller i roll-loggen och `zeus_rollmandat`, nya ytnycklar i ägarens avsikt) byggs efter leveransprovet den 11 december, i den ordning som står sist i filen. Fram till dess är spärrarna ett mål, inte ett faktum.
 
 ## Rollkarta
 
@@ -84,7 +84,7 @@ Ingen roll har en egen modell eller en egen nyckel. En roll ber Växeln om en kl
 
 ## Skills per roll
 
-Tobias 2026-12-05: "viktigt att alla får tillgång till väsentliga skills som gör dem bättre". Varje roll får ett rollpaket: en versionerad instruktion med arbetssätt, checklista, exempel på godkänt och underkänt arbete, tillåtna verktyg och källor. Paketet ligger i repot, följer med anropet som styrkontrakt med version och sha256 (fälten finns redan i `zeus_vaxel_log`) och ändras bara via PR. Ett nytt eller ändrat paket ska klara rollens prov på frysta exempel innan det används skarpt. Ett paket som inte förbättrar provet mätbart tas inte in.
+Tobias 2026-12-05: "viktigt att alla får tillgång till väsentliga skills som gör dem bättre". Varje roll får ett rollpaket: en versionerad instruktion med arbetssätt, checklista, exempel på godkänt och underkänt arbete, tillåtna verktyg och källor. Paketet ligger i repot, följer med anropet som styrkontrakt med version och sha256 (fälten finns redan i `zeus_vaxel_log`) och ändras bara via PR. Ett nytt eller ändrat paket ska klara rollens prov på frysta exempel innan det används skarpt. Ett paket som inte förbättrar provet mätbart tas inte in. Utkasten och resultatet från rollprov 1 finns i [roller/](roller/README.md).
 
 | Roll | Väsentliga skills |
 | --- | --- |
@@ -134,7 +134,7 @@ Ingen nivå hoppas över, utom vid pågående kundskada: då larmar Zeus Tobias 
 
 ## Produktytor
 
-Varje projekt ska ha ett fält `ytor` i mandatet, och planeraren ska vägra skapa en byggplan så länge det är tomt. Kontrollen ligger i databasen, inte i modellens omdöme.
+Ägarens avsikt (`zeus_projekt_avsikt`, migration 265) har redan nycklarna `hemsida` och `adminsida`, och Zeus frågar Tobias om dem i beslutskön i stället för att gissa. Elpriskollen och Lokal pantinsamling har svar på båda. Avsikten utökas med nycklar för de övriga ytorna nedan, och planeraren ska vägra skapa en byggplan så länge en yta som projektet behöver saknar svar. Kontrollen ligger i databasen, inte i modellens omdöme. Inget nytt fält och ingen parallell struktur byggs.
 
 | Yta | Förvald när |
 | --- | --- |
@@ -148,9 +148,9 @@ Varje projekt ska ha ett fält `ytor` i mandatet, och planeraren ska vägra skap
 
 För varje vald yta anges målgrupp, om inloggning behövs, om personuppgifter hanteras och vad som måste finnas vid lansering.
 
-1. Vid ett nytt idékort eller en ny baslinje härleder PM ytorna ur idétexten och reglerna ovan, med citat ur underlaget.
-2. Följer alla ytor en förvald regel, och ingen kostar mer, kräver konto eller hanterar personuppgifter, fyller Zeus i fältet och redovisar det på projektkanvasen.
-3. Annars frågar Zeus Tobias en gång, före byggplanen, med 2–4 alternativ och en rekommendation. Frågan är ett affärsbeslut eftersom den ändrar omfattning och kostnad.
+1. Vid ett nytt idékort eller en ny baslinje läser PM först ägarens avsikt. En yta som redan har svar frågas aldrig om igen.
+2. För ytor utan svar härleder PM ett förslag ur idétexten och reglerna ovan, med citat ur underlaget. Zeus fyller aldrig i avsikten själv (265: bara ägarens ord eller bekräftelse gör en avsikt gällande).
+3. Zeus samlar alla obesvarade ytor i en fråga i beslutskön, före byggplanen. Frågan har förslaget som förval, så att Tobias kan svara "bekräfta" eller med egna ord, och den har 2–4 alternativ och en rekommendation. Frågan är ett affärsbeslut eftersom den ändrar omfattning och kostnad.
 4. En ny yta senare i projektet är en väsentlig ändring av omfattningen och går samma väg.
 
 ## Införande efter den 11 december
@@ -159,7 +159,7 @@ Varje steg är en egen PR med ett eget prov.
 
 1. **Spärr per roll i databasen:** roll och tillåtna klasser, nya roller i roll-loggen (375) och nya rader i `zeus_rollmandat`. Provet: en roll som ber om en klass den inte har nekas.
 2. **QA (C13), rådslaget (C12) och support:** supportagent och supportchef provas i det operativa helhetsprovet med testpersoner.
-3. **Fältet `ytor`** med spärren i planeraren och ytor ifyllda för de aktiva projekten.
+3. **Nya ytnycklar i ägarens avsikt (265)** med spärren i planeraren; ägaren tillfrågas bara om ytor som saknar svar.
 4. **Marknad och sälj** aktiveras per projekt när det finns en publicerad yta, ett mandat (`organiskt`, `annonser`, `salja`) och Tobias ja enligt BK-B.
 
 Ingen roll aktiveras skarpt innan den har ett mått som går att läsa ur en källa.
