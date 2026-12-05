@@ -250,6 +250,11 @@ def main():
                 # 410 only changes how the project manager (390) treats owner cards, the time before the first plan and the
                 # launch gate's product proof, not the three legacy consumers measured here.
                 continue
+            if number in (415, 416, 417):
+                # 415 (QA role), 416 (council) and 417 (support) require 375, 376, 377 and 400 (skipped or deferred above),
+                # so their checks at the top stop in this probe. They only add the new roles' own tables, triggers and
+                # sweeps, not the three legacy consumers measured here.
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path
