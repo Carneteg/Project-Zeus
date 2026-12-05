@@ -881,6 +881,13 @@
       "kalla": "Kanon 2026-12-01 punkt 4 i AGENTS.md: Tobias svar \"Ja, med grindar (Recommended)\" 2026-12-01 på alternativet \"Claude/Zeus mergar och driftar tekniska rättningar själv efter fristående GODKÄNN, grön CI och grön G0-simulering. Inget 03:00–03:45.\" (ordagrant i docs/zeus/AGARBESLUT.md), och projektinstruktionerna 2026-12-05 (\"Claude får merga och driftsätta tekniska ändringar efter fristående GODKÄNN på exakt head, grön obligatorisk CI och grön G0-simulering\"). 412 är en teknisk rättning av rött i drift (MiMo stod utestängd i Växeln efter en avstämd osäker kostnad, så kritiska anrop gick till dyrare modeller) och fullföljer 403:s ägarbeslut (Tobias 2026-12-03, \"fortsätt och bygg den\": kontrollprov för anslutningen efter avstämningen), utan pengar, nycklar, nödstopp, budgettak, radering av data eller styrfiler. Avgränsat till SQL 412 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "036f4645771b3abe16c1f9e568f44b6328eef9fd292f9e4a6e961d557cf0781f",
       "rollback_sha256": "db75282d19ead8ea650abb9ee21dc8f19238157a17641c13ffdd93f94bf1da97"
+    },
+    "418": {
+      "datum": "2026-12-05",
+      "citat": "Drift-ja för 418 med summan a7f28e469e93b1750283b5fb25ba48762b2238d91af51bda768af72711146e97",
+      "kalla": "Tobias i chatten 2026-12-05, ordagrant: \"Drift-ja för 418 med summan a7f28e469e93b1750283b5fb25ba48762b2238d91af51bda768af72711146e97\", och därefter \"du mergar 1372 och du mergar DRIFT_JA för 418\". 418 är ägarens planspärr (Tobias 2026-12-05: \"Dots väg: spärra planen, smalare första leverans\" för Pant): planstatus sparrad, zeus_byggplan_sparra och zeus_byggplan_hav_sparr, vakt i zeus_byggorder_starta och rent avbrott i zeus_moln_bygge_start. Mergad i #1372 (6e1c2fcc); klientens stöd för sparrad mergat i #1380 (8febed71) före drift, efter Dots integrationsfynd. Avgränsat till SQL 418 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "a7f28e469e93b1750283b5fb25ba48762b2238d91af51bda768af72711146e97",
+      "rollback_sha256": "67b2793b8f4af8154791391f76952df29a23d10256ca17469233135941765e06"
     }
   },
   "readback_environment_audit": {
