@@ -340,12 +340,13 @@ begin
         = 'a8d8f1fc8d4919c684c619a39e399c1a';
   detalj := case when ok then 'ok' else 'zeus_selftest_beteende_262 eller zeus_selftest_g0_388 har en annan källa' end; return next;
 
-  -- 8. Självtesterna som rör det avstängda är gröna (de var gröna i drift före 407). 347:s självtest körs inte här
-  -- (347:s prov kräver att ingen annan migration nämner dess funktioner); det prövas med alla gröna sviter i
-  -- tests/db/borttagning_407.sh.
-  foreach s in array array['zeus_selftest_beteende_262', 'zeus_selftest_g0_388', 'zeus_selftest_fasgrind_357', 'zeus_selftest_nasta_steg_230',
-      'zeus_selftest_halsa_341', 'zeus_selftest_underlagshinder_306', 'zeus_selftest_inga_smatak_252',
-      'zeus_selftest_reservation_264', 'zeus_selftest_gamla_larm_309', 'zeus_selftest_rokprov_343',
+  -- 8. De snabba självtesterna som rör det avstängda är gröna (de var gröna i drift före 407). De långsamma (230, 252,
+  -- 306, 341 och 343: cirka 139 s av 146 i nattkörningen 2026-12-05) körs inte här, eftersom driftflödets torrkörning
+  -- väntar högst 120 s (körning 47512741374 stoppade på det; inget ändrades). De körs i nattkörningen och i
+  -- tests/db/borttagning_407.sh med alla gröna sviter. 347:s självtest körs inte här heller (347:s prov kräver att
+  -- ingen annan migration nämner dess funktioner).
+  foreach s in array array['zeus_selftest_beteende_262', 'zeus_selftest_g0_388', 'zeus_selftest_fasgrind_357',
+      'zeus_selftest_reservation_264', 'zeus_selftest_gamla_larm_309',
       'zeus_selftest_kvitto_startvag_287', 'zeus_selftest_startvag_paus_294'] loop
     begin
       if to_regprocedure('public.' || s || '()') is null then
@@ -360,7 +361,7 @@ begin
       v_roda := v_roda || (s || ' föll: ' || left(sqlerrm, 120));
     end;
   end loop;
-  test := '8. självtesterna för 230, 252, 262, 264, 287, 294, 306, 309, 341, 343, 357 och 388 är gröna';
+  test := '8. de snabba självtesterna för 262, 264, 287, 294, 309, 357 och 388 är gröna';
   ok := cardinality(v_roda) = 0; detalj := coalesce(nullif(array_to_string(v_roda, '; '), ''), 'ok'); return next;
 
   -- 9. Rättigheter.

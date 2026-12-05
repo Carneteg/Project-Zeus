@@ -97,10 +97,10 @@ class Listor(unittest.TestCase):
     def test_status_slutprov_ci_och_reservationen(self):
         self.assertIn("412", set(STATUS["i_drift"]) | set(STATUS["ej_i_drift"]))
         self.assertIn("412", STATUS["driftordning"])
-        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 377:1 412:4 907:2 ')
+        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 377:1 412:2 907:2 ')
         self.assertIn('if hoppa 412; then :; elif ! sh "$DIR/avstamd_anslutning_412.sh" "$DB"; then', KEDJA)
         self.assertIn('= "412_avstamd_anslutning_provas.sql" ]; then continue; fi', KEDJA)
-        self.assertIn("Basen, sedan 412, 332, 336, 337, 340, 342, 347, 349, 354, 355, 364, 386, 388, 404 |", CI)
+        self.assertIn("| `slut-2` | Basen, sedan 339, 341, 412, ", CI)
         self.assertEqual(RESERVATION["nummer"], 412)
         self.assertEqual(RESERVATION["agare"], "claude")
 

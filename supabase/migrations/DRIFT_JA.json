@@ -861,6 +861,20 @@
       "sql_sha256": "e8d6247c251f47422255bf922d968331dd50179fce2c5167b1c23b70f767fd84",
       "rollback_sha256": "b2c4fc4b1bebf9d522bfad4d5d1e1f0af88c1bab7212a3c6a834324435cd958c"
     },
+    "407": {
+      "datum": "2026-12-05",
+      "citat": "Ja, merga och driftsätt",
+      "kalla": "Tobias i Claude-projektets tråd 2026-12-05 11:25 UTC, valt alternativ på beslutskortet \"Godkänna merge av #1370 och nytt drift-ja för 407 (summa e0461240...)?\": \"Ja, merga och driftsätt\". Ersätter ja:t för 327df0ff… (10:55 UTC, \"Ja, driftsätt 407\") sedan #1370 tog bort de långsamma självtesterna ur 407 så att torrkörningen ryms inom driftflödets 120 s; första körningen (47512741374) stoppade utan ändring. Tidigare underlag: Tobias i Claude-projektets tråd 2026-12-05 10:55 UTC, valt alternativ på beslutskortet \"Ge drift-ja för 407 (SQL-summa 327df0ff…), så att den driftsätts?\": \"Ja, driftsätt 407\". Merge-ja samma dag: \"1325 ja\". #1325 mergad som 538bf2bc efter fristående GODKÄNN på ae4d1cfd och deltagranskningar på 5e2d2e04 och ac521937 samt grön CI och databaskedja på ac521937. Gäller migration 407 med nedanstående SHA256; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består. 407 körs efter 410.",
+      "sql_sha256": "e04612406caea361764481dfa157ab60e82630d48a3053ca9fdfd080644b1c20",
+      "rollback_sha256": "9c86a693a5d8d07f4e104bd8128d87c06322e5fe564531b3747f77cc5a91bce1"
+    },
+    "411": {
+      "datum": "2026-12-05",
+      "citat": "Ja, med grindar (Recommended)",
+      "kalla": "Kanon 2026-12-01 punkt 4 i AGENTS.md: Tobias svar \"Ja, med grindar (Recommended)\" 2026-12-01 på alternativet \"Claude/Zeus mergar och driftar tekniska rättningar själv efter fristående GODKÄNN, grön CI och grön G0-simulering. Inget 03:00–03:45.\" (ordagrant i docs/zeus/AGARBESLUT.md), och projektinstruktionerna 2026-12-05 (\"Claude får merga och driftsätta tekniska ändringar efter fristående GODKÄNN på exakt head, grön obligatorisk CI och grön G0-simulering\"). 411 är en teknisk rättning av rött i drift (Elpriskollens och Vattnets byggordrar stannade på PostgREST:s tidsgräns), utan pengar, nycklar, nödstopp, budgettak, radering av data eller styrfiler. Avgränsat till SQL 411 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "729a7fe53c23fab1f738a162115adb98a3b58d6b3e8ab172a3cb4cb2f9b4c008",
+      "rollback_sha256": "03f5b730d2bd52e033f6a5e4edb4f959bb2d340a35a4c1a370f936f581246f2e"
+    },
     "412": {
       "datum": "2026-12-05",
       "citat": "Ja, med grindar (Recommended)",
