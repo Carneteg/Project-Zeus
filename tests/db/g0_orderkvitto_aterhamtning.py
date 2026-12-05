@@ -24,10 +24,11 @@ select jsonb_build_object('orders',(select count(*) from zeus_byggorder where pr
     assert before["cases"] == 0
     assert rpc("zeus_projektledare_start_390")["lage"] == "redo"
     initial = rpc("zeus_projektledare_steg_390")
-    # 408 (ett ägarkort per projekt): ägarens ja på idékortet omklassificerar avsiktsfrågan, så ingen affärsfråga
-    # väntar och 390 går direkt till slutbeviset. Utan 408 väntar avsiktsfrågan i ordinarie beslutskö som förut.
+    # 410 (ägargrinden per åtgärdsklass): ett väntande affärskort stoppar bara hela projektledaren när dess klass är
+    # okand. Avsiktsfrågan (riktning) blir ett hinder hos tobias, och 390 går vidare till slutbeviset. Utan 410 väntar
+    # projektledaren på kortet i ordinarie beslutskö som förut.
     if initial["lage"] == "vantar_slutbevis":
-        return prove_recovery_408(db, fixture, plan, order, before, counts, rpc, initial)
+        return prove_recovery_410(db, fixture, plan, order, before, counts, rpc, initial)
     assert initial["lage"] == "vantar_agare" and initial["orsak"] == "affarsbeslut_i_ordinarie_beslutsko", initial
     decision_id = initial["agarbeslut_id"]
     question = db.json("""
@@ -56,21 +57,20 @@ commit;""",id=plan["plan"])
     return answer_existing_intent(db, fixture, plan, order, decision_id, before, counts, rpc)
 
 
-def prove_recovery_408(db, fixture, plan, order, before, counts, rpc, initial):
+def prove_recovery_410(db, fixture, plan, order, before, counts, rpc, initial):
     project = fixture["project"]
     assert initial["orsak"] == "byggdelarnas_leveranskvitton_saknas" and not initial["agarbeslut_id"], initial
     assert not initial["arende_id"] and counts() == before, initial
-    intent = db.json("""
-select coalesce(jsonb_agg(jsonb_build_object('status',b.status,'klass',b.beslutsklass,'bunt',b.bunt,'typ',b.typ,
-  'plan',b.byggplan_id,'skal',b.omklassificerad_skal) order by b.skapad_at), '[]'::jsonb)
-from zeus_avsikt_fraga_rad r join zeus_agarbeslut b on b.id = r.agarbeslut_id where r.project_id=:'p'::uuid;
+    cards = db.json("""
+select coalesce(jsonb_agg(jsonb_build_object('id',b.id,'bunt',b.bunt,'kategori',b.kategori,
+  'klass',public.zeus_agarkort_atgardsklass_410(b.kategori,b.rubrik,b.byggplan_id),
+  'hinder',(select jsonb_build_object('agare',h.agare,'klass',h.atgardsklass,'kriterium',h.klart_kriterium)
+            from zeus_projektledare_hinder_410 h where h.project_id=b.project_id and h.status='oppen'
+             and h.ref->>'agarbeslut_id'=b.id::text limit 1)) order by b.skapad_at), '[]'::jsonb)
+from zeus_agarbeslut b where b.project_id=:'p'::uuid and b.status='vantar' and b.beslutsklass='affar';
 """, p=project)
-    print("G0 avsiktsfrågor efter 408: " + json.dumps(intent, ensure_ascii=False), flush=True)
-    assert any(r["status"] == "omklassificerad" and (r["skal"] or "").startswith("agarkort_408:") for r in intent), intent
-    assert all(r["status"] != "vantar" or r["klass"] != "affar" for r in intent), intent
-    assert db.json("""
-select count(*) from zeus_agarbeslut where project_id=:'p'::uuid and status='vantar' and beslutsklass='affar';
-""", p=project) == 0
+    print("G0 väntande affärskort efter 410: " + json.dumps(cards, ensure_ascii=False), flush=True)
+    assert cards and all(c["klass"] != "okand" for c in cards), cards
     missing = db.json("select zeus_projektslut_kvitton_390(:'p'::uuid,:'plan'::uuid);",p=project,plan=plan["plan"])
     row, = missing["saknas"]
     assert row["order_id"] == order["id"] and row["hinder"] == "ofullstandigt_kvitto" and not row["moln_aktivt"]
@@ -94,8 +94,8 @@ from zeus_arende where id=:'c'::uuid and project_id=:'p'::uuid;
 """, c=first["arende_id"], p=project)
     assert case["kalla"] == "projektslut_orderkvitto" and case["klass"] == "arbete" and case["ansvarig"] == "codex", case
     assert case["plan"] == plan["plan"] and [r["order_id"] for r in case["saknas"]] == [order["id"]], case
-    print("G0 återhämtning 390 med 408: " + json.dumps(
-        {"läge": first["lage"], "avsikt": intent, "saknas": row["saknas"], "samma_arende_vid_omstart": case,
+    print("G0 återhämtning 390 med 410: " + json.dumps(
+        {"läge": first["lage"], "väntande_kort": cards, "saknas": row["saknas"], "samma_arende_vid_omstart": case,
          "nya_produktordrar": 0, "nya_ägarfrågor": 0, "produkt_slutattesterad": False},
         ensure_ascii=False), flush=True)
     return case
