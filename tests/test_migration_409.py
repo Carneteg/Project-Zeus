@@ -235,8 +235,8 @@ class Prov(unittest.TestCase):
         self.assertIn("405_infra_start", PROV_SH)
 
     def test_status(self):
-        self.assertIn("409", STATUS["ej_i_drift"])
-        self.assertNotIn("409", STATUS["i_drift"])
+        self.assertNotIn("409", STATUS["ej_i_drift"])
+        self.assertIn("409", STATUS["i_drift"])
         text = STATUS["driftordning"]["409"]
         self.assertIn(hashlib.sha256(SQL.encode()).hexdigest(), text)
         self.assertIn(hashlib.sha256(ROLLBACK.encode()).hexdigest(), text)
