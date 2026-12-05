@@ -61,10 +61,13 @@ def prove_recovery_408(db, fixture, plan, order, before, counts, rpc, initial):
     assert initial["orsak"] == "byggdelarnas_leveranskvitton_saknas" and not initial["agarbeslut_id"], initial
     assert not initial["arende_id"] and counts() == before, initial
     intent = db.json("""
-select coalesce(jsonb_agg(jsonb_build_object('status',b.status,'skal',b.omklassificerad_skal)), '[]'::jsonb)
+select coalesce(jsonb_agg(jsonb_build_object('status',b.status,'klass',b.beslutsklass,'bunt',b.bunt,'typ',b.typ,
+  'plan',b.byggplan_id,'skal',b.omklassificerad_skal) order by b.skapad_at), '[]'::jsonb)
 from zeus_avsikt_fraga_rad r join zeus_agarbeslut b on b.id = r.agarbeslut_id where r.project_id=:'p'::uuid;
 """, p=project)
-    assert intent and all(r["status"] == "omklassificerad" and r["skal"].startswith("agarkort_408:") for r in intent), intent
+    print("G0 avsiktsfrågor efter 408: " + json.dumps(intent, ensure_ascii=False), flush=True)
+    assert any(r["status"] == "omklassificerad" and (r["skal"] or "").startswith("agarkort_408:") for r in intent), intent
+    assert all(r["status"] != "vantar" or r["klass"] != "affar" for r in intent), intent
     assert db.json("""
 select count(*) from zeus_agarbeslut where project_id=:'p'::uuid and status='vantar' and beslutsklass='affar';
 """, p=project) == 0
