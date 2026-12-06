@@ -6,7 +6,7 @@ Beslutad av: Tobias Carneteg, 2026-11-05. Kompletterad 2026-11-06 med avsnittet 
 Gäller från: den dag dokumentet mergas till main.
 Status: överordnad styrregel. Den gäller före `docs/zeus/UPPDRAG.md`, `docs/ZEUS-UPPDRAG.md`, `docs/PLAN.md`,
 `docs/specs/MULTIPROJEKT.md`, `docs/BOARD_OS.md`, `docs/SAMARBETE.md` och äldre instruktioner där de säger emot
-varandra. Allt annat i de dokumenten gäller som förut.
+varandra. Allt annat i de dokumenten gäller som förut. Gällande senare ägarbeslut går före äldre text i just den fråga de ändrar, till exempel [kanon den 1 december om tekniska hinder, merge och drift](../../AGENTS.md#kanon-2026-12-01-tekniska-blockers-löser-zeus-affärsbeslut-tar-tobias). [Rollkartan](ROLLKARTA.md) fastställer vem som beställer; den ger inte nya rättigheter eller ändrar grindarna här.
 
 ## Ändring 2026-11-25: Zeus beslutar själv det som går att ångra
 
