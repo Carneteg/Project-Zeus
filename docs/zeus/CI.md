@@ -37,7 +37,7 @@ En etikett som inte är `klar-for-merge` startar också en körning (GitHub kan 
 |---|---|---|
 | `bas` | Alla migrationer med proven i nummerloopen, alla `zeus_selftest_*`, de parallella blocken (271–318, 319, 320, 315–322, 328) och de tre samtidighetsproven (099, 146, 5000 kr) | 24–43 min |
 | `slut-1` | Basen, sedan slutproven 357, 361, 363, 367, 407, 377, 408, 399, 400 | 27–45 min |
-| `slut-2` | Basen, sedan 339, 341, 412, 352, 356, 373, 907, 411, 385, 409, 410, 384, 401 | 27–45 min |
+| `slut-2` | Basen, sedan 339, 341, 412, 352, 356, 373, 416, 907, 411, 385, 409, 410, 384, 401 | 27–45 min |
 | `slut-3` | Basen, sedan 343, 344, 348, 350, 353, 375, 376, 358, 389, 390, 392, 405, 395, 403 | 27–45 min |
 | `slut-4` | Basen, sedan 332, 336, 337, 340, 342, 347, 349, 354, 355, 364, 365, 366, 418, 386, 415, 388, 404 | 27–45 min |
 
@@ -58,6 +58,8 @@ Fem delar kostar fler Actions-minuter per full körning än ett jobb (ungefär 1
 408 (egen driftlik bas som 404:s, cirka 5 minuter lokalt på PG16) lades i `slut-1`, eftersom 405 och 406 lägger sina i `slut-2` och `slut-3`. Numret står före 399 och 400 i tabellen, så att raden fortfarande slutar på "399, 400 |".
 
 415 (egen driftlik bas som 410:s, med 410, och sju mutationsprov, cirka 3 minuter lokalt på PG16) lades i `slut-4`, som efter flytten av 405 till `slut-3` hade ett prov mindre. Numret står före 388 och 404 i tabellen och före 401 i `SLUTPROV`, så att raden fortfarande slutar på "388, 404 |" och `SLUTPROV` på 401.
+
+416 (rådslaget; egen driftlik bas som 415:s, med 415 installerad först, och sju mutationsprov, cirka 4,5 minuter lokalt på PG16) lades först i `slut-3`, men på #1366 (head 4f87a42b, 2026-12-05) nådde slut-3 gränsen 90 minuter med 416 (utan 416 tog slut-3 85 minuter på #1364), medan slut-4 tog 58 och 42 minuter. På #1366 (head 15b4bfd4, 2026-12-06, långsam löpare: basen 24 minuter) nådde sedan slut-4 gränsen i 416:s slutprov; utan 416 hade den slutat på cirka 89 minuter, medan slut-2 tog 53. 416 står därför i `slut-2`, efter 373 i tabellen (411:s listprov låser "907, 411, 385, 409, 410, 384, 401 |"), och efter 415 i `SLUTPROV`. slut-4 ligger nära gränsen även utan 416.
 
 409 (egen driftlik bas som 405:s, cirka 4 minuter lokalt på PG16) lades i `slut-2`, som var kortast på de senast redovisade körningarna (43 minuter mot 68–75 för de andra). Numret står före 384 och 401 i tabellen och före 401 i `SLUTPROV`, så att raden fortfarande slutar på "384, 401 |" och `SLUTPROV` på 401.
 
