@@ -13,7 +13,7 @@
     "Codex webbläsarprov och kundpanel (#1218, #1249) läses, ändras inte"
   ],
   "kraver_tobias": "Ja: drift-ja per migration 12 december (ny trigger, cron och rollmandat).",
-  "lage": "415 byggd och grön lokalt (självtest 6/6, beteende 13/13, återställning, sex mutationer). 416 och 417 byggs staplade.",
+  "lage": "415 i utkast-PR #1364 (självtest 6/6, beteende 13/13, återställning, sex mutationer). 416 staplad på 415 på claude/radslag-413: självtest 6/6, beteende 13/13, återställning, sex mutationer, arbetarens familjelås med prov. 417 byggs staplad på 416.",
   "gren": "claude/qa-roll-412",
-  "pr": null
+  "pr": 1364
 }

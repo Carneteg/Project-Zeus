@@ -251,7 +251,9 @@ jobs:
     # (räknat på körningarna 45810756462, 45791480465 och 45801565237). En del som når gränsen ger rött i jobbet databas.
     # 2026-12-04 var löparna ungefär 1,7 gånger långsammare (basen 24 minuter mot 14) och slut-3 och slut-4 nådde 75
     # minuter på #1319 trots gröna prov. Tobias valde 2026-12-04 "Höj gränsen till 90" (som #922 för hela kedjan).
-    timeout-minutes: 90
+    # 2026-12-06 nådde slut-2 och slut-4 90 minuter på #1366 med basen på 24 minuter, och main låg på 85–90 minuter i
+    # varje del. Tobias valde 2026-12-06 "Höj till 120 minuter".
+    timeout-minutes: 120
     strategy:
       # Alla delar körs klart, så att en röd körning visar varje prov som föll.
       fail-fast: false
