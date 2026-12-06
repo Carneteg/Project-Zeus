@@ -1063,9 +1063,9 @@ class SeriellUppdatering(unittest.TestCase):
         self.assertNotIn(("verifierad_head", "f552", ny), z.anrop)
 
     def test_hangd_ci_haller_inte_turen(self):
-        """M1 (granskningen av 5490cd2a): den senaste kontrollen startade för mer än 95 min sedan: turen släpps."""
+        """M1 (granskningen av 5490cd2a): den senaste kontrollen startade för mer än 125 min sedan: turen släpps."""
         ny = "c" * 40
-        for minuter, haller in ((94, True), (96, False), (None, False)):
+        for minuter, haller in ((124, True), (126, False), (None, False)):
             with self.subTest(minuter=minuter):
                 korande = [dict(r, status="in_progress", conclusion=None,
                                 started_at=startad(minuter) if minuter else None)
@@ -1154,7 +1154,7 @@ class SeriellUppdatering(unittest.TestCase):
     def test_avslutad_ny_kontroll_haller_inte_turen_at_en_hangd(self):
         """Qodo på 300acfea (Q3): en kontroll som körs sedan 90 min och en klar som startade för 5 min sedan."""
         ny = "c" * 40
-        korande = [dict(r, status="in_progress", conclusion=None, started_at=startad(100))
+        korande = [dict(r, status="in_progress", conclusion=None, started_at=startad(130))
                    if r["name"] == am.OBLIGATORISKA[0] else dict(r, started_at=startad(5)) for r in GRONA]
         prs = {551: pr(mergeable_state="behind"), 552: pr(head={"sha": ny})}
         gh, skriv, z, gren = self.miljo(prs, checks_per_sha={ny: korande})

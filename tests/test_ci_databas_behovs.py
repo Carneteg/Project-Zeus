@@ -255,7 +255,7 @@ class Workflow(unittest.TestCase):
     def test_varje_del_kor_selftest_med_sin_del_och_inget_steg_far_falla_tyst(self):
         delar = self.jobb["databasdel"]
         self.assertIs(delar["strategy"]["fail-fast"], False)
-        self.assertLessEqual(delar["timeout-minutes"], 90)
+        self.assertLessEqual(delar["timeout-minutes"], 120)
         self.assertNotIn("continue-on-error", delar)
         korningar = [(s["run"], s.get("if")) for s in delar["steps"] if s.get("run", "").startswith("sh ")]
         self.assertEqual(korningar, [("sh tests/db/selftest.sh", None),

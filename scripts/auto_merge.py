@@ -35,7 +35,7 @@ Villkoren, i den ordning de prövas:
   en i taget  högst en merge per körning.
   i tur       main tas in i högst en gren åt gången (Actions-kostnad punkt 5, Tobias ja 2026-11-17): kandidaterna
               prövas i fast ordning, lägst PR-nummer (äldst PR) först. Bara den första som ligger efter main får main
-              intagen, och bara när ingen självbyggd PR redan har main intagen och CI som startade inom 95 min körs
+              intagen, och bara när ingen självbyggd PR redan har main intagen och CI som startade inom 125 min körs
               (v.Tur, v.TUR_MAX) och ingen av ägarens självbyggda ja-frågor ligger efter main inom sina 72 timmar
               (de går före i 30 min efter att main rörde sig eller frågan besvarades, v.JA_FORETRADE;
               verkställaren tar in main i dem i samma körning). Övriga väntar orörda och kan
