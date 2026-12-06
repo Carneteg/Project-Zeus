@@ -2,6 +2,8 @@
 import json
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -10,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from cloud import projektbygge as pb  # noqa: E402
+from cloud.provision import template_files  # noqa: E402
 
 U = '11111111-2222-4333-8444-555555555555'
 
@@ -95,6 +98,35 @@ class Ordern(unittest.TestCase):
         self.assertTrue(re.search(r'backticks|`sokvag`|sökvägar', t, re.I), t)
         mall = (Path(__file__).resolve().parents[1] / 'projektmall' / 'tests' / 'gemensam.test.js').read_text(encoding='utf-8')
         self.assertIn("/backticks|`sokvag`|sökvägar/i", mall)
+
+
+    @unittest.skipUnless(shutil.which('node'), 'Projektmallens prov kräver Node')
+    def test_byggarens_order_md_i_provisionerad_mall(self):
+        byggorder = order(sokvagar=['index.html', 'tests/skeleton.test.js'])
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            for sokvag, innehall in template_files(byggorder['slug']):
+                fil = repo / sokvag
+                fil.parent.mkdir(parents=True, exist_ok=True)
+                fil.write_text(innehall, encoding='utf-8')
+            (repo / 'ZEUS-PROJECT.json').write_text('{"schema": 1}\n', encoding='utf-8')
+            # run_order skriver samma rotfil även vid import. Det avgränsade importkvittot hör till PR:en.
+            (repo / 'ORDER.md').write_text(pb.order_md(byggorder), encoding='utf-8')
+            prov = subprocess.run(['node', '--test'], cwd=repo, capture_output=True, text=True)
+            self.assertEqual(prov.returncode, 0, prov.stdout + prov.stderr)
+
+            nekade = ['ORDER.md', 'tests/mall.test.js', 'tests/gemensam.test.js', 'secret.txt', 'src/index.html']
+            lasare = """
+                import { readFileSync } from 'node:fs';
+                import { lasFarAndras, filerUtanforOrder } from './tests/orderfiler.js';
+                const md = readFileSync('ORDER.md', 'utf8');
+                console.log(JSON.stringify([lasFarAndras(md), filerUtanforOrder(md, process.argv.slice(1))]));
+            """
+            andrade = byggorder['sokvagar'] + nekade
+            svar = subprocess.run(['node', '--input-type=module', '-e', lasare, *andrade],
+                                  cwd=repo, capture_output=True, text=True)
+            self.assertEqual(svar.returncode, 0, svar.stderr)
+            self.assertEqual(json.loads(svar.stdout), [byggorder['sokvagar'], nekade])
 
 
 class Katalogen(unittest.TestCase):
