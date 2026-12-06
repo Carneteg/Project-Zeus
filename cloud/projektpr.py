@@ -96,7 +96,9 @@ RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_grans
        'zeus_import_granskad', 'zeus_byggorder_granskningshinder', 'zeus_projekt_publicerad_moln',
        'zeus_projekt_webblasarprov_moln', 'zeus_projekt_leveranskvitto_prova',
        # 400: kraven ur projektets kriterier, webbläsarprovets fakta och ärendet för ett kvitto som förblir ofullständigt.
-       'zeus_projekt_provkrav_moln_400', 'zeus_projekt_innehallsprov_moln_400', 'zeus_projekt_leveranskvitto_arende_400')
+       'zeus_projekt_provkrav_moln_400', 'zeus_projekt_innehallsprov_moln_400', 'zeus_projekt_leveranskvitto_arende_400',
+       # 419: det blockerade försökets krav (den lästa revisionen och filerna som saknades i den).
+       'zeus_felko_krav_spara_419')
 BEVIS_SOKVAG = re.compile(r'^[0-9a-f-]{36}/[0-9a-f-]{36}/(fore|efter)-(desktop|mobil)-(ljus|mork)\.png$')
 
 
@@ -917,6 +919,23 @@ def standardtak_sek(order, kontext):
     return round(max(0.0, min(budget, kvar)), 2)
 
 
+def spara_felko_krav(db, order, las_sha, saknade):
+    """419: byggaren stoppade för att filer saknades. Kravet (körningen, revisionen som utcheckningen läste och de
+    filer som verkligen saknades där) sparas medan körningen pågår, så att felkön körs om först när filerna finns på en
+    annan revision av main (zeus_felko_repo_signal_419). Inga filer kvar: inget krav (okänt hinder, ingen omkörning).
+    Ett fel här ändrar aldrig byggets utfall; före 419 i drift saknas RPC:n."""
+    if not saknade:
+        return None
+    try:
+        return db.rpc('zeus_felko_krav_spara_419', {'p_korning': order['korning_id'], 'p_las_sha': las_sha,
+                                                   'p_saknade': list(saknade)})
+    except Avbruten:
+        raise
+    except Exception as e:  # noqa: BLE001  kravet är ett tillägg; bygget stoppas med sin orsak ändå
+        print(f'Felkökravet kunde inte sparas ({type(e).__name__})', file=sys.stderr)
+        return None
+
+
 def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=https_request,
               sandbox=pb.run_in_sandbox, run=subprocess.run, sleep=time.sleep, forbedom=None,
               bevis=bv.skarmdumpar, automerge=True, branch=None, github=None, vakt=None, orderfil_i_pr=True,
@@ -1039,6 +1058,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                      'mjuk_varning': utfall.get('mjuk_varning')})
     kostnad = utfall['kostnad_sek']
     if not utfall['klar']:
+        if utfall.get('saknade_filer'):
+            spara_felko_krav(db, order, base, [p for p in utfall['saknade_filer'] if not i_basen(p)])
         raise pb.ByggFel(utfall['orsak'])
 
     # Root-ORDER.md behövs bara under bygget. PR-spåret är orderunikt, annars krockar parallella PR:er.

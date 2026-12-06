@@ -341,6 +341,28 @@ class Byggaren(unittest.TestCase):
         self.assertFalse(u['klar'])
         self.assertTrue(u['orsak'].startswith('byggaren stoppade: ordern går inte att bygga: Klart-när'))
         self.assertEqual(len(v.anrop), 1)
+        self.assertNotIn('saknade_filer', u)
+
+    def test_blockerad_med_saknade_filer(self):
+        # 419: de saknade filerna följer med utfallet i normalform (arbetskatalogens regler, sorterade, unika).
+        v = FakeVaxel([[tool('blockerad', 1, orsak='HaV-id:n och inspelade svar saknas i repot.',
+                             saknade_filer=['tests/fixtures/svar.json', '/data/hav-id.json', './data/hav-id.json'])]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None)
+        self.assertFalse(u['klar'])
+        self.assertTrue(u['orsak'].startswith('byggaren stoppade: ordern går inte att bygga: HaV-id:n'))
+        self.assertEqual(u['saknade_filer'], ['data/hav-id.json', 'tests/fixtures/svar.json'])
+
+    def test_blockerad_nekar_ogiltiga_eller_befintliga_saknade_filer(self):
+        Path(self.tmp.name, 'finns.json').write_text('{}')
+        for filer in (['../utanfor.json'], ['a\\b'], [], 'data/x.json', ['.'], ['finns.json'], ['a\x01'],
+                      [f'f{i}.json' for i in range(pb.MAX_SAKNADE + 1)]):
+            with self.subTest(filer=filer):
+                v = FakeVaxel([[tool('blockerad', 1, orsak='Något saknas i repot för ordern.', saknade_filer=filer)],
+                               [tool('blockerad', 2, orsak='Något saknas i repot för ordern.')]])
+                u = pb.bygg(order(), v, self.ws, sandbox=None)
+                self.assertEqual(len(v.anrop), 2)
+                self.assertIn('nekad:', text(v.anrop[1]['messages'][-1]))
+                self.assertNotIn('saknade_filer', u)
 
     def test_samtalet_mellanlagras_utan_att_andras(self):
         v = FakeVaxel([[tool('list_files', 1)], [journal(2)], [tool('klar', 3, sammanfattning='klart')]])

@@ -65,6 +65,7 @@ JOURNAL_NEKAD = 2           # klar utan uppdaterad journal innan bygget stoppas
 IMAGE = 'node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da'
 INSTALL = ('npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund')
 SKYDD_NEKADE = 3            # 203 (F36): kommandon som en skyddsregel blockerat innan bygget stoppas
+MAX_SAKNADE = 20            # 419: saknade filer som byggaren kan ange i blockerad (zeus_felko_sokvagar_419)
 
 
 class ByggFel(RuntimeError):
@@ -427,8 +428,13 @@ TOOLS = [
      'input_schema': {'type': 'object', 'properties': {'sammanfattning': {'type': 'string'}},
                       'required': ['sammanfattning']}},
     {'name': 'blockerad', 'description': 'Ordern går inte att bygga som den står. Avslutar bygget utan ändringar '
-                                         'och skickar orsaken till Zeus och ägaren.',
-     'input_schema': {'type': 'object', 'properties': {'orsak': {'type': 'string'}}, 'required': ['orsak']}},
+                                         'och skickar orsaken till Zeus och ägaren. Saknas filer i repot som ordern '
+                                         'kräver: ange dem i saknade_filer (sökvägar i repot), så kör Zeus ordern '
+                                         'igen när de finns på main.',
+     'input_schema': {'type': 'object', 'properties': {
+         'orsak': {'type': 'string'},
+         'saknade_filer': {'type': 'array', 'items': {'type': 'string'}, 'maxItems': MAX_SAKNADE}},
+         'required': ['orsak']}},
 ]
 
 
@@ -514,10 +520,30 @@ def utfor(ws, name, args, *, sandbox=run_in_sandbox, skydd=None):
             o = args.get('orsak')
             if not _text(o, 10, 100000):
                 raise ByggFel('beskriv orsaken (minst 10 tecken)')
-            return 'ok', {'blockerad': o.strip()[:1000]}
+            stopp = {'blockerad': o.strip()[:1000]}
+            if args.get('saknade_filer') is not None:
+                stopp['saknade_filer'] = saknade_filer(ws, args['saknade_filer'])
+            return 'ok', stopp
         raise ByggFel(f'okänt verktyg {name}')
     except ByggFel as e:
         return f'nekad: {e}', None
+
+
+def saknade_filer(ws, filer):
+    """419: blockerads saknade filer i normalform (sorterade, unika) med arbetskatalogens regler för sökvägar
+    (Arbetskatalog._path). En fil som finns i arbetskatalogen saknas inte; då nekas anropet så att byggaren kan rätta.
+    Molnbygget prövar dem igen mot den lästa revisionen (cloud/projektpr.py) och databasen mot zeus_felko_sokvagar_419."""
+    if not isinstance(filer, list) or not 1 <= len(filer) <= MAX_SAKNADE:
+        raise ByggFel(f'saknade_filer ska vara en lista med 1–{MAX_SAKNADE} sökvägar')
+    ut = set()
+    for f in filer:
+        rel = ws.rel(ws._path(f))
+        if rel == '.' or re.search(r'[\x00-\x1f\x7f]', rel):
+            raise ByggFel('ogiltig sökväg')
+        if (ws.root / rel).exists():
+            raise ByggFel(f'{rel} finns i repot; ange bara filer som saknas')
+        ut.add(rel)
+    return sorted(ut)
 
 
 def brief_md(brief):
@@ -743,7 +769,10 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
                 return ut(False, None, f"Skyddsregeln {s['skydd']} blockerade byggarens kommandon {SKYDD_NEKADE} gånger",
                                varv, client, verktyg)
             if isinstance(s, dict):
-                return ut(False, None, 'byggaren stoppade: ordern går inte att bygga: ' + s['blockerad'], varv, client, verktyg)
+                stopp = ut(False, None, 'byggaren stoppade: ordern går inte att bygga: ' + s['blockerad'], varv, client,
+                           verktyg)
+                # 419: de saknade filerna följer med utfallet; molnbygget sparar dem med den lästa revisionen.
+                return {**stopp, 'saknade_filer': s['saknade_filer']} if s.get('saknade_filer') else stopp
             if s and not journal_ok(ws, order, fore, journal):
                 journal_nekad += 1
                 if journal_nekad > JOURNAL_NEKAD:

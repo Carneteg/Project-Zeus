@@ -1,19 +1,21 @@
 #!/bin/sh
-# 419: ett byggs uppdrag i felkön körs om när projektrepots main har ändrats efter felet (Tobias 2026-12-06: "bygg
-# rättningen så felkön körs om automatiskt"). Bara kastbara lokala databaser (zeus_selftest*). Inga nycklar, inga anrop
-# utåt. $1 kedjans databas: bara namnet används som prefix. Provet bygger en egen driftlik bas i driftens ordning
-# (scripts/isolerat_prov.bas_ordning till 419, med 382, 384, 385, 386, 388, 395, 399, 400, 401, 403, 404 och 405 sist som i
-# drift, och därefter 408, 409, 410, 411, 412, 407 och 418 i driftens ordning; 383, 391, 392, 393 och 415 är inte i drift
-# och ingår inte).
-# 1. 419 installeras; självtestet 5/5 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/felko_omkorning_419.sql, en transaktion som rullas tillbaka), 19 prov: kandidaterna och
-#    rättigheterna; en commit före felet är ingen signal; nödstopp, nattfönstret, spärrad plan (418), stoppad order, slut
-#    budget, pågående molnkörning och ett CI-fel ger ingen omkörning; en commit efter felet kör uppdraget igen med
-#    händelserna felko_kor_igen och felko_omkorning_419; samma signal igen gör ingenting; taket är två omkörningar.
+# 419: ett byggs uppdrag i felkön körs om när de filer som det blockerade försöket saknade finns på projektrepots main
+# (Tobias 2026-12-06: "bygg rättningen så felkön körs om automatiskt"; efter granskningen på PR #1387: "Bygg om först").
+# Bara kastbara lokala databaser (zeus_selftest*). Inga nycklar, inga anrop utåt. $1 kedjans databas: bara namnet används
+# som prefix. Provet bygger en egen driftlik bas i driftens ordning (scripts/isolerat_prov.bas_ordning till 419, med 382,
+# 384, 385, 386, 388, 395, 399, 400, 401, 403, 404 och 405 sist som i drift, och därefter 408, 409, 410, 411, 412, 407
+# och 418 i driftens ordning; 383, 391, 392, 393 och 415 är inte i drift och ingår inte).
+# 1. 419 installeras; självtestet 6/6 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
+# 2. Beteendet (tests/db/felko_omkorning_419.sql, en transaktion som rullas tillbaka), 23 prov: kandidaterna och
+#    rättigheterna; kravet sparas bara för en pågående körning; okänt hinder (inget krav) körs aldrig om; samma revision
+#    eller en annan läsning gör ingenting; två orelaterade commits (filerna saknas) ger ingen omkörning och förbrukar inte
+#    taket; nödstopp, nattfönstret, spärrad plan (418), stoppad order, slut budget, pågående molnkörning och ett CI-fel ger
+#    ingen omkörning; därefter körs den riktiga filen om (också en rättning som landade under bygget, före felko_at);
+#    samma signal igen gör ingenting; ett nytt stopp utan krav körs inte om; taket är två omkörningar.
 # 3. Inga självtester som var gröna före 419 blir röda.
-# 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 419 igen ger 5/5.
-# 5. Mutationsprov: fyra ändringar i 419 (ingen felklass, inget tak, ingen planstatus, ingen tidsjämförelse mot felet)
-#    fäller beteendet.
+# 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 419 igen ger 6/6.
+# 5. Mutationsprov: sju ändringar i 419 (ingen felklass, inget tak, ingen planstatus, ingen filkontroll, ingen jämförelse
+#    mot den lästa revisionen, kravet från fel försök, kandidater utan krav) fälls av beteendet.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '419 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -92,18 +94,18 @@ kopia "$DB" "${DB}_fore"
 inst "$DB" "$M419" '419 gick inte att installera'
 FORE=$(rader "$DB")
 r=$(svit "$DB" zeus_selftest_felko_omkorning_419)
-test "$r" = 5/5 || { $Q -d "$DB" -c "select * from zeus_selftest_felko_omkorning_419()" >&2; fel "självtestet: $r"; }
+test "$r" = 6/6 || { $Q -d "$DB" -c "select * from zeus_selftest_felko_omkorning_419()" >&2; fel "självtestet: $r"; }
 test "$(rader "$DB")" = "$FORE" || fel "självtestet lämnade rader kvar ($FORE före, $(rader "$DB") efter)"
 if $Q -1 -d "$DB" -f "$M419" >"$TMP/igen" 2>&1; then fel 'en andra installation gick igenom'; fi
 grep -q '419: redan installerad' "$TMP/igen" || fel 'fel orsak vid en andra installation'
-echo '419 OK: installerad, självtestet 5/5 utan kvarlämnade rader, en andra installation stoppas'
+echo '419 OK: installerad, självtestet 6/6 utan kvarlämnade rader, en andra installation stoppas'
 
 # ---------------------------------------------------------------- 2. beteendet
 beteende "$DB" "$TMP/prov" || { cat "$TMP/prov" >&2; fel 'beteendeprovet föll'; }
-test "$(antal_ok "$TMP/prov")" = 19 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 19/19'; }
+test "$(antal_ok "$TMP/prov")" = 23 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 23/23'; }
 test "$(rader "$DB")" = "$FORE" || fel 'beteendeprovet lämnade rader kvar'
 sed -n 's/^.*NOTICE:  //p' "$TMP/prov"
-echo '419 OK: beteendet 19/19'
+echo '419 OK: beteendet 23/23'
 
 # ---------------------------------------------------------------- 3. inga gröna sviter blir röda
 for s in $GRONA_FORE; do
@@ -118,8 +120,8 @@ schema "$DB" >"$TMP/efter.sql"
 diff -q "$TMP/fore.sql" "$TMP/efter.sql" >/dev/null || { diff "$TMP/fore.sql" "$TMP/efter.sql" | head -20 >&2; fel 'återställningen gav inte före-lägets schema'; }
 inst "$DB" "$A419" 'en andra återställning gick inte'
 inst "$DB" "$M419" '419 gick inte att installera igen'
-r=$(svit "$DB" zeus_selftest_felko_omkorning_419); test "$r" = 5/5 || fel "självtestet efter ny installation: $r"
-echo '419 OK: återställningen ger före-lägets schema, kan köras igen, och 419 igen ger 5/5'
+r=$(svit "$DB" zeus_selftest_felko_omkorning_419); test "$r" = 6/6 || fel "självtestet efter ny installation: $r"
+echo '419 OK: återställningen ger före-lägets schema, kan köras igen, och 419 igen ger 6/6'
 
 # ---------------------------------------------------------------- 5. mutationsprov
 mutera() {  # namn, gammal text, ny text (exakt en förekomst i migrationen)
@@ -134,14 +136,18 @@ open(dst, "w", encoding="utf-8").write(s.replace(gammal, ny))
 PY
   kopia "${DB}_fore" "$m"
   inst "$m" "$TMP/$1.sql" "mutationen $1 gick inte att installera"
-  if beteende "$m" "$TMP/$1.prov" && [ "$(antal_ok "$TMP/$1.prov")" = 19 ]; then
+  if beteende "$m" "$TMP/$1.prov" && [ "$(antal_ok "$TMP/$1.prov")" = 23 ]; then
     fel "mutationen $1 fälldes inte av beteendet"
   fi
   dropdb --if-exists -- "$m" >/dev/null 2>&1 || true
-  echo "419 OK: mutationen $1 fälls ($(antal_ok "$TMP/$1.prov")/19)"
+  echo "419 OK: mutationen $1 fälls ($(antal_ok "$TMP/$1.prov")/23)"
 }
 mutera m1 "  if zeus_felsignatur(t.error) is distinct from 'blockerad' then" "  if false then"
 mutera m2 "e.event_type = 'felko_omkorning_419') >= 2 then" "e.event_type = 'felko_omkorning_419') >= 99 then"
 mutera m3 "  if v_plan is distinct from 'godkand' then" "  if false then"
-mutera m4 "  if t.felko_at is null or p_commit_at <= t.felko_at then" "  if t.felko_at is null then"
-echo '419 OK: fyra mutationer fälls av beteendet'
+mutera m4 "  if v_saknas is not null then" "  if false then"
+mutera m5 "  if p_head_sha = p_las_sha then" "  if false then"
+mutera m6 "order by k.begard_at desc, k.startad_at desc nulls last limit 1)" "order by k.begard_at asc, k.startad_at desc nulls last limit 1)"
+mutera m7 "               and zeus_felko_krav_419(t.id) is not null
+" ""
+echo '419 OK: sju mutationer fälls av beteendet'

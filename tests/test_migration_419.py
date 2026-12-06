@@ -1,7 +1,8 @@
-"""419: ett byggs uppdrag i felkön körs om när projektrepots main fick en commit efter felet (Tobias 2026-12-06).
+"""419: ett byggs uppdrag i felkön körs om när filerna som det blockerade försöket saknade finns på projektrepots main
+(Tobias 2026-12-06; efter granskningen på PR #1387: "Bygg om först").
 
 Beteendet prövas i databasen (tests/db/felko_omkorning_419.sh och .sql, slutprov 419 i tests/db/selftest.sh) och
-molnets steg i cloud/test_felko_repo.py. Här prövas att filerna gör det de säger: kontrollen överst, att ingen befintlig
+molnets steg i cloud/test_felko_repo.py, kravets väg i cloud/test_projektbygge.py och cloud/test_projektpr.py. Här prövas att filerna gör det de säger: kontrollen överst, att ingen befintlig
 funktion ersätts och inga rader skrivs, spärrarna, rättigheterna, självtestet och återställningen, provets isolering,
 listorna (STATUS, SLUTPROV, CI.md, nattprovet, reservationen), workflow-steget och sha256.
 """
@@ -23,7 +24,8 @@ PROV_SH = (ROOT / "tests/db/felko_omkorning_419.sh").read_text(encoding="utf-8")
 PROV_SQL = (ROOT / "tests/db/felko_omkorning_419.sql").read_text(encoding="utf-8")
 RESERVATION = json.loads((ROOT / "docs/zeus/reservationer/migrationer/419.json").read_text(encoding="utf-8"))
 WORKFLOW = (ROOT / ".github/workflows/zeus-project-infrastructure.yml").read_text(encoding="utf-8")
-NYA = ["zeus_felko_nattfonster_419", "zeus_felko_omkorning_hinder_419", "zeus_felko_repo_kandidater_419",
+NYA = ["zeus_felko_nattfonster_419", "zeus_felko_omkorning_hinder_419", "zeus_felko_sokvagar_419",
+       "zeus_felko_krav_spara_419", "zeus_felko_krav_419", "zeus_felko_repo_kandidater_419",
        "zeus_felko_repo_signal_419", "zeus_selftest_felko_omkorning_419"]
 
 
@@ -52,8 +54,9 @@ class Migrationen(unittest.TestCase):
         for ord_ in ("alter table", "create table", "cron.schedule", "insert into zeus_installningar",
                      "insert into zeus_agarbeslut", "drop ", "delete from", "truncate"):
             self.assertNotIn(ord_, kod)
-        # Raderna skrivs bara i signalen (agent_events och uppdragets felkö), inte vid installationen.
-        self.assertEqual(kod.count("insert into agent_events"), 2)
+        # Raderna skrivs bara när kravet sparas och i signalen (agent_events och uppdragets felkö), aldrig vid
+        # installationen.
+        self.assertEqual(kod.count("insert into agent_events"), 3)
         self.assertEqual(kod.count("update agent_tasks"), 1)
 
     def test_sparrarna_i_hindret(self):
@@ -72,9 +75,19 @@ class Migrationen(unittest.TestCase):
     def test_signalen(self):
         s = kropp("zeus_felko_repo_signal_419")
         self.assertIn("zeus_request_role() not in ('service_role', '')", s)
-        self.assertIn("p_sha !~ '^[0-9a-f]{40}$'", s)
-        self.assertIn("p_commit_at <= t.felko_at", s)
+        self.assertIn("p_head_sha !~ '^[0-9a-f]{40}$'", s)
+        self.assertNotIn("felko_at then", s)  # ingen tidsjämförelse: en rättning under bygget räknas också
+        self.assertNotIn("p_commit_at", s)
         self.assertIn("zeus_felko_omkorning_hinder_419(p_task)", s)
+        # Ordningen: kravet finns, samma läsning, exakt kravets sökvägar, en annan revision, alla filer finns, sedan hindret.
+        steg = ["v_krav := zeus_felko_krav_419(p_task);", "if v_krav is null then",
+                "if v_krav ->> 'las_sha' is distinct from p_las_sha then", "is distinct from v_krav -> 'saknade_filer' then",
+                "if p_head_sha = p_las_sha then", "if v_saknas is not null then",
+                "v_hinder := zeus_felko_omkorning_hinder_419(p_task);", "update agent_tasks"]
+        self.assertEqual([s.index(x) for x in steg], sorted(s.index(x) for x in steg))
+        # Inget skrivs före hindret: alla returer utan omkörning kommer före första insert.
+        for utfall in ("inget_krav", "annan_lasning", "samma_revision", "hinder_kvar"):
+            self.assertLess(s.index(f"'utfall', '{utfall}'"), s.index("insert into agent_events"))
         self.assertIn("for update", s)
         self.assertIn("'felko_kor_igen', jsonb_build_object('aktor', 'zeus', 'via', 'felko_repo_419'", s)
         self.assertIn("'felko_omkorning_419'", s)
@@ -82,19 +95,51 @@ class Migrationen(unittest.TestCase):
         self.assertIn("where id = p_task and status = 'failed' and i_felko", s)
         self.assertLess(s.index("zeus_byggorder_budget_las"), s.index("from agent_tasks where id = p_task for update"))
 
+    def test_kravet(self):
+        spara = kropp("zeus_felko_krav_spara_419")
+        self.assertIn("zeus_request_role() not in ('service_role', '')", spara)
+        self.assertIn("k.status is distinct from 'startad'", spara)
+        self.assertIn("p_las_sha !~ '^[0-9a-f]{40}$'", spara)
+        self.assertIn("zeus_felko_sokvagar_419(p_saknade)", spara)
+        self.assertIn("'finns_redan'", spara)
+        krav = kropp("zeus_felko_krav_419")
+        self.assertIn("e.data ->> 'korning' = (select k.id::text from zeus_moln_korningar k where k.task_id = p_task", krav)
+        self.assertIn("order by k.begard_at desc", krav)
+        vagar = kropp("zeus_felko_sokvagar_419")
+        for bit in ("not between 1 and 20", "x ~ '[\\\\[:cntrl:]]'", "x like '/%'", "d in ('', '.', '..')", "count(distinct x)",
+                    "jsonb_agg(x order by x)"):
+            self.assertIn(bit, vagar)
+        kand = kropp("zeus_felko_repo_kandidater_419")
+        self.assertIn("and zeus_felko_krav_419(t.id) is not null", kand)
+        self.assertIn("'las_sha', x.krav ->> 'las_sha', 'sokvagar', x.krav -> 'saknade_filer'", kand)
+
+    def test_molnet_och_byggaren_foljer_kravet(self):
+        pr = (ROOT / "cloud/projektpr.py").read_text(encoding="utf-8")
+        self.assertIn("'zeus_felko_krav_spara_419'", pr)
+        self.assertIn("spara_felko_krav(db, order, base, [p for p in utfall['saknade_filer'] if not i_basen(p)])", pr)
+        bygge = (ROOT / "cloud/projektbygge.py").read_text(encoding="utf-8")
+        self.assertIn("'saknade_filer': {'type': 'array'", bygge)
+        self.assertIn("MAX_SAKNADE = 20", bygge)
+        repo = (ROOT / "cloud/felko_repo.py").read_text(encoding="utf-8")
+        for bit in ("'p_las_sha': k['las_sha']", "'p_head_sha': sha", "'p_filer': filer", "if sha == k['las_sha']:",
+                    "'/contents/' + quote(sokvag, safe='/')"):
+            self.assertIn(bit, repo)
+
     def test_rattigheter(self):
-        for fn, args in (("zeus_felko_repo_signal_419", "uuid, text, timestamptz"), ("zeus_felko_repo_kandidater_419", "")):
+        for fn, args in (("zeus_felko_repo_signal_419", "uuid, text, text, jsonb"), ("zeus_felko_repo_kandidater_419", ""),
+                         ("zeus_felko_krav_spara_419", "uuid, text, jsonb")):
             self.assertIn(f"revoke all on function public.{fn}({args}) from public, anon, authenticated;", SQL)
             self.assertIn(f"grant execute on function public.{fn}({args}) to service_role;", SQL)
         for fn, args in (("zeus_felko_omkorning_hinder_419", "uuid"), ("zeus_felko_nattfonster_419", "timestamptz"),
+                         ("zeus_felko_sokvagar_419", "jsonb"), ("zeus_felko_krav_419", "uuid"),
                          ("zeus_selftest_felko_omkorning_419", "")):
             self.assertIn(f"revoke all on function public.{fn}({args}) from public, anon, authenticated, service_role;", SQL)
         self.assertNotIn("to authenticated", utan_kommentarer(SQL))
         self.assertNotIn("to anon", utan_kommentarer(SQL))
 
-    def test_sjalvtestet_har_fem_delar(self):
+    def test_sjalvtestet_har_sex_delar(self):
         st = SQL[SQL.index("create function public.zeus_selftest_felko_omkorning_419()"):]
-        self.assertEqual(st.count("union all"), 4)
+        self.assertEqual(st.count("union all"), 5)
 
     def test_aterstallningen(self):
         for fn in NYA:
@@ -108,13 +153,17 @@ class Provet(unittest.TestCase):
         self.assertIn("case \"$BASE\" in zeus_selftest|zeus_selftest_*)", PROV_SH)
         self.assertIn("\nbegin;\n", PROV_SQL)
         self.assertTrue(PROV_SQL.rstrip().endswith("rollback;"))
-        self.assertEqual(len(re.findall(r"pg_temp\.ok419\(", PROV_SQL)) - 1, 19)
-        self.assertIn("= 19 ", PROV_SH)
-        self.assertIn("= 5/5", PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^mutera m\d ", PROV_SH)), 4)
+        self.assertEqual(len(re.findall(r"pg_temp\.ok419\(", PROV_SQL)) - 1, 23)
+        self.assertIn("= 23 ", PROV_SH)
+        self.assertIn("= 6/6", PROV_SH)
+        self.assertEqual(len(re.findall(r"(?m)^mutera m\d ", PROV_SH)), 7)
         for n in ("407_borttagning_vakter", "411_granskarval_utan_granskare", "412_avstamd_anslutning_provas", "418_plan_sparr"):
             self.assertIn(n, PROV_SH)
         self.assertIn("zeus.felko_419_prov_tid", PROV_SQL)
+        # Granskningen på PR #1387: båda gränsfallen och det okända hindret som regressionsfall.
+        for fall in ("två orelaterade commits", "en rättning som landade under bygget", "okänt hinder",
+                     "ett nytt stopp utan krav körs inte om"):
+            self.assertIn(fall, PROV_SQL)
 
     def test_slutprovet_kedjan_och_ci(self):
         self.assertRegex(KEDJA, r'SLUTPROV="[^"]* 364:4 419:4 365:4 ')
@@ -143,7 +192,7 @@ class Listorna(unittest.TestCase):
         self.assertIn(hashlib.sha256(ROLLBACK.encode()).hexdigest(), text)
         self.assertIn("supabase/rollback/419_felko_kor_om_vid_ny_main.sql", text)
         self.assertIn("select count(*) filter (where ok is true), count(*) from public.zeus_selftest_felko_omkorning_419()", text)
-        self.assertIn("väntat 5/5", text)
+        self.assertIn("väntat 6/6", text)
         self.assertEqual(text.count("Advisors väntas bli 26/0/168/1 från 26/0/168/1"), 1)
 
     def test_reservationen(self):

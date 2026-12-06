@@ -1,14 +1,21 @@
-"""419: signalen att ett projektrepos main har ändrats efter att ett byggs uppdrag gick till felkön.
+"""419: kontrollen av ett blockerat byggs krav på projektrepots main, så att felkön körs om när hindret är borta.
 
-Tobias 2026-12-06: "bygg rättningen så felkön körs om automatiskt". Vattens uppdrag 6d28501b stoppades 2026-12-05 16:39 UTC
-för att två förutsättningar saknades; de kom på main 17:10 UTC, men databasen fick aldrig veta det (zeus_kodhandelser har
-bara Carneteg/Project-Zeus). Det här steget körs i timjobbet zeus-project-infrastructure.yml, efter provisioneringen:
+Tobias 2026-12-06: "bygg rättningen så felkön körs om automatiskt", och efter granskningen på PR #1387: "Bygg om först".
+Vattens uppdrag 6d28501b stoppades 2026-12-05 16:39 UTC för att två förutsättningar saknades; de kom på main 17:10 UTC,
+men databasen fick aldrig veta det (zeus_kodhandelser har bara Carneteg/Project-Zeus).
 
-  1. zeus_felko_repo_kandidater_419() ger uppdragen som kan köras om (databasen prövar felklass, plan, order, budget,
-     nödstopp, nattfönster, tak och pågående körningar) med projektets repo <org>/<slug>.
-  2. För varje repo läses standardgrenens head och commitens tid (committer.date) med en kortlivad läsnyckel från appen
-     "Zeus byggare" (contents read, metadata read, bara det repot; aldrig Carneteg).
-  3. zeus_felko_repo_signal_419(uppdrag, sha, tid) avgör: bara en commit efter felet kör uppdraget igen.
+En ny head är bara en anledning att kontrollera. Det blockerade försöket sparade sitt krav (cloud/projektpr.py,
+zeus_felko_krav_spara_419): revisionen det läste och filerna som saknades där. Steget körs i timjobbet
+zeus-project-infrastructure.yml, efter provisioneringen:
+
+  1. zeus_felko_repo_kandidater_419() ger uppdragen med ett krav och utan hinder (databasen prövar felklass, plan, order,
+     budget, nödstopp, nattfönster, tak och pågående körningar): projektets repo <org>/<slug>, den lästa revisionen och
+     sökvägarna.
+  2. Standardgrenens head läses med en kortlivad läsnyckel från appen "Zeus byggare" (contents read, metadata read, bara
+     det repot; aldrig Carneteg). Är head den lästa revisionen har ingenting ändrats, och ingenting lämnas.
+  3. Annars läses varje sökväg på head med contents-API:t: filens blob-sha, eller null när den saknas.
+  4. zeus_felko_repo_signal_419(uppdrag, läst sha, head, filer) avgör: bara när alla filer finns körs uppdraget om och
+     räknas. Orelaterade commits (filerna saknas fortfarande) skriver ingenting och förbrukar inte taket.
 
 Ingen modell anropas, inget skrivs till GitHub. Finns 419 inte i drift (PGRST202) avslutas steget utan fel, och ett fel
 för ett repo stoppar inte de andra. Nycklar skrivs aldrig ut.
@@ -16,7 +23,6 @@ för ett repo stoppar inte de andra. Nycklar skrivs aldrig ut.
 import json
 import os
 import re
-from datetime import datetime, timezone
 from urllib.parse import quote
 
 from cloud import github_app
@@ -27,6 +33,7 @@ REPO = re.compile(r'^([A-Za-z0-9][A-Za-z0-9-]{0,38})/([a-z0-9][a-z0-9-]{1,28}[a-
 UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
 HOST = 'zxxxmxrhvhxpvgqebqhb.supabase.co'
 MAX_KANDIDATER = 20
+MAX_SOKVAGAR = 20
 
 
 class Saknas(Exception):
@@ -52,14 +59,28 @@ def rpc_anrop(nyckel, request=bounded_request):
     return rpc
 
 
-def main_head(repo, token, request=bounded_request):
-    """(sha, commit_at i ISO 8601) för standardgrenens head i repo, eller ValueError."""
+def giltig_sokvag(p):
+    """Som databasens zeus_felko_sokvagar_419: relativ, 1–300 tecken, utan \\, styrtecken, tomma delar, . eller .."""
+    return (isinstance(p, str) and 1 <= len(p) <= 300 and not p.startswith('/')
+            and not re.search(r'[\\\x00-\x1f\x7f]', p) and all(d not in ('', '.', '..') for d in p.split('/')))
+
+
+def _headers(token):
+    return {'Authorization': 'Bearer ' + token, 'User-Agent': 'Zeus-byggare',
+            'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'}
+
+
+def _repo(repo):
     m = REPO.match(repo or '')
     if not m or m.group(1).lower() == 'carneteg':
         raise ValueError('repo')
-    headers = {'Authorization': 'Bearer ' + token, 'User-Agent': 'Zeus-byggare',
-               'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'}
-    status, raw = request('api.github.com', '/repos/' + repo, headers, 65536, method='GET')
+    return repo
+
+
+def main_head(repo, token, request=bounded_request):
+    """sha för standardgrenens head i repo, eller ValueError."""
+    headers = _headers(token)
+    status, raw = request('api.github.com', '/repos/' + _repo(repo), headers, 65536, method='GET')
     if status != 200:
         raise ValueError(f'repo {status}')
     gren = json.loads(raw).get('default_branch')
@@ -69,19 +90,33 @@ def main_head(repo, token, request=bounded_request):
                           2_000_000, method='GET')
     if status != 200:
         raise ValueError(f'commit {status}')
-    data = json.loads(raw)
-    sha = data.get('sha')
-    tid = ((data.get('commit') or {}).get('committer') or {}).get('date')
-    if not isinstance(sha, str) or not SHA.match(sha) or not isinstance(tid, str):
+    sha = json.loads(raw).get('sha')
+    if not isinstance(sha, str) or not SHA.match(sha):
         raise ValueError('commit')
-    at = datetime.fromisoformat(tid.replace('Z', '+00:00'))
-    if at.tzinfo is None:
-        raise ValueError('tid')
-    return sha, at.astimezone(timezone.utc).isoformat()
+    return sha
 
 
-def kor(rpc, token_for, head=main_head):
-    """Prövar varje kandidat en gång. Returnerar en rad per kandidat (aldrig nycklar)."""
+def fil_blob(repo, token, sha, sokvag, request=bounded_request):
+    """Filens blob-sha på revisionen sha (contents-API:t), eller None när den saknas eller inte är en fil."""
+    if not SHA.match(sha or '') or not giltig_sokvag(sokvag):
+        raise ValueError('fil')
+    status, raw = request('api.github.com', '/repos/' + _repo(repo) + '/contents/' + quote(sokvag, safe='/')
+                          + '?ref=' + sha, _headers(token), 2_000_000, method='GET')
+    if status == 404:
+        return None
+    if status != 200:
+        raise ValueError(f'contents {status}')
+    data = json.loads(raw)
+    if not isinstance(data, dict) or data.get('type') != 'file' or data.get('path') != sokvag:
+        return None  # en mapp (lista), en symlänk eller en undermodul är inte filen som saknades
+    blob = data.get('sha')
+    if not isinstance(blob, str) or not SHA.match(blob):
+        raise ValueError('blob')
+    return blob
+
+
+def kor(rpc, token_for, head=main_head, blob=fil_blob):
+    """Kontrollerar varje kandidat en gång. Returnerar en rad per kandidat (aldrig nycklar)."""
     try:
         kandidater = rpc('zeus_felko_repo_kandidater_419', {})
     except Saknas:
@@ -90,14 +125,25 @@ def kor(rpc, token_for, head=main_head):
         raise ValueError('kandidater')
     ut = []
     for k in kandidater[:MAX_KANDIDATER]:
-        if (not isinstance(k, dict) or not UUID.match(str(k.get('task', ''))) or not REPO.match(str(k.get('repo', '')))):
+        vagar = k.get('sokvagar') if isinstance(k, dict) else None
+        if (not isinstance(k, dict) or not UUID.match(str(k.get('task', ''))) or not REPO.match(str(k.get('repo', '')))
+                or not SHA.match(str(k.get('las_sha', ''))) or not isinstance(vagar, list)
+                or not 1 <= len(vagar) <= MAX_SOKVAGAR or not all(giltig_sokvag(p) for p in vagar)):
             ut.append({'felko419': 'ogiltig_kandidat'})
             continue
         try:
             org, slug = k['repo'].split('/')
-            sha, at = head(k['repo'], token_for(org, slug))
-            svar = rpc('zeus_felko_repo_signal_419', {'p_task': k['task'], 'p_sha': sha, 'p_commit_at': at})
-            ut.append({'felko419': (svar or {}).get('utfall', 'okant'), 'task': k['task'], 'sha': sha[:12]})
+            token = token_for(org, slug)
+            sha = head(k['repo'], token)
+            if sha == k['las_sha']:
+                # Samma revision som det blockerade försöket läste: ingenting att kontrollera.
+                ut.append({'felko419': 'oforandrad', 'task': k['task'], 'sha': sha[:12]})
+                continue
+            filer = [{'sokvag': p, 'blob': blob(k['repo'], token, sha, p)} for p in vagar]
+            svar = rpc('zeus_felko_repo_signal_419', {'p_task': k['task'], 'p_las_sha': k['las_sha'],
+                                                      'p_head_sha': sha, 'p_filer': filer})
+            ut.append({'felko419': (svar or {}).get('utfall', 'okant'), 'task': k['task'], 'sha': sha[:12],
+                       'saknas': sum(1 for f in filer if f['blob'] is None)})
         except Exception as e:  # noqa: BLE001  ett repo stoppar aldrig de andra
             ut.append({'felko419': 'fel', 'task': k['task'], 'fel': type(e).__name__})
     return ut
