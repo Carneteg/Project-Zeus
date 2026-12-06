@@ -1,0 +1,8 @@
+{
+  "nummer": 410,
+  "agare": "claude",
+  "gren": "claude/projektledare-fore-plan",
+  "pr": null,
+  "syfte": "Vd-provets fynd 2026-12-04 (#1243 kommentar 7416468854, #1334; avgränsning i kommentar 7416492763): projektledaren (390/C7) före första planen, ägargrinden per åtgärdsklass, produktbevis före lansering och hinder med ägare, nästa försök och klart-kriterium. zeus_projektledare_start_410 ansluter ett aktivt projekt med mandat ur en godkänd idé utan godkänd byggplan och sparar idébeslut, baslinje och återanvända ja (zeus_projektledare_start_410). zeus_projektledare_steg_390 får fyra exakta textersättningar: bara okand-kort (eller kortet projektledaren redan väntar på) stoppar hela steget, en order stoppas bara av kort för den godkända planen, pengar eller okand, före första planen sparas hindret utan modellanrop, saknade leveranskvitton för en klar plan blir ett hinder hos projektledaren. Fasgrinden får ett globalt krav (typ produktbevis, steg 3) som visas som byggplan_klar och kräver fulla kvitton på samma release (390:s kvittokedja). Självtesterna 230, 253 (före 261), 262 och 388 får en rad respektive nya md5. Ansluter inga projekt, skapar inga ägarkort, ingen ny budget eller mandat. Rör inte 409:s eller 394:s funktioner. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, docs/zeus/CI.md och legacy_pass_probe.py.",
+  "status": "reserverad"
+}

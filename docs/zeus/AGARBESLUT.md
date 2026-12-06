@@ -1,5 +1,44 @@
 # Ägarbeslut
 
+## Vattenpilotens badplatser och Pantinsamlingens pris, den 5 december 2026
+
+Tobias i Claude-projektet Zeus den 5 december 2026, med frågorna citerade i samma meddelande, ordagrant:
+
+> * Pant: gäller 200 kr/mån per förening, eller "inga betalningar i MVP" från uppdraget 26/11?
+>
+> Per förening men den första månaden är gratis
+>
+> * Vatten: vilka tre badplatser ska visas? Det stoppar bygget.
+>
+> Lillsjön, kallhäll och frölunda, alla i upplands bro
+
+Kallhällsbadet ligger i Järfälla kommun, inte i Upplands-Bro. Tobias bekräftade samma dag på ett beslutskort att Kallhällsbadet i Järfälla gäller. På frågan om besluten skulle föras in här svarade Tobias ordagrant: "gällande ägarbeslut - ja".
+
+- **Dagens vattenstånd och bad:** de tre badplatserna är Lillsjöns badplats och Badplats Frölunda i Upplands-Bro kommun samt Kallhällsbadet i Järfälla kommun. Infört i projektrepots `docs/oppna-fragor.md`, fråga 1 ([zeus-projekt/dagens-vattenstand-och-bad#3](https://github.com/zeus-projekt/dagens-vattenstand-och-bad/pull/3), merge `594f101`).
+- **Lokal pantinsamling:** priset är 200 kr/mån per förening, och den första månaden är gratis. Det ersätter "inga betalningar i MVP" i uppdraget från 26 november. Infört i projektrepots `PROJEKT.md` ([zeus-projekt/lokal-pantinsamling#1](https://github.com/zeus-projekt/lokal-pantinsamling/pull/1), merge `78b591e`).
+
+*Claudes tolkning, som Tobias kan ändra:* prisbeslutet gäller prismodellen. Ett betalflöde, en betaltjänst eller ett konto byggs eller öppnas inte på grund av detta beslut. Det kräver ett eget ja enligt BK-B och BK-C i AUTONOMI.md. Inga mandat-, budget- eller driftgrindar ändras. Tobias mergar ändringen eftersom den här filen är en styrfil.
+
+## Rollkarta och AI-tillgång, den 5 december 2026
+
+Tobias i Claude-projektet Zeus den 5 december 2026, ordagrant:
+
+> kan du arbeta med hur marknads, sälj, support, agenterna skall arbeta och hur de jobbar? och när de behöver eskalera till zeus, ceo och mig?
+>
+> Likaså är många av mina produkter och tjänster som skall ha en hemsida, app eller administrationssida och liknande, det måste zeus förstå eller fråga
+
+Beslutskort samma dag, frågan "Vem är 'CEO' i eskaleringen agent → Zeus → CEO → dig?": "Zeus är CEO".
+
+> Gör en rejäl utredning och analys av detta och hur det skall fungera i rollerna, vem om skall ha tillgång till en LLM modell
+>
+> Jag tänker på alla roller och vem som gör vad
+>
+> Zeus-CEO-Projektledare-Engineering manager - PRoduct manager - Utvecklar agent, Försäljningschef, säljare, marknadschef, marknadsförare, supportchef, support agent och så vidare
+
+Svar på utredningens fyra beslut (projektledaren blir projekt-vd utan extra nivå; chefsrollerna granskar i en delad pool och aktiveras vid verklig aktivitet; klasslistan per roll gäller och modellsvar är förslag som kod prövar; dokumentet nu och bygget efter 11 december med C13, C12 och support först), ordagrant: "Godkänt", "Godkänt, viktigt att alla får tillgång till väsentliga skills som gör dem bättre.", "Godkänt" och "Godkänt".
+
+Genomförandet står i [ROLLKARTA.md](ROLLKARTA.md). *Claudes tolkning, som Tobias kan ändra:* eskaleringstabellen och avsnittet om produktytor kommer från förslaget samma morgon, som utredningen byggde vidare på; Tobias besvarade CEO-frågan i det förslaget men gav inget separat ja till produktytorna. Inga säkerhets-, budget-, mandat- eller driftgrindar och inga BK-B- eller BK-C-kategorier ändras. Tobias mergar ändringen eftersom `ROLLER.md` och den här filen är styrfiler.
+
 ## Zeus som operativ vd och projekteskalering, den 4 december 2026
 
 Tobias i ChatGPT den 4 december 2026, ordagrant:

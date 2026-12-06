@@ -200,11 +200,14 @@ function kartaOrderForDel(r,B){
  return ordrar.filter(o=>o.project_id===r.project_id&&o.del_nr===r.ordning&&(g?o.plan_id===g:planStatus[o.plan_id]==='godkand'))
   .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0]||null;
 }
-// Senaste ordern för ett projekt: i den godkända planen, annars den senast ändrade som inte hör till en ersatt plan.
+// Senaste ordern för ett projekt: i den godkända planen, annars den senast ändrade i en plan med känd status som
+// varken är ersatt eller spärrad (418: en spärrad plan bygger inget, så dess order är inte aktuell). En okänd eller
+// saknad planstatus räknas inte som aktuell, så en framtida status måste tas ställning till här.
+const KARTA_AKTUELL_PLAN=['godkand','klar','forslag','avslagen'];
 function kartaSenasteOrder(pid,B){
  const {planStatus,ordrar}=B.data,egna=ordrar.filter(o=>o.project_id===pid)
   .sort((a,b)=>String(b.uppdaterad_at).localeCompare(String(a.uppdaterad_at)));
- return egna.find(o=>planStatus[o.plan_id]==='godkand')||egna.find(o=>planStatus[o.plan_id]&&planStatus[o.plan_id]!=='ersatt')||null; // okänd planstatus räknas inte som aktuell
+ return egna.find(o=>planStatus[o.plan_id]==='godkand')||egna.find(o=>KARTA_AKTUELL_PLAN.includes(planStatus[o.plan_id]))||null; // okänd planstatus räknas inte som aktuell
 }
 const KARTA_ORDER_ORD={planerad:'planerad',byggs:'byggs',granskas:'granskas',godkand:'godkänd',underkand:'underkänd',stoppad:'stoppad'};
 // Auditens Senaste bygge och granskning tar senaste avslutade ordern oavsett plan, så en stoppad order ur en
@@ -224,8 +227,9 @@ function kartaRattaSenasteBygge(audit,B){
   sedda.add(a.project_id);
   const o=kartaSenasteOrder(a.project_id,B);
   if(o)return rad(a,o);
-  // Läsningen lyckades men alla projektets ordrar hör till ersatta planer: ingen aktuell order, inget rött.
-  if(B.data.ordrar.some(x=>x.project_id===a.project_id))return {...a,lage:'info',bevis:'Ingen aktuell byggorder: planerna är ersatta'};
+  // Läsningen lyckades men alla projektets ordrar hör till ersatta eller spärrade planer: ingen aktuell order, inget rött.
+  const egna=B.data.ordrar.filter(x=>x.project_id===a.project_id);
+  if(egna.length)return {...a,lage:'info',bevis:egna.some(x=>B.data.planStatus[x.plan_id]==='sparrad')?'Ingen aktuell byggorder: planen är spärrad av ägaren och bygger inget':'Ingen aktuell byggorder: planerna är ersatta'};
   return a;
  });
  // Auditen har ingen rad förrän en order är avslutad. Ett projekts första order (planerad, byggs, granskas) visas ändå.

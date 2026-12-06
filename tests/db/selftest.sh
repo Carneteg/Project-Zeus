@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 365:2 366:2 367:1 373:2 375:3 376:3 377:1 907:2 384:2 385:2 386:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 409:2 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 409:2 410:2 415:4 411:2 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -444,6 +444,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 404 (spärren mot tekniska frågor i ägarens kö) kräver 401 och 403 som i drift och prövas på en egen driftlik bas i slutprovet
   # (tests/db/agarko_404.sh).
   if [ "$(basename "$f")" = "404_agarko_sparr.sql" ]; then continue; fi
+  # 407 (borttagningen av vakterna som bara öppnar ärenden och fasgrinden) kräver pg_cron:s cron.job som i drift och
+  # prövas på en egen driftlik bas i slutprovet (tests/db/borttagning_407.sh).
+  if [ "$(basename "$f")" = "407_borttagning_vakter.sql" ]; then continue; fi
   # 408 (ett ägarkort per projekt) ersätter 237:s zeus_agarens_session och prövas på en egen driftlik bas i slutprovet
   # (tests/db/agarkort_408.sh).
   if [ "$(basename "$f")" = "408_ett_agarkort.sql" ]; then continue; fi
@@ -453,6 +456,23 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 409 (ett tekniskt planstopp stannar hos Zeus; ett kvotstopp är inget nekat planförslag) ersätter 356:s och 400:s
   # planeringsfunktioner och prövas på en egen driftlik bas i slutprovet (tests/db/planstopp_409.sh).
   if [ "$(basename "$f")" = "409_planstopp_reserv.sql" ]; then continue; fi
+  # 410 (projektledaren före första planen, ägargrinden per åtgärdsklass, produktbevis före lansering) ersätter 390:s steg,
+  # 357:s vy och fyra självtester med md5-kontroll och prövas på en egen driftlik bas i slutprovet
+  # (tests/db/projektledare_fore_plan_410.sh).
+  if [ "$(basename "$f")" = "410_projektledare_fore_plan.sql" ]; then continue; fi
+  # 418 (ägarens planspärr: planstatus sparrad och en vakt i zeus_byggorder_starta) prövas på en egen driftlik bas med
+  # 408, 409 och 410 i slutprovet (tests/db/plan_sparr_418.sh).
+  if [ "$(basename "$f")" = "418_plan_sparr.sql" ]; then continue; fi
+  # 411 (en byggorder utan granskare räknar inte fram granskarkandidaterna) ersätter 279:s zeus_granskare_valbar, som
+  # skjuts upp ovan; den prövas på en egen driftlik bas i slutprovet (tests/db/granskarval_411.sh).
+  if [ "$(basename "$f")" = "411_granskarval_utan_granskare.sql" ]; then continue; fi
+  # 415 (QA-rollen och rollernas väg till Växeln) bygger på 377, 400 och 410 som i drift och prövas på en egen driftlik
+  # bas i slutprovet (tests/db/qa_415.sh).
+  if [ "$(basename "$f")" = "415_qa_roll.sql" ]; then continue; fi
+  # 412 (en avstämd modellanslutning går vidare till kontrollprov från pulsen) har ett eget cron-jobb och rör inte 403:s zeus_tekniska_kort_403; den installeras med
+  # md5-kontroll och kräver 403 som i drift; den prövas på en egen driftlik bas i slutprovet
+  # (tests/db/avstamd_anslutning_412.sh).
+  if [ "$(basename "$f")" = "412_avstamd_anslutning_provas.sql" ]; then continue; fi
   # 399 (reconcile spärrar bara den berörda modellen; ett tekniskt fel förbrukar inget baslinjeförsök) ersätter 273:s
   # grind, 279:s interna grind och 386:s hantering; den kräver 386 som i drift och prövas på en egen driftlik bas
   # (tests/db/avstamning_399.sh, slutprov 399).
@@ -2796,6 +2816,12 @@ if hoppa 403; then :; elif ! sh "$DIR/tekniska_kort_403.sh" "$DB"; then echo "pr
 # syns i kön, 253:s affärsbeslut och undantagen, svepet med lost_av och vyn), gröna sviter förblir gröna och återställningen ger före-lägets schema
 # (tests/db/agarko_404.sh).
 if hoppa 404; then :; elif ! sh "$DIR/agarko_404.sh" "$DB"; then echo "prov 404 misslyckades" >&2; fail=1; fi
+# 407: borttagningen av vakterna som bara öppnar ärenden och fasgrinden (Tobias 2026-12-04, "kör borttagning 1–4"). På
+# en egen driftlik bas med 404–410 i drift och driftens cron-jobb i en cron.job som i pg_cron: installation, självtest 9/9, 37 jobb
+# blir 35, kontrollen överst stoppar utan att ändra något, beteendet 11/11 (fasgrinden och vakterna nås inte från
+# pg_cron, reservationerna och beslutskön som förut, nödstoppet, 262:s prov 17), gröna sviter förblir gröna, självtestet
+# lämnar inga rader och återställningen ger före-lägets schema och jobb (tests/db/borttagning_407.sh).
+if hoppa 407; then :; elif ! sh "$DIR/borttagning_407.sh" "$DB"; then echo "prov 407 misslyckades" >&2; fail=1; fi
 # 408: ett ägarkort per projekt (Tobias 2026-12-04, "kör borttagning 1–4"). På en egen driftlik bas med 404:
 # installation, självtest 5/5 utan kvarlämnade rader, en andra installation stoppas, beteendet 16/16 (vattenbyggets väg
 # utan kort till ägaren, plan över budget, nej, ny målgrupp, ägarsteg, avsikt som väntar, tekniskt kort, falskt ja,
@@ -2814,6 +2840,31 @@ if hoppa 405; then :; elif ! sh "$DIR/infra_start_405.sh" "$DB"; then echo "prov
 # upprepat kvotstopp, pausat projekt, i rad, kännetecken), gröna sviter
 # förblir gröna och återställningen ger före-lägets schema (tests/db/planstopp_409.sh).
 if hoppa 409; then :; elif ! sh "$DIR/planstopp_409.sh" "$DB"; then echo "prov 409 misslyckades" >&2; fail=1; fi
+# 410: projektledaren (390) före första planen, ägargrinden per åtgärdsklass, produktbevis före lansering och hinder med
+# ägare, nästa försök och klart-kriterium (vd-provet 2026-12-04, #1334). På en egen driftlik bas med 405, 408 och 409:
+# självtestet 5/5 utan rader, beteendet 23/23 (Pant, Vatten, Elpris, plankort, start, kortets svar, taktlarm, V1→V2,
+# annan plan), gröna sviter förblir gröna, återställningen ger före-lägets schema och tio mutationer fälls
+# (tests/db/projektledare_fore_plan_410.sh).
+if hoppa 410; then :; elif ! sh "$DIR/projektledare_fore_plan_410.sh" "$DB"; then echo "prov 410 misslyckades" >&2; fail=1; fi
+# 418: ägaren spärrar en godkänd byggplan och häver spärren (Pant, Tobias 2026-12-05). På en egen driftlik bas med 408,
+# 409 och 410: självtestet 5/5 utan rader, beteendet 19/19 (molnets urval, orderkön, nästa order och starten hoppar
+# över en spärrad plan, bara ägaren spärrar och häver, planeringen lägger en ny plan), gröna sviter förblir gröna,
+# återställningen vägrar med en spärrad plan och ger annars före-lägets schema, och tre mutationer fälls
+# (tests/db/plan_sparr_418.sh).
+if hoppa 418; then :; elif ! sh "$DIR/plan_sparr_418.sh" "$DB"; then echo "prov 418 misslyckades" >&2; fail=1; fi
+# 411: en byggorder utan granskare räknar inte fram granskarkandidaterna (zeus_granskare_valbar svarar false direkt för
+# null). Självtestet 6/6 utan rader, beteendet 3/3, gröna sviter förblir gröna, återställningen ger före-lägets schema och
+# en mutation utan null-vägen fälls (tests/db/granskarval_411.sh).
+if hoppa 411; then :; elif ! sh "$DIR/granskarval_411.sh" "$DB"; then echo "prov 411 misslyckades" >&2; fail=1; fi
+# 415: QA-rollen (C13) och rollernas väg till Växeln. På en egen driftlik bas med 410: självtestet 6/6 utan rader,
+# beteendet 13/13 (väckning ur klart kvitto, godkänt, underkänt med ärende, nekat med alla orsaker och högst två försök,
+# taket med projektledarens anrop, nödstopp, rättigheter, isolering, qa.automatisk), gröna sviter förblir gröna,
+# återställningen ger före-lägets schema och sex mutationer fälls (tests/db/qa_415.sh).
+if hoppa 415; then :; elif ! sh "$DIR/qa_415.sh" "$DB"; then echo "prov 415 misslyckades" >&2; fail=1; fi
+# 412: en avstämd modellanslutning går vidare till kontrollprov från pulsen (eget cron-jobb, 403:s svep orört).
+# Självtestet 5/5 utan rader, beteendet 3/3, gröna sviter förblir gröna, återställningen ger före-lägets schema och 403:s
+# svep utan 412 fälls (tests/db/avstamd_anslutning_412.sh).
+if hoppa 412; then :; elif ! sh "$DIR/avstamd_anslutning_412.sh" "$DB"; then echo "prov 412 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac
