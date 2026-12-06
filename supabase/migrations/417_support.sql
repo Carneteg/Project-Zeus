@@ -19,8 +19,10 @@
 --      eskalering) prövas av databasen. pengar och juridik går direkt till Tobias (ägarkort, kategori pengar_ut eller
 --      juridik, bunt support:<id>). Övrigt väcker supportchefen (klass granska) med utkastet.
 --   5. Supportchefens utlåtande: GODKANN (utkastet gäller), ANDRA (ny text, högst 60 ord), STOPPA (rådslaget, 416,
---      kategori support, ingen handling: A1 utkastet, A2 inget svar). bugg ger ett ärende hos zeus (kalla
---      support) och supportärendet står i bugg tills ärendet stängs; onskemal ger en rad i roll-loggen hos pm.
+--      kategori support, ingen handling: A1 utkastet, A2 inget svar). Inget svar (A2, ett ofullständigt rådslag
+--      eller Tobias nej): samma projekts projekt-vd får ett ärende (kalla support, signatur support:projektvd:<id>)
+--      och supportärendet står i projektvd med hinder tills ärendet stängs (kvittensen). bugg ger ett ärende hos zeus
+--      (kalla support) och supportärendet står i bugg tills ärendet stängs; onskemal ger en rad i roll-loggen hos pm.
 --   6. Svepet zeus_support_svep_417 (pg_cron zeus-support-svep, två gånger i timmen utom 01-02 UTC) väcker
 --      supportagenten igen när taket, nödstoppet eller support.pa stoppade första gången.
 --   7. Triggrar: supportagentens och supportchefens uppdrag (agent_tasks), rådslagets utfall (zeus_radslag),
@@ -80,7 +82,7 @@ create table public.zeus_support_arende (
                              and fraga !~* '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}'
                              and fraga !~ '(^|[^0-9])(\+46 ?|0)7[0-9][ -]?[0-9]{3}[ -]?[0-9]{2}[ -]?[0-9]{2}([^0-9]|$)'),
   status text not null default 'ny'
-    check (status in ('ny', 'klassas', 'granskas', 'radslag', 'agare', 'bugg', 'klar', 'stangd', 'hinder')),
+    check (status in ('ny', 'klassas', 'granskas', 'radslag', 'agare', 'bugg', 'projektvd', 'klar', 'stangd', 'hinder')),
   klass text check (klass is null or klass in ('fraga', 'bugg', 'onskemal', 'pengar', 'juridik')),
   utkast text check (utkast is null or length(utkast) <= 600),
   intern_atgard text check (intern_atgard is null or length(intern_atgard) <= 300),
@@ -459,7 +461,31 @@ create trigger zeus_support_ur_uppdrag_417 after update of status on public.agen
                           or new.goal like '[TEXTLÄGE] [KLASS:granska] [ROLL:supportchef %'))
   execute function public.zeus_support_ur_uppdrag_417();
 
--- Rådslagets utfall: A1 (svara med utkastet) avslutar; allt annat stänger utan svar.
+-- Inget svar till testpersonen: frågan lämnas till samma projekts projekt-vd som ett ärende (kalla support, signatur
+-- support:projektvd:<id>, samma uppdragsväg som buggärendet). Ingen kundkontakt. Supportärendet står i projektvd med
+-- ett läsbart hinder tills projekt-vd kvitterar genom att stänga ärendet. Signaturen gör en omkörning till samma ärende.
+create or replace function public.zeus_support_till_projektvd_417(p_id uuid, p_orsak text)
+returns uuid language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  s zeus_support_arende;
+  v_arende uuid;
+begin
+  select * into s from zeus_support_arende where id = p_id;
+  v_arende := zeus_arende_oppna(jsonb_build_object(
+    'klass', 'arbete', 'kalla', 'support', 'signatur', 'support:projektvd:' || s.id,
+    'rubrik', left('Kundfråga utan svar från supporten: ' || s.fraga, 200),
+    'beskrivning', left('Testperson ' || s.kund_ref || ': ' || s.fraga || E'\nUtkast som inte skickades: '
+                        || coalesce(s.utkast, '-') || E'\nVarför: ' || p_orsak, 4000),
+    'ansvarig', 'zeus',
+    'nasta_atgard', 'Projekt-vd tar frågan inom projektets mandat. Ingen kontakt med testpersonen härifrån. Kvittera genom att stänga ärendet.',
+    'project_id', s.project_id, 'task_id', coalesce(s.chef_task, s.agent_task),
+    'underlag', jsonb_build_object('support_id', s.id)));
+  perform zeus_support_satt_417(p_id, jsonb_build_object('status', 'projektvd', 'arende_id', v_arende,
+    'hinder', left(p_orsak || '; väntar på projekt-vd:s kvittens', 500)));
+  return v_arende;
+end $$;
+
+-- Rådslagets utfall: A1 (svara med utkastet) avslutar; allt annat går till projekt-vd utan svar.
 create or replace function public.zeus_support_ur_radslag_417()
 returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -473,8 +499,8 @@ begin
     if new.status in ('enig', 'avgjord') and new.resultat = 'A1' then
       perform zeus_support_avsluta_417(s.id, 'STOPPA', s.utkast);
     elsif new.status in ('enig', 'avgjord', 'ofullstandigt', 'stangt') then
-      perform zeus_support_satt_417(s.id, jsonb_build_object('status', 'stangd',
-        'hinder', 'rådslaget gav inget svar (' || new.status || coalesce(', ' || new.resultat, '') || '); projekt-vd har frågan'));
+      perform zeus_support_till_projektvd_417(s.id,
+        'rådslaget gav inget svar (' || new.status || coalesce(', ' || new.resultat, '') || ')');
     end if;
   exception when others then
     perform set_config('zeus.support_fn', '', true);
@@ -501,7 +527,7 @@ begin
     if new.status = 'ja' then
       perform zeus_support_satt_417(s.id, jsonb_build_object('status', 'klar', 'slutligt_svar', s.utkast));
     else
-      perform zeus_support_satt_417(s.id, jsonb_build_object('status', 'stangd', 'hinder', 'Tobias svarade ' || new.status));
+      perform zeus_support_till_projektvd_417(s.id, 'Tobias svarade ' || new.status);
     end if;
   exception when others then
     perform set_config('zeus.support_fn', '', true);
@@ -514,7 +540,8 @@ create trigger zeus_support_ur_kort_417 after update of status on public.zeus_ag
   for each row when (new.bunt like 'support:%' and old.status = 'vantar' and new.status in ('ja', 'nej', 'inaktuell'))
   execute function public.zeus_support_ur_kort_417();
 
--- Buggärendet stängt: supportärendet blir klart (svaret är redan godkänt).
+-- Buggärendet stängt: supportärendet står kvar i bugg (se nedan). Projekt-vd:s ärende stängt: kvitterat, och
+-- supportärendet stängs utan svar. Bara samma projekts ärende räknas.
 create or replace function public.zeus_support_ur_arende_417()
 returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -527,6 +554,12 @@ begin
      where arende_id = new.id and project_id = new.project_id and klass = 'bugg' and status = 'bugg' for update;
     if s.id is not null then
       perform zeus_support_satt_417(s.id, jsonb_build_object('hinder', 'Support inväntar verifierad rättning på exakt kundrelease'));
+    end if;
+    select * into s from zeus_support_arende
+     where arende_id = new.id and project_id = new.project_id and status = 'projektvd' for update;
+    if s.id is not null then
+      perform zeus_support_satt_417(s.id, jsonb_build_object('status', 'stangd',
+        'hinder', left('projekt-vd kvitterade (' || new.status || coalesce(': ' || new.utfall, '') || ')', 500)));
     end if;
   exception when others then
     perform set_config('zeus.support_fn', '', true);
@@ -594,6 +627,7 @@ revoke all on function public.zeus_support_chef_vack_417(uuid) from public, anon
 revoke all on function public.zeus_support_radslag_417(uuid) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_support_ur_uppdrag_417() from public, anon, authenticated, service_role;
 revoke all on function public.zeus_support_avsluta_417(uuid, text, text) from public, anon, authenticated, service_role;
+revoke all on function public.zeus_support_till_projektvd_417(uuid, text) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_support_ur_radslag_417() from public, anon, authenticated, service_role;
 revoke all on function public.zeus_support_ur_kort_417() from public, anon, authenticated, service_role;
 revoke all on function public.zeus_support_ur_arende_417() from public, anon, authenticated, service_role;
@@ -628,7 +662,7 @@ begin
                                  'public.zeus_support_svar_ok_417(text)', 'public.zeus_support_satt_417(uuid,jsonb)',
                                  'public.zeus_support_agent_vack_417(uuid)', 'public.zeus_support_agarkort_417(uuid)',
                                  'public.zeus_support_ur_uppdrag_417()', 'public.zeus_support_avsluta_417(uuid,text,text)',
-                                 'public.zeus_support_ur_radslag_417()', 'public.zeus_support_ur_kort_417()',
+                                 'public.zeus_support_till_projektvd_417(uuid,text)', 'public.zeus_support_ur_radslag_417()', 'public.zeus_support_ur_kort_417()',
                                  'public.zeus_support_ur_arende_417()', 'public.zeus_support_svep_417()', 'public.zeus_selftest_support_417()']) loop
       if (select coalesce(p.proacl::text, '') from pg_proc p where p.oid = to_regprocedure(v)) is distinct from '{postgres=X/postgres}' then
         fel[1] := coalesce(fel[1] || '; ', '') || v || ' kan köras av en API-roll';

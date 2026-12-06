@@ -34,6 +34,7 @@ drop function if exists public.zeus_support_svep_417();
 drop function if exists public.zeus_support_ur_arende_417();
 drop function if exists public.zeus_support_ur_kort_417();
 drop function if exists public.zeus_support_ur_radslag_417();
+drop function if exists public.zeus_support_till_projektvd_417(uuid, text);
 drop function if exists public.zeus_support_avsluta_417(uuid, text, text);
 drop function if exists public.zeus_support_ur_uppdrag_417();
 drop function if exists public.zeus_support_agarkort_417(uuid);

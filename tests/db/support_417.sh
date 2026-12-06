@@ -3,13 +3,13 @@
 # Inga nycklar, inga anrop utåt. $1 kedjans databas: bara namnet används som prefix. Provet bygger en egen driftlik bas
 # i driftens ordning (som 415:s och 417:s prov, till 410 med 382–410 sist som i drift) och installerar 415 och 417 först.
 # 1. 417 installeras; självtestet 6/6 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/support_417.sql, en transaktion som rullas tillbaka), 14 prov: mottagning, fråga med GODKANN,
+# 2. Beteendet (tests/db/support_417.sql, en transaktion som rullas tillbaka), 16 prov: mottagning, fråga med GODKANN,
 #    ANDRA och önskemål, pengar och juridik till Tobias, bugg med ärende, STOPPA till rådslaget (enigt och oenigt),
 #    svar utanför formen, verkliga kunder och personuppgifter nekas, pausat projekt och support.pa, rättigheterna och
-#    ett falskt uppdrag, och driftens tak och budget där svepet tar om rådslaget och chefen.
+#    ett falskt uppdrag, och driftens tak och budget där svepet tar om rådslaget och chefen; inget svar (A2, Tobias nej) går som ärende till samma projekts projekt-vd, utan dubblett vid omkörning, och kvitteras bara av samma projekts ärende.
 # 3. Inga självtester som var gröna före 417 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 417 igen ger 6/6.
-# 5. Mutationsprov: nio ändringar i 417 fälls av beteendet.
+# 5. Mutationsprov: elva ändringar i 417 fälls av beteendet.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '417 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -19,7 +19,7 @@ REPO=$(cd "$DIR/../.." && pwd)
 M="$REPO/supabase/migrations/417_support.sql"
 A="$REPO/supabase/rollback/417_support.sql"
 P="$DIR/support_417.sql"
-ANTAL=14
+ANTAL=16
 TMP=$(mktemp -d)
 MUT=""
 cleanup() {
@@ -154,4 +154,7 @@ mutera m6 "          case when svar ->> 'utlatande' = 'ANDRA' then svar ->> 'tex
 mutera m7 "                       when 'chef' then zeus_support_chef_vack_417(k.id)" "                       when 'chef' then null"
 mutera m8 "                       else zeus_support_radslag_417(k.id) end;" "                       else null end;"
 mutera m9 "jsonb_build_object('hinder', 'Support inväntar verifierad rättning på exakt kundrelease')" "jsonb_build_object('status', 'klar')"
-echo '417 OK: nio mutationer fälls av beteendet'
+mutera m10 "     where arende_id = new.id and project_id = new.project_id and status = 'projektvd' for update;" "     where arende_id = new.id and status = 'projektvd' for update;"
+mutera m11 "      perform zeus_support_till_projektvd_417(s.id,
+        'rådslaget gav inget svar (' || new.status || coalesce(', ' || new.resultat, '') || ')');" "      perform zeus_support_satt_417(s.id, jsonb_build_object('status', 'stangd', 'hinder', 'projekt-vd har frågan'));"
+echo '417 OK: elva mutationer fälls av beteendet'

@@ -96,14 +96,16 @@ begin
   select * into s from zeus_support_arende where id = id3;
   perform pg_temp.svara(s.agent_task, pg_temp.agent('pengar', 'Tjänsten är gratis och tar inte betalt.'));
   select * into s from zeus_support_arende where id = id3;
-  insert into prov417 values (4, 'Klass pengar ger ett ägarkort (pengar_ut, bunt support:<id>, klass affar) utan supportchef; Tobias nej stänger ärendet utan svar',
+  insert into prov417 values (4, 'Klass pengar ger ett ägarkort (pengar_ut, bunt support:<id>, klass affar) utan supportchef; Tobias nej lämnar frågan till projekt-vd utan svar',
     s.status = 'agare' and s.chef_task is null
     and exists (select 1 from zeus_agarbeslut b where b.id = s.agarbeslut_id and b.kategori = 'pengar_ut' and b.status = 'vantar'
                   and b.bunt = 'support:' || id3 and b.project_id = p)
     and zeus_agarko_prefix_404('support:' || id3) = 'support');
   perform pg_temp.agaren_svarar(s.agarbeslut_id, 'nej');
-  if (select status || ':' || coalesce(slutligt_svar, '-') from zeus_support_arende where id = id3) <> 'stangd:-' then
-    raise exception 'nej stängde inte pengarärendet';
+  if (select x.status || ':' || coalesce(x.slutligt_svar, '-') || ':' || a.signatur || ':' || a.project_id::text
+        from zeus_support_arende x join zeus_arende a on a.id = x.arende_id where x.id = id3)
+     is distinct from 'projektvd:-:support:projektvd:' || id3 || ':' || p then
+    raise exception 'nej lämnade inte pengarärendet till projekt-vd';
   end if;
 
   -- 5. Juridik går också till Tobias; ja ger klar med utkastet.
@@ -155,8 +157,32 @@ begin
   perform pg_temp.svara((select task_b from zeus_radslag where id = s.radslag_id), '{"val":"A2","motivering":"Kraven saknar uppgiften om moms."}');
   n := (select case when x.status = 'agare' then 1 else 0 end from zeus_radslag x where x.id = s.radslag_id);
   perform pg_temp.agaren_svarar((select agarbeslut_id from zeus_radslag where id = s.radslag_id), 'nej');
-  insert into prov417 values (8, 'STOPPA med oeniga rådgivare ger Tobias kort; nej (linje B) stänger supportärendet utan svar',
-    n = 1 and (select status || ':' || coalesce(slutligt_svar, '-') from zeus_support_arende where id = id7) = 'stangd:-');
+  insert into prov417 values (8, 'STOPPA med oeniga rådgivare ger Tobias kort; nej (linje B, A2) ger inget svar och ett öppet ärende hos samma projekts projekt-vd (kalla support, signatur support:projektvd:<id>); supportärendet väntar synligt i projektvd',
+    n = 1 and exists (select 1 from zeus_support_arende x join zeus_arende a on a.id = x.arende_id
+                       where x.id = id7 and x.status = 'projektvd' and x.slutligt_svar is null
+                         and x.hinder like 'rådslaget gav inget svar (avgjord, A2)%väntar på projekt-vd:s kvittens'
+                         and a.status = 'oppen' and a.kalla = 'support' and a.ansvarig = 'zeus' and a.project_id = p
+                         and a.signatur = 'support:projektvd:' || id7 and a.underlag ->> 'support_id' = id7::text));
+
+  -- 15. En omkörning ger samma ärende och ingen dubblett; inget skickas till testpersonen.
+  select * into s from zeus_support_arende where id = id7;
+  r := jsonb_build_object('fore', (select count(*) from zeus_arende where kalla = 'support' and signatur = 'support:projektvd:' || id7),
+                          'uppdrag', (select count(*) from agent_tasks));
+  insert into prov417 values (15, 'En omkörning av överlämningen till projekt-vd ger samma ärende, ingen dubblett, inga nya uppdrag och inget svar till testpersonen; rådslagets trigger på nytt rör inget',
+    zeus_support_till_projektvd_417(id7, 'omkörning') = s.arende_id
+    and (select count(*) from zeus_arende where kalla = 'support' and signatur = 'support:projektvd:' || id7) = 1
+    and (r ->> 'fore')::int = 1 and (select count(*) from agent_tasks) = (r ->> 'uppdrag')::int
+    and (select slutligt_svar is null and status = 'projektvd' from zeus_support_arende where id = id7));
+
+  -- 16. Kvittensen: bara samma projekts ärende räknas. Flyttas ärendet till ett annat projekt stängs supportärendet inte.
+  update zeus_arende set project_id = pp where id = s.arende_id;
+  update zeus_arende set status = 'stangd', stangd_at = now(), utfall = 'Fel projekt.' where id = s.arende_id;
+  n := (select case when x.status = 'projektvd' then 1 else 0 end from zeus_support_arende x where x.id = id7);
+  update zeus_arende set status = 'oppen', stangd_at = null, utfall = null, project_id = p where id = s.arende_id;
+  update zeus_arende set status = 'stangd', stangd_at = now(), utfall = 'Projekt-vd tog frågan.' where id = s.arende_id;
+  insert into prov417 values (16, 'Ett annat projekts ärende kvitterar aldrig; när samma projekts projekt-vd stänger ärendet stängs supportärendet utan svar med kvittensen som hinder',
+    n = 1 and (select status || ':' || coalesce(slutligt_svar, '-') || ':' || hinder from zeus_support_arende where id = id7)
+              = 'stangd:-:projekt-vd kvitterade (stangd: Projekt-vd tog frågan.)');
 
   -- 9. Ett svar som inte följer formen (för långt, okänd klass) ger hinder; inget skickas.
   id8 := pg_temp.ta_emot(p, 'test-8', 'Hur ofta uppdateras priset?');
