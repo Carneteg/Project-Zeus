@@ -2990,6 +2990,7 @@ class VaxelClient:
             "systemprompten innehåller annat än text": "format",
             "ett verktygssvar innehåller annat än text": "verktyg",
             "budgeten räcker inte för toppmodellen": "kvot",
+            "reservmodellen saknar verifierad behörighet för arbetsrollen": "saknad rollbehörighet",
             "unacknowledged_recent_failure": "okvitterat",
             "policy_lock_excludes_candidate": "lås",
             "utanför las_familjer": "lås",

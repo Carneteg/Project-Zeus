@@ -34,6 +34,7 @@
     "zeus_utskick_pausa": "rpc/zeus_utskick_pausa.args.schema.json",
     "zeus_utskick_svar_hanterad": "rpc/zeus_utskick_svar_hanterad.args.schema.json",
     "zeus_projekt_pausa": "rpc/zeus_projekt_pausa.args.schema.json",
+    "zeus_byggplan_sparra": "rpc/zeus_byggplan_sparra.args.schema.json",
     "zeus_projekt_hoj_budget": "rpc/zeus_projekt_hoj_budget.args.schema.json",
     "zeus_projekt_satt_scope": "rpc/zeus_projekt_satt_scope.args.schema.json",
     "zeus_projekt_satt_produktkrav": "rpc/zeus_projekt_satt_produktkrav.args.schema.json",
