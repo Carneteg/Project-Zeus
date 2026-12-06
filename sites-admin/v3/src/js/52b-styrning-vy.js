@@ -144,11 +144,26 @@ function styrForstaForsokHtml(ordrar){
   +'<p class="dampad">Plandelarnas första försök: godkända '+utfall.godkand+', underkända '+utfall.underkand+', stoppade '+utfall.stoppad+', pågående '+utfall.pagaende+'. Omförsök: '+(ordrar.length-forsta.size)+'.</p>'
   +'<p class="dampad">Källa: projektets byggordrar i alla planversioner. Andelen räknas på alla orderförsök, inklusive omförsök och pågående order.</p>';
 }
+function styrPlanSparrKandidat(d){
+ const p=d?.projekt?.data;
+ if(d?.version?.data!==true||d?.plan?.fel||p?.id!==d?.pid||p?.status!=='aktiv')return null;
+ const planer=d.plan?.data?.planer?.filter(x=>x.status==='godkand')||[];
+ return planer.length===1&&styrUuid(planer[0].id)?planer[0]:null;
+}
+function styrPlanSparrHtml(d){
+ const p=styrPlanSparrKandidat(d);
+ if(!p)return '';
+ return '<details><summary>Spärra godkänd byggplan</summary>'
+  +'<form class="formular styr-form" data-styr-form="plansparr" data-styr-projekt="'+esc(d.pid)+'" data-styr-plan="'+esc(p.id)+'" data-version="'+esc(p.version)+'">'
+  +'<p>Version '+esc(p.version)+' · '+kr(p.total_sek)+'. Inga nya delar startar från den här planen. Pågående delar avbryts inte. Projektet förblir aktivt.</p>'
+  +'<label>Varför spärras planen? <input name="orsak" minlength="3" maxlength="500" required></label>'
+  +'<button type="submit" class="farlig"'+styrAv()+'>Spärra planen</button></form></details>';
+}
 function styrPlanHtml(d){
  if(d.plan.fel)return styrOkand('Byggplan och byggordrar',d.plan.fel+'; planen är okänd, inte tom','styrPlan');
  const {planer,ordrar,kvar_sek}=d.plan.data,aktuell=planer.find(p=>p.status==='forslag')||planer.find(p=>p.status==='godkand')||planer[0];
  let h='<section class="kort" id="styrPlan"><h2>Byggplan och byggordrar</h2><p class="dampad">Zeus föreslår planen i delar; du godkänner den en gång. Därefter ger Zeus en order i taget inom budgeten. Kvar av byggbudgeten: <span class="num">'+kr(kvar_sek)+'</span>.</p>';
- h+=styrForstaForsokHtml(ordrar);
+ h+=styrForstaForsokHtml(ordrar)+styrPlanSparrHtml(d);
  if(!aktuell)return h+'<p class="dampad">Ingen byggplan ännu. Zeus föreslår en plan när projektet planeras.</p></section>';
  const [st,klass]=STYR_PLAN_STATUS[aktuell.status];
  h+='<div class="rad"><b>Version '+esc(aktuell.version)+'</b><span class="chip '+klass+'">'+esc(st)+'</span><span class="dampad">Total <span class="num">'+kr(aktuell.total_sek)+'</span> · '+esc(tid(aktuell.created_at))+'</span></div><p>'+esc(aktuell.motivering)+'</p>'

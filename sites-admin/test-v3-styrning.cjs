@@ -514,5 +514,6 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     await sida.ctx.vy(P);
     assert(sektion(sida.h(), 'styrPlan').includes('role="alert"') && !sida.h().includes('Spärrade planen'), 'okänd planstatus visas aldrig');
   }
+  await require('./test-v3-plan-sparr.cjs');
   console.log('test-v3-styrning: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
