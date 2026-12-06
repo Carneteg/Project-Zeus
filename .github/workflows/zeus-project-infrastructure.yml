@@ -38,3 +38,14 @@ jobs:
           ZEUS_BYGGARE_APP_ID: ${{ vars.ZEUS_BYGGARE_APP_ID }}
           ZEUS_BYGGARE_APP_KEY: ${{ secrets.ZEUS_BYGGARE_APP_KEY }}
         run: python -m cloud.provision
+      # 419: a build task in the error queue runs again when its project repository's main got a commit after the
+      # failure. Reads only the default branch head with the app's read token (contents, metadata); the database
+      # decides (blocked order only, approved plan, budget, emergency stop, never 03:00-03:45 Swedish time, at most two
+      # automatic reruns). Before migration 419 is installed the step ends without error.
+      - name: Rerun error-queue builds after a new commit on the project's main (419)
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ZEUS_BYGGARE_APP_ID: ${{ vars.ZEUS_BYGGARE_APP_ID }}
+          ZEUS_BYGGARE_APP_KEY: ${{ secrets.ZEUS_BYGGARE_APP_KEY }}
+        run: python -m cloud.felko_repo

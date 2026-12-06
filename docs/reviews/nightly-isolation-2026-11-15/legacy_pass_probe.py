@@ -256,6 +256,11 @@ def main():
                 # (tests/db/plan_sparr_418.sh). 418 only adds the owner's plan block (status sparrad), a guard in the build
                 # start and a clean abort in the cloud start, not the three legacy consumers measured here.
                 continue
+            if number == 419:
+                # 419 requires 418 (skipped above) and is tested on its own production-shaped base
+                # (tests/db/felko_omkorning_419.sh). It only adds new functions that rerun a build task from the error
+                # queue after a new commit on the project's main, not the three legacy consumers measured here.
+                continue
             if number == 412:
                 # 412 adds an hourly pg_cron job that moves a reconciled model connection (273) to its automatic control
                 # probe after 403's pulse, and 403 is skipped above. It does not touch the three legacy consumers measured

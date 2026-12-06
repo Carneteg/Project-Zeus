@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 409:2 410:2 415:4 411:2 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 409:2 410:2 415:4 411:2 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -463,6 +463,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 418 (ägarens planspärr: planstatus sparrad och en vakt i zeus_byggorder_starta) prövas på en egen driftlik bas med
   # 408, 409 och 410 i slutprovet (tests/db/plan_sparr_418.sh).
   if [ "$(basename "$f")" = "418_plan_sparr.sql" ]; then continue; fi
+  # 419 (felkön körs om när projektrepots main ändrats efter felet) kräver 418 och prövas på en egen driftlik bas med
+  # 408–412, 407 och 418 i slutprovet (tests/db/felko_omkorning_419.sh).
+  if [ "$(basename "$f")" = "419_felko_kor_om_vid_ny_main.sql" ]; then continue; fi
   # 411 (en byggorder utan granskare räknar inte fram granskarkandidaterna) ersätter 279:s zeus_granskare_valbar, som
   # skjuts upp ovan; den prövas på en egen driftlik bas i slutprovet (tests/db/granskarval_411.sh).
   if [ "$(basename "$f")" = "411_granskarval_utan_granskare.sql" ]; then continue; fi
@@ -2865,6 +2868,12 @@ if hoppa 415; then :; elif ! sh "$DIR/qa_415.sh" "$DB"; then echo "prov 415 miss
 # Självtestet 5/5 utan rader, beteendet 3/3, gröna sviter förblir gröna, återställningen ger före-lägets schema och 403:s
 # svep utan 412 fälls (tests/db/avstamd_anslutning_412.sh).
 if hoppa 412; then :; elif ! sh "$DIR/avstamd_anslutning_412.sh" "$DB"; then echo "prov 412 misslyckades" >&2; fail=1; fi
+# 419: ett byggs uppdrag i felkön körs om när projektrepots main fick en commit efter felet (Tobias 2026-12-06). På en
+# egen driftlik bas med 408–412, 407 och 418: självtestet 5/5 utan rader, beteendet 19/19 (kandidater och rättigheter,
+# ingen signal före felet, nödstopp, nattfönstret, spärrad plan, stoppad order, slut budget, pågående körning och CI-fel
+# ger ingen omkörning, en commit efter felet kör igen med orsak, taket två), gröna sviter förblir gröna, återställningen
+# ger före-lägets schema och fyra mutationer fälls (tests/db/felko_omkorning_419.sh).
+if hoppa 419; then :; elif ! sh "$DIR/felko_omkorning_419.sh" "$DB"; then echo "prov 419 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac

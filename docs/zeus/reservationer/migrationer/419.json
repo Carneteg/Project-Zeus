@@ -1,0 +1,8 @@
+{
+  "nummer": 419,
+  "agare": "claude",
+  "gren": "claude/felko-kor-om",
+  "pr": null,
+  "syfte": "Felkön körs om automatiskt (Tobias 2026-12-06, ordagrant: \"bygg rättningen så felkön körs om automatiskt\"). Ett byggs uppdrag i felkön efter byggarens stopp \"ordern går inte att bygga\" (zeus_felsignatur blockerad) körs om när projektrepots main fick en commit efter felko_at. Nya funktioner zeus_felko_nattfonster_419, zeus_felko_omkorning_hinder_419, zeus_felko_repo_kandidater_419 och zeus_felko_repo_signal_419 (service_role) och självtestet zeus_selftest_felko_omkorning_419; signalen från molnet: cloud/felko_repo.py som ett steg i zeus-project-infrastructure.yml. Ingen befintlig funktion ersätts. 411–418 är tagna (416 och 417 i öppna PR:er #1366 och #1367); inget öppet PR eller gren reserverar 419. Kräver Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, docs/zeus/CI.md och legacy_pass_probe.py.",
+  "status": "reserverad"
+}
