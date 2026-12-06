@@ -241,6 +241,20 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
     { const e = { ...d, zeus_byggplaner: [{ id: U(60), project_id: P, version: 4, status: 'ersatt' }, { id: U(61), project_id: P, version: 5, status: 'ersatt' }] };
       const t = await lagen(e); t.ctx.oppna('byggplan');
       assert(t.p().includes('data-karta-lage="info"') && t.p().includes('Ingen aktuell byggorder') && !t.p().includes('data-karta-lage="fel"'), 'bara ersatta planer ger ingen röd rad'); }
+    // 418: en spärrad plan bygger inget. Dess order är aldrig aktuell, som en ersatt plans; okänd status räknas inte heller.
+    { const sp = (st) => ({ ...d, zeus_byggplaner: [{ id: U(60), project_id: P, version: 4, status: st }], zeus_byggorder: [order(70, 60, 1, 'stoppad', { utfall: 'Planen spärrades', uppdaterad_at: T })] });
+      const t = await lagen(sp('sparrad'));
+      const senaste = (st) => vm.runInContext('kartaSenasteOrder(' + JSON.stringify(P) + ',{data:' + JSON.stringify({ planStatus: { [U(60)]: st }, galler: {}, ordrar: [order(70, 60, 1, 'stoppad')] }) + '})', t.ctx);
+      assert(senaste('sparrad') === null, 'enda ordern hör till en spärrad plan: ingen aktuell order');
+      assert(senaste('okand_status') === null && senaste(null) === null && senaste('ersatt') === null, 'okänd status och ersatt plan är fortsatt inte aktuella');
+      assert(['godkand', 'forslag', 'klar', 'avslagen'].every((st) => senaste(st)?.id === U(70)), 'godkänd, föreslagen, klar och avslagen plan oförändrade');
+      t.ctx.oppna('byggplan');
+      assert(t.p().includes('data-karta-lage="info"') && t.p().includes('planen är spärrad av ägaren') && !t.p().includes('data-karta-lage="fel"') && !t.h().includes('Planen spärrades'), 'spärrad plan: ingen aktuell order, inget rött');
+      // Spärrad gammal plan och en godkänd ny: den godkända planens order är aktuell även om den spärrade ändrats senare.
+      const m = { ...d, zeus_byggplaner: [{ id: U(60), project_id: P, version: 4, status: 'sparrad' }, { id: U(61), project_id: P, version: 5, status: 'forslag' }],
+        zeus_byggorder: [order(70, 60, 1, 'stoppad', { utfall: 'Planen spärrades', uppdaterad_at: T }), order(71, 61, 1, 'underkand', { utfall: 'Nya planens order' })] };
+      const u = await lagen(m); u.ctx.oppna('byggplan');
+      assert(u.p().includes('Nya planens order') && !u.p().includes('Planen spärrades'), 'blandad historik: nya planens order, inte den spärrade'); }
     // Första ordern granskas och auditen har ingen rad än: Senaste bygge visar ordern som info.
     { const f = { ...d, zeus_audit: d.zeus_audit.filter((a) => a.kontroll !== 'senaste_bygge'),
         zeus_byggplaner: [{ id: U(61), project_id: P, version: 5, status: 'godkand' }], zeus_byggorder: [order(71, 61, 1, 'granskas')] };

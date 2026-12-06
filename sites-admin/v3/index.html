@@ -7555,8 +7555,9 @@ const STYR_FALT={ansvarig:'Ansvarig',orsak:'Orsak',instruktion:'Instruktion',ver
 const STYR_MISSLYCKAD=['failed','cancelled','aborted'];
 const STYR_AKTIV=['pending','claimed','running','waiting_approval'];
 const STYR_MANDAT={...IDE_MANDAT,research:'Research'};
-// klar (230): alla delar är godkända; Zeus planerar nästa version själv.
-const STYR_PLAN_STATUS={forslag:['Förslag, väntar på ditt ja','hog'],godkand:['Godkänd','projekt'],klar:['Klar, alla delar godkända','projekt'],ersatt:['Ersatt',''],avslagen:['Avslagen','fel']};
+// klar (230): alla delar är godkända; Zeus planerar nästa version själv. sparrad (418): ägaren har spärrat planen,
+// den bygger inget förrän spärren hävs. Ingen status här ger någon knapp; ett ja ges bara för ett förslag i Beslutskön.
+const STYR_PLAN_STATUS={forslag:['Förslag, väntar på ditt ja','hog'],godkand:['Godkänd','projekt'],klar:['Klar, alla delar godkända','projekt'],ersatt:['Ersatt',''],avslagen:['Avslagen','fel'],sparrad:['Spärrad av ägaren, bygger inget','fel']};
 const STYR_ORDER_STATUS={planerad:['Planerad',''],byggs:['Byggs','projekt'],granskas:['Granskas','hog'],godkand:['Godkänd','projekt'],underkand:['Underkänd','fel'],stoppad:['Stoppad','fel']};
 const STYR_INST_PREFIX=['granskning.','bygge.','projekt.'];
 const STYR_UPPDRAG_MAX=500,STYR_UPPDRAG_BUDGET_MAX=500;
@@ -8598,7 +8599,7 @@ const TL_OBEKRAFTAT='Svaret kunde inte bekräftas. Åtgärden kan ha genomförts
 const TL_SIDA=30;
 const TL_TYP={planversion:'Planversion',byggorder:'Byggorder',forsok:'Försök',agarbeslut:'Ägarbeslut',overstyrning:'Överstyrning'};
 const TL_FALT=[['observation','Observation'],['bedomning','Bedömning'],['alternativ','Alternativ'],['beslut','Beslut'],['atgard','Åtgärd'],['resultat','Resultat'],['nasta_steg','Nästa steg'],['mandat','Mandat']];
-const TL_STATUS={godkand:['Godkänd','projekt'],underkand:['Underkänd','fel'],fel:['Fel','fel'],stoppad:['Stoppad','fel'],forslag:['Förslag','hog'],ersatt:['Ersatt',''],avslagen:['Avslagen','fel'],
+const TL_STATUS={godkand:['Godkänd','projekt'],underkand:['Underkänd','fel'],fel:['Fel','fel'],stoppad:['Stoppad','fel'],forslag:['Förslag','hog'],ersatt:['Ersatt',''],avslagen:['Avslagen','fel'],sparrad:['Spärrad','fel'],
  planerad:['Planerad',''],byggs:['Byggs','hog'],granskas:['Granskas','hog'],vantar:['Väntar','hog'],ja:['Ja','projekt'],nej:['Nej',''],verkstalld:['Verkställd','projekt'],misslyckad:['Misslyckad','fel'],
  inaktuell:['Inaktuell',''],omklassificerad:['Omklassificerad · ärende',''],galler:['Gäller','projekt'],planering_lagd:['Planering lagd','hog'],aktiv:['Aktiv','projekt'],pausad:['Pausad','fel'],pausar:['Pausas','hog'],begard:['Begärd','hog'],
  pagar:['Pågår','hog'],klar:['Klar','projekt'],avbruten:['Avbruten','']};
@@ -9967,7 +9968,7 @@ document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.tradForm)
 //    Codex läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'410',
+ migration:'418',
  datum:'2026-12-05',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Codex)
@@ -10452,11 +10453,14 @@ function kartaOrderForDel(r,B){
  return ordrar.filter(o=>o.project_id===r.project_id&&o.del_nr===r.ordning&&(g?o.plan_id===g:planStatus[o.plan_id]==='godkand'))
   .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0]||null;
 }
-// Senaste ordern för ett projekt: i den godkända planen, annars den senast ändrade som inte hör till en ersatt plan.
+// Senaste ordern för ett projekt: i den godkända planen, annars den senast ändrade i en plan med känd status som
+// varken är ersatt eller spärrad (418: en spärrad plan bygger inget, så dess order är inte aktuell). En okänd eller
+// saknad planstatus räknas inte som aktuell, så en framtida status måste tas ställning till här.
+const KARTA_AKTUELL_PLAN=['godkand','klar','forslag','avslagen'];
 function kartaSenasteOrder(pid,B){
  const {planStatus,ordrar}=B.data,egna=ordrar.filter(o=>o.project_id===pid)
   .sort((a,b)=>String(b.uppdaterad_at).localeCompare(String(a.uppdaterad_at)));
- return egna.find(o=>planStatus[o.plan_id]==='godkand')||egna.find(o=>planStatus[o.plan_id]&&planStatus[o.plan_id]!=='ersatt')||null; // okänd planstatus räknas inte som aktuell
+ return egna.find(o=>planStatus[o.plan_id]==='godkand')||egna.find(o=>KARTA_AKTUELL_PLAN.includes(planStatus[o.plan_id]))||null; // okänd planstatus räknas inte som aktuell
 }
 const KARTA_ORDER_ORD={planerad:'planerad',byggs:'byggs',granskas:'granskas',godkand:'godkänd',underkand:'underkänd',stoppad:'stoppad'};
 // Auditens Senaste bygge och granskning tar senaste avslutade ordern oavsett plan, så en stoppad order ur en
@@ -10476,8 +10480,9 @@ function kartaRattaSenasteBygge(audit,B){
   sedda.add(a.project_id);
   const o=kartaSenasteOrder(a.project_id,B);
   if(o)return rad(a,o);
-  // Läsningen lyckades men alla projektets ordrar hör till ersatta planer: ingen aktuell order, inget rött.
-  if(B.data.ordrar.some(x=>x.project_id===a.project_id))return {...a,lage:'info',bevis:'Ingen aktuell byggorder: planerna är ersatta'};
+  // Läsningen lyckades men alla projektets ordrar hör till ersatta eller spärrade planer: ingen aktuell order, inget rött.
+  const egna=B.data.ordrar.filter(x=>x.project_id===a.project_id);
+  if(egna.length)return {...a,lage:'info',bevis:egna.some(x=>B.data.planStatus[x.plan_id]==='sparrad')?'Ingen aktuell byggorder: planen är spärrad av ägaren och bygger inget':'Ingen aktuell byggorder: planerna är ersatta'};
   return a;
  });
  // Auditen har ingen rad förrän en order är avslutad. Ett projekts första order (planerad, byggs, granskas) visas ändå.
