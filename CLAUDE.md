@@ -1,6 +1,6 @@
 # Project Zeus — project instructions
 
-> Aktiv bemanning från 2026-11-22 följer [kanon i AGENTS.md](AGENTS.md). Codex samordnar. Claude, Kimi och Gemini är pausade.
+> Aktuell bemanning och tilldelning följer [AGENTS.md](AGENTS.md) och [ROLLER.md](docs/zeus/ROLLER.md). Claude och Codex är aktiva i Zeus tekniska utveckling; äldre paus- och samordningsbeskrivningar nedan är historik. Zeus leder portföljen och projekt-vd leder varje projekt enligt [operativt mandat](docs/zeus/OPERATIVT-MANDAT.md).
 
 **Arbetsregler och läsordning:** avsnittet "Arbetsregler och läsordning" i [`AGENTS.md`](AGENTS.md) gäller även Claude Code och går före äldre text här. Rolltexterna nedan (Codex samordnar 2026-11-07, Codex är ute 2026-11-16) är historik. Säkerhets-, budget-, mandat- och driftgrindar består.
 
@@ -8,13 +8,13 @@
 
 **Ägarbeslut 2026-11-10, slutför uppdraget först:** Ett påbörjat uppdrag slutförs till sin slutpunkt (levererat, verifierat och kvitterat i #143) eller till en redovisad blockerare. Kommer Tobias med en ny idé, ett nytt önskemål eller en ny uppgift under tiden: börja inte på det. Lägg in det i [`docs/zeus/IDEKO.md`](docs/zeus/IDEKO.md) och svara kort att det ligger på idékön och att du fortsätter med det pågående uppdraget. Undantag endast när Tobias uttryckligen skriver "avbryt", "pausa" eller "prioritera om", eller när det nya visar att det pågående uppdraget är farligt, felaktigt eller blockerat. När uppdraget är klart: redovisa väntande punkter i idékön och föreslå ordning; starta ingen punkt utan Tobias ja. Fullständig regel i `docs/zeus/IDEKO.md`.
 
-**Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](docs/zeus/KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
+**Granskning:** följ aktuell [kanon i AGENTS.md](AGENTS.md) och [AUTONOMI.md](docs/zeus/AUTONOMI.md). #681 är riskmodellens historiska grund och upphäver inte senare krav på fristående granskning, exakt head eller obligatorisk CI.
 
 Project Zeus is the project's name (formerly DesktopAgent). The frozen v1.0 files in `archive/v1.0-v1.1/` keep their internal DesktopAgent naming.
 
 ## The current plan — read before every new job
 
-*Historical since 2026-11-17: the reading order, the plan and the roles are in `AGENTS.md`, "Gällande ordning"; the current state is in `docs/zeus/KEDJELAGE.md`.* **Read [`docs/zeus/LAGE.md`](docs/zeus/LAGE.md) before starting any new job (owner decision, 2026-11-07).** It is the shared, current plan: what is live, what is merged but not live, what waits on whom, and the next steps. Codex updates it in a PR at every milestone so it is always the correct one. Where it disagrees with `STATUS.json` or the database, they win and the file is corrected. **The plan is information, not an assignment (owner decision, 2026-11-07):** no model or assistant acts on it (builds, reviews, merges, deploys or changes anything) without approval from Zeus's coordinator (Codex under the permanent owner decision of 2026-11-07 16:38, see `docs/OVERLAMNING.md`). Work starts only from an assignment the coordinator gave; an order or task already in Zeus's queue counts as approved, the plan itself never does. Propose instead of acting.
+Follow the reading order in [AGENTS.md](AGENTS.md). [KEDJELAGE.md](docs/zeus/KEDJELAGE.md) and verified release receipts describe state, not permission to act. Start from a valid assignment or an existing Zeus order within its mandate; a status file or roadmap is not an assignment. The old Codex-only assignment rule is historical.
 
 ## Zeus mission and governance — read first, every session
 
