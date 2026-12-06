@@ -54,8 +54,9 @@ const STYR_FALT={ansvarig:'Ansvarig',orsak:'Orsak',instruktion:'Instruktion',ver
 const STYR_MISSLYCKAD=['failed','cancelled','aborted'];
 const STYR_AKTIV=['pending','claimed','running','waiting_approval'];
 const STYR_MANDAT={...IDE_MANDAT,research:'Research'};
-// klar (230): alla delar är godkända; Zeus planerar nästa version själv.
-const STYR_PLAN_STATUS={forslag:['Förslag, väntar på ditt ja','hog'],godkand:['Godkänd','projekt'],klar:['Klar, alla delar godkända','projekt'],ersatt:['Ersatt',''],avslagen:['Avslagen','fel']};
+// klar (230): alla delar är godkända; Zeus planerar nästa version själv. sparrad (418): ägaren har spärrat planen,
+// den bygger inget förrän spärren hävs. Ingen status här ger någon knapp; ett ja ges bara för ett förslag i Beslutskön.
+const STYR_PLAN_STATUS={forslag:['Förslag, väntar på ditt ja','hog'],godkand:['Godkänd','projekt'],klar:['Klar, alla delar godkända','projekt'],ersatt:['Ersatt',''],avslagen:['Avslagen','fel'],sparrad:['Spärrad av ägaren, bygger inget','fel']};
 const STYR_ORDER_STATUS={planerad:['Planerad',''],byggs:['Byggs','projekt'],granskas:['Granskas','hog'],godkand:['Godkänd','projekt'],underkand:['Underkänd','fel'],stoppad:['Stoppad','fel']};
 const STYR_INST_PREFIX=['granskning.','bygge.','projekt.'];
 const STYR_UPPDRAG_MAX=500,STYR_UPPDRAG_BUDGET_MAX=500;

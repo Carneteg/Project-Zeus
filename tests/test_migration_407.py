@@ -186,8 +186,9 @@ class Borttagning407(unittest.TestCase):
         self.assertIn("if number == 407:", PROBE)
 
     def test_status(self):
-        self.assertIn("407", STATUS["ej_i_drift"])
-        self.assertNotIn("407", STATUS["i_drift"])
+        # I drift sedan 2026-12-05 (zeus-drift-godkand körning 47553755083, självtest 9/9).
+        self.assertNotIn("407", STATUS["ej_i_drift"])
+        self.assertIn("407", STATUS["i_drift"])
         d = STATUS["driftordning"]["407"]
         self.assertIn('"kör 1, 2 och 4" och sedan "kör borttagning 1–4"', d)
         self.assertIn("Kräver 230, 262, 264, 306, 341, 344, 357 och 388 i drift", d)
