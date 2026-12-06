@@ -1,0 +1,14 @@
+{
+  "id": "codex-vatten-planering-verktyg-409",
+  "vad": "Ta bort obundna Board-verktyg från repoläsarens planeringsanrop och namnge nekad rollbehörighet i arbetarens felmeddelande.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-granskare på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "pr": null,
+  "gren": "codex/vatten-planering-verktyg-409",
+  "kedjesteg": "G0, vattenprojektets riktningsuppgift 868433bb efter intern plan V1.",
+  "skrivomrade": "desktop_agent_v1_2.py endast _anthropic_tools, worker_v1_2.py endast VaxelClient._skipped_error, tests/test_repo_verktyg_327.py, tests/test_vaxel_ingen_modell.py samt egen uppdragsrad och överlämning.",
+  "lage": "Samordnat i #143 kommentar 7412978976. Claude äger drift och ordinarie återhämtning i 380ba15b.",
+  "klart": "Modellens begäran utelämnar obundna Board-scheman vid bunden repoläsning. Tillgängliga verktyg, roll, tokenram och Växelns gränser gäller. Arbetaren räknar den kända orsaken vid verkligt reservavslag."
+}
