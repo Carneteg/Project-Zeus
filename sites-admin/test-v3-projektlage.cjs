@@ -176,7 +176,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
   }
 
   // ---- (f) kantfall (Codex på #815): kön okänd, rad saknas, avvecklat, blandade källor ----
-  const ruta = (h) => { const i = h.indexOf('<h2>Väntar på dig</h2>'); assert(i >= 0, 'rutan Väntar på dig'); return h.slice(i, h.indexOf('</ul></div>', i)); };
+  const ruta = (h) => { const i = h.indexOf('<h2>Väntar på dig'); /* 420: rubriken har källans antal */ assert(i >= 0, 'rutan Väntar på dig'); return h.slice(i, h.indexOf('</ul></div>', i)); };
   {
     // Kön kan inte läsas: kön står som okänd, ärendet ur läget visas som ärende, och beslutet görs inte om till "Nästa steg".
     const d = bas(); d.zeus_beslutsko = [{ trasig: true }];
@@ -414,7 +414,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
       assert.strictEqual(hem.includes('fk-projektlage">Behöver dig<'), namn === 'sparr', namn + ': Hem säger Behöver dig bara för spärren');
       // Zeus just nu: rutan och cellen
       t = setup(d()); await t.ctx.vyKarta(); h = t.h();
-      const r = h.slice(h.indexOf('<h2>Väntar på dig</h2>'), h.indexOf('</ul></div>', h.indexOf('<h2>Väntar på dig</h2>')));
+      const r = h.slice(h.indexOf('<h2>Väntar på dig'), h.indexOf('</ul></div>', h.indexOf('<h2>Väntar på dig'))); /* 420: rubriken har källans antal */
       if (okand) assert(r.includes('<b>Projektens läge</b>') && !r.includes('Inget väntar på dig just nu'), namn + ': rutan säger okänt');
       if (namn === 'sparr') assert(r.includes('Häv nödstoppet'), namn + ': rutan visar spärren');
       if (namn !== 'dodad') { t.ctx.oppna('cell:' + P); const c = t.panel();

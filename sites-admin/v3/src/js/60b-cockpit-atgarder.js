@@ -221,15 +221,12 @@ vyCockpit=async function(){
  return ckAtgardOriginalVy();
 };
 ckBeslutStack=function(d){return ckAtgardHtml(d);};
-ckHuvud=function(d,...args){
- const b=ckAtgardsbild(d,ckAtgardData),v=b.antal.nu===null?'okänt':b.antal.nu;
- return ckAtgardOriginalHuvud(d,...args).replace(/<a href="#beslut" class="ck-raknare[^>]*>.*?<\/a>/,
-  '<a href="#cockpit" data-ck-atgarder class="ck-raknare'+(typeof v==='number'&&v>0?' har':'')+'"><b>'+esc(String(v))+'</b> behöver min åtgärd</a>');
-};
+// 420 (Tobias 2026-12-06, "En sanning"): rubrikens och översiktens antal byts inte längre mot åtgärdslistans eget tal.
+// De visar källans antal beslut som väntar på dig (zeus_agarlage), samma som menyn och Väntar på dig. Åtgärdslistan
+// nedan står kvar med sina grupper; länken "Åtgärder" leder dit.
+ckHuvud=function(d,...args){return ckAtgardOriginalHuvud(d,...args);};
 ckOverview=function(d){
- const b=ckAtgardsbild(d,ckAtgardData),v=b.antal.nu===null?'okänt':b.antal.nu;
- return ckAtgardOriginalOverview(d).replace(/<a href="#beslut"><i><\/i>[^<]* behöver ditt beslut<\/a>/,
-  '<a href="#cockpit" data-ck-atgarder><i></i>'+esc(String(v))+' behöver min åtgärd</a>');
+ return ckAtgardOriginalOverview(d).replace('</div>','<a href="#cockpit" data-ck-atgarder><i></i>Åtgärdslistan →</a></div>');
 };
 if(typeof document!=='undefined')document.addEventListener('click',event=>{
  if(event.target?.closest?.('[data-ck-atgarder]')){event.preventDefault();document.getElementById('ckAtgarder')?.scrollIntoView?.({block:'start'});}

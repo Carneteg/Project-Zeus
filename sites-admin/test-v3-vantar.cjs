@@ -8,6 +8,7 @@
 // som bara säger "avfärda uppdraget" i löptext, står som beslut).
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const html = fs.readFileSync(path.join(__dirname, 'v3/index.html'), 'utf8');
+const agarlage = require('./fixtur-agarlage.cjs');
 const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
   .replace(/^import \{ createClient \} from .*$/m, '');
 assert(html.includes(fs.readFileSync(path.join(__dirname, 'v3/src/js/41c-vantar.js'), 'utf8').split('\n')[0]), 'fliken finns i den byggda sidan');
@@ -90,6 +91,8 @@ const sb = { auth: { getSession: async () => ({ data: { session: null } }), onAu
   from: fraga, rpc: async (n) => {
     // Bara läs-RPC:n för projektens läge är tillåten; allt annat räknas som en skrivning.
     if (n === 'zeus_projektens_lage') { lasRpc.push(n); return fel.lage ? { data: null, error: { message: 'nej' } } : { data: D.lage, error: null }; }
+    // 420: källan zeus_agarlage är också en läs-RPC. D.agarlage saknas: 420 är inte i drift.
+    if (n === 'zeus_agarlage') { lasRpc.push(n); return fel.agarlage || !D.agarlage ? { data: null, error: { message: 'nej' } } : { data: D.agarlage, error: null }; }
     skrivningar.push('rpc:' + n); return { data: null, error: { message: 'nej' } }; } };
 const el = {};
 const element = (id) => (el[id] ||= { id, innerHTML: '', textContent: '', hidden: false, attrs: {}, addEventListener() {}, classList: { add() {}, remove() {}, toggle() {} },
@@ -401,17 +404,30 @@ const { api } = ctx;
   await assert.rejects(api.lasGrans(5), /tog för lång tid/, 'en läsning som hänger ger okänt');
   ctx.setTimeout = gammalTimeout; hang = {};
 
-  // 4. Vyn och menyns antal, utan någon skrivning.
+  // 4. Vyn och menyns antal, utan någon skrivning. 420: antalet och klassningen är källans (zeus_agarlage); sidan räknar
+  // inte själv. Källan byggs här med samma poster som sidans rader, så att paritet prövas.
+  const kallaAv = (b, antal) => ({ ...agarlage(), vantar: { antal, hanteras: b.hanteras.length, osakra: 0, avgjorda: 0, agarfragor_lasta: true, projekt_utan_lage: 0,
+    kallor: { ko: 0, lage: 0, drift: 0, arbete: 0, arende: 0 },
+    poster: b.rader.map((r) => ({ nyckel: r.id, kalla: r.id.split('-')[0], klass: r.klass, orsak: r.orsak || '', osaker: !!r.osaker })) } });
+  const b420 = api.bild(await api.las(), nu);
+  D.agarlage = kallaAv(b420, b420.antal);
   api.satRutt(api.rutt.vantar);
   await api.vy();
-  assert(element('vy').innerHTML.includes('beslut väntar på dig') && element('vy').innerHTML.includes('vantar-rad'), 'vyn ritas');
-  assert(api.menyAntal().includes('>13</span>') && !api.menyAntal().includes('hidden'), 'menyns antal räknar bara beslut');
+  assert(element('vy').innerHTML.includes('<span class="num">13</span> beslut väntar på dig') && element('vy').innerHTML.includes('vantar-rad'), 'vyn ritas med källans antal');
+  assert(!element('vy').innerHTML.includes('Inte i källan'), 'varje rad finns i källan');
+  assert(api.menyAntal().includes('>13</span>') && !api.menyAntal().includes('hidden'), 'menyns antal är källans');
+  // En av sidans egna listor fallerar: antalet är fortfarande källans, aldrig sidans egen räkning.
   fel = { zeus_arende: true };
   await api.vy();
-  assert(api.menyAntal().includes('>12</span>') && api.menyAntal().includes('en källa kunde inte läsas'), 'menyn utan "+", men etiketten säger läsfelet');
-  fel = { zeus_beslutsko: true };
+  assert(api.menyAntal().includes('>13</span>') && element('vy').innerHTML.includes('<span class="num">13</span> beslut väntar på dig'), 'antalet följer källan, inte sidans listor');
+  // En rad som källan inte har räknas inte.
+  fel = {};
+  D.agarlage = { ...D.agarlage, vantar: { ...D.agarlage.vantar, antal: 12, poster: D.agarlage.vantar.poster.filter((p) => p.nyckel !== 'drift-357') } };
   await api.vy();
-  assert(api.menyAntal().includes('>?</span>'), 'oläst kö ger "?" i menyn, aldrig 0');
+  assert(element('vy').innerHTML.includes('Inte i källan · räknas inte') && api.menyAntal().includes('>12</span>'), 'en rad utanför källan räknas inte');
+  fel = { agarlage: true };
+  await api.vy();
+  assert(api.menyAntal().includes('>?</span>') && element('vy').innerHTML.includes('<span class="num">?</span> beslut väntar på dig'), 'oläst källa ger "?" i menyn och fliken, aldrig 0');
   fel = {};
   // Ett sent bakgrundssvar skriver inte över ett nyare antal.
   api.satRutt(api.rutt.hem);
@@ -424,12 +440,12 @@ const { api } = ctx;
   assert.deepEqual({ ...api.senast() }, { n: 3, kant: true }, 'nyare antal står kvar');
   void p;
   api.satRutt(api.rutt.vantar);
-  D = { zeus_beslutsko: [], zeus_agarbeslut: [], lage: [], zeus_byggplaner: [], board_projects: [], zeus_pagar_nu: [], zeus_arbetslage: [], zeus_arende: [] };
+  D = { zeus_beslutsko: [], zeus_agarbeslut: [], lage: [], zeus_byggplaner: [], board_projects: [], zeus_pagar_nu: [], zeus_arbetslage: [], zeus_arende: [], agarlage: agarlage({ vantar: 0, hanteras: 0 }) };
   await api.vy();
   assert(element('vy').innerHTML.includes('Inget väntar på dig just nu.'), 'tomt när allt lästes: ' + element('vy').innerHTML.slice(0, 300));
   assert(api.menyAntal().includes(' hidden'), 'verifierat noll döljer menyns antal');
   assert.deepEqual(skrivningar, [], 'fliken skriver aldrig');
-  assert(lasRpc.length > 0 && lasRpc.every((n) => n === 'zeus_projektens_lage'), 'bara läs-RPC:n för projektens läge');
+  assert(lasRpc.length > 0 && lasRpc.every((n) => n === 'zeus_projektens_lage' || n === 'zeus_agarlage'), 'bara läs-RPC:erna för projektens läge och källan (420)');
   assert(!/sb\.rpc\(|\.insert\(|\.update\(|\.upsert\(|\.delete\(/.test(fs.readFileSync(path.join(__dirname, 'v3/src/js/41c-vantar.js'), 'utf8')), 'ingen skrivväg i källan');
   console.log('test-v3-vantar: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
