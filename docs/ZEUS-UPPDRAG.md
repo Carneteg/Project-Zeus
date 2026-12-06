@@ -2,7 +2,7 @@
 Version: 2.1
 Beslutad av: Tobias Carneteg
 Gäller från: 2026-10-16, Europe/Stockholm
-Status: v2.0 ersätter avsnitt A i v1.3 där de krockar. v1.3 och dess ändringslista (B1–B12) står kvar nedan som historik och gäller där v2.0 inte säger annat. SQL-villkoret gäller oförändrat. Från 2026-10-19 får mergade migrationer som inte är destruktiva installeras utan nytt ja (se "Driftsättning av mergade migrationer").
+Status: läs [gällande AGENTS-kanon](../AGENTS.md), [AUTONOMI](zeus/AUTONOMI.md) och det operativa uppdraget nedan först. v1.3 och tidigare införandeordningar bevaras för spårbarhet, inte för att ge separata budget-, behörighets- eller driftmandat. För installation gäller den aktuella [driftprocessen](zeus/DRIFT.md), inte historiska instruktioner.
 Källa: Tobias förtydligande i Claude-chatten 2026-10-16.
 
 **Autonomi från 2026-11-05:** [zeus/AUTONOMI.md](zeus/AUTONOMI.md) gäller före allt i detta dokument där de krockar. Zeus beslutar själv om interna saker inom taken (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B), och nycklar, konton, destruktiv SQL, nödstopp och höjning av totaltaket kräver alltid en människa (BK-C). Där texten nedan kräver Tobias klick för ett BK-A-beslut gäller AUTONOMI.md.
@@ -76,8 +76,11 @@ Zeus hämtar och tar emot idéer som Tobias godkänner. När en idé är godkän
    - kalla utskick till företag inom utskicksbudgeten (efter Tobias granskning av första omgången).
 5. **Uppföljning:** varje projekt får en veckorapport mot budget och stoppvillkor. Zeus stoppar själv ett internt projekt som inte når sitt mål och loggar beslutet (BK-A, ändrat 2026-11-05).
 
-### Driftsättning av mergade migrationer (Tobias 2026-10-19)
-Claude och ChatGPT/Codex får installera en migration i produktion utan att fråga Tobias igen när alla villkor nedan är uppfyllda:
+### Historik: driftsättning av mergade migrationer (2026-10-19)
+
+> Historiskt förfarande. Följ aktuell [driftprocess](zeus/DRIFT.md), [AGENTS-kanon](../AGENTS.md) och [AUTONOMI](zeus/AUTONOMI.md). Listan nedan återger den dåvarande ordningen och ska inte användas som instruktion för direktskrivning i produktion.
+
+Då gällde följande villkor för Claude och ChatGPT/Codex:
 1. **Mergad:** migrationen är mergad till main, av Tobias eller av Zeus enligt BK-A i [zeus/AUTONOMI.md](zeus/AUTONOMI.md) (ändrat 2026-11-05). Den som installerar använder exakt filen från merge-commiten och jämför den med den granskade versionen.
 2. **Grön CI:** alla kontroller är gröna på den commit som mergades.
 3. **Inte destruktiv:** migrationen tar inte bort eller skriver över befintlig data. DROP, DELETE eller TRUNCATE mot riktiga rader, UPDATE av befintliga rader, ALTER … DROP och omdöpning av kolumner eller tabeller räknas som destruktivt. Sådana migrationer följer SQL-villkoret: visad SQL, torrkörning och Tobias uttryckliga ja. Följande räknas inte som destruktivt:
@@ -112,8 +115,15 @@ Claude och ChatGPT/Codex får installera en migration i produktion utan att frå
   - laglig grund är berättigat intresse (B2B); mottagare som inte svarar avidentifieras efter 6 månader, och den rensningen godkänns av Tobias enligt SQL-villkoret.
 - Intäkter tillhör Tobias. Zeus flyttar aldrig pengar från kontot. Utbetalningar och återbetalningar går via Tobias (BK-C).
 - Ändringar i Zeus egen kod mergar Zeus enligt villkoren för BK-A i [zeus/AUTONOMI.md](zeus/AUTONOMI.md). Ändringar i Zeus regler och i AUTONOMI.md kräver Tobias klick. Produktens egen kod publicerar Zeus inom mandatet; första offentliga publiceringen är BK-B.
+> **Historik om budget:** De tidigare beloppen och cellundantaget i migrationerna 177/235 ger inget aktuellt spenderingsmandat. Läs gällande projektmandat, budgetspärrar och [AUTONOMI](zeus/AUTONOMI.md). Ägarens tidigare beslut återges nedan för spårbarhet.
+
+<details>
+<summary>Historiska belopp och cellregler från migration 177/235</summary>
+
 - **Zeus egen cell har inget penningtak** (Tobias 2026-11-05: "Zeus är det viktigaste av allt så det har obegränsat tak av pengar. Den är ju hjärnan."). Det genomförs i migration 235. Kvar för Zeus finns skydd mot loopar, larm om takten (500 kr per timme, bara ett meddelande) och nödstoppet. Tills 235 är i drift ligger spärren för arbetsytan zeus kvar.
 - **Projektens tak:** totaltaket 2 500 kr i månaden (Tobias 2026-10-29, migration 177) och de andra penningtaken gäller projekten. Uppdelningen zeus 1 500 kr och projekt 1 000 kr från 177 ersätts av 235. Där texten nedan anger 500 kr i månaden gäller detta.
+
+</details>
 - Nödstopp, budgettak som databastriggers, SQL-villkoret och hemligheter i Vault gäller som förut.
 
 ### Vad som ändras i v1.3
