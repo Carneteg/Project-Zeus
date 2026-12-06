@@ -143,8 +143,14 @@ class Borttagning407(unittest.TestCase):
         kropp = re.search(r"\$test407\$(.*?)\$test407\$;", SQL, re.S).group(1)
         self.assertEqual(len(re.findall(r"(?m)^  test := '\d+\. ", kropp)), 9)
         for s in ("zeus_selftest_beteende_262", "zeus_selftest_g0_388", "zeus_selftest_fasgrind_357",
-                  "zeus_selftest_halsa_341", "zeus_selftest_reservation_264", "zeus_selftest_underlagshinder_306"):
+                  "zeus_selftest_reservation_264", "zeus_selftest_gamla_larm_309",
+                  "zeus_selftest_kvitto_startvag_287", "zeus_selftest_startvag_paus_294"):
             self.assertIn("'%s'" % s, SQL)
+        # Driftflödets torrkörning väntar högst 120 s: de långsamma sviterna (230, 252, 306, 341, 343; cirka 139 s i
+        # drift) får inte köras inifrån 407:s självtest.
+        for s in ("zeus_selftest_halsa_341", "zeus_selftest_nasta_steg_230", "zeus_selftest_rokprov_343",
+                  "zeus_selftest_inga_smatak_252", "zeus_selftest_underlagshinder_306"):
+            self.assertNotIn("'%s'" % s, SQL)
         self.assertIn("revoke all on function public.zeus_selftest_borttagning_407() from public, anon, authenticated;", SQL)
         self.assertIn("security definer set search_path = public, pg_temp", SQL)
 
@@ -180,8 +186,9 @@ class Borttagning407(unittest.TestCase):
         self.assertIn("if number == 407:", PROBE)
 
     def test_status(self):
-        self.assertIn("407", STATUS["ej_i_drift"])
-        self.assertNotIn("407", STATUS["i_drift"])
+        # I drift sedan 2026-12-05 (zeus-drift-godkand körning 47553755083, självtest 9/9).
+        self.assertNotIn("407", STATUS["ej_i_drift"])
+        self.assertIn("407", STATUS["i_drift"])
         d = STATUS["driftordning"]["407"]
         self.assertIn('"kör 1, 2 och 4" och sedan "kör borttagning 1–4"', d)
         self.assertIn("Kräver 230, 262, 264, 306, 341, 344, 357 och 388 i drift", d)

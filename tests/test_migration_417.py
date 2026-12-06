@@ -106,10 +106,10 @@ class Migration417(unittest.TestCase):
     def test_listorna(self):
         self.assertIn("417", STATUS["ej_i_drift"])
         self.assertNotIn("417", STATUS["i_drift"])
-        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 416:3 417:4 (?:\d{3}:\d )*401:2"$')
+        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 416:2 417:3 (?:\d{3}:\d )*401:2"$')
         self.assertIn("417_support.sql", KEDJA)
         self.assertIn("support_417.sh", KEDJA)
-        self.assertIn("364, 417, 386, 415, 388, 404 |", CI)
+        self.assertIn("390, 417, 392, 405, 395, 403 |", CI)
         self.assertEqual(RESERVATION["nummer"], 417)
         self.assertEqual(RESERVATION["gren"], "claude/support-roll-414")
 

@@ -13,7 +13,7 @@
     "Codex webbläsarprov och kundpanel (#1218, #1249) läses, ändras inte"
   ],
   "kraver_tobias": "Ja: drift-ja per migration 12 december (ny trigger, cron och rollmandat).",
-  "lage": "415 i utkast-PR #1364, 416 i #1366 (staplad på 415), 417 i #1367 (staplad på 416). Första fristående granskningen gav rättningar (415 försöksgräns, 416 dubblettspärr, 417 svepet); rättade och gröna lokalt på PG16: beteende 14/14 vardera, sju, sju och åtta mutationer, återställning till före-lägets schema. Väntar ny fristående granskning, CI (etiketten klar-for-merge) och drift 12 december.",
+  "lage": "415 mergad (#1364, ca7c8284), 416 mergad (#1366, b7b6eb33). 417 i #1367 (bas main sedan 2026-12-06; slutprovet i slut-3, som var kortast på #1366). Väntar fristående granskning, CI och drift direkt efter merge (Tobias 2026-12-05: \"Ja, direkt efter merge\") via zeus-drift-godkand.",
   "gren": "claude/qa-roll-412",
   "pr": 1364
 }

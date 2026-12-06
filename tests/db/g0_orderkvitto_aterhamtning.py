@@ -24,6 +24,12 @@ select jsonb_build_object('orders',(select count(*) from zeus_byggorder where pr
     assert before["cases"] == 0
     assert rpc("zeus_projektledare_start_390")["lage"] == "redo"
     initial = rpc("zeus_projektledare_steg_390")
+    # 410 (ägargrinden per åtgärdsklass): ett väntande affärskort stoppar bara hela projektledaren när dess klass är
+    # okand. Avsiktsfrågan (riktning) blir ett hinder hos tobias, och 390 går vidare till slutbeviset. Utan 410 väntar
+    # projektledaren på kortet i ordinarie beslutskö som förut.
+    if db.json("select to_jsonb(to_regprocedure('public.zeus_agarkort_atgardsklass_410(text,text,uuid)') is not null);"):
+        assert initial["lage"] == "vantar_slutbevis", initial
+        return prove_recovery_410(db, fixture, plan, order, before, counts, rpc, initial)
     assert initial["lage"] == "vantar_agare" and initial["orsak"] == "affarsbeslut_i_ordinarie_beslutsko", initial
     decision_id = initial["agarbeslut_id"]
     question = db.json("""
@@ -50,6 +56,61 @@ commit;""",id=plan["plan"])
           "nya_kvittoarenden":counts()["cases"]-before["cases"],"nya_produktsidesordrar":counts()["orders"]-before["orders"],
           "nya_ägarfrågor":counts()["questions"]-before["questions"]}, ensure_ascii=False),flush=True)
     return answer_existing_intent(db, fixture, plan, order, decision_id, before, counts, rpc)
+
+
+def prove_recovery_410(db, fixture, plan, order, before, counts, rpc, initial):
+    project = fixture["project"]
+    assert initial["orsak"] == "byggdelarnas_leveranskvitton_saknas" and not initial["agarbeslut_id"], initial
+    assert not initial["arende_id"] and counts() == before, initial
+    cards = db.json("""
+select coalesce(jsonb_agg(jsonb_build_object('id',b.id,'bunt',b.bunt,'kategori',b.kategori,
+  'klass',public.zeus_agarkort_atgardsklass_410(b.kategori,b.rubrik,b.byggplan_id),
+  'hinder',(select jsonb_build_object('agare',h.agare,'klass',h.atgardsklass,'kriterium',h.klart_kriterium)
+            from zeus_projektledare_hinder_410 h where h.project_id=b.project_id and h.status='oppen'
+             and h.ref->>'agarbeslut_id'=b.id::text limit 1)) order by b.skapad_at), '[]'::jsonb)
+from zeus_agarbeslut b where b.project_id=:'p'::uuid and b.status='vantar' and b.beslutsklass='affar';
+""", p=project)
+    print("G0 väntande affärskort efter 410: " + json.dumps(cards, ensure_ascii=False), flush=True)
+    assert cards and all(c["klass"] != "okand" for c in cards), cards
+    assert [c["klass"] for c in cards if c["bunt"] == "agarens_avsikt"] == ["riktning"], cards
+    missing = db.json("select zeus_projektslut_kvitton_390(:'p'::uuid,:'plan'::uuid);",p=project,plan=plan["plan"])
+    row, = missing["saknas"]
+    assert row["order_id"] == order["id"] and row["hinder"] == "ofullstandigt_kvitto" and not row["moln_aktivt"]
+    assert db.json("select count(*) from zeus_arende where project_id=:'p'::uuid and kalla='projektslut_verifiering';",p=project)==0
+    # Flytta endast den avslutade planens provklocka över 390:s uttryckliga sexminutersgräns.
+    db.execute("""begin;
+select set_config('zeus.byggorder_fn','1',true);
+update zeus_byggplaner set klar_at=now()-interval '6 minutes 1 second'
+where id=:'id'::uuid and status='klar' and klar_at is not null;
+commit;""",id=plan["plan"])
+    first = rpc("zeus_projektledare_steg_390")
+    second = rpc("zeus_projektledare_steg_390")
+    assert first["lage"] == second["lage"] == "vantar_slutbevis", (first, second)
+    assert first["arende_id"] and first["arende_id"] == second["arende_id"]
+    assert counts()["orders"] == before["orders"] and counts()["questions"] == before["questions"]
+    assert counts()["cases"] == before["cases"] + 1
+    case = db.json("""
+select jsonb_build_object('id',id,'kalla',kalla,'klass',klass,'ansvarig',ansvarig,
+  'plan',underlag->>'plan_id','saknas',underlag->'saknade_orderkvitton')
+from zeus_arende where id=:'c'::uuid and project_id=:'p'::uuid;
+""", c=first["arende_id"], p=project)
+    assert case["kalla"] == "projektslut_orderkvitto" and case["klass"] == "arbete" and case["ansvarig"] == "codex", case
+    assert case["plan"] == plan["plan"] and [r["order_id"] for r in case["saknas"]] == [order["id"]], case
+    print("G0 återhämtning 390 med 410: " + json.dumps(
+        {"läge": first["lage"], "väntande_kort": cards, "saknas": row["saknas"], "samma_arende_vid_omstart": case,
+         "nya_produktordrar": 0, "nya_ägarfrågor": 0, "produkt_slutattesterad": False},
+        ensure_ascii=False), flush=True)
+    # Ägaren svarar på den väntande avsiktsfrågan som förut; nästa baslinje bygger på de nio svaren.
+    intent_card, = [c for c in cards if c["bunt"] == "agarens_avsikt"]
+    assert intent_card["hinder"] and intent_card["hinder"]["agare"] == "tobias", cards
+    intent = intent_card["id"]
+    answered = answer_existing_intent(db, fixture, plan, order, intent, before, counts, rpc)
+    assert answered["id"] == case["id"], (answered, case)
+    assert db.json("""
+select count(*) from zeus_projektledare_hinder_410 where project_id=:'p'::uuid and status='oppen'
+ and ref->>'agarbeslut_id'=:'d';
+""", p=project, d=intent) == 0
+    return answered
 
 
 def answer_existing_intent(db, fixture, plan, order, decision, before, counts, rpc):
