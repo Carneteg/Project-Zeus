@@ -6,10 +6,12 @@ let kartaData=null;
 // niva -> [etikett, chipklass]. Grönt ok, gult väntar på dig eller varning, rött fel.
 const KARTA_LAGE={ok:['Allt ok','projekt'],vantar:['Väntar på dig','hog'],varning:['Varning','hog'],fel:['Fel','fel'],okand:['Okänt','fel'],info:['Inget att mäta','']};
 const kartaAntal=(n,en,flera)=>n+' '+(n===1?en:flera);
+// 420: felköns antal ur källan (zeus_agarlage), null när den inte kunde läsas.
+function kartaFelkoN(D){return D?.agarlage?.data?alFelkoAntal(D.agarlage.data):null;}
 // En åtgärd som text och länk. n lägger till antalet ur datan: 'ko' (väntar i beslutskön) eller 'felko'.
 function kartaAtgardText(a){
  if(!a||!a.t||!a.h)return null;
- const n=a.n==='ko'?kartaData?.ko?.data?.length:a.n==='felko'?kartaData?.felko?.data?.length:0;
+ const n=a.n==='ko'?kartaData?.ko?.data?.length:a.n==='felko'?kartaFelkoN(kartaData):0;
  return [a.t+(n>0?' ('+n+(a.n==='ko'?' väntar':' fastnade')+')':''),a.h];
 }
 function kartaUnika(lista){const sett=new Set();return lista.filter(a=>{const k=a.t+'|'+a.h;if(sett.has(k))return false;sett.add(k);return true;});}
@@ -48,10 +50,12 @@ function kartaKortLage(d,D){
   const n=D.ko.data?.length||0;
   ut.lage=D.ko.fel?okand('Beslutskön',D.ko):n?{niva:'vantar',text:kartaAntal(n,'fråga väntar','frågor väntar')+' på ditt svar i beslutskön.'}:{niva:'ok',text:'Inget väntar på ditt svar.'};
  }else if(k==='felko'){
-  const n=D.felko.data?.length||0;
-  if(D.felko.fel)ut.lage=okand('Felkön',D.felko);
-  else if(n){ut.lage={niva:'fel',text:n+' uppdrag har fastnat i felkön.'};
-   ut.fel=[{vad:n+' uppdrag kom inte vidare efter alla omförsök. Senast: '+String(D.felko.data[0].mal||D.felko.data[0].id).slice(0,120)+'.',
+  // 420: antalet är källans count(*), inte listans längd (listan är de 50 senaste).
+  const n=kartaFelkoN(D);
+  if(n===null)ut.lage=okand('Felköns antal',{fel:D.agarlage?.fel||'källan zeus_agarlage'});
+  else if(D.felko.fel&&n)ut.lage={niva:'fel',text:n+' uppdrag har fastnat i felkön. Listan kunde inte läsas ('+D.felko.fel+').'};
+  else if(n){const f0=D.felko.data?.[0];ut.lage={niva:'fel',text:n+' uppdrag har fastnat i felkön.'};
+   ut.fel=[{vad:n+' uppdrag kom inte vidare efter alla omförsök.'+(f0?' Senast: '+String(f0.mal||f0.id).slice(0,120)+'.':''),
     nasta:'Stoppvakten frågar dig om varje fastnat uppdrag i beslutskön. Svara där, eller öppna felkön i Läge och drift och välj Kör igen.'}];}
   else ut.lage={niva:'ok',text:'Inga uppdrag har fastnat.'};
  }else if(k==='instr'){

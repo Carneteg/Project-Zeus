@@ -100,8 +100,11 @@ const sek = (ms) => Math.round(ms / 1000);
   // På Hem läses dessutom självständighetskortet (364, zeus_sjalvstandighet_dygn) i en egen bakgrundsslinga högst
   // var 5:e minut: 2 läsningar till på 10 minuter, alltså 4 bakgrundsläsningar på Hem (notiskön 2 och kortet 2).
   // Menyns antal läses på alla flikar och ryms redan i 20 × första läsningen. Cockpit läser inte kortet, så N ändras inte.
-  const VANTAR_LAS = 9;
-  const N_COCKPIT = 740;
+  // 420: menyns antal är källans (zeus_agarlage, en läsning); de nio källorna läses fortfarande för projektsidornas räl.
+  const VANTAR_LAS = 10;
+  // 420: Cockpit läser källan zeus_agarlage en gång per läsning (36 källor): 20 × 36 + 2 + 2 × 10 = 742; taket höjs
+  // med en källa per läsning till 760 (76 per minut), som fortfarande inte rymmer en extra omläsning (36).
+  const N_COCKPIT = 760;
   {
     // Menyns antal läser VANTAR_LAS källor, direkt efter inloggningen och genom läsrytmen (ingen egen timer).
     const s = setup({ rutt: 'hem' });

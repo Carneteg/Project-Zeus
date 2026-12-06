@@ -37,7 +37,7 @@ En etikett som inte är `klar-for-merge` startar också en körning (GitHub kan 
 |---|---|---|
 | `bas` | Alla migrationer med proven i nummerloopen, alla `zeus_selftest_*`, de parallella blocken (271–318, 319, 320, 315–322, 328) och de tre samtidighetsproven (099, 146, 5000 kr) | 24–43 min |
 | `slut-1` | Basen, sedan slutproven 357, 361, 363, 367, 407, 377, 408, 399, 400 | 27–45 min |
-| `slut-2` | Basen, sedan 339, 341, 412, 352, 356, 373, 416, 907, 411, 385, 409, 410, 384, 401 | 27–45 min |
+| `slut-2` | Basen, sedan 339, 341, 412, 352, 420, 356, 373, 416, 907, 411, 385, 409, 410, 384, 401 | 27–45 min |
 | `slut-3` | Basen, sedan 343, 344, 348, 350, 353, 375, 376, 358, 389, 390, 392, 405, 395, 403 | 27–45 min |
 | `slut-4` | Basen, sedan 332, 336, 337, 340, 342, 347, 349, 354, 355, 364, 365, 366, 418, 386, 415, 388, 404 | 27–45 min |
 
@@ -48,6 +48,8 @@ Fem delar kostar fler Actions-minuter per full körning än ett jobb (ungefär 1
 410 (egen driftlik bas som 405:s, med 408 och 409, och tio mutationsprov, cirka 4 minuter lokalt på PG16) lades i `slut-2`, som hade mest marginal på de senast redovisade körningarna (43 minuter mot 68–75 för de andra). Numret står före 384 och 401 i tabellen och före 401 i `SLUTPROV`, så att raden fortfarande slutar på "384, 401 |" och `SLUTPROV` på 401. 409 (#1339) står närmast före 410 i båda listorna.
 
 418 (egen driftlik bas som 410:s, med 408, 409 och 410, fem mutationsprov och ett sparat ångerprov, cirka 4,5 minuter lokalt på PG16 med basbygget) lades i `slut-4`, eftersom `slut-2` redan har 409 och 410 och `slut-1` och `slut-3` ligger närmast gränsen. Numret står före 386 i tabellen, så att raden fortfarande slutar på "388, 404 |", och efter 386 i `SLUTPROV`, så att listan fortfarande slutar på "409:2 410:2 401:2" som 410:s listprov kräver.
+
+420 (egen driftlik bas som 418:s, med 382–418 i driftens ordning, eftersom kedjan saknar 341:s zeus_halsa och andra slutprovs vyer; basen, installationen, beteendet, återställningen och fem mutationsprov tar cirka 40 sekunder lokalt på PG16) lades i `slut-2` efter 352, mitt i raden, så att listproven för 412 ("339, 341, 412, "), 411 och 410 (slutet "384, 401 |" och `SLUTPROV` på 401) står kvar.
 
 411 (egen driftlik bas som 410:s, med 410, och ett mutationsprov; installationen och provet tar sekunder, basen några minuter) lades i `slut-2` före 385, så att raden fortfarande slutar på "385, 409, 410, 384, 401 |" och `SLUTPROV` på 401.
 

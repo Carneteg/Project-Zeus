@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_agarlage.response.v1.json",
+  "title": "RPC zeus_agarlage(): en sanning för ägarens tal (420)",
+  "description": "En källa för det ägaren ser: väntande beslut med en klassning (vantar.antal), felköns count(*) (felko.antal), hälsan, driftstatusen med pulsskydd (en tid före 1970-01-02 är null och puls vilar_eller_okand), station (313: ide..mal) och fas (board_projects.phase) per projekt, kostnaden med totaltaket (budget.manadstak_totalt_sek) och Zeus egen drift (zeus_workspaces.monthly_budget_sek), och områdena Vakter, Bygge och moln och Granskning och PR. Okänt är null, aldrig 0.",
+  "type": "object",
+  "required": ["version", "genererad_at", "vantar", "felko", "halsa", "drift", "projekt", "kostnad", "omraden", "motsagelser"],
+  "properties": {
+    "version": {"const": 420},
+    "genererad_at": {"type": "string"},
+    "vantar": {
+      "type": "object",
+      "required": ["antal", "hanteras", "kallor", "poster"],
+      "properties": {
+        "antal": {"type": "integer", "minimum": 0},
+        "hanteras": {"type": "integer", "minimum": 0},
+        "osakra": {"type": "integer", "minimum": 0},
+        "avgjorda": {"type": "integer", "minimum": 0},
+        "agarfragor_lasta": {"type": "boolean"},
+        "projekt_utan_lage": {"type": "integer", "minimum": 0},
+        "kallor": {
+          "type": "object",
+          "required": ["ko", "lage", "drift", "arbete", "arende"],
+          "properties": {
+            "ko": {"type": "integer", "minimum": 0},
+            "lage": {"type": "integer", "minimum": 0},
+            "drift": {"type": "integer", "minimum": 0},
+            "arbete": {"type": "integer", "minimum": 0},
+            "arende": {"type": "integer", "minimum": 0}
+          }
+        },
+        "poster": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["nyckel", "kalla", "klass", "orsak", "osaker"],
+            "properties": {
+              "nyckel": {"type": "string", "minLength": 1, "maxLength": 200},
+              "kalla": {"enum": ["ko", "lage", "drift", "arbete", "arende"]},
+              "klass": {"enum": ["beslut", "hanteras"]},
+              "orsak": {"type": "string", "maxLength": 1200},
+              "osaker": {"type": "boolean"}
+            }
+          }
+        }
+      }
+    },
+    "felko": {
+      "type": "object",
+      "required": ["antal", "per_arbetsyta"],
+      "properties": {
+        "antal": {"type": "integer", "minimum": 0},
+        "per_arbetsyta": {"type": "object"},
+        "kalla": {"type": "string"}
+      }
+    },
+    "halsa": {
+      "type": "object",
+      "required": ["regler", "roda"],
+      "properties": {
+        "regler": {"type": "array", "items": {"type": "object", "required": ["regel", "lage"]}},
+        "roda": {"type": "integer", "minimum": 0},
+        "kalla": {"type": "string"}
+      }
+    },
+    "drift": {
+      "type": "object",
+      "required": ["delar", "fel"],
+      "properties": {
+        "delar": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "required": ["del", "lage", "kontrollerad_at", "puls"],
+            "properties": {
+              "kontrollerad_at": {"type": ["string", "null"]},
+              "puls": {"enum": ["vilar_eller_okand", null]}
+            }
+          }
+        },
+        "genererad_at": {"type": ["string", "null"]},
+        "fel": {"type": ["string", "null"]},
+        "kalla": {"type": "string"}
+      }
+    },
+    "projekt": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["project_id", "projekt", "station", "station_nr", "fas", "fas_steg", "motsagelser"],
+        "properties": {
+          "project_id": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+          "projekt": {"type": ["string", "null"]},
+          "station": {"enum": ["ide", "baslinje", "byggplan", "bygg", "mal", null]},
+          "station_nr": {"type": ["integer", "null"], "minimum": 1, "maximum": 5},
+          "stationer": {"const": 5},
+          "fas": {"type": ["string", "null"]},
+          "fas_steg": {"type": ["integer", "null"]},
+          "motsagelser": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
+    "kostnad": {
+      "type": "object",
+      "required": ["totaltak", "zeus_egen", "reserverad_sek", "okand_kostnad_antal"],
+      "properties": {
+        "manad_start": {"type": ["string", "null"]},
+        "totaltak": {
+          "type": "object",
+          "required": ["etikett", "kalla", "tak_sek", "forbrukat_sek", "forbrukat_status", "kvar_sek"],
+          "properties": {
+            "etikett": {"const": "Totaltak för hela Zeus"},
+            "kalla": {"type": "string"},
+            "tak_sek": {"type": ["number", "null"]},
+            "forbrukat_sek": {"type": ["number", "null"]},
+            "forbrukat_status": {"enum": ["faktisk", "okand"]},
+            "kvar_sek": {"type": ["number", "null"]}
+          }
+        },
+        "zeus_egen": {
+          "type": "object",
+          "required": ["etikett", "kalla", "budget_sek", "forbrukat_sek", "forbrukat_status", "kvar_sek"],
+          "properties": {
+            "etikett": {"const": "Zeus egen drift"},
+            "kalla": {"type": "string"},
+            "budget_sek": {"type": ["number", "null"]},
+            "forbrukat_sek": {"type": ["number", "null"]},
+            "forbrukat_status": {"enum": ["faktisk", "okand"]},
+            "kvar_sek": {"type": ["number", "null"]}
+          }
+        },
+        "reserverad_sek": {"type": ["number", "null"]},
+        "okand_kostnad_antal": {"type": ["integer", "null"], "minimum": 0}
+      }
+    },
+    "omraden": {
+      "type": "object",
+      "required": ["vakter", "bygge", "granskning"],
+      "properties": {
+        "vakter": {"type": "object"},
+        "bygge": {"type": "object"},
+        "granskning": {"type": "object"}
+      }
+    },
+    "motsagelser": {
+      "type": "array",
+      "items": {"type": "object", "required": ["project_id", "text"], "properties": {"text": {"type": "string"}}}
+    }
+  }
+}

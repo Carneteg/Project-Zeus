@@ -271,6 +271,12 @@ def main():
                 # so their checks at the top stop in this probe. They only add the new roles' own tables, triggers and
                 # sweeps, not the three legacy consumers measured here.
                 continue
+            if number == 420:
+                # 420 (one source for the owner's numbers) checks at its top that 308/313's zeus_projektens_lage, the drift
+                # status, zeus_halsa and other production views exist, which this probe's base does not reproduce with
+                # certainty, and is tested on a copy of the chain (tests/db/agarlage_420.sh). 420 only adds a read RPC
+                # and its helpers, not the three legacy consumers measured here.
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path
