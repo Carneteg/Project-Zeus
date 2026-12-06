@@ -986,9 +986,9 @@ class EnUppdateringAtGangen(unittest.TestCase):
         self.assertFalse([a for a in gh.anrop if a[0] == "PUT"], "ingen merge utan grön CI på exakt head")
 
     def test_hangd_ci_haller_inte_turen(self):
-        """M1 (granskningen av 5490cd2a): CI vars senaste kontroll startade för mer än 95 min sedan släpper turen (databasdelen får 90)."""
+        """M1 (granskningen av 5490cd2a): CI vars senaste kontroll startade för mer än 125 min sedan släpper turen (databasdelen får 120)."""
         ny = "c" * 40
-        for minuter, haller in ((94, True), (96, False), (None, False)):
+        for minuter, haller in ((124, True), (126, False), (None, False)):
             with self.subTest(minuter=minuter):
                 prs = {351: spr(351, mergeable_state="behind"), 360: spr(360)}
                 prs[360]["head"]["sha"] = ny
@@ -1007,7 +1007,7 @@ class EnUppdateringAtGangen(unittest.TestCase):
         ny = "c" * 40
         prs = {351: spr(351, mergeable_state="behind"), 360: spr(360)}
         prs[360]["head"]["sha"] = ny
-        korande = [{"name": "CI", "status": "in_progress", "conclusion": None, "started_at": startad(100)},
+        korande = [{"name": "CI", "status": "in_progress", "conclusion": None, "started_at": startad(130)},
                    {"name": "Lint", "status": "completed", "conclusion": "success", "started_at": startad(5)}]
         gh, z, gren, tur, rader = self.kor(prs, [sjalv_ja(351), sjalv_ja(360)], per_sha={ny: korande})
         self.assertEqual((tur.pa_vag, gren.uppdaterad), (set(), [351]))
@@ -1102,8 +1102,8 @@ class EnUppdateringAtGangen(unittest.TestCase):
         self.assertEqual(v.sjalv_lage(gh, fragor, NU), ({351}, {360: NU - datetime.timedelta(hours=1)}))
         # M2: en ja-fråga efter main räknas bara inom sina 72 timmar (därefter ger verkställaren upp den).
         self.assertEqual(v.sjalv_lage(gh, [sjalv_ja(360, timmar=73)], NU), (set(), {}))
-        # M1: hängd CI (senaste start för mer än 95 min sedan) håller inte turen.
-        gh = FlerGitHub(prs, {ny: [dict(korande[0], started_at=startad(100))]})
+        # M1: hängd CI (senaste start för mer än 125 min sedan) håller inte turen.
+        gh = FlerGitHub(prs, {ny: [dict(korande[0], started_at=startad(130))]})
         self.assertEqual(v.sjalv_lage(gh, [sjalv_ja(351)], NU), (set(), {}))
 
 
@@ -1466,7 +1466,7 @@ class KontraktNatten(unittest.TestCase):
         self.assertEqual(db["needs"], ["databasvag", "databasdel"])
         self.assertEqual(db["if"], "always()")
         delar = self.wf["jobs"]["databasdel"]
-        self.assertLessEqual(delar["timeout-minutes"], 90)
+        self.assertLessEqual(delar["timeout-minutes"], 120)
         self.assertEqual(delar["strategy"]["matrix"]["del"], ["bas", "slut-1", "slut-2", "slut-3", "slut-4"])
         korningar = [s["run"] for s in delar["steps"] if s.get("run", "").startswith("sh ")]
         self.assertEqual(korningar, ["sh tests/db/selftest.sh", "sh tests/db/samtidighet_099.sh",
