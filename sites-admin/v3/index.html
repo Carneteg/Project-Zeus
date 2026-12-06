@@ -2718,7 +2718,10 @@ function lasAgarlage({tvinga=false}={}){
  const p=alMedGrans(las().catch(e=>({data:null,fel:e?.message||'Källan zeus_agarlage kunde inte läsas'})),AL_TOTAL_MS,
    {data:null,fel:'Källan zeus_agarlage svarade inte i tid'})
   .then(r=>{
-   if(gen!==AL.gen)return AL.data; // ett sent svar: en nyare läsning har startat och äger AL
+   // Överhunnen av en nyare läsning: skriv inte AL (den nyare äger den), men lämna det egna giltiga svaret till den
+   // som väntar. Har den här läsningen inget giltigt svar väntar den som anropade på den nyare läsningen i stället,
+   // eller får senast kända data när ingen läsning pågår (granskningen av d215b810).
+   if(gen!==AL.gen)return r.data??AL.pagar??AL.data;
    AL.tid=Date.now();AL.data=r.data;AL.fel=r.fel;
    alSprid();
    return AL.data;

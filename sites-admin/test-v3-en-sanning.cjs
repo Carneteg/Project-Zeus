@@ -60,6 +60,7 @@ function setup(data, klocka = null) {
   };
   const sb = { auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: fraga, channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel() {},
     rpc: async (n) => { rpc.push(n); if (n === 'zeus_agarlage' && data.rpcHang) return new Promise(() => {});
+      if (n === 'zeus_agarlage' && data.rpcGrindar?.length) await data.rpcGrindar.shift(); // provet släpper svaren i en vald ordning
       if (n === 'zeus_agarlage') return data.agarlage ? { data: data.agarlage, error: null, status: 200 }
         : { data: null, error: data.agarlageFel || { message: 'permission denied' }, status: data.agarlageFel?.code === '404' ? 404 : 400 };
       if (n === 'zeus_driftstatus') return { data: driftstatus, error: null };
@@ -203,6 +204,40 @@ process.on('exit', () => { if (!klart) { console.error('test-v3-en-sanning: FEL,
     await k2.fram(20000);
     assert.equal(await rl, null, 'en RPC som aldrig svarar blir okänd efter sin tidsgräns');
     assert(r.api.AL.fel === 'tidsgräns' && r.api.AL.pagar === null, 'felet är tidsgräns och AL.pagar släpps');
+  }
+
+  // 10. Granskningen av d215b810: två tvingade läsningar, den första blir klar först. Den första lämnar sitt eget giltiga
+  // svar (vyn visar talet, inte "?") utan att skriva AL, som den nyare äger. När alla läsningar är klara står inga
+  // timrar kvar (alMedGrans städar med clearTimeout).
+  {
+    const klocka = { timrar: [] };
+    const flush = async () => { for (let i = 0; i < 20; i++) await new Promise((ok) => setImmediate(ok)); };
+    let slapp1, slapp2;
+    const d = { ...bas(), rpcGrindar: [new Promise((ok) => { slapp1 = ok; }), new Promise((ok) => { slapp2 = ok; })] };
+    const h = setup(d, klocka);
+    h.api.satRutt(h.api.rutt.vantar);
+    const vy = h.api.vantar(); // läsning 1 (tvingad)
+    await flush();
+    const andra = h.api.lasAgarlage({ tvinga: true }); // läsning 2 (tvingad) hinner upp läsning 1
+    await flush();
+    slapp1(); await vy;
+    assert(h.nod('vy').innerHTML.includes('<span class="num">' + VANTAR + '</span> beslut väntar på dig'), 'den först klara läsningen visar sitt tal, inte "?": ' + h.nod('vy').innerHTML.slice(0, 200));
+    assert.equal(h.api.AL.data, null, 'den överhunna läsningen skriver inte AL; den nyare äger den');
+    slapp2(); const v2 = await andra;
+    assert(v2 && v2.vantar.antal === VANTAR && h.api.AL.data === v2 && h.api.AL.pagar === null, 'den nyare läsningen skriver AL');
+    // Ett överhunnet fel väntar på den nyare läsningen i stället för att ge null.
+    let s3, s4;
+    const d2 = { ...bas(), rpcGrindar: [new Promise((ok) => { s3 = ok; }), new Promise((ok) => { s4 = ok; })] };
+    const h2 = setup(d2, { timrar: [] });
+    const f1 = h2.api.lasAgarlage({ tvinga: true }); await flush();
+    const f2 = h2.api.lasAgarlage({ tvinga: true }); await flush();
+    d2.agarlage = null; s3(); await flush(); // läsning 1 får ett fel
+    d2.agarlage = bas().agarlage; s4();
+    const [r1, r2] = await Promise.all([f1, f2]);
+    assert(r1 && r1.vantar.antal === VANTAR && r2 === r1, 'ett överhunnet fel ger den nyare läsningens svar, inte null');
+    await flush();
+    const kvar = klocka.timrar.filter((t) => t.kvar);
+    assert.deepEqual(kvar.map((t) => t.ms), [], 'inga timrar står kvar efter klara läsningar (clearTimeout i alMedGrans)');
   }
 
   // 8. Reserven när 420 inte är i drift (PGRST202): felkön är count i databasen (head), väntande beslut är sidans
