@@ -542,7 +542,7 @@ class Databasen(unittest.TestCase):
         sig = None
         for path in sorted(MIGRATIONS.glob("*.sql")):
             text = path.read_text(encoding="utf-8")
-            for m in re.finditer(rf"create\s+or\s+replace\s+function\s+(?:public\.)?{name}\s*\((.*?)\)\s*returns",
+            for m in re.finditer(rf"create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?{name}\s*\((.*?)\)\s*returns",
                                  text, re.S | re.I):
                 sig = m.group(1)
         return sig
