@@ -44,7 +44,7 @@ function bas() {
   };
 }
 
-function setup(data) {
+function setup(data, klocka = null) {
   const noder = new Map(), rpc = [];
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, attrs: {}, disabled: false, addEventListener() {}, focus() {},
     querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML(pos, h) { this.innerHTML = pos === 'afterbegin' ? h + this.innerHTML : this.innerHTML + h; },
@@ -54,12 +54,12 @@ function setup(data) {
     let huvud = false;
     const k = { select() { return k; }, order() { return k; }, limit() { return k; }, eq() { return k; }, in() { return k; }, is() { return k; }, gte() { return k; }, lte() { return k; }, gt() { return k; }, lt() { return k; }, neq() { return k; }, not() { return k; }, or() { return k; }, like() { return k; }, ilike() { return k; }, filter() { return k; }, range() { return k; }, abortSignal() { return k; },
       maybeSingle() { return Promise.resolve({ data: (data[tabell] || [])[0] || null, error: null }); }, single() { return Promise.resolve({ data: (data[tabell] || [])[0] || null, error: null }); },
-      then(f, r) { return Promise.resolve(huvud ? { data: null, count: tabell === 'zeus_felko' ? data.felkoCount ?? null : null, error: null } : { data: data[tabell] || [], error: null }).then(f, r); } };
+      then(f, r) { if (huvud && tabell === 'zeus_felko' && data.felkoHang) return new Promise(() => {}); /* ett count som aldrig svarar */ return Promise.resolve(huvud ? { data: null, count: tabell === 'zeus_felko' ? data.felkoCount ?? null : null, error: null } : { data: data[tabell] || [], error: null }).then(f, r); } };
     k.select = (kol, opt) => { fromAnrop.push([tabell, kol, opt]); if (opt && opt.head) huvud = true; return k; };
     return k;
   };
   const sb = { auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: fraga, channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel() {},
-    rpc: async (n) => { rpc.push(n);
+    rpc: async (n) => { rpc.push(n); if (n === 'zeus_agarlage' && data.rpcHang) return new Promise(() => {});
       if (n === 'zeus_agarlage') return data.agarlage ? { data: data.agarlage, error: null, status: 200 }
         : { data: null, error: data.agarlageFel || { message: 'permission denied' }, status: data.agarlageFel?.code === '404' ? 404 : 400 };
       if (n === 'zeus_driftstatus') return { data: driftstatus, error: null };
@@ -68,7 +68,10 @@ function setup(data) {
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null, body: { appendChild() {}, setAttribute() {}, classList: { add() {}, remove() {}, toggle() {} } }, documentElement: { setAttribute() {}, dataset: {} },
       createElement: () => ({ setAttribute() {}, classList: { add() {} }, style: {} }), querySelector: () => null, querySelectorAll: () => [] },
     window: { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) }, location: { hash: '', href: 'https://kb.test/v3/' }, localStorage: { getItem: () => null, setItem() {} },
-    setInterval() {}, clearInterval() {}, setTimeout() { return 0; }, clearTimeout() {}, requestAnimationFrame() {}, confirm: () => false, fetch: async () => ({ ok: true, json: async () => ({ version: 'prov', rader: [] }) }),
+    setInterval() {}, clearInterval() {},
+    // Kontrollerad klocka: timrarna körs bara när provet säger till (klocka.fram(ms)).
+    setTimeout: klocka ? (f, ms) => { klocka.timrar.push({ f, ms, kvar: true }); return klocka.timrar.length; } : () => 0,
+    clearTimeout: klocka ? (id) => { if (klocka.timrar[id - 1]) klocka.timrar[id - 1].kvar = false; } : () => {}, requestAnimationFrame() {}, confirm: () => false, fetch: async () => ({ ok: true, json: async () => ({ version: 'prov', rader: [] }) }),
     URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, NaN, console };
   vm.createContext(ctx);
   vm.runInContext(kod + `;this.api={meny:ritaMeny,rutt:RUTT,omrade:menyOmrade,vantar:vyVantar,menyAntal:vantarAntalHtml,satBeslut:satBeslutAntal,drift:vyZeusDrift,karta:vyKarta,
@@ -78,6 +81,9 @@ function setup(data) {
 }
 const tal = (re, s, vad) => { const m = re.exec(nbsp(s)); assert(m, vad + ': hittades inte'); return m[1]; };
 
+// Ett löfte som aldrig blir klart får inte se ut som ett grönt prov: utan sista raden blir utfallet rött.
+let klart = false;
+process.on('exit', () => { if (!klart) { console.error('test-v3-en-sanning: FEL, provet blev inte klart (ett löfte hänger)'); process.exitCode = 1; } });
 (async () => {
   const s = setup(bas());
   const { api, nod } = s;
@@ -156,6 +162,49 @@ const tal = (re, s, vad) => { const m = re.exec(nbsp(s)); assert(m, vad + ': hit
   assert(nbsp(o.api.fkHem(o.api.ckData())).includes('okänt antal i felkön') && nbsp(o.api.fkHem(o.api.ckData())).includes('Totaltak för hela Zeus okänt'), 'System säger okänt');
   o.api.satRutt(o.api.rutt.zeus); await o.api.drift();
   assert(nbsp(o.nod('vy').innerHTML).includes('Fastnade uppdrag · okänt antal') && !nbsp(o.nod('vy').innerHTML).includes('Fastnade uppdrag · 50'), 'Drift säger okänt');
+  // 9. Granskningen av #1389 (kommentar 7463983865): ett count som aldrig svarar hänger inte läsningen. Med kontrollerad
+  // klocka: felkön blir null (inte 0) efter sin tidsgräns, sidans ägarantal behålls, AL.pagar släpps, en tvingad läsning
+  // fungerar efteråt och medan en äldre hänger, och ett sent svar skriver inte över en nyare läsning.
+  {
+    const klocka = { timrar: [] };
+    const tick = () => new Promise((ok) => setImmediate(ok));
+    const flush = async () => { for (let i = 0; i < 20; i++) await tick(); };
+    klocka.fram = async (ms) => { await flush(); for (const t of klocka.timrar.filter((x) => x.kvar && x.ms <= ms)) { t.kvar = false; t.f(); } await flush(); };
+    const d = { ...bas(), agarlage: null, agarlageFel: { code: 'PGRST202', message: 'Could not find the function' }, felkoCount: 90, felkoHang: true };
+    const h = setup(d, klocka);
+    let klar = false;
+    const forsta = h.api.lasAgarlage({ tvinga: true }).then((v) => { klar = true; return v; });
+    await flush();
+    assert.equal(klar, false, 'count hänger: läsningen väntar på sin tidsgräns');
+    assert(h.api.AL.pagar, 'läsningen pågår');
+    await klocka.fram(20000);
+    const v1 = await forsta;
+    assert(v1 && v1.reserv && v1.felko.antal === null && v1.vantar.antal === 7, 'felkön null efter tidsgränsen, ägarantalet (7) behålls: ' + JSON.stringify(v1 && v1.felko));
+    assert.equal(h.api.AL.pagar, null, 'AL.pagar släpps');
+    // En tvingad läsning efteråt fungerar (count svarar nu).
+    d.felkoHang = false;
+    const v2 = await h.api.lasAgarlage({ tvinga: true });
+    assert.equal(v2.felko.antal, 90, 'tvingad läsning efteråt ger count');
+    // En äldre läsning hänger, en tvingad nyare blir klar först; den äldres sena svar skriver inte över den.
+    d.felkoHang = true;
+    const gammal = h.api.lasAgarlage({ tvinga: true });
+    await flush();
+    d.felkoHang = false;
+    const ny = await h.api.lasAgarlage({ tvinga: true });
+    assert.equal(ny.felko.antal, 90, 'den tvingade läsningen väntar inte på den hängande');
+    await klocka.fram(20000);
+    await gammal;
+    assert.equal(h.api.AL.data.felko.antal, 90, 'det sena svaret (felkö null) skriver inte över den nyare läsningen');
+    assert.equal(h.api.AL.pagar, null, 'AL.pagar släpps också efter det sena svaret');
+    // Också en RPC som aldrig svarar blir klar inom sin tidsgräns, som okänd.
+    const k2 = { timrar: [] }; k2.fram = async (ms) => { await flush(); for (const t of k2.timrar.filter((x) => x.kvar && x.ms <= ms)) { t.kvar = false; t.f(); } await flush(); };
+    const r = setup({ ...bas(), rpcHang: true }, k2);
+    const rl = r.api.lasAgarlage({ tvinga: true });
+    await k2.fram(20000);
+    assert.equal(await rl, null, 'en RPC som aldrig svarar blir okänd efter sin tidsgräns');
+    assert(r.api.AL.fel === 'tidsgräns' && r.api.AL.pagar === null, 'felet är tidsgräns och AL.pagar släpps');
+  }
+
   // 8. Reserven när 420 inte är i drift (PGRST202): felkön är count i databasen (head), väntande beslut är sidans
   // räkning märkt "räknat i sidan, 420 inte i drift", och allt annat är okänt.
   for (const fel of [{ code: 'PGRST202', message: 'Could not find the function public.zeus_agarlage without parameters' }, { code: '404', message: 'Not Found' }]) {
@@ -176,5 +225,6 @@ const tal = (re, s, vad) => { const m = re.exec(nbsp(s)); assert(m, vad + ': hit
     const ek = r.api.omradeKort('ekonomi', { celler: bas().zeus_cell_ekonomi, agarlage: r.api.AL.data, ko: [], fel: [] })[0].join(' | ');
     assert(ek.includes('Tak okänt') && !ek.includes('2500'), 'reserven: Ekonomins totaltak är okänt');
   }
+  klart = true;
   console.log('test-v3-en-sanning: ok (väntande ' + VANTAR + ', felkö ' + FELKO + ', tak ' + TAK + '/' + ZEUS + ' lika i menyn, startsidan, System, Drift, Zeus just nu, Väntar på dig och Ekonomi)');
 })().catch((e) => { console.error(e); process.exit(1); });
