@@ -169,7 +169,7 @@ function ofMattFor(id,meta,bas){
  const iKon=pred&&Array.isArray(bas.ko)?bas.ko.filter(pred).length:null;
  if(id==='ekonomi'&&Array.isArray(bas.celler)){
   const tot=bas.celler.find(c=>c.niva==='totalt'),t=alTak(bas.agarlage??null);
-  matt=[['kostnad',tot?.forbrukat_manad_sek??null],['totaltak',t.totaltak.tak],['Zeus egen drift',t.zeus.tak],['intäkt',tot?.intakt_verifierad_sek??null],['netto',tot?.netto_sek??null]];
+  matt=[['kostnad',t.totaltak.forbrukat],['totaltak',t.totaltak.tak],['Zeus egen drift',t.zeus.tak],['intäkt',tot?.intakt_verifierad_sek??null],['netto',tot?.netto_sek??null]];
  }
  if(id==='portfolj'&&Array.isArray(bas.celler)){
   const proj=bas.celler.filter(c=>c.niva==='projekt');
@@ -185,18 +185,18 @@ function ofKortFor(id,meta,bas){
  if(o)return ofKort420(id,o,meta);
  if(id==='ekonomi'&&Array.isArray(bas.celler)){
   const tot=bas.celler.find(c=>c.niva==='totalt')||{};
-  const kvar=tot.budget_sek!=null&&tot.forbrukat_manad_sek!=null?Number(tot.budget_sek)-Number(tot.forbrukat_manad_sek):null;
-  // 420: varje tak heter det det är. Totaltaket är budget.manadstak_totalt_sek (hela Zeus, alla arbetsytor); Zeus egen
-  // drift är zeus_workspaces.monthly_budget_sek. Inget belopp är hårdkodat.
-  const z=alTak(bas.agarlage??null).zeus;
+  // 420: varje tak heter det det är och kommer ur källan (zeus_agarlage), aldrig ur cellraden. Totaltaket är
+  // budget.manadstak_totalt_sek (hela Zeus, alla arbetsytor); Zeus egen drift är zeus_workspaces.monthly_budget_sek.
+  // Inget belopp är hårdkodat. Saknas källan är tak, förbrukat och kvar okända.
+  const t=alTak(bas.agarlage??null),T=t.totaltak,z=t.zeus;
   const proj=bas.celler.filter(c=>c.niva==='projekt');
   const projSum=proj.length?proj.reduce((s,c)=>s+(Number(c.budget_sek)||0),0):null;
   const projForb=proj.length?proj.reduce((s,c)=>s+(Number(c.forbrukat_manad_sek)||0),0):null;
   return [
-   ['Totaltak för hela Zeus',tot.forbrukat_manad_sek!=null?'läst':'okänt',
-    tot.forbrukat_manad_sek!=null?'Förbrukat '+ofTal(tot.forbrukat_manad_sek)+' kr (faktisk)':'Förbrukat okänt',
-    tot.budget_sek!=null?'Tak '+ofTal(tot.budget_sek)+' kr (budget.manadstak_totalt_sek)':'Tak okänt',
-    kvar!=null?'Kvar '+ofTal(kvar)+' kr':'Kvar okänt'],
+   ['Totaltak för hela Zeus',T.tak!=null?'läst':'okänt',
+    T.forbrukat!=null?'Förbrukat '+ofTal(T.forbrukat)+' kr (faktisk)':'Förbrukat okänt',
+    T.tak!=null?'Tak '+ofTal(T.tak)+' kr (budget.manadstak_totalt_sek)':'Tak okänt',
+    T.kvar!=null?'Kvar '+ofTal(T.kvar)+' kr':'Kvar okänt'],
    ['Zeus egen drift',z.tak!=null?'läst':'okänt',
     z.forbrukat!=null?'Förbrukat '+ofTal(z.forbrukat)+' kr (faktisk)':'Förbrukat okänt',
     z.tak!=null?'Budget '+ofTal(z.tak)+' kr (zeus_workspaces.monthly_budget_sek)':'Budget okänt',

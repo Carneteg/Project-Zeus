@@ -28,8 +28,9 @@
 --                zeus_cell_ekonomi, reserverat ur zeus_uppdrag_reservation (reserverad) och molnkörningar som pågår,
 --                och antalet poster med okänd kostnad; ett värde som inte kan läsas är null med status okand;
 --      omraden   Vakter (zeus_halsa, zeus_arende), Bygge och moln (zeus_moln_korningar, zeus_byggorder,
---                zeus_rokprov_lage) och Granskning och PR (zeus_arbetslage, zeus_tekniska_arenden_lage); utan rader
---                är talet null (okänt), aldrig 0.
+--                zeus_rokprov_lage) och Granskning och PR (zeus_arbetslage, zeus_tekniska_arenden_lage). Ett antal
+--                (count(*)) är ett riktigt tal, också 0; ett värde som hämtas ur en rad som saknas (till exempel
+--                hälsans regel, senaste rökprovet eller veckan för tekniska ärenden) är null (okänt), aldrig 0.
 --   2. Hjälpfunktionerna zeus_agarlage_tid(timestamptz), zeus_agarlage_klass(text, jsonb),
 --      zeus_agarlage_motsagelse(text, text) och zeus_agarlage_vantar() (security invoker, ingen API-roll) och
 --      självtestet zeus_selftest_agarlage_420() (5 delar, ingen API-roll).
@@ -315,6 +316,8 @@ declare
   v_delar jsonb := '[]'::jsonb;
   d jsonb;
   v_t timestamptz;
+  v_ogiltig boolean;
+  v_puls timestamptz;
   v_lage jsonb;
   v_projekt jsonb := '[]'::jsonb;
   v_mots jsonb := '[]'::jsonb;
@@ -344,14 +347,32 @@ begin
   end;
   if v_drift is not null then
     for d in select x from jsonb_array_elements(coalesce(v_drift -> 'delar', '[]'::jsonb)) x loop
-      v_t := case when jsonb_typeof(d -> 'kontrollerad_at') = 'string' then (d ->> 'kontrollerad_at')::timestamptz end;
-      if v_t is not null and zeus_agarlage_tid(v_t) is null then
+      -- En tid som inte går att tolka fäller inte anropet: den är okänd, som en tid före 1970-01-02.
+      v_t := null;
+      v_ogiltig := false;
+      if jsonb_typeof(d -> 'kontrollerad_at') = 'string' then
+        begin
+          v_t := (d ->> 'kontrollerad_at')::timestamptz;
+        exception when others then
+          v_ogiltig := true;
+        end;
+      end if;
+      if v_ogiltig or (v_t is not null and zeus_agarlage_tid(v_t) is null) then
         d := jsonb_set(d, '{kontrollerad_at}', 'null'::jsonb) || jsonb_build_object('puls', 'vilar_eller_okand');
       else
         d := d || jsonb_build_object('puls', null);
       end if;
-      if jsonb_typeof(d -> 'varde' -> 'puls') = 'string' and zeus_agarlage_tid((d -> 'varde' ->> 'puls')::timestamptz) is null then
-        d := jsonb_set(d, '{varde,puls}', 'null'::jsonb);
+      if jsonb_typeof(d -> 'varde' -> 'puls') = 'string' then
+        v_ogiltig := false;
+        v_puls := null;
+        begin
+          v_puls := (d -> 'varde' ->> 'puls')::timestamptz;
+        exception when others then
+          v_ogiltig := true;
+        end;
+        if v_ogiltig or zeus_agarlage_tid(v_puls) is null then
+          d := jsonb_set(d, '{varde,puls}', 'null'::jsonb);
+        end if;
       end if;
       v_delar := v_delar || d;
     end loop;

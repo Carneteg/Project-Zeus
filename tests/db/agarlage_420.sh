@@ -6,13 +6,14 @@
 # 410 och 418 sist som i drift). ZEUS_420_BAS (bara lokalt): en redan byggd driftlik bas (zeus_selftest_*) kopieras.
 # 1. 420 installeras; självtestet 5/5 utan kvarlämnade rader; en andra installation stoppas (redan installerad); inga
 #    befintliga funktioner ändras.
-# 2. Beteendet (tests/db/agarlage_420.sql, en transaktion som rullas tillbaka), 6 prov: bara ägaren läser källan;
+# 2. Beteendet (tests/db/agarlage_420.sql, en transaktion som rullas tillbaka), 7 prov: bara ägaren läser källan;
 #    väntande beslut med en klassning (3 beslut, procedur och teknik hanteras, avgjord merge och dubbletter räknas
 #    inte); felkön är count(*) också över 50 rader; pulsen 1970 blir null och "vilar_eller_okand"; totaltaket och Zeus
-#    egen drift med var sitt namn ur sina källor, och ett saknat tak är null; projekten har station och fas.
+#    egen drift med var sitt namn ur sina källor, och ett saknat tak är null; projekten har station och fas; en ogiltig
+#    tid i driftstatusen blir null och fäller inte källan.
 # 3. Återställningen ger exakt före-lägets schema, en andra återställning går, och 420 igen ger 5/5.
-# 4. Mutationsprov: fyra ändringar i 420 (ingen ägarkontroll, felkön som listlängd med 50 rader, pulsen utan skydd,
-#    skyddad merge som beslut) fäller beteendet.
+# 4. Mutationsprov: fem ändringar i 420 (ingen ägarkontroll, felkön som listlängd med 50 rader, pulsen utan skydd,
+#    skyddad merge som beslut, ogiltig tid utan skydd) fäller beteendet.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '420 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -96,10 +97,10 @@ echo '420 OK: installerad, självtestet 5/5 utan kvarlämnade rader, en andra in
 
 # ---------------------------------------------------------------- 2. beteendet
 beteende "$DB" "$TMP/prov" || { cat "$TMP/prov" >&2; fel 'beteendeprovet föll'; }
-test "$(antal_ok "$TMP/prov")" = 6 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 6/6'; }
+test "$(antal_ok "$TMP/prov")" = 7 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 7/7'; }
 test "$(rader "$DB")" = "$FORE" || fel 'beteendeprovet lämnade rader kvar'
 sed -n 's/^.*NOTICE:  //p' "$TMP/prov"
-echo '420 OK: beteendet 6/6'
+echo '420 OK: beteendet 7/7'
 
 # ---------------------------------------------------------------- 3. återställningen
 inst "$DB" "$A420" 'återställningen gick inte'
@@ -122,7 +123,7 @@ open(ut, "w", encoding="utf-8").write(t.replace(gammal, ny))
 PY
   kopia "$BASE" "$m_db"
   inst "$m_db" "$TMP/m$1.sql" "mutation $1 gick inte att installera"
-  if beteende "$m_db" "$TMP/m$1.prov" && [ "$(antal_ok "$TMP/m$1.prov")" = 6 ]; then
+  if beteende "$m_db" "$TMP/m$1.prov" && [ "$(antal_ok "$TMP/m$1.prov")" = 7 ]; then
     fel "mutation $1 fälls inte av beteendet"
   fi
   dropdb --if-exists -- "$m_db" >/dev/null 2>&1 || true
@@ -134,4 +135,9 @@ mutera 1 "  if not public.is_admin() then
 mutera 2 "'antal', (select count(*) from zeus_felko)," "'antal', (select count(*) from (select 1 from zeus_felko order by felko_at desc limit 50) x),"
 mutera 3 "select case when p is null or p < timestamptz '1970-01-02 00:00:00+00' then null else p end" "select p"
 mutera 4 "    if v_bunt like 'cockpit272:%' then" "    if false then"
-echo '420 OK: fyra mutationer fälls'
+mutera 5 "          v_t := (d ->> 'kontrollerad_at')::timestamptz;
+        exception when others then
+          v_ogiltig := true;" "          v_t := (d ->> 'kontrollerad_at')::timestamptz;
+        exception when division_by_zero then
+          v_ogiltig := true;"
+echo '420 OK: fem mutationer fälls'

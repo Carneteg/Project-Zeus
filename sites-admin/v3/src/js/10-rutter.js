@@ -246,7 +246,7 @@ function satBeslutAntal(){
  if(typeof AL==='object'&&!AL.pagar&&Date.now()-AL.tid>=AL_CACHE_MS)lasAgarlage().catch(()=>{}); // gammalt: läs om i bakgrunden
  const n=last?alVantarAntal():null;
  const kant=Number.isInteger(n)&&n>=0;
- const etikett=kant?n+' beslut väntar':'Beslutsantal okänt';
+ const etikett=kant?n+' beslut väntar'+(typeof alReservNot==='function'?alReservNot():''):'Beslutsantal okänt';
  a.hidden=kant&&n===0;
  a.textContent=kant?String(n):'?';
  a.setAttribute?.('aria-label',etikett);

@@ -115,6 +115,11 @@ class Innehall(unittest.TestCase):
         self.assertIn("'antal', (select count(*) from zeus_felko)", k)
         self.assertNotRegex(k[k.index("'felko'"):k.index("'halsa'")], r"(?i)\blimit\b")
 
+    def test_ogiltig_tid_faller_inte_kallan(self):
+        k = kropp("zeus_agarlage")
+        self.assertNotIn("(d ->> 'kontrollerad_at')::timestamptz end", k)
+        self.assertEqual(k.count("exception when others then\n          v_ogiltig := true;"), 2)
+
     def test_pulsskyddet(self):
         self.assertIn("select case when p is null or p < timestamptz '1970-01-02 00:00:00+00' then null else p end",
                       kropp("zeus_agarlage_tid"))
@@ -147,8 +152,11 @@ class Prov(unittest.TestCase):
         self.assertIn('DB="${BASE}_agarlage420_$$"', PROV_SH)
         self.assertIn("trap cleanup EXIT", PROV_SH)
         self.assertTrue(PROV_SQL.rstrip().endswith("rollback;"))
-        self.assertEqual(len(re.findall(r"raise notice '420 OK: [1-6] ", PROV_SQL)), 6)
-        for m in ("mutera 1 ", "mutera 2 ", "mutera 3 ", "mutera 4 "):
+        # Driftstatusen byts bara i provets transaktion (prov 7), aldrig i kedjans databas.
+        self.assertLess(PROV_SQL.index("create or replace function public.zeus_driftstatus()"), PROV_SQL.rindex("rollback;"))
+        self.assertGreater(PROV_SQL.index("create or replace function public.zeus_driftstatus()"), PROV_SQL.index("begin;"))
+        self.assertEqual(len(re.findall(r"raise notice '420 OK: [1-7] ", PROV_SQL)), 7)
+        for m in ("mutera 1 ", "mutera 2 ", "mutera 3 ", "mutera 4 ", "mutera 5 "):
             self.assertIn(m, PROV_SH)
 
     def test_slutprovet_kedjan_och_ci(self):

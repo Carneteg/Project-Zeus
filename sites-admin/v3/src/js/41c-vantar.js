@@ -324,6 +324,7 @@ function vantarHtml(b){
  // Överst: bara siffran för "Beslut för dig". Läsfel står tydligt under, aldrig som "minst" i rubriken.
  let h='<section class="kort vantar-topp" aria-live="polite"><p class="vantar-antal"><span class="num">'+esc(n)+'</span> beslut väntar på dig</p>'
   +'<p class="dampad">Bara det som är ditt: pengar, konton och nycklar, mandat, avtal och riktning. · Senaste läsningen: '+farskSpan('vantar')+'</p>'
+  +(b.reserv?'<p class="vantar-reserv" role="status"><b>Räknat i sidan, 420 inte i drift.</b> Källan zeus_agarlage finns inte i databasen än, så antalet är sidans egen räkning.</p>':'')
   +(b.agarFel?'<p class="vantar-agarfel" role="alert"><b>Okänt är aldrig noll.</b> '+esc(b.agarFel)+'</p>':'')
   +(b.fel.length?'<ul class="vantar-fel" role="alert">'+b.fel.map(f=>'<li>Läsfel · '+esc(f)+'</li>').join('')+'</ul>':'')+'</section>';
  h+='<section class="vantar-beslut"><h2>Beslut för dig</h2>'+(beslut.length?'<div class="vantar-lista">'+beslut.map(vantarRad).join('')+'</div>'
@@ -346,7 +347,7 @@ function vantarHtml(b){
 function vantarAntalVisning(s=vantarSenast){
  if(!s)return {dold:true,text:'',etikett:'Antal beslut läses in'};
  if(s.n===null||(!s.kant&&s.n===0))return {dold:false,text:'?',etikett:'Antal beslut som väntar på dig är okänt'};
- const e=(s.n===1?'1 beslut väntar på dig':s.n+' beslut väntar på dig')+(s.kant?'':'; en källa kunde inte läsas');
+ const e=(s.n===1?'1 beslut väntar på dig':s.n+' beslut väntar på dig')+(s.kant?'':'; en källa kunde inte läsas')+(typeof alReservNot==='function'?alReservNot():'');
  return {dold:s.n===0,text:String(s.n),etikett:e};
 }
 function vantarAntalHtml(){
@@ -366,7 +367,8 @@ async function vyVantar(){
  const nr=sekvNy('vantar'),aktuell=()=>sekvAktuell('vantar',nr)&&!(aktuellRutt&&aktuellRutt.id!=='vantar');
  try{
   const [d,kalla]=await Promise.all([vantarLasMedGrans(),lasAgarlage({tvinga:true})]);
-  const b=vantarBild(d,Date.now(),kalla);
+  // Reserven (420 inte i drift): sidans räkning, märkt. Annars källans antal och klassning.
+  const b=kalla?.reserv?{...vantarBild(d,Date.now()),reserv:true}:vantarBild(d,Date.now(),kalla);
   if(!sekvAktuell('vantar',nr))return;
   vantarSatAntal(b);
   try{vantarEfterLas?.(d);}catch{}
@@ -393,7 +395,7 @@ async function vantarBakgrund(){
  try{
   // Antalet är källans (420); sidans källor läses bara för projektsidornas räl (vantarEfterLas).
   const [d,kalla]=await Promise.all([vantarEfterLas?vantarLasMedGrans().catch(()=>null):null,lasAgarlage({tvinga:true})]);
-  b=kalla?{antal:kalla.vantar.antal,komplett:true,antalKant:true}:null;
+  b=kalla&&Number.isInteger(kalla.vantar.antal)?{antal:kalla.vantar.antal,komplett:true,antalKant:true}:null;
   try{if(d)vantarEfterLas?.(d);}catch{}
  }catch{b=null;}
  finally{vantarBakgrundPagar=false;}

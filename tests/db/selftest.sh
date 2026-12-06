@@ -2861,8 +2861,9 @@ if hoppa 418; then :; elif ! sh "$DIR/plan_sparr_418.sh" "$DB"; then echo "prov 
 if hoppa 411; then :; elif ! sh "$DIR/granskarval_411.sh" "$DB"; then echo "prov 411 misslyckades" >&2; fail=1; fi
 # 420: en sanning för ägarens tal (Tobias 2026-12-06, fas 1). På en egen driftlik bas (382–418 i driftens ordning, som
 # 418:s): självtestet 5/5 utan rader,
-# beteendet 6/6 (bara ägaren, väntande beslut med en klassning, felkön som count(*), pulsen 1970 som okänd, två tak med
-# var sitt namn, station och fas), återställningen ger före-lägets schema och fyra mutationer fälls
+# beteendet 7/7 (bara ägaren, väntande beslut med en klassning, felkön som count(*), pulsen 1970 som okänd, två tak med
+# var sitt namn, station och fas, en ogiltig tid fäller inte källan), återställningen ger före-lägets schema och fem
+# mutationer fälls
 # (tests/db/agarlage_420.sh).
 if hoppa 420; then :; elif ! sh "$DIR/agarlage_420.sh" "$DB"; then echo "prov 420 misslyckades" >&2; fail=1; fi
 # 415: QA-rollen (C13) och rollernas väg till Växeln. På en egen driftlik bas med 410: självtestet 6/6 utan rader,

@@ -174,4 +174,21 @@ begin
   raise notice '420 OK: 6 projekt med station och fas, områden och motsägelser';
 end $$;
 
+-- 7. En tid som inte går att tolka fäller inte källan (granskningen av #1389, LÅG 4). zeus_driftstatus byts bara i den
+-- här transaktionen, som rullas tillbaka.
+create or replace function public.zeus_driftstatus() returns jsonb language sql stable as $f$
+  select jsonb_build_object('version', 1, 'genererad_at', now(), 'delar', jsonb_build_array(
+    jsonb_build_object('del', 'worker', 'lage', 'inaktuell', 'kalla', 'prov', 'detalj', 'prov 420',
+                       'kontrollerad_at', 'inte en tid', 'varde', jsonb_build_object('puls', 'inte heller en tid'))))
+$f$;
+do $$
+declare
+  d jsonb := zeus_agarlage() -> 'drift' -> 'delar' -> 0;
+begin
+  if d -> 'kontrollerad_at' <> 'null'::jsonb or d ->> 'puls' <> 'vilar_eller_okand' or d -> 'varde' -> 'puls' <> 'null'::jsonb then
+    raise exception '420: en ogiltig tid blev %', d;
+  end if;
+  raise notice '420 OK: 7 en ogiltig tid blir null och fäller inte källan';
+end $$;
+
 rollback;

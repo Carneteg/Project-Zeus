@@ -49,15 +49,19 @@ function setup(data) {
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, attrs: {}, disabled: false, addEventListener() {}, focus() {},
     querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML(pos, h) { this.innerHTML = pos === 'afterbegin' ? h + this.innerHTML : this.innerHTML + h; },
     classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } }, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute() {}, getAttribute(k) { return this.attrs[k]; }, closest: () => null, scrollIntoView() {} }); return noder.get(id); };
+  const fromAnrop = [];
   const fraga = (tabell) => {
+    let huvud = false;
     const k = { select() { return k; }, order() { return k; }, limit() { return k; }, eq() { return k; }, in() { return k; }, is() { return k; }, gte() { return k; }, lte() { return k; }, gt() { return k; }, lt() { return k; }, neq() { return k; }, not() { return k; }, or() { return k; }, like() { return k; }, ilike() { return k; }, filter() { return k; }, range() { return k; }, abortSignal() { return k; },
       maybeSingle() { return Promise.resolve({ data: (data[tabell] || [])[0] || null, error: null }); }, single() { return Promise.resolve({ data: (data[tabell] || [])[0] || null, error: null }); },
-      then(f, r) { return Promise.resolve({ data: data[tabell] || [], error: null }).then(f, r); } };
+      then(f, r) { return Promise.resolve(huvud ? { data: null, count: tabell === 'zeus_felko' ? data.felkoCount ?? null : null, error: null } : { data: data[tabell] || [], error: null }).then(f, r); } };
+    k.select = (kol, opt) => { fromAnrop.push([tabell, kol, opt]); if (opt && opt.head) huvud = true; return k; };
     return k;
   };
   const sb = { auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: fraga, channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel() {},
     rpc: async (n) => { rpc.push(n);
-      if (n === 'zeus_agarlage') return data.agarlage ? { data: data.agarlage, error: null } : { data: null, error: { message: 'Could not find the function public.zeus_agarlage' } };
+      if (n === 'zeus_agarlage') return data.agarlage ? { data: data.agarlage, error: null, status: 200 }
+        : { data: null, error: data.agarlageFel || { message: 'permission denied' }, status: data.agarlageFel?.code === '404' ? 404 : 400 };
       if (n === 'zeus_driftstatus') return { data: driftstatus, error: null };
       if (n === 'zeus_projektens_lage') return { data: [], error: null };
       return { data: null, error: { message: 'inte i provet' } }; } };
@@ -70,7 +74,7 @@ function setup(data) {
   vm.runInContext(kod + `;this.api={meny:ritaMeny,rutt:RUTT,omrade:menyOmrade,vantar:vyVantar,menyAntal:vantarAntalHtml,satBeslut:satBeslutAntal,drift:vyZeusDrift,karta:vyKarta,
     cockpit:vyCockpit,ckData:()=>ckData,fkHem:fkHemSammanfattning,omradeKort:(id,bas)=>ofKortFor(id,ofOmradeMeta(id),bas),omradeMatt:(id,bas)=>ofMattFor(id,ofOmradeMeta(id),bas),
     lasAgarlage,AL,cellBudgetText,prStegText,satRutt:r=>{aktuellRutt=r;}};`, ctx);
-  return { api: ctx.api, nod, rpc };
+  return { api: ctx.api, nod, rpc, from: fromAnrop };
 }
 const tal = (re, s, vad) => { const m = re.exec(nbsp(s)); assert(m, vad + ': hittades inte'); return m[1]; };
 
@@ -117,6 +121,14 @@ const tal = (re, s, vad) => { const m = re.exec(nbsp(s)); assert(m, vad + ': hit
   const ekBas = { celler: bas().zeus_cell_ekonomi, agarlage: bas().agarlage, ko: [], fel: [] };
   const ekKort = api.omradeKort('ekonomi', ekBas).map((k) => k.join(' | '));
   assert(!ekKort.join(' ').includes('500 kr)') && !ekKort.join(' ').includes('tak 500'), 'Ekonomi hårdkodar inget tak: ' + ekKort[0]);
+  // Granskningen av #1389 (MEDEL 1): kortet tar tak, förbrukat och kvar ur källan (5000, 231,2, 4768,8), aldrig ur
+  // cellraden (2500, 100).
+  assert(ekKort[0].startsWith('Totaltak för hela Zeus') && ekKort[0].includes('Tak 5000 kr') && !ekKort[0].includes('2500')
+    && ekKort[0].includes('Förbrukat 231.2 kr') && ekKort[0].includes('Kvar 4768.8 kr'), 'Totaltakets kort är källans, inte cellens: ' + ekKort[0]);
+  const ekUtan = api.omradeKort('ekonomi', { ...ekBas, agarlage: null })[0].join(' | ');
+  assert(ekUtan.includes('Tak okänt') && ekUtan.includes('Förbrukat okänt') && !ekUtan.includes('2500'), 'utan källan är totaltaket okänt: ' + ekUtan);
+  assert(nbsp(api.cellBudgetText({ niva: 'zeus', budget_sek: null }, ekBas.celler)).startsWith('Delar totaltaket 5 000 kr'), 'Zeus cell delar källans totaltak, inte cellens');
+  assert(fk.includes('231,2') && !/Kostnad denna månad<\/span><strong>100/.test(fk), 'System: förbrukat ur källan');
   assert(ekKort[0].startsWith('Totaltak för hela Zeus') && ekKort.some((k) => k.startsWith('Zeus egen drift') && k.includes('Budget 2000 kr (zeus_workspaces.monthly_budget_sek)')), 'Ekonomi har både totaltaket och Zeus egen drift: ' + ekKort.slice(0, 2).join(' / '));
   const ekMatt = Object.fromEntries(api.omradeMatt('ekonomi', ekBas));
   assert.equal(ekMatt.totaltak, TAK, 'Ekonomins mått totaltak är källans'); assert.equal(ekMatt['Zeus egen drift'], ZEUS, 'Ekonomins mått Zeus egen drift är källans');
@@ -133,8 +145,8 @@ const tal = (re, s, vad) => { const m = re.exec(nbsp(s)); assert(m, vad + ': hit
   assert(!/meny-val violett aktiv-grupp" href="#zeus\/installningar"/.test(nod('meny').innerHTML), 'Inställningar är inte markerad för Drift');
   assert.equal(api.omrade(api.rutt['zeus/installningar']), 'zeus/installningar', 'Inställningar markerar sig själv');
 
-  // 7. Okänd källa: allt är "?" eller "okänt", aldrig 0 eller listans längd.
-  const o = setup({ ...bas(), agarlage: null });
+  // 7. Okänd källa (ett fel, inte en saknad funktion): allt är "?" eller "okänt", aldrig 0 eller listans längd.
+  const o = setup({ ...bas(), agarlage: null, agarlageFel: { message: 'permission denied' } });
   await o.api.lasAgarlage({ tvinga: true });
   o.api.meny(o.api.rutt.cockpit); o.api.satBeslut();
   assert(o.api.menyAntal().includes('>?</span>') && o.nod('beslutAntal').textContent === '?', 'menyn säger ? utan källan');
@@ -144,5 +156,25 @@ const tal = (re, s, vad) => { const m = re.exec(nbsp(s)); assert(m, vad + ': hit
   assert(nbsp(o.api.fkHem(o.api.ckData())).includes('okänt antal i felkön') && nbsp(o.api.fkHem(o.api.ckData())).includes('Totaltak för hela Zeus okänt'), 'System säger okänt');
   o.api.satRutt(o.api.rutt.zeus); await o.api.drift();
   assert(nbsp(o.nod('vy').innerHTML).includes('Fastnade uppdrag · okänt antal') && !nbsp(o.nod('vy').innerHTML).includes('Fastnade uppdrag · 50'), 'Drift säger okänt');
+  // 8. Reserven när 420 inte är i drift (PGRST202): felkön är count i databasen (head), väntande beslut är sidans
+  // räkning märkt "räknat i sidan, 420 inte i drift", och allt annat är okänt.
+  for (const fel of [{ code: 'PGRST202', message: 'Could not find the function public.zeus_agarlage without parameters' }, { code: '404', message: 'Not Found' }]) {
+    const r = setup({ ...bas(), agarlage: null, agarlageFel: fel, felkoCount: 90 });
+    await r.api.lasAgarlage({ tvinga: true });
+    assert(r.api.AL.data && r.api.AL.data.reserv === true, 'reserven används vid ' + fel.code);
+    assert(r.from.some((x) => x[0] === 'zeus_felko' && x[1] === 'id' && x[2] && x[2].count === 'exact' && x[2].head === true), 'felkön räknas med count exact och head');
+    r.api.satRutt(r.api.rutt.cockpit); await r.api.cockpit();
+    const rc = nbsp(r.nod('vy').innerHTML);
+    assert(/FELKÖ <b><span[^>]*>90<\/span>/.test(rc), 'reserven: felkön är count(*), inte listans 50');
+    assert(rc.includes('7 behöver ditt beslut · räknat i sidan, 420 inte i drift'), 'reserven: väntande räknas i sidan och märks');
+    const rf = nbsp(r.api.fkHem(r.api.ckData()));
+    assert(rf.includes('90 i felkön') && rf.includes('Totaltak för hela Zeus okänt') && rf.includes('Zeus egen drift okänt'), 'reserven: taken är okända');
+    r.api.meny(r.api.rutt.cockpit); r.api.satBeslut();
+    assert(r.nod('beslutAntal').attrs.title === '7 beslut väntar · räknat i sidan, 420 inte i drift', 'menyn märker reserven: ' + r.nod('beslutAntal').attrs.title);
+    r.api.satRutt(r.api.rutt.vantar); await r.api.vantar();
+    assert(nbsp(r.nod('vy').innerHTML).includes('Räknat i sidan, 420 inte i drift') && r.nod('vy').innerHTML.includes('<span class="num">7</span> beslut väntar på dig'), 'Väntar på dig märker reserven');
+    const ek = r.api.omradeKort('ekonomi', { celler: bas().zeus_cell_ekonomi, agarlage: r.api.AL.data, ko: [], fel: [] })[0].join(' | ');
+    assert(ek.includes('Tak okänt') && !ek.includes('2500'), 'reserven: Ekonomins totaltak är okänt');
+  }
   console.log('test-v3-en-sanning: ok (väntande ' + VANTAR + ', felkö ' + FELKO + ', tak ' + TAK + '/' + ZEUS + ' lika i menyn, startsidan, System, Drift, Zeus just nu, Väntar på dig och Ekonomi)');
 })().catch((e) => { console.error(e); process.exit(1); });

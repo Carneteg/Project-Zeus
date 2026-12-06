@@ -300,7 +300,10 @@ const form = (typ, dataset, varden) => ({ dataset: { utvForm: typ, ...dataset },
    await assert.rejects(z.ctx.lasCeller(),/kunde inte läsas/,'själva cellkällans läsfel blir aldrig en tom lista');}
   // Oväntade svarstyper får inget påhittat nollvärde eller gissad Zeus-identitet.
   {const z=setup(bas()),rows=[{niva:'totalt',budget_sek:5000}];
-   assert.equal(z.ctx.cellBudgetText({niva:'zeus',budget_sek:75},rows).replace(/\u00a0/g,' '),'Delar totaltaket 5 000 kr','aktuell totalsumma gäller före historisk cellbudget');
+   // 420 (granskningen av #1389): totaltaket tas ur källan, aldrig ur cellraden; utan läst källa är det okänt.
+   assert.equal(z.ctx.cellBudgetText({niva:'zeus',budget_sek:75},rows).replace(/\u00a0/g,' '),'Delar totaltaket (okänt belopp)','utan källan är totaltaket okänt, aldrig cellens');
+   await z.ctx.lasAgarlage({tvinga:true});
+   assert.equal(z.ctx.cellBudgetText({niva:'zeus',budget_sek:75},[{niva:'totalt',budget_sek:2500}]).replace(/\u00a0/g,' '),'Delar totaltaket 5 000 kr · Zeus egen drift 2 000 kr','källans totaltak och Zeus egen budget gäller före cellraden och historisk cellbudget');
    for(const wrong of [null,{data:rows,fel:null}]){
     assert.throws(()=>z.ctx.cellBudgetText({niva:'zeus'},wrong),/underlag kunde inte verifieras/);
     assert.throws(()=>z.ctx.ckArSjalv({project_id:U(51)},[],wrong),/identitet kunde inte verifieras/);

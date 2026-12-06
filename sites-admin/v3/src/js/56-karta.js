@@ -169,7 +169,7 @@ async function vyKarta(){
 
  h+='<section class="karta-lage" aria-label="Läget nu">';
  // Väntar på dig
- h+='<div class="kort vantar"><h2>Väntar på dig · <span class="num" title="'+esc(agarlage.data?'Beslut som väntar på dig, ur källan zeus_agarlage':'Källan zeus_agarlage kunde inte läsas: okänt, inte noll')+'">'+esc(alText(agarlage.data?alVantarAntal(agarlage.data):null))+'</span> beslut</h2><ul class="karta-lista">';
+ h+='<div class="kort vantar"><h2>Väntar på dig · <span class="num" title="'+esc(agarlage.data?'Beslut som väntar på dig, ur källan zeus_agarlage':'Källan zeus_agarlage kunde inte läsas: okänt, inte noll')+'">'+esc(alText(agarlage.data?alVantarAntal(agarlage.data):null))+'</span> beslut'+esc(alReservNot(agarlage.data??null))+'</h2><ul class="karta-lista">';
  // Codex på #815: det som väntar per projekt i läget (308) men inte står i beslutskön, alltså ägarens ärenden och
  // vantar_dig utan poster (nästa steg), står också här. Okänt läge eller okänd kö är okänt, aldrig "inget väntar".
  const lageExtra=kartaLageExtra(ko,lage,celler);
