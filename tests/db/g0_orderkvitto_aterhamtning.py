@@ -101,8 +101,9 @@ from zeus_arende where id=:'c'::uuid and project_id=:'p'::uuid;
          "nya_produktordrar": 0, "nya_ägarfrågor": 0, "produkt_slutattesterad": False},
         ensure_ascii=False), flush=True)
     # Ägaren svarar på den väntande avsiktsfrågan som förut; nästa baslinje bygger på de nio svaren.
-    intent, = [c["id"] for c in cards if c["bunt"] == "agarens_avsikt"]
-    assert cards[[c["id"] for c in cards].index(intent)]["hinder"]["agare"] == "tobias", cards
+    intent_card, = [c for c in cards if c["bunt"] == "agarens_avsikt"]
+    assert intent_card["hinder"] and intent_card["hinder"]["agare"] == "tobias", cards
+    intent = intent_card["id"]
     answered = answer_existing_intent(db, fixture, plan, order, intent, before, counts, rpc)
     assert answered["id"] == case["id"], (answered, case)
     assert db.json("""
