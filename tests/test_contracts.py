@@ -66,6 +66,7 @@ CHECKSUMS = {
     "rpc/zeus_kanvas_angra.response.schema.json": "a94c29498bcd6ba5bbf5d8e38e77e924e427ab04675c21aef24e9ef247e76244",
     "rpc/zeus_kanvas_angra.args.schema.json": "edffd26c6f27f2f9638527190e7404448b2381ad70843d80644bc35e5429f5d9",
     "rpc/zeus_agarbeslut_svara.args.schema.json": "e44a63ad25fff91bd66dc44596241b646f5bd547641402d78a3461099d5d057a",
+    "rpc/zeus_agarlage.response.schema.json": "7630373ea21ebf1f1a5e9583a645670e9fe9ddc4b97c3885e89de445a4d12318",
     "rpc/zeus_budget_besluta.args.schema.json": "818dde92278144021132f938f5527a273e58e572a8fe7924986eea17100ceb6d",
     "rpc/zeus_budget_sank.args.schema.json": "d00e08abccb363a1b94f24402b93da468fbde43505d8ed94b280ef07bf164c57",
     "rpc/zeus_projekt_lagg_till.args.schema.json": "2acb31d26b8c9fb987299a2d383fa4c7814798e93782d1830751ab8fb2f19fbe",

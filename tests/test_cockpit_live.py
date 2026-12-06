@@ -90,6 +90,17 @@ export function createClient(){
    if(n==='zeus_projekt_puls')return {data:window.__ckD.puls,error:null};
    // Utan __ckD.lage är 308 inte i drift: funktionen saknas.
    if(n==='zeus_projektens_lage')return window.__ckD.lage?{data:window.__ckD.lage,error:null}:{data:null,error:{code:'PGRST202',message:'Could not find the function public.zeus_projektens_lage'}};
+   // 420: källan zeus_agarlage. Den falska källan räknar kön och felkön som servern gör (count, inte listlängd);
+   // __ckAgarlage(D) kan ersätta svaret. Kan kön inte läsas kan inte källan heller.
+   if(n==='zeus_agarlage'){const D=window.__ckD,E=window.__ckErrors||{};
+    if(E.zeus_agarlage||E.zeus_beslutsko)return {data:null,error:{message:'denied'}};
+    if(window.__ckAgarlage)return {data:window.__ckAgarlage(D),error:null};
+    const ko=(D.zeus_beslutsko||[]).map(r=>({nyckel:'ko-'+r.id,kalla:'ko',klass:'beslut',orsak:'Väntar på ditt svar.',osaker:false})),f=D.zeus_felko||[];
+    const tal=(n,s)=>({etikett:n,kalla:'prov',tak_sek:s,budget_sek:s,forbrukat_sek:0,forbrukat_status:'faktisk',kvar_sek:s});
+    return {data:{version:420,genererad_at:new Date().toISOString(),vantar:{antal:ko.length,hanteras:0,kallor:{ko:ko.length,lage:0,drift:0,arbete:0,arende:0},poster:ko},
+     felko:{antal:f.length,per_arbetsyta:{}},halsa:{regler:[],roda:0},drift:{delar:[],fel:null},projekt:[],
+     kostnad:{totaltak:(({budget_sek,...x})=>x)(tal('Totaltak för hela Zeus',5000)),zeus_egen:(({tak_sek,...x})=>x)(tal('Zeus egen drift',2000)),reserverad_sek:0,okand_kostnad_antal:0},
+     omraden:{vakter:{},bygge:{},granskning:{}},motsagelser:[]},error:null};}
    if(n==='is_admin')return {data:true,error:null};
    if(n==='board_ladder_status')return {data:[],error:null};
    return {data:null,error:{message:'okänt anrop'}}},
@@ -344,7 +355,7 @@ class CockpitLive(unittest.TestCase):
                     self.assertGreaterEqual(box['x'], 0)
                     self.assertLessEqual(box['x'] + box['width'], width + 1)
         self.assertFalse(fel, fel)
-        self.assertFalse(p.evaluate("window.__ckRpc.some(([n])=>!['is_admin','board_ladder_status','zeus_projekt_puls','zeus_projektens_lage','zeus_modellanslutningar_lista'].includes(n))"),
+        self.assertFalse(p.evaluate("window.__ckRpc.some(([n])=>!['is_admin','board_ladder_status','zeus_projekt_puls','zeus_projektens_lage','zeus_modellanslutningar_lista','zeus_agarlage'].includes(n))"),
                          'Visningen ska inte starta om något eller skicka en ägaråtgärd')
 
     def test_hem_behover_dig_bara_nar_laget_vantar_pa_agaren(self):
@@ -914,7 +925,9 @@ class CockpitLive(unittest.TestCase):
                 p.evaluate("() => { window.__ckErrors={zeus_arende:'denied'}; }")
                 refresh()
                 self.assertIn('Okänt', p.locator('#ckAtgarder [role=alert]').inner_text())
-                self.assertIn('okänt behöver min åtgärd', p.locator('.ck-overview').inner_text())
+                # 420: översiktens antal är källans (zeus_agarlage), inte åtgärdslistans; listan nås från översikten.
+                self.assertNotIn('behöver min åtgärd', p.locator('.ck-overview').inner_text())
+                self.assertIn('Åtgärdslistan', p.locator('.ck-overview').inner_text())
                 p.evaluate("""() => {
                   window.__ckErrors={};const D=window.__ckD,U=window.__ckU,m=D.zeus_arende[0].underlag;
                   Object.assign(m,{grupp:'nu',ansvarig:'Du',blockerare:'',granskning:'klar',

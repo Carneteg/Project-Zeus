@@ -92,7 +92,7 @@ class ForenkladBryggaResor:
         p.wait_for_function("document.querySelector('#fkInstSok')!==window.__fkSearchBefore&&document.querySelector('#fkInstSok')?.value==='automerge'")
         p.click('[data-fk-logg]')
         self.assertTrue(p.locator('#instLogg').is_visible())
-        self.assertFalse(p.evaluate("window.__ckRpc.some(([n])=>!['is_admin','board_ladder_status','zeus_projekt_puls','zeus_projektens_lage','zeus_modellanslutningar_lista','zeus_contract_version'].includes(n))"))
+        self.assertFalse(p.evaluate("window.__ckRpc.some(([n])=>!['is_admin','board_ladder_status','zeus_projekt_puls','zeus_projektens_lage','zeus_modellanslutningar_lista','zeus_contract_version','zeus_agarlage'].includes(n))"))
         self.assertFalse(errors, errors)
 
     def test_order_draft_survives_full_map_redraw_and_cancel(self):
@@ -363,7 +363,8 @@ class ForenkladBryggaResor:
         self.assertEqual(p.locator('#beslutAntal').get_attribute('aria-label'), '2 beslut väntar')
         p.evaluate("window.__ckD.zeus_beslutsko=window.__ckD.zeus_beslutsko.slice(0,1);location.hash='#hem'")
         p.wait_for_selector('#hemBestall')
-        self.assertEqual(p.locator('#beslutAntal').text_content(), '1')
+        # 420: antalet är källans och läses om efter vyns läsning.
+        p.wait_for_function("document.querySelector('#beslutAntal').textContent==='1'")
         self.assertEqual(p.locator('#beslutAntal').get_attribute('aria-label'), '1 beslut väntar')
         p.evaluate("window.__ckD.zeus_beslutsko=[];location.hash='#beslut'")
         p.wait_for_function("document.querySelector('#beslutAntal').textContent==='0'")

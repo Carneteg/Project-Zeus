@@ -163,11 +163,15 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
     assert(api.overview(stale).includes('ck-source-warning'), source + ': stale fallback visible in overview');
     assert(api.overview({ ...fresh, [source]: null }).includes('ck-source-warning'), source + ': unavailable source visible in overview');
   }
+  // 420: antalet är källans (zeus_agarlage), aldrig beslutsobjekten i sidan eller åtgärdslistans eget tal; okänd källa är "?".
   const alerts = api.overview({ ...fresh, beslut: [{id:'decision'}, {id:'alarm-1'}, {id:'alarm-2'}], larm: new Set(['alarm-1', 'alarm-2']) });
-  assert(alerts.includes('0 behöver min åtgärd'), 'åtgärdstalet följer läst underlag, inte lösa beslutsobjekt eller larm');
+  assert(alerts.includes('? behöver ditt beslut') && !alerts.includes('behöver min åtgärd'), 'utan källan är antalet okänt, aldrig sidans egen räkning');
+  const medKalla = api.overview({ ...fresh, agarlage: require('./fixtur-agarlage.cjs')({ vantar: 4 }), beslut: [{id:'decision'}] });
+  assert(medKalla.includes('4 behöver ditt beslut'), 'antalet följer källan, inte beslutsobjekten');
   assert(alerts.includes('2 larm'), 'alarms remain visible in the main overview');
   assert.equal(links(alerts).filter(href => href === '#beslut').length, 1, 'larm har kvar länken till beslutskön');
-  assert.equal(links(alerts).filter(href => href === '#cockpit').length, 1, 'åtgärder leder till det verifierade underlaget');
+  assert.equal(links(alerts).filter(href => href === '#vantar').length, 1, 'antalet leder till Väntar på dig');
+  assert.equal(links(alerts).filter(href => href === '#cockpit').length, 1, 'åtgärdslistan går fortfarande att nå');
   const onlyAlerts = api.overview({ ...fresh, beslut: [{id:'alarm-1'}], larm: new Set(['alarm-1']) });
   assert(onlyAlerts.includes('1 larm'), 'alarm-only queue is never silently empty');
   assert(rendered.includes('--ck-width:100%') && rendered.includes('--ck-min-width:620px'), 'base zoom emits supported CSS lengths');
@@ -286,7 +290,7 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   newDecision.querySelectorAll = () => [];
   keydown('Escape');
   assert.equal(document.activeElement, element('selected-map-tab'), 'missing origin falls back to current map tab');
-  assert(rpcCalls.slice(before).every(([name]) => ['zeus_projekt_puls', 'zeus_projektens_lage'].includes(name)), 'zoom performs no write RPC');
+  assert(rpcCalls.slice(before).every(([name]) => ['zeus_projekt_puls', 'zeus_projektens_lage', 'zeus_agarlage'].includes(name)), 'zoom performs no write RPC');
   // Gemini 4555799255/4555799290: a detached view must not throw from a delegated event.
   const lookup = document.getElementById;
   document.getElementById = id => id === 'vy' ? null : lookup(id);
