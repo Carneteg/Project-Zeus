@@ -105,8 +105,11 @@ class Migrationen(unittest.TestCase):
         krav = kropp("zeus_felko_krav_419")
         self.assertIn("e.data ->> 'korning' = (select k.id::text from zeus_moln_korningar k where k.task_id = p_task", krav)
         self.assertIn("order by k.begard_at desc", krav)
+        # Kravet gäller bara om det skrevs efter uppdragets senaste omstart.
+        self.assertIn("and e.id > coalesce((select max(r.id) from agent_events r where r.task_id = p_task", krav)
+        self.assertIn("r.event_type in ('felko_kor_igen', 'felko_omkorning_419')", krav)
         vagar = kropp("zeus_felko_sokvagar_419")
-        for bit in ("not between 1 and 20", "x ~ '[\\\\[:cntrl:]]'", "x like '/%'", "d in ('', '.', '..')", "count(distinct x)",
+        for bit in ("not between 1 and 20", "x ~ '[\\\\[:cntrl:]]'", "x like '/%'", "x like ':%'", "d in ('', '.', '..')", "count(distinct x)",
                     "jsonb_agg(x order by x)"):
             self.assertIn(bit, vagar)
         kand = kropp("zeus_felko_repo_kandidater_419")
@@ -116,13 +119,20 @@ class Migrationen(unittest.TestCase):
     def test_molnet_och_byggaren_foljer_kravet(self):
         pr = (ROOT / "cloud/projektpr.py").read_text(encoding="utf-8")
         self.assertIn("'zeus_felko_krav_spara_419'", pr)
-        self.assertIn("spara_felko_krav(db, order, base, [p for p in utfall['saknade_filer'] if not i_basen(p)])", pr)
+        self.assertIn("spara_felko_krav(db, order, base, utfall['saknade_filer'], i_basen)", pr)
+        # Granskningen på PR #1387: filtreringen ligger i try-blocket, ls-tree läser sökvägen literalt, och : nekas.
+        spara = pr[pr.index("def spara_felko_krav("):pr.index("def run_order(")]
+        self.assertLess(spara.index("try:"), spara.index("i_basen(p)"))
+        self.assertIn("not p.startswith(':')", spara)
+        self.assertIn("'--', ':(literal)' + sokvag", pr)
         bygge = (ROOT / "cloud/projektbygge.py").read_text(encoding="utf-8")
         self.assertIn("'saknade_filer': {'type': 'array'", bygge)
         self.assertIn("MAX_SAKNADE = 20", bygge)
+        self.assertIn("rel.startswith(':')", bygge)
         repo = (ROOT / "cloud/felko_repo.py").read_text(encoding="utf-8")
         for bit in ("'p_las_sha': k['las_sha']", "'p_head_sha': sha", "'p_filer': filer", "if sha == k['las_sha']:",
-                    "'/contents/' + quote(sokvag, safe='/')"):
+                    "'/contents/' + quote(sokvag, safe='/')", "'/commits/main'", "MAX_GITHUB_ANROP = 120",
+                    "TIDSBUDGET_S = 240", "not p.startswith(('/', ':'))"):
             self.assertIn(bit, repo)
 
     def test_rattigheter(self):
@@ -153,16 +163,21 @@ class Provet(unittest.TestCase):
         self.assertIn("case \"$BASE\" in zeus_selftest|zeus_selftest_*)", PROV_SH)
         self.assertIn("\nbegin;\n", PROV_SQL)
         self.assertTrue(PROV_SQL.rstrip().endswith("rollback;"))
-        self.assertEqual(len(re.findall(r"pg_temp\.ok419\(", PROV_SQL)) - 1, 23)
-        self.assertIn("= 23 ", PROV_SH)
+        self.assertEqual(len(re.findall(r"pg_temp\.ok419\(", PROV_SQL)) - 1, 29)
+        self.assertIn("= 29 ", PROV_SH)
         self.assertIn("= 6/6", PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^mutera m\d ", PROV_SH)), 7)
+        self.assertEqual(len(re.findall(r"(?m)^mutera m\d+ ", PROV_SH)), 13)
         for n in ("407_borttagning_vakter", "411_granskarval_utan_granskare", "412_avstamd_anslutning_provas", "418_plan_sparr"):
             self.assertIn(n, PROV_SH)
-        self.assertIn("zeus.felko_419_prov_tid", PROV_SQL)
+        # Ingen provkrok för klockan i produktionskoden: provet byter nattfönstret i sin egen transaktion.
+        self.assertNotIn("prov_tid", SQL)
+        self.assertIn("if zeus_felko_nattfonster_419(now()) then", SQL)
+        self.assertIn("create or replace function public.zeus_felko_nattfonster_419(p_at timestamptz)", PROV_SQL)
         # Granskningen på PR #1387: båda gränsfallen och det okända hindret som regressionsfall.
         for fall in ("två orelaterade commits", "en rättning som landade under bygget", "okänt hinder",
-                     "ett nytt stopp utan krav körs inte om"):
+                     "ett nytt stopp utan krav körs inte om", "före uppdragets senaste omstart", "delen är pausad på kanvasen",
+                     "projektet pausar", "orderns budget är slut", "cellens budget är överbokad",
+                     "bara är begärd eller redan har slutat", ":(bogus)x"):
             self.assertIn(fall, PROV_SQL)
 
     def test_slutprovet_kedjan_och_ci(self):
@@ -181,6 +196,9 @@ class Provet(unittest.TestCase):
         steg = WORKFLOW[WORKFLOW.index("(419)"):]
         self.assertIn("ZEUS_BYGGARE_APP_KEY: ${{ secrets.ZEUS_BYGGARE_APP_KEY }}", steg)
         self.assertNotIn("ZEUS_PRODUKTER_TOKEN", steg)
+        self.assertIn("timeout-minutes: 6", steg)
+        self.assertIn("timeout-minutes: 16", WORKFLOW)
+        self.assertIn("      - 'cloud/felko_repo.py'", WORKFLOW[:WORKFLOW.index("permissions:")])
 
 
 class Listorna(unittest.TestCase):

@@ -919,16 +919,18 @@ def standardtak_sek(order, kontext):
     return round(max(0.0, min(budget, kvar)), 2)
 
 
-def spara_felko_krav(db, order, las_sha, saknade):
+def spara_felko_krav(db, order, las_sha, saknade, i_basen):
     """419: byggaren stoppade för att filer saknades. Kravet (körningen, revisionen som utcheckningen läste och de
-    filer som verkligen saknades där) sparas medan körningen pågår, så att felkön körs om först när filerna finns på en
-    annan revision av main (zeus_felko_repo_signal_419). Inga filer kvar: inget krav (okänt hinder, ingen omkörning).
-    Ett fel här ändrar aldrig byggets utfall; före 419 i drift saknas RPC:n."""
-    if not saknade:
-        return None
+    filer som verkligen saknades där, i_basen) sparas medan körningen pågår, så att felkön körs om först när filerna
+    finns på en annan revision av main (zeus_felko_repo_signal_419). Inga filer kvar: inget krav (okänt hinder, ingen
+    omkörning). Allt, också filtreringen mot den lästa revisionen, ligger i try-blocket: byggarens indata ändrar aldrig
+    byggets utfall eller felsignatur. Före 419 i drift saknas RPC:n."""
     try:
+        kvar = [p for p in saknade or [] if isinstance(p, str) and not p.startswith(':') and not i_basen(p)]
+        if not kvar:
+            return None
         return db.rpc('zeus_felko_krav_spara_419', {'p_korning': order['korning_id'], 'p_las_sha': las_sha,
-                                                   'p_saknade': list(saknade)})
+                                                   'p_saknade': kvar})
     except Avbruten:
         raise
     except Exception as e:  # noqa: BLE001  kravet är ett tillägg; bygget stoppas med sin orsak ändå
@@ -989,7 +991,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     git(gitdir, wt, 'checkout', '-q', '-B', 'bygge', base, run=run)
 
     def i_basen(sokvag):
-        return bool(git(gitdir, wt, 'ls-tree', '--name-only', base, '--', sokvag, run=run).strip())
+        # 419: literal-pathspec, så att en sökväg som :(bogus)x eller :!README.md aldrig tolkas som pathspec-magi.
+        return bool(git(gitdir, wt, 'ls-tree', '--name-only', base, '--', ':(literal)' + sokvag, run=run).strip())
 
     def som_i_basen(sokvag):
         # Filen som den är i basen (#622): finns den där återställs basens version, annars tas byggets kopia bort.
@@ -1059,7 +1062,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     kostnad = utfall['kostnad_sek']
     if not utfall['klar']:
         if utfall.get('saknade_filer'):
-            spara_felko_krav(db, order, base, [p for p in utfall['saknade_filer'] if not i_basen(p)])
+            spara_felko_krav(db, order, base, utfall['saknade_filer'], i_basen)
         raise pb.ByggFel(utfall['orsak'])
 
     # Root-ORDER.md behövs bara under bygget. PR-spåret är orderunikt, annars krockar parallella PR:er.

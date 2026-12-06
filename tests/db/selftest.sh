@@ -463,7 +463,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 418 (ägarens planspärr: planstatus sparrad och en vakt i zeus_byggorder_starta) prövas på en egen driftlik bas med
   # 408, 409 och 410 i slutprovet (tests/db/plan_sparr_418.sh).
   if [ "$(basename "$f")" = "418_plan_sparr.sql" ]; then continue; fi
-  # 419 (felkön körs om när projektrepots main ändrats efter felet) kräver 418 och prövas på en egen driftlik bas med
+  # 419 (felkön körs om när det blockerade försökets saknade filer finns på main) kräver 418 och prövas på en egen driftlik bas med
   # 408–412, 407 och 418 i slutprovet (tests/db/felko_omkorning_419.sh).
   if [ "$(basename "$f")" = "419_felko_kor_om_vid_ny_main.sql" ]; then continue; fi
   # 411 (en byggorder utan granskare räknar inte fram granskarkandidaterna) ersätter 279:s zeus_granskare_valbar, som
@@ -2868,11 +2868,13 @@ if hoppa 415; then :; elif ! sh "$DIR/qa_415.sh" "$DB"; then echo "prov 415 miss
 # Självtestet 5/5 utan rader, beteendet 3/3, gröna sviter förblir gröna, återställningen ger före-lägets schema och 403:s
 # svep utan 412 fälls (tests/db/avstamd_anslutning_412.sh).
 if hoppa 412; then :; elif ! sh "$DIR/avstamd_anslutning_412.sh" "$DB"; then echo "prov 412 misslyckades" >&2; fail=1; fi
-# 419: ett byggs uppdrag i felkön körs om när projektrepots main fick en commit efter felet (Tobias 2026-12-06). På en
-# egen driftlik bas med 408–412, 407 och 418: självtestet 5/5 utan rader, beteendet 19/19 (kandidater och rättigheter,
-# ingen signal före felet, nödstopp, nattfönstret, spärrad plan, stoppad order, slut budget, pågående körning och CI-fel
-# ger ingen omkörning, en commit efter felet kör igen med orsak, taket två), gröna sviter förblir gröna, återställningen
-# ger före-lägets schema och fyra mutationer fälls (tests/db/felko_omkorning_419.sh).
+# 419: ett byggs uppdrag i felkön körs om när filerna som det blockerade försöket saknade finns på projektrepots main
+# i en annan revision än den försöket läste (Tobias 2026-12-06; granskningen på PR #1387). På en egen driftlik bas med
+# 408–412, 407 och 418: självtestet 6/6 utan rader, beteendet 29/29 (kandidater och rättigheter, kravet bara för en
+# startad körning, okänt hinder och krav från före omstarten körs aldrig om, en rättning under bygget körs om, två
+# orelaterade commits förbrukar inte taket, nödstopp, nattfönstret, plan, order, månadstak, orderns och cellens budget,
+# kanvas, paus, pågående körning och CI-fel ger ingen omkörning, taket två), gröna sviter förblir gröna, återställningen
+# ger före-lägets schema och tretton mutationer fälls (tests/db/felko_omkorning_419.sh).
 if hoppa 419; then :; elif ! sh "$DIR/felko_omkorning_419.sh" "$DB"; then echo "prov 419 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do

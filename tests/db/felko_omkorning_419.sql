@@ -10,8 +10,11 @@ select set_config('request.jwt.claims','',true);
 select set_config('zeus.moln_dispatch_av','1',true);
 select set_config('zeus.modellbudget_prov','1',true);
 select set_config('zeus.smatak_prov','1',true);
--- Klockan för nattfönstret: mitt på dagen svensk tid, så att provet inte beror på när det körs (nattprovet går 03:41).
-select set_config('zeus.felko_419_prov_tid','2026-12-06 12:00:00+00',true);
+-- Nattfönstret: 419 har ingen provkrok för klockan. Provet byter fönstret i sin egen transaktion (rullas tillbaka), så
+-- att det inte beror på när det körs (nattprovet går 03:41 svensk tid); fönstret självt prövas med fasta tider i
+-- självtestet, och nattprovet nedan (s2) byter det till alltid.
+create or replace function public.zeus_felko_nattfonster_419(p_at timestamptz)
+returns boolean language sql stable set search_path = public as $$ select false $$;
 update zeus_installningar set varde='false' where nyckel in ('nodstopp','bygge.molnet','bygge.planera_auto','exekverare.molnet');
 update zeus_installningar set varde=to_jsonb(greatest(20,(select count(*)::int+3 from zeus_rad
  where workspace_id=(select id from zeus_workspaces where slug='zeus')
@@ -174,6 +177,10 @@ select set_config('zeus.moln_korning_fn','1',true);
 create temporary table k419 as with k as (
   insert into zeus_moln_korningar (task_id, byggorder_id, status, forsok, begard_at)
   values ((select t from x419), (select o from x419), 'begard', 0, clock_timestamp()) returning id) select id from k;
+select set_config('zeus.moln_korning_fn','',true);
+create temporary table kb419 as select pg_temp.fel419(format('select zeus_felko_krav_spara_419(%L, %L, %L)',
+  (select id from k419), repeat('a', 40), '["x"]')) as fel;
+select set_config('zeus.moln_korning_fn','1',true);
 update zeus_moln_korningar set status = 'startad', startad_at = clock_timestamp(), github_run_id = 4190
  where id = (select id from k419);
 select set_config('zeus.moln_korning_fn','',true);
@@ -183,12 +190,38 @@ select pg_temp.ok419(pg_temp.fel419(format('select zeus_felko_krav_spara_419(%L,
       '["../x"]')) like 'zeus_spärr: de saknade filerna har fel format%'
   and pg_temp.fel419(format('select zeus_felko_krav_spara_419(%L, %L, %L)', (select id from k419), 'HEAD', '["x"]'))
       like 'zeus_spärr: den lästa revisionen har fel format%'
+  and pg_temp.fel419(format('select zeus_felko_krav_spara_419(%L, %L, %L)', (select id from k419), repeat('a', 40),
+      '[":(bogus)x"]')) like 'zeus_spärr: de saknade filerna har fel format%'
+  and pg_temp.fel419(format('select zeus_felko_krav_spara_419(%L, %L, %L)', (select id from k419), repeat('a', 40),
+      '[":!README.md"]')) like 'zeus_spärr: de saknade filerna har fel format%'
   and pg_temp.fel419(format('select zeus_felko_krav_spara_419(%L, %L, %L)', gen_random_uuid(), repeat('a', 40), '["x"]'))
       like 'zeus_spärr: körningen pågår inte%'
   and (select array_agg(r ->> 'utfall' order by nr) from kr419) = array['sparad', 'finns_redan']
   and (select count(*) from agent_events where event_type = 'felko_krav_419' and data ->> 'korning' = (select id from k419)::text) = 1,
-  'kravet: bara en pågående körning, giltig sha och giltiga sökvägar, högst ett krav per körning');
+  'kravet: bara en pågående körning, giltig sha och giltiga sökvägar (inte :(bogus)x eller :!README.md), högst ett krav per körning');
+select set_config('zeus.moln_korning_fn','1',true);
+update zeus_moln_korningar set status='misslyckad', klar_at=now(), sekunder=60, kostnad_sek=0, orsak='bygge_fel'
+ where id = (select id from k419);
+select set_config('zeus.moln_korning_fn','',true);
+select pg_temp.ok419((select fel from kb419) like 'zeus_spärr: körningen pågår inte%'
+  and pg_temp.fel419(format('select zeus_felko_krav_spara_419(%L, %L, %L)', (select id from k419), repeat('a', 40), '["z"]'))
+      like 'zeus_spärr: körningen pågår inte%'
+  and (select count(*) from agent_events where event_type = 'felko_krav_419' and data ->> 'korning' = (select id from k419)::text) = 1,
+  'kravet sparas inte för en körning som bara är begärd eller redan har slutat (bara status startad)');
 rollback to savepoint k1;
+
+-- 2b. Ett krav som skrevs före uppdragets senaste omstart gäller inte: ägaren tryckte Kör igen (felko_kor_igen) och
+--     uppdraget hamnade i felkön igen innan en ny molnkörning startade. Ingen omkörning på det gamla kravet.
+savepoint o1;
+insert into agent_events (task_id, event_type, data)
+values ((select t from x419), 'felko_kor_igen', jsonb_build_object('aktor', 'agare', 'via', 'prov_419'));
+create temporary table o419 as select pg_temp.signal((select t from x419), repeat('d', 40), pg_temp.filer(true)) as r;
+select pg_temp.ok419((select r ->> 'utfall' from o419) = 'inget_krav'
+  and zeus_felko_krav_419((select t from x419)) is null
+  and not exists (select 1 from jsonb_array_elements(zeus_felko_repo_kandidater_419()) k where k ->> 'task' = (select t from x419)::text)
+  and not exists (select 1 from agent_events where task_id = (select t from x419) and event_type = 'felko_omkorning_419'),
+  'ett krav från före uppdragets senaste omstart (felko_kor_igen) gäller inte: ingen omkörning, ingen kandidat');
+rollback to savepoint o1;
 
 -- 3. Okänt hinder: ett blockerat försök utan strukturerat krav körs aldrig om och är ingen kandidat.
 savepoint u1;
@@ -239,9 +272,10 @@ select pg_temp.ok419(pg_temp.signal((select t from x419), repeat('3', 40), pg_te
   and zeus_felko_repo_kandidater_419() = '[]'::jsonb, 'nödstoppet: ingen omkörning och inga kandidater');
 rollback to savepoint s1;
 savepoint s2;
-select set_config('zeus.felko_419_prov_tid','2026-12-06 02:10:00+00',true);
+create or replace function public.zeus_felko_nattfonster_419(p_at timestamptz)
+returns boolean language sql stable set search_path = public as $$ select true $$;
 select pg_temp.ok419(pg_temp.signal((select t from x419), repeat('3', 40), pg_temp.filer(true)) ->> 'hinder' = 'nattfönstret 03:00–03:45 svensk tid',
-  'nattfönstret 03:10 svensk tid: ingen omkörning');
+  'nattfönstret: ingen omkörning');
 rollback to savepoint s2;
 savepoint s3;
 select pg_temp.agare();
@@ -259,9 +293,40 @@ select pg_temp.ok419(pg_temp.signal((select t from x419), repeat('3', 40), pg_te
 rollback to savepoint s4;
 savepoint s5;
 update zeus_installningar set varde='0' where nyckel='budget.manadstak_totalt_sek';
-select pg_temp.ok419(pg_temp.signal((select t from x419), repeat('3', 40), pg_temp.filer(true)) ->> 'hinder' in ('månadstaket är nått', 'orderns budget är slut'),
-  'budgeten är slut: ingen omkörning');
+select pg_temp.ok419(pg_temp.signal((select t from x419), repeat('3', 40), pg_temp.filer(true)) ->> 'hinder' = 'månadstaket är nått',
+  'månadstaket är nått: ingen omkörning');
 rollback to savepoint s5;
+savepoint s5b;
+-- Orderns budget slut (kvar 0 kr), under månadstaket och med cellens budget kvar.
+create or replace function public.zeus_byggorder_kvar_sek(p_order uuid)
+returns numeric language sql stable set search_path = public as $$ select 0::numeric $$;
+select pg_temp.ok419(pg_temp.signal((select t from x419), repeat('3', 40), pg_temp.filer(true)) ->> 'hinder' = 'orderns budget är slut',
+  'orderns budget är slut: ingen omkörning');
+rollback to savepoint s5b;
+savepoint s5c;
+-- Cellens budget överbokad, med orderns budget kvar.
+create or replace function public.zeus_byggplan_kvar(p_projekt uuid)
+returns numeric language sql stable security definer set search_path = public as $$ select -1::numeric $$;
+select pg_temp.ok419(pg_temp.signal((select t from x419), repeat('3', 40), pg_temp.filer(true)) ->> 'hinder' = 'cellens budget är överbokad',
+  'cellens budget är överbokad: ingen omkörning');
+rollback to savepoint s5c;
+savepoint s5d;
+select set_config('zeus.kanvas_fn','1',true);
+insert into zeus_kanvas_kort (project_id, spar, horisont, plan_id, del_nr, status)
+values ((select p from x419), 'produkt', 'nu', (select pl from x419), 1, 'pausad')
+on conflict (plan_id, del_nr) where plan_id is not null do update set status = 'pausad';
+select set_config('zeus.kanvas_fn','',true);
+select pg_temp.ok419(pg_temp.signal((select t from x419), repeat('3', 40), pg_temp.filer(true)) ->> 'hinder' = 'delen är pausad eller stoppad på kanvasen'
+  and zeus_felko_repo_kandidater_419() = '[]'::jsonb, 'delen är pausad på kanvasen: ingen omkörning');
+rollback to savepoint s5d;
+savepoint s5e;
+select set_config('zeus.paus_fn','1',true);
+insert into zeus_projekt_paus (project_id, lage, fas_fore) values ((select p from x419), 'pausar', 'bygg')
+on conflict (project_id) do update set lage = 'pausar';
+select set_config('zeus.paus_fn','',true);
+select pg_temp.ok419(pg_temp.signal((select t from x419), repeat('3', 40), pg_temp.filer(true)) ->> 'hinder' = 'projektet är pausat'
+  and zeus_felko_repo_kandidater_419() = '[]'::jsonb, 'projektet pausar: ingen omkörning');
+rollback to savepoint s5e;
 savepoint s6;
 select set_config('zeus.moln_korning_fn','1',true);
 insert into zeus_moln_korningar (task_id, byggorder_id, status, forsok, begard_at) values ((select t from x419), (select o from x419), 'begard', 1, clock_timestamp() - interval '1 hour');

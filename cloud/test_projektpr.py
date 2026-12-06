@@ -1873,6 +1873,26 @@ class FelkoKrav(unittest.TestCase):
                 self.bygg(db)
                 self.assertEqual([a['p_saknade'] for a in self.krav(db)], vant)
 
+    def test_pathspec_magi_andrar_inte_utfallet(self):
+        # Granskningen på PR #1387: :(bogus)x och :!README.md gav rc 128 i git ls-tree och ByggFel utan "ordern går inte
+        # att bygga", alltså felsignaturen ovrigt i stället för blockerad. Nu nekas de, och ls-tree läser sökvägen literalt.
+        utfall = {'klar': False, 'sammanfattning': None, 'orsak': 'byggaren stoppade: ordern går inte att bygga: x',
+                  'varv': 1, 'kostnad_sek': 0, 'modeller': [], 'verktyg': {}, 'mjuk_varning': None}
+        for saknade, vant in (([':(bogus)x', ':!README.md'], []), ([':(bogus)x', 'data/x.json', 'a*b?.json'],
+                                                                    [['a*b?.json', 'data/x.json']])):
+            with self.subTest(saknade=saknade), mock.patch.object(pb, 'bygg', return_value={**utfall, 'saknade_filer': saknade}):
+                db = FakeDb()
+                shutil.rmtree(self.work / 'r', ignore_errors=True)
+                self.assertEqual(self.bygg(db), 'byggaren stoppade: ordern går inte att bygga: x')
+                self.assertEqual([sorted(a['p_saknade']) for a in self.krav(db)], vant)
+
+    def test_fel_i_filtreringen_andrar_inte_utfallet(self):
+        def i_basen(p):
+            raise pb.ByggFel('git ls-tree misslyckades')
+        db = FakeDb()
+        self.assertIsNone(pp.spara_felko_krav(db, order(), 'a' * 40, ['data/x.json'], i_basen))
+        self.assertEqual(self.krav(db), [])
+
     def test_utan_saknade_filer_inget_krav(self):
         db = FakeDb()
         self.bygg(db, [[tool('blockerad', 1, orsak='Ordern motsäger sig själv om sidans titel.')]])

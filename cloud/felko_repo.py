@@ -11,9 +11,10 @@ zeus-project-infrastructure.yml, efter provisioneringen:
   1. zeus_felko_repo_kandidater_419() ger uppdragen med ett krav och utan hinder (databasen prövar felklass, plan, order,
      budget, nödstopp, nattfönster, tak och pågående körningar): projektets repo <org>/<slug>, den lästa revisionen och
      sökvägarna.
-  2. Standardgrenens head läses med en kortlivad läsnyckel från appen "Zeus byggare" (contents read, metadata read, bara
-     det repot; aldrig Carneteg). Är head den lästa revisionen har ingenting ändrats, och ingenting lämnas.
-  3. Annars läses varje sökväg på head med contents-API:t: filens blob-sha, eller null när den saknas.
+  2. main läses (som bygget gör, inte standardgrenen) med en kortlivad läsnyckel från appen "Zeus byggare" (contents
+     read, metadata read, bara det repot; aldrig Carneteg). Är main den lästa revisionen har ingenting ändrats, och
+     ingenting lämnas.
+  3. Annars läses varje sökväg på main:s head med contents-API:t: filens blob-sha, eller null när den saknas.
   4. zeus_felko_repo_signal_419(uppdrag, läst sha, head, filer) avgör: bara när alla filer finns körs uppdraget om och
      räknas. Orelaterade commits (filerna saknas fortfarande) skriver ingenting och förbrukar inte taket.
 
@@ -23,6 +24,7 @@ för ett repo stoppar inte de andra. Nycklar skrivs aldrig ut.
 import json
 import os
 import re
+import time
 from urllib.parse import quote
 
 from cloud import github_app
@@ -34,6 +36,10 @@ UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 HOST = 'zxxxmxrhvhxpvgqebqhb.supabase.co'
 MAX_KANDIDATER = 20
 MAX_SOKVAGAR = 20
+# Granskningen på PR #1387: steget delar jobbet med provisioneringen. Högst så många GitHub-anrop (nyckel, main och en
+# per fil) och så många sekunder per körning; resten skjuts upp till nästa timme (raden 'uppskjuten').
+MAX_GITHUB_ANROP = 120
+TIDSBUDGET_S = 240
 
 
 class Saknas(Exception):
@@ -60,8 +66,9 @@ def rpc_anrop(nyckel, request=bounded_request):
 
 
 def giltig_sokvag(p):
-    """Som databasens zeus_felko_sokvagar_419: relativ, 1–300 tecken, utan \\, styrtecken, tomma delar, . eller .."""
-    return (isinstance(p, str) and 1 <= len(p) <= 300 and not p.startswith('/')
+    """Som databasens zeus_felko_sokvagar_419: relativ, 1–300 tecken, inget inledande :, utan \\, styrtecken,
+    tomma delar, . eller .."""
+    return (isinstance(p, str) and 1 <= len(p) <= 300 and not p.startswith(('/', ':'))
             and not re.search(r'[\\\x00-\x1f\x7f]', p) and all(d not in ('', '.', '..') for d in p.split('/')))
 
 
@@ -78,16 +85,11 @@ def _repo(repo):
 
 
 def main_head(repo, token, request=bounded_request):
-    """sha för standardgrenens head i repo, eller ValueError."""
-    headers = _headers(token)
-    status, raw = request('api.github.com', '/repos/' + _repo(repo), headers, 65536, method='GET')
-    if status != 200:
-        raise ValueError(f'repo {status}')
-    gren = json.loads(raw).get('default_branch')
-    if not isinstance(gren, str) or not re.fullmatch(r'[A-Za-z0-9._/-]{1,100}', gren):
-        raise ValueError('gren')
-    status, raw = request('api.github.com', '/repos/' + repo + '/commits/' + quote(gren, safe=''), headers,
-                          2_000_000, method='GET')
+    """sha för main i repo, eller ValueError. Bygget läser alltid main i ett projektrepo (cloud/projektpr.py, bas_gren
+    'main' utom för ett importerat repo, som aldrig är kandidat), så kontrollen läser samma gren och inte
+    standardgrenen."""
+    status, raw = request('api.github.com', '/repos/' + _repo(repo) + '/commits/main', _headers(token), 2_000_000,
+                          method='GET')
     if status != 200:
         raise ValueError(f'commit {status}')
     sha = json.loads(raw).get('sha')
@@ -115,8 +117,11 @@ def fil_blob(repo, token, sha, sokvag, request=bounded_request):
     return blob
 
 
-def kor(rpc, token_for, head=main_head, blob=fil_blob):
-    """Kontrollerar varje kandidat en gång. Returnerar en rad per kandidat (aldrig nycklar)."""
+def kor(rpc, token_for, head=main_head, blob=fil_blob, *, max_anrop=MAX_GITHUB_ANROP, tidsbudget_s=TIDSBUDGET_S,
+        now=time.monotonic):
+    """Kontrollerar varje kandidat en gång, inom max_anrop GitHub-anrop och tidsbudget_s sekunder. Returnerar en rad
+    per kandidat (aldrig nycklar)."""
+    start, anrop = now(), 0
     try:
         kandidater = rpc('zeus_felko_repo_kandidater_419', {})
     except Saknas:
@@ -131,6 +136,11 @@ def kor(rpc, token_for, head=main_head, blob=fil_blob):
                 or not 1 <= len(vagar) <= MAX_SOKVAGAR or not all(giltig_sokvag(p) for p in vagar)):
             ut.append({'felko419': 'ogiltig_kandidat'})
             continue
+        behov = 2 + len(vagar)  # nyckeln, main och en per fil
+        if anrop + behov > max_anrop or now() - start > tidsbudget_s:
+            ut.append({'felko419': 'uppskjuten', 'task': k['task']})
+            continue
+        anrop += behov
         try:
             org, slug = k['repo'].split('/')
             token = token_for(org, slug)

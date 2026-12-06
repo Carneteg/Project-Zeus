@@ -18,9 +18,9 @@
 --     som verkligen saknas i den revision det läste (rev-parse i utcheckningen) och sparar kravet med
 --     zeus_felko_krav_spara_419 medan körningen pågår. Utan sådana filer finns inget krav: okänt hinder, ingen omkörning.
 --   * cloud/felko_repo.py (ett steg i timjobbet zeus-project-infrastructure.yml, appnyckeln "Zeus byggare", bara läsning)
---     frågar zeus_felko_repo_kandidater_419, läser standardgrenens head och, när head inte är den lästa revisionen,
---     varje fil på head med contents-API:t, och lämnar svaret (blob-sha per fil, eller null) till
---     zeus_felko_repo_signal_419. Databasen avgör allt.
+--     frågar zeus_felko_repo_kandidater_419, läser main (som bygget gör) och, när main inte är den lästa revisionen,
+--     varje fil på main:s head med contents-API:t, och lämnar svaret (blob-sha per fil, eller null) till
+--     zeus_felko_repo_signal_419. Databasen avgör allt. Högst 120 GitHub-anrop och 240 sekunder per timme.
 --
 -- 419 gör, och inget annat:
 --   1. zeus_felko_omkorning_hinder_419(uppdrag): hindret mot en automatisk omkörning, eller null. Bara ett uppdrag som
@@ -34,7 +34,8 @@
 --   2. Kravet: zeus_felko_sokvagar_419 (sökvägarnas normalform, samma regler som arbetsytans), zeus_felko_krav_spara_419
 --      (bara service_role, bara en körning som pågår, högst ett krav per körning; händelsen felko_krav_419 med
 --      körningen, ordern, den lästa revisionen och de saknade filerna) och zeus_felko_krav_419 (kravet från uppdragets
---      senaste molnkörning, alltså det försök som stoppades; ett senare försök utan krav har inget).
+--      senaste molnkörning, alltså det försök som stoppades, skrivet efter uppdragets senaste omstart; ett senare försök
+--      utan krav har inget).
 --   3. zeus_felko_repo_kandidater_419(): uppdragen med ett krav och utan hinder, med projektets repo (zeus_projekt_infra
 --      klar, projektens egen organisation, inte Zeus egen cell och inte ett importerat repo), den lästa revisionen och
 --      sökvägarna, högst 20. Bara service_role.
@@ -105,9 +106,9 @@ begin
   if coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then
     return 'nödstopp gäller';
   end if;
-  -- zeus.felko_419_prov_tid: bara proven (tests/db/felko_omkorning_419.sql) sätter klockan, så att provet inte beror
-  -- på när det körs; nattprovet går 03:41 svensk tid.
-  if zeus_felko_nattfonster_419(coalesce(nullif(current_setting('zeus.felko_419_prov_tid', true), '')::timestamptz, now())) then
+  -- Ingen provkrok: proven (tests/db/felko_omkorning_419.sql) byter nattfönstret i sin egen transaktion, som rullas
+  -- tillbaka, och självtestet prövar fönstret med fasta tider.
+  if zeus_felko_nattfonster_419(now()) then
     return 'nattfönstret 03:00–03:45 svensk tid';
   end if;
   select * into t from agent_tasks where id = p_task;
@@ -157,15 +158,15 @@ revoke all on function public.zeus_felko_omkorning_hinder_419(uuid) from public,
 -- ================================================================ 2. det strukturerade kravet från det blockerade försöket
 -- Sökvägarna som byggaren angav som saknade (blockerad med saknade_filer), som molnet redan har prövat mot sin utcheckning
 -- (cloud/projektpr.py: bara sökvägar som inte fanns i den lästa revisionen). Samma regler som arbetsytans sökvägar
--- (cloud/projektbygge.py, Arbetskatalog._path), i normalform: relativ, 1–300 tecken, utan \, styrtecken, tomma
--- delar, . eller .., högst 20, sorterade och utan dubletter. Annars null.
+-- (cloud/projektbygge.py, Arbetskatalog._path), i normalform: relativ, 1–300 tecken, utan inledande : (git:s
+-- pathspec-magi), \, styrtecken, tomma delar, . eller .., högst 20, sorterade och utan dubletter. Annars null.
 create function public.zeus_felko_sokvagar_419(p_sokvagar jsonb)
 returns jsonb language sql immutable set search_path = public as $$
   select case
     when jsonb_typeof(p_sokvagar) is distinct from 'array' or jsonb_array_length(p_sokvagar) not between 1 and 20 then null
     when exists (select 1 from jsonb_array_elements(p_sokvagar) x where jsonb_typeof(x) <> 'string') then null
     when exists (select 1 from jsonb_array_elements_text(p_sokvagar) x
-                  where length(x) not between 1 and 300 or x ~ '[\\[:cntrl:]]' or x like '/%'
+                  where length(x) not between 1 and 300 or x ~ '[\\[:cntrl:]]' or x like '/%' or x like ':%'
                      or exists (select 1 from unnest(string_to_array(x, '/')) d where d in ('', '.', '..'))) then null
     when (select count(distinct x) from jsonb_array_elements_text(p_sokvagar) x) <> jsonb_array_length(p_sokvagar) then null
     else (select jsonb_agg(x order by x) from jsonb_array_elements_text(p_sokvagar) x)
@@ -212,8 +213,10 @@ end $$;
 revoke all on function public.zeus_felko_krav_spara_419(uuid, text, jsonb) from public, anon, authenticated;
 grant execute on function public.zeus_felko_krav_spara_419(uuid, text, jsonb) to service_role;
 
--- Uppdragets krav: bara från den senaste molnkörningen för uppdraget, alltså det försök som stoppades. Ett senare
--- försök utan strukturerat krav (okänt hinder) har inget krav, och ett äldre försöks krav gäller inte längre.
+-- Uppdragets krav: bara från den senaste molnkörningen för uppdraget, alltså det försök som stoppades, och bara om
+-- kravet skrevs efter uppdragets senaste omstart (felko_kor_igen eller felko_omkorning_419; kravet skrivs alltid medan
+-- körningen pågår, zeus_felko_krav_spara_419). Ett senare försök utan strukturerat krav (okänt hinder) har inget krav,
+-- och ett äldre försöks krav gäller inte längre, inte heller efter ett Kör igen som stoppades före en ny molnkörning.
 create function public.zeus_felko_krav_419(p_task uuid)
 returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
   select e.data
@@ -221,6 +224,8 @@ returns jsonb language sql stable security definer set search_path = public, pg_
    where e.task_id = p_task and e.event_type = 'felko_krav_419'
      and e.data ->> 'korning' = (select k.id::text from zeus_moln_korningar k where k.task_id = p_task
                                   order by k.begard_at desc, k.startad_at desc nulls last limit 1)
+     and e.id > coalesce((select max(r.id) from agent_events r where r.task_id = p_task
+                            and r.event_type in ('felko_kor_igen', 'felko_omkorning_419')), 0)
    order by e.id desc
    limit 1
 $$;
@@ -390,8 +395,9 @@ language sql stable security definer set search_path = public, pg_temp as $$
      and zeus_felko_sokvagar_419('["/x"]') is null and zeus_felko_sokvagar_419('["a//b"]') is null
      and zeus_felko_sokvagar_419('["a/./b"]') is null and zeus_felko_sokvagar_419('["a\\b"]') is null
      and zeus_felko_sokvagar_419('["a", "a"]') is null and zeus_felko_sokvagar_419('[1]') is null
-     and zeus_felko_sokvagar_419('"a"') is null,
-         'Kravets sökvägar: relativa, utan .., tomma delar eller bakstreck, högst 20, sorterade och unika'
+     and zeus_felko_sokvagar_419('"a"') is null and zeus_felko_sokvagar_419('[":(bogus)x"]') is null
+     and zeus_felko_sokvagar_419('[":!README.md"]') is null,
+         'Kravets sökvägar: relativa, utan inledande :, .., tomma delar eller bakstreck, högst 20, sorterade och unika'
   union all
   select 'Spärrar', (select bool_and(position(x in pg_get_functiondef('public.zeus_felko_omkorning_hinder_419(uuid)'::regprocedure)) > 0)
                        from unnest(array['nodstopp', 'zeus_felko_nattfonster_419', 'zeus_kanvas_blockerar', 'zeus_projekt_pausar',

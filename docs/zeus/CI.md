@@ -49,7 +49,7 @@ Fem delar kostar fler Actions-minuter per full körning än ett jobb (ungefär 1
 
 418 (egen driftlik bas som 410:s, med 408, 409 och 410, fem mutationsprov och ett sparat ångerprov, cirka 4,5 minuter lokalt på PG16 med basbygget) lades i `slut-4`, eftersom `slut-2` redan har 409 och 410 och `slut-1` och `slut-3` ligger närmast gränsen. Numret står före 386 i tabellen, så att raden fortfarande slutar på "388, 404 |", och efter 386 i `SLUTPROV`, så att listan fortfarande slutar på "409:2 410:2 401:2" som 410:s listprov kräver.
 
-419 (egen driftlik bas som 418:s, med 408–412, 407 och 418 i driftens ordning, och sju mutationsprov, cirka 4,5 minuter lokalt på PG16 med basbygget) lades i `slut-4`, den lättaste delen på senaste main-körningen 47659350923 (92e334fe: slut-4 67, slut-2 72, slut-1 76 och slut-3 83 minuter). Numret står efter 364 i tabellen och i `SLUTPROV`, så att listproven för 404, 415 och 418 (`366, 418, 386, 415, 388, 404 |`, `386:4 418:4 389:3`) och 410/411 (`409:2 410:2`, `411:2 401:2`) håller.
+419 (egen driftlik bas som 418:s, med 408–412, 407 och 418 i driftens ordning, och tretton mutationsprov, cirka 4,5 minuter lokalt på PG16 med basbygget) lades i `slut-4`, den lättaste delen på senaste main-körningen 47659350923 (92e334fe: slut-4 67, slut-2 72, slut-1 76 och slut-3 83 minuter). Numret står efter 364 i tabellen och i `SLUTPROV`, så att listproven för 404, 415 och 418 (`366, 418, 386, 415, 388, 404 |`, `386:4 418:4 389:3`) och 410/411 (`409:2 410:2`, `411:2 401:2`) håller.
 
 411 (egen driftlik bas som 410:s, med 410, och ett mutationsprov; installationen och provet tar sekunder, basen några minuter) lades i `slut-2` före 385, så att raden fortfarande slutar på "385, 409, 410, 384, 401 |" och `SLUTPROV` på 401.
 

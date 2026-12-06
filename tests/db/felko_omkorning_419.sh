@@ -6,16 +6,20 @@
 # 384, 385, 386, 388, 395, 399, 400, 401, 403, 404 och 405 sist som i drift, och därefter 408, 409, 410, 411, 412, 407
 # och 418 i driftens ordning; 383, 391, 392, 393 och 415 är inte i drift och ingår inte).
 # 1. 419 installeras; självtestet 6/6 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/felko_omkorning_419.sql, en transaktion som rullas tillbaka), 23 prov: kandidaterna och
-#    rättigheterna; kravet sparas bara för en pågående körning; okänt hinder (inget krav) körs aldrig om; samma revision
-#    eller en annan läsning gör ingenting; två orelaterade commits (filerna saknas) ger ingen omkörning och förbrukar inte
-#    taket; nödstopp, nattfönstret, spärrad plan (418), stoppad order, slut budget, pågående molnkörning och ett CI-fel ger
-#    ingen omkörning; därefter körs den riktiga filen om (också en rättning som landade under bygget, före felko_at);
-#    samma signal igen gör ingenting; ett nytt stopp utan krav körs inte om; taket är två omkörningar.
+# 2. Beteendet (tests/db/felko_omkorning_419.sql, en transaktion som rullas tillbaka), 29 prov: kandidaterna och
+#    rättigheterna; kravet sparas bara för en körning med status startad och giltiga sökvägar (inte :(bogus)x eller
+#    :!README.md); okänt hinder (inget krav) körs aldrig om; ett krav från före uppdragets senaste omstart gäller inte;
+#    samma revision eller en annan läsning gör ingenting; en rättning som landade under bygget körs om; två orelaterade
+#    commits (filerna saknas) ger ingen omkörning och förbrukar inte taket; nödstopp, nattfönstret, spärrad plan (418),
+#    stoppad order, månadstaket, orderns budget, cellens budget, kanvasen, projektets paus, pågående molnkörning och ett
+#    CI-fel ger ingen omkörning; därefter körs den riktiga filen om; samma signal igen gör ingenting; ett nytt stopp utan
+#    krav körs inte om; taket är två omkörningar. 419 har ingen provkrok för klockan: provet byter nattfönstret i sin
+#    egen transaktion.
 # 3. Inga självtester som var gröna före 419 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 419 igen ger 6/6.
-# 5. Mutationsprov: sju ändringar i 419 (ingen felklass, inget tak, ingen planstatus, ingen filkontroll, ingen jämförelse
-#    mot den lästa revisionen, kravet från fel försök, kandidater utan krav) fälls av beteendet.
+# 5. Mutationsprov: tretton ändringar i 419 (ingen felklass, inget tak, ingen planstatus, ingen filkontroll, ingen
+#    jämförelse mot den lästa revisionen, kravet från fel försök, kandidater utan krav, kravet före omstarten, ingen
+#    kanvas, ingen paus, ingen orderbudget, ingen cellbudget, kravet för en körning som inte pågår) fälls av beteendet.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '419 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -102,10 +106,10 @@ echo '419 OK: installerad, självtestet 6/6 utan kvarlämnade rader, en andra in
 
 # ---------------------------------------------------------------- 2. beteendet
 beteende "$DB" "$TMP/prov" || { cat "$TMP/prov" >&2; fel 'beteendeprovet föll'; }
-test "$(antal_ok "$TMP/prov")" = 23 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 23/23'; }
+test "$(antal_ok "$TMP/prov")" = 29 || { cat "$TMP/prov" >&2; fel 'beteendeprovet gav inte 29/29'; }
 test "$(rader "$DB")" = "$FORE" || fel 'beteendeprovet lämnade rader kvar'
 sed -n 's/^.*NOTICE:  //p' "$TMP/prov"
-echo '419 OK: beteendet 23/23'
+echo '419 OK: beteendet 29/29'
 
 # ---------------------------------------------------------------- 3. inga gröna sviter blir röda
 for s in $GRONA_FORE; do
@@ -136,11 +140,11 @@ open(dst, "w", encoding="utf-8").write(s.replace(gammal, ny))
 PY
   kopia "${DB}_fore" "$m"
   inst "$m" "$TMP/$1.sql" "mutationen $1 gick inte att installera"
-  if beteende "$m" "$TMP/$1.prov" && [ "$(antal_ok "$TMP/$1.prov")" = 23 ]; then
+  if beteende "$m" "$TMP/$1.prov" && [ "$(antal_ok "$TMP/$1.prov")" = 29 ]; then
     fel "mutationen $1 fälldes inte av beteendet"
   fi
   dropdb --if-exists -- "$m" >/dev/null 2>&1 || true
-  echo "419 OK: mutationen $1 fälls ($(antal_ok "$TMP/$1.prov")/23)"
+  echo "419 OK: mutationen $1 fälls ($(antal_ok "$TMP/$1.prov")/29)"
 }
 mutera m1 "  if zeus_felsignatur(t.error) is distinct from 'blockerad' then" "  if false then"
 mutera m2 "e.event_type = 'felko_omkorning_419') >= 2 then" "e.event_type = 'felko_omkorning_419') >= 99 then"
@@ -150,4 +154,10 @@ mutera m5 "  if p_head_sha = p_las_sha then" "  if false then"
 mutera m6 "order by k.begard_at desc, k.startad_at desc nulls last limit 1)" "order by k.begard_at asc, k.startad_at desc nulls last limit 1)"
 mutera m7 "               and zeus_felko_krav_419(t.id) is not null
 " ""
-echo '419 OK: sju mutationer fälls av beteendet'
+mutera m8 "and e.id > coalesce(" "and e.id > -1 + 0 * coalesce("
+mutera m9 "  if zeus_kanvas_blockerar(o.id) then" "  if false then"
+mutera m10 "  if zeus_projekt_pausar(o.project_id) then" "  if false then"
+mutera m11 "  if coalesce(zeus_byggorder_kvar_sek(o.id), 0) <= 0 then" "  if false then"
+mutera m12 "  if zeus_byggplan_kvar(o.project_id) < 0 then" "  if false then"
+mutera m13 "  if k.id is null or k.status is distinct from 'startad' then" "  if k.id is null then"
+echo '419 OK: tretton mutationer fälls av beteendet'

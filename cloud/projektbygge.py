@@ -538,7 +538,8 @@ def saknade_filer(ws, filer):
     ut = set()
     for f in filer:
         rel = ws.rel(ws._path(f))
-        if rel == '.' or re.search(r'[\x00-\x1f\x7f]', rel):
+        # Ett inledande : är pathspec-magi för git (:(bogus)x, :!README.md) och nekas, som i zeus_felko_sokvagar_419.
+        if rel == '.' or rel.startswith(':') or re.search(r'[\x00-\x1f\x7f]', rel):
             raise ByggFel('ogiltig sökväg')
         if (ws.root / rel).exists():
             raise ByggFel(f'{rel} finns i repot; ange bara filer som saknas')

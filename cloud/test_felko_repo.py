@@ -64,12 +64,11 @@ class Databasen(object):
 
 
 class MainHead(unittest.TestCase):
-    def test_laser_standardgrenens_head(self):
-        req, anrop = github({
-            '/repos/' + REPO: (200, json.dumps({'default_branch': 'main'}).encode()),
-            '/repos/' + REPO + '/commits/main': (200, json.dumps({'sha': 'b' * 40}).encode())})
+    def test_laser_main_som_bygget(self):
+        # Granskningen på PR #1387: bygget läser main (cloud/projektpr.py), så kontrollen läser main, inte standardgrenen.
+        req, anrop = github({'/repos/' + REPO + '/commits/main': (200, json.dumps({'sha': 'b' * 40}).encode())})
         self.assertEqual(fr.main_head(REPO, 'tok', request=req), 'b' * 40)
-        self.assertTrue(all(h == 'api.github.com' and m == 'GET' and a == 'Bearer tok' for h, _, m, a in anrop))
+        self.assertEqual(anrop, [('api.github.com', '/repos/' + REPO + '/commits/main', 'GET', 'Bearer tok')])
 
     def test_nekar_carneteg_och_ogiltigt_repo(self):
         for repo in ('Carneteg/project-zeus', 'carneteg/x-y', 'zeus-projekt/../x', 'zeus-projekt', ''):
@@ -79,9 +78,7 @@ class MainHead(unittest.TestCase):
                 fr.fil_blob(repo, 'tok', 'b' * 40, 'a.json', request=lambda *a, **k: self.fail('inget anrop'))
 
     def test_ogiltig_commit(self):
-        req, _ = github({
-            '/repos/zeus-projekt/abc': (200, b'{"default_branch":"main"}'),
-            '/repos/zeus-projekt/abc/commits/main': (200, b'{"sha":"x"}')})
+        req, _ = github({'/repos/zeus-projekt/abc/commits/main': (200, b'{"sha":"x"}')})
         with self.assertRaises(ValueError):
             fr.main_head('zeus-projekt/abc', 'tok', request=req)
 
@@ -106,7 +103,7 @@ class FilBlob(unittest.TestCase):
     def test_sokvagen_kodas_och_provas(self):
         req, anrop = github({'/repos/' + REPO + '/contents/data/a%20b%3F.json?ref=' + 'b' * 40: (404, b'{}')})
         self.assertIsNone(fr.fil_blob(REPO, 'tok', 'b' * 40, 'data/a b?.json', request=req))
-        for p in ('../x', '/x', 'a//b', 'a/./b', 'a\\b', '', 'a\x01'):
+        for p in ('../x', '/x', 'a//b', 'a/./b', 'a\\b', '', 'a\x01', ':(bogus)x', ':!README.md'):
             with self.assertRaises(ValueError):
                 fr.fil_blob(REPO, 'tok', 'b' * 40, p, request=lambda *a, **k: self.fail('inget anrop'))
 
@@ -149,6 +146,16 @@ class Kor(unittest.TestCase):
         main.head = lambda *a: self.fail('ingen head läses')
         self.assertEqual([r['felko419'] for r in self.kor(db, main)], ['ogiltig_kandidat'] * 5)
         self.assertEqual(db.signaler, [])
+
+    def test_anrop_och_tid_ar_begransade(self):
+        # Granskningen på PR #1387: steget delar jobbet med provisioneringen. Varje kandidat kostar nyckeln, main och en
+        # per fil (här 4); det som inte ryms skjuts upp till nästa timme.
+        main, db = Main(), Databasen([kandidat(task=TASK[:-1] + str(i)) for i in range(5)])
+        ut = fr.kor(db.rpc, lambda org, slug: 'tok', head=main.head, blob=main.blob, max_anrop=10)
+        self.assertEqual([r['felko419'] for r in ut], ['oforandrad', 'oforandrad', 'uppskjuten', 'uppskjuten', 'uppskjuten'])
+        klocka = iter([0, 0] + [300] * 4)
+        ut = fr.kor(db.rpc, lambda org, slug: 'tok', head=main.head, blob=main.blob, now=lambda: next(klocka))
+        self.assertEqual([r['felko419'] for r in ut], ['oforandrad', 'uppskjuten', 'uppskjuten', 'uppskjuten', 'uppskjuten'])
 
     def test_fel_for_ett_repo_stoppar_inte_andra(self):
         lamnat = []

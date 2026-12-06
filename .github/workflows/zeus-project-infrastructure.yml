@@ -8,6 +8,7 @@ on:
     paths:
       - 'cloud/provision.py'
       - 'cloud/github_app.py'
+      - 'cloud/felko_repo.py'
       - '.github/workflows/zeus-project-infrastructure.yml'
 permissions:
   contents: read
@@ -18,7 +19,8 @@ jobs:
   prepare:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 419: provisioneringen och felköns kontroll (egen gräns på 6 minuter, högst 120 GitHub-anrop och 240 s).
+    timeout-minutes: 16
     environment: zeus-cloud
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -39,12 +41,13 @@ jobs:
           ZEUS_BYGGARE_APP_KEY: ${{ secrets.ZEUS_BYGGARE_APP_KEY }}
         run: python -m cloud.provision
       # 419: a build task in the error queue runs again when the files its blocked attempt was missing exist on the
-      # project repository's main at a revision other than the one that attempt read. Reads only the default branch
-      # head and those files (contents API) with the app's read token (contents, metadata); the database decides
+      # project repository's main at a revision other than the one that attempt read. Reads only main (as the build
+      # does) and those files (contents API) with the app's read token (contents, metadata); the database decides
       # (blocked order with a stored requirement only, approved plan, budget, emergency stop, never 03:00-03:45 Swedish
       # time, at most two automatic reruns). Before migration 419 is installed the step ends without error.
       - name: Rerun error-queue builds when their missing files are on the project's main (419)
         if: ${{ !cancelled() }}
+        timeout-minutes: 6
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           ZEUS_BYGGARE_APP_ID: ${{ vars.ZEUS_BYGGARE_APP_ID }}

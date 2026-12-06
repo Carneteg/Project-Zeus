@@ -355,6 +355,7 @@ class Byggaren(unittest.TestCase):
     def test_blockerad_nekar_ogiltiga_eller_befintliga_saknade_filer(self):
         Path(self.tmp.name, 'finns.json').write_text('{}')
         for filer in (['../utanfor.json'], ['a\\b'], [], 'data/x.json', ['.'], ['finns.json'], ['a\x01'],
+                      [':(bogus)x'], [':!README.md'],
                       [f'f{i}.json' for i in range(pb.MAX_SAKNADE + 1)]):
             with self.subTest(filer=filer):
                 v = FakeVaxel([[tool('blockerad', 1, orsak='Något saknas i repot för ordern.', saknade_filer=filer)],

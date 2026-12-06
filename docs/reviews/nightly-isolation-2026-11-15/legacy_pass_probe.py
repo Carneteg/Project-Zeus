@@ -259,7 +259,8 @@ def main():
             if number == 419:
                 # 419 requires 418 (skipped above) and is tested on its own production-shaped base
                 # (tests/db/felko_omkorning_419.sh). It only adds new functions that rerun a build task from the error
-                # queue after a new commit on the project's main, not the three legacy consumers measured here.
+                # queue once the files its blocked attempt was missing are on the project's main, not the three legacy
+                # consumers measured here.
                 continue
             if number == 412:
                 # 412 adds an hourly pg_cron job that moves a reconciled model connection (273) to its automatic control
