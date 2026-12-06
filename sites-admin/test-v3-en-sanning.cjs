@@ -1,0 +1,148 @@
+// 420 "En sanning" (Tobias 2026-12-06, fas 1): samma tal i alla vyer. Provet matar källan zeus_agarlage med stubbdata
+// som medvetet skiljer sig från vyernas egna listor (beslutskön har 7 rader, felkölistan ger 50 rader men count(*) är
+// 90, cellekonomin har ett annat tak) och underkänner bygget om menyn, startsidan (Zeus), System, Drift, Zeus just nu,
+// Väntar på dig eller Ekonomi visar ett annat antal väntande, en annan felkö eller andra tak än källan. Det prövar
+// också att okänd källa blir "?"/"okänt" (aldrig 0), att pulsen 1970 aldrig skrivs som ett datum, att Station och Fas
+// har var sitt namn, att Drift/Läge inte markerar Inställningar och att Ekonomi inte hårdkodar "500 kr".
+const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
+const agarlage = require('./fixtur-agarlage.cjs');
+const html = fs.readFileSync(path.join(__dirname, 'v3/index.html'), 'utf8');
+const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>')).replace(/^import \{ createClient \} from .*$/m, '');
+const nbsp = (s) => String(s).replace(/[  ]/g, ' ');
+const U = agarlage.U;
+const T = '2026-12-06T15:00:00+00:00';
+const P = U(77);
+const VANTAR = 5, FELKO = 90, TAK = 5000, ZEUS = 2000;
+
+const driftstatus = {
+  version: 1, genererad_at: T, granser: { version: 1, puls_s: 120, rapport_min: 15, commit_olika_min: 15, migrationer_h: 24, korning_d: 7, deployment_d: 7, sjalvtester_h: 36 },
+  sammanfattning: { konfigurerad: 0, ok: 5, inaktuell: 1, fel: 0, saknas: 0 },
+  delar: ['worker', 'commit', 'migrationer', 'verifierad_korning', 'deployment', 'sjalvtester'].map((del) => ({ del, lage: del === 'worker' ? 'inaktuell' : 'ok', varde: {},
+    detalj: 'Prov ' + del, kalla: 'prov', kontrollerad_at: del === 'worker' ? '1970-01-01T00:00:00+00:00' : T })),
+};
+const felkoRad = (i) => ({ id: U(1000 + i), arbetsyta: i % 2 ? 'zeus' : 'projekt', kalla: 'schema', schedule_id: null, mal: 'Uppdrag ' + i, forsok: 3, felko_orsak: 'timeout', senaste_fel: null, cost_sek: 0, created_at: T, felko_at: T });
+const koRad = (i) => ({ kalla: 'agarbeslut', id: U(2000 + i), niva: 'zeus', project_id: null, projekt: null, rubrik: 'Fråga ' + i, beskrivning: 'Prov', prioritet: 'normal', forfaller_at: null, belopp_sek: null, skapad_at: T, svar: 'zeus_agarbeslut_svara' });
+const cell = (niva, budget, extra = {}) => ({ niva, project_id: null, namn: niva, budget_sek: budget, forbrukat_manad_sek: 100, github_manad_sek: 0, forbrukat_totalt_sek: 100, intakt_verifierad_sek: 0, intakt_antagen_sek: 0, netto_sek: -100, manad_start: T, ...extra });
+
+function bas() {
+  return {
+    // Vyernas egna listor: 7 rader i kön och 50 i felkölistan (som .limit(50)). Källan säger 5 och 90.
+    zeus_beslutsko: Array.from({ length: 7 }, (_, i) => koRad(i)),
+    zeus_agarbeslut: Array.from({ length: 7 }, (_, i) => ({ id: U(2000 + i), typ: 'ovrigt', status: 'vantar', project_id: null, vid_ja: 'Ja', vid_nej: 'Nej', fragat_av: 'zeus', bunt: null })),
+    zeus_felko: Array.from({ length: 50 }, (_, i) => felkoRad(i)),
+    // Cellekonomin: totalraden har taket 2 500 (en äldre siffra); källan säger 5 000 och 2 000.
+    zeus_cell_ekonomi: [cell('totalt', 2500), cell('zeus', 1500)],
+    board_projects: [{ id: P, slug: 'elpriskollen', name: 'Elpriskollen', status: 'aktiv', phase: 'Validering' }],
+    agent_workers: [{ id: U(1), name: 'zeus-cloud', enabled: true, last_seen_at: '1970-01-01T00:00:00Z', version: 'b946bd9' }],
+    zeus_installningar: [
+      { nyckel: 'nodstopp', varde: false, standard: false, typ: 'bool', min: null, max: null, monster: null, enhet: null, beskrivning: 'Nödstopp', updated_at: T },
+      { nyckel: 'automerge.max_risk', varde: 'lag', standard: 'lag', typ: 'text', min: null, max: null, monster: '^(lag|medel|hog)$', enhet: null, beskrivning: 'Riskgräns', updated_at: T },
+    ],
+    agarlage: agarlage({ vantar: VANTAR, felko: FELKO, felkoZeus: 45, tak: TAK, zeus: ZEUS,
+      projekt: [{ project_id: P, projekt: 'Elpriskollen', station: 'mal', station_nr: 5, stationer: 5, fas: 'Validering', fas_steg: 1, lage: 'zeus_arbetar', vem: 'zeus', antal_vantar: 0, nasta_steg: 'x',
+        motsagelser: ['Station Mål (5 av 5) men fasen är Validering: stationen och fasen säger emot varandra.'] }] }),
+  };
+}
+
+function setup(data) {
+  const noder = new Map(), rpc = [];
+  const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, attrs: {}, disabled: false, addEventListener() {}, focus() {},
+    querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML(pos, h) { this.innerHTML = pos === 'afterbegin' ? h + this.innerHTML : this.innerHTML + h; },
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } }, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute() {}, getAttribute(k) { return this.attrs[k]; }, closest: () => null, scrollIntoView() {} }); return noder.get(id); };
+  const fraga = (tabell) => {
+    const k = { select() { return k; }, order() { return k; }, limit() { return k; }, eq() { return k; }, in() { return k; }, is() { return k; }, gte() { return k; }, lte() { return k; }, gt() { return k; }, lt() { return k; }, neq() { return k; }, not() { return k; }, or() { return k; }, like() { return k; }, ilike() { return k; }, filter() { return k; }, range() { return k; }, abortSignal() { return k; },
+      maybeSingle() { return Promise.resolve({ data: (data[tabell] || [])[0] || null, error: null }); }, single() { return Promise.resolve({ data: (data[tabell] || [])[0] || null, error: null }); },
+      then(f, r) { return Promise.resolve({ data: data[tabell] || [], error: null }).then(f, r); } };
+    return k;
+  };
+  const sb = { auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: fraga, channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel() {},
+    rpc: async (n) => { rpc.push(n);
+      if (n === 'zeus_agarlage') return data.agarlage ? { data: data.agarlage, error: null } : { data: null, error: { message: 'Could not find the function public.zeus_agarlage' } };
+      if (n === 'zeus_driftstatus') return { data: driftstatus, error: null };
+      if (n === 'zeus_projektens_lage') return { data: [], error: null };
+      return { data: null, error: { message: 'inte i provet' } }; } };
+  const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null, body: { appendChild() {}, setAttribute() {}, classList: { add() {}, remove() {}, toggle() {} } }, documentElement: { setAttribute() {}, dataset: {} },
+      createElement: () => ({ setAttribute() {}, classList: { add() {} }, style: {} }), querySelector: () => null, querySelectorAll: () => [] },
+    window: { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) }, location: { hash: '', href: 'https://kb.test/v3/' }, localStorage: { getItem: () => null, setItem() {} },
+    setInterval() {}, clearInterval() {}, setTimeout() { return 0; }, clearTimeout() {}, requestAnimationFrame() {}, confirm: () => false, fetch: async () => ({ ok: true, json: async () => ({ version: 'prov', rader: [] }) }),
+    URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, NaN, console };
+  vm.createContext(ctx);
+  vm.runInContext(kod + `;this.api={meny:ritaMeny,rutt:RUTT,omrade:menyOmrade,vantar:vyVantar,menyAntal:vantarAntalHtml,satBeslut:satBeslutAntal,drift:vyZeusDrift,karta:vyKarta,
+    cockpit:vyCockpit,ckData:()=>ckData,fkHem:fkHemSammanfattning,omradeKort:(id,bas)=>ofKortFor(id,ofOmradeMeta(id),bas),omradeMatt:(id,bas)=>ofMattFor(id,ofOmradeMeta(id),bas),
+    lasAgarlage,AL,cellBudgetText,prStegText,satRutt:r=>{aktuellRutt=r;}};`, ctx);
+  return { api: ctx.api, nod, rpc };
+}
+const tal = (re, s, vad) => { const m = re.exec(nbsp(s)); assert(m, vad + ': hittades inte'); return m[1]; };
+
+(async () => {
+  const s = setup(bas());
+  const { api, nod } = s;
+  await api.lasAgarlage({ tvinga: true });
+
+  // 1. Väntande beslut: menyn (Väntar på dig och Zeus), fliken, startsidan och Zeus just nu.
+  api.meny(api.rutt.cockpit);
+  const menyVantar = tal(/id="vantarAntal"[^>]*>([^<]*)</, api.menyAntal(), 'menyn Väntar på dig');
+  api.satBeslut();
+  const menyZeus = nod('beslutAntal').textContent;
+  api.satRutt(api.rutt.vantar); await api.vantar();
+  const flik = tal(/<span class="num">([^<]*)<\/span> beslut väntar på dig/, nod('vy').innerHTML, 'fliken Väntar på dig');
+  api.satRutt(api.rutt.cockpit); await api.cockpit();
+  const start = nbsp(nod('vy').innerHTML);
+  const startOversikt = tal(/<a href="#vantar"><i><\/i>([^<]*) behöver ditt beslut<\/a>/, start, 'startsidans översikt');
+  const startRubrik = tal(/<b><span[^>]*>([^<]*)<\/span><\/b> beslut väntar/, start, 'startsidans rubrik');
+  api.satRutt(api.rutt.karta); await api.karta();
+  const karta = tal(/<h2>Väntar på dig · <span class="num"[^>]*>([^<]*)<\/span> beslut<\/h2>/, nod('vy').innerHTML, 'Zeus just nu');
+  const vantande = { menyVantar, menyZeus, flik, startOversikt, startRubrik, karta };
+  for (const [vy, v] of Object.entries(vantande)) assert.equal(v, String(VANTAR), 'väntande i ' + vy + ' är ' + v + ', källan säger ' + VANTAR + ' (' + JSON.stringify(vantande) + ')');
+
+  // 2. Felkön: startsidan (FELKÖ), System, Drift (två ställen) och Zeus just nu visar count(*), aldrig listans 50.
+  const ckFelko = tal(/FELKÖ <b><span[^>]*>([^<]*)<\/span><\/b>/, start, 'startsidans FELKÖ');
+  const system = tal(/Fastnade uppdrag<\/span><span>([^<]*) i felkön/, api.fkHem(api.ckData()), 'System');
+  api.satRutt(api.rutt.zeus); await api.drift();
+  const drift = nbsp(nod('vy').innerHTML);
+  const driftKort = tal(/<h2>Fastnade uppdrag · ([^<]*)<\/h2>/, drift, 'Drift, felkön');
+  const driftKorthet = tal(/<b>Fastnade uppdrag<\/b><span class="chip [^"]*">([0-9?]+) väntar/, drift, 'Drift, läget i korthet');
+  api.satRutt(api.rutt.karta); await api.karta();
+  const kartaFelko = tal(/<b>([0-9]+) uppdrag i felkön/, nod('vy').innerHTML, 'Zeus just nu, felkön');
+  const felko = { ckFelko, system, driftKort, driftKorthet, kartaFelko };
+  for (const [vy, v] of Object.entries(felko)) assert.equal(v, String(FELKO), 'felkön i ' + vy + ' är ' + v + ', källan säger ' + FELKO + ' (' + JSON.stringify(felko) + ')');
+  assert(drift.includes('Listan visar de 50 senaste av 90.'), 'Drift säger att listan är avkortad');
+
+  // 3. Pulsen 1970 är "vilar eller okänd", aldrig ett datum (1 jan. 01:00).
+  assert(!/1 jan\.?/.test(drift) && drift.includes('Vilar eller okänd puls'), 'pulsen 1970 skrivs inte som ett datum');
+
+  // 4. Taken heter det de är och kommer ur källan: System, Ekonomi (kort och mått) och Zeus cellbudget.
+  const fk = nbsp(api.fkHem(api.ckData()));
+  assert(fk.includes('Totaltak för hela Zeus 5 000 kr') && fk.includes('Zeus egen drift 2 000 kr'), 'System visar båda taken med namn');
+  const ekBas = { celler: bas().zeus_cell_ekonomi, agarlage: bas().agarlage, ko: [], fel: [] };
+  const ekKort = api.omradeKort('ekonomi', ekBas).map((k) => k.join(' | '));
+  assert(!ekKort.join(' ').includes('500 kr)') && !ekKort.join(' ').includes('tak 500'), 'Ekonomi hårdkodar inget tak: ' + ekKort[0]);
+  assert(ekKort[0].startsWith('Totaltak för hela Zeus') && ekKort.some((k) => k.startsWith('Zeus egen drift') && k.includes('Budget 2000 kr (zeus_workspaces.monthly_budget_sek)')), 'Ekonomi har både totaltaket och Zeus egen drift: ' + ekKort.slice(0, 2).join(' / '));
+  const ekMatt = Object.fromEntries(api.omradeMatt('ekonomi', ekBas));
+  assert.equal(ekMatt.totaltak, TAK, 'Ekonomins mått totaltak är källans'); assert.equal(ekMatt['Zeus egen drift'], ZEUS, 'Ekonomins mått Zeus egen drift är källans');
+  assert(!Object.hasOwn(ekMatt, 'projektbudget'), 'totaltaket kallas inte projektbudget');
+  assert(nbsp(api.cellBudgetText({ niva: 'zeus', budget_sek: null }, ekBas.celler)).includes('Zeus egen drift 2 000 kr'), 'Zeus cell visar sin egen budget med namn');
+
+  // 5. Station och Fas, ett ord per begrepp.
+  assert(nbsp(api.prStegText({ project_id: P, station: 'mal', lage: 'zeus_arbetar', vem: 'zeus', vantar_pa_dig: [], motsagelser: [] })) === 'Station 5 av 5 · Mål · Fas Validering (1)', 'projektsidan: Station och Fas');
+  assert(!/Steg [0-9]/.test(nod('vy').innerHTML.replace(/Steg upp/g, '')), 'Zeus just nu skriver inte "Steg N" om fas eller station');
+
+  // 6. Menyn: Drift/Läge markerar inte Inställningar.
+  assert.equal(api.omrade(api.rutt.zeus), 'cockpit', 'Läge och drift hör till Zeus');
+  api.meny(api.rutt.zeus);
+  assert(!/meny-val violett aktiv-grupp" href="#zeus\/installningar"/.test(nod('meny').innerHTML), 'Inställningar är inte markerad för Drift');
+  assert.equal(api.omrade(api.rutt['zeus/installningar']), 'zeus/installningar', 'Inställningar markerar sig själv');
+
+  // 7. Okänd källa: allt är "?" eller "okänt", aldrig 0 eller listans längd.
+  const o = setup({ ...bas(), agarlage: null });
+  await o.api.lasAgarlage({ tvinga: true });
+  o.api.meny(o.api.rutt.cockpit); o.api.satBeslut();
+  assert(o.api.menyAntal().includes('>?</span>') && o.nod('beslutAntal').textContent === '?', 'menyn säger ? utan källan');
+  o.api.satRutt(o.api.rutt.cockpit); await o.api.cockpit();
+  const oc = nbsp(o.nod('vy').innerHTML);
+  assert(oc.includes('? behöver ditt beslut') && !/FELKÖ <b><span[^>]*>50</.test(oc), 'startsidan säger ? och visar aldrig listans längd');
+  assert(nbsp(o.api.fkHem(o.api.ckData())).includes('okänt antal i felkön') && nbsp(o.api.fkHem(o.api.ckData())).includes('Totaltak för hela Zeus okänt'), 'System säger okänt');
+  o.api.satRutt(o.api.rutt.zeus); await o.api.drift();
+  assert(nbsp(o.nod('vy').innerHTML).includes('Fastnade uppdrag · okänt antal') && !nbsp(o.nod('vy').innerHTML).includes('Fastnade uppdrag · 50'), 'Drift säger okänt');
+  console.log('test-v3-en-sanning: ok (väntande ' + VANTAR + ', felkö ' + FELKO + ', tak ' + TAK + '/' + ZEUS + ' lika i menyn, startsidan, System, Drift, Zeus just nu, Väntar på dig och Ekonomi)');
+})().catch((e) => { console.error(e); process.exit(1); });

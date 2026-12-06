@@ -14,6 +14,12 @@ function fkProjektLage(q){
  return lageBehoverDig(r)?'Behöver dig':lageLageText(r);
 }
 function fkPulsText(q){return q.arkiv?'':q.lage==='arbetar'?'Puls: arbetar':q.lage==='tyst'?'Puls: ingen färsk arbetssignal':'';}
+// 420: taken heter det de är, ur källan (zeus_agarlage): totaltaket (budget.manadstak_totalt_sek) och Zeus egen drift
+// (zeus_workspaces.monthly_budget_sek). Okänt är "okänt", aldrig 0.
+function fkTakText(d){
+ const t=alTak(d?.agarlage??null);
+ return t.totaltak.etikett+' '+alBelopp(t.totaltak.tak)+' · '+t.zeus.etikett+' '+alBelopp(t.zeus.tak);
+}
 function fkHemSammanfattning(d){
  const total=d.celler.find(c=>c.niva==='totalt'),m=ckProjektModell(d),hem=d.hem;
  const stopp=hem?.nodstopp;
@@ -23,11 +29,11 @@ function fkHemSammanfattning(d){
  const matt=(namn,varde,not)=>'<a href="#ekonomi" class="fk-matt"><span>'+namn+'</span><strong>'+esc(fkBelopp(varde))+'</strong><small>'+esc(not)+'</small></a>';
  const projekt=m.vanliga.map(q=>'<a class="fk-projektrad" href="#projekt/'+esc(q.p.project_id)+'/arbetsrum"><span class="fk-projektikon" aria-hidden="true">▦</span><span><b>'+esc(q.p.namn)+'</b><small>'+esc([q.arkiv?'Avvecklat':lageKant(q.lageRad)?lageStationText(q.lageRad):'Station okänd',fkPulsText(q)].filter(Boolean).join(' · '))+'</small></span><span class="fk-projektlage">'+esc(fkProjektLage(q))+'</span><span aria-hidden="true">→</span></a>').join('');
  return '<div class="fk-bestall" data-ck-k="bestall">'+(hem?ritaHemBestall(hem,true):'<section class="kort"><h2>Vad ska Zeus leverera?</h2><p class="dampad" role="alert">Beställningens underlag kunde inte läsas. <a href="#hem">Öppna beställningar</a></p></section>')+'</div>'
-  +'<div class="fk-matt-rad" data-ck-k="ekonomi">'+matt('Kostnad denna månad',total?.forbrukat_manad_sek,'Tak '+fkBelopp(total?.budget_sek))
+  +'<div class="fk-matt-rad" data-ck-k="ekonomi">'+matt('Kostnad denna månad',total?.forbrukat_manad_sek,fkTakText(d))
   +matt('Verifierad intäkt',total?.intakt_verifierad_sek,'Sedan start')+matt('Netto',total?.netto_sek,'Sedan start')+'</div>'
   +'<section class="kort fk-projekt" data-ck-k="projektlista"><div class="fk-kortrubrik"><h2>Projekt</h2><a href="#portfolj">Alla projekt →</a></div>'+(projekt||'<p class="dampad">Inga aktuella projekt i det lästa underlaget.</p>')+'</section>'
   +'<section class="kort fk-system" data-ck-k="system"><h2>System</h2><a class="fk-systemrad" href="#zeus"><span>Körstatus och nödstopp</span><span>'+esc(stopptext)+' →</span></a>'
-  +'<a class="fk-systemrad" href="#zeus"><span>Fastnade uppdrag</span><span>'+esc(String(d.felko.length))+' i felkön →</span></a>'
+  +'<a class="fk-systemrad" href="#zeus"><span>Fastnade uppdrag</span><span>'+esc(alText(ckFelkoN(d),'okänt antal'))+' i felkön →</span></a>'
   +'<a class="fk-systemrad" href="#zeus"><span>Scheman</span><span>'+esc(schematext)+' →</span></a>'
   +'<a class="fk-systemrad" href="#zeus"><span>Mandat och automerge</span><span>Visa aktuellt läge →</span></a>'
   +'<p class="fk-fotnot">Aktiverat schema är inte bevis på en genomförd körning.</p></section>';

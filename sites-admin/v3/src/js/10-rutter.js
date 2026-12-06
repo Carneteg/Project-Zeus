@@ -71,6 +71,9 @@ function ruttHref(r,projekt){return '#'+(r.cell?(projekt?'projekt/'+projekt+'/'+
 function menyOmrade(r){
  if(r.niva==='projekt')return 'portfolj';
  if(r.id==='ekonomi')return 'ekonomi';
+ // Läge och drift (#zeus) är Zeus hälsa, inte en inställning: den hör till Zeus som Vakter och Bygge och moln
+ // (420, Tobias 2026-12-06). Övriga Zeus-rutter ligger under Inställningar som förut.
+ if(r.id==='zeus')return 'cockpit';
  if(r.niva==='zeus')return 'zeus/installningar';
  if(['roadmap-byggare','bygge-moln','granskning-pr','vakter','cockpit'].includes(r.id))return 'cockpit';
  return 'cockpit';
@@ -87,7 +90,7 @@ function ritaMeny(aktiv){
   // Projektsida kräver valt projekt (#1091 M5): utan id blir fliken bara "Projekt-id saknas".
   if(omrade==='portfolj')rader=RUTTER.filter(r=>r.niva==='projekt'&&(!r.cell||valtProjekt)&&(r.id!=='projektsida'||valtProjekt));
   else if(omrade==='zeus/installningar'&&aktiv.id!=='zeus/installningar')rader=RUTTER.filter(r=>r.niva==='zeus');
-  else if(omrade==='cockpit'&&aktiv.id!=='cockpit')rader=RUTTER.filter(r=>['cockpit','beslut','hem','karta','arkiv'].includes(r.id));
+  else if(omrade==='cockpit'&&aktiv.id!=='cockpit')rader=RUTTER.filter(r=>['cockpit','beslut','hem','karta','arkiv'].includes(r.id)||aktiv.id==='zeus'&&['zeus','zeus/installningar'].includes(r.id));
   sekundar.innerHTML=rader.map(r=>'<a class="niva-'+r.niva+'" href="'+ruttHref(r,valtProjekt)+'"'+(r===aktiv?' aria-current="page"':'')+'>'+esc(r.etikett)+'</a>').join('');
   sekundar.hidden=!rader.length;
  }
@@ -233,9 +236,15 @@ function omritaOmMojligt(){
 const VY_SLINGA=typeof lasSlinga==='function'?lasSlinga('vy',LASRYTM.VY_MS,()=>omritaOmMojligt()):null;
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));
 
-// Samma synliga och upplästa status i alla vyer; okänt skiljs från verifierat 0.
-function satBeslutAntal(n){
+// Samma synliga och upplästa status i alla vyer; okänt skiljs från verifierat 0. Talet är källans (420,
+// zeus_agarlage: beslut som väntar på dig), samma som Väntar på dig; vyerna räknar inte själva. Inte läst än: dolt,
+// och källan läses. Kunde källan inte läsas: "?".
+function satBeslutAntal(){
  const a=$('beslutAntal');if(!a)return;
+ const last=typeof alLast==='function'?alLast():false;
+ if(last===null){a.hidden=true;if(typeof lasAgarlage==='function')lasAgarlage().catch(()=>{});return;}
+ if(typeof AL==='object'&&!AL.pagar&&Date.now()-AL.tid>=AL_CACHE_MS)lasAgarlage().catch(()=>{}); // gammalt: läs om i bakgrunden
+ const n=last?alVantarAntal():null;
  const kant=Number.isInteger(n)&&n>=0;
  const etikett=kant?n+' beslut väntar':'Beslutsantal okänt';
  a.hidden=kant&&n===0;

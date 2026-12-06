@@ -567,14 +567,19 @@ function ckBeslutStack(d){
 const CK_LARM=new Set(['merge_vakt','ddl_vakt']);
 function ckLarmIds(agarRader){return new Set((agarRader||[]).filter(a=>a&&CK_LARM.has(a.fragat_av)).map(a=>a.id));}
 function ckUtanLarm(d){return d.beslut.filter(b=>!(d.larm&&d.larm.has(b.id)));}
+// 420: antalet som väntar på dig och felkön är källans (zeus_agarlage, 37-agarlage.js), samma som menyn, Väntar på
+// dig, System, Drift och Zeus just nu. Okänd källa: "?", aldrig 0 och aldrig listans längd.
+const ckVantarN=d=>d&&d.agarlage?alVantarAntal(d.agarlage):null;
+const ckFelkoN=d=>d&&d.agarlage?alFelkoAntal(d.agarlage):null;
+function ckAntalSpan(n){return n===null?'<span title="Källan zeus_agarlage kunde inte läsas: okänt, inte noll">?</span>':ckTalSpan(n,'int');}
 function ckHuvud(d,etikett,aktiva,totalt,kostnad,tak,kostEtikett,kostLage='',tillagg=''){
- const n=ckUtanLarm(d).length,larm=d.beslut.length-n;
+ const n=ckVantarN(d),larm=d.beslut.length-ckUtanLarm(d).length;
  return '<div class="ck-huvud" data-ck-k="huvud">'
   +'<span class="ck-chip">'+esc(etikett)+'</span>'
   +'<div class="ck-piller"><span>'+esc(ckFlik==='agenter'?'AGENTER':'PROJEKT')+' <b>'+ckTalSpan(aktiva,'int')+'/'+esc(String(totalt))+'</b> aktiva'+esc(tillagg)+'</span>'
-  +'<a href="#beslut" class="ck-raknare'+(n?' har':'')+'"><b>'+ckTalSpan(n,'int')+'</b> beslut väntar</a>'
-  +(larm>0?'<a href="#beslut" class="ck-larmlank">+'+esc(String(larm))+' larm</a>':'')
-  +'<span>FELKÖ <b>'+ckTalSpan(d.felko.length,'int')+'</b></span>'
+  +'<a href="#vantar" class="ck-raknare'+(n!==0?' har':'')+'"><b>'+ckAntalSpan(n)+'</b> beslut väntar</a>'
+  +(larm>0?'<a href="#beslut" class="ck-larmlank">'+esc(String(larm))+' larm i beslutskön</a>':'')
+  +'<span>FELKÖ <b>'+ckAntalSpan(ckFelkoN(d))+'</b></span>'
   +'<span>'+esc(kostEtikett)+' <span class="ck-budgetmini"'+(kostLage?' title="Stapeln ritas inte: summan är ofullständig"':'')+'><i style="width:'+(tak&&!kostLage?Math.min(100,Math.round(kostnad/tak*100)):0)+'%"></i></span> '+(kostLage==='okand'?'<span class="dampad" title="Kostnaden kunde inte läsas">okänt</span>':(kostLage==='minst'?'<span title="Någon leverantörs kostnad är okänd">minst</span> ':'')+ckTalSpan(kostnad,'kr'))+(tak?' / '+esc(kr(tak)):'')+'</span>'
   +ckStatusRad(d)+'</div></div>';
 }
@@ -706,10 +711,10 @@ function ckModalHtml(d){
 // Presentation is derived from the same work projection as nodes and cards.
 let ckZoom=100;
 function ckOverview(d){
- const b=ckBild(d),n=ckUtanLarm(d).length,larm=d.beslut.length-n;
+ const b=ckBild(d),n=ckVantarN(d),larm=d.beslut.length-ckUtanLarm(d).length;
  const spaces=new Set(b.tasks.filter(t=>t.active&&t.projectId).map(t=>t.projectId)).size;
  const unavailable=ckInaktuellNu()||b.unavailable.length||b.partial||b.activeCount===null||Object.keys(CK_KALLNAMN).some(k=>d[k]==null||d.gamla?.[k]);
- return '<div class="ck-overview-items"><span><i></i>'+esc(ckArbetsAntalText(d))+'</span><span><i></i>'+spaces+' arbetsytor med aktivitet</span><a href="#beslut"><i></i>'+n+' behöver ditt beslut</a>'+(larm?'<a class="ck-larmlank" href="#beslut"><i></i>'+larm+' larm</a>':'')+'</div>'
+ return '<div class="ck-overview-items"><span><i></i>'+esc(ckArbetsAntalText(d))+'</span><span><i></i>'+spaces+' arbetsytor med aktivitet</span><a href="#vantar"><i></i>'+esc(alText(n))+' behöver ditt beslut</a>'+(larm?'<a class="ck-larmlank" href="#beslut"><i></i>'+larm+' larm i beslutskön</a>':'')+'</div>'
   +'<span class="ck-overview-fresh">'+(unavailable?'<span class="ck-source-warning">Ofullständig eller inaktuell signal · se detaljer</span>':farskSpan('cockpit'))+'</span>';
 }
 // ---- Hela vyn som sträng ----
@@ -924,8 +929,8 @@ async function vyCockpit(){
  // Sekvensnumret: en äldre läsning som blir klar efter en nyare ritar aldrig (överlappande hämtningar).
  const nr=sekvNy('cockpit');
  try{
-  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,,leverantorer,korningar,agentAktivitet,infra,vaxelManad,mottaget,hem,lage]=await Promise.all([
-   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet(),lasProjektInfra(),lasVaxelManad(),lasMottaget().catch(()=>null),lasHemBas().catch(()=>null),lasProjektLage()]);
+  const [vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,,leverantorer,korningar,agentAktivitet,infra,vaxelManad,mottaget,hem,lage,agarlage]=await Promise.all([
+   lasVaxelLogg(),lasModellBudget(),lasProjektStatus(),lasCeller(),lasMilstolparStatus(),lasFelko(),lasHandelser(30),lasBeslutsko(),lasPuls(),lasLeverantorer(),lasKorningar(),lasAgentAktivitet(),lasProjektInfra(),lasVaxelManad(),lasMottaget().catch(()=>null),lasHemBas().catch(()=>null),lasProjektLage(),lasAgarlage({tvinga:true}).catch(()=>null)]);
   // Ägarbesluten i kön och de som händelseloggens beslutsrader pekar på: samma läsning ger stoppvaktens frågor och larmen.
   const agarIds=[...new Set([...beslut.filter(b=>b.kalla==='agarbeslut').map(b=>b.id),...handelser.filter(h=>h&&h.typ==='beslut'&&h.kalla_id).map(h=>h.kalla_id)])];
   // Livssignalerna läses för uppdragen som körs och för körningarna som säger att de pågår.
@@ -935,7 +940,7 @@ async function vyCockpit(){
   // En läsning som blir klar efter ett vybyte får inte rita cockpiten över den nya vyn (#506).
   if(aktuellRutt&&aktuellRutt.id!=='cockpit')return;
   ckFel=null;farskStampla('cockpit');
-  satBeslutAntal(beslut.length);
+  satBeslutAntal();
   // En valfri källa som inte kunde läsas den här gången behåller sin senast kända data, märkt med tiden
   // den lästes (statusraden säger "Källa otillgänglig: … (visar data från HH:MM)"), i stället för att försvinna.
   const kallor={leverantorer,korningar,agentAktivitet,infra,vaxelManad},gamla={};
@@ -944,7 +949,7 @@ async function vyCockpit(){
    if(ckData&&ckData[k]!=null){kallor[k]=ckData[k];gamla[k]=ckKallTid[k]||Date.now();}
   }
   if(hem)hemData=hem;
-  ckData={gamla,vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),...kallor,jobb,mottaget,arbetsunderlag,hem,lage};
+  ckData={gamla,vaxel,mbudget,projekt,celler,milstolpar,felko,handelser,beslut,vaxelProjekt,agarRader,larm:ckLarmIds(agarRader),...kallor,jobb,mottaget,arbetsunderlag,hem,lage,agarlage};
   ckBildUppdatera(ckData);
   ckLevRader=new Map((kallor.leverantorer||[]).map(r=>[r.id,r]));
   ckLive.pagar=ckPagarIds(ckData);
@@ -954,7 +959,7 @@ async function vyCockpit(){
   if($('vy')?.innerHTML)farskStampla('cockpit',$('vy').innerHTML);
  }catch(e){
   if(!sekvAktuell('cockpit',nr)||aktuellRutt&&aktuellRutt.id!=='cockpit')return;
-  satBeslutAntal(null);
+  satBeslutAntal();
   // Källan är otillgänglig: senast kända data står kvar med sin ålder, och all rörelse stannar.
   ckLive.pagar=new Set();
   if(ckData){ckFel={text:String(e?.message||e),senast:SENAST_OK.get('cockpit')?.tid||Date.now()};ckLive.sig='';ckBildUppdatera(ckData);ckApplicera(ckData);}

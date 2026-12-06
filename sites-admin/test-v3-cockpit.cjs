@@ -8,6 +8,7 @@
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
 const html = read('v3/index.html');
+const agarlage = require('./fixtur-agarlage.cjs'); // 420: källan för antalen
 const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
   .replace(/^import \{ createClient \} from .*$/m, '');
 const kalla = read('v3/src/js/60-cockpit.js').replace(/^\s*\/\/.*$/gm, ''), css = read('v3/src/css/04-mission-control.css'), arbetsCss = read('v3/src/css/05-cockpit-arbete.css');
@@ -56,7 +57,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   const sb = {
     auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
     from: svar,
-    rpc: async (n, a) => { rpc.push([n, a]); if (n === 'zeus_projekt_puls') return { data: data.puls, error: null }; if (rpcSvar[n]) return rpcSvar[n](a); return { data: null, error: { message: 'okänt anrop' } }; },
+    rpc: async (n, a) => { rpc.push([n, a]); if (n === 'zeus_projekt_puls') return { data: data.puls, error: null }; if (n === 'zeus_agarlage') return data.agarlage === null ? { data: null, error: { message: 'saknas' } } : { data: data.agarlage || agarlage({ felko: (data.zeus_felko || []).length }), error: null }; if (rpcSvar[n]) return rpcSvar[n](a); return { data: null, error: { message: 'okänt anrop' } }; },
   };
   const ctx = {
     createClient: () => sb,
@@ -164,7 +165,11 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(/data-ck-linje="lev:anthropic"/.test(h) && /data-ck-paket="lev:anthropic"/.test(h), 'linje och paket per leverantör');
   assert(/class="nod stoppad"[^>]*data-ck-nodg="lev:openai"/.test(h) && h.includes('SENASTE ANROP: FEL') && h.includes('badge stopp">STOPPAD'), 'ett misslyckat senaste anrop märks som historiskt fel, budgetstoppet finns kvar i detaljkortet');
   assert(/class="flode stoppad" data-ck-linje="lev:openai"/.test(h), 'stoppad leverantör har dämpad linje');
-  assert(h.includes('ck-raknare har') && h.includes('<b>1</b> behöver min åtgärd'), 'endast den svarbara frågan räknas som ägaråtgärd');
+  // 420: rubrikens antal och felkön är källans (zeus_agarlage), inte sidans egen räkning eller listans längd.
+  assert(h.includes('ck-raknare har') && /<b><span[^>]*>3<\/span><\/b> beslut väntar/.test(h) && !h.includes('behöver min åtgärd'), 'antalet beslut är källans');
+  assert(/FELKÖ <b><span[^>]*>/.test(h) && h.includes('href="#vantar" class="ck-raknare'), 'felkön ur källan och antalet leder till Väntar på dig');
+  { const g0 = grund(); g0.agarlage = null; const s0 = setup(g0); await s0.ctx.vyCockpit(); const h0 = s0.h();
+    assert(/<b><span title="Källan zeus_agarlage kunde inte läsas[^"]*">\?<\/span><\/b> beslut väntar/.test(h0) && /FELKÖ <b><span title="Källan zeus_agarlage/.test(h0), 'utan källan är antalen okända, aldrig 0'); }
   // Beslutsstacken: stoppvaktens fråga överst trots lägre prioritet.
   const stack = h.slice(h.indexOf('id="ckAtgarder"'));
   assert(stack.includes('Frisör står still') && stack.includes('Merga kvitto') && stack.indexOf('Frisör står still') < stack.indexOf('Merga kvitto') && stack.includes('Kommande beslut'), 'stoppvaktens svarbara fråga kommer före PR-beslutet som saknar underlag');
@@ -296,7 +301,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(h.includes('href="#ekonomi"') && h.includes('href="#projekt/' + P1 + '/styrning"') && h.includes('nu 500 kr'), 'auktoritet länkar till Ekonomi och Styrning med verkligt tak');
   s.ctx.ckOppnaModal('stoppa', P1);
   assert(s.h().includes('Öppna Styrning för att stoppa'), 'kill går via Styrning');
-  const fore2 = s.rpc.filter(([n]) => !['zeus_projekt_puls', 'zeus_projektens_lage'].includes(n)).length;
+  const fore2 = s.rpc.filter(([n]) => !['zeus_projekt_puls', 'zeus_projektens_lage', 'zeus_agarlage'].includes(n)).length;
   assert.equal(fore2, 0, 'inga ägar-RPC:er anropade av att öppna låda och modaler');
 
   // ---- Korrigera riktning: kontrakterade argument, kort text nekas, svaret prövas ----
@@ -340,7 +345,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     assert(texter.includes('Merga del 2'), 'ett vanligt beslut syns i loggen');
     const st = lh.slice(lh.indexOf('id="ckAtgarder"'));
     assert(!st.includes('Merge utanför verkställaren') && st.includes('Frisör står still'), 'stacken utelämnar larm men visar stoppvaktens fråga');
-    assert(lh.includes('<b>1</b> behöver min åtgärd') && lh.includes('+1 larm</a>'), 'räknaren skiljer svarbart beslut från PR utan underlag; larmen har kvar sin länk');
+    assert(lh.includes('1 larm i beslutskön</a>'), 'larmen har kvar sin länk till beslutskön');
     assert(lh.indexOf('id="ckAtgarder"') > lh.indexOf('ck-hoger'), 'åtgärderna ligger på samma plats i högerspalten');
   }
 

@@ -40,7 +40,11 @@ function cellBudgetText(c,celler){
  if(c?.egen_cell||c?.niva==='zeus'){
   if(!Array.isArray(celler))throw new Error('Totaltakets underlag kunde inte verifieras');
   const tot=celler.find(x=>x.niva==='totalt');
-  return 'Delar totaltaket'+(tot?.budget_sek!=null?' '+krHel(tot.budget_sek):' (okänt belopp)');
+  // 420: Zeus egen budget (zeus_workspaces.monthly_budget_sek) står med sitt namn när källan zeus_agarlage är läst,
+  // som "okänt" när den inte kunde läsas, och inte alls innan den har lästs. lasCeller nollar budgeten för Zeus celler
+  // (252: gamla belopp är historik), så beloppet tas ur källan, aldrig ur cellraden.
+  const egen=typeof alLast!=='function'||alLast()===null?'':' · Zeus egen drift '+(alLast()?alBelopp(alTak().zeus.tak):'okänt');
+  return 'Delar totaltaket'+(tot?.budget_sek!=null?' '+krHel(tot.budget_sek):' (okänt belopp)')+egen;
  }
  return c?.budget_sek==null?'okänt':krHel(c.budget_sek);
 }
