@@ -9,7 +9,7 @@ Källa: Tobias förtydligande i Claude-chatten 2026-10-16.
 
 ## Operativ portföljledning från 2026-12-04
 
-Zeus leder ordinarie affärsprojekt som operativ vd: från idé och bedömning, genom produktutveckling, marknad, försäljning, drift och support till nästa verifierade produktförbättring. Varje repo har en ansvarig P/T-projektledare som tar emot beställning, arbetar inom sitt mandat och rapporterar hinder tillbaka till Zeus i samma uppdrag. Zeus avropar behöriga LLM:er via Växeln där omdöme behövs och äger problemlösningen och uppföljningen; tekniska stopp eskaleras inte automatiskt till Claude, Codex eller Tobias. Läs [Zeus operativa mandat](zeus/OPERATIVT-MANDAT.md) och [införande #1334](https://github.com/Carneteg/Project-Zeus/issues/1334). Ägarreserverade beslut och befintliga grindar gäller som förut.
+Zeus leder ordinarie affärsprojekt som operativ vd: från idé och bedömning, genom produktutveckling, marknad, försäljning, drift och support till nästa verifierade produktförbättring. Varje projektcell har en projekt-vd (projektledare i kod och äldre text) som beställer och samordnar utförandet i sitt P/T-team. Projekt-vd löser lokala hinder inom mandat och rapporterar övriga tekniska hinder till Zeus på samma uppdrag. Zeus avropar behöriga LLM:er via Växeln där omdöme behövs och äger problemlösningen och uppföljningen; tekniska stopp eskaleras inte automatiskt till Claude, Codex eller Tobias. Läs [Zeus operativa mandat](zeus/OPERATIVT-MANDAT.md) och [införande #1334](https://github.com/Carneteg/Project-Zeus/issues/1334). Ägarreserverade beslut och befintliga grindar gäller som förut.
 
 ## v2.1 — Sanningskällor, kostnadsosäkerhet och arbetsmandat
 
