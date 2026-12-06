@@ -471,7 +471,7 @@ def ci_lage(gh, sha):
 # M1 i granskningen av 5490cd2a: CI som hänger får inte hålla turen för alltid. Samma gräns som DB-jobbets
 # timeout (60 min) plus marginal: har den senaste kontrollen på exakt head startat för längre sedan släpper turen.
 TUR_MAX = datetime.timedelta(minutes=125)
-HANGD = "CI har inte blivit klar inom 95 min efter senaste start och håller inte turen"
+HANGD = "CI har inte blivit klar inom 125 min efter senaste start och håller inte turen"
 
 
 def startad_nyligen(runs, nu):

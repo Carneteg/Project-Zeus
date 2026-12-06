@@ -1152,7 +1152,7 @@ class SeriellUppdatering(unittest.TestCase):
                 self.assertEqual(gren.uppdaterad, [])
 
     def test_avslutad_ny_kontroll_haller_inte_turen_at_en_hangd(self):
-        """Qodo på 300acfea (Q3): en kontroll som körs sedan 90 min och en klar som startade för 5 min sedan."""
+        """Qodo på 300acfea (Q3): en kontroll som körs sedan 130 min och en klar som startade för 5 min sedan."""
         ny = "c" * 40
         korande = [dict(r, status="in_progress", conclusion=None, started_at=startad(130))
                    if r["name"] == am.OBLIGATORISKA[0] else dict(r, started_at=startad(5)) for r in GRONA]
