@@ -24,6 +24,8 @@ const STYR_V3={
  scopeSvar:@contract("rpc/zeus_projekt_satt_scope.response.schema.json"),
  pausArgs:@contract("rpc/zeus_projekt_pausa.args.schema.json"),
  pausSvar:@contract("rpc/zeus_projekt_pausa.response.schema.json"),
+ planSparrArgs:@contract("rpc/zeus_byggplan_sparra.args.schema.json"),
+ planSparrSvar:@contract("rpc/zeus_byggplan_sparra.response.schema.json"),
  steg:@contract("views/zeus_leveranssteg_status.row.schema.json"),
  utf:@contract("views/zeus_projekt_utforande.row.schema.json"),
  mtid:@contract("views/zeus_manuell_tid.row.schema.json"),
