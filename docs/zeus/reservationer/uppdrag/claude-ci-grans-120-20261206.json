@@ -11,6 +11,6 @@
   "beroenden": [],
   "kraver_tobias": "Ja, C-listade filer: Tobias valde \"Höj till 120 minuter\" 2026-12-06.",
   "lage": "Byggd; berörda tester gröna lokalt.",
-  "gren": "claude/ci-grans-120",
+  "gren": "claude/ci-grans-120-20261206",
   "pr": null
 }
