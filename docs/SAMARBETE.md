@@ -7,7 +7,9 @@
 *Beslutat av ägaren 2026-10-11. Läs hela filen i början av varje pass.
 Skriv din passanteckning längst ned innan du avslutar.*
 
-## Ägarbeslut 2026-11-16: Claude ansvarar från början till slut
+## Historik 2026-11-16: Claudes dåvarande helhetsansvar
+
+Detta avsnitt dokumenterar samordningen av utvecklingsarbetet vid den tidpunkten. Det ger inte Claude projektledningsmandat i Zeus-drivna produkter och ändrar inte den aktiva fördelningen ovan. Projekt-vd och Zeus följer [det operativa mandatet](zeus/OPERATIVT-MANDAT.md).
 
 **Ändrat 2026-11-17.** Codex är tillbaka. Tobias valde "Claude samordnar + reservationsfil": Claude samordnar, äger
 kön och reservationsfilen [zeus/RESERVATIONER.json](zeus/RESERVATIONER.json), bygger, mergar och driftsätter. Codex
