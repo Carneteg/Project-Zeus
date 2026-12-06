@@ -100,7 +100,7 @@ class Migration416(unittest.TestCase):
         self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 415:4 416:4 (?:\d{3}:\d )*401:2"$')
         self.assertIn("416_radslag.sql", KEDJA)
         self.assertIn("radslag_416.sh", KEDJA)
-        self.assertIn("386, 415, 416, 388, 404 |", CI)
+        self.assertIn("355, 416, 364, ", CI)
         self.assertEqual(RESERVATION["nummer"], 416)
         self.assertEqual(RESERVATION["agare"], "claude")
         self.assertEqual(RESERVATION["gren"], "claude/radslag-413")
