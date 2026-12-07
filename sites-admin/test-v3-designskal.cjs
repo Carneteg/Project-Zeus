@@ -79,7 +79,8 @@ vm.runInContext(code + `
 this.api={routes:RUTTER,renderMenu:ritaMeny,parse:tolkaHash,href:ruttHref,
  renderCockpit:vyCockpit,themeSet:temaSatt,themeRead:temaLas, overview:ckOverview,snapshot:()=>ckData,live:ckLive,openDrawer:ckOppnaLada,openModal:ckOppnaModal,
  selectProject:id=>{valtProjekt=id;},zoom:()=>ckZoom,filterSettings:fkInstFiltrera,
- areaTabs:typeof OF_FLIKAR!=='undefined'?OF_FLIKAR:[]};`, ctx);
+ areaTabs:typeof OF_FLIKAR!=='undefined'?OF_FLIKAR:[],
+ projektTeknik:async id=>{const fore=aktuellRutt;aktuellRutt=RUTT['projekt/teknik'];await vyProjektTeknik(id);const h=$('vy').innerHTML;aktuellRutt=fore;return h;}};`, ctx);
 function click(selector, attrs = {}) {
   const target = { closest: s => s === selector ? { getAttribute: k => attrs[k] ?? null } : null, matches: () => false };
   for (const listener of listeners.click || []) listener({ target, preventDefault() {}, stopPropagation() {} });
@@ -109,15 +110,20 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   }
   // Områdesflikarna (Tobias 2026-11-24) är den synliga navigen till nya områdesrutter.
   for (const f of api.areaTabs || []) reachable.add(f.hash);
+  // Fas 2+3: ett projekts tekniska vyer listas på projektets Teknik-sida (fliken Teknik).
+  const teknikSida = await api.projektTeknik(project);
+  for (const href of links(teknikSida)) reachable.add(href);
+  element('vy').innerHTML = '';
   for (const route of api.routes) assert(reachable.has(api.href(route, project)), 'visible route entry: ' + route.id);
   assert.equal(api.parse('#unknown-route').rutt.id, 'hem');
-  api.renderMenu(api.routes.find(r => r.id === 'cockpit'));
+  // Fas 2+3 (Tobias 2026-12-07): fyra primärval, Idag, Projekt, Ekonomi och Teknik. Zeus förra startsida (#cockpit),
+  // Väntar på dig och Inställningar nås i Idags och Teknikens undermenyer.
+  api.renderMenu(api.routes.find(r => r.id === 'idag'));
   const menu = element('meny').innerHTML;
   const primary = menu.slice(menu.indexOf('class="meny-primar"'));
-  // Tobias 2026-11-25 ("Ja väntar fliken"): Väntar på dig är ett eget primärval bredvid Zeus.
-  assert.deepEqual(links(primary), ['#cockpit', '#vantar', '#portfolj', '#ekonomi', '#zeus/installningar'], 'the November 12 primary choices plus Väntar på dig');
-  assert(reachable.has('#zeus'), 'system entry remains reachable in its contextual navigation');
-  assert.equal(element('sekunderMeny').hidden, true, 'cockpit is free from secondary navigation');
+  assert.deepEqual(links(primary), ['#idag', '#portfolj', '#ekonomi', '#teknik'], 'four primary choices');
+  assert(reachable.has('#zeus') && reachable.has('#cockpit') && reachable.has('#vantar'), 'system entry remains reachable in its contextual navigation');
+  assert.equal(element('sekunderMeny').hidden, true, 'Idag is free from secondary navigation');
   api.renderMenu(api.routes.find(r => r.id === 'portfolj'));
   assert.equal(element('sekunderMeny').hidden, false, 'project tools appear in their context');
   assert(links(element('sekunderMeny').innerHTML).includes('#ideer'), 'ideas remain reachable');

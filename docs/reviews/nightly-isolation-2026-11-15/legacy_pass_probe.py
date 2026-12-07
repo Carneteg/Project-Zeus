@@ -291,6 +291,12 @@ def main():
                 # certainty, and is tested on a copy of the chain (tests/db/agarlage_420.sh). 420 only adds a read RPC
                 # and its helpers, not the three legacy consumers measured here.
                 continue
+            if number == 423:
+                # 423 (support bug to verified fix) requires 185, 356, 367, 376, 404, 415 and 417 (skipped or deferred
+                # above), so its check at the top stops in this probe. It is tested on its own production-shaped base
+                # (tests/db/support_rattning_423.sh) and only adds its own table, triggers and sweep, not the three legacy
+                # consumers measured here.
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path

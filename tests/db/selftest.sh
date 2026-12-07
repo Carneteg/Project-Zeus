@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 411:2 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 423:3 411:2 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -489,6 +489,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 424 (byggarens stopp utan 419-krav stoppar ordern och tar uppdraget ur felkön; 367 planerar om) kräver 419 och prövas
   # på en egen driftlik bas med 419 i slutprovet (tests/db/tekniskt_stopp_424.sh).
   if [ "$(basename "$f")" = "424_tekniskt_stopp_omplanering.sql" ]; then continue; fi
+  # 423 (supportens bugg till verifierad rättning) bygger på 415 och 417 och prövas på en egen driftlik bas i slutprovet
+  # (tests/db/support_rattning_423.sh).
+  if [ "$(basename "$f")" = "423_support_rattning.sql" ]; then continue; fi
   # 399 (reconcile spärrar bara den berörda modellen; ett tekniskt fel förbrukar inget baslinjeförsök) ersätter 273:s
   # grind, 279:s interna grind och 386:s hantering; den kräver 386 som i drift och prövas på en egen driftlik bas
   # (tests/db/avstamning_399.sh, slutprov 399).
@@ -2827,7 +2830,7 @@ if hoppa 401; then :; elif ! sh "$DIR/projektpuls_401.sh" "$DB"; then echo "prov
 # (tests/db/tekniska_kort_403.sh).
 if hoppa 403; then :; elif ! sh "$DIR/tekniska_kort_403.sh" "$DB"; then echo "prov 403 misslyckades" >&2; fail=1; fi
 # 404: spärren mot tekniska frågor i ägarens kö (Tobias 2026-12-03). På en egen driftlik bas med 403: installation,
-# självtest 7/7, en andra installation stoppas, beteendet 12/12 (ett affärsprefix syns i kön, ett tekniskt prefix syns
+# självtest 7/7, en andra installation stoppas, beteendet 13/13 (ett affärsprefix syns i kön, ett tekniskt prefix syns
 # inte men får ett ärende utan dubblett, ett okänt prefix väntar i kön och ger ett ärende, vattenbyggets tre korttyper
 # syns i kön, 253:s affärsbeslut och undantagen, svepet med lost_av och vyn), gröna sviter förblir gröna och återställningen ger före-lägets schema
 # (tests/db/agarko_404.sh).
@@ -2913,6 +2916,11 @@ if hoppa 421; then :; elif ! sh "$DIR/radslag_teknik_421.sh" "$DB"; then echo "p
 # stängs, stoppvakten kör svepet, ett skäl med en annan felklass fångas, dygnsspärren släpps en gång per stopphändelse),
 # gröna sviter förblir gröna, återställningen ger före-lägets schema och nio mutationer fälls (tests/db/tekniskt_stopp_424.sh).
 if hoppa 424; then :; elif ! sh "$DIR/tekniskt_stopp_424.sh" "$DB"; then echo "prov 424 misslyckades" >&2; fail=1; fi
+
+# 423: supportens bugg till verifierad rättning. På en egen driftlik bas med 410, 415, 416 och 417: självtestet 5/5 utan
+# rader, beteendet 13/13, gröna sviter förblir gröna, återställningen ger före-lägets schema och nio mutationer fälls
+# (tests/db/support_rattning_423.sh).
+if hoppa 423; then :; elif ! sh "$DIR/support_rattning_423.sh" "$DB"; then echo "prov 423 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac

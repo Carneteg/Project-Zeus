@@ -83,8 +83,12 @@ async function ckLasAtgardUnderlag(timeoutMs=20000){
 function ckAtgardsbild(d,snapshot,now=Date.now()){
  const grupper={nu:[],vantar:[],kommande:[],lost:[]},fel=[];
  const ko=snapshot?.ko&&!snapshot.ko.fel&&Array.isArray(snapshot.ko.data)?snapshot.ko.data:null;
- for(const name of ['arbete','arenden','svar','ko','larm','agar'])if(!snapshot?.[name]||snapshot[name].fel||!Array.isArray(snapshot[name].data))fel.push(snapshot?.[name]?.fel||name+' saknar underlag');
- if(snapshot&&(snapshot.lastAt>now||now-snapshot.lastAt>60000))fel.push('Cockpitens senaste avstämning är inaktuell');
+ // Bara en källa som verkligen inte kunde läsas är ett läsfel (Tobias skärmbild 2026-12-07: tre kort sa "Underlaget
+ // kunde inte läsas" fast underlaget fanns). En äldre men läst avstämning är inaktuell: det sägs för sig och ändrar
+ // varken korten eller antalen.
+ const felKalla=new Set();
+ for(const name of ['arbete','arenden','svar','ko','larm','agar'])if(!snapshot?.[name]||snapshot[name].fel||!Array.isArray(snapshot[name].data)){fel.push(snapshot?.[name]?.fel||name+' saknar underlag');felKalla.add(name);}
+ const inaktuell=!!snapshot&&(!Number.isFinite(snapshot.lastAt)||snapshot.lastAt>now||now-snapshot.lastAt>60000);
  const arbete=snapshot?.arbete?.data||[],arenden=snapshot?.arenden?.data||[],svar=snapshot?.svar?.data||[];
  const koIds=new Set((ko||[]).map(b=>b.id)),brukade=new Set(),avslutadePr=new Set(),perPr=new Map();
  for(const a of arenden){const m=a.underlag;if(!ckAtgardMeta(m))continue;const old=perPr.get(m.pr);if(!old||Date.parse(m.kontrollerad_at)>Date.parse(old.kontrollerad_at))perPr.set(m.pr,m);}
@@ -147,9 +151,12 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
   if(['merge_vakt','ddl_vakt'].includes(q?.fragat_av))continue;
   const saknar=!!pr&&!arbete.some(r=>r.pr===pr)||b.kalla==='agarbeslut'&&!q;
   const prUtanKontroll=!!pr||b.kalla==='agarbeslut'&&(!q||q.typ==='merge_pr'||q.typ==='drift_migration');
-  const grupp=fel.length||prUtanKontroll?'kommande':'nu';
+  // Ett beslut i kön beror bara på ägarsvaren och arbetsläget. Ett läsfel i en annan källa (driftlarm, ärenden,
+  // granskningshistorik) gör det inte okänt.
+  const radFel=['svar','arbete'].filter(n=>felKalla.has(n));
+  const grupp=radFel.length||prUtanKontroll?'kommande':'nu';
   grupper[grupp].push({id:'beslut-'+b.id,rubrik:b.rubrik||'Beslut',ansvarig:grupp==='nu'?'Du':'Zeus',
-   blockerare:saknar?'Beslutets PR saknas i arbetsläget':prUtanKontroll?'Granskningsunderlaget är inte avstämt':fel.length?'Underlaget kunde inte läsas':'',
+   blockerare:saknar?'Beslutets PR saknas i arbetsläget':prUtanKontroll?'Granskningsunderlaget är inte avstämt':radFel.length?'Underlaget kunde inte läsas ('+radFel.map(n=>({svar:'ägarsvaren',arbete:'arbetsläget'})[n]).join(', ')+')':'',
    konsekvens:b.beskrivning||'Beslutet väntar på handläggning.',nasta:grupp==='nu'?'Läs hela beslutsunderlaget och svara.':'Zeus stämmer av saknade kö- och arbetsrader innan du behöver svara.',
    knapp:grupp==='nu'?{text:'Öppna beslutet',url:'#beslut'}:null,projectId:ckAtgardUUID(b.project_id)?b.project_id:null,saknas:saknar,bevis:[{text:'Beslutskön · '+b.id,url:'#beslut'}],tid:b.skapad_at});
  }
@@ -178,7 +185,7 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
  const underlagBrus=r=>/^Underlaget saknas, är inaktuellt eller gäller en annan kodversion$/.test(String(r.blockerare||''));
  for(const k of Object.keys(grupper))grupper[k]=grupper[k].filter(r=>!underlagBrus(r));
  const count=k=>fel.length?null:grupper[k].length;
- return {grupper,fel,antal:{nu:count('nu'),vantar:count('vantar'),kommande:count('kommande')},saknade:fel.length?null:Object.values(grupper).flat().filter(x=>x.saknas).length};
+ return {grupper,fel,inaktuell,lastAt:snapshot?.lastAt??null,antal:{nu:count('nu'),vantar:count('vantar'),kommande:count('kommande')},saknade:fel.length?null:Object.values(grupper).flat().filter(x=>x.saknas).length};
 }
 function ckAtgardKort(r){
  const rad=(k,v)=>'<dt>'+esc(k)+'</dt><dd>'+esc(v||'Inget verifierat hinder')+'</dd>';
@@ -198,6 +205,8 @@ function ckAtgardHtml(d){
  const tom=k=>'<p class="dampad">'+(b.fel.length?'Antalet är okänt.':'Inget i denna grupp i lästa källor.')+'</p>';
  return '<section class="ck-atgarder ck-beslut-stack" id="ckAtgarder" data-ck-k="atgarder" aria-live="polite"><h2>Åtgärder och väntan</h2>'
   +(b.fel.length?'<p role="alert">Okänt: '+esc(b.fel.join('. '))+'. Läsfel räknas aldrig som noll.</p>':'')
+  // Samma ord som färskheten i 36-sanning.js: ett inaktuellt underlag inleds med "Inaktuellt · ".
+  +(b.inaktuell&&!b.fel.length?'<p class="dampad" role="status">Inaktuellt · underlaget lästes '+esc(Number.isFinite(b.lastAt)?tid(new Date(b.lastAt).toISOString())||'tidigare':'vid okänd tid')+' och läses om med sidan.</p>':'')
   +(b.saknade?'<p role="status">'+esc(b.saknade)+' saknade eller osynkade kö-/arbetsärenden. Zeus ansvarar för avstämningen.</p>':'')
   +'<section class="ck-atgard-grupp" aria-label="'+esc(nuNamn)+'"><h3>'+esc(nuNamn)+' · '+esc(antal('nu'))+'</h3>'
    +(b.grupper.nu.length?b.grupper.nu.map(ckAtgardKort).join(''):tom('nu'))+'</section>'
@@ -215,7 +224,8 @@ vyCockpit=async function(){
  const data=await ckLasAtgardUnderlag();
  if(nr!==ckAtgardRead||epoch!==ckAtgardEpoch)return;
  ckAtgardData=data;
- const sig=JSON.stringify(ckAtgardsbild({},data));
+ // Läsningens tid ändras varje gång; signaturen gäller innehållet (grupper, läsfel och antal).
+ const sig=JSON.stringify((({grupper,fel,antal,saknade})=>({grupper,fel,antal,saknade}))(ckAtgardsbild({},data)));
  if(sig!==ckAtgardLastSig)ckLive.sig='';
  ckAtgardLastSig=sig;
  return ckAtgardOriginalVy();
