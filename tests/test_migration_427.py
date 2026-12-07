@@ -210,7 +210,8 @@ class Migration427(unittest.TestCase):
         self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 421:3 424:3 427:3 423:3 (?:\d{3}:\d )*401:2"$')
         self.assertIn('= "427_omplanering_baslinje.sql" ]; then continue; fi', KEDJA)
         self.assertIn('sh "$DIR/omplanering_baslinje_427.sh" "$DB"', KEDJA)
-        self.assertIn("353, 375, 376, 423, 424, 427, 358, 389, 421, 390, 417, 392, 405, 395, 403 |", CI)
+        # 428 står mellan 427 och 358 (docs/zeus/CI.md).
+        self.assertRegex(CI, r"353, 375, 376, 423, 424, 427, (?:\d{3}, )*358, 389, 421, 390, 417, 392, 405, 395, 403 \|")
         self.assertEqual(RESERVATION["nummer"], 427)
         self.assertEqual(RESERVATION["agare"], "claude")
         self.assertEqual(RESERVATION["gren"], "claude/427-omplanering-baslinje")

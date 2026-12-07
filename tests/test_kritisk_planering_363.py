@@ -123,7 +123,7 @@ class Fabrik(unittest.TestCase):
 
         def rpc(name, args):
             self.anrop.append(name)
-            if name == "zeus_kritisk_kvar":
+            if name in ("zeus_kritisk_kvar", "zeus_kritisk_kvar_bygg"):  # 428: byggplanen läser sin egen pott
                 return types.SimpleNamespace(execute=lambda: Res(self.svar))
             return types.SimpleNamespace(execute=lambda: Res(0))
         self.db.rpc = rpc
@@ -143,7 +143,7 @@ class Fabrik(unittest.TestCase):
         self.assertIs(c.body({"max_tokens": 10, "messages": []}).get("kritisk"), True)
         self.svar = {"tillat": False, "kvar": 0}
         self.assertNotIn("kritisk", c.body({"max_tokens": 10, "messages": []}))
-        self.assertEqual(self.anrop.count("zeus_kritisk_kvar"), 2)
+        self.assertEqual(self.anrop.count("zeus_kritisk_kvar_bygg"), 2)  # 428: byggplanernas pott
 
     def test_vanligt_mal_fragar_aldrig_taket(self):
         for goal in ("[KLASS:skriva] Skriv en text.", "[KRITISK] Skriv en text.", BYGGPLAN.replace(" [KRITISK]", "")):
