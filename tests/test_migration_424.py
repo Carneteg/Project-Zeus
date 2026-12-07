@@ -31,9 +31,17 @@ MD5 = {
     "zeus_selftest_flode_224": ("681006b0c981aa70e9f887d9a30d2126", "4cf0d513b4b615c442172ffee9cb4d80"),
     "zeus_selftest_modellval_uppgift": ("3ce5d50b65ffb5086c39889e66d02111", "41c45cd5fcd449af660028cdf9e9b305"),
     "zeus_selftest_rokprov_inlamning_365": ("a4ff07ceb06ca5fd27be578d02bf9201", "438cc695fcd8de1c22a4361de9ead706"),
+    "zeus_nasta_plan_hinder": ("3d187ee74c1fbe2d0ff2c0ddff64fbd4", "e12dcd94d2f84d4fdb13c8cef348a8ec"),
+    "zeus_stoppvakt": ("492b9bacf373aa68572c578bcef9072b", "cd973731b8a5c8764e331cbdbd6d86c9"),
+    "zeus_selftest_rokprov_343": ("b2f974fb91ed95bdbf7235b6039c2756", "72cb5860ebe3c187bb8b777443a454f5"),
+    "zeus_selftest_platstak_355": ("42a0890641bf131fe8c44dc256a8213f", "6ee4e2baddc4dcc7a425d0b94139f40d"),
+    "zeus_selftest_stoppad_omplanering_367": ("e445ad5cccfae1d81d1728d44c04a505", "e4186ae216070cc06242686f42309530"),
+    "zeus_selftest_borttagning_407": ("792c52be14852f176c65d49c635d371d", "eb6786d316fc6883aed4fbbb92d06607"),
 }
+# 407:s självtest vaktar md5(prosrc) för zeus_stoppvakt.
+PROSRC_STOPPVAKT = ("c601626ac1d52d469d89fe53012044b4", "a430df336581ce807c173f3c318d1e70")
 MD5_188 = "d9e2eb97182576e1195de83bfb20be01"
-NYA = ("zeus_tekniskt_stopp_skal_424", "zeus_tekniskt_stopp_kandidater_424", "zeus_tekniskt_stopp_hantera_424",
+NYA = ("zeus_tekniskt_stopp_skal_424", "zeus_tekniskt_stopp_ar_424", "zeus_tekniskt_stopp_kandidater_424", "zeus_tekniskt_stopp_hantera_424",
        "zeus_felko_tekniskt_stopp_424", "zeus_tekniskt_stopp_svep_424", "zeus_selftest_tekniskt_stopp_424")
 
 
@@ -55,7 +63,7 @@ class Migration424(unittest.TestCase):
     def test_kontrollen_overst_stoppar_innan_nagot_andras(self):
         slut = SQL.index("end $kontroll424$;")
         for forsta in ("create function public.zeus_tekniskt_stopp_skal_424(", "create trigger", "do $forsok424$",
-                       "do $flode424$", "do $sjalvtest424$", "do $engang424$"):
+                       "do $flode424$", "do $sjalvtest424$", "do $hinder424$", "do $vakt424$", "do $engang424$"):
             self.assertLess(slut, SQL.index(forsta), forsta)
         kontroll = SQL[:slut]
         self.assertIn("424: redan installerad; ingenting ändrat.", kontroll)
@@ -64,6 +72,7 @@ class Migration424(unittest.TestCase):
         self.assertIn(MD5_188, kontroll)
         self.assertIn("zeus_felko_krav_419(uuid)", kontroll)
         self.assertIn("zeus_uppdrag_forsok_guard", kontroll)
+        self.assertIn("'public.zeus_tekniskt_stopp_hantera_424(uuid,text)'", kontroll)
 
     def test_rotorsaken_star_i_main(self):
         # 188: failed ger planerad, bara cancelled ger stoppad. 042: felkön i samma uppdatering som failed.
@@ -87,17 +96,46 @@ class Migration424(unittest.TestCase):
             self.assertIn("'%s'" % MD5[namn][1], sj)
         # 339:s hinder läser 424:s händelse för just ordern.
         self.assertIn("e.event_type = 'byggorder_tekniskt_stopp_424'", block(SQL, "forsok424"))
+        h = block(SQL, "hinder424")
+        for namn in ("zeus_nasta_plan_hinder", "zeus_stoppvakt"):
+            self.assertIn("'%s'" % MD5[namn][1], h)
+        v = block(SQL, "vakt424")
+        for namn in ("zeus_nasta_plan_hinder", "zeus_stoppvakt", "zeus_selftest_rokprov_343", "zeus_selftest_platstak_355"):
+            self.assertIn("('%s', '%s')" % MD5[namn], v)
+        self.assertIn("('%s', '%s')" % PROSRC_STOPPVAKT, v)
+        for namn in ("zeus_selftest_rokprov_343", "zeus_selftest_platstak_355", "zeus_selftest_stoppad_omplanering_367",
+                     "zeus_selftest_borttagning_407"):
+            self.assertIn("'%s')" % MD5[namn][1], v)
+
+    def test_dygnsparren_slapps_en_gang_per_stopphandelse(self):
+        h = block(SQL, "hinder424")
+        ny = h[h.index("$n1$") + 4:h.index("$n1$", h.index("$n1$") + 4)]
+        self.assertIn("coalesce(current_setting('zeus.omplanering_367', true), '') = p_projekt::text", ny)
+        self.assertIn("e.event_type = 'byggorder_tekniskt_stopp_424'", ny)
+        self.assertIn("x.event_type = 'stopp367_omplanering'", ny)
+        self.assertIn("and x.id > e.id", ny)
+        self.assertIn("return 'vantar: högst ett planeringsuppdrag per projekt och dygn';", ny)
+
+    def test_stoppvakten_kor_svepet_i_eget_felblock(self):
+        h = block(SQL, "hinder424")
+        ny = h[h.index("$n2$") + 4:h.index("$n2$", h.index("$n2$") + 4)]
+        self.assertIn("    perform zeus_tekniskt_stopp_svep_424();\n  exception when others then", ny)
+        self.assertTrue(ny.rstrip().endswith("eller en fråga. Före"))
 
     def test_bara_byggarens_stopp_utan_419_krav(self):
         h = funktion(SQL, "zeus_tekniskt_stopp_hantera_424")
-        self.assertIn("if zeus_felsignatur(t.error) is distinct from 'blockerad' then", h)
+        self.assertIn("if not zeus_tekniskt_stopp_ar_424(t.error) then", h)
         self.assertIn("if zeus_felko_krav_419(t.id) is not null then", h)
         self.assertIn("o.status <> 'planerad'", h)
         self.assertIn("pl.status = 'godkand'", h)
         self.assertIn("coalesce(t.projekt_typ, '') <> 'bygg'", h)
         k = SQL[SQL.index("create function public.zeus_tekniskt_stopp_kandidater_424()"):]
         k = k[:k.index("$$;")]
-        self.assertIn("zeus_felsignatur(t.error) = 'blockerad'", k)
+        self.assertIn("zeus_tekniskt_stopp_ar_424(t.error)", k)
+        ar = SQL[SQL.index("create function public.zeus_tekniskt_stopp_ar_424("):]
+        ar = ar[:ar.index("$$;")]
+        self.assertIn("zeus_felsignatur(p_fel) = 'blockerad'", ar)
+        self.assertIn("p_fel like 'Bygget stoppades: byggaren stoppade: ordern går inte att bygga%'", ar)
         self.assertIn("zeus_felko_krav_419(t.id) is null", k)
 
     def test_ordern_stoppas_med_skalet_och_uppdraget_lamnar_felkon(self):
@@ -107,7 +145,12 @@ class Migration424(unittest.TestCase):
         self.assertLess(stopp, avfarda, "ordern stoppas före avfärdandet, så att 188:s cancelled-gren inte rör den")
         self.assertIn("utfall = left('Byggaren stoppade (424): ' || v_skal, 2000)", h)
         self.assertIn("'byggorder_tekniskt_stopp_424'", h)
-        self.assertIn("'felko_avfarda'", h)
+        self.assertIn("get diagnostics v_avf = row_count;", h)
+        self.assertLess(h.index("  if v_avf = 1 then"), h.index("'felko_avfarda'"))
+        # Stoppvaktens ärende och väntande frågor stängs, i ett eget felblock.
+        self.assertIn("perform zeus_arende_uppdatera(sv.arende_id, 'lost',", h)
+        self.assertIn("bunt = 'utredning269:' || sv.arende_id::text", h)
+        self.assertIn("set status = 'inaktuell'", h)
         self.assertIn("perform set_config('zeus.uppdrag_fn', v_flagga, true);", h)
 
     def test_triggern_efter_188_och_365(self):
@@ -128,8 +171,15 @@ class Migration424(unittest.TestCase):
         self.assertNotRegex(ren, r"(?i)\b(drop|delete|truncate|alter\s+table|create\s+table)\b")
         self.assertNotIn("cron.schedule", ren)
         for tabell in ("zeus_projektmandat", "zeus_projektbudget", "zeus_byggplaner", "zeus_installningar",
-                       "zeus_agarbeslut", "zeus_rollmandat"):
+                       "zeus_rollmandat"):
             self.assertNotRegex(ren, r"(?i)(insert\s+into|update|delete\s+from)\s+(public\.)?%s\b" % tabell, tabell)
+        # Ägarfrågor: bara väntande frågor för uppdragets stoppvaktsärende blir inaktuella; inga nya, inga svar.
+        self.assertNotRegex(ren, r"(?i)(insert\s+into|delete\s+from)\s+(public\.)?zeus_agarbeslut\b")
+        self.assertEqual(len(re.findall(r"(?i)update\s+(public\.)?zeus_agarbeslut\b", ren)), 1)
+        upd = ren[ren.index("update zeus_agarbeslut"):]
+        upd = upd[:upd.index(";")]
+        self.assertIn("set status = 'inaktuell'", upd)
+        self.assertIn("where status = 'vantar'", upd)
         namn = re.findall(r"(?i)create\s+function\s+public\.([a-z0-9_]+)\(", ren)
         self.assertEqual(sorted(namn), sorted(NYA))
         for n in NYA:
@@ -146,7 +196,7 @@ class Migration424(unittest.TestCase):
         self.assertIn("if st.alla <> 6 or st.gron <> 6 then", block(SQL, "efter424"))
 
     def test_aterstallningen(self):
-        for fore, efter in MD5.values():
+        for fore, efter in list(MD5.values()) + [PROSRC_STOPPVAKT]:
             self.assertIn(fore, ROLLBACK)
             self.assertIn(efter, ROLLBACK)
         self.assertIn("drop trigger if exists zeus_z_felko_tekniskt_stopp_424 on public.agent_tasks;", ROLLBACK)
@@ -157,15 +207,21 @@ class Migration424(unittest.TestCase):
             b = block(SQL, namn)
             for g in re.findall(r"constant text := (\$[gn]\$.*?\$[gn]\$);", b, re.S):
                 self.assertIn(g, ROLLBACK)
+        h = block(SQL, "hinder424")
+        for tag in ("g1", "n1", "g2", "n2"):
+            text = re.search(r"\$%s\$.*?\$%s\$" % (tag, tag), h, re.S)[0]
+            self.assertIn(text, ROLLBACK)
         self.assertNotRegex(utan_kommentarer(ROLLBACK), r"(?i)\b(delete|truncate)\b")
 
     def test_provet_kor_mutationer_och_aterstallning(self):
         self.assertIn("tekniskt_stopp_424.sql", PROV_SH)
         self.assertIn("supabase/rollback/424_tekniskt_stopp_omplanering.sql", PROV_SH)
         self.assertIn("419_felko_kor_om_vid_ny_main.sql", PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9] ", PROV_SH)), 7)
-        self.assertIn("ANTAL=9", PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^insert into prov424 select (\d+),", PROV_SQL)), 9)
+        self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9] ", PROV_SH)), 9)
+        self.assertIn("ANTAL=13", PROV_SH)
+        self.assertEqual(len(re.findall(r"(?m)^insert into prov424 select (\d+),", PROV_SQL)), 13)
+        self.assertIn("select zeus_stoppvakt();", PROV_SQL)
+        self.assertIn("'utredning269:'", PROV_SQL)
         self.assertIn("tests/skeleton.test.js", PROV_SQL)
 
     def test_listorna(self):
@@ -188,7 +244,7 @@ class Migration424(unittest.TestCase):
         self.assertIn("återställningen " + rb, text)
         self.assertIn("zeus_selftest_tekniskt_stopp_424(); väntat 6/6", text)
         self.assertIn("Advisors väntas bli 26/0/169/1 från 26/0/169/1", text)
-        self.assertIn("Kräver 042, 188, 339, 367 och 419 i drift", text)
+        self.assertIn("Kräver 042, 188, 253, 261, 339, 367 och 419 i drift", text)
 
 
 if __name__ == "__main__":
