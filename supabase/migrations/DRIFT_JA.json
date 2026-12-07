@@ -923,6 +923,13 @@
       "kalla": "Tobias i Claude-projektets tråd 2026-12-07 05:53 UTC, valt alternativ på beslutskortet \"Ge drift-ja för 415, 416 och 417 med summorna f38ffa32, ab21fb94 och 6b2f2b93?\": \"Ja, driftsätt 415–417\" (alternativets text: \"Ja:t läggs i DRIFT_JA.json med de tre summorna. När #1367 är grön och mergad driftsätts 415, 416 och 417 i den ordningen. Sedan höjs rolltaket till 50 kr.\"). Tidigare underlag: Tobias 2026-12-05 \"Ja, direkt efter merge\" (utan summor). 417 är supporten (supportagent och supportchef, bara testpersoner) ur docs/zeus/ROLLKARTA.md, mergad i #1367 (bf7ac4b8) efter fristående GODKÄNN på exakt head och grön CI. Driftordning 415, 416, 417. Avgränsat till SQL 417 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "6b2f2b930bdf4e049e24382f51f8ae636695d7df52a013a0a77ce9b7eb8d9f9e",
       "rollback_sha256": "cd2d73683c07ea602bf9b4cff27a367382b42b5eccf9343e756d44514454226a"
+    },
+    "421": {
+      "datum": "2026-12-07",
+      "citat": "ja för 421",
+      "kalla": "Tobias i projektets tidslinje 2026-12-07 06:13 UTC: \"ja för 421\" (06:12 samma morgon: \"416 opch 417 har mitt ja\"). Ja:t gavs när 421 fanns i en enda version: PR #1396, head dc8d6ed1, med fristående GODKÄNN på exakt head. Summan nedan är den versionens SQL; ändras SQL krävs nytt ja. 421 rättar 416 (Tobias status 2026-12-07: en teknisk oenighet i 416 ska inte hamna hos ägaren); driftordning 416, 421, 417. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "714e8359af1d19b7ab06eaa82fbff75cde1fb1b9159d00965c768ea997110547",
+      "rollback_sha256": "2f12a5ab60c4f39f2b58dbc38800493fbe4d15d2114b17ba061e924485e398a0"
     }
   },
   "readback_environment_audit": {
