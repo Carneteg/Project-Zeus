@@ -256,6 +256,12 @@ def main():
                 # (tests/db/plan_sparr_418.sh). 418 only adds the owner's plan block (status sparrad), a guard in the build
                 # start and a clean abort in the cloud start, not the three legacy consumers measured here.
                 continue
+            if number == 419:
+                # 419 requires 418 (skipped above) and is tested on its own production-shaped base
+                # (tests/db/felko_omkorning_419.sh). It only adds new functions that rerun a build task from the error
+                # queue once the files its blocked attempt was missing are on the project's main, not the three legacy
+                # consumers measured here.
+                continue
             if number == 412:
                 # 412 adds an hourly pg_cron job that moves a reconciled model connection (273) to its automatic control
                 # probe after 403's pulse, and 403 is skipped above. It does not touch the three legacy consumers measured
@@ -266,10 +272,23 @@ def main():
                 # in this probe. 411 only answers false for a null reviewer without computing the reviewer candidates, not
                 # the three legacy consumers measured here.
                 continue
-            if number in (415, 416, 417):
+            if number in (415, 416, 417, 421):
                 # 415 (QA role), 416 (council) and 417 (support) require 375, 376, 377 and 400 (skipped or deferred above),
                 # so their checks at the top stop in this probe. They only add the new roles' own tables, triggers and
-                # sweeps, not the three legacy consumers measured here.
+                # sweeps, not the three legacy consumers measured here. 421 changes only 416's council decision and
+                # requires 416.
+                continue
+            if number == 420:
+                # 420 (one source for the owner's numbers) checks at its top that 308/313's zeus_projektens_lage, the drift
+                # status, zeus_halsa and other production views exist, which this probe's base does not reproduce with
+                # certainty, and is tested on a copy of the chain (tests/db/agarlage_420.sh). 420 only adds a read RPC
+                # and its helpers, not the three legacy consumers measured here.
+                continue
+            if number == 423:
+                # 423 (support bug to verified fix) requires 185, 356, 367, 376, 404, 415 and 417 (skipped or deferred
+                # above), so its check at the top stops in this probe. It is tested on its own production-shaped base
+                # (tests/db/support_rattning_423.sh) and only adds its own table, triggers and sweep, not the three legacy
+                # consumers measured here.
                 continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:

@@ -2,12 +2,14 @@
 
 > Aktiv bemanning och ansvar följer [ägarbeslutet den 1 december](zeus/AGARBESLUT.md#bemanning-och-6040-den-1-december-2026) och [kanon i AGENTS.md](../AGENTS.md). ChatGPT samordnar strategiskt. Claude och Codex bygger och följer den tekniska fördelningen i [ROLLER.md](zeus/ROLLER.md). Cursor-fördelningar nedan är historik. Fördela arbetet 60 % på affärsprojekten och 40 % på Zeus enligt ägarbeslutets företräde. Redovisa vem som drev varje leverans.
 
-**Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](zeus/KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
+**Historik 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](zeus/KVALITET.md) ersatte då tidigare generella AI-ACK-krav. Läs [gällande kanon och den senare granskningsordningen](../AGENTS.md) för aktuellt krav på exakt version, fristående granskning där den krävs och obligatorisk CI. Intern verifiering är inte ett fristående ACK. Detta historiska beslut upphäver inte dagens grindar.
 
 *Beslutat av ägaren 2026-10-11. Läs hela filen i början av varje pass.
 Skriv din passanteckning längst ned innan du avslutar.*
 
-## Ägarbeslut 2026-11-16: Claude ansvarar från början till slut
+## Historik 2026-11-16: Claudes dåvarande helhetsansvar
+
+Detta avsnitt dokumenterar samordningen av utvecklingsarbetet vid den tidpunkten. Det ger inte Claude projektledningsmandat i Zeus-drivna produkter och ändrar inte den aktiva fördelningen ovan. Projekt-vd och Zeus följer [det operativa mandatet](zeus/OPERATIVT-MANDAT.md).
 
 **Ändrat 2026-11-17.** Codex är tillbaka. Tobias valde "Claude samordnar + reservationsfil": Claude samordnar, äger
 kön och reservationsfilen [zeus/RESERVATIONER.json](zeus/RESERVATIONER.json), bygger, mergar och driftsätter. Codex
@@ -132,10 +134,7 @@ förutsätter två byggare.
 
 ## Permanent samordningsloop från 2026-10-26 (Tobias)
 
-Det här avsnittet gäller varje icke-trivial uppgift och alla anslutna agenter.
-Projektledaren äger kön, verifierar bevisen och delar ut nästa uppgift utan att
-vänta på ett nytt rutinbeslut från Tobias. Reglerna ger inga nya rättigheter
-och flyttar inga budget-, säkerhets-, behörighets- eller driftgrindar.
+Samordningsreglerna gäller inom respektive uppdrag, med den gällande rollfördelningen ovan. Projekt-vd äger sin projektkö och verifierar projektets bevis. För utveckling av själva Zeus följer den tekniska kön den aktiva fördelningen i [ROLLER.md](zeus/ROLLER.md). Reglerna ger inga nya rättigheter eller ändrade grindar.
 
 | ID | Bindande regel |
 |---|---|
@@ -145,8 +144,8 @@ och flyttar inga budget-, säkerhets-, behörighets- eller driftgrindar.
 | **SAMORDNING-4** | En agent räknas aktiv först efter verifierad mottagningskvittens och faktisk aktivitet. En skickad order, katalogpost eller prenumeration är inte startbevis. |
 | **SAMORDNING-5** | Återrapporten ska ange commit/diff eller annat konkret resultat, körda tester, CI-status, faktisk kostnad, blockerare och rekommenderat nästa steg. Projektledaren verifierar beviset. |
 | **SAMORDNING-6** | När en deluppgift är klar eller blockerad prioriterar och delar projektledaren direkt ut nästa oblockerade uppgift. Oförändrad status får inte skapa tom polling. |
-| **SAMORDNING-7** | Kod-, workflow-, SQL- och runtime-diffar verifieras på exakt sluthead enligt #681:s riskklass och beviskrav. AI-granskning är frivillig. När separat AI-review beställs är granskaren skild från byggaren och skriver inte i byggarens scope. Intern verifiering märks som intern och är inget oberoende ACK. |
-| **SAMORDNING-8** | Merge eller drift kräver gröna obligatoriska kontroller på exakt sluthead och giltigt riskbaserat kvalitetsunderlag, stängda blockerare, rätt versions-/budgetbindning och gällande ägar-/driftgrindar. Ett uteblivet AI-svar är inte en blockerare eller ett kvalitetsbevis. |
+| **SAMORDNING-7** | Kod-, workflow-, SQL- och runtime-diffar verifieras på exakt sluthead. Krav på granskning och granskarens oberoende följer [gällande AGENTS-kanon](../AGENTS.md) och riskklass. Intern verifiering märks som intern och ersätter inte ett obligatoriskt fristående ACK. |
+| **SAMORDNING-8** | Merge eller drift kräver gröna obligatoriska kontroller på exakt sluthead och giltigt riskbaserat kvalitetsunderlag, stängda blockerare, rätt versions-/budgetbindning och gällande ägar-/driftgrindar. Ett uteblivet AI-svar är inte ett kvalitetsbevis. Om gällande regel kräver en granskning ska den uppfyllas; annan oblockerad uppgift fortsätter. |
 
 ### Växlande order från Tobias (från 2026-10-27)
 

@@ -2722,6 +2722,38 @@
       "anmarkning": "true: ett leveranskvitto som blir klart väcker QA-rollen (415), som provar leveransen mot orderns krav. false: QA väcks bara med zeus_qa_vack_415."
     },
     {
+      "id": "radslag.pa",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "radslag.pa"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "radslag.pa"
+      },
+      "angra": true,
+      "status": "migration 416",
+      "sites": "att_bygga",
+      "anmarkning": "true: rådslaget (416) läggs när en roll ber om det; två modellfamiljer svarar var för sig och databasen jämför. false: inga nya rådslag; pågående avgörs som förut."
+    },
+    {
+      "id": "support.pa",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "support.pa"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "support.pa"
+      },
+      "angra": true,
+      "status": "migration 417",
+      "sites": "att_bygga",
+      "anmarkning": "true: en kundfråga från en testperson väcker supportagenten och supportchefen (417). false: frågor tas emot men ingen roll väcks; svepet väcker dem när den slås på igen. Verkliga kunder kräver BK-B 6."
+    },
+    {
       "id": "projektpuls.avst_agartroskel_sek",
       "omrade": "budgetar",
       "kalla": {

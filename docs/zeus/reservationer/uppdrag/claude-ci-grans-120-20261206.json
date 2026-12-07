@@ -1,0 +1,16 @@
+{
+  "id": "claude-ci-grans-120-20261206",
+  "vad": "Databaskedjans delar får 120 minuter i stället för 90 (Tobias beslutskort 2026-12-06: \"Höj till 120 minuter\"). Auto-mergens TUR_MAX följer med (95 till 125 min) så att en körande del inte släpper turen i förtid.",
+  "kedjesteg": "CI",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": ".github/workflows/kontrakt.yml (bara timeout-minutes för databasdel och kommentaren), scripts/agarbeslut_verkstall.py (TUR_MAX och dess text), scripts/auto_merge.py (texten), tests/test_agarbeslut.py, tests/test_auto_merge.py, tests/test_ci_databas_behovs.py, docs/zeus/CI.md, denna fil",
+  "klart": "Mergad med GODKÄNN på exakt head och grön obligatorisk CI.",
+  "beroenden": [],
+  "kraver_tobias": "Ja, C-listade filer: Tobias valde \"Höj till 120 minuter\" 2026-12-06.",
+  "lage": "Byggd; berörda tester gröna lokalt.",
+  "gren": "claude/ci-grans-120-20261206",
+  "pr": null
+}

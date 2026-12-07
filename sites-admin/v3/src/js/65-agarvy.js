@@ -42,7 +42,7 @@ function agarKundprovHtml(pid,prov){
   +'<p><a href="#projekt/'+esc(pid)+'/styrning">Öppna projektets styrning och mandat</a></p></section>';
 }
 const AGAR_INTERNA_ROLLER={projektledare:'Projektledare',pm:'Produktledning',em:'Teknisk ledning',
- utvecklare:'Utveckling',qa:'QA',granskare:'Granskning',drift:'Drift',ekonomi:'Ekonomi'};
+ utvecklare:'Utveckling',qa:'QA',granskare:'Granskning',drift:'Drift',ekonomi:'Ekonomi',supportagent:'Supportagent',supportchef:'Supportchef'};
 const AGAR_ROLLNAMN={...AGAR_INTERNA_ROLLER,...Object.fromEntries(Object.entries(AGAR_TEAM).map(([id,t])=>[id,t.namn]))};
 const AGAR_TEAM_ROLLER=new Set(Object.values(AGAR_TEAM).map(t=>t.roll).filter(Boolean));
 const AGAR_BESLUT_KONTRAKT=@contract("views/zeus_agarbeslut.row.schema.json");

@@ -1477,11 +1477,11 @@
       "byggare": "codex",
       "granskare": "egen underagent (samma leverantör)",
       "reserv": "claude",
-      "status": "pagar",
+      "status": "mergad",
       "skrivomrade": "cloud/projektpr.py, cloud/projektbygge.py, cloud/test_projektpr.py, cloud/test_projektbygge.py samt genererad sites-admin/v3/index.html efter reservationsändringen",
       "lage": "Rökprovets PR 1–4 stannade med verifieringsarbete och saknad granskare enligt driftdata.",
       "gren": "codex/1096-rokprov",
-      "pr": null
+      "pr": 1104
     },
     {
       "id": "codex-moln-rokprov-publicering-20261125",

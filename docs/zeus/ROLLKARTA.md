@@ -14,13 +14,13 @@
       - Specialister: kodgranskare, QA, drift och ekonomi.
     - **Projekt-vd, en per projekt.** Rollen hette tidigare projektledare.
       - Product manager (PM): vad som ska byggas och varför.
-      - EM: hur bygget planeras och delas upp.
+      - Projektets EM: planerar och delar upp bygget på projekt-vd:ns uppdrag. Poolens EM granskar utfallet; det är inte en andra uppdragsgivare.
         - Utvecklaragent.
       - Marknadsförare.
       - Säljare.
       - Supportagent.
 
-Utförarna får sitt uppdrag från projekt-vd:n, och deras arbete granskas av chefen för funktionen i poolen. Hinder går till projekt-vd:n. En chef kan stoppa eller underkänna en leverans men kan inte ge order i ett projekt, så varje projekt har en enda röst som beslutar. Tobias valde "Delad pool från start" den 28 november 2026. Att projekt-vd:n är egen per projekt var då Claudes tolkning, och Tobias bekräftade den den 5 december 2026. Kartan ändrar också tolkningen från den 28 november om vilka roller som delas: PM och utvecklaragent arbetar nu per projekt, och EM finns både i projektet och i poolen.
+Utförarna får sitt uppdrag från projekt-vd:n, och deras arbete granskas av chefen för funktionen i poolen. Hinder går till projekt-vd:n. En chef i poolen kan stoppa eller underkänna en leverans enligt kvalitetsgrindarna men inte ge en konkurrerande order i projektet. Om samma pool bemannar projektets EM och den granskande EM-funktionen ska uppdrag och granskningsbevis vara åtskilda enligt befintliga grindar. Tobias valde "Delad pool från start" den 28 november 2026. Att projekt-vd:n är egen per projekt var då Claudes tolkning, och Tobias bekräftade den den 5 december 2026. Kartan ändrar också tolkningen från den 28 november om vilka roller som delas: PM och utvecklaragent arbetar nu per projekt, och EM finns både i projektet och i poolen.
 
 **Projekt-vd** äger projektets affärsmål inom mandatet och mäts på projektets eget mål (`goal_metric` och `goal_target` i `board_projects`) och på att affärsfrågor når Tobias beslutsfärdiga. Det finns ingen extra nivå mellan projekt-vd och Zeus. Namnen `projektledare` i kod, G0 och äldre text avser samma roll tills de byts i en egen ändring.
 
@@ -62,7 +62,7 @@ Ingen roll har en egen modell eller en egen nyckel. En roll ber Växeln om en kl
 | Roll | AI-modell | Klasser | Modellnivå | Läser | Kan orsaka |
 | --- | --- | --- | --- | --- | --- |
 | Zeus | Ja, för omdöme | `typat_beslut`, `klassa`, `sammanfatta`, `granska` (rådslag) | Stark vid portföljbeslut, annars billig | Alla projekts läge, inga kunddata | Beställning, val av reservmodell, ägarkort |
-| Projekt-vd | Ja | `typat_beslut`, `sammanfatta` | Stark vid affärsavvägning, annars billig | Ett projekts mandat, mått och logg | Beställning, publicering och återställning enligt `zeus_rollmandat` |
+| Projekt-vd | Ja, i drift: 377 (skugga) och 390 (verkställer i anslutna pilotprojekt) | `skriva` (det som körs i 377 och 390); `typat_beslut` och `sammanfatta` är mål, används inte ännu | Stark vid affärsavvägning, annars billig. Separat tak för modellanrop: 25 kr per projekt och dygn (`projektledare.kr_per_dygn`) | Ett projekts mandat, mått och logg | Beställning, publicering och återställning enligt `zeus_rollmandat` |
 | PM | Ja | `skriva`, `sammanfatta`, `las-stor` | Mellan | Ett projekts krav, ärenden och besöksdata | Kravförslag som projekt-vd godkänner |
 | EM | Ja | `typat_beslut`, `granska` | Mellan till stark | Ett projekts repo och plan | Byggplan och order |
 | Utvecklaragent | Ja | `koda-liten`, `koda-stor` | Billigast godkända, högre vid fel | Ett projekts repo vid exakt SHA | PR, aldrig merge |
@@ -80,7 +80,7 @@ Ingen roll har en egen modell eller en egen nyckel. En roll ber Växeln om en kl
 - Varje anrop gäller ett projekt och får bara det projektets underlag (isoleringen i [UPPDRAG.md](UPPDRAG.md)).
 - Kunddata skickas aldrig till en modell utanför reglerna i `docs/specs/MODELLROLLER.md`. `las-stor` körs bara på Vertex AI i EU.
 - `research` är i dag bara tillåten i lärandeloopen (146). Marknadsförarens tillgång kräver en egen ändring.
-- Rollernas modellanrop delar taket på 25 kr per projekt och dygn. Tobias satte "25 kr per projekt och dygn" den 28 november 2026. Att taket gäller rollernas anrop är Claudes tolkning från samma dag.
+- Rollernas modellanrop delar taket på 25 kr per projekt och dygn. Tobias satte "25 kr per projekt och dygn" den 28 november 2026. Att taket gäller rollernas anrop är Claudes tolkning från samma dag. I databasen begränsar `projektledare.kr_per_dygn` i dag bara projekt-vd:ns egna anrop (`zeus_projektledare_kvar`, 377); att övriga roller räknas in byggs med klasslistan per roll efter den 11 december.
 
 ## Skills per roll
 
@@ -107,7 +107,7 @@ Trappan är agent → projekt-vd → Zeus → Tobias. Varje nivå löser det den
 | --- | --- | --- | --- | --- |
 | 0 | Utförare eller chef | Rutin inom uppdrag, mandat och budget | Hindret kräver en annan funktion, mer budget eller ligger utanför mandatet | Kvitto eller hinder på samma uppdrag: symtom, belägg, prövat, rekommendation |
 | 1 | Projekt-vd | Prioritering och samordning inom projektet | Tekniskt hinder som projekt-vd inte löser, risk för ett annat projekt, affärsfråga | Hinder till Zeus enligt [OPERATIVT-MANDAT.md](OPERATIVT-MANDAT.md), punkt 2 |
-| 2 | Zeus | All teknisk återhämtning, modellval och resurser mellan projekt | Affärsbeslut, BK-B första gången, BK-C, budgettak, materiell incident | Ägarkort i `zeus_agarbeslut`: fråga, 2–4 alternativ, konsekvens, rekommendation |
+| 2 | Zeus | Leder eskalerad teknisk återhämtning, modellval och resurser mellan projekt | Affärsbeslut, BK-B första gången, BK-C, budgettak eller annan ägarreserverad åtgärd. Materiell incident larmas även när inget beslut behövs. | Ägarkort i `zeus_agarbeslut` bara vid beslut: fråga, 2–4 alternativ, konsekvens, rekommendation. Annars lägeslarm. |
 | 3 | Tobias | Affärsbeslut och ägarreserverat | – | Ett ja återanvänds för samma projekt och kategori |
 
 Ingen nivå hoppas över, utom vid pågående kundskada: då larmar Zeus Tobias direkt.
