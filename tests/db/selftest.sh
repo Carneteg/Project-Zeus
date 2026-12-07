@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 409:2 410:2 415:4 416:2 417:3 421:3 423:3 411:2 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 423:3 411:2 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -486,6 +486,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 421 (rådslagets oenighet utanför affärsfrågor till projekt-vd) bygger på 415, 416 och 417 och prövas på en egen
   # driftlik bas i slutprovet (tests/db/radslag_teknik_421.sh).
   if [ "$(basename "$f")" = "421_radslag_teknik_till_projektvd.sql" ]; then continue; fi
+  # 424 (byggarens stopp utan 419-krav stoppar ordern och tar uppdraget ur felkön; 367 planerar om) kräver 419 och prövas
+  # på en egen driftlik bas med 419 i slutprovet (tests/db/tekniskt_stopp_424.sh).
+  if [ "$(basename "$f")" = "424_tekniskt_stopp_omplanering.sql" ]; then continue; fi
   # 423 (supportens bugg till verifierad rättning) bygger på 415 och 417 och prövas på en egen driftlik bas i slutprovet
   # (tests/db/support_rattning_423.sh).
   if [ "$(basename "$f")" = "423_support_rattning.sql" ]; then continue; fi
@@ -2906,6 +2909,13 @@ if hoppa 417; then :; elif ! sh "$DIR/support_417.sh" "$DB"; then echo "prov 417
 # 417: självtestet 3/3 utan rader, beteendet 8/8, gröna sviter förblir gröna, återställningen ger före-lägets schema och
 # fyra mutationer fälls (tests/db/radslag_teknik_421.sh).
 if hoppa 421; then :; elif ! sh "$DIR/radslag_teknik_421.sh" "$DB"; then echo "prov 421 misslyckades" >&2; fail=1; fi
+# 424: ett tekniskt byggstopp som inte löses av en omkörning leder till omplanering (ägaren 2026-12-07). På en egen
+# driftlik bas med 418 och 419: självtestet 6/6 utan rader, beteendet 13/13 (byggarens stopp stoppar ordern med skälet
+# och tar uppdraget ur felkön, 367 lägger ett planeringsuppdrag med skälet i målet, 419:s krav, CI-fel och en spärrad
+# plan rörs inte, engångsdelen, ett fel i hanteringen stoppar aldrig statusen, stoppvaktens ärende och utredningsfrågan
+# stängs, stoppvakten kör svepet, ett skäl med en annan felklass fångas, dygnsspärren släpps en gång per stopphändelse),
+# gröna sviter förblir gröna, återställningen ger före-lägets schema och nio mutationer fälls (tests/db/tekniskt_stopp_424.sh).
+if hoppa 424; then :; elif ! sh "$DIR/tekniskt_stopp_424.sh" "$DB"; then echo "prov 424 misslyckades" >&2; fail=1; fi
 
 # 423: supportens bugg till verifierad rättning. På en egen driftlik bas med 410, 415, 416 och 417: självtestet 5/5 utan
 # rader, beteendet 13/13, gröna sviter förblir gröna, återställningen ger före-lägets schema och nio mutationer fälls

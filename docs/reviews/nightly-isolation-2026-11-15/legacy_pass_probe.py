@@ -262,6 +262,13 @@ def main():
                 # queue once the files its blocked attempt was missing are on the project's main, not the three legacy
                 # consumers measured here.
                 continue
+            if number == 424:
+                # 424 requires 419 (skipped above) and checks the md5 of 339's attempt gate, the plan gate, the stop watch and
+                # seven self-tests at its top;
+                # it is tested on its own production-shaped base (tests/db/tekniskt_stopp_424.sh). It only stops a build
+                # order whose builder said it cannot be built, so that 367 replans it, not the three legacy consumers
+                # measured here.
+                continue
             if number == 412:
                 # 412 adds an hourly pg_cron job that moves a reconciled model connection (273) to its automatic control
                 # probe after 403's pulse, and 403 is skipped above. It does not touch the three legacy consumers measured
