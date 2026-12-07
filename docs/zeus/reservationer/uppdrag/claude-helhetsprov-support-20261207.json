@@ -15,5 +15,5 @@
   "kraver_tobias": "Drift-ja för 423 (ny tabell, triggrar och cron) och ja på planförslaget i provet.",
   "lage": "Migrationen prövad på lokal PG16: självtest 5/5, beteende 10/10, gröna sviter förblir gröna, återställningen ger före-lägets schema, sex mutationer fälls.",
   "gren": "claude/support-rattning-423",
-  "pr": null
+  "pr": 1398
 }
