@@ -3,10 +3,10 @@
 # anrop utåt. $1 kedjans databas: bara namnet används som prefix. Provet bygger en egen driftlik bas i driftens ordning
 # (som 417:s prov, till 410 med 382–410 sist som i drift) och installerar 415, 416 och 417 först.
 # 1. 423 installeras; självtestet 5/5 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/support_rattning_423.sql, en transaktion som rullas tillbaka), 10 prov.
+# 2. Beteendet (tests/db/support_rattning_423.sql, en transaktion som rullas tillbaka), 12 prov.
 # 3. Inga självtester som var gröna före 423 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 423 igen ger 5/5.
-# 5. Mutationsprov: sex ändringar i 423 fälls av beteendet.
+# 5. Mutationsprov: åtta ändringar i 423 fälls av beteendet.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '423 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -16,7 +16,7 @@ REPO=$(cd "$DIR/../.." && pwd)
 M="$REPO/supabase/migrations/423_support_rattning.sql"
 A="$REPO/supabase/rollback/423_support_rattning.sql"
 P="$DIR/support_rattning_423.sql"
-ANTAL=10
+ANTAL=12
 TMP=$(mktemp -d)
 MUT=""
 cleanup() {
@@ -153,4 +153,6 @@ mutera m5 "   where o.project_id = s.project_id and o.created_at >= s.created_at
 mutera m6 "  if pl.id is not null then
     v_hinder := 'Rättningen finns i plan v'" "  if false then
     v_hinder := 'Rättningen finns i plan v'"
-echo '423 OK: sex mutationer fälls av beteendet'
+mutera m7 "    || E'\\nDATA BÖRJAR\\nTestpersonens fråga: ' || zeus_stopp_rensa_367(s.fraga, 1000)" "    || E'\\nDATA BÖRJAR\\nTestpersonens fråga: ' || s.fraga"
+mutera m8 "    v_task := zeus_nasta_plan_lagg(s.project_id, 'support_423');" "    insert into agent_tasks (goal, workspace_id) values (zeus_byggplan_planeringsmal(s.project_id), (select id from zeus_workspaces where slug = 'zeus')) returning id into v_task;"
+echo '423 OK: åtta mutationer fälls av beteendet'

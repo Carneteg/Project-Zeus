@@ -2901,7 +2901,7 @@ if hoppa 416; then :; elif ! sh "$DIR/radslag_416.sh" "$DB"; then echo "prov 416
 if hoppa 417; then :; elif ! sh "$DIR/support_417.sh" "$DB"; then echo "prov 417 misslyckades" >&2; fail=1; fi
 
 # 423: supportens bugg till verifierad rättning. På en egen driftlik bas med 410, 415, 416 och 417: självtestet 5/5 utan
-# rader, beteendet 10/10, gröna sviter förblir gröna, återställningen ger före-lägets schema och sex mutationer fälls
+# rader, beteendet 12/12, gröna sviter förblir gröna, återställningen ger före-lägets schema och åtta mutationer fälls
 # (tests/db/support_rattning_423.sh).
 if hoppa 423; then :; elif ! sh "$DIR/support_rattning_423.sh" "$DB"; then echo "prov 423 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.

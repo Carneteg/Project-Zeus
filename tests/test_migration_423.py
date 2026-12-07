@@ -38,7 +38,7 @@ class Migration423(unittest.TestCase):
         self.assertLess(slut, SQL.index("create table public.zeus_support_rattning_423"))
         self.assertIn("423: redan installerad; ingenting ändrat.", SQL[:slut])
         for krav in ("zeus_support_satt_417(uuid,jsonb)", "zeus_nasta_plan_hinder(uuid)",
-                     "zeus_byggplan_planeringsmal(uuid)", "zeus_arende_uppdatera(uuid,text,text,text,text)"):
+                     "zeus_nasta_plan_lagg(uuid,text)", "zeus_stopp_rensa_367(text,integer)", "zeus_arende_uppdatera(uuid,text,text,text,text)"):
             self.assertIn(krav, SQL[:slut])
 
     def test_ersatter_ingen_befintlig_funktion(self):
@@ -54,6 +54,11 @@ class Migration423(unittest.TestCase):
         ren = utan_kommentarer(utan_sjalvtest(SQL))
         self.assertIn("v_hinder := zeus_nasta_plan_hinder(s.project_id);", ren)
         self.assertIn("Inget byggs på planen förrän ägaren har sagt ja.", ren)
+        # Ordinarie väg med 356:s omförsök, och frågan rensas som 367:s data efter målets huvud och markörer.
+        self.assertIn("v_task := zeus_nasta_plan_lagg(s.project_id, 'support_423');", ren)
+        self.assertIn("zeus_stopp_rensa_367(s.fraga, 1000)", ren)
+        self.assertIn("zeus_stopp_rensa_367(s.intern_atgard, 300)", ren)
+        self.assertNotIn("insert into agent_tasks", ren)
         self.assertNotIn("zeus_byggplan_foresla", ren)
         self.assertNotIn("insert into zeus_byggorder", ren)
         self.assertNotIn("insert into zeus_byggplaner", ren)
@@ -114,11 +119,11 @@ class Migration423(unittest.TestCase):
         self.assertEqual(RESERVATION["gren"], "claude/support-rattning-423")
 
     def test_provet_ar_kastbart_och_raknar_ratt(self):
-        self.assertIn("ANTAL=10", PROV_SH)
-        self.assertEqual(len(re.findall(r"^insert into prov423$", PROV_SQL, re.M)), 10)
+        self.assertIn("ANTAL=12", PROV_SH)
+        self.assertEqual(len(re.findall(r"^insert into prov423$", PROV_SQL, re.M)), 12)
         self.assertIn("_rattning423_", PROV_SQL)
         self.assertIn("rollback;", PROV_SQL)
-        self.assertEqual(len(re.findall(r"^mutera m[0-9]+ ", PROV_SH, re.M)), 6)
+        self.assertEqual(len(re.findall(r"^mutera m[0-9]+ ", PROV_SH, re.M)), 8)
 
 
 if __name__ == "__main__":

@@ -67,7 +67,7 @@ Fem delar kostar fler Actions-minuter per full körning än ett jobb (ungefär 1
 
 417 (supporten; egen driftlik bas med 415 och 416 installerade först, och elva mutationsprov, cirka 2,5 minuter lokalt på PG16) lades i `slut-3`, som var kortast på #1366 (head 5077f943, 2026-12-06: slut-3 54 minuter mot slut-2 74, slut-1 85 och slut-4 93). Numret står efter 390 i tabellen, så att raden fortfarande börjar som förut (375:s listprov) och slutar på "392, 405, 395, 403 |", och efter 416 i `SLUTPROV`.
 
-423 (supportens bugg till verifierad rättning; egen driftlik bas med 415, 416 och 417 installerade först, sex mutationsprov, under 2 minuter lokalt på PG16 när basen finns) lades i `slut-3` efter 376, eftersom raden låses i början (375:s listprov) och i slutet ("390, 417, 392, 405, 395, 403 |"), och efter 417 i `SLUTPROV`.
+423 (supportens bugg till verifierad rättning; egen driftlik bas med 415, 416 och 417 installerade först, åtta mutationsprov, några minuter lokalt på PG16 när basen finns) lades i `slut-3` efter 376, eftersom raden låses i början (375:s listprov) och i slutet ("390, 417, 392, 405, 395, 403 |"), och efter 417 i `SLUTPROV`.
 
 409 (egen driftlik bas som 405:s, cirka 4 minuter lokalt på PG16) lades i `slut-2`, som var kortast på de senast redovisade körningarna (43 minuter mot 68–75 för de andra). Numret står före 384 och 401 i tabellen och före 401 i `SLUTPROV`, så att raden fortfarande slutar på "384, 401 |" och `SLUTPROV` på 401.
 
