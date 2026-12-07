@@ -21,6 +21,10 @@
 --   3. zeus_kritisk_byggplan_428(uuid): sant när uppdragets mål börjar med byggplanens huvud
 --      "[TEXTLÄGE] [BYGGPLAN <uuid>] " (zeus_byggplan_planeringsmal, 327/363; ägarens riktning, 210, bygger sitt mål av det).
 --      Omplaneringen ([OMPLANERA …]), projektledaren, utredningar, anrop utan uppdrag och allt annat är loopar.
+--      Ett nytt planeringsuppdrag med byggplanens huvud räknas i byggpotten också när det lagts om: 356:s omförsök efter
+--      ett nekat format (högst bygge.plan_omforsok_max per order), 367:s omplanering av en stoppad del och 423:s
+--      supportbugg. De har egna gränser (356:s omförsök, en omplanering per stopp, ägarens ja per ny plan) och byggpottens
+--      tak.
 --   4. zeus_kritisk_kvar(text) (loopar): som 363:s, men använt räknar inte Opus-rader för byggplaner. Samma nycklar och
 --      samma beteende för allt annat; bundet (utredningar) som förut. Utredningarnas val (363) och reservbytet (279/363)
 --      läser den som förut, alltså loopernas pott.
@@ -42,7 +46,9 @@
 -- månadstaket (budget.manadstak_totalt_sek) är oförändrat den hårda spärren.
 --
 -- Kräver: 363 (i drift).
--- Självtest: zeus_selftest_kritisk_pottar_428 (5/5) och zeus_selftest_kritisk_planering_363 (17/17).
+-- Självtest: zeus_selftest_kritisk_pottar_428 (5/5; efterkontrollen kräver det) och zeus_selftest_kritisk_planering_363
+-- (17/17; prövas i tests/db/kritisk_pottar_428.sh och efter drift, inte i efterkontrollen, som ska rymmas i driftflödets
+-- 120 s).
 -- Prov: tests/test_migration_428.py, tests/test_kritisk_pottar_428.py och kedjan i tests/db/selftest.sh.
 -- Återställning: supabase/rollback/428_kritisk_pottar.sql.
 -- Kör: select * from zeus_selftest_kritisk_pottar_428();
