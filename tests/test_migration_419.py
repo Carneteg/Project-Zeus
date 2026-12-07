@@ -211,7 +211,7 @@ class Listorna(unittest.TestCase):
         self.assertIn("supabase/rollback/419_felko_kor_om_vid_ny_main.sql", text)
         self.assertIn("select count(*) filter (where ok is true), count(*) from public.zeus_selftest_felko_omkorning_419()", text)
         self.assertIn("väntat 6/6", text)
-        self.assertEqual(text.count("Advisors väntas bli 26/0/168/1 från 26/0/168/1"), 1)
+        self.assertEqual(text.count("Advisors väntas bli 26/0/169/1 från 26/0/169/1"), 1)
 
     def test_reservationen(self):
         self.assertEqual(RESERVATION["nummer"], 419)
