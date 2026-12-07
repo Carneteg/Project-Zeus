@@ -177,8 +177,8 @@ class Prov(unittest.TestCase):
 
 class Listor(unittest.TestCase):
     def test_status(self):
-        self.assertIn("420", STATUS["ej_i_drift"])
-        self.assertNotIn("420", STATUS["i_drift"])
+        self.assertNotIn("420", STATUS["ej_i_drift"])
+        self.assertIn("420", STATUS["i_drift"])
         text = STATUS["driftordning"]["420"]
         self.assertTrue(text.startswith("Ej i drift."))
         self.assertIn(hashlib.sha256((MIGRATIONER / NAMN).read_bytes()).hexdigest(), text)
