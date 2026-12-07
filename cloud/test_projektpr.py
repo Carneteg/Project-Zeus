@@ -6,6 +6,7 @@ GitHub-API:t och växeln är attrappar. Inga nycklar finns i provet.
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1832,6 +1833,78 @@ class Workflowet(unittest.TestCase):
         steg = src.split('      - name: ')
         med = [s.split('\n')[0] for s in steg if 'secrets.' in s]
         self.assertEqual(med, ['Build exactly the requested order'])
+
+
+class FelkoKrav(unittest.TestCase):
+    """419: byggaren stoppade för att filer saknades; kravet sparas med revisionen som utcheckningen läste."""
+    setUp, tearDown, run_git, token = Flodet.setUp, Flodet.tearDown, Flodet.run_git, Flodet.token
+
+    def bas(self):
+        return subprocess.run(['git', '-C', str(self.bare), 'rev-parse', 'main'], check=True, capture_output=True,
+                              text=True).stdout.strip()
+
+    def bygg(self, db, svar=None):
+        byggare = FakeVaxel(svar or [[tool('blockerad', 1, orsak='HaV-id:n och inspelade svar saknas i repot.',
+                                           saknade_filer=['tests/fixtures/svar.json', 'data/hav-id.json'])]])
+        with self.assertRaises(pb.ByggFel) as cm:
+            pp.run_order(order(), db=db, tokens=self.token, vaxel_factory=lambda k, p: byggare,
+                         workroot=self.work / 'r', run_id=1, request=FakeGitHub(), run=self.run_git,
+                         sleep=lambda s: None)
+        return str(cm.exception)
+
+    def krav(self, db):
+        return [a for n, a in db.rpcs if n == 'zeus_felko_krav_spara_419']
+
+    def test_kravet_sparas_med_den_lasta_revisionen(self):
+        db = FakeDb()
+        fel = self.bygg(db)
+        self.assertTrue(fel.startswith('byggaren stoppade: ordern går inte att bygga: HaV-id:n'))
+        self.assertIn('zeus_felko_krav_spara_419', pp.RPC)
+        self.assertEqual(self.krav(db), [{'p_korning': order()['korning_id'], 'p_las_sha': self.bas(),
+                                          'p_saknade': ['data/hav-id.json', 'tests/fixtures/svar.json']}])
+
+    def test_bara_filer_som_saknas_i_den_lasta_revisionen(self):
+        utfall = {'klar': False, 'sammanfattning': None, 'orsak': 'byggaren stoppade: ordern går inte att bygga: x',
+                  'varv': 1, 'kostnad_sek': 0, 'modeller': [], 'verktyg': {}, 'mjuk_varning': None}
+        for saknade, vant in ((['README.md', 'data/x.json'], [['data/x.json']]), (['README.md', 'package.json'], [])):
+            with self.subTest(saknade=saknade), mock.patch.object(pb, 'bygg', return_value={**utfall, 'saknade_filer': saknade}):
+                db = FakeDb()
+                shutil.rmtree(self.work / 'r', ignore_errors=True)
+                self.bygg(db)
+                self.assertEqual([a['p_saknade'] for a in self.krav(db)], vant)
+
+    def test_pathspec_magi_andrar_inte_utfallet(self):
+        # Granskningen på PR #1387: :(bogus)x och :!README.md gav rc 128 i git ls-tree och ByggFel utan "ordern går inte
+        # att bygga", alltså felsignaturen ovrigt i stället för blockerad. Nu nekas de, och ls-tree läser sökvägen literalt.
+        utfall = {'klar': False, 'sammanfattning': None, 'orsak': 'byggaren stoppade: ordern går inte att bygga: x',
+                  'varv': 1, 'kostnad_sek': 0, 'modeller': [], 'verktyg': {}, 'mjuk_varning': None}
+        for saknade, vant in (([':(bogus)x', ':!README.md'], []), ([':(bogus)x', 'data/x.json', 'a*b?.json'],
+                                                                    [['a*b?.json', 'data/x.json']])):
+            with self.subTest(saknade=saknade), mock.patch.object(pb, 'bygg', return_value={**utfall, 'saknade_filer': saknade}):
+                db = FakeDb()
+                shutil.rmtree(self.work / 'r', ignore_errors=True)
+                self.assertEqual(self.bygg(db), 'byggaren stoppade: ordern går inte att bygga: x')
+                self.assertEqual([sorted(a['p_saknade']) for a in self.krav(db)], vant)
+
+    def test_fel_i_filtreringen_andrar_inte_utfallet(self):
+        def i_basen(p):
+            raise pb.ByggFel('git ls-tree misslyckades')
+        db = FakeDb()
+        self.assertIsNone(pp.spara_felko_krav(db, order(), 'a' * 40, ['data/x.json'], i_basen))
+        self.assertEqual(self.krav(db), [])
+
+    def test_utan_saknade_filer_inget_krav(self):
+        db = FakeDb()
+        self.bygg(db, [[tool('blockerad', 1, orsak='Ordern motsäger sig själv om sidans titel.')]])
+        self.assertEqual(self.krav(db), [])
+
+    def test_fel_vid_kravet_andrar_inte_utfallet(self):
+        class Db(FakeDb):
+            def rpc(self, name, args):
+                if name == 'zeus_felko_krav_spara_419':
+                    raise RuntimeError('PGRST202')
+                return super().rpc(name, args)
+        self.assertTrue(self.bygg(Db()).startswith('byggaren stoppade: ordern går inte att bygga: HaV-id:n'))
 
 
 if __name__ == '__main__':

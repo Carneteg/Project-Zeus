@@ -888,6 +888,20 @@
       "kalla": "Tobias i chatten 2026-12-05, ordagrant: \"Drift-ja för 418 med summan a7f28e469e93b1750283b5fb25ba48762b2238d91af51bda768af72711146e97\", och därefter \"du mergar 1372 och du mergar DRIFT_JA för 418\". 418 är ägarens planspärr (Tobias 2026-12-05: \"Dots väg: spärra planen, smalare första leverans\" för Pant): planstatus sparrad, zeus_byggplan_sparra och zeus_byggplan_hav_sparr, vakt i zeus_byggorder_starta och rent avbrott i zeus_moln_bygge_start. Mergad i #1372 (6e1c2fcc); klientens stöd för sparrad mergat i #1380 (8febed71) före drift, efter Dots integrationsfynd. Avgränsat till SQL 418 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "a7f28e469e93b1750283b5fb25ba48762b2238d91af51bda768af72711146e97",
       "rollback_sha256": "67b2793b8f4af8154791391f76952df29a23d10256ca17469233135941765e06"
+    },
+    "419": {
+      "datum": "2026-12-07",
+      "citat": "Drift-ja för exakt den här versionen av 419",
+      "kalla": "Tobias valde i Dot-chatten den 7 december 2026 kl. 02.22 svensk tid \"Drift-ja för exakt den här versionen av 419\" som svar på ett beslutskort som angav migration 419 och exakt de två SHA-256-summorna nedan. Mergad i #1387. Beslutet gäller inte en ändrad version. Installationen, efterproven och kvittot görs av zeus-drift-godkand.",
+      "sql_sha256": "d03b1fcfdb651279a5fea99cae7677af7244d62376602047aa4e8b9dff98ef8b",
+      "rollback_sha256": "2c1dcfa3f05f9749b6abca0e46eabeb377974898d3a1a211807790e175a2022a"
+    },
+    "420": {
+      "datum": "2026-12-06",
+      "citat": "Drift-ja för 420 med summan e328ee90e948641abfbf4a3aa8f489a1106e6dc3b75e8aef50630346117ec241",
+      "kalla": "Tobias i chatten 2026-12-06, ordagrant: \"Drift-ja för 420 med summan e328ee90e948641abfbf4a3aa8f489a1106e6dc3b75e8aef50630346117ec241\", efter \"du mergar fas 1 när den är grön\". 420 är fas 1 \"En sanning\" i uppdraget att förenkla ägarvyn (Etapp 0 Sanning & frys): RPC:n zeus_agarlage() som enda källa för väntande beslut, felkö (count(*)), hälsa, status per projekt och kostnad med taken under egna namn. Mergad i #1389 (5d29d364) efter fristående granskning i fem rundor. Avgränsat till SQL 420 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och kvitto görs av zeus-drift-godkand.",
+      "sql_sha256": "e328ee90e948641abfbf4a3aa8f489a1106e6dc3b75e8aef50630346117ec241",
+      "rollback_sha256": "dbd6d3dba742dbe5a8752011aa2ac67379069e7dc097f5e46242efdccbfdd338"
     }
   },
   "readback_environment_audit": {
