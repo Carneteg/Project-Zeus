@@ -94,8 +94,9 @@ class Migration415(unittest.TestCase):
         self.assertEqual(PROV_SQL.count("pg_temp.qa_uppdrag("), 13)
 
     def test_listorna(self):
-        self.assertIn("415", STATUS["ej_i_drift"])
-        self.assertNotIn("415", STATUS["i_drift"])
+        # I drift sedan 2026-12-07 (zeus-drift-godkand run 47761410799).
+        self.assertNotIn("415", STATUS["ej_i_drift"])
+        self.assertIn("415", STATUS["i_drift"])
         self.assertIn("415", STATUS["driftordning"])
         self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 415:4 (?:\d{3}:\d )*401:2"$')
         self.assertIn("415_qa_roll.sql", KEDJA)
