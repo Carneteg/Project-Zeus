@@ -76,7 +76,7 @@ function setup(data, klocka = null) {
     URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, NaN, console };
   vm.createContext(ctx);
   vm.runInContext(kod + `;this.api={meny:ritaMeny,rutt:RUTT,omrade:menyOmrade,vantar:vyVantar,menyAntal:vantarAntalHtml,satBeslut:satBeslutAntal,drift:vyZeusDrift,karta:vyKarta,
-    cockpit:vyCockpit,ckData:()=>ckData,fkHem:fkHemSammanfattning,omradeKort:(id,bas)=>ofKortFor(id,ofOmradeMeta(id),bas),omradeMatt:(id,bas)=>ofMattFor(id,ofOmradeMeta(id),bas),
+    cockpit:vyCockpit,idag:vyIdag,ckData:()=>ckData,fkHem:fkHemSammanfattning,omradeKort:(id,bas)=>ofKortFor(id,ofOmradeMeta(id),bas),omradeMatt:(id,bas)=>ofMattFor(id,ofOmradeMeta(id),bas),
     lasAgarlage,AL,cellBudgetText,prStegText,satRutt:r=>{aktuellRutt=r;}};`, ctx);
   return { api: ctx.api, nod, rpc, from: fromAnrop };
 }
@@ -103,7 +103,11 @@ process.on('exit', () => { if (!klart) { console.error('test-v3-en-sanning: FEL,
   const startRubrik = tal(/<b><span[^>]*>([^<]*)<\/span><\/b> beslut väntar/, start, 'startsidans rubrik');
   api.satRutt(api.rutt.karta); await api.karta();
   const karta = tal(/<h2>Väntar på dig · <span class="num"[^>]*>([^<]*)<\/span> beslut<\/h2>/, nod('vy').innerHTML, 'Zeus just nu');
-  const vantande = { menyVantar, menyZeus, flik, startOversikt, startRubrik, karta };
+  // Fas 2+3: startsidan är Idag. Beslut, Hälsa (felkön) och taken ur samma källa.
+  api.satRutt(api.rutt.idag); await api.idag();
+  const idagHtml = nbsp(nod('vy').innerHTML);
+  const idag = tal(/<p class="idag-tal"><span class="num">([^<]*)<\/span> beslut väntar på dig/, idagHtml, 'Idag, Beslut');
+  const vantande = { menyVantar, menyZeus, flik, startOversikt, startRubrik, karta, idag };
   for (const [vy, v] of Object.entries(vantande)) assert.equal(v, String(VANTAR), 'väntande i ' + vy + ' är ' + v + ', källan säger ' + VANTAR + ' (' + JSON.stringify(vantande) + ')');
 
   // 2. Felkön: startsidan (FELKÖ), System, Drift (två ställen) och Zeus just nu visar count(*), aldrig listans 50.
@@ -115,7 +119,8 @@ process.on('exit', () => { if (!klart) { console.error('test-v3-en-sanning: FEL,
   const driftKorthet = tal(/<b>Fastnade uppdrag<\/b><span class="chip [^"]*">([0-9?]+) väntar/, drift, 'Drift, läget i korthet');
   api.satRutt(api.rutt.karta); await api.karta();
   const kartaFelko = tal(/<b>([0-9]+) uppdrag i felkön/, nod('vy').innerHTML, 'Zeus just nu, felkön');
-  const felko = { ckFelko, system, driftKort, driftKorthet, kartaFelko };
+  const idagFelko = tal(/<b>Felkön<\/b> <span class="num">([^<]*)<\/span>/, idagHtml, 'Idag, Hälsa');
+  const felko = { ckFelko, system, driftKort, driftKorthet, kartaFelko, idagFelko };
   for (const [vy, v] of Object.entries(felko)) assert.equal(v, String(FELKO), 'felkön i ' + vy + ' är ' + v + ', källan säger ' + FELKO + ' (' + JSON.stringify(felko) + ')');
   assert(drift.includes('Listan visar de 50 senaste av 90.'), 'Drift säger att listan är avkortad');
 
@@ -125,6 +130,7 @@ process.on('exit', () => { if (!klart) { console.error('test-v3-en-sanning: FEL,
   // 4. Taken heter det de är och kommer ur källan: System, Ekonomi (kort och mått) och Zeus cellbudget.
   const fk = nbsp(api.fkHem(api.ckData()));
   assert(fk.includes('Totaltak för hela Zeus 5 000 kr') && fk.includes('Zeus egen drift 2 000 kr'), 'System visar båda taken med namn');
+  assert(idagHtml.includes('Totaltak för hela Zeus 5 000 kr') && idagHtml.includes('Zeus egen drift 2 000 kr'), 'Idag visar båda taken ur källan');
   const ekBas = { celler: bas().zeus_cell_ekonomi, agarlage: bas().agarlage, ko: [], fel: [] };
   const ekKort = api.omradeKort('ekonomi', ekBas).map((k) => k.join(' | '));
   assert(!ekKort.join(' ').includes('500 kr)') && !ekKort.join(' ').includes('tak 500'), 'Ekonomi hårdkodar inget tak: ' + ekKort[0]);
@@ -146,11 +152,13 @@ process.on('exit', () => { if (!klart) { console.error('test-v3-en-sanning: FEL,
   assert(nbsp(api.prStegText({ project_id: P, station: 'mal', lage: 'zeus_arbetar', vem: 'zeus', vantar_pa_dig: [], motsagelser: [] })) === 'Station 5 av 5 · Mål · Fas Validering (1)', 'projektsidan: Station och Fas');
   assert(!/Steg [0-9]/.test(nod('vy').innerHTML.replace(/Steg upp/g, '')), 'Zeus just nu skriver inte "Steg N" om fas eller station');
 
-  // 6. Menyn: Drift/Läge markerar inte Inställningar.
-  assert.equal(api.omrade(api.rutt.zeus), 'cockpit', 'Läge och drift hör till Zeus');
+  // 6. Menyn: Drift/Läge markerar inte Inställningar. Fas 2+3 (Tobias 2026-12-07): Inställningar är inget eget menyval
+  // längre; Drift och Inställningar hör båda till Teknik och står i dess undermeny.
+  assert.equal(api.omrade(api.rutt.zeus), 'teknik', 'Läge och drift hör till Teknik');
   api.meny(api.rutt.zeus);
-  assert(!/meny-val violett aktiv-grupp" href="#zeus\/installningar"/.test(nod('meny').innerHTML), 'Inställningar är inte markerad för Drift');
-  assert.equal(api.omrade(api.rutt['zeus/installningar']), 'zeus/installningar', 'Inställningar markerar sig själv');
+  assert(!/href="#zeus\/installningar"[^>]*aria-current/.test(nod('meny').innerHTML + nod('sekunderMeny').innerHTML), 'Inställningar är inte markerad för Drift');
+  assert(nod('sekunderMeny').innerHTML.includes('href="#zeus/installningar"'), 'Inställningar nås i Teknikens undermeny');
+  assert.equal(api.omrade(api.rutt['zeus/installningar']), 'teknik', 'Inställningar hör till Teknik');
 
   // 7. Okänd källa (ett fel, inte en saknad funktion): allt är "?" eller "okänt", aldrig 0 eller listans längd.
   const o = setup({ ...bas(), agarlage: null, agarlageFel: { message: 'permission denied' } });
