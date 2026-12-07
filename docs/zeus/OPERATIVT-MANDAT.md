@@ -23,6 +23,10 @@ Zeus använder LLM-omdöme för prioritering, delegering, bedömning och teknisk
 4. **Projektledaren provar och rapporterar.** Bifoga verifierat resultat på samma spår. Zeus återupptar eller prioriterar om och stänger först när beviset matchar kriteriet. Ett skapat kort, ett modellsvar eller en journal ensam är inte ett resultat.
 5. **Ägaren får bara sitt beslut.** Vid en ändring som kräver ägaren skickar Zeus alternativ, konsekvens och rekommendation. Ett redan giltigt ja återanvänds. Andra projekt fortsätter inom sina mandat.
 
+## Drift av tekniska migrationer
+
+Sedan 2026-12-07 har Claude ett stående drift-ja för tekniska migrationer utanför C-listan, efter fristående GODKÄNN på exakt head, grön CI, grön G0-simulering och merge. C-listade migrationer, destruktiv SQL, nycklar och pengar kräver fortfarande Tobias summabundna ja. Se [AUTONOMI.md, ändring 2026-12-07](AUTONOMI.md#ändring-2026-12-07-stående-drift-ja-för-tekniska-migrationer).
+
 ## Larmväg för teknisk drift
 
 Teknisk drift larmar projektledaren och Zeus med omfattning, första observation, påverkan, aktiv revision, prövad åtgärd och nästa kontrolltid. Projektledaren kvitterar och samordnar utförandet. **Zeus ansvarar för att larma Tobias:** skyndsamt vid materiell påverkan eller en pågående incident där ett ägarbeslut behövs, annars som en avgränsad beslutsfråga med alternativ och rekommendation. Ett allvarligt lägeslarm är information, inte ett krav på godkännande av teknisk återhämtning som redan ryms inom mandatet. Rutinlarm och återställningar inom mandat stannar hos Zeus och P/T; tekniska fel blir inte ägarkort.
