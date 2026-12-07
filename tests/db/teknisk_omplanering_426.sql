@@ -62,7 +62,7 @@ begin
   perform set_config('zeus.forstaelse_fn', '', true);
   perform zeus_baslinje_fraga(aid);
   insert into p426 (namn, ide, projekt, analys) values (p_namn, ide, pid, aid);
-  -- Plan v1 som 211:s producent tar emot den: två delar i gapsteg 3, 60 kr.
+  -- Plan v1 som 211:s producent tar emot den: del 1 i gapsteg 3 (25 kr) och del 2 i gapsteg 2 (35 kr), 60 kr.
   insert into agent_tasks (goal, status, workspace_id)
   values ('[TEXTLÄGE] [BYGGPLAN ' || pid || '] Prov 426.', 'pending', (select id from zeus_workspaces where slug = 'zeus'))
   returning id into t;
@@ -76,7 +76,7 @@ begin
         jsonb_build_object('nr', 2, 'titel', 'Markera gamla värden', 'mal', 'Värden från opendata-download-hydroobs.smhi.se som är äldre än ett dygn markeras.',
           'klart_nar', jsonb_build_array('markeringen saknar siffror', 'npm test är grönt'),
           'sokvagar', jsonb_build_array('index.html', 'tests/vattendata.test.js', 'docs/inventering.md'), 'beror_pa', '[1]'::jsonb,
-          'gap_steg', 3, 'klass', 'koda-liten', 'uppskattad_sek', 35)))::text || E'\n```'
+          'gap_steg', 2, 'klass', 'koda-liten', 'uppskattad_sek', 35)))::text || E'\n```'
    where id = t;
   select id into pl from zeus_byggplaner where foreslagen_av_task = t;
   update p426 set plan1 = pl where namn = p_namn;
@@ -126,11 +126,22 @@ begin
    where id = t;
   return (select (e.data ->> 'fraga')::uuid from agent_events e where e.task_id = t and e.event_type = 'byggplan_foreslagen');
 end $$;
-create function pg_temp.del(p_nr int, p_sok jsonb, p_gap int, p_sek numeric, p_mal text default 'Korten visar en sann text; provet uppdateras.')
+-- En ny del. Kraven är som standard den gamla delens i samma gapsteg (ordagrant, med ett nytt krav tillagt), och kan
+-- ersättas med p_krav.
+create function pg_temp.del(p_nr int, p_sok jsonb, p_gap int, p_sek numeric, p_mal text default 'Korten visar en sann text; provet uppdateras.',
+                            p_krav jsonb default null)
 returns jsonb language sql as $$
   select jsonb_build_object('nr', p_nr, 'titel', 'Del ' || p_nr || ' gjord på ett annat sätt', 'mal', p_mal,
-    'klart_nar', jsonb_build_array('npm test är grönt', 'index.html innehåller inte platshållaren'), 'sokvagar', p_sok,
-    'beror_pa', '[]'::jsonb, 'gap_steg', p_gap, 'klass', 'koda-liten', 'uppskattad_sek', p_sek)
+    'klart_nar', coalesce(p_krav, case p_gap
+                   when 3 then '["Npm test är grönt ", "index.html innehåller inte platshållaren", "skeleton-provet kräver den nya texten"]'::jsonb
+                   when 2 then '["markeringen saknar siffror", "npm test är grönt"]'::jsonb
+                   else '["npm test är grönt"]'::jsonb end),
+    'sokvagar', p_sok, 'beror_pa', '[]'::jsonb, 'gap_steg', p_gap, 'klass', 'koda-liten', 'uppskattad_sek', p_sek)
+$$;
+-- Hela planen: del 1 (gapsteg 3) med p_sok, p_sek och p_mal, och del 2 (gapsteg 2) för 5 kr.
+create function pg_temp.hel(p_sok jsonb, p_sek numeric, p_mal text default 'Korten visar en sann text; provet uppdateras.')
+returns jsonb language sql as $$
+  select jsonb_build_array(pg_temp.del(1, p_sok, 3, p_sek, p_mal), pg_temp.del(2, '["index.html", "docs/inventering.md"]', 2, 5))
 $$;
 create function pg_temp.utfall(p_kort uuid) returns text language sql as $$
   select coalesce((select b.status || '|' || coalesce(b.svar, '-') || '|' || p.status from zeus_agarbeslut b
@@ -158,11 +169,12 @@ select pg_temp.ok426((select status from zeus_byggorder where id = (select order
                      and (select pu from p426) is not null,
   'fixturen: 424 stoppade del 1 och 367 lade ett planeringsuppdrag');
 
--- 1. Samma baslinje, samma gapsteg, 40 kr <= 60 kr, sökvägen tests/skeleton.test.js som byggaren nämnde: Zeus godkänner.
+-- 1. Samma baslinje, samma gapsteg, alla gamla krav kvar ordagrant (gemener och blanktecken spelar ingen roll, ett nytt
+--    krav läggs till), 40 kr <= 60 kr, sökvägen tests/skeleton.test.js som byggaren pekade ut: Zeus godkänner.
 savepoint v;
 select pg_temp.svar('Prov 426 vatten', jsonb_build_array(
          pg_temp.del(1, '["index.html", "tests/vattendata.test.js", "tests/skeleton.test.js"]', 3, 15),
-         pg_temp.del(2, '["index.html", "docs/inventering.md"]', 3, 25)), null) as k1 \gset
+         pg_temp.del(2, '["index.html", "docs/inventering.md"]', 2, 25)), null) as k1 \gset
 select pg_temp.utfall(:'k1') as u1,
        (select svar_av from zeus_agarbeslut where id = :'k1') as sa1,
        (select left(resultat, 22) from zeus_agarbeslut where id = :'k1') as r1,
@@ -177,24 +189,24 @@ select pg_temp.ok426(:'u1' = 'verkstalld|ja|godkand' and :'sa1' like 'zeus_tekni
 
 -- 2. Högre kostnad än den gamla planen (70 kr > 60 kr): ägaren.
 savepoint v;
-select pg_temp.svar('Prov 426 vatten', jsonb_build_array(pg_temp.del(1, '["index.html", "tests/skeleton.test.js"]', 3, 70)), null) as k2 \gset
+select pg_temp.svar('Prov 426 vatten', pg_temp.hel('["index.html", "tests/skeleton.test.js"]', 65), null) as k2 \gset
 select pg_temp.utfall(:'k2') as u2, pg_temp.orsak(:'k2') as o2 \gset
 rollback to savepoint v;
 select pg_temp.ok426(:'u2' = 'vantar|-|forslag' and :'o2' like 'till_agaren: planen kostar 70%',
   '2. högre kostnad går till ägaren');
 
--- 3. Ett gapsteg som den gamla planen inte hade kvar (gapsteg 2): ägaren.
+-- 3. Ett gapsteg som den gamla planen inte hade kvar (gapsteg 1): ägaren.
 savepoint v;
-select pg_temp.svar('Prov 426 vatten', jsonb_build_array(pg_temp.del(1, '["index.html"]', 3, 10), pg_temp.del(2, '["docs/kallor.md"]', 2, 10)), null) as k3 \gset
+select pg_temp.svar('Prov 426 vatten', pg_temp.hel('["index.html"]', 10) || jsonb_build_array(pg_temp.del(3, '["docs/kallor.md"]', 1, 10)), null) as k3 \gset
 select pg_temp.utfall(:'k3') as u3, pg_temp.orsak(:'k3') as o3 \gset
 rollback to savepoint v;
-select pg_temp.ok426(:'u3' = 'vantar|-|forslag' and :'o3' like 'till_agaren: planen tar upp gapsteg%',
+select pg_temp.ok426(:'u3' = 'vantar|-|forslag' and :'o3' like 'till_agaren: planen har inte samma gapsteg%',
   '3. ändrad omfattning (nytt gapsteg) går till ägaren');
 
 -- 4. En ny värd (extern effekt): ägaren.
 savepoint v;
-select pg_temp.svar('Prov 426 vatten', jsonb_build_array(pg_temp.del(1, '["index.html"]', 3, 10,
-         'Korten hämtar också data från api.badtemperatur.se.')), null) as k4 \gset
+select pg_temp.svar('Prov 426 vatten', pg_temp.hel('["index.html"]', 10,
+         'Korten hämtar också data från api.badtemperatur.se.'), null) as k4 \gset
 select pg_temp.utfall(:'k4') as u4, pg_temp.orsak(:'k4') as o4 \gset
 rollback to savepoint v;
 select pg_temp.ok426(:'u4' = 'vantar|-|forslag' and :'o4' like 'till_agaren: planen nämner nya värdar: api.badtemperatur.se%',
@@ -202,12 +214,12 @@ select pg_temp.ok426(:'u4' = 'vantar|-|forslag' and :'o4' like 'till_agaren: pla
 
 -- 5. Ett nytt kanalord (e-post) och en ny sökväg som stoppet inte gäller: ägaren.
 savepoint v;
-select pg_temp.svar('Prov 426 vatten', jsonb_build_array(pg_temp.del(1, '["index.html"]', 3, 10,
-         'Korten skickar ett mejl när värdet saknas.')), null) as k5 \gset
+select pg_temp.svar('Prov 426 vatten', pg_temp.hel('["index.html"]', 10,
+         'Korten skickar ett mejl när värdet saknas.'), null) as k5 \gset
 select pg_temp.utfall(:'k5') as u5, pg_temp.orsak(:'k5') as o5 \gset
 rollback to savepoint v;
 savepoint v;
-select pg_temp.svar('Prov 426 vatten', jsonb_build_array(pg_temp.del(1, '["index.html", "api/larm.js"]', 3, 10)), null) as k5b \gset
+select pg_temp.svar('Prov 426 vatten', pg_temp.hel('["index.html", "api/larm.js"]', 10), null) as k5b \gset
 select pg_temp.utfall(:'k5b') as u5b, pg_temp.orsak(:'k5b') as o5b \gset
 rollback to savepoint v;
 select pg_temp.ok426(:'u5' = 'vantar|-|forslag' and :'o5' like 'till_agaren: planen nämner nya kanaler%mejl%'
@@ -225,14 +237,14 @@ select set_config('zeus.overstyrning_fn', '1', true);
 insert into zeus_overstyrningar (project_id, kontroll, kalla, kalla_id, orsak, skapad_av)
 select projekt, 'riktning', 'byggplan', null, 'Prov 426: ägaren styrde om.', 'ägaren' from p426;
 select set_config('zeus.overstyrning_fn', '', true);
-select pg_temp.svar('Prov 426 vatten', jsonb_build_array(pg_temp.del(1, '["index.html"]', 3, 10)), null) as k6 \gset
+select pg_temp.svar('Prov 426 vatten', pg_temp.hel('["index.html"]', 10), null) as k6 \gset
 select pg_temp.utfall(:'k6') as u6, pg_temp.orsak(:'k6') as o6 \gset
 rollback to savepoint v;
 savepoint v;
 update agent_tasks set goal = replace(goal, '[BYGGPLAN ' || (select projekt from p426) || '] ',
                                       '[BYGGPLAN ' || (select projekt from p426) || '] ÄGARENS RIKTNING (gäller före allt annat nedan): x ')
  where id = (select pu from p426);
-select pg_temp.svar('Prov 426 vatten', jsonb_build_array(pg_temp.del(1, '["index.html"]', 3, 10)), null) as k6b \gset
+select pg_temp.svar('Prov 426 vatten', pg_temp.hel('["index.html"]', 10), null) as k6b \gset
 select pg_temp.utfall(:'k6b') as u6b, pg_temp.orsak(:'k6b') as o6b \gset
 rollback to savepoint v;
 select pg_temp.ok426(:'u6' = 'vantar|-|forslag' and :'o6' like 'till_agaren: ägaren har styrt om%'
@@ -245,11 +257,57 @@ savepoint v;
 insert into agent_events (event_type, data, created_at)
 select 'plan_teknisk_omplanering_426', jsonb_build_object('utfall', 'godkand', 'project_id', projekt), now() + interval '1 second'
   from p426, generate_series(1, 2);
-select pg_temp.svar('Prov 426 vatten', jsonb_build_array(pg_temp.del(1, '["index.html"]', 3, 10)), null) as k7 \gset
+select pg_temp.svar('Prov 426 vatten', pg_temp.hel('["index.html"]', 10), null) as k7 \gset
 select pg_temp.utfall(:'k7') as u7, pg_temp.orsak(:'k7') as o7 \gset
 rollback to savepoint v;
 select pg_temp.ok426(:'u7' = 'vantar|-|forslag' and :'o7' like 'till_agaren: Zeus har redan godkänt två%',
   '7. kedjetaket: efter två godkännanden av Zeus i rad går nästa till ägaren');
+
+-- 11. Del 2:s krav försvinner (gapsteget finns kvar men "markeringen saknar siffror" saknas): ägaren.
+savepoint v;
+select pg_temp.svar('Prov 426 vatten', jsonb_build_array(pg_temp.del(1, '["index.html"]', 3, 10),
+         pg_temp.del(2, '["index.html"]', 2, 5, 'Markera gamla värden.', '["npm test är grönt"]')), null) as k11 \gset
+select pg_temp.utfall(:'k11') as u11, pg_temp.orsak(:'k11') as o11 \gset
+rollback to savepoint v;
+select pg_temp.ok426(:'u11' = 'vantar|-|forslag' and :'o11' like 'till_agaren: planen tappar acceptanskrav ur den gamla planen: 2: markeringen saknar siffror%',
+  '11. ett tappat acceptanskrav (del 2:s krav försvinner) går till ägaren');
+
+-- 12. Ett gapsteg tas bort (del 2 i gapsteg 2 skärs bort): ägaren.
+savepoint v;
+select pg_temp.svar('Prov 426 vatten', jsonb_build_array(pg_temp.del(1, '["index.html"]', 3, 10)), null) as k12 \gset
+select pg_temp.utfall(:'k12') as u12, pg_temp.orsak(:'k12') as o12 \gset
+rollback to savepoint v;
+select pg_temp.ok426(:'u12' = 'vantar|-|forslag' and :'o12' like 'till_agaren: planen har inte samma gapsteg%',
+  '12. ett borttaget gapsteg (bortskuren del) går till ägaren');
+
+-- 13. En ny testsökväg som byggaren inte pekade ut, och en sökväg med jokertecken under tests/: ägaren.
+savepoint v;
+select pg_temp.svar('Prov 426 vatten', pg_temp.hel('["index.html", "tests/annat.test.js"]', 10), null) as k13 \gset
+select pg_temp.utfall(:'k13') as u13, pg_temp.orsak(:'k13') as o13 \gset
+rollback to savepoint v;
+savepoint v;
+select pg_temp.svar('Prov 426 vatten', pg_temp.hel('["index.html", "tests/*"]', 10), null) as k13b \gset
+select pg_temp.utfall(:'k13b') as u13b, pg_temp.orsak(:'k13b') as o13b \gset
+rollback to savepoint v;
+select pg_temp.ok426(:'u13' = 'vantar|-|forslag' and :'o13' like 'till_agaren: planen rör nya sökvägar som stoppet inte gäller: tests/annat.test.js%'
+                     and :'u13b' = 'vantar|-|forslag' and :'o13b' like 'till_agaren: planen rör nya sökvägar som stoppet inte gäller: tests/*%',
+  '13. en testsökväg som byggaren inte pekade ut och en sökväg med jokertecken går till ägaren');
+
+-- 14. Kostnaden jämförs med det som återstod: del 2 är godkänd (35 kr), så 25 kr återstod av 60. En plan för del 1
+--     som kostar 30 kr (mindre än 60 men mer än 25) går till ägaren.
+savepoint v;
+select set_config('zeus.byggorder_fn', '1', true);
+insert into zeus_byggorder (project_id, plan_id, del_nr, forsok, titel, mal, klart_nar, sokvagar, status, utfall,
+                            klass, budget_sek)
+select o.project_id, o.plan_id, 2, 1, 'Markera gamla värden', o.mal, o.klart_nar, o.sokvagar, 'godkand', 'Prov 426: godkänd.',
+       o.klass, o.budget_sek
+  from zeus_byggorder o where o.id = (select order1 from p426);
+select set_config('zeus.byggorder_fn', '', true);
+select pg_temp.svar('Prov 426 vatten', jsonb_build_array(pg_temp.del(1, '["index.html", "tests/skeleton.test.js"]', 3, 30)), null) as k14 \gset
+select pg_temp.utfall(:'k14') as u14, pg_temp.orsak(:'k14') as o14 \gset
+rollback to savepoint v;
+select pg_temp.ok426(:'u14' = 'vantar|-|forslag' and :'o14' like 'till_agaren: planen kostar 30% mer än de 25% kr som återstod%',
+  '14. kostnaden jämförs med det som återstod av den gamla planen, inte med dess totalsumma');
 
 -- 8. Utredningskort: ett tekniskt ärende i ett projekt med projektledare går till projektledaren; efter 48 timmar utan
 --    lösning, eller utan projektledare, eller med kategorin nyckel får ägaren kortet som förut.

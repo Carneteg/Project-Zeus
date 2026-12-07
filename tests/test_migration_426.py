@@ -108,16 +108,21 @@ class Migration426(unittest.TestCase):
                 "from zeus_projektmandat y",
                 "'[BASELINE ' || m.analys_id || ']'",
                 "a.status in ('vantar_svar', 'justeras')",
-                "not (v_gap_ny <@ v_gap_kvar)",
+                "v_gap_ny is distinct from v_gap_kvar",
+                "if cardinality(v_krav_borta) > 0 then",
+                "lower(btrim(k2)) = lower(btrim(k))",
+                "d2 ->> 'gap_steg' = d ->> 'gap_steg'",
                 "o.status = 'godkand'",
-                "if pl.total_sek > g.total_sek then",
+                "if pl.total_sek > v_kvar_gammal then",
+                "sum((d ->> 'uppskattad_sek')::numeric)",
                 "zeus_budget_undantag_400(pl.project_id)",
                 "zeus_projekt_budget_400(pl.project_id) - zeus_projekt_atagande_400(pl.project_id)",
                 "zeus_byggplan_kvar(pl.project_id)",
                 "if cardinality(v_vardar) > 0 then",
                 "if cardinality(v_kanaler) > 0 then",
                 "coalesce(d ->> 'klass', '') <> 'koda-liten'",
-                "s ~ '^tests/[A-Za-z0-9._/*-]+$'",
+                "s ~ '^tests/[A-Za-z0-9._/-]+$' and s not like '%..%' and s = any(v_tillatna)",
+                "inte (?:är )?en tillåten sökväg",
                 "if v_kedja >= 2 then"):
             self.assertIn(villkor, j, villkor)
         self.assertIn("stable security definer", j)
@@ -135,6 +140,9 @@ class Migration426(unittest.TestCase):
         self.assertIn("b.status = 'verkstalld' and p.status = 'godkand'", p)
         self.assertIn("raise exception 'zeus_spärr: planen godkändes inte (%)'", p)
         self.assertIn("'Godkänd av Zeus (426):", p)
+        # Kedjetakets händelse skrivs i samma block som svaret (ett fel rullar tillbaka godkännandet).
+        blk = p[p.index("perform zeus_teknisk_plan_svara_426("):p.index("v_utfall := 'godkand';")]
+        self.assertIn("insert into agent_events", blk)
         self.assertIn("'plan_teknisk_omplanering_426'", p)
         # Godkännandet anropar aldrig zeus_byggplan_godkann_intern direkt: 189:s trigger gör det.
         self.assertNotRegex(utan_kommentarer(SQL), r"(perform|:=|select)\s+zeus_byggplan_godkann_intern\(")
@@ -151,7 +159,7 @@ class Migration426(unittest.TestCase):
     def test_utredningen_till_projektledaren_med_reserv(self):
         u = funktion(SQL, "zeus_utredning_till_projektledare_426")
         for villkor in ("a.ansvarig = 'agaren'", "a.kalla not in ('stoppvakt', 'qa')",
-                        "p_kategori is distinct from 'riktning'", "like '%saldo%'",
+                        "p_kategori is distinct from 'riktning'", "t.error like '%insufficient_balance%'",
                         "interval '48 hours'", "interval '24 hours'", "interval '1 hour'",
                         "from zeus_projektledare_arbete_390", "zeus_projektledare_kvar(a.project_id)",
                         "w.fel_i_rad > 0", "w.lage not in ('redo', 'vantar_tid', 'vantar_order', 'vantar_arende')",
@@ -208,9 +216,9 @@ class Migration426(unittest.TestCase):
         self.assertIn("teknisk_omplanering_426.sql", PROV_SH)
         self.assertIn("supabase/rollback/426_teknisk_omplanering_auto.sql", PROV_SH)
         self.assertIn("424_tekniskt_stopp_omplanering.sql", PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9] ", PROV_SH)), 7)
-        self.assertIn("ANTAL=12", PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^select pg_temp\.ok426\(", PROV_SQL)), 12)
+        self.assertEqual(len(re.findall(r"(?m)^mutera [mn][0-9] ", PROV_SH)), 10)
+        self.assertIn("ANTAL=16", PROV_SH)
+        self.assertEqual(len(re.findall(r"(?m)^select pg_temp\.ok426\(", PROV_SQL)), 16)
         self.assertIn("tests/skeleton.test.js", PROV_SQL)
         self.assertIn("rollback;", PROV_SQL)
 

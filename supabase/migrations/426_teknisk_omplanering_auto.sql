@@ -40,19 +40,21 @@
 --         (zeus_projektmandat.godkand_at) efter den gamla planens beslutad_at.
 --      g. Samma mål: en gällande målprofil med analys, ingen baslinje som väntar på svar eller justeras, målprofilen
 --         äldre än den gamla planens godkännande, och båda planernas motivering börjar med [BASELINE <samma analys>].
---      h. Samma eller delmängd av acceptanskraven på projektnivå: varje ny del har ett gap_steg (heltal), och mängden
---         nya gap_steg är en delmängd av gap_steg för den gamla planens delar som inte är godkända. Projektets
---         acceptanskrav är baslinjens gap (målprofilen) och kraven; delarnas klart_nar är tekniska prov för angreppssättet
---         och jämförs inte som text (de skrivs om just när angreppssättet byts). Saknar den gamla planen gap_steg går
---         kortet till ägaren.
---      i. Budget: planens summa <= den gamla planens summa, inget undantag från 400:s budgetvakt, och summan ryms i
---         400:s budget minus åtagandena och i zeus_byggplan_kvar (408:s regel).
+--      h. Samma acceptanskrav: varje ny del har ett gap_steg (heltal), och mängden nya gap_steg är LIKA MED mängden
+--         gap_steg för den gamla planens delar som inte är godkända (ett borttaget gapsteg är ändrad omfattning). Varje
+--         klart_nar i de ej godkända gamla delarna ska stå kvar ordagrant (gemener, trimmat) bland klart_nar i en ny del
+--         med samma gap_steg; nya krav får läggas till. Ett tappat eller omformulerat krav går till ägaren. Saknar den
+--         gamla planen gap_steg går kortet till ägaren.
+--      i. Budget: planens summa <= summan av uppskattad_sek för den gamla planens ej godkända delar (det som återstod;
+--         de godkända delarna är byggda och ingår inte i den nya planen), inget undantag från 400:s budgetvakt, och
+--         summan ryms i 400:s budget minus åtagandena och i zeus_byggplan_kvar (408:s regel).
 --      j. Mandat och externa effekter: inga nya värdnamn (domäner) och inga nya kanalord (publicering, e-post, sms,
 --         betalning, annonser, spårning, cookies, inloggning, nycklar, domän, personuppgifter, formulär, webhook, cron,
 --         .github m.fl.) jämfört med den gamla planens delar; ingen klass utöver den gamla planens (koda-liten är alltid
---         tillåten); och varje ny sökväg finns i den gamla planen eller är en sökväg under tests/ som byggaren själv
---         nämner i den stoppade orderns utfall eller fel (424:s fall: "tests/skeleton.test.js, som inte är en tillåten
---         sökväg").
+--         tillåten); och varje ny sökväg finns i den gamla planen eller är en sökväg under tests/ (utan * och ?) som
+--         byggaren pekar ut i den stoppade orderns utfall eller fel med mönstret "<sökväg> ... inte (är) en tillåten
+--         sökväg" (424:s fall: "tests/skeleton.test.js, som inte är en tillåten sökväg"). Att provfilen ändras skyddas
+--         av h: kraven i klart_nar står kvar ordagrant.
 --      k. Kedjetak: högst två godkännanden av 426 i rad i projektet utan ett annat ja på en plan emellan.
 --   2. Triggern zeus_agarbeslut_agarkort_plan_z426 (AFTER UPDATE OF byggplan_id, när 189:s producent kopplar kortet till
 --      planen; efter 408:s trigger i namnordning) svarar ja med svar_av "zeus_teknisk_omplanering_426: ..." genom samma
@@ -233,6 +235,9 @@ declare
   v_t0 timestamptz;
   v_kedja int;
   v_info jsonb := '{}'::jsonb;
+  v_krav_borta text[];
+  v_tillatna text[];
+  v_kvar_gammal numeric;
   x text;
 begin
   select * into b from zeus_agarbeslut where id = p_kort;
@@ -320,7 +325,8 @@ begin
      or strpos(coalesce(g.motivering, ''), '[BASELINE ' || m.analys_id || ']') <> 1 then
     return v_info || jsonb_build_object('hinder', 'planerna bygger inte på samma godkända baslinje (målet kan ha ändrats)');
   end if;
-  -- h. acceptanskraven på projektnivå: de nya delarnas gap_steg är en delmängd av de ej godkända gamla delarnas
+  -- h. samma acceptanskrav: samma gapsteg som de ej godkända gamla delarna, och varje klart_nar i dem står kvar ordagrant
+  --    (gemener, trimmat) i en ny del med samma gapsteg
   if exists (select 1 from jsonb_array_elements(pl.delar) d
               where jsonb_typeof(d -> 'gap_steg') is distinct from 'number' or (d ->> 'gap_steg') !~ '^[0-9]+$') then
     return v_info || jsonb_build_object('hinder', 'en ny del saknar gap_steg');
@@ -332,13 +338,29 @@ begin
    where (d ->> 'gap_steg') ~ '^[0-9]+$' and jsonb_typeof(d -> 'gap_steg') = 'number'
      and not exists (select 1 from zeus_byggorder o where o.plan_id = g.id and o.del_nr::text = d ->> 'nr' and o.status = 'godkand');
   v_info := v_info || jsonb_build_object('gap_steg', to_jsonb(v_gap_ny), 'gap_steg_kvar', to_jsonb(v_gap_kvar));
-  if cardinality(v_gap_ny) = 0 or not (v_gap_ny <@ v_gap_kvar) then
-    return v_info || jsonb_build_object('hinder', 'planen tar upp gapsteg som den gamla planen inte hade kvar (ändrad omfattning)');
+  if cardinality(v_gap_ny) = 0 or v_gap_ny is distinct from v_gap_kvar then
+    return v_info || jsonb_build_object('hinder', 'planen har inte samma gapsteg som den gamla planens återstående delar (ändrad omfattning)');
+  end if;
+  select coalesce(array_agg(distinct (d ->> 'gap_steg') || ': ' || left(k, 80)), '{}') into v_krav_borta
+    from jsonb_array_elements(g.delar) d, jsonb_array_elements_text(d -> 'klart_nar') k
+   where (d ->> 'gap_steg') ~ '^[0-9]+$' and jsonb_typeof(d -> 'gap_steg') = 'number'
+     and not exists (select 1 from zeus_byggorder o where o.plan_id = g.id and o.del_nr::text = d ->> 'nr' and o.status = 'godkand')
+     and not exists (select 1 from jsonb_array_elements(pl.delar) d2, jsonb_array_elements_text(d2 -> 'klart_nar') k2
+                      where d2 ->> 'gap_steg' = d ->> 'gap_steg' and lower(btrim(k2)) = lower(btrim(k)));
+  if cardinality(v_krav_borta) > 0 then
+    return v_info || jsonb_build_object('hinder', 'planen tappar acceptanskrav ur den gamla planen: '
+                                                  || left(array_to_string(v_krav_borta, '; '), 200));
   end if;
   -- i. budget
-  if pl.total_sek > g.total_sek then
-    return v_info || jsonb_build_object('hinder', 'planen kostar ' || round(pl.total_sek, 2) || ' kr, mer än den gamla planens '
-                                                  || round(g.total_sek, 2) || ' kr (högre kostnad är ägarens)');
+  -- Mot det som återstod av den gamla planen: summan av de ej godkända delarnas uppskattning (de godkända delarna är
+  -- byggda och betalda och ingår inte i den nya planen).
+  select coalesce(sum((d ->> 'uppskattad_sek')::numeric), 0) into v_kvar_gammal
+    from jsonb_array_elements(g.delar) d
+   where not exists (select 1 from zeus_byggorder o where o.plan_id = g.id and o.del_nr::text = d ->> 'nr' and o.status = 'godkand');
+  v_info := v_info || jsonb_build_object('ersatt_kvar_sek', v_kvar_gammal);
+  if pl.total_sek > v_kvar_gammal then
+    return v_info || jsonb_build_object('hinder', 'planen kostar ' || round(pl.total_sek, 2) || ' kr, mer än de '
+                                                  || round(v_kvar_gammal, 2) || ' kr som återstod av den gamla planen (högre kostnad är ägarens)');
   end if;
   if coalesce(zeus_budget_undantag_400(pl.project_id), true) then
     return v_info || jsonb_build_object('hinder', 'projektet har undantag från 400:s budgetvakt; ägaren beslutar om pengarna');
@@ -372,13 +394,16 @@ begin
   select coalesce(array_agg(distinct s order by s), '{}') into v_nya_sok
     from jsonb_array_elements(pl.delar) d, jsonb_array_elements_text(d -> 'sokvagar') s
    where not (s = any(v_sok_gammal));
+  -- Tillåtna nya sökvägar: bara de som byggaren pekar ut med 424:s mönster "<sökväg> ... inte (är) en tillåten sökväg"
+  -- i den stoppade orderns utfall eller fel, under tests/ och utan jokertecken.
+  select coalesce(array_agg(distinct rm[1]), '{}') into v_tillatna
+    from unnest(v_ordrar) oid join zeus_byggorder o on o.id = oid left join agent_tasks t on t.id = o.task_id,
+         regexp_matches(coalesce(o.utfall, '') || ' ' || coalesce(t.error, ''),
+                        '(tests/[A-Za-z0-9._/-]+)[^.]{0,40}inte (?:är )?en tillåten sökväg', 'g') rm;
   select coalesce(array_agg(s order by s), '{}') into v_fel_sok
     from unnest(v_nya_sok) s
-   where not (s ~ '^tests/[A-Za-z0-9._/*-]+$' and s not like '%..%'
-              and exists (select 1 from unnest(v_ordrar) oid join zeus_byggorder o on o.id = oid
-                            left join agent_tasks t on t.id = o.task_id
-                           where strpos(coalesce(o.utfall, '') || ' ' || coalesce(t.error, ''), s) > 0));
-  v_info := v_info || jsonb_build_object('nya_sokvagar', to_jsonb(v_nya_sok));
+   where not (s ~ '^tests/[A-Za-z0-9._/-]+$' and s not like '%..%' and s = any(v_tillatna));
+  v_info := v_info || jsonb_build_object('nya_sokvagar', to_jsonb(v_nya_sok), 'tillatna_sokvagar', to_jsonb(v_tillatna));
   if cardinality(v_fel_sok) > 0 then
     return v_info || jsonb_build_object('hinder', 'planen rör nya sökvägar som stoppet inte gäller: ' || left(array_to_string(v_fel_sok, ', '), 200));
   end if;
@@ -433,8 +458,8 @@ begin
     begin
       perform zeus_teknisk_plan_svara_426(p_kort,
         'zeus_teknisk_omplanering_426: plan v' || (j ->> 'version') || ' ersätter v' || (j ->> 'ersatt_version')
-        || ' efter ett tekniskt stopp; samma baslinje och gapsteg, ' || (j ->> 'total_sek') || ' kr <= '
-        || (j ->> 'ersatt_total_sek') || ' kr');
+        || ' efter ett tekniskt stopp; samma baslinje, gapsteg och krav, ' || (j ->> 'total_sek') || ' kr <= '
+        || (j ->> 'ersatt_kvar_sek') || ' kr');
       -- Godkändes planen inte (370:s väntan, 400:s budgetfråga, ett fel i godkännandet) rullas svaret tillbaka.
       if not exists (select 1 from zeus_agarbeslut b join zeus_byggplaner p on p.id = b.byggplan_id
                       where b.id = p_kort and b.status = 'verkstalld' and p.status = 'godkand') then
@@ -444,6 +469,12 @@ begin
          set resultat = left('Godkänd av Zeus (426): teknisk omplanering med samma mål, samma acceptanskrav och inte högre '
                              || 'kostnad (ägarbeslut 2026-12-07). ' || coalesce(resultat, ''), 2000)
        where id = p_kort;
+      -- Händelsen är kedjetakets räkning: den skrivs i samma block som svaret, så att ett fel rullar tillbaka godkännandet.
+      insert into agent_events (task_id, event_type, data)
+      values ((select p.foreslagen_av_task from zeus_agarbeslut b join zeus_byggplaner p on p.id = b.byggplan_id where b.id = p_kort),
+              'plan_teknisk_omplanering_426',
+              (j - 'hinder' - 'fel') || jsonb_build_object('agarbeslut_id', p_kort, 'utfall', 'godkand',
+                'via', left(coalesce(p_via, ''), 20), 'orsak', 'inom mål, krav och budget'));
       v_utfall := 'godkand';
     exception when others then
       v_utfall := 'fel';
@@ -452,7 +483,7 @@ begin
   elsif j ? 'omplanering' or coalesce((j ->> 'fel')::boolean, false) then
     v_utfall := 'till_agaren';
   end if;
-  if v_utfall is not null then
+  if v_utfall in ('till_agaren', 'fel') then
     begin
       insert into agent_events (task_id, event_type, data)
       values ((select p.foreslagen_av_task from zeus_agarbeslut b join zeus_byggplaner p on p.id = b.byggplan_id where b.id = p_kort),
@@ -529,7 +560,8 @@ begin
   select * into a from zeus_arende where id = p_arende;
   if a.id is null or a.status <> 'oppen' or a.ansvarig = 'agaren' or a.project_id is null
      or a.kalla not in ('stoppvakt', 'qa') or p_kategori is distinct from 'riktning'
-     or coalesce(p_orsak, '') like '%saldo%' then
+     or exists (select 1 from zeus_utredning u join agent_tasks t on t.id = u.task_id
+                 where u.arende_id = p_arende and t.error like '%insufficient_balance%') then
     return false;
   end if;
   select max(e.created_at) filter (where (e.data ->> 'lagt')::boolean), min(e.created_at), max(e.created_at)

@@ -5,14 +5,15 @@
 # ordning som 424:s prov (scripts/isolerat_prov.bas_ordning till 419, med 382–418 sist som i drift) och installerar 419
 # och 424 i den.
 # 1. 426 installeras; självtestet 6/6 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/teknisk_omplanering_426.sql, en transaktion som rullas tillbaka), 12 prov: fixturen (408 och
-#    424/367 som i Vatten), en teknisk omplanering godkänns av Zeus genom 189:s väg, högre kostnad, nytt gapsteg, ny värd,
-#    nytt kanalord, ny sökväg utanför stoppet, ägarens riktning och kedjetaket går till ägaren; ett tekniskt
+# 2. Beteendet (tests/db/teknisk_omplanering_426.sql, en transaktion som rullas tillbaka), 16 prov: fixturen (408 och
+#    424/367 som i Vatten), en teknisk omplanering godkänns av Zeus genom 189:s väg, högre kostnad (också mot det som
+#    återstod), nytt och borttaget gapsteg, ett tappat krav, ny värd, nytt kanalord, ny sökväg utanför stoppet (också
+#    under tests/ och med jokertecken), ägarens riktning och kedjetaket går till ägaren; ett tekniskt
 #    utredningsärende går till projektledaren (390:s väg) och efter 48 timmar till ägaren; nyckel och ett projekt utan
 #    projektledare får kortet som förut; självtesterna 426 och 424.
 # 3. Inga självtester som var gröna före 426 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 426 igen ger 6/6.
-# 5. Mutationsprov: sju ändringar i 426 fälls av beteendet.
+# 5. Mutationsprov: tio ändringar i 426 fälls av beteendet.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '426 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -22,7 +23,7 @@ REPO=$(cd "$DIR/../.." && pwd)
 M426="$REPO/supabase/migrations/426_teknisk_omplanering_auto.sql"
 A426="$REPO/supabase/rollback/426_teknisk_omplanering_auto.sql"
 P426="$DIR/teknisk_omplanering_426.sql"
-ANTAL=12
+ANTAL=16
 TMP=$(mktemp -d)
 MUT=""
 cleanup() {
@@ -146,11 +147,14 @@ PY
   dropdb --if-exists -- "$m" >/dev/null 2>&1 || true
   echo "426 OK: mutationen $1 fälls ($(antal_ok "$TMP/$1.prov")/$ANTAL)"
 }
-mutera m1 "  if pl.total_sek > g.total_sek then" "  if false then"
-mutera m2 "  if cardinality(v_gap_ny) = 0 or not (v_gap_ny <@ v_gap_kvar) then" "  if cardinality(v_gap_ny) = 0 then"
+mutera m1 "  if pl.total_sek > v_kvar_gammal then" "  if false then"
+mutera m2 "  if cardinality(v_gap_ny) = 0 or v_gap_ny is distinct from v_gap_kvar then" "  if cardinality(v_gap_ny) = 0 or not (v_gap_ny <@ v_gap_kvar) then"
 mutera m3 "  if cardinality(v_vardar) > 0 then" "  if false then"
 mutera m4 "  if cardinality(v_fel_sok) > 0 then" "  if false then"
 mutera m5 "  if exists (select 1 from zeus_overstyrningar y where y.project_id = pl.project_id and y.skapad_at > g.beslutad_at) then" "  if false then"
 mutera m6 "  if v_kedja >= 2 then" "  if false then"
 mutera m7 "    return v_lagt > now() - interval '48 hours';" "    return true;"
-echo '426 OK: sju mutationer fälls av beteendet'
+mutera m8 "  if cardinality(v_krav_borta) > 0 then" "  if false then"
+mutera m9 "   where not (s ~ '^tests/[A-Za-z0-9._/-]+\$' and s not like '%..%' and s = any(v_tillatna));" "   where not (s ~ '^tests/' and s not like '%..%');"
+mutera n1 "  if pl.total_sek > v_kvar_gammal then" "  if pl.total_sek > g.total_sek then"
+echo '426 OK: tio mutationer fälls av beteendet'
