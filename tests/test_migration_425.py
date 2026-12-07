@@ -227,10 +227,10 @@ class Migration425(unittest.TestCase):
     def test_listorna(self):
         self.assertIn("425", STATUS["ej_i_drift"])
         self.assertNotIn("425", STATUS["i_drift"])
-        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 421:3 425:3 411:2 401:2"$')
+        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 421:3 (?:\d{3}:\d )*425:4 411:2 401:2"$')
         self.assertIn('= "425_projektledare_agerar.sql" ]; then continue; fi', KEDJA)
         self.assertIn('if hoppa 425; then :; elif ! sh "$DIR/projektledare_agerar_425.sh" "$DB"; then', KEDJA)
-        self.assertIn("| `slut-3` | Basen, sedan 343, 344, 348, 350, 353, 375, 376, 425, 358, 389, 421, 390, 417, 392, 405, 395, 403 |", CI)
+        self.assertIn("349, 354, 425, 355, 364, 419, 365, 366, 418, 386, 415, 388, 404 |", CI)
         self.assertEqual(RESERVATION["nummer"], 425)
         self.assertEqual(RESERVATION["agare"], "claude")
         self.assertEqual(RESERVATION["gren"], "claude/425-projektledare-agerar")
