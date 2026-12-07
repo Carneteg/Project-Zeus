@@ -26,8 +26,8 @@ const RK_ROLLER=[
  {id:'pm',roll:'pm',namn:'PM',byggd:false,uppgift:'Efter C13 i planen'},
  {id:'em',roll:'em',namn:'EM',byggd:false,uppgift:'Efter C13 i planen'}
 ];
-// Tabellens tillåtna värden (375), så att en rad i fel form aldrig visas som om den vore rätt.
-const RK_ROLLVARDEN=new Set(['pm','em','utvecklare','qa','granskare','drift','ekonomi']);
+// Tabellens tillåtna värden (375, 417 lägger till supportagent och supportchef), så att en rad i fel form aldrig visas som om den vore rätt.
+const RK_ROLLVARDEN=new Set(['pm','em','utvecklare','qa','granskare','drift','ekonomi','supportagent','supportchef']);
 const RK_STATUS={planerad:['Planerad',''],pagar:['Pågår','moln'],klar:['Klar','projekt'],hinder:['Hinder','fel']};
 const RK_KALLA={roll:'rollen',byggorder:'byggordern',granskning:'granskningen',rokprov:'rökprovet'};
 // Var belägget går att se när det inte är en adress: vyn som visar källan (kalla är ett fast värde, inte text).

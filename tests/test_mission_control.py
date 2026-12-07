@@ -51,34 +51,38 @@ class MissionControl(unittest.TestCase):
             self.assertEqual(fel, [])
 
     def test_huvudmenyns_lankar_och_ideformular(self):
+        # Fas 2+3 (Tobias 2026-12-07): Idéer nås under Projekt och har ingen egen flikrad. Flikraden hör till Teknik
+        # (Teknik, Zeus, Drift, Växeln, Roadmap och byggare); Vakter, Bygge och moln och Granskning och PR står på Teknik.
         for tema, bredd in (("dark", 360), ("light", 1280)):
             with self.subTest(tema=tema, bredd=bredd):
                 p, fel = self._sida("https://kommandobryggan.test/v3/#ideer", tema,
                                     viewport={"width": bredd, "height": 900})
-                meny = p.get_by_role("navigation", name="Områden")
-                lankar = meny.get_by_role("link")
-                self.assertEqual(lankar.count(), 10)
-                self.assertEqual(meny.locator('[aria-current="page"]').inner_text(), "Idéer")
-                for lank in lankar.all():
-                    ruta = lank.bounding_box()
-                    self.assertGreaterEqual(ruta["height"], 44)
-                    self.assertGreaterEqual(ruta["x"], 0)
-                    self.assertLessEqual(ruta["x"] + ruta["width"], bredd)
-
+                p.locator(".of-lage").wait_for()
+                self.assertEqual(p.locator("nav.of-flikar").count(), 0)
                 ny = p.locator(".ide-ny > summary")
                 ny.press("Enter")
                 self.assertTrue(p.locator("#ideLadda").is_visible())
                 ny.press("Space")
                 self.assertFalse(p.locator("#ideLadda").is_visible())
-                meny.get_by_role("link", name="Idéer", exact=True).focus()
+
+                p.evaluate("location.hash='#zeus'")
+                meny = p.get_by_role("navigation", name="Teknik")
+                meny.locator('[aria-current="page"]').wait_for()
+                lankar = meny.get_by_role("link")
+                self.assertEqual(lankar.count(), 5)
+                self.assertEqual(meny.locator('[aria-current="page"]').inner_text(), "Drift")
+                for lank in lankar.all():
+                    ruta = lank.bounding_box()
+                    self.assertGreaterEqual(ruta["height"], 44)
+                    self.assertGreaterEqual(ruta["x"], 0)
+                    self.assertLessEqual(ruta["x"] + ruta["width"], bredd)
+                meny.get_by_role("link", name="Drift", exact=True).focus()
                 p.keyboard.press("Tab")
-                self.assertEqual(p.locator(":focus").inner_text(), "Projekt")
+                self.assertEqual(p.locator(":focus").inner_text(), "Växeln")
                 self.assertGreaterEqual(p.locator(":focus").evaluate(
                     "e => parseFloat(getComputedStyle(e).outlineWidth)"), 2)
                 p.keyboard.press("Enter")
-                meny.locator('a[href="#portfolj"][aria-current="page"]').wait_for()
-                meny.get_by_role("link", name="Idéer", exact=True).click()
-                meny.locator('a[href="#ideer"][aria-current="page"]').wait_for()
+                p.get_by_role("navigation", name="Teknik").locator('a[href="#zeus/vaxeln"][aria-current="page"]').wait_for()
                 self.assertEqual(fel, [])
 
     def test_sen_omradeslasning_bevarar_paborjat_ideunderlag(self):
@@ -96,7 +100,8 @@ class MissionControl(unittest.TestCase):
             form.elements.not.focus();
         }).observe(document, {subtree: true, childList: true})""")
         p.goto("https://kommandobryggan.test/v3/#ideer")
-        p.locator(".of-behover").wait_for()
+        # Fas 2+3: "Behöver dig i Idéer" är borttagen; översikten börjar med "Läget i dag".
+        p.locator(".of-lage").wait_for()
         self.assertEqual(p.locator("#ideLadda [name=fil]").evaluate("e => e.files[0]?.name"), "badplatser.txt")
         self.assertEqual(p.locator(":focus").input_value(), "Kontrollera tre badplatser")
         self.assertEqual(fel, [])

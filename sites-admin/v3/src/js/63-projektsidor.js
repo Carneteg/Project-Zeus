@@ -27,11 +27,14 @@ function prFarg(p,i=0){
  for(const [re,f] of PR_FARG_NAMN)if(re.test(namn)||re.test(String(p?.slug||'')))return f;
  return PR_FARG_FALLBACK[i%PR_FARG_FALLBACK.length];
 }
+// Station (313: ide…mal) och fas (board_projects.phase) är två begrepp, ett ord per begrepp (420). Stationen ur
+// projektens läge; fasen ur källan zeus_agarlage när den är läst.
 function prStegText(lr){
- if(!lageKant(lr))return 'Steg okänt';
+ if(!lageKant(lr))return 'Station okänd';
  const i=LAGE_STATIONSORDNING.indexOf(lr.station);
- const namn=LAGE_STATIONER[lr.station]||lr.station;
- return i<0?'Steg okänt':'Steg '+(i+1)+' '+namn;
+ if(i<0)return 'Station okänd';
+ const al=typeof alProjekt==='function'?alProjekt(lr.project_id):null;
+ return lageStationText(lr)+(al?.fas?' · '+alFasText(al):'');
 }
 function prAntalText(n){
  if(n===null||n===undefined)return '?';

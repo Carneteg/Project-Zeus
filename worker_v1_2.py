@@ -2951,6 +2951,7 @@ class VaxelClient:
         self.kostnadsvag = None   # 146: satt av make_vaxel_client
         self.kritisk_kontroll = None  # 363: satt av make_vaxel_client för ett kritiskt mål; anropas före varje anrop
         self.kritiska_anrop = 0
+        self.las_familjer = None  # 416: satt av make_vaxel_client ur rollhuvudets [FAMILJ:...]
         self.messages = self
 
     def body(self, request):
@@ -2975,6 +2976,8 @@ class VaxelClient:
             **({"underkannanden": min(int(self.underkannanden), 10)} if self.underkannanden else {}),
             # 363: kritisk bara för ett kritiskt mål inom dygnets tak.
             **({"kritisk": True} if kritisk else {}),
+            # 416: rådslagets familjelås; Växeln faller aldrig tyst tillbaka till en annan familj.
+            **({"las_familjer": list(self.las_familjer)} if self.las_familjer else {}),
         }
 
     @staticmethod
@@ -2987,6 +2990,7 @@ class VaxelClient:
             "systemprompten innehåller annat än text": "format",
             "ett verktygssvar innehåller annat än text": "verktyg",
             "budgeten räcker inte för toppmodellen": "kvot",
+            "reservmodellen saknar verifierad behörighet för arbetsrollen": "saknad rollbehörighet",
             "unacknowledged_recent_failure": "okvitterat",
             "policy_lock_excludes_candidate": "lås",
             "utanför las_familjer": "lås",
@@ -3049,6 +3053,22 @@ class VaxelClient:
 # skriva and koda-liten start with dearer models than research in the routing
 # table, so a rule there would raise the cost. An explicit [KLASS:x] wins.
 SAMMANFATTA_BORJAN = re.compile(r"^(?:\s*\[[^\]]*\])*\s*(sammanfatta|summera|g[öo]r en sammanfattning)\b", re.IGNORECASE)
+
+
+# 416: rådslaget låser ett rolluppdrag till en modellfamilj. Låset läses bara ur rollhuvudet som databasen skriver
+# först i målet (415:s zeus_roll_vack_415), aldrig ur text längre in, så att underlag eller modellsvar inte kan låsa.
+ROLL_FAMILJ_HUVUD = re.compile(
+    r"^\[TEXTLÄGE\] \[KLASS:[a-z-]+\] \[ROLL:[a-z]{2,20} [0-9a-f-]{36}\] "
+    r"\[FAMILJ:([a-z0-9_]{2,40}(?:,[a-z0-9_]{2,40}){0,9})\] ")
+
+
+def task_las_familjer(goal):
+    """416: leverantörsfamiljerna i rollhuvudets [FAMILJ:a,b], eller None."""
+    m = ROLL_FAMILJ_HUVUD.match(goal or "")
+    if not m:
+        return None
+    familjer = m.group(1).split(",")
+    return familjer if len(set(familjer)) == len(familjer) else None
 
 
 def task_klass(goal, standard):
@@ -3159,6 +3179,7 @@ def make_vaxel_client(client, task, exekverare=None):
                         int(tak[0]["max_tokens_tak"]) if tak and tak[0].get("max_tokens_tak") else None)
     vaxel.underkannanden = uppdrag_underkannanden(client, task)
     vaxel.kostnadsvag = vag
+    vaxel.las_familjer = task_las_familjer(task.get("goal") or "")
     if kritiskt_mal(task.get("goal")):
         slug = ws_rows[0]["slug"]
         projektledare = PROJEKTLEDARE_KRITISKT_HUVUD.match(task["goal"])

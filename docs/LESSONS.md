@@ -1379,3 +1379,11 @@ K7-mallen får kontaktformulär med `data-url` på `https://example.invalid/zeus
 ## 2026-11-28 — Inställningssökningen måste visa tabellvärdet på raden
 
 `arbetsyta.budget` ligger i `zeus_workspaces.monthly_budget_sek`, inte i `zeus_installningar.varde`. Raden ska visa det värdet och en knapp Ändra som öppnar den inre `details.inst-rad` direkt. En rad utan ett enda värde ska visa Öppna, inte bara ett rubrikstarkt namn. Kortet Pengar läser förbrukning ur `zeus_cell_ekonomi` (gemensamt och Zeus utan projekt) och modelltrafik ur `zeus_vaxel_log` med status reserverad, klar, fel och osäker. Det gemensamma månadstaket är det enda som stoppar (252). Bygg om `sites-admin/v3/index.html` i samma commit, annars läser `test-v3-installningar.cjs` den gamla sidan. Genvägen Ändra fokuserar summary, inte fältet: `test_setting_shortcut_retains_keyboard_tab_stop` kräver att summary är `document.activeElement`. Stubben i `test_forenklad_brygga.py` får inte ge arbetsytan samma belopp som `budget.manadstak_totalt_sek`, för `test_unknown_summary_and_read_only_protected_routes` förbjuder `5 000` när inställningstabellen inte kan läsas.
+
+## 2026-12-05 — En väntande migration med md5-lås måste läsas om mot drift före merge
+
+407 (#1325) var godkänd och grön, men 410 hann i drift först och ersatte 262:s och 388:s självtester, som 407 md5-låser. En ren uppdatering mot main hade gett en PR som är grön i CI:s stubbaser men stoppar i driften ("har ändrats sedan kartläggningen; ingenting ändrat"). Före merge av en migration som ändrar eller låser befintliga funktioner: läs md5(prosrc) i drift med SELECT för varje låst funktion, och låt slutprovets driftlika bas ta med alla migrationer som har gått i drift sedan PR:en byggdes (här 405, 408, 409 och 410). Efter-värdena räknas fram genom att köra slutprovet lokalt på PG16 och läsa md5 i felmeddelandet.
+
+## 2026-12-05 — En migrations självtest måste rymmas i driftflödets 120 sekunder
+
+407:s självtest körde tolv andra sviter, cirka 146 s i drift (nattkörningens tider i `zeus_natt.result`). Driftflödets torrkörning väntar högst 120 s (`_http`), så körning 47512741374 stoppade med "nätverksfel: TimeoutError; inget ändrat". Läs sviternas tider i `zeus_natt.result` innan ett självtest anropar andra sviter, och låt de långsamma ligga i nattkörningen och slutprovet.

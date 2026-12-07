@@ -853,6 +853,83 @@
       "kalla": "Tobias i Claude Code-sessionen 2026-12-04, ordagrant: \"Drift-ja för 409 med summan 3e5be9dac4a46009b5c29996b0765390b7bb5fc13c3f1bf3d23a80864bc78231\". Merge-mandat samma dag: \"du mergar 1339\" och \"du mergar DRIFT_JA för 409\". #1339 mergad som 594c6861 efter fristående GODKÄNN på a83eca20 och grön CI. Gäller migration 409 med nedanstående SHA256; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
       "sql_sha256": "3e5be9dac4a46009b5c29996b0765390b7bb5fc13c3f1bf3d23a80864bc78231",
       "rollback_sha256": "9aa3aaaa356ce7c4ffb737c6ea4670889840cb9ae141616bde2b0d9de1b7ba09"
+    },
+    "410": {
+      "datum": "2026-12-05",
+      "citat": "Drift-ja för 410 med summan e8d6247c251f47422255bf922d968331dd50179fce2c5167b1c23b70f767fd84",
+      "kalla": "Tobias i Claude Code-sessionen 2026-12-05, ordagrant: \"Drift-ja för 410 med summan e8d6247c251f47422255bf922d968331dd50179fce2c5167b1c23b70f767fd84\". Merge-mandat samma natt: \"Du mergar 410 och drift ja för 410\". #1343 mergad som 76cd06eb efter fristående GODKÄNN på 94fefc16 och deltagranskning på 2ee6c9a7 samt grön CI. Gäller migration 410 med nedanstående SHA256; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och advisors i driftflödet avgör.",
+      "sql_sha256": "e8d6247c251f47422255bf922d968331dd50179fce2c5167b1c23b70f767fd84",
+      "rollback_sha256": "b2c4fc4b1bebf9d522bfad4d5d1e1f0af88c1bab7212a3c6a834324435cd958c"
+    },
+    "407": {
+      "datum": "2026-12-05",
+      "citat": "Ja, merga och driftsätt",
+      "kalla": "Tobias i Claude-projektets tråd 2026-12-05 11:25 UTC, valt alternativ på beslutskortet \"Godkänna merge av #1370 och nytt drift-ja för 407 (summa e0461240...)?\": \"Ja, merga och driftsätt\". Ersätter ja:t för 327df0ff… (10:55 UTC, \"Ja, driftsätt 407\") sedan #1370 tog bort de långsamma självtesterna ur 407 så att torrkörningen ryms inom driftflödets 120 s; första körningen (47512741374) stoppade utan ändring. Tidigare underlag: Tobias i Claude-projektets tråd 2026-12-05 10:55 UTC, valt alternativ på beslutskortet \"Ge drift-ja för 407 (SQL-summa 327df0ff…), så att den driftsätts?\": \"Ja, driftsätt 407\". Merge-ja samma dag: \"1325 ja\". #1325 mergad som 538bf2bc efter fristående GODKÄNN på ae4d1cfd och deltagranskningar på 5e2d2e04 och ac521937 samt grön CI och databaskedja på ac521937. Gäller migration 407 med nedanstående SHA256; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består. 407 körs efter 410.",
+      "sql_sha256": "e04612406caea361764481dfa157ab60e82630d48a3053ca9fdfd080644b1c20",
+      "rollback_sha256": "9c86a693a5d8d07f4e104bd8128d87c06322e5fe564531b3747f77cc5a91bce1"
+    },
+    "411": {
+      "datum": "2026-12-05",
+      "citat": "Ja, med grindar (Recommended)",
+      "kalla": "Kanon 2026-12-01 punkt 4 i AGENTS.md: Tobias svar \"Ja, med grindar (Recommended)\" 2026-12-01 på alternativet \"Claude/Zeus mergar och driftar tekniska rättningar själv efter fristående GODKÄNN, grön CI och grön G0-simulering. Inget 03:00–03:45.\" (ordagrant i docs/zeus/AGARBESLUT.md), och projektinstruktionerna 2026-12-05 (\"Claude får merga och driftsätta tekniska ändringar efter fristående GODKÄNN på exakt head, grön obligatorisk CI och grön G0-simulering\"). 411 är en teknisk rättning av rött i drift (Elpriskollens och Vattnets byggordrar stannade på PostgREST:s tidsgräns), utan pengar, nycklar, nödstopp, budgettak, radering av data eller styrfiler. Avgränsat till SQL 411 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "729a7fe53c23fab1f738a162115adb98a3b58d6b3e8ab172a3cb4cb2f9b4c008",
+      "rollback_sha256": "03f5b730d2bd52e033f6a5e4edb4f959bb2d340a35a4c1a370f936f581246f2e"
+    },
+    "412": {
+      "datum": "2026-12-05",
+      "citat": "Ja, med grindar (Recommended)",
+      "kalla": "Kanon 2026-12-01 punkt 4 i AGENTS.md: Tobias svar \"Ja, med grindar (Recommended)\" 2026-12-01 på alternativet \"Claude/Zeus mergar och driftar tekniska rättningar själv efter fristående GODKÄNN, grön CI och grön G0-simulering. Inget 03:00–03:45.\" (ordagrant i docs/zeus/AGARBESLUT.md), och projektinstruktionerna 2026-12-05 (\"Claude får merga och driftsätta tekniska ändringar efter fristående GODKÄNN på exakt head, grön obligatorisk CI och grön G0-simulering\"). 412 är en teknisk rättning av rött i drift (MiMo stod utestängd i Växeln efter en avstämd osäker kostnad, så kritiska anrop gick till dyrare modeller) och fullföljer 403:s ägarbeslut (Tobias 2026-12-03, \"fortsätt och bygg den\": kontrollprov för anslutningen efter avstämningen), utan pengar, nycklar, nödstopp, budgettak, radering av data eller styrfiler. Avgränsat till SQL 412 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "036f4645771b3abe16c1f9e568f44b6328eef9fd292f9e4a6e961d557cf0781f",
+      "rollback_sha256": "db75282d19ead8ea650abb9ee21dc8f19238157a17641c13ffdd93f94bf1da97"
+    },
+    "418": {
+      "datum": "2026-12-05",
+      "citat": "Drift-ja för 418 med summan a7f28e469e93b1750283b5fb25ba48762b2238d91af51bda768af72711146e97",
+      "kalla": "Tobias i chatten 2026-12-05, ordagrant: \"Drift-ja för 418 med summan a7f28e469e93b1750283b5fb25ba48762b2238d91af51bda768af72711146e97\", och därefter \"du mergar 1372 och du mergar DRIFT_JA för 418\". 418 är ägarens planspärr (Tobias 2026-12-05: \"Dots väg: spärra planen, smalare första leverans\" för Pant): planstatus sparrad, zeus_byggplan_sparra och zeus_byggplan_hav_sparr, vakt i zeus_byggorder_starta och rent avbrott i zeus_moln_bygge_start. Mergad i #1372 (6e1c2fcc); klientens stöd för sparrad mergat i #1380 (8febed71) före drift, efter Dots integrationsfynd. Avgränsat till SQL 418 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "a7f28e469e93b1750283b5fb25ba48762b2238d91af51bda768af72711146e97",
+      "rollback_sha256": "67b2793b8f4af8154791391f76952df29a23d10256ca17469233135941765e06"
+    },
+    "419": {
+      "datum": "2026-12-07",
+      "citat": "Drift-ja för exakt den här versionen av 419",
+      "kalla": "Tobias valde i Dot-chatten den 7 december 2026 kl. 02.22 svensk tid \"Drift-ja för exakt den här versionen av 419\" som svar på ett beslutskort som angav migration 419 och exakt de två SHA-256-summorna nedan. Mergad i #1387. Beslutet gäller inte en ändrad version. Installationen, efterproven och kvittot görs av zeus-drift-godkand.",
+      "sql_sha256": "d03b1fcfdb651279a5fea99cae7677af7244d62376602047aa4e8b9dff98ef8b",
+      "rollback_sha256": "2c1dcfa3f05f9749b6abca0e46eabeb377974898d3a1a211807790e175a2022a"
+    },
+    "420": {
+      "datum": "2026-12-06",
+      "citat": "Drift-ja för 420 med summan e328ee90e948641abfbf4a3aa8f489a1106e6dc3b75e8aef50630346117ec241",
+      "kalla": "Tobias i chatten 2026-12-06, ordagrant: \"Drift-ja för 420 med summan e328ee90e948641abfbf4a3aa8f489a1106e6dc3b75e8aef50630346117ec241\", efter \"du mergar fas 1 när den är grön\". 420 är fas 1 \"En sanning\" i uppdraget att förenkla ägarvyn (Etapp 0 Sanning & frys): RPC:n zeus_agarlage() som enda källa för väntande beslut, felkö (count(*)), hälsa, status per projekt och kostnad med taken under egna namn. Mergad i #1389 (5d29d364) efter fristående granskning i fem rundor. Avgränsat till SQL 420 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och kvitto görs av zeus-drift-godkand.",
+      "sql_sha256": "e328ee90e948641abfbf4a3aa8f489a1106e6dc3b75e8aef50630346117ec241",
+      "rollback_sha256": "dbd6d3dba742dbe5a8752011aa2ac67379069e7dc097f5e46242efdccbfdd338"
+    },
+    "415": {
+      "datum": "2026-12-07",
+      "citat": "Ja, driftsätt 415–417",
+      "kalla": "Tobias i Claude-projektets tråd 2026-12-07 05:53 UTC, valt alternativ på beslutskortet \"Ge drift-ja för 415, 416 och 417 med summorna f38ffa32, ab21fb94 och 6b2f2b93?\": \"Ja, driftsätt 415–417\" (alternativets text: \"Ja:t läggs i DRIFT_JA.json med de tre summorna. När #1367 är grön och mergad driftsätts 415, 416 och 417 i den ordningen. Sedan höjs rolltaket till 50 kr.\"). Tidigare underlag: Tobias 2026-12-05 \"Ja, direkt efter merge\" (utan summor). 415 är C13 QA-rollen ur docs/zeus/ROLLKARTA.md, mergad i #1364 (ca7c8284) efter fristående GODKÄNN på exakt head och grön CI. Driftordning 415, 416, 417. Avgränsat till SQL 415 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "f38ffa3214ad0193be6572e7a90e7ac0289c8a7014018e17c918b2f0883eae89",
+      "rollback_sha256": "58b22e3ddec949cb1d58c8d2570e9ecb7d1addeedbe1efa3f7d002f57f30bd75"
+    },
+    "416": {
+      "datum": "2026-12-07",
+      "citat": "Ja, driftsätt 415–417",
+      "kalla": "Tobias i Claude-projektets tråd 2026-12-07 05:53 UTC, valt alternativ på beslutskortet \"Ge drift-ja för 415, 416 och 417 med summorna f38ffa32, ab21fb94 och 6b2f2b93?\": \"Ja, driftsätt 415–417\" (alternativets text: \"Ja:t läggs i DRIFT_JA.json med de tre summorna. När #1367 är grön och mergad driftsätts 415, 416 och 417 i den ordningen. Sedan höjs rolltaket till 50 kr.\"). Tidigare underlag: Tobias 2026-12-05 \"Ja, direkt efter merge\" (utan summor). 416 är C12 rådslaget ur docs/zeus/ROLLKARTA.md, mergad i #1366 (b7b6eb33) efter fristående GODKÄNN på exakt head och grön CI. Driftordning 415, 416, 417. Avgränsat till SQL 416 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "ab21fb9475b4f7b3a0bcbf3f9aad60eea2c5f690b1a5febe161a2863a900c8d2",
+      "rollback_sha256": "ad04720d118d587fcc00069e4188f2de96c063a1f12a5434d3680c33ce91c79a"
+    },
+    "417": {
+      "datum": "2026-12-07",
+      "citat": "Ja, driftsätt 415–417",
+      "kalla": "Tobias i Claude-projektets tråd 2026-12-07 05:53 UTC, valt alternativ på beslutskortet \"Ge drift-ja för 415, 416 och 417 med summorna f38ffa32, ab21fb94 och 6b2f2b93?\": \"Ja, driftsätt 415–417\" (alternativets text: \"Ja:t läggs i DRIFT_JA.json med de tre summorna. När #1367 är grön och mergad driftsätts 415, 416 och 417 i den ordningen. Sedan höjs rolltaket till 50 kr.\"). Tidigare underlag: Tobias 2026-12-05 \"Ja, direkt efter merge\" (utan summor). 417 är supporten (supportagent och supportchef, bara testpersoner) ur docs/zeus/ROLLKARTA.md, mergad i #1367 (bf7ac4b8) efter fristående GODKÄNN på exakt head och grön CI. Driftordning 415, 416, 417. Avgränsat till SQL 417 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "6b2f2b930bdf4e049e24382f51f8ae636695d7df52a013a0a77ce9b7eb8d9f9e",
+      "rollback_sha256": "cd2d73683c07ea602bf9b4cff27a367382b42b5eccf9343e756d44514454226a"
+    },
+    "421": {
+      "datum": "2026-12-07",
+      "citat": "ja för 421",
+      "kalla": "Tobias i projektets tidslinje 2026-12-07 06:13 UTC: \"ja för 421\" (06:12 samma morgon: \"416 opch 417 har mitt ja\"). Ja:t gavs när 421 fanns i en enda version: PR #1396, head dc8d6ed1, med fristående GODKÄNN på exakt head. Summan nedan är den versionens SQL; ändras SQL krävs nytt ja. 421 rättar 416 (Tobias status 2026-12-07: en teknisk oenighet i 416 ska inte hamna hos ägaren); driftordning 416, 421, 417. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "714e8359af1d19b7ab06eaa82fbff75cde1fb1b9159d00965c768ea997110547",
+      "rollback_sha256": "2f12a5ab60c4f39f2b58dbc38800493fbe4d15d2114b17ba061e924485e398a0"
     }
   },
   "readback_environment_audit": {

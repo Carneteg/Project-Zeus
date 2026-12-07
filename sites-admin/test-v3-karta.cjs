@@ -6,6 +6,7 @@
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const read = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
 const html = read('v3/index.html');
+const agarlage = require('./fixtur-agarlage.cjs');
 const nbsp = (s) => s.replace(/[  ]/g, ' ');
 const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
   .replace(/^import \{ createClient \} from .*$/m, '');
@@ -54,6 +55,9 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
   const sb = { auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: fraga, rpc: async (n, a) => {
     // Läsningen av projektens läge (308) räknas inte som ett anrop från vyn; utan data.lage är 308 inte i drift.
     if (n === 'zeus_projektens_lage') return data.lage ? { data: data.lage, error: null } : { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } };
+    // 420: källan för antalen (felkön som count(*), väntande beslut och stationerna). data.agarlage null: inte i drift.
+    if (n === 'zeus_agarlage') return data.agarlage === null ? { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }
+      : { data: data.agarlage || agarlage({ felko: (data.zeus_felko || []).length }), error: null };
     anrop.push([n, a]); return rpcSvar ? rpcSvar(n, a) : { data: { id: U(50), kort: a.p_kort, status: 'ny', ny: true }, error: null }; } };
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, clearTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, crypto: { randomUUID: () => U(99) }, fetch: async () => ({ ok: false }), URL, console };
   vm.createContext(ctx);
@@ -91,7 +95,7 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
   assert(!h.includes('<b>Skiva 5</b>'), 'byggt visas inte som pågående eller kommande');
   // Ritningen med cellerna ur databasen.
   for (const v of ['Du', 'Zeus · systemet', 'Molnet', 'Projektcellerna']) assert(h.includes('>' + v + '<'), 'våningen ' + v);
-  assert(h.includes('data-karta-kort="cell:' + P + '"') && h.includes('<b>Polymorphic AI Engine') && h.includes('Steg 0 · Idé') && h.includes('2 av 6 krav'), 'cellen med steg och grind');
+  assert(h.includes('data-karta-kort="cell:' + P + '"') && h.includes('<b>Polymorphic AI Engine') && h.includes('Fas Idé (0)') && !h.includes('Steg 0') && h.includes('2 av 6 krav'), 'cellen med fas (inte "steg") och grind');
   assert(h.includes('Ett ärendes väg') && (h.match(/<li class="ja">/g) || []).length === 3, 'tre ja i ärendets väg');
   // Cellen visas där den står i ärendets väg: Polymorphic bygger (steg 0, grinden inte grön, ingen intäkt).
   assert(/<li class="har"><b>Byggorder<\/b><span>[^<]*<\/span><span class="karta-har">← Polymorphic AI Engine är här<\/span>/.test(h), 'cellen står vid Byggorder');
@@ -177,8 +181,11 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
   s = await lagen({ ...bas(), zeus_beslutsko: [], zeus_felko: [] });
   s.ctx.oppna('beslutsko'); assert(s.p().includes('data-karta-lage="ok"') && s.p().includes('Inget väntar på ditt svar.') && !s.p().includes('(0 väntar)'), 'grönt utan kö');
   s.ctx.oppna('uppdrag'); assert(s.p().includes('data-karta-lage="ok"') && !s.p().includes('Vad är fel'), 'grön felkö har ingen felsektion');
+  // 420: antalet är källans count(*). Okänd källa ger okänt; en oläsbar lista med känt antal är inte grön.
+  s = setup({ ...bas(), agarlage: null }); await s.ctx.vyKarta();
+  s.ctx.oppna('uppdrag'); assert(s.p().includes('data-karta-lage="okand"') && s.p().includes('Okänt'), 'okänd källa ger okänd felkö, inte grön');
   s = setup(bas(), 'zeus_felko'); await s.ctx.vyKarta();
-  s.ctx.oppna('uppdrag'); assert(s.p().includes('data-karta-lage="okand"') && s.p().includes('Okänt'), 'oläsbar felkö är okänd, inte grön');
+  s.ctx.oppna('uppdrag'); assert(s.p().includes('data-karta-lage="fel"') && s.p().includes('1 uppdrag har fastnat') && s.p().includes('Listan kunde inte läsas'), 'oläsbar felkölista med känt antal är inte grön');
   s.ctx.oppna('bryggan'); assert(s.p().includes('data-karta-lage="fel"') && s.p().includes('felkön') && s.p().includes('okänt, inte tomt'), 'bryggan säger vilken källa som inte kunde läsas');
 
   // Senast hänt: prefix bort, dubbletter ihop, svenska ord, korta tider och escaping.
@@ -241,6 +248,20 @@ function setup(data, felTabell = null, { confirmSvar = true, rpcSvar, vanta } = 
     { const e = { ...d, zeus_byggplaner: [{ id: U(60), project_id: P, version: 4, status: 'ersatt' }, { id: U(61), project_id: P, version: 5, status: 'ersatt' }] };
       const t = await lagen(e); t.ctx.oppna('byggplan');
       assert(t.p().includes('data-karta-lage="info"') && t.p().includes('Ingen aktuell byggorder') && !t.p().includes('data-karta-lage="fel"'), 'bara ersatta planer ger ingen röd rad'); }
+    // 418: en spärrad plan bygger inget. Dess order är aldrig aktuell, som en ersatt plans; okänd status räknas inte heller.
+    { const sp = (st) => ({ ...d, zeus_byggplaner: [{ id: U(60), project_id: P, version: 4, status: st }], zeus_byggorder: [order(70, 60, 1, 'stoppad', { utfall: 'Planen spärrades', uppdaterad_at: T })] });
+      const t = await lagen(sp('sparrad'));
+      const senaste = (st) => vm.runInContext('kartaSenasteOrder(' + JSON.stringify(P) + ',{data:' + JSON.stringify({ planStatus: { [U(60)]: st }, galler: {}, ordrar: [order(70, 60, 1, 'stoppad')] }) + '})', t.ctx);
+      assert(senaste('sparrad') === null, 'enda ordern hör till en spärrad plan: ingen aktuell order');
+      assert(senaste('okand_status') === null && senaste(null) === null && senaste('ersatt') === null, 'okänd status och ersatt plan är fortsatt inte aktuella');
+      assert(['godkand', 'forslag', 'klar', 'avslagen'].every((st) => senaste(st)?.id === U(70)), 'godkänd, föreslagen, klar och avslagen plan oförändrade');
+      t.ctx.oppna('byggplan');
+      assert(t.p().includes('data-karta-lage="info"') && t.p().includes('planen är spärrad av ägaren') && !t.p().includes('data-karta-lage="fel"') && !t.h().includes('Planen spärrades'), 'spärrad plan: ingen aktuell order, inget rött');
+      // Spärrad gammal plan och en godkänd ny: den godkända planens order är aktuell även om den spärrade ändrats senare.
+      const m = { ...d, zeus_byggplaner: [{ id: U(60), project_id: P, version: 4, status: 'sparrad' }, { id: U(61), project_id: P, version: 5, status: 'forslag' }],
+        zeus_byggorder: [order(70, 60, 1, 'stoppad', { utfall: 'Planen spärrades', uppdaterad_at: T }), order(71, 61, 1, 'underkand', { utfall: 'Nya planens order' })] };
+      const u = await lagen(m); u.ctx.oppna('byggplan');
+      assert(u.p().includes('Nya planens order') && !u.p().includes('Planen spärrades'), 'blandad historik: nya planens order, inte den spärrade'); }
     // Första ordern granskas och auditen har ingen rad än: Senaste bygge visar ordern som info.
     { const f = { ...d, zeus_audit: d.zeus_audit.filter((a) => a.kontroll !== 'senaste_bygge'),
         zeus_byggplaner: [{ id: U(61), project_id: P, version: 5, status: 'godkand' }], zeus_byggorder: [order(71, 61, 1, 'granskas')] };

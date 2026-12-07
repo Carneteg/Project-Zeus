@@ -34,7 +34,7 @@ const TL_OBEKRAFTAT='Svaret kunde inte bekräftas. Åtgärden kan ha genomförts
 const TL_SIDA=30;
 const TL_TYP={planversion:'Planversion',byggorder:'Byggorder',forsok:'Försök',agarbeslut:'Ägarbeslut',overstyrning:'Överstyrning'};
 const TL_FALT=[['observation','Observation'],['bedomning','Bedömning'],['alternativ','Alternativ'],['beslut','Beslut'],['atgard','Åtgärd'],['resultat','Resultat'],['nasta_steg','Nästa steg'],['mandat','Mandat']];
-const TL_STATUS={godkand:['Godkänd','projekt'],underkand:['Underkänd','fel'],fel:['Fel','fel'],stoppad:['Stoppad','fel'],forslag:['Förslag','hog'],ersatt:['Ersatt',''],avslagen:['Avslagen','fel'],
+const TL_STATUS={godkand:['Godkänd','projekt'],underkand:['Underkänd','fel'],fel:['Fel','fel'],stoppad:['Stoppad','fel'],forslag:['Förslag','hog'],ersatt:['Ersatt',''],avslagen:['Avslagen','fel'],sparrad:['Spärrad','fel'],
  planerad:['Planerad',''],byggs:['Byggs','hog'],granskas:['Granskas','hog'],vantar:['Väntar','hog'],ja:['Ja','projekt'],nej:['Nej',''],verkstalld:['Verkställd','projekt'],misslyckad:['Misslyckad','fel'],
  inaktuell:['Inaktuell',''],omklassificerad:['Omklassificerad · ärende',''],galler:['Gäller','projekt'],planering_lagd:['Planering lagd','hog'],aktiv:['Aktiv','projekt'],pausad:['Pausad','fel'],pausar:['Pausas','hog'],begard:['Begärd','hog'],
  pagar:['Pågår','hog'],klar:['Klar','projekt'],avbruten:['Avbruten','']};

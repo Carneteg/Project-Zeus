@@ -66,6 +66,7 @@ CHECKSUMS = {
     "rpc/zeus_kanvas_angra.response.schema.json": "a94c29498bcd6ba5bbf5d8e38e77e924e427ab04675c21aef24e9ef247e76244",
     "rpc/zeus_kanvas_angra.args.schema.json": "edffd26c6f27f2f9638527190e7404448b2381ad70843d80644bc35e5429f5d9",
     "rpc/zeus_agarbeslut_svara.args.schema.json": "e44a63ad25fff91bd66dc44596241b646f5bd547641402d78a3461099d5d057a",
+    "rpc/zeus_agarlage.response.schema.json": "7630373ea21ebf1f1a5e9583a645670e9fe9ddc4b97c3885e89de445a4d12318",
     "rpc/zeus_budget_besluta.args.schema.json": "818dde92278144021132f938f5527a273e58e572a8fe7924986eea17100ceb6d",
     "rpc/zeus_budget_sank.args.schema.json": "d00e08abccb363a1b94f24402b93da468fbde43505d8ed94b280ef07bf164c57",
     "rpc/zeus_projekt_lagg_till.args.schema.json": "2acb31d26b8c9fb987299a2d383fa4c7814798e93782d1830751ab8fb2f19fbe",
@@ -120,7 +121,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "5258a02c193a32dd970c1f3e7168b1d4d9c52307b55b6b8cb9b39b593ca66796",
+    "installningar.json": "472713923379695408cc26a912bb7803288bce781d69ce8438ddb34c33ef9830",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -269,7 +270,9 @@ CHECKSUMS = {
     "rpc/zeus_modell_budget_satt.args.schema.json": "d3a8c08c4664d0478bd9e942e36b62cab618d10fd385f5e5b3403e325943fe71",
     "rpc/zeus_modell_budget_satt.response.schema.json": "9192c093c7eb1e4bb82e174c8b813bd7d265406d584b63faf0e8ded006774285",
     "views/zeus_modell_budget_status.row.schema.json": "0679c3141a2203a8c7613eb6b2494db54545d88c12796beca9b8a881d27ff5ad",
-    "sites-access.json": "f0e4851a513b30c8f5d837b62fd64f9b5b2aa7dd38a6a31df5ce229747530059",
+    "sites-access.json": "56256e8cc75a9a7bece1c7290e7c42b56e14e7626abeccb27519969aea90da88",
+    "rpc/zeus_byggplan_sparra.args.schema.json": "bd4fa245b110689724cc957b713affe289e55569284334aa5f322d2c0c89bdb2",
+    "rpc/zeus_byggplan_sparra.response.schema.json": "0edc13466cfa244d5119467c05f7a41341b2def72bb3cfc5a9dac1e03555f4bb",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "storage/zeus-projektfiler.json": "df3802be5792fe94066be8d6c6620912bed29bf483df65a9503be02fd0bd8140",
     "zeus-dialog/error.schema.json": "3f47102ec9b9c0444b8367e36939d8feed891ce46ca327bb546629b55beef2c2",
@@ -540,7 +543,7 @@ class Databasen(unittest.TestCase):
         sig = None
         for path in sorted(MIGRATIONS.glob("*.sql")):
             text = path.read_text(encoding="utf-8")
-            for m in re.finditer(rf"create\s+or\s+replace\s+function\s+(?:public\.)?{name}\s*\((.*?)\)\s*returns",
+            for m in re.finditer(rf"create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?{name}\s*\((.*?)\)\s*returns",
                                  text, re.S | re.I):
                 sig = m.group(1)
         return sig
@@ -1734,7 +1737,7 @@ class Installningar(unittest.TestCase):
                 "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 251",
                 "migration 252", "migration 240", "migration 261", "migration 262", "migration 286", "migration 306",
                 "migration 335", "migration 341", "migration 343", "migration 363", "migration 364", "migration 377",
-                "migration 403",
+                "migration 403", "migration 415", "migration 416", "migration 417",
             ))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]

@@ -18,8 +18,8 @@
 //    Codex läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'408',
- datum:'2026-12-04',
+ migration:'421',
+ datum:'2026-12-07',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Codex)
  // och mig (migrationen som införde kortet).
@@ -98,7 +98,9 @@ function kartaReg(k,o){kartaKort[k]=o;const n=kartaOppna(k);
 function kartaMarke(k){const n=kartaOppna(k);return n?'<span class="karta-till-claude">'+n+' till Codex</span>':'';}
 function kartaCell(c,s,D){
  const namn=String(c.namn).split(':')[0];
- const steg=s&&Number.isFinite(Number(s.steg))?'Steg '+s.steg+' · '+s.fas:'Steg okänt';
+ // Station (313: ide…mal) och fas (board_projects.phase) är två begrepp med var sitt namn (420); stationen ur källan.
+ const al=D.agarlage?.data?alProjekt(c.project_id,D.agarlage.data):null;
+ const steg=(al?alStationText(al)+' · ':'')+(s&&Number.isFinite(Number(s.steg))?'Fas '+s.fas+' ('+s.steg+')':'Fas okänd')+(al?.motsagelser?.some(m=>/^Station Mål/.test(m))?' · motsägelse: stationen och fasen säger emot varandra':'');
  const grind=s?(s.grind_gron?'grinden till nästa steg är grön':(s.krav_uppfyllda+' av '+s.krav_antal+' krav uppfyllda för nästa steg')):'';
  const k='cell:'+c.project_id;
  const text=String(c.namn)+'. '+steg+(grind?' · '+grind:'')+'. Budget '+cellBudgetText(c,D.celler.data)+', förbrukat '+kr(c.forbrukat_totalt_sek)+', verifierad intäkt '+kr(c.intakt_verifierad_sek)+'.';
@@ -137,7 +139,7 @@ function kartaVagSteg(c,s){
 }
 async function vyKarta(){
  const vy=$('vy'),gen=++kartaGen;
- const [ko,road,audit0,celler,styr,felko,hand,instr,bygg,lage]=await Promise.all([
+ const [ko,road,audit0,celler,styr,felko,hand,instr,bygg,lage,agarlage]=await Promise.all([
   kartaLas(()=>lasBeslutsko()),kartaLas(()=>lasRoadmap()),kartaLas(()=>lasAudit()),kartaLas(()=>lasCeller()),
   kartaLas(()=>lasVy('zeus_cell_styrning',KARTA_V3.styrning,q=>q.limit(50))),
   kartaLas(()=>lasVy('zeus_felko',KARTA_V3.felko,q=>q.order('felko_at',{ascending:false}).limit(50))),
@@ -145,7 +147,9 @@ async function vyKarta(){
   kartaLas(()=>lasVy('zeus_claude_instruktioner',KARTA_V3.instr,q=>q.order('skapad_at',{ascending:false}).limit(200))),
   kartaLas(()=>lasKartaBygg()),
   // Projektens läge (308, 59g): det som väntar på dig per cell. Okänt läge är okänt, aldrig "inget väntar".
-  kartaLas(async()=>{const m=await lasProjektLage();if(!m)throw new Error(LAGE_OKAND);return m;})]);
+  kartaLas(async()=>{const m=await lasProjektLage();if(!m)throw new Error(LAGE_OKAND);return m;}),
+  // 420: väntande beslut, felkön och stationerna ur källan, samma tal som menyn och startsidan.
+  kartaLas(async()=>{const a=await lasAgarlage({tvinga:true});if(!a)throw new Error('Källan zeus_agarlage (420) kunde inte läsas');return a;})]);
  const svarBild=await kartaSvarLas(ko); // Ja och Nej på frågor som väntar (56b-karta-svar.js)
  // En nyare omläsning har startat, eller ägaren har gått till en annan vy: rita ingenting och ändra inget läge.
  if(gen!==kartaGen||(aktuellRutt&&aktuellRutt.id!=='karta'))return;
@@ -155,7 +159,7 @@ async function vyKarta(){
  kartaKort={};
  const styrMap=Object.fromEntries((styr.data||[]).map(s=>[s.project_id,s]));
  const cellNamn=Object.fromEntries((celler.data||[]).map(c=>[c.project_id,String(c.namn).split(':')[0]]));
- const D={ko,road,audit,celler,styr,felko,instr,hand,cellNamn,bygg,lage};
+ const D={ko,road,audit,celler,styr,felko,instr,hand,cellNamn,bygg,lage,agarlage};
  kartaData=D;
  const projektRoadmap=r=>r.niva==='projekt'&&r.project_id?'#projekt/'+r.project_id+'/roadmap':'#zeus/roadmap';
  // En roadmaprad; en del i byggplanen visar också vem som bygger och granskar (ur byggordern).
@@ -165,7 +169,7 @@ async function vyKarta(){
 
  h+='<section class="karta-lage" aria-label="Läget nu">';
  // Väntar på dig
- h+='<div class="kort vantar"><h2>Väntar på dig</h2><ul class="karta-lista">';
+ h+='<div class="kort vantar"><h2>Väntar på dig · <span class="num" title="'+esc(agarlage.data?'Beslut som väntar på dig, ur källan zeus_agarlage':'Källan zeus_agarlage kunde inte läsas: okänt, inte noll')+'">'+esc(alText(agarlage.data?alVantarAntal(agarlage.data):null))+'</span> beslut'+esc(alReservNot(agarlage.data??null))+'</h2><ul class="karta-lista">';
  // Codex på #815: det som väntar per projekt i läget (308) men inte står i beslutskön, alltså ägarens ärenden och
  // vantar_dig utan poster (nästa steg), står också här. Okänt läge eller okänd kö är okänt, aldrig "inget väntar".
  const lageExtra=kartaLageExtra(ko,lage,celler);
@@ -188,8 +192,10 @@ async function vyKarta(){
  else{const p=road.data.filter(r=>r.kolumn==='pagar').sort((a,b)=>a.ordning-b.ordning);
   h+=p.length?p.map(r=>roadRad(r,'Pågår enligt roadmapen. Inget här väntar på dig.','Gör klart det här före nästa skiva.')).join('')
    :'<li class="karta-rad"><span class="dampad">Inget pågår i roadmapen.</span></li>';}
- if(felko.fel)h+=kartaOkand('Felkön',felko.fel);
- else if(felko.data.length)h+=kartaRad('felko',{rubrik:felko.data.length+' uppdrag i felkön',text:felko.data.slice(0,5).map(f=>(f.arbetsyta||'')+': '+String(f.mal||f.id).slice(0,90)).join('\n'),...kartaKortLage({kalla:'felko',atgarder:[{t:'Visa felkön',h:'#zeus',n:'felko'},{t:'Öppna beslutskön',h:'#beslut',n:'ko'}]},D),exempel:'Avfärda gamla Del 1 och kör om Del 2.'},'Fastnat','fel','Stoppvakten frågar dig om dem i beslutskön.');
+ const felkoN=kartaFelkoN(D);
+ if(felkoN===null)h+=kartaOkand('Felkön',agarlage.fel||'antalet kunde inte läsas');
+ else if(felkoN&&felko.fel)h+=kartaOkand('Felkön ('+felkoN+' uppdrag)',felko.fel);
+ else if(felkoN)h+=kartaRad('felko',{rubrik:felkoN+' uppdrag i felkön',text:felko.data.slice(0,5).map(f=>(f.arbetsyta||'')+': '+String(f.mal||f.id).slice(0,90)).join('\n'),...kartaKortLage({kalla:'felko',atgarder:[{t:'Visa felkön',h:'#zeus',n:'felko'},{t:'Öppna beslutskön',h:'#beslut',n:'ko'}]},D),exempel:'Avfärda gamla Del 1 och kör om Del 2.'},'Fastnat','fel','Stoppvakten frågar dig om dem i beslutskön.');
  if(audit.data)for(const a of audit.data.filter(a=>a.lage==='fel')){
   const namn=a.project_id?cellNamn[a.project_id]:'',f=kartaAuditFel(a,namn);
   h+=kartaRad('audit:'+kartaNyckel(a.kontroll+(a.project_id?':'+a.project_id:'')),{rubrik:(namn?namn+': ':'')+a.rubrik,text:'Kontroll i audit. Källa: '+a.kalla+'.',lage:{niva:'fel',text:'Rött: det här fungerar inte just nu. Se vad som är fel och nästa steg nedan.'},fel:[f],atgarder:f.atgarder,exempel:f.exempel,projekt:a.project_id||null},'Rött','fel',a.bevis);

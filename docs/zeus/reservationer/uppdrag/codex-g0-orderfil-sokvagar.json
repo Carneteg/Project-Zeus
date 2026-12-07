@@ -1,0 +1,14 @@
+{
+  "id": "codex-g0-orderfil-sokvagar",
+  "vad": "Pröva byggarens genererade rotorder med den provisionerade projektmallens riktiga prov och sökvägsläsare.",
+  "kedjesteg": "G0, från tagen byggorder till projektets egna prov.",
+  "byggare": "codex",
+  "reserv": "claude",
+  "granskare": "fristående Codex-underagent",
+  "status": "pågår",
+  "skrivomrade": "cloud/test_projektbygge.py, egen uppdragsrad och överlämning",
+  "klart": "Befintliga provisionerade mallar och #1295 accepterar rotordern. Läsaren tillåter exakt de beställda filerna.",
+  "lage": "Generatorrättningen finns på main via #1327. Kvar på #1326 är regressionsprov som även fungerar med #1295:s flyttade JavaScript-prov.",
+  "gren": "codex/g0-orderfil-sokvagar",
+  "pr": 1326
+}

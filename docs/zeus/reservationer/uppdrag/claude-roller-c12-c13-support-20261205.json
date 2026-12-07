@@ -1,0 +1,19 @@
+{
+  "id": "claude-roller-c12-c13-support-20261205",
+  "vad": "Bygg support, QA (C13) och rådslaget (C12) enligt docs/zeus/ROLLKARTA.md och rollpaketen i docs/zeus/roller/ på egna grenar (415, 416, 417), prövade på lokal PG16 och Supabase-gren/torrkörning. Tobias bygg-ja 2026-12-05: ingen migration i prod och ingen driftsättning före 12 december, då via zeus-drift-godkand med Tobias drift-ja. QA läser Codex webbläsarprov och kundpanel via leveranskvittot och rör inte deras kod.",
+  "kedjesteg": "C12, C13 och support",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/415_qa_roll.sql, 416_*.sql, 417_*.sql och deras supabase/rollback/-filer, tests/db/qa_415.*, tests/db/radslag_416.*, tests/db/support_417.*, tests/test_migration_415.py, tests/test_migration_416.py, tests/test_migration_417.py, 421 (rättning av 416): supabase/migrations/421_radslag_teknik_till_projektvd.sql med rollback, tests/db/radslag_teknik_421.*, tests/test_migration_421.py, docs/zeus/reservationer/migrationer/421.json, worker_v1_2.py (bara [FAMILJ:...] till las_familjer, 416) med test, docs/zeus/reservationer/migrationer/415.json, 416.json, 417.json, denna fil; delade: supabase/migrations/STATUS.json (egna poster), tests/db/selftest.sh (415–417 skjuts upp, egna slutprov), docs/zeus/CI.md (slut-3 och slut-4), sites-admin/v3/src/js/63b-company-map.js och 65-agarvy.js (bara supportrollernas namn, 417) med de byggda sites-admin/index.html och v3/index.html",
+  "klart": "Tre PR:er med GODKÄNN på exakt head och grön CI, redo för drift 12 december; efter drift självtest 6/6 (415) och motsvarande för 416 och 417.",
+  "beroenden": [
+    "375, 376, 377 och 400 i drift",
+    "Codex webbläsarprov och kundpanel (#1218, #1249) läses, ändras inte"
+  ],
+  "kraver_tobias": "Ja: drift-ja per migration 12 december (ny trigger, cron och rollmandat).",
+  "lage": "415 mergad (#1364, ca7c8284), 416 mergad (#1366, b7b6eb33), 417 mergad (#1367, bf7ac4b8). Tobias drift-ja 2026-12-07 för 415–417 (beslutskort, \"Ja, driftsätt 415–417\"; DRIFT_JA i #1393). Tobias status 2026-12-07: en teknisk oenighet i 416 får inte hamna hos ägaren; rättas i 421 (gren claude/radslag-teknik-421). Driftordning: 415 nu; 416, 421, 417 när 421 har eget drift-ja.",
+  "gren": "claude/qa-roll-412",
+  "pr": 1364
+}
