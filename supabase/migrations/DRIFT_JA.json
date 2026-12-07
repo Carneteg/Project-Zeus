@@ -930,6 +930,27 @@
       "kalla": "Tobias i projektets tidslinje 2026-12-07 06:13 UTC: \"ja för 421\" (06:12 samma morgon: \"416 opch 417 har mitt ja\"). Ja:t gavs när 421 fanns i en enda version: PR #1396, head dc8d6ed1, med fristående GODKÄNN på exakt head. Summan nedan är den versionens SQL; ändras SQL krävs nytt ja. 421 rättar 416 (Tobias status 2026-12-07: en teknisk oenighet i 416 ska inte hamna hos ägaren); driftordning 416, 421, 417. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "714e8359af1d19b7ab06eaa82fbff75cde1fb1b9159d00965c768ea997110547",
       "rollback_sha256": "2f12a5ab60c4f39f2b58dbc38800493fbe4d15d2114b17ba061e924485e398a0"
+    },
+    "424": {
+      "datum": "2026-12-07",
+      "citat": "424 drift-ja a4b22b48f7eecfbd39331078a7c1225f6cb70414592d231afca0ce2847edb14c",
+      "kalla": "Tobias i chatten med Claude 2026-12-07 cirka 14:10 CET, ordagrant: \"424 drift-ja a4b22b48f7eecfbd39331078a7c1225f6cb70414592d231afca0ce2847edb14c\". Ett tidigare \"424 drift ja\" utan summa samma dag avvisades. Summan är SQL-filen på main d2c99da6 (PR #1405, squash efter fristående GODKÄNN på exakt head och grön CI); ändras SQL krävs nytt ja. 424: ett tekniskt byggstopp som inte löses av en omkörning leder till omplanering (ägaren 2026-12-07: \"Zeus gör ingenting just nu utan order och det skall denna göra när det gäller tekniska frågor\"). Driftordning: efter 407, 417 och 419. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "a4b22b48f7eecfbd39331078a7c1225f6cb70414592d231afca0ce2847edb14c",
+      "rollback_sha256": "8ce4a7688c0989a18a9564fe5787e41a2d13d1cac6b695cc4a1bce155c23d4a3"
+    },
+    "423": {
+      "datum": "2026-12-07",
+      "citat": "423 drift-ja 8e52815a534c061d7b8f48a929998c9bba8af5ff6872f6f88f26909b87888585",
+      "kalla": "Tobias i chatten med Claude 2026-12-07 cirka 14:35 CET, ordagrant: \"423 drift-ja 8e52815a534c061d7b8f48a929998c9bba8af5ff6872f6f88f26909b87888585\". Summan är SQL-filen på main (PR #1398, 72a3bb34); ändras SQL krävs nytt ja. 423: supportens bugg till verifierad rättning. Kräver 185, 356, 367, 376, 404, 415 och 417 i drift (driftordning: efter 417). Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "8e52815a534c061d7b8f48a929998c9bba8af5ff6872f6f88f26909b87888585",
+      "rollback_sha256": "64e144ec5b6aa9d37fb29b4a2cc7bb44e67b3efe11e723990b9f602b615f2a22"
+    },
+    "427": {
+      "datum": "2026-12-07",
+      "citat": "427 drift-ja b02716868e431ae07b66b8fa8fbf723bee5687144a658d1ab21c877ae9f137ad",
+      "kalla": "Tobias i projektets tidslinje 2026-12-07 17:20 CET, ordagrant: \"427 drift-ja b02716868e431ae07b66b8fa8fbf723bee5687144a658d1ab21c877ae9f137ad\". Summan är SQL-filen på main 204b2343 (PR #1411, squash efter fristående GODKÄNN på exakt head c2dac01a och grön CI); ändras SQL krävs nytt ja. 427: omplaneringen efter byggarens stopp fungerar med baslinje, utan ägarfråga. Driftordning: efter 424. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "b02716868e431ae07b66b8fa8fbf723bee5687144a658d1ab21c877ae9f137ad",
+      "rollback_sha256": "5993d749459c4551ab270706ffa60948cb5066d043c6f8ab65af9645468faf68"
     }
   },
   "readback_environment_audit": {

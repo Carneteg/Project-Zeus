@@ -106,7 +106,10 @@ class Migration423(unittest.TestCase):
             self.assertIn(objekt, ROLLBACK)
 
     def test_listorna(self):
-        self.assertIn("423", STATUS["ej_i_drift"])
+        # I drift sedan 2026-12-07 (zeus-drift-godkand run 47833446332), efter 424.
+        self.assertNotIn("423", STATUS["ej_i_drift"])
+        self.assertIn("423", STATUS["i_drift"])
+        self.assertLess(STATUS["i_drift"].index("424"), STATUS["i_drift"].index("423"))
         post = STATUS["driftordning"]["423"]
         self.assertIn(hashlib.sha256((MIGRATIONER / NAMN).read_bytes()).hexdigest(), post)
         self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / NAMN).read_bytes()).hexdigest(), post)
