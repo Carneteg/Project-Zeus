@@ -230,10 +230,22 @@ class Migration424(unittest.TestCase):
         self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 421:3 424:3 (?:\d{3}:\d )*401:2"$')
         self.assertIn('= "424_tekniskt_stopp_omplanering.sql" ]; then continue; fi', KEDJA)
         self.assertIn('sh "$DIR/tekniskt_stopp_424.sh" "$DB"', KEDJA)
-        self.assertIn("353, 375, 424, 376, 358, 389, 421, 390, 417, 392, 405, 395, 403 |", CI)
+        self.assertIn("353, 375, 376, 423, 424, 358, 389, 421, 390, 417, 392, 405, 395, 403 |", CI)
         self.assertEqual(RESERVATION["nummer"], 424)
         self.assertEqual(RESERVATION["agare"], "claude")
         self.assertEqual(RESERVATION["gren"], "claude/424-tekniskt-stopp-omplanering")
+
+    def test_driftlika_baser_installerar_424_efter_407(self):
+        # scripts/g0_mandat.sh (slut-1) och tests/db/incidentprov_907.sh bygger basen med tests/db/x7_lage.py, som lägger
+        # 407 sist (efter 410). 424 kontrollerar 407:s självtest och ska därför komma efter 407, som i driften.
+        import subprocess
+        import sys
+        rader = subprocess.run([sys.executable, "-I", str(ROOT / "tests/db/x7_lage.py"), "ordning", str(ROOT)],
+                               capture_output=True, text=True, check=True).stdout.split()
+        nr = [r.rsplit("/", 1)[-1][:3] for r in rader]
+        self.assertLess(nr.index("407"), nr.index("424"))
+        self.assertLess(nr.index("410"), nr.index("407"))
+        self.assertLess(nr.index("419"), nr.index("424"))
 
     def test_status_med_sha256_och_advisors(self):
         text = STATUS["driftordning"]["424"]

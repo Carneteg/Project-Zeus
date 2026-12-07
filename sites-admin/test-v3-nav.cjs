@@ -6,6 +6,7 @@ vm.createContext(ctx);
 vm.runInContext(read('v3/src/js/10-rutter.js') + ';this.RUTTER=RUTTER;this.tolkaHash=tolkaHash;this.ruttHref=ruttHref;', ctx);
 const { RUTTER, tolkaHash, ruttHref } = ctx;
 const id = '7460b255-0000-4000-8000-000000000001';
+let t0;
 
 // Tre nivåer i fast ordning: global först, sedan projekt, sist Zeus.
 const nivaer = RUTTER.map((r) => r.niva);
@@ -15,7 +16,8 @@ for (const r of RUTTER) {
   if (r.niva === 'zeus') assert(r.id === 'zeus' || r.id.startsWith('zeus/'), `${r.id} är en Zeus-vy`);
   if (r.cell) assert(r.niva === 'projekt' && r.id.startsWith('projekt/'), `${r.id} är en cellvy`);
 }
-assert.deepEqual(RUTTER.filter((r) => r.niva === 'global').map((r) => r.id), ['hem', 'karta', 'cockpit', 'beslut', 'vantar', 'ekonomi', 'arkiv', 'fraga', 'roadmap-byggare', 'bygge-moln', 'granskning-pr', 'vakter']);
+// Fas 2+3 (Tobias 2026-12-07): Idag och Teknik är nya globala vyer; inga gamla rutter är borttagna.
+assert.deepEqual(RUTTER.filter((r) => r.niva === 'global').map((r) => r.id), ['idag', 'teknik', 'hem', 'karta', 'cockpit', 'beslut', 'vantar', 'ekonomi', 'arkiv', 'fraga', 'roadmap-byggare', 'bygge-moln', 'granskning-pr', 'vakter']);
 assert.equal(tolkaHash('#roadmap-byggare').rutt.id, 'roadmap-byggare');
 assert.equal(tolkaHash('#bygge-moln').rutt.id, 'bygge-moln');
 assert.equal(tolkaHash('#granskning-pr').rutt.id, 'granskning-pr');
@@ -25,7 +27,11 @@ assert.equal(tolkaHash('#projektsida/' + id).rutt.id, 'projektsida');
 assert.equal(tolkaHash('#projektsida/' + id).projekt, id);
 
 // Rutter: okänt leder till Hem; cellvyer kräver ett projekt-id.
-assert.equal(tolkaHash('').rutt.id, 'cockpit', 'roten öppnar Zeus startsida enligt referensen från 12 november');
+// Fas 2+3: roten öppnar Idag (Beslut, Projekt, Hälsa). Zeus förra startsida nås på #cockpit under Teknik.
+assert.equal(tolkaHash('').rutt.id, 'idag', 'roten öppnar Idag');
+assert.equal(tolkaHash('#cockpit').rutt.id, 'cockpit', 'Zeus förra startsida finns kvar');
+assert.equal(tolkaHash('#teknik').rutt.id, 'teknik');
+t0 = tolkaHash('#projekt/' + id + '/teknik'); assert.equal(t0.rutt.id, 'projekt/teknik'); assert.equal(t0.projekt, id);
 assert.equal(tolkaHash('#nonsens').rutt.id, 'hem');
 assert.equal(tolkaHash('#zeus/vaxeln').rutt.id, 'zeus/vaxeln');
 assert.equal(tolkaHash('#projekt/arbetsrum').rutt.id, 'hem', 'en cellvy utan projekt finns inte');
