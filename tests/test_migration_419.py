@@ -203,15 +203,17 @@ class Provet(unittest.TestCase):
 
 class Listorna(unittest.TestCase):
     def test_status(self):
-        self.assertIn("419", STATUS["ej_i_drift"])
-        self.assertNotIn("419", STATUS["i_drift"])
+        self.assertNotIn("419", STATUS["ej_i_drift"])
+        self.assertIn("419", STATUS["i_drift"])
         text = STATUS["driftordning"]["419"]
+        self.assertIn("Driftsatt 2026-12-07", text)
+        self.assertFalse(text.startswith("Ej i drift."))
         self.assertIn(hashlib.sha256(SQL.encode()).hexdigest(), text)
         self.assertIn(hashlib.sha256(ROLLBACK.encode()).hexdigest(), text)
         self.assertIn("supabase/rollback/419_felko_kor_om_vid_ny_main.sql", text)
         self.assertIn("select count(*) filter (where ok is true), count(*) from public.zeus_selftest_felko_omkorning_419()", text)
         self.assertIn("väntat 6/6", text)
-        self.assertEqual(text.count("Advisors väntas bli 26/0/168/1 från 26/0/168/1"), 1)
+        self.assertEqual(text.count("Advisors väntas bli 26/0/169/1 från 26/0/169/1"), 1)
 
     def test_reservationen(self):
         self.assertEqual(RESERVATION["nummer"], 419)
