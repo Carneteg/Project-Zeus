@@ -93,8 +93,6 @@ process.on('exit', () => { if (!klart) { console.error('test-v3-en-sanning: FEL,
   // 1. Väntande beslut: menyn (Väntar på dig och Zeus), fliken, startsidan och Zeus just nu.
   api.meny(api.rutt.cockpit);
   const menyVantar = tal(/id="vantarAntal"[^>]*>([^<]*)</, api.menyAntal(), 'menyn Väntar på dig');
-  api.satBeslut();
-  const menyZeus = nod('beslutAntal').textContent;
   api.satRutt(api.rutt.vantar); await api.vantar();
   const flik = tal(/<span class="num">([^<]*)<\/span> beslut väntar på dig/, nod('vy').innerHTML, 'fliken Väntar på dig');
   api.satRutt(api.rutt.cockpit); await api.cockpit();
@@ -107,7 +105,8 @@ process.on('exit', () => { if (!klart) { console.error('test-v3-en-sanning: FEL,
   api.satRutt(api.rutt.idag); await api.idag();
   const idagHtml = nbsp(nod('vy').innerHTML);
   const idag = tal(/<p class="idag-tal"><span class="num">([^<]*)<\/span> beslut väntar på dig/, idagHtml, 'Idag, Beslut');
-  const vantande = { menyVantar, menyZeus, flik, startOversikt, startRubrik, karta, idag };
+  // Fas 2+3: menyn har ett antal, på Idag (#vantarAntal); #beslutAntal ritas inte längre.
+  const vantande = { menyVantar, flik, startOversikt, startRubrik, karta, idag };
   for (const [vy, v] of Object.entries(vantande)) assert.equal(v, String(VANTAR), 'väntande i ' + vy + ' är ' + v + ', källan säger ' + VANTAR + ' (' + JSON.stringify(vantande) + ')');
 
   // 2. Felkön: startsidan (FELKÖ), System, Drift (två ställen) och Zeus just nu visar count(*), aldrig listans 50.

@@ -47,13 +47,6 @@ function ofSkal(aktivId,rubrik,mening,kropp,under){
   +'<header class="of-huvud"><h1>'+esc(rubrik)+'</h1><p class="dampad">'+esc(mening)+'</p></header>'
   +kropp+(under?'<section class="of-under"><h2>Befintlig vy</h2>'+under+'</section>':'')+'</div>';
 }
-function ofFilterBeslut(ko,pred){
- if(typeof pred!=='function')return '';
- const rader=(Array.isArray(ko)?ko:[]).filter(pred);
- if(!rader.length)return '';
- try{return '<div class="beslut-lista">'+sorteraKo(rader).map(beslutKort).join('')+'</div>';}
- catch{return '<p class="dampad" role="alert">Beslutskorten kunde inte ritas. Öppna <a href="#beslut">beslutskön</a>.</p>';}
-}
 // M1: klar/mergad uppdrag räknas inte som pågående.
 function ofArAvklarat(lage){
  const l=String(lage||'');
@@ -238,7 +231,7 @@ function ofKort420(id,o,meta){
   ['Merge','läst','Mergade 24 h '+t(o.mergade_24h),'Redo okänt','Blockerade okänt']];
  return meta.kort||[];
 }
-function ofKropp(id,meta,bas,beslutHtml,{senaste=true}={}){
+function ofKropp(id,meta,bas,{senaste=true}={}){
  const matt=ofMattFor(id,meta,bas);
  const lageRader=bas.fel.length
   ?['Vissa källor kunde inte läsas ('+bas.fel.join(', ')+').','Siffror som saknas visas som okänt.','Inget räknas som noll vid läsfel.']
@@ -275,7 +268,7 @@ async function vyOmrade(id){
   innehall=byggarbeteHtml(data)+ofArbetsplan(data);
  }else{
   const bas=await ofLasBas(id);
-  innehall=ofKropp(id,meta,bas,ofFilterBeslut(bas.ko,meta.kalla));
+  innehall=ofKropp(id,meta,bas);
  }
  if(generation!==vyNummer||aktuellRutt?.id!==id)return;
  $('vy').innerHTML=ofSkal(id,meta.rubrik,meta.mening,innehall,'');
@@ -316,8 +309,7 @@ async function ofAterlaggOmrade(id){
  if(gen!==ofAterlaggGen[id])return;
  if(typeof aktuellRutt!=='undefined'&&aktuellRutt?.id!==id)return;
  const vyNu=$('vy');if(!vyNu||vyNu.querySelector?.('.of-skal'))return;
- const beslutHtml=ofFilterBeslut(bas.ko,meta.kalla);
- const kropp=ofKropp(id,meta,bas,beslutHtml);
+ const kropp=ofKropp(id,meta,bas);
  if(gen!==ofAterlaggGen[id])return;
  if(typeof aktuellRutt!=='undefined'&&aktuellRutt?.id!==id)return;
  if($('vy')!==vyNu||vyNu.querySelector?.('.of-skal'))return;

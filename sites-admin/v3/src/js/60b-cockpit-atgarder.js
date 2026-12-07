@@ -88,7 +88,7 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
  // varken korten eller antalen.
  const felKalla=new Set();
  for(const name of ['arbete','arenden','svar','ko','larm','agar'])if(!snapshot?.[name]||snapshot[name].fel||!Array.isArray(snapshot[name].data)){fel.push(snapshot?.[name]?.fel||name+' saknar underlag');felKalla.add(name);}
- const inaktuell=!!snapshot&&(snapshot.lastAt>now||now-snapshot.lastAt>60000);
+ const inaktuell=!!snapshot&&(!Number.isFinite(snapshot.lastAt)||snapshot.lastAt>now||now-snapshot.lastAt>60000);
  const arbete=snapshot?.arbete?.data||[],arenden=snapshot?.arenden?.data||[],svar=snapshot?.svar?.data||[];
  const koIds=new Set((ko||[]).map(b=>b.id)),brukade=new Set(),avslutadePr=new Set(),perPr=new Map();
  for(const a of arenden){const m=a.underlag;if(!ckAtgardMeta(m))continue;const old=perPr.get(m.pr);if(!old||Date.parse(m.kontrollerad_at)>Date.parse(old.kontrollerad_at))perPr.set(m.pr,m);}
@@ -205,7 +205,8 @@ function ckAtgardHtml(d){
  const tom=k=>'<p class="dampad">'+(b.fel.length?'Antalet är okänt.':'Inget i denna grupp i lästa källor.')+'</p>';
  return '<section class="ck-atgarder ck-beslut-stack" id="ckAtgarder" data-ck-k="atgarder" aria-live="polite"><h2>Åtgärder och väntan</h2>'
   +(b.fel.length?'<p role="alert">Okänt: '+esc(b.fel.join('. '))+'. Läsfel räknas aldrig som noll.</p>':'')
-  +(b.inaktuell&&!b.fel.length?'<p class="dampad" role="status">Underlaget lästes '+esc(tid(new Date(b.lastAt).toISOString())||'tidigare')+' och läses om med sidan.</p>':'')
+  // Samma ord som färskheten i 36-sanning.js: ett inaktuellt underlag inleds med "Inaktuellt · ".
+  +(b.inaktuell&&!b.fel.length?'<p class="dampad" role="status">Inaktuellt · underlaget lästes '+esc(Number.isFinite(b.lastAt)?tid(new Date(b.lastAt).toISOString())||'tidigare':'vid okänd tid')+' och läses om med sidan.</p>':'')
   +(b.saknade?'<p role="status">'+esc(b.saknade)+' saknade eller osynkade kö-/arbetsärenden. Zeus ansvarar för avstämningen.</p>':'')
   +'<section class="ck-atgard-grupp" aria-label="'+esc(nuNamn)+'"><h3>'+esc(nuNamn)+' · '+esc(antal('nu'))+'</h3>'
    +(b.grupper.nu.length?b.grupper.nu.map(ckAtgardKort).join(''):tom('nu'))+'</section>'

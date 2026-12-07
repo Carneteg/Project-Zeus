@@ -57,7 +57,7 @@ function idagProjektHtml(kalla){
 function idagHalsaHtml(kalla){
  let h='<section class="kort idag-del" id="idagHalsa" aria-labelledby="idagHalsaRubrik"><h2 id="idagHalsaRubrik">Hälsa</h2><ul class="idag-halsa">';
  const felko=kalla?alFelkoAntal(kalla):null;
- h+='<li><b>Felkön</b> <span class="num">'+esc(idagOkant(felko))+'</span> uppdrag</li>';
+ h+='<li><b>Felkön</b> <span class="num">'+esc(idagOkant(felko))+'</span> uppdrag'+(kalla?.reserv?' · <span class="dampad">'+esc(AL_RESERV_TEXT)+'</span>':'')+'</li>';
  const halsa=kalla?.halsa;
  h+='<li><b>Röda regler i hälsan</b> '+(halsa&&Array.isArray(halsa.regler)?'<span class="num">'+esc(idagOkant(halsa.roda))+'</span> av '+esc(String(halsa.regler.length))
    +(halsa.roda?': '+esc(halsa.regler.filter(r=>r.lage==='rott').map(r=>r.rubrik||r.regel).join(', ')):''):'okänt')+'</li>';
@@ -70,7 +70,7 @@ function idagHalsaHtml(kalla){
   }
  }else h+='<li><b>Körstatus</b> okänt'+(kalla?.drift?.fel?' ('+esc(kalla.drift.fel)+')':'')+'</li>';
  const t=alTak(kalla??null);
- h+='<li><b>Kostnad denna månad</b> '+esc(alBelopp(t.totaltak.forbrukat))+' förbrukat · '+esc(t.totaltak.etikett)+' '+esc(alBelopp(t.totaltak.tak))
+ h+='<li class="idag-kostnad"><b>Kostnad denna månad</b> '+esc(alBelopp(t.totaltak.forbrukat))+' förbrukat · '+esc(t.totaltak.etikett)+' '+esc(alBelopp(t.totaltak.tak))
   +' · '+esc(t.zeus.etikett)+' '+esc(alBelopp(t.zeus.tak))+'</li>';
  return h+'</ul><p class="idag-lankar"><a href="#teknik">Teknik →</a> <a href="#zeus">Läge och drift →</a> <a href="#ekonomi">Ekonomi →</a></p></section>';
 }
@@ -93,7 +93,7 @@ async function vyTeknik(){
  const bas=await ofLasBas('vakter');
  if(generation!==vyNummer||aktuellRutt?.id!=='teknik')return;
  const del=id=>{const meta=ofOmradeMeta(id);return '<section class="teknik-del" data-teknik="'+esc(id)+'"><h2>'+esc(meta.rubrik)+'</h2>'
-  +'<p class="dampad">'+esc(meta.mening)+' <a href="#'+esc(id)+'">Öppna '+esc(meta.rubrik)+' →</a></p>'+ofKropp(id,meta,bas,'',{senaste:false})+'</section>';};
+  +'<p class="dampad">'+esc(meta.mening)+' <a href="#'+esc(id)+'">Öppna '+esc(meta.rubrik)+' →</a></p>'+ofKropp(id,meta,bas,{senaste:false})+'</section>';};
  const vyer=MENY_TEKNIK.filter(id=>id!=='teknik').map(id=>'<li><a href="#'+esc(id)+'">'+esc(RUTT[id].etikett)+'</a> <span class="dampad">'+esc(RUTT[id].beskrivning)+'</span></li>').join('');
  $('vy').innerHTML=ofSkal('teknik','Teknik','Vakter, bygge och moln, granskning och PR. Allt tekniskt finns kvar och nås härifrån.',
   OF_TEKNIK_DELAR.map(del).join('')+'<section class="kort teknik-vyer" id="teknikVyer"><h2>Alla tekniska vyer</h2><ul>'+vyer+'</ul></section>','');

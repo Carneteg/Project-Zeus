@@ -83,6 +83,7 @@ function setup(data, klocka = null) {
 const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
 (async () => {
   const b0 = bas();
+  b0.agarlage.projekt[0].antal_vantar = 2; // ett tal som inte är 0, så att Idag visar källans värde
   b0.agarlage.drift = { delar: [{ del: 'worker', lage: 'inaktuell', detalj: 'ingen puls', kalla: 'agent_workers', kontrollerad_at: null, puls: 'vilar_eller_okand', varde: {} }], genererad_at: null, fel: null, kalla: 'prov' };
   const s = setup(b0);
   const { api, nod } = s;
@@ -98,6 +99,8 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   assert(idag.includes('<span class="num">5</span> beslut väntar på dig'), 'Beslut: källans antal');
   assert(idag.includes('href="#projektsida/' + P + '"') && idag.includes('Station 5 av 5 · Mål · Fas Validering (1)') && idag.includes('Motsägelse i data'), 'Projekt: station, fas och motsägelse ur källan');
   assert(idag.includes('<b>Felkön</b> <span class="num">90</span>') && idag.includes('vilar eller okänd puls') && !/1 jan/.test(idag), 'Hälsa: felkön och pulsen ur källan');
+  assert(idag.includes('väntar på dig: 2'), 'Projekt: projektets antal väntande ur källan (2)');
+  assert(/<b>Röda regler i hälsan<\/b> <span class="num">1<\/span> av 1: Nattpasset är rött|<b>Röda regler i hälsan<\/b> <span class="num">1<\/span> av 1/.test(idag), 'Hälsa: röda regler ur källan (1)');
   assert(!idag.includes('Behöver dig i'), 'ingen "Behöver dig i" på startsidan');
 
   // 2. Menyn har exakt fyra val, och varje rutt hör till ett av dem.
@@ -143,8 +146,8 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   assert(nbsp(teknik).includes('Öppna ärenden 53') && nbsp(teknik).includes('I dag 4') && nbsp(teknik).includes('Röd 1'), 'Teknikens tal ur källan');
   assert(!teknik.includes('Behöver dig i'), 'ingen "Behöver dig i" under Teknik');
   for (const id of ['vakter', 'bygge-moln', 'granskning-pr', 'ekonomi', 'ideer', 'portfolj']) {
-    const k = api.ofKropp(id, api.ofMeta(id), { ko: [], handelser: [], celler: [], agarlage: api.AL.data, fel: [] }, '<p>beslut</p>');
-    assert(!k.includes('Behöver dig i') && !k.includes('<p>beslut</p>'), id + ': "Behöver dig i" är borttagen');
+    const k = api.ofKropp(id, api.ofMeta(id), { ko: [{ kalla: 'budget', niva: 'projekt', id: P, rubrik: 'Ett beslut i kön' }], handelser: [], celler: [], agarlage: api.AL.data, fel: [] });
+    assert(!k.includes('Behöver dig i') && !k.includes('Ett beslut i kön'), id + ': "Behöver dig i" är borttagen');
   }
 
   // 5. Okänd källa: Idag säger "okänt", aldrig 0.
@@ -154,6 +157,15 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   const oi = nbsp(o.nod('vy').innerHTML);
   assert(oi.includes('<span class="num">okänt</span> beslut väntar på dig') && oi.includes('<b>Felkön</b> <span class="num">okänt</span>') && oi.includes('Projektens läge är okänt'), 'okänd källa ger okänt');
   assert(!/<span class="num">0<\/span>/.test(oi), 'aldrig 0 när källan är okänd');
+  const kostnad = /<li class="idag-kostnad">([\s\S]*?)<\/li>/.exec(oi);
+  assert(kostnad && kostnad[1].includes('okänt förbrukat') && kostnad[1].includes('Totaltak för hela Zeus okänt'), 'okänd källa: kostnaden är "okänt förbrukat", aldrig 0: ' + (kostnad && kostnad[1]));
+
+  // 6. Reserven (420 inte i drift): felkön är count och märks "räknat i sidan, 420 inte i drift".
+  const r = setup({ ...bas(), agarlage: null, agarlageFel: { code: 'PGRST202', message: 'Could not find the function' }, felkoCount: 90 });
+  await r.api.lasAgarlage({ tvinga: true });
+  r.api.satRutt(r.api.rutt.idag); await r.api.idag();
+  const ri = nbsp(r.nod('vy').innerHTML);
+  assert(/<b>Felkön<\/b> <span class="num">90<\/span> uppdrag · <span class="dampad">räknat i sidan, 420 inte i drift<\/span>/.test(ri), 'reserven märker felkön på Idag');
   klart = true;
   console.log('test-v3-fas23: ok (Idag i tre delar, fyra menyval, ' + api.RUTTER.length + ' rutter nås, Teknik slår ihop tre områden, projektets flikar Översikt och Teknik)');
 })().catch((e) => { console.error(e); process.exit(1); });

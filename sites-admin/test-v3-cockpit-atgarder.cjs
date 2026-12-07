@@ -32,7 +32,10 @@ test('ett beslut i kön med läst underlag säger aldrig att underlaget inte kun
  }
  const stale=c.project(d,s,NOW+120000);assert.equal(stale.inaktuell,true);assert.notEqual(stale.antal.nu,null,'inaktuellt ger inget okänt antal');
  c.set({...s,lastAt:NOW-120000});const h=c.html(d);
- assert(!h.includes('Underlaget kunde inte läsas')&&h.includes('Underlaget lästes'),'vyn säger inaktuellt, inte läsfel');
+ assert(!h.includes('Underlaget kunde inte läsas')&&h.includes('Inaktuellt · underlaget lästes'),'vyn säger "Inaktuellt · ", som färskheten i 36-sanning.js, inte läsfel');
+ // Härdning: en läsning utan giltig tid räknas som inaktuell, och vyn skriver ingen påhittad tid.
+ const utanTid=c.project(d,{...s,lastAt:NaN},NOW);assert.equal(utanTid.inaktuell,true,'en läsning utan giltig tid är inaktuell');
+ c.set({...s,lastAt:NaN});assert(c.html(d).includes('Inaktuellt · underlaget lästes vid okänd tid'),'okänd lästid står som okänd');
  const fel=c.project(d,{...s,svar:{data:null,fel:'Tidigare godkännanden kunde inte läsas fullständigt'}},NOW),k2=fel.grupper.kommande.find(r=>r.id==='beslut-'+UUID);
  assert(k2&&k2.blockerare==='Underlaget kunde inte läsas (ägarsvaren)','ett verkligt läsfel i ägarsvaren sägs, med källan');
 });
