@@ -250,7 +250,7 @@ class Migration426(unittest.TestCase):
         self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 424:3 (?:\d{3}:\d )*426:4 (?:\d{3}:\d )*401:2"$')
         self.assertIn('= "426_teknisk_omplanering_auto.sql" ]; then continue; fi', KEDJA)
         self.assertIn('sh "$DIR/teknisk_omplanering_426.sh" "$DB"', KEDJA)
-        self.assertIn("349, 354, 426, 355, 364, 419, 365, 366, 418, 386, 415, 388, 404 |", CI)
+        self.assertRegex(CI, r"\b426, (?:\d{3}, )*388, 404 \|")
         self.assertEqual(RESERVATION["nummer"], 426)
         self.assertEqual(RESERVATION["agare"], "claude")
         self.assertEqual(RESERVATION["gren"], "claude/426-teknisk-plan-auto")

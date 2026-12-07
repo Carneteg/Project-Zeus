@@ -951,6 +951,13 @@
       "kalla": "Tobias i projektets tidslinje 2026-12-07 17:20 CET, ordagrant: \"427 drift-ja b02716868e431ae07b66b8fa8fbf723bee5687144a658d1ab21c877ae9f137ad\". Summan är SQL-filen på main 204b2343 (PR #1411, squash efter fristående GODKÄNN på exakt head c2dac01a och grön CI); ändras SQL krävs nytt ja. 427: omplaneringen efter byggarens stopp fungerar med baslinje, utan ägarfråga. Driftordning: efter 424. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "b02716868e431ae07b66b8fa8fbf723bee5687144a658d1ab21c877ae9f137ad",
       "rollback_sha256": "5993d749459c4551ab270706ffa60948cb5066d043c6f8ab65af9645468faf68"
+    },
+    "425": {
+      "datum": "2026-12-07",
+      "citat": "gör steg 1 och 2",
+      "kalla": "Stående drift-ja enligt AUTONOMI.md, ändring 2026-12-07 (Tobias 2026-12-07 18.42 CET, ordagrant: \"gör steg 1 och 2\"). 425 rör inget på C-listan och är inte destruktiv. Summan är SQL-filen på main d2f4b6be (PR #1404, squash efter fristående Deltagranskning GODKÄNN på exakt head dbfd07d8 och grön obligatorisk CI inklusive databaskedjan med 425:s slutprov). 425: projektledaren agerar på tekniska kort. Ändras SQL krävs ny post med ny summa. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "b87f4c0417820b0322638bb859210905d12674f41bb00810b435af69e6f903e7",
+      "rollback_sha256": "2b991f0008b697e400c505a37108cf0e2743831db2e7e431cdc6246c8cc8902e"
     }
   },
   "readback_environment_audit": {
