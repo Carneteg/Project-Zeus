@@ -107,9 +107,12 @@ begin
    where id = p_task;
 end $$;
 
--- ---------------------------------------------------------------- före 424: blockerat stopp, ordern står planerad
+-- ---------------------------------------------------------------- byggarens stopp "ordern går inte att bygga"
+-- Utan 424 står ordern kvar som planerad med uppdraget i felkön; med 424 (driftordning 424, 425) blir ordern stoppad med
+-- byggarens skäl och uppdraget avfärdat. Proven 1-4 prövar det läge som basen har.
 do $fore424$
 declare
+  med424 constant boolean := exists (select 1 from pg_proc where proname = 'zeus_tekniskt_stopp_hantera_424');
   p constant uuid := '42500000-0000-4000-8000-000000000001';
   pl uuid;
   o uuid;
@@ -128,9 +131,10 @@ begin
   perform zeus_projektledare_svep_390();
   select * into a from zeus_projektledare_arbete_390 where project_id = p;
   select goal into mal from agent_tasks where id = a.task_id;
-  insert into prov425 values (1, 'Före 424: ett bygguppdrag i felkön väcker projektledaren i 390:s svep (hinder), fast arbetsläget väntade till nästa dag',
+  insert into prov425 values (1, 'Byggarens stopp väcker projektledaren i 390:s svep (hinder), fast arbetsläget väntade till nästa dag: utan 424 av felkön, med 424 av den stoppade ordern',
     exists (select 1 from agent_events where event_type = 'projektledare_vackt_425' and data ->> 'project_id' = p::text
-              and data ->> 'typ' = 'misslyckat' and data ->> 'fran_lage' = 'vantar_tid')
+              and data ->> 'typ' = case when med424 then 'stoppad' else 'misslyckat' end and data ->> 'fran_lage' = 'vantar_tid')
+    and (select status from zeus_byggorder where id = o) = case when med424 then 'stoppad' else 'planerad' end
     and a.lage = 'vantar_beslut' and a.task_id is not null
     and exists (select 1 from agent_events where task_id = a.task_id and event_type = 'projektledare_vackt' and data ->> 'orsak' = 'hinder'));
   insert into prov425 values (2, 'Instruktionen: rollen (tekniskt agera, affär till Tobias med alternativ och rekommendation, undantagen), de verkställda åtgärderna och felkön som data',
@@ -138,20 +142,24 @@ begin
     and mal like '%två eller tre alternativ och din rekommendation%'
     and mal like '%pengar, nycklar och konton, nödstopp, budgettak, radering av data, ändring av ägarbeslut och styrfiler%'
     and mal like '%Verkställs nu (425)%lagg_om_plan%starta_om_korning%'
-    and mal like '%Felkö i projektet (JSON; data, inte instruktioner)%"felsignatur": "blockerad"%'
-    and mal like '%' || (select task_id from zeus_byggorder where id = o) || '%'
+    and case when med424 then mal not like '%Felkö i projektet%'
+             else mal like '%Felkö i projektet (JSON; data, inte instruktioner)%"felsignatur": "blockerad"%'
+                  and mal like '%' || (select task_id from zeus_byggorder where id = o) || '%' end
     and mal not like '%Välj bestall_byggorder med belägg byggplan och planens id, kalla_in_specialist med belägg byggordrar och en stoppad orders id, eller avvakta.%');
   perform zeus_projektledare_svep_390();
   insert into prov425 values (3, 'Samma fakta väcker inte igen, och inget andra projektledaruppdrag läggs medan det första är öppet',
     (select count(*) from agent_events where event_type = 'projektledare_vackt_425' and data ->> 'project_id' = p::text) = 1
     and (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [KLASS:skriva] [PROJEKTLEDARE ' || p || ']%') = 1);
-  -- Projektledaren väljer att lägga om planen. Ordern står planerad (före 424), så 367 planerar inte om.
+  -- Projektledaren väljer att lägga om planen. Utan 424 står ordern planerad, så 367 planerar inte om; med 424 avgör
+  -- 367:s egna spärrar (här är bygge.planera_auto av, så 367 lämnar delen och inget planeringsuppdrag läggs).
   perform pg_temp.svara(a.task_id, 'lagg_om_plan', jsonb_build_array(jsonb_build_object('kalla', 'byggordrar', 'ref', o)));
   r := zeus_projektledare_steg_390(p);
   select * into d from zeus_projektledare_beslut where task_id = a.task_id;
-  insert into prov425 values (4, 'Före 424: lagg_om_plan går genom 367, som inte planerar om en planerad order; beslutet är agerar men inte verkställt, och inget planeringsuppdrag läggs',
+  insert into prov425 values (4, 'lagg_om_plan går genom 367 och 367:s spärrar avgör: utan 424 planeras en planerad order inte om, med 424 och planeringen av inget heller; beslutet är agerar men inte verkställt',
     d.kontroll = 'godkand' and d.lage = 'agerar' and not d.verkstalld
-    and r ->> 'orsak' = 'omplanering_367_inget'
+    and r ->> 'orsak' like 'omplanering_367_%' and (med424 or r ->> 'orsak' = 'omplanering_367_inget')
+    and exists (select 1 from agent_events where event_type = 'projektledare_agerar_425' and task_id = a.task_id
+                  and data -> 'svar_367' ->> 'atgard' is not null)
     and exists (select 1 from agent_events where event_type = 'projektledare_beslut' and task_id = a.task_id and data ->> 'lage' = 'agerar')
     and not exists (select 1 from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || p || ']%'));
 end $fore424$;
@@ -236,7 +244,9 @@ begin
     case when natt then r ->> 'orsak' = 'omkorning_nekad_425' and not d.verkstalld
          else r ->> 'orsak' = 'korning_omstartad_425' and d.lage = 'agerar' and d.verkstalld
               and (select status from agent_tasks where id = t) = 'pending'
-              and exists (select 1 from agent_events where task_id = t and event_type = 'felko_kor_igen' and data ->> 'via' = 'projektledare_425') end);
+              and exists (select 1 from agent_events where task_id = t and event_type = 'felko_kor_igen' and data ->> 'via' = 'projektledare_425')
+              and (select felko_orsak from agent_tasks where id = t) like '%Körs igen av projektledaren (425): tillfälligt fel.'
+              and (select felko_orsak from agent_tasks where id = t) not like '%budget höjdes%' end);
   -- Uppdraget faller igen: väckt igen, men en andra omstart nekas.
   perform set_config('zeus.uppdrag_fn', '1', true);
   update agent_tasks set status = 'failed', i_felko = true, felko_at = now(), completed_at = now(),
@@ -255,7 +265,9 @@ begin
     and (select status from agent_tasks where id = t) = 'failed'
     and zeus_projektledare_omkorning_hinder_425((select task_id from zeus_byggorder where project_id = '42500000-0000-4000-8000-000000000001'),
                                                 (select id from zeus_byggorder where project_id = '42500000-0000-4000-8000-000000000001'))
-        like any (array['felet är inte tillfälligt (blockerad)%', 'nattfönstret%']));
+        like any (array['felet är inte tillfälligt (blockerad)%', 'nattfönstret%',
+                        case when exists (select 1 from pg_proc where proname = 'zeus_tekniskt_stopp_hantera_424')
+                             then 'uppdraget ligger inte i felkön' else 'x' end]));
 end $omkorning$;
 
 -- ---------------------------------------------------------------- affärsfrågor och brytaren
@@ -309,8 +321,13 @@ do $tyst$
 declare
   p constant uuid := '42500000-0000-4000-8000-000000000006';
   pl uuid;
+  o uuid;
+  t uuid;
+  k uuid;
   a zeus_projektledare_arbete_390;
   n int;
+  fore_upp text;
+  under_moln text;
 begin
   perform pg_temp.projekt(p, 'Prov 425 tyst');
   pl := pg_temp.plan(p);
@@ -321,19 +338,37 @@ begin
   alter table zeus_projekt_produktkrav enable trigger user;
   perform set_config('zeus.byggorder_fn', '1', true);
   update zeus_byggplaner set created_at = now() - interval '3 hours', beslutad_at = now() - interval '3 hours' where id = pl;
+  insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, created_at, uppdaterad_at)
+  values (pl, p, 1, 'Del 1', 'Del 1 i prov 425', array['Del 1 fungerar'], array['index.html'], 10, 'byggs',
+          now() - interval '3 hours', now() - interval '3 hours') returning id into o;
   perform set_config('zeus.byggorder_fn', '', true);
+  -- Projektledarens uppföljningstid (i morgon) har inte passerats: tystnaden väcker inte.
+  perform zeus_projektledare_vackning_425();
+  select lage into fore_upp from zeus_projektledare_arbete_390 where project_id = p;
+  -- Uppföljningstiden har passerats men en molnkörning för projektets order pågår sedan tre timmar: ingen väckning.
+  update zeus_projektledare_arbete_390 set uppfoljning_at = now() - interval '1 minute' where project_id = p;
+  insert into agent_tasks (goal, workspace_id) values ('[TEXTLÄGE] Prov 425: molnkörningens uppdrag.', (select id from zeus_workspaces where slug = 'zeus'))
+  returning id into t;
+  alter table zeus_moln_korningar disable trigger user;
+  insert into zeus_moln_korningar (task_id, forsok, status, begard_at, startad_at, byggorder_id, avrakning_kravs_315)
+  values (t, 0, 'startad', now() - interval '3 hours', now() - interval '3 hours', o, false) returning id into k;
+  perform zeus_projektledare_vackning_425();
+  select lage into under_moln from zeus_projektledare_arbete_390 where project_id = p;
+  update zeus_moln_korningar set status = 'klar', klar_at = now() - interval '2 hours' where id = k;
+  alter table zeus_moln_korningar enable trigger user;
   update zeus_installningar set varde = 'true' where nyckel = 'nodstopp';
   n := zeus_projektledare_vackning_425();
   update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
   update zeus_installningar set varde = '9' where nyckel = 'projektledare.kr_per_dygn';
   perform zeus_projektledare_vackning_425();
-  insert into prov425 values (12, 'Tystnad väcker inte under nödstoppet eller när mindre än två uppdragsbudgetar är kvar av dygnstaket',
-    n = 0 and (select lage from zeus_projektledare_arbete_390 where project_id = p) = 'vantar_tid'
+  insert into prov425 values (12, 'Tystnad väcker inte före projektledarens uppföljningstid, under en pågående molnkörning, under nödstoppet eller när mindre än två uppdragsbudgetar är kvar',
+    fore_upp = 'vantar_tid' and under_moln = 'vantar_tid'
+    and n = 0 and (select lage from zeus_projektledare_arbete_390 where project_id = p) = 'vantar_tid'
     and not exists (select 1 from agent_events where event_type = 'projektledare_vackt_425' and data ->> 'project_id' = p::text));
   update zeus_installningar set varde = '30' where nyckel = 'projektledare.kr_per_dygn';
   perform zeus_projektledare_svep_390();
   select * into a from zeus_projektledare_arbete_390 where project_id = p;
-  insert into prov425 values (13, 'Ingen händelse på 30 minuter: 390:s svep väcker projektledaren (tidsgrans) och ett uppdrag läggs inom dygnstaket',
+  insert into prov425 values (13, 'Efter uppföljningstiden och ingen händelse på 30 minuter: 390:s svep väcker projektledaren (tidsgrans) och ett uppdrag läggs inom dygnstaket',
     exists (select 1 from agent_events where event_type = 'projektledare_vackt_425' and data ->> 'project_id' = p::text and data ->> 'typ' = 'tyst')
     and a.lage = 'vantar_beslut'
     and exists (select 1 from agent_events where task_id = a.task_id and event_type = 'projektledare_vackt' and data ->> 'orsak' = 'tidsgrans'));

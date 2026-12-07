@@ -2911,8 +2911,8 @@ if hoppa 421; then :; elif ! sh "$DIR/radslag_teknik_421.sh" "$DB"; then echo "p
 # (ägaren 2026-12-07). På en egen driftlik bas (382–418 som 420:s, och 420, 415, 419, 416, 421, 417 som i drift):
 # självtestet 8/8 utan rader, beteendet 14/14 (väckning genom 390:s svep, rollen i instruktionen, lagg_om_plan genom 367
 # före och efter 424, starta_om_korning en gång, fraga_agaren och brytaren av ger skugga, nödstopp och dygnstak, minnet),
-# gröna sviter förblir gröna, återställningen ger före-lägets schema och sex mutationer fälls
-# (tests/db/projektledare_agerar_425.sh).
+# gröna sviter förblir gröna, återställningen ger före-lägets schema, åtta mutationer fälls, och samma prov med 424
+# installerat först när 424:s SQL finns (driftordning 424, 425) (tests/db/projektledare_agerar_425.sh).
 if hoppa 425; then :; elif ! sh "$DIR/projektledare_agerar_425.sh" "$DB"; then echo "prov 425 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do

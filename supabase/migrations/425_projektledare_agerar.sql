@@ -27,7 +27,10 @@
 --      vantar_arende utom 390:s tekniska ärende, eller redo; inga fel i rad) väcks när, efter senaste väckningen:
 --        a. ett bygg- eller planeringsuppdrag i projektet misslyckats eller hamnat i felkön (status failed eller i_felko),
 --        b. en byggorder i projektet blivit stoppad (424:s läge efter ett tekniskt stopp; före 424 fångas samma stopp av a),
---        c. projektet inte haft någon händelse på 30 minuter (beslut, order, plan, uppdrag) och ingen ägarfråga väntar.
+--        c. projektledarens egen uppföljningstid (uppfoljning_at, annars nasta_at) har passerats i läget vantar_tid eller
+--           vantar_order, projektet inte haft någon händelse på 30 minuter (beslut, order, plan, uppdrag, molnkörning),
+--           ingen molnkörning pågår, inget specialistärende (kalla projektledare eller projektledare_fel) väntar och ingen
+--           ägarfråga väntar. Avvakta, ett väntande ärende och ett pågående bygge tas alltså aldrig över av tystnaden.
 --      Väckt betyder: läget redo, vackt_av hinder (a, b) eller tidsgrans (c), nasta_at nu och händelsen
 --      projektledare_vackt_425. Samma svep tar sedan steget: 377:s zeus_projektledare_vack lägger uppdraget med alla sina
 --      spärrar oförändrade (nödstopp, aktivt projekt, högst ett öppet projektledaruppdrag per projekt, dygnstaket
@@ -58,8 +61,8 @@
 -- Inte i 425: fraga_agaren läggs fortfarande inte i beslutskön (zeus_agarbeslut) av projektledaren; beslutet med
 -- alternativ och rekommendation står i zeus_projektledare_beslut (oförändrat sedan 377/390). Projekt som inte är
 -- anslutna till 390 (ingen rad i zeus_projektledare_arbete_390) väcks inte. publicera, aterstall, stang_inaktuell_pr och
--- lagg_om_byggorder verkställs inte. 243:s zeus_byggorder_kor_igen skriver sin vanliga felko_orsak-text ("Körs igen:
--- orderns budget höjdes (229, projektledare_425)"); funktionen ändras inte.
+-- lagg_om_byggorder verkställs inte. 243:s zeus_byggorder_kor_igen ändras inte; dess felko_orsak-text om en höjd budget
+-- byts efteråt mot "Körs igen av projektledaren (425): tillfälligt fel." för just projektledarens omkörning.
 --
 -- Ersätter (md5(pg_get_functiondef), lika i drift och i den driftlika kedjan 2026-12-07):
 --   zeus_projektledare_steg_390(uuid)          6742daf2ff1ec8d81d44301cc8607157 -> 3ffadf93e257c9716f887aaf93d3fcbb
@@ -374,6 +377,13 @@ begin
         v_orsak := 'omkorning_nekad_425';
       elsif public.zeus_byggorder_kor_igen(t.id, o.id, false, 'projektledare', 'projektledare_425') then
         v_orsak := 'korning_omstartad_425';
+        -- 243 skriver sin text om en höjd budget; ingen budget höjdes, så texten rättas för just denna omkörning.
+        perform set_config('zeus.uppdrag_fn', '1', true);
+        update public.agent_tasks
+           set felko_orsak = replace(felko_orsak, ' Körs igen: orderns budget höjdes (229, projektledare_425).',
+                                     ' Körs igen av projektledaren (425): tillfälligt fel.')
+         where id = t.id;
+        perform set_config('zeus.uppdrag_fn', '', true);
       else
         v_orsak := 'omkorning_gick_inte_425';
       end if;
@@ -483,7 +493,7 @@ begin
   for a in select * from public.zeus_projektledare_arbete_390 x
             where x.lage in ('vantar_tid', 'vantar_order', 'vantar_arende', 'redo')
               and not (x.lage = 'vantar_arende' and x.orsak = 'tekniskt_arende_aktivt')
-              and x.fel_i_rad = 0 and x.nasta_at > now()
+              and x.fel_i_rad = 0
             order by x.project_id for update skip locked
   loop
     continue when not exists (select 1 from public.board_projects b where b.id = a.project_id and b.status = 'aktiv')
@@ -511,9 +521,19 @@ begin
     v_kvar := coalesce((public.zeus_projektledare_kvar(a.project_id) ->> 'kvar')::numeric, 0);
     if v_typ is not null and v_kvar < v_budget then
       v_typ := null;  -- dygnstaket: 377 lägger inget; nästa dygn väcker samma fakta (högst ett dygn bakåt).
-    elsif v_typ is null then
-      -- c. ingen händelse på 30 minuter, ingen ägarfråga väntar, och utrymme kvar för ett stopp efter väckningen
+    elsif v_typ is null and a.lage in ('vantar_tid', 'vantar_order')
+          and now() >= coalesce(a.uppfoljning_at, a.nasta_at)
+          and not exists (select 1 from public.zeus_moln_korningar k join public.zeus_byggorder o on o.id = k.byggorder_id
+                           where o.project_id = a.project_id and k.status in ('begard', 'startad'))
+          and not exists (select 1 from public.zeus_arende z where z.project_id = a.project_id
+                           and z.kalla in ('projektledare', 'projektledare_fel') and z.status in ('oppen', 'pagar')) then
+      -- c. först när projektledarens egen uppföljningstid har passerats, aldrig under en pågående molnkörning eller
+      --    medan ett specialistärende väntar: ingen händelse på 30 minuter, ingen ägarfråga väntar, och utrymme kvar för
+      --    ett stopp efter väckningen
       v_senast := greatest(v_sedan,
+        (select max(greatest(k.begard_at, k.dispatchad_at, k.startad_at, k.klar_at))
+           from public.zeus_moln_korningar k join public.zeus_byggorder o on o.id = k.byggorder_id
+          where o.project_id = a.project_id),
         (select max(d.created_at) from public.zeus_projektledare_beslut d where d.project_id = a.project_id),
         (select max(o.uppdaterad_at) from public.zeus_byggorder o where o.project_id = a.project_id),
         (select max(greatest(pl.created_at, pl.beslutad_at, pl.klar_at)) from public.zeus_byggplaner pl
@@ -671,10 +691,10 @@ declare
     '2. källorna: de ersatta funktionerna har 425:s källa, checkarna tillåter skugga och agerar och verkstalld bara i agerar, triggern och brytaren finns',
     '3. läget: en teknisk åtgärd i ett anslutet projekt med brytaren på blir agerar; fraga_agaren, publicera, ett nekat beslut, ett skuggprov, ett oanslutet projekt och brytaren av blir skugga',
     '4. verkställt: bara verkstalld false -> true i läget agerar via 425:s väg; utan inställningen, i skuggläge och med en annan kolumn nekas ändringen',
-    '5. väckningen: en stoppad order och ett uppdrag i felkön väcker en gång (hinder), tystnad i 30 minuter väcker (tidsgrans); inget under nödstoppet, med en väntande ägarfråga eller utan dygnstak',
+    '5. väckningen: en stoppad order och ett uppdrag i felkön väcker en gång (hinder), tystnad i 30 minuter efter uppföljningstiden väcker (tidsgrans); inget under nödstoppet, före uppföljningstiden, med ett väntande specialistärende eller en väntande ägarfråga eller utan dygnstak',
     '6. instruktionen: ansvarsfördelningen (tekniskt agera, affär till Tobias med alternativ och rekommendation, undantagen) och åtgärderna efter brytaren',
     '7. minnet: planeringsmålet har projektets stopp och byggjournalen före kraven, rensat, och inget stycke utan stopp',
-    '8. omkörningen: ett blockerat stopp, ett uppdrag utanför felkön och en andra omstart nekas; ett tillfälligt fel i en godkänd plan godtas'];
+    '8. omkörningen: ett fel som inte är tillfälligt (stegtak), ett uppdrag utanför felkön och en andra omstart nekas; ett tillfälligt fel i en godkänd plan godtas'];
   fel text[] := array_fill(null::text, array[8]);
   rulla constant text := 'zeus_selftest_425_del';
   v text;
@@ -882,6 +902,25 @@ begin
     update zeus_byggplaner set created_at = now() - interval '3 hours' where id = pl;
     update zeus_byggorder set uppdaterad_at = now() - interval '3 hours', created_at = now() - interval '3 hours' where id = o1;
     perform set_config('zeus.byggorder_fn', '', true);
+    -- Projektledarens egen uppföljningstid (avvakta till i morgon) går före tystnaden.
+    perform zeus_projektledare_vackning_425();
+    if (select lage from zeus_projektledare_arbete_390 where project_id = pid) <> 'vantar_tid' then
+      fel[5] := coalesce(fel[5] || '; ', '') || 'tystnad väckte före projektledarens uppföljningstid';
+    end if;
+    update zeus_projektledare_arbete_390 set nasta_at = now() - interval '1 minute', uppfoljning_at = now() - interval '1 minute'
+     where project_id = pid;
+    begin
+      insert into zeus_arende (klass, kalla, signatur, rubrik, beskrivning, status, ansvarig, nasta_atgard, project_id)
+      values ('arbete', 'projektledare', 'selftest425:' || pid, 'Självtest 425: specialistärende', 'Självtest 425: ett ärende väntar.',
+              'oppen', 'codex', 'Utred.', pid);
+      perform zeus_projektledare_vackning_425();
+      if (select lage from zeus_projektledare_arbete_390 where project_id = pid) <> 'vantar_tid' then
+        fel[5] := coalesce(fel[5] || '; ', '') || 'tystnad väckte medan ett specialistärende väntade';
+      end if;
+      raise exception 'zeus_selftest_425_inre';
+    exception when others then
+      if sqlerrm <> 'zeus_selftest_425_inre' then fel[5] := coalesce(fel[5] || '; ', '') || sqlerrm; end if;
+    end;
     update zeus_installningar set varde = '15' where nyckel = 'projektledare.kr_per_dygn';
     perform zeus_projektledare_vackning_425();
     if (select lage from zeus_projektledare_arbete_390 where project_id = pid) <> 'vantar_tid' then
@@ -895,7 +934,8 @@ begin
       fel[5] := coalesce(fel[5] || '; ', '') || 'tystnad i 30 minuter väckte inte';
     end if;
     -- En väntande ägarfråga: tystnaden väcker inte.
-    update zeus_projektledare_arbete_390 set lage = 'vantar_tid', nasta_at = now() + interval '1 day', vackt_av = 'tidsgrans' where project_id = pid;
+    update zeus_projektledare_arbete_390 set lage = 'vantar_tid', nasta_at = now() - interval '1 minute',
+           uppfoljning_at = now() - interval '1 minute', vackt_av = 'tidsgrans' where project_id = pid;
     update agent_events set created_at = now() - interval '2 hours' where event_type = 'projektledare_vackt_425' and data ->> 'project_id' = pid::text;
     insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, project_id, beslutsklass, kategori, status)
     values ('ovrigt', 'Självtest 425: väntande fråga', 'Självtest 425: en väntande ägarfråga.', 'Ja.', 'Nej.', 'prov', pid, 'affar',
@@ -922,7 +962,7 @@ begin
     if (select lage from zeus_projektledare_arbete_390 where project_id = pid) <> 'vantar_tid' then
       fel[5] := coalesce(fel[5] || '; ', '') || 'samma stopp väckte två gånger';
     end if;
-    -- Ett bygguppdrag i felkön väcker (före 424: ordern står planerad).
+    -- Ett bygguppdrag i felkön väcker (ett fel som 424 inte rör; ordern står planerad).
     update agent_events set created_at = now() - interval '2 hours' where event_type = 'projektledare_vackt_425' and data ->> 'project_id' = pid::text;
     perform set_config('zeus.byggorder_fn', '1', true);
     update zeus_byggorder set status = 'planerad', uppdaterad_at = now() - interval '3 hours' where id = o1;
@@ -932,7 +972,7 @@ begin
     perform set_config('zeus.projekt_fn', '', true);
     perform set_config('zeus.uppdrag_fn', '1', true);
     update agent_tasks set status = 'failed', i_felko = true, felko_at = now() - interval '1 minute', completed_at = now() - interval '1 minute',
-           error = 'Bygget stoppades: byggaren stoppade: ordern går inte att bygga: prov' where id = t1;
+           error = 'Stoppad vid stegtak: prov' where id = t1;
     perform set_config('zeus.uppdrag_fn', '', true);
     perform zeus_projektledare_vackning_425();
     if (select lage || '/' || vackt_av || '/' || orsak from zeus_projektledare_arbete_390 where project_id = pid) <> 'redo/hinder/vackt_425_misslyckat' then
@@ -1023,11 +1063,11 @@ begin
     perform set_config('zeus.byggorder_fn', '', true);
     perform set_config('zeus.uppdrag_fn', '1', true);
     update agent_tasks set status = 'failed', i_felko = true, felko_at = now(), completed_at = now(),
-           error = 'Bygget stoppades: byggaren stoppade: ordern går inte att bygga: prov' where id = t1;
+           error = 'Stoppad vid stegtak: prov' where id = t1;
     perform set_config('zeus.uppdrag_fn', '', true);
     v := zeus_projektledare_omkorning_hinder_425(t1, o1);
-    if coalesce(v, '') not like 'felet är inte tillfälligt (blockerad)%' then
-      fel[8] := 'ett blockerat stopp: ' || coalesce(v, 'godtogs');
+    if coalesce(v, '') not like 'felet är inte tillfälligt (stegtak)%' then
+      fel[8] := 'ett stopp som inte är tillfälligt: ' || coalesce(v, 'godtogs');
     end if;
     perform set_config('zeus.uppdrag_fn', '1', true);
     update agent_tasks set error = 'Bygget stoppades: tidsgränsen för bygget passerades' where id = t1;

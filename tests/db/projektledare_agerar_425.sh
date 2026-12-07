@@ -10,7 +10,11 @@
 #    starta_om_korning en gång för ett miljöfel, fraga_agaren och brytaren av ger skugga, nödstopp och dygnstak, minnet.
 # 3. Inga självtester som var gröna före 425 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 425 igen ger 8/8.
-# 5. Mutationsprov: sex ändringar i 425 fälls (av självtestet vid installationen eller av beteendet).
+# 5. Mutationsprov: åtta ändringar i 425 fälls (av självtestet vid installationen eller av beteendet).
+# 6. Driftordningen 424, 425: på samma bas med 424 installerad först ger 425 självtestet 8/8 utan rader, beteendet 14/14
+#    (proven 1-4 i 424:s läge), inga gröna sviter blir röda, och återställningen ger 424:s schema. 424:s SQL läses ur
+#    supabase/migrations/424_tekniskt_stopp_omplanering.sql när den finns i repot, annars ur ZEUS_424_SQL (bara lokalt,
+#    medan 424 inte är mergad); saknas båda skrivs att läget hoppades över.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '425 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -160,4 +164,40 @@ mutera m5 "  elsif d.lage is distinct from 'agerar' or not public.zeus_projektle
   "  elsif false then"
 mutera m6 "  select coalesce(p_atgard in ('bestall_byggorder', 'kalla_in_specialist', 'lagg_om_plan', 'starta_om_korning', 'avvakta'), false)" \
   "  select coalesce(p_atgard in ('bestall_byggorder', 'kalla_in_specialist', 'lagg_om_plan', 'starta_om_korning', 'avvakta', 'fraga_agaren'), false)"
-echo '425 OK: sex mutationer fälls'
+mutera m7 "          and now() >= coalesce(a.uppfoljning_at, a.nasta_at)" "          and true"
+mutera m8 "                           where o.project_id = a.project_id and k.status in ('begard', 'startad'))" \
+  "                           where o.project_id = a.project_id and false)"
+echo '425 OK: åtta mutationer fälls'
+
+# ---------------------------------------------------------------- 6. läget med 424 (driftordning 424, 425)
+S424="$REPO/supabase/migrations/424_tekniskt_stopp_omplanering.sql"
+[ -f "$S424" ] || S424=${ZEUS_424_SQL:-}
+if [ -z "$S424" ]; then
+  echo '425: 424 finns inte i repot och ZEUS_424_SQL är inte satt; läget med 424 hoppades över'
+else
+  [ -f "$S424" ] || fel "424:s SQL saknas: $S424"
+  D4="${DB}_m424"
+  kopia "${DB}_fore" "$D4"
+  inst "$D4" "$S424" '424 gick inte att installera i basen'
+  test "$($Q -At -d "$D4" -c "select exists (select 1 from pg_proc where proname = 'zeus_tekniskt_stopp_hantera_424')")" = t \
+    || fel '424 saknas efter installationen'
+  schema "$D4" >"$TMP/fore424.sql"
+  GRONA_424=$(grona "$D4")
+  inst "$D4" "$M" '425 gick inte att installera efter 424'
+  FORE4=$(rader "$D4")
+  r=$(svit "$D4" zeus_selftest_projektledare_agerar_425)
+  test "$r" = 8/8 || { $Q -d "$D4" -c "select * from zeus_selftest_projektledare_agerar_425()" >&2; fel "självtestet efter 424: $r"; }
+  test "$(rader "$D4")" = "$FORE4" || fel 'självtestet efter 424 lämnade rader kvar'
+  beteende "$D4" "$TMP/prov424" || { cat "$TMP/prov424" >&2; fel 'beteendeprovet efter 424 föll'; }
+  test "$(antal_ok "$TMP/prov424")" = $ANTAL || { cat "$TMP/prov424" >&2; fel "beteendeprovet efter 424 gav inte $ANTAL/$ANTAL"; }
+  test "$(rader "$D4")" = "$FORE4" || fel 'beteendeprovet efter 424 lämnade rader kvar'
+  for s4 in $GRONA_424; do
+    r=$(svit "$D4" "$s4")
+    [ "${r%/*}" = "${r#*/}" ] || fel "självtestet $s4 var grönt med 424 och är $r efter 425"
+  done
+  inst "$D4" "$A" 'återställningen efter 424 gick inte'
+  schema "$D4" >"$TMP/efter424.sql"
+  diff -q "$TMP/fore424.sql" "$TMP/efter424.sql" >/dev/null || { diff "$TMP/fore424.sql" "$TMP/efter424.sql" | head -20 >&2; fel 'återställningen efter 424 gav inte 424:s schema'; }
+  dropdb --if-exists -- "$D4" >/dev/null 2>&1 || true
+  echo "425 OK: med 424 installerad först: självtestet 8/8, beteendet $ANTAL/$ANTAL, inga gröna sviter röda, återställningen ger 424:s schema"
+fi

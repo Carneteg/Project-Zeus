@@ -122,6 +122,7 @@ class Migration425(unittest.TestCase):
         self.assertIn("public.zeus_stopp_omplanera_367(o.id)", agera)
         self.assertIn("public.zeus_byggorder_kor_igen(t.id, o.id, false, 'projektledare', 'projektledare_425')", agera)
         self.assertIn("v_detalj := public.zeus_projektledare_omkorning_hinder_425(t.id, o.id);", agera)
+        self.assertIn("' Körs igen av projektledaren (425): tillfälligt fel.'", agera)
         self.assertIn("elsif d.lage is distinct from 'agerar' or not public.zeus_projektledare_agerar_pa_425() then", agera)
         hinder = funktion("zeus_projektledare_omkorning_hinder_425")
         for grind in ("zeus_felko_nattfonster_419(now())", "not in ('tidsgrans', 'miljo')", "zeus_projekt_pausar",
@@ -143,6 +144,8 @@ class Migration425(unittest.TestCase):
         for del_ in ("'nodstopp'", "o.status = 'stoppad' and o.uppdaterad_at > v_sedan",
                      "(t.status = 'failed' or coalesce(t.i_felko, false))", "interval '30 minutes'",
                      "v_kvar >= 2 * v_budget", "v_kvar < v_budget", "b.status = 'vantar'",
+                     "now() >= coalesce(a.uppfoljning_at, a.nasta_at)", "k.status in ('begard', 'startad')",
+                     "z.kalla in ('projektledare', 'projektledare_fel') and z.status in ('oppen', 'pagar')",
                      "zeus_projektledare_kvar(a.project_id)", "zeus_projekt_pausar(a.project_id)",
                      "'projektledare_vackt', 'projektledare_vackt_425'", "x.fel_i_rad = 0",
                      "not (x.lage = 'vantar_arende' and x.orsak = 'tekniskt_arende_aktivt')"):
@@ -214,7 +217,9 @@ class Migration425(unittest.TestCase):
         for n in ("420_agarlage_en_sanning", "415_qa_roll", "419_felko_kor_om_vid_ny_main", "416_radslag",
                   "421_radslag_teknik_till_projektvd", "417_support"):
             self.assertIn(n, PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9] ", PROV_SH)), 6)
+        self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9] ", PROV_SH)), 8)
+        self.assertIn("ZEUS_424_SQL", PROV_SH)
+        self.assertIn("424_tekniskt_stopp_omplanering.sql", PROV_SH)
         self.assertIn("ANTAL=14", PROV_SH)
         self.assertEqual(len(re.findall(r"insert into prov425 values \((\d+),", PROV_SQL)), 14)
         self.assertIn("test \"$r\" = 8/8", PROV_SH)
