@@ -162,3 +162,5 @@ mutera m9 "       and (x.byggplan_id is null or (x.byggplan_id = p_plan and exis
 mutera m10 "       and (x.byggplan_id is null or (x.byggplan_id = p_plan and exists (select 1 from zeus_byggplaner pl" \
   "       and (x.byggplan_id is null or (exists (select 1 from zeus_byggplaner pl"
 echo '410 OK: tio mutationer fälls av beteendet'
+
+. "$DIR/projektslut_394_410.sh"

@@ -2,8 +2,8 @@
 # 409: ett tekniskt planstopp stannar hos Zeus, och ett kvotstopp är inget nekat planförslag (#1334 punkt 1–2). Bara
 # kastbara lokala databaser (zeus_selftest*). Inga nycklar, inga anrop utåt. $1 kedjans databas: bara namnet används
 # som prefix. Provet bygger en egen driftlik bas i driftens ordning (scripts/isolerat_prov.bas_ordning till 409, med
-# 382, 384, 385, 386, 388, 395, 399, 400, 401, 403, 404 och 405 sist som i drift; 383, 391, 392, 393 och 408 är inte i
-# drift och ingår inte).
+# 382, 384, 385, 386, 388, 395, 399, 400, 401, 403, 404 och 405 sist som i drift; 383, 391, 392, 393, 394 och 408 ingår inte i
+# den historiska basen).
 # 1. 409 installeras; självtestet 4/4 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
 # 2. Beteendet (tests/db/planstopp_409.sql, en transaktion som rullas tillbaka), 13 delar: vattenstoppet (kvot utan
 #    reserv, vänteläge till nästa dygn, en annan cells färskare rankning styr inte, ingen ny uppgift), samma ärende hos
@@ -57,7 +57,7 @@ for n in 253 261 273 356 363 367 382 384 385 386 388 395 399 400 401 403 404 405
   grep -q "^supabase/migrations/${n}_" "$TMP/ordning" || fel "basen saknar $n"
 done
 while read -r f; do
-  case "$f" in */382_*|*/383_*|*/384_*|*/385_*|*/386_*|*/388_*|*/391_*|*/392_*|*/393_*|*/395_*|*/399_*|*/400_*|*/401_*|*/402_*|*/403_*|*/404_*|*/405_*|*/406_*|*/407_*|*/408_*|*/409_*) continue ;; esac
+  case "$f" in */382_*|*/383_*|*/384_*|*/385_*|*/386_*|*/388_*|*/391_*|*/392_*|*/393_*|*/394_projektslut_attestoverlamning.sql|*/395_*|*/399_*|*/400_*|*/401_*|*/402_*|*/403_*|*/404_*|*/405_*|*/406_*|*/407_*|*/408_*|*/409_*) continue ;; esac
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
