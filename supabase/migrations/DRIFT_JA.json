@@ -902,6 +902,27 @@
       "kalla": "Tobias i chatten 2026-12-06, ordagrant: \"Drift-ja för 420 med summan e328ee90e948641abfbf4a3aa8f489a1106e6dc3b75e8aef50630346117ec241\", efter \"du mergar fas 1 när den är grön\". 420 är fas 1 \"En sanning\" i uppdraget att förenkla ägarvyn (Etapp 0 Sanning & frys): RPC:n zeus_agarlage() som enda källa för väntande beslut, felkö (count(*)), hälsa, status per projekt och kostnad med taken under egna namn. Mergad i #1389 (5d29d364) efter fristående granskning i fem rundor. Avgränsat till SQL 420 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov och kvitto görs av zeus-drift-godkand.",
       "sql_sha256": "e328ee90e948641abfbf4a3aa8f489a1106e6dc3b75e8aef50630346117ec241",
       "rollback_sha256": "dbd6d3dba742dbe5a8752011aa2ac67379069e7dc097f5e46242efdccbfdd338"
+    },
+    "415": {
+      "datum": "2026-12-07",
+      "citat": "Ja, driftsätt 415–417",
+      "kalla": "Tobias i Claude-projektets tråd 2026-12-07 05:53 UTC, valt alternativ på beslutskortet \"Ge drift-ja för 415, 416 och 417 med summorna f38ffa32, ab21fb94 och 6b2f2b93?\": \"Ja, driftsätt 415–417\" (alternativets text: \"Ja:t läggs i DRIFT_JA.json med de tre summorna. När #1367 är grön och mergad driftsätts 415, 416 och 417 i den ordningen. Sedan höjs rolltaket till 50 kr.\"). Tidigare underlag: Tobias 2026-12-05 \"Ja, direkt efter merge\" (utan summor). 415 är C13 QA-rollen ur docs/zeus/ROLLKARTA.md, mergad i #1364 (ca7c8284) efter fristående GODKÄNN på exakt head och grön CI. Driftordning 415, 416, 417. Avgränsat till SQL 415 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "f38ffa3214ad0193be6572e7a90e7ac0289c8a7014018e17c918b2f0883eae89",
+      "rollback_sha256": "58b22e3ddec949cb1d58c8d2570e9ecb7d1addeedbe1efa3f7d002f57f30bd75"
+    },
+    "416": {
+      "datum": "2026-12-07",
+      "citat": "Ja, driftsätt 415–417",
+      "kalla": "Tobias i Claude-projektets tråd 2026-12-07 05:53 UTC, valt alternativ på beslutskortet \"Ge drift-ja för 415, 416 och 417 med summorna f38ffa32, ab21fb94 och 6b2f2b93?\": \"Ja, driftsätt 415–417\" (alternativets text: \"Ja:t läggs i DRIFT_JA.json med de tre summorna. När #1367 är grön och mergad driftsätts 415, 416 och 417 i den ordningen. Sedan höjs rolltaket till 50 kr.\"). Tidigare underlag: Tobias 2026-12-05 \"Ja, direkt efter merge\" (utan summor). 416 är C12 rådslaget ur docs/zeus/ROLLKARTA.md, mergad i #1366 (b7b6eb33) efter fristående GODKÄNN på exakt head och grön CI. Driftordning 415, 416, 417. Avgränsat till SQL 416 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "ab21fb9475b4f7b3a0bcbf3f9aad60eea2c5f690b1a5febe161a2863a900c8d2",
+      "rollback_sha256": "ad04720d118d587fcc00069e4188f2de96c063a1f12a5434d3680c33ce91c79a"
+    },
+    "417": {
+      "datum": "2026-12-07",
+      "citat": "Ja, driftsätt 415–417",
+      "kalla": "Tobias i Claude-projektets tråd 2026-12-07 05:53 UTC, valt alternativ på beslutskortet \"Ge drift-ja för 415, 416 och 417 med summorna f38ffa32, ab21fb94 och 6b2f2b93?\": \"Ja, driftsätt 415–417\" (alternativets text: \"Ja:t läggs i DRIFT_JA.json med de tre summorna. När #1367 är grön och mergad driftsätts 415, 416 och 417 i den ordningen. Sedan höjs rolltaket till 50 kr.\"). Tidigare underlag: Tobias 2026-12-05 \"Ja, direkt efter merge\" (utan summor). 417 är supporten (supportagent och supportchef, bara testpersoner) ur docs/zeus/ROLLKARTA.md, mergad i #1367 (bf7ac4b8) efter fristående GODKÄNN på exakt head och grön CI. Driftordning 415, 416, 417. Avgränsat till SQL 417 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "6b2f2b930bdf4e049e24382f51f8ae636695d7df52a013a0a77ce9b7eb8d9f9e",
+      "rollback_sha256": "cd2d73683c07ea602bf9b4cff27a367382b42b5eccf9343e756d44514454226a"
     }
   },
   "readback_environment_audit": {
