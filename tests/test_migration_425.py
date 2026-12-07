@@ -38,6 +38,12 @@ MD5 = {
     "public.zeus_selftest_projektledare_fore_plan_410()": ("c4712a24090edcafbd35e1536f7f078c", "27f855b5349c3867dd0b5a7317d9cdf3"),
     "public.zeus_selftest_kallrepo_import_330()": ("a0e7c42dc732af613e8e132200460e73", "624eacba63d3d714e7354411d413c76f"),
 }
+# 383 (repokvittot, ej i drift) ändrar 327:s källkontroll och 330:s självtest; i en provbas där 383 installerats före 425
+# (incidentprovet 907, G0-mandatets bas) godtar 425 dess källor för just de två.
+MED383 = {
+    "public.zeus_byggplan_kalla_327(jsonb)": ("b2d8e67a045cf919b7c25aba8260efaf", "4e23f9276c4cb432c35cfd58e39b25d1"),
+    "public.zeus_selftest_kallrepo_import_330()": ("051237b6ecdc9989d6ce13e4270614d9", "a8567a12fc75b6e9534bfffa25efba04"),
+}
 NYA = ("zeus_projektledare_agerar_pa_425", "zeus_projektledare_agerar_atgard_425", "zeus_projektledare_beslut_lage_425",
        "zeus_projektledare_verkstalld_425", "zeus_projektledare_omkorning_hinder_425", "zeus_projektledare_agera_425",
        "zeus_projektledare_instruktion_425", "zeus_projektledare_vackning_425", "zeus_projekt_byggstopp_425",
@@ -71,7 +77,11 @@ class Migration425(unittest.TestCase):
         self.assertIn("425: redan installerad; ingenting ändrat.", kontroll)
         self.assertIn("425 kräver 367, 377, 390, 410 och 419 i drift", kontroll)
         for fn, (fore, _) in MD5.items():
-            self.assertRegex(kontroll, r"\('%s', '%s', '\{postgres=X/postgres[^']*\}'\)" % (re.escape(fn), fore), fn)
+            if fn in MED383:
+                self.assertIn("'%s'" % fore, kontroll)
+                self.assertIn("'%s'" % MED383[fn][0], kontroll)
+            else:
+                self.assertRegex(kontroll, r"\('%s', '%s', '\{postgres=X/postgres[^']*\}'\)" % (re.escape(fn), fore), fn)
         self.assertIn("CHECK ((lage = 'skugga'::text)) CHECK ((verkstalld = false))", kontroll)
 
     def test_exakta_textersattningar_med_md5_fore_och_efter(self):
@@ -86,10 +96,12 @@ class Migration425(unittest.TestCase):
             self.assertIn("is distinct from '%s' then" % efter, b)
             self.assertRegex(b, r"/ length\((s_gammal|g1)\) <> 1")
         kallor = block(SQL, "kallor425")
-        for fn in ("public.zeus_byggplan_kalla_327(jsonb)", "public.zeus_selftest_byggplan_repo_327()",
-                   "public.zeus_selftest_projektledare_fore_plan_410()", "public.zeus_selftest_kallrepo_import_330()"):
+        for fn in ("public.zeus_selftest_byggplan_repo_327()", "public.zeus_selftest_projektledare_fore_plan_410()"):
             self.assertIn("('%s', '%s'," % (fn, MD5[fn][0]), kallor)
             self.assertIn("'%s')" % MD5[fn][1], kallor)
+        for fn, (fore383, efter383) in MED383.items():
+            for md5 in (MD5[fn][0], MD5[fn][1], fore383, efter383):
+                self.assertIn("'%s'" % md5, kallor)
         # Det som ersätts står ordagrant en gång i den migration som skrev källan.
         steg = block(SQL, "steg425")
         for k in (1, 2, 3):
@@ -172,6 +184,9 @@ class Migration425(unittest.TestCase):
         self.assertIn("limit 5", b)
         self.assertIn("docs/zeus/BYGGJOURNAL.md", b)
         self.assertIn("'docs/zeus/builds/' || o.id || '.md'", b)
+        for text in ("behåll gap_steg för varje del som inte är godkänd och behåll dess klart_nar '",
+                     "'ordagrant; lägg bara till nya krav.", "'krav eller gap_steg: det är en ändrad omfattning som avgörs av ägaren.'"):
+            self.assertIn(text, b)
         ny = par(block(SQL, "planmal425"), "g", "n")[1]
         self.assertTrue(ny.rstrip().endswith("|| coalesce(E'\\n\\nKrav (senaste versionen):\\n' || ("))
         self.assertIn("zeus_projekt_byggstopp_425(p.id, v_repo is not null)", ny)
@@ -189,11 +204,16 @@ class Migration425(unittest.TestCase):
         efter = SQL[SQL.index("do $efter425$"):]
         self.assertIn("if st.alla <> 8 or st.gron <> 8 then", efter)
         for fn, (_, efter_md5) in MD5.items():
-            self.assertIn("('%s', '%s')" % (fn, efter_md5), funktion("zeus_selftest_projektledare_agerar_425"))
+            m = efter_md5 + (" " + MED383[fn][1] if fn in MED383 else "")
+            self.assertIn("('%s', '%s')" % (fn, m), funktion("zeus_selftest_projektledare_agerar_425"))
 
     def test_aterstallningen(self):
         for fn, (fore, efter) in MD5.items():
-            self.assertIn("-- %s: %s -> %s" % (fn, efter, fore), ROLLBACK)
+            if fn in MED383:
+                for md5 in (fore, efter) + MED383[fn]:
+                    self.assertIn(md5, ROLLBACK)
+            else:
+                self.assertIn("-- %s: %s -> %s" % (fn, efter, fore), ROLLBACK)
         self.assertIn("425 är inte installerad; ingenting ändrat.", ROLLBACK)
         for n in NYA:
             self.assertIn("drop function public.%s(" % n, ROLLBACK)

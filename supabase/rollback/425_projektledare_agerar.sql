@@ -1,6 +1,8 @@
 -- Återställning av 425 (supabase/migrations/425_projektledare_agerar.sql): de nio ersatta källorna ordagrant tillbaka
 -- (omvänd exakt textersättning, md5 före och efter prövas för varje), 425:s nya funktioner, trigger och inställning bort,
 -- och checkarna lage = 'skugga' och verkstalld = false tillbaka. Kan köras flera gånger: utan 425 ändras inget.
+-- 327:s källkontroll och 330:s självtest återställs också i 383:s variant (en provbas där 383, ej i drift, installerades
+-- före 425).
 -- Beslut som redan står i läget agerar eller som verkställts tas aldrig bort eller skrivs om (radering och överskrivning
 -- av data kräver ägarens ja): finns sådana rader läggs checkarna tillbaka som NOT VALID, och en notis säger hur många.
 -- Händelserna (projektledare_vackt_425, projektledare_agerar_425, projektledare_verkstalld_425) står kvar som historik.
@@ -9,23 +11,39 @@ do $aterstall425$
 declare
   v text;
   n bigint;
+  med383 boolean;
+  k_fore text;
+  k_efter text;
 begin
   if to_regprocedure('public.zeus_selftest_projektledare_agerar_425()') is null
      and not exists (select 1 from public.zeus_installningar where nyckel = 'projektledare.agerar') then
     raise notice '425 är inte installerad; ingenting ändrat.';
     return;
   end if;
-  -- public.zeus_selftest_kallrepo_import_330(): 624eacba63d3d714e7354411d413c76f -> a0e7c42dc732af613e8e132200460e73
+  -- 327:s källkontroll och 330:s självtest: driftens källor, eller 383:s (ej i drift) i en provbas där 383 var installerad
+  -- före 425. Paren (425:s md5 -> före 425): kalla_327 52de19078d0bf309ed82a4f5a6c9e0bc -> 293098611e9dcbee8b59138dc074cb4c
+  -- eller 4e23f9276c4cb432c35cfd58e39b25d1 -> b2d8e67a045cf919b7c25aba8260efaf; 330:s självtest
+  -- 624eacba63d3d714e7354411d413c76f -> a0e7c42dc732af613e8e132200460e73 eller
+  -- a8567a12fc75b6e9534bfffa25efba04 -> 051237b6ecdc9989d6ce13e4270614d9.
+  med383 := md5(pg_get_functiondef('public.zeus_byggplan_kalla_327(jsonb)'::regprocedure)) = '4e23f9276c4cb432c35cfd58e39b25d1';
+  k_fore := case when med383 then 'b2d8e67a045cf919b7c25aba8260efaf' else '293098611e9dcbee8b59138dc074cb4c' end;
+  k_efter := case when med383 then '4e23f9276c4cb432c35cfd58e39b25d1' else '52de19078d0bf309ed82a4f5a6c9e0bc' end;
   v := pg_get_functiondef('public.zeus_selftest_kallrepo_import_330()'::regprocedure);
-  if md5(v) is distinct from '624eacba63d3d714e7354411d413c76f' then
+  if md5(v) is distinct from (case when med383 then 'a8567a12fc75b6e9534bfffa25efba04' else '624eacba63d3d714e7354411d413c76f' end) then
     raise exception 'zeus_spärr: återställning 425: public.zeus_selftest_kallrepo_import_330() har inte 425:s källa (md5 %). Ingenting ändrat.', md5(v);
   end if;
-  v := replace(v, $n1$         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '293098611e9dcbee8b59138dc074cb4c'  -- 363
-         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '52de19078d0bf309ed82a4f5a6c9e0bc'  -- 425$n1$,
-    $g1$         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '293098611e9dcbee8b59138dc074cb4c'  -- 363$g1$);
-  execute v;
-  if md5(pg_get_functiondef('public.zeus_selftest_kallrepo_import_330()'::regprocedure)) is distinct from 'a0e7c42dc732af613e8e132200460e73' then
+  execute replace(v, E'\n' || $r1$         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '$r1$ || k_efter || $r1$'  -- 425$r1$, '');
+  if md5(pg_get_functiondef('public.zeus_selftest_kallrepo_import_330()'::regprocedure))
+     is distinct from (case when med383 then '051237b6ecdc9989d6ce13e4270614d9' else 'a0e7c42dc732af613e8e132200460e73' end) then
     raise exception 'zeus_spärr: återställning 425: public.zeus_selftest_kallrepo_import_330() blev inte ordagrann.';
+  end if;
+  v := pg_get_functiondef('public.zeus_byggplan_kalla_327(jsonb)'::regprocedure);
+  if md5(v) is distinct from k_efter then
+    raise exception 'zeus_spärr: återställning 425: public.zeus_byggplan_kalla_327(jsonb) har inte 425:s källa (md5 %). Ingenting ändrat.', md5(v);
+  end if;
+  execute replace(v, E'\n' || $r2$         and v ->> 'md5' is distinct from '682a42481d64ddaf141fd3dcfd89f997'  -- 425$r2$, '');
+  if md5(pg_get_functiondef('public.zeus_byggplan_kalla_327(jsonb)'::regprocedure)) is distinct from k_fore then
+    raise exception 'zeus_spärr: återställning 425: public.zeus_byggplan_kalla_327(jsonb) blev inte ordagrann.';
   end if;
   -- public.zeus_selftest_projektledare_fore_plan_410(): 27f855b5349c3867dd0b5a7317d9cdf3 -> c4712a24090edcafbd35e1536f7f078c
   v := pg_get_functiondef('public.zeus_selftest_projektledare_fore_plan_410()'::regprocedure);
@@ -48,18 +66,6 @@ begin
   execute v;
   if md5(pg_get_functiondef('public.zeus_selftest_byggplan_repo_327()'::regprocedure)) is distinct from '460d0528e408f8035ca11a79e97c56d9' then
     raise exception 'zeus_spärr: återställning 425: public.zeus_selftest_byggplan_repo_327() blev inte ordagrann.';
-  end if;
-  -- public.zeus_byggplan_kalla_327(jsonb): 52de19078d0bf309ed82a4f5a6c9e0bc -> 293098611e9dcbee8b59138dc074cb4c
-  v := pg_get_functiondef('public.zeus_byggplan_kalla_327(jsonb)'::regprocedure);
-  if md5(v) is distinct from '52de19078d0bf309ed82a4f5a6c9e0bc' then
-    raise exception 'zeus_spärr: återställning 425: public.zeus_byggplan_kalla_327(jsonb) har inte 425:s källa (md5 %). Ingenting ändrat.', md5(v);
-  end if;
-  v := replace(v, $n1$         and v ->> 'md5' is distinct from 'c6cdb782b7b3cb1fb257071a4a6baeed'  -- 363
-         and v ->> 'md5' is distinct from '682a42481d64ddaf141fd3dcfd89f997'  -- 425$n1$,
-    $g1$         and v ->> 'md5' is distinct from 'c6cdb782b7b3cb1fb257071a4a6baeed'  -- 363$g1$);
-  execute v;
-  if md5(pg_get_functiondef('public.zeus_byggplan_kalla_327(jsonb)'::regprocedure)) is distinct from '293098611e9dcbee8b59138dc074cb4c' then
-    raise exception 'zeus_spärr: återställning 425: public.zeus_byggplan_kalla_327(jsonb) blev inte ordagrann.';
   end if;
   -- public.zeus_byggplan_planeringsmal(uuid): 682a42481d64ddaf141fd3dcfd89f997 -> c6cdb782b7b3cb1fb257071a4a6baeed
   v := pg_get_functiondef('public.zeus_byggplan_planeringsmal(uuid)'::regprocedure);

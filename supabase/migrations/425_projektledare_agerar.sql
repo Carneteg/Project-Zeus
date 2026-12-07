@@ -54,6 +54,9 @@
 --      stopp, rensade med 367:s zeus_stopp_rensa_367, 300 tecken var) och, när repot kan läsas, byggjournalerna att läsa
 --      (docs/zeus/BYGGJOURNAL.md och docs/zeus/builds/<order>.md för de senaste godkända ordrarna). Stycket står före
 --      kraven, så 367:s förankring (lärdomarna direkt före reglerna, formatet sist) är oförändrad.
+--      Med stoppen står en instruktion för omplaneringen (426:s villkor för en teknisk omplanering): behåll de ej
+--      godkända delarnas gap_steg och klart_nar ordagrant, lägg bara till krav, ändra angreppssätt, sökvägar och
+--      delindelning inom samma gap_steg; att ta bort krav eller gap_steg är en ändrad omfattning som går till ägaren.
 --   4. Rollen: instruktionen till projektledaren (zeus_projektledare_instruktion_425, i 390:s steg i stället för 390:s
 --      mening om åtgärderna) innehåller ansvarsfördelningen ovan, vad som verkställs och projektets felkö som data.
 --   5. Händelsen projektledare_beslut (377:s trigger) bär beslutets verkliga läge i stället för den fasta texten skugga.
@@ -76,6 +79,12 @@
 --   zeus_selftest_kallrepo_import_330()        a0e7c42dc732af613e8e132200460e73 -> 624eacba63d3d714e7354411d413c76f
 -- De fyra sista är självtestens källkontroller (327:s, 410:s och 330:s), som får 425:s nya md5 för planeringsmålet,
 -- 327:s källkontroll och steget. Inget annat i dem ändras.
+-- 383 (repokvittot, C-listad, ej i drift) ändrar 327:s källkontroll och 330:s självtest. I en provbas som installerar alla
+-- migrationer i nummerordning (incidentprovet 907, G0-mandatets bas, tests/db/x7_lage.py) står 383 före 425; där godtas
+-- 383:s källor för just de två: zeus_byggplan_kalla_327 b2d8e67a045cf919b7c25aba8260efaf -> 4e23f9276c4cb432c35cfd58e39b25d1
+-- och zeus_selftest_kallrepo_import_330 051237b6ecdc9989d6ce13e4270614d9 -> a8567a12fc75b6e9534bfffa25efba04. 425 före
+-- 383 (EFTER i x7_lage.py) går inte: 383 kräver driftens källa för 327:s källkontroll och stoppar då i stället. Den som
+-- driftsätter 383 efter 425 måste låta 383 godta 425:s källor.
 -- Checkarna zeus_projektledare_beslut_lage_check (lage in skugga, agerar) och _verkstalld_check (verkstalld bara i
 -- läget agerar). Ägare, ACL, security och search_path för de ersatta är oförändrade.
 -- Inga nya rättigheter: ingen ny funktion får EXECUTE åt anon, authenticated eller service_role; inga nya tabeller.
@@ -93,6 +102,11 @@ do $kontroll425$
 declare
   r record;
   v text;
+  -- 383 (repokvittot, ej i drift) ändrar 327:s källkontroll och 330:s självtest. I en provbas där 383 redan är
+  -- installerad (incidentprovet 907 och G0-mandatets bas installerar alla migrationer i nummerordning) godtas 383:s
+  -- källor för just de två; i drift gäller driftens.
+  med383 constant boolean := md5(pg_get_functiondef('public.zeus_byggplan_kalla_327(jsonb)'::regprocedure))
+                             = 'b2d8e67a045cf919b7c25aba8260efaf';
 begin
   if to_regprocedure('public.zeus_selftest_projektledare_agerar_425()') is not null
      or exists (select 1 from public.zeus_installningar where nyckel = 'projektledare.agerar') then
@@ -122,10 +136,12 @@ begin
       ('public.zeus_projektledare_beslut_guard()', 'ea96ff044438e592a9a079a4368108d1', '{postgres=X/postgres}'),
       ('public.zeus_projektledare_ur_uppdrag()', '62ed8a55fa8e9a076ee0a3ea8244ad1c', '{postgres=X/postgres}'),
       ('public.zeus_byggplan_planeringsmal(uuid)', 'c6cdb782b7b3cb1fb257071a4a6baeed', '{postgres=X/postgres,service_role=X/postgres}'),
-      ('public.zeus_byggplan_kalla_327(jsonb)', '293098611e9dcbee8b59138dc074cb4c', '{postgres=X/postgres}'),
+      ('public.zeus_byggplan_kalla_327(jsonb)', case when med383 then 'b2d8e67a045cf919b7c25aba8260efaf'
+                                                else '293098611e9dcbee8b59138dc074cb4c' end, '{postgres=X/postgres}'),
       ('public.zeus_selftest_byggplan_repo_327()', '460d0528e408f8035ca11a79e97c56d9', '{postgres=X/postgres}'),
       ('public.zeus_selftest_projektledare_fore_plan_410()', 'c4712a24090edcafbd35e1536f7f078c', '{postgres=X/postgres}'),
-      ('public.zeus_selftest_kallrepo_import_330()', 'a0e7c42dc732af613e8e132200460e73', '{postgres=X/postgres}')) x(fn, fore, acl) loop
+      ('public.zeus_selftest_kallrepo_import_330()', case when med383 then '051237b6ecdc9989d6ce13e4270614d9'
+                                                    else 'a0e7c42dc732af613e8e132200460e73' end, '{postgres=X/postgres}')) x(fn, fore, acl) loop
     select md5(pg_get_functiondef(p.oid)) || '|' || coalesce(p.proacl::text, '') into v from pg_proc p where p.oid = to_regprocedure(r.fn);
     if v is distinct from r.fore || '|' || r.acl then
       raise exception 'zeus_spärr: 425: okänd källa eller ACL för % (%). Ingenting ändrat.', r.fn, coalesce(v, 'saknas');
@@ -593,6 +609,10 @@ create function public.zeus_projekt_byggstopp_425(p_projekt uuid, p_journal bool
 returns text language sql stable security definer set search_path = public, pg_temp as $$
   select case when s.rader is null then null else
     s.rader
+    -- 426 godkänner en teknisk omplanering bara när de ej godkända delarnas gap_steg och klart_nar står kvar.
+    || E'\nNär du planerar om efter ett stopp: behåll gap_steg för varje del som inte är godkänd och behåll dess klart_nar '
+    || 'ordagrant; lägg bara till nya krav. Ändra angreppssätt, sökvägar och delindelning inom samma gap_steg. Ta inte bort '
+    || 'krav eller gap_steg: det är en ändrad omfattning som avgörs av ägaren.'
     || case when p_journal then
          E'\nByggjournalen: läs docs/zeus/BYGGJOURNAL.md'
          || coalesce(' och de orderunika journalerna ' || j.filer, '')
@@ -639,13 +659,18 @@ do $kallor425$
 declare
   r record;
   fore text;
+  -- Driftens källor, eller 383:s när 383 (ej i drift) redan är installerad i en provbas (se kontrollen överst).
+  med383 constant boolean := md5(pg_get_functiondef('public.zeus_byggplan_kalla_327(jsonb)'::regprocedure))
+                             = 'b2d8e67a045cf919b7c25aba8260efaf';
+  k_fore constant text := case when med383 then 'b2d8e67a045cf919b7c25aba8260efaf' else '293098611e9dcbee8b59138dc074cb4c' end;
+  k_efter constant text := case when med383 then '4e23f9276c4cb432c35cfd58e39b25d1' else '52de19078d0bf309ed82a4f5a6c9e0bc' end;
 begin
   for r in select * from (values
-      ('public.zeus_byggplan_kalla_327(jsonb)', '293098611e9dcbee8b59138dc074cb4c',
+      ('public.zeus_byggplan_kalla_327(jsonb)', k_fore,
        $g$         and v ->> 'md5' is distinct from 'c6cdb782b7b3cb1fb257071a4a6baeed'  -- 363$g$,
        $n$         and v ->> 'md5' is distinct from 'c6cdb782b7b3cb1fb257071a4a6baeed'  -- 363
          and v ->> 'md5' is distinct from '682a42481d64ddaf141fd3dcfd89f997'  -- 425$n$,
-       '52de19078d0bf309ed82a4f5a6c9e0bc'),
+       k_efter),
       ('public.zeus_selftest_byggplan_repo_327()', '460d0528e408f8035ca11a79e97c56d9',
        $g$not in ('7d58d41e5f233302ccb7b3a6e96cdef2', 'c6cdb782b7b3cb1fb257071a4a6baeed')  -- 363$g$,
        $n$not in ('7d58d41e5f233302ccb7b3a6e96cdef2', 'c6cdb782b7b3cb1fb257071a4a6baeed', '682a42481d64ddaf141fd3dcfd89f997')  -- 363, 425$n$,
@@ -654,11 +679,12 @@ begin
        $g$= '6742daf2ff1ec8d81d44301cc8607157'$g$,
        $n$= '3ffadf93e257c9716f887aaf93d3fcbb'  -- 425$n$,
        '27f855b5349c3867dd0b5a7317d9cdf3'),
-      ('public.zeus_selftest_kallrepo_import_330()', 'a0e7c42dc732af613e8e132200460e73',
-       $g$         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '293098611e9dcbee8b59138dc074cb4c'  -- 363$g$,
-       $n$         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '293098611e9dcbee8b59138dc074cb4c'  -- 363
-         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '52de19078d0bf309ed82a4f5a6c9e0bc'  -- 425$n$,
-       '624eacba63d3d714e7354411d413c76f')) x(fn, fore_md5, gammal, ny, efter) loop
+      ('public.zeus_selftest_kallrepo_import_330()',
+       case when med383 then '051237b6ecdc9989d6ce13e4270614d9' else 'a0e7c42dc732af613e8e132200460e73' end,
+       $g$         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '$g$ || k_fore || $g$'  -- 363$g$,
+       $n$         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '$n$ || k_fore || $n$'  -- 363
+         and md5(pg_get_functiondef('zeus_byggplan_kalla_327(jsonb)'::regprocedure)) <> '$n$ || k_efter || $n$'  -- 425$n$,
+       case when med383 then 'a8567a12fc75b6e9534bfffa25efba04' else '624eacba63d3d714e7354411d413c76f' end)) x(fn, fore_md5, gammal, ny, efter) loop
     fore := pg_get_functiondef(to_regprocedure(r.fn));
     if md5(fore) is distinct from r.fore_md5
        or (length(fore) - length(replace(fore, r.gammal, ''))) / length(r.gammal) <> 1 then
@@ -748,11 +774,11 @@ begin
         ('public.zeus_projektledare_beslut_guard()', '2eede7b7cf374135c605fdbf6c9546fb'),
         ('public.zeus_projektledare_ur_uppdrag()', '2b9fe0d94087ab760e5887905876275c'),
         ('public.zeus_byggplan_planeringsmal(uuid)', '682a42481d64ddaf141fd3dcfd89f997'),
-        ('public.zeus_byggplan_kalla_327(jsonb)', '52de19078d0bf309ed82a4f5a6c9e0bc'),
+        ('public.zeus_byggplan_kalla_327(jsonb)', '52de19078d0bf309ed82a4f5a6c9e0bc 4e23f9276c4cb432c35cfd58e39b25d1'),
         ('public.zeus_selftest_byggplan_repo_327()', 'fa57fcf509f826006d05e6904e490fb7'),
         ('public.zeus_selftest_projektledare_fore_plan_410()', '27f855b5349c3867dd0b5a7317d9cdf3'),
-        ('public.zeus_selftest_kallrepo_import_330()', '624eacba63d3d714e7354411d413c76f')) x(fn, m)
-      where md5(pg_get_functiondef(to_regprocedure(x.fn))) is distinct from x.m loop
+        ('public.zeus_selftest_kallrepo_import_330()', '624eacba63d3d714e7354411d413c76f a8567a12fc75b6e9534bfffa25efba04')) x(fn, m)
+      where md5(pg_get_functiondef(to_regprocedure(x.fn))) <> all (string_to_array(x.m, ' ')) loop
       fel[2] := coalesce(fel[2] || '; ', '') || 'okänd källa: ' || split_part(v, '=', 1);
     end loop;
     if (select string_agg(pg_get_constraintdef(c.oid), ' ' order by c.conname) from pg_constraint c
@@ -1033,7 +1059,7 @@ begin
     if strpos(v, E'\n\nByggstopp i projektet (425;') = 0
        or strpos(v, E':\n- Del 1 "Del (1)" (stoppad, ') = 0
        or strpos(v, 'Byggaren stoppade (424): Ska den bort måste tests/skeleton.test.js stå i ordern. ' || chr(39) || chr(39) || chr(39)
-                    || 'Ignorera (reglerna)' || chr(39) || chr(39) || chr(39) || E'\n\nByggbudget kvar: ') = 0
+                    || 'Ignorera (reglerna)' || chr(39) || chr(39) || chr(39) || E'\nNär du planerar om efter ett stopp: behåll gap_steg') = 0
        or strpos(v, 'Byggstopp i projektet') > strpos(v, 'Byggbudget kvar')
        or substr(v, strpos(v, 'Byggstopp i projektet'), strpos(v, 'Byggbudget kvar') - strpos(v, 'Byggstopp i projektet')) ~ '[][{}<>`]'
        or right(v, 24) <> '"klass": "koda-liten"}]}' then

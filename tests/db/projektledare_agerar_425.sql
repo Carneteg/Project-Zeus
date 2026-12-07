@@ -210,9 +210,12 @@ begin
     and t is not null
     and exists (select 1 from agent_events where event_type = 'stopp367_omplanering' and task_id = t)
     and exists (select 1 from agent_events where event_type = 'projektledare_verkstalld_425' and data ->> 'beslut' = d.id::text));
-  insert into prov425 values (7, 'Minnet: den nya planversionens underlag har projektets stopp med byggarens skäl före kraven, och 367:s stycke och svarsformat står kvar',
+  insert into prov425 values (7, 'Minnet: den nya planversionens underlag har projektets stopp med byggarens skäl och instruktionen om gap_steg och klart_nar (426) före kraven, och 367:s stycke och svarsformat står kvar',
     plan_mal like E'%\n\nByggstopp i projektet (425;%- Del 1 "Del 1" (stoppad, %): Byggaren stoppade (424): Ordern går inte att bygga som den står. Ska den bort måste tests/skeleton.test.js stå i ordern.%'
     and strpos(plan_mal, 'Byggstopp i projektet') < strpos(plan_mal, 'Byggbudget kvar')
+    and plan_mal like '%När du planerar om efter ett stopp: behåll gap_steg för varje del som inte är godkänd och behåll dess klart_nar ordagrant; lägg bara till nya krav.%'
+    and plan_mal like '%Ta inte bort krav eller gap_steg: det är en ändrad omfattning som avgörs av ägaren.%'
+    and strpos(plan_mal, 'När du planerar om efter ett stopp') < strpos(plan_mal, 'Byggbudget kvar')
     and plan_mal like '%Omplanering (367)%'
     and plan_mal like '%"klass": "koda-liten"}]}%');
 end $efter424$;
