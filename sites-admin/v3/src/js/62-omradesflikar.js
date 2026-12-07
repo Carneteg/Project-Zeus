@@ -5,23 +5,24 @@
 // Egen sektionsrubrik krävs: 62-kodhandelser.js kommer före i byggordningen och
 // test-v3-kodhandelser.cjs tar avsnittet till nästa // ----------.
 const OF_RESERV=@reservationer();
+// Fas 2+3 (Tobias 2026-12-07): flikraden hör till Teknik. Vakter, Bygge och moln och Granskning och PR är ihopslagna
+// under Teknik (66-idag.js vyTeknik); deras egna adresser finns kvar och markerar Teknik. Idéer, Projekt och Ekonomi
+// står i huvudmenyn och har ingen flikrad.
 const OF_FLIKAR=[
+ {id:'teknik',etikett:'Teknik',hash:'#teknik'},
  {id:'cockpit',etikett:'Zeus',hash:'#cockpit'},
- {id:'roadmap-byggare',etikett:'Roadmap och byggare',hash:'#roadmap-byggare'},
- {id:'ideer',etikett:'Idéer',hash:'#ideer'},
- {id:'portfolj',etikett:'Projekt',hash:'#portfolj'},
- {id:'bygge-moln',etikett:'Bygge och moln',hash:'#bygge-moln'},
- {id:'zeus/vaxeln',etikett:'Växeln',hash:'#zeus/vaxeln'},
  {id:'zeus',etikett:'Drift',hash:'#zeus'},
- {id:'granskning-pr',etikett:'Granskning och PR',hash:'#granskning-pr'},
- {id:'vakter',etikett:'Vakter',hash:'#vakter'},
- {id:'ekonomi',etikett:'Ekonomi',hash:'#ekonomi'}
+ {id:'zeus/vaxeln',etikett:'Växeln',hash:'#zeus/vaxeln'},
+ {id:'roadmap-byggare',etikett:'Roadmap och byggare',hash:'#roadmap-byggare'}
 ];
+const OF_TEKNIK_DELAR=['vakter','bygge-moln','granskning-pr'];
+const OF_UTAN_FLIKAR=new Set(['ideer','portfolj','ekonomi']);
 const OF_AKTIV=new Set(OF_FLIKAR.map(f=>f.id));
 function ofTal(v){return v===null||v===undefined||Number.isNaN(v)?'okänt':String(v);}
 function ofFlikarHtml(aktivId){
- return '<nav class="of-flikar" aria-label="Områden">'+OF_FLIKAR.map(f=>{
-  const vald=f.id===aktivId;
+ if(OF_UTAN_FLIKAR.has(aktivId))return '';
+ return '<nav class="of-flikar" aria-label="Teknik">'+OF_FLIKAR.map(f=>{
+  const vald=f.id===aktivId||f.id==='teknik'&&OF_TEKNIK_DELAR.includes(aktivId);
   return '<a class="of-flik" href="'+f.hash+'"'+(vald?' aria-current="page"':'')+'>'+esc(f.etikett)+'</a>';
  }).join('')+'</nav>';
 }
@@ -35,11 +36,7 @@ function ofLage(rader,matt){
  return '<section class="of-lage"><h2>Läget i dag</h2><ul>'+(rader||[]).slice(0,3).map(t=>'<li>'+esc(t||'okänt')+'</li>').join('')
   +'</ul><div class="of-matt-rad">'+(matt||[]).map(([n,v])=>ofMatt(n,v)).join('')+'</div></section>';
 }
-function ofBehover(omrade,kortHtml){
- return '<section class="of-behover" aria-label="Behöver dig i '+esc(omrade)+'"><h2>Behöver dig i '+esc(omrade)+'</h2>'
-  +(kortHtml||'<p class="dampad">Här landar beslut i beslutskön som gäller '+esc(omrade)+'. Just nu finns inget sådant i det lästa underlaget.</p>')
-  +'</section>';
-}
+// "Behöver dig i X" är borttagen (fas 2+3): besluten står på Idag och i Beslutskön, med samma antal ur källan.
 function ofSenaste(omrade,rader){
  return '<section class="of-senaste"><h2>Senaste i '+esc(omrade)+'</h2>'
   +(rader&&rader.length?'<ul>'+rader.map(r=>'<li><time>'+esc(r.tid||'okänt')+'</time> '+esc(r.text||'okänt')+'</li>').join('')+'</ul>'
@@ -49,13 +46,6 @@ function ofSkal(aktivId,rubrik,mening,kropp,under){
  return '<div class="of-skal" data-of="'+esc(aktivId)+'">'+ofFlikarHtml(aktivId)
   +'<header class="of-huvud"><h1>'+esc(rubrik)+'</h1><p class="dampad">'+esc(mening)+'</p></header>'
   +kropp+(under?'<section class="of-under"><h2>Befintlig vy</h2>'+under+'</section>':'')+'</div>';
-}
-function ofFilterBeslut(ko,pred){
- if(typeof pred!=='function')return '';
- const rader=(Array.isArray(ko)?ko:[]).filter(pred);
- if(!rader.length)return '';
- try{return '<div class="beslut-lista">'+sorteraKo(rader).map(beslutKort).join('')+'</div>';}
- catch{return '<p class="dampad" role="alert">Beslutskorten kunde inte ritas. Öppna <a href="#beslut">beslutskön</a>.</p>';}
 }
 // M1: klar/mergad uppdrag räknas inte som pågående.
 function ofArAvklarat(lage){
@@ -241,16 +231,16 @@ function ofKort420(id,o,meta){
   ['Merge','läst','Mergade 24 h '+t(o.mergade_24h),'Redo okänt','Blockerade okänt']];
  return meta.kort||[];
 }
-function ofKropp(id,meta,bas,beslutHtml){
+function ofKropp(id,meta,bas,{senaste=true}={}){
  const matt=ofMattFor(id,meta,bas);
  const lageRader=bas.fel.length
   ?['Vissa källor kunde inte läsas ('+bas.fel.join(', ')+').','Siffror som saknas visas som okänt.','Inget räknas som noll vid läsfel.']
-  :['Underlaget är läst för det här området.','Tal som saknar källa visas som okänt eller "saknar källa".','Beslut som gäller området står i den gula rutan.'];
- const senaste=(Array.isArray(bas.handelser)?bas.handelser:[]).slice(0,8).map(h=>({tid:tid(h.tid),text:(h.typ||h.rubrik||h.handelse||'händelse')+(h.projekt?' · '+h.projekt:'')}));
+  :['Underlaget är läst för det här området.','Tal som saknar källa visas som okänt eller "saknar källa".','Beslut står på Idag och i Beslutskön.'];
+ const senasteRader=(Array.isArray(bas.handelser)?bas.handelser:[]).slice(0,8).map(h=>({tid:tid(h.tid),text:(h.typ||h.rubrik||h.handelse||'händelse')+(h.projekt?' · '+h.projekt:'')}));
  const kort=ofKortFor(id,meta,bas);
- return ofLage(lageRader,matt)+ofBehover(meta.rubrik,beslutHtml)
+ return ofLage(lageRader,matt)
   +'<section class="of-funktioner"><h2>Funktioner</h2><div class="of-kortgrid">'
-  +kort.map((k,i)=>ofKort(i+1,k[0],k[1],k.slice(2))).join('')+'</div></section>'+ofSenaste(meta.rubrik,senaste);
+  +kort.map((k,i)=>ofKort(i+1,k[0],k[1],k.slice(2))).join('')+'</div></section>'+(senaste?ofSenaste(meta.rubrik,senasteRader):'');
 }
 function ofArbetsplan(data){
  const rader=data.roadmap;
@@ -278,7 +268,7 @@ async function vyOmrade(id){
   innehall=byggarbeteHtml(data)+ofArbetsplan(data);
  }else{
   const bas=await ofLasBas(id);
-  innehall=ofKropp(id,meta,bas,ofFilterBeslut(bas.ko,meta.kalla));
+  innehall=ofKropp(id,meta,bas);
  }
  if(generation!==vyNummer||aktuellRutt?.id!==id)return;
  $('vy').innerHTML=ofSkal(id,meta.rubrik,meta.mening,innehall,'');
@@ -319,16 +309,15 @@ async function ofAterlaggOmrade(id){
  if(gen!==ofAterlaggGen[id])return;
  if(typeof aktuellRutt!=='undefined'&&aktuellRutt?.id!==id)return;
  const vyNu=$('vy');if(!vyNu||vyNu.querySelector?.('.of-skal'))return;
- const beslutHtml=ofFilterBeslut(bas.ko,meta.kalla);
- const kropp=ofKropp(id,meta,bas,beslutHtml);
+ const kropp=ofKropp(id,meta,bas);
  if(gen!==ofAterlaggGen[id])return;
  if(typeof aktuellRutt!=='undefined'&&aktuellRutt?.id!==id)return;
  if($('vy')!==vyNu||vyNu.querySelector?.('.of-skal'))return;
  // Underlaget kan komma medan ägaren fyller i formuläret. Lägg navigation och
  // översikt runt de levande kontrollerna så att fokus, filval och fritext bevaras.
  if(id==='ideer'){
-  vyNu.insertAdjacentHTML('afterbegin','<div class="of-skal" data-of="ideer">'+ofFlikarHtml(id)+'</div>');
-  vyNu.insertAdjacentHTML('beforeend',kropp);
+  // Fas 2+3: Idéer har ingen flikrad; översikten läggs efter formuläret, i skalet som hindrar en andra omgång.
+  vyNu.insertAdjacentHTML('beforeend','<div class="of-skal" data-of="ideer">'+ofFlikarHtml(id)+kropp+'</div>');
   return;
  }
  // innerHTML behålls medvetet: överlämningen kräver områdessida + befintlig vy under

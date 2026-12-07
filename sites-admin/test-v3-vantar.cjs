@@ -113,9 +113,11 @@ const { api } = ctx;
   assert.equal(typeof api.byggda.vantar, 'function', 'Väntar på dig ritas av sin egen funktion');
   api.meny(api.rutt.vantar);
   const meny = element('meny').innerHTML;
-  assert(/<a class="niva-global meny-val orange aktiv-grupp" href="#vantar" aria-current="page">/.test(meny), 'Väntar på dig är markerad när den är öppen');
+  // Fas 2+3 (Tobias 2026-12-07): Väntar på dig hör till Idag, som bär antalet; fliken nås i Idags undermeny.
+  assert(/<a class="niva-global meny-val orange aktiv-grupp" href="#idag">/.test(meny), 'Idag är markerad när Väntar på dig är öppen');
   assert(meny.includes('id="vantarAntal" hidden'), 'antalet är dolt tills det har lästs, aldrig 0');
-  assert(!/href="#cockpit" class|meny-val violett aktiv-grupp/.test(meny), 'Zeus är inte markerad när Väntar på dig är öppen');
+  assert(!/meny-val violett aktiv-grupp/.test(meny), 'Teknik är inte markerad när Väntar på dig är öppen');
+  assert(/href="#vantar" aria-current="page">Väntar på dig</.test(element('sekunderMeny').innerHTML), 'Väntar på dig står i Idags undermeny');
 
   // 1. Alla källor lästa.
   const b = api.bild(await api.las(), nu);

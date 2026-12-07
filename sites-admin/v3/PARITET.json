@@ -1178,6 +1178,36 @@
    "skiva": 9,
    "status": "byggd",
    "motivering": "#1141 punkt 2 (#1144) och byggplanens K3. Läsfel visas som Kunde inte läsas, inget klart kvitto som Inget verifierat resultat ännu."
+  },
+  {
+   "id": "fas23.idag",
+   "funktion": "Idag: en sida i tre delar (Beslut, Projekt, Hälsa) med alla tal ur zeus_agarlage",
+   "idag": null,
+   "ny": "#idag",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Fas 2+3, Tobias 2026-12-07: \"Stäng sajten i nuvarande form och ersätt den med en enda sida i tre delar: Beslut … Projekt … Hälsa\"."
+  },
+  {
+   "id": "fas23.teknik",
+   "funktion": "Teknik: Vakter, Bygge och moln och Granskning och PR ihopslagna, och länkar till alla tekniska vyer",
+   "idag": null,
+   "ny": "#teknik",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Fas 2+3, Tobias 2026-12-07: sidomenyn Idag, Projekt, Ekonomi, Teknik; ingen funktion tas bort, bara synligheten."
+  },
+  {
+   "id": "fas23.projekt-teknik",
+   "funktion": "Projektets Teknik: projektets tekniska vyer (Arbetsrum, Styrning, Roadmap och audit, Agent, Under huven, Drift)",
+   "idag": null,
+   "ny": "#projekt/teknik",
+   "niva": "projekt",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Fas 2+3, Tobias 2026-12-07: ett projekt har flikarna Översikt och Teknik."
   }
  ]
 }

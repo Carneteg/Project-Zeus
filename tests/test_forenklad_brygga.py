@@ -37,7 +37,7 @@ class ForenkladBryggaResor:
     def test_settings_search_finds_function_orders_and_links_to_beslut(self):
         # K9 (#1153) krav 4: sökningen (#1149) hittar beställningarna och leder till raden i Beslut.
         p, errors = self._sida()
-        p.click('.meny-primar a[href="#zeus/installningar"]')
+        p.click('#sekunderMeny a[href="#zeus/installningar"]')
         p.wait_for_selector('.fk-installningar')
         p.click('#fkAvancerat > summary')
         p.fill('#fkInstSok', 'sökbar funktionsbeställning')
@@ -58,14 +58,17 @@ class ForenkladBryggaResor:
             with self.subTest(theme=theme):
                 p, errors = self._sida(tema=theme)
                 p.goto('https://kommandobryggan.test/v3/')
-                p.wait_for_selector('#ckSkal')
-                # Tobias 2026-11-25 ("Ja väntar fliken"): Väntar på dig står bredvid Zeus med sitt eget antal,
-                # som läses i bakgrunden (okänt '?', minst 'n+', annars n; dolt tills det lästs).
+                # Fas 2+3 (Tobias 2026-12-07): roten öppnar Idag i tre delar, och menyn har fyra val. Idag bär antalet
+                # beslut ur källan (okänt '?', dolt tills det lästs); Zeus förra startsida nås under Teknik.
+                p.wait_for_selector('#idagBeslut')
+                self.assertEqual(p.locator('.idag-del h2').all_text_contents(), ['Beslut', 'Projekt', 'Hälsa'])
+                p.wait_for_function("document.querySelector('#vantarAntal')?.textContent==='2'")
                 texter = p.locator('.meny-primar a').all_text_contents()
-                self.assertEqual(texter[0], '◎Zeus2')
-                self.assertRegex(texter[1], r'^⚑Väntar på dig(\d+\+?|\?)?$')
-                self.assertEqual(texter[2:], ['▦Projekt', '↗Ekonomi', '⚙Inställningar'])
-                self.assertEqual(p.locator('.meny-primar a').evaluate_all("es=>es.map(e=>e.hash)"), ['#cockpit', '#vantar', '#portfolj', '#ekonomi', '#zeus/installningar'])
+                self.assertEqual(texter, ['⚑Idag2', '▦Projekt', '↗Ekonomi', '⚙Teknik'])
+                self.assertEqual(p.locator('.meny-primar a').evaluate_all("es=>es.map(e=>e.hash)"), ['#idag', '#portfolj', '#ekonomi', '#teknik'])
+                p.click('.meny-primar a[href="#teknik"]')
+                p.click('#teknikVyer a[href="#cockpit"]')
+                p.wait_for_selector('#ckSkal')
                 p.click('.fk-mer [data-ck-nod="kp"]')
                 self.assertIn('Händelseloggen', p.locator('#ckLada h3').inner_text())
                 p.keyboard.press('Escape')
@@ -78,7 +81,7 @@ class ForenkladBryggaResor:
 
     def test_settings_shortcuts_search_and_no_write(self):
         p, errors = self._sida()
-        p.click('.meny-primar a[href="#zeus/installningar"]')
+        p.click('#sekunderMeny a[href="#zeus/installningar"]')
         p.wait_for_selector('.fk-installningar')
         self.assertIn('5\u00a0000', p.locator('.fk-installningar').inner_text())
         self.assertIn('1 av 2 på', p.locator('.fk-installningar').inner_text())
@@ -137,7 +140,8 @@ class ForenkladBryggaResor:
         self.assertEqual(p.locator('#hemBestall').count(), 0, 'Ett sent svar får inte rita Hem över Ekonomi')
         self.assertEqual(p.locator('#ckSkal').count(), 0)
         self.assertEqual(p.evaluate("window.__ckRpc.filter(([n])=>n==='zeus_bestallning_skapa').length"), 1)
-        p.click('.meny-primar a[href="#cockpit"]')
+        p.click('.meny-primar a[href="#teknik"]')
+        p.click('#teknikVyer a[href="#cockpit"]')
         p.wait_for_selector('#ckSkal')
         p.fill('#hemBestallTitel', 'Nästa tydliga leverans')
         p.press('#hemBestallTitel', 'Enter')
@@ -173,7 +177,7 @@ class ForenkladBryggaResor:
 
     def test_saved_setting_preserves_advanced_panel_search_and_focus(self):
         p, errors = self._sida()
-        p.click('.meny-primar a[href="#zeus/installningar"]')
+        p.click('#sekunderMeny a[href="#zeus/installningar"]')
         p.wait_for_selector('.fk-installningar')
         p.click('[data-fk-installning="budget.manadstak_totalt_sek"]')
         p.fill('#fkInstSok', 'budget.manadstak_totalt_sek')
@@ -199,7 +203,7 @@ class ForenkladBryggaResor:
                   window.__ckD.zeus_model_locks=[{id:U(4),workspace_id:U(1),klass:null,provider:'anthropic',model:'m1',orsak:'Test',giltig_till:'2030-01-01T00:00:00Z',created_at:T}];
                   window.__ckD.zeus_installning_logg=[{id:U(8),tabell:'zeus_installningar',nyckel:{nyckel:'budget.manadstak_totalt_sek'},handling:'update',fore:{varde:4900},efter:{varde:5000},andrade_falt:['varde'],aktor:'Ägaren',transaktion:11,angrar:null,created_at:T}];
                 }""")
-                p.click('.meny-primar a[href="#zeus/installningar"]')
+                p.click('#sekunderMeny a[href="#zeus/installningar"]')
                 p.wait_for_selector('.fk-installningar')
                 p.click('#fkAvancerat > summary')
                 if action == 'delete':
@@ -221,7 +225,7 @@ class ForenkladBryggaResor:
 
     def test_setting_shortcut_retains_keyboard_tab_stop(self):
         p, errors = self._sida()
-        p.click('.meny-primar a[href="#zeus/installningar"]')
+        p.click('#sekunderMeny a[href="#zeus/installningar"]')
         p.wait_for_selector('.fk-installningar')
         p.click('[data-fk-installning="budget.manadstak_totalt_sek"]')
         summary=p.locator('[data-inst="budget.manadstak_totalt_sek"] > summary')
@@ -246,7 +250,7 @@ class ForenkladBryggaResor:
 
     def test_confirmed_setting_keeps_advanced_and_setting_open(self):
         p, errors = self._sida()
-        p.click('.meny-primar a[href="#zeus/installningar"]')
+        p.click('#sekunderMeny a[href="#zeus/installningar"]')
         p.wait_for_selector('.fk-installningar')
         p.click('[data-fk-installning="budget.manadstak_totalt_sek"]')
         form = p.locator('[data-inst-form="budget.manadstak_totalt_sek"]')
@@ -270,7 +274,8 @@ class ForenkladBryggaResor:
         p.wait_for_selector('#hemBestallStatus:has-text("kunde inte bekräftas")')
         p.click('.fk-mer a[href="#hem"]')
         p.wait_for_selector('[data-hem-kontrollerat="bestall"]')
-        p.click('.meny-primar a[href="#cockpit"]')
+        p.click('.meny-primar a[href="#teknik"]')
+        p.click('#teknikVyer a[href="#cockpit"]')
         p.wait_for_selector('#ckSkal [data-hem-kontrollerat="bestall"]', state='attached')
         if not p.locator('[data-hem-kontrollerat="bestall"]').is_visible():
             p.locator('#hemBestallForm details > summary').click()
@@ -307,16 +312,17 @@ class ForenkladBryggaResor:
 
     def test_landing_decision_count_refreshes_and_failure_is_unknown(self):
         p, errors = self._sida()
-        self.assertEqual(p.locator('#beslutAntal').inner_text(), '2')
-        self.assertTrue(p.locator('#beslutAntal').is_visible())
+        p.wait_for_function("document.querySelector('#vantarAntal')?.textContent==='2'")
+        self.assertTrue(p.locator('#vantarAntal').is_visible())
         p.click('.meny-primar a[href="#ekonomi"]')
-        p.click('.meny-primar a[href="#cockpit"]')
-        p.wait_for_function("document.querySelector('#beslutAntal').textContent==='2'")
+        p.click('.meny-primar a[href="#teknik"]')
+        p.click('#teknikVyer a[href="#cockpit"]')
+        p.wait_for_function("document.querySelector('#vantarAntal').textContent==='2'")
         p.evaluate("window.__ckErrors={zeus_beslutsko:'denied'};for(const s of window.__lasSlingor)s.nasta=0;document.dispatchEvent(new Event('visibilitychange'))")
-        p.wait_for_function("document.querySelector('#beslutAntal').getAttribute('aria-label')?.includes('okänt')")
-        self.assertTrue(p.locator('#beslutAntal').is_visible())
-        self.assertEqual(p.locator('#beslutAntal').text_content(), '?')
-        self.assertEqual(p.locator('#beslutAntal').get_attribute('title'), 'Beslutsantal okänt')
+        p.wait_for_function("document.querySelector('#vantarAntal').getAttribute('aria-label')?.includes('okänt')")
+        self.assertTrue(p.locator('#vantarAntal').is_visible())
+        self.assertEqual(p.locator('#vantarAntal').text_content(), '?')
+        self.assertEqual(p.locator('#vantarAntal').get_attribute('title'), 'Antal beslut som väntar på dig är okänt')
         self.assertFalse(errors, errors)
 
     def test_late_read_error_after_navigation_keeps_current_count(self):
@@ -328,11 +334,11 @@ class ForenkladBryggaResor:
                 p.evaluate("window.__ckErrors={};window.__ckRelease=null;window.__ckGateOnce={zeus_beslutsko:new Promise(r=>window.__ckRelease=r)};location.hash='#"+start+"'")
                 p.wait_for_function("typeof window.__ckRelease==='function' && !window.__ckGateOnce.zeus_beslutsko")
                 p.evaluate("window.__ckD.zeus_beslutsko=window.__ckD.zeus_beslutsko.slice(0,1);location.hash='#"+mal+"'")
-                p.wait_for_function("document.querySelector('#beslutAntal').textContent==='1'")
+                p.wait_for_function("document.querySelector('#vantarAntal').textContent==='1'")
                 p.evaluate("window.__ckErrors={zeus_beslutsko:'denied'};window.__ckRelease()")
                 p.wait_for_timeout(300)
-                self.assertEqual(p.locator('#beslutAntal').text_content(), '1')
-                self.assertEqual(p.locator('#beslutAntal').get_attribute('aria-label'), '1 beslut väntar')
+                self.assertEqual(p.locator('#vantarAntal').text_content(), '1')
+                self.assertEqual(p.locator('#vantarAntal').get_attribute('aria-label'), '1 beslut väntar på dig')
                 self.assertEqual(p.evaluate("location.hash"), '#'+mal)
                 # Den nya vyn står kvar: den äldre läsningen ritade inte över den.
                 self.assertEqual(p.locator('#vy #beslutStatus' if mal == 'beslut' else '#vy #hemBestall').count(), 1)
@@ -347,11 +353,11 @@ class ForenkladBryggaResor:
                 p.evaluate("window.__ckOldQueue=[...window.__ckD.zeus_beslutsko];window.__ckErrors={};window.__ckRelease=null;window.__ckGateOnce={zeus_beslutsko:new Promise(r=>window.__ckRelease=r)};location.hash='#"+start+"'")
                 p.wait_for_function("typeof window.__ckRelease==='function' && !window.__ckGateOnce.zeus_beslutsko")
                 p.evaluate("window.__ckD.zeus_beslutsko=window.__ckD.zeus_beslutsko.slice(0,1);location.hash='#"+mal+"'")
-                p.wait_for_function("document.querySelector('#beslutAntal').textContent==='1'")
+                p.wait_for_function("document.querySelector('#vantarAntal').textContent==='1'")
                 p.evaluate("window.__ckD.zeus_beslutsko=window.__ckOldQueue;window.__ckErrors={};window.__ckRelease()")
                 p.wait_for_timeout(300)
-                self.assertEqual(p.locator('#beslutAntal').text_content(), '1')
-                self.assertEqual(p.locator('#beslutAntal').get_attribute('aria-label'), '1 beslut väntar')
+                self.assertEqual(p.locator('#vantarAntal').text_content(), '1')
+                self.assertEqual(p.locator('#vantarAntal').get_attribute('aria-label'), '1 beslut väntar på dig')
                 self.assertEqual(p.evaluate("location.hash"), '#'+mal)
                 # Den nya vyn står kvar: den äldre läsningen ritade inte över den.
                 self.assertEqual(p.locator('#vy #beslutStatus' if mal == 'beslut' else '#vy #hemBestall').count(), 1)
@@ -360,25 +366,26 @@ class ForenkladBryggaResor:
 
     def test_decision_count_label_follows_home_queue_and_read_errors(self):
         p, errors = self._sida()
-        self.assertEqual(p.locator('#beslutAntal').get_attribute('aria-label'), '2 beslut väntar')
+        # Fas 2+3: antalet står på Idag i menyn (#vantarAntal, källan zeus_agarlage); #beslutAntal finns inte längre.
+        p.wait_for_function("document.querySelector('#vantarAntal')?.getAttribute('aria-label')==='2 beslut väntar på dig'")
         p.evaluate("window.__ckD.zeus_beslutsko=window.__ckD.zeus_beslutsko.slice(0,1);location.hash='#hem'")
         p.wait_for_selector('#hemBestall')
         # 420: antalet är källans och läses om efter vyns läsning.
-        p.wait_for_function("document.querySelector('#beslutAntal').textContent==='1'")
-        self.assertEqual(p.locator('#beslutAntal').get_attribute('aria-label'), '1 beslut väntar')
+        p.wait_for_function("document.querySelector('#vantarAntal').textContent==='1'")
+        self.assertEqual(p.locator('#vantarAntal').get_attribute('aria-label'), '1 beslut väntar på dig')
         p.evaluate("window.__ckD.zeus_beslutsko=[];location.hash='#beslut'")
-        p.wait_for_function("document.querySelector('#beslutAntal').textContent==='0'")
-        self.assertTrue(p.locator('#beslutAntal').is_hidden())
-        self.assertEqual(p.locator('#beslutAntal').get_attribute('aria-label'), '0 beslut väntar')
+        p.wait_for_function("document.querySelector('#vantarAntal').textContent==='0'")
+        self.assertTrue(p.locator('#vantarAntal').is_hidden())
+        self.assertEqual(p.locator('#vantarAntal').get_attribute('aria-label'), '0 beslut väntar på dig')
         for route in ('hem', 'beslut'):
             with self.subTest(route=route):
                 p.evaluate("window.__ckErrors={zeus_beslutsko:'denied'};location.hash='#"+route+"'")
-                p.wait_for_function("document.querySelector('#beslutAntal').textContent==='?'")
-                self.assertTrue(p.locator('#beslutAntal').is_visible())
-                self.assertEqual(p.locator('#beslutAntal').get_attribute('aria-label'), 'Beslutsantal okänt')
+                p.wait_for_function("document.querySelector('#vantarAntal').textContent==='?'")
+                self.assertTrue(p.locator('#vantarAntal').is_visible())
+                self.assertEqual(p.locator('#vantarAntal').get_attribute('aria-label'), 'Antal beslut som väntar på dig är okänt')
                 p.evaluate("window.__ckErrors={};for(const s of window.__lasSlingor)s.nasta=0;document.dispatchEvent(new Event('visibilitychange'))")
-                p.wait_for_function("document.querySelector('#beslutAntal').textContent==='0'")
-                self.assertEqual(p.locator('#beslutAntal').get_attribute('title'), '0 beslut väntar')
+                p.wait_for_function("document.querySelector('#vantarAntal').textContent==='0'")
+                self.assertEqual(p.locator('#vantarAntal').get_attribute('title'), '0 beslut väntar på dig')
         self.assertFalse(errors, errors)
 
 
