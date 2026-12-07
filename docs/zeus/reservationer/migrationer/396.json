@@ -1,0 +1,8 @@
+{
+  "nummer": 396,
+  "agare": "codex",
+  "gren": "codex/agarvy-realtid-396",
+  "syfte": "Privat ändringssignal till Kommandobryggans befintliga ägarvy i #1251. Underlaget läses med befintliga läsrättigheter.",
+  "status": "reserverad",
+  "pr": 1252
+}

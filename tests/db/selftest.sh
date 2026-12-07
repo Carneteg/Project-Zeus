@@ -436,6 +436,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 395 (gränsen för ägarkortet) ersätter 320:s rapport, 316:s vakt och två självtester, som de parallella blocken för
   # 316, 317 och 320 läser i kastbara kopior; den prövas i slutprovet, i en transaktion (tests/db/agarkort_395.sh).
   if [ "$(basename "$f")" = "395_agarkort_godkann.sql" ]; then continue; fi
+  # 396 prövas på de verkliga källtabellerna i 907:s driftlika bas.
+  if [ "$(basename "$f")" = "396_agarvy_realtid.sql" ]; then continue; fi
   # 401 (projektpulsen och tjänsteregistret) prövas på en egen driftlik bas i slutprovet (tests/db/projektpuls_401.sh).
   if [ "$(basename "$f")" = "401_projekt_tjanster_puls.sql" ]; then continue; fi
   # 403 (tekniska kort och små avstämningar) ändrar 401:s puls och prövas på en egen driftlik bas i slutprovet

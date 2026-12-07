@@ -126,10 +126,10 @@ class Listor(unittest.TestCase):
         status = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encoding="utf-8"))
         self.assertIn("399", status["i_drift"])
         self.assertNotIn("399", status["ej_i_drift"])
-        self.assertNotIn("396", status["ej_i_drift"])
-        self.assertNotIn("396", status["driftordning"])
+        sql_sha = "SQL sha256 " + hashlib.sha256((ROOT / "supabase/migrations" / NAMN).read_bytes()).hexdigest()
         text = status["driftordning"]["399"]
-        self.assertIn("SQL sha256 " + hashlib.sha256((ROOT / "supabase/migrations" / NAMN).read_bytes()).hexdigest(), text)
+        self.assertIn(sql_sha, text)
+        self.assertNotIn(sql_sha, status["driftordning"].get("396", ""))
         self.assertIn("återställningen " + hashlib.sha256((ROOT / "supabase/rollback" / NAMN).read_bytes()).hexdigest(), text)
         self.assertIn("zeus_selftest_avstamning_399() (5/5)", text)
 

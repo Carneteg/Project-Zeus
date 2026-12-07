@@ -3,7 +3,7 @@
 # och stoppvaktens ärenden). Bara kastbara lokala databaser (zeus_selftest*). Inga nycklar, inga anrop utåt.
 # $1 kedjans databas: bara namnet används som prefix. Provet bygger en egen driftlik bas i driftens ordning
 # (scripts/isolerat_prov.bas_ordning till 400), med 382, 384, 385, 386 och 388 sist som i drift; 395 hoppas över (den
-# kräver de parallella blockens 274–320 och rör inget som 400 läser).
+# kräver de parallella blockens 274–320 och rör inget som 400 läser). 396 prövas i 907:s Realtime-fixtur.
 # 1. Stopp innan något ändras vid en okänd källa i någon av de elva ersatta funktionerna (376, 356, 370, 227/250, 252:s byggstart, 388 och självtesterna 252 och 332).
 # 2. 400 installeras utan att skriva rader i kvitton, ärenden, planer eller projekt; självtestet 5/5; en andra
 #    installation stoppas (redan installerad).
@@ -64,7 +64,7 @@ for n in 253 343 356 376 382 384 385 386 388; do
   grep -q "^supabase/migrations/${n}_" "$TMP/ordning" || fel "basen saknar $n"
 done
 while read -r f; do
-  case "$f" in */382_*|*/384_*|*/385_*|*/386_*|*/388_*|*/395_*|*/399_*) continue ;; esac
+  case "$f" in */382_*|*/384_*|*/385_*|*/386_*|*/388_*|*/395_*|*/396_*|*/399_*) continue ;; esac
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue

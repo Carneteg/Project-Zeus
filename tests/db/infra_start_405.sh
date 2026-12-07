@@ -54,7 +54,8 @@ for n in 214 253 262 332 382 384 385 386 388 395 399 400 401 403 404; do
   grep -q "^supabase/migrations/${n}_" "$TMP/ordning" || fel "basen saknar $n"
 done
 while read -r f; do
-  case "$f" in */382_*|*/383_*|*/384_*|*/385_*|*/386_*|*/388_*|*/391_*|*/395_*|*/399_*|*/400_*|*/401_*|*/402_*|*/403_*|*/404_*) continue ;; esac
+  # 396 är inte installerad i 405:s historiska bas. Dess privata Realtime provas i 907.
+  case "$f" in */382_*|*/383_*|*/384_*|*/385_*|*/386_*|*/388_*|*/391_*|*/395_*|*/396_*|*/399_*|*/400_*|*/401_*|*/402_*|*/403_*|*/404_*) continue ;; esac
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue

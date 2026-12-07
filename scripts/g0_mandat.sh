@@ -56,6 +56,9 @@ if ! (
   while IFS= read -r fil; do
     if [[ "$fil" == *'/391_mandat_produkttester.sql' ]]; then
       continue
+    elif [[ "$fil" == *'/396_agarvy_realtid.sql' ]]; then
+      # 907 provisions the Realtime fixture and exercises 396 in its own clone.
+      continue
     elif [[ "$fil" == - ]]; then
       pg -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'" </dev/null || exit 1
     else

@@ -60,6 +60,8 @@ while read -r f; do
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
   fi
+  # 396 saknades i förbasen för 408. Den privata signalen provas på de riktiga källtabellerna i 907.
+  case "$f" in */396_*) continue ;; esac
   mig "$DB" "$REPO/$f" || { tail -5 "$TMP/mig.err" >&2; fel "$f gick inte att köra i basen"; }
 done <"$TMP/ordning"
 for n in 382_planverifiering 384_styrstopp_omplanering 385_agaruppdrag_utan_belagg 386_baslinje_omforsok \

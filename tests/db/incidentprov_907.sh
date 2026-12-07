@@ -66,6 +66,9 @@ while read -r f; do
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
   fi
+  if [ "$f" = supabase/migrations/396_agarvy_realtid.sql ]; then
+    sh "$DIR/agarvy_396_driftlik.sh" "$DB" || fel '396:s prov i den driftlika basen'
+  fi
   mig "$DB" "$REPO/$f" || { tail -5 "$TMP/mig.err" >&2; fel "$f gick inte att köra i basen"; }
 done <"$TMP/ordning"
 echo "X7 OK: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, sist $(tail -1 "$TMP/ordning"))"

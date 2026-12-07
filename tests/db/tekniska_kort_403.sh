@@ -65,14 +65,16 @@ for n in 253 269 272 309 382 384 386 400 401; do
   grep -q "^supabase/migrations/${n}_" "$TMP/ordning" || fel "basen saknar $n"
 done
 while read -r f; do
-  case "$f" in */382_*|*/384_*|*/386_*|*/395_*|*/399_*|*/400_*|*/401_*) continue ;; esac
+  case "$f" in */382_*|*/384_*|*/386_*|*/395_*|*/396_*|*/399_*|*/400_*|*/401_*) continue ;; esac
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
   fi
   mig "$DB" "$REPO/$f" || { tail -5 "$TMP/mig.err" >&2; fel "$f gick inte att köra i basen"; }
 done <"$TMP/ordning"
-for n in 382_planverifiering 384_styrstopp_omplanering 386_baslinje_omforsok 400_g0_kedja 401_projekt_tjanster_puls; do
+# 396 behöver Supabase Realtime och de roll- och projektledartabeller som nu finns i basen.
+inst "$DB" "$DIR/agarvy_396_realtime_stub.sql" 'Realtime-fixturen gick inte att installera'
+for n in 382_planverifiering 384_styrstopp_omplanering 386_baslinje_omforsok 396_agarvy_realtid 400_g0_kedja 401_projekt_tjanster_puls; do
   inst "$DB" "$REPO/supabase/migrations/$n.sql" "$n gick inte att köra i basen"
 done
 echo "403: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer)"

@@ -51,15 +51,17 @@ for n in 253 269 382 384 385 386 388 395 399 400 401; do
   grep -q "^supabase/migrations/${n}_" "$TMP/ordning" || fel "basen saknar $n"
 done
 while read -r f; do
-  case "$f" in */382_*|*/383_*|*/384_*|*/385_*|*/386_*|*/388_*|*/391_*|*/395_*|*/399_*|*/400_*|*/401_*|*/402_*|*/403_*) continue ;; esac
+  case "$f" in */382_*|*/383_*|*/384_*|*/385_*|*/386_*|*/388_*|*/391_*|*/395_*|*/396_*|*/399_*|*/400_*|*/401_*|*/402_*|*/403_*) continue ;; esac
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
   fi
   mig "$DB" "$REPO/$f" || { tail -5 "$TMP/mig.err" >&2; fel "$f gick inte att köra i basen"; }
 done <"$TMP/ordning"
+# 396 behöver Realtime och rolltabellerna som nu finns i basen.
+inst "$DB" "$DIR/agarvy_396_realtime_stub.sql" 'Realtime-fixturen gick inte att installera'
 for n in 382_planverifiering 384_styrstopp_omplanering 385_agaruppdrag_utan_belagg 386_baslinje_omforsok \
-         388_g0_intag_och_status 395_agarkort_godkann 399_avstamning_klingar_av 400_g0_kedja 401_projekt_tjanster_puls \
+         388_g0_intag_och_status 395_agarkort_godkann 396_agarvy_realtid 399_avstamning_klingar_av 400_g0_kedja 401_projekt_tjanster_puls \
          403_tekniska_kort_auto; do
   mig "$DB" "$REPO/supabase/migrations/$n.sql" || { tail -5 "$TMP/mig.err" >&2; fel "$n gick inte att köra i basen"; }
 done
