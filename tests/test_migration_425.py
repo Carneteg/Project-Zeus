@@ -47,7 +47,7 @@ MED383 = {
 NYA = ("zeus_projektledare_agerar_pa_425", "zeus_projektledare_agerar_atgard_425", "zeus_projektledare_beslut_lage_425",
        "zeus_projektledare_verkstalld_425", "zeus_projektledare_omkorning_hinder_425", "zeus_projektledare_agera_425",
        "zeus_projektledare_instruktion_425", "zeus_projektledare_vackning_425", "zeus_projekt_byggstopp_425",
-       "zeus_selftest_projektledare_agerar_425")
+       "zeus_json_text_425", "zeus_selftest_projektledare_agerar_425")
 
 
 def utan_kommentarer(sql):
@@ -187,6 +187,20 @@ class Migration425(unittest.TestCase):
         for text in ("behåll gap_steg för varje del som inte är godkänd och behåll dess klart_nar '",
                      "'ordagrant; lägg bara till nya krav.", "'krav eller gap_steg: det är en ändrad omfattning som avgörs av ägaren.'"):
             self.assertIn(text, b)
+        # Efter kedjeprovet 2026-12-07: datat som regeln gäller står i målet, ordagrant (JSON, inte rensat) och escapat,
+        # bara den godkända planens ej godkända delar, och summan som 426 jämför mot.
+        self.assertIn("'ordagrant): ' || d.delar", b)
+        self.assertIn("E'\\nKvar av planen: ' || d.kvar || ' kr (summan av uppskattad_sek ovan).", b)
+        self.assertIn("public.zeus_json_text_425(kk.k)", b)
+        self.assertIn("public.zeus_json_text_425(ss.k)", b)
+        self.assertIn("'], \"sokvagar\": ['", b)
+        self.assertNotIn("zeus_stopp_rensa_367(d.", b)
+        self.assertIn("where pl.project_id = p_projekt and pl.status = 'godkand' order by pl.version desc limit 1) g", b)
+        self.assertIn("and o.status = 'godkand')) d", b)
+        j = funktion("zeus_json_text_425")
+        for tecken, kod in (("[", "005b"), ("]", "005d"), ("{", "007b"), ("}", "007d"), ("<", "003c"), (">", "003e"), ("`", "0060")):
+            self.assertIn("'%s', '\\u%s'" % (tecken, kod), j)
+        self.assertIn("to_json(p)::text", j)
         ny = par(block(SQL, "planmal425"), "g", "n")[1]
         self.assertTrue(ny.rstrip().endswith("|| coalesce(E'\\n\\nKrav (senaste versionen):\\n' || ("))
         self.assertIn("zeus_projekt_byggstopp_425(p.id, v_repo is not null)", ny)
@@ -237,12 +251,14 @@ class Migration425(unittest.TestCase):
         for n in ("420_agarlage_en_sanning", "415_qa_roll", "419_felko_kor_om_vid_ny_main", "416_radslag",
                   "421_radslag_teknik_till_projektvd", "417_support"):
             self.assertIn(n, PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9] ", PROV_SH)), 8)
+        self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9]+ ", PROV_SH)), 11)
         self.assertIn("ZEUS_424_SQL", PROV_SH)
         self.assertIn("424_tekniskt_stopp_omplanering.sql", PROV_SH)
         self.assertIn("ANTAL=14", PROV_SH)
         self.assertEqual(len(re.findall(r"insert into prov425 values \((\d+),", PROV_SQL)), 14)
         self.assertIn("test \"$r\" = 8/8", PROV_SH)
+        for m in ("m9", "m10", "m11"):
+            self.assertIn("mutera %s " % m, PROV_SH)
 
     def test_listorna(self):
         self.assertIn("425", STATUS["ej_i_drift"])

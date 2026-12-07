@@ -10,7 +10,9 @@
 #    starta_om_korning en gång för ett miljöfel, fraga_agaren och brytaren av ger skugga, nödstopp och dygnstak, minnet.
 # 3. Inga självtester som var gröna före 425 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 425 igen ger 8/8.
-# 5. Mutationsprov: åtta ändringar i 425 fälls (av självtestet vid installationen eller av beteendet).
+# 5. Mutationsprov: elva ändringar i 425 fälls (av självtestet vid installationen eller av beteendet); de tre sista
+#    gäller planens data i planeringsmålet (kedjeprovet 2026-12-07): escapningen, urvalet av ej godkända delar och
+#    att kraven står ordagrant.
 # 6. Driftordningen 424, 425: på samma bas med 424 installerad först ger 425 självtestet 8/8 utan rader, beteendet 14/14
 #    (proven 1-4 i 424:s läge), inga gröna sviter blir röda, och återställningen ger 424:s schema. 424:s SQL läses ur
 #    supabase/migrations/424_tekniskt_stopp_omplanering.sql när den finns i repot, annars ur ZEUS_424_SQL (bara lokalt,
@@ -168,7 +170,13 @@ mutera m6 "  select coalesce(p_atgard in ('bestall_byggorder', 'kalla_in_special
 mutera m7 "          and now() >= coalesce(a.uppfoljning_at, a.nasta_at)" "          and true"
 mutera m8 "                           where o.project_id = a.project_id and k.status in ('begard', 'startad'))" \
   "                           where o.project_id = a.project_id and false)"
-echo '425 OK: åtta mutationer fälls'
+# Efter kedjeprovet 2026-12-07: planens data i planeringsmålet (ordagrant, escapat, bara ej godkända delar).
+mutera m9 "|| ', \"klart_nar\": [' || coalesce((select string_agg(public.zeus_json_text_425(kk.k), ', ' order by kk.n)" \
+  "|| ', \"klart_nar\": [' || coalesce((select string_agg(to_json(kk.k)::text, ', ' order by kk.n)"
+mutera m10 "         where not exists (select 1 from public.zeus_byggorder o where o.plan_id = g.id and o.del_nr::text = x.d ->> 'nr'" \
+  "         where not exists (select 1 from public.zeus_byggorder o where false and o.plan_id = g.id and o.del_nr::text = x.d ->> 'nr'"
+mutera m11 "                || 'ordagrant): ' || d.delar" "                || 'ordagrant): ' || public.zeus_stopp_rensa_367(d.delar, 4000)"
+echo '425 OK: elva mutationer fälls'
 
 # ---------------------------------------------------------------- 6. läget med 424 (driftordning 424, 425)
 S424="$REPO/supabase/migrations/424_tekniskt_stopp_omplanering.sql"

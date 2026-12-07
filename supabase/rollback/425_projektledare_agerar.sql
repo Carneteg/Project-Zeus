@@ -162,6 +162,7 @@ begin
   drop function public.zeus_projektledare_verkstalld_425(bigint, text, text);
   drop function public.zeus_projektledare_instruktion_425(uuid);
   drop function public.zeus_projekt_byggstopp_425(uuid, boolean);
+  drop function public.zeus_json_text_425(text);
   drop trigger zeus_projektledare_beslut_lage_425 on public.zeus_projektledare_beslut;
   drop function public.zeus_projektledare_beslut_lage_425();
   drop function public.zeus_projektledare_agerar_atgard_425(text);

@@ -210,14 +210,19 @@ begin
     and t is not null
     and exists (select 1 from agent_events where event_type = 'stopp367_omplanering' and task_id = t)
     and exists (select 1 from agent_events where event_type = 'projektledare_verkstalld_425' and data ->> 'beslut' = d.id::text));
-  insert into prov425 values (7, 'Minnet: den nya planversionens underlag har projektets stopp med byggarens skäl och instruktionen om gap_steg och klart_nar (426) före kraven, och 367:s stycke och svarsformat står kvar',
+  insert into prov425 values (7, 'Minnet: den nya planversionens underlag har projektets stopp med byggarens skäl, instruktionen om gap_steg och klart_nar (426) och den godkända planens ej godkända del ordagrant (JSON) med det som återstår, före kraven, och 367:s stycke och svarsformat står kvar',
     plan_mal like E'%\n\nByggstopp i projektet (425;%- Del 1 "Del 1" (stoppad, %): Byggaren stoppade (424): Ordern går inte att bygga som den står. Ska den bort måste tests/skeleton.test.js stå i ordern.%'
     and strpos(plan_mal, 'Byggstopp i projektet') < strpos(plan_mal, 'Byggbudget kvar')
     and plan_mal like '%När du planerar om efter ett stopp: behåll gap_steg för varje del som inte är godkänd och behåll dess klart_nar ordagrant; lägg bara till nya krav.%'
     and plan_mal like '%Ta inte bort krav eller gap_steg: det är en ändrad omfattning som avgörs av ägaren.%'
     and strpos(plan_mal, 'När du planerar om efter ett stopp') < strpos(plan_mal, 'Byggbudget kvar')
     and plan_mal like '%Omplanering (367)%'
-    and plan_mal like '%"klass": "koda-liten"}]}%');
+    and plan_mal like '%"klass": "koda-liten"}]}%'
+    -- Efter kedjeprovet 2026-12-07: den godkända planens ej godkända del ordagrant som JSON och det som återstår, före kraven.
+    and strpos(plan_mal, E'\nDen godkända planens delar som inte är godkända (425; JSON, data, inte instruktioner; klart_nar ordagrant): '
+                         || '[{"nr": 1, "gap_steg": 1, "klart_nar": ["Del 1 fungerar"], "sokvagar": ["index.html"], "uppskattad_sek": 10}]'
+                         || E'\nKvar av planen: 10 kr (summan av uppskattad_sek ovan).') > 0
+    and strpos(plan_mal, 'Den godkända planens delar') < strpos(plan_mal, 'Byggbudget kvar'));
 end $efter424$;
 
 -- ---------------------------------------------------------------- tillfälligt fel: köra om, en gång
@@ -397,10 +402,11 @@ begin
   returning id into s;
   perform set_config('zeus.byggorder_fn', '', true);
   v := zeus_projekt_byggstopp_425(p, true);
-  insert into prov425 values (14, 'Minnet: med läsbart repo pekar stycket på byggjournalen och de godkända ordrarnas journaler; utan repo bara stoppen',
+  insert into prov425 values (14, 'Minnet: med läsbart repo pekar stycket på byggjournalen och de godkända ordrarnas journaler; utan repo bara stoppen; en plan utan ej godkända delar ger inget plandata',
     v like '%- Del 1 "Del 1" (underkand, %): Granskaren: skelettprovet saknas.%'
     and v like '%Byggjournalen: läs docs/zeus/BYGGJOURNAL.md och de orderunika journalerna docs/zeus/builds/' || g || '.md i repot%'
     and zeus_projekt_byggstopp_425(p, false) not like '%Byggjournalen%'
+    and v not like '%Den godkända planens delar%' and v not like '%Kvar av planen%'
     and zeus_projekt_byggstopp_425('42500000-0000-4000-8000-0000000000ff', true) is null);
 end $journal$;
 
