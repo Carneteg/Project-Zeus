@@ -235,6 +235,18 @@ class Migration424(unittest.TestCase):
         self.assertEqual(RESERVATION["agare"], "claude")
         self.assertEqual(RESERVATION["gren"], "claude/424-tekniskt-stopp-omplanering")
 
+    def test_driftlika_baser_installerar_424_efter_407(self):
+        # scripts/g0_mandat.sh (slut-1) och tests/db/incidentprov_907.sh bygger basen med tests/db/x7_lage.py, som lägger
+        # 407 sist (efter 410). 424 kontrollerar 407:s självtest och ska därför komma efter 407, som i driften.
+        import subprocess
+        import sys
+        rader = subprocess.run([sys.executable, "-I", str(ROOT / "tests/db/x7_lage.py"), "ordning", str(ROOT)],
+                               capture_output=True, text=True, check=True).stdout.split()
+        nr = [r.rsplit("/", 1)[-1][:3] for r in rader]
+        self.assertLess(nr.index("407"), nr.index("424"))
+        self.assertLess(nr.index("410"), nr.index("407"))
+        self.assertLess(nr.index("419"), nr.index("424"))
+
     def test_status_med_sha256_och_advisors(self):
         text = STATUS["driftordning"]["424"]
         sql = hashlib.sha256((MIGRATIONER / NAMN).read_bytes()).hexdigest()
