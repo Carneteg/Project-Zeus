@@ -889,6 +889,13 @@
       "sql_sha256": "a7f28e469e93b1750283b5fb25ba48762b2238d91af51bda768af72711146e97",
       "rollback_sha256": "67b2793b8f4af8154791391f76952df29a23d10256ca17469233135941765e06"
     },
+    "419": {
+      "datum": "2026-12-07",
+      "citat": "Drift-ja för exakt den här versionen av 419",
+      "kalla": "Tobias valde i Dot-chatten den 7 december 2026 kl. 02.22 svensk tid \"Drift-ja för exakt den här versionen av 419\" som svar på ett beslutskort som angav migration 419 och exakt de två SHA-256-summorna nedan. Mergad i #1387. Beslutet gäller inte en ändrad version. Installationen, efterproven och kvittot görs av zeus-drift-godkand.",
+      "sql_sha256": "d03b1fcfdb651279a5fea99cae7677af7244d62376602047aa4e8b9dff98ef8b",
+      "rollback_sha256": "2c1dcfa3f05f9749b6abca0e46eabeb377974898d3a1a211807790e175a2022a"
+    },
     "420": {
       "datum": "2026-12-06",
       "citat": "Drift-ja för 420 med summan e328ee90e948641abfbf4a3aa8f489a1106e6dc3b75e8aef50630346117ec241",
