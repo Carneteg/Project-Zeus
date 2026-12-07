@@ -225,8 +225,10 @@ class Migration424(unittest.TestCase):
         self.assertIn("tests/skeleton.test.js", PROV_SQL)
 
     def test_listorna(self):
-        self.assertIn("424", STATUS["ej_i_drift"])
-        self.assertNotIn("424", STATUS["i_drift"])
+        # I drift sedan 2026-12-07 (zeus-drift-godkand run 47829681587), efter 417.
+        self.assertNotIn("424", STATUS["ej_i_drift"])
+        self.assertIn("424", STATUS["i_drift"])
+        self.assertLess(STATUS["i_drift"].index("417"), STATUS["i_drift"].index("424"))
         self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 421:3 424:3 (?:\d{3}:\d )*401:2"$')
         self.assertIn('= "424_tekniskt_stopp_omplanering.sql" ]; then continue; fi', KEDJA)
         self.assertIn('sh "$DIR/tekniskt_stopp_424.sh" "$DB"', KEDJA)
@@ -252,7 +254,8 @@ class Migration424(unittest.TestCase):
         text = STATUS["driftordning"]["424"]
         sql = hashlib.sha256((MIGRATIONER / NAMN).read_bytes()).hexdigest()
         rb = hashlib.sha256((ROOT / "supabase/rollback" / NAMN).read_bytes()).hexdigest()
-        self.assertTrue(text.startswith("Ej i drift."))
+        self.assertFalse(text.startswith("Ej i drift."))
+        self.assertIn("Driftsatt 2026-12-07 13:22 UTC av zeus-drift-godkand", text)
         self.assertIn("SQL sha256 " + sql, text)
         self.assertIn("återställningen " + rb, text)
         self.assertIn("zeus_selftest_tekniskt_stopp_424(); väntat 6/6", text)
