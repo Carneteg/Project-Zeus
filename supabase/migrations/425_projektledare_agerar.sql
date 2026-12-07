@@ -502,7 +502,8 @@ begin
     -- Senaste väckningen (377:s eller 425:s) är markeringen: varje fakta väcker en gång. Högst ett dygn bakåt.
     v_sedan := greatest(now() - interval '24 hours',
       (select max(e.created_at) from public.agent_events e
-        where e.event_type in ('projektledare_vackt', 'projektledare_vackt_425') and e.data ->> 'project_id' = a.project_id::text));
+        where e.event_type in ('projektledare_vackt', 'projektledare_vackt_425') and e.data ->> 'project_id' = a.project_id::text
+          and e.created_at > now() - interval '24 hours'));
     v_typ := null;
     v_ref := null;
     -- b. en byggorder har blivit stoppad

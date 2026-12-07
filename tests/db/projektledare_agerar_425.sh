@@ -2,7 +2,7 @@
 # 425: projektledaren väcks av stopp, felkö och tystnad, agerar på tekniska åtgärder inom mandatet (lage agerar) och
 # planeringen får projektets byggstopp och byggjournalen. Bara kastbara lokala databaser (zeus_selftest*). Inga nycklar,
 # inga anrop utåt. $1 kedjans databas: bara namnet används som prefix. Provet bygger en egen driftlik bas i driftens
-# ordning (som 420:s prov: scripts/isolerat_prov.bas_ordning till 418, med 382–418 sist), och sedan 420, 415, 419, 416,
+# ordning (som 420:s prov: scripts/isolerat_prov.bas_ordning till 418, med 382–418 sist och 411, 412 och 407 före 418 som i drift), och sedan 420, 415, 419, 416,
 # 421 och 417 som i drift 2026-12-07. ZEUS_425_BAS (bara lokalt): en redan byggd driftlik bas (zeus_selftest_*) kopieras.
 # 1. 425 installeras; självtestet 8/8 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
 # 2. Beteendet (tests/db/projektledare_agerar_425.sql, en transaktion som rullas tillbaka), 14 prov: väckning av felkö,
@@ -80,14 +80,15 @@ for f in ip.bas_ordning('.', 418): print(f or '-')") >"$TMP/ordning"
   for n in 382_planverifiering 384_styrstopp_omplanering 385_agaruppdrag_utan_belagg 386_baslinje_omforsok \
            388_g0_intag_och_status 395_agarkort_godkann 399_avstamning_klingar_av 400_g0_kedja 401_projekt_tjanster_puls \
            403_tekniska_kort_auto 404_agarko_sparr 405_infra_start 408_ett_agarkort 409_planstopp_reserv \
-           410_projektledare_fore_plan 418_plan_sparr; do
+           410_projektledare_fore_plan 411_granskarval_utan_granskare \
+           412_avstamd_anslutning_provas 407_borttagning_vakter 418_plan_sparr; do
     mig "$DB" "$REPO/supabase/migrations/$n.sql" || { tail -5 "$TMP/mig.err" >&2; fel "$n gick inte att köra i basen"; }
   done
   for n in 420_agarlage_en_sanning 415_qa_roll 419_felko_kor_om_vid_ny_main 416_radslag 421_radslag_teknik_till_projektvd \
            417_support; do
     inst "$DB" "$REPO/supabase/migrations/$n.sql" "$n gick inte att installera i basen"
   done
-  echo "425: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, 382–418, och 420, 415, 419, 416, 421, 417 som i drift)"
+  echo "425: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, 382–418 med 411, 412 och 407 före 418, och 420, 415, 419, 416, 421, 417 som i drift)"
 fi
 test "$($Q -At -d "$DB" -c "select to_regprocedure('public.zeus_support_till_projektvd_417(uuid,text)') is not null
   and to_regprocedure('public.zeus_felko_nattfonster_419(timestamptz)') is not null")" = t || fel 'basen saknar 417 eller 419'

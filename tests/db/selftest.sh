@@ -2908,7 +2908,7 @@ if hoppa 417; then :; elif ! sh "$DIR/support_417.sh" "$DB"; then echo "prov 417
 # fyra mutationer fälls (tests/db/radslag_teknik_421.sh).
 if hoppa 421; then :; elif ! sh "$DIR/radslag_teknik_421.sh" "$DB"; then echo "prov 421 misslyckades" >&2; fail=1; fi
 # 425: projektledaren förstår sin roll, väcks av stopp, felkö och tystnad och agerar på tekniska åtgärder inom mandatet
-# (ägaren 2026-12-07). På en egen driftlik bas (382–418 som 420:s, och 420, 415, 419, 416, 421, 417 som i drift):
+# (ägaren 2026-12-07). På en egen driftlik bas (382–418 som 420:s med 411, 412 och 407 före 418, och 420, 415, 419, 416, 421, 417 som i drift):
 # självtestet 8/8 utan rader, beteendet 14/14 (väckning genom 390:s svep, rollen i instruktionen, lagg_om_plan genom 367
 # före och efter 424, starta_om_korning en gång, fraga_agaren och brytaren av ger skugga, nödstopp och dygnstak, minnet),
 # gröna sviter förblir gröna, återställningen ger före-lägets schema, åtta mutationer fälls, och samma prov med 424
