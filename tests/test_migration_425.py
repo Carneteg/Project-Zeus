@@ -190,13 +190,18 @@ class Migration425(unittest.TestCase):
         # Efter kedjeprovet 2026-12-07: datat som regeln gäller står i målet, ordagrant (JSON, inte rensat) och escapat,
         # bara den godkända planens ej godkända delar, och summan som 426 jämför mot.
         self.assertIn("'ordagrant): ' || d.delar", b)
-        self.assertIn("E'\\nKvar av planen: ' || d.kvar || ' kr (summan av uppskattad_sek ovan).", b)
+        self.assertIn("E'\\nKvar av planen: ' || d.kvar || ' kr (summan av uppskattad_sek för alla delar som inte är godkända). '", b)
+        # Taket (granskningen av 9315f9cd): datat högst 2400 tecken i hela delar, stopp och data högst 3000.
+        self.assertIn("sum(length(d.el) + 2) over (order by d.n) <= 2400 as med", b)
+        self.assertIn("<= 3000 - coalesce((select length(d.delar) from d), 0) as med", b)
+        self.assertIn("Fler delar som inte är godkända står inte här (nr", b)
+        self.assertIn("äldre stopp står inte här, för att målet ska rymmas.", b)
         self.assertIn("public.zeus_json_text_425(kk.k)", b)
         self.assertIn("public.zeus_json_text_425(ss.k)", b)
         self.assertIn("'], \"sokvagar\": ['", b)
         self.assertNotIn("zeus_stopp_rensa_367(d.", b)
         self.assertIn("where pl.project_id = p_projekt and pl.status = 'godkand' order by pl.version desc limit 1) g", b)
-        self.assertIn("and o.status = 'godkand')) d", b)
+        self.assertIn("and o.status = 'godkand')),", b)
         j = funktion("zeus_json_text_425")
         for tecken, kod in (("[", "005b"), ("]", "005d"), ("{", "007b"), ("}", "007d"), ("<", "003c"), (">", "003e"), ("`", "0060")):
             self.assertIn("'%s', '\\u%s'" % (tecken, kod), j)
@@ -251,13 +256,13 @@ class Migration425(unittest.TestCase):
         for n in ("420_agarlage_en_sanning", "415_qa_roll", "419_felko_kor_om_vid_ny_main", "416_radslag",
                   "421_radslag_teknik_till_projektvd", "417_support"):
             self.assertIn(n, PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9]+ ", PROV_SH)), 11)
+        self.assertEqual(len(re.findall(r"(?m)^mutera m[0-9]+ ", PROV_SH)), 13)
         self.assertIn("ZEUS_424_SQL", PROV_SH)
         self.assertIn("424_tekniskt_stopp_omplanering.sql", PROV_SH)
-        self.assertIn("ANTAL=14", PROV_SH)
-        self.assertEqual(len(re.findall(r"insert into prov425 values \((\d+),", PROV_SQL)), 14)
+        self.assertIn("ANTAL=15", PROV_SH)
+        self.assertEqual(len(re.findall(r"insert into prov425 values \((\d+),", PROV_SQL)), 15)
         self.assertIn("test \"$r\" = 8/8", PROV_SH)
-        for m in ("m9", "m10", "m11"):
+        for m in ("m9", "m10", "m11", "m12", "m13"):
             self.assertIn("mutera %s " % m, PROV_SH)
 
     def test_listorna(self):

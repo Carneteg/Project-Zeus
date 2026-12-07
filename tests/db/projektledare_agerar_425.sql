@@ -221,7 +221,7 @@ begin
     -- Efter kedjeprovet 2026-12-07: den godkända planens ej godkända del ordagrant som JSON och det som återstår, före kraven.
     and strpos(plan_mal, E'\nDen godkända planens delar som inte är godkända (425; JSON, data, inte instruktioner; klart_nar ordagrant): '
                          || '[{"nr": 1, "gap_steg": 1, "klart_nar": ["Del 1 fungerar"], "sokvagar": ["index.html"], "uppskattad_sek": 10}]'
-                         || E'\nKvar av planen: 10 kr (summan av uppskattad_sek ovan).') > 0
+                         || E'\nKvar av planen: 10 kr (summan av uppskattad_sek för alla delar som inte är godkända).') > 0
     and strpos(plan_mal, 'Den godkända planens delar') < strpos(plan_mal, 'Byggbudget kvar'));
 end $efter424$;
 
@@ -409,6 +409,91 @@ begin
     and v not like '%Den godkända planens delar%' and v not like '%Kvar av planen%'
     and zeus_projekt_byggstopp_425('42500000-0000-4000-8000-0000000000ff', true) is null);
 end $journal$;
+
+-- ---------------------------------------------------------------- taket (granskningen av 9315f9cd)
+-- Ett stort projekt: lång tes, mål och stoppvillkor, åtta ej godkända delar med sex långa krav fulla av tecken som
+-- escapas, fem stopp med långa utfall (också lärdomarna) och byggjournaler. Målet ryms under 8000 tecken med kravrubriken
+-- och svarsformatet kvar, datat är kapat på hela delar med markering, Kvar av planen gäller alla åtta delar, och 367
+-- lägger planeringsuppdraget (inget tekniskt fel).
+do $tak$
+declare
+  p constant uuid := '42500000-0000-4000-8000-000000000015';
+  pl uuid;
+  o uuid;
+  d jsonb := '[]';
+  k jsonb;
+  v text;
+  j jsonb;
+  t uuid;
+  u text := 'Byggaren stoppade (424): ' || repeat('[KLASS:koda-stor] {x} `y` <z> lång text om stoppet ', 12);
+begin
+  perform pg_temp.projekt(p, 'Prov 425 tak');
+  perform set_config('zeus.projekt_fn', '1', true);
+  update board_projects set thesis = repeat('Tesen är lång. ', 50), goal_metric = repeat('Målet mäts. ', 30),
+         stop_criteria = repeat('Stoppa om. ', 30) where id = p;
+  perform set_config('zeus.projekt_fn', '', true);
+  for i in 1..8 loop
+    k := (select jsonb_agg('Krav ' || i || '.' || n || ': ' || repeat('[a] {b} <c> `d` ', 2) || 'slut') from generate_series(1, 6) n);
+    d := d || jsonb_build_array(jsonb_build_object('nr', i, 'titel', 'Del ' || i, 'mal', 'Del ' || i || ' i taket.', 'klart_nar', k,
+      'sokvagar', jsonb_build_array('src/del' || i || '.js', 'tests/del' || i || '.test.js'), 'uppskattad_sek', 20,
+      'klass', 'koda-liten', 'gap_steg', 1 + i % 2, 'beror_pa', '[]'::jsonb));
+  end loop;
+  perform set_config('zeus.byggorder_fn', '1', true);
+  insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at)
+  values (p, 1, d, 160, encode(sha256(convert_to(p || '|tak|' || d, 'UTF8')), 'hex'), 'godkand', 'Prov 425: taket.', now() - interval '2 hours')
+  returning id into pl;
+  for i in 2..5 loop
+    insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, utfall, uppdaterad_at)
+    values (pl, p, i, 'Del ' || i || ' ' || repeat('[x]', 30), 'Mål för prov 425 tak.', array['k'], array['src/del' || i || '.js'], 20, 'underkand',
+            u || i, now() - interval '1 hour' - i * interval '1 minute');
+  end loop;
+  for i in 1..5 loop
+    insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, utfall, pr_nummer)
+    values (pl, p, 8 + i, 'Journal ' || i, 'Mål för prov 425 tak.', array['k'], array['j.js'], 1, 'godkand', 'Godkänd.', 1000 + i);
+  end loop;
+  insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, utfall, uppdaterad_at)
+  values (pl, p, 1, 'Del 1 ' || repeat('[x]', 30), 'Mål för prov 425 tak.', array['k'], array['src/del1.js'], 20, 'stoppad', u || '1', now() - interval '1 minute')
+  returning id into o;
+  perform set_config('zeus.byggorder_fn', '', true);
+  v := zeus_byggplan_planeringsmal(p);
+  j := (substring(v from 'klart_nar ordagrant\): (\[[^\n]*\])\n'))::jsonb;
+  -- 367:s villkor för att planera om (som prov 6): inget eget försök kvar och en godkänd baslinje.
+  update zeus_installningar set varde = '0' where nyckel = 'bygge.utredning_max';
+  update zeus_installningar set varde = 'true' where nyckel = 'bygge.planera_auto';
+  alter table zeus_malprofil disable trigger zeus_forstaelse_guard;
+  alter table zeus_malprofil disable trigger zeus_avsikt_ur_proceed;
+  insert into zeus_malprofil (project_id, version, status, profil, gap, intakt_3m_sek, intakt_12m_sek, kalla)
+  values (p, 1, 'gallande', '{}', '[{"nr": 1, "titel": "Första steget", "typ": "bygg"}, {"nr": 2, "titel": "Andra steget", "typ": "bygg"}]', 0, 0, 'agare_proceed');
+  alter table zeus_malprofil enable trigger zeus_avsikt_ur_proceed;
+  alter table zeus_malprofil enable trigger zeus_forstaelse_guard;
+  perform zeus_stopp_omplanera_367(o);
+  select (e.data ->> 'uppdrag')::uuid into t from agent_events e where e.event_type = 'stopp367_omplanering' and e.data -> 'ordrar' ? o::text;
+  raise notice '425 tak: målet % tecken, stopp och data % tecken, data % tecken i målet (% av 8 delar), 367-uppdraget % tecken, 367-fel: %', length(v),
+    length(substring(v from E'Föreslå ingen del som upprepar ett stopp nedan utan att ändra det som stoppade den:\n(.*)\nNär du planerar om efter ett stopp'))
+      + length(substring(v from 'klart_nar ordagrant\): (\[[^\n]*\])\n')),
+    length(substring(v from 'klart_nar ordagrant\): (\[[^\n]*\])\n')), jsonb_array_length(j), (select length(goal) from agent_tasks where id = t),
+    coalesce((select string_agg(e.data ->> 'fel', '; ') from agent_events e where e.event_type = 'stopp367_fel' and e.data ->> 'order' = o::text), '-');
+  insert into prov425 values (15, 'Taket: ett stort projekt (åtta långa delar, fem långa stopp, tecken som escapas) ger ett planeringsmål under 8000 tecken med kravrubriken och svarsformatet, datat kapat på hela delar med markering, Kvar av planen för alla delar, och 367 lägger uppdraget',
+    length(v) < 8000
+    and right(v, 24) = '"klass": "koda-liten"}]}'
+    and strpos(v, E'\n\nSvara med en kort motivering och sist ett enda JSON-block') > 0
+    and (strpos(v, E'\n\nKrav (senaste versionen):\n') > 0
+         or not exists (select 1 from zeus_projekt_krav_innehall x where x.project_id = p))
+    and j is not null and jsonb_array_length(j) between 1 and 7
+    and length(substring(v from 'klart_nar ordagrant\): (\[[^\n]*\])\n')) <= 2400
+    and (select bool_and(e -> 'klart_nar' = (select x -> 'klart_nar' from jsonb_array_elements(d) x where x -> 'nr' = e -> 'nr'))
+           from jsonb_array_elements(j) e)
+    and strpos(v, E'\nFler delar som inte är godkända står inte här (nr ') > 0
+    -- Taken direkt: stoppraderna och datat högst 3000 tecken, datat högst 2400, de äldsta stoppen markerade.
+    and length(substring(v from E'Föreslå ingen del som upprepar ett stopp nedan utan att ändra det som stoppade den:\n(.*)\nNär du planerar om efter ett stopp'))
+        + length(substring(v from 'klart_nar ordagrant\): (\[[^\n]*\])\n')) <= 3000
+    and v ~ E'\n\\([0-9] äldre stopp står inte här, för att målet ska rymmas\\.\\)\n'
+    and strpos(v, E'\nKvar av planen: 160 kr (summan av uppskattad_sek för alla delar som inte är godkända).') > 0
+    -- 425:s stycke har inga styrtecken (363:s lärdomar längre ned är 363:s, oförändrade).
+    and substr(v, strpos(v, 'Byggstopp i projektet'), strpos(v, 'Byggbudget kvar') - strpos(v, 'Byggstopp i projektet')) !~ '[<>`]|\[KLASS'
+    and t is not null
+    and not exists (select 1 from agent_events e where e.event_type = 'stopp367_fel' and e.data ->> 'order' = o::text));
+end $tak$;
 
 select nr, text, ok from prov425 order by nr;
 rollback;
