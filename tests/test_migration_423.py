@@ -106,14 +106,17 @@ class Migration423(unittest.TestCase):
             self.assertIn(objekt, ROLLBACK)
 
     def test_listorna(self):
-        self.assertIn("423", STATUS["ej_i_drift"])
+        # I drift sedan 2026-12-07 (zeus-drift-godkand run 47833446332), efter 424.
+        self.assertNotIn("423", STATUS["ej_i_drift"])
+        self.assertIn("423", STATUS["i_drift"])
+        self.assertLess(STATUS["i_drift"].index("424"), STATUS["i_drift"].index("423"))
         post = STATUS["driftordning"]["423"]
         self.assertIn(hashlib.sha256((MIGRATIONER / NAMN).read_bytes()).hexdigest(), post)
         self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / NAMN).read_bytes()).hexdigest(), post)
         self.assertIn(" 423:3 ", KEDJA)
         self.assertIn('if [ "$(basename "$f")" = "423_support_rattning.sql" ]; then continue; fi', KEDJA)
         self.assertIn('if hoppa 423; then :; elif ! sh "$DIR/support_rattning_423.sh" "$DB"', KEDJA)
-        self.assertIn("375, 376, 423, 358", CI)
+        self.assertRegex(CI, r"375, 376, 423, (?:\d{3}, )*358")
         self.assertIn("390, 417, 392, 405, 395, 403 |", CI)
         self.assertEqual(RESERVATION["nummer"], 423)
         self.assertEqual(RESERVATION["agare"], "claude")

@@ -8,6 +8,39 @@ Status: överordnad styrregel. Den gäller före `docs/zeus/UPPDRAG.md`, `docs/Z
 `docs/specs/MULTIPROJEKT.md`, `docs/BOARD_OS.md`, `docs/SAMARBETE.md` och äldre instruktioner där de säger emot
 varandra. Allt annat i de dokumenten gäller som förut. Gällande senare ägarbeslut går före äldre text i just den fråga de ändrar, till exempel [kanon den 1 december om tekniska hinder, merge och drift](../../AGENTS.md#kanon-2026-12-01-tekniska-blockers-löser-zeus-affärsbeslut-tar-tobias). [Rollkartan](ROLLKARTA.md) fastställer vem som beställer; den ger inte nya rättigheter eller ändrar grindarna här.
 
+## Ändring 2026-12-07: stående drift-ja för tekniska migrationer
+
+Beslutad av: Tobias Carneteg, 2026-12-07 18.42 CET, i projektets tidslinje. På förslaget att (1) den tidigare
+Claude-sessionen gör klart 425, 426 och städningen av gamla kort ensam, och (2) ett stående drift-ja ersätter det
+summabundna ja:t per migration för tekniska migrationer utanför C-listan, svarade han ordagrant:
+
+> "gör steg 1 och 2"
+
+Bakgrunden samma kväll, ordagrant: "Människan går extremt fnattigt och tar 100 steg för att gå ett steg framåt".
+
+### Vad som gäller
+
+1. **Stående ja.** En migration som inte rör något på C-listan nedan, och som inte är destruktiv SQL, får installeras i
+   drift utan ett nytt ja från Tobias per migration. Tobias ja ovan är drift-ja:t.
+2. **Grindarna står kvar.** Innan migrationen förs in i `supabase/migrations/DRIFT_JA.json` ska allt detta gälla:
+   - fristående GODKÄNN på exakt head av en granskare som inte byggt ändringen;
+   - grön obligatorisk CI på den headen;
+   - grön G0-simulering: databaskedjan och migrationens beteendeprov på en driftlik bas;
+   - PR:en är mergad till main.
+3. **Fortfarande summabundet.** Posten i `DRIFT_JA.json` binds som förut till `sql_sha256` och `rollback_sha256` för
+   exakt den mergade filen. Citatet är Tobias ord ovan, och `kalla` hänvisar till det här avsnittet, PR:en, headen
+   och granskningen. Ändras SQL efter merge krävs en ny post med ny summa, men inte ett nytt ja från Tobias.
+4. **Undantag som kräver Tobias summabundna ja, som förut:** en migration som rör något på C-listan (budget- och
+   takspärrar, skyddet mot loopar, larmet om takten, nödstoppet, F36, ägarspärrarna, RLS och auth, larmen i 217,
+   `zeus_ddl_vakt`, `zeus_merge_vakt` m.fl.), destruktiv SQL, nycklar och konton, och pengar. Vid tvekan gäller
+   undantaget.
+5. **Driftflödet är oförändrat.** `zeus-drift-godkand` kontrollerar som förut att numret står i `DRIFT_JA.json`,
+   torrkör, installerar och kontrollerar md5, självtester, DDL-vakten och advisors. Stannar flödet stannar
+   installationen, och en rättning går samma väg igen.
+6. **Aldrig 03.00–03.45** svensk tid, och aldrig parallellt med en annan installation.
+
+Den här ändringen ändrar ingen kod. Den gäller från den dag den mergas till main.
+
 ## Ändring 2026-11-25: Zeus beslutar själv det som går att ångra
 
 Beslutad av: Tobias Carneteg, 2026-11-25 cirka 20:10 CET, i ett frågeformulär. På frågan "Hur mycket får Zeus
