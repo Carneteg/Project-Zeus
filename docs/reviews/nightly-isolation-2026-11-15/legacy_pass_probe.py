@@ -289,6 +289,7 @@ def main():
                 # above), so its check at the top stops in this probe. It is tested on its own production-shaped base
                 # (tests/db/support_rattning_423.sh) and only adds its own table, triggers and sweep, not the three legacy
                 # consumers measured here.
+                continue
             if number == 425:
                 # 425 (the project manager acts on technical stops) checks the md5 of 390's step and sweep, 377's guard and
                 # decision trigger, 363's planning goal, the planning goal's source check and three self-tests it amends
