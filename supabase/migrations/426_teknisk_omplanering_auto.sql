@@ -64,6 +64,18 @@
 --      prefixet "Godkänd av Zeus (426) ...", och händelsen plan_teknisk_omplanering_426 (godkand, till_agaren med
 --      hindret, fel) loggas. Kortet ligger kvar i ägarens beslutshistorik som verkställt med Zeus som svarare: en
 --      informationsrad, ingen fråga.
+--      Efter kedjeprovet 2026-12-07: när godkännandet är verkställt får den nya planens första order med samma gap_steg
+--      som en stoppad order i 367:s omplanering den stoppade ordern som föregångare (foregaende, bara när den är null,
+--      med zeus.byggorder_fn), och händelsen bär paren. forsok är oförändrat 0, så ordern räknas inte som en rättning
+--      (189:s bygge.max_rattningar räknas med forsok). Läsare av foregaende, genomgångna: zeus_byggorder_agarval (ägarens
+--      modellval följer med delen, avsett), zeus_nasta_atgard_kedja med trappan (zeus_byggorder_trappsteg_aktuell: två
+--      underkända försök på en nivå i kedjan höjer nivån, som för en rättning), _niva, _leverantorer, _bevis och
+--      zeus_utredning_inblandade (det stoppade försöket räknas som misslyckat i en senare utredning), 251:s
+--      förbedömning och zeus_byggorder_vantar (bara för en utredningsorder, zeus_sjalvandring 'utredning:<order>'),
+--      zeus_miljo_omforsok_svep och _backfill_249 (den stoppade ordern får inget miljöomförsök när en efterföljare finns;
+--      planen är ändå ersatt), zeus_utredning_granskning (en planerad efterföljare till en order i ett system_ci-ärende
+--      hålls, som en rättning), zeus_projekt_tidslinje (visar foregaende med forsok 0, ingen rättning) och 363:s
+--      planeringsmål (plannivå, inte orderns). Inget behandlar ordern som en rättningsorder.
 --   3. zeus_teknisk_plan_svep_426(): samma prövning för väntande plankort; körs en gång vid installationen.
 --   4. 269 (exakt textersättning, en rad före kortet): zeus_utredning_till_projektledare_426(ärende, kategori, orsak).
 --      Ett rent tekniskt utredningsärende (öppet, inte ägarens, från stoppvakten eller QA, kategori riktning, inget
@@ -457,6 +469,8 @@ declare
   j jsonb;
   v_hinder text;
   v_utfall text;
+  v_fg jsonb := '[]'::jsonb;
+  r record;
 begin
   begin
     j := zeus_teknisk_plan_jamfor_426(p_kort);
@@ -475,6 +489,31 @@ begin
                       where b.id = p_kort and b.status = 'verkstalld' and p.status = 'godkand') then
         raise exception 'zeus_spärr: planen godkändes inte (%)', coalesce((select resultat from zeus_agarbeslut where id = p_kort), 'okänt');
       end if;
+      -- Föregångaren (kedjeprovet 2026-12-07): varje stoppad order i 367:s omplanering blir föregångare till den nya
+      -- planens första order med samma gap_steg, när den ordern redan finns (verkställningen skapar planens första order)
+      -- och saknar föregångare. forsok ändras inte (0): ordern räknas inte som en rättning (189 räknar rättningar med
+      -- forsok); trappan (zeus_byggorder_trappsteg_aktuell), ägarens modellval (zeus_byggorder_agarval) och utredningens
+      -- leverantörer (zeus_nasta_atgard_kedja) ser det stoppade försöket.
+      for r in
+        select distinct on (s.id) s.id as gammal, n.id as ny
+          from zeus_byggorder s
+          join zeus_byggplaner g on g.id = s.plan_id and g.id::text = j ->> 'ersatt_plan'
+          cross join lateral (select gd from jsonb_array_elements(g.delar) gd where gd ->> 'nr' = s.del_nr::text limit 1) gd
+          join zeus_byggplaner pn on pn.id = (select byggplan_id from zeus_agarbeslut where id = p_kort)
+          cross join lateral jsonb_array_elements(pn.delar) nd
+          join zeus_byggorder n on n.plan_id = pn.id and n.del_nr::text = nd ->> 'nr' and n.foregaende is null
+         where s.status = 'stoppad'
+           and s.id::text in (select jsonb_array_elements_text(e.data -> 'ordrar') from agent_events e
+                                where e.id::text = j ->> 'omplanering' and jsonb_typeof(e.data -> 'ordrar') = 'array')
+           and jsonb_typeof(gd.gd -> 'gap_steg') = 'number' and jsonb_typeof(nd -> 'gap_steg') = 'number'
+           and (nd ->> 'gap_steg')::numeric = (gd.gd ->> 'gap_steg')::numeric
+         order by s.id, n.del_nr, n.created_at
+      loop
+        perform set_config('zeus.byggorder_fn', '1', true);
+        update zeus_byggorder set foregaende = r.gammal where id = r.ny and foregaende is null;
+        perform set_config('zeus.byggorder_fn', '', true);
+        v_fg := v_fg || jsonb_build_array(jsonb_build_object('order', r.ny, 'foregaende', r.gammal));
+      end loop;
       update zeus_agarbeslut
          set resultat = left('Godkänd av Zeus (426): teknisk omplanering med samma mål, samma acceptanskrav och inte högre '
                              || 'kostnad (ägarbeslut 2026-12-07). ' || coalesce(resultat, ''), 2000)
@@ -484,7 +523,7 @@ begin
       values ((select p.foreslagen_av_task from zeus_agarbeslut b join zeus_byggplaner p on p.id = b.byggplan_id where b.id = p_kort),
               'plan_teknisk_omplanering_426',
               (j - 'hinder' - 'fel') || jsonb_build_object('agarbeslut_id', p_kort, 'utfall', 'godkand',
-                'via', left(coalesce(p_via, ''), 20), 'orsak', 'inom mål, krav och budget'));
+                'via', left(coalesce(p_via, ''), 20), 'orsak', 'inom mål, krav och budget', 'foregaende', v_fg));
       v_utfall := 'godkand';
     exception when others then
       v_utfall := 'fel';

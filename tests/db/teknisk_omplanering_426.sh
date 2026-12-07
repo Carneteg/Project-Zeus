@@ -11,10 +11,11 @@
 #    under tests/ och med jokertecken), en återstående gammal del utan gap_steg, ägarens riktning och kedjetaket går
 #    till ägaren, en godkänd gammal del utan gap_steg blockerar inte; ett tekniskt utredningsärende går till
 #    projektledaren (390:s väg) och efter 48 timmar, eller utan ansluten projektledare, till Claude som tekniskt ärende,
-#    aldrig till ägaren; nyckel och leverantörens saldo får ägarens kort som förut; självtesterna 426 och 424.
+#    aldrig till ägaren; nyckel och leverantörens saldo får ägarens kort som förut; självtesterna 426 och 424. Den
+#    godkända planens order med samma gap_steg får den stoppade ordern som föregångare (forsok 0).
 # 3. Inga självtester som var gröna före 426 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 426 igen ger 6/6.
-# 5. Mutationsprov: tretton ändringar i 426 fälls av beteendet.
+# 5. Mutationsprov: femton ändringar i 426 fälls av beteendet (de två sista gäller föregångaren, kedjeprovet 2026-12-07).
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '426 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -161,4 +162,7 @@ mutera n1 "  if pl.total_sek > v_kvar_gammal then" "  if pl.total_sek > g.total_
 mutera n2 "    return v_info || jsonb_build_object('hinder', 'en återstående del i den gamla planen saknar gap_steg; kraven kan inte jämföras');" "    null;"
 mutera n3 "                 where u.arende_id = p_arende and t.error like '%insufficient_balance%') then" "                 where false) then"
 mutera n4 "    when w.project_id is null then 'projektet har ingen ansluten projektledare (390)'" "    when false then 'x'"
-echo '426 OK: tretton mutationer fälls av beteendet'
+# Föregångaren (kedjeprovet 2026-12-07): ingen uppdatering, och fel gapsteg.
+mutera n5 "        update zeus_byggorder set foregaende = r.gammal where id = r.ny and foregaende is null;" "        null;"
+mutera n6 "           and (nd ->> 'gap_steg')::numeric = (gd.gd ->> 'gap_steg')::numeric" "           and (nd ->> 'gap_steg')::numeric <> (gd.gd ->> 'gap_steg')::numeric"
+echo '426 OK: femton mutationer fälls av beteendet'

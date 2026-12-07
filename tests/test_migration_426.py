@@ -146,6 +146,17 @@ class Migration426(unittest.TestCase):
         blk = p[p.index("perform zeus_teknisk_plan_svara_426("):p.index("v_utfall := 'godkand';")]
         self.assertIn("insert into agent_events", blk)
         self.assertIn("'plan_teknisk_omplanering_426'", p)
+        # Föregångaren (kedjeprovet 2026-12-07): efter verkställningen, i samma block, bara när null, samma gap_steg,
+        # med zeus.byggorder_fn; forsok rörs inte (ingen rättning); paren står i händelsen.
+        fg = p
+        upd = p[p.index("raise exception 'zeus_spärr: planen godkändes inte (%)'"):p.index("v_utfall := 'godkand';")]
+        self.assertIn("update zeus_byggorder set foregaende = r.gammal where id = r.ny and foregaende is null;", upd)
+        self.assertIn("perform set_config('zeus.byggorder_fn', '1', true);", upd)
+        self.assertIn("and (nd ->> 'gap_steg')::numeric = (gd.gd ->> 'gap_steg')::numeric", upd)
+        self.assertIn("join zeus_byggorder n on n.plan_id = pn.id and n.del_nr::text = nd ->> 'nr' and n.foregaende is null", upd)
+        self.assertIn("where s.status = 'stoppad'", upd)
+        self.assertNotRegex(upd, r"forsok\s*=")
+        self.assertIn("'orsak', 'inom mål, krav och budget', 'foregaende', v_fg));", fg)
         # Godkännandet anropar aldrig zeus_byggplan_godkann_intern direkt: 189:s trigger gör det.
         self.assertNotRegex(utan_kommentarer(SQL), r"(perform|:=|select)\s+zeus_byggplan_godkann_intern\(")
         m = re.search(r"create trigger (\S+) after update of byggplan_id on public\.zeus_agarbeslut\s+for each row when \((.*?)\)\s+execute",
@@ -183,8 +194,12 @@ class Migration426(unittest.TestCase):
         self.assertNotRegex(ren, r"(?i)\b(drop|delete|truncate|alter\s+table|create\s+table)\b")
         self.assertNotIn("cron.schedule", ren)
         for tabell in ("zeus_projektmandat", "zeus_projektbudget", "zeus_byggplaner", "zeus_installningar",
-                       "zeus_rollmandat", "zeus_byggorder", "zeus_malprofil"):
+                       "zeus_rollmandat", "zeus_malprofil"):
             self.assertNotRegex(ren, r"(?i)(insert\s+into|update|delete\s+from)\s+(public\.)?%s\b" % tabell, tabell)
+        # zeus_byggorder skrivs bara på ett ställe: föregångaren (kedjeprovet 2026-12-07), aldrig insert eller delete.
+        self.assertNotRegex(ren, r"(?i)(insert\s+into|delete\s+from)\s+(public\.)?zeus_byggorder\b")
+        self.assertEqual(re.findall(r"(?i)update\s+(?:public\.)?zeus_byggorder\b[^;]*;", ren),
+                         ["update zeus_byggorder set foregaende = r.gammal where id = r.ny and foregaende is null;"])
         # zeus_agarbeslut skrivs bara på två ställen: svaret och resultatets prefix.
         self.assertEqual(len(re.findall(r"(?i)update\s+zeus_agarbeslut\b", ren)), 2)
         namn = re.findall(r"(?i)create\s+function\s+public\.([a-z0-9_]+)\(", ren)
@@ -220,7 +235,7 @@ class Migration426(unittest.TestCase):
         self.assertIn("teknisk_omplanering_426.sql", PROV_SH)
         self.assertIn("supabase/rollback/426_teknisk_omplanering_auto.sql", PROV_SH)
         self.assertIn("424_tekniskt_stopp_omplanering.sql", PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^mutera [mn][0-9] ", PROV_SH)), 13)
+        self.assertEqual(len(re.findall(r"(?m)^mutera [mn][0-9] ", PROV_SH)), 15)
         self.assertIn("ANTAL=18", PROV_SH)
         self.assertEqual(len(re.findall(r"(?m)^select pg_temp\.ok426\(", PROV_SQL)), 18)
         self.assertIn("tests/skeleton.test.js", PROV_SQL)

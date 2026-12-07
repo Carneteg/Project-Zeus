@@ -171,7 +171,13 @@ select pg_temp.ok426((select status from zeus_byggorder where id = (select order
 
 -- 1. Samma baslinje, samma gapsteg, alla gamla krav kvar ordagrant (gemener och blanktecken spelar ingen roll, ett nytt
 --    krav läggs till), 40 kr <= 60 kr, sökvägen tests/skeleton.test.js som byggaren pekade ut: Zeus godkänner.
+--    Planeringsuppdraget läste repot (arbetarens repoläsning, som i drift), så verkställningen lägger den nya planens
+--    första order direkt, och den får den stoppade ordern som föregångare (kedjeprovet 2026-12-07).
 savepoint v;
+insert into zeus_repo_lasningar (task_id, project_id, repo, status, sha, gren, sokvagar, lasta)
+select pu, projekt, zeus_projekt_kallrepo(projekt), 'ok', repeat('b', 40), 'main', f, f
+  from p426, (select array['index.html', 'tests/vattendata.test.js', 'tests/skeleton.test.js', 'docs/inventering.md'] as f) x
+ where zeus_projekt_kallrepo(projekt) is not null;
 select pg_temp.svar('Prov 426 vatten', jsonb_build_array(
          pg_temp.del(1, '["index.html", "tests/vattendata.test.js", "tests/skeleton.test.js"]', 3, 15),
          pg_temp.del(2, '["index.html", "docs/inventering.md"]', 2, 25)), null) as k1 \gset
@@ -180,12 +186,22 @@ select pg_temp.utfall(:'k1') as u1,
        (select left(resultat, 22) from zeus_agarbeslut where id = :'k1') as r1,
        (select status from zeus_byggplaner where id = (select plan1 from p426)) as gammal1,
        pg_temp.orsak(:'k1') as o1,
-       (select count(*) from zeus_beslutsko q where q.id = :'k1') as ko1 \gset
+       (select count(*) from zeus_beslutsko q where q.id = :'k1') as ko1,
+       -- Föregångaren (kedjeprovet 2026-12-07): den nya planens order för gapsteg 3 pekar på den stoppade del 1-ordern,
+       -- med forsok 0 (ingen rättning), och händelsen bär paret.
+       coalesce((select string_agg(o.del_nr || ':' || o.forsok || ':' || coalesce((o.foregaende = (select order1 from p426))::text, 'null'), ',' order by o.del_nr)
+          from zeus_byggorder o where o.plan_id = (select byggplan_id from zeus_agarbeslut where id = :'k1')), 'inga ordrar') as fg1,
+       coalesce((select e.data -> 'foregaende' -> 0 ->> 'foregaende' = (select order1 from p426)::text
+          and e.data -> 'foregaende' -> 0 ->> 'order' = (select o.id::text from zeus_byggorder o
+                                                         where o.plan_id = (select byggplan_id from zeus_agarbeslut where id = :'k1') and o.del_nr = 1)
+          from agent_events e where e.event_type = 'plan_teknisk_omplanering_426' and e.data ->> 'agarbeslut_id' = :'k1'
+         order by e.id desc limit 1), false) as fge1 \gset
 rollback to savepoint v;
 select pg_temp.ok426(:'u1' = 'verkstalld|ja|godkand' and :'sa1' like 'zeus_teknisk_omplanering_426: plan v2 ersätter v1%40 kr <= 60 kr'
                      and :'r1' = 'Godkänd av Zeus (426):' and :'gammal1' = 'ersatt'
-                     and :'o1' like 'godkand:%' and :'ko1'::int = 0,
-  '1. teknisk omplanering inom mål, krav och budget: Zeus svarar ja, 189 verkställer (gamla planen ersatt), loggat, inte i kön');
+                     and :'o1' like 'godkand:%' and :'ko1'::int = 0
+                     and :'fg1' = '1:0:true' and :'fge1'::boolean,
+  '1. teknisk omplanering inom mål, krav och budget: Zeus svarar ja, 189 verkställer (gamla planen ersatt), loggat, inte i kön; den nya ordern har den stoppade ordern som föregångare (forsok 0)');
 
 -- 2. Högre kostnad än den gamla planen (70 kr > 60 kr): ägaren.
 savepoint v;
