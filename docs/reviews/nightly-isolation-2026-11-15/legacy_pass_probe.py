@@ -272,10 +272,11 @@ def main():
                 # in this probe. 411 only answers false for a null reviewer without computing the reviewer candidates, not
                 # the three legacy consumers measured here.
                 continue
-            if number in (415, 416, 417):
+            if number in (415, 416, 417, 421):
                 # 415 (QA role), 416 (council) and 417 (support) require 375, 376, 377 and 400 (skipped or deferred above),
                 # so their checks at the top stop in this probe. They only add the new roles' own tables, triggers and
-                # sweeps, not the three legacy consumers measured here.
+                # sweeps, not the three legacy consumers measured here. 421 changes only 416's council decision and
+                # requires 416.
                 continue
             if number == 420:
                 # 420 (one source for the owner's numbers) checks at its top that 308/313's zeus_projektens_lage, the drift

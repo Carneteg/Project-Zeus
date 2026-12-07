@@ -104,8 +104,9 @@ class Migration417(unittest.TestCase):
         self.assertEqual(len(re.findall(r"insert into prov417 values \((\d+),", PROV_SQL)), 16)
 
     def test_listorna(self):
-        self.assertIn("417", STATUS["ej_i_drift"])
-        self.assertNotIn("417", STATUS["i_drift"])
+        # I drift sedan 2026-12-07 (zeus-drift-godkand run 47784073995).
+        self.assertNotIn("417", STATUS["ej_i_drift"])
+        self.assertIn("417", STATUS["i_drift"])
         self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 416:2 417:3 (?:\d{3}:\d )*401:2"$')
         self.assertIn("417_support.sql", KEDJA)
         self.assertIn("support_417.sh", KEDJA)
