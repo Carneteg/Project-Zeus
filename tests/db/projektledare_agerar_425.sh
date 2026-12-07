@@ -5,16 +5,17 @@
 # ordning (som 420:s prov: scripts/isolerat_prov.bas_ordning till 418, med 382–418 sist och 411, 412 och 407 före 418 som i drift), och sedan 420, 415, 419, 416,
 # 421 och 417 som i drift 2026-12-07. ZEUS_425_BAS (bara lokalt): en redan byggd driftlik bas (zeus_selftest_*) kopieras.
 # 1. 425 installeras; självtestet 8/8 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/projektledare_agerar_425.sql, en transaktion som rullas tillbaka), 15 prov: väckning av felkö,
+# 2. Beteendet (tests/db/projektledare_agerar_425.sql, en transaktion som rullas tillbaka), 16 prov: väckning av felkö,
 #    stopp och tystnad genom 390:s svep, rollen i instruktionen, lagg_om_plan genom 367 före och efter 424,
 #    starta_om_korning en gång för ett miljöfel, fraga_agaren och brytaren av ger skugga, nödstopp och dygnstak, minnet,
-#    och taket på planens data i planeringsmålet (prov 15: ett stort projekt under 8000 tecken och 367 lägger uppdraget).
+#    och taket på planens data i planeringsmålet (prov 15: ett stort projekt under 8000 tecken och 367 lägger uppdraget;
+#    prov 16: 363:s fält fyllda och ett långt projektnamn, dynamiskt tak, bara markeringen när inget ryms).
 # 3. Inga självtester som var gröna före 425 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 425 igen ger 8/8.
-# 5. Mutationsprov: tretton ändringar i 425 fälls (av självtestet vid installationen eller av beteendet); de tre sista
+# 5. Mutationsprov: sexton ändringar i 425 fälls (av självtestet vid installationen eller av beteendet); de tre sista
 #    gäller planens data i planeringsmålet (kedjeprovet 2026-12-07): escapningen, urvalet av ej godkända delar och
-#    att kraven står ordagrant, och m12–m13 taken (granskningen av 9315f9cd).
-# 6. Driftordningen 424, 425: på samma bas med 424 installerad först ger 425 självtestet 8/8 utan rader, beteendet 15/15
+#    att kraven står ordagrant, och m12–m16 taken (granskningarna av 9315f9cd och 7dc5338c).
+# 6. Driftordningen 424, 425: på samma bas med 424 installerad först ger 425 självtestet 8/8 utan rader, beteendet 16/16
 #    (proven 1-4 i 424:s läge), inga gröna sviter blir röda, och återställningen ger 424:s schema. 424:s SQL läses ur
 #    supabase/migrations/424_tekniskt_stopp_omplanering.sql när den finns i repot, annars ur ZEUS_424_SQL (bara lokalt,
 #    medan 424 inte är mergad); saknas båda skrivs att läget hoppades över.
@@ -27,7 +28,7 @@ REPO=$(cd "$DIR/../.." && pwd)
 M="$REPO/supabase/migrations/425_projektledare_agerar.sql"
 A="$REPO/supabase/rollback/425_projektledare_agerar.sql"
 P="$DIR/projektledare_agerar_425.sql"
-ANTAL=15
+ANTAL=16
 TMP=$(mktemp -d)
 KOPIOR=""
 cleanup() {
@@ -133,7 +134,7 @@ r=$(svit "$DB" zeus_selftest_projektledare_agerar_425); test "$r" = 8/8 || fel "
 echo '425 OK: återställningen ger före-lägets schema, kan köras igen, och 425 igen ger 8/8'
 
 # ---------------------------------------------------------------- 5. mutationsprov
-# En mutation är fälld när självtestet stoppar installationen eller när beteendet inte blir 15/15.
+# En mutation är fälld när självtestet stoppar installationen eller när beteendet inte blir 16/16.
 mutera() {  # namn, gammal, ny (exakt en förekomst)
   m="${DB}_$1"
   python3 - "$M" "$TMP/$1.sql" "$2" "$3" <<'PY'
@@ -176,11 +177,16 @@ mutera m9 "|| ', \"klart_nar\": [' || coalesce((select string_agg(public.zeus_js
   "|| ', \"klart_nar\": [' || coalesce((select string_agg(to_json(kk.k)::text, ', ' order by kk.n)"
 mutera m10 "     where not exists (select 1 from public.zeus_byggorder o where o.plan_id = g.id and o.del_nr::text = x.d ->> 'nr'" \
   "     where not exists (select 1 from public.zeus_byggorder o where false and o.plan_id = g.id and o.del_nr::text = x.d ->> 'nr'"
-mutera m11 "                || 'ordagrant): ' || d.delar" "                || 'ordagrant): ' || public.zeus_stopp_rensa_367(d.delar, 4000)"
-# Taket (granskningen av 9315f9cd): utan tak på datat eller på stoppen och datat spricker målet (prov 15).
-mutera m12 "over (order by d.n) <= 2400 as med" "over (order by d.n) <= 999999 as med"
-mutera m13 "<= 3000 - coalesce((select length(d.delar) from d), 0) as med" "<= 999999 - coalesce((select length(d.delar) from d), 0) as med"
-echo '425 OK: tretton mutationer fälls'
+mutera m11 "'ordagrant): [' || array_to_string(p_el[1:p_n_delar], ', ') || ']'" \
+  "'ordagrant): [' || public.zeus_stopp_rensa_367(array_to_string(p_el[1:p_n_delar], ', '), 4000) || ']'"
+# Taken (granskningarna av 9315f9cd och 7dc5338c): de fasta övre gränserna (prov 15), det dynamiska utrymmet, att
+# bara markeringen står när inte ens en stopprad ryms, och att spärren bara gäller det inre anropet (prov 16 och självtestet).
+mutera m12 "    exit when v_data > 2400;" "    exit when v_data > 999999;"
+mutera m13 "E'\\n')) + v_data > 3000;" "E'\\n')) + v_data > 999999;"
+mutera m14 "  v_plats := 8000 - 200 - coalesce(" "  v_plats := 999999 - 200 - coalesce("
+mutera m15 "  if length(v_bast) > v_plats then" "  if false then"
+mutera m16 "       / length('function zeus_projekt_byggstopp_425(') > 1 then" "       / length('function zeus_projekt_byggstopp_425(') > 0 then"
+echo '425 OK: sexton mutationer fälls'
 
 # ---------------------------------------------------------------- 6. läget med 424 (driftordning 424, 425)
 S424="$REPO/supabase/migrations/424_tekniskt_stopp_omplanering.sql"
