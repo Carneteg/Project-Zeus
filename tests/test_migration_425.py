@@ -279,8 +279,9 @@ class Migration425(unittest.TestCase):
             self.assertIn("mutera %s " % m, PROV_SH)
 
     def test_listorna(self):
-        self.assertIn("425", STATUS["ej_i_drift"])
-        self.assertNotIn("425", STATUS["i_drift"])
+        self.assertNotIn("425", STATUS["ej_i_drift"])
+        self.assertIn("425", STATUS["i_drift"])
+        self.assertLess(STATUS["i_drift"].index("427"), STATUS["i_drift"].index("425"))
         self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 421:3 (?:\d{3}:\d )*425:4 411:2 401:2"$')
         self.assertIn('= "425_projektledare_agerar.sql" ]; then continue; fi', KEDJA)
         self.assertIn('if hoppa 425; then :; elif ! sh "$DIR/projektledare_agerar_425.sh" "$DB"; then', KEDJA)
@@ -298,6 +299,7 @@ class Migration425(unittest.TestCase):
         self.assertIn("återställningen " + rb, text)
         self.assertIn("zeus_selftest_projektledare_agerar_425(); väntat 8/8", text)
         self.assertIn("Driftordning: efter 424", text)
+        self.assertIn("Driftsatt 2026-12-07 20:20 UTC av zeus-drift-godkand", text)
         self.assertIn("Advisors väntas oförändrade 26/0/169/1", text)
 
 
