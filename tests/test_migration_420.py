@@ -180,7 +180,7 @@ class Listor(unittest.TestCase):
         self.assertNotIn("420", STATUS["ej_i_drift"])
         self.assertIn("420", STATUS["i_drift"])
         text = STATUS["driftordning"]["420"]
-        self.assertTrue(text.startswith("Ej i drift."))
+        self.assertIn("Driftsatt 2026-12-07", text)
         self.assertIn(hashlib.sha256((MIGRATIONER / NAMN).read_bytes()).hexdigest(), text)
         self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / NAMN).read_bytes()).hexdigest(), text)
         self.assertEqual(len(re.findall(r"Advisors väntas bli \d+/\d+/\d+/\d+ från \d+/\d+/\d+/\d+", text)), 1)
