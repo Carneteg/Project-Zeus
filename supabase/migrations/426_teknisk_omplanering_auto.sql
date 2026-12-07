@@ -66,17 +66,19 @@
 --      informationsrad, ingen fråga.
 --   3. zeus_teknisk_plan_svep_426(): samma prövning för väntande plankort; körs en gång vid installationen.
 --   4. 269 (exakt textersättning, en rad före kortet): zeus_utredning_till_projektledare_426(ärende, kategori, orsak).
---      Ett tekniskt utredningsärende går till projektledaren i stället för till ägaren när: ärendet är öppet, inte
---      ägarens (ansvarig agaren), kommer från stoppvakten eller QA, har ett projekt, kategorin är riktning (nyckel och
---      budget_over_mandat är ägarens), orsaken inte är leverantörens saldo (402), inget nödstopp, projektet är aktivt
---      och anslutet till 390:s projektledare (rad i zeus_projektledare_arbete_390, inga fel i rad), och projektledarens
---      dygnstak rymmer ett uppdrag (377:s zeus_projektledare_kvar). Överlämningen är 390:s befintliga väg: arbetsläget
+--      Ett rent tekniskt utredningsärende (öppet, inte ägarens, från stoppvakten eller QA, kategori riktning, inget
+--      saldofel insufficient_balance i utredningen) blir aldrig ett ägarkort. Nyckel, budget_over_mandat, saldot
+--      (pengar) och ärenden som redan är ägarens får kortet som förut. Det tekniska ärendet går till projektledaren när
+--      projektet är anslutet till 390 (rad i zeus_projektledare_arbete_390, inga fel i rad), inget nödstopp och
+--      projektledarens dygnstak (377:s zeus_projektledare_kvar) rymmer ett uppdrag. Överlämningen är 390:s befintliga väg: arbetsläget
 --      sätts till redo med vackt_av hinder och nasta_at nu (bara från redo, vantar_tid, vantar_order och vantar_arende
 --      utom 390:s eget tekniska ärende), så att 390:s svep tar steget och 377:s zeus_projektledare_vack lägger
 --      uppdraget med alla sina spärrar. Ärendet står kvar öppet med nästa åtgärd "Projektledaren (426) ...", och
 --      projektledaren ser det i sitt underlag. Gick överlämningen inte (fel läge, dygnstak) försöker 269:s svep igen
---      efter en timme; efter ett dygn utan överlämning, eller 48 timmar efter överlämningen med ärendet fortfarande
---      öppet, läggs kortet till ägaren som förut. Inget stopp blir tyst.
+--      efter en timme. Teknisk reserv (ärendet utan projekt, projektet utan ansluten projektledare, ett dygn utan
+--      överlämning, eller 48 timmar efter överlämningen med ärendet öppet): ärendet blir ett tekniskt ärende hos Claude
+--      (ansvarig claude, som 339:s och 367:s tekniska ärenden) med nästa åtgärd och skäl, aldrig ett ägarkort för att
+--      tiden gick. Går reserven inte att skriva får ägaren kortet, så att inget stopp blir tyst.
 --
 -- Inte i 426: 424:s kort och ärenden (424 stänger dem), zeus_stoppvakt, 367:s dygnsspärr, 425:s funktioner, 253:s
 -- routning (planens kort klassas som förut; ja:t sparas med Zeus som svarare), andra omplaneringsvägar (210:s riktning,
@@ -285,7 +287,7 @@ begin
   -- e. tekniskt stopp
   select coalesce(array_agg(v::uuid), '{}'::uuid[]) into v_ordrar
     from jsonb_array_elements_text(case when jsonb_typeof(e.data -> 'ordrar') = 'array' then e.data -> 'ordrar' else '[]' end) v
-   where v ~ '^[0-9a-f-]{36}$';
+   where v ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
   if cardinality(v_ordrar) = 0 then
     return v_info || jsonb_build_object('hinder', 'omplaneringen saknar sina stoppade ordrar');
   end if;
@@ -330,6 +332,14 @@ begin
   if exists (select 1 from jsonb_array_elements(pl.delar) d
               where jsonb_typeof(d -> 'gap_steg') is distinct from 'number' or (d ->> 'gap_steg') !~ '^[0-9]+$') then
     return v_info || jsonb_build_object('hinder', 'en ny del saknar gap_steg');
+  end if;
+  -- En kvarvarande (ej godkänd) gammal del utan giltigt gap_steg kan inte jämföras: dess krav skulle annars kunna
+  -- försvinna utan att gapstegen eller kraven per gapsteg visar det. Godkända gamla delar spelar ingen roll.
+  if exists (select 1 from jsonb_array_elements(g.delar) d
+              where (jsonb_typeof(d -> 'gap_steg') is distinct from 'number' or (d ->> 'gap_steg') !~ '^[0-9]+$')
+                and not exists (select 1 from zeus_byggorder o where o.plan_id = g.id and o.del_nr::text = d ->> 'nr'
+                                  and o.status = 'godkand')) then
+    return v_info || jsonb_build_object('hinder', 'en återstående del i den gamla planen saknar gap_steg; kraven kan inte jämföras');
   end if;
   select coalesce(array_agg(distinct (d ->> 'gap_steg')::int order by (d ->> 'gap_steg')::int), '{}') into v_gap_ny
     from jsonb_array_elements(pl.delar) d;
@@ -556,71 +566,103 @@ declare
   v_budget numeric;
   v_kvar numeric;
   v_hinder text;
+  v_reserv text;
 begin
   select * into a from zeus_arende where id = p_arende;
-  if a.id is null or a.status <> 'oppen' or a.ansvarig = 'agaren' or a.project_id is null
+  -- Ägarens: ett ärende som redan är ägarens, en annan källa, kategorierna nyckel och budget_over_mandat, och
+  -- leverantörens saldo (pengar). Allt det får kortet som förut.
+  if a.id is null or a.status <> 'oppen' or a.ansvarig = 'agaren'
      or a.kalla not in ('stoppvakt', 'qa') or p_kategori is distinct from 'riktning'
      or exists (select 1 from zeus_utredning u join agent_tasks t on t.id = u.task_id
                  where u.arende_id = p_arende and t.error like '%insufficient_balance%') then
     return false;
   end if;
+  -- Den tekniska reserven är redan satt: ärendet ligger hos Claude, inget kort.
+  if a.ansvarig = 'claude'
+     or exists (select 1 from agent_events e where e.event_type = 'utredning_till_projektledare_426'
+                  and e.data ->> 'arende' = a.id::text and e.data ->> 'utfall' = 'claude') then
+    return true;
+  end if;
   select max(e.created_at) filter (where (e.data ->> 'lagt')::boolean), min(e.created_at), max(e.created_at)
     into v_lagt, v_forst, v_senast
     from agent_events e where e.event_type = 'utredning_till_projektledare_426' and e.data ->> 'arende' = a.id::text;
-  if v_lagt is not null then
-    -- Överlämnat. Står ärendet fortfarande öppet efter 48 timmar får ägaren frågan som förut.
-    return v_lagt > now() - interval '48 hours';
+  if a.project_id is not null then
+    select * into w from zeus_projektledare_arbete_390 where project_id = a.project_id;
   end if;
-  if v_forst is not null and v_forst < now() - interval '24 hours' then
-    return false;  -- ingen överlämning på ett dygn: ägaren får frågan
-  end if;
-  if v_senast is not null and v_senast > now() - interval '1 hour' then
-    return true;   -- nästa försök efter en timme
-  end if;
-  select * into w from zeus_projektledare_arbete_390 where project_id = a.project_id;
-  if w.project_id is null then
-    return v_forst is not null;  -- inte anslutet: kortet som förut (efter ett tidigare försök väntar det ut dygnet)
-  end if;
-  begin
-    v_budget := (zeus_installning('uppdrag.standardbudget_sek') #>> '{}')::numeric;
-  exception when others then
-    v_budget := null;
+  v_reserv := case
+    when a.project_id is null then 'ärendet har inget projekt och därmed ingen projektledare'
+    when w.project_id is null then 'projektet har ingen ansluten projektledare (390)'
+    when v_lagt is not null and v_lagt <= now() - interval '48 hours' then 'ärendet är öppet 48 timmar efter överlämningen till projektledaren'
+    when v_lagt is null and v_forst is not null and v_forst < now() - interval '24 hours' then 'projektledaren kunde inte ta ärendet på ett dygn'
   end;
-  v_kvar := coalesce((zeus_projektledare_kvar(a.project_id) ->> 'kvar')::numeric, 0);
-  v_hinder := case
-    when coalesce((zeus_installning('nodstopp') #>> '{}') = 'true', true) then 'nödstoppet är på'
-    when not exists (select 1 from board_projects bp where bp.id = a.project_id and bp.status = 'aktiv')
-         or zeus_projekt_pausar(a.project_id) then 'projektet är inte aktivt eller pausas'
-    when w.fel_i_rad > 0 then 'projektledaren har fel i rad'
-    when w.lage not in ('redo', 'vantar_tid', 'vantar_order', 'vantar_arende')
-         or (w.lage = 'vantar_arende' and w.orsak = 'tekniskt_arende_aktivt') then 'projektledaren är i läget ' || w.lage
-    when v_budget is null or v_budget <= 0 or v_kvar < v_budget then 'projektledarens dygnstak rymmer inget uppdrag'
-  end;
-  if v_hinder is null then
-    update zeus_projektledare_arbete_390
-       set lage = 'redo', vackt_av = 'hinder', nasta_at = now(), uppfoljning_at = null,
-           orsak = 'utredning_426', updated_at = now()
-     where project_id = a.project_id and lage = w.lage;
-    if not found then
-      v_hinder := 'arbetsläget ändrades samtidigt';
+  if v_reserv is null then
+    if v_lagt is not null then
+      return true;   -- projektledaren har ärendet
     end if;
-  end if;
-  insert into agent_events (event_type, data)
-  values ('utredning_till_projektledare_426', jsonb_build_object('arende', a.id, 'project_id', a.project_id, 'kalla', a.kalla,
-          'lagt', v_hinder is null, 'hinder', v_hinder, 'fran_lage', w.lage, 'orsak', left(coalesce(p_orsak, ''), 300)));
-  if v_hinder is not null then
-    -- Ett första misslyckat försök: vänta och försök igen inom dygnet (bara när projektet är anslutet).
+    if v_senast is not null and v_senast > now() - interval '1 hour' then
+      return true;   -- nästa försök efter en timme
+    end if;
+    begin
+      v_budget := (zeus_installning('uppdrag.standardbudget_sek') #>> '{}')::numeric;
+    exception when others then
+      v_budget := null;
+    end;
+    v_kvar := coalesce((zeus_projektledare_kvar(a.project_id) ->> 'kvar')::numeric, 0);
+    v_hinder := case
+      when coalesce((zeus_installning('nodstopp') #>> '{}') = 'true', true) then 'nödstoppet är på'
+      when not exists (select 1 from board_projects bp where bp.id = a.project_id and bp.status = 'aktiv')
+           or zeus_projekt_pausar(a.project_id) then 'projektet är inte aktivt eller pausas'
+      when w.fel_i_rad > 0 then 'projektledaren har fel i rad'
+      when w.lage not in ('redo', 'vantar_tid', 'vantar_order', 'vantar_arende')
+           or (w.lage = 'vantar_arende' and w.orsak = 'tekniskt_arende_aktivt') then 'projektledaren är i läget ' || w.lage
+      when v_budget is null or v_budget <= 0 or v_kvar < v_budget then 'projektledarens dygnstak rymmer inget uppdrag'
+    end;
+    if v_hinder is null then
+      update zeus_projektledare_arbete_390
+         set lage = 'redo', vackt_av = 'hinder', nasta_at = now(), uppfoljning_at = null,
+             orsak = 'utredning_426', updated_at = now()
+       where project_id = a.project_id and lage = w.lage;
+      if not found then
+        v_hinder := 'arbetsläget ändrades samtidigt';
+      end if;
+    end if;
+    insert into agent_events (event_type, data)
+    values ('utredning_till_projektledare_426', jsonb_build_object('arende', a.id, 'project_id', a.project_id, 'kalla', a.kalla,
+            'utfall', case when v_hinder is null then 'projektledare' else 'vantar' end,
+            'lagt', v_hinder is null, 'hinder', v_hinder, 'fran_lage', w.lage, 'orsak', left(coalesce(p_orsak, ''), 300)));
+    if v_hinder is not null then
+      return true;   -- försök igen om en timme; efter ett dygn den tekniska reserven
+    end if;
+    begin
+      perform zeus_arende_uppdatera(a.id, 'oppen', null,
+        'Projektledaren (426) har ärendet: ett tekniskt stopp som utredningen inte löste. Är det fortfarande öppet efter 48 '
+        || 'timmar går det till Claude som tekniskt ärende, inte till ägaren.', null);
+    exception when others then null;
+    end;
+    begin
+      perform zeus_utredning_logga('utredning', a.project_id, 'projektledare426:' || a.id, 'oppen', 'projektledare',
+        'Tekniskt utredningsärende till projektledaren i stället för till ägaren (ägarbeslut 2026-12-07, 426).',
+        jsonb_build_object('arende', a.id, 'kalla', a.kalla, 'migration', '426'));
+    exception when others then null;
+    end;
     return true;
   end if;
+  -- Den tekniska reserven: ärendet blir ett tekniskt ärende hos Claude (ansvarig claude, som 339:s och 367:s tekniska
+  -- ärenden), aldrig ett ägarkort för att tiden gick. Går det inte att skriva får ägaren kortet, så att stoppet inte
+  -- blir tyst.
   begin
     perform zeus_arende_uppdatera(a.id, 'oppen', null,
-      'Projektledaren (426) har ärendet: ett tekniskt stopp som utredningen inte löste. Ägaren får frågan först om '
-      || 'ärendet fortfarande är öppet efter 48 timmar.', null);
-  exception when others then null;
+      left('Claude (426, teknisk reserv): utred och rätta stoppet, eller lägg det till ägaren om det visar sig gälla mandat, '
+           || 'budget, pengar, nycklar eller ett annat affärsbeslut. Skäl: ' || v_reserv || '.', 1000), 'claude');
+  exception when others then
+    return false;
   end;
+  insert into agent_events (event_type, data)
+  values ('utredning_till_projektledare_426', jsonb_build_object('arende', a.id, 'project_id', a.project_id, 'kalla', a.kalla,
+          'utfall', 'claude', 'lagt', false, 'reserv', v_reserv, 'orsak', left(coalesce(p_orsak, ''), 300)));
   begin
-    perform zeus_utredning_logga('utredning', a.project_id, 'projektledare426:' || a.id, 'oppen', 'projektledare',
-      'Tekniskt utredningsärende till projektledaren i stället för till ägaren (ägarbeslut 2026-12-07, 426).',
+    perform zeus_utredning_logga('utredning', a.project_id, 'teknisk_reserv426:' || a.id, 'oppen', 'claude',
+      'Tekniskt utredningsärende till Claude i stället för till ägaren (ägarbeslut 2026-12-07, 426): ' || v_reserv || '.',
       jsonb_build_object('arende', a.id, 'kalla', a.kalla, 'migration', '426'));
   exception when others then null;
   end;

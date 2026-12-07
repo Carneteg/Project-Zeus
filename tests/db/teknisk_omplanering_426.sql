@@ -309,8 +309,37 @@ rollback to savepoint v;
 select pg_temp.ok426(:'u14' = 'vantar|-|forslag' and :'o14' like 'till_agaren: planen kostar 30% mer än de 25% kr som återstod%',
   '14. kostnaden jämförs med det som återstod av den gamla planen, inte med dess totalsumma');
 
+-- 15. En återstående gammal del utan gap_steg: kraven kan inte jämföras, så ägaren. Plan v1:s del 2 saknar gap_steg och
+--     den nya planen har bara del 1 (gapstegen {3} = {3}, del 1:s krav kvar): ändå till ägaren.
+savepoint v;
+select set_config('zeus.byggorder_fn', '1', true);
+update zeus_byggplaner set delar = jsonb_set(delar, '{1}', (delar -> 1) - 'gap_steg') where id = (select plan1 from p426);
+select set_config('zeus.byggorder_fn', '', true);
+select pg_temp.svar('Prov 426 vatten', jsonb_build_array(pg_temp.del(1, '["index.html", "tests/skeleton.test.js"]', 3, 20)), null) as k15 \gset
+select pg_temp.utfall(:'k15') as u15, pg_temp.orsak(:'k15') as o15 \gset
+rollback to savepoint v;
+select pg_temp.ok426(:'u15' = 'vantar|-|forslag' and :'o15' like 'till_agaren: en återstående del i den gamla planen saknar gap_steg%',
+  '15. en återstående gammal del utan gap_steg går till ägaren (dess krav kan inte jämföras)');
+
+-- 16. En redan godkänd gammal del utan gap_steg blockerar inte: del 2 saknar gap_steg men är godkänd (35 kr), och en
+--     plan för del 1 inom de 25 kr som återstod godkänns av Zeus.
+savepoint v;
+select set_config('zeus.byggorder_fn', '1', true);
+update zeus_byggplaner set delar = jsonb_set(delar, '{1}', (delar -> 1) - 'gap_steg') where id = (select plan1 from p426);
+insert into zeus_byggorder (project_id, plan_id, del_nr, forsok, titel, mal, klart_nar, sokvagar, status, utfall,
+                            klass, budget_sek)
+select o.project_id, o.plan_id, 2, 1, 'Markera gamla värden', o.mal, o.klart_nar, o.sokvagar, 'godkand', 'Prov 426: godkänd.',
+       o.klass, o.budget_sek
+  from zeus_byggorder o where o.id = (select order1 from p426);
+select set_config('zeus.byggorder_fn', '', true);
+select pg_temp.svar('Prov 426 vatten', jsonb_build_array(pg_temp.del(1, '["index.html", "tests/skeleton.test.js"]', 3, 20)), null) as k16 \gset
+select pg_temp.utfall(:'k16') as u16, pg_temp.orsak(:'k16') as o16 \gset
+rollback to savepoint v;
+select pg_temp.ok426(:'u16' = 'verkstalld|ja|godkand' and :'o16' like 'godkand:%',
+  '16. en godkänd gammal del utan gap_steg blockerar inte: Zeus godkänner planen för den återstående delen');
+
 -- 8. Utredningskort: ett tekniskt ärende i ett projekt med projektledare går till projektledaren; efter 48 timmar utan
---    lösning, eller utan projektledare, eller med kategorin nyckel får ägaren kortet som förut.
+--    lösning blir det ett tekniskt ärende hos Claude (teknisk reserv), aldrig ett ägarkort.
 create function pg_temp.arende(p_projekt uuid, p_kalla text, p_nasta text) returns uuid language plpgsql as $$
 declare a uuid;
 begin
@@ -332,20 +361,39 @@ select (select count(*) from zeus_agarbeslut where bunt = 'utredning269:' || :'a
        (select count(*) from agent_events where event_type = 'utredning_till_projektledare_426' and data ->> 'arende' = :'a8') as ev8 \gset
 update agent_events set created_at = now() - interval '49 hours'
  where event_type = 'utredning_till_projektledare_426' and data ->> 'arende' = :'a8';
-select zeus_utredning_agarfraga_269(:'a8') is not null as efter48 \gset
-select (select status from zeus_agarbeslut where bunt = 'utredning269:' || :'a8') as kort48 \gset
+select zeus_utredning_agarfraga_269(:'a8') is null as efter48 \gset
+select zeus_utredning_agarfraga_269(:'a8') is null as igen48 \gset
+select (select count(*) from zeus_agarbeslut where bunt = 'utredning269:' || :'a8') as kort48,
+       (select ansvarig || '|' || status || '|' || (nasta_atgard like 'Claude (426, teknisk reserv)%ärendet är öppet 48 timmar%')::text
+          from zeus_arende where id = :'a8') as res48,
+       (select count(*) from agent_events where event_type = 'utredning_till_projektledare_426' and data ->> 'arende' = :'a8'
+          and data ->> 'utfall' = 'claude') as ev48 \gset
 select pg_temp.ok426(:'n8'::boolean and :'w8' = 'redo|hinder|true' and :'na8'::boolean and :'kort8'::int = 0 and :'ev8'::int = 1
-                     and :'efter48'::boolean and :'kort48' = 'vantar',
-  '8. tekniskt utredningsärende: projektledaren väcks (390:s väg), inget kort, en överlämning; efter 48 timmar kortet som förut');
+                     and :'efter48'::boolean and :'igen48'::boolean and :'kort48'::int = 0 and :'res48' = 'claude|oppen|true'
+                     and :'ev48'::int = 1,
+  '8. tekniskt utredningsärende: projektledaren väcks (390:s väg), inget kort; efter 48 timmar teknisk reserv hos Claude, fortfarande inget ägarkort');
 
--- 9. Ägarens områden och projekt utan projektledare: kortet som förut.
+-- 9. Ägarens områden får kortet som förut: nyckelkategorin, och leverantörens saldo (pengar) i ett anslutet projekt.
+--    Ett rent tekniskt ärende i ett projekt utan ansluten projektledare blir ett tekniskt ärende hos Claude, inget kort.
 select pg_temp.arende((select projekt from p426), 'stoppvakt', 'Behöver ägaren (261, nyckel): nyckeln saknas.') as a9 \gset
+select pg_temp.arende((select projekt from p426), 'stoppvakt', 'Zeus utreder stoppet (261).') as a9s \gset
+insert into agent_tasks (goal, status, error, workspace_id)
+values ('Prov 426: utredning med saldofel', 'failed', 'HTTP 402 insufficient_balance (prov 426)', (select id from zeus_workspaces where slug = 'zeus'))
+returning id as t9s \gset
+update zeus_utredning set task_id = :'t9s' where arende_id = :'a9s' and forsok = 2;
+update zeus_projektledare_arbete_390 set lage = 'vantar_tid', fel_i_rad = 0 where project_id = (select projekt from p426);
+select zeus_utredning_agarfraga_269(:'a9') is not null as n9, zeus_utredning_agarfraga_269(:'a9s') is not null as n9s \gset
 delete from zeus_projektledare_arbete_390 where project_id = (select projekt from p426);
 select pg_temp.arende((select projekt from p426), 'qa', 'QA gav inget prov.') as a9b \gset
-select zeus_utredning_agarfraga_269(:'a9') is not null as n9, zeus_utredning_agarfraga_269(:'a9b') is not null as n9b \gset
-select (select kategori from zeus_agarbeslut where bunt = 'utredning269:' || :'a9') as kat9 \gset
-select pg_temp.ok426(:'n9'::boolean and :'kat9' = 'nyckel' and :'n9b'::boolean,
-  '9. nyckelkategorin och ett projekt utan projektledare får ägarens kort som förut');
+select zeus_utredning_agarfraga_269(:'a9b') is null as n9b \gset
+select (select kategori from zeus_agarbeslut where bunt = 'utredning269:' || :'a9') as kat9,
+       (select count(*) from zeus_agarbeslut where bunt = 'utredning269:' || :'a9s' and status = 'vantar') as kort9s,
+       (select count(*) from zeus_agarbeslut where bunt = 'utredning269:' || :'a9b') as kort9b,
+       (select ansvarig || '|' || (nasta_atgard like 'Claude (426, teknisk reserv)%ingen ansluten projektledare%')::text
+          from zeus_arende where id = :'a9b') as res9b \gset
+select pg_temp.ok426(:'n9'::boolean and :'kat9' = 'nyckel' and :'n9s'::boolean and :'kort9s'::int = 1
+                     and :'n9b'::boolean and :'kort9b'::int = 0 and :'res9b' = 'claude|true',
+  '9. nyckel och leverantörens saldo (pengar) får ägarens kort; ett tekniskt ärende utan ansluten projektledare går till Claude');
 
 -- 10. Självtesterna 426 och 424 (269:s och alla andra prövas utanför transaktionen av .sh-provet).
 select pg_temp.ok426((select count(*) filter (where ok) = 6 and count(*) = 6 from zeus_selftest_teknisk_plan_426())

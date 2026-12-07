@@ -123,7 +123,9 @@ class Migration426(unittest.TestCase):
                 "coalesce(d ->> 'klass', '') <> 'koda-liten'",
                 "s ~ '^tests/[A-Za-z0-9._/-]+$' and s not like '%..%' and s = any(v_tillatna)",
                 "inte (?:är )?en tillåten sökväg",
-                "if v_kedja >= 2 then"):
+                "if v_kedja >= 2 then",
+                "'en återstående del i den gamla planen saknar gap_steg; kraven kan inte jämföras'",
+                "'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'"):
             self.assertIn(villkor, j, villkor)
         self.assertIn("stable security definer", j)
         # Jämförelsen läser bara.
@@ -161,6 +163,8 @@ class Migration426(unittest.TestCase):
         for villkor in ("a.ansvarig = 'agaren'", "a.kalla not in ('stoppvakt', 'qa')",
                         "p_kategori is distinct from 'riktning'", "t.error like '%insufficient_balance%'",
                         "interval '48 hours'", "interval '24 hours'", "interval '1 hour'",
+                        "a.ansvarig = 'claude'", "'utfall', 'claude'", "'Claude (426, teknisk reserv): ",
+                        "when a.project_id is null then", "when w.project_id is null then",
                         "from zeus_projektledare_arbete_390", "zeus_projektledare_kvar(a.project_id)",
                         "w.fel_i_rad > 0", "w.lage not in ('redo', 'vantar_tid', 'vantar_order', 'vantar_arende')",
                         "w.orsak = 'tekniskt_arende_aktivt'",
@@ -216,11 +220,14 @@ class Migration426(unittest.TestCase):
         self.assertIn("teknisk_omplanering_426.sql", PROV_SH)
         self.assertIn("supabase/rollback/426_teknisk_omplanering_auto.sql", PROV_SH)
         self.assertIn("424_tekniskt_stopp_omplanering.sql", PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^mutera [mn][0-9] ", PROV_SH)), 10)
-        self.assertIn("ANTAL=16", PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^select pg_temp\.ok426\(", PROV_SQL)), 16)
+        self.assertEqual(len(re.findall(r"(?m)^mutera [mn][0-9] ", PROV_SH)), 13)
+        self.assertIn("ANTAL=18", PROV_SH)
+        self.assertEqual(len(re.findall(r"(?m)^select pg_temp\.ok426\(", PROV_SQL)), 18)
         self.assertIn("tests/skeleton.test.js", PROV_SQL)
         self.assertIn("rollback;", PROV_SQL)
+        # Den tekniska reserven: tidspassering ger aldrig ett ägarkort; saldot (pengar) gör det.
+        self.assertIn("teknisk reserv hos Claude, fortfarande inget ägarkort", PROV_SQL)
+        self.assertIn("insufficient_balance", PROV_SQL)
 
     def test_listorna(self):
         self.assertIn("426", STATUS["ej_i_drift"])

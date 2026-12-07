@@ -2927,9 +2927,10 @@ if hoppa 423; then :; elif ! sh "$DIR/support_rattning_423.sh" "$DB"; then echo 
 
 # 426: en plan som bara läggs om av tekniska skäl godkänns av Zeus själv inom samma mål, krav och budget, och tekniska
 # utredningar går till projektledaren (ägaren 2026-12-07). På en egen driftlik bas med 419 och 424: självtestet 6/6 utan
-# rader, beteendet 16/16 (Zeus godkänner genom 189:s väg; kostnad, gapsteg, tappade krav, värd, kanal, sökväg, ägarens
-# riktning och kedjetaket går till ägaren; utredningen till projektledaren och efter 48 timmar till ägaren), gröna sviter
-# förblir gröna, återställningen ger före-lägets schema och tio mutationer fälls (tests/db/teknisk_omplanering_426.sh).
+# rader, beteendet 18/18 (Zeus godkänner genom 189:s väg; kostnad, gapsteg, tappade krav, gammal del utan gapsteg, värd,
+# kanal, sökväg, ägarens riktning och kedjetaket går till ägaren; utredningen till projektledaren och som teknisk reserv
+# till Claude, aldrig till ägaren utom för nyckel och saldo), gröna sviter förblir gröna, återställningen ger
+# före-lägets schema och tretton mutationer fälls (tests/db/teknisk_omplanering_426.sh).
 if hoppa 426; then :; elif ! sh "$DIR/teknisk_omplanering_426.sh" "$DB"; then echo "prov 426 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
