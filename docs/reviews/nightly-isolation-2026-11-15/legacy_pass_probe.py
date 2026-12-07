@@ -262,6 +262,13 @@ def main():
                 # queue once the files its blocked attempt was missing are on the project's main, not the three legacy
                 # consumers measured here.
                 continue
+            if number == 427:
+                # 427 requires 424 (skipped below) and checks the md5 of 367's replanning, 339's handling, the baseline gate
+                # and two self-tests at its top; it is tested on its own production-shaped base
+                # (tests/db/omplanering_baslinje_427.sh). It only lets 367 replan a stopped part of a project with a
+                # baseline and keeps 339 from asking the owner about a builder's stop, not the three legacy consumers
+                # measured here.
+                continue
             if number == 424:
                 # 424 requires 419 (skipped above) and checks the md5 of 339's attempt gate, the plan gate, the stop watch and
                 # seven self-tests at its top;

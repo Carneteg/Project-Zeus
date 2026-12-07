@@ -230,7 +230,8 @@ class Migration424(unittest.TestCase):
         self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 421:3 424:3 (?:\d{3}:\d )*401:2"$')
         self.assertIn('= "424_tekniskt_stopp_omplanering.sql" ]; then continue; fi', KEDJA)
         self.assertIn('sh "$DIR/tekniskt_stopp_424.sh" "$DB"', KEDJA)
-        self.assertIn("353, 375, 376, 423, 424, 358, 389, 421, 390, 417, 392, 405, 395, 403 |", CI)
+        # 427 står mellan 424 och 358 (tests/test_migration_427.py).
+        self.assertRegex(CI, r"353, 375, 376, 423, 424, (?:\d{3}, )*358, 389, 421, 390, 417, 392, 405, 395, 403 \|")
         self.assertEqual(RESERVATION["nummer"], 424)
         self.assertEqual(RESERVATION["agare"], "claude")
         self.assertEqual(RESERVATION["gren"], "claude/424-tekniskt-stopp-omplanering")
