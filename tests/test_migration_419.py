@@ -203,9 +203,11 @@ class Provet(unittest.TestCase):
 
 class Listorna(unittest.TestCase):
     def test_status(self):
-        self.assertIn("419", STATUS["ej_i_drift"])
-        self.assertNotIn("419", STATUS["i_drift"])
+        self.assertNotIn("419", STATUS["ej_i_drift"])
+        self.assertIn("419", STATUS["i_drift"])
         text = STATUS["driftordning"]["419"]
+        self.assertIn("Driftsatt 2026-12-07", text)
+        self.assertFalse(text.startswith("Ej i drift."))
         self.assertIn(hashlib.sha256(SQL.encode()).hexdigest(), text)
         self.assertIn(hashlib.sha256(ROLLBACK.encode()).hexdigest(), text)
         self.assertIn("supabase/rollback/419_felko_kor_om_vid_ny_main.sql", text)
