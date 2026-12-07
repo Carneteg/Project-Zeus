@@ -1,5 +1,7 @@
 # Migration i drift med Tobias ja i DRIFT_JA.json
 
+**Stående drift-ja (2026-12-07):** för en teknisk migration utanför C-listan skrivs posten i `DRIFT_JA.json` med Tobias stående ja enligt [AUTONOMI.md, ändring 2026-12-07](AUTONOMI.md#ändring-2026-12-07-stående-drift-ja-för-tekniska-migrationer), fortfarande bunden till filens sha256. C-listade migrationer kräver Tobias summabundna ja som förut. Flödet nedan är oförändrat.
+
 *Tobias 2026-11-06: han vill inte behöva vara på plats vid en viss tid för Supabases bekräftelser. Tobias
 2026-11-07: repot är privat på en plan utan required reviewers, så miljön `zeus-drift` kan inte ha en, och "det är
 okej att den inte väntar på mig". Workflow: `.github/workflows/zeus-drift-godkand.yml`, kod:
