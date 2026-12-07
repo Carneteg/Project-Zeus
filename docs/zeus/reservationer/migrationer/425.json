@@ -1,0 +1,8 @@
+{
+  "nummer": 425,
+  "agare": "claude",
+  "gren": "claude/425-projektledare-agerar",
+  "pr": null,
+  "syfte": "Projektledaren förstår sin roll och agerar (ägaren 2026-12-07: \"zeus borde via llm ta beslut och förstå problem och sin roll\"): väckning av felkö, stoppad order och tystnad i 390:s svep; lage agerar för tekniska åtgärder inom mandatet (lägga om planen genom 367, köra om ett tillfälligt fel genom 243), brytaren projektledare.agerar; projektets byggstopp och byggjournalen i planeringsmålet; ansvarsfördelningen i instruktionen. Driftordning 424, 425. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, docs/zeus/CI.md och legacy_pass_probe.py.",
+  "status": "reserverad"
+}
