@@ -83,3 +83,18 @@ select set_config('zeus.drift_ja', '416 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Efterkontroll (Claude, 2026-12-07 08:36–08:45 UTC)
+
+Stoppet kom från Supabase (HTTP 502 när advisors lästes efter installationen). Det var samma fel som 06:06 för 415, och då gick en ny körning igenom. Installationen, md5, självtestet och DDL-vakten var gröna. Advisors efter installationen lästes med `get_advisors` (security) och SELECT i drift:
+
+| Kontroll | Utfall |
+|---|---|
+| Advisors efter | 26 INFO rls_enabled_no_policy / 0 ERROR / 169 WARN authenticated_security_definer_function_executable / 1 WARN auth_leaked_password_protection = 26/0/169/1, samma som före. Inget fynd nämner radslag |
+| `zeus_selftest_radslag_416()` | 6/6 |
+| md5 för `zeus_radslag_avgor_416` och `zeus_selftest_radslag_416` | `8fae86ca…`, `2fc2def7…` (det som 421:s kontroll kräver) |
+| ACL, security och search_path | `{postgres=X/postgres}`, definer, `public, pg_temp` |
+| `select count(*) from zeus_radslag` | 0 |
+| 421 | inte installerad |
+
+416 räknas därför som i drift. Det gör ingenting innan 417 finns, eftersom `zeus_radslag_starta` bara kan anropas av `service_role` och bara 417 anropar den. Nästa steg är 421 i en egen körning och sedan 417 efter kontroll.

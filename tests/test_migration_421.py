@@ -110,7 +110,8 @@ class Migration421(unittest.TestCase):
         self.assertIn("421", STATUS["ej_i_drift"])
         self.assertNotIn("421", STATUS["i_drift"])
         ej = STATUS["ej_i_drift"]
-        self.assertLess(ej.index("416"), ej.index("421"))
+        # 421 kräver 416: 416 är i drift eller står före 421.
+        self.assertTrue("416" in STATUS["i_drift"] or ej.index("416") < ej.index("421"))
         self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 416:2 417:3 421:3 (?:\d{3}:\d )*401:2"$')
         self.assertIn('= "421_radslag_teknik_till_projektvd.sql" ]; then continue; fi', KEDJA)
         self.assertIn('sh "$DIR/radslag_teknik_421.sh" "$DB"', KEDJA)
