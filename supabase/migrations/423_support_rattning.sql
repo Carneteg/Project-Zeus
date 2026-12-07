@@ -15,7 +15,7 @@
 --      först efter ägarens ja på kortet, och projektledaren (390) beställer ordern ur den godkända planen.
 --   3. zeus_support_rattning_verifiera_423(support): supportärendet blir klart först när en order i samma projekt, lagd
 --      efter buggen och med referensen i titel eller mål, är godkänd, har ett klart leveranskvitto med mergad SHA och
---      vars senaste QA-prov (415) är godkänt på det klara kvittot. Då stängs buggärendet hos zeus (lost) med releasen
+--      vars senaste QA-prov (415) för exakt den klara kvittoversionen (nyckel och uppdaterad_at) är godkänt. Då stängs buggärendet hos zeus (lost) med releasen
 --      som utfall. Ett stängt ärende utan sådan release ger fortfarande inte klar (417:s regel står kvar).
 --   4. Triggrar: supportärendet blir bugg (planera) och ett godkänt QA-prov (verifiera). Svepet
 --      zeus_support_rattning_svep_423 (pg_cron zeus-support-rattning-svep, två gånger i timmen utom 01-02 UTC) tar båda
@@ -227,7 +227,11 @@ begin
     into b
     from zeus_byggorder o
     join zeus_projekt_leveranskvitton k on k.order_id = o.id and k.project_id = o.project_id
+    -- Det senaste QA-provet för exakt den kvittoversion som är klar nu (415 sparar kvittots nyckel och uppdaterad_at från
+    -- QA:s startunderlag): ett godkänt prov på en äldre version räknas inte, och ett senare underkänt prov på samma
+    -- version faller inte bort i urvalet. Ett prov utan bindning matchar aldrig.
     join lateral (select x.* from zeus_qa_prov x where x.order_id = o.id and x.project_id = o.project_id
+                     and x.kvitto_nyckel = k.nyckel and x.kvitto_uppdaterad_at = k.uppdaterad_at
                    order by x.id desc limit 1) q on true
    where o.project_id = s.project_id and o.created_at >= s.created_at and o.status = 'godkand'
      and (strpos(o.mal, v_ref) > 0 or strpos(o.titel, v_ref) > 0)
@@ -303,8 +307,9 @@ declare
   v_klar int := 0;
 begin
   for k in select s.id from zeus_support_arende s
+            left join zeus_support_rattning_423 r on r.support_id = s.id
             where s.klass = 'bugg' and s.status = 'bugg' and s.created_at > now() - interval '30 days'
-            order by s.created_at limit 100 loop
+            order by coalesce(r.uppdaterad_at, s.created_at), s.created_at limit 100 loop
     begin
       r := zeus_support_rattning_verifiera_423(k.id);
       if coalesce((r ->> 'verifierad')::boolean, false) then
@@ -450,10 +455,11 @@ begin
       insert into agent_tasks (goal, status, workspace_id) values ('[TEXTLÄGE] Självtest 423, prov 3', 'completed', (select id from zeus_workspaces where slug = 'zeus')) returning id into t3;
       perform set_config('zeus.qa_fn', '1', true);
       -- 3: godkänt prov på ordern utan referens, underkänt prov på ordern med referens.
-      insert into zeus_qa_prov (project_id, order_id, task_id, kvitto_status, utfall, krav)
-      values (pid, o1, t1, 'klar', 'godkand', '[]');
-      insert into zeus_qa_prov (project_id, order_id, task_id, kvitto_status, utfall, krav, fel)
-      values (pid, o2, t2, 'klar', 'underkand', '[]', '{"steg":"Öppna sidan","forvantat":"rätt timme","faktiskt":"fel timme"}');
+      insert into zeus_qa_prov (project_id, order_id, task_id, kvitto_nyckel, kvitto_status, kvitto_uppdaterad_at, utfall, krav)
+      select pid, o1, t1, k.nyckel, 'klar', k.uppdaterad_at, 'godkand', '[]' from zeus_projekt_leveranskvitton k where k.order_id = o1;
+      insert into zeus_qa_prov (project_id, order_id, task_id, kvitto_nyckel, kvitto_status, kvitto_uppdaterad_at, utfall, krav, fel)
+      select pid, o2, t2, k.nyckel, 'klar', k.uppdaterad_at, 'underkand', '[]', '{"steg":"Öppna sidan","forvantat":"rätt timme","faktiskt":"fel timme"}'
+        from zeus_projekt_leveranskvitton k where k.order_id = o2;
       perform set_config('zeus.qa_fn', '', true);
       if (select status from zeus_support_arende where id = sid) <> 'bugg'
          or (select status from zeus_support_rattning_423 where support_id = sid) = 'verifierad'
@@ -462,8 +468,8 @@ begin
       end if;
       -- 4: ett godkänt prov på ordern med referensen.
       perform set_config('zeus.qa_fn', '1', true);
-      insert into zeus_qa_prov (project_id, order_id, task_id, kvitto_status, utfall, krav)
-      values (pid, o2, t3, 'klar', 'godkand', '[]');
+      insert into zeus_qa_prov (project_id, order_id, task_id, kvitto_nyckel, kvitto_status, kvitto_uppdaterad_at, utfall, krav)
+      select pid, o2, t3, k.nyckel, 'klar', k.uppdaterad_at, 'godkand', '[]' from zeus_projekt_leveranskvitton k where k.order_id = o2;
       perform set_config('zeus.qa_fn', '', true);
       select * into s from zeus_support_arende where id = sid;
       select * into rr from zeus_support_rattning_423 where support_id = sid;

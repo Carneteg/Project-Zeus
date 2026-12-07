@@ -84,15 +84,18 @@ begin
   return o;
 end $$;
 
-create function pg_temp.qa(p_projekt uuid, p_order uuid, p_utfall text) returns void language plpgsql as $$
+-- QA-provet binds som i 415 till kvittots nyckel och uppdaterad_at; p_aldre ger en äldre kvittoversion (A före B).
+create function pg_temp.qa(p_projekt uuid, p_order uuid, p_utfall text, p_aldre boolean default false) returns void language plpgsql as $$
 declare
   t uuid;
 begin
   insert into agent_tasks (goal, status, workspace_id) values ('[TEXTLÄGE] Prov 423 QA', 'completed', (select id from zeus_workspaces where slug = 'zeus')) returning id into t;
   perform set_config('zeus.qa_fn', '1', true);
-  insert into zeus_qa_prov (project_id, order_id, task_id, kvitto_status, utfall, krav, fel)
-  values (p_projekt, p_order, t, 'klar', p_utfall, '[]',
-          case when p_utfall = 'underkand' then '{"steg":"Öppna sidan","forvantat":"rätt timme","faktiskt":"fel timme"}'::jsonb end);
+  insert into zeus_qa_prov (project_id, order_id, task_id, kvitto_nyckel, kvitto_status, kvitto_uppdaterad_at, utfall, krav, fel)
+  select p_projekt, p_order, t, k.nyckel, 'klar', k.uppdaterad_at - case when p_aldre then interval '1 minute' else interval '0' end,
+         p_utfall, '[]',
+         case when p_utfall = 'underkand' then '{"steg":"Öppna sidan","forvantat":"rätt timme","faktiskt":"fel timme"}'::jsonb end
+    from zeus_projekt_leveranskvitton k where k.order_id = p_order;
   perform set_config('zeus.qa_fn', '', true);
 end $$;
 
@@ -202,6 +205,13 @@ insert into prov423
 select 9, 'ett stängt buggärende utan release ger inte klar',
   (select status from zeus_support_arende where id = :'s2') = 'bugg';
 
+-- 13. Ett sent godkänt QA-prov på en äldre kvittoversion (A) stänger inte, fast ordern och merge-SHA:n är desamma.
+select pg_temp.qa('00000000-0000-4000-8000-000000004231', :'o_med', 'godkand', true);
+insert into prov423
+select 13, 'ett godkänt QA-prov på en äldre kvittoversion ger inte klar',
+  (select status from zeus_support_arende where id = :'s1') = 'bugg'
+  and (zeus_support_rattning_verifiera_423(:'s1') ->> 'verifierad')::boolean is false;
+
 -- 10. Ett godkänt QA-prov på ordern med referensen ger klar, verifierad rad och buggärendet lost med releasen.
 select pg_temp.qa('00000000-0000-4000-8000-000000004231', :'o_med', 'godkand');
 insert into prov423
@@ -209,7 +219,8 @@ select 10, 'den verifierade releasen ger klar, verifierad rad och buggärendet l
   s.status = 'klar' and s.slutligt_svar = 'Tack, vi tittar på det.'
   and r.status = 'verifierad' and r.order_id = :'o_med' and r.pr_nummer = 4237 and r.mergad_sha = repeat('d', 40)
   and a.status = 'lost' and a.lost_av = 'zeus' and a.utfall like 'Rättad och verifierad: order ' || :'o_med' || ', PR 4237, release %'
-  and exists (select 1 from agent_events e where e.event_type = 'support_rattning_verifierad' and e.data ->> 'support_id' = :'s1')
+  and (select count(*) from agent_events e where e.event_type = 'support_rattning_verifierad' and e.data ->> 'support_id' = :'s1') = 1
+  and (zeus_support_rattning_verifiera_423(:'s1') ->> 'verifierad')::boolean is false
 from zeus_support_arende s join zeus_support_rattning_423 r on r.support_id = s.id join zeus_arende a on a.id = s.arende_id
 where s.id = :'s1';
 

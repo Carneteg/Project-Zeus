@@ -67,7 +67,8 @@ class Migration423(unittest.TestCase):
     def test_klart_kraver_godkand_order_klart_kvitto_och_godkant_qa(self):
         ren = utan_kommentarer(utan_sjalvtest(SQL))
         for villkor in ("o.status = 'godkand'", "k.status = 'klar'", "q.utfall = 'godkand' and q.kvitto_status = 'klar'",
-                        "o.project_id = s.project_id", "(strpos(o.mal, v_ref) > 0 or strpos(o.titel, v_ref) > 0)"):
+                        "o.project_id = s.project_id",
+                        "and x.kvitto_nyckel = k.nyckel and x.kvitto_uppdaterad_at = k.uppdaterad_at", "(strpos(o.mal, v_ref) > 0 or strpos(o.titel, v_ref) > 0)"):
             self.assertIn(villkor, ren)
         # Supportärendet blir klart före att buggärendet stängs (417:s trigger ser då ingen öppen bugg).
         self.assertLess(ren.index("jsonb_build_object('status', 'klar', 'hinder', v_utfall)"),
@@ -119,11 +120,11 @@ class Migration423(unittest.TestCase):
         self.assertEqual(RESERVATION["gren"], "claude/support-rattning-423")
 
     def test_provet_ar_kastbart_och_raknar_ratt(self):
-        self.assertIn("ANTAL=12", PROV_SH)
-        self.assertEqual(len(re.findall(r"^insert into prov423$", PROV_SQL, re.M)), 12)
+        self.assertIn("ANTAL=13", PROV_SH)
+        self.assertEqual(len(re.findall(r"^insert into prov423$", PROV_SQL, re.M)), 13)
         self.assertIn("_rattning423_", PROV_SQL)
         self.assertIn("rollback;", PROV_SQL)
-        self.assertEqual(len(re.findall(r"^mutera m[0-9]+ ", PROV_SH, re.M)), 8)
+        self.assertEqual(len(re.findall(r"^mutera m[0-9]+ ", PROV_SH, re.M)), 9)
 
 
 if __name__ == "__main__":

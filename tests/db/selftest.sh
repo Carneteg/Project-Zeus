@@ -2824,7 +2824,7 @@ if hoppa 401; then :; elif ! sh "$DIR/projektpuls_401.sh" "$DB"; then echo "prov
 # (tests/db/tekniska_kort_403.sh).
 if hoppa 403; then :; elif ! sh "$DIR/tekniska_kort_403.sh" "$DB"; then echo "prov 403 misslyckades" >&2; fail=1; fi
 # 404: spärren mot tekniska frågor i ägarens kö (Tobias 2026-12-03). På en egen driftlik bas med 403: installation,
-# självtest 7/7, en andra installation stoppas, beteendet 12/12 (ett affärsprefix syns i kön, ett tekniskt prefix syns
+# självtest 7/7, en andra installation stoppas, beteendet 13/13 (ett affärsprefix syns i kön, ett tekniskt prefix syns
 # inte men får ett ärende utan dubblett, ett okänt prefix väntar i kön och ger ett ärende, vattenbyggets tre korttyper
 # syns i kön, 253:s affärsbeslut och undantagen, svepet med lost_av och vyn), gröna sviter förblir gröna och återställningen ger före-lägets schema
 # (tests/db/agarko_404.sh).
@@ -2901,7 +2901,7 @@ if hoppa 416; then :; elif ! sh "$DIR/radslag_416.sh" "$DB"; then echo "prov 416
 if hoppa 417; then :; elif ! sh "$DIR/support_417.sh" "$DB"; then echo "prov 417 misslyckades" >&2; fail=1; fi
 
 # 423: supportens bugg till verifierad rättning. På en egen driftlik bas med 410, 415, 416 och 417: självtestet 5/5 utan
-# rader, beteendet 12/12, gröna sviter förblir gröna, återställningen ger före-lägets schema och åtta mutationer fälls
+# rader, beteendet 12/12, gröna sviter förblir gröna, återställningen ger före-lägets schema och nio mutationer fälls
 # (tests/db/support_rattning_423.sh).
 if hoppa 423; then :; elif ! sh "$DIR/support_rattning_423.sh" "$DB"; then echo "prov 423 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
