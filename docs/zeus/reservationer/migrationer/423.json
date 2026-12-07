@@ -1,0 +1,8 @@
+{
+  "nummer": 423,
+  "agare": "claude",
+  "gren": "claude/support-rattning-423",
+  "pr": null,
+  "syfte": "Supportens bugg till verifierad rättning (kedjesteg 8 Support, helhetsprovet). En godkänd bugg lägger ett ordinarie planeringsuppdrag med buggen och referensen support:bugg:<id> (zeus_nasta_plan_hinder gäller utan undantag, planen gäller efter ägarens ja, projektledaren beställer ordern); supportärendet blir klart först när en godkänd order med referensen har ett klart leveranskvitto och ett godkänt QA-prov, och buggärendet hos zeus stängs då med releasen. Ny tabell zeus_support_rattning_423, två triggrar (zeus_support_arende, zeus_qa_prov) och cron zeus-support-rattning-svep. Ändrar ingen befintlig funktion. Kräver 415 och 417 i drift. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, docs/zeus/CI.md.",
+  "status": "reserverad"
+}
