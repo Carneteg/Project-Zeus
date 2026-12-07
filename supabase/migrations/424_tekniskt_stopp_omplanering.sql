@@ -26,29 +26,42 @@
 --
 -- 424 gör, och inget annat:
 --   1. zeus_tekniskt_stopp_hantera_424(uppdrag): för ett byggorderuppdrag (projekt_typ bygg) som är failed och i
---      felkön med zeus_felsignatur 'blockerad' (byggaren stoppade: ordern går inte att bygga), UTAN 419:s krav
---      (zeus_felko_krav_419 null), vars senaste order står planerad i en godkänd plan:
+--      felkön efter byggarens stopp (zeus_tekniskt_stopp_ar_424: zeus_felsignatur 'blockerad', eller felet börjar med
+--      "Bygget stoppades: byggaren stoppade: ordern går inte att bygga", också när skälet ger en annan felklass som
+--      journal eller skyddsregel), UTAN 419:s krav (zeus_felko_krav_419 null), vars senaste order står planerad i en
+--      godkänd plan:
 --        a. ordern blir stoppad med byggarens skäl i utfall ("Byggaren stoppade (424): <skäl>", högst 2000
 --           tecken; prefixet ur molnet tas bort så att skälet står först, eftersom 367:s planeringsstycke tar de första
 --           160 tecknen och 363:s lärdomar (zeus_bygg_lardomar) de första 300);
 --        b. uppdraget lämnar felkön som cancelled ("Avfärdad av Zeus ... (424)"), som 365 och stoppvakten gör: det kan
 --           inte lösas av en omkörning, så stoppvakten (261) ska inte utreda det eller fråga ägaren om Kör igen. Ordern
 --           är redan stoppad, så 188:s gren för cancelled ändrar den inte;
---        c. händelserna byggorder_tekniskt_stopp_424 (order, plan, del, skälet) och felko_avfarda (via 424).
+--        c. stoppvaktens ärende för uppdraget (zeus_stoppvakt typ felko, 261) blir löst med zeus_arende_uppdatera, om
+--           inget annat uppdrag i ärendet står kvar i felkön, och väntande frågor (utredning269:<ärende> och
+--           stoppvaktens egen fråga) blir inaktuella, som i 365 och 339:s svep. Ett fel här loggas och stoppar inte stoppet;
+--        d. händelserna byggorder_tekniskt_stopp_424 (order, plan, del, skälet, antal lösta ärenden och inaktuella
+--           frågor) och felko_avfarda (via 424, bara när uppdraget faktiskt lämnade felkön).
 --      Med ett 419-krav (saknade_filer) görs ingenting: där sitter hindret i repot, och 419 kör om när filerna finns på
 --      main. Andra felklasser (miljö, CI, tak, budget, skyddsregel, förbedömning, granskningshinder, styrstopp) rörs
 --      inte; de har egna vägar (249, 245, 229, 261, 365, 384) och kan lösas utan att ordern ändras.
 --   2. Triggern zeus_z_felko_tekniskt_stopp_424 (AFTER UPDATE på agent_tasks, när uppdraget just gick in i felkön),
 --      efter zeus_byggorder_folj_uppdrag och zeus_z_felko_granskningshinder_365 i namnordning. Ett fel stoppar aldrig
---      statusskrivningen; det loggas som tekniskt_stopp424_fel, och svepet tar ordern.
+--      statusskrivningen; det loggas som tekniskt_stopp424_fel, och stoppvaktens svep tar ordern inom tio minuter.
 --   3. zeus_tekniskt_stopp_kandidater_424() och zeus_tekniskt_stopp_svep_424(): samma urval och hantering för uppdrag
 --      som redan står i felkön. Svepet körs en gång vid installationen (engångsdelen: 7963a7cb och cd056d51 i drift)
---      och kan köras igen; det är idempotent. Ingen cron.
+--      och därefter från zeus_stoppvakt (cron zeus-stoppvakt var tionde minut), i ett eget felblock före 339:s svep;
+--      det är idempotent. Inget nytt cron-jobb.
 --   4. zeus_stopp_forsok_hinder_339(order) får ett hinder först: en order som 424 har stoppat får inget 339-försök med
 --      en annan modellfamilj (samma order byggs av en annan modell och stoppas igen, en onödig betald körning). Då är
 --      zeus_stopp_omplanerbar_367 null när 367:s övriga villkor gäller, och 367:s svep (via zeus_stopp_svep_339) lägger
 --      ett planeringsuppdrag med orderns utfall som data (zeus_stopp_omplaneringsnot_367: "Senaste utfall", och 363:s
 --      lärdomar). Ägaren godkänner den nya planen innan något byggs (367, oförändrat).
+--   4b. zeus_nasta_plan_hinder: dygnsspärren (högst ett planeringsuppdrag per projekt och dygn) gäller inte i 367:s eget
+--      anrop (zeus.omplanering_367 = projektet) för en order som 424 har stoppat och som 367 kan planera om, en gång per
+--      stopphändelse: när 367 har lagt omplaneringsuppdraget för ordern efter händelsen (stopp367_omplanering) gäller
+--      spärren igen. Ingen slinga: 367 lägger ändå bara ett uppdrag per stoppad order, och ett nytt stopp kräver en ny
+--      order, alltså att ägaren har godkänt en ny plan. Övriga spärrar (nödstopp, baslinje, mandat, budget, pågående
+--      planering, 356, nej utan kommentar) gäller oförändrat.
 --   5. zeus_selftest_flode_224() (224/252) prövade att byggarens stopp blir liggande i felkön och att ordern "vilar"
 --      (zeus_byggorder_vilar) medan andra delar fortsätter. Med 424 stoppas ordern i stället och uppdraget lämnar felkön;
 --      del 3 startar fortfarande (en stoppad order håller inga sökvägar). Självtestets del 4 prövar nu 424:s utfall.
@@ -61,15 +74,23 @@
 --   zeus_selftest_flode_224()            681006b0c981aa70e9f887d9a30d2126 -> 4cf0d513b4b615c442172ffee9cb4d80
 --   zeus_selftest_modellval_uppgift()    3ce5d50b65ffb5086c39889e66d02111 -> 41c45cd5fcd449af660028cdf9e9b305
 --   zeus_selftest_rokprov_inlamning_365() a4ff07ceb06ca5fd27be578d02bf9201 -> 438cc695fcd8de1c22a4361de9ead706
+--   zeus_nasta_plan_hinder(uuid)         3d187ee74c1fbe2d0ff2c0ddff64fbd4 -> e12dcd94d2f84d4fdb13c8cef348a8ec
+--   zeus_stoppvakt()                     492b9bacf373aa68572c578bcef9072b -> cd973731b8a5c8764e331cbdbd6d86c9
+--   vaktkedjan (självtester som bär källornas md5; bara md5-strängarna byts):
+--   zeus_selftest_rokprov_343()          b2f974fb91ed95bdbf7235b6039c2756 -> 72cb5860ebe3c187bb8b777443a454f5
+--   zeus_selftest_platstak_355()         42a0890641bf131fe8c44dc256a8213f -> 6ee4e2baddc4dcc7a425d0b94139f40d
+--   zeus_selftest_stoppad_omplanering_367() e445ad5cccfae1d81d1728d44c04a505 -> e4186ae216070cc06242686f42309530
+--   zeus_selftest_borttagning_407()      792c52be14852f176c65d49c635d371d -> eb6786d316fc6883aed4fbbb92d06607
 -- Ägare, ACL, security och search_path för de ersatta prövas i kontrollen överst och är oförändrade.
--- Nya: zeus_tekniskt_stopp_skal_424(text), zeus_tekniskt_stopp_kandidater_424(), zeus_tekniskt_stopp_hantera_424(uuid,text),
+-- Nya: zeus_tekniskt_stopp_skal_424(text), zeus_tekniskt_stopp_ar_424(text), zeus_tekniskt_stopp_kandidater_424(),
+-- zeus_tekniskt_stopp_hantera_424(uuid,text),
 -- zeus_felko_tekniskt_stopp_424() (trigger), zeus_tekniskt_stopp_svep_424() och zeus_selftest_tekniskt_stopp_424().
 -- Ingen API-roll får köra någon av dem (som 384); inga nya rättigheter, inga nya tabeller, kolumner, inställningar,
 -- ägarkort eller cron-jobb. Inget mandat eller budgettak ändras; ingen modell anropas av 424 själv. Det som kan kosta är
--- 367:s planeringsuppdrag, med 367:s spärrar oförändrade (högst ett per projekt och dygn, uppdragets budget).
+-- 367:s planeringsuppdrag (uppdragets budget), högst ett per stoppad order; dygnsspärren släpps bara enligt 4b.
 -- Inte ändrat: zeus_byggorder_folj_uppdrag, zeus_byggorder_vilar, 042:s felkö, 367/370:s omplanering, 419, 365:s
--- hinderlogik, 384, stoppvakten och molnet.
--- Kräver 042, 188, 339, 367 och 419 i drift. Kontrollen överst stoppar vid en annan källa innan något ändras.
+-- hinderlogik, 384, stoppvaktens övriga steg och molnet.
+-- Kräver 042, 188, 253, 261, 339, 367 och 419 i drift. Kontrollen överst stoppar vid en annan källa innan något ändras.
 -- Självtest: select * from zeus_selftest_tekniskt_stopp_424();
 -- Återställning: supabase/rollback/424_tekniskt_stopp_omplanering.sql. Prov: tests/db/tekniskt_stopp_424.sh och .sql
 -- (slutprov 424 i tests/db/selftest.sh) och tests/test_migration_424.py.
@@ -121,6 +142,35 @@ begin
       raise exception '424: oväntad ägare, ACL, security eller search_path för %. Ingenting ändrat.', r.fn;
     end if;
   end loop;
+  for r in select * from (values
+      ('public.zeus_nasta_plan_hinder(uuid)', '3d187ee74c1fbe2d0ff2c0ddff64fbd4', '{postgres=X/postgres}|postgres|true'),
+      ('public.zeus_stoppvakt()', '492b9bacf373aa68572c578bcef9072b', '{postgres=X/postgres}|postgres|true'),
+      ('public.zeus_selftest_rokprov_343()', 'b2f974fb91ed95bdbf7235b6039c2756', '{postgres=X/postgres}|postgres|false'),
+      ('public.zeus_selftest_platstak_355()', '42a0890641bf131fe8c44dc256a8213f', '{postgres=X/postgres}|postgres|false'),
+      ('public.zeus_selftest_stoppad_omplanering_367()', 'e445ad5cccfae1d81d1728d44c04a505', '{postgres=X/postgres}|postgres|false'))
+      x(fn, fore, acl) loop
+    v := md5(pg_get_functiondef(to_regprocedure(r.fn)));
+    if v is distinct from r.fore then
+      raise exception '424: okänd källa för % (md5 %). Ingenting ändrat.', r.fn, coalesce(v, 'saknas');
+    end if;
+    if (select coalesce(p.proacl::text, '') || '|' || pg_get_userbyid(p.proowner) || '|' || p.prosecdef::text || '|'
+               || coalesce(array_to_string(p.proconfig, ','), '')
+          from pg_proc p where p.oid = to_regprocedure(r.fn))
+       is distinct from r.acl || '|search_path=public' then
+      raise exception '424: oväntad ägare, ACL, security eller search_path för %. Ingenting ändrat.', r.fn;
+    end if;
+  end loop;
+  v := md5(pg_get_functiondef(to_regprocedure('public.zeus_selftest_borttagning_407()')));
+  if v is distinct from '792c52be14852f176c65d49c635d371d'
+     or (select coalesce(p.proacl::text, '') || '|' || p.prosecdef::text || '|' || coalesce(array_to_string(p.proconfig, ','), '')
+           from pg_proc p where p.oid = 'public.zeus_selftest_borttagning_407()'::regprocedure)
+        is distinct from '{postgres=X/postgres,service_role=X/postgres}|true|search_path=public, pg_temp' then
+    raise exception '424: okänd källa, ACL eller security för zeus_selftest_borttagning_407() (md5 %). Ingenting ändrat.', coalesce(v, 'saknas');
+  end if;
+  if to_regprocedure('public.zeus_arende_uppdatera(uuid,text,text,text,text)') is null
+     or to_regclass('public.zeus_stoppvakt') is null then
+    raise exception '424 kräver zeus_arende_uppdatera (253) och zeus_stoppvakt (197/261). Ingenting ändrat.';
+  end if;
   v := md5(pg_get_functiondef(to_regprocedure('public.zeus_selftest_flode_224()')));
   if v is distinct from '681006b0c981aa70e9f887d9a30d2126' then
     raise exception '424: okänd källa för zeus_selftest_flode_224() (md5 %). Ingenting ändrat.', coalesce(v, 'saknas');
@@ -138,7 +188,8 @@ begin
     raise exception '424 kräver triggrarna zeus_byggorder_folj_uppdrag (188) och zeus_uppdrag_forsok_guard (042). Ingenting ändrat.';
   end if;
   foreach v in array array['public.zeus_tekniskt_stopp_skal_424(text)', 'public.zeus_tekniskt_stopp_kandidater_424()',
-      'public.zeus_tekniskt_stopp_hantera_424(uuid)', 'public.zeus_felko_tekniskt_stopp_424()',
+      'public.zeus_tekniskt_stopp_hantera_424(uuid,text)', 'public.zeus_felko_tekniskt_stopp_424()',
+      'public.zeus_tekniskt_stopp_ar_424(text)',
       'public.zeus_tekniskt_stopp_svep_424()'] loop
     if to_regprocedure(v) is not null then
       raise exception '424: % finns redan. Ingenting ändrat.', v;
@@ -163,8 +214,18 @@ $$;
 revoke all on function public.zeus_tekniskt_stopp_skal_424(text) from public, anon, authenticated, service_role;
 
 -- ================================================================ 2. urvalet och hanteringen
--- Uppdrag i felkön som 424 ska hantera: byggorderuppdrag, failed och i felkön, byggarens stopp (blockerad), inget
--- 419-krav, och uppdragets senaste order står planerad i en godkänd plan. Läser bara.
+-- Byggarens stopp: felklassen blockerad, eller felet börjar med molnets text för byggarens stopp (också när skälet
+-- innehåller ord som ger en annan felklass, som "byggjournalen", "Skyddsregeln", "max_tokens" eller "Förbedömningen").
+create function public.zeus_tekniskt_stopp_ar_424(p_fel text)
+returns boolean language sql immutable set search_path = public, pg_temp as $$
+  select coalesce(zeus_felsignatur(p_fel) = 'blockerad'
+                  or p_fel like 'Bygget stoppades: byggaren stoppade: ordern går inte att bygga%'
+                  or p_fel like 'byggaren stoppade: ordern går inte att bygga%', false)
+$$;
+revoke all on function public.zeus_tekniskt_stopp_ar_424(text) from public, anon, authenticated, service_role;
+
+-- Uppdrag i felkön som 424 ska hantera: byggorderuppdrag, failed och i felkön, byggarens stopp, inget 419-krav, och
+-- uppdragets senaste order står planerad i en godkänd plan. Läser bara.
 create function public.zeus_tekniskt_stopp_kandidater_424()
 returns setof uuid language sql stable security definer set search_path = public, pg_temp as $$
   select t.id
@@ -173,7 +234,7 @@ returns setof uuid language sql stable security definer set search_path = public
                    order by o.created_at desc limit 1) o on true
     join zeus_byggplaner pl on pl.id = o.plan_id
    where t.status = 'failed' and t.i_felko and t.projekt_typ = 'bygg'
-     and zeus_felsignatur(t.error) = 'blockerad'
+     and zeus_tekniskt_stopp_ar_424(t.error)
      and o.status = 'planerad' and pl.status = 'godkand'
      and zeus_felko_krav_419(t.id) is null
    order by t.felko_at nulls last, t.id
@@ -189,6 +250,11 @@ declare
   v_skal text;
   v_flagga text := coalesce(current_setting('zeus.uppdrag_fn', true), '');
   n int;
+  v_avf int := 0;
+  v_arenden int := 0;
+  v_fragor int := 0;
+  m int;
+  sv record;
 begin
   select * into t from agent_tasks where id = p_task;
   if t.id is null or t.status is distinct from 'failed' or not coalesce(t.i_felko, false)
@@ -196,7 +262,7 @@ begin
     return null;
   end if;
   -- Bara byggarens stopp: ordern går inte att bygga som den står. Andra felklasser har egna vägar.
-  if zeus_felsignatur(t.error) is distinct from 'blockerad' then
+  if not zeus_tekniskt_stopp_ar_424(t.error) then
     return null;
   end if;
   -- 419: saknade filer i repot. Där gäller omkörningen när filerna finns på main; ordern ändras inte.
@@ -228,14 +294,49 @@ begin
                             || 'att bygga som den står; ordern är stoppad och delen planeras om (424). Uppdraget körs '
                             || 'inte igen.', 2000)
    where id = t.id and i_felko and status = 'failed';
+  get diagnostics v_avf = row_count;
   perform set_config('zeus.uppdrag_fn', v_flagga, true);
-  -- c. Händelserna.
+  -- c. Stoppvaktens ärende för uppdraget i felkön (261/269) och dess väntande frågor gäller inte längre: ärendet blir
+  --    löst och frågorna inaktuella (som 365 och 339:s svep). Bara när inget annat uppdrag i ärendet står kvar i felkön.
+  --    Ett fel här stoppar inte stoppet; det loggas, och stoppvakten stänger frågan själv när uppdraget lämnat felkön.
+  for sv in select s.arende_id, s.agarbeslut_id from zeus_stoppvakt s where s.typ = 'felko' and s.task_id = t.id loop
+    begin
+      if sv.arende_id is not null
+         and exists (select 1 from zeus_arende a where a.id = sv.arende_id and a.status in ('oppen', 'pagar'))
+         and not exists (select 1 from zeus_stoppvakt s2 join agent_tasks x on x.id = s2.task_id
+                          where s2.arende_id = sv.arende_id and s2.task_id <> t.id and x.status = 'failed' and x.i_felko) then
+        perform zeus_arende_uppdatera(sv.arende_id, 'lost',
+          'Byggaren stoppade för att ordern inte går att bygga som den står; ordern är stoppad och delen planeras om (424).',
+          'Inget kvar här: 367 planerar om delen, och ägaren godkänner den nya planen.');
+        v_arenden := v_arenden + 1;
+      end if;
+      update zeus_agarbeslut
+         set status = 'inaktuell', verkstalld_at = now(),
+             resultat = left('Uppdraget lämnade felkön (424): byggaren stoppade för att ordern inte går att bygga som den '
+                             || 'står, ordern är stoppad och delen planeras om. Frågan gäller inte längre.', 2000)
+       where status = 'vantar'
+         and ((sv.arende_id is not null and bunt = 'utredning269:' || sv.arende_id::text
+               and not exists (select 1 from zeus_arende a where a.id = sv.arende_id and a.status in ('oppen', 'pagar')))
+              or id = sv.agarbeslut_id);
+      get diagnostics m = row_count;
+      v_fragor := v_fragor + m;
+    exception when others then
+      insert into agent_events (task_id, event_type, data)
+      values (t.id, 'tekniskt_stopp424_fel', jsonb_build_object('fel', left(sqlerrm, 300), 'kod', sqlstate, 'del', 'arende',
+              'arende', sv.arende_id));
+    end;
+  end loop;
+  -- d. Händelserna. felko_avfarda bara när uppdraget faktiskt lämnade felkön.
   insert into agent_events (task_id, event_type, data) values
     (t.id, 'byggorder_tekniskt_stopp_424', jsonb_build_object(
        'order', o.id, 'project_id', o.project_id, 'plan_id', o.plan_id, 'del_nr', o.del_nr, 'forsok', o.forsok,
-       'felsignatur', 'blockerad', 'felko_at', t.felko_at, 'via', left(coalesce(p_via, 'trigger'), 40),
-       'skal', left(v_skal, 1000))),
-    (t.id, 'felko_avfarda', jsonb_build_object('aktor', 'zeus', 'orsak', 'tekniskt_stopp', 'via', '424', 'order', o.id));
+       'felsignatur', zeus_felsignatur(t.error), 'felko_at', t.felko_at, 'via', left(coalesce(p_via, 'trigger'), 40),
+       'uppdrag_avfardat', v_avf = 1, 'arenden_losta', v_arenden, 'fragor_inaktuella', v_fragor,
+       'skal', left(v_skal, 1000)));
+  if v_avf = 1 then
+    insert into agent_events (task_id, event_type, data)
+    values (t.id, 'felko_avfarda', jsonb_build_object('aktor', 'zeus', 'orsak', 'tekniskt_stopp', 'via', '424', 'order', o.id));
+  end if;
   return 'stoppad';
 end $$;
 revoke all on function public.zeus_tekniskt_stopp_hantera_424(uuid, text) from public, anon, authenticated, service_role;
@@ -393,6 +494,89 @@ $n2$, '438cc695fcd8de1c22a4361de9ead706'))
   end loop;
 end $sjalvtest424$;
 
+-- ================================================================ 8. dygnsspärren och stoppvakten
+-- zeus_nasta_plan_hinder: 424:s undantag från dygnsspärren i 367:s eget anrop, en gång per stopphändelse.
+-- zeus_stoppvakt (cron zeus-stoppvakt var tionde minut): 424:s svep före 339:s.
+do $hinder424$
+declare
+  r record;
+  fore text;
+begin
+  for r in select * from (values
+      ('public.zeus_nasta_plan_hinder(uuid)', $g1$  if exists (select 1 from agent_tasks t where t.goal like '[TEXTLÄGE] [BYGGPLAN ' || p_projekt || ']%'
+               and t.created_at > now() - interval '24 hours' and not zeus_plan_formatfel_356(t.id)) then
+    return 'vantar: högst ett planeringsuppdrag per projekt och dygn';
+$g1$, $n1$  -- 424: en order som byggaren stoppade (byggorder_tekniskt_stopp_424) planeras om direkt i 367:s eget anrop, utan
+  -- dygnsspärren, en gång per stopphändelse: när 367 har lagt omplaneringsuppdraget för ordern efter händelsen
+  -- (stopp367_omplanering) gäller spärren igen. Ett nytt stopp kräver en ny order, alltså att ägaren godkänt en ny plan.
+  if exists (select 1 from agent_tasks t where t.goal like '[TEXTLÄGE] [BYGGPLAN ' || p_projekt || ']%'
+               and t.created_at > now() - interval '24 hours' and not zeus_plan_formatfel_356(t.id))
+     and not (coalesce(current_setting('zeus.omplanering_367', true), '') = p_projekt::text
+              and exists (select 1 from agent_events e
+                            join zeus_byggorder o on o.id::text = e.data ->> 'order'
+                           where e.event_type = 'byggorder_tekniskt_stopp_424' and o.project_id = p_projekt
+                             and o.status = 'stoppad'
+                             and o.id = any(coalesce(zeus_stopp_omplanera_ordrar_367(p_projekt), '{}'::uuid[]))
+                             and not exists (select 1 from agent_events x where x.event_type = 'stopp367_omplanering'
+                                               and x.data -> 'ordrar' ? o.id::text and x.id > e.id))) then
+    return 'vantar: högst ett planeringsuppdrag per projekt och dygn';
+$n1$, 'e12dcd94d2f84d4fdb13c8cef348a8ec'),
+      ('public.zeus_stoppvakt()', $g2$  -- 339: en stoppad del stoppar aldrig ett projekt tyst: ett försök med en annan modellfamilj eller en fråga. Före
+$g2$, $n2$  -- 424: byggarens stopp utan 419-krav som triggern inte hann hantera (ett fel i triggern) stoppas här, före 339:s och
+  -- 367:s svep, så att delen planeras om i samma varv. Ett fel här stoppar aldrig stoppvakten.
+  begin
+    perform zeus_tekniskt_stopp_svep_424();
+  exception when others then
+    insert into agent_events (event_type, data) values ('tekniskt_stopp424_fel', jsonb_build_object('del', 'stoppvakt', 'kod', sqlstate, 'fel', left(sqlerrm, 300)));
+  end;
+  -- 339: en stoppad del stoppar aldrig ett projekt tyst: ett försök med en annan modellfamilj eller en fråga. Före
+$n2$, 'cd973731b8a5c8764e331cbdbd6d86c9'))
+      x(fn, gammal, ny, efter) loop
+    fore := pg_get_functiondef(to_regprocedure(r.fn));
+    if (length(fore) - length(replace(fore, r.gammal, ''))) / length(r.gammal) <> 1 then
+      raise exception '424: texten i % finns inte exakt en gång', r.fn;
+    end if;
+    execute replace(fore, r.gammal, r.ny);
+    if md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
+      raise exception '424: oväntad % efter ändring (md5 %)', r.fn, md5(pg_get_functiondef(to_regprocedure(r.fn)));
+    end if;
+  end loop;
+end $hinder424$;
+
+-- ================================================================ 9. vaktkedjan: självtester som bär källornas md5
+-- 343:s självtest vaktar md5 för zeus_nasta_plan_hinder och zeus_stoppvakt, 355:s vaktar 343:s, 367:s vaktar
+-- hindret, 343:s och 355:s, och 407:s vaktar md5(prosrc) för zeus_stoppvakt (c601626a… -> a430df33…). Varje gammal md5
+-- byts mot den nya, i den ordningen; inget annat i självtesterna ändras.
+do $vakt424$
+declare
+  r record;
+  p record;
+  fore text;
+  ny text;
+begin
+  for r in select * from (values
+      (1, 'public.zeus_selftest_rokprov_343()', '72cb5860ebe3c187bb8b777443a454f5'),
+      (2, 'public.zeus_selftest_platstak_355()', '6ee4e2baddc4dcc7a425d0b94139f40d'),
+      (3, 'public.zeus_selftest_stoppad_omplanering_367()', 'e4186ae216070cc06242686f42309530'),
+      (4, 'public.zeus_selftest_borttagning_407()', 'eb6786d316fc6883aed4fbbb92d06607')) x(nr, fn, efter) order by 1 loop
+    fore := pg_get_functiondef(to_regprocedure(r.fn));
+    ny := fore;
+    for p in select * from (values
+        ('3d187ee74c1fbe2d0ff2c0ddff64fbd4', 'e12dcd94d2f84d4fdb13c8cef348a8ec'), ('492b9bacf373aa68572c578bcef9072b', 'cd973731b8a5c8764e331cbdbd6d86c9'),
+        ('b2f974fb91ed95bdbf7235b6039c2756', '72cb5860ebe3c187bb8b777443a454f5'), ('42a0890641bf131fe8c44dc256a8213f', '6ee4e2baddc4dcc7a425d0b94139f40d'),
+        ('c601626ac1d52d469d89fe53012044b4', 'a430df336581ce807c173f3c318d1e70')) y(g, n) loop
+      ny := replace(ny, p.g, p.n);
+    end loop;
+    if ny = fore then
+      raise exception '424: % bär ingen av källornas md5', r.fn;
+    end if;
+    execute ny;
+    if md5(pg_get_functiondef(to_regprocedure(r.fn))) is distinct from r.efter then
+      raise exception '424: oväntad % efter ändring (md5 %)', r.fn, md5(pg_get_functiondef(to_regprocedure(r.fn)));
+    end if;
+  end loop;
+end $vakt424$;
+
 -- ================================================================ självtestet (läser bara schemat och urvalet; inga rader)
 create function public.zeus_selftest_tekniskt_stopp_424()
 returns table(test text, ok boolean, detalj text)
@@ -405,6 +589,12 @@ begin
         and md5(pg_get_functiondef('public.zeus_selftest_flode_224()'::regprocedure)) = '4cf0d513b4b615c442172ffee9cb4d80'
         and md5(pg_get_functiondef('public.zeus_selftest_modellval_uppgift()'::regprocedure)) = '41c45cd5fcd449af660028cdf9e9b305'
         and md5(pg_get_functiondef('public.zeus_selftest_rokprov_inlamning_365()'::regprocedure)) = '438cc695fcd8de1c22a4361de9ead706'
+        and md5(pg_get_functiondef('public.zeus_nasta_plan_hinder(uuid)'::regprocedure)) = 'e12dcd94d2f84d4fdb13c8cef348a8ec'
+        and md5(pg_get_functiondef('public.zeus_stoppvakt()'::regprocedure)) = 'cd973731b8a5c8764e331cbdbd6d86c9'
+        and md5(pg_get_functiondef('public.zeus_selftest_rokprov_343()'::regprocedure)) = '72cb5860ebe3c187bb8b777443a454f5'
+        and md5(pg_get_functiondef('public.zeus_selftest_platstak_355()'::regprocedure)) = '6ee4e2baddc4dcc7a425d0b94139f40d'
+        and md5(pg_get_functiondef('public.zeus_selftest_stoppad_omplanering_367()'::regprocedure)) = 'e4186ae216070cc06242686f42309530'
+        and md5(pg_get_functiondef('public.zeus_selftest_borttagning_407()'::regprocedure)) = 'eb6786d316fc6883aed4fbbb92d06607'
         and md5(pg_get_functiondef('public.zeus_byggorder_folj_uppdrag()'::regprocedure)) = 'd9e2eb97182576e1195de83bfb20be01';
   detalj := '339:s försökshinder har 424:s hinder, och 224:s, modellvalets och 365:s självtester har 424:s ändring; 188:s zeus_byggorder_folj_uppdrag är oförändrad';
   return next;
@@ -422,6 +612,10 @@ begin
   ok := zeus_tekniskt_stopp_skal_424('Bygget stoppades: byggaren stoppade: ordern går inte att bygga: Provet förbjuder ändringen.')
           = 'Provet förbjuder ändringen.'
         and zeus_felsignatur('Bygget stoppades: byggaren stoppade: ordern går inte att bygga: x') = 'blockerad'
+        and zeus_tekniskt_stopp_ar_424('Bygget stoppades: byggaren stoppade: ordern går inte att bygga: byggjournalen saknas')
+        and zeus_tekniskt_stopp_ar_424('byggaren stoppade: ordern går inte att bygga: Skyddsregeln X')
+        and not zeus_tekniskt_stopp_ar_424('CI är röd: npm test')
+        and not zeus_tekniskt_stopp_ar_424(null)
         and zeus_felsignatur('CI är röd: npm test') <> 'blockerad'
         and zeus_felsignatur('Stoppad vid kostnadstak (5 kr)') <> 'blockerad';
   detalj := 'bara byggarens stopp för en order som inte går att bygga, och skälet står först';
@@ -432,6 +626,7 @@ begin
           select 1 from unnest(array['zeus_tekniskt_stopp_skal_424(text)', 'zeus_tekniskt_stopp_kandidater_424()',
                                      'zeus_tekniskt_stopp_hantera_424(uuid,text)', 'zeus_felko_tekniskt_stopp_424()',
                                      'zeus_tekniskt_stopp_svep_424()', 'zeus_selftest_tekniskt_stopp_424()',
+                                     'zeus_tekniskt_stopp_ar_424(text)',
                                      'zeus_stopp_forsok_hinder_339(uuid)']) f
            cross join unnest(array['anon', 'authenticated', 'service_role']) r
            where has_function_privilege(r, to_regprocedure('public.' || f), 'execute'))

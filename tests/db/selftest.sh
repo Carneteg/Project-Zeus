@@ -2910,10 +2910,11 @@ if hoppa 417; then :; elif ! sh "$DIR/support_417.sh" "$DB"; then echo "prov 417
 # fyra mutationer fälls (tests/db/radslag_teknik_421.sh).
 if hoppa 421; then :; elif ! sh "$DIR/radslag_teknik_421.sh" "$DB"; then echo "prov 421 misslyckades" >&2; fail=1; fi
 # 424: ett tekniskt byggstopp som inte löses av en omkörning leder till omplanering (ägaren 2026-12-07). På en egen
-# driftlik bas med 418 och 419: självtestet 6/6 utan rader, beteendet 9/9 (byggarens stopp stoppar ordern med skälet och
-# tar uppdraget ur felkön, 367 lägger ett planeringsuppdrag med skälet i målet, 419:s krav, CI-fel och en spärrad plan
-# rörs inte, engångsdelen, ett fel i hanteringen stoppar aldrig statusen), gröna sviter förblir gröna, återställningen ger
-# före-lägets schema och sju mutationer fälls (tests/db/tekniskt_stopp_424.sh).
+# driftlik bas med 418 och 419: självtestet 6/6 utan rader, beteendet 13/13 (byggarens stopp stoppar ordern med skälet
+# och tar uppdraget ur felkön, 367 lägger ett planeringsuppdrag med skälet i målet, 419:s krav, CI-fel och en spärrad
+# plan rörs inte, engångsdelen, ett fel i hanteringen stoppar aldrig statusen, stoppvaktens ärende och utredningsfrågan
+# stängs, stoppvakten kör svepet, ett skäl med en annan felklass fångas, dygnsspärren släpps en gång per stopphändelse),
+# gröna sviter förblir gröna, återställningen ger före-lägets schema och nio mutationer fälls (tests/db/tekniskt_stopp_424.sh).
 if hoppa 424; then :; elif ! sh "$DIR/tekniskt_stopp_424.sh" "$DB"; then echo "prov 424 misslyckades" >&2; fail=1; fi
 # 426: en plan som bara läggs om av tekniska skäl godkänns av Zeus själv inom samma mål, krav och budget, och tekniska
 # utredningar går till projektledaren (ägaren 2026-12-07). På en egen driftlik bas med 419 och 424: självtestet 6/6 utan

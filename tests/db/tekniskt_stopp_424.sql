@@ -111,7 +111,8 @@ insert into prov424 select 1, 'byggarens stopp: ordern stoppad med skälet förs
   and pg_temp.handelser((select o from f1), 'task_to_felko') = 1
   and (select count(*) from agent_events e where e.event_type = 'byggorder_tekniskt_stopp_424'
          and e.data ->> 'order' = (select o from f1)::text and e.data ->> 'via' = 'trigger'
-         and e.data ->> 'skal' like 'Ordern går inte att bygga som den står.%') = 1
+         and e.data ->> 'skal' like 'Ordern går inte att bygga som den står.%'
+         and (e.data ->> 'uppdrag_avfardat')::boolean) = 1
   and (select count(*) from agent_events e where e.event_type = 'felko_avfarda' and e.data ->> 'via' = '424'
          and e.data ->> 'order' = (select o from f1)::text) = 1
   and (select felko_orsak from agent_tasks where id = (select task_id from zeus_byggorder where id = (select o from f1)))
@@ -214,6 +215,94 @@ select pg_temp.lage((select o from f8)) as l8, pg_temp.handelser((select o from 
 rollback to savepoint s8;
 insert into prov424 select 8, 'ett fel i hanteringen: uppdraget i felkön, felet loggat (tekniskt_stopp424_fel)',
   :'l8' = 'planerad|failed|true' and :'n8'::int = 1;
+
+-- 10. Stoppvaktens ärende och ägarfrågan (261/269) för ett uppdrag som redan stod i felkön: ärendet blir löst och den
+--     väntande utredning269-frågan inaktuell när svepet stoppar ordern. Ett annat projekts ärende rörs inte.
+create temporary table f10 as select pg_temp.projekt424('Vatten 424 vakt') as o;
+alter table agent_tasks disable trigger zeus_z_felko_tekniskt_stopp_424;
+select pg_temp.stopp424((select o from f10), (select blockerad from fel424));
+alter table agent_tasks enable trigger zeus_z_felko_tekniskt_stopp_424;
+create temporary table a10 as select (zeus_arende_oppna(jsonb_build_object(
+  'klass', 'incident', 'kalla', 'stoppvakt', 'signatur', 'prov424:' || (select o from f10), 'ansvarig', 'zeus',
+  'project_id', (select project_id from zeus_byggorder where id = (select o from f10)),
+  'rubrik', 'Zeus har stannat: prov 424', 'beskrivning', 'Prov 424.', 'nasta_atgard', 'Utredd 2 gånger utan resultat (261).'))) as a;
+create temporary table a10b as select (zeus_arende_oppna(jsonb_build_object(
+  'klass', 'incident', 'kalla', 'stoppvakt', 'signatur', 'prov424:annat', 'ansvarig', 'zeus',
+  'rubrik', 'Zeus har stannat: annat', 'beskrivning', 'Prov 424.', 'nasta_atgard', 'Annat.'))) as a;
+insert into zeus_stoppvakt (typ, task_id, felko_at, project_id, arende_id)
+select 'felko', t.id, t.felko_at, t.projekt_id, (select a from a10)
+  from agent_tasks t where t.id = (select task_id from zeus_byggorder where id = (select o from f10));
+create temporary table q10 as select zeus_agarbeslut_skapa_v2(jsonb_build_object(
+  'typ','ovrigt','fragat_av','zeus','prioritet','hog','kategori','riktning','bunt','utredning269:' || (select a from a10),
+  'rubrik','Utredning behöver ditt beslut: prov 424','forklaring','Ärende i prov 424. Två misslyckade försök.','rekommendation','Prioritera manuell rättning.',
+  'risk','Ärendet är olöst.','alternativ',jsonb_build_array('Prioritera manuell rättning','Behåll stoppet'),
+  'vid_ja','Ditt beslut sparas.','vid_nej','Ärendet står kvar.')) as q;
+create temporary table s10 as select zeus_tekniskt_stopp_svep_424() as n;
+insert into prov424 select 10, 'stoppvaktens ärende löst och utredning269-frågan inaktuell; ett annat ärende orört',
+  (select n from s10) = 1
+  and pg_temp.lage((select o from f10)) = 'stoppad|cancelled|false'
+  and (select status from zeus_arende where id = (select a from a10)) = 'lost'
+  and (select utfall from zeus_arende where id = (select a from a10)) like '%(424)%'
+  and (select status from zeus_agarbeslut where id = (select q from q10)) = 'inaktuell'
+  and (select status from zeus_arende where id = (select a from a10b)) = 'oppen'
+  and (select (e.data ->> 'arenden_losta')::int = 1 and (e.data ->> 'fragor_inaktuella')::int = 1
+         from agent_events e where e.event_type = 'byggorder_tekniskt_stopp_424' and e.data ->> 'order' = (select o from f10)::text);
+
+-- 11. Stoppvakten (cron var tionde minut) kör svepet: ett stopp som triggern inte hanterade tas i nästa varv.
+create temporary table f11 as select pg_temp.projekt424('Vatten 424 stoppvakt') as o;
+alter table agent_tasks disable trigger zeus_z_felko_tekniskt_stopp_424;
+select pg_temp.stopp424((select o from f11), (select blockerad from fel424));
+alter table agent_tasks enable trigger zeus_z_felko_tekniskt_stopp_424;
+create temporary table l11 as select pg_temp.lage((select o from f11)) as fore;
+select zeus_stoppvakt();
+insert into prov424 select 11, 'stoppvakten kör 424:s svep: ett missat stopp tas i nästa varv',
+  (select fore from l11) = 'planerad|failed|true'
+  and pg_temp.lage((select o from f11)) = 'stoppad|cancelled|false'
+  and (select count(*) from agent_events e where e.event_type = 'byggorder_tekniskt_stopp_424'
+         and e.data ->> 'order' = (select o from f11)::text and e.data ->> 'via' = 'svep') = 1;
+
+-- 12. Byggarens stopp med ett skäl som ger en annan felklass (här "byggjournalen", felklass journal) fångas ändå.
+create temporary table f12 as select pg_temp.projekt424('Vatten 424 journal') as o;
+select pg_temp.stopp424((select o from f12),
+  'Bygget stoppades: byggaren stoppade: ordern går inte att bygga: byggjournalen kräver en del som inte finns.');
+insert into prov424 select 12, 'byggarens stopp med skäl som ger en annan felklass (journal) stoppas ändå',
+  zeus_felsignatur('Bygget stoppades: byggaren stoppade: ordern går inte att bygga: byggjournalen kräver en del som inte finns.') = 'journal'
+  and pg_temp.lage((select o from f12)) = 'stoppad|cancelled|false';
+
+-- 13. Dygnsspärren: ett planeringsuppdrag för projektet lades nyss. Ordern som 424 stoppade planeras om direkt i 367:s
+--     anrop (hindret null trots uppdraget från i dag), en gång per stopphändelse: därefter är planeringen spärrad igen
+--     och ett nytt svep lägger inget nytt uppdrag (ingen slinga). Utan 367:s anrop är hindret som förut.
+create temporary table f13 as select pg_temp.projekt424('Vatten 424 dygn') as o;
+select set_config('zeus.projekt_fn','1',true);
+insert into agent_tasks (goal, status, workspace_id, result)
+values ('[TEXTLÄGE] [BYGGPLAN ' || (select project_id from zeus_byggorder where id = (select o from f13)) || '] prov 424',
+        'completed', (select id from zeus_workspaces where slug = 'zeus'), 'prov');
+select set_config('zeus.projekt_fn','',true);
+select pg_temp.stopp424((select o from f13), (select blockerad from fel424));
+update zeus_installningar set varde='true' where nyckel='bygge.planera_auto';
+create temporary table h13 as select
+  zeus_nasta_plan_hinder((select project_id from zeus_byggorder where id = (select o from f13))) as utan,
+  set_config('zeus.omplanering_367', (select project_id from zeus_byggorder where id = (select o from f13))::text, true) as x,
+  zeus_nasta_plan_hinder((select project_id from zeus_byggorder where id = (select o from f13))) as med;
+select set_config('zeus.omplanering_367', '', true);
+select zeus_stopp_svep_339();
+create temporary table u13 as
+  select (e.data ->> 'uppdrag')::uuid as t from agent_events e
+   where e.event_type = 'stopp367_omplanering' and e.data -> 'ordrar' ? (select o from f13)::text;
+update agent_tasks set status = 'cancelled' where id = (select t from u13);
+select set_config('zeus.omplanering_367', (select project_id from zeus_byggorder where id = (select o from f13))::text, true);
+create temporary table h13b as select
+  zeus_nasta_plan_hinder((select project_id from zeus_byggorder where id = (select o from f13))) as efter;
+select set_config('zeus.omplanering_367', '', true);
+select zeus_stopp_svep_339();
+update zeus_installningar set varde='false' where nyckel='bygge.planera_auto';
+insert into prov424 select 13, 'dygnsspärren: omplanering direkt en gång per stopphändelse, sedan spärren igen (ingen slinga)',
+  (select utan from h13) = 'vantar: en plan väntar på ja eller byggs'
+  and (select med from h13) is null
+  and (select count(*) from u13) = 1
+  and (select efter from h13b) is not null
+  and (select count(*) from agent_events e where e.event_type = 'stopp367_omplanering'
+         and e.data -> 'ordrar' ? (select o from f13)::text) = 1;
 
 -- 9. Självtesterna: 424 6/6, 419 6/6 (419:s väg för saknade filer är oförändrad) och 224:s flöde helt grönt med 424:s
 --    utfall för byggarens stopp.

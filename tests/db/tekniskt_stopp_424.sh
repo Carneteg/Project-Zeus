@@ -6,14 +6,16 @@
 # 419, med 382, 384, 385, 386, 388, 395, 399, 400, 401, 403, 404, 405, 408, 409, 410, 411, 412, 407 och 418 sist som i
 # drift) och installerar 419 i den.
 # 1. 424 installeras; självtestet 6/6 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/tekniskt_stopp_424.sql, en transaktion som rullas tillbaka), 9 prov: byggarens stopp stoppar
+# 2. Beteendet (tests/db/tekniskt_stopp_424.sql, en transaktion som rullas tillbaka), 13 prov: byggarens stopp stoppar
 #    ordern med skälet först och tar uppdraget ur felkön; 339 gör inget eget försök och 367 kan planera om; 367:s svep
 #    lägger ett planeringsuppdrag med skälet i målet; 419:s krav (saknade filer), CI-fel och en spärrad plan rörs inte;
 #    engångsdelen (svepet) stoppar ett redan fastnat uppdrag en gång; ett fel i hanteringen stoppar aldrig statusen;
-#    självtesterna 424, 419 och 224:s flöde (som nu prövar 424:s utfall för byggarens stopp).
+#    självtesterna 424, 419 och 224:s flöde (som nu prövar 424:s utfall för byggarens stopp); stoppvaktens ärende och
+#    utredning269-frågan stängs; stoppvakten kör svepet; ett skäl med en annan felklass fångas; dygnsspärren släpps en
+#    gång per stopphändelse i 367:s anrop och spärrar sedan igen.
 # 3. Inga självtester som var gröna före 424 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 424 igen ger 6/6.
-# 5. Mutationsprov: sju ändringar i 424 fälls av beteendet.
+# 5. Mutationsprov: nio ändringar i 424 fälls av beteendet.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '424 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -23,7 +25,7 @@ REPO=$(cd "$DIR/../.." && pwd)
 M424="$REPO/supabase/migrations/424_tekniskt_stopp_omplanering.sql"
 A424="$REPO/supabase/rollback/424_tekniskt_stopp_omplanering.sql"
 P424="$DIR/tekniskt_stopp_424.sql"
-ANTAL=9
+ANTAL=13
 TMP=$(mktemp -d)
 MUT=""
 cleanup() {
@@ -143,11 +145,13 @@ PY
   dropdb --if-exists -- "$m" >/dev/null 2>&1 || true
   echo "424 OK: mutationen $1 fälls ($(antal_ok "$TMP/$1.prov")/$ANTAL)"
 }
-mutera m1 "  if zeus_felsignatur(t.error) is distinct from 'blockerad' then" "  if false then"
+mutera m1 "  if not zeus_tekniskt_stopp_ar_424(t.error) then" "  if false then"
 mutera m2 "  if zeus_felko_krav_419(t.id) is not null then" "  if false then"
 mutera m3 "pl.id = o.plan_id and pl.status = 'godkand') then" "pl.id = o.plan_id) then"
 mutera m4 "(t.id, 'byggorder_tekniskt_stopp_424', jsonb_build_object(" "(t.id, 'byggorder_tekniskt_stopp_x', jsonb_build_object("
 mutera m5 "   where id = t.id and i_felko and status = 'failed';" "   where false;"
 mutera m6 "utfall = left('Byggaren stoppade (424): ' || v_skal, 2000)" "utfall = 'Byggaren stoppade (424).'"
 mutera m7 "  for each row when (new.i_felko and not coalesce(old.i_felko, false) and new.status = 'failed'" "  for each row when (false and new.status = 'failed'"
-echo '424 OK: sju mutationer fälls av beteendet'
+mutera m8 "  for sv in select s.arende_id, s.agarbeslut_id from zeus_stoppvakt s where s.typ = 'felko' and s.task_id = t.id loop" "  for sv in select s.arende_id, s.agarbeslut_id from zeus_stoppvakt s where false loop"
+mutera m9 "  if not zeus_tekniskt_stopp_ar_424(t.error) then" "  if zeus_felsignatur(t.error) is distinct from 'blockerad' then"
+echo '424 OK: nio mutationer fälls av beteendet'
