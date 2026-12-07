@@ -107,11 +107,10 @@ class Migration421(unittest.TestCase):
         self.assertEqual(len(re.findall(r"insert into prov421 values \((\d+),", PROV_SQL)), 8)
 
     def test_listorna(self):
-        self.assertIn("421", STATUS["ej_i_drift"])
-        self.assertNotIn("421", STATUS["i_drift"])
-        ej = STATUS["ej_i_drift"]
-        # 421 kräver 416: 416 är i drift eller står före 421.
-        self.assertTrue("416" in STATUS["i_drift"] or ej.index("416") < ej.index("421"))
+        # I drift sedan 2026-12-07 (zeus-drift-godkand run 47783762142), efter 416.
+        self.assertNotIn("421", STATUS["ej_i_drift"])
+        self.assertIn("421", STATUS["i_drift"])
+        self.assertLess(STATUS["i_drift"].index("416"), STATUS["i_drift"].index("421"))
         self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 416:2 417:3 421:3 (?:\d{3}:\d )*401:2"$')
         self.assertIn('= "421_radslag_teknik_till_projektvd.sql" ]; then continue; fi', KEDJA)
         self.assertIn('sh "$DIR/radslag_teknik_421.sh" "$DB"', KEDJA)
