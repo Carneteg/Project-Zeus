@@ -354,6 +354,95 @@ rollback to savepoint v;
 select pg_temp.ok426(:'u16' = 'verkstalld|ja|godkand' and :'o16' like 'godkand:%',
   '16. en godkänd gammal del utan gap_steg blockerar inte: Zeus godkänner planen för den återstående delen');
 
+-- 17. 370:s väntan (granskningen av PR #1406): en syskonorder i projektet (del 2, försök 1) byggs när planeringens svar
+--     kommer. Zeus svar rullas tillbaka (inget sparat ja), kortet väntar och utfallet är vantar_syskon (inte fel).
+--     Omprövningen medan syskonet bygger gör ingenting (ingen ny händelse). När syskonet är klart utan att del 2 blev
+--     godkänd (underkänd) prövar omprövningen hela jämförelsen igen och godkänner; den nya ordern får föregångaren.
+--     Blir syskonet i stället godkänt har omfattningen ändrats (gapsteg 2 är byggt): omprövningen räknar om och lägger
+--     kortet till ägaren, den sparade jämförelsen räcker inte.
+savepoint v;
+insert into zeus_repo_lasningar (task_id, project_id, repo, status, sha, gren, sokvagar, lasta)
+select pu, projekt, zeus_projekt_kallrepo(projekt), 'ok', repeat('b', 40), 'main', f, f
+  from p426, (select array['index.html', 'tests/vattendata.test.js', 'tests/skeleton.test.js', 'docs/inventering.md'] as f) x
+ where zeus_projekt_kallrepo(projekt) is not null;
+select set_config('zeus.byggorder_fn', '1', true);
+insert into zeus_byggorder (project_id, plan_id, del_nr, forsok, titel, mal, klart_nar, sokvagar, status, klass, budget_sek)
+select o.project_id, o.plan_id, 2, 1, 'Markera gamla värden', o.mal, o.klart_nar, o.sokvagar, 'byggs', o.klass, o.budget_sek
+  from zeus_byggorder o where o.id = (select order1 from p426)
+returning id as sy17 \gset
+select set_config('zeus.byggorder_fn', '', true);
+select pg_temp.svar('Prov 426 vatten', jsonb_build_array(
+         pg_temp.del(1, '["index.html", "tests/vattendata.test.js", "tests/skeleton.test.js"]', 3, 15),
+         pg_temp.del(2, '["index.html", "docs/inventering.md"]', 2, 25)), null) as k17 \gset
+select pg_temp.utfall(:'k17') as u17, pg_temp.orsak(:'k17') as o17,
+       (select count(*) from agent_events where event_type = 'plan_teknisk_omplanering_426' and data ->> 'agarbeslut_id' = :'k17') as ev17 \gset
+select zeus_teknisk_plan_omprova_426() as n17a \gset
+select pg_temp.utfall(:'k17') as u17a,
+       (select count(*) from agent_events where event_type = 'plan_teknisk_omplanering_426' and data ->> 'agarbeslut_id' = :'k17') as ev17a \gset
+savepoint v17;
+select set_config('zeus.byggorder_fn', '1', true);
+update zeus_byggorder set status = 'godkand', utfall = 'Prov 426: syskonet godkänt.' where id = :'sy17';
+select set_config('zeus.byggorder_fn', '', true);
+select zeus_teknisk_plan_omprova_426() as n17g \gset
+select pg_temp.utfall(:'k17') as u17g, pg_temp.orsak(:'k17') as o17g \gset
+rollback to savepoint v17;
+select set_config('zeus.byggorder_fn', '1', true);
+update zeus_byggorder set status = 'underkand', utfall = 'Prov 426: syskonet underkänt.' where id = :'sy17';
+select set_config('zeus.byggorder_fn', '', true);
+select zeus_teknisk_plan_omprova_426() as n17b \gset
+select pg_temp.utfall(:'k17') as u17b, pg_temp.orsak(:'k17') as o17b,
+       coalesce((select string_agg(o.del_nr || ':' || o.forsok || ':' || coalesce((o.foregaende = (select order1 from p426))::text, 'null'), ',' order by o.del_nr)
+          from zeus_byggorder o where o.plan_id = (select byggplan_id from zeus_agarbeslut where id = :'k17')), 'inga ordrar') as fg17,
+       (select e.data ->> 'via' from agent_events e where e.event_type = 'plan_teknisk_omplanering_426'
+         and e.data ->> 'agarbeslut_id' = :'k17' order by e.id desc limit 1) as via17 \gset
+select zeus_teknisk_plan_omprova_426() as n17c \gset
+rollback to savepoint v;
+select pg_temp.ok426(:'u17' = 'vantar|-|forslag' and :'o17' like 'vantar_syskon:%' and :'ev17'::int = 1
+                     and :'n17a'::int = 0 and :'u17a' = 'vantar|-|forslag' and :'ev17a'::int = 1
+                     and :'n17g'::int = 0 and :'u17g' = 'vantar|-|forslag' and :'o17g' like 'till_agaren: planen har inte samma gapsteg%'
+                     and :'n17b'::int = 1 and :'u17b' = 'verkstalld|ja|godkand' and :'o17b' like 'godkand:%'
+                     and :'fg17' = '1:0:true' and :'via17' = 'omprov' and :'n17c'::int = 0,
+  '17. en syskonorder byggs (370): kortet väntar, utfallet vantar_syskon; omprövningen väntar ut syskonet, räknar sedan om hela jämförelsen och godkänner (föregångaren satt), eller lägger kortet till ägaren när omfattningen ändrats');
+
+-- 18. Två stoppade ordrar delar gapsteg (plan v1:s del 2 läggs i gapsteg 3 och stoppas också, och omplaneringen bär
+--     båda): den nya planens första order i gapsteg 3 blir efterföljare till bara en av dem. Händelsen loggar bara den
+--     länken; den andra stoppade ordern står i foregaende_saknas med sitt gap_steg; databasen har exakt en länk.
+savepoint v;
+insert into zeus_repo_lasningar (task_id, project_id, repo, status, sha, gren, sokvagar, lasta)
+select pu, projekt, zeus_projekt_kallrepo(projekt), 'ok', repeat('b', 40), 'main', f, f
+  from p426, (select array['index.html', 'tests/vattendata.test.js', 'tests/skeleton.test.js', 'docs/inventering.md'] as f) x
+ where zeus_projekt_kallrepo(projekt) is not null;
+select set_config('zeus.byggorder_fn', '1', true);
+update zeus_byggplaner set delar = jsonb_set(delar, '{1,gap_steg}', '3') where id = (select plan1 from p426);
+insert into zeus_byggorder (project_id, plan_id, del_nr, forsok, titel, mal, klart_nar, sokvagar, status, utfall, klass, budget_sek)
+select o.project_id, o.plan_id, 2, 1, 'Markera gamla värden', o.mal, o.klart_nar, o.sokvagar, 'stoppad',
+       'Bygget stoppades: byggaren stoppade: ordern går inte att bygga.', o.klass, o.budget_sek
+  from zeus_byggorder o where o.id = (select order1 from p426)
+returning id as st18 \gset
+select set_config('zeus.byggorder_fn', '', true);
+update agent_events set data = jsonb_set(data, '{ordrar}', (data -> 'ordrar') || to_jsonb(:'st18'::text))
+ where event_type = 'stopp367_omplanering' and task_id = (select pu from p426);
+select pg_temp.svar('Prov 426 vatten', jsonb_build_array(
+         pg_temp.del(1, '["index.html", "tests/vattendata.test.js", "tests/skeleton.test.js", "docs/inventering.md"]', 3, 30, 'Korten visar en sann text; provet uppdateras.',
+                     '["index.html innehåller inte platshållaren", "npm test är grönt", "markeringen saknar siffror"]')), null) as k18 \gset
+select pg_temp.utfall(:'k18') as u18, pg_temp.orsak(:'k18') as o18,
+       (select count(*) from zeus_byggorder o where o.plan_id = (select byggplan_id from zeus_agarbeslut where id = :'k18')
+          and o.foregaende is not null) as lankar18,
+       (select o.foregaende::text from zeus_byggorder o where o.plan_id = (select byggplan_id from zeus_agarbeslut where id = :'k18')
+          and o.del_nr = 1) as fgdb18,
+       (select jsonb_array_length(e.data -> 'foregaende') || '|' || jsonb_array_length(e.data -> 'foregaende_saknas') || '|'
+               || (e.data -> 'foregaende' -> 0 ->> 'foregaende') || '|' || (e.data -> 'foregaende_saknas' -> 0 ->> 'order') || '|'
+               || (e.data -> 'foregaende_saknas' -> 0 ->> 'gap_steg')
+          from agent_events e where e.event_type = 'plan_teknisk_omplanering_426' and e.data ->> 'agarbeslut_id' = :'k18'
+         order by e.id desc limit 1) as ev18 \gset
+rollback to savepoint v;
+select pg_temp.ok426(:'u18' = 'verkstalld|ja|godkand' and :'o18' like 'godkand:%' and :'lankar18'::int = 1
+                     and split_part(:'ev18', '|', 1) = '1' and split_part(:'ev18', '|', 2) = '1'
+                     and split_part(:'ev18', '|', 3) = :'fgdb18'
+                     and split_part(:'ev18', '|', 4) in (:'st18', (select order1::text from p426))
+                     and split_part(:'ev18', '|', 4) <> :'fgdb18' and split_part(:'ev18', '|', 5) = '3',
+  '18. två stoppade ordrar i samma gapsteg: bara en länk loggas och finns i databasen, den andra står i foregaende_saknas med gap_steg');
+
 -- 8. Utredningskort: ett tekniskt ärende i ett projekt med projektledare går till projektledaren; efter 48 timmar utan
 --    lösning blir det ett tekniskt ärende hos Claude (teknisk reserv), aldrig ett ägarkort.
 create function pg_temp.arende(p_projekt uuid, p_kalla text, p_nasta text) returns uuid language plpgsql as $$
@@ -412,7 +501,7 @@ select pg_temp.ok426(:'n9'::boolean and :'kat9' = 'nyckel' and :'n9s'::boolean a
   '9. nyckel och leverantörens saldo (pengar) får ägarens kort; ett tekniskt ärende utan ansluten projektledare går till Claude');
 
 -- 10. Självtesterna 426 och 424 (269:s och alla andra prövas utanför transaktionen av .sh-provet).
-select pg_temp.ok426((select count(*) filter (where ok) = 6 and count(*) = 6 from zeus_selftest_teknisk_plan_426())
+select pg_temp.ok426((select count(*) filter (where ok) = 7 and count(*) = 7 from zeus_selftest_teknisk_plan_426())
                      and (select count(*) filter (where ok) = count(*) from zeus_selftest_tekniskt_stopp_424()),
   '10. självtesterna 426 och 424 är gröna');
 
