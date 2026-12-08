@@ -34,7 +34,7 @@ createdb() {
 #   grund: bara basen, och sedan sparas den som basbild i katalogen SELFTEST_BASBILD (se "Basbilden" nedan).
 # Basbilden (Tobias 2026-12-08, "Ja, bygg basbilden"): med SELFTEST_BASBILD satt bygger delarna bas och slut-N inte basen
 # själva, utan återställer den som jobbet grund byggde från tom databas i samma körning (kontrakt.yml, databasgrund). En
-# återställd bas godtas bara om varje databas och de globala objekten är byte för byte lika med den byggda (basbild_avtryck);
+# återställd bas godtas bara om avtrycket för varje databas (roller, katalog och rader, basbild_avtryck) är lika med den byggda;
 # annars rött. Delen alla bygger alltid själv, och ingen del läser en bas från en annan körning.
 # Slutproven är blocken efter parallella_klara. Vart och ett arbetar bara i egna kastbara kopior av kedjan eller på en egen
 # bas, så de är oberoende av varandra och av de parallella blocken. kontrakt.yml kör en del per jobb (matrisen
@@ -85,9 +85,17 @@ parallella_klara() {
 # Basbilden: avtrycket är md5 per databas (utom mallarna och postgres) av det som tests/db/basbild_avtryck.sql
 # räknar ut: roller, katalog och varje tabells rader. Det är stabilt genom pg_dumpall och återställning.
 basbild_avtryck() {
-  for basbild_d in $(psql -X -A -t -d postgres -c "select datname from pg_database where not datistemplate and datname <> 'postgres' order by 1"); do
-    printf '%s %s\n' "$basbild_d" "$(psql -X -A -t -q -v ON_ERROR_STOP=1 -d "$basbild_d" -f tests/db/basbild_avtryck.sql | md5sum | cut -d' ' -f1)"
+  # Varje steg kontrolleras för sig: ett fel i en kommandosubstitution eller en pipeline stoppar inte sh av sig självt.
+  basbild_dbs=$(psql -X -A -t -v ON_ERROR_STOP=1 -d postgres -c "select datname from pg_database where not datistemplate and datname <> 'postgres' order by 1") || { echo "basbild_avtryck: databaserna gick inte att läsa" >&2; return 1; }
+  if [ -z "$basbild_dbs" ]; then echo "basbild_avtryck: inga databaser" >&2; return 1; fi
+  basbild_tmp=$(mktemp) || return 1
+  for basbild_d in $basbild_dbs; do
+    if ! psql -X -A -t -q -v ON_ERROR_STOP=1 -d "$basbild_d" -f tests/db/basbild_avtryck.sql > "$basbild_tmp"; then
+      echo "basbild_avtryck: avtrycket för $basbild_d gick inte att räkna" >&2; rm -f "$basbild_tmp"; return 1
+    fi
+    printf '%s %s\n' "$basbild_d" "$(md5sum < "$basbild_tmp" | cut -d' ' -f1)"
   done
+  rm -f "$basbild_tmp"
 }
 BILD=${SELFTEST_BASBILD:-}
 if [ "$DEL" = alla ]; then BILD=""; fi
@@ -99,7 +107,7 @@ if [ -n "$BILD" ] && [ "$DEL" != grund ]; then
   done
   # Den som kör (postgres) finns redan i den nya klustret; allt annat skapas av dumpen, och varje fel stoppar.
   grep -v -x -e 'CREATE ROLE postgres;' "$BILD/kluster.sql" | psql -X -q -v ON_ERROR_STOP=1 -d postgres -f - >/dev/null
-  basbild_nu=$(basbild_avtryck)
+  basbild_nu=$(basbild_avtryck) || { echo "basbilden: avtrycket för den återställda basen gick inte att räkna" >&2; exit 1; }
   if [ "$basbild_nu" != "$(cat "$BILD/avtryck.txt")" ]; then
     echo "basbilden: den återställda basen är inte lika med den byggda" >&2
     printf 'byggd:\n%s\nåterställd:\n%s\n' "$(cat "$BILD/avtryck.txt")" "$basbild_nu" >&2
@@ -1183,7 +1191,7 @@ if [ "$DEL" = grund ]; then
     eval "basbild_v=\${$basbild_n-}"
     printf "%s='%s'\n" "$basbild_n" "$(printf '%s' "$basbild_v" | sed "s/'/'\\\\''/g")" >>"$BILD/variabler.sh"
   done
-  basbild_avtryck >"$BILD/avtryck.txt"
+  basbild_avtryck >"$BILD/avtryck.txt" || { echo "basbilden: avtrycket gick inte att räkna" >&2; exit 1; }
   echo "selftest.sh: del grund klar; basbilden sparad i $BILD ($(wc -c <"$BILD/kluster.sql") byte, $(grep -c . "$BILD/variabler.sh") variabler, $(grep -c . "$BILD/avtryck.txt") avtryck)"
   exit 0
 fi
