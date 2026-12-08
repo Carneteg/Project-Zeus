@@ -98,6 +98,42 @@ begin
   perform set_config('zeus.uppdrag_fn', '', true);
 end $$;
 
+-- 390 lägger ett projektledaruppdrag: läget vantar_beslut med ett väntande uppdrag (varannan femminut i en loop).
+create function pg_temp.pl_lagt(p_projekt uuid) returns void
+language plpgsql as $$
+declare
+  t uuid;
+  ws uuid := (select id from zeus_workspaces where slug = 'zeus');
+begin
+  insert into agent_tasks (goal, workspace_id)
+  values ('[TEXTLÄGE] [KLASS:skriva] [PROJEKTLEDARE ' || p_projekt || '] [KRITISK] Prov 434 väntar.', ws) returning id into t;
+  update zeus_projektledare_arbete_390 a set lage = 'vantar_beslut', orsak = 'projektledaruppdrag_lagt', task_id = t,
+         arende_id = null, order_id = null, nasta_at = now() + interval '5 minutes',
+         plan_id = b.id, plan_sha = b.sha256, kravversion = 0, kriterie_sha = 'prov434'
+    from zeus_byggplaner b
+   where a.project_id = p_projekt and b.project_id = p_projekt and b.status = 'godkand';
+end $$;
+
+-- Ett godkänt beslut att beställa nästa order, fattat efter senaste rörelsen.
+create function pg_temp.bestall(p_projekt uuid, p_plan uuid) returns void
+language plpgsql as $$
+declare
+  t uuid;
+  ws uuid := (select id from zeus_workspaces where slug = 'zeus');
+begin
+  insert into agent_tasks (goal, workspace_id)
+  values ('[TEXTLÄGE] [KLASS:skriva] [PROJEKTLEDARE ' || p_projekt || '] [KRITISK] Prov 434 beslut.', ws) returning id into t;
+  perform set_config('zeus.uppdrag_fn', '1', true);
+  update agent_tasks set status = 'completed', completed_at = now() where id = t;
+  perform set_config('zeus.uppdrag_fn', '', true);
+  perform set_config('zeus.projektledare_fn', '1', true);
+  insert into zeus_projektledare_beslut (project_id, task_id, vackt_av, atgard, belagg, kostnad_sek, uppfoljning_at,
+                                         kontroll, created_at)
+  values (p_projekt, t, 'tidsgrans', 'bestall_byggorder', jsonb_build_array(jsonb_build_object('kalla', 'byggplan', 'ref', p_plan)),
+          1, now() + interval '1 hour', 'godkand', now() + interval '1 minute');
+  perform set_config('zeus.projektledare_fn', '', true);
+end $$;
+
 -- ---------------------------------------------------------------- fixturerna
 select pg_temp.projekt('00000000-0000-4000-8000-000000434001', 'Prov 434 vatten') \gset
 select pg_temp.projekt('00000000-0000-4000-8000-000000434002', 'Prov 434 kvot') \gset
@@ -197,6 +233,24 @@ insert into prov434 select 11, 'veckosiffran: fyra ingrepp (codex, claude pant, 
   (select sum(ingrepp) from zeus_stillestand_vecka) = 4 and (select sum(lyft) from zeus_stillestand_vecka) = 5
   and (select sum(ingrepp) from zeus_stillestand_vecka where vem = 'claude') = 3;
 
+-- ---------------------------------------------------------------- 18–19: 390:s loop byter läge varje varv
+-- Kallhinderprojektet: 390 har gått vidare till nästa projektledaruppdrag, så dess orsak är inte längre
+-- ordinarie_byggko_saknar_korbar_del. Det godkända beställningsbeslutet bär diagnosen. Det okända projektet ligger i
+-- vantar_beslut. Ingen av episoderna får sluta, och inget nytt ärende eller ingrepp uppstår.
+select 1 as _x from pg_temp.bestall('00000000-0000-4000-8000-000000434003', :'plan3');
+select 1 as _x from pg_temp.pl_lagt('00000000-0000-4000-8000-000000434003');
+select 1 as _x from pg_temp.pl_lagt('00000000-0000-4000-8000-000000434005');
+insert into prov434 select 18, 'diagnos: byggkön känns igen på det godkända beställningsbeslutet även i vantar_beslut',
+  coalesce(d ->> 'orsak' = 'byggko' and d ->> 'hinder' = 'kallhinder' and d ->> 'vem' = 'claude', false)
+  from (select zeus_stillestand_diagnos_434('00000000-0000-4000-8000-000000434003', now() + interval '2 hours 20 minutes') d) s;
+select zeus_stillestand_svep_434(now() + interval '2 hours 20 minutes') as nya5 \gset
+insert into prov434 select 19, 'svepet: ett projektledaruppdrag i kön stänger inte episoden och ger inget nytt ärende',
+  coalesce(:nya5 = 0 and (select count(*) from zeus_stillestand where slut_at is null) = 6
+  and (select antal_svep from zeus_stillestand where project_id = '00000000-0000-4000-8000-000000434005') = 3
+  and (select count(*) from zeus_arende where kalla = 'stillestand') = 5
+  and (select count(*) from zeus_arende where kalla = 'stillestand' and status = 'oppen') = 5
+  and (select sum(ingrepp) from zeus_stillestand_vecka) = 4, false);
+
 -- ---------------------------------------------------------------- 12–15: slut, vakt och brytare
 select zeus_stillestand_svep_434(now() + interval '30 minutes') as nya3 \gset
 insert into prov434 select 12, 'rörelse inom gränsen: episoderna slutar och lyftens ärenden blir lösta',
@@ -204,7 +258,7 @@ insert into prov434 select 12, 'rörelse inom gränsen: episoderna slutar och ly
   and (select count(*) from zeus_stillestand where slut_hur = 'rorelse') = 6
   and not exists (select 1 from zeus_arende where kalla = 'stillestand' and status in ('oppen', 'pagar'))
   and (select count(*) from zeus_arende where kalla = 'stillestand' and status = 'lost'
-         and utfall like 'Självdiagnosen (434): projektet rör sig igen%') = 5;
+         and utfall like 'Självdiagnosen (434): projektet rör sig igen%' and lost_av = 'zeus') = 5;
 do $vakt$
 begin
   update zeus_stillestand set text = 'ändrad';
@@ -228,6 +282,15 @@ update zeus_arende set uppdaterad_at = now() + interval '90 minutes' where id = 
 insert into prov434 select 17, 'diagnos: ett ärende som rörts inom gränsen är ingen stillastående väntan',
   d ->> 'still' = 'true' and d ->> 'orsak' <> 'vantar_part'
   from (select zeus_stillestand_diagnos_434('00000000-0000-4000-8000-000000434006', now() + interval '2 hours') d) s;
+
+-- 20: projektledarens tre senaste uppdrag föll på annat än kvoten.
+select 1 as _x from pg_temp.lage('00000000-0000-4000-8000-000000434005', 'vantar_tid', 'inget_godkant_beslut');
+select 1 as _x from pg_temp.pl_fel('00000000-0000-4000-8000-000000434005', 'svaret saknar fältet atgard (377)');
+select 1 as _x from pg_temp.pl_fel('00000000-0000-4000-8000-000000434005', 'svaret saknar fältet atgard (377)');
+select 1 as _x from pg_temp.pl_fel('00000000-0000-4000-8000-000000434005', 'svaret saknar fältet atgard (377)');
+insert into prov434 select 20, 'diagnos: tre fallna projektledaruppdrag lyfts till claude och räknas',
+  d ->> 'orsak' = 'projektledaren_nekas' and d ->> 'vem' = 'claude' and d ->> 'ingrepp' = 'true' and d ->> 'atgard' = 'lyft'
+  from (select zeus_stillestand_diagnos_434('00000000-0000-4000-8000-000000434005', now() + interval '2 hours') d) s;
 
 select nr, text, ok from prov434 order by nr;
 rollback;

@@ -59,6 +59,8 @@ begin
      or to_regclass('public.zeus_arende') is null or to_regclass('public.zeus_moln_korningar') is null
      or to_regclass('public.zeus_projekt_leveranskvitton') is null or to_regclass('public.zeus_agarbeslut') is null
      or to_regprocedure('public.zeus_arende_oppna(jsonb)') is null
+     or not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'zeus_arende'
+                     and column_name = 'lost_av')
      or to_regprocedure('public.zeus_installning(text)') is null
      or to_regprocedure('public.zeus_projekt_pausar(uuid)') is null
      or to_regprocedure('public.zeus_kritisk_kvar(text)') is null
@@ -258,25 +260,19 @@ begin
   end;
   v_midnatt := (date_trunc('day', p_nu at time zone 'Europe/Stockholm') + interval '1 day') at time zone 'Europe/Stockholm';
   if a.lage in ('vantar_tid', 'vantar_beslut') and a.orsak in ('inget_godkant_beslut', '377_vantar', 'projektledaruppdrag_lagt')
-     and ((v_fel is not null and v_fel[1] like '%ingen_modell%kvot%') or coalesce(v_kvar, 1) <= 0) then
+     and v_fel is not null and v_fel[1] like '%ingen_modell%kvot%' then
     return r || jsonb_build_object('orsak', 'kvot', 'vem', 'zeus', 'atgard', 'vanta_till', 'ingrepp', false,
       'vanta_till', v_midnatt,
       'text', 'Dygnets pott för kritiska anrop är slut (' || coalesce(round(v_kvar, 2)::text, '?')
               || ' kr kvar). Projektledaren väcks när potten nollställs 00:00 svensk tid, inte var femte minut.');
   end if;
-  -- Ett projektledaruppdrag som ligger i kön (390 stoppar själv efter två timmar) är arbete, inte stillestånd.
-  if a.lage = 'vantar_beslut' then
-    return r || jsonb_build_object('still', false, 'arbetar', true);
-  end if;
-  if a.lage = 'vantar_tid' and a.orsak = 'inget_godkant_beslut' and cardinality(v_fel) = 3
-     and v_fel[1] <> '' and v_fel[2] <> '' and v_fel[3] <> '' then
-    return r || jsonb_build_object('orsak', 'projektledaren_nekas', 'vem', 'claude', 'atgard', 'lyft', 'ingrepp', true,
-      'text', left('Projektledarens tre senaste uppdrag föll: ' || left(v_fel[1], 200), 400),
-      'nasta', 'Läs projektledaruppdragens fel och rätta formen eller grinden i Zeus. Fler väckningar ger samma fel.');
-  end if;
-
-  -- 7: byggkön gav ingen order efter ett godkänt beslut.
-  if a.orsak = 'ordinarie_byggko_saknar_korbar_del' then
+  -- 7: byggkön gav ingen order efter ett godkänt beslut. 390:s orsak står bara till nästa varv (5 min), så underlaget
+  -- är också ett godkänt bestall_byggorder efter senaste rörelsen: en lyckad beställning hade gett en order (rörelse).
+  if a.orsak = 'ordinarie_byggko_saknar_korbar_del'
+     or (a.lage in ('vantar_tid', 'vantar_beslut')
+         and exists (select 1 from zeus_byggplaner b where b.project_id = p_projekt and b.status = 'godkand')
+         and exists (select 1 from zeus_projektledare_beslut x where x.project_id = p_projekt and x.kontroll = 'godkand'
+                      and x.atgard = 'bestall_byggorder' and x.created_at > v_rorelse)) then
     v_bk := zeus_byggko_varfor_434(p_projekt);
     return r || jsonb_build_object('orsak', 'byggko', 'hinder', v_bk ->> 'hinder', 'vem', v_bk ->> 'vem',
       'atgard', case when v_bk ->> 'vem' in ('claude', 'codex', 'projektledare') then 'lyft' else 'ingen' end,
@@ -286,6 +282,17 @@ begin
                  when 'projektledare' then 'Beställ inte samma order igen. ' || (v_bk ->> 'text')
                  when 'claude' then 'Häv hindret i planen eller i Zeus; samma order igen ger inget.'
                  else v_bk ->> 'text' end);
+  end if;
+
+  -- Ett projektledaruppdrag som ligger i kön (390 stoppar själv efter två timmar) är arbete, inte stillestånd.
+  if a.lage = 'vantar_beslut' then
+    return r || jsonb_build_object('still', false, 'arbetar', true);
+  end if;
+  if a.lage = 'vantar_tid' and a.orsak = 'inget_godkant_beslut' and cardinality(v_fel) = 3
+     and v_fel[1] <> '' and v_fel[2] <> '' and v_fel[3] <> '' then
+    return r || jsonb_build_object('orsak', 'projektledaren_nekas', 'vem', 'claude', 'atgard', 'lyft', 'ingrepp', true,
+      'text', left('Projektledarens tre senaste uppdrag föll: ' || left(v_fel[1], 200), 400),
+      'nasta', 'Läs projektledaruppdragens fel och rätta formen eller grinden i Zeus. Fler väckningar ger samma fel.');
   end if;
 
   -- 8: projektledaren väntar på ett ärende hos en part, eller avvaktar medan ett sådant är öppet, och ärendet har inte
@@ -327,7 +334,7 @@ end $fn$;
 -- ================================================================ 3. episoderna
 create table public.zeus_stillestand (
   id uuid primary key default gen_random_uuid(),
-  project_id uuid not null references public.board_projects (id) on delete cascade,
+  project_id uuid not null references public.board_projects (id),
   orsak text not null check (orsak in ('nodstopp', 'pausat', 'agarbeslut', 'korning_pagar', 'kvot',
     'projektledaren_nekas', 'byggko', 'vantar_part', 'plan_hinder', 'okand')),
   hinder text check (hinder is null or hinder ~ '^[a-z_]{3,40}$'),
@@ -409,12 +416,20 @@ begin
     begin
       d := zeus_stillestand_diagnos_434(r.project_id, p_nu);
       select * into e from zeus_stillestand where project_id = r.project_id and slut_at is null;
+      -- Ett projektledaruppdrag i kön är arbete, men 390 växlar mellan vantar_tid och vantar_beslut varje varv. En öppen
+      -- episod slutar därför bara vid verklig rörelse, annars skulle varje varv ge en ny episod och ett nytt ärende.
+      if coalesce((d ->> 'arbetar')::boolean, false) then
+        if e.id is not null then
+          update zeus_stillestand set senast_sedd = p_nu, antal_svep = antal_svep + 1 where id = e.id;
+        end if;
+        continue;
+      end if;
       if not coalesce((d ->> 'still')::boolean, false) then
         if e.id is not null then
           update zeus_stillestand set slut_at = p_nu, slut_hur = case when (d ->> 'ansluten')::boolean then 'rorelse' else 'ej_ansluten' end,
                  senast_sedd = p_nu where id = e.id;
           if e.arende_id is not null then
-            update zeus_arende set status = 'lost', stangd_at = p_nu, uppdaterad_at = p_nu,
+            update zeus_arende set status = 'lost', lost_av = 'zeus', stangd_at = p_nu, uppdaterad_at = p_nu,
                    utfall = left('Självdiagnosen (434): projektet rör sig igen ' || coalesce(d ->> 'rorelse', '') || '.', 2000)
              where id = e.arende_id and status in ('oppen', 'pagar');
           end if;
@@ -440,7 +455,7 @@ begin
       if e.id is not null then
         update zeus_stillestand set slut_at = p_nu, slut_hur = 'ny_orsak', senast_sedd = p_nu where id = e.id;
         if e.arende_id is not null then
-          update zeus_arende set status = 'stangd', stangd_at = p_nu, uppdaterad_at = p_nu,
+          update zeus_arende set status = 'stangd', lost_av = 'zeus', stangd_at = p_nu, uppdaterad_at = p_nu,
                  utfall = left('Självdiagnosen (434): ny orsak, ' || (d ->> 'orsak') || '.', 2000)
            where id = e.arende_id and status in ('oppen', 'pagar');
         end if;
