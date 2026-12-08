@@ -255,6 +255,15 @@ insert into prov434 select 19, 'svepet: ett projektledaruppdrag i kön stänger 
   and (select count(*) from zeus_arende where kalla = 'stillestand' and status = 'oppen') = 5
   and (select sum(ingrepp) from zeus_stillestand_vecka) = 4, false);
 
+-- 25: parten rör sitt ärende inom gränsen: episoden står kvar, ingen ny episod, inget nytt lyft.
+update zeus_arende set uppdaterad_at = now() + interval '2 hours 25 minutes' where id = :'arende1';
+select zeus_stillestand_svep_434(now() + interval '2 hours 30 minutes') as nya7 \gset
+insert into prov434 select 25, 'svepet: ett nyss rört ärende hos parten är arbete, episoden står kvar utan nytt lyft',
+  coalesce(:nya7 = 0
+  and (select count(*) from zeus_stillestand where project_id = '00000000-0000-4000-8000-000000434001') = 1
+  and (select orsak from zeus_stillestand where project_id = '00000000-0000-4000-8000-000000434001' and slut_at is null) = 'vantar_part'
+  and (select count(*) from zeus_arende where kalla = 'stillestand') = 5, false);
+
 -- 21: kvoten tar slut igen nästa dygn i samma episod: projektledaren väntar till nästa midnatt igen.
 select 1 as _x from pg_temp.lage('00000000-0000-4000-8000-000000434002', 'vantar_tid', 'inget_godkant_beslut');
 select 1 as _x from pg_temp.pl_fel('00000000-0000-4000-8000-000000434002', 'växeln HTTP 409 ingen_modell: 1x kvot, 6x saknad rollbehörighet. Se Växelns logg.',
@@ -268,13 +277,21 @@ insert into prov434 select 21, 'svepet: kvoten igen nästa dygn ger väntan till
   and (select vanta_till from zeus_stillestand where project_id = '00000000-0000-4000-8000-000000434002')
     = (date_trunc('day', (now() + interval '23 hours') at time zone 'Europe/Stockholm') + interval '1 day') at time zone 'Europe/Stockholm', false);
 
--- 23: efter midnatten efter senaste kvotfelet är kvoten inte längre orsaken (svepet kl. 00:02 innan 390 har vaknat
--- flyttar inte projektledaren ett dygn till).
-insert into prov434 select 23, 'diagnos: ett kvotfel från före midnatt är ingen kvot efter midnatt',
-  coalesce(d ->> 'orsak' <> 'kvot', false)
-  from (select zeus_stillestand_diagnos_434('00000000-0000-4000-8000-000000434002',
-          ((date_trunc('day', (now() + interval '22 hours 59 minutes') at time zone 'Europe/Stockholm') + interval '1 day')
-            at time zone 'Europe/Stockholm') + interval '2 minutes') d) s;
+-- 23: kvoten nästa natt. Tre kvotfel före midnatt M, svepet M − 8 min väntar till M, svepet M + 2 min (före 390:s
+-- varv, raden står kvar i vantar_tid) byter inte episod, lyfter inget och flyttar inte projektledaren ett dygn till.
+select ((date_trunc('day', (now() + interval '23 hours') at time zone 'Europe/Stockholm') + interval '1 day')
+         at time zone 'Europe/Stockholm') as m23 \gset
+select 1 as _x from pg_temp.lage('00000000-0000-4000-8000-000000434002', 'vantar_tid', 'inget_godkant_beslut');
+select 1 as _x from pg_temp.pl_fel('00000000-0000-4000-8000-000000434002', 'växeln HTTP 409 ingen_modell: 1x kvot, 6x saknad rollbehörighet.', :'m23'::timestamptz - interval '30 minutes');
+select 1 as _x from pg_temp.pl_fel('00000000-0000-4000-8000-000000434002', 'växeln HTTP 409 ingen_modell: 1x kvot, 6x saknad rollbehörighet.', :'m23'::timestamptz - interval '20 minutes');
+select 1 as _x from pg_temp.pl_fel('00000000-0000-4000-8000-000000434002', 'växeln HTTP 409 ingen_modell: 1x kvot, 6x saknad rollbehörighet.', :'m23'::timestamptz - interval '10 minutes');
+select zeus_stillestand_svep_434(:'m23'::timestamptz - interval '8 minutes') as _s \gset
+select zeus_stillestand_svep_434(:'m23'::timestamptz + interval '2 minutes') as _s \gset
+insert into prov434 select 23, 'svepet strax efter midnatt: samma kvotepisod, inget lyft, väntan inte ett dygn till',
+  coalesce((select a.nasta_at from zeus_projektledare_arbete_390 a where a.project_id = '00000000-0000-4000-8000-000000434002') = :'m23'::timestamptz
+  and (select count(*) from zeus_stillestand where project_id = '00000000-0000-4000-8000-000000434002') = 1
+  and (select orsak from zeus_stillestand where project_id = '00000000-0000-4000-8000-000000434002' and slut_at is null) = 'kvot'
+  and not exists (select 1 from zeus_arende where kalla = 'stillestand' and project_id = '00000000-0000-4000-8000-000000434002'), false);
 
 -- 24: byggkön är kvar som orsak när projektledaren avvaktar efter lyftet (ingen växling byggkö/okänd).
 update zeus_projektledare_arbete_390 set lage = 'vantar_tid', orsak = 'avvaktar_enligt_beslut', task_id = null,
@@ -312,8 +329,8 @@ insert into prov434 select 15, 'nödstoppet: orsaken är ägarens, inget lyft oc
 
 update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
 update zeus_arende set uppdaterad_at = now() + interval '90 minutes' where id = :'arende6';
-insert into prov434 select 17, 'diagnos: ett ärende som rörts inom gränsen är ingen stillastående väntan',
-  d ->> 'still' = 'true' and d ->> 'orsak' <> 'vantar_part'
+insert into prov434 select 17, 'diagnos: ett ärende som rörts inom gränsen är arbete, ingen stillastående väntan',
+  coalesce(d ->> 'still' = 'false' and d ->> 'arbetar' = 'true' and d ->> 'orsak' is null, false)
   from (select zeus_stillestand_diagnos_434('00000000-0000-4000-8000-000000434006', now() + interval '2 hours') d) s;
 
 -- 22: ett godkänt beställningsbeslut som 390 inte kunde verkställa (fel belägg) är inget byggköhinder.

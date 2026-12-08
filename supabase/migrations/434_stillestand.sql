@@ -262,15 +262,16 @@ begin
   exception when others then
     v_kvar := null;
   end;
-  -- Potten nollställs vid Stockholmsmidnatt. Kvoten är orsaken bara fram till midnatten efter det senaste kvotfelet;
-  -- efter den har potten fyllts på, och ett fel från i går är ingen kvot i dag.
+  -- Potten nollställs vid Stockholmsmidnatt. Väntan gäller till midnatten efter det senaste kvotfelet, inte efter
+  -- svepets tid: efter den midnatten är vanta_till passerad och svepet flyttar inget (greatest), men orsaken står kvar
+  -- tills 390 har lagt ett nytt uppdrag, så att ett svep 00:02 före 390:s varv inte byter episod.
   select coalesce(x.completed_at, x.created_at) into v_fel_tid from agent_tasks x
    where x.goal like v_prefix and x.status in ('completed', 'failed') and x.created_at > p_nu - interval '24 hours'
    order by x.created_at desc limit 1;
   v_midnatt := (date_trunc('day', coalesce(v_fel_tid, p_nu) at time zone 'Europe/Stockholm') + interval '1 day')
                at time zone 'Europe/Stockholm';
   if a.lage in ('vantar_tid', 'vantar_beslut') and a.orsak in ('inget_godkant_beslut', '377_vantar', 'projektledaruppdrag_lagt')
-     and v_fel is not null and v_fel[1] like '%ingen_modell%kvot%' and v_midnatt > p_nu then
+     and v_fel is not null and v_fel[1] like '%ingen_modell%kvot%' then
     return r || jsonb_build_object('orsak', 'kvot', 'vem', 'zeus', 'atgard', 'vanta_till', 'ingrepp', false,
       'vanta_till', v_midnatt,
       'text', 'Dygnets pott för kritiska anrop är slut (' || coalesce(round(v_kvar, 2)::text, '?')
@@ -320,7 +321,11 @@ begin
          and x.ansvarig in ('claude', 'codex') and x.kalla <> 'stillestand'
        order by x.uppdaterad_at desc limit 1;
     end if;
-    if z.id is not null and z.uppdaterad_at < p_nu - make_interval(mins => v_min) then
+    -- Parten har rört ärendet inom gränsen: den arbetar. Episoden står kvar och ingen ny öppnas.
+    if z.id is not null and z.uppdaterad_at >= p_nu - make_interval(mins => v_min) then
+      return r || jsonb_build_object('still', false, 'arbetar', true, 'arende_id', z.id);
+    end if;
+    if z.id is not null then
       return r || jsonb_build_object('orsak', 'vantar_part', 'vem', z.ansvarig, 'atgard', 'lyft', 'ingrepp', true,
         'arende_id', z.id,
         'text', left('Väntar på ärendet "' || z.rubrik || '" hos ' || z.ansvarig || ', orört sedan '

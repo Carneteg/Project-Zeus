@@ -1,7 +1,7 @@
 """434: Zeus avgör själv varför ett projekt står still (Tobias 2026-12-08 "Godkänner 1-4", punkt 2 och 4).
 
-Beteendet prövas i databasen av tests/db/stillestand_434.sh (slutprov 434: självtest 7/7, beteende 24/24, återställning
-och sexton mutationer). Här prövas att filerna gör det de säger: kontrollen överst innan något ändras, att inga befintliga
+Beteendet prövas i databasen av tests/db/stillestand_434.sh (slutprov 434: självtest 7/7, beteende 25/25, återställning
+och sjutton mutationer). Här prövas att filerna gör det de säger: kontrollen överst innan något ändras, att inga befintliga
 funktioner ersätts och inget raderas, rättigheterna, vakten, återställningen och listorna (STATUS med sha256, SLUTPROV,
 CI.md, reservationen).
 """
@@ -103,8 +103,8 @@ class Migration434(unittest.TestCase):
         self.assertIn("delete from public.zeus_installningar where nyckel in ('stillestand.aktiv', 'stillestand.minuter');", ROLLBACK)
 
     def test_provet(self):
-        self.assertIn("ANTAL=24", PROV)
-        self.assertEqual(len(re.findall(r"(?m)^mutera m\d+ ", PROV)), 16)
+        self.assertIn("ANTAL=25", PROV)
+        self.assertEqual(len(re.findall(r"(?m)^mutera m\d+ ", PROV)), 17)
         self.assertIn("test \"$r\" = 7/7", PROV)
 
     def test_listorna(self):
