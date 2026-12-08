@@ -106,7 +106,9 @@ if [ -n "$BILD" ] && [ "$DEL" != grund ]; then
     if [ ! -s "$BILD/$basbild_fil" ]; then echo "basbilden saknar $basbild_fil i $BILD" >&2; exit 1; fi
   done
   # Den som kör (postgres) finns redan i den nya klustret; allt annat skapas av dumpen, och varje fel stoppar.
-  grep -v -x -e 'CREATE ROLE postgres;' "$BILD/kluster.sql" | psql -X -q -v ON_ERROR_STOP=1 -d postgres -f - >/dev/null
+  # Löparens pg_dumpall kan vara nyare än servern (17 eller senare skriver SET transaction_timeout, som Postgres 16
+  # inte känner till; CI-körning 48023485297). Inställningen gäller bara återställningens session och tas bort.
+  grep -v -x -e 'CREATE ROLE postgres;' -e 'SET transaction_timeout = 0;' "$BILD/kluster.sql" | psql -X -q -v ON_ERROR_STOP=1 -d postgres -f - >/dev/null
   basbild_nu=$(basbild_avtryck) || { echo "basbilden: avtrycket för den återställda basen gick inte att räkna" >&2; exit 1; }
   if [ "$basbild_nu" != "$(cat "$BILD/avtryck.txt")" ]; then
     echo "basbilden: den återställda basen är inte lika med den byggda" >&2
@@ -1184,7 +1186,8 @@ fi
 if [ "$DEL" = grund ]; then
   if [ "$fail" != 0 ]; then echo "selftest.sh: basen är röd; ingen basbild sparas" >&2; exit 1; fi
   mkdir -p "$BILD"
-  pg_dumpall --no-role-passwords >"$BILD/kluster.sql"
+  echo "selftest.sh: basbilden med $(pg_dumpall --version) mot servern $(psql -X -A -t -d postgres -c 'show server_version')"
+  pg_dumpall --no-role-passwords >"$BILD/kluster.sql" || { echo "basbilden: pg_dumpall misslyckades" >&2; exit 1; }
   : >"$BILD/variabler.sh"
   for basbild_n in $(set | sed -n 's/^\([a-z_][a-z0-9_]*\)=.*/\1/p' | sort -u); do
     case "$basbild_n" in fail|aterstalld|basbild_*) continue ;; esac
