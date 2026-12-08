@@ -75,8 +75,10 @@ class Migration428(unittest.TestCase):
         self.assertIn("delete from zeus_installningar where nyckel = 'kritisk.bygg_kr_per_dygn';", ATER)
 
     def test_status(self):
-        self.assertIn("428", STATUS["ej_i_drift"])
-        self.assertNotIn("428", STATUS["i_drift"])
+        self.assertNotIn("428", STATUS["ej_i_drift"])
+        self.assertIn("428", STATUS["i_drift"])
+        self.assertLess(STATUS["i_drift"].index("425"), STATUS["i_drift"].index("428"))
+        self.assertIn("Driftsatt 2026-12-08 04:35 UTC av zeus-drift-godkand", STATUS["driftordning"]["428"])
         self.assertIn("Advisors väntas bli 26/0/169/1 från 26/0/169/1", STATUS["driftordning"]["428"])
 
 
