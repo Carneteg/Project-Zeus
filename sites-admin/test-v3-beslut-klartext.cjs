@@ -112,8 +112,13 @@ klara.forEach((k, i) => {
 const [k1436, k1442, kqa] = klara;
 assert.strictEqual(k1442.rubrik, 'Godkänn ändring i Zeus – regler: produktförslagets ja ersätter planens ja');
 assert.match(k1442.varfor, /rör Zeus regler/);
-assert.match(k1442.ja, /läggs sedan in på GitHub/);
-assert.strictEqual(k1442.nej, 'Ändringen läggs inte in. Inget annat påverkas.');
+// Granskning #1450: originalet säger att ägaren själv utför mergen och att ingen automatmerge startar.
+assert.match(k1442.ja, /Du lägger sedan själv in ändringen/);
+assert.match(k1442.ja, /Inget läggs in automatiskt/);
+assert.ok(!/^Ja\b/.test(k1442.rek), 'Zeus rekommendation är neutral, som i databasen: ' + k1442.rek);
+assert.strictEqual(k1442.nej, 'Ändringen läggs inte in. Underlaget sparas.');
+assert.match(k1436.rek, /Lägg inte in den förrän/);
+assert.match(k1436.ja, /när du kan lägga in den\. Inget läggs in automatiskt/);
 assert.match(k1436.varfor, /hög risk/);
 assert.match(k1436.ja, /går att ta tillbaka/);
 assert.strictEqual(kqa.rubrik, 'Elpriskollen: ”Framhäv billigaste 3-timmarsblocket i timlistan” blev inte godkänd');
@@ -134,12 +139,13 @@ const rad = { kalla: 'agarbeslut', id: U(1), niva: 'zeus', project_id: null, pro
 ctx.satt(U(1), RADER[1]);
 const h = ctx.kort(rad);
 assert.ok(h.includes('<h2>Godkänn ändring i Zeus – regler: produktförslagets ja ersätter planens ja</h2>'), 'rubriken i klartext');
-assert.ok(h.includes('<b>Zeus rekommenderar:</b>') && h.includes('<b>Ja betyder:</b> Du godkänner ändringen'), 'rekommendation och ja i klartext');
+assert.ok(h.includes('<b>Zeus rekommenderar:</b>') && h.includes('<b>Ja betyder:</b> Ditt ja sparas. Du lägger sedan själv in'), 'rekommendation och ja i klartext');
 assert.ok(!/a7220f90|https:|Skyddad merge/.test(h), 'kortet har ingen hash, länk eller gammal rubrik');
 const lada = ctx.detalj(rad);
 assert.ok(lada.includes('Teknisk information') && lada.includes('a7220f9034191fe211e562c3cd026838f1a93718'), 'kodversionen står i Detaljer');
 assert.ok(lada.includes('href="https://github.com/Carneteg/Project-Zeus/pull/1442"'), 'länken till ändringen står i Detaljer');
 assert.ok(lada.includes('Frågan i originaltext') && lada.includes('Skyddad merge: #1442 AGARBESLUT'), 'originaltexten står oförändrad i Detaljer');
+assert.ok(lada.includes('<b>Rekommendation:</b> Läs underlaget och merga själv om du godkänner ändringen.'), 'originalets rekommendation står i Detaljer');
 
 // 5. En okänd korttyp: ID:n och länkar städas bort, men frågan finns kvar; en tom översättning faller tillbaka på originalet.
 const okand = ctx.klar({ rubrik: 'Ny sorts fråga om ' + U(9), beskrivning: 'Se https://example.com/x för order ' + U(9) + '.' }, { rubrik: 'Ny sorts fråga om ' + U(9), vid_ja: 'Mergen görs.', vid_nej: 'Inget.' });

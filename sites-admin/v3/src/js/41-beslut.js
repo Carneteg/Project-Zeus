@@ -146,7 +146,8 @@ function beslutDetaljHtml(r){
   +(r.forfaller_at?f('Förfaller',esc(tid(r.forfaller_at))):'')+(r.belopp_sek!=null?f('Belopp',esc(kr(r.belopp_sek))):'')+'</div>';
  if(r.projekt)h+='<div class="cockpit-sektion">Projekt</div><p>'+esc(r.projekt)+'</p>';
  h+=beslutKlartextDetaljHtml(klar);
- h+='<div class="cockpit-sektion">Frågan i originaltext</div><p><b>'+esc(r.rubrik)+'</b></p>'+(r.beskrivning?'<p class="dampad beslut-fulltext">'+esc(r.beskrivning)+'</p>':'');
+ h+='<div class="cockpit-sektion">Frågan i originaltext</div><p><b>'+esc(r.rubrik)+'</b></p>'+(r.beskrivning?'<p class="dampad beslut-fulltext">'+esc(r.beskrivning)+'</p>':'')
+  +(vid.rad&&typeof vid.rad.rekommendation==='string'&&vid.rad.rekommendation.trim()?'<p class="dampad"><b>Rekommendation:</b> '+esc(vid.rad.rekommendation.trim())+'</p>':'');
  // 327 L-a: byggplanens fråga (230/327). Databasen skriver rubriken och texten fram till "Motivering:" (med en
  // inledande OBS-rad när repot inte lästes); motiveringen och delarnas titlar är modellens text och kan likna en OBS-rad.
  if(vid.byggplan)h+='<p class="dampad" data-byggplan-kalla>Bara rubriken och början kommer från databasen: en första OBS-rad om repot (när repot inte lästes) och "Zeus föreslår … kr.". Texten efter "Motivering:" och delarnas titlar är modellens förslag; en OBS-rad där är inte databasens markering.</p>';

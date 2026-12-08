@@ -84,9 +84,10 @@ function ktTyp(r,a){
   const vantarKvalitet=/väntar på giltigt kvalitetsbevis/i.test(vj);
   return {typ:'skyddad',rubrik:'Godkänn ändring i Zeus – '+titel.replace(/^Zeus regler: /,'regler: '),
    varfor:regler?'Ändringen rör Zeus regler, och sådana får bara ändras med ditt ja.':risk==='kritisk'?'Ändringen räknas som hög risk, så den får bara gå in med ditt ja.':'Den här ändringen får bara gå in med ditt ja.',
-   rek:'Ja, om du håller med om det som står i rubriken.',
-   ja:vantarKvalitet?'Ditt ja sparas. Zeus provar först att ändringen fungerar och går att ta tillbaka, och säger till när den kan läggas in.':'Du godkänner ändringen. Den läggs sedan in på GitHub (länken finns under Detaljer).',
-   nej:'Ändringen läggs inte in. Inget annat påverkas.'};
+   // Databasens rekommendation är neutral (läs och avgör själv), så klartexten är det också.
+   rek:vantarKvalitet?'Läs vad ändringen gör och svara. Lägg inte in den förrän Kommandobryggan visar att den är provad.':'Läs vad ändringen gör och svara Ja om du godkänner den.',
+   ja:vantarKvalitet?'Ditt ja sparas. Zeus provar först att ändringen fungerar och går att ta tillbaka, och säger till när du kan lägga in den. Inget läggs in automatiskt.':'Ditt ja sparas. Du lägger sedan själv in ändringen på GitHub (länken finns under Detaljer). Inget läggs in automatiskt.',
+   nej:'Ändringen läggs inte in. Underlaget sparas.'};
  }
  // Utredning (269): Zeus har försökt lösa ett problem och gett upp efter försöksgränsen.
  if(bunt.startsWith('utredning269:')||/^Utredning behöver ditt beslut:/.test(rub)){

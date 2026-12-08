@@ -3203,7 +3203,8 @@ function beslutDetaljHtml(r){
   +(r.forfaller_at?f('Förfaller',esc(tid(r.forfaller_at))):'')+(r.belopp_sek!=null?f('Belopp',esc(kr(r.belopp_sek))):'')+'</div>';
  if(r.projekt)h+='<div class="cockpit-sektion">Projekt</div><p>'+esc(r.projekt)+'</p>';
  h+=beslutKlartextDetaljHtml(klar);
- h+='<div class="cockpit-sektion">Frågan i originaltext</div><p><b>'+esc(r.rubrik)+'</b></p>'+(r.beskrivning?'<p class="dampad beslut-fulltext">'+esc(r.beskrivning)+'</p>':'');
+ h+='<div class="cockpit-sektion">Frågan i originaltext</div><p><b>'+esc(r.rubrik)+'</b></p>'+(r.beskrivning?'<p class="dampad beslut-fulltext">'+esc(r.beskrivning)+'</p>':'')
+  +(vid.rad&&typeof vid.rad.rekommendation==='string'&&vid.rad.rekommendation.trim()?'<p class="dampad"><b>Rekommendation:</b> '+esc(vid.rad.rekommendation.trim())+'</p>':'');
  // 327 L-a: byggplanens fråga (230/327). Databasen skriver rubriken och texten fram till "Motivering:" (med en
  // inledande OBS-rad när repot inte lästes); motiveringen och delarnas titlar är modellens text och kan likna en OBS-rad.
  if(vid.byggplan)h+='<p class="dampad" data-byggplan-kalla>Bara rubriken och början kommer från databasen: en första OBS-rad om repot (när repot inte lästes) och "Zeus föreslår … kr.". Texten efter "Motivering:" och delarnas titlar är modellens förslag; en OBS-rad där är inte databasens markering.</p>';
@@ -3459,9 +3460,10 @@ function ktTyp(r,a){
   const vantarKvalitet=/väntar på giltigt kvalitetsbevis/i.test(vj);
   return {typ:'skyddad',rubrik:'Godkänn ändring i Zeus – '+titel.replace(/^Zeus regler: /,'regler: '),
    varfor:regler?'Ändringen rör Zeus regler, och sådana får bara ändras med ditt ja.':risk==='kritisk'?'Ändringen räknas som hög risk, så den får bara gå in med ditt ja.':'Den här ändringen får bara gå in med ditt ja.',
-   rek:'Ja, om du håller med om det som står i rubriken.',
-   ja:vantarKvalitet?'Ditt ja sparas. Zeus provar först att ändringen fungerar och går att ta tillbaka, och säger till när den kan läggas in.':'Du godkänner ändringen. Den läggs sedan in på GitHub (länken finns under Detaljer).',
-   nej:'Ändringen läggs inte in. Inget annat påverkas.'};
+   // Databasens rekommendation är neutral (läs och avgör själv), så klartexten är det också.
+   rek:vantarKvalitet?'Läs vad ändringen gör och svara. Lägg inte in den förrän Kommandobryggan visar att den är provad.':'Läs vad ändringen gör och svara Ja om du godkänner den.',
+   ja:vantarKvalitet?'Ditt ja sparas. Zeus provar först att ändringen fungerar och går att ta tillbaka, och säger till när du kan lägga in den. Inget läggs in automatiskt.':'Ditt ja sparas. Du lägger sedan själv in ändringen på GitHub (länken finns under Detaljer). Inget läggs in automatiskt.',
+   nej:'Ändringen läggs inte in. Underlaget sparas.'};
  }
  // Utredning (269): Zeus har försökt lösa ett problem och gett upp efter försöksgränsen.
  if(bunt.startsWith('utredning269:')||/^Utredning behöver ditt beslut:/.test(rub)){
