@@ -90,10 +90,10 @@ class Migration430(unittest.TestCase):
         post = STATUS["driftordning"]["430"]
         self.assertIn(hashlib.sha256((MIGRATIONER / NAMN).read_bytes()).hexdigest(), post)
         self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / NAMN).read_bytes()).hexdigest(), post)
-        self.assertIn(" 428:4 430:4 ", KEDJA)
+        self.assertIn(" 426:4 430:4 ", KEDJA)
         self.assertIn('if [ "$(basename "$f")" = "430_granska_roller.sql" ]; then continue; fi', KEDJA)
         self.assertIn('if hoppa 430; then :; elif ! sh "$DIR/granska_roller_430.sh" "$DB"', KEDJA)
-        self.assertIn("342, 347, 428, 430, 349,", CI)
+        self.assertIn("342, 347, 428, 426, 430, 349,", CI)
         self.assertIn("if number == 430:", PROBE)
         self.assertEqual(RESERVATION["nummer"], 430)
         self.assertEqual(RESERVATION["agare"], "claude")
