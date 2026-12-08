@@ -17,3 +17,7 @@ PR:er aldrig samma rad.
   rad. Filen här ligger kvar; numret står då i `i_drift` och filen hoppas över.
 - Behöver driftordningen ändras före driften (till exempel advisors-raden), ändras filen här.
 - Nummer som redan står under `ej_i_drift` i `STATUS.json` står kvar där.
+- Ett prov för en ny migration (`tests/test_migration_NNN.py`) läser läget via `migrationsstatus.las()`, inte
+  `STATUS.json` direkt: numret står bara här tills driften har kvitterats.
+- En PR som bara ändrar en fil här står i C-listan (`scripts/merge_vakt.py` undantar bara exakt `STATUS.json`), så
+  den mergas av Tobias. En ny migration lägger filen i samma PR som SQL:en.
