@@ -159,10 +159,17 @@ class Fabrik(unittest.TestCase):
             self.db.rows["agent_events"] = events
             client = worker.make_vaxel_client(self.db, task)
             self.assertNotIn("kritisk", client.body({"max_tokens": 10, "messages": []}))
+            self.assertIsNone(client.projektledare_id)
         self.assertNotIn("zeus_kritisk_kvar", self.anrop)
 
         self.db.rows["agent_events"] = [event]
+        self.db.rows["zeus_workspaces"][0]["slug"] = "annat-projekt"
+        self.assertIsNone(worker.make_vaxel_client(self.db, task).projektledare_id)
+        self.assertFalse(worker.projektledare_vackt(self.db, TASK, ID, workspace_id=WS))
+        self.db.rows["zeus_workspaces"][0]["slug"] = "zeus"
+        self.assertTrue(worker.projektledare_vackt(self.db, TASK, ID, workspace_id=WS))
         client = worker.make_vaxel_client(self.db, task)
+        self.assertEqual(client.projektledare_id, ID)
         self.assertIs(client.body({"max_tokens": 10, "messages": []}).get("kritisk"), True)
         self.svar = {"tillat": False}
         self.assertNotIn("kritisk", client.body({"max_tokens": 10, "messages": []}))
@@ -195,6 +202,7 @@ class Fabrik(unittest.TestCase):
         def finish(run_goal, **kwargs):
             self.assertEqual(run_goal, goal)
             self.assertEqual(kwargs["allowed_tool_names"], {"finish_task"})
+            self.assertEqual(kwargs["project_manager_task"], {"task_id": TASK, "project_id": ID})
             self.assertIsNone(kwargs["board_ops"])
             client = kwargs["model_client"]
             self.assertEqual(client.klass, "skriva")

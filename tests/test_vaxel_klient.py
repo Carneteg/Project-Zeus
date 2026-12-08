@@ -662,10 +662,50 @@ class AgentLoop(unittest.TestCase):
         self.assertEqual(out["status"], "completed", out)
         self.assertIn("budgetspärr", out["summary"])
         self.assertEqual(len(self.sent), 2)
+        self.assertNotIn("PROJECT MANAGER PROPOSAL", self.sent[-1]["request"]["system"])
         self.assertAlmostEqual(c.total_sek, 0.012)
         for body in self.sent:
             self.assertNotIn("model", body["request"])
             self.assertLessEqual(body["request"]["max_tokens"], 1000)
+
+    def test_project_manager_final_submission_is_reviewed_after_a_text_reply(self):
+        project = {"task_id": TASK, "project_id": "33333333-4444-5555-6666-777777777777"}
+        decision = {"atgard": "avvakta", "mal": "Vänta på start", "belagg": [{"kalla": "uppdrag", "ref": TASK}],
+                    "motivering": "Kontrollera det pågående uppdraget.", "kostnad_sek": 0,
+                    "uppfoljning_at": "2030-01-02T10:00:00Z"}
+        summary = "Förslag.\n```json\n" + json.dumps(decision) + "\n```"
+        for verdict, expected in ((self._VERIFIED, "completed"),
+                                  (self._rejected("Underlaget styrker inte referensen"), "verification_failed")):
+            with self.subTest(expected=expected):
+                self.sent.clear()
+                self.replies = [svar(), self._finish(summary), verdict]
+                client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 8000)
+                out = agent.run_agent("Föreslå nästa interna åtgärd.", model_client=client, max_verify_attempts=1,
+                                      project_manager_task=project, allowed_tool_names={"finish_task"})
+                self.assertEqual(out["status"], expected)
+                self.assertEqual(out["summary"], summary)
+                self.assertEqual(len(self.sent), 3)
+                verification = self.sent[-1]["request"]
+                self.assertIn("PROJECT MANAGER PROPOSAL", verification["system"])
+                content = verification["messages"][0]["content"]
+                self.assertIn(summary, content)
+                self.assertIn('"action": "text_svar"', content)
+                evidence = json.loads(content.split("AUTHORITATIVE EXTERNAL EVIDENCE:\n")[1])
+                self.assertEqual(evidence["project_manager_submission"], {
+                    **project, "tool": "finish_task", "stage": "submitted_for_verification"})
+
+    def test_project_manager_missing_or_truncated_decision_cannot_finish(self):
+        for summary in ('Jag vill vänta.', '```json\n{"atgard": "avvakta"}\n```',
+                        '```json\n{"atgard": "avvakta"'):
+            with self.subTest(summary=summary):
+                self.sent.clear()
+                self.replies = [self._finish(summary)]
+                client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 8000)
+                out = agent.run_agent("Föreslå nästa interna åtgärd.", model_client=client, max_verify_attempts=1,
+                                      project_manager_task={"task_id": TASK, "project_id": "syntetiskt-projekt"},
+                                      allowed_tool_names={"finish_task"})
+                self.assertEqual(out["status"], "verification_failed")
+                self.assertEqual(len(self.sent), 1)
 
     def test_authoritative_evidence_is_refreshed_for_the_verifier(self):
         self.replies[:] = [
