@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 427:3 423:3 428:4 426:4 425:4 411:2 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 383:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 427:3 423:3 428:4 426:4 425:4 411:2 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -2854,6 +2854,7 @@ if hoppa 404; then :; elif ! sh "$DIR/agarko_404.sh" "$DB"; then echo "prov 404 
 # pg_cron, reservationerna och beslutskön som förut, nödstoppet, 262:s prov 17), gröna sviter förblir gröna, självtestet
 # lämnar inga rader och återställningen ger före-lägets schema och jobb (tests/db/borttagning_407.sh).
 if hoppa 407; then :; elif ! sh "$DIR/borttagning_407.sh" "$DB"; then echo "prov 407 misslyckades" >&2; fail=1; fi
+if hoppa 383; then :; elif ! sh "$DIR/installationsordning_383.sh" "$DB"; then echo "prov 383 misslyckades" >&2; fail=1; fi
 # 408: ett ägarkort per projekt (Tobias 2026-12-04, "kör borttagning 1–4"). På en egen driftlik bas med 404:
 # installation, självtest 5/5 utan kvarlämnade rader, en andra installation stoppas, beteendet 16/16 (vattenbyggets väg
 # utan kort till ägaren, plan över budget, nej, ny målgrupp, ägarsteg, avsikt som väntar, tekniskt kort, falskt ja,
