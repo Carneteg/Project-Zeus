@@ -135,7 +135,7 @@ class Migration439(unittest.TestCase):
         self.assertIn("423, 424, 427, 439, 358,", CI)
         self.assertEqual(RESERVATION["nummer"], 439)
         self.assertEqual(RESERVATION["agare"], "claude")
-        self.assertEqual(RESERVATION["gren"], "claude/439-kritisk-omforsok")
+        self.assertEqual(RESERVATION["gren"], "claude/435-kritisk-omforsok")  # grenen behåller sitt namn efter bytet till 439
 
 
 if __name__ == "__main__":
