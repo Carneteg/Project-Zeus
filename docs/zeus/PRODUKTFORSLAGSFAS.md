@@ -1,0 +1,28 @@
+# Produktförslagsfasen: plan
+
+Tobias 2026-12-08 08:14: "bra då tar vi från skiss till att implementera det i zeus". Idé och tillägg: idékö punkt 45 ([IDEKO.md](IDEKO.md)). Skiss: https://claude.ai/artifact/NnMRvLhxj3ypvXYsdAt3oj
+
+## Vad som redan finns och återanvänds
+
+| Behov | Finns i dag | Används så här |
+|---|---|---|
+| Ett ja per projekt | 408: ägarens ja på idékortet räknas som ja på baslinje, avsikt och plan | Förslagets ja tar plan-ja:ts plats i nya projekt |
+| Sparade beslut | 265: `zeus_projekt_avsikt` (nyckel, värde, ägarens citat, versioner, aldrig överskrivet) | Svar på Zeus frågor sparas här; Zeus läser före varje förslag |
+| Ytor | 265: nycklarna `hemsida` och `adminsida` | En mockup per yta |
+| Krav | `zeus_projektmandat.acceptanskriterier`, `board_projects.goal_*` | Förslagets högst 5 krav skrivs dit vid ja och följer med till plan och slutprov |
+| Projektledare | 390/410 (verkställer, startar före första planen) | Sammanställer förslaget |
+| Roller | 375 (pm, em, utvecklare, qa, granskare, drift, ekonomi) | Designer saknas och läggs till |
+| Notis | Webbläsarnotis för nya beslut medan bryggan är öppen (`59c-paritet-c.js`) | Ny notis när en uppgift är klar |
+| Produktförslag med underagent | [PRODUKTFORSLAG-AGENTER.md](PRODUKTFORSLAG-AGENTER.md) (#1284, Codex, ej infört i runtime) | Fasen är den runtime som regeln beskriver |
+
+## PR-ordning
+
+1. **Denna PR:** planen och reservationer (431–433). Ingen kod.
+2. **431, datamodell bakom spärr.** `zeus_produktforslag` (versioner, högst 5 funktioner och 5 krav, ytor, teamets rader, kostnad), ägarens RPC:er (godkänn, ändra, nej, svara på fråga), `zeus_agarnotis`. Inställningen `produktforslag.aktiv` är av. Rör inte byggkedjan. C-listad (ny RLS): Tobias summabundna drift-ja.
+3. **Kommandobryggan.** Vy enligt skissen (chatt, förhandsvisning, flikar Förslaget, Beslut, Vem gör vad, Byggplan) och notisklockan. Läser 431; tom när spärren är av.
+4. **432, designerroll.** Efter att 430 är i drift. Rollpaket `docs/zeus/roller/designer.md` med skills (mockup per yta, designgranskning, tillgänglighet, UX-text, designsystem). Anropas av projektledaren, EM eller Zeus.
+5. **433, växeln.** För projekt som startar efter aktiveringen: förslag före plan, förslagets ja ersätter 408:s plan-ja, krav till mandat och slutprov, notis när en uppgift är klar. Kräver Tobias ja (ändrar ägarbeslutet i 408). Ägarbeslutet förs in i `AGARBESLUT.md` i en egen PR som Tobias mergar.
+
+## Leveransen 11/12
+
+Vatten, Pant och Elpriskollen påverkas inte: 431–432 rör inte kedjan och 433 gäller bara projekt som startar efter aktiveringen. Inga ändringar i 426, 429 eller 430:s filer.
