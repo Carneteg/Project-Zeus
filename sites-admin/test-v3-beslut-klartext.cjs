@@ -1,0 +1,150 @@
+// Kommandobryggan v3, Beslutskön: korten i klartext (Tobias 2026-12-08: "det är omöjligt för mig att förstå detta").
+// Varje kort ska gå att besluta från på några sekunder: en rubrik som säger vad det gäller, en mening om varför,
+// Zeus rekommendation och vad Ja och Nej leder till. Hashar, länkar, ID:n och PR-nummer står bara i Detaljer,
+// där originaltexten också står oförändrad. Raderna nedan är verkliga frågor ur G0 (8 dec 2026). Kör den byggda
+// sidan i en vm med en låtsasklient, som test-v3-beslut-kort.cjs.
+const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
+const html = fs.readFileSync(path.join(__dirname, 'v3/index.html'), 'utf8');
+const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
+  .replace(/^import \{ createClient \} from .*$/m, '');
+const ctx = { createClient: () => ({ auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: () => ({}), rpc: async () => ({}) }),
+  document: { getElementById: () => ({ addEventListener() {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, querySelector: () => null, querySelectorAll: () => [] }), addEventListener() {}, hidden: false, title: '', activeElement: null, body: { appendChild() {} }, createElement: () => ({ setAttribute() {}, classList: { add() {} } }) },
+  window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: () => true, fetch: async () => ({ ok: false }),
+  URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
+vm.createContext(ctx);
+vm.runInContext(kod + ';this.klar=beslutKlartext;this.kort=beslutKort;this.detalj=beslutDetaljHtml;this.satt=(id,rad)=>beslutVid.set(id,{ja:rad.vid_ja,nej:rad.vid_nej,detaljer:"",rad});', ctx);
+
+const RADER = [
+{
+"fragat_av": "cockpit_atgard",
+"bunt": "cockpit272:1436:8d3ef2b473e395c0035eda9c61fdf6fdfc8cbd13",
+"pr_nummer": 1436,
+"rubrik": "Skyddad merge: #1436 CI-basbild: databaskedjans bas byggs en gång per körning",
+"forklaring": "Exakt kodversion: 8d3ef2b473e395c0035eda9c61fdf6fdfc8cbd13\nCI: https://github.com/Carneteg/Project-Zeus/commit/8d3ef2b473e395c0035eda9c61fdf6fdfc8cbd13/checks\nRiskbaserad verifiering:681-v1, riskklass kritisk (ditt ja kan ges före det fullständiga kvalitetsbeviset, 316; mergen godtas först med giltig kvalitet på denna head, också isolerad provning och rollback)\nFrivillig AI-granskning: ej utförd\nÅtgärd: https://github.com/Carneteg/Project-Zeus/pull/1436",
+"rekommendation": "Läs underlaget och svara. Merga inte förrän Cockpit visar giltigt kvalitetsbevis (isolerad provning och rollback) för denna head.",
+"vid_ja": "Ditt ja sparas för denna head. Mergen väntar på giltigt kvalitetsbevis (isolerad provning och rollback); Cockpit visar när du kan merga. Ingen automatmerge eller produktionsmigration startas.",
+"vid_nej": "Ingen merge beställs. Zeus hanterar ditt avslag och bevarar underlaget.",
+"projekt": null
+},
+{
+"fragat_av": "cockpit_atgard",
+"bunt": "cockpit272:1442:a7220f9034191fe211e562c3cd026838f1a93718",
+"pr_nummer": 1442,
+"rubrik": "Skyddad merge: #1442 AGARBESLUT: produktförslagets ja ersätter planens ja (433)",
+"forklaring": "Exakt kodversion: a7220f9034191fe211e562c3cd026838f1a93718\nCI: https://github.com/Carneteg/Project-Zeus/commit/a7220f9034191fe211e562c3cd026838f1a93718/checks\nRiskbaserad verifiering:681-v1, riskklass lag\nFrivillig AI-granskning: https://github.com/Carneteg/Project-Zeus/pull/1442#pullrequestreview-6244449987\nÅtgärd: https://github.com/Carneteg/Project-Zeus/pull/1442",
+"rekommendation": "Läs underlaget och merga själv om du godkänner ändringen.",
+"vid_ja": "Ditt ja sparas för denna head. Du utför mergen själv i GitHub. Ingen automatmerge eller produktionsmigration startas.",
+"vid_nej": "Ingen merge beställs. Zeus hanterar ditt avslag och bevarar underlaget.",
+"projekt": null
+},
+{
+"fragat_av": "zeus",
+"bunt": "utredning269:20ff5fa2-426d-45aa-8a11-0e95c9a205b4",
+"kategori": "riktning",
+"rubrik": "Utredning behöver ditt beslut: QA gav inget giltigt prov på två försök för Framhäv billigaste 3-timmarsblocket i timlistan",
+"forklaring": "Ärende 20ff5fa2-426d-45aa-8a11-0e95c9a205b4. 2 misslyckade försök. Utredningen gav inget godkänt resultat inom försöksgränsen.",
+"rekommendation": "Prioritera manuell rättning av Codex och nytt testbevis. Ingen automatisk omkörning eller utökad försöksgräns.",
+"vid_ja": "Ditt prioriteringsbeslut sparas. Åtgärden behöver sedan genomföras manuellt; inga uppdrag, modellförsök eller budgetändringar startas av svaret.",
+"vid_nej": "Ärendet och beroende arbete står kvar stoppade; inga nya modellförsök.",
+"projekt": "Elpriskollen"
+},
+{
+"fragat_av": "stoppvakt",
+"rubrik": "Zeus har stannat: Del 1: Framhäv billigaste 3-timmarsblocket i timlistan Raderna i dygnets billigaste 3-timmarsblock (billigasteBlock) märks ut synligt i ol.t",
+"forklaring": "Rekommendation: Nej – avfärda och be Claude utreda.\nVarför: Felet ligger i uppdraget och försvinner inte av att köra igen. Svara ja bara om orsaken har rättats.\nFel: Bygget stoppades: växeln HTTP 403 : \nKostnad hittills: 3.46 kr.",
+"rekommendation": "Nej – avfärda och be Claude utreda",
+"vid_ja": "Zeus kör uppdraget igen (som Kör igen i felkön). Tidigare kostnad ligger kvar.",
+"vid_nej": "Uppdraget avfärdas (som Avfärda i felkön). En byggorder som hör till det stoppas.",
+"projekt": "Elpriskollen"
+},
+{
+"fragat_av": "tidsestimat",
+"bunt": "tidsestimat:6d8f06ac-8bd8-49dc-9570-92fe20ff4474",
+"rubrik": "Del 1 väntar på ditt ja till tiden: Skript i index.html som hämtar och tolkar data från HaV och SMHI, med prov mot inspelade svar",
+"forklaring": "Rekommendation: Ja – godkänn 35 min.\nVarför: anthropic/claude-sonnet-5-5 väntas behöva 35 min. Kostnaden väntas bli 9.70 kr.\nVid ja körs delen med högst 42 min.\nOrder 2edffd4e-f162-4cf5-b549-13d58257cb2d. Kvar av budgeten: 99999999 kr.",
+"rekommendation": "Ja – godkänn 35 min",
+"vid_ja": "Claude genomför rekommendationen och kör delen igen.",
+"vid_nej": "Delen står still; inget körs.",
+"projekt": "Dagens vattenstånd och badtemperatur vid tre svenska badplatser"
+},
+{
+"fragat_av": "korningstak",
+"rubrik": "Del 2 stoppad vid kostnadstak: v3 nyckelvy: Kontrollera ger synlig återkoppling per rad (#510)",
+"forklaring": "Försöket stoppades vid kostnadstaket (5.87 kr) med anthropic/claude-sonnet-5-5. Kostnad 7.13 kr.\nOrder 4a1f3fbb-f99d-4174-8d8a-c5d4f372506d. Kvar av budgeten: 14.5557 kr.",
+"rekommendation": "Kör igen: förbedömningen ser försöket och väljer nästa steg i trappan.",
+"vid_ja": "Claude genomför rekommendationen och kör delen igen.",
+"vid_nej": "Delen står still; inget körs.",
+"projekt": "Zeus"
+},
+{
+"fragat_av": "merge_vakt",
+"bunt": "merge_vakt:612",
+"rubrik": "Merge utanför verkställaren: PR #612",
+"forklaring": "Rekommendation: Nej – låt Claude utreda, om du inte själv gjorde eller bad om ändringen.\nVarför: PR #612 mergades till main (7aabcce) av Carneteg utan ett verkställt ja i beslutskön.",
+"rekommendation": "Nej – låt Claude utreda, om du inte själv gjorde eller bad om ändringen",
+"vid_ja": "Känt och godkänt i efterhand. Inget görs; svaret sparas som kvitto.",
+"vid_nej": "Claude utreder vem som gjorde ändringen och vad den påverkar och föreslår återställning i en ny fråga. Inget återställs utan ditt ja.",
+"projekt": null
+},
+{
+"fragat_av": "projektpuls",
+"bunt": "projektpuls:avst:6896e8f0-cf85-4134-8551-5ffa2c65547d",
+"rubrik": "Osäker modellkostnad att stämma av: 0.1805 kr (xiaomi_mimo/mimo-v2.6-pro)",
+"forklaring": "Ett modellanrop 2026-11-26 15:07 fick inget säkert kvitto. Vet du det exakta beloppet: select zeus_avstamning_agare_401('6896e8f0-cf85-4134-8551-5ffa2c65547d', <belopp>).",
+"rekommendation": "Ja, om du inte har ett exakt belopp från leverantören: reservationen är den övre gränsen.",
+"vid_ja": "Hela reservationen bokförs som kostnad, spärren hävs och modellen provas igen med ett kontrollprov.",
+"vid_nej": "Ingenting bokförs; du stämmer av med exakt belopp med zeus_avstamning_agare_401 när du vet det.",
+"projekt": null
+}
+];
+const U = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const JARGONG = /[0-9a-f]{8}-[0-9a-f]{4}-|\b[0-9a-f]{40}\b|https?:|\bhead\b|automatmerge|produktionsmigration|Skyddad merge|Utredning behöver|\bQA\b|felkön|anthropic\/|xiaomi_mimo|zeus_[a-z_]+\d*|\(\d{3}\)|#\d{3,}/i;
+const klara = RADER.map((a) => ctx.klar({ rubrik: a.rubrik, beskrivning: a.forklaring, projekt: a.projekt }, a));
+
+// 1. Inget kort visar hashar, länkar, ID:n, PR-nummer eller kända fackord i rubrik, varför, rekommendation, ja eller nej.
+klara.forEach((k, i) => {
+  for (const f of ['rubrik', 'varfor', 'rek', 'ja', 'nej']) assert.ok(!JARGONG.test(k[f]), RADER[i].rubrik.slice(0, 40) + ' – ' + f + ': ' + k[f]);
+  assert.ok(k.rubrik && k.varfor && k.ja && k.nej, 'rubrik, varför, ja och nej finns: ' + k.rubrik);
+  assert.ok(k.typ !== 'allman', 'korttypen känns igen: ' + RADER[i].rubrik.slice(0, 40));
+});
+
+// 2. De tre korten från Tobias skärmbild 8 dec, i den form han godkände.
+const [k1436, k1442, kqa] = klara;
+assert.strictEqual(k1442.rubrik, 'Godkänn ändring i Zeus – regler: produktförslagets ja ersätter planens ja');
+assert.match(k1442.varfor, /rör Zeus regler/);
+assert.match(k1442.ja, /läggs sedan in på GitHub/);
+assert.strictEqual(k1442.nej, 'Ändringen läggs inte in. Inget annat påverkas.');
+assert.match(k1436.varfor, /hög risk/);
+assert.match(k1436.ja, /går att ta tillbaka/);
+assert.strictEqual(kqa.rubrik, 'Elpriskollen: ”Framhäv billigaste 3-timmarsblocket i timlistan” blev inte godkänd');
+assert.match(kqa.varfor, /två gånger.*Zeus försöker inte igen utan ditt besked/);
+assert.match(kqa.ja, /inget startar av sig självt/);
+assert.match(kqa.rek, /^Ja/);
+
+// 3. Tekniken finns under Detaljer: PR-nummer, kodversion, testlänk, granskning, ärende.
+const d = (k) => Object.fromEntries(k.detaljer.map((x) => [x.l, x.v]));
+assert.strictEqual(d(k1442)['PR-nummer'], '#1442');
+assert.strictEqual(d(k1442)['Kodversion'], 'a7220f9034191fe211e562c3cd026838f1a93718');
+assert.match(d(k1442)['Testresultat'], /\/checks$/);
+assert.match(d(k1442)['Granskning'], /pullrequestreview/);
+assert.strictEqual(d(kqa)['Ärende'], '20ff5fa2-426d-45aa-8a11-0e95c9a205b4');
+
+// 4. Kortet visar klartexten och rekommendationen; lådan Detaljer visar tekniken och originaltexten oförändrad.
+const rad = { kalla: 'agarbeslut', id: U(1), niva: 'zeus', project_id: null, projekt: null, rubrik: RADER[1].rubrik, beskrivning: RADER[1].forklaring, prioritet: 'normal', forfaller_at: null, belopp_sek: null, skapad_at: '2026-12-08T16:16:00+00:00' };
+ctx.satt(U(1), RADER[1]);
+const h = ctx.kort(rad);
+assert.ok(h.includes('<h2>Godkänn ändring i Zeus – regler: produktförslagets ja ersätter planens ja</h2>'), 'rubriken i klartext');
+assert.ok(h.includes('<b>Zeus rekommenderar:</b>') && h.includes('<b>Ja betyder:</b> Du godkänner ändringen'), 'rekommendation och ja i klartext');
+assert.ok(!/a7220f90|https:|Skyddad merge/.test(h), 'kortet har ingen hash, länk eller gammal rubrik');
+const lada = ctx.detalj(rad);
+assert.ok(lada.includes('Teknisk information') && lada.includes('a7220f9034191fe211e562c3cd026838f1a93718'), 'kodversionen står i Detaljer');
+assert.ok(lada.includes('href="https://github.com/Carneteg/Project-Zeus/pull/1442"'), 'länken till ändringen står i Detaljer');
+assert.ok(lada.includes('Frågan i originaltext') && lada.includes('Skyddad merge: #1442 AGARBESLUT'), 'originaltexten står oförändrad i Detaljer');
+
+// 5. En okänd korttyp: ID:n och länkar städas bort, men frågan finns kvar; en tom översättning faller tillbaka på originalet.
+const okand = ctx.klar({ rubrik: 'Ny sorts fråga om ' + U(9), beskrivning: 'Se https://example.com/x för order ' + U(9) + '.' }, { rubrik: 'Ny sorts fråga om ' + U(9), vid_ja: 'Mergen görs.', vid_nej: 'Inget.' });
+assert.strictEqual(okand.typ, 'allman');
+assert.ok(!okand.rubrik.includes(U(9)) && okand.rubrik.startsWith('Ny sorts fråga'), okand.rubrik);
+assert.strictEqual(okand.ja, 'Mergen görs.', 'texten städas men ändras inte i övrigt');
+assert.strictEqual(ctx.klar({ rubrik: U(3) }, null).rubrik, U(3), 'en rubrik som bara är ett ID visas hellre än tomt');
+console.log('test-v3-beslut-klartext: ok');

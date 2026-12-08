@@ -122,6 +122,7 @@ jobs:
           node sites-admin/test-v3-export.cjs
           node sites-admin/test-v3-beslut-larm.cjs
           node sites-admin/test-v3-beslut-kort.cjs
+          node sites-admin/test-v3-beslut-klartext.cjs
           node sites-admin/test-v3-cockpit.cjs
           node sites-admin/test-v3-o9.cjs
           node sites-admin/test-v3-projektimport.cjs

@@ -37,7 +37,7 @@ async function lasStannaIds(ko){
  const ko2=new Map(ko.map(r=>[r.id,r]));
  const stanna=new Set(rader.filter(a=>a.typ==='merge_pr'&&a.status==='vantar'&&UUID_RE.test(a.project_id||'')&&ko2.get(a.id)?.project_id===a.project_id).map(a=>a.id));
  const text=v=>typeof v==='string'?v.trim():'';
- const vid=new Map(rader.filter(a=>ko2.has(a.id)).map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej),detaljer:text(a.detaljer),byggplan:UUID_RE.test(a.byggplan_id||'')}]));
+ const vid=new Map(rader.filter(a=>ko2.has(a.id)).map(a=>[a.id,{ja:text(a.vid_ja),nej:text(a.vid_nej),detaljer:text(a.detaljer),byggplan:UUID_RE.test(a.byggplan_id||''),rad:a}]));
  const larm=rader.filter(a=>a.typ==='ovrigt'&&LARM_AV.has(a.fragat_av)&&a.status==='vantar'&&ko2.has(a.id)).map(a=>a.id);
  const baslinje=new Set(rader.filter(a=>a.bunt==='baslinje'&&a.status==='vantar'&&ko2.has(a.id)).map(a=>a.id));
  return {stanna,vid,larm,baslinje,olast};
@@ -85,15 +85,18 @@ function beslutSammanHtml(r){
  return '<p class="beslut-samman">'+(dom?'<span class="chip dom '+BESLUT_DOM_KLASS[dom]+'" title="Rekommendation">'+esc(dom)+'</span> ':'')+esc(kort)+'</p>';
 }
 function beslutKort(r){
+ // Tobias 2026-12-08: kortet visar klartexten (41a-beslut-klartext.js); originaltexten står kvar i Detaljer.
+ const klar=beslutKlartext(r,(beslutVid.get(r.id)||{}).rad);
  const niva=r.niva==='projekt'?'<span class="chip projekt">Projekt'+(r.projekt?' · '+esc(String(r.projekt).split(':')[0]):'')+'</span>':'<span class="chip zeus">Zeus · systemet</span>';
  let h='<article class="beslut niva-'+esc(r.niva)+'" data-id="'+esc(r.id)+'"><div class="huvud">'+niva+'<span class="chip">'+esc(KALLA[r.kalla]||r.kalla)+'</span>'
   +(r.prioritet==='hog'?'<span class="chip hog">Prioritet hög</span>':'')
-  +'<span class="nar">'+esc(tid(r.skapad_at))+(r.forfaller_at?' · förfaller '+esc(tid(r.forfaller_at)):'')+'</span></div><div class="kropp"><h2>'+esc(r.rubrik)+'</h2>'
-  +beslutSammanHtml(r)+(r.belopp_sek!=null?'<p class="dampad">Belopp: <span class="num">'+kr(r.belopp_sek)+'</span></p>':'');
+  +'<span class="nar">'+esc(tid(r.skapad_at))+(r.forfaller_at?' · förfaller '+esc(tid(r.forfaller_at)):'')+'</span></div><div class="kropp"><h2>'+esc(klar.rubrik)+'</h2>'
+  +beslutSammanHtml({...r,beskrivning:klar.varfor||r.beskrivning})+(r.belopp_sek!=null?'<p class="dampad">Belopp: <span class="num">'+kr(r.belopp_sek)+'</span></p>':'');
  if(r.kalla==='agarbeslut'){
   const vid=beslutVid.get(r.id)||{},baslinje=beslutBaslinje.has(r.id),olast=baslinje&&!beslutRapportLast.has(r.id),okand=beslutOlast.has(r.id);
   h+=(vid.detaljer?'<div data-avsikt-fulltext style="white-space:pre-wrap">'+esc(vid.detaljer)+'</div>':'');
-  h+=(vid.ja?'<p class="vid-ja"><b>Ja betyder:</b> '+esc(vid.ja)+'</p>':'')+(vid.nej?'<p class="vid-nej"><b>Nej betyder:</b> '+esc(vid.nej)+'</p>':'')
+  h+=(klar.rek?'<p class="beslut-rek"><b>Zeus rekommenderar:</b> '+esc(klar.rek)+'</p>':'')
+   +(vid.ja?'<p class="vid-ja"><b>Ja betyder:</b> '+esc(klar.ja||vid.ja)+'</p>':'')+(vid.nej?'<p class="vid-nej"><b>Nej betyder:</b> '+esc(klar.nej||vid.nej)+'</p>':'')
    +(baslinje?'<div class="baslinje-rapport"><p class="dampad">Frågan är förkortad. Läs hela rapporten med filcitaten innan du svarar'
      +(olast?'; Proceed (Ja) släpps när den är läst.':'.')+'</p><div class="rad"><button type="button" data-baslinje-rapport>Hela rapporten med filcitat →</button></div></div>':'')
    +(okand?'<p class="dampad" role="alert">Frågans uppgifter kunde inte läsas, så det syns inte om den är en baslinje. Ja är spärrat tills sidan har lästs om; Nej går.</p>':'')
@@ -137,12 +140,13 @@ async function vyBeslut(){
 // visar en sammanfattning), med radbrytningarna kvar. Svar ges på kortet, inte i lådan.
 const PRIO_TEXT={hog:'Hög',normal:'Normal',lag:'Låg'};
 function beslutDetaljHtml(r){
- const vid=beslutVid.get(r.id)||{},f=(l,v)=>'<div class="cockpit-stat"><div class="l">'+esc(l)+'</div><div class="v">'+v+'</div></div>';
+ const vid=beslutVid.get(r.id)||{},klar=beslutKlartext(r,vid.rad),f=(l,v)=>'<div class="cockpit-stat"><div class="l">'+esc(l)+'</div><div class="v">'+v+'</div></div>';
  let h='<div class="cockpit-statrad">'+f('Nivå',esc(r.niva==='projekt'?'Projekt':'Zeus · systemet'))+f('Källa',esc(KALLA[r.kalla]||r.kalla))
   +f('Prioritet',esc(PRIO_TEXT[r.prioritet]||r.prioritet||'–'))+f('Ställd',esc(tid(r.skapad_at)||'–'))
   +(r.forfaller_at?f('Förfaller',esc(tid(r.forfaller_at))):'')+(r.belopp_sek!=null?f('Belopp',esc(kr(r.belopp_sek))):'')+'</div>';
  if(r.projekt)h+='<div class="cockpit-sektion">Projekt</div><p>'+esc(r.projekt)+'</p>';
- h+='<div class="cockpit-sektion">Frågan</div><p><b>'+esc(r.rubrik)+'</b></p>'+(r.beskrivning?'<p class="dampad beslut-fulltext">'+esc(r.beskrivning)+'</p>':'');
+ h+=beslutKlartextDetaljHtml(klar);
+ h+='<div class="cockpit-sektion">Frågan i originaltext</div><p><b>'+esc(r.rubrik)+'</b></p>'+(r.beskrivning?'<p class="dampad beslut-fulltext">'+esc(r.beskrivning)+'</p>':'');
  // 327 L-a: byggplanens fråga (230/327). Databasen skriver rubriken och texten fram till "Motivering:" (med en
  // inledande OBS-rad när repot inte lästes); motiveringen och delarnas titlar är modellens text och kan likna en OBS-rad.
  if(vid.byggplan)h+='<p class="dampad" data-byggplan-kalla>Bara rubriken och början kommer från databasen: en första OBS-rad om repot (när repot inte lästes) och "Zeus föreslår … kr.". Texten efter "Motivering:" och delarnas titlar är modellens förslag; en OBS-rad där är inte databasens markering.</p>';
@@ -246,7 +250,7 @@ async function oppnaBaslinjeRapport(id){
 }
 function oppnaBeslutDetalj(id){
  const r=beslutRader.find(x=>x.id===id);if(!r)return;
- mcOppnaLada(r.rubrik,(KALLA[r.kalla]||r.kalla)+' · '+(r.niva==='projekt'?'Projekt':'Zeus'),beslutDetaljHtml(r));
+ mcOppnaLada(beslutKlartext(r,(beslutVid.get(r.id)||{}).rad).rubrik,(KALLA[r.kalla]||r.kalla)+' · '+(r.niva==='projekt'?'Projekt':'Zeus'),beslutDetaljHtml(r));
 }
 // Larmen som visas i kön just nu, i köns ordning.
 function larmIKon(){const ids=new Set(beslutLarm);return sorteraKo(beslutRader).filter(r=>r.kalla==='agarbeslut'&&ids.has(r.id));}
