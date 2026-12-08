@@ -299,8 +299,10 @@ class Migration426(unittest.TestCase):
         self.assertIn("insufficient_balance", PROV_SQL)
 
     def test_listorna(self):
-        self.assertIn("426", STATUS["ej_i_drift"])
-        self.assertNotIn("426", STATUS["i_drift"])
+        self.assertNotIn("426", STATUS["ej_i_drift"])
+        self.assertIn("426", STATUS["i_drift"])
+        self.assertIn("Driftsatt 2026-12-08 10:14 UTC av zeus-drift-godkand", STATUS["driftordning"]["426"])
+        self.assertIn("Självtest i drift: zeus_selftest_teknisk_plan_426 7/7", STATUS["driftordning"]["426"])
         self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 424:3 (?:\d{3}:\d )*426:4 (?:\d{3}:\d )*401:2"$')
         self.assertIn('= "426_teknisk_omplanering_auto.sql" ]; then continue; fi', KEDJA)
         self.assertIn('sh "$DIR/teknisk_omplanering_426.sh" "$DB"', KEDJA)
@@ -313,7 +315,7 @@ class Migration426(unittest.TestCase):
         text = STATUS["driftordning"]["426"]
         sql = hashlib.sha256((MIGRATIONER / NAMN).read_bytes()).hexdigest()
         rb = hashlib.sha256((ROOT / "supabase/rollback" / NAMN).read_bytes()).hexdigest()
-        self.assertTrue(text.startswith("Ej i drift."))
+        self.assertFalse(text.startswith("Ej i drift."))
         self.assertIn("SQL sha256 " + sql, text)
         self.assertIn("återställningen " + rb, text)
         self.assertIn("zeus_selftest_teknisk_plan_426(); väntat 7/7", text)
