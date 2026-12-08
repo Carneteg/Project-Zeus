@@ -1,0 +1,16 @@
+{
+  "id": "claude-integrera-1422-1425",
+  "vad": "Integrera Codex #1422 och #1425 (överlämnade till Claudes integrationskö i #143, 2026-12-08) mot main via en egen gren, utan att röra Codex grenar. Stänga Claudes två föråldrade rader som låste cloud/projektpr.py för Dots #1328.",
+  "kedjesteg": "K4 (planering och omplanering i arbetaren)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "Gren claude/integrera-1422-1425 (ren sammanslagning av 6c3ee421 med main: desktop_agent_v1_2.py, tests/test_vaxel_klient.py, docs/zeus/overlamning/codex-1185-planverifiering.md). Gren claude/reservationer-slapp-projektpr: två egna rader i docs/zeus/RESERVATIONER.json och den här filen.",
+  "klart": "#1451 mergad med merge-commit efter GODKÄNN och grön CI; två rader står som klart på main.",
+  "beroenden": [],
+  "kraver_tobias": "Nej (ingen migration, ingen styrfil).",
+  "lage": "PR #1451 öppen, databaskedjan körs.",
+  "gren": "claude/integrera-1422-1425",
+  "pr": 1451
+}
