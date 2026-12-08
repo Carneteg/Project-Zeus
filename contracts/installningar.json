@@ -1906,6 +1906,22 @@
       "anmarkning": "På: en plandel som bygger på befintlig kod startar inte förrän projektets repo är läst och delens sökvägar finns vid läsningens commit. Delen väntar och planeras om; den avslås aldrig."
     },
     {
+      "id": "byggbarhet.aktiv",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "byggbarhet.aktiv"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "byggbarhet.aktiv"
+      },
+      "angra": true,
+      "status": "migration 436",
+      "sites": "att_bygga",
+      "anmarkning": "Byggbarhetskontrollen (436, Tobias 2026-12-08 \"Förslag 1–3\"). Av från start. På: en plandel vars klart-när kräver en commit-SHA, beror på merge, drift, förhandsvisning eller ägarens svar, eller ska ändra en fil utanför delens sökvägar blir ett kallhinder (obyggbar), väntar och planeras om innan en order läggs."
+    },
+    {
       "id": "bygge.kallatkomst_intervall_h",
       "omrade": "bygge",
       "kalla": {
