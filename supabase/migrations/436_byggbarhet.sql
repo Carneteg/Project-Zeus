@@ -13,7 +13,10 @@
 --        b. raden beror på något som händer efter bygget eller utanför det: merge, drift, produktion, förhandsvisning
 --           eller ägarens svar;
 --        c. radens första sökväg (subjektet) ska finnas, skapas, ändras, innehålla, ange eller länka något, men står
---           varken i delens sökvägar eller bland dess nya filer.
+--           varken i delens sökvägar, antaganden, nya filer eller tidigare delars nya filer ("finns kvar" räknas inte).
+--      Kontrollen gäller där 250:s kallhinder gäller: planer som ett planeringsuppdrag föreslog eller som 250 planerat
+--      om, i projekt med registrerat repo, med bygge.kallkontroll_pa på; också redan planerade ordrar och rättningar
+--      (zeus_byggorder_kallhinder).
 --      Utan träff, eller med spärren av: null.
 --   3. zeus_byggdel_kallhinder (en exakt textinsättning, efter 250:s ogiltig_sokvag): när 2 ger en text blir den delens
 --      hinder ("obyggbar: …"). Delen väntar då som vid andra kallhinder, och omplaneringen får hindret, i stället för att
@@ -73,6 +76,9 @@ as $fn$
     union all
     select v from jsonb_array_elements_text(case when jsonb_typeof(p_del -> 'nya') = 'array'
                                                  then p_del -> 'nya' else '[]'::jsonb end) v
+    union all  -- granskningen av #1447: antaganden (sökvägar planeraren räknar med) räknas också
+    select v from jsonb_array_elements_text(case when jsonb_typeof(p_del -> 'antaganden') = 'array'
+                                                 then p_del -> 'antaganden' else '[]'::jsonb end) v
   ), rader as (
     select r.n, r.e #>> '{}' as rad
       from jsonb_array_elements(case when jsonb_typeof(p_del -> 'klart_nar') = 'array'
@@ -82,11 +88,12 @@ as $fn$
     select n, rad,
            case
              -- Ordgränser skrivs ut (blanksteg och skiljetecken), så att å, ä och ö räknas lika i varje lokal.
-             when rad ~* '(commit-?sha|commit-?hash|(^|[^0-9])40 ?tecken|(^|[^0-9a-z])[0-9a-f]{40}([^0-9a-z]|$))'
+             when rad ~* '(commit-?sha|commit-?hash|(^|[^0-9])40[- ]?tecken[^.;]{0,40}(sha|commit|hash)|(^|[^0-9a-z])[0-9a-f]{40}([^0-9a-z]|$))'
                then 'kräver en commit-SHA, som inte kan stå i samma ändring som skapar commiten'
-             when rad ~* '(vercel preview|[fF]örhandsvisning|i produktion|(^|[\s(])i drift([\s,.;:)]|$)|efter (en |att )?merge|är mergad|mergats|[äÄ]garen (har )?(godkänt|svarat|bekräftat|sagt)|(^|[\s(])tobias([\s,.;:)]|$))'
+             when rad ~* '(vercel preview|[fF]örhandsvisning|(^|[\s(])i produktion([\s,.;:)]|$)|(^|[\s(])i drift([\s,.;:)]|$)|efter (en |att )?merge|är mergad|mergats|[äÄ]garen (har )?(godkänt|svarat|bekräftat|sagt)|(^|[\s(])tobias([\s,.;:)]|$))'
                then 'beror på något som händer efter bygget eller utanför det (merge, drift, förhandsvisning eller ägarens svar)'
              when s.subjekt is not null
+                  and rad !~* 'finns kvar'
                   and rad ~* '(^|[\s,.;:(])(finns|skapas|skapad|skapat|uppdaterad|uppdaterat|uppdateras|[äÄ]ndrad|[äÄ]ndrat|[äÄ]ndras|innehåller|anger|länkar)([\s,.;:)]|$)'
                   and not exists (select 1 from tillatna t
                                    where s.subjekt = t.v
@@ -125,8 +132,8 @@ declare
   k_ankare constant text := E'  v_nya := array(select n from unnest(v_nya) n where zeus_byggorder_sokvag_ok(n));  -- tidigare delars nya filer\n';
   k_ny constant text :=
        E'  -- 436 (Tobias 2026-12-08 "Förslag 1–3"): klart-när som byggaren inte kan uppfylla blir ett hinder före ordern.\n'
-    || E'  if zeus_byggdel_obyggbar_436(p_del) is not null then\n'
-    || E'    return zeus_byggdel_obyggbar_436(p_del);\n'
+    || E'  if zeus_byggdel_obyggbar_436(p_del || jsonb_build_object(''nya'', to_jsonb(v_nya))) is not null then\n'
+    || E'    return zeus_byggdel_obyggbar_436(p_del || jsonb_build_object(''nya'', to_jsonb(v_nya)));\n'
     || E'  end if;\n';
   v_def text;
 begin
@@ -160,7 +167,11 @@ declare
     "klart_nar": ["Sidan visar priset i Vercel Preview",
                   "src/a.js och docs/ny.md finns",
                   "lib/b.js innehåller funktionen c",
-                  "Ägaren har godkänt texten"]}';
+                  "Ägaren har godkänt texten",
+                  "Titeln i index.html är högst 40 tecken",
+                  "Funktionen ändras inte i produktionskoden",
+                  "README.md finns kvar oförändrad",
+                  "package.json innehåller skriptet test"], "antaganden": ["package.json"]}';
   k text := pg_get_functiondef('public.zeus_byggdel_kallhinder(uuid,jsonb)'::regprocedure);
   r text;
   pa boolean := coalesce(zeus_installning('byggbarhet.aktiv') = 'true'::jsonb, false);
@@ -179,7 +190,8 @@ begin
   r := zeus_byggdel_obyggbar_regler_436(ovrigt);
   test := 'förhandsvisning, ägarens svar och en fil utanför sökvägarna listas på en gång; mapp och nya filer räknas';
   ok := r like '%"Sidan visar priset i Vercel Preview" beror på%' and r like '%"Ägaren har godkänt texten" beror på%'
-        and r like '%lib/b.js står inte bland delens sökvägar eller nya filer%' and r not like '%src/a.js%';
+        and r like '%lib/b.js står inte bland delens sökvägar eller nya filer%' and r not like '%src/a.js%'
+        and r not like '%Titeln%' and r not like '%produktionskoden%' and r not like '%README.md%' and r not like '%package.json%';
   detalj := coalesce(r, 'null'); return next;
   test := 'ogiltig form ger null, aldrig fel';
   ok := zeus_byggdel_obyggbar_regler_436('{"nr": 1, "klart_nar": "text"}'::jsonb) is null
@@ -187,8 +199,8 @@ begin
         and zeus_byggdel_obyggbar_regler_436(null) is null;
   detalj := ''; return next;
   test := 'kallhindret frågar kontrollen en gång, efter ogiltig_sokvag och före repoläsningen';
-  ok := (length(k) - length(replace(k, 'if zeus_byggdel_obyggbar_436(p_del) is not null then', '')))
-          / length('if zeus_byggdel_obyggbar_436(p_del) is not null then') = 1
+  ok := (length(k) - length(replace(k, 'if zeus_byggdel_obyggbar_436(p_del || jsonb_build_object(''nya'', to_jsonb(v_nya))) is not null then', '')))
+          / length('if zeus_byggdel_obyggbar_436(p_del || jsonb_build_object(''nya'', to_jsonb(v_nya))) is not null then') = 1
         and strpos(k, 'zeus_byggdel_obyggbar_436') > strpos(k, 'ogiltig_sokvag: ')
         and strpos(k, 'zeus_byggdel_obyggbar_436') < strpos(k, 'repo_olast: ');
   detalj := ''; return next;

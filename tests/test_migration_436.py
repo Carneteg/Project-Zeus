@@ -40,7 +40,7 @@ class Migration436(unittest.TestCase):
         block = SQL[SQL.index("do $kallhinder436$"):SQL.index("end $kallhinder436$;")]
         self.assertIn("execute replace(v_def, k_ankare, k_ny || k_ankare);", block)
         self.assertIn("<> 1 then", block)
-        self.assertIn("if zeus_byggdel_obyggbar_436(p_del) is not null then", block)
+        self.assertIn("if zeus_byggdel_obyggbar_436(p_del || jsonb_build_object(''nya'', to_jsonb(v_nya))) is not null then", block)
 
     def test_sparren_ar_av_och_reglerna_ar_rena(self):
         self.assertIn("('byggbarhet.aktiv', 'false', 'false', 'bool'", SQL)

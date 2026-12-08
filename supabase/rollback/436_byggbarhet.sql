@@ -5,8 +5,8 @@ do $ater436$
 declare
   k_bort constant text :=
        E'  -- 436 (Tobias 2026-12-08 "Förslag 1–3"): klart-när som byggaren inte kan uppfylla blir ett hinder före ordern.\n'
-    || E'  if zeus_byggdel_obyggbar_436(p_del) is not null then\n'
-    || E'    return zeus_byggdel_obyggbar_436(p_del);\n'
+    || E'  if zeus_byggdel_obyggbar_436(p_del || jsonb_build_object(''nya'', to_jsonb(v_nya))) is not null then\n'
+    || E'    return zeus_byggdel_obyggbar_436(p_del || jsonb_build_object(''nya'', to_jsonb(v_nya)));\n'
     || E'  end if;\n';
   v_def text;
   v text;
