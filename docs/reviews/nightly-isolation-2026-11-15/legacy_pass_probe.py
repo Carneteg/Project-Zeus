@@ -281,6 +281,12 @@ def main():
                 # order whose builder said it cannot be built, so that 367 replans it, not the three legacy consumers
                 # measured here.
                 continue
+            if number == 426:
+                # 426 requires 419 and 424 (skipped above) and checks the md5 of 189's approval path, 269 and 335's
+                # self-test at its top; it is tested on its own production-shaped base (tests/db/teknisk_omplanering_426.sh).
+                # It answers yes on a replanned build plan within the old plan's goal, criteria and cost, not the three
+                # legacy consumers measured here.
+                continue
             if number == 412:
                 # 412 adds an hourly pg_cron job that moves a reconciled model connection (273) to its automatic control
                 # probe after 403's pulse, and 403 is skipped above. It does not touch the three legacy consumers measured
