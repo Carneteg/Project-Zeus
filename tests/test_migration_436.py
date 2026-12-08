@@ -78,8 +78,9 @@ class Migration436(unittest.TestCase):
         self.assertEqual(insatt.split(":=", 1)[1], bort.split(":=", 1)[1])
 
     def test_listorna(self):
-        self.assertIn("436", STATUS["ej_i_drift"])
-        self.assertNotIn("436", STATUS["i_drift"])
+        self.assertIn("436", STATUS["i_drift"])
+        self.assertNotIn("436", STATUS["ej_i_drift"])
+        self.assertIn("Driftsatt 2026-12-08", STATUS["driftordning"]["436"])
         self.assertIn(FORE, STATUS["driftordning"]["436"])
         self.assertEqual(RESERVATION["nummer"], 436)
         self.assertEqual(RESERVATION["gren"], "claude/byggbarhet-436")
