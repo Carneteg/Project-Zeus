@@ -208,7 +208,8 @@ def vag(handelse: str, behovs: bool, etiketter_: list[str], har_bevis: bool, tak
 
 def kedjor_pa_pr(get, repo: str, nr: int, ref: str, korning: int | None) -> int | None:
     """Hur många körningar av kontrakt.yml (pull_request) på PR:en nr som har startat kedjans delar, utom körningen
-    korning själv. En del räknas som startad när jobbet "Databaskedjan, del ..." har en starttid och inte är skipped;
+    korning själv. En del räknas som startad när jobbet "Databaskedjan, del ..." fick en löpare (runner_id) och inte är
+    skipped (ett jobb som avbröts i kön kan ha starttid utan att ha körts, granskningen av 281bab6d);
     en avbruten kedja räknas också (minuterna är betalda). Räkningen slutar vid TAK. None om något inte går att läsa."""
     if not (REPO_NAMN.fullmatch(repo or "") and type(nr) is int and nr > 0 and isinstance(ref, str) and ref):
         return None
@@ -231,7 +232,7 @@ def kedjor_pa_pr(get, repo: str, nr: int, ref: str, korning: int | None) -> int 
                 if not isinstance(alla, list):
                     return None
                 if any(isinstance(j, dict) and str(j.get("name", "")).startswith("Databaskedjan, del ")
-                       and j.get("conclusion") != "skipped" and j.get("started_at") for j in alla):
+                       and j.get("conclusion") != "skipped" and j.get("runner_id") for j in alla):
                     antal += 1
                     if antal >= TAK:
                         return antal

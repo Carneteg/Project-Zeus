@@ -660,7 +660,10 @@ class FalskGitHub:
             assert k not in (7, 601), "körningen själv och en annan PR läses inte"
             startad = 500 <= k < 600
             return {"jobs": [{"name": "Databaskedjan, del bas", "conclusion": "success" if startad else "skipped",
-                              "started_at": "2026-12-08T05:00:00Z" if startad else None}]}
+                              "started_at": "2026-12-08T05:00:00Z", "runner_id": 4 if startad else None},
+                             # Avbruten i kön: starttid men ingen löpare, räknas inte (granskningen av 281bab6d).
+                             {"name": "Databaskedjan, del slut-1", "conclusion": "cancelled",
+                              "started_at": "2026-12-08T05:00:00Z", "runner_id": None}]}
         m = re.fullmatch(r"/actions/runs/(\d+)/attempts/(\d+)/jobs\?per_page=100", path)
         if m:
             return {"jobs": self.forsok[(int(m.group(1)), int(m.group(2)))]}
