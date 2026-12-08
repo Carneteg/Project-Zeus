@@ -1,0 +1,8 @@
+{
+  "nummer": 428,
+  "agare": "claude",
+  "gren": "claude/428-kritisk-pottar",
+  "pr": null,
+  "syfte": "Dygnstaket för Opus i skriva (363) delas i två pottar (Tobias 2026-12-07, \"Bygge 500 kr, loopar 30 kr\"): byggplaner får kritisk.bygg_kr_per_dygn 500 kr, omplanering, projektledare och utredningar kritisk.kr_per_dygn 30 kr. Ersätter zeus_kritisk_kvar och zeus_vaxel_kritisk_tak_guard_363 med md5-kontroll; arbetaren läser byggpotten för en byggplan. C-listad (budgettak), kräver Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json, worker_v1_2.py och tests/test_kritisk_planering_363.py.",
+  "status": "reserverad"
+}

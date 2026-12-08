@@ -2855,14 +2855,29 @@ def projektledare_vackt(client, task_id, project_id):
     return isinstance(event, dict) and event.get("project_id") == project_id
 
 
-def kritisk_tillaten(client, workspace):
-    """363: dygnets tak för kritiska anrop (kritisk.kr_per_dygn) är inte nått. Läses före varje anrop med
-    zeus_kritisk_kvar. Ett fel eller ett oläsligt svar ger False: anropet går som vanligt, aldrig dyrare."""
-    try:
-        data = (client.rpc("zeus_kritisk_kvar", {"p_workspace": workspace}).execute()).data
-    except Exception as e:
-        print(f"[warn] dygnets kritiska tak kunde inte läsas; anropet går utan kritisk: {e}")
-        return False
+# 428: byggplanens huvud (också ägarens riktning). En byggplan har en egen pott (kritisk.bygg_kr_per_dygn).
+BYGGPLAN_HUVUD = re.compile(
+    r"^\[TEXTLÄGE\] \[BYGGPLAN [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\] ")
+
+
+def kritisk_tillaten(client, workspace, byggplan=False):
+    """363: dygnets tak för kritiska anrop är inte nått. Läses före varje anrop med zeus_kritisk_kvar (looparnas
+    pott, kritisk.kr_per_dygn) eller, för en byggplan, zeus_kritisk_kvar_bygg (byggplanernas pott, 428). Saknas
+    byggpotten (före 428) eller ger den fel läses zeus_kritisk_kvar som förut. Ett fel eller ett oläsligt svar ger
+    False: anropet går som vanligt, aldrig dyrare."""
+    data = None
+    if byggplan:
+        try:
+            data = (client.rpc("zeus_kritisk_kvar_bygg", {"p_workspace": workspace}).execute()).data
+        except Exception as e:
+            print(f"[warn] byggplanernas pott kunde inte läsas; looparnas pott läses: {e}")
+            data = None
+    if data is None:
+        try:
+            data = (client.rpc("zeus_kritisk_kvar", {"p_workspace": workspace}).execute()).data
+        except Exception as e:
+            print(f"[warn] dygnets kritiska tak kunde inte läsas; anropet går utan kritisk: {e}")
+            return False
     if isinstance(data, list) and len(data) == 1:
         data = data[0]
     return isinstance(data, dict) and data.get("tillat") is True
@@ -3184,7 +3199,8 @@ def make_vaxel_client(client, task, exekverare=None):
         slug = ws_rows[0]["slug"]
         projektledare = PROJEKTLEDARE_KRITISKT_HUVUD.match(task["goal"])
         if projektledare is None or (slug == "zeus" and projektledare_vackt(client, task.get("id"), projektledare[1])):
-            vaxel.kritisk_kontroll = lambda: kritisk_tillaten(client, slug)
+            byggplan = bool(BYGGPLAN_HUVUD.match(task["goal"]))
+            vaxel.kritisk_kontroll = lambda: kritisk_tillaten(client, slug, byggplan)
     return vaxel
 
 
