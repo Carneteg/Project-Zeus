@@ -92,6 +92,13 @@ class Migration431(unittest.TestCase):
     def test_sjalvtest_och_kontroll_efterat(self):
         self.assertIn("if st.alla <> 7 or st.gron <> 7 then", SQL)
         self.assertIn("array_fill(null::text, array[7])", SQL)
+        self.assertIn("godkänn av ny version med en obesvarad fråga från förra versionen godtogs", SQL)
+
+    def test_godkann_kraver_projektets_fragor(self):
+        start = SQL.index("create function public.zeus_produktforslag_svara_431(")
+        kropp = SQL[start:SQL.index("$fn$;", start)]
+        self.assertIn("where q.project_id = f.project_id and q.svar is null", kropp)
+        self.assertNotIn("q.forslag_id = f.id", kropp)
 
     def test_aterstallning(self):
         self.assertIn("återställningen skulle radera ägarens svar", ROLLBACK)
@@ -101,6 +108,8 @@ class Migration431(unittest.TestCase):
             self.assertIn("drop function if exists public.%s;" % fn, ROLLBACK)
         self.assertIn("delete from public.zeus_installningar where nyckel = 'produktforslag.aktiv';", ROLLBACK)
         self.assertLess(ROLLBACK.index("end $ater431$;"), ROLLBACK.index("drop "))
+        self.assertLess(ROLLBACK.index("begin;"), ROLLBACK.index("do $ater431$"))
+        self.assertTrue(ROLLBACK.rstrip().endswith("commit;"))
 
     def test_listorna(self):
         self.assertIn("431", STATUS["ej_i_drift"])

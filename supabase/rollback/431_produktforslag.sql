@@ -1,6 +1,7 @@
 -- Återställ 431: produktförslagsfasens funktioner, tabeller och inställning bort.
 -- Stoppar om ett förslag, en fråga eller en notis finns (då raderas ägarens svar; det kräver Tobias ja och en egen väg).
--- Kan köras igen. Inget annat rörs: 431 ersatte ingenting.
+-- Kan köras igen. Inget annat rörs: 431 ersatte ingenting. Allt i en transaktion, så vakten skyddar även i autocommit.
+begin;
 do $ater431$
 begin
   if to_regclass('public.zeus_produktforslag') is null then
@@ -27,3 +28,4 @@ drop table if exists public.zeus_produktforslag;
 drop function if exists public.zeus_produktforslag_vakt_431();
 drop function if exists public.zeus_produktforslag_aktiv_431();
 delete from public.zeus_installningar where nyckel = 'produktforslag.aktiv';
+commit;

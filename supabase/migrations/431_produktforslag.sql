@@ -83,7 +83,7 @@ create table zeus_produktforslag (
   krav jsonb not null check (jsonb_typeof(krav) = 'array' and jsonb_array_length(krav) between 1 and 5),
   ytor jsonb not null default '[]' check (jsonb_typeof(ytor) = 'array' and jsonb_array_length(ytor) <= 5),
   team jsonb not null default '[]' check (jsonb_typeof(team) = 'array' and jsonb_array_length(team) <= 3),
-  kostnad_sek numeric check (kostnad_sek is null or kostnad_sek >= 0),
+  kostnad_sek numeric check (kostnad_sek is null or (kostnad_sek >= 0 and kostnad_sek < 'NaN'::numeric)),
   tid_dagar int check (tid_dagar is null or tid_dagar between 0 and 365),
   andringar jsonb not null default '{}' check (jsonb_typeof(andringar) = 'object'),
   agarens_svar text check (agarens_svar in ('godkann', 'andra', 'nej')),
@@ -254,6 +254,7 @@ begin
   end if;
 
   perform pg_advisory_xact_lock(4310, hashtext(p_projekt::text));
+  -- Skillnaden räknas mot den senaste versionen som inte fick nej: ett avslaget förslag är ingen bas.
   select * into fore from zeus_produktforslag
    where project_id = p_projekt and status <> 'avslagen' order by version desc limit 1;
   perform set_config('zeus.produktforslag_fn', '1', true);
@@ -343,9 +344,11 @@ begin
   if p_svar = 'andra' and length(btrim(coalesce(p_kommentar, ''))) not between 3 and 1000 then
     raise exception 'zeus_spärr: skriv vad som ska ändras (3–1 000 tecken) (431)';
   end if;
+  -- Alla projektets obesvarade frågor räknas, också en som ställdes på en tidigare version eller utan förslag
+  -- (ett ämne frågas bara en gång per projekt, så frågan pekar på versionen där den ställdes).
   if p_svar = 'godkann' and exists (select 1 from zeus_produktforslag_fraga q
-                                     where q.forslag_id = f.id and q.svar is null) then
-    raise exception 'zeus_spärr: svara på förslagets frågor innan du godkänner (431)';
+                                     where q.project_id = f.project_id and q.svar is null) then
+    raise exception 'zeus_spärr: svara på projektets frågor innan du godkänner (431)';
   end if;
   v_status := case p_svar when 'godkann' then 'godkand' when 'andra' then 'andring' else 'avslagen' end;
   perform set_config('zeus.produktforslag_fn', '1', true);
@@ -467,7 +470,7 @@ declare
     '2. spärren: produktforslag.aktiv finns och är av; av nekar nytt förslag och ny fråga',
     '3. förslaget: giltigt förslag sparas med notis; fler än 5 krav, ett krav utan mått, två rader per roll och fel mockup-länk nekas',
     '4. versioner: en ny version ersätter det öppna förslaget och visar skillnaden (lagt till, borttaget, ändrat)',
-    '5. svaren: ändra kräver text, godkänn kräver besvarade frågor, ett besvarat förslag besvaras inte igen, ett nytt godkänt ersätter det gamla',
+    '5. svaren: ändra kräver text, godkänn kräver att projektets frågor är besvarade (även från förra versionen), ett besvarat förslag besvaras inte igen, ett nytt godkänt ersätter det gamla',
     '6. frågorna: samma ämne frågas inte igen; svaret sparas och blir avsikt när frågan har avsiktsnyckel',
     '7. vakten och ägarens session: direkt skrivning och radering nekas; ägarens vägar nekar utan ägarens session'];
   fel text[] := array_fill(null::text, array[7]);
@@ -608,6 +611,16 @@ begin
       fel[5] := coalesce(fel[5] || '; ', '') || 'godkänn med en obesvarad fråga godtogs';
     exception when others then null;
     end;
+    -- En fråga på v1 hindrar godkänn av v2 (ägaren bad om ändring, Zeus lade v2 utan att frågan besvarats).
+    perform zeus_produktforslag_svara_431(f1, 'andra', 'Lägg till en karta');
+    f2 := zeus_produktforslag_skapa_431(pid, jsonb_set(giltig, '{tid_dagar}', '4'));
+    begin
+      perform zeus_produktforslag_svara_431(f2, 'godkann', null);
+      fel[5] := coalesce(fel[5] || '; ', '') || 'godkänn av ny version med en obesvarad fråga från förra versionen godtogs';
+    exception when others then
+      if sqlerrm not like '%svara på projektets frågor%' then fel[5] := coalesce(fel[5] || '; ', '') || sqlerrm; end if;
+    end;
+    f1 := f2;
     r := zeus_produktforslag_fraga_svara_431(q1, 'Bara besökare nu, annonser senare');
     if r ->> 'avsikt_id' is null
        or not exists (select 1 from zeus_projekt_avsikt where project_id = pid and nyckel = 'intaktsmodell'
