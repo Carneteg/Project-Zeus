@@ -254,7 +254,21 @@ class Workflow(unittest.TestCase):
                                               "pull-requests": "read"})
         self.assertEqual(set(vag["outputs"]), {"databas", "trad", "bevis"})
         delar = self.jobb["databasdel"]
-        self.assertEqual(delar["needs"], "databasvag")
+        self.assertEqual(delar["needs"], ["databasvag", "databasgrund"])
+        # Basbilden (Tobias 2026-12-08): grunden byggs från tom databas i samma körning och återställs i delarna.
+        grund = self.jobb["databasgrund"]
+        self.assertEqual((grund["name"], grund["needs"], grund["if"]),
+                         ("Databaskedjan, grund", "databasvag", "needs.databasvag.outputs.databas == 'true'"))
+        (bygg,) = [s for s in grund["steps"] if s.get("run") == "sh tests/db/selftest.sh"]
+        self.assertEqual(bygg["env"]["SELFTEST_DEL"], "grund")
+        (upp,) = [s for s in grund["steps"] if "upload-artifact" in s.get("uses", "")]
+        (ned,) = [s for s in delar["steps"] if "download-artifact" in s.get("uses", "")]
+        self.assertEqual(upp["with"]["name"], ned["with"]["name"])
+        self.assertEqual(upp["with"]["path"], bygg["env"]["SELFTEST_BASBILD"])
+        (kor,) = [s for s in delar["steps"] if s.get("run") == "sh tests/db/selftest.sh"]
+        self.assertEqual(kor["env"]["SELFTEST_BASBILD"], ned["with"]["path"])
+        for s in (upp, ned):
+            self.assertRegex(s["uses"], r"@[0-9a-f]{40}$")
         self.assertEqual(delar["if"], "needs.databasvag.outputs.databas == 'true'")
 
     def test_varje_del_kor_selftest_med_sin_del_och_inget_steg_far_falla_tyst(self):
@@ -382,10 +396,11 @@ class Delning(unittest.TestCase):
         # Lägeskontrollens 17 fall har en egen tom databas och körs en gång i matrisen.
         lage = 'sh "$DIR/baslinje_lageskontroll.sh"'
         self.assertEqual(self.text.count(lage), 1)
-        self.assertIn(f'if [ "$DEL" = alla ] || [ "$DEL" = bas ]; then\n  {lage}\nfi', self.text)
-        # DEL läses i huvudet, vid lägeskontrollen, vid 271:s kopia, kring blocken och i slutet.
+        self.assertIn(f'if [ "$DEL" = alla ] || [ "$DEL" = bas ] || [ "$DEL" = grund ]; then\n  {lage}\nfi', self.text)
+        # DEL läses i huvudet, vid basbilden (4: alla bygger alltid själv, grund kräver en katalog, återställning utom
+        # i grund, sparande i grund), vid lägeskontrollen, vid 271:s kopia, kring blocken och i slutet.
         rader = [r for r in self.text.split("\n") if "$DEL" in r and not r.lstrip().startswith("#")]
-        self.assertEqual(len(rader), 11, rader)
+        self.assertEqual(len(rader), 15, rader)
 
     def test_okand_del_och_dubbelt_prov_stoppar_fore_databasen(self):
         import os
@@ -404,6 +419,18 @@ class Delning(unittest.TestCase):
             r = subprocess.run(["sh", str(kopia)], env=dict(env, SELFTEST_DEL="bas"), capture_output=True, text=True)
             self.assertEqual(r.returncode, 2, r.stderr)
             self.assertIn("står i mer än en del: 332", r.stderr)
+        # Basbilden: grund utan katalog stoppar före databasen, och en del med en ofullständig basbild stoppar innan
+        # något återställs (aldrig en tyst egen bas i stället).
+        r = subprocess.run(["sh", str(SELFTEST)], env=dict(env, SELFTEST_DEL="grund"), capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("kräver SELFTEST_BASBILD", r.stderr)
+        with tempfile.TemporaryDirectory() as tmp:
+            pathlib.Path(tmp, "kluster.sql").write_text("select 1;\n", encoding="utf-8")
+            for d in ("bas", "slut-1"):
+                r = subprocess.run(["sh", str(SELFTEST)], env=dict(env, SELFTEST_DEL=d, SELFTEST_BASBILD=tmp),
+                                   capture_output=True, text=True)
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertIn("basbilden saknar variabler.sh", r.stderr)
 
     def test_hoppa_valjer_ratt_prov_per_del_och_faller_pa_okant_prov(self):
         """Funktionen hoppa och slutkontrollen, körda som de står i selftest.sh men utan databas: för varje del

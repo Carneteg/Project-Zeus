@@ -69,8 +69,8 @@ DATABAS = (
     ("scripts/g0_mandat.sh", "391:s G0-prov i Kontrakt, slut-1"),
     ("sites-admin/src/js/05b-ide-produkttester.js", "läses direkt av scripts/g0_mandat.sh"),
     (".github/workflows/kontrakt.yml", "workflowen själv"),
-    ("tests/test_m3m4_scheduler_contract.py", "körs av tests/db/selftest.sh:781"),
-    ("tests/fixtures/skyddade_sokvagar_237.json", "läses av tests/db/selftest.sh:704"),
+    ("tests/test_m3m4_scheduler_contract.py", "körs av tests/db/selftest.sh:1014"),
+    ("tests/fixtures/skyddade_sokvagar_237.json", "läses av tests/db/selftest.sh:937"),
     ("tests/test_board_os.py", "importeras av tests/db/projektanalys_grind_319.py:17"),
     ("cloud/board_memo.py", "importeras av worker_v1_2.py, som laddas av tests/test_board_os.py"),
     ("cloud/project_context.py", "importeras av worker_v1_2.py:105 och granskning.py:14, som "

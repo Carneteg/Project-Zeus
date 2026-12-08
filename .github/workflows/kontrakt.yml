@@ -249,14 +249,60 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 -I scripts/ci_databas_behovs.py
 
+  # Basbilden (Tobias 2026-12-08, "Ja, bygg basbilden"): basen (alla migrationer med proven i nummerloopen och
+  # självtesterna, 30–45 minuter) byggdes förut i var och en av de fem delarna. Nu byggs den en gång från tom databas
+  # här, sparas som artefakt (pg_dumpall, skalets variabler och ett avtryck) och återställs i delarna, som först kräver
+  # att den återställda basen är byte för byte lika med den byggda (tests/db/selftest.sh, basbild_avtryck). Varje körning
+  # bygger alltså fortfarande hela historiken; ingen del läser en bas från en annan körning.
+  databasgrund:
+    name: Databaskedjan, grund
+    needs: databasvag
+    if: needs.databasvag.outputs.databas == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Testdatabasen utan fsync
+        run: >-
+          psql -v ON_ERROR_STOP=1 -c "alter system set fsync = off" -c "alter system set synchronous_commit = off"
+          -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
+      - name: Basen från tom databas, sparad som basbild
+        env:
+          ZEUS_M4A_CI_CONTAINER: ${{ job.services.postgres.id }}
+          SELFTEST_DEL: grund
+          SELFTEST_BASBILD: ${{ runner.temp }}/basbild
+        run: sh tests/db/selftest.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: basbild
+          path: ${{ runner.temp }}/basbild
+          retention-days: 1
+          if-no-files-found: error
+
   databasdel:
     name: Databaskedjan, del ${{ matrix.del }}
-    needs: databasvag
+    needs: [databasvag, databasgrund]
     # Det enda jobbet som kan hoppas över, och aldrig på natten. Kontrollen heter då inte som någon obligatorisk kontroll.
     # Bara true kör delarna; ett saknat beslut kör dem inte, men då är snabbspåret rött och jobbet databas rött.
     if: needs.databasvag.outputs.databas == 'true'
     runs-on: ubuntu-latest
-    # Varje del bygger sin egen bas (14–24 minuter) och kör sedan sin del: bas 24–43 minuter, slutdelarna 27–45
+    # Från 2026-12-08 återställer varje del basbilden från jobbet databasgrund i stället för att bygga basen själv.
+    # Historik: varje del byggde förut sin egen bas (14–24 minuter) och körde sedan sin del: bas 24–43 minuter, slutdelarna 27–45
     # (räknat på körningarna 45810756462, 45791480465 och 45801565237). En del som når gränsen ger rött i jobbet databas.
     # 2026-12-04 var löparna ungefär 1,7 gånger långsammare (basen 24 minuter mot 14) och slut-3 och slut-4 nådde 75
     # minuter på #1319 trots gröna prov. Tobias valde 2026-12-04 "Höj gränsen till 90" (som #922 för hela kedjan).
@@ -296,10 +342,15 @@ jobs:
       - name: G0-mandatets ordinarie kö och attest (391)
         if: matrix.del == 'slut-1'
         run: bash scripts/g0_mandat.sh
-      - name: Alla migrationer och zeus_selftest_*, del ${{ matrix.del }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: basbild
+          path: ${{ runner.temp }}/basbild
+      - name: Basbilden återställd och zeus_selftest_*, del ${{ matrix.del }}
         env:
           ZEUS_M4A_CI_CONTAINER: ${{ job.services.postgres.id }}
           SELFTEST_DEL: ${{ matrix.del }}
+          SELFTEST_BASBILD: ${{ runner.temp }}/basbild
         run: sh tests/db/selftest.sh
       # De tre samtidighetsproven körs mot kedjans databas i delen bas, som de gjorde efter hela selftest.sh.
       - name: Mandatreglernas lås med två samtidiga sessioner (099)

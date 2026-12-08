@@ -1,4 +1,12 @@
-# CI: ögonblicksbild av databaskedjans bas (Z0 steg 2, design, inte byggd)
+# CI: ögonblicksbild av databaskedjans bas (Z0 steg 2)
+
+**Byggd 2026-12-08 i en annan form än förslaget nedan** (Tobias: "Ja, bygg basbilden"). Basen byggs inte på natten och
+läses inte mellan körningar. I varje körning bygger jobbet `databasgrund` ("Databaskedjan, grund") basen en gång från tom
+databas (`SELFTEST_DEL=grund`), sparar den som artefakt (`pg_dumpall`, skalets variabler och ett avtryck) och de fem delarna
+återställer den (`SELFTEST_BASBILD`). En del godtar den återställda basen bara om avtrycket (md5 av `pg_dump --create` för
+varje databas och av de globala objekten) är lika med den byggda; annars rött. Varje körning prövar alltså fortfarande hela
+historiken från tom databas, och frågan i punkt 4 nedan uppstår inte. Besparingen är basen i fyra av fem delar (cirka
+4 × 30–45 minuter per kedja). Förslaget nedan står kvar som historik.
 
 Ägarbeslut 29/11 ("vi kör på din rekommendation"), punkt 1: basen byggs en gång per natt som ögonblicksbild, och PR:er återställer den och kör bara nya migrationer och självtester. Steg 1 (etiketten `klar-for-merge` och beviset för samma träd, [CI.md](CI.md)) är byggt; det här steget är skjutet till en egen PR, eftersom det ändrar vad kedjan bevisar och inte går att prova utan riktiga körningar.
 
