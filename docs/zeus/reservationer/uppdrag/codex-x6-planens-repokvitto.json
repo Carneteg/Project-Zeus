@@ -6,11 +6,11 @@
   "granskare": "fristående granskare",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "supabase/migrations/383_planens_repokvitto.sql, supabase/rollback/383_planens_repokvitto.sql, supabase/migrations/STATUS.json, tests/db/planens_repokvitto_383.sql, tests/db/selftest.sh, docs/zeus/overlamning/codex-x6-planens-repokvitto.md, cloud/provision.py, cloud/rpc_http.py, cloud/test_provision.py, tests/db/stoppad_omplanering_367.sh, tests/db/projektledare_verkstall_390.sh (bara valet av acceptansprov 3 på den historiska provbasen, samordnat efter #1230), tests/db/styrstopp_384.sh (bara det driftlika provet av 384 före 383), docs/zeus/AGARBESLUT.md, cloud/test_underlag_response_bounds.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, scripts/isolerat_prov.py (enbart befintlig installationsordning för 383 efter 333 och 363 i det isolerade provet)",
+  "skrivomrade": "supabase/migrations/383_planens_repokvitto.sql, supabase/rollback/383_planens_repokvitto.sql, supabase/migrations/STATUS.json, tests/db/planens_repokvitto_383.sql, tests/db/installationsordning_383.sh, tests/db/selftest.sh, docs/zeus/overlamning/codex-x6-planens-repokvitto.md, cloud/provision.py, cloud/rpc_http.py, cloud/test_provision.py, tests/db/stoppad_omplanering_367.sh, tests/db/projektledare_verkstall_390.sh (bara valet av acceptansprov 3 på den historiska provbasen, samordnat efter #1230), tests/db/styrstopp_384.sh (bara det driftlika provet av 384 före 383), docs/zeus/AGARBESLUT.md, cloud/test_underlag_response_bounds.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, scripts/isolerat_prov.py (enbart befintlig installationsordning för 383 efter 333 och 363 i det isolerade provet)",
   "klart": "Plan med saknat eller ändrat läskvitto nekas och exakt match godtas.",
   "beroenden": "250, 330 och X2 (370).",
   "kraver_tobias": "Hashbundet drift-ja.",
-  "lage": "Synkad med main efter 371 och 372. CI-fixturer rättade; fristående slutgranskning och CI återstår.",
+  "lage": "Uppföljning av #1187 på codex/x6-383-efter-425 enligt #143/7494910890. Båda installationsordningarna med 425, återställningen och oförenliga källpar provas isolerat.",
   "gren": "codex/x6-planens-repokvitto",
   "pr": 1187
 }

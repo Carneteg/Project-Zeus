@@ -1,0 +1,18 @@
+{
+  "id": "claude-flodesprov-437-20261208",
+  "vad": "Förslag 3: flödesprov mot publicerad adress (migration 437 och cloud/flodesprov.py).",
+  "kedjesteg": "K5 publicerad (verifiering)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "reserverad",
+  "skrivomrade": "supabase/migrations/437_flodesprov.sql, supabase/rollback/437_flodesprov.sql, tests/db/selftest_437.sh, cloud/flodesprov.py (ny), cloud/test_flodesprov.py (ny), cloud/projektpr.py (bara anropet efter 400:s prov), supabase/migrations/STATUS.json, docs/zeus/KRAVPROV.md",
+  "klart": "437 i drift med flodesprov.aktiv = false; ett flödesprov mot sandlådans adress går igenom och ett trasigt flöde underkänns.",
+  "beroenden": [
+    "claude-kravprov-435-20261208"
+  ],
+  "kraver_tobias": "Nej för bygget (Tobias val 2026-12-08: \"Förslag 1–3\"). Drift-ja enligt stående drift-ja utanför C-listan; ny RLS gör migrationen C-listad och kräver summabundet ja.",
+  "lage": "Reserverad 2026-12-08.",
+  "gren": "claude/flodesprov-437",
+  "pr": null
+}
