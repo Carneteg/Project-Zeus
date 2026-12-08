@@ -2,7 +2,7 @@
   "nummer": 434,
   "agare": "claude",
   "gren": "claude/stillestand-434",
-  "pr": null,
+  "pr": 1449,
   "syfte": "Självdiagnos vid stillestånd (Tobias 2026-12-08 \"Godkänner 1-4\", punkt 2 och 4): när ett anslutet projekt inte har rört sig på en timme avgör Zeus orsaken (nödstopp, ägarbeslut, körning som hänger, kvot, projektledaren nekas, byggkön, planhinder, väntan på en part), väntar ut kvoten i stället för att väcka projektledaren var femte minut, lyfter ett hinder hos en part en gång som ett info-ärende som projektledaren ser, och räknar episoderna per vecka (Claude-ingrepp som behövdes). Additiv: ny tabell, nya funktioner, två inställningar och ett cron-jobb; inga befintliga funktioner ersätts. Inte C-listad: stående drift-ja (AUTONOMI.md, Ändring 2026-12-07). Delad fil: supabase/migrations/STATUS.json.",
   "status": "reserverad"
 }
