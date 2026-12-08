@@ -23,7 +23,7 @@ function setup({tabeller={},fel={},aktiv=true,rpcSvar={},rpcFel=null,bekrafta=tr
   zeus_installningar:[{nyckel:'produktforslag.aktiv',varde:aktiv}],...tabeller};
  const fran=t=>{const q={_t:t};for(const m of ['select','eq','is','order','limit'])q[m]=()=>q;q.then=(res,rej)=>Promise.resolve(fel[t]?{data:null,error:fel[t]}:{data:data[t],error:null}).then(res,rej);return q;};
  const c=vm.createContext({document:{addEventListener:(k,fn)=>listeners[k]=fn},esc:s=>String(s).replace(/[&<>"']/g,ch=>'&#'+ch.charCodeAt(0)+';'),
-  tid:s=>s?String(s):'',kr:v=>v+' kr',$:id=>id==='vy'?vy:null,confirm:q=>{confirms.push(q);return bekrafta;},aktuellRutt:{id:rutt},
+  tid:s=>s?String(s):'',kr:v=>v+' kr',$:id=>id==='vy'?vy:null,confirm:q=>{confirms.push(q);return bekrafta;},aktuellRutt:{id:rutt},valtProjekt:null,
   sb:{from:fran,rpc:async(n,a)=>{calls.push([n,{...a}]);return rpcFel?{data:null,error:rpcFel}:{data:rpcSvar[n],error:null};}}});
  for(const f of ['05-schema.js','67-produktforslag.js'])vm.runInContext(readJs(f),c);
  return {c,calls,confirms,listeners,vy,data,rutor};
@@ -36,6 +36,12 @@ module.exports=(async()=>{
  assert.match(h,/1 ny notis/);assert.match(h,/data-pfo-last="alla"/);
  assert.match(h,/Svara på 1 fråga ovan innan du kan godkänna/);assert.match(h,/data-pfo-svar="godkann" disabled/);
  assert.match(h,/Ändrat sedan version 1/);assert.match(h,/Visa karta/);assert.match(h,/Visa vattenstånd/);
+ // Byter ägaren projekt medan ett svar pågår ritas inte det gamla projektets förslag under det nya.
+ {const y=setup();let slapp;y.c.sb.rpc=async(n,a)=>{y.calls.push([n,{...a}]);await new Promise(r=>slapp=r);return {data:{id:q1},error:null};};
+  vm.runInContext("valtProjekt='"+pid+"'",y.c);await vm.runInContext('vyProduktforslag',y.c)(pid);
+  await submit(y,form('fraga',{pfoFraga:q1},'Bara besökare nu','pfoSvar-'+q1));assert.equal(y.calls.length,1);
+  vm.runInContext("valtProjekt='99999999-9999-4999-8999-999999999999'",y.c);y.vy.innerHTML='<p>B</p>';
+  slapp();await new Promise(r=>setTimeout(r,20));assert.equal(y.vy.innerHTML,'<p>B</p>');}
  // Mockup: bara https blir länk.
  x.c.pfoFlik='mockup';vm.runInContext("pfoFlik='mockup';pfoRita()",x.c);h=x.vy.innerHTML;
  assert.match(h,/href="https:\/\/claude\.ai\/artifact\/x"/);assert.doesNotMatch(h,/javascript:/);assert.match(h,/ingen mockup än/);

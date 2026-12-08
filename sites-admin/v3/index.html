@@ -16184,7 +16184,7 @@ function pfoFragaHtml(q){
  let h='<p class="pfo-etikett">Zeus fråga'+(q.amne?' · '+esc(q.amne):'')+'</p><p><b>'+esc(q.fraga)+'</b></p>'
   +(q.varfor?'<p class="dampad">Varför: '+esc(q.varfor)+'</p>':'');
  if(besvarad)h+='<p class="pfo-svar">Ditt svar: '+esc(q.svar)+' <span class="dampad">· '+esc(tid(q.svarad_at))+(q.avsikt_nyckel?' · sparat som projektets avsikt':'')+'</span></p>';
- else h+='<form class="pfo-form" data-pfo-form="fraga" data-pfo-fraga="'+esc(q.id)+'"><label class="dold" for="pfoSvar-'+esc(q.id)+'">Ditt svar</label>'
+ else h+='<form class="pfo-form" data-pfo-form="fraga" data-pfo-fraga="'+esc(q.id)+'"><label class="karta-dold" for="pfoSvar-'+esc(q.id)+'">Ditt svar</label>'
   +'<textarea id="pfoSvar-'+esc(q.id)+'" rows="2" maxlength="1000" required placeholder="Svara med egna ord"></textarea>'
   +'<button class="knapp" type="submit"'+(pfoUpptagen?' disabled':'')+'>Svara</button></form>';
  return pfoZeusRad(h,besvarad?'':'pfo-vantar');
@@ -16286,7 +16286,7 @@ async function vyProduktforslag(projekt){
  const vy=$('vy');
  if(!(typeof projekt==='string'&&PFO_UUID_RE.test(projekt))){vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a>.</div>';return;}
  const gen=++pfoGen,d=await pfoLas(projekt);
- if(gen!==pfoGen||aktuellRutt&&aktuellRutt.id!=='projekt/forslag')return;
+ if(gen!==pfoGen||aktuellRutt&&aktuellRutt.id!=='projekt/forslag'||valtProjekt&&valtProjekt!==projekt)return;
  pfoData=d;
  pfoVisa(vy,d);
 }
