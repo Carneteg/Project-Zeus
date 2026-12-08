@@ -630,7 +630,7 @@ class CLista(unittest.TestCase):
         jobb = re.findall(r"^  [a-z_-]+:\n    name: (.+)$", wf, re.M)
         # Databaskedjans hjälpjobb (snabbspåret och matrisens delar) är inte obligatoriska: jobbet databas samlar dem
         # under det obligatoriska namnet (tests/test_ci_databas_behovs.py, Workflow).
-        hjalp = {"Databaskedjan, snabbspår", "Databaskedjan, del ${{ matrix.del }}"}
+        hjalp = {"Databaskedjan, snabbspår", "Databaskedjan, grund", "Databaskedjan, del ${{ matrix.del }}"}
         self.assertEqual(len(jobb), len(am.OBLIGATORISKA) + len(hjalp))
         self.assertEqual(set(jobb) - hjalp, set(am.OBLIGATORISKA))
         self.assertTrue(hjalp <= set(jobb))
@@ -1413,7 +1413,7 @@ class PausVidRodNatt(unittest.TestCase):
 
     def test_l3_raden_vid_rod_natt_namnger_jobben_och_korningen(self):
         ut = self.assert_pausad({"schedule": [natt(7, "failure")]})
-        self.assertIn("en röd natt i vilket jobb som helst i Kontrakt (python, sites, databasvag, databasdel, databas, vaxel) pausar", ut)
+        self.assertIn("en röd natt i vilket jobb som helst i Kontrakt (python, sites, databasvag, databasgrund, databasdel, databas, vaxel) pausar", ut)
         self.assertIn("https://github.com/Carneteg/Project-Zeus/actions/runs/7", ut)
         for text in ("manuell", "workflow_dispatch"):
             self.assertNotIn(text, ut)

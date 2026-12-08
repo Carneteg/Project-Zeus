@@ -1,0 +1,16 @@
+{
+  "id": "claude-beslutskort-klartext",
+  "vad": "Tobias 2026-12-08: besluten i Kommandobryggan (v3, Beslut) går inte att förstå. Varje ägarbeslut visas i klartext: rubrik, varför, Zeus rekommendation, vad Ja och Nej leder till; hashar, länkar, ID:n och PR-nummer under Detaljer. Bara klienten, ingen migration.",
+  "kedjesteg": "Ägarens beslutsyta (Kommandobryggan v3)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-granskare på exakt head",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "sites-admin/v3/src/js/41a-beslut-klartext.js (ny), sites-admin/v3/src/js/41-beslut.js, sites-admin/v3/src/css/04-mission-control.css, sites-admin/v3/index.html (byggd), sites-admin/test-v3-beslut-klartext.cjs (ny), sites-admin/test-v3-beslut-kort.cjs, docs/LESSONS.md, docs/zeus/reservationer/uppdrag/claude-beslutskort-klartext.json (ny)",
+  "klart": "Alla korttyper i Beslutskön visar klartext; originaltexten står i Detaljer; provet grönt i Kontrakt; mergad och publicerad från main.",
+  "beroenden": [],
+  "kraver_tobias": "Nej (teknisk klientändring). Före/efter godkänt av Tobias 2026-12-08 17:31.",
+  "lage": "PR öppen.",
+  "gren": "claude/beslutskort-klartext",
+  "pr": 1450
+}
