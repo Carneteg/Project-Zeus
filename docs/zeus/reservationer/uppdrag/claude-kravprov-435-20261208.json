@@ -1,0 +1,16 @@
+{
+  "id": "claude-kravprov-435-20261208",
+  "vad": "Förslag 1: låsta kravprov (migration 435, kravprovsordern, spärren mot tests/krav/ i cloud/projektpr.py, mallens kravkörare).",
+  "kedjesteg": "K4 bygge (kvalitet)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "reserverad",
+  "skrivomrade": "supabase/migrations/435_kravprov.sql, supabase/rollback/435_kravprov.sql, tests/db/selftest_435.sh, cloud/kravprov.py (ny), cloud/test_kravprov.py (ny), cloud/projektpr.py (bara spärren och utfallet), projektmall/tests/krav/kor.mjs (ny), projektmall/.github/workflows/ci.yml, supabase/migrations/STATUS.json, docs/zeus/KRAVPROV.md",
+  "klart": "435 i drift med kravprov.aktiv = false, självtest grönt, och ett prov i sandlådan visar att en byggare som ändrar tests/krav/ stoppas.",
+  "beroenden": [],
+  "kraver_tobias": "Nej för bygget (Tobias val 2026-12-08: \"Förslag 1–3\"). Drift-ja enligt stående drift-ja utanför C-listan; ny RLS gör migrationen C-listad och kräver summabundet ja.",
+  "lage": "Reserverad 2026-12-08.",
+  "gren": "claude/kravprov-435",
+  "pr": null
+}

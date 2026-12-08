@@ -209,7 +209,7 @@ class Workflow(unittest.TestCase):
             self.assertIn("nyare push", r.stdout)
         r = _kor_steg(steg, "success", "true", "failure")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("::error title=Databaskedjan::En del av databaskedjan är röd", r.stdout)
+        self.assertIn("::error title=Databaskedjan::Grunden eller en del av databaskedjan är röd", r.stdout)
 
     def test_gron_notis_bara_nar_delarna_kordes(self):
         """Notisen är beviset som en senare körning läser; den får bara finnas när alla delar kördes gröna."""
@@ -244,18 +244,37 @@ class Workflow(unittest.TestCase):
         self.assertIn("ci_databas_behovs.py", steg["run"])
         self.assertEqual(steg["env"], {"BEFORE": "${{ github.event.before }}",
                                        "PR_HEAD": "${{ github.event.pull_request.head.sha }}",
-                                       "ETIKETTER": "${{ toJSON(github.event.pull_request.labels.*.name) }}",
+                                       "SATT_ETIKETT": "${{ github.event.action == 'labeled' && "
+                                                       "github.event.label.name || '' }}",
+                                       "PR_NR": "${{ github.event.pull_request.number }}",
+                                       "PR_REF": "${{ github.event.pull_request.head.ref }}",
                                        "GH_TOKEN": "${{ github.token }}"})
-        self.assertEqual(vag["permissions"], {"contents": "read", "actions": "read", "checks": "read"})
+        # pull-requests (2026-12-08): utan den hittar push till main aldrig PR:en och därmed aldrig beviset.
+        self.assertEqual(vag["permissions"], {"contents": "read", "actions": "read", "checks": "read",
+                                              "pull-requests": "read"})
         self.assertEqual(set(vag["outputs"]), {"databas", "trad", "bevis"})
         delar = self.jobb["databasdel"]
-        self.assertEqual(delar["needs"], "databasvag")
+        self.assertEqual(delar["needs"], ["databasvag", "databasgrund"])
+        # Basbilden (Tobias 2026-12-08): grunden byggs från tom databas i samma körning och återställs i delarna.
+        grund = self.jobb["databasgrund"]
+        self.assertEqual((grund["name"], grund["needs"], grund["if"]),
+                         ("Databaskedjan, grund", "databasvag", "needs.databasvag.outputs.databas == 'true'"))
+        (bygg,) = [s for s in grund["steps"] if s.get("run") == "sh tests/db/selftest.sh"]
+        self.assertEqual(bygg["env"]["SELFTEST_DEL"], "grund")
+        (upp,) = [s for s in grund["steps"] if "upload-artifact" in s.get("uses", "")]
+        (ned,) = [s for s in delar["steps"] if "download-artifact" in s.get("uses", "")]
+        self.assertEqual(upp["with"]["name"], ned["with"]["name"])
+        self.assertEqual(upp["with"]["path"], bygg["env"]["SELFTEST_BASBILD"])
+        (kor,) = [s for s in delar["steps"] if s.get("run") == "sh tests/db/selftest.sh"]
+        self.assertEqual(kor["env"]["SELFTEST_BASBILD"], ned["with"]["path"])
+        for s in (upp, ned):
+            self.assertRegex(s["uses"], r"@[0-9a-f]{40}$")
         self.assertEqual(delar["if"], "needs.databasvag.outputs.databas == 'true'")
 
     def test_varje_del_kor_selftest_med_sin_del_och_inget_steg_far_falla_tyst(self):
         delar = self.jobb["databasdel"]
         self.assertIs(delar["strategy"]["fail-fast"], False)
-        self.assertLessEqual(delar["timeout-minutes"], 120)
+        self.assertLessEqual(delar["timeout-minutes"], 180)
         self.assertNotIn("continue-on-error", delar)
         korningar = [(s["run"], s.get("if")) for s in delar["steps"] if s.get("run", "").startswith("sh ")]
         self.assertEqual(korningar, [("sh tests/db/selftest.sh", None),
@@ -377,10 +396,11 @@ class Delning(unittest.TestCase):
         # Lägeskontrollens 17 fall har en egen tom databas och körs en gång i matrisen.
         lage = 'sh "$DIR/baslinje_lageskontroll.sh"'
         self.assertEqual(self.text.count(lage), 1)
-        self.assertIn(f'if [ "$DEL" = alla ] || [ "$DEL" = bas ]; then\n  {lage}\nfi', self.text)
-        # DEL läses i huvudet, vid lägeskontrollen, vid 271:s kopia, kring blocken och i slutet.
+        self.assertIn(f'if [ "$DEL" = alla ] || [ "$DEL" = bas ] || [ "$DEL" = grund ]; then\n  {lage}\nfi', self.text)
+        # DEL läses i huvudet, vid basbilden (4: alla bygger alltid själv, grund kräver en katalog, återställning utom
+        # i grund, sparande i grund), vid lägeskontrollen, vid 271:s kopia, kring blocken och i slutet.
         rader = [r for r in self.text.split("\n") if "$DEL" in r and not r.lstrip().startswith("#")]
-        self.assertEqual(len(rader), 11, rader)
+        self.assertEqual(len(rader), 15, rader)
 
     def test_okand_del_och_dubbelt_prov_stoppar_fore_databasen(self):
         import os
@@ -399,6 +419,18 @@ class Delning(unittest.TestCase):
             r = subprocess.run(["sh", str(kopia)], env=dict(env, SELFTEST_DEL="bas"), capture_output=True, text=True)
             self.assertEqual(r.returncode, 2, r.stderr)
             self.assertIn("står i mer än en del: 332", r.stderr)
+        # Basbilden: grund utan katalog stoppar före databasen, och en del med en ofullständig basbild stoppar innan
+        # något återställs (aldrig en tyst egen bas i stället).
+        r = subprocess.run(["sh", str(SELFTEST)], env=dict(env, SELFTEST_DEL="grund"), capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("kräver SELFTEST_BASBILD", r.stderr)
+        with tempfile.TemporaryDirectory() as tmp:
+            pathlib.Path(tmp, "kluster.sql").write_text("select 1;\n", encoding="utf-8")
+            for d in ("bas", "slut-1"):
+                r = subprocess.run(["sh", str(SELFTEST)], env=dict(env, SELFTEST_DEL=d, SELFTEST_BASBILD=tmp),
+                                   capture_output=True, text=True)
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertIn("basbilden saknar variabler.sh", r.stderr)
 
     def test_hoppa_valjer_ratt_prov_per_del_och_faller_pa_okant_prov(self):
         """Funktionen hoppa och slutkontrollen, körda som de står i selftest.sh men utan databas: för varje del
@@ -504,8 +536,12 @@ class RiktigDiff(unittest.TestCase):
         _git(self.repo, "mv", "supabase/migrations/351_x.sql", "docs/zeus/351_x.sql")
         _git(self.repo, "commit", "-q", "-m", "flytt")
         self.assertIn("supabase/migrations/351_x.sql", cdb.andrade_filer(self.repo))
-        r, ut = self.kor(ETIKETTER='["klar-for-merge"]')
+        # Utan token kan taket inte räknas: fail-closed, tak (rött), aldrig en körning.
+        r, ut = self.kor(SATT_ETIKETT="klar-for-merge")
         self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(ut, "databas=tak\n")
+        # kedja-extra (Tobias) kör utan att räkna taket.
+        r, ut = self.kor(SATT_ETIKETT="kedja-extra")
         self.assertEqual(ut, "databas=true\n")
         # Z0: utan etiketten väntar kedjan (rött), den hoppas aldrig över.
         r, ut = self.kor()
@@ -593,8 +629,17 @@ class FalskGitHub:
     (kontrollerat 2026-11-29 mot körning 46262765959: check run-id = jobb-id, notisen blir en annotation med
     annotation_level notice, title och message; körningens path är .github/workflows/kontrakt.yml)."""
 
-    def __init__(self, trad=TRAD):
+    def __init__(self, trad=TRAD, kedjor=0, grund=0):
         self.anrop = []
+        # Tidigare körningar på PR:en (taket): kedjor körningar där delarna startade, en där de hoppades över, en på
+        # en annan PR med samma gren och körningen själv (GITHUB_RUN_ID 7), som inte räknas.
+        self.pr_korningar = ([{"id": 500 + i, "pull_requests": [{"number": 1500}]} for i in range(kedjor)]
+                             # grund körningar där bara grunden kördes (röd eller avbruten) och delarna hoppades över.
+                             + [{"id": 700 + i, "pull_requests": [{"number": 1500}]} for i in range(grund)]
+                             + [{"id": 600, "pull_requests": [{"number": 1500}]},
+                                {"id": 601, "pull_requests": [{"number": 9}]}, {"id": 7, "pull_requests": []},
+                                # I kön: jobben läses inte (assert nedan).
+                                {"id": 602, "status": "queued", "pull_requests": [{"number": 1500}]}])
         self.check_runs = [{"id": JOBB, "name": NAMN, "app": {"slug": "github-actions"}, "status": "completed",
                             "conclusion": "success", "head_sha": HEAD_SHA}]
         self.annotationer = {JOBB: [
@@ -635,6 +680,27 @@ class FalskGitHub:
         m = re.fullmatch(r"/actions/runs/(\d+)", path)
         if m:
             return self.korningar[int(m.group(1))]
+        m = re.fullmatch(r"/actions/workflows/kontrakt.yml/runs\?event=pull_request&branch=([^&]+)&per_page=100&page=1",
+                         path)
+        if m:
+            assert m.group(1) == "claude%2Fx", m.group(1)
+            return {"workflow_runs": self.pr_korningar}
+        m = re.fullmatch(r"/actions/runs/(\d+)/jobs\?filter=all&per_page=100", path)
+        if m:
+            k = int(m.group(1))
+            assert k not in (7, 601, 602), "körningen själv, en annan PR och en körning i kön läses inte"
+            if 700 <= k < 800:
+                return {"jobs": [{"name": "Databaskedjan, grund", "conclusion": ("failure", "cancelled")[k % 2],
+                                  "started_at": "2026-12-08T05:00:00Z", "runner_id": 5},
+                                 {"name": "Databaskedjan, del bas", "conclusion": "skipped", "runner_id": None}]}
+            startad = 500 <= k < 600
+            return {"jobs": [{"name": "Databaskedjan, grund", "conclusion": "success" if startad else "skipped",
+                              "runner_id": 3 if startad else None},
+                             {"name": "Databaskedjan, del bas", "conclusion": "success" if startad else "skipped",
+                              "started_at": "2026-12-08T05:00:00Z", "runner_id": 4 if startad else None},
+                             # Avbruten i kön: starttid men ingen löpare, räknas inte (granskningen av 281bab6d).
+                             {"name": "Databaskedjan, del slut-1", "conclusion": "cancelled",
+                              "started_at": "2026-12-08T05:00:00Z", "runner_id": None}]}
         m = re.fullmatch(r"/actions/runs/(\d+)/attempts/(\d+)/jobs\?per_page=100", path)
         if m:
             return {"jobs": self.forsok[(int(m.group(1)), int(m.group(2)))]}
@@ -658,6 +724,12 @@ class Vag(unittest.TestCase):
             (("pull_request", True, E, False), "true"),
             (("pull_request", True, ["annan"] + E, False), "true"),
             (("pull_request", True, [], True), "redan"),
+            (("pull_request", True, E, False, True), "tak"),
+            (("pull_request", True, E, True, True), "redan"),
+            (("pull_request", True, ["kedja-extra"], False, True), "true"),
+            (("pull_request", True, ["kedja-extra"], False), "true"),
+            (("push", True, [], False, True), "true"),
+            (("schedule", True, E, False, True), "true"),
             (("pull_request", True, E, True), "redan"),
             (("push", True, [], False), "true"),
             (("push", True, [], True), "redan"),
@@ -678,12 +750,33 @@ class Vag(unittest.TestCase):
             for et in ([], ["klar-for-merge"], ["x"]):
                 for b in (False, True):
                     with self.subTest(h=h, et=et, b=b):
-                        ut = cdb.vag(h, True, et, b)
-                        self.assertNotEqual(ut, "false")
-                        if ut == "redan":
-                            self.assertTrue(b)
-                        if not b and h == "pull_request":
-                            self.assertEqual(ut, "true" if "klar-for-merge" in et else "vantar")
+                        for tak in (False, True):
+                            ut = cdb.vag(h, True, et, b, tak)
+                            self.assertNotEqual(ut, "false")
+                            if ut == "redan":
+                                self.assertTrue(b)
+                            if not b and h == "pull_request":
+                                vantat = ("tak" if tak else "true") if "klar-for-merge" in et else "vantar"
+                                self.assertEqual(ut, vantat)
+
+    def test_taket_raknas_ur_github_och_ar_fail_closed(self):
+        """Tobias 2026-12-08: högst TAK körningar per PR. Räkningen stannar vid taket; varje fel ger None (= taket)."""
+        self.assertEqual(cdb.TAK, 3)
+        self.assertEqual(cdb.EXTRA, "kedja-extra")
+        for kedjor, vantat in ((0, 0), (1, 1), (2, 2), (3, 3), (7, 3)):
+            with self.subTest(kedjor=kedjor):
+                self.assertEqual(cdb.kedjor_pa_pr(FalskGitHub(kedjor=kedjor), REPO_NAMN, 1500, "claude/x", 7), vantat)
+        # En röd och en avbruten grund utan startade delar räknas också (granskningen av f870f6f6).
+        for kedjor, grund, vantat in ((0, 1, 1), (0, 2, 2), (1, 2, 3), (0, 5, 3)):
+            with self.subTest(kedjor=kedjor, grund=grund):
+                self.assertEqual(cdb.kedjor_pa_pr(FalskGitHub(kedjor=kedjor, grund=grund), REPO_NAMN, 1500, "claude/x", 7),
+                                 vantat)
+        gh = FalskGitHub(kedjor=1)
+        gh.fel = OSError("nät")
+        self.assertIsNone(cdb.kedjor_pa_pr(gh, REPO_NAMN, 1500, "claude/x", 7))
+        self.assertIsNone(cdb.kedjor_pa_pr(lambda p: {"x": 1}, REPO_NAMN, 1500, "claude/x", 7))
+        for nr, ref in ((0, "claude/x"), (None, "claude/x"), (1500, "")):
+            self.assertIsNone(cdb.kedjor_pa_pr(FalskGitHub(), REPO_NAMN, nr, ref, 7))
 
     def test_etiketter_las_fail_closed(self):
         self.assertEqual(cdb.etiketter('[\n  "klar-for-merge",\n  "x"\n]'), ["klar-for-merge", "x"])
@@ -818,7 +911,8 @@ class Simulering(unittest.TestCase):
         env.update({"GITHUB_EVENT_NAME": handelse, "GITHUB_OUTPUT": ut, "GITHUB_REPOSITORY": REPO_NAMN,
                     "GH_TOKEN": "falsk", "PR_HEAD": HEAD_SHA if handelse == "pull_request" else "",
                     "BEFORE": fore if handelse == "push" else "",
-                    "ETIKETTER": json_dumps(etiketter) if handelse == "pull_request" else "null"})
+                    "SATT_ETIKETT": (etiketter or [""])[0] if handelse == "pull_request" else "",
+                    "PR_NR": "1500", "PR_REF": "claude/x", "GITHUB_RUN_ID": "7"})
         gh = gh or FalskGitHub(trad="d" * 40)
         cwd = os.getcwd()
         try:
@@ -842,9 +936,15 @@ class Simulering(unittest.TestCase):
         fall = [
             ("PR, databasändring, ingen etikett (opened/synchronize)", "pull_request", [], None, "vantar", 1),
             ("PR, databasändring, annan etikett (labeled)", "pull_request", ["dokumentation"], None, "vantar", 1),
-            ("PR, databasändring, klar-for-merge (labeled eller synchronize)", "pull_request", ["klar-for-merge"],
-             None, "true", 0),
-            ("PR, samma träd redan grönt, ny etikett (labeled)", "pull_request", ["klar-for-merge", "x"], gron_gh,
+            ("PR, databasändring, klar-for-merge sätts (labeled), ingen tidigare kedja", "pull_request",
+             ["klar-for-merge"], None, "true", 0),
+            ("PR, databasändring, klar-for-merge sätts, 2 tidigare kedjor", "pull_request", ["klar-for-merge"],
+             lambda: FalskGitHub(trad="d" * 40, kedjor=2), "true", 0),
+            ("PR, databasändring, klar-for-merge sätts, 3 tidigare kedjor (taket)", "pull_request",
+             ["klar-for-merge"], lambda: FalskGitHub(trad="d" * 40, kedjor=3), "tak", 1),
+            ("PR, databasändring, kedja-extra över taket", "pull_request", ["kedja-extra"],
+             lambda: FalskGitHub(trad="d" * 40, kedjor=5), "true", 0),
+            ("PR, samma träd redan grönt, ny etikett (labeled)", "pull_request", ["klar-for-merge"], gron_gh,
              "redan", 0),
             ("PR, samma träd redan grönt, ingen etikett (omkörning)", "pull_request", [], gron_gh, "redan", 0),
             ("push till main, samma träd grönt på PR:en", "push", None, gron_gh, "redan", 0),

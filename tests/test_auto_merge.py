@@ -630,7 +630,7 @@ class CLista(unittest.TestCase):
         jobb = re.findall(r"^  [a-z_-]+:\n    name: (.+)$", wf, re.M)
         # Databaskedjans hjälpjobb (snabbspåret och matrisens delar) är inte obligatoriska: jobbet databas samlar dem
         # under det obligatoriska namnet (tests/test_ci_databas_behovs.py, Workflow).
-        hjalp = {"Databaskedjan, snabbspår", "Databaskedjan, del ${{ matrix.del }}"}
+        hjalp = {"Databaskedjan, snabbspår", "Databaskedjan, grund", "Databaskedjan, del ${{ matrix.del }}"}
         self.assertEqual(len(jobb), len(am.OBLIGATORISKA) + len(hjalp))
         self.assertEqual(set(jobb) - hjalp, set(am.OBLIGATORISKA))
         self.assertTrue(hjalp <= set(jobb))
@@ -688,7 +688,10 @@ class EfterMerge(unittest.TestCase):
         gh, z = FakeGitHub(checks=[]), FakeZeus()
         am.bevaka(gh, gh, z, None, self.lage(30), NU)
         self.assertEqual(z.anrop, [])
-        am.bevaka(gh, gh, z, None, self.lage(121), NU)
+        # Databasdelen får 180 minuter (2026-12-08): 190 minuter utan CI är ingen paus, 196 är det.
+        am.bevaka(gh, gh, z, None, self.lage(190), NU)
+        self.assertEqual(z.anrop, [])
+        am.bevaka(gh, gh, z, None, self.lage(196), NU)
         self.assertEqual(z.anrop[0][:4], ("main_ci", 41, "saknas", None))
 
     def test_avbrutet_beslut_rapporteras_eller_atergar(self):
@@ -1063,9 +1066,9 @@ class SeriellUppdatering(unittest.TestCase):
         self.assertNotIn(("verifierad_head", "f552", ny), z.anrop)
 
     def test_hangd_ci_haller_inte_turen(self):
-        """M1 (granskningen av 5490cd2a): den senaste kontrollen startade för mer än 125 min sedan: turen släpps."""
+        """M1 (granskningen av 5490cd2a): den senaste kontrollen startade för mer än 185 min sedan: turen släpps."""
         ny = "c" * 40
-        for minuter, haller in ((124, True), (126, False), (None, False)):
+        for minuter, haller in ((184, True), (186, False), (None, False)):
             with self.subTest(minuter=minuter):
                 korande = [dict(r, status="in_progress", conclusion=None,
                                 started_at=startad(minuter) if minuter else None)
@@ -1152,9 +1155,9 @@ class SeriellUppdatering(unittest.TestCase):
                 self.assertEqual(gren.uppdaterad, [])
 
     def test_avslutad_ny_kontroll_haller_inte_turen_at_en_hangd(self):
-        """Qodo på 300acfea (Q3): en kontroll som körs sedan 130 min och en klar som startade för 5 min sedan."""
+        """Qodo på 300acfea (Q3): en kontroll som körs sedan 190 min och en klar som startade för 5 min sedan."""
         ny = "c" * 40
-        korande = [dict(r, status="in_progress", conclusion=None, started_at=startad(130))
+        korande = [dict(r, status="in_progress", conclusion=None, started_at=startad(190))
                    if r["name"] == am.OBLIGATORISKA[0] else dict(r, started_at=startad(5)) for r in GRONA]
         prs = {551: pr(mergeable_state="behind"), 552: pr(head={"sha": ny})}
         gh, skriv, z, gren = self.miljo(prs, checks_per_sha={ny: korande})
@@ -1410,7 +1413,7 @@ class PausVidRodNatt(unittest.TestCase):
 
     def test_l3_raden_vid_rod_natt_namnger_jobben_och_korningen(self):
         ut = self.assert_pausad({"schedule": [natt(7, "failure")]})
-        self.assertIn("en röd natt i vilket jobb som helst i Kontrakt (python, sites, databasvag, databasdel, databas, vaxel) pausar", ut)
+        self.assertIn("en röd natt i vilket jobb som helst i Kontrakt (python, sites, databasvag, databasgrund, databasdel, databas, vaxel) pausar", ut)
         self.assertIn("https://github.com/Carneteg/Project-Zeus/actions/runs/7", ut)
         for text in ("manuell", "workflow_dispatch"):
             self.assertNotIn(text, ut)

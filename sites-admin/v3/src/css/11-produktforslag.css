@@ -1,0 +1,29 @@
+/* Projekt → Produktförslag (431): samtal till vänster, förhandsvisning till höger (skissen i PandaOS-stil). */
+.pfo-yta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+@media (max-width:900px){.pfo-yta{grid-template-columns:1fr}}
+.pfo-samtal{display:flex;flex-direction:column;gap:10px}
+.pfo-rad{display:flex;gap:10px;align-items:flex-start}
+.pfo-du{justify-content:flex-end}
+.pfo-avatar{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--zeus-bg);color:var(--zeus);font-weight:700}
+.pfo-bubbla{background:var(--yta-2);border:1px solid var(--kant);border-radius:var(--radie);padding:10px 12px;max-width:100%}
+.pfo-du .pfo-bubbla{background:var(--projekt-bg);border-color:transparent}
+.pfo-vantar .pfo-bubbla{border-color:var(--du-kant-2);background:var(--du-ton)}
+.pfo-etikett{font-size:.8rem;color:var(--dampad);margin:0 0 4px}
+.pfo-svar{color:var(--projekt)}
+.pfo-form{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.pfo-form textarea{width:100%;font:inherit;border:1px solid var(--kant);border-radius:var(--radie-s);padding:6px 8px;background:var(--yta);color:var(--text)}
+.pfo-knappar{display:flex;gap:8px;flex-wrap:wrap}
+.pfo-meddelande{background:var(--zeus-bg);color:var(--zeus);border-radius:var(--radie-s);padding:6px 10px}
+.pfo-flikar{display:flex;gap:4px;border-bottom:1px solid var(--kant);margin-bottom:10px;flex-wrap:wrap}
+.pfo-flik{background:none;border:0;border-bottom:2px solid transparent;padding:6px 10px;font:inherit;color:var(--dampad);cursor:pointer}
+.pfo-flik[aria-selected="true"]{color:var(--text);border-bottom-color:var(--zeus)}
+.pfo-skillnad{border:1px solid var(--kant);border-radius:var(--radie-s);padding:8px 12px;margin-bottom:10px}
+.pfo-skillnad ul{list-style:none;padding:0;margin:0}
+.pfo-plus{color:var(--ok)}
+.pfo-minus{color:var(--fel);text-decoration:line-through}
+.pfo-andrat{color:var(--varning)}
+.pfo-notiser ul{margin:6px 0 0}
+/* Genvägen i projektets meny är ingen tredje flik: mindre, med pil, och understruken när den är vald. */
+.projekt-genvag{font-size:.9em;color:var(--lank);padding-left:6px}
+.projekt-genvag::before{content:"↳ ";color:var(--dampad)}
+.projekt-genvag[aria-current="page"]{text-decoration:underline}

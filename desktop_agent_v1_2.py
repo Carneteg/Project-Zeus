@@ -32,6 +32,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import anthropic
@@ -1711,6 +1712,29 @@ def compact_history(history, keep_last_full=2):
     return head + recent[-keep_last_full:]
 
 
+def _granska_omplanering_250(summary, granska_plan):
+    """Pröva samma JSON-block som 250 sedan läser ur uppdragets oförändrade resultat."""
+    block = re.search(r"```json\s*(\{.*\})\s*```", summary, re.DOTALL) if isinstance(summary, str) else None
+    if block is None:
+        return ("FAILED: Omplaneringen saknar ett läsbart JSON-block. Lämna hela objektet i "
+                "finish_task.summary mellan ```json och tre avslutande backticks (```).")
+
+    def ogiltig_konstant(token):
+        raise ValueError(token)  # jsonb tar inte emot NaN eller Infinity som JSON-tal.
+
+    try:
+        plan = json.loads(block[1], parse_constant=ogiltig_konstant)
+    except (ValueError, RecursionError):
+        return "FAILED: Omplaneringens JSON-block går inte att tolka. Lämna ett enda giltigt JSON-objekt."
+    delar = plan.get("delar")
+    if not isinstance(delar, list) or not 1 <= len(delar) <= 20:
+        return 'FAILED: Omplaneringens JSON-objekt måste innehålla "delar" som en lista med 1–20 delar.'
+    # 384 läser det första inhägnade blocket oavsett skiftläge. Ge den just 250:s objekt.
+    # Bakåtcitat i JSON-strängar får inte misstolkas som blockets slut av 384.
+    regelunderlag = "```json\n" + block[1].replace("`", r"\u0060") + "\n```"
+    return granska_plan(regelunderlag)
+
+
 def _is_baseline_goal(goal):
     return bool(re.match(r"^\[TEXTLÄGE\] \[PROJEKTANALYS [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\]", goal))
 
@@ -1927,13 +1951,16 @@ def _project_decision_format_error(summary):
         raise ValueError(token)  # PostgreSQL rejects NaN and infinity in JSON.
 
     try:
-        decision = json.loads(block[1], parse_constant=reject_constant)
-    except (ValueError, RecursionError):
+        decision = json.loads(block[1], parse_constant=reject_constant, parse_float=Decimal)
+    except (ValueError, ArithmeticError, RecursionError):
         return invalid
     required = {"atgard", "belagg", "motivering", "kostnad_sek", "uppfoljning_at"}
     missing = sorted(required.difference(decision))
     if missing:
         return "Beslutsförslagets JSON-block saknar fält: " + ", ".join(missing)
+    cost = decision["kostnad_sek"]
+    if isinstance(cost, bool) or not isinstance(cost, (int, Decimal)) or cost < 0:
+        return "Ange kostnad_sek som ett JSON-tal större än eller lika med noll."
     if decision.get("atgard") == "bestall_byggorder":
         evidence = decision.get("belagg")
         if not isinstance(evidence, list) or not any(
@@ -2400,6 +2427,8 @@ def _run_agent(
         "completed_actions": [],
         "remaining_requirements": [GOAL_REF],
         "do_not_repeat": [],
+        # Remember missing paths when their tool results age out of the history.
+        "saknade_repo_sokvagar": [],
         "verification_needed": [],
         "repeated_action_count": 0,
         "loop_detected": False,
@@ -2674,10 +2703,17 @@ def _run_agent(
                     "summary": args["summary"],
                     "task_state": task_state,
                 }
+            summary = args.get("summary")
             regelbrist = None
             if plan_regelkontroll is not None:
                 try:
-                    regelbrist = plan_regelkontroll(args["summary"])
+                    if not isinstance(summary, str):
+                        regelbrist = "FAILED: Lämna hela planförslaget som en textsträng i finish_task.summary."
+                        summary = ""  # Inget textresultat att spara om alla rättningsförsök tar slut.
+                    elif re.match(r"^\[TEXTLÄGE\] \[OMPLANERA [0-9a-f-]{36}\]", goal):
+                        regelbrist = _granska_omplanering_250(summary, plan_regelkontroll)
+                    else:
+                        regelbrist = plan_regelkontroll(summary)
                 except Exception as exc:
                     # The rule check is code and should never fail; if it does,
                     # the independent verifier still runs as before.
@@ -2750,11 +2786,11 @@ def _run_agent(
                 emit("verification_exhausted", {
                     "attempts": task_state["verification_attempts"],
                     "feedback": verification["feedback"],
-                    "summary": args["summary"],
+                    "summary": summary,
                 })
                 return {
                     "status": "verification_failed",
-                    "summary": args["summary"],
+                    "summary": summary,
                     "feedback": verification["feedback"],
                     "verification_exhausted": True,
                     "task_state": task_state,
@@ -2822,6 +2858,17 @@ def _run_agent(
             failed_signature = {"action": call.name, "arguments": args}
             if failed_signature not in task_state["do_not_repeat"]:
                 task_state["do_not_repeat"].append(failed_signature)
+                path = args.get("sokvag")
+                message = result.get("message")
+                if (call.name == "repo_las" and isinstance(path, str) and len(path) <= 400
+                        and isinstance(message, str) and message.startswith(f"{path} finns inte i repot vid ")
+                        and message.endswith(". Använd repo_lista; gissa aldrig en sökväg.")):
+                    # Keep fixed facts and advice, not arbitrary tool-output text.
+                    task_state["saknade_repo_sokvagar"].append({
+                        "sokvag": path,
+                        "orsak": "Filen saknas på den aktuella repoversionen.",
+                        "rad": "Använd repo_lista för att se tillgängliga sökvägar.",
+                    })
         else:
             if call.name not in task_state["completed_actions"]:
                 task_state["completed_actions"].append(call.name)

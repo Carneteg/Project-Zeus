@@ -958,6 +958,41 @@
       "kalla": "Stående drift-ja enligt AUTONOMI.md, ändring 2026-12-07 (Tobias 2026-12-07 18.42 CET, ordagrant: \"gör steg 1 och 2\"). 425 rör inget på C-listan och är inte destruktiv. Summan är SQL-filen på main d2f4b6be (PR #1404, squash efter fristående Deltagranskning GODKÄNN på exakt head dbfd07d8 och grön obligatorisk CI inklusive databaskedjan med 425:s slutprov). 425: projektledaren agerar på tekniska kort. Ändras SQL krävs ny post med ny summa. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "b87f4c0417820b0322638bb859210905d12674f41bb00810b435af69e6f903e7",
       "rollback_sha256": "2b991f0008b697e400c505a37108cf0e2743831db2e7e431cdc6246c8cc8902e"
+    },
+    "428": {
+      "datum": "2026-12-07",
+      "citat": "Drift-ja 428",
+      "kalla": "Tobias i projektets tidslinje 2026-12-07 19:02 UTC (20:02 CET), val på beslutskortet \"Ge drift-ja för 428 (bygge 500 kr, loopar 30 kr)?\": \"Drift-ja 428\", med SQL-summan ac262e33ae09914cf6786e3b320280b0e31db04424d650a37c5d71dd235f1312 angiven på kortet. C-listad (budgettak), så summabundet ja. Summan är SQL-filen på main 3f7be18d (PR #1417, squash efter fristående GODKÄNN och deltagranskning GODKÄNN på exakt head 1651a12f, grön obligatorisk CI; G0-simuleringen röd av 383 och grön lokalt utan 425, merge på Tobias val \"Merga på lokalt G0-prov\" 2026-12-08 01:45 UTC). Driften startas först när ingen zeus-cloud-run med äldre sha än 3f7be18d köar eller körs (#1417 kommentar 7494745734). Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "ac262e33ae09914cf6786e3b320280b0e31db04424d650a37c5d71dd235f1312",
+      "rollback_sha256": "449ff587170b2acd57dbb5880d285ccbcc1c0ef2de6667c0507df125ccb50dea"
+    },
+    "426": {
+      "datum": "2026-12-08",
+      "citat": "Drift-ja 426 b4a76df0",
+      "kalla": "Tobias i projektets tidslinje 2026-12-08 07:02 UTC (08:02 CET), val på beslutskortet \"Ge nytt drift-ja för den rättade 426 (SQL-summa b4a76df0...)?\": \"Drift-ja 426 b4a76df0\". Ersätter hans ja 05:58 UTC till c319728b, som inte längre gäller: SQL-filen rättades i PR #1430 (370:s väntan och föregångarlänken efter #1406 kommentar 7488362136; fristående GODKÄNN på exakt head 673da9a9). Ägarbeslutet bakom 426 är Tobias svar 2026-12-07 \"Ja, inom budget och mål (Recommended)\" och \"Tekniska utredningar till Zeus (Recommended)\". Summan är SQL-filen i #1430; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "b4a76df010e6841b39bb65ec992607166276a6762a4e1e718b7e69739abcaed9",
+      "rollback_sha256": "8244e427d9fad9696352e0efb67c90d693ed5b4fde7943fa35706ba0a441a8ce"
+    },
+    "429": {
+      "datum": "2026-12-08",
+      "citat": "gör steg 1 och 2",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). 429 rör inget på C-listan och är inte destruktiv: den tar bort antaganden med blanksteg (prosa) i zeus_byggdel_kallhinder (Tobias 2026-12-08 03:09 svensk tid: \"Fixa vatten del 4, skall inte kräva fil\") och rättar numreringstexten i zeus_byggstopp_text_425. Grindarna: fristående GODKÄNN på exakt head 374d572e (PR #1424, deltagranskning efter merge av main; första granskningen på c98b87eb och cdad85ae), grön obligatorisk CI och grön databaskedja med 429:s slutprov på den headen, mergad till main som cfd7e01c. Summan är SQL-filen på main cfd7e01c; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "6aac9e0046f359a3ad18ac131730487853ad6a2b02935794684fa4e875847a75",
+      "rollback_sha256": "9d0e9ca831e71bd9dd0c621acd171dde11d34b5169a33592de9046737214037d"
+    },
+    "431": {
+      "datum": "2026-12-08",
+      "citat": "Ja, driftsätt 431",
+      "kalla": "Tobias i projektets tråd 2026-12-08 14:43 UTC, val på beslutskortet \"Får 431 (produktförslagsfasens databas) driftsättas i Zeus?\": \"Ja, driftsätt 431\", med SQL-summan 6f3b878d… och rollback 5039484e… angivna på kortet. C-listad (nya RLS-policyer), så summabundet ja. Summan är SQL-filen på main 13a627bc (PR #1437, squash efter fristående GODKÄNN och deltagranskning GODKÄNN på exakt head 8ed6de78, grön obligatorisk CI). Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "6f3b878d7dd8e457810a7e12768adaa29740b113b43a43caa9aead31c51011d5",
+      "rollback_sha256": "5039484e3fdc98ec5760c71a506a6e7c8b7c6c3a4a44659f164a6615904c9846"
+    },
+    "436": {
+      "datum": "2026-12-08",
+      "citat": "gör steg 1 och 2",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). 436 rör inget på C-listan och är inte destruktiv: ny inställning byggbarhet.aktiv (av), två nya funktioner och en exakt textinsättning i zeus_byggdel_kallhinder som bara verkar med spärren på (Tobias 2026-12-08 17:48 UTC: \"Förslag 1–3\"). Grindarna: fristående GODKÄNN på exakt head da84d130 (PR #1447, två deltagranskningar efter beteendeprovet), grön obligatorisk CI och grön databaskedja på den headen, mergad till main som 335b9397. Summan är SQL-filen på main 335b9397; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "4920a2304b84aec69a48cf7f8a7b095eae16b5cbdd636937ed7425a6ece58e33",
+      "rollback_sha256": "9289677aee94375378bd102900d4b10d857ebbc07b35025810a6a5d68dc6f2b2"
     }
   },
   "readback_environment_audit": {

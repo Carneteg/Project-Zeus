@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_produktforslag_fraga_svara.args.v1.json",
+  "title": "RPC zeus_produktforslag_fraga_svara(): ägarens svar på Zeus fråga (431)",
+  "description": "Bara ägaren. Svaret sparas på frågan; har frågan en avsiktsnyckel sparas det också som ägarens avsikt (265). Ett besvarat ämne frågas aldrig igen.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_fraga",
+    "p_svar"
+  ],
+  "properties": {
+    "p_fraga": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "p_svar": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    }
+  }
+}

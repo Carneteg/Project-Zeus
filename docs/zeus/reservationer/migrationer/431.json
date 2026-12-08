@@ -1,0 +1,8 @@
+{
+  "nummer": 431,
+  "agare": "claude",
+  "gren": "claude/produktforslag-431",
+  "pr": 1437,
+  "syfte": "Produktförslagsfasen, datamodell bakom spärr: zeus_produktforslag (version, vad, för vem, högst 5 funktioner, ingår inte, högst 5 mätbara krav, ytor med mockup, teamets rader, kostnad), frågor och svar (zeus_produktforslag_fraga; svar med avsiktsnyckel också som ägarens avsikt i 265), ägarens RPC:er (godkänn, ändra, nej, svara) och zeus_agarnotis. Inställningen produktforslag.aktiv = false. Rör inte byggkedjan. C-listad (ny RLS): Tobias summabundna drift-ja.",
+  "status": "reserverad"
+}
