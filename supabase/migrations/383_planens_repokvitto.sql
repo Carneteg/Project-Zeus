@@ -138,11 +138,15 @@ declare
   f regprocedure := 'public.zeus_projekt_kallrepo(uuid)'::regprocedure;
   v text := pg_get_functiondef(f);
   fore constant text := '43d873ed4eebb1575adfe22750d59f5e';
-  efter text;
-  v_byggplan regprocedure := 'public.zeus_byggplan_kalla_327(jsonb)'::regprocedure;
-  v_test regprocedure := 'public.zeus_selftest_kallrepo_import_330()'::regprocedure;
-  v_test_kalla text := pg_get_functiondef(v_test);
-  fore_byggplan constant text := '293098611e9dcbee8b59138dc074cb4c';
+  efter constant text := '1d20d90b132ec8b26d49bc13a173b2dc';
+  plan regprocedure := 'public.zeus_byggplan_kalla_327(jsonb)'::regprocedure;
+  prov regprocedure := 'public.zeus_selftest_kallrepo_import_330()'::regprocedure;
+  -- 330 bär 327:s ursprungliga kontrollsumma även efter 425, som lägger till en andra.
+  plan_fore constant text := '293098611e9dcbee8b59138dc074cb4c';
+  plan_efter constant text := 'b2d8e67a045cf919b7c25aba8260efaf';
+  plan_425_fore constant text := '52de19078d0bf309ed82a4f5a6c9e0bc';
+  plan_425_efter constant text := '4e23f9276c4cb432c35cfd58e39b25d1';
+  par record;
   tillagg constant text := $kod$  -- 383: privat repo för läsning före första plan-ja.
   union all
   select k.repo from zeus_planrepo_383 k
@@ -154,16 +158,22 @@ declare
                       and (i.sjalv or i.importerad or i.repo is distinct from k.repo))
 $kod$;
 begin
-  if md5(v) <> fore then raise exception '383: oväntad version av källgrinden före installation'; end if;
-  execute replace(v, '  limit 1', tillagg || '  limit 1');
-  efter := md5(pg_get_functiondef(f));
-  if md5(pg_get_functiondef(v_byggplan)) <> fore_byggplan
-     or strpos(v_test_kalla, fore_byggplan) = 0
-     or strpos(v_test_kalla, fore) = 0 then
-    raise exception '383: oväntad version av planens källkontroll eller importens självtest';
+  select * into par from (values
+    (plan_fore, plan_efter, 'a0e7c42dc732af613e8e132200460e73', '051237b6ecdc9989d6ce13e4270614d9'),
+    (plan_425_fore, plan_425_efter, '624eacba63d3d714e7354411d413c76f', 'a8567a12fc75b6e9534bfffa25efba04')
+  ) p(plan_fore, plan_efter, prov_fore, prov_efter)
+  where p.plan_fore = md5(pg_get_functiondef(plan)) and p.prov_fore = md5(pg_get_functiondef(prov));
+  if not found or md5(v) <> fore then
+    raise exception '383: oväntad källgrind eller källpar för 327 och 330 före installation';
   end if;
-  execute replace(pg_get_functiondef(v_byggplan), fore, efter);
-  execute replace(replace(v_test_kalla, fore, efter), fore_byggplan, md5(pg_get_functiondef(v_byggplan)));
+  execute replace(v, '  limit 1', tillagg || '  limit 1');
+  execute replace(pg_get_functiondef(plan), fore, efter);
+  execute replace(replace(replace(pg_get_functiondef(prov), fore, efter),
+                          plan_fore, plan_efter), plan_425_fore, plan_425_efter);
+  if md5(pg_get_functiondef(f)) <> efter or md5(pg_get_functiondef(plan)) <> par.plan_efter
+     or md5(pg_get_functiondef(prov)) <> par.prov_efter then
+    raise exception '383: oväntade källor efter installation';
+  end if;
 end
 $kallrepo383$;
 

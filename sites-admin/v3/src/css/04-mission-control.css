@@ -71,6 +71,8 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 .beslut .huvud{border-bottom-color:var(--glas-kant)}
 .beslut .vid-ja,.beslut .vid-nej{font-size:13px;padding-left:12px;border-left:2px solid var(--glas-kant)}
 .beslut .vid-ja{border-left-color:var(--ok)}.beslut .vid-nej{border-left-color:var(--fel)}
+.beslut .beslut-rek{font-size:14px;margin:6px 0}
+.beslut-teknik{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:4px 0 8px;font-size:12px}.beslut-teknik dd{margin:0;word-break:break-all}
 .lada-vid .vid-ja,.lada-vid .vid-nej{font-size:13px;padding-left:12px;border-left:2px solid var(--glas-kant)}
 .lada-vid .vid-ja{border-left-color:var(--ok)}.lada-vid .vid-nej{border-left-color:var(--fel)}
 .lada-vid{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}
