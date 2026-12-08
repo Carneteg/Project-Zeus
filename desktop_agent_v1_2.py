@@ -2367,6 +2367,8 @@ def _run_agent(
         "completed_actions": [],
         "remaining_requirements": [GOAL_REF],
         "do_not_repeat": [],
+        # Remember missing paths when their tool results age out of the history.
+        "saknade_repo_sokvagar": [],
         "verification_needed": [],
         "repeated_action_count": 0,
         "loop_detected": False,
@@ -2792,6 +2794,17 @@ def _run_agent(
             failed_signature = {"action": call.name, "arguments": args}
             if failed_signature not in task_state["do_not_repeat"]:
                 task_state["do_not_repeat"].append(failed_signature)
+                path = args.get("sokvag")
+                message = result.get("message")
+                if (call.name == "repo_las" and isinstance(path, str) and len(path) <= 400
+                        and isinstance(message, str) and message.startswith(f"{path} finns inte i repot vid ")
+                        and message.endswith(". Använd repo_lista; gissa aldrig en sökväg.")):
+                    # Keep fixed facts and advice, not arbitrary tool-output text.
+                    task_state["saknade_repo_sokvagar"].append({
+                        "sokvag": path,
+                        "orsak": "Filen saknas på den aktuella repoversionen.",
+                        "rad": "Använd repo_lista för att se tillgängliga sökvägar.",
+                    })
         else:
             if call.name not in task_state["completed_actions"]:
                 task_state["completed_actions"].append(call.name)
