@@ -36,7 +36,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 427:3 423:3 435:3 428:4 426:4 425:4 411:2 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 427:3 423:3 439:3 428:4 426:4 425:4 411:2 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -495,10 +495,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 428 (dygnstaket delat i byggplanernas och looparnas pott) ersätter 363:s zeus_kritisk_kvar och spärr, och 363 finns
   # inte i basen; prövas på en egen driftlik bas med 363 i slutprovet (tests/db/kritisk_pottar_428.sh).
   if [ "$(basename "$f")" = "428_kritisk_pottar.sql" ]; then continue; fi
-  # 435 (en [KRITISK] planering får omförsök efter ett nekat förslag i toppklassens familj) ändrar 409:s
+  # 439 (en [KRITISK] planering får omförsök efter ett nekat förslag i toppklassens familj) ändrar 409:s
   # zeus_plan_omforsok_356 och 400:s och 409:s självtester; 356, 400 och 409 finns inte i basen. Prövas på 409:s driftlika
-  # bas i slutprovet (tests/db/kritisk_omforsok_435.sh).
-  if [ "$(basename "$f")" = "435_kritisk_plan_omforsok.sql" ]; then continue; fi
+  # bas i slutprovet (tests/db/kritisk_omforsok_439.sh).
+  if [ "$(basename "$f")" = "439_kritisk_plan_omforsok.sql" ]; then continue; fi
   # 423 (supportens bugg till verifierad rättning) bygger på 415 och 417 och prövas på en egen driftlik bas i slutprovet
   # (tests/db/support_rattning_423.sh).
   if [ "$(basename "$f")" = "423_support_rattning.sql" ]; then continue; fi
@@ -2950,12 +2950,12 @@ if hoppa 428; then :; elif ! sh "$DIR/kritisk_pottar_428.sh" "$DB"; then echo "p
 # rader, beteendet 13/13, gröna sviter förblir gröna, återställningen ger före-lägets schema och nio mutationer fälls
 # (tests/db/support_rattning_423.sh).
 if hoppa 423; then :; elif ! sh "$DIR/support_rattning_423.sh" "$DB"; then echo "prov 423 misslyckades" >&2; fail=1; fi
-# 435: ett nekat planförslag i en [KRITISK] planering får ett nytt försök inom 356:s tak, fast toppklassens familj nekades
+# 439: ett nekat planförslag i en [KRITISK] planering får ett nytt försök inom 356:s tak, fast toppklassens familj nekades
 # (pantinsamlingen 2026-12-08). På samma driftlika bas som 409:s slutprov, med 409: självtestet 4/4 utan rader, en andra
 # installation stoppas, beteendet 5/5 (samma familj ger omförsök via omforsok_356 med orsaken i målet, inget färskt val
 # krävs, utan [KRITISK] eller med en familj utanför toppen som förut, taket, inget ägarreserverat), gröna sviter förblir
-# gröna och återställningen ger före-lägets schema (tests/db/kritisk_omforsok_435.sh).
-if hoppa 435; then :; elif ! sh "$DIR/kritisk_omforsok_435.sh" "$DB"; then echo "prov 435 misslyckades" >&2; fail=1; fi
+# gröna och återställningen ger före-lägets schema (tests/db/kritisk_omforsok_439.sh).
+if hoppa 439; then :; elif ! sh "$DIR/kritisk_omforsok_439.sh" "$DB"; then echo "prov 439 misslyckades" >&2; fail=1; fi
 
 # 426: en plan som bara läggs om av tekniska skäl godkänns av Zeus själv inom samma mål, krav och budget, och tekniska
 # utredningar går till projektledaren (ägaren 2026-12-07). På en egen driftlik bas med 419 och 424: självtestet 6/6 utan
