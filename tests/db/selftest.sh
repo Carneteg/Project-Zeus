@@ -115,6 +115,9 @@ if [ -n "$BILD" ] && [ "$DEL" != grund ]; then
     printf 'byggd:\n%s\nåterställd:\n%s\n' "$(cat "$BILD/avtryck.txt")" "$basbild_nu" >&2
     exit 1
   fi
+  # pg_dumpall tar inte med planerarens statistik; utan den kan proven efter återställningen gå långsammare
+  # (granskningen av f870f6f6: slut-4 100 min mot 65–78 med egen bas).
+  vacuumdb --all --analyze-only --quiet || { echo "basbilden: analyze efter återställningen misslyckades" >&2; exit 1; }
   . "$BILD/variabler.sh"
   fail=0
   aterstalld=1

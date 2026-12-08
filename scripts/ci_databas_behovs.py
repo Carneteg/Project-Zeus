@@ -162,6 +162,7 @@ TAK = 3
 # Namnen i kontrakt.yml (tests/test_ci_databas_behovs.py håller dem lika med workflowen).
 NAMN = "Migrationer och självtester (Postgres 16 med Supabase-stubbar)"
 DELNAMN = "Databaskedjan, del %s"
+GRUNDNAMN = "Databaskedjan, grund"
 DELAR = ("bas", "slut-1", "slut-2", "slut-3", "slut-4")
 WORKFLOW = ".github/workflows/kontrakt.yml"
 # Notisen som jobbet databas skriver bara när alla delar kördes och var gröna (kontrakt.yml). Den blir en annotation på
@@ -208,8 +209,9 @@ def vag(handelse: str, behovs: bool, etiketter_: list[str], har_bevis: bool, tak
 
 def kedjor_pa_pr(get, repo: str, nr: int, ref: str, korning: int | None) -> int | None:
     """Hur många körningar av kontrakt.yml (pull_request) på PR:en nr som har startat kedjans delar, utom körningen
-    korning själv. En del räknas som startad när jobbet "Databaskedjan, del ..." fick en löpare (runner_id) och inte är
-    skipped (ett jobb som avbröts i kön kan ha starttid utan att ha körts, granskningen av 281bab6d);
+    korning själv. Kedjan räknas som startad när jobbet "Databaskedjan, grund" eller ett jobb "Databaskedjan, del ..."
+    fick en löpare (runner_id) och inte är skipped; grunden räknas själv, eftersom en röd eller avbruten grund hoppar
+    över delarna men kostar sina minuter (granskningen av f870f6f6). Ett jobb räknas inte om det var skipped (ett jobb som avbröts i kön kan ha starttid utan att ha körts, granskningen av 281bab6d);
     en avbruten kedja räknas också (minuterna är betalda). Räkningen slutar vid TAK. None om något inte går att läsa."""
     if not (REPO_NAMN.fullmatch(repo or "") and type(nr) is int and nr > 0 and isinstance(ref, str) and ref):
         return None
@@ -234,7 +236,8 @@ def kedjor_pa_pr(get, repo: str, nr: int, ref: str, korning: int | None) -> int 
                 alla = jobb.get("jobs") if isinstance(jobb, dict) else None
                 if not isinstance(alla, list):
                     return None
-                if any(isinstance(j, dict) and str(j.get("name", "")).startswith("Databaskedjan, del ")
+                if any(isinstance(j, dict) and (str(j.get("name", "")).startswith("Databaskedjan, del ")
+                                                or j.get("name") == GRUNDNAMN)
                        and j.get("conclusion") != "skipped" and j.get("runner_id") for j in alla):
                     antal += 1
                     if antal >= TAK:

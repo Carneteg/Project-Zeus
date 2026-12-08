@@ -209,7 +209,7 @@ class Workflow(unittest.TestCase):
             self.assertIn("nyare push", r.stdout)
         r = _kor_steg(steg, "success", "true", "failure")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("::error title=Databaskedjan::En del av databaskedjan är röd", r.stdout)
+        self.assertIn("::error title=Databaskedjan::Grunden eller en del av databaskedjan är röd", r.stdout)
 
     def test_gron_notis_bara_nar_delarna_kordes(self):
         """Notisen är beviset som en senare körning läser; den får bara finnas när alla delar kördes gröna."""
@@ -629,11 +629,13 @@ class FalskGitHub:
     (kontrollerat 2026-11-29 mot körning 46262765959: check run-id = jobb-id, notisen blir en annotation med
     annotation_level notice, title och message; körningens path är .github/workflows/kontrakt.yml)."""
 
-    def __init__(self, trad=TRAD, kedjor=0):
+    def __init__(self, trad=TRAD, kedjor=0, grund=0):
         self.anrop = []
         # Tidigare körningar på PR:en (taket): kedjor körningar där delarna startade, en där de hoppades över, en på
         # en annan PR med samma gren och körningen själv (GITHUB_RUN_ID 7), som inte räknas.
         self.pr_korningar = ([{"id": 500 + i, "pull_requests": [{"number": 1500}]} for i in range(kedjor)]
+                             # grund körningar där bara grunden kördes (röd eller avbruten) och delarna hoppades över.
+                             + [{"id": 700 + i, "pull_requests": [{"number": 1500}]} for i in range(grund)]
                              + [{"id": 600, "pull_requests": [{"number": 1500}]},
                                 {"id": 601, "pull_requests": [{"number": 9}]}, {"id": 7, "pull_requests": []},
                                 # I kön: jobben läses inte (assert nedan).
@@ -687,8 +689,14 @@ class FalskGitHub:
         if m:
             k = int(m.group(1))
             assert k not in (7, 601, 602), "körningen själv, en annan PR och en körning i kön läses inte"
+            if 700 <= k < 800:
+                return {"jobs": [{"name": "Databaskedjan, grund", "conclusion": ("failure", "cancelled")[k % 2],
+                                  "started_at": "2026-12-08T05:00:00Z", "runner_id": 5},
+                                 {"name": "Databaskedjan, del bas", "conclusion": "skipped", "runner_id": None}]}
             startad = 500 <= k < 600
-            return {"jobs": [{"name": "Databaskedjan, del bas", "conclusion": "success" if startad else "skipped",
+            return {"jobs": [{"name": "Databaskedjan, grund", "conclusion": "success" if startad else "skipped",
+                              "runner_id": 3 if startad else None},
+                             {"name": "Databaskedjan, del bas", "conclusion": "success" if startad else "skipped",
                               "started_at": "2026-12-08T05:00:00Z", "runner_id": 4 if startad else None},
                              # Avbruten i kön: starttid men ingen löpare, räknas inte (granskningen av 281bab6d).
                              {"name": "Databaskedjan, del slut-1", "conclusion": "cancelled",
@@ -758,6 +766,11 @@ class Vag(unittest.TestCase):
         for kedjor, vantat in ((0, 0), (1, 1), (2, 2), (3, 3), (7, 3)):
             with self.subTest(kedjor=kedjor):
                 self.assertEqual(cdb.kedjor_pa_pr(FalskGitHub(kedjor=kedjor), REPO_NAMN, 1500, "claude/x", 7), vantat)
+        # En röd och en avbruten grund utan startade delar räknas också (granskningen av f870f6f6).
+        for kedjor, grund, vantat in ((0, 1, 1), (0, 2, 2), (1, 2, 3), (0, 5, 3)):
+            with self.subTest(kedjor=kedjor, grund=grund):
+                self.assertEqual(cdb.kedjor_pa_pr(FalskGitHub(kedjor=kedjor, grund=grund), REPO_NAMN, 1500, "claude/x", 7),
+                                 vantat)
         gh = FalskGitHub(kedjor=1)
         gh.fel = OSError("nät")
         self.assertIsNone(cdb.kedjor_pa_pr(gh, REPO_NAMN, 1500, "claude/x", 7))

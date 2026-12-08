@@ -293,6 +293,8 @@ jobs:
           path: ${{ runner.temp }}/basbild
           retention-days: 1
           if-no-files-found: error
+          # En omkörning av hela körningen bygger grunden igen och skriver över försökets basbild.
+          overwrite: true
 
   databasdel:
     name: Databaskedjan, del ${{ matrix.del }}
@@ -405,7 +407,7 @@ jobs:
             echo "::error title=Databaskedjan avbruten::Körningen avbröts innan kedjan var klar, vanligen för att en nyare push till PR:en ersatte den (cancel-in-progress). Det säger inget om proven; kedjan är bara inte grön på den här headen. Se körningen för den nya headen, och delarnas loggar om någon del hann bli röd före avbrottet."
             exit 1
           else
-            echo "::error title=Databaskedjan::En del av databaskedjan är röd eller saknas. Se jobben Databaskedjan, del ..."
+            echo "::error title=Databaskedjan::Grunden eller en del av databaskedjan är röd eller saknas. Se jobben Databaskedjan, grund och Databaskedjan, del ..."
             exit 1
           fi
 

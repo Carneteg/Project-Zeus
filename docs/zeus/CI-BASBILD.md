@@ -7,8 +7,11 @@ databas (`SELFTEST_DEL=grund`), sparar den som artefakt (`pg_dumpall`, skalets v
 katalog, funktionernas källtext, rättigheter, policyer, triggrar, sekvenser och varje tabells rader, md5 per databas) är
 lika med den byggda; annars rött. Inte `pg_dump`-text: återställningen skriver om vyers och CHECK-villkors uttryck och
 ägarens rättigheter, så samma innehåll gav annan text (lokal prövning 2026-12-08). Varje körning prövar alltså fortfarande hela
-historiken från tom databas, och frågan i punkt 4 nedan uppstår inte. Besparingen är basen i fyra av fem delar (cirka
-4 × 30–45 minuter per kedja). Förslaget nedan står kvar som historik.
+historiken från tom databas, och frågan i punkt 4 nedan uppstår inte. Mätt i körning 48028267239 (f870f6f6): grunden 25 minuter, återställningen
+cirka 10 sekunder per del i stället för cirka 24 minuter egen bas, alltså cirka 5 × 24 − 25 ≈ 95 fakturerade minuter
+mindre per kedja. Proven efter återställningen gick i den körningen långsammare än med egen bas (slut-4 100 minuter
+mot 65–78); därför kör delarna `vacuumdb --analyze-only` efter återställningen. Besparingen räknas om efter några
+körningar. Grunden räknas mot taket på tre kedjor per PR. Förslaget nedan står kvar som historik.
 
 Ägarbeslut 29/11 ("vi kör på din rekommendation"), punkt 1: basen byggs en gång per natt som ögonblicksbild, och PR:er återställer den och kör bara nya migrationer och självtester. Steg 1 (etiketten `klar-for-merge` och beviset för samma träd, [CI.md](CI.md)) är byggt; det här steget är skjutet till en egen PR, eftersom det ändrar vad kedjan bevisar och inte går att prova utan riktiga körningar.
 
