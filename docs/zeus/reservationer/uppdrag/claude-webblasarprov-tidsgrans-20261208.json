@@ -12,5 +12,5 @@
   "kraver_tobias": "Nej: teknisk rättning i cloud/ enligt AGENTS.md punkt 4 (GODKÄNN, grön CI, G0-simulering).",
   "lage": "Gren skapad 2026-12-08; prov lokalt: gamla provet gav 0 byte efter 25 s mot en hängande värd, det nya gav sidan på 5,5 s och namngav värden.",
   "gren": "claude/webblasarprov-tidsgrans",
-  "pr": null
+  "pr": 1445
 }
