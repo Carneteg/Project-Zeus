@@ -2063,14 +2063,14 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "reserv": "codex",
       "arende": 1134,
-      "status": "pågår",
+      "status": "klart",
       "skrivomrade": "cloud/projektpr.py, cloud/test_projektpr.py, docs/zeus/RESERVATIONER.json (egen rad) och den byggda sites-admin/v3/index.html (node sites-admin/build.mjs: sidan bär uppdragslistan ur den här filen). cloud/** är Codex område; ägaren flyttade uppdraget till Claude.",
       "klart": "cloud-sviten (python3 -m unittest discover -s cloud) och tests (discover -s tests) gröna utom kända miljöfel; zeus_projekt_publicerad anropas i provet efter lyckad merge och klar deploy, men inte när deployen pågår eller misslyckas, och förhandsvisningen påverkar inte.",
       "beroenden": "081 (zeus_projekt_publicerad) i drift; Elpriskollens mandat måste innehålla publicera, annars nekar funktionen och det står i uppdragets text.",
       "kraver_tobias": "Ja för merge: cloud/ har CODEOWNERS (Tobias). Ingen migration och inget drift-ja.",
-      "lage": "Byggd lokalt på grenen från main 48a07742 (653dc170), rättad efter fristående granskning (GODKÄNN EFTER RÄTTNING: M1 Avbruten propagerar, M2 befintlig adress skrivs inte över, M3 bevis i utfallet, L2 slug prövas, L3 omdirigering godtas inte). Inte pushad och ingen PR.",
+      "lage": "Klart 2026-12-08: PR #1137 mergad 2026-11-27. Skrivområdet (cloud/projektpr.py, cloud/test_projektpr.py) släpps, så att #1328 kan reserveras. Byggd lokalt på grenen från main 48a07742 (653dc170), rättad efter fristående granskning (GODKÄNN EFTER RÄTTNING: M1 Avbruten propagerar, M2 befintlig adress skrivs inte över, M3 bevis i utfallet, L2 slug prövas, L3 omdirigering godtas inte). Inte pushad och ingen PR.",
       "gren": "claude/elpris-url-registrering",
-      "pr": null
+      "pr": 1137
     },
     {
       "id": "claude-projekt-granskning-ci-20261128",
@@ -2339,12 +2339,12 @@
       "byggare": "claude",
       "granskare": "fristående granskare (ordnas av samordnaren)",
       "reserv": "codex",
-      "status": "pågår",
+      "status": "klart",
       "skrivomrade": "supabase/migrations/376_leveranskvitto.sql, supabase/rollback/376_leveranskvitto.sql, supabase/migrations/STATUS.json (egen post), cloud/projektpr.py, cloud/test_projektpr.py, tests/db/leveranskvitto_376.sh, tests/db/leveranskvitto_376_driftlik.sql, tests/db/selftest.sh, tests/test_migration_376.py, docs/zeus/CI.md, docs/zeus/RESERVATIONER.json (egna rader)",
       "klart": "Migration i drift; en order utan besöksrad står inte som klar i provet. Fristående GODKÄNN på exakt head, grön CI, Tobias drift-ja med sha256.",
       "beroenden": [],
       "kraver_tobias": "Ja: merge (supabase/migrations och cloud/ står på C-listan) och drift-ja med sha256",
-      "lage": "Utkast-PR #1167. Fristående granskning av cb2b2236: GODKÄNN EFTER RÄTTNING; rättningen (Chromes user-agent mot besöks robotfilter, besöket bara under webbläsarprovet, ordern som lämnar godkänd, 328:s prov utan minutberoende) står i nästa head. Inte i drift.",
+      "lage": "Klart 2026-12-08: PR #1167 mergad 2026-11-29, 376 i_drift i STATUS.json. Skrivområdet släpps, så att #1328 kan reserveras. Utkast-PR #1167. Fristående granskning av cb2b2236: GODKÄNN EFTER RÄTTNING; rättningen (Chromes user-agent mot besöks robotfilter, besöket bara under webbläsarprovet, ordern som lämnar godkänd, 328:s prov utan minutberoende) står i nästa head. Inte i drift.",
       "gren": "claude/leveranskvitto-376",
       "pr": 1167
     },

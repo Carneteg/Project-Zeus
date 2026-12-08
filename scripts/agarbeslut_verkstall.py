@@ -710,7 +710,7 @@ def ja_fore(gh, efter, nu):
 NATT_WORKFLOW = "kontrakt.yml"
 NATT_INFORD_SENAST = datetime.datetime(2026, 11, 24, tzinfo=datetime.timezone.utc)
 NATT_MAX_ALDER = datetime.timedelta(hours=50)
-NATT_JOBB = "python, sites, databasvag, databasdel, databas, vaxel"
+NATT_JOBB = "python, sites, databasvag, databasgrund, databasdel, databas, vaxel"
 NATT_HAVS = "hävs av nästa gröna nattkörning, eller när Tobias kör om den röda nattkörningen i GitHub och den blir grön"
 NATT_HAVS_NASTA = "hävs av nästa gröna nattkörning"
 PA_MAIN = ("identical", "ahead")   # /compare/{bas}...{topp}: topp är bas eller ligger efter den
