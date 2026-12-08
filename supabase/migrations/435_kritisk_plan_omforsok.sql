@@ -37,15 +37,21 @@
 --      Inget annat ändras i dem.
 --   3. zeus_selftest_kritisk_omforsok_435() (4 delar, läser bara schemat).
 -- Ersätter (md5(pg_get_functiondef), lika med driftens 2026-12-08, beräknade med SELECT på driftens källor):
---   zeus_plan_omforsok_356(uuid)        aa78a356371fe2c50a39de2ef61488de -> 64da3681886cc653c0c7753b1c8f7929
---   zeus_selftest_g0_kedja_400()        b604d8a0f4eeadd46faddfe5462aa2dd -> ddadc03f2cac6f499e70f77a58963e0e
---   zeus_selftest_planstopp_409()       79c7ce960fcf5ade9efe1063a5d47192 -> b1027b85988fad387b42c79d66059a98
+--   zeus_plan_omforsok_356(uuid)        aa78a356371fe2c50a39de2ef61488de -> 017cd3d3a12501332e5548323d3981d4
+--   zeus_selftest_g0_kedja_400()        b604d8a0f4eeadd46faddfe5462aa2dd -> 333ae25f9d9017efd86a436113655340
+--   zeus_selftest_planstopp_409()       79c7ce960fcf5ade9efe1063a5d47192 -> ba406388700b45d51d4c87035910a496
 -- Ingen annan funktion i drift bär dessa md5-värden. Ägare, ACL, security, volatilitet och search_path är oförändrade.
 -- Inga nya tabeller, kolumner, rättigheter, triggrar, inställningar, ägarkort eller cron-jobb. Ingen driftdata ändras.
 -- Pant planeras om vid timplaneringens nästa varv (zeus-byggplan-planera, minut 17) eller 367:s svep, och ärendena
 -- stängs av 356:s timplanering när projektet har ett planförslag.
--- Kräver 356, 400 och 409 i drift. Kedjans bas i CI saknar 409 (den prövas på en driftlik bas); där ändras inget och
--- självtestet räknar 409 som frånvarande. Kontrollen överst stoppar vid en annan källa innan något ändras.
+-- Kräver 356, 400 och 409 i drift. Kedjans bas i CI saknar 356, 400 och 409 (de prövas på driftlika baser), så 435
+-- hoppas över i nummerloopen (tests/db/selftest.sh) och prövas i slutprov 435. Utan 409 ändrar 435 inget och självtestet
+-- räknar 409 som frånvarande. Kontrollen överst stoppar vid en annan källa innan något ändras.
+-- [KRITISK] känns igen på planeringsmålets början ('[TEXTLÄGE] [BYGGPLAN <projekt>] [KLASS:skriva] [KRITISK]', 363:s
+-- format), inte var som helst i målet, så projekt- eller ägartext i målet kan inte ge omförsöket.
+-- Kvar att veta (L1): taket gäller per rullande dygn, utan totaltak. Nekas Opus av samma skäl gång på gång blir det högst
+-- 3 planeringar per projekt och dygn (inom 428:s byggpott), och ärendet hos claude öppnas när taket nås, som i 356 (L3).
+-- Återställningsordning: 435 före 409 (409:s återställning kräver 409:s md5 för zeus_plan_omforsok_356).
 -- Självtest: select * from zeus_selftest_kritisk_omforsok_435();
 -- Återställning: supabase/rollback/435_kritisk_plan_omforsok.sql. Prov: tests/db/kritisk_omforsok_435.sh och .sql
 -- (slutprov 435) och tests/test_migration_435.py.
@@ -89,7 +95,7 @@ declare
   k_ankare constant text := E'    when v_lev is null or v_mod is null then\n';
   k_ny constant text :=
        E'    when v_fam <> ''{}'' and v_fam <@ (select coalesce(array_agg(distinct r.provider), ''{}'') from zeus_routing r where r.klass = ''topp'')\n'
-    || E'         and exists (select 1 from agent_tasks k where k.id = v_senaste and strpos(k.goal, ''[KRITISK]'') > 0) then\n'
+    || E'         and exists (select 1 from agent_tasks k where k.id = v_senaste and k.goal like ''[TEXTLÄGE] [BYGGPLAN '' || p_projekt || ''] [KLASS:skriva] [KRITISK]%'') then\n'
     || E'      null  -- 435: [KRITISK]-planering går till Växelns toppklass (Opus först), inte till dess fria val i skriva\n';
   f regprocedure;
   v_def text;
@@ -103,7 +109,7 @@ begin
     raise exception '435: ankaret i zeus_plan_omforsok_356 står inte exakt en gång. Ingenting ändrat.';
   end if;
   execute replace(v_def, k_ankare, k_ny || k_ankare);
-  if md5(pg_get_functiondef(f)) is distinct from '64da3681886cc653c0c7753b1c8f7929' then
+  if md5(pg_get_functiondef(f)) is distinct from '017cd3d3a12501332e5548323d3981d4' then
     raise exception '435: oväntad zeus_plan_omforsok_356 efter ändring (md5 %)', md5(pg_get_functiondef(f));
   end if;
 
@@ -113,8 +119,8 @@ begin
   if (length(v_def) - length(replace(v_def, 'aa78a356371fe2c50a39de2ef61488de', ''))) / 32 <> 2 then
     raise exception '435: 400:s självtest har inte de väntade md5-värdena';
   end if;
-  execute replace(v_def, 'aa78a356371fe2c50a39de2ef61488de', '64da3681886cc653c0c7753b1c8f7929');
-  if md5(pg_get_functiondef(f)) is distinct from 'ddadc03f2cac6f499e70f77a58963e0e' then
+  execute replace(v_def, 'aa78a356371fe2c50a39de2ef61488de', '017cd3d3a12501332e5548323d3981d4');
+  if md5(pg_get_functiondef(f)) is distinct from '333ae25f9d9017efd86a436113655340' then
     raise exception '435: oväntat zeus_selftest_g0_kedja_400 efter ändring (md5 %)', md5(pg_get_functiondef(f));
   end if;
 
@@ -125,9 +131,9 @@ begin
      or (length(v_def) - length(replace(v_def, 'b604d8a0f4eeadd46faddfe5462aa2dd', ''))) / 32 <> 1 then
     raise exception '435: 409:s självtest har inte de väntade md5-värdena';
   end if;
-  execute replace(replace(v_def, 'aa78a356371fe2c50a39de2ef61488de', '64da3681886cc653c0c7753b1c8f7929'),
-                  'b604d8a0f4eeadd46faddfe5462aa2dd', 'ddadc03f2cac6f499e70f77a58963e0e');
-  if md5(pg_get_functiondef(f)) is distinct from 'b1027b85988fad387b42c79d66059a98' then
+  execute replace(replace(v_def, 'aa78a356371fe2c50a39de2ef61488de', '017cd3d3a12501332e5548323d3981d4'),
+                  'b604d8a0f4eeadd46faddfe5462aa2dd', '333ae25f9d9017efd86a436113655340');
+  if md5(pg_get_functiondef(f)) is distinct from 'ba406388700b45d51d4c87035910a496' then
     raise exception '435: oväntat zeus_selftest_planstopp_409 efter ändring (md5 %)', md5(pg_get_functiondef(f));
   end if;
 end $omforsok435$;
@@ -148,9 +154,9 @@ begin
   if not har409 then
     ok := true; detalj := '409 finns inte här (kedjans bas)';
   else
-    ok := md5(k) = '64da3681886cc653c0c7753b1c8f7929'
-          and md5(pg_get_functiondef('public.zeus_selftest_g0_kedja_400()'::regprocedure)) = 'ddadc03f2cac6f499e70f77a58963e0e'
-          and md5(pg_get_functiondef('public.zeus_selftest_planstopp_409()'::regprocedure)) = 'b1027b85988fad387b42c79d66059a98';
+    ok := md5(k) = '017cd3d3a12501332e5548323d3981d4'
+          and md5(pg_get_functiondef('public.zeus_selftest_g0_kedja_400()'::regprocedure)) = '333ae25f9d9017efd86a436113655340'
+          and md5(pg_get_functiondef('public.zeus_selftest_planstopp_409()'::regprocedure)) = 'ba406388700b45d51d4c87035910a496';
     detalj := md5(k);
   end if;
   return next;
@@ -158,9 +164,9 @@ begin
   if not har409 then
     ok := true; detalj := '409 finns inte här (kedjans bas)';
   else
-    ok := (length(k) - length(replace(k, 'strpos(k.goal, ''[KRITISK]'') > 0', ''))) / length('strpos(k.goal, ''[KRITISK]'') > 0') = 1
-          and strpos(k, 'when v_omf >= v_max then') < strpos(k, 'strpos(k.goal, ''[KRITISK]'') > 0')
-          and strpos(k, 'strpos(k.goal, ''[KRITISK]'') > 0') < strpos(k, 'when v_lev is null or v_mod is null then')
+    ok := (length(k) - length(replace(k, '[KLASS:skriva] [KRITISK]%'') then', ''))) / length('[KLASS:skriva] [KRITISK]%'') then') = 1
+          and strpos(k, 'when v_omf >= v_max then') < strpos(k, '[KLASS:skriva] [KRITISK]%'') then')
+          and strpos(k, '[KLASS:skriva] [KRITISK]%'') then') < strpos(k, 'when v_lev is null or v_mod is null then')
           and strpos(k, 'when v_lev is null or v_mod is null then') < strpos(k, 'when v_lev = any (v_fam) then');
     detalj := '';
   end if;

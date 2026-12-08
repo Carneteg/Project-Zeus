@@ -25,9 +25,9 @@ RESERVATION = json.loads((ROOT / "docs/zeus/reservationer/migrationer/435.json")
 SQL_356 = (MIGRATIONER / "356_plan_omforsok.sql").read_text(encoding="utf-8")
 
 ERSATTA = {
-    "zeus_plan_omforsok_356(uuid)": ("aa78a356371fe2c50a39de2ef61488de", "64da3681886cc653c0c7753b1c8f7929"),
-    "zeus_selftest_g0_kedja_400()": ("b604d8a0f4eeadd46faddfe5462aa2dd", "ddadc03f2cac6f499e70f77a58963e0e"),
-    "zeus_selftest_planstopp_409()": ("79c7ce960fcf5ade9efe1063a5d47192", "b1027b85988fad387b42c79d66059a98"),
+    "zeus_plan_omforsok_356(uuid)": ("aa78a356371fe2c50a39de2ef61488de", "017cd3d3a12501332e5548323d3981d4"),
+    "zeus_selftest_g0_kedja_400()": ("b604d8a0f4eeadd46faddfe5462aa2dd", "333ae25f9d9017efd86a436113655340"),
+    "zeus_selftest_planstopp_409()": ("79c7ce960fcf5ade9efe1063a5d47192", "ba406388700b45d51d4c87035910a496"),
 }
 
 
@@ -67,7 +67,8 @@ class Migration435(unittest.TestCase):
         block = SQL[SQL.index("do $omforsok435$"):SQL.index("end $omforsok435$;")]
         self.assertIn("execute replace(v_def, k_ankare, k_ny || k_ankare);", block)
         ny = konstant(block, "k_ny")
-        self.assertIn("strpos(k.goal, ''[KRITISK]'') > 0", ny)
+        self.assertIn("k.goal like ''[TEXTLÄGE] [BYGGPLAN '' || p_projekt || ''] [KLASS:skriva] [KRITISK]%''", ny)
+        self.assertNotIn("strpos(k.goal", ny)
         self.assertIn("v_fam <@ (select coalesce(array_agg(distinct r.provider), ''{}'') from zeus_routing r where r.klass = ''topp'')", ny)
         self.assertIn("v_fam <> ''{}''", ny)
         self.assertIn("then\\n'\n    || E'      null", ny)
@@ -99,11 +100,16 @@ class Migration435(unittest.TestCase):
         for fn, (fore, efter) in ERSATTA.items():
             self.assertIn("is distinct from '%s' then" % fore, ROLLBACK)
         # 409:s självtest återställs genom de två md5-värden det bär (435:s och 400:s nya).
-        self.assertEqual(ROLLBACK.count("'64da3681886cc653c0c7753b1c8f7929'"), 4)
-        self.assertEqual(ROLLBACK.count("'ddadc03f2cac6f499e70f77a58963e0e'"), 2)
+        self.assertEqual(ROLLBACK.count("'017cd3d3a12501332e5548323d3981d4'"), 4)
+        self.assertEqual(ROLLBACK.count("'333ae25f9d9017efd86a436113655340'"), 2)
         self.assertIn("execute replace(v_def, k_bort, '');", ROLLBACK)
         self.assertLess(ROLLBACK.index("end $ater435$;"),
                         ROLLBACK.index("drop function if exists public.zeus_selftest_kritisk_omforsok_435();"))
+
+    def test_kedjans_bas_hoppar_over_435(self):
+        # 356, 400 och 409 saknas i nummerloopens bas, så 435 körs bara i sitt slutprov.
+        self.assertIn('if [ "$(basename "$f")" = "435_kritisk_plan_omforsok.sql" ]; then continue; fi', KEDJA)
+        self.assertIn('if [ "$(basename "$f")" = "356_plan_omforsok.sql" ]; then m356="$f"; continue; fi', KEDJA)
 
     def test_provet(self):
         self.assertIn('test "$(grep -c \'435 OK:\' "$TMP/prov")" = 5', PROV_SH)

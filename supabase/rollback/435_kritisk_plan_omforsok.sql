@@ -2,11 +2,12 @@
 -- självtester tillbaka till sina md5-värden, och 435:s självtest bort.
 -- Källan ska vara 435:s eller redan den gamla, annars stoppar återställningen. Kan köras igen. Ingen driftdata rörs.
 -- Utan 435 väntar en [KRITISK] planering vars förslag nekades på en annan modellfamilj igen (356), som förut.
+-- Ordning: återställ 435 före 409 (409:s återställning kräver 409:s md5 för zeus_plan_omforsok_356).
 do $ater435$
 declare
   k_bort constant text :=
        E'    when v_fam <> ''{}'' and v_fam <@ (select coalesce(array_agg(distinct r.provider), ''{}'') from zeus_routing r where r.klass = ''topp'')\n'
-    || E'         and exists (select 1 from agent_tasks k where k.id = v_senaste and strpos(k.goal, ''[KRITISK]'') > 0) then\n'
+    || E'         and exists (select 1 from agent_tasks k where k.id = v_senaste and k.goal like ''[TEXTLÄGE] [BYGGPLAN '' || p_projekt || ''] [KLASS:skriva] [KRITISK]%'') then\n'
     || E'      null  -- 435: [KRITISK]-planering går till Växelns toppklass (Opus först), inte till dess fria val i skriva\n';
   f regprocedure;
   v_def text;
@@ -30,8 +31,8 @@ begin
 
   f := 'public.zeus_selftest_g0_kedja_400()'::regprocedure;
   v_def := pg_get_functiondef(f);
-  if strpos(v_def, '64da3681886cc653c0c7753b1c8f7929') > 0 then
-    execute replace(v_def, '64da3681886cc653c0c7753b1c8f7929', 'aa78a356371fe2c50a39de2ef61488de');
+  if strpos(v_def, '017cd3d3a12501332e5548323d3981d4') > 0 then
+    execute replace(v_def, '017cd3d3a12501332e5548323d3981d4', 'aa78a356371fe2c50a39de2ef61488de');
   end if;
   v := md5(pg_get_functiondef(f));
   if v is distinct from 'b604d8a0f4eeadd46faddfe5462aa2dd' then
@@ -40,9 +41,9 @@ begin
 
   f := 'public.zeus_selftest_planstopp_409()'::regprocedure;
   v_def := pg_get_functiondef(f);
-  if strpos(v_def, '64da3681886cc653c0c7753b1c8f7929') > 0 or strpos(v_def, 'ddadc03f2cac6f499e70f77a58963e0e') > 0 then
-    execute replace(replace(v_def, '64da3681886cc653c0c7753b1c8f7929', 'aa78a356371fe2c50a39de2ef61488de'),
-                    'ddadc03f2cac6f499e70f77a58963e0e', 'b604d8a0f4eeadd46faddfe5462aa2dd');
+  if strpos(v_def, '017cd3d3a12501332e5548323d3981d4') > 0 or strpos(v_def, '333ae25f9d9017efd86a436113655340') > 0 then
+    execute replace(replace(v_def, '017cd3d3a12501332e5548323d3981d4', 'aa78a356371fe2c50a39de2ef61488de'),
+                    '333ae25f9d9017efd86a436113655340', 'b604d8a0f4eeadd46faddfe5462aa2dd');
   end if;
   v := md5(pg_get_functiondef(f));
   if v is distinct from '79c7ce960fcf5ade9efe1063a5d47192' then

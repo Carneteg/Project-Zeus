@@ -495,6 +495,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 428 (dygnstaket delat i byggplanernas och looparnas pott) ersätter 363:s zeus_kritisk_kvar och spärr, och 363 finns
   # inte i basen; prövas på en egen driftlik bas med 363 i slutprovet (tests/db/kritisk_pottar_428.sh).
   if [ "$(basename "$f")" = "428_kritisk_pottar.sql" ]; then continue; fi
+  # 435 (en [KRITISK] planering får omförsök efter ett nekat förslag i toppklassens familj) ändrar 409:s
+  # zeus_plan_omforsok_356 och 400:s och 409:s självtester; 356, 400 och 409 finns inte i basen. Prövas på 409:s driftlika
+  # bas i slutprovet (tests/db/kritisk_omforsok_435.sh).
+  if [ "$(basename "$f")" = "435_kritisk_plan_omforsok.sql" ]; then continue; fi
   # 423 (supportens bugg till verifierad rättning) bygger på 415 och 417 och prövas på en egen driftlik bas i slutprovet
   # (tests/db/support_rattning_423.sh).
   if [ "$(basename "$f")" = "423_support_rattning.sql" ]; then continue; fi

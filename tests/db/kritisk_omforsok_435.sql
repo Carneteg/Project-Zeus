@@ -33,7 +33,8 @@ end $$;
 
 -- Ett planeringsuppdrag vars förslag nekades som pantinsamlingens f77dda35: klara Opus-anrop och 185:s numreringsspärr.
 create function pg_temp.nekat(pid uuid, p_kritisk boolean, p_via text default 'planera', p_alder interval default '30 minutes',
-                               p_lev text default 'anthropic', p_mod text default 'claude-opus-5-5')
+                               p_lev text default 'anthropic', p_mod text default 'claude-opus-5-5',
+                               p_text text default 'Prov 435.')
 returns uuid language plpgsql as $$
 declare
   t uuid;
@@ -41,7 +42,7 @@ declare
 begin
   insert into agent_tasks (goal, status, workspace_id)
   values ('[TEXTLÄGE] [BYGGPLAN ' || pid || '] [KLASS:skriva] ' || case when p_kritisk then '[KRITISK] ' else '' end
-          || 'Prov 435.', 'pending', ws) returning id into t;
+          || p_text, 'pending', ws) returning id into t;
   insert into agent_events (task_id, event_type, data, created_at)
   values (t, 'byggplan_planering', jsonb_build_object('project_id', pid, 'via', p_via), now() - p_alder);
   insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, exekverare)
@@ -139,7 +140,25 @@ begin
     raise exception '435: en [KRITISK] planering med en nekad familj utanför toppen fick ett omförsök: %', v;
   end if;
   update board_projects set status = 'pausad' where id = pid;
-  raise notice '435 OK: utan [KRITISK], eller med en nekad familj utanför toppklassen, gäller 356:s familjevillkor och färska val som förut';
+  -- Blandade familjer i fönstret (anthropic och deepseek nekade): 356 som förut.
+  pid := pg_temp.projekt('Prov 435 blandat');
+  perform pg_temp.nekat(pid, true, 'planera', '2 hours', 'deepseek', 'deepseek-flash');
+  perform pg_temp.nekat(pid, true);
+  perform pg_temp.ranking('anthropic', 'claude-opus-5-5');
+  v := zeus_plan_omforsok_356(pid);
+  if (v ->> 'tillats')::boolean or not (v -> 'misslyckade_familjer') ?& array['anthropic', 'deepseek'] then
+    raise exception '435: blandade familjer gav ett omförsök: %', v;
+  end if;
+  -- Ett [KRITISK] som inte står i målets början räknas inte.
+  pid := pg_temp.projekt('Prov 435 text');
+  perform pg_temp.nekat(pid, false, 'planera', '30 minutes', 'anthropic', 'claude-opus-5-5', 'Ägaren skrev [KRITISK] i riktningen.');
+  perform pg_temp.ranking('anthropic', 'claude-opus-5-5');
+  v := zeus_plan_omforsok_356(pid);
+  if (v ->> 'tillats')::boolean then
+    raise exception '435: [KRITISK] i målets text gav ett omförsök: %', v;
+  end if;
+  update board_projects set status = 'pausad' where id in (select id from board_projects where name in ('Prov 435 blandat', 'Prov 435 text'));
+  raise notice '435 OK: utan [KRITISK] i målets början, med blandade familjer, eller med en nekad familj utanför toppklassen, gäller 356:s familjevillkor och färska val som förut';
 end $vanlig$;
 
 -- ---------------------------------------------------------------- 4. taket gäller alltid
