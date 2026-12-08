@@ -688,7 +688,10 @@ class EfterMerge(unittest.TestCase):
         gh, z = FakeGitHub(checks=[]), FakeZeus()
         am.bevaka(gh, gh, z, None, self.lage(30), NU)
         self.assertEqual(z.anrop, [])
-        am.bevaka(gh, gh, z, None, self.lage(121), NU)
+        # Databasdelen får 180 minuter (2026-12-08): 190 minuter utan CI är ingen paus, 196 är det.
+        am.bevaka(gh, gh, z, None, self.lage(190), NU)
+        self.assertEqual(z.anrop, [])
+        am.bevaka(gh, gh, z, None, self.lage(196), NU)
         self.assertEqual(z.anrop[0][:4], ("main_ci", 41, "saknas", None))
 
     def test_avbrutet_beslut_rapporteras_eller_atergar(self):
@@ -1063,9 +1066,9 @@ class SeriellUppdatering(unittest.TestCase):
         self.assertNotIn(("verifierad_head", "f552", ny), z.anrop)
 
     def test_hangd_ci_haller_inte_turen(self):
-        """M1 (granskningen av 5490cd2a): den senaste kontrollen startade för mer än 125 min sedan: turen släpps."""
+        """M1 (granskningen av 5490cd2a): den senaste kontrollen startade för mer än 185 min sedan: turen släpps."""
         ny = "c" * 40
-        for minuter, haller in ((124, True), (126, False), (None, False)):
+        for minuter, haller in ((184, True), (186, False), (None, False)):
             with self.subTest(minuter=minuter):
                 korande = [dict(r, status="in_progress", conclusion=None,
                                 started_at=startad(minuter) if minuter else None)
@@ -1152,9 +1155,9 @@ class SeriellUppdatering(unittest.TestCase):
                 self.assertEqual(gren.uppdaterad, [])
 
     def test_avslutad_ny_kontroll_haller_inte_turen_at_en_hangd(self):
-        """Qodo på 300acfea (Q3): en kontroll som körs sedan 130 min och en klar som startade för 5 min sedan."""
+        """Qodo på 300acfea (Q3): en kontroll som körs sedan 190 min och en klar som startade för 5 min sedan."""
         ny = "c" * 40
-        korande = [dict(r, status="in_progress", conclusion=None, started_at=startad(130))
+        korande = [dict(r, status="in_progress", conclusion=None, started_at=startad(190))
                    if r["name"] == am.OBLIGATORISKA[0] else dict(r, started_at=startad(5)) for r in GRONA]
         prs = {551: pr(mergeable_state="behind"), 552: pr(head={"sha": ny})}
         gh, skriv, z, gren = self.miljo(prs, checks_per_sha={ny: korande})

@@ -1391,3 +1391,7 @@ K7-mallen får kontaktformulär med `data-url` på `https://example.invalid/zeus
 ## 2026-12-07 — En migration som ersätter 363:s funktioner prövas inte i kedjans bas
 
 363 (kritisk planering) står inte i `selftest.sh`-kedjans bas utan prövas på en egen driftlik bas i slutprovet. En ny migration som källkontrollerar 363:s `zeus_kritisk_kvar` eller spärr stoppar därför i basen ("är varken 363:s eller …"). Lägg den som 428: `continue` i nummerloopen och ett eget slutprov som bygger basen med `scripts/isolerat_prov.bas_ordning` (som 427:s). Med `ZEUS_428_BAS` (en redan byggd bas) tar en omkörning lokalt under en minut. `zeus_vaxel_log.id` är uuid, inte bigint.
+
+## 2026-12-08 — Ett jobb med explicit permissions får inget utöver listan
+
+`permissions:` på ett jobb sätter allt som inte står till `none`. Snabbspåret i Kontrakt hade `contents`, `actions` och `checks` men inte `pull-requests`, så `/commits/{sha}/pulls` misslyckades tyst (fångat som "inget bevis") och varje push till main körde om hela databaskedjan: 69 av 69 körningar 1–8 dec, ca 18 600 minuter. Läs loggens motivrad när en besparingsregel inte biter, och lägg till ett prov som slår upp exakt den behörighet varje API-anrop kräver. En etikett som styr dyr CI måste dessutom vara en händelse, inte ett tillstånd: en kvarsittande `klar-for-merge` körde kedjan på 378 headar.

@@ -965,6 +965,13 @@
       "kalla": "Tobias i projektets tidslinje 2026-12-07 19:02 UTC (20:02 CET), val på beslutskortet \"Ge drift-ja för 428 (bygge 500 kr, loopar 30 kr)?\": \"Drift-ja 428\", med SQL-summan ac262e33ae09914cf6786e3b320280b0e31db04424d650a37c5d71dd235f1312 angiven på kortet. C-listad (budgettak), så summabundet ja. Summan är SQL-filen på main 3f7be18d (PR #1417, squash efter fristående GODKÄNN och deltagranskning GODKÄNN på exakt head 1651a12f, grön obligatorisk CI; G0-simuleringen röd av 383 och grön lokalt utan 425, merge på Tobias val \"Merga på lokalt G0-prov\" 2026-12-08 01:45 UTC). Driften startas först när ingen zeus-cloud-run med äldre sha än 3f7be18d köar eller körs (#1417 kommentar 7494745734). Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "ac262e33ae09914cf6786e3b320280b0e31db04424d650a37c5d71dd235f1312",
       "rollback_sha256": "449ff587170b2acd57dbb5880d285ccbcc1c0ef2de6667c0507df125ccb50dea"
+    },
+    "429": {
+      "datum": "2026-12-08",
+      "citat": "gör steg 1 och 2",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). 429 rör inget på C-listan och är inte destruktiv: den tar bort antaganden med blanksteg (prosa) i zeus_byggdel_kallhinder (Tobias 2026-12-08 03:09 svensk tid: \"Fixa vatten del 4, skall inte kräva fil\") och rättar numreringstexten i zeus_byggstopp_text_425. Grindarna: fristående GODKÄNN på exakt head 374d572e (PR #1424, deltagranskning efter merge av main; första granskningen på c98b87eb och cdad85ae), grön obligatorisk CI och grön databaskedja med 429:s slutprov på den headen, mergad till main som cfd7e01c. Summan är SQL-filen på main cfd7e01c; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "6aac9e0046f359a3ad18ac131730487853ad6a2b02935794684fa4e875847a75",
+      "rollback_sha256": "9d0e9ca831e71bd9dd0c621acd171dde11d34b5169a33592de9046737214037d"
     }
   },
   "readback_environment_audit": {
