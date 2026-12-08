@@ -121,8 +121,9 @@ declare
   t uuid;
   ws uuid := (select id from zeus_workspaces where slug = 'zeus');
 begin
-  insert into agent_tasks (goal, workspace_id)
-  values ('[TEXTLÄGE] [KLASS:skriva] [PROJEKTLEDARE ' || p_projekt || '] [KRITISK] Prov 434 beslut.', ws) returning id into t;
+  insert into agent_tasks (goal, workspace_id, created_at)
+  values ('[TEXTLÄGE] [KLASS:skriva] [PROJEKTLEDARE ' || p_projekt || '] [KRITISK] Prov 434 beslut.', ws,
+          now() - interval '3 hours') returning id into t;
   perform set_config('zeus.uppdrag_fn', '1', true);
   update agent_tasks set status = 'completed', completed_at = now() where id = t;
   perform set_config('zeus.uppdrag_fn', '', true);
@@ -235,12 +236,14 @@ insert into prov434 select 11, 'veckosiffran: fyra ingrepp (codex, claude pant, 
 
 -- ---------------------------------------------------------------- 18–19: 390:s loop byter läge varje varv
 -- Kallhinderprojektet: 390 har gått vidare till nästa projektledaruppdrag, så dess orsak är inte längre
--- ordinarie_byggko_saknar_korbar_del. Det godkända beställningsbeslutet bär diagnosen. Det okända projektet ligger i
+-- ordinarie_byggko_saknar_korbar_del. 390:s logg sedan senaste rörelsen bär diagnosen. Det okända projektet ligger i
 -- vantar_beslut. Ingen av episoderna får sluta, och inget nytt ärende eller ingrepp uppstår.
-select 1 as _x from pg_temp.bestall('00000000-0000-4000-8000-000000434003', :'plan3');
+insert into agent_events (event_type, data, created_at)
+values ('projektledare_steg_390', jsonb_build_object('project_id', '00000000-0000-4000-8000-000000434003',
+        'lage', 'vantar_tid', 'orsak', 'ordinarie_byggko_saknar_korbar_del'), now() + interval '1 minute');
 select 1 as _x from pg_temp.pl_lagt('00000000-0000-4000-8000-000000434003');
 select 1 as _x from pg_temp.pl_lagt('00000000-0000-4000-8000-000000434005');
-insert into prov434 select 18, 'diagnos: byggkön känns igen på det godkända beställningsbeslutet även i vantar_beslut',
+insert into prov434 select 18, 'diagnos: byggkön känns igen på 390:s logg även i vantar_beslut',
   coalesce(d ->> 'orsak' = 'byggko' and d ->> 'hinder' = 'kallhinder' and d ->> 'vem' = 'claude', false)
   from (select zeus_stillestand_diagnos_434('00000000-0000-4000-8000-000000434003', now() + interval '2 hours 20 minutes') d) s;
 select zeus_stillestand_svep_434(now() + interval '2 hours 20 minutes') as nya5 \gset
@@ -250,6 +253,18 @@ insert into prov434 select 19, 'svepet: ett projektledaruppdrag i kön stänger 
   and (select count(*) from zeus_arende where kalla = 'stillestand') = 5
   and (select count(*) from zeus_arende where kalla = 'stillestand' and status = 'oppen') = 5
   and (select sum(ingrepp) from zeus_stillestand_vecka) = 4, false);
+
+-- 21: kvoten tar slut igen nästa dygn i samma episod: projektledaren väntar till nästa midnatt igen.
+select 1 as _x from pg_temp.lage('00000000-0000-4000-8000-000000434002', 'vantar_tid', 'inget_godkant_beslut');
+select 1 as _x from pg_temp.pl_fel('00000000-0000-4000-8000-000000434002', 'växeln HTTP 409 ingen_modell: 1x kvot, 6x saknad rollbehörighet. Se Växelns logg.');
+select zeus_stillestand_svep_434(now() + interval '23 hours') as nya6 \gset
+insert into prov434 select 21, 'svepet: kvoten igen nästa dygn ger väntan till nästa midnatt i samma episod',
+  coalesce(:nya6 = 0
+  and (select a.nasta_at from zeus_projektledare_arbete_390 a where a.project_id = '00000000-0000-4000-8000-000000434002')
+    = (date_trunc('day', (now() + interval '23 hours') at time zone 'Europe/Stockholm') + interval '1 day') at time zone 'Europe/Stockholm'
+  and (select count(*) from zeus_stillestand where project_id = '00000000-0000-4000-8000-000000434002') = 1
+  and (select vanta_till from zeus_stillestand where project_id = '00000000-0000-4000-8000-000000434002')
+    = (date_trunc('day', (now() + interval '23 hours') at time zone 'Europe/Stockholm') + interval '1 day') at time zone 'Europe/Stockholm', false);
 
 -- ---------------------------------------------------------------- 12–15: slut, vakt och brytare
 select zeus_stillestand_svep_434(now() + interval '30 minutes') as nya3 \gset
@@ -282,6 +297,13 @@ update zeus_arende set uppdaterad_at = now() + interval '90 minutes' where id = 
 insert into prov434 select 17, 'diagnos: ett ärende som rörts inom gränsen är ingen stillastående väntan',
   d ->> 'still' = 'true' and d ->> 'orsak' <> 'vantar_part'
   from (select zeus_stillestand_diagnos_434('00000000-0000-4000-8000-000000434006', now() + interval '2 hours') d) s;
+
+-- 22: ett godkänt beställningsbeslut som 390 inte kunde verkställa (fel belägg) är inget byggköhinder.
+select 1 as _x from pg_temp.lage('00000000-0000-4000-8000-000000434005', 'vantar_tid', 'atgard_eller_belagg_stods_inte_av_verkstallaren');
+select 1 as _x from pg_temp.bestall('00000000-0000-4000-8000-000000434005', gen_random_uuid());
+insert into prov434 select 22, 'diagnos: ett beslut som inte gick att verkställa lyfts som okänt, inte som byggkö',
+  coalesce(d ->> 'orsak' = 'okand' and d ->> 'ingrepp' = 'true', false)
+  from (select zeus_stillestand_diagnos_434('00000000-0000-4000-8000-000000434005', now() + interval '2 hours') d) s;
 
 -- 20: projektledarens tre senaste uppdrag föll på annat än kvoten.
 select 1 as _x from pg_temp.lage('00000000-0000-4000-8000-000000434005', 'vantar_tid', 'inget_godkant_beslut');

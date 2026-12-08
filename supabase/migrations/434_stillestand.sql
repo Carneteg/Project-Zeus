@@ -20,7 +20,8 @@
 --      order, alla delar beställda, kallhinder, ägarens avsikt, beroenden, budget, sökvägskrock) och vem som kan häva
 --      det.
 --   2. zeus_stillestand_diagnos_434(uuid, timestamptz): står projektet still (ingen rörelse i ordrar, planer,
---      leveranskvitton, molnkörningar eller verkställda beslut utom avvakta på stillestand.minuter, standard 60) och i
+--      leveranskvitton, molnkörningar eller beslut som 425 har verkställt, utom avvakta, på stillestand.minuter,
+--      standard 60; 425 sätter verkstalld bara när åtgärden gick igenom, till exempel när en order lades) och i
 --      så fall den första orsaken i en fast ordning: nödstopp, pausat, ägarbeslut, körning som hänger, kvot,
 --      projektledaren nekas, byggkön, väntan på en part, planhinder, okänd. Varje orsak har en ansvarig (zeus,
 --      projektledare, claude, codex, agaren), en åtgärd (ingen, vanta_till, lyft, svep_rensar) och om ett ingrepp av
@@ -72,9 +73,10 @@ begin
      or to_regprocedure('public.zeus_byggorder_vilar(uuid)') is null
      or to_regprocedure('public.zeus_byggorder_vantar(uuid)') is null
      or to_regprocedure('public.zeus_byggplan_kvar(uuid)') is null
+     or to_regprocedure('public.zeus_projektledare_verkstalld_425(bigint,text,text)') is null
      or to_regprocedure('public.zeus_byggsokvagar_krock(text[],text[])') is null
      or to_regprocedure('public.is_admin()') is null then
-    raise exception '434 kräver 210, 339, 363, 377 och 390 i drift (projektledarens arbetsrad, byggkön, ärendena). Ingenting ändrat.';
+    raise exception '434 kräver 210, 339, 363, 377, 390, 404 och 425 i drift (projektledarens arbetsrad, byggkön, ärendena). Ingenting ändrat.';
   end if;
   if exists (select 1 from zeus_installningar where nyckel in ('stillestand.aktiv', 'stillestand.minuter')) then
     raise exception '434: inställningarna finns redan. Ingenting ändrat.';
@@ -266,13 +268,15 @@ begin
       'text', 'Dygnets pott för kritiska anrop är slut (' || coalesce(round(v_kvar, 2)::text, '?')
               || ' kr kvar). Projektledaren väcks när potten nollställs 00:00 svensk tid, inte var femte minut.');
   end if;
-  -- 7: byggkön gav ingen order efter ett godkänt beslut. 390:s orsak står bara till nästa varv (5 min), så underlaget
-  -- är också ett godkänt bestall_byggorder efter senaste rörelsen: en lyckad beställning hade gett en order (rörelse).
+  -- 7: byggkön gav ingen order efter ett godkänt beslut. 390:s orsak står bara till nästa varv (5 min). Därför läses
+  -- också 390:s egen logg: har steget sedan senaste rörelsen skrivit ordinarie_byggko_saknar_korbar_del, och står
+  -- projektledaren fortfarande i sin loop (nytt uppdrag, inget godkänt beslut), är det samma stillestånd.
   if a.orsak = 'ordinarie_byggko_saknar_korbar_del'
-     or (a.lage in ('vantar_tid', 'vantar_beslut')
-         and exists (select 1 from zeus_byggplaner b where b.project_id = p_projekt and b.status = 'godkand')
-         and exists (select 1 from zeus_projektledare_beslut x where x.project_id = p_projekt and x.kontroll = 'godkand'
-                      and x.atgard = 'bestall_byggorder' and x.created_at > v_rorelse)) then
+     or ((a.lage = 'vantar_beslut'
+          or (a.lage = 'vantar_tid' and a.orsak in ('inget_godkant_beslut', '377_vantar')))
+         and exists (select 1 from agent_events ev where ev.event_type = 'projektledare_steg_390'
+                      and ev.created_at > v_rorelse and ev.data ->> 'project_id' = p_projekt::text
+                      and ev.data ->> 'orsak' = 'ordinarie_byggko_saknar_korbar_del')) then
     v_bk := zeus_byggko_varfor_434(p_projekt);
     return r || jsonb_build_object('orsak', 'byggko', 'hinder', v_bk ->> 'hinder', 'vem', v_bk ->> 'vem',
       'atgard', case when v_bk ->> 'vem' in ('claude', 'codex', 'projektledare') then 'lyft' else 'ingen' end,
@@ -441,14 +445,16 @@ begin
         update zeus_stillestand set senast_sedd = p_nu, antal_svep = antal_svep + 1, diagnos = d,
                text = left(d ->> 'text', 400) where id = e.id;
         -- Väntan ut kvoten görs när projektledarens rad står i vantar_tid; den kan ha stått i vantar_beslut förra varvet.
-        if e.atgard = 'vanta_till' and not e.atgard_gjord then
+        -- Väntan gäller till nästa midnatt i diagnosen, inte i episoden: tar potten slut igen nästa dygn utan rörelse
+        -- emellan väntar projektledaren till nästa midnatt igen.
+        if d ->> 'atgard' = 'vanta_till' then
           update zeus_projektledare_arbete_390 a
-             set nasta_at = greatest(a.nasta_at, e.vanta_till), updated_at = p_nu
+             set nasta_at = (d ->> 'vanta_till')::timestamptz, updated_at = p_nu
            where a.project_id = r.project_id and a.lage = 'vantar_tid' and a.task_id is null
-             and a.orsak in ('inget_godkant_beslut', '377_vantar');
-          if found then
-            update zeus_stillestand set atgard_gjord = true where id = e.id;
-          end if;
+             and a.orsak in ('inget_godkant_beslut', '377_vantar') and a.nasta_at < (d ->> 'vanta_till')::timestamptz;
+          update zeus_stillestand set vanta_till = (d ->> 'vanta_till')::timestamptz,
+                 atgard_gjord = atgard_gjord or found
+           where id = e.id;
         end if;
         continue;
       end if;

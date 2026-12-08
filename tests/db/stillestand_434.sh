@@ -4,7 +4,7 @@
 # sist och 411, 412 och 407 före 418, sedan 420, 415, 419, 416, 421 och 417), och sedan 424 och 425 som i drift.
 # ZEUS_434_BAS (bara lokalt): en redan byggd driftlik bas (zeus_selftest_*) kopieras.
 # 1. 434 installeras; självtestet 7/7 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/stillestand_434.sql, en transaktion som rullas tillbaka), 20 prov: diagnosen för väntan på en
+# 2. Beteendet (tests/db/stillestand_434.sql, en transaktion som rullas tillbaka), 22 prov: diagnosen för väntan på en
 #    part, gränsen, kvoten, kallhindret, alla delar beställda, okänd orsak och nödstoppet; svepets episoder, lyft som
 #    info-ärende i projektledarens mål, väntan till midnatt vid kvot, inga dubbletter, veckosiffran, slut vid rörelse,
 #    vakten och brytaren.
@@ -20,7 +20,7 @@ REPO=$(cd "$DIR/../.." && pwd)
 M="$REPO/supabase/migrations/434_stillestand.sql"
 A="$REPO/supabase/rollback/434_stillestand.sql"
 P="$DIR/stillestand_434.sql"
-ANTAL=20
+ANTAL=22
 TMP=$(mktemp -d)
 KOPIOR=""
 cleanup() {
@@ -166,6 +166,7 @@ mutera m8 "  if coalesce(current_setting('zeus.stillestand_fn', true), '') <> '1
 mutera m9 "  if not coalesce((zeus_installning('stillestand.aktiv') #>> '{}')::boolean, false) then" "  if false then"
 mutera m10 "      if e.id is not null and e.orsak = d ->> 'orsak' and e.hinder is not distinct from d ->> 'hinder'" "      if e.id is not null and false and e.hinder is not distinct from d ->> 'hinder'"
 mutera m11 "      if coalesce((d ->> 'arbetar')::boolean, false) then" "      if false then"
-mutera m12 "                      and x.atgard = 'bestall_byggorder' and x.created_at > v_rorelse)) then" "                      and x.atgard = 'bestall_byggorder' and false)) then"
+mutera m12 "                      and ev.data ->> 'orsak' = 'ordinarie_byggko_saknar_korbar_del')) then" "                      and false)) then"
+mutera m14 "             set nasta_at = (d ->> 'vanta_till')::timestamptz, updated_at = p_nu" "             set updated_at = p_nu"
 mutera m13 "            update zeus_arende set status = 'lost', lost_av = 'zeus', stangd_at = p_nu, uppdaterad_at = p_nu," "            update zeus_arende set status = 'lost', stangd_at = p_nu, uppdaterad_at = p_nu,"
-echo '434 OK: tretton mutationer fälls'
+echo '434 OK: fjorton mutationer fälls'
