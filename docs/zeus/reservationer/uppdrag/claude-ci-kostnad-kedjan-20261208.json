@@ -1,0 +1,16 @@
+{
+  "id": "claude-ci-kostnad-kedjan-20261208",
+  "vad": "Actions-kostnaden: snabbspåret får pull-requests: read (beviset på main), klar-for-merge gäller bara i händelsen labeled, högst 3 kedjor per PR (kedja-extra från Tobias ger en till), verkställaren sätter etiketten igen efter intagning av main.",
+  "kedjesteg": "Drift (CI-kostnad)",
+  "byggare": "claude",
+  "granskare": "fristående granskare på exakt head",
+  "reserv": "codex",
+  "status": "granskning",
+  "skrivomrade": ".github/workflows/kontrakt.yml, scripts/ci_databas_behovs.py, scripts/agarbeslut_verkstall.py, scripts/auto_merge.py, tests/test_ci_databas_behovs.py, tests/test_agarbeslut.py, docs/zeus/CI.md, docs/LESSONS.md, docs/zeus/reservationer/uppdrag/claude-ci-kostnad-kedjan-20261208.json (ny)",
+  "klart": "PR mergad av Tobias (kontrakt.yml är C-listad) och första push till main efter mergen visar redan i snabbspåret.",
+  "beroenden": [],
+  "kraver_tobias": "Ja: merge (C-listan). Valen gjorda 2026-12-08: båda åtgärderna och hårt tak 3.",
+  "lage": "Byggd 2026-12-08.",
+  "gren": "claude/ci-kostnad-kedjan",
+  "pr": 1428
+}

@@ -1,0 +1,8 @@
+{
+  "nummer": 429,
+  "agare": "claude",
+  "gren": "claude/429-antaganden-fritext",
+  "pr": 1424,
+  "syfte": "Ett antagande med blanksteg i en byggdel är fritext och kräver ingen fil (Tobias 2026-12-08, \"Fixa vatten del 4, skall inte kräva fil\"). En exakt textinsättning i 250:s zeus_byggdel_kallhinder och den nya zeus_byggdel_antaganden_429. Dessutom ber 425:s byggstopp-stycke om delar numrerade från 1 (pantinsamlingens omplanering nekades för nr 4). Inte C-listad, inte destruktiv: stående drift-ja (AUTONOMI.md, Ändring 2026-12-07). Delad fil: supabase/migrations/STATUS.json.",
+  "status": "reserverad"
+}
