@@ -48,9 +48,9 @@ dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' '
 if [ -n "$dubbla" ]; then echo "SLUTPROV: står i mer än en del: $dubbla" >&2; exit 2; fi
 case "$DEL" in
   alla|bas|grund) ;;
-  slut-*[!0-9]*|slut-) echo "SELFTEST_DEL=$DEL: okänd del (alla, bas eller slut-N)" >&2; exit 2 ;;
+  slut-*[!0-9]*|slut-) echo "SELFTEST_DEL=$DEL: okänd del (alla, bas, grund eller slut-N)" >&2; exit 2 ;;
   slut-*) case " $slutdelar" in *" ${DEL#slut-} "*) ;; *) echo "SELFTEST_DEL=$DEL: okänd del (slutdelarna är: $slutdelar)" >&2; exit 2 ;; esac ;;
-  *) echo "SELFTEST_DEL=$DEL: okänd del (alla, bas eller slut-N)" >&2; exit 2 ;;
+  *) echo "SELFTEST_DEL=$DEL: okänd del (alla, bas, grund eller slut-N)" >&2; exit 2 ;;
 esac
 echo "selftest.sh: del $DEL (slutprov: $SLUTPROV)"
 slutsedda=""
@@ -82,13 +82,12 @@ parallella_klara() {
   rm -rf "$PAR"
 }
 
-# Basbilden: avtrycket är md5 av pg_dump --create för varje databas utom mallarna och postgres, och av de globala objekten
-# (roller och medlemskap). Utan pg_dumps kommentarsrader och slumpade \restrict-rader, så att samma innehåll ger samma rad.
+# Basbilden: avtrycket är md5 per databas (utom mallarna och postgres) av det som tests/db/basbild_avtryck.sql
+# räknar ut: roller, katalog och varje tabells rader. Det är stabilt genom pg_dumpall och återställning.
 basbild_avtryck() {
   for basbild_d in $(psql -X -A -t -d postgres -c "select datname from pg_database where not datistemplate and datname <> 'postgres' order by 1"); do
-    printf '%s %s\n' "$basbild_d" "$(pg_dump --create -d "$basbild_d" | grep -v -e '^--' -e '^\\restrict' -e '^\\unrestrict' | md5sum | cut -d' ' -f1)"
+    printf '%s %s\n' "$basbild_d" "$(psql -X -A -t -q -v ON_ERROR_STOP=1 -d "$basbild_d" -f tests/db/basbild_avtryck.sql | md5sum | cut -d' ' -f1)"
   done
-  printf 'globala %s\n' "$(pg_dumpall --globals-only --no-role-passwords | grep -v -e '^--' -e '^\\restrict' -e '^\\unrestrict' | md5sum | cut -d' ' -f1)"
 }
 BILD=${SELFTEST_BASBILD:-}
 if [ "$DEL" = alla ]; then BILD=""; fi

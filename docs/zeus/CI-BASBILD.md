@@ -3,8 +3,10 @@
 **Byggd 2026-12-08 i en annan form än förslaget nedan** (Tobias: "Ja, bygg basbilden"). Basen byggs inte på natten och
 läses inte mellan körningar. I varje körning bygger jobbet `databasgrund` ("Databaskedjan, grund") basen en gång från tom
 databas (`SELFTEST_DEL=grund`), sparar den som artefakt (`pg_dumpall`, skalets variabler och ett avtryck) och de fem delarna
-återställer den (`SELFTEST_BASBILD`). En del godtar den återställda basen bara om avtrycket (md5 av `pg_dump --create` för
-varje databas och av de globala objekten) är lika med den byggda; annars rött. Varje körning prövar alltså fortfarande hela
+återställer den (`SELFTEST_BASBILD`). En del godtar den återställda basen bara om avtrycket (`tests/db/basbild_avtryck.sql`: roller,
+katalog, funktionernas källtext, rättigheter, policyer, triggrar, sekvenser och varje tabells rader, md5 per databas) är
+lika med den byggda; annars rött. Inte `pg_dump`-text: återställningen skriver om vyers och CHECK-villkors uttryck och
+ägarens rättigheter, så samma innehåll gav annan text (lokal prövning 2026-12-08). Varje körning prövar alltså fortfarande hela
 historiken från tom databas, och frågan i punkt 4 nedan uppstår inte. Besparingen är basen i fyra av fem delar (cirka
 4 × 30–45 minuter per kedja). Förslaget nedan står kvar som historik.
 
