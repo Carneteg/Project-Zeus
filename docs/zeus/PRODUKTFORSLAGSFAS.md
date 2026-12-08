@@ -6,7 +6,7 @@ Tobias 2026-12-08 08:14: "bra då tar vi från skiss till att implementera det i
 
 | Behov | Finns i dag | Används så här |
 |---|---|---|
-| Ett ja per projekt | 408: ägarens ja på idékortet räknas som ja på baslinje, avsikt och plan | Förslagets ja tar plan-ja:ts plats i nya projekt |
+| Ett ja per projekt | 408: ägarens ja på idékortet räknas som ja på baslinje, avsikt och plan | Förslagets ja tar plan-ja:ts plats i alla projekt före deras nästa plan (se punkt 5) |
 | Sparade beslut | 265: `zeus_projekt_avsikt` (nyckel, värde, ägarens citat, versioner, aldrig överskrivet) | Svar på Zeus frågor sparas här; Zeus läser före varje förslag |
 | Ytor | 265: nycklarna `hemsida` och `adminsida` | En mockup per yta |
 | Krav | `zeus_projektmandat.acceptanskriterier`, `board_projects.goal_*` | Förslagets högst 5 krav skrivs dit vid ja och följer med till plan och slutprov |
