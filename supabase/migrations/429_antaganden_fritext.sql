@@ -16,16 +16,22 @@
 --      ogiltig_sokvag, och en giltig sökväg ska finnas i repot eller bland delens nya filer. sokvagar och nya prövas som
 --      förut. Antagandena läses inte av något annat (ingen skrivrätt, inget mönster byggs av dem).
 --      Själva rensningen står i den nya zeus_byggdel_antaganden_429(jsonb) (immutable, sql), som kallhindret anropar.
---   2. zeus_selftest_antaganden_fritext_429(): fyra prov utan data (rensningen och kallhindrets källa).
+--   2. Pantinsamlingens omplanering (88e3febe) nekades 2026-12-07 23:00 UTC av 185:s spärr "delarna numreras 1, 2, 3 …
+--      i ordning (del 1 har nr 4)": 425:s byggstopp-stycke visar den godkända planens ej godkända delar som JSON med
+--      deras nr, och modellen behöll nr 4. zeus_byggstopp_text_425 (en exakt textinsättning efter "… avgörs av ägaren."):
+--      "Numrera delarna i den nya planen 1, 2, 3 … i ordning; nr nedan är den godkända planens." 425:s egna textstycken
+--      står kvar ordagrant, så 425:s prov är gröna.
+--   3. zeus_selftest_antaganden_fritext_429(): fem prov utan data (rensningen, kallhindrets och byggstopp-styckets källa).
 -- Ersätter (md5(pg_get_functiondef), lika med driftens 2026-12-08):
---   zeus_byggdel_kallhinder(uuid,jsonb)   5839e39881a11a0350c2f13124b8bec8 -> se STATUS (efter)
+--   zeus_byggdel_kallhinder(uuid,jsonb)   5839e39881a11a0350c2f13124b8bec8 -> 8a04906de3a98472c84791bbf06d4990 (lokalt)
+--   zeus_byggstopp_text_425(text[],integer,text[],text[],integer,numeric,text,boolean)   89d32dab1df9ac4683614522280b44b6 -> d35cc0d50e1120b43a1e3da00b9e7163 (lokalt)
 -- Ingen annan migration md5-låser funktionen. 250:s självtest och mutationsprov (tests/db/kallatkomst_250.sql) bär på
 -- textstycken som 429 lämnar orörda och på fall utan blanksteg, så de är gröna som förut.
 -- Nya: zeus_byggdel_antaganden_429(jsonb) och zeus_selftest_antaganden_fritext_429(); ingen API-roll får köra dem.
 -- Ägare, ACL, security, volatilitet och search_path är oförändrade (prövas överst). Inga nya rättigheter, tabeller,
 -- kolumner, inställningar, triggrar, ägarkort eller cron-jobb. Ingen driftdata ändras; Vattens del 4 blir körbar vid
 -- projektledarens nästa varv (var tionde minut) eftersom samma plan då ger en order.
--- Kräver 250 i drift. Kontrollen överst stoppar vid en annan källa innan något ändras.
+-- Kräver 250 och 425 i drift (kedjans bas i CI saknar 425; där hoppas punkt 2 över och provet 5 räknar 425 som frånvarande). Kontrollen överst stoppar vid en annan källa innan något ändras.
 -- Självtest: select * from zeus_selftest_antaganden_fritext_429();
 -- Återställning: supabase/rollback/429_antaganden_fritext.sql. Prov: tests/test_migration_429.py.
 
@@ -49,6 +55,19 @@ begin
         from pg_proc p where p.oid = 'public.zeus_byggdel_kallhinder(uuid,jsonb)'::regprocedure)
      is distinct from '{postgres=X/postgres}|postgres|true|s|search_path=public' then
     raise exception '429: oväntad ägare, ACL, security, volatilitet eller search_path för zeus_byggdel_kallhinder. Ingenting ändrat.';
+  end if;
+  -- 425 prövas bara där den finns: kedjans bas i CI har inte 425 (den prövas på en driftlik bas), drift har den.
+  if to_regprocedure('public.zeus_byggstopp_text_425(text[],integer,text[],text[],integer,numeric,text,boolean)') is not null then
+    v := md5(pg_get_functiondef(to_regprocedure('public.zeus_byggstopp_text_425(text[],integer,text[],text[],integer,numeric,text,boolean)')));
+    if v is distinct from '89d32dab1df9ac4683614522280b44b6' then
+      raise exception '429: okänd källa för zeus_byggstopp_text_425 (md5 %). Ingenting ändrat.', coalesce(v, 'saknas');
+    end if;
+    if (select coalesce(p.proacl::text, '') || '|' || pg_get_userbyid(p.proowner) || '|' || p.prosecdef::text || '|'
+               || p.provolatile::text || '|' || coalesce(array_to_string(p.proconfig, ','), '')
+          from pg_proc p where p.oid = 'public.zeus_byggstopp_text_425(text[],integer,text[],text[],integer,numeric,text,boolean)'::regprocedure)
+       is distinct from '{postgres=X/postgres}|postgres|false|i|search_path=public, pg_temp' then
+      raise exception '429: oväntad ägare, ACL, security, volatilitet eller search_path för zeus_byggstopp_text_425. Ingenting ändrat.';
+    end if;
   end if;
 end $kontroll429$;
 
@@ -85,7 +104,26 @@ begin
   execute replace(v_def, k_ankare, k_ny || k_ankare);
 end $kallhinder429$;
 
--- ================================================================ 2. självtest
+-- ================================================================ 2. delarna numreras från 1 i en ny plan
+-- Ankaret är 425:s text med citattecknet som avslutar strängen i funktionens källa, så insättningen hamnar i samma sträng.
+do $numrering429$
+declare
+  k_ankare constant text := 'krav eller gap_steg: det är en ändrad omfattning som avgörs av ägaren.''';
+  k_ny constant text := 'krav eller gap_steg: det är en ändrad omfattning som avgörs av ägaren. Numrera delarna i den nya planen '
+                        || '1, 2, 3 … i ordning; nr nedan är den godkända planens.''';
+  v_def text;
+begin
+  if to_regprocedure('public.zeus_byggstopp_text_425(text[],integer,text[],text[],integer,numeric,text,boolean)') is null then
+    return;  -- kedjans bas utan 425 (se kontrollen överst)
+  end if;
+  v_def := pg_get_functiondef('public.zeus_byggstopp_text_425(text[],integer,text[],text[],integer,numeric,text,boolean)'::regprocedure);
+  if (length(v_def) - length(replace(v_def, k_ankare, ''))) / length(k_ankare) <> 1 then
+    raise exception '429: ankaret i zeus_byggstopp_text_425 står inte exakt en gång. Ingenting ändrat.';
+  end if;
+  execute replace(v_def, k_ankare, k_ny);
+end $numrering429$;
+
+-- ================================================================ 3. självtest
 create function public.zeus_selftest_antaganden_fritext_429()
 returns table(test text, ok boolean, detalj text)
 language plpgsql
@@ -112,6 +150,16 @@ begin
         and strpos(k, 'p_del := zeus_byggdel_antaganden_429(p_del);') < strpos(k, 'select * into pl from zeus_byggplaner')
         and strpos(k, 'p_del := zeus_byggdel_antaganden_429(p_del);') > 0;
   detalj := ''; return next;
+  test := 'byggstopp-stycket ber om delar numrerade från 1, och 425:s text står kvar';
+  if to_regprocedure('public.zeus_byggstopp_text_425(text[],integer,text[],text[],integer,numeric,text,boolean)') is null then
+    ok := true; detalj := '425 finns inte här (kedjans bas)';
+  else
+    execute $q$select public.zeus_byggstopp_text_425(array['stopp'], 1, array[]::text[], array[]::text[], 0, 0::numeric, null::text, false)
+                 like '%Ta inte bort krav eller gap_steg: det är en ändrad omfattning som avgörs av ägaren. Numrera delarna i den nya planen 1, 2, 3 … i ordning; nr nedan är den godkända planens.%'$q$
+      into ok;
+    detalj := '';
+  end if;
+  return next;
 end $fn$;
 revoke all on function public.zeus_selftest_antaganden_fritext_429() from public, anon, authenticated, service_role;
 
@@ -123,7 +171,7 @@ begin
   select count(*) filter (where s.ok is true) as gron, count(*) as alla,
          string_agg(s.test || ': ' || s.detalj, '; ') filter (where s.ok is not true) as roda
     into st from public.zeus_selftest_antaganden_fritext_429() s;
-  if st.alla <> 4 or st.gron <> 4 then
-    raise exception '429: självtestet är inte 4/4 (%/%): %', st.gron, st.alla, coalesce(st.roda, '');
+  if st.alla <> 5 or st.gron <> 5 then
+    raise exception '429: självtestet är inte 5/5 (%/%): %', st.gron, st.alla, coalesce(st.roda, '');
   end if;
 end $efter429$;

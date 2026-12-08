@@ -1,6 +1,28 @@
--- Återställ 429: kallhindret tillbaka till 250:s källa (exakt omvänd textborttagning) och 429:s två funktioner bort.
+-- Återställ 429: kallhindret tillbaka till 250:s källa och byggstopp-stycket till 425:s (exakt omvända textändringar),
+-- och 429:s två funktioner bort.
 -- Källan ska vara 429:s eller redan den gamla, annars stoppar återställningen. Kan köras igen. Ingen driftdata rörs.
--- Utan 429 ger ett antagande med blanksteg åter hindret ogiltig_sokvag (Vattens plan 07aa854b del 4 väntar då igen).
+-- Utan 429 ger ett antagande med blanksteg åter hindret ogiltig_sokvag (Vattens plan 07aa854b del 4 väntar då igen),
+-- och planeringsmålet ber inte längre om delar numrerade från 1.
+do $ater429_numrering$
+declare
+  k_gammal constant text := 'krav eller gap_steg: det är en ändrad omfattning som avgörs av ägaren.''';
+  k_ny constant text := 'krav eller gap_steg: det är en ändrad omfattning som avgörs av ägaren. Numrera delarna i den nya planen '
+                        || '1, 2, 3 … i ordning; nr nedan är den godkända planens.''';
+  v_def text;
+  v text;
+begin
+  if to_regprocedure('public.zeus_byggstopp_text_425(text[],integer,text[],text[],integer,numeric,text,boolean)') is null then
+    return;
+  end if;
+  v_def := pg_get_functiondef('public.zeus_byggstopp_text_425(text[],integer,text[],text[],integer,numeric,text,boolean)'::regprocedure);
+  if strpos(v_def, k_ny) > 0 then
+    execute replace(v_def, k_ny, k_gammal);
+  end if;
+  v := md5(pg_get_functiondef('public.zeus_byggstopp_text_425(text[],integer,text[],text[],integer,numeric,text,boolean)'::regprocedure));
+  if v is distinct from '89d32dab1df9ac4683614522280b44b6' then
+    raise exception 'återställning 429: zeus_byggstopp_text_425 har en okänd källa (md5 %). Ingenting ändrat.', v;
+  end if;
+end $ater429_numrering$;
 do $ater429$
 declare
   k_bort constant text :=

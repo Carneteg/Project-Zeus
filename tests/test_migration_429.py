@@ -65,8 +65,8 @@ class Migration429(unittest.TestCase):
             self.assertIn("revoke all on function public.%s from public, anon, authenticated, service_role;" % fn, SQL)
 
     def test_sjalvtest_och_kontroll_efterat(self):
-        self.assertIn("if st.alla <> 4 or st.gron <> 4 then", SQL)
-        self.assertEqual(SQL.count("return next;"), 4)
+        self.assertIn("if st.alla <> 5 or st.gron <> 5 then", SQL)
+        self.assertEqual(SQL.count("return next;"), 5)
 
     def test_aterstallning(self):
         self.assertIn(FORE, ROLLBACK)
@@ -74,8 +74,21 @@ class Migration429(unittest.TestCase):
         self.assertLess(ROLLBACK.index("end $ater429$;"),
                         ROLLBACK.index("drop function if exists public.zeus_byggdel_antaganden_429(jsonb);"))
         insatt = SQL[SQL.index("k_ny constant text :="):SQL.index("v_def text;", SQL.index("k_ny constant text :="))]
-        bort = ROLLBACK[ROLLBACK.index("k_bort constant text :="):ROLLBACK.index("v_def text;")]
+        bort = ROLLBACK[ROLLBACK.index("k_bort constant text :="):ROLLBACK.index("v_def text;", ROLLBACK.index("k_bort constant text :="))]
         self.assertEqual(insatt.split(":=", 1)[1], bort.split(":=", 1)[1])
+
+    def test_numreringen_efter_425s_text(self):
+        block = SQL[SQL.index("do $numrering429$"):SQL.index("end $numrering429$;")]
+        self.assertIn("execute replace(v_def, k_ankare, k_ny);", block)
+        self.assertIn("<> 1 then", block)
+        self.assertIn("89d32dab1df9ac4683614522280b44b6", SQL[SQL.index("do $kontroll429$"):SQL.index("end $kontroll429$;")])
+        sql_425 = (MIGRATIONER / "425_projektledare_agerar.sql").read_text(encoding="utf-8")
+        self.assertEqual(sql_425.count("'krav eller gap_steg: det är en ändrad omfattning som avgörs av ägaren.'"), 1)
+        self.assertIn("Numrera delarna i den nya planen '", block)
+        self.assertIn("1, 2, 3 … i ordning; nr nedan är den godkända planens.", block)
+        ater = ROLLBACK[ROLLBACK.index("do $ater429_numrering$"):ROLLBACK.index("end $ater429_numrering$;")]
+        self.assertIn("execute replace(v_def, k_ny, k_gammal);", ater)
+        self.assertIn("89d32dab1df9ac4683614522280b44b6", ater)
 
     def test_listorna(self):
         self.assertIn("429", STATUS["ej_i_drift"])
@@ -83,7 +96,7 @@ class Migration429(unittest.TestCase):
         ordning = STATUS["driftordning"]["429"]
         self.assertRegex(ordning, r"Advisors väntas bli 26/0/169/1 från 26/0/169/1")
         self.assertIn(FORE, ordning)
-        self.assertIn("Kräver 250 i drift", ordning)
+        self.assertIn("Kräver 250 och 425 i drift", ordning)
         self.assertEqual(RESERVATION["nummer"], 429)
         self.assertEqual(RESERVATION["agare"], "claude")
 
