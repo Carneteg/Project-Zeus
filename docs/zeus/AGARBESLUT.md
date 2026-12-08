@@ -1255,3 +1255,14 @@ Genomförandebeskrivning i [PRODUKTFORSLAG-AGENTER.md](PRODUKTFORSLAG-AGENTER.md
 ## Mergebeslut för tre styr-PR:er 2026-12-03
 
 På frågan om Codex fick merga #1276, sedan #1246 och #1285 var för sig efter godkänd granskning och grön CI svarade Tobias ordagrant: "Ja, för alla tre namngivna PR:er". Beslutet gäller de tre PR:erna.
+
+## Produktförslagsfasen ersätter planens ja 2026-12-08
+
+Källa: Tobias i projektets tråd "Produktförslagsfas" 2026-12-08 (svensk tid).
+
+- 08:14, ordagrant: "bra då tar vi från skiss till att implementera det i zeus". Plan i [PRODUKTFORSLAGSFAS.md](PRODUKTFORSLAGSFAS.md) (#1433), idékö 45.
+- 08:17, val på beslutskortet om vilka projekt fasen gäller: "Även de tre projekten nu". Vatten, Pant och Elpriskollen får produktförslaget före sin nästa plan, och Tobias tar risken mot leveransprovet 11/12.
+- 15:43 (14:43 UTC), val på beslutskortet om drift av migration 431: "Ja, driftsätt 431" (DRIFT_JA.json, #1440).
+- 17:07 (16:07 UTC), val på beslutskortet "Ska produktförslagets ja ersätta ditt separata ja till byggplanen (433)?": "Ja, förslaget ersätter plan-ja". Samma minut i projektchatten, ordagrant: "Ja till produktförslagsfasen".
+
+Beslutet: när Tobias har godkänt ett produktförslag (migration 431) behöver han inte också godkänna den byggplan som följer. Zeus godkänner planen själv om den håller sig inom förslaget, det vill säga förslagets mätbara krav, ytor, kostnad och tid. En plan som avviker från förslaget går till Tobias som förut. Det ändrar ägarbeslutet bakom 408 (planens ägarkort) för projekt med ett godkänt förslag. Budget, mandat, nycklar, nödstopp och övriga grindar är oförändrade. Införs i migration 433, som är C-listad och kräver Tobias summabundna drift-ja.
