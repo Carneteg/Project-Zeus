@@ -1,7 +1,15 @@
 -- Återställ 433: förslaget före planen, Zeus godkännande av en plan som följer förslaget, vakten mot 408:s plan-ja och
--- notisen när en uppgift är klar tas bort. 431:s tabeller, förslag, frågor, notiser och spärr står kvar. Planer som Zeus
+-- notisen när en uppgift är klar och svepet (funktion och cron-jobb) tas bort. 431:s tabeller, förslag, frågor, notiser och spärr står kvar. Planer som Zeus
 -- godkände, svaren och händelserna står kvar som historik. Kan köras igen. Ingen egen transaktion: kör filen med -1
 -- (eller i driftflödets transaktion).
+do $cron433$
+begin
+  if to_regclass('cron.job') is not null then
+    if exists (select 1 from cron.job where jobname = 'zeus-produktforslag-svep-433') then
+      perform cron.unschedule('zeus-produktforslag-svep-433');
+    end if;
+  end if;
+end $cron433$;
 drop trigger if exists a433_produktforslag_fore_plan on public.agent_tasks;
 drop trigger if exists zeus_produktforslag_ur_uppdrag_433 on public.agent_tasks;
 drop trigger if exists zeus_produktforslag_godkant_433 on public.zeus_produktforslag;
@@ -11,6 +19,7 @@ drop trigger if exists zeus_byggorder_notis_433 on public.zeus_byggorder;
 drop trigger if exists zeus_byggplan_notis_433 on public.zeus_byggplaner;
 drop function if exists public.zeus_selftest_produktforslag_433();
 drop function if exists public.zeus_uppgift_klar_notis_433();
+drop function if exists public.zeus_produktforslag_svep_433();
 drop function if exists public.zeus_agarnotis_uppgift_klar_433(uuid, text, uuid);
 drop function if exists public.zeus_produktforslag_godkant_433();
 drop function if exists public.zeus_agarbeslut_vakt_433();

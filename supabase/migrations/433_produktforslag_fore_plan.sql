@@ -17,9 +17,13 @@
 --      avsikt, senaste planen, förra förslaget med ägarens kommentar och besvarade frågor). Ett nytt förslagsuppdrag
 --      läggs inte medan ett pågår, medan ett förslag väntar på ägaren, efter ägarens nej, eller mer än 3 gånger per
 --      projekt och dygn. Efter "Ändra" skrivs en ny version med ägarens kommentar.
---      Undantag (planen läggs som förut): ägarens egen session (ägarens riktning och andra svar i Kommandobryggan),
---      367:s omplanering efter ett stopp (zeus.omplanering_367), rökprovets sandlåda (343), Zeus egen cell (211) och
---      äldre självtester i anropsstacken.
+--      Undantag (planen läggs som förut): ägarens riktning (210:s mål börjar "[TEXTLÄGE] [BYGGPLAN <projekt>] ÄGARENS
+--      RIKTNING"), 367:s omplanering efter ett stopp (zeus.omplanering_367), rökprovets sandlåda (343), Zeus egen cell
+--      (211) och äldre självtester i anropsstacken. Ägarens Proceed i Kommandobryggan ger också ett förslag först.
+--      Svepet zeus_produktforslag_svep_433 (eget cron-jobb zeus-produktforslag-svep-433, minut 41 varje timme) går igenom
+--      alla projekt i fasen som zeus_nasta_plan_hinder släpper: det beställer förslag där inget är godkänt och lägger
+--      högst en plan per körning där förslaget är godkänt. Utan svepet skulle 230:s cron (ett projekt per körning, det
+--      äldsta utan hinder) fastna på ett äldre projekt vars förslag väntar och låta yngre projekt vänta för alltid.
 --   2. Svaret. Triggern zeus_produktforslag_ur_uppdrag_433 läser projektledarens JSON-block (415:s zeus_roll_svar_415,
 --      som styrker att uppdraget lades av väckningen för samma projekt) och lägger förslaget med 431:s
 --      zeus_produktforslag_skapa_431 (ägaren får notisen) och frågorna med zeus_produktforslag_fraga_431. Ett fel loggas
@@ -33,7 +37,7 @@
 --   5. Zeus godkänner en plan som följer förslaget (triggern zeus_agarbeslut_agarkort_plan_z433, efter 408 och 426 i
 --      namnordning, och när förslaget godkänns): projektet har ett godkänt förslag som besvarades före planeringen;
 --      kortet kommer från zeus med kategorin riktning; planen kommer från ett planeringsuppdrag utan ägarens riktning;
---      varje krav står i någon dels klart_nar; planen kostar högst förslagets kostnad minus planer som redan godkänts
+--      baslinjen är godkänd och planen bygger på den (408:s två villkor); varje krav står i någon dels klart_nar; planen kostar högst förslagets kostnad minus planer som redan godkänts
 --      under förslaget, och ryms i 400:s budget och byggbudgeten; inga nya värdar eller kanalord jämfört med förslagets
 --      text (426:s ordlistor); inget nej, ingen styrning, inga nya krav och inget nytt mandat sedan förslaget godkändes;
 --      nödstoppet av och projektet aktivt. Svaret går samma väg som 426 (ja med Zeus som svarare, 189:s verkställning);
@@ -43,7 +47,7 @@
 --      blir klar.
 --   7. Rättning efter 431:s granskning: kostnad_sek får ett tak (högst 1 000 000 kr), så Infinity nekas.
 --   8. zeus_selftest_produktforslag_433(): sju prov, rullas tillbaka.
--- Rör inte 408:s, 426:s eller 431:s funktioner. Inga nya inställningar. Inga cron-jobb. Inga nya API-vägar.
+-- Rör inte 408:s, 426:s eller 431:s funktioner. Inga nya inställningar. Ett cron-jobb (svepet). Inga nya API-vägar.
 -- C-lista: ändrar ett ägarbeslut (408:s plan-ja) och vem som godkänner planer, så drift kräver Tobias drift-ja bundet
 -- till SQL-sha256 i DRIFT_JA.json.
 -- Kräver 400, 408, 415, 426 och 431 i drift.
@@ -74,13 +78,14 @@ begin
   if to_regprocedure('public.zeus_projekt_budget_400(uuid)') is null or to_regprocedure('public.zeus_budget_undantag_400(uuid)') is null
      or to_regprocedure('public.zeus_projekt_atagande_400(uuid)') is null or to_regprocedure('public.zeus_byggplan_kvar(uuid)') is null
      or to_regprocedure('public.zeus_nasta_plan_lagg(uuid,text)') is null or to_regprocedure('public.zeus_rokprov_projekt()') is null
-     or to_regprocedure('public.zeus_projekt_pausar(uuid)') is null or to_regprocedure('public.zeus_agarens_session()') is null
+     or to_regprocedure('public.zeus_projekt_pausar(uuid)') is null
      or to_regprocedure('public.zeus_installning(text)') is null
      or to_regclass('public.zeus_projekt_infra') is null or to_regclass('public.zeus_byggplaner') is null
      or to_regclass('public.zeus_agarbeslut') is null or to_regclass('public.zeus_byggorder') is null
      or to_regclass('public.zeus_projekt_avsikt') is null or to_regclass('public.zeus_projekt_krav_innehall') is null
      or to_regclass('public.zeus_overstyrningar') is null or to_regclass('public.zeus_projekt_tillagg') is null
-     or to_regclass('public.zeus_projektmandat') is null then
+     or to_regclass('public.zeus_projektmandat') is null or to_regclass('public.zeus_malprofil') is null
+     or to_regclass('public.zeus_projektanalys') is null or to_regprocedure('public.zeus_nasta_plan_hinder(uuid)') is null then
     raise exception '433 kräver 400, 408 och basens planering (zeus_nasta_plan_lagg, byggplaner, ägarbeslut). Ingenting ändrat.';
   end if;
   if exists (select 1 from pg_trigger where not tgisinternal and tgname in (
@@ -88,6 +93,11 @@ begin
        'zeus_agarbeslut_a433_vakt', 'zeus_agarbeslut_agarkort_plan_z433', 'zeus_byggorder_notis_433',
        'zeus_byggplan_notis_433')) then
     raise exception '433: en trigger med samma namn finns redan. Ingenting ändrat.';
+  end if;
+  if to_regclass('cron.job') is not null then
+    if (select count(*) from cron.job where jobname = 'zeus-produktforslag-svep-433') > 0 then
+      raise exception '433: cron-jobbet zeus-produktforslag-svep-433 finns redan. Ingenting ändrat.';
+    end if;
   end if;
   if exists (select 1 from zeus_produktforslag where kostnad_sek > 1000000) then
     raise exception '433: ett förslag har en kostnad över 1 000 000 kr. Ingenting ändrat.';
@@ -298,9 +308,9 @@ begin
     new.goal := new.goal || zeus_produktforslag_planmal_433(v_pid);
     return new;
   end if;
-  -- Undantagen: ägaren själv, 367:s omplanering efter ett stopp och ägarens riktning.
-  if zeus_agarens_session() or coalesce(current_setting('zeus.omplanering_367', true), '') = v_pid::text
-     or position('ÄGARENS RIKTNING' in new.goal) > 0 then
+  -- Undantagen: 367:s omplanering efter ett stopp och ägarens riktning (210:s mål, bara som prefix).
+  if coalesce(current_setting('zeus.omplanering_367', true), '') = v_pid::text
+     or new.goal like '[TEXTLÄGE] [BYGGPLAN ' || v_pid || '] ÄGARENS RIKTNING%' then
     return new;
   end if;
   begin
@@ -470,6 +480,16 @@ begin
   end if;
   if exists (select 1 from zeus_projektmandat y where y.project_id = pl.project_id and y.godkand_at > f.besvarad_at) then
     return v_info || jsonb_build_object('hinder', 'mandatet har ändrats sedan förslaget godkändes');
+  end if;
+  -- Baslinjen (408:s två villkor): godkänd, och planen bygger på den gällande.
+  if not exists (select 1 from zeus_malprofil m where m.project_id = pl.project_id and m.status = 'gallande')
+     or exists (select 1 from zeus_projektanalys a where a.project_id = pl.project_id and a.status in ('vantar_svar', 'justeras')) then
+    return v_info || jsonb_build_object('hinder', 'baslinjen är inte godkänd (Proceed saknas, eller en baslinje väntar på svar eller justeras)');
+  end if;
+  if not exists (select 1 from zeus_malprofil m where m.project_id = pl.project_id and m.status = 'gallande'
+                   and m.analys_id is not null
+                   and strpos(coalesce(pl.motivering, ''), '[BASELINE ' || m.analys_id || ']') = 1) then
+    return v_info || jsonb_build_object('hinder', 'planen bygger inte på den godkända baslinjen (motiveringen börjar inte med [BASELINE <analys>])');
   end if;
   -- Kraven och förslagets kostnad
   ram := zeus_produktforslag_planram_433(pl.project_id);
@@ -655,6 +675,61 @@ create trigger zeus_produktforslag_godkant_433 after update of status on public.
   for each row when (new.status = 'godkand' and old.status is distinct from 'godkand')
   execute function public.zeus_produktforslag_godkant_433();
 
+-- ================================================================ 1b. svepet (230:s cron väljer bara ett projekt)
+create function public.zeus_produktforslag_svep_433()
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  r record;
+  x jsonb;
+  v_plan uuid;
+  v_ut jsonb := '[]'::jsonb;
+begin
+  if not zeus_produktforslag_aktiv_431() then
+    return jsonb_build_object('aktiv', false);
+  end if;
+  for r in
+    select p.id from board_projects p
+     where p.status = 'aktiv'
+       and exists (select 1 from zeus_projektmandat m where m.project_id = p.id and m.budget_bygge_sek > 0)
+       and zeus_produktforslag_galler_433(p.id)
+       and zeus_nasta_plan_hinder(p.id) is null
+     order by p.created_at, p.id
+     limit 20
+  loop
+    begin
+      if exists (select 1 from zeus_produktforslag f where f.project_id = r.id and f.status = 'godkand') then
+        if v_plan is null then
+          v_plan := zeus_nasta_plan_lagg(r.id, 'produktforslag_433_svep');
+          if v_plan is not null then
+            v_ut := v_ut || jsonb_build_object('project_id', r.id, 'planering', v_plan);
+          end if;
+        end if;
+      else
+        x := zeus_produktforslag_bestall_433(r.id, 'svep');
+        if coalesce((x ->> 'lagt')::boolean, false) then
+          v_ut := v_ut || jsonb_build_object('project_id', r.id, 'forslagsuppdrag', x ->> 'task_id');
+        end if;
+      end if;
+    exception when others then
+      insert into agent_events (event_type, data)
+      values ('produktforslag_fel_433', jsonb_build_object('project_id', r.id, 'steg', 'svep', 'fel', left(sqlerrm, 300)));
+    end;
+  end loop;
+  if jsonb_array_length(v_ut) > 0 then
+    insert into agent_events (task_id, event_type, data)
+    values (v_plan, 'produktforslag_svep_433', jsonb_build_object('utfall', v_ut));
+  end if;
+  return jsonb_build_object('aktiv', true, 'utfall', v_ut);
+end $$;
+revoke all on function public.zeus_produktforslag_svep_433() from public, anon, authenticated, service_role;
+
+do $cron433$
+begin
+  if to_regprocedure('cron.schedule(text,text,text)') is not null then
+    perform cron.schedule('zeus-produktforslag-svep-433', '41 * * * *', 'select public.zeus_produktforslag_svep_433()');
+  end if;
+end $cron433$;
+
 -- ================================================================ 6. notis när en uppgift är klar
 create function public.zeus_agarnotis_uppgift_klar_433(p_projekt uuid, p_text text, p_ref uuid)
 returns uuid language plpgsql security definer set search_path = public, pg_temp as $$
@@ -737,7 +812,7 @@ begin
                                  'public.zeus_produktforslag_plan_prova_433(uuid,text)', 'public.zeus_produktforslag_plankort_433()',
                                  'public.zeus_agarbeslut_vakt_433()', 'public.zeus_produktforslag_godkant_433()',
                                  'public.zeus_agarnotis_uppgift_klar_433(uuid,text,uuid)', 'public.zeus_uppgift_klar_notis_433()',
-                                 'public.zeus_selftest_produktforslag_433()']) loop
+                                 'public.zeus_produktforslag_svep_433()', 'public.zeus_selftest_produktforslag_433()']) loop
       if to_regprocedure(v) is null then
         fel[1] := coalesce(fel[1] || '; ', '') || v || ' saknas';
       elsif (select coalesce(p.proacl::text, '') from pg_proc p where p.oid = to_regprocedure(v)) is distinct from '{postgres=X/postgres}' then
@@ -801,7 +876,13 @@ begin
         fel[3] := coalesce(fel[3] || '; ', '') || 'ett andra planeringsförsök lade ett uppdrag eller ett andra förslag';
       end if;
       t := null;
-      insert into agent_tasks (goal, workspace_id) values (format(plan_mal, pid) || ' ÄGARENS RIKTNING (självtest 433)', ws)
+      insert into agent_tasks (goal, workspace_id) values (format(plan_mal, pid) || ' ÄGARENS RIKTNING i texten, inte som prefix', ws)
+      returning id into t;
+      if t is not null then
+        fel[3] := coalesce(fel[3] || '; ', '') || 'ordet ÄGARENS RIKTNING mitt i målet släppte förbi förslaget';
+      end if;
+      t := null;
+      insert into agent_tasks (goal, workspace_id) values ('[TEXTLÄGE] [BYGGPLAN ' || pid || '] ÄGARENS RIKTNING (självtest 433)', ws)
       returning id into t;
       if t is null then
         fel[3] := coalesce(fel[3] || '; ', '') || 'ägarens riktning fick inte lägga planeringsuppdraget';

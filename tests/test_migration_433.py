@@ -39,6 +39,7 @@ FUNKTIONER = (
     "zeus_produktforslag_godkant_433()",
     "zeus_agarnotis_uppgift_klar_433(uuid, text, uuid)",
     "zeus_uppgift_klar_notis_433()",
+    "zeus_produktforslag_svep_433()",
     "zeus_selftest_produktforslag_433()",
 )
 TRIGGRAR = {
@@ -70,8 +71,10 @@ class Migration433(unittest.TestCase):
     def test_inget_befintligt_ersatts_eller_raderas(self):
         kod = utan_kommentarer(SQL).lower()
         self.assertNotIn("create or replace", kod)
-        for ord_ in ("drop ", "truncate ", "delete from", "cron.schedule"):
+        for ord_ in ("drop ", "truncate ", "delete from", "cron.unschedule"):
             self.assertNotIn(ord_, kod)
+        # Ett enda cron-jobb: svepet.
+        self.assertEqual(re.findall(r"cron\.schedule\('([^']+)'", kod), ["zeus-produktforslag-svep-433"])
         self.assertIn("alter table zeus_produktforslag add constraint zeus_produktforslag_kostnad_tak_433", kod)
         self.assertEqual(re.findall(r"^\s*grant ", kod, flags=re.M), [])
         self.assertEqual(len(re.findall(r"^alter table ", kod, flags=re.M)), 1)
@@ -101,7 +104,9 @@ class Migration433(unittest.TestCase):
     def test_undantagen_och_spärren(self):
         start = SQL.index("create function public.zeus_produktforslag_fore_plan_433()")
         kropp = SQL[start:SQL.index("end $$;", start)]
-        for undantag in ("zeus_agarens_session()", "zeus.omplanering_367", "ÄGARENS RIKTNING",
+        self.assertNotIn("zeus_agarens_session()", kropp)
+        self.assertIn("new.goal like '[TEXTLÄGE] [BYGGPLAN ' || v_pid || '] ÄGARENS RIKTNING%'", kropp)
+        for undantag in ("zeus.omplanering_367",
                          "zeus_produktforslag_galler_433(v_pid)", "zeus_produktforslag_i_sjalvtest_433(v_kontext)"):
             self.assertIn(undantag, kropp)
         self.assertIn("return null;", kropp)
@@ -111,13 +116,23 @@ class Migration433(unittest.TestCase):
             self.assertIn(villkor, galler)
         self.assertIn("'433: spärren produktforslag.aktiv ska vara av vid installationen. Ingenting ändrat.'", SQL)
 
+    def test_svepet(self):
+        start = SQL.index("create function public.zeus_produktforslag_svep_433()")
+        kropp = SQL[start:SQL.index("end $$;", start)]
+        for del_ in ("zeus_nasta_plan_hinder(p.id) is null", "zeus_produktforslag_galler_433(p.id)",
+                     "zeus_produktforslag_bestall_433(r.id, 'svep')", "zeus_nasta_plan_lagg(r.id, 'produktforslag_433_svep')",
+                     "if v_plan is null then"):
+            self.assertIn(del_, kropp)
+        self.assertIn("perform cron.unschedule('zeus-produktforslag-svep-433');", ROLLBACK)
+
     def test_jamforelsen(self):
         start = SQL.index("create function public.zeus_produktforslag_plan_jamfor_433(")
         kropp = SQL[start:SQL.index("end $$;", start)]
         for del_ in ("zeus_produktforslag_plan_folj_433(f.krav, pl.delar, pl.total_sek", "zeus_budget_undantag_400",
                      "zeus_teknisk_plan_vardar_426", "zeus_teknisk_plan_kanaler_426", "zeus_overstyrningar",
                      "zeus_projekt_tillagg", "zeus_projektmandat", "ÄGARENS RIKTNING", "nödstoppet är på",
-                     "t.created_at < f.besvarad_at"):
+                     "t.created_at < f.besvarad_at", "zeus_malprofil", "'vantar_svar', 'justeras'",
+                     "'[BASELINE ' || m.analys_id || ']'"):
             self.assertIn(del_, kropp)
 
     def test_sjalvtest_och_kontroll_efterat(self):

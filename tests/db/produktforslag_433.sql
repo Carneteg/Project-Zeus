@@ -86,13 +86,13 @@ begin
 end $$;
 
 -- Planeringens svar. Returnerar kortet.
-create function pg_temp.plan(p_pid uuid, p_delar jsonb) returns uuid language plpgsql as $$
+create function pg_temp.plan(p_pid uuid, p_delar jsonb, p_motivering text default null) returns uuid language plpgsql as $$
 declare t uuid;
 begin
   select t2.id into t from agent_tasks t2 where t2.goal like '[TEXTLÄGE] [BYGGPLAN ' || p_pid || ']%' and t2.status = 'pending'
    order by t2.created_at desc limit 1;
   update agent_tasks set status = 'completed', completed_at = now(), result = E'Plan.\n```json\n' || jsonb_build_object(
-      'motivering', '[BASELINE ' || (select analys from p433 where projekt = p_pid) || '] Bygg sidan.',
+      'motivering', coalesce(p_motivering, '[BASELINE ' || (select analys from p433 where projekt = p_pid) || '] Bygg sidan.'),
       'delar', p_delar)::text || E'\n```'
    where id = t;
   return (select (e.data ->> 'fraga')::uuid from agent_events e where e.task_id = t and e.event_type = 'byggplan_foreslagen');
@@ -191,6 +191,28 @@ select (select count(*) from zeus_agarnotis where project_id = :'pid' and typ = 
 rollback to savepoint v;
 select pg_temp.ok433(:'no7' = 1, 'notisen: del 1 godkänd ger en notis uppgift_klar');
 
+-- 7b. Baslinjen justeras efter förslagets ja: en plan på den gamla baslinjen går till ägaren (408:s villkor).
+savepoint v;
+select set_config('zeus.forstaelse_fn', '1', true);
+update zeus_projektanalys set status = 'justeras' where id = (select analys from p433 where projekt = :'pid');
+select set_config('zeus.forstaelse_fn', '', true);
+select pg_temp.plan(:'pid', jsonb_build_array(
+  pg_temp.del(1, 30, '["Sidan visar vattenstånd för tre badplatser", "Annonsintäkt 100 kr per månad"]'))) as k7b \gset
+select pg_temp.utfall(:'k7b') as u7b, pg_temp.orsak(:'k7b') as o7b \gset
+rollback to savepoint v;
+select pg_temp.ok433(:'u7b' = 'vantar|-|forslag' and :'o7b' like 'till_agaren: baslinjen är inte godkänd%',
+  'baslinjen justeras: till ägaren (' || :'o7b' || ')');
+
+-- 7c. En plan som inte bygger på den gällande baslinjen (motiveringen saknar [BASELINE <analys>]): till ägaren.
+savepoint v;
+select pg_temp.plan(:'pid', jsonb_build_array(
+  pg_temp.del(1, 30, '["Sidan visar vattenstånd för tre badplatser", "Annonsintäkt 100 kr per månad"]')),
+  'Bygg sidan utan märkning.') as k7c \gset
+select pg_temp.utfall(:'k7c') as u7c, pg_temp.orsak(:'k7c') as o7c \gset
+rollback to savepoint v;
+select pg_temp.ok433(:'u7c' = 'vantar|-|forslag' and :'o7c' like 'till_agaren: planen bygger inte på den godkända baslinjen%',
+  'planen utan baslinjens märkning: till ägaren (' || :'o7c' || ')');
+
 -- 8. Ett krav saknas i klart_nar: kortet går till ägaren.
 savepoint v;
 select pg_temp.plan(:'pid', jsonb_build_array(pg_temp.del(1, 30, '["Sidan visar vattenstånd för tre badplatser"]'))) as k8 \gset
@@ -252,6 +274,38 @@ insert into agent_tasks (goal, workspace_id)
 values ('[TEXTLÄGE] [BYGGPLAN ' || zeus_rokprov_projekt() || '] Prov 433 rökprov.', (select id from zeus_workspaces where slug = 'zeus'))
 returning id as t14 \gset
 select pg_temp.ok433(:'t14' is not null, 'rökprovets sandlåda: planeringsuppdraget läggs som förut');
+
+-- 12b. Svepet: ett äldre projekt vars förslag väntar stoppar inte ett yngre (230:s cron väljer bara det äldsta).
+-- Ordet ÄGARENS RIKTNING mitt i målet släpper inte förbi förslaget.
+savepoint v;
+select pg_temp.projekt('Prov 433 svep A') as pa \gset
+select pg_temp.projekt('Prov 433 svep B') as pb \gset
+select zeus_nasta_plan_lagg(:'pa', 'prov_433') is null as na \gset
+select pg_temp.forslag(:'pa', 40, false) as fa \gset
+-- B:s förslagsuppdrag från baslinjens Proceed avbryts, så att bara svepet kan beställa ett nytt.
+update agent_tasks set status = 'cancelled' where id in (select u.task_id from zeus_produktforslag_uppdrag_433(:'pb') u);
+select (select count(*) from zeus_produktforslag_uppdrag_433(:'pb') u where u.status = 'pending') as pb0 \gset
+select zeus_produktforslag_svep_433() ->> 'aktiv' as s1 \gset
+select (select count(*) from zeus_produktforslag_uppdrag_433(:'pb') u where u.status = 'pending') as pb1,
+       (select count(*) from zeus_produktforslag_uppdrag_433(:'pa')) as pa1,
+       (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || :'pb' || ']%') as pbplan \gset
+with i as (insert into agent_tasks (goal, workspace_id)
+  values ('[TEXTLÄGE] [BYGGPLAN ' || :'pb' || '] Tes: ÄGARENS RIKTNING var mobilen.', (select id from zeus_workspaces where slug = 'zeus'))
+  returning id)
+select count(*) = 0 as rb from i \gset
+select pg_temp.ok433(:'na' and :'fa' is not null and :'s1' = 'true' and :'pb0' = 0 and :'pb1' = 1 and :'pa1' = 1 and :'pbplan' = 0,
+  'svepet: projektet bakom ett väntande förslag får sitt förslagsuppdrag (' || :'pb0' || ' -> ' || :'pb1' || ')');
+-- Ett godkänt förslag vars plan inte kunde läggas (planera_auto av) får planen av svepet.
+update zeus_installningar set varde = 'false' where nyckel = 'bygge.planera_auto';
+select zeus_produktforslag_svara_431(:'fa', 'godkann', null);
+select (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || :'pa' || ']%') as pa2 \gset
+update zeus_installningar set varde = 'true' where nyckel = 'bygge.planera_auto';
+select zeus_produktforslag_svep_433() as sv \gset
+select (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || :'pa' || ']%'
+          and goal like '%Krav som planen måste bära (433)%') as pa3 \gset
+rollback to savepoint v;
+select pg_temp.ok433(:'rb' and :'pa2' = 0 and :'pa3' = 1,
+  'svepet lägger planen efter ett godkänt förslag; ÄGARENS RIKTNING mitt i målet går inte förbi');
 
 -- 13. Självtesterna 433 och 431.
 select (select count(*) filter (where ok) || '/' || count(*) from zeus_selftest_produktforslag_433()) as s433,
