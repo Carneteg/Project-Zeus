@@ -2,10 +2,11 @@
 -- och zeus_selftest_kontrollprov_335 (94fbcb27f64f5820f97debd544c5d468) tillbaka till sina källor före 426 med exakt
 -- omvänd textersättning. Källan ska vara 426:s (15d1a358e62a9de8c1912ad8948185ab, f5d8f587315c0935eaf0490ab53adf38)
 -- eller redan den gamla, annars stoppar återställningen. Kan köras igen.
--- 269 först: den anropar zeus_utredning_till_projektledare_426, som tas bort efteråt.
+-- 269 först: den anropar zeus_utredning_till_projektledare_426, som tas bort efteråt. Cron-jobbet
+-- zeus-teknisk-plan-omprov-426 tas bort före zeus_teknisk_plan_omprova_426, som det anropar.
 -- Bevaras som historik: planer som Zeus godkände (de står kvar som godkända eller ersatta, med kortets svar "ja" och
 -- svar_av zeus_teknisk_omplanering_426, låst av 317), projektledarens arbetsläge (390), och händelserna
--- plan_teknisk_omplanering_426, utredning_till_projektledare_426 och migration_426_installerad. Utan 426 går varje ny
+-- plan_teknisk_omplanering_426 (också vantar_syskon), utredning_till_projektledare_426 och migration_426_installerad. Utan 426 går varje ny
 -- plan och varje nytt utredningskort till ägaren som före 426.
 do $ater426$
 declare
@@ -55,9 +56,19 @@ begin
   end if;
 end $kontrollprov_ater426$;
 
+do $cron_ater426$
+begin
+  if to_regclass('cron.job') is not null then
+    if exists (select 1 from cron.job where jobname = 'zeus-teknisk-plan-omprov-426') then
+      perform cron.unschedule('zeus-teknisk-plan-omprov-426');
+    end if;
+  end if;
+end $cron_ater426$;
+
 drop trigger if exists zeus_agarbeslut_agarkort_plan_z426 on public.zeus_agarbeslut;
 drop function if exists public.zeus_selftest_teknisk_plan_426();
 drop function if exists public.zeus_utredning_till_projektledare_426(uuid, text, text);
+drop function if exists public.zeus_teknisk_plan_omprova_426();
 drop function if exists public.zeus_teknisk_plan_svep_426();
 drop function if exists public.zeus_teknisk_plan_kort_426();
 drop function if exists public.zeus_teknisk_plan_prova_426(uuid, text);
