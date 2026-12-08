@@ -965,6 +965,13 @@
       "kalla": "Tobias i projektets tidslinje 2026-12-07 19:02 UTC (20:02 CET), val på beslutskortet \"Ge drift-ja för 428 (bygge 500 kr, loopar 30 kr)?\": \"Drift-ja 428\", med SQL-summan ac262e33ae09914cf6786e3b320280b0e31db04424d650a37c5d71dd235f1312 angiven på kortet. C-listad (budgettak), så summabundet ja. Summan är SQL-filen på main 3f7be18d (PR #1417, squash efter fristående GODKÄNN och deltagranskning GODKÄNN på exakt head 1651a12f, grön obligatorisk CI; G0-simuleringen röd av 383 och grön lokalt utan 425, merge på Tobias val \"Merga på lokalt G0-prov\" 2026-12-08 01:45 UTC). Driften startas först när ingen zeus-cloud-run med äldre sha än 3f7be18d köar eller körs (#1417 kommentar 7494745734). Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "ac262e33ae09914cf6786e3b320280b0e31db04424d650a37c5d71dd235f1312",
       "rollback_sha256": "449ff587170b2acd57dbb5880d285ccbcc1c0ef2de6667c0507df125ccb50dea"
+    },
+    "426": {
+      "datum": "2026-12-08",
+      "citat": "Drift-ja 426",
+      "kalla": "Tobias i projektets tidslinje 2026-12-08 05:58 UTC (06:58 CET), val på beslutskortet \"Ge drift-ja för 426 så att Zeus själv godkänner rent tekniska omplaneringar?\": \"Drift-ja 426\"; kortet angav SQL-summan c319728b… och att ja:t skrivs bundet till den. Ägarbeslutet bakom 426 är Tobias svar 2026-12-07 \"Ja, inom budget och mål (Recommended)\" och \"Tekniska utredningar till Zeus (Recommended)\". Summan är SQL-filen på main b853322f (PR #1406, squash efter fristående GODKÄNN och deltagranskning GODKÄNN på exakt head 4f6ba414, grön obligatorisk CI). Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "c319728b21a3468f528f571aadf9596e299f1f931a9bce9ef79011fd424dde1c",
+      "rollback_sha256": "90597baddc4a293ae10654253457f3a734ec0bbc4961a4e62160e10167ea79e5"
     }
   },
   "readback_environment_audit": {
