@@ -5,7 +5,7 @@
   "byggare": "claude",
   "granskare": "fristående Claude-underagent på exakt head",
   "reserv": "codex",
-  "status": "pagar",
+  "status": "pågår",
   "skrivomrade": "Gren claude/integrera-1422-1425 (ren sammanslagning av 6c3ee421 med main: desktop_agent_v1_2.py, tests/test_vaxel_klient.py, docs/zeus/overlamning/codex-1185-planverifiering.md). Gren claude/reservationer-slapp-projektpr: två egna rader i docs/zeus/RESERVATIONER.json och den här filen.",
   "klart": "#1451 mergad med merge-commit efter GODKÄNN och grön CI; två rader står som klart på main.",
   "beroenden": [],
