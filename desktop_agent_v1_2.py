@@ -1711,6 +1711,26 @@ def compact_history(history, keep_last_full=2):
     return head + recent[-keep_last_full:]
 
 
+def _omplaneringsformat_250(summary):
+    """Pröva samma JSON-block som 250 sedan läser ur uppdragets oförändrade resultat."""
+    block = re.search(r"```json\s*(\{.*\})\s*```", summary, re.DOTALL) if isinstance(summary, str) else None
+    if block is None:
+        return ("FAILED: Omplaneringen saknar ett läsbart JSON-block. Lämna hela objektet i "
+                "finish_task.summary mellan ```json och tre avslutande backticks (```).")
+
+    def ogiltig_konstant(token):
+        raise ValueError(token)  # jsonb tar inte emot NaN eller Infinity som JSON-tal.
+
+    try:
+        plan = json.loads(block[1], parse_constant=ogiltig_konstant)
+    except (ValueError, RecursionError):
+        return "FAILED: Omplaneringens JSON-block går inte att tolka. Lämna ett enda giltigt JSON-objekt."
+    delar = plan.get("delar")
+    if not isinstance(delar, list) or not 1 <= len(delar) <= 20:
+        return 'FAILED: Omplaneringens JSON-objekt måste innehålla "delar" som en lista med 1–20 delar.'
+    return None
+
+
 def _is_baseline_goal(goal):
     return bool(re.match(r"^\[TEXTLÄGE\] \[PROJEKTANALYS [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\]", goal))
 
@@ -2616,7 +2636,9 @@ def _run_agent(
                     "task_state": task_state,
                 }
             regelbrist = None
-            if plan_regelkontroll is not None:
+            if plan_regelkontroll is not None and re.match(r"^\[TEXTLÄGE\] \[OMPLANERA [0-9a-f-]{36}\]", goal):
+                regelbrist = _omplaneringsformat_250(args.get("summary"))
+            if plan_regelkontroll is not None and not regelbrist:
                 try:
                     regelbrist = plan_regelkontroll(args["summary"])
                 except Exception as exc:

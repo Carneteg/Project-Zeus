@@ -886,16 +886,53 @@ class AgentLoop(unittest.TestCase):
         self.assertIn(("agent_verification_failed", {"attempt": 1, "feedback": f"FAILED: {reason}"}), events)
         self.assertIn(("agent_completed", {"summary": "Rättad plan", "verification_attempt": 2}), events)
 
+    def test_replanning_corrects_the_closing_fence_before_independent_verification(self):
+        good = 'Kort motivering.\n```json\n{"delar": [{"nr": 2, "titel": "Visa mättid"}]}\n```'
+        bad = good[:-2]
+        self.replies[:] = [self._finish(bad), self._finish(good), self._VERIFIED]
+        task, events = self._run_planner("OMPLANERA")
+        self.assertEqual((task["status"], task["result"]), ("completed", good))
+        self.assertEqual([call["trace_id"] for call in self.sent], [f"{TASK}:{i}" for i in (1, 2, 3)])
+        failures = [p for k, p in events if k == "agent_verification_failed"]
+        self.assertEqual(len(failures), 1)
+        self.assertEqual(failures[0]["attempt"], 1)
+        self.assertIn("tre avslutande backticks", failures[0]["feedback"])
+        self.assertIn(failures[0]["feedback"], json.dumps(self.sent[1]["request"]["messages"], ensure_ascii=False))
+        self.assertIn(("agent_completed", {"summary": good, "verification_attempt": 2}), events)
+
+    def test_unreadable_replanning_exhausts_same_task_with_original_summary(self):
+        bad = '```json\n{"delar": [{"nr": 2}]}\n`'
+        self.replies[:] = [self._finish(bad) for _ in range(3)]
+        task, events = self._run_planner("OMPLANERA")
+        self.assertEqual((task["status"], task["result"]), ("failed", bad))
+        self.assertTrue(task["error"].startswith("[planverifiering_uttomd] "))
+        self.assertEqual(len(self.sent), 3)
+        failures = [p for k, p in events if k == "agent_verification_exhausted"]
+        self.assertEqual(len(failures), 1)
+        self.assertEqual((failures[0]["attempts"], failures[0]["summary"]), (3, bad))
+        self.assertIn("tre avslutande backticks", failures[0]["feedback"])
+
+    def test_replanning_matches_the_case_sensitive_sql_object_and_parts_array(self):
+        for summary in ('```JSON {"delar":[{}]} ```', '```json {"delar":[{}],} ```',
+                        '```json {"delar":[NaN]} ```', '```json {} ```', '```json {"delar":{}} ```',
+                        '```json {"delar":[]} ```', '```json ' + json.dumps({"delar": [{}] * 21}) + ' ```',
+                        '```json {"delar":[{}]} ``` och ```json {"delar":[{}]} ```'):
+            with self.subTest(summary=summary):
+                self.assertTrue(agent._omplaneringsformat_250(summary).startswith("FAILED:"))
+        largest = '```json ' + json.dumps({"delar": [{}] * 20}) + ' ```'
+        self.assertIsNone(agent._omplaneringsformat_250(largest))
+
     def test_replanning_exhausts_three_attempts_with_the_last_reason(self):
-        self.replies[:] = [reply for n in range(1, 4)
-                          for reply in (self._finish(f"Plan {n}"), self._rejected(f"Fel {n}"))]
+        plans = [f'Plan {n}\n```json\n{{"delar": [{{"nr": 2}}]}}\n```' for n in range(1, 4)]
+        self.replies[:] = [reply for n, plan in enumerate(plans, start=1)
+                          for reply in (self._finish(plan), self._rejected(f"Fel {n}"))]
         task, events = self._run_planner("OMPLANERA")
         self.assertEqual(task["status"], "failed")
         self.assertTrue(task["error"].startswith("[planverifiering_uttomd] "))
         self.assertNotIn("FAILED: Fel 3", task["error"])
         self.assertEqual(len(self.sent), 6)
         self.assertIn(("agent_verification_exhausted",
-                       {"attempts": 3, "feedback": "FAILED: Fel 3", "summary": "Plan 3"}), events)
+                       {"attempts": 3, "feedback": "FAILED: Fel 3", "summary": plans[-1]}), events)
 
     def test_planner_stops_when_the_next_verification_exceeds_the_budget(self):
         refusal = urllib.error.HTTPError(
