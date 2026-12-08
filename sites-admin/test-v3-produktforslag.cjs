@@ -41,7 +41,21 @@ module.exports=(async()=>{
   vm.runInContext("valtProjekt='"+pid+"'",y.c);await vm.runInContext('vyProduktforslag',y.c)(pid);
   await submit(y,form('fraga',{pfoFraga:q1},'Bara besökare nu','pfoSvar-'+q1));assert.equal(y.calls.length,1);
   vm.runInContext("valtProjekt='99999999-9999-4999-8999-999999999999'",y.c);y.vy.innerHTML='<p>B</p>';
-  slapp();await new Promise(r=>setTimeout(r,20));assert.equal(y.vy.innerHTML,'<p>B</p>');}
+  slapp();await new Promise(r=>setTimeout(r,20));assert.equal(y.vy.innerHTML,'<p>B</p>');
+  // Ett flikklick medan B läses ritar inte A:s förslag, och ett svar i A:s formulär skickas inte.
+  y.listeners.click({target:{closest:s=>s==='[data-pfo-flik]'?{dataset:{pfoFlik:'beslut'}}:null}});assert.equal(y.vy.innerHTML,'<p>B</p>');
+  await submit(y,form('beslut',{pfoForslag:f2,pfoVersion:'2'},'x'),{dataset:{pfoSvar:'nej'}});assert.equal(y.calls.length,1);}
+ // A:s svar blir klart medan B läses: B:s läsning kastas inte, och B ritas.
+ {const y=setup(),pidB='99999999-9999-4999-8999-999999999999';let slappA,slappB;const fran=y.c.sb.from;
+  y.c.sb.rpc=async(n,a)=>{y.calls.push([n,{...a}]);await new Promise(r=>slappA=r);return {data:{id:q1},error:null};};
+  vm.runInContext("valtProjekt='"+pid+"'",y.c);await vm.runInContext('vyProduktforslag',y.c)(pid);
+  await submit(y,form('fraga',{pfoFraga:q1},'Bara besökare nu','pfoSvar-'+q1));
+  vm.runInContext("valtProjekt='"+pidB+"'",y.c);const vant=new Promise(r=>slappB=r);
+  y.c.sb.from=t=>{const q=fran(t),th=q.then;q.then=(res,rej)=>vant.then(()=>th(res,rej));return q;};
+  const lasB=vm.runInContext('vyProduktforslag',y.c)(pidB);
+  slappA();await new Promise(r=>setTimeout(r,20));slappB();await lasB;
+  assert.equal(vm.runInContext('pfoData.pid',y.c),pidB);assert.match(y.vy.innerHTML,/Produktförslag version 2/);
+  assert.doesNotMatch(y.vy.innerHTML,/disabled>Nej/);}
  // Mockup: bara https blir länk.
  x.c.pfoFlik='mockup';vm.runInContext("pfoFlik='mockup';pfoRita()",x.c);h=x.vy.innerHTML;
  assert.match(h,/href="https:\/\/claude\.ai\/artifact\/x"/);assert.doesNotMatch(h,/javascript:/);assert.match(h,/ingen mockup än/);

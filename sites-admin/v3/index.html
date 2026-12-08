@@ -16286,7 +16286,7 @@ async function vyProduktforslag(projekt){
  const vy=$('vy');
  if(!(typeof projekt==='string'&&PFO_UUID_RE.test(projekt))){vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a>.</div>';return;}
  const gen=++pfoGen,d=await pfoLas(projekt);
- if(gen!==pfoGen||aktuellRutt&&aktuellRutt.id!=='projekt/forslag'||valtProjekt&&valtProjekt!==projekt)return;
+ if(gen!==pfoGen||!pfoVisasFor(projekt))return;
  pfoData=d;
  pfoVisa(vy,d);
 }
@@ -16294,7 +16294,10 @@ function pfoVisa(vy,d){
  vy.innerHTML=pfoHtml(d);
  for(const [id,text] of pfoUtkast){const t=typeof vy.querySelector==='function'?vy.querySelector('#'+id):null;if(t)t.value=text;}
 }
-const pfoRita=()=>{if(pfoData)pfoVisa($('vy'),pfoData);};
+// Visas Produktförslag för projektet fortfarande? Byter ägaren projekt eller vy medan ett anrop eller en läsning pågår
+// ritas inte det gamla projektets förslag (samma mönster som styrVisasFor i 52c och blVisas i 59f).
+const pfoVisasFor=pid=>(!aktuellRutt||aktuellRutt.id==='projekt/forslag')&&(!valtProjekt||valtProjekt===pid);
+const pfoRita=()=>{if(pfoData&&pfoVisasFor(pfoData.pid))pfoVisa($('vy'),pfoData);};
 
 // ---- ägarens svar ----
 async function pfoRpc(namn,args,argsSchema,svarSchema){
@@ -16305,7 +16308,7 @@ async function pfoRpc(namn,args,argsSchema,svarSchema){
  return {data};
 }
 async function pfoSkicka(form,knapp){
- if(pfoUpptagen||!pfoData)return;
+ if(pfoUpptagen||!pfoData||!pfoVisasFor(pfoData.pid))return;
  const typ=form.dataset.pfoForm,pid=pfoData.pid,ruta=form.querySelector('textarea'),text=String(ruta?.value||'').trim();
  let anrop;
  if(typ==='fraga'){
@@ -16330,18 +16333,18 @@ async function pfoSkicka(form,knapp){
   if(!res.fel&&ruta?.id)pfoUtkast.delete(ruta.id);
  }catch{pfoSattMeddelande(pid,'Svaret kunde inte skickas. Försök igen.');}
  finally{pfoUpptagen=false;}
- await vyProduktforslag(pid);
+ if(pfoVisasFor(pid))await vyProduktforslag(pid);else pfoRita();
 }
 // Markerar bara de notiser som visas i det här projektet, en i taget (null skulle markera alla projekts notiser).
 async function pfoLast(){
- if(pfoUpptagen||!pfoData)return;
+ if(pfoUpptagen||!pfoData||!pfoVisasFor(pfoData.pid))return;
  const pid=pfoData.pid,ids=(pfoData.notiser.data||[]).map(n=>n.id).filter(id=>PFO_UUID_RE.test(id||''));
  if(!ids.length)return;
  pfoUpptagen=true;pfoRita();
  try{
   for(const id of ids){const res=await pfoRpc('zeus_agarnotis_last',{p_notis:id},PFO_V3.lastArgs,null);if(res.fel){pfoSattMeddelande(pid,res.fel);break;}}
  }finally{pfoUpptagen=false;}
- await vyProduktforslag(pid);
+ if(pfoVisasFor(pid))await vyProduktforslag(pid);else pfoRita();
 }
 let pfoKnapp=null;
 document.addEventListener('click',e=>{
