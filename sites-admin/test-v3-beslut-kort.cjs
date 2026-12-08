@@ -115,3 +115,6 @@ require('./test-kort-baslinje-332.cjs');
 require('./test-v3-satt-malprofil.cjs');
 // CTA när baslinjen saknar underlag (Under huven → Projektfiler).
 require('./test-v3-ladda-upp-underlag.cjs');
+
+// Klartexten på korten (Tobias 2026-12-08) prövas i en egen fil som körs härifrån, så att Kontrakt inte behöver ändras.
+require('./test-v3-beslut-klartext.cjs');

@@ -9,7 +9,9 @@ Tobias 2026-12-08 17:48, på frågan "Vilka förbättringar ska jag bygga?": "F�
 - Av de 5 stoppade ordrarna i Vatten, Elpriskollen och Pant beror 4 på planen: två har ett klart-när som byggaren inte kan uppfylla (en exakt commit-SHA, text som inte går att ta fram) och två planer ersattes. Den femte stoppades av granskningsinfrastrukturen.
 - 400 provar redan den publicerade sidan efter varje merge: text, tal, formulär och API-svar. Det saknas prov av flöden, alltså att en användare kan göra något på sidan och får rätt resultat.
 
-## Vad som byggs, i ordning
+## Vad som byggs
+
+Byggordning: 436 först, eftersom kravprovet (435) använder samma kallhinder för att hålla en del tills kravproven finns. Sedan 435 och 437.
 
 | Nr | Migration | Vad | Klart när |
 |---|---|---|---|

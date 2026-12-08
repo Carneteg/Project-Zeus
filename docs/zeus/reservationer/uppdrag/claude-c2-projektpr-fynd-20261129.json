@@ -5,14 +5,14 @@
   "byggare": "claude",
   "granskare": "fristående granskare (ordnas av samordnaren)",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "cloud/projektpr.py, cloud/test_projektpr.py, docs/zeus/reservationer/uppdrag/claude-c2-projektpr-fynd-20261129.json (egen rad), docs/zeus/overlamning/claude-c2-20261129.md",
   "klart": "Mergad PR med prov som fäller båda fynden (Avbruten under bevisen och granskarfamiljer propagerar; en nyckel i granskarens text står aldrig i databasens motivering).",
   "beroenden": [
     "C3 (#1167), mergad på main 587a2dba; main är inmergad"
   ],
   "kraver_tobias": "Ja för merge: cloud/ har CODEOWNERS (Tobias). Ingen migration och inget drift-ja.",
-  "lage": "Fristående GODKÄNN på 90441833; de två låga fynden från den granskningen rättade i d93ce98e. origin/main (587a2dba, med C3) inmergad. Pushad till claude/c2-projektpr-fynd; ingen PR.",
+  "lage": "Klart 2026-12-08: PR #1175 mergad 2026-11-29. Skrivområdet i cloud/projektpr.py släpps för #1328. Fristående GODKÄNN på 90441833; de två låga fynden från den granskningen rättade i d93ce98e. origin/main (587a2dba, med C3) inmergad. Pushad till claude/c2-projektpr-fynd; ingen PR.",
   "gren": "claude/c2-projektpr-fynd",
-  "pr": null
+  "pr": 1175
 }

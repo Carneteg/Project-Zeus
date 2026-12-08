@@ -31,6 +31,11 @@ createdb() {
 #   alla (standard, och lokalt): allt, som förut.
 #   bas: basen, de parallella blocken (4b) och inget slutprov. De tre samtidighetsproven efter selftest.sh körs mot den.
 #   slut-N: basen utan de parallella blocken, och sedan de slutprov som står med N i SLUTPROV.
+#   grund: bara basen, och sedan sparas den som basbild i katalogen SELFTEST_BASBILD (se "Basbilden" nedan).
+# Basbilden (Tobias 2026-12-08, "Ja, bygg basbilden"): med SELFTEST_BASBILD satt bygger delarna bas och slut-N inte basen
+# själva, utan återställer den som jobbet grund byggde från tom databas i samma körning (kontrakt.yml, databasgrund). En
+# återställd bas godtas bara om avtrycket för varje databas (roller, katalog och rader, basbild_avtryck) är lika med den byggda;
+# annars rött. Delen alla bygger alltid själv, och ingen del läser en bas från en annan körning.
 # Slutproven är blocken efter parallella_klara. Vart och ett arbetar bara i egna kastbara kopior av kedjan eller på en egen
 # bas, så de är oberoende av varandra och av de parallella blocken. kontrakt.yml kör en del per jobb (matrisen
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
@@ -42,10 +47,10 @@ slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
 if [ -n "$dubbla" ]; then echo "SLUTPROV: står i mer än en del: $dubbla" >&2; exit 2; fi
 case "$DEL" in
-  alla|bas) ;;
-  slut-*[!0-9]*|slut-) echo "SELFTEST_DEL=$DEL: okänd del (alla, bas eller slut-N)" >&2; exit 2 ;;
+  alla|bas|grund) ;;
+  slut-*[!0-9]*|slut-) echo "SELFTEST_DEL=$DEL: okänd del (alla, bas, grund eller slut-N)" >&2; exit 2 ;;
   slut-*) case " $slutdelar" in *" ${DEL#slut-} "*) ;; *) echo "SELFTEST_DEL=$DEL: okänd del (slutdelarna är: $slutdelar)" >&2; exit 2 ;; esac ;;
-  *) echo "SELFTEST_DEL=$DEL: okänd del (alla, bas eller slut-N)" >&2; exit 2 ;;
+  *) echo "SELFTEST_DEL=$DEL: okänd del (alla, bas, grund eller slut-N)" >&2; exit 2 ;;
 esac
 echo "selftest.sh: del $DEL (slutprov: $SLUTPROV)"
 slutsedda=""
@@ -77,7 +82,49 @@ parallella_klara() {
   rm -rf "$PAR"
 }
 
-if [ "$DEL" = alla ] || [ "$DEL" = bas ]; then
+# Basbilden: avtrycket är md5 per databas (utom mallarna och postgres) av det som tests/db/basbild_avtryck.sql
+# räknar ut: roller, katalog och varje tabells rader. Det är stabilt genom pg_dumpall och återställning.
+basbild_avtryck() {
+  # Varje steg kontrolleras för sig: ett fel i en kommandosubstitution eller en pipeline stoppar inte sh av sig självt.
+  basbild_dbs=$(psql -X -A -t -v ON_ERROR_STOP=1 -d postgres -c "select datname from pg_database where not datistemplate and datname <> 'postgres' order by 1") || { echo "basbild_avtryck: databaserna gick inte att läsa" >&2; return 1; }
+  if [ -z "$basbild_dbs" ]; then echo "basbild_avtryck: inga databaser" >&2; return 1; fi
+  basbild_tmp=$(mktemp) || return 1
+  for basbild_d in $basbild_dbs; do
+    if ! psql -X -A -t -q -v ON_ERROR_STOP=1 -d "$basbild_d" -f tests/db/basbild_avtryck.sql > "$basbild_tmp"; then
+      echo "basbild_avtryck: avtrycket för $basbild_d gick inte att räkna" >&2; rm -f "$basbild_tmp"; return 1
+    fi
+    printf '%s %s\n' "$basbild_d" "$(md5sum < "$basbild_tmp" | cut -d' ' -f1)"
+  done
+  rm -f "$basbild_tmp"
+}
+BILD=${SELFTEST_BASBILD:-}
+if [ "$DEL" = alla ]; then BILD=""; fi
+if [ "$DEL" = grund ] && [ -z "$BILD" ]; then echo "SELFTEST_DEL=grund kräver SELFTEST_BASBILD (katalog för basbilden)" >&2; exit 2; fi
+aterstalld=""
+if [ -n "$BILD" ] && [ "$DEL" != grund ]; then
+  for basbild_fil in kluster.sql variabler.sh avtryck.txt; do
+    if [ ! -s "$BILD/$basbild_fil" ]; then echo "basbilden saknar $basbild_fil i $BILD" >&2; exit 1; fi
+  done
+  # Den som kör (postgres) finns redan i den nya klustret; allt annat skapas av dumpen, och varje fel stoppar.
+  # Löparens pg_dumpall kan vara nyare än servern (17 eller senare skriver SET transaction_timeout, som Postgres 16
+  # inte känner till; CI-körning 48023485297). Inställningen gäller bara återställningens session och tas bort.
+  grep -v -x -e 'CREATE ROLE postgres;' -e 'SET transaction_timeout = 0;' "$BILD/kluster.sql" | psql -X -q -v ON_ERROR_STOP=1 -d postgres -f - >/dev/null
+  basbild_nu=$(basbild_avtryck) || { echo "basbilden: avtrycket för den återställda basen gick inte att räkna" >&2; exit 1; }
+  if [ "$basbild_nu" != "$(cat "$BILD/avtryck.txt")" ]; then
+    echo "basbilden: den återställda basen är inte lika med den byggda" >&2
+    printf 'byggd:\n%s\nåterställd:\n%s\n' "$(cat "$BILD/avtryck.txt")" "$basbild_nu" >&2
+    exit 1
+  fi
+  # pg_dumpall tar inte med planerarens statistik; utan den kan proven efter återställningen gå långsammare
+  # (granskningen av f870f6f6: slut-4 100 min mot 65–78 med egen bas).
+  vacuumdb --all --analyze-only --quiet || { echo "basbilden: analyze efter återställningen misslyckades" >&2; exit 1; }
+  . "$BILD/variabler.sh"
+  fail=0
+  aterstalld=1
+  echo "selftest.sh: basen återställd från basbilden ($(grep -c . "$BILD/avtryck.txt") avtryck lika med den byggda)"
+fi
+if [ -z "$aterstalld" ]; then
+if [ "$DEL" = alla ] || [ "$DEL" = bas ] || [ "$DEL" = grund ]; then
   sh "$DIR/baslinje_lageskontroll.sh"
 fi
 $Q -d postgres -c "drop database if exists $DB" -c "create database $DB"
@@ -1100,7 +1147,7 @@ fi
 # Den committed uppställningen stannar i en separat kopia och påverkar inga senare prov. Kopian tas här, före
 # nattsviterna; proven i den körs i den parallella delen (4b, block 271-318).
 db271="${DB}_271_$$"
-if [ "$DEL" = alla ] || [ "$DEL" = bas ]; then createdb --template="$DB" -- "$db271"; fi
+if [ "$DEL" = alla ] || [ "$DEL" = bas ] || [ "$DEL" = grund ]; then createdb --template="$DB" -- "$db271"; fi
 
 $Q -d "$DB" -f "$DIR/nightly_selftests.sql"
 # 282: samma22fall i olika verkliga budgetpopulationer, båda sessionstyper,
@@ -1139,6 +1186,25 @@ fi
 # Projektmallen supabase-app (byggare 4): mallens migrationer med RLS i en egen databas (aldrig $DB), med mutationsprov.
 # Några sekunder; körs i varje del som resten av basen (ingen ny DEL-gren).
 if ! ZEUS_RLS_DB="${DB}_rls" sh "$DIR/projektmall_rls.sh"; then echo "prov projektmall_rls misslyckades" >&2; fail=1; fi
+fi
+# Basbilden sparas: hela klustret (pg_dumpall), skalets variabler med gemena namn som proven efter basen läser (m332 och
+# de andra sökvägarna, db271, fore304 ...) och avtrycket. Bara när basen är grön; annars blir jobbet grund rött och
+# delarna körs inte.
+if [ "$DEL" = grund ]; then
+  if [ "$fail" != 0 ]; then echo "selftest.sh: basen är röd; ingen basbild sparas" >&2; exit 1; fi
+  mkdir -p "$BILD"
+  echo "selftest.sh: basbilden med $(pg_dumpall --version) mot servern $(psql -X -A -t -d postgres -c 'show server_version')"
+  pg_dumpall --no-role-passwords >"$BILD/kluster.sql" || { echo "basbilden: pg_dumpall misslyckades" >&2; exit 1; }
+  : >"$BILD/variabler.sh"
+  for basbild_n in $(set | sed -n 's/^\([a-z_][a-z0-9_]*\)=.*/\1/p' | sort -u); do
+    case "$basbild_n" in fail|aterstalld|basbild_*) continue ;; esac
+    eval "basbild_v=\${$basbild_n-}"
+    printf "%s='%s'\n" "$basbild_n" "$(printf '%s' "$basbild_v" | sed "s/'/'\\\\''/g")" >>"$BILD/variabler.sh"
+  done
+  basbild_avtryck >"$BILD/avtryck.txt" || { echo "basbilden: avtrycket gick inte att räkna" >&2; exit 1; }
+  echo "selftest.sh: del grund klar; basbilden sparad i $BILD ($(wc -c <"$BILD/kluster.sql") byte, $(grep -c . "$BILD/variabler.sh") variabler, $(grep -c . "$BILD/avtryck.txt") avtryck)"
+  exit 0
+fi
 # 4b: härifrån till slutet arbetar varje block bara i egna kastbara kopior. Fyra grupper körs parallellt: 271-318
 # (271:s kopia ovan och 300–318), 319, 320 och 315-322; parallella_klara (överst) väntar in dem sist. 328 är en femte
 # grupp av samma slag (en egen kastbar kopia med 319).
