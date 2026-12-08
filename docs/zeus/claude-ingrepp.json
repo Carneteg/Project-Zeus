@@ -1,0 +1,50 @@
+{
+  "beskrivning": "Logg över Claude- och Codex-ingrepp i Zeus: varje gång en part måste rätta Zeus för hand för att ett projekt ska röra sig. Regler i docs/zeus/CLAUDE-INGREPP.md. Veckosiffran: python3 scripts/claude_ingrepp.py. Målet är 0 per vecka.",
+  "ingrepp": [
+    {
+      "datum": "2026-12-05",
+      "part": "claude",
+      "projekt": "alla",
+      "orsak": "korning_pagar",
+      "typ": "rattning_kod",
+      "vad": "Byggordrarna stannade: molnets RPC:er fick statement timeout (8 s) eftersom granskarvalet räknade kandidater även utan granskare. Migration 411.",
+      "bevis": "PR #1357"
+    },
+    {
+      "datum": "2026-12-05",
+      "part": "claude",
+      "projekt": "alla",
+      "orsak": "sparr",
+      "typ": "rattning_kod",
+      "vad": "Ett modellkort fastnade i reconcile och nekade hela nyckelgruppen i Växeln; pulsen kunde inte stämma av utan ägarsession. Migration 412.",
+      "bevis": "PR #1365"
+    },
+    {
+      "datum": "2026-12-08",
+      "part": "claude",
+      "projekt": "alla",
+      "orsak": "kvot",
+      "typ": "rattning_kod",
+      "vad": "Opus-dygnstaket tog slut för projektledare och omplanering (1x kvot, 6x saknad rollbehörighet); taket delades i bygg- och looppott. Migration 428.",
+      "bevis": "PR #1417"
+    },
+    {
+      "datum": "2026-12-08",
+      "part": "claude",
+      "projekt": "Vatten",
+      "orsak": "kallhinder",
+      "typ": "rattning_kod",
+      "vad": "Vatten v5 del 4 fick kallhindret ogiltig_sokvag av ett fritextantagande; projektledaren beställde samma order om och om igen. Migration 429.",
+      "bevis": "PR #1424"
+    },
+    {
+      "datum": "2026-12-08",
+      "part": "claude",
+      "projekt": "Elpriskollen",
+      "orsak": "annat",
+      "typ": "utredning",
+      "vad": "Byggorder c5a9547f föll på HTTP 403 från Växeln med tom kropp; utrett som engångsfel (troligen filter framför Växeln), omkörning ok.",
+      "bevis": "agent_tasks zeus-project-build run 47968152774"
+    }
+  ]
+}
