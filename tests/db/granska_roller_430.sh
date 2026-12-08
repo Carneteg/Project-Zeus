@@ -149,9 +149,9 @@ PY2
   echo "430 OK: mutationen $1 fälls ($(antal_ok "$TMP/$1.prov")/$ANTAL)"
 }
 mutera m1 "    if o.id is null and zeus_roll_granska_430(p_task, p_provider) then" "    if false then"
-mutera m2 "            or zeus_modellanslutning_familj(p_provider) in" "            or true or zeus_modellanslutning_familj(p_provider) in"
+mutera m2 "                              where zeus_modellanslutning_familj(f) = zeus_modellanslutning_familj(p_provider)) end)" "                              where true) end)"
 mutera m3 "    if o.id is null and zeus_roll_granska_430(p_task, p_provider) then" "    if zeus_roll_granska_430(p_task, p_provider) then"
 mutera m4 "           = '[TEXTLÄGE] [KLASS:granska] [ROLL:' || (e.data ->> 'roll') || ' ' || (e.data ->> 'project_id') || '] '
-       and (jsonb_typeof" "           = left(t.goal, length('[TEXTLÄGE] [KLASS:granska] [ROLL:' || (e.data ->> 'roll') || ' ' || (e.data ->> 'project_id') || '] '))
-       and (jsonb_typeof"
+       -- Utan lås" "           = left(t.goal, length('[TEXTLÄGE] [KLASS:granska] [ROLL:' || (e.data ->> 'roll') || ' ' || (e.data ->> 'project_id') || '] '))
+       -- Utan lås"
 echo '430 OK: fyra mutationer och basen utan 430 fälls av beteendet'

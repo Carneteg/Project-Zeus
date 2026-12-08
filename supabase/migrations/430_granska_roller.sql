@@ -67,10 +67,11 @@ returns boolean language sql stable set search_path = public, pg_temp as $$
        and nullif(e.data ->> 'project_id', '') is not null
        and left(t.goal, length('[TEXTLÄGE] [KLASS:granska] [ROLL:' || (e.data ->> 'roll') || ' ' || (e.data ->> 'project_id') || '] '))
            = '[TEXTLÄGE] [KLASS:granska] [ROLL:' || (e.data ->> 'roll') || ' ' || (e.data ->> 'project_id') || '] '
-       and (jsonb_typeof(e.data -> 'familjer') is distinct from 'array'
-            or jsonb_array_length(e.data -> 'familjer') = 0
-            or zeus_modellanslutning_familj(p_provider) in
-               (select zeus_modellanslutning_familj(f) from jsonb_array_elements_text(e.data -> 'familjer') f)))
+       -- Utan lås (JSON null, saknas eller tom lista) godtas varje familj; med lås bara låsets familjer. CASE i stället
+       -- för OR, eftersom Postgres inte lovar att OR utvärderas från vänster (en skalär får aldrig nå array-funktionerna).
+       and case when jsonb_typeof(e.data -> 'familjer') is distinct from 'array' or e.data -> 'familjer' = '[]'::jsonb then true
+                else exists (select 1 from jsonb_array_elements_text(e.data -> 'familjer') f
+                              where zeus_modellanslutning_familj(f) = zeus_modellanslutning_familj(p_provider)) end)
 $$;
 comment on function public.zeus_roll_granska_430(uuid, text) is
   '430: sant för ett rolluppdrag i klassen granska ur 415:s rollväg (roll_vackt), och för en leverantör i rådslagets familjelås när ett sådant finns. Läses av zeus_modellanslutning_kandidat.';
