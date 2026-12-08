@@ -1906,6 +1906,22 @@
       "anmarkning": "På: en plandel som bygger på befintlig kod startar inte förrän projektets repo är läst och delens sökvägar finns vid läsningens commit. Delen väntar och planeras om; den avslås aldrig."
     },
     {
+      "id": "byggbarhet.aktiv",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "byggbarhet.aktiv"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "byggbarhet.aktiv"
+      },
+      "angra": true,
+      "status": "migration 436",
+      "sites": "att_bygga",
+      "anmarkning": "Byggbarhetskontrollen (436, Tobias 2026-12-08 \"Förslag 1–3\"). Av från start. På: en plandel vars klart-när kräver en commit-SHA, beror på merge, drift, förhandsvisning eller ägarens svar, eller ska ändra en fil utanför delens sökvägar blir ett kallhinder (obyggbar), väntar och planeras om innan en order läggs."
+    },
+    {
       "id": "bygge.kallatkomst_intervall_h",
       "omrade": "bygge",
       "kalla": {
@@ -2688,6 +2704,22 @@
       "status": "migration 428",
       "sites": "att_bygga",
       "anmarkning": "Byggplanernas pott: 500 kr (0–1000, 0 = av; Tobias 2026-12-07, 428). Så mycket får Opus i klassen skriva kosta per arbetsyta och Stockholmsdygn för byggplaner ([BYGGPLAN …], också ägarens riktning), räknat ur zeus_vaxel_log. När potten är nådd skickar arbetaren inte kritisk för byggplanen och en toppreservation för Opus nekas. Loopskydd: kritisk.kr_per_dygn för allt annat och högst ett planeringsuppdrag per projekt och dygn. En oläslig inställning ger 0. Inom det gemensamma månadstaket."
+    },
+    {
+      "id": "produktforslag.aktiv",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "produktforslag.aktiv"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "produktforslag.aktiv"
+      },
+      "angra": true,
+      "status": "migration 431",
+      "sites": "att_bygga",
+      "anmarkning": "Produktförslagsfasen (431, idékö 45, Tobias 2026-12-08). Av från start: inget nytt produktförslag och ingen ny fråga till ägaren. Vilka projekt som kräver ett godkänt förslag före byggplanen avgörs av 433, som kräver Tobias ja."
     },
     {
       "id": "projektledare.kr_per_dygn",

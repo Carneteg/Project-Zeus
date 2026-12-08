@@ -36,6 +36,8 @@ En etikett som inte är `klar-for-merge` startar också en körning (GitHub kan 
 
 ### Delarna
 
+**Basbilden (2026-12-08).** Jobbet `databasgrund` bygger basen en gång från tom databas och sparar den som artefakt; varje del återställer den och kräver att avtrycket är lika med den byggda (`tests/db/selftest.sh`, `basbild_avtryck`). Delen `alla` (lokalt) bygger alltid själv. Se [CI-BASBILD.md](CI-BASBILD.md).
+
 | Del | Innehåll | Tid (snabb till långsam löpare) |
 |---|---|---|
 | `bas` | Alla migrationer med proven i nummerloopen, alla `zeus_selftest_*`, de parallella blocken (271–318, 319, 320, 315–322, 328) och de tre samtidighetsproven (099, 146, 5000 kr) | 24–43 min |

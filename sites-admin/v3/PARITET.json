@@ -1208,6 +1208,16 @@
    "skiva": 9,
    "status": "byggd",
    "motivering": "Fas 2+3, Tobias 2026-12-07: ett projekt har flikarna Översikt och Teknik."
+  },
+  {
+   "id": "projekt.produktforslag",
+   "funktion": "Produktförslag före byggplanen: Zeus förslag, frågor och ägarens beslut (431, idékö 45)",
+   "idag": null,
+   "ny": "#projekt/forslag",
+   "niva": "projekt",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Nytt krav (Tobias 2026-12-08): samtal med Zeus och förhandsvisning (Förslaget med skillnad, Mockup, Beslut, Vem gör vad). Genväg från projektets Översikt, ingen tredje flik."
   }
  ]
 }

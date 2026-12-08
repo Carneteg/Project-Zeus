@@ -121,7 +121,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "7cf98cf6bd209110054b1b85338a75d00ac5637e328f6cd930792af325733c9d",
+    "installningar.json": "a51ad81fe4b760452cf6b82ac88462f4299e43e7d13b17ae9cabe9581049cfc2",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -228,6 +228,11 @@ CHECKSUMS = {
     "rpc/zeus_utskick_granska.args.schema.json": "8cc2b9bf666aaf1b18a23a26e08f0c62514000de2770218e578d1e6a018f0ade",
     "rpc/zeus_utskick_granska.response.schema.json": "4c4860524c91254df28a5bcf1945ce2d3d88343fe6092edbbdb2605be073393d",
     "rpc/zeus_utskick_pausa.args.schema.json": "674783255d6efa9eb6dfdce7a9728446d32aa56e8e4cc8cf0cac9506050d0231",
+    "rpc/zeus_produktforslag_svara.args.schema.json": "6aa985d178dc25ec88d9a851378e7ac293634da35a2ac4c8a6e26062632d56f1",
+    "rpc/zeus_produktforslag_svara.response.schema.json": "bd4672cfc676198f1d1b3d919641a316f21f347173248edc14c70c3e01c4a507",
+    "rpc/zeus_produktforslag_fraga_svara.args.schema.json": "43c65ce7db9d1fff8dc7033b50965d36f715dff2eeb0361cadd8ed10e41bc85c",
+    "rpc/zeus_produktforslag_fraga_svara.response.schema.json": "1956074ffd3786f08fc5dd481c59868f6b615df496d100e46500b9e51707e61a",
+    "rpc/zeus_agarnotis_last.args.schema.json": "9677de1fc9d0546bab92956776106aea8809f520a3542d76435557b6fc1c8bd7",
     "rpc/zeus_utskick_pausa.response.schema.json": "ed56f41761435f3eb5f3913532de90aff76b964b57155158fa9db6695013e8ed",
     "rpc/zeus_utskick_svar_hanterad.args.schema.json": "99d5768be799938cd6ef3c45800b03ce196eeff6785076f48ec1d23969929df5",
     "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
@@ -270,7 +275,7 @@ CHECKSUMS = {
     "rpc/zeus_modell_budget_satt.args.schema.json": "d3a8c08c4664d0478bd9e942e36b62cab618d10fd385f5e5b3403e325943fe71",
     "rpc/zeus_modell_budget_satt.response.schema.json": "9192c093c7eb1e4bb82e174c8b813bd7d265406d584b63faf0e8ded006774285",
     "views/zeus_modell_budget_status.row.schema.json": "0679c3141a2203a8c7613eb6b2494db54545d88c12796beca9b8a881d27ff5ad",
-    "sites-access.json": "56256e8cc75a9a7bece1c7290e7c42b56e14e7626abeccb27519969aea90da88",
+    "sites-access.json": "e750bce080067b67ff197ed1c9e5d929fb459f931e718eefd650d2d44b5d1917",
     "rpc/zeus_byggplan_sparra.args.schema.json": "bd4fa245b110689724cc957b713affe289e55569284334aa5f322d2c0c89bdb2",
     "rpc/zeus_byggplan_sparra.response.schema.json": "0edc13466cfa244d5119467c05f7a41341b2def72bb3cfc5a9dac1e03555f4bb",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
@@ -1737,7 +1742,7 @@ class Installningar(unittest.TestCase):
                 "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 251",
                 "migration 252", "migration 240", "migration 261", "migration 262", "migration 286", "migration 306",
                 "migration 335", "migration 341", "migration 343", "migration 363", "migration 364", "migration 377",
-                "migration 403", "migration 415", "migration 416", "migration 417", "migration 428",
+                "migration 403", "migration 415", "migration 416", "migration 417", "migration 428", "migration 431", "migration 436",
             ))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]

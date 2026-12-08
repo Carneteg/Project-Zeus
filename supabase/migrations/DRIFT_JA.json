@@ -979,6 +979,20 @@
       "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). 429 rör inget på C-listan och är inte destruktiv: den tar bort antaganden med blanksteg (prosa) i zeus_byggdel_kallhinder (Tobias 2026-12-08 03:09 svensk tid: \"Fixa vatten del 4, skall inte kräva fil\") och rättar numreringstexten i zeus_byggstopp_text_425. Grindarna: fristående GODKÄNN på exakt head 374d572e (PR #1424, deltagranskning efter merge av main; första granskningen på c98b87eb och cdad85ae), grön obligatorisk CI och grön databaskedja med 429:s slutprov på den headen, mergad till main som cfd7e01c. Summan är SQL-filen på main cfd7e01c; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "6aac9e0046f359a3ad18ac131730487853ad6a2b02935794684fa4e875847a75",
       "rollback_sha256": "9d0e9ca831e71bd9dd0c621acd171dde11d34b5169a33592de9046737214037d"
+    },
+    "431": {
+      "datum": "2026-12-08",
+      "citat": "Ja, driftsätt 431",
+      "kalla": "Tobias i projektets tråd 2026-12-08 14:43 UTC, val på beslutskortet \"Får 431 (produktförslagsfasens databas) driftsättas i Zeus?\": \"Ja, driftsätt 431\", med SQL-summan 6f3b878d… och rollback 5039484e… angivna på kortet. C-listad (nya RLS-policyer), så summabundet ja. Summan är SQL-filen på main 13a627bc (PR #1437, squash efter fristående GODKÄNN och deltagranskning GODKÄNN på exakt head 8ed6de78, grön obligatorisk CI). Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "6f3b878d7dd8e457810a7e12768adaa29740b113b43a43caa9aead31c51011d5",
+      "rollback_sha256": "5039484e3fdc98ec5760c71a506a6e7c8b7c6c3a4a44659f164a6615904c9846"
+    },
+    "436": {
+      "datum": "2026-12-08",
+      "citat": "gör steg 1 och 2",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). 436 rör inget på C-listan och är inte destruktiv: ny inställning byggbarhet.aktiv (av), två nya funktioner och en exakt textinsättning i zeus_byggdel_kallhinder som bara verkar med spärren på (Tobias 2026-12-08 17:48 UTC: \"Förslag 1–3\"). Grindarna: fristående GODKÄNN på exakt head da84d130 (PR #1447, två deltagranskningar efter beteendeprovet), grön obligatorisk CI och grön databaskedja på den headen, mergad till main som 335b9397. Summan är SQL-filen på main 335b9397; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "4920a2304b84aec69a48cf7f8a7b095eae16b5cbdd636937ed7425a6ece58e33",
+      "rollback_sha256": "9289677aee94375378bd102900d4b10d857ebbc07b35025810a6a5d68dc6f2b2"
     }
   },
   "readback_environment_audit": {
