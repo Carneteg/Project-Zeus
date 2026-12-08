@@ -1,6 +1,6 @@
 """436: byggbarhetskontroll innan en order läggs (Tobias 2026-12-08, "Förslag 1–3"; docs/zeus/KRAVPROV.md).
 
-Beteendet prövas i databasen av migrationens självtest (zeus_selftest_byggbarhet_436, 6/6 i kontrollen efteråt), som
+Beteendet prövas i databasen av migrationens självtest (zeus_selftest_byggbarhet_436, 7/7 i kontrollen efteråt), som
 kör reglerna på Pants och Vattens verkliga klart-när. Här prövas att filerna gör det de säger: kontrollen överst med md5,
 den exakta insättningen efter ogiltig_sokvag, spärren, att inga rättigheter ges, återställningen och listorna.
 """
@@ -57,8 +57,8 @@ class Migration436(unittest.TestCase):
         st = utan_kommentarer(SQL[start:SQL.index("$fn$;", start)]).lower()
         for ord_ in ("update ", "insert ", "delete "):
             self.assertNotIn(ord_, st)
-        self.assertEqual(st.count("return next;"), 6)
-        self.assertIn("if st.alla <> 6 or st.gron <> 6 then", SQL)
+        self.assertEqual(st.count("return next;"), 7)
+        self.assertIn("if st.alla <> 7 or st.gron <> 7 then", SQL)
 
     def test_inga_rattigheter_och_inget_raderas(self):
         kod = utan_kommentarer(SQL).lower()

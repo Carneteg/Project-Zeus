@@ -88,9 +88,14 @@ as $fn$
     select n, rad,
            case
              -- Ordgränser skrivs ut (blanksteg och skiljetecken), så att å, ä och ö räknas lika i varje lokal.
-             when rad ~* '(commit-?sha|commit-?hash|(^|[^0-9])40[- ]?tecken[^.;]{0,40}(sha|commit|hash)|(^|[^0-9a-z])[0-9a-f]{40}([^0-9a-z]|$))'
+             -- Beteendeprovet på #1447: en fast 40-teckens SHA som indata i ett prov är byggbar; bara commitens egen SHA nekas.
+             when rad ~* 'commit-?(sha|hash)'
                then 'kräver en commit-SHA, som inte kan stå i samma ändring som skapar commiten'
-             when rad ~* '(vercel preview|[fF]örhandsvisning|(^|[\s(])i produktion([\s,.;:)]|$)|(^|[\s(])i drift([\s,.;:)]|$)|efter (en |att )?merge|är mergad|mergats|[äÄ]garen (har )?(godkänt|svarat|bekräftat|sagt)|(^|[\s(])tobias([\s,.;:)]|$))'
+             -- Lokal förhandsvisning är byggbar; bara Vercels förhandsvisning nekas.
+             when rad ~* '(vercel[- ]?preview|preview-?(url|adress)|[fF]örhandsvisning(en)? (på|i|hos) vercel|vercel-?förhandsvisning|efter (en |att )?merge|är mergad|mergats|[äÄ]garen (har )?(godkänt|svarat|bekräftat|sagt)|(^|[\s(])tobias([\s,.;:)]|$))'
+               then 'beror på något som händer efter bygget eller utanför det (merge, drift, förhandsvisning eller ägarens svar)'
+             -- Drift och produktion nekas bara när raden inte är ett prov: "ett enhetstest visar att fel inte når produktion" är byggbart.
+             when rad ~* '(^|[\s(])(i|når|nå|ute i) (produktion|drift)(en)?([\s,.;:)]|$)' and rad !~* '(test|prov)'
                then 'beror på något som händer efter bygget eller utanför det (merge, drift, förhandsvisning eller ägarens svar)'
              when s.subjekt is not null
                   and rad !~* 'finns kvar'
@@ -171,7 +176,13 @@ declare
                   "Titeln i index.html är högst 40 tecken",
                   "Funktionen ändras inte i produktionskoden",
                   "README.md finns kvar oförändrad",
-                  "package.json innehåller skriptet test"], "antaganden": ["package.json"]}';
+                  "package.json innehåller skriptet test",
+                  "Sidan visar priset i produktion"], "antaganden": ["package.json"]}';
+  -- Beteendeprovet på #1447 (exakt 9c09f214, 4/7): tre giltiga lokala kriterier som inte får nekas.
+  lokalt constant jsonb := '{"nr": 3, "sokvagar": ["src/", "tests/"],
+    "klart_nar": ["tests/forhandsvisning.test.js är ett enhetstest av lokal förhandsvisning och är grönt",
+                  "tests/api.test.js använder en fast 40-teckens ingångs-SHA 0123456789abcdef0123456789abcdef01234567 och är grönt",
+                  "Ett enhetstest i tests/fel.test.js bevisar att fel inte når produktion"]}';
   k text := pg_get_functiondef('public.zeus_byggdel_kallhinder(uuid,jsonb)'::regprocedure);
   r text;
   pa boolean := coalesce(zeus_installning('byggbarhet.aktiv') = 'true'::jsonb, false);
@@ -191,8 +202,12 @@ begin
   test := 'förhandsvisning, ägarens svar och en fil utanför sökvägarna listas på en gång; mapp och nya filer räknas';
   ok := r like '%"Sidan visar priset i Vercel Preview" beror på%' and r like '%"Ägaren har godkänt texten" beror på%'
         and r like '%lib/b.js står inte bland delens sökvägar eller nya filer%' and r not like '%src/a.js%'
+        and r like '%"Sidan visar priset i produktion" beror på%'
         and r not like '%Titeln%' and r not like '%produktionskoden%' and r not like '%README.md%' and r not like '%package.json%';
   detalj := coalesce(r, 'null'); return next;
+  r := zeus_byggdel_obyggbar_regler_436(lokalt);
+  test := 'lokal förhandsvisning, fast SHA som indata och prov mot fel i produktion nekas inte';
+  ok := r is null; detalj := coalesce(r, 'null'); return next;
   test := 'ogiltig form ger null, aldrig fel';
   ok := zeus_byggdel_obyggbar_regler_436('{"nr": 1, "klart_nar": "text"}'::jsonb) is null
         and zeus_byggdel_obyggbar_regler_436('{"nr": 1, "klart_nar": [7, null]}'::jsonb) is null
@@ -215,8 +230,8 @@ begin
   select count(*) filter (where s.ok is true) as gron, count(*) as alla,
          string_agg(s.test || ': ' || s.detalj, '; ') filter (where s.ok is not true) as roda
     into st from public.zeus_selftest_byggbarhet_436() s;
-  if st.alla <> 6 or st.gron <> 6 then
-    raise exception '436: självtestet är inte 6/6 (%/%): %', st.gron, st.alla, coalesce(st.roda, '');
+  if st.alla <> 7 or st.gron <> 7 then
+    raise exception '436: självtestet är inte 7/7 (%/%): %', st.gron, st.alla, coalesce(st.roda, '');
   end if;
   if (select varde from public.zeus_installningar where nyckel = 'byggbarhet.aktiv') is distinct from 'false'::jsonb then
     raise exception '436: byggbarhet.aktiv ska vara av efter installationen.';

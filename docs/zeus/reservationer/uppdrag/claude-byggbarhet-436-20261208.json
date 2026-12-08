@@ -12,7 +12,7 @@
     "claude-kravprov-435-20261208"
   ],
   "kraver_tobias": "Nej: inte C-listad och inte destruktiv (stående drift-ja efter fristående GODKÄNN, grön CI och G0-simulering). Att slå på byggbarhet.aktiv efter 11/12 är en inställning.",
-  "lage": "Byggd 2026-12-08: migration, återställning och prov; lokalt PG16 6/6, installera–återställ–installera; reglerna som SELECT mot G0: 9 av 75 ordrar på 40 dagar hade fått hindret, ingen godkänd.",
+  "lage": "Byggd 2026-12-08: migration, återställning och prov; lokalt PG16 7/7, installera–återställ–installera; reglerna som SELECT mot G0: 7 av 76 ordrar på 40 dagar hade fått hindret, ingen av 44 godkända (efter beteendeprovets tre falska träffar).",
   "gren": "claude/byggbarhet-436",
   "pr": 1447
 }
