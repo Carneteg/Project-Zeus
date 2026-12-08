@@ -42,7 +42,7 @@
 --
 -- Inte i 434: inga befintliga funktioner, triggrar eller rader ändras utöver nasta_at i 390:s rad vid kvot. Inga
 -- byggordrar, planer, uppdrag eller ägarkort läggs. Pengar, budgettak, nödstopp och mandat rörs inte.
--- Kräver 377, 390, 363 (zeus_kritisk_kvar), 339 och 210 i drift; kontrollen överst stoppar annars innan något ändras.
+-- Kräver 377, 390, 363 (zeus_kritisk_kvar), 339, 210, 404 (zeus_arende.lost_av) och 425 (verkställda beslut) i drift; kontrollen överst stoppar annars innan något ändras.
 -- Advisors väntas bli oförändrade utom en ny security invoker-vy med RLS-tabell under sig (ingen ny definer-funktion för
 -- API-roller). Självtest: select * from zeus_selftest_stillestand_434();
 -- Prov: tests/db/stillestand_434.sh (slutprov 434) och tests/test_migration_434.py.
@@ -191,6 +191,8 @@ declare
   v_rorelse timestamptz;
   v_prefix text := '[TEXTLÄGE] [KLASS:skriva] [PROJEKTLEDARE ' || p_projekt::text || ']%';
   v_fel text[];
+  v_fel_tid timestamptz;
+  v_logg boolean;
   v_kvar numeric;
   v_midnatt timestamptz;
   v_bk jsonb;
@@ -260,9 +262,15 @@ begin
   exception when others then
     v_kvar := null;
   end;
-  v_midnatt := (date_trunc('day', p_nu at time zone 'Europe/Stockholm') + interval '1 day') at time zone 'Europe/Stockholm';
+  -- Potten nollställs vid Stockholmsmidnatt. Kvoten är orsaken bara fram till midnatten efter det senaste kvotfelet;
+  -- efter den har potten fyllts på, och ett fel från i går är ingen kvot i dag.
+  select coalesce(x.completed_at, x.created_at) into v_fel_tid from agent_tasks x
+   where x.goal like v_prefix and x.status in ('completed', 'failed') and x.created_at > p_nu - interval '24 hours'
+   order by x.created_at desc limit 1;
+  v_midnatt := (date_trunc('day', coalesce(v_fel_tid, p_nu) at time zone 'Europe/Stockholm') + interval '1 day')
+               at time zone 'Europe/Stockholm';
   if a.lage in ('vantar_tid', 'vantar_beslut') and a.orsak in ('inget_godkant_beslut', '377_vantar', 'projektledaruppdrag_lagt')
-     and v_fel is not null and v_fel[1] like '%ingen_modell%kvot%' then
+     and v_fel is not null and v_fel[1] like '%ingen_modell%kvot%' and v_midnatt > p_nu then
     return r || jsonb_build_object('orsak', 'kvot', 'vem', 'zeus', 'atgard', 'vanta_till', 'ingrepp', false,
       'vanta_till', v_midnatt,
       'text', 'Dygnets pott för kritiska anrop är slut (' || coalesce(round(v_kvar, 2)::text, '?')
@@ -270,14 +278,16 @@ begin
   end if;
   -- 7: byggkön gav ingen order efter ett godkänt beslut. 390:s orsak står bara till nästa varv (5 min). Därför läses
   -- också 390:s egen logg: har steget sedan senaste rörelsen skrivit ordinarie_byggko_saknar_korbar_del, och står
-  -- projektledaren fortfarande i sin loop (nytt uppdrag, inget godkänt beslut), är det samma stillestånd.
-  if a.orsak = 'ordinarie_byggko_saknar_korbar_del'
-     or ((a.lage = 'vantar_beslut'
-          or (a.lage = 'vantar_tid' and a.orsak in ('inget_godkant_beslut', '377_vantar')))
-         and exists (select 1 from agent_events ev where ev.event_type = 'projektledare_steg_390'
-                      and ev.created_at > v_rorelse and ev.data ->> 'project_id' = p_projekt::text
-                      and ev.data ->> 'orsak' = 'ordinarie_byggko_saknar_korbar_del')) then
+  -- projektledaren kvar i vantar_tid eller vantar_beslut (loop, avvakta, avvisat beslut), är det samma stillestånd så
+  -- länge byggkön fortfarande har ett hinder. Kan en order läggas nu (hinder ingen) är byggkön inte orsaken.
+  v_logg := a.lage in ('vantar_beslut', 'vantar_tid')
+            and exists (select 1 from agent_events ev where ev.event_type = 'projektledare_steg_390'
+                         and ev.created_at > v_rorelse and ev.data ->> 'project_id' = p_projekt::text
+                         and ev.data ->> 'orsak' = 'ordinarie_byggko_saknar_korbar_del');
+  if a.orsak = 'ordinarie_byggko_saknar_korbar_del' or v_logg then
     v_bk := zeus_byggko_varfor_434(p_projekt);
+  end if;
+  if a.orsak = 'ordinarie_byggko_saknar_korbar_del' or (v_logg and v_bk ->> 'hinder' <> 'ingen') then
     return r || jsonb_build_object('orsak', 'byggko', 'hinder', v_bk ->> 'hinder', 'vem', v_bk ->> 'vem',
       'atgard', case when v_bk ->> 'vem' in ('claude', 'codex', 'projektledare') then 'lyft' else 'ingen' end,
       'ingrepp', v_bk ->> 'vem' in ('claude', 'codex'),
