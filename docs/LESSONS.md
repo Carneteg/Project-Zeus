@@ -1387,3 +1387,7 @@ K7-mallen får kontaktformulär med `data-url` på `https://example.invalid/zeus
 ## 2026-12-05 — En migrations självtest måste rymmas i driftflödets 120 sekunder
 
 407:s självtest körde tolv andra sviter, cirka 146 s i drift (nattkörningens tider i `zeus_natt.result`). Driftflödets torrkörning väntar högst 120 s (`_http`), så körning 47512741374 stoppade med "nätverksfel: TimeoutError; inget ändrat". Läs sviternas tider i `zeus_natt.result` innan ett självtest anropar andra sviter, och låt de långsamma ligga i nattkörningen och slutprovet.
+
+## 2026-12-07 — En migration som ersätter 363:s funktioner prövas inte i kedjans bas
+
+363 (kritisk planering) står inte i `selftest.sh`-kedjans bas utan prövas på en egen driftlik bas i slutprovet. En ny migration som källkontrollerar 363:s `zeus_kritisk_kvar` eller spärr stoppar därför i basen ("är varken 363:s eller …"). Lägg den som 428: `continue` i nummerloopen och ett eget slutprov som bygger basen med `scripts/isolerat_prov.bas_ordning` (som 427:s). Med `ZEUS_428_BAS` (en redan byggd bas) tar en omkörning lokalt under en minut. `zeus_vaxel_log.id` är uuid, inte bigint.
