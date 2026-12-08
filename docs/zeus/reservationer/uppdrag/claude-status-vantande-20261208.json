@@ -1,0 +1,18 @@
+{
+  "id": "claude-status-vantande-20261208",
+  "vad": "Väntande migrationer registreras som supabase/migrations/vantar/NNN.json i stället för sist i STATUS.json, så att migrations-PR:er inte krockar med main när en annan migration går i drift.",
+  "kedjesteg": "Drift (CI-kostnad)",
+  "byggare": "claude",
+  "granskare": "fristående granskare på exakt head",
+  "reserv": "codex",
+  "status": "bygge",
+  "skrivomrade": "scripts/migrationsstatus.py (ny), supabase/migrations/vantar/README.md (ny), scripts/zeus_drift_godkand.py (forbered, main, flytta_status, skriv_kvitton), scripts/agent_aktivitet.py (vantande), scripts/ci_databas_behovs.py (UNDANTAG_MONSTER), tests/db/planerarens_leveranskvitto.py, tests/test_migrationsstatus.py (ny), tests/test_contracts.py, tests/test_zeus_drift_godkand.py, tests/test_ci_databas_behovs.py, supabase/migrations/STATUS.json (beskrivning), docs/zeus/DRIFT.md, docs/LESSONS.md, docs/zeus/reservationer/uppdrag/claude-status-vantande-20261208.json (ny), claude-ci-basbild-20261208.json och claude-ci-kostnad-kedjan-20261208.json (status mergad)",
+  "klart": "Mergad, och nästa migrations-PR registrerar sig i vantar/ utan att röra STATUS.json.",
+  "beroenden": [
+    "claude-ci-basbild-20261208"
+  ],
+  "kraver_tobias": "Nej för bygget (koordinatorn 2026-12-08 14:13; beslutskort till Tobias om formen). Merge enligt reglerna.",
+  "lage": "Byggs 2026-12-08.",
+  "gren": "claude/status-vantande",
+  "pr": null
+}

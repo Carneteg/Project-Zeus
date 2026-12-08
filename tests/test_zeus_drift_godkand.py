@@ -1436,6 +1436,23 @@ class Kvittot(unittest.TestCase):
         self.assertEqual(z.kvitto_sokvag(self.kvitto()), "docs/reviews/MIGRATION-131-DRIFT-2026-11-07.md")
         self.assertEqual(z.kvitto_sokvag(self.kvitto(stopp="x")), "docs/reviews/MIGRATION-131-DRIFT-STOPP-2026-11-07.md")
 
+    def test_status_fran_vantande_fil(self):
+        """Ett nummer som bara har supabase/migrations/vantar/NNN.json flyttas till i_drift med textens driftordning;
+        står det både där och under ej_i_drift, eller ingenstans, stoppar flytten."""
+        k = self.kvitto()
+        bas = json.loads(fryst_text())
+        bas["ej_i_drift"] = [x for x in bas["ej_i_drift"] if x != "131"]
+        bas["driftordning"].pop("131", None)
+        text = json.dumps(bas)
+        ny = json.loads(z.flytta_status(text, k, {"131": "Ej i drift. Kräver 130. Ur vantar-filen."}))
+        self.assertEqual(ny["i_drift"][-1], "131")
+        self.assertTrue(ny["driftordning"]["131"].startswith("Kräver 130. Ur vantar-filen. "))
+        self.assertIn("Driftsatt 2026-11-07 09:30 UTC av zeus-drift-godkand", ny["driftordning"]["131"])
+        with self.assertRaises(z.Stopp):
+            z.flytta_status(text, k)
+        with self.assertRaises(z.Stopp):
+            z.flytta_status(fryst_text(), k, {"131": "Ej i drift. Dubbelt."})
+
     def test_status_och_karta(self):
         k = self.kvitto()
         ny = json.loads(z.flytta_status(fryst_text(), k))
