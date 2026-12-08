@@ -1321,7 +1321,7 @@ class PausVidRodNatt(unittest.TestCase):
         self.assertEqual(v.NATT_JOBB, ", ".join(jobb))
         ut = self.assert_pausad({"schedule": [natt(7, "failure")]})
         self.assertIn("körning 7 av Kontrakt på main slutade failure; en röd natt i vilket jobb som helst i Kontrakt "
-                      "(python, sites, databasvag, databasdel, databas, vaxel) pausar, och det röda jobbet syns i "
+                      "(python, sites, databasvag, databasgrund, databasdel, databas, vaxel) pausar, och det röda jobbet syns i "
                       "https://github.com/Carneteg/Project-Zeus/actions/runs/7", ut)
         self.assertNotIn("manuell", ut)
         self.assertNotIn("workflow_dispatch", ut)
@@ -1436,7 +1436,9 @@ class KontraktNatten(unittest.TestCase):
         # databasdel) styrs av jobbet databasvag, som kan säga nej på en pull request och vid push till main. Natten kör
         # alltid hela kedjan (scripts/ci_databas_behovs.beslut). Det obligatoriska jobbet databas körs alltid (always()).
         # Z0: bara utfallet true kör delarna; på natten är det alltid true (cdb.vag nedan).
-        self.assertEqual(jobbvillkor, {"databasdel": "needs.databasvag.outputs.databas == 'true'", "databas": "always()"})
+        # Basbilden (2026-12-08): grunden byggs bara när delarna ska köras, med samma villkor.
+        self.assertEqual(jobbvillkor, {"databasgrund": "needs.databasvag.outputs.databas == 'true'",
+                                       "databasdel": "needs.databasvag.outputs.databas == 'true'", "databas": "always()"})
         for v_ in jobbvillkor.values():
             self.assertNotIn("event", v_)
         bas = [v for v in villkor if v == ("databasdel", "matrix.del == 'bas'")]
@@ -1477,7 +1479,7 @@ class KontraktNatten(unittest.TestCase):
             self.assertEqual(len(checkout), 1)
             self.assertIs(checkout[0]["with"]["persist-credentials"], False)
         self.assertEqual([s for s in db["steps"] if "uses" in s], [])
-        self.assertEqual([k for k in self.wf["jobs"] if k.startswith("databas")], ["databasvag", "databasdel", "databas"])
+        self.assertEqual([k for k in self.wf["jobs"] if k.startswith("databas")], ["databasvag", "databasgrund", "databasdel", "databas"])
 
 
 class EtikettIgen(unittest.TestCase):
