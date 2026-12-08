@@ -153,4 +153,12 @@ assert.strictEqual(okand.typ, 'allman');
 assert.ok(!okand.rubrik.includes(U(9)) && okand.rubrik.startsWith('Ny sorts fråga'), okand.rubrik);
 assert.strictEqual(okand.ja, 'Mergen görs.', 'texten städas men ändras inte i övrigt');
 assert.strictEqual(ctx.klar({ rubrik: U(3) }, null).rubrik, U(3), 'en rubrik som bara är ett ID visas hellre än tomt');
+// Granskning #1450: 335:s utredningsfråga (kategori konto, samma bunt) behåller sin egen åtgärd och sitt eget ja.
+const k335 = ctx.klar({ rubrik: 'Utredningen kan inte välja modell: Del 2 i Zeus', beskrivning: 'Ärende ' + U(5) + '. Krediterna är slut.', projekt: null },
+  { bunt: 'utredning269:' + U(5), kategori: 'konto', rubrik: 'Utredningen kan inte välja modell: Del 2 i Zeus', forklaring: 'Ärende ' + U(5) + '. Krediterna är slut.',
+    rekommendation: 'Fyll på krediterna hos leverantören, eller pausa leverantören. Ett ja ändrar ingenting av sig självt.',
+    vid_ja: 'Ditt beslut sparas. Provet, påfyllningen eller pausen görs i Kommandobryggan eller hos leverantören; inga uppdrag, modellanrop eller budgetändringar startas av svaret.', vid_nej: 'Ärendet står kvar.' });
+assert.strictEqual(k335.rek, 'Fyll på krediterna hos leverantören, eller pausa leverantören. Ett ja ändrar ingenting av sig självt.');
+assert.match(k335.ja, /gör du i Kommandobryggan eller hos leverantören/);
+assert.ok(!/rätta det för hand|Zeus har fastnat/.test(k335.rek + k335.ja + k335.rubrik), 'ingen standardtext för riktning');
 console.log('test-v3-beslut-klartext: ok');

@@ -3472,11 +3472,17 @@ function ktTyp(r,a){
   const orsak=/\(429\)/.test(fk)?' AI-leverantören stoppade anropen för att de var för många.':/\(402\)/.test(fk)?' AI-leverantören nekade för att saldot var slut.':/kräver en ägaråtgärd/.test(fk)?' Det här kräver något som bara du kan göra.':'';
   const qa=/^QA gav inget giltigt prov på (\S+) försök för (.+)$/s.exec(arende);
   const nyckel=kat==='nyckel',budget=kat==='budget_over_mandat';
+  // 335 (kategori konto) använder samma bunt men en egen fråga: modellen kan inte väljas, och ägaren gör åtgärden själv.
+  if(kat==='konto'||/^Utredningen kan inte välja modell:/.test(arende))return {typ:'utredning',
+   rubrik:ktMedProjekt(p,'Zeus kan inte välja AI-modell för ”'+ktStada(arende.replace(/^Utredningen kan inte välja modell:\s*/,''))+'”'),
+   varfor:'Det beror på kontot hos AI-leverantören, inte på en saknad nyckel. Zeus försöker inte igen utan ditt besked.',
+   rek:ktStada(rek),ja:'Ditt beslut sparas. Provet, påfyllningen eller pausen gör du i Kommandobryggan eller hos leverantören; svaret startar inget själv.',
+   nej:'Det står kvar pausat, och det som bygger på det väntar också.'};
   return {typ:'utredning',
    rubrik:qa?ktMedProjekt(p,'”'+ktStada(qa[2])+'” blev inte godkänd'):ktMedProjekt(p,'Zeus har fastnat: '+ktStada(arende)),
    varfor:(qa?'Zeus byggde det '+(qa[1]==='två'?'två gånger':qa[1]+' gånger')+' och testet underkände varje försök.':'Zeus har försökt lösa det'+(forsok?' '+forsok+' gånger':'')+' utan att lyckas.')+orsak+' Zeus försöker inte igen utan ditt besked.',
    rek:nyckel?'Ja – kontrollera kopplingen under Nycklar.':budget?'Ta ställning till budgeten. Ett ja här ändrar ingen budget.':'Ja – låt någon rätta det för hand.',
-   ja:nyckel?'Du rättar kopplingen under Nycklar. Svaret i sig startar inget och kostar inget.':budget?'Ditt besked sparas. Ingen budget ändras och inget startar av svaret.':'Det markeras att det ska rättas för hand. Obs: inget startar av sig självt, någon måste ta upp det. Svaret kostar inget.',
+   ja:nyckel?'Du rättar kopplingen under Nycklar. Svaret i sig startar inget och kostar inget.':budget?'Ditt besked sparas. Ingen budget ändras och inget startar av svaret.':'Det markeras att det ska rättas för hand. Obs: inget startar av sig självt, någon måste ta upp det.',
    nej:'Det står kvar pausat, och det som bygger på det väntar också.'};
  }
  // Vakterna (217): någon ändrade koden eller databasen utanför den vanliga vägen.
@@ -3513,7 +3519,7 @@ function ktTyp(r,a){
   const kvar=(/Kvar av orderns budget: ([\d.]+) kr/.exec(fk)||[])[1],pris=(/≈\s*([\d.]+) kr/.exec(fk)||[])[1];
   return {typ:'budget',rubrik:ktMedProjekt(p,'Budgeten räcker inte för ”'+ktKortTitel(m[2])+'”'),
    varfor:(kvar?ktKr(kvar)+' finns kvar':'Budgeten räcker inte')+(pris?', men den billigaste lämpliga modellen väntas kosta ungefär '+ktKr(pris):'')+'.',
-   rek:ktStada(rek),ja:'Zeus höjer delens budget så att den billigaste lämpliga modellen ryms, och bygger delen.',nej:ktStada(vn)};
+   rek:ktStada(rek),ja:'Budgeten höjs så att den billigaste lämpliga modellen ryms, och delen körs igen.',nej:ktStada(vn)};
  }
  if((m=/^Del (\d+) pausad:\s*(.*)$/s.exec(rub)))return {typ:'paus',rubrik:ktMedProjekt(p,'”'+ktKortTitel(m[2])+'” är pausad'),varfor:ktForstaMening(fk),rek:ktStada(rek),ja:/^Claude genomför rekommendationen/.test(vj)?'Zeus gör som rekommendationen säger och kör delen igen.':ktStada(vj),nej:ktStada(vn)};
  if((m=/^Stoppad del i (.+?): del \d+\s+(.*)$/s.exec(rub)))return {typ:'stoppad_del',rubrik:ktStada(m[1])+': delen ”'+ktKortTitel(m[2])+'” har stoppats',varfor:'Byggaren kunde inte bygga delen så som den var beskriven.',rek:ktStada(rek),ja:ktStada(vj),nej:ktStada(vn)};
