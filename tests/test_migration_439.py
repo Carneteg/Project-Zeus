@@ -122,9 +122,11 @@ class Migration439(unittest.TestCase):
         self.assertTrue(PROV_SQL.rstrip().endswith("rollback;"))
 
     def test_listorna(self):
-        self.assertIn("439", STATUS["ej_i_drift"])
-        self.assertNotIn("439", STATUS["i_drift"])
+        self.assertNotIn("439", STATUS["ej_i_drift"])
+        self.assertIn("439", STATUS["i_drift"])
         ordning = STATUS["driftordning"]["439"]
+        self.assertIn("Driftsatt 2026-12-08 21:50 UTC av zeus-drift-godkand", ordning)
+        self.assertIn("Självtest i drift: zeus_selftest_kritisk_omforsok_439 4/4", ordning)
         self.assertIn("Advisors väntas bli 26/0/172/1 från 26/0/172/1", ordning)
         self.assertIn(hashlib.sha256((MIGRATIONER / NAMN).read_bytes()).hexdigest(), ordning)
         self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / NAMN).read_bytes()).hexdigest(), ordning)
