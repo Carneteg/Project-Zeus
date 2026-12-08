@@ -323,6 +323,12 @@ def main():
                 # legacy consumers measured here. It is tested on its own production-shaped base
                 # (tests/db/projektledare_agerar_425.sh).
                 continue
+            if number == 433:
+                # 433 (the product proposal before the next plan) requires 415, 426 and 431 (skipped above), so its check
+                # at the top stops in this probe. It only adds triggers for the planning task, the owner's plan card and
+                # notices, behind 431's switch, not the three legacy consumers measured here. It is tested on its own
+                # production-shaped base (tests/db/produktforslag_433.sh).
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path
