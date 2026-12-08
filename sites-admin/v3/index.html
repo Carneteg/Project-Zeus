@@ -1810,6 +1810,10 @@ a.rk-belagg{color:var(--lank)}
 .pfo-minus{color:var(--fel);text-decoration:line-through}
 .pfo-andrat{color:var(--varning)}
 .pfo-notiser ul{margin:6px 0 0}
+/* Genvägen i projektets meny är ingen tredje flik: mindre, med pil, och understruken när den är vald. */
+.projekt-genvag{font-size:.9em;color:var(--lank);padding-left:6px}
+.projekt-genvag::before{content:"↳ ";color:var(--dampad)}
+.projekt-genvag[aria-current="page"]{text-decoration:underline}
 </style>
 </head>
 <body>
@@ -16150,7 +16154,11 @@ const PFO_STATUS={forslag:['Väntar på ditt svar','du'],andring:['Du bad om än
 const PFO_ROLL={pm:'Projektledare',em:'Engineering manager',designer:'Designer'};
 const PFO_FLIKAR=[['forslaget','Förslaget'],['mockup','Mockup'],['beslut','Beslut'],['team','Vem gör vad']];
 const PFO_UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-let pfoGen=0,pfoData=null,pfoFlik='forslaget',pfoMeddelande='',pfoUpptagen=false;
+let pfoGen=0,pfoData=null,pfoFlik='forslaget',pfoMeddelande='',pfoMeddelandePid=null,pfoUpptagen=false;
+// Text som ägaren har börjat skriva, per textruta. Vyn ritas om (flikbyte, omläsning, svar), så utkasten sparas här och
+// läggs tillbaka efter varje ritning; ett utkast tas bort först när just det svaret har sparats.
+const pfoUtkast=new Map();
+const pfoSattMeddelande=(pid,text)=>{pfoMeddelande=text;pfoMeddelandePid=pid;};
 const pfoHttps=u=>typeof u==='string'&&/^https:\/\/\S{4,}$/i.test(u)&&u.length<=400?u:'';
 const pfoLista=v=>Array.isArray(v)?v:[];
 const pfoText=e=>e&&typeof e==='object'?(e.text??e.yta??e.roll??''):String(e??'');
@@ -16187,7 +16195,7 @@ function pfoBeslutHtml(f,obesvarade){
  return pfoZeusRad('<p class="pfo-etikett">Ditt beslut · version '+esc(String(f.version))+'</p>'
   +(las?'<p role="status" class="dampad">Svara på '+esc(String(obesvarade))+(obesvarade===1?' fråga':' frågor')+' ovan innan du kan godkänna.</p>':'')
   +'<form class="pfo-form" data-pfo-form="beslut" data-pfo-forslag="'+esc(f.id)+'" data-pfo-version="'+esc(String(f.version))+'">'
-  +'<label for="pfoKommentar">Vad ska ändras? (krävs för Ändra)</label><textarea id="pfoKommentar" rows="2" maxlength="1000"></textarea>'
+  +'<label for="pfoKommentar-'+esc(f.id)+'">Vad ska ändras? (krävs för Ändra)</label><textarea id="pfoKommentar-'+esc(f.id)+'" rows="2" maxlength="1000"></textarea>'
   +'<div class="pfo-knappar"><button class="knapp primar" type="submit" data-pfo-svar="godkann"'+(las||pfoUpptagen?' disabled':'')+'>Godkänn</button>'
   +'<button class="knapp" type="submit" data-pfo-svar="andra"'+(pfoUpptagen?' disabled':'')+'>Ändra</button>'
   +'<button class="knapp fara" type="submit" data-pfo-svar="nej"'+(pfoUpptagen?' disabled':'')+'>Nej</button></div></form>','pfo-vantar');
@@ -16196,7 +16204,7 @@ function pfoSamtalHtml(d){
  const lista=d.forslag.data,fr=d.fragor.data||[];
  const f=lista[0];
  let h='<section class="kort pfo-samtal" aria-labelledby="pfoSamtalRubrik"><h2 id="pfoSamtalRubrik">Samtal med Zeus</h2>';
- if(pfoMeddelande)h+='<p class="pfo-meddelande" role="status">'+esc(pfoMeddelande)+'</p>';
+ if(pfoMeddelande&&pfoMeddelandePid===d.pid)h+='<p class="pfo-meddelande" role="status">'+esc(pfoMeddelande)+'</p>';
  if(!f){
   h+=pfoZeusRad('<p>Inget produktförslag än. När projektet har gått igenom idé och styrelse lägger Zeus ett förslag här, före byggplanen.</p>');
   return h+fr.map(pfoFragaHtml).join('')+'</section>';
@@ -16280,9 +16288,13 @@ async function vyProduktforslag(projekt){
  const gen=++pfoGen,d=await pfoLas(projekt);
  if(gen!==pfoGen||aktuellRutt&&aktuellRutt.id!=='projekt/forslag')return;
  pfoData=d;
- vy.innerHTML=pfoHtml(d);
+ pfoVisa(vy,d);
 }
-const pfoRita=()=>{if(pfoData)$('vy').innerHTML=pfoHtml(pfoData);};
+function pfoVisa(vy,d){
+ vy.innerHTML=pfoHtml(d);
+ for(const [id,text] of pfoUtkast){const t=typeof vy.querySelector==='function'?vy.querySelector('#'+id):null;if(t)t.value=text;}
+}
+const pfoRita=()=>{if(pfoData)pfoVisa($('vy'),pfoData);};
 
 // ---- ägarens svar ----
 async function pfoRpc(namn,args,argsSchema,svarSchema){
@@ -16294,38 +16306,42 @@ async function pfoRpc(namn,args,argsSchema,svarSchema){
 }
 async function pfoSkicka(form,knapp){
  if(pfoUpptagen||!pfoData)return;
- const typ=form.dataset.pfoForm;
- let res,args;
+ const typ=form.dataset.pfoForm,pid=pfoData.pid,ruta=form.querySelector('textarea'),text=String(ruta?.value||'').trim();
+ let anrop;
  if(typ==='fraga'){
-  const id=form.dataset.pfoFraga,svar=String(form.querySelector('textarea')?.value||'').trim();
+  const id=form.dataset.pfoFraga;
   if(!PFO_UUID_RE.test(id||'')||!(pfoData.fragor.data||[]).some(q=>q.id===id&&typeof q.svar!=='string'))return;
-  if(!svar){pfoMeddelande='Skriv ett svar först.';pfoRita();return;}
-  args={p_fraga:id,p_svar:svar.slice(0,1000)};
-  pfoUpptagen=true;
-  res=await pfoRpc('zeus_produktforslag_fraga_svara',args,PFO_V3.fragaArgs,PFO_V3.fragaSvar);
-  pfoMeddelande=res.fel||'Svaret är sparat'+(res.data?.avsikt_id?' och blev projektets avsikt.':'.');
+  if(!text){pfoSattMeddelande(pid,'Skriv ett svar först.');pfoRita();return;}
+  anrop=async()=>{const res=await pfoRpc('zeus_produktforslag_fraga_svara',{p_fraga:id,p_svar:text.slice(0,1000)},PFO_V3.fragaArgs,PFO_V3.fragaSvar);
+   return [res,res.fel||'Svaret är sparat'+(res.data?.avsikt_id?' och blev projektets avsikt.':'.')];};
  }else if(typ==='beslut'){
-  const id=form.dataset.pfoForslag,svar=knapp?.dataset?.pfoSvar,kommentar=String(form.querySelector('textarea')?.value||'').trim();
-  const f=pfoData.forslag.data?.[0];
+  const id=form.dataset.pfoForslag,svar=knapp?.dataset?.pfoSvar,f=pfoData.forslag.data?.[0];
   if(!f||f.id!==id||String(f.version)!==form.dataset.pfoVersion||f.status!=='forslag'||!['godkann','andra','nej'].includes(svar))return;
-  if(svar==='andra'&&kommentar.length<3){pfoMeddelande='Skriv vad som ska ändras (minst 3 tecken).';pfoRita();return;}
+  if(svar==='andra'&&text.length<3){pfoSattMeddelande(pid,'Skriv vad som ska ändras (minst 3 tecken).');pfoRita();return;}
   const fraga={godkann:'Godkänna produktförslag version '+f.version+'?',andra:'Be Zeus ändra förslaget?',nej:'Säga nej till produktförslag version '+f.version+'?'}[svar];
   if(!confirm(fraga))return;
-  args={p_forslag:id,p_svar:svar,p_kommentar:kommentar?kommentar.slice(0,1000):null};
-  pfoUpptagen=true;
-  res=await pfoRpc('zeus_produktforslag_svara',args,PFO_V3.svaraArgs,PFO_V3.svaraSvar);
-  pfoMeddelande=res.fel||({godkand:'Förslaget är godkänt.',andring:'Zeus har fått din ändring.',avslagen:'Du sa nej till förslaget.'}[res.data.status]);
+  anrop=async()=>{const res=await pfoRpc('zeus_produktforslag_svara',{p_forslag:id,p_svar:svar,p_kommentar:text?text.slice(0,1000):null},PFO_V3.svaraArgs,PFO_V3.svaraSvar);
+   return [res,res.fel||({godkand:'Förslaget är godkänt.',andring:'Zeus har fått din ändring.',avslagen:'Du sa nej till förslaget.'}[res.data.status])];};
  }else return;
- pfoUpptagen=false;
- await vyProduktforslag(pfoData.pid);
+ pfoUpptagen=true;pfoRita();
+ try{
+  const [res,text2]=await anrop();
+  pfoSattMeddelande(pid,text2);
+  if(!res.fel&&ruta?.id)pfoUtkast.delete(ruta.id);
+ }catch{pfoSattMeddelande(pid,'Svaret kunde inte skickas. Försök igen.');}
+ finally{pfoUpptagen=false;}
+ await vyProduktforslag(pid);
 }
+// Markerar bara de notiser som visas i det här projektet, en i taget (null skulle markera alla projekts notiser).
 async function pfoLast(){
  if(pfoUpptagen||!pfoData)return;
- pfoUpptagen=true;
- const res=await pfoRpc('zeus_agarnotis_last',{p_notis:null},PFO_V3.lastArgs,null);
- pfoUpptagen=false;
- if(res.fel)pfoMeddelande=res.fel;
- await vyProduktforslag(pfoData.pid);
+ const pid=pfoData.pid,ids=(pfoData.notiser.data||[]).map(n=>n.id).filter(id=>PFO_UUID_RE.test(id||''));
+ if(!ids.length)return;
+ pfoUpptagen=true;pfoRita();
+ try{
+  for(const id of ids){const res=await pfoRpc('zeus_agarnotis_last',{p_notis:id},PFO_V3.lastArgs,null);if(res.fel){pfoSattMeddelande(pid,res.fel);break;}}
+ }finally{pfoUpptagen=false;}
+ await vyProduktforslag(pid);
 }
 let pfoKnapp=null;
 document.addEventListener('click',e=>{
@@ -16333,6 +16349,10 @@ document.addEventListener('click',e=>{
  const fl=e.target?.closest?.('[data-pfo-flik]');
  if(fl){pfoFlik=PFO_FLIKAR.some(([id])=>id===fl.dataset.pfoFlik)?fl.dataset.pfoFlik:'forslaget';pfoRita();return;}
  const l=e.target?.closest?.('[data-pfo-last]');if(l&&!l.disabled)pfoLast();
+});
+document.addEventListener('input',e=>{
+ const t=e.target;if(!t||typeof t.id!=='string'||!/^pfo(Svar|Kommentar)-[0-9a-f-]{36}$/.test(t.id))return;
+ if(t.value)pfoUtkast.set(t.id,t.value);else pfoUtkast.delete(t.id);
 });
 document.addEventListener('submit',e=>{
  const f=e.target?.closest?.('[data-pfo-form]');if(!f)return;

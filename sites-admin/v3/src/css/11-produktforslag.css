@@ -23,3 +23,7 @@
 .pfo-minus{color:var(--fel);text-decoration:line-through}
 .pfo-andrat{color:var(--varning)}
 .pfo-notiser ul{margin:6px 0 0}
+/* Genvägen i projektets meny är ingen tredje flik: mindre, med pil, och understruken när den är vald. */
+.projekt-genvag{font-size:.9em;color:var(--lank);padding-left:6px}
+.projekt-genvag::before{content:"↳ ";color:var(--dampad)}
+.projekt-genvag[aria-current="page"]{text-decoration:underline}

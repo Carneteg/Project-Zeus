@@ -16,7 +16,9 @@ const forslag=(o={})=>({id:f2,project_id:pid,version:2,status:'forslag',vad:'En 
  agarens_svar:null,agarens_kommentar:null,besvarad_at:null,skapad_at:'2026-12-08T08:00:00Z',...o});
 const fraga=(o={})=>({id:q1,project_id:pid,forslag_id:f1,amne:'intaktsmodell',fraga:'Ska sidan bara ha besökare nu eller tjäna pengar?',varfor:'Lönsamhetskravet kräver en intäkt',avsikt_nyckel:'intaktsmodell',svar:null,svarad_at:null,skapad_at:'2026-12-08T08:01:00Z',...o});
 function setup({tabeller={},fel={},aktiv=true,rpcSvar={},rpcFel=null,bekrafta=true,rutt='projekt/forslag'}={}){
- const calls=[],confirms=[],listeners={},vy={innerHTML:''};
+ const calls=[],confirms=[],listeners={},rutor={};
+ const vy={_h:'',get innerHTML(){return this._h;},set innerHTML(v){this._h=v;for(const k of Object.keys(rutor))delete rutor[k];for(const m of v.matchAll(/<textarea id="([^"]+)"/g))rutor[m[1]]={id:m[1],value:''};},
+  querySelector:sel=>rutor[sel.replace(/^#/,'')]||null};
  const data={zeus_produktforslag:[forslag()],zeus_produktforslag_fraga:[fraga()],zeus_agarnotis:[{id:'44444444-4444-4444-8444-444444444444',project_id:pid,typ:'forslag_klart',text:'Produktförslag version 2 väntar på ditt svar',ref_id:f2,skapad_at:'2026-12-08T08:00:00Z',last_at:null}],
   zeus_installningar:[{nyckel:'produktforslag.aktiv',varde:aktiv}],...tabeller};
  const fran=t=>{const q={_t:t};for(const m of ['select','eq','is','order','limit'])q[m]=()=>q;q.then=(res,rej)=>Promise.resolve(fel[t]?{data:null,error:fel[t]}:{data:data[t],error:null}).then(res,rej);return q;};
@@ -24,9 +26,9 @@ function setup({tabeller={},fel={},aktiv=true,rpcSvar={},rpcFel=null,bekrafta=tr
   tid:s=>s?String(s):'',kr:v=>v+' kr',$:id=>id==='vy'?vy:null,confirm:q=>{confirms.push(q);return bekrafta;},aktuellRutt:{id:rutt},
   sb:{from:fran,rpc:async(n,a)=>{calls.push([n,{...a}]);return rpcFel?{data:null,error:rpcFel}:{data:rpcSvar[n],error:null};}}});
  for(const f of ['05-schema.js','67-produktforslag.js'])vm.runInContext(readJs(f),c);
- return {c,calls,confirms,listeners,vy,data};
+ return {c,calls,confirms,listeners,vy,data,rutor};
 }
-const form=(typ,ds,text='')=>({dataset:{pfoForm:typ,...ds},querySelector:()=>({value:text}),closest:()=>null});
+const form=(typ,ds,text='',id)=>({dataset:{pfoForm:typ,...ds},querySelector:()=>({value:text,id}),closest:()=>null});
 async function submit(x,f,knapp){x.listeners.submit({target:{closest:()=>f},preventDefault:()=>{},submitter:knapp});await new Promise(setImmediate);await new Promise(setImmediate);}
 module.exports=(async()=>{
  let x=setup();await vm.runInContext('vyProduktforslag',x.c)(pid);let h=x.vy.innerHTML;
@@ -83,7 +85,37 @@ module.exports=(async()=>{
  // Notiser: markera lästa går till RPC:n med null.
  x=setup();await vm.runInContext('vyProduktforslag',x.c)(pid);
  x.listeners.click({target:{closest:s=>s==='[data-pfo-last]'?{disabled:false,dataset:{pfoLast:'alla'}}:null}});await new Promise(setImmediate);
- assert.deepEqual(x.calls,[['zeus_agarnotis_last',{p_notis:null}]]);
+ assert.deepEqual(x.calls,[['zeus_agarnotis_last',{p_notis:'44444444-4444-4444-8444-444444444444'}]],'bara projektets visade notiser, aldrig null');
+ // Två notiser i projektet ger två anrop med var sitt id.
+ x=setup({tabeller:{zeus_agarnotis:[{id:'44444444-4444-4444-8444-444444444444',project_id:pid,typ:'fraga',text:'Fråga',ref_id:q1,skapad_at:'t',last_at:null},{id:'66666666-6666-4666-8666-666666666666',project_id:pid,typ:'forslag_klart',text:'Förslag',ref_id:f2,skapad_at:'t',last_at:null}]}});
+ await vm.runInContext('vyProduktforslag',x.c)(pid);
+ x.listeners.click({target:{closest:s=>s==='[data-pfo-last]'?{disabled:false,dataset:{pfoLast:'alla'}}:null}});await new Promise(r=>setTimeout(r,5));
+ assert.deepEqual(x.calls.map(c=>c[1].p_notis),['44444444-4444-4444-8444-444444444444','66666666-6666-4666-8666-666666666666']);
+
+ // Utkast: text i en textruta står kvar efter flikbyte, omläsning och ett nekat svar; tas bort först när svaret sparats.
+ x=setup({rpcFel:{message:'zeus_spärr: nej'}});await vm.runInContext('vyProduktforslag',x.c)(pid);
+ const kid='pfoKommentar-'+f2,sid='pfoSvar-'+q1;
+ x.listeners.input({target:{id:kid,value:'Lägg till en karta'}});x.listeners.input({target:{id:sid,value:'Bara besökare'}});
+ x.listeners.click({target:{closest:s=>s==='[data-pfo-flik]'?{dataset:{pfoFlik:'mockup'}}:null}});
+ assert.equal(x.rutor[kid].value,'Lägg till en karta');assert.equal(x.rutor[sid].value,'Bara besökare');
+ await vm.runInContext('vyProduktforslag',x.c)(pid);assert.equal(x.rutor[kid].value,'Lägg till en karta','omläsning behåller texten');
+ await submit(x,form('fraga',{pfoFraga:q1},'Bara besökare',sid));assert.equal(x.rutor[sid].value,'Bara besökare','nekat svar behåller texten');
+ x.listeners.input({target:{id:'annat',value:'x'}});
+ x=setup({rpcSvar:{zeus_produktforslag_fraga_svara:{fraga_id:q1,amne:'intaktsmodell',avsikt_id:null}}});await vm.runInContext('vyProduktforslag',x.c)(pid);
+ x.listeners.input({target:{id:sid,value:'Bara besökare'}});
+ await submit(x,form('fraga',{pfoFraga:q1},'Bara besökare',sid));assert.equal(vm.runInContext('pfoUtkast.has("'+sid+'")',x.c),false,'sparat svar tar bort utkastet');
+ // Upptagen: ett andra svar medan det första pågår skickas inte; ett kastat fel låser inte vyn.
+ x=setup({tabeller:{zeus_produktforslag_fraga:[]}});await vm.runInContext('vyProduktforslag',x.c)(pid);
+ let slapp;vm.runInContext('sb',x.c).rpc=async(n,a)=>{x.calls.push([n,a]);await new Promise(r=>slapp=r);return {data:{forslag_id:f2,version:2,status:'avslagen'},error:null};};
+ const forsta=submit(x,form('beslut',{pfoForslag:f2,pfoVersion:'2'}),{dataset:{pfoSvar:'nej'}});
+ await new Promise(setImmediate);assert.match(x.vy.innerHTML,/data-pfo-svar="nej" disabled/);
+ await submit(x,form('beslut',{pfoForslag:f2,pfoVersion:'2'}),{dataset:{pfoSvar:'nej'}});assert.equal(x.calls.length,1);slapp();await forsta;await new Promise(r=>setTimeout(r,20));
+ vm.runInContext('sb',x.c).rpc=async()=>{throw new Error('nät');};
+ await submit(x,form('beslut',{pfoForslag:f2,pfoVersion:'2'}),{dataset:{pfoSvar:'nej'}});
+ assert.equal(vm.runInContext('pfoUpptagen',x.c),false);assert.match(vm.runInContext('pfoMeddelande',x.c),/kunde inte skickas/);
+ // Meddelandet hör till sitt projekt.
+ const annat='7295476e-de87-4d11-ad84-a67ec317d288';
+ await vm.runInContext('vyProduktforslag',x.c)(annat);assert.doesNotMatch(x.vy.innerHTML,/kunde inte skickas/);
 
  // Tillstånd: inte installerad, läsfel, spärren av utan förslag, okänd spärr, ogiltigt projekt.
  x=setup({fel:{zeus_produktforslag:{code:'42P01',message:'relation "zeus_produktforslag" does not exist'}}});await vm.runInContext('vyProduktforslag',x.c)(pid);
@@ -95,8 +127,10 @@ module.exports=(async()=>{
  x=setup({tabeller:{zeus_installningar:[]}});await vm.runInContext('vyProduktforslag',x.c)(pid);assert.match(x.vy.innerHTML,/Spärrens läge \(produktforslag\.aktiv\) är okänt/);
  x=setup();await vm.runInContext('vyProduktforslag',x.c)('inte-ett-id');assert.match(x.vy.innerHTML,/Välj ett projekt/);
  // Text från databasen escapas.
- x=setup({tabeller:{zeus_produktforslag:[forslag({vad:'<img src=x onerror=alert(1)> sida'})]}});await vm.runInContext('vyProduktforslag',x.c)(pid);
- assert.doesNotMatch(x.vy.innerHTML,/<img src=x/);
+ const ond='<img src=x onerror=alert(1)>';
+ x=setup({tabeller:{zeus_produktforslag:[forslag({vad:ond+' sida',for_vem:ond,funktioner:[ond],krav:[{text:ond,matt:ond}],team:[{roll:'pm',rad:ond}]})],zeus_produktforslag_fraga:[fraga({fraga:ond+' fråga',varfor:ond})]}});
+ await vm.runInContext('vyProduktforslag',x.c)(pid);
+ for(const flik of ['forslaget','team','mockup','beslut']){vm.runInContext("pfoFlik='"+flik+"';pfoRita()",x.c);assert.doesNotMatch(x.vy.innerHTML,/<img src=x/,flik);}
  console.log('test-v3-produktforslag: ok (rendering, mockup bara https, frågesvar, beslut med exakt version, nekade fall, notiser, tillstånd, escaping)');
 })();
 if(require.main===module)module.exports.catch(err=>{console.error(err);process.exitCode=1;});
