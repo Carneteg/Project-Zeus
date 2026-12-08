@@ -1308,6 +1308,23 @@ class WebblasareDom(unittest.TestCase):
         self.assertIsNotNone(pp.OHANTERAT.search(fel[0]))
         self.assertTrue(Webblasare.stangd)
 
+    def test_webblasare_som_kastar_ger_kod_och_orsak(self):
+        from cloud import webblasare_dom as wd
+        import contextlib
+        import io
+
+        def oppna(*a, vantar, felrader, **kw):
+            vantar['r'] = 'gw.havochvatten.se'
+            felrader.append('[pageerror] Uncaught Error: x')
+            raise RuntimeError('content\nkastade')
+        fel = io.StringIO()
+        with mock.patch.object(wd, 'oppna', oppna), contextlib.redirect_stderr(fel):
+            kod = wd.main(['x', '/usr/bin/chrome', 'https://zeus-a.vercel.app/', '15000', 'UA'])
+        self.assertEqual(kod, 3)
+        self.assertEqual(fel.getvalue().splitlines(), ['[pageerror] Uncaught Error: x',
+                                                       '[webblasare] RuntimeError: content kastade',
+                                                       'ZEUS-SVARADE-INTE:gw.havochvatten.se'])
+
 
 BED = {'typ': 'kod', 'svarighet': 'medel', 'min_niva': 2, 'tokens_in': 900000, 'tokens_out': 40000, 'minuter': 8, 'risk_tid': 'medel',
        'dela': False, 'delningsforslag': [], 'motivering': 'En normal del med tester; Sonnet räcker.'}

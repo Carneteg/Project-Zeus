@@ -9,14 +9,14 @@ så en värd som aldrig svarar (2026-12-08: HaV:s API från molnet) gav ingen si
 är slut, oavsett vad som fortfarande väntar.
 
 Anropas av projektpr med en tom miljö (bara PATH och HOME) och en hård tidsgräns runt hela processgruppen.
-Argument: <chrome> <adress> <budget_ms> <user-agent>. Kod 0 med DOM på stdout, annars kod 2 (sidan nåddes inte).
+Argument: <chrome> <adress> <budget_ms> <user-agent>. Kod 0 med DOM på stdout, kod 2 när sidan inte nåddes och kod 3 när webbläsaren kastade.
 """
 import sys
 import time
 from urllib.parse import urlsplit
 
 SVARADE_INTE = 'ZEUS-SVARADE-INTE:'
-LUGN_S = 1.0  # efter nätvila: en kort stund för skript som ritar med setTimeout
+LUGN_S = 3.0  # efter nätvila: en stund för skript som ritar med setTimeout (inom budgeten)
 MAX_VARDAR = 10
 
 
@@ -34,11 +34,14 @@ def fel_rad(fel):
     return f'[pageerror] Uncaught {namn if namn.endswith("Error") else "exception"}: {meddelande}'
 
 
-def oppna(binar, url, budget_s, ua, *, playwright=None, klocka=time.monotonic):
-    """-> (dom eller None, felrader, värdar som inte svarade). playwright kan bytas i prov."""
+def oppna(binar, url, budget_s, ua, *, playwright=None, klocka=time.monotonic, vantar=None, felrader=None):
+    """-> (dom eller None, felrader, värdar som inte svarade). playwright kan bytas i prov. vantar och felrader
+    fylls under körningen, så att anroparen har dem även om webbläsaren kastar."""
     if playwright is None:
         from playwright.sync_api import sync_playwright as playwright
-    vantar, felrader, dom = {}, [], None
+    vantar = {} if vantar is None else vantar
+    felrader = [] if felrader is None else felrader
+    dom = None
     slut = klocka() + budget_s
 
     def kvar_ms():
@@ -80,7 +83,15 @@ def main(argv):
         print('användning: webblasare_dom.py <chrome> <adress> <budget_ms> <user-agent>', file=sys.stderr)
         return 64
     binar, url, budget_ms, ua = argv[1:]
-    dom, felrader, vardar = oppna(binar, url, int(budget_ms) / 1000, ua)
+    vantar, felrader = {}, []
+    try:
+        dom, felrader, vardar = oppna(binar, url, int(budget_ms) / 1000, ua, vantar=vantar, felrader=felrader)
+    except Exception as exc:  # Webbläsaren startade inte eller sidan gick inte att läsa: ingen sida, men en orsak.
+        for rad in felrader:
+            print(rad, file=sys.stderr)
+        print(f'[webblasare] {type(exc).__name__}: {str(exc)[:300]}'.replace('\n', ' '), file=sys.stderr)
+        print(SVARADE_INTE + ','.join(sorted(set(vantar.values()))[:MAX_VARDAR]), file=sys.stderr)
+        return 3
     for rad in felrader:
         print(rad, file=sys.stderr)
     print(SVARADE_INTE + ','.join(vardar), file=sys.stderr)
