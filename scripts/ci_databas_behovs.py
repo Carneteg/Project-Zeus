@@ -224,6 +224,9 @@ def kedjor_pa_pr(get, repo: str, nr: int, ref: str, korning: int | None) -> int 
             for r in runs:
                 if not isinstance(r, dict) or type(r.get("id")) is not int or r["id"] == korning:
                     continue
+                # En körning i kön har inga startade delar; läs inte dess jobb (Gemini på #1428, färre anrop).
+                if r.get("status") in ("queued", "waiting", "pending", "requested"):
+                    continue
                 prs = [p.get("number") for p in r.get("pull_requests") or [] if isinstance(p, dict)]
                 if prs and nr not in prs:
                     continue

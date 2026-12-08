@@ -1515,6 +1515,17 @@ class EtikettIgen(unittest.TestCase):
         self.assertEqual(anrop, [("DELETE", "/issues/1500/labels/klar-for-merge", None),
                                  ("POST", "/issues/1500/labels", {"labels": ["klar-for-merge"]})])
 
+    def test_nekad_post_rapporteras_som_fel(self):
+        gh = self.GH([self.db()], [{"title": v.VANTAR_TITEL}])
+
+        class Nekad(self.GH):
+            def call(self, method, path, body=None):
+                self.anrop.append((method, path, body))
+                return (403, {}) if method == "POST" else (200, {})
+        rad = v.etikett_igen(gh, lambda: Nekad([], []), 1500, {"labels": [{"name": "klar-for-merge"}]}, HEAD)
+        self.assertIn("kunde inte sättas igen", rad)
+        self.assertIn("403", rad)
+
     def test_inget_annat_sattes_om(self):
         vantar = [{"annotation_level": "failure", "title": v.VANTAR_TITEL}]
         fall = {

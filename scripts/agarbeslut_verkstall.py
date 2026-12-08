@@ -491,9 +491,12 @@ def etikett_igen(gh, skriv_fn, nr, pr, head):
         skriv = skriv_fn()
         c1, _ = skriv.call("DELETE", "/issues/%d/labels/%s" % (nr, ETIKETT))
         c2, _ = skriv.call("POST", "/issues/%d/labels" % nr, {"labels": [ETIKETT]})
+        # _req ger statuskoden i stället för att kasta (Gemini på #1428): ett nekat anrop är ett fel, inte ett utfall.
+        if c2 not in (200, 201):
+            raise RuntimeError("HTTP %s/%s" % (c1, c2))
     except Exception as e:  # noqa: BLE001 — nästa körning försöker igen
-        return "#%d: kedjan väntar på etiketten på %s, men den kunde inte sättas igen (%s)" % (
-            nr, head[:7], type(e).__name__)
+        return "#%d: kedjan väntar på etiketten på %s, men den kunde inte sättas igen (%s: %s)" % (
+            nr, head[:7], type(e).__name__, str(e)[:60])
     return "#%d: kedjan väntade på %s på ny head %s; etiketten sattes igen (HTTP %s/%s)" % (
         nr, ETIKETT, head[:7], c1, c2)
 

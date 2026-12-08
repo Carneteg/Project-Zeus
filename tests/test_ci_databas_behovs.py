@@ -608,7 +608,9 @@ class FalskGitHub:
         # en annan PR med samma gren och körningen själv (GITHUB_RUN_ID 7), som inte räknas.
         self.pr_korningar = ([{"id": 500 + i, "pull_requests": [{"number": 1500}]} for i in range(kedjor)]
                              + [{"id": 600, "pull_requests": [{"number": 1500}]},
-                                {"id": 601, "pull_requests": [{"number": 9}]}, {"id": 7, "pull_requests": []}])
+                                {"id": 601, "pull_requests": [{"number": 9}]}, {"id": 7, "pull_requests": []},
+                                # I kön: jobben läses inte (assert nedan).
+                                {"id": 602, "status": "queued", "pull_requests": [{"number": 1500}]}])
         self.check_runs = [{"id": JOBB, "name": NAMN, "app": {"slug": "github-actions"}, "status": "completed",
                             "conclusion": "success", "head_sha": HEAD_SHA}]
         self.annotationer = {JOBB: [
@@ -657,7 +659,7 @@ class FalskGitHub:
         m = re.fullmatch(r"/actions/runs/(\d+)/jobs\?filter=all&per_page=100", path)
         if m:
             k = int(m.group(1))
-            assert k not in (7, 601), "körningen själv och en annan PR läses inte"
+            assert k not in (7, 601, 602), "körningen själv, en annan PR och en körning i kön läses inte"
             startad = 500 <= k < 600
             return {"jobs": [{"name": "Databaskedjan, del bas", "conclusion": "success" if startad else "skipped",
                               "started_at": "2026-12-08T05:00:00Z", "runner_id": 4 if startad else None},
