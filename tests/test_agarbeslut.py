@@ -986,9 +986,9 @@ class EnUppdateringAtGangen(unittest.TestCase):
         self.assertFalse([a for a in gh.anrop if a[0] == "PUT"], "ingen merge utan grön CI på exakt head")
 
     def test_hangd_ci_haller_inte_turen(self):
-        """M1 (granskningen av 5490cd2a): CI vars senaste kontroll startade för mer än 125 min sedan släpper turen (databasdelen får 120)."""
+        """M1 (granskningen av 5490cd2a): CI vars senaste kontroll startade för mer än 185 min sedan släpper turen (databasdelen får 180)."""
         ny = "c" * 40
-        for minuter, haller in ((124, True), (126, False), (None, False)):
+        for minuter, haller in ((184, True), (186, False), (None, False)):
             with self.subTest(minuter=minuter):
                 prs = {351: spr(351, mergeable_state="behind"), 360: spr(360)}
                 prs[360]["head"]["sha"] = ny
@@ -1002,12 +1002,12 @@ class EnUppdateringAtGangen(unittest.TestCase):
                 self.assertFalse([a for a in gh.anrop if a[0] == "PUT"], "ingen merge utan grön CI på exakt head")
 
     def test_avslutad_ny_kontroll_haller_inte_turen_at_en_hangd(self):
-        """Qodo på 300acfea (Q3): bara kontroller som inte är klara räknas. En som körs sedan 100 min plus en som
+        """Qodo på 300acfea (Q3): bara kontroller som inte är klara räknas. En som körs sedan 190 min plus en som
         startade för 5 min sedan och är klar släpper turen."""
         ny = "c" * 40
         prs = {351: spr(351, mergeable_state="behind"), 360: spr(360)}
         prs[360]["head"]["sha"] = ny
-        korande = [{"name": "CI", "status": "in_progress", "conclusion": None, "started_at": startad(130)},
+        korande = [{"name": "CI", "status": "in_progress", "conclusion": None, "started_at": startad(190)},
                    {"name": "Lint", "status": "completed", "conclusion": "success", "started_at": startad(5)}]
         gh, z, gren, tur, rader = self.kor(prs, [sjalv_ja(351), sjalv_ja(360)], per_sha={ny: korande})
         self.assertEqual((tur.pa_vag, gren.uppdaterad), (set(), [351]))
@@ -1102,8 +1102,8 @@ class EnUppdateringAtGangen(unittest.TestCase):
         self.assertEqual(v.sjalv_lage(gh, fragor, NU), ({351}, {360: NU - datetime.timedelta(hours=1)}))
         # M2: en ja-fråga efter main räknas bara inom sina 72 timmar (därefter ger verkställaren upp den).
         self.assertEqual(v.sjalv_lage(gh, [sjalv_ja(360, timmar=73)], NU), (set(), {}))
-        # M1: hängd CI (senaste start för mer än 125 min sedan) håller inte turen.
-        gh = FlerGitHub(prs, {ny: [dict(korande[0], started_at=startad(130))]})
+        # M1: hängd CI (senaste start för mer än 185 min sedan) håller inte turen.
+        gh = FlerGitHub(prs, {ny: [dict(korande[0], started_at=startad(190))]})
         self.assertEqual(v.sjalv_lage(gh, [sjalv_ja(351)], NU), (set(), {}))
 
 
@@ -1466,7 +1466,7 @@ class KontraktNatten(unittest.TestCase):
         self.assertEqual(db["needs"], ["databasvag", "databasdel"])
         self.assertEqual(db["if"], "always()")
         delar = self.wf["jobs"]["databasdel"]
-        self.assertLessEqual(delar["timeout-minutes"], 120)
+        self.assertLessEqual(delar["timeout-minutes"], 180)
         self.assertEqual(delar["strategy"]["matrix"]["del"], ["bas", "slut-1", "slut-2", "slut-3", "slut-4"])
         korningar = [s["run"] for s in delar["steps"] if s.get("run", "").startswith("sh ")]
         self.assertEqual(korningar, ["sh tests/db/selftest.sh", "sh tests/db/samtidighet_099.sh",
@@ -1478,6 +1478,78 @@ class KontraktNatten(unittest.TestCase):
             self.assertIs(checkout[0]["with"]["persist-credentials"], False)
         self.assertEqual([s for s in db["steps"] if "uses" in s], [])
         self.assertEqual([k for k in self.wf["jobs"] if k.startswith("databas")], ["databasvag", "databasdel", "databas"])
+
+
+class EtikettIgen(unittest.TestCase):
+    """Tobias 2026-12-08: engångsetiketten. Verkställaren sätter klar-for-merge igen en gång per ny head, bara när
+    kedjan väntar på etiketten, och aldrig när något annat är rött (ett prov, taket)."""
+
+    class GH:
+        def __init__(self, checks, ann):
+            self.checks, self.ann, self.anrop = checks, ann, []
+
+        def get(self, path):
+            self.anrop.append(("GET", path))
+            if "/annotations" in path:
+                return 200, self.ann
+            return 200, {"check_runs": self.checks}
+
+        def call(self, method, path, body=None):
+            self.anrop.append((method, path, body))
+            return 200, {}
+
+    def kor(self, checks, ann, etiketter=("klar-for-merge",)):
+        gh = self.GH(checks, ann)
+        skriv = self.GH([], [])
+        pr = {"labels": [{"name": n} for n in etiketter]}
+        return v.etikett_igen(gh, lambda: skriv, 1500, pr, HEAD), skriv.anrop
+
+    def db(self, conclusion="failure", status="completed"):
+        return {"id": 11, "name": v.DB_KONTROLL, "status": status, "conclusion": conclusion}
+
+    def test_vantar_ger_ny_etikett(self):
+        rad, anrop = self.kor([self.db(), {"name": "Växeln (Edge Function)", "status": "completed",
+                                          "conclusion": "success"}],
+                              [{"annotation_level": "failure", "title": v.VANTAR_TITEL}])
+        self.assertIn("etiketten sattes igen", rad)
+        self.assertEqual(anrop, [("DELETE", "/issues/1500/labels/klar-for-merge", None),
+                                 ("POST", "/issues/1500/labels", {"labels": ["klar-for-merge"]})])
+
+    def test_nekad_post_rapporteras_som_fel(self):
+        gh = self.GH([self.db()], [{"title": v.VANTAR_TITEL}])
+
+        class Nekad(self.GH):
+            def call(self, method, path, body=None):
+                self.anrop.append((method, path, body))
+                return (403, {}) if method == "POST" else (200, {})
+        rad = v.etikett_igen(gh, lambda: Nekad([], []), 1500, {"labels": [{"name": "klar-for-merge"}]}, HEAD)
+        self.assertIn("kunde inte sättas igen", rad)
+        self.assertIn("403", rad)
+
+    def test_inget_annat_sattes_om(self):
+        vantar = [{"annotation_level": "failure", "title": v.VANTAR_TITEL}]
+        fall = {
+            "utan etiketten": ([self.db()], vantar, ()),
+            "taket": ([self.db()], [{"title": "Databaskedjan har nått taket"}], ("klar-for-merge",)),
+            "rött prov": ([self.db()], [{"title": "Databaskedjan"}], ("klar-for-merge",)),
+            "annan röd kontroll": ([self.db(), {"name": "x", "status": "completed", "conclusion": "failure"}], vantar,
+                                   ("klar-for-merge",)),
+            "något körs": ([self.db(), {"name": "x", "status": "in_progress", "conclusion": None}], vantar,
+                           ("klar-for-merge",)),
+            "databas grön": ([self.db("success")], vantar, ("klar-for-merge",)),
+        }
+        for namn, (checks, ann, et) in fall.items():
+            with self.subTest(namn=namn):
+                rad, anrop = self.kor(checks, ann, et)
+                self.assertIsNone(rad)
+                self.assertEqual(anrop, [])
+
+    def test_kedja_extra_satts_aldrig_av_verkstallaren(self):
+        text = (REPO / "scripts" / "agarbeslut_verkstall.py").read_text(encoding="utf-8")
+        self.assertNotIn('"kedja-extra"', text)
+        am = (REPO / "scripts" / "auto_merge.py").read_text(encoding="utf-8")
+        self.assertNotIn('"kedja-extra"', am)
+
 
 if __name__ == "__main__":
     unittest.main()

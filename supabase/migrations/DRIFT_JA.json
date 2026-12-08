@@ -972,6 +972,13 @@
       "kalla": "Tobias i projektets tidslinje 2026-12-08 07:02 UTC (08:02 CET), val på beslutskortet \"Ge nytt drift-ja för den rättade 426 (SQL-summa b4a76df0...)?\": \"Drift-ja 426 b4a76df0\". Ersätter hans ja 05:58 UTC till c319728b, som inte längre gäller: SQL-filen rättades i PR #1430 (370:s väntan och föregångarlänken efter #1406 kommentar 7488362136; fristående GODKÄNN på exakt head 673da9a9). Ägarbeslutet bakom 426 är Tobias svar 2026-12-07 \"Ja, inom budget och mål (Recommended)\" och \"Tekniska utredningar till Zeus (Recommended)\". Summan är SQL-filen i #1430; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "b4a76df010e6841b39bb65ec992607166276a6762a4e1e718b7e69739abcaed9",
       "rollback_sha256": "8244e427d9fad9696352e0efb67c90d693ed5b4fde7943fa35706ba0a441a8ce"
+    },
+    "429": {
+      "datum": "2026-12-08",
+      "citat": "gör steg 1 och 2",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). 429 rör inget på C-listan och är inte destruktiv: den tar bort antaganden med blanksteg (prosa) i zeus_byggdel_kallhinder (Tobias 2026-12-08 03:09 svensk tid: \"Fixa vatten del 4, skall inte kräva fil\") och rättar numreringstexten i zeus_byggstopp_text_425. Grindarna: fristående GODKÄNN på exakt head 374d572e (PR #1424, deltagranskning efter merge av main; första granskningen på c98b87eb och cdad85ae), grön obligatorisk CI och grön databaskedja med 429:s slutprov på den headen, mergad till main som cfd7e01c. Summan är SQL-filen på main cfd7e01c; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "6aac9e0046f359a3ad18ac131730487853ad6a2b02935794684fa4e875847a75",
+      "rollback_sha256": "9d0e9ca831e71bd9dd0c621acd171dde11d34b5169a33592de9046737214037d"
     }
   },
   "readback_environment_audit": {
