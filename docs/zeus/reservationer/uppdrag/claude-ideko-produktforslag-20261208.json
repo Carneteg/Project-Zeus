@@ -9,7 +9,7 @@
   "skrivomrade": "docs/zeus/IDEKO.md (en rad, delad fil), docs/zeus/reservationer/uppdrag/claude-ideko-produktforslag-20261208.json (egen rad)",
   "klart": "Mergad PR.",
   "beroenden": [],
-  "kraver_tobias": "Nej (ingen styrfil). Bygget av fasen kräver Tobias ja efter 11/12.",
+  "kraver_tobias": "Nej (ingen styrfil). Bygget följs i #1433 (claude-produktforslagsfas-20261208), med de ja som står där.",
   "lage": "Skiss publicerad: https://claude.ai/artifact/NnMRvLhxj3ypvXYsdAt3oj",
   "gren": "claude/ideko-produktforslag-20261208",
   "pr": 1431
