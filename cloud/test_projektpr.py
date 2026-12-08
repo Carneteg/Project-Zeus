@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -1155,12 +1156,14 @@ class Webblasarprovet(unittest.TestCase):
                           'orsak': None})
         self.assertNotIn('http_status', res)  # utan 400:s krav görs ingen HTTP-hämtning
         args, kw = self.args[0]
-        self.assertEqual(args[-1], self.URL)
-        self.assertIn('--dump-dom', args)
-        self.assertIn('--headless=new', args)
+        # Webbläsarens egen process med verklig tidsbudget (webblasare_dom.py), inte Chromes virtuella tid.
+        self.assertEqual(args, [sys.executable, str(ROOT / 'cloud' / 'webblasare_dom.py'), '/usr/bin/chrome', self.URL,
+                                str(pp.WEBBLASARE_BUDGET_MS), pp.WEBBLASARE_UA])
+        self.assertTrue(pp.WEBBLASARE_SKRIPT.is_file())
         self.assertEqual(sorted(kw['env']), ['HOME', 'PATH'])  # inga nycklar till webbläsaren
-        self.assertIn('--user-agent=' + pp.WEBBLASARE_UA, args)
         self.assertEqual(kw['timeout'], pp.WEBBLASARE_S)
+        self.assertGreater(pp.WEBBLASARE_S * 1000, pp.WEBBLASARE_BUDGET_MS * 2)  # start och stängning ryms
+        self.assertEqual(res['svarade_inte'], [])
 
     def test_user_agent_ar_ingen_robot_for_besok(self):
         """Edge Function besok (supabase/functions/besok/logik.ts) kastar robotar; webbläsarprovets besök ska räknas."""
@@ -1199,6 +1202,111 @@ class Webblasarprovet(unittest.TestCase):
         with mock.patch.object(pp.bv, 'chrome', return_value=None):
             self.assertEqual(pp.webblasarprov(self.URL, run=lambda *a, **k: self.fail('start'))['orsak'],
                              'ingen webbläsare i körningen')
+
+
+class WebblasarprovetsTidsgrans(unittest.TestCase):
+    """2026-12-08: en värd som aldrig svarar (HaV från molnet) ska inte ta hela provet. DOM:en läses när budgeten
+    är slut, och värdarna som inte svarade rapporteras."""
+    URL = Webblasarprovet.URL
+
+    def kor(self, dom, logg, kod=0, **kw):
+        def run(args, **_):
+            return subprocess.CompletedProcess(args, kod, dom.encode('utf-8'), logg.encode('utf-8'))
+        return pp.webblasarprov(self.URL, run=run, binar='/usr/bin/chrome', **kw)
+
+    def test_sidan_provas_trots_vard_som_inte_svarade(self):
+        logg = ('[pageerror] Uncaught TypeError: x is undefined\n'
+                'ZEUS-SVARADE-INTE:gw.havochvatten.se,evil host;rm\n')
+        res = self.kor('<html><body><p>Badplats 21 °C</p></body></html>', logg, krav=[{'typ': 'sida'}],
+                       hamta=lambda url: (200, b''))
+        self.assertIs(res['gick'], True)
+        self.assertEqual(res['svarade_inte'], ['gw.havochvatten.se'])  # bara giltiga värdnamn
+        self.assertEqual(res['konsolfel'], 1)
+        self.assertNotIn('svarade_inte', pp.FAKTA_NYCKLAR)  # databasens fakta är oförändrade
+
+    def test_ingen_sida_namner_varden(self):
+        res = self.kor('', 'ZEUS-SVARADE-INTE:zeus-a.vercel.app\n', kod=2)
+        self.assertIs(res['gick'], False)
+        self.assertEqual(res['orsak'], 'webbläsaren gav ingen sida (kod 2); svarade inte: zeus-a.vercel.app')
+        self.assertLessEqual(len(res['orsak']), 200)  # 400 sparar högst 200 tecken
+
+    def test_kvittots_text_namner_varden(self):
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        res = pp.registrera_publicering(order(), KvittoDb(), pp.GitHub('zeus-projekt/polymorphic', 'tok-1', gh),
+                                        MERGE_SHA, sleep=lambda s: None, besok_vanta_s=0,
+                                        prov=lambda url: {**pris_prov(priser=0)(url), 'svarade_inte': ['gw.havochvatten.se']})
+        self.assertIn('svarade inte: gw.havochvatten.se', res['text'])
+
+    def test_processgruppen_dodas_vid_tidsgransen(self):
+        start = time.monotonic()
+        with self.assertRaises(subprocess.TimeoutExpired):
+            pp.kor_processgrupp(['sh', '-c', 'sleep 30 & sleep 30'], timeout=1, env={'PATH': '/usr/bin:/bin'})
+        self.assertLess(time.monotonic() - start, 10)
+        p = pp.kor_processgrupp(['sh', '-c', 'printf dom; printf logg >&2'], timeout=10, env={'PATH': '/usr/bin:/bin'})
+        self.assertEqual((p.returncode, p.stdout, p.stderr), (0, b'dom', b'logg'))
+
+
+class WebblasareDom(unittest.TestCase):
+    """cloud/webblasare_dom.py med en låtsad Playwright: budgeten tar slut medan ett anrop väntar."""
+
+    def test_dom_lases_nar_tiden_tar_slut(self):
+        from cloud import webblasare_dom as wd
+        nu = [0.0]
+        handelser = {}
+
+        class Anrop:
+            def __init__(self, url):
+                self.url = url
+
+        class Sida:
+            def on(self, namn, f):
+                handelser[namn] = f
+
+            def goto(self, url, wait_until, timeout):
+                self.hav = Anrop('https://gw.havochvatten.se/x')
+                smhi = Anrop('https://opendata-download-metfcst.smhi.se/y')
+                for a in (Anrop(url), self.hav, smhi):
+                    handelser['request'](a)
+                handelser['requestfinished'](smhi)
+                handelser['pageerror'](type('E', (), {'name': 'TypeError', 'message': 'x'})())
+
+            def wait_for_load_state(self, lage, timeout):
+                if lage == 'networkidle':
+                    nu[0] += timeout / 1000
+                    raise TimeoutError('networkidle')
+
+            def wait_for_timeout(self, ms):
+                raise AssertionError('ingen vila när tiden redan är slut')
+
+            def content(self):
+                return '<html><body>Delvis</body></html>'
+
+        class Webblasare:
+            stangd = False
+
+            def new_context(self, user_agent):
+                self.ua = user_agent
+                return type('K', (), {'new_page': lambda _: Sida()})()
+
+            def close(self):
+                Webblasare.stangd = True
+
+        class PW:
+            def __enter__(self):
+                return type('P', (), {'chromium': type('C', (), {'launch': lambda _, **kw: Webblasare()})()})()
+
+            def __exit__(self, *a):
+                return False
+
+        dom, fel, vardar = wd.oppna('/usr/bin/chrome', 'https://zeus-a.vercel.app/', 15, 'UA',
+                                    playwright=PW, klocka=lambda: nu[0])
+        self.assertEqual(dom, '<html><body>Delvis</body></html>')
+        # Huvudsidan räknas också som väntande i låtsasversionen; havochvatten finns med, smhi inte.
+        self.assertEqual(vardar, ['gw.havochvatten.se', 'zeus-a.vercel.app'])
+        self.assertEqual(fel, ['[pageerror] Uncaught TypeError: x'])
+        self.assertIsNotNone(pp.OHANTERAT.search(fel[0]))
+        self.assertTrue(Webblasare.stangd)
 
 
 BED = {'typ': 'kod', 'svarighet': 'medel', 'min_niva': 2, 'tokens_in': 900000, 'tokens_out': 40000, 'minuter': 8, 'risk_tid': 'medel',

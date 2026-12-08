@@ -1399,3 +1399,7 @@ En automatisk godkännare som rullar tillbaka sitt ja när 370 kastar P0370 (ett
 ## 2026-12-08 — Ett jobb med explicit permissions får inget utöver listan
 
 `permissions:` på ett jobb sätter allt som inte står till `none`. Snabbspåret i Kontrakt hade `contents`, `actions` och `checks` men inte `pull-requests`, så `/commits/{sha}/pulls` misslyckades tyst (fångat som "inget bevis") och varje push till main körde om hela databaskedjan: 69 av 69 körningar 1–8 dec, ca 18 600 minuter. Läs loggens motivrad när en besparingsregel inte biter, och lägg till ett prov som slår upp exakt den behörighet varje API-anrop kräver. En etikett som styr dyr CI måste dessutom vara en händelse, inte ett tillstånd: en kvarsittande `klar-for-merge` körde kedjan på 378 headar.
+
+## 2026-12-08 — Chromes virtuella tid står still medan ett nätanrop väntar
+
+`--dump-dom --virtual-time-budget` blir aldrig klar om sidan har ett anrop som inte svarar: den virtuella tiden räknas bara när nätet är tyst, och `--timeout` eller AbortController i sidan hjälper inte. Provet dödades efter 60 s och gav ingen DOM alls, så Vattens leveranskvitto stod still från 6/12 för att HaV:s API inte svarar molnklienter. Webbläsarprovet går nu via `cloud/webblasare_dom.py` (Playwright, verklig budget, DOM:en läses när tiden är slut, obesvarade värdar rapporteras) i en egen processgrupp som dödas helt vid den hårda gränsen. Pröva ett webbläsarprov mot en lokal server med en ändpunkt som aldrig svarar, inte bara mot en snabb sida.
