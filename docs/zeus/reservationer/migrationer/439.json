@@ -1,0 +1,8 @@
+{
+  "nummer": 439,
+  "agare": "claude",
+  "gren": "claude/435-kritisk-omforsok",
+  "pr": 1446,
+  "syfte": "Ett nekat planförslag i en [KRITISK] planering får ett omtag (engångsundantag) inom 356:s tak när varje nekad familj är toppklassens och det är projektets enda nekade förslag sedan senaste byggplanen (pantinsamlingen 2026-12-08: omplaneringen f77dda35 nekades av numreringsspärren på Opus, 429 rättade orsaken, men 356 väntar för alltid på en annan familj, eftersom [KRITISK] alltid går till Opus). Byter från 435 (reserverat för kravprov på main, #1444). En exakt textinsättning i zeus_plan_omforsok_356 och 439:s md5 i 400:s och 409:s självtester. Inte C-listad, inte destruktiv: stående drift-ja (AUTONOMI.md, Ändring 2026-12-07). Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh och docs/zeus/CI.md.",
+  "status": "oppen"
+}

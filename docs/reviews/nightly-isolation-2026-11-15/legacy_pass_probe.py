@@ -329,6 +329,13 @@ def main():
                 # table, view, diagnosis and a ten-minute sweep, not the three legacy consumers measured here. It is tested
                 # on its own production-shaped base (tests/db/stillestand_434.sh).
                 continue
+            if number == 439:
+                # 439 (one retry after a rejected [KRITISK] plan in the top class's family) replaces 409's
+                # zeus_plan_omforsok_356 and 400's and 409's self-tests with md5 checks and requires 356, 400 and 409
+                # (skipped or deferred above), so its check at the top stops in this probe. It only changes when a
+                # rejected plan proposal may be retried, not the three legacy consumers measured here. It is tested on
+                # 409's production-shaped base (tests/db/kritisk_omforsok_439.sh).
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path
