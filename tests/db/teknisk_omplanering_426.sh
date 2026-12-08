@@ -4,18 +4,21 @@
 # inga anrop utåt. $1 kedjans databas: bara namnet används som prefix. Provet bygger en egen driftlik bas i driftens
 # ordning som 424:s prov (scripts/isolerat_prov.bas_ordning till 419, med 382–418 sist som i drift) och installerar 419
 # och 424 i den.
-# 1. 426 installeras; självtestet 6/6 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/teknisk_omplanering_426.sql, en transaktion som rullas tillbaka), 18 prov: fixturen (408 och
+# 1. 426 installeras; självtestet 7/7 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
+# 2. Beteendet (tests/db/teknisk_omplanering_426.sql, en transaktion som rullas tillbaka), 20 prov: fixturen (408 och
 #    424/367 som i Vatten), en teknisk omplanering godkänns av Zeus genom 189:s väg, högre kostnad (också mot det som
 #    återstod), nytt och borttaget gapsteg, ett tappat krav, ny värd, nytt kanalord, ny sökväg utanför stoppet (också
 #    under tests/ och med jokertecken), en återstående gammal del utan gap_steg, ägarens riktning och kedjetaket går
 #    till ägaren, en godkänd gammal del utan gap_steg blockerar inte; ett tekniskt utredningsärende går till
 #    projektledaren (390:s väg) och efter 48 timmar, eller utan ansluten projektledare, till Claude som tekniskt ärende,
 #    aldrig till ägaren; nyckel och leverantörens saldo får ägarens kort som förut; självtesterna 426 och 424. Den
-#    godkända planens order med samma gap_steg får den stoppade ordern som föregångare (forsok 0).
+#    godkända planens order med samma gap_steg får den stoppade ordern som föregångare (forsok 0). Rättningen efter
+#    granskningen av PR #1406: en syskonorder som byggs (370) ger utfallet vantar_syskon och omprövningen väntar ut den
+#    och räknar om; två stoppade ordrar i samma gapsteg ger en länk och en rad i foregaende_saknas.
 # 3. Inga självtester som var gröna före 426 blir röda.
-# 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 426 igen ger 6/6.
-# 5. Mutationsprov: femton ändringar i 426 fälls av beteendet (de två sista gäller föregångaren, kedjeprovet 2026-12-07).
+# 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 426 igen ger 7/7.
+# 5. Mutationsprov: arton ändringar i 426 fälls av beteendet (n5–n6 gäller föregångaren, kedjeprovet 2026-12-07; n7–n9
+#    rättningen efter granskningen av PR #1406).
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '426 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -25,7 +28,7 @@ REPO=$(cd "$DIR/../.." && pwd)
 M426="$REPO/supabase/migrations/426_teknisk_omplanering_auto.sql"
 A426="$REPO/supabase/rollback/426_teknisk_omplanering_auto.sql"
 P426="$DIR/teknisk_omplanering_426.sql"
-ANTAL=18
+ANTAL=20
 TMP=$(mktemp -d)
 MUT=""
 cleanup() {
@@ -101,11 +104,11 @@ kopia "$DB" "${DB}_fore"
 inst "$DB" "$M426" '426 gick inte att installera'
 FORE=$(rader "$DB")
 r=$(svit "$DB" zeus_selftest_teknisk_plan_426)
-test "$r" = 6/6 || { $Q -d "$DB" -c "select * from zeus_selftest_teknisk_plan_426()" >&2; fel "självtestet: $r"; }
+test "$r" = 7/7 || { $Q -d "$DB" -c "select * from zeus_selftest_teknisk_plan_426()" >&2; fel "självtestet: $r"; }
 test "$(rader "$DB")" = "$FORE" || fel "självtestet lämnade rader kvar ($FORE före, $(rader "$DB") efter)"
 if $Q -1 -d "$DB" -f "$M426" >"$TMP/igen" 2>&1; then fel 'en andra installation gick igenom'; fi
 grep -q '426: redan installerad' "$TMP/igen" || fel 'fel orsak vid en andra installation'
-echo '426 OK: installerad, självtestet 6/6 utan kvarlämnade rader, en andra installation stoppas'
+echo '426 OK: installerad, självtestet 7/7 utan kvarlämnade rader, en andra installation stoppas'
 
 # ---------------------------------------------------------------- 2. beteendet
 beteende "$DB" "$TMP/prov" || { cat "$TMP/prov" >&2; fel 'beteendeprovet föll'; }
@@ -127,8 +130,8 @@ schema "$DB" >"$TMP/efter.sql"
 diff -q "$TMP/fore.sql" "$TMP/efter.sql" >/dev/null || { diff "$TMP/fore.sql" "$TMP/efter.sql" | head -20 >&2; fel 'återställningen gav inte före-lägets schema'; }
 inst "$DB" "$A426" 'en andra återställning gick inte'
 inst "$DB" "$M426" '426 gick inte att installera igen'
-r=$(svit "$DB" zeus_selftest_teknisk_plan_426); test "$r" = 6/6 || fel "självtestet efter ny installation: $r"
-echo '426 OK: återställningen ger före-lägets schema, kan köras igen, och 426 igen ger 6/6'
+r=$(svit "$DB" zeus_selftest_teknisk_plan_426); test "$r" = 7/7 || fel "självtestet efter ny installation: $r"
+echo '426 OK: återställningen ger före-lägets schema, kan köras igen, och 426 igen ger 7/7'
 
 # ---------------------------------------------------------------- 5. mutationsprov
 mutera() {  # namn, gammal text, ny text (exakt en förekomst i migrationen)
@@ -163,6 +166,11 @@ mutera n2 "    return v_info || jsonb_build_object('hinder', 'en återstående d
 mutera n3 "                 where u.arende_id = p_arende and t.error like '%insufficient_balance%') then" "                 where false) then"
 mutera n4 "    when w.project_id is null then 'projektet har ingen ansluten projektledare (390)'" "    when false then 'x'"
 # Föregångaren (kedjeprovet 2026-12-07): ingen uppdatering, och fel gapsteg.
-mutera n5 "        update zeus_byggorder set foregaende = r.gammal where id = r.ny and foregaende is null;" "        null;"
+mutera n5 "        update zeus_byggorder set foregaende = r.gammal where id = r.ny and foregaende is null returning id into v_id;" "        null;"
 mutera n6 "           and (nd ->> 'gap_steg')::numeric = (gd.gd ->> 'gap_steg')::numeric" "           and (nd ->> 'gap_steg')::numeric <> (gd.gd ->> 'gap_steg')::numeric"
-echo '426 OK: femton mutationer fälls av beteendet'
+# Rättningen efter granskningen av PR #1406: 370:s väntan loggas som fel, omprövningen bryr sig inte om pågående
+# syskon, och en länk loggas fast ingen rad uppdaterades.
+mutera n7 "      if sqlerrm like '%370: väntar på pågående delar%' then" "      if false then"
+mutera n8 "                        where o.project_id = p.project_id and (o.status in ('byggs', 'granskas')" "                        where false and (o.status in ('byggs', 'granskas')"
+mutera n9 "        if v_id is not null then" "        if true then"
+echo '426 OK: arton mutationer fälls av beteendet'

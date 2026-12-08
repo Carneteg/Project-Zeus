@@ -966,6 +966,13 @@
       "sql_sha256": "ac262e33ae09914cf6786e3b320280b0e31db04424d650a37c5d71dd235f1312",
       "rollback_sha256": "449ff587170b2acd57dbb5880d285ccbcc1c0ef2de6667c0507df125ccb50dea"
     },
+    "426": {
+      "datum": "2026-12-08",
+      "citat": "Drift-ja 426 b4a76df0",
+      "kalla": "Tobias i projektets tidslinje 2026-12-08 07:02 UTC (08:02 CET), val på beslutskortet \"Ge nytt drift-ja för den rättade 426 (SQL-summa b4a76df0...)?\": \"Drift-ja 426 b4a76df0\". Ersätter hans ja 05:58 UTC till c319728b, som inte längre gäller: SQL-filen rättades i PR #1430 (370:s väntan och föregångarlänken efter #1406 kommentar 7488362136; fristående GODKÄNN på exakt head 673da9a9). Ägarbeslutet bakom 426 är Tobias svar 2026-12-07 \"Ja, inom budget och mål (Recommended)\" och \"Tekniska utredningar till Zeus (Recommended)\". Summan är SQL-filen i #1430; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "b4a76df010e6841b39bb65ec992607166276a6762a4e1e718b7e69739abcaed9",
+      "rollback_sha256": "8244e427d9fad9696352e0efb67c90d693ed5b4fde7943fa35706ba0a441a8ce"
+    },
     "429": {
       "datum": "2026-12-08",
       "citat": "gör steg 1 och 2",
