@@ -19,10 +19,10 @@ Tobias 2026-12-08 08:14: "bra då tar vi från skiss till att implementera det i
 
 1. **Denna PR:** planen och reservationer (431–433). Ingen kod.
 2. **431, datamodell bakom spärr.** `zeus_produktforslag` (versioner, högst 5 funktioner och 5 krav, ytor, teamets rader, kostnad), ägarens RPC:er (godkänn, ändra, nej, svara på fråga), `zeus_agarnotis`. Inställningen `produktforslag.aktiv` är av. Rör inte byggkedjan. C-listad (ny RLS): Tobias summabundna drift-ja.
-3. **Kommandobryggan.** Vy enligt skissen (chatt, förhandsvisning, flikar Förslaget, Beslut, Vem gör vad, Byggplan) och notisklockan. Läser 431; tom när spärren är av.
+3. **Kommandobryggan.** Vy enligt skissen (chatt, förhandsvisning, flikar Förslaget, Beslut, Vem gör vad, Byggplan) och notisklockan. Läser 431; visar inget så länge `produktforslag.aktiv` är av.
 4. **432, designerroll.** Efter att 430 är i drift. Rollpaket `docs/zeus/roller/designer.md` med skills (mockup per yta, designgranskning, tillgänglighet, UX-text, designsystem). Anropas av projektledaren, EM eller Zeus.
-5. **433, växeln.** För projekt som startar efter aktiveringen: förslag före plan, förslagets ja ersätter 408:s plan-ja, krav till mandat och slutprov, notis när en uppgift är klar. Kräver Tobias ja (ändrar ägarbeslutet i 408). Ägarbeslutet förs in i `AGARBESLUT.md` i en egen PR som Tobias mergar.
+5. **433, växeln.** För alla projekt, även Vatten, Pant och Elpriskollen före deras nästa plan (Tobias val 2026-12-08 08:17): förslag före plan, förslagets ja ersätter 408:s plan-ja, krav till mandat och slutprov, notis när en uppgift är klar. Kräver Tobias ja (ändrar ägarbeslutet i 408). Ägarbeslutet förs in i `AGARBESLUT.md` i en egen PR som Tobias mergar.
 
 ## Leveransen 11/12
 
-Vatten, Pant och Elpriskollen påverkas inte: 431–432 rör inte kedjan och 433 gäller bara projekt som startar efter aktiveringen. Inga ändringar i 426, 429 eller 430:s filer.
+431–432 rör inte byggkedjan. 433 gör att Vatten, Pant och Elpriskollen får ett förslagskort före sin nästa plan. Det kan försena dem före 11/12; Tobias valde det 2026-12-08 08:17 och accepterade risken. En plan som redan är godkänd påverkas inte. Inga ändringar i 426, 429 eller 430:s filer.
