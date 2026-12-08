@@ -1711,7 +1711,7 @@ def compact_history(history, keep_last_full=2):
     return head + recent[-keep_last_full:]
 
 
-def _omplaneringsformat_250(summary):
+def _granska_omplanering_250(summary, granska_plan):
     """Pröva samma JSON-block som 250 sedan läser ur uppdragets oförändrade resultat."""
     block = re.search(r"```json\s*(\{.*\})\s*```", summary, re.DOTALL) if isinstance(summary, str) else None
     if block is None:
@@ -1728,7 +1728,10 @@ def _omplaneringsformat_250(summary):
     delar = plan.get("delar")
     if not isinstance(delar, list) or not 1 <= len(delar) <= 20:
         return 'FAILED: Omplaneringens JSON-objekt måste innehålla "delar" som en lista med 1–20 delar.'
-    return None
+    # 384 läser det första inhägnade blocket oavsett skiftläge. Ge den just 250:s objekt.
+    # Bakåtcitat i JSON-strängar får inte misstolkas som blockets slut av 384.
+    regelunderlag = "```json\n" + block[1].replace("`", r"\u0060") + "\n```"
+    return granska_plan(regelunderlag)
 
 
 def _is_baseline_goal(goal):
@@ -2636,11 +2639,12 @@ def _run_agent(
                     "task_state": task_state,
                 }
             regelbrist = None
-            if plan_regelkontroll is not None and re.match(r"^\[TEXTLÄGE\] \[OMPLANERA [0-9a-f-]{36}\]", goal):
-                regelbrist = _omplaneringsformat_250(args.get("summary"))
-            if plan_regelkontroll is not None and not regelbrist:
+            if plan_regelkontroll is not None:
                 try:
-                    regelbrist = plan_regelkontroll(args["summary"])
+                    if re.match(r"^\[TEXTLÄGE\] \[OMPLANERA [0-9a-f-]{36}\]", goal):
+                        regelbrist = _granska_omplanering_250(args.get("summary"), plan_regelkontroll)
+                    else:
+                        regelbrist = plan_regelkontroll(args["summary"])
                 except Exception as exc:
                     # The rule check is code and should never fail; if it does,
                     # the independent verifier still runs as before.

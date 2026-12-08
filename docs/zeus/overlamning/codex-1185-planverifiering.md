@@ -11,4 +11,6 @@
 
 Den 8 december nekade migration 250 en omplanering som workern hade slutfört. Svaret avslutade sitt JSON-block med en enda backtick. Under #1185 granskar workerns korrektionsloop nu originaltexten i `finish_task.summary` för ett ordinarie `[OMPLANERA <plan-id>]` med planregelkontroll. Den använder 250:s skiftlägeskänsliga blockuttag och kontrollerar att objektet innehåller listan `delar` med 1–20 poster. En kort motivering får föregå blocket. Modellen får ett konkret formatfel och kan lämna ett nytt svar inom samma uppdrags befintliga försök och budget.
 
+Byggregel 7 får just det JSON-objekt som 250 tar ut. En inledande skiss märkt med versaler kan därför varken dölja ett otillåtet krav eller underkänna en rättad plan. Slutverifieraren och databastriggern får hela originalsvaret.
+
 De syntetiska workerproven följer ett rättat svar genom regel 7 och den ordinarie slutverifieringen, samt ett envist formatfel till 382:s befintliga felklass. Vid godkänt format får databasen fortfarande avgöra om planen är godkänd, om rätt delar väntar och om källor och kostnad håller. Kodändringen har ingen egen order- eller beslutsskrivning. Codex lämnar kod och lokala prov till fristående granskning. Claude följer ordinarie införande och Zeus nästa verkliga omplaneringsutfall. [Samordning i #143](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-7500883980)

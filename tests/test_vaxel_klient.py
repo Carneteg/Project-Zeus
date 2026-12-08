@@ -900,6 +900,25 @@ class AgentLoop(unittest.TestCase):
         self.assertIn(failures[0]["feedback"], json.dumps(self.sent[1]["request"]["messages"], ensure_ascii=False))
         self.assertIn(("agent_completed", {"summary": good, "verification_attempt": 2}), events)
 
+    def test_replanning_applies_rule_7_to_the_database_block_and_verifies_the_original(self):
+        def block(label, requirement):
+            return (f"```{label}\n" + json.dumps({"delar": [{"nr": 2, "titel": "Visa ``` som text",
+                                                            "klart_nar": [requirement]}]}) + "\n```")
+
+        # 250 läser det avslutande gemena blocket. Det versala utkastet föregår det som fri text.
+        bad = block("JSON", "npm test") + "\n" + block("json", "Vercel Preview krävs")
+        good = block("JSON", "Vercel Preview krävs") + "\n" + block("json", "npm test")
+        self.replies[:] = [self._finish(bad), self._finish(good), self._VERIFIED]
+        task, events = self._run_planner("OMPLANERA")
+        self.assertEqual((task["status"], task["result"]), ("completed", good))
+        self.assertEqual(len(self.sent), 3)
+        failed = [p for k, p in events if k == "agent_verification_failed"]
+        self.assertEqual(len(failed), 1)
+        self.assertEqual(failed[0]["attempt"], 1)
+        self.assertIn("Byggregel 7", failed[0]["feedback"])
+        self.assertIn("Vercel Preview krävs", failed[0]["feedback"])
+        self.assertIn(f"AGENT SUMMARY:\n{good}\n", self.sent[2]["request"]["messages"][0]["content"])
+
     def test_unreadable_replanning_exhausts_same_task_with_original_summary(self):
         bad = '```json\n{"delar": [{"nr": 2}]}\n`'
         self.replies[:] = [self._finish(bad) for _ in range(3)]
@@ -918,9 +937,9 @@ class AgentLoop(unittest.TestCase):
                         '```json {"delar":[]} ```', '```json ' + json.dumps({"delar": [{}] * 21}) + ' ```',
                         '```json {"delar":[{}]} ``` och ```json {"delar":[{}]} ```'):
             with self.subTest(summary=summary):
-                self.assertTrue(agent._omplaneringsformat_250(summary).startswith("FAILED:"))
+                self.assertTrue(agent._granska_omplanering_250(summary, worker.planregler.granska_plan).startswith("FAILED:"))
         largest = '```json ' + json.dumps({"delar": [{}] * 20}) + ' ```'
-        self.assertIsNone(agent._omplaneringsformat_250(largest))
+        self.assertIsNone(agent._granska_omplanering_250(largest, worker.planregler.granska_plan))
 
     def test_replanning_exhausts_three_attempts_with_the_last_reason(self):
         plans = [f'Plan {n}\n```json\n{{"delar": [{{"nr": 2}}]}}\n```' for n in range(1, 4)]
