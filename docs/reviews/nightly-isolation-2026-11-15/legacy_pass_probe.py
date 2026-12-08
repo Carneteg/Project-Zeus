@@ -262,6 +262,11 @@ def main():
                 # queue once the files its blocked attempt was missing are on the project's main, not the three legacy
                 # consumers measured here.
                 continue
+            if number == 428:
+                # 428 requires 363 (deferred above) and checks the md5 of 363's zeus_kritisk_kvar and reservation guard at
+                # its top; it is tested on its own production-shaped base (tests/db/kritisk_pottar_428.sh). It only splits
+                # 363's daily Opus cap into a build-plan pot and a loop pot, not the three legacy consumers measured here.
+                continue
             if number == 427:
                 # 427 requires 424 (skipped below) and checks the md5 of 367's replanning, 339's handling, the baseline gate
                 # and two self-tests at its top; it is tested on its own production-shaped base
