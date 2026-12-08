@@ -35,7 +35,7 @@ Villkoren, i den ordning de prövas:
   en i taget  högst en merge per körning.
   i tur       main tas in i högst en gren åt gången (Actions-kostnad punkt 5, Tobias ja 2026-11-17): kandidaterna
               prövas i fast ordning, lägst PR-nummer (äldst PR) först. Bara den första som ligger efter main får main
-              intagen, och bara när ingen självbyggd PR redan har main intagen och CI som startade inom 125 min körs
+              intagen, och bara när ingen självbyggd PR redan har main intagen och CI som startade inom 185 min körs
               (v.Tur, v.TUR_MAX) och ingen av ägarens självbyggda ja-frågor ligger efter main inom sina 72 timmar
               (de går före i 30 min efter att main rörde sig eller frågan besvarades, v.JA_FORETRADE;
               verkställaren tar in main i dem i samma körning). Övriga väntar orörda och kan
@@ -48,7 +48,7 @@ mergad blir frågan väntande igen (zeus_automerge_atergang).
 
 Efter mergen bevakas CI på main. Blir någon obligatorisk kontroll röd skapar Zeus en revert-PR (git revert av
 mergecommiten, en ny commit på en ny gren, aldrig force och aldrig direkt mot main) och zeus_automerge_main_ci
-pausar auto-merge. Kommer ingen CI inom två timmar pausas auto-merge också. Pausen hävs när en människa har svarat
+pausar auto-merge. Kommer ingen CI inom 195 minuter (MAIN_CI_MAX) pausas auto-merge också. Pausen hävs när en människa har svarat
 eller kvitterat och main är grön igen på en commit efter mergen.
 
 Nycklarna (service-nyckeln, workflowets token och appens nyckel) loggas aldrig. Före migration 286 i drift gör
@@ -167,7 +167,8 @@ OBLIGATORISKA = (
     "Växeln (Edge Function)",
 )
 MAX_FILER = 3000            # GitHub listar högst 3 000 filer för en PR; fler godtas aldrig
-MAIN_CI_MAX = datetime.timedelta(hours=2)
+# Databasdelens gräns (180 min, Tobias 2026-12-08) plus 15 minuters marginal; var två timmar när gränsen var 120.
+MAIN_CI_MAX = datetime.timedelta(minutes=195)
 REVERT_GREN = "zeus/revert-%d-%s"
 
 
@@ -662,7 +663,7 @@ def skapa_revert(gren, skriv, nr, merge_sha):
 
 
 def bevaka(gh, skriv, zeus, gren, lage, nu):
-    """CI på main efter varje auto-merge: grön blir klar; röd ger revert-PR och paus; ingen CI på två timmar ger paus."""
+    """CI på main efter varje auto-merge: grön blir klar; röd ger revert-PR och paus; ingen CI inom MAIN_CI_MAX ger paus."""
     ut = []
     for b in lage.get("bevaka") or []:
         nr, sha = b["pr_nummer"], b["merge_sha"]
@@ -681,7 +682,7 @@ def bevaka(gh, skriv, zeus, gren, lage, nu):
         else:
             mergad = datetime.datetime.fromisoformat(str(b["mergad_at"]).replace("Z", "+00:00"))
             if nu - mergad > MAIN_CI_MAX:
-                zeus.main_ci(b["id"], "saknas", None, "Ingen CI på main inom två timmar (%s)." % detalj)
+                zeus.main_ci(b["id"], "saknas", None, "Ingen CI på main inom 195 minuter (%s)." % detalj)
                 ut.append("ingen CI på main efter #%d; auto-merge pausad" % nr)
             else:
                 ut.append("väntar på CI på main efter #%d (%s)" % (nr, detalj))

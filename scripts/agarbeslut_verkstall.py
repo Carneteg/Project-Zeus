@@ -511,8 +511,8 @@ def ci_lage(gh, sha):
 
 # M1 i granskningen av 5490cd2a: CI som hänger får inte hålla turen för alltid. Samma gräns som DB-jobbets
 # timeout (60 min) plus marginal: har den senaste kontrollen på exakt head startat för längre sedan släpper turen.
-TUR_MAX = datetime.timedelta(minutes=125)
-HANGD = "CI har inte blivit klar inom 125 min efter senaste start och håller inte turen"
+TUR_MAX = datetime.timedelta(minutes=185)
+HANGD = "CI har inte blivit klar inom 185 min efter senaste start och håller inte turen"
 
 
 def startad_nyligen(runs, nu):
@@ -551,7 +551,7 @@ class Tur:
                  en ja-fråga som inte går att uppdatera stoppar inte auto-kandidaterna (Q4, Qodo på 300acfea).
       på väg     en självbyggd PR i kön som har main intagen och CI som körs på exakt head håller turen. Då
                  uppdateras ingen annan, i något av skripten, förrän den är mergad, har fått röd CI eller har
-                 lämnat kön. Turen hålls bara när den senaste kontrollen på head startade inom TUR_MAX (125 min: databasdelens gräns 120 plus marginal,
+                 lämnat kön. Turen hålls bara när den senaste kontrollen på head startade inom TUR_MAX (185 min: databasdelens gräns 180 plus marginal,
                  M1); CI som hänger släpper turen.
       ingen      den första PR:en efter main (behind eller dirty) i ordningen får main intagen, högst en per
       på väg     körning. Blir uppdateringen inte av (avvikelse, nekad push, tillfälligt fel eller ett undantag,
