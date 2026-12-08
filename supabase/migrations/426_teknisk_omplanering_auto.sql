@@ -77,6 +77,15 @@
 --      hålls, som en rättning), zeus_projekt_tidslinje (visar foregaende med forsok 0, ingen rättning) och 363:s
 --      planeringsmål (plannivå, inte orderns). Inget behandlar ordern som en rättningsorder.
 --   3. zeus_teknisk_plan_svep_426(): samma prövning för väntande plankort; körs en gång vid installationen.
+--   3b. Rättning efter granskningen av PR #1406 (kommentar 7488362136), före installation:
+--      * 370:s väntan: när zeus_byggplan_godkann_intern kastar P0370 (en annan order i projektet byggs eller granskas,
+--        eller har en moln-körning begard/startad) rullas svaret tillbaka som förut (inget sparat ja utan ny jämförelse),
+--        men utfallet loggas som vantar_syskon i stället för fel. zeus_teknisk_plan_omprova_426() (pg_cron
+--        zeus-teknisk-plan-omprov-426, minut 5, 15, ... 55 utom 01–03 UTC) prövar väntande kort vars senaste 426-händelse
+--        är vantar_syskon (7 dygn) igen med hela jämförelsen (kvarvarande krav, omfattning och budget räknas om;
+--        kedjetaket gäller), bara när projektet inte längre har någon sådan pågående del. Ingen rutinfråga till ägaren.
+--      * Föregångaren: ett par loggas bara när raden faktiskt uppdaterades (returning). Stoppade ordrar i omplaneringen
+--        som inte fick någon efterföljare står i händelsens foregaende_saknas (order och gap_steg).
 --   4. 269 (exakt textersättning, en rad före kortet): zeus_utredning_till_projektledare_426(ärende, kategori, orsak).
 --      Ett rent tekniskt utredningsärende (öppet, inte ägarens, från stoppvakten eller QA, kategori riktning, inget
 --      saldofel insufficient_balance i utredningen) blir aldrig ett ägarkort. Nyckel, budget_over_mandat, saldot
@@ -105,13 +114,13 @@
 -- zeus_agarbeslut_svar_spara, zeus_agarbeslut_frys_317, zeus_agarkort_plan_408, zeus_projektledare_vack.
 -- Nya: zeus_teknisk_plan_vardar_426(text), zeus_teknisk_plan_kanaler_426(text), zeus_teknisk_plan_i_sjalvtest_426(text),
 -- zeus_teknisk_plan_jamfor_426(uuid), zeus_teknisk_plan_svara_426(uuid,text), zeus_teknisk_plan_prova_426(uuid,text), zeus_teknisk_plan_kort_426() (trigger),
--- zeus_teknisk_plan_svep_426(), zeus_utredning_till_projektledare_426(uuid,text,text) och
--- zeus_selftest_teknisk_plan_426(). Ingen API-roll får köra någon av dem; inga nya tabeller, kolumner, inställningar,
--- rättigheter eller cron-jobb. Inget tak, ingen budget, inget mandat och inget nödstopp ändras; ingen modell anropas av
+-- zeus_teknisk_plan_svep_426(), zeus_teknisk_plan_omprova_426(), zeus_utredning_till_projektledare_426(uuid,text,text) och
+-- zeus_selftest_teknisk_plan_426(). Ingen API-roll får köra någon av dem; inga nya tabeller, kolumner, inställningar
+-- eller rättigheter; ett cron-jobb (zeus-teknisk-plan-omprov-426, omprövningen). Inget tak, ingen budget, inget mandat och inget nödstopp ändras; ingen modell anropas av
 -- 426 själv. Det som kan kosta är byggena i en plan som Zeus godkänner (inom den gamla planens summa och 400:s budget)
 -- och projektledarens uppdrag (377:s dygnstak, 25 kr per projekt och dygn).
 -- Driftordning: efter 424 och 425 (426 beror inte på 425:s funktioner; utan 425 tar 390 steget som förut).
--- Självtest: select * from zeus_selftest_teknisk_plan_426(); väntat 6/6.
+-- Självtest: select * from zeus_selftest_teknisk_plan_426(); väntat 7/7.
 -- Återställning: supabase/rollback/426_teknisk_omplanering_auto.sql. Prov: tests/db/teknisk_omplanering_426.sh och .sql
 -- (slutprov 426 i tests/db/selftest.sh) och tests/test_migration_426.py.
 
@@ -176,7 +185,8 @@ begin
   foreach v in array array['public.zeus_teknisk_plan_vardar_426(text)', 'public.zeus_teknisk_plan_kanaler_426(text)',
       'public.zeus_teknisk_plan_i_sjalvtest_426(text)', 'public.zeus_teknisk_plan_jamfor_426(uuid)',
       'public.zeus_teknisk_plan_svara_426(uuid,text)', 'public.zeus_teknisk_plan_prova_426(uuid,text)', 'public.zeus_teknisk_plan_kort_426()',
-      'public.zeus_teknisk_plan_svep_426()', 'public.zeus_utredning_till_projektledare_426(uuid,text,text)'] loop
+      'public.zeus_teknisk_plan_svep_426()', 'public.zeus_teknisk_plan_omprova_426()',
+      'public.zeus_utredning_till_projektledare_426(uuid,text,text)'] loop
     if to_regprocedure(v) is not null then
       raise exception '426: % finns redan. Ingenting ändrat.', v;
     end if;
@@ -184,6 +194,11 @@ begin
   if exists (select 1 from pg_trigger t where t.tgrelid = 'public.zeus_agarbeslut'::regclass
                and t.tgname = 'zeus_agarbeslut_agarkort_plan_z426') then
     raise exception '426: triggern finns redan. Ingenting ändrat.';
+  end if;
+  if to_regclass('cron.job') is not null then
+    if exists (select 1 from cron.job where jobname = 'zeus-teknisk-plan-omprov-426') then
+      raise exception '426: cron-jobbet zeus-teknisk-plan-omprov-426 finns redan. Ingenting ändrat.';
+    end if;
   end if;
 end $kontroll426$;
 
@@ -461,8 +476,9 @@ end $$;
 revoke all on function public.zeus_teknisk_plan_svara_426(uuid, text) from public, anon, authenticated, service_role;
 
 -- Prövar ett kort och godkänner planen när jämförelsen inte har något hinder. Returnerar utfallet (godkand, till_agaren,
--- fel), eller null när kortet inte gäller en omplanering efter ett stopp (inget loggas då). Ett fel i godkännandet
--- rullas tillbaka för sig och kortet väntar på ägaren som förut.
+-- vantar_syskon, fel), eller null när kortet inte gäller en omplanering efter ett stopp (inget loggas då). Ett fel i
+-- godkännandet rullas tillbaka för sig och kortet väntar på ägaren som förut; 370:s väntan på pågående delar rullas
+-- också tillbaka och loggas som vantar_syskon, så att zeus_teknisk_plan_omprova_426 prövar kortet igen.
 create function public.zeus_teknisk_plan_prova_426(p_kort uuid, p_via text)
 returns text language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -470,6 +486,8 @@ declare
   v_hinder text;
   v_utfall text;
   v_fg jsonb := '[]'::jsonb;
+  v_saknas jsonb := '[]'::jsonb;
+  v_id uuid;
   r record;
 begin
   begin
@@ -494,6 +512,8 @@ begin
       -- och saknar föregångare. forsok ändras inte (0): ordern räknas inte som en rättning (189 räknar rättningar med
       -- forsok); trappan (zeus_byggorder_trappsteg_aktuell), ägarens modellval (zeus_byggorder_agarval) och utredningens
       -- leverantörer (zeus_nasta_atgard_kedja) ser det stoppade försöket.
+      -- Rättning efter granskningen (PR #1406): ett par loggas bara när raden faktiskt uppdaterades. Två stoppade ordrar
+      -- med samma gap_steg kan välja samma nya order; den andra får då ingen länk och står i foregaende_saknas.
       for r in
         select distinct on (s.id) s.id as gammal, n.id as ny
           from zeus_byggorder s
@@ -510,10 +530,23 @@ begin
          order by s.id, n.del_nr, n.created_at
       loop
         perform set_config('zeus.byggorder_fn', '1', true);
-        update zeus_byggorder set foregaende = r.gammal where id = r.ny and foregaende is null;
+        v_id := null;
+        update zeus_byggorder set foregaende = r.gammal where id = r.ny and foregaende is null returning id into v_id;
         perform set_config('zeus.byggorder_fn', '', true);
-        v_fg := v_fg || jsonb_build_array(jsonb_build_object('order', r.ny, 'foregaende', r.gammal));
+        if v_id is not null then
+          v_fg := v_fg || jsonb_build_array(jsonb_build_object('order', r.ny, 'foregaende', r.gammal));
+        end if;
       end loop;
+      -- De stoppade ordrarna i omplaneringen som inte fick någon efterföljare (samma nya order valdes redan, eller en
+      -- del som skapas senare): ett uttryckligt tekniskt läge i händelsen, ingen order kvitteras som ersättare för två.
+      select coalesce(jsonb_agg(jsonb_build_object('order', s.id, 'gap_steg', gd.gd -> 'gap_steg') order by s.id), '[]'::jsonb)
+        into v_saknas
+        from zeus_byggorder s
+        join zeus_byggplaner g on g.id = s.plan_id and g.id::text = j ->> 'ersatt_plan'
+        left join lateral (select gd from jsonb_array_elements(g.delar) gd where gd ->> 'nr' = s.del_nr::text limit 1) gd on true
+       where s.id::text in (select jsonb_array_elements_text(e.data -> 'ordrar') from agent_events e
+                              where e.id::text = j ->> 'omplanering' and jsonb_typeof(e.data -> 'ordrar') = 'array')
+         and not exists (select 1 from jsonb_array_elements(v_fg) f where f ->> 'foregaende' = s.id::text);
       update zeus_agarbeslut
          set resultat = left('Godkänd av Zeus (426): teknisk omplanering med samma mål, samma acceptanskrav och inte högre '
                              || 'kostnad (ägarbeslut 2026-12-07). ' || coalesce(resultat, ''), 2000)
@@ -523,16 +556,25 @@ begin
       values ((select p.foreslagen_av_task from zeus_agarbeslut b join zeus_byggplaner p on p.id = b.byggplan_id where b.id = p_kort),
               'plan_teknisk_omplanering_426',
               (j - 'hinder' - 'fel') || jsonb_build_object('agarbeslut_id', p_kort, 'utfall', 'godkand',
-                'via', left(coalesce(p_via, ''), 20), 'orsak', 'inom mål, krav och budget', 'foregaende', v_fg));
+                'via', left(coalesce(p_via, ''), 20), 'orsak', 'inom mål, krav och budget', 'foregaende', v_fg,
+                'foregaende_saknas', v_saknas));
       v_utfall := 'godkand';
     exception when others then
-      v_utfall := 'fel';
-      v_hinder := 'godkännandet gick inte: ' || left(sqlerrm, 250);
+      -- 370: en annan order i projektet byggs eller granskas, eller har en moln-körning begard/startad. Svaret rullas
+      -- tillbaka (inget sparat ja utan ny jämförelse); zeus_teknisk_plan_omprova_426 prövar kortet igen, med hela
+      -- jämförelsen, när projektet inte längre har någon pågående del.
+      if sqlerrm like '%370: väntar på pågående delar%' then
+        v_utfall := 'vantar_syskon';
+        v_hinder := 'väntar på pågående delar i projektet (370); prövas igen med hela jämförelsen när de är klara';
+      else
+        v_utfall := 'fel';
+        v_hinder := 'godkännandet gick inte: ' || left(sqlerrm, 250);
+      end if;
     end;
   elsif j ? 'omplanering' or coalesce((j ->> 'fel')::boolean, false) then
     v_utfall := 'till_agaren';
   end if;
-  if v_utfall in ('till_agaren', 'fel') then
+  if v_utfall in ('till_agaren', 'fel', 'vantar_syskon') then
     begin
       insert into agent_events (task_id, event_type, data)
       values ((select p.foreslagen_av_task from zeus_agarbeslut b join zeus_byggplaner p on p.id = b.byggplan_id where b.id = p_kort),
@@ -590,6 +632,52 @@ begin
   return n;
 end $$;
 revoke all on function public.zeus_teknisk_plan_svep_426() from public, anon, authenticated, service_role;
+
+-- ================================================================ 4b. omprövningen efter 370:s väntan (rättning efter PR #1406)
+-- Ett kort vars senaste 426-händelse är vantar_syskon (de senaste 7 dygnen) prövas igen med hela jämförelsen
+-- (zeus_teknisk_plan_prova_426, kedjetaket gäller), men bara när projektet inte längre har någon order som byggs eller
+-- granskas och ingen moln-körning begard eller startad (samma villkor som 370:s väntan i zeus_byggplan_godkann_intern).
+-- Annars händer ingenting och ingen ny händelse skrivs. Ingen fråga till ägaren. Returnerar antalet godkända.
+create function public.zeus_teknisk_plan_omprova_426()
+returns integer language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  r record;
+  n int := 0;
+begin
+  for r in
+    select b.id from zeus_agarbeslut b
+      join zeus_byggplaner p on p.id = b.byggplan_id
+      cross join lateral (select e.data ->> 'utfall' as utfall, e.created_at from agent_events e
+                           where e.event_type = 'plan_teknisk_omplanering_426' and e.data ->> 'agarbeslut_id' = b.id::text
+                           order by e.id desc limit 1) h
+     where b.status = 'vantar' and b.svar is null and p.status = 'forslag'
+       and h.utfall = 'vantar_syskon' and h.created_at > now() - interval '7 days'
+       and not exists (select 1 from zeus_byggorder o
+                        where o.project_id = p.project_id and (o.status in ('byggs', 'granskas')
+                          or exists (select 1 from zeus_moln_korningar k
+                                      where k.byggorder_id = o.id and k.status in ('begard', 'startad'))))
+     order by b.skapad_at, b.id limit 20
+  loop
+    begin
+      if zeus_teknisk_plan_prova_426(r.id, 'omprov') = 'godkand' then
+        n := n + 1;
+      end if;
+    exception when others then null;
+    end;
+  end loop;
+  return n;
+end $$;
+revoke all on function public.zeus_teknisk_plan_omprova_426() from public, anon, authenticated, service_role;
+
+-- pg_cron: var tionde minut (minut 5, 15, ... 55), inte 01–03 UTC (nattkörningarna). Saknas pg_cron (CI:s stubbar)
+-- läggs inget jobb.
+do $cron426$
+begin
+  if exists (select 1 from pg_namespace where nspname = 'cron') then
+    perform cron.schedule('zeus-teknisk-plan-omprov-426', '5,15,25,35,45,55 0,4-23 * * *',
+      'select public.zeus_teknisk_plan_omprova_426()');
+  end if;
+end $cron426$;
 
 -- ================================================================ 5. tekniska utredningar till projektledaren
 -- Sant: ägaren får inget kort nu (projektledaren har ärendet, eller överlämningen försöks igen). Falskt: kortet läggs
@@ -756,6 +844,9 @@ end $kontrollprov426$;
 create function public.zeus_selftest_teknisk_plan_426()
 returns table(test text, ok boolean, detalj text)
 language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v_src text;
+  v_cron boolean;
 begin
   test := '1. källan';
   ok := md5(pg_get_functiondef('public.zeus_utredning_agarfraga_269(uuid)'::regprocedure)) = '15d1a358e62a9de8c1912ad8948185ab'
@@ -790,7 +881,8 @@ begin
           select 1 from unnest(array['zeus_teknisk_plan_vardar_426(text)', 'zeus_teknisk_plan_kanaler_426(text)',
                                      'zeus_teknisk_plan_i_sjalvtest_426(text)', 'zeus_teknisk_plan_jamfor_426(uuid)',
                                      'zeus_teknisk_plan_svara_426(uuid,text)', 'zeus_teknisk_plan_prova_426(uuid,text)', 'zeus_teknisk_plan_kort_426()',
-                                     'zeus_teknisk_plan_svep_426()', 'zeus_utredning_till_projektledare_426(uuid,text,text)',
+                                     'zeus_teknisk_plan_svep_426()', 'zeus_teknisk_plan_omprova_426()',
+                                     'zeus_utredning_till_projektledare_426(uuid,text,text)',
                                      'zeus_selftest_teknisk_plan_426()', 'zeus_utredning_agarfraga_269(uuid)']) f
            cross join unnest(array['anon', 'authenticated', 'service_role']) r
            where has_function_privilege(r, to_regprocedure('public.' || f), 'execute'))
@@ -800,6 +892,7 @@ begin
                                                   'public.zeus_teknisk_plan_prova_426(uuid,text)'::regprocedure,
                                                   'public.zeus_teknisk_plan_kort_426()'::regprocedure,
                                                   'public.zeus_teknisk_plan_svep_426()'::regprocedure,
+                                                  'public.zeus_teknisk_plan_omprova_426()'::regprocedure,
                                                   'public.zeus_utredning_till_projektledare_426(uuid,text,text)'::regprocedure)
              and (not p.prosecdef or coalesce(array_to_string(p.proconfig, ','), '') <> 'search_path=public, pg_temp'));
   detalj := 'ingen API-roll kör 426:s funktioner; search_path satt';
@@ -819,6 +912,23 @@ begin
                        and not exists (select 1 from agent_events e where e.event_type = 'plan_teknisk_omplanering_426'
                                          and e.data ->> 'utfall' = 'godkand' and e.data ->> 'agarbeslut_id' = b.id::text));
   detalj := 'varje plan som Zeus godkände har sin händelse';
+  return next;
+
+  test := '7. omprövningen';
+  v_src := (select prosrc from pg_proc where oid = 'public.zeus_teknisk_plan_prova_426(uuid,text)'::regprocedure);
+  ok := position('vantar_syskon' in v_src) > 0 and position('foregaende_saknas' in v_src) > 0
+        and position('zeus_teknisk_plan_prova_426(r.id, ''omprov'')'
+                     in (select prosrc from pg_proc where oid = 'public.zeus_teknisk_plan_omprova_426()'::regprocedure)) > 0;
+  detalj := '370:s väntan loggas som vantar_syskon och prövas igen; föregångare som saknas loggas i foregaende_saknas';
+  if ok and to_regclass('cron.job') is not null then
+    execute $q$select exists (select 1 from cron.job where jobname = 'zeus-teknisk-plan-omprov-426' and active
+                                and schedule = '5,15,25,35,45,55 0,4-23 * * *'
+                                and command like '%zeus_teknisk_plan_omprova_426()%')$q$ into v_cron;
+    ok := coalesce(v_cron, false);
+    detalj := detalj || '; cron-jobbet zeus-teknisk-plan-omprov-426 kör omprövningen';
+  elsif ok then
+    detalj := detalj || '; ingen pg_cron i den här databasen (cron.job saknas)';
+  end if;
   return next;
 end $$;
 revoke all on function public.zeus_selftest_teknisk_plan_426() from public, anon, authenticated, service_role;
@@ -844,7 +954,7 @@ begin
   select count(*) filter (where s.ok is true) as gron, count(*) as alla,
          string_agg(s.test || ': ' || s.detalj, '; ') filter (where s.ok is not true) as roda
     into st from public.zeus_selftest_teknisk_plan_426() s;
-  if st.alla <> 6 or st.gron <> 6 then
-    raise exception '426: självtestet är inte 6/6 (%/%): %', st.gron, st.alla, coalesce(st.roda, '');
+  if st.alla <> 7 or st.gron <> 7 then
+    raise exception '426: självtestet är inte 7/7 (%/%): %', st.gron, st.alla, coalesce(st.roda, '');
   end if;
 end $efter426$;

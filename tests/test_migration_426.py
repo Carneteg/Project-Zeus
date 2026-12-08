@@ -5,8 +5,11 @@ Beteendet prövas i databasen (tests/db/teknisk_omplanering_426.sh och .sql, slu
 prövas att filerna gör det de säger: kontrollen överst med md5 för godkännandevägen och de ersatta funktionerna, att
 jämförelsen har varje villkor (ursprung, tekniskt stopp, ägarens riktning, baslinje, gapsteg, budget, externa effekter,
 sökvägar, kedjetak), att godkännandet går genom 189:s väg och rullas tillbaka när planen inte godkänns, att 269 lämnar
-tekniska ärenden till projektledaren genom 390:s väg med reserv till ägaren, att inga nya rättigheter, tabeller eller
-cron-jobb läggs till och inget raderas, återställningen och listorna (STATUS, SLUTPROV, CI.md, reservationen) med sha256.
+tekniska ärenden till projektledaren genom 390:s väg med reserv till ägaren, att inga nya rättigheter eller tabeller och
+bara omprövningens cron-jobb läggs till och inget raderas, återställningen och listorna (STATUS, SLUTPROV, CI.md,
+reservationen) med sha256. Rättningen efter granskningen av PR #1406 (kommentar 7488362136): 370:s väntan loggas som
+vantar_syskon och prövas om av zeus_teknisk_plan_omprova_426 med 370:s villkor, och föregångaren loggas bara när raden
+uppdaterades (foregaende_saknas för resten).
 """
 import hashlib
 import json
@@ -41,11 +44,13 @@ OFORANDRADE = {
 }
 NYA = ("zeus_teknisk_plan_vardar_426", "zeus_teknisk_plan_kanaler_426", "zeus_teknisk_plan_i_sjalvtest_426",
        "zeus_teknisk_plan_jamfor_426", "zeus_teknisk_plan_svara_426", "zeus_teknisk_plan_prova_426",
-       "zeus_teknisk_plan_kort_426", "zeus_teknisk_plan_svep_426", "zeus_utredning_till_projektledare_426",
-       "zeus_selftest_teknisk_plan_426")
+       "zeus_teknisk_plan_kort_426", "zeus_teknisk_plan_svep_426", "zeus_teknisk_plan_omprova_426",
+       "zeus_utredning_till_projektledare_426", "zeus_selftest_teknisk_plan_426")
 SECDEF = ("zeus_teknisk_plan_jamfor_426", "zeus_teknisk_plan_svara_426", "zeus_teknisk_plan_prova_426",
-          "zeus_teknisk_plan_kort_426", "zeus_teknisk_plan_svep_426", "zeus_utredning_till_projektledare_426",
-          "zeus_selftest_teknisk_plan_426")
+          "zeus_teknisk_plan_kort_426", "zeus_teknisk_plan_svep_426", "zeus_teknisk_plan_omprova_426",
+          "zeus_utredning_till_projektledare_426", "zeus_selftest_teknisk_plan_426")
+CRON = ("perform cron.schedule('zeus-teknisk-plan-omprov-426', '5,15,25,35,45,55 0,4-23 * * *',\n"
+        "      'select public.zeus_teknisk_plan_omprova_426()');")
 
 
 def utan_kommentarer(sql):
@@ -150,13 +155,20 @@ class Migration426(unittest.TestCase):
         # med zeus.byggorder_fn; forsok rörs inte (ingen rättning); paren står i händelsen.
         fg = p
         upd = p[p.index("raise exception 'zeus_spärr: planen godkändes inte (%)'"):p.index("v_utfall := 'godkand';")]
-        self.assertIn("update zeus_byggorder set foregaende = r.gammal where id = r.ny and foregaende is null;", upd)
+        self.assertIn("update zeus_byggorder set foregaende = r.gammal where id = r.ny and foregaende is null returning id into v_id;", upd)
+        # Rättningen efter PR #1406: paret loggas bara när raden uppdaterades; resten står i foregaende_saknas.
+        lank = upd[upd.index("returning id into v_id;"):upd.index("end loop;")]
+        self.assertIn("if v_id is not null then", lank)
+        self.assertIn("v_fg := v_fg || jsonb_build_array(", lank)
+        self.assertIn("v_id := null;", upd[:upd.index("returning id into v_id;")])
+        self.assertIn("not exists (select 1 from jsonb_array_elements(v_fg) f where f ->> 'foregaende' = s.id::text)", upd)
+        self.assertIn("'foregaende_saknas', v_saknas", upd)
         self.assertIn("perform set_config('zeus.byggorder_fn', '1', true);", upd)
         self.assertIn("and (nd ->> 'gap_steg')::numeric = (gd.gd ->> 'gap_steg')::numeric", upd)
         self.assertIn("join zeus_byggorder n on n.plan_id = pn.id and n.del_nr::text = nd ->> 'nr' and n.foregaende is null", upd)
         self.assertIn("where s.status = 'stoppad'", upd)
         self.assertNotRegex(upd, r"forsok\s*=")
-        self.assertIn("'orsak', 'inom mål, krav och budget', 'foregaende', v_fg));", fg)
+        self.assertIn("'orsak', 'inom mål, krav och budget', 'foregaende', v_fg,", fg)
         # Godkännandet anropar aldrig zeus_byggplan_godkann_intern direkt: 189:s trigger gör det.
         self.assertNotRegex(utan_kommentarer(SQL), r"(perform|:=|select)\s+zeus_byggplan_godkann_intern\(")
         m = re.search(r"create trigger (\S+) after update of byggplan_id on public\.zeus_agarbeslut\s+for each row when \((.*?)\)\s+execute",
@@ -168,6 +180,36 @@ class Migration426(unittest.TestCase):
         k = funktion(SQL, "zeus_teknisk_plan_kort_426")
         self.assertIn("zeus_teknisk_plan_i_sjalvtest_426(v_kontext)", k)
         self.assertIn("exception when others then", k)
+
+    def test_370_vantan_loggas_och_provas_om(self):
+        p = funktion(SQL, "zeus_teknisk_plan_prova_426")
+        fel = p[p.index("v_utfall := 'godkand';"):p.index("elsif j ? 'omplanering'")]
+        # Tillbakarullningen står kvar: väntan fångas i samma undantag som felet, inget ja sparas.
+        self.assertIn("exception when others then", fel)
+        self.assertIn("if sqlerrm like '%370: väntar på pågående delar%' then", fel)
+        self.assertIn("v_utfall := 'vantar_syskon';", fel)
+        self.assertIn("v_utfall := 'fel';", fel)
+        self.assertIn("if v_utfall in ('till_agaren', 'fel', 'vantar_syskon') then", p)
+        o = funktion(SQL, "zeus_teknisk_plan_omprova_426")
+        for villkor in ("b.status = 'vantar' and b.svar is null and p.status = 'forslag'",
+                        "e.event_type = 'plan_teknisk_omplanering_426' and e.data ->> 'agarbeslut_id' = b.id::text",
+                        "order by e.id desc limit 1",
+                        "h.utfall = 'vantar_syskon' and h.created_at > now() - interval '7 days'",
+                        "o.status in ('byggs', 'granskas')",
+                        "k.byggorder_id = o.id and k.status in ('begard', 'startad')",
+                        "zeus_teknisk_plan_prova_426(r.id, 'omprov')"):
+            self.assertIn(villkor, o, villkor)
+        # Samma villkor som 370:s väntan i zeus_byggplan_godkann_intern.
+        m370 = (MIGRATIONER / "370_omplanering_utan_syskonlas.sql").read_text(encoding="utf-8")
+        self.assertIn("o.status in ('byggs', 'granskas')", m370)
+        self.assertIn("k.status in ('begard', 'startad')", m370)
+        self.assertIn("'370: väntar på pågående delar. Planens SHA-256: '", m370)
+        # Omprövningen skriver inget själv: allt går genom prova_426.
+        self.assertNotRegex(utan_kommentarer(o), r"(?i)\b(insert|update|delete)\b")
+        c = block(SQL, "cron426")
+        self.assertIn("if exists (select 1 from pg_namespace where nspname = 'cron') then", c)
+        self.assertIn(CRON, SQL)
+        self.assertIn("'7. omprövningen'", funktion(SQL, "zeus_selftest_teknisk_plan_426"))
 
     def test_utredningen_till_projektledaren_med_reserv(self):
         u = funktion(SQL, "zeus_utredning_till_projektledare_426")
@@ -192,14 +234,16 @@ class Migration426(unittest.TestCase):
         ren = utan_kommentarer(SQL)
         self.assertNotRegex(ren, r"(?i)\bgrant\b")
         self.assertNotRegex(ren, r"(?i)\b(drop|delete|truncate|alter\s+table|create\s+table)\b")
-        self.assertNotIn("cron.schedule", ren)
+        # Ett cron-jobb, omprövningen (rättningen efter PR #1406), och inget annat.
+        self.assertEqual(len(re.findall(r"cron\.schedule\(", ren)), 1)
+        self.assertIn(CRON, ren)
         for tabell in ("zeus_projektmandat", "zeus_projektbudget", "zeus_byggplaner", "zeus_installningar",
                        "zeus_rollmandat", "zeus_malprofil"):
             self.assertNotRegex(ren, r"(?i)(insert\s+into|update|delete\s+from)\s+(public\.)?%s\b" % tabell, tabell)
         # zeus_byggorder skrivs bara på ett ställe: föregångaren (kedjeprovet 2026-12-07), aldrig insert eller delete.
         self.assertNotRegex(ren, r"(?i)(insert\s+into|delete\s+from)\s+(public\.)?zeus_byggorder\b")
         self.assertEqual(re.findall(r"(?i)update\s+(?:public\.)?zeus_byggorder\b[^;]*;", ren),
-                         ["update zeus_byggorder set foregaende = r.gammal where id = r.ny and foregaende is null;"])
+                         ["update zeus_byggorder set foregaende = r.gammal where id = r.ny and foregaende is null returning id into v_id;"])
         # zeus_agarbeslut skrivs bara på två ställen: svaret och resultatets prefix.
         self.assertEqual(len(re.findall(r"(?i)update\s+zeus_agarbeslut\b", ren)), 2)
         namn = re.findall(r"(?i)create\s+function\s+public\.([a-z0-9_]+)\(", ren)
@@ -214,13 +258,17 @@ class Migration426(unittest.TestCase):
         self.assertIn("zeus_teknisk_plan_svep_426()", e)
         self.assertIn("'migration_426_installerad'", e)
         self.assertLess(SQL.index("do $engang426$"), SQL.index("do $efter426$"))
-        self.assertIn("if st.alla <> 6 or st.gron <> 6 then", block(SQL, "efter426"))
+        self.assertIn("if st.alla <> 7 or st.gron <> 7 then", block(SQL, "efter426"))
 
     def test_aterstallningen(self):
         for fore, efter in MD5.values():
             self.assertIn(fore, ROLLBACK)
             self.assertIn(efter, ROLLBACK)
         self.assertIn("drop trigger if exists zeus_agarbeslut_agarkort_plan_z426 on public.zeus_agarbeslut;", ROLLBACK)
+        # Cron-jobbet bort före funktionen det anropar.
+        self.assertIn("perform cron.unschedule('zeus-teknisk-plan-omprov-426');", ROLLBACK)
+        self.assertLess(ROLLBACK.index("cron.unschedule('zeus-teknisk-plan-omprov-426')"),
+                        ROLLBACK.index("drop function if exists public.zeus_teknisk_plan_omprova_426("))
         for n in NYA:
             self.assertIn("drop function if exists public.%s(" % n, ROLLBACK)
         for namn in ("utredning426", "kontrollprov426"):
@@ -235,9 +283,15 @@ class Migration426(unittest.TestCase):
         self.assertIn("teknisk_omplanering_426.sql", PROV_SH)
         self.assertIn("supabase/rollback/426_teknisk_omplanering_auto.sql", PROV_SH)
         self.assertIn("424_tekniskt_stopp_omplanering.sql", PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^mutera [mn][0-9] ", PROV_SH)), 15)
-        self.assertIn("ANTAL=18", PROV_SH)
-        self.assertEqual(len(re.findall(r"(?m)^select pg_temp\.ok426\(", PROV_SQL)), 18)
+        self.assertEqual(len(re.findall(r"(?m)^mutera [mn][0-9] ", PROV_SH)), 18)
+        self.assertIn("ANTAL=20", PROV_SH)
+        self.assertEqual(len(re.findall(r"(?m)^select pg_temp\.ok426\(", PROV_SQL)), 20)
+        # Rättningen efter PR #1406: syskonet som byggs (370) och två stoppade ordrar i samma gapsteg.
+        self.assertIn("zeus_teknisk_plan_omprova_426()", PROV_SQL)
+        self.assertIn("'vantar_syskon:%'", PROV_SQL)
+        self.assertIn("foregaende_saknas", PROV_SQL)
+        for mut in ("mutera n7 ", "mutera n8 ", "mutera n9 "):
+            self.assertIn(mut, PROV_SH)
         self.assertIn("tests/skeleton.test.js", PROV_SQL)
         self.assertIn("rollback;", PROV_SQL)
         # Den tekniska reserven: tidspassering ger aldrig ett ägarkort; saldot (pengar) gör det.
@@ -262,7 +316,9 @@ class Migration426(unittest.TestCase):
         self.assertTrue(text.startswith("Ej i drift."))
         self.assertIn("SQL sha256 " + sql, text)
         self.assertIn("återställningen " + rb, text)
-        self.assertIn("zeus_selftest_teknisk_plan_426(); väntat 6/6", text)
+        self.assertIn("zeus_selftest_teknisk_plan_426(); väntat 7/7", text)
+        self.assertIn("zeus_teknisk_plan_omprova_426", text)
+        self.assertIn("zeus-teknisk-plan-omprov-426", text)
         self.assertIn("Advisors väntas bli 26/0/169/1 från 26/0/169/1", text)
         self.assertIn("Driftordning: efter 424 och 425", text)
 
