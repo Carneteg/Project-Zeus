@@ -4,6 +4,8 @@
 # fem parallella delar; regeln, delarna och hur man tvingar fram en full körning står i docs/zeus/CI.md.
 # Z0 (Tobias 28/11 och 29/11): på en pull request körs kedjan dessutom bara med etiketten klar-for-merge, och aldrig om
 # när exakt samma träd redan har varit grönt med alla delar (scripts/ci_databas_behovs.py, vag och bevis).
+# Tobias 2026-12-08: etiketten gäller bara i händelsen labeled (en ny push efter etiketten kör inte kedjan), och kedjan
+# körs högst 3 gånger per PR; etiketten kedja-extra (bara Tobias) ger en körning till.
 # Feature-brancher får samma kontroll via pull_request utan en blockerande dubblett.
 name: Kontrakt
 
@@ -217,10 +219,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Bara läsrätt: beviset läses ur check runs, annotationer och körningar (scripts/ci_databas_behovs.bevis).
+    # pull-requests (2026-12-08): på main hittas PR:en via /commits/{sha}/pulls. Utan den fann push till main aldrig
+    # beviset (69 av 69 körningar 1–8 dec, "inget bevis: commit, träd eller repo saknas") och körde om hela kedjan.
     permissions:
       contents: read
       actions: read
       checks: read
+      pull-requests: read
     outputs:
       databas: ${{ steps.vag.outputs.databas }}
       trad: ${{ steps.vag.outputs.trad }}
@@ -237,7 +242,10 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          ETIKETTER: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          # Engångsetikett: bara namnet på etiketten som sattes i just den här händelsen, annars tomt.
+          SATT_ETIKETT: ${{ github.event.action == 'labeled' && github.event.label.name || '' }}
+          PR_NR: ${{ github.event.pull_request.number }}
+          PR_REF: ${{ github.event.pull_request.head.ref }}
           GH_TOKEN: ${{ github.token }}
         run: python3 -I scripts/ci_databas_behovs.py
 
@@ -336,7 +344,10 @@ jobs:
           elif [ "$VAG" = success ] && [ "$BEHOVS" = redan ] && [ "$DELAR" = skipped ] && [[ "$BEVIS" =~ ^[0-9]+$ ]]; then
             echo "Samma träd var redan grönt med alla delar i körning $BEVIS; delarna kördes inte om (se jobbet Databaskedjan, snabbspår)."
           elif [ "$VAG" = success ] && [ "$BEHOVS" = vantar ] && [ "$DELAR" = skipped ]; then
-            echo "::error title=Databaskedjan väntar på klar-for-merge::Ändringen kräver databaskedjan, och den körs på en pull request först när PR:en har etiketten klar-for-merge. Inget prov har körts eller fallit. Sätt etiketten när PR:en är klar, så körs kedjan på den här headen."
+            echo "::error title=Databaskedjan väntar på klar-for-merge::Ändringen kräver databaskedjan, och den körs på en pull request bara när etiketten klar-for-merge sätts. En etikett som satt kvar från en tidigare head räknas inte. Inget prov har körts eller fallit. Ta bort och sätt etiketten när PR:en är klar, så körs kedjan på den här headen."
+            exit 1
+          elif [ "$VAG" = success ] && [ "$BEHOVS" = tak ] && [ "$DELAR" = skipped ]; then
+            echo "::error title=Databaskedjan har nått taket::Kedjan har redan körts 3 gånger på den här PR:en (Tobias 2026-12-08: högst 3 per PR). Inget prov har körts eller fallit. Tobias sätter etiketten kedja-extra för en körning till."
             exit 1
           elif [ "$DELAR" = cancelled ] || [ "$VAG" = cancelled ]; then
             echo "::error title=Databaskedjan avbruten::Körningen avbröts innan kedjan var klar, vanligen för att en nyare push till PR:en ersatte den (cancel-in-progress). Det säger inget om proven; kedjan är bara inte grön på den här headen. Se körningen för den nya headen, och delarnas loggar om någon del hann bli röd före avbrottet."

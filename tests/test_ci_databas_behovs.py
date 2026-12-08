@@ -244,9 +244,14 @@ class Workflow(unittest.TestCase):
         self.assertIn("ci_databas_behovs.py", steg["run"])
         self.assertEqual(steg["env"], {"BEFORE": "${{ github.event.before }}",
                                        "PR_HEAD": "${{ github.event.pull_request.head.sha }}",
-                                       "ETIKETTER": "${{ toJSON(github.event.pull_request.labels.*.name) }}",
+                                       "SATT_ETIKETT": "${{ github.event.action == 'labeled' && "
+                                                       "github.event.label.name || '' }}",
+                                       "PR_NR": "${{ github.event.pull_request.number }}",
+                                       "PR_REF": "${{ github.event.pull_request.head.ref }}",
                                        "GH_TOKEN": "${{ github.token }}"})
-        self.assertEqual(vag["permissions"], {"contents": "read", "actions": "read", "checks": "read"})
+        # pull-requests (2026-12-08): utan den hittar push till main aldrig PR:en och därmed aldrig beviset.
+        self.assertEqual(vag["permissions"], {"contents": "read", "actions": "read", "checks": "read",
+                                              "pull-requests": "read"})
         self.assertEqual(set(vag["outputs"]), {"databas", "trad", "bevis"})
         delar = self.jobb["databasdel"]
         self.assertEqual(delar["needs"], "databasvag")
@@ -504,8 +509,12 @@ class RiktigDiff(unittest.TestCase):
         _git(self.repo, "mv", "supabase/migrations/351_x.sql", "docs/zeus/351_x.sql")
         _git(self.repo, "commit", "-q", "-m", "flytt")
         self.assertIn("supabase/migrations/351_x.sql", cdb.andrade_filer(self.repo))
-        r, ut = self.kor(ETIKETTER='["klar-for-merge"]')
+        # Utan token kan taket inte räknas: fail-closed, tak (rött), aldrig en körning.
+        r, ut = self.kor(SATT_ETIKETT="klar-for-merge")
         self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(ut, "databas=tak\n")
+        # kedja-extra (Tobias) kör utan att räkna taket.
+        r, ut = self.kor(SATT_ETIKETT="kedja-extra")
         self.assertEqual(ut, "databas=true\n")
         # Z0: utan etiketten väntar kedjan (rött), den hoppas aldrig över.
         r, ut = self.kor()
@@ -593,8 +602,13 @@ class FalskGitHub:
     (kontrollerat 2026-11-29 mot körning 46262765959: check run-id = jobb-id, notisen blir en annotation med
     annotation_level notice, title och message; körningens path är .github/workflows/kontrakt.yml)."""
 
-    def __init__(self, trad=TRAD):
+    def __init__(self, trad=TRAD, kedjor=0):
         self.anrop = []
+        # Tidigare körningar på PR:en (taket): kedjor körningar där delarna startade, en där de hoppades över, en på
+        # en annan PR med samma gren och körningen själv (GITHUB_RUN_ID 7), som inte räknas.
+        self.pr_korningar = ([{"id": 500 + i, "pull_requests": [{"number": 1500}]} for i in range(kedjor)]
+                             + [{"id": 600, "pull_requests": [{"number": 1500}]},
+                                {"id": 601, "pull_requests": [{"number": 9}]}, {"id": 7, "pull_requests": []}])
         self.check_runs = [{"id": JOBB, "name": NAMN, "app": {"slug": "github-actions"}, "status": "completed",
                             "conclusion": "success", "head_sha": HEAD_SHA}]
         self.annotationer = {JOBB: [
@@ -635,6 +649,18 @@ class FalskGitHub:
         m = re.fullmatch(r"/actions/runs/(\d+)", path)
         if m:
             return self.korningar[int(m.group(1))]
+        m = re.fullmatch(r"/actions/workflows/kontrakt.yml/runs\?event=pull_request&branch=([^&]+)&per_page=100&page=1",
+                         path)
+        if m:
+            assert m.group(1) == "claude%2Fx", m.group(1)
+            return {"workflow_runs": self.pr_korningar}
+        m = re.fullmatch(r"/actions/runs/(\d+)/jobs\?filter=all&per_page=100", path)
+        if m:
+            k = int(m.group(1))
+            assert k not in (7, 601), "körningen själv och en annan PR läses inte"
+            startad = 500 <= k < 600
+            return {"jobs": [{"name": "Databaskedjan, del bas", "conclusion": "success" if startad else "skipped",
+                              "started_at": "2026-12-08T05:00:00Z" if startad else None}]}
         m = re.fullmatch(r"/actions/runs/(\d+)/attempts/(\d+)/jobs\?per_page=100", path)
         if m:
             return {"jobs": self.forsok[(int(m.group(1)), int(m.group(2)))]}
@@ -658,6 +684,12 @@ class Vag(unittest.TestCase):
             (("pull_request", True, E, False), "true"),
             (("pull_request", True, ["annan"] + E, False), "true"),
             (("pull_request", True, [], True), "redan"),
+            (("pull_request", True, E, False, True), "tak"),
+            (("pull_request", True, E, True, True), "redan"),
+            (("pull_request", True, ["kedja-extra"], False, True), "true"),
+            (("pull_request", True, ["kedja-extra"], False), "true"),
+            (("push", True, [], False, True), "true"),
+            (("schedule", True, E, False, True), "true"),
             (("pull_request", True, E, True), "redan"),
             (("push", True, [], False), "true"),
             (("push", True, [], True), "redan"),
@@ -678,12 +710,28 @@ class Vag(unittest.TestCase):
             for et in ([], ["klar-for-merge"], ["x"]):
                 for b in (False, True):
                     with self.subTest(h=h, et=et, b=b):
-                        ut = cdb.vag(h, True, et, b)
-                        self.assertNotEqual(ut, "false")
-                        if ut == "redan":
-                            self.assertTrue(b)
-                        if not b and h == "pull_request":
-                            self.assertEqual(ut, "true" if "klar-for-merge" in et else "vantar")
+                        for tak in (False, True):
+                            ut = cdb.vag(h, True, et, b, tak)
+                            self.assertNotEqual(ut, "false")
+                            if ut == "redan":
+                                self.assertTrue(b)
+                            if not b and h == "pull_request":
+                                vantat = ("tak" if tak else "true") if "klar-for-merge" in et else "vantar"
+                                self.assertEqual(ut, vantat)
+
+    def test_taket_raknas_ur_github_och_ar_fail_closed(self):
+        """Tobias 2026-12-08: högst TAK körningar per PR. Räkningen stannar vid taket; varje fel ger None (= taket)."""
+        self.assertEqual(cdb.TAK, 3)
+        self.assertEqual(cdb.EXTRA, "kedja-extra")
+        for kedjor, vantat in ((0, 0), (1, 1), (2, 2), (3, 3), (7, 3)):
+            with self.subTest(kedjor=kedjor):
+                self.assertEqual(cdb.kedjor_pa_pr(FalskGitHub(kedjor=kedjor), REPO_NAMN, 1500, "claude/x", 7), vantat)
+        gh = FalskGitHub(kedjor=1)
+        gh.fel = OSError("nät")
+        self.assertIsNone(cdb.kedjor_pa_pr(gh, REPO_NAMN, 1500, "claude/x", 7))
+        self.assertIsNone(cdb.kedjor_pa_pr(lambda p: {"x": 1}, REPO_NAMN, 1500, "claude/x", 7))
+        for nr, ref in ((0, "claude/x"), (None, "claude/x"), (1500, "")):
+            self.assertIsNone(cdb.kedjor_pa_pr(FalskGitHub(), REPO_NAMN, nr, ref, 7))
 
     def test_etiketter_las_fail_closed(self):
         self.assertEqual(cdb.etiketter('[\n  "klar-for-merge",\n  "x"\n]'), ["klar-for-merge", "x"])
@@ -818,7 +866,8 @@ class Simulering(unittest.TestCase):
         env.update({"GITHUB_EVENT_NAME": handelse, "GITHUB_OUTPUT": ut, "GITHUB_REPOSITORY": REPO_NAMN,
                     "GH_TOKEN": "falsk", "PR_HEAD": HEAD_SHA if handelse == "pull_request" else "",
                     "BEFORE": fore if handelse == "push" else "",
-                    "ETIKETTER": json_dumps(etiketter) if handelse == "pull_request" else "null"})
+                    "SATT_ETIKETT": (etiketter or [""])[0] if handelse == "pull_request" else "",
+                    "PR_NR": "1500", "PR_REF": "claude/x", "GITHUB_RUN_ID": "7"})
         gh = gh or FalskGitHub(trad="d" * 40)
         cwd = os.getcwd()
         try:
@@ -842,9 +891,15 @@ class Simulering(unittest.TestCase):
         fall = [
             ("PR, databasändring, ingen etikett (opened/synchronize)", "pull_request", [], None, "vantar", 1),
             ("PR, databasändring, annan etikett (labeled)", "pull_request", ["dokumentation"], None, "vantar", 1),
-            ("PR, databasändring, klar-for-merge (labeled eller synchronize)", "pull_request", ["klar-for-merge"],
-             None, "true", 0),
-            ("PR, samma träd redan grönt, ny etikett (labeled)", "pull_request", ["klar-for-merge", "x"], gron_gh,
+            ("PR, databasändring, klar-for-merge sätts (labeled), ingen tidigare kedja", "pull_request",
+             ["klar-for-merge"], None, "true", 0),
+            ("PR, databasändring, klar-for-merge sätts, 2 tidigare kedjor", "pull_request", ["klar-for-merge"],
+             lambda: FalskGitHub(trad="d" * 40, kedjor=2), "true", 0),
+            ("PR, databasändring, klar-for-merge sätts, 3 tidigare kedjor (taket)", "pull_request",
+             ["klar-for-merge"], lambda: FalskGitHub(trad="d" * 40, kedjor=3), "tak", 1),
+            ("PR, databasändring, kedja-extra över taket", "pull_request", ["kedja-extra"],
+             lambda: FalskGitHub(trad="d" * 40, kedjor=5), "true", 0),
+            ("PR, samma träd redan grönt, ny etikett (labeled)", "pull_request", ["klar-for-merge"], gron_gh,
              "redan", 0),
             ("PR, samma träd redan grönt, ingen etikett (omkörning)", "pull_request", [], gron_gh, "redan", 0),
             ("push till main, samma träd grönt på PR:en", "push", None, gron_gh, "redan", 0),

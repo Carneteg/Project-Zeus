@@ -1479,5 +1479,66 @@ class KontraktNatten(unittest.TestCase):
         self.assertEqual([s for s in db["steps"] if "uses" in s], [])
         self.assertEqual([k for k in self.wf["jobs"] if k.startswith("databas")], ["databasvag", "databasdel", "databas"])
 
+
+class EtikettIgen(unittest.TestCase):
+    """Tobias 2026-12-08: engångsetiketten. Verkställaren sätter klar-for-merge igen en gång per ny head, bara när
+    kedjan väntar på etiketten, och aldrig när något annat är rött (ett prov, taket)."""
+
+    class GH:
+        def __init__(self, checks, ann):
+            self.checks, self.ann, self.anrop = checks, ann, []
+
+        def get(self, path):
+            self.anrop.append(("GET", path))
+            if "/annotations" in path:
+                return 200, self.ann
+            return 200, {"check_runs": self.checks}
+
+        def call(self, method, path, body=None):
+            self.anrop.append((method, path, body))
+            return 200, {}
+
+    def kor(self, checks, ann, etiketter=("klar-for-merge",)):
+        gh = self.GH(checks, ann)
+        skriv = self.GH([], [])
+        pr = {"labels": [{"name": n} for n in etiketter]}
+        return v.etikett_igen(gh, lambda: skriv, 1500, pr, HEAD), skriv.anrop
+
+    def db(self, conclusion="failure", status="completed"):
+        return {"id": 11, "name": v.DB_KONTROLL, "status": status, "conclusion": conclusion}
+
+    def test_vantar_ger_ny_etikett(self):
+        rad, anrop = self.kor([self.db(), {"name": "Växeln (Edge Function)", "status": "completed",
+                                          "conclusion": "success"}],
+                              [{"annotation_level": "failure", "title": v.VANTAR_TITEL}])
+        self.assertIn("etiketten sattes igen", rad)
+        self.assertEqual(anrop, [("DELETE", "/issues/1500/labels/klar-for-merge", None),
+                                 ("POST", "/issues/1500/labels", {"labels": ["klar-for-merge"]})])
+
+    def test_inget_annat_sattes_om(self):
+        vantar = [{"annotation_level": "failure", "title": v.VANTAR_TITEL}]
+        fall = {
+            "utan etiketten": ([self.db()], vantar, ()),
+            "taket": ([self.db()], [{"title": "Databaskedjan har nått taket"}], ("klar-for-merge",)),
+            "rött prov": ([self.db()], [{"title": "Databaskedjan"}], ("klar-for-merge",)),
+            "annan röd kontroll": ([self.db(), {"name": "x", "status": "completed", "conclusion": "failure"}], vantar,
+                                   ("klar-for-merge",)),
+            "något körs": ([self.db(), {"name": "x", "status": "in_progress", "conclusion": None}], vantar,
+                           ("klar-for-merge",)),
+            "databas grön": ([self.db("success")], vantar, ("klar-for-merge",)),
+        }
+        for namn, (checks, ann, et) in fall.items():
+            with self.subTest(namn=namn):
+                rad, anrop = self.kor(checks, ann, et)
+                self.assertIsNone(rad)
+                self.assertEqual(anrop, [])
+
+    def test_kedja_extra_satts_aldrig_av_verkstallaren(self):
+        text = (REPO / "scripts" / "agarbeslut_verkstall.py").read_text(encoding="utf-8")
+        self.assertNotIn('"kedja-extra"', text)
+        am = (REPO / "scripts" / "auto_merge.py").read_text(encoding="utf-8")
+        self.assertNotIn('"kedja-extra"', am)
+
+
 if __name__ == "__main__":
     unittest.main()

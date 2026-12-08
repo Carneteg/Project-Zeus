@@ -23,11 +23,19 @@ Regler för om kedjan behövs (funktionen beslut), i den här ordningen:
 4. En fil som matchar KANDA (kända områden som kedjan inte läser) räknas inte.
 5. Allt annat (ny eller okänd toppnivåmapp, filer i roten, andra workflows) kör hela kedjan.
 
+Engångsetikett och tak (Tobias 2026-12-08, "Ja, båda åtgärderna" och "Hårt tak: 3 körningar per PR"): 1–8 dec
+körde 378 olika PR-headar hela kedjan eftersom etiketten satt kvar, och varje ny commit eller intagning av main körde
+den igen. Nu räknas etiketten bara på själva händelsen labeled (SATT_ETIKETT, namnet på etiketten som just sattes).
+En ny push efter etiketten ger "vantar" tills etiketten sätts igen. Och kedjan körs högst TAK gånger per PR (räknat ur
+GitHub, funktionen kedjor_pa_pr); den fjärde etiketten ger "tak" (rött). Etiketten EXTRA, som bara Tobias sätter, ger en
+körning till utan att räkna taket. Räkningen är fail-closed: kan den inte läsas blir det "tak", aldrig en körning.
+
 Vägen när kedjan behövs (funktionen vag):
 - schedule och andra händelser: "true", hela kedjan, utan att fråga efter bevis (natten kör hela historiken).
 - pull_request och push: finns bevis för exakt det här trädet blir det "redan" (inga delar, jobbet databas grönt
   med körningen som bevis). Annars push: "true". Annars pull_request: "true" med etiketten klar-for-merge, och
   "vantar" utan den. "vantar" gör jobbet databas rött med en läsbar orsak: kedjan väntar på klar-for-merge.
+  Med etiketten men taket nått: "tak" (rött). EXTRA ger "true" utan tak.
   Invarianten: jobbet databas blir aldrig grönt för en ändring som kräver kedjan om inte kedjan har körts grön på
   exakt det trädet.
 
@@ -148,6 +156,9 @@ def andrade_filer(cwd: str | None = None, fore: str | None = None) -> list[str] 
 # ---------------------------------------------------------------- etiketten och beviset (Z0)
 
 ETIKETT = "klar-for-merge"
+# Tobias 2026-12-08: högst TAK körningar av kedjan per PR; EXTRA (sätts bara av Tobias) ger en körning till.
+EXTRA = "kedja-extra"
+TAK = 3
 # Namnen i kontrakt.yml (tests/test_ci_databas_behovs.py håller dem lika med workflowen).
 NAMN = "Migrationer och självtester (Postgres 16 med Supabase-stubbar)"
 DELNAMN = "Databaskedjan, del %s"
@@ -174,8 +185,12 @@ def etiketter(text: str | None) -> list[str]:
     return v
 
 
-def vag(handelse: str, behovs: bool, etiketter_: list[str], har_bevis: bool) -> str:
-    """true (kör delarna), false (behövs inte), redan (samma träd redan grönt) eller vantar (väntar på etiketten)."""
+def vag(handelse: str, behovs: bool, etiketter_: list[str], har_bevis: bool, tak_nadd: bool = False) -> str:
+    """true (kör delarna), false (behövs inte), redan (samma träd redan grönt), vantar (väntar på etiketten) eller
+    tak (etiketten satt men kedjan har redan körts TAK gånger på PR:en).
+
+    etiketter_ är på en pull request etiketten som sattes i just den här händelsen (labeled), annars tom: en etikett
+    som sitter kvar från en tidigare head räknas inte (engångsetikett)."""
     if not behovs:
         return "false"
     if handelse not in ("pull_request", "push"):
@@ -184,7 +199,48 @@ def vag(handelse: str, behovs: bool, etiketter_: list[str], har_bevis: bool) -> 
         return "redan"
     if handelse == "push":
         return "true"
-    return "true" if ETIKETT in etiketter_ else "vantar"
+    if EXTRA in etiketter_:
+        return "true"
+    if ETIKETT in etiketter_:
+        return "tak" if tak_nadd else "true"
+    return "vantar"
+
+
+def kedjor_pa_pr(get, repo: str, nr: int, ref: str, korning: int | None) -> int | None:
+    """Hur många körningar av kontrakt.yml (pull_request) på PR:en nr som har startat kedjans delar, utom körningen
+    korning själv. En del räknas som startad när jobbet "Databaskedjan, del ..." har en starttid och inte är skipped;
+    en avbruten kedja räknas också (minuterna är betalda). Räkningen slutar vid TAK. None om något inte går att läsa."""
+    if not (REPO_NAMN.fullmatch(repo or "") and type(nr) is int and nr > 0 and isinstance(ref, str) and ref):
+        return None
+    try:
+        antal, sida = 0, 1
+        while sida <= 3:
+            svar = get("/repos/%s/actions/workflows/kontrakt.yml/runs?event=pull_request&branch=%s&per_page=100&page=%d"
+                       % (repo, urllib.parse.quote(ref, safe=""), sida))
+            runs = svar.get("workflow_runs") if isinstance(svar, dict) else None
+            if not isinstance(runs, list):
+                return None
+            for r in runs:
+                if not isinstance(r, dict) or type(r.get("id")) is not int or r["id"] == korning:
+                    continue
+                prs = [p.get("number") for p in r.get("pull_requests") or [] if isinstance(p, dict)]
+                if prs and nr not in prs:
+                    continue
+                jobb = get("/repos/%s/actions/runs/%d/jobs?filter=all&per_page=100" % (repo, r["id"]))
+                alla = jobb.get("jobs") if isinstance(jobb, dict) else None
+                if not isinstance(alla, list):
+                    return None
+                if any(isinstance(j, dict) and str(j.get("name", "")).startswith("Databaskedjan, del ")
+                       and j.get("conclusion") != "skipped" and j.get("started_at") for j in alla):
+                    antal += 1
+                    if antal >= TAK:
+                        return antal
+            if len(runs) < 100:
+                return antal
+            sida += 1
+    except Exception:  # noqa: BLE001 — fail-closed: den som anropar räknar None som taket nått
+        return None
+    return None
 
 
 def _gron_korning(get, repo: str, cr: dict, head: str, trad: str) -> int | None:
@@ -326,12 +382,34 @@ def main() -> int:
             korning, bevismotiv = bevis(get, repo, head, trad)
         else:
             bevismotiv = "inget bevis: token eller träd saknas"
-    utfall = vag(handelse, behovs, etiketter(os.environ.get("ETIKETTER")), korning is not None)
+    # Engångsetikett: bara etiketten som sattes i just den här händelsen (labeled) räknas.
+    satt = os.environ.get("SATT_ETIKETT", "") if handelse == "pull_request" else ""
+    nya = [satt] if satt else []
+    tak_nadd, antal = False, None
+    if behovs and handelse == "pull_request" and korning is None and ETIKETT in nya and EXTRA not in nya:
+        token, repo = os.environ.get("GH_TOKEN", ""), os.environ.get("GITHUB_REPOSITORY", "")
+        try:
+            nr = int(os.environ.get("PR_NR", ""))
+            egen = int(os.environ.get("GITHUB_RUN_ID", "") or 0) or None
+        except ValueError:
+            nr, egen = 0, None
+        if token:
+            antal = kedjor_pa_pr(github_get(token, os.environ.get("GITHUB_API_URL") or "https://api.github.com"),
+                                 repo, nr, os.environ.get("PR_REF", ""), egen)
+        tak_nadd = antal is None or antal >= TAK
+    utfall = vag(handelse, behovs, nya, korning is not None, tak_nadd)
     if utfall == "redan":
         motiv = "%s; %s: delarna körs inte om" % (motiv, bevismotiv)
     elif utfall == "vantar":
-        motiv = ("%s; ingen körning med etiketten %s ännu (%s): kedjan väntar, och det obligatoriska jobbet är rött "
-                 "tills etiketten sätts" % (motiv, ETIKETT, bevismotiv))
+        motiv = ("%s; etiketten %s sattes inte i den här händelsen (%s): kedjan väntar, och det obligatoriska jobbet "
+                 "är rött tills etiketten sätts (igen)" % (motiv, ETIKETT, bevismotiv))
+    elif utfall == "tak":
+        motiv = ("%s; taket: kedjan har redan körts %s av %d gånger på PR:en, så den körs inte igen förrän Tobias "
+                 "sätter etiketten %s" % (motiv, antal if antal is not None else "(okänt antal, räkningen gick inte "
+                 "att läsa)", TAK, EXTRA))
+    elif utfall == "true" and handelse == "pull_request":
+        motiv = "%s (körning %s av högst %d på PR:en%s)" % (
+            motiv, (antal or 0) + 1 if antal is not None else "extra", TAK, "" if antal is not None else ", " + EXTRA)
     elif bevismotiv and utfall == "true":
         motiv = "%s (%s)" % (motiv, bevismotiv)
     motiv = _rad(motiv)
@@ -343,7 +421,8 @@ def main() -> int:
     with open(utfil, "a", encoding="utf-8") as f:
         f.write("databas=%s\ntrad=%s\nbevis=%s\n" % (utfall, trad, korning if korning is not None else ""))
     rubrik = {"false": "Databaskedjan kördes inte", "redan": "Databaskedjan kördes inte om",
-              "vantar": "Databaskedjan väntar på klar-for-merge"}.get(utfall)
+              "vantar": "Databaskedjan väntar på klar-for-merge",
+              "tak": "Databaskedjan har nått taket på PR:en"}.get(utfall)
     if rubrik:
         print("::notice title=%s::%s: %s" % ("Databaskedjan", rubrik, motiv))
         sammanfattning = os.environ.get("GITHUB_STEP_SUMMARY")

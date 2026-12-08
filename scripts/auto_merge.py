@@ -506,6 +506,8 @@ def hantera(gh, skriv, zeus, k, gren, tur=None, nu=None):
         if fel:
             return "#%d: ingen auto-merge: ändrad efter granskningen (%s)" % (nr, fel)
     lage, detalj = ci_lage(gh, head)
+    if lage == "rod" and (rad := v.etikett_igen(gh, lambda: skriv, nr, pr, head)):
+        return rad
     if lage != "gron":
         if tur is not None and lage == "vantar" and detalj.startswith("körs"):
             # main intagen och CI körs: den håller turen, men bara om CI startade nyligen (M1, v.TUR_MAX)

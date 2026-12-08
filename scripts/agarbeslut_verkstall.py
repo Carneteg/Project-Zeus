@@ -460,6 +460,44 @@ def _ci(gh, sha, nu=None):
     return "gron", [], False, False
 
 
+# Engångsetiketten (Tobias 2026-12-08): databaskedjan körs på en PR bara i händelsen labeled med klar-for-merge
+# (scripts/ci_databas_behovs.py). När main har tagits in i en PR som redan hade etiketten blir det obligatoriska jobbet
+# rött med orsaken att kedjan väntar. Då sätter verkställaren etiketten igen, en gång per ny head, med appens nyckel
+# (en etikett med workflowets token startar ingen körning). Etiketten kedja-extra sätts aldrig här: den är Tobias.
+ETIKETT = "klar-for-merge"
+DB_KONTROLL = "Migrationer och självtester (Postgres 16 med Supabase-stubbar)"
+VANTAR_TITEL = "Databaskedjan väntar på klar-for-merge"
+
+
+def etikett_igen(gh, skriv_fn, nr, pr, head):
+    """En rad om etiketten sattes igen, annars None. Bara när PR:en har etiketten, alla kontroller på exakt head är
+    klara, den enda röda är databaskontrollen och dess orsak är att kedjan väntar på etiketten. Röd av något annat
+    (ett prov, taket) lämnas orörd, så etiketten sätts högst en gång per head och kan inte loopa."""
+    namn = [x.get("name") for x in pr.get("labels") or [] if isinstance(x, dict)]
+    if ETIKETT not in namn or not isinstance(head, str) or not SHA.fullmatch(head):
+        return None
+    code, svar = gh.get("/commits/%s/check-runs?per_page=100" % head)
+    runs = (svar or {}).get("check_runs") if code == 200 and isinstance(svar, dict) else None
+    if not runs or any(r.get("status") != "completed" for r in runs):
+        return None
+    roda = [r for r in runs if r.get("conclusion") not in GRON]
+    if len(roda) != 1 or roda[0].get("name") != DB_KONTROLL or type(roda[0].get("id")) is not int:
+        return None
+    code, ann = gh.get("/check-runs/%d/annotations?per_page=100" % roda[0]["id"])
+    if code != 200 or not isinstance(ann, list) or not any(
+            isinstance(a, dict) and a.get("title") == VANTAR_TITEL for a in ann):
+        return None
+    try:
+        skriv = skriv_fn()
+        c1, _ = skriv.call("DELETE", "/issues/%d/labels/%s" % (nr, ETIKETT))
+        c2, _ = skriv.call("POST", "/issues/%d/labels" % nr, {"labels": [ETIKETT]})
+    except Exception as e:  # noqa: BLE001 — nästa körning försöker igen
+        return "#%d: kedjan väntar på etiketten på %s, men den kunde inte sättas igen (%s)" % (
+            nr, head[:7], type(e).__name__)
+    return "#%d: kedjan väntade på %s på ny head %s; etiketten sattes igen (HTTP %s/%s)" % (
+        nr, ETIKETT, head[:7], c1, c2)
+
+
 def ci_lage(gh, sha):
     """'gron', 'vantar' eller 'rod' för alla check runs på exakt den här commiten."""
     lage, roda, *_ = _ci(gh, sha)
@@ -815,6 +853,8 @@ def hantera(gh, zeus, fraga, nu, gren=None, tur=None, paus=False):
         return "#%d ändrad efter granskningen" % nr
     lage, roda, pagar, hangd = _ci(gh, head, nu)
     besvarad = _besvarad(fraga)
+    if lage == "rod" and (rad := etikett_igen(gh, lambda: GitHub(app_token()), nr, pr, head)):
+        return rad
     if lage != "gron":
         if sjalv and pagar and tur is not None:
             tur.pa_vag.add(nr)

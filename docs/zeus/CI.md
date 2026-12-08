@@ -14,20 +14,23 @@ Databaskedjan är tre jobb (2026-11-26; i ett jobb tog kedjan 70–112 minuter o
 
 ### Etiketten klar-for-merge och beviset för samma träd (Z0)
 
-Snabbspårets utfall `databas` är ett av fyra:
+Snabbspårets utfall `databas` är ett av fem:
 
 | Utfall | När | Delarna | Jobbet `databas` |
 |---|---|---|---|
 | `false` | Ändringen rör inget kedjan läser | hoppas över | grönt |
 | `redan` | Kedjan behövs, och exakt samma träd (`git rev-parse HEAD^{tree}`) har redan varit grönt med alla delar | hoppas över | grönt, med körningen som bevis |
-| `true` | Kedjan behövs: natten, push till main utan bevis, eller PR med etiketten `klar-for-merge` | körs | grönt bara om alla delar är gröna |
-| `vantar` | Kedjan behövs på en PR utan etiketten och utan bevis | hoppas över | **rött**: "Databaskedjan väntar på klar-for-merge" |
+| `true` | Kedjan behövs: natten, push till main utan bevis, PR där etiketten `klar-for-merge` sätts i just den händelsen (under taket), eller PR där etiketten `kedja-extra` sätts | körs | grönt bara om alla delar är gröna |
+| `vantar` | Kedjan behövs på en PR utan bevis, och händelsen är inte att etiketten sattes (också när etiketten sitter kvar från en tidigare head) | hoppas över | **rött**: "Databaskedjan väntar på klar-for-merge" |
+| `tak` | Etiketten sätts, men kedjan har redan startat 3 gånger på PR:en, eller antalet gick inte att läsa | hoppas över | **rött**: "Databaskedjan har nått taket" |
 
-Invarianten: jobbet `databas` blir aldrig grönt för en ändring som kräver kedjan om inte kedjan har körts grön på exakt det trädet. En PR med databasändring är alltså röd tills etiketten sätts och kedjan har gått igenom; det är avsiktligt (en falsk grön är värre än en röd). Arbetsgången blir: granskning klar, sätt `klar-for-merge`, kedjan körs en gång (händelsen `labeled` startar den utan ny push), grönt, merge. En ny push efter etiketten kör kedjan igen på den nya headen.
+**Engångsetikett och tak (Tobias 2026-12-08).** 1–8 december körde 378 olika PR-headar hela kedjan, eftersom etiketten satt kvar och varje ny commit (221) eller intagning av main (157) körde den igen; 199 av dem avbröts av nästa push. Nu gäller etiketten bara i händelsen `labeled`. Kedjan körs högst **3 gånger per PR**: räkningen (`kedjor_pa_pr`) läser PR:ens körningar av Kontrakt och räknar dem där någon del startade, också avbrutna. Den fjärde etiketten ger `tak`. Etiketten `kedja-extra` ger en körning till utan att räkna taket och sätts bara av Tobias (en regel, inte ett tekniskt skydd: alla parter använder samma konto). Verkställaren (`agarbeslut_verkstall.etikett_igen`, också i `auto_merge`) sätter `klar-for-merge` igen med appens nyckel när main har tagits in i en ja-PR och kedjan väntar på etiketten; den rör aldrig en PR som är röd av ett prov eller taket, och aldrig `kedja-extra`. Största antal körningar per PR: 3, plus en per `kedja-extra` från Tobias.
+
+Invarianten: jobbet `databas` blir aldrig grönt för en ändring som kräver kedjan om inte kedjan har körts grön på exakt det trädet. En PR med databasändring är alltså röd tills etiketten sätts och kedjan har gått igenom; det är avsiktligt (en falsk grön är värre än en röd). Arbetsgången blir: granskning klar, sätt `klar-for-merge`, kedjan körs en gång (händelsen `labeled` startar den utan ny push), grönt, merge. En ny push efter etiketten kör inte kedjan: ta bort och sätt etiketten igen när PR:en är klar (räknas mot taket).
 
 Beviset läses ur GitHub, aldrig antas (`scripts/ci_databas_behovs.bevis`): jobbet `databas` skriver notisen "Databaskedjan grön" med trädet och körningens id, men bara när alla delar kördes och är gröna. En senare körning på samma commit (PR-headen; på main PR:en som mergades in som exakt den commiten, `/commits/{sha}/pulls`) läser check runs med det obligatoriska namnet (`filter=all`), notisen (annotationerna), jobbet, körningen (`kontrakt.yml`, `pull_request`, samma head och repo) och körningens försök, där alla fem delar ska finnas en gång och vara gröna. Varje avvikelse eller fel ger inget bevis, och då körs kedjan (main) eller väntar på etiketten (PR). Natten frågar aldrig efter bevis och kör alltid hela kedjan. En squash-merge på main ger samma träd som PR:ens mergecommit när main inte har flyttat sig (kontrollerat för #1163: båda `3519b7fb`); har main flyttat sig är trädet ett annat och kedjan körs.
 
-Snabbspårets jobb har därför läsrätt till Actions och check runs (`actions: read`, `checks: read`) och jobbets token i steget som kör skriptet; inget annat jobb har mer än `contents: read`.
+Snabbspårets jobb har därför läsrätt till Actions, check runs och pull requests (`actions: read`, `checks: read`, `pull-requests: read`; den sista från 2026-12-08, utan den gav `/commits/{sha}/pulls` aldrig PR:en, och alla 69 push-körningar med kedjan 1–8 dec körde om den trots att 64 redan var gröna på PR:en) och jobbets token i steget som kör skriptet; inget annat jobb har mer än `contents: read`.
 
 En etikett som inte är `klar-for-merge` startar också en körning (GitHub kan inte filtrera på etikettens namn). Den avbryter inte en pågående körning utan köar bakom den (`concurrency`), och hittar då beviset om den pågående blev grön. En ny push och etiketten `klar-for-merge` avbryter som förut. När en push avbryter en körning blir den gamla headens `databas` rött med orsaken "avbruten", inte som ett fallet prov; grått (cancelled) eller överhoppat går inte utan att försvaga invarianten, eftersom auto-mergen (`merge_vakt.GRON`) och branch protection räknar `skipped` som grönt.
 
@@ -89,7 +92,7 @@ Ett nytt slutprov: lägg blocket sist i `selftest.sh` med `if hoppa NNN; then :;
 | Händelse | Databaskedjan |
 |---|---|
 | Natten (schedule på main) | Alltid hela kedjan. Röd natt pausar auto-mergen (`scripts/agarbeslut_verkstall.nattlage`) tills nästa gröna natt eller en grön omkörning. |
-| Pull request | Bara när PR:ens ändring (`HEAD^1..HEAD`) rör det kedjan läser, och då bara med etiketten `klar-for-merge` (annars rött, "väntar"), och inte om samma träd redan är grönt. |
+| Pull request | Bara när PR:ens ändring (`HEAD^1..HEAD`) rör det kedjan läser, och då bara i händelsen där etiketten `klar-for-merge` sätts (annars rött, "väntar"), högst 3 gånger per PR (sedan rött, "taket"; `kedja-extra` från Tobias ger en till), och inte om samma träd redan är grönt. |
 | Push till main | Samma regel för vad som rör kedjan, för pushens commit; ingen etikett krävs. Inte om när samma träd var grönt på PR:en. En push med flera commits, en force-push eller en okänd before-sha räknas som att kedjan behövs. |
 
 Regeln, i ordning (listan `DATABAS` i skriptet, med fil:rad för varje beroende):
@@ -106,7 +109,7 @@ Nästa steg, en ögonblicksbild av basen som PR:er återställer, är beskrivet 
 ## Tvinga fram en full körning
 
 - Vänta på natten, eller kör om den senaste nattkörningen i GitHub (Actions, Kontrakt, körningen med händelsen schedule, "Re-run all jobs").
-- På en PR: ändra en fil som kedjan läser och sätt etiketten `klar-for-merge`. En omkörning ("Re-run") av en grön PR-körning kör inte om delarna, eftersom trädet redan är grönt; en ny commit gör det. Kontrakt har med flit ingen `workflow_dispatch` (granskningen av 61da4290, B1).
+- På en PR: ändra en fil som kedjan läser och sätt etiketten `klar-for-merge` (ta bort och sätt igen om den redan sitter; högst 3 gånger per PR, sedan `kedja-extra` från Tobias). En omkörning ("Re-run") av en grön PR-körning kör inte om delarna, eftersom trädet redan är grönt; en ny commit gör det. Kontrakt har med flit ingen `workflow_dispatch` (granskningen av 61da4290, B1).
 - Lokalt: `sh tests/db/selftest.sh` mot en Postgres 16 med `PGHOST` och övriga `PG*` satta, som i jobbet. Det kör hela kedjan i ett svep; `SELFTEST_DEL=bas` eller `SELFTEST_DEL=slut-2` kör en del som i CI.
 
 ## Övriga
