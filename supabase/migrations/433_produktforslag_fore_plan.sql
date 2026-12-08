@@ -22,7 +22,7 @@
 --      (211) och äldre självtester i anropsstacken. Ägarens Proceed i Kommandobryggan ger också ett förslag först.
 --      Svepet zeus_produktforslag_svep_433 (eget cron-jobb zeus-produktforslag-svep-433, minut 41 varje timme) går igenom
 --      alla projekt i fasen som zeus_nasta_plan_hinder släpper: det beställer förslag där inget är godkänt och lägger
---      högst en plan per körning där förslaget är godkänt. Utan svepet skulle 230:s cron (ett projekt per körning, det
+--      högst en plan per körning där förslaget är godkänt, och bara när 364:s fördelare har en ledig byggplats. Utan svepet skulle 230:s cron (ett projekt per körning, det
 --      äldsta utan hinder) fastna på ett äldre projekt vars förslag väntar och låta yngre projekt vänta för alltid.
 --   2. Svaret. Triggern zeus_produktforslag_ur_uppdrag_433 läser projektledarens JSON-block (415:s zeus_roll_svar_415,
 --      som styrker att uppdraget lades av väckningen för samma projekt) och lägger förslaget med 431:s
@@ -36,7 +36,8 @@
 --      plankort (svar_av agarkort_408:...). 408 fångar felet och loggar det; kortet prövas sedan av punkt 5.
 --   5. Zeus godkänner en plan som följer förslaget (triggern zeus_agarbeslut_agarkort_plan_z433, efter 408 och 426 i
 --      namnordning, och när förslaget godkänns): projektet har ett godkänt förslag som besvarades före planeringen;
---      kortet kommer från zeus med kategorin riktning; planen kommer från ett planeringsuppdrag utan ägarens riktning;
+--      kortet kommer från zeus med kategorin riktning; planen kommer från ett planeringsuppdrag utan ägarens riktning
+--      och ersätter ingen godkänd eller spärrad plan (en omplanering prövas av 426 eller ägaren);
 --      baslinjen är godkänd och planen bygger på den (408:s två villkor); varje krav står i någon dels klart_nar; planen kostar högst förslagets kostnad minus planer som redan godkänts
 --      under förslaget, och ryms i 400:s budget och byggbudgeten; inga nya värdar eller kanalord jämfört med förslagets
 --      text (426:s ordlistor); inget nej, ingen styrning, inga nya krav och inget nytt mandat sedan förslaget godkändes;
@@ -85,7 +86,7 @@ begin
      or to_regclass('public.zeus_projekt_avsikt') is null or to_regclass('public.zeus_projekt_krav_innehall') is null
      or to_regclass('public.zeus_overstyrningar') is null or to_regclass('public.zeus_projekt_tillagg') is null
      or to_regclass('public.zeus_projektmandat') is null or to_regclass('public.zeus_malprofil') is null
-     or to_regclass('public.zeus_projektanalys') is null or to_regprocedure('public.zeus_nasta_plan_hinder(uuid)') is null then
+     or to_regclass('public.zeus_projektanalys') is null or to_regprocedure('public.zeus_fordelare_lediga_364()') is null or to_regprocedure('public.zeus_nasta_plan_hinder(uuid)') is null then
     raise exception '433 kräver 400, 408 och basens planering (zeus_nasta_plan_lagg, byggplaner, ägarbeslut). Ingenting ändrat.';
   end if;
   if exists (select 1 from pg_trigger where not tgisinternal and tgname in (
@@ -255,7 +256,9 @@ begin
     return null;
   end if;
   select coalesce(sum(pl.total_sek), 0) into v_anvant from zeus_byggplaner pl
-   where pl.project_id = p_projekt and pl.status in ('godkand', 'klar', 'sparrad') and pl.beslutad_at >= f.besvarad_at;
+   where pl.project_id = p_projekt and pl.beslutad_at >= f.besvarad_at
+     and (pl.status in ('godkand', 'klar', 'sparrad')
+          or (pl.status = 'ersatt' and exists (select 1 from zeus_agarbeslut y where y.byggplan_id = pl.id and y.svar = 'ja')));
   return jsonb_build_object('forslag_id', f.id, 'version', f.version, 'kostnad_sek', f.kostnad_sek, 'anvant_sek', v_anvant,
                             'kvar_sek', case when f.kostnad_sek is null then null else greatest(f.kostnad_sek - v_anvant, 0) end,
                             'besvarad_at', f.besvarad_at);
@@ -304,13 +307,14 @@ begin
   if zeus_produktforslag_i_sjalvtest_433(v_kontext) then
     return new;
   end if;
-  if exists (select 1 from zeus_produktforslag where project_id = v_pid and status = 'godkand') then
-    new.goal := new.goal || zeus_produktforslag_planmal_433(v_pid);
-    return new;
-  end if;
-  -- Undantagen: 367:s omplanering efter ett stopp och ägarens riktning (210:s mål, bara som prefix).
+  -- Undantagen: 367:s omplanering efter ett stopp och ägarens riktning (210:s mål, bara som prefix). Deras mål lämnas
+  -- orörda: 367 läser tillbaka sitt mål och nekar okänd text efter 363:s svarsformat, och båda prövas av 426 eller ägaren.
   if coalesce(current_setting('zeus.omplanering_367', true), '') = v_pid::text
      or new.goal like '[TEXTLÄGE] [BYGGPLAN ' || v_pid || '] ÄGARENS RIKTNING%' then
+    return new;
+  end if;
+  if exists (select 1 from zeus_produktforslag where project_id = v_pid and status = 'godkand') then
+    new.goal := new.goal || zeus_produktforslag_planmal_433(v_pid);
     return new;
   end if;
   begin
@@ -461,6 +465,12 @@ begin
   select * into t from agent_tasks where id = pl.foreslagen_av_task;
   if t.id is null or t.created_at < f.besvarad_at then
     return v_info || jsonb_build_object('hinder', 'planeringen började före ägarens ja på förslaget');
+  end if;
+  -- En omplanering (planen ersätter en godkänd eller spärrad plan) prövas av 426 eller ägaren, aldrig av 433:
+  -- annars går 433 förbi 426:s kedjetak och dess ägargrind för stopp som inte är tekniska.
+  if exists (select 1 from zeus_byggplaner y where y.project_id = pl.project_id and y.id <> pl.id
+               and y.status in ('godkand', 'sparrad')) then
+    return v_info || jsonb_build_object('hinder', 'planen ersätter en godkänd plan; omplaneringen prövas av 426 eller ägaren');
   end if;
   if position('ÄGARENS RIKTNING' in coalesce(t.goal, '')) > 0 then
     return v_info || jsonb_build_object('hinder', 'planeringsuppdraget bär ägarens riktning');
@@ -698,7 +708,8 @@ begin
   loop
     begin
       if exists (select 1 from zeus_produktforslag f where f.project_id = r.id and f.status = 'godkand') then
-        if v_plan is null then
+        -- Högst en plan per körning, och bara när 364:s fördelare har en ledig byggplats.
+        if v_plan is null and zeus_fordelare_lediga_364() > 0 then
           v_plan := zeus_nasta_plan_lagg(r.id, 'produktforslag_433_svep');
           if v_plan is not null then
             v_ut := v_ut || jsonb_build_object('project_id', r.id, 'planering', v_plan);

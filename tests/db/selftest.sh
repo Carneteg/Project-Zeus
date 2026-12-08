@@ -2965,10 +2965,11 @@ if hoppa 426; then :; elif ! sh "$DIR/teknisk_omplanering_426.sh" "$DB"; then ec
 # installerat först när 424:s SQL finns (driftordning 424, 425) (tests/db/projektledare_agerar_425.sh).
 if hoppa 425; then :; elif ! sh "$DIR/projektledare_agerar_425.sh" "$DB"; then echo "prov 425 misslyckades" >&2; fail=1; fi
 # 433: produktförslaget före nästa plan och förslagets ja i stället för 408:s plan-ja (Tobias 2026-12-08). På en egen
-# driftlik bas med 415, 424, 426 och 431 i driftordningen: självtestet 7/7 utan rader, beteendet 15/15 (förslag före
-# plan, ändra och nej, kraven i planeringens mål, Zeus godkänner en plan som följer förslaget, saknat krav, kostnad, värd
-# och kanal till ägaren, 408:s plan-ja nekas i fasen men inte med spärren av, rökprovet, notisen), gröna sviter förblir
-# gröna med spärren av och på, återställningen ger före-lägets schema och åtta mutationer fälls
+# driftlik bas med 415, 424, 426 och 431 i driftordningen: självtestet 7/7 utan rader, beteendet 20/20 (förslag före
+# plan, ändra och nej, kraven i planeringens mål, Zeus godkänner en plan som följer förslaget, saknat krav, kostnad,
+# baslinje, värd och kanal till ägaren, omplanering lämnas till 426, 408:s plan-ja nekas i fasen men inte med spärren av,
+# rökprovet, svepet, notisen), gröna sviter förblir gröna med spärren av och på, återställningen ger före-lägets schema
+# och tolv mutationer fälls
 # (tests/db/produktforslag_433.sh).
 if hoppa 433; then :; elif ! sh "$DIR/produktforslag_433.sh" "$DB"; then echo "prov 433 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.

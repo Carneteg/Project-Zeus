@@ -6,10 +6,10 @@
 # 419, med 382–418 sist som i drift) och installerar sedan 420 419 415 416 421 417 424 423 427 425 428 429 426 431 i
 # driftordningen (STATUS.json).
 # 1. 433 installeras; självtestet 7/7 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/produktforslag_433.sql, en transaktion som rullas tillbaka), 19 prov.
+# 2. Beteendet (tests/db/produktforslag_433.sql, en transaktion som rullas tillbaka), 20 prov.
 # 3. Inga självtester som var gröna före 433 blir röda, varken med spärren av eller på.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 433 igen ger 7/7.
-# 5. Mutationsprov: elva ändringar i 433 fälls av beteendet.
+# 5. Mutationsprov: tolv ändringar i 433 fälls av beteendet.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '433 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -19,7 +19,7 @@ REPO=$(cd "$DIR/../.." && pwd)
 M433="$REPO/supabase/migrations/433_produktforslag_fore_plan.sql"
 A433="$REPO/supabase/rollback/433_produktforslag_fore_plan.sql"
 P433="$DIR/produktforslag_433.sql"
-ANTAL=19
+ANTAL=20
 TMP=$(mktemp -d)
 MUT=""
 cleanup() {
@@ -172,4 +172,7 @@ mutera m10 "                   and strpos(coalesce(pl.motivering, ''), '[BASELIN
     return v_info" "                   ) and false then
     return v_info"
 mutera m11 "     or exists (select 1 from zeus_projektanalys a where a.project_id = pl.project_id and a.status in ('vantar_svar', 'justeras')) then" "     then"
-echo '433 OK: elva mutationer fälls av beteendet eller självtestet'
+mutera m12 "               and y.status in ('godkand', 'sparrad')) then
+    return v_info || jsonb_build_object('hinder', 'planen ersätter" "               and false) then
+    return v_info || jsonb_build_object('hinder', 'planen ersätter"
+echo '433 OK: tolv mutationer fälls av beteendet eller självtestet'

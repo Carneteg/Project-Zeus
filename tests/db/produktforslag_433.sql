@@ -188,8 +188,20 @@ update zeus_byggorder set status = 'granskas', pr_nummer = 4331, head_sha = repe
 update zeus_byggorder set status = 'godkand' where id = :'o7';
 select set_config('zeus.byggorder_fn','',true);
 select (select count(*) from zeus_agarnotis where project_id = :'pid' and typ = 'uppgift_klar' and ref_id = :'o7') as no7 \gset
+-- 7d. 367:s omplanering medan plan v1 är godkänd: målet får ingen 433-text (367 läser tillbaka det), och 433 godkänner
+-- inte planen som ersätter v1 (426 eller ägaren prövar en omplanering).
+select set_config('zeus.omplanering_367', :'pid', true);
+insert into agent_tasks (goal, workspace_id)
+values ('[TEXTLÄGE] [BYGGPLAN ' || :'pid' || '] [KLASS:skriva] [KRITISK] Omplanering (prov 433).', (select id from zeus_workspaces where slug = 'zeus'))
+returning position('(433)' in goal) = 0 as m7d \gset
+select set_config('zeus.omplanering_367', '', true);
+select pg_temp.plan(:'pid', jsonb_build_array(
+  pg_temp.del(1, 20, '["Sidan visar vattenstånd för tre badplatser", "Annonsintäkt 100 kr per månad"]'))) as k7d \gset
+select coalesce((select svar_av from zeus_agarbeslut where id = :'k7d'), '-') as sa7d, pg_temp.orsak(:'k7d') as o7d \gset
 rollback to savepoint v;
 select pg_temp.ok433(:'no7' = 1, 'notisen: del 1 godkänd ger en notis uppgift_klar');
+select pg_temp.ok433(:'m7d' and :'sa7d' not like 'produktforslag_433:%' and :'o7d' like '%ersätter en godkänd plan%',
+  'omplanering: 367:s mål utan 433-text, och 433 godkänner inte planen som ersätter v1 (' || :'o7d' || ')');
 
 -- 7b. Baslinjen justeras efter förslagets ja: en plan på den gamla baslinjen går till ägaren (408:s villkor).
 savepoint v;
