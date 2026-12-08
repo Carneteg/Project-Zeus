@@ -1,6 +1,6 @@
 {
   "id": "claude-kravprov-plan-20261208",
-  "vad": "Planen för förslag 1–3 (docs/zeus/KRAVPROV.md) och reservationerna 435–437. Ingen kod.",
+  "vad": "Planen för förslag 1–3 (docs/zeus/KRAVPROV.md) och reservationerna 436–438 (kravprovet flyttat från 435 till 438). Ingen kod.",
   "kedjesteg": "Kvalitet (K4 bygge)",
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic) på exakt head",
