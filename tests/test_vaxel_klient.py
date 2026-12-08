@@ -707,6 +707,74 @@ class AgentLoop(unittest.TestCase):
                 self.assertEqual(out["status"], "verification_failed")
                 self.assertEqual(len(self.sent), 1)
 
+    def test_project_manager_order_requires_a_separate_canonical_plan_id(self):
+        plan = "07aa854b-1111-2222-3333-444444444444"
+        decision = {"atgard": "bestall_byggorder", "mal": "Beställ del 4",
+                    "motivering": "Nästa del saknar order.", "kostnad_sek": 0,
+                    "uppfoljning_at": "2030-01-02T10:00:00Z"}
+        cases = [
+            ([{"kalla": "byggplan", "ref": plan + " — V5 del 4"}], False),
+            ([{"kalla": "byggplan", "ref": plan[:8]}], False),
+            ([{"kalla": "uppdrag", "ref": plan}], False),
+            ([{"kalla": "byggplan", "ref": plan.upper()}], False),
+            ([{"kalla": "uppdrag", "ref": TASK}, {"kalla": "byggplan", "ref": plan}], True),
+            ([{"kalla": "byggplan", "ref": plan + " — V5"}, {"kalla": "byggplan", "ref": plan}], True),
+        ]
+        for evidence, allowed in cases:
+            with self.subTest(evidence=evidence):
+                self.sent.clear()
+                summary = "```json\n" + json.dumps({**decision, "belagg": evidence}) + "\n```"
+                self.replies = [self._finish(summary), self._VERIFIED]
+                client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 8000)
+                out = agent.run_agent("Föreslå nästa interna åtgärd.", model_client=client,
+                                      max_verify_attempts=1,
+                                      project_manager_task={"task_id": TASK, "project_id": plan},
+                                      allowed_tool_names={"finish_task"})
+                self.assertEqual(out["status"], "completed" if allowed else "verification_failed")
+                self.assertEqual(len(self.sent), 2 if allowed else 1)
+                if not allowed:
+                    self.assertIn("fullständiga UUID", out["feedback"])
+
+    def test_project_manager_other_actions_keep_their_evidence_rules(self):
+        for action in ("avvakta", "lagg_om_plan", "kalla_in_specialist", "starta_om_korning"):
+            with self.subTest(action=action):
+                decision = {"atgard": action, "belagg": [{"kalla": "byggordrar", "ref": TASK}],
+                            "motivering": "En befintlig order behöver åtgärd.", "kostnad_sek": 0,
+                            "uppfoljning_at": "2030-01-02T10:00:00Z"}
+                summary = "```json\n" + json.dumps(decision) + "\n```"
+                self.assertIsNone(agent._project_decision_format_error(summary))
+
+    def test_woken_worker_passes_only_valid_plan_reference_to_verifier(self):
+        project = "33333333-4444-5555-6666-777777777777"
+        plan = "07aa854b-1111-2222-3333-444444444444"
+        decision = {"atgard": "bestall_byggorder", "mal": "Beställ del 4",
+                    "motivering": "Nästa del saknar order.", "kostnad_sek": 0,
+                    "uppfoljning_at": "2030-01-02T10:00:00Z"}
+        for ref, expected in ((plan + " — V5 del 4", "failed"), (plan, "completed")):
+            with self.subTest(ref=ref):
+                self.sent.clear()
+                summary = "```json\n" + json.dumps({**decision, "belagg": [
+                    {"kalla": "byggplan", "ref": ref}]}) + "\n```"
+                self.replies = [self._finish(summary), self._VERIFIED]
+                db = FakeDB()
+                db.rows["agent_tasks"] = [{"id": TASK, "status": "claimed", "claimed_by": "w1"}]
+                db.rows["zeus_workspaces"] = [{"id": WS, "slug": "zeus"}]
+                db.rows["zeus_installningar"] = [
+                    {"nyckel": "exekverare.via_vaxel", "varde": True},
+                    {"nyckel": "exekverare.standardklass", "varde": "research"}]
+                db.rows["zeus_klasser"] = [{"klass": "skriva", "max_tokens_tak": 8000}]
+                db.rows["agent_events"] = [{"task_id": TASK, "event_type": "projektledare_vackt",
+                                            "data": {"project_id": project}}]
+                task = {"id": TASK, "workspace_id": WS,
+                        "goal": f"[TEXTLÄGE] [KLASS:skriva] [PROJEKTLEDARE {project}] [KRITISK] Föreslå nästa steg."}
+                with mock.patch.dict(os.environ, {"SUPABASE_URL": "https://x.supabase.co",
+                                                 "SUPABASE_SERVICE_ROLE_KEY": "k"}), \
+                     mock.patch.object(worker, "sync_reports"), \
+                     mock.patch.object(worker, "make_abort_check", return_value=lambda: False):
+                    worker.run_task(db, "w1", task, 5)
+                self.assertEqual(db.rows["agent_tasks"][0]["status"], expected)
+                self.assertEqual(len(self.sent), 2 if expected == "completed" else 1)
+
     def test_authoritative_evidence_is_refreshed_for_the_verifier(self):
         self.replies[:] = [
             {"content": [{"type": "tool_use", "id": "toolu_1", "name": "finish_task",

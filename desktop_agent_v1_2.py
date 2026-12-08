@@ -1934,6 +1934,17 @@ def _project_decision_format_error(summary):
     missing = sorted(required.difference(decision))
     if missing:
         return "Beslutsförslagets JSON-block saknar fält: " + ", ".join(missing)
+    if decision.get("atgard") == "bestall_byggorder":
+        evidence = decision.get("belagg")
+        if not isinstance(evidence, list) or not any(
+            isinstance(item, dict)
+            and item.get("kalla") == "byggplan"
+            and isinstance(item.get("ref"), str)
+            and re.fullmatch(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", item["ref"])
+            for item in evidence
+        ):
+            return ("Beslutsförslaget måste ha ett separat belägg med kalla byggplan och ref som enbart "
+                    "byggplanens fullständiga UUID, utan förklarande text.")
     return None
 
 
@@ -1954,6 +1965,7 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
             "for this database-issued task. Assess this proposal for the next internal action. "
             "Check its fenced JSON, action, cited references against the supplied project evidence, "
             "reason, cost and follow-up time. A previous text-only attempt may precede this submission. "
+            "For bestall_byggorder, require a byggplan evidence item whose ref is only the complete plan UUID. "
             "The database evaluates the submitted proposal and its mandate after verification. "
             "Persistence, execution, publication and an order are not deliverables of this call. "
             "Reject unsupported claims, missing evidence and incomplete or invalid proposals."
