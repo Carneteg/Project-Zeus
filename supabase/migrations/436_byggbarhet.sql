@@ -9,9 +9,10 @@
 --   1. Inställningen byggbarhet.aktiv (bool, av). Av: ingenting ändras i kedjan.
 --   2. zeus_byggdel_obyggbar_regler_436(jsonb) (immutable, sql), bakom spärren zeus_byggdel_obyggbar_436(jsonb): går igenom delens klart-när och listar alla rader som byggaren
 --      inte kan uppfylla, på en gång (R3):
---        a. raden kräver en commit-SHA (commit-SHA, commit-hash, 40 tecken eller 40 hexadecimala tecken);
---        b. raden beror på något som händer efter bygget eller utanför det: merge, drift, produktion, förhandsvisning
---           eller ägarens svar;
+--        a. raden kräver commitens egen SHA (commit-SHA, commit SHA, commitens hash, SHA för den här commiten); en fast
+--           SHA som indata i ett prov är byggbar;
+--        b. raden beror på något som händer efter bygget eller utanför det: merge, Vercels förhandsvisning, ägarens svar,
+--           eller drift och produktion på en rad som inte är ett prov (test, enhetstest, prov);
 --        c. radens första sökväg (subjektet) ska finnas, skapas, ändras, innehålla, ange eller länka något, men står
 --           varken i delens sökvägar, antaganden, nya filer eller tidigare delars nya filer ("finns kvar" räknas inte).
 --      Kontrollen gäller där 250:s kallhinder gäller: planer som ett planeringsuppdrag föreslog eller som 250 planerat
@@ -21,7 +22,7 @@
 --   3. zeus_byggdel_kallhinder (en exakt textinsättning, efter 250:s ogiltig_sokvag): när 2 ger en text blir den delens
 --      hinder ("obyggbar: …"). Delen väntar då som vid andra kallhinder, och omplaneringen får hindret, i stället för att
 --      en order läggs och byggaren stoppar.
---   4. zeus_selftest_byggbarhet_436(): sex prov utan data; skriver ingenting.
+--   4. zeus_selftest_byggbarhet_436(): sju prov utan data; skriver ingenting.
 -- Ersätter (md5(pg_get_functiondef), lika med driftens 2026-12-08):
 --   zeus_byggdel_kallhinder(uuid,jsonb)   8a04906de3a98472c84791bbf06d4990 (429) -> se kvittot efter drift
 -- Rör inte 250:s, 429:s eller 433:s funktioner. 250:s och 429:s självtest bär textstycken som 436 lämnar orörda.
@@ -89,13 +90,13 @@ as $fn$
            case
              -- Ordgränser skrivs ut (blanksteg och skiljetecken), så att å, ä och ö räknas lika i varje lokal.
              -- Beteendeprovet på #1447: en fast 40-teckens SHA som indata i ett prov är byggbar; bara commitens egen SHA nekas.
-             when rad ~* 'commit-?(sha|hash)'
+             when rad ~* '(commit(ens)?[- ]?(sha|hash)|(sha|hash)(en)? (för|av|på) (den här |denna )?commit(en)?)'
                then 'kräver en commit-SHA, som inte kan stå i samma ändring som skapar commiten'
              -- Lokal förhandsvisning är byggbar; bara Vercels förhandsvisning nekas.
              when rad ~* '(vercel[- ]?preview|preview-?(url|adress)|[fF]örhandsvisning(en)? (på|i|hos) vercel|vercel-?förhandsvisning|efter (en |att )?merge|är mergad|mergats|[äÄ]garen (har )?(godkänt|svarat|bekräftat|sagt)|(^|[\s(])tobias([\s,.;:)]|$))'
                then 'beror på något som händer efter bygget eller utanför det (merge, drift, förhandsvisning eller ägarens svar)'
              -- Drift och produktion nekas bara när raden inte är ett prov: "ett enhetstest visar att fel inte når produktion" är byggbart.
-             when rad ~* '(^|[\s(])(i|når|nå|ute i) (produktion|drift)(en)?([\s,.;:)]|$)' and rad !~* '(test|prov)'
+             when rad ~* '(^|[\s(])(i|når|nå|ute i) (produktion|drift)(en)?([\s,.;:)]|$)' and rad !~* '(^|[^a-zåäöA-ZÅÄÖ])(enhets|e2e-)?(test|prov)(et|en|er|erna|na|s)?([^a-zåäöA-ZÅÄÖ]|$)'
                then 'beror på något som händer efter bygget eller utanför det (merge, drift, förhandsvisning eller ägarens svar)'
              when s.subjekt is not null
                   and rad !~* 'finns kvar'
@@ -177,7 +178,9 @@ declare
                   "Funktionen ändras inte i produktionskoden",
                   "README.md finns kvar oförändrad",
                   "package.json innehåller skriptet test",
-                  "Sidan visar priset i produktion"], "antaganden": ["package.json"]}';
+                  "Sidan visar priset i produktion",
+                  "docs/ny.md anger en 40 teckens commit SHA",
+                  "Sidan är i produktion och testad"], "antaganden": ["package.json"]}';
   -- Beteendeprovet på #1447 (exakt 9c09f214, 4/7): tre giltiga lokala kriterier som inte får nekas.
   lokalt constant jsonb := '{"nr": 3, "sokvagar": ["src/", "tests/"],
     "klart_nar": ["tests/forhandsvisning.test.js är ett enhetstest av lokal förhandsvisning och är grönt",
@@ -203,6 +206,8 @@ begin
   ok := r like '%"Sidan visar priset i Vercel Preview" beror på%' and r like '%"Ägaren har godkänt texten" beror på%'
         and r like '%lib/b.js står inte bland delens sökvägar eller nya filer%' and r not like '%src/a.js%'
         and r like '%"Sidan visar priset i produktion" beror på%'
+        and r like '%"docs/ny.md anger en 40 teckens commit SHA" kräver en commit-SHA%'
+        and r like '%"Sidan är i produktion och testad" beror på%'
         and r not like '%Titeln%' and r not like '%produktionskoden%' and r not like '%README.md%' and r not like '%package.json%';
   detalj := coalesce(r, 'null'); return next;
   r := zeus_byggdel_obyggbar_regler_436(lokalt);
