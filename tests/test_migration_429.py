@@ -91,9 +91,11 @@ class Migration429(unittest.TestCase):
         self.assertIn("89d32dab1df9ac4683614522280b44b6", ater)
 
     def test_listorna(self):
-        self.assertIn("429", STATUS["ej_i_drift"])
-        self.assertNotIn("429", STATUS["i_drift"])
+        self.assertNotIn("429", STATUS["ej_i_drift"])
+        self.assertIn("429", STATUS["i_drift"])
         ordning = STATUS["driftordning"]["429"]
+        self.assertIn("Driftsatt 2026-12-08 08:15 UTC av zeus-drift-godkand", ordning)
+        self.assertIn("Självtest i drift: zeus_selftest_antaganden_fritext_429 5/5", ordning)
         self.assertRegex(ordning, r"Advisors väntas bli 26/0/169/1 från 26/0/169/1")
         self.assertIn(FORE, ordning)
         self.assertIn("Kräver 250 och 425 i drift", ordning)
