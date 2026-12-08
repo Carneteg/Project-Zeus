@@ -1,0 +1,18 @@
+{
+  "id": "claude-byggbarhet-436-20261208",
+  "vad": "Förslag 2: byggbarhetskontroll innan en order läggs (migration 436).",
+  "kedjesteg": "K4 bygge (färre stopp)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "reserverad",
+  "skrivomrade": "supabase/migrations/436_byggbarhet.sql, supabase/rollback/436_byggbarhet.sql, tests/db/selftest_436.sh, supabase/migrations/STATUS.json, docs/zeus/KRAVPROV.md",
+  "klart": "436 i drift med byggbarhet.aktiv = false; självtestet visar att Vattens och Pants stoppade ordrar (exakt SHA, text som inte går att ta fram) hade nekats.",
+  "beroenden": [
+    "claude-kravprov-435-20261208"
+  ],
+  "kraver_tobias": "Nej för bygget (Tobias val 2026-12-08: \"Förslag 1–3\"). Drift-ja enligt stående drift-ja utanför C-listan; ny RLS gör migrationen C-listad och kräver summabundet ja.",
+  "lage": "Reserverad 2026-12-08.",
+  "gren": "claude/byggbarhet-436",
+  "pr": null
+}
