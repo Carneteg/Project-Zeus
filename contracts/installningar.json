@@ -2690,6 +2690,22 @@
       "anmarkning": "Byggplanernas pott: 500 kr (0–1000, 0 = av; Tobias 2026-12-07, 428). Så mycket får Opus i klassen skriva kosta per arbetsyta och Stockholmsdygn för byggplaner ([BYGGPLAN …], också ägarens riktning), räknat ur zeus_vaxel_log. När potten är nådd skickar arbetaren inte kritisk för byggplanen och en toppreservation för Opus nekas. Loopskydd: kritisk.kr_per_dygn för allt annat och högst ett planeringsuppdrag per projekt och dygn. En oläslig inställning ger 0. Inom det gemensamma månadstaket."
     },
     {
+      "id": "produktforslag.aktiv",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "produktforslag.aktiv"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "produktforslag.aktiv"
+      },
+      "angra": true,
+      "status": "migration 431",
+      "sites": "att_bygga",
+      "anmarkning": "Produktförslagsfasen (431, idékö 45, Tobias 2026-12-08). Av från start: inget nytt produktförslag och ingen ny fråga till ägaren. Vilka projekt som kräver ett godkänt förslag före byggplanen avgörs av 433, som kräver Tobias ja."
+    },
+    {
       "id": "projektledare.kr_per_dygn",
       "omrade": "utredning",
       "kalla": {
