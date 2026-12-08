@@ -80,8 +80,8 @@ def main(argv=None):
         ap.error("--vecka ska vara ÅÅÅÅ-Wvv")
     try:
         rader = las(a.fil)
-    except ValueError as e:
-        print("Loggen har fel: %s" % e, file=sys.stderr)
+    except (ValueError, OSError) as e:
+        print("Loggen har fel eller kan inte läsas: %s" % e, file=sys.stderr)
         return 1
     veckor = per_vecka(rader)
     if a.vecka:

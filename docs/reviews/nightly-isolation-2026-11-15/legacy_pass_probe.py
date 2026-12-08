@@ -323,6 +323,12 @@ def main():
                 # legacy consumers measured here. It is tested on its own production-shaped base
                 # (tests/db/projektledare_agerar_425.sh).
                 continue
+            if number == 434:
+                # 434 (self-diagnosis when a project stands still) requires 363's zeus_kritisk_kvar (deferred above) and
+                # 404's and 425's objects (skipped above), so its check at the top stops in this probe. It only adds its own
+                # table, view, diagnosis and a ten-minute sweep, not the three legacy consumers measured here. It is tested
+                # on its own production-shaped base (tests/db/stillestand_434.sh).
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path

@@ -228,7 +228,7 @@ begin
   if v_rorelse is not null and p_nu - v_rorelse < make_interval(mins => v_min) then
     return r || jsonb_build_object('still', false);
   end if;
-  r := r || jsonb_build_object('still', true, 'sedan', coalesce(v_rorelse, now()));
+  r := r || jsonb_build_object('still', true, 'sedan', coalesce(v_rorelse, p_nu));
 
   -- 1–3: det som ägaren avgör. Ingen fälla, bara väntan.
   if coalesce((zeus_installning('nodstopp') #>> '{}')::boolean, false) then
