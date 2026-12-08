@@ -121,7 +121,7 @@ class Migration433(unittest.TestCase):
         kropp = SQL[start:SQL.index("end $$;", start)]
         for del_ in ("zeus_nasta_plan_hinder(p.id) is null", "zeus_produktforslag_galler_433(p.id)",
                      "zeus_produktforslag_bestall_433(r.id, 'svep')", "zeus_nasta_plan_lagg(r.id, 'produktforslag_433_svep')",
-                     "if v_plan is null then"):
+                     "if v_plan is null and zeus_fordelare_lediga_364() > 0 then"):
             self.assertIn(del_, kropp)
         self.assertIn("perform cron.unschedule('zeus-produktforslag-svep-433');", ROLLBACK)
 
