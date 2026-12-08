@@ -42,10 +42,13 @@ def oppna(binar, url, budget_s, ua, *, playwright=None, klocka=time.monotonic, v
     vantar = {} if vantar is None else vantar
     felrader = [] if felrader is None else felrader
     dom = None
-    slut = klocka() + budget_s
+    start = klocka()
+    slut = start + budget_s  # sätts om när sidan finns: webbläsarens start räknas inte in i sidans budget
 
     def kvar_ms():
         return max(1, int((slut - klocka()) * 1000))
+
+    uppe_s = 0.0
 
     with playwright() as pw:
         webblasare = pw.chromium.launch(executable_path=binar, headless=True,
@@ -53,13 +56,17 @@ def oppna(binar, url, budget_s, ua, *, playwright=None, klocka=time.monotonic, v
                                               '--disable-extensions'])
         try:
             sida = webblasare.new_context(user_agent=ua).new_page()
+            uppe_s = klocka() - start
+            slut = klocka() + budget_s
             sida.on('request', lambda r: vantar.__setitem__(r, vard(r.url)))
             sida.on('requestfinished', lambda r: vantar.pop(r, None))
             sida.on('requestfailed', lambda r: vantar.pop(r, None))
             sida.on('pageerror', lambda e: felrader.append(fel_rad(e)))
             try:
                 sida.goto(url, wait_until='commit', timeout=kvar_ms())
-            except Exception:  # Själva adressen svarade inte inom budgeten.
+            except Exception as exc:  # Själva adressen svarade inte inom budgeten.
+                felrader.append(f'[webblasare] sidan öppnades inte: {type(exc).__name__} (start {uppe_s:.1f} s, '
+                                f'budget {budget_s:.0f} s)')
                 return None, felrader, sorted(set(vantar.values()))[:MAX_VARDAR]
             vilade = False
             for lage in ('load', 'networkidle'):

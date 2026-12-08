@@ -1254,6 +1254,7 @@ class WebblasareDom(unittest.TestCase):
         from cloud import webblasare_dom as wd
         nu = [0.0]
         handelser = {}
+        goto_tid = []
 
         class Anrop:
             def __init__(self, url):
@@ -1264,6 +1265,7 @@ class WebblasareDom(unittest.TestCase):
                 handelser[namn] = f
 
             def goto(self, url, wait_until, timeout):
+                goto_tid.append(timeout)
                 self.hav = Anrop('https://gw.havochvatten.se/x')
                 smhi = Anrop('https://opendata-download-metfcst.smhi.se/y')
                 for a in (Anrop(url), self.hav, smhi):
@@ -1294,7 +1296,10 @@ class WebblasareDom(unittest.TestCase):
 
         class PW:
             def __enter__(self):
-                return type('P', (), {'chromium': type('C', (), {'launch': lambda _, **kw: Webblasare()})()})()
+                def launch(_, **kw):
+                    nu[0] += 20  # en långsam start ska inte äta sidans budget
+                    return Webblasare()
+                return type('P', (), {'chromium': type('C', (), {'launch': launch})()})()
 
             def __exit__(self, *a):
                 return False
@@ -1307,6 +1312,7 @@ class WebblasareDom(unittest.TestCase):
         self.assertEqual(fel, ['[pageerror] Uncaught TypeError: x'])
         self.assertIsNotNone(pp.OHANTERAT.search(fel[0]))
         self.assertTrue(Webblasare.stangd)
+        self.assertEqual(goto_tid, [15000])
 
     def test_webblasare_som_kastar_ger_kod_och_orsak(self):
         from cloud import webblasare_dom as wd
