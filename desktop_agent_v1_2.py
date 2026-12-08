@@ -2638,13 +2638,17 @@ def _run_agent(
                     "summary": args["summary"],
                     "task_state": task_state,
                 }
+            summary = args.get("summary")
             regelbrist = None
             if plan_regelkontroll is not None:
                 try:
-                    if re.match(r"^\[TEXTLÄGE\] \[OMPLANERA [0-9a-f-]{36}\]", goal):
-                        regelbrist = _granska_omplanering_250(args.get("summary"), plan_regelkontroll)
+                    if not isinstance(summary, str):
+                        regelbrist = "FAILED: Lämna hela planförslaget som en textsträng i finish_task.summary."
+                        summary = ""  # Inget textresultat att spara om alla rättningsförsök tar slut.
+                    elif re.match(r"^\[TEXTLÄGE\] \[OMPLANERA [0-9a-f-]{36}\]", goal):
+                        regelbrist = _granska_omplanering_250(summary, plan_regelkontroll)
                     else:
-                        regelbrist = plan_regelkontroll(args["summary"])
+                        regelbrist = plan_regelkontroll(summary)
                 except Exception as exc:
                     # The rule check is code and should never fail; if it does,
                     # the independent verifier still runs as before.
@@ -2716,11 +2720,11 @@ def _run_agent(
                 emit("verification_exhausted", {
                     "attempts": task_state["verification_attempts"],
                     "feedback": verification["feedback"],
-                    "summary": args["summary"],
+                    "summary": summary,
                 })
                 return {
                     "status": "verification_failed",
-                    "summary": args["summary"],
+                    "summary": summary,
                     "feedback": verification["feedback"],
                     "verification_exhausted": True,
                     "task_state": task_state,

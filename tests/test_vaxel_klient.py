@@ -886,6 +886,48 @@ class AgentLoop(unittest.TestCase):
         self.assertIn(("agent_verification_failed", {"attempt": 1, "feedback": f"FAILED: {reason}"}), events)
         self.assertIn(("agent_completed", {"summary": "Rättad plan", "verification_attempt": 2}), events)
 
+    def test_planners_can_correct_missing_or_nontext_summary(self):
+        good = 'Motivering.\n```json\n{"delar": [{"nr": 4}]}\n```'
+        for marker in ("BYGGPLAN", "OMPLANERA"):
+            for arguments in ({}, {"summary": None}, {"summary": {"delar": []}}):
+                with self.subTest(marker=marker, arguments=arguments):
+                    self.sent.clear()
+                    bad = self._finish(None)
+                    bad["content"][0]["input"] = arguments
+                    self.replies[:] = [bad, self._finish(good), self._VERIFIED]
+                    task, events = self._run_planner(marker)
+                    self.assertEqual((task["status"], task["result"]), ("completed", good))
+                    self.assertEqual(len(self.sent), 3)
+                    failures = [p for k, p in events if k == "agent_verification_failed"]
+                    self.assertEqual([p["attempt"] for p in failures], [1])
+                    self.assertIn("finish_task.summary", failures[0]["feedback"])
+                    correction = json.dumps(self.sent[1]["request"]["messages"], ensure_ascii=False)
+                    self.assertIn(failures[0]["feedback"], correction)
+                    self.assertIn(f"AGENT SUMMARY:\n{good}\n", self.sent[2]["request"]["messages"][0]["content"])
+
+    def test_planners_exhaust_malformed_summaries_without_saving_a_plan(self):
+        for marker in ("BYGGPLAN", "OMPLANERA"):
+            with self.subTest(marker=marker):
+                self.sent.clear()
+                missing = self._finish(None)
+                del missing["content"][0]["input"]["summary"]
+                self.replies[:] = [self._finish({"delar": []}), self._finish(None), missing]
+                task, events = self._run_planner(marker)
+                self.assertEqual((task["status"], task["result"]), ("failed", ""))
+                self.assertTrue(task["error"].startswith("[planverifiering_uttomd] "))
+                self.assertEqual(len(self.sent), 3)
+                exhausted = [p for k, p in events if k == "agent_verification_exhausted"]
+                self.assertEqual([(p["attempts"], p["summary"]) for p in exhausted], [(3, "")])
+                self.assertIn("finish_task.summary", exhausted[0]["feedback"])
+
+    def test_budget_refusal_stops_planner_summary_correction(self):
+        self.replies[:] = [self._finish(None), self._vaxelfel(402, b'{"fel":"budget_sparr"}')]
+        task, events = self._run_planner("OMPLANERA")
+        self.assertEqual(task["status"], "failed")
+        self.assertIn("402 budget_sparr", task["error"])
+        self.assertEqual(len(self.sent), 2)
+        self.assertFalse(any(k == "agent_verification_exhausted" for k, _ in events))
+
     def test_replanning_corrects_the_closing_fence_before_independent_verification(self):
         good = 'Kort motivering.\n```json\n{"delar": [{"nr": 2, "titel": "Visa mättid"}]}\n```'
         bad = good[:-2]
