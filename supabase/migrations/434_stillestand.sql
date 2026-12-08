@@ -449,7 +449,7 @@ begin
         -- emellan väntar projektledaren till nästa midnatt igen.
         if d ->> 'atgard' = 'vanta_till' then
           update zeus_projektledare_arbete_390 a
-             set nasta_at = (d ->> 'vanta_till')::timestamptz, updated_at = p_nu
+             set nasta_at = greatest(a.nasta_at, (d ->> 'vanta_till')::timestamptz), updated_at = p_nu
            where a.project_id = r.project_id and a.lage = 'vantar_tid' and a.task_id is null
              and a.orsak in ('inget_godkant_beslut', '377_vantar') and a.nasta_at < (d ->> 'vanta_till')::timestamptz;
           update zeus_stillestand set vanta_till = (d ->> 'vanta_till')::timestamptz,

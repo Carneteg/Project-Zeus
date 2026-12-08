@@ -158,7 +158,9 @@ PY
 mutera m1 "and x.ansvarig in ('claude', 'codex') and x.kalla <> 'stillestand'" "and x.ansvarig in ('codex') and x.kalla <> 'stillestand'"
 mutera m2 "    if z.id is not null and z.uppdaterad_at < p_nu - make_interval(mins => v_min) then" "    if z.id is not null then"
 mutera m3 "     and v_fel is not null and v_fel[1] like '%ingen_modell%kvot%' then" "     and false then"
-mutera m4 "           set nasta_at = greatest(a.nasta_at, (d ->> 'vanta_till')::timestamptz), updated_at = p_nu" "           set updated_at = p_nu"
+mutera m4 "        update zeus_projektledare_arbete_390 a
+           set nasta_at = greatest(a.nasta_at, (d ->> 'vanta_till')::timestamptz), updated_at = p_nu" "        update zeus_projektledare_arbete_390 a
+           set updated_at = p_nu"
 mutera m5 "      v_kall := zeus_byggdel_kallhinder(pl.id, d);" "      v_kall := null;"
 mutera m6 "          'klass', 'info', 'kalla', 'stillestand'," "          'klass', 'arbete', 'kalla', 'stillestand',"
 mutera m7 "  if v_rorelse is not null and p_nu - v_rorelse < make_interval(mins => v_min) then" "  if v_rorelse is not null and p_nu - v_rorelse < interval '1 minute' then"
@@ -167,6 +169,6 @@ mutera m9 "  if not coalesce((zeus_installning('stillestand.aktiv') #>> '{}')::b
 mutera m10 "      if e.id is not null and e.orsak = d ->> 'orsak' and e.hinder is not distinct from d ->> 'hinder'" "      if e.id is not null and false and e.hinder is not distinct from d ->> 'hinder'"
 mutera m11 "      if coalesce((d ->> 'arbetar')::boolean, false) then" "      if false then"
 mutera m12 "                      and ev.data ->> 'orsak' = 'ordinarie_byggko_saknar_korbar_del')) then" "                      and false)) then"
-mutera m14 "             set nasta_at = (d ->> 'vanta_till')::timestamptz, updated_at = p_nu" "             set updated_at = p_nu"
+mutera m14 "             and a.orsak in ('inget_godkant_beslut', '377_vantar') and a.nasta_at < (d ->> 'vanta_till')::timestamptz;" "             and false;"
 mutera m13 "            update zeus_arende set status = 'lost', lost_av = 'zeus', stangd_at = p_nu, uppdaterad_at = p_nu," "            update zeus_arende set status = 'lost', stangd_at = p_nu, uppdaterad_at = p_nu,"
 echo '434 OK: fjorton mutationer fälls'
