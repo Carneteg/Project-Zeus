@@ -112,12 +112,14 @@ class Migration431(unittest.TestCase):
         self.assertTrue(ROLLBACK.rstrip().endswith("commit;"))
 
     def test_listorna(self):
-        self.assertIn("431", STATUS["ej_i_drift"])
-        self.assertNotIn("431", STATUS["i_drift"])
+        self.assertNotIn("431", STATUS["ej_i_drift"])
+        self.assertIn("431", STATUS["i_drift"])
         ordning = STATUS["driftordning"]["431"]
         self.assertIn("Advisors väntas bli 26/0/172/1 från 26/0/169/1", ordning)
         self.assertIn("C-listad", ordning)
         self.assertIn("väntat 7/7", ordning)
+        self.assertIn("Driftsatt 2026-12-08 ", ordning)
+        self.assertIn("zeus_selftest_produktforslag_431 7/7", ordning)
         self.assertEqual(RESERVATION["nummer"], 431)
         self.assertEqual(RESERVATION["agare"], "claude")
         self.assertEqual(RESERVATION["gren"], "claude/produktforslag-431")
