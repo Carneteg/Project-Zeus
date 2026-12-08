@@ -97,7 +97,10 @@
     "zeus_modellanslutningar_lista": null,
     "zeus_modellanslutning_atgard": "rpc/zeus_modellanslutning_atgard.args.schema.json",
     "zeus_baslinje_kostnad_332": "rpc/zeus_baslinje_kostnad_332.args.schema.json",
-    "zeus_projektmandat_tillagg_lagg": "rpc/zeus_projektmandat_tillagg_lagg.args.schema.json"
+    "zeus_projektmandat_tillagg_lagg": "rpc/zeus_projektmandat_tillagg_lagg.args.schema.json",
+    "zeus_produktforslag_svara": "rpc/zeus_produktforslag_svara.args.schema.json",
+    "zeus_produktforslag_fraga_svara": "rpc/zeus_produktforslag_fraga_svara.args.schema.json",
+    "zeus_agarnotis_last": "rpc/zeus_agarnotis_last.args.schema.json"
   },
   "functions": {
     "nyckelkontroll": "nyckelkontroll/request.schema.json",
@@ -213,7 +216,10 @@
     "zeus_byggplaner",
     "zeus_pagar_nu",
     "zeus_sjalvstandighet_dygn",
-    "zeus_projekt_leveranskvitton"
+    "zeus_projekt_leveranskvitton",
+    "zeus_produktforslag",
+    "zeus_produktforslag_fraga",
+    "zeus_agarnotis"
   ],
   "forbidden": [
     "zeus_secrets",

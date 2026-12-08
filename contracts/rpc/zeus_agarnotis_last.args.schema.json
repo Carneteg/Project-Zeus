@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_agarnotis_last.args.v1.json",
+  "title": "RPC zeus_agarnotis_last(): markera notiser lästa (431)",
+  "description": "Bara ägaren. p_notis null markerar alla olästa.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "p_notis"
+  ],
+  "properties": {
+    "p_notis": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+  }
+}
