@@ -315,7 +315,7 @@ class Migration426(unittest.TestCase):
         text = STATUS["driftordning"]["426"]
         sql = hashlib.sha256((MIGRATIONER / NAMN).read_bytes()).hexdigest()
         rb = hashlib.sha256((ROOT / "supabase/rollback" / NAMN).read_bytes()).hexdigest()
-        self.assertTrue(text.startswith("Ej i drift."))
+        self.assertFalse(text.startswith("Ej i drift."))
         self.assertIn("SQL sha256 " + sql, text)
         self.assertIn("återställningen " + rb, text)
         self.assertIn("zeus_selftest_teknisk_plan_426(); väntat 7/7", text)
