@@ -1,0 +1,187 @@
+-- 435: beteendeprovet (tests/db/kritisk_omforsok_435.sh kör filen i en transaktion som rullas tillbaka, med 409 och 435
+-- installerade). Varje del skriver "435 OK: ..." eller stoppar med ett fel. Inga nycklar, inga anrop utåt.
+-- Fixturerna skriver bara det som ett nekat planeringsuppdrag lämnar efter sig: uppdraget, nekandet och ett klart anrop
+-- (356:s nekade format kräver ett modellsvar). Inget prov räknar anropet som utfall.
+\set ON_ERROR_STOP 1
+set client_min_messages = notice;
+begin;
+
+update zeus_installningar set varde = 'true' where nyckel = 'bygge.planera_auto';
+alter table board_projects disable trigger board_projects_cap;
+update board_projects set status = 'pausad' where status = 'aktiv';
+delete from agent_events where event_type = 'modellval';
+
+create function pg_temp.projekt(p_namn text)
+returns uuid language plpgsql as $$
+declare
+  pid uuid; ide uuid;
+  v_slug text := 'p435-' || left(md5(p_namn || clock_timestamp()::text), 10);
+begin
+  perform set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}', true);
+  insert into board_projects (name, thesis, status, phase, next_action, slug)
+  values (p_namn, 'Fixtur för prov 435.', 'aktiv', 'Bygge', 'Prov 435.', v_slug) returning id into pid;
+  perform set_config('request.jwt.claims', '', true);
+  insert into zeus_ideer (workspace_id, titel, kort, kalla, status, project_id)
+  values ((select id from zeus_workspaces where slug = 'zeus'), p_namn, '{"sammanfattning":"Fixtur för prov 435."}'::jsonb,
+          'tobias', 'godkand', pid) returning id into ide;
+  insert into zeus_projektmandat (project_id, ide_id, budget_bygge_sek, budget_verktyg_sek, budget_annonser_sek, mandat,
+                                  kommentar, kalla, acceptanskriterier)
+  values (pid, ide, 500, 0, 0, '{publicera}', 'Fixtur för prov 435.', 'import', null);
+  update board_projects set created_at = now() - interval '2 days' where id = pid;
+  return pid;
+end $$;
+
+-- Ett planeringsuppdrag vars förslag nekades som pantinsamlingens f77dda35: klara Opus-anrop och 185:s numreringsspärr.
+create function pg_temp.nekat(pid uuid, p_kritisk boolean, p_via text default 'planera', p_alder interval default '30 minutes',
+                               p_lev text default 'anthropic', p_mod text default 'claude-opus-5-5')
+returns uuid language plpgsql as $$
+declare
+  t uuid;
+  ws uuid := (select id from zeus_workspaces where slug = 'zeus');
+begin
+  insert into agent_tasks (goal, status, workspace_id)
+  values ('[TEXTLÄGE] [BYGGPLAN ' || pid || '] [KLASS:skriva] ' || case when p_kritisk then '[KRITISK] ' else '' end
+          || 'Prov 435.', 'pending', ws) returning id into t;
+  insert into agent_events (task_id, event_type, data, created_at)
+  values (t, 'byggplan_planering', jsonb_build_object('project_id', pid, 'via', p_via), now() - p_alder);
+  insert into zeus_vaxel_log (workspace_id, task_id, klass, provider, model, status, kostnad_sek, exekverare)
+  values (ws, t, 'skriva', p_lev, p_mod, 'reserverad', 0.5, 'selftest');
+  update zeus_vaxel_log set status = 'klar', kostnad_sek = 0.5, tokens_in = 10, tokens_out = 10 where task_id = t;
+  insert into agent_events (task_id, event_type, data)
+  values (t, 'byggplan_forslag_nekat', '{"orsak": "zeus_spärr: delarna numreras 1, 2, 3 … i ordning (del 1 har nr 4)"}'::jsonb);
+  update agent_tasks set status = 'failed',
+         error = 'Planeringsförslaget nekades (356): zeus_spärr: delarna numreras 1, 2, 3 … i ordning (del 1 har nr 4)',
+         created_at = now() - p_alder, completed_at = now() - p_alder + interval '5 minutes'
+   where id = t;
+  return t;
+end $$;
+
+create function pg_temp.ranking(p_provider text, p_model text)
+returns void language sql as $$
+  insert into agent_events (event_type, data, created_at)
+  values ('modellval', jsonb_build_object('phase', 'ranking', 'klass', 'skriva', 'locked', false,
+                                         'workspace_id', (select id from zeus_workspaces where slug = 'zeus'),
+                                         'selected', jsonb_build_object('provider', p_provider, 'model', p_model)),
+          clock_timestamp())
+$$;
+
+create temp table agar_fore as
+select (select count(*) from zeus_agarbeslut) as fragor,
+       (select count(*) from zeus_modell_godkannande) as godk,
+       (select coalesce(string_agg(nyckel || '=' || varde::text, ',' order by nyckel), '') from zeus_installningar) as inst;
+
+-- ---------------------------------------------------------------- 1. pantinsamlingens läge: samma familj, ett omförsök
+do $pant$
+declare
+  pid uuid := pg_temp.projekt('Prov 435 pant');
+  t uuid := pg_temp.nekat(pid, true);
+  ny uuid;
+  v jsonb;
+begin
+  perform pg_temp.ranking('anthropic', 'claude-opus-5-5');
+  v := zeus_plan_omforsok_356(pid);
+  if not (v ->> 'tillats')::boolean or v ->> 'orsak' is not null or v ->> 'stopp' <> 'nekat'
+     or not (v -> 'misslyckade_familjer') ? 'anthropic' or (v ->> 'senaste_task')::uuid <> t then
+    raise exception '435: ett nekat [KRITISK] förslag fick inget omförsök med samma familj: %', v;
+  end if;
+  ny := zeus_byggplan_planera();
+  if ny is null or (select goal from agent_tasks where id = ny) not like '[TEXTLÄGE] [BYGGPLAN ' || pid || ']%' then
+    raise exception '435: timplaneringen lade inget omförsök (%), hinder %', ny, zeus_nasta_plan_hinder(pid);
+  end if;
+  if (select goal from agent_tasks where id = ny) not like '%Omförsök (356): förra planförslaget för projektet nekades (%'
+     or (select data ->> 'via' from agent_events where task_id = ny and event_type = 'byggplan_planering') <> 'omforsok_356' then
+    raise exception '435: omförsökets mål eller väg: %', right((select goal from agent_tasks where id = ny), 400);
+  end if;
+  update board_projects set status = 'pausad' where id = pid;
+  raise notice '435 OK: ett nekat [KRITISK] planförslag med samma familj i Växelns val får ett omförsök via omforsok_356, med förra nekandets orsak i målet';
+end $pant$;
+
+-- ---------------------------------------------------------------- 2. utan färskt fritt val i skriva
+do $utanval$
+declare
+  pid uuid := pg_temp.projekt('Prov 435 utan val');
+  v jsonb;
+begin
+  delete from agent_events where event_type = 'modellval';
+  perform pg_temp.nekat(pid, true);
+  v := zeus_plan_omforsok_356(pid);
+  if not (v ->> 'tillats')::boolean or v ->> 'vaxelns_val' is not null then
+    raise exception '435: utan färskt fritt val väntade en [KRITISK] planering: %', v;
+  end if;
+  update board_projects set status = 'pausad' where id = pid;
+  raise notice '435 OK: en [KRITISK] planering väntar inte på ett färskt fritt val i skriva';
+end $utanval$;
+
+-- ---------------------------------------------------------------- 3. utan [KRITISK]: 356 som förut
+do $vanlig$
+declare
+  pid uuid := pg_temp.projekt('Prov 435 vanlig');
+  v jsonb;
+begin
+  perform pg_temp.nekat(pid, false);
+  perform pg_temp.ranking('anthropic', 'claude-opus-5-5');
+  v := zeus_plan_omforsok_356(pid);
+  if (v ->> 'tillats')::boolean or v ->> 'orsak' not like '%samma modellfamilj som fick planförslaget nekat' then
+    raise exception '435: en planering utan [KRITISK] fick ett omförsök med samma familj: %', v;
+  end if;
+  delete from agent_events where event_type = 'modellval';
+  v := zeus_plan_omforsok_356(pid);
+  if (v ->> 'tillats')::boolean or v ->> 'orsak' not like 'Växeln har inget färskt fritt modellval%' then
+    raise exception '435: en planering utan [KRITISK] väntade inte på ett färskt val: %', v;
+  end if;
+  update board_projects set status = 'pausad' where id = pid;
+  -- [KRITISK] men en familj utanför toppklassen nekades (toppen hoppades över): 356 som förut.
+  pid := pg_temp.projekt('Prov 435 utanfor topp');
+  perform pg_temp.nekat(pid, true, 'planera', '30 minutes', 'deepseek', 'deepseek-flash');
+  perform pg_temp.ranking('deepseek', 'deepseek-flash');
+  v := zeus_plan_omforsok_356(pid);
+  if (v ->> 'tillats')::boolean or v ->> 'orsak' not like '%samma modellfamilj som fick planförslaget nekat' then
+    raise exception '435: en [KRITISK] planering med en nekad familj utanför toppen fick ett omförsök: %', v;
+  end if;
+  update board_projects set status = 'pausad' where id = pid;
+  raise notice '435 OK: utan [KRITISK], eller med en nekad familj utanför toppklassen, gäller 356:s familjevillkor och färska val som förut';
+end $vanlig$;
+
+-- ---------------------------------------------------------------- 4. taket gäller alltid
+do $tak$
+declare
+  pid uuid := pg_temp.projekt('Prov 435 tak');
+  v jsonb;
+  i int;
+  ny uuid;
+begin
+  for i in 1..3 loop
+    perform pg_temp.nekat(pid, true, 'omforsok_356', (4 - i) * interval '1 hour');
+  end loop;
+  v := zeus_plan_omforsok_356(pid);
+  if (v ->> 'tillats')::boolean or (v ->> 'omforsok_dygn')::int <> 3
+     or v ->> 'orsak' not like '3 av högst 3 omförsök efter ett nekat planformat%' then
+    raise exception '435: taket gällde inte för en [KRITISK] planering: %', v;
+  end if;
+  ny := zeus_byggplan_planera();
+  if (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || pid || ']%') <> 3 then
+    raise exception '435: ett omförsök lades över taket';
+  end if;
+  -- Ett omförsök äldre än ett dygn räknas inte mot taket.
+  update agent_tasks set created_at = created_at - interval '1 day'
+   where goal like '[TEXTLÄGE] [BYGGPLAN ' || pid || ']%' and created_at < now() - interval '150 minutes';
+  v := zeus_plan_omforsok_356(pid);
+  if not (v ->> 'tillats')::boolean or (v ->> 'omforsok_dygn')::int <> 2 then
+    raise exception '435: taket räknade fel fönster: %', v;
+  end if;
+  update board_projects set status = 'pausad' where id = pid;
+  raise notice '435 OK: bygge.plan_omforsok_max (3 per rullande dygn) gäller också en [KRITISK] planering';
+end $tak$;
+
+-- ---------------------------------------------------------------- 5. inget ägarreserverat ändras
+do $agare$
+begin
+  if (select fragor from agar_fore) <> (select count(*) from zeus_agarbeslut)
+     or (select godk from agar_fore) <> (select count(*) from zeus_modell_godkannande)
+     or (select inst from agar_fore) <> (select coalesce(string_agg(nyckel || '=' || varde::text, ',' order by nyckel), '') from zeus_installningar) then
+    raise exception '435: en ägarfråga, ett godkännande eller en inställning ändrades';
+  end if;
+  raise notice '435 OK: inga ägarfrågor, godkännanden eller inställningar ändrades';
+end $agare$;
+
+rollback;

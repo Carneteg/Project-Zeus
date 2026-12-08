@@ -1,0 +1,8 @@
+{
+  "nummer": 435,
+  "agare": "claude",
+  "gren": "claude/435-kritisk-omforsok",
+  "pr": null,
+  "syfte": "Ett nekat planförslag i en [KRITISK] planering får ett nytt försök inom 356:s tak när varje nekad familj är toppklassens (pantinsamlingen 2026-12-08: omplaneringen f77dda35 nekades av numreringsspärren på Opus, 429 rättade orsaken, men 356 väntar för alltid på en annan familj, eftersom [KRITISK] alltid går till Opus). En exakt textinsättning i zeus_plan_omforsok_356 och 435:s md5 i 400:s och 409:s självtester. Inte C-listad, inte destruktiv: stående drift-ja (AUTONOMI.md, Ändring 2026-12-07). Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh och docs/zeus/CI.md.",
+  "status": "reserverad"
+}

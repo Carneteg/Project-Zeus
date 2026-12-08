@@ -1,0 +1,133 @@
+"""435: ett nekat planförslag i en [KRITISK] planering får ett nytt försök inom 356:s tak (pantinsamlingen 2026-12-08).
+
+Beteendet prövas i databasen (tests/db/kritisk_omforsok_435.sh och .sql, slutprov 435 i tests/db/selftest.sh). Här prövas
+att filerna gör det de säger: kontrollen överst med md5, den exakta insättningen efter takvillkoret och före familjens
+villkor, att 400:s och 409:s självtester får de nya md5-värdena, att inga rättigheter ges och inget raderas,
+återställningen (exakt omvänd) och listorna (STATUS, SLUTPROV, CI.md, reservationen) med sha256.
+"""
+import hashlib
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MIGRATIONER = ROOT / "supabase/migrations"
+NAMN = "435_kritisk_plan_omforsok.sql"
+SQL = (MIGRATIONER / NAMN).read_text(encoding="utf-8")
+ROLLBACK = (ROOT / "supabase/rollback" / NAMN).read_text(encoding="utf-8")
+STATUS = json.loads((MIGRATIONER / "STATUS.json").read_text(encoding="utf-8"))
+KEDJA = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
+CI = (ROOT / "docs/zeus/CI.md").read_text(encoding="utf-8")
+PROV_SH = (ROOT / "tests/db/kritisk_omforsok_435.sh").read_text(encoding="utf-8")
+PROV_SQL = (ROOT / "tests/db/kritisk_omforsok_435.sql").read_text(encoding="utf-8")
+RESERVATION = json.loads((ROOT / "docs/zeus/reservationer/migrationer/435.json").read_text(encoding="utf-8"))
+SQL_356 = (MIGRATIONER / "356_plan_omforsok.sql").read_text(encoding="utf-8")
+
+ERSATTA = {
+    "zeus_plan_omforsok_356(uuid)": ("aa78a356371fe2c50a39de2ef61488de", "64da3681886cc653c0c7753b1c8f7929"),
+    "zeus_selftest_g0_kedja_400()": ("b604d8a0f4eeadd46faddfe5462aa2dd", "ddadc03f2cac6f499e70f77a58963e0e"),
+    "zeus_selftest_planstopp_409()": ("79c7ce960fcf5ade9efe1063a5d47192", "b1027b85988fad387b42c79d66059a98"),
+}
+
+
+def utan_kommentarer(sql):
+    return "\n".join(rad.split("--", 1)[0] for rad in sql.split("\n"))
+
+
+def konstant(text, namn):
+    start = text.index("  %s constant text :=" % namn)
+    return text[start:text.index(";\n", start)]
+
+
+class Migration435(unittest.TestCase):
+    def test_kontroll_overst_innan_nagot_andras(self):
+        kontroll = SQL[SQL.index("do $kontroll435$"):SQL.index("end $kontroll435$;")]
+        for fn, (fore, _) in ERSATTA.items():
+            self.assertIn("('public.%s', '%s'" % (fn, fore), kontroll)
+        self.assertIn("'{postgres=X/postgres}|postgres|true|' || r.vol || '|' || r.sp", kontroll)
+        self.assertIn("435: redan installerad", kontroll)
+        self.assertLess(SQL.index("end $kontroll435$;"), SQL.index("do $omforsok435$"))
+
+    def test_md5_efter_varje_ersattning(self):
+        block = SQL[SQL.index("do $omforsok435$"):SQL.index("end $omforsok435$;")]
+        for fn, (fore, efter) in ERSATTA.items():
+            self.assertIn("is distinct from '%s' then" % efter, block)
+        self.assertEqual(block.count("execute replace("), 3)
+        self.assertEqual(block.count("<> 1"), 3)
+        self.assertIn("/ 32 <> 2 then", block)
+
+    def test_insattningen_efter_taket_fore_familjen(self):
+        ankare = "    when v_lev is null or v_mod is null then"
+        # Ankaret står en gång i 356:s funktion och 409 rör det inte.
+        start = SQL_356.index("create or replace function public.zeus_plan_omforsok_356(")
+        fn356 = SQL_356[start:SQL_356.index("\n$function$;", start)]
+        self.assertEqual(fn356.count(ankare + "\n"), 1)
+        self.assertLess(fn356.index("when v_omf >= v_max then"), fn356.index(ankare))
+        block = SQL[SQL.index("do $omforsok435$"):SQL.index("end $omforsok435$;")]
+        self.assertIn("execute replace(v_def, k_ankare, k_ny || k_ankare);", block)
+        ny = konstant(block, "k_ny")
+        self.assertIn("strpos(k.goal, ''[KRITISK]'') > 0", ny)
+        self.assertIn("v_fam <@ (select coalesce(array_agg(distinct r.provider), ''{}'') from zeus_routing r where r.klass = ''topp'')", ny)
+        self.assertIn("v_fam <> ''{}''", ny)
+        self.assertIn("then\\n'\n    || E'      null", ny)
+
+    def test_bas_utan_409_andras_inte(self):
+        block = SQL[SQL.index("do $omforsok435$"):SQL.index("end $omforsok435$;")]
+        self.assertLess(block.index("to_regprocedure('public.zeus_selftest_planstopp_409()') is null"),
+                        block.index("execute replace("))
+        self.assertIn("return;  -- kedjans bas utan 409", block)
+
+    def test_inga_rattigheter_och_inget_raderas(self):
+        kod = utan_kommentarer(SQL).lower()
+        self.assertNotRegex(kod, r"\bgrant\b")
+        for ord_ in ("drop ", "delete ", "truncate ", "update ", "insert ", "alter table", "create table", "cron.schedule",
+                     "create or replace"):
+            self.assertNotIn(ord_, kod)
+        self.assertEqual(sorted(re.findall(r"(?m)^create function public\.(\w+)\(", SQL)), ["zeus_selftest_kritisk_omforsok_435"])
+        self.assertIn("revoke all on function public.zeus_selftest_kritisk_omforsok_435() from public, anon, authenticated, service_role;", SQL)
+
+    def test_sjalvtest_och_kontroll_efterat(self):
+        self.assertIn("if st.alla <> 4 or st.gron <> 4 then", SQL)
+        fn = SQL[SQL.index("create function public.zeus_selftest_kritisk_omforsok_435()"):SQL.index("$fn$;")]
+        self.assertEqual(fn.count("return next;"), 4)
+
+    def test_aterstallning_ar_exakt_omvand(self):
+        ny = konstant(SQL, "k_ny").split(":=", 1)[1]
+        bort = konstant(ROLLBACK, "k_bort").split(":=", 1)[1]
+        self.assertEqual(ny, bort)
+        for fn, (fore, efter) in ERSATTA.items():
+            self.assertIn("is distinct from '%s' then" % fore, ROLLBACK)
+        # 409:s självtest återställs genom de två md5-värden det bär (435:s och 400:s nya).
+        self.assertEqual(ROLLBACK.count("'64da3681886cc653c0c7753b1c8f7929'"), 4)
+        self.assertEqual(ROLLBACK.count("'ddadc03f2cac6f499e70f77a58963e0e'"), 2)
+        self.assertIn("execute replace(v_def, k_bort, '');", ROLLBACK)
+        self.assertLess(ROLLBACK.index("end $ater435$;"),
+                        ROLLBACK.index("drop function if exists public.zeus_selftest_kritisk_omforsok_435();"))
+
+    def test_provet(self):
+        self.assertIn('test "$(grep -c \'435 OK:\' "$TMP/prov")" = 5', PROV_SH)
+        self.assertIn('inst "$DB" "$M409"', PROV_SH)
+        self.assertIn("aa78a356371fe2c50a39de2ef61488de", PROV_SH)
+        self.assertEqual(PROV_SQL.count("raise notice '435 OK:"), 5)
+        self.assertTrue(PROV_SQL.rstrip().endswith("rollback;"))
+
+    def test_listorna(self):
+        self.assertIn("435", STATUS["ej_i_drift"])
+        self.assertNotIn("435", STATUS["i_drift"])
+        ordning = STATUS["driftordning"]["435"]
+        self.assertIn("Advisors väntas bli 26/0/172/1 från 26/0/172/1", ordning)
+        self.assertIn(hashlib.sha256((MIGRATIONER / NAMN).read_bytes()).hexdigest(), ordning)
+        self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / NAMN).read_bytes()).hexdigest(), ordning)
+        for fn, (fore, efter) in ERSATTA.items():
+            self.assertIn("%s -> %s" % (fore, efter), ordning)
+        self.assertRegex(KEDJA, r'(?m)^SLUTPROV="[^"]* 423:3 435:3 ')
+        self.assertIn('if hoppa 435; then :; elif ! sh "$DIR/kritisk_omforsok_435.sh" "$DB"; then', KEDJA)
+        self.assertIn("423, 424, 427, 435, 358,", CI)
+        self.assertEqual(RESERVATION["nummer"], 435)
+        self.assertEqual(RESERVATION["agare"], "claude")
+        self.assertEqual(RESERVATION["gren"], "claude/435-kritisk-omforsok")
+
+
+if __name__ == "__main__":
+    unittest.main()
