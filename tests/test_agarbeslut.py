@@ -1307,11 +1307,11 @@ class PausVidRodNatt(unittest.TestCase):
                     self.assertNotIn(text, ut)
 
     def test_l1_natten_far_inte_vara_for_gammal(self):
-        """L1: slutar natten gå räknas inte den sista gröna natten för alltid. Gränsen är 50 timmar."""
-        self.assertEqual(v.NATT_MAX_ALDER, datetime.timedelta(hours=50))
-        self.assert_mergad({"schedule": [natt(7, "success", timmar=50)]})
-        ut = self.assert_pausad({"schedule": [natt(7, "success", timmar=50.01)]})
-        self.assertIn("ingen nattkörning på 50 timmar (senaste: körning 7)", ut)
+        """L1: slutar natten gå räknas inte den sista gröna natten för alltid. Gränsen är 26 timmar (Tobias 2026-12-09, var 50)."""
+        self.assertEqual(v.NATT_MAX_ALDER, datetime.timedelta(hours=26))
+        self.assert_mergad({"schedule": [natt(7, "success", timmar=26)]})
+        ut = self.assert_pausad({"schedule": [natt(7, "success", timmar=26.01)]})
+        self.assertIn("ingen nattkörning på 26 timmar (senaste: körning 7)", ut)
         self.assertIn("pausen hävs av nästa gröna nattkörning", ut)
 
     def test_l2_l3_loggraden_vid_rod_natt(self):

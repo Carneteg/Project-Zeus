@@ -102,9 +102,9 @@ Ett nytt slutprov: lägg blocket sist i `selftest.sh` med `if hoppa NNN; then :;
 
 | Händelse | Databaskedjan |
 |---|---|
-| Natten (schedule på main) | Alltid hela kedjan. Röd natt pausar auto-mergen (`scripts/agarbeslut_verkstall.nattlage`) tills nästa gröna natt eller en grön omkörning. |
+| Natten (schedule på main) | Alltid hela kedjan. Röd natt pausar Zeus egen automerge (`scripts/agarbeslut_verkstall.nattlage`) tills nästa gröna natt eller en grön omkörning. En extern PR med Tobias ja mergas ändå. En grön natt räknas högst 26 timmar (`NATT_MAX_ALDER`, Tobias 2026-12-09, var 50), och den gäller också för senare main-commits som natten inte prövat. |
 | Pull request | Bara när PR:ens ändring (`HEAD^1..HEAD`) rör det kedjan läser, och då bara i händelsen där etiketten `klar-for-merge` sätts (annars rött, "väntar"), högst 1 gång per PR (sedan rött, "taket"; `kedja-extra` från Tobias ger en till), och inte om samma träd redan är grönt. |
-| Push till main | Kör aldrig kedjans delar (Tobias 2026-12-09). Utfallet är `redan` om samma träd var grönt på PR:en, annars `natten`: jobbet `databas` är grönt och main prövas i nattens fulla kedja (02:41 UTC); en röd natt pausar auto-mergen. Den 8/12 kostade push till main 4 274 Actions-minuter. |
+| Push till main | Kör aldrig kedjans delar (Tobias 2026-12-09). Utfallet är `redan` om samma träd var grönt på PR:en, annars `natten`: jobbet `databas` är grönt och main prövas i nattens fulla kedja (02:41 UTC); en röd natt pausar Zeus egen automerge, inte en extern PR med Tobias ja. Mellanliggande main-commits får inget eget fullständigt databasprov. Den 8/12 kostade push till main 4 274 Actions-minuter. |
 
 Regeln, i ordning (listan `DATABAS` i skriptet, med fil:rad för varje beroende):
 

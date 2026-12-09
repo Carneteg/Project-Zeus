@@ -700,8 +700,10 @@ def ja_fore(gh, efter, nu):
 # identical eller ahead), där main_sha läses entydigt ur refs/heads/main (M1' b). Annars, och vid varje fel, paus.
 #
 # L1 (granskningen av 61da4290): är den senaste nattkörningen äldre än NATT_MAX_ALDER har natten slutat gå (schemat
-# avstängt, workflowen inaktiverad); det ger paus, så att en gammal grön natt inte räknas för alltid. 50 timmar är två
-# missade nätter plus marginal: en enstaka försenad eller utebliven schemakörning hos GitHub pausar inte.
+# avstängt, workflowen inaktiverad); det ger paus, så att en gammal grön natt inte räknas för alltid. Tobias 2026-12-09
+# (efter #1464, där push till main inte längre kör databaskedjan): 26 timmar, ett dygn plus två timmars marginal för
+# en försenad schemakörning, så att Zeus egen automerge inte bygger mer än ett dygn på main-träd som natten inte prövat.
+# En utebliven schemakörning hos GitHub pausar nu (var 50 timmar: två missade nätter plus marginal).
 #
 # L1 (deltagranskningen av 06d7e1b8): ingen nattkörning alls ger ingen paus bara före NATT_INFORD_SENAST, så att
 # första dygnet efter mergen (innan den första natten har gått) inte pausar allt. Ett fast datum valdes framför att
@@ -709,7 +711,7 @@ def ja_fore(gh, efter, nu):
 # genom en ändring av den här C-listade filen. Efter datumet ger en tom lista paus tills en natt har kört grönt.
 NATT_WORKFLOW = "kontrakt.yml"
 NATT_INFORD_SENAST = datetime.datetime(2026, 11, 24, tzinfo=datetime.timezone.utc)
-NATT_MAX_ALDER = datetime.timedelta(hours=50)
+NATT_MAX_ALDER = datetime.timedelta(hours=26)
 NATT_JOBB = "python, sites, databasvag, databasgrund, databasdel, databas, vaxel"
 NATT_HAVS = "hävs av nästa gröna nattkörning, eller när Tobias kör om den röda nattkörningen i GitHub och den blir grön"
 NATT_HAVS_NASTA = "hävs av nästa gröna nattkörning"

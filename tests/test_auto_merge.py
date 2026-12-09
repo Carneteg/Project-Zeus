@@ -1399,14 +1399,14 @@ class PausVidRodNatt(unittest.TestCase):
                 self.assertIn("nattens läge kunde inte läsas", ut)
 
     def test_l1_for_gammal_natt_pausar(self):
-        """L1: en grön natt äldre än v.NATT_MAX_ALDER (50 timmar) räknas inte; natten har slutat gå."""
-        self.assertEqual(v.NATT_MAX_ALDER, datetime.timedelta(hours=50))
-        self.assert_mergad({"schedule": [natt(7, "success", timmar=49)]})
-        self.assert_mergad({"schedule": [natt(7, "success", timmar=50)]})
-        for timmar in (50.01, 72, 24 * 30):
+        """L1: en grön natt äldre än v.NATT_MAX_ALDER (26 timmar, Tobias 2026-12-09) räknas inte; natten har slutat gå."""
+        self.assertEqual(v.NATT_MAX_ALDER, datetime.timedelta(hours=26))
+        self.assert_mergad({"schedule": [natt(7, "success", timmar=25)]})
+        self.assert_mergad({"schedule": [natt(7, "success", timmar=26)]})
+        for timmar in (26.01, 50, 72, 24 * 30):
             with self.subTest(timmar=timmar):
                 ut = self.assert_pausad({"schedule": [natt(7, "success", timmar=timmar)]})
-                self.assertIn("ingen nattkörning på 50 timmar (senaste: körning 7)", ut)
+                self.assertIn("ingen nattkörning på 26 timmar (senaste: körning 7)", ut)
                 self.assertIn("pausen hävs av nästa gröna nattkörning", ut)
                 for text in ("kör om", "manuell", "workflow_dispatch"):
                     self.assertNotIn(text, ut)
