@@ -76,6 +76,7 @@ echo '437 OK: installerad, självtestet 7/7 utan rader, spärren av, en andra in
 # ---------------------------------------------------------------- 2. inga gröna sviter blir röda
 for s in $GRONA_FORE; do
   r=$(svit "$DB" "$s")
+  case "$r" in fel|0/0) fel "självtestet $s var grönt före 437 och kastar eller är tomt efter ($r)";; esac
   [ "${r%/*}" = "${r#*/}" ] || fel "självtestet $s var grönt före 437 och är $r efter"
 done
 echo "437 OK: inga självtester som var gröna före blev röda ($(printf '%s\n' $GRONA_FORE | grep -c .) gröna)"

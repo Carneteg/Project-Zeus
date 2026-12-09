@@ -41,7 +41,7 @@ def floden(krav):
         steg = []
         for s in k['steg']:
             if not (isinstance(s, dict) and s.get('gor') in GOR and isinstance(s.get('mal'), str)
-                    and 0 < len(s['mal']) <= 201):
+                    and 0 < len(s['mal']) <= (201 if s['gor'] == 'ga_till' else 80)):  # som databasens regex
                 break
             if s['gor'] == 'ga_till' and not SOKVAG.fullmatch(s['mal']):
                 break

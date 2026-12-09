@@ -39,7 +39,7 @@ class Floden(unittest.TestCase):
 
     def test_ogiltiga_flode_hoppas_over(self):
         for fel in ({'gor': 'ga_till', 'mal': 'https://annan.se'}, {'gor': 'dra', 'mal': 'x'},
-                    {'gor': 'fyll_i', 'mal': 'Ort'}, {'gor': 'klicka', 'mal': ''}):
+                    {'gor': 'fyll_i', 'mal': 'Ort'}, {'gor': 'klicka', 'mal': ''}, {'gor': 'klicka', 'mal': 'x' * 81}):
             self.assertEqual(fpm.floden([{'typ': 'flode', 'id': 'a', 'steg': [fel, {'gor': 'vanta', 'mal': 'y'}]}]), [])
         self.assertEqual(fpm.floden([{'typ': 'flode', 'id': 'A', 'steg': SOK['steg']}]), [])
         self.assertEqual(fpm.floden([{'typ': 'flode', 'id': 'a', 'steg': [{'gor': 'vanta', 'mal': 'y'}] * 9}]), [])
