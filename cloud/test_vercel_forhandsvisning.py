@@ -36,7 +36,7 @@ TARFILE_SAKERT = vf.tarfile_sakert
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "zeus-forhandsvisning.yml"
 CLI_DIR = ROOT / "cloud" / "vercel"
-CLI_VERSION = "64.7.0"
+CLI_VERSION = "68.9.0"
 ROTAR = ("admin", "ship", "sites-admin")
 SECRET_REF = re.compile(r"\$\{\{\s*secrets\.([A-Za-z_][A-Za-z0-9_]*)\s*\}\}")
 FORK_SPARR = "github.event.pull_request.head.repo.full_name == github.repository"
@@ -187,7 +187,7 @@ class ArbetsflodetsSparrar(unittest.TestCase):
     def test_mutation_aldrig_prod(self):
         for ny in ("--prod ", "--environment=production ", "--prebuilt "):
             self.assert_faller("deploy --projekt", f"deploy {ny}--projekt")
-        self.assert_faller("        run: npm ci", "        run: npx vercel@64.7.0 build && npm ci")
+        self.assert_faller("        run: npm ci", "        run: npx vercel@68.9.0 build && npm ci")
 
     def test_mutation_token_bara_i_deploy_steget(self):
         self.assert_faller(

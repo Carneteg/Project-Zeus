@@ -1,0 +1,16 @@
+{
+  "id": "claude-kritiska-beroenden",
+  "vad": "Rätta de 7 kritiska Dependabot-larmen: Vercel CLI 64.7.0 → 68.9.0 med tar tvingat till 8.1.5 (cross-spawn och tar i cloud/vercel), pillow 12.3.0 → 13.0.0 i archive/v1.0-v1.1 (5 larm).",
+  "kedjesteg": "Säkerhet i publika project-zeus (Tobias 2026-12-09)",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "cloud/vercel/package.json, cloud/vercel/package-lock.json, cloud/test_vercel_forhandsvisning.py, docs/cloud/VERCEL-FORHANDSVISNING.md, archive/v1.0-v1.1/requirements.txt, docs/zeus/reservationer/uppdrag/claude-kritiska-beroenden.json",
+  "klart": "0 öppna kritiska Dependabot-larm efter merge. Fristående GODKÄNN på exakt head, grön CI.",
+  "beroenden": [],
+  "kraver_tobias": "Nej",
+  "lage": "PR öppnad från claude/kritiska-beroenden.",
+  "gren": "claude/kritiska-beroenden",
+  "pr": null
+}
