@@ -26,7 +26,7 @@ KEDJA = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
 CI = (ROOT / "docs/zeus/CI.md").read_text(encoding="utf-8")
 PROV = (ROOT / "tests/db/beslut_utfall_440.sh").read_text(encoding="utf-8")
 MD5 = {
-    "zeus_projektledare_mal(uuid,text,jsonb)": ("4b93c49f9f0918cdf02be2280a91deaf", "a3fa9f0cbb91c8115fdcc990d578a3f1"),
+    "zeus_projektledare_mal(uuid,text,jsonb)": ("4b93c49f9f0918cdf02be2280a91deaf", "80556be19e25160a6a3ae6786ca3ecf6"),
     "zeus_projektledare_steg_390(uuid)": ("3ffadf93e257c9716f887aaf93d3fcbb", "781ee3613e8cffcb56ab0a475722cd63"),
     "zeus_selftest_projektledare_fore_plan_410()": ("27f855b5349c3867dd0b5a7317d9cdf3", "6098a3e06209c300c8b6e3fadb9a12d3"),
     "zeus_selftest_projektledare_agerar_425()": ("f59a564bca68099f498418594ec60d98", "3cf38c650af2f93a3429bcb243e31586"),
@@ -67,7 +67,9 @@ class Migration440(unittest.TestCase):
             self.assertNotIn(ord_, kod)
         self.assertEqual(kod.count("execute replace("), 4)
         mal = block(SQL, "mal440")
-        self.assertIn("execute replace(v_def, k_ankare, k_ny || k_ankare);", mal)
+        self.assertIn("execute replace(replace(v_def, k_ankare, k_ny || k_ankare), k_tak, k_tak_ny);", mal)
+        self.assertIn("k_tak constant text := $t$left(v_underlag::text, 10000)$t$;", mal)
+        self.assertIn("k_tak_ny constant text := $t$left(v_underlag::text, 20000)$t$;", mal)
         self.assertIn("'%s'" % MD5["zeus_projektledare_mal(uuid,text,jsonb)"][1], mal)
         steg = block(SQL, "steg440")
         self.assertIn("execute replace(v_def, k_ankare, k_ankare || k_ny);", steg)
@@ -105,6 +107,7 @@ class Migration440(unittest.TestCase):
         for fn, (fore, efter) in MD5.items():
             self.assertIn("'%s'" % fore, ROLLBACK, fn)
         self.assertIn("drop function if exists public.zeus_selftest_beslut_utfall_440();", ROLLBACK)
+        self.assertIn("execute replace(v_def, $t$left(v_underlag::text, 20000)$t$, $t$left(v_underlag::text, 10000)$t$);", ROLLBACK)
         self.assertNotIn("delete from", utan_kommentarer(ROLLBACK).lower())
 
     def test_provet(self):

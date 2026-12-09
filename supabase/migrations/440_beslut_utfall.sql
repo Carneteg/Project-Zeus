@@ -20,7 +20,10 @@
 --      beslutet och projektet: den senaste händelsen projektledare_agerar_425 (orsak och 425:s detalj, till exempel
 --      nattfönstret), annars den senaste projektledare_steg_390 (390:s orsak), annars null; detalj högst 200 tecken.
 --      425:s händelse går först, eftersom 390 skriver sin händelse i samma transaktion och utan detalj.
---      En exakt textinsättning; inget annat i målet ändras.
+--      Underlagets tak höjs från 10 000 till 20 000 tecken: i drift 2026-12-09 (SELECT) var Elpriskollens och Vattens
+--      underlag redan över 10 000, och tidigare_beslut, som jsonb lägger sist, klipptes mitt i det andra beslutet (för
+--      Elpriskollen just det nekade beslutet 167). Målet blir då cirka 2 000–3 000 tecken längre för de projekten.
+--      En exakt textinsättning och en exakt ersättning av taket; inget annat i målet ändras.
 --   2. zeus_projektledare_steg_390: när 425 nekar en omkörning (omkorning_nekad_425) medan nattfönstret är öppet
 --      (zeus_felko_nattfonster_419) väcks projektledaren igen 03:46 svensk tid samma natt, eller vid uppföljningen om
 --      den kommer först, i stället för först vid uppföljningen. Projektledaren får då ett nytt beslut med utfallet i
@@ -30,7 +33,7 @@
 --      Inget annat ändras i dem.
 --   4. zeus_selftest_beslut_utfall_440() (5 delar, läser bara schemat och kör 410:s och 425:s självtester).
 -- Ersätter (md5(pg_get_functiondef), lika i drift och i den driftlika basen 2026-12-09):
---   zeus_projektledare_mal(uuid,text,jsonb)         4b93c49f9f0918cdf02be2280a91deaf -> a3fa9f0cbb91c8115fdcc990d578a3f1
+--   zeus_projektledare_mal(uuid,text,jsonb)         4b93c49f9f0918cdf02be2280a91deaf -> 80556be19e25160a6a3ae6786ca3ecf6
 --   zeus_projektledare_steg_390(uuid)               3ffadf93e257c9716f887aaf93d3fcbb -> 781ee3613e8cffcb56ab0a475722cd63
 --   zeus_selftest_projektledare_fore_plan_410()     27f855b5349c3867dd0b5a7317d9cdf3 -> 6098a3e06209c300c8b6e3fadb9a12d3
 --   zeus_selftest_projektledare_agerar_425()        f59a564bca68099f498418594ec60d98 -> 3cf38c650af2f93a3429bcb243e31586
@@ -93,13 +96,20 @@ declare
                                                   order by e.event_type = 'projektledare_agerar_425' desc, e.created_at desc, e.id desc
                                                   limit 1),  -- 440
 $n$;
+  -- Underlaget kapades vid 10 000 tecken; i drift 2026-12-09 var Elpriskollens och Vattens underlag redan längre, och
+  -- tidigare_beslut (jsonb sorterar nyckeln sist) klipptes mitt i det andra beslutet. Taket höjs till 20 000.
+  k_tak constant text := $t$left(v_underlag::text, 10000)$t$;
+  k_tak_ny constant text := $t$left(v_underlag::text, 20000)$t$;
   v_def text := pg_get_functiondef('public.zeus_projektledare_mal(uuid,text,jsonb)'::regprocedure);
 begin
   if (length(v_def) - length(replace(v_def, k_ankare, ''))) / length(k_ankare) <> 1 then
     raise exception '440: ankaret i zeus_projektledare_mal står inte exakt en gång. Ingenting ändrat.';
   end if;
-  execute replace(v_def, k_ankare, k_ny || k_ankare);
-  if md5(pg_get_functiondef(f)) is distinct from 'a3fa9f0cbb91c8115fdcc990d578a3f1' then
+  if (length(v_def) - length(replace(v_def, k_tak, ''))) / length(k_tak) <> 1 then
+    raise exception '440: underlagets tak i zeus_projektledare_mal står inte exakt en gång. Ingenting ändrat.';
+  end if;
+  execute replace(replace(v_def, k_ankare, k_ny || k_ankare), k_tak, k_tak_ny);
+  if md5(pg_get_functiondef(f)) is distinct from '80556be19e25160a6a3ae6786ca3ecf6' then
     raise exception '440: oväntad zeus_projektledare_mal efter ändring (md5 %)', md5(pg_get_functiondef(f));
   end if;
 end $mal440$;
@@ -170,7 +180,7 @@ declare
   r record;
 begin
   test := '1. källor';
-  ok := md5(m) = 'a3fa9f0cbb91c8115fdcc990d578a3f1' and md5(s) = '781ee3613e8cffcb56ab0a475722cd63'
+  ok := md5(m) = '80556be19e25160a6a3ae6786ca3ecf6' and md5(s) = '781ee3613e8cffcb56ab0a475722cd63'
         and md5(pg_get_functiondef('public.zeus_selftest_projektledare_fore_plan_410()'::regprocedure)) = '6098a3e06209c300c8b6e3fadb9a12d3'
         and md5(pg_get_functiondef('public.zeus_selftest_projektledare_agerar_425()'::regprocedure)) = '3cf38c650af2f93a3429bcb243e31586';
   detalj := md5(m) || ' ' || md5(s);
@@ -198,13 +208,14 @@ begin
   detalj := '';
   return next;
 
-  test := '5. underlaget: id, verkstalld och utfall ur 425:s och 390:s händelser för just beslutet och projektet, en gång';
+  test := '5. underlaget: id, verkstalld och utfall ur 425:s och 390:s händelser för just beslutet och projektet, en gång, och taket 20 000';
   ok := (length(m) - length(replace(m, '-- 440', ''))) / length('-- 440') = 1
         and strpos(m, $k$'id', d.id, 'verkstalld', d.verkstalld,$k$) > 0
         and strpos(m, $k$where e.event_type in ('projektledare_agerar_425', 'projektledare_steg_390')$k$) > 0
         and strpos(m, $k$and e.data ->> 'beslut' = d.id::text$k$) > 0
         and strpos(m, $k$and e.data ->> 'project_id' = p_project::text$k$) > 0
         and strpos(m, $k$order by e.event_type = 'projektledare_agerar_425' desc, e.created_at desc, e.id desc$k$) > 0
+        and strpos(m, $k$left(v_underlag::text, 20000)$k$) > 0 and strpos(m, $k$left(v_underlag::text, 10000)$k$) = 0
         and strpos(m, $k$limit 1),  -- 440$k$)
             < strpos(m, $k$'uppfoljning', d.uppfoljning_at, 'tid', d.created_at) x$k$);
   detalj := '';

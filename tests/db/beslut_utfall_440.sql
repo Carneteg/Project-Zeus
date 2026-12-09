@@ -148,9 +148,9 @@ begin
   select * into a from zeus_projektledare_arbete_390 where project_id = p;
   slut := ((now() at time zone 'Europe/Stockholm')::date + time '03:46') at time zone 'Europe/Stockholm';
   insert into prov440 values (1, 'I nattfönstret nekas omkörningen och projektledaren väcks igen 03:46 svensk tid (eller vid uppföljningen om den är tidigare), inte först vid uppföljningen',
-    r ->> 'orsak' = 'omkorning_nekad_425' and not d1.verkstalld and a.lage = 'vantar_tid'
+    coalesce((r ->> 'orsak' = 'omkorning_nekad_425' and not d1.verkstalld and a.lage = 'vantar_tid'
     and a.nasta_at = least(a.uppfoljning_at, slut) and (slut >= a.uppfoljning_at or a.nasta_at < a.uppfoljning_at)
-    and (select status from agent_tasks where id = t) = 'failed');
+    and (select status from agent_tasks where id = t) = 'failed'), false));
 
   -- Nattfönstret stänger; nästa svep väcker projektledaren (tidsgräns) och ett nytt uppdrag läggs.
   update natt440 set pa = false;
@@ -160,27 +160,27 @@ begin
   select goal into mal from agent_tasks where id = a.task_id;
   rad := pg_temp.tidigare(mal, d1.id);
   insert into prov440 values (2, 'Nästa projektledaruppdrag ser det tidigare beslutet med id, verkstalld false och utfallet omkorning_nekad_425 med nattfönstret som detalj',
-    a.lage = 'vantar_beslut' and rad is not null
+    coalesce((a.lage = 'vantar_beslut' and rad is not null
     and rad ->> 'atgard' = 'starta_om_korning' and rad ->> 'kontroll' = 'godkand'
     and rad -> 'verkstalld' = 'false'::jsonb
     and rad -> 'utfall' ->> 'orsak' = 'omkorning_nekad_425'
     and rad -> 'utfall' ->> 'detalj' = 'nattfönstret 03:00–03:45 svensk tid'
-    and rad -> 'utfall' ->> 'tid' is not null);
+    and rad -> 'utfall' ->> 'tid' is not null), false));
 
   perform pg_temp.svara(a.task_id, 'starta_om_korning', jsonb_build_array(jsonb_build_object('kalla', 'uppdrag', 'ref', t)));
   r := zeus_projektledare_steg_390(p);
   select * into d2 from zeus_projektledare_beslut where task_id = a.task_id;
   select * into a from zeus_projektledare_arbete_390 where project_id = p;
   insert into prov440 values (3, 'Efter nattfönstret körs uppdraget om genom 243:s väg (en nekad omkörning räknas inte), beslutet blir verkställt och väckningen är uppföljningen',
-    r ->> 'orsak' = 'korning_omstartad_425' and d2.verkstalld
+    coalesce((r ->> 'orsak' = 'korning_omstartad_425' and d2.verkstalld
     and (select status from agent_tasks where id = t) = 'pending'
-    and a.nasta_at = a.uppfoljning_at);
+    and a.nasta_at = a.uppfoljning_at), false));
 
   mal := zeus_projektledare_mal(p, 'tidsgrans', null);
   insert into prov440 values (4, 'Målet visar båda besluten: det verkställda med utfallet korning_omstartad_425 och det nekade oförändrat',
-    pg_temp.tidigare(mal, d2.id) -> 'verkstalld' = 'true'::jsonb
+    coalesce((pg_temp.tidigare(mal, d2.id) -> 'verkstalld' = 'true'::jsonb
     and pg_temp.tidigare(mal, d2.id) -> 'utfall' ->> 'orsak' = 'korning_omstartad_425'
-    and pg_temp.tidigare(mal, d1.id) -> 'utfall' ->> 'orsak' = 'omkorning_nekad_425');
+    and pg_temp.tidigare(mal, d1.id) -> 'utfall' ->> 'orsak' = 'omkorning_nekad_425'), false));
 end $natt$;
 
 -- ---------------------------------------------------------------- nekad av annat skäl: uppföljningen som förut
@@ -206,16 +206,16 @@ begin
   select * into d from zeus_projektledare_beslut where task_id = a.task_id;
   select * into a from zeus_projektledare_arbete_390 where project_id = p;
   insert into prov440 values (5, 'Utanför nattfönstret och med ett fel som inte är tillfälligt nekas omkörningen och väckningen är uppföljningen, som förut',
-    r ->> 'orsak' = 'omkorning_nekad_425' and not d.verkstalld and a.nasta_at = a.uppfoljning_at
+    coalesce((r ->> 'orsak' = 'omkorning_nekad_425' and not d.verkstalld and a.nasta_at = a.uppfoljning_at
     and (select data ->> 'detalj' from agent_events where event_type = 'projektledare_agerar_425' and task_id = d.task_id)
-        not like 'nattfönstret%');
+        not like 'nattfönstret%'), false));
 
   -- Samma beslut i nattfönstret: 425 nekar med nattfönstret, och väckningen blir 03:46 (eller uppföljningen).
   update natt440 set pa = true;
   r := zeus_projektledare_agera_425(p, pl, d.id);
   update natt440 set pa = false;
-  insert into prov440 values (6, '425:s grind nekar i nattfönstret före allt annat (detaljen är nattfönstret), så 440:s villkor på orsak och nattfönster räcker',
-    r ->> 'orsak' = 'omkorning_nekad_425' and r ->> 'detalj' = 'nattfönstret 03:00–03:45 svensk tid');
+  insert into prov440 values (6, '425:s grind nekar i nattfönstret med nattfönstret som detalj (bara nödstoppet prövas före, och då stoppar 390 tidigare), så 440:s villkor på orsak och nattfönster räcker',
+    coalesce((r ->> 'orsak' = 'omkorning_nekad_425' and r ->> 'detalj' = 'nattfönstret 03:00–03:45 svensk tid'), false));
 end $annat$;
 
 -- ---------------------------------------------------------------- ett beslut utan händelse och andra projekts händelser
@@ -243,12 +243,12 @@ begin
     jsonb_build_object('project_id', q, 'beslut', d.id, 'orsak', 'korning_omstartad_425'));
   mal := zeus_projektledare_mal(p, 'tidsgrans', null);
   insert into prov440 values (7, 'Ett beslut utan händelse har utfall null, och ett annat projekts händelse för samma beslut räknas inte',
-    d.id is not null and pg_temp.tidigare(mal, d.id) is not null
+    coalesce((d.id is not null and pg_temp.tidigare(mal, d.id) is not null
     and pg_temp.tidigare(mal, d.id) -> 'utfall' = 'null'::jsonb
-    and pg_temp.tidigare(mal, d.id) -> 'verkstalld' = 'false'::jsonb);
+    and pg_temp.tidigare(mal, d.id) -> 'verkstalld' = 'false'::jsonb), false));
   insert into prov440 values (8, 'Målet har 377:s form kvar: rubriken, underlaget och svarsformatet',
-    mal like '[TEXTLÄGE] [KLASS:skriva] [PROJEKTLEDARE ' || p || '] [KRITISK] %'
-    and mal like '%"tidigare_beslut": [%' and mal like '%Svara med en kort motivering%');
+    coalesce((mal like '[TEXTLÄGE] [KLASS:skriva] [PROJEKTLEDARE ' || p || '] [KRITISK] %'
+    and mal like '%"tidigare_beslut": [%' and mal like '%Svara med en kort motivering%'), false));
 end $tom$;
 
 select nr, text, ok from prov440 order by nr;

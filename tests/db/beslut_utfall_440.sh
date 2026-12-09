@@ -119,8 +119,9 @@ echo "440 OK: beteendet $ANTAL/$ANTAL"
 # Utan 440 ska prov 1, 2 och 4 falla (provet mäter 440:s ändring, inte basens beteende).
 kopia "${DB}_fore" "${DB}_utan"
 beteende "${DB}_utan" "$TMP/utan" || true
+test "$(grep -cE '^ +[0-9]+ \| .* \| [tf]$' "$TMP/utan")" = $ANTAL || { cat "$TMP/utan" >&2; fel "beteendeprovet utan 440 gav inte $ANTAL rader"; }
 for n in 1 2 4; do
-  grep -qE "^ +$n \| .* \| t$" "$TMP/utan" && fel "prov $n är grönt utan 440"
+  grep -qE "^ +$n \| .* \| f$" "$TMP/utan" || { cat "$TMP/utan" >&2; fel "prov $n är inte rött utan 440"; }
 done
 echo '440 OK: utan 440 faller prov 1, 2 och 4'
 
