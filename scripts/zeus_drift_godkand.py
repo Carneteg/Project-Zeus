@@ -93,6 +93,10 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+import migrationsstatus  # noqa: E402 — STATUS.json plus supabase/migrations/vantar/NNN.json
+
 ROOT = Path(__file__).resolve().parents[1]
 REPO = os.environ.get("GITHUB_REPOSITORY", "Carneteg/Project-Zeus")
 PROJEKT_REF = "zxxxmxrhvhxpvgqebqhb"
@@ -508,7 +512,7 @@ def forbered(nummer, status=None, rot=None):
     """Prövar listan mot main. Ger planen: en post per migration, i ordning."""
     rot = rot or ROOT
     if status is None:
-        status = json.loads((rot / "supabase" / "migrations" / "STATUS.json").read_text(encoding="utf-8"))
+        status = migrationsstatus.las(rot)
     i_drift = set(status.get("i_drift") or [])
     ej = list(status.get("ej_i_drift") or [])
     ja = las_drift_ja(rot)
@@ -520,7 +524,7 @@ def forbered(nummer, status=None, rot=None):
         if nr in i_drift:
             raise Stopp("%s står redan under i_drift i STATUS.json" % nr)
         if nr not in ej:
-            raise Stopp("%s står inte under ej_i_drift i STATUS.json" % nr)
+            raise Stopp("%s står inte under ej_i_drift i STATUS.json eller i supabase/migrations/vantar" % nr)
         p = migrationsfil(nr, rot)
         data = p.read_bytes()
         try:
@@ -1808,15 +1812,22 @@ def status_rad(k):
     return s
 
 
-def flytta_status(text, k):
-    """NNN från ej_i_drift sist i i_drift (i körordning, som kvittona gör), driftordningen får raden om driften."""
+def flytta_status(text, k, vantande=None):
+    """NNN från ej_i_drift sist i i_drift (i körordning, som kvittona gör), driftordningen får raden om driften.
+    vantande ({nummer: text} ur supabase/migrations/vantar, migrationsstatus.vantande_filer): ett nummer som bara
+    står där får sin driftordning därifrån; vantar-filen ligger kvar och hoppas över när numret står i i_drift."""
     d = json.loads(text)
     nr = k["nr"]
-    if nr not in d["ej_i_drift"] or nr in d["i_drift"]:
-        raise Stopp("%s står inte under ej_i_drift" % nr)
-    d["ej_i_drift"] = [x for x in d["ej_i_drift"] if x != nr]
+    vantande = vantande or {}
+    if nr in d["i_drift"] or (nr in d["ej_i_drift"]) == (nr in vantande):
+        raise Stopp("%s står inte under ej_i_drift (eller står både där och i supabase/migrations/vantar)" % nr)
+    if nr in d["ej_i_drift"]:
+        d["ej_i_drift"] = [x for x in d["ej_i_drift"] if x != nr]
+        fore = (d.get("driftordning") or {}).get(nr) or ""
+    else:
+        fore = vantande[nr]
     d["i_drift"].append(nr)
-    gammal = re.sub(r"^\s*Ej i drift[.;]\s*", "", (d.get("driftordning") or {}).get(nr) or "")
+    gammal = re.sub(r"^\s*Ej i drift[.;]\s*", "", fore)
     d.setdefault("driftordning", {})[nr] = (gammal + " " if gammal else "") + status_rad(k)
     return json.dumps(d, indent=2, ensure_ascii=False) + "\n"
 
@@ -1983,8 +1994,9 @@ def skriv_kvitton(kvitton, bygg=True):
     if not klara:
         return andrade
     status = STATUS.read_text(encoding="utf-8")
+    vantande = migrationsstatus.vantande_filer(ROOT)
     for k in klara:
-        status = flytta_status(status, k)
+        status = flytta_status(status, k, vantande)
     STATUS.write_text(status, encoding="utf-8")
     andrade.append(STATUS.relative_to(ROOT).as_posix())
     karta = KARTA.read_text(encoding="utf-8")
@@ -2439,7 +2451,7 @@ def main_kor():
         godkand_plan = json.loads(os.environ.get("ZEUS_DRIFT_PLAN", "") or "null")
         if not isinstance(godkand_plan, list):
             raise Stopp("planen från jobbet forbered saknas")
-        status = json.loads(STATUS.read_text(encoding="utf-8"))
+        status = migrationsstatus.las(ROOT, STATUS)
         plan = forbered(nummer, status)
         sb = Supabase(token, http=_http)
         gh = GitHub(os.environ.get("GITHUB_TOKEN", ""), http=_http)

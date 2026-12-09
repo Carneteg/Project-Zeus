@@ -61,6 +61,14 @@ class Beslut(unittest.TestCase):
             with self.subTest(f=f):
                 self.assertFalse(cdb.beslut("pull_request", [f])[0], cdb.kategori(f))
 
+    def test_vantande_driftordning_hoppar_over_men_migrationen_kor(self):
+        """supabase/migrations/vantar/NNN.json (scripts/migrationsstatus.py) läses inte av kedjan, som STATUS.json;
+        en migration bredvid kör kedjan som förut."""
+        self.assertFalse(cdb.beslut("pull_request", ["supabase/migrations/vantar/437.json"])[0])
+        self.assertTrue(cdb.beslut("pull_request", ["supabase/migrations/vantar/437.json",
+                                                    "supabase/migrations/437_x.sql"])[0])
+        self.assertTrue(cdb.kategori("supabase/migrations/vantarx.json")[0])
+
     def test_verkliga_beroenden_utanfor_supabase_och_tests_db_kor(self):
         """Varje rad med fil:rad i DATABAS: det kedjan faktiskt läser."""
         for f in ("scripts/isolerat_prov.py", "scripts/zeus_drift_godkand.py", "scripts/ci_databas_behovs.py",

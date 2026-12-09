@@ -41,7 +41,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 383:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 427:3 423:3 439:3 428:4 426:4 430:4 433:1 425:4 411:2 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 383:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 427:3 423:3 439:3 428:4 426:4 430:4 433:1 434:2 425:4 411:2 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -562,6 +562,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # byggstopp) ersätter 390:s steg och svep, 377:s spärr och beslutstrigger, 363:s planeringsmål och tre självtesters
   # källkontroller med md5-kontroll och prövas på en egen driftlik bas i slutprovet (tests/db/projektledare_agerar_425.sh).
   if [ "$(basename "$f")" = "425_projektledare_agerar.sql" ]; then continue; fi
+  # 434 (självdiagnos vid stillestånd) läser 390:s arbetsrad, som basen inte har (390 prövas i slutprovet), och prövas
+  # på en egen driftlik bas med 424 och 425 som i drift i slutprovet (tests/db/stillestand_434.sh).
+  if [ "$(basename "$f")" = "434_stillestand.sql" ]; then continue; fi
   # 399 (reconcile spärrar bara den berörda modellen; ett tekniskt fel förbrukar inget baslinjeförsök) ersätter 273:s
   # grind, 279:s interna grind och 386:s hantering; den kräver 386 som i drift och prövas på en egen driftlik bas
   # (tests/db/avstamning_399.sh, slutprov 399).
@@ -3048,6 +3051,12 @@ if hoppa 430; then :; elif ! sh "$DIR/granska_roller_430.sh" "$DB"; then echo "p
 # gröna sviter förblir gröna, återställningen ger före-lägets schema, åtta mutationer fälls, och samma prov med 424
 # installerat först när 424:s SQL finns (driftordning 424, 425) (tests/db/projektledare_agerar_425.sh).
 if hoppa 425; then :; elif ! sh "$DIR/projektledare_agerar_425.sh" "$DB"; then echo "prov 425 misslyckades" >&2; fail=1; fi
+# 434: självdiagnos vid stillestånd (Tobias 2026-12-08 "Godkänner 1-4"). På en egen driftlik bas som 425:s, med 424 och
+# 425 som i drift: självtestet 7/7 utan rader, beteendet 17/17 (diagnosen för väntan på en part, kvot, kallhinder, alla
+# delar beställda, okänd orsak och nödstopp; svepets episoder, info-ärendet i projektledarens mål, väntan till midnatt,
+# inga dubbletter, veckosiffran, slut vid rörelse, vakten och brytaren), gröna sviter förblir gröna, återställningen ger
+# före-lägets schema och tio mutationer fälls (tests/db/stillestand_434.sh).
+if hoppa 434; then :; elif ! sh "$DIR/stillestand_434.sh" "$DB"; then echo "prov 434 misslyckades" >&2; fail=1; fi
 # 433: produktförslaget före nästa plan och förslagets ja i stället för 408:s plan-ja (Tobias 2026-12-08). På en egen
 # driftlik bas med 415, 424, 426 och 431 i driftordningen: självtestet 7/7 utan rader, beteendet 20/20 (förslag före
 # plan, ändra och nej, kraven i planeringens mål, Zeus godkänner en plan som följer förslaget, saknat krav, kostnad,
