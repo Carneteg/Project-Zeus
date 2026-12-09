@@ -25,3 +25,10 @@ Byggordning: 436 först, eftersom kravprovet (435) använder samma kallhinder f�
 - Rör inte 430 (granskningsroller), 431–433 (produktförslaget), 434 (stillestånd) eller Codex C7-kedja (392–398, 402, PR #1233/#1257/#1275/#1287/#1297). 435 läser 433:s krav när 433 finns i drift, och annars mandatets.
 - Varje del levereras som en egen PR med fristående granskning på exakt head, grön CI och G0-simulering. Driften sker enligt den stående drift-ja:n. En del som lägger till RLS är C-listad och behöver Tobias summabundna ja.
 - Kostnad: en kravprovsorder per projekt och planversion, uppskattningsvis 2–5 kr. 436 och 437 gör inga modellanrop.
+
+## 437: flödesprov (byggt 2026-12-09)
+
+- **Var flödena kommer ifrån:** orderns klart-när, på samma sätt som 387:s WEBBPROV. Raden skrivs `FLÖDE: <id> | gå till /sökväg; fyll i "fält" = "värde"; klicka "text"; vänta på "text"`. Högst 5 flöden och 8 steg per flöde, och sista steget ska vara `vänta på`. En ogiltig rad gör kvittot ofullständigt ("orderns FLÖDE-rader är ogiltiga"). Planen sade att flödena skulle härledas ur 435:s krav. Det går inte utan ett modellanrop, så den som skriver ordern (planeraren) skriver flödena.
+- **Databasen (437):** när `flodesprov.aktiv` är på lägger `zeus_order_provkrav_400` till flödeskraven. `zeus_projekt_innehallsprov_moln_400` sparar molnets utfall (`flode`, `flode_orsak`), och `zeus_leveranskvitto_innehall_400` gör ett flöde som inte gick igenom till en brist i kvittot. Spärren av: inga flödeskrav, inget ändras.
+- **Molnet (`cloud/flodesprov.py`):** efter 400:s innehållsprov, bara när databasen gav flöden. Chrome via Playwright i en egen process med tom miljö och en hård tidsgräns runt processgruppen (60 s per flöde). Ett steg har 10 s. Ett flöde som lämnar projektets värd underkänns.
+- **Före `flodesprov.aktiv` = true:** planerarens instruktion (`zeus_provkrav_styrtext_400`) nämner bara WEBBPROV. Den måste också beskriva FLÖDE-raderna, annars skrivs inga flöden. Det är en egen ändring i styrtexten.

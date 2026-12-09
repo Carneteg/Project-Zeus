@@ -721,6 +721,9 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
             fakta = {k: resultat[k] for k in FAKTA_NYCKLAR if k in resultat}
             fakta['gick'] = gick
             fakta['exempel'] = [str(e)[:80] for e in (resultat.get('exempel') or []) if str(e).strip()][:5] if gick else []
+            from cloud import flodesprov as fpm  # 437 (lokal import: krockar inte med 435:s importrad)
+            if gick and fpm.floden(krav):  # 437: flödesproven, bara när databasen gav flöden (spärren på)
+                fakta.update(fpm.kor(url, krav, binar=bv.chrome(), ua=WEBBLASARE_UA))
             kv = db.rpc('zeus_projekt_innehallsprov_moln_400', {'p_order': order['order_id'], 'p_adress': url,
                                                                'p_fakta': fakta})
         return resultat, gick, kv
