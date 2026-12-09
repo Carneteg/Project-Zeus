@@ -309,6 +309,11 @@ def main():
                 # certainty, and is tested on a copy of the chain (tests/db/agarlage_420.sh). 420 only adds a read RPC
                 # and its helpers, not the three legacy consumers measured here.
                 continue
+            if number == 430:
+                # 430 (role tasks in class granska get an eligible model) requires 415 (skipped above), so its check at
+                # the top stops in this probe. It is tested on its own production-shaped base (tests/db/granska_roller_430.sh)
+                # and only changes the candidate gate, not the three legacy consumers measured here.
+                continue
             if number == 423:
                 # 423 (support bug to verified fix) requires 185, 356, 367, 376, 404, 415 and 417 (skipped or deferred
                 # above), so its check at the top stops in this probe. It is tested on its own production-shaped base
@@ -322,6 +327,12 @@ def main():
                 # manager is woken and acts and what the planning goal says about the project's own stops, not the three
                 # legacy consumers measured here. It is tested on its own production-shaped base
                 # (tests/db/projektledare_agerar_425.sh).
+                continue
+            if number == 434:
+                # 434 (self-diagnosis when a project stands still) requires 363's zeus_kritisk_kvar (deferred above) and
+                # 404's and 425's objects (skipped above), so its check at the top stops in this probe. It only adds its own
+                # table, view, diagnosis and a ten-minute sweep, not the three legacy consumers measured here. It is tested
+                # on its own production-shaped base (tests/db/stillestand_434.sh).
                 continue
             if number == 433:
                 # 433 (the product proposal before the next plan) requires 415, 426 and 431 (skipped above), so its check

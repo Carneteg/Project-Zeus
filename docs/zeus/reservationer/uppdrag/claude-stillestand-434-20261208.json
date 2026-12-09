@@ -1,0 +1,19 @@
+{
+  "id": "claude-stillestand-434-20261208",
+  "vad": "Självdiagnos vid stillestånd (434) och veckomått för Claude-ingrepp (docs/zeus/CLAUDE-INGREPP.md, scripts/claude_ingrepp.py). Tobias 2026-12-08 \"Godkänner 1-4\" (punkt 2 och 4).",
+  "kedjesteg": "K4 (bygge): projekten står inte still utan att orsaken är känd",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "supabase/migrations/434_stillestand.sql, supabase/rollback/434_stillestand.sql, tests/db/stillestand_434.sh, tests/db/stillestand_434.sql, tests/test_migration_434.py, docs/zeus/CLAUDE-INGREPP.md, docs/zeus/claude-ingrepp.json, scripts/claude_ingrepp.py, tests/test_claude_ingrepp.py, supabase/migrations/vantar/434.json; delade: tests/test_agent_aktivitet.py (läser väntande via migrationsstatus.las), tests/db/selftest.sh (hoppa och SLUTPROV), docs/zeus/CI.md, contracts/installningar.json (två rader), tests/test_contracts.py (status 434 och kontrollsumma), sites-admin/v3/index.html (build)",
+  "klart": "434 i drift, självtestet grönt i drift, svepet har diagnostiserat de anslutna projekten och veckosiffran går att läsa.",
+  "lage": "Byggd lokalt (självtest 7/7, beteende 17/17, 10 mutationer fångade). PR öppnas.",
+  "beroenden": [
+    "390",
+    "425"
+  ],
+  "kraver_tobias": "Nej: teknisk migration utanför C-listan (stående drift-ja 2026-12-07).",
+  "gren": "claude/stillestand-434",
+  "pr": 1449
+}

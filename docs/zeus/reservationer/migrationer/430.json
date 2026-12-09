@@ -1,0 +1,8 @@
+{
+  "nummer": 430,
+  "agare": "claude",
+  "gren": "claude/430-granska-roller",
+  "pr": 1427,
+  "syfte": "Rolluppdrag i klassen granska (QA 415, rådslaget 416, supportchefen 417) får en behörig modell: zeus_modellanslutning_kandidat kräver i dag en byggorder i granskas för granska, så Växeln nekar alla rolluppdrag (ingen_modell, saknad rollbehörighet). Exakt textersättning med md5-kontroll; nytt rollvillkor zeus_roll_granska_430. Rör inte 429:s funktioner. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, docs/zeus/CI.md, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py.",
+  "status": "reserverad"
+}

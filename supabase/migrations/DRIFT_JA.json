@@ -1007,6 +1007,13 @@
       "kalla": "Tobias i projektets tråd 2026-12-09 01:50 UTC, val på beslutskortet \"Ska produktförslagsfasen (433) driftsättas nu?\": \"Ja, driftsätt 433\". SQL-summan 3b816e6f… och rollback 2937685c… angavs i tråden i samband med kortet. C-listad (produktförslag ersätter plan-ja enligt Tobias beslut 2026-12-08 16:07 UTC), så summabundet ja. Summan är SQL-filen på main 9e06c155 (PR #1443, squash efter fristående GODKÄNN på 0020bbb1 och deltagranskningar GODKÄNN på exakt head a65a6a7e, grön obligatorisk CI och databaskedja). Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "3b816e6f2fdbda82cdd3f28ce1b148a40e09b4ba50d36a3b61e9811c5deadd01",
       "rollback_sha256": "2937685c4b6acb11ffbf82b861f8c4e172e246dfe26ce5ddb15f528ace429af1"
+    },
+    "434": {
+      "datum": "2026-12-09",
+      "citat": "gör steg 1 och 2",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). Beställt av Tobias 2026-12-08 16:13 UTC \"Godkänner 1-4\" (punkt 2 självdiagnos vid stillestånd, punkt 4 veckomåttet Claude-ingrepp); Tobias 2026-12-09 06:42 svensk tid prioriterade 434 (PR 1449) först. 434 rör inget på C-listan och är inte destruktiv: ny tabell zeus_stillestand, nya funktioner (diagnos, svep, veckovy), två inställningar stillestand.aktiv och stillestand.minuter och ett cron-jobb var tionde minut; inga befintliga funktioner ersätts och inget raderas. Grindarna: fristående GODKÄNN på exakt head fb68402d (PR #1449, fem granskningsrundor och deltagranskningar efter varje intag av main), grön obligatorisk CI och grön databaskedja med 434:s slutprov på den headen (körning 48233322232). Mergad till main som f87852e4. Summan är SQL-filen på main f87852e4; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "8afe04b66eaade8fb6e764bc3caf63301042f9e67c66c75ac861692e541f07ff",
+      "rollback_sha256": "34801be310862d0451de238d205c630d4a43451e8bb47f07e0265a82da1e67d1"
     }
   },
   "readback_environment_audit": {
