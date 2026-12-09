@@ -1,0 +1,16 @@
+{
+  "id": "claude-actions-utan-tak-20261209",
+  "vad": "Repot är publikt (Tobias 2026-12-09): databaskedjan utan tak per PR (TAK = None) och push till main kör kedjan igen (återkallar #1464). Lätt att backa: TAK = 3 om repot blir privat igen.",
+  "kedjesteg": "Drift (CI)",
+  "byggare": "claude",
+  "granskare": "fristående granskare på exakt head",
+  "reserv": "codex",
+  "status": "bygge",
+  "skrivomrade": ".github/workflows/kontrakt.yml, scripts/ci_databas_behovs.py, tests/test_ci_databas_behovs.py, docs/zeus/CI.md, docs/zeus/reservationer/uppdrag/claude-actions-utan-tak-20261209.json (ny)",
+  "klart": "Mergad av Tobias medan repot är publikt; nästa PR med klar-for-merge kör kedjan utan räkning.",
+  "beroenden": [],
+  "kraver_tobias": "Ja: kontrakt.yml är C-listad, Tobias mergar. Mergas bara om repot förblir publikt.",
+  "lage": "Byggs 2026-12-09.",
+  "gren": "claude/publikt-actions",
+  "pr": null
+}

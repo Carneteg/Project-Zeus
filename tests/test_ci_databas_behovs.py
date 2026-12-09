@@ -5,6 +5,7 @@ import pathlib
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 import yaml
 
@@ -194,14 +195,12 @@ class Workflow(unittest.TestCase):
         self.assertEqual(_utfall(steg, "success", "true", "success"), 0)
         self.assertEqual(_utfall(steg, "success", "false", "skipped"), 0)
         self.assertEqual(_utfall(steg, "success", "redan", "skipped", bevis="123"), 0)
-        self.assertEqual(_utfall(steg, "success", "natten", "skipped"), 0)
         utfall = ("success", "failure", "cancelled", "skipped", "")
         for vag in utfall:
-            for behovs in ("true", "false", "redan", "natten", "vantar", "", "TRUE", "Redan", "Natten"):
+            for behovs in ("true", "false", "redan", "vantar", "", "TRUE", "Redan"):
                 for delar in utfall:
                     for bevis in ("123", "", "12a", "1\n2"):
-                        gron = (vag, behovs, delar) in (("success", "true", "success"), ("success", "false", "skipped"),
-                                                        ("success", "natten", "skipped")) \
+                        gron = (vag, behovs, delar) in (("success", "true", "success"), ("success", "false", "skipped")) \
                             or ((vag, behovs, delar) == ("success", "redan", "skipped") and bevis == "123")
                         with self.subTest(vag=vag, behovs=behovs, delar=delar, bevis=bevis):
                             self.assertEqual(_utfall(steg, vag, behovs, delar, bevis=bevis), 0 if gron else 1)
@@ -493,9 +492,9 @@ class Skript(unittest.TestCase):
             env = dict(os.environ, GITHUB_EVENT_NAME="push", GITHUB_OUTPUT=ut)
             r = subprocess.run([sys.executable, "-I", str(REPO / "scripts/ci_databas_behovs.py")],
                                env=env, capture_output=True, text=True, check=True)
-            self.assertIn("natten", r.stdout)
+            self.assertIn("hela", r.stdout)
             rader = pathlib.Path(ut).read_text(encoding="utf-8").splitlines()
-            self.assertEqual(rader[0], "databas=natten")
+            self.assertEqual(rader[0], "databas=true")
             self.assertRegex(rader[1], r"^trad=[0-9a-f]{40}$")
             self.assertEqual(rader[2:], ["bevis="])
         finally:
@@ -546,10 +545,10 @@ class RiktigDiff(unittest.TestCase):
         _git(self.repo, "mv", "supabase/migrations/351_x.sql", "docs/zeus/351_x.sql")
         _git(self.repo, "commit", "-q", "-m", "flytt")
         self.assertIn("supabase/migrations/351_x.sql", cdb.andrade_filer(self.repo))
-        # Utan token kan taket inte räknas: fail-closed, tak (rött), aldrig en körning.
+        # Inget tak (publikt repo, Tobias 2026-12-09): etiketten kör kedjan utan att räkna, också utan token.
         r, ut = self.kor(SATT_ETIKETT="klar-for-merge")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(ut, "databas=tak\n")
+        self.assertEqual(ut, "databas=true\n")
         # kedja-extra (Tobias) kör utan att räkna taket.
         r, ut = self.kor(SATT_ETIKETT="kedja-extra")
         self.assertEqual(ut, "databas=true\n")
@@ -587,7 +586,7 @@ class RiktigDiff(unittest.TestCase):
             with self.subTest(before=before):
                 self.assertIsNone(cdb.andrade_filer(self.repo, fore=before))
                 r, ut = self.kor(GITHUB_EVENT_NAME="push", BEFORE=before)
-                self.assertEqual(ut, "databas=natten\n", r.stdout)
+                self.assertEqual(ut, "databas=true\n", r.stdout)
 
     def test_push_med_migration_kor_kedjan(self):
         pathlib.Path(self.repo, "supabase/migrations/352_y.sql").write_text("select 2;\n", encoding="utf-8")
@@ -596,7 +595,7 @@ class RiktigDiff(unittest.TestCase):
         fore = subprocess.run(["git", "rev-parse", "HEAD^1"], cwd=self.repo, capture_output=True, text=True,
                               check=True).stdout.strip()
         r, ut = self.kor(GITHUB_EVENT_NAME="push", BEFORE=fore)
-        self.assertEqual(ut, "databas=natten\n", r.stdout)
+        self.assertEqual(ut, "databas=true\n", r.stdout)
 
     def test_m2_saknad_bas_kor_kedjan(self):
         import tempfile
@@ -738,10 +737,10 @@ class Vag(unittest.TestCase):
             (("pull_request", True, E, True, True), "redan"),
             (("pull_request", True, ["kedja-extra"], False, True), "true"),
             (("pull_request", True, ["kedja-extra"], False), "true"),
-            (("push", True, [], False, True), "natten"),
+            (("push", True, [], False, True), "true"),
             (("schedule", True, E, False, True), "true"),
             (("pull_request", True, E, True), "redan"),
-            (("push", True, [], False), "natten"),
+            (("push", True, [], False), "true"),
             (("push", True, [], True), "redan"),
             (("push", False, [], False), "false"),
             (("schedule", True, [], False), "true"),
@@ -770,14 +769,21 @@ class Vag(unittest.TestCase):
                                 self.assertEqual(ut, vantat)
 
     def test_taket_raknas_ur_github_och_ar_fail_closed(self):
-        """Tobias 2026-12-08: högst TAK körningar per PR (2026-12-09: 1). Räkningen stannar vid taket; varje fel ger None (= taket)."""
-        self.assertEqual(cdb.TAK, 1)
+        """Tobias 2026-12-08: högst TAK körningar per PR. Räkningen stannar vid taket; varje fel ger None (= taket)."""
+        self.assertIsNone(cdb.TAK, "Tobias 2026-12-09: inget tak medan repot är publikt")
         self.assertEqual(cdb.EXTRA, "kedja-extra")
-        for kedjor, vantat in ((0, 0), (1, 1), (2, 1), (7, 1)):
+        with mock.patch.object(cdb, "TAK", None):
+            self.assertEqual(cdb.kedjor_pa_pr(FalskGitHub(kedjor=14), REPO_NAMN, 1500, "claude/x", 7), 14)
+        # Görs repot privat igen sätts TAK = 3; räkningen ska då fungera som förut.
+        self._taket_med()
+
+    @mock.patch.object(cdb, "TAK", 3)
+    def _taket_med(self):
+        for kedjor, vantat in ((0, 0), (1, 1), (2, 2), (3, 3), (7, 3)):
             with self.subTest(kedjor=kedjor):
                 self.assertEqual(cdb.kedjor_pa_pr(FalskGitHub(kedjor=kedjor), REPO_NAMN, 1500, "claude/x", 7), vantat)
         # En röd och en avbruten grund utan startade delar räknas också (granskningen av f870f6f6).
-        for kedjor, grund, vantat in ((0, 1, 1), (0, 2, 1), (1, 2, 1), (0, 5, 1)):
+        for kedjor, grund, vantat in ((0, 1, 1), (0, 2, 2), (1, 2, 3), (0, 5, 3)):
             with self.subTest(kedjor=kedjor, grund=grund):
                 self.assertEqual(cdb.kedjor_pa_pr(FalskGitHub(kedjor=kedjor, grund=grund), REPO_NAMN, 1500, "claude/x", 7),
                                  vantat)
@@ -948,15 +954,17 @@ class Simulering(unittest.TestCase):
             ("PR, databasändring, annan etikett (labeled)", "pull_request", ["dokumentation"], None, "vantar", 1),
             ("PR, databasändring, klar-for-merge sätts (labeled), ingen tidigare kedja", "pull_request",
              ["klar-for-merge"], None, "true", 0),
-            ("PR, databasändring, klar-for-merge sätts, 1 tidigare kedja (taket)", "pull_request",
-             ["klar-for-merge"], lambda: FalskGitHub(trad="d" * 40, kedjor=1), "tak", 1),
+            ("PR, databasändring, klar-for-merge sätts, 2 tidigare kedjor", "pull_request", ["klar-for-merge"],
+             lambda: FalskGitHub(trad="d" * 40, kedjor=2), "true", 0),
+            ("PR, databasändring, klar-for-merge sätts, 20 tidigare kedjor (inget tak, publikt repo)", "pull_request",
+             ["klar-for-merge"], lambda: FalskGitHub(trad="d" * 40, kedjor=20), "true", 0),
             ("PR, databasändring, kedja-extra över taket", "pull_request", ["kedja-extra"],
              lambda: FalskGitHub(trad="d" * 40, kedjor=5), "true", 0),
             ("PR, samma träd redan grönt, ny etikett (labeled)", "pull_request", ["klar-for-merge"], gron_gh,
              "redan", 0),
             ("PR, samma träd redan grönt, ingen etikett (omkörning)", "pull_request", [], gron_gh, "redan", 0),
             ("push till main, samma träd grönt på PR:en", "push", None, gron_gh, "redan", 0),
-            ("push till main, annat träd än PR:ens (natten)", "push", None, None, "natten", 0),
+            ("push till main, annat träd än PR:ens", "push", None, None, "true", 0),
             ("natten (schedule), samma träd grönt på PR:en", "schedule", None, gron_gh, "true", 0),
         ]
         for namn, h, et, gh, vantat, kod in fall:
@@ -1001,7 +1009,7 @@ class Simulering(unittest.TestCase):
         self.assertEqual(self.kor("pull_request", [], gh)[0]["databas"], "vantar")
         gh = FalskGitHub(trad=trad)
         gh.fel = OSError("nät")
-        self.assertEqual(self.kor("push", None, gh)[0]["databas"], "natten")
+        self.assertEqual(self.kor("push", None, gh)[0]["databas"], "true")
 
     def test_vantar_notis_och_rad_utan_radbrytning(self):
         self.commit("supabase/x\n::notice title=Databaskedjan grön::y.sql")
