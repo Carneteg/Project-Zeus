@@ -51,7 +51,8 @@ def oppna(binar, url, budget_s, ua, *, playwright=None, klocka=time.monotonic, v
     uppe_s = 0.0
 
     with playwright() as pw:
-        webblasare = pw.chromium.launch(executable_path=binar, headless=True,
+        # Sandboxen på, som när Chrome startades direkt: Playwrights standard är --no-sandbox.
+        webblasare = pw.chromium.launch(executable_path=binar, headless=True, chromium_sandbox=True,
                                         args=['--disable-gpu', '--no-first-run', '--no-default-browser-check',
                                               '--disable-extensions'])
         try:

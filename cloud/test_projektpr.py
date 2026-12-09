@@ -4,6 +4,7 @@ Ett lokalt bare-repo står för projektrepot; git-anropen till github.com skrivs
 GitHub-API:t och växeln är attrappar. Inga nycklar finns i provet.
 """
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -1255,6 +1256,7 @@ class WebblasareDom(unittest.TestCase):
         nu = [0.0]
         handelser = {}
         goto_tid = []
+        start_kw = {}
 
         class Anrop:
             def __init__(self, url):
@@ -1297,6 +1299,7 @@ class WebblasareDom(unittest.TestCase):
         class PW:
             def __enter__(self):
                 def launch(_, **kw):
+                    start_kw.update(kw)
                     nu[0] += 20  # en långsam start ska inte äta sidans budget
                     return Webblasare()
                 return type('P', (), {'chromium': type('C', (), {'launch': launch})()})()
@@ -1313,6 +1316,28 @@ class WebblasareDom(unittest.TestCase):
         self.assertIsNotNone(pp.OHANTERAT.search(fel[0]))
         self.assertTrue(Webblasare.stangd)
         self.assertEqual(goto_tid, [15000])
+        # Sidans skript körs aldrig utan Chromes sandbox (Playwrights standard är --no-sandbox).
+        self.assertIs(start_kw['chromium_sandbox'], True)
+        self.assertNotIn('--no-sandbox', start_kw['args'])
+
+    def test_verkliga_startargument_har_sandbox(self):
+        """Playwright startar en låtsad Chrome som bara skriver ner sina argument: inget --no-sandbox."""
+        try:
+            import playwright  # noqa: F401
+        except ImportError:
+            self.skipTest('playwright saknas i den här miljön')
+        with tempfile.TemporaryDirectory() as tmp:
+            logg = Path(tmp) / 'argv.txt'
+            falsk = Path(tmp) / 'chrome'
+            falsk.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > {logg}\nexit 1\n', encoding='utf-8')
+            falsk.chmod(0o755)
+            p = subprocess.run([sys.executable, str(pp.WEBBLASARE_SKRIPT), str(falsk), 'https://zeus-a.vercel.app/', '2000',
+                                'UA'], capture_output=True, timeout=60,
+                               env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': tmp})
+            self.assertEqual(p.returncode, 3, p.stderr.decode(errors='replace')[-500:])  # ingen sida, inget grönt
+            argv = logg.read_text(encoding='utf-8').splitlines()
+        self.assertTrue(argv, 'den låtsade webbläsaren startades inte')
+        self.assertNotIn('--no-sandbox', argv)
 
     def test_webblasare_som_kastar_ger_kod_och_orsak(self):
         from cloud import webblasare_dom as wd
