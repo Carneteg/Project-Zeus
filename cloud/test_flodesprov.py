@@ -44,6 +44,12 @@ class Floden(unittest.TestCase):
         self.assertEqual(fpm.floden([{'typ': 'flode', 'id': 'A', 'steg': SOK['steg']}]), [])
         self.assertEqual(fpm.floden([{'typ': 'flode', 'id': 'a', 'steg': [{'gor': 'vanta', 'mal': 'y'}] * 9}]), [])
 
+    def test_sokvagsgransen_ar_densamma_som_databasens(self):
+        lang = {'typ': 'flode', 'id': 'a', 'steg': [{'gor': 'ga_till', 'mal': '/' + 'x' * 200}, {'gor': 'vanta', 'mal': 'y'}]}
+        self.assertEqual(len(fpm.floden([lang])), 1)
+        lang['steg'][0]['mal'] += 'x'
+        self.assertEqual(fpm.floden([lang]), [])
+
     def test_hogst_fem(self):
         krav = [{'typ': 'flode', 'id': f'f{i}', 'steg': [{'gor': 'vanta', 'mal': 'y'}]} for i in range(7)]
         self.assertEqual([f['id'] for f in fpm.floden(krav)], ['f0', 'f1', 'f2', 'f3', 'f4'])

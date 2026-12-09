@@ -41,7 +41,7 @@ def floden(krav):
         steg = []
         for s in k['steg']:
             if not (isinstance(s, dict) and s.get('gor') in GOR and isinstance(s.get('mal'), str)
-                    and 0 < len(s['mal']) <= 200):
+                    and 0 < len(s['mal']) <= 201):
                 break
             if s['gor'] == 'ga_till' and not SOKVAG.fullmatch(s['mal']):
                 break
@@ -117,8 +117,9 @@ def _barn(python, indata, grans):
 def _ett_flode(webblasare, bas, ua, flode):
     """-> (gick, orsak). Varje steg har STEG_MS; ett steg som lämnar värden underkänner flödet."""
     vard = urlsplit(bas).hostname
-    kontext = webblasare.new_context(user_agent=ua or None)
+    kontext = None
     try:
+        kontext = webblasare.new_context(user_agent=ua or None)
         sida = kontext.new_page()
         sida.set_default_timeout(STEG_MS)
         sida.goto(bas + '/', wait_until='load')
@@ -143,7 +144,8 @@ def _ett_flode(webblasare, bas, ua, flode):
     except Exception as exc:  # Startsidan öppnades inte.
         return False, f'sidan öppnades inte ({type(exc).__name__})'
     finally:
-        kontext.close()
+        if kontext is not None:
+            kontext.close()
 
 
 def barn(indata, *, playwright=None):
@@ -167,7 +169,7 @@ def barn(indata, *, playwright=None):
 
 if __name__ == '__main__' and sys.argv[1:] == ['--barn']:
     try:
-        print(json.dumps(barn(json.loads(sys.stdin.read())), ensure_ascii=False))
+        sys.stdout.buffer.write(json.dumps(barn(json.loads(sys.stdin.buffer.read().decode('utf-8')))).encode('utf-8') + b'\n')
     except Exception as exc:  # noqa: BLE001 - barnet svarar alltid med en rad
-        print(json.dumps({'fel': type(exc).__name__}))
+        sys.stdout.buffer.write(json.dumps({'fel': type(exc).__name__}).encode('utf-8') + b'\n')
         sys.exit(3)
