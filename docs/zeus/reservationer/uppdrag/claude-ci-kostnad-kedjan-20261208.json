@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare på exakt head",
   "reserv": "codex",
-  "status": "granskning",
+  "status": "mergad",
   "skrivomrade": ".github/workflows/kontrakt.yml, scripts/ci_databas_behovs.py, scripts/agarbeslut_verkstall.py, scripts/auto_merge.py, tests/test_ci_databas_behovs.py, tests/test_agarbeslut.py, docs/zeus/CI.md, docs/LESSONS.md, docs/zeus/reservationer/uppdrag/claude-ci-kostnad-kedjan-20261208.json (ny)",
   "klart": "PR mergad av Tobias (kontrakt.yml är C-listad) och första push till main efter mergen visar redan i snabbspåret.",
   "beroenden": [],
   "kraver_tobias": "Ja: merge (C-listan). Valen gjorda 2026-12-08: båda åtgärderna och hårt tak 3.",
-  "lage": "Byggd 2026-12-08.",
+  "lage": "Mergad 2026-12-08 08:04 UTC (squash 09b7538b).",
   "gren": "claude/ci-kostnad-kedjan",
   "pr": 1428
 }

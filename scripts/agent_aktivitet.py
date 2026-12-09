@@ -23,6 +23,10 @@ from pathlib import Path
 import urllib.error
 import urllib.request
 
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+import migrationsstatus  # noqa: E402 — STATUS.json plus supabase/migrations/vantar/NNN.json
+
 REPO = os.environ.get("GITHUB_REPOSITORY", "Carneteg/Project-Zeus")
 FONSTER = dt.timedelta(hours=48)
 MAX_SIDOR = 5
@@ -178,7 +182,8 @@ def commit_datum(gh, sha):
 def vantande(rot=None):
     """Raderna för zeus_drift_vantar_rapportera: varje nummer under ej_i_drift, med Tobias ja ur DRIFT_JA.json."""
     mig = (rot or ROT) / "supabase" / "migrations"
-    status = json.loads((mig / "STATUS.json").read_text(encoding="utf-8"))
+    # STATUS.json plus supabase/migrations/vantar/NNN.json (scripts/migrationsstatus.py).
+    status = migrationsstatus.las(rot or ROT)
     ja = json.loads((mig / "DRIFT_JA.json").read_text(encoding="utf-8")).get("migrationer") or {}
     nummer = status.get("ej_i_drift") or []
     if not isinstance(nummer, list) or not isinstance(ja, dict):

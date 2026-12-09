@@ -87,6 +87,9 @@ UNDANTAG = (
     "supabase/migrations/STATUS.json",
     "supabase/migrations/DRIFT_JA.json",
 )
+# De väntande migrationernas driftordning (scripts/migrationsstatus.py), en fil per nummer: samma roll som
+# driftordningen i STATUS.json, och kedjan läser dem inte heller (git grep i tests/db 2026-12-08).
+UNDANTAG_MONSTER = ("supabase/migrations/vantar/*",)
 
 # Kända områden som kedjan inte läser, utöver raderna i DATABAS ovan.
 KANDA = (
@@ -112,7 +115,7 @@ ROT_MARKDOWN = re.compile(r"[^/]+\.md")
 
 def kategori(sokvag: str) -> tuple[bool, str]:
     """(kör kedjan, varför) för en ändrad fil."""
-    if sokvag in UNDANTAG:
+    if sokvag in UNDANTAG or any(fnmatch.fnmatchcase(sokvag, m) for m in UNDANTAG_MONSTER):
         return False, "undantag: läses inte av kedjan"
     for m, varfor in DATABAS:
         if fnmatch.fnmatchcase(sokvag, m):
