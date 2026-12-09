@@ -105,10 +105,11 @@ def skriv(client, kp, ids, familjer):
                          tool_choice={'type': 'tool', 'name': 'kravprov'}, max_tokens=16000, las_familjer=familjer)
     per_id = {x['id']: x for x in krav}
     filer = {}
-    for b in svar.get('content') or []:
+    for b in (svar.get('content') if isinstance(svar, dict) else None) or []:
         if not (isinstance(b, dict) and b.get('type') == 'tool_use' and b.get('name') == 'kravprov'):
             continue
-        for p in (b.get('input') or {}).get('prov') or []:
+        inp = b.get('input')
+        for p in (inp.get('prov') if isinstance(inp, dict) else None) or []:
             if not isinstance(p, dict):
                 continue
             kid, innehall = p.get('id'), p.get('innehall')

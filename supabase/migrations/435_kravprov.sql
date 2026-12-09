@@ -120,7 +120,7 @@ begin
     return null;
   end if;
   select bo.project_id, bo.bygg_leverantor,
-         (select e -> 'klart_nar' from jsonb_array_elements(p.delar) e
+         (select e -> 'klart_nar' from jsonb_array_elements(case when jsonb_typeof(p.delar) = 'array' then p.delar else '[]'::jsonb end) e
            where jsonb_typeof(e) = 'object' and (e ->> 'nr') ~ '^[0-9]{1,2}$' and (e ->> 'nr')::int = bo.del_nr
            limit 1) as klart_nar
     into o

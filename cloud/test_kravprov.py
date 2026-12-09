@@ -89,6 +89,14 @@ class Skriv(unittest.TestCase):
         self.assertEqual(k.anrop[0]['las_familjer'], ['openai'])
         self.assertIn('Sidan visar tre badplatser', k.anrop[0]['messages'][0]['content'])
 
+    def test_svar_i_fel_form_stoppar_utan_krasch(self):
+        for svar in (None, 'text', {'content': [{'type': 'tool_use', 'name': 'kravprov', 'input': 'sträng'}]}):
+            class K:
+                def create(self, **_):
+                    return svar
+            with self.assertRaises(pb.ByggFel):
+                kpm.skriv(K(), KP, ['K1', 'K2'], ['openai'])
+
     def test_saknat_eller_ogiltigt_prov_stoppar(self):
         for prov in ([{'id': 'K1', 'innehall': GRON}], [{'id': 'K1', 'innehall': 'x'}, {'id': 'K2', 'innehall': GRON}],
                      [{'id': 'K1', 'innehall': 'console.log(1)' * 3}, {'id': 'K2', 'innehall': GRON}]):
