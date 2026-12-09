@@ -45,7 +45,7 @@ En etikett som inte är `klar-for-merge` startar också en körning (GitHub kan 
 |---|---|---|
 | `bas` | Alla migrationer med proven i nummerloopen, alla `zeus_selftest_*`, de parallella blocken (271–318, 319, 320, 315–322, 328) och de tre samtidighetsproven (099, 146, 5000 kr) | 24–43 min |
 | `slut-1` | Basen, sedan slutproven 357, 361, 363, 367, 407, 377, 408, 399, 400 | 27–45 min |
-| `slut-2` | Basen, sedan 339, 341, 412, 352, 420, 356, 434, 437, 373, 416, 907, 411, 385, 409, 410, 384, 401 | 27–45 min |
+| `slut-2` | Basen, sedan 339, 341, 412, 352, 420, 356, 434, 373, 416, 907, 411, 385, 409, 410, 384, 401 | 27–45 min |
 | `slut-3` | Basen, sedan 343, 344, 348, 350, 353, 375, 376, 423, 424, 427, 439, 358, 389, 421, 390, 417, 392, 405, 395, 403 | 27–45 min |
 | `slut-4` | Basen, sedan 332, 336, 337, 340, 342, 347, 428, 426, 349, 354, 425, 355, 364, 419, 365, 366, 418, 386, 415, 388, 404 | 27–45 min |
 
@@ -79,7 +79,7 @@ Fem delar kostar fler Actions-minuter per full körning än ett jobb (ungefär 1
 
 439 (egen driftlik bas som 409:s, med 409 installerad, cirka 5 minuter lokalt på PG16 med basbygget) lades i `slut-3` efter 427, där 427:s listprov tillåter nya nummer (`427, (?:\d{3}, )*358`), och efter 423 i `SLUTPROV`.
 
-437 (flödesprov bakom spärren; egen driftlik bas som 439:s men utan 409, med 400:s tre funktioner som i drift, cirka 4 minuter lokalt på PG16 med basbygget) lades i `slut-2`, eftersom `slut-3` saknar marginal, och efter 439 i `SLUTPROV`.
+437 (flödesprov bakom spärren; egen driftlik bas som 439:s men utan 409, med 400:s tre funktioner som i drift, cirka 4 minuter lokalt på PG16 med basbygget) lades i `slut-2`, eftersom `slut-3` saknar marginal, och efter 439 i `SLUTPROV`. Den står inte i tabellraden, eftersom listproven för 420, 434, 416 och 411 låser hela raden för slut-2.
 
 423 (supportens bugg till verifierad rättning; egen driftlik bas med 415, 416 och 417 installerade först, nio mutationsprov, några minuter lokalt på PG16 när basen finns) lades i `slut-3` efter 376, eftersom raden låses i början (375:s listprov) och i slutet ("390, 417, 392, 405, 395, 403 |"), och efter 417 i `SLUTPROV`.
 425 (projektledaren agerar; egen driftlik bas som 420:s men med 411, 412 och 407 före 418 som i drift (424 kräver 407), med 420, 415, 419, 416, 421 och 417 installerade som i drift, åtta mutationsprov och samma prov en gång till med 424 installerat först när 424:s SQL finns; cirka 6 minuter lokalt på PG16 med en färdig bas) lades i `slut-4`. `slut-1` var kortast men dess rad är låst av 407:s och 408:s listprov, och i `slut-3` finns ingen plats sedan 423 står efter 376 (raden är låst i början av 375:s, efter 376 av 423:s och från 358 av 421:s listprov). Numret står efter 354 i tabellen, före "355, 364, 419, 365, 366, 418, 386, 415, 388, 404 |" (419:s listprov), och efter 421 i `SLUTPROV`, före "411:2 401:2" (411:s listprov).
