@@ -151,12 +151,13 @@ class Migration433(unittest.TestCase):
         self.assertNotIn("drop table", ROLLBACK)
 
     def test_listorna(self):
-        self.assertIn("433", STATUS["ej_i_drift"])
-        self.assertNotIn("433", STATUS["i_drift"])
+        self.assertNotIn("433", STATUS["ej_i_drift"])
+        self.assertIn("433", STATUS["i_drift"])
         ordning = STATUS["driftordning"]["433"]
         self.assertIn("C-listad", ordning)
         self.assertIn("väntat 7/7", ordning)
-        self.assertIn("Ej i drift.", ordning)
+        self.assertIn("Driftsatt 2026-12-09 01:59 UTC av zeus-drift-godkand", ordning)
+        self.assertIn("Självtest i drift: zeus_selftest_produktforslag_433 7/7", ordning)
         self.assertIn(hashlib.sha256(SQL.encode("utf-8")).hexdigest(), ordning)
         self.assertIn(hashlib.sha256(ROLLBACK.encode("utf-8")).hexdigest(), ordning)
         self.assertEqual(RESERVATION["nummer"], 433)
