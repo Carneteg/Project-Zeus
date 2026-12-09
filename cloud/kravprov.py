@@ -78,8 +78,23 @@ def skribentfamiljer(tillgangliga, byggleverantor):
     return [f for f in tillgangliga if isinstance(f, str) and familj(f) != bygg][:20]
 
 
+def markor(krav):
+    """Första raden i en provfil: kravtextens avtryck. Byter förslaget ordning eller text skrivs provet om."""
+    return '// krav ' + hashlib.sha256(krav['text'].encode('utf-8')).hexdigest()[:16] + '\n'
+
+
 def saknade(wt, kp):
-    return [x['id'] for x in kp['krav'] if not (Path(wt) / fil(x['id'])).is_file()]
+    """Krav utan provfil, eller vars fil hör till en annan kravtext (K-numret följer förslagets ordning)."""
+    ut = []
+    for x in kp['krav']:
+        p = Path(wt) / fil(x['id'])
+        try:
+            forsta = p.read_text(encoding='utf-8').split('\n', 1)[0] + '\n' if p.is_file() else None
+        except (OSError, UnicodeError):
+            forsta = None
+        if forsta != markor(x):
+            ut.append(x['id'])
+    return ut
 
 
 def skriv(client, kp, ids, familjer):
@@ -87,7 +102,8 @@ def skriv(client, kp, ids, familjer):
     krav = [x for x in kp['krav'] if x['id'] in ids]
     text = '## Krav (data)\n' + '\n'.join(f"- {x['id']}: {x['text']} (mäts: {x.get('matt') or '-'})" for x in krav)
     svar = client.create(system=SYSTEM, messages=[{'role': 'user', 'content': text}], tools=[TOOL],
-                         tool_choice={'type': 'tool', 'name': 'kravprov'}, max_tokens=6000, las_familjer=familjer)
+                         tool_choice={'type': 'tool', 'name': 'kravprov'}, max_tokens=16000, las_familjer=familjer)
+    per_id = {x['id']: x for x in krav}
     filer = {}
     for b in svar.get('content') or []:
         if not (isinstance(b, dict) and b.get('type') == 'tool_use' and b.get('name') == 'kravprov'):
@@ -97,7 +113,7 @@ def skriv(client, kp, ids, familjer):
                 continue
             kid, innehall = p.get('id'), p.get('innehall')
             if kid in ids and isinstance(innehall, str) and 20 <= len(innehall) <= MAX_PROV and 'node:test' in innehall:
-                filer[fil(kid)] = innehall
+                filer[fil(kid)] = markor(per_id[kid]) + innehall
     if sorted(filer) != sorted(fil(i) for i in ids):
         raise pb.ByggFel('kravprov: skribenten gav inte ett giltigt prov för varje krav ('
                          + ', '.join(i for i in ids if fil(i) not in filer) + ')')
@@ -113,15 +129,24 @@ def avtryck(wt, ids):
     return ut
 
 
-def kor(wt, ids, sandbox):
-    """{id: gick} för varje krav. En fil som saknas eller ett prov som inte blir klart räknas som rött."""
+PASS = re.compile(r'^# pass ([0-9]+)$', re.MULTILINE)
+FAIL = re.compile(r'^# fail ([0-9]+)$', re.MULTILINE)
+
+
+def kor(wt, ids, sandbox, lasta_avtryck=None):
+    """{id: gick} för varje krav. Grönt kräver kod 0, minst ett godkänt test och inget underkänt (ett prov utan
+    test eller med process.exit(0) räknas inte). Filen körs utan --test, annars räknas själva filen som ett test. Med lasta_avtryck prövas efter varje körning att ingen provfil
+    ändrats under körningen (byggarens kod körs i samma katalog)."""
     ut = {}
     for kid in ids:
         if not (Path(wt) / fil(kid)).is_file():
             ut[kid] = False
             continue
-        code, _ = sandbox(wt, ['node', '--test', fil(kid)])
-        ut[kid] = code == 0
+        code, out = sandbox(wt, ['node', '--test-reporter=tap', fil(kid)])
+        p, f = PASS.findall(out or ''), FAIL.findall(out or '')
+        ut[kid] = code == 0 and bool(p) and int(p[-1]) >= 1 and bool(f) and int(f[-1]) == 0
+        if lasta_avtryck is not None and avtryck(wt, ids) != lasta_avtryck:
+            raise pb.ByggFel('kravprov: en provfil i tests/krav/ ändrades medan proven kördes')
     return ut
 
 
@@ -173,7 +198,7 @@ class Kravprov:
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text(innehall, encoding='utf-8')
         self.fore_avtryck = avtryck(self.wt, self.ids)
-        self.fore = kor(self.wt, self.ids, self.sandbox)
+        self.fore = kor(self.wt, self.ids, self.sandbox, self.fore_avtryck)
         return self
 
     def arbetsvagar(self):
@@ -183,7 +208,7 @@ class Kravprov:
         lasta(entries, self.skrivna)
         if avtryck(self.wt, self.ids) != self.fore_avtryck:
             raise pb.ByggFel('kravprov: byggaren ändrade låsta prov i tests/krav/')
-        efter = kor(self.wt, self.ids, self.sandbox)
+        efter = kor(self.wt, self.ids, self.sandbox, self.fore_avtryck)
         hinder = grind(self.kp['i_ordern'], self.fore, efter)
         if hinder:
             raise pb.ByggFel(hinder)

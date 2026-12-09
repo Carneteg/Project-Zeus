@@ -31,3 +31,11 @@ Byggordning: 436 (i drift 2026-12-08, spärren av), sedan 435 och 437.
 - Bara 436:s regel om filer utanför delen får bli hård spärr på egen hand. Raderna om commitens SHA och om drift eller produktion avgörs av ett typat bevisfält per krav (bygg, CI eller release) när det finns; otypade äldre rader är diagnostik i hindret.
 - Prov som ska finnas när fälten införs: "API-testet jämför en känd commit-SHA som fixtur" släpps; "E2E-test verifierar att startsidan kan öppnas i produktion" hör till releasefasen (437), inte bygget.
 - Geminis fynd på #1447: filnamnsregexen tar `index.html` ur `index.html.bak` (gör bara kontrollen mildare); rättas samtidigt.
+
+### 435, före `kravprov.aktiv` = true (granskningen av #1462, 2026-12-09)
+
+- **Felaktigt låst prov:** ett prov som är fel kan stoppa en del för alltid, eftersom byggaren inte får ändra det. Före aktivering krävs en väg ut: antingen att ägaren kan underkänna ett prov (det skrivs då om av en annan familj) eller ett tak, t.ex. två stopp på samma prov, varefter ordern går till ägaren i stället för att byggas om.
+- **Familjer:** listan över tillgängliga familjer hämtas i dag via granskningens routning. Kontrollera att klassen `skriva` faktiskt har minst en familj skild från byggarens i Växeln innan spärren slås på; annars stoppar varje order före bygget.
+- **Kostnad:** skribentens anrop räknas inte in i orderns kostnad. Lägg till det i orderns kostnadsrad (eller visa det separat) före aktivering.
+- **Beroenden:** proven körs innan byggaren installerat något, så ett prov som importerar ett paket är rött före bygget även om kravet redan är uppfyllt. Skribenten ombeds bara använda `node:`-moduler; följ upp i första riktiga körningen.
+- Proven körs med `node --test-reporter=tap <fil>` (utan `--test`, som annars räknar själva filen som ett godkänt test). Grönt kräver minst ett godkänt och inget underkänt test.

@@ -140,14 +140,41 @@ class Flode(unittest.TestCase):
 
     def test_befintliga_prov_skrivs_inte_om_och_en_andring_stoppar(self):
         (self.wt / 'tests/krav').mkdir(parents=True)
-        (self.wt / 'tests/krav/K1.krav.mjs').write_text(ROD, encoding='utf-8')
-        (self.wt / 'tests/krav/K2.krav.mjs').write_text(GRON, encoding='utf-8')
+        m1, m2 = kpm.markor(KP['krav'][0]), kpm.markor(KP['krav'][1])
+        (self.wt / 'tests/krav/K1.krav.mjs').write_text(m1 + ROD, encoding='utf-8')
+        (self.wt / 'tests/krav/K2.krav.mjs').write_text(m2 + GRON, encoding='utf-8')
         kr = kpm.Kravprov(KP, self.wt, node_sandbox).forbered(lambda *a: self.fail('ingen skribent'), None, 'anthropic')
         self.assertEqual(kr.arbetsvagar(), [])
-        (self.wt / 'tests/krav/K1.krav.mjs').write_text(GRON, encoding='utf-8')
+        (self.wt / 'tests/krav/K1.krav.mjs').write_text(m1 + GRON, encoding='utf-8')
         with self.assertRaises(pb.ByggFel) as cm:
             kr.kontrollera([('M', '100644', 'tests/krav/K1.krav.mjs')])
         self.assertIn('låsta prov', str(cm.exception))
+
+    def test_prov_for_en_annan_kravtext_skrivs_om(self):
+        (self.wt / 'tests/krav').mkdir(parents=True)
+        (self.wt / 'tests/krav/K1.krav.mjs').write_text('// krav 0000000000000000\n' + GRON, encoding='utf-8')
+        (self.wt / 'tests/krav/K2.krav.mjs').write_text(kpm.markor(KP['krav'][1]) + GRON, encoding='utf-8')
+        self.assertEqual(kpm.saknade(self.wt, KP), ['K1'])
+
+    def test_prov_utan_test_ar_rott(self):
+        (self.wt / 'tests/krav').mkdir(parents=True)
+        tom = "import test from 'node:test';\n"
+        (self.wt / 'tests/krav/K1.krav.mjs').write_text(tom, encoding='utf-8')
+        (self.wt / 'tests/krav/K2.krav.mjs').write_text(tom + "process.exit(0);\ntest('k', () => { throw 1; });\n",
+                                                         encoding='utf-8')
+        self.assertEqual(kpm.kor(self.wt, ['K1', 'K2'], node_sandbox), {'K1': False, 'K2': False})
+
+    def test_provfil_som_andras_under_korningen_stoppar(self):
+        (self.wt / 'tests/krav').mkdir(parents=True)
+        (self.wt / 'tests/krav/K1.krav.mjs').write_text(GRON, encoding='utf-8')
+        las = kpm.avtryck(self.wt, ['K1'])
+
+        def sandbox(wt, cmd):
+            (Path(wt) / 'tests/krav/K1.krav.mjs').write_text(GRON + '//x\n', encoding='utf-8')
+            return 0, '# pass 1\n# fail 0\n'
+        with self.assertRaises(pb.ByggFel) as cm:
+            kpm.kor(self.wt, ['K1'], sandbox, las)
+        self.assertIn('ändrades medan', str(cm.exception))
 
     def test_ingen_annan_familj_stoppar_fore_bygget(self):
         with self.assertRaises(pb.ByggFel):
