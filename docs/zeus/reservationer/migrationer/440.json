@@ -2,7 +2,7 @@
   "nummer": 440,
   "agare": "claude",
   "gren": "claude/projektledare-utfall",
-  "pr": null,
+  "pr": 1476,
   "syfte": "Projektledaren ser om ett tidigare beslut blev utfört (id, verkstalld och utfall ur 425:s och 390:s händelser i 377:s underlag), och en omkörning som 425 nekade i nattfönstret prövas igen 03:46 svensk tid i stället för vid uppföljningen. Elpriskollen 2026-12-09 (434:s lyft 540acf37): beslut 167 nekades i nattfönstret, beslut 190 trodde att omkörningen var förbrukad och valde en specialist som inte går att verkställa, och projektet stod still. Exakta textinsättningar i zeus_projektledare_mal och zeus_projektledare_steg_390, och 440:s md5 i 410:s och 425:s självtester. Inte C-listad, inte destruktiv: stående drift-ja (AUTONOMI.md, Ändring 2026-12-07). Tobias 2026-12-09 14:17 svensk tid: \"Ja, databaskörningen i CI får användas för rättningen.\" Delade filer: tests/db/selftest.sh och docs/zeus/CI.md.",
   "status": "oppen"
 }

@@ -1,7 +1,7 @@
 {
   "id": "claude-beslut-utfall-440-20261209",
   "gren": "claude/projektledare-utfall",
-  "pr": null,
+  "pr": 1476,
   "vad": "Projektledaren ser om ett tidigare beslut blev utfört, och en omkörning som nattfönstret nekade prövas igen efter fönstret (440). Elpriskollen stod still 2026-12-09 (434:s lyft 540acf37).",
   "kedjesteg": "K4 (bygge): projekten står inte still utan att orsaken är känd",
   "byggare": "claude",
