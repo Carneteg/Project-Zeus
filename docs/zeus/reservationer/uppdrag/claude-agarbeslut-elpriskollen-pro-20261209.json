@@ -10,7 +10,7 @@
   "klart": "PR mergad av Tobias (styrfil).",
   "beroenden": [],
   "kraver_tobias": "Ja: merge, eftersom AGARBESLUT.md är en styrfil.",
-  "lage": "PR öppnad 2026-12-09.",
+  "lage": "PR #1463 öppnad 2026-12-09, väntar på Tobias merge.",
   "gren": "claude/agarbeslut-elpriskollen-pro-frysning-20261209",
-  "pr": null
+  "pr": 1463
 }
