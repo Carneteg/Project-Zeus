@@ -1,0 +1,16 @@
+{
+  "id": "claude-fork-pr-vakt-20261209",
+  "vad": "Publikt repo: jobb med hemligheter eller skrivrätt som kan startas av pull_request_target eller workflow_run körs aldrig för en PR eller körning från en fork (Tobias 2026-12-09: \"då tar vi tag i de tre arbetsflödena\").",
+  "kedjesteg": "Säkerhet (undantag)",
+  "byggare": "claude",
+  "granskare": "fristående granskare på exakt head",
+  "reserv": "codex",
+  "status": "bygge",
+  "skrivomrade": ".github/workflows/zeus-agentaktivitet.yml, zeus-kodhandelser.yml, zeus-agarbeslut.yml, zeus-arbetslage-synk.yml, zeus-pr-drift-report.yml (if-villkoret), tests/forkvakt.py (ny), tests/test_forkvakt.py (ny), tests/test_agent_aktivitet.py, tests/test_kodhandelser.py, tests/test_pr_drift_report.py, tests/test_agarbeslut.py, tests/test_auto_merge.py, docs/zeus/reservationer/uppdrag/claude-fork-pr-vakt-20261209.json (ny)",
+  "klart": "Mergad av Tobias; en fork-PR startar inga jobb med servicenyckeln.",
+  "beroenden": [],
+  "kraver_tobias": "Ja: workflows är C-listade, Tobias mergar.",
+  "lage": "Byggs 2026-12-09.",
+  "gren": "claude/fork-pr-vakt",
+  "pr": null
+}

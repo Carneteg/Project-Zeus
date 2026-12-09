@@ -24,7 +24,12 @@ concurrency:
 
 jobs:
   publish:
-    if: github.repository == 'Carneteg/Project-Zeus' && github.ref == 'refs/heads/main'
+    # Publikt repo (Tobias 2026-12-09): körs aldrig för en PR eller körning från en fork, eftersom jobbet har
+    # hemligheter eller skrivrätt. Utomståendes PR-text och händelser når alltså inte Zeus data.
+    if: >-
+      github.repository == 'Carneteg/Project-Zeus' && github.ref == 'refs/heads/main'
+      && (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository)
+      && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

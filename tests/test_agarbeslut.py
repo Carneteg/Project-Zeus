@@ -13,6 +13,10 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
+import sys  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import forkvakt  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("agarbeslut_verkstall", REPO / "scripts" / "agarbeslut_verkstall.py")
 v = importlib.util.module_from_spec(spec)
@@ -133,7 +137,7 @@ class Verkstall(unittest.TestCase):
 
     def test_the_workflow_runs_only_on_main_with_the_cloud_environment(self):
         wf = (REPO / ".github" / "workflows" / "zeus-agarbeslut.yml").read_text(encoding="utf-8")
-        self.assertIn("if: github.ref == 'refs/heads/main'", wf)
+        self.assertIn(forkvakt.villkor("github.ref == 'refs/heads/main'"), wf)
         self.assertIn("environment: zeus-cloud", wf)
         self.assertIn("persist-credentials: false", wf)
         self.assertIn("python3 scripts/agarbeslut_verkstall.py", wf)

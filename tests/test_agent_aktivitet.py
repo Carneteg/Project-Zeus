@@ -14,6 +14,10 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+import sys  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import forkvakt  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("agent_aktivitet", REPO / "scripts" / "agent_aktivitet.py")
 v = importlib.util.module_from_spec(spec)
@@ -364,7 +368,8 @@ class Arbetsflode(unittest.TestCase):
         perms = re.search(r"^permissions:\n((?:  .*\n)+)", self.text, re.M).group(1)
         self.assertEqual(perms, "  contents: read\n  pull-requests: read\n")
         self.assertIn("environment: zeus-cloud", self.text)
-        kod = "\n".join(r for r in self.text.splitlines() if not r.lstrip().startswith("#"))
+        self.assertIn(forkvakt.villkor("github.ref == 'refs/heads/main'"), self.text)
+        kod = "\n".join(r for r in forkvakt.utan_vakt(self.text).splitlines() if not r.lstrip().startswith("#"))
         # Härdningen: aldrig pull_request, och PR:ens head checkas aldrig ut eller nämns.
         self.assertNotRegex(kod, r"(?m)^\s*pull_request\s*:")
         self.assertNotRegex(kod, r"github\.event\.pull_request|github\.head_ref|head\.sha|head\.ref")
@@ -379,7 +384,7 @@ class Arbetsflode(unittest.TestCase):
         namn = re.findall(r"(?m)^  ([A-Za-z0-9_-]+):\s*$", jobb)
         self.assertTrue(namn)
         for block in re.split(r"(?m)^  [A-Za-z0-9_-]+:\s*$", jobb)[1:]:
-            self.assertRegex(block, r"(?m)^    if: github\.ref == 'refs/heads/main'\s*$")
+            self.assertIn("    if: >-\n      github.ref == 'refs/heads/main'\n", block)
 
     def test_actions_ar_lasta_som_mergevaktens(self):
         vakt = (REPO / ".github" / "workflows" / "zeus-merge-vakt.yml").read_text(encoding="utf-8")
