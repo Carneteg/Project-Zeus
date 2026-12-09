@@ -1,0 +1,16 @@
+{
+  "id": "claude-agarbeslut-elpriskollen-pro-20261209",
+  "vad": "För in Tobias ägarbeslut 2026-12-09 06:40 ordagrant i AGARBESLUT.md: (1) Elpriskollen Pro som testfall för komplexa produkter och frysning av ny styrning, start efter provet 11/12; (2) Växelns Vercel AI Gateway (Z3) betalas med Vercel-krediter. Ingen kod, ingen migration.",
+  "kedjesteg": "styrning (ägarbeslut)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/AGARBESLUT.md (ett nytt avsnitt överst), docs/zeus/reservationer/uppdrag/claude-agarbeslut-elpriskollen-pro-20261209.json (egen rad)",
+  "klart": "PR mergad av Tobias (styrfil).",
+  "beroenden": [],
+  "kraver_tobias": "Ja: merge, eftersom AGARBESLUT.md är en styrfil.",
+  "lage": "PR öppnad 2026-12-09.",
+  "gren": "claude/agarbeslut-elpriskollen-pro-frysning-20261209",
+  "pr": null
+}

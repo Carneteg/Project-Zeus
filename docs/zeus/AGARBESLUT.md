@@ -1,5 +1,19 @@
 # Ägarbeslut
 
+## Elpriskollen Pro, frysning av ny styrning och Växelns betalning, den 9 december 2026
+
+Tobias i Claude-projektet Zeus den 9 december 2026 kl. 06:40 svensk tid, ordagrant:
+
+> Tobias ägarbeslut 2026-12-09 06:40, för in ordagrant i AGARBESLUT: (1) Ja till Elpriskollen Pro (betalt prislarm via e-post: inloggning, databas, schemalagda jobb, Stripe i testläge, utskick) som testfall för komplexa produkter, och ja till frysning av ny styrning (inga nya kvittotyper, grindar eller styrningsmigrationer; undantag bara för buggar som stoppar ett bygge). Starta efter provet 11/12. (2) Växelns Vercel AI Gateway (Z3) betalas med Vercel-krediter, inte egna nycklar. Rapportera kort vad det påverkar i planen.
+
+*Claudes tolkning, som Tobias kan ändra:*
+
+- **Elpriskollen Pro** är ett testfall för komplexa produkter i projektet Elpriskollen och startar efter leveransprovet 11 december. Det går genom produktförslagsfasen (431–433) som andra nya produktdelar. Stripe används bara i testläge. Utskick till riktiga mottagare, ett Stripe-konto i skarpt läge och nya nycklar kräver fortfarande Tobias ja enligt BK-B och BK-C i `AUTONOMI.md`; beslutet ger inget sådant ja.
+- **Frysningen** gäller nya kvittotyper, nya grindar och nya styrningsmigrationer. Undantaget är en bugg som stoppar ett bygge. När frysningen börjar gäller (i dag eller efter 11/12) är inte avgjort här; Tobias svar förs in i en egen rad. Frysningen ändrar inga befintliga säkerhets-, budget-, mandat-, merge- eller driftgrindar.
+- **Växeln (Z3):** Z3 i [BYGGPLAN.json](BYGGPLAN.json) beskriver i dag LiteLLM som anropslager. Med beslutet blir anropslagret Vercel AI Gateway, och kostnaden dras från Vercel-krediter i stället för från leverantörsnycklar som Zeus äger. Växeln behåller urval, reservation, bokföring och spärrar (ordern 2026-11-28, steg 3 a). Att skapa gatewayens nyckel, koppla krediterna och sätta gatewayens budgettak är nycklar, konton och budgettak och görs av Tobias eller efter hans uttryckliga ja.
+
+Beslutet ändrar inga säkerhets-, mandat- eller driftgrindar. Tobias mergar ändringen eftersom den här filen är en styrfil. Uppdragsraden: `claude-agarbeslut-elpriskollen-pro-20261209` i [`reservationer/uppdrag/`](reservationer/uppdrag/claude-agarbeslut-elpriskollen-pro-20261209.json).
+
 ## Vattenpilotens badplatser och Pantinsamlingens pris, den 5 december 2026
 
 Tobias i Claude-projektet Zeus den 5 december 2026, med frågorna citerade i samma meddelande, ordagrant:
