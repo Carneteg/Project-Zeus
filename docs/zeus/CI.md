@@ -20,9 +20,12 @@ Snabbspårets utfall `databas` är ett av fem:
 |---|---|---|---|
 | `false` | Ändringen rör inget kedjan läser | hoppas över | grönt |
 | `redan` | Kedjan behövs, och exakt samma träd (`git rev-parse HEAD^{tree}`) har redan varit grönt med alla delar | hoppas över | grönt, med körningen som bevis |
-| `true` | Kedjan behövs: natten, push till main utan bevis, PR där etiketten `klar-for-merge` sätts i just den händelsen (under taket), eller PR där etiketten `kedja-extra` sätts | körs | grönt bara om alla delar är gröna |
+| `true` | Kedjan behövs: natten, PR där etiketten `klar-for-merge` sätts i just den händelsen (under taket), eller PR där etiketten `kedja-extra` sätts | körs | grönt bara om alla delar är gröna |
 | `vantar` | Kedjan behövs på en PR utan bevis, och händelsen är inte att etiketten sattes (också när etiketten sitter kvar från en tidigare head) | hoppas över | **rött**: "Databaskedjan väntar på klar-for-merge" |
-| `tak` | Etiketten sätts, men kedjan har redan startat 3 gånger på PR:en, eller antalet gick inte att läsa | hoppas över | **rött**: "Databaskedjan har nått taket" |
+| `natten` | Push till main där kedjan behövs och inget bevis finns (Tobias 2026-12-09) | hoppas över | grönt; main prövas i nattens fulla kedja |
+| `tak` | Etiketten sätts, men kedjan har redan startat 1 gång på PR:en (3 före 2026-12-09), eller antalet gick inte att läsa | hoppas över | **rött**: "Databaskedjan har nått taket" |
+
+**Taket sänkt till 1 (Tobias 2026-12-09).** 8/12 gick 21 300 av 23 700 Actions-minuter till Kontrakt, varav 18 200 till kedjans delar (cirka 45 kedjor à 6–7 maskintimmar). Taket är nu en körning per PR; `kedja-extra` från Tobias ger en till. Följd: när verkställaren sätter `klar-for-merge` igen efter att main tagits in i en PR som redan kört kedjan blir PR:en röd av taket tills Tobias sätter `kedja-extra`.
 
 **Engångsetikett och tak (Tobias 2026-12-08).** 1–8 december körde 378 olika PR-headar hela kedjan, eftersom etiketten satt kvar och varje ny commit (221) eller intagning av main (157) körde den igen; 199 av dem avbröts av nästa push. Nu gäller etiketten bara i händelsen `labeled`. Kedjan körs högst **3 gånger per PR**: räkningen (`kedjor_pa_pr`) läser PR:ens körningar av Kontrakt och räknar dem där någon del startade, också avbrutna. Den fjärde etiketten ger `tak`. Etiketten `kedja-extra` ger en körning till utan att räkna taket och sätts bara av Tobias (en regel, inte ett tekniskt skydd: alla parter använder samma konto). Verkställaren (`agarbeslut_verkstall.etikett_igen`, också i `auto_merge`) sätter `klar-for-merge` igen med appens nyckel när main har tagits in i en ja-PR och kedjan väntar på etiketten; den rör aldrig en PR som är röd av ett prov eller taket, och aldrig `kedja-extra`. Största antal körningar per PR: 3, plus en per `kedja-extra` från Tobias.
 
@@ -99,7 +102,7 @@ Ett nytt slutprov: lägg blocket sist i `selftest.sh` med `if hoppa NNN; then :;
 |---|---|
 | Natten (schedule på main) | Alltid hela kedjan. Röd natt pausar auto-mergen (`scripts/agarbeslut_verkstall.nattlage`) tills nästa gröna natt eller en grön omkörning. |
 | Pull request | Bara när PR:ens ändring (`HEAD^1..HEAD`) rör det kedjan läser, och då bara i händelsen där etiketten `klar-for-merge` sätts (annars rött, "väntar"), högst 3 gånger per PR (sedan rött, "taket"; `kedja-extra` från Tobias ger en till), och inte om samma träd redan är grönt. |
-| Push till main | Samma regel för vad som rör kedjan, för pushens commit; ingen etikett krävs. Inte om när samma träd var grönt på PR:en. En push med flera commits, en force-push eller en okänd before-sha räknas som att kedjan behövs. |
+| Push till main | Kör aldrig kedjans delar (Tobias 2026-12-09). Utfallet är `redan` om samma träd var grönt på PR:en, annars `natten`: jobbet `databas` är grönt och main prövas i nattens fulla kedja (02:41 UTC); en röd natt pausar auto-mergen. Den 8/12 kostade push till main 4 274 Actions-minuter. |
 
 Regeln, i ordning (listan `DATABAS` i skriptet, med fil:rad för varje beroende):
 

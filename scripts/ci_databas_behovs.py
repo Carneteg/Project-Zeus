@@ -33,11 +33,12 @@ körning till utan att räkna taket. Räkningen är fail-closed: kan den inte l�
 Vägen när kedjan behövs (funktionen vag):
 - schedule och andra händelser: "true", hela kedjan, utan att fråga efter bevis (natten kör hela historiken).
 - pull_request och push: finns bevis för exakt det här trädet blir det "redan" (inga delar, jobbet databas grönt
-  med körningen som bevis). Annars push: "true". Annars pull_request: "true" med etiketten klar-for-merge, och
+  med körningen som bevis). Annars push: "natten" (Tobias 2026-12-09: inga delar på main; nattens fulla kedja prövar
+  main, och en röd natt pausar auto-mergen). Annars pull_request: "true" med etiketten klar-for-merge, och
   "vantar" utan den. "vantar" gör jobbet databas rött med en läsbar orsak: kedjan väntar på klar-for-merge.
   Med etiketten men taket nått: "tak" (rött). EXTRA ger "true" utan tak.
-  Invarianten: jobbet databas blir aldrig grönt för en ändring som kräver kedjan om inte kedjan har körts grön på
-  exakt det trädet.
+  Invarianten: på en pull request blir jobbet databas aldrig grönt för en ändring som kräver kedjan om inte kedjan har
+  körts grön på exakt det trädet. På main (push) gäller den från 2026-12-09 först efter nattens körning.
 
 Ändringslistan: på en pull request HEAD^1..HEAD (mergecommiten mot basen, checkout med fetch-depth 2). Vid push
 till main samma intervall, men bara när HEAD^1 är pushens before-sha (BEFORE); en push med flera commits, en
@@ -160,8 +161,9 @@ def andrade_filer(cwd: str | None = None, fore: str | None = None) -> list[str] 
 
 ETIKETT = "klar-for-merge"
 # Tobias 2026-12-08: högst TAK körningar av kedjan per PR; EXTRA (sätts bara av Tobias) ger en körning till.
+# Tobias 2026-12-09 ("vi behöver sänka github kostnaderna rejält", ja till ändringen): taket sänkt från 3 till 1.
 EXTRA = "kedja-extra"
-TAK = 3
+TAK = 1
 # Namnen i kontrakt.yml (tests/test_ci_databas_behovs.py håller dem lika med workflowen).
 NAMN = "Migrationer och självtester (Postgres 16 med Supabase-stubbar)"
 DELNAMN = "Databaskedjan, del %s"
@@ -190,8 +192,9 @@ def etiketter(text: str | None) -> list[str]:
 
 
 def vag(handelse: str, behovs: bool, etiketter_: list[str], har_bevis: bool, tak_nadd: bool = False) -> str:
-    """true (kör delarna), false (behövs inte), redan (samma träd redan grönt), vantar (väntar på etiketten) eller
-    tak (etiketten satt men kedjan har redan körts TAK gånger på PR:en).
+    """true (kör delarna), false (behövs inte), redan (samma träd redan grönt), natten (push till main: prövas i
+    nattens fulla kedja), vantar (väntar på etiketten) eller tak (etiketten satt men kedjan har redan körts TAK gånger
+    på PR:en).
 
     etiketter_ är på en pull request etiketten som sattes i just den här händelsen (labeled), annars tom: en etikett
     som sitter kvar från en tidigare head räknas inte (engångsetikett)."""
@@ -202,7 +205,9 @@ def vag(handelse: str, behovs: bool, etiketter_: list[str], har_bevis: bool, tak
     if har_bevis:
         return "redan"
     if handelse == "push":
-        return "true"
+        # Tobias 2026-12-09: push till main kör inte kedjan; nattens fulla kedja prövar main, och en röd natt pausar
+        # auto-mergen (scripts/agarbeslut_verkstall.nattlage). Den 8/12 kostade push till main 4 274 minuter.
+        return "natten"
     if EXTRA in etiketter_:
         return "true"
     if ETIKETT in etiketter_:
@@ -410,6 +415,9 @@ def main() -> int:
     utfall = vag(handelse, behovs, nya, korning is not None, tak_nadd)
     if utfall == "redan":
         motiv = "%s; %s: delarna körs inte om" % (motiv, bevismotiv)
+    elif utfall == "natten":
+        motiv = ("%s; push till main kör inte kedjan (Tobias 2026-12-09), main prövas i nattens fulla kedja (%s)"
+                 % (motiv, bevismotiv or "inget bevis lästes"))
     elif utfall == "vantar":
         motiv = ("%s; etiketten %s sattes inte i den här händelsen (%s): kedjan väntar, och det obligatoriska jobbet "
                  "är rött tills etiketten sätts (igen)" % (motiv, ETIKETT, bevismotiv))
@@ -431,6 +439,7 @@ def main() -> int:
     with open(utfil, "a", encoding="utf-8") as f:
         f.write("databas=%s\ntrad=%s\nbevis=%s\n" % (utfall, trad, korning if korning is not None else ""))
     rubrik = {"false": "Databaskedjan kördes inte", "redan": "Databaskedjan kördes inte om",
+              "natten": "Databaskedjan körs i nattens fulla kedja",
               "vantar": "Databaskedjan väntar på klar-for-merge",
               "tak": "Databaskedjan har nått taket på PR:en"}.get(utfall)
     if rubrik:
