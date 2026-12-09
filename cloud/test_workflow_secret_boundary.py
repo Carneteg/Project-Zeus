@@ -70,7 +70,8 @@ WORKFLOWS = {
     ".github/workflows/zeus-arbetslage-synk.yml": {
         # Steg 2 (2026-10-30): startar också när Kontrakt eller beslutskön blir klar; samma enda hemlighet.
         # Actions-kostnad punkt 6 (2026-11-17): bara Kontrakt; beslutskön synkar själv efter en merge.
-        "blob": "d08b0c2a6f358c9e4c5d796c81c70c4dc7ef9073",
+        # Forkvakt (2026-12-09, publikt repo): bara if-villkoret, inga hemligheter flyttade.
+        "blob": "8dfa5645b9a5dc254b8fb5dc7651e23cea68cf13",
         "jobs": {"sync": {"SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("sync", 2, "SUPABASE_SERVICE_ROLE_KEY")],
     },
@@ -83,7 +84,8 @@ WORKFLOWS = {
         # Qodo på 300acfea: synk checkar ut refs/heads/main (efter mergen), fortfarande utan sparade uppgifter.
         # Paus vid röd natt (Tobias 2026-11-17): läsrätt på Actions på toppnivå; inga hemligheter flyttade.
         # Granskningen av 61da4290: bara kommentaren om vad som läses ändrad (natten, ingen workflow_dispatch).
-        "blob": "2dda8e9f3975e9ee6f512246fb332037f76138fd",
+        # Forkvakt (2026-12-09, publikt repo): bara if-villkoret, inga hemligheter flyttade.
+        "blob": "b77ccb4d2149b87fc3127c0299b672bebf1f9213",
         "jobs": {"verkstall": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"},
                  "synk": {"SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("verkstall", 3, "SUPABASE_SERVICE_ROLE_KEY"), ("verkstall", 3, "ZEUS_BYGGARE_APP_KEY"),
