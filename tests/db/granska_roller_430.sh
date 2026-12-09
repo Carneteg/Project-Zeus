@@ -154,5 +154,5 @@ mutera m3 "    if o.id is null and zeus_roll_granska_430(p_task, p_provider) the
 mutera m4 "           = '[TEXTLÄGE] [KLASS:granska] [ROLL:' || (e.data ->> 'roll') || ' ' || (e.data ->> 'project_id') || '] '
        -- Utan lås" "           = left(t.goal, length('[TEXTLÄGE] [KLASS:granska] [ROLL:' || (e.data ->> 'roll') || ' ' || (e.data ->> 'project_id') || '] '))
        -- Utan lås"
-mutera m5 "    if st.alla <> 9 or (st.gron <> 9 and not (st.gron = 8" "    if st.alla <> 9 or (st.gron <> 9 and not (false"
+mutera m5 "    delete from zeus_modellanslutning_prov y using zeus_modellanslutningar x, zeus_workspaces w" "    perform 1 from zeus_modellanslutning_prov y, zeus_modellanslutningar x, zeus_workspaces w"
 echo '430 OK: fem mutationer och basen utan 430 fälls av beteendet'

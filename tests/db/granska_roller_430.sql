@@ -119,7 +119,8 @@ insert into prov430 values (10, 'självtesterna 430 4/4 och 373 9/9',
   and (select count(*) filter (where ok) = 9 and count(*) = 9 from zeus_selftest_granskarprov_368()));
 
 -- 11: driftens läge sedan 29/11: ett riktigt granskarprov finns redan på granskarens anslutning i arbetsytan zeus.
--- Då räknar 373:s del 2 två prov och blir röd (8/9); 430:s självtest godtar bara just det och är fortfarande 4/4.
+-- Då räknar 373:s del 2 två prov och blir röd (8/9); 430:s självtest döljer tidigare prov i ett tillbakarullat delblock
+-- och är fortfarande 4/4, och provet ligger kvar efteråt.
 do $drift$
 declare
   ws uuid := (select id from zeus_workspaces where slug = 'zeus');
@@ -164,9 +165,11 @@ begin
     raise exception '430: fixturens riktiga granskarprov blev inte klart';
   end if;
 end $drift$;
-insert into prov430 values (11, 'med ett tidigare riktigt granskarprov (driften): 373 8/9 bara i del 2, 430 fortfarande 4/4',
+insert into prov430 values (11, 'med ett tidigare riktigt granskarprov (driften): 373 8/9 bara i del 2, 430 fortfarande 4/4, provet kvar',
   (select count(*) filter (where ok) = 8 and count(*) = 9 and bool_and(ok or test like '2.%') from zeus_selftest_granskarprov_368())
-  and (select count(*) filter (where ok) = 4 and count(*) = 4 from zeus_selftest_granska_roller_430()));
+  and (select count(*) filter (where ok) = 4 and count(*) = 4 from zeus_selftest_granska_roller_430())
+  and (select count(*) = 1 from zeus_modellanslutning_prov y join zeus_modellanslutningar x on x.id = y.connection_id
+        join zeus_workspaces w on w.id = x.workspace_id and w.slug = 'zeus' where x.klass = 'granska'));
 
 select nr, text, ok from prov430 order by nr;
 rollback;
