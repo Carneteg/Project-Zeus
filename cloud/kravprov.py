@@ -136,7 +136,7 @@ CANCELLED = re.compile(r'^# cancelled ([0-9]+)$', re.MULTILINE)
 
 def kor(wt, ids, sandbox, lasta_avtryck=None):
     """{id: gick} för varje krav. Grönt kräver kod 0, minst ett godkänt test och inget underkänt (ett prov utan
-    test eller med process.exit(0) räknas inte). Filen körs utan --test, annars räknas själva filen som ett test. Med lasta_avtryck prövas efter varje körning att ingen provfil
+    test räknas inte, och en extra summering gör provet rött). Filen körs utan --test, annars räknas själva filen som ett test. Känd lucka: kod som provet kör kan skriva en falsk summering och avsluta med process.exit(0) (se KRAVPROV.md, före aktivering). Med lasta_avtryck prövas efter varje körning att ingen provfil
     ändrats under körningen (byggarens kod körs i samma katalog)."""
     ut = {}
     for kid in ids:
