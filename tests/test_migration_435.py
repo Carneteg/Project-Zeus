@@ -73,9 +73,10 @@ class Migration435(unittest.TestCase):
         self.assertIn("delete from public.zeus_installningar where nyckel = 'kravprov.aktiv';", ROLLBACK)
 
     def test_listorna(self):
-        self.assertIn("435", STATUS["ej_i_drift"])
-        self.assertNotIn("435", STATUS["i_drift"])
+        self.assertNotIn("435", STATUS["ej_i_drift"])
+        self.assertIn("435", STATUS["i_drift"])
         self.assertIn("väntat 7/7", STATUS["driftordning"]["435"])
+        self.assertIn("Driftsatt 2026-12-09 13:14 UTC av zeus-drift-godkand", STATUS["driftordning"]["435"])
         self.assertEqual(RESERVATION["nummer"], 435)
         self.assertEqual(RESERVATION["gren"], "claude/kravprov-435")
 
