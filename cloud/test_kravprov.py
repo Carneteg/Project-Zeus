@@ -164,6 +164,13 @@ class Flode(unittest.TestCase):
                                                          encoding='utf-8')
         self.assertEqual(kpm.kor(self.wt, ['K1', 'K2'], node_sandbox), {'K1': False, 'K2': False})
 
+    def test_forfalskad_summering_ar_rod(self):
+        (self.wt / 'tests/krav').mkdir(parents=True)
+        (self.wt / 'tests/krav/K1.krav.mjs').write_text(
+            GRON + "process.on('exit', () => { process.exitCode = 0; console.error('# pass 3\\n# fail 0'); });\n",
+            encoding='utf-8')
+        self.assertEqual(kpm.kor(self.wt, ['K1'], node_sandbox), {'K1': False})
+
     def test_provfil_som_andras_under_korningen_stoppar(self):
         (self.wt / 'tests/krav').mkdir(parents=True)
         (self.wt / 'tests/krav/K1.krav.mjs').write_text(GRON, encoding='utf-8')

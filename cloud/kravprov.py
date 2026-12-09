@@ -131,6 +131,7 @@ def avtryck(wt, ids):
 
 PASS = re.compile(r'^# pass ([0-9]+)$', re.MULTILINE)
 FAIL = re.compile(r'^# fail ([0-9]+)$', re.MULTILINE)
+CANCELLED = re.compile(r'^# cancelled ([0-9]+)$', re.MULTILINE)
 
 
 def kor(wt, ids, sandbox, lasta_avtryck=None):
@@ -144,7 +145,10 @@ def kor(wt, ids, sandbox, lasta_avtryck=None):
             continue
         code, out = sandbox(wt, ['node', '--test-reporter=tap', fil(kid)])
         p, f = PASS.findall(out or ''), FAIL.findall(out or '')
-        ut[kid] = code == 0 and bool(p) and int(p[-1]) >= 1 and bool(f) and int(f[-1]) == 0
+        c = CANCELLED.findall(out or '')
+        # Exakt en summering: en extra (t.ex. utskriven av byggarens kod) gör provet rött, aldrig grönt.
+        ut[kid] = (code == 0 and len(p) == len(f) == len(c) == 1 and int(p[0]) >= 1 and int(f[0]) == 0
+                   and int(c[0]) == 0)
         if lasta_avtryck is not None and avtryck(wt, ids) != lasta_avtryck:
             raise pb.ByggFel('kravprov: en provfil i tests/krav/ ändrades medan proven kördes')
     return ut
