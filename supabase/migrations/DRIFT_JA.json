@@ -1010,7 +1010,7 @@
     },
     "434": {
       "datum": "2026-12-09",
-      "citat": "Godkänner 1-4",
+      "citat": "gör steg 1 och 2",
       "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). Beställt av Tobias 2026-12-08 16:13 UTC \"Godkänner 1-4\" (punkt 2 självdiagnos vid stillestånd, punkt 4 veckomåttet Claude-ingrepp); Tobias 2026-12-09 06:42 svensk tid prioriterade 434 (PR 1449) först. 434 rör inget på C-listan och är inte destruktiv: ny tabell zeus_stillestand, nya funktioner (diagnos, svep, veckovy), två inställningar stillestand.aktiv och stillestand.minuter och ett cron-jobb var tionde minut; inga befintliga funktioner ersätts och inget raderas. Grindarna: fristående GODKÄNN på exakt head fb68402d (PR #1449, fem granskningsrundor och deltagranskningar efter varje intag av main), grön obligatorisk CI och grön databaskedja med 434:s slutprov på den headen (körning 48233322232). Mergad till main som f87852e4. Summan är SQL-filen på main f87852e4; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "8afe04b66eaade8fb6e764bc3caf63301042f9e67c66c75ac861692e541f07ff",
       "rollback_sha256": "34801be310862d0451de238d205c630d4a43451e8bb47f07e0265a82da1e67d1"
