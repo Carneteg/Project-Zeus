@@ -309,6 +309,11 @@ def main():
                 # certainty, and is tested on a copy of the chain (tests/db/agarlage_420.sh). 420 only adds a read RPC
                 # and its helpers, not the three legacy consumers measured here.
                 continue
+            if number == 430:
+                # 430 (role tasks in class granska get an eligible model) requires 415 (skipped above), so its check at
+                # the top stops in this probe. It is tested on its own production-shaped base (tests/db/granska_roller_430.sh)
+                # and only changes the candidate gate, not the three legacy consumers measured here.
+                continue
             if number == 423:
                 # 423 (support bug to verified fix) requires 185, 356, 367, 376, 404, 415 and 417 (skipped or deferred
                 # above), so its check at the top stops in this probe. It is tested on its own production-shaped base

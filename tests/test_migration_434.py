@@ -112,9 +112,10 @@ class Migration434(unittest.TestCase):
         self.assertIn("test \"$r\" = 7/7", PROV)
 
     def test_listorna(self):
-        self.assertIn("434", STATUS["ej_i_drift"])
-        self.assertNotIn("434", STATUS["i_drift"])
+        self.assertNotIn("434", STATUS["ej_i_drift"])
+        self.assertIn("434", STATUS["i_drift"])
         ordning = STATUS["driftordning"]["434"]
+        self.assertIn("Driftsatt 2026-12-09 08:05 UTC av zeus-drift-godkand", ordning)
         self.assertIn("sha256 migration " + sha(MIGRATIONER / NAMN), ordning)
         self.assertIn("återställning " + sha(ROOT / "supabase/rollback" / NAMN), ordning)
         self.assertIn("Självtest: select * from zeus_selftest_stillestand_434(); väntat 7/7", ordning)

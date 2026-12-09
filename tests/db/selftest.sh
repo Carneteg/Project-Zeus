@@ -41,7 +41,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 383:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 427:3 423:3 439:3 437:2 428:4 426:4 433:1 434:2 425:4 411:2 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 383:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 427:3 423:3 439:3 437:2 428:4 426:4 430:4 433:1 434:2 425:4 411:2 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -558,6 +558,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 433 (produktförslaget före nästa plan; Zeus godkänner en plan som följer förslaget) kräver 415, 426 och 431 och
   # prövas på en egen driftlik bas med dem i slutprovet (tests/db/produktforslag_433.sh).
   if [ "$(basename "$f")" = "433_produktforslag_fore_plan.sql" ]; then continue; fi
+  # 430 (rolluppdrag i klassen granska får en behörig modell) bygger på 415 och prövas på en egen driftlik bas i
+  # slutprovet (tests/db/granska_roller_430.sh).
+  if [ "$(basename "$f")" = "430_granska_roller.sql" ]; then continue; fi
   # 425 (projektledaren väcks av stopp, felkö och tystnad, agerar på tekniska åtgärder och planeringen får projektets
   # byggstopp) ersätter 390:s steg och svep, 377:s spärr och beslutstrigger, 363:s planeringsmål och tre självtesters
   # källkontroller med md5-kontroll och prövas på en egen driftlik bas i slutprovet (tests/db/projektledare_agerar_425.sh).
@@ -3043,6 +3046,10 @@ if hoppa 437; then :; elif ! sh "$DIR/flodesprov_437.sh" "$DB"; then echo "prov 
 # till Claude, aldrig till ägaren utom för nyckel och saldo), gröna sviter förblir gröna, återställningen ger
 # före-lägets schema och tretton mutationer fälls (tests/db/teknisk_omplanering_426.sh).
 if hoppa 426; then :; elif ! sh "$DIR/teknisk_omplanering_426.sh" "$DB"; then echo "prov 426 misslyckades" >&2; fail=1; fi
+# 430: rolluppdrag i klassen granska (QA, rådslaget, supportchefen) får en behörig modell i kandidatgrinden. På en egen
+# driftlik bas med 410, 415, 416 och 417: självtestet 4/4 utan rader, beteendet 10/10, gröna sviter förblir gröna,
+# återställningen ger före-lägets schema, fyra mutationer och basen utan 430 fälls (tests/db/granska_roller_430.sh).
+if hoppa 430; then :; elif ! sh "$DIR/granska_roller_430.sh" "$DB"; then echo "prov 430 misslyckades" >&2; fail=1; fi
 # 425: projektledaren förstår sin roll, väcks av stopp, felkö och tystnad och agerar på tekniska åtgärder inom mandatet
 # (ägaren 2026-12-07). På en egen driftlik bas (382–418 som 420:s med 411, 412 och 407 före 418, och 420, 415, 419, 416, 421, 417 som i drift):
 # självtestet 8/8 utan rader, beteendet 14/14 (väckning genom 390:s svep, rollen i instruktionen, lagg_om_plan genom 367
