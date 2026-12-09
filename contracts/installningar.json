@@ -2706,6 +2706,38 @@
       "anmarkning": "Byggplanernas pott: 500 kr (0–1000, 0 = av; Tobias 2026-12-07, 428). Så mycket får Opus i klassen skriva kosta per arbetsyta och Stockholmsdygn för byggplaner ([BYGGPLAN …], också ägarens riktning), räknat ur zeus_vaxel_log. När potten är nådd skickar arbetaren inte kritisk för byggplanen och en toppreservation för Opus nekas. Loopskydd: kritisk.kr_per_dygn för allt annat och högst ett planeringsuppdrag per projekt och dygn. En oläslig inställning ger 0. Inom det gemensamma månadstaket."
     },
     {
+      "id": "stillestand.aktiv",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "stillestand.aktiv"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "stillestand.aktiv"
+      },
+      "angra": true,
+      "status": "migration 434",
+      "sites": "att_bygga",
+      "anmarkning": "Självdiagnos vid stillestånd (434, Tobias 2026-12-08). På: var tionde minut avgör Zeus varför ett anslutet projekt står still, väntar ut kvoten till midnatt och lyfter ett hinder hos en part en gång som ärende. Av stänger av svepet; diagnosen kan fortfarande läsas."
+    },
+    {
+      "id": "stillestand.minuter",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "stillestand.minuter"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "stillestand.minuter"
+      },
+      "angra": true,
+      "status": "migration 434",
+      "sites": "att_bygga",
+      "anmarkning": "Minuter utan rörelse innan ett projekt räknas som stillastående (434; 15–1440, standard 60). Oläslig inställning ger 60."
+    },
+    {
       "id": "produktforslag.aktiv",
       "omrade": "utredning",
       "kalla": {

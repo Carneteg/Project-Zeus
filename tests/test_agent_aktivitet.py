@@ -256,8 +256,11 @@ class Vantande(unittest.TestCase):
 
     def test_repots_filer_gar_att_lasa(self):
         rader = v.vantande()
-        status = json.loads((REPO / "supabase" / "migrations" / "STATUS.json").read_text(encoding="utf-8"))
-        self.assertEqual([r["nummer"] for r in rader], status["ej_i_drift"])
+        # Läget är STATUS.json plus vantar/NNN.json (#1455), så jämför med migrationsstatus.las().
+        spec = importlib.util.spec_from_file_location("migrationsstatus", REPO / "scripts" / "migrationsstatus.py")
+        ms = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ms)
+        self.assertEqual([r["nummer"] for r in rader], ms.las()["ej_i_drift"])
         for r in rader:
             self.assertRegex(r["nummer"], r"^\d{3}$")
             if r["sql_sha256"] is not None:

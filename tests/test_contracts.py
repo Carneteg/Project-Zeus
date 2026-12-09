@@ -121,7 +121,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "a51ad81fe4b760452cf6b82ac88462f4299e43e7d13b17ae9cabe9581049cfc2",
+    "installningar.json": "90c685c7bcd56f83c81190ff5d3d8668013df3d8bd68558384ea6a528cfa47fc",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -1743,6 +1743,7 @@ class Installningar(unittest.TestCase):
                 "migration 252", "migration 240", "migration 261", "migration 262", "migration 286", "migration 306",
                 "migration 335", "migration 341", "migration 343", "migration 363", "migration 364", "migration 377",
                 "migration 403", "migration 415", "migration 416", "migration 417", "migration 428", "migration 431", "migration 436",
+                "migration 434",
             ))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
