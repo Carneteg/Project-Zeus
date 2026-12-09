@@ -178,11 +178,22 @@ begin
   return next;
 
   begin
-    select count(*) filter (where s.ok is true) as gron, count(*) as alla into st from public.zeus_selftest_granskarprov_368() s;
-    if st.alla <> 9 or st.gron <> 9 then fel[2] := '373:s självtest ' || st.gron || '/' || st.alla; end if;
+    -- 373:s del 2 räknar exakt ett prov på granskarens anslutning. I drift finns redan ett riktigt granskarprov
+    -- (29/11), så del 2 blir röd av driftdata, inte av en ändring. Bara det fallet godtas: del 2 röd med just den
+    -- detaljen och ett befintligt prov på en granska-anslutning i arbetsytan zeus; alla andra delar ska vara gröna.
+    select count(*) filter (where s.ok is true) as gron, count(*) as alla,
+           bool_and(s.ok is true or (s.test like '2.%'
+             and s.detalj like 'en beställning under ett pågående prov ändrade något: %"reason": "prov_pagar"%')) as bara_del2
+      into st from public.zeus_selftest_granskarprov_368() s;
+    if st.alla <> 9 or (st.gron <> 9 and not (st.gron = 8 and st.bara_del2 and exists (
+         select 1 from zeus_modellanslutning_prov y join zeus_modellanslutningar x on x.id = y.connection_id
+           join zeus_workspaces w on w.id = x.workspace_id and w.slug = 'zeus'
+          where x.klass = 'granska'))) then
+      fel[2] := '373:s självtest ' || st.gron || '/' || st.alla;
+    end if;
   exception when others then fel[2] := '373:s självtest: ' || sqlerrm;
   end;
-  test := '4. kodgranskningen: 373:s självtest (granskaren i en annan familj än byggaren) 9/9';
+  test := '4. kodgranskningen: 373:s självtest (granskaren i en annan familj än byggaren) 9/9, eller 8/9 bara av ett tidigare riktigt granskarprov i drift';
   ok := fel[2] is null; detalj := coalesce(fel[2], 'ok');
   return next;
 end $$;
