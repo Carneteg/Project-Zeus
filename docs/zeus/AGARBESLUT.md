@@ -1,5 +1,17 @@
 # Ägarbeslut
 
+## Undantag från frysningen för 435 och 437, den 9 december 2026
+
+Tobias i tråden "Stärka Zeus för komplexa produkter" den 9 december 2026 kl. 09:07 svensk tid, ordagrant: "vi mergar dem". Kl. 09:32 valde han på beslutskortet "Ska 435 och 437 undantas från frysningen och köras genom databaskedjan?" alternativet ordagrant: "Ja, båda, efter 430".
+
+*Claudes tolkning, som Tobias kan ändra:*
+
+- Migration 435 (låsta kravprov, PR #1462) och 437 (flödesprov mot publicerad adress) undantas från frysningen av ny styrning den 9 december. Båda installeras med sina spärrar av (`kravprov.aktiv` och `flodesprov.aktiv` = false). Att slå på dem är ett eget beslut av Tobias och omfattas inte av undantaget. Det gäller också att slå på 436.
+- Databaskedjan för 435 och 437 körs först när kedjan för 430 (PR #1427) är klar. Budgetregeln från den 9 december gäller fortfarande: Actions-budgeten visas för Tobias innan en kedja startar. 435 har redan förbrukat sin kedjekörning (taket 1 per PR, #1464), så Tobias sätter `kedja-extra` på #1462.
+- Undantaget ändrar inga andra grindar: fristående GODKÄNN på exakt head, grön obligatorisk CI och G0-simulering, drift via zeus-drift-godkand.
+
+Tobias mergar ändringen eftersom den här filen är en styrfil.
+
 ## Elpriskollen Pro, frysning av ny styrning och Växelns betalning, den 9 december 2026
 
 Tobias i Claude-projektet Zeus den 9 december 2026 kl. 06:40 svensk tid, ordagrant:
