@@ -1823,7 +1823,12 @@ class Rattigheter(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        # STATUS.json plus de väntande filerna i supabase/migrations/vantar (scripts/migrationsstatus.py).
+        import sys
+        sys.path.insert(0, str(REPO / "scripts"))
+        import migrationsstatus
+        status = migrationsstatus.las(REPO)
+        cls.vantar = migrationsstatus.vantande_filer(REPO)
         cls.i_drift = set(status["i_drift"])
         cls.ej_i_drift = set(status["ej_i_drift"])
         cls.files = {p.name[:3]: p.read_text(encoding="utf-8") for p in sorted(MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql"))}
@@ -1868,7 +1873,11 @@ class Rattigheter(unittest.TestCase):
 
     def test_every_migration_from_033_has_a_status(self):
         unknown = sorted(n for n in self.files if n >= "033" and n not in self.i_drift | self.ej_i_drift)
-        self.assertEqual(unknown, [], "migration saknas i supabase/migrations/STATUS.json")
+        self.assertEqual(unknown, [], "migration saknas i supabase/migrations/STATUS.json och i supabase/migrations/vantar")
+
+    def test_varje_vantande_fil_har_sin_migration(self):
+        """supabase/migrations/vantar/NNN.json bara för ett nummer som har filen NNN_*.sql."""
+        self.assertEqual(sorted(n for n in self.vantar if n not in self.files), [])
 
     def test_secret_vaxel_and_guard_functions_closed_for_browser_roles(self):
         """Ingen funktion som läser hemligheter, ingen zeus_vaxel_*/zeus_edge_*

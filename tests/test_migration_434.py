@@ -2,21 +2,25 @@
 
 Beteendet prövas i databasen av tests/db/stillestand_434.sh (slutprov 434: självtest 7/7, beteende 25/25, återställning
 och sjutton mutationer). Här prövas att filerna gör det de säger: kontrollen överst innan något ändras, att inga befintliga
-funktioner ersätts och inget raderas, rättigheterna, vakten, återställningen och listorna (STATUS med sha256, SLUTPROV,
+funktioner ersätts och inget raderas, rättigheterna, vakten, återställningen och listorna (vantar/434.json med sha256, SLUTPROV,
 CI.md, reservationen).
 """
 import hashlib
 import json
 import re
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import migrationsstatus  # noqa: E402
+
 MIGRATIONER = ROOT / "supabase/migrations"
 NAMN = "434_stillestand.sql"
 SQL = (MIGRATIONER / NAMN).read_text(encoding="utf-8")
 ROLLBACK = (ROOT / "supabase/rollback" / NAMN).read_text(encoding="utf-8")
-STATUS = json.loads((MIGRATIONER / "STATUS.json").read_text(encoding="utf-8"))
+STATUS = migrationsstatus.las()
 RESERVATION = json.loads((ROOT / "docs/zeus/reservationer/migrationer/434.json").read_text(encoding="utf-8"))
 KEDJA = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
 CI = (ROOT / "docs/zeus/CI.md").read_text(encoding="utf-8")
