@@ -1,5 +1,5 @@
 {
-  "beskrivning": "Vilka migrationer som är körda i drift (Supabase zxxxmxrhvhxpvgqebqhb). Uppdateras i samma commit som en migration körs. tests/test_contracts.py räknar bara rättigheter från filer som står under i_drift.",
+  "beskrivning": "Vilka migrationer som är körda i drift (Supabase zxxxmxrhvhxpvgqebqhb). Uppdateras i samma commit som en migration körs. tests/test_contracts.py räknar bara rättigheter från filer som står under i_drift. En ny migration registreras som supabase/migrations/vantar/NNN.json (driftordningen), inte här; scripts/migrationsstatus.py läser båda. Driftkvittot flyttar numret hit till i_drift.",
   "i_drift": [
     "033",
     "034",
