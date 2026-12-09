@@ -1000,6 +1000,13 @@
       "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET), och dessutom Tobias val i projektets tråd 2026-12-08 17:45 UTC på beslutskortet \"Får jag driftsätta Pant-rättningen 439 själv när CI är grön?\": \"Ja, driftsätt när CI är grön\" (underlaget: ett förslag som nekas av ett verkligt skäl får bara ett nytt försök; nekas det igen stannar Zeus). 439 rör inget på C-listan och är inte destruktiv: en exakt textinsättning i zeus_plan_omforsok_356 som ger ett nekat [KRITISK]-planförslag i toppklassens familj ett omtag inom 356:s tak, och nya md5 i 400:s och 409:s självtester. Grindarna: fristående GODKÄNN på exakt head 06010a9c (PR #1446, deltagranskning efter merge av main; tidigare GODKÄNN på 555956a2, ad86cb38 och 51e9ca1d), grön obligatorisk CI och grön databaskedja med 439:s slutprov på den headen; G0-simuleringen körs inte för PR:en (rör inga worker- eller G0-filer). Mergad till main som 40266a03. Summan är SQL-filen på main 40266a03; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "27d59f94c08ed34bb4b97024691687a541693dde71e7d442ed271ee136039a6f",
       "rollback_sha256": "b87ccdf9c99dbe72891363161a8ef99d8964f24e72bcfce632d2562843890a0a"
+    },
+    "433": {
+      "datum": "2026-12-09",
+      "citat": "Ja, driftsätt 433",
+      "kalla": "Tobias i projektets tråd 2026-12-09 01:50 UTC, val på beslutskortet \"Ska produktförslagsfasen (433) driftsättas nu?\": \"Ja, driftsätt 433\". SQL-summan 3b816e6f… och rollback 2937685c… angavs i tråden i samband med kortet. C-listad (produktförslag ersätter plan-ja enligt Tobias beslut 2026-12-08 16:07 UTC), så summabundet ja. Summan är SQL-filen på main 9e06c155 (PR #1443, squash efter fristående GODKÄNN på 0020bbb1 och deltagranskningar GODKÄNN på exakt head a65a6a7e, grön obligatorisk CI och databaskedja). Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "3b816e6f2fdbda82cdd3f28ce1b148a40e09b4ba50d36a3b61e9811c5deadd01",
+      "rollback_sha256": "2937685c4b6acb11ffbf82b861f8c4e172e246dfe26ce5ddb15f528ace429af1"
     }
   },
   "readback_environment_audit": {
