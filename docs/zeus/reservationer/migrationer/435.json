@@ -3,6 +3,6 @@
   "agare": "claude",
   "gren": "claude/kravprov-435",
   "pr": null,
-  "syfte": "Tobias val 2026-12-08 17:48 (\"Förslag 1–3\"). Förslag 1, låsta kravprov: projektets krav (mandatets acceptanskriterier, efter 433 förslagets högst 5 krav) blir körbara prov i tests/krav/ som skrivs av en modell i en annan familj än byggaren, i en egen kravprovsorder (del 0) före byggordrarna. Tabellerna zeus_kravprov (krav, fil, sha, skribentens familj) och zeus_kravprov_utfall (order, krav, gick, sha). Byggordern är klar först när kraven den anger går igenom och inget krav som gått igenom tidigare har slutat gå igenom. Byggare får aldrig ändra tests/krav/. Inställningen kravprov.aktiv = false till efter 11/12.",
+  "syfte": "Tobias val 2026-12-08 17:48 (\"Förslag 1–3\"). Förslag 1, låsta kravprov: projektets krav (mandatets acceptanskriterier, efter 433 förslagets högst 5 krav) blir körbara prov i tests/krav/ som skrivs av en modell i en annan familj än byggaren, i ett eget steg före bygget (molnet, cloud/kravprov.py). Inga nya tabeller (nya RLS-tabeller vore C-listade): kraven läses ur det godkända produktförslaget (431/433) och utfallet står i försökets historik. Byggordern är klar först när kraven den anger går igenom och inget krav som gått igenom tidigare har slutat gå igenom. Byggare får aldrig ändra tests/krav/. Inställningen kravprov.aktiv = false till efter 11/12.",
   "status": "reserverad"
 }
