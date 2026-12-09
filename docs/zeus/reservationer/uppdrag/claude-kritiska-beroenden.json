@@ -10,7 +10,7 @@
   "klart": "0 öppna kritiska Dependabot-larm efter merge. Fristående GODKÄNN på exakt head, grön CI.",
   "beroenden": [],
   "kraver_tobias": "Nej",
-  "lage": "PR öppnad från claude/kritiska-beroenden.",
+  "lage": "PR #1478 öppen.",
   "gren": "claude/kritiska-beroenden",
-  "pr": null
+  "pr": 1478
 }
