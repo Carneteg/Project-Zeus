@@ -328,6 +328,12 @@ def main():
                 # legacy consumers measured here. It is tested on its own production-shaped base
                 # (tests/db/projektledare_agerar_425.sh).
                 continue
+            if number == 433:
+                # 433 (the product proposal before the next plan) requires 415, 426 and 431 (skipped above), so its check
+                # at the top stops in this probe. It only adds triggers for the planning task, the owner's plan card and
+                # notices, behind 431's switch, not the three legacy consumers measured here. It is tested on its own
+                # production-shaped base (tests/db/produktforslag_433.sh).
+                continue
             if number == 439:
                 # 439 (one retry after a rejected [KRITISK] plan in the top class's family) replaces 409's
                 # zeus_plan_omforsok_356 and 400's and 409's self-tests with md5 checks and requires 356, 400 and 409
