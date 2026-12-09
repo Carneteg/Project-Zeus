@@ -11,17 +11,23 @@ Tobias 2026-12-08 17:48, på frågan "Vilka förbättringar ska jag bygga?": "F�
 
 ## Vad som byggs
 
-Byggordning: 436 först, eftersom kravprovet (435) använder samma kallhinder för att hålla en del tills kravproven finns. Sedan 435 och 437.
+Byggordning: 436 (i drift 2026-12-08, spärren av), sedan 435 och 437.
 
 | Nr | Migration | Vad | Klart när |
 |---|---|---|---|
-| 1 | 435 | **Låsta kravprov.** Kraven (mandatets acceptanskriterier; efter 433 förslagets högst 5 krav) blir körbara prov i `tests/krav/`. De skrivs i en egen kravprovsorder (del 0) av en modell i en annan familj än den som bygger. Byggare får aldrig ändra `tests/krav/`. En byggorder är klar när kraven den anger går igenom och inget krav som gått igenom tidigare har slutat gå igenom. | 435 i drift bakom spärren, och ett sandlådeprov visar att en byggare som ändrar `tests/krav/` stoppas |
+| 1 | 435 | **Låsta kravprov.** Kraven (mandatets acceptanskriterier; efter 433 förslagets högst 5 krav) blir körbara prov i `tests/krav/`. Molnet skriver saknade prov (`tests/krav/K<n>.krav.mjs`, utanför `npm test`) med en modell i en annan familj än orderns byggare, innan byggaren startar, i samma PR. Byggare får aldrig ändra `tests/krav/`. Proven körs med `node --test` före och efter bygget. En byggorder är klar när kraven den anger går igenom och inget krav som gått igenom tidigare har slutat gå igenom. | 435 i drift bakom spärren, och ett sandlådeprov visar att en byggare som ändrar `tests/krav/` stoppas |
 | 2 | 436 | **Byggbarhetskontroll.** En order läggs bara om klart-när går att uppfylla: filerna den nämner står i orderns sökvägar, och den kräver ingen commit-SHA, extern status eller något svar från ägaren. Alla fel listas på en gång och går tillbaka till planeraren. Bara regler, ingen AI. | 436 i drift bakom spärren; självtestet visar att Vattens och Pants stoppade ordrar hade nekats |
 | 3 | 437 | **Flödesprov.** 400 får en ny kravtyp, flöde (gå till, klicka, fyll i, vänta på text). Flödena härleds ur samma krav som i 435 och körs i Chrome mot projektets Vercel-adress efter varje merge. | 437 i drift bakom spärren; ett riktigt flöde går igenom och ett trasigt underkänns |
 
 ## Gränser
 
 - Spärrar: `kravprov.aktiv`, `byggbarhet.aktiv` och `flodesprov.aktiv` är av tills leveransprovet 11/12 är klart. En order som redan är lagd påverkas inte.
-- Rör inte 430 (granskningsroller), 431–433 (produktförslaget), 434 (stillestånd) eller Codex C7-kedja (392–398, 402, PR #1233/#1257/#1275/#1287/#1297). 435 läser 433:s krav när 433 finns i drift, och annars mandatets.
+- Rör inte 430 (granskningsroller), 431–433 (produktförslaget), 434 (stillestånd) eller Codex C7-kedja (392–398, 402, PR #1233/#1257/#1275/#1287/#1297). 435 läser kraven i det godkända produktförslaget (431/433); ett projekt utan godkänt förslag har inga kravprov. 435 har inga nya tabeller (RLS är C-listad): utfallet står i försökets historik.
 - Varje del levereras som en egen PR med fristående granskning på exakt head, grön CI och G0-simulering. Driften sker enligt den stående drift-ja:n. En del som lägger till RLS är C-listad och behöver Tobias summabundna ja.
-- Kostnad: en kravprovsorder per projekt och planversion, uppskattningsvis 2–5 kr. 436 och 437 gör inga modellanrop.
+- Kostnad: ett skribentanrop per projekt när proven saknas (klassen skriva), uppskattningsvis 1–3 kr. 436 och 437 gör inga modellanrop.
+
+## Före aktivering (granskningen av #1447, 2026-12-08)
+
+- Bara 436:s regel om filer utanför delen får bli hård spärr på egen hand. Raderna om commitens SHA och om drift eller produktion avgörs av ett typat bevisfält per krav (bygg, CI eller release) när det finns; otypade äldre rader är diagnostik i hindret.
+- Prov som ska finnas när fälten införs: "API-testet jämför en känd commit-SHA som fixtur" släpps; "E2E-test verifierar att startsidan kan öppnas i produktion" hör till releasefasen (437), inte bygget.
+- Geminis fynd på #1447: filnamnsregexen tar `index.html` ur `index.html.bak` (gör bara kontrollen mildare); rättas samtidigt.

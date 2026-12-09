@@ -47,6 +47,7 @@ from cloud import projektbygge as pb  # noqa: E402
 from cloud import forbedomning as fbm  # noqa: E402
 from cloud import skydd as sk  # noqa: E402
 from cloud import bevis as bv  # noqa: E402
+from cloud import kravprov as kpm  # noqa: E402
 
 KORNING = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
 SHA = re.compile(r'^[0-9a-f]{40}$')
@@ -98,7 +99,9 @@ RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_grans
        # 400: kraven ur projektets kriterier, webbläsarprovets fakta och ärendet för ett kvitto som förblir ofullständigt.
        'zeus_projekt_provkrav_moln_400', 'zeus_projekt_innehallsprov_moln_400', 'zeus_projekt_leveranskvitto_arende_400',
        # 419: det blockerade försökets krav (den lästa revisionen och filerna som saknades i den).
-       'zeus_felko_krav_spara_419')
+       'zeus_felko_krav_spara_419',
+       # 435: orderns låsta kravprov (null när kravprov.aktiv är av).
+       'zeus_kravprov_order_435')
 BEVIS_SOKVAG = re.compile(r'^[0-9a-f-]{36}/[0-9a-f-]{36}/(fore|efter)-(desktop|mobil)-(ljus|mork)\.png$')
 
 
@@ -1054,6 +1057,16 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         # 211: självbygget har en egen, kort tidsgräns (arbetsflödet har 40 minuter totalt).
         tak = {**tak, 'min': min(float(tak.get('min') or tak_max_min), float(tak_max_min))}
     historik['tak'] = tak
+    # 435: låsta kravprov, bara i projektvägen och bara när databasen ger orderns krav (kravprov.aktiv på). Saknade
+    # prov skrivs av en annan familj än byggarens innan bygget, och proven körs på basen före bygget.
+    krav = None
+    if imp is None and automerge:
+        kp = kpm.hamta(db, order)
+        if kp is not None:
+            krav = kpm.Kravprov(kp, wt, sandbox).forbered(
+                vaxel_factory, granskarfamiljer, (order.get('bygg') or {}).get('leverantor'))
+            arbetsvagar.extend(krav.arbetsvagar())
+            historik['kravprov_fore'] = krav.fore
     byggare = vaxel_factory(order['klass'], 'zeus_projektbygge_v1')
     utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare, tak=tak, skydd=skydd,
                      brief=order['brief'], journal=journal, importkontext=imp)
@@ -1091,6 +1104,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     if not [e for e in entries if e[2] not in (pb.ORDERFIL, orderfil)]:
         raise pb.ByggFel('byggaren ändrade inga filer')
     pb.check_changes(entries, arbetsvagar)
+    if krav is not None:
+        # 435: proven är låsta, och orderns krav ska gå igenom utan att något krav som gick igenom tappas.
+        historik['kravprov'] = krav.kontrollera(entries)
     if vakt is not None:
         vakt([e[2] for e in entries])
     if not zeus_spar and [e for e in entries if e[2] in (pb.ORDERFIL, orderfil, journal)]:

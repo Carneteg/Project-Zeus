@@ -6,6 +6,7 @@ import importlib.util
 import io
 import hashlib
 import json
+import sys
 import re
 import tempfile
 import unittest
@@ -256,7 +257,10 @@ class Vantande(unittest.TestCase):
 
     def test_repots_filer_gar_att_lasa(self):
         rader = v.vantande()
-        status = json.loads((REPO / "supabase" / "migrations" / "STATUS.json").read_text(encoding="utf-8"))
+        # #1455: väntande migrationer står i supabase/migrations/vantar/NNN.json; läget läses som migrationsstatus.las.
+        sys.path.insert(0, str(REPO / "scripts"))
+        import migrationsstatus
+        status = migrationsstatus.las()
         self.assertEqual([r["nummer"] for r in rader], status["ej_i_drift"])
         for r in rader:
             self.assertRegex(r["nummer"], r"^\d{3}$")

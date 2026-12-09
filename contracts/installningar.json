@@ -1922,6 +1922,22 @@
       "anmarkning": "Byggbarhetskontrollen (436, Tobias 2026-12-08 \"Förslag 1–3\"). Av från start. På: en plandel vars klart-när kräver en commit-SHA, beror på merge, drift, förhandsvisning eller ägarens svar, eller ska ändra en fil utanför delens sökvägar blir ett kallhinder (obyggbar), väntar och planeras om innan en order läggs."
     },
     {
+      "id": "kravprov.aktiv",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "kravprov.aktiv"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "kravprov.aktiv"
+      },
+      "angra": true,
+      "status": "migration 435",
+      "sites": "att_bygga",
+      "anmarkning": "Låsta kravprov (435, Tobias 2026-12-08 \"Förslag 1–3\"). Av från start. På: kraven i det godkända produktförslaget blir prov i tests/krav/ som en annan modellfamilj än byggaren skriver; byggaren får inte ändra dem, och en order stoppas om ett krav i ordern inte går igenom eller ett krav som gick igenom slutar gå igenom."
+    },
+    {
       "id": "bygge.kallatkomst_intervall_h",
       "omrade": "bygge",
       "kalla": {
