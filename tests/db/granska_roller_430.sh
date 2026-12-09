@@ -3,10 +3,10 @@
 # kandidatgrind. Bara kastbara lokala databaser (zeus_selftest*). Inga nycklar, inga anrop utåt. $1 kedjans databas: bara
 # namnet används som prefix. Provet bygger en egen driftlik bas (som 417:s och 423:s prov) med 415, 416 och 417.
 # 1. 430 installeras; självtestet 4/4 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/granska_roller_430.sql, en transaktion som rullas tillbaka), 11 prov.
+# 2. Beteendet (tests/db/granska_roller_430.sql, en transaktion som rullas tillbaka), 12 prov.
 # 3. Inga självtester som var gröna före 430 blir röda.
 # 4. Återställningen ger exakt före-lägets schema (373:s källa); en andra återställning går; 430 igen ger 4/4.
-# 5. Mutationsprov: fem ändringar i 430 fälls av beteendet, och beteendet fäller basen utan 430.
+# 5. Mutationsprov: sex ändringar i 430 fälls av beteendet, och beteendet fäller basen utan 430.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '430 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -16,7 +16,7 @@ REPO=$(cd "$DIR/../.." && pwd)
 M="$REPO/supabase/migrations/430_granska_roller.sql"
 A="$REPO/supabase/rollback/430_granska_roller.sql"
 P="$DIR/granska_roller_430.sql"
-ANTAL=11
+ANTAL=12
 TMP=$(mktemp -d)
 MUT=""
 cleanup() {
@@ -155,4 +155,5 @@ mutera m4 "           = '[TEXTLÄGE] [KLASS:granska] [ROLL:' || (e.data ->> 'rol
        -- Utan lås" "           = left(t.goal, length('[TEXTLÄGE] [KLASS:granska] [ROLL:' || (e.data ->> 'roll') || ' ' || (e.data ->> 'project_id') || '] '))
        -- Utan lås"
 mutera m5 "    delete from zeus_modellanslutning_prov y using zeus_modellanslutningar x, zeus_workspaces w" "    perform 1 from zeus_modellanslutning_prov y, zeus_modellanslutningar x, zeus_workspaces w"
-echo '430 OK: fem mutationer och basen utan 430 fälls av beteendet'
+mutera m6 "    raise exception 'zeus_430_del4';" "    null;"
+echo '430 OK: sex mutationer och basen utan 430 fälls av beteendet'

@@ -77,7 +77,7 @@ Fem delar kostar fler Actions-minuter per full körning än ett jobb (ungefär 1
 
 421 (rådslagets oenighet utanför affärsfrågor till projekt-vd; egen driftlik bas med 415, 416 och 417 installerade först, och fyra mutationsprov) lades i `slut-3`, som var kortast på main efter #1367 (bf7ac4b8, 2026-12-07: slut-3 70 minuter mot slut-4 75, slut-1 84 och slut-2 101). Numret står efter 389 i tabellen, så att raden fortfarande börjar som förut (375:s listprov) och slutar på "390, 417, 392, 405, 395, 403 |" (417:s listprov), och efter 417 i `SLUTPROV`.
 
-430 (rolluppdrag i klassen granska får en behörig modell; egen driftlik bas med 415, 416 och 417 installerade först, fem mutationsprov och ett prov utan 430, cirka 2 minuter lokalt på PG16 när basen finns) lades i `slut-4` efter 426, eftersom slut-4 var näst kortast på #1398 (head b6dded4a, 2026-12-07: slut-1 54, slut-4 74, slut-3 90 och slut-2 99 minuter) och raden för slut-1 är låst i sin helhet av 407:s listprov. Numret står efter 426 i `SLUTPROV`.
+430 (rolluppdrag i klassen granska får en behörig modell; egen driftlik bas med 415, 416 och 417 installerade först, sex mutationsprov och ett prov utan 430, cirka 2 minuter lokalt på PG16 när basen finns) lades i `slut-4` efter 426, eftersom slut-4 var näst kortast på #1398 (head b6dded4a, 2026-12-07: slut-1 54, slut-4 74, slut-3 90 och slut-2 99 minuter) och raden för slut-1 är låst i sin helhet av 407:s listprov. Numret står efter 426 i `SLUTPROV`.
 
 439 (egen driftlik bas som 409:s, med 409 installerad, cirka 5 minuter lokalt på PG16 med basbygget) lades i `slut-3` efter 427, där 427:s listprov tillåter nya nummer (`427, (?:\d{3}, )*358`), och efter 423 i `SLUTPROV`.
 

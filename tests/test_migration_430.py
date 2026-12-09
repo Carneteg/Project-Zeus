@@ -100,11 +100,11 @@ class Migration430(unittest.TestCase):
         self.assertEqual(RESERVATION["gren"], "claude/430-granska-roller")
 
     def test_provet_ar_kastbart_och_raknar_ratt(self):
-        self.assertIn("ANTAL=11", PROV_SH)
-        self.assertEqual(len(re.findall(r"^insert into prov430 values", PROV_SQL, re.M)), 11)
+        self.assertIn("ANTAL=12", PROV_SH)
+        self.assertEqual(len(re.findall(r"^insert into prov430 values", PROV_SQL, re.M)), 12)
         self.assertIn("_granska430_", PROV_SQL)
         self.assertIn("rollback;", PROV_SQL)
-        self.assertEqual(len(re.findall(r"^mutera m[0-9]+ ", PROV_SH, re.M)), 5)
+        self.assertEqual(len(re.findall(r"^mutera m[0-9]+ ", PROV_SH, re.M)), 6)
 
 
 if __name__ == "__main__":

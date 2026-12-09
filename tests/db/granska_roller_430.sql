@@ -120,7 +120,7 @@ insert into prov430 values (10, 'självtesterna 430 4/4 och 373 9/9',
 
 -- 11: driftens läge sedan 29/11: ett riktigt granskarprov finns redan på granskarens anslutning i arbetsytan zeus.
 -- Då räknar 373:s del 2 två prov och blir röd (8/9); 430:s självtest döljer tidigare prov i ett tillbakarullat delblock
--- och är fortfarande 4/4, och provet ligger kvar efteråt.
+-- och är fortfarande 4/4 (12: provet ligger kvar efteråt).
 do $drift$
 declare
   ws uuid := (select id from zeus_workspaces where slug = 'zeus');
@@ -165,9 +165,15 @@ begin
     raise exception '430: fixturens riktiga granskarprov blev inte klart';
   end if;
 end $drift$;
-insert into prov430 values (11, 'med ett tidigare riktigt granskarprov (driften): 373 8/9 bara i del 2, 430 fortfarande 4/4, provet kvar',
+insert into prov430 values (11, 'med ett tidigare riktigt granskarprov (driften): 373 8/9 bara i del 2, 430 fortfarande 4/4',
   (select count(*) filter (where ok) = 8 and count(*) = 9 and bool_and(ok or test like '2.%') from zeus_selftest_granskarprov_368())
-  and (select count(*) filter (where ok) = 4 and count(*) = 4 from zeus_selftest_granska_roller_430())
+  and (select count(*) filter (where ok) = 4 and count(*) = 4 from zeus_selftest_granska_roller_430()));
+-- 12: döljandet rullas tillbaka. Självtestet körs i en egen sats och proven räknas i nästa, så att en radering som
+-- blev kvar syns (en och samma sats läser data som de var när satsen började).
+create temp table sjalv430 on commit drop as
+  select count(*) filter (where ok) as gron, count(*) as alla from zeus_selftest_granska_roller_430();
+insert into prov430 values (12, 'efter 430:s självtest ligger det tidigare granskarprovet kvar (döljandet rullades tillbaka)',
+  (select gron = 4 and alla = 4 from sjalv430)
   and (select count(*) = 1 from zeus_modellanslutning_prov y join zeus_modellanslutningar x on x.id = y.connection_id
         join zeus_workspaces w on w.id = x.workspace_id and w.slug = 'zeus' where x.klass = 'granska'));
 
