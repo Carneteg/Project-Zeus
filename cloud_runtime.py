@@ -40,10 +40,15 @@ ZEUS_WRITE_SCOPE = {
 # (bygge). Verktygspolicyn ändras inte (text: docs/cloud/). Före markören tillåts bara [KLASS:x] och [KRITISK]: en
 # annan uppdragsmarkör först (till exempel [UTREDNING x] [BYGGPLAN y]) betyder ett annat slags uppdrag, som behåller
 # Zeus-briefen.
+# Rättning 10/12 (produktförslagen): rollhuvudet [ROLL:<roll> <projekt>] som 415 skriver (433:s pm, QA, support, rådslag) är
+# också projektbundet. Utan det fick alla nio produktförslag 9–10/12 Zeus-briefen och skrivbeskedet för Zeus-noter;
+# agenten vägrade eller skrev förslaget som fil i docs/cloud/, och verifieraren underkände eller flaggade
+# projektisolering (409). Rollhuvudet kommer bara från databasen (415:s zeus_roll_vack_415) och står först i målet.
 UUID = r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
 PROJEKTBUNDET_MAL = re.compile(
     r'^\[TEXTLÄGE\](?: (?:\[KLASS:[a-z-]+\]|\[KRITISK\]))* (?:\[(?:BYGGPLAN|OMPLANERA|PROJEKTANALYS|PROJEKTLEDARE) (' + UUID + r')\]'
-    r'|\[SYSTEMKARTA\] (?:IDE )?(' + UUID + r')(?:\s|$))')
+    r'|\[SYSTEMKARTA\] (?:IDE )?(' + UUID + r')(?:\s|$)'
+    r'|\[ROLL:[a-z]{2,20} (' + UUID + r')\])')
 PROJEKTBUNDET_BESKED = (
     'Uppdraget gäller det namngivna projektet eller idén ({id}), bundet av databasen; det är uppdragets eget ämne och '
     'ingen kontext från ett annat projekt. Använd bara underlaget i uppdraget och leverera via uppdragets verktyg. '
@@ -53,7 +58,7 @@ PROJEKTBUNDET_BESKED = (
 def projektbundet(goal):
     """Projektets eller idéns id när målet är projektbundet, annars None."""
     m = PROJEKTBUNDET_MAL.match(goal) if isinstance(goal, str) else None
-    return (m.group(1) or m.group(2)) if m else None
+    return (m.group(1) or m.group(2) or m.group(3)) if m else None
 
 
 def zeus_kontext(goal, context, mode):

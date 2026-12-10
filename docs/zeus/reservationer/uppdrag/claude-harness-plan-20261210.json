@@ -1,0 +1,16 @@
+{
+  "id": "claude-harness-plan-20261210",
+  "vad": "Plan: gap-analys av Zeus mot de sju delarna i rapporten Harness Engineering (arXiv 2609.00006) och lån från SWE-AF, Superplane, Agyn och macaron. Ingen kod, ingen migration.",
+  "kedjesteg": "undantag (plan utan kod, Tobias TODO 2026-12-09)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/HARNESS-PLAN.md (ny), docs/zeus/reservationer/uppdrag/claude-harness-plan-20261210.json (egen rad)",
+  "klart": "PR mergad; punkterna byggs först efter Tobias ja, tidigast 12/12.",
+  "beroenden": [],
+  "kraver_tobias": "Nej för planen. Ja för att bygga varje punkt (ny styrning, frysningen gäller till och med 11/12).",
+  "lage": "Plan skriven 2026-12-10 på Tobias begäran (\"Gör en planering för hur detta skall implementeras\").",
+  "gren": "claude/harness-plan-20261210",
+  "pr": 1490
+}
