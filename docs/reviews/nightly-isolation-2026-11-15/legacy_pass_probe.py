@@ -347,6 +347,12 @@ def main():
                 # rejected plan proposal may be retried, not the three legacy consumers measured here. It is tested on
                 # 409's production-shaped base (tests/db/kritisk_omforsok_439.sh).
                 continue
+            if number == 437:
+                # 437 (flow tests against the published address, behind the switch flodesprov.aktiv) checks the md5 of
+                # three of 400's functions and requires 400 (deferred above), so its check at the top stops in this probe.
+                # It only adds FLÖDE requirements behind its switch, not the three legacy consumers measured here. It is
+                # tested on 400's production-shaped base (tests/db/flodesprov_437.sh).
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path
