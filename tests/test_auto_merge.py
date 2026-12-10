@@ -15,6 +15,9 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import forkvakt  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
 spec = importlib.util.spec_from_file_location("auto_merge", REPO / "scripts" / "auto_merge.py")
@@ -826,9 +829,9 @@ class Workflow(unittest.TestCase):
         perms = re.search(r"^permissions:\n((?:  .*\n)+)", self.wf, re.M).group(1)
         self.assertEqual(perms, "  contents: write\n  pull-requests: write\n  checks: read\n  actions: read\n")
         self.assertRegex(self.wf, r"concurrency:\n  group: zeus-agarbeslut\n  cancel-in-progress: false")
-        self.assertIn("if: github.ref == 'refs/heads/main'", self.wf)
+        self.assertIn(forkvakt.villkor("github.ref == 'refs/heads/main'"), self.wf)
         self.assertIn("persist-credentials: false", self.wf)
-        self.assertNotIn("pull_request_target", self.wf)
+        self.assertNotIn("pull_request_target", forkvakt.utan_vakt(self.wf))
 
 
 class Kvalitet(unittest.TestCase):

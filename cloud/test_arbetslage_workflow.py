@@ -18,7 +18,8 @@ class ArbetslageWorkflow(unittest.TestCase):
         self.assertNotIn("workflow_dispatch:", self.header)
         self.assertIn("schedule:", self.header)
         self.assertRegex(self.header, r"cron: ['\"]7 \* \* \* \*['\"]")
-        self.assertNotIn("pull_request_target", self.text)
+        # Forkvakten (2026-12-09) nämner pull_request_target i if-villkoret; workflowen har ingen sådan trigger.
+        self.assertNotIn("pull_request_target", self.header)
         self.assertNotIn("\n  pull_request:", self.header)
         self.assertIn(
             "\n  push:\n"
@@ -28,7 +29,8 @@ class ArbetslageWorkflow(unittest.TestCase):
             "      - '.github/workflows/zeus-arbetslage-synk.yml'\n",
             self.header,
         )
-        self.assertIn("if: github.ref == 'refs/heads/main'", self.jobs)
+        self.assertIn("if: >-\n      github.ref == 'refs/heads/main'\n", self.jobs)
+        self.assertIn("github.event.workflow_run.head_repository.full_name == github.repository", self.jobs)
 
     def test_the_sync_follows_ci_and_the_decision_queue(self):
         # Actions-kostnad punkt 6 (Tobias ja 2026-11-17): synken följer Kontrakt; beslutskön synkar själv i sitt
