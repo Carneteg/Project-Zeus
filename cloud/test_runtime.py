@@ -184,6 +184,12 @@ class RuntimeTests(unittest.TestCase):
                     self.assertNotIn('Denna brief gäller', tillagg)
                     self.assertNotIn('Zeus-noter', tillagg)
                     self.assertIn(m.PROJEKTBUNDET_BESKED.format(id=pid), tillagg)
+                    # Bara rolluppdrag får beskedet om leverans genom finish_task.
+                    rolluppdrag = original_goal.startswith('[TEXTLÄGE] [KLASS:') and ' [ROLL:' in original_goal[:40]
+                    self.assertEqual(m.ROLL_BESKED in tillagg, rolluppdrag)
+                    if rolluppdrag:
+                        self.assertIn('finish_task', tillagg)
+                        self.assertNotIn('leverera via uppdragets verktyg', m.ROLL_BESKED)
                     for annat in {a, b, ide} - {pid}:
                         self.assertNotIn(annat, tillagg)
                 else:

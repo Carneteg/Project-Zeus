@@ -5,11 +5,14 @@
   "byggare": "claude",
   "granskare": "fristående Claude-underagent på exakt slutversion",
   "reserv": "codex",
-  "status": "granskning",
-  "skrivomrade": "cloud_runtime.py (PROJEKTBUNDET_MAL), cloud/test_runtime.py (provfallen), docs/LESSONS.md (lärdom), denna uppdragsrad.",
+  "status": "pågår",
+  "skrivomrade": "cloud_runtime.py (PROJEKTBUNDET_MAL, ROLL_BESKED), cloud/test_runtime.py (provfallen), docs/LESSONS.md (lärdom), denna uppdragsrad.",
   "klart": "Merge efter GODKÄNN, grön CI och G0-sim; nästa förslagsuppdrag i drift får AVGRÄNSNING i stället för ZEUS CONTEXT och zeus_produktforslag får en rad eller ett sakligt underkännande.",
   "beroenden": "main 4a90aa4. Inga migrationer.",
   "kraver_tobias": "Nej (kanon 2026-12-01 punkt 4).",
-  "pr": 1484, "lage": "80/80 molnadapterprov gröna lokalt; de nya fallen är röda utan rättningen.",
+  "pr": [
+    1484
+  ],
+  "lage": "#1484 mergad 10/12 (rollhuvudet projektbundet). Pants tre försök 22:10–22:35 UTC fick AVGRÄNSNINGEN men vägrade ändå ('inget produktförslag-verktyg'); andra rättningen ger rolluppdrag ett besked om leverans genom finish_task, PR #1485-serien.",
   "gren": "claude/produktforslag-rollkontext"
 }
