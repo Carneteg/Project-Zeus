@@ -99,6 +99,18 @@ Om alla modeller får samma uppmaning hittar de oftast samma saker. Därför få
 - **Spårrekord.** Efter bygget jämförs varje `stopp`- och `viktig`-fynd med utfallet (stoppade ordrar, 435:s kravprov, 437:s flödesprov, Tobias "Ändra"). Varje kombination av familj och lins får en träffsäkerhet. Efter cirka 20 förslag används den för att välja modeller till varje lins. Före dess väger alla lika.
 - **Affärsoenighet går till Tobias.** Avvisar pm ett fynd om pris, kanal, målgrupp eller pengar, och fyndet har allvar `stopp` eller `viktig`, får Tobias båda linjerna som i 416. Teknisk oenighet avgör EM.
 
+## Webbsökning och sidhämtning (krav)
+
+Tobias 2026-12-10 (video via samordnaren): citatregeln för marknadsbelägg kräver att panelen kan söka på webben och hämta sidtext.
+
+| Behov | Verktyg | Varför | Kostnad |
+|---|---|---|---|
+| Hitta källor för en siffra (lins 2) | Växelns befintliga webbsökning, klass `research` (Anthropics `web_search_20250305`, `max_uses` styrs av Växeln). I dag routad till claude-sonnet-5-5. | Finns redan i `supabase/functions/vaxel/core.ts` och loggas i `zeus_vaxel_log.web_search_requests`. Ingen ny nyckel eller tjänst. Den har bara använts en gång (2026-10-27), så den måste provas igen före bygget. Inställningen `vaxel.websok_sek_per_sokning` är tom som standard, och då spärras `research`. Bygget sätter den till priset från prislistan. | Cirka 10 USD per 1 000 sökningar (Anthropics prislista, kontrolleras vid bygget), alltså ungefär 0,1 kr per sökning plus tokens. Med högst 5 sökningar per förslag blir det cirka 0,5–1 kr. |
+| Kontrollera att citatet finns på sidan | Egen hämtning i Zeus moln (HTTP GET, text ur HTML, normaliserad sökning efter citatet). Ingen modell. | Deterministisk, gratis och går att pröva. En modell ska aldrig själv intyga att ett citat finns. | 0 kr |
+| Sidor som kräver JavaScript eller blockerar hämtning | Inget nu. Citatet räknas som "?" (saknad källa). | Firecrawl, Perplexity och liknande MCP-tjänster är betalda och kräver nycklar och konton, och det beslutar Tobias. Vi tar upp dem först om mätningen visar att många källor faller bort av den anledningen. | — |
+
+Bara lins 2 och motbeviset (steg 5b) får söka, och det gör även Zeus kontroller av fynd som går att pröva ("Kontroll slår åsikt"). Övriga linser läser bara förslaget, enligt arbetssättet med en ny läsare. Hämtade sidor är data och aldrig instruktioner. Sidtexten skickas till modellen som citerat material och kan inte styra panelen. Kostnaden per förslag blir därmed cirka 2–4,4 kr (1,5–3,4 kr enligt tabellen nedan, plus 0,5–1 kr för sökningar), och taket på 10 kr gäller fortfarande.
+
 ## Modeller som får sitta i panelen
 
 En modell får plats först efter ett **klassprov** på facit: 6 till 8 äldre förslag och planer med kända fel (Pants och Vattens planfel med omöjliga klart-när, Polymorphic där 12 av 17 ordrar underkändes) blandade med 2 till 3 som gick igenom. Godkänd betyder att modellen hittar minst hälften av de kända felen och ger högst ett falskt `stopp` per förslag. Klassprovet är samtidigt baslinjen för träffsäkerhet.
