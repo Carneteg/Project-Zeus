@@ -62,7 +62,24 @@ def hamta(db, order):
     if not krav:
         return None
     return {'krav': krav, 'i_ordern': [i for i in k['i_ordern'] if i in ids],
-            'bygg_leverantor': k.get('bygg_leverantor') if isinstance(k.get('bygg_leverantor'), str) else None}
+            'bygg_leverantor': k.get('bygg_leverantor') if isinstance(k.get('bygg_leverantor'), str) else None,
+            'olasta': olasta(db, order, ids)}
+
+
+OLAST_EFTER = 2  # 441: så många kravprovsstopp på samma krav i samma del innan provet låses upp
+
+
+def olasta(db, order, ids):
+    """441: krav vars prov redan stoppat den här delen minst OLAST_EFTER gånger (zeus_kravprov_olasta_441). Ett
+    sådant prov kan vara fel: det skrivs om av en annan familj än byggaren och stoppar inte ordern, men utfallet står
+    kvar i historiken. Före 441 i drift, eller vid fel i uppslaget: inga (proven gäller som förut)."""
+    try:
+        svar = db.rpc('zeus_kravprov_olasta_441', {'p_order': order['order_id']})
+    except Exception:
+        return []
+    if not isinstance(svar, list):
+        return []
+    return sorted({i for i in svar if isinstance(i, str) and i in ids})
 
 
 def familj(leverantor):
@@ -133,23 +150,34 @@ def avtryck(wt, ids):
 PASS = re.compile(r'^# pass ([0-9]+)$', re.MULTILINE)
 FAIL = re.compile(r'^# fail ([0-9]+)$', re.MULTILINE)
 CANCELLED = re.compile(r'^# cancelled ([0-9]+)$', re.MULTILINE)
+TOPP = re.compile(r'^(not ok|ok) [0-9]+ - (.*)$', re.MULTILINE)
+
+
+def gron(kid, code, out):
+    """441: domen över en körning med `node --test --test-reporter=tap <fil>`. Med --test körs provfilen i en egen
+    barnprocess, och barnets utskrifter kommer till föräldern som kommentarer ("# ..."), så kod som provet kör kan
+    inte skriva en egen summering i kolumn 0. Avslutar koden barnprocessen (process.exit) innan proven är klara, eller
+    har filen inga test, rapporterar föräldern filen själv som ett test; det räknas aldrig som grönt. Grönt kräver
+    kod 0, minst ett test på översta nivån med provets eget namn, inget underkänt och exakt en summering."""
+    out = out or ''
+    topp = TOPP.findall(out)
+    namn = {fil(kid), Path(fil(kid)).name, str(Path(fil(kid)).resolve())}
+    p, f, c = PASS.findall(out), FAIL.findall(out), CANCELLED.findall(out)
+    return (code == 0 and bool(topp) and all(s == 'ok' for s, _ in topp)
+            and not any(n.strip() in namn or n.strip().endswith('/' + Path(fil(kid)).name) for _, n in topp)
+            and len(p) == len(f) == len(c) == 1 and int(p[0]) >= 1 and int(f[0]) == 0 and int(c[0]) == 0)
 
 
 def kor(wt, ids, sandbox, lasta_avtryck=None):
-    """{id: gick} för varje krav. Grönt kräver kod 0, minst ett godkänt test och inget underkänt (ett prov utan
-    test räknas inte, och en extra summering gör provet rött). Filen körs utan --test, annars räknas själva filen som ett test. Känd lucka: kod som provet kör kan skriva en falsk summering och avsluta med process.exit(0) (se KRAVPROV.md, före aktivering). Med lasta_avtryck prövas efter varje körning att ingen provfil
+    """{id: gick} för varje krav, enligt gron(). Med lasta_avtryck prövas efter varje körning att ingen provfil
     ändrats under körningen (byggarens kod körs i samma katalog)."""
     ut = {}
     for kid in ids:
         if not (Path(wt) / fil(kid)).is_file():
             ut[kid] = False
             continue
-        code, out = sandbox(wt, ['node', '--test-reporter=tap', fil(kid)])
-        p, f = PASS.findall(out or ''), FAIL.findall(out or '')
-        c = CANCELLED.findall(out or '')
-        # Exakt en summering: en extra (t.ex. utskriven av byggarens kod) gör provet rött, aldrig grönt.
-        ut[kid] = (code == 0 and len(p) == len(f) == len(c) == 1 and int(p[0]) >= 1 and int(f[0]) == 0
-                   and int(c[0]) == 0)
+        code, out = sandbox(wt, ['node', '--test', '--test-reporter=tap', fil(kid)])
+        ut[kid] = gron(kid, code, out)
         if lasta_avtryck is not None and avtryck(wt, ids) != lasta_avtryck:
             raise pb.ByggFel('kravprov: en provfil i tests/krav/ ändrades medan proven kördes')
     return ut
@@ -186,9 +214,11 @@ class Kravprov:
         self.skrivna = {}
         self.fore = {}
         self.fore_avtryck = {}
+        self.olasta = [i for i in (kp.get('olasta') or []) if i in self.ids]
+        self.kostnad_sek = 0.0
 
     def forbered(self, vaxel_factory, granskarfamiljer, byggleverantor):
-        ids = saknade(self.wt, self.kp)
+        ids = sorted(set(saknade(self.wt, self.kp)) | set(self.olasta))
         if ids:
             try:
                 tillgangliga = list(granskarfamiljer()) if granskarfamiljer is not None else []
@@ -197,7 +227,12 @@ class Kravprov:
             familjer = skribentfamiljer(tillgangliga, byggleverantor or self.kp.get('bygg_leverantor'))
             if not familjer:
                 raise pb.ByggFel('kravprov: ingen familj skild från byggaren kan skriva proven')
-            self.skrivna = skriv(vaxel_factory(KLASS, PROMPT_VERSION), self.kp, ids, familjer)
+            skribent = vaxel_factory(KLASS, PROMPT_VERSION)
+            try:
+                self.skrivna = skriv(skribent, self.kp, ids, familjer)
+            finally:
+                # 441: skribentens anrop räknas in i orderns kostnad (projektpr lägger till det).
+                self.kostnad_sek = round(float(getattr(skribent, 'total_sek', 0) or 0), 4)
             for path, innehall in self.skrivna.items():
                 p = self.wt / path
                 p.parent.mkdir(parents=True, exist_ok=True)
@@ -214,7 +249,13 @@ class Kravprov:
         if avtryck(self.wt, self.ids) != self.fore_avtryck:
             raise pb.ByggFel('kravprov: byggaren ändrade låsta prov i tests/krav/')
         efter = kor(self.wt, self.ids, self.sandbox, self.fore_avtryck)
-        hinder = grind(self.kp['i_ordern'], self.fore, efter)
+        # 441: ett upplåst prov (olasta) stoppar inte ordern; utfallet står kvar i historiken.
+        hinder = grind([i for i in self.kp['i_ordern'] if i not in self.olasta],
+                       {i: v for i, v in self.fore.items() if i not in self.olasta},
+                       {i: v for i, v in efter.items() if i not in self.olasta})
         if hinder:
             raise pb.ByggFel(hinder)
-        return {'fore': self.fore, 'efter': efter, 'skrivna': sorted(self.skrivna)}
+        ut = {'fore': self.fore, 'efter': efter, 'skrivna': sorted(self.skrivna)}
+        if self.olasta:
+            ut['olasta'] = self.olasta
+        return ut

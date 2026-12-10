@@ -1,0 +1,18 @@
+{
+  "id": "claude-kravprov-fore-pa-20261210",
+  "vad": "Före påslag av kravprov (435): väg ut för felaktigt låst prov (migration 441), falsk summering (node --test), skribentens kostnad i orderns kostnad; påslagsplan och mätpunkt i KRAVPROV.md.",
+  "kedjesteg": "K4 bygge (kvalitet)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/441_kravprov_olast.sql, supabase/rollback/441_kravprov_olast.sql, supabase/migrations/vantar/441.json, cloud/kravprov.py, cloud/test_kravprov.py, cloud/projektpr.py (RPC-listan, skribentens kostnad, försökets sammanfattning vid kravprovsstopp), tests/test_migration_441.py (ny), docs/zeus/KRAVPROV.md",
+  "klart": "441 i drift med självtest 6/6; molnets prov visar att en falsk summering inte ger grönt, att ett prov som stoppat delen två gånger skrivs om och inte stoppar, och att skribentens kostnad räknas in.",
+  "beroenden": [
+    "435"
+  ],
+  "kraver_tobias": "Nej: inga nya tabeller eller RLS-policyer, inte destruktiv (stående drift-ja efter fristående GODKÄNN, grön CI och G0-simulering). Att slå på kravprov.aktiv är en inställning som Tobias redan valt (2026-12-10).",
+  "lage": "Byggd 2026-12-10: databasdelen lokalt PG16 6/6 med installera–återställ–installera och ett dataprov; molndelen 23 prov.",
+  "gren": "claude/kravprov-fore-pa",
+  "pr": null
+}
