@@ -20,7 +20,7 @@ Follow the reading order in [AGENTS.md](AGENTS.md). [KEDJELAGE.md](docs/zeus/KED
 
 **Read [`docs/zeus/UPPDRAG.md`](docs/zeus/UPPDRAG.md) at the start of every session (owner decision, 2026-11-02).** It explains Zeus's mission, the separation between portfolio and project cells, and the decision format. For current authority, review and gates, follow the applicable canon in [`AGENTS.md`](AGENTS.md) and [`AUTONOMI.md`](docs/zeus/AUTONOMI.md); use the execution plan for sequencing and evidence, not as delegation or an exception to those gates.
 
-This is a PRIVATE project. Never copy any of its content into a public repository, and never into another project's repository.
+This repository is PUBLIC (since 2026-12-09; owner decision 2026-12-10 in [`AGARBESLUT.md`](docs/zeus/AGARBESLUT.md): it stays public). Treat its content as private anyway: never share keys, never write new business data (figures, customers, prices, plans) into files, PR texts, issues or commit messages, and never copy its content into another project's repository. Business documents move to the private repo `Carneteg/Zeus-private` after the delivery test on 11 December.
 
 ## "The board" is NOT Board OS
 
@@ -32,7 +32,7 @@ Two different things share almost the same name. Never mix them up.
 The only crossing is a narrow, manual, one-way lock:
 
 - **The board → Zeus, only what the owner picks.** When something there concerns Zeus, the owner (or Claude at his explicit request) saves it as a memo in `docs/styrelsemote/`, headed `Källa: The board (ägarens underlag)`. Read those memos before board-related work. They are owner input, NOT Board OS decisions, and they authorize nothing — binding decisions live only in the decision queue. Bring over only the Zeus-relevant part, never surrounding context from The board.
-- **Zeus → The board: nothing, ever, automatically.** No GitHub sync of this repo into that project, no copying docs there. The private-project rule above applies. If the owner wants something there, he moves it himself.
+- **Zeus → The board: nothing, ever, automatically.** No GitHub sync of this repo into that project, no copying docs there. The content rule above applies. If the owner wants something there, he moves it himself.
 
 ## Admin surface and collaboration (owner decision, 2026-10-11)
 

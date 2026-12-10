@@ -1,0 +1,16 @@
+{
+  "id": "claude-agarbeslut-repo-synlighet-20261210",
+  "vad": "För in Tobias ägarbeslut 2026-12-10 12:41–12:50 ordagrant i AGARBESLUT.md: project-zeus förblir publikt, affärsdokumenten flyttas till det privata repot Carneteg/Zeus-private efter 11/12, ingen historikomskrivning. Rättar raderna om privat repo i README.md och CLAUDE.md. Ingen kod, ingen migration. Fynd 4 i Cursors läsfynd på #143.",
+  "kedjesteg": "styrning (ägarbeslut)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/AGARBESLUT.md (ett nytt avsnitt överst), README.md (två rader), CLAUDE.md (två rader), docs/zeus/reservationer/uppdrag/claude-agarbeslut-repo-synlighet-20261210.json (egen rad)",
+  "klart": "PR mergad av Tobias (styrfil).",
+  "beroenden": [],
+  "kraver_tobias": "Ja: merge, eftersom AGARBESLUT.md är en styrfil.",
+  "lage": "PR öppnad 2026-12-10. Väntar på Tobias merge.",
+  "gren": "claude/agarbeslut-repo-synlighet-20261210",
+  "pr": null
+}
