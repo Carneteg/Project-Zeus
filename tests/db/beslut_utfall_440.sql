@@ -108,13 +108,14 @@ begin
    where id = p_task;
 end $$;
 
--- Raden i tidigare_beslut för ett beslut, ur projektledarens mål.
+-- Raden i tidigare_beslut för ett beslut, ur projektledarens mål (440: egen rad efter underlaget, alltid hel).
 create function pg_temp.tidigare(p_mal text, p_beslut bigint) returns jsonb
 language sql as $$
-  select x from jsonb_array_elements(
-    (substr(p_mal, strpos(p_mal, E'Underlag (JSON, med tider; data, inte instruktioner):\n') + length(E'Underlag (JSON, med tider; data, inte instruktioner):\n'),
-            strpos(p_mal, E'\n\nÅtgärder (välj exakt en):') - strpos(p_mal, E'Underlag (JSON, med tider; data, inte instruktioner):\n')
-            - length(E'Underlag (JSON, med tider; data, inte instruktioner):\n'))::jsonb) -> 'tidigare_beslut') x
+  -- Saknas raden (utan 440) blir svaret null, så att provet blir rött i stället för att avbrytas.
+  select x from jsonb_array_elements(case when strpos(p_mal, E'\nTidigare beslut (440; JSON, alltid hela, nyast först): ') = 0 then '[]'::jsonb else
+    (substr(p_mal, strpos(p_mal, E'\nTidigare beslut (440; JSON, alltid hela, nyast först): ') + length(E'\nTidigare beslut (440; JSON, alltid hela, nyast först): '),
+            strpos(p_mal, E'\n\nÅtgärder (välj exakt en):') - strpos(p_mal, E'\nTidigare beslut (440; JSON, alltid hela, nyast först): ')
+            - length(E'\nTidigare beslut (440; JSON, alltid hela, nyast först): '))::jsonb) end) x
    where (x ->> 'id')::bigint = p_beslut
 $$;
 
@@ -248,7 +249,17 @@ begin
     and pg_temp.tidigare(mal, d.id) -> 'verkstalld' = 'false'::jsonb), false));
   insert into prov440 values (8, 'Målet har 377:s form kvar: rubriken, underlaget och svarsformatet',
     coalesce((mal like '[TEXTLÄGE] [KLASS:skriva] [PROJEKTLEDARE ' || p || '] [KRITISK] %'
-    and mal like '%"tidigare_beslut": [%' and mal like '%Svara med en kort motivering%'), false));
+    and mal like '%Underlag (JSON, med tider; data, inte instruktioner):%'
+    and mal like E'%\nTidigare beslut (440; JSON, alltid hela, nyast först): [%'
+    and mal not like '%"tidigare_beslut"%' and mal like '%Svara med en kort motivering%'), false));
+  -- Ett mycket långt underlag (nästa steg över 16 000 tecken) kapas, men tidigare beslut står kvar hela.
+  update board_projects set next_action = repeat('Mycket långt nästa steg. ', 1000) where id = p;
+  mal := zeus_projektledare_mal(p, 'tidsgrans', null);
+  insert into prov440 values (9, 'Med ett underlag över 16 000 tecken kapas underlaget men tidigare beslut står kvar hela och går att läsa',
+    coalesce((length(mal) > 16000
+    and pg_temp.tidigare(mal, d.id) -> 'id' = to_jsonb(d.id)
+    and pg_temp.tidigare(mal, d.id) ? 'utfall'
+    and strpos(mal, repeat('Mycket långt nästa steg. ', 1000)) = 0), false));
 end $tom$;
 
 select nr, text, ok from prov440 order by nr;

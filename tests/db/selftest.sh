@@ -3063,8 +3063,8 @@ if hoppa 425; then :; elif ! sh "$DIR/projektledare_agerar_425.sh" "$DB"; then e
 if hoppa 434; then :; elif ! sh "$DIR/stillestand_434.sh" "$DB"; then echo "prov 434 misslyckades" >&2; fail=1; fi
 # 440: projektledaren ser om ett tidigare beslut blev utfört (Elpriskollen 2026-12-09: en omkörning nekades i
 # nattfönstret och nästa beslut trodde att den var förbrukad), och en omkörning som nattfönstret nekade prövas igen 03:46.
-# På 434:s driftlika bas med 424 och 425 som i drift: självtestet 5/5 utan rader, beteendet 8/8 (prov 1, 2 och 4 faller
-# utan 440), gröna sviter förblir gröna, återställningen ger före-lägets schema och sex mutationer fälls både vid
+# På 434:s driftlika bas med 424 och 425 som i drift: självtestet 5/5 utan rader, beteendet 9/9 (prov 1, 2, 4, 8 och 9 faller
+# utan 440), gröna sviter förblir gröna, återställningen ger före-lägets schema och nio mutationer fälls både vid
 # installationen och av beteendet (tests/db/beslut_utfall_440.sh).
 if hoppa 440; then :; elif ! sh "$DIR/beslut_utfall_440.sh" "$DB"; then echo "prov 440 misslyckades" >&2; fail=1; fi
 # 433: produktförslaget före nästa plan och förslagets ja i stället för 408:s plan-ja (Tobias 2026-12-08). På en egen

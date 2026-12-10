@@ -1,7 +1,7 @@
 -- Återställ 440: zeus_projektledare_mal och zeus_projektledare_steg_390 tillbaka till 425:s läge (exakt omvända
 -- textändringar), 410:s och 425:s självtester tillbaka till sina md5-värden, och 440:s självtest bort.
 -- Källan ska vara 440:s eller redan den gamla, annars stoppar återställningen. Kan köras igen. Ingen driftdata rörs.
--- Utan 440 kapas underlaget åter vid 10 000 tecken och visar inte om ett beslut blev utfört, och en omkörning som nattfönstret nekade
+-- Utan 440 kapas hela underlaget åter vid 10 000 tecken (även tidigare beslut) och visar inte om ett beslut blev utfört, och en omkörning som nattfönstret nekade
 -- väntar till uppföljningen, som förut.
 -- Ordning: återställ 440 före 425 (425:s återställning kräver 425:s md5 för zeus_projektledare_steg_390).
 do $ater440$
@@ -16,6 +16,8 @@ declare
                                                   order by e.event_type = 'projektledare_agerar_425' desc, e.created_at desc, e.id desc
                                                   limit 1),  -- 440
 $n$;
+  t_bort constant text := $t$left((v_underlag - 'tidigare_beslut')::text, 16000)
+      || coalesce(E'\nTidigare beslut (440; JSON, alltid hela, nyast först): ' || (v_underlag -> 'tidigare_beslut')::text, '')$t$;
   s_bort constant text := $n$        if a.orsak = 'omkorning_nekad_425' and public.zeus_felko_nattfonster_419(v_nu) then
           -- 440: nekad av nattfönstret; nytt beslut när fönstret har stängt, inte först vid uppföljningen.
           a.nasta_at := least(a.uppfoljning_at,
@@ -35,8 +37,8 @@ begin
     execute replace(v_def, m_bort, '');
   end if;
   v_def := pg_get_functiondef(f);
-  if strpos(v_def, $t$left(v_underlag::text, 20000)$t$) > 0 then
-    execute replace(v_def, $t$left(v_underlag::text, 20000)$t$, $t$left(v_underlag::text, 10000)$t$);
+  if strpos(v_def, t_bort) > 0 then
+    execute replace(v_def, t_bort, $t$left(v_underlag::text, 10000)$t$);
   end if;
   v := md5(pg_get_functiondef(f));
   if v is distinct from '4b93c49f9f0918cdf02be2280a91deaf' then

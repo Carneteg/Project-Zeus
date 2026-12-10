@@ -5,12 +5,12 @@
 # sist och 411, 412 och 407 före 418, sedan 420, 415, 419, 416, 421 och 417), och sedan 424 och 425 som i drift.
 # ZEUS_440_BAS (bara lokalt): en redan byggd driftlik bas (zeus_selftest_*) kopieras.
 # 1. 440 installeras; självtestet 5/5 utan kvarlämnade rader; en andra installation stoppas (redan installerad).
-# 2. Beteendet (tests/db/beslut_utfall_440.sql, en transaktion som rullas tillbaka), 8 prov: nekad i nattfönstret ger
+# 2. Beteendet (tests/db/beslut_utfall_440.sql, en transaktion som rullas tillbaka), 9 prov: nekad i nattfönstret ger
 #    väckning 03:46, nästa uppdrag ser utfallet med detaljen, omkörningen efter fönstret, ett nekande av annat skäl
-#    väntar till uppföljningen, utfall null och projektets gräns, och målets form.
+#    väntar till uppföljningen, utfall null och projektets gräns, målets form, och tidigare beslut hela även med underlag över 16 000 tecken.
 # 3. Inga självtester som var gröna före 440 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 440 igen ger 5/5.
-# 5. Mutationsprov: ändringar i 440 fälls av självtestet vid installationen eller av beteendet.
+# 5. Mutationsprov (nio): ändringar i 440 fälls av självtestet vid installationen eller av beteendet.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '440 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -20,7 +20,7 @@ REPO=$(cd "$DIR/../.." && pwd)
 M="$REPO/supabase/migrations/440_beslut_utfall.sql"
 A="$REPO/supabase/rollback/440_beslut_utfall.sql"
 P="$DIR/beslut_utfall_440.sql"
-ANTAL=8
+ANTAL=9
 TMP=$(mktemp -d)
 KOPIOR=""
 cleanup() {
@@ -116,14 +116,14 @@ beteende "$DB" "$TMP/prov" || { cat "$TMP/prov" >&2; fel 'beteendeprovet föll';
 test "$(antal_ok "$TMP/prov")" = $ANTAL || { cat "$TMP/prov" >&2; fel "beteendeprovet gav inte $ANTAL/$ANTAL"; }
 test "$(rader "$DB")" = "$FORE" || fel 'beteendeprovet lämnade rader kvar'
 echo "440 OK: beteendet $ANTAL/$ANTAL"
-# Utan 440 ska prov 1, 2 och 4 falla (provet mäter 440:s ändring, inte basens beteende).
+# Utan 440 ska prov 1, 2, 4, 8 och 9 falla (provet mäter 440:s ändring, inte basens beteende).
 kopia "${DB}_fore" "${DB}_utan"
 beteende "${DB}_utan" "$TMP/utan" || true
 test "$(grep -cE '^ +[0-9]+ \| .* \| [tf]$' "$TMP/utan")" = $ANTAL || { cat "$TMP/utan" >&2; fel "beteendeprovet utan 440 gav inte $ANTAL rader"; }
-for n in 1 2 4; do
+for n in 1 2 4 8 9; do
   grep -qE "^ +$n \| .* \| f$" "$TMP/utan" || { cat "$TMP/utan" >&2; fel "prov $n är inte rött utan 440"; }
 done
-echo '440 OK: utan 440 faller prov 1, 2 och 4'
+echo '440 OK: utan 440 faller prov 1, 2, 4, 8 och 9'
 
 # ---------------------------------------------------------------- 3. inga gröna sviter blir röda
 for s in $GRONA_FORE; do
@@ -186,4 +186,12 @@ mutera m5 "                                                 'id', d.id, 'verksta
 " "                                                 'id', d.id, 'verkstalld', false,
 "
 mutera m6 "'detalj', left(e.data ->> 'detalj', 200), 'tid', e.created_at)" "'tid', e.created_at)"
-echo '440 OK: sex mutationer fälls'
+mutera m7 "left((v_underlag - 'tidigare_beslut')::text, 16000)
+      ||" "left(v_underlag::text, 16000)
+      ||"
+mutera m8 "left((v_underlag - 'tidigare_beslut')::text, 16000)
+      ||" "(v_underlag - 'tidigare_beslut')::text
+      ||"
+mutera m9 "      || coalesce(E'" "      || '' || coalesce(null || E'"
+echo '440 OK: nio mutationer fälls'
+
