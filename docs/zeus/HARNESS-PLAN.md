@@ -8,7 +8,7 @@ Källor: rapporten [Harness Engineering: Anatomy, Architecture, and Evolution of
 
 **Rekommendation:** bygg först två billiga saker som tar bort mest fel per krona: en förkontroll av Växelns vägar (punkt H1) och att byggaren inte får säga "klar" förrän proven är gröna (H2). De kommer före allt nytt i planfasen, men efter det som redan är bestämt från 12/12.
 
-**Största risken:** att planen läses som svaret på att ingen intäkt har kommit. Den är inte det. Inget projekt har ännu ett enda erbjudande (`zeus_projekt_erbjudanden`: 0 rader, `board_revenue`: 0 rader). Det är inte ett harnessfel, för steg 7 i kedjan har aldrig provats. Se avsnittet "Det här löser planen inte".
+**Största risken:** att planen läses som svaret på att ingen intäkt har kommit. Den är inte det. Intäkten hänger på steg 7 i kedjan (erbjudande och betalning), och det är inte ett harnessfel. Se avsnittet "Det här löser planen inte".
 
 ## Vad rapporten säger, kort
 
@@ -38,7 +38,7 @@ Bevis från G0 de senaste 14 dagarna: 408 agentuppdrag, varav 184 misslyckade (4
 | Säkerhet | Databasspärrar, C-lista, DRIFT_JA, skyddsregler i sandlådan, ingen nätåtkomst vid bygge | **Rolltexter påstår saker som ingen mekanism prövar**, till exempel att `klar` betyder "byggd, provad". Ingen genomgång av sådana påståenden. | Goldfish-granskning (#1486) granskar ändringar, inte detta |
 | Orkestrering | Roller (pm, EM, utvecklare, QA, granskare), rådslag 416, omplanering, 425/426 projektledaren agerar på stopp | **Ingen spårning krav → del → prov.** Stopp får fritt formulerade utfall; ett krav som släpps syns inte som skuld. Samma orsak kan fälla hundra uppdrag innan någon ser den. | Förslagspanelen (#1483), planprov (idékö 49), rättning av förslagsfasen (#1484) |
 | Tillägg | SKILL.md i `.claude/skills/`, referensregistret `third_party/references/registry.json`, MCP | Ingen lucka värd att bygga nu | Goldfish-skill (#1486) |
-| LLM-integration | Växeln med flera leverantörer, pris-snapshot, trace-id, kvot | Claude stod för 95 % av kostnaden på 7 dagar (Opus 81 %). Kostnad per godkänt resultat mäts inte som ett tal. | Flytta Opus-uppgifter efter 11/12 (beslutat i minnet, inte i repo) |
+| LLM-integration | Växeln med flera leverantörer, pris-snapshot, trace-id, kvot | Kostnaden är ojämnt fördelad mellan leverantörer, och kostnad per godkänt resultat mäts inte som ett tal. | Flytta dyra uppgifter till billigare modeller efter 11/12 |
 
 ## Lån från software factory-repona
 
@@ -62,13 +62,13 @@ Ordningen förutsätter det som redan är bestämt: (1) rättningen av förslags
 | **H3** | **Kravspårning i planprovet.** Varje krav i förslaget (högst 5) ska peka på minst en del, ett kravprov-id och slutprovet. Planprovet nekar en plan där ett krav saknar väg, och kontrollerar beroenden (ingen cykel) och att två delar på samma nivå inte skriver samma fil. Lån från SWE-AF. | Orkestrering | Hög mot planfel och krav som inte går att pröva. | Medel: ingår i planprovets bygge (idékö 49), plus en vy. Cirka 1–2 dagar extra. | Låg om den byggs i planprovet, hög om den blir en egen grind. | Del av idékö 49, inte en egen spärr. |
 | **H4** | **Fasta utfall och skuld vid stopp.** När en order stoppas väljer projektledaren (425/426) ett av fem utfall: ändra krav, byt angreppssätt, dela, acceptera med skuld eller omplanera. "Ändra krav" och "acceptera med skuld" sparar kravet som skuld med allvar, och skulden syns i leveranskvittot och nästa förslag. | Orkestrering | Medel–hög. Krav försvinner inte tyst, och Tobias ser vad som släppts. | Medel: migration (tabell och utfallstyp), ändring i 425:s prompt och kvittot. 2–3 dagar. | Medel: ny styrning. Måste vara samma väg som 425, inte en parallell. | Efter 437 och panelen. |
 | **H5** | **Genomgång av påståenden i rolltexterna.** Läs varje rolltext och styrtext (`zeus_provkrav_styrtext_400`, byggarens verktygsbeskrivningar, rollpromptarna) och lista varje påstående om en spärr. För var och en: finns mekanismen? Saknade blir ärenden eller tas bort ur texten. | Säkerhet | Medel. Tar bort falsk trygghet, till exempel "klar = provad". | Låg: en läsgenomgång, cirka en halv dag, ingen kod. | Låg. | Kan göras direkt efter 11/12, parallellt (ingen kod). |
-| **H6** | **Kostnad per godkänt resultat som ett tal.** En vy: kronor i Växeln per godkänd order och per projekt, uppdelat på planering, bygge och granskning, och cachemissarnas andel. Underlag för att flytta Opus-uppgifter. | LLM, kontext | Medel. Gör projektinstruktionens mål ("lägsta kostnad per godkänt resultat") mätbart. | Låg: en vy, en halv dag. | Låg. | Parallellt efter 11/12. |
+| **H6** | **Kostnad per godkänt resultat som ett tal.** En vy: kronor i Växeln per godkänd order och per projekt, uppdelat på planering, bygge och granskning, och cachemissarnas andel. Underlag för att flytta dyra uppgifter till billigare modeller. | LLM, kontext | Medel. Gör projektinstruktionens mål ("lägsta kostnad per godkänt resultat") mätbart. | Låg: en vy, en halv dag. | Låg. | Parallellt efter 11/12. |
 
 **Uteslutet med skäl:** egen kontextkompaktering (byggena är korta, 40 varv), fler underagenter (dyrt, och Zeus roller är redan separata uppdrag), embedding-sökning (ingen av de elva använder det), ny plattform eller ramverk (ingen av de elva importerar ett).
 
 ## Det här löser planen inte
 
-Ingen intäkt har kommit eftersom inget projekt har ett erbjudande eller en betallänk. Steg 7 i [kedjan](KEDJELAGE.md) har noll rader i alla tre projekten. Ingen av rapportens delar eller repona hanterar det. Bättre harness gör produkterna bättre och billigare, men inte sålda.
+Intäkten avgörs av steg 7 i [kedjan](KEDJELAGE.md), erbjudande och betalning. Ingen av rapportens delar eller repona hanterar det. Bättre harness gör produkterna bättre och billigare, men inte sålda.
 
 **Beslutat:** Tobias sade ja 2026-12-10 kl. 21:03 svensk tid ([AGARBESLUT](AGARBESLUT.md)). Elpriskollen Pro (testfallet efter 11/12) får "erbjudande med betallänk publicerat" som ett av sina högst 5 krav, så att kravprov och flödesprov också prövar köpet. Pengar, Stripe-konto, pris och första externa kommunikation är fortfarande Tobias beslut enligt AGENTS.md.
 
