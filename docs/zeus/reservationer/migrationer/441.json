@@ -1,0 +1,8 @@
+{
+  "nummer": 441,
+  "agare": "claude",
+  "gren": "claude/kravprov-fore-pa",
+  "pr": null,
+  "syfte": "Tobias 2026-12-10 11:57 (\"Då gör vi det! Följ din rekommendation\"): slå på kravprov 435 och sedan flödesprov 437, en spärr i taget. 441 rättar det KRAVPROV.md kräver före kravprov.aktiv = true: väg ut för ett felaktigt låst prov (två stopp på samma krav i samma del låser upp provet), falsk summering (node --test), skribentens kostnad. Inga nya tabeller.",
+  "status": "reserverad"
+}

@@ -101,7 +101,7 @@ RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_grans
        # 419: det blockerade försökets krav (den lästa revisionen och filerna som saknades i den).
        'zeus_felko_krav_spara_419',
        # 435: orderns låsta kravprov (null när kravprov.aktiv är av).
-       'zeus_kravprov_order_435')
+       'zeus_kravprov_order_435', 'zeus_kravprov_olasta_441')
 BEVIS_SOKVAG = re.compile(r'^[0-9a-f-]{36}/[0-9a-f-]{36}/(fore|efter)-(desktop|mobil)-(ljus|mork)\.png$')
 
 
@@ -1112,6 +1112,10 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     historik.update({'steg': utfall['varv'], 'verktyg': utfall.get('verktyg') or {},
                      'mjuk_varning': utfall.get('mjuk_varning')})
     kostnad = utfall['kostnad_sek']
+    if krav is not None and krav.kostnad_sek:
+        # 441: kravprovsskribentens anrop ingår i orderns kostnad.
+        kostnad = round(kostnad + krav.kostnad_sek, 4)
+        historik['kravprov_kostnad_sek'] = krav.kostnad_sek
     if not utfall['klar']:
         if utfall.get('saknade_filer'):
             spara_felko_krav(db, order, base, utfall['saknade_filer'], i_basen)
@@ -1487,7 +1491,10 @@ def kor_korning(env=None, *, make_client=None, forbered, version):
         except (pb.ByggFel, github_app.AppTokenError) as e:
             utfall, orsak, code = 'misslyckad', 'bygge_fel', 1
             db.avsluta_uppdrag(order['task_id'], False, f'Bygget stoppades: {e}')
-            forsok = ('stoppad' if str(e).startswith('Förbedömningen') else 'fel', f'Bygget stoppades: {e}', None)
+            # 441: ett kravprovsstopp sparas som försökets sammanfattning, så att zeus_kravprov_olasta_441 kan räkna
+            # stoppen per krav (felet själv sparas bara som felsignatur).
+            forsok = ('stoppad' if str(e).startswith('Förbedömningen') else 'fel', f'Bygget stoppades: {e}',
+                      str(e)[:500] if str(e).startswith('kravprov: ') else None)
             print(f'Bygget stoppades: {e}', file=sys.stderr)
     except Avbruten:
         utfall, orsak, code = 'avbruten', 'avbruten', 130

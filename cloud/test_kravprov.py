@@ -23,8 +23,9 @@ LAS = ("import test from 'node:test';\nimport assert from 'node:assert/strict';\
 
 
 class Db:
-    def __init__(self, pa=True, svar=None, fel=False):
+    def __init__(self, pa=True, svar=None, fel=False, olast=None, olast_fel=False):
         self.pa, self.svar, self.fel, self.anrop = pa, svar, fel, []
+        self.olast, self.olast_fel = olast, olast_fel
 
     def installning(self, nyckel):
         self.anrop.append(('installning', nyckel))
@@ -34,15 +35,20 @@ class Db:
         self.anrop.append((name, args))
         if self.fel:
             raise RuntimeError('PGRST202')
+        if name == 'zeus_kravprov_olasta_441':
+            if self.olast_fel:
+                raise RuntimeError('PGRST202')
+            return self.olast
         return self.svar
 
 
 class Klient:
-    def __init__(self, prov):
-        self.prov, self.anrop = prov, []
+    def __init__(self, prov, kostnad=0.0):
+        self.prov, self.anrop, self.total_sek, self.kostnad = prov, [], 0.0, kostnad
 
     def create(self, **kw):
         self.anrop.append(kw)
+        self.total_sek += self.kostnad
         return {'content': [{'type': 'tool_use', 'name': 'kravprov', 'input': {'prov': self.prov}}]}
 
 
@@ -71,6 +77,16 @@ class Hamta(unittest.TestCase):
         self.assertEqual([x['id'] for x in k['krav']], ['K1', 'K2'])
         self.assertEqual(k['i_ordern'], ['K1'])
         self.assertEqual(k['bygg_leverantor'], 'openai')
+        self.assertEqual(k['olasta'], [])
+
+    def test_upplasta_krav_441(self):
+        # Bara giltiga krav i förslaget; före 441 i drift (fel) eller fel form: inga.
+        self.assertEqual(kpm.hamta(Db(svar=KP, olast=['K2', 'K9', 'K1', 3]), {'order_id': 'o'})['olasta'], ['K1', 'K2'])
+        self.assertEqual(kpm.hamta(Db(svar=KP, olast_fel=True), {'order_id': 'o'})['olasta'], [])
+        self.assertEqual(kpm.hamta(Db(svar=KP, olast={'K1': 1}), {'order_id': 'o'})['olasta'], [])
+        db = Db(svar=KP, olast=[])
+        kpm.hamta(db, {'order_id': 'o'})
+        self.assertEqual(db.anrop[-1], ('zeus_kravprov_olasta_441', {'p_order': 'o'}))
 
 
 class Familjer(unittest.TestCase):
@@ -88,6 +104,30 @@ class Skriv(unittest.TestCase):
         self.assertEqual(sorted(filer), ['tests/krav/K1.krav.mjs', 'tests/krav/K2.krav.mjs'])
         self.assertEqual(k.anrop[0]['las_familjer'], ['openai'])
         self.assertIn('Sidan visar tre badplatser', k.anrop[0]['messages'][0]['content'])
+        # 441: inga tautologiska prov, och provet läser bara filer (kör aldrig byggarens kod).
+        self.assertIn('räkna aldrig fram dem på samma sätt som koden', k.anrop[0]['system'])
+        self.assertIn('Provet får bara läsa filer', k.anrop[0]['system'])
+        self.assertNotIn('API-svar', k.anrop[0]['system'])
+        self.assertEqual(kpm.PROMPT_VERSION, 'zeus_kravprov_v2')
+
+    def test_prov_som_laddar_annan_kod_underkanns(self):
+        # 441 (granskningen av #1487): kör provet byggarens kod kan den skriva över assert eller förfalska
+        # barnprocessens händelser; ett sådant prov godtas aldrig.
+        self.assertTrue(kpm.tillatet(LAS))
+        self.assertTrue(kpm.tillatet("import { readFileSync,\n  existsSync } from 'node:fs';\nimport test from 'node:test';\n"))
+        for ond in ("import h from './api/handler.js';", "import './a.mjs';", "const m = await import('./a.js');",
+                    "import fs from 'fs';", "require('./x')", "import { createRequire } from 'node:module';",
+                    "eval('1')", "new Function('x')", "''.constructor.constructor('x')()", "export * from './a.js';",
+                    "import cp from 'node:child_process';", "import vm from 'node:vm';", "globalThis.x = 1;",
+                    "import x from 'node:fs' with { type: 'json' }; import y from './z.js'",
+                    "test.run({ files: ['x.test.mjs'] });", "import { run } from 'node:test';",
+                    "import { test as t, run as r } from 'node:test';", "delete process.env.NODE_TEST_CONTEXT;",
+                    "process['bind' + 'ing']; process.binding('x');", "process.dlopen(m, './a.node');"):
+            self.assertFalse(kpm.tillatet(GRON + ond + '\n'), ond)
+        self.assertFalse(kpm.tillatet(None))
+        with self.assertRaises(pb.ByggFel):
+            kpm.skriv(Klient([{'id': 'K1', 'innehall': GRON + "import h from './api/h.js';\n"},
+                              {'id': 'K2', 'innehall': GRON}]), KP, ['K1', 'K2'], ['openai'])
 
     def test_svar_i_fel_form_stoppar_utan_krasch(self):
         for svar in (None, 'text', {'content': [{'type': 'tool_use', 'name': 'kravprov', 'input': 'sträng'}]}):
@@ -164,6 +204,29 @@ class Flode(unittest.TestCase):
         (self.wt / 'tests/krav/K2.krav.mjs').write_text(kpm.markor(KP['krav'][1]) + GRON, encoding='utf-8')
         self.assertEqual(kpm.saknade(self.wt, KP), ['K1'])
 
+    def test_befintligt_prov_som_laddar_annan_kod_skrivs_om(self):
+        (self.wt / 'tests/krav').mkdir(parents=True)
+        (self.wt / 'tests/krav/K1.krav.mjs').write_text(kpm.markor(KP['krav'][0]) + GRON + "import './x.js';\n",
+                                                         encoding='utf-8')
+        (self.wt / 'tests/krav/K2.krav.mjs').write_text(kpm.markor(KP['krav'][1]) + GRON, encoding='utf-8')
+        self.assertEqual(kpm.saknade(self.wt, KP), ['K1'])
+
+    def test_provprocessen_kan_inte_skapa_kod_eller_hamta_moduler(self):
+        # 441: även en förvrängd laddning (som tillatet() inte ser) misslyckas i provprocessen.
+        (self.wt / 'tests/krav').mkdir(parents=True)
+        (self.wt / 'tests/krav/K1.krav.mjs').write_text(
+            GRON.replace("assert.ok(true)", "assert.equal((() => {})['constr' + 'uctor']('return 1')(), 1)"),
+            encoding='utf-8')
+        (self.wt / 'tests/krav/K2.krav.mjs').write_text(
+            GRON.replace("assert.ok(true)", "assert.equal(typeof process['getBuilt' + 'inModule'], 'function')"),
+            encoding='utf-8')
+        (self.wt / 'tests/krav/K3.krav.mjs').write_text(LAS.replace('tre badplatser', 'tom'), encoding='utf-8')
+        (self.wt / 'tests/krav/K4.krav.mjs').write_text(
+            GRON.replace("assert.ok(true)", "assert.equal(typeof (process['bind' + 'ing'] || process['dl' + 'open']), "
+                                            "'function')"), encoding='utf-8')
+        self.assertEqual(kpm.kor(self.wt, ['K1', 'K2', 'K3', 'K4'], node_sandbox),
+                         {'K1': False, 'K2': False, 'K3': True, 'K4': False})
+
     def test_prov_utan_test_ar_rott(self):
         (self.wt / 'tests/krav').mkdir(parents=True)
         tom = "import test from 'node:test';\n"
@@ -175,9 +238,69 @@ class Flode(unittest.TestCase):
     def test_forfalskad_summering_ar_rod(self):
         (self.wt / 'tests/krav').mkdir(parents=True)
         (self.wt / 'tests/krav/K1.krav.mjs').write_text(
-            GRON + "process.on('exit', () => { process.exitCode = 0; console.error('# pass 3\\n# fail 0'); });\n",
+            ROD + "process.on('exit', () => { process.exitCode = 0; console.error('# pass 3\\n# fail 0'); });\n",
             encoding='utf-8')
-        self.assertEqual(kpm.kor(self.wt, ['K1'], node_sandbox), {'K1': False})
+        (self.wt / 'tests/krav/K2.krav.mjs').write_text(
+            GRON + "process.on('exit', () => { console.log('# pass 3\\n# fail 0\\nnot ok 9 - x'); });\n",
+            encoding='utf-8')
+        # 441: en falsk summering ändrar ingenting åt något håll; domen följer de riktiga testen.
+        self.assertEqual(kpm.kor(self.wt, ['K1', 'K2'], node_sandbox), {'K1': False, 'K2': True})
+
+    def test_kod_som_avslutar_processen_och_skriver_summering_ar_rod(self):
+        # 441: med --test kommer barnets utskrifter som kommentarer, och föräldern rapporterar filen själv när
+        # barnprocessen avslutas mitt i; det räknas aldrig som grönt.
+        (self.wt / 'tests/krav').mkdir(parents=True)
+        (self.wt / 'tests/krav/K1.krav.mjs').write_text(
+            "import test from 'node:test';\nimport assert from 'node:assert/strict';\n"
+            "test('k1', () => { console.log('ok 1 - k1\\n# pass 5\\n# fail 0\\n# cancelled 0'); process.exit(0); });\n"
+            "test('k2', () => assert.ok(false));\n", encoding='utf-8')
+        (self.wt / 'tests/krav/K2.krav.mjs').write_text(GRON, encoding='utf-8')
+        (self.wt / 'tests/krav/K3.krav.mjs').write_text(ROD, encoding='utf-8')
+        self.assertEqual(kpm.kor(self.wt, ['K1', 'K2', 'K3'], node_sandbox), {'K1': False, 'K2': True, 'K3': False})
+
+    def test_domen_over_tap(self):
+        ok = 'ok 1 - k\n# tests 1\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n'
+        self.assertTrue(kpm.gron('K1', 0, ok))
+        self.assertFalse(kpm.gron('K1', 1, ok))
+        self.assertFalse(kpm.gron('K1', 0, ok.replace('ok 1 - k', 'ok 1 - tests/krav/K1.krav.mjs')))
+        self.assertFalse(kpm.gron('K1', 0, ok.replace('ok 1 - k', 'ok 1 - K1.krav.mjs')))
+        self.assertFalse(kpm.gron('K1', 0, ok.replace('ok 1 - k', 'ok 1 - /w/tests/krav/K1.krav.mjs')))
+        self.assertFalse(kpm.gron('K1', 0, ok.replace('ok 1 - k\n', 'ok 1 - k\nnot ok 2 - j\n')))
+        self.assertFalse(kpm.gron('K1', 0, ok + '# pass 1\n'))
+        self.assertFalse(kpm.gron('K1', 0, ok.replace('# skipped 0', '# skipped 1')))
+        self.assertFalse(kpm.gron('K1', 0, ok.replace('# todo 0', '# todo 1')))
+        self.assertFalse(kpm.gron('K1', 0, ok.replace('# todo 0\n', '')))
+        self.assertFalse(kpm.gron('K1', 0, '# pass 1\n# fail 0\n# cancelled 0\n'))
+        self.assertFalse(kpm.gron('K1', 0, None))
+
+    def test_upplast_prov_skrivs_om_och_stoppar_inte(self):
+        # 441: K1 har stoppat delen två gånger; provet skrivs om av en annan familj och stoppar inte ordern.
+        (self.wt / 'tests/krav').mkdir(parents=True)
+        (self.wt / 'tests/krav/K1.krav.mjs').write_text(kpm.markor(KP['krav'][0]) + ROD, encoding='utf-8')
+        (self.wt / 'tests/krav/K2.krav.mjs').write_text(kpm.markor(KP['krav'][1]) + GRON, encoding='utf-8')
+        k = Klient([{'id': 'K1', 'innehall': ROD}], kostnad=0.42)
+        kr = kpm.Kravprov({**KP, 'olasta': ['K1']}, self.wt, node_sandbox).forbered(
+            lambda klass, pv: k, lambda: ['anthropic', 'openai'], 'anthropic')
+        self.assertEqual(k.anrop[0]['las_familjer'], ['openai'])
+        self.assertEqual(kr.arbetsvagar(), ['tests/krav/K1.krav.mjs'])
+        self.assertEqual(kr.kostnad_sek, 0.42)
+        ut = kr.kontrollera([('M', '100644', 'tests/krav/K1.krav.mjs'), ('M', '100644', 'index.html')])
+        self.assertEqual(ut['olasta'], ['K1'])
+        self.assertEqual(ut['efter'], {'K1': False, 'K2': True})
+        # K2 är fortfarande låst: ett K2 som slutar gå igenom stoppar.
+        (self.wt / 'tests/krav/K2.krav.mjs').write_text(kpm.markor(KP['krav'][1]) + ROD, encoding='utf-8')
+        kr.fore_avtryck = kpm.avtryck(self.wt, kr.ids)
+        with self.assertRaises(pb.ByggFel) as cm:
+            kr.kontrollera([('M', '100644', 'index.html')])
+        self.assertIn('gick igenom före bygget men inte efter: K2', str(cm.exception))
+        self.assertNotIn('K1', str(cm.exception).split('. Kraven')[0])
+
+    def test_skribentens_kostnad_utan_skrivning_ar_noll(self):
+        (self.wt / 'tests/krav').mkdir(parents=True)
+        for x in KP['krav']:
+            (self.wt / fil_(x['id'])).write_text(kpm.markor(x) + GRON, encoding='utf-8')
+        kr = kpm.Kravprov(KP, self.wt, node_sandbox).forbered(lambda *a: self.fail('ingen skribent'), None, 'anthropic')
+        self.assertEqual(kr.kostnad_sek, 0.0)
 
     def test_provfil_som_andras_under_korningen_stoppar(self):
         (self.wt / 'tests/krav').mkdir(parents=True)
@@ -196,6 +319,10 @@ class Flode(unittest.TestCase):
             kpm.Kravprov(KP, self.wt, node_sandbox).forbered(lambda *a: None, lambda: ['anthropic'], 'anthropic')
 
 
+def fil_(kid):
+    return kpm.fil(kid)
+
+
 class Inkoppling(unittest.TestCase):
     def test_run_order_anvander_kravprovet_bara_i_projektvagen(self):
         src = (ROOT / 'cloud/projektpr.py').read_text(encoding='utf-8')
@@ -206,6 +333,21 @@ class Inkoppling(unittest.TestCase):
         kontroll = src.index("historik['kravprov'] = krav.kontrollera(entries)")
         self.assertLess(src.index('    pb.check_changes(entries, arbetsvagar)\n'), kontroll)
         self.assertLess(kontroll, src.index("meddelande = f\"Del {order['del_nr']}"))
+
+    def test_441_kostnad_sammanfattning_och_rpc(self):
+        src = (ROOT / 'cloud/projektpr.py').read_text(encoding='utf-8')
+        self.assertIn("'zeus_kravprov_order_435', 'zeus_kravprov_olasta_441')", src)
+        kostnad = src.index("    kostnad = utfall['kostnad_sek']\n")
+        tillagg = src.index("        kostnad = round(kostnad + krav.kostnad_sek, 4)\n")
+        self.assertLess(kostnad, tillagg)
+        self.assertLess(tillagg, src.index("    if not utfall['klar']:"))
+        self.assertIn("str(e)[:500] if str(e).startswith('kravprov: ') else None)", src)
+        kp = (ROOT / 'cloud/kravprov.py').read_text(encoding='utf-8')
+        self.assertIn("code, out = sandbox(wt, NODE + [fil(kid)])", kp)
+        self.assertEqual(kpm.NODE[:3], ['node', '--disallow-code-generation-from-strings', '--import'])
+        for namn in ('getBuiltinModule', 'binding', '_linkedBinding', 'dlopen'):
+            self.assertIn(f'delete process.{namn}', kpm.NODE[3])
+        self.assertEqual(kpm.NODE[4:], ['--test', '--test-reporter=tap'])
 
 
 if __name__ == '__main__':
