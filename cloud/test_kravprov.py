@@ -104,10 +104,27 @@ class Skriv(unittest.TestCase):
         self.assertEqual(sorted(filer), ['tests/krav/K1.krav.mjs', 'tests/krav/K2.krav.mjs'])
         self.assertEqual(k.anrop[0]['las_familjer'], ['openai'])
         self.assertIn('Sidan visar tre badplatser', k.anrop[0]['messages'][0]['content'])
-        # 441: inga tautologiska prov, och provet går mot det publika gränssnittet.
+        # 441: inga tautologiska prov, och provet läser bara filer (kör aldrig byggarens kod).
         self.assertIn('räkna aldrig fram dem på samma sätt som koden', k.anrop[0]['system'])
-        self.assertIn('publika gränssnittet', k.anrop[0]['system'])
+        self.assertIn('Provet får bara läsa filer', k.anrop[0]['system'])
+        self.assertNotIn('API-svar', k.anrop[0]['system'])
         self.assertEqual(kpm.PROMPT_VERSION, 'zeus_kravprov_v2')
+
+    def test_prov_som_laddar_annan_kod_underkanns(self):
+        # 441 (granskningen av #1487): kör provet byggarens kod kan den skriva över assert eller förfalska
+        # barnprocessens händelser; ett sådant prov godtas aldrig.
+        self.assertTrue(kpm.tillatet(LAS))
+        self.assertTrue(kpm.tillatet("import { readFileSync,\n  existsSync } from 'node:fs';\nimport test from 'node:test';\n"))
+        for ond in ("import h from './api/handler.js';", "import './a.mjs';", "const m = await import('./a.js');",
+                    "import fs from 'fs';", "require('./x')", "import { createRequire } from 'node:module';",
+                    "eval('1')", "new Function('x')", "''.constructor.constructor('x')()", "export * from './a.js';",
+                    "import cp from 'node:child_process';", "import vm from 'node:vm';", "globalThis.x = 1;",
+                    "import x from 'node:fs' with { type: 'json' }; import y from './z.js'"):
+            self.assertFalse(kpm.tillatet(GRON + ond + '\n'), ond)
+        self.assertFalse(kpm.tillatet(None))
+        with self.assertRaises(pb.ByggFel):
+            kpm.skriv(Klient([{'id': 'K1', 'innehall': GRON + "import h from './api/h.js';\n"},
+                              {'id': 'K2', 'innehall': GRON}]), KP, ['K1', 'K2'], ['openai'])
 
     def test_svar_i_fel_form_stoppar_utan_krasch(self):
         for svar in (None, 'text', {'content': [{'type': 'tool_use', 'name': 'kravprov', 'input': 'sträng'}]}):
@@ -184,6 +201,13 @@ class Flode(unittest.TestCase):
         (self.wt / 'tests/krav/K2.krav.mjs').write_text(kpm.markor(KP['krav'][1]) + GRON, encoding='utf-8')
         self.assertEqual(kpm.saknade(self.wt, KP), ['K1'])
 
+    def test_befintligt_prov_som_laddar_annan_kod_skrivs_om(self):
+        (self.wt / 'tests/krav').mkdir(parents=True)
+        (self.wt / 'tests/krav/K1.krav.mjs').write_text(kpm.markor(KP['krav'][0]) + GRON + "import './x.js';\n",
+                                                         encoding='utf-8')
+        (self.wt / 'tests/krav/K2.krav.mjs').write_text(kpm.markor(KP['krav'][1]) + GRON, encoding='utf-8')
+        self.assertEqual(kpm.saknade(self.wt, KP), ['K1'])
+
     def test_prov_utan_test_ar_rott(self):
         (self.wt / 'tests/krav').mkdir(parents=True)
         tom = "import test from 'node:test';\n"
@@ -216,7 +240,7 @@ class Flode(unittest.TestCase):
         self.assertEqual(kpm.kor(self.wt, ['K1', 'K2', 'K3'], node_sandbox), {'K1': False, 'K2': True, 'K3': False})
 
     def test_domen_over_tap(self):
-        ok = 'ok 1 - k\n# tests 1\n# pass 1\n# fail 0\n# cancelled 0\n'
+        ok = 'ok 1 - k\n# tests 1\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n'
         self.assertTrue(kpm.gron('K1', 0, ok))
         self.assertFalse(kpm.gron('K1', 1, ok))
         self.assertFalse(kpm.gron('K1', 0, ok.replace('ok 1 - k', 'ok 1 - tests/krav/K1.krav.mjs')))
@@ -224,6 +248,9 @@ class Flode(unittest.TestCase):
         self.assertFalse(kpm.gron('K1', 0, ok.replace('ok 1 - k', 'ok 1 - /w/tests/krav/K1.krav.mjs')))
         self.assertFalse(kpm.gron('K1', 0, ok.replace('ok 1 - k\n', 'ok 1 - k\nnot ok 2 - j\n')))
         self.assertFalse(kpm.gron('K1', 0, ok + '# pass 1\n'))
+        self.assertFalse(kpm.gron('K1', 0, ok.replace('# skipped 0', '# skipped 1')))
+        self.assertFalse(kpm.gron('K1', 0, ok.replace('# todo 0', '# todo 1')))
+        self.assertFalse(kpm.gron('K1', 0, ok.replace('# todo 0\n', '')))
         self.assertFalse(kpm.gron('K1', 0, '# pass 1\n# fail 0\n# cancelled 0\n'))
         self.assertFalse(kpm.gron('K1', 0, None))
 
