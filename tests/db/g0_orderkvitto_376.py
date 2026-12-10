@@ -26,10 +26,12 @@ def publication_for(database, github, state):
             assert not (directory / "docs/specifikation.md").exists()
             def observe(url):
                 def mapped(args, **kw):
-                    assert args[-1] == url and url.startswith(projektpr.produktionsadress(order["slug"])+"/?")
+                    # webblasare_dom.py: <python> <skript> <chrome> <adress> <budget_ms> <user-agent>
+                    assert args[1] == str(projektpr.WEBBLASARE_SKRIPT) and args[3] == url
+                    assert url.startswith(projektpr.produktionsadress(order["slug"])+"/?")
                     assert set(kw["env"]) == {"PATH","HOME"}
                     query = urlsplit(url).query
-                    shot = subprocess.run([*args[:-1], (directory/"index.html").as_uri()+"?"+query], **kw)
+                    shot = subprocess.run([*args[:3], (directory/"index.html").as_uri()+"?"+query, *args[4:]], **kw)
                     if shot.returncode != 0:
                         print(shot.stderr.decode(errors="replace")[-800:], flush=True)
                     assert shot.returncode == 0

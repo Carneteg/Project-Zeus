@@ -361,6 +361,9 @@ WEBBLASARE_S = 60
 WEBBLASARE_UA = ('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 '
                  'Safari/537.36')
 WEBBLASARE_BUDGET_MS = 15000
+# Webbläsarens egen process (Playwright med verklig tidsbudget) och raden där den listar värdar som inte svarade.
+WEBBLASARE_SKRIPT = Path(__file__).resolve().with_name('webblasare_dom.py')
+SVARADE_INTE = 'ZEUS-SVARADE-INTE:'
 # Besöksraden går via Edge Function besok och kommer en stund efter provet.
 BESOK_VANTA_S = 60
 BESOK_INTERVALL_S = 10
@@ -597,7 +600,33 @@ def http_hamta(url, *, timeout=HTTP_S, max_bytes=1_000_000):
         return None, b''
 
 
-def webblasarprov(url, *, run=subprocess.run, binar=None, krav=None, hamta=http_hamta):
+def kor_processgrupp(args, *, capture_output=True, timeout=None, env=None):
+    """Som subprocess.run(capture_output=True), men i en egen processgrupp som dödas helt vid tidsgränsen, så att
+    varken Chrome eller Playwrights drivare blir kvar. Kastar subprocess.TimeoutExpired som subprocess.run."""
+    import signal
+    with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
+                          start_new_session=True) as proc:
+        try:
+            ut, fel = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+            proc.communicate()
+            raise
+    return subprocess.CompletedProcess(args, proc.returncode, ut, fel)
+
+
+def svarade_inte(logg):
+    """Värdarna som webblasare_dom.py rapporterade som obesvarade när tidsbudgeten tog slut."""
+    for rad in reversed(str(logg or '').splitlines()):
+        if rad.startswith(SVARADE_INTE):
+            return [v for v in rad[len(SVARADE_INTE):].split(',') if re.fullmatch(r'[A-Za-z0-9.-]{1,253}', v)][:10]
+    return []
+
+
+def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=http_hamta):
     """376: Chrome i körningen öppnar url, kör sidans skript (också zeus-besok.js) och läser den färdiga DOM:en.
     400: också sidans fakta (sidfakta), adressens HTTP-status och svaret från de API-sökvägar kraven nämner.
     Returnerar {'gick', 'priser', 'exempel', 'orsak', ...fakta}. Tom miljö (inga nycklar), bara projektets Vercel-adress."""
@@ -610,21 +639,25 @@ def webblasarprov(url, *, run=subprocess.run, binar=None, krav=None, hamta=http_
     if not binar:
         return nej('ingen webbläsare i körningen')
     with tempfile.TemporaryDirectory(prefix='zeus-leverans-', ignore_cleanup_errors=True) as tmp:
-        args = [binar, '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-                '--disable-extensions', f'--user-data-dir={tmp}/profil', f'--user-agent={WEBBLASARE_UA}',
-                '--enable-logging=stderr', '--v=0',
-                f'--virtual-time-budget={WEBBLASARE_BUDGET_MS}', '--dump-dom', url]
+        # En verklig tidsbudget (webblasare_dom.py): DOM:en läses när budgeten är slut, även om ett anrop väntar.
+        # Hela processgruppen har dessutom en hård gräns.
+        args = [sys.executable, str(WEBBLASARE_SKRIPT), binar, url, str(WEBBLASARE_BUDGET_MS), WEBBLASARE_UA]
         try:
             p = run(args, capture_output=True, timeout=WEBBLASARE_S,
                     env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': tmp})
         except (subprocess.TimeoutExpired, OSError):
             return nej('webbläsaren blev inte klar')
     dom = p.stdout.decode('utf-8', 'replace') if isinstance(p.stdout, bytes) else str(p.stdout or '')
-    if p.returncode != 0 or not dom.strip():
-        return nej(f'webbläsaren gav ingen sida (kod {p.returncode})')
     logg = p.stderr.decode('utf-8', 'replace') if isinstance(p.stderr, bytes) else str(getattr(p, 'stderr', '') or '')
+    vardar = svarade_inte(logg)
+    if vardar:
+        print(f'Webbläsarprovet: svarade inte inom {WEBBLASARE_BUDGET_MS // 1000} s: {", ".join(vardar)}',
+              file=sys.stderr)
+    obesvarade = f'; svarade inte: {", ".join(vardar)}'[:120] if vardar else ''
+    if p.returncode != 0 or not dom.strip():
+        return {**nej(f'webbläsaren gav ingen sida (kod {p.returncode}){obesvarade}'), 'svarade_inte': vardar}
     fakta = sidfakta(dom, logg, krav)
-    resultat = {'gick': True, **fakta,
+    resultat = {'gick': True, **fakta, 'svarade_inte': vardar,
                 'orsak': None if fakta['priser'] or krav is not None else 'inga priser på sidan'}
     if krav is not None:
         status, _ = hamta(bas.rstrip('/') + '/')
@@ -761,6 +794,9 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
     brister = (kvitto.get('innehall') or {}).get('brister') if isinstance(kvitto, dict) else None
     if gick and isinstance(brister, list) and brister:
         orsak = ' (provet: ' + '; '.join(str(b) for b in brister)[:200] + ')'
+    vardar = resultat.get('svarade_inte') if isinstance(resultat, dict) else None
+    if gick and isinstance(vardar, list) and vardar:
+        orsak += ' (svarade inte: ' + ', '.join(str(v) for v in vardar)[:120] + ')'
     return utfall('ofullstandig', f'leveranskvittot för {sha[:12]} på {url} är ofullständigt; saknas: {saknas}{orsak}',
                   'vercel_success', kvitto)
 
