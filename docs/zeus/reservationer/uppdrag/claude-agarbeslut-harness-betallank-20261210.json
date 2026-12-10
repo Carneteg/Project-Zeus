@@ -1,0 +1,16 @@
+{
+  "id": "claude-agarbeslut-harness-betallank-20261210",
+  "vad": "För in Tobias två ja den 10 december ordagrant i AGARBESLUT.md (harness-planen H1–H6 i planens ordning, betallänk som krav för Elpriskollen Pro) och uppdatera HARNESS-PLAN.md.",
+  "kedjesteg": "undantag (ägarbeslut, ingen kod)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/AGARBESLUT.md (styrfil, Tobias mergar), docs/zeus/HARNESS-PLAN.md, docs/zeus/reservationer/uppdrag/claude-agarbeslut-harness-betallank-20261210.json (egen rad)",
+  "klart": "PR mergad av Tobias.",
+  "beroenden": [],
+  "kraver_tobias": "Ja: merge (AGARBESLUT.md är styrfil).",
+  "lage": "Tobias 2026-12-10 13:26 och 21:03 svensk tid.",
+  "gren": "claude/agarbeslut-harness-betallank-20261210",
+  "pr": null
+}

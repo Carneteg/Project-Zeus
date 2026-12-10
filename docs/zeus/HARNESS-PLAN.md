@@ -1,6 +1,6 @@
 # Harness-planen: Zeus mot de sju delarna i "Harness Engineering"
 
-Status: **plan, inget byggt.** Ny styrning är frusen till och med 11/12, så inget här byggs före 12/12, och varje punkt kräver Tobias ja innan den byggs. Underlag: Tobias TODO 2026-12-09 15:26 och 2026-12-10 ("Gör en planering för hur detta skall implementeras").
+Status: **godkänd, inget byggt.** Tobias 2026-12-10 kl. 13:26 svensk tid: "Ja, i planens ordning" ([AGARBESLUT](AGARBESLUT.md)). Ny styrning är frusen till och med 11/12, så bygget börjar 12/12. Underlag: Tobias TODO 2026-12-09 15:26 och 2026-12-10 ("Gör en planering för hur detta skall implementeras").
 
 Källor: rapporten [Harness Engineering: Anatomy, Architecture, and Evolution of Coding Agents](https://arxiv.org/abs/2609.00006) (Barbaste, Darrigol, Vu, Wiltberger, juli 2026), main `5415f79` och G0 (bara SELECT, 2026-12-10 cirka 12.40 UTC).
 
@@ -70,7 +70,7 @@ Ordningen förutsätter det som redan är bestämt: (1) rättningen av förslags
 
 Ingen intäkt har kommit eftersom inget projekt har ett erbjudande eller en betallänk. Steg 7 i [kedjan](KEDJELAGE.md) har noll rader i alla tre projekten. Ingen av rapportens delar eller repona hanterar det. Bättre harness gör produkterna bättre och billigare, men inte sålda.
 
-Rekommendation, som är ett affärsbeslut för Tobias och inte ingår i planen: låt Elpriskollen Pro (redan beslutat som testfall efter 11/12) ha "erbjudande med betallänk publicerat" som ett av sina högst 5 krav, så att kravprov och flödesprov också prövar köpet. Pengar, Stripe-konto och första externa kommunikation är Tobias beslut enligt AGENTS.md.
+**Beslutat:** Tobias sade ja 2026-12-10 kl. 21:03 svensk tid ([AGARBESLUT](AGARBESLUT.md)). Elpriskollen Pro (testfallet efter 11/12) får "erbjudande med betallänk publicerat" som ett av sina högst 5 krav, så att kravprov och flödesprov också prövar köpet. Pengar, Stripe-konto, pris och första externa kommunikation är fortfarande Tobias beslut enligt AGENTS.md.
 
 ## Hur vi ser att det fungerar
 
@@ -87,6 +87,6 @@ Läses med SELECT i G0 en gång i veckan efter att en punkt slagits på. Baslinj
 
 ## Nästa steg
 
-1. Tobias säger ja eller nej till planen. Inget byggs före 12/12.
-2. Vid ja: H1 och H5 först, parallellt med rättningen av förslagsfasen. H2 när 435 är på. H3 i planprovets bygge. H4 och H6 därefter.
+1. Tobias har sagt ja (2026-12-10). Inget byggs före 12/12.
+2. H1 och H5 först, parallellt med rättningen av förslagsfasen. H2 när 435 är på. H3 i planprovets bygge. H4 och H6 därefter.
 3. Varje punkt får egen gren, reservation, PR, fristående granskning och DRIFT_JA enligt [DRIFT.md](DRIFT.md).

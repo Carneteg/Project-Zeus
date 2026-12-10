@@ -1,5 +1,18 @@
 # Ägarbeslut
 
+## Harness-planen och betallänk för Elpriskollen Pro, den 10 december 2026
+
+Tobias i Claude-projektet Zeus den 10 december 2026 (svensk tid):
+
+> kl. 13:26, val på beslutskortet "Ska Zeus bygga harness-planen H1–H6 från 12/12?": "Ja, i planens ordning"
+
+> kl. 21:03, svar på frågan om Elpriskollen Pro ska få "erbjudande med betallänk" som krav: "Ja"
+
+Beslutet:
+
+1. Punkterna H1–H6 i [HARNESS-PLAN.md](HARNESS-PLAN.md) (#1490) byggs från 12/12 i planens ordning. Varje punkt får egen gren, reservation, PR, fristående granskning och, för migrationer, DRIFT_JA enligt [DRIFT.md](DRIFT.md). Grindar, budget och C-listan är oförändrade.
+2. Elpriskollen Pro får "erbjudande med betallänk publicerat" som ett av sina högst 5 mätbara krav i produktförslaget, så att kravprov och flödesprov också prövar köpet. *Claudes tolkning, som Tobias kan ändra:* ja:t gäller att kravet ska finnas. Stripe-konto, nycklar, pris och den första externa kommunikationen kräver fortfarande Tobias enligt AGENTS.md, och kravet ger inget mandat att ta betalt utan dem.
+
 ## Repots synlighet och affärsdokumenten, den 10 december 2026
 
 Tobias i Claude-projektet Zeus den 10 december 2026, ordagrant:
