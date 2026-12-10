@@ -57,10 +57,10 @@ Tobias skrev att Zeus "får värdera". Med hans tillägg samma dag läser jag de
 ## Flödet
 
 1. pm skriver förslag version N (433, som i dag).
-2. Status `granskas` i stället för att gå direkt till Tobias. Zeus lägger ett paneluppdrag per vald familj (416:s väg, `[FAMILJ:...]`). Familjen som skrev förslaget är inte med.
+2. Status `granskas` i stället för att gå direkt till Tobias. Zeus lägger ett paneluppdrag per vald familj (416:s väg, `[FAMILJ:...]`). Familjen som skrev förslaget är inte med. I dag sparar 431 inte vilken modell som skrev förslaget. Bygget lägger därför till kolumnen `skriven_av` (leverantör och modell ur `zeus_vaxel_log` för pm-uppdraget) i `zeus_produktforslag`.
 3. Varje modell får samma underlag: förslaget och projektets eget underlag (tes, mål, krav, ägarens avsikt och besvarade frågor). Inget från andra projekt (isoleringen). Modellerna får var sin lins (se nedan).
-4. Svaret kontrolleras av databasen, som i 416. Fel format eller ett citat som inte finns ordagrant i förslaget gör att fyndet nekas.
-5. När alla svar är inne, eller efter en tidsgräns, sorterar databasen fynden efter avsnitt (krav-id, funktion, yta) och typ. Två fynd om samma avsnitt och typ räknas som samma sak.
+4. Svaret kontrolleras av databasen, som i 416. Fel format eller ett citat som inte finns i förslaget gör att fyndet nekas. Citatet jämförs efter normalisering: blanksteg och radbrytningar slås ihop, markdown-tecken och skiftläge ignoreras. Annars kan små formateringsskillnader neka riktiga fynd.
+5. När alla svar är inne, eller efter en tidsgräns, sorterar databasen fynden efter avsnitt (krav-id, funktion, yta) och typ. Två fynd om samma avsnitt och typ hamnar i samma grupp, men varje modells fråga och citat visas för pm och EM inom gruppen. Olika skäl för samma fynd får inte gå förlorade.
 6. pm (och EM för tekniska fynd) får fyndlistan och svarar på varje grupp: `andrat`, `avvisat` med skäl, eller `fraga_agaren`. Därefter skrivs version N+1, där `andringar` visar vad panelen ledde till.
 7. Bara de modeller som lämnade ett fynd med allvar `stopp` får läsa version N+1 och svara om fyndet är löst. Ingen ny full panel. Högst en sådan runda per förslag.
 8. Förslaget går till Tobias som i dag, med en rad till: "Panelen (5 modeller): 2 stopp åtgärdade, 1 avvisat, 1 fråga till dig." Detaljerna ligger hopfällda.
