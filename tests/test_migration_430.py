@@ -86,7 +86,8 @@ class Migration430(unittest.TestCase):
         self.assertIn(n.split("$n$", 1)[1], ROLLBACK)
 
     def test_listorna(self):
-        self.assertIn("430", STATUS["ej_i_drift"])
+        self.assertIn("430", STATUS["i_drift"])
+        self.assertNotIn("430", STATUS["ej_i_drift"])
         post = STATUS["driftordning"]["430"]
         self.assertIn(hashlib.sha256((MIGRATIONER / NAMN).read_bytes()).hexdigest(), post)
         self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / NAMN).read_bytes()).hexdigest(), post)
@@ -100,11 +101,11 @@ class Migration430(unittest.TestCase):
         self.assertEqual(RESERVATION["gren"], "claude/430-granska-roller")
 
     def test_provet_ar_kastbart_och_raknar_ratt(self):
-        self.assertIn("ANTAL=10", PROV_SH)
-        self.assertEqual(len(re.findall(r"^insert into prov430 values", PROV_SQL, re.M)), 10)
+        self.assertIn("ANTAL=12", PROV_SH)
+        self.assertEqual(len(re.findall(r"^insert into prov430 values", PROV_SQL, re.M)), 12)
         self.assertIn("_granska430_", PROV_SQL)
         self.assertIn("rollback;", PROV_SQL)
-        self.assertEqual(len(re.findall(r"^mutera m[0-9]+ ", PROV_SH, re.M)), 4)
+        self.assertEqual(len(re.findall(r"^mutera m[0-9]+ ", PROV_SH, re.M)), 6)
 
 
 if __name__ == "__main__":

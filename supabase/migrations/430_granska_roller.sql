@@ -178,11 +178,18 @@ begin
   return next;
 
   begin
+    -- 373:s del 2 räknar exakt ett prov på granskarens anslutning. I drift finns redan ett riktigt granskarprov
+    -- (29/11), så 373 blir 8/9 av driftdata. Här döljs tidigare prov på granska-anslutningar i arbetsytan zeus i ett
+    -- delblock som alltid rullas tillbaka (som 373:s egen fixtur), och 373 ska då vara 9/9 utan undantag.
+    delete from zeus_modellanslutning_prov y using zeus_modellanslutningar x, zeus_workspaces w
+     where y.connection_id = x.id and x.workspace_id = w.id and w.slug = 'zeus' and x.klass = 'granska';
     select count(*) filter (where s.ok is true) as gron, count(*) as alla into st from public.zeus_selftest_granskarprov_368() s;
     if st.alla <> 9 or st.gron <> 9 then fel[2] := '373:s självtest ' || st.gron || '/' || st.alla; end if;
-  exception when others then fel[2] := '373:s självtest: ' || sqlerrm;
+    raise exception 'zeus_430_del4';
+  exception when others then
+    if sqlerrm <> 'zeus_430_del4' then fel[2] := coalesce(fel[2], '373:s självtest: ' || sqlerrm); end if;
   end;
-  test := '4. kodgranskningen: 373:s självtest (granskaren i en annan familj än byggaren) 9/9';
+  test := '4. kodgranskningen: 373:s självtest (granskaren i en annan familj än byggaren) 9/9 (tidigare granskarprov i drift dolda och tillbakarullade)';
   ok := fel[2] is null; detalj := coalesce(fel[2], 'ok');
   return next;
 end $$;

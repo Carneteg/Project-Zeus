@@ -118,5 +118,64 @@ insert into prov430 values (10, 'självtesterna 430 4/4 och 373 9/9',
   (select count(*) filter (where ok) = 4 and count(*) = 4 from zeus_selftest_granska_roller_430())
   and (select count(*) filter (where ok) = 9 and count(*) = 9 from zeus_selftest_granskarprov_368()));
 
+-- 11: driftens läge sedan 29/11: ett riktigt granskarprov finns redan på granskarens anslutning i arbetsytan zeus.
+-- Då räknar 373:s del 2 två prov och blir röd (8/9); 430:s självtest döljer tidigare prov i ett tillbakarullat delblock
+-- och är fortfarande 4/4 (12: provet ligger kvar efteråt).
+do $drift$
+declare
+  ws uuid := (select id from zeus_workspaces where slug = 'zeus');
+  gv record; gl text; gm text; r jsonb; c uuid; p uuid; l uuid;
+begin
+  select version, sha256 into gv from zeus_styrkontrakt_aktiv();
+  update zeus_installningar set varde = 'true' where nyckel = 'vaxel.connection_recovery.v1';
+  update zeus_installningar set varde = '100000' where nyckel = 'budget.manadstak_totalt_sek';
+  insert into agent_workers (name, enabled, capabilities) values ('zeus-cloud', true, array['modellanslutning_aterprov'])
+  on conflict (name) do update set enabled = true,
+    capabilities = case when 'modellanslutning_aterprov' = any (agent_workers.capabilities) then agent_workers.capabilities
+                        else array_append(agent_workers.capabilities, 'modellanslutning_aterprov') end;
+  -- Samma granskare som 373:s självtest väljer.
+  select q.provider, q.model into gl, gm from zeus_routing q
+    join zeus_providers pr on pr.id = q.provider and pr.aktiv
+    join zeus_model_prices_idag mp on mp.provider = q.provider and mp.model = q.model and mp.aktiv
+      and mp.sek_per_mtok_in is not null and mp.sek_per_mtok_out is not null
+    join zeus_workspaces w on w.id = ws and w.status = 'aktiv' and w.vaxel_pa and q.provider = any (w.tillatna_leverantorer)
+   where q.klass = 'granska' and q.provider = any (zeus_vaxel_implementerade())
+     and zeus_modellanslutning_familj(q.provider) <> 'anthropic'
+   order by q.ordning, q.provider, q.model limit 1;
+  perform set_config('zeus.secret_fn', '1', true);
+  if not exists (select 1 from zeus_secrets where workspace_id = ws and kind = gl and aktiv) then
+    insert into zeus_secrets (grupp_id, workspace_id, kind, label, vault_secret_id, last4, status)
+    values (gen_random_uuid(), ws, gl, 'prov 430', gen_random_uuid(), 'xxxx', 'fungerar');
+  end if;
+  perform set_config('zeus.secret_fn', '', true);
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  r := zeus_granskarprov_bestall(gl, gm);
+  c := (r ->> 'id')::uuid;
+  r := zeus_modellanslutning_claim(c);
+  p := (r ->> 'probe_id')::uuid;
+  insert into zeus_vaxel_log (workspace_id, klass, provider, model, status, kostnad_sek, idempotency_key, exekverare,
+                              prompt_version, styrkontrakt_version, styrkontrakt_sha256)
+  values (ws, 'granska', gl, gm, 'reserverad', 0.01, 'connection-probe:' || p, 'connection-recovery', 'granskarprov-v1',
+          gv.version, gv.sha256) returning id into l;
+  perform zeus_modellanslutning_prov_starta(p, l);
+  update zeus_vaxel_log set status = 'klar', kostnad_sek = 0.005, tokens_in = 600, tokens_out = 120 where id = l;
+  perform zeus_modellanslutning_slutfor(p, l, true);
+  perform set_config('request.jwt.claims', '', true);
+  if (select status from zeus_modellanslutning_prov where id = p) is distinct from 'success' then
+    raise exception '430: fixturens riktiga granskarprov blev inte klart';
+  end if;
+end $drift$;
+insert into prov430 values (11, 'med ett tidigare riktigt granskarprov (driften): 373 8/9 bara i del 2, 430 fortfarande 4/4',
+  (select count(*) filter (where ok) = 8 and count(*) = 9 and bool_and(ok or test like '2.%') from zeus_selftest_granskarprov_368())
+  and (select count(*) filter (where ok) = 4 and count(*) = 4 from zeus_selftest_granska_roller_430()));
+-- 12: döljandet rullas tillbaka. Självtestet körs i en egen sats och proven räknas i nästa, så att en radering som
+-- blev kvar syns (en och samma sats läser data som de var när satsen började).
+create temp table sjalv430 on commit drop as
+  select count(*) filter (where ok) as gron, count(*) as alla from zeus_selftest_granska_roller_430();
+insert into prov430 values (12, 'efter 430:s självtest ligger det tidigare granskarprovet kvar (döljandet rullades tillbaka)',
+  (select gron = 4 and alla = 4 from sjalv430)
+  and (select count(*) = 1 from zeus_modellanslutning_prov y join zeus_modellanslutningar x on x.id = y.connection_id
+        join zeus_workspaces w on w.id = x.workspace_id and w.slug = 'zeus' where x.klass = 'granska'));
+
 select nr, text, ok from prov430 order by nr;
 rollback;

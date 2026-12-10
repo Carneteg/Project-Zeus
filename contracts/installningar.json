@@ -2674,6 +2674,22 @@
       "anmarkning": "2 prov (0–6, 0 = av): så många kontrollprov för skriva lägger startvägen 335 per arbetsyta och rullande dygn, för modeller med en nyckel i status fungerar men utan färskt kvitto. Oberoende av talet högst 2,00 kr i värsta fall per arbetsyta och dygn (363, Tobias 2026-11-26; 1,00 kr efter 353). Proven går i 273:s kö genom Växeln och dess spärrar."
     },
     {
+      "id": "flodesprov.aktiv",
+      "omrade": "bygge",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "flodesprov.aktiv"
+      },
+      "kommandobryggan": {
+        "vy": "Projekt",
+        "falt": "flodesprov.aktiv"
+      },
+      "angra": true,
+      "status": "migration 437",
+      "sites": "att_bygga",
+      "anmarkning": "Flödesprov (437, Tobias 2026-12-08 \"Förslag 1–3\"). Av från start. På: orderns FLÖDE-rader i klart-när (gå till, klicka, fyll i, vänta på) körs i Chrome mot projektets publicerade adress efter merge, och ett flöde som inte går igenom gör leveranskvittot ofullständigt."
+    },
+    {
       "id": "utredning.kontrollprov_timmar",
       "omrade": "utredning",
       "kalla": {
