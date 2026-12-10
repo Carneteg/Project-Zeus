@@ -94,9 +94,10 @@ class Migration437(unittest.TestCase):
             self.assertIn("drop function if exists public.%s;" % fn.replace(", ", ", "), ROLLBACK)
 
     def test_listorna(self):
-        self.assertIn("437", STATUS["ej_i_drift"])
-        self.assertNotIn("437", STATUS["i_drift"])
+        self.assertNotIn("437", STATUS["ej_i_drift"])
+        self.assertIn("437", STATUS["i_drift"])
         self.assertIn("väntat 7/7", STATUS["driftordning"]["437"])
+        self.assertIn("Driftsatt 2026-12-10 08:15 UTC av zeus-drift-godkand", STATUS["driftordning"]["437"])
         self.assertEqual(RESERVATION["nummer"], 437)
         self.assertEqual(RESERVATION["gren"], "claude/flodesprov-437")
 
