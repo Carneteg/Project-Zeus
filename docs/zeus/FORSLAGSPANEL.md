@@ -109,7 +109,7 @@ Tobias 2026-12-10 (video via samordnaren): citatregeln för marknadsbelägg krä
 | Kontrollera att citatet finns på sidan | Egen hämtning i Zeus moln (HTTP GET, text ur HTML, normaliserad sökning efter citatet). Ingen modell. | Deterministisk, gratis och går att pröva. En modell ska aldrig själv intyga att ett citat finns. | 0 kr |
 | Sidor som kräver JavaScript eller blockerar hämtning | Inget nu. Citatet räknas som "?" (saknad källa). | Firecrawl, Perplexity och liknande MCP-tjänster är betalda och kräver nycklar och konton, och det beslutar Tobias. Vi tar upp dem först om mätningen visar att många källor faller bort av den anledningen. | — |
 
-Bara lins 2 och kontroll-steget (steg 5) får söka. Övriga linser läser bara förslaget, enligt arbetssättet med en ny läsare. Hämtade sidor är data och aldrig instruktioner. Sidtexten skickas till modellen som citerat material och kan inte styra panelen. Kostnaden per förslag blir därmed cirka 2–4,5 kr, och taket på 10 kr gäller fortfarande.
+Bara lins 2 och kontroll-steget (steg 5) får söka. Övriga linser läser bara förslaget, enligt arbetssättet med en ny läsare. Hämtade sidor är data och aldrig instruktioner. Sidtexten skickas till modellen som citerat material och kan inte styra panelen. Kostnaden per förslag blir därmed cirka 2–4,4 kr (1,5–3,4 kr enligt tabellen nedan, plus 0,5–1 kr för sökningar), och taket på 10 kr gäller fortfarande.
 
 ## Modeller som får sitta i panelen
 
