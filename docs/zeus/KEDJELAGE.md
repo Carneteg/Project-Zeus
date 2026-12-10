@@ -4,31 +4,37 @@ Måttet på framsteg enligt regel R2 i [planen ända till ända](../plan/ANDA-TI
 
 **Projektisolering (Tobias 2026-11-18):** varje projekt utvecklas separat. Ett projekts hinder eller kö stoppar inte ett annat, och Zeus äger framdriften per projekt. Se [AGARBESLUT.md](AGARBESLUT.md) 2026-11-18.
 
-**Aktiva leveransprojekt 2026-12-07:** Vatten (Dagens vattenstånd och badtemperatur), Elpriskollen och Pant (Lokal pantinsamling). Mingle och Polymorphic står som pausade i `zeus_projekt_status` och följs inte här förrän de återupptas.
+**Aktiva leveransprojekt 2026-12-10:** Vatten (Dagens vattenstånd och badtemperatur), Elpriskollen och Pant (Lokal pantinsamling). Mingle och Polymorphic står som pausade i `zeus_projekt_status` och följs inte här förrän de återupptas.
 
-## Läget, avläst i drift 2026-12-07 cirka 18.35 CET
+## Läget, avläst i drift 2026-12-10 cirka 16.40 CET
 
-Källa: SELECT mot drift (`zeus_projekt_status`, `zeus_projekt_drift`, `zeus_byggplaner`, `zeus_byggorder`, `zeus_projekt_besok`, `zeus_beslutsko`, `agent_tasks`, `zeus_vaxel_log`). Inget skrivet.
+Källa: SELECT mot drift (`zeus_projekt_status`, `zeus_byggplaner`, `zeus_byggorder`, `zeus_projektbyggen`, `zeus_projekt_besok`, `zeus_projekt_leveranskvitton`, `zeus_projekt_erbjudanden`, `board_revenue`, `zeus_produktforslag`, `zeus_beslutsko`) och `supabase/migrations/STATUS.json` på main `537d992e`. Inget skrivet.
 
 | Steg i kedjan | Vatten | Elpriskollen | Pant | Var det bryts |
 |---|---|---|---|---|
 | 1 Idé godkänd | ja (2/12) | ja (23/11) | ja (26/11) | — |
-| 2–3 Underlag och plan | plan v4 godkänd; v5 (4 delar, 150 kr) föreslagen 7/12 18.09 efter byggstoppet | plan v8 godkänd 7/12 17.09 och klar 17.15 | plan v2 godkänd (4 delar, 210 kr) | Vatten: v5 väntar på ägarens ja (426 ej i drift). Pant: omplaneringen 7/12 18.00 föll i Växeln |
-| 4 Bygge | 5 av 6 ordrar godkända, 1 stoppad (del 1, 424) | 9 av 11 godkända, 2 stoppade | 6 av 8 godkända, 2 stoppade (del 4, 424) | Pant: planering är kritisk och körs bara på toppmodellen; dagens kvot för kritiska anrop var förbrukad (`zeus_vaxel_log`: kvot, övriga policy) |
-| 5 Publicerad | ja, 4/12, zeus-dagens-vattenstand-och-bad.vercel.app | ja, 28/11, zeus-elpriskollen.vercel.app | nej | Pant: ingen adress än |
-| 6 Besök | 10 registrerade | 12 registrerade | 0 | — |
-| 7 Erbjudande och betalning | 0 | 0 | 0 | inga erbjudanden; ingen verifierad intäkt |
-| 8 Support | — | — | — | inte avläst |
+| 2–3 Underlag och plan | plan v8 (1 del, 10 kr) klar 10/12 11.43 | plan v10 (2 delar, 22 kr) klar 9/12 10.02 | plan v3 (2 delar, 30 kr) klar 9/12 03.01 | Produktförslag: `produktforslag.aktiv` på, men 0 rader i `zeus_produktforslag` för alla projekt. Rättningen #1484 är mergad; första förslaget kontrolleras 10/12 kväll |
+| 4 Bygge | 12 ordrar godkända, 1 stoppad | 13 godkända, 2 stoppade | 8 godkända, 2 stoppade | inget öppet bygge i något projekt |
+| 5 Publicerad | ja, 4/12, zeus-dagens-vattenstand-och-bad.vercel.app; leveranskvitton 2 klara, 10 ofullständiga | ja, 28/11, zeus-elpriskollen.vercel.app; leveranskvitton 13 klara | nej (`zeus_projektbyggen.status` = vantar) | Pant: ingen adress än |
+| 6 Besök | 23 registrerade, senast 10/12 | 16 registrerade, senast 9/12 | 0 | — |
+| 7 Erbjudande och betalning | 0 | 0 | 0 | inga erbjudanden, ingen verifierad intäkt (`intakt_verifierad_sek` 0 i alla projekt) |
+| 8 Support | — | — | — | finns ingen tabell ännu (K7) |
+
+**Leveransprovet C8 (Vatten):** utfall 1, utfall 2 och återställningen är gjorda i produktion utan tekniska ingrepp och bokförda i #1482. `BYGGPLAN.json` har C8 som `redo` tills C7 är klar. Återställningens kvitto falsklarmar på ordet "kontaktformuläret"; Tobias valde "Ja, räkna den, rätta efter 11/12" (idékö 47).
+
+**Migrationer:** 425–431, 433–437, 439 och 440 står i `i_drift` i STATUS.json. 441 (#1487) är mergad och driftsätts 12/12 före påslaget av `kravprov.aktiv`. Spärrarna `kravprov.aktiv`, `byggbarhet.aktiv` och `flodesprov.aktiv` är av till efter provet 11/12.
 
 ## Nästa steg och vem som äger det
 
 | Projekt eller spår | Vad | Ägare | Väntar på | Klart när |
 |---|---|---|---|---|
-| Vatten | Plan v5 efter byggstoppet | Tobias (kortet f5f8aa3a) | ägarens ja i Beslutskön; efter 426 godkänner Zeus sådana planer själv | v5 godkänd och första ordern byggs |
-| Pant | Omplanering efter stoppad del 4 | Zeus | kvoten för kritiska anrop nollställs 00.00; Zeus utredning 09b97a01 | ny planversion finns |
-| Elpriskollen | Nästa steg efter plan v8 | Zeus (projektledaren) | — | ny plan eller erbjudande |
-| Zeus: 425, 426 | Projektledaren agerar på tekniska stopp; Zeus godkänner tekniska omplaneringar | Claude (PR #1404, #1406) | main in, CI, nya summor, ägarens drift-ja | båda i `i_drift` |
-| Zeus: gamla kort | Fem tekniska utredningskort (Elpriskollen QA ×4, RÅD-BOARD) lämnas till projektledaren | Claude, efter 425/426 (Tobias ja 2026-12-07) | 425 och 426 i drift | korten står inte längre som väntande hos ägaren |
+| Alla tre | Första produktförslaget efter rättningen #1484 | Zeus; Claude kontrollerar | nästa förslagsuppdrag; Codex tar molnadaptern om 409 kvarstår | en rad i `zeus_produktforslag` |
+| Vatten | C8 färdigt; ordmatchningen i kvittot rättas | Claude | provet 11/12 (frysningen) | kvittot godkänner återställningen utan falsklarm |
+| Elpriskollen | Elpriskollen Pro som testfall för komplexa produkter | Zeus (projekt-vd) | provet 11/12; kravprov 435 på | förslag godkänt och första order byggd |
+| Pant | Publicering | Zeus | plan v3 är klar men ingen adress; orsaken inte avläst här | `zeus_projektbyggen.url` satt |
+| Steg 7 | Första erbjudandet med betallänk (Stripe testläge) | Zeus; Tobias för skarpt läge och nycklar | Tobias svar om erbjudandet är ett krav i Elpriskollen Pro | en rad i `zeus_projekt_erbjudanden` |
+| Zeus: 441 | Drift och sedan `kravprov.aktiv` på | Claude | 12/12 morgon, DRIFT_JA | 441 i `i_drift` och spärren på |
+| Beslutskön | Kortet "Skyddad merge: #1487" ligger kvar fast #1487 är mergad | Claude | — | kortet borta ur `zeus_beslutsko` |
 
 Ett steg är klart först när kriteriet går att läsa i databasen (R5).
 
