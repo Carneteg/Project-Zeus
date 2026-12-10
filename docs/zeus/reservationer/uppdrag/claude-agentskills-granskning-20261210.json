@@ -1,0 +1,16 @@
+{
+  "id": "claude-agentskills-granskning-20261210",
+  "vad": "Granska de fem öppna agent-skillpaketen (Matt Pocock, Addy Osmani, Cloudflare security-audit, kepano/obsidian, Google elephant-goldfish), registrera beslut i referensregistret och ta in mönstren som granskningsskill för Claude/Codex. Planprovet i Zeus läggs som idékö 49, inget byggs i databasen före frysningens slut.",
+  "kedjesteg": "Undantag R1: kvalitet i granskningen (planfel, KRAVPROV.md); ingen grind, ingen migration",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": ".claude/skills/goldfish-granskning/SKILL.md (ny), third_party/references/registry.json (fem nya poster), tests/test_reference_registry.py (förväntade id:n), docs/zeus/IDEKO.md (rad 49), docs/zeus/reservationer/uppdrag/claude-agentskills-granskning-20261210.json (ny), docs/LESSONS.md (en lärdom)",
+  "klart": "Tobias mergar (.claude/ står på C-listan) efter fristående GODKÄNN på exakt head och grön CI; skillen listas i .claude/skills och tests.test_reference_registry grön.",
+  "beroenden": "Hänvisar till förslagspanelen i PR #1483 (docs/zeus/FORSLAGSPANEL.md), som inte behöver vara mergad först.",
+  "kraver_tobias": "Ja: merge (.claude/ står på C-listan). Ingen migration, ingen drift.",
+  "lage": "Tobias 2026-12-10 12:04 UTC: \"Kolla koderna och ta det som är värdefullt o implemetnerq o driftsätt\".",
+  "gren": "claude/agentskills-granskning",
+  "pr": 1486
+}
