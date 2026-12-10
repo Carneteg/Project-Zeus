@@ -1,0 +1,15 @@
+{
+  "id": "claude-produktforslag-rollkontext-20261210",
+  "vad": "Rolluppdrag med rollhuvudet [ROLL:<roll> <projekt>] (433:s pm, QA, support) räknas som projektbundna i molnadaptern och får inte Zeus-briefen. Alla nio produktförslag 9–10/12 föll på det.",
+  "kedjesteg": "Produktförslagsfasen (433). Bugg som stoppar bygget (undantag från frysningen 9/12).",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt slutversion",
+  "reserv": "codex",
+  "status": "granskning",
+  "skrivomrade": "cloud_runtime.py (PROJEKTBUNDET_MAL), cloud/test_runtime.py (provfallen), docs/LESSONS.md (lärdom), denna uppdragsrad.",
+  "klart": "Merge efter GODKÄNN, grön CI och G0-sim; nästa förslagsuppdrag i drift får AVGRÄNSNING i stället för ZEUS CONTEXT och zeus_produktforslag får en rad eller ett sakligt underkännande.",
+  "beroenden": "main 4a90aa4. Inga migrationer.",
+  "kraver_tobias": "Nej (kanon 2026-12-01 punkt 4).",
+  "lage": "80/80 molnadapterprov gröna lokalt; de nya fallen är röda utan rättningen.",
+  "gren": "claude/produktforslag-rollkontext"
+}
