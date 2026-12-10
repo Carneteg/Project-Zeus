@@ -104,6 +104,10 @@ class Skriv(unittest.TestCase):
         self.assertEqual(sorted(filer), ['tests/krav/K1.krav.mjs', 'tests/krav/K2.krav.mjs'])
         self.assertEqual(k.anrop[0]['las_familjer'], ['openai'])
         self.assertIn('Sidan visar tre badplatser', k.anrop[0]['messages'][0]['content'])
+        # 441: inga tautologiska prov, och provet går mot det publika gränssnittet.
+        self.assertIn('räkna aldrig fram dem på samma sätt som koden', k.anrop[0]['system'])
+        self.assertIn('publika gränssnittet', k.anrop[0]['system'])
+        self.assertEqual(kpm.PROMPT_VERSION, 'zeus_kravprov_v2')
 
     def test_svar_i_fel_form_stoppar_utan_krasch(self):
         for svar in (None, 'text', {'content': [{'type': 'tool_use', 'name': 'kravprov', 'input': 'sträng'}]}):
