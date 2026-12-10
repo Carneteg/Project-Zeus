@@ -328,6 +328,11 @@ def main():
                 # legacy consumers measured here. It is tested on its own production-shaped base
                 # (tests/db/projektledare_agerar_425.sh).
                 continue
+            if number == 440:
+                # 440 (the project leader sees whether an earlier decision was carried out) patches 377's goal, 390's step
+                # and 410's and 425's self-tests with md5 checks; 425 is skipped above, so its check at the top stops in
+                # this probe. It is tested on 434's production-shaped base (tests/db/beslut_utfall_440.sh).
+                continue
             if number == 434:
                 # 434 (self-diagnosis when a project stands still) requires 363's zeus_kritisk_kvar (deferred above) and
                 # 404's and 425's objects (skipped above), so its check at the top stops in this probe. It only adds its own

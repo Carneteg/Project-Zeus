@@ -1,0 +1,20 @@
+{
+  "id": "claude-beslut-utfall-440-20261209",
+  "gren": "claude/projektledare-utfall",
+  "pr": 1476,
+  "vad": "Projektledaren ser om ett tidigare beslut blev utfört, och en omkörning som nattfönstret nekade prövas igen efter fönstret (440). Elpriskollen stod still 2026-12-09 (434:s lyft 540acf37).",
+  "kedjesteg": "K4 (bygge): projekten står inte still utan att orsaken är känd",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "supabase/migrations/440_beslut_utfall.sql, supabase/rollback/440_beslut_utfall.sql, tests/db/beslut_utfall_440.sh, tests/db/beslut_utfall_440.sql, tests/test_migration_440.py, supabase/migrations/vantar/440.json; delade: tests/db/selftest.sh (hoppa och SLUTPROV), docs/zeus/CI.md, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
+  "klart": "440 i drift, självtestet 5/5 i drift, och projektledarens nästa mål visar utfallet för tidigare beslut.",
+  "lage": "Byggd lokalt (självtest 5/5, beteende 8/8, sex mutationer fälls både vid installationen och av beteendet). PR öppnas.",
+  "beroenden": [
+    "377",
+    "390",
+    "410",
+    "425"
+  ]
+}
