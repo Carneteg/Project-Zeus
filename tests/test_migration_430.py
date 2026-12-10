@@ -86,7 +86,8 @@ class Migration430(unittest.TestCase):
         self.assertIn(n.split("$n$", 1)[1], ROLLBACK)
 
     def test_listorna(self):
-        self.assertIn("430", STATUS["ej_i_drift"])
+        self.assertIn("430", STATUS["i_drift"])
+        self.assertNotIn("430", STATUS["ej_i_drift"])
         post = STATUS["driftordning"]["430"]
         self.assertIn(hashlib.sha256((MIGRATIONER / NAMN).read_bytes()).hexdigest(), post)
         self.assertIn(hashlib.sha256((ROOT / "supabase/rollback" / NAMN).read_bytes()).hexdigest(), post)
