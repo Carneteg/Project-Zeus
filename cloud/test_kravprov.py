@@ -208,6 +208,18 @@ class Flode(unittest.TestCase):
         (self.wt / 'tests/krav/K2.krav.mjs').write_text(kpm.markor(KP['krav'][1]) + GRON, encoding='utf-8')
         self.assertEqual(kpm.saknade(self.wt, KP), ['K1'])
 
+    def test_provprocessen_kan_inte_skapa_kod_eller_hamta_moduler(self):
+        # 441: även en förvrängd laddning (som tillatet() inte ser) misslyckas i provprocessen.
+        (self.wt / 'tests/krav').mkdir(parents=True)
+        (self.wt / 'tests/krav/K1.krav.mjs').write_text(
+            GRON.replace("assert.ok(true)", "assert.equal((() => {})['constr' + 'uctor']('return 1')(), 1)"),
+            encoding='utf-8')
+        (self.wt / 'tests/krav/K2.krav.mjs').write_text(
+            GRON.replace("assert.ok(true)", "assert.equal(typeof process['getBuilt' + 'inModule'], 'function')"),
+            encoding='utf-8')
+        (self.wt / 'tests/krav/K3.krav.mjs').write_text(LAS.replace('tre badplatser', 'tom'), encoding='utf-8')
+        self.assertEqual(kpm.kor(self.wt, ['K1', 'K2', 'K3'], node_sandbox), {'K1': False, 'K2': False, 'K3': True})
+
     def test_prov_utan_test_ar_rott(self):
         (self.wt / 'tests/krav').mkdir(parents=True)
         tom = "import test from 'node:test';\n"
@@ -324,7 +336,10 @@ class Inkoppling(unittest.TestCase):
         self.assertLess(tillagg, src.index("    if not utfall['klar']:"))
         self.assertIn("str(e)[:500] if str(e).startswith('kravprov: ') else None)", src)
         kp = (ROOT / 'cloud/kravprov.py').read_text(encoding='utf-8')
-        self.assertIn("['node', '--test', '--test-reporter=tap', fil(kid)]", kp)
+        self.assertIn("code, out = sandbox(wt, NODE + [fil(kid)])", kp)
+        self.assertEqual(kpm.NODE, ['node', '--disallow-code-generation-from-strings', '--import',
+                                    'data:text/javascript,delete process.getBuiltinModule', '--test',
+                                    '--test-reporter=tap'])
 
 
 if __name__ == '__main__':

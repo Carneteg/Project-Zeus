@@ -51,7 +51,7 @@ IMPORT = re.compile(r'''\bimport\s*(?:[\w*{}\s,$]+?\s*from\s*)?(['"`])([^'"`]*)\
 FORBJUDET = re.compile(r'\bimport\s*\(|\bimport\.meta\b|\brequire\b|createRequire|\beval\b|\bFunction\b|child_process|'
                        r'worker_threads|node:vm|\bvm\b|node:module|\bprocess\s*\.\s*(?:binding|dlopen|_linkedBinding)|'
                        r'\bWebAssembly\b|\bglobalThis\b|\bReflect\b|\bProxy\b|\bsetPrototypeOf\b|__proto__|'
-                       r'\bconstructor\b|\bexport\b')
+                       r'\bconstructor\b|\bexport\b|getBuiltinModule')
 
 
 def tillatet(innehall):
@@ -178,6 +178,10 @@ FAIL = re.compile(r'^# fail ([0-9]+)$', re.MULTILINE)
 CANCELLED = re.compile(r'^# cancelled ([0-9]+)$', re.MULTILINE)
 SKIPPED = re.compile(r'^# skipped ([0-9]+)$', re.MULTILINE)
 TODO = re.compile(r'^# todo ([0-9]+)$', re.MULTILINE)
+# 441: provprocessen kan inte skapa kod ur strängar (eval, Function) och saknar process.getBuiltinModule, så att en
+# provfil som klarar tillatet() inte ens med förvrängd kod kan ladda repots filer (granskningen av #1487).
+NODE = ['node', '--disallow-code-generation-from-strings',
+        '--import', 'data:text/javascript,delete process.getBuiltinModule', '--test', '--test-reporter=tap']
 TOPP = re.compile(r'^(not ok|ok) [0-9]+ - (.*)$', re.MULTILINE)
 
 
@@ -187,7 +191,8 @@ def gron(kid, code, out):
     inte skriva en egen summering i kolumn 0. Avslutar koden barnprocessen (process.exit) innan proven är klara, eller
     har filen inga test, rapporterar föräldern filen själv som ett test; det räknas aldrig som grönt. Grönt kräver
     kod 0, minst ett test på översta nivån med provets eget namn, inget underkänt, inget överhoppat och exakt en
-    summering. Detta skyddar bara mot utskrifter: att provet inte kör byggarens kod säkras av tillatet()."""
+    summering. Detta skyddar bara mot utskrifter. Att provet inte laddar byggarens kod hindras av tillatet() (mot misstag)
+    och av NODE (ingen kod ur strängar, ingen getBuiltinModule); en avsiktligt fientlig skribent stoppas inte."""
     out = out or ''
     topp = TOPP.findall(out)
     namn = {fil(kid), Path(fil(kid)).name}
@@ -207,7 +212,7 @@ def kor(wt, ids, sandbox, lasta_avtryck=None):
         if not (Path(wt) / fil(kid)).is_file():
             ut[kid] = False
             continue
-        code, out = sandbox(wt, ['node', '--test', '--test-reporter=tap', fil(kid)])
+        code, out = sandbox(wt, NODE + [fil(kid)])
         ut[kid] = gron(kid, code, out)
         if lasta_avtryck is not None and avtryck(wt, ids) != lasta_avtryck:
             raise pb.ByggFel('kravprov: en provfil i tests/krav/ ändrades medan proven kördes')

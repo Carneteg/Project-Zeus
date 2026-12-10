@@ -7,9 +7,10 @@
 -- en annan familj än byggaren skriva om det, och det stoppar inte ordern (utfallet står kvar i historiken).
 --
 -- 441 gör, och inget annat:
---   1. zeus_kravprov_olasta_regel_441(texter) (immutable, sql): de krav (K1..K5) som nämns i minst två av
---      grindens stopptexter (zeus_kravprov_grind_435:s två former). Andra texter räknas inte, inte heller stoppet
---      "byggaren ändrade låsta prov".
+--   1. zeus_kravprov_olasta_regel_441(texter) (immutable, sql): de krav (K1..K5) som i minst två av grindens
+--      stopptexter (zeus_kravprov_grind_435) står som "orderns krav går inte igenom". Ett krav som gick igenom före
+--      bygget men inte efter räknas inte (då är provet troligen rätt), inte heller andra stopp som "byggaren ändrade
+--      låsta prov".
 --   2. zeus_kravprov_olasta_441(order) (stable, security definer, bara service_role): regeln på sammanfattningarna i
 --      zeus_forsok för de misslyckade försöken (fel, stoppad) i orderns del. Molnet sparar grindens text som försökets
 --      sammanfattning (cloud/projektpr.py, samma PR). En okänd order ger [].
@@ -38,13 +39,14 @@ language sql
 immutable
 set search_path = public, pg_temp
 as $fn$
-  -- 441: bara grindens två former (435); kraven läses före "Kraven i tests/krav/", och varje text räknas en gång per krav.
+  -- 441: bara grindens krav som inte går igenom (435), läst före "; gick igenom före bygget" och "Kraven i tests/krav/";
+  -- varje text räknas en gång per krav.
   select coalesce(jsonb_agg(k.id order by k.id), '[]'::jsonb)
     from (select m[1] as id
             from unnest(coalesce(p_texter, '{}'::text[])) with ordinality t(text, n)
-                 cross join lateral regexp_matches(split_part(t.text, '. Kraven i tests/krav/', 1), '\m(K[1-5])\M', 'g') m
+                 cross join lateral regexp_matches(split_part(split_part(t.text, '. Kraven i tests/krav/', 1), '; gick igenom före bygget', 1),
+                                              '\m(K[1-5])\M', 'g') m
            where t.text like 'kravprov: orderns krav går inte igenom: %'
-              or t.text like 'kravprov: gick igenom före bygget men inte efter: %'
            group by m[1]
           having count(distinct t.n) >= 2) k
 $fn$;
@@ -87,8 +89,8 @@ begin
   test := 'ett krav i två stopp låses upp, ett krav i ett stopp gör det inte';
   ok := r = '["K1"]'::jsonb; detalj := coalesce(r::text, 'null'); return next;
   r := zeus_kravprov_olasta_regel_441(array[rod2, tapp, rod1]);
-  test := 'båda grindens former räknas, och kraven sorteras';
-  ok := r = '["K1", "K2"]'::jsonb; detalj := coalesce(r::text, 'null'); return next;
+  test := 'ett krav som gick igenom före bygget men inte efter räknas inte';
+  ok := r = '["K1"]'::jsonb; detalj := coalesce(r::text, 'null'); return next;
   r := zeus_kravprov_olasta_regel_441(array[rod1, rod1 || ' K4 K4']);
   test := 'ett krav räknas en gång per stopp, och text efter "Kraven i tests/krav/" räknas inte';
   ok := r = '["K1", "K3"]'::jsonb; detalj := coalesce(r::text, 'null'); return next;

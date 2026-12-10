@@ -60,9 +60,10 @@ class Migration441(unittest.TestCase):
         self.assertTrue(rod.startswith("kravprov: orderns krav går inte igenom: "))
         self.assertTrue(tapp.startswith("kravprov: gick igenom före bygget men inte efter: "))
         self.assertIn("t.text like 'kravprov: orderns krav går inte igenom: %'", regel)
-        self.assertIn("t.text like 'kravprov: gick igenom före bygget men inte efter: %'", regel)
+        self.assertNotIn("t.text like 'kravprov: gick igenom före bygget men inte efter: %'", regel)
         self.assertIn(". Kraven i tests/krav/", rod)
-        self.assertIn("split_part(t.text, '. Kraven i tests/krav/', 1)", regel)
+        self.assertIn("split_part(split_part(t.text, '. Kraven i tests/krav/', 1), '; gick igenom före bygget', 1)", regel)
+        self.assertIn("; gick igenom före bygget men inte efter: K2", kpm.grind(["K1"], {"K2": True}, {"K2": False}))
         self.assertIn("having count(distinct t.n) >= 2", regel)
         self.assertEqual(kpm.OLAST_EFTER, 2)
         uppslag = SQL[SQL.index("create function public.zeus_kravprov_olasta_441"):]
