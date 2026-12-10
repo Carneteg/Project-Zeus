@@ -10,7 +10,7 @@
   "klart": "PR mergad efter fristående GODKÄNN och grön CI.",
   "beroenden": [],
   "kraver_tobias": "Nej (ingen styrfil, ingen migration).",
-  "lage": "PR öppnad 2026-12-10.",
+  "lage": "PR #1492 öppnad 2026-12-10.",
   "gren": "claude/kedjelage-20261210",
-  "pr": null
+  "pr": 1492
 }
