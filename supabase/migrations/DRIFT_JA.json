@@ -1022,13 +1022,20 @@
       "sql_sha256": "94c8a7f27061df711aa8656f507a7ca5cff0f27d5704566000f76a219e9c2242",
       "rollback_sha256": "40b9fc4bbbc91313a44a8b366020d7525c8501c8a38ceb7ae937e875b11511c8"
     },
-      "435": {
-        "datum": "2026-12-09",
-        "citat": "Ja, båda, efter 430",
-        "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET), och Tobias val i projektets tråd 2026-12-09 08:32 UTC på beslutskortet om undantag från frysningen för 435 och 437: \"Ja, båda, efter 430\" (infört i docs/zeus/AGARBESLUT.md via PR #1469). 435 rör inget på C-listan och är inte destruktiv: ny inställning kravprov.aktiv (av) och nya funktioner; inga nya tabeller, kolumner, triggrar, RLS-policyer eller cron-jobb, ingen funktion ersätts. Grindarna: fristående GODKÄNN på exakt head 004b20f0 (PR #1462), grön obligatorisk CI och grön databaskedja på den headen (körning 48286852155), mergad till main som f14887a0. Summan är SQL-filen på main f14887a0; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
-        "sql_sha256": "044adf631256ae6833edd1be1de10293b69872843c73eb117ba1b54e2d7ddffb",
-        "rollback_sha256": "4c7df99155cac0dcfc10697fb923ec6bf0f549e50a11f84ce6ef89efcd9d33c7"
-      }
+    "435": {
+      "datum": "2026-12-09",
+      "citat": "Ja, båda, efter 430",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET), och Tobias val i projektets tråd 2026-12-09 08:32 UTC på beslutskortet om undantag från frysningen för 435 och 437: \"Ja, båda, efter 430\" (infört i docs/zeus/AGARBESLUT.md via PR #1469). 435 rör inget på C-listan och är inte destruktiv: ny inställning kravprov.aktiv (av) och nya funktioner; inga nya tabeller, kolumner, triggrar, RLS-policyer eller cron-jobb, ingen funktion ersätts. Grindarna: fristående GODKÄNN på exakt head 004b20f0 (PR #1462), grön obligatorisk CI och grön databaskedja på den headen (körning 48286852155), mergad till main som f14887a0. Summan är SQL-filen på main f14887a0; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "044adf631256ae6833edd1be1de10293b69872843c73eb117ba1b54e2d7ddffb",
+      "rollback_sha256": "4c7df99155cac0dcfc10697fb923ec6bf0f549e50a11f84ce6ef89efcd9d33c7"
+    },
+    "437": {
+      "datum": "2026-12-10",
+      "citat": "Ja, båda, efter 430",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET), och Tobias val i projektets tråd 2026-12-09 08:32 UTC på beslutskortet om undantag från frysningen för 435 och 437: \"Ja, båda, efter 430\" (infört i docs/zeus/AGARBESLUT.md via PR #1469). 437 rör inget på C-listan och är inte destruktiv: ny inställning flodesprov.aktiv (av), nya funktioner och tre exakta textinsättningar i 400:s zeus_order_provkrav_400, zeus_projekt_innehallsprov_moln_400 och zeus_leveranskvitto_innehall_400 som bara verkar med spärren på; inga nya tabeller, kolumner, triggrar, RLS-policyer, rättigheter för API-roller eller cron-jobb. Grindarna: fristående GODKÄNN på exakt head dc8f28a6 (PR #1470), grön obligatorisk CI och grön databaskedja på den headen (körning 48309523696), mergad till main som 8a357262. Summan är SQL-filen på main 8a357262; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "057337d888e3e0f47cd1e1a7788438701383603d779724c8d48bc61e61c16156",
+      "rollback_sha256": "199c678e01e4218af353cdc138c5069690d1972aa5832e2357b2a3d8c5bd27ec"
+    }
   },
   "readback_environment_audit": {
     "approved": true,
