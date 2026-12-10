@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-11",
+  "updated_at": "2026-12-10",
   "policy": {
     "purpose": "knowledge_and_decision_support_only",
     "coverage": "seeded_not_exhaustive",
@@ -2586,6 +2586,340 @@
         "supabase/functions/vaxel/recovery.ts",
         "tests/test_externa_skript.py",
         "LICENSES/paperclip-MIT.txt"
+      ]
+    },
+    {
+      "id": "elephant-goldfish-model",
+      "project_scopes": [
+        "zeus-development"
+      ],
+      "repository": {
+        "full_name": "google/elephant-goldfish-model",
+        "url": "https://github.com/google/elephant-goldfish-model",
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "449cda076143fca87b6696bab59ca2c65d9f309a",
+        "assessed_at": "2026-12-10"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "Apache-2.0",
+        "scope": "repository source at the reviewed commit",
+        "notice": "Apache License 2.0; no text copied, pattern rewritten in Swedish.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/google/elephant-goldfish-model/blob/449cda076143fca87b6696bab59ca2c65d9f309a/LICENSE"
+          }
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Fresh-context readers (paraphrase first, implementation readiness) target Zeus' main failure: plans with klart-när the builder cannot meet. Used as a written review pattern in .claude/skills/goldfish-granskning and in FORSLAGSPANEL; no plugin installed."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "agents/implementation_readiness.md",
+          "fingerprint_sha256": "1f6aa61cfe7cb86dc94943ab3b3fd339e5baba533937198fd10edb06dfa64e8f",
+          "mode": "adapt_pattern",
+          "intended_value": "Ask per plan step whether the builder knows what, where and how without making a design decision."
+        },
+        {
+          "upstream_path": "agents/comprehension.md",
+          "fingerprint_sha256": "974f4972f717dc7b102a9b1407b3a625749149f2ae905727241e919f43cc3fa5",
+          "mode": "adapt_pattern",
+          "intended_value": "Reviewer paraphrases the change before listing findings; a wrong paraphrase is a finding."
+        }
+      ],
+      "risks": [
+        "The plugin runs many reviewer agents per document; cost must stay within Växeln budgets if ever automated in Zeus."
+      ],
+      "overlap": [
+        "FORSLAGSPANEL.md already applies the fresh-reader idea to product proposals; 436 checks buildability with rules."
+      ],
+      "do_not_take": [
+        "The plugin, its agents or scripts",
+        "Verbatim prompts"
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {
+          "min": 3,
+          "max": 6
+        },
+        "adapt_with_reference": {
+          "min": 1,
+          "max": 2
+        },
+        "confidence": "low",
+        "basis": "Planning estimate for writing the review skill; not measured savings."
+      },
+      "evidence": [
+        "third_party/references/README.md"
+      ]
+    },
+    {
+      "id": "cloudflare-security-audit-skill",
+      "project_scopes": [
+        "zeus-development"
+      ],
+      "repository": {
+        "full_name": "cloudflare/security-audit-skill",
+        "url": "https://github.com/cloudflare/security-audit-skill",
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "b76cf16b6b6b9d386f37ca15dbc8b4d292c9a7f6",
+        "assessed_at": "2026-12-10"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "repository source at the reviewed commit",
+        "notice": "Copyright Cloudflare; MIT. No text copied.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/cloudflare/security-audit-skill/blob/b76cf16b6b6b9d386f37ca15dbc8b4d292c9a7f6/LICENSE"
+          }
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "The verifier that did not find a candidate tries to refute it, with confirmed, needs_validation and rejected kept so rejected claims are not raised again. Adopted as wording in .claude/skills/goldfish-granskning and FORSLAGSPANEL step 5b; proposed for 435's way out of a wrongly locked kravprov."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "skills/security-audit/VALIDATION-AND-REPORTING.md",
+          "fingerprint_sha256": "2ae28248c27d8c4307111b844804bcfb9362267edb48d41e0c1b98b5480c21d1",
+          "mode": "adapt_pattern",
+          "intended_value": "Independent refutation of each serious finding and three explicit outcomes."
+        }
+      ],
+      "risks": [
+        "The security audit itself executes target code in a sandbox and is large; not suitable to run against Zeus without its own review."
+      ],
+      "overlap": [
+        "Existing fristående granskning on exact head; 416 rådslag with separate families."
+      ],
+      "do_not_take": [
+        "The audit skill, bench scripts and validators",
+        "Running the audit against project-zeus"
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {
+          "min": 3,
+          "max": 6
+        },
+        "adapt_with_reference": {
+          "min": 1,
+          "max": 2
+        },
+        "confidence": "low",
+        "basis": "Planning estimate; not measured savings."
+      },
+      "evidence": [
+        "third_party/references/README.md"
+      ]
+    },
+    {
+      "id": "mattpocock-skills",
+      "project_scopes": [
+        "zeus-development"
+      ],
+      "repository": {
+        "full_name": "mattpocock/skills",
+        "url": "https://github.com/mattpocock/skills",
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e",
+        "assessed_at": "2026-12-10"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "repository source at the reviewed commit",
+        "notice": "Copyright Matt Pocock; MIT. No text copied.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/mattpocock/skills/blob/de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e/LICENSE"
+          }
+        ]
+      },
+      "decision": {
+        "status": "evaluate",
+        "rationale": "Two rules fit Zeus' kravprov and planning: tests must not be tautological or coupled to internals, and work is cut into vertical slices that can be proven alone with explicit blocking edges. Written into .claude/skills/goldfish-granskning; proposed for 435's writer prompt and the planner after the freeze."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "skills/engineering/tdd/SKILL.md",
+          "fingerprint_sha256": "5505d25bbaa8fc14a79e4d20163936958992a2995b7f1dd1d6197edc9ed722e0",
+          "mode": "adapt_test_pattern",
+          "intended_value": "Expected values from the requirement, not recomputed; test at the public seam."
+        },
+        {
+          "upstream_path": "skills/engineering/to-tickets/SKILL.md",
+          "fingerprint_sha256": "d952e2e773ace0bf72e06356d37e375f06e7e89c6071668699b3f6dffb3543c1",
+          "mode": "study_only",
+          "intended_value": "Vertical slices with blocking edges as a lens for byggplan parts."
+        }
+      ],
+      "risks": [
+        "Skills assume an interactive human and an issue tracker; Zeus' planner runs unattended."
+      ],
+      "overlap": [
+        "432/433 already cap a proposal at 5 measurable requirements; 435 locks tests written by another family."
+      ],
+      "do_not_take": [
+        "Installing the skills via npx",
+        "The software-factory skill as a replacement for Zeus"
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {
+          "min": 2,
+          "max": 4
+        },
+        "adapt_with_reference": {
+          "min": 1,
+          "max": 2
+        },
+        "confidence": "low",
+        "basis": "Planning estimate; not measured savings."
+      },
+      "evidence": [
+        "third_party/references/README.md"
+      ]
+    },
+    {
+      "id": "addyosmani-agent-skills",
+      "project_scopes": [
+        "zeus-development"
+      ],
+      "repository": {
+        "full_name": "addyosmani/agent-skills",
+        "url": "https://github.com/addyosmani/agent-skills",
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+        "assessed_at": "2026-12-10"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "repository source at the reviewed commit",
+        "notice": "Copyright Addy Osmani; MIT.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/addyosmani/agent-skills/blob/57d90c8b288b6d87787e6451f24af6e095ef4488/LICENSE"
+          }
+        ]
+      },
+      "decision": {
+        "status": "watch",
+        "rationale": "General engineering checklists (spec-driven development, definition of done) restate rules Zeus already has in AGENTS.md, KVALITET.md and the review skill."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [
+        {
+          "upstream_path": "references/definition-of-done.md",
+          "fingerprint_sha256": "d1c75d2ae65d2c7a9cd01f93fa8de63e00e75f2fe5d08be224d576157054dcee",
+          "mode": "study_only",
+          "intended_value": "Comparison only."
+        }
+      ],
+      "risks": [
+        "Another overlapping skill set adds instruction noise."
+      ],
+      "overlap": [
+        "AGENTS.md definition of klart, R5 and the review rules."
+      ],
+      "do_not_take": [
+        "Hooks and scripts",
+        "Duplicate skills"
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {
+          "min": 1,
+          "max": 2
+        },
+        "adapt_with_reference": {
+          "min": 0,
+          "max": 1
+        },
+        "confidence": "low",
+        "basis": "Planning estimate; not measured savings."
+      },
+      "evidence": [
+        "third_party/references/README.md"
+      ]
+    },
+    {
+      "id": "kepano-obsidian-skills",
+      "project_scopes": [
+        "zeus-development"
+      ],
+      "repository": {
+        "full_name": "kepano/obsidian-skills",
+        "url": "https://github.com/kepano/obsidian-skills",
+        "identity_status": "verified_github"
+      },
+      "source": {
+        "kind": "github_commit",
+        "reviewed_commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
+        "assessed_at": "2026-12-10"
+      },
+      "license": {
+        "status": "verified",
+        "spdx": "MIT",
+        "scope": "repository source at the reviewed commit",
+        "notice": "Copyright Steph Ango; MIT.",
+        "evidence": [
+          {
+            "kind": "github_url",
+            "url": "https://github.com/kepano/obsidian-skills/blob/9c9560a870fd490b0e1a847f2c8401a50e2d931d/LICENSE"
+          }
+        ]
+      },
+      "decision": {
+        "status": "rejected",
+        "rationale": "Teaches agents Obsidian note formats; Zeus does not use Obsidian and its state lives in GitHub main and G0."
+      },
+      "integration_status": "reference_only",
+      "reuse_units": [],
+      "risks": [
+        "None relevant."
+      ],
+      "overlap": [
+        "None."
+      ],
+      "do_not_take": [
+        "All of it"
+      ],
+      "planning_estimate_hours": {
+        "build_without_reference": {
+          "min": 0,
+          "max": 0
+        },
+        "adapt_with_reference": {
+          "min": 0,
+          "max": 0
+        },
+        "confidence": "low",
+        "basis": "No work planned."
+      },
+      "evidence": [
+        "third_party/references/README.md"
       ]
     }
   ]

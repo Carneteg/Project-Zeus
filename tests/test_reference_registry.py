@@ -479,6 +479,9 @@ class ReferenceRegistry(unittest.TestCase):
             "xstate", "gorules-zen", "json-rules-engine", "open-saas",
             "next-saas-stripe-starter", "medusa", "openhands", "metagpt",
             "swe-agent", "hatchet", "trigger-dev", "inngest",
+            # 2026-12-10: de fem agent-skillpaketen (tråden "Ta in värdefulla agent-skills i Zeus"), bara referens.
+            "elephant-goldfish-model", "cloudflare-security-audit-skill", "mattpocock-skills",
+            "addyosmani-agent-skills", "kepano-obsidian-skills",
         }
         # Ägarbeslut 2026-11-11: kod från exakt dessa två källor är införd. Allt annat är fortsatt bara referens.
         adopted = {"ai-orchestrator", "paperclip"}

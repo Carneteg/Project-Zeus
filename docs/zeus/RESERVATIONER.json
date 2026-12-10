@@ -2363,6 +2363,22 @@
       "lage": "Tobias 2026-11-29: \"jag vill ha en company map med vad all mina agenter gör\". K6 är Cursors rad i byggplanen med Claude som reserv; Claude bygger på Tobias begäran. Status i BYGGPLAN.json lämnas åt Cursor. PR #1168 (utkast); rättad efter granskningen av 8efcf78b (GODKÄNN EFTER RÄTTNING): 200 tecken räknas som char_length, och en rad i fel form märker bara sin egen ruta.",
       "gren": "claude/k6-company-map",
       "pr": 1168
+    },
+    {
+      "id": "claude-agentskills-granskning-20261210",
+      "vad": "Granska de fem öppna agent-skillpaketen (Matt Pocock, Addy Osmani, Cloudflare security-audit, kepano/obsidian, Google elephant-goldfish), registrera beslut i referensregistret och ta in mönstren som granskningsskill för Claude/Codex. Planprovet i Zeus läggs som idékö 49, inget byggs i databasen före frysningens slut.",
+      "kedjesteg": "Undantag R1: kvalitet i granskningen (planfel, KRAVPROV.md); ingen grind, ingen migration",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "status": "pågår",
+      "skrivomrade": ".claude/skills/goldfish-granskning/SKILL.md (ny), third_party/references/registry.json (fem nya poster), tests/test_reference_registry.py (förväntade id:n), docs/zeus/IDEKO.md (rad 49), docs/zeus/RESERVATIONER.json (egen rad), docs/LESSONS.md (en lärdom)",
+      "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI; skillen listas i .claude/skills och tests.test_reference_registry grön.",
+      "beroenden": [],
+      "kraver_tobias": "Nej (ingen migration, ingen styrfil, ingen grind).",
+      "lage": "Tobias 2026-12-10 12:04 UTC: \"Kolla koderna och ta det som är värdefullt o implemetnerq o driftsätt\".",
+      "gren": "claude/agentskills-granskning",
+      "pr": null
     }
   ]
 }
