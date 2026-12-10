@@ -15,7 +15,7 @@ Kl. 12:50 valde han på beslutskortet "Får jag skapa det privata repot Carneteg
 - **Carneteg/Project-Zeus förblir publikt.** Beslutet den 9 december om att göra repot privat efter 11/12 gäller inte längre. Skälet är kostnaden: GitHub Actions på standardrunners är gratis för publika repon.
 - **Affärsdokumenten** (affärsplaner, ägarbeslut och liknande) flyttas till det privata repot `Carneteg/Zeus-private` i en flytt-PR efter leveransprovet 11 december. Tobias mergar den. Det privata repot kör inga Actions.
 - **Historiken skrivs inte om.** Det som redan har legat i det publika repot förblir synligt: gamla versioner i git-historiken, PR-texter, ärenden och Actions-loggar.
-- Till flytten är gjord skrivs inga nya affärsuppgifter (siffror, kunder, priser, planer) i publika filer, PR-texter, ärenden eller commit-meddelanden när det går att undvika. Raden "privat projekt" i `README.md` och `CLAUDE.md` gäller därför innehållet, inte repots synlighet.
+- Till flytten är gjord skrivs inga nya affärsuppgifter (siffror, kunder, priser, planer) i publika filer, PR-texter, ärenden eller commit-meddelanden när det går att undvika. `README.md` och `CLAUDE.md` säger därför att sekretessen gäller innehållet, inte repots synlighet.
 - Beslutet ändrar inga säkerhets-, budget-, mandat-, merge- eller driftgrindar. Nycklar delas aldrig, och inget innehåll kopieras till ett annat projekts repo.
 
 Tobias mergar ändringen eftersom den här filen är en styrfil. Uppdragsraden: `claude-agarbeslut-repo-synlighet-20261210` i [`reservationer/uppdrag/`](reservationer/uppdrag/claude-agarbeslut-repo-synlighet-20261210.json).
