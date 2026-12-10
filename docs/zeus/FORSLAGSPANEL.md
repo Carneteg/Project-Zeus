@@ -35,7 +35,7 @@ Omfattning är också en del av leveransen. Linsen "Djävulens advokat" ska äve
 | Förslaget | 431 `zeus_produktforslag` (versioner, högst 5 funktioner och 5 krav, `andringar`, ägarens svar), 433 (pm skriver förslaget före varje plan) | Panelen läser en version. Den skriver aldrig i tabellen. |
 | Flera familjer var för sig | 416 rådslaget: uppdrag låsta till en familj med `[FAMILJ:<leverantör>]`, typat JSON-svar som databasen kontrollerar, trigger som avgör när alla svar är inne | Samma väg och samma kontrollmönster, med fler än två familjer och ett annat svarsformat |
 | Ägarkort med två linjer | 416: oeniga i en affärsfråga ger ett ägarkort med båda linjerna (klass `affar` i 404) | Samma kort när panelen och pm är oeniga om pris, kanal, målgrupp eller pengar |
-| Rollernas väg och tak | 415 (`zeus_roll_vack_415`, `roller.kr_per_dygn` = 50 kr) | Panelens uppdrag går den vägen och ryms i taket |
+| Rollernas väg och tak | 415 (`zeus_roll_vack_415`, `roller.kr_per_dygn`: 50 kr per projekt och dygn i G0 2026-12-10, standard 25 kr i 415) | Panelens uppdrag går den vägen och ryms i taket |
 | Förtydligandefrågor | 431 `zeus_produktforslag_fraga_431`, Tobias 2026-12-08: frågor för förståelse är tillåtna utan tak i fasen | Fynd som pm inte kan besvara själv blir en sådan fråga till Tobias |
 | Kritikerunderagent | [PRODUKTFORSLAG-AGENTER.md](PRODUKTFORSLAG-AGENTER.md) (#1284): huvudagenten avropar en separat kritiker vid stor ändring eller risk | Panelen är den kritikern, med flera familjer. Ingen parallell kö. |
 | Prov efter bygget | 435 kravprov, 436 byggbarhet, 437 flödesprov (i drift, spärrade) | Facit för om panelens fynd stämde |
@@ -116,7 +116,7 @@ Opus används inte i panelen (dyrast, och samma familj som oftast skriver försl
 
 ## Kostnad per förslag
 
-Beräknat på snittpriser i `zeus_vaxel_log` (30 dagar, status `klar`) och cirka 8 000–12 000 tokens in per läsning. **Det är en uppskattning tills det har mätts.**
+Beräknat på snittpriser läst i G0 2026-12-10 ur `zeus_vaxel_log` (30 dagar, status `klar`) och cirka 8 000–12 000 tokens in per läsning. **Det är en uppskattning tills det har mätts.**
 
 | Del | Kr |
 |---|---|
@@ -126,11 +126,11 @@ Beräknat på snittpriser i `zeus_vaxel_log` (30 dagar, status `klar`) och cirka
 | Omläsning för `stopp` | 0,1–0,5 |
 | **Summa per förslag** | **cirka 1,5–3** |
 
-Tak: 10 kr per förslagsversion. Taket ryms i 415:s `roller.kr_per_dygn` (50 kr per projekt och dygn). Som jämförelse kostade planering (BYGGPLAN, PROJEKTANALYS och OMPLANERA) cirka 400 kr på 30 dagar, och varje stoppad order kostar en omplanering. Panelen behöver förhindra ungefär en omplanering per tio förslag för att betala sig.
+Tak: 10 kr per förslagsversion. Taket ryms i 415:s `roller.kr_per_dygn` (50 kr per projekt och dygn i G0 2026-12-10; standardvärdet i 415 är 25 kr). Taket delas med pm, QA och de andra rollerna, så panelen får en egen andel som sätts vid bygget. Som jämförelse kostade planering (BYGGPLAN, PROJEKTANALYS och OMPLANERA) cirka 400 kr på 30 dagar, och varje stoppad order kostar en omplanering. Panelen behöver förhindra ungefär en omplanering per tio förslag för att betala sig.
 
 ## Hur vi vet att produkterna blir bättre
 
-Baslinje från kvalitetsanalysen 2026-12-08 (underlaget till [KRAVPROV.md](KRAVPROV.md)): 4 av 5 stoppade ordrar i aktiva projekt var planfel, och i Polymorphic underkändes eller stoppades 12 av 17 ordrar.
+Baslinje från kvalitetsanalysen 2026-12-08, läst i G0 (`zeus_byggorder`, stoppskäl; underlaget till [KRAVPROV.md](KRAVPROV.md), siffrorna står inte där): 4 av 5 stoppade ordrar i aktiva projekt var planfel, och i Polymorphic underkändes eller stoppades 12 av 17 ordrar.
 
 | Mått | Källa | Mål |
 |---|---|---|
@@ -154,7 +154,7 @@ Med så få projekt blir siffrorna små. Elpriskollen Pro ensam kan visa en rikt
 - **Samma blinda fläckar.** Alla modeller läser samma text och har liknande träningsdata. Ingen av dem vet om någon i Sverige vill betala för produkten. Panelen kan hitta otydliga krav och planfel, men den kan inte bekräfta efterfrågan. Det kan bara verklig försäljning. Linserna, citatkravet och kontrollerna minskar problemet men tar inte bort det.
 - **Brus.** 6 modeller × 5 fynd ger upp till 30 rader. pm kan börja godkänna allt eller avvisa allt, och förslaget kan svälla. Därför: högst 5 fynd per modell, sortering i databasen, gränserna i 431 (5 funktioner, 5 krav) och en enda rad till Tobias.
 - **Medelmåttighet.** Förslag som ändras för att tillfredsställa alla blir ofta vaga. Värderingen efter belägg i stället för antal ska motverka det. Om måttet "Ändra" inte går ner är det ett tecken på detta.
-- **Det som panelen ska bygga på fungerar inte än.** Läst i G0 2026-12-10: `produktforslag.aktiv` har varit på sedan 2026-12-09, men `zeus_produktforslag` har 0 rader. Alla 9 förslagsuppdrag har misslyckats (8 i verifieringen, 1 i Växelns arbetsytebindning). Rådslaget (416) har 0 rader. Det rättas i en egen tråd, och panelen byggs först när förslagen går igenom.
+- **Det som panelen ska bygga på fungerar inte än.** Läst i G0 2026-12-10 (`zeus_installningar`, `zeus_produktforslag`, `agent_tasks`, `zeus_radslag`): `produktforslag.aktiv` har varit på sedan 2026-12-09, men `zeus_produktforslag` har 0 rader. Alla 9 förslagsuppdrag har misslyckats (8 i verifieringen, 1 i Växelns arbetsytebindning). Rådslaget (416) har 0 rader. Det rättas i en egen tråd, och panelen byggs först när förslagen går igenom.
 
 ## Bygget efter Tobias ja (efter 11/12)
 
