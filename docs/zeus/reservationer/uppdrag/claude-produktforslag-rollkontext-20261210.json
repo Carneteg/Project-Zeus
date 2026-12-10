@@ -10,6 +10,6 @@
   "klart": "Merge efter GODKÄNN, grön CI och G0-sim; nästa förslagsuppdrag i drift får AVGRÄNSNING i stället för ZEUS CONTEXT och zeus_produktforslag får en rad eller ett sakligt underkännande.",
   "beroenden": "main 4a90aa4. Inga migrationer.",
   "kraver_tobias": "Nej (kanon 2026-12-01 punkt 4).",
-  "lage": "80/80 molnadapterprov gröna lokalt; de nya fallen är röda utan rättningen.",
+  "pr": 1484, "lage": "80/80 molnadapterprov gröna lokalt; de nya fallen är röda utan rättningen.",
   "gren": "claude/produktforslag-rollkontext"
 }
