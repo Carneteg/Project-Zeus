@@ -2,7 +2,7 @@
 
 ## Harness-planen och betallänk för Elpriskollen Pro, den 10 december 2026
 
-Tobias i Claude-projektet Zeus den 10 december 2026 (svensk tid):
+Tobias i Claude-projektet Zeus den 10 december 2026, ordagrant (svensk tid):
 
 > kl. 13:26, val på beslutskortet "Ska Zeus bygga harness-planen H1–H6 från 12/12?": "Ja, i planens ordning"
 
@@ -10,8 +10,10 @@ Tobias i Claude-projektet Zeus den 10 december 2026 (svensk tid):
 
 Beslutet:
 
-1. Punkterna H1–H6 i [HARNESS-PLAN.md](HARNESS-PLAN.md) (#1490) byggs från 12/12 i planens ordning. Varje punkt får egen gren, reservation, PR, fristående granskning och, för migrationer, DRIFT_JA enligt [DRIFT.md](DRIFT.md). Grindar, budget och C-listan är oförändrade.
-2. Elpriskollen Pro får "erbjudande med betallänk publicerat" som ett av sina högst 5 mätbara krav i produktförslaget, så att kravprov och flödesprov också prövar köpet. *Claudes tolkning, som Tobias kan ändra:* ja:t gäller att kravet ska finnas. Stripe-konto, nycklar, pris och den första externa kommunikationen kräver fortfarande Tobias enligt AGENTS.md, och kravet ger inget mandat att ta betalt utan dem.
+1. Punkterna H1–H6 i [HARNESS-PLAN.md](HARNESS-PLAN.md) (#1490) byggs från 12/12 i planens ordning, och varje punkt får egen PR. *Claudes tolkning:* varje punkt följer dessutom den vanliga arbetsgången (reservation, fristående granskning och, för migrationer, DRIFT_JA enligt [DRIFT.md](DRIFT.md)); grindar, budget och C-listan är oförändrade.
+2. Elpriskollen Pro får "erbjudande med betallänk" som krav. *Claudes tolkning, som Tobias kan ändra:* kravet blir ett av förslagets högst 5 mätbara krav, med betallänken publicerad, så att kravprov och flödesprov också prövar köpet. Ja:t gäller att kravet ska finnas. Stripe-konto, nycklar, pris och den första externa kommunikationen kräver fortfarande Tobias enligt AGENTS.md, och kravet ger inget mandat att ta betalt utan dem.
+
+Tobias mergar ändringen eftersom den här filen är en styrfil. Uppdragsraden: `claude-agarbeslut-harness-betallank-20261210` (#1493).
 
 ## Repots synlighet och affärsdokumenten, den 10 december 2026
 
