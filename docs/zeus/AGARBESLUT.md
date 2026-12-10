@@ -1,5 +1,26 @@
 # Ägarbeslut
 
+## Repots synlighet och affärsdokumenten, den 10 december 2026
+
+Tobias i Claude-projektet Zeus den 10 december 2026, ordagrant:
+
+> kl. 12:41 svensk tid: "Nej repot skall inte bli privat igen det är för dyrt"
+
+> kl. 12:43 svensk tid, efter frågan "Ska affärsdokumenten flyttas till ett privat repo efter 11/12?": "Hm okey då kan det vara privat" och "Ja"
+
+Kl. 12:50 valde han på beslutskortet "Får jag skapa det privata repot Carneteg/zeus-privat nu?" alternativet "Ja, skapa det nu". Repot skapade han själv, och det heter `Carneteg/Zeus-private`.
+
+*Claudes tolkning, som Tobias kan ändra:*
+
+- **Carneteg/Project-Zeus förblir publikt.** Beslutet den 9 december om att göra repot privat efter 11/12 gäller inte längre. Skälet är kostnaden: GitHub Actions på standardrunners är gratis för publika repon.
+- **Affärsdokumenten** (affärsplaner, ägarbeslut och liknande) flyttas till det privata repot `Carneteg/Zeus-private` i en flytt-PR efter leveransprovet 11 december. Tobias mergar den. Det privata repot kör inga Actions.
+- **Historiken skrivs inte om.** Det som redan har legat i det publika repot förblir synligt: gamla versioner i git-historiken, PR-texter, ärenden och Actions-loggar.
+- Till flytten är gjord skrivs inga nya affärsuppgifter (siffror, kunder, priser, planer) i publika filer, PR-texter, ärenden eller commit-meddelanden när det går att undvika. `README.md` och `CLAUDE.md` säger därför att sekretessen gäller innehållet, inte repots synlighet.
+- Beslutet ändrar inga säkerhets-, budget-, mandat-, merge- eller driftgrindar. Nycklar delas aldrig, och inget innehåll kopieras till ett annat projekts repo.
+
+Tobias mergar ändringen eftersom den här filen är en styrfil. Uppdragsraden: `claude-agarbeslut-repo-synlighet-20261210` i [`reservationer/uppdrag/`](reservationer/uppdrag/claude-agarbeslut-repo-synlighet-20261210.json).
+
+
 ## Undantag från frysningen för 435 och 437, den 9 december 2026
 
 Tobias i tråden "Stärka Zeus för komplexa produkter" den 9 december 2026 kl. 09:07 svensk tid, ordagrant: "vi mergar dem". Kl. 09:32 valde han på beslutskortet "Ska 435 och 437 undantas från frysningen och köras genom databaskedjan?" alternativet ordagrant: "Ja, båda, efter 430".

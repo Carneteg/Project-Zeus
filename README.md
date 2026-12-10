@@ -160,8 +160,11 @@ layout och rörelse behålls, och inga uppdrag eller leverantörer startas av vi
 
 **Mandat:** efter godkännandet arbetar Zeus utan upprepade frågor inom omfattning, budget och mandat. Nya konton och domäner skapar Tobias, och första avtalet per projekt kräver hans ja. Ändringar i Zeus egen kod mergas enligt BK-A i AUTONOMI.md; ändringar i Zeus regler kräver hans klick. Produktkod får publiceras inom projektets mandat efter hans första ja per projekt. Nödstopp, databasspärrar, projektisolering, Vault och SQL-villkoret i uppdraget gäller fortsatt. Mergade migrationer som inte tar bort eller skriver över data får installeras utan nytt ja efter torrkörning och kontroller (uppdraget, "Driftsättning av mergade migrationer").
 
-**Privat projekt. Publicera inget härifrån, forka inte publikt, dela aldrig
-nycklar.** Inget innehåll härifrån får hamna i ett publikt repo.
+**Repot är publikt sedan 2026-12-09 och förblir publikt (ägarbeslut 2026-12-10 i
+[AGARBESLUT.md](docs/zeus/AGARBESLUT.md)).** Dela aldrig nycklar och skriv inga nya
+affärsuppgifter här. Affärsdokumenten flyttas till det privata repot
+`Carneteg/Zeus-private` efter leveransprovet 11 december. Inget innehåll härifrån
+kopieras till ett annat projekts repo.
 
 ## De tre lagren
 
@@ -182,7 +185,7 @@ nycklar.** Inget innehåll härifrån får hamna i ett publikt repo.
 | `sites-admin/index.html` | Kommandobryggan, ägarens adminyta på Vercel från main (`https://project-zeus-sites-admin.vercel.app`): portfölj, beslutskö, cockpit, rapporter, scheman, godkännanden. Codex samordnar nuvarande filägarskap; äldre Claude-ägarskap är historik |
 | `admin/index.html` | Den gamla Vercel-adminen, samma funktioner. Låses när Kommandobryggan klarar allt |
 | `docs/SAMARBETE.md` | Vem gör vad (ägaren, ChatGPT, Claude, Board OS), reglerna och passloggen |
-| `ship/` | Tidigare publiceringsyta. Produktpublicering enligt v2.0 beskrivs i `docs/projekt/INSTALLATION.md`; Zeus-repot förblir privat |
+| `ship/` | Tidigare publiceringsyta. Produktpublicering enligt v2.0 beskrivs i `docs/projekt/INSTALLATION.md`; Zeus-repot är publikt (ägarbeslut 2026-12-10) |
 | `supabase/migrations/` | Hela kontrollplanet som SQL — taken och spärrarna bor här, inte i Python |
 | `tests/` | `python -m unittest discover tests` |
 | `archive/v1.0-v1.1/` | Frysta kontrollpunkter (v0.19, v1.0-agenten, `safety.py`, v1.1-workern, v1.1-handoffen). Historik — körs inte |
