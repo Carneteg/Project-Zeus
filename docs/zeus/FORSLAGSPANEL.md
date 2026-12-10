@@ -1,6 +1,6 @@
 # Förslagspanelen: flera modeller läser produktförslaget (designplan)
 
-Status: **plan, inget byggt.** Idékö punkt 48. Frysningen av ny styrning gäller till och med 11/12; bygget börjar först efter Tobias ja.
+Status: **godkänd att bygga, inget byggt än.** Idékö punkt 48. Tobias 2026-12-10 11:57 UTC: "Då gör vi det! Följ din rekommendation". Frysningen av ny styrning gäller till och med 11/12, så bygget börjar 12/12 och först när felet som stoppar förslagen i 433 är rättat. Ägarbeslutet förs in ordagrant i AGARBESLUT.md senast i den första bygg-PR:en.
 
 Tobias 2026-12-10: "Förslagsvis så när en prodikt antas som projekt så gör zeus ett förslag men alla ai modellerna tillgängliga analayserar det hela och ger feedback som zeus får värdera." Och: "Detta får inte gå i konflikt med projektledarens roll eller pm/em utan skall förtydliga för dem kravet och specen".
 
