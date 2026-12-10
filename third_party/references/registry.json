@@ -2617,7 +2617,7 @@
       },
       "decision": {
         "status": "evaluate",
-        "rationale": "Fresh-context readers (paraphrase first, implementation readiness) target Zeus' main failure: plans with klart-när the builder cannot meet. Used as a written review pattern in .claude/skills/goldfish-granskning and in FORSLAGSPANEL; no plugin installed."
+        "rationale": "Fresh-context readers (paraphrase first, implementation readiness) target Zeus' main failure: plans with klart-när the builder cannot meet. Used as a written review pattern in .claude/skills/goldfish-granskning and in the FORSLAGSPANEL plan (PR #1483); no plugin installed."
       },
       "integration_status": "reference_only",
       "reuse_units": [
@@ -2638,7 +2638,7 @@
         "The plugin runs many reviewer agents per document; cost must stay within Växeln budgets if ever automated in Zeus."
       ],
       "overlap": [
-        "FORSLAGSPANEL.md already applies the fresh-reader idea to product proposals; 436 checks buildability with rules."
+        "FORSLAGSPANEL.md (PR #1483) applies the fresh-reader idea to product proposals; 436 checks buildability with rules."
       ],
       "do_not_take": [
         "The plugin, its agents or scripts",
@@ -2689,7 +2689,7 @@
       },
       "decision": {
         "status": "evaluate",
-        "rationale": "The verifier that did not find a candidate tries to refute it, with confirmed, needs_validation and rejected kept so rejected claims are not raised again. Adopted as wording in .claude/skills/goldfish-granskning and FORSLAGSPANEL step 5b; proposed for 435's way out of a wrongly locked kravprov."
+        "rationale": "The verifier that did not find a candidate tries to refute it, with confirmed, needs_validation and rejected kept so rejected claims are not raised again. Used as wording in .claude/skills/goldfish-granskning and in the FORSLAGSPANEL plan (PR #1483, step 5b); proposed for 435's way out of a wrongly locked kravprov."
       },
       "integration_status": "reference_only",
       "reuse_units": [

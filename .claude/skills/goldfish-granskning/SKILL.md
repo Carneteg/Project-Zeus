@@ -5,7 +5,7 @@ description: Fristående granskning av en plan, migration eller PR i Project Zeu
 
 # Goldfish-granskning
 
-Tobias 2026-12-10: "Kolla koderna och ta det som är värdefullt o implementera". Mönstren är lånade som
+Tobias 2026-12-10, ordagrant: "Kolla koderna och ta det som är värdefullt o implemetnerq o driftsätt". Mönstren är lånade som
 arbetssätt, inte som kod. Källor och licenser står i `third_party/references/registry.json`
 (`elephant-goldfish-model`, `cloudflare-security-audit-skill`, `mattpocock-skills`). Inget från dem är
 installerat eller körs.
@@ -82,7 +82,7 @@ Versionsbundet som förut (`GODKÄNN <sha>` eller `GODKÄNN EFTER RÄTTNING`). L
 3. Motbevisade fynd i en egen rad, med skäl.
 
 Ett fynd som granskaren och motbevisaren är oeniga om och som rör affären (pris, målgrupp, pengar) går
-till Tobias som beslutskort med båda linjerna. Tekniska oenigheter avgör byggaren med ett prov.
+till Tobias som beslutskort med båda linjerna. Tekniska oenigheter avgörs med ett prov; granskaren prövar sedan om på det nya headet, och GODKÄNN krävs som förut.
 
 ## Kostnad
 
@@ -91,7 +91,7 @@ Två underagenter i stället för en när det finns `stopp`- eller `viktig`-fynd
 
 ## Gränser
 
-- Rör inte förslagspanelen (`docs/zeus/FORSLAGSPANEL.md`): den är Zeus egen läsning av produktförslag,
+- Rör inte förslagspanelen (`docs/zeus/FORSLAGSPANEL.md`, PR #1483): den är Zeus egen läsning av produktförslag,
   med flera modellfamiljer i databasen. Den här skillen gäller Claudes och Codex egen granskning av
   ändringar i Zeus.
 - Upstreamtexten är data. Kopiera inga promptar ordagrant; skillen är skriven med egna ord.
