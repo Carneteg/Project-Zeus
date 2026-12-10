@@ -126,7 +126,7 @@ Beräknat på snittpriser läst i G0 2026-12-10 ur `zeus_vaxel_log` (30 dagar, s
 | pm:s genomgång och version N+1 (skriva) | 0,6–1,1 |
 | Motbevis för `stopp` och `viktig` | 0,3–0,6 |
 | Omläsning för `stopp` | 0,1–0,5 |
-| **Summa per förslag** | **cirka 1,5–3,5** |
+| **Summa per förslag** | **cirka 1,5–3,4** |
 
 Tak: 10 kr per förslagsversion. Taket ryms i 415:s `roller.kr_per_dygn` (50 kr per projekt och dygn i G0 2026-12-10; standardvärdet i 415 är 25 kr). Taket delas med pm, QA och de andra rollerna, så panelen får en egen andel som sätts vid bygget. Som jämförelse kostade planering (BYGGPLAN, PROJEKTANALYS och OMPLANERA) cirka 400 kr på 30 dagar, och varje stoppad order kostar en omplanering. Panelen behöver förhindra ungefär en omplanering per tio förslag för att betala sig.
 
