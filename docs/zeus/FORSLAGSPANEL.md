@@ -84,7 +84,7 @@ Fynden är frågor till kravet och specen, inte nya idéer. Det är det som hål
 Om alla modeller får samma uppmaning hittar de oftast samma saker. Därför får varje plats i panelen en egen lins, och linserna roterar mellan familjerna från förslag till förslag:
 
 1. **Kan det byggas och provas?** Varje krav: kan ett automatiskt prov avgöra det? Finns datakällan? (Detta är där planfelen har uppstått.)
-2. **Lönar det sig?** Intäktsantagandet, priset och vad som måste vara sant för att kravet om kr/mån ska nås.
+2. **Lönar det sig?** Intäktsantagandet, priset och vad som måste vara sant för att kravet om kr/mån ska nås. Källregler lånade som kravtext (ingen kod) ur brianlee0113/hire-your-mck (MIT, commit 2b393bc): varje siffra i intäktsantagandet ska ha ett ordagrant citat som innehåller värdet och en källnivå. Bloggar, leverantörers marknadssiffror och SEO-statistik får aldrig bära en siffra. Valuta, period och geografi ska stämma, och den siffra som beslutet vilar på ska ha en andra oberoende källa. Saknas källa skrivs "?" och vilken data som behövs, aldrig en gissning. Linsen frågar också efter det starkaste alternativet (ofta en mindre pilot), tröskeln där förslaget slutar löna sig, ett bas- och ett stressfall, och 2–5 beslutsgrindar med mätvärde, gräns och åtgärd. Det visar bara att en källa finns, inte att någon vill betala.
 3. **Användaren:** vem använder vad, och saknas något steg för att användaren ska få värde?
 4. **Motsägelser:** förslaget mot ägarens ord, mot mandatet och mot sig självt.
 5. **Djävulens advokat:** det starkaste skälet att svara nej.
