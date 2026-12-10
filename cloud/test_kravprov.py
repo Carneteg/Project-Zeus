@@ -119,7 +119,10 @@ class Skriv(unittest.TestCase):
                     "import fs from 'fs';", "require('./x')", "import { createRequire } from 'node:module';",
                     "eval('1')", "new Function('x')", "''.constructor.constructor('x')()", "export * from './a.js';",
                     "import cp from 'node:child_process';", "import vm from 'node:vm';", "globalThis.x = 1;",
-                    "import x from 'node:fs' with { type: 'json' }; import y from './z.js'"):
+                    "import x from 'node:fs' with { type: 'json' }; import y from './z.js'",
+                    "test.run({ files: ['x.test.mjs'] });", "import { run } from 'node:test';",
+                    "import { test as t, run as r } from 'node:test';", "delete process.env.NODE_TEST_CONTEXT;",
+                    "process['bind' + 'ing']; process.binding('x');", "process.dlopen(m, './a.node');"):
             self.assertFalse(kpm.tillatet(GRON + ond + '\n'), ond)
         self.assertFalse(kpm.tillatet(None))
         with self.assertRaises(pb.ByggFel):
@@ -218,7 +221,11 @@ class Flode(unittest.TestCase):
             GRON.replace("assert.ok(true)", "assert.equal(typeof process['getBuilt' + 'inModule'], 'function')"),
             encoding='utf-8')
         (self.wt / 'tests/krav/K3.krav.mjs').write_text(LAS.replace('tre badplatser', 'tom'), encoding='utf-8')
-        self.assertEqual(kpm.kor(self.wt, ['K1', 'K2', 'K3'], node_sandbox), {'K1': False, 'K2': False, 'K3': True})
+        (self.wt / 'tests/krav/K4.krav.mjs').write_text(
+            GRON.replace("assert.ok(true)", "assert.equal(typeof (process['bind' + 'ing'] || process['dl' + 'open']), "
+                                            "'function')"), encoding='utf-8')
+        self.assertEqual(kpm.kor(self.wt, ['K1', 'K2', 'K3', 'K4'], node_sandbox),
+                         {'K1': False, 'K2': False, 'K3': True, 'K4': False})
 
     def test_prov_utan_test_ar_rott(self):
         (self.wt / 'tests/krav').mkdir(parents=True)
@@ -337,9 +344,10 @@ class Inkoppling(unittest.TestCase):
         self.assertIn("str(e)[:500] if str(e).startswith('kravprov: ') else None)", src)
         kp = (ROOT / 'cloud/kravprov.py').read_text(encoding='utf-8')
         self.assertIn("code, out = sandbox(wt, NODE + [fil(kid)])", kp)
-        self.assertEqual(kpm.NODE, ['node', '--disallow-code-generation-from-strings', '--import',
-                                    'data:text/javascript,delete process.getBuiltinModule', '--test',
-                                    '--test-reporter=tap'])
+        self.assertEqual(kpm.NODE[:3], ['node', '--disallow-code-generation-from-strings', '--import'])
+        for namn in ('getBuiltinModule', 'binding', '_linkedBinding', 'dlopen'):
+            self.assertIn(f'delete process.{namn}', kpm.NODE[3])
+        self.assertEqual(kpm.NODE[4:], ['--test', '--test-reporter=tap'])
 
 
 if __name__ == '__main__':

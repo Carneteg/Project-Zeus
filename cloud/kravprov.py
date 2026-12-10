@@ -51,7 +51,8 @@ IMPORT = re.compile(r'''\bimport\s*(?:[\w*{}\s,$]+?\s*from\s*)?(['"`])([^'"`]*)\
 FORBJUDET = re.compile(r'\bimport\s*\(|\bimport\.meta\b|\brequire\b|createRequire|\beval\b|\bFunction\b|child_process|'
                        r'worker_threads|node:vm|\bvm\b|node:module|\bprocess\s*\.\s*(?:binding|dlopen|_linkedBinding)|'
                        r'\bWebAssembly\b|\bglobalThis\b|\bReflect\b|\bProxy\b|\bsetPrototypeOf\b|__proto__|'
-                       r'\bconstructor\b|\bexport\b|getBuiltinModule')
+                       r'\bconstructor\b|\bexport\b|getBuiltinModule|\bbinding\b|_linkedBinding|dlopen|NODE_TEST_CONTEXT|'
+                       r'\.\s*run\b|\brun\s*\(|\{[^}]*\brun\b[^}]*\}\s*from')
 
 
 def tillatet(innehall):
@@ -178,10 +179,12 @@ FAIL = re.compile(r'^# fail ([0-9]+)$', re.MULTILINE)
 CANCELLED = re.compile(r'^# cancelled ([0-9]+)$', re.MULTILINE)
 SKIPPED = re.compile(r'^# skipped ([0-9]+)$', re.MULTILINE)
 TODO = re.compile(r'^# todo ([0-9]+)$', re.MULTILINE)
-# 441: provprocessen kan inte skapa kod ur strängar (eval, Function) och saknar process.getBuiltinModule, så att en
-# provfil som klarar tillatet() inte ens med förvrängd kod kan ladda repots filer (granskningen av #1487).
-NODE = ['node', '--disallow-code-generation-from-strings',
-        '--import', 'data:text/javascript,delete process.getBuiltinModule', '--test', '--test-reporter=tap']
+# 441: provprocessen kan inte skapa kod ur strängar (eval, Function) och saknar process.getBuiltinModule, binding,
+# _linkedBinding och dlopen. Det gör det svårare för en provfil att av misstag ladda repots kod; tillsammans med
+# tillatet() är det ett skydd mot misstag, inte mot en avsiktligt fientlig skribent (granskningen av #1487).
+NODE = ['node', '--disallow-code-generation-from-strings', '--import',
+        'data:text/javascript,delete process.getBuiltinModule; delete process.binding; '
+        'delete process._linkedBinding; delete process.dlopen', '--test', '--test-reporter=tap']
 TOPP = re.compile(r'^(not ok|ok) [0-9]+ - (.*)$', re.MULTILINE)
 
 

@@ -3,7 +3,7 @@
 --
 -- Varför: byggaren får aldrig ändra proven i tests/krav/ (435). Är ett prov fel stoppar det samma del vid varje försök,
 -- och det finns ingen väg ut (KRAVPROV.md, "Före kravprov.aktiv = true"). 441 räknar kravprovsstoppen per krav i
--- samma del (samma plan och delnummer). Har ett krav stoppat delen minst två gånger låses provet upp: molnet låter
+-- samma del (samma plan och delnummer). Har ett krav i ordern inte gått igenom vid två stopp låses provet upp: molnet låter
 -- en annan familj än byggaren skriva om det, och det stoppar inte ordern (utfallet står kvar i historiken).
 --
 -- 441 gör, och inget annat:
