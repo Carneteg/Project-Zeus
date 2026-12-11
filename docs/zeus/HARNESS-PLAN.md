@@ -1,6 +1,6 @@
 # Harness-planen: Zeus mot de sju delarna i "Harness Engineering"
 
-Status: **godkänd, inget byggt.** Tobias 2026-12-10 kl. 13:26 svensk tid: "Ja, i planens ordning" ([AGARBESLUT](AGARBESLUT.md)). Ny styrning är frusen till och med 11/12, så bygget börjar 12/12. H7 lades till 2026-12-11 och väntar på Tobias ja. Underlag: Tobias TODO 2026-12-09 15:26 och 2026-12-10 ("Gör en planering för hur detta skall implementeras").
+Status: **godkänd, inget byggt.** Tobias 2026-12-10 kl. 13:26 svensk tid: "Ja, i planens ordning" ([AGARBESLUT](AGARBESLUT.md)). Ny styrning är frusen till och med 11/12, så bygget börjar 12/12. H7 lades till 2026-12-11; Tobias samma dag kl. 05:34 svensk tid: "bra, då kör vi på detta". Ja:t förs in ordagrant i AGARBESLUT i första bygg-PR:en. Underlag: Tobias TODO 2026-12-09 15:26 och 2026-12-10 ("Gör en planering för hur detta skall implementeras").
 
 Källor: rapporten [Harness Engineering: Anatomy, Architecture, and Evolution of Coding Agents](https://arxiv.org/abs/2609.00006) (Barbaste, Darrigol, Vu, Wiltberger, juli 2026), main `5415f79` och G0 (bara SELECT, 2026-12-10 cirka 12.40 UTC).
 
@@ -90,5 +90,5 @@ Läses med SELECT i G0 en gång i veckan efter att en punkt slagits på. Baslinj
 ## Nästa steg
 
 1. Tobias har sagt ja (2026-12-10). Inget byggs före 12/12.
-2. H1, H7 och H5 först, parallellt med rättningen av förslagsfasen. H7 är tillagd 2026-12-11 efter Tobias fråga om hur misstaget i förslagsfasen undviks, och kräver hans ja. H2 när 435 är på. H3 i planprovets bygge. H4 och H6 därefter.
+2. H1, H7 och H5 först, parallellt med rättningen av förslagsfasen. H7 är tillagd 2026-12-11 efter Tobias fråga om hur misstaget i förslagsfasen undviks, och han sade ja samma dag. H2 när 435 är på. H3 i planprovets bygge. H4 och H6 därefter.
 3. Varje punkt får egen gren, reservation, PR, fristående granskning och DRIFT_JA enligt [DRIFT.md](DRIFT.md).
