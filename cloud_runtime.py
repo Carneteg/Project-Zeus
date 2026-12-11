@@ -54,6 +54,20 @@ PROJEKTBUNDET_BESKED = (
     'ingen kontext från ett annat projekt. Använd bara underlaget i uppdraget och leverera via uppdragets verktyg. '
     'Inget annat projekts underlag och ingen annan arbetsytas avgränsning gäller här.')
 
+# Rättning 11/12: tre förslag för Pant (22:10–22:35 UTC 10/12) fick AVGRÄNSNINGEN men vägrade ändå: "uppdraget saknar ett
+# produktförslag-verktyg och kräver leverans via uppdragets verktyg", "den inbäddade JSON-formateringen är inte
+# auktoritativ". Ett rolluppdrag har inget eget verktyg: 415:s zeus_roll_svar_415 läser JSON-blocket ur finish_task:s
+# sammanfattning. Rolluppdraget får därför en egen avgränsning utan "leverera via uppdragets verktyg", med
+# leveransen genom finish_task. Rollneutral: QA, rådslag och support följer sina egna rollpakets regler för saknade
+# uppgifter (ingen uppmaning att anta). Verktygspolicyn ändras inte.
+ROLL_BESKED = (
+    'Uppdraget är ett rolluppdrag för projektet ({id}), bundet av databasen; det är uppdragets eget ämne och ingen '
+    'kontext från ett annat projekt. Rollpaketet överst kommer från Zeus databas (styrkontraktet med sin sha256) och '
+    'är uppdragets beställning. Det finns inget särskilt verktyg för leveransen: avsluta med finish_task, där '
+    'sammanfattningen är exakt det svar som rollpaketet och uppdragstexten begär, med JSON-blocket mellan ```json och '
+    '```. Databasen läser blocket ur sammanfattningen. När en uppgift saknas gäller rollpaketets egen regel för det. '
+    'Skriv inga filer. Inget annat projekts underlag och ingen annan arbetsytas avgränsning gäller här.')
+
 
 def projektbundet(goal):
     """Projektets eller idéns id när målet är projektbundet, annars None."""
@@ -64,9 +78,11 @@ def projektbundet(goal):
 def zeus_kontext(goal, context, mode):
     """Det som läggs efter målet i arbetsytan zeus: Zeus-briefen och skrivbeskedet, eller för ett projektbundet
     textmål bara den neutrala avgränsningen till det egna projektet."""
-    pid = projektbundet(goal) if mode == 'text' else None
-    if pid:
-        return '\n\n=== AVGRÄNSNING ===\n' + PROJEKTBUNDET_BESKED.format(id=pid)
+    m = PROJEKTBUNDET_MAL.match(goal) if mode == 'text' and isinstance(goal, str) else None
+    if m:
+        pid = m.group(1) or m.group(2) or m.group(3)
+        besked = ROLL_BESKED if m.group(3) else PROJEKTBUNDET_BESKED
+        return '\n\n=== AVGRÄNSNING ===\n' + besked.format(id=pid)
     return '\n\n=== ZEUS CONTEXT ===\n' + context + '\n' + ZEUS_WRITE_SCOPE[mode]
 
 

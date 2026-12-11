@@ -183,7 +183,20 @@ class RuntimeTests(unittest.TestCase):
                     self.assertNotIn('ZEUS CONTEXT', tillagg)
                     self.assertNotIn('Denna brief gäller', tillagg)
                     self.assertNotIn('Zeus-noter', tillagg)
-                    self.assertIn(m.PROJEKTBUNDET_BESKED.format(id=pid), tillagg)
+                    # Rolluppdrag får en egen avgränsning med leverans genom finish_task, övriga samma som förut.
+                    rolluppdrag = original_goal.startswith('[TEXTLÄGE] [KLASS:') and ' [ROLL:' in original_goal[:40]
+                    besked = m.ROLL_BESKED if rolluppdrag else m.PROJEKTBUNDET_BESKED
+                    self.assertIn(besked.format(id=pid), tillagg)
+                    if rolluppdrag:
+                        self.assertIn('finish_task', tillagg)
+                        self.assertIn('```json', tillagg)
+                        self.assertNotIn('uppdragets verktyg', tillagg)
+                        # Rollneutralt: ingen uppmaning att anta och ingen pm-specifik form eller ägargodkännande,
+                        # så att QA:s och supportens egna regler för saknade uppgifter gäller.
+                        for ord_ in ('antagande', 'en mening', 'ägaren'):
+                            self.assertNotIn(ord_, tillagg)
+                    else:
+                        self.assertNotIn(m.ROLL_BESKED.format(id=pid), tillagg)
                     for annat in {a, b, ide} - {pid}:
                         self.assertNotIn(annat, tillagg)
                 else:
