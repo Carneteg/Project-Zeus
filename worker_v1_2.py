@@ -3077,6 +3077,11 @@ ROLL_FAMILJ_HUVUD = re.compile(
     r"\[FAMILJ:([a-z0-9_]{2,40}(?:,[a-z0-9_]{2,40}){0,9})\] ")
 
 
+# 433/415: ett rolluppdrag (projektledarens produktförslag, QA, rådslag, support) känns igen på rollhuvudet som
+# databasen skriver först i målet, aldrig på text längre in.
+ROLL_HUVUD = re.compile(r"^\[TEXTLÄGE\] \[KLASS:[a-z-]+\] \[ROLL:[a-z]{2,20} [0-9a-f-]{36}\] ")
+
+
 def task_las_familjer(goal):
     """416: leverantörsfamiljerna i rollhuvudets [FAMILJ:a,b], eller None."""
     m = ROLL_FAMILJ_HUVUD.match(goal or "")
@@ -4264,6 +4269,12 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             # G0-körning 2 (systemkartan e8a321aa, 2/12): ett enda försök gjorde verifierarens första invändning
             # (lagring markerad som saknad trots plattform.databas) till felkö. Kartan rättar sig med verifierarens
             # skäl, som idéanalysen; varje försök sparar en ny version genom databasens kontroll (systemkarta_spara).
+            extra["max_verify_attempts"] = IDEANALYS_VERIFIERINGSFORSOK
+        if ROLL_HUVUD.match(goal or "") and not task.get("rad_id"):
+            # 11/12: förslagsuppdraget för Elpriskollen (bc6ebe3c) levererade ett fullständigt förslag, men verifierarens
+            # första invändning (en mening före JSON-blocket, lönsamhetskravet) blev felkö direkt, eftersom ett enda
+            # försök inte ger modellen verifierarens skäl att rätta efter. Rolluppdraget rättar sig som idéanalysen;
+            # varje försök går genom samma Växelklient och reserverar mot samma uppdragsbudget.
             extra["max_verify_attempts"] = IDEANALYS_VERIFIERINGSFORSOK
         if rad_utfall.get("ideanalys"):
             # Idéanalysen (rådet, Domaren, The board för en idé) rättar sig med verifierarens skäl, som planeringen.
