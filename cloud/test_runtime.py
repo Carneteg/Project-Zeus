@@ -184,7 +184,8 @@ class RuntimeTests(unittest.TestCase):
                     self.assertNotIn('Denna brief gäller', tillagg)
                     self.assertNotIn('Zeus-noter', tillagg)
                     # Rolluppdrag får en egen avgränsning med leverans genom finish_task, övriga samma som förut.
-                    rolluppdrag = original_goal.startswith('[TEXTLÄGE] [KLASS:') and ' [ROLL:' in original_goal[:40]
+                    traff = m.PROJEKTBUNDET_MAL.match(original_goal)
+                    rolluppdrag = bool(traff and traff.group(3))
                     besked = m.ROLL_BESKED if rolluppdrag else m.PROJEKTBUNDET_BESKED
                     self.assertIn(besked.format(id=pid), tillagg)
                     if rolluppdrag:
