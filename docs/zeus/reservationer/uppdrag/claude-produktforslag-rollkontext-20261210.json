@@ -10,7 +10,7 @@
   "klart": "Ett förslagsuppdrag ([ROLL:pm]) i drift blir completed och zeus_produktforslag får en rad, eller ett sakligt underkännande som inte beror på avgränsning eller leveransväg.",
   "beroenden": "main 4b13e7dd (#1484 och #1495 mergade).",
   "kraver_tobias": "Nej (kanon 2026-12-01 punkt 4).",
-  "pr": null,
+  "pr": 1497,
   "lage": "#1484 (rollhuvudet projektbundet) och #1495 (rolluppdrag levererar genom finish_task, rollneutralt besked) mergade 11/12. Uppföljning: testet läser group 3 ur PROJEKTBUNDET_MAL, lärdom i LESSONS. Väntar på första förslaget i drift.",
   "gren": "claude/rolluppdrag-uppfoljning"
 }
