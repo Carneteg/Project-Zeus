@@ -10,7 +10,7 @@
   "klart": "Ett förslagsuppdrag ([ROLL:pm]) i drift blir completed och zeus_produktforslag får en rad, eller ett sakligt underkännande som inte beror på avgränsning eller leveransväg.",
   "beroenden": "main 966994c9 (#1484, #1495 och #1497 mergade).",
   "kraver_tobias": "Nej (kanon 2026-12-01 punkt 4).",
-  "pr": 1497,
+  "pr": 1498,
   "lage": "#1484, #1495 och #1497 mergade 11/12. Prov i drift 11/12 09:10 UTC (bc6ebe3c): modellen levererade ett fullständigt förslag genom finish_task, men verifierarens första invändning blev felkö eftersom rolluppdrag bara fick ett verifieringsförsök. Rättning: rolluppdrag får tre försök genom samma Växelklient, som idéanalysen.",
   "gren": "claude/rolluppdrag-verifieringsforsok"
 }
