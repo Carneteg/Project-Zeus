@@ -6,11 +6,11 @@
   "granskare": "fristående Claude-underagent på exakt slutversion",
   "reserv": "codex",
   "status": "granskning",
-  "skrivomrade": "cloud_runtime.py (PROJEKTBUNDET_MAL, ROLL_BESKED), cloud/test_runtime.py (provfallen), docs/LESSONS.md (lärdom), denna uppdragsrad.",
+  "skrivomrade": "cloud_runtime.py (PROJEKTBUNDET_MAL, ROLL_BESKED), cloud/test_runtime.py (provfallen), worker_v1_2.py (ROLL_HUVUD, verifieringsförsök för rolluppdrag), tests/test_vaxel_klient.py (provfallen), docs/LESSONS.md (lärdom), denna uppdragsrad.",
   "klart": "Ett förslagsuppdrag ([ROLL:pm]) i drift blir completed och zeus_produktforslag får en rad, eller ett sakligt underkännande som inte beror på avgränsning eller leveransväg.",
-  "beroenden": "main 4b13e7dd (#1484 och #1495 mergade).",
+  "beroenden": "main 966994c9 (#1484, #1495 och #1497 mergade).",
   "kraver_tobias": "Nej (kanon 2026-12-01 punkt 4).",
-  "pr": 1497,
-  "lage": "#1484 (rollhuvudet projektbundet) och #1495 (rolluppdrag levererar genom finish_task, rollneutralt besked) mergade 11/12. Uppföljning: testet läser group 3 ur PROJEKTBUNDET_MAL, lärdom i LESSONS. Väntar på första förslaget i drift.",
-  "gren": "claude/rolluppdrag-uppfoljning"
+  "pr": 1498,
+  "lage": "#1484, #1495 och #1497 mergade 11/12. Prov i drift 11/12 09:10 UTC (bc6ebe3c): modellen levererade ett fullständigt förslag genom finish_task, men verifierarens första invändning blev felkö eftersom rolluppdrag bara fick ett verifieringsförsök. Rättning: rolluppdrag får tre försök genom samma Växelklient, som idéanalysen.",
+  "gren": "claude/rolluppdrag-verifieringsforsok"
 }

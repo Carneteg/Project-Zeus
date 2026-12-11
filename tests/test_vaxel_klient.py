@@ -379,6 +379,24 @@ class Verifieringsforsok(RunTask):
         seen = self.kor({"goal": "[TEXTLÄGE] IDÉ ATT BEDÖMA: [RÅD-BOARD] x"})
         self.assertEqual(seen["max_verify_attempts"], 1)
 
+    def test_rolluppdrag_far_tre_forsok_genom_samma_vaxelklient(self):
+        pid = "34892b56-244f-4bb0-b2f0-b39827af8644"
+        for goal in (f"[TEXTLÄGE] [KLASS:skriva] [ROLL:pm {pid}] Rollpaket produktförslag",
+                     f"[TEXTLÄGE] [KLASS:skriva] [ROLL:qa {pid}] [FAMILJ:openai,google] Rollpaket"):
+            with self.subTest(goal=goal[:40]):
+                seen = self.kor({"goal": goal})
+                self.assertIsInstance(seen["model_client"], worker.VaxelClient)
+                self.assertEqual(seen["max_verify_attempts"], 3)
+                self.assertEqual(seen["model_client"].task_id, TASK, "varje försök reserverar mot uppdraget")
+
+    def test_rollmarkor_langre_in_i_malet_racker_inte(self):
+        pid = "34892b56-244f-4bb0-b2f0-b39827af8644"
+        for goal in (f"[TEXTLÄGE] RESEARCH [KLASS:skriva] [ROLL:pm {pid}] x",
+                     f"[TEXTLÄGE] [KLASS:skriva] [ROLL:PM {pid}] x",
+                     f"[TEXTLÄGE] [KLASS:skriva] x [ROLL:pm {pid}] y"):
+            with self.subTest(goal=goal[:40]):
+                self.assertEqual(self.kor({"goal": goal})["max_verify_attempts"], 1)
+
     def test_annat_vaxeluppdrag_har_kvar_ett_forsok(self):
         seen = self.kor({"goal": "[TEXTLÄGE] RESEARCH x"})
         self.assertIsInstance(seen["model_client"], worker.VaxelClient)
