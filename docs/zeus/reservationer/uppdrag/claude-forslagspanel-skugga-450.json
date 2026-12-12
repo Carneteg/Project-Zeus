@@ -1,0 +1,18 @@
+{
+  "id": "claude-forslagspanel-skugga-450",
+  "vad": "Förslagspanelen i skuggläge (migration 450).",
+  "kedjesteg": "idékö 48, byggordningen steg 2",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/450_forslagspanel_skugga.sql, supabase/migrations/vantar/450.json, supabase/rollback/450_forslagspanel_skugga.sql, tests/db/forslagspanel_450.sh, tests/test_migration_450.py, tests/db/selftest.sh (slutprov 450), docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py (450 hoppas), cloud/test_uppdragshuvud_h7.py (roll forslagspanel), contracts/installningar.json (forslagspanel.skugga), tests/test_contracts.py, sites-admin/v3/index.html (byggd), docs/zeus/FORSLAGSPANEL.md (steg 2), docs/zeus/reservationer/migrationer/450.json, denna fil",
+  "klart": "PR mergad, 450 i drift med självtest 6/6 och kvitto mergat.",
+  "beroenden": [
+    "415, 431, 433, 444 och 449 i drift"
+  ],
+  "kraver_tobias": "Ja: summabundet drift-ja, eftersom den nya RLS-policyn är C-listad (som 431 och 443).",
+  "lage": "Påbörjad 2026-12-12 efter att 449 kom i drift 16:12 UTC.",
+  "gren": "claude/forslagspanel-skugga-450",
+  "pr": null
+}
