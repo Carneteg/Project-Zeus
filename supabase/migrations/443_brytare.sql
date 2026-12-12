@@ -5,10 +5,12 @@
 --
 -- Läget i drift (läst med SELECT 2026-12-12 07:05–08:30 UTC, inget skrivet): på 30 dagar 252 misslyckade
 -- agentuppdrag utanför byggordrarna (status failed). Samma uppdragstyp i samma projekt med samma felorsak två gånger i
--- rad hände 116 gånger i 46 episoder, och 86 av de misslyckade uppdragen kom efter en sådan upprepning, utan att något
--- av samma typ och projekt lyckades emellan. Projektet står nästan alltid bara i uppdragets huvud (till exempel
--- [ROLL:qa <projekt>]); projekt_id och board_project_id är tomma för de här uppdragen. Störst: [UTREDNING] [KRITISK] med "tidigare verkställighet eller debitering måste stämmas av" (32
--- upprepningar), QA-rollen med "saknad rollbehörighet" (27), produktförslagen (pm) med verifierarens nej (15).
+-- rad hände 116 gånger i 46 episoder (räknat per id i uppdragets huvud: 62 gällde ett projekt, 36 en utredning eller
+-- omplanering och 18 arbetsytan), och cirka 90 av de misslyckade uppdragen kom efter en sådan upprepning, utan att
+-- något av samma typ och objekt lyckades emellan. Projektet står nästan alltid bara i uppdragets huvud (till exempel
+-- [ROLL:qa <projekt>]); projekt_id och board_project_id är tomma för de här uppdragen. Störst: QA-rollen med "saknad rollbehörighet" (25 upprepningar),
+-- [UTREDNING] [KRITISK] med "tidigare verkställighet eller debitering måste stämmas av" (20) och produktförslagen (pm)
+-- med verifierarens nej (14).
 -- Nästan alla episoder löste sig till slut av sig själva (kvoten nollställdes, en rättning driftsattes), så en
 -- brytare som väntar på en människa skulle ha stoppat arbete; därför pausar 443 en stund och provar sedan igen.
 --
@@ -31,8 +33,8 @@
 --      zeus_brytare_lyckat_443(typ, scope, nu): ett uppdrag av samma typ i samma projekt gick igenom; episoden avslutas
 --      och dess ärende blir löst.
 --   5. Två triggrar på agent_tasks, som inte ska stoppa uppdragets egen ändring (fel fångas och loggas som händelsen
---      brytare_443_fel; brytarens egna radlås tas med skip locked eller nowait, så att de aldrig väntar in en
---      tidsgräns):
+--      brytare_443_fel; brytarens egna radlås tas med skip locked eller nowait, så att de inte väntar på andra;
+--      bara det unika indexet och ärendets on conflict kan vänta kort på en samtidig transaktion):
 --      zeus_zz_brytare_efter_443 (AFTER UPDATE OF status, till failed eller completed): letar upp det föregående
 --        avslutade uppdraget av samma typ i samma projekt (14 dagar bakåt) och anropar bedom eller lyckat.
 --      zeus_zz_brytare_fore_443 (BEFORE INSERT): finns en aktiv paus för uppdragets typ och projekt räknas
@@ -429,6 +431,8 @@ begin
       ok := true; detalj := 'läget är ' || v_lage || '; triggrarna gör ingenting';
     else
       select w.id into v_ws from zeus_workspaces w where w.slug = 'zeus';
+      -- Som 172/188:s självtester: provets uppdrag ska inte begära någon molnkörning.
+      perform set_config('zeus.moln_dispatch_av', '1', true);
       v_pa := gen_random_uuid(); v_pb := gen_random_uuid();
       insert into agent_tasks (goal, workspace_id, created_at) values
         ('[TEXTLÄGE] [KLASS:granska] [ROLL:qa ' || v_pa || '] Självtest 443 A1', v_ws, v_nu - interval '5 minutes'),
@@ -454,6 +458,7 @@ begin
             and (case when v_lage = 'pa' then v_vantar_a > v_nu else v_vantar_a is null end);
       update agent_tasks set status = 'failed', error = 'självtest 443: samma fel 4' where id = v_tb;
       update agent_tasks set status = 'completed' where id = v_ta;
+      perform set_config('zeus.moln_dispatch_av', '', true);
       ok := ok and exists (select 1 from zeus_brytare_443 x where x.scope_id = v_pa and x.upphavd_orsak = 'lyckat')
             and exists (select 1 from zeus_brytare_443 x where x.scope_id = v_pb and x.upphavd_at is null);
       detalj := v_lage || ' ' || (select count(*) from zeus_brytare_443 x where x.scope_id in (v_pa, v_pb))::text;
