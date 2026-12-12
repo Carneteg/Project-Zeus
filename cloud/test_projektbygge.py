@@ -371,6 +371,50 @@ class Byggaren(unittest.TestCase):
         self.assertEqual(len(anrop), 1)
         self.assertNotIn('prov_nekad', u)
 
+    def test_h2_nekat_klar_blir_klar_nar_ett_tak_nas_i_stallet_for_nytt_stopp(self):
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart enligt byggaren')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, max_varv=1, provkontroll=lambda: 'npm test: slutkod 1')
+        self.assertTrue(u['klar'])
+        self.assertEqual(u['sammanfattning'], 'klart enligt byggaren')
+        self.assertEqual(u['prov_nekad'], 1)
+        # Utan nekande stoppar samma tak som förut.
+        v = FakeVaxel([[tool('list_files', 1)]])
+        self.assertFalse(pb.bygg(order(), v, self.ws, sandbox=None, max_varv=1)['klar'])
+
+    def test_h2_blockerad_efter_nekande_star_kvar_som_stopp(self):
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')],
+                       [tool('blockerad', 3, orsak='Kravet går inte att uppfylla inom sökvägarna.')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, provkontroll=lambda: 'kravprov: K1')
+        self.assertFalse(u['klar'])
+        self.assertIn('byggaren stoppade', u['orsak'])
+
+    def test_h2_undantag_i_provkontrollen_faller_inte_bygget(self):
+        def kastar():
+            raise AttributeError('x')
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, provkontroll=kastar)
+        self.assertTrue(u['klar'])
+        self.assertEqual(u['prov_rott'], 'provkontrollen fallerade (AttributeError)')
+        self.assertNotIn('prov_nekad', u)
+
+    def test_h2_prov_kors_inte_utan_tid_kvar(self):
+        anrop = []
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, deadline_s=pb.PROV_TIDSMARGINAL - 1,
+                    provkontroll=lambda: anrop.append(1) or 'rött')
+        self.assertTrue(u['klar'])
+        self.assertEqual(anrop, [])
+
+    def test_h2_npm_prov_tal_trasig_package_json(self):
+        sb = lambda root, cmd, **kw: self.fail('ska inte köras')
+        for innehall in ('{"scripts": "node --test"}', '{"scripts": ["a"]}', '[1]', '{', '"x"'):
+            with self.subTest(innehall=innehall):
+                Path(self.tmp.name, 'package.json').write_text(innehall)
+                self.assertIsNone(pb.npm_prov(self.tmp.name, sb))
+        Path(self.tmp.name, 'package.json').unlink()
+        Path(self.tmp.name, 'package.json').symlink_to('/dev/zero')
+        self.assertIsNone(pb.npm_prov(self.tmp.name, sb))
+
     def test_h2_npm_prov(self):
         kort = []
         sb = lambda kod: (lambda root, cmd, **kw: kort.append(cmd) or (kod, 'utskrift'))

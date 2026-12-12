@@ -249,7 +249,9 @@ def forsok_utfall(order, *, resultat, fel=None, sammanfattning=None, sekunder=0,
     # 209: PR, exakt head och projektets prov (gröna, röda, var de syns) för tidslinjen. Saknas när bygget
     # stoppades innan en PR öppnades; databasen före 209 bortser från fälten.
     # 216: den mjuka varningen vid 80 % av taket, om byggaren fick en. Databasen före 216 bortser från fältet.
-    for nyckel in ('pr_nummer', 'head_sha', 'tester', 'mjuk_varning'):
+    # H2: hur många gånger klar nekades för röda prov, och sista utskriften (kort). zeus_forsok_logga (245) läser
+    # bara namngivna fält, så databasen sparar dem först när en migration läser dem.
+    for nyckel in ('pr_nummer', 'head_sha', 'tester', 'mjuk_varning', 'prov_nekad', 'prov_rott'):
         if h.get(nyckel) is not None:
             ut[nyckel] = h[nyckel]
     return ut

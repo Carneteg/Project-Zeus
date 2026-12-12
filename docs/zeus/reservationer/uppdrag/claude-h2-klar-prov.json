@@ -6,11 +6,11 @@
   "granskare": "fristående Claude-underagent på exakt head",
   "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "cloud/projektbygge.py (klar, bygg, npm_prov, PROV_NEKAD), cloud/kravprov.py (Kravprov.forhand), cloud/projektpr.py (provkontroll i run_order), cloud/test_projektbygge.py och cloud/test_kravprov.py (H2-prov) och den här reservationen.",
-  "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI, mergad. Nästa projektorder med röda prov visar prov_nekad i försökets historik.",
+  "skrivomrade": "cloud/projektbygge.py (klar, bygg, npm_prov, PROV_NEKAD), cloud/kravprov.py (Kravprov.forhand), cloud/projektpr.py (provkontroll i run_order), cloud/forbedomning.py (forsok_utfall: prov_nekad, prov_rott), cloud/test_projektbygge.py och cloud/test_kravprov.py (H2-prov) och den här reservationen.",
+  "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI, mergad. prov_nekad och prov_rott följer med försökets utfall (forsok_utfall); databasen sparar dem först när en migration läser dem.",
   "beroenden": [],
   "kraver_tobias": "Nej: teknisk ändring i cloud/ enligt AGENTS.md punkt 4. Tobias ja till H1–H6 i planens ordning 2026-12-10.",
-  "lage": "Gren skapad 2026-12-12. discover -s cloud: 1402 OK.",
+  "lage": "Gren skapad 2026-12-12. UNDERKÄNN på bc619b5c (3 medel): rättat med säker läsning av package.json, try/except runt provkontrollen, tidsmarginal och att ett nekat klar går igenom om bygget senare når ett tak; fälten skickas vidare i forsok_utfall. discover -s cloud: 1408 OK.",
   "gren": "claude/h2-klar-prov",
   "pr": 1518
 }

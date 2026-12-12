@@ -197,6 +197,18 @@ class Flode(unittest.TestCase):
         p.write_text(p.read_text(encoding='utf-8') + '\n', encoding='utf-8')
         self.assertIn('låsta prov', kr.forhand())
 
+    def test_h2_forhand_tappat_krav_och_olast_krav(self):
+        kronor = LAS.replace('/tre badplatser/', '/kr/')
+        (self.wt / 'index.html').write_text('<p>10 kr</p>', encoding='utf-8')
+        k = Klient([{'id': 'K1', 'innehall': LAS}, {'id': 'K2', 'innehall': kronor}])
+        kr = kpm.Kravprov(KP, self.wt, node_sandbox).forbered(lambda klass, pv: k, lambda: ['anthropic', 'openai'],
+                                                               'anthropic')
+        self.assertEqual(kr.fore, {'K1': False, 'K2': True})
+        (self.wt / 'index.html').write_text('<p>tre badplatser</p>', encoding='utf-8')
+        self.assertIn('gick igenom före bygget men inte efter: K2', kr.forhand())
+        kr.olasta = ['K2']  # 441: ett upplåst krav räknas inte
+        self.assertIsNone(kr.forhand())
+
     def test_befintliga_prov_skrivs_inte_om_och_en_andring_stoppar(self):
         (self.wt / 'tests/krav').mkdir(parents=True)
         m1, m2 = kpm.markor(KP['krav'][0]), kpm.markor(KP['krav'][1])
