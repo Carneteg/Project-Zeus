@@ -460,7 +460,7 @@ export function cacheFields(u: Usage): { cache_las_tokens?: number; cache_skriv_
   return { ...(las !== undefined ? { cache_las_tokens: las } : {}), ...(skriv !== undefined ? { cache_skriv_tokens: skriv } : {}) };
 }
 
-export type Route = { ordning: number; provider: string; model: string; verktyg?: string[]; topp?: boolean; prov?: boolean };
+export type Route = { ordning: number; provider: string; model: string; verktyg?: string[]; topp?: boolean; prov?: boolean; kritiskPlats?: number };
 export type Lock = { provider: string; model: string };
 
 /** Steg 3 (187/188): en byggorder bär Zeus modellval och växeln följer det. Under bygget
@@ -499,10 +499,9 @@ export function useTopp(req: Pick<VaxelRequest, "kritisk" | "underkannanden">, t
 }
 
 /** Prov 2026-12-12 (Tobias beslutskort "Ja, två veckors prov"): kritisk planering (klass skriva, kritisk)
- *  prövar klassens förstahandsmodell före toppklassen. Underlag: blindprov på sex riktiga planer där
- *  claude-sonnet-5-5 fick högre betyg än claude-opus-5-5 till halva priset. Toppklassen (Opus först) står kvar
- *  som reserv, och ett omförsök går direkt till toppklassen: arbetaren skickar underkannanden >= 1 för ett mål med
- *  OMFORSOK_MARKOR (356/409/439) och för en omarbetning. Provet upphör av sig självt vid KRITISK_SKRIVA_PROV_TILL; därefter gäller toppklassen som förut. */
+ *  prövar klassens förstahandsmodell före toppklassen. Toppklassen står kvar som reserv, och ett omförsök går
+ *  direkt till toppklassen: arbetaren skickar underkannanden >= 1 för ett mål med OMFORSOK_MARKOR (356/409/439)
+ *  och för en omarbetning. Provet upphör av sig självt vid KRITISK_SKRIVA_PROV_TILL; därefter gäller toppklassen. */
 export const KRITISK_SKRIVA_PROV_TILL = "2026-12-26T23:00:00Z";
 export const OMFORSOK_MARKOR = "Omförsök (356)";
 
@@ -511,13 +510,21 @@ export function kritiskSkrivaProv(a: { klass: string; kritisk?: boolean; omforso
     Number.isFinite(a.nu.getTime()) && a.nu.getTime() < Date.parse(KRITISK_SKRIVA_PROV_TILL);
 }
 
-/** Toppklassen med klassens förstahandsmodell först (märkt prov) när provet gäller; annars oförändrad. */
-export function kritiskSkrivaToppar(toppar: Route[], klassRoutes: Route[], prov: boolean): Route[] {
-  if (!prov) return toppar;
-  const forsta = [...klassRoutes].sort((a, b) => a.ordning - b.ordning)[0];
-  if (!forsta) return toppar;
-  const resten = toppar.filter((t) => !(t.provider === forsta.provider && t.model === forsta.model));
-  return [{ ...forsta, ordning: 0, prov: true }, ...resten];
+/** Toppvägarna för kritisk skriva, med fast plats (kritiskPlats) som rangordningen följer före verifierad-först
+ *  (selection.ts rank). Annars kunde en verifierad billig skriva-modell gå före en toppmodell som saknar färskt
+ *  kvitto, både vid omförsök och som reserv efter provmodellen. När provet gäller ligger klassens förstahandsmodell
+ *  först (märkt prov). Andra anrop får toppvägarna oförändrade. */
+export function kritiskSkrivaToppar(
+  toppar: Route[], klassRoutes: Route[], a: { kritiskSkriva: boolean; prov: boolean },
+): Route[] {
+  if (!a.kritiskSkriva) return toppar;
+  const sorterade = [...toppar].sort((x, y) => x.ordning - y.ordning);
+  const forsta = a.prov ? [...klassRoutes].sort((x, y) => x.ordning - y.ordning)[0] : undefined;
+  const lista = forsta
+    ? [{ ...forsta, ordning: 0, prov: true },
+      ...sorterade.filter((t) => !(t.provider === forsta.provider && t.model === forsta.model))]
+    : sorterade;
+  return lista.map((r, i) => ({ ...r, kritiskPlats: i }));
 }
 
 /** Ordningen modellerna prövas i (0.8, 0.9). Ett lås för arbetsytan gäller

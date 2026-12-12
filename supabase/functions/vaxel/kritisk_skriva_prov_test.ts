@@ -25,21 +25,28 @@ Deno.test("provet gäller bara kritisk skriva, utan omförsök, före slutdatum"
   assertEquals(kritiskSkrivaProv({ klass: "skriva", kritisk: true, omforsok: false, nu: new Date(NaN) }), false);
 });
 
-Deno.test("förstahandsmodellen läggs först och märks som prov; toppklassen står kvar som reserv", () => {
-  const ut = kritiskSkrivaToppar(toppar, skriva, true);
-  assertEquals(ut.map((r) => [r.model, r.prov === true]), [
-    ["claude-sonnet-5-5", true], ["claude-opus-5-5", false], ["gpt-6-astra", false],
+const plats = (ut: Route[]) => ut.map((r) => [r.model, r.prov === true, r.kritiskPlats]);
+
+Deno.test("förstahandsmodellen läggs först och märks som prov; toppklassen står kvar som reserv i fast ordning", () => {
+  const ut = kritiskSkrivaToppar(toppar, skriva, { kritiskSkriva: true, prov: true });
+  assertEquals(plats(ut), [
+    ["claude-sonnet-5-5", true, 0], ["claude-opus-5-5", false, 1], ["gpt-6-astra", false, 2],
   ]);
 });
 
-Deno.test("utan prov är toppklassen oförändrad", () => {
-  assertEquals(kritiskSkrivaToppar(toppar, skriva, false), toppar);
-  assertEquals(kritiskSkrivaToppar(toppar, [], true), toppar);
+Deno.test("omförsök och tiden efter provet: toppklassen i fast ordning utan provmodell", () => {
+  const ut = kritiskSkrivaToppar(toppar, skriva, { kritiskSkriva: true, prov: false });
+  assertEquals(plats(ut), [["claude-opus-5-5", false, 0], ["gpt-6-astra", false, 1]]);
+});
+
+Deno.test("andra anrop får toppklassen oförändrad", () => {
+  assertEquals(kritiskSkrivaToppar(toppar, skriva, { kritiskSkriva: false, prov: false }), toppar);
 });
 
 Deno.test("förstahandsmodellen som redan finns i toppklassen dubbleras inte", () => {
-  const ut = kritiskSkrivaToppar(toppar, [{ ordning: 1, provider: "anthropic", model: "claude-opus-5-5" }], true);
-  assertEquals(ut.map((r) => [r.model, r.prov === true]), [["claude-opus-5-5", true], ["gpt-6-astra", false]]);
+  const ut = kritiskSkrivaToppar(toppar, [{ ordning: 1, provider: "anthropic", model: "claude-opus-5-5" }],
+    { kritiskSkriva: true, prov: true });
+  assertEquals(plats(ut), [["claude-opus-5-5", true, 0], ["gpt-6-astra", false, 1]]);
 });
 
 function bedomning(route: Route, reason: string, kostnad: number, eligible = true): Assessment {
@@ -49,24 +56,43 @@ function bedomning(route: Route, reason: string, kostnad: number, eligible = tru
   };
 }
 
-Deno.test("rangordningen: en overifierad provmodell går före en verifierad toppmodell", () => {
-  const sonnet: Route = { ordning: 0, provider: "anthropic", model: "claude-sonnet-5-5", topp: true, prov: true };
-  const opus: Route = { ordning: 1, provider: "anthropic", model: "claude-opus-5-5", topp: true };
+const mistral: Route = { ordning: 2, provider: "mistral", model: "mistral-small-2603" };
+
+Deno.test("rangordningen under provet: provmodell, sedan Opus utan kvitto, före en verifierad billig skriva-modell", () => {
+  const [sonnet, opus, astra] = kritiskSkrivaToppar(toppar, skriva, { kritiskSkriva: true, prov: true })
+    .map((x) => ({ ...x, topp: true }));
   const ranked = rank([
-    { route: opus, assessment: bedomning(opus, "eligible", 9) },
+    { route: mistral, assessment: bedomning(mistral, "eligible", 1) },
+    { route: astra, assessment: bedomning(astra, "eligible", 8) },
+    { route: opus, assessment: bedomning(opus, UNVERIFIED_REASON, 9) },
     { route: sonnet, assessment: bedomning(sonnet, UNVERIFIED_REASON, 4) },
   ], "seed");
-  assertEquals(ranked.map((x) => x.route.model), ["claude-sonnet-5-5", "claude-opus-5-5"]);
+  assertEquals(ranked.map((x) => x.route.model),
+    ["claude-sonnet-5-5", "claude-opus-5-5", "gpt-6-astra", "mistral-small-2603"]);
 });
 
-Deno.test("rangordningen: utan prov går den verifierade först som förut, och ett hinder gäller även provet", () => {
+Deno.test("rangordningen vid omförsök: Opus utan kvitto går före en verifierad billig skriva-modell", () => {
+  const [opus, astra] = kritiskSkrivaToppar(toppar, skriva, { kritiskSkriva: true, prov: false })
+    .map((x) => ({ ...x, topp: true }));
+  const sonnet = skriva[1];
+  const ranked = rank([
+    { route: mistral, assessment: bedomning(mistral, "eligible", 1) },
+    { route: sonnet, assessment: bedomning(sonnet, "eligible", 4) },
+    { route: astra, assessment: bedomning(astra, UNVERIFIED_REASON, 8) },
+    { route: opus, assessment: bedomning(opus, UNVERIFIED_REASON, 9) },
+  ], "seed");
+  assertEquals(ranked.map((x) => x.route.model),
+    ["claude-opus-5-5", "gpt-6-astra", "mistral-small-2603", "claude-sonnet-5-5"]);
+});
+
+Deno.test("rangordningen: utan fast plats går den verifierade först som förut, och ett hinder gäller även provet", () => {
   const sonnet: Route = { ordning: 0, provider: "anthropic", model: "claude-sonnet-5-5", topp: true };
   const opus: Route = { ordning: 1, provider: "anthropic", model: "claude-opus-5-5", topp: true };
   assertEquals(rank([
     { route: opus, assessment: bedomning(opus, "eligible", 9) },
     { route: sonnet, assessment: bedomning(sonnet, UNVERIFIED_REASON, 4) },
   ], "seed").map((x) => x.route.model), ["claude-opus-5-5", "claude-sonnet-5-5"]);
-  const provMedHinder: Route = { ...sonnet, prov: true };
+  const provMedHinder: Route = { ...sonnet, prov: true, kritiskPlats: 0 };
   assertEquals(rank([
     { route: opus, assessment: bedomning(opus, "eligible", 9) },
     { route: provMedHinder, assessment: bedomning(provMedHinder, "active_key_missing", 4, false) },

@@ -313,8 +313,10 @@ Deno.serve(async (req: Request) => {
     // Prov 2026-12-12: kritisk planering prövar skriva-klassens förstahandsmodell före toppklassen (core.ts).
     // Ett omförsök (arbetaren skickar underkannanden >= 1, också efter ett nekat planförslag) går direkt till toppklassen.
     const toppRoutes = topp
-      ? kritiskSkrivaToppar(await routing("topp"), routes,
-          kritiskSkrivaProv({klass:r.klass, kritisk:r.kritisk, omforsok:(r.underkannanden ?? 0) >= 1, nu:new Date()}))
+      ? kritiskSkrivaToppar(await routing("topp"), routes, {
+          kritiskSkriva: r.klass === "skriva" && r.kritisk === true,
+          prov: kritiskSkrivaProv({klass:r.klass, kritisk:r.kritisk, omforsok:(r.underkannanden ?? 0) >= 1, nu:new Date()}),
+        })
       : [];
     const now = encodeURIComponent(new Date().toISOString());
     const locks = await db(`zeus_model_locks?workspace_id=eq.${wsId}&giltig_till=gt.${now}&select=klass,provider,model`) as

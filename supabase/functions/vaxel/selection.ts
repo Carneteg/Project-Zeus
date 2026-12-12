@@ -143,11 +143,13 @@ function tie(seed: string, route: Route): number {
   return n;
 }
 export function rank(candidates: {route: Route; assessment: Assessment}[], seed: string) {
-  // Prov 2026-12-12 (core.ts kritiskSkrivaProv): provets förstahandsmodell räknas som verifierad i rangordningen, så
-  // att den får första anropet; alla hinder i assess (nyckel, pris, last, ostörd senaste körning) gäller oförändrat.
-  const verified=(x: {route: Route; assessment: Assessment})=>Number(x.route.prov===true || x.assessment.reason!==UNVERIFIED_REASON);
+  // Kritisk skriva (core.ts kritiskSkrivaToppar): toppvägarna har en fast plats och går före övriga kandidater i den
+  // ordningen, också utan färskt kvitto; alla hinder i assess (nyckel, pris, last, ostörd senaste körning) gäller.
+  const plats=(x: {route: Route})=>typeof x.route.kritiskPlats==="number"?x.route.kritiskPlats:Number.POSITIVE_INFINITY;
+  const verified=(x: {route: Route; assessment: Assessment})=>Number(x.assessment.reason!==UNVERIFIED_REASON);
   // Verifierade först, också före en obekräftad toppmodell (Codex/Qodo på #785); toppen går först inom varje nivå.
   return candidates.filter(x=>x.assessment.eligible).sort((a,b)=>
+    (plats(a)===plats(b)?0:plats(a)<plats(b)?-1:1) ||
     verified(b)-verified(a) ||
     Number(b.route.topp === true)-Number(a.route.topp === true) ||
     a.assessment.expected_cost_sek!-b.assessment.expected_cost_sek! ||

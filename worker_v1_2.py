@@ -2837,7 +2837,7 @@ PROJEKTLEDARE_KRITISKT_HUVUD = re.compile(
     r"\[PROJEKTLEDARE ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\] \[KRITISK\](?: |$)")
 
 
-OMFORSOK_MARKOR = "Omförsök (356)"
+OMFORSOK_MARKOR = "\n\nOmförsök (356): "
 
 
 def kritiskt_mal(goal):
@@ -3210,7 +3210,7 @@ def make_vaxel_client(client, task, exekverare=None):
             byggplan = bool(BYGGPLAN_HUVUD.match(task["goal"]))
             vaxel.kritisk_kontroll = lambda: kritisk_tillaten(client, slug, byggplan)
         # Prov 2026-12-12 (Växeln core.ts kritiskSkrivaProv): ett omförsök efter ett nekat eller stoppat planförslag
-        # ("Omförsök (356)" i målet) räknas som ett underkänt försök, så att Växeln går direkt till toppklassen.
+        # (stycket "Omförsök (356): " som 356/409 lägger till i målet) räknas som ett underkänt försök, så att Växeln går direkt till toppklassen.
         if OMFORSOK_MARKOR in task["goal"] and not vaxel.underkannanden:
             vaxel.underkannanden = 1
     return vaxel

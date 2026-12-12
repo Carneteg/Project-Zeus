@@ -30,6 +30,11 @@ class OmforsokTillToppklassen(Fabrik):
         c = worker.make_vaxel_client(self.db, {"id": TASK, "workspace_id": WS, "goal": goal})
         self.assertNotIn("underkannanden", c.body({"max_tokens": 10, "messages": []}))
 
+    def test_markoren_mitt_i_texten_ger_inget_underkannande(self):
+        goal = BYGGPLAN + " Citerad text: Omförsök (356): något."
+        c = worker.make_vaxel_client(self.db, {"id": TASK, "workspace_id": WS, "goal": goal})
+        self.assertNotIn("underkannanden", c.body({"max_tokens": 10, "messages": []}))
+
 
 if __name__ == "__main__":
     unittest.main()
