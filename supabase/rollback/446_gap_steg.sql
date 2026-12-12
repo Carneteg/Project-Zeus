@@ -4,14 +4,14 @@ declare
   f text := pg_get_functiondef('public.zeus_byggplan_foresla(uuid,jsonb,text,uuid)'::regprocedure);
   o text := pg_get_functiondef('public.zeus_byggdel_omplanera(uuid,uuid,jsonb)'::regprocedure);
 begin
-  if md5(f) <> 'a1932410b1c8e6604ea58049375e7513' or md5(o) <> '8cfaf6561790d5995f2bb138b94443e3'
+  if md5(f) <> 'ca9d927dc3df272f2509d06bff1c47cd' or md5(o) <> '8cfaf6561790d5995f2bb138b94443e3'
      or md5(pg_get_functiondef('public.zeus_gap_steg_446(uuid,jsonb,jsonb)'::regprocedure))
         is distinct from '3e481fa231d4af3fd882a4147b822fed'
      or md5(pg_get_functiondef('public.zeus_selftest_gap_steg_446()'::regprocedure))
-        is distinct from 'a9196c4f5dc730cbcf0f4b4988112819' then
+        is distinct from '04272ca9e7bb2438f06ddb484f5c66a3' then
     raise exception '446: oväntad källa, avbryter återställningen';
   end if;
-  execute replace(f, E'\n  perform zeus_gap_steg_446(p_projekt, p_delar, p_delar);', '');
+  execute replace(f, E'\n  perform zeus_gap_steg_446(p_projekt, case when p_task is not null then p_delar end, p_delar);', '');
   execute replace(o,
 $del$    perform zeus_gap_steg_446(pl.project_id, pl.delar, jsonb_build_array(gammal));
     ny := jsonb_strip_nulls(jsonb_build_object(

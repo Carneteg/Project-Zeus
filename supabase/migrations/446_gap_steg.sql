@@ -16,7 +16,9 @@ end $fore446$;
 
 -- Med målprofil ska även en plan som helt saknar nyckeln nekas. Utan profil
 -- har äldre projekt, självbygge och rökprov inget gap att hänvisa till.
--- Så snart ett steg anges i en plan gäller kravet för samtliga nya delar.
+-- Vid modellförslag gäller kravet även om bara en del anger ett steg.
+-- Äldre direktförslag utan uppdrag (237:s import) har ibland steg på enstaka
+-- delar. Profilen och föregångaren kontrolleras även för dessa direktförslag.
 create function public.zeus_gap_steg_446(p_projekt uuid, p_plan jsonb, p_delar jsonb)
 returns void language plpgsql stable set search_path = public, pg_temp as $fn$
 declare
@@ -58,7 +60,7 @@ declare
 begin
   execute replace(f, '  summa := zeus_byggplan_kontroll(p_delar);',
 $plan$  summa := zeus_byggplan_kontroll(p_delar);
-  perform zeus_gap_steg_446(p_projekt, p_delar, p_delar);$plan$);
+  perform zeus_gap_steg_446(p_projekt, case when p_task is not null then p_delar end, p_delar);$plan$);
   -- Läs steget från den låsta planens del med samma nr, aldrig från modellsvar.
   execute replace(o, '    ny := jsonb_strip_nulls(jsonb_build_object(',
 $del$    perform zeus_gap_steg_446(pl.project_id, pl.delar, jsonb_build_array(gammal));
@@ -88,7 +90,7 @@ begin
   end loop;
   test := '211 och 250 har väntad källa, 250 ärver gap_steg före planens sha256';
   ok := md5(pg_get_functiondef('public.zeus_byggplan_foresla(uuid,jsonb,text,uuid)'::regprocedure))
-          = 'a1932410b1c8e6604ea58049375e7513'
+          = 'ca9d927dc3df272f2509d06bff1c47cd'
     and md5(pg_get_functiondef('public.zeus_byggdel_omplanera(uuid,uuid,jsonb)'::regprocedure))
           = '8cfaf6561790d5995f2bb138b94443e3';
   detalj := '211/250'; return next;
