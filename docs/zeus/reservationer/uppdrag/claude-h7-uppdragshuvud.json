@@ -1,0 +1,16 @@
+{
+  "id": "claude-h7-uppdragshuvud",
+  "vad": "H7 (a) i docs/zeus/HARNESS-PLAN.md: prov utan modell av varje uppdragshuvud som migrationerna skriver. Varje huvud måste ha en sort (projekt, roll eller zeus), och molnadapterns tillägg (cloud_runtime.zeus_kontext) prövas mot sorten: rätt avgränsning och rätt leveranssätt. Hade fångat rollfelet i #1484 utan modellanrop.",
+  "kedjesteg": "H7 (torrkörning före påslag)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "cloud/test_uppdragshuvud_h7.py (ny) och den här reservationen.",
+  "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI, mergad.",
+  "beroenden": [],
+  "kraver_tobias": "Nej: nytt prov i cloud/ enligt AGENTS.md punkt 4 (GODKÄNN, grön CI). Tobias ja till H7 2026-12-11.",
+  "lage": "Gren skapad 2026-12-12. Mutationsprov: tas rollhuvudet bort ur PROJEKTBUNDET_MAL faller 10 kontroller. Hittade tre vilande huvuden (KANVASFRÅGA, KANVASOMDIRIGERA, MILJÖFEL) som får Zeus-briefen; inget sådant uppdrag har lagts i G0.",
+  "gren": "claude/h7-uppdragshuvud",
+  "pr": 1515
+}
