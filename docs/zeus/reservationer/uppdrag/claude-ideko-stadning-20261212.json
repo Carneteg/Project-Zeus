@@ -1,0 +1,16 @@
+{
+  "id": "claude-ideko-stadning-20261212",
+  "vad": "Rätta statusen i den delade filen docs/zeus/IDEKO.md (anmäld här): parkerade rader som redan är mergade blir klar (2, 3, 32, 34, 38–44), övriga parkerade och obsoleta blir avfärdad med noten arkiverad (1, 4–8, 10, 16, 26–31, 33, 35–37). Inga rader tas bort och inga grenar raderas. Tobias ja förs in i AGARBESLUT.",
+  "kedjesteg": "undantag (bokföring av idékön enligt IDEKO regel 6; flyttar inget kedjesteg)",
+  "byggare": "claude",
+  "gren": "claude/ideko-stadning-20261212",
+  "pr": 1502,
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/IDEKO.md (delad), docs/zeus/AGARBESLUT.md (styrfil, Tobias mergar), docs/zeus/reservationer/uppdrag/claude-ideko-stadning-20261212.json",
+  "klart": "Mergad på main; varje ändrad rad har status klar med PR och squash, eller avfärdad med skäl.",
+  "beroenden": "Inga.",
+  "kraver_tobias": "Ja: merge, eftersom AGARBESLUT är styrfil.",
+  "lage": "Tobias 2026-12-11 07:46 UTC: \"ja till 1 och 2\"."
+}

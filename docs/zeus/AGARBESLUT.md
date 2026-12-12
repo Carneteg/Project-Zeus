@@ -1333,6 +1333,6 @@ Beslutet: när Tobias har godkänt ett produktförslag (migration 431) behöver 
 
 Källa: Tobias i projektets tråd "Värdera parkerade punkter i idékön" 2026-12-11 08:46 svensk tid (07:46 UTC), som svar på analysens topp 3, ordagrant: "ja till 1 och 2".
 
-- Punkt 1 var att rätta statusen i [IDEKO.md](IDEKO.md): de elva parkerade rader som redan är mergade (2, 3, 32, 34, 38–44) blir klar, och övriga parkerade och obsoleta rader (1, 4–8, 10, 16, 26–31, 33, 35–37) blir avfärdad med noten arkiverad. Grenarna bevaras och inga rader tas bort (IDEKO regel 6).
-- Punkt 2 var att pröva en billigare modell för kritisk planering (klass skriva, kritisk) mot provsamlingen i `tests/vaxel-eval/` (idékö 42) innan routningen ändras. Ett ja till provet är inte ett ja till att ändra routningen.
-- Start efter frysningen, från 2026-12-12.
+- *Claudes beskrivning av analysens förslag, som svaret gällde:* punkt 1 var att rätta statusen i [IDEKO.md](IDEKO.md): de elva parkerade rader som redan är mergade (2, 3, 32, 34, 38–44) blir klar, och övriga parkerade och obsoleta rader (1, 4–8, 10, 16, 26–31, 33, 35–37) blir avfärdad med noten arkiverad. Grenarna bevaras och inga rader tas bort (IDEKO regel 6).
+- *Claudes beskrivning:* punkt 2 var att pröva en billigare modell för kritisk planering (klass skriva, kritisk) mot provsamlingen i `tests/vaxel-eval/` (idékö 42) innan routningen ändras. Ett ja till provet är inte ett ja till att ändra routningen.
+- *Koordinatorns och Claudes tolkning:* start efter frysningen, från 2026-12-12.

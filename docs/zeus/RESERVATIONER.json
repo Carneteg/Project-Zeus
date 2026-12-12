@@ -2363,38 +2363,6 @@
       "lage": "Tobias 2026-11-29: \"jag vill ha en company map med vad all mina agenter gör\". K6 är Cursors rad i byggplanen med Claude som reserv; Claude bygger på Tobias begäran. Status i BYGGPLAN.json lämnas åt Cursor. PR #1168 (utkast); rättad efter granskningen av 8efcf78b (GODKÄNN EFTER RÄTTNING): 200 tecken räknas som char_length, och en rad i fel form märker bara sin egen ruta.",
       "gren": "claude/k6-company-map",
       "pr": 1168
-    },
-    {
-      "id": "claude-ideko-stadning-20261212",
-      "vad": "Rätta statusen i den delade filen docs/zeus/IDEKO.md (anmäld här): parkerade rader som redan är mergade blir klar (2, 3, 32, 34, 38–44), övriga parkerade och obsoleta blir avfärdad med noten arkiverad (1, 4–8, 10, 16, 26–31, 33, 35–37). Inga rader tas bort och inga grenar raderas. Tobias ja förs in i AGARBESLUT.",
-      "kedjesteg": "undantag (bokföring av idékön enligt IDEKO regel 6; flyttar inget kedjesteg)",
-      "byggare": "claude",
-      "gren": "claude/ideko-stadning-20261212",
-      "pr": null,
-      "granskare": "fristående granskare utan byggarens kontext",
-      "reserv": "codex",
-      "status": "pågår",
-      "skrivomrade": "docs/zeus/IDEKO.md (delad), docs/zeus/AGARBESLUT.md (styrfil, Tobias mergar), docs/zeus/RESERVATIONER.json (egna rader)",
-      "klart": "Mergad på main; varje ändrad rad har status klar med PR och squash, eller avfärdad med skäl.",
-      "beroenden": "Inga.",
-      "kraver_tobias": "Ja: merge, eftersom AGARBESLUT är styrfil.",
-      "lage": "Tobias 2026-12-11 07:46 UTC: \"ja till 1 och 2\"."
-    },
-    {
-      "id": "claude-vaxel-eval-kritisk-planering-20261212",
-      "vad": "Utöka tests/vaxel-eval (idékö 42) med fall för kritisk planering (klass skriva, kritisk, steg 1) och jämför Opus mot billigare modellfamiljer på inspelade svar. Ändrar ingen routning; resultatet går till Tobias före varje routningsändring.",
-      "kedjesteg": "M3 (Växeln: lägsta kostnad per godkänt resultat)",
-      "byggare": "claude",
-      "gren": "claude/vaxel-eval-kritisk-planering-20261212",
-      "pr": null,
-      "granskare": "fristående granskare utan byggarens kontext",
-      "reserv": "codex",
-      "status": "reserverad",
-      "skrivomrade": "tests/vaxel-eval/** , docs/zeus/RESERVATIONER.json (egen rad)",
-      "klart": "Mergad provsamling med inspelade svar och en jämförelse av kvalitet och kostnad per familj.",
-      "beroenden": "Inga migrationer.",
-      "kraver_tobias": "Nej för provet; ja för en senare routningsändring som påverkar kostnad.",
-      "lage": "Tobias 2026-12-11 07:46 UTC: \"ja till 1 och 2\" (punkt 2)."
     }
   ]
 }
