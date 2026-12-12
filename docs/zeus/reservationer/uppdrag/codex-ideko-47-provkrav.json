@@ -1,0 +1,15 @@
+{
+  "id": "codex-ideko-47-provkrav",
+  "vad": "Idékö 47, #1522. Rätta falskt formulärkrav för Vatten PR 16.",
+  "kedjesteg": "K4 (leveranskvitto, C8)",
+  "byggare": "codex",
+  "granskare": "Fristående OpenAI-underagent på exakt head",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/445_bevarandekrav.sql, supabase/rollback/445_bevarandekrav.sql, supabase/migrations/vantar/445.json, tests/db/bevarandekrav_445.sql, docs/zeus/reservationer/migrationer/445.json, docs/zeus/reservationer/uppdrag/codex-ideko-47-provkrav.json",
+  "klart": "PG16 visar rätt krav för Vatten och nya formulär. Mergad och verifierad i drift.",
+  "beroenden": ["437"],
+  "kraver_tobias": "Enligt AGENTS.md och DRIFT.md.",
+  "lage": "Byggs isolerat. Inget påslag av 437.",
+  "gren": "codex/ideko-47-provkrav",
+  "pr": null
+}

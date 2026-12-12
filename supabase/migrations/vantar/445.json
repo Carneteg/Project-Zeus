@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Idékö 47 (#1522), efter 437. Ändrar endast ordtolkningen i zeus_order_provkrav_400(uuid) efter kontroll av driftens funktionsdefinition. Två interna funktioner utan API-rättigheter. Inga ändrade rader eller inställningar. Separat införande från påslag av 437. select * from zeus_selftest_bevarandekrav_445(); väntat 4/4. Återställning i supabase/rollback/445_bevarandekrav.sql före eventuell återställning av 437."
+}
