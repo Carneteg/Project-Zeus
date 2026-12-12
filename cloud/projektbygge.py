@@ -61,6 +61,7 @@ ORDERDIR = 'docs/zeus/orders/'
 JOURNAL = 'docs/zeus/BYGGJOURNAL.md'
 MAX_JOURNAL = 24_000        # tecken av journalen som skickas med ordern (slutet behålls)
 JOURNAL_NEKAD = 2           # klar utan uppdaterad journal innan bygget stoppas
+PROV_NEKAD = 3              # H2: gånger klar nekas för röda prov; sedan går klar igenom och CI/435 dömer som förut
 # Fast med digest: en flyttad tagg får inte ändra vad som kör orderns kod.
 IMAGE = 'node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da'
 INSTALL = ('npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund')
@@ -342,6 +343,25 @@ def run_in_sandbox(workdir, command, *, network=False, timeout=KOMMANDO_TID, run
     return code, text
 
 
+NPM_STANDARD_TEST = 'no test specified'
+
+
+def npm_prov(root, sandbox=run_in_sandbox):
+    """H2: kör `npm test` i containern utan nät. None när package.json saknar ett testskript (eller har npm:s
+    standardskript) eller när proven är gröna, annars slutkoden och utskriften."""
+    try:
+        paket = json.loads((Path(root) / 'package.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    skript = (paket.get('scripts') or {}).get('test') if isinstance(paket, dict) else None
+    if not isinstance(skript, str) or not skript.strip() or NPM_STANDARD_TEST in skript:
+        return None
+    code, out = sandbox(root, ['sh', '-c', 'npm test'])
+    if code == 0:
+        return None
+    return f'npm test: slutkod {code}\n{out}'
+
+
 # ---------------------------------------------------------------- växeln
 
 class Vaxel:
@@ -424,7 +444,9 @@ TOOLS = [
      'input_schema': {'type': 'object', 'properties': {'kommando': {'type': 'string'}}, 'required': ['kommando']}},
     {'name': 'install', 'description': 'Installera beroenden enligt package-lock.json (npm ci utan installationsskript).',
      'input_schema': {'type': 'object', 'properties': {}, 'required': []}},
-    {'name': 'klar', 'description': 'Ordern är byggd, provad och står i byggjournalen. Avslutar bygget.',
+    {'name': 'klar', 'description': 'Ordern är byggd och står i byggjournalen. Avslutar bygget. Har ordern prov '
+                                    '(npm test och orderns låsta kravprov i tests/krav/) kör Zeus dem först; är '
+                                    'något rött nekas klar med utskriften, så att du kan rätta koden.',
      'input_schema': {'type': 'object', 'properties': {'sammanfattning': {'type': 'string'}},
                       'required': ['sammanfattning']}},
     {'name': 'blockerad', 'description': 'Ordern går inte att bygga som den står. Avslutar bygget utan ändringar '
@@ -678,7 +700,7 @@ def import_md(imp):
 
 
 def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=time.monotonic, deadline_s=900,
-         tidigare=None, tak=None, skydd=None, brief=None, journal=JOURNAL, importkontext=None):
+         tidigare=None, tak=None, skydd=None, brief=None, journal=JOURNAL, importkontext=None, provkontroll=None):
     """Kör byggaren tills den anropar klar, budgeten tar slut, varven tar slut eller tiden går ut.
     Returnerar {'klar': bool, 'sammanfattning', 'orsak', 'varv', 'kostnad_sek', 'verktyg', 'mjuk_varning'}.
 
@@ -691,7 +713,12 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
 
     252: ett kostnadstak på OBEGRANSAD_SEK eller mer (databasen utan småtak) betyder inget kostnadstak, och bygget
     stoppas då inte heller vid orderns budget. Tids- och stegtaket gäller som förut, och växeln prövar det
-    gemensamma månadstaket vid varje anrop."""
+    gemensamma månadstaket vid varje anrop.
+
+    H2 (docs/zeus/HARNESS-PLAN.md): provkontroll() körs när byggaren anropar klar och journalen är uppdaterad. Den
+    ger None när proven är gröna, annars utskriften. Rött nekar klar med utskriften högst PROV_NEKAD gånger; därefter
+    går klar igenom och CI och 435 dömer som förut. Inget nytt stopp, bara chansen att rätta i samma försök. Utfallet
+    får 'prov_nekad' (antal nekanden) och 'prov_rott' (sista utskriften, kort) när proven inte blev gröna."""
     tak_sek = tak_min = tak_steg = None
     obegransad = utan_penningtak(tak)
     if isinstance(tak, dict):
@@ -710,12 +737,18 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
     messages = [{'role': 'user', 'content': import_md(importkontext) + brief_md(brief) + order_md(order)
                  + journal_md(order, fore, journal) + fore_forsok
                  + '\nBörja med att läsa repot.'}]
-    paminnelser = avklippta = journal_nekad = 0
+    paminnelser = avklippta = journal_nekad = prov_nekad = 0
+    prov_rott = None
     verktyg = {}
     varning = None
 
     def ut(*a):
-        return {**_utfall(*a), 'mjuk_varning': varning}
+        u = {**_utfall(*a), 'mjuk_varning': varning}
+        if prov_nekad:
+            u['prov_nekad'] = prov_nekad
+        if prov_rott is not None:
+            u['prov_rott'] = prov_rott
+        return u
 
     for varv in range(1, max_varv + 1):
         if tak_sek is not None and client.total_sek >= tak_sek:
@@ -780,6 +813,16 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
                     return ut(False, None, f'byggaren uppdaterade inte byggjournalen {journal}', varv, client, verktyg)
                 text, s = (f'nekad: lägg först till avsnittet `{journal_rubrik(order)} <titel>` sist i {journal} '
                            '(vad som byggdes, filer, beslut, hur det provas, vad nästa del behöver veta), anropa sedan klar'), None
+            elif s and provkontroll is not None and prov_nekad < PROV_NEKAD:
+                fel = provkontroll()
+                if fel:
+                    prov_nekad += 1
+                    prov_rott = str(fel)[:300]
+                    text, s = ('nekad: proven är inte gröna (' + str(prov_nekad) + ' av ' + str(PROV_NEKAD)
+                               + '). Rätta koden, inte de låsta proven i tests/krav/, och anropa klar igen.\n'
+                               + str(fel)[:3000]), None
+                else:
+                    prov_rott = None
             results.append({'type': 'tool_result', 'tool_use_id': c.get('id'), 'content': text})
             klar = klar or s
         messages.append({'role': 'user', 'content': results})

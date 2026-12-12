@@ -1,0 +1,16 @@
+{
+  "id": "claude-h2-klar-prov",
+  "vad": "H2 i docs/zeus/HARNESS-PLAN.md: när byggaren anropar klar i projektvägen kör Zeus först npm test och orderns låsta kravprov (435). Rött nekar klar med utskriften högst tre gånger så att byggaren kan rätta i samma försök; därefter går klar igenom och CI och 435 dömer som förut. Inget nytt stopp.",
+  "kedjesteg": "H2 (byggarens klar kräver gröna prov)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "cloud/projektbygge.py (klar, bygg, npm_prov, PROV_NEKAD), cloud/kravprov.py (Kravprov.forhand), cloud/projektpr.py (provkontroll i run_order), cloud/test_projektbygge.py och cloud/test_kravprov.py (H2-prov) och den här reservationen.",
+  "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI, mergad. Nästa projektorder med röda prov visar prov_nekad i försökets historik.",
+  "beroenden": [],
+  "kraver_tobias": "Nej: teknisk ändring i cloud/ enligt AGENTS.md punkt 4. Tobias ja till H1–H6 i planens ordning 2026-12-10.",
+  "lage": "Gren skapad 2026-12-12. discover -s cloud: 1402 OK.",
+  "gren": "claude/h2-klar-prov",
+  "pr": null
+}
