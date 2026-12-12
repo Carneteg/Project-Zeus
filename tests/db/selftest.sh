@@ -549,6 +549,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 437 (flödesprov bakom spärren) kontrollerar md5 för tre av 400:s funktioner och kräver 400, som prövas sist; den
   # prövas på 400:s driftlika bas i slutprovet (tests/db/flodesprov_437.sh).
   if [ "$(basename "$f")" = "437_flodesprov.sql" ]; then continue; fi
+  # 445 kräver 437 och provas direkt efter den i flodesprov_437.sh.
+  if [ "$(basename "$f")" = "445_bevarandekrav.sql" ]; then continue; fi
   # 423 (supportens bugg till verifierad rättning) bygger på 415 och 417 och prövas på en egen driftlik bas i slutprovet
   # (tests/db/support_rattning_423.sh).
   if [ "$(basename "$f")" = "423_support_rattning.sql" ]; then continue; fi
