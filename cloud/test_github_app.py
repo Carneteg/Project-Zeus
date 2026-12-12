@@ -1,10 +1,13 @@
 """186: GitHub App installation token for the projects' own organisation."""
 import base64
+import contextlib
+import io
 import json
 import subprocess
 import tempfile
 import os
 import unittest
+from unittest import mock
 
 from cloud.github_app import AppTokenError, app_jwt, installation_token
 
@@ -66,6 +69,59 @@ class GitHubAppTests(unittest.TestCase):
             installation_token('zeus-projekt', '12345', KEY, request=request, sign=fake_sign)
         self.assertNotIn('Bearer', str(e.exception))
         self.assertIsNone(e.exception.__cause__)
+
+    def test_installation_diagnostics_are_specific_safe_and_keep_error_contract(self):
+        secret = 'SENSITIVE-URL-KEY-TOKEN-RESPONSE'
+        ok = json.dumps({'id': 55, 'account': {'login': 'zeus-projekt'}}).encode()
+        cases = (
+            ('lookup-404', [(404, secret.encode())], 'stage=lookup kind=http status=404'),
+            ('lookup-malformed', [(200, secret.encode())], 'stage=lookup kind=response status=200'),
+            ('token-403', [(200, ok), (403, secret.encode())], 'stage=token kind=http status=403'),
+            ('lookup-timeout', [TimeoutError(secret)], 'stage=lookup kind=transport status=unknown'),
+            ('token-timeout', [(200, ok), TimeoutError(secret)], 'stage=token kind=transport status=unknown'),
+            ('token-malformed', [(200, ok), (201, secret.encode())], 'stage=token kind=response status=201'),
+        )
+        for name, replies, expected in cases:
+            with self.subTest(case=name):
+                pending = iter(replies)
+
+                def request(*args, **kwargs):
+                    response = next(pending)
+                    if isinstance(response, Exception):
+                        raise response
+                    return response
+
+                log = io.StringIO()
+                with contextlib.redirect_stderr(log), self.assertRaises(AppTokenError) as e:
+                    installation_token('zeus-projekt', '12345', KEY, request=request,
+                                       sign=fake_sign, now=1000)
+                self.assertEqual(str(e.exception), 'installation')
+                self.assertIsNone(e.exception.__cause__)
+                self.assertIn(expected, log.getvalue())
+                for hidden in (secret, KEY, 'Bearer', 'api.github.com'):
+                    self.assertNotIn(hidden, log.getvalue())
+
+    def test_diagnostic_stream_failure_preserves_error_but_not_baseexception(self):
+        def request(*args, **kwargs):
+            return 404, b'{}'
+
+        class BrokenLog:
+            def __init__(self, error):
+                self.error = error
+
+            def write(self, _message):
+                raise self.error
+
+        for error in (ValueError('closed'), OSError('broken'), RuntimeError('bad stream')):
+            with self.subTest(error=type(error).__name__), mock.patch('sys.stderr', BrokenLog(error)):
+                with self.assertRaises(AppTokenError) as caught:
+                    installation_token('zeus-projekt', '12345', KEY, request=request,
+                                       sign=fake_sign, now=1000)
+                self.assertEqual(str(caught.exception), 'installation')
+        with mock.patch('sys.stderr', BrokenLog(KeyboardInterrupt())):
+            with self.assertRaises(KeyboardInterrupt):
+                installation_token('zeus-projekt', '12345', KEY, request=request,
+                                   sign=fake_sign, now=1000)
 
     def test_real_openssl_signature_verifies(self):
         with tempfile.TemporaryDirectory() as d:

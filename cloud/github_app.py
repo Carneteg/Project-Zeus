@@ -17,6 +17,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -44,6 +45,15 @@ LIVE_PUSH_PERMISSIONS = {'contents': 'write', 'metadata': 'read'}
 
 class AppTokenError(Exception):
     """Carries no provider message, key or token."""
+
+
+def _installation_diagnostic(stage, kind, status):
+    """Emit only fixed labels and a validated HTTP status, never provider data."""
+    code = str(status) if type(status) is int and 100 <= status <= 599 else 'unknown'
+    try:
+        print(f'GitHub App installation: stage={stage} kind={kind} status={code}', file=sys.stderr)
+    except Exception:  # noqa: BLE001  Diagnostic failures must not replace the original failure.
+        pass  # An unavailable log stream must not change the original error contract.
 
 
 def _b64(data):
@@ -103,26 +113,37 @@ def installation_token(org, app_id, key_pem, *, permissions=None, repositories=N
     headers = {'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json',
                'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Zeus-byggare',
                'Content-Type': 'application/json'}
+    stage, kind, status = 'lookup', 'transport', None
     try:
         status, raw = request('api.github.com', '/orgs/' + org + '/installation', headers, 65536, method='GET')
+        kind = 'http'
+        if status != 200:
+            raise ValueError()
+        kind = 'response'
         value = json.loads(raw)
         installation = value.get('id') if isinstance(value, dict) else None
         account = (value.get('account') or {}).get('login') if isinstance(value, dict) else None
-        if status != 200 or type(installation) is not int or installation <= 0 or account != org:
+        if type(installation) is not int or installation <= 0 or account != org:
             raise ValueError()
         body = {'permissions': perms}
         if repositories is not None:
             body['repositories'] = repositories
+        stage, kind, status = 'token', 'transport', None
         status, raw = request('api.github.com', '/app/installations/' + str(installation) + '/access_tokens',
                               headers, 65536, method='POST', body=json.dumps(body).encode())
+        kind = 'http'
+        if status != 201:
+            raise ValueError()
+        kind = 'response'
         value = json.loads(raw)
         result = value.get('token') if isinstance(value, dict) else None
-        if status != 201 or not isinstance(result, str) or not 20 <= len(result) <= 512:
+        if not isinstance(result, str) or not 20 <= len(result) <= 512:
             raise ValueError()
         return result
     except AppTokenError:
         raise
     except Exception:
+        _installation_diagnostic(stage, kind, status)
         raise AppTokenError('installation') from None
 
 

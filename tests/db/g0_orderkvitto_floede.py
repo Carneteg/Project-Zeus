@@ -240,6 +240,16 @@ def prove_product_order(case, fixture, repo, plan, order, job, *, webbprov=(),
 def prove_cases(db, fixture, github, plan, order, job, directory):
     admin = type(db)(db.container, "postgres")
     assert db.name == "zeus_selftest_g0_med_produkttester_order"
+    from tests.db.g0_orderkvitto_appfel import prove_app_failure
+    for variant in ("lookup", "token"):
+        name = db.name + "_app_" + variant
+        admin.execute(f"create database {name} template {db.name};")
+        try:
+            admin.execute(f"alter database {name} set zeus.g0_fixture='local-only';")
+            case = type(db)(db.container, name)
+            prove_app_failure(case, fixture, github, plan, order, job, variant)
+        finally:
+            admin.execute(f"drop database {name};")
     for variant in ("rod", "gron"):
         name = db.name + "_" + variant
         admin.execute(f"create database {name} template {db.name};")
