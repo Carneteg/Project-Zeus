@@ -1,0 +1,16 @@
+{
+  "pr": null,
+  "id": "codex-ideko-46-gap",
+  "vad": "Idékö 46, #1523. Validera gap_steg i nya byggplaner med gap och bevara källsteget vid omplanering.",
+  "kedjesteg": "K4 (Vatten, plan till byggorder)",
+  "byggare": "codex",
+  "granskare": "Fristående underagent från OpenAI på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/446_gap_steg.sql, supabase/migrations/vantar/446.json, supabase/rollback/446_gap_steg.sql, tests/db/gap_steg_446.sql, tests/test_migration_446.py, docs/zeus/reservationer/migrationer/446.json, docs/zeus/reservationer/uppdrag/codex-ideko-46-gap.json",
+  "klart": "Grön PG16-regression för Vatten v5 del 4, granskad och mergad PR, verifierat driftkvitto.",
+  "beroenden": [],
+  "kraver_tobias": "Enligt AGENTS.md och driftklassningen.",
+  "lage": "Tobias 2026-12-12, #1523. Ingen ändring av befintliga planer i migrationen.",
+  "gren": "codex/ideko-46-gap"
+}

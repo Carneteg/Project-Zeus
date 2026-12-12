@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Idékö 46, #1523. Kräver 211, 237 och 250. zeus_byggplan_foresla kontrollerar alla delar för projekt med gällande målprofil eller utkast samt för planer som anger gap_steg. zeus_byggdel_omplanera behåller föregångarens steg. Inga ändringar av befintliga rader eller rättigheter. Nya interna funktioner zeus_gap_steg_446 och zeus_selftest_gap_steg_446. Självtest select * from zeus_selftest_gap_steg_446() ger 9/9. PG16-prov i tests/db/gap_steg_446.sql på 356 med 446. Återställning supabase/rollback/446_gap_steg.sql i en transaktion. Invänta driftklassning och driftbeslut."
+}
