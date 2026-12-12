@@ -510,6 +510,13 @@ export function kritiskSkrivaProv(a: { klass: string; kritisk?: boolean; omforso
     Number.isFinite(a.nu.getTime()) && a.nu.getTime() < Date.parse(KRITISK_SKRIVA_PROV_TILL);
 }
 
+/** Fast plats för toppvägarna gäller kritisk skriva under provtiden (också omförsök). Efter KRITISK_SKRIVA_PROV_TILL
+ *  gäller rangordningen som före provet (verifierade först, #785). */
+export function kritiskSkrivaFastPlats(a: { klass: string; kritisk?: boolean; nu: Date }): boolean {
+  return a.klass === "skriva" && a.kritisk === true &&
+    Number.isFinite(a.nu.getTime()) && a.nu.getTime() < Date.parse(KRITISK_SKRIVA_PROV_TILL);
+}
+
 /** Toppvägarna för kritisk skriva, med fast plats (kritiskPlats) som rangordningen följer före verifierad-först
  *  (selection.ts rank). Annars kunde en verifierad billig skriva-modell gå före en toppmodell som saknar färskt
  *  kvitto, både vid omförsök och som reserv efter provmodellen. När provet gäller ligger klassens förstahandsmodell

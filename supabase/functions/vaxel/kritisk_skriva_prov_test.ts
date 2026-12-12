@@ -1,6 +1,6 @@
 // Prov 2026-12-12: kritisk planering prövar skriva-klassens förstahandsmodell före toppklassen.
 import { assertEquals } from "jsr:@std/assert@1.0.13";
-import { KRITISK_SKRIVA_PROV_TILL, kritiskSkrivaProv, kritiskSkrivaToppar, type Route } from "./core.ts";
+import { KRITISK_SKRIVA_PROV_TILL, kritiskSkrivaFastPlats, kritiskSkrivaProv, kritiskSkrivaToppar, type Route } from "./core.ts";
 import { rank, UNVERIFIED_REASON, type Assessment } from "./selection.ts";
 
 const fore = new Date(Date.parse(KRITISK_SKRIVA_PROV_TILL) - 60_000);
@@ -25,6 +25,14 @@ Deno.test("provet gäller bara kritisk skriva, utan omförsök, före slutdatum"
   assertEquals(kritiskSkrivaProv({ klass: "skriva", kritisk: true, omforsok: false, nu: new Date(NaN) }), false);
 });
 
+Deno.test("fast plats gäller kritisk skriva under provtiden, också omförsök, och upphör vid slutdatum", () => {
+  assertEquals(kritiskSkrivaFastPlats({ klass: "skriva", kritisk: true, nu: fore }), true);
+  assertEquals(kritiskSkrivaFastPlats({ klass: "skriva", kritisk: true, nu: efter }), false);
+  assertEquals(kritiskSkrivaFastPlats({ klass: "skriva", kritisk: false, nu: fore }), false);
+  assertEquals(kritiskSkrivaFastPlats({ klass: "koda-stor", kritisk: true, nu: fore }), false);
+  assertEquals(kritiskSkrivaFastPlats({ klass: "skriva", kritisk: true, nu: new Date(NaN) }), false);
+});
+
 const plats = (ut: Route[]) => ut.map((r) => [r.model, r.prov === true, r.kritiskPlats]);
 
 Deno.test("förstahandsmodellen läggs först och märks som prov; toppklassen står kvar som reserv i fast ordning", () => {
@@ -34,7 +42,7 @@ Deno.test("förstahandsmodellen läggs först och märks som prov; toppklassen s
   ]);
 });
 
-Deno.test("omförsök och tiden efter provet: toppklassen i fast ordning utan provmodell", () => {
+Deno.test("omförsök under provtiden: toppklassen i fast ordning utan provmodell", () => {
   const ut = kritiskSkrivaToppar(toppar, skriva, { kritiskSkriva: true, prov: false });
   assertEquals(plats(ut), [["claude-opus-5-5", false, 0], ["gpt-6-astra", false, 1]]);
 });
