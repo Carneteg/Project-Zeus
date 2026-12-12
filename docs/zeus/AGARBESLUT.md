@@ -1328,3 +1328,11 @@ Källa: Tobias i projektets tråd "Produktförslagsfas" 2026-12-08 (svensk tid).
 - 17:07 (16:07 UTC), val på beslutskortet "Ska produktförslagets ja ersätta ditt separata ja till byggplanen (433)?": "Ja, förslaget ersätter plan-ja". Samma minut i projektchatten, ordagrant: "Ja till produktförslagsfasen".
 
 Beslutet: när Tobias har godkänt ett produktförslag (migration 431) behöver han inte också godkänna den byggplan som följer. Zeus godkänner planen själv om den håller sig inom förslaget, det vill säga förslagets mätbara krav, ytor, kostnad och tid. En plan som avviker från förslaget går till Tobias som förut. Det ändrar ägarbeslutet bakom 408 (planens ägarkort) för projekt med ett godkänt förslag. Budget, mandat, nycklar, nödstopp och övriga grindar är oförändrade. Införs i migration 433, som är C-listad och kräver Tobias summabundna drift-ja.
+
+## Idékön: parkerade rader och billigare planeringsmodell 2026-12-11
+
+Källa: Tobias i projektets tråd "Värdera parkerade punkter i idékön" 2026-12-11 08:46 svensk tid (07:46 UTC), som svar på analysens topp 3, ordagrant: "ja till 1 och 2".
+
+- *Claudes beskrivning av analysens förslag, som svaret gällde:* punkt 1 var att rätta statusen i [IDEKO.md](IDEKO.md): de elva parkerade rader som redan är mergade (2, 3, 32, 34, 38–44) blir klar, och övriga parkerade och obsoleta rader (1, 4–8, 10, 16, 26–31, 33, 35–37) blir avfärdad med noten arkiverad. Grenarna bevaras och inga rader tas bort (IDEKO regel 6).
+- *Claudes beskrivning:* punkt 2 var att pröva en billigare modell för kritisk planering (klass skriva, kritisk) mot provsamlingen i `tests/vaxel-eval/` (idékö 42) innan routningen ändras. Ett ja till provet är inte ett ja till att ändra routningen.
+- *Koordinatorns och Claudes tolkning:* start efter frysningen, från 2026-12-12.
