@@ -174,6 +174,12 @@ const form = (typ, dataset, varden) => ({ dataset: { tradForm: typ, ...dataset }
   await s.ctx.formular(form('skicka', { trad: TR }, { lage: 'planera', text: 'Börja med bokningsflödet', milstolpe: '' }));
   assert(s.fragor.length === 1 && s.fragor[0].includes('beslutskön') && s.rpc('zeus_trad_skicka')[0].p_lage === 'planera' && s.h().includes('Planeringen har startat'), 'planeringen bekräftas och startar');
 
+  // 448: ett kvitterat meddelande utan uppdrag får inte lova planstart eller låsa skrivning.
+  s = setup(bas(), { rpcSvar: { zeus_trad_skicka: { meddelande_id: U(150), trad_id: TR, project_id: P, lage: 'planera', status: 'skickat', tillagg_id: null, task_id: null, ny: true } } });
+  await s.ctx.rita(P); await s.ctx.atgard('valj', knapp({ trad: TR }));
+  await s.ctx.formular(form('skicka', { trad: TR }, { lage: 'planera', text: 'Bygg sidan', milstolpe: '' }));
+  assert(s.h().includes('Planeringsuppdraget lades inte') && !s.h().includes('Planeringen har startat') && !s.h().includes('Svaret kunde inte bekräftas'));
+
   // Fråga: ingen confirm, frågan sparas och dialogen anropas med cellen och tråden; svaret och kostnaden visas.
   s = setup(bas()); await s.ctx.rita({ id: P, slug: 'bokning' }); await s.ctx.atgard('valj', knapp({ trad: TR }));
   await s.ctx.formular(form('skicka', { trad: TR }, { lage: 'fraga', text: 'Kort?', milstolpe: '' }));

@@ -10314,7 +10314,7 @@ async function tradSkriv({rpc,args,argsSchema,svarSchema,fraga,kontroll,klart}){
   if(tradSparr(r.error)){tradMeddelande=String(r.error.message).replace(/^.*zeus_(spärr|konflikt):\s*/,'');return null;}
   if(r.error&&tradSaknas(r.error)&&!r.data){tradMeddelande=TRAD_EJ_DRIFT+'. Inget skickades.';return null;}
   if(r.error||!schemaCheck(svarSchema,r.data)||!kontroll(r.data))throw new Error('obekräftat');
-  tradMeddelande=klart;return r.data;
+  tradMeddelande=typeof klart==='function'?klart(r.data):klart;return r.data;
  }catch{tradOsaker.add(id);tradMeddelande=TRAD_OBEKRAFTAT;return null;}
  finally{tradUpptagen=false;if(tradProjektId===id)tradRita();}
 }
@@ -10359,8 +10359,10 @@ async function tradFormular(form){
    :lage==='planera'?'Be Zeus planera i '+t.titel+'?\n\n"'+text+'"\n\nEtt planeringsuppdrag startas (kostar pengar). Planförslaget kommer som en fråga i beslutskön; inget byggs förrän du säger ja.':null;
   const svar=await tradSkriv({rpc:'zeus_trad_skicka',args,argsSchema:TRAD_V3.skickaArgs,svarSchema:TRAD_V3.skickaSvar,fraga,
    kontroll:s=>s.trad_id===t.trad_id&&s.project_id===tradProjektId&&s.lage===lage&&s.ny===true
-    &&(lage==='bestall'?s.tillagg_id!==null&&s.status==='skickat':lage==='planera'?s.task_id!==null&&s.status==='skickat':s.status==='vantar_svar'),
-   klart:lage==='bestall'?'Beställningen är mottagen. Uppdraget och kostnaden syns här när Zeus börjar.':lage==='planera'?'Planeringen har startat. Förslaget kommer i beslutskön.':'Frågan är sparad.'});
+    &&(lage==='bestall'?s.tillagg_id!==null&&s.status==='skickat':lage==='planera'?s.tillagg_id===null&&s.status==='skickat':s.status==='vantar_svar'),
+   klart:lage==='bestall'?'Beställningen är mottagen. Uppdraget och kostnaden syns här när Zeus börjar.':lage==='planera'?s=>s.task_id===null
+    ?'Meddelandet är sparat. Planeringsuppdraget lades inte. Kontrollera produktförslaget och projektets spärrar.'
+    :'Planeringen har startat. Förslaget kommer i beslutskön.':'Frågan är sparad.'});
   if(!svar)return false;
   if(lage==='fraga'||lage==='felsok')await tradDialog(t,text,svar.meddelande_id,'trad.'+svar.meddelande_id);
   else await ritaArbTradar(tradProjektId);
@@ -16344,7 +16346,7 @@ async function vyProjektTeknik(pid){
 // Godkänn, Ändra eller Nej. Utformningen följer skissen (https://claude.ai/artifact/NnMRvLhxj3ypvXYsdAt3oj, PandaOS-stil):
 // till vänster samtalet med Zeus (förslaget, Zeus frågor och beslutskortet), till höger förhandsvisningen med flikarna
 // Förslaget (med skillnaden mot förra versionen), Mockup, Beslut och Vem gör vad. Källor: tabellerna
-// zeus_produktforslag, zeus_produktforslag_fraga och zeus_agarnotis (bara ägaren läser, RLS) och inställningen
+// zeus_produktforslag, zeus_produktforslag_fraga och zeus_agarnotis samt förslagsstopp i zeus_arende (bara ägaren läser, RLS) och inställningen
 // produktforslag.aktiv. Ägarens tre vägar är RPC:er som databasen prövar (zeus_agarens_session). En källa som inte kan
 // läsas visas som okänd, aldrig som tom; före 431 i drift säger vyn att fasen inte är installerad.
 const PFO_V3={
@@ -16371,14 +16373,16 @@ const pfoSaknas=err=>!!err&&(err.code==='42P01'||err.code==='PGRST205'||/does no
 
 async function pfoLas(pid){
  const tab=async(q,namn)=>{const {data,error}=await q;if(error)return pfoSaknas(error)?{saknas:true}:{fel:namn+' kunde inte läsas'};return Array.isArray(data)?{data}:{fel:namn+' kunde inte läsas'};};
- const [forslag,fragor,notiser,sparr]=await Promise.all([
+ const [forslag,fragor,notiser,stopp,sparr]=await Promise.all([
   tab(sb.from('zeus_produktforslag').select('*').eq('project_id',pid).order('version',{ascending:false}).limit(20),'Förslagen'),
   tab(sb.from('zeus_produktforslag_fraga').select('*').eq('project_id',pid).order('skapad_at',{ascending:true}).limit(100),'Frågorna'),
   tab(sb.from('zeus_agarnotis').select('*').eq('project_id',pid).is('last_at',null).order('skapad_at',{ascending:false}).limit(20),'Notiserna'),
+  tab(sb.from('zeus_arende').select('project_id,kalla,status,rubrik,senast_sedd_at').eq('project_id',pid)
+   .eq('kalla','produktforslag').in('status',['oppen','pagar']).order('senast_sedd_at',{ascending:false}).limit(2),'Förslagsstoppen'),
   tab(sb.from('zeus_installningar').select('nyckel,varde').eq('nyckel','produktforslag.aktiv').limit(1),'Spärren')
  ]);
  const aktiv=sparr.data?(sparr.data[0]?sparr.data[0].varde===true:null):null;
- return {pid,forslag,fragor,notiser,aktiv,saknas:!!(forslag.saknas||fragor.saknas)};
+ return {pid,forslag,fragor,notiser,stopp,aktiv,saknas:!!(forslag.saknas||fragor.saknas)};
 }
 
 // ---- vänster: samtalet ----
@@ -16471,6 +16475,14 @@ function pfoForhandHtml(d){
   +PFO_FLIKAR.map(([id,namn])=>'<button type="button" role="tab" class="pfo-flik" data-pfo-flik="'+id+'" aria-selected="'+(pfoFlik===id)+'">'+esc(namn)+'</button>').join('')
   +'</div><div class="pfo-flikinnehall" role="tabpanel">'+inre()+'</div></section>';
 }
+function pfoStoppHtml(d){
+ if(!d.stopp.data)return '<p class="dampad" role="alert">Det gick inte att läsa projektets förslagsstopp.</p>';
+ const rader=d.stopp.data.filter(r=>r.project_id===d.pid&&r.kalla==='produktforslag'&&['oppen','pagar'].includes(r.status));
+ if(!rader.length)return '';
+ return '<section class="kort" role="status"><h2>Rapporterade förslagsstopp</h2>'
+  +rader.map(r=>'<p>'+esc(r.rubrik)+' <span class="dampad">· Senast rapporterat '+esc(tid(r.senast_sedd_at))+'</span></p>').join('')
+  +'<p>Zeus ansvarar för uppföljningen.</p></section>';
+}
 function pfoNotiserHtml(d){
  const n=d.notiser.data||[];
  if(d.notiser.fel)return '<p class="dampad" role="alert">Notiserna kunde inte läsas. Läget är okänt, inte tomt.</p>';
@@ -16484,7 +16496,7 @@ function pfoHtml(d){
  for(const k of ['forslag','fragor'])if(d[k].fel)return '<div class="tom" role="alert">'+esc(d[k].fel)+'. Läget är okänt, inte tomt. Uppdatera och försök igen.</div>';
  const sparr=d.aktiv===false&&!d.forslag.data.length?'<p class="dampad" role="status">Produktförslagsfasen är av (inställningen produktforslag.aktiv). Zeus lägger inga förslag förrän den slås på.</p>':
   d.aktiv===null?'<p class="dampad" role="status">Spärrens läge (produktforslag.aktiv) är okänt.</p>':'';
- return sparr+pfoNotiserHtml(d)+'<div class="pfo-yta">'+pfoSamtalHtml(d)+pfoForhandHtml(d)+'</div>';
+ return sparr+pfoStoppHtml(d)+pfoNotiserHtml(d)+'<div class="pfo-yta">'+pfoSamtalHtml(d)+pfoForhandHtml(d)+'</div>';
 }
 async function vyProduktforslag(projekt){
  const vy=$('vy');

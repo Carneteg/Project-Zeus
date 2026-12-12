@@ -1,7 +1,7 @@
 """433: produktförslaget före nästa plan, förslagets ja i stället för 408:s plan-ja (Tobias 2026-12-08).
 
 Beteendet prövas i databasen av migrationens självtest (zeus_selftest_produktforslag_433, 7/7 i kontrollen efteråt) och
-av tests/db/produktforslag_433.sh (beteende 15/15, gröna sviter med spärren av och på, återställningen, mutationer).
+av tests/db/produktforslag_433.sh (beteende 20/20, gröna sviter med spärren av och på, återställningen, mutationer).
 Här prövas att filerna gör det de säger: kontrollen överst, att inget befintligt ersätts, rättigheterna, triggrarnas
 namn och villkor, återställningen och listorna (STATUS, reservationen, slutprovet).
 """

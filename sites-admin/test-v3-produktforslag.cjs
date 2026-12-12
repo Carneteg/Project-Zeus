@@ -20,8 +20,8 @@ function setup({tabeller={},fel={},aktiv=true,rpcSvar={},rpcFel=null,bekrafta=tr
  const vy={_h:'',get innerHTML(){return this._h;},set innerHTML(v){this._h=v;for(const k of Object.keys(rutor))delete rutor[k];for(const m of v.matchAll(/<textarea id="([^"]+)"/g))rutor[m[1]]={id:m[1],value:''};},
   querySelector:sel=>rutor[sel.replace(/^#/,'')]||null};
  const data={zeus_produktforslag:[forslag()],zeus_produktforslag_fraga:[fraga()],zeus_agarnotis:[{id:'44444444-4444-4444-8444-444444444444',project_id:pid,typ:'forslag_klart',text:'Produktförslag version 2 väntar på ditt svar',ref_id:f2,skapad_at:'2026-12-08T08:00:00Z',last_at:null}],
-  zeus_installningar:[{nyckel:'produktforslag.aktiv',varde:aktiv}],...tabeller};
- const fran=t=>{const q={_t:t};for(const m of ['select','eq','is','order','limit'])q[m]=()=>q;q.then=(res,rej)=>Promise.resolve(fel[t]?{data:null,error:fel[t]}:{data:data[t],error:null}).then(res,rej);return q;};
+  zeus_arende:[],zeus_installningar:[{nyckel:'produktforslag.aktiv',varde:aktiv}],...tabeller};
+ const fran=t=>{const q={_t:t};for(const m of ['select','eq','is','in','order','limit'])q[m]=()=>q;q.then=(res,rej)=>Promise.resolve(fel[t]?{data:null,error:fel[t]}:{data:data[t],error:null}).then(res,rej);return q;};
  const c=vm.createContext({document:{addEventListener:(k,fn)=>listeners[k]=fn},esc:s=>String(s).replace(/[&<>"']/g,ch=>'&#'+ch.charCodeAt(0)+';'),
   tid:s=>s?String(s):'',kr:v=>v+' kr',$:id=>id==='vy'?vy:null,confirm:q=>{confirms.push(q);return bekrafta;},aktuellRutt:{id:rutt},valtProjekt:null,
   sb:{from:fran,rpc:async(n,a)=>{calls.push([n,{...a}]);return rpcFel?{data:null,error:rpcFel}:{data:rpcSvar[n],error:null};}}});
@@ -137,6 +137,14 @@ module.exports=(async()=>{
  const annat='7295476e-de87-4d11-ad84-a67ec317d288';
  await vm.runInContext('vyProduktforslag',x.c)(annat);assert.doesNotMatch(x.vy.innerHTML,/kunde inte skickas/);
 
+ // 448: visa även före första förslaget. Bara eget projekt, rätt källa och öppna ärenden.
+ const stopp={project_id:pid,kalla:'produktforslag',status:'oppen',rubrik:'Tre försök <utan svar>',senast_sedd_at:'2026-12-12T08:00:00Z'};
+ x=setup({tabeller:{zeus_produktforslag:[],zeus_arende:[stopp,{...stopp,project_id:f2,rubrik:'Annat projekt'},
+  {...stopp,kalla:'annat',rubrik:'Annan källa'},{...stopp,status:'stangd',rubrik:'Stängt ärende'}]}});
+ await vm.runInContext('vyProduktforslag',x.c)(pid);
+ assert.match(x.vy.innerHTML,/Tre försök &#60;utan svar&#62;/);assert.doesNotMatch(x.vy.innerHTML,/Annat projekt|Annan källa|Stängt ärende/);
+ x=setup({fel:{zeus_arende:{message:'timeout'}}});await vm.runInContext('vyProduktforslag',x.c)(pid);
+ assert.match(x.vy.innerHTML,/Det gick inte att läsa projektets förslagsstopp/);assert.match(x.vy.innerHTML,/Samtal med Zeus/);
  // Tillstånd: inte installerad, läsfel, spärren av utan förslag, okänd spärr, ogiltigt projekt.
  x=setup({fel:{zeus_produktforslag:{code:'42P01',message:'relation "zeus_produktforslag" does not exist'}}});await vm.runInContext('vyProduktforslag',x.c)(pid);
  assert.match(x.vy.innerHTML,/inte installerad än \(migration 431\)/);
