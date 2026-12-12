@@ -12,11 +12,20 @@ returns text language sql immutable set search_path = public, pg_temp as $fn$
     select btrim(s) as rad, n, m
     from unnest(p_texter) with ordinality t(txt,n),
          regexp_split_to_table(txt, '[;\n]+|[.!?](?:[[:space:]]+|$)') with ordinality a(s,m)
+  ), monster as (
+    select del || '(?:(?:, | och | samt )' || del || ')*(?: i mallen)?' as lista,
+           ' (?:oförändra(?:t|de?)|orörd[at]?)' as skick
+    from ord
+  ), kvar as (
+    -- Förbruka bara bevarandedelen före en tydlig gräns. Resten är nya krav.
+    select n,m,regexp_replace(rad,
+      '^(?:behåll ' || lista || skick || '|' || lista ||
+      '(?: (?:ska vara|skall vara|är|lämnas|förblir)' || skick ||
+      '| finns redan i mallen))(?:$|,? (?:och|men|samt) )', '', 'i') as krav
+    from satser cross join monster
   )
-  select coalesce(string_agg(rad, E'\n' order by n,m), '')
-  from satser cross join ord
-  where rad <> '' and rad !~* ('^' || del || '(?:(?:, | och | samt )' || del || ')*'
-       || ' (?:(?:(?:ska |skall )?(?:vara|är|lämnas|förblir) (?:oförändra(t|de?)|orörd[at]?))|(?:finns redan i mallen))$')
+  select coalesce(string_agg(krav, E'\n' order by n,m), '')
+  from kvar where krav <> ''
 $fn$;
 revoke all on function public.zeus_nya_krav_445(text[]) from public, anon, authenticated, service_role;
 
