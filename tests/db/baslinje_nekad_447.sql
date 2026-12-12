@@ -6,6 +6,7 @@ declare
   t uuid;
   s uuid;
   ide uuid;
+  aldre_kort uuid;
   i int;
   gammal boolean;
   orsak text;
@@ -38,6 +39,15 @@ begin
             (select id from zeus_workspaces where slug='zeus'),'completed',
             case when gammal then grans - (4-i)*interval '1 day' else clock_timestamp() end,
             clock_timestamp()) returning id into t;
+        if gammal and i=1 then
+          -- Den första körningen står först utan rapport och utan diagnos.
+          -- 270:s äldre fråga för samma begäran är redan i beslutskön.
+          aldre_kort := zeus_baslinjehinder_fraga_270(p);
+          if not exists(select from zeus_agarbeslut where id=aldre_kort and status='vantar'
+                        and bunt like 'baslinjehinder270:%') then
+            raise exception '447: fixturen saknar den äldre frågan';
+          end if;
+        end if;
         insert into agent_events(task_id,event_type,data)
           values(t,'projektanalys_nekad','{"kod":"P0001","orsak":"citatet PRIVAT står inte i ide/efterfragan"}');
       end loop;
@@ -56,7 +66,8 @@ begin
       if (select count(*) from zeus_arende where project_id=p) <> 1
         or not exists(select from zeus_arende where project_id=p and task_id=t and ansvarig='claude'
             and migration=case when gammal then '447' else '386' end and antal=1 and beskrivning not like '%PRIVAT%')
-        or exists(select from zeus_agarbeslut where project_id=p)
+        or exists(select from zeus_agarbeslut where project_id=p and status='vantar')
+        or (gammal and not exists(select from zeus_agarbeslut where id=aldre_kort and status='inaktuell'))
         or (select count(*) from agent_tasks where goal like '[TEXTLÄGE] [PROJEKTANALYS '||p||']%') <> 3 then
         raise exception '447: fel ärende, ägarkort eller extra försök (äldre %)',gammal;
       end if;

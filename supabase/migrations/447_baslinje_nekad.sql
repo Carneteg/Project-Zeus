@@ -36,8 +36,8 @@ begin
   for r in select * from (values
     (0, 'public.zeus_nasta_plan_hinder(uuid)', 'e12dcd94d2f84d4fdb13c8cef348a8ec', 'af932e0271fa7baebad9b4f2de98174d'),
     (1, 'public.zeus_stoppvakt()', 'cd973731b8a5c8764e331cbdbd6d86c9', '59f4cecaae3cd084be419c977b97d589'),
-    (2, 'public.zeus_baslinjehinder_fraga_270(uuid)', 'f21d8f7ae820d523e97e86fbf93e584b', 'ec1629971211b9b93fe59d161869f73a'),
-    (3, 'public.zeus_selftest_baslinje_omforsok_386()', '49f9dc637f0f15afc576e6a89e49528a', '05f806b6423136b0e7e308555f9e0f90'),
+    (2, 'public.zeus_baslinjehinder_fraga_270(uuid)', 'f21d8f7ae820d523e97e86fbf93e584b', '6d7eac3ca1e1722d6863ca428e7c6124'),
+    (3, 'public.zeus_selftest_baslinje_omforsok_386()', '49f9dc637f0f15afc576e6a89e49528a', 'eac6302fd6f7b4d7209d19302c7bdc48'),
     (4, 'public.zeus_selftest_rokprov_343()', '72cb5860ebe3c187bb8b777443a454f5', '5e6a52ecf561a9925dcb39a1fa64a24b'),
     (5, 'public.zeus_selftest_platstak_355()', '6ee4e2baddc4dcc7a425d0b94139f40d', 'ffb7fc1bc357e21da0cb5a006c8fc026'),
     (6, 'public.zeus_selftest_stoppad_omplanering_367()', 'd6965122a8549d9887d55c4f0de4fdc0', '82d804c4382fab85ea07220541df51b1'),
@@ -67,6 +67,9 @@ $n$    where kalla='baslinjehinder' and signatur='baslinjehinder337:'||bp.id and
       utfall='En baslinjerapport har sparats.'
      where project_id=bp.id and kalla='baslinje_nekad' and migration='447' and status in ('oppen','pagar')
        and a.skapad_at >= skapad_at;$n$);
+        d := replace(d, $g$      or q.behovs or q.pagaende_omgang is not null or bp.status<>'aktiv'$g$,
+$n$      or zeus_baslinje_nekad_447(bp.id) is not null
+      or q.behovs or q.pagaende_omgang is not null or bp.status<>'aktiv'$n$);
         d := replace(d, $g$  if zeus_baslinje_omforsok_galler_386(bp.id) then return null; end if;$g$,
 $n$  if zeus_baslinje_omforsok_galler_386(bp.id) then return null; end if;
   -- 447: Projekt och underlagskö är låsta av 270. 386 lämnar historiska
@@ -90,7 +93,7 @@ $n$  if zeus_baslinje_omforsok_galler_386(bp.id) then return null; end if;
     return null;
   end if;$n$);
       when 3 then
-        d := replace(d, 'f21d8f7ae820d523e97e86fbf93e584b', 'ec1629971211b9b93fe59d161869f73a');
+        d := replace(d, 'f21d8f7ae820d523e97e86fbf93e584b', '6d7eac3ca1e1722d6863ca428e7c6124');
       when 4 then
         d := replace(d, 'e12dcd94d2f84d4fdb13c8cef348a8ec', 'af932e0271fa7baebad9b4f2de98174d');
         d := replace(d, 'cd973731b8a5c8764e331cbdbd6d86c9', '59f4cecaae3cd084be419c977b97d589');
