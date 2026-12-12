@@ -4,13 +4,13 @@
   "kedjesteg": "M3 (Växeln: lägsta kostnad per godkänt resultat)",
   "byggare": "claude",
   "gren": "claude/vaxel-eval-kritisk-planering-20261212",
-  "pr": null,
+  "pr": 1509,
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "supabase/functions/vaxel/core.ts, supabase/functions/vaxel/index.ts, supabase/functions/vaxel/selection.ts, supabase/functions/vaxel/kritisk_skriva_prov_test.ts, worker_v1_2.py, tests/test_kritisk_skriva_prov.py, docs/zeus/reservationer/uppdrag/claude-vaxel-eval-kritisk-planering-20261212.json, docs/zeus/reservationer/uppdrag/claude-ideko-stadning-20261212.json",
   "klart": "Mergad och publicerad Växel; G0 visar att kritisk skriva väljer förstavalet i klass skriva och att omförsök går till toppklassen.",
   "beroenden": "Inga migrationer.",
   "kraver_tobias": "Nej: Tobias valde prov i två veckor på kort 2026-12-12.",
-  "lage": "Tobias 2026-12-11 07:46 UTC: \"ja till 1 och 2\" (punkt 2). Tobias 2026-12-12 06:37 UTC kortval \"Ja, två veckors prov\"."
+  "lage": "Tobias 2026-12-11 07:46 UTC: \"ja till 1 och 2\" (punkt 2). Tobias 2026-12-12 06:37 UTC kortval \"Ja, två veckors prov\". Mergad 2026-12-12 som #1509 (4b0e625e); Växeln publicerad 08:48 UTC (version 41, körning 48954191730). Publiceringen tog också med #1292:s Växeländringar, som inte var publicerade sedan 2026-12-03."
 }
