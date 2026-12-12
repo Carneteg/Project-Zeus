@@ -143,7 +143,9 @@ function tie(seed: string, route: Route): number {
   return n;
 }
 export function rank(candidates: {route: Route; assessment: Assessment}[], seed: string) {
-  const verified=(x: {assessment: Assessment})=>Number(x.assessment.reason!==UNVERIFIED_REASON);
+  // Prov 2026-12-12 (core.ts kritiskSkrivaProv): provets förstahandsmodell räknas som verifierad i rangordningen, så
+  // att den får första anropet; alla hinder i assess (nyckel, pris, last, ostörd senaste körning) gäller oförändrat.
+  const verified=(x: {route: Route; assessment: Assessment})=>Number(x.route.prov===true || x.assessment.reason!==UNVERIFIED_REASON);
   // Verifierade först, också före en obekräftad toppmodell (Codex/Qodo på #785); toppen går först inom varje nivå.
   return candidates.filter(x=>x.assessment.eligible).sort((a,b)=>
     verified(b)-verified(a) ||

@@ -7,10 +7,10 @@
   "pr": 1502,
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "docs/zeus/IDEKO.md (delad), docs/zeus/AGARBESLUT.md (styrfil, Tobias mergar), docs/zeus/reservationer/uppdrag/claude-ideko-stadning-20261212.json",
   "klart": "Mergad på main; varje ändrad rad har status klar med PR och squash, eller avfärdad med skäl.",
   "beroenden": "Inga.",
   "kraver_tobias": "Ja: merge, eftersom AGARBESLUT är styrfil.",
-  "lage": "Tobias 2026-12-11 07:46 UTC: \"ja till 1 och 2\"."
+  "lage": "Tobias 2026-12-11 07:46 UTC: \"ja till 1 och 2\". Mergad 2026-12-12 som #1502."
 }

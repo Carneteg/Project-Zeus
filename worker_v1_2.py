@@ -2837,6 +2837,9 @@ PROJEKTLEDARE_KRITISKT_HUVUD = re.compile(
     r"\[PROJEKTLEDARE ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\] \[KRITISK\](?: |$)")
 
 
+OMFORSOK_MARKOR = "Omförsök (356)"
+
+
 def kritiskt_mal(goal):
     """Identifiera databasens kritiska målhuvuden (363, 377)."""
     return (isinstance(goal, str) and KRITISK_MARKER in goal
@@ -3206,6 +3209,10 @@ def make_vaxel_client(client, task, exekverare=None):
         if projektledare is None or (slug == "zeus" and projektledare_vackt(client, task.get("id"), projektledare[1])):
             byggplan = bool(BYGGPLAN_HUVUD.match(task["goal"]))
             vaxel.kritisk_kontroll = lambda: kritisk_tillaten(client, slug, byggplan)
+        # Prov 2026-12-12 (Växeln core.ts kritiskSkrivaProv): ett omförsök efter ett nekat eller stoppat planförslag
+        # ("Omförsök (356)" i målet) räknas som ett underkänt försök, så att Växeln går direkt till toppklassen.
+        if OMFORSOK_MARKOR in task["goal"] and not vaxel.underkannanden:
+            vaxel.underkannanden = 1
     return vaxel
 
 
