@@ -1,6 +1,6 @@
 # Harness-planen: Zeus mot de sju delarna i "Harness Engineering"
 
-Status: **godkänd, inget byggt.** Tobias 2026-12-10 kl. 13:26 svensk tid: "Ja, i planens ordning" ([AGARBESLUT](AGARBESLUT.md)). Ny styrning är frusen till och med 11/12, så bygget börjar 12/12. H7 lades till 2026-12-11; Tobias samma dag kl. 05:34 svensk tid: "bra, då kör vi på detta". Ja:t förs in ordagrant i AGARBESLUT i första bygg-PR:en. Underlag: Tobias TODO 2026-12-09 15:26 och 2026-12-10 ("Gör en planering för hur detta skall implementeras").
+Status: **godkänd, bygget pågår.** Tobias 2026-12-10 kl. 13:26 svensk tid: "Ja, i planens ordning" ([AGARBESLUT](AGARBESLUT.md)). H7 lades till 2026-12-11; Tobias samma dag kl. 05:34 svensk tid: "bra, då kör vi på detta" (förs in i AGARBESLUT i en egen PR, #1511). Byggt: H1:s brytare som migration 443 (skuggläge först; villkoret för att slå på den står i migrationen). Underlag: Tobias TODO 2026-12-09 15:26 och 2026-12-10 ("Gör en planering för hur detta skall implementeras").
 
 Källor: rapporten [Harness Engineering: Anatomy, Architecture, and Evolution of Coding Agents](https://arxiv.org/abs/2609.00006) (Barbaste, Darrigol, Vu, Wiltberger, juli 2026), main `5415f79` och G0 (bara SELECT, 2026-12-10 cirka 12.40 UTC).
 

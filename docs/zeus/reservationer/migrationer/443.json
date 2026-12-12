@@ -1,0 +1,8 @@
+{
+  "nummer": 443,
+  "agare": "claude",
+  "gren": "claude/brytare-443",
+  "pr": null,
+  "syfte": "H1 i HARNESS-PLAN.md (Tobias 2026-12-10 \"Ja, i planens ordning\", 2026-12-11 \"bra, då kör vi på detta\"): samma felorsak två gånger i rad för samma uppdragstyp i samma projekt pausar typens nya uppdrag där (1, 4, 24 timmar) och lägger ett info-ärende. Skuggläge först. Ny tabell zeus_brytare_443, inställningen brytare.lage, två triggrar på agent_tasks som fångar sina fel. Inga ersatta funktioner.",
+  "status": "reserverad"
+}

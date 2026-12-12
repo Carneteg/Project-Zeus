@@ -2770,6 +2770,22 @@
       "anmarkning": "Minuter utan rörelse innan ett projekt räknas som stillastående (434; 15–1440, standard 60). Oläslig inställning ger 60."
     },
     {
+      "id": "brytare.lage",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "brytare.lage"
+      },
+      "kommandobryggan": {
+        "vy": "Teknik",
+        "falt": "brytare.lage"
+      },
+      "angra": true,
+      "status": "migration 443",
+      "sites": "att_bygga",
+      "anmarkning": "Brytaren per uppdragstyp och projekt (443, H1 i harness-planen): av, skugga eller pa (standard skugga). Skugga registrerar bara; pa skjuter upp typens nya uppdrag i projektet 1, 4 och sedan 24 timmar och lägger ett info-ärende."
+    },
+    {
       "id": "produktforslag.aktiv",
       "omrade": "utredning",
       "kalla": {
