@@ -1,0 +1,16 @@
+{
+  "id": "codex-ideko-50-baslinjerapport",
+  "pr": null,
+  "vad": "Idékö 50 från #1467. Visa nekat analysuppdrag och ge äldre avslag ett tekniskt ärende när 386 inte tar dem.",
+  "kedjesteg": "K2 (baslinje före plan och bygge)",
+  "byggare": "codex",
+  "granskare": "Fristående underagent från OpenAI på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/447_baslinje_nekad.sql, supabase/migrations/vantar/447.json, supabase/rollback/447_baslinje_nekad.sql, tests/db/baslinje_nekad_447.sql, docs/zeus/reservationer/migrationer/447.json, docs/zeus/reservationer/uppdrag/codex-ideko-50-baslinjerapport.json",
+  "klart": "Grön PG16-regression för äldre och nya nekade analyser, granskad och mergad PR, verifierat driftkvitto.",
+  "beroenden": ["386","399","424","427"],
+  "kraver_tobias": "Enligt AGENTS.md och driftklassningen.",
+  "lage": "Tobias 2026-12-12. Idékö 50. CI-integrationen samordnas separat av Codex.",
+  "gren": "codex/ideko-50-baslinjerapport"
+}

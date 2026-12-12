@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Idékö 50 från #1467. Kör efter 386, 399, 424 och 427. Nya interna funktioner zeus_baslinje_nekad_447 och zeus_selftest_baslinje_nekad_447. Ändrar spärrtext i zeus_nasta_plan_hinder, undantaget för baslinjer i zeus_stoppvakt och teknisk hantering i zeus_baslinjehinder_fraga_270. Ändrar kontrollsummor i sju självtester. Inga nya rättigheter, tabeller, cron-jobb eller modellbeställningar. Äldre avslag upptäcks vid nästa ordinarie svep och kan då få ett tekniskt ärende hos Claude. Självtest select * from zeus_selftest_baslinje_nekad_447() ger 4/4. PG16-prov i tests/db/baslinje_nekad_447.sql. Återställ i en transaktion med supabase/rollback/447_baslinje_nekad.sql, befintliga ärenden bevaras. Invänta driftklassning och beslut."
+}
