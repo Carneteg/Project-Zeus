@@ -163,7 +163,7 @@ För varje icke-trivial uppgift ska projektledaren följa kontrakten
   strategi väljas om. Gör aldrig en blind rerun.
 - Den händelsestyrda Zeus-vakten (`VAKT-1`–`VAKT-6`) får merga en PR endast
   när kvalitetsbeviset enligt #681 gäller exakt oförändrat head, de
-  tre obligatoriska kontrollerna (se grenskyddet) är gröna på samma head, inga blockerare är
+  fyra obligatoriska kontrollerna är gröna på samma head, inga blockerare är
   öppna (ett okvitterat P1-fynd är en blockerare), ändringen saknar SQL för
   produktion, publicering (allt Vercel bygger: `sites-admin/`, `ship/`,
   `admin/`) och ny kostnad (ordinarie CI-kostnad räknas inte), och vaktens egen kompletterande granskning inte har
