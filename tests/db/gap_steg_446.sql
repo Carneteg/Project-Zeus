@@ -50,6 +50,19 @@ declare pid uuid;
 begin
   insert into board_projects (name, thesis, status, phase)
     values ('Vatten 446', 'Regressionsprov för Vatten.', 'aktiv', 'Validering') returning id into pid;
+  -- 427 utan baslinje. Den aktuella planens steg ska räcka som krav.
+  perform set_config('zeus.byggorder_fn','1',true);
+  insert into zeus_byggplaner(project_id,version,delar,total_sek,sha256,status,motivering,beslutad_at)
+    values(pid,5,'[{"nr":1,"gap_steg":3}]',10,repeat('a',64),'godkand','Vatten v5 utan profil.',now());
+  perform set_config('zeus.byggorder_fn','',true);
+  begin
+    perform zeus_gap_steg_446(pid,'[{"nr":1}]','[{"nr":1}]');
+    raise exception 'föregångarens steg försvann utan baslinje';
+  exception when raise_exception then
+    if sqlerrm not like 'zeus_spärr: del 1 saknar giltigt gap_steg%' then raise; end if;
+  end;
+  insert into board_projects (name, thesis, status, phase)
+    values ('Vatten med profil 446', 'Regressionsprov för Vatten.', 'aktiv', 'Validering') returning id into pid;
   perform set_config('zeus.forstaelse_fn','1',true);
   insert into zeus_malprofil(project_id,version,profil,gap,kalla)
     values(pid,1,'{}','[{"nr":3}]','agare');

@@ -6,7 +6,7 @@ declare
 begin
   if md5(f) <> 'a1932410b1c8e6604ea58049375e7513' or md5(o) <> '8cfaf6561790d5995f2bb138b94443e3'
      or md5(pg_get_functiondef('public.zeus_gap_steg_446(uuid,jsonb,jsonb)'::regprocedure))
-        is distinct from '7e532f6e3643098949bba93bf362c301'
+        is distinct from '3e481fa231d4af3fd882a4147b822fed'
      or md5(pg_get_functiondef('public.zeus_selftest_gap_steg_446()'::regprocedure))
         is distinct from 'a9196c4f5dc730cbcf0f4b4988112819' then
     raise exception '446: oväntad källa, avbryter återställningen';

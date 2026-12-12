@@ -22,7 +22,16 @@ returns void language plpgsql stable set search_path = public, pg_temp as $fn$
 declare
   d jsonb;
 begin
-  if not exists (select 1 from jsonb_array_elements(p_plan) x where x ? 'gap_steg') then
+  if not exists (select 1 from jsonb_array_elements(p_plan) x where x ? 'gap_steg')
+     -- 427 kan planera om utan baslinje. Förslaget får inte tappa alla
+     -- föregångarens steg, inte heller när en nyare plan har avslagits.
+     and not exists (
+       select 1 from (
+         select b.delar from zeus_byggplaner b
+          where b.project_id = p_projekt and b.status in ('godkand','klar')
+          order by (b.status = 'godkand') desc, b.version desc limit 1
+       ) fore, jsonb_array_elements(fore.delar) x where x ? 'gap_steg'
+     ) then
     -- Utkastet är beräknat. CI:s grundkedja saknar 332, där finns bara 237.
     if to_regprocedure('public.zeus_startprofil_332(uuid)') is not null then
       if (public.zeus_startprofil_332(p_projekt)).id is null then return; end if;
