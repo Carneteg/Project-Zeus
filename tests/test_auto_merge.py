@@ -354,7 +354,7 @@ def kod_med_hemligheter():
         if "secrets." not in text:
             continue
         start.add(str(wf.relative_to(REPO)))
-        for m in re.finditer(r"\b(?:python3?|node|sh|bash)\s+(-m\s+)?([A-Za-z0-9_./-]+)((?:\s+[A-Za-z0-9_./-]+)*)", text):
+        for m in re.finditer(r"\b(?:python3?|node|sh|bash)(?:\s+-(?!m\b)[A-Za-z]+)*\s+(-m\s+)?([A-Za-z0-9_./-]+)((?:\s+[A-Za-z0-9_./-]+)*)", text):
             mod, arg, rest = m.group(1), m.group(2), m.group(3).split()
             if mod:
                 if arg == "unittest":
@@ -364,6 +364,11 @@ def kod_med_hemligheter():
                 else:
                     kandidater = [arg]
                 for k in kandidater:
+                    if (REPO / k).is_dir():
+                        # unittest discover -s <katalog>: allt under katalogen körs (zeus-privat-prov).
+                        start |= {str(x.relative_to(REPO)) for x in (REPO / k).rglob("*.py")}
+                        start.add(k.rstrip("/") + "/__init__.py")
+                        continue
                     f = k.replace(".", "/") + ".py"
                     if (REPO / f).is_file():
                         start.add(f)

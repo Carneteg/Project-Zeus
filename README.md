@@ -166,7 +166,7 @@ layout och rörelse behålls, och inga uppdrag eller leverantörer startas av vi
 [AGARBESLUT.md](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md)).** Dela aldrig nycklar och skriv inga nya
 affärsuppgifter här. Affärsdokumenten (ägarbeslut, uppdraget, idékön, planer och research)
 ligger sedan 2026-12-12 i det privata repot `Carneteg/Zeus-private`. Proven läser dem via
-`tests/privat.py`, och CI checkar ut repot med hemligheten `ZEUS_PRIVAT_TOKEN`. Inget innehåll härifrån
+`tests/privat/` (körs isolerat i workflowen zeus-privat-prov), och CI checkar ut repot med hemligheten `ZEUS_PRIVAT_TOKEN`. Inget innehåll härifrån
 kopieras till ett annat projekts repo.
 
 ## De tre lagren

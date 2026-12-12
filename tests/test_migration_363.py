@@ -19,10 +19,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 from scripts import zeus_drift_godkand as z  # noqa: E402
-import sys as _sys
-from pathlib import Path as _Path
-_sys.path.insert(0, str(_Path(__file__).resolve().parent))
-import privat  # noqa: E402  ägarbesluten ligger i Carneteg/Zeus-private (Tobias 2026-12-10)
 
 MIG_NAMN = "363_kritisk_planering.sql"
 MIG = (ROOT / "supabase/migrations" / MIG_NAMN).read_text(encoding="utf-8")
@@ -434,16 +430,7 @@ class Listor363(unittest.TestCase):
         rad = [r for r in res["migrationer"] if r["nummer"] == 363]
         self.assertEqual(len(rad), 1)
         self.assertEqual((rad[0]["agare"], rad[0]["gren"], rad[0]["status"]), ("claude", "claude/zeus-kritisk-planering-363", "reserverad"))
-        agar = privat.agarbeslut()
-        self.assertIn('| 19:45 | "ja enig, kör på detta men glöm inte det andra du skall göra" |', agar)
-        for t in ('punkt 1 "starkaste modellen planerar"', 'punkt 2 "arbetsfördelare"', 'punkt 4 "mått på självständighet"',
-                  'punkt 5 "framförhållning"'):
-            self.assertIn(t, agar)
-        # Tobias 2026-11-26: taken, ordagrant, överst.
-        self.assertLess(agar.index("## 2026-11-26: tak för 363"), agar.index("## 2026-11-25"))
-        for t in ('| 07:15 | "1. Ja höj till 25kr" |', '| 07:15 | "2. Godtaget" |',
-                  '| 07:15 | "3. Vi höjer till 2kr så att det inte är ett problem" |'):
-            self.assertIn(t, agar)
+        # Ägarcitatet prövas i tests/privat/test_agarcitat.py mot Carneteg/Zeus-private (Tobias 2026-12-10).
 
 
 if __name__ == "__main__":

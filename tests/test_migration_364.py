@@ -20,10 +20,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from scripts import zeus_drift_godkand as z  # noqa: E402
 import drift_klassa as klassa  # noqa: E402
 import isolerat_prov as ip  # noqa: E402
-import sys as _sys
-from pathlib import Path as _Path
-_sys.path.insert(0, str(_Path(__file__).resolve().parent))
-import privat  # noqa: E402  ägarbesluten ligger i Carneteg/Zeus-private (Tobias 2026-12-10)
 
 MIG_NAMN = "364_arbetsfordelare.sql"
 MIG = (ROOT / "supabase/migrations" / MIG_NAMN).read_text(encoding="utf-8")
@@ -376,10 +372,7 @@ class Migration364(unittest.TestCase):
         rad = [m for m in res["migrationer"] if m["nummer"] == 364]
         self.assertEqual(len(rad), 1)
         self.assertEqual((rad[0]["agare"], rad[0]["gren"]), ("claude", "claude/zeus-arbetsfordelare-364"))
-        # Sist: kräver Zeus-private (tests/privat.py); allt ovan prövas också i Kontrakt.
-        agar = privat.agarbeslut()
-        self.assertIn('| 13:45 CET | Ägarens rapport av torrkörningen', agar)
-        self.assertIn('| 19:45 CET | "ja enig, kör på detta men glöm inte det andra du skall göra" |', agar)
+        # Ägarcitatet prövas i tests/privat/test_agarcitat.py mot Carneteg/Zeus-private (Tobias 2026-12-10).
 
 
 if __name__ == "__main__":

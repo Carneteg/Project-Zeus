@@ -1,16 +1,19 @@
-"""tests/privat.py och workflowen zeus-privat-prov (Tobias 2026-12-10, affärsdokumenten i Carneteg/Zeus-private).
+"""tests/privat/ och workflowen zeus-privat-prov (Tobias 2026-12-10, affärsdokumenten i Carneteg/Zeus-private).
 
-Körs i Kontrakt utan det privata repot."""
+Körs i Kontrakt utan det privata repot. Hjälpmodulen läses in från sin fil, utan att tests/privat läggs i sys.path."""
+import ast
+import importlib.util
 import re
-import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import privat  # noqa: E402
-
 ROOT = Path(__file__).resolve().parents[1]
+PRIVAT = ROOT / "tests" / "privat"
 WORKFLOW = ROOT / ".github/workflows/zeus-privat-prov.yml"
+
+_spec = importlib.util.spec_from_file_location("_zeus_privat_kontroll", PRIVAT / "zeus_privat.py")
+privat = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(privat)
 
 
 class PrivatText(unittest.TestCase):
@@ -51,15 +54,36 @@ class Workflowen(unittest.TestCase):
     def setUp(self):
         self.wf = WORKFLOW.read_text(encoding="utf-8")
 
-    def test_alla_prov_som_laser_privat_kors_i_workflowen(self):
-        anvandare = sorted(f.stem for f in (ROOT / "tests").glob("test_*.py")
-                           if f.name != "test_privat.py"
-                           and re.search(r"\bprivat\b", f.read_text(encoding="utf-8")) and
-                           re.search(r"^\s*(import privat\b|from privat import|.*import_module\(.privat.\))",
-                                     f.read_text(encoding="utf-8"), re.M))
-        self.assertTrue(anvandare)
-        for modul in anvandare:
-            self.assertIn(f"tests.{modul}", self.wf, f"{modul} läser Zeus-private men körs inte i zeus-privat-prov")
+    def test_proven_kors_isolerat_och_minst_ett_maste_koras(self):
+        self.assertIn("python3 -I -m unittest discover -v -s tests/privat -t tests/privat", self.wf)
+        self.assertIn("set -o pipefail", self.wf)
+        self.assertRegex(self.wf, r"grep -Eq '\^Ran \[1-9\]")
+        self.assertNotIn("tests.test_", self.wf)
+
+    def test_privata_prov_ligger_bara_i_tests_privat(self):
+        # Utanför tests/privat/ läser inget prov Zeus-private, och tests/privat importerar bara standardbiblioteket
+        # och sina egna moduler: allt som körs med hemligheten ligger i den C-listade mappen.
+        utanfor = [str(f.relative_to(ROOT)) for f in (ROOT / "tests").rglob("*.py")
+                   if PRIVAT not in f.parents and f.name != "test_privat.py"
+                   and re.search(r"zeus_privat|\.zeus-private|ZEUS_PRIVAT", f.read_text(encoding="utf-8"))]
+        self.assertEqual(utanfor, [])
+        egna = {f.stem for f in PRIVAT.rglob("*.py")}
+        self.assertFalse((PRIVAT / "__init__.py").exists(), "Kontrakts discover av tests/ ska inte gå in i tests/privat")
+        for f in PRIVAT.rglob("*.py"):
+            for nod in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+                namn = []
+                if isinstance(nod, ast.Import):
+                    namn = [a.name for a in nod.names]
+                elif isinstance(nod, ast.ImportFrom):
+                    self.assertEqual(nod.level, 0, f"{f.name}: relativ import")
+                    namn = [nod.module or ""]
+                for n in namn:
+                    topp = n.split(".")[0]
+                    self.assertTrue(topp in egna or topp in __import__("sys").stdlib_module_names,
+                                    f"{f.name} importerar {n}, som inte är standardbibliotek eller egen modul")
+                if isinstance(nod, ast.Call) and getattr(nod.func, "attr", getattr(nod.func, "id", "")) in (
+                        "import_module", "__import__", "exec", "eval", "spec_from_file_location"):
+                    self.fail(f"{f.name}: dynamisk import eller exec")
 
     def test_hemligheten_bara_pa_main(self):
         on = self.wf.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]

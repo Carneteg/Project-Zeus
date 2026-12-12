@@ -7,10 +7,6 @@ import json
 import re
 import unittest
 from pathlib import Path
-import sys
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import privat  # noqa: E402  affärsdokumenten ligger i Carneteg/Zeus-private (Tobias 2026-12-10)
 
 REPO = Path(__file__).resolve().parents[1]
 DOCS = REPO / "docs"
@@ -80,9 +76,10 @@ def kapacitetsfel(text, i_drift):
                 if KAP_NIVAER.index(niva) >= KAP_NIVAER.index("I DRIFT") and nummer not in i_drift:
                     fel.append(f"{namn}: {niva} men migration {nummer} är inte i drift")
             elif ref.startswith("privat:"):
-                # Prövas där det privata repot finns (zeus-privat-prov); i Kontrakt räcker att formen stämmer.
-                if privat.tillganglig() and not (privat.rot() / ref[len("privat:"):]).exists():
-                    fel.append(f"{namn}: bevisfilen {ref} finns inte i {privat.REPO}")
+                # Bevis i Carneteg/Zeus-private: här prövas bara formen. Att filen
+                # finns prövas i tests/privat/test_kapacitetsbevis.py (zeus-privat-prov).
+                if not ref[len("privat:"):].strip():
+                    fel.append(f"{namn}: tomt privat bevis")
             elif not (REPO / ref).exists():
                 fel.append(f"{namn}: bevisfilen {ref} finns inte")
         if niva == "VERIFIERAT I DRIFT" and "Verifierat:" not in bevis:

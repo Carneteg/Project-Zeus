@@ -20,10 +20,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from scripts import zeus_drift_godkand as z  # noqa: E402
 import drift_klassa as klassa  # noqa: E402
 import isolerat_prov as ip  # noqa: E402
-import sys as _sys
-from pathlib import Path as _Path
-_sys.path.insert(0, str(_Path(__file__).resolve().parent))
-import privat  # noqa: E402  ägarbesluten ligger i Carneteg/Zeus-private (Tobias 2026-12-10)
 
 MIG_NAMN = "367_stoppad_omplanering.sql"
 MIG = (ROOT / "supabase/migrations" / MIG_NAMN).read_text(encoding="utf-8")
@@ -429,15 +425,7 @@ class Migration367(unittest.TestCase):
         self.assertEqual(len(rad), 1)
         self.assertEqual((rad[0]["agare"], rad[0]["gren"]), ("claude", "claude/stoppad-del-omplanering"))
         self.assertEqual(len([u for u in res["uppdrag"] if u["id"] == "367-stoppad-del-omplanering-20261126"]), 1)
-        agar = privat.agarbeslut()
-        self.assertIn("\n## 2026-11-26: en stoppad del planeras om (migration 367)\n", agar)
-        self.assertIn('| 20:30 CET | "återigen fastnar zeus" |', agar)
-        self.assertIn('| 20:40 CET | Frågeformulär om Polymorphic: "Ersätt v5, Zeus planerar om (Rekommenderas)" |', agar)
-        self.assertIn("byggplaner och byggorder ändras bara via Zeus funktioner", agar)
-        self.assertIn("Inget drift-ja är givet.", agar)
-        self.assertIn('| 22:20 CET | Frågeformulär om räckvidden: "Alla stopp planeras om (Rekommenderas)".', agar)
-        self.assertIn("367 ersätter 339:s Ja/Nej-fråga", agar)
-        self.assertNotIn("Svaret är ett bygg-ja för 367", agar)
+        # Ägarcitatet prövas i tests/privat/test_agarcitat.py mot Carneteg/Zeus-private (Tobias 2026-12-10).
 
 
 if __name__ == "__main__":

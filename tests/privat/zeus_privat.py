@@ -1,27 +1,26 @@
 """Filer som ligger i det privata repot Carneteg/Zeus-private.
 
 Tobias 2026-12-10: project-zeus förblir publikt, och affärsplaner och ägarbeslut (bland annat
-docs/zeus/AGARBESLUT.md) flyttades till Zeus-private med samma sökvägar. Proven som läser dem
-hämtar filerna från en utcheckning av det repot:
+docs/zeus/AGARBESLUT.md) flyttades till Zeus-private med samma sökvägar.
 
-- miljövariabeln ZEUS_PRIVAT_DIR, eller
-- .zeus-private/ i repots rot (där CI checkar ut det), eller
-- ../Zeus-private bredvid repot (lokal utveckling).
+Proven i den här mappen (tests/privat/) är de enda som läser de privata filerna. De körs bara i workflowen
+zeus-privat-prov (push till main och varje natt), som checkar ut Zeus-private till .zeus-private/ med hemligheten
+ZEUS_PRIVAT_TOKEN och kör dem isolerat: `python3 -I -m unittest discover -s tests/privat -t tests/privat`.
+Då ligger bara den här mappen och standardbiblioteket i sys.path, och hela mappen är C-listad
+(scripts/auto_merge.py), så ingen kod som kan automergas körs bredvid de privata filerna.
+Kontrakt (pull requests, utan hemligheter) kör inte den här mappen.
 
-Var proven körs: Kontrakt körs på varje pull request utan hemligheter, eftersom PR-koden körs där
-(NACK P1-1). Där finns ingen utcheckning, och proven som kräver de privata filerna rapporteras som
-överhoppade med skälet nedan. De körs i stället i workflowen zeus-privat-prov (push till main och
-varje natt), som checkar ut Zeus-private med hemligheten ZEUS_PRIVAT_TOKEN och sätter ZEUS_PRIVAT_KRAV=1.
-Med den variabeln fallerar ett saknat repo i stället för att hoppas över.
+Lokalt: sätt ZEUS_PRIVAT_DIR eller lägg en utcheckning bredvid repot (../Zeus-private).
+ZEUS_PRIVAT_KRAV=1 (i workflowen): saknas repot fallerar proven i stället för att hoppas över.
 
-Loggarna från Actions är publika. Texten returneras därför som PrivatText, vars repr aldrig visar innehållet:
-ett fallerande assertIn skriver bara ut det som söktes, aldrig ägarprotokollet.
+Loggarna från Actions är publika. Texten returneras därför som PrivatText, vars repr och str aldrig visar
+innehållet: ett fallerande assertIn skriver bara ut det som söktes, aldrig ägarprotokollet.
 """
 import os
 import pathlib
 import unittest
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 REPO = "Carneteg/Zeus-private"
 MARKOR = "docs/zeus/AGARBESLUT.md"
 
@@ -93,7 +92,7 @@ def rot():
     if k is not None:
         return k
     skal = (f"{MARKOR} ligger i det privata repot {REPO}. Checka ut det och sätt ZEUS_PRIVAT_DIR; i CI körs "
-            f"provet i workflowen zeus-privat-prov.")
+            f"tests/privat/ i workflowen zeus-privat-prov.")
     if os.environ.get("ZEUS_PRIVAT_KRAV") == "1":
         raise FileNotFoundError(skal)
     raise unittest.SkipTest(skal)

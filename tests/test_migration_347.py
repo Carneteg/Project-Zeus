@@ -10,10 +10,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import isolerat_prov as ip  # noqa: E402
 import zeus_drift_godkand as z  # noqa: E402
-import sys as _sys
-from pathlib import Path as _Path
-_sys.path.insert(0, str(_Path(__file__).resolve().parent))
-import privat  # noqa: E402  ägarbesluten ligger i Carneteg/Zeus-private (Tobias 2026-12-10)
 
 MIG_NAMN = "347_vaktarenden_belagg.sql"
 MIG = (ROOT / "supabase/migrations" / MIG_NAMN).read_text(encoding="utf-8")
@@ -192,13 +188,7 @@ class Migration347(unittest.TestCase):
         self.assertLess(ATER.index("drop view if exists"), ATER.index("drop function if exists public.zeus_vaktarende_svep"))
         self.assertIn('"Alla 85, med veckosummering (Rekommenderas)"', MIG)
         self.assertIn("Mergad och grön räcker för att stänga.", MIG)
-        # Sist: kräver Zeus-private (tests/privat.py); allt ovan prövas också i Kontrakt.
-        beslut = privat.agarbeslut()
-        self.assertIn("## 2026-11-21: 347", beslut)
-        self.assertIn('"Alla 85, med veckosummering (Rekommenderas)"', beslut)
-        # Frågan, alternativets beskrivning och de andra alternativen står ordagrant i protokollet.
-        for ord_ in ("Vilka får stängas automatiskt?", "Mergad och grön räcker för att stänga.", '"Utan C-lista och fynd"', '"Utan C-lista"'):
-            self.assertIn(ord_, beslut)
+        # Ägarcitatet prövas i tests/privat/test_agarcitat.py mot Carneteg/Zeus-private (Tobias 2026-12-10).
 
     def test_torrkorningen_inga_regprocedure_literaler(self):
         """Torrkörningen kör självtestet två gånger i samma transaktion: inga parse-tid-literaler på egna objekt, och

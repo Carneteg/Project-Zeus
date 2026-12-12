@@ -9,10 +9,6 @@ import json
 import re
 import unittest
 from pathlib import Path
-import sys as _sys
-from pathlib import Path as _Path
-_sys.path.insert(0, str(_Path(__file__).resolve().parent))
-import privat  # noqa: E402  ägarbesluten ligger i Carneteg/Zeus-private (Tobias 2026-12-10)
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMN = "386_baslinje_omforsok.sql"
@@ -196,12 +192,7 @@ class Listor(unittest.TestCase):
         self.assertIn("baslinje_386.sql", PROV_SH)
         self.assertIn("\\ir ../../supabase/migrations/386_baslinje_omforsok.sql", PROV_SQL)
 
-    def test_agarens_val_ordagrant(self):
-        agarbeslut = privat.agarbeslut()  # läses här, så att modulens övriga prov körs utan Zeus-private
-        topp = agarbeslut[:agarbeslut.index("## 30/11 2026")]
-        self.assertIn('"Rätta Zeus, kör om G0 (Recommended)"', topp)
-        self.assertIn('"kör alla tre förslagen"', topp)
-        self.assertIn("*Claudes tolkning:*", topp)
+    # Ägarens val ordagrant prövas i tests/privat/test_agarcitat.py mot Carneteg/Zeus-private (Tobias 2026-12-10).
 
 
 if __name__ == "__main__":
