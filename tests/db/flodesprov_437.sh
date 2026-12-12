@@ -89,3 +89,20 @@ inst "$DB" "$A437" 'en andra återställning gick inte'
 inst "$DB" "$M437" '437 gick inte att installera igen'
 r=$(svit "$DB" zeus_selftest_flodesprov_437); test "$r" = 7/7 || fel "självtestet efter ny installation: $r"
 echo '437 OK: återställningen ger före-lägets schema, kan köras igen, och 437 igen ger 7/7'
+
+# 445 förutsätter den exakta 437-versionen som nyss återinstallerades.
+M445="$REPO/supabase/migrations/445_bevarandekrav.sql"
+A445="$REPO/supabase/rollback/445_bevarandekrav.sql"
+schema "$DB" >"$TMP/fore445.sql"
+inst "$DB" "$M445" '445 gick inte att installera'
+$Q -d "$DB" -f "$DIR/bevarandekrav_445.sql" || fel '445 provkrav'
+for s in zeus_selftest_g0_kedja_400:5/5 zeus_selftest_flodesprov_437:7/7 zeus_selftest_bevarandekrav_445:4/4; do
+  r=$(svit "$DB" "${s%:*}")
+  test "$r" = "${s#*:}" || fel "445: $s gav $r"
+done
+inst "$DB" "$A445" '445 gick inte att återställa'
+inst "$DB" "$A445" '445 gick inte att återställa igen'
+schema "$DB" >"$TMP/efter445.sql"
+diff -q "$TMP/fore445.sql" "$TMP/efter445.sql" || fel '445 gav ändrat schema efter återställning'
+inst "$DB" "$M445" '445 gick inte att installera igen'
+echo '445 OK: Vatten PR 16, nya krav, 400, 437, 445 och återställning'
