@@ -2323,3 +2323,18 @@ class Granskningen400(unittest.TestCase):
         res = pp.webblasarprov(Webblasarprovet.URL, run=run, binar='/usr/bin/chrome',
                                hamta=lambda url: ('annan_vard', b''), krav=[{'typ': 'sida'}])
         self.assertEqual((res['annan_vard'], res['http_status']), (True, None))
+
+
+class H2Avbrott(unittest.TestCase):
+    def test_avbrott_markeras_sa_att_provkontrollen_inte_svaljer_det(self):
+        # C2 (#1138): projektbygge.bygg släpper igenom fel med avbryter_bygget (prövas i test_projektbygge).
+        self.assertTrue(pp.Avbruten.avbryter_bygget)
+
+    def test_h2_prov_nekad_och_prov_rott_foljer_med_forsoket(self):
+        o = {'_forsok': {'prov_nekad': 2, 'prov_rott': 'npm test: slutkod 1'}}
+        u = fbm.forsok_utfall(o, resultat='godkand', sekunder=5)
+        self.assertEqual((u['prov_nekad'], u['prov_rott']), (2, 'npm test: slutkod 1'))
+        self.assertNotIn('prov_nekad', fbm.forsok_utfall({}, resultat='fel', fel='x', sekunder=5))
+        src = (Path(__file__).resolve().parents[1] / 'cloud/projektpr.py').read_text(encoding='utf-8')
+        self.assertIn("historik['prov_nekad'] = utfall['prov_nekad']", src)
+        self.assertIn("historik['prov_rott'] = utfall['prov_rott']", src)

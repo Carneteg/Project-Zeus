@@ -186,6 +186,29 @@ class Flode(unittest.TestCase):
         ut = kr.kontrollera(entries)
         self.assertEqual(ut['efter'], {'K1': True, 'K2': True})
 
+    def test_h2_forhand_samma_dom_som_kontrollera_utan_att_kasta(self):
+        k = Klient([{'id': 'K1', 'innehall': LAS}, {'id': 'K2', 'innehall': GRON}])
+        kr = kpm.Kravprov(KP, self.wt, node_sandbox).forbered(lambda klass, pv: k, lambda: ['anthropic', 'openai'],
+                                                               'anthropic')
+        self.assertIn('orderns krav går inte igenom: K1', kr.forhand())
+        (self.wt / 'index.html').write_text('<p>tre badplatser</p>', encoding='utf-8')
+        self.assertIsNone(kr.forhand())
+        p = self.wt / 'tests/krav/K1.krav.mjs'
+        p.write_text(p.read_text(encoding='utf-8') + '\n', encoding='utf-8')
+        self.assertIn('låsta prov', kr.forhand())
+
+    def test_h2_forhand_tappat_krav_och_olast_krav(self):
+        kronor = LAS.replace('/tre badplatser/', '/kr/')
+        (self.wt / 'index.html').write_text('<p>10 kr</p>', encoding='utf-8')
+        k = Klient([{'id': 'K1', 'innehall': LAS}, {'id': 'K2', 'innehall': kronor}])
+        kr = kpm.Kravprov(KP, self.wt, node_sandbox).forbered(lambda klass, pv: k, lambda: ['anthropic', 'openai'],
+                                                               'anthropic')
+        self.assertEqual(kr.fore, {'K1': False, 'K2': True})
+        (self.wt / 'index.html').write_text('<p>tre badplatser</p>', encoding='utf-8')
+        self.assertIn('gick igenom före bygget men inte efter: K2', kr.forhand())
+        kr.olasta = ['K2']  # 441: ett upplåst krav räknas inte
+        self.assertIsNone(kr.forhand())
+
     def test_befintliga_prov_skrivs_inte_om_och_en_andring_stoppar(self):
         (self.wt / 'tests/krav').mkdir(parents=True)
         m1, m2 = kpm.markor(KP['krav'][0]), kpm.markor(KP['krav'][1])
@@ -333,6 +356,13 @@ class Inkoppling(unittest.TestCase):
         kontroll = src.index("historik['kravprov'] = krav.kontrollera(entries)")
         self.assertLess(src.index('    pb.check_changes(entries, arbetsvagar)\n'), kontroll)
         self.assertLess(kontroll, src.index("meddelande = f\"Del {order['del_nr']}"))
+
+    def test_h2_klar_provar_bara_i_projektvagen(self):
+        src = (ROOT / 'cloud/projektpr.py').read_text(encoding='utf-8')
+        i = src.index('    provkontroll = None\n    if imp is None and automerge:\n        def provkontroll():')
+        self.assertLess(src.index('krav = kpm.Kravprov(kp, wt, sandbox).forbered('), i)
+        self.assertIn('pb.npm_prov(wt, sandbox), krav.forhand() if krav is not None else None', src)
+        self.assertIn('importkontext=imp, provkontroll=provkontroll)', src)
 
     def test_441_kostnad_sammanfattning_och_rpc(self):
         src = (ROOT / 'cloud/projektpr.py').read_text(encoding='utf-8')

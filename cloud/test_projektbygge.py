@@ -335,6 +335,107 @@ class Byggaren(unittest.TestCase):
         self.assertEqual(len(v.anrop), pb.JOURNAL_NEKAD + 1)
         self.assertIn('finns inte ännu', text(v.anrop[0]['messages'][0]))
 
+    def test_h2_roda_prov_nekar_klar_tills_de_ar_grona(self):
+        utfall = ['npm test: slutkod 1\nnot ok 1 - summan', None]
+        anrop = []
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')],
+                       [tool('write_file', 3, sokvag='index.html', innehall='<h1>Rätt</h1>')],
+                       [tool('klar', 4, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None,
+                    provkontroll=lambda: anrop.append(1) or utfall[len(anrop) - 1])
+        self.assertTrue(u['klar'])
+        self.assertEqual(len(anrop), 2)
+        nekad = v.anrop[1]['messages'][2]['content'][1]['content']
+        self.assertIn('nekad: proven är inte gröna (1 av 3)', nekad)
+        self.assertIn('not ok 1 - summan', nekad)
+        self.assertEqual(u['prov_nekad'], 1)
+        self.assertNotIn('prov_rott', u)
+
+    def test_h2_efter_tre_nekanden_gar_klar_igenom_utan_nytt_stopp(self):
+        anrop = []
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')]]
+                      + [[tool('klar', i, sammanfattning='klart')] for i in range(3, 8)])
+        u = pb.bygg(order(), v, self.ws, sandbox=None,
+                    provkontroll=lambda: anrop.append(1) or 'kravprov: orderns krav går inte igenom: K1')
+        self.assertTrue(u['klar'])
+        self.assertEqual(len(anrop), pb.PROV_NEKAD)
+        self.assertEqual(len(v.anrop), pb.PROV_NEKAD + 1)
+        self.assertEqual(u['prov_nekad'], pb.PROV_NEKAD)
+        self.assertIn('K1', u['prov_rott'])
+
+    def test_h2_prov_kors_inte_utan_uppdaterad_journal(self):
+        anrop = []
+        v = FakeVaxel([[tool('klar', 1, sammanfattning='klart')], [journal(2)], [tool('klar', 3, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, provkontroll=lambda: anrop.append(1) or None)
+        self.assertTrue(u['klar'])
+        self.assertEqual(len(anrop), 1)
+        self.assertNotIn('prov_nekad', u)
+
+    def test_h2_nekat_klar_blir_klar_nar_ett_tak_nas_i_stallet_for_nytt_stopp(self):
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart enligt byggaren')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, max_varv=1, provkontroll=lambda: 'npm test: slutkod 1')
+        self.assertTrue(u['klar'])
+        self.assertEqual(u['sammanfattning'], 'klart enligt byggaren')
+        self.assertEqual(u['prov_nekad'], 1)
+        # Utan nekande stoppar samma tak som förut.
+        v = FakeVaxel([[tool('list_files', 1)]])
+        self.assertFalse(pb.bygg(order(), v, self.ws, sandbox=None, max_varv=1)['klar'])
+
+    def test_h2_blockerad_efter_nekande_star_kvar_som_stopp(self):
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')],
+                       [tool('blockerad', 3, orsak='Kravet går inte att uppfylla inom sökvägarna.')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, provkontroll=lambda: 'kravprov: K1')
+        self.assertFalse(u['klar'])
+        self.assertIn('byggaren stoppade', u['orsak'])
+
+    def test_h2_undantag_i_provkontrollen_faller_inte_bygget(self):
+        def kastar():
+            raise AttributeError('x')
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, provkontroll=kastar)
+        self.assertTrue(u['klar'])
+        self.assertEqual(u['prov_rott'], 'provkontrollen fallerade (AttributeError)')
+        self.assertNotIn('prov_nekad', u)
+
+    def test_h2_avbrott_i_provkontrollen_svaljs_inte(self):
+        class Avbrott(Exception):
+            avbryter_bygget = True
+
+        def avbryt():
+            raise Avbrott()
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')]])
+        with self.assertRaises(Avbrott):
+            pb.bygg(order(), v, self.ws, sandbox=None, provkontroll=avbryt)
+
+    def test_h2_prov_kors_inte_utan_tid_kvar(self):
+        anrop = []
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, deadline_s=pb.PROV_TIDSMARGINAL - 1,
+                    provkontroll=lambda: anrop.append(1) or 'rött')
+        self.assertTrue(u['klar'])
+        self.assertEqual(anrop, [])
+
+    def test_h2_npm_prov_tal_trasig_package_json(self):
+        sb = lambda root, cmd, **kw: self.fail('ska inte köras')
+        for innehall in ('{"scripts": "node --test"}', '{"scripts": ["a"]}', '[1]', '{', '"x"'):
+            with self.subTest(innehall=innehall):
+                Path(self.tmp.name, 'package.json').write_text(innehall)
+                self.assertIsNone(pb.npm_prov(self.tmp.name, sb))
+        Path(self.tmp.name, 'package.json').unlink()
+        Path(self.tmp.name, 'package.json').symlink_to('/dev/zero')
+        self.assertIsNone(pb.npm_prov(self.tmp.name, sb))
+
+    def test_h2_npm_prov(self):
+        kort = []
+        sb = lambda kod: (lambda root, cmd, **kw: kort.append(cmd) or (kod, 'utskrift'))
+        self.assertIsNone(pb.npm_prov(self.tmp.name, sb(1)))  # ingen package.json
+        Path(self.tmp.name, 'package.json').write_text('{"scripts": {"test": "echo \\"Error: no test specified\\" && exit 1"}}')
+        self.assertIsNone(pb.npm_prov(self.tmp.name, sb(1)))  # npm:s standardskript
+        Path(self.tmp.name, 'package.json').write_text('{"scripts": {"test": "node --test"}}')
+        self.assertIsNone(pb.npm_prov(self.tmp.name, sb(0)))
+        self.assertEqual(pb.npm_prov(self.tmp.name, sb(2)), 'npm test: slutkod 2\nutskrift')
+        self.assertEqual(kort, [['sh', '-c', 'npm test']] * 2)
+
     def test_blockerad_stoppar_med_orsaken(self):
         v = FakeVaxel([[tool('blockerad', 1, orsak='Klart-när kräver ändrade prov utanför sökvägarna.')]])
         u = pb.bygg(order(), v, self.ws, sandbox=None)

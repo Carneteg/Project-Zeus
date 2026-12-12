@@ -87,6 +87,8 @@ ERSATT_ORSAK = 'ersatt_utredning'  # 251: uppdraget ersattes av en utredningsord
 
 class Avbruten(Exception):
     """GitHub avbröt jobbet (SIGTERM)."""
+    # H2: byggarens provkontroll sväljer fel men aldrig ett avbrott (C2, #1138: GitHubs avbrott får inte sväljas).
+    avbryter_bygget = True
 
 
 # ---------------------------------------------------------------- databasen
@@ -1106,11 +1108,21 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 vaxel_factory, granskarfamiljer, (order.get('bygg') or {}).get('leverantor'))
             arbetsvagar.extend(krav.arbetsvagar())
             historik['kravprov_fore'] = krav.fore
+    # H2: i projektvägen kör klar först npm test och orderns kravprov; rött nekar klar några gånger med utskriften.
+    provkontroll = None
+    if imp is None and automerge:
+        def provkontroll():
+            fel = [x for x in (pb.npm_prov(wt, sandbox), krav.forhand() if krav is not None else None) if x]
+            return '\n\n'.join(fel) or None
     byggare = vaxel_factory(order['klass'], 'zeus_projektbygge_v1')
     utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare, tak=tak, skydd=skydd,
-                     brief=order['brief'], journal=journal, importkontext=imp)
+                     brief=order['brief'], journal=journal, importkontext=imp, provkontroll=provkontroll)
     historik.update({'steg': utfall['varv'], 'verktyg': utfall.get('verktyg') or {},
                      'mjuk_varning': utfall.get('mjuk_varning')})
+    if utfall.get('prov_nekad'):
+        historik['prov_nekad'] = utfall['prov_nekad']
+    if utfall.get('prov_rott'):
+        historik['prov_rott'] = utfall['prov_rott']
     kostnad = utfall['kostnad_sek']
     if krav is not None and krav.kostnad_sek:
         # 441: kravprovsskribentens anrop ingår i orderns kostnad.

@@ -283,6 +283,20 @@ class Kravprov:
     def arbetsvagar(self):
         return list(self.skrivna)
 
+    def forhand(self):
+        """H2: samma dom som kontrollera() men under bygget, när byggaren anropar klar. Ger None när orderns krav går
+        igenom utan att något tappas, annars texten byggaren får. Kastar inte för röda prov; ändrade låsta prov ger
+        en text här och stoppas av kontrollera() efter bygget som förut."""
+        if avtryck(self.wt, self.ids) != self.fore_avtryck:
+            return 'kravprov: låsta prov i tests/krav/ är ändrade; återställ dem, de får inte ändras.'
+        try:
+            efter = kor(self.wt, self.ids, self.sandbox, self.fore_avtryck)
+        except pb.ByggFel as e:
+            return str(e)
+        return grind([i for i in self.kp['i_ordern'] if i not in self.olasta],
+                     {i: v for i, v in self.fore.items() if i not in self.olasta},
+                     {i: v for i, v in efter.items() if i not in self.olasta})
+
     def kontrollera(self, entries):
         lasta(entries, self.skrivna)
         if avtryck(self.wt, self.ids) != self.fore_avtryck:
