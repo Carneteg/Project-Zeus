@@ -154,10 +154,11 @@ class Migration443(unittest.TestCase):
         self.assertEqual(rader[-1], "delete from public.zeus_installningar where nyckel = 'brytare.lage';")
 
     def test_listorna(self):
-        self.assertIn("443", STATUS["ej_i_drift"])
-        self.assertNotIn("443", STATUS["i_drift"])
+        self.assertNotIn("443", STATUS["ej_i_drift"])
+        self.assertIn("443", STATUS["i_drift"])
         ordning = STATUS["driftordning"]["443"]
-        self.assertIn("Ej i drift", ordning)
+        self.assertIn("Driftsatt 2026-12-12 09:40 UTC av zeus-drift-godkand", ordning)
+        self.assertIn("Självtest i drift: zeus_selftest_brytare_443 8/8", ordning)
         self.assertIn("väntat 8/8", ordning)
         self.assertIn("summabundna drift-ja", ordning)
         self.assertEqual(RESERVATION["nummer"], 443)
