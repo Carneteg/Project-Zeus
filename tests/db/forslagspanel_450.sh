@@ -134,10 +134,10 @@ PY
 }
 mutera m1 "     where (select coalesce((e.data ->> 'godkand')::boolean, false) from agent_events e" "     where (select true from agent_events e"
 mutera m2 "            or zeus_modellanslutning_familj(x.provider) is distinct from zeus_modellanslutning_familj(p_skribent))" "            or true)"
-mutera m3 "    when exists (select 1 from agent_events e where e.event_type = 'forslagspanel_omgang'
-                  and e.data ->> 'forslag_id' = p_forslag::text) then 'förslagsversionen har redan en omgång'" "    when false then 'förslagsversionen har redan en omgång'"
+mutera m3 "    if v_budget is null or v_budget <= 0 or v_kvar - v_budget < v_budget then" "    if v_budget is null or v_budget <= 0 or v_kvar < v_budget then"
+mutera m6 "      then 'förslagsversionen har redan en hel omgång'" "      and false then 'förslagsversionen har redan en hel omgång'"
 mutera m4 "    k := zeus_forslagspanel_kontroll_444(zeus_forslag_text_444(to_jsonb(f)), s -> 'svar');" "    k := jsonb_build_object('giltig', true, 'orsaker', '[]'::jsonb, 'fynd', coalesce(s -> 'svar' -> 'fynd', '[]'::jsonb));"
 mutera m5 "   where f.status = 'forslag'
      and not exists" "   where true
      and not exists"
-echo '450 OK: fem mutationer fälls av självtestet'
+echo '450 OK: sex mutationer fälls av självtestet'

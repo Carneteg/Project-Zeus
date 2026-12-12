@@ -3090,7 +3090,7 @@ if hoppa 444; then :; elif ! sh "$DIR/forslagsprov_444.sh" "$DB"; then echo "pro
 # (tests/db/forslagsprov_449.sh).
 if hoppa 449; then :; elif ! sh "$DIR/forslagsprov_449.sh" "$DB"; then echo "prov 449 misslyckades" >&2; fail=1; fi
 # 450: förslagspanelen i skuggläge. På samma bas med 415, 431, 444 och 449: självtestet 6/6 utan rader, gröna sviter
-# förblir gröna, återställningen ger före-lägets schema och fem mutationer fälls (tests/db/forslagspanel_450.sh).
+# förblir gröna, återställningen ger före-lägets schema och sex mutationer fälls (tests/db/forslagspanel_450.sh).
 if hoppa 450; then :; elif ! sh "$DIR/forslagspanel_450.sh" "$DB"; then echo "prov 450 misslyckades" >&2; fail=1; fi
 # 433: produktförslaget före nästa plan och förslagets ja i stället för 408:s plan-ja (Tobias 2026-12-08). På en egen
 # driftlik bas med 415, 424, 426 och 431 i driftordningen: självtestet 7/7 utan rader, beteendet 20/20 (förslag före

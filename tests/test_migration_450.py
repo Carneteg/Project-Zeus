@@ -68,7 +68,7 @@ class Migration450(unittest.TestCase):
     def test_rls_bara_agarens_lasning(self):
         kod = utan_kommentarer(SQL)
         self.assertIn(f"alter table public.{TABELL} enable row level security;", kod)
-        self.assertIn(f"revoke all on public.{TABELL} from public, anon, authenticated;", kod)
+        self.assertIn(f"revoke all on public.{TABELL} from public, anon, authenticated, service_role;", kod)
         self.assertEqual(re.findall(r"create policy (\w+)", kod), [f"{TABELL}_agaren_laser"])
         self.assertIn("for select to authenticated using (public.is_admin());", kod)
         self.assertEqual(re.findall(r"\bgrant [^;]+;", kod),
@@ -86,6 +86,10 @@ class Migration450(unittest.TestCase):
         self.assertIn("nodstopp", starta)
         self.assertIn("f.status <> 'forslag'", starta)
         self.assertIn("forslagspanel_omgang", starta)
+        # Reserven i 415:s rolltak och påfyllning av en omgång som inte blev hel.
+        self.assertIn("zeus_roll_kvar(f.project_id)", starta)
+        self.assertIn("v_kvar - v_budget < v_budget", starta)
+        self.assertIn("'komplett', jsonb_array_length(vantar) = 0", starta)
         self.assertNotIn("update ", utan_kommentarer(starta).lower())
 
     def test_medlemmar_kraver_godkant_prov_och_annan_familj(self):

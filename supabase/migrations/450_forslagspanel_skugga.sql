@@ -19,7 +19,9 @@
 --      är godkänt och som har en klass enligt 449, utom skribentens familj; högst 5, med lins.
 --   6. zeus_forslagspanel_uppdrag_450(uuid, int): uppdragets text (förslaget med avsnitts-id ur 444, linsen, formatet).
 --   7. zeus_forslagspanel_starta_450(uuid) (bara service_role): en omgång per förslagsversion, ett uppdrag per medlem
---      via 415:s rollväg i förslagets eget projekt (roll forslagspanel, låst till leverantören).
+--      via 415:s rollväg i förslagets eget projekt (roll forslagspanel, låst till leverantören). Reserven: ett uppdrag
+--      läggs bara när en hel uppdragsbudget till är kvar i 415:s rolltak efteråt, så att pm, QA och supporten alltid får
+--      plats; medlemmar som väntar läggs av svepet tidigast efter 6 timmar, tills omgången är hel.
 --   8. zeus_forslagspanel_avgor_450(uuid): en gång per uppdrag; giltiga fynd till tabellen, händelsen forslagspanel_svar.
 --   9. zeus_forslagspanel_svep_450() med cron zeus-forslagspanel-450 (varje timme, minut 41): avgör avslutade uppdrag och
 --      startar högst en ny omgång för det äldsta öppna förslaget (status forslag) utan omgång.
@@ -80,7 +82,7 @@ create index zeus_forslagspanel_fynd_450_forslag on public.zeus_forslagspanel_fy
 comment on table public.zeus_forslagspanel_fynd_450 is
   'Förslagspanelens giltiga fynd per förslagsversion och modell (450). skugga = true: ingen såg fynden i flödet. Skrivs bara av zeus_forslagspanel_avgor_450.';
 alter table public.zeus_forslagspanel_fynd_450 enable row level security;
-revoke all on public.zeus_forslagspanel_fynd_450 from public, anon, authenticated;
+revoke all on public.zeus_forslagspanel_fynd_450 from public, anon, authenticated, service_role;
 create policy zeus_forslagspanel_fynd_450_agaren_laser on public.zeus_forslagspanel_fynd_450
   for select to authenticated using (public.is_admin());
 grant select on public.zeus_forslagspanel_fynd_450 to authenticated;
@@ -160,6 +162,8 @@ declare
   r jsonb;
   lagda jsonb := '[]';
   vantar jsonb := '[]';
+  v_budget numeric;
+  v_kvar numeric;
 begin
   if p_forslag is null then
     raise exception 'zeus_spärr: 450: förslaget saknas';
@@ -173,7 +177,8 @@ begin
     when f.id is null then 'förslaget finns inte'
     when f.status <> 'forslag' then 'förslaget har status ' || f.status
     when exists (select 1 from agent_events e where e.event_type = 'forslagspanel_omgang'
-                  and e.data ->> 'forslag_id' = p_forslag::text) then 'förslagsversionen har redan en omgång'
+                  and e.data ->> 'forslag_id' = p_forslag::text and coalesce((e.data ->> 'komplett')::boolean, false))
+      then 'förslagsversionen har redan en hel omgång'
     when not exists (select 1 from zeus_forslagspanel_medlemmar_450(f.version, v_skribent)) then
       'ingen modell har klarat klassprovet (444) utanför skribentens familj'
   end;
@@ -182,7 +187,26 @@ begin
     values ('forslagspanel_vantar', jsonb_build_object('forslag_id', p_forslag, 'hinder', v_hinder));
     return jsonb_build_object('lagt', false, 'hinder', v_hinder);
   end if;
+  begin
+    v_budget := (zeus_installning('uppdrag.standardbudget_sek') #>> '{}')::numeric;
+  exception when others then
+    v_budget := null;
+  end;
   for m in select * from zeus_forslagspanel_medlemmar_450(f.version, v_skribent) loop
+    -- En medlem som redan har ett uppdrag för versionen läggs inte igen (en omgång kan fyllas på i flera steg).
+    if exists (select 1 from agent_events e where e.event_type = 'forslagspanel_startat'
+                and e.data ->> 'forslag_id' = p_forslag::text and e.data ->> 'provider' = m.provider) then
+      continue;
+    end if;
+    -- Reserven: panelen delar 415:s rolltak med pm, QA och supporten och lägger bara ett uppdrag när minst en hel
+    -- uppdragsbudget är kvar efteråt, så att de andra rollerna alltid kan få ett uppdrag i projektet.
+    v_kvar := (zeus_roll_kvar(f.project_id) ->> 'kvar')::numeric;
+    if v_budget is null or v_budget <= 0 or v_kvar - v_budget < v_budget then
+      vantar := vantar || jsonb_build_array(jsonb_build_object('provider', m.provider, 'hinder',
+        'reserven: ' || coalesce(v_kvar::text, '?') || ' kr kvar i rolltaket räcker inte till panelens uppdrag och ett fritt '
+        || 'uppdrag till (' || coalesce(v_budget::text, '?') || ' kr var)'));
+      continue;
+    end if;
     r := zeus_roll_vack_415(f.project_id, 'forslagspanel', m.klass, array[m.provider],
                             zeus_forslagspanel_uppdrag_450(p_forslag, m.lins),
                             jsonb_build_object('panel', '450', 'forslag_id', p_forslag, 'version', f.version,
@@ -202,8 +226,16 @@ begin
   insert into agent_events (event_type, data)
   values ('forslagspanel_omgang', jsonb_build_object('forslag_id', p_forslag, 'project_id', f.project_id,
                                                      'version', f.version, 'skribent', v_skribent,
-                                                     'lagda', lagda, 'vantar', vantar, 'skugga', true));
-  return jsonb_build_object('lagt', jsonb_array_length(lagda) > 0, 'lagda', lagda, 'vantar', vantar);
+                                                     'lagda', lagda, 'vantar', vantar,
+                                                     'komplett', jsonb_array_length(vantar) = 0, 'skugga', true));
+  if jsonb_array_length(vantar) > 0 then
+    -- Svepet fyller på omgången tidigast efter 6 timmar.
+    insert into agent_events (event_type, data)
+    values ('forslagspanel_vantar', jsonb_build_object('forslag_id', p_forslag, 'hinder',
+            jsonb_array_length(vantar) || ' medlemmar väntar', 'vantar', vantar));
+  end if;
+  return jsonb_build_object('lagt', jsonb_array_length(lagda) > 0, 'lagda', lagda, 'vantar', vantar,
+                            'komplett', jsonb_array_length(vantar) = 0);
 end $$;
 
 -- ================================================================ 8. avgörandet
@@ -239,7 +271,7 @@ begin
     insert into zeus_forslagspanel_fynd_450 (forslag_id, project_id, task_id, provider, modell, lins, nr,
                                              avsnitt, citat, typ, allvar, fraga, skugga)
     values (f.id, f.project_id, p_task, st ->> 'provider', s ->> 'modell', (st ->> 'lins')::int, n,
-            x ->> 'avsnitt', x ->> 'citat', x ->> 'typ', x ->> 'allvar', x ->> 'fraga',
+            x ->> 'avsnitt', x ->> 'citat', x ->> 'typ', x ->> 'allvar', btrim(x ->> 'fraga'),
             coalesce((st ->> 'skugga')::boolean, true));
   end loop;
   ut := jsonb_build_object('forslag_id', st ->> 'forslag_id', 'project_id', st ->> 'project_id', 'version', st -> 'version',
@@ -279,9 +311,9 @@ begin
   end if;
   select f.id into fid from zeus_produktforslag f
    where f.status = 'forslag'
-     and not exists (select 1 from agent_events e where e.event_type in ('forslagspanel_omgang', 'forslagspanel_fel')
-                       and e.data ->> 'forslag_id' = f.id::text)
-     and not exists (select 1 from agent_events e where e.event_type = 'forslagspanel_vantar'
+     and not exists (select 1 from agent_events e where e.event_type = 'forslagspanel_omgang'
+                       and e.data ->> 'forslag_id' = f.id::text and coalesce((e.data ->> 'komplett')::boolean, false))
+     and not exists (select 1 from agent_events e where e.event_type in ('forslagspanel_vantar', 'forslagspanel_fel')
                        and e.data ->> 'forslag_id' = f.id::text and e.created_at > now() - interval '6 hours')
    order by f.skapad_at, f.id limit 1;
   if fid is not null then
@@ -324,7 +356,7 @@ declare
     '1. rättigheter: tabellen har RLS och bara ägarens läspolicy; bara service_role kör starta; övriga funktioner ingen API-roll',
     '2. inställningen och linserna: forslagspanel.skugga true; fem olika linser; okänd lins null',
     '3. medlemmarna: bara godkänt senaste klassprov; skribentens familj utesluts; linsen roterar med versionen; högst 5',
-    '4. starta: ett låst uppdrag per medlem i förslagets projekt med linsen i texten; samma version igen, skugga av och ett godkänt förslag lägger inget',
+    '4. starta: reserven lämnar ett uppdrag fritt i rolltaket och omgången fylls på; ett låst uppdrag per medlem med linsen i texten; en hel omgång, skugga av och ett godkänt förslag lägger inget',
     '5. avgörandet: giltiga fynd sparas i tabellen, ogiltiga nekas med orsak; en gång per uppdrag',
     '6. svepet: avgör ett misslyckat uppdrag utan fynd och startar inte en version som redan har en omgång eller är ersatt'];
   fel text[] := array_fill(null::text, array[6]);
@@ -343,8 +375,9 @@ begin
       fel[1] := coalesce(fel[1] || '; ', '') || 'tabellen har andra policyer än ägarens läspolicy';
     end if;
     if has_table_privilege('anon', 'public.zeus_forslagspanel_fynd_450', 'select')
-       or has_table_privilege('authenticated', 'public.zeus_forslagspanel_fynd_450', 'insert,update,delete') then
-      fel[1] := coalesce(fel[1] || '; ', '') || 'en API-roll kan läsa som anon eller skriva';
+       or has_table_privilege('authenticated', 'public.zeus_forslagspanel_fynd_450', 'insert,update,delete,truncate')
+       or has_table_privilege('service_role', 'public.zeus_forslagspanel_fynd_450', 'select,insert,update,delete,truncate') then
+      fel[1] := coalesce(fel[1] || '; ', '') || 'en API-roll (anon, authenticated eller service_role) kan läsa eller skriva direkt';
     end if;
     if (select coalesce(p.proacl::text, '') || '|' || p.prosecdef::text from pg_proc p
          where p.oid = 'public.zeus_forslagspanel_starta_450(uuid)'::regprocedure)
@@ -429,20 +462,31 @@ begin
     end;
     -- 4
     begin
+      -- Reserven: med 12 kr i rolltaket och 5 kr per uppdrag ryms ett paneluppdrag och ett fritt uppdrag till.
+      update zeus_installningar set varde = '12' where nyckel = 'roller.kr_per_dygn';
       r := zeus_forslagspanel_starta_450(fid);
-      if jsonb_array_length(coalesce(r -> 'lagda', '[]')) <> 2 then
-        fel[4] := 'starta lade inte två uppdrag: ' || r::text;
+      if jsonb_array_length(coalesce(r -> 'lagda', '[]')) <> 1 or jsonb_array_length(coalesce(r -> 'vantar', '[]')) <> 1
+         or (r ->> 'komplett')::boolean
+         or (r -> 'vantar' -> 0 ->> 'hinder') not like 'reserven:%'
+         or not exists (select 1 from agent_events where event_type = 'forslagspanel_vantar' and data ->> 'forslag_id' = fid::text) then
+        fel[4] := 'reserven höll inte en uppdragsbudget fri: ' || r::text;
       end if;
-      select (x ->> 'task_id')::uuid into tid from jsonb_array_elements(r -> 'lagda') x where x ->> 'provider' = p1;
+      update zeus_installningar set varde = '100' where nyckel = 'roller.kr_per_dygn';
+      r := zeus_forslagspanel_starta_450(fid);
+      if jsonb_array_length(coalesce(r -> 'lagda', '[]')) <> 1 or not (r ->> 'komplett')::boolean
+         or (select count(*) from agent_events where event_type = 'forslagspanel_startat' and data ->> 'forslag_id' = fid::text) <> 2 then
+        fel[4] := coalesce(fel[4] || '; ', '') || 'omgången fylldes inte på till två uppdrag: ' || r::text;
+      end if;
+      select task_id, (data ->> 'lins')::int into tid, ant from agent_events
+       where event_type = 'forslagspanel_startat' and data ->> 'forslag_id' = fid::text and data ->> 'provider' = p1;
       kl := zeus_forslagsprov_klass_449(p1);
       if (select goal from agent_tasks where id = tid) not like
            '[TEXTLÄGE] [KLASS:' || kl || '] [ROLL:forslagspanel ' || pid || '] [FAMILJ:' || p1 || '] Rollpaket%'
-         or position(zeus_forslagspanel_lins_450((select (x ->> 'lins')::int from jsonb_array_elements(r -> 'lagda') x where x ->> 'provider' = p1))
-                     in (select goal from agent_tasks where id = tid)) = 0
+         or position(zeus_forslagspanel_lins_450(ant) in (select goal from agent_tasks where id = tid)) = 0
          or position('[K1] Klart när main står på commit 1a2b3c4d.' in (select goal from agent_tasks where id = tid)) = 0 then
         fel[4] := coalesce(fel[4] || '; ', '') || 'uppdraget saknar rollhuvud, lins eller förslaget';
       end if;
-      if (zeus_forslagspanel_starta_450(fid) ->> 'hinder') is distinct from 'förslagsversionen har redan en omgång' then
+      if (zeus_forslagspanel_starta_450(fid) ->> 'hinder') is distinct from 'förslagsversionen har redan en hel omgång' then
         fel[4] := coalesce(fel[4] || '; ', '') || 'samma version startades två gånger';
       end if;
       update zeus_installningar set varde = 'false' where nyckel = 'forslagspanel.skugga';
@@ -461,7 +505,8 @@ begin
     end;
     -- 5
     begin
-      select (x ->> 'task_id')::uuid into tid2 from jsonb_array_elements(r -> 'lagda') x where x ->> 'provider' = p2;
+      select task_id into tid2 from agent_events
+       where event_type = 'forslagspanel_startat' and data ->> 'forslag_id' = fid::text and data ->> 'provider' = p2;
       svar := jsonb_build_object('sammantaget', 'Två krav behöver förtydligas.', 'fynd', jsonb_build_array(
         jsonb_build_object('avsnitt', 'K1', 'citat', 'Klart när main står på commit 1a2b3c4d.', 'typ', 'byggbarhet',
                            'allvar', 'stopp', 'fraga', 'Vilket prov avgör att det är klart?'),
