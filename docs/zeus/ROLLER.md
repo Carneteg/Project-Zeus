@@ -53,7 +53,13 @@ Tabellen dokumenterar områdesfördelningen före 2026-12-01. Den bygger på fö
 - Skrivområdena i `RESERVATIONER.json` gäller som förut. Reserven får skriva i ordinarie partens område, men bara för det övertagna uppdraget.
 - Granskning, merge och drift följer kanon i [AGENTS.md](../../AGENTS.md).
 
-## Ägarbeslut 2026-11-22: aktiv bemanning och planering (ersatt 2026-11-23)
+## Tidigare beslut och rutiner
+
+Avsnitten nedan dokumenterar tidigare bemanning, arbetsfördelning och rutiner. Det aktuella beslutet 2026-12-01 och [AGENTS.md](../../AGENTS.md) styr perioden. Säkerhets-, budget-, mandat- och driftgrindarna gäller fortsatt.
+
+## Ägarbeslut 2026-11-22: aktiv bemanning och planering (ersatt 2026-11-23, gäller inte)
+
+*Historik: flyttad hit vid städningen 2026-12-12. Claude är aktiv enligt kanon 2026-12-01 ovan.*
 
 | Part | Uppgift under perioden |
 |---|---|
@@ -63,10 +69,6 @@ Tabellen dokumenterar områdesfördelningen före 2026-12-01. Den bygger på fö
 | Claude, Kimi och Google Gemini | Pausade som assistenter och granskare tills Tobias säger till. |
 
 Codex och Cursor arbetar endast med Zeus under perioden. Varje byggare får sin slutversion granskad av en fristående underagent från samma leverantör. Den extra Gemini-granskningen för C-listan och BK-C är pausad. [Gällande kanon](../../AGENTS.md)
-
-## Tidigare beslut och rutiner
-
-Avsnitten nedan dokumenterar tidigare bemanning, arbetsfördelning och rutiner. Det aktuella beslutet 2026-12-01 och [AGENTS.md](../../AGENTS.md) styr perioden. Säkerhets-, budget-, mandat- och driftgrindarna gäller fortsatt.
 
 ## Ändring 2026-11-22: Kimi utgår ur Zeus
 
