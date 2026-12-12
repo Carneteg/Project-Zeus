@@ -53,7 +53,7 @@ HUVUDEN = {
 }
 VILANDE = {'KANVASFRÅGA', 'KANVASOMDIRIGERA', 'MILJÖFEL'}
 # Roller som migrationerna väcker genom 415:s rollväg. En ny roll ska läggas till här (och prövas nedan).
-ROLLER = {'qa', 'radslag', 'supportagent', 'supportchef', 'pm'}
+ROLLER = {'qa', 'radslag', 'supportagent', 'supportchef', 'pm', 'forslagsprov'}
 
 HUVUD_I_SQL = re.compile(
     r"\[TEXTLÄGE\] (?:\[(?:KLASS:(?:[a-z%x-]+|' \|\| \w+ \|\| ')|KRITISK)\] )*\[(ROLL:[a-z]+|[A-ZÅÄÖÉ][A-ZÅÄÖÉ_-]+)")

@@ -172,7 +172,7 @@ Med så få projekt blir siffrorna små. Elpriskollen Pro ensam kan visa en rikt
 
 ## Bygget efter Tobias ja (efter 11/12)
 
-1. Klassprov och facit (skript och data, ingen migration): kör panelen på gamla förslag och redovisa träffsäkerhet per modell.
+1. Klassprov och facit: migration 444 (byggd 2026-12-12). Ändrat mot planen: proven går samma väg som panelen ska gå (415:s rollväg, låst till en familj, svaret kontrollerat i databasen) i stället för ett fristående skript, och facit är ett påhittat förslag med fem planterade fel och tre rena avsnitt i stället för äldre förslag ur projekten, eftersom repot är publikt och projekten hålls åtskilda. Godkänd: minst 3 av 5 fel och högst 1 falskt `stopp`. Ett svep varje timme provar en leverantör i `granska` eller `skriva` som saknar prov på 30 dagar. Resultaten är händelser (`forslagsprov_avgjort`), ingen tabell. Svarskontrollen (`zeus_forslagspanel_kontroll_444`, där "ordagrant" betyder efter normalisering) och texten med avsnitts-id återanvänds i steg 2. Provet sätter ingen modell i panelen.
 2. Migration: tabell för fynden, svarskontroll, paneluppdrag via 416:s väg, statusen `granskas` i 431, pm:s svar per fynd, inställningen `forslagspanel.aktiv` (av) och skuggläge. Nummer reserveras vid bygget. Den rör ägarens väg i 433, så den är troligen C-listad och kräver Tobias summabundna drift-ja.
 3. Kommandobryggan: panelens rad på förslagskortet och fynden under Detaljer.
 4. Skuggläge i två veckor eller tio förslag, därefter påslag med Tobias ja.
