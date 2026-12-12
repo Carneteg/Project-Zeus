@@ -757,10 +757,170 @@ class AgentLoop(unittest.TestCase):
         self.assertEqual(out["status"], "completed", out)
         self.assertIn("budgetspärr", out["summary"])
         self.assertEqual(len(self.sent), 2)
+        self.assertNotIn("PROJECT MANAGER PROPOSAL", self.sent[-1]["request"]["system"])
         self.assertAlmostEqual(c.total_sek, 0.012)
         for body in self.sent:
             self.assertNotIn("model", body["request"])
             self.assertLessEqual(body["request"]["max_tokens"], 1000)
+
+    def test_project_manager_final_submission_is_reviewed_after_a_text_reply(self):
+        project = {"task_id": TASK, "project_id": "33333333-4444-5555-6666-777777777777"}
+        decision = {"atgard": "avvakta", "mal": "Vänta på start", "belagg": [{"kalla": "uppdrag", "ref": TASK}],
+                    "motivering": "Kontrollera det pågående uppdraget.", "kostnad_sek": 0,
+                    "uppfoljning_at": "2030-01-02T10:00:00Z"}
+        summary = "Förslag.\n```json\n" + json.dumps(decision) + "\n```"
+        for verdict, expected in ((self._VERIFIED, "completed"),
+                                  (self._rejected("Underlaget styrker inte referensen"), "verification_failed")):
+            with self.subTest(expected=expected):
+                self.sent.clear()
+                self.replies = [svar(), self._finish(summary), verdict]
+                client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 8000)
+                out = agent.run_agent("Föreslå nästa interna åtgärd.", model_client=client, max_verify_attempts=1,
+                                      project_manager_task=project, allowed_tool_names={"finish_task"})
+                self.assertEqual(out["status"], expected)
+                self.assertEqual(out["summary"], summary)
+                self.assertEqual(len(self.sent), 3)
+                verification = self.sent[-1]["request"]
+                self.assertIn("PROJECT MANAGER PROPOSAL", verification["system"])
+                content = verification["messages"][0]["content"]
+                self.assertIn(summary, content)
+                self.assertIn('"action": "text_svar"', content)
+                evidence = json.loads(content.split("AUTHORITATIVE EXTERNAL EVIDENCE:\n")[1])
+                self.assertEqual(evidence["project_manager_submission"], {
+                    **project, "tool": "finish_task", "stage": "submitted_for_verification"})
+
+    def test_project_manager_missing_or_truncated_decision_cannot_finish(self):
+        for summary in ('Jag vill vänta.', '```json\n{"atgard": "avvakta"}\n```',
+                        '```json\n{"atgard": "avvakta"'):
+            with self.subTest(summary=summary):
+                self.sent.clear()
+                self.replies = [self._finish(summary)]
+                client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 8000)
+                out = agent.run_agent("Föreslå nästa interna åtgärd.", model_client=client, max_verify_attempts=1,
+                                      project_manager_task={"task_id": TASK, "project_id": "syntetiskt-projekt"},
+                                      allowed_tool_names={"finish_task"})
+                self.assertEqual(out["status"], "verification_failed")
+                self.assertEqual(len(self.sent), 1)
+
+    def test_project_manager_order_requires_a_separate_canonical_plan_id(self):
+        plan = "07aa854b-1111-2222-3333-444444444444"
+        decision = {"atgard": "bestall_byggorder", "mal": "Beställ del 4",
+                    "motivering": "Nästa del saknar order.", "kostnad_sek": 0,
+                    "uppfoljning_at": "2030-01-02T10:00:00Z"}
+        cases = [
+            ([{"kalla": "byggplan", "ref": plan + " — V5 del 4"}], False),
+            ([{"kalla": "byggplan", "ref": plan[:8]}], False),
+            ([{"kalla": "uppdrag", "ref": plan}], False),
+            ([{"kalla": "byggplan", "ref": plan.upper()}], False),
+            ([{"kalla": "uppdrag", "ref": TASK}, {"kalla": "byggplan", "ref": plan}], True),
+            ([{"kalla": "byggplan", "ref": plan + " — V5"}, {"kalla": "byggplan", "ref": plan}], True),
+        ]
+        for evidence, allowed in cases:
+            with self.subTest(evidence=evidence):
+                self.sent.clear()
+                summary = "```json\n" + json.dumps({**decision, "belagg": evidence}) + "\n```"
+                self.replies = [self._finish(summary), self._VERIFIED]
+                client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 8000)
+                out = agent.run_agent("Föreslå nästa interna åtgärd.", model_client=client,
+                                      max_verify_attempts=1,
+                                      project_manager_task={"task_id": TASK, "project_id": plan},
+                                      allowed_tool_names={"finish_task"})
+                self.assertEqual(out["status"], "completed" if allowed else "verification_failed")
+                self.assertEqual(len(self.sent), 2 if allowed else 1)
+                if not allowed:
+                    self.assertIn("fullständiga UUID", out["feedback"])
+
+    def test_project_manager_other_actions_keep_their_evidence_rules(self):
+        for action in ("avvakta", "lagg_om_plan", "kalla_in_specialist", "starta_om_korning"):
+            with self.subTest(action=action):
+                decision = {"atgard": action, "belagg": [{"kalla": "byggordrar", "ref": TASK}],
+                            "motivering": "En befintlig order behöver åtgärd.", "kostnad_sek": 0,
+                            "uppfoljning_at": "2030-01-02T10:00:00Z"}
+                summary = "```json\n" + json.dumps(decision) + "\n```"
+                self.assertIsNone(agent._project_decision_format_error(summary))
+
+    def test_project_manager_cost_requires_a_nonnegative_json_number(self):
+        base = {"atgard": "avvakta", "belagg": [{"kalla": "uppdrag", "ref": TASK}],
+                "motivering": "Följ upp utan att beställa något.", "uppfoljning_at": "2030-01-02T10:00:00Z"}
+        for value in (None, "0", True, False, -0.01, [], {}):
+            with self.subTest(value=value):
+                summary = "```json\n" + json.dumps({**base, "kostnad_sek": value}) + "\n```"
+                self.assertIn("kostnad_sek", agent._project_decision_format_error(summary))
+        for value in (0, 0.0, -0.0, 0.01, 123456, 1e-40):
+            with self.subTest(value=value):
+                summary = "```json\n" + json.dumps({**base, "kostnad_sek": value}) + "\n```"
+                self.assertIsNone(agent._project_decision_format_error(summary))
+        # Dynamic cap is still enforced by 377, including values above typical limits.
+        summary = '```json\n' + json.dumps({**base, "kostnad_sek": 500}) + '\n```'
+        self.assertIsNone(agent._project_decision_format_error(summary))
+        for token, allowed in (("1e9999", True), ("-1e-9999", False), ("NaN", False), ("Infinity", False)):
+            with self.subTest(token=token):
+                summary = ('```json\n' + json.dumps(base)[:-1] + ', "kostnad_sek": ' + token + '}\n```')
+                self.assertEqual(agent._project_decision_format_error(summary) is None, allowed)
+
+    def test_project_manager_corrects_null_cost_in_same_task_before_verifier(self):
+        project = {"task_id": TASK, "project_id": "33333333-4444-5555-6666-777777777777"}
+        base = {"atgard": "avvakta", "belagg": [{"kalla": "uppdrag", "ref": TASK}],
+                "motivering": "Följ upp.", "uppfoljning_at": "2030-01-02T10:00:00Z"}
+        bad = '```json\n' + json.dumps({**base, "kostnad_sek": None}) + '\n```'
+        good = '```json\n' + json.dumps({**base, "kostnad_sek": 0}) + '\n```'
+        self.replies = [self._finish(bad), self._finish(good), self._VERIFIED]
+        client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 8000)
+        out = agent.run_agent("Föreslå nästa interna åtgärd.", model_client=client,
+                              max_verify_attempts=2, project_manager_task=project,
+                              allowed_tool_names={"finish_task"})
+        self.assertEqual((out["status"], out["summary"]), ("completed", good))
+        self.assertEqual([body["trace_id"] for body in self.sent], [f"{TASK}:{n}" for n in (1, 2, 3)])
+        self.assertIn("kostnad_sek", json.dumps(self.sent[1]["request"], ensure_ascii=False))
+        self.assertIn("PROJECT MANAGER PROPOSAL", self.sent[2]["request"]["system"])
+        self.assertIn(good, self.sent[2]["request"]["messages"][0]["content"])
+        self.assertAlmostEqual(client.total_sek, 0.022)
+
+    def test_project_manager_invalid_cost_stops_at_existing_attempt_limit(self):
+        project = {"task_id": TASK, "project_id": "33333333-4444-5555-6666-777777777777"}
+        decision = {"atgard": "avvakta", "belagg": [{"kalla": "uppdrag", "ref": TASK}],
+                    "motivering": "Följ upp.", "uppfoljning_at": "2030-01-02T10:00:00Z", "kostnad_sek": None}
+        bad = '```json\n' + json.dumps(decision) + '\n```'
+        self.replies = [self._finish(bad), self._finish(bad)]
+        client = worker.VaxelClient("https://x.supabase.co", "k", "zeus", TASK, "skriva", "zeus-cloud", 8000)
+        out = agent.run_agent("Föreslå nästa interna åtgärd.", model_client=client,
+                              max_verify_attempts=2, project_manager_task=project,
+                              allowed_tool_names={"finish_task"})
+        self.assertEqual(out["status"], "verification_failed")
+        self.assertEqual(len(self.sent), 2)
+        self.assertTrue(all("PROJECT MANAGER PROPOSAL" not in body["request"]["system"] for body in self.sent))
+        self.assertAlmostEqual(client.total_sek, 0.02)
+
+    def test_woken_worker_passes_only_valid_plan_reference_to_verifier(self):
+        project = "33333333-4444-5555-6666-777777777777"
+        plan = "07aa854b-1111-2222-3333-444444444444"
+        decision = {"atgard": "bestall_byggorder", "mal": "Beställ del 4",
+                    "motivering": "Nästa del saknar order.", "kostnad_sek": 0,
+                    "uppfoljning_at": "2030-01-02T10:00:00Z"}
+        for ref, expected in ((plan + " — V5 del 4", "failed"), (plan, "completed")):
+            with self.subTest(ref=ref):
+                self.sent.clear()
+                summary = "```json\n" + json.dumps({**decision, "belagg": [
+                    {"kalla": "byggplan", "ref": ref}]}) + "\n```"
+                self.replies = [self._finish(summary), self._VERIFIED]
+                db = FakeDB()
+                db.rows["agent_tasks"] = [{"id": TASK, "status": "claimed", "claimed_by": "w1"}]
+                db.rows["zeus_workspaces"] = [{"id": WS, "slug": "zeus"}]
+                db.rows["zeus_installningar"] = [
+                    {"nyckel": "exekverare.via_vaxel", "varde": True},
+                    {"nyckel": "exekverare.standardklass", "varde": "research"}]
+                db.rows["zeus_klasser"] = [{"klass": "skriva", "max_tokens_tak": 8000}]
+                db.rows["agent_events"] = [{"task_id": TASK, "event_type": "projektledare_vackt",
+                                            "data": {"project_id": project}}]
+                task = {"id": TASK, "workspace_id": WS,
+                        "goal": f"[TEXTLÄGE] [KLASS:skriva] [PROJEKTLEDARE {project}] [KRITISK] Föreslå nästa steg."}
+                with mock.patch.dict(os.environ, {"SUPABASE_URL": "https://x.supabase.co",
+                                                 "SUPABASE_SERVICE_ROLE_KEY": "k"}), \
+                     mock.patch.object(worker, "sync_reports"), \
+                     mock.patch.object(worker, "make_abort_check", return_value=lambda: False):
+                    worker.run_task(db, "w1", task, 5)
+                self.assertEqual(db.rows["agent_tasks"][0]["status"], expected)
+                self.assertEqual(len(self.sent), 2 if expected == "completed" else 1)
 
     def test_authoritative_evidence_is_refreshed_for_the_verifier(self):
         self.replies[:] = [

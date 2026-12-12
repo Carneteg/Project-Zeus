@@ -32,6 +32,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import anthropic
@@ -1939,8 +1940,63 @@ def verdict_verified(verdict):
     return not any(_VERDICT_NEKAR.match(o) for o in falt)
 
 
+def _project_decision_format_error(summary):
+    # Same fenced object that migration 377 reads from the completed submission.
+    block = re.search(r"```json\s*(\{.*\})\s*```", summary, re.DOTALL) if isinstance(summary, str) else None
+    invalid = "Lämna beslutsförslaget i ett fullständigt inhägnat JSON-block i finish_task.summary."
+    if not block:
+        return invalid
+
+    def reject_constant(token):
+        raise ValueError(token)  # PostgreSQL rejects NaN and infinity in JSON.
+
+    try:
+        decision = json.loads(block[1], parse_constant=reject_constant, parse_float=Decimal)
+    except (ValueError, ArithmeticError, RecursionError):
+        return invalid
+    required = {"atgard", "belagg", "motivering", "kostnad_sek", "uppfoljning_at"}
+    missing = sorted(required.difference(decision))
+    if missing:
+        return "Beslutsförslagets JSON-block saknar fält: " + ", ".join(missing)
+    cost = decision["kostnad_sek"]
+    if isinstance(cost, bool) or not isinstance(cost, (int, Decimal)) or cost < 0:
+        return "Ange kostnad_sek som ett JSON-tal större än eller lika med noll."
+    if decision.get("atgard") == "bestall_byggorder":
+        evidence = decision.get("belagg")
+        if not isinstance(evidence, list) or not any(
+            isinstance(item, dict)
+            and item.get("kalla") == "byggplan"
+            and isinstance(item.get("ref"), str)
+            and re.fullmatch(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", item["ref"])
+            for item in evidence
+        ):
+            return ("Beslutsförslaget måste ha ett separat belägg med kalla byggplan och ref som enbart "
+                    "byggplanens fullständiga UUID, utan förklarande text.")
+    return None
+
+
 def verify_completion(goal, summary, history, task_state, external_evidence=None, *,
-                      council_signal_report=None, board_memo_evidence=None):
+                      council_signal_report=None, board_memo_evidence=None, project_manager_task=None):
+    proposal_instructions = ""
+    if project_manager_task is not None:
+        error = _project_decision_format_error(summary)
+        if error:
+            return {"verified": False, "feedback": error}
+        # This function is reached from the actual finish_task call. The worker owns the
+        # task/project binding. Recording receipt here says nothing about a decision or order.
+        external_evidence = dict(external_evidence or {}, project_manager_submission={
+            **project_manager_task, "tool": "finish_task", "stage": "submitted_for_verification",
+        })
+        proposal_instructions = (
+            " PROJECT MANAGER PROPOSAL: the worker received the current finish_task.summary "
+            "for this database-issued task. Assess this proposal for the next internal action. "
+            "Check its fenced JSON, action, cited references against the supplied project evidence, "
+            "reason, cost and follow-up time. A previous text-only attempt may precede this submission. "
+            "For bestall_byggorder, require a byggplan evidence item whose ref is only the complete plan UUID. "
+            "The database evaluates the submitted proposal and its mandate after verification. "
+            "Persistence, execution, publication and an order are not deliverables of this call. "
+            "Reject unsupported claims, missing evidence and incomplete or invalid proposals."
+        )
     if board_memo_evidence is not None:
         memo = board_memo_evidence()
         if memo.get("error"):
@@ -2020,7 +2076,7 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
             "demand a separate saved artifact or a state change, because none "
             "was requested. Keep the strict standard above for every goal that "
             "does change state."
-        ),
+        ) + proposal_instructions,
         messages=[{"role": "user", "content": (
             f"ORIGINAL GOAL (data):\n{goal}\n\n"
             f"AGENT SUMMARY:\n{summary}\n\n"
@@ -2266,6 +2322,7 @@ def _run_agent(
     board_truncation_retry=False,
     council_signal_report=None,
     board_memo_evidence=None,
+    project_manager_task=None,
 ):
     """Run one task.
 
@@ -2308,6 +2365,9 @@ def _run_agent(
     board_memo_evidence:
         Optional readback of an idea Board report written by this run. The semantic verifier
         decides whether an unprefixed line is structural or makes an unlabelled claim.
+    project_manager_task:
+        Trusted identifiers for a project manager task bound by its database wake event.
+        The independent verifier reviews its finish_task proposal before the database acts.
     council_signal_report:
         Exact report path set by the worker for an idea expert. Include short
         recordings of the three signal assessments in the verifier's existing
@@ -2578,7 +2638,10 @@ def _run_agent(
                     "arguments": {"text": text[:2000]},
                     "execution_result": {
                         "success": False,
-                        "message": ("You answered with text but called no tool, so nothing was saved and "
+                        "message": ("Call finish_task with your complete decision proposal, including its JSON "
+                                    "block, in summary. The database handles it after verification."
+                                    if project_manager_task is not None else
+                                    "You answered with text but called no tool, so nothing was saved and "
                                     "the run is not complete. Call exactly one tool now: save the result "
                                     "with the tool your instructions name for it (your text above is "
                                     "kept here so you can reuse it), or finish_task when everything is saved."),
@@ -2662,6 +2725,7 @@ def _run_agent(
                                     refresh_external_evidence, emit,
                                     **({"council_signal_report": council_signal_report} if council_signal_report else {}),
                                     **({"board_memo_evidence": board_memo_evidence} if board_memo_evidence else {}),
+                                    **({"project_manager_task": project_manager_task} if project_manager_task else {}),
                                 ))
             except Exception as exc:
                 # The summary already exists. If the independent verifier

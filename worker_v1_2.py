@@ -2843,9 +2843,13 @@ def kritiskt_mal(goal):
             and bool(KRITISKA_HUVUDEN.match(goal) or PROJEKTLEDARE_KRITISKT_HUVUD.match(goal)))
 
 
-def projektledare_vackt(client, task_id, project_id):
+def projektledare_vackt(client, task_id, project_id, *, workspace_id=None):
     """377 binder uppdraget till projektet genom en databasägd väckningshändelse."""
     try:
+        if workspace_id is not None:
+            spaces = (client.table("zeus_workspaces").select("slug").eq("id", workspace_id).execute().data)
+            if not spaces or spaces[0].get("slug") != "zeus":
+                return False
         rows = (client.table("agent_events").select("data").eq("task_id", task_id)
                 .eq("event_type", "projektledare_vackt").order("id").limit(1).execute().data)
     except Exception:
@@ -2966,6 +2970,7 @@ class VaxelClient:
         self.kostnadsvag = None   # 146: satt av make_vaxel_client
         self.kritisk_kontroll = None  # 363: satt av make_vaxel_client för ett kritiskt mål; anropas före varje anrop
         self.kritiska_anrop = 0
+        self.projektledare_id = None  # Sätts bara för ett uppdrag med bindande väckning i Zeus.
         self.las_familjer = None  # 416: satt av make_vaxel_client ur rollhuvudets [FAMILJ:...]
         self.messages = self
 
@@ -3203,7 +3208,9 @@ def make_vaxel_client(client, task, exekverare=None):
     if kritiskt_mal(task.get("goal")):
         slug = ws_rows[0]["slug"]
         projektledare = PROJEKTLEDARE_KRITISKT_HUVUD.match(task["goal"])
-        if projektledare is None or (slug == "zeus" and projektledare_vackt(client, task.get("id"), projektledare[1])):
+        if projektledare and slug == "zeus" and projektledare_vackt(client, task.get("id"), projektledare[1]):
+            vaxel.projektledare_id = projektledare[1]
+        if projektledare is None or vaxel.projektledare_id is not None:
             byggplan = bool(BYGGPLAN_HUVUD.match(task["goal"]))
             vaxel.kritisk_kontroll = lambda: kritisk_tillaten(client, slug, byggplan)
     return vaxel
@@ -4261,6 +4268,15 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         log_db_event(client, "task_failed", {"error": reason},
                      task_id=task_id, worker_id=worker_id)
         return
+    if projektledare:
+        project_id = projektledare[1]
+        if vaxel is not None:
+            bound = vaxel.projektledare_id == project_id
+        else:
+            bound = task.get("workspace_id") and projektledare_vackt(
+                client, task_id, project_id, workspace_id=task["workspace_id"])
+        if bound:
+            extra["project_manager_task"] = {"task_id": task_id, "project_id": project_id}
     if vaxel is not None:
         extra["model_client"] = vaxel
         # Other Växel tasks get one finish attempt to limit spend.
