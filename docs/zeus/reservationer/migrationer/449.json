@@ -1,0 +1,8 @@
+{
+  "nummer": 449,
+  "agare": "claude",
+  "gren": "claude/forslagsprov-klass-449",
+  "pr": null,
+  "syfte": "Rättning av klassprovet 444: klassen granska bara för en modell som är godkänd för granska, annars skriva; ett misslyckat prov i en klass som inte längre gäller hindrar inte ett nytt prov. Inga nya tabeller, ingen trigger, inga rättigheter för API-roller.",
+  "status": "reserverad"
+}
