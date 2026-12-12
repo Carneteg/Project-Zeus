@@ -5,7 +5,7 @@
   "byggare": "codex",
   "granskare": "Fristående underagent från OpenAI på exakt head",
   "status": "pågår",
-  "skrivomrade": "supabase/migrations/448_forslagsstopp.sql, supabase/rollback/448_forslagsstopp.sql, supabase/migrations/vantar/448.json, tests/db/forslagsstopp_448.sql, tests/test_migration_433.py, docs/zeus/reservationer/migrationer/448.json, docs/zeus/reservationer/uppdrag/codex-ideko-51-433.json",
+  "skrivomrade": "supabase/migrations/448_forslagsstopp.sql, supabase/rollback/448_forslagsstopp.sql, supabase/migrations/vantar/448.json, tests/db/forslagsstopp_448.sql, tests/test_migration_433.py, sites-admin/v3/src/js/55-tradar.js, sites-admin/v3/src/js/67-produktforslag.js, sites-admin/v3/index.html, sites-admin/test-v3-produktforslag.cjs, sites-admin/test-v3-tradar.cjs, docs/zeus/reservationer/migrationer/448.json, docs/zeus/reservationer/uppdrag/codex-ideko-51-433.json",
   "klart": "Grön databaskedja med 433 och 448, återställningen provad, mergad och verifierad i drift.",
   "beroenden": ["433"],
   "kraver_tobias": "Enligt AGENTS.md och DRIFT.md.",
