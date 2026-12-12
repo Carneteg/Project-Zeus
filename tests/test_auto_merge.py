@@ -392,6 +392,14 @@ def kod_med_hemligheter():
                         if rel not in alla:
                             alla.add(rel)
                             ko.append(rel)
+    # Ett paket som importeras (python -m unittest tests.x, import cloud.y) kör sin __init__.py först, också en
+    # som läggs till senare (granskningen av #1532 på 410a898). Därför räknas __init__.py i varje katalog ovanför
+    # en körd modul, oavsett om filen finns i dag.
+    for f in list(alla):
+        if f.endswith(".py"):
+            for mapp in Path(f).parents:
+                if str(mapp) != ".":
+                    alla.add(str(mapp / "__init__.py"))
     return alla
 
 

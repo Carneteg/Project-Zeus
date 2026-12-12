@@ -43,7 +43,18 @@ class PrivatText(str):
     def __repr__(self):
         return f"<privat text ur {REPO}, {len(self)} tecken>"
 
-    __str__ = str.__str__
+    # str(), f-strängar och format visar inte heller innehållet. Proven arbetar med in, index och split, som inte
+    # går via __str__.
+    __str__ = __repr__
+
+    def __format__(self, spec):
+        return format(repr(self), spec)
+
+    def __add__(self, annan):
+        return PrivatText(str.__add__(self, annan))
+
+    def __radd__(self, annan):
+        return PrivatText(str.__add__(str(annan) if not isinstance(annan, str) else annan, self))
 
     def __getitem__(self, nyckel):
         return PrivatText(str.__getitem__(self, nyckel))
@@ -56,6 +67,21 @@ class PrivatText(str):
 
     def partition(self, sep):
         return tuple(PrivatText(d) for d in str.partition(self, sep))
+
+    def splitlines(self, *args, **kwargs):
+        return [PrivatText(d) for d in str.splitlines(self, *args, **kwargs)]
+
+
+def _omslut(namn):
+    def metod(self, *args, **kwargs):
+        return PrivatText(getattr(str, namn)(self, *args, **kwargs))
+    metod.__name__ = namn
+    return metod
+
+
+for _namn in ("strip", "lstrip", "rstrip", "lower", "upper", "casefold", "replace", "removeprefix", "removesuffix",
+              "expandtabs", "title", "capitalize", "swapcase", "center", "ljust", "rjust", "zfill"):
+    setattr(PrivatText, _namn, _omslut(_namn))
 
 
 def tillganglig():

@@ -134,6 +134,7 @@ C_EXTRA = (
     ("safety_v2.py", "säkerhetsgrinden"),
     # Proven som zeus-privat-prov kör med hemligheten ZEUS_PRIVAT_TOKEN (Tobias 2026-12-10, Zeus-private).
     ("tests/privat.py", "läser Zeus-private i zeus-privat-prov"),
+    ("tests/__init__.py", "paketets __init__ körs före proven i zeus-privat-prov"),
     ("tests/test_migration_347.py", "körs med ZEUS_PRIVAT_TOKEN"),
     ("tests/test_migration_363.py", "körs med ZEUS_PRIVAT_TOKEN"),
     ("tests/test_migration_364.py", "körs med ZEUS_PRIVAT_TOKEN"),

@@ -30,6 +30,19 @@ class PrivatText(unittest.TestCase):
         self.assertIn("'saknas'", str(fel.exception))
         self.assertNotIn("hemligt", str(fel.exception))
 
+    def test_omvandlingar_visar_inte_innehallet(self):
+        t = privat.PrivatText("hemligt ägarbeslut\nrad två")
+        for v in (str(t), f"{t}", "{}".format(t), "%s" % (t,), repr(t.strip()), repr(t.lower()), repr(t.replace("a", "b")),
+                  repr(t + "x"), repr("x" + t), repr(t.splitlines()[0])):
+            self.assertNotIn("hemligt", v)
+        self.assertTrue("ägarbeslut" in t and t.index("ägar") == 8)
+        with self.assertRaises(AssertionError) as fel:
+            self.assertEqual(t, "annat")
+        self.assertNotIn("hemligt", str(fel.exception))
+        with self.assertRaises(AssertionError) as fel:
+            self.assertMultiLineEqual(t, "annat\n")
+        self.assertNotIn("hemligt", str(fel.exception))
+
     def test_las_ger_privat_text(self):
         self.assertIn("return PrivatText(", Path(privat.__file__).read_text(encoding="utf-8"))
 
@@ -41,7 +54,9 @@ class Workflowen(unittest.TestCase):
     def test_alla_prov_som_laser_privat_kors_i_workflowen(self):
         anvandare = sorted(f.stem for f in (ROOT / "tests").glob("test_*.py")
                            if f.name != "test_privat.py"
-                           and re.search(r"^import privat\b", f.read_text(encoding="utf-8"), re.M))
+                           and re.search(r"\bprivat\b", f.read_text(encoding="utf-8")) and
+                           re.search(r"^\s*(import privat\b|from privat import|.*import_module\(.privat.\))",
+                                     f.read_text(encoding="utf-8"), re.M))
         self.assertTrue(anvandare)
         for modul in anvandare:
             self.assertIn(f"tests.{modul}", self.wf, f"{modul} läser Zeus-private men körs inte i zeus-privat-prov")
