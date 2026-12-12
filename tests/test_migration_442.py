@@ -106,8 +106,10 @@ class Migration442(unittest.TestCase):
         ])
 
     def test_listorna(self):
-        self.assertIn("442", STATUS["ej_i_drift"])
+        self.assertNotIn("442", STATUS["ej_i_drift"])
+        self.assertIn("442", STATUS["i_drift"])
         ordning = STATUS["driftordning"]["442"]
+        self.assertIn("Driftsatt 2026-12-12", ordning)
         self.assertIn("Kräver 185, 217 och 253", ordning)
         self.assertIn("väntat 7/7", ordning)
         self.assertIn("Inte C-listad", ordning)
