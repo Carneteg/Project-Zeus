@@ -834,6 +834,8 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
                 try:
                     fel = provkontroll()
                 except Exception as e:  # H2 får aldrig fälla bygget; CI och 435 dömer efteråt som förut
+                    if getattr(e, 'avbryter_bygget', False):
+                        raise  # ett avbrott (projektpr.Avbruten) sväljs aldrig
                     fel, prov_rott = None, f'provkontrollen fallerade ({type(e).__name__})'
                 if fel:
                     prov_nekad += 1

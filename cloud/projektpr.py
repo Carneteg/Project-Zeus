@@ -87,6 +87,8 @@ ERSATT_ORSAK = 'ersatt_utredning'  # 251: uppdraget ersattes av en utredningsord
 
 class Avbruten(Exception):
     """GitHub avbröt jobbet (SIGTERM)."""
+    # H2: byggarens provkontroll sväljer fel men aldrig ett avbrott (C2, #1138: GitHubs avbrott får inte sväljas).
+    avbryter_bygget = True
 
 
 # ---------------------------------------------------------------- databasen

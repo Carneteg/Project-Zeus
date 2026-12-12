@@ -6,7 +6,7 @@
   "granskare": "fristående Claude-underagent på exakt head",
   "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "cloud/projektbygge.py (klar, bygg, npm_prov, PROV_NEKAD), cloud/kravprov.py (Kravprov.forhand), cloud/projektpr.py (provkontroll i run_order), cloud/forbedomning.py (forsok_utfall: prov_nekad, prov_rott), cloud/test_projektbygge.py och cloud/test_kravprov.py (H2-prov) och den här reservationen.",
+  "skrivomrade": "cloud/projektbygge.py (klar, bygg, npm_prov, PROV_NEKAD), cloud/kravprov.py (Kravprov.forhand), cloud/projektpr.py (provkontroll i run_order), cloud/forbedomning.py (forsok_utfall: prov_nekad, prov_rott), cloud/test_projektbygge.py, cloud/test_kravprov.py och cloud/test_projektpr.py (H2-prov; Avbruten.avbryter_bygget i cloud/projektpr.py) och den här reservationen.",
   "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI, mergad. prov_nekad och prov_rott följer med försökets utfall (forsok_utfall); databasen sparar dem först när en migration läser dem.",
   "beroenden": [],
   "kraver_tobias": "Nej: teknisk ändring i cloud/ enligt AGENTS.md punkt 4. Tobias ja till H1–H6 i planens ordning 2026-12-10.",

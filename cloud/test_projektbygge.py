@@ -397,6 +397,16 @@ class Byggaren(unittest.TestCase):
         self.assertEqual(u['prov_rott'], 'provkontrollen fallerade (AttributeError)')
         self.assertNotIn('prov_nekad', u)
 
+    def test_h2_avbrott_i_provkontrollen_svaljs_inte(self):
+        class Avbrott(Exception):
+            avbryter_bygget = True
+
+        def avbryt():
+            raise Avbrott()
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')]])
+        with self.assertRaises(Avbrott):
+            pb.bygg(order(), v, self.ws, sandbox=None, provkontroll=avbryt)
+
     def test_h2_prov_kors_inte_utan_tid_kvar(self):
         anrop = []
         v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')]])
