@@ -6,7 +6,7 @@
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "docs/zeus/HARNESS-H5-ROLLTEXTER.md (ny), docs/zeus/reservationer/uppdrag/claude-harness-h5-rolltexter.json (egen rad)",
+  "skrivomrade": "docs/zeus/HARNESS-H5-ROLLTEXTER.md (ny), docs/zeus/reservationer/uppdrag/claude-harness-h5-rolltexter.json (egen fil)",
   "klart": "PR mergad; åtgärderna 2–5 får egna PR:er.",
   "beroenden": [],
   "kraver_tobias": "Nej (ja till H1–H6 givet 2026-12-10).",
