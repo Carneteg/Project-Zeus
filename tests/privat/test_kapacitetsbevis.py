@@ -14,6 +14,9 @@ class Kapacitetsbevis(unittest.TestCase):
         self.assertTrue(refs, "registret har inga privata bevis; ta då bort det här provet")
         rot = zeus_privat.rot()
         for ref in refs:
+            # Bara relativa sökvägar inne i det privata repot, inga symlänkar ut ur det.
+            self.assertFalse(ref.startswith("/") or ".." in ref.split("/"), f"privat:{ref} måste vara relativ")
+            self.assertFalse((rot / ref).is_symlink(), f"privat:{ref} är en symlänk")
             self.assertTrue((rot / ref).is_file(), f"privat:{ref} finns inte i {zeus_privat.REPO}")
 
 

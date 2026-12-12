@@ -216,7 +216,7 @@ GitHub. Därefter torrkörning, apply, kontroller och kvitto-PR:
 
 - `docs/zeus/AUTONOMI.md` — överordnad styrregel: beslutsklasserna BK-A, BK-B och BK-C, vad som når beslutskön och vilka grindar som ändras i 229–233
 - `docs/BESLUTSKO.md` — beslutskön; från migration 253 får den bara affärsbeslut och ägaråtgärder, och tekniska händelser blir ärenden (`zeus_arende`) med rutinmandatet (`zeus_mandat`) och leveranskvittot (`zeus_leveranskvitto`)
-- `docs/BOARD_OS.md` — styrelsens stadga: mandat, grindar, tak, trappa, Stripe
+- [`docs/BOARD_OS.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/BOARD_OS.md) (i Carneteg/Zeus-private) — styrelsens stadga: mandat, grindar, tak, trappa, Stripe
 - `docs/LESSONS.md` — bindande arbets- och säkerhetsregler, läses före varje uppdrag
 - `docs/ROADMAP.md` — vision och säkerhetscharter
 - `docs/TODO.md` — vad som faktiskt väntar, på ägaren och på bygget
@@ -241,7 +241,7 @@ bygga och sälja — filer, terminal, webbläsare, webben.
 Skilj alltid mellan kod på `main`, genomförda migrationer, aktiv worker och verifierad leverans. Den här README:n är inte en realtidskontroll av driften och garanterar inte intäkter.
 
 - Överordnad styrregel för vem som beslutar: `docs/zeus/AUTONOMI.md`.
-- Styrande mål och mandat: `docs/ZEUS-UPPDRAG.md`.
+- Styrande mål och mandat: [`docs/ZEUS-UPPDRAG.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/ZEUS-UPPDRAG.md) (i Carneteg/Zeus-private).
 - Installation av projektbygge, publicering och försäljning: `docs/projekt/INSTALLATION.md`.
 - **Polymorphic — Zeus äger bygget (pausat i `zeus_projekt_status` enligt KEDJELAGE.md, avläst 2026-12-10):** Zeus skall läsa och följa [`docs/projekt/polymorphic/`](docs/projekt/polymorphic/) varje gång (CLAUDE.md, `dna-schema.ts` v2.0.0, masterfiler). DNA-baslinje P1–P3 ligger där. MVP byggs inte i Hercules. Full produktstart väntar Tobias ja (IDEKO 25).
 - Projektvyns kontrakt: `docs/specs/PROJEKTVY.md`.
