@@ -2882,6 +2882,22 @@
       "anmarkning": "true: klassprovet för förslagspanelen (444) läggs varje timme för en leverantör i granska eller skriva utan prov på 30 dagar. false: inga nya prov; pågående avgörs som förut."
     },
     {
+      "id": "forslagspanel.skugga",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "forslagspanel.skugga"
+      },
+      "kommandobryggan": {
+        "vy": "Teknik",
+        "falt": "forslagspanel.skugga"
+      },
+      "angra": true,
+      "status": "migration 450",
+      "sites": "att_bygga",
+      "anmarkning": "true: förslagspanelen (450) läser ett nytt produktförslag i skuggläge; godkända modeller utanför skribentens familj ger högst 5 fynd var, som sparas men inte visas för pm/EM eller ändrar flödet. false: inga nya omgångar; pågående avgörs som förut."
+    },
+    {
       "id": "support.pa",
       "omrade": "utredning",
       "kalla": {
