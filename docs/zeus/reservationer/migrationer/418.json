@@ -4,5 +4,5 @@
   "gren": "claude/plan-sparr",
   "pr": null,
   "syfte": "Pants planspärr (Tobias 2026-12-05 cirka 13:20 CET: \"Dots väg: spärra planen, smalare första leverans\"; Pant pausas inte). Planstatusen sparrad i zeus_byggplaner_status_check, ägarfunktionerna zeus_byggplan_sparra(plan, orsak) och zeus_byggplan_hav_sparr(plan) med is_admin(), och en vakt i zeus_byggorder_starta (exakt textersättning med md5-kontroll). En spärrad plan är inte godkand, så zeus_moln_nasta_bygge, zeus_byggorder_fyll_ko och zeus_byggorder_nasta hoppar över den utan ändrad källa, och zeus_byggplan_planera behandlar den som avslutad så att en ny, smalare plan kan planeras. 411–417 är reserverade i öppna PR:er (#1357, #1365, #1364, #1366, #1367) eller nämnda i deras grennamn; 418 rör inte deras funktioner. Kräver Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, docs/zeus/CI.md och legacy_pass_probe.py.",
-  "status": "i_drift"
+  "status": "reserverad"
 }

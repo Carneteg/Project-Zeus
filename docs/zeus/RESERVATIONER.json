@@ -143,7 +143,7 @@
       "gren": "claude/rokprov-343",
       "pr": null,
       "syfte": "Rökprovets steg R1 (utredningen K4, Tobias 2026-11-20): en sandlåda som fasta rader, en nattlig drivare som lägger en plan med en del (plan, byggorder, moln, PR), taket rokprov.tak_sek_per_natt 20 kr, hälsoregeln rokprov i 341:s zeus_halsa och Mingles rad i zeus_projektbyggen",
-      "status": "i_drift"
+      "status": "reserverad"
     },
     {
       "nummer": 344,
@@ -159,7 +159,7 @@
       "gren": "claude/vaktarenden-347",
       "pr": null,
       "syfte": "Följd av 341 (planens steg 1, Utredning 20 november): ett deterministiskt svep utan modell som stänger kända brusärenden från merge_vakt och ddl_vakt hos Claude, bara när det finns belägg i databasen. 345 och 346 är givna till Codex och står inte här än",
-      "status": "i_drift"
+      "status": "reserverad"
     },
     {
       "nummer": 348,
@@ -263,7 +263,7 @@
       "gren": "claude/zeus-kritisk-planering-363",
       "pr": null,
       "syfte": "Ägarbeslut Tobias 2026-11-25 cirka 19:45 CET (\"ja enig, kör på detta men glöm inte det andra du skall göra\", AGARBESLUT): planering och beslut går till den starkaste modellen. Byggplanens, omplaneringens och utredningarnas mål märks [KRITISK] (byggplanen också [KLASS:skriva]); anthropic/claude-opus-5-5 som rad i skriva (plats 3) så att 335:s startväg ger den ett skriva-kvitto; zeus_kritisk_kvar och inställningen kritisk.kr_per_dygn (standard 25 kr, 0-100; Tobias 2026-11-26 \"Ja höj till 25kr\"); utredningarnas val och reservbytet (L6) föredrar respektive tillåter Opus inom utredning.tak_sek och dygnstaket; 335:s tak för kontrollprov 2,00 kr (Tobias 2026-11-26 \"Vi höjer till 2kr så att det inte är ett problem\"); arbetaren (worker_v1_2.py) skickar kritisk: true bara för de märkta målen inom taket. Växelns kod ändras inte. Kräver 353 i drift och Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
-      "status": "i_drift"
+      "status": "reserverad"
     },
     {
       "nummer": 364,
