@@ -425,15 +425,7 @@ class Migration367(unittest.TestCase):
         self.assertEqual(len(rad), 1)
         self.assertEqual((rad[0]["agare"], rad[0]["gren"]), ("claude", "claude/stoppad-del-omplanering"))
         self.assertEqual(len([u for u in res["uppdrag"] if u["id"] == "367-stoppad-del-omplanering-20261126"]), 1)
-        agar = (ROOT / "docs/zeus/AGARBESLUT.md").read_text(encoding="utf-8")
-        self.assertIn("\n## 2026-11-26: en stoppad del planeras om (migration 367)\n", agar)
-        self.assertIn('| 20:30 CET | "återigen fastnar zeus" |', agar)
-        self.assertIn('| 20:40 CET | Frågeformulär om Polymorphic: "Ersätt v5, Zeus planerar om (Rekommenderas)" |', agar)
-        self.assertIn("byggplaner och byggorder ändras bara via Zeus funktioner", agar)
-        self.assertIn("Inget drift-ja är givet.", agar)
-        self.assertIn('| 22:20 CET | Frågeformulär om räckvidden: "Alla stopp planeras om (Rekommenderas)".', agar)
-        self.assertIn("367 ersätter 339:s Ja/Nej-fråga", agar)
-        self.assertNotIn("Svaret är ett bygg-ja för 367", agar)
+        # Ägarcitatet prövas i tests/privat/test_agarcitat.py mot Carneteg/Zeus-private (Tobias 2026-12-10).
 
 
 if __name__ == "__main__":

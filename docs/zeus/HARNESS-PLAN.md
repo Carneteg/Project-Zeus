@@ -1,6 +1,6 @@
 # Harness-planen: Zeus mot de sju delarna i "Harness Engineering"
 
-Status: **godkänd, bygget pågår.** Tobias 2026-12-10 kl. 13:26 svensk tid: "Ja, i planens ordning" ([AGARBESLUT](AGARBESLUT.md)). H7 lades till 2026-12-11; Tobias samma dag kl. 05:34 svensk tid: "bra, då kör vi på detta" (förs in i AGARBESLUT i en egen PR, #1511). Byggt: H1:s brytare som migration 443 (skuggläge först; villkoret för att slå på den står i migrationen). Underlag: Tobias TODO 2026-12-09 15:26 och 2026-12-10 ("Gör en planering för hur detta skall implementeras").
+Status: **godkänd, bygget pågår.** Tobias 2026-12-10 kl. 13:26 svensk tid: "Ja, i planens ordning" ([AGARBESLUT](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md)). H7 lades till 2026-12-11; Tobias samma dag kl. 05:34 svensk tid: "bra, då kör vi på detta" (förs in i AGARBESLUT i en egen PR, #1511). Byggt: H1:s brytare som migration 443 (skuggläge först; villkoret för att slå på den står i migrationen). Underlag: Tobias TODO 2026-12-09 15:26 och 2026-12-10 ("Gör en planering för hur detta skall implementeras").
 
 Källor: rapporten [Harness Engineering: Anatomy, Architecture, and Evolution of Coding Agents](https://arxiv.org/abs/2609.00006) (Barbaste, Darrigol, Vu, Wiltberger, juli 2026), main `5415f79` och G0 (bara SELECT, 2026-12-10 cirka 12.40 UTC).
 
@@ -71,7 +71,7 @@ Ordningen förutsätter det som redan är bestämt: (1) rättningen av förslags
 
 Intäkten avgörs av steg 7 i [kedjan](KEDJELAGE.md) (erbjudande och betalning). Ingen av rapportens delar eller repona hanterar det. Bättre harness gör produkterna bättre och billigare, men inte sålda.
 
-**Beslutat:** Tobias sade ja 2026-12-10 kl. 21:03 svensk tid ([AGARBESLUT](AGARBESLUT.md)). Elpriskollen Pro (testfallet efter 11/12) får "erbjudande med betallänk publicerat" som ett av sina högst 5 krav, så att kravprov och flödesprov också prövar köpet. Pengar, Stripe-konto, pris och första externa kommunikation är fortfarande Tobias beslut enligt AGENTS.md.
+**Beslutat:** Tobias sade ja 2026-12-10 kl. 21:03 svensk tid ([AGARBESLUT](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md)). Elpriskollen Pro (testfallet efter 11/12) får "erbjudande med betallänk publicerat" som ett av sina högst 5 krav, så att kravprov och flödesprov också prövar köpet. Pengar, Stripe-konto, pris och första externa kommunikation är fortfarande Tobias beslut enligt AGENTS.md.
 
 ## Hur vi ser att det fungerar
 

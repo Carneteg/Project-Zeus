@@ -1,6 +1,6 @@
 # H5: vad rolltexterna lovar och vad som finns
 
-Punkt H5 i [HARNESS-PLAN.md](HARNESS-PLAN.md). Tobias sade ja den 10 december 2026 ("Ja, i planens ordning", [AGARBESLUT](AGARBESLUT.md)). Genomgången är gjord 2026-12-12 och läser main `3e742a0` och G0 med bara SELECT. `kravprov.aktiv` slogs på 07:07 UTC samma dag, och `flodesprov.aktiv` är av.
+Punkt H5 i [HARNESS-PLAN.md](HARNESS-PLAN.md). Tobias sade ja den 10 december 2026 ("Ja, i planens ordning", [AGARBESLUT](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md)). Genomgången är gjord 2026-12-12 och läser main `3e742a0` och G0 med bara SELECT. `kravprov.aktiv` slogs på 07:07 UTC samma dag, och `flodesprov.aktiv` är av.
 
 Den går igenom de texter som en modell får som instruktion:
 

@@ -49,6 +49,9 @@ CREDENTIAL_WORKFLOWS = frozenset({
     # Separate spending OIDC audience, main/manual only; no model/database key in CI.
     # Candidate activation requires owner decision; exact source locked below.
     ".github/workflows/zeus-kimi-review.yml",
+    # Zeus-private (Tobias 2026-12-10): bara push till main och natt, ingen pull_request eller workflow_dispatch.
+    # ZEUS_PRIVAT_TOKEN ger bara läsrätt till Zeus-private och används bara i utcheckningssteget.
+    ".github/workflows/zeus-privat-prov.yml",
 })
 SECRET_USAGE = re.compile(
     r"\$\{\{(?:(?!\}\}).)*\bsecrets\b(?:(?!\}\}).)*\}\}",

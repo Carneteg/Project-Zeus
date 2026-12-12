@@ -83,7 +83,7 @@ ingen rättighet, nyckel, migration eller produktionsinställning ändras här.
 
 > **Överordnad styrregel: [AUTONOMI.md](docs/zeus/AUTONOMI.md), gäller från 2026-11-05.** Zeus beslutar själv om interna saker inom taken (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av projektens totaltak kräver alltid en människa (BK-C). Zeus egen cell har inget penningtak (Tobias 2026-11-05, migration 235). Inga småtak för något projekt (Tobias 2026-11-06, migration 252, i drift sedan 2026-11-07): totaltaket, 5 000 kr i månaden (ägarbeslut 2026-11-08), är det enda penningtaket.
 >
-> **Styrande uppdrag: [Zeus v2.0](docs/ZEUS-UPPDRAG.md), gäller från 2026-10-16.** Vid motstridiga äldre beskrivningar gäller uppdragets senaste version, och AUTONOMI.md före båda.
+> **Styrande uppdrag: [Zeus v2.0](https://github.com/Carneteg/Zeus-private/blob/main/docs/ZEUS-UPPDRAG.md), gäller från 2026-10-16.** Vid motstridiga äldre beskrivningar gäller uppdragets senaste version, och AUTONOMI.md före båda.
 
 Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Systemet hittar och utreder idéer och startar interna projekt och byggen själv efter analysen. Tobias ja krävs första gången ett projekt involverar andra människor.
 
@@ -103,7 +103,7 @@ ACK. Befintligt timschema återanvänds; faktiskt driftutfall kvitteras i #143.
 
 ## Läget just nu
 
-*Städning 2026-12-12: punkterna nedan är från början av november. Projektens läge i kedjan står i [`docs/zeus/KEDJELAGE.md`](docs/zeus/KEDJELAGE.md) (avläst i drift), och vilka migrationer som körs i drift står i [`supabase/migrations/STATUS.json`](supabase/migrations/STATUS.json). En PR som ändrar vad som körs uppdaterar fortfarande det här avsnittet (Tobias 2026-10-30, docs/PLAN.md).*
+*Städning 2026-12-12: punkterna nedan är från början av november. Projektens läge i kedjan står i [`docs/zeus/KEDJELAGE.md`](docs/zeus/KEDJELAGE.md) (avläst i drift), och vilka migrationer som körs i drift står i [`supabase/migrations/STATUS.json`](supabase/migrations/STATUS.json). En PR som ändrar vad som körs uppdaterar fortfarande det här avsnittet (Tobias 2026-10-30, docs/PLAN.md i Carneteg/Zeus-private).*
 
 **Cockpitens status (i drift, #648):** väntande ägarbeslut och stoppade uppdrag skiljs från tom
 uppdragskö. Agenthändelser visas med begripliga namn; osäker kostnad beskrivs utan att antyda återbetalning.
@@ -144,7 +144,7 @@ layout och rörelse behålls, och inga uppdrag eller leverantörer startas av vi
 - **Incidenter utreds 261 (PR, ej i drift; C-listad):** öppna tekniska ärenden får ett utredningsuppdrag av stoppvakten (en annan leverantör, 20 kr i tak, högst två försök), samma fel två gånger ger en utredning före nytt försök, och samma röda CI-jobb i flera ordrar hos flera byggare blir ett systemfel som inte räknas mot byggarna. Ingen teknisk fråga i beslutskön.
 - **Cockpitens gemensamma arbetsbild (2026-11-07):** nodkartorna, Zeus centrum och Följ arbetet använder samma unika uppdrag och deras egna signaler. Zeus självbygge hålls separat. Rörelse kan stängas av; avslutad körning betyder inte verifierad leverans. Läsning var fjärde sekund när cockpiten är synlig och inget formulär skrivs. Källfel, gammal signal och ofullständigt urval visas som okänt. Se [leveransbeskrivningen](docs/reviews/COCKPIT-SAMSTAMMIGHET-2026-11-07.md); driftstatus kräver ett separat Vercel-kvitto på PR:en.
 - **Beteendet som beslutat 262 (PR, ej i drift; C-listad):** beteendegranskningen 2026-11-07 fann regler som aldrig verkar. Underlagskön (237) startar provisioneringen från molnsvepet varje minut i stället för att vänta på GitHubs schema; en godkänd byggplan med mätbart klart när uppfyller fasgrindens milstolpe, så Idé → Validering går av sig själv (Lansering kräver fortfarande ägarens ja); lärandet läser byggförsökens felsignaturer (samma fel tre gånger ger en lärdom; systematiska CI-fel räknas inte mot byggarna); och beteendevakten prövar sju regler varje timme och öppnar ett incidentärende per regel som faller, aldrig en fråga. Senaste läget i vyn `zeus_beteendevakt`.
-- **Samordning:** aktuella roller och beroenden står i [koordineringsplanen](docs/plan/KOORDINERING-2026-11-04.md). Öppna PR:er, ägarbeslut och verifierade driftbevis är skilda steg.
+- **Samordning:** aktuella roller och beroenden står i [koordineringsplanen](https://github.com/Carneteg/Zeus-private/blob/main/docs/plan/KOORDINERING-2026-11-04.md). Öppna PR:er, ägarbeslut och verifierade driftbevis är skilda steg.
 
 **Driftkvitto 216 (kompletterat 2026-11-04):** mjuk kostnadsvarning är installerad sedan 2026-11-03, med 4/4 godkända driftprov. Ett skarpt 80 %-utfall är ännu inte verifierat. Se [kvittot](docs/reviews/MIGRATION-216-DRIFT-2026-11-03.md).
 
@@ -163,9 +163,10 @@ layout och rörelse behålls, och inga uppdrag eller leverantörer startas av vi
 **Mandat:** efter godkännandet arbetar Zeus utan upprepade frågor inom omfattning, budget och mandat. Nya konton och domäner skapar Tobias, och första avtalet per projekt kräver hans ja. Ändringar i Zeus egen kod mergas enligt BK-A i AUTONOMI.md; ändringar i Zeus regler kräver hans klick. Produktkod får publiceras inom projektets mandat efter hans första ja per projekt. Nödstopp, databasspärrar, projektisolering, Vault och SQL-villkoret i uppdraget gäller fortsatt. Mergade migrationer som inte tar bort eller skriver över data får installeras utan nytt ja efter torrkörning och kontroller (uppdraget, "Driftsättning av mergade migrationer").
 
 **Repot är publikt sedan 2026-12-09 och förblir publikt (ägarbeslut 2026-12-10 i
-[AGARBESLUT.md](docs/zeus/AGARBESLUT.md)).** Dela aldrig nycklar och skriv inga nya
-affärsuppgifter här. Affärsdokumenten flyttas till det privata repot
-`Carneteg/Zeus-private` efter leveransprovet 11 december. Inget innehåll härifrån
+[AGARBESLUT.md](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md)).** Dela aldrig nycklar och skriv inga nya
+affärsuppgifter här. Affärsdokumenten (ägarbeslut, uppdraget, idékön, planer och research)
+ligger sedan 2026-12-12 i det privata repot `Carneteg/Zeus-private`. Proven läser dem via
+`tests/privat/` (körs isolerat i workflowen zeus-privat-prov), och CI checkar ut repot med hemligheten `ZEUS_PRIVAT_TOKEN`. Inget innehåll härifrån
 kopieras till ett annat projekts repo.
 
 ## De tre lagren
@@ -173,7 +174,7 @@ kopieras till ett annat projekts repo.
 | Lager | Vad | Var |
 |---|---|---|
 | **Händerna** | Agenten: filer, terminal, webbläsare, webben — bakom en semantisk säkerhetsgrind. Ingen skärm, inget skrivbord | `desktop_agent_v1_2.py`, `safety_v2.py`, `browser_controller.py` |
-| **Styrningen** | Idéanalys, ägarens budget och mandat, projekt- och leveransgrindar; spärrarna ligger i databasen | `supabase/migrations/`, `worker_v1_2.py`, `docs/ZEUS-UPPDRAG.md` |
+| **Styrningen** | Idéanalys, ägarens budget och mandat, projekt- och leveransgrindar; spärrarna ligger i databasen | `supabase/migrations/`, `worker_v1_2.py`, [`docs/ZEUS-UPPDRAG.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/ZEUS-UPPDRAG.md) (i Carneteg/Zeus-private) |
 | **Mätningen** | Faktiska kostnader, verifierade intäkter, leveranser och veckorapporter mot budget och stoppvillkor | `supabase/migrations/`, `sites-admin/index.html` |
 
 ## Layout
@@ -215,7 +216,7 @@ GitHub. Därefter torrkörning, apply, kontroller och kvitto-PR:
 
 - `docs/zeus/AUTONOMI.md` — överordnad styrregel: beslutsklasserna BK-A, BK-B och BK-C, vad som når beslutskön och vilka grindar som ändras i 229–233
 - `docs/BESLUTSKO.md` — beslutskön; från migration 253 får den bara affärsbeslut och ägaråtgärder, och tekniska händelser blir ärenden (`zeus_arende`) med rutinmandatet (`zeus_mandat`) och leveranskvittot (`zeus_leveranskvitto`)
-- `docs/BOARD_OS.md` — styrelsens stadga: mandat, grindar, tak, trappa, Stripe
+- [`docs/BOARD_OS.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/BOARD_OS.md) (i Carneteg/Zeus-private) — styrelsens stadga: mandat, grindar, tak, trappa, Stripe
 - `docs/LESSONS.md` — bindande arbets- och säkerhetsregler, läses före varje uppdrag
 - `docs/ROADMAP.md` — vision och säkerhetscharter
 - `docs/TODO.md` — vad som faktiskt väntar, på ägaren och på bygget
@@ -240,7 +241,7 @@ bygga och sälja — filer, terminal, webbläsare, webben.
 Skilj alltid mellan kod på `main`, genomförda migrationer, aktiv worker och verifierad leverans. Den här README:n är inte en realtidskontroll av driften och garanterar inte intäkter.
 
 - Överordnad styrregel för vem som beslutar: `docs/zeus/AUTONOMI.md`.
-- Styrande mål och mandat: `docs/ZEUS-UPPDRAG.md`.
+- Styrande mål och mandat: [`docs/ZEUS-UPPDRAG.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/ZEUS-UPPDRAG.md) (i Carneteg/Zeus-private).
 - Installation av projektbygge, publicering och försäljning: `docs/projekt/INSTALLATION.md`.
 - **Polymorphic — Zeus äger bygget (pausat i `zeus_projekt_status` enligt KEDJELAGE.md, avläst 2026-12-10):** Zeus skall läsa och följa [`docs/projekt/polymorphic/`](docs/projekt/polymorphic/) varje gång (CLAUDE.md, `dna-schema.ts` v2.0.0, masterfiler). DNA-baslinje P1–P3 ligger där. MVP byggs inte i Hercules. Full produktstart väntar Tobias ja (IDEKO 25).
 - Projektvyns kontrakt: `docs/specs/PROJEKTVY.md`.
