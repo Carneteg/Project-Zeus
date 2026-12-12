@@ -1,0 +1,8 @@
+{
+  "nummer": 442,
+  "agare": "claude",
+  "gren": "claude/ingrepp-per-order-442",
+  "pr": null,
+  "syfte": "Tobias 2026-12-12 (\"Ja 1, 6 och 8\", gap 1 i mätplanen för Zeus självständighet): ingrepp från Claude, Codex, Dot, Cursor eller ägaren kopplas till order, projekt eller plattform. Ny tabell zeus_ingrepp (RLS, bara ägaren läser), registreringen zeus_ingrepp_registrera och vyn zeus_sjalvstandig_leverans_vecka (M1 per vecka, plattformsmerges utanför verkställaren). Inga ersatta funktioner, inga triggrar.",
+  "status": "reserverad"
+}
