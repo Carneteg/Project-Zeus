@@ -1049,6 +1049,13 @@
       "kalla": "Tobias 2026-12-12 05:49 svensk tid i projekttråden, beslutskortet \"Merga och driftsätta PR 1499 (ingrepp per order)?\": valde \"Ja, merga och driftsätt\". Bygg-ja samma natt 04:01: \"Ja 1, 6 och 8\" (gap 1 i mätplanen för Zeus självständighet). 442 skapar bara nya objekt (tabellen zeus_ingrepp med RLS och ägarens läspolicy, zeus_ingrepp_registrera, vyn zeus_sjalvstandig_leverans_vecka, självtestet); inga ersatta funktioner, triggrar, inställningar eller cron-jobb, ingen driftdata ändras. Den nya RLS-policyn och ägarkontrollen behandlas som C-listan (RLS/auth vid tvekan), därför Tobias summabundna ja. Grindarna: fristående GODKÄNN på exakt head 47e2b3fe (PR #1499), grön obligatorisk CI och grön databaskedja på den headen. Mergad till main som fd1b06d3. Summan är SQL-filen på main fd1b06d3; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "043da0b8b2345bd8725dded53bac3466d97f001fd1ed4e05aca229c4d9b0f933",
       "rollback_sha256": "def0df64a25ee6d8ffe6244e2ea66a5cfa0a7cfc19bc1bff27a2875f47eecab9"
+    },
+    "441": {
+      "datum": "2026-12-12",
+      "citat": "Då gör vi det! Följ din rekommendation",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). Tobias 2026-12-10 11:57 svensk tid i projektets tråd om kvalitet (citatet ovan, efter frågan om hur produkterna ska bli bättre och levereras): slå på kravprov 435 och sedan flödesprov 437, en spärr i taget, från 12/12. 441 rättar det KRAVPROV.md kräver före kravprov.aktiv = true (väg ut för ett felaktigt låst prov). Frysningen gällde till och med 11/12; driften sker 12/12. 441 rör inget på C-listan och är inte destruktiv: tre nya funktioner (regel, uppslag bara för service_role, självtest), ingen ersatt funktion, inga tabeller, kolumner, triggrar, RLS-policyer, inställningar eller cron-jobb, ingen driftdata ändras. Grindarna: fristående GODKÄNN på exakt head 2ec0b85b (PR #1487, kommentar 7586524846), grön obligatorisk CI och grön databaskedja på den headen. Mergad till main som 537d992e. Summan är SQL-filen på main; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "730ca6d78c9681391d550f5f187ea7360c675cc308370a7d47ca2e09fe69dab7",
+      "rollback_sha256": "44c3fa7fde426682e722fab967f0fdeb14672c3dafa577d46246195ef225b38b"
     }
   },
   "readback_environment_audit": {
