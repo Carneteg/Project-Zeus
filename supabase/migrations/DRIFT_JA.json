@@ -1070,6 +1070,13 @@
       "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). Tobias 2026-12-10 12:57 svensk tid i projekttråden \"Låta alla modeller granska produktförslag\" (citatet ovan) gav ja till förslagspanelen i docs/zeus/FORSLAGSPANEL.md, vars steg 1 är klassprovet. 444 rör inget på C-listan och är inte destruktiv: ny inställning forslagsprov.pa, nya funktioner och cron-jobbet zeus-forslagsprov-444; inga nya tabeller, kolumner, triggrar, RLS-policyer eller rättigheter för API-roller (bara execute på starta till service_role), ingen befintlig funktion ersätts. Grindarna: fristående GODKÄNN på exakt head a535a8f6 (PR #1513, kommentar 7649675953), grön obligatorisk CI och grön databaskedja på den headen (körning 48961464156), squash-mergad till main som 8204e2f8. Summan är SQL-filen på main 8204e2f8; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "be7986108470d502d5bc6329815f92adc1e3451f109c72bee323cef2dda6eb76",
       "rollback_sha256": "d523a5fab40d249687ae5a3855d9671707d63e296b8e3c01fcb4e55c9d478be8"
+    },
+    "449": {
+      "datum": "2026-12-12",
+      "citat": "Då gör vi det! Följ din rekommendation",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). Tobias 2026-12-10 12:57 svensk tid i projekttråden \"Låta alla modeller granska produktförslag\" (citatet ovan) gav ja till förslagspanelen i docs/zeus/FORSLAGSPANEL.md; 449 rättar klassprovet 444 (steg 1) efter att dess första prov i drift nekades av Växeln. 449 rör inget på C-listan och är inte destruktiv: två nya funktioner och exakta textersättningar med md5-kontroll i tre av 444:s funktioner; inga nya tabeller, kolumner, triggrar, RLS-policyer, inställningar, cron-jobb eller rättigheter för API-roller. Grindarna: fristående GODKÄNN på exakt head b658e228 (PR #1531, kommentar 7652832552), grön obligatorisk CI och grön databaskedja på den headen (körning 48981917511), squash-mergad till main som 062e0a12. Summan är SQL-filen på main 062e0a12; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "e2dee2bfe3c41bd9f5fe3bd4a409a758c9434a98085697a0ddd246a201722fc2",
+      "rollback_sha256": "1f2c0d49f3a7a375d17c6958a0866f5b566f9ab092e3006f8fe1c2ad7af4c7e3"
     }
   },
   "readback_environment_audit": {
