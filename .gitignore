@@ -23,4 +23,5 @@ worker.lock
 # Local tooling state, not part of the repo (Tobias 2026-10-30)
 .pandaos/
 .claude/rules/
-
+# Utcheckning av det privata repot Carneteg/Zeus-private (tests/privat.py)
+.zeus-private/

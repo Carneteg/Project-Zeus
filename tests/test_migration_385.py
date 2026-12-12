@@ -9,6 +9,10 @@ import json
 import re
 import unittest
 from pathlib import Path
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent))
+import privat  # noqa: E402  ägarbesluten ligger i Carneteg/Zeus-private (Tobias 2026-12-10)
 
 ROOT = Path(__file__).resolve().parents[1]
 MIG = ROOT / "supabase/migrations/385_agaruppdrag_utan_belagg.sql"
@@ -161,7 +165,7 @@ class Bokforing(unittest.TestCase):
         self.assertEqual(SQL.count("union all"), 7)  # åtta delar i självtestet
 
     def test_agarbeslutet_ordagrant(self):
-        ab = (ROOT / "docs/zeus/AGARBESLUT.md").read_text(encoding="utf-8")
+        ab = privat.agarbeslut()
         rubrik = "## 1/12 2026: G0, ett ägaruppdrag på en mening blir ett idékort utan kundbevis (385)"
         beslut = ab.split("\n" + rubrik + "\n", 1)[1].split("\n## ", 1)[0]
         self.assertIn('"Rätta Zeus, kör om G0 (Recommended)"', beslut)

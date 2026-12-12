@@ -2066,11 +2066,12 @@ class Instruktionsfilerna(unittest.TestCase):
     """Filerna som molnexekveraren läser (granskningen B3, 2026-10-12): korta
     nog och bara om Zeus (isoleringen i spec 3)."""
 
-    FILER = ("docs/SAMARBETE.md", "CLAUDE.md", "docs/LESSONS.md", "docs/BOARD_OS.md", "docs/ROADMAP.md", "docs/TODO.md")
+    FILER = ("docs/SAMARBETE.md", "CLAUDE.md", "docs/LESSONS.md", "docs/ROADMAP.md", "docs/TODO.md")
+    # docs/BOARD_OS.md ligger sedan 2026-12-10 i Carneteg/Zeus-private (Tobias beslut) och prövas inte här.
 
     def test_samarbete_is_well_below_the_cloud_limit(self):
         size = len((REPO / "docs" / "SAMARBETE.md").read_text(encoding="utf-8"))
-        self.assertLess(size, 60000, "SAMARBETE.md är för lång: flytta hela dagar till docs/samarbete/arkiv/")
+        self.assertLess(size, 60000, "SAMARBETE.md är för lång: flytta hela dagar till docs/samarbete/arkiv/ i Carneteg/Zeus-private")
 
     def test_no_notes_from_other_projects(self):
         for rel in self.FILER:

@@ -132,6 +132,16 @@ C_EXTRA = (
     ("cloud/skydd.py", "skyddsreglerna (F36)"),
     ("cloud/sandlada-sjalv.Dockerfile", "självbyggets sandlåda"),
     ("safety_v2.py", "säkerhetsgrinden"),
+    # Proven som zeus-privat-prov kör med hemligheten ZEUS_PRIVAT_TOKEN (Tobias 2026-12-10, Zeus-private).
+    ("tests/privat.py", "läser Zeus-private i zeus-privat-prov"),
+    ("tests/test_migration_347.py", "körs med ZEUS_PRIVAT_TOKEN"),
+    ("tests/test_migration_363.py", "körs med ZEUS_PRIVAT_TOKEN"),
+    ("tests/test_migration_364.py", "körs med ZEUS_PRIVAT_TOKEN"),
+    ("tests/test_migration_366.py", "körs med ZEUS_PRIVAT_TOKEN"),
+    ("tests/test_migration_367.py", "körs med ZEUS_PRIVAT_TOKEN"),
+    ("tests/test_migration_385.py", "körs med ZEUS_PRIVAT_TOKEN"),
+    ("tests/test_migration_386.py", "körs med ZEUS_PRIVAT_TOKEN"),
+    ("tests/test_styrdokument.py", "körs med ZEUS_PRIVAT_TOKEN"),
 )
 
 # Rotfiler som importeras av kod som körs med hemligheter (härledda av tests/test_auto_merge.py).

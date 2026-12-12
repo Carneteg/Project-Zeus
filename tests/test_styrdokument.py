@@ -7,6 +7,10 @@ import json
 import re
 import unittest
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import privat  # noqa: E402  affärsdokumenten ligger i Carneteg/Zeus-private (Tobias 2026-12-10)
 
 REPO = Path(__file__).resolve().parents[1]
 DOCS = REPO / "docs"
@@ -75,6 +79,10 @@ def kapacitetsfel(text, i_drift):
                     fel.append(f"{namn}: migration {nummer} finns inte")
                 if KAP_NIVAER.index(niva) >= KAP_NIVAER.index("I DRIFT") and nummer not in i_drift:
                     fel.append(f"{namn}: {niva} men migration {nummer} är inte i drift")
+            elif ref.startswith("privat:"):
+                # Prövas där det privata repot finns (zeus-privat-prov); i Kontrakt räcker att formen stämmer.
+                if privat.tillganglig() and not (privat.rot() / ref[len("privat:"):]).exists():
+                    fel.append(f"{namn}: bevisfilen {ref} finns inte i {privat.REPO}")
             elif not (REPO / ref).exists():
                 fel.append(f"{namn}: bevisfilen {ref} finns inte")
         if niva == "VERIFIERAT I DRIFT" and "Verifierat:" not in bevis:
@@ -169,7 +177,7 @@ class Styrdokument(unittest.TestCase):
         self.assertTrue(any("hoppar över" in f for f in kapacitetsfel(hopp, self.i_drift)))
         ej_drift = self.kap.replace("`mig:116` | 2026-10-19", "`mig:131` | 2026-10-19")
         self.assertTrue(any("inte i drift" in f for f in kapacitetsfel(ej_drift, self.i_drift)))
-        utan_bevis = self.kap.replace("`docs/ZEUS-UPPDRAG.md` | 2026-10-19 | Bara en typ", "– | 2026-10-19 | Bara en typ")
+        utan_bevis = self.kap.replace("`privat:docs/ZEUS-UPPDRAG.md` | 2026-10-19 | Bara en typ", "– | 2026-10-19 | Bara en typ")
         self.assertTrue(any("inget bevis" in f for f in kapacitetsfel(utan_bevis, self.i_drift)))
         klar = self.index.replace("| BO-ZEUS-04 | Automatisk och återhämtningsbar molnexekvering | EJ STARTAD |",
                                   "| BO-ZEUS-04 | Automatisk och återhämtningsbar molnexekvering | klar |")

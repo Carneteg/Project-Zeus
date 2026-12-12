@@ -17,14 +17,14 @@ Följ det beslutade leveransprovet den 11 december och läs [BYGGPLAN.json](BYGG
 
 Läs den här filen först i varje pass. Den visar vad varje part bygger härnäst, i prioritetsordning. Varje uppdrag har en rad med samma id i [`RESERVATIONER.json`](RESERVATIONER.json) med byggare, reserv, gren, skrivområde, klart-kriterium, beroenden och om det kräver Tobias. Står något olika här och i raden gäller raden.
 
-Senast uppdaterad: 2026-11-25 av Claude, på Tobias ord samma dag: "både codex och cursor verkar inte ha någon road map att bygga vidare på zeus då de står och väntar" ([ägarprotokollet](AGARBESLUT.md)). Samma dag lades uppdragen från driftdiagnosen "Zeus skickar inga byggordrar" först i Cursors och Claudes kö.
+Senast uppdaterad: 2026-11-25 av Claude, på Tobias ord samma dag: "både codex och cursor verkar inte ha någon road map att bygga vidare på zeus då de står och väntar" ([ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md)). Samma dag lades uppdragen från driftdiagnosen "Zeus skickar inga byggordrar" först i Cursors och Claudes kö.
 
 ## Så läser du kön
 
 - **Ta översta raden märkt NU** som inte redan har en PR. NU betyder att uppdraget inte väntar på någon annan part eller på Tobias.
 - **Väntar ditt uppdrag** på CI, granskning, merge eller drift-ja: ta nästa NU-rad. Ingen väntar.
 - **Tobias** betyder att något i uppdraget kräver honom (drift-ja, C-listans merge, publicering, pengar eller mandat). `sites-admin/` och `supabase/functions/vaxel/` står inte på C-listan i [AUTONOMI.md](AUTONOMI.md): de mergas enligt BK-A efter GODKÄNN och grön CI. Drift-ja för en lågriskmigrering följer [DRIFT.md](DRIFT.md): klassaren kan godkänna den utan Tobias. Bygget och provet kan ändå göras färdigt; bara det markerade steget väntar på honom.
-- **Kedjesteg** följer [planen ända till ända](../plan/ANDA-TILL-ANDA-2026-11-17.md): K0–K8 för kedjan och M1–M8 för modellerna. Rött i drift går före allt.
+- **Kedjesteg** följer [planen ända till ända](https://github.com/Carneteg/Zeus-private/blob/main/docs/plan/ANDA-TILL-ANDA-2026-11-17.md): K0–K8 för kedjan och M1–M8 för modellerna. Rött i drift går före allt.
 - **Migrationsnummer** reserveras i `RESERVATIONER.json` när arbetet börjar, aldrig i förväg. 351, 353, 354, 356, 357, 359 och 360 används av öppna PR:er, och 355 finns redan på main; 358 är inte reserverat och tas inte utan en rad.
 - **Ingen part rör en annan parts PR eller gren** (kanon 2026-11-25, #1062). Reserven tar bara över enligt kanon 2026-11-23 punkt 3.
 - **Polymorphic** bor i ett eget repo och står inte i den här kön. Kimi, Qodo och Kain är inte parter.

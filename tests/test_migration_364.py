@@ -20,6 +20,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from scripts import zeus_drift_godkand as z  # noqa: E402
 import drift_klassa as klassa  # noqa: E402
 import isolerat_prov as ip  # noqa: E402
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent))
+import privat  # noqa: E402  ägarbesluten ligger i Carneteg/Zeus-private (Tobias 2026-12-10)
 
 MIG_NAMN = "364_arbetsfordelare.sql"
 MIG = (ROOT / "supabase/migrations" / MIG_NAMN).read_text(encoding="utf-8")
@@ -363,7 +367,7 @@ class Migration364(unittest.TestCase):
         self.assertIn("malformed array literal", ersatt["orsak"])
         self.assertIn("inte givet", ersatt["orsak"])
         self.assertIn("Rättad 2026-11-26 efter stoppad torrkörning", text)
-        self.assertIn('| 13:45 CET | Ägarens rapport av torrkörningen', (ROOT / "docs/zeus/AGARBESLUT.md").read_text(encoding="utf-8"))
+        self.assertIn('| 13:45 CET | Ägarens rapport av torrkörningen', privat.agarbeslut())
         ja = alla_ja["migrationer"]
         if "364" in ja:  # drift-ja:t är bundet till exakt SQL-filen och återställningen
             self.assertEqual(ja["364"]["sql_sha256"], hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest())
@@ -373,7 +377,7 @@ class Migration364(unittest.TestCase):
         rad = [m for m in res["migrationer"] if m["nummer"] == 364]
         self.assertEqual(len(rad), 1)
         self.assertEqual((rad[0]["agare"], rad[0]["gren"]), ("claude", "claude/zeus-arbetsfordelare-364"))
-        agar = (ROOT / "docs/zeus/AGARBESLUT.md").read_text(encoding="utf-8")
+        agar = privat.agarbeslut()
         self.assertIn('| 19:45 CET | "ja enig, kör på detta men glöm inte det andra du skall göra" |', agar)
 
 

@@ -10,6 +10,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import isolerat_prov as ip  # noqa: E402
 import zeus_drift_godkand as z  # noqa: E402
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent))
+import privat  # noqa: E402  ägarbesluten ligger i Carneteg/Zeus-private (Tobias 2026-12-10)
 
 MIG_NAMN = "347_vaktarenden_belagg.sql"
 MIG = (ROOT / "supabase/migrations" / MIG_NAMN).read_text(encoding="utf-8")
@@ -186,7 +190,7 @@ class Migration347(unittest.TestCase):
             self.assertIn(rad, v)
         self.assertIn("drop view if exists public.zeus_vaktarende_stangda_vecka;", ATER)
         self.assertLess(ATER.index("drop view if exists"), ATER.index("drop function if exists public.zeus_vaktarende_svep"))
-        beslut = (ROOT / "docs/zeus/AGARBESLUT.md").read_text(encoding="utf-8")
+        beslut = privat.agarbeslut()
         self.assertIn("## 2026-11-21: 347", beslut)
         self.assertIn('"Alla 85, med veckosummering (Rekommenderas)"', beslut)
         self.assertIn('"Alla 85, med veckosummering (Rekommenderas)"', MIG)

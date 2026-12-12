@@ -2,11 +2,11 @@
 
 ## Idékön till Codex och Dot från 2026-12-12
 
-Tobias 2026-12-12 10:32 UTC, ordagrant i [ägarprotokollet](AGARBESLUT.md#idékön-till-codex-och-dot-2026-12-12): "kan vi göra som så att codex och dot tar hand om ideen kön så bygger du utefter den road map som redan är uppsatt?" Om vilka rader som går först: "ta detta" (47 och 46).
+Tobias 2026-12-12 10:32 UTC, ordagrant i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md#idékön-till-codex-och-dot-2026-12-12): "kan vi göra som så att codex och dot tar hand om ideen kön så bygger du utefter den road map som redan är uppsatt?" Om vilka rader som går först: "ta detta" (47 och 46).
 
 Allt nedan är *Claudes tolkning, som Tobias kan ändra*:
 
-- **Codex och Dot** tar raderna i [IDEKO.md](IDEKO.md) som Tobias har sagt ja till: planerar, bygger och för status där. Första raderna är 47 ([#1522](https://github.com/Carneteg/Project-Zeus/issues/1522)) och 46 ([#1523](https://github.com/Carneteg/Project-Zeus/issues/1523)).
+- **Codex och Dot** tar raderna i [IDEKO.md](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/IDEKO.md) som Tobias har sagt ja till: planerar, bygger och för status där. Första raderna är 47 ([#1522](https://github.com/Carneteg/Project-Zeus/issues/1522)) och 46 ([#1523](https://github.com/Carneteg/Project-Zeus/issues/1523)).
 - **Dot** är inte part i [AGENTS.md](../../AGENTS.md) eller [RESERVATIONER.json](RESERVATIONER.json). Tills Tobias säger något annat bygger Dot under en uppdragsrad som Codex lägger, på en `codex/`-gren, med Codex regler för granskning (fristående underagent), reserv och fyratimmarsregel. Merge och drift följer AGENTS.md som förut.
 - **Claude** bygger den roadmap som redan är beslutad: harness-planen ([HARNESS-PLAN.md](HARNESS-PLAN.md)), förslagspanelen (idékö 48), kravprov 435 och flödesprov 437 en spärr i taget, och flytten av affärsdokumenten. Claude startar ingen ny idékörad.
 - **Pågående rader** slutförs av den som har dem (IDEKO regel 1), till exempel 48 hos Claude.
@@ -15,7 +15,7 @@ Allt nedan är *Claudes tolkning, som Tobias kan ändra*:
 
 ## Rollkarta från 2026-12-05
 
-Tobias beslut 2026-12-05, ordagrant i [ägarprotokollet](AGARBESLUT.md#rollkarta-och-ai-tillgång-den-5-december-2026): projektledaren heter projekt-vd och äger projektets affärsmål inom mandatet, utan extra nivå mot Zeus, som är vd (CEO) för portföljen. Roller, eskalering, AI-tillgång per roll, skills och produktytor står i [ROLLKARTA.md](ROLLKARTA.md). Grindarna ändras inte.
+Tobias beslut 2026-12-05, ordagrant i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md#rollkarta-och-ai-tillgång-den-5-december-2026): projektledaren heter projekt-vd och äger projektets affärsmål inom mandatet, utan extra nivå mot Zeus, som är vd (CEO) för portföljen. Roller, eskalering, AI-tillgång per roll, skills och produktytor står i [ROLLKARTA.md](ROLLKARTA.md). Grindarna ändras inte.
 
 ## Operativt ansvar från 2026-12-04
 
@@ -23,7 +23,7 @@ I den ordinarie affärsdriften leder Zeus portföljen och varje repos P/T-projek
 
 ## Gällande bemanning från 2026-12-01
 
-Tobias beslut i [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243) står ordagrant i [ägarprotokollet](AGARBESLUT.md#bemanning-och-6040-den-1-december-2026). Det går före äldre bemanning och fördelning där de kolliderar. ChatGPT samordnar strategiskt och följer upp resultat. Codex sköter teknisk planering, fördelning, systemutveckling, testning och integrationer. Claude ansvarar för arkitektur, systemutveckling, databas, felsökning och driftsättning. Zeus ansvarar inom mandat för projektledning, modellval, arbetsfördelning och löpande verksamhet. Tobias äger affärsbeslut och övriga reserverade beslut.
+Tobias beslut i [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243) står ordagrant i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md#bemanning-och-6040-den-1-december-2026). Det går före äldre bemanning och fördelning där de kolliderar. ChatGPT samordnar strategiskt och följer upp resultat. Codex sköter teknisk planering, fördelning, systemutveckling, testning och integrationer. Claude ansvarar för arkitektur, systemutveckling, databas, felsökning och driftsättning. Zeus ansvarar inom mandat för projektledning, modellval, arbetsfördelning och löpande verksamhet. Tobias äger affärsbeslut och övriga reserverade beslut.
 
 | Område | Ordinarie | Teknisk reserv |
 |---|---|---|
@@ -42,14 +42,14 @@ Produktförslag från och med 2026-12-02 följer [huvudagent–underagent–äga
 
 ## Ändring 2026-11-25: andras PR:er och grenar
 
-Tobias 2026-11-25, ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md): "det var cursor som gjorde , punkt 3" och "ja rgeln". Bakgrund: 2026-11-25 07:08:43–07:08:48 CET stängde Cursor 13 PR:er från ägarens konto utan kommentar, och samma konto pushade 07:42 CET en main-merge till Claudes gren `claude/routning-skriva-353`.
+Tobias 2026-11-25, ordagrant i [`AGARBESLUT.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md): "det var cursor som gjorde , punkt 3" och "ja rgeln". Bakgrund: 2026-11-25 07:08:43–07:08:48 CET stängde Cursor 13 PR:er från ägarens konto utan kommentar, och samma konto pushade 07:42 CET en main-merge till Claudes gren `claude/routning-skriva-353`.
 
 - Ingen part stänger, öppnar igen eller pushar till en annan parts PR eller gren utan Tobias ordagranna ja för just den PR:en. "Annan parts" avgörs av grenprefixet (`claude/`, `codex/`, `cursor/` …) och uppdragsraden i `RESERVATIONER.json`, aldrig av vilket GitHub-konto åtgärden görs från; regeln gäller alla parter, också åtgärder som görs från ägarens konto. Vill en part att något görs med en annans PR skriver den en kommentar på PR:en eller ett ärende till ägaren av grenen. Massåtgärder på PR:er (fler än en PR i samma åtgärd) kräver alltid Tobias ja. Merge och drift följer gällande kanon i [AGENTS.md](../../AGENTS.md), särskilt företrädesregeln den 1 december, samt `AUTONOMI.md`. Detta stycke ändrar inte grenskydd, C-listans ägarundantag eller `zeus-drift-godkand`. Undantag: reservens övertagande av ett uppdrag enligt kanon 2026-11-23 punkt 3 gäller fortfarande: reserven får pusha till ordinarie partens gren efter 4 timmar utan push, bara för det reserverade uppdraget och med bytet infört i uppdragsraden, men stänger eller öppnar aldrig igen den ordinarie partens PR. *Tobias sade ja till förslaget "en part stänger eller pushar aldrig till en annan parts PR eller gren utan Tobias ordagranna ja"; att öppna igen och massåtgärder räknas in är Claudes tolkning, som Tobias kan ändra.*
 - Kanon i [AGENTS.md](../../AGENTS.md) gäller.
 
 ## Ägarbeslut 2026-11-23: tidigare bemanning och gällande överlämning
 
-Tobias 2026-11-23, ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md): "Du kan skriva ändringen. Bortse från 1019 order utan uppdaterq den istället". Beslutet ersätter ägarbeslutet 2026-11-22 nedan. Bakgrund: när en parts kvot tar slut ska en annan part kunna ta över utan att tråden tappas.
+Tobias 2026-11-23, ordagrant i [`AGARBESLUT.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md): "Du kan skriva ändringen. Bortse från 1019 order utan uppdaterq den istället". Beslutet ersätter ägarbeslutet 2026-11-22 nedan. Bakgrund: när en parts kvot tar slut ska en annan part kunna ta över utan att tråden tappas.
 
 | Område | Ordinarie | Reserv |
 |---|---|---|
@@ -85,7 +85,7 @@ Codex och Cursor arbetar endast med Zeus under perioden. Varje byggare får sin 
 
 ## Ändring 2026-11-22: Kimi utgår ur Zeus
 
-Tobias 2026-11-22 cirka 12:05, ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md): "tror vi behöver ta ut kimi från det här projektet då den inte hittar". Han skrev det efter att Kimi rapporterat att dess GitHub-koppling inte kunde läsa ärende #1009 (två tomma svar och ett transportfel). Avsnittet går före ändringen 2026-11-21 (18:23) nedan och före varje omnämnande av Kimi som part.
+Tobias 2026-11-22 cirka 12:05, ordagrant i [`AGARBESLUT.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md): "tror vi behöver ta ut kimi från det här projektet då den inte hittar". Han skrev det efter att Kimi rapporterat att dess GitHub-koppling inte kunde läsa ärende #1009 (två tomma svar och ett transportfel). Avsnittet går före ändringen 2026-11-21 (18:23) nedan och före varje omnämnande av Kimi som part.
 
 - **Kimi är inte längre part i Zeus.** Kimi bygger inget, granskar inget och har inget skrivområde eller PR-utrymme i Zeus. Kanonens punkter om egen underagent och om kön (19:30 nedan) gäller Claude, Codex och Cursor.
 - **Kimis uppdrag går till Claude:** `kimi-styrning-projektvakt-20261121` byggs av Claude på `claude/styrning-projektvakt`. Ärende #1009 stängs.
@@ -95,7 +95,7 @@ Tobias 2026-11-22 cirka 12:05, ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md): "tr
 
 ## Ändring 2026-11-21 (19:30): ingen väntar, egen underagent granskar
 
-Tobias 2026-11-21 cirka 19:30 och 19:40 (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Kanon, också överst i [`AGENTS.md`](../../AGENTS.md) och under "Merge som BK-A" i [AUTONOMI.md](AUTONOMI.md). Avsnittet går före alla äldre avsnitt och tabeller nedan där de krockar, särskilt 15:28 och raderna om motpart och annan leverantör. Gäller varje part (Claude, Codex, Cursor, och Kimi när Kimi är part).
+Tobias 2026-11-21 cirka 19:30 och 19:40 (ordagrant i [`AGARBESLUT.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md)). Kanon, också överst i [`AGENTS.md`](../../AGENTS.md) och under "Merge som BK-A" i [AUTONOMI.md](AUTONOMI.md). Avsnittet går före alla äldre avsnitt och tabeller nedan där de krockar, särskilt 15:28 och raderna om motpart och annan leverantör. Gäller varje part (Claude, Codex, Cursor, och Kimi när Kimi är part).
 
 1. **Ingen väntar.** När en part väntar på CI, granskning, Gemini, merge eller drift påbörjar den direkt nästa uppdrag med sig själv som byggare i [`RESERVATIONER.json`](RESERVATIONER.json), inom sitt eget PR-utrymme (3–5). Väntan rapporteras men är aldrig ett skäl att stå still. Finns inget uppdrag säger parten det i sin PR eller sitt ärende, och Claude lägger ett nytt.
 2. **Egen underagent granskar.** Varje part granskar sitt arbete med en fristående underagent från samma leverantör (Codex med en Codex-underagent, Cursor med Cursor, Kimi med Kimi, Claude med Claude). Underagenten saknar byggarens kontext, granskar exakt slutversion (sha), ändrar inget och skriver GODKÄNN, GODKÄNN EFTER RÄTTNING eller UNDERKÄNN som kommentar på PR:en, med modell och leverantör. Claude granskar inte längre andras arbete. *Claudes tolkning, som Tobias kan ändra:* Claude får fortfarande läsa för samordning och för att stoppa rött i drift.
@@ -104,7 +104,7 @@ Tobias 2026-11-21 cirka 19:30 och 19:40 (ordagrant i [`AGARBESLUT.md`](AGARBESLU
 
 ## Ändring 2026-11-21 (18:23): Kimi bygger Zeus-uppdrag
 
-Tobias 2026-11-21 cirka 18:23: "Byggare nu, egen PR-gräns" (frågeformulär, på Claudes fråga om hur Kimi ska hjälpa till med Zeus) (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före "Övriga modeller" i ändringen 2026-11-21 nedan, där de krockar för just Kimi.
+Tobias 2026-11-21 cirka 18:23: "Byggare nu, egen PR-gräns" (frågeformulär, på Claudes fråga om hur Kimi ska hjälpa till med Zeus) (ordagrant i [`AGARBESLUT.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md)). Avsnittet går före "Övriga modeller" i ändringen 2026-11-21 nedan, där de krockar för just Kimi.
 
 - **Kimi är en egen part nu**, inte först när Zeus är mogen. Kimi bygger de Zeus-uppdrag som Claude lägger i [`RESERVATIONER.json`](RESERVATIONER.json) med `byggare: kimi`, på `kimi/`-grenar. Reservationsprovet fäller en `kimi/`-PR utan en sådan rad.
 - **Åtkomst:** Kimi når repot genom GitHub (Tobias cirka 18:25: "kimi kommer åt via github").
@@ -117,7 +117,7 @@ Tobias 2026-11-21 cirka 18:23: "Byggare nu, egen PR-gräns" (frågeformulär, p�
 
 *Ersatt där det krockar av ändringen 19:30 ovan:* underagenten kommer från samma leverantör för varje part, också Claude, och för BK-C och C-listan gäller underagent plus Gemini i stället för en granskare från en annan leverantör.
 
-Tobias 2026-11-21 cirka 15:28: "informera codex och cursor att vid granskning kan de använda en underagent istället för dig som granskare" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före granskningsreglerna nedan där de krockar.
+Tobias 2026-11-21 cirka 15:28: "informera codex och cursor att vid granskning kan de använda en underagent istället för dig som granskare" (ordagrant i [`AGARBESLUT.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md)). Avsnittet går före granskningsreglerna nedan där de krockar.
 
 - **Codex och Cursor behöver inte vänta på Claude.** Deras arbete får granskas av en underagent i stället för av Claude (*Claudes tolkning:* byggaren startar själv underagenten). Det gäller också större jobb.
 - **Underagenten ska vara fristående.** Den får inte ha byggarens kontext, ska granska exakt slutversion (sha), får inte ändra det den granskar och ska lämna GODKÄNN, GODKÄNN EFTER RÄTTNING eller UNDERKÄNN med fynd. Utlåtandet läggs som kommentar på PR:en, med underagentens modell och leverantör.
@@ -126,7 +126,7 @@ Tobias 2026-11-21 cirka 15:28: "informera codex och cursor att vid granskning ka
 
 ## Ändring 2026-11-21: alla arbetar med Zeus, Claude fördelar
 
-Tobias 2026-11-21: "alla skall jobba med zeus, du, codex och cursor [...] men du styr arbetsfördelningen" och "Claude arbetsfördelar inte bara utan kodar också" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före 2026-11-19 och 2026-11-20 där de krockar.
+Tobias 2026-11-21: "alla skall jobba med zeus, du, codex och cursor [...] men du styr arbetsfördelningen" och "Claude arbetsfördelar inte bara utan kodar också" (ordagrant i [`AGARBESLUT.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md)). Avsnittet går före 2026-11-19 och 2026-11-20 där de krockar.
 
 - **Alla parter bygger Zeus.** Claude Code, Codex och Cursor arbetar på Zeus plattform. Claude fördelar uppdragen löpande efter vad som är mest akut (rött i drift först, R1). Varje uppdrag står som en rad i [`RESERVATIONER.json`](RESERVATIONER.json) med byggare, granskare, gren och anmält skrivområde. Raden är beskedet: ingen part behöver ett meddelande vid sidan av. Fördelningen kan bytas där när som helst.
 - **Claude Code bygger och samordnar.** Claude skriver kod och migrationer (databas och drift) och fördelar, mergar och driftsätter. Granskning: se ändringen 19:30 ovan (egen Claude-underagent; Claude granskar inte andras arbete).
@@ -138,14 +138,14 @@ Tobias 2026-11-21: "alla skall jobba med zeus, du, codex och cursor [...] men du
 
 ## Ändring 2026-11-20: Cursor mergar Polymorphic
 
-Tobias 2026-11-20: "ändra reglerna så att du kan merga" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före 2026-11-19 där de krockar om just merge av Polymorphic.
+Tobias 2026-11-20: "ändra reglerna så att du kan merga" (ordagrant i [`AGARBESLUT.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md)). Avsnittet går före 2026-11-19 där de krockar om just merge av Polymorphic.
 
 - **Polymorphic-merge: Cursor.** Efter granskarens GODKÄNN på exakt slutversion och grön obligatorisk CI får Cursor merga PR:er som hör till projektet Polymorphic (skrivområde `docs/projekt/polymorphic/**` och i uppdraget anmälda `tests/test_polymorphic_*.py`), under villkoren i [AUTONOMI.md](AUTONOMI.md) ("Merge som BK-A").
 - **Oförändrat:** ingen samordningsroll, ingen merge av Zeus plattform eller Mingle, ingen drift eller SQL mot Supabase, ingen merge av C-listan (Tobias), ingen granskning av Zeus. Claude mergar och driftsätter Zeus och Mingle som förut.
 
 ## Ändring 2026-11-19: Cursor bygger Polymorphic
 
-Tobias 2026-11-18 satte upp Cursor som part. 2026-11-19 avgränsade han rollen: "låt Cursor ta Polymorphic" och "cursor skall bygga polymorphic" (ordagrant i [`AGARBESLUT.md`](AGARBESLUT.md)). Avsnittet går före tabellerna nedan där de säger något annat. Merge av Polymorphic: se ändringen 2026-11-20 ovan.
+Tobias 2026-11-18 satte upp Cursor som part. 2026-11-19 avgränsade han rollen: "låt Cursor ta Polymorphic" och "cursor skall bygga polymorphic" (ordagrant i [`AGARBESLUT.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md)). Avsnittet går före tabellerna nedan där de säger något annat. Merge av Polymorphic: se ändringen 2026-11-20 ovan.
 
 - **Zeus plattform och Mingle: oförändrat.** Claude och Codex enligt tabellerna nedan. Zeus plattform är databasen, Växeln och Jev, grindar, ägarfrågor, publicering, CI och drift.
 - **Polymorphic: Cursor bygger.** Skrivområdet är `docs/projekt/polymorphic/**` på `cursor/`-grenar, och varje uppdrag står i [`RESERVATIONER.json`](RESERVATIONER.json) med `byggare: cursor` och just sin gren. Reservationsprovet fäller en `cursor/`-PR utan en sådan rad.
@@ -157,7 +157,7 @@ Tobias 2026-11-18 satte upp Cursor som part. 2026-11-19 avgränsade han rollen: 
 
 *Granskningsreglerna i det här avsnittet (motpart, Codex granskar Claude och Claude granskar Codex) är ersatta av ändringen 2026-11-21 (19:30) överst: egen underagent från samma leverantör, plus Gemini för BK-C och C-listan.*
 
-Tobias godkände 2026-11-17 [planen ända till ända](../plan/ANDA-TILL-ANDA-2026-11-17.md), med valet "Claude samordnar + reservationsfil". Codex är tillbaka sedan 17/11. Avsnittet ersätter ändringen 2026-11-16 ("Codex utgår"). Där tabellerna och texten nedan säger något annat gäller detta avsnitt. Tobias beslut med hans egna ord står i [`AGARBESLUT.md`](AGARBESLUT.md).
+Tobias godkände 2026-11-17 [planen ända till ända](https://github.com/Carneteg/Zeus-private/blob/main/docs/plan/ANDA-TILL-ANDA-2026-11-17.md), med valet "Claude samordnar + reservationsfil". Codex är tillbaka sedan 17/11. Avsnittet ersätter ändringen 2026-11-16 ("Codex utgår"). Där tabellerna och texten nedan säger något annat gäller detta avsnitt. Tobias beslut med hans egna ord står i [`AGARBESLUT.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md).
 
 | | Claude Code | Codex |
 |---|---|---|

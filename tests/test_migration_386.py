@@ -9,6 +9,10 @@ import json
 import re
 import unittest
 from pathlib import Path
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent))
+import privat  # noqa: E402  ägarbesluten ligger i Carneteg/Zeus-private (Tobias 2026-12-10)
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMN = "386_baslinje_omforsok.sql"
@@ -18,7 +22,7 @@ STATUS = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encodin
 KEDJA = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
 PROV_SH = (ROOT / "tests/db/baslinje_386.sh").read_text(encoding="utf-8")
 PROV_SQL = (ROOT / "tests/db/baslinje_386.sql").read_text(encoding="utf-8")
-AGARBESLUT = (ROOT / "docs/zeus/AGARBESLUT.md").read_text(encoding="utf-8")
+AGARBESLUT = privat.agarbeslut()
 
 # md5 av pg_get_functiondef i en PG16-kedja i driftens ordning (före = driftens, läst med SELECT 2026-12-01).
 ERSATTA = {
