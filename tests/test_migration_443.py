@@ -57,9 +57,15 @@ class Migration443(unittest.TestCase):
         self.assertEqual(sorted(re.findall(r"create function public\.(\w+)\(", KOD)), FUNKTIONER)
         self.assertEqual(re.findall(r"create table public\.(\w+)", KOD), ["zeus_brytare_443"])
         self.assertEqual(re.findall(r"create trigger (\w+)", KOD), ["zeus_zz_brytare_efter_443", "zeus_zz_brytare_fore_443"])
-        # Uppdateringar sker bara i 443:s egen tabell, aldrig i agent_tasks eller andra befintliga tabeller.
-        self.assertEqual(set(re.findall(r"\bupdate (?!of\b)(\w+)", KOD)), {"zeus_brytare_443"})
-        self.assertEqual(set(re.findall(r"insert into (\w+)", KOD)), {"zeus_installningar", "zeus_brytare_443", "agent_events"})
+        # Utanför självtestet uppdateras bara 443:s egen tabell, aldrig agent_tasks eller andra befintliga tabeller.
+        # Självtestet skriver i agent_tasks bara i undertransaktionen som rullas tillbaka.
+        utanfor = KOD[:KOD.index("create function public.zeus_selftest_brytare_443")]
+        sjalvtest = KOD[KOD.index("create function public.zeus_selftest_brytare_443"):KOD.index("do $efter443$")]
+        self.assertEqual(set(re.findall(r"\bupdate (?!of\b|nowait\b|skip\b)(\w+)", utanfor)), {"zeus_brytare_443"})
+        self.assertEqual(set(re.findall(r"insert into (\w+)", utanfor)), {"zeus_installningar", "zeus_brytare_443", "agent_events"})
+        self.assertEqual(set(re.findall(r"\bupdate (?!of\b|nowait\b|skip\b)(\w+)", sjalvtest)), {"agent_tasks"})
+        self.assertEqual(set(re.findall(r"insert into (\w+)", sjalvtest)), {"agent_tasks"})
+        self.assertLess(sjalvtest.index("update agent_tasks"), sjalvtest.index("raise exception 'zeus_selftest_443_rulla_tillbaka';"))
 
     def test_installningen_borjar_i_skugga(self):
         rad = KOD[KOD.index("insert into zeus_installningar"):KOD.index("create table")]
@@ -73,6 +79,11 @@ class Migration443(unittest.TestCase):
             self.assertIn("exception when others then", kropp)
             self.assertIn("'brytare_443_fel'", kropp)
             self.assertNotIn("raise exception", kropp)
+        # Brytarens egna radlås väntar aldrig in en tidsgräns.
+        self.assertNotRegex(KOD, r"for update(?! nowait| skip locked)")
+        self.assertIn("for update skip locked", funktion("zeus_brytare_fore_443"))
+        self.assertIn("for update nowait", funktion("zeus_brytare_bedom_443"))
+        self.assertIn("for update nowait", funktion("zeus_brytare_lyckat_443"))
         fore = funktion("zeus_brytare_fore_443")
         # Pausen skjuter bara upp: nasta_forsok_at sätts i läge pa och uppdraget returneras alltid.
         self.assertIn("if v_lage = 'pa' then\n      new.nasta_forsok_at := greatest(coalesce(new.nasta_forsok_at, now()), v_paus);", fore)
@@ -86,10 +97,16 @@ class Migration443(unittest.TestCase):
         for namn in ("zeus_brytare_efter_443", "zeus_brytare_fore_443"):
             self.assertIn("projekt_typ is not distinct from 'bygg'", funktion(namn))
         efter = funktion("zeus_brytare_efter_443")
-        self.assertIn("zeus_brytare_scope_443(t.projekt_id, t.board_project_id, t.workspace_id) = v_scope", efter)
+        self.assertIn("zeus_brytare_scope_443(t.goal, t.projekt_id, t.board_project_id, t.workspace_id) = v_scope", efter)
         self.assertIn("zeus_brytare_typ_443(t.goal) = v_typ", efter)
         self.assertIn("interval '14 days'", efter)
         self.assertIn("create unique index zeus_brytare_443_aktiv on public.zeus_brytare_443 (typ, scope_id) where upphavd_at is null;", KOD)
+        # Projektet står oftast bara i huvudet ([ROLL:qa <projekt>]); scope tar det före arbetsytan.
+        scope = funktion("zeus_brytare_scope_443")
+        self.assertIn("coalesce(p_projekt, p_board,", scope)
+        self.assertLess(scope.index("[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"), scope.index("p_workspace)"))
+        for namn in ("zeus_brytare_efter_443", "zeus_brytare_fore_443"):
+            self.assertIn("zeus_brytare_scope_443(new.goal, new.projekt_id, new.board_project_id, new.workspace_id)", funktion(namn))
         paus = funktion("zeus_brytare_paus_443")
         self.assertIn("b.typ = p_typ and b.scope_id = p_scope", paus)
 
@@ -117,8 +134,12 @@ class Migration443(unittest.TestCase):
     def test_sjalvtestet_rullar_tillbaka(self):
         self.assertIn("raise exception 'zeus_selftest_443_rulla_tillbaka';", SQL)
         st = KOD[KOD.index("create function public.zeus_selftest_brytare_443"):KOD.index("do $efter443$")]
-        self.assertEqual(st.count("return next;"), 8)  # 7 prov och en rad om beteendet faller oväntat
-        self.assertIn("if st.alla <> 7 or st.gron <> 7 then", SQL)
+        self.assertEqual(st.count("return next;"), 9)  # 8 prov och en rad om beteendet faller oväntat
+        self.assertIn("if st.alla <> 8 or st.gron <> 8 then", SQL)
+        # Ett prov går genom de riktiga triggrarna med två projekt som bara står i huvudet.
+        self.assertIn("insert into agent_tasks (goal, workspace_id, created_at) values", st)
+        self.assertIn("update agent_tasks set status = 'completed' where id = v_ta;", st)
+        self.assertIn("not exists (select 1 from zeus_brytare_443 x where x.scope_id = v_pb)", st)
         self.assertIn("443: självtestet lämnade rader i zeus_brytare_443", SQL)
 
     def test_aterstallning(self):
@@ -137,7 +158,7 @@ class Migration443(unittest.TestCase):
         self.assertNotIn("443", STATUS["i_drift"])
         ordning = STATUS["driftordning"]["443"]
         self.assertIn("Ej i drift", ordning)
-        self.assertIn("väntat 7/7", ordning)
+        self.assertIn("väntat 8/8", ordning)
         self.assertIn("summabundna drift-ja", ordning)
         self.assertEqual(RESERVATION["nummer"], 443)
         self.assertEqual(RESERVATION["agare"], "claude")

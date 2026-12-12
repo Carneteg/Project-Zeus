@@ -11,7 +11,7 @@ drop function if exists public.zeus_brytare_fore_443();
 drop function if exists public.zeus_brytare_lyckat_443(text, uuid, timestamptz);
 drop function if exists public.zeus_brytare_bedom_443(text, uuid, uuid, uuid, text, text, text, text, timestamptz);
 drop function if exists public.zeus_brytare_paus_443(text, uuid, timestamptz);
-drop function if exists public.zeus_brytare_scope_443(uuid, uuid, uuid);
+drop function if exists public.zeus_brytare_scope_443(text, uuid, uuid, uuid);
 drop function if exists public.zeus_brytare_orsak_443(text);
 drop function if exists public.zeus_brytare_typ_443(text);
 drop table if exists public.zeus_brytare_443;

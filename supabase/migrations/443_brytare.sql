@@ -3,10 +3,11 @@
 -- för att Zeus lägger nya uppdrag som faller på samma sak. Tobias 2026-12-10 kl. 13:26 svensk tid (beslutskort):
 -- "Ja, i planens ordning"; 2026-12-11 kl. 05:34 svensk tid om bredare brytare och torrkörning: "bra, då kör vi på detta".
 --
--- Läget i drift (läst med SELECT 2026-12-12 07:05–07:40 UTC, inget skrivet): på 30 dagar 254 misslyckade
--- agentuppdrag (status failed). Samma uppdragstyp och projekt med samma felorsak två gånger i rad hände 143 gånger,
--- och 128 av de misslyckade uppdragen kom efter en sådan upprepning, utan att något av samma typ och projekt lyckades
--- emellan. Störst: [UTREDNING] [KRITISK] med "tidigare verkställighet eller debitering måste stämmas av" (32
+-- Läget i drift (läst med SELECT 2026-12-12 07:05–08:30 UTC, inget skrivet): på 30 dagar 252 misslyckade
+-- agentuppdrag utanför byggordrarna (status failed). Samma uppdragstyp i samma projekt med samma felorsak två gånger i
+-- rad hände 116 gånger i 46 episoder, och 86 av de misslyckade uppdragen kom efter en sådan upprepning, utan att något
+-- av samma typ och projekt lyckades emellan. Projektet står nästan alltid bara i uppdragets huvud (till exempel
+-- [ROLL:qa <projekt>]); projekt_id och board_project_id är tomma för de här uppdragen. Störst: [UTREDNING] [KRITISK] med "tidigare verkställighet eller debitering måste stämmas av" (32
 -- upprepningar), QA-rollen med "saknad rollbehörighet" (27), produktförslagen (pm) med verifierarens nej (15).
 -- Nästan alla episoder löste sig till slut av sig själva (kvoten nollställdes, en rättning driftsattes), så en
 -- brytare som väntar på en människa skulle ha stoppat arbete; därför pausar 443 en stund och provar sedan igen.
@@ -19,8 +20,9 @@
 --   3. Hjälpfunktioner: zeus_brytare_typ_443(goal) (uppdragets huvud, de första hakparenteserna med id ersatta av
 --      <uuid>; byggordrar och uppdrag utan huvud räknas inte, de har egen stopphantering i 384/424/425),
 --      zeus_brytare_orsak_443(error) (felet med id och tal ersatta, högst 160 tecken), zeus_brytare_scope_443
---      (projekt_id, annars board_project_id, annars workspace_id) och zeus_brytare_paus_443(typ, scope) (aktiv
---      paus eller null).
+--      (projekt_id, annars board_project_id, annars det första id:t i uppdragets huvud, annars workspace_id; så blir
+--      två projekts uppdrag av samma typ två olika brytare) och zeus_brytare_paus_443(typ, scope) (aktiv paus eller
+--      null).
 --   4. zeus_brytare_bedom_443(typ, scope, projekt, task, orsak, föregående status, föregående orsak, läge, nu):
 --      när det misslyckade uppdraget och det föregående avslutade uppdraget av samma typ i samma projekt har samma
 --      orsak öppnas en episod (steg 1, paus 1 timme) eller trappas den aktiva upp (steg 2: 4 timmar, steg 3: 24
@@ -28,25 +30,29 @@
 --      zeus_arende_oppna), ansvarig claude när felet kommer från Växeln, annars zeus.
 --      zeus_brytare_lyckat_443(typ, scope, nu): ett uppdrag av samma typ i samma projekt gick igenom; episoden avslutas
 --      och dess ärende blir löst.
---   5. Två triggrar på agent_tasks, som aldrig får stoppa uppdragets egen ändring (fel fångas och loggas som händelsen
---      brytare_443_fel):
+--   5. Två triggrar på agent_tasks, som inte ska stoppa uppdragets egen ändring (fel fångas och loggas som händelsen
+--      brytare_443_fel; brytarens egna radlås tas med skip locked eller nowait, så att de aldrig väntar in en
+--      tidsgräns):
 --      zeus_zz_brytare_efter_443 (AFTER UPDATE OF status, till failed eller completed): letar upp det föregående
 --        avslutade uppdraget av samma typ i samma projekt (14 dagar bakåt) och anropar bedom eller lyckat.
 --      zeus_zz_brytare_fore_443 (BEFORE INSERT): finns en aktiv paus för uppdragets typ och projekt räknas
 --        skulle_vanta upp; i läge pa sätts nasta_forsok_at till pausens slut, så att exekveraren (claim_next_task_ws
 --        väntar redan på nasta_forsok_at) tar uppdraget först då. Uppdraget läggs alltså ändå och inget anrop nekas,
 --        så en loop som lägger uppdrag åt flera projekt stoppas aldrig av ett annat projekts brytare.
---   6. zeus_selftest_brytare_443() (7 delar, rullas tillbaka).
+--   6. zeus_selftest_brytare_443() (8 delar, rullas tillbaka; del 7 går genom triggrarna med två projekt som bara
+--      står i huvudet).
 -- Inga ersatta funktioner, inga ändrade befintliga triggrar, tabeller eller rader, inga cron-jobb, inga modellanrop.
 --
--- När läget slås på (pa): efter minst 48 timmar i skugga, om ingen skuggepisod följdes av ett lyckat uppdrag av samma
--- typ i samma projekt medan pausen skulle ha gällt (felaktig paus = 0), läst med
---   select count(*) from zeus_brytare_443 b where b.lage = 'skugga' and b.lyckat_inom_paus;
+-- När läget slås på (pa): efter minst 48 timmar i skugga och minst 3 skuggepisoder, om ingen skuggepisod följdes av
+-- ett lyckat uppdrag av samma typ i samma projekt medan pausen skulle ha gällt (felaktig paus = 0), läst med
+--   select count(*) as episoder, count(*) filter (where lyckat_inom_paus) as felaktiga
+--     from zeus_brytare_443 where lage = 'skugga';
+-- Färre än 3 episoder efter 48 timmar: skuggan fortsätter (inget att mäta på än).
 -- Inställningen ändras i Kommandobryggan eller av en senare migration med samma drift-ja.
 --
 -- Kräver 042 (agent_tasks med nasta_forsok_at), 253 (zeus_arende, zeus_arende_oppna, zeus_arende_uppdatera) och
 -- zeus_installningar/zeus_installning(text), is_admin().
--- Självtest: select * from zeus_selftest_brytare_443(); väntat 7/7.
+-- Självtest: select * from zeus_selftest_brytare_443(); väntat 8/8.
 -- Återställning: supabase/rollback/443_brytare.sql. Prov: tests/test_migration_443.py.
 
 -- ================================================================ kontroll överst, innan något ändras
@@ -126,9 +132,12 @@ returns text language sql immutable set search_path = public, pg_temp as $$
            '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}', '<id>', 'g'), '[0-9]+', 'N', 'g')), 160), '')
 $$;
 
-create function public.zeus_brytare_scope_443(p_projekt uuid, p_board uuid, p_workspace uuid)
+create function public.zeus_brytare_scope_443(p_goal text, p_projekt uuid, p_board uuid, p_workspace uuid)
 returns uuid language sql immutable set search_path = public, pg_temp as $$
-  select coalesce(p_projekt, p_board, p_workspace)
+  select coalesce(p_projekt, p_board,
+           (substring(substring(coalesce(p_goal, '') from '^((?:\[[^\]]{1,80}\]\s*){1,4})')
+                      from '[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'))::uuid,
+           p_workspace)
 $$;
 
 create function public.zeus_brytare_paus_443(p_typ text, p_scope uuid, p_nu timestamptz default now())
@@ -153,8 +162,8 @@ begin
      or p_fore_status is distinct from 'failed' or p_fore_orsak is distinct from p_orsak then
     return null;
   end if;
-  v_proj := (select bp.id from board_projects bp where bp.id = p_projekt);
-  select * into b from zeus_brytare_443 x where x.typ = p_typ and x.scope_id = p_scope and x.upphavd_at is null for update;
+  v_proj := (select bp.id from board_projects bp where bp.id = coalesce(p_projekt, p_scope));
+  select * into b from zeus_brytare_443 x where x.typ = p_typ and x.scope_id = p_scope and x.upphavd_at is null for update nowait;
   if b.id is null then
     v_steg := 1;
   else
@@ -203,7 +212,8 @@ begin
   end if;
   update zeus_brytare_443
      set upphavd_at = p_nu, upphavd_orsak = 'lyckat', lyckat_inom_paus = (p_nu < paus_till)
-   where typ = p_typ and scope_id = p_scope and upphavd_at is null
+   where id = (select x.id from zeus_brytare_443 x
+                where x.typ = p_typ and x.scope_id = p_scope and x.upphavd_at is null for update nowait)
   returning * into b;
   if b.id is null then
     return null;
@@ -240,7 +250,7 @@ begin
       return null;
     end if;
     v_typ := zeus_brytare_typ_443(new.goal);
-    v_scope := zeus_brytare_scope_443(new.projekt_id, new.board_project_id, new.workspace_id);
+    v_scope := zeus_brytare_scope_443(new.goal, new.projekt_id, new.board_project_id, new.workspace_id);
     if v_typ is null or v_scope is null then
       return null;
     end if;
@@ -252,13 +262,13 @@ begin
       from agent_tasks t
      where t.id <> new.id and t.status in ('completed', 'failed')
        and t.created_at < new.created_at and t.created_at > new.created_at - interval '14 days'
-       and zeus_brytare_scope_443(t.projekt_id, t.board_project_id, t.workspace_id) = v_scope
+       and zeus_brytare_scope_443(t.goal, t.projekt_id, t.board_project_id, t.workspace_id) = v_scope
        and zeus_brytare_typ_443(t.goal) = v_typ
        and t.projekt_typ is distinct from 'bygg'
      order by t.created_at desc
      limit 1;
     if found then
-      perform zeus_brytare_bedom_443(v_typ, v_scope, coalesce(new.projekt_id, new.board_project_id), new.id,
+      perform zeus_brytare_bedom_443(v_typ, v_scope, coalesce(new.projekt_id, new.board_project_id, v_scope), new.id,
                                      zeus_brytare_orsak_443(new.error), f.status, zeus_brytare_orsak_443(f.error),
                                      v_lage, now());
     end if;
@@ -283,7 +293,7 @@ begin
       return new;
     end if;
     v_typ := zeus_brytare_typ_443(new.goal);
-    v_scope := zeus_brytare_scope_443(new.projekt_id, new.board_project_id, new.workspace_id);
+    v_scope := zeus_brytare_scope_443(new.goal, new.projekt_id, new.board_project_id, new.workspace_id);
     if v_typ is null or v_scope is null then
       return new;
     end if;
@@ -292,7 +302,8 @@ begin
       return new;
     end if;
     update zeus_brytare_443 set skulle_vanta = skulle_vanta + 1
-     where typ = v_typ and scope_id = v_scope and upphavd_at is null;
+     where id = (select x.id from zeus_brytare_443 x
+                  where x.typ = v_typ and x.scope_id = v_scope and x.upphavd_at is null for update skip locked);
     if v_lage = 'pa' then
       new.nasta_forsok_at := greatest(coalesce(new.nasta_forsok_at, now()), v_paus);
     end if;
@@ -314,7 +325,7 @@ create trigger zeus_zz_brytare_fore_443 before insert on public.agent_tasks
 
 revoke all on function public.zeus_brytare_typ_443(text) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_brytare_orsak_443(text) from public, anon, authenticated, service_role;
-revoke all on function public.zeus_brytare_scope_443(uuid, uuid, uuid) from public, anon, authenticated, service_role;
+revoke all on function public.zeus_brytare_scope_443(text, uuid, uuid, uuid) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_brytare_paus_443(text, uuid, timestamptz) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_brytare_bedom_443(text, uuid, uuid, uuid, text, text, text, text, timestamptz) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_brytare_lyckat_443(text, uuid, timestamptz) from public, anon, authenticated, service_role;
@@ -336,6 +347,14 @@ declare
   v_status text;
   v_nu timestamptz := now();
   v_fel text;
+  v_lage text;
+  v_ws uuid;
+  v_pa uuid;
+  v_pb uuid;
+  v_ta uuid;
+  v_tb uuid;
+  v_vantar_a timestamptz;
+  v_vantar_b timestamptz;
 begin
   test := 'uppdragstypen: huvudet med id ersatta; byggorder och uppdrag utan huvud räknas inte';
   ok := zeus_brytare_typ_443('[TEXTLÄGE] [KLASS:granska] [ROLL:qa 34892b56-0000-4000-8000-000000000001] Gör QA') = v_typ
@@ -404,6 +423,43 @@ begin
     detalj := coalesce(v_status, 'null');
     return next;
 
+    test := 'genom triggrarna: två projekt som bara står i huvudet får var sin brytare; ett lyckat uppdrag häver bara sitt';
+    v_lage := coalesce(zeus_installning('brytare.lage') #>> '{}', 'skugga');
+    if v_lage not in ('skugga', 'pa') then
+      ok := true; detalj := 'läget är ' || v_lage || '; triggrarna gör ingenting';
+    else
+      select w.id into v_ws from zeus_workspaces w where w.slug = 'zeus';
+      v_pa := gen_random_uuid(); v_pb := gen_random_uuid();
+      insert into agent_tasks (goal, workspace_id, created_at) values
+        ('[TEXTLÄGE] [KLASS:granska] [ROLL:qa ' || v_pa || '] Självtest 443 A1', v_ws, v_nu - interval '5 minutes'),
+        ('[TEXTLÄGE] [KLASS:granska] [ROLL:qa ' || v_pa || '] Självtest 443 A2', v_ws, v_nu - interval '4 minutes'),
+        ('[TEXTLÄGE] [KLASS:granska] [ROLL:qa ' || v_pb || '] Självtest 443 B1', v_ws, v_nu - interval '4 minutes');
+      update agent_tasks set status = 'failed', error = 'självtest 443: samma fel 1'
+       where goal like '[TEXTLÄGE] [KLASS:granska] [ROLL:qa %] Självtest 443 _1' and goal like '%' || v_pa || '%';
+      update agent_tasks set status = 'failed', error = 'självtest 443: samma fel 2'
+       where goal like '%] Självtest 443 A2' and goal like '%' || v_pa || '%';
+      update agent_tasks set status = 'failed', error = 'självtest 443: samma fel 3'
+       where goal like '%] Självtest 443 B1' and goal like '%' || v_pb || '%';
+      ok := (select count(*) from zeus_brytare_443 x where x.scope_id = v_pa and x.upphavd_at is null
+               and x.typ = v_typ and x.orsak = 'självtest N: samma fel N') = 1
+            and not exists (select 1 from zeus_brytare_443 x where x.scope_id = v_pb);
+      insert into agent_tasks (goal, workspace_id, created_at) values
+        ('[TEXTLÄGE] [KLASS:granska] [ROLL:qa ' || v_pa || '] Självtest 443 A3', v_ws, v_nu - interval '3 minutes')
+        returning id, nasta_forsok_at into v_ta, v_vantar_a;
+      insert into agent_tasks (goal, workspace_id, created_at) values
+        ('[TEXTLÄGE] [KLASS:granska] [ROLL:qa ' || v_pb || '] Självtest 443 B2', v_ws, v_nu - interval '3 minutes')
+        returning id, nasta_forsok_at into v_tb, v_vantar_b;
+      ok := ok and (select x.skulle_vanta from zeus_brytare_443 x where x.scope_id = v_pa and x.upphavd_at is null) = 1
+            and v_vantar_b is null
+            and (case when v_lage = 'pa' then v_vantar_a > v_nu else v_vantar_a is null end);
+      update agent_tasks set status = 'failed', error = 'självtest 443: samma fel 4' where id = v_tb;
+      update agent_tasks set status = 'completed' where id = v_ta;
+      ok := ok and exists (select 1 from zeus_brytare_443 x where x.scope_id = v_pa and x.upphavd_orsak = 'lyckat')
+            and exists (select 1 from zeus_brytare_443 x where x.scope_id = v_pb and x.upphavd_at is null);
+      detalj := v_lage || ' ' || (select count(*) from zeus_brytare_443 x where x.scope_id in (v_pa, v_pb))::text;
+    end if;
+    return next;
+
     raise exception 'zeus_selftest_443_rulla_tillbaka';
   exception when others then
     if sqlerrm <> 'zeus_selftest_443_rulla_tillbaka' then
@@ -439,8 +495,8 @@ begin
   select count(*) filter (where s.ok is true) as gron, count(*) as alla,
          string_agg(s.test || ': ' || s.detalj, '; ') filter (where s.ok is not true) as roda
     into st from public.zeus_selftest_brytare_443() s;
-  if st.alla <> 7 or st.gron <> 7 then
-    raise exception '443: självtestet är inte 7/7 (%/%): %', st.gron, st.alla, coalesce(st.roda, '');
+  if st.alla <> 8 or st.gron <> 8 then
+    raise exception '443: självtestet är inte 8/8 (%/%): %', st.gron, st.alla, coalesce(st.roda, '');
   end if;
   if exists (select 1 from public.zeus_brytare_443) then
     raise exception '443: självtestet lämnade rader i zeus_brytare_443';
