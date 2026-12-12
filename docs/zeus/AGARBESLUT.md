@@ -1376,3 +1376,11 @@ Källa: Tobias i projektets tråd "Värdera parkerade punkter i idékön" 2026-1
 - *Claudes beskrivning av analysens förslag, som svaret gällde:* punkt 1 var att rätta statusen i [IDEKO.md](IDEKO.md): de elva parkerade rader som redan är mergade (2, 3, 32, 34, 38–44) blir klar, och övriga parkerade och obsoleta rader (1, 4–8, 10, 16, 26–31, 33, 35–37) blir avfärdad med noten arkiverad. Grenarna bevaras och inga rader tas bort (IDEKO regel 6).
 - *Claudes beskrivning:* punkt 2 var att pröva en billigare modell för kritisk planering (klass skriva, kritisk) mot provsamlingen i `tests/vaxel-eval/` (idékö 42) innan routningen ändras. Ett ja till provet är inte ett ja till att ändra routningen.
 - *Koordinatorns och Claudes tolkning:* start efter frysningen, från 2026-12-12.
+
+## Idékön till Codex och Dot 2026-12-12
+
+Källa: Tobias i projektets chatt 2026-12-12 11:32 svensk tid (10:32 UTC), ordagrant: "bra, kan vi göra som så att codex och dot tar hand om ideen kön så bygger du utefter den road map som redan är uppsatt?" Samma minut, ordagrant: "ta detta".
+
+- *Claudes beskrivning av vad "ta detta" gällde:* rekommendationen att falsklarmet i kvittot (idékö 47) och planvalideringen (idékö 46) lämnas över först.
+
+- *Claudes tolkning, som Tobias kan ändra:* Codex och Dot tar idékön, Claude bygger den beslutade roadmapen, och Claude rättar fortfarande fel som stoppar bygget. Genomförs i [ROLLER.md](ROLLER.md).

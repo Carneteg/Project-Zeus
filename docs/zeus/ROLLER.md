@@ -1,5 +1,18 @@
 # Roller och definition av klart
 
+## Idékön till Codex och Dot från 2026-12-12
+
+Tobias 2026-12-12 10:32 UTC, ordagrant i [ägarprotokollet](AGARBESLUT.md#idékön-till-codex-och-dot-2026-12-12): "kan vi göra som så att codex och dot tar hand om ideen kön så bygger du utefter den road map som redan är uppsatt?" Om vilka rader som går först: "ta detta" (47 och 46).
+
+Allt nedan är *Claudes tolkning, som Tobias kan ändra*:
+
+- **Codex och Dot** tar raderna i [IDEKO.md](IDEKO.md) som Tobias har sagt ja till: planerar, bygger och för status där. Första raderna är 47 ([#1522](https://github.com/Carneteg/Project-Zeus/issues/1522)) och 46 ([#1523](https://github.com/Carneteg/Project-Zeus/issues/1523)).
+- **Dot** är inte part i [AGENTS.md](../../AGENTS.md) eller [RESERVATIONER.json](RESERVATIONER.json). Tills Tobias säger något annat bygger Dot under en uppdragsrad som Codex lägger, på en `codex/`-gren, med Codex regler för granskning (fristående underagent), reserv och fyratimmarsregel. Merge och drift följer AGENTS.md som förut.
+- **Claude** bygger den roadmap som redan är beslutad: harness-planen ([HARNESS-PLAN.md](HARNESS-PLAN.md)), förslagspanelen (idékö 48), kravprov 435 och flödesprov 437 en spärr i taget, och flytten av affärsdokumenten. Claude startar ingen ny idékörad.
+- **Pågående rader** slutförs av den som har dem (IDEKO regel 1), till exempel 48 hos Claude.
+- **Undantag:** Claude rättar fortfarande fel som stoppar bygget, kedjan eller driften, också när felet har en rad i idékön, eftersom felsökning och drift är Claudes ordinarie område i tabellen nedan. Claude säger då till på radens ärende och för in det i IDEKO.md.
+- Nya idéer läggs fortfarande i IDEKO.md av den part som tar emot dem, och ingen rad startas utan Tobias ja (IDEKO regel 5).
+
 ## Rollkarta från 2026-12-05
 
 Tobias beslut 2026-12-05, ordagrant i [ägarprotokollet](AGARBESLUT.md#rollkarta-och-ai-tillgång-den-5-december-2026): projektledaren heter projekt-vd och äger projektets affärsmål inom mandatet, utan extra nivå mot Zeus, som är vd (CEO) för portföljen. Roller, eskalering, AI-tillgång per roll, skills och produktytor står i [ROLLKARTA.md](ROLLKARTA.md). Grindarna ändras inte.
