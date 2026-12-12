@@ -109,7 +109,10 @@ class Migration444(unittest.TestCase):
         self.assertEqual(utan_kommentarer(ROLLBACK).lower().count("delete "), 1)
 
     def test_listorna(self):
-        self.assertIn("444", STATUS["ej_i_drift"])
+        self.assertNotIn("444", STATUS["ej_i_drift"])
+        self.assertIn("444", STATUS["i_drift"])
+        self.assertIn("Driftsatt 2026-12-12 12:06 UTC av zeus-drift-godkand", STATUS["driftordning"]["444"])
+        self.assertIn("Självtest i drift: zeus_selftest_forslagsprov_444 6/6", STATUS["driftordning"]["444"])
         self.assertIn("väntat 6/6", STATUS["driftordning"]["444"])
         self.assertIn("Inte C-listad och inte destruktiv", STATUS["driftordning"]["444"])
         self.assertEqual(RESERVATION["nummer"], 444)
