@@ -1,0 +1,16 @@
+{
+  "id": "claude-agarbeslut-h7-20261212",
+  "vad": "För in Tobias ja den 11 december (H7 torrkörning före påslag och bredare brytare i harness-planen) ordagrant i AGARBESLUT.md.",
+  "kedjesteg": "undantag (ägarbeslut, ingen kod)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/AGARBESLUT.md (styrfil, Tobias mergar), docs/zeus/reservationer/uppdrag/claude-agarbeslut-h7-20261212.json (egen rad)",
+  "klart": "PR mergad av Tobias.",
+  "beroenden": [],
+  "kraver_tobias": "Ja: merge (AGARBESLUT.md är styrfil).",
+  "lage": "Tobias 2026-12-11 05:34 svensk tid: \"bra, då kör vi på detta\".",
+  "gren": "claude/agarbeslut-h7-20261212",
+  "pr": 1511
+}

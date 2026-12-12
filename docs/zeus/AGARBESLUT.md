@@ -1,5 +1,22 @@
 # Ägarbeslut
 
+## H7 i harness-planen: torrkörning före påslag och brytare, den 11 december 2026
+
+Tobias i Claude-projektet Zeus den 11 december 2026, ordagrant (svensk tid):
+
+> kl. 05:32, fråga efter att produktförslagsfasen fallit 12 av 12 gånger: "om vi höjer blicken, vad krävs för att detta inte skall hända igen när vi skickar in nya ideer som sedan skall verfifiers?"
+
+> kl. 05:34, svar på Claudes förslag (torrkörning före påslag av en ny uppdragstyp, och stopp med ärende när samma fel kommer två gånger i rad): "bra, då kör vi på detta"
+
+Beslutet:
+
+1. H7 läggs till i [HARNESS-PLAN.md](HARNESS-PLAN.md) (#1496): en ny uppdragstyp slås inte på förrän den har klarat ett prov utan modell i CI och ett riktigt provanrop genom samma verifierare som i drift.
+2. H1:s brytare breddas: samma felorsak två gånger i rad för samma uppdragstyp, även verifierarens nej, pausar uppdragstypens nya försök och lägger ett ärende.
+
+*Claudes tolkning, som Tobias kan ändra:* H7 byggs tillsammans med H1 från 12/12 och följer samma arbetsgång som H1–H6 (egen PR, reservation, fristående granskning och, för migrationer, DRIFT_JA enligt [DRIFT.md](DRIFT.md)). Brytaren gäller per uppdragstyp och projekt, så att ett projekts fel inte stoppar ett annat. Den installeras först i skuggläge, där den bara loggar vad den skulle ha stoppat, och slås på när loggen visar att den inte stoppar arbete som skulle ha lyckats. Grindar, budget och C-listan är oförändrade.
+
+Tobias mergar ändringen eftersom den här filen är en styrfil. Uppdragsraden: `claude-agarbeslut-h7-20261212`.
+
 ## Förslagspanelen (idékö 48), den 10 december 2026
 
 Tobias i Claude-projektet Zeus den 10 december 2026, ordagrant (svensk tid):
