@@ -5,7 +5,7 @@
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "klart",
+  "status": "pågår",
   "skrivomrade": "supabase/migrations/423_support_rattning.sql, supabase/rollback/423_support_rattning.sql, tests/db/support_rattning_423.sh och .sql, tests/test_migration_423.py, docs/zeus/reservationer/migrationer/423.json, denna fil; delade: supabase/migrations/STATUS.json (egen post), tests/db/selftest.sh (423 skjuts upp, eget slutprov), docs/zeus/CI.md (slut-3)",
   "klart": "PR med GODKÄNN på exakt head och grön CI; efter drift självtest 5/5 och ett supportärende från en testperson som går bugg → plan → order → QA-godkänd release → klar, läsbart i zeus_support_rattning_423.",
   "beroenden": [
@@ -13,7 +13,7 @@
     "Ägarens ja på planförslaget med rättningen (befintligt kort)"
   ],
   "kraver_tobias": "Drift-ja för 423 (ny tabell, triggrar och cron) och ja på planförslaget i provet.",
-  "lage": "Klar: mergad i #1398 (avstämd mot GitHub 2026-12-12, städning). Migrationen prövad på lokal PG16: självtest 5/5, beteende 10/10, gröna sviter förblir gröna, återställningen ger före-lägets schema, sex mutationer fälls.",
+  "lage": "Migrationen prövad på lokal PG16: självtest 5/5, beteende 10/10, gröna sviter förblir gröna, återställningen ger före-lägets schema, sex mutationer fälls.",
   "gren": "claude/support-rattning-423",
   "pr": 1398
 }
