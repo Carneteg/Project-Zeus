@@ -12,5 +12,5 @@
   "kraver_tobias": "Ja: styrfiler (AGARBESLUT, ZEUS-UPPDRAG, AGENTS.md, SAMARBETE.md, ROLLER.md, AUTONOMI.md) och C-listade filer ändras, och hemligheten ZEUS_PRIVAT_TOKEN läggs in av Tobias.",
   "lage": "Byggd 2026-12-12 på grenen claude/flytt-affarsdokument. Filerna kopierade till Zeus-private @ b1d69d4.",
   "gren": "claude/flytt-affarsdokument",
-  "pr": null
+  "pr": 1532
 }
