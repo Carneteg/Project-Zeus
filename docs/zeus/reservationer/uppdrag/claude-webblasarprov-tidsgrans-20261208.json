@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående Claude-underagent på exakt head",
   "reserv": "codex",
-  "status": "klart",
+  "status": "pågår",
   "skrivomrade": "cloud/projektpr.py (webblasarprov, kor_processgrupp, svarade_inte och kvittots text), cloud/webblasare_dom.py (ny), cloud/test_projektpr.py (webbläsarprovets tester), docs/LESSONS.md (egen rad) och den här reservationen. Rör inte #1328:s del av cloud/projektpr.py.",
   "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI, mergad. Nästa leveranskvitto för Vatten visar en sida eller namnger värden som inte svarade i stället för 'webbläsaren blev inte klar'.",
   "beroenden": [],
   "kraver_tobias": "Nej: teknisk rättning i cloud/ enligt AGENTS.md punkt 4 (GODKÄNN, grön CI, G0-simulering).",
-  "lage": "Klar: mergad i #1445 (avstämd mot GitHub 2026-12-12, städning). Gren skapad 2026-12-08; prov lokalt: gamla provet gav 0 byte efter 25 s mot en hängande värd, det nya gav sidan på 5,5 s och namngav värden.",
+  "lage": "Gren skapad 2026-12-08; prov lokalt: gamla provet gav 0 byte efter 25 s mot en hängande värd, det nya gav sidan på 5,5 s och namngav värden.",
   "gren": "claude/webblasarprov-tidsgrans",
   "pr": 1445
 }
