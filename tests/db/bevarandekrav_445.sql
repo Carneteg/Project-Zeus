@@ -13,6 +13,8 @@ begin
   if current_database() !~ '^zeus_selftest(_|$)' then raise exception 'Endast i testbas'; end if;
   for r in select * from (values
     (vatten, false),
+    ('Kontaktformuläret finns redan i mallen men ska nu skicka e-post', true),
+    ('Kontaktformuläret finns redan i mallen och ska validera nya fält', true),
     ('Kontaktformuläret i mallen är oförändrat', false),
     ('Behåll kontaktformuläret oförändrat', false),
     ('Kontaktformuläret ska vara oförändrat och dagens temperatur ska visas', false),

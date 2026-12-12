@@ -17,11 +17,12 @@ returns text language sql immutable set search_path = public, pg_temp as $fn$
            ' (?:oförändra(?:t|de?)|orörd[at]?)' as skick
     from ord
   ), kvar as (
-    -- Förbruka bara bevarandedelen före en tydlig gräns. Resten är nya krav.
+    -- Dela bara vid tydligt nytt subjekt eller uppmaning. Ett gemensamt
+    -- subjekt (”men ska skicka e-post”) ska fortfarande prövas.
     select n,m,regexp_replace(rad,
       '^(?:behåll ' || lista || skick || '|' || lista ||
       '(?: (?:ska vara|skall vara|är|lämnas|förblir)' || skick ||
-      '| finns redan i mallen))(?:$|,? (?:och|men|samt) )', '', 'i') as krav
+      '| finns redan i mallen))(?:$|,? (?:och|men|samt) (?=(?:dagens |priserna |diagrammet |lägg till |skapa |bygg )))', '', 'i') as krav
     from satser cross join monster
   )
   select coalesce(string_agg(krav, E'\n' order by n,m), '')
