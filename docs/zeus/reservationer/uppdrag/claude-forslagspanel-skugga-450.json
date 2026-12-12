@@ -14,5 +14,5 @@
   "kraver_tobias": "Ja: summabundet drift-ja, eftersom den nya RLS-policyn är C-listad (som 431 och 443).",
   "lage": "Påbörjad 2026-12-12 efter att 449 kom i drift 16:12 UTC.",
   "gren": "claude/forslagspanel-skugga-450",
-  "pr": null
+  "pr": 1535
 }

@@ -2,7 +2,7 @@
   "nummer": 450,
   "agare": "claude",
   "gren": "claude/forslagspanel-skugga-450",
-  "pr": null,
+  "pr": 1535,
   "syfte": "Förslagspanelen i skuggläge (steg 2): godkända modeller läser varje nytt produktförslag och giltiga fynd sparas utan att visas i flödet. Ny tabell med ägarens läspolicy, ingen ändring i 431/433.",
   "status": "reserverad"
 }
