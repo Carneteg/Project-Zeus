@@ -1,0 +1,14 @@
+{
+  "id": "codex-vatten-aterhamtning-1334-prov",
+  "vad": "Återspela vattenplanens tekniska stopp med riktig lokal modelljournal.",
+  "byggare": "codex",
+  "granskare": "fristående Codex-granskare på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "pr": null,
+  "gren": "codex/vatten-aterhamtning-1334-prov",
+  "kedjesteg": "G0, vattenprojektets återhämtning efter 409.",
+  "skrivomrade": "tests/db/vatten_aterhamtning_1334/ samt egen uppdragsrad och överlämning.",
+  "lage": "#143/7414350022 och #1334/7414331268. Claude äger operativ DB- och Växelrättning.",
+  "klart": "Återkörbar röd baslinje och separat prov för kandidatkvittona."
+}
