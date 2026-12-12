@@ -1379,6 +1379,8 @@ Källa: Tobias i projektets tråd "Värdera parkerade punkter i idékön" 2026-1
 
 ## Idékön till Codex och Dot 2026-12-12
 
-Källa: Tobias i projektets chatt 2026-12-12 11:32 svensk tid (10:32 UTC), ordagrant: "bra, kan vi göra som så att codex och dot tar hand om ideen kön så bygger du utefter den road map som redan är uppsatt?" Samma minut, om vilka rader som går först, pekade han på rekommendationen att ta falsklarmet i kvittot (47) och planvalideringen (46) först, och skrev: "ta detta".
+Källa: Tobias i projektets chatt 2026-12-12 11:32 svensk tid (10:32 UTC), ordagrant: "bra, kan vi göra som så att codex och dot tar hand om ideen kön så bygger du utefter den road map som redan är uppsatt?" Samma minut, ordagrant: "ta detta".
+
+- *Claudes beskrivning av vad "ta detta" gällde:* rekommendationen att falsklarmet i kvittot (idékö 47) och planvalideringen (idékö 46) lämnas över först.
 
 - *Claudes tolkning, som Tobias kan ändra:* Codex och Dot tar idékön, Claude bygger den beslutade roadmapen, och Claude rättar fortfarande fel som stoppar bygget. Genomförs i [ROLLER.md](ROLLER.md).

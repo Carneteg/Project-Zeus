@@ -1,0 +1,16 @@
+{
+  "id": "claude-ideko-till-codex-dot-20261212",
+  "vad": "Styrning: idékön till Codex och Dot, Claude bygger beslutad roadmap (Tobias 2026-12-12 10:32 UTC). ROLLER.md, AGARBESLUT.md och status för idékö 46 och 47.",
+  "kedjesteg": "undantag, styrning",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "oppen",
+  "skrivomrade": "docs/zeus/ROLLER.md, docs/zeus/AGARBESLUT.md, docs/zeus/IDEKO.md, docs/zeus/reservationer/uppdrag/claude-ideko-till-codex-dot-20261212.json",
+  "klart": "Rollfördelningen står i ROLLER.md och Tobias ord i AGARBESLUT.md; idékö 46 och 47 pekar på ärendena #1523 och #1522.",
+  "beroenden": "Inga.",
+  "kraver_tobias": "Styrfil: Tobias mergar.",
+  "lage": "PR #1524.",
+  "gren": "claude/ideko-till-codex-dot",
+  "pr": 1524
+}
