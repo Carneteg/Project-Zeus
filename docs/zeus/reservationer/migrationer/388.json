@@ -4,5 +4,5 @@
   "gren": "claude/g0-intag-och-status",
   "pr": null,
   "syfte": "G0-blockerare från Codex simulering 2026-12-01 (tekniska blockers, kanon 2026-12-01): B13 samma ägare och samma innehåll (lagringens eTag och storlek) inom tio minuter, eller ett underlag som väntar eller analyseras, ger samma underlag tillbaka i zeus_ide_underlag_skicka (385:s definition plus tillägg), och ett valfritt begärande-ID (ny anropsform med p_begaran_id, kolumnen begaran_id); B15 trigger på zeus_projekt_leveranskvitton sätter zeus_projektbyggen till klar med mergad_sha och klar_at när alla delar i den aktiva planen har klara kvitton (historiska rader rörs inte); B10 zeus_steg_auto_max() blir 2 enligt ägarbeslutet 2026-11-27 \"Zeus sköter steget till bygge.\" 357:s tre självtester prövar det, och 262:s zeus_beteende_fas_fast räknar bara projekt med grön grind utan öppen begäran. Kräver 385 (ovanpå PR #1208), 357 och 376 i drift och drift-ja med sha256. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, scripts/isolerat_prov.py (uppskjuten i selftest), docs/zeus/CI.md, kontraktet för zeus_ide_underlag_skicka med kontrollsummorna i tests/test_contracts.py.",
-  "status": "reserverad"
+  "status": "i_drift"
 }

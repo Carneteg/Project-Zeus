@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "cloud/vercel/package.json, cloud/vercel/package-lock.json, cloud/test_vercel_forhandsvisning.py, docs/cloud/VERCEL-FORHANDSVISNING.md, archive/v1.0-v1.1/requirements.txt, docs/zeus/reservationer/uppdrag/claude-kritiska-beroenden.json",
   "klart": "0 öppna kritiska Dependabot-larm efter merge. Fristående GODKÄNN på exakt head, grön CI.",
   "beroenden": [],
   "kraver_tobias": "Nej",
-  "lage": "PR #1478 öppen.",
+  "lage": "Klar: mergad i #1478 (avstämd mot GitHub 2026-12-12, städning). PR #1478 öppen.",
   "gren": "claude/kritiska-beroenden",
   "pr": 1478
 }

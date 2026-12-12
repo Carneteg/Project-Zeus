@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare på exakt head",
   "reserv": "codex",
-  "status": "bygge",
+  "status": "klart",
   "skrivomrade": ".github/workflows/kontrakt.yml, scripts/ci_databas_behovs.py, tests/test_ci_databas_behovs.py, docs/zeus/CI.md, docs/zeus/reservationer/uppdrag/claude-actions-utan-tak-20261209.json (ny)",
   "klart": "Mergad av Tobias medan repot är publikt; nästa PR med klar-for-merge kör kedjan utan räkning.",
   "beroenden": [],
   "kraver_tobias": "Ja: kontrakt.yml är C-listad, Tobias mergar. Mergas bara om repot förblir publikt.",
-  "lage": "Byggs 2026-12-09.",
+  "lage": "Klar: mergad i #1475 (avstämd mot GitHub 2026-12-12, städning). Byggs 2026-12-09.",
   "gren": "claude/publikt-actions",
   "pr": 1475
 }

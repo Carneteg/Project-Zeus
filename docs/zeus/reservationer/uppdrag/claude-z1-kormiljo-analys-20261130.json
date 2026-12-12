@@ -5,14 +5,14 @@
   "byggare": "claude",
   "granskare": "fristående granskare (ordnas av samordnaren)",
   "reserv": "codex",
-  "status": "granskning",
+  "status": "klart",
   "skrivomrade": "docs/zeus/Z1-KORMILJO-ANALYS.md (ny), docs/zeus/reservationer/uppdrag/claude-z1-kormiljo-analys-20261130.json (ny)",
   "klart": "Analysen pushad till grenen; rättningen av största pågående orsak (R4, Z2a) byggs i Z2.",
   "beroenden": [
     "Z0"
   ],
   "kraver_tobias": "Nej för analysen. Migrationen för S1 (svepet) kräver drift-ja med sha256.",
-  "lage": "Analys klar 2026-11-30; PR #1197 öppen, fristående granskning 2026-12-01.",
+  "lage": "Klar: mergad i #1197 (avstämd mot GitHub 2026-12-12, städning). Analys klar 2026-11-30; PR #1197 öppen, fristående granskning 2026-12-01.",
   "gren": "claude/z1-kormiljo-analys",
   "pr": 1197
 }

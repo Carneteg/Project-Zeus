@@ -4,5 +4,5 @@
   "gren": "claude/borttagning-407",
   "pr": null,
   "syfte": "Borttagningsveckan (Tobias 2026-12-04: \"kör 1, 2 och 4\" och sedan \"kör borttagning 1–4\"; migrationerna får bara ta bort saker). Punkt 2 och 3 i kartläggningen av byggvägen: pg_cron-jobben zeus-takt-larm, zeus-underlag-larm, zeus-halsa-svep och zeus-fasgrind-svep (fasgrinden och beteendevakten) stängs av med cron.unschedule på id efter en kontroll överst (md5 för funktionerna, exakt namn, schema, kommando och ägare för jobben). Det som åtgärdade något i två av jobben körs vidare med samma funktion, tid och nödstoppsvillkor: zeus-reservation-slapp-407 (264, budgettaket) och zeus-fraga-stada-407 (341, städningen av beslutskön). 262:s självtest prov 17 skrivs om och 388:s självtest får 262:s nya md5. Ingen funktion, tabell, trigger eller rad tas bort; öppna ärenden från vakterna stängs inte. Behålls med belägg: zeus-vaktarende-svep (stänger ärenden), zeus-kvitto-startvag-287/-335 (kontrollprov för modellvägar), zeus-stoppforslag (ägarens affärsbeslut), budget, nödstopp, paus, skydden, stoppvakten, 401, 403 och 404. Kräver pg_cron och 230, 262, 264, 306, 341, 344, 357 och 388 i drift. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, docs/zeus/CI.md och docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py.",
-  "status": "reserverad"
+  "status": "i_drift"
 }
