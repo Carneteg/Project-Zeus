@@ -103,7 +103,7 @@ ACK. Befintligt timschema återanvänds; faktiskt driftutfall kvitteras i #143.
 
 ## Läget just nu
 
-*Städning 2026-12-12: punkterna nedan är från början av november. Projektens läge i kedjan står i [`docs/zeus/KEDJELAGE.md`](docs/zeus/KEDJELAGE.md) (avläst i drift), och vilka migrationer som körs i drift står i [`supabase/migrations/STATUS.json`](supabase/migrations/STATUS.json). En PR som ändrar vad som körs uppdaterar fortfarande det här avsnittet (Tobias 2026-10-30, docs/PLAN.md).*
+*Städning 2026-12-12: punkterna nedan är från början av november. Projektens läge i kedjan står i [`docs/zeus/KEDJELAGE.md`](docs/zeus/KEDJELAGE.md) (avläst i drift), och vilka migrationer som körs i drift står i [`supabase/migrations/STATUS.json`](supabase/migrations/STATUS.json). En PR som ändrar vad som körs uppdaterar fortfarande det här avsnittet (Tobias 2026-10-30, docs/PLAN.md i Carneteg/Zeus-private).*
 
 **Cockpitens status (i drift, #648):** väntande ägarbeslut och stoppade uppdrag skiljs från tom
 uppdragskö. Agenthändelser visas med begripliga namn; osäker kostnad beskrivs utan att antyda återbetalning.
@@ -174,7 +174,7 @@ kopieras till ett annat projekts repo.
 | Lager | Vad | Var |
 |---|---|---|
 | **Händerna** | Agenten: filer, terminal, webbläsare, webben — bakom en semantisk säkerhetsgrind. Ingen skärm, inget skrivbord | `desktop_agent_v1_2.py`, `safety_v2.py`, `browser_controller.py` |
-| **Styrningen** | Idéanalys, ägarens budget och mandat, projekt- och leveransgrindar; spärrarna ligger i databasen | `supabase/migrations/`, `worker_v1_2.py`, `docs/ZEUS-UPPDRAG.md` |
+| **Styrningen** | Idéanalys, ägarens budget och mandat, projekt- och leveransgrindar; spärrarna ligger i databasen | `supabase/migrations/`, `worker_v1_2.py`, [`docs/ZEUS-UPPDRAG.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/ZEUS-UPPDRAG.md) (i Carneteg/Zeus-private) |
 | **Mätningen** | Faktiska kostnader, verifierade intäkter, leveranser och veckorapporter mot budget och stoppvillkor | `supabase/migrations/`, `sites-admin/index.html` |
 
 ## Layout
