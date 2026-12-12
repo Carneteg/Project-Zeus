@@ -16,7 +16,7 @@ Tobias i Claude-projektet Zeus den 10 december 2026, ordagrant (svensk tid):
 
 Beslutet:
 
-1. Förslagspanelen enligt [FORSLAGSPANEL.md](FORSLAGSPANEL.md) (#1483, #1488) byggs från 12/12 i planens rekommenderade ordning. Den går ut på att flera modellfamiljer läser produktförslaget och lämnar fynd med citat.
+1. *Claudes tolkning, som Tobias kan ändra:* förslagspanelen enligt [FORSLAGSPANEL.md](FORSLAGSPANEL.md) (#1483, #1488) byggs från 12/12 i planens rekommenderade ordning. Den går ut på att flera modellfamiljer läser produktförslaget och lämnar fynd med citat. Beslutet ger ingen ny befogenhet att slå på spärrarna 435, 436 och 437 (steg 2 i ordningen) eller att slå på panelen. Båda kräver fortfarande Tobias, enligt beslutet den 9 december och planens steg 4.
 2. *Claudes tolkning, som Tobias kan ändra:* panelen och motbeviset ger underlag. Projektledaren (pm) och EM beslutar och svarar på varje fynd. Zeus värderar genom dem och står inte över dem.
 3. *Claudes tolkning:* "det som är värdefullt" avser källreglerna och beslutsauditen ur hire-your-mck. De förs in som kravtext. Ingen kod eller installation tas från det repot.
 4. Varje byggsteg följer den vanliga arbetsgången: reservation, fristående granskning och, för migrationer, DRIFT_JA enligt [DRIFT.md](DRIFT.md). Betalda tjänster, nycklar och konton (till exempel Firecrawl eller Perplexity) ingår inte i beslutet och kräver Tobias ja.
