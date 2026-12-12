@@ -2866,6 +2866,22 @@
       "anmarkning": "true: rådslaget (416) läggs när en roll ber om det; två modellfamiljer svarar var för sig och databasen jämför. false: inga nya rådslag; pågående avgörs som förut."
     },
     {
+      "id": "forslagsprov.pa",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "forslagsprov.pa"
+      },
+      "kommandobryggan": {
+        "vy": "Teknik",
+        "falt": "forslagsprov.pa"
+      },
+      "angra": true,
+      "status": "migration 444",
+      "sites": "att_bygga",
+      "anmarkning": "true: klassprovet för förslagspanelen (444) läggs varje timme för en leverantör i granska eller skriva utan prov på 30 dagar. false: inga nya prov; pågående avgörs som förut."
+    },
+    {
       "id": "support.pa",
       "omrade": "utredning",
       "kalla": {

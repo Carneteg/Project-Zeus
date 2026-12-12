@@ -358,6 +358,11 @@ def main():
                 # It only adds FLÖDE requirements behind its switch, not the three legacy consumers measured here. It is
                 # tested on 400's production-shaped base (tests/db/flodesprov_437.sh).
                 continue
+            if number == 444:
+                # 444 (class test for the proposal panel) places its tasks through 415's role path, which is not in this
+                # probe, so its check at the top stops here. It does not touch the three legacy consumers measured here.
+                # It is tested on 416's production-shaped base with 415 (tests/db/forslagsprov_444.sh).
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path
