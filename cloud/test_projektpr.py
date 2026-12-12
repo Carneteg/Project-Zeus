@@ -133,7 +133,7 @@ class Flodet(unittest.TestCase):
         return 'tok-' + str(len(self.tokens))
 
     def kor(self, svar, gh, granskning=None, db=None, *, familjer=None, granskarens_modell='anthropic/x',
-            run_id=123, rad=False, bevis=None, **kw):
+            run_id=123, rad=False, bevis=None, prov=None, **kw):
         db = db or FakeDb()
         granskare = FakeVaxel(granskning or [[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
                                                'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.',
@@ -144,7 +144,7 @@ class Flodet(unittest.TestCase):
         res = pp.run_order(order(**kw), db=db, tokens=self.token,
                            vaxel_factory=lambda klass, pv: fabrik[klass], workroot=self.work / 'r',
                            run_id=run_id, request=gh, sandbox=lambda root, cmd, **k: (0, 'ok'),
-                           run=self.run_git, sleep=lambda s: None, granskarfamiljer=familjer,
+                           run=self.run_git, sleep=lambda s: None, granskarfamiljer=familjer, prov=prov,
                            **({'granskning_rad': True} if rad else {}), **({'bevis': bevis} if bevis else {}))
         return res, db, granskare
 
@@ -764,6 +764,46 @@ class Flodet(unittest.TestCase):
                                [journal_anrop(2), tool('klar', 12, sammanfattning='klart')]], FakeGitHub(merge=409))
         self.assertFalse(res['ok'])
         self.assertIn('kunde inte mergas', db.rpcs[-1][1]['p_motivering'])
+
+    def test_enbart_byggjournal_raknas_inte_som_leverans(self):
+        gh = FakeGitHub()
+        db = FakeDb()
+        with self.assertRaisesRegex(pb.ByggFel, 'byggaren ändrade inga filer'):
+            self.kor([[journal_anrop(1), tool('klar', 2, sammanfattning='Bara journal')]], gh, db=db)
+        self.assertEqual(gh.anrop, [])
+        self.assertEqual(db.namn(), [])
+        self.assertEqual(len(self.tokens), 1)  # Ingen publiceringsnyckel.
+
+    def test_ombyggnad_som_aterstaller_enda_produktfilen_nekas(self):
+        gh = FakeGitHub()
+        db = FakeDb()
+        svar = [[tool('write_file', 1, sokvag='README.md', innehall='# Beställd ändring')],
+                [journal_anrop(2), tool('klar', 3, sammanfattning='Dokumentationen är klar')]]
+
+        def prov(wt, filer):
+            self.assertIn('README.md', filer)
+            (wt / 'README.md').write_text('# Polymorphic\n', encoding='utf-8')
+
+        with self.assertRaisesRegex(pb.ByggFel, 'byggaren ändrade inga filer'):
+            self.kor(svar, gh, db=db, prov=prov, sokvagar=['README.md'])
+        self.assertEqual(gh.anrop, [])
+        self.assertEqual(db.namn(), [])
+        self.assertEqual(len(self.tokens), 1)
+
+    def test_ombyggnad_med_bestalld_dokumentation_ar_en_leverans(self):
+        gh = FakeGitHub()
+        svar = [[tool('write_file', 1, sokvag='README.md', innehall='# Beställd ändring')],
+                [journal_anrop(2), tool('klar', 3, sammanfattning='Dokumentationen är klar')]]
+
+        def prov(wt, filer):
+            self.assertIn('README.md', filer)
+            (wt / 'README.md').write_text('# Beställd ändring som provats\n', encoding='utf-8')
+
+        res, _, _ = self.kor(svar, gh, prov=prov, sokvagar=['README.md'])
+        self.assertTrue(res['ok'])
+        doc = subprocess.check_output(
+            ['git', '--git-dir', str(self.bare), 'show', res['head'] + ':README.md'], text=True)
+        self.assertEqual(doc, '# Beställd ändring som provats\n')
 
     def test_byggare_som_inte_blir_klar_lamnar_inte_in(self):
         with self.assertRaises(pb.ByggFel):
