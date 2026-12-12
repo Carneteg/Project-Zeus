@@ -6,7 +6,7 @@
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
   "status": "reserverad",
-  "skrivomrade": "docs/zeus/AGARBESLUT.md, docs/ZEUS-UPPDRAG.md, docs/zeus/IDEKO.md, docs/PLAN.md, docs/BOARD_OS.md, docs/plan/, docs/ideer/, docs/styrelsemote/, docs/research/, docs/utskick/, docs/samarbete/arkiv/ (borttagna), länkar till dem i *.md, docs/KAPACITETSREGISTER.md, README.md, CLAUDE.md, .gitignore, .github/pull_request_template.md, .github/workflows/zeus-privat-prov.yml (ny), scripts/auto_merge.py (C_EXTRA), cloud/test_workflow_secret_discovery.py, tests/privat.py (ny), tests/test_migration_347/363/364/366/367/385/386.py, tests/test_styrdokument.py, tests/test_contracts.py",
+  "skrivomrade": "docs/zeus/AGARBESLUT.md, docs/ZEUS-UPPDRAG.md, docs/zeus/IDEKO.md, docs/PLAN.md, docs/BOARD_OS.md, docs/plan/, docs/ideer/, docs/styrelsemote/, docs/research/, docs/utskick/, docs/samarbete/arkiv/ (borttagna), länkar till dem i *.md, docs/KAPACITETSREGISTER.md, README.md, CLAUDE.md, .gitignore, .github/pull_request_template.md, .github/workflows/zeus-privat-prov.yml (ny), scripts/auto_merge.py (C_EXTRA), cloud/test_workflow_secret_discovery.py, tests/privat.py (ny), tests/test_migration_347/363/364/366/367/385/386.py, tests/test_styrdokument.py, tests/test_contracts.py, tests/test_privat.py (ny)",
   "klart": "Mergad av Tobias; filerna finns bara i Zeus-private, Kontrakt är grön och zeus-privat-prov är grön på main.",
   "beroenden": [],
   "kraver_tobias": "Ja: styrfiler (AGARBESLUT, ZEUS-UPPDRAG, AGENTS.md, SAMARBETE.md, ROLLER.md, AUTONOMI.md) och C-listade filer ändras, och hemligheten ZEUS_PRIVAT_TOKEN läggs in av Tobias.",

@@ -13,6 +13,9 @@ Var proven körs: Kontrakt körs på varje pull request utan hemligheter, efters
 överhoppade med skälet nedan. De körs i stället i workflowen zeus-privat-prov (push till main och
 varje natt), som checkar ut Zeus-private med hemligheten ZEUS_PRIVAT_TOKEN och sätter ZEUS_PRIVAT_KRAV=1.
 Med den variabeln fallerar ett saknat repo i stället för att hoppas över.
+
+Loggarna från Actions är publika. Texten returneras därför som PrivatText, vars repr aldrig visar innehållet:
+ett fallerande assertIn skriver bara ut det som söktes, aldrig ägarprotokollet.
 """
 import os
 import pathlib
@@ -34,6 +37,27 @@ def _hitta():
     return None
 
 
+class PrivatText(str):
+    """Text ur Zeus-private. repr visar bara längden, och delar av texten är också PrivatText."""
+
+    def __repr__(self):
+        return f"<privat text ur {REPO}, {len(self)} tecken>"
+
+    __str__ = str.__str__
+
+    def __getitem__(self, nyckel):
+        return PrivatText(str.__getitem__(self, nyckel))
+
+    def split(self, *args, **kwargs):
+        return [PrivatText(d) for d in str.split(self, *args, **kwargs)]
+
+    def rsplit(self, *args, **kwargs):
+        return [PrivatText(d) for d in str.rsplit(self, *args, **kwargs)]
+
+    def partition(self, sep):
+        return tuple(PrivatText(d) for d in str.partition(self, sep))
+
+
 def tillganglig():
     return _hitta() is not None
 
@@ -50,7 +74,7 @@ def rot():
 
 
 def las(rel):
-    return (rot() / rel).read_text(encoding="utf-8")
+    return PrivatText((rot() / rel).read_text(encoding="utf-8"))
 
 
 def agarbeslut():
