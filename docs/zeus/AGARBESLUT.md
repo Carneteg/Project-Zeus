@@ -1,5 +1,28 @@
 # Ägarbeslut
 
+## Förslagspanelen (idékö 48), den 10 december 2026
+
+Tobias i Claude-projektet Zeus den 10 december 2026, ordagrant (svensk tid):
+
+> kl. 12:53: "Förslagsvis så när en prodikt antas som projekt så gör zeus ett förslag men alla ai modellerna tillgängliga analayserar det hela och ger feedback som zeus får värdera."
+
+> kl. 12:55: "Detta får inte gå i konflikt med projektledarens roll eller pm/em utan skall förtydliga för dem kravet och specen"
+
+> kl. 12:55: "Hur kan detta förbättas för att få kvalitava produkter och tjönster? Men även att det klaras av att levereras på"
+
+> kl. 12:57: "Då gör vi det! Följ din rekommendation"
+
+> kl. 13:02: "då tycker jag att du sätter en agent att ta det som är värdefullt"
+
+Beslutet:
+
+1. *Claudes tolkning, som Tobias kan ändra:* förslagspanelen enligt [FORSLAGSPANEL.md](FORSLAGSPANEL.md) (#1483, #1488) byggs från 12/12 i planens rekommenderade ordning. Den går ut på att flera modellfamiljer läser produktförslaget och lämnar fynd med citat. Beslutet ger ingen ny befogenhet att slå på spärrarna 435, 436 och 437 (steg 2 i ordningen) eller att slå på panelen. Båda kräver fortfarande Tobias, enligt beslutet den 9 december och planens steg 4.
+2. *Claudes tolkning, som Tobias kan ändra:* panelen och motbeviset ger underlag. Projektledaren (pm) och EM beslutar och svarar på varje fynd. Zeus värderar genom dem och står inte över dem.
+3. *Claudes tolkning:* "det som är värdefullt" avser källreglerna och beslutsauditen ur hire-your-mck. De förs in som kravtext. Ingen kod eller installation tas från det repot.
+4. Varje byggsteg följer den vanliga arbetsgången: reservation, fristående granskning och, för migrationer, DRIFT_JA enligt [DRIFT.md](DRIFT.md). Betalda tjänster, nycklar och konton (till exempel Firecrawl eller Perplexity) ingår inte i beslutet och kräver Tobias ja.
+
+Tobias mergar ändringen eftersom den här filen är en styrfil. Uppdragsraden: `claude-agarbeslut-forslagspanel-20261212`.
+
 ## Harness-planen och betallänk för Elpriskollen Pro, den 10 december 2026
 
 Tobias i Claude-projektet Zeus den 10 december 2026, ordagrant (svensk tid):
