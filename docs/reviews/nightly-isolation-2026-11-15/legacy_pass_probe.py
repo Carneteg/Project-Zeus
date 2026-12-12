@@ -363,6 +363,11 @@ def main():
                 # probe, so its check at the top stops here. It does not touch the three legacy consumers measured here.
                 # It is tested on 416's production-shaped base with 415 (tests/db/forslagsprov_444.sh).
                 continue
+            if number == 449:
+                # 449 (the class test picks granska only for an approved model) rewrites three of 444's functions with
+                # an md5 check and requires 444 (skipped above), so its check at the top stops here. It does not touch
+                # the three legacy consumers measured here. It is tested with 415 and 444 (tests/db/forslagsprov_449.sh).
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path

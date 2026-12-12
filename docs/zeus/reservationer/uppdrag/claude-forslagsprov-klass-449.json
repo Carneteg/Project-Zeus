@@ -1,0 +1,18 @@
+{
+  "id": "claude-forslagsprov-klass-449",
+  "vad": "Rättning av klassprovet 444 (migration 449): klassen granska bara för en godkänd modell, annars skriva.",
+  "kedjesteg": "idékö 48, byggordningen steg 1 (rättning efter första provet i drift)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/449_forslagsprov_klass.sql, supabase/migrations/vantar/449.json, supabase/rollback/449_forslagsprov_klass.sql, tests/db/forslagsprov_449.sh, tests/test_migration_449.py, tests/db/selftest.sh (slutprov 449), docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py (449 hoppas), docs/zeus/FORSLAGSPANEL.md (steg 1), docs/zeus/reservationer/migrationer/449.json, denna fil",
+  "klart": "PR mergad, 449 i drift med självtest 3/3 och kvitto mergat.",
+  "beroenden": [
+    "373 och 444 i drift"
+  ],
+  "kraver_tobias": "Nej: ingen C-lista, ingen destruktiv SQL; stående drift-ja (AUTONOMI.md, Ändring 2026-12-07).",
+  "lage": "Påbörjad 2026-12-12 13:35 UTC efter att 444:s första prov (Anthropic) nekades i Växeln.",
+  "gren": "claude/forslagsprov-klass-449",
+  "pr": 1531
+}
