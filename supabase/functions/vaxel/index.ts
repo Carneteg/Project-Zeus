@@ -48,7 +48,7 @@ import {
   avvisatOversattAnrop, kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, filterLasFamiljer, planRoutes, researchAvrakning,
   anropKraverJsonBlock, contentText, struktureratSvarBeslut,
-  type ResearchUsage, hoppOrsakKod, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck,
+  type ResearchUsage, hoppOrsakKod, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck, kritiskSkrivaProv, kritiskSkrivaToppar, kritiskSkrivaFastPlats,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
 import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, UNVERIFIED_REASON, ingenModellText, styrflaggaEskalerar, type Assessment } from "./selection.ts";
@@ -310,7 +310,14 @@ Deno.serve(async (req: Request) => {
       await abortUnsentProbe("route_removed_before_transport");
       return json(409, errorBody("ingen_modell", "kontrollprovets modell ingår inte längre i arbetsrollens tillåtna väg", trace));
     }
-    const toppRoutes = topp ? await routing("topp") : [];
+    // Prov 2026-12-12: kritisk planering prövar skriva-klassens förstahandsmodell före toppklassen (core.ts).
+    // Ett omförsök (arbetaren skickar underkannanden >= 1, också efter ett nekat planförslag) går direkt till toppklassen.
+    const toppRoutes = topp
+      ? kritiskSkrivaToppar(await routing("topp"), routes, {
+          kritiskSkriva: kritiskSkrivaFastPlats({klass:r.klass, kritisk:r.kritisk, nu:new Date()}),
+          prov: kritiskSkrivaProv({klass:r.klass, kritisk:r.kritisk, omforsok:(r.underkannanden ?? 0) >= 1, nu:new Date()}),
+        })
+      : [];
     const now = encodeURIComponent(new Date().toISOString());
     const locks = await db(`zeus_model_locks?workspace_id=eq.${wsId}&giltig_till=gt.${now}&select=klass,provider,model`) as
       (Lock & { klass: string | null })[];
