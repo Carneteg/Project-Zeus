@@ -4,5 +4,5 @@
   "gren": "claude/g0-agaruppdrag-en-mening",
   "pr": null,
   "syfte": "G0 (Tobias 2026-12-01, \"Rätta Zeus, kör om G0 (Recommended)\"): ett underlag som ägaren själv har lämnat ([IDÉUNDERLAG] från zeus_ide_underlag_skicka) blir ett idékort utan kundbevis. zeus_ide_skapa (148) märker i den grenen en tom efterfrågan som Zeus antagande (\"Inte belagd; ägarens uppdrag, bevis krävs inte före bygget (ägarbeslut 2026-11-28)\") och prövar övriga fält som 126; zeus_ide_underlag_skicka (110) får ett mål som ber om utkast i stället för idea_incomplete för affärsfält. zeus_ide_fraga (126) säger för ett sådant kort att efterfrågan inte krävs och visar Zeus antaganden. Bevakningen, GitHub och ägarens formulär oförändrade. Ersätter zeus_ide_skapa, zeus_ide_underlag_skicka och zeus_ide_fraga med md5-kontroll före och efter. Kräver 110, 126 och 148 i drift och Tobias drift-ja med sha256. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
-  "status": "reserverad"
+  "status": "i_drift"
 }

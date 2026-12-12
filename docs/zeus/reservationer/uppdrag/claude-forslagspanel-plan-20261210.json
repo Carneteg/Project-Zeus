@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "docs/zeus/FORSLAGSPANEL.md (ny), docs/zeus/IDEKO.md (en rad, delad fil), docs/zeus/reservationer/uppdrag/claude-forslagspanel-plan-20261210.json (egen rad)",
   "klart": "PR mergad; bygget startar först efter Tobias ja efter 11/12.",
   "beroenden": [],
   "kraver_tobias": "Nej för planen. Ja för att bygga (ny styrning, frysningen gäller till och med 11/12).",
-  "lage": "Plan skriven 2026-12-10 på Tobias begäran. Tobias 11:57 UTC: \"Då gör vi det! Följ din rekommendation\" (bygget från 12/12).",
+  "lage": "Klar: mergad i #1483 (avstämd mot GitHub 2026-12-12, städning). Plan skriven 2026-12-10 på Tobias begäran. Tobias 11:57 UTC: \"Då gör vi det! Följ din rekommendation\" (bygget från 12/12).",
   "gren": "claude/ideko-forslagspanel-20261210",
   "pr": 1483
 }

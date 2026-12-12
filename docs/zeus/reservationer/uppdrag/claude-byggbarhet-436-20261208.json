@@ -5,14 +5,14 @@
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "supabase/migrations/436_byggbarhet.sql, supabase/rollback/436_byggbarhet.sql, tests/db/selftest_436.sh, supabase/migrations/STATUS.json, docs/zeus/KRAVPROV.md, contracts/installningar.json, tests/test_contracts.py, tests/test_migration_436.py, sites-admin/v3/index.html (byggd)",
   "klart": "436 i drift med byggbarhet.aktiv = false; självtestet visar att Vattens och Pants stoppade ordrar (exakt SHA, text som inte går att ta fram) hade nekats.",
   "beroenden": [
     "claude-kravprov-435-20261208"
   ],
   "kraver_tobias": "Nej: inte C-listad och inte destruktiv (stående drift-ja efter fristående GODKÄNN, grön CI och G0-simulering). Att slå på byggbarhet.aktiv efter 11/12 är en inställning.",
-  "lage": "Byggd 2026-12-08: migration, återställning och prov; lokalt PG16 7/7, installera–återställ–installera; reglerna som SELECT mot G0: 7 av 76 ordrar på 40 dagar hade fått hindret, ingen av 44 godkända (efter beteendeprovets tre falska träffar).",
+  "lage": "Klar: mergad i #1447 (avstämd mot GitHub 2026-12-12, städning). Byggd 2026-12-08: migration, återställning och prov; lokalt PG16 7/7, installera–återställ–installera; reglerna som SELECT mot G0: 7 av 76 ordrar på 40 dagar hade fått hindret, ingen av 44 godkända (efter beteendeprovets tre falska träffar).",
   "gren": "claude/byggbarhet-436",
   "pr": 1447
 }

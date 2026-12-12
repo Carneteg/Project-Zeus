@@ -167,7 +167,7 @@
       "gren": "claude/nattprov-348",
       "pr": null,
       "syfte": "Rött i drift (R1-undantag): nattpasset 2026-11-21 är rött. zeus_selftest_kontrollprov_335 (del 7-17) och zeus_selftest_incidenter_261 (del 13, 269 följer) läser driftens kvitton och verkliga projekt; egna fixturer i de återrullade blocken gör dem oberoende av driftdata",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 349,
@@ -175,7 +175,7 @@
       "gren": "claude/moln-dispatch-timeout",
       "pr": 1007,
       "syfte": "Uppföljning av fyndet M i #1002: zeus_moln_dispatch (188 rad 242) skickar timeout_min = zeus_moln_korning_timeout_min(korning) till workflowet i dispatchens inputs",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 350,
@@ -183,7 +183,7 @@
       "gren": "claude/rokprov-baslinje",
       "pr": null,
       "syfte": "Rött i drift (R1-undantag): rökprovets första natt 2026-11-22 föll på 332:s byggplansgrind (ingen Proceed på sandlådans baslinje). Sandlådan (343:s zeus_rokprov_projekt()) behandlas som ett projekt utanför baslinjen i zeus_projekt_baslinje_godkand, zeus_byggplan_baslinje_guard och zeus_underlag_finns",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 345,
@@ -199,7 +199,7 @@
       "gren": "claude/underlag-ide-352",
       "pr": 1041,
       "syfte": "K1: underlag från godkänd idé. Ett projekt med godkänd idé men utan läsbart repo och ägarfiler får idékortet och de låsta acceptanskriterierna som citerbart utdrag (källan ide) och en underlagsomgång utan molnet, i stället för frågan om ägarfil. Ersätter zeus_underlag_finns (350), zeus_projektforstaelse_svep och zeus_pastaende_kontroll (237) och källvakterna i 350:s självtest och 265:s omslag kring 237:s självtest. Delad fil: supabase/migrations/STATUS.json.",
-      "status": "oppen"
+      "status": "i_drift"
     },
     {
       "nummer": 353,
@@ -207,7 +207,7 @@
       "gren": "claude/routning-skriva-353",
       "pr": 1050,
       "syfte": "Tobias 2026-11-24 (bygg-ja): fler modellfamiljer i skriva. xiaomi_mimo/mimo-v2.6-pro i skriva före luna, utredningarnas modellval fördelas mellan familjerna (utan modell vars senaste anrop föll, inom tre gånger billigaste kostnad och minst billigastes godkännandegrad), och 335:s startväg provar den väg först som provades för längst sedan. Tobias 2026-11-25 cirka 10:35: \"353, mimo skall få skriva och kontrollprov upp till 1 kr\": 335:s kostnadstak för kontrollprov 0,05 kr -> 1,00 kr i värsta fall per arbetsyta och dygn (samma enhet); ingen annan familj i skriva; nytt drift-ja krävs för de ändrade filerna",
-      "status": "oppen"
+      "status": "i_drift"
     },
     {
       "nummer": 354,
@@ -215,7 +215,7 @@
       "gren": "claude/mingle-baslinje-354",
       "pr": null,
       "syfte": "K2: Tobias tidigare ja räcker (Mingle fastnar på baslinjen trots ägarens ja, ägarbeslut 2026-11-24). Ett nytt baslinjeförsök en gång på det verkställda jat när 337:s ärende står i redo_for_omprov, utan ny ägarfråga; ägarsteg med icke-numeriska kraver rättas och det godkända sparas; felen listas och blir ärende hos Claude. Proceed (237) orörd. Delad fil: supabase/migrations/STATUS.json.",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 355,
@@ -223,7 +223,7 @@
       "gren": "claude/sjalvtest-platstak-355",
       "pr": null,
       "syfte": "Rött i drift (R1-undantag): självtesternas fixturer oberoende av driftens platstak. Med 7 av 8 platser upptagna nekades fixturerna i 350:s, 330:s och 317:s självtester, och 352:s installationsvakt stoppade 352. 355 släpper igenom ett självtests egna fixturer över taket (bara inuti zeus_selftest_*, aldrig i självtesterna av taket), märker dem i transaktionen och prövar dem igen vid commit; riktiga projekt prövas som förut. Rättar också 343:s självtest del 9 (rött 00:00-00:20 UTC). Körs före 352. Delad fil: supabase/migrations/STATUS.json.",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 356,
@@ -231,7 +231,7 @@
       "gren": "claude/plan-omforsok-356",
       "pr": 1049,
       "syfte": "Projektmotorn steg 1 (Tobias 2026-11-24: \"zeus måste ta kommandot här\", \"Ja motor\"): ett planeringsuppdrag vars förslag nekas efter ett modellsvar blir failed med orsaken, räknas inte mot dygnsspärren och får ett nytt försök i timplaneringen bara med en annan modellfamilj som har ett godtaget planförslag (högst 3 per dygn); annars ett ärende hos claude, aldrig tystnad. Ersätter zeus_nasta_plan_hinder (343), zeus_nasta_plan_lagg och zeus_byggplan_planera (230) och källvakten i 343:s självtest. Delad fil: supabase/migrations/STATUS.json.",
-      "status": "oppen"
+      "status": "i_drift"
     },
     {
       "nummer": 357,
@@ -239,7 +239,7 @@
       "gren": "claude/fasgrind-agaren-357",
       "pr": null,
       "syfte": "Ägarbeslut Tobias 2026-11-24 (AGARBESLUT): fasgrinden utan standardkraven efterfragebevis (steg 2) och milstolpe_satt (steg 1); ägaren avgör, inte Zeus. Tar bort standardraderna i zeus_fasgrind, ersätter vyerna zeus_fasgrind_status och zeus_cell_styrning och två självtester (195, 262) och lägger zeus_selftest_fasgrind_357. Tabellerna för bevis, initiativ och milstolpar och funktionen för att lägga in bevis finns kvar som frivilliga. Kräver drift-ja. Delad fil: supabase/migrations/STATUS.json.",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 358,
@@ -247,7 +247,7 @@
       "gren": "claude/drift-dygn-billig",
       "pr": null,
       "syfte": "CPU 96 % i drift 2026-11-25: zeus_drift_dygn (218) billig, utan att kolumner eller rader ändras. Dagarna ur en generate_series med konstanta argument (60 rader i planen i stället för 1000), zeus_vaxel_log läst en gång från fönstrets första månadsstart (budgeten som löpande summa per arbetsyta och månad i stället för en summering av arbetsytans hela historik per dag och arbetsyta), självtester, felkö och puls bara från fönstrets första dag. Fönstret är kvar 60 dagar (zeus_dygn_i_rad och zeus_leveransrapport räknar i hela vyn). Lägger zeus_selftest_drift_dygn_358. Kräver drift-ja. Delad fil: supabase/migrations/STATUS.json.",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 361,
@@ -255,7 +255,7 @@
       "gren": "claude/kodhandelser",
       "pr": null,
       "syfte": "Ägarbeslut Tobias 2026-11-25 (\"ja händelseloggen\", AGARBESLUT): händelser i koden. Tabellen zeus_kodhandelse (RLS: bara ägaren läser; ingen roll skriver direkt), zeus_kodhandelse_registrera (security definer, bara service_role, idempotent på GitHub-händelsens id), larmen (annan parts PR eller gren enligt AGARBESLUT 2026-11-25 (regeln i #1062) med reservens undantag efter 4 timmar; fler än en stängning inom 10 sekunder av samma aktör), vyerna zeus_kodhandelser och zeus_kodhandelse_dygn och zeus_selftest_kodhandelse_361. 351-360 är upptagna eller reserverade i öppna PR:er (358 utanför filen). Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 363,
@@ -271,7 +271,7 @@
       "gren": "claude/zeus-arbetsfordelare-364",
       "pr": null,
       "syfte": "Ägarbeslut Tobias 2026-11-25 cirka 19:45 CET (\"ja enig, kör på detta men glöm inte det andra du skall göra\", AGARBESLUT): punkt 2 arbetsfördelaren och punkt 4 självständighetsmåttet. Ersätter zeus_parallelbygge_fyll (212: sista steget var tionde minut, zeus_fordelare_svep_364) och ger cron-jobben zeus-projekt-dispatch (081) och zeus-projekt-komponenter (097) villkoret zeus_projekt_exekverare_finns_364() med cron.alter_job. Nytt: [PROJEKT]-uppdrag från dispatcharna utan exekverare avbryts och blir ärende hos zeus (ett per projekt; ägarens uppdrag och uppdrag med V5-pilot avbryts inte), zeus_byggplan_planera en gång per ledig byggplats, familjebyte för utredningar vid modellfel (triggern zeus_uppdrag_zz_familj_364, zeus_familjebyte_364; andra misslyckandet blir ärende hos claude), köärenden hos claude efter fordelare.ko_max_min med orsaken från zeus_moln_hinder (inte igen när ärendet stängts medan uppdraget ligger kvar i kö), projekt- och familjeärenden stängs när orsaken försvinner, vyn zeus_sjalvstandighet_dygn (security_invoker, bara authenticated), zeus_fordelare_logg, fyra inställningar fordelare.* och zeus_selftest_arbetsfordelare_364. Kortet överst på Hem i Kommandobryggan v3. Rör inte 363:s filer (byggplanens mål, zeus_utredning_valj_modell anropas bara, worker_v1_2.py). Körs efter 363. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 365,
@@ -279,7 +279,7 @@
       "gren": "claude/rokprov-inlamning-sha",
       "pr": null,
       "syfte": "Codex beställning i PR #1104 (ärende #1096, Tobias 2026-11-26: \"kolla 1096\", AGARBESLUT): rökprovets inlämning binder PR och SHA. Överlagringen zeus_byggorder_inlamnad(uuid, numeric, integer, text) sätter pr_nummer och head_sha i samma sats som byggs -> granskas (249:s behörighet, kostnadsregel och radlås; idempotent för samma PR och SHA, en annan nekas), så att 273:s kandidatgrind hittar en granskare. zeus_byggorder_granskningshinder(uuid, text, text) för molnet: ordern i granskas med exakt inlämnad SHA stoppas med ett ärende hos codex (klass arbete, signatur order och SHA; i rökprovets sandlåda projekt och del, så samma hinder räknar upp ett öppet ärende i stället för ett nytt per natt), utan underkänt bygge och utan rättning, och rökprovets natt avslutas med hindret. Ett granskningshinder är ett systemfel, inte byggarens, och ger aldrig ett betalt försök (rättat efter granskningen av 52f1d427): hindret öppnar 339:s ärende för den stoppade delen hos claude (stoppvakten gör inget försök med en annan modellfamilj och frågar inte), molnets försök får signaturen system_ci (triggern zeus_forsok_granskningshinder_365 på zeus_forsok; byggarens familj räknas inte som misslyckad) och uppdraget avfärdas ur felkön (triggern zeus_z_felko_granskningshinder_365 på agent_tasks; ingen incident och ingen modellutredning). Efter granskningen av cd3fde4f: triggrarna träffar bara en order som hindret har stoppat (hindrets eget utfall krävs; negativt prov), hindret avfärdar ett uppdrag som redan ligger i felkön (omvänd ordning), och felkötriggern har ett felblock som loggar felet som händelse. 249:s två-parameterversion och 261:s och 339:s funktioner är orörda. Lägger zeus_selftest_rokprov_inlamning_365. 365 ska vara i drift innan #1104 mergas (molnet skickar PR och SHA i varje projektbygge); vid en återställning av 365 ska #1104 återställas först. 351-364 är upptagna eller reserverade i öppna PR:er (359, 360, 362 Codex; 363, 364 Claude). Planen v2 (docs/plan, fas 2) nämnde 365 för framförhållningen, som får nästa lediga nummer när den byggs (noterat i planen och i AGARBESLUT). Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 366,
@@ -287,7 +287,7 @@
       "gren": "claude/avsikt-tolka-punkt",
       "pr": null,
       "syfte": "Ägarens ord 2026-11-26 cirka 14:15 CET (AGARBESLUT): \"Denna har jag svarat på flera gånger Elpriskollens nio frågor i Beslutskön (en rad per fråga).\" Rättar zeus_avsikt_tolka (265): efter frågans nummer godtas också punkt och bindestreck (\"1. text\"), flera bokstäver (\"A och D\") ger alternativens texter och \"Ja - C\" ger alternativet. Ett svar får aldrig hamna på fel fråga: en nyckel som förekommer mer än en gång i samma svar sparas inte, och nummer följt av enbart blanksteg läses bara före en bokstav eller Ja/Nej. zeus_avsikt_svar: rader med text som inte kan läsas (alla eller några) blir ett ärende hos claude (zeus_avsikt_olast_366) i stället för att frågan ställs igen, och zeus_avsikt_fraga ställer ingen ny fråga medan ärendet är öppet eller pågår. För in ägarens redan givna svar för Elpriskollen ur beslutsköns rad (zeus_avsikt_infor_366; svaret är inte hårdkodat). En numrerad rad som börjar med en siffra eller ett gement ord läses inte (fortsättningsrader). Ersätter också zeus_selftest_avsikt_265 (332:s version) med tre textersättningar så att det följer det nya beteendet. Lägger zeus_selftest_avsikt_tolka_366. 363 och 365 används av andra grenar; 366 beror inte på dem eller på 364. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 367,
@@ -295,7 +295,7 @@
       "gren": "claude/stoppad-del-omplanering",
       "pr": null,
       "syfte": "Ägarbeslut Tobias 2026-11-26 (\"återigen fastnar zeus\", \"Ersätt v5, Zeus planerar om (Rekommenderas)\", AGARBESLUT): en stoppad del planeras om och fryser inte resten av planen (planen Zeus ända till ända v2, fas 2). När en del i en godkänd plan står stoppad, Zeus inte har något eget försök kvar (zeus_stopp_forsok_hinder_339), ingen fråga om delen väntar eller är besvarad och ett ja går att verkställa (zeus_stopp_ja_hinder_339), lägger Zeus ett planeringsuppdrag för en ny planversion genom den vanliga planeringsvägen (zeus_nasta_plan_lagg), ett per stoppad order (plus 356:s omförsök vid ett nekat format), med det som stoppade delen som rensad data i målet. Ägarens beslut 2026-11-26 cirka 22:20 CET (\"Alla stopp planeras om (Rekommenderas)\"): omplaneringen ersätter 339:s Ja/Nej-fråga för alla stopp. Förslaget går till ägaren som vanligt; ingen byggorder startas av 367. Ersätter med exakt textersättning zeus_nasta_plan_hinder (356: undantaget för en låst plan, bara i 367:s eget anrop), zeus_stopp_svep_339 (339: omplaneringen efter Zeus egna försök och före frågorna), zeus_projektens_lage (313) och zeus_projekt_puls (230) (läget säger vad som händer), samt källvakterna i zeus_selftest_rokprov_343 och zeus_selftest_platstak_355 (nya md5) och zeus_selftest_projekt_lage_308 (en stoppad del som planeras om visas med 367:s läge). Nya funktioner zeus_stopp_*_367 och zeus_selftest_stoppad_omplanering_367. Kräver 363 i drift före 367. Kräver Tobias drift-ja. Delad fil: supabase/migrations/STATUS.json.",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 368,
@@ -311,7 +311,7 @@
       "gren": "claude/granskarprov-373",
       "pr": null,
       "syfte": "Ersätter den strukna 368 (granskarprov i återprovskedjan) med samma funktioner. Driftens torrkörning av 368 stoppade vid zeus_selftest_granskarprov_368 med 7/9: del 6 valde openai/gpt-6-luna (klassa) som andra modell, men den har redan en anslutning med prov i arbetsytan zeus, så inserten krockade med den unika nyckeln och del 9 föll som följd. 373 väljer modellen bara bland modeller utan en anslutning med prov; självtestets md5 är ny. Prov i driftens form (tests/db/granskarprov_373.sh). Kräver 038 och 273 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
-      "status": "reserverad"
+      "status": "i_drift"
     },
     {
       "nummer": 376,
@@ -319,7 +319,7 @@
       "gren": "claude/leveranskvitto-376",
       "pr": 1167,
       "syfte": "Leveranskvittot (BYGGPLAN C3, planens 1.5): en ny tabell zeus_projekt_leveranskvitton med tio värden per byggorder (läst commit, PR, head, granskad sha, mergad sha, Vercels produktionsstatus på merge-commiten, adress, webbläsarprov med priser, zeus_projektbyggen.url och en besöksrad), en teknisk status (korning) och en godtagen (status); klar först när alla tio finns. Molnet skriver bara genom tre smala funktioner för service_role (zeus_projekt_publicerad_moln, zeus_projekt_webblasarprov_moln, zeus_projekt_leveranskvitto_prova); ett 200-svar ger aldrig adressen eller klar. Ersätter ingen funktion. Kräver 081, 091, 209 och 365 i drift och Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
-      "status": "reserverad"
+      "status": "i_drift"
     }
   ],
   "omraden": {

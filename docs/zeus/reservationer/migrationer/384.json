@@ -4,5 +4,5 @@
   "gren": "claude/styrstopp-omplanering-384",
   "pr": null,
   "syfte": "Ett bygge som stoppas med governance_escalation om orderns egna krav planeras om i stället för att bli stående (Tobias 2026-11-30, Elpriskollen d4e291e7/5a3a44cf). Krav som kräver förhandsvisning, preview eller Vercel (byggregel 7) tas bort ur ordern, task_id nollställs och nästa svep ger ett nytt bygge; annars ett ärende hos claude. Ingen ägarfråga. Trigger efter zeus_byggorder_folj_uppdrag och ett svep varje timme (minut 29) för stopp efter installationen. Ersätter ingen funktion. Kräver 185, 253 och 382 i drift och Tobias drift-ja med sha256. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh.",
-  "status": "reserverad"
+  "status": "i_drift"
 }

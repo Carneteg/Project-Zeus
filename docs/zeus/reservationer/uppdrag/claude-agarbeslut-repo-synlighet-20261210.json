@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "docs/zeus/AGARBESLUT.md (ett nytt avsnitt överst), README.md (två rader), CLAUDE.md (två rader), docs/zeus/reservationer/uppdrag/claude-agarbeslut-repo-synlighet-20261210.json (egen rad)",
   "klart": "PR mergad av Tobias (styrfil).",
   "beroenden": [],
   "kraver_tobias": "Ja: merge, eftersom AGARBESLUT.md är en styrfil.",
-  "lage": "PR #1491 öppnad 2026-12-10. Väntar på Tobias merge.",
+  "lage": "Klar: mergad i #1491 (avstämd mot GitHub 2026-12-12, städning). PR #1491 öppnad 2026-12-10. Väntar på Tobias merge.",
   "gren": "claude/agarbeslut-repo-synlighet-20261210",
   "pr": 1491
 }

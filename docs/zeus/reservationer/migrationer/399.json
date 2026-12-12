@@ -4,5 +4,5 @@
   "gren": "claude/g0-projektstart-rattning",
   "pr": null,
   "syfte": "G0-körning 2 (2026-12-02, projekt 6d8f06ac): ett osäkert anrop (reconcile) på en modell stänger inte längre leverantörens alla modeller i arbetsytan; bara den berörda modellen spärras tills ägaren stämt av, och ett reconcile-läge äldre än en timme blir ett ärende hos claude. Ett tekniskt fel (ingen_modell, anslutning, reconcile) förbrukar inget baslinjeförsök i 386. Omnumrerad från 396 (reserverat av #1252, codex/agarvy-realtid-396; 400 och 401 är andra byggares). Kräver 273, 279, 386 och Tobias drift-ja med sha256.",
-  "status": "reserverad"
+  "status": "i_drift"
 }
