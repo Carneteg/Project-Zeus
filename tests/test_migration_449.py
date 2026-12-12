@@ -93,7 +93,10 @@ class Migration449(unittest.TestCase):
         self.assertIn("from public.zeus_selftest_forslagsprov_444() s", SQL)
 
     def test_listorna(self):
-        self.assertIn("449", STATUS["ej_i_drift"])
+        self.assertNotIn("449", STATUS["ej_i_drift"])
+        self.assertIn("449", STATUS["i_drift"])
+        self.assertIn("Driftsatt 2026-12-12 16:12 UTC av zeus-drift-godkand", STATUS["driftordning"]["449"])
+        self.assertIn("Självtest i drift: zeus_selftest_forslagsprov_klass_449 3/3", STATUS["driftordning"]["449"])
         ordning = STATUS["driftordning"]["449"]
         self.assertIn("väntat 3/3", ordning)
         self.assertIn("Inte C-listad och inte destruktiv", ordning)
