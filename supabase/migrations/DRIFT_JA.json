@@ -1056,6 +1056,13 @@
       "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). Tobias 2026-12-10 11:57 svensk tid i projektets tråd om kvalitet (citatet ovan, efter frågan om hur produkterna ska bli bättre och levereras): slå på kravprov 435 och sedan flödesprov 437, en spärr i taget, från 12/12. 441 rättar det KRAVPROV.md kräver före kravprov.aktiv = true (väg ut för ett felaktigt låst prov). Frysningen gällde till och med 11/12; driften sker 12/12. 441 rör inget på C-listan och är inte destruktiv: tre nya funktioner (regel, uppslag bara för service_role, självtest), ingen ersatt funktion, inga tabeller, kolumner, triggrar, RLS-policyer, inställningar eller cron-jobb, ingen driftdata ändras. Grindarna: fristående GODKÄNN på exakt head 2ec0b85b (PR #1487, kommentar 7586524846), grön obligatorisk CI och grön databaskedja på den headen. Mergad till main som 537d992e. Summan är SQL-filen på main; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "730ca6d78c9681391d550f5f187ea7360c675cc308370a7d47ca2e09fe69dab7",
       "rollback_sha256": "44c3fa7fde426682e722fab967f0fdeb14672c3dafa577d46246195ef225b38b"
+    },
+    "443": {
+      "datum": "2026-12-12",
+      "citat": "Ja, merga och driftsätt 443",
+      "kalla": "Tobias 2026-12-12 10:30 svensk tid i projekttråden \"Planera Zeus förbättring enligt Harness Engineering\", beslutskortet \"Ska brytaren (443) mergas och driftsättas i skuggläge?\": valde \"Ja, merga och driftsätt 443\". Kortet angav SQL-sha256 1b983c63… och återställningens 6f085c4e…. Bygg-ja: 2026-12-10 \"Ja, i planens ordning\" (H1) och 2026-12-11 \"bra, då kör vi på detta\" (H7 och bredare brytare). 443 skapar bara nya objekt (inställningen brytare.lage = skugga, tabellen zeus_brytare_443 med RLS och ägarens läspolicy, nio funktioner som ingen API-roll får köra, två triggrar på agent_tasks som fångar sina fel, självtestet); inga ersatta funktioner, inga cron-jobb, ingen driftdata ändras. Skyddet mot loopar och den nya RLS-tabellen behandlas som C-listan, därför Tobias summabundna ja och merge. Grindarna: fristående GODKÄNN på exakt head 190353c1 (PR #1512, kommentar 7647450742), grön obligatorisk CI och grön databaskedja på den headen. Mergad till main som 8cf43fa9. Summan är SQL-filen på main 8cf43fa9; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "1b983c63cab9f9d67418759aacf2e5812adcaf5ddb5466dbf5ad7ca5ba99ea40",
+      "rollback_sha256": "6f085c4e1f6e3b8130dac94c728799b1a83d2c89f3481a0536ee50d1539f90bd"
     }
   },
   "readback_environment_audit": {
