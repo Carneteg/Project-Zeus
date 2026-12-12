@@ -1063,6 +1063,13 @@
       "kalla": "Tobias 2026-12-12 10:30 svensk tid i projekttråden \"Planera Zeus förbättring enligt Harness Engineering\", beslutskortet \"Ska brytaren (443) mergas och driftsättas i skuggläge?\": valde \"Ja, merga och driftsätt 443\". Kortet angav SQL-sha256 1b983c63… och återställningens 6f085c4e…. Bygg-ja: 2026-12-10 \"Ja, i planens ordning\" (H1) och 2026-12-11 \"bra, då kör vi på detta\" (H7 och bredare brytare). 443 skapar bara nya objekt (inställningen brytare.lage = skugga, tabellen zeus_brytare_443 med RLS och ägarens läspolicy, nio funktioner som ingen API-roll får köra, två triggrar på agent_tasks som fångar sina fel, självtestet); inga ersatta funktioner, inga cron-jobb, ingen driftdata ändras. Skyddet mot loopar och den nya RLS-tabellen behandlas som C-listan, därför Tobias summabundna ja och merge. Grindarna: fristående GODKÄNN på exakt head 190353c1 (PR #1512, kommentar 7647450742), grön obligatorisk CI och grön databaskedja på den headen. Mergad till main som 8cf43fa9. Summan är SQL-filen på main 8cf43fa9; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "1b983c63cab9f9d67418759aacf2e5812adcaf5ddb5466dbf5ad7ca5ba99ea40",
       "rollback_sha256": "6f085c4e1f6e3b8130dac94c728799b1a83d2c89f3481a0536ee50d1539f90bd"
+    },
+    "444": {
+      "datum": "2026-12-12",
+      "citat": "Då gör vi det! Följ din rekommendation",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). Tobias 2026-12-10 12:57 svensk tid i projekttråden \"Låta alla modeller granska produktförslag\" (citatet ovan) gav ja till förslagspanelen i docs/zeus/FORSLAGSPANEL.md, vars steg 1 är klassprovet. 444 rör inget på C-listan och är inte destruktiv: ny inställning forslagsprov.pa, nya funktioner och cron-jobbet zeus-forslagsprov-444; inga nya tabeller, kolumner, triggrar, RLS-policyer eller rättigheter för API-roller (bara execute på starta till service_role), ingen befintlig funktion ersätts. Grindarna: fristående GODKÄNN på exakt head a535a8f6 (PR #1513, kommentar 7649675953), grön obligatorisk CI och grön databaskedja på den headen (körning 48961464156), squash-mergad till main som 8204e2f8. Summan är SQL-filen på main 8204e2f8; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "be7986108470d502d5bc6329815f92adc1e3451f109c72bee323cef2dda6eb76",
+      "rollback_sha256": "d523a5fab40d249687ae5a3855d9671707d63e296b8e3c01fcb4e55c9d478be8"
     }
   },
   "readback_environment_audit": {
