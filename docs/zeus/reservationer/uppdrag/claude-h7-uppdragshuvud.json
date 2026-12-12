@@ -12,5 +12,5 @@
   "kraver_tobias": "Nej: nytt prov i cloud/ enligt AGENTS.md punkt 4 (GODKÄNN, grön CI). Tobias ja till H7 2026-12-11.",
   "lage": "Gren skapad 2026-12-12. Mutationsprov: tas rollhuvudet bort ur PROJEKTBUNDET_MAL faller 10 kontroller. Hittade tre vilande huvuden (KANVASFRÅGA, KANVASOMDIRIGERA, MILJÖFEL) som får Zeus-briefen; inget sådant uppdrag har lagts i G0.",
   "gren": "claude/h7-uppdragshuvud",
-  "pr": null
+  "pr": 1515
 }
