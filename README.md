@@ -101,7 +101,9 @@ Pulsen beskriver endast lästa kontrollutfall, med okända och överhoppade
 kontroller skilda från lyckade tester. Den utfärdar inget mergebeslut eller
 ACK. Befintligt timschema återanvänds; faktiskt driftutfall kvitteras i #143.
 
-## Läget just nu
+## Läget i början av november 2026 (historik)
+
+*Städning 2026-12-12: avsnittet beskriver läget i början av november och uppdateras inte. Aktuellt läge per projekt står i [`docs/zeus/KEDJELAGE.md`](docs/zeus/KEDJELAGE.md), och vilka migrationer som körs i drift står i [`supabase/migrations/STATUS.json`](supabase/migrations/STATUS.json).*
 
 **Cockpitens status (i drift, #648):** väntande ägarbeslut och stoppade uppdrag skiljs från tom
 uppdragskö. Agenthändelser visas med begripliga namn; osäker kostnad beskrivs utan att antyda återbetalning.
@@ -240,7 +242,7 @@ Skilj alltid mellan kod på `main`, genomförda migrationer, aktiv worker och ve
 - Överordnad styrregel för vem som beslutar: `docs/zeus/AUTONOMI.md`.
 - Styrande mål och mandat: `docs/ZEUS-UPPDRAG.md`.
 - Installation av projektbygge, publicering och försäljning: `docs/projekt/INSTALLATION.md`.
-- **Polymorphic — Zeus äger bygget:** Zeus skall läsa och följa [`docs/projekt/polymorphic/`](docs/projekt/polymorphic/) varje gång (CLAUDE.md, `dna-schema.ts` v2.0.0, masterfiler). DNA-baslinje P1–P3 ligger där. MVP byggs inte i Hercules. Full produktstart väntar Tobias ja (IDEKO 25).
+- **Polymorphic — Zeus äger bygget (projektet är pausat i `zeus_projekt_status` sedan december; se KEDJELAGE.md):** Zeus skall läsa och följa [`docs/projekt/polymorphic/`](docs/projekt/polymorphic/) varje gång (CLAUDE.md, `dna-schema.ts` v2.0.0, masterfiler). DNA-baslinje P1–P3 ligger där. MVP byggs inte i Hercules. Full produktstart väntar Tobias ja (IDEKO 25).
 - Projektvyns kontrakt: `docs/specs/PROJEKTVY.md`.
 - Modellroller, bygg-/granskningsloop och isolerade projektceller: [`docs/specs/MODELLROLLER-OCH-PROJEKTISOLERING.md`](docs/specs/MODELLROLLER-OCH-PROJEKTISOLERING.md).
 - Vad Zeus kan, nivå för nivå (beskrivet, kodat, testat lokalt, i drift, verifierat i drift): [`docs/KAPACITETSREGISTER.md`](docs/KAPACITETSREGISTER.md).

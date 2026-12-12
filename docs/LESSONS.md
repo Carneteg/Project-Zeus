@@ -2,6 +2,10 @@
 
 # Lessons ledger
 
+Accumulated project memory. Read in full before starting any task (see `.claude/skills/improvement-loop/`). Append new lessons at the end of the matching section, dated. Never delete — mark superseded entries instead.
+
+*Städning 2026-12-12:* lärdomarna ovanför rubriken och direkt under det här stycket lades till överst av misstag. De bindande avsnitten börjar vid "## Working rules (binding)". Nya lärdomar läggs i slutet av matchande avsnitt eller sist i filen.
+
 2026-11-30, 384 (Claude): `scripts/isolerat_prov.bas_ordning(repo, N)` för N > 382 lägger 382 före 363/364 (som står i
 SELFTEST_UPPSKJUTNA), men i drift kördes 382 efter 364, och 364:s källkontroll stoppar då på uppdragsvakten. En driftlik
 bas efter 382 kör 382 sist (tests/db/styrstopp_384.sh). I ett prov där en funktion skriver och samma sats läser
@@ -295,7 +299,6 @@ slutet, Unicode och för stora dokument. Styr rapportuppdrag till dess sparverkt
 så att ett långt textsvar inte kostar ett extra försök. En Drive-länk eller lokal
 kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att dölja felet.
 
-Accumulated project memory. Read in full before starting any task (see `.claude/skills/improvement-loop/`). Append new lessons at the end of the matching section, dated. Never delete — mark superseded entries instead.
 
 ## Working rules (binding)
 
@@ -307,8 +310,8 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 
 ## Security & privacy (binding)
 
-- This project is private. Never put any of its content in a public repo, and never in another project of the owner's — Zeus work stays in `Carneteg/project-zeus` and its own Supabase project (`zxxxmxrhvhxpvgqebqhb`). Nothing else is in scope, whatever else happens to be attached to a session. (2026-08-22, generalised 2026-10-10 at the owner's request)
-- Secrets (OpenAI key, Supabase service role key) live only in environment variables on the Windows PC. Never in code, never committed, never in a frontend. If a key is ever committed: rotate immediately — removing the file later does not remove it from git history. (2026-08-22)
+- **SUPERSEDED 2026-12-12 i en del:** `Carneteg/project-zeus` är publikt sedan 2026-12-09 (Tobias 2026-12-10: förblir publikt, affärsdokument till `Carneteg/Zeus-private`; se AGARBESLUT.md och CLAUDE.md). Skriv aldrig nya affärsuppgifter, nycklar eller kunddata i repot. Regeln om att aldrig flytta innehåll till ett annat av ägarens projekt gäller oförändrad. ~~This project is private. Never put any of its content in a public repo, and never in another project of the owner's — Zeus work stays in `Carneteg/project-zeus` and its own Supabase project (`zxxxmxrhvhxpvgqebqhb`). Nothing else is in scope, whatever else happens to be attached to a session. (2026-08-22, generalised 2026-10-10 at the owner's request)~~
+- **SUPERSEDED 2026-12-12 i en del:** PC-workern togs bort 2026-10-29; nycklar finns bara som hemligheter i körmiljön (GitHub Actions, Supabase, Vercel). Resten av regeln gäller. ~~Secrets (OpenAI key, Supabase service role key) live only in environment variables on the Windows PC.~~ Never in code, never committed, never in a frontend. If a key is ever committed: rotate immediately — removing the file later does not remove it from git history. (2026-08-22)
 - `screenshots/`, `logs/`, `browser-profile/` are git-ignored and must never be committed or uploaded to Supabase. Screenshots capture whatever is on screen. (2026-08-22)
 - Supabase posture: RLS on with zero policies (deny-by-default); `claim_next_task` execute revoked from public/anon/authenticated, granted to service_role only; `search_path` pinned on the security definer function. Run `get_advisors` (security) after every DDL change — it caught the publicly-callable RPC. (2026-08-22)
 - Transport tests mark tasks `done_test`, never `completed`, so a test can never be mistaken for a real execution. (2026-08-22)
