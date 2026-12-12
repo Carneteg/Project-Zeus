@@ -1,8 +1,8 @@
 # Kedjeläget
 
-Måttet på framsteg enligt regel R2 i [planen ända till ända](../plan/ANDA-TILL-ANDA-2026-11-17.md): hur långt varje projekt har kommit i kedjan, inte antal migrationer. Läget förs från och med 2026-11-17 här, inte i [LAGE.md](LAGE.md). Vem som skriver var står i [RESERVATIONER.json](RESERVATIONER.json), och Tobias beslut i [AGARBESLUT.md](AGARBESLUT.md). Sidan hålls på en sida: gammalt läge skrivs över, inte loggas.
+Måttet på framsteg enligt regel R2 i [planen ända till ända](https://github.com/Carneteg/Zeus-private/blob/main/docs/plan/ANDA-TILL-ANDA-2026-11-17.md): hur långt varje projekt har kommit i kedjan, inte antal migrationer. Läget förs från och med 2026-11-17 här, inte i [LAGE.md](LAGE.md). Vem som skriver var står i [RESERVATIONER.json](RESERVATIONER.json), och Tobias beslut i [AGARBESLUT.md](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md). Sidan hålls på en sida: gammalt läge skrivs över, inte loggas.
 
-**Projektisolering (Tobias 2026-11-18):** varje projekt utvecklas separat. Ett projekts hinder eller kö stoppar inte ett annat, och Zeus äger framdriften per projekt. Se [AGARBESLUT.md](AGARBESLUT.md) 2026-11-18.
+**Projektisolering (Tobias 2026-11-18):** varje projekt utvecklas separat. Ett projekts hinder eller kö stoppar inte ett annat, och Zeus äger framdriften per projekt. Se [AGARBESLUT.md](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md) 2026-11-18.
 
 **Aktiva leveransprojekt 2026-12-10:** Vatten (Dagens vattenstånd och badtemperatur), Elpriskollen och Pant (Lokal pantinsamling). Mingle och Polymorphic står som pausade i `zeus_projekt_status` och följs inte här förrän de återupptas.
 

@@ -1,0 +1,48 @@
+name: Zeus privata prov
+
+# Tobias 2026-12-10: project-zeus är publikt, och affärsplaner och ägarbeslut ligger i det privata repot
+# Carneteg/Zeus-private. Proven som jämför migrationernas ägarcitat och kapacitetsregistrets bevis med de privata
+# filerna (tests/privat/) körs här, med en utcheckning av det repot.
+# Kontrakt körs på varje pull request utan hemligheter, eftersom PR-koden körs där (NACK P1-1); där rapporteras de
+# här proven som överhoppade. Den här workflowen körs därför bara på main: vid push och varje natt. Ingen
+# workflow_dispatch och ingen pull_request, så att ingen ogranskad kod körs med hemligheten.
+# ZEUS_PRIVAT_KRAV=1: saknas utcheckningen fallerar proven i stället för att hoppas över.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 3 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zeus-privat-prov
+  cancel-in-progress: false
+
+jobs:
+  prov:
+    name: Ägarcitat och bevis mot Zeus-private
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Det privata repot med ägarbesluten
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Carneteg/Zeus-private
+          path: .zeus-private
+          token: ${{ secrets.ZEUS_PRIVAT_TOKEN }}
+          persist-credentials: false
+      - name: Proven som läser de privata filerna
+        env:
+          ZEUS_PRIVAT_KRAV: "1"
+        # -I och discover med -t tests/privat: bara tests/privat/ (C-listad i sin helhet) och standardbiblioteket
+        # ligger i sys.path, så ingen annan kod i repot körs bredvid de privata filerna (granskningen av #1532).
+        # Noll körda prov räknas som fel.
+        run: |
+          set -o pipefail
+          python3 -I -m unittest discover -v -s tests/privat -t tests/privat 2>&1 | tee "$RUNNER_TEMP/prov.log"
+          grep -Eq '^Ran [1-9][0-9]* tests? ' "$RUNNER_TEMP/prov.log"

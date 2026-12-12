@@ -18,7 +18,6 @@ STATUS = json.loads((ROOT / "supabase/migrations/STATUS.json").read_text(encodin
 KEDJA = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
 PROV_SH = (ROOT / "tests/db/baslinje_386.sh").read_text(encoding="utf-8")
 PROV_SQL = (ROOT / "tests/db/baslinje_386.sql").read_text(encoding="utf-8")
-AGARBESLUT = (ROOT / "docs/zeus/AGARBESLUT.md").read_text(encoding="utf-8")
 
 # md5 av pg_get_functiondef i en PG16-kedja i driftens ordning (före = driftens, läst med SELECT 2026-12-01).
 ERSATTA = {
@@ -193,11 +192,7 @@ class Listor(unittest.TestCase):
         self.assertIn("baslinje_386.sql", PROV_SH)
         self.assertIn("\\ir ../../supabase/migrations/386_baslinje_omforsok.sql", PROV_SQL)
 
-    def test_agarens_val_ordagrant(self):
-        topp = AGARBESLUT[:AGARBESLUT.index("## 30/11 2026")]
-        self.assertIn('"Rätta Zeus, kör om G0 (Recommended)"', topp)
-        self.assertIn('"kör alla tre förslagen"', topp)
-        self.assertIn("*Claudes tolkning:*", topp)
+    # Ägarens val ordagrant prövas i tests/privat/test_agarcitat.py mot Carneteg/Zeus-private (Tobias 2026-12-10).
 
 
 if __name__ == "__main__":

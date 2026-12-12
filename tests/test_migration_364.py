@@ -363,7 +363,6 @@ class Migration364(unittest.TestCase):
         self.assertIn("malformed array literal", ersatt["orsak"])
         self.assertIn("inte givet", ersatt["orsak"])
         self.assertIn("Rättad 2026-11-26 efter stoppad torrkörning", text)
-        self.assertIn('| 13:45 CET | Ägarens rapport av torrkörningen', (ROOT / "docs/zeus/AGARBESLUT.md").read_text(encoding="utf-8"))
         ja = alla_ja["migrationer"]
         if "364" in ja:  # drift-ja:t är bundet till exakt SQL-filen och återställningen
             self.assertEqual(ja["364"]["sql_sha256"], hashlib.sha256((ROOT / "supabase/migrations" / MIG_NAMN).read_bytes()).hexdigest())
@@ -373,8 +372,7 @@ class Migration364(unittest.TestCase):
         rad = [m for m in res["migrationer"] if m["nummer"] == 364]
         self.assertEqual(len(rad), 1)
         self.assertEqual((rad[0]["agare"], rad[0]["gren"]), ("claude", "claude/zeus-arbetsfordelare-364"))
-        agar = (ROOT / "docs/zeus/AGARBESLUT.md").read_text(encoding="utf-8")
-        self.assertIn('| 19:45 CET | "ja enig, kör på detta men glöm inte det andra du skall göra" |', agar)
+        # Ägarcitatet prövas i tests/privat/test_agarcitat.py mot Carneteg/Zeus-private (Tobias 2026-12-10).
 
 
 if __name__ == "__main__":

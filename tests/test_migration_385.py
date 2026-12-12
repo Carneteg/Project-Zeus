@@ -160,17 +160,7 @@ class Bokforing(unittest.TestCase):
         self.assertIn("test \"$r\" = 8/8", prov)
         self.assertEqual(SQL.count("union all"), 7)  # åtta delar i självtestet
 
-    def test_agarbeslutet_ordagrant(self):
-        ab = (ROOT / "docs/zeus/AGARBESLUT.md").read_text(encoding="utf-8")
-        rubrik = "## 1/12 2026: G0, ett ägaruppdrag på en mening blir ett idékort utan kundbevis (385)"
-        beslut = ab.split("\n" + rubrik + "\n", 1)[1].split("\n## ", 1)[0]
-        self.assertIn('"Rätta Zeus, kör om G0 (Recommended)"', beslut)
-        self.assertIn("G0 stannade vid idéintaget: Zeus kräver fullt affärsunderlag (bl.a. belagd efterfrågan) innan "
-                      "ett idékort skapas, trots ditt beslut 28/11 att kundbevis inte ska krävas för att bygga. Hur går "
-                      "vi vidare?", beslut)
-        self.assertIn('"jag anser dock inte att det skall krävas bevis innan produkten eller tjänsten är byggd på att '
-                      'det finns kunder"', beslut)
-        self.assertIn("*Claudes tolkning:*", beslut)
+    # Ägarbeslutet ordagrant prövas i tests/privat/test_agarcitat.py mot Carneteg/Zeus-private (Tobias 2026-12-10).
 
 
 if __name__ == "__main__":
