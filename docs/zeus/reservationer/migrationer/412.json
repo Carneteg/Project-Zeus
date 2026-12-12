@@ -4,5 +4,5 @@
   "gren": "claude/avstamd-anslutning-provas-412",
   "pr": 1365,
   "syfte": "Rött i drift 2026-12-05: MiMo (xiaomi_mimo/mimo-v2.6-pro) hoppades över med fel 'anslutning' sedan 06:05 UTC fast inget nätfel fanns. Anslutningskortet stod i reconcile efter ett HTTP 500 (anropet 5f791d29); pulsen stämde av anropet 07:13 (403), men 401:s probe_now kräver ägarsession och nekades, så kortet blev kvar. 412 låter ett eget cron-jobb (minut 17) flytta ett avstämt kort (inte credits/quota, nyckeln gällande) till 273:s kontrollprov; 403:s svep rörs inte. Teknisk rättning enligt kanon 2026-12-01 punkt 4. Delade filer: supabase/migrations/STATUS.json, supabase/migrations/DRIFT_JA.json, tests/db/selftest.sh och docs/zeus/CI.md.",
-  "status": "reserverad"
+  "status": "i_drift"
 }

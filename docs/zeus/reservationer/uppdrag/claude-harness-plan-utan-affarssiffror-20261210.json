@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "docs/zeus/HARNESS-PLAN.md, docs/zeus/reservationer/uppdrag/claude-harness-plan-utan-affarssiffror-20261210.json (egen rad)",
   "klart": "PR mergad.",
   "beroenden": [],
   "kraver_tobias": "Nej.",
-  "lage": "Följd av regeln om publikt repo i CLAUDE.md (#1491). Historiken skrivs inte om (Tobias 2026-12-10).",
+  "lage": "Klar: mergad i #1494 (avstämd mot GitHub 2026-12-12, städning). Följd av regeln om publikt repo i CLAUDE.md (#1491). Historiken skrivs inte om (Tobias 2026-12-10).",
   "gren": "claude/harness-plan-utan-affarssiffror-20261210",
   "pr": 1494
 }

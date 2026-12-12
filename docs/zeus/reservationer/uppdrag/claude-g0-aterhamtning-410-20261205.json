@@ -5,12 +5,14 @@
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "tests/db/g0_orderkvitto_aterhamtning.py, denna fil",
   "klart": "G0 till X6 och planeringsclaim på PG16 grön på PR:en, GODKÄNN på exakt head, mergad.",
-  "beroenden": ["408 och 410 på main"],
+  "beroenden": [
+    "408 och 410 på main"
+  ],
   "kraver_tobias": "Nej",
-  "lage": "Grön lokalt: scripts/g0_repokvitto.sh i nätlös namnrymd med Docker och playwright 1.55.0, exit 0.",
+  "lage": "Klar: mergad i #1373 (avstämd mot GitHub 2026-12-12, städning). Grön lokalt: scripts/g0_repokvitto.sh i nätlös namnrymd med Docker och playwright 1.55.0, exit 0.",
   "gren": "claude/g0-aterhamtning-408",
   "pr": 1373
 }

@@ -4,5 +4,5 @@
   "gren": "claude/radslag-teknik-421",
   "pr": null,
   "syfte": "Rättar 416: en oenighet i rådslaget i en fråga som inte är en affärsfråga och inom projektledarens rollmandat går som ärende till samma projekts projekt-vd (status ofullstandigt), inte som ägarkort till Tobias. Tobias status 2026-12-07. Driftordning 416, 421, 417; eget drift-ja. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, docs/zeus/CI.md och legacy_pass_probe.py.",
-  "status": "reserverad"
+  "status": "i_drift"
 }

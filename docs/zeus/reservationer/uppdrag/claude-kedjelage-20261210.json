@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående underagent på exakt head",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "docs/zeus/KEDJELAGE.md (läget och nästa steg), docs/zeus/reservationer/uppdrag/claude-kedjelage-20261210.json (egen rad)",
   "klart": "PR mergad efter fristående GODKÄNN och grön CI.",
   "beroenden": [],
   "kraver_tobias": "Nej (ingen styrfil, ingen migration).",
-  "lage": "PR #1492 öppnad 2026-12-10.",
+  "lage": "Klar: mergad i #1492 (avstämd mot GitHub 2026-12-12, städning). PR #1492 öppnad 2026-12-10.",
   "gren": "claude/kedjelage-20261210",
   "pr": 1492
 }

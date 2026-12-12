@@ -1,0 +1,16 @@
+{
+  "id": "claude-stadning-styrtext-20261212",
+  "vad": "Städning efter frysningen: Claudes reservationsrader följer main, inaktuell styrtext flyttas till historik (ROLLER, AGENTS, CLAUDE.md, reglerna i RESERVATIONER, LESSONS, README) och förslag till Codex om gamla PR:er. Tobias 2026-12-11 (kort): \"Ja, hela planen\".",
+  "kedjesteg": "undantag (styrning: agenter ska inte läsa inaktuella regler)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/RESERVATIONER.json (status på Claudes rader och reglerna), docs/zeus/reservationer/** (status på Claudes rader), docs/zeus/ROLLER.md, AGENTS.md, CLAUDE.md, docs/LESSONS.md, README.md. Inga andra parters rader eller PR:er.",
+  "klart": "Tre PR:er mergade: reservationsstatus, styrfils-PR (Tobias mergar) och LESSONS/README.",
+  "lage": "PR 1 (reservationsstatus) öppnad 2026-12-12.",
+  "beroenden": [],
+  "kraver_tobias": "Ja för styrfils-PR:en (ROLLER, AGENTS, CLAUDE.md är C-listade/styrfiler).",
+  "gren": "claude/stadning-reservationer-1212",
+  "pr": 1504
+}

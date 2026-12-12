@@ -1,0 +1,16 @@
+{
+  "id": "claude-harness-h5-rolltexter",
+  "vad": "H5 i harness-planen: genomgång av vad rolltexter, verktygsbeskrivningar och rollpaket lovar mot mekanismen, med åtgärdslista.",
+  "kedjesteg": "Zeus plattform (harness-planen H5)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/HARNESS-H5-ROLLTEXTER.md (ny), docs/zeus/reservationer/uppdrag/claude-harness-h5-rolltexter.json (egen rad)",
+  "klart": "PR mergad; åtgärderna 2–5 får egna PR:er.",
+  "beroenden": [],
+  "kraver_tobias": "Nej (ja till H1–H6 givet 2026-12-10).",
+  "lage": "Tobias 2026-12-10 13:26 svensk tid: \"Ja, i planens ordning\".",
+  "gren": "claude/harness-h5-rolltexter",
+  "pr": 1514
+}
