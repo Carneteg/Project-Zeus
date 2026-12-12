@@ -1042,6 +1042,13 @@
       "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). Tobias 2026-12-09 14:17 svensk tid i projektets tråd om Elpriskollens stillestånd (434:s lyft 540acf37) om rättningen 440: citatet ovan. Frysningen från 2026-12-09 undantar buggar som stoppar bygget; 440 rättar att projektledaren inte såg att en omkörning nekats i nattfönstret och därför valde en åtgärd som 390 inte kan verkställa (Elpriskollen stod still 02:55–09:52 den 9/12). 440 rör inget på C-listan och är inte destruktiv: exakta textinsättningar i zeus_projektledare_mal och zeus_projektledare_steg_390, nya md5 i 410:s och 425:s självtester och ett nytt självtest; inga tabeller, kolumner, rättigheter, triggrar, inställningar eller cron-jobb, ingen driftdata ändras. Grindarna: fristående GODKÄNN på exakt head c39b0b18 (PR #1476, kommentar 7582395868; innehållet granskat på 3b8ae82b, kommentar 7579434669), grön obligatorisk CI och grön databaskedja med 440:s slutprov på den headen (körning 48521368139). Mergad till main som 3f4715d1. Summan är SQL-filen på main 3f4715d1; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "fcb7b00569a040dffde7c3f7a559044ea075d249028852e2076433f8ce4496be",
       "rollback_sha256": "47cd026373fe042a8db1c511af90bb71903259172fff9d2ba1304c92a59e0923"
+    },
+    "442": {
+      "datum": "2026-12-12",
+      "citat": "Ja, merga och driftsätt",
+      "kalla": "Tobias 2026-12-12 05:49 svensk tid i projekttråden, beslutskortet \"Merga och driftsätta PR 1499 (ingrepp per order)?\": valde \"Ja, merga och driftsätt\". Bygg-ja samma natt 04:01: \"Ja 1, 6 och 8\" (gap 1 i mätplanen för Zeus självständighet). 442 skapar bara nya objekt (tabellen zeus_ingrepp med RLS och ägarens läspolicy, zeus_ingrepp_registrera, vyn zeus_sjalvstandig_leverans_vecka, självtestet); inga ersatta funktioner, triggrar, inställningar eller cron-jobb, ingen driftdata ändras. Den nya RLS-policyn och ägarkontrollen behandlas som C-listan (RLS/auth vid tvekan), därför Tobias summabundna ja. Grindarna: fristående GODKÄNN på exakt head 47e2b3fe (PR #1499), grön obligatorisk CI och grön databaskedja på den headen. Mergad till main som fd1b06d3. Summan är SQL-filen på main fd1b06d3; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "043da0b8b2345bd8725dded53bac3466d97f001fd1ed4e05aca229c4d9b0f933",
+      "rollback_sha256": "def0df64a25ee6d8ffe6244e2ea66a5cfa0a7cfc19bc1bff27a2875f47eecab9"
     }
   },
   "readback_environment_audit": {
