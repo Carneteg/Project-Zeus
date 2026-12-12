@@ -1,0 +1,15 @@
+{
+  "id": "codex-ideko-51-433",
+  "vad": "Idékö 51. Rätta rapporteringen från 196, 208 och 339 när planeringen stoppas, synliggör hinder i 433 och respektera lediga byggplatser och anroparens flagga.",
+  "kedjesteg": "K2 (produktförslag före plan)",
+  "byggare": "codex",
+  "granskare": "Fristående underagent från OpenAI på exakt head",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/448_forslagsstopp.sql, supabase/rollback/448_forslagsstopp.sql, supabase/migrations/vantar/448.json, tests/db/forslagsstopp_448.sql, tests/test_migration_433.py, docs/zeus/reservationer/migrationer/448.json, docs/zeus/reservationer/uppdrag/codex-ideko-51-433.json",
+  "klart": "Grön databaskedja med 433 och 448, återställningen provad, mergad och verifierad i drift.",
+  "beroenden": ["433"],
+  "kraver_tobias": "Enligt AGENTS.md och DRIFT.md.",
+  "lage": "Byggs isolerat. Inget driftbeslut.",
+  "gren": "codex/ideko-51-433",
+  "pr": null
+}
