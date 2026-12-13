@@ -97,9 +97,10 @@ class Migration455(unittest.TestCase):
         self.assertIn("if st.alla <> 3 or st.gron <> 3 then", SQL)
 
     def test_listorna(self):
-        self.assertIn("455", STATUS["ej_i_drift"])
-        self.assertNotIn("455", STATUS["i_drift"])
+        self.assertNotIn("455", STATUS["ej_i_drift"])
+        self.assertIn("455", STATUS["i_drift"])
         ordning = STATUS["driftordning"]["455"]
+        self.assertIn("Driftsatt 2026-12-13 22:56 UTC av zeus-drift-godkand", ordning)
         self.assertIn("väntat 3/3", ordning)
         self.assertIn("Inte C-listad och inte destruktiv", ordning)
         self.assertIn("Advisors väntas bli 26/0/173/1 från 26/0/173/1", ordning)
