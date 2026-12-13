@@ -145,25 +145,49 @@ document.addEventListener('click',e=>{const b=e.target?.closest?.('[data-pc-noti
 // Kön läses i bakgrunden när notiser är på, även när en annan vy är öppen: högst var 5:e minut och bara medan
 // fliken syns (09-lasrytm.js). Hem och Beslutskön kontrollerar kön vid varje egen läsning.
 lasSlinga('notis',LASRYTM.BAKGRUND_MS,()=>pcNotisPa()&&!$('app')?.hidden?lasBeslutsko().then(pcNotisKo):undefined);
-// Ägarnotiser syns på alla inloggade vyer, även utan webbläsarens notisbehörighet.
+// Projektets olästa notiser från samma ägarkälla som Produktförslag.
+let agarNotiserData=null;
+let agarNotiserAgare=null;
+const agarNotiserId=()=>typeof inloggadId==='undefined'?null:inloggadId;
+function agarProjektNotiserHtml(pid){
+ const rader=agarNotiserAgare===agarNotiserId()?agarNotiserData:null;
+ if(!rader)return '<p class="dampad">Olästa notiser kunde ännu inte läsas.</p>';
+ const egna=rader.filter(n=>n.project_id===pid);
+ if(!egna.length)return '<p class="dampad">Inga olästa notiser.</p>';
+ const beslut=egna.filter(n=>n.typ==='forslag_klart'||n.typ==='fraga').length;
+ return '<details><summary>'+egna.length+' olästa'+(beslut?' · '+beslut+' väntar på svar':'')+'</summary><ul>'
+  +egna.map(n=>{
+   const forslag=n.typ==='forslag_klart', fraga=n.typ==='fraga';
+   const rubrik=forslag?'Produktförslag':fraga?'Fråga':'Klart';
+   const text='<b>'+rubrik+'</b> · '+esc(n.text);
+   if(forslag&&!PF_UUID.test(n.ref_id||''))return '<li>'+text+'</li>';
+   const vy=forslag?'forslag/'+n.ref_id:fraga?'forslag':'arbetsrum';
+   return '<li><a href="#projekt/'+pid+'/'+vy+'">'+text+'</a></li>';
+  }).join('')+'</ul></details>';
+}
+function agarProjektNotiserYta(pid){
+ return '<div data-projektnotiser="'+esc(pid)+'">'+agarProjektNotiserHtml(pid)+'</div>';
+}
 async function lasAgarNotiser(){
+ const agare=agarNotiserId();
  const {data,error}=await sb.from('zeus_agarnotis')
   .select('project_id,typ,ref_id,text').is('last_at',null)
   .order('skapad_at',{ascending:false});
- const yta=$('agarNotiser');
- if(!yta||$('app')?.hidden!==false)return;
+ if($('app')?.hidden!==false||agarNotiserId()!==agare)return;
  if(error)throw error;
- const notiser=(data||[]).filter(n=>PF_UUID.test(n.project_id||''));
- const html=notiser.length?'<div class="kort pfo-notiser"><h2>Olästa notiser</h2><ul>'
-  +notiser.map(n=>{
-   const vy=n.typ==='uppgift_klar'?'arbetsrum':'forslag';
-   if(n.typ==='forslag_klart'&&!PF_UUID.test(n.ref_id||''))return '<li>'+esc(n.text)+'</li>';
-   const version=n.typ==='forslag_klart'?'/'+n.ref_id:'';
-   return '<li><a href="#projekt/'+n.project_id+'/'+vy+version+'">'+esc(n.text)+'</a></li>';
-  }).join('')
-  +'</ul></div>':'';
- if(yta.innerHTML!==html)yta.innerHTML=html;
+ agarNotiserAgare=agare;
+ agarNotiserData=(data||[]).filter(n=>PF_UUID.test(n.project_id||''));
+ for(const yta of document.querySelectorAll?.('[data-projektnotiser]')||[]){
+  const html=agarProjektNotiserHtml(yta.dataset.projektnotiser);
+  const detalj=yta.querySelector('details');
+  const tidigare=yta.cloneNode(true);
+  tidigare.querySelector('details')?.removeAttribute('open');
+  if(tidigare.innerHTML===html)continue;
+  yta.innerHTML=html;
+  const nyDetalj=yta.querySelector('details');
+  if(detalj?.open&&nyDetalj)nyDetalj.open=true;
+ }
 }
 lasSlinga('agarnotiser',LASRYTM.BAKGRUND_MS,()=>{
- if(!$('app')?.hidden&&$('agarNotiser'))return lasAgarNotiser();
+ if(!$('app')?.hidden)return lasAgarNotiser();
 });

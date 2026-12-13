@@ -1,0 +1,14 @@
+{
+  "id": "codex-notiser-per-projekt",
+  "vad": "Visa notiser per projekt på Idag och projektöversikten. Ge Zeus en egen driftöverblick.",
+  "kedjesteg": "Kommandobryggans ägarvy",
+  "byggare": "codex",
+  "granskare": "fristående granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "sites-admin/v3/src/layout.html, sites-admin/v3/src/js/59c-paritet-c.js, sites-admin/v3/src/js/66-idag.js, sites-admin/v3/src/js/65-agarvy.js, sites-admin/v3/index.html, sites-admin/test-v3-fas23.cjs",
+  "klart": "Projekt, Zeus och projektvisa notiser visas på Idag utan gemensam notislista.",
+  "kraver_tobias": "Ingen migration.",
+  "lage": "Beställt av Tobias 2026-12-13.",
+  "gren": "codex/notiser-per-projekt"
+}

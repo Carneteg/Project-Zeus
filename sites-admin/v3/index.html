@@ -1868,7 +1868,6 @@ a.rk-belagg{color:var(--lank)}
     <p class="vy-niva" id="vyNiva"></p>
     <h1 id="vyRubrik">Zeus</h1>
     <p id="vyBeskrivning" class="dampad"></p>
-    <section id="agarNotiser" aria-label="Olästa notiser" aria-live="polite"></section>
     <div id="pulsYta" hidden></div>
     <div id="vy" aria-live="polite"></div>
   </main>
@@ -11877,27 +11876,51 @@ document.addEventListener('click',e=>{const b=e.target?.closest?.('[data-pc-noti
 // Kön läses i bakgrunden när notiser är på, även när en annan vy är öppen: högst var 5:e minut och bara medan
 // fliken syns (09-lasrytm.js). Hem och Beslutskön kontrollerar kön vid varje egen läsning.
 lasSlinga('notis',LASRYTM.BAKGRUND_MS,()=>pcNotisPa()&&!$('app')?.hidden?lasBeslutsko().then(pcNotisKo):undefined);
-// Ägarnotiser syns på alla inloggade vyer, även utan webbläsarens notisbehörighet.
+// Projektets olästa notiser från samma ägarkälla som Produktförslag.
+let agarNotiserData=null;
+let agarNotiserAgare=null;
+const agarNotiserId=()=>typeof inloggadId==='undefined'?null:inloggadId;
+function agarProjektNotiserHtml(pid){
+ const rader=agarNotiserAgare===agarNotiserId()?agarNotiserData:null;
+ if(!rader)return '<p class="dampad">Olästa notiser kunde ännu inte läsas.</p>';
+ const egna=rader.filter(n=>n.project_id===pid);
+ if(!egna.length)return '<p class="dampad">Inga olästa notiser.</p>';
+ const beslut=egna.filter(n=>n.typ==='forslag_klart'||n.typ==='fraga').length;
+ return '<details><summary>'+egna.length+' olästa'+(beslut?' · '+beslut+' väntar på svar':'')+'</summary><ul>'
+  +egna.map(n=>{
+   const forslag=n.typ==='forslag_klart', fraga=n.typ==='fraga';
+   const rubrik=forslag?'Produktförslag':fraga?'Fråga':'Klart';
+   const text='<b>'+rubrik+'</b> · '+esc(n.text);
+   if(forslag&&!PF_UUID.test(n.ref_id||''))return '<li>'+text+'</li>';
+   const vy=forslag?'forslag/'+n.ref_id:fraga?'forslag':'arbetsrum';
+   return '<li><a href="#projekt/'+pid+'/'+vy+'">'+text+'</a></li>';
+  }).join('')+'</ul></details>';
+}
+function agarProjektNotiserYta(pid){
+ return '<div data-projektnotiser="'+esc(pid)+'">'+agarProjektNotiserHtml(pid)+'</div>';
+}
 async function lasAgarNotiser(){
+ const agare=agarNotiserId();
  const {data,error}=await sb.from('zeus_agarnotis')
   .select('project_id,typ,ref_id,text').is('last_at',null)
   .order('skapad_at',{ascending:false});
- const yta=$('agarNotiser');
- if(!yta||$('app')?.hidden!==false)return;
+ if($('app')?.hidden!==false||agarNotiserId()!==agare)return;
  if(error)throw error;
- const notiser=(data||[]).filter(n=>PF_UUID.test(n.project_id||''));
- const html=notiser.length?'<div class="kort pfo-notiser"><h2>Olästa notiser</h2><ul>'
-  +notiser.map(n=>{
-   const vy=n.typ==='uppgift_klar'?'arbetsrum':'forslag';
-   if(n.typ==='forslag_klart'&&!PF_UUID.test(n.ref_id||''))return '<li>'+esc(n.text)+'</li>';
-   const version=n.typ==='forslag_klart'?'/'+n.ref_id:'';
-   return '<li><a href="#projekt/'+n.project_id+'/'+vy+version+'">'+esc(n.text)+'</a></li>';
-  }).join('')
-  +'</ul></div>':'';
- if(yta.innerHTML!==html)yta.innerHTML=html;
+ agarNotiserAgare=agare;
+ agarNotiserData=(data||[]).filter(n=>PF_UUID.test(n.project_id||''));
+ for(const yta of document.querySelectorAll?.('[data-projektnotiser]')||[]){
+  const html=agarProjektNotiserHtml(yta.dataset.projektnotiser);
+  const detalj=yta.querySelector('details');
+  const tidigare=yta.cloneNode(true);
+  tidigare.querySelector('details')?.removeAttribute('open');
+  if(tidigare.innerHTML===html)continue;
+  yta.innerHTML=html;
+  const nyDetalj=yta.querySelector('details');
+  if(detalj?.open&&nyDetalj)nyDetalj.open=true;
+ }
 }
 lasSlinga('agarnotiser',LASRYTM.BAKGRUND_MS,()=>{
- if(!$('app')?.hidden&&$('agarNotiser'))return lasAgarNotiser();
+ if(!$('app')?.hidden)return lasAgarNotiser();
 });
 // ---------- v3: paritet C etapp B, export av cellens data (219) ----------
 // Knappen i Under huven hämtar zeus_projekt_export(p_projekt) och sparar svaret som en JSON-fil i
@@ -16110,6 +16133,7 @@ function agarProjektHtml(pid,{extra,lr,hand,verifierat,fas,projektAt}){
  const senast=agarSenasteTider(agarTid(lr?.sedan),extra,[...hand,...rolltider,
   {tid:projektAt},{tid:verifierat?.rad?.klar_at},...beslut.map(r=>({tid:r.skapad_at}))]);
  return '<section class="agar-oversikt" data-agarprojekt><h2>Projektets läge för dig</h2>'+agarFarskhetHtml(extra,senast)
+  +'<section class="kort"><h3>Olästa notiser</h3>'+agarProjektNotiserYta(pid)+'</section>'
   +'<section class="kort agar-detalj" data-agarprojektledare><h3>Projektledarens slutsats</h3><dl class="agar-uppgifter">'
   +agarFalt('Senaste sparade förslag',ledare.slutsats)+agarFalt('Utfallet av mandatkontrollen',ledare.forslagLage)
   +agarFalt('Rapporterat arbetsläge',ledare.arbeteLage)
@@ -16309,6 +16333,7 @@ function idagProjektHtml(kalla){
   const namn=String(x.projekt||'Projekt med okänt namn').split(':')[0];
   return '<li data-idag-projekt="'+esc(x.project_id)+'"><a href="#projektsida/'+esc(x.project_id)+'"><b>'+esc(namn)+'</b></a> '
    +'<span class="dampad">· '+esc(alStationText(x))+' · '+esc(alFasText(x))+' · '+esc(lage)+' · väntar på dig: '+esc(idagOkant(x.antal_vantar))+'</span>'
+   +agarProjektNotiserYta(x.project_id)
    +(Array.isArray(x.motsagelser)&&x.motsagelser.length?x.motsagelser.map(m=>'<p class="styr-fel" role="alert">Motsägelse i data: '+esc(m)+'</p>').join(''):'')+'</li>';
  }).join('')+'</ul>';
  return h+'<p class="idag-lankar"><a href="#portfolj">Alla projekt →</a></p></section>';
@@ -16316,7 +16341,7 @@ function idagProjektHtml(kalla){
 
 // ---- Hälsa ----
 function idagHalsaHtml(kalla){
- let h='<section class="kort idag-del" id="idagHalsa" aria-labelledby="idagHalsaRubrik"><h2 id="idagHalsaRubrik">Hälsa</h2><ul class="idag-halsa">';
+ let h='<section class="kort idag-del" id="idagHalsa" aria-labelledby="idagHalsaRubrik"><h2 id="idagHalsaRubrik">Zeus</h2><h3>Drift och notiser</h3><ul class="idag-halsa">';
  const felko=kalla?alFelkoAntal(kalla):null;
  h+='<li><b>Felkön</b> <span class="num">'+esc(idagOkant(felko))+'</span> uppdrag'+(kalla?.reserv?' · <span class="dampad">'+esc(AL_RESERV_TEXT)+'</span>':'')+'</li>';
  const halsa=kalla?.halsa;
@@ -16345,7 +16370,7 @@ async function vyIdag(){
  const b=d?(kalla?.reserv?{...vantarBild(d,Date.now()),reserv:true}:vantarBild(d,Date.now(),kalla)):null;
  farskStampla('idag');
  $('vy').innerHTML='<div class="idag" data-idag><p class="dampad">'+farskSpan('idag')+'</p>'
-  +idagBeslutHtml(kalla,b)+idagProjektHtml(kalla)+idagHalsaHtml(kalla)+'</div>';
+  +idagProjektHtml(kalla)+idagHalsaHtml(kalla)+idagBeslutHtml(kalla,b)+'</div>';
 }
 
 // ---- Teknik: Vakter, Bygge och moln och Granskning och PR på en sida, och vägen till alla tekniska vyer ----

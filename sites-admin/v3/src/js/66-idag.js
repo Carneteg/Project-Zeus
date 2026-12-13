@@ -48,6 +48,7 @@ function idagProjektHtml(kalla){
   const namn=String(x.projekt||'Projekt med okänt namn').split(':')[0];
   return '<li data-idag-projekt="'+esc(x.project_id)+'"><a href="#projektsida/'+esc(x.project_id)+'"><b>'+esc(namn)+'</b></a> '
    +'<span class="dampad">· '+esc(alStationText(x))+' · '+esc(alFasText(x))+' · '+esc(lage)+' · väntar på dig: '+esc(idagOkant(x.antal_vantar))+'</span>'
+   +agarProjektNotiserYta(x.project_id)
    +(Array.isArray(x.motsagelser)&&x.motsagelser.length?x.motsagelser.map(m=>'<p class="styr-fel" role="alert">Motsägelse i data: '+esc(m)+'</p>').join(''):'')+'</li>';
  }).join('')+'</ul>';
  return h+'<p class="idag-lankar"><a href="#portfolj">Alla projekt →</a></p></section>';
@@ -55,7 +56,7 @@ function idagProjektHtml(kalla){
 
 // ---- Hälsa ----
 function idagHalsaHtml(kalla){
- let h='<section class="kort idag-del" id="idagHalsa" aria-labelledby="idagHalsaRubrik"><h2 id="idagHalsaRubrik">Hälsa</h2><ul class="idag-halsa">';
+ let h='<section class="kort idag-del" id="idagHalsa" aria-labelledby="idagHalsaRubrik"><h2 id="idagHalsaRubrik">Zeus</h2><h3>Drift och notiser</h3><ul class="idag-halsa">';
  const felko=kalla?alFelkoAntal(kalla):null;
  h+='<li><b>Felkön</b> <span class="num">'+esc(idagOkant(felko))+'</span> uppdrag'+(kalla?.reserv?' · <span class="dampad">'+esc(AL_RESERV_TEXT)+'</span>':'')+'</li>';
  const halsa=kalla?.halsa;
@@ -84,7 +85,7 @@ async function vyIdag(){
  const b=d?(kalla?.reserv?{...vantarBild(d,Date.now()),reserv:true}:vantarBild(d,Date.now(),kalla)):null;
  farskStampla('idag');
  $('vy').innerHTML='<div class="idag" data-idag><p class="dampad">'+farskSpan('idag')+'</p>'
-  +idagBeslutHtml(kalla,b)+idagProjektHtml(kalla)+idagHalsaHtml(kalla)+'</div>';
+  +idagProjektHtml(kalla)+idagHalsaHtml(kalla)+idagBeslutHtml(kalla,b)+'</div>';
 }
 
 // ---- Teknik: Vakter, Bygge och moln och Granskning och PR på en sida, och vägen till alla tekniska vyer ----
