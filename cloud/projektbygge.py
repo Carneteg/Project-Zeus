@@ -460,7 +460,8 @@ TOOLS = [
      'input_schema': {'type': 'object', 'properties': {'sammanfattning': {'type': 'string'}},
                       'required': ['sammanfattning']}},
     {'name': 'blockerad', 'description': 'Ordern går inte att bygga som den står. Avslutar bygget utan ändringar '
-                                         'och skickar orsaken till Zeus och ägaren. Saknas filer i repot som ordern '
+                                         'och skickar orsaken till Zeus, där projektledaren planerar om; ägaren får '
+                                         'ingen egen fråga om stoppet. Saknas filer i repot som ordern '
                                          'kräver: ange dem i saknade_filer (sökvägar i repot), så kör Zeus ordern '
                                          'igen när de finns på main.',
      'input_schema': {'type': 'object', 'properties': {
@@ -468,6 +469,52 @@ TOOLS = [
          'saknade_filer': {'type': 'array', 'items': {'type': 'string'}, 'maxItems': MAX_SAKNADE}},
          'required': ['orsak']}},
 ]
+
+
+# 13/12: byggaren i molnet saknar nät, så betallänken skapas av molnbygget utanför sandlådan
+# genom Edge Function stripe (083), samma väg som legacy-verktyget projekt_saljlank. Databasen prövar mandatet
+# salja och taket fem erbjudanden per projekt (zeus_stripe_lage_for). Verktyget finns bara i projektvägen.
+BETALLANK_TOOL = {
+    'name': 'betallank',
+    'description': ('Skapa projektets betallänk i Stripe (kräver mandatet salja). Ger en https-länk till Stripe '
+                    'som köpknappen ska gå till. Samma namn, pris och intervall ger samma länk inom bygget. '
+                    'Hitta inte på en länk själv. intervall manad ger ett månadsabonnemang när Zeus Stripe-väg stöder det; '
+                    'annars blir det ett engångspris.'),
+    'input_schema': {'type': 'object', 'properties': {
+        'namn': {'type': 'string'}, 'pris_sek': {'type': 'number'}, 'beskrivning': {'type': 'string'},
+        'intervall': {'type': 'string', 'enum': ['engang', 'manad']}},
+        'required': ['namn', 'pris_sek']},
+}
+MAX_BETALLANKAR = 3         # anrop till Stripe per bygge (databasens tak är fem erbjudanden per projekt)
+
+
+def stripe_betallank(url, key, task_id, *, opener=urllib.request.urlopen):
+    """Betallänken för ett pågående projektuppdrag: POST till Edge Function stripe, som byggaren själv inte når."""
+    def skapa(args):
+        args = args if isinstance(args, dict) else {}
+        body = {'task_id': task_id, 'namn': args.get('namn'), 'pris_sek': args.get('pris_sek'),
+                'beskrivning': args.get('beskrivning')}
+        if args.get('intervall') is not None:
+            body['intervall'] = args.get('intervall')
+        req = urllib.request.Request(url.rstrip('/') + '/functions/v1/stripe', data=json.dumps(body).encode('utf-8'),
+                                     method='POST', headers={'Authorization': f'Bearer {key}', 'apikey': key,
+                                                             'Content-Type': 'application/json'})
+        try:
+            with opener(req, timeout=60) as res:
+                svar = json.loads(res.read(100_000).decode('utf-8'))
+        except urllib.error.HTTPError as e:
+            try:
+                fel = json.loads(e.read(10_000).decode('utf-8')).get('fel', '')
+            except Exception:
+                fel = ''
+            return f'nekad: Stripe svarade {e.code}: {str(fel)[:300]}'
+        except Exception as e:
+            return f'nekad: Stripe gick inte att nå ({type(e).__name__})'
+        lank = svar.get('betallank') if isinstance(svar, dict) else None
+        if not isinstance(lank, str) or not lank.startswith('https://'):
+            return 'nekad: Stripe gav ingen betallänk'
+        return f'betallänk: {lank}\nLänka köpknappen till den. Skriv den inte någon annanstans.'
+    return skapa
 
 
 CACHE = {'type': 'ephemeral'}
@@ -710,7 +757,8 @@ def import_md(imp):
 
 
 def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=time.monotonic, deadline_s=900,
-         tidigare=None, tak=None, skydd=None, brief=None, journal=JOURNAL, importkontext=None, provkontroll=None):
+         tidigare=None, tak=None, skydd=None, brief=None, journal=JOURNAL, importkontext=None, provkontroll=None,
+         betallank=None):
     """Kör byggaren tills den anropar klar, budgeten tar slut, varven tar slut eller tiden går ut.
     Returnerar {'klar': bool, 'sammanfattning', 'orsak', 'varv', 'kostnad_sek', 'verktyg', 'mjuk_varning'}.
 
@@ -729,6 +777,9 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
     ger None när proven är gröna, annars utskriften. Rött nekar klar med utskriften högst PROV_NEKAD gånger; därefter
     går klar igenom och CI och 435 dömer som förut. Inget nytt stopp, bara chansen att rätta i samma försök. Utfallet
     får 'prov_nekad' (antal nekanden) och 'prov_rott' (sista utskriften, kort) när proven inte blev gröna."""
+    # 13/12: betallank(args) -> text ges bara i projektvägen; annars finns verktyget inte för byggaren.
+    verktygslista = TOOLS + [BETALLANK_TOOL] if betallank is not None else TOOLS
+    lankar = {}
     tak_sek = tak_min = tak_steg = None
     obegransad = utan_penningtak(tak)
     if isinstance(tak, dict):
@@ -787,7 +838,7 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
                 _lagg_till_text(messages[-1], mjuk_varning_text(varning))
         _kort(messages)
         system, cachade = cachad_forfragan(messages)
-        svar = client.create(system=system, messages=cachade, tools=TOOLS,
+        svar = client.create(system=system, messages=cachade, tools=verktygslista,
                              max_tokens=MAX_TOKENS[order['klass']])
         content = [b for b in svar['content'] if isinstance(b, dict)]
         messages.append({'role': 'assistant', 'content': content or [{'type': 'text', 'text': '…'}]})
@@ -815,7 +866,10 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
         for c in calls:
             namn = str(c.get('name'))[:40]
             verktyg[namn] = verktyg.get(namn, 0) + 1
-            text, s = utfor(ws, c.get('name'), c.get('input'), sandbox=sandbox, skydd=skydd)
+            if betallank is not None and c.get('name') == 'betallank':
+                text, s = _betallank(betallank, c.get('input'), lankar), None
+            else:
+                text, s = utfor(ws, c.get('name'), c.get('input'), sandbox=sandbox, skydd=skydd)
             if isinstance(s, dict) and 'skydd' in s:
                 return stopp(False, None, f"Skyddsregeln {s['skydd']} blockerade byggarens kommandon {SKYDD_NEKADE} gånger",
                                varv, client, verktyg)
@@ -854,6 +908,33 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
     if tak_steg is not None:
         return stopp(False, None, f'Stoppad vid stegtak ({max_varv} steg)', max_varv, client, verktyg)
     return stopp(False, None, f'byggaren blev inte klar på {max_varv} varv', max_varv, client, verktyg)
+
+
+def _betallank(betallank, args, lankar):
+    """Samma namn, pris och intervall ger samma svar inom bygget; högst MAX_BETALLANKAR anrop till Stripe
+    (även nekade räknas, så att en loop inte når Stripe gång på gång). Nyckeln None håller antalet."""
+    args = args if isinstance(args, dict) else {}
+    # Samma gränser som Edge Function stripe (namn 3–80 tecken, pris 5–50000 kr), så att ett nej inte tar ett anrop.
+    if not _text(args.get('namn'), 3, 80):
+        return 'nekad: namn ska vara 3–80 tecken'
+    pris = args.get('pris_sek')
+    if isinstance(pris, bool) or not isinstance(pris, (int, float)) or not 5 <= pris <= 50000:
+        return 'nekad: pris_sek ska vara ett tal mellan 5 och 50000'
+    if args.get('beskrivning') is not None and not _text(args.get('beskrivning'), 0, 500):
+        return 'nekad: beskrivning ska vara text, högst 500 tecken'
+    intervall = args.get('intervall') or 'engang'
+    if intervall not in ('engang', 'manad'):
+        return 'nekad: intervall ska vara engang eller manad'
+    nyckel = (args['namn'].strip(), float(pris), intervall)
+    if nyckel in lankar:
+        return lankar[nyckel]
+    if lankar.get(None, 0) >= MAX_BETALLANKAR:
+        return f'nekad: bygget har redan anropat Stripe {MAX_BETALLANKAR} gånger'
+    lankar[None] = lankar.get(None, 0) + 1
+    svar = str(betallank({**args, 'namn': nyckel[0], 'intervall': intervall}))[:2000]
+    if not svar.startswith('nekad'):
+        lankar[nyckel] = svar
+    return svar
 
 
 def utan_penningtak(tak):

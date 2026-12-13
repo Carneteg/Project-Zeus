@@ -7,10 +7,15 @@
   "granskare": "Fristående underagent från OpenAI på exakt head",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "supabase/migrations/447_baslinje_nekad.sql, supabase/migrations/vantar/447.json, supabase/rollback/447_baslinje_nekad.sql, tests/db/baslinje_nekad_447.sql, docs/zeus/reservationer/migrationer/447.json, docs/zeus/reservationer/uppdrag/codex-ideko-50-baslinjerapport.json",
+  "skrivomrade": "supabase/migrations/447_baslinje_nekad.sql, supabase/migrations/vantar/447.json, supabase/rollback/447_baslinje_nekad.sql, tests/db/baslinje_nekad_447.sql, docs/zeus/reservationer/migrationer/447.json, docs/zeus/reservationer/uppdrag/codex-ideko-50-baslinjerapport.json, docs/zeus/overlamning/codex-ideko-50-baslinjerapport.md, docs/LESSONS.md, tests/db/selftest.sh, tests/db/omplanering_baslinje_427.sh",
   "klart": "Grön PG16-regression för äldre och nya nekade analyser, granskad och mergad PR, verifierat driftkvitto.",
-  "beroenden": ["386","399","424","427"],
+  "beroenden": [
+    "386",
+    "399",
+    "424",
+    "427"
+  ],
   "kraver_tobias": "Enligt AGENTS.md och driftklassningen.",
-  "lage": "Tobias 2026-12-12. Idékö 50. CI-integrationen samordnas separat av Codex.",
+  "lage": "Tobias 2026-12-12. Idékö 50. Integrerad i slutprovet för 427.",
   "gren": "codex/ideko-50-baslinjerapport"
 }

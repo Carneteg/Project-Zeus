@@ -1,0 +1,16 @@
+{
+  "id": "claude-betallank-molnbygge-20261213",
+  "vad": "Molnbyggaren får verktyget betallank: molnbygget (utanför sandlådan) anropar Edge Function stripe för ett pågående projektuppdrag, samma väg som legacy-verktyget projekt_saljlank. Bara i projektvägen; databasen prövar mandatet salja och taket fem erbjudanden. Högst tre Stripe-anrop per bygge, samma namn/pris/intervall ger samma länk.",
+  "kedjesteg": "bygge (molnet)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "oppen",
+  "skrivomrade": "cloud/projektbygge.py, cloud/projektpr.py, cloud/test_projektbygge.py, cloud/test_kravprov.py (en rad), docs/zeus/reservationer/uppdrag/claude-betallank-molnbygge-20261213.json",
+  "klart": "PR mergad av Tobias (cloud/ är C-listad).",
+  "beroenden": ["#1546 för intervall manad (utan den ignorerar Edge Function intervall och gör engångspris)"],
+  "kraver_tobias": "Ja: merge, eftersom cloud/ är C-listad.",
+  "lage": "Öppen 2026-12-13.",
+  "gren": "claude/betallank-molnbygge",
+  "pr": null
+}

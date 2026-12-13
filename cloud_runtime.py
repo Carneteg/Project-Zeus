@@ -62,8 +62,8 @@ PROJEKTBUNDET_BESKED = (
 # uppgifter (ingen uppmaning att anta). Verktygspolicyn ändras inte.
 ROLL_BESKED = (
     'Uppdraget är ett rolluppdrag för projektet ({id}), bundet av databasen; det är uppdragets eget ämne och ingen '
-    'kontext från ett annat projekt. Rollpaketet överst kommer från Zeus databas (styrkontraktet med sin sha256) och '
-    'är uppdragets beställning. Det finns inget särskilt verktyg för leveransen: avsluta med finish_task, där '
+    'kontext från ett annat projekt. Rollpaketet överst kommer från Zeus databas, med sin sha256, och är '
+    'uppdragets beställning. Det finns inget särskilt verktyg för leveransen: avsluta med finish_task, där '
     'sammanfattningen är exakt det svar som rollpaketet och uppdragstexten begär, med JSON-blocket mellan ```json och '
     '```. Databasen läser blocket ur sammanfattningen. När en uppgift saknas gäller rollpaketets egen regel för det. '
     'Skriv inga filer. Inget annat projekts underlag och ingen annan arbetsytas avgränsning gäller här.')
