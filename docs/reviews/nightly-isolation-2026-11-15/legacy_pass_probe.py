@@ -374,6 +374,12 @@ def main():
                 # stops here. It does not touch the three legacy consumers measured here. It is tested on the same
                 # base (tests/db/forslagspanel_450.sh).
                 continue
+            if number == 452:
+                # 452 (role texts that say what the mechanism does) checks the md5 of 415's, 416's and 433's role
+                # packages and 433's brief, and requires 415, 416, 421 and 433 (skipped above), so its check at the top
+                # stops here. It does not touch the three legacy consumers measured here. It is tested on 433's
+                # production-shaped base (tests/db/rolltexter_452.sh).
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path

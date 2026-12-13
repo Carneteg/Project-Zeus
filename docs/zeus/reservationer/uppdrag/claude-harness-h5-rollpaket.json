@@ -1,0 +1,16 @@
+{
+  "id": "claude-harness-h5-rollpaket",
+  "vad": "H5 F3, F4 (underlaget) och F5 i docs/zeus/HARNESS-H5-ROLLTEXTER.md som migration 452: rådslagets rollpaket (421:s ordning), underlaget visar obegränsad budget i ord, produktförslagets ämnesnyckel och QA:s löfte om prövning.",
+  "kedjesteg": "H5 (rolltexter mot mekanism)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/452_rolltexter.sql, supabase/rollback/452_rolltexter.sql, supabase/migrations/vantar/452.json, tests/test_migration_452.py, tests/db/rolltexter_452.sh, tests/db/selftest.sh (452 i SLUTPROV, hoppas över i nummerloopen, ett slutblock), docs/zeus/HARNESS-H5-ROLLTEXTER.md, docs/zeus/reservationer/migrationer/452.json och den här reservationen.",
+  "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI och databaskedja, mergad, i drift via zeus-drift-godkand med stående drift-ja och kvitto mergat.",
+  "beroenden": [],
+  "kraver_tobias": "Nej: inte C-listad, stående drift-ja (AUTONOMI.md, ändring 2026-12-07). Tobias ja till H1–H6 i planens ordning 2026-12-10 och \"Kör\" 2026-12-13.",
+  "lage": "Gren skapad 2026-12-13.",
+  "gren": "claude/harness-h5-rollpaket",
+  "pr": 1544
+}
