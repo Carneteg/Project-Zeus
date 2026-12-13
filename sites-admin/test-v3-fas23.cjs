@@ -76,7 +76,7 @@ function setup(data, klocka = null) {
   vm.createContext(ctx);
   vm.runInContext(kod + `;this.api={RUTTER,NAS:IDAG_NAS,href:ruttHref,valj:p=>{valtProjekt=p;},idag:vyIdag,teknik:vyTeknik,projektTeknik:vyProjektTeknik,ofKropp,ofMeta:ofOmradeMeta,parse:tolkaHash,meny:ritaMeny,rutt:RUTT,omrade:menyOmrade,vantar:vyVantar,menyAntal:vantarAntalHtml,satBeslut:satBeslutAntal,drift:vyZeusDrift,karta:vyKarta,
     cockpit:vyCockpit,idag:vyIdag,ckData:()=>ckData,fkHem:fkHemSammanfattning,omradeKort:(id,bas)=>ofKortFor(id,ofOmradeMeta(id),bas),omradeMatt:(id,bas)=>ofMattFor(id,ofOmradeMeta(id),bas),
-    lasAgarlage,AL,cellBudgetText,prStegText,satRutt:r=>{aktuellRutt=r;}};`, ctx);
+    lasAgarlage,AL,cellBudgetText,prStegText,satRutt:r=>{aktuellRutt=r;},lugnSedan,lugnModeller,lugnKortLista,lugnHalsa};`, ctx);
   return { api: ctx.api, nod, rpc, from: fromAnrop };
 }
 
@@ -89,13 +89,13 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   const { api, nod } = s;
   await api.lasAgarlage({ tvinga: true });
 
-  // 1. Roten öppnar Idag, och Idag har exakt tre delar: Beslut, Projekt, Hälsa.
+  // 1. Roten öppnar Idag. Lugn startsida (Tobias 2026-12-13): fyra delar, Att göra, Just nu, Projekt och Zeus.
   assert.equal(api.parse('').rutt.id, 'idag');
   api.satRutt(api.rutt.idag); await api.idag();
   const idag = nbsp(nod('vy').innerHTML);
-  const delar = [...idag.matchAll(/<section class="kort idag-del" id="(\w+)"[^>]*><h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[2]);
-  assert.deepEqual(delar, ['Projekt', 'Zeus', 'Beslut'], 'startsidan har exakt tre delar: ' + delar);
-  assert.equal((idag.match(/<section /g) || []).length - (idag.match(/<section class="kort idag-del"/g) || []).length, 0, 'inga andra delar på startsidan');
+  const delar = [...idag.matchAll(/<section class="kort idag-del[^"]*" id="(\w+)"[^>]*><h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[2]);
+  assert.deepEqual(delar, ['Att göra', 'Just nu', 'Projekt', 'Zeus'], 'startsidan har exakt fyra delar: ' + delar);
+  assert.equal((idag.match(/<section /g) || []).length - (idag.match(/<section class="kort idag-del/g) || []).length, 0, 'inga andra delar på startsidan');
   assert(idag.includes('<span class="num">5</span> beslut väntar på dig'), 'Beslut: källans antal');
   assert(idag.includes('href="#projektsida/' + P + '"') && idag.includes('Station 5 av 5 · Mål · Fas Validering (1)') && idag.includes('Motsägelse i data'), 'Projekt: station, fas och motsägelse ur källan');
   assert(idag.includes('<b>Felkön</b> <span class="num">90</span>') && idag.includes('vilar eller okänd puls') && !/1 jan/.test(idag), 'Hälsa: felkön och pulsen ur källan');
@@ -103,14 +103,49 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   assert(/<b>Röda regler i hälsan<\/b> <span class="num">1<\/span> av 1: Nattpasset är rött|<b>Röda regler i hälsan<\/b> <span class="num">1<\/span> av 1/.test(idag), 'Hälsa: röda regler ur källan (1)');
   assert(!idag.includes('Behöver dig i'), 'ingen "Behöver dig i" på startsidan');
 
-  // 2. Menyn har exakt fyra val, och varje rutt hör till ett av dem.
+  // 1b. Lugn startsida: modellernas puls och senast aktiv, grupperade drift-ja och hälsans mening (rena funktioner).
+  const NU = Date.parse('2026-12-13T17:00:00Z');
+  const m = api.lugnModeller([
+    { provider: 'anthropic', model: 'claude-x', status: 'klar', created_at: '2026-12-13T16:59:00Z' },
+    { provider: 'anthropic', model: 'claude-x', status: 'klar', created_at: '2026-12-12T10:00:00Z' },
+    { provider: 'openai', model: 'gpt-x', status: 'reserverad', created_at: '2026-12-13T16:45:00Z' },
+    { provider: 'deepseek', model: 'ds', status: 'klar', created_at: '2026-12-13T16:30:00Z' },
+    { provider: 'mistral', model: 'm', status: 'reserverad', created_at: '2026-12-12T16:30:00Z' },
+  ], NU);
+  assert.deepEqual(m.map((x) => [x.namn, x.aktiv]), [['Claude', true], ['OpenAI', true], ['DeepSeek', false], ['Mistral', false]], 'aktiv: klar inom 3 min eller reserverad inom 30 min');
+  assert.equal(m[0].dygn, 1, 'anrop senaste dygnet räknas per modell');
+  assert.equal(api.lugnSedan(NU - 30 * 60000, NU), 'för 30 min sedan');
+  assert.equal(api.lugnSedan(NU - 20000, NU), 'nyss');
+  assert.equal(api.lugnSedan(NaN, NU), 'okänt när');
+  const kort = api.lugnKortLista({ beslut: [
+    { id: 'drift-383', kalla: 'Drift-ja', rubrik: 'Migration 383 väntar på ditt ja', lankar: [] },
+    { id: 'drift-391', kalla: 'Drift-ja', rubrik: 'Migration 391 väntar på ditt ja', lankar: [] },
+    { id: 'ko-1', kalla: 'Beslut', rubrik: 'Godkänn planen', lankar: [] },
+    { id: 'ko-2', kalla: 'Beslut', rubrik: 'Osäker', osaker: true, lankar: [] },
+  ] });
+  assert.deepEqual(kort.map((k) => k.rubrik), ['Godkänn planen', '2 tekniska ändringar i databasen väntar på ditt ja'], 'drift-ja blir ett kort, osäkra visas inte');
+  const grupp = kort.find((k) => k.id === 'drift-grupp');
+  assert(grupp && grupp.ja === null && grupp.nej === null && !/383/.test(grupp.gor), 'gruppkortet ärver inte första migrationens ja/nej eller gör-text');
+  assert.equal(api.lugnKortLista({ beslut: [null, { id: 'x', kalla: 'Beslut', rubrik: 'A' }] }).length, 1, 'null-rader hoppas över');
+  assert.equal(api.lugnModeller([null, { provider: 'openai', status: 'ok', created_at: new Date(NU - 1000).toISOString() }], NU).length, 1, 'null-rader i loggen hoppas över');
+  assert.equal(api.lugnHalsa(null).lage, 'okand', 'okänd källa är aldrig "mår bra"');
+  assert.equal(api.lugnHalsa({ halsa: { regler: [{ lage: 'gron' }] }, drift: { delar: [{ del: 'worker', lage: 'ok' }] } }).lage, 'ok');
+  assert.equal(api.lugnHalsa({ halsa: { regler: [{ lage: 'rott', rubrik: 'Nattpasset' }] }, drift: { delar: [{ del: 'worker', lage: 'ok' }] } }).lage, 'tillsyn');
+  assert.equal(api.lugnHalsa({ halsa: { regler: [] }, drift: { delar: [] } }).lage, 'okand', 'ingen driftdel är okänt, inte "mår bra"');
+  assert.equal(api.lugnHalsa({ halsa: { regler: [] }, drift: { delar: [{ del: 'worker', lage: 'ok' }], fel: 'tidsgräns' } }).lage, 'okand', 'driftens läsfel är okänt');
+  assert.equal(api.lugnHalsa({ halsa: { regler: [] }, drift: { delar: [{ del: 'worker', lage: 'saknas' }] } }).lage, 'tillsyn', 'saknas är tillsyn');
+  assert.equal(api.lugnHalsa({ halsa: { regler: [] }, drift: { delar: [{ del: 'commit', lage: 'inaktuell' }] } }).lage, 'tillsyn', 'inaktuell utan vilopuls är tillsyn');
+  assert.equal(api.lugnHalsa({ halsa: { regler: [] }, drift: { delar: [{ del: 'worker', lage: 'inaktuell', puls: 'vilar_eller_okand' }] } }).lage, 'ok', 'en vilande del är inte tillsyn');
+  assert(idag.includes('id="idagJustNu"') && idag.includes('lugnKort'), 'Just nu och frågekortet ritas');
+
+  // 2. Menyn har exakt tre val (Idag, Projekt, Zeus), och varje rutt hör till ett av dem. Ekonomi ligger under Zeus.
   api.meny(api.rutt.idag);
   const meny = nod('meny').innerHTML;
   const primar = links(meny.slice(meny.indexOf('class="meny-primar"')));
-  assert.deepEqual(primar, ['#idag', '#portfolj', '#ekonomi', '#teknik'], 'menyn har exakt fyra val: ' + primar);
-  assert.deepEqual([...meny.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ['Idag', 'Projekt', 'Ekonomi', 'Teknik']);
+  assert.deepEqual(primar, ['#idag', '#portfolj', '#teknik'], 'menyn har exakt tre val: ' + primar);
+  assert.deepEqual([...meny.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ['Idag', 'Projekt', 'Zeus']);
   assert(meny.includes('id="vantarAntal"'), 'Idag bär antalet beslut');
-  for (const r of api.RUTTER) assert(['idag', 'portfolj', 'ekonomi', 'teknik'].includes(api.omrade(r)), r.id + ' hör till ett av de fyra valen');
+  for (const r of api.RUTTER) assert(['idag', 'portfolj', 'teknik'].includes(api.omrade(r)), r.id + ' hör till ett av de tre valen');
 
   // 3. Varje tidigare rutt och funktion nås: listan IDAG_NAS täcker alla rutter, och varje påstående prövas mot det som ritas.
   const pid = P;
@@ -156,6 +191,7 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   o.api.satRutt(o.api.rutt.idag); await o.api.idag();
   const oi = nbsp(o.nod('vy').innerHTML);
   assert(oi.includes('<span class="num">okänt</span> beslut väntar på dig') && oi.includes('<b>Felkön</b> <span class="num">okänt</span>') && oi.includes('Projektens läge är okänt'), 'okänd källa ger okänt');
+  assert(!oi.includes('Inget väntar på dig'), 'okänd källa: aldrig "Inget väntar på dig"');
   assert(!/<span class="num">0<\/span>/.test(oi), 'aldrig 0 när källan är okänd');
   const kostnad = /<li class="idag-kostnad">([\s\S]*?)<\/li>/.exec(oi);
   assert(kostnad && kostnad[1].includes('okänt förbrukat') && kostnad[1].includes('Totaltak för hela Zeus okänt'), 'okänd källa: kostnaden är "okänt förbrukat", aldrig 0: ' + (kostnad && kostnad[1]));
@@ -167,7 +203,7 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   const ri = nbsp(r.nod('vy').innerHTML);
   assert(/<b>Felkön<\/b> <span class="num">90<\/span> uppdrag · <span class="dampad">räknat i sidan, 420 inte i drift<\/span>/.test(ri), 'reserven märker felkön på Idag');
   klart = true;
-  console.log('test-v3-fas23: ok (Idag i tre delar, fyra menyval, ' + api.RUTTER.length + ' rutter nås, Teknik slår ihop tre områden, projektets flikar Översikt och Teknik)');
+  console.log('test-v3-fas23: ok (Idag i fyra delar, tre menyval, ' + api.RUTTER.length + ' rutter nås, Teknik slår ihop tre områden, projektets flikar Översikt och Teknik)');
 })().catch((e) => { console.error(e); process.exit(1); });
 let klart = false;
 process.on('exit', () => { if (!klart) { console.error('test-v3-fas23: FEL, provet blev inte klart'); process.exitCode = 1; } });

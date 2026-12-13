@@ -2363,6 +2363,22 @@
       "lage": "Tobias 2026-11-29: \"jag vill ha en company map med vad all mina agenter gör\". K6 är Cursors rad i byggplanen med Claude som reserv; Claude bygger på Tobias begäran. Status i BYGGPLAN.json lämnas åt Cursor. PR #1168 (utkast); rättad efter granskningen av 8efcf78b (GODKÄNN EFTER RÄTTNING): 200 tecken räknas som char_length, och en rad i fel form märker bara sin egen ruta.",
       "gren": "claude/k6-company-map",
       "pr": 1168
+    },
+    {
+      "id": "claude-lugn-startsida-20261213",
+      "vad": "Lugn startsida (Tobias 2026-12-13 valde förslaget \"A med figurerna från B\"): Idag får fyra delar (Att göra med en fråga i taget, Just nu med modellernas puls och senast aktiv ur zeus_vaxel_log, en rad per projekt, en mening om Zeus hälsa) och menyn tre val (Idag, Projekt, Zeus; Ekonomi under Zeus). Detaljerna står kvar bakom Detaljer. Ingen databaskod.",
+      "kedjesteg": "Undantag R1: ägarens arbetsyta (Tobias: \"zeus är för rörigt\"), ingen kedjeändring",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "status": "pagar",
+      "skrivomrade": "sites-admin/v3/src/js/66-idag.js, sites-admin/v3/src/js/10-rutter.js (menyn), sites-admin/v3/src/css/12-lugn.css (ny), sites-admin/v3/src/layout.html, sites-admin/v3/index.html (byggd), sites-admin/test-v3-fas23.cjs, sites-admin/test-v3-designskal.cjs, sites-admin/test-v3-en-sanning.cjs, tests/test_forenklad_brygga.py, docs/zeus/RESERVATIONER.json (egen rad). Codex område (40-hem.js) rörs inte.",
+      "klart": "build.mjs --check, alla klientprov i kontrakt.yml och tests.test_cockpit_live gröna; startsidan visar modellernas puls och senast aktiv i drift.",
+      "beroenden": "Inga. #1549 (ägarlägets tidsgräns) gör talen på startsidan kända igen; sidan fungerar utan den men visar då okänt.",
+      "kraver_tobias": "Nej (sites-admin är BK-A, ingen migration).",
+      "lage": "PR #1553 (utkast). Återstår: fristående granskning på exakt head, grön CI, merge (BK-A).",
+      "gren": "claude/lugn-startsida-2026-12-13",
+      "pr": 1553
     }
   ]
 }
