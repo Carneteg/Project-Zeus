@@ -147,15 +147,22 @@ document.addEventListener('click',e=>{const b=e.target?.closest?.('[data-pc-noti
 lasSlinga('notis',LASRYTM.BAKGRUND_MS,()=>pcNotisPa()&&!$('app')?.hidden?lasBeslutsko().then(pcNotisKo):undefined);
 // Ägarnotiser syns på alla inloggade vyer, även utan webbläsarens notisbehörighet.
 async function lasAgarNotiser(){
- const {data,error}=await sb.from('zeus_agarnotis')
-  .select('project_id,text,skapad_at').is('last_at',null)
-  .order('skapad_at',{ascending:false});
+ const [olasta, vantande]=await Promise.all([
+  sb.from('zeus_agarnotis').select('project_id,typ,ref_id,text').is('last_at',null).order('skapad_at',{ascending:false}),
+  sb.from('zeus_produktforslag').select('id,project_id').eq('status','forslag')
+ ]);
  const yta=$('agarNotiser');
  if(!yta||$('app')?.hidden!==false)return;
- if(error)throw error;
- const notiser=(data||[]).filter(n=>PF_UUID.test(n.project_id||''));
+ if(olasta.error||vantande.error)throw olasta.error||vantande.error;
+ const forslag=new Map((vantande.data||[]).map(f=>[f.id,f.project_id]));
+ const notiser=(olasta.data||[]).filter(n=>PF_UUID.test(n.project_id||''));
  const html=notiser.length?'<div class="kort pfo-notiser"><h2>Olästa notiser</h2><ul>'
-  +notiser.map(n=>'<li><a href="#projekt/'+n.project_id+'/forslag">'+esc(n.text)+'</a></li>').join('')
+  +notiser.map(n=>{
+   const text=esc(n.text);
+   if(n.typ==='forslag_klart'&&forslag.get(n.ref_id)!==n.project_id)return '<li>'+text+'</li>';
+   const vy=n.typ==='uppgift_klar'?'arbetsrum':'forslag';
+   return '<li><a href="#projekt/'+n.project_id+'/'+vy+'">'+text+'</a></li>';
+  }).join('')
   +'</ul></div>':'';
  if(yta.innerHTML!==html)yta.innerHTML=html;
 }
