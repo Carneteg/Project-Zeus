@@ -586,6 +586,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 452 (rolltexterna, H5) byter källor i 415, 416 och 433, som basen inte har, och prövas på 433:s driftlika bas i
   # slutprovet (tests/db/rolltexter_452.sh).
   if [ "$(basename "$f")" = "452_rolltexter.sql" ]; then continue; fi
+  # 456 kräver 425–427 och 440. Provas i slutprovet rolltexter_452.sh.
+  if [ "$(basename "$f")" = "456_projektlardomar.sql" ]; then continue; fi
   # 399 (reconcile spärrar bara den berörda modellen; ett tekniskt fel förbrukar inget baslinjeförsök) ersätter 273:s
   # grind, 279:s interna grind och 386:s hantering; den kräver 386 som i drift och prövas på en egen driftlik bas
   # (tests/db/avstamning_399.sh, slutprov 399).

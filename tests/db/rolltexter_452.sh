@@ -142,3 +142,22 @@ mutera m2 "  select case when coalesce(p_kr, 0) >= zeus_obegransad_sek() then 'o
 mutera m3 "Databasen läser ditt svar och prövar formen och att varje belägg börjar med en tillåten sökväg." "Ditt svar är ett förslag som databasen prövar."
 mutera m4 "    || E'\\n\\nByggbudget kvar: ' || zeus_budget_text_452(zeus_byggplan_kvar(p_projekt))" "    || E'\\n\\nByggbudget kvar: ' || round(coalesce(zeus_byggplan_kvar(p_projekt), 0), 2) || ' kr.'"
 echo '452 OK: fyra mutationer fälls av självtestet'
+
+# 456 behöver 425, 426, 427 och 440 på samma bas. Återställ aldrig global läsning.
+inst "$DB" "$REPO/supabase/migrations/440_beslut_utfall.sql" '440 före 456'
+M456="$REPO/supabase/migrations/456_projektlardomar.sql"
+inst "$DB" "$M456" '456 gick inte att installera'
+for s in byggplan_repo_327:4 kallrepo_import_330:5 kritisk_planering_363:17 stoppad_omplanering_367:8 \
+         tekniskt_stopp_424:6 projektledare_agerar_425:8 teknisk_plan_426:7 omplanering_baslinje_427:6 \
+         beslut_utfall_440:5 projektlardomar_456:4; do
+  r=$(svit "$DB" "zeus_selftest_${s%:*}")
+  test "$r" = "${s#*:}/${s#*:}" || fel "456: $s gav $r"
+done
+$Q -d "$DB" -f "$DIR/projektlardomar_456.sql"
+schema "$DB" >"$TMP/med456.sql"
+inst "$DB" "$REPO/supabase/rollback/456_projektlardomar.sql" 'återställning av 456'
+$Q -d "$DB" -f "$DIR/projektlardomar_456.sql"
+inst "$DB" "$M456" 'ominstallation av 456'
+schema "$DB" >"$TMP/igen456.sql"
+diff -q "$TMP/med456.sql" "$TMP/igen456.sql" || fel '456: olika schema efter ominstallation'
+echo '456 OK: projektisolering, tio sviter, återställning utan global läsning och ominstallation'

@@ -53,6 +53,10 @@ def ordning(repo):
 EFTER = {"372": "376", "407": "410", "424": "407", "427": "424"}
 
 
+# 456 behöver 427 och fungerar även med 447:s uppdaterade självtester.
+EFTER["456"] = "447" if "447" in EFTER else "427"
+
+
 def _nummer(rad):
     namn = os.path.basename(rad)
     return namn[:3] if re.match(r"^[0-9]{3}_", namn) else None
