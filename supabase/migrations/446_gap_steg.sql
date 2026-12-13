@@ -63,7 +63,9 @@ $plan$  summa := zeus_byggplan_kontroll(p_delar);
   perform zeus_gap_steg_446(p_projekt, case when p_task is not null then p_delar end, p_delar);$plan$);
   -- Läs steget från den låsta planens del med samma nr, aldrig från modellsvar.
   execute replace(o, '    ny := jsonb_strip_nulls(jsonb_build_object(',
-$del$    perform zeus_gap_steg_446(pl.project_id, pl.delar, jsonb_build_array(gammal));
+$del$    if exists (select 1 from jsonb_array_elements(pl.delar) x where x ? 'gap_steg') then
+      perform zeus_gap_steg_446(pl.project_id, pl.delar, jsonb_build_array(gammal));
+    end if;
     ny := jsonb_strip_nulls(jsonb_build_object(
       'gap_steg', gammal -> 'gap_steg',$del$);
 end $install446$;
@@ -92,7 +94,7 @@ begin
   ok := md5(pg_get_functiondef('public.zeus_byggplan_foresla(uuid,jsonb,text,uuid)'::regprocedure))
           = 'ca9d927dc3df272f2509d06bff1c47cd'
     and md5(pg_get_functiondef('public.zeus_byggdel_omplanera(uuid,uuid,jsonb)'::regprocedure))
-          = '8cfaf6561790d5995f2bb138b94443e3';
+          = '81608bd7f6bf88d82e1b71ed67d0b91c';
   detalj := '211/250'; return next;
 end $fn$;
 revoke all on function public.zeus_selftest_gap_steg_446() from public, anon, authenticated, service_role;

@@ -80,3 +80,40 @@ set local session authorization authenticator;
 set local request.jwt.claims='{"role":"authenticated","email":"tobias.carneteg@gmail.com"}';
 select pg_temp.profil446();
 rollback;
+
+begin;
+do $prov$
+declare
+  o text := pg_get_functiondef('public.zeus_selftest_kallatkomst_250()'::regprocedure);
+  f text;
+begin
+  -- En äldre godkänd plan får en profil först efter godkännandet.
+  -- Fall 6 i 250 kör OMPLANERA och verifierar händelse, del och order.
+  f := replace(o, '    -- 6. En omplanering',
+$profil$    perform set_config('request.jwt.claims',owner_claims,true);
+    perform set_config('zeus.forstaelse_fn','1',true);
+    insert into zeus_malprofil(project_id,version,profil,gap,kalla)
+      values(p,1,'{}','[{"nr":3}]','agare');
+    perform set_config('zeus.forstaelse_fn','',true);
+    perform set_config('request.jwt.claims','',true);
+    if (zeus_startprofil_332(p)).id is null or not exists (
+      select 1 from zeus_byggplaner b where b.id = pl and b.status = 'godkand'
+        and not exists (select 1 from jsonb_array_elements(b.delar) del where del ? 'gap_steg')
+    ) then raise exception '446: fel förutsättningar för äldre plan'; end if;
+    -- 6. En omplanering$profil$);
+  if f = o then raise exception '250:s profilfixtur saknas'; end if;
+  execute f;
+end $prov$;
+create function pg_temp.omplanera446() returns void language plpgsql security definer
+set search_path = public, pg_temp as $prov$
+declare antal int; fel text;
+begin
+  select count(*), string_agg(test || ': ' || coalesce(detalj,'?'), '; ') filter (where ok is not true)
+    into antal,fel from zeus_selftest_kallatkomst_250();
+  if antal <> 15 or fel is not null then raise exception '250 med profil (%): %', antal, fel; end if;
+end $prov$;
+revoke all on function pg_temp.omplanera446() from public;
+grant execute on function pg_temp.omplanera446() to authenticator;
+set local session authorization authenticator;
+select pg_temp.omplanera446();
+rollback;
