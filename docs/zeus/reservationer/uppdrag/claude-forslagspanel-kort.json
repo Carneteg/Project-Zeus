@@ -14,5 +14,5 @@
   "kraver_tobias": "Nej: ingen migration, ingen styrfil; bara läsning av en tabell som ägaren redan får läsa.",
   "lage": "Påbörjad 2026-12-13 efter att 450 kom i drift 06:10 UTC.",
   "gren": "claude/forslagspanel-kort",
-  "pr": null
+  "pr": 1539
 }
