@@ -124,6 +124,10 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
     { id: 'ko-2', kalla: 'Beslut', rubrik: 'Osäker', osaker: true, lankar: [] },
   ] });
   assert.deepEqual(kort.map((k) => k.rubrik), ['Godkänn planen', '2 tekniska ändringar i databasen väntar på ditt ja'], 'drift-ja blir ett kort, osäkra visas inte');
+  const grupp = kort.find((k) => k.id === 'drift-grupp');
+  assert(grupp && grupp.ja === null && grupp.nej === null && !/383/.test(grupp.gor), 'gruppkortet ärver inte första migrationens ja/nej eller gör-text');
+  assert.equal(api.lugnKortLista({ beslut: [null, { id: 'x', kalla: 'Beslut', rubrik: 'A' }] }).length, 1, 'null-rader hoppas över');
+  assert.equal(api.lugnModeller([null, { provider: 'openai', status: 'ok', created_at: new Date(NU - 1000).toISOString() }], NU).length, 1, 'null-rader i loggen hoppas över');
   assert.equal(api.lugnHalsa(null).lage, 'okand', 'okänd källa är aldrig "mår bra"');
   assert.equal(api.lugnHalsa({ halsa: { regler: [{ lage: 'gron' }] }, drift: { delar: [{ del: 'worker', lage: 'ok' }] } }).lage, 'ok');
   assert.equal(api.lugnHalsa({ halsa: { regler: [{ lage: 'rott', rubrik: 'Nattpasset' }] }, drift: { delar: [{ del: 'worker', lage: 'ok' }] } }).lage, 'tillsyn');

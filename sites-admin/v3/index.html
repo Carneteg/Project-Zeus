@@ -16408,6 +16408,7 @@ async function lugnLasModeller(){
 function lugnModeller(rader,nu){
  const per=new Map();
  for(const r of rader||[]){
+  if(!r)continue;
   const t=Date.parse(r.created_at);
   let m=per.get(r.provider);
   if(!m){const [namn,farg]=LUGN_MODELL[r.provider]||[r.provider,8];m={provider:r.provider,namn,farg,senast:-Infinity,modell:null,aktiv:false,dygn:0};per.set(r.provider,m);}
@@ -16437,11 +16438,13 @@ function idagJustNuHtml(rader,nu){
 // ---- Att göra: en fråga i taget ----
 // Flera "Migration N väntar på ditt ja" blir ett kort, så att samma sorts fråga inte tar fyra platser.
 function lugnKortLista(b){
- const rader=b&&Array.isArray(b.beslut)?b.beslut.filter(r=>!r.osaker):[];
+ const rader=b&&Array.isArray(b.beslut)?b.beslut.filter(r=>r&&!r.osaker):[];
  const drift=rader.filter(r=>r.kalla==='Drift-ja'),ovriga=rader.filter(r=>r.kalla!=='Drift-ja');
  const kort=ovriga.map(r=>({...r,grupp:null}));
  if(drift.length===1)kort.push({...drift[0],grupp:null});
- else if(drift.length>1)kort.push({...drift[0],id:'drift-grupp',grupp:drift,
+ else if(drift.length>1)kort.push({...drift[0],id:'drift-grupp',grupp:drift,ja:null,nej:null,
+  // drift[0]:s gör-text nämner bara den första migrationens nummer; gruppen får en allmän text. Länken (DRIFT_JA.json) är densamma för alla.
+  gor:'Läs varje migrations SQL och svara i chatten: "ja <nummer> <de första 8 tecknen i SQL-filens sha256>", en rad per migration.',
   rubrik:drift.length+' tekniska ändringar i databasen väntar på ditt ja',
   beskrivning:'Det är ändringar i Zeus egen databas. Var och en står under Detaljer.'});
  return kort;
@@ -16496,7 +16499,7 @@ function idagProjektHtml(kalla){
  const p=kalla&&!kalla.reserv&&Array.isArray(kalla.projekt)?kalla.projekt:null;
  if(p===null)return h+'<p class="dampad" role="status">Projektens läge är okänt'+(kalla?.reserv?' ('+esc(AL_RESERV_TEXT)+')':'')+'. <a href="#portfolj">Öppna Projekt →</a></p></section>';
  if(!p.length)return h+'<p class="tom">Inga aktiva projekt i källan.</p><p><a href="#portfolj">Öppna Projekt →</a></p></section>';
- h+='<ul class="idag-projekt lugn-projekt">'+p.map(x=>{
+ h+='<ul class="idag-projekt lugn-projekt">'+p.filter(Boolean).map(x=>{
   const lage=(typeof LAGE_LAGEN==='object'&&LAGE_LAGEN[x.lage])||['okänt',''];
   const namn=String(x.projekt||'Projekt med okänt namn').split(':')[0];
   return '<li data-idag-projekt="'+esc(x.project_id)+'"><div class="lugn-projekt-rad"><a href="#projektsida/'+esc(x.project_id)+'"><b>'+esc(namn)+'</b></a>'
