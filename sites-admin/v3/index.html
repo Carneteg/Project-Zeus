@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
-<style id="v3-tokens">/* Kommandobryggan v3: enda tokenkällan. Ljust och mörkt tema via light-dark(); sidan följer systemet.
+<style id="v3-tokens">/* Kommandobryggan v3: enda tokenkällan. Ljust och mörkt tema via light-dark(); ljust är standard (47a-tema.js).
    Designen följer "Zeus just nu" (Tobias 2026-11-02: "varför använder vi inte detta som design nu?"):
    fyra färger återkommer – du (orange: allt som väntar på ditt ja), Zeus · systemet (blålila),
    molnet (blått: Växeln och byggena) och projekten (grön). Ljust tema har varma, papperslika ytor
@@ -5969,7 +5969,7 @@ document.addEventListener('submit',e=>{const f=e.target?.closest?.('form[data-in
 // mörkt (mörkblått) eller följ systemet. Valet sätter data-theme på
 // <html>, som 00-tokens.css översätter till color-scheme, så att alla light-dark()-tokens följer med.
 // Valet är en bekvämlighet per tittare och sparas bara i den här webbläsaren (localStorage); går lagringen
-// inte att läsa eller skriva gäller systemets tema. Skriptet i <head> (layout.html) läser samma nyckel innan
+// inte att läsa eller skriva gäller ljust tema. Skriptet i <head> (layout.html) läser samma nyckel innan
 // sidan ritas, så att sidan inte blinkar i fel tema.
 const TEMA_NYCKEL='zeus.tema';
 const TEMAN=[['ljus','Ljust (standard)'],['mork','Mörkt (mörkblått)'],['system','Följ systemet']];

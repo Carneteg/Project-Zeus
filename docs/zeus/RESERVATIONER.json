@@ -2392,9 +2392,9 @@
       "klart": "build.mjs --check, alla klientprov och webbläsarproven i kontrakt.yml gröna; Kommandobryggan öppnar ljust utan sidorad på Zeus-nivå.",
       "beroenden": "Bygger på #1553 (mergad).",
       "kraver_tobias": "Nej (sites-admin är BK-A, ingen migration).",
-      "lage": "PR öppnas. Återstår: fristående granskning på exakt head, grön CI, merge (BK-A).",
+      "lage": "PR #1559. Återstår: fristående granskning på exakt head, grön CI, merge (BK-A).",
       "gren": "claude/lugn-utseende-2026-12-13",
-      "pr": null
+      "pr": 1559
     }
   ]
 }

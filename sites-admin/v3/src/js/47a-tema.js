@@ -4,7 +4,7 @@
 // mörkt (mörkblått) eller följ systemet. Valet sätter data-theme på
 // <html>, som 00-tokens.css översätter till color-scheme, så att alla light-dark()-tokens följer med.
 // Valet är en bekvämlighet per tittare och sparas bara i den här webbläsaren (localStorage); går lagringen
-// inte att läsa eller skriva gäller systemets tema. Skriptet i <head> (layout.html) läser samma nyckel innan
+// inte att läsa eller skriva gäller ljust tema. Skriptet i <head> (layout.html) läser samma nyckel innan
 // sidan ritas, så att sidan inte blinkar i fel tema.
 const TEMA_NYCKEL='zeus.tema';
 const TEMAN=[['ljus','Ljust (standard)'],['mork','Mörkt (mörkblått)'],['system','Följ systemet']];
