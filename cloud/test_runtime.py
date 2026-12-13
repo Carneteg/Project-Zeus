@@ -196,6 +196,9 @@ class RuntimeTests(unittest.TestCase):
                         # så att QA:s och supportens egna regler för saknade uppgifter gäller.
                         for ord_ in ('antagande', 'en mening', 'ägaren'):
                             self.assertNotIn(ord_, tillagg)
+                        # H5 F5: rollpaketet är inget styrkontrakt (247); texten säger vad det är.
+                        self.assertNotIn('styrkontrakt', tillagg)
+                        self.assertIn('Rollpaketet överst kommer från Zeus databas, med sin sha256', tillagg)
                     else:
                         self.assertNotIn(m.ROLL_BESKED.format(id=pid), tillagg)
                     for annat in {a, b, ide} - {pid}:

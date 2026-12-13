@@ -986,7 +986,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
               sandbox=pb.run_in_sandbox, run=subprocess.run, sleep=time.sleep, forbedom=None,
               bevis=bv.skarmdumpar, automerge=True, branch=None, github=None, vakt=None, orderfil_i_pr=True,
               ws_factory=pb.Arbetskatalog, tak_max_min=None, ci_timeout=CI_VANTA_S, prov=None, importkontext=None,
-              granskarfamiljer=None, publicering=None, granskning_rad=False):
+              granskarfamiljer=None, publicering=None, granskning_rad=False, betallank=None):
     """Hela ordern. Returnerar ett utfall {'steg', 'ok', 'text', ...}. Kastar ByggFel när ordern
     inte kunde lämnas in (då lämnas den tillbaka som planerad via uppdragets fel).
 
@@ -1116,7 +1116,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             return '\n\n'.join(fel) or None
     byggare = vaxel_factory(order['klass'], 'zeus_projektbygge_v1')
     utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare, tak=tak, skydd=skydd,
-                     brief=order['brief'], journal=journal, importkontext=imp, provkontroll=provkontroll)
+                     brief=order['brief'], journal=journal, importkontext=imp, provkontroll=provkontroll,
+                     # 13/12: betallänken bara i projektvägen (inte import eller självbygge).
+                     betallank=betallank if imp is None and automerge else None)
     historik.update({'steg': utfall['varv'], 'verktyg': utfall.get('verktyg') or {},
                      'mjuk_varning': utfall.get('mjuk_varning')})
     if utfall.get('prov_nekad'):
@@ -1481,9 +1483,11 @@ def kor_korning(env=None, *, make_client=None, forbered, version):
                                 prompt_version=prompt_version)
             def forbedom(o, ws):
                 return fbm.forbedom(o, ws, vaxel_factory('klassa', fbm.PROMPT_VERSION), db)
+            betallank = pb.stripe_betallank(env['SUPABASE_URL'].strip(), env['SUPABASE_SERVICE_ROLE_KEY'].strip(),
+                                            order['task_id'])
             with tempfile.TemporaryDirectory(prefix='zeus-bygg-') as tmp:
                 res = run_order(order, db=db, vaxel_factory=vaxel_factory, workroot=tmp,
-                                run_id=run_id, forbedom=forbedom, **extra)
+                                run_id=run_id, forbedom=forbedom, betallank=betallank, **extra)
             if res.get('verifieringsarbete') == 'reservgranskare_saknas':
                 utfall, orsak, code = 'misslyckad', 'reservgranskare_saknas', 1
             db.avsluta_uppdrag(order['task_id'], code == 0, res['text'])
