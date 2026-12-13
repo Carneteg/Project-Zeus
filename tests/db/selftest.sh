@@ -781,6 +781,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   applicera "$f"
   if [ "$(basename "$f")" = "376_leveranskvitto.sql" ]; then prov376_ater; fi
   if [ "$(basename "$f")" = "377_projektledare.sql" ]; then prov377_ater; fi
+  # 451 (kostnad per godkänt resultat, H6): vyn räknar rätt på egna rader, i en transaktion som rullas tillbaka.
+  if [ "$(basename "$f")" = "451_kostnad_per_godkand.sql" ]; then
+    $Q -d "$DB" -c 'begin' -f "$DIR/kostnad_451.sql" -c 'rollback'
+  fi
   if [ "$(basename "$f")" = "274_riskbaserad_kvalitet.sql" ]; then
     $Q -d "$DB" -f "$DIR/kvitto_motsagt_274.sql"
   fi
