@@ -1,0 +1,18 @@
+{
+  "id": "claude-agarlage-tid-454",
+  "vad": "Rättning (migration 454): Kommandobryggans ägarläge (rpc/zeus_agarlage) blir klart inom API:ts tidsgräns på 8 s igen.",
+  "kedjesteg": "felsökning på Tobias fråga 2026-12-13 17:16 svensk tid (cirkeldiagram och aktiviteter i Kommandobryggan)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/454_agarlage_inom_tidsgransen.sql, supabase/migrations/vantar/454.json, supabase/rollback/454_agarlage_inom_tidsgransen.sql, tests/db/agarlage_tid_454.sh, tests/test_migration_454.py, tests/db/selftest.sh (slutprov 454), docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py (454 hoppas), docs/zeus/reservationer/migrationer/454.json, denna fil",
+  "klart": "PR mergad, 454 i drift med självtest 3/3, rpc/zeus_agarlage svarar 200 i Kommandobryggan och kvitto mergat.",
+  "beroenden": [
+    "341 och 420 i drift"
+  ],
+  "kraver_tobias": "Nej: ingen C-lista, ingen destruktiv SQL (cron.job_run_details rörs inte); stående drift-ja (AUTONOMI.md, Ändring 2026-12-07).",
+  "lage": "Påbörjad 2026-12-13 16:20 UTC. rpc/zeus_agarlage gav 500 efter 8 s i edge-loggen sedan minst 2026-12-12 02:00 UTC.",
+  "gren": "claude/agarlage-tidsgrans-454",
+  "pr": null
+}

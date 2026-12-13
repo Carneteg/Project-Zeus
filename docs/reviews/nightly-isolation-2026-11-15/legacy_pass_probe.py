@@ -373,6 +373,12 @@ def main():
                 # stops here. It does not touch the three legacy consumers measured here. It is tested on the same
                 # base (tests/db/forslagspanel_450.sh).
                 continue
+            if number == 454:
+                # 454 (the owner state within the API time limit) rewrites 341's zeus_halsa_cron_jobb and 420's
+                # zeus_agarlage with an md5 check and requires 420 (skipped above), so its check at the top stops here.
+                # It does not touch the three legacy consumers measured here. It is tested on 420's production-shaped
+                # base (tests/db/agarlage_tid_454.sh).
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path
