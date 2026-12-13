@@ -39,8 +39,10 @@ rader() { $Q -At -d "$1" -c "select (select count(*) from zeus_agarbeslut) || ':
 # Ägarens svar i en transaktion som rullas tillbaka: transaktionens nu() byts mot en fast text (hälsan och källan stämplar
 # med nu()), och ddl-vaktens ärenden räknas inte (varje installation i provet ger ett nytt ärende "Schemaändring utanför
 # driftflödet").
+# Ägarens inloggning tas ur 420:s beteendeprov, så att adressen inte står i ännu en fil.
+AGARE_CLAIMS=$(grep -o "set_config('request.jwt.claims', '{\"role\":\"authenticated\",\"email\":\"[^\"]*\"}'" "$P420" | tail -1 | sed "s/^set_config('request.jwt.claims', '//; s/'\$//")
 agarsvar() { printf '%s\n' 'begin;' 'delete from zeus_arende where kalla = '"'ddl_vakt'"';' \
-  "select set_config('request.jwt.claims', '{\"role\":\"authenticated\",\"email\":\"tobias.carneteg@gmail.com\"}', true) \\g /dev/null" \
+  "select set_config('request.jwt.claims', '$AGARE_CLAIMS', true) \\g /dev/null" \
   "select md5(replace((zeus_agarlage() - 'genererad_at')::text, to_jsonb(now())::text, '\"nu\"'));" 'rollback;' \
   | PGOPTIONS="-c client_min_messages=warning" $Q -At -d "$1"; }
 halsa() { $Q -At -d "$1" -c "select md5(replace(coalesce(jsonb_agg(to_jsonb(h) order by h.ordning, h.regel)::text, ''), to_jsonb(now())::text, '\"nu\"')) from zeus_halsa h"; }
