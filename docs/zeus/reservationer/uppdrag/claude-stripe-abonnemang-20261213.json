@@ -10,7 +10,7 @@
   "klart": "453 i drift med självtest 4/4; Edge Function stripe driftsatt med invoice.paid i webhookens händelser.",
   "beroenden": "083 och 089 i drift.",
   "kraver_tobias": "Ja: merge (C-listade filer) och summabundet drift-ja för 453 (betalningar).",
-  "lage": "PR öppnas 2026-12-13.",
+  "lage": "PR #1546 öppnad 2026-12-13 (utkast).",
   "gren": "claude/stripe-abonnemang-453",
-  "pr": null
+  "pr": 1546
 }
