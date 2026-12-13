@@ -7,11 +7,11 @@
   "reserv": "codex",
   "status": "pågår",
   "skrivomrade": "sites-admin/v3/src/js/67-produktforslag.js, sites-admin/v3/src/css/11-produktforslag.css, sites-admin/v3/index.html (byggd), sites-admin/test-v3-produktforslag.cjs, contracts/sites-access.json, tests/test_contracts.py, docs/zeus/FORSLAGSPANEL.md (steg 3), denna fil",
-  "klart": "PR mergad efter GODKÄNN och grön CI.",
+  "klart": "PR mergad på Tobias mergebeslut efter GODKÄNN och grön CI.",
   "beroenden": [
     "450 i drift"
   ],
-  "kraver_tobias": "Nej: ingen migration, ingen styrfil; bara läsning av en tabell som ägaren redan får läsa.",
+  "kraver_tobias": "Ja: Tobias mergebeslut (BK-C), eftersom contracts/sites-access.json ligger på C-listan (merge_vakt.py räknar hela contracts/). Ingen migration och ingen styrfil.",
   "lage": "Påbörjad 2026-12-13 efter att 450 kom i drift 06:10 UTC.",
   "gren": "claude/forslagspanel-kort",
   "pr": 1539
