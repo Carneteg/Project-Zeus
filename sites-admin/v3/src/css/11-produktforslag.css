@@ -27,3 +27,9 @@
 .projekt-genvag{font-size:.9em;color:var(--lank);padding-left:6px}
 .projekt-genvag::before{content:"↳ ";color:var(--dampad)}
 .projekt-genvag[aria-current="page"]{text-decoration:underline}
+/* Förslagspanelen (450): raden och fynden under Detaljer. */
+.pfo-panel-detaljer ul{list-style:none;padding:0;margin:6px 0 0}
+.pfo-panel-detaljer li{padding:6px 0;border-top:1px solid var(--kant)}
+.pfo-allvar{display:inline-block;font-size:12px;font-weight:600;padding:1px 6px;border-radius:var(--radie-s);border:1px solid var(--kant)}
+.pfo-allvar.fel{color:var(--fel);background:var(--fel-bg)}
+.pfo-allvar.varning{color:var(--varning);background:var(--varning-bg)}

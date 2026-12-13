@@ -20,7 +20,7 @@ function setup({tabeller={},fel={},aktiv=true,rpcSvar={},rpcFel=null,bekrafta=tr
  const vy={_h:'',get innerHTML(){return this._h;},set innerHTML(v){this._h=v;for(const k of Object.keys(rutor))delete rutor[k];for(const m of v.matchAll(/<textarea id="([^"]+)"/g))rutor[m[1]]={id:m[1],value:''};},
   querySelector:sel=>rutor[sel.replace(/^#/,'')]||null};
  const data={zeus_produktforslag:[forslag()],zeus_produktforslag_fraga:[fraga()],zeus_agarnotis:[{id:'44444444-4444-4444-8444-444444444444',project_id:pid,typ:'forslag_klart',text:'Produktförslag version 2 väntar på ditt svar',ref_id:f2,skapad_at:'2026-12-08T08:00:00Z',last_at:null}],
-  zeus_installningar:[{nyckel:'produktforslag.aktiv',varde:aktiv}],...tabeller};
+  zeus_installningar:[{nyckel:'produktforslag.aktiv',varde:aktiv}],zeus_forslagspanel_fynd_450:[],...tabeller};
  const fran=t=>{const q={_t:t};for(const m of ['select','eq','is','order','limit'])q[m]=()=>q;q.then=(res,rej)=>Promise.resolve(fel[t]?{data:null,error:fel[t]}:{data:data[t],error:null}).then(res,rej);return q;};
  const c=vm.createContext({document:{addEventListener:(k,fn)=>listeners[k]=fn},esc:s=>String(s).replace(/[&<>"']/g,ch=>'&#'+ch.charCodeAt(0)+';'),
   tid:s=>s?String(s):'',kr:v=>v+' kr',$:id=>id==='vy'?vy:null,confirm:q=>{confirms.push(q);return bekrafta;},aktuellRutt:{id:rutt},valtProjekt:null,
@@ -151,6 +151,22 @@ module.exports=(async()=>{
  x=setup({tabeller:{zeus_produktforslag:[forslag({vad:ond+' sida',for_vem:ond,funktioner:[ond],krav:[{text:ond,matt:ond}],team:[{roll:'pm',rad:ond}]})],zeus_produktforslag_fraga:[fraga({fraga:ond+' fråga',varfor:ond})]}});
  await vm.runInContext('vyProduktforslag',x.c)(pid);
  for(const flik of ['forslaget','team','mockup','beslut']){vm.runInContext("pfoFlik='"+flik+"';pfoRita()",x.c);assert.doesNotMatch(x.vy.innerHTML,/<img src=x/,flik);}
- console.log('test-v3-produktforslag: ok (rendering, mockup bara https, frågesvar, beslut med exakt version, nekade fall, notiser, tillstånd, escaping)');
+ // Förslagspanelen (450): raden räknar bara den visade versionens fynd, stopp först under Detaljer; före 450 ingen rad,
+ // ett läsfel är okänt, inga fynd sägs som inga fynd, och fyndens text escapas.
+ const fynd=(o={})=>({forslag_id:f2,provider:'openai',lins:1,nr:1,avsnitt:'K1',citat:'Tre platser visas',typ:'krav_gar_inte_att_prova',allvar:'viktig',fraga:'Vilket prov räknar platserna?',skugga:true,skapad_at:'2026-12-13T08:00:00Z',...o});
+ x=setup({tabeller:{zeus_forslagspanel_fynd_450:[fynd(),fynd({provider:'deepseek',nr:1,allvar:'stopp',typ:'byggbarhet',fraga:'Var finns provdatan?'}),fynd({provider:'deepseek',nr:2,allvar:'rad',fraga:'Räcker tre?'}),fynd({forslag_id:f1,allvar:'stopp',fraga:'Gammal version'})]}});
+ await vm.runInContext('vyProduktforslag',x.c)(pid);h=x.vy.innerHTML;
+ assert.match(h,/Förslagspanelen<\/h3><p class="pfo-panel">2 modeller gav 3 fynd för version 2: 1 stopp, 1 viktigt, 1 råd\./);
+ assert.match(h,/Skuggläge: projektledaren och EM har inte sett fynden/);assert.match(h,/<details class="pfo-panel-detaljer"><summary>Detaljer<\/summary>/);
+ assert.ok(h.indexOf('Var finns provdatan?')<h.indexOf('Vilket prov räknar platserna?')&&h.indexOf('Vilket prov räknar platserna?')<h.indexOf('Räcker tre?'));
+ assert.match(h,/kravet går inte att pröva · avsnitt K1/);assert.doesNotMatch(h,/Gammal version/);
+ x=setup();await vm.runInContext('vyProduktforslag',x.c)(pid);assert.match(x.vy.innerHTML,/Inga fynd från panelen för version 2 än/);
+ x=setup({fel:{zeus_forslagspanel_fynd_450:{code:'42P01',message:'relation does not exist'}}});await vm.runInContext('vyProduktforslag',x.c)(pid);
+ assert.doesNotMatch(x.vy.innerHTML,/Förslagspanelen/);assert.match(x.vy.innerHTML,/Produktförslag version 2/);
+ x=setup({fel:{zeus_forslagspanel_fynd_450:{code:'500',message:'timeout'}}});await vm.runInContext('vyProduktforslag',x.c)(pid);
+ assert.match(x.vy.innerHTML,/Panelens fynd kunde inte läsas\. Läget är okänt, inte tomt/);
+ x=setup({tabeller:{zeus_forslagspanel_fynd_450:[fynd({fraga:ond,citat:ond,avsnitt:ond,provider:ond,typ:ond,allvar:ond})]}});
+ await vm.runInContext('vyProduktforslag',x.c)(pid);assert.doesNotMatch(x.vy.innerHTML,/<img src=x/);
+ console.log('test-v3-produktforslag: ok (rendering, mockup bara https, frågesvar, beslut med exakt version, nekade fall, notiser, tillstånd, escaping, förslagspanelen)');
 })();
 if(require.main===module)module.exports.catch(err=>{console.error(err);process.exitCode=1;});
