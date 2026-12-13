@@ -236,6 +236,19 @@ class Package699(unittest.TestCase):
         self.assertIn('changed trigger definition', recovery['query'])
         self.assertNotRegex(recovery['query'].lower(), r'\b(?:delete|truncate)\b')
 
+    def test_454_engangsrattning_har_hashbundet_lasprov(self):
+        # 454 skapar inget eget självtest; paketet ger ett rollbackbundet läsprov utan att SQL-filen (och drift-ja:t) ändras.
+        status = json.loads((ROOT / 'supabase/migrations/STATUS.json').read_text(encoding='utf-8'))
+        status['i_drift'] = [n for n in status.get('i_drift') or [] if n != '454']
+        status['ej_i_drift'] = sorted(set(status.get('ej_i_drift') or []) | {'454'})
+        plan = z.forbered(['454'], status=status)[0]
+        self.assertEqual(plan['sha256'], 'b64d4da912bb32b944f46a1e181f085bc1bfb9a349ad3ad4f21361f988a3887d')
+        self.assertEqual(plan['kraver'], ['431', '433'])
+        self.assertEqual(plan['sjalvtester'], ['zeus_selftest_pro_forslag_454'])
+        self.assertEqual(plan['antal'], {'zeus_selftest_pro_forslag_454': 3})
+        self.assertFalse(z.transaktionskontroll(plan['testtext']))
+        self.assertNotRegex(plan['testtext'].lower(), r'\b(?:insert|update|delete|truncate|session\s+authorization)\b')
+
     def test_budget_fixture_285_runs_all_26_cases_and_preserves_approved_271(self):
         # Paketets koppling prövas oavsett om 285 redan hunnit i drift: förbered
         # stannar annars på att numret står under i_drift i STATUS.json.
