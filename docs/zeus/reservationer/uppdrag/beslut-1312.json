@@ -1,0 +1,16 @@
+{
+  "id": "beslut-1312",
+  "vad": "Isolerat K6-underlag i separat privat repo. Ingen ändrad drift eller styrning här.",
+  "kedjesteg": "K6",
+  "byggare": "codex",
+  "granskare": "fristående underagent OpenAI",
+  "reserv": "claude",
+  "status": "oppen",
+  "skrivomrade": "Privat ägarprotokoll, egen post 13/12",
+  "klart": "Prov och granskad PR i respektive repo, effekt kvitteras separat.",
+  "beroenden": "Inga för isolerat prov",
+  "kraver_tobias": "Enligt gällande grindar",
+  "lage": "Privat PR 1 granskad på 69a619a5. Följ ordinarie mergegrindar i det repot.",
+  "gren": "codex/beslut-1312",
+  "pr": null
+}

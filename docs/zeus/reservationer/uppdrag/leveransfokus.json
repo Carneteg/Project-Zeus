@@ -1,0 +1,16 @@
+{
+  "id": "leveransfokus",
+  "vad": "Skrivfri avstämning av leveransbevis per plandel och projekt.",
+  "kedjesteg": "K6",
+  "byggare": "codex",
+  "granskare": "fristående underagent OpenAI",
+  "reserv": "claude",
+  "status": "oppen",
+  "skrivomrade": "scripts/prov/orderutfall.sql, tests/test_orderutfall.py, egna reservationer och överlämningar",
+  "klart": "Prov godkända, därefter separat avläsning med behörighet.",
+  "beroenden": "Inga för isolerat prov",
+  "kraver_tobias": "Enligt gällande grindar",
+  "lage": "Under arbete",
+  "gren": "codex/leveransfokus",
+  "pr": null
+}
