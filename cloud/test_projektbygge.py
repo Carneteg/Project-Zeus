@@ -397,6 +397,11 @@ class Byggaren(unittest.TestCase):
         self.assertEqual([a['namn'] for a in anrop], ['Abo', 'Fel', 'Fel'])
         self.assertEqual(anrop[0]['intervall'], 'manad')
         self.assertEqual(u['verktyg']['betallank'], 7)
+        lankar = {}
+        self.assertIn('3–80', pb._betallank(lank, {'namn': 'Ab', 'pris_sek': 49}, lankar))
+        self.assertIn('5 och 50000', pb._betallank(lank, {'namn': 'Abo', 'pris_sek': 4}, lankar))
+        self.assertIn('beskrivning', pb._betallank(lank, {'namn': 'Abo', 'pris_sek': 49, 'beskrivning': {'x': 1}}, lankar))
+        self.assertEqual(lankar, {})
 
     def test_betallank_bara_i_projektvagen_i_molnbygget(self):
         src = (Path(__file__).resolve().parents[1] / 'cloud/projektpr.py').read_text(encoding='utf-8')

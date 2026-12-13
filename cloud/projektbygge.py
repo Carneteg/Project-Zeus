@@ -477,7 +477,8 @@ BETALLANK_TOOL = {
     'name': 'betallank',
     'description': ('Skapa projektets betallänk i Stripe (kräver mandatet salja). Ger en https-länk till Stripe '
                     'som köpknappen ska gå till. Samma namn, pris och intervall ger samma länk inom bygget. '
-                    'Hitta inte på en länk själv. intervall manad gör ett månadsabonnemang.'),
+                    'Hitta inte på en länk själv. intervall manad ger ett månadsabonnemang när Zeus Stripe-väg stöder det; '
+                    'annars blir det ett engångspris.'),
     'input_schema': {'type': 'object', 'properties': {
         'namn': {'type': 'string'}, 'pris_sek': {'type': 'number'}, 'beskrivning': {'type': 'string'},
         'intervall': {'type': 'string', 'enum': ['engang', 'manad']}},
@@ -912,11 +913,14 @@ def _betallank(betallank, args, lankar):
     """Samma namn, pris och intervall ger samma svar inom bygget; högst MAX_BETALLANKAR anrop till Stripe
     (även nekade räknas, så att en loop inte når Stripe gång på gång). Nyckeln None håller antalet."""
     args = args if isinstance(args, dict) else {}
-    if not _text(args.get('namn'), 1, 200):
-        return 'nekad: namn saknas'
+    # Samma gränser som Edge Function stripe (namn 3–80 tecken, pris 5–50000 kr), så att ett nej inte tar ett anrop.
+    if not _text(args.get('namn'), 3, 80):
+        return 'nekad: namn ska vara 3–80 tecken'
     pris = args.get('pris_sek')
-    if isinstance(pris, bool) or not isinstance(pris, (int, float)) or not 1 <= pris <= 100000:
-        return 'nekad: pris_sek ska vara ett tal mellan 1 och 100000'
+    if isinstance(pris, bool) or not isinstance(pris, (int, float)) or not 5 <= pris <= 50000:
+        return 'nekad: pris_sek ska vara ett tal mellan 5 och 50000'
+    if args.get('beskrivning') is not None and not _text(args.get('beskrivning'), 0, 500):
+        return 'nekad: beskrivning ska vara text, högst 500 tecken'
     intervall = args.get('intervall') or 'engang'
     if intervall not in ('engang', 'manad'):
         return 'nekad: intervall ska vara engang eller manad'
