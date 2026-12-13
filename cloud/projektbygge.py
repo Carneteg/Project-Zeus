@@ -460,7 +460,8 @@ TOOLS = [
      'input_schema': {'type': 'object', 'properties': {'sammanfattning': {'type': 'string'}},
                       'required': ['sammanfattning']}},
     {'name': 'blockerad', 'description': 'Ordern går inte att bygga som den står. Avslutar bygget utan ändringar '
-                                         'och skickar orsaken till Zeus och ägaren. Saknas filer i repot som ordern '
+                                         'och skickar orsaken till Zeus, där projektledaren planerar om; ägaren får '
+                                         'ingen egen fråga om stoppet. Saknas filer i repot som ordern '
                                          'kräver: ange dem i saknade_filer (sökvägar i repot), så kör Zeus ordern '
                                          'igen när de finns på main.',
      'input_schema': {'type': 'object', 'properties': {

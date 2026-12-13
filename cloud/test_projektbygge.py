@@ -444,6 +444,13 @@ class Byggaren(unittest.TestCase):
         self.assertEqual(len(v.anrop), 1)
         self.assertNotIn('saknade_filer', u)
 
+    def test_h5_blockerad_lovar_inte_agaren_en_fraga(self):
+        # H5 F2: byggarens stopp går till projektledaren (424/427), som planerar om; ägaren får ingen egen fråga.
+        text = next(t['description'] for t in pb.TOOLS if t['name'] == 'blockerad')
+        self.assertNotIn('Zeus och ägaren', text)
+        self.assertIn('projektledaren planerar om', text)
+        self.assertIn('ägaren får ingen egen fråga om stoppet', text)
+
     def test_blockerad_med_saknade_filer(self):
         # 419: de saknade filerna följer med utfallet i normalform (arbetskatalogens regler, sorterade, unika).
         v = FakeVaxel([[tool('blockerad', 1, orsak='HaV-id:n och inspelade svar saknas i repot.',
