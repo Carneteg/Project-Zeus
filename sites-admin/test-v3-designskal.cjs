@@ -131,15 +131,17 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   api.renderMenu(api.routes.find(r => r.id === 'zeus'));
   assert(links(element('sekunderMeny').innerHTML).includes('#zeus/installningar'), 'settings remain reachable');
 
-  // Themes preserve explicit choice; returning to system clears it.
+  // Themes preserve explicit choice; light is the default (2026-12-13) and returning to it clears the choice.
+  assert.equal(api.themeRead(), 'ljus', 'light is the default');
   api.themeSet('mork');
   assert.equal(document.documentElement.dataset.theme, 'dark');
   assert.equal(storage.get('zeus.tema'), 'mork');
+  api.themeSet('system');
+  assert.equal(document.documentElement.dataset.theme, undefined);
+  assert.equal(storage.get('zeus.tema'), 'system');
   api.themeSet('ljus');
   assert.equal(document.documentElement.dataset.theme, 'light');
   assert.equal(api.themeRead(), 'ljus');
-  api.themeSet('system');
-  assert.equal(document.documentElement.dataset.theme, undefined);
   assert.equal(storage.has('zeus.tema'), false);
   click('#temaVaxla');
   assert.equal(document.documentElement.dataset.theme, 'dark', 'sidebar theme control switches to dark');

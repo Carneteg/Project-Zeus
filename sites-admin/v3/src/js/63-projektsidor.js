@@ -75,7 +75,10 @@ function prRailFranVantar(d){
 function prRailArProjekt(){return !!(aktuellRutt&&aktuellRutt.niva==='projekt');}
 function prRailSatKlasser(){
  const b=document.body;if(!b?.classList)return;
- b.classList.add('pr-rail-visa');
+ // Tobias 2026-12-13 (kort "Ja, båda"): sidoraden med färgprickar tas bort på Zeus-nivå; projekten nås via
+ // Projekt i menyn. På en projektsida står den kvar, utfälld med namn, för att byta mellan projekt.
+ if(!prRailArProjekt())prRailOpp=false;
+ b.classList.toggle('pr-rail-visa',prRailArProjekt());
  b.classList.toggle('pr-rail-skjut',prRailArProjekt());
  // Projektnivå alltid utfälld; Zeus styrs av prRailOpp.
  const opp=prRailArProjekt()||prRailOpp;
