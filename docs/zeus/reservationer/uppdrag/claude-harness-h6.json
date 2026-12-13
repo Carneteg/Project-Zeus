@@ -10,7 +10,7 @@
   "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI och databaskedja, mergad, i drift via zeus-drift-godkand med stående drift-ja och kvitto mergat.",
   "beroenden": [],
   "kraver_tobias": "Nej: inte C-listad, stående drift-ja (AUTONOMI.md, ändring 2026-12-07). Tobias ja till H1–H6 i planens ordning 2026-12-10 och \"Kör\" 2026-12-13.",
-  "lage": "Gren skapad 2026-12-13.",
+  "lage": "Gren skapad 2026-12-13, PR #1541.",
   "gren": "claude/harness-h6",
-  "pr": null
+  "pr": 1541
 }
