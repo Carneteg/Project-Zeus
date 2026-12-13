@@ -2,7 +2,7 @@
 // mandatet salja, och webhooken första gången. Anropas av exekveraren
 // (service_role). Webhookens hemlighet går direkt till Vault via databasen.
 import { callerRole } from "../nyckelkontroll/kontroll.ts";
-import { HANDELSER_TEXT, handelserForm, lankForm, prisForm, prisOk, produktForm, STRIPE_BAS, webhookForm } from "../_shared/stripe.ts";
+import { HANDELSER_TEXT, handelserForm, intervallOk, lankForm, prisForm, prisOk, produktForm, STRIPE_BAS, webhookForm } from "../_shared/stripe.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -33,11 +33,14 @@ async function stripe(key: string, path: string, body: string): Promise<Record<s
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json(405, { fel: "bara POST" });
   if (callerRole(req.headers.get("Authorization")) !== "service_role") return json(401, { fel: "bara exekveraren skapar betallänkar" });
-  let b: { task_id?: string; namn?: string; pris_sek?: number; beskrivning?: string };
+  let b: { task_id?: string; namn?: string; pris_sek?: number; beskrivning?: string; intervall?: unknown };
   try { b = await req.json(); } catch { return json(400, { fel: "inte JSON" }); }
   const pris = Number(b.pris_sek);
   if (!prisOk(pris)) return json(400, { fel: "priset ska vara 5–50 000 kr" });
   if (String(b.namn ?? "").trim().length < 3) return json(400, { fel: "namnet ska vara minst 3 tecken" });
+  // 453: utan intervall är det ett engångsköp som förut; manad ger ett månadsabonnemang.
+  const intervall = b.intervall ?? "engang";
+  if (!intervallOk(intervall)) return json(400, { fel: "intervall ska vara engang eller manad" });
   try {
     const l = await rpc("zeus_stripe_lage_for", { p_task: b.task_id }) as
       { projekt_id: string; webhook: string | null; webhook_handelser: string | null };
@@ -54,7 +57,7 @@ Deno.serve(async (req: Request) => {
       await rpc("zeus_stripe_webhook_handelser", { p_handelser: HANDELSER_TEXT });
     }
     const produkt = await stripe(key, "/products", produktForm(String(b.namn ?? ""), String(b.beskrivning ?? ""), l.projekt_id));
-    const price = await stripe(key, "/prices", prisForm(String(produkt.id), pris));
+    const price = await stripe(key, "/prices", prisForm(String(produkt.id), pris, intervall));
     const lank = await stripe(key, "/payment_links", lankForm(String(price.id), l.projekt_id));
     await rpc("zeus_projekt_erbjudande_spara", {
       p_task: b.task_id, p_namn: b.namn, p_pris_sek: pris, p_produkt: produkt.id, p_pris: price.id,

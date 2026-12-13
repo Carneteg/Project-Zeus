@@ -1,0 +1,8 @@
+{
+  "nummer": 453,
+  "agare": "claude",
+  "gren": "claude/stripe-abonnemang-453",
+  "pr": null,
+  "syfte": "Månadsabonnemang i Stripe (Elpriskollen Pro): förnyelser (invoice.paid) blir verifierade intäkter; Edge Function stripe skapar månadspris. Ersätter 089:s zeus_stripe_handelse efter md5-kontroll.",
+  "status": "reserverad"
+}

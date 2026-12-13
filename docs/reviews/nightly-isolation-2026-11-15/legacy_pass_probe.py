@@ -373,6 +373,11 @@ def main():
                 # stops here. It does not touch the three legacy consumers measured here. It is tested on the same
                 # base (tests/db/forslagspanel_450.sh).
                 continue
+            if number == 453:
+                # 453 (monthly subscriptions in Stripe) replaces 089's zeus_stripe_handelse after an md5 check of the
+                # production source. It does not touch the three legacy consumers measured here. It is tested on a
+                # production-shaped base (tests/db/stripe_abonnemang_453.sh).
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path

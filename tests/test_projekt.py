@@ -343,6 +343,11 @@ class Ops(unittest.TestCase):
         self.assertEqual(sent["url"], "https://abc.supabase.co/functions/v1/stripe")
         self.assertEqual(sent["auth"], "Bearer KEY")
         self.assertEqual(sent["body"]["task_id"], "t1")
+        self.assertNotIn("intervall", sent["body"])  # utan intervall: engångsköp som före 453
+        with mock.patch.dict("os.environ", {"SUPABASE_URL": "https://abc.supabase.co", "SUPABASE_SERVICE_ROLE_KEY": "KEY"}), \
+                mock.patch.object(worker.urllib.request, "urlopen", urlopen):
+            ops["projekt_saljlank"]({"namn": "Pro", "pris_sek": 19, "beskrivning": "Prislarm", "intervall": "manad"})
+        self.assertEqual(sent["body"]["intervall"], "manad")  # 453: månadsabonnemang
 
     def test_the_agent_has_the_tools_and_the_worker_claims_project_tasks(self):
         names = [t["name"] for t in agent.TOOLS]
