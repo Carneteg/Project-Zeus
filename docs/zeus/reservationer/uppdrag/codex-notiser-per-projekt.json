@@ -6,7 +6,7 @@
   "granskare": "fristående granskare",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "sites-admin/v3/src/layout.html, sites-admin/v3/src/js/59c-paritet-c.js, sites-admin/v3/src/js/66-idag.js, sites-admin/v3/src/js/65-agarvy.js, sites-admin/v3/index.html, sites-admin/test-v3-fas23.cjs, sites-admin/test-v3-agarvy.cjs",
+  "skrivomrade": "sites-admin/v3/src/layout.html, sites-admin/v3/src/js/59c-paritet-c.js, sites-admin/v3/src/js/66-idag.js, sites-admin/v3/src/js/65-agarvy.js, sites-admin/v3/index.html, sites-admin/test-v3-fas23.cjs, sites-admin/test-v3-agarvy.cjs, tests/test_forenklad_brygga.py",
   "klart": "Projekt, Zeus och projektvisa notiser visas på Idag utan gemensam notislista.",
   "kraver_tobias": "Ingen migration.",
   "lage": "Beställt av Tobias 2026-12-13.",
