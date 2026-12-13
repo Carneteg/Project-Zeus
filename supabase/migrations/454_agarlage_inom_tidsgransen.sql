@@ -122,10 +122,13 @@ declare
   st record;
   j int;
 begin
-  -- 1. Samma rader som 341:s fråga (två delfrågor per jobb), nu och för ett dygn sedan. Provvägen stängs av lokalt.
+  -- 1. Samma rader som 341:s fråga (två delfrågor per jobb), nu och för ett dygn sedan, när pg_cron:s tabeller finns.
+  --    Provvägen stängs av lokalt. Oavsett tabellerna: funktionen läser inte längre loggen per jobb.
   begin
     if to_regclass('cron.job') is null or to_regclass('cron.job_run_details') is null then
-      fel[1] := 'cron.job eller cron.job_run_details saknas';
+      -- Utan pg_cron (provbaser med Supabase-stubbar, t.ex. scripts/g0_mandat.sh) finns inget att jämföra med; 341:s
+      -- funktion stoppar då själv. Källkontrollen nedan görs ändå. I drift finns båda tabellerna, så jämförelsen körs.
+      null;
     else
       perform set_config('zeus.halsa_prov_cron', '', true);
       foreach t in array array[now(), now() - interval '1 day'] loop
@@ -147,11 +150,12 @@ begin
           fel[1] := coalesce(fel[1] || '; ', '') || 'vid ' || t || ': ' || a || ' rader bara i 341:s fråga, ' || b || ' bara i 454:s';
         end if;
       end loop;
-      if position('cron.job_run_details d
+    end if;
+    if position('cron.job_run_details d
              where d.jobid = j.jobid' in pg_get_functiondef('public.zeus_halsa_cron_jobb(timestamptz)'::regprocedure)) > 0
-         or position('left join lateral' in pg_get_functiondef('public.zeus_halsa_cron_jobb(timestamptz)'::regprocedure)) > 0 then
-        fel[1] := coalesce(fel[1] || '; ', '') || 'zeus_halsa_cron_jobb läser fortfarande loggen per jobb';
-      end if;
+       or position('left join lateral' in pg_get_functiondef('public.zeus_halsa_cron_jobb(timestamptz)'::regprocedure)) > 0
+       or position('group by d.jobid' in pg_get_functiondef('public.zeus_halsa_cron_jobb(timestamptz)'::regprocedure)) = 0 then
+      fel[1] := coalesce(fel[1] || '; ', '') || 'zeus_halsa_cron_jobb läser fortfarande loggen per jobb';
     end if;
   exception when others then fel[1] := coalesce(fel[1], sqlerrm);
   end;

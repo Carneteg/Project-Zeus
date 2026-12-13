@@ -4,7 +4,8 @@
 # samma driftlika bas som 420:s prov (tests/db/agarlage_420.sh) med 420 installerad, och lägger till cron.job och
 # cron.job_run_details (stubben har bara schemat) med syntetiska körningar. ZEUS_454_BAS (bara lokalt): en redan byggd
 # driftlik bas (zeus_selftest_*) med 420 kopieras.
-# 1. 454 installeras; självtestet 3/3 och 420:s 5/5 utan kvarlämnade rader; en andra installation stoppas.
+# 1. 454 installeras; självtestet 3/3 och 420:s 5/5 utan kvarlämnade rader; en andra installation stoppas; utan
+#    pg_cron:s tabeller (som i kedjan och G0) går installationen igenom med 3/3.
 # 2. Samma svar: zeus_agarlage() som ägaren är lika före och efter 454 (utom genererad_at), och 420:s beteendeprov
 #    (tests/db/agarlage_420.sql) är 7/7 efter 454. zeus_halsa är lika före och efter.
 # 3. Återställningen ger exakt 420-lägets schema, en andra återställning går, och 454 igen ger 3/3.
@@ -115,6 +116,13 @@ test "$(rader "$DB")" = "$FORE" || fel 'självtestet lämnade rader kvar'
 if $Q -1 -d "$DB" -f "$M454" >"$TMP/igen" 2>&1; then fel 'en andra installation gick igenom'; fi
 grep -q '454: redan installerad' "$TMP/igen" || fel 'fel orsak vid en andra installation'
 echo '454 OK: installerad, självtestet 3/3 och 420:s 5/5 utan kvarlämnade rader, en andra installation stoppas'
+# Utan pg_cron:s tabeller (som kedjans och G0:s provbaser med stubbar) går installationen igenom med 3/3.
+kopia "$BASE" "${DB}_m1"
+$Q -d "${DB}_m1" -c "drop table cron.job_run_details; drop table cron.job"
+inst "${DB}_m1" "$M454" '454 gick inte att installera utan pg_cron:s tabeller'
+test "$(svit "${DB}_m1" zeus_selftest_agarlage_tid_454)" = 3/3 || fel "självtestet utan pg_cron:s tabeller: $(svit "${DB}_m1" zeus_selftest_agarlage_tid_454)"
+dropdb --if-exists -- "${DB}_m1" >/dev/null 2>&1 || true
+echo '454 OK: utan pg_cron:s tabeller installeras 454 med 3/3 (jämförelsen kräver tabellerna, källkontrollen görs ändå)'
 
 # ---------------------------------------------------------------- 2. samma svar
 test "$(agarsvar "$DB")" = "$FORE_SVAR" || fel 'ägarläget svarar annorlunda efter 454'
