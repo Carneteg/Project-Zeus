@@ -15,8 +15,11 @@
 --   2. Raden får status andring och svar andra (431:s egna värden för Ändra); kommentaren och besvarad_at står kvar.
 --      Skrivs med 431:s markör zeus.produktforslag_fn. Inga triggrar reagerar på andring.
 --   3. En rad i agent_events (produktforslag_rattat_454) med före- och efterläget.
--- Därefter lägger 433:s svep (var tionde minut) ett nytt förslagsuppdrag till pm, med ägarens kommentar i underlaget.
--- Plan v11 rörs inte: ägaren svarar själv på dess kort.
+-- Därefter lägger 433:s svep (cron 41 * * * *, en gång i timmen) ett nytt förslagsuppdrag till pm, med ägarens
+-- kommentar i underlaget, när zeus_nasta_plan_hinder släpper. Dygnsspärren (237: högst ett planeringsuppdrag per projekt
+-- och dygn) räknar från planeringsuppdraget e5609e47 (2026-12-13 15:57:15 UTC), så tidigast vid svepet 2026-12-14
+-- 16:41 UTC. Nej-spärren (7 dagar) gäller inte: ägarens Nej på planens kort c37b3d8e (2026-12-13 16:43:37 UTC) har en
+-- kommentar. Plan v11 rörs inte.
 -- Återställning: supabase/rollback/454_pro_forslag_andra.sql (status godkand och svar godkann igen; 433:s trigger lägger
 -- då ett planeringsuppdrag som vid ett vanligt godkännande). Prov: tests/test_migration_454.py.
 
