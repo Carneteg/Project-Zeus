@@ -363,6 +363,81 @@ class Byggaren(unittest.TestCase):
         self.assertEqual(u['prov_nekad'], pb.PROV_NEKAD)
         self.assertIn('K1', u['prov_rott'])
 
+    def test_betallank_finns_bara_nar_molnbygget_ger_den(self):
+        v = FakeVaxel([[tool('betallank', 1, namn='Abo', pris_sek=49)], [journal(2), tool('klar', 3, sammanfattning='k')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None)
+        self.assertTrue(u['klar'])
+        self.assertNotIn('betallank', [t['name'] for t in v.anrop[0]['tools']])
+        self.assertIn('okänt verktyg betallank', v.anrop[1]['messages'][2]['content'][0]['content'])
+
+    def test_betallank_samma_lank_och_tak_for_anrop(self):
+        anrop = []
+        def lank(a):
+            anrop.append(a)
+            return 'nekad: Stripe svarade 500: x' if a['namn'] == 'Fel' else f"betallänk: https://buy.stripe.com/{len(anrop)}"
+        v = FakeVaxel([[tool('betallank', 1, namn=' Abo ', pris_sek=49, intervall='manad'),
+                        tool('betallank', 2, namn='Abo', pris_sek=49.0, intervall='manad'),
+                        tool('betallank', 3, namn='Abo', pris_sek=0),
+                        tool('betallank', 4, namn='Abo', pris_sek=49, intervall='ar'),
+                        tool('betallank', 5, namn='Fel', pris_sek=49),
+                        tool('betallank', 6, namn='Fel', pris_sek=49),
+                        tool('betallank', 7, namn='Tredje', pris_sek=29)],
+                       [journal(8), tool('klar', 9, sammanfattning='k')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, betallank=lank)
+        self.assertTrue(u['klar'])
+        self.assertIn('betallank', [t['name'] for t in v.anrop[0]['tools']])
+        svar = [r['content'] for r in v.anrop[1]['messages'][2]['content']]
+        self.assertEqual(svar[0], 'betallänk: https://buy.stripe.com/1')
+        self.assertEqual(svar[1], svar[0])
+        self.assertIn('pris_sek', svar[2])
+        self.assertIn('intervall', svar[3])
+        self.assertTrue(svar[4].startswith('nekad: Stripe svarade 500'))
+        self.assertTrue(svar[5].startswith('nekad: Stripe svarade 500'))
+        self.assertIn('anropat Stripe 3 gånger', svar[6])
+        self.assertEqual([a['namn'] for a in anrop], ['Abo', 'Fel', 'Fel'])
+        self.assertEqual(anrop[0]['intervall'], 'manad')
+        self.assertEqual(u['verktyg']['betallank'], 7)
+        lankar = {}
+        self.assertIn('3–80', pb._betallank(lank, {'namn': 'Ab', 'pris_sek': 49}, lankar))
+        self.assertIn('5 och 50000', pb._betallank(lank, {'namn': 'Abo', 'pris_sek': 4}, lankar))
+        self.assertIn('beskrivning', pb._betallank(lank, {'namn': 'Abo', 'pris_sek': 49, 'beskrivning': {'x': 1}}, lankar))
+        self.assertEqual(lankar, {})
+
+    def test_betallank_bara_i_projektvagen_i_molnbygget(self):
+        src = (Path(__file__).resolve().parents[1] / 'cloud/projektpr.py').read_text(encoding='utf-8')
+        self.assertIn("betallank=betallank if imp is None and automerge else None)", src)
+        self.assertIn("pb.stripe_betallank(env['SUPABASE_URL'].strip(), env['SUPABASE_SERVICE_ROLE_KEY'].strip(),\n"
+                      "                                            order['task_id'])", src)
+        self.assertIn("run_id=run_id, forbedom=forbedom, betallank=betallank, **extra)", src)
+
+    def test_stripe_betallank_postar_till_edge_funktionen(self):
+        import io, urllib.error
+        sett = []
+        class Svar(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        def oppna(req, timeout):
+            sett.append((req.full_url, json.loads(req.data), req.headers.get('Authorization')))
+            return Svar(json.dumps({'betallank': 'https://buy.stripe.com/x'}).encode())
+        f = pb.stripe_betallank('https://db.example/', 'k', 'tid-1', opener=oppna)
+        self.assertEqual(f({'namn': 'Abo', 'pris_sek': 49, 'intervall': 'manad'}),
+                         'betallänk: https://buy.stripe.com/x\nLänka köpknappen till den. Skriv den inte någon annanstans.')
+        self.assertEqual(sett[0][0], 'https://db.example/functions/v1/stripe')
+        self.assertEqual(sett[0][1], {'task_id': 'tid-1', 'namn': 'Abo', 'pris_sek': 49, 'beskrivning': None,
+                                      'intervall': 'manad'})
+        self.assertEqual(sett[0][2], 'Bearer k')
+        def fel(req, timeout):
+            raise urllib.error.HTTPError(req.full_url, 400, 'x', {}, io.BytesIO(b'{"fel":"zeus_sp\\u00e4rr: salja"}'))
+        self.assertEqual(pb.stripe_betallank('https://db', 'k', 't', opener=fel)({'namn': 'P', 'pris_sek': 1}),
+                         'nekad: Stripe svarade 400: zeus_spärr: salja')
+        def tom(req, timeout):
+            return Svar(b'{"betallank": "http://fel"}')
+        self.assertEqual(pb.stripe_betallank('https://db', 'k', 't', opener=tom)({'namn': 'P', 'pris_sek': 1}),
+                         'nekad: Stripe gav ingen betallänk')
+        def nere(req, timeout):
+            raise OSError('nät')
+        self.assertIn('gick inte att nå (OSError)', pb.stripe_betallank('https://db', 'k', 't', opener=nere)({}))
+
     def test_h2_prov_kors_inte_utan_uppdaterad_journal(self):
         anrop = []
         v = FakeVaxel([[tool('klar', 1, sammanfattning='klart')], [journal(2)], [tool('klar', 3, sammanfattning='klart')]])

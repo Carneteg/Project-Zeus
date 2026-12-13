@@ -362,7 +362,7 @@ class Inkoppling(unittest.TestCase):
         i = src.index('    provkontroll = None\n    if imp is None and automerge:\n        def provkontroll():')
         self.assertLess(src.index('krav = kpm.Kravprov(kp, wt, sandbox).forbered('), i)
         self.assertIn('pb.npm_prov(wt, sandbox), krav.forhand() if krav is not None else None', src)
-        self.assertIn('importkontext=imp, provkontroll=provkontroll)', src)
+        self.assertIn('importkontext=imp, provkontroll=provkontroll,', src)
 
     def test_441_kostnad_sammanfattning_och_rpc(self):
         src = (ROOT / 'cloud/projektpr.py').read_text(encoding='utf-8')
