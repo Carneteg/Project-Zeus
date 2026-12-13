@@ -168,7 +168,7 @@ begin
 
   test := 'underlaget: obegränsad när budgeten saknar tak, annars beloppet som förut; varje projekt följer det';
   select count(*) into v_fel from board_projects b
-   where strpos(zeus_produktforslag_underlag_433(b.id), 'Byggbudget kvar: ' || zeus_budget_text_452(zeus_byggplan_kvar(b.id))) = 0;
+   where coalesce(strpos(zeus_produktforslag_underlag_433(b.id), 'Byggbudget kvar: ' || zeus_budget_text_452(zeus_byggplan_kvar(b.id))), 0) = 0;
   ok := zeus_budget_text_452(zeus_obegransad_sek()) = 'obegränsad (projektet har inget tak).'
         and zeus_budget_text_452(zeus_obegransad_sek() + 1) = 'obegränsad (projektet har inget tak).'
         and zeus_budget_text_452(500) = '500.00 kr.'
