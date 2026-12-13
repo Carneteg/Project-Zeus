@@ -3,17 +3,17 @@
 :root{
  --font:"DM Sans","Segoe UI",system-ui,sans-serif;
  --display:"Manrope","Segoe UI",system-ui,sans-serif;
- --bg:light-dark(#f7f3ec,#10141f);
- --yta:light-dark(#fffdf9,#1b2231);
- --yta-2:light-dark(#f1ebe1,#242d40);
- --kant:light-dark(#e5ddcf,#354157);
- --text:light-dark(#211d18,#edf1fb);
- --dampad:light-dark(#635a4e,#a0aec5);
+ --bg:light-dark(#f4f6fb,#10141f);
+ --yta:light-dark(#fff,#1b2231);
+ --yta-2:light-dark(#f0f3f9,#242d40);
+ --kant:light-dark(#dce2ed,#354157);
+ --text:light-dark(#19243a,#edf1fb);
+ --dampad:light-dark(#566680,#a0aec5);
  --lank:light-dark(#315fb3,#a0bdff);
- --glas:light-dark(#fffdf9,#1b2231);
- --glas-2:light-dark(#f1ebe1,#242d40);
- --glas-kant:light-dark(#e5ddcf,#354157);
- --glas-kant-2:light-dark(#d2c6b3,#596780);
+ --glas:light-dark(#fff,#1b2231);
+ --glas-2:light-dark(#f0f3f9,#242d40);
+ --glas-kant:light-dark(#dce2ed,#354157);
+ --glas-kant-2:light-dark(#bcc8dc,#596780);
  --sidofalt:light-dark(#fff,#131824);
  --sidobredd:205px;
  --bg-glod:none;

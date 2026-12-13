@@ -139,10 +139,10 @@ async function visaRutt(hash,fokus=false){
  if(projekt)valtProjekt=projekt;
  ritaMeny(rutt);
  document.body?.setAttribute?.('data-vy',rutt.id);
- // #1091: kolumnen syns bara på projektnivå sedan 2026-12-13; klasser sätts i prRailSatKlasser.
+ // #1091: kolumn synlig överallt; klasser sätts i prRailSatKlasser (ikonrad / utfälld / projekt).
  if(typeof prRailSatKlasser==='function')prRailSatKlasser();
  else{
-  document.body?.classList?.toggle?.('pr-rail-visa',rutt.niva==='projekt');
+  document.body?.classList?.add?.('pr-rail-visa');
   document.body?.classList?.toggle?.('pr-rail-skjut',rutt.niva==='projekt');
  }
  const n=$('vyNiva');n.textContent=rutt.id==='cockpit'||rutt.id==='idag'?'Kommandobryggan':NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;
