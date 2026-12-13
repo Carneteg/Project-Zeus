@@ -1091,6 +1091,13 @@
       "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). Beställt som H5 i harness-planen (Tobias 2026-12-10 \"Ja, i planens ordning\"; 2026-12-13 \"Kör\"). 452 rör inget på C-listan och är inte destruktiv: fyra rolltexter byts med create or replace efter md5-kontroll av de installerade källorna (rådslaget 416, produktförslaget och dess underlag 433, QA 415), en ny textfunktion zeus_budget_text_452 och ett självtest; inga tabeller, rader, rättigheter, tak eller cron-jobb ändras. Grindarna: fristående GODKÄNN på exakt head ad4d8154 (PR #1544, granskning på 9d66b9d1 och deltagranskning), grön obligatorisk CI och grön databaskedja med 452:s slutprov på den headen. Mergad till main som bd3bf2f2. Summan är SQL-filen på main bd3bf2f2; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "653f587aab0adbcb94e8695714b45a80b90c8d60b6565e6532db13ccf8b5bb8c",
       "rollback_sha256": "f0b7b6fa131d6cac85066b92f42e4ebab42514b3136b7e58fab692f707e84f9b"
+    },
+    "451": {
+      "datum": "2026-12-13",
+      "citat": "gör steg 1 och 2",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). Beställt som H6 i harness-planen (Tobias 2026-12-10 \"Ja, i planens ordning\"; 2026-12-13 \"Kör\"). 451 rör inget på C-listan och är inte destruktiv: en läsvy zeus_kostnad_per_godkand_vecka (security_invoker, läsrätt för authenticated), en ren hjälpfunktion zeus_kostnad_del_451 och ett självtest; inga tabeller, rader, tak, spärrar eller cron-jobb ändras. Grindarna: fristående GODKÄNN på exakt head e0e59661 (PR #1541), grön obligatorisk CI och grön databaskedja med 451:s prov på den headen (slut-4 omkörd en gång efter ett orört provs tidsfel). Mergad till main som d853beb5. Summan är SQL-filen på main d853beb5; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "a9f120ad3658df6424ab13effc78a943fa4914e7c27e1d9a6e8183a11af319a0",
+      "rollback_sha256": "baddd26adfb1222e7e75a8fbe7b2bdbc2bebfedc893429beff74fe16b00c5e65"
     }
   },
   "readback_environment_audit": {
