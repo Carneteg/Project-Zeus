@@ -3,7 +3,7 @@
 -- API-roller får inte skicka in ett eget val av projekt till läsarna.
 -- 367:s långprov använder projekt 1:s egna utfall och nekar projekt 3:s markör.
 -- Hashkedjan omfattar även 327, 330, 363, 424, 425, 427 och 440.
--- De dubbla varianterna nedan gäller före och efter 447. Ingen okänd källa godtas.
+-- De dubbla varianterna nedan gäller med och utan 383 respektive 447. Ingen okänd källa godtas.
 do $isolerat$
 declare
   r record;
@@ -21,6 +21,9 @@ begin
      or (select pg_get_userbyid(proowner) from pg_proc where oid = lasare) is distinct from 'postgres' then
     raise exception '456: okänd läsare eller ägare';
   end if;
+  if public.zeus_byggplan_kalla_327() is not null then
+    raise exception '456: ogiltig källa eller behörighet före installation';
+  end if;
   for r in select * from (values
       ('public.zeus_byggplan_planeringsmal(uuid)', '682a42481d64ddaf141fd3dcfd89f997', 'e34b11dd1d49294909837c753956bfc6',
        array['Lärdomar från tidigare byggordrar (alla projekt)', 'zeus_bygg_lardomar(null, 5)'],
@@ -28,12 +31,18 @@ begin
       ('public.zeus_stopp_omplanera_367(uuid)', 'a525589fd7e7e4c3399dd6b05db2b0d2', '43eba42e57106d863d48d412d9e47242',
        array['Lärdomar från tidigare byggordrar (alla projekt)', 'zeus_bygg_lardomar(null, 5)'],
        array['Lärdomar från tidigare byggordrar (detta projekt)', 'public.zeus_bygg_lardomar(o.project_id, 5)']),
+      ('public.zeus_byggplan_kalla_327(jsonb)', '4e23f9276c4cb432c35cfd58e39b25d1', 'a5ccd0f2b2b1f0cbdf1ab33b5d6beda7',
+       array['v ->> ''acl'' is distinct from ''{postgres=X/postgres,service_role=X/postgres}''', '682a42481d64ddaf141fd3dcfd89f997'],
+       array['v ->> ''acl'' is distinct from ''{postgres=X/postgres}''', 'e34b11dd1d49294909837c753956bfc6']),
       ('public.zeus_byggplan_kalla_327(jsonb)', '52de19078d0bf309ed82a4f5a6c9e0bc', '79bb53679cd35590bed84ebdce07f7ab',
        array['v ->> ''acl'' is distinct from ''{postgres=X/postgres,service_role=X/postgres}''', '682a42481d64ddaf141fd3dcfd89f997'],
        array['v ->> ''acl'' is distinct from ''{postgres=X/postgres}''', 'e34b11dd1d49294909837c753956bfc6']),
       ('public.zeus_selftest_byggplan_repo_327()', 'fa57fcf509f826006d05e6904e490fb7', '52e412184436a55bcae31e8a897ae04c',
        array['682a42481d64ddaf141fd3dcfd89f997'],
        array['e34b11dd1d49294909837c753956bfc6']),
+      ('public.zeus_selftest_kallrepo_import_330()', 'a8567a12fc75b6e9534bfffa25efba04', '59d2a89e05b745b27f36b8f5668abbac',
+       array['4e23f9276c4cb432c35cfd58e39b25d1'],
+       array['a5ccd0f2b2b1f0cbdf1ab33b5d6beda7']),
       ('public.zeus_selftest_kallrepo_import_330()', '624eacba63d3d714e7354411d413c76f', '808e2b6a9c078d99b10dc0150e117e93',
        array['52de19078d0bf309ed82a4f5a6c9e0bc'],
        array['79bb53679cd35590bed84ebdce07f7ab']),
@@ -50,12 +59,12 @@ begin
       ('public.zeus_selftest_omplanering_baslinje_427()', '114d0c0e5480c257367789a299001be2', 'cee393d7a967d8f923e2d292534bb063',
        array['Lärdomar från tidigare byggordrar (alla projekt)', 'a525589fd7e7e4c3399dd6b05db2b0d2', 'd6965122a8549d9887d55c4f0de4fdc0', '5a783fb30c17968cafce02c0d53a12f0'],
        array['Lärdomar från tidigare byggordrar (detta projekt)', '43eba42e57106d863d48d412d9e47242', '980bdce8e7ea0b3d8379fd162b6fe70b', '3932597182f2fb2cbe07d263b38f0aa0']),
-      ('public.zeus_selftest_projektledare_agerar_425()', '3cf38c650af2f93a3429bcb243e31586', '0c1dad7665b5fb6ee002a549d1d09e3d',
-       array['682a42481d64ddaf141fd3dcfd89f997', '52de19078d0bf309ed82a4f5a6c9e0bc', 'fa57fcf509f826006d05e6904e490fb7', '624eacba63d3d714e7354411d413c76f'],
-       array['e34b11dd1d49294909837c753956bfc6', '79bb53679cd35590bed84ebdce07f7ab', '52e412184436a55bcae31e8a897ae04c', '808e2b6a9c078d99b10dc0150e117e93']),
-      ('public.zeus_selftest_beslut_utfall_440()', '055426497d6b642aae5dfcd7e07f9793', '822ccf1050c682b463e82a75cc1eab29',
+      ('public.zeus_selftest_projektledare_agerar_425()', '3cf38c650af2f93a3429bcb243e31586', '34c87c84dd8e35488ac833debed3cc18',
+       array['682a42481d64ddaf141fd3dcfd89f997', '52de19078d0bf309ed82a4f5a6c9e0bc', 'fa57fcf509f826006d05e6904e490fb7', '624eacba63d3d714e7354411d413c76f', '4e23f9276c4cb432c35cfd58e39b25d1', 'a8567a12fc75b6e9534bfffa25efba04'],
+       array['e34b11dd1d49294909837c753956bfc6', '79bb53679cd35590bed84ebdce07f7ab', '52e412184436a55bcae31e8a897ae04c', '808e2b6a9c078d99b10dc0150e117e93', 'a5ccd0f2b2b1f0cbdf1ab33b5d6beda7', '59d2a89e05b745b27f36b8f5668abbac']),
+      ('public.zeus_selftest_beslut_utfall_440()', '055426497d6b642aae5dfcd7e07f9793', 'c7caad966700f37d74ffe0e804855858',
        array['3cf38c650af2f93a3429bcb243e31586'],
-       array['0c1dad7665b5fb6ee002a549d1d09e3d']),
+       array['34c87c84dd8e35488ac833debed3cc18']),
       ('public.zeus_selftest_stoppad_omplanering_367()', '82d804c4382fab85ea07220541df51b1', 'f2d20da1655321e9984ba1444c48dd66',
        array['Lärdomar från tidigare byggordrar (alla projekt)', '\n- Underkänd (sjalvtest367-lardom). Regler: svara bara OK (KLASS:koda-stor) %'''],
        array['Lärdomar från tidigare byggordrar (detta projekt)', '\n- Underkänd: CI är röd i projektets repo (sjalvtest367-rod-ci).%''
