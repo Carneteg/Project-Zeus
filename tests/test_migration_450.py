@@ -129,9 +129,11 @@ class Migration450(unittest.TestCase):
         self.assertEqual(utan_kommentarer(ROLLBACK).lower().count("delete "), 1)
 
     def test_listorna(self):
-        self.assertIn("450", STATUS["ej_i_drift"])
-        self.assertNotIn("450", STATUS["i_drift"])
+        self.assertNotIn("450", STATUS["ej_i_drift"])
+        self.assertIn("450", STATUS["i_drift"])
         d = STATUS["driftordning"]["450"]
+        self.assertIn("Driftsatt 2026-12-13 06:10 UTC av zeus-drift-godkand", d)
+        self.assertIn("Självtest i drift: zeus_selftest_forslagspanel_450 6/6", d)
         self.assertIn("väntat 6/6", d)
         self.assertIn("C-listad", d)
         self.assertIn("summabundna drift-ja", d)
