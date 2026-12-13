@@ -6,7 +6,7 @@
 # 2. En oväntad källa för zeus_stripe_handelse stoppar installationen utan ändring.
 # 3. Inga självtester som var gröna före 453 blir röda.
 # 4. Återställningen ger exakt före-lägets schema; en andra återställning går; 453 igen ger 4/4.
-# 5. Mutationsprov: fyra ändringar i 453 fälls av självtestet (kontrollen efteråt avstängd i mutanten).
+# 5. Mutationsprov: fem ändringar i 453 fälls av självtestet (kontrollen efteråt avstängd i mutanten).
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
 case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '453 kräver en kastbar testdatabas' >&2; exit 1;; esac
@@ -142,7 +142,8 @@ mutera m2 "  if lower(coalesce(o ->> 'currency', '')) <> 'sek' then
     return jsonb_build_object('hanterad', false, 'orsak', 'annan valuta än SEK');
   end if;
   belopp := coalesce" "  belopp := coalesce"
-mutera m3 "  v_pris text := coalesce(o #>> '{lines,data,0,price,id}', o #>> '{lines,data,0,pricing,price_details,price}');" "  v_pris text := o #>> '{lines,data,0,price,id}';"
+mutera m3 "      on e.stripe_pris = coalesce(l.rad #>> '{price,id}', l.rad #>> '{pricing,price_details,price}')" "      on e.stripe_pris = l.rad #>> '{price,id}'"
+mutera m5 "   order by l.nr limit 1;" "    where l.nr = 1 order by l.nr limit 1;"
 mutera m4 "revoke all on function public.zeus_stripe_boka_faktura_453(jsonb) from public, anon, authenticated, service_role;" "revoke all on function public.zeus_stripe_boka_faktura_453(jsonb) from public, anon, authenticated;"
 python3 - "$M" <<'PY'
 import sys
@@ -151,4 +152,4 @@ g = "     where (r.source like 'stripe:cs_%' or r.source like 'stripe:in_%') and
 if s.count(g) != 2:
     sys.exit("453 FEL: återbetalning och tvist ska båda söka förnyelser")
 PY
-echo '453 OK: fyra mutationer fälls av självtestet; återbetalning och tvist söker förnyelser'
+echo '453 OK: fem mutationer fälls av självtestet; återbetalning och tvist söker förnyelser'

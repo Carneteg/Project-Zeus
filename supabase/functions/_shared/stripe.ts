@@ -21,9 +21,13 @@ export function form(par: [string, string | number][]): string {
   return par.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join("&");
 }
 
+// 453: händelsernas form låses. Från 2025-03-31.basil saknar en faktura payment_intent, och då hittar en
+// återbetalning eller tvist aldrig förnyelsen. Gäller en ny webhook; en befintlig behåller sin version.
+export const WEBHOOK_API_VERSION = "2025-02-24.acacia";
+
 export const webhookForm = (url: string) =>
   form([["url", url], ...HANDELSER.map((h) => ["enabled_events[]", h] as [string, string]),
-        ["description", "Zeus: betalningar till board_revenue"]]);
+        ["description", "Zeus: betalningar till board_revenue"], ["api_version", WEBHOOK_API_VERSION]]);
 
 export const handelserForm = () => form(HANDELSER.map((h) => ["enabled_events[]", h] as [string, string]));
 

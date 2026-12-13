@@ -8,8 +8,8 @@
 --
 -- 453 gör, och inget annat:
 --   1. zeus_stripe_boka_faktura_453(o): en betald faktura med billing_reason subscription_cycle (förnyelse) blir en
---      verifierad intäkt i board_revenue (source stripe:<in_…>, en gång per faktura). Erbjudandet hittas på fakturans
---      pris (lines.data[0].price.id, eller pricing.price_details.price i Stripes nyare API). Första månaden
+--      verifierad intäkt i board_revenue (source stripe:<in_…>, en gång per faktura). Erbjudandet hittas på den första
+--      fakturaraden vars pris är ett erbjudande (price.id, eller pricing.price_details.price i nyare API). Första månaden
 --      (subscription_create) bokas som förut från Checkout-sessionen, med köpklicket, och räknas inte två gånger.
 --      Andra fakturor (manuella, ändringar) bokas inte. Bara SEK; belopp 0 bokas inte.
 --   2. zeus_stripe_handelse (hela källan ersätts, md5 kontrolleras före): invoice.paid går till 1, och återbetalningar
@@ -18,6 +18,9 @@
 -- Edge Function stripe (samma PR) skapar ett månadspris när uppdraget ber om intervall manad och lägger invoice.paid i
 -- webhookens händelser; Stripe skapar själv abonnemanget från betallänken. Pengar flyttas aldrig av Zeus.
 -- Ingen ny tabell, kolumn, trigger, policy, inställning eller rättighet för API-roller; inga rader ändras.
+-- Webhookens API-version låses till 2025-02-24.acacia (Edge Function stripe, webhookForm): från 2025-03-31.basil saknar
+-- en faktura payment_intent, och då skulle en återbetald förnyelse aldrig hittas. Ett nyare konto får annars sin
+-- standardversion. Den låsta versionen gäller bara händelserna till webhooken, inte Zeus egna anrop.
 -- Känd gräns: en återbetalning av första månaden hittas inte, eftersom en Checkout-session i abonnemangsläge saknar
 -- payment_intent (089 sparar då sessionens id). Den blir "hör inte till en känd betalning", som i dag.
 -- Kräver 083 och 089 i drift. Prov: tests/test_migration_453.py, självtestet i tests/db/selftest.sh.
@@ -44,7 +47,6 @@ create function public.zeus_stripe_boka_faktura_453(o jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   erb zeus_projekt_erbjudanden;
-  v_pris text := coalesce(o #>> '{lines,data,0,price,id}', o #>> '{lines,data,0,pricing,price_details,price}');
   belopp numeric;
   n int;
 begin
@@ -57,7 +59,12 @@ begin
   if coalesce(o ->> 'id', '') !~ '^in_[A-Za-z0-9]+$' then
     return jsonb_build_object('hanterad', false, 'orsak', 'fakturan saknar id');
   end if;
-  select * into erb from zeus_projekt_erbjudanden where stripe_pris = v_pris;
+  -- Första raden vars pris är ett erbjudande (prorations och väntande poster kan stå före förnyelsen).
+  select e.* into erb
+    from jsonb_array_elements(coalesce(o #> '{lines,data}', '[]'::jsonb)) with ordinality l(rad, nr)
+    join zeus_projekt_erbjudanden e
+      on e.stripe_pris = coalesce(l.rad #>> '{price,id}', l.rad #>> '{pricing,price_details,price}')
+   order by l.nr limit 1;
   if erb.id is null then
     return jsonb_build_object('hanterad', false, 'orsak', 'okänt pris');
   end if;
@@ -70,7 +77,7 @@ begin
   end if;
   insert into board_revenue (project_id, amount_sek, kind, source, stripe_object_id)
   values (erb.project_id, belopp, 'verifierad', 'stripe:' || (o ->> 'id'),
-          coalesce(o ->> 'payment_intent', o #>> '{payments,data,0,payment,payment_intent}', o ->> 'id'))
+          coalesce(o ->> 'payment_intent', o ->> 'id'))
   on conflict do nothing;
   get diagnostics n = row_count;
   return jsonb_build_object('hanterad', true, 'ny', n > 0, 'belopp_sek', belopp);
@@ -205,7 +212,7 @@ begin
       '{"id":"evt_b","livemode":true,"type":"invoice.paid","data":{"object":{"id":"in_S1","billing_reason":"subscription_create","currency":"sek","amount_paid":1900,"payment_intent":"pi_S1","lines":{"data":[{"price":{"id":"price_S453"}}]}}}}',
       '{"id":"evt_c","livemode":true,"type":"invoice.paid","data":{"object":{"id":"in_S2","billing_reason":"subscription_cycle","currency":"sek","amount_paid":1900,"payment_intent":"pi_S2","lines":{"data":[{"price":{"id":"price_S453"}}]}}}}',
       '{"id":"evt_c","livemode":true,"type":"invoice.paid","data":{"object":{"id":"in_S2","billing_reason":"subscription_cycle","currency":"sek","amount_paid":1900,"payment_intent":"pi_S2","lines":{"data":[{"price":{"id":"price_S453"}}]}}}}',
-      '{"id":"evt_d","livemode":true,"type":"invoice.paid","data":{"object":{"id":"in_S3","billing_reason":"subscription_cycle","currency":"sek","amount_paid":1900,"payments":{"data":[{"payment":{"payment_intent":"pi_S3"}}]},"lines":{"data":[{"pricing":{"price_details":{"price":"price_S453"}}}]}}}}'
+      '{"id":"evt_d","livemode":true,"type":"invoice.paid","data":{"object":{"id":"in_S3","billing_reason":"subscription_cycle","currency":"sek","amount_paid":1900,"payment_intent":"pi_S3","lines":{"data":[{"price":{"id":"price_proration"}},{"pricing":{"price_details":{"price":"price_S453"}}}]}}}}'
     ]) x loop
       ts := extract(epoch from now())::bigint::text;
       svar := zeus_stripe_handelse('t=' || ts || ',v1=' || encode(extensions.hmac(convert_to(ts || '.' || kropp, 'UTF8'),

@@ -63,7 +63,9 @@ class Migration453(unittest.TestCase):
     def test_fornyelsen(self):
         f = SQL[SQL.index("create function public.zeus_stripe_boka_faktura_453"):SQL.index("revoke all on function public.zeus_stripe_boka_faktura_453")]
         self.assertLess(f.index("= 'subscription_create'"), f.index("<> 'subscription_cycle'"))
-        self.assertIn("o #>> '{lines,data,0,price,id}', o #>> '{lines,data,0,pricing,price_details,price}'", f)
+        self.assertIn("coalesce(l.rad #>> '{price,id}', l.rad #>> '{pricing,price_details,price}')", f)
+        self.assertIn("order by l.nr limit 1", f)
+        self.assertNotIn("payments", f)
         self.assertIn("<> 'sek'", f)
         self.assertIn("'stripe:' || (o ->> 'id')", f)
         self.assertIn("on conflict do nothing", f)
@@ -85,6 +87,8 @@ class Migration453(unittest.TestCase):
     def test_edge_function(self):
         self.assertIn('"invoice.paid",', SHARED)
         self.assertIn('if (intervall === "manad") par.push(["recurring[interval]", "month"]);', SHARED)
+        self.assertIn('export const WEBHOOK_API_VERSION = "2025-02-24.acacia";', SHARED)
+        self.assertIn('["api_version", WEBHOOK_API_VERSION]', SHARED)
         self.assertIn('const intervall = b.intervall ?? "engang";', EDGE)
         self.assertIn("if (!intervallOk(intervall)) return json(400", EDGE)
         self.assertIn("prisForm(String(produkt.id), pris, intervall)", EDGE)
