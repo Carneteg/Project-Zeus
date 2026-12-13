@@ -127,7 +127,7 @@ language sql stable set search_path = public, pg_temp as $fn$
     from pg_proc p where p.oid='public.zeus_bygg_lardomar(uuid,integer,uuid)'::regprocedure
   union all
   select 'Plan och omplanering använder eget projekt',
-    md5(pg_get_functiondef('public.zeus_byggplan_planeringsmal(uuid)'::regprocedure))='e34b11dd1d49294909837c753956bfc6'
+    public.zeus_byggplan_kalla_327() is null
     and md5(pg_get_functiondef('public.zeus_stopp_omplanera_367(uuid)'::regprocedure))='43eba42e57106d863d48d412d9e47242', '425/427'
   union all
   select 'Inga direkta API-anrop', not exists (
