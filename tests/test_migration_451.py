@@ -91,10 +91,13 @@ class Migration451(unittest.TestCase):
         ])
 
     def test_listorna(self):
-        self.assertIn("451", STATUS["ej_i_drift"])
-        self.assertNotIn("451", STATUS["i_drift"])
+        self.assertNotIn("451", STATUS["ej_i_drift"])
+        self.assertIn("451", STATUS["i_drift"])
         ordning = STATUS["driftordning"]["451"]
-        self.assertTrue(ordning.startswith("Ej i drift."))
+        self.assertIn("av zeus-drift-godkand", ordning)
+        self.assertIn("run 49145401611", ordning)
+        self.assertIn("Självtest i drift: zeus_selftest_kostnad_451 5/5", ordning)
+        self.assertIn("Advisors 26/0/173/1", ordning)
         self.assertIn("Kräver 185 och 129", ordning)
         self.assertIn("väntat 5/5", ordning)
         self.assertIn("Inte C-listad", ordning)
