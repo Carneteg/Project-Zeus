@@ -14,5 +14,5 @@
   "kraver_tobias": "Nej: ingen C-lista, ingen destruktiv SQL (cron.job_run_details rörs inte); stående drift-ja (AUTONOMI.md, Ändring 2026-12-07).",
   "lage": "Påbörjad 2026-12-13 16:20 UTC. rpc/zeus_agarlage gav 500 efter 8 s i edge-loggen sedan minst 2026-12-12 02:00 UTC.",
   "gren": "claude/agarlage-tidsgrans-454",
-  "pr": null
+  "pr": 1549
 }
