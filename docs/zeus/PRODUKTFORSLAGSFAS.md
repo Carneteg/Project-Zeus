@@ -1,6 +1,6 @@
 # Produktförslagsfasen: plan
 
-Tobias 2026-12-08 08:14: "bra då tar vi från skiss till att implementera det i zeus". Idé och tillägg: idékö punkt 45 ([IDEKO.md](IDEKO.md)). Skiss: https://claude.ai/artifact/NnMRvLhxj3ypvXYsdAt3oj
+Tobias 2026-12-08 08:14: "bra då tar vi från skiss till att implementera det i zeus". Idé och tillägg: idékö punkt 45 ([IDEKO.md](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/IDEKO.md)). Skiss: https://claude.ai/artifact/NnMRvLhxj3ypvXYsdAt3oj
 
 ## Vad som redan finns och återanvänds
 

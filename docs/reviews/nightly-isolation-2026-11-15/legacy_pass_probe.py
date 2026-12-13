@@ -352,7 +352,8 @@ def main():
                 # rejected plan proposal may be retried, not the three legacy consumers measured here. It is tested on
                 # 409's production-shaped base (tests/db/kritisk_omforsok_439.sh).
                 continue
-            if number == 437:
+            if number in (437, 445):
+                # 445 requires 437 and runs in the same production-shaped test below.
                 # 437 (flow tests against the published address, behind the switch flodesprov.aktiv) checks the md5 of
                 # three of 400's functions and requires 400 (deferred above), so its check at the top stops in this probe.
                 # It only adds FLÖDE requirements behind its switch, not the three legacy consumers measured here. It is
@@ -362,6 +363,22 @@ def main():
                 # 444 (class test for the proposal panel) places its tasks through 415's role path, which is not in this
                 # probe, so its check at the top stops here. It does not touch the three legacy consumers measured here.
                 # It is tested on 416's production-shaped base with 415 (tests/db/forslagsprov_444.sh).
+                continue
+            if number == 449:
+                # 449 (the class test picks granska only for an approved model) rewrites three of 444's functions with
+                # an md5 check and requires 444 (skipped above), so its check at the top stops here. It does not touch
+                # the three legacy consumers measured here. It is tested with 415 and 444 (tests/db/forslagsprov_449.sh).
+                continue
+            if number == 450:
+                # 450 (the proposal panel in shadow mode) requires 415, 431, 444 and 449, so its check at the top
+                # stops here. It does not touch the three legacy consumers measured here. It is tested on the same
+                # base (tests/db/forslagspanel_450.sh).
+                continue
+            if number == 452:
+                # 452 (role texts that say what the mechanism does) checks the md5 of 415's, 416's and 433's role
+                # packages and 433's brief, and requires 415, 416, 421 and 433 (skipped above), so its check at the top
+                # stops here. It does not touch the three legacy consumers measured here. It is tested on 433's
+                # production-shaped base (tests/db/rolltexter_452.sh).
                 continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:

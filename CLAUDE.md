@@ -6,7 +6,7 @@
 
 **Ägarbeslut 2026-11-10, roller och definition av klart:** Läs [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md) före varje uppdrag. Den anger vilken roll du har just nu (koordinator, byggare eller granskare), vad rollen får och inte får göra, och när ett uppdrag räknas som klart. Har du ingen roll i bemanningstabellen: bygg, granska eller merga inget. Avsluta varje svar med `Klart.` eller `Inte klart: <vad> – <vem> – <vad Tobias ska göra>`.
 
-**Ägarbeslut 2026-11-10, slutför uppdraget först:** Ett påbörjat uppdrag slutförs till sin slutpunkt (levererat, verifierat och kvitterat i #143) eller till en redovisad blockerare. Kommer Tobias med en ny idé, ett nytt önskemål eller en ny uppgift under tiden: börja inte på det. Lägg in det i [`docs/zeus/IDEKO.md`](docs/zeus/IDEKO.md) och svara kort att det ligger på idékön och att du fortsätter med det pågående uppdraget. Undantag endast när Tobias uttryckligen skriver "avbryt", "pausa" eller "prioritera om", eller när det nya visar att det pågående uppdraget är farligt, felaktigt eller blockerat. När uppdraget är klart: redovisa väntande punkter i idékön och föreslå ordning; starta ingen punkt utan Tobias ja. Fullständig regel i `docs/zeus/IDEKO.md`.
+**Ägarbeslut 2026-11-10, slutför uppdraget först:** Ett påbörjat uppdrag slutförs till sin slutpunkt (levererat, verifierat och kvitterat i #143) eller till en redovisad blockerare. Kommer Tobias med en ny idé, ett nytt önskemål eller en ny uppgift under tiden: börja inte på det. Lägg in det i [`docs/zeus/IDEKO.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/IDEKO.md) och svara kort att det ligger på idékön och att du fortsätter med det pågående uppdraget. Undantag endast när Tobias uttryckligen skriver "avbryt", "pausa" eller "prioritera om", eller när det nya visar att det pågående uppdraget är farligt, felaktigt eller blockerat. När uppdraget är klart: redovisa väntande punkter i idékön och föreslå ordning; starta ingen punkt utan Tobias ja. Fullständig regel i `docs/zeus/IDEKO.md`.
 
 **Granskning:** följ aktuell [kanon i AGENTS.md](AGENTS.md) och [AUTONOMI.md](docs/zeus/AUTONOMI.md). #681 är riskmodellens historiska grund och upphäver inte senare krav på fristående granskning, exakt head eller obligatorisk CI.
 
@@ -20,7 +20,7 @@ Follow the reading order in [AGENTS.md](AGENTS.md). [KEDJELAGE.md](docs/zeus/KED
 
 **Read [`docs/zeus/UPPDRAG.md`](docs/zeus/UPPDRAG.md) at the start of every session (owner decision, 2026-11-02).** It explains Zeus's mission, the separation between portfolio and project cells, and the decision format. For current authority, review and gates, follow the applicable canon in [`AGENTS.md`](AGENTS.md) and [`AUTONOMI.md`](docs/zeus/AUTONOMI.md); use the execution plan for sequencing and evidence, not as delegation or an exception to those gates.
 
-This repository is PUBLIC (since 2026-12-09; owner decision 2026-12-10 in [`AGARBESLUT.md`](docs/zeus/AGARBESLUT.md): it stays public). Treat its content as private anyway: never share keys, never write new business data (figures, customers, prices, plans) into files, PR texts, issues or commit messages, and never copy its content into another project's repository. Business documents move to the private repo `Carneteg/Zeus-private` after the delivery test on 11 December.
+This repository is PUBLIC (since 2026-12-09; owner decision 2026-12-10 in [`AGARBESLUT.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md): it stays public). Treat its content as private anyway: never share keys, never write new business data (figures, customers, prices, plans) into files, PR texts, issues or commit messages, and never copy its content into another project's repository. Business documents (owner decisions, mandate, idea queue, plans, research) live in the private repo `Carneteg/Zeus-private` since 2026-12-12; tests read them only in `tests/privat/` (run in isolation by the zeus-privat-prov workflow).
 
 ## "The board" is NOT Board OS
 
@@ -105,3 +105,22 @@ afterthought. Read it before proposing or building new capability.
 - Board OS charter (mandate, gates, caps, revenue ladder, Stripe): `docs/BOARD_OS.md`. The v1.0 audit is archived at `archive/v1.0-v1.1/HANDOFF.md`.
 - Supabase control plane: project ref `zxxxmxrhvhxpvgqebqhb` (eu-north-1; dashboard name may show desktop-agent or Project Zeus); migrations in `supabase/migrations/`. RLS deny-by-default; the service role key exists only as a secret in the running environment (GitHub Actions secrets, Supabase), never in code, a web page or chat. The Windows PC worker was removed on 2026-10-29.
 - Runtime artifacts (`screenshots/`, `logs/`, `browser-profile/`) and `.env` are git-ignored and must never be committed.
+
+## Kommunikation mellan Claude och Codex (ägarbeslut 2026-12-13)
+
+Claude och Codex delar inte chatt. All kommunikation sker i PR-kommentarer och issues på GitHub. Regeln gäller utöver repots befintliga grindar för granskning, merge och drift.
+
+- **Avsluta varje leverans med en överlämningskommentar på PR:en** enligt mallen nedan. Lämna den även när du bara granskat.
+- **Anropa den andra parten i kommentaren.** Codex anropas med `@codex review`. Claude saknar GitHub-app i repot och läser därför öppna PR:er och deras kommentarer när en session startar. Skriv `Till Claude:` först i kommentaren så att den är lätt att hitta.
+- **En skrivare per PR.** Granskaren kommenterar men pushar inte till byggarens gren.
+- **Högst 3 granskningsrundor per PR.** En runda är en granskning plus byggarens svar eller ändring. Börja varje granskningskommentar med `Granskningsrunda N/3`, där N är rundans nummer (till exempel `Granskningsrunda 1/3`). Om PR:en inte är godkänd efter runda 3 slutar granskaren anropa byggaren och skriver i stället en sammanfattning till Tobias i PR:en, märkt `@Carneteg` och `Beslut behövs`: vad parterna är oense om, båda ståndpunkterna i en mening var, och granskarens rekommendation. Ingen fjärde runda startar utan Tobias svar.
+
+Mall för överlämning:
+
+```
+Gjort: <vad>
+Commit: <sha>
+Tester: <kommando> → <resultat>
+Återstår: <vad, eller "inget">
+Till mottagaren: <vad den andra parten ska göra>
+```

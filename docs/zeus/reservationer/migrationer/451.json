@@ -1,0 +1,8 @@
+{
+  "nummer": 451,
+  "agare": "claude",
+  "gren": "claude/harness-h6",
+  "pr": 1541,
+  "syfte": "H6 i HARNESS-PLAN.md: vyn zeus_kostnad_per_godkand_vecka, kronor i Växeln per godkänd byggorder per vecka och projekt, uppdelat på planering, bygge och granskning, med cachemissens andel. Inga ersatta funktioner, inga tabeller.",
+  "status": "reserverad"
+}

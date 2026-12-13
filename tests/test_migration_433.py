@@ -167,6 +167,13 @@ class Migration433(unittest.TestCase):
         self.assertIn('if [ "$(basename "$f")" = "433_produktforslag_fore_plan.sql" ]; then continue; fi', SELFTEST_SH)
         self.assertIn('sh "$DIR/produktforslag_433.sh" "$DB"', SELFTEST_SH)
 
+    def test_448_kors_med_433_i_slutprovet(self):
+        self.assertIn('if [ "$(basename "$f")" = "448_forslagsstopp.sql" ]; then continue; fi', SELFTEST_SH)
+        prov = (ROOT / "tests/db/produktforslag_433.sh").read_text(encoding="utf-8")
+        self.assertLess(prov.index('inst "$DB" "$M433"'), prov.index("migrations/448_forslagsstopp.sql"))
+        self.assertLess(prov.index("migrations/448_forslagsstopp.sql"), prov.index("forslagsstopp_448.sql"))
+        self.assertLess(prov.index("forslagsstopp_448.sql"), prov.index("rollback/448_forslagsstopp.sql"))
+
 
 if __name__ == "__main__":
     unittest.main()

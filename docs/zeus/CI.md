@@ -1,6 +1,6 @@
 # CI: vad som körs när
 
-Ägarbeslut: [AGARBESLUT.md](AGARBESLUT.md), 2026-11-26 ("lägre kostnad för GitHub Actions"), och Z0 (C17): 28/11 ("sänk Actions-förbrukningen, bara .github/workflows") och 29/11 ("vi kör på din rekommendation"). Tidigare lärdom: `docs/LESSONS.md`, 2026-11-16 (Actions-kostnad).
+Ägarbeslut: [AGARBESLUT.md](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md), 2026-11-26 ("lägre kostnad för GitHub Actions"), och Z0 (C17): 28/11 ("sänk Actions-förbrukningen, bara .github/workflows") och 29/11 ("vi kör på din rekommendation"). Tidigare lärdom: `docs/LESSONS.md`, 2026-11-16 (Actions-kostnad).
 
 ## Kontrakt (`.github/workflows/kontrakt.yml`)
 

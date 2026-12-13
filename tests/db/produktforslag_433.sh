@@ -176,3 +176,17 @@ mutera m12 "               and y.status in ('godkand', 'sparrad')) then
     return v_info || jsonb_build_object('hinder', 'planen ersätter" "               and false) then
     return v_info || jsonb_build_object('hinder', 'planen ersätter"
 echo '433 OK: tolv mutationer fälls av beteendet eller självtestet'
+
+# 448 kräver 433. Prova på samma kastbara bas efter 433:s egna prov.
+schema "$DB" >"$TMP/fore448.sql"
+inst "$DB" "$REPO/supabase/migrations/448_forslagsstopp.sql" '448 gick inte att installera'
+test "$(svit "$DB" zeus_selftest_forslagsstopp_448)" = 2/2 || fel '448: självtestet gav inte 2/2'
+test "$(svit "$DB" zeus_selftest_produktforslag_433)" = 7/7 || fel '448: 433 gav inte 7/7'
+PGOPTIONS="-c client_min_messages=notice" $Q -d "$DB" -f "$DIR/forslagsstopp_448.sql" >"$TMP/prov448" 2>&1 ||
+  { tail -30 "$TMP/prov448" >&2; fel '448: beteendeprovet föll'; }
+test "$(antal_ok "$TMP/prov448")" = "$ANTAL" || fel '448: ofullständigt beteendeprov för 433'
+test "$(grep -c '448 OK:' "$TMP/prov448")" = 8 || fel '448: ofullständigt beteendeprov'
+inst "$DB" "$REPO/supabase/rollback/448_forslagsstopp.sql" '448 gick inte att återställa'
+schema "$DB" >"$TMP/efter448.sql"
+diff -q "$TMP/fore448.sql" "$TMP/efter448.sql" || fel '448: återställningen ändrade schemat'
+echo '448 OK: självtest 2/2, 433 7/7, beteende 20+8 och återställning'

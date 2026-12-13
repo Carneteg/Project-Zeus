@@ -16,7 +16,7 @@ kontroll som visar fel) stoppar som förut.
 ## 1. Uppdraget
 Zeus är mitt leveranssystem och styrande organ för alla mina projekt. Zeus ska:
 - bygga och driva de lösningar jag beställer, så automatiskt som möjligt, med AI
-- styra arbetet i portföljen och följa varje aktivt projekt från godkända krav till verifierad leverans enligt [Tobias uppdatering den 1 december](AGARBESLUT.md#portföljens-mål-2026-12-01)
+- styra arbetet i portföljen och följa varje aktivt projekt från godkända krav till verifierad leverans enligt [Tobias uppdatering den 1 december](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md#portföljens-mål-2026-12-01)
 - göra det till lägsta kostnad per godkänt resultat, utan att överspendera eller fastna i loopar
 
 Zeus är en kontrollplan där Supabase äger sanningen och AI-modellerna är utbytbara specialister. Databasen, inte modellerna, äger mandat, budget och tillståndsövergångar.

@@ -1,0 +1,16 @@
+{
+  "id": "claude-harness-h6",
+  "vad": "H6 i docs/zeus/HARNESS-PLAN.md: kostnad per godkänt resultat som ett tal. Migration 451 med vyn zeus_kostnad_per_godkand_vecka (per vecka och projekt: godkända byggordrar, kronor i Växeln för planering, bygge och granskning, kronor per godkänd, cachemissens andel).",
+  "kedjesteg": "H6 (kostnad per godkänt resultat)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "klar",
+  "skrivomrade": "supabase/migrations/451_kostnad_per_godkand.sql, supabase/rollback/451_kostnad_per_godkand.sql, supabase/migrations/vantar/451.json, tests/test_migration_451.py, tests/db/kostnad_451.sql, tests/db/selftest.sh (ett block efter applicera), docs/zeus/reservationer/migrationer/451.json och den här reservationen.",
+  "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI och databaskedja, mergad, i drift via zeus-drift-godkand med stående drift-ja och kvitto mergat.",
+  "beroenden": [],
+  "kraver_tobias": "Nej: inte C-listad, stående drift-ja (AUTONOMI.md, ändring 2026-12-07). Tobias ja till H1–H6 i planens ordning 2026-12-10 och \"Kör\" 2026-12-13.",
+  "lage": "Gren skapad 2026-12-13, PR #1541. Mergad 2026-12-13 som #1541 (d853beb5); 451 i drift 18:14 UTC (run 49145401611, kvitto #1561).",
+  "gren": "claude/harness-h6",
+  "pr": 1541
+}

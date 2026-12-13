@@ -1,0 +1,15 @@
+{
+  "id": "codex-agarnotiser-kommandobryggan",
+  "vad": "Visa olästa ägarnotiser i Kommandobryggan med direktlänk till produktförslaget.",
+  "kedjesteg": "Produktförslag före plan",
+  "byggare": "codex",
+  "granskare": "fristående granskare",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "sites-admin/v3/src/layout.html, sites-admin/v3/src/js/59c-paritet-c.js, sites-admin/v3/index.html, sites-admin/v3/src/js/10-rutter.js, sites-admin/v3/src/js/67-produktforslag.js, sites-admin/test-v3-glesare-lasning.cjs",
+  "klart": "Olästa notiser syns över projektgränserna och länkar till rätt förslagsvy.",
+  "kraver_tobias": "Ingen migration.",
+  "lage": "Beställt av Tobias 2026-12-13.",
+  "gren": "codex/agarnotiser-kommandobryggan",
+  "pr": 1543
+}

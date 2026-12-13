@@ -219,7 +219,8 @@
     "zeus_projekt_leveranskvitton",
     "zeus_produktforslag",
     "zeus_produktforslag_fraga",
-    "zeus_agarnotis"
+    "zeus_agarnotis",
+    "zeus_forslagspanel_fynd_450"
   ],
   "forbidden": [
     "zeus_secrets",
