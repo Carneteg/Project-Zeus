@@ -2,7 +2,7 @@
   "nummer": 452,
   "agare": "claude",
   "gren": "claude/harness-h5-rollpaket",
-  "pr": null,
+  "pr": 1544,
   "syfte": "H5 F3, F4 (underlaget) och F5: rådslagets, produktförslagets och QA:s rollpaket och förslagets underlag säger vad mekanismen gör. Fyra källor ersätts med md5-kontroll; ingen ny tabell.",
   "status": "reserverad"
 }
