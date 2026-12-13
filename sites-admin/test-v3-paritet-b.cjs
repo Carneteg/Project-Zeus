@@ -153,6 +153,26 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, lage 
   // Öppna rapporten: innehållet escapas.
   assert.equal(await s.ctx.rapport('1'), true);
   assert(s.h().includes('Sålde &lt;2&gt;'), 'rapportens innehåll visas escapat');
+  // Två utkast i samma projektmapp. Öppning, byte och omläsning ska vara skrivfria.
+  {
+    const data = bas();
+    const draft = { id: U(61), path: 'docs/drafts/alfa/a.md', title: 'Prov A', updated_at: T, content: 'Alfa <provA>' };
+    const week = { id: U(62), path: 'docs/drafts/alfa/b.md', title: 'Prov B', updated_at: T, content: 'Alfa <provB>' };
+    data.agent_reports.push(draft, week);
+    const v = setup(data);
+    v.ctx.satt('projekt/underhuven');
+    await v.ctx.uh(P);
+    assert(v.h().includes('Prov A') && v.h().includes('Prov B') && !v.h().includes('provA'));
+    assert.equal(await v.ctx.rapport(draft.id), true);
+    assert(v.h().includes('&lt;provA&gt;') && !v.h().includes('<provA>'));
+    assert.equal(await v.ctx.rapport(week.id), true);
+    assert(v.h().includes('&lt;provB&gt;') && !v.h().includes('&lt;provA&gt;'));
+    await v.ctx.uh(Q);
+    assert.equal(await v.ctx.rapport(week.id), false);
+    assert(!/Prov A|Prov B|provA|provB/.test(v.h()), 'Inget innehåll från föregående projekt');
+    assert.equal(v.skrivningar.length + v.lagrat.length + v.fragor.length, 0);
+    assert(!v.anrop.some(([name]) => name.startsWith('zeus_utskick_')));
+  }
   // AI-växeln: rätt RPC och argument enligt kontraktet.
   assert.equal(await s.ctx.anvand(F2, true), true);
   assert.deepEqual(s.anrop.filter(([n]) => n === 'zeus_projektfil_anvand').map(([, a]) => a), [{ p_fil: F2, p_anvand_i_ai: true }]);
