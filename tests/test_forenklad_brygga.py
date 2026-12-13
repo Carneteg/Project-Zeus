@@ -63,7 +63,7 @@ class ForenkladBryggaResor:
                 p.wait_for_selector('#idagBeslut')
                 self.assertEqual(p.locator('.idag-del h2').all_text_contents(), ['Projekt', 'Zeus', 'Beslut'])
                 self.assertEqual(p.locator('#idagHalsa h3').all_text_contents(), ['Zeus-notiser', 'Drift och hälsa'])
-                self.assertEqual(p.locator('#agarNotiser').count(), 0))
+                self.assertEqual(p.locator('#agarNotiser').count(), 0)
                 p.wait_for_function("document.querySelector('#vantarAntal')?.textContent==='2'")
                 texter = p.locator('.meny-primar a').all_text_contents()
                 self.assertEqual(texter, ['⚑Idag2', '▦Projekt', '↗Ekonomi', '⚙Teknik'])
