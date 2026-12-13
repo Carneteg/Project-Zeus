@@ -69,7 +69,7 @@ function tolkaHash(hash){
  const ide=IDE_HASH.exec(id);
  if(ide)return {rutt:RUTT.ideer,projekt:null,ide:ide[1]};
  const forslag=FORSLAG_HASH.exec(id);
- if(forslag)return {rutt:RUTT['projekt/forslag'],projekt:forslag[1]};
+ if(forslag)return {rutt:RUTT['projekt/forslag'],projekt:forslag[1],detalj:{typ:'forslag',id:forslag[2]}};
  const cell=CELL_HASH.exec(id);
  if(cell)return {rutt:RUTT['projekt/'+(cell[2]||'arbetsrum')],projekt:cell[1]};
  if(Object.hasOwn(RUTT,id)&&!RUTT[id].cell)return {rutt:RUTT[id],projekt:null};
