@@ -346,12 +346,14 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(typeof ctx.BYGGDA.cockpit === 'function', 'cockpit-vyn finns kvar');
   assert(html.includes('id="projektRail"') && html.includes('id="vy"'), 'rail och vy är skilda element');
 
-  // ---- B1/ikonrad: räl synlig överallt; Zeus ~56 px i flödet; projektnivå utfälld ----
+  // ---- Räl: bara på projektnivå sedan 2026-12-13 (utfälld); Zeus-nivåns ikonrad-CSS ligger kvar oanvänd ----
   const railCss = fs.readFileSync(path.join(__dirname, 'v3/src/css/09-projekt-rail.css'), 'utf8');
   const rutterSrc = fs.readFileSync(path.join(__dirname, 'v3/src/js/10-rutter.js'), 'utf8');
   const railJs = fs.readFileSync(path.join(__dirname, 'v3/src/js/63-projektsidor.js'), 'utf8');
-  assert(rutterSrc.includes('prRailSatKlasser') || rutterSrc.includes("classList.add('pr-rail-visa')") || rutterSrc.includes("classList?.add?.('pr-rail-visa')"),
-    'visaRutt sätter pr-rail-visa på alla vyer (B1)');
+  assert(rutterSrc.includes('prRailSatKlasser'), 'visaRutt sätter rälens klasser');
+  // Tobias 2026-12-13 (kort "Ja, båda"): sidoraden med färgprickar bort på Zeus-nivå, kvar utfälld på projektsidor.
+  assert(/b\.classList\.toggle\('pr-rail-visa',prRailArProjekt\(\)\)/.test(railJs), 'rälen visas bara på projektnivå');
+  assert(!/classList\?\.add\?\.\('pr-rail-visa'\)/.test(rutterSrc), 'reservvägen i visaRutt visar inte rälen på Zeus-nivå');
   assert(/--railikon\s*:\s*56px/.test(railCss), 'ihopfälld räl ~56 px (Tobias ikonrad)');
   assert(/body\.pr-rail-visa:not\(\.pr-rail-skjut\):not\(\.pr-rail-opp\)\s+#innehall\s*\{[^}]*padding-left\s*:\s*var\(--railikon\)/.test(railCss),
     'ihopfälld Zeus: padding-left = --railikon i #innehall (#vy ≥1600 på 1920)');

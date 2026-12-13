@@ -6,25 +6,26 @@
 <meta name="robots" content="noindex, nofollow" />
 <title>Zeus · Kommandobryggan</title>
 <meta name="description" content="Kommandobryggan v3: projekten och Zeus på var sitt ställe.">
-<script>try{var zt=localStorage.getItem('zeus.tema');if(zt==='ljus')document.documentElement.dataset.theme='light';else if(zt==='mork')document.documentElement.dataset.theme='dark';}catch(e){}</script>
+<script>document.documentElement.dataset.theme='light';try{var zt=localStorage.getItem('zeus.tema');if(zt==='mork')document.documentElement.dataset.theme='dark';else if(zt==='system')delete document.documentElement.dataset.theme;}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
-<style id="v3-tokens">/* Kommandobryggan v3: enda tokenkällan. Ljust och mörkt tema via light-dark(); sidan följer systemet.
+<style id="v3-tokens">/* Kommandobryggan v3: enda tokenkällan. Ljust och mörkt tema via light-dark(); ljust är standard (47a-tema.js).
    Designen följer "Zeus just nu" (Tobias 2026-11-02: "varför använder vi inte detta som design nu?"):
    fyra färger återkommer – du (orange: allt som väntar på ditt ja), Zeus · systemet (blålila),
-   molnet (blått: Växeln och byggena) och projekten (grön). Rubriker i Bricolage Grotesque, text i
+   molnet (blått: Växeln och byggena) och projekten (grön). Ljust tema har varma, papperslika ytor
+   (Tobias 2026-12-13 valde förslaget "Lugn inkorg": vänlig design som känns levande). Rubriker i Bricolage Grotesque, text i
    Source Sans 3, siffror och id i JetBrains Mono.
    Statusfärg visas alltid tillsammans med text (WCAG AA, spec U16); test-v3-design.cjs mäter
    kontrasten för varje färgpar i båda temana. */
 :root{
   color-scheme: light dark;
-  --bg:        light-dark(#f3f4f7, #07090f);
-  --yta:       light-dark(#ffffff, #1b1e28);
-  --yta-2:     light-dark(#eceef3, #242836);
-  --kant:      light-dark(#d9dce5, #2e3242);
-  --text:      light-dark(#1b1f2a, #e8e9ef);
-  --dampad:    light-dark(#5a6072, #9ba0b3);
+  --bg:        light-dark(#f7f3ec, #07090f);
+  --yta:       light-dark(#fffdf9, #1b1e28);
+  --yta-2:     light-dark(#f1ebe1, #242836);
+  --kant:      light-dark(#e5ddcf, #2e3242);
+  --text:      light-dark(#211d18, #e8e9ef);
+  --dampad:    light-dark(#635a4e, #9ba0b3);
   --lank:      light-dark(#1f3a8a, #9db4ff);
   --du:        light-dark(#9e5206, #f0a64e);
   --du-bg:     light-dark(#fbeedd, #3d2a12);
@@ -46,10 +47,10 @@
   /* Mission Control (O8, #495; referens docs/ux/mission-control/mc-skin.css). Glasytor och glow i mörkt
      tema; i ljust tema är ytorna solida och glow genomskinlig, så den platta karaktären behålls.
      --yta förblir solid: den används som textfärg på fyllda etiketter. */
-  --glas:        light-dark(#ffffff, rgba(255,255,255,.04));
-  --glas-2:      light-dark(#eceef3, rgba(255,255,255,.07));
-  --glas-kant:   light-dark(#d9dce5, rgba(255,255,255,.09));
-  --glas-kant-2: light-dark(#c4c8d4, rgba(255,255,255,.16));
+  --glas:        light-dark(#fffdf9, rgba(255,255,255,.04));
+  --glas-2:      light-dark(#f1ebe1, rgba(255,255,255,.07));
+  --glas-kant:   light-dark(#e5ddcf, rgba(255,255,255,.09));
+  --glas-kant-2: light-dark(#d2c6b3, rgba(255,255,255,.16));
   --du-ton:      light-dark(#fbeedd, rgba(240,166,78,.05));
   --du-kant:     light-dark(#e3c39c, rgba(240,166,78,.3));
   --du-kant-2:   light-dark(#c98a43, rgba(240,166,78,.55));
@@ -59,7 +60,7 @@
   --glow-zeus:    light-dark(transparent, rgba(179,182,255,.16));
   --glow-moln:    light-dark(transparent, rgba(124,184,226,.16));
   --glow-projekt: light-dark(transparent, rgba(111,211,191,.16));
-  --lada-bg:     light-dark(#ffffff, #0c0f18);
+  --lada-bg:     light-dark(#fffdf9, #0c0f18);
   --snabb: .22s; --normal: .45s; --andning: 3.2s; --glid: cubic-bezier(.2,.8,.2,1);
   --blur: 0px; --bg-glod: none;
 }
@@ -1250,17 +1251,17 @@ table.tabell tbody tr:hover td{background:var(--glas)}
 :root{
  --font:"DM Sans","Segoe UI",system-ui,sans-serif;
  --display:"Manrope","Segoe UI",system-ui,sans-serif;
- --bg:light-dark(#f4f6fb,#10141f);
- --yta:light-dark(#fff,#1b2231);
- --yta-2:light-dark(#f0f3f9,#242d40);
- --kant:light-dark(#dce2ed,#354157);
- --text:light-dark(#19243a,#edf1fb);
- --dampad:light-dark(#566680,#a0aec5);
+ --bg:light-dark(#f7f3ec,#10141f);
+ --yta:light-dark(#fffdf9,#1b2231);
+ --yta-2:light-dark(#f1ebe1,#242d40);
+ --kant:light-dark(#e5ddcf,#354157);
+ --text:light-dark(#211d18,#edf1fb);
+ --dampad:light-dark(#635a4e,#a0aec5);
  --lank:light-dark(#315fb3,#a0bdff);
- --glas:light-dark(#fff,#1b2231);
- --glas-2:light-dark(#f0f3f9,#242d40);
- --glas-kant:light-dark(#dce2ed,#354157);
- --glas-kant-2:light-dark(#bcc8dc,#596780);
+ --glas:light-dark(#fffdf9,#1b2231);
+ --glas-2:light-dark(#f1ebe1,#242d40);
+ --glas-kant:light-dark(#e5ddcf,#354157);
+ --glas-kant-2:light-dark(#d2c6b3,#596780);
  --sidofalt:light-dark(#fff,#131824);
  --sidobredd:205px;
  --bg-glod:none;
@@ -1365,11 +1366,11 @@ body:has(#app[hidden]) .mobil-marke{display:inline-flex;color:var(--text);text-d
 <style id="v3-forenklad">/* Tobias 12 november: förenklad brygga efter Zeus- och Inställningar-skisserna.
    Befintliga datavyer, tangentbordsflöden och ljus/system-tema finns kvar. */
 :root{
- --bg:light-dark(#f5f6fb,#0e1320);--yta:light-dark(#ffffff,#171e30);
- --yta-2:light-dark(#eef0f7,#1d263b);--kant:light-dark(#d8ddea,#2b344b);
- --text:light-dark(#20283c,#edf0f8);--dampad:light-dark(#57627b,#a7b1c8);
- --glas:light-dark(#ffffff,#171e30);--glas-2:light-dark(#eef0f7,#1d263b);
- --glas-kant:light-dark(#d8ddea,#2b344b);--sidofalt:light-dark(#ffffff,#121829);
+ --bg:light-dark(#f7f3ec,#0e1320);--yta:light-dark(#fffdf9,#171e30);
+ --yta-2:light-dark(#f1ebe1,#1d263b);--kant:light-dark(#e5ddcf,#2b344b);
+ --text:light-dark(#211d18,#edf0f8);--dampad:light-dark(#635a4e,#a7b1c8);
+ --glas:light-dark(#fffdf9,#171e30);--glas-2:light-dark(#f1ebe1,#1d263b);
+ --glas-kant:light-dark(#e5ddcf,#2b344b);--sidofalt:light-dark(#fbf8f2,#121829);
  --sidobredd:220px;--fk-lila:light-dark(#6844c7,#b4a1ff);
  --fk-knapp:light-dark(#6844c7,#7655d6);
 }
@@ -2240,10 +2241,10 @@ async function visaRutt(hash,fokus=false){
  if(projekt)valtProjekt=projekt;
  ritaMeny(rutt);
  document.body?.setAttribute?.('data-vy',rutt.id);
- // #1091: kolumn synlig överallt; klasser sätts i prRailSatKlasser (ikonrad / utfälld / projekt).
+ // #1091: kolumnen syns bara på projektnivå sedan 2026-12-13; klasser sätts i prRailSatKlasser.
  if(typeof prRailSatKlasser==='function')prRailSatKlasser();
  else{
-  document.body?.classList?.add?.('pr-rail-visa');
+  document.body?.classList?.toggle?.('pr-rail-visa',rutt.niva==='projekt');
   document.body?.classList?.toggle?.('pr-rail-skjut',rutt.niva==='projekt');
  }
  const n=$('vyNiva');n.textContent=rutt.id==='cockpit'||rutt.id==='idag'?'Kommandobryggan':NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;
@@ -5964,25 +5965,26 @@ document.addEventListener('click',e=>{
 document.addEventListener('submit',e=>{const f=e.target?.closest?.('form[data-inst-form]');if(f){e.preventDefault();instSpara(f);}});
 // ---------- v3: Utseende (Inställningar) ----------
 // Tobias 2026-11-02: "gör så att jag kan växla mellan båda themes vitt och mörkblått ... under inställningar".
-// Tre val: följ systemet (standard), ljust (vitt) eller mörkt (mörkblått). Valet sätter data-theme på
+// Tre val: ljust (standard sedan 2026-12-13, Tobias kort "Ja, båda": varmt ljust läge även när datorn är mörk),
+// mörkt (mörkblått) eller följ systemet. Valet sätter data-theme på
 // <html>, som 00-tokens.css översätter till color-scheme, så att alla light-dark()-tokens följer med.
 // Valet är en bekvämlighet per tittare och sparas bara i den här webbläsaren (localStorage); går lagringen
-// inte att läsa eller skriva gäller systemets tema. Skriptet i <head> (layout.html) läser samma nyckel innan
+// inte att läsa eller skriva gäller ljust tema. Skriptet i <head> (layout.html) läser samma nyckel innan
 // sidan ritas, så att sidan inte blinkar i fel tema.
 const TEMA_NYCKEL='zeus.tema';
-const TEMAN=[['system','Följ systemet'],['ljus','Ljust (vitt)'],['mork','Mörkt (mörkblått)']];
-function temaLas(){try{const t=localStorage.getItem(TEMA_NYCKEL);return t==='ljus'||t==='mork'?t:'system';}catch(e){return 'system';}}
+const TEMAN=[['ljus','Ljust (standard)'],['mork','Mörkt (mörkblått)'],['system','Följ systemet']];
+function temaLas(){try{const t=localStorage.getItem(TEMA_NYCKEL);return t==='mork'||t==='system'?t:'ljus';}catch(e){return 'ljus';}}
 function temaSatt(t){
  const r=document.documentElement;
- if(t==='ljus')r.dataset.theme='light';else if(t==='mork')r.dataset.theme='dark';else{t='system';delete r.dataset.theme;}
- try{if(t==='system')localStorage.removeItem(TEMA_NYCKEL);else localStorage.setItem(TEMA_NYCKEL,t);}catch(e){}
+ if(t==='mork')r.dataset.theme='dark';else if(t==='system')delete r.dataset.theme;else{t='ljus';r.dataset.theme='light';}
+ try{if(t==='ljus')localStorage.removeItem(TEMA_NYCKEL);else localStorage.setItem(TEMA_NYCKEL,t);}catch(e){}
  temaKnappRita();
  return t;
 }
 function temaKort(){
  const v=temaLas();
  return '<section class="kort tema-kort" aria-labelledby="temaRubrik"><h2 id="temaRubrik">Utseende</h2>'
-  +'<p class="dampad">Ljust (vitt) eller mörkt (mörkblått) tema. Valet sparas i den här webbläsaren.</p>'
+  +'<p class="dampad">Ljust är standard. Du kan välja mörkt (mörkblått) eller låta datorn bestämma. Valet sparas i den här webbläsaren.</p>'
   +'<div class="tema-val" role="radiogroup" aria-labelledby="temaRubrik">'
   +TEMAN.map(([k,t])=>'<label class="tema-alt"><input type="radio" name="tema" value="'+k+'"'+(k===v?' checked':'')+'> <span>'+esc(t)+'</span></label>').join('')
   +'</div></section>';
@@ -14960,7 +14962,10 @@ function prRailFranVantar(d){
 function prRailArProjekt(){return !!(aktuellRutt&&aktuellRutt.niva==='projekt');}
 function prRailSatKlasser(){
  const b=document.body;if(!b?.classList)return;
- b.classList.add('pr-rail-visa');
+ // Tobias 2026-12-13 (kort "Ja, båda"): sidoraden med färgprickar tas bort på Zeus-nivå; projekten nås via
+ // Projekt i menyn. På en projektsida står den kvar, utfälld med namn, för att byta mellan projekt.
+ if(!prRailArProjekt())prRailOpp=false;
+ b.classList.toggle('pr-rail-visa',prRailArProjekt());
  b.classList.toggle('pr-rail-skjut',prRailArProjekt());
  // Projektnivå alltid utfälld; Zeus styrs av prRailOpp.
  const opp=prRailArProjekt()||prRailOpp;

@@ -1,18 +1,19 @@
-/* Kommandobryggan v3: enda tokenkällan. Ljust och mörkt tema via light-dark(); sidan följer systemet.
+/* Kommandobryggan v3: enda tokenkällan. Ljust och mörkt tema via light-dark(); ljust är standard (47a-tema.js).
    Designen följer "Zeus just nu" (Tobias 2026-11-02: "varför använder vi inte detta som design nu?"):
    fyra färger återkommer – du (orange: allt som väntar på ditt ja), Zeus · systemet (blålila),
-   molnet (blått: Växeln och byggena) och projekten (grön). Rubriker i Bricolage Grotesque, text i
+   molnet (blått: Växeln och byggena) och projekten (grön). Ljust tema har varma, papperslika ytor
+   (Tobias 2026-12-13 valde förslaget "Lugn inkorg": vänlig design som känns levande). Rubriker i Bricolage Grotesque, text i
    Source Sans 3, siffror och id i JetBrains Mono.
    Statusfärg visas alltid tillsammans med text (WCAG AA, spec U16); test-v3-design.cjs mäter
    kontrasten för varje färgpar i båda temana. */
 :root{
   color-scheme: light dark;
-  --bg:        light-dark(#f3f4f7, #07090f);
-  --yta:       light-dark(#ffffff, #1b1e28);
-  --yta-2:     light-dark(#eceef3, #242836);
-  --kant:      light-dark(#d9dce5, #2e3242);
-  --text:      light-dark(#1b1f2a, #e8e9ef);
-  --dampad:    light-dark(#5a6072, #9ba0b3);
+  --bg:        light-dark(#f7f3ec, #07090f);
+  --yta:       light-dark(#fffdf9, #1b1e28);
+  --yta-2:     light-dark(#f1ebe1, #242836);
+  --kant:      light-dark(#e5ddcf, #2e3242);
+  --text:      light-dark(#211d18, #e8e9ef);
+  --dampad:    light-dark(#635a4e, #9ba0b3);
   --lank:      light-dark(#1f3a8a, #9db4ff);
   --du:        light-dark(#9e5206, #f0a64e);
   --du-bg:     light-dark(#fbeedd, #3d2a12);
@@ -34,10 +35,10 @@
   /* Mission Control (O8, #495; referens docs/ux/mission-control/mc-skin.css). Glasytor och glow i mörkt
      tema; i ljust tema är ytorna solida och glow genomskinlig, så den platta karaktären behålls.
      --yta förblir solid: den används som textfärg på fyllda etiketter. */
-  --glas:        light-dark(#ffffff, rgba(255,255,255,.04));
-  --glas-2:      light-dark(#eceef3, rgba(255,255,255,.07));
-  --glas-kant:   light-dark(#d9dce5, rgba(255,255,255,.09));
-  --glas-kant-2: light-dark(#c4c8d4, rgba(255,255,255,.16));
+  --glas:        light-dark(#fffdf9, rgba(255,255,255,.04));
+  --glas-2:      light-dark(#f1ebe1, rgba(255,255,255,.07));
+  --glas-kant:   light-dark(#e5ddcf, rgba(255,255,255,.09));
+  --glas-kant-2: light-dark(#d2c6b3, rgba(255,255,255,.16));
   --du-ton:      light-dark(#fbeedd, rgba(240,166,78,.05));
   --du-kant:     light-dark(#e3c39c, rgba(240,166,78,.3));
   --du-kant-2:   light-dark(#c98a43, rgba(240,166,78,.55));
@@ -47,7 +48,7 @@
   --glow-zeus:    light-dark(transparent, rgba(179,182,255,.16));
   --glow-moln:    light-dark(transparent, rgba(124,184,226,.16));
   --glow-projekt: light-dark(transparent, rgba(111,211,191,.16));
-  --lada-bg:     light-dark(#ffffff, #0c0f18);
+  --lada-bg:     light-dark(#fffdf9, #0c0f18);
   --snabb: .22s; --normal: .45s; --andning: 3.2s; --glid: cubic-bezier(.2,.8,.2,1);
   --blur: 0px; --bg-glod: none;
 }
