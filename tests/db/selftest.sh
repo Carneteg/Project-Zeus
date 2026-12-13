@@ -41,7 +41,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 383:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 427:3 423:3 439:3 437:2 428:4 426:4 430:4 440:4 433:1 444:1 449:1 450:1 452:2 454:1 434:2 425:4 411:2 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 383:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 427:3 423:3 439:3 437:2 428:4 426:4 430:4 440:4 433:1 444:1 449:1 450:1 452:2 455:1 434:2 425:4 411:2 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -586,9 +586,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 452 (rolltexterna, H5) byter källor i 415, 416 och 433, som basen inte har, och prövas på 433:s driftlika bas i
   # slutprovet (tests/db/rolltexter_452.sh).
   if [ "$(basename "$f")" = "452_rolltexter.sql" ]; then continue; fi
-  # 454 (ägarläget inom API:ts tidsgräns) ändrar 341:s zeus_halsa_cron_jobb och 420:s zeus_agarlage med md5-kontroll och
-  # kräver 420, som kedjan inte har, och prövas på 420:s driftlika bas i slutprovet (tests/db/agarlage_tid_454.sh).
-  if [ "$(basename "$f")" = "454_agarlage_inom_tidsgransen.sql" ]; then continue; fi
+  # 455 (ägarläget inom API:ts tidsgräns) ändrar 341:s zeus_halsa_cron_jobb och 420:s zeus_agarlage med md5-kontroll och
+  # kräver 420, som kedjan inte har, och prövas på 420:s driftlika bas i slutprovet (tests/db/agarlage_tid_455.sh).
+  if [ "$(basename "$f")" = "455_agarlage_inom_tidsgransen.sql" ]; then continue; fi
   # 399 (reconcile spärrar bara den berörda modellen; ett tekniskt fel förbrukar inget baslinjeförsök) ersätter 273:s
   # grind, 279:s interna grind och 386:s hantering; den kräver 386 som i drift och prövas på en egen driftlik bas
   # (tests/db/avstamning_399.sh, slutprov 399).
@@ -3108,11 +3108,11 @@ if hoppa 450; then :; elif ! sh "$DIR/forslagspanel_450.sh" "$DB"; then echo "pr
 # sviter förblir gröna, återställningen ger före-lägets schema, en okänd källa stoppar före allt och fyra mutationer
 # fälls (tests/db/rolltexter_452.sh).
 if hoppa 452; then :; elif ! sh "$DIR/rolltexter_452.sh" "$DB"; then echo "prov 452 misslyckades" >&2; fail=1; fi
-# 454: ägarläget inom API:ts tidsgräns (cron-loggen läses en gång för alla jobb, hälsan en gång per anrop). På 420:s
+# 455: ägarläget inom API:ts tidsgräns (cron-loggen läses en gång för alla jobb, hälsan en gång per anrop). På 420:s
 # driftlika bas med syntetiska cron-körningar: självtestet 3/3 och 420:s 5/5 utan rader, ägarläget och hälsan svarar
 # likadant före och efter, 420:s beteende 7/7, återställningen ger 420-lägets schema och tre mutationer fälls
-# (tests/db/agarlage_tid_454.sh).
-if hoppa 454; then :; elif ! sh "$DIR/agarlage_tid_454.sh" "$DB"; then echo "prov 454 misslyckades" >&2; fail=1; fi
+# (tests/db/agarlage_tid_455.sh).
+if hoppa 455; then :; elif ! sh "$DIR/agarlage_tid_455.sh" "$DB"; then echo "prov 455 misslyckades" >&2; fail=1; fi
 # 433: produktförslaget före nästa plan och förslagets ja i stället för 408:s plan-ja (Tobias 2026-12-08). På en egen
 # driftlik bas med 415, 424, 426 och 431 i driftordningen: självtestet 7/7 utan rader, beteendet 20/20 (förslag före
 # plan, ändra och nej, kraven i planeringens mål, Zeus godkänner en plan som följer förslaget, saknat krav, kostnad,

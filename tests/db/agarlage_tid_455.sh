@@ -1,25 +1,25 @@
 #!/bin/sh
-# 454: ägarläget (420) inom API:ts tidsgräns. Bara kastbara lokala databaser (zeus_selftest*). Inga nycklar, inga anrop
+# 455: ägarläget (420) inom API:ts tidsgräns. Bara kastbara lokala databaser (zeus_selftest*). Inga nycklar, inga anrop
 # utåt. $1 kedjans databas: bara namnet används som prefix. Kedjan saknar 341:s zeus_halsa och 420, så provet bygger
 # samma driftlika bas som 420:s prov (tests/db/agarlage_420.sh) med 420 installerad, och lägger till cron.job och
-# cron.job_run_details (stubben har bara schemat) med syntetiska körningar. ZEUS_454_BAS (bara lokalt): en redan byggd
+# cron.job_run_details (stubben har bara schemat) med syntetiska körningar. ZEUS_455_BAS (bara lokalt): en redan byggd
 # driftlik bas (zeus_selftest_*) med 420 kopieras.
-# 1. 454 installeras; självtestet 3/3 och 420:s 5/5 utan kvarlämnade rader; en andra installation stoppas; utan
+# 1. 455 installeras; självtestet 3/3 och 420:s 5/5 utan kvarlämnade rader; en andra installation stoppas; utan
 #    pg_cron:s tabeller (som i kedjan och G0) går installationen igenom med 3/3.
-# 2. Samma svar: zeus_agarlage() som ägaren är lika före och efter 454 (utom genererad_at), och 420:s beteendeprov
-#    (tests/db/agarlage_420.sql) är 7/7 efter 454. zeus_halsa är lika före och efter.
-# 3. Återställningen ger exakt 420-lägets schema, en andra återställning går, och 454 igen ger 3/3.
-# 4. Mutationsprov: tre ändringar i 454 (status utan filter, äldsta körningen i stället för senaste, en läsning av hälsan
+# 2. Samma svar: zeus_agarlage() som ägaren är lika före och efter 455 (utom genererad_at), och 420:s beteendeprov
+#    (tests/db/agarlage_420.sql) är 7/7 efter 455. zeus_halsa är lika före och efter.
+# 3. Återställningen ger exakt 420-lägets schema, en andra återställning går, och 455 igen ger 3/3.
+# 4. Mutationsprov: tre ändringar i 455 (status utan filter, äldsta körningen i stället för senaste, en läsning av hälsan
 #    som inte byts) fäller självtestet eller installationen.
 set -eu
 BASE=${1:-${ZEUS_TEST_DB:-zeus_selftest}}
-case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '454 kräver en kastbar testdatabas' >&2; exit 1;; esac
-DB="${BASE}_agarlage454_$$"
+case "$BASE" in zeus_selftest|zeus_selftest_*) ;; *) echo '455 kräver en kastbar testdatabas' >&2; exit 1;; esac
+DB="${BASE}_agarlage455_$$"
 DIR=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$DIR/../.." && pwd)
 M420="$REPO/supabase/migrations/420_agarlage_en_sanning.sql"
-M454="$REPO/supabase/migrations/454_agarlage_inom_tidsgransen.sql"
-A454="$REPO/supabase/rollback/454_agarlage_inom_tidsgransen.sql"
+M455="$REPO/supabase/migrations/455_agarlage_inom_tidsgransen.sql"
+A455="$REPO/supabase/rollback/455_agarlage_inom_tidsgransen.sql"
 P420="$DIR/agarlage_420.sql"
 TMP=$(mktemp -d)
 KOPIOR=""
@@ -29,7 +29,7 @@ cleanup() {
 }
 trap cleanup EXIT
 Q="psql -X -v ON_ERROR_STOP=1 -q"
-fel() { echo "454 FEL: $1" >&2; exit 1; }
+fel() { echo "455 FEL: $1" >&2; exit 1; }
 kopia() { $Q -d postgres -c "create database \"$2\" template \"$1\" strategy file_copy"; KOPIOR="$KOPIOR $2"; }
 schema() { pg_dump --schema-only --no-owner -d "$1" | sed '/^\\restrict /d; /^\\unrestrict /d'; }
 inst() { PGOPTIONS="-c client_min_messages=warning" $Q -1 -d "$1" -f "$2" >"$TMP/inst" 2>&1 || { cat "$TMP/inst" >&2; fel "$3"; }; }
@@ -49,13 +49,13 @@ agarsvar() { printf '%s\n' 'begin;' 'delete from zeus_arende where kalla = '"'dd
 halsa() { $Q -At -d "$1" -c "select md5(replace(coalesce(jsonb_agg(to_jsonb(h) order by h.ordning, h.regel)::text, ''), to_jsonb(now())::text, '\"nu\"')) from zeus_halsa h"; }
 beteende() { PGOPTIONS="-c client_min_messages=notice" $Q -d "$1" -f "$P420" >"$2" 2>&1; }
 
-for f in "$M420" "$M454" "$A454" "$P420"; do [ -f "$f" ] || fel "saknas: $f"; done
+for f in "$M420" "$M455" "$A455" "$P420"; do [ -f "$f" ] || fel "saknas: $f"; done
 # ---------------------------------------------------------------- driftlik bas med 420 (som 420:s prov)
 MALL="${DB}_bas"
-if [ -n "${ZEUS_454_BAS:-}" ]; then
-  case "$ZEUS_454_BAS" in zeus_selftest_*) ;; *) fel 'ZEUS_454_BAS ska vara en kastbar zeus_selftest_-databas';; esac
-  kopia "$ZEUS_454_BAS" "$MALL"
-  echo "454: driftlik bas kopierad från $ZEUS_454_BAS"
+if [ -n "${ZEUS_455_BAS:-}" ]; then
+  case "$ZEUS_455_BAS" in zeus_selftest_*) ;; *) fel 'ZEUS_455_BAS ska vara en kastbar zeus_selftest_-databas';; esac
+  kopia "$ZEUS_455_BAS" "$MALL"
+  echo "455: driftlik bas kopierad från $ZEUS_455_BAS"
 else
   $Q -d postgres -c "create database \"$MALL\""; KOPIOR="$KOPIOR $MALL"
   $Q -d "$MALL" -f "$DIR/supabase_stubs.sql" >/dev/null
@@ -77,7 +77,7 @@ for f in ip.bas_ordning('.', 418): print(f or '-')") >"$TMP/ordning"
            410_projektledare_fore_plan 418_plan_sparr 420_agarlage_en_sanning; do
     mig "$MALL" "$REPO/supabase/migrations/$n.sql" || { tail -5 "$TMP/mig.err" >&2; fel "$n gick inte att köra i basen"; }
   done
-  echo "454: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, och 382–420 i driftens ordning)"
+  echo "455: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, och 382–420 i driftens ordning)"
   # pg_cron:s två tabeller (stubben har bara schemat) med syntetiska körningar: ett jobb med lyckade körningar och ett
   # senare fel, ett jobb med bara fel, ett jobb utan körningar, ett avstängt jobb, och en körning efter provets nu.
   $Q -d "$MALL" <<'SQL'
@@ -87,8 +87,8 @@ create table if not exists cron.job (jobid bigserial primary key, schedule text 
 create table if not exists cron.job_run_details (jobid bigint, runid bigserial primary key, job_pid int, database text,
   username text, command text, status text, return_message text, start_time timestamptz, end_time timestamptz);
 insert into cron.job (jobid, schedule, jobname, active) values
-  (9541, '*/5 * * * *', 'prov454-lyckad-sedan-fel', true), (9542, '*/10 * * * *', 'prov454-bara-fel', true),
-  (9543, '0 3 * * *', 'prov454-aldrig', true), (9544, '*/5 * * * *', 'prov454-av', false);
+  (9541, '*/5 * * * *', 'prov455-lyckad-sedan-fel', true), (9542, '*/10 * * * *', 'prov455-bara-fel', true),
+  (9543, '0 3 * * *', 'prov455-aldrig', true), (9544, '*/5 * * * *', 'prov455-av', false);
 insert into cron.job_run_details (jobid, status, start_time, end_time)
 select 9541, 'succeeded', now() - make_interval(mins => 5 * g), now() - make_interval(mins => 5 * g) + interval '2 seconds'
   from generate_series(2, 400) g
@@ -107,44 +107,44 @@ FORE_HALSA=$(halsa "$DB")
 test -n "$FORE_SVAR" || fel 'ägarläget gick inte att läsa i basen'
 
 # ---------------------------------------------------------------- 1. installation och självtest
-inst "$DB" "$M454" '454 gick inte att installera'
+inst "$DB" "$M455" '455 gick inte att installera'
 FORE=$(rader "$DB")
-r=$(svit "$DB" zeus_selftest_agarlage_tid_454)
-test "$r" = 3/3 || { $Q -d "$DB" -c "select * from zeus_selftest_agarlage_tid_454()" >&2; fel "självtestet: $r"; }
-test "$(svit "$DB" zeus_selftest_agarlage_420)" = 5/5 || fel "420:s självtest efter 454: $(svit "$DB" zeus_selftest_agarlage_420)"
+r=$(svit "$DB" zeus_selftest_agarlage_tid_455)
+test "$r" = 3/3 || { $Q -d "$DB" -c "select * from zeus_selftest_agarlage_tid_455()" >&2; fel "självtestet: $r"; }
+test "$(svit "$DB" zeus_selftest_agarlage_420)" = 5/5 || fel "420:s självtest efter 455: $(svit "$DB" zeus_selftest_agarlage_420)"
 test "$(rader "$DB")" = "$FORE" || fel 'självtestet lämnade rader kvar'
-if $Q -1 -d "$DB" -f "$M454" >"$TMP/igen" 2>&1; then fel 'en andra installation gick igenom'; fi
-grep -q '454: redan installerad' "$TMP/igen" || fel 'fel orsak vid en andra installation'
-echo '454 OK: installerad, självtestet 3/3 och 420:s 5/5 utan kvarlämnade rader, en andra installation stoppas'
+if $Q -1 -d "$DB" -f "$M455" >"$TMP/igen" 2>&1; then fel 'en andra installation gick igenom'; fi
+grep -q '455: redan installerad' "$TMP/igen" || fel 'fel orsak vid en andra installation'
+echo '455 OK: installerad, självtestet 3/3 och 420:s 5/5 utan kvarlämnade rader, en andra installation stoppas'
 # Utan pg_cron:s tabeller (som kedjans och G0:s provbaser med stubbar) går installationen igenom med 3/3.
 kopia "$BASE" "${DB}_m1"
 $Q -d "${DB}_m1" -c "drop table cron.job_run_details; drop table cron.job"
-inst "${DB}_m1" "$M454" '454 gick inte att installera utan pg_cron:s tabeller'
-test "$(svit "${DB}_m1" zeus_selftest_agarlage_tid_454)" = 3/3 || fel "självtestet utan pg_cron:s tabeller: $(svit "${DB}_m1" zeus_selftest_agarlage_tid_454)"
+inst "${DB}_m1" "$M455" '455 gick inte att installera utan pg_cron:s tabeller'
+test "$(svit "${DB}_m1" zeus_selftest_agarlage_tid_455)" = 3/3 || fel "självtestet utan pg_cron:s tabeller: $(svit "${DB}_m1" zeus_selftest_agarlage_tid_455)"
 dropdb --if-exists -- "${DB}_m1" >/dev/null 2>&1 || true
-echo '454 OK: utan pg_cron:s tabeller installeras 454 med 3/3 (jämförelsen kräver tabellerna, källkontrollen görs ändå)'
+echo '455 OK: utan pg_cron:s tabeller installeras 455 med 3/3 (jämförelsen kräver tabellerna, källkontrollen görs ändå)'
 
 # ---------------------------------------------------------------- 2. samma svar
-test "$(agarsvar "$DB")" = "$FORE_SVAR" || fel 'ägarläget svarar annorlunda efter 454'
-test "$(halsa "$DB")" = "$FORE_HALSA" || fel 'hälsan svarar annorlunda efter 454'
-beteende "$DB" "$TMP/prov" || { cat "$TMP/prov" >&2; fel '420:s beteendeprov föll efter 454'; }
-test "$(grep -c '420 OK:' "$TMP/prov" || true)" = 7 || { cat "$TMP/prov" >&2; fel '420:s beteendeprov gav inte 7/7 efter 454'; }
+test "$(agarsvar "$DB")" = "$FORE_SVAR" || fel 'ägarläget svarar annorlunda efter 455'
+test "$(halsa "$DB")" = "$FORE_HALSA" || fel 'hälsan svarar annorlunda efter 455'
+beteende "$DB" "$TMP/prov" || { cat "$TMP/prov" >&2; fel '420:s beteendeprov föll efter 455'; }
+test "$(grep -c '420 OK:' "$TMP/prov" || true)" = 7 || { cat "$TMP/prov" >&2; fel '420:s beteendeprov gav inte 7/7 efter 455'; }
 test "$(rader "$DB")" = "$FORE" || fel 'beteendeprovet lämnade rader kvar'
-echo '454 OK: ägarläget och hälsan svarar likadant före och efter, 420:s beteende 7/7'
+echo '455 OK: ägarläget och hälsan svarar likadant före och efter, 420:s beteende 7/7'
 
 # ---------------------------------------------------------------- 3. återställningen
-inst "$DB" "$A454" 'återställningen gick inte'
+inst "$DB" "$A455" 'återställningen gick inte'
 schema "$DB" >"$TMP/efter.sql"
 diff -u "$TMP/fore.sql" "$TMP/efter.sql" >"$TMP/diff" || { head -40 "$TMP/diff" >&2; fel 'återställningen gav inte 420-lägets schema'; }
-inst "$DB" "$A454" 'en andra återställning gick inte'
-inst "$DB" "$M454" '454 gick inte att installera igen'
-test "$(svit "$DB" zeus_selftest_agarlage_tid_454)" = 3/3 || fel "självtestet efter ny installation: $(svit "$DB" zeus_selftest_agarlage_tid_454)"
-echo '454 OK: återställningen ger 420-lägets schema, en andra återställning går, 454 igen ger 3/3'
+inst "$DB" "$A455" 'en andra återställning gick inte'
+inst "$DB" "$M455" '455 gick inte att installera igen'
+test "$(svit "$DB" zeus_selftest_agarlage_tid_455)" = 3/3 || fel "självtestet efter ny installation: $(svit "$DB" zeus_selftest_agarlage_tid_455)"
+echo '455 OK: återställningen ger 420-lägets schema, en andra återställning går, 455 igen ger 3/3'
 
 # ---------------------------------------------------------------- 4. mutationer
 mutera() {  # nummer, gammal text, ny text
   m_db="${DB}_m$1"
-  python3 - "$M454" "$TMP/m$1.sql" "$2" "$3" <<'PY'
+  python3 - "$M455" "$TMP/m$1.sql" "$2" "$3" <<'PY'
 import sys
 src, ut, gammal, ny = sys.argv[1:5]
 t = open(src, encoding="utf-8").read()
@@ -155,12 +155,12 @@ PY
   if PGOPTIONS="-c client_min_messages=warning" $Q -1 -d "$m_db" -f "$TMP/m$1.sql" >"$TMP/m$1.inst" 2>&1; then
     fel "mutation $1 fälls inte"
   fi
-  grep -q 'zeus_spärr: 454' "$TMP/m$1.inst" || { cat "$TMP/m$1.inst" >&2; fel "mutation $1 föll av fel orsak"; }
+  grep -q 'zeus_spärr: 455' "$TMP/m$1.inst" || { cat "$TMP/m$1.inst" >&2; fel "mutation $1 föll av fel orsak"; }
   dropdb --if-exists -- "$m_db" >/dev/null 2>&1 || true
-  echo "454 OK: mutation $1 fälls"
+  echo "455 OK: mutation $1 fälls"
 }
 mutera 1 "                 where d.status = 'succeeded' and d.start_time <= \$1 group by d.jobid)," \
          "                 where d.start_time <= \$1 group by d.jobid),"
 mutera 2 "order by d.jobid, d.start_time desc)" "order by d.jobid, d.start_time)"
 mutera 3 "  g1 constant text := 'from zeus_halsa h';" "  g1 constant text := 'from zeus_halsa hh';"
-echo '454 OK: tre mutationer fälls'
+echo '455 OK: tre mutationer fälls'
