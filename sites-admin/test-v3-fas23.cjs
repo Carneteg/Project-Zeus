@@ -126,7 +126,12 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   assert.deepEqual(kort.map((k) => k.rubrik), ['Godkänn planen', '2 tekniska ändringar i databasen väntar på ditt ja'], 'drift-ja blir ett kort, osäkra visas inte');
   assert.equal(api.lugnHalsa(null).lage, 'okand', 'okänd källa är aldrig "mår bra"');
   assert.equal(api.lugnHalsa({ halsa: { regler: [{ lage: 'gron' }] }, drift: { delar: [{ del: 'worker', lage: 'ok' }] } }).lage, 'ok');
-  assert.equal(api.lugnHalsa({ halsa: { regler: [{ lage: 'rott', rubrik: 'Nattpasset' }] }, drift: { delar: [] } }).lage, 'tillsyn');
+  assert.equal(api.lugnHalsa({ halsa: { regler: [{ lage: 'rott', rubrik: 'Nattpasset' }] }, drift: { delar: [{ del: 'worker', lage: 'ok' }] } }).lage, 'tillsyn');
+  assert.equal(api.lugnHalsa({ halsa: { regler: [] }, drift: { delar: [] } }).lage, 'okand', 'ingen driftdel är okänt, inte "mår bra"');
+  assert.equal(api.lugnHalsa({ halsa: { regler: [] }, drift: { delar: [{ del: 'worker', lage: 'ok' }], fel: 'tidsgräns' } }).lage, 'okand', 'driftens läsfel är okänt');
+  assert.equal(api.lugnHalsa({ halsa: { regler: [] }, drift: { delar: [{ del: 'worker', lage: 'saknas' }] } }).lage, 'tillsyn', 'saknas är tillsyn');
+  assert.equal(api.lugnHalsa({ halsa: { regler: [] }, drift: { delar: [{ del: 'commit', lage: 'inaktuell' }] } }).lage, 'tillsyn', 'inaktuell utan vilopuls är tillsyn');
+  assert.equal(api.lugnHalsa({ halsa: { regler: [] }, drift: { delar: [{ del: 'worker', lage: 'inaktuell', puls: 'vilar_eller_okand' }] } }).lage, 'ok', 'en vilande del är inte tillsyn');
   assert(idag.includes('id="idagJustNu"') && idag.includes('lugnKort'), 'Just nu och frågekortet ritas');
 
   // 2. Menyn har exakt tre val (Idag, Projekt, Zeus), och varje rutt hör till ett av dem. Ekonomi ligger under Zeus.
@@ -182,6 +187,7 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   o.api.satRutt(o.api.rutt.idag); await o.api.idag();
   const oi = nbsp(o.nod('vy').innerHTML);
   assert(oi.includes('<span class="num">okänt</span> beslut väntar på dig') && oi.includes('<b>Felkön</b> <span class="num">okänt</span>') && oi.includes('Projektens läge är okänt'), 'okänd källa ger okänt');
+  assert(!oi.includes('Inget väntar på dig'), 'okänd källa: aldrig "Inget väntar på dig"');
   assert(!/<span class="num">0<\/span>/.test(oi), 'aldrig 0 när källan är okänd');
   const kostnad = /<li class="idag-kostnad">([\s\S]*?)<\/li>/.exec(oi);
   assert(kostnad && kostnad[1].includes('okänt förbrukat') && kostnad[1].includes('Totaltak för hela Zeus okänt'), 'okänd källa: kostnaden är "okänt förbrukat", aldrig 0: ' + (kostnad && kostnad[1]));

@@ -31,7 +31,7 @@ const idagOkant=v=>alText(v,'okänt');
 // fråga i taget i vardagsord), Just nu (modellerna med puls eller senast aktiv), Projekt (en rad per projekt) och Zeus
 // (en mening om hälsan). Talen är fortfarande källans (zeus_agarlage); detaljerna står kvar bakom Detaljer, så att
 // ingenting försvinner, bara bruset.
-const LUGN={index:0,kort:[]};
+const LUGN={index:0,kort:[],antal:null};
 // Leverantör -> namn och färgnummer för figuren (färgerna står i 12-lugn.css). Okänd leverantör får sitt eget id.
 const LUGN_MODELL={anthropic:['Claude',1],openai:['OpenAI',2],deepseek:['DeepSeek',3],gemini_aistudio:['Gemini',4],gemini:['Gemini',4],
  moonshot:['Kimi',5],xiaomi_mimo:['MiMo',6],mistral:['Mistral',7],gemini_vertex_eu:['Gemini EU',4],vertex:['Vertex',3],openrouter:['OpenRouter',8]};
@@ -45,7 +45,7 @@ function lugnHalsning(nu){
  const h=Number(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',hour:'2-digit',hourCycle:'h23'}).format(new Date(nu)));
  return h<5?'God natt.':h<12?'God morgon.':h<18?'God eftermiddag.':'God kväll.';
 }
-// "nyss", "för 12 min sedan", "för 3 tim sedan" eller datum och klockslag. Ren funktion (provas i test-v3-lugn.cjs).
+// "nyss", "för 12 min sedan", "för 3 tim sedan" eller datum och klockslag. Ren funktion (provas i test-v3-fas23.cjs).
 function lugnSedan(ms,nu){
  if(!Number.isFinite(ms))return 'okänt när';
  const s=Math.max(0,Math.round((nu-ms)/1000));
@@ -65,6 +65,7 @@ async function lugnLasModeller(){
  }catch{return null;}
 }
 // Rader -> en figur per leverantör: senaste anropet, senaste modellen, om den arbetar nu och antal anrop senaste dygnet.
+// Ett anrop som slutade med fel eller osäkert inom tre minuter räknas också: modellen anropades, alltså har den arbetat.
 function lugnModeller(rader,nu){
  const per=new Map();
  for(const r of rader||[]){
@@ -106,16 +107,18 @@ function lugnKortLista(b){
   beskrivning:'Det är ändringar i Zeus egen databas. Var och en står under Detaljer.'});
  return kort;
 }
-function lugnKortHtml(){
+// antal: källans antal (null = okänt). "Inget väntar på dig" visas bara när källan säger 0; okänt är aldrig inget.
+function lugnKortHtml(antal=LUGN.antal){
  const k=LUGN.kort,n=k.length;
- if(!n)return '<div class="lugn-klart"><p class="lugn-klart-rubrik">Inget väntar på dig.</p><p class="dampad">Zeus sköter resten och säger till när något behöver dig.</p></div>';
+ if(!n)return antal===0?'<div class="lugn-klart"><p class="lugn-klart-rubrik">Inget väntar på dig.</p><p class="dampad">Zeus sköter resten och säger till när något behöver dig.</p></div>'
+  :'<p class="dampad">Frågorna kunde inte visas här. <a href="#vantar">Öppna Väntar på dig →</a></p>';
  const i=((LUGN.index%n)+n)%n,r=k[i],l=r.lankar&&r.lankar[0];
  const rubrik=typeof ktStada==='function'?ktStada(r.rubrik)||r.rubrik:r.rubrik;
  const varfor=r.beskrivning?(typeof beslutSammanfattning==='function'?beslutSammanfattning(r.beskrivning)?.kort:null)||r.beskrivning:'';
  return '<article class="lugn-kort" data-lugn-kort="'+esc(r.id)+'"><div class="lugn-kort-topp">'
   +(r.niva==='projekt'?'<span class="chip projekt">'+esc(r.projekt||'Projekt')+'</span>':'<span class="chip zeus">Zeus</span>')
   +(n>1?'<span class="dampad">Fråga '+(i+1)+' av '+n+'</span>':'')+'</div>'
-  +'<h3 class="lugn-fraga">'+esc(rubrik||'Utan rubrik')+'</h3>'
+  +'<h3 class="lugn-fraga" tabindex="-1">'+esc(rubrik||'Utan rubrik')+'</h3>'
   +(varfor?'<p class="lugn-varfor">'+esc(varfor)+'</p>':'')
   +(r.ja||r.nej?'<div class="lugn-janej">'+(r.ja?'<p><b>Ja:</b> '+esc(r.ja)+'</p>':'')+(r.nej?'<p><b>Nej:</b> '+esc(r.nej)+'</p>':'')+'</div>':'')
   +'<div class="lugn-knappar">'
@@ -137,7 +140,7 @@ function idagBeslutHtml(kalla,b,nu){
  const n=kalla?alVantarAntal(kalla):null,reserv=kalla?.reserv;
  const kort=lugnKortLista(b);
  if(kort.map(k=>k.id).join('|')!==LUGN.kort.map(k=>k.id).join('|'))LUGN.index=0;
- LUGN.kort=kort;
+ LUGN.kort=kort;LUGN.antal=Number.isInteger(n)?n:null;
  let h='<section class="kort idag-del lugn-del" id="idagBeslut" aria-labelledby="idagBeslutRubrik"><h2 id="idagBeslutRubrik">Att göra</h2>'
   +'<p class="lugn-datum dampad">'+esc(lugnDatum(nu))+'</p><p class="lugn-halsning">'+esc(lugnHalsning(nu))+'</p>'
   +'<p class="idag-tal lugn-ingress"><span class="num">'+esc(idagOkant(n))+'</span> beslut väntar på dig'+(n===0?'. Zeus sköter resten.':n?'. Allt annat sköter Zeus.':'')
@@ -173,7 +176,10 @@ function ktKortTitelSaker(t){return typeof ktKortTitel==='function'?ktKortTitel(
 function lugnHalsa(kalla){
  if(!kalla||kalla.reserv)return {lage:'okand',text:'Zeus hälsa är okänd just nu',varfor:'Källan kunde inte läsas.'};
  const roda=kalla.halsa&&Array.isArray(kalla.halsa.regler)?kalla.halsa.regler.filter(r=>r.lage==='rott'):null;
- const fel=Array.isArray(kalla.drift?.delar)?kalla.drift.delar.filter(d=>d.lage==='fel'):null;
+ // Driften: fel och saknas är tillsyn, liksom inaktuell utom när källan säger att delen vilar (puls vilar_eller_okand).
+ // Ingen del alls eller ett läsfel är okänt, aldrig "mår bra".
+ const delar=Array.isArray(kalla.drift?.delar)&&kalla.drift.delar.length&&!kalla.drift.fel?kalla.drift.delar:null;
+ const fel=delar?delar.filter(d=>d.lage==='fel'||d.lage==='saknas'||(d.lage==='inaktuell'&&d.puls!=='vilar_eller_okand')):null;
  if(roda===null||fel===null)return {lage:'okand',text:'Zeus hälsa är delvis okänd',varfor:'Hälsan eller driften saknas i källan.'};
  if(!roda.length&&!fel.length)return {lage:'ok',text:'Zeus mår bra',varfor:'Inga röda regler och inga fel i driften.'};
  const vad=roda.map(r=>r.rubrik||r.regel).concat(fel.map(d=>(typeof DRIFT_DELAR==='object'&&DRIFT_DELAR[d.del])||d.del)).filter(Boolean);
