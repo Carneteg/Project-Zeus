@@ -1,0 +1,16 @@
+{
+  "id": "claude-harness-h5-status",
+  "vad": "Lägesrad i docs/zeus/HARNESS-H5-ROLLTEXTER.md efter #1542, 452 och 451: vad som är rättat och vad som återstår (F3, F4, F5), och reservationerna för H5/H6 markerade klara.",
+  "kedjesteg": "H5 (rolltexter mot mekanism)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/HARNESS-H5-ROLLTEXTER.md, docs/zeus/reservationer/uppdrag/claude-harness-h5-text.json, claude-harness-h5-rollpaket.json, claude-harness-h6.json och den här reservationen.",
+  "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI, mergad.",
+  "beroenden": [],
+  "kraver_tobias": "Nej: teknisk ändring av texter (AGENTS.md punkt 4). Tobias ja till H1–H6 i planens ordning 2026-12-10 och \"Kör\" 2026-12-13.",
+  "lage": "Gren skapad 2026-12-13.",
+  "gren": "claude/harness-h5-status",
+  "pr": null
+}
