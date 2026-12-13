@@ -108,9 +108,12 @@ class Migration452(unittest.TestCase):
         self.assertIn('if hoppa 452; then :; elif ! sh "$DIR/rolltexter_452.sh" "$DB"; then', SELFTEST_SH)
 
     def test_listorna(self):
-        self.assertIn("452", STATUS["ej_i_drift"])
+        self.assertNotIn("452", STATUS["ej_i_drift"])
+        self.assertIn("452", STATUS["i_drift"])
         ordning = STATUS["driftordning"]["452"]
-        self.assertTrue(ordning.startswith("Ej i drift."))
+        self.assertIn("Driftsatt 2026-12-13 17:43 UTC av zeus-drift-godkand", ordning)
+        self.assertIn("Självtest i drift: zeus_selftest_rolltexter_452 5/5", ordning)
+        self.assertIn("Advisors 26/0/173/1", ordning)
         self.assertIn("Kräver 415, 416, 421 och 433", ordning)
         self.assertIn("väntat 5/5", ordning)
         self.assertIn("Inte C-listad", ordning)
