@@ -168,11 +168,20 @@ function pfoHtml(d){
   d.aktiv===null?'<p class="dampad" role="status">Spärrens läge (produktforslag.aktiv) är okänt.</p>':'';
  return sparr+pfoNotiserHtml(d)+'<div class="pfo-yta">'+pfoSamtalHtml(d)+pfoForhandHtml(d)+'</div>';
 }
+function pfoAdress(){
+ return typeof location==='undefined'?null:FORSLAG_HASH.exec(location.hash.slice(1));
+}
 async function vyProduktforslag(projekt){
  const vy=$('vy');
  if(!(typeof projekt==='string'&&PFO_UUID_RE.test(projekt))){vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a>.</div>';return;}
  const gen=++pfoGen,d=await pfoLas(projekt);
  if(gen!==pfoGen||!pfoVisasFor(projekt))return;
+ const adress=pfoAdress();
+ if(adress?.[1]===projekt&&!d.forslag.fel&&!d.saknas&&d.forslag.data?.[0]?.id!==adress[2]){
+  pfoData=null;
+  vy.innerHTML='<p class="tom">Det här förslaget är inte längre aktuellt. <a href="#projekt/'+projekt+'/forslag">Visa aktuellt förslag</a>.</p>';
+  return;
+ }
  pfoData=d;
  pfoVisa(vy,d);
 }
@@ -204,6 +213,8 @@ async function pfoSkicka(form,knapp){
   anrop=async()=>{const res=await pfoRpc('zeus_produktforslag_fraga_svara',{p_fraga:id,p_svar:text.slice(0,1000)},PFO_V3.fragaArgs,PFO_V3.fragaSvar);
    return [res,res.fel||'Svaret är sparat'+(res.data?.avsikt_id?' och blev projektets avsikt.':'.')];};
  }else if(typ==='beslut'){
+  const adress=pfoAdress();
+  if(adress&&(adress[1]!==pid||adress[2]!==form.dataset.pfoForslag))return;
   const id=form.dataset.pfoForslag,svar=knapp?.dataset?.pfoSvar,f=pfoData.forslag.data?.[0];
   if(!f||f.id!==id||String(f.version)!==form.dataset.pfoVersion||f.status!=='forslag'||!['godkann','andra','nej'].includes(svar))return;
   if(svar==='andra'&&text.length<3){pfoSattMeddelande(pid,'Skriv vad som ska ändras (minst 3 tecken).');pfoRita();return;}

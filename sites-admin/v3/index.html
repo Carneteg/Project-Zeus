@@ -1868,6 +1868,7 @@ a.rk-belagg{color:var(--lank)}
     <p class="vy-niva" id="vyNiva"></p>
     <h1 id="vyRubrik">Zeus</h1>
     <p id="vyBeskrivning" class="dampad"></p>
+    <section id="agarNotiser" aria-label="Olästa notiser" aria-live="polite"></section>
     <div id="pulsYta" hidden></div>
     <div id="vy" aria-live="polite"></div>
   </main>
@@ -2093,6 +2094,7 @@ const RUTTER=[
 const RUTT=Object.fromEntries(RUTTER.map(r=>[r.id,r]));
 const UUID='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const CELL_HASH=new RegExp('^projekt/('+UUID+')(?:/(arbetsrum|styrning|roadmap|agent|underhuven|drift|teknik|forslag))?$');
+const FORSLAG_HASH=new RegExp('^projekt/('+UUID+')/forslag/('+UUID+')$');
 const PROJEKTSIDA_HASH=new RegExp('^projektsida/('+UUID+')(?:/(team|beslut)/([a-z0-9-]+))?$','i');
 // #ideer/<ide_id> öppnar Idéer med just den idén vald (länken Öppna idén i beslutskorten, 41-beslut.js). Det som står
 // efter snedstrecket lämnas oprövat i ide; ideOppnaLank (50c) prövar det mot UUID-mönstret och säger till om det inte
@@ -2114,6 +2116,8 @@ function tolkaHash(hash){
  }
  const ide=IDE_HASH.exec(id);
  if(ide)return {rutt:RUTT.ideer,projekt:null,ide:ide[1]};
+ const forslag=FORSLAG_HASH.exec(id);
+ if(forslag)return {rutt:RUTT['projekt/forslag'],projekt:forslag[1],detalj:{typ:'forslag',id:forslag[2]}};
  const cell=CELL_HASH.exec(id);
  if(cell)return {rutt:RUTT['projekt/'+(cell[2]||'arbetsrum')],projekt:cell[1]};
  if(Object.hasOwn(RUTT,id)&&!RUTT[id].cell)return {rutt:RUTT[id],projekt:null};
@@ -11873,6 +11877,28 @@ document.addEventListener('click',e=>{const b=e.target?.closest?.('[data-pc-noti
 // Kön läses i bakgrunden när notiser är på, även när en annan vy är öppen: högst var 5:e minut och bara medan
 // fliken syns (09-lasrytm.js). Hem och Beslutskön kontrollerar kön vid varje egen läsning.
 lasSlinga('notis',LASRYTM.BAKGRUND_MS,()=>pcNotisPa()&&!$('app')?.hidden?lasBeslutsko().then(pcNotisKo):undefined);
+// Ägarnotiser syns på alla inloggade vyer, även utan webbläsarens notisbehörighet.
+async function lasAgarNotiser(){
+ const {data,error}=await sb.from('zeus_agarnotis')
+  .select('project_id,typ,ref_id,text').is('last_at',null)
+  .order('skapad_at',{ascending:false});
+ const yta=$('agarNotiser');
+ if(!yta||$('app')?.hidden!==false)return;
+ if(error)throw error;
+ const notiser=(data||[]).filter(n=>PF_UUID.test(n.project_id||''));
+ const html=notiser.length?'<div class="kort pfo-notiser"><h2>Olästa notiser</h2><ul>'
+  +notiser.map(n=>{
+   const vy=n.typ==='uppgift_klar'?'arbetsrum':'forslag';
+   if(n.typ==='forslag_klart'&&!PF_UUID.test(n.ref_id||''))return '<li>'+esc(n.text)+'</li>';
+   const version=n.typ==='forslag_klart'?'/'+n.ref_id:'';
+   return '<li><a href="#projekt/'+n.project_id+'/'+vy+version+'">'+esc(n.text)+'</a></li>';
+  }).join('')
+  +'</ul></div>':'';
+ if(yta.innerHTML!==html)yta.innerHTML=html;
+}
+lasSlinga('agarnotiser',LASRYTM.BAKGRUND_MS,()=>{
+ if(!$('app')?.hidden&&$('agarNotiser'))return lasAgarNotiser();
+});
 // ---------- v3: paritet C etapp B, export av cellens data (219) ----------
 // Knappen i Under huven hämtar zeus_projekt_export(p_projekt) och sparar svaret som en JSON-fil i
 // webbläsaren. Funktionen är security invoker och nekar alla utom ägaren; Stripe-kontots id och rådata om
@@ -16515,11 +16541,20 @@ function pfoHtml(d){
   d.aktiv===null?'<p class="dampad" role="status">Spärrens läge (produktforslag.aktiv) är okänt.</p>':'';
  return sparr+pfoNotiserHtml(d)+'<div class="pfo-yta">'+pfoSamtalHtml(d)+pfoForhandHtml(d)+'</div>';
 }
+function pfoAdress(){
+ return typeof location==='undefined'?null:FORSLAG_HASH.exec(location.hash.slice(1));
+}
 async function vyProduktforslag(projekt){
  const vy=$('vy');
  if(!(typeof projekt==='string'&&PFO_UUID_RE.test(projekt))){vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a>.</div>';return;}
  const gen=++pfoGen,d=await pfoLas(projekt);
  if(gen!==pfoGen||!pfoVisasFor(projekt))return;
+ const adress=pfoAdress();
+ if(adress?.[1]===projekt&&!d.forslag.fel&&!d.saknas&&d.forslag.data?.[0]?.id!==adress[2]){
+  pfoData=null;
+  vy.innerHTML='<p class="tom">Det här förslaget är inte längre aktuellt. <a href="#projekt/'+projekt+'/forslag">Visa aktuellt förslag</a>.</p>';
+  return;
+ }
  pfoData=d;
  pfoVisa(vy,d);
 }
@@ -16551,6 +16586,8 @@ async function pfoSkicka(form,knapp){
   anrop=async()=>{const res=await pfoRpc('zeus_produktforslag_fraga_svara',{p_fraga:id,p_svar:text.slice(0,1000)},PFO_V3.fragaArgs,PFO_V3.fragaSvar);
    return [res,res.fel||'Svaret är sparat'+(res.data?.avsikt_id?' och blev projektets avsikt.':'.')];};
  }else if(typ==='beslut'){
+  const adress=pfoAdress();
+  if(adress&&(adress[1]!==pid||adress[2]!==form.dataset.pfoForslag))return;
   const id=form.dataset.pfoForslag,svar=knapp?.dataset?.pfoSvar,f=pfoData.forslag.data?.[0];
   if(!f||f.id!==id||String(f.version)!==form.dataset.pfoVersion||f.status!=='forslag'||!['godkann','andra','nej'].includes(svar))return;
   if(svar==='andra'&&text.length<3){pfoSattMeddelande(pid,'Skriv vad som ska ändras (minst 3 tecken).');pfoRita();return;}

@@ -145,3 +145,25 @@ document.addEventListener('click',e=>{const b=e.target?.closest?.('[data-pc-noti
 // Kön läses i bakgrunden när notiser är på, även när en annan vy är öppen: högst var 5:e minut och bara medan
 // fliken syns (09-lasrytm.js). Hem och Beslutskön kontrollerar kön vid varje egen läsning.
 lasSlinga('notis',LASRYTM.BAKGRUND_MS,()=>pcNotisPa()&&!$('app')?.hidden?lasBeslutsko().then(pcNotisKo):undefined);
+// Ägarnotiser syns på alla inloggade vyer, även utan webbläsarens notisbehörighet.
+async function lasAgarNotiser(){
+ const {data,error}=await sb.from('zeus_agarnotis')
+  .select('project_id,typ,ref_id,text').is('last_at',null)
+  .order('skapad_at',{ascending:false});
+ const yta=$('agarNotiser');
+ if(!yta||$('app')?.hidden!==false)return;
+ if(error)throw error;
+ const notiser=(data||[]).filter(n=>PF_UUID.test(n.project_id||''));
+ const html=notiser.length?'<div class="kort pfo-notiser"><h2>Olästa notiser</h2><ul>'
+  +notiser.map(n=>{
+   const vy=n.typ==='uppgift_klar'?'arbetsrum':'forslag';
+   if(n.typ==='forslag_klart'&&!PF_UUID.test(n.ref_id||''))return '<li>'+esc(n.text)+'</li>';
+   const version=n.typ==='forslag_klart'?'/'+n.ref_id:'';
+   return '<li><a href="#projekt/'+n.project_id+'/'+vy+version+'">'+esc(n.text)+'</a></li>';
+  }).join('')
+  +'</ul></div>':'';
+ if(yta.innerHTML!==html)yta.innerHTML=html;
+}
+lasSlinga('agarnotiser',LASRYTM.BAKGRUND_MS,()=>{
+ if(!$('app')?.hidden&&$('agarNotiser'))return lasAgarNotiser();
+});
