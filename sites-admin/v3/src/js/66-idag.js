@@ -55,8 +55,12 @@ function idagProjektHtml(kalla){
 }
 
 // ---- Hälsa ----
-function idagHalsaHtml(kalla){
- let h='<section class="kort idag-del" id="idagHalsa" aria-labelledby="idagHalsaRubrik"><h2 id="idagHalsaRubrik">Zeus</h2><h3>Drift och notiser</h3><ul class="idag-halsa">';
+function idagHalsaHtml(kalla,b){
+ const system=Array.isArray(b?.beslut)?b.beslut.filter(r=>r.niva==='zeus'&&!r.osaker):null;
+ let h='<section class="kort idag-del" id="idagHalsa" aria-labelledby="idagHalsaRubrik"><h2 id="idagHalsaRubrik">Zeus</h2><h3>Zeus-notiser</h3>';
+ if(system?.length)h+='<ul>'+system.map(r=>'<li><a href="'+esc(r.lankar.find(l=>l.url.startsWith('#'))?.url||'#vantar')+'">'+esc(r.rubrik)+'</a></li>').join('')+'</ul>';
+ else h+='<p class="dampad">'+(system?'Inga Zeus-beslut väntar.':'Zeus beslut kunde inte läsas.')+'</p>';
+ h+='<h3>Drift och hälsa</h3><ul class="idag-halsa">';
  const felko=kalla?alFelkoAntal(kalla):null;
  h+='<li><b>Felkön</b> <span class="num">'+esc(idagOkant(felko))+'</span> uppdrag'+(kalla?.reserv?' · <span class="dampad">'+esc(AL_RESERV_TEXT)+'</span>':'')+'</li>';
  const halsa=kalla?.halsa;
@@ -85,7 +89,7 @@ async function vyIdag(){
  const b=d?(kalla?.reserv?{...vantarBild(d,Date.now()),reserv:true}:vantarBild(d,Date.now(),kalla)):null;
  farskStampla('idag');
  $('vy').innerHTML='<div class="idag" data-idag><p class="dampad">'+farskSpan('idag')+'</p>'
-  +idagProjektHtml(kalla)+idagHalsaHtml(kalla)+idagBeslutHtml(kalla,b)+'</div>';
+  +idagProjektHtml(kalla)+idagHalsaHtml(kalla,b)+idagBeslutHtml(kalla,b)+'</div>';
 }
 
 // ---- Teknik: Vakter, Bygge och moln och Granskning och PR på en sida, och vägen till alla tekniska vyer ----

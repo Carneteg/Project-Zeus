@@ -155,7 +155,7 @@ function agarProjektNotiserHtml(pid){
  const egna=rader.filter(n=>n.project_id===pid);
  if(!egna.length)return '<p class="dampad">Inga olästa notiser.</p>';
  const beslut=egna.filter(n=>n.typ==='forslag_klart'||n.typ==='fraga').length;
- return '<details><summary>'+egna.length+' olästa'+(beslut?' · '+beslut+' väntar på svar':'')+'</summary><ul>'
+ return '<details><summary>'+egna.length+(egna.length===1?' oläst':' olästa')+(beslut?' · '+beslut+(beslut===1?' förslag eller fråga':' förslag eller frågor'):'')+'</summary><ul>'
   +egna.map(n=>{
    const forslag=n.typ==='forslag_klart', fraga=n.typ==='fraga';
    const rubrik=forslag?'Produktförslag':fraga?'Fråga':'Klart';
