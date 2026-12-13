@@ -156,8 +156,8 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, lage 
   // Två utkast i samma projektmapp. Öppning, byte och omläsning ska vara skrivfria.
   {
     const data = bas();
-    const draft = { id: U(61), path: 'docs/drafts/alfa/a.md', title: 'Prov A', updated_at: T, content: 'Alfa <provA>' };
-    const week = { id: U(62), path: 'docs/drafts/alfa/b.md', title: 'Prov B', updated_at: T, content: 'Alfa <provB>' };
+    const draft = { id: U(66), path: 'docs/drafts/alfa/a.md', title: 'Prov A', updated_at: T, content: 'Alfa <provA>' };
+    const week = { id: U(67), path: 'docs/drafts/alfa/b.md', title: 'Prov B', updated_at: T, content: 'Alfa <provB>' };
     data.agent_reports.push(draft, week);
     const v = setup(data);
     v.ctx.satt('projekt/underhuven');
@@ -171,7 +171,7 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, lage 
     assert.equal(await v.ctx.rapport(week.id), false);
     assert(!/Prov A|Prov B|provA|provB/.test(v.h()), 'Inget innehåll från föregående projekt');
     assert.equal(v.skrivningar.length + v.lagrat.length + v.fragor.length, 0);
-    assert(!v.anrop.some(([name]) => name.startsWith('zeus_utskick_')));
+    assert.equal(v.anrop.length, 0, 'Rapportvisning ska inte anropa RPC');
   }
   // AI-växeln: rätt RPC och argument enligt kontraktet.
   assert.equal(await s.ctx.anvand(F2, true), true);
