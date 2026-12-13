@@ -116,13 +116,12 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   element('vy').innerHTML = '';
   for (const route of api.routes) assert(reachable.has(api.href(route, project)), 'visible route entry: ' + route.id);
   assert.equal(api.parse('#unknown-route').rutt.id, 'hem');
-  // Lugn startsida (Tobias 2026-12-13): tre primärval, Idag, Projekt och Zeus (#teknik); Ekonomi ligger under Zeus. Zeus förra startsida (#cockpit),
+  // Fas 2+3 (Tobias 2026-12-07): fyra primärval, Idag, Projekt, Ekonomi och Teknik. Zeus förra startsida (#cockpit),
   // Väntar på dig och Inställningar nås i Idags och Teknikens undermenyer.
   api.renderMenu(api.routes.find(r => r.id === 'idag'));
   const menu = element('meny').innerHTML;
   const primary = menu.slice(menu.indexOf('class="meny-primar"'));
-  assert.deepEqual(links(primary), ['#idag', '#portfolj', '#teknik'], 'three primary choices');
-  assert(reachable.has('#ekonomi'), 'economy remains reachable under Zeus');
+  assert.deepEqual(links(primary), ['#idag', '#portfolj', '#ekonomi', '#teknik'], 'four primary choices');
   assert(reachable.has('#zeus') && reachable.has('#cockpit') && reachable.has('#vantar'), 'system entry remains reachable in its contextual navigation');
   assert.equal(element('sekunderMeny').hidden, true, 'Idag is free from secondary navigation');
   api.renderMenu(api.routes.find(r => r.id === 'portfolj'));

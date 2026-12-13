@@ -77,14 +77,14 @@ function tolkaHash(hash){
 }
 let valtProjekt=null;
 function ruttHref(r,projekt){return '#'+(r.cell?(projekt?'projekt/'+projekt+'/'+r.id.split('/')[1]:'portfolj'):r.id==='projektsida'&&projekt?'projektsida/'+projekt:r.id);}
-// Tre val i menyn (lugn startsida 2026-12-13): Idag, Projekt och Zeus (rutten teknik; Ekonomi ligger under den). Alla gamla adresser finns kvar och hör till ett av dem.
+// Fyra val i menyn (fas 2+3): Idag, Projekt, Ekonomi och Teknik. Alla gamla adresser finns kvar och hör till ett av dem.
 const MENY_IDAG=['idag','vantar','beslut','hem','karta'];
 // Teknik: Zeus egna vyer och de tre sammanslagna områdena. Ordningen är undermenyns.
-// Lugn startsida (Tobias 2026-12-13): menyn har tre val, Idag, Projekt och Zeus. Ekonomi står först under Zeus.
-const MENY_TEKNIK=['teknik','ekonomi','cockpit','zeus','vakter','bygge-moln','granskning-pr','roadmap-byggare','zeus/vaxeln','zeus/utveckling',
+const MENY_TEKNIK=['teknik','cockpit','zeus','vakter','bygge-moln','granskning-pr','roadmap-byggare','zeus/vaxeln','zeus/utveckling',
  'zeus/kodhandelser','zeus/roadmap','zeus/installningar','zeus/sa-funkar','arkiv','fraga'];
 function menyOmrade(r){
  if(r.niva==='projekt')return 'portfolj';
+ if(r.id==='ekonomi')return 'ekonomi';
  if(MENY_IDAG.includes(r.id))return 'idag';
  return 'teknik';
 }
@@ -104,7 +104,7 @@ function ritaMeny(aktiv){
  // Idag bär antalet beslut som väntar på dig (källan zeus_agarlage, 37-agarlage.js; 41c-vantar.js ritar det).
  const lank=(id,namn,ikon,farg)=>'<a class="niva-'+RUTT[id].niva+' meny-val '+farg+(omrade===id?' aktiv-grupp':'')+'" href="#'+id+'"'+(aktiv.id===id?' aria-current="page"':'')+'><span class="meny-ikon" aria-hidden="true">'+ikon+'</span><span>'+namn+'</span>'+(id==='idag'&&typeof vantarAntalHtml==='function'?vantarAntalHtml():'')+'</a>';
  $('meny').innerHTML='<p class="meny-rubrik arbetsyta">Arbetsyta</p><div class="meny-primar">'
-  +lank('idag','Idag','⚑','orange')+lank('portfolj','Projekt','▦','gron')+lank('teknik','Zeus','⚙','violett')+'</div>';
+  +lank('idag','Idag','⚑','orange')+lank('portfolj','Projekt','▦','gron')+lank('ekonomi','Ekonomi','↗','cyan')+lank('teknik','Teknik','⚙','violett')+'</div>';
  const sekundar=$('sekunderMeny');
  if(sekundar){
   let rader=[],html=null;

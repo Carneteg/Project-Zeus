@@ -1823,60 +1823,6 @@ a.rk-belagg{color:var(--lank)}
 .pfo-allvar.fel{color:var(--fel);background:var(--fel-bg)}
 .pfo-allvar.varning{color:var(--varning);background:var(--varning-bg)}
 </style>
-<style id="v3-lugn">/* Lugn startsida (Tobias 2026-12-13, förslag A med figurerna från B): luft, en fråga i taget och liv i form av puls.
-   Färgerna är tokens ur 00-tokens.css; figurernas färger är dekor (texten bredvid bär alltid läget). */
-.lugn{display:flex;flex-direction:column;gap:18px;max-width:860px}
-.lugn .lugn-del{border-radius:20px;padding:24px 26px}
-.lugn .lugn-del>h2{font-size:.95rem;font-weight:600;color:var(--dampad);margin:0 0 10px;letter-spacing:.01em}
-.lugn-datum{margin:0}
-.lugn-halsning{font-family:var(--display);font-size:2rem;line-height:1.2;font-weight:700;margin:2px 0 4px}
-.lugn-ingress{font-size:1.15rem;margin:0 0 18px;color:var(--text)}
-.lugn-ingress-liten{margin:0 0 14px}
-.lugn-kortyta{margin:0 0 6px}
-.lugn-kort{background:var(--yta-2);border-radius:16px;padding:22px}
-.lugn-kort-topp{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-.lugn .lugn-fraga{font-size:1.35rem;font-weight:700;line-height:1.3;margin:0 0 8px}
-.lugn-varfor{margin:0 0 12px;line-height:1.55}
-.lugn-janej{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
-.lugn-janej p{margin:0;background:var(--yta);border-radius:12px;padding:10px 12px;line-height:1.45}
-.lugn-knappar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.lugn-svara{display:inline-flex;align-items:center;min-height:44px;padding:10px 18px;border-radius:12px;background:var(--text);color:var(--yta);font-weight:600;text-decoration:none}
-.lugn-svara:hover{opacity:.9}
-.lugn-nasta{min-height:44px;padding:10px 16px;border-radius:12px;border:1px solid var(--kant);background:var(--yta);color:var(--text);font:inherit;cursor:pointer}
-.lugn-detaljer{margin-top:12px}
-.lugn-detaljer>summary{cursor:pointer;color:var(--dampad);min-height:32px;display:inline-flex;align-items:center}
-.lugn-klart-rubrik{font-size:1.2rem;font-weight:600;margin:0 0 4px}
-/* Just nu: en figur per modell. Aktiv figur gungar och har puls; vilande visar när den senast arbetade. */
-.lugn-figurer{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
-.lugn-figur{display:flex;gap:12px;align-items:center;background:var(--yta-2);border-radius:14px;padding:12px 14px}
-.lugn-figur-text{display:flex;flex-direction:column;gap:2px;min-width:0}
-.lugn-modellnamn{font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lugn-lage{font-size:.9rem;display:inline-flex;align-items:center;gap:6px}
-.lugn-lage.aktiv{color:var(--projekt);font-weight:600}
-.lugn-blob{flex:none;width:40px;height:36px;border-radius:50% 50% 46% 46%;display:flex;align-items:center;justify-content:center;gap:7px;background:#c9ced9;opacity:.55}
-.lugn-blob i{width:5px;height:5px;border-radius:50%;background:#1b1f2a}
-.lugn-figur.aktiv .lugn-blob{opacity:1;animation:lugn-gung 2.4s ease-in-out infinite}
-.lugn-blob[data-farg="1"]{background:#f1b48a}.lugn-blob[data-farg="2"]{background:#86d6b3}.lugn-blob[data-farg="3"]{background:#a3bdf6}
-.lugn-blob[data-farg="4"]{background:#f4a9bb}.lugn-blob[data-farg="5"]{background:#cbbaf3}.lugn-blob[data-farg="6"]{background:#ffcf66}
-.lugn-blob[data-farg="7"]{background:#f6c08e}.lugn-blob[data-farg="8"]{background:#b9c4d6}
-.lugn-puls{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--projekt);animation:lugn-puls 2s infinite}
-@keyframes lugn-puls{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--projekt) 55%,transparent)}70%{box-shadow:0 0 0 9px transparent}100%{box-shadow:0 0 0 0 transparent}}
-@keyframes lugn-gung{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
-/* Projekt: en rad per projekt. */
-.lugn-projekt{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.lugn-projekt>li{background:var(--yta-2);border-radius:14px;padding:12px 14px}
-.lugn-projekt-rad{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-.lugn-projekt-rad .chip{display:inline-flex;align-items:center;gap:6px}
-.lugn-projekt-nasta{margin:6px 0 0}
-/* Zeus: en lampa och en mening. */
-.lugn-halsa{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;font-size:1.05rem}
-.lugn-lampa{width:12px;height:12px;border-radius:50%;background:var(--dampad);flex:none}
-.lugn-halsa.ok .lugn-lampa{background:var(--projekt)}
-.lugn-halsa.tillsyn .lugn-lampa{background:var(--du)}
-.lugn-farsk{margin:0}
-@media (max-width:560px){.lugn-janej{grid-template-columns:minmax(0,1fr)}.lugn-halsning{font-size:1.6rem}}
-@media (prefers-reduced-motion:reduce){.lugn-puls,.lugn-figur.aktiv .lugn-blob{animation:none}}
-</style>
 </head>
 <body>
 <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
@@ -2178,14 +2124,14 @@ function tolkaHash(hash){
 }
 let valtProjekt=null;
 function ruttHref(r,projekt){return '#'+(r.cell?(projekt?'projekt/'+projekt+'/'+r.id.split('/')[1]:'portfolj'):r.id==='projektsida'&&projekt?'projektsida/'+projekt:r.id);}
-// Tre val i menyn (lugn startsida 2026-12-13): Idag, Projekt och Zeus (rutten teknik; Ekonomi ligger under den). Alla gamla adresser finns kvar och hör till ett av dem.
+// Fyra val i menyn (fas 2+3): Idag, Projekt, Ekonomi och Teknik. Alla gamla adresser finns kvar och hör till ett av dem.
 const MENY_IDAG=['idag','vantar','beslut','hem','karta'];
 // Teknik: Zeus egna vyer och de tre sammanslagna områdena. Ordningen är undermenyns.
-// Lugn startsida (Tobias 2026-12-13): menyn har tre val, Idag, Projekt och Zeus. Ekonomi står först under Zeus.
-const MENY_TEKNIK=['teknik','ekonomi','cockpit','zeus','vakter','bygge-moln','granskning-pr','roadmap-byggare','zeus/vaxeln','zeus/utveckling',
+const MENY_TEKNIK=['teknik','cockpit','zeus','vakter','bygge-moln','granskning-pr','roadmap-byggare','zeus/vaxeln','zeus/utveckling',
  'zeus/kodhandelser','zeus/roadmap','zeus/installningar','zeus/sa-funkar','arkiv','fraga'];
 function menyOmrade(r){
  if(r.niva==='projekt')return 'portfolj';
+ if(r.id==='ekonomi')return 'ekonomi';
  if(MENY_IDAG.includes(r.id))return 'idag';
  return 'teknik';
 }
@@ -2205,7 +2151,7 @@ function ritaMeny(aktiv){
  // Idag bär antalet beslut som väntar på dig (källan zeus_agarlage, 37-agarlage.js; 41c-vantar.js ritar det).
  const lank=(id,namn,ikon,farg)=>'<a class="niva-'+RUTT[id].niva+' meny-val '+farg+(omrade===id?' aktiv-grupp':'')+'" href="#'+id+'"'+(aktiv.id===id?' aria-current="page"':'')+'><span class="meny-ikon" aria-hidden="true">'+ikon+'</span><span>'+namn+'</span>'+(id==='idag'&&typeof vantarAntalHtml==='function'?vantarAntalHtml():'')+'</a>';
  $('meny').innerHTML='<p class="meny-rubrik arbetsyta">Arbetsyta</p><div class="meny-primar">'
-  +lank('idag','Idag','⚑','orange')+lank('portfolj','Projekt','▦','gron')+lank('teknik','Zeus','⚙','violett')+'</div>';
+  +lank('idag','Idag','⚑','orange')+lank('portfolj','Projekt','▦','gron')+lank('ekonomi','Ekonomi','↗','cyan')+lank('teknik','Teknik','⚙','violett')+'</div>';
  const sekundar=$('sekunderMeny');
  if(sekundar){
   let rader=[],html=null;
@@ -16348,7 +16294,7 @@ document.addEventListener?.('visibilitychange',agarRealtimePlanera);
 // Var varje rutt nås efter fas 2+3. meny: ett av de fyra valen; undermeny: Idags eller Teknikens undermeny;
 // projekt: ett projekts flikar (Översikt eller Teknik); portfolj: Projekts undermeny.
 const IDAG_NAS={
- idag:'meny',portfolj:'meny',teknik:'meny',ekonomi:'undermeny:teknik',
+ idag:'meny',portfolj:'meny',ekonomi:'meny',teknik:'meny',
  vantar:'undermeny:idag',beslut:'undermeny:idag',hem:'undermeny:idag',karta:'undermeny:idag',
  cockpit:'undermeny:teknik',zeus:'undermeny:teknik',vakter:'undermeny:teknik','bygge-moln':'undermeny:teknik',
  'granskning-pr':'undermeny:teknik','roadmap-byggare':'undermeny:teknik','zeus/vaxeln':'undermeny:teknik',
@@ -16363,176 +16309,40 @@ const IDAG_NAS={
 const PROJEKT_TEKNIK=['projekt/arbetsrum','projekt/styrning','projekt/roadmap','projekt/agent','projekt/underhuven','projekt/drift'];
 const idagOkant=v=>alText(v,'okänt');
 
-// ---- Lugn startsida (Tobias 2026-12-13, "A med figurerna från B") ----
-// "Idag är zeus för rörigt och för många alternativ … enkelhet, tydlighet, minskat brus och en vänlig design som ger en
-// känsla av liv". Tobias valde förslaget Lugn inkorg med agentfigurerna från Levande team, och la till: "viktigt att visa
-// när ai modellerna är aktiva med liv eller puls och när de senast var aktiva". Startsidan har fyra delar: Att göra (en
-// fråga i taget i vardagsord), Just nu (modellerna med puls eller senast aktiv), Projekt (en rad per projekt) och Zeus
-// (en mening om hälsan). Talen är fortfarande källans (zeus_agarlage); detaljerna står kvar bakom Detaljer, så att
-// ingenting försvinner, bara bruset.
-const LUGN={index:0,kort:[],antal:null};
-// Leverantör -> namn och färgnummer för figuren (färgerna står i 12-lugn.css). Okänd leverantör får sitt eget id.
-const LUGN_MODELL={anthropic:['Claude',1],openai:['OpenAI',2],deepseek:['DeepSeek',3],gemini_aistudio:['Gemini',4],gemini:['Gemini',4],
- moonshot:['Kimi',5],xiaomi_mimo:['MiMo',6],mistral:['Mistral',7],gemini_vertex_eu:['Gemini EU',4],vertex:['Vertex',3],openrouter:['OpenRouter',8]};
-// Ett anrop som är reserverat (pågår) eller klart inom tre minuter räknas som att modellen arbetar nu.
-const LUGN_AKTIV_MS=3*60000,LUGN_PAGAR_MAX_MS=30*60000,LUGN_FONSTER_MS=7*864e5,LUGN_MAX_RADER=500;
-function lugnDatum(nu){
- const t=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',weekday:'long',day:'numeric',month:'long'}).format(new Date(nu));
- return t?t[0].toUpperCase()+t.slice(1):'';
-}
-function lugnHalsning(nu){
- const h=Number(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',hour:'2-digit',hourCycle:'h23'}).format(new Date(nu)));
- return h<5?'God natt.':h<12?'God morgon.':h<18?'God eftermiddag.':'God kväll.';
-}
-// "nyss", "för 12 min sedan", "för 3 tim sedan" eller datum och klockslag. Ren funktion (provas i test-v3-fas23.cjs).
-function lugnSedan(ms,nu){
- if(!Number.isFinite(ms))return 'okänt när';
- const s=Math.max(0,Math.round((nu-ms)/1000));
- if(s<60)return 'nyss';
- if(s<3600)return 'för '+Math.floor(s/60)+' min sedan';
- if(s<86400)return 'för '+Math.floor(s/3600)+' tim sedan';
- return new Date(ms).toLocaleString('sv-SE',{timeZone:'Europe/Stockholm',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-}
-// Växelns anrop senaste veckan, utan hoppade (de är inget arbete). null när loggen inte kunde läsas: då är läget okänt.
-async function lugnLasModeller(){
- try{
-  const fran=new Date(Date.now()-LUGN_FONSTER_MS).toISOString();
-  const svar=await alMedGrans(Promise.resolve().then(()=>sb.from('zeus_vaxel_log').select('provider,model,status,created_at')
-   .neq('status','hoppad').gte('created_at',fran).order('created_at',{ascending:false}).limit(LUGN_MAX_RADER)),AL_TIDSGRANS_MS,{data:null,error:{message:'tidsgräns'}});
-  if(!svar||svar.error||!Array.isArray(svar.data))return null;
-  return svar.data.filter(r=>r&&typeof r.provider==='string'&&r.provider&&Number.isFinite(Date.parse(r.created_at)));
- }catch{return null;}
-}
-// Rader -> en figur per leverantör: senaste anropet, senaste modellen, om den arbetar nu och antal anrop senaste dygnet.
-// Ett anrop som slutade med fel eller osäkert inom tre minuter räknas också: modellen anropades, alltså har den arbetat.
-function lugnModeller(rader,nu){
- const per=new Map();
- for(const r of rader||[]){
-  if(!r)continue;
-  const t=Date.parse(r.created_at);
-  let m=per.get(r.provider);
-  if(!m){const [namn,farg]=LUGN_MODELL[r.provider]||[r.provider,8];m={provider:r.provider,namn,farg,senast:-Infinity,modell:null,aktiv:false,dygn:0};per.set(r.provider,m);}
-  if(t>m.senast){m.senast=t;m.modell=typeof r.model==='string'?r.model:null;}
-  if(nu-t<86400000)m.dygn++;
-  if((r.status==='reserverad'&&nu-t<LUGN_PAGAR_MAX_MS)||nu-t<LUGN_AKTIV_MS)m.aktiv=true;
- }
- return [...per.values()].sort((a,b)=>(b.aktiv-a.aktiv)||(b.senast-a.senast));
-}
-function lugnFigurHtml(m,nu){
- return '<li class="lugn-figur'+(m.aktiv?' aktiv':'')+'" data-lugn-modell="'+esc(m.provider)+'">'
-  +'<span class="lugn-blob" data-farg="'+esc(String(m.farg))+'" aria-hidden="true"><i></i><i></i></span>'
-  +'<span class="lugn-figur-text"><b>'+esc(m.namn)+'</b>'
-  +(m.aktiv?'<span class="lugn-lage aktiv"><span class="lugn-puls" aria-hidden="true"></span>Arbetar nu</span>'
-   :'<span class="lugn-lage">Senast aktiv '+esc(lugnSedan(m.senast,nu))+'</span>')
-  +'<span class="dampad lugn-modellnamn">'+esc(m.modell||'')+(m.dygn?' · '+m.dygn+' anrop senaste dygnet':'')+'</span></span></li>';
-}
-function idagJustNuHtml(rader,nu){
- let h='<section class="kort idag-del lugn-del" id="idagJustNu" aria-labelledby="idagJustNuRubrik"><h2 id="idagJustNuRubrik">Just nu</h2>';
- if(rader===null)return h+'<p class="dampad" role="status">Modellernas läge är okänt: anropsloggen kunde inte läsas.</p></section>';
- const m=lugnModeller(rader,nu),aktiva=m.filter(x=>x.aktiv).length;
- if(!m.length)return h+'<p class="dampad">Ingen modell har arbetat den senaste veckan.</p></section>';
- h+='<p class="lugn-ingress-liten">'+(aktiva?(aktiva===1?'En modell arbetar just nu.':aktiva+' modeller arbetar just nu.'):'Alla modeller vilar just nu.')+'</p>';
- return h+'<ul class="lugn-figurer">'+m.map(x=>lugnFigurHtml(x,nu)).join('')+'</ul></section>';
-}
-
-// ---- Att göra: en fråga i taget ----
-// Flera "Migration N väntar på ditt ja" blir ett kort, så att samma sorts fråga inte tar fyra platser.
-function lugnKortLista(b){
- const rader=b&&Array.isArray(b.beslut)?b.beslut.filter(r=>r&&!r.osaker):[];
- const drift=rader.filter(r=>r.kalla==='Drift-ja'),ovriga=rader.filter(r=>r.kalla!=='Drift-ja');
- const kort=ovriga.map(r=>({...r,grupp:null}));
- if(drift.length===1)kort.push({...drift[0],grupp:null});
- else if(drift.length>1)kort.push({...drift[0],id:'drift-grupp',grupp:drift,ja:null,nej:null,
-  // drift[0]:s gör-text nämner bara den första migrationens nummer; gruppen får en allmän text. Länken (DRIFT_JA.json) är densamma för alla.
-  gor:'Läs varje migrations SQL och svara i chatten: "ja <nummer> <de första 8 tecknen i SQL-filens sha256>", en rad per migration.',
-  rubrik:drift.length+' tekniska ändringar i databasen väntar på ditt ja',
-  beskrivning:'Det är ändringar i Zeus egen databas. Var och en står under Detaljer.'});
- return kort;
-}
-// antal: källans antal (null = okänt). "Inget väntar på dig" visas bara när källan säger 0; okänt är aldrig inget.
-function lugnKortHtml(antal=LUGN.antal){
- const k=LUGN.kort,n=k.length;
- if(!n)return antal===0?'<div class="lugn-klart"><p class="lugn-klart-rubrik">Inget väntar på dig.</p><p class="dampad">Zeus sköter resten och säger till när något behöver dig.</p></div>'
-  :'<p class="dampad">Frågorna kunde inte visas här. <a href="#vantar">Öppna Väntar på dig →</a></p>';
- const i=((LUGN.index%n)+n)%n,r=k[i],l=r.lankar&&r.lankar[0];
- const rubrik=typeof ktStada==='function'?ktStada(r.rubrik)||r.rubrik:r.rubrik;
- const varfor=r.beskrivning?(typeof beslutSammanfattning==='function'?beslutSammanfattning(r.beskrivning)?.kort:null)||r.beskrivning:'';
- return '<article class="lugn-kort" data-lugn-kort="'+esc(r.id)+'"><div class="lugn-kort-topp">'
-  +(r.niva==='projekt'?'<span class="chip projekt">'+esc(r.projekt||'Projekt')+'</span>':'<span class="chip zeus">Zeus</span>')
-  +(n>1?'<span class="dampad">Fråga '+(i+1)+' av '+n+'</span>':'')+'</div>'
-  +'<h3 class="lugn-fraga" tabindex="-1">'+esc(rubrik||'Utan rubrik')+'</h3>'
-  +(varfor?'<p class="lugn-varfor">'+esc(varfor)+'</p>':'')
-  +(r.ja||r.nej?'<div class="lugn-janej">'+(r.ja?'<p><b>Ja:</b> '+esc(r.ja)+'</p>':'')+(r.nej?'<p><b>Nej:</b> '+esc(r.nej)+'</p>':'')+'</div>':'')
-  +'<div class="lugn-knappar">'
-  +(l?'<a class="lugn-svara" href="'+esc(l.url)+'"'+(/^https:/.test(l.url)?' target="_blank" rel="noopener noreferrer"':'')+'>'+esc(l.text||'Svara')+(/^https:/.test(l.url)?' ↗':' →')+'</a>':'<a class="lugn-svara" href="#beslut">Svara i Beslutskön →</a>')
-  +(n>1?'<button type="button" class="lugn-nasta" data-lugn-nasta>Nästa fråga</button>':'')+'</div>'
-  +'<details class="lugn-detaljer"><summary>Detaljer</summary>'
-  +'<p class="dampad">'+esc(r.kalla||'')+' · väntar sedan '+esc(tid(r.tid)||'okänd tid')+'</p>'
-  +(r.gor?'<p><b>Gör så här:</b> '+esc(r.gor)+'</p>':'')
-  +(r.grupp?'<ul>'+r.grupp.map(g=>'<li>'+esc(g.rubrik)+'</li>').join('')+'</ul>':'')
-  +'</details></article>';
-}
-document.addEventListener('click',e=>{
- if(!e.target?.closest?.('[data-lugn-nasta]'))return;
- LUGN.index++;
- const yta=$('lugnKort');if(yta)yta.innerHTML=lugnKortHtml();
- yta?.querySelector?.('.lugn-fraga')?.focus?.();
-});
-function idagBeslutHtml(kalla,b,nu){
+// ---- Beslut ----
+function idagBeslutHtml(kalla,b){
  const n=kalla?alVantarAntal(kalla):null,reserv=kalla?.reserv;
- const kort=lugnKortLista(b);
- if(kort.map(k=>k.id).join('|')!==LUGN.kort.map(k=>k.id).join('|'))LUGN.index=0;
- LUGN.kort=kort;LUGN.antal=Number.isInteger(n)?n:null;
- let h='<section class="kort idag-del lugn-del" id="idagBeslut" aria-labelledby="idagBeslutRubrik"><h2 id="idagBeslutRubrik">Att göra</h2>'
-  +'<p class="lugn-datum dampad">'+esc(lugnDatum(nu))+'</p><p class="lugn-halsning">'+esc(lugnHalsning(nu))+'</p>'
-  +'<p class="idag-tal lugn-ingress"><span class="num">'+esc(idagOkant(n))+'</span> beslut väntar på dig'+(n===0?'. Zeus sköter resten.':n?'. Allt annat sköter Zeus.':'')
-  +(reserv?' · <span class="dampad">'+esc(AL_RESERV_TEXT)+'</span>':'')+'</p>';
+ let h='<section class="kort idag-del" id="idagBeslut" aria-labelledby="idagBeslutRubrik"><h2 id="idagBeslutRubrik">Beslut</h2>'
+  +'<p class="idag-tal"><span class="num">'+esc(idagOkant(n))+'</span> beslut väntar på dig'+(reserv?' · <span class="dampad">'+esc(AL_RESERV_TEXT)+'</span>':'')+'</p>';
  if(!kalla)h+='<p role="alert" class="dampad">Källan zeus_agarlage kunde inte läsas, så antalet är okänt, inte noll.</p>';
- if(!b||!Array.isArray(b.beslut))h+='<p class="dampad">Besluten kunde inte listas här. <a href="#vantar">Öppna Väntar på dig →</a></p>';
- else h+='<div id="lugnKort" class="lugn-kortyta" aria-live="polite">'+lugnKortHtml()+'</div>';
- return h+'<p class="idag-lankar"><a href="#vantar">Alla beslut →</a></p></section>';
+ const rader=b&&Array.isArray(b.beslut)?b.beslut.filter(r=>!r.osaker):null;
+ if(rader===null)h+='<p class="dampad">Besluten kunde inte listas här. Öppna Väntar på dig.</p>';
+ else if(rader.length)h+='<div class="vantar-lista">'+rader.map(vantarRad).join('')+'</div>';
+ else if(n===0)h+='<p class="tom">Inget väntar på dig just nu.</p>';
+ return h+'<p class="idag-lankar"><a href="#vantar">Alla detaljer i Väntar på dig →</a> <a href="#beslut">Beslutskön →</a></p></section>';
 }
 
-// ---- Projekt: en rad per projekt ----
+// ---- Projekt ----
 function idagProjektHtml(kalla){
- let h='<section class="kort idag-del lugn-del" id="idagProjekt" aria-labelledby="idagProjektRubrik"><h2 id="idagProjektRubrik">Projekt</h2>';
+ let h='<section class="kort idag-del" id="idagProjekt" aria-labelledby="idagProjektRubrik"><h2 id="idagProjektRubrik">Projekt</h2>';
  const p=kalla&&!kalla.reserv&&Array.isArray(kalla.projekt)?kalla.projekt:null;
  if(p===null)return h+'<p class="dampad" role="status">Projektens läge är okänt'+(kalla?.reserv?' ('+esc(AL_RESERV_TEXT)+')':'')+'. <a href="#portfolj">Öppna Projekt →</a></p></section>';
  if(!p.length)return h+'<p class="tom">Inga aktiva projekt i källan.</p><p><a href="#portfolj">Öppna Projekt →</a></p></section>';
- h+='<ul class="idag-projekt lugn-projekt">'+p.filter(Boolean).map(x=>{
-  const lage=(typeof LAGE_LAGEN==='object'&&LAGE_LAGEN[x.lage])||['okänt',''];
+ h+='<ul class="idag-projekt">'+p.map(x=>{
+  const lage=(typeof LAGE_LAGEN==='object'&&LAGE_LAGEN[x.lage]?.[0])||'okänt';
   const namn=String(x.projekt||'Projekt med okänt namn').split(':')[0];
-  return '<li data-idag-projekt="'+esc(x.project_id)+'"><div class="lugn-projekt-rad"><a href="#projektsida/'+esc(x.project_id)+'"><b>'+esc(namn)+'</b></a>'
-   +'<span class="chip '+esc(lage[1]||'')+'">'+(x.lage==='zeus_arbetar'?'<span class="lugn-puls" aria-hidden="true"></span>':'')+esc(lage[0])+'</span></div>'
-   +(x.nasta_steg&&typeof x.nasta_steg==='string'&&x.nasta_steg.length>2?'<p class="lugn-projekt-nasta">'+esc(ktKortTitelSaker(x.nasta_steg))+'</p>':'')
-   +(Array.isArray(x.motsagelser)&&x.motsagelser.length?x.motsagelser.map(m=>'<p class="styr-fel" role="alert">Motsägelse i data: '+esc(m)+'</p>').join(''):'')
-   +'<details class="lugn-detaljer"><summary>Detaljer</summary><p class="dampad">'+esc(alStationText(x))+' · '+esc(alFasText(x))+' · väntar på dig: '+esc(idagOkant(x.antal_vantar))+'</p>'
-   +agarProjektNotiserYta(x.project_id)+'</details></li>';
+  return '<li data-idag-projekt="'+esc(x.project_id)+'"><a href="#projektsida/'+esc(x.project_id)+'"><b>'+esc(namn)+'</b></a> '
+   +'<span class="dampad">· '+esc(alStationText(x))+' · '+esc(alFasText(x))+' · '+esc(lage)+' · väntar på dig: '+esc(idagOkant(x.antal_vantar))+'</span>'
+   +agarProjektNotiserYta(x.project_id)
+   +(Array.isArray(x.motsagelser)&&x.motsagelser.length?x.motsagelser.map(m=>'<p class="styr-fel" role="alert">Motsägelse i data: '+esc(m)+'</p>').join(''):'')+'</li>';
  }).join('')+'</ul>';
  return h+'<p class="idag-lankar"><a href="#portfolj">Alla projekt →</a></p></section>';
 }
-function ktKortTitelSaker(t){return typeof ktKortTitel==='function'?ktKortTitel(t):String(t);}
 
-// ---- Zeus: en mening om hälsan, detaljerna bakom Detaljer ----
-// Mår bra: källan är läst, inga röda regler och ingen del av driften i läget fel. Okänd källa är aldrig "mår bra".
-function lugnHalsa(kalla){
- if(!kalla||kalla.reserv)return {lage:'okand',text:'Zeus hälsa är okänd just nu',varfor:'Källan kunde inte läsas.'};
- const roda=kalla.halsa&&Array.isArray(kalla.halsa.regler)?kalla.halsa.regler.filter(r=>r.lage==='rott'):null;
- // Driften: fel och saknas är tillsyn, liksom inaktuell utom när källan säger att delen vilar (puls vilar_eller_okand).
- // Ingen del alls eller ett läsfel är okänt, aldrig "mår bra".
- const delar=Array.isArray(kalla.drift?.delar)&&kalla.drift.delar.length&&!kalla.drift.fel?kalla.drift.delar:null;
- const fel=delar?delar.filter(d=>d.lage==='fel'||d.lage==='saknas'||(d.lage==='inaktuell'&&d.puls!=='vilar_eller_okand')):null;
- if(roda===null||fel===null)return {lage:'okand',text:'Zeus hälsa är delvis okänd',varfor:'Hälsan eller driften saknas i källan.'};
- if(!roda.length&&!fel.length)return {lage:'ok',text:'Zeus mår bra',varfor:'Inga röda regler och inga fel i driften.'};
- const vad=roda.map(r=>r.rubrik||r.regel).concat(fel.map(d=>(typeof DRIFT_DELAR==='object'&&DRIFT_DELAR[d.del])||d.del)).filter(Boolean);
- return {lage:'tillsyn',text:'Zeus behöver tillsyn',varfor:vad.slice(0,3).join(', ')+(vad.length>3?' och '+(vad.length-3)+' till':'')+'. Zeus arbetar med det.'};
-}
+// ---- Hälsa ----
 function idagHalsaHtml(kalla,b){
  const system=Array.isArray(b?.beslut)?b.beslut.filter(r=>r.niva==='zeus'&&!r.osaker):null;
- const l=lugnHalsa(kalla);
- let h='<section class="kort idag-del lugn-del" id="idagHalsa" aria-labelledby="idagHalsaRubrik"><h2 id="idagHalsaRubrik">Zeus</h2>'
-  +'<p class="lugn-halsa '+l.lage+'"><span class="lugn-lampa'+(l.lage==='ok'?' lugn-puls':'')+'" aria-hidden="true"></span><b>'+esc(l.text)+'.</b> <span class="dampad">'+esc(l.varfor)+'</span></p>'
-  +'<details class="lugn-detaljer"><summary>Detaljer</summary><h3>Zeus-notiser</h3>';
+ let h='<section class="kort idag-del" id="idagHalsa" aria-labelledby="idagHalsaRubrik"><h2 id="idagHalsaRubrik">Zeus</h2><h3>Zeus-notiser</h3>';
  if(system?.length)h+='<ul>'+system.map(r=>'<li><a href="'+esc(r.lankar.find(l=>l.url.startsWith('#'))?.url||'#vantar')+'">'+esc(r.rubrik)+'</a></li>').join('')+'</ul>';
  else h+='<p class="dampad">'+(system?'Inga Zeus-beslut väntar.':'Zeus beslut kunde inte läsas.')+'</p>';
  h+='<h3>Drift och hälsa</h3><ul class="idag-halsa">';
@@ -16552,21 +16362,19 @@ function idagHalsaHtml(kalla,b){
  const t=alTak(kalla??null);
  h+='<li class="idag-kostnad"><b>Kostnad denna månad</b> '+esc(alBelopp(t.totaltak.forbrukat))+' förbrukat · '+esc(t.totaltak.etikett)+' '+esc(alBelopp(t.totaltak.tak))
   +' · '+esc(t.zeus.etikett)+' '+esc(alBelopp(t.zeus.tak))+'</li>';
- return h+'</ul></details><p class="idag-lankar"><a href="#teknik">Teknik →</a> <a href="#ekonomi">Ekonomi →</a></p></section>';
+ return h+'</ul><p class="idag-lankar"><a href="#teknik">Teknik →</a> <a href="#zeus">Läge och drift →</a> <a href="#ekonomi">Ekonomi →</a></p></section>';
 }
 
 // ---- Idag ----
 async function vyIdag(){
  const nr=sekvNy('idag'),aktuell=()=>sekvAktuell('idag',nr)&&!(aktuellRutt&&aktuellRutt.id!=='idag');
- const [kalla,d,modeller]=await Promise.all([lasAgarlage({tvinga:true}),vantarLasMedGrans().catch(()=>null),lugnLasModeller()]);
+ const [kalla,d]=await Promise.all([lasAgarlage({tvinga:true}),vantarLasMedGrans().catch(()=>null)]);
  if(!aktuell())return;
  // Samma bild som Väntar på dig: källans antal och klassning, i reserven sidans räkning (märkt).
  const b=d?(kalla?.reserv?{...vantarBild(d,Date.now()),reserv:true}:vantarBild(d,Date.now(),kalla)):null;
- const nu=Date.now();
  farskStampla('idag');
- $('vy').innerHTML='<div class="idag lugn" data-idag>'
-  +idagBeslutHtml(kalla,b,nu)+idagJustNuHtml(modeller,nu)+idagProjektHtml(kalla)+idagHalsaHtml(kalla,b)
-  +'<p class="dampad lugn-farsk">'+farskSpan('idag')+'</p></div>';
+ $('vy').innerHTML='<div class="idag" data-idag><p class="dampad">'+farskSpan('idag')+'</p>'
+  +idagProjektHtml(kalla)+idagHalsaHtml(kalla,b)+idagBeslutHtml(kalla,b)+'</div>';
 }
 
 // ---- Teknik: Vakter, Bygge och moln och Granskning och PR på en sida, och vägen till alla tekniska vyer ----
