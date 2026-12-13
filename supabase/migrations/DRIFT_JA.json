@@ -1098,6 +1098,13 @@
       "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). Beställt som H6 i harness-planen (Tobias 2026-12-10 \"Ja, i planens ordning\"; 2026-12-13 \"Kör\"). 451 rör inget på C-listan och är inte destruktiv: en läsvy zeus_kostnad_per_godkand_vecka (security_invoker, läsrätt för authenticated), en ren hjälpfunktion zeus_kostnad_del_451 och ett självtest; inga tabeller, rader, tak, spärrar eller cron-jobb ändras. Grindarna: fristående GODKÄNN på exakt head e0e59661 (PR #1541), grön obligatorisk CI och grön databaskedja med 451:s prov på den headen (slut-4 omkörd en gång efter ett orört provs tidsfel). Mergad till main som d853beb5. Summan är SQL-filen på main d853beb5; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "a9f120ad3658df6424ab13effc78a943fa4914e7c27e1d9a6e8183a11af319a0",
       "rollback_sha256": "baddd26adfb1222e7e75a8fbe7b2bdbc2bebfedc893429beff74fe16b00c5e65"
+    },
+    "445": {
+      "datum": "2026-12-13",
+      "citat": "ta detta",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). Tobias 2026-12-12 11:32 svensk tid i projektets chatt (citatet ovan) lämnade idékö 47 (#1522, kvittots falsklarm om det oförändrade kontaktformuläret i Vatten) till Codex, som byggde 445. 445 rör inget på C-listan och är inte destruktiv, samma slag som 437: två nya interna funktioner utan API-rättigheter och en exakt textinsättning med md5-kontroll i zeus_order_provkrav_400 (bas 093d702fe09afbc457cefe6d71ebab91, läst i drift 2026-12-13 med SELECT); inga nya tabeller, kolumner, triggrar, RLS-policyer, inställningar, cron-jobb eller ändrade rader. Grindarna: fristående GODKÄNN på exakt head 1fae592e (PR #1525, Codex underagent i PR-texten och Claude i kommentar 7676659727), grön obligatorisk CI och grön databaskedja på den headen (körning 48965628371), G0-simulering utan fel, squash-mergad till main som cff71f40. Summan är SQL-filen på main cff71f40; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "43e982a094eaffc1f4929a44f51cd9037a93e9973b5ebc17d6b35c52512ea097",
+      "rollback_sha256": "acf3c868d591a801a377e47fe244e8661013e22d9cb2ef0a3736ad5b8971cb5d"
     }
   },
   "readback_environment_audit": {
