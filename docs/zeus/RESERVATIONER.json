@@ -2363,6 +2363,38 @@
       "lage": "Tobias 2026-11-29: \"jag vill ha en company map med vad all mina agenter gör\". K6 är Cursors rad i byggplanen med Claude som reserv; Claude bygger på Tobias begäran. Status i BYGGPLAN.json lämnas åt Cursor. PR #1168 (utkast); rättad efter granskningen av 8efcf78b (GODKÄNN EFTER RÄTTNING): 200 tecken räknas som char_length, och en rad i fel form märker bara sin egen ruta.",
       "gren": "claude/k6-company-map",
       "pr": 1168
+    },
+    {
+      "id": "claude-lugn-startsida-20261213",
+      "vad": "Lugn startsida (Tobias 2026-12-13 valde förslaget \"A med figurerna från B\"): Idag får fyra delar (Att göra med en fråga i taget, Just nu med modellernas puls och senast aktiv ur zeus_vaxel_log, en rad per projekt, en mening om Zeus hälsa) och menyn tre val (Idag, Projekt, Zeus; Ekonomi under Zeus). Detaljerna står kvar bakom Detaljer. Ingen databaskod.",
+      "kedjesteg": "Undantag R1: ägarens arbetsyta (Tobias: \"zeus är för rörigt\"), ingen kedjeändring",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "status": "mergad",
+      "skrivomrade": "sites-admin/v3/src/js/66-idag.js, sites-admin/v3/src/js/10-rutter.js (menyn), sites-admin/v3/src/css/12-lugn.css (ny), sites-admin/v3/src/layout.html, sites-admin/v3/index.html (byggd), sites-admin/test-v3-fas23.cjs, sites-admin/test-v3-designskal.cjs, sites-admin/test-v3-en-sanning.cjs, tests/test_forenklad_brygga.py, docs/zeus/RESERVATIONER.json (egen rad). Codex område (40-hem.js) rörs inte.",
+      "klart": "build.mjs --check, alla klientprov i kontrakt.yml och tests.test_cockpit_live gröna; startsidan visar modellernas puls och senast aktiv i drift.",
+      "beroenden": "Inga. #1549 (ägarlägets tidsgräns) gör talen på startsidan kända igen; sidan fungerar utan den men visar då okänt.",
+      "kraver_tobias": "Nej (sites-admin är BK-A, ingen migration).",
+      "lage": "PR #1553 mergad 2026-12-13 (squash f1959546) efter GODKÄNN ca5666d7 och grön obligatorisk CI. Vercel publicerar från main.",
+      "gren": "claude/lugn-startsida-2026-12-13",
+      "pr": 1553
+    },
+    {
+      "id": "claude-lugn-utseende-20261213",
+      "vad": "Lugn design steg 2 (Tobias 2026-12-13 kort \"Ja, båda\"): varmt ljust läge som standard även när datorn är mörk (mörkt och Följ systemet finns kvar under Inställningar), varmare ljusa färger, och sidoraden med färgprickar borta på Zeus-nivå (kvar utfälld med namn på projektsidor). Ingen databaskod.",
+      "kedjesteg": "Undantag R1: ägarens arbetsyta, ingen kedjeändring",
+      "byggare": "claude",
+      "granskare": "fristående granskare utan byggarens kontext",
+      "reserv": "codex",
+      "status": "pagar",
+      "skrivomrade": "sites-admin/v3/src/css/00-tokens.css, sites-admin/v3/src/css/06-designskal.css, sites-admin/v3/src/css/07-forenklad.css (bara ljusa färgvärden), sites-admin/v3/src/js/47a-tema.js, sites-admin/v3/src/layout.html, sites-admin/v3/src/js/63-projektsidor.js (prRailSatKlasser), sites-admin/v3/src/js/10-rutter.js (rälens reservväg), sites-admin/v3/index.html (byggd), sites-admin/test-v3-design.cjs, sites-admin/test-v3-designskal.cjs, sites-admin/test-v3-projektsidor.cjs, tests/test_projekt_rail_overlap.py, tests/test_cockpit_live.py, tests/test_company_map_browser.py, docs/zeus/RESERVATIONER.json (egen rad).",
+      "klart": "build.mjs --check, alla klientprov och webbläsarproven i kontrakt.yml gröna; Kommandobryggan öppnar ljust utan sidorad på Zeus-nivå.",
+      "beroenden": "Bygger på #1553 (mergad).",
+      "kraver_tobias": "Nej (sites-admin är BK-A, ingen migration).",
+      "lage": "PR #1559. Återstår: fristående granskning på exakt head, grön CI, merge (BK-A).",
+      "gren": "claude/lugn-utseende-2026-12-13",
+      "pr": 1559
     }
   ]
 }

@@ -1,7 +1,8 @@
-"""Överlappsprov för smal ikonrad (#1091 / Tobias 2026-11-26).
+"""Överlappsprov för projekträlen (#1091).
 
-Ihopfälld räl (~56 px) får inte överlappa första innehållselementet vid
-1280, 1440 och 1920 på cockpit, Väntar på dig, Ekonomi och Inställningar.
+Tobias 2026-12-13 (kort "Ja, båda"): sidoraden med färgprickar är borta på Zeus-nivå. Den smala
+ikonraden från 2026-11-26 visas därför inte på cockpit, Väntar på dig, Ekonomi och Inställningar;
+rälen får inte synas eller överlappa något där vid 1280, 1440 och 1920.
 På 1920 ska `#vy` vara minst 1600 px (ägarkrav; `.innehall`-lådan räcker inte).
 Ändrar inte tests.test_cockpit_live (layoutkontraktfilen orörd).
 """
@@ -75,13 +76,13 @@ class ProjektRailOverlap(unittest.TestCase):
                 page.route("**/*", self._svara)
                 page.goto("https://kommandobryggan.test/v3/#cockpit", wait_until="domcontentloaded")
                 page.wait_for_selector("#app:not([hidden])", timeout=15000)
-                page.wait_for_selector("#projektRail")
+                page.wait_for_selector("#projektRail", state="attached")
                 for h in HASHAR:
                     with self.subTest(hash=h, bredd=bredd):
                         page.evaluate(f"() => {{ location.hash = {h!r}; }}")
-                        # Standardläge från JS: pr-rail-visa, ihopfälld (inte skjut/opp) på Zeus.
+                        # Zeus-nivå: ingen räl (inga pr-rail-klasser).
                         page.wait_for_function(
-                            """() => document.body.classList.contains('pr-rail-visa')
+                            """() => !document.body.classList.contains('pr-rail-visa')
                               && !document.body.classList.contains('pr-rail-skjut')
                               && !document.body.classList.contains('pr-rail-opp')""",
                             timeout=5000,
@@ -126,19 +127,17 @@ class ProjektRailOverlap(unittest.TestCase):
                                 railRight: rr.right, firstLeft: first.left, firstSel,
                                 xOverlap, covered: covered.slice(0, 8), railWidth: rr.width,
                                 vyWidth: vyR ? vyR.width : null,
-                                bodyKlass: [...document.body.classList].filter(c => c.startsWith('pr-rail')).sort()
+                                bodyKlass: [...document.body.classList].filter(c => c.startsWith('pr-rail')).sort(),
+                                railSynlig: getComputedStyle(rail).display !== 'none'
                               };
                             }"""
                         )
                         self.assertNotIn("fel", res, msg=str(res))
                         self.assertEqual(
-                            res["bodyKlass"], ["pr-rail-visa"],
-                            msg=f"JS-standardläge ska vara ihopfälld Zeus, fick {res['bodyKlass']} @ {bredd} {h}",
+                            res["bodyKlass"], [],
+                            msg=f"Zeus-nivå ska sakna räl, fick {res['bodyKlass']} @ {bredd} {h}",
                         )
-                        self.assertLessEqual(
-                            res["railWidth"], 64,
-                            msg=f"ihopfälld räl ska vara ~56 px, fick {res['railWidth']} @ {bredd} {h}",
-                        )
+                        self.assertFalse(res["railSynlig"], msg=f"rälen syns på Zeus-nivå @ {bredd} {h}")
                         self.assertLessEqual(
                             res["xOverlap"], 0.5,
                             msg=f"överlapp {res['xOverlap']} px vid {bredd} {h}: {res}",

@@ -46,6 +46,7 @@ const RUTTER=[
 const RUTT=Object.fromEntries(RUTTER.map(r=>[r.id,r]));
 const UUID='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const CELL_HASH=new RegExp('^projekt/('+UUID+')(?:/(arbetsrum|styrning|roadmap|agent|underhuven|drift|teknik|forslag))?$');
+const FORSLAG_HASH=new RegExp('^projekt/('+UUID+')/forslag/('+UUID+')$');
 const PROJEKTSIDA_HASH=new RegExp('^projektsida/('+UUID+')(?:/(team|beslut)/([a-z0-9-]+))?$','i');
 // #ideer/<ide_id> öppnar Idéer med just den idén vald (länken Öppna idén i beslutskorten, 41-beslut.js). Det som står
 // efter snedstrecket lämnas oprövat i ide; ideOppnaLank (50c) prövar det mot UUID-mönstret och säger till om det inte
@@ -67,6 +68,8 @@ function tolkaHash(hash){
  }
  const ide=IDE_HASH.exec(id);
  if(ide)return {rutt:RUTT.ideer,projekt:null,ide:ide[1]};
+ const forslag=FORSLAG_HASH.exec(id);
+ if(forslag)return {rutt:RUTT['projekt/forslag'],projekt:forslag[1],detalj:{typ:'forslag',id:forslag[2]}};
  const cell=CELL_HASH.exec(id);
  if(cell)return {rutt:RUTT['projekt/'+(cell[2]||'arbetsrum')],projekt:cell[1]};
  if(Object.hasOwn(RUTT,id)&&!RUTT[id].cell)return {rutt:RUTT[id],projekt:null};
@@ -74,14 +77,14 @@ function tolkaHash(hash){
 }
 let valtProjekt=null;
 function ruttHref(r,projekt){return '#'+(r.cell?(projekt?'projekt/'+projekt+'/'+r.id.split('/')[1]:'portfolj'):r.id==='projektsida'&&projekt?'projektsida/'+projekt:r.id);}
-// Fyra val i menyn (fas 2+3): Idag, Projekt, Ekonomi och Teknik. Alla gamla adresser finns kvar och hör till ett av dem.
+// Tre val i menyn (lugn startsida 2026-12-13): Idag, Projekt och Zeus (rutten teknik; Ekonomi ligger under den). Alla gamla adresser finns kvar och hör till ett av dem.
 const MENY_IDAG=['idag','vantar','beslut','hem','karta'];
 // Teknik: Zeus egna vyer och de tre sammanslagna områdena. Ordningen är undermenyns.
-const MENY_TEKNIK=['teknik','cockpit','zeus','vakter','bygge-moln','granskning-pr','roadmap-byggare','zeus/vaxeln','zeus/utveckling',
+// Lugn startsida (Tobias 2026-12-13): menyn har tre val, Idag, Projekt och Zeus. Ekonomi står först under Zeus.
+const MENY_TEKNIK=['teknik','ekonomi','cockpit','zeus','vakter','bygge-moln','granskning-pr','roadmap-byggare','zeus/vaxeln','zeus/utveckling',
  'zeus/kodhandelser','zeus/roadmap','zeus/installningar','zeus/sa-funkar','arkiv','fraga'];
 function menyOmrade(r){
  if(r.niva==='projekt')return 'portfolj';
- if(r.id==='ekonomi')return 'ekonomi';
  if(MENY_IDAG.includes(r.id))return 'idag';
  return 'teknik';
 }
@@ -101,7 +104,7 @@ function ritaMeny(aktiv){
  // Idag bär antalet beslut som väntar på dig (källan zeus_agarlage, 37-agarlage.js; 41c-vantar.js ritar det).
  const lank=(id,namn,ikon,farg)=>'<a class="niva-'+RUTT[id].niva+' meny-val '+farg+(omrade===id?' aktiv-grupp':'')+'" href="#'+id+'"'+(aktiv.id===id?' aria-current="page"':'')+'><span class="meny-ikon" aria-hidden="true">'+ikon+'</span><span>'+namn+'</span>'+(id==='idag'&&typeof vantarAntalHtml==='function'?vantarAntalHtml():'')+'</a>';
  $('meny').innerHTML='<p class="meny-rubrik arbetsyta">Arbetsyta</p><div class="meny-primar">'
-  +lank('idag','Idag','⚑','orange')+lank('portfolj','Projekt','▦','gron')+lank('ekonomi','Ekonomi','↗','cyan')+lank('teknik','Teknik','⚙','violett')+'</div>';
+  +lank('idag','Idag','⚑','orange')+lank('portfolj','Projekt','▦','gron')+lank('teknik','Zeus','⚙','violett')+'</div>';
  const sekundar=$('sekunderMeny');
  if(sekundar){
   let rader=[],html=null;
@@ -136,10 +139,10 @@ async function visaRutt(hash,fokus=false){
  if(projekt)valtProjekt=projekt;
  ritaMeny(rutt);
  document.body?.setAttribute?.('data-vy',rutt.id);
- // #1091: kolumn synlig överallt; klasser sätts i prRailSatKlasser (ikonrad / utfälld / projekt).
+ // #1091: kolumnen syns bara på projektnivå sedan 2026-12-13; klasser sätts i prRailSatKlasser.
  if(typeof prRailSatKlasser==='function')prRailSatKlasser();
  else{
-  document.body?.classList?.add?.('pr-rail-visa');
+  document.body?.classList?.toggle?.('pr-rail-visa',rutt.niva==='projekt');
   document.body?.classList?.toggle?.('pr-rail-skjut',rutt.niva==='projekt');
  }
  const n=$('vyNiva');n.textContent=rutt.id==='cockpit'||rutt.id==='idag'?'Kommandobryggan':NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;

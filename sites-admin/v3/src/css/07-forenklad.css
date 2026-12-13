@@ -1,11 +1,11 @@
 /* Tobias 12 november: förenklad brygga efter Zeus- och Inställningar-skisserna.
    Befintliga datavyer, tangentbordsflöden och ljus/system-tema finns kvar. */
 :root{
- --bg:light-dark(#f5f6fb,#0e1320);--yta:light-dark(#ffffff,#171e30);
- --yta-2:light-dark(#eef0f7,#1d263b);--kant:light-dark(#d8ddea,#2b344b);
- --text:light-dark(#20283c,#edf0f8);--dampad:light-dark(#57627b,#a7b1c8);
- --glas:light-dark(#ffffff,#171e30);--glas-2:light-dark(#eef0f7,#1d263b);
- --glas-kant:light-dark(#d8ddea,#2b344b);--sidofalt:light-dark(#ffffff,#121829);
+ --bg:light-dark(#f7f3ec,#0e1320);--yta:light-dark(#fffdf9,#171e30);
+ --yta-2:light-dark(#f1ebe1,#1d263b);--kant:light-dark(#e5ddcf,#2b344b);
+ --text:light-dark(#211d18,#edf0f8);--dampad:light-dark(#635a4e,#a7b1c8);
+ --glas:light-dark(#fffdf9,#171e30);--glas-2:light-dark(#f1ebe1,#1d263b);
+ --glas-kant:light-dark(#e5ddcf,#2b344b);--sidofalt:light-dark(#fbf8f2,#121829);
  --sidobredd:220px;--fk-lila:light-dark(#6844c7,#b4a1ff);
  --fk-knapp:light-dark(#6844c7,#7655d6);
 }

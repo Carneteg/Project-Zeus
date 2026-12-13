@@ -41,7 +41,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 383:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 427:3 423:3 439:3 437:2 428:4 426:4 430:4 440:4 433:1 444:1 449:1 450:1 453:3 434:2 425:4 411:2 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 383:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 427:3 423:3 439:3 437:2 428:4 426:4 430:4 440:4 433:1 444:1 449:1 450:1 452:2 453:3 434:2 425:4 411:2 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -549,6 +549,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 437 (flödesprov bakom spärren) kontrollerar md5 för tre av 400:s funktioner och kräver 400, som prövas sist; den
   # prövas på 400:s driftlika bas i slutprovet (tests/db/flodesprov_437.sh).
   if [ "$(basename "$f")" = "437_flodesprov.sql" ]; then continue; fi
+  # 445 kräver 437 och provas direkt efter den i flodesprov_437.sh.
+  if [ "$(basename "$f")" = "445_bevarandekrav.sql" ]; then continue; fi
   # 423 (supportens bugg till verifierad rättning) bygger på 415 och 417 och prövas på en egen driftlik bas i slutprovet
   # (tests/db/support_rattning_423.sh).
   if [ "$(basename "$f")" = "423_support_rattning.sql" ]; then continue; fi
@@ -581,6 +583,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 450 (förslagspanelen i skuggläge) kräver 415, 431, 444 och 449 och prövas på samma driftlika bas i slutprovet
   # (tests/db/forslagspanel_450.sh).
   if [ "$(basename "$f")" = "450_forslagspanel_skugga.sql" ]; then continue; fi
+  # 452 (rolltexterna, H5) byter källor i 415, 416 och 433, som basen inte har, och prövas på 433:s driftlika bas i
+  # slutprovet (tests/db/rolltexter_452.sh).
+  if [ "$(basename "$f")" = "452_rolltexter.sql" ]; then continue; fi
   # 453 (månadsabonnemang i Stripe) ersätter 089:s zeus_stripe_handelse med md5-kontroll och prövas på en driftlik bas i
   # slutprovet (tests/db/stripe_abonnemang_453.sh).
   if [ "$(basename "$f")" = "453_stripe_abonnemang.sql" ]; then continue; fi
@@ -779,6 +784,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   applicera "$f"
   if [ "$(basename "$f")" = "376_leveranskvitto.sql" ]; then prov376_ater; fi
   if [ "$(basename "$f")" = "377_projektledare.sql" ]; then prov377_ater; fi
+  # 451 (kostnad per godkänt resultat, H6): vyn räknar rätt på egna rader, i en transaktion som rullas tillbaka.
+  if [ "$(basename "$f")" = "451_kostnad_per_godkand.sql" ]; then
+    $Q -d "$DB" -c 'begin' -f "$DIR/kostnad_451.sql" -c 'rollback'
+  fi
   if [ "$(basename "$f")" = "274_riskbaserad_kvalitet.sql" ]; then
     $Q -d "$DB" -f "$DIR/kvitto_motsagt_274.sql"
   fi
@@ -3095,6 +3104,10 @@ if hoppa 449; then :; elif ! sh "$DIR/forslagsprov_449.sh" "$DB"; then echo "pro
 # 450: förslagspanelen i skuggläge. På samma bas med 415, 431, 444 och 449: självtestet 6/6 utan rader, gröna sviter
 # förblir gröna, återställningen ger före-lägets schema och sex mutationer fälls (tests/db/forslagspanel_450.sh).
 if hoppa 450; then :; elif ! sh "$DIR/forslagspanel_450.sh" "$DB"; then echo "prov 450 misslyckades" >&2; fail=1; fi
+# 452: rolltexterna säger vad mekanismen gör (H5). På 433:s driftlika bas med 433: självtestet 5/5 utan rader, gröna
+# sviter förblir gröna, återställningen ger före-lägets schema, en okänd källa stoppar före allt och fyra mutationer
+# fälls (tests/db/rolltexter_452.sh).
+if hoppa 452; then :; elif ! sh "$DIR/rolltexter_452.sh" "$DB"; then echo "prov 452 misslyckades" >&2; fail=1; fi
 # 453: månadsabonnemang i Stripe. På driftlik bas med 089:s källa: självtestet 4/4 utan rader, en oväntad källa stoppar,
 # gröna sviter förblir gröna, återställningen ger före-lägets schema och fyra mutationer fälls (tests/db/stripe_abonnemang_453.sh).
 if hoppa 453; then :; elif ! sh "$DIR/stripe_abonnemang_453.sh" "$DB"; then echo "prov 453 misslyckades" >&2; fail=1; fi

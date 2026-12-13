@@ -1,0 +1,53 @@
+/* Lugn startsida (Tobias 2026-12-13, förslag A med figurerna från B): luft, en fråga i taget och liv i form av puls.
+   Färgerna är tokens ur 00-tokens.css; figurernas färger är dekor (texten bredvid bär alltid läget). */
+.lugn{display:flex;flex-direction:column;gap:18px;max-width:860px}
+.lugn .lugn-del{border-radius:20px;padding:24px 26px}
+.lugn .lugn-del>h2{font-size:.95rem;font-weight:600;color:var(--dampad);margin:0 0 10px;letter-spacing:.01em}
+.lugn-datum{margin:0}
+.lugn-halsning{font-family:var(--display);font-size:2rem;line-height:1.2;font-weight:700;margin:2px 0 4px}
+.lugn-ingress{font-size:1.15rem;margin:0 0 18px;color:var(--text)}
+.lugn-ingress-liten{margin:0 0 14px}
+.lugn-kortyta{margin:0 0 6px}
+.lugn-kort{background:var(--yta-2);border-radius:16px;padding:22px}
+.lugn-kort-topp{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.lugn .lugn-fraga{font-size:1.35rem;font-weight:700;line-height:1.3;margin:0 0 8px}
+.lugn-varfor{margin:0 0 12px;line-height:1.55}
+.lugn-janej{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.lugn-janej p{margin:0;background:var(--yta);border-radius:12px;padding:10px 12px;line-height:1.45}
+.lugn-knappar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.lugn-svara{display:inline-flex;align-items:center;min-height:44px;padding:10px 18px;border-radius:12px;background:var(--text);color:var(--yta);font-weight:600;text-decoration:none}
+.lugn-svara:hover{opacity:.9}
+.lugn-nasta{min-height:44px;padding:10px 16px;border-radius:12px;border:1px solid var(--kant);background:var(--yta);color:var(--text);font:inherit;cursor:pointer}
+.lugn-detaljer{margin-top:12px}
+.lugn-detaljer>summary{cursor:pointer;color:var(--dampad);min-height:32px;display:inline-flex;align-items:center}
+.lugn-klart-rubrik{font-size:1.2rem;font-weight:600;margin:0 0 4px}
+/* Just nu: en figur per modell. Aktiv figur gungar och har puls; vilande visar när den senast arbetade. */
+.lugn-figurer{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.lugn-figur{display:flex;gap:12px;align-items:center;background:var(--yta-2);border-radius:14px;padding:12px 14px}
+.lugn-figur-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.lugn-modellnamn{font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lugn-lage{font-size:.9rem;display:inline-flex;align-items:center;gap:6px}
+.lugn-lage.aktiv{color:var(--projekt);font-weight:600}
+.lugn-blob{flex:none;width:40px;height:36px;border-radius:50% 50% 46% 46%;display:flex;align-items:center;justify-content:center;gap:7px;background:#c9ced9;opacity:.55}
+.lugn-blob i{width:5px;height:5px;border-radius:50%;background:#1b1f2a}
+.lugn-figur.aktiv .lugn-blob{opacity:1;animation:lugn-gung 2.4s ease-in-out infinite}
+.lugn-blob[data-farg="1"]{background:#f1b48a}.lugn-blob[data-farg="2"]{background:#86d6b3}.lugn-blob[data-farg="3"]{background:#a3bdf6}
+.lugn-blob[data-farg="4"]{background:#f4a9bb}.lugn-blob[data-farg="5"]{background:#cbbaf3}.lugn-blob[data-farg="6"]{background:#ffcf66}
+.lugn-blob[data-farg="7"]{background:#f6c08e}.lugn-blob[data-farg="8"]{background:#b9c4d6}
+.lugn-puls{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--projekt);animation:lugn-puls 2s infinite}
+@keyframes lugn-puls{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--projekt) 55%,transparent)}70%{box-shadow:0 0 0 9px transparent}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes lugn-gung{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+/* Projekt: en rad per projekt. */
+.lugn-projekt{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.lugn-projekt>li{background:var(--yta-2);border-radius:14px;padding:12px 14px}
+.lugn-projekt-rad{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.lugn-projekt-rad .chip{display:inline-flex;align-items:center;gap:6px}
+.lugn-projekt-nasta{margin:6px 0 0}
+/* Zeus: en lampa och en mening. */
+.lugn-halsa{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;font-size:1.05rem}
+.lugn-lampa{width:12px;height:12px;border-radius:50%;background:var(--dampad);flex:none}
+.lugn-halsa.ok .lugn-lampa{background:var(--projekt)}
+.lugn-halsa.tillsyn .lugn-lampa{background:var(--du)}
+.lugn-farsk{margin:0}
+@media (max-width:560px){.lugn-janej{grid-template-columns:minmax(0,1fr)}.lugn-halsning{font-size:1.6rem}}
+@media (prefers-reduced-motion:reduce){.lugn-puls,.lugn-figur.aktiv .lugn-blob{animation:none}}
