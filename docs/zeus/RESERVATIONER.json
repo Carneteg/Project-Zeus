@@ -2376,9 +2376,9 @@
       "klart": "build.mjs --check, alla klientprov i kontrakt.yml och tests.test_cockpit_live gröna; startsidan visar modellernas puls och senast aktiv i drift.",
       "beroenden": "Inga. #1549 (ägarlägets tidsgräns) gör talen på startsidan kända igen; sidan fungerar utan den men visar då okänt.",
       "kraver_tobias": "Nej (sites-admin är BK-A, ingen migration).",
-      "lage": "Byggd på grenen; PR följer.",
+      "lage": "PR #1553 (utkast). Återstår: fristående granskning på exakt head, grön CI, merge (BK-A).",
       "gren": "claude/lugn-startsida-2026-12-13",
-      "pr": null
+      "pr": 1553
     }
   ]
 }
