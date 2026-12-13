@@ -173,6 +173,12 @@ async function vyProduktforslag(projekt){
  if(!(typeof projekt==='string'&&PFO_UUID_RE.test(projekt))){vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a>.</div>';return;}
  const gen=++pfoGen,d=await pfoLas(projekt);
  if(gen!==pfoGen||!pfoVisasFor(projekt))return;
+ const adress=typeof location==='undefined'?null:FORSLAG_HASH.exec(location.hash.slice(1));
+ if(adress?.[1]===projekt&&!d.forslag.fel&&!d.saknas&&d.forslag.data?.[0]?.id!==adress[2]){
+  pfoData=null;
+  vy.innerHTML='<p class="tom">Det här förslaget är inte längre aktuellt. <a href="#projekt/'+projekt+'/forslag">Visa aktuellt förslag</a>.</p>';
+  return;
+ }
  pfoData=d;
  pfoVisa(vy,d);
 }

@@ -2094,6 +2094,7 @@ const RUTTER=[
 const RUTT=Object.fromEntries(RUTTER.map(r=>[r.id,r]));
 const UUID='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const CELL_HASH=new RegExp('^projekt/('+UUID+')(?:/(arbetsrum|styrning|roadmap|agent|underhuven|drift|teknik|forslag))?$');
+const FORSLAG_HASH=new RegExp('^projekt/('+UUID+')/forslag/('+UUID+')$');
 const PROJEKTSIDA_HASH=new RegExp('^projektsida/('+UUID+')(?:/(team|beslut)/([a-z0-9-]+))?$','i');
 // #ideer/<ide_id> öppnar Idéer med just den idén vald (länken Öppna idén i beslutskorten, 41-beslut.js). Det som står
 // efter snedstrecket lämnas oprövat i ide; ideOppnaLank (50c) prövar det mot UUID-mönstret och säger till om det inte
@@ -2115,6 +2116,8 @@ function tolkaHash(hash){
  }
  const ide=IDE_HASH.exec(id);
  if(ide)return {rutt:RUTT.ideer,projekt:null,ide:ide[1]};
+ const forslag=FORSLAG_HASH.exec(id);
+ if(forslag)return {rutt:RUTT['projekt/forslag'],projekt:forslag[1]};
  const cell=CELL_HASH.exec(id);
  if(cell)return {rutt:RUTT['projekt/'+(cell[2]||'arbetsrum')],projekt:cell[1]};
  if(Object.hasOwn(RUTT,id)&&!RUTT[id].cell)return {rutt:RUTT[id],projekt:null};
@@ -11876,21 +11879,19 @@ document.addEventListener('click',e=>{const b=e.target?.closest?.('[data-pc-noti
 lasSlinga('notis',LASRYTM.BAKGRUND_MS,()=>pcNotisPa()&&!$('app')?.hidden?lasBeslutsko().then(pcNotisKo):undefined);
 // Ägarnotiser syns på alla inloggade vyer, även utan webbläsarens notisbehörighet.
 async function lasAgarNotiser(){
- const [olasta, vantande]=await Promise.all([
-  sb.from('zeus_agarnotis').select('project_id,typ,ref_id,text').is('last_at',null).order('skapad_at',{ascending:false}),
-  sb.from('zeus_produktforslag').select('id,project_id').eq('status','forslag')
- ]);
+ const {data,error}=await sb.from('zeus_agarnotis')
+  .select('project_id,typ,ref_id,text').is('last_at',null)
+  .order('skapad_at',{ascending:false});
  const yta=$('agarNotiser');
  if(!yta||$('app')?.hidden!==false)return;
- if(olasta.error||vantande.error)throw olasta.error||vantande.error;
- const forslag=new Map((vantande.data||[]).map(f=>[f.id,f.project_id]));
- const notiser=(olasta.data||[]).filter(n=>PF_UUID.test(n.project_id||''));
+ if(error)throw error;
+ const notiser=(data||[]).filter(n=>PF_UUID.test(n.project_id||''));
  const html=notiser.length?'<div class="kort pfo-notiser"><h2>Olästa notiser</h2><ul>'
   +notiser.map(n=>{
-   const text=esc(n.text);
-   if(n.typ==='forslag_klart'&&forslag.get(n.ref_id)!==n.project_id)return '<li>'+text+'</li>';
    const vy=n.typ==='uppgift_klar'?'arbetsrum':'forslag';
-   return '<li><a href="#projekt/'+n.project_id+'/'+vy+'">'+text+'</a></li>';
+   if(n.typ==='forslag_klart'&&!PF_UUID.test(n.ref_id||''))return '<li>'+esc(n.text)+'</li>';
+   const version=n.typ==='forslag_klart'?'/'+n.ref_id:'';
+   return '<li><a href="#projekt/'+n.project_id+'/'+vy+version+'">'+esc(n.text)+'</a></li>';
   }).join('')
   +'</ul></div>':'';
  if(yta.innerHTML!==html)yta.innerHTML=html;
@@ -16545,6 +16546,12 @@ async function vyProduktforslag(projekt){
  if(!(typeof projekt==='string'&&PFO_UUID_RE.test(projekt))){vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a>.</div>';return;}
  const gen=++pfoGen,d=await pfoLas(projekt);
  if(gen!==pfoGen||!pfoVisasFor(projekt))return;
+ const adress=typeof location==='undefined'?null:FORSLAG_HASH.exec(location.hash.slice(1));
+ if(adress?.[1]===projekt&&!d.forslag.fel&&!d.saknas&&d.forslag.data?.[0]?.id!==adress[2]){
+  pfoData=null;
+  vy.innerHTML='<p class="tom">Det här förslaget är inte längre aktuellt. <a href="#projekt/'+projekt+'/forslag">Visa aktuellt förslag</a>.</p>';
+  return;
+ }
  pfoData=d;
  pfoVisa(vy,d);
 }

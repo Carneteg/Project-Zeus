@@ -6,7 +6,7 @@
   "granskare": "fristående granskare",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "sites-admin/v3/src/layout.html, sites-admin/v3/src/js/59c-paritet-c.js, sites-admin/v3/index.html",
+  "skrivomrade": "sites-admin/v3/src/layout.html, sites-admin/v3/src/js/59c-paritet-c.js, sites-admin/v3/index.html, sites-admin/v3/src/js/10-rutter.js, sites-admin/v3/src/js/67-produktforslag.js",
   "klart": "Olästa notiser syns över projektgränserna och länkar till rätt förslagsvy.",
   "kraver_tobias": "Ingen migration.",
   "lage": "Beställt av Tobias 2026-12-13.",
