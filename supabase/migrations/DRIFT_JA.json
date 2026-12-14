@@ -1106,6 +1106,13 @@
       "sql_sha256": "43e982a094eaffc1f4929a44f51cd9037a93e9973b5ebc17d6b35c52512ea097",
       "rollback_sha256": "acf3c868d591a801a377e47fe244e8661013e22d9cb2ef0a3736ad5b8971cb5d"
     },
+    "453": {
+      "datum": "2026-12-13",
+      "citat": "drift ja 453 och 454 och jag mergar de andra när det är klara för det",
+      "kalla": "Summabundet drift-ja från Tobias, eftersom 453 rör betalningar (verifierad intäkt; C-listad). Tobias skrev citatet ovan i projektchatten 2026-12-13 18:13 svensk tid, i projekttråden \"Starta bygget av Elpriskollen Pro\". 2026-12-14 08:42 svensk tid valde han på beslutskortet om första månadens återbetalning \"Merga 453 nu, rätta före skarpt läge\" (rättningen är 457, PR #1574, egen drift-ja). 453 lägger till zeus_stripe_boka_faktura_453 (ingen API-roll) och ersätter zeus_stripe_handelse efter md5-kontroll av 089:s källa (12166c53f5bf84da8d3620941394cb51); inga tabeller, kolumner, triggrar, policyer, inställningar, cron-jobb eller rättigheter för API-roller; inga rader ändras. Grindarna: fristående GODKÄNN på exakt head 720e1cb6 (PR #1546, kommentar 7684784225, efter GODKÄNN på dc24ca75 och 00b9291a), grön obligatorisk CI och grön databaskedja på den headen (körning 49228911675), squash-mergad till main som b067768c. Summan är SQL-filen på main b067768c, samma fil som ja:t 2026-12-13 gällde (sha256 oförändrad sedan dess); ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "5414026f3ba683bb17f320b5ec08a016a39ed000a878fd8c064e2a05ed4ba23f",
+      "rollback_sha256": "0bad7066773daa3406112fc5fdcef07d33a7e2e4b8874be9a86a6ed635b13cd2"
+    },
     "454": {
       "datum": "2026-12-13",
       "citat": "drift ja 453 och 454 och jag mergar de andra när det är klara för det",
