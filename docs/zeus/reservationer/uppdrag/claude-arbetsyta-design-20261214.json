@@ -11,5 +11,6 @@
   "beroenden": [],
   "kraver_tobias": "Nej: ingen migration, ingen styrfil. Adminingång och testläge i produkterna byggs av Zeus i respektive projekt.",
   "lage": "Påbörjad 2026-12-14 12:40 UTC.",
-  "gren": "claude/project-thread-4ph3w6"
+  "gren": "claude/project-thread-4ph3w6",
+  "pr": 1580
 }
