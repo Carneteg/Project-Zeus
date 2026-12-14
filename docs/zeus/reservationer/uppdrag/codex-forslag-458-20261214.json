@@ -1,0 +1,16 @@
+{
+  "id": "codex-forslag-458-20261214",
+  "vad": "458. Pröva kundproblem och aktivering i produktförslaget",
+  "kedjesteg": "K6/K8",
+  "byggare": "codex",
+  "granskare": "fristående underagent OpenAI",
+  "reserv": "claude",
+  "status": "oppen",
+  "skrivomrade": "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, tests/db/selftest.sh, tests/db/rolltexter_452.sh, docs/zeus/KOMMERSIELL-ANALYS.md, docs/zeus/roller/marknadschef.md, docs/zeus/roller/marknadsforare.md, docs/zeus/roller/projekt-vd.md, docs/zeus/roller/saljare.md, docs/zeus/roller/saljchef.md, supabase/migrations/458_kommersiell_analys.sql, supabase/migrations/vantar/458.json, supabase/rollback/458_kommersiell_analys.sql, tests/test_migration_458.py, egen reservation och överlämning",
+  "klart": "Granskad del på exakt version, utan driftsättning eller aktivering.",
+  "beroenden": "origin/main",
+  "kraver_tobias": "C-lista, betalning, drift och externa aktiviteter enligt gällande beslut",
+  "lage": "Kandidat för granskning",
+  "gren": "codex/forslag-458-20261214",
+  "pr": null
+}

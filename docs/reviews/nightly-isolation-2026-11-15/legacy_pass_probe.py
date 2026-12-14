@@ -386,6 +386,9 @@ def main():
                 # The planning chain (425-427 and 440) is absent here. 456 does not touch the legacy readers.
                 # Exercise project isolation on the complete planning base in tests/db/rolltexter_452.sh.
                 continue
+            if number == 458:
+                # 458 replaces only 452's product proposal text. Exercise it with 452 in tests/db/rolltexter_452.sh.
+                continue
             if number == 452:
                 # 452 (role texts that say what the mechanism does) checks the md5 of 415's, 416's and 433's role
                 # packages and 433's brief, and requires 415, 416, 421 and 433 (skipped above), so its check at the top
