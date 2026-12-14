@@ -74,6 +74,23 @@ class Text(unittest.TestCase):
     def test_pdf_text_is_extracted(self):
         self.assertIn("Frisorer i Malmo betalar 299 kr", worker.underlag_text(pdf("Frisorer i Malmo betalar 299 kr"), "pdf"))
 
+    @unittest.skipUnless(pypdf_finns(), "pypdf går inte att läsa in här")
+    def test_encrypted_pdf_is_refused(self):
+        from pypdf import PdfWriter
+
+        writer = PdfWriter()
+        writer.add_blank_page(width=612, height=792)
+        writer.encrypt("test-password")
+        buf = io.BytesIO()
+        writer.write(buf)
+        with self.assertRaisesRegex(worker.UnderlagFel, "^pdf-filen är krypterad$"):
+            worker.underlag_text(buf.getvalue(), "pdf")
+
+    @unittest.skipUnless(pypdf_finns(), "pypdf går inte att läsa in här")
+    def test_truncated_pdf_is_refused(self):
+        with self.assertRaisesRegex(worker.UnderlagFel, "^pdf-filen gick inte att läsa$"):
+            worker.underlag_text(b"%PDF-1.4\n1 0 obj\n", "pdf")
+
     def test_without_pypdf_a_pdf_gives_a_fixed_reason(self):
         saved = sys.modules.get("pypdf")
         sys.modules["pypdf"] = None  # import pypdf -> ImportError
