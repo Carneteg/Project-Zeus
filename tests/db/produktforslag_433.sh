@@ -99,6 +99,7 @@ test "$(rader "$DB")" = "$FORE" || fel "självtestet lämnade rader kvar ($FORE 
 if $Q -1 -d "$DB" -f "$M433" >"$TMP/igen" 2>&1; then fel 'en andra installation gick igenom'; fi
 grep -q '433: redan installerad' "$TMP/igen" || fel 'fel orsak vid en andra installation'
 echo '433 OK: installerad, självtestet 7/7 utan kvarlämnade rader, en andra installation stoppas'
+sh "$DIR/nattprov_464_stoppvakt.sh" "$DB"
 
 # ---------------------------------------------------------------- 2. beteendet
 beteende "$DB" "$TMP/prov" || { cat "$TMP/prov" >&2; fel 'beteendeprovet föll'; }

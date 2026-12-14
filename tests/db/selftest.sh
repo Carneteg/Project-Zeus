@@ -536,6 +536,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 424 (byggarens stopp utan 419-krav stoppar ordern och tar uppdraget ur felkön; 367 planerar om) kräver 419 och prövas
   # på en egen driftlik bas med 419 i slutprovet (tests/db/tekniskt_stopp_424.sh).
   if [ "$(basename "$f")" = "424_tekniskt_stopp_omplanering.sql" ]; then continue; fi
+  # 464 kräver driftbasen i produktforslag_433.sh som kör nattprov_464_stoppvakt.sh.
+  if [ "$(basename "$f")" = "464_natt_stoppvakt.sql" ]; then continue; fi
   # 427 (omplaneringen efter byggarens stopp för projekt med baslinje; ingen fråga till ägaren om byggarens stopp) kräver
   # 424 och prövas på en egen driftlik bas med 419 och 424 i slutprovet (tests/db/omplanering_baslinje_427.sh).
   if [ "$(basename "$f")" = "427_omplanering_baslinje.sql" ]; then continue; fi
