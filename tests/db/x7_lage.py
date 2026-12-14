@@ -55,6 +55,8 @@ EFTER = {"372": "376", "407": "410", "424": "407", "427": "424", "447": "427"}
 
 # 456 behöver 427 och fungerar även med 447:s uppdaterade självtester.
 EFTER["456"] = "447" if "447" in EFTER else "427"
+# 461 kontrollerar även källorna som 456 byter.
+EFTER["461"] = "456"
 
 
 def _nummer(rad):
