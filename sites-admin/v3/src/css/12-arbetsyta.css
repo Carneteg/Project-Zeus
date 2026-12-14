@@ -167,9 +167,10 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .of-flikar{display:inline-flex;gap:4px;padding:5px;border-radius:14px;background:var(--ay-glas);border:1px solid var(--ay-glas-kant);box-shadow:var(--ay-skugga-2)}
 .of-flik{min-height:44px;padding:6px 16px;border:0;border-radius:10px;background:transparent;color:var(--dampad);font-size:13px;font-weight:600;text-decoration:none}
 .of-flik:hover{background:color-mix(in srgb,var(--ay-accent) 8%,transparent);color:var(--text);text-decoration:none}
-.of-flik[aria-current="page"]{background:light-dark(#ffffff,rgba(142,162,255,.16));color:var(--text);text-decoration:none;box-shadow:var(--ay-skugga)}
+/* Vald flik: accentfärgad text och en accentlinje under (minst 3:1 mot raden), inte bara en ljusare yta. */
+.of-flik[aria-current="page"]{background:light-dark(#ffffff,rgba(142,162,255,.16));color:var(--ay-accent);text-decoration:none;box-shadow:inset 0 -3px 0 var(--ay-accent),var(--ay-skugga)}
 .of-lage>h2,.of-funktioner>h2,.of-senaste>h2,.of-under>h2{font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--dampad);margin:0 0 12px}
-.of-lage ul[role="alert"]{margin:0 0 12px;padding:12px 16px 12px 32px;border-radius:12px;background:color-mix(in srgb,var(--du,#d08a2e) 12%,transparent)}
+.of-lage .of-varning{margin:0 0 12px;padding:12px 16px 12px 32px;border-radius:12px;border:1px solid var(--du);border-left-width:4px;background:color-mix(in srgb,var(--du) 12%,transparent)}
 .of-matt-rad{margin-top:0}
 .of-matt,.of-kort,.of-byggkort,.of-rm-kol{background:var(--ay-glas);border:1px solid var(--ay-glas-kant);border-radius:16px;box-shadow:var(--ay-skugga-2)}
 .of-matt strong{font-size:24px;letter-spacing:-.4px}

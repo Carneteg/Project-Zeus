@@ -36,7 +36,7 @@ function ofMatt(namn,varde){return '<div class="of-matt"><span>'+esc(namn)+'</sp
 // som en varning, så att ett okänt tal aldrig ser ut som ett lugnt läge.
 function ofLage(rader,matt,fel=true){
  return '<section class="of-lage"><h2>Läget i dag</h2>'
-  +(fel&&(rader||[]).length?'<ul role="alert">'+(rader||[]).slice(0,3).map(t=>'<li>'+esc(t||'okänt')+'</li>').join('')+'</ul>':'')
+  +(fel&&(rader||[]).length?'<ul class="of-varning" role="status">'+(rader||[]).slice(0,3).map(t=>'<li>'+esc(t||'okänt')+'</li>').join('')+'</ul>':'')
   +'<div class="of-matt-rad">'+(matt||[]).map(([n,v])=>ofMatt(n,v)).join('')+'</div></section>';
 }
 // "Behöver dig i X" är borttagen (fas 2+3): besluten står på Idag och i Beslutskön, med samma antal ur källan.
