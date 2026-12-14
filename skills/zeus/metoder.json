@@ -1,0 +1,318 @@
+{
+  "beachhead-segment": {
+    "id": "pm/metod/beachhead-segment",
+    "original": "a3f94e98c05315938ad80d5e2103eab70096abfa40881dfb2c22a731d923ea5f",
+    "status": "anpassad",
+    "roller": [
+      "pm",
+      "projektledare"
+    ],
+    "faser": [
+      "förslag"
+    ],
+    "uppdrag": "segment",
+    "problem": "oklar målgrupp",
+    "källor": [
+      "beslut",
+      "alternativ"
+    ],
+    "mål": "prövbar målgrupp",
+    "text": "Jämför två segment på problemets frekvens, åtkomst, spridning och betalningsbevis. Välj ett som hypotes. Ange vad som skulle utesluta det."
+  },
+  "competitor-analysis": {
+    "id": "pm/metod/competitor-analysis",
+    "original": "8e627fc7fba96f223ad9f8fd23c6033a429cc28f9e9ce2d672854c6851810c2b",
+    "status": "anpassad",
+    "roller": [
+      "marknadschef",
+      "projektledare"
+    ],
+    "faser": [
+      "förslag"
+    ],
+    "uppdrag": "marknad",
+    "problem": "oklara alternativ",
+    "källor": [
+      "alternativ"
+    ],
+    "mål": "spårbar jämförelse",
+    "text": "Jämför gratisalternativ, manuell lösning och direkt konkurrent på villkor, kanal och pris. Ange datum och ursprung. Skilj funktion från belagd användning."
+  },
+  "gtm-strategy": {
+    "id": "pm/metod/gtm-strategy",
+    "original": "4b12597b63de4794c04faf226d996857370843681ab07f4b28d64a9d431a0ff7",
+    "status": "anpassad",
+    "roller": [
+      "projektledare",
+      "marknadschef"
+    ],
+    "faser": [
+      "förslag",
+      "pilot"
+    ],
+    "uppdrag": "distribution",
+    "problem": "ingen aktivering",
+    "källor": [
+      "beslut",
+      "drift"
+    ],
+    "mål": "belagd räckvidd",
+    "text": "Välj ett segment och en tillåten kanal. Spåra förfallotid, arbetare, uppdrag, leverans och extern räckvidd. Eskalera första saknade länk med omprovstid."
+  },
+  "value-proposition": {
+    "id": "pm/metod/value-proposition",
+    "original": "b07cc0399582fc178be31b513b313d2420c7941dd568b52a0bf6cfb0ab6c4ec7",
+    "status": "anpassad",
+    "roller": [
+      "pm"
+    ],
+    "faser": [
+      "förslag"
+    ],
+    "uppdrag": "nytta",
+    "problem": "oklar nytta",
+    "källor": [
+      "beslut",
+      "alternativ"
+    ],
+    "mål": "prövbart löfte",
+    "text": "Ange situation, alternativ, friktion, önskat utfall och testbar tidsgräns. Märk kundproblemet som hypotes utan observation."
+  },
+  "offers": {
+    "id": "mkt/metod/offers",
+    "original": "d5de835c90e65c9fc117508760ca6df5d8d0ab546ffe6933beab089c944ba71c",
+    "status": "anpassad",
+    "roller": [
+      "saljare",
+      "saljchef"
+    ],
+    "faser": [
+      "förslag",
+      "pilot"
+    ],
+    "uppdrag": "erbjudande",
+    "problem": "oklara villkor",
+    "källor": [
+      "beslut"
+    ],
+    "mål": "tydliga villkor",
+    "text": "Beskriv vad som ingår, gratisalternativ, totalpris, bindningstid och nästa steg. Inga påhittade garantier eller knapphet. Endast utkast."
+  },
+  "pricing-strategy": {
+    "id": "pm/metod/pricing-strategy",
+    "original": "09321c5984f3654077bd58921ec4b7235f47e00caf44445bd2e5a5ed13bcb895",
+    "status": "anpassad",
+    "roller": [
+      "saljchef",
+      "projektledare"
+    ],
+    "faser": [
+      "förslag",
+      "pilot"
+    ],
+    "uppdrag": "kalkyl",
+    "problem": "oklar marginal",
+    "källor": [
+      "beslut",
+      "kalkyl"
+    ],
+    "mål": "korrekt nollpunkt",
+    "text": "Räkna netto, bidrag och betalda perioder till återbetald anskaffning. Märk antaganden. Skilj avsikt från avstämd skarp betalning och förnyelse."
+  },
+  "copywriting": {
+    "id": "mkt/metod/copywriting",
+    "original": "209ca5af0bd4ee9564167ceb2d7e30f7a04da9da5a95c6f533a664469475a3c1",
+    "status": "anpassad",
+    "roller": [
+      "marknadsforare"
+    ],
+    "faser": [
+      "pilot"
+    ],
+    "uppdrag": "landningssida",
+    "problem": "otydligt budskap",
+    "källor": [
+      "beslut"
+    ],
+    "mål": "begripligt val",
+    "text": "Skriv en rubrik om en konkret situation, en belagd fördel och ett nästa steg med synligt pris. Behåll gratisvägen. Inga obestyrkta besparingar."
+  },
+  "launch": {
+    "id": "mkt/metod/launch",
+    "original": "217d9920634cefd4c1bcec9a39ad3bf9a3940563215fed714c21a67d69f312d3",
+    "status": "anpassad",
+    "roller": [
+      "marknadsforare"
+    ],
+    "faser": [
+      "pilot"
+    ],
+    "uppdrag": "distribution",
+    "problem": "ingen aktivering",
+    "källor": [
+      "beslut",
+      "drift"
+    ],
+    "mål": "belagd räckvidd",
+    "text": "Föreslå en egen yta, ansvarig, version, period och verifierbar exponering. Redovisa saknat publiceringsbeslut innan nästa steg."
+  },
+  "conversion-tracking": {
+    "id": "mkt/metod/conversion-tracking",
+    "original": "fb6764a239a857d4ff0bec27a1dbda10910e6037626c39074f1efc5222cc0175",
+    "status": "anpassad",
+    "roller": [
+      "qa",
+      "marknadsforare"
+    ],
+    "faser": [
+      "pilot"
+    ],
+    "uppdrag": "mätning",
+    "problem": "oklar trafik",
+    "källor": [
+      "trafik"
+    ],
+    "mål": "giltig nämnare",
+    "text": "Stäm av besök och projekt tillsammans. Särredovisa andra projekt, lösa prov och okända. Kräv belagd extern nämnare och hel period före efterfrågedom."
+  },
+  "analytics": {
+    "id": "mkt/metod/analytics",
+    "original": "4b22b0ff4faa00f61181f4fee37fe864c796187a4b9b41af4c757ec2a9e46d24",
+    "status": "anpassad",
+    "roller": [
+      "marknadsforare"
+    ],
+    "faser": [
+      "pilot"
+    ],
+    "uppdrag": "mätning",
+    "problem": "oklar konvertering",
+    "källor": [
+      "trafik",
+      "beslut"
+    ],
+    "mål": "spårbar tratt",
+    "text": "Definiera beslut, unika exponerade, händelse, fönster, bortfall och datakälla per steg. Okänd nämnare ger okänd andel."
+  },
+  "pricing": {
+    "id": "mkt/metod/pricing",
+    "original": "769d242b8337968c7dfaaae09406eb495669ad9931d37f11daeba9b763e102a0",
+    "status": "anpassad",
+    "roller": [
+      "saljchef"
+    ],
+    "faser": [
+      "pilot"
+    ],
+    "uppdrag": "pris",
+    "problem": "oklar betalningsvilja",
+    "källor": [
+      "beslut",
+      "trafik"
+    ],
+    "mål": "spårbart prisprov",
+    "text": "Håll pris och villkor fasta per kohort. Skilj visat pris, valt köp, avstämd skarp betalning och förnyelse. Redovisa återköp separat."
+  },
+  "product-marketing": {
+    "id": "mkt/metod/product-marketing",
+    "original": "8724160ff01c7d3738d5cd4b39ee23bddb23e040cc372d7fffb38c65cb483af0",
+    "status": "anpassad",
+    "roller": [
+      "marknadschef",
+      "marknadsforare"
+    ],
+    "faser": [
+      "förslag",
+      "pilot"
+    ],
+    "uppdrag": "landningssida",
+    "problem": "oklar position",
+    "källor": [
+      "beslut",
+      "alternativ"
+    ],
+    "mål": "belagd skillnad",
+    "text": "Ange vem som väljer, nuvarande alternativ, konkret skillnad och källa. Avstå jämförelser där villkor saknas."
+  },
+  "cro": {
+    "id": "mkt/metod/cro",
+    "original": "172309b81967043eb4d3ba8ba6142216e4e1775cee44f508e42d1363845d9115",
+    "status": "anpassad",
+    "roller": [
+      "marknadsforare"
+    ],
+    "faser": [
+      "pilot"
+    ],
+    "uppdrag": "landningssida",
+    "problem": "oklar friktion",
+    "källor": [
+      "beslut",
+      "trafik"
+    ],
+    "mål": "mätbar förbättring",
+    "text": "Identifiera ett hinder mellan pris och eget val. Föreslå en enda ändring, huvudmått och skyddsmått för gratisvägen."
+  },
+  "test-scenarios": {
+    "id": "pm/metod/test-scenarios",
+    "original": "2dc10ebb6359604275f26234d3c66c9ccc952e501ad5b685c23a5c0f34f634d4",
+    "status": "anpassad",
+    "roller": [
+      "pm",
+      "qa",
+      "em",
+      "utvecklare"
+    ],
+    "faser": [
+      "förslag",
+      "pilot"
+    ],
+    "uppdrag": "kvalitet",
+    "problem": "otestat krav",
+    "källor": [
+      "krav"
+    ],
+    "mål": "reproducerbart prov",
+    "text": "Koppla krav till förvillkor, steg, väntat observerbart resultat, gränsfall och nekad åtkomst. Skilj provplan från faktiskt utfall."
+  },
+  "job-stories": {
+    "id": "pm/metod/job-stories",
+    "original": "69f75264b311418a1ebaf06c9872ed1271203cfc6316466fcb99cc948ade800b",
+    "status": "anpassad",
+    "roller": [
+      "supportagent",
+      "pm"
+    ],
+    "faser": [
+      "pilot"
+    ],
+    "uppdrag": "support",
+    "problem": "oklar situation",
+    "källor": [
+      "ärende"
+    ],
+    "mål": "testbar felbild",
+    "text": "Beskriv avidentifierad situation, uppgift och önskat utfall. Ange saknade steg och föreslå internt prov utan att svara kunden."
+  },
+  "pre-mortem": {
+    "id": "pm/metod/pre-mortem",
+    "original": "0e5d92bdcf0e955be4c819d539b4de5054695b86ad465f4cdb03d4c8f7a0a3b9",
+    "status": "anpassad",
+    "roller": [
+      "zeus",
+      "em",
+      "drift"
+    ],
+    "faser": [
+      "förslag",
+      "pilot"
+    ],
+    "uppdrag": "risk",
+    "problem": "okänd felväg",
+    "källor": [
+      "krav"
+    ],
+    "mål": "tidig upptäckt",
+    "text": "Anta att leveransen misslyckats. Ange sannolik felpunkt, tidig signal, ansvarig, stoppvillkor och säker återställning."
+  }
+}
