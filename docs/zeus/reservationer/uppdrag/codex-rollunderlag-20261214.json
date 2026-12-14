@@ -1,0 +1,16 @@
+{
+  "id": "codex-rollunderlag-20261214",
+  "vad": "Bind källunderlag och beviskrav till rätt projekt i textläget",
+  "kedjesteg": "K6/K8",
+  "byggare": "codex",
+  "granskare": "fristående underagent OpenAI",
+  "reserv": "claude",
+  "status": "oppen",
+  "skrivomrade": "cloud/kommersiellt_underlag.py, cloud/test_kommersiellt_underlag.py, cloud_runtime.py, egen reservation och överlämning",
+  "klart": "Granskad del på exakt version, utan driftsättning eller aktivering.",
+  "beroenden": "origin/main",
+  "kraver_tobias": "C-lista, betalning, drift och externa aktiviteter enligt gällande beslut",
+  "lage": "Kandidat för granskning",
+  "gren": "codex/rollunderlag-20261214",
+  "pr": null
+}
