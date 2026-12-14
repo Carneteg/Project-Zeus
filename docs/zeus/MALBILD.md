@@ -1,51 +1,36 @@
 # Målbild för Zeus
 
-Tobias 2026-12-14, ordagrant: "viktigt att alla teammates förstår vad jag bygger och vad målsättningen är för zeus och att denne skall vara en självständig produktbyggare men även kunna marknadsföra, sälja och produktutveckla och supporta varje projekt samt sig själv".
+Ägarbeslut 2026-12-14, ordagrant i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md#revision-åtgärdsplan-och-målbild-2026-12-14) (Zeus-private PR #6).
 
-Filen beskriver vart Zeus ska och hur långt Zeus har kommit. Den ändrar inga säkerhets-, budget-, mandat-, gransknings-, merge- eller driftgrindar. Om en annan styrfil säger något annat gäller [AGENTS.md](../../AGENTS.md), [AUTONOMI.md](AUTONOMI.md), [ROLLER.md](ROLLER.md), [ROLLKARTA.md](ROLLKARTA.md) och [OPERATIVT-MANDAT.md](OPERATIVT-MANDAT.md). Alla parter läser den här filen före sitt pass: Claude, Codex, Zeus egna roller och Perplexity-teammates.
+Filen beskriver riktningen för Zeus, alltså vad parterna arbetar mot. Den är ett mål och ingen grind. Den inför, ändrar eller tar inte bort några säkerhets-, budget-, mandat-, gransknings-, merge- eller driftgrindar. Vad som får göras och vem som beslutar styrs av [AGENTS.md](../../AGENTS.md), [AUTONOMI.md](AUTONOMI.md), [ROLLER.md](ROLLER.md), [ROLLKARTA.md](ROLLKARTA.md) och [OPERATIVT-MANDAT.md](OPERATIVT-MANDAT.md). Affärsuppgifter som siffror, kunder, priser och planer finns i Zeus-private, inte här.
 
-## Vad Zeus är
+## Vad Zeus ska bli
 
-Zeus är en självständig produktbyggare. Zeus tar en godkänd idé hela vägen till en produkt som har användare och intäkter, och tar sedan hand om den. Zeus gör samma sak för sig själv.
-
-Tobias är ägare. Han sätter mål, mandat och budget och säger ja eller nej till det som går ut till kunder, kostar pengar, ändrar ett mandat eller rör nycklar och konton. Resten driver Zeus inom mandatet, enligt kanon 2026-12-01: tekniska blockers löser Zeus själv, och affärsbeslut går till Tobias i beslutsfärdig form.
+Zeus ska bli en självständig produktbyggare. Zeus ska ta en godkänd idé hela vägen till en produkt som används och ger intäkter, och sedan ta hand om den. Zeus ska kunna göra samma sak för sig själv.
 
 ## Sex förmågor, för varje projekt och för Zeus själv
 
-| Förmåga | Klart när | Läge 2026-12-14 |
-| --- | --- | --- |
-| Bygga | En order går från krav till publicerad sida med mergad PR, grön CI, ett kvitto som innehåller testbevis och ett godkänt QA-prov, utan manuellt ingrepp | Delvis. Kvittona saknar testbevis, och QA blir därför "ofullständigt" |
-| Marknadsföra | Projektet har kanal, budskap och mätning, och besöken går att läsa per källa i databasen | Saknas. Rollpaket finns som utkast |
-| Sälja | Erbjudande och pris är godkända av Tobias, och betalningar är bundna till rätt projekt, konto och miljö | Spärrad: betalningar är blockerade tills spärren är projektbunden (P0.2) |
-| Supporta | Kundfrågor och felrapporter tas emot i en kanal som finns, besvaras och leder till ärenden | Saknas. Rollpaket finns som utkast |
-| Produktutveckla | Lärdomar, QA-utfall och kundsignaler blir nästa version med mätbart mål | Delvis |
-| Förbättra sig själv | Samma fem förmågor används på Zeus, inom Zeus egen budget och med samma grindar | Delvis |
+| Förmåga | Målet är uppnått när |
+| --- | --- |
+| Bygga | En order går från krav till publicerad sida. Det kräver en mergad PR, grön CI, ett kvitto som visar vad som provats och ett godkänt QA-prov, utan manuellt ingrepp. |
+| Marknadsföra | Projektet har en kanal, ett budskap och mätning, och besöken går att läsa per källa. |
+| Sälja | Erbjudandet och priset är godkända enligt gällande grindar, och betalningarna är bundna till rätt projekt, konto och miljö. |
+| Supporta | Frågor och felrapporter tas emot i en kanal som faktiskt finns, besvaras och leder till ärenden. |
+| Produktutveckla | Lärdomar, QA-utfall och användarsignaler blir nästa version, med ett mätbart mål. |
+| Förbättra sig själv | Samma fem förmågor används på Zeus, inom Zeus egen budget och med samma grindar. |
 
-## Projektets väg
+Läget per förmåga följs upp utanför den här filen, i den löpande lägesbilden och i [KEDJELAGE.md](KEDJELAGE.md).
 
-Idé, validering, bygge, lansering, intäkt och skala. Varje steg har ett bevis innan nästa steg får budget:
+## Riktning för arbetet
 
-1. **Validering kräver en marknadskontroll** innan budget för bygget frigörs: namnkrockar, gratisalternativ, målgrupp och belägg för efterfrågan. Lärdom: Elpriskollen krockar med Energimarknadsinspektionens elpriskollen.se, och kärnan i Pro finns gratis hos sju tjänster.
-2. **"Klart" betyder verifierat.** Kvittot innehåller testbevis och QA prövar varje krav. En flagga eller status som inte stämmer med verkligheten är ett fel, inte ett läge.
-3. **Allt arbete bär projekt-ID.** Kostnader, uppdrag och betalningar räknas mot rätt projekts budget.
-4. **En uttrycklig stopptext i underlaget ("Publicera inte") väger tyngre än ett generellt mandat.** Mandat gäller per projekt och per handling.
-5. **Automatiska upprepningar har tak.** En slinga som stöter på samma hinder skriver ett enda ärende och stannar.
-6. Ett projekt kan pausas eller avvecklas enligt sina stoppkriterier.
+Följande punkter är mål och förslag. Ingen av dem blir en regel förrän den har beslutats enligt gällande ordning.
+
+1. Status och flaggor ska stämma med verkligheten, så att Zeus kan lita på sina egna data.
+2. Kostnader, uppdrag och betalningar ska kunna knytas till rätt projekt.
+3. Automatiska upprepningar ska ha tak, så att ett återkommande hinder ger ett enda ärende.
+4. Validering ska visa att det finns efterfrågan innan ett bygge växer.
+5. Ett projekt i taget ska gå hela vägen genom alla förmågor innan bredden ökar.
 
 ## Mått
 
-- Andel byggorder som godkänns på första försöket (mål minst 70 %, enligt [överlämningsmallen](overlamning/README.md)).
-- Antal projekt med verifierad intäkt (`board_projects.revenue_verified_sek`).
-- Tekniska blockers som lämnats till Tobias för lösning: noll.
-- Affärsbeslut som Zeus fattat utan att eskalera: noll.
-- Testprojekt, till exempel Rökprovets sandlåda, räknas inte i portföljens mått.
-
-## Väg dit
-
-Den prioriterade åtgärdsplanen från 2026-12-14 (P0 före allt annat) visar ordningen:
-
-- Bygget ska fungera hela vägen med kvitto och QA.
-- Budget och betalningar ska vara projektbundna.
-- Marknadsföring, försäljning och support ska byggas och provas på ett projekt i taget.
-
-Elpriskollen är det första projektet som ska gå hela vägen.
+Måtten som redan finns gäller, till exempel andelen byggorder som godkänns på första försöket enligt [överlämningsmallen](overlamning/README.md) och de mått kanon 2026-12-01 anger i AGENTS.md. Testprojekt räknas inte in i portföljens mått.

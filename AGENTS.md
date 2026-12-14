@@ -57,7 +57,7 @@ Kanon 2026-12-01 styr aktiv bemanning och prioritering. Läs granskning och samo
 
 **Läs i den här ordningen före varje pass:**
 
-0. [`docs/zeus/MALBILD.md`](docs/zeus/MALBILD.md): vad Zeus ska bli (en självständig produktbyggare som också marknadsför, säljer, produktutvecklar och supportar varje projekt och sig själv), läget per förmåga och vägen dit. Tobias 2026-12-14.
+0. [`docs/zeus/MALBILD.md`](docs/zeus/MALBILD.md): vad Zeus ska bli (en självständig produktbyggare som också marknadsför, säljer, produktutvecklar och supportar varje projekt och sig själv), läget per förmåga och vägen dit. Ägarbeslut 2026-12-14 i ägarprotokollet (Zeus-private).
 1. [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md): roller, bemanning och när ett uppdrag är klart.
 2. [`docs/plan/ANDA-TILL-ANDA-2026-11-17.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/plan/ANDA-TILL-ANDA-2026-11-17.md): planen, kedjestegen (K0–K8 och M1–M8) och styrreglerna.
 3. [`docs/zeus/KEDJELAGE.md`](docs/zeus/KEDJELAGE.md): läget och nästa steg, med ägare. Rött i drift går före allt annat.
