@@ -94,8 +94,8 @@ class Migration453(unittest.TestCase):
         self.assertIn("prisForm(String(produkt.id), pris, intervall)", EDGE)
 
     def test_listorna(self):
-        self.assertIn("453", STATUS["ej_i_drift"])
-        self.assertNotIn("453", STATUS["i_drift"])
+        self.assertIn("453", STATUS["i_drift"])
+        self.assertNotIn("453", STATUS["ej_i_drift"])
         ordning = STATUS["driftordning"]["453"]
         self.assertIn("väntat 4/4", ordning)
         self.assertIn("C-listad", ordning)

@@ -1,0 +1,16 @@
+{
+  "id": "claude-stripe-forsta-manad-20261214",
+  "vad": "Rättning av 453: återbetalning och tvist av första abonnemangsmånaden hittar betalningen (migration 457).",
+  "kedjesteg": "K6 (erbjudande och betalning)",
+  "byggare": "claude",
+  "granskare": "egen underagent (samma leverantör)",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/457_stripe_forsta_manad.sql, supabase/rollback/457_stripe_forsta_manad.sql, supabase/migrations/vantar/457.json, tests/db/stripe_forsta_manad_457.sh, tests/test_migration_457.py, tests/db/selftest.sh (delad), docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py (en rad), docs/zeus/reservationer/**",
+  "klart": "457 i drift med självtest 4/4 före skarpt Stripe-läge.",
+  "beroenden": "453 i drift.",
+  "kraver_tobias": "Ja: merge (C-listade filer) och summabundet drift-ja för 457 (betalningar).",
+  "lage": "Byggd 2026-12-14, lokalt grön.",
+  "gren": "claude/stripe-forsta-manad-457",
+  "pr": null
+}
