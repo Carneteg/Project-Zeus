@@ -1,0 +1,16 @@
+{
+  "id": "claude-harness-plan-h7-20261211",
+  "vad": "Harness-planen: H7 torrkörning före påslag av ny uppdragstyp, brytaren i H1 utvidgad till samma felorsak två gånger i rad, lärdom i LESSONS.",
+  "kedjesteg": "undantag (plan utan kod)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/HARNESS-PLAN.md, docs/LESSONS.md (tillägg sist, delad fil), docs/zeus/reservationer/uppdrag/claude-harness-plan-h7-20261211.json (egen rad)",
+  "klart": "PR mergad; H7 byggs från 12/12 (Tobias ja 2026-12-11 05:34 svensk tid).",
+  "beroenden": [],
+  "kraver_tobias": "Nej (ja till H7 givet 2026-12-11).",
+  "lage": "Tobias 2026-12-11 05:32 svensk tid frågade vad som krävs för att felet i förslagsfasen inte ska hända igen.",
+  "gren": "claude/harness-plan-h7-torrkorning-20261211",
+  "pr": 1496
+}

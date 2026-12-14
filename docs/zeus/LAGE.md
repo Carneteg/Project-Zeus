@@ -1071,7 +1071,7 @@ avslutande dokumentationskvitto öppnas. Idéköns tio parkerade PR:er bevaras.
 
 #708, #694, #648 och #703 är mergade i beställd ordning. Tio andra PR:er
 är parkerade och stängda först efter att deras rader fanns på main i
-[IDEKO.md](IDEKO.md); originalgrenarna är behållna. #720 var mergad före
+[IDEKO.md](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/IDEKO.md); originalgrenarna är behållna. #720 var mergad före
 någon stängning. Inget parkerat arbete återupptas utan ägarens ja.
 
 #703 är mergad som `73e2f66` från `3913886` efter grön slut-CI 42879071106.
@@ -1137,7 +1137,7 @@ Polymorphic-/M6-uppdrag har startats i detta pass.
 [281-kvitto](../reviews/MIGRATION-281-DRIFT-2026-11-10.md).
 
 #708 har nu slutförts, inklusive detta driftkvitto och
-parkeringsraderna i [idékön](IDEKO.md). #676, #673 och #660 parkeras enligt
+parkeringsraderna i [idékön](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/IDEKO.md). #676, #673 och #660 parkeras enligt
 ägarens uttryckliga order. Äldre behörighets-/autonomiförslag #565, #562,
 #558, #557, #556, #555 och #552 bevaras också som parkerat arbete med
 återstående grindar i samma kö. Raderna sparas före stängning och grenarna

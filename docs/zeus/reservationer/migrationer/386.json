@@ -4,5 +4,5 @@
   "gren": "claude/g0-baslinje-omforsok",
   "pr": null,
   "syfte": "En nekad baslinjeanalys görs om med nejets skäl som underlag i stället för att bli stående (Tobias 2026-12-01: \"Rätta Zeus, kör om G0 (Recommended)\"; Lokal pantinsamling och Claude-BugHunter nekade med citat ur ide/efterfragan). Nuläget får beläggas ordagrant ur ide/efterfragan (352:s citatkontroll), högst två omförsök via zeus_projektanalys_begar (trigger efter zeus_projektanalys_ur_uppdrag och svep varje timme, minut 53), sedan ett ärende hos claude (klass arbete); 270 ställer ingen ägarfråga och öppnar inget 337-ärende för ett sådant nej. Bara uppdrag skapade efter installationen. Kräver 253, 270/337/354, 319, 332, 352 och Tobias drift-ja med sha256. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh och docs/zeus/CI.md.",
-  "status": "reserverad"
+  "status": "i_drift"
 }

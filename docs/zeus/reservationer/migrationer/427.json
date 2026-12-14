@@ -4,5 +4,5 @@
   "gren": "claude/427-omplanering-baslinje",
   "pr": null,
   "syfte": "Omplaneringen efter byggarens stopp (424) fungerar för projekt med baslinje, och 339 frågar aldrig ägaren om byggarens stopp. I drift 2026-12-07 13:30 UTC föll 367 för Vatten (7963a7cb, \"planeringsmålet har okänd text efter 363:s svarsformat\") och pantinsamlingen (cd056d51, \"lärdomarna i planeringsmålet är inte de väntade\"): baslinjegrinden (zeus_237_uppdrag_baslinje, 237/332) lägger ett block före reglerna och baslinjens krav efter svarsformatet, vilket 367 inte tål (samma fel som Polymorphic 2026-11-27; 369 mergades aldrig). 339 frågade sedan ägaren (2c4adf1d, b0c481ea). 427: 369:s delning (zeus_stopp_baslinje_dela_427) i zeus_stopp_omplanera_367, ett ärende i stället för 339:s fråga för en order som 424 stoppade, vaktkedjan (367:s och 424:s självtester) och en engångsdel som gör de väntande 339-frågorna om byggarens stopp inaktuella. Ersätter fyra funktioner med md5-kontroll. Kräver Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh, docs/zeus/CI.md, tests/db/x7_lage.py, tests/test_migration_424.py och legacy_pass_probe.py.",
-  "status": "reserverad"
+  "status": "i_drift"
 }

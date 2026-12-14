@@ -6,7 +6,7 @@
 
 **Ägarbeslut 2026-11-10, roller och definition av klart:** Läs [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md) före varje uppdrag. Den anger vilken roll du har just nu (koordinator, byggare eller granskare), vad rollen får och inte får göra, och när ett uppdrag räknas som klart. Har du ingen roll i bemanningstabellen: bygg, granska eller merga inget. Avsluta varje svar med `Klart.` eller `Inte klart: <vad> – <vem> – <vad Tobias ska göra>`.
 
-**Ägarbeslut 2026-11-10, slutför uppdraget först:** Ett påbörjat uppdrag slutförs till sin slutpunkt (levererat, verifierat och kvitterat i #143) eller till en redovisad blockerare. Kommer Tobias med en ny idé, ett nytt önskemål eller en ny uppgift under tiden: börja inte på det. Lägg in det i [`docs/zeus/IDEKO.md`](docs/zeus/IDEKO.md) och svara kort att det ligger på idékön och att du fortsätter med det pågående uppdraget. Undantag endast när Tobias uttryckligen skriver "avbryt", "pausa" eller "prioritera om", eller när det nya visar att det pågående uppdraget är farligt, felaktigt eller blockerat. När uppdraget är klart: redovisa väntande punkter i idékön och föreslå ordning; starta ingen punkt utan Tobias ja. Fullständig regel i `docs/zeus/IDEKO.md`.
+**Ägarbeslut 2026-11-10, slutför uppdraget först:** Ett påbörjat uppdrag slutförs till sin slutpunkt (levererat, verifierat och kvitterat i #143) eller till en redovisad blockerare. Kommer Tobias med en ny idé, ett nytt önskemål eller en ny uppgift under tiden: börja inte på det. Lägg in det i [`docs/zeus/IDEKO.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/IDEKO.md) och svara kort att det ligger på idékön och att du fortsätter med det pågående uppdraget. Undantag endast när Tobias uttryckligen skriver "avbryt", "pausa" eller "prioritera om", eller när det nya visar att det pågående uppdraget är farligt, felaktigt eller blockerat. När uppdraget är klart: redovisa väntande punkter i idékön och föreslå ordning; starta ingen punkt utan Tobias ja. Fullständig regel i `docs/zeus/IDEKO.md`.
 
 **Granskning:** följ aktuell [kanon i AGENTS.md](AGENTS.md) och [AUTONOMI.md](docs/zeus/AUTONOMI.md). #681 är riskmodellens historiska grund och upphäver inte senare krav på fristående granskning, exakt head eller obligatorisk CI.
 
@@ -20,7 +20,7 @@ Follow the reading order in [AGENTS.md](AGENTS.md). [KEDJELAGE.md](docs/zeus/KED
 
 **Read [`docs/zeus/UPPDRAG.md`](docs/zeus/UPPDRAG.md) at the start of every session (owner decision, 2026-11-02).** It explains Zeus's mission, the separation between portfolio and project cells, and the decision format. For current authority, review and gates, follow the applicable canon in [`AGENTS.md`](AGENTS.md) and [`AUTONOMI.md`](docs/zeus/AUTONOMI.md); use the execution plan for sequencing and evidence, not as delegation or an exception to those gates.
 
-This is a PRIVATE project. Never copy any of its content into a public repository, and never into another project's repository.
+This repository is PUBLIC (since 2026-12-09; owner decision 2026-12-10 in [`AGARBESLUT.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md): it stays public). Treat its content as private anyway: never share keys, never write new business data (figures, customers, prices, plans) into files, PR texts, issues or commit messages, and never copy its content into another project's repository. Business documents (owner decisions, mandate, idea queue, plans, research) live in the private repo `Carneteg/Zeus-private` since 2026-12-12; tests read them only in `tests/privat/` (run in isolation by the zeus-privat-prov workflow).
 
 ## "The board" is NOT Board OS
 
@@ -32,14 +32,13 @@ Two different things share almost the same name. Never mix them up.
 The only crossing is a narrow, manual, one-way lock:
 
 - **The board → Zeus, only what the owner picks.** When something there concerns Zeus, the owner (or Claude at his explicit request) saves it as a memo in `docs/styrelsemote/`, headed `Källa: The board (ägarens underlag)`. Read those memos before board-related work. They are owner input, NOT Board OS decisions, and they authorize nothing — binding decisions live only in the decision queue. Bring over only the Zeus-relevant part, never surrounding context from The board.
-- **Zeus → The board: nothing, ever, automatically.** No GitHub sync of this repo into that project, no copying docs there. The private-project rule above applies. If the owner wants something there, he moves it himself.
+- **Zeus → The board: nothing, ever, automatically.** No GitHub sync of this repo into that project, no copying docs there. The content rule above applies. If the owner wants something there, he moves it himself.
 
 ## Admin surface and collaboration (owner decision, 2026-10-11)
 
 - **The Kommandobrygga is the owner's admin surface and the place for decisions** ("Zeus · Kommandobryggan", source in `sites-admin/`). Owner decision 2026-10-18: it runs standalone on Vercel from main at `https://project-zeus-sites-admin.vercel.app` (Vercel login on `*.vercel.app`, then Supabase login; data protected by RLS). Tobias confirmed the Vercel address on 2026-10-18; the ChatGPT Sites copy is retired and nothing more is published there.
 - **The Vercel admin (`admin/`) is locked once the Kommandobrygga can do everything it can.** Until then both run on the same Supabase data and RLS; keep them functionally in step and test both (`tests/test_dashboard_render.py`, `tests/test_board_os.py`).
-- **Historical since 2026-11-17 (roles now in `AGENTS.md`, "Gällande ordning"): owner decision 2026-11-16 (replaces the 2026-11-07 Codex assignment below):** Codex is out of the loop. Claude Code builds, coordinates, owns the queue, merges and deploys as described in `docs/SAMARBETE.md` ("Ägarbeslut 2026-11-16") and `docs/zeus/ROLLER.md`. Every larger change is reviewed on its exact head by a separate Claude reviewer without the builder's context before Claude merges; the builder never reviews its own change. Owner-reserved approvals (destructive SQL, the remaining C-list, secrets, budget caps, emergency stop) still need Tobias.
-- **Historical: Codex permanently coordinates and builds Zeus (owner decision, 2026-11-07 16:38).** Codex owns the queue and assigns bounded scopes with one writer per file. Other models receive work after the invocation path, price, budget/reservation and acknowledgement are verified under MODELLRUTT/SAMORDNING. Claude performs read-only reviews when requested, with no standing build, merge or production assignment. Quality follows #681: AI review is optional, internal verification is labelled internal, and exact-version tests, blocking findings and owner-reserved decisions remain binding. Roles and the pass log: `docs/SAMARBETE.md`.
+- **Historical (2026-11-07 and 2026-11-16):** earlier owner decisions that Codex alone coordinated, and later that Codex was out of the loop, no longer apply. Current roles: kanon 2026-12-01 in `AGENTS.md` and `docs/zeus/ROLLER.md` (Claude and Codex are both active; Codex leads technical planning, Claude owns architecture, database and deployment). The full text of the old decisions is in `docs/zeus/AGARBESLUT.md` and `docs/SAMARBETE.md`.
 - **GitHub `main` and Supabase `zxxxmxrhvhxpvgqebqhb` are the only source of truth.** Nothing in a chat, a Site or a local copy overrides them.
 - **One executor only.** The cloud executor (172) is the only executor; the PC worker and its launchers were removed on 2026-10-29. Never run a local worker against production while `exekverare.molnet` is on. Two executors on one queue is the failure c7d65f2 fixed for one machine.
 - **No service_role in any web page.** Caps and gates stay database triggers, never page logic.
@@ -51,10 +50,10 @@ The only crossing is a narrow, manual, one-way lock:
 Read `docs/OVERLAMNING.md` at the start of every session and after every push. Act only on currently assigned scopes; historical handoff tables do not restart completed work. Its five rules bind every assistant working here:
 
 1. **What runs is what is on main.** The Kommandobrygga is published only from main, the worker runs main, and migrations in production are listed in `STATUS.json`.
-2. **Handoffs are written in `docs/OVERLAMNING.md`**, not only in chat. A handoff that exists only as text for Tobias to paste does not count.
+2. **Handoffs are written in the repo**, per assignment in `docs/zeus/overlamning/<uppdrag-id>.md` (ROLLER.md) or in `docs/OVERLAMNING.md`, not only in chat. A handoff that exists only as text for Tobias to paste does not count.
 3. **A change the coordinator has asked for, or that the coordinator owns, is recorded in `docs/OVERLAMNING.md` or on the PR**, with the coordinator's answer before merge. Codex coordinates and may build. Each file has one assigned writer; a requested read-only reviewer leaves the reviewed head unchanged.
 4. **Before reporting "done", check `zeus_driftstatus()`**, including the worker's actual commit and the migrations. A delivery the running worker cannot execute is not done. The cloud run installs `requirements-cloud.txt` (pinned with hashes) on every run, so a new dependency must be added there with its hash; it needs no action from Tobias.
-5. **main is protected (2026-10-18).** Every change goes through a PR from a branch. The branch must be up to date and four CI checks must pass. There are no admin bypasses and no force pushes. No GitHub approval is required, because both assistants use the owner's account, so the coordinator's review is recorded in `OVERLAMNING.md` or on the PR. Never push directly to main.
+5. **main is protected (2026-10-18).** Every change goes through a PR from a branch. Four CI checks must be green, including "Växeln (Edge Function)" (`scripts/kvalitet.py` REQUIRED; Zeus-vakten and manual merges both require all four). Branch protection itself enforces three of them and does not require the branch to be up to date (strict=false, read 2026-12-12), so check the fourth and conflicts yourself before merge. There are no admin bypasses and no force pushes. No GitHub approval is required, because both assistants use the owner's account, so the coordinator's review is recorded in `OVERLAMNING.md` or on the PR. Never push directly to main.
 
 ## Mandatory improvement loop
 
@@ -104,5 +103,24 @@ afterthought. Read it before proposing or building new capability.
 - `safety_v2.py` is the live safety gate (`safety_check_v2`). The v1 module `safety.py` and the other frozen v1.0/v1.1 files are checkpoints in `archive/v1.0-v1.1/` — history, not running code.
 - `requirements-worker.txt` is the complete dependency list (supabase, anthropic, playwright). The old v1.0 environment, with its desktop-automation and OpenAI packages, is archived in `archive/v1.0-v1.1/requirements.txt`.
 - Board OS charter (mandate, gates, caps, revenue ladder, Stripe): `docs/BOARD_OS.md`. The v1.0 audit is archived at `archive/v1.0-v1.1/HANDOFF.md`.
-- Supabase control plane: project ref `zxxxmxrhvhxpvgqebqhb` (eu-north-1; dashboard name may show desktop-agent or Project Zeus); migrations in `supabase/migrations/`. RLS deny-by-default; service role key only on the Windows PC, only as an env var.
+- Supabase control plane: project ref `zxxxmxrhvhxpvgqebqhb` (eu-north-1; dashboard name may show desktop-agent or Project Zeus); migrations in `supabase/migrations/`. RLS deny-by-default; the service role key exists only as a secret in the running environment (GitHub Actions secrets, Supabase), never in code, a web page or chat. The Windows PC worker was removed on 2026-10-29.
 - Runtime artifacts (`screenshots/`, `logs/`, `browser-profile/`) and `.env` are git-ignored and must never be committed.
+
+## Kommunikation mellan Claude och Codex (ägarbeslut 2026-12-13)
+
+Claude och Codex delar inte chatt. All kommunikation sker i PR-kommentarer och issues på GitHub. Regeln gäller utöver repots befintliga grindar för granskning, merge och drift.
+
+- **Avsluta varje leverans med en överlämningskommentar på PR:en** enligt mallen nedan. Lämna den även när du bara granskat.
+- **Anropa den andra parten i kommentaren.** Codex anropas med `@codex review`. Claude saknar GitHub-app i repot och läser därför öppna PR:er och deras kommentarer när en session startar. Skriv `Till Claude:` först i kommentaren så att den är lätt att hitta.
+- **En skrivare per PR.** Granskaren kommenterar men pushar inte till byggarens gren.
+- **Högst 3 granskningsrundor per PR.** En runda är en granskning plus byggarens svar eller ändring. Börja varje granskningskommentar med `Granskningsrunda N/3`, där N är rundans nummer (till exempel `Granskningsrunda 1/3`). Om PR:en inte är godkänd efter runda 3 slutar granskaren anropa byggaren och skriver i stället en sammanfattning till Tobias i PR:en, märkt `@Carneteg` och `Beslut behövs`: vad parterna är oense om, båda ståndpunkterna i en mening var, och granskarens rekommendation. Ingen fjärde runda startar utan Tobias svar.
+
+Mall för överlämning:
+
+```
+Gjort: <vad>
+Commit: <sha>
+Tester: <kommando> → <resultat>
+Återstår: <vad, eller "inget">
+Till mottagaren: <vad den andra parten ska göra>
+```

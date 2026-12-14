@@ -6,12 +6,12 @@
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
   "arende": null,
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "supabase/migrations/375_rollhandelse.sql (ny), supabase/rollback/375_rollhandelse.sql (ny), tests/db/rollogg_375.sh (ny), tests/test_migration_375.py (ny), tests/db/selftest.sh (SLUTPROV del 3), scripts/isolerat_prov.py (uppskjutna), docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py och real_suite_probe.py (deferred), tests/test_migration_373.py (listan får fortsätta efter 373), docs/zeus/CI.md (tabellen över delar), supabase/migrations/STATUS.json och den här filen (egna rader).",
   "klart": "sh tests/db/rollogg_375.sh grön (driftens form och tom bas, 375 7/7, stopp, torrkörning, klart när för Elpriskollen, felprovet, mutationer, nattpasset före och efter, återställning); tests.test_migration_375, tests.test_reservationer, tests.test_ci_databas_behovs och tests.test_isolerat_prov gröna.",
   "beroenden": "081, 085, 185 och 343 i drift. K6 (Kommandobryggan) läser loggen; rollerna (C7 med flera) skriver med zeus_rollhandelse_skriv.",
   "kraver_tobias": "Ja för merge (supabase/migrations/ står på C-listan) och drift-ja bundet till 375:s sha256.",
-  "lage": "Byggd och provad lokalt på grenen från main 21b97f34; PR som utkast.",
+  "lage": "Klar: mergad i #1169 (avstämd mot GitHub 2026-12-12, städning). Byggd och provad lokalt på grenen från main 21b97f34; PR som utkast.",
   "gren": "claude/rollogg-375",
   "pr": 1169
 }

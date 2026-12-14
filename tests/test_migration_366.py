@@ -354,8 +354,7 @@ class Migration366(unittest.TestCase):
         rad = [m for m in res["migrationer"] if m["nummer"] == 366]
         self.assertEqual(len(rad), 1)
         self.assertEqual((rad[0]["agare"], rad[0]["gren"]), ("claude", "claude/avsikt-tolka-punkt"))
-        agar = (ROOT / "docs/zeus/AGARBESLUT.md").read_text(encoding="utf-8")
-        self.assertIn('| 14:15 CET | "Denna har jag svarat på flera gånger Elpriskollens nio frågor i Beslutskön (en rad per fråga)." |', agar)
+        # Ägarcitatet prövas i tests/privat/test_agarcitat.py mot Carneteg/Zeus-private (Tobias 2026-12-10).
 
 
 if __name__ == "__main__":

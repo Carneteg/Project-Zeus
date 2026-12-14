@@ -75,6 +75,11 @@ def kapacitetsfel(text, i_drift):
                     fel.append(f"{namn}: migration {nummer} finns inte")
                 if KAP_NIVAER.index(niva) >= KAP_NIVAER.index("I DRIFT") and nummer not in i_drift:
                     fel.append(f"{namn}: {niva} men migration {nummer} är inte i drift")
+            elif ref.startswith("privat:"):
+                # Bevis i Carneteg/Zeus-private: här prövas bara formen. Att filen
+                # finns prövas i tests/privat/test_kapacitetsbevis.py (zeus-privat-prov).
+                if not ref[len("privat:"):].strip():
+                    fel.append(f"{namn}: tomt privat bevis")
             elif not (REPO / ref).exists():
                 fel.append(f"{namn}: bevisfilen {ref} finns inte")
         if niva == "VERIFIERAT I DRIFT" and "Verifierat:" not in bevis:
@@ -169,7 +174,7 @@ class Styrdokument(unittest.TestCase):
         self.assertTrue(any("hoppar över" in f for f in kapacitetsfel(hopp, self.i_drift)))
         ej_drift = self.kap.replace("`mig:116` | 2026-10-19", "`mig:131` | 2026-10-19")
         self.assertTrue(any("inte i drift" in f for f in kapacitetsfel(ej_drift, self.i_drift)))
-        utan_bevis = self.kap.replace("`docs/ZEUS-UPPDRAG.md` | 2026-10-19 | Bara en typ", "– | 2026-10-19 | Bara en typ")
+        utan_bevis = self.kap.replace("`privat:docs/ZEUS-UPPDRAG.md` | 2026-10-19 | Bara en typ", "– | 2026-10-19 | Bara en typ")
         self.assertTrue(any("inget bevis" in f for f in kapacitetsfel(utan_bevis, self.i_drift)))
         klar = self.index.replace("| BO-ZEUS-04 | Automatisk och återhämtningsbar molnexekvering | EJ STARTAD |",
                                   "| BO-ZEUS-04 | Automatisk och återhämtningsbar molnexekvering | klar |")

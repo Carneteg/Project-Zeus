@@ -61,6 +61,8 @@ ORDERDIR = 'docs/zeus/orders/'
 JOURNAL = 'docs/zeus/BYGGJOURNAL.md'
 MAX_JOURNAL = 24_000        # tecken av journalen som skickas med ordern (slutet behålls)
 JOURNAL_NEKAD = 2           # klar utan uppdaterad journal innan bygget stoppas
+PROV_NEKAD = 3              # H2: gånger klar nekas för röda prov; sedan går klar igenom och CI/435 dömer som förut
+PROV_TIDSMARGINAL = 2 * KOMMANDO_TID  # H2: proven körs bara när minst så mycket av byggets tid återstår
 # Fast med digest: en flyttad tagg får inte ändra vad som kör orderns kod.
 IMAGE = 'node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da'
 INSTALL = ('npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund')
@@ -342,6 +344,34 @@ def run_in_sandbox(workdir, command, *, network=False, timeout=KOMMANDO_TID, run
     return code, text
 
 
+NPM_STANDARD_TEST = 'no test specified'
+
+
+def npm_prov(root, sandbox=run_in_sandbox):
+    """H2: kör `npm test` i containern utan nät. None när package.json saknar ett testskript (eller har npm:s
+    standardskript) eller när proven är gröna, annars slutkoden och utskriften."""
+    try:
+        fd = os.open(Path(root) / 'package.json', os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError:
+        return None
+    with os.fdopen(fd, 'rb') as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            return None
+        data = f.read(MAX_FIL + 1)
+    try:
+        paket = json.loads(data.decode('utf-8')) if len(data) <= MAX_FIL else None
+    except ValueError:
+        return None
+    skripten = paket.get('scripts') if isinstance(paket, dict) else None
+    skript = skripten.get('test') if isinstance(skripten, dict) else None
+    if not isinstance(skript, str) or not skript.strip() or NPM_STANDARD_TEST in skript:
+        return None
+    code, out = sandbox(root, ['sh', '-c', 'npm test'])
+    if code == 0:
+        return None
+    return f'npm test: slutkod {code}\n{out}'
+
+
 # ---------------------------------------------------------------- växeln
 
 class Vaxel:
@@ -424,11 +454,14 @@ TOOLS = [
      'input_schema': {'type': 'object', 'properties': {'kommando': {'type': 'string'}}, 'required': ['kommando']}},
     {'name': 'install', 'description': 'Installera beroenden enligt package-lock.json (npm ci utan installationsskript).',
      'input_schema': {'type': 'object', 'properties': {}, 'required': []}},
-    {'name': 'klar', 'description': 'Ordern är byggd, provad och står i byggjournalen. Avslutar bygget.',
+    {'name': 'klar', 'description': 'Ordern är byggd och står i byggjournalen. Avslutar bygget. Har ordern prov '
+                                    '(npm test och orderns låsta kravprov i tests/krav/) kör Zeus dem först; är '
+                                    'något rött nekas klar med utskriften, så att du kan rätta koden.',
      'input_schema': {'type': 'object', 'properties': {'sammanfattning': {'type': 'string'}},
                       'required': ['sammanfattning']}},
     {'name': 'blockerad', 'description': 'Ordern går inte att bygga som den står. Avslutar bygget utan ändringar '
-                                         'och skickar orsaken till Zeus och ägaren. Saknas filer i repot som ordern '
+                                         'och skickar orsaken till Zeus, där projektledaren planerar om; ägaren får '
+                                         'ingen egen fråga om stoppet. Saknas filer i repot som ordern '
                                          'kräver: ange dem i saknade_filer (sökvägar i repot), så kör Zeus ordern '
                                          'igen när de finns på main.',
      'input_schema': {'type': 'object', 'properties': {
@@ -436,6 +469,52 @@ TOOLS = [
          'saknade_filer': {'type': 'array', 'items': {'type': 'string'}, 'maxItems': MAX_SAKNADE}},
          'required': ['orsak']}},
 ]
+
+
+# 13/12: byggaren i molnet saknar nät, så betallänken skapas av molnbygget utanför sandlådan
+# genom Edge Function stripe (083), samma väg som legacy-verktyget projekt_saljlank. Databasen prövar mandatet
+# salja och taket fem erbjudanden per projekt (zeus_stripe_lage_for). Verktyget finns bara i projektvägen.
+BETALLANK_TOOL = {
+    'name': 'betallank',
+    'description': ('Skapa projektets betallänk i Stripe (kräver mandatet salja). Ger en https-länk till Stripe '
+                    'som köpknappen ska gå till. Samma namn, pris och intervall ger samma länk inom bygget. '
+                    'Hitta inte på en länk själv. intervall manad ger ett månadsabonnemang när Zeus Stripe-väg stöder det; '
+                    'annars blir det ett engångspris.'),
+    'input_schema': {'type': 'object', 'properties': {
+        'namn': {'type': 'string'}, 'pris_sek': {'type': 'number'}, 'beskrivning': {'type': 'string'},
+        'intervall': {'type': 'string', 'enum': ['engang', 'manad']}},
+        'required': ['namn', 'pris_sek']},
+}
+MAX_BETALLANKAR = 3         # anrop till Stripe per bygge (databasens tak är fem erbjudanden per projekt)
+
+
+def stripe_betallank(url, key, task_id, *, opener=urllib.request.urlopen):
+    """Betallänken för ett pågående projektuppdrag: POST till Edge Function stripe, som byggaren själv inte når."""
+    def skapa(args):
+        args = args if isinstance(args, dict) else {}
+        body = {'task_id': task_id, 'namn': args.get('namn'), 'pris_sek': args.get('pris_sek'),
+                'beskrivning': args.get('beskrivning')}
+        if args.get('intervall') is not None:
+            body['intervall'] = args.get('intervall')
+        req = urllib.request.Request(url.rstrip('/') + '/functions/v1/stripe', data=json.dumps(body).encode('utf-8'),
+                                     method='POST', headers={'Authorization': f'Bearer {key}', 'apikey': key,
+                                                             'Content-Type': 'application/json'})
+        try:
+            with opener(req, timeout=60) as res:
+                svar = json.loads(res.read(100_000).decode('utf-8'))
+        except urllib.error.HTTPError as e:
+            try:
+                fel = json.loads(e.read(10_000).decode('utf-8')).get('fel', '')
+            except Exception:
+                fel = ''
+            return f'nekad: Stripe svarade {e.code}: {str(fel)[:300]}'
+        except Exception as e:
+            return f'nekad: Stripe gick inte att nå ({type(e).__name__})'
+        lank = svar.get('betallank') if isinstance(svar, dict) else None
+        if not isinstance(lank, str) or not lank.startswith('https://'):
+            return 'nekad: Stripe gav ingen betallänk'
+        return f'betallänk: {lank}\nLänka köpknappen till den. Skriv den inte någon annanstans.'
+    return skapa
 
 
 CACHE = {'type': 'ephemeral'}
@@ -678,7 +757,8 @@ def import_md(imp):
 
 
 def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=time.monotonic, deadline_s=900,
-         tidigare=None, tak=None, skydd=None, brief=None, journal=JOURNAL, importkontext=None):
+         tidigare=None, tak=None, skydd=None, brief=None, journal=JOURNAL, importkontext=None, provkontroll=None,
+         betallank=None):
     """Kör byggaren tills den anropar klar, budgeten tar slut, varven tar slut eller tiden går ut.
     Returnerar {'klar': bool, 'sammanfattning', 'orsak', 'varv', 'kostnad_sek', 'verktyg', 'mjuk_varning'}.
 
@@ -691,7 +771,15 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
 
     252: ett kostnadstak på OBEGRANSAD_SEK eller mer (databasen utan småtak) betyder inget kostnadstak, och bygget
     stoppas då inte heller vid orderns budget. Tids- och stegtaket gäller som förut, och växeln prövar det
-    gemensamma månadstaket vid varje anrop."""
+    gemensamma månadstaket vid varje anrop.
+
+    H2 (docs/zeus/HARNESS-PLAN.md): provkontroll() körs när byggaren anropar klar och journalen är uppdaterad. Den
+    ger None när proven är gröna, annars utskriften. Rött nekar klar med utskriften högst PROV_NEKAD gånger; därefter
+    går klar igenom och CI och 435 dömer som förut. Inget nytt stopp, bara chansen att rätta i samma försök. Utfallet
+    får 'prov_nekad' (antal nekanden) och 'prov_rott' (sista utskriften, kort) när proven inte blev gröna."""
+    # 13/12: betallank(args) -> text ges bara i projektvägen; annars finns verktyget inte för byggaren.
+    verktygslista = TOOLS + [BETALLANK_TOOL] if betallank is not None else TOOLS
+    lankar = {}
     tak_sek = tak_min = tak_steg = None
     obegransad = utan_penningtak(tak)
     if isinstance(tak, dict):
@@ -710,24 +798,37 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
     messages = [{'role': 'user', 'content': import_md(importkontext) + brief_md(brief) + order_md(order)
                  + journal_md(order, fore, journal) + fore_forsok
                  + '\nBörja med att läsa repot.'}]
-    paminnelser = avklippta = journal_nekad = 0
+    paminnelser = avklippta = journal_nekad = prov_nekad = 0
+    prov_rott = nekad_klar = None
     verktyg = {}
     varning = None
 
     def ut(*a):
-        return {**_utfall(*a), 'mjuk_varning': varning}
+        u = {**_utfall(*a), 'mjuk_varning': varning}
+        if prov_nekad:
+            u['prov_nekad'] = prov_nekad
+        if prov_rott is not None:
+            u['prov_rott'] = prov_rott
+        return u
+
+    def stopp(ok, sammanfattning, orsak, *rest):
+        # H2: ett klar som bara nekades för röda prov hade förut gått vidare till PR, CI och 435. Stoppas bygget
+        # senare av ett tak eller annat skäl går det klaret igenom i stället, så att H2 aldrig ger ett nytt stopp.
+        if not ok and nekad_klar is not None:
+            return ut(True, nekad_klar, None, *rest)
+        return ut(ok, sammanfattning, orsak, *rest)
 
     for varv in range(1, max_varv + 1):
         if tak_sek is not None and client.total_sek >= tak_sek:
-            return ut(False, None, f'Stoppad vid kostnadstak: försöket nådde {round(client.total_sek, 2)} kr '
+            return stopp(False, None, f'Stoppad vid kostnadstak: försöket nådde {round(client.total_sek, 2)} kr '
                                     f'(tak {round(tak_sek, 2)} kr)', varv - 1, client, verktyg)
         if not obegransad and client.total_sek >= float(order['budget_sek']):
-            return ut(False, None, 'orderns budget tog slut', varv - 1, client, verktyg)
+            return stopp(False, None, 'orderns budget tog slut', varv - 1, client, verktyg)
         nu = now()
         if nu > slut:
             if tak_min is not None:
-                return ut(False, None, f'Stoppad vid tidstak ({round(tak_min)} min)', varv - 1, client, verktyg)
-            return ut(False, None, 'tidsgränsen för bygget', varv - 1, client, verktyg)
+                return stopp(False, None, f'Stoppad vid tidstak ({round(tak_min)} min)', varv - 1, client, verktyg)
+            return stopp(False, None, 'tidsgränsen för bygget', varv - 1, client, verktyg)
         if tak_min is not None and varning is None:
             varning = mjuk_varning(varv, client.total_sek, tak_sek, (nu - borjan) / 60, tak_min, tak_steg)
             if varning:
@@ -737,7 +838,7 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
                 _lagg_till_text(messages[-1], mjuk_varning_text(varning))
         _kort(messages)
         system, cachade = cachad_forfragan(messages)
-        svar = client.create(system=system, messages=cachade, tools=TOOLS,
+        svar = client.create(system=system, messages=cachade, tools=verktygslista,
                              max_tokens=MAX_TOKENS[order['klass']])
         content = [b for b in svar['content'] if isinstance(b, dict)]
         messages.append({'role': 'assistant', 'content': content or [{'type': 'text', 'text': '…'}]})
@@ -746,7 +847,7 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
             # Ett avklippt svar kan bära ett halvt verktygsanrop (t.ex. en halv fil): utför inget av det.
             avklippta += 1
             if avklippta >= AVKLIPPTA:
-                return ut(False, None, f'byggarens svar klipptes vid max_tokens {avklippta} gånger', varv, client, verktyg)
+                return stopp(False, None, f'byggarens svar klipptes vid max_tokens {avklippta} gånger', varv, client, verktyg)
             if calls:
                 messages.append({'role': 'user', 'content': [
                     {'type': 'tool_result', 'tool_use_id': c.get('id'), 'content': AVKLIPPT, 'is_error': True} for c in calls]})
@@ -756,7 +857,7 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
         if not calls:
             paminnelser += 1
             if paminnelser > PAMINNELSER:
-                return ut(False, None, 'byggaren slutade utan att anropa klar (sista svaret: '
+                return stopp(False, None, 'byggaren slutade utan att anropa klar (sista svaret: '
                                + _svarstext(content)[:200] + ')', varv, client, verktyg)
             messages.append({'role': 'user', 'content': PAMINNELSE})
             continue
@@ -765,29 +866,75 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
         for c in calls:
             namn = str(c.get('name'))[:40]
             verktyg[namn] = verktyg.get(namn, 0) + 1
-            text, s = utfor(ws, c.get('name'), c.get('input'), sandbox=sandbox, skydd=skydd)
+            if betallank is not None and c.get('name') == 'betallank':
+                text, s = _betallank(betallank, c.get('input'), lankar), None
+            else:
+                text, s = utfor(ws, c.get('name'), c.get('input'), sandbox=sandbox, skydd=skydd)
             if isinstance(s, dict) and 'skydd' in s:
-                return ut(False, None, f"Skyddsregeln {s['skydd']} blockerade byggarens kommandon {SKYDD_NEKADE} gånger",
+                return stopp(False, None, f"Skyddsregeln {s['skydd']} blockerade byggarens kommandon {SKYDD_NEKADE} gånger",
                                varv, client, verktyg)
             if isinstance(s, dict):
-                stopp = ut(False, None, 'byggaren stoppade: ordern går inte att bygga: ' + s['blockerad'], varv, client,
+                blockerad_utfall = ut(False, None, 'byggaren stoppade: ordern går inte att bygga: ' + s['blockerad'], varv, client,
                            verktyg)
                 # 419: de saknade filerna följer med utfallet; molnbygget sparar dem med den lästa revisionen.
-                return {**stopp, 'saknade_filer': s['saknade_filer']} if s.get('saknade_filer') else stopp
+                return {**blockerad_utfall, 'saknade_filer': s['saknade_filer']} if s.get('saknade_filer') else blockerad_utfall
             if s and not journal_ok(ws, order, fore, journal):
                 journal_nekad += 1
                 if journal_nekad > JOURNAL_NEKAD:
-                    return ut(False, None, f'byggaren uppdaterade inte byggjournalen {journal}', varv, client, verktyg)
+                    return stopp(False, None, f'byggaren uppdaterade inte byggjournalen {journal}', varv, client, verktyg)
                 text, s = (f'nekad: lägg först till avsnittet `{journal_rubrik(order)} <titel>` sist i {journal} '
                            '(vad som byggdes, filer, beslut, hur det provas, vad nästa del behöver veta), anropa sedan klar'), None
+            elif s and provkontroll is not None and prov_nekad < PROV_NEKAD and slut - now() >= PROV_TIDSMARGINAL:
+                try:
+                    fel = provkontroll()
+                except Exception as e:  # H2 får aldrig fälla bygget; CI och 435 dömer efteråt som förut
+                    if getattr(e, 'avbryter_bygget', False):
+                        raise  # ett avbrott (projektpr.Avbruten) sväljs aldrig
+                    fel, prov_rott = None, f'provkontrollen fallerade ({type(e).__name__})'
+                if fel:
+                    prov_nekad += 1
+                    prov_rott = str(fel)[:300]
+                    nekad_klar = s
+                    text, s = ('nekad: proven är inte gröna (' + str(prov_nekad) + ' av ' + str(PROV_NEKAD)
+                               + '). Rätta koden, inte de låsta proven i tests/krav/, och anropa klar igen.\n'
+                               + str(fel)[:3000]), None
+                elif not (prov_rott or '').startswith('provkontrollen fallerade'):
+                    prov_rott = None
             results.append({'type': 'tool_result', 'tool_use_id': c.get('id'), 'content': text})
             klar = klar or s
         messages.append({'role': 'user', 'content': results})
         if klar:
             return ut(True, klar, None, varv, client, verktyg)
     if tak_steg is not None:
-        return ut(False, None, f'Stoppad vid stegtak ({max_varv} steg)', max_varv, client, verktyg)
-    return ut(False, None, f'byggaren blev inte klar på {max_varv} varv', max_varv, client, verktyg)
+        return stopp(False, None, f'Stoppad vid stegtak ({max_varv} steg)', max_varv, client, verktyg)
+    return stopp(False, None, f'byggaren blev inte klar på {max_varv} varv', max_varv, client, verktyg)
+
+
+def _betallank(betallank, args, lankar):
+    """Samma namn, pris och intervall ger samma svar inom bygget; högst MAX_BETALLANKAR anrop till Stripe
+    (även nekade räknas, så att en loop inte når Stripe gång på gång). Nyckeln None håller antalet."""
+    args = args if isinstance(args, dict) else {}
+    # Samma gränser som Edge Function stripe (namn 3–80 tecken, pris 5–50000 kr), så att ett nej inte tar ett anrop.
+    if not _text(args.get('namn'), 3, 80):
+        return 'nekad: namn ska vara 3–80 tecken'
+    pris = args.get('pris_sek')
+    if isinstance(pris, bool) or not isinstance(pris, (int, float)) or not 5 <= pris <= 50000:
+        return 'nekad: pris_sek ska vara ett tal mellan 5 och 50000'
+    if args.get('beskrivning') is not None and not _text(args.get('beskrivning'), 0, 500):
+        return 'nekad: beskrivning ska vara text, högst 500 tecken'
+    intervall = args.get('intervall') or 'engang'
+    if intervall not in ('engang', 'manad'):
+        return 'nekad: intervall ska vara engang eller manad'
+    nyckel = (args['namn'].strip(), float(pris), intervall)
+    if nyckel in lankar:
+        return lankar[nyckel]
+    if lankar.get(None, 0) >= MAX_BETALLANKAR:
+        return f'nekad: bygget har redan anropat Stripe {MAX_BETALLANKAR} gånger'
+    lankar[None] = lankar.get(None, 0) + 1
+    svar = str(betallank({**args, 'namn': nyckel[0], 'intervall': intervall}))[:2000]
+    if not svar.startswith('nekad'):
+        lankar[nyckel] = svar
+    return svar
 
 
 def utan_penningtak(tak):

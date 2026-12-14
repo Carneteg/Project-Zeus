@@ -47,7 +47,7 @@ rader() { $Q -At -d "$1" -c "select (select count(*) from board_projects) || ':'
   || (select count(*) from agent_events) || ':' || (select count(*) from agent_tasks) || ':' || (select count(*) from zeus_byggorder)
   || ':' || (select count(*) from zeus_byggplaner) || ':' || (select count(*) from zeus_projektledare_beslut) || ':'
   || (select count(*) from zeus_projektledare_arbete_390) || ':' || (select count(*) from zeus_installningar)"; }
-beteende() { PGOPTIONS="-c client_min_messages=warning" $Q -d "$1" -f "$P" >"$2" 2>&1; }
+beteende() { PGOPTIONS="-c client_min_messages=notice" $Q -d "$1" -f "$P" >"$2" 2>&1; }
 antal_ok() { grep -cE '^ +[0-9]+ \| .* \| t$' "$1" || true; }
 grona() {
   for s in $($Q -At -d "$1" -c "select proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace

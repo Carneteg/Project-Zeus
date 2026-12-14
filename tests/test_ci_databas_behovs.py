@@ -5,6 +5,7 @@ import pathlib
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 import yaml
 
@@ -544,10 +545,10 @@ class RiktigDiff(unittest.TestCase):
         _git(self.repo, "mv", "supabase/migrations/351_x.sql", "docs/zeus/351_x.sql")
         _git(self.repo, "commit", "-q", "-m", "flytt")
         self.assertIn("supabase/migrations/351_x.sql", cdb.andrade_filer(self.repo))
-        # Utan token kan taket inte räknas: fail-closed, tak (rött), aldrig en körning.
+        # Inget tak (publikt repo, Tobias 2026-12-09): etiketten kör kedjan utan att räkna, också utan token.
         r, ut = self.kor(SATT_ETIKETT="klar-for-merge")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(ut, "databas=tak\n")
+        self.assertEqual(ut, "databas=true\n")
         # kedja-extra (Tobias) kör utan att räkna taket.
         r, ut = self.kor(SATT_ETIKETT="kedja-extra")
         self.assertEqual(ut, "databas=true\n")
@@ -769,8 +770,15 @@ class Vag(unittest.TestCase):
 
     def test_taket_raknas_ur_github_och_ar_fail_closed(self):
         """Tobias 2026-12-08: högst TAK körningar per PR. Räkningen stannar vid taket; varje fel ger None (= taket)."""
-        self.assertEqual(cdb.TAK, 3)
+        self.assertIsNone(cdb.TAK, "Tobias 2026-12-09: inget tak medan repot är publikt")
         self.assertEqual(cdb.EXTRA, "kedja-extra")
+        with mock.patch.object(cdb, "TAK", None):
+            self.assertEqual(cdb.kedjor_pa_pr(FalskGitHub(kedjor=14), REPO_NAMN, 1500, "claude/x", 7), 14)
+        # Görs repot privat igen sätts TAK = 3; räkningen ska då fungera som förut.
+        self._taket_med()
+
+    @mock.patch.object(cdb, "TAK", 3)
+    def _taket_med(self):
         for kedjor, vantat in ((0, 0), (1, 1), (2, 2), (3, 3), (7, 3)):
             with self.subTest(kedjor=kedjor):
                 self.assertEqual(cdb.kedjor_pa_pr(FalskGitHub(kedjor=kedjor), REPO_NAMN, 1500, "claude/x", 7), vantat)
@@ -948,8 +956,8 @@ class Simulering(unittest.TestCase):
              ["klar-for-merge"], None, "true", 0),
             ("PR, databasändring, klar-for-merge sätts, 2 tidigare kedjor", "pull_request", ["klar-for-merge"],
              lambda: FalskGitHub(trad="d" * 40, kedjor=2), "true", 0),
-            ("PR, databasändring, klar-for-merge sätts, 3 tidigare kedjor (taket)", "pull_request",
-             ["klar-for-merge"], lambda: FalskGitHub(trad="d" * 40, kedjor=3), "tak", 1),
+            ("PR, databasändring, klar-for-merge sätts, 20 tidigare kedjor (inget tak, publikt repo)", "pull_request",
+             ["klar-for-merge"], lambda: FalskGitHub(trad="d" * 40, kedjor=20), "true", 0),
             ("PR, databasändring, kedja-extra över taket", "pull_request", ["kedja-extra"],
              lambda: FalskGitHub(trad="d" * 40, kedjor=5), "true", 0),
             ("PR, samma träd redan grönt, ny etikett (labeled)", "pull_request", ["klar-for-merge"], gron_gh,

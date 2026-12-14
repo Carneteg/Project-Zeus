@@ -4,5 +4,5 @@
   "gren": "claude/1334-planstopp-reserv",
   "pr": null,
   "syfte": "#1334 punkt 1–2: ett tekniskt planstopp stannar hos Zeus och ett kvotstopp är inget nekat planförslag. Klassning av ett stoppat planeringsuppdrag (nekat, verifierare, kvot, otillgänglig, policy) ur uppdragets egna rader; efter kvot, otillgänglighet eller policyspärr räknas familjen inte som misslyckad och läget är projekt- och uppgiftsbundet (behörig reserv enligt 273:s kandidatvillkor, eller samma familj efter dygnsskiftet/en timme, inom 356:s tak), annars tekniskt vänteläge med nästa omprövning. Samma ärende byggplan356:<projekt> ligger hos zeus (info under väntan, arbete för 261 vid policy/verifierare); nekade planförslag går till claude som förut. Ersätter zeus_plan_omforsok_356, zeus_nasta_plan_lagg, zeus_byggplan_planera och md5-värdena i zeus_selftest_g0_kedja_400 med exakta textersättningar. Ingen ny budget, ägarspärr eller mandatändring; Växeln och workern rörs inte. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh och docs/zeus/CI.md.",
-  "status": "reserverad"
+  "status": "i_drift"
 }

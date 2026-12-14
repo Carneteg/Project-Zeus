@@ -15,6 +15,9 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import forkvakt  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
 spec = importlib.util.spec_from_file_location("auto_merge", REPO / "scripts" / "auto_merge.py")
@@ -351,7 +354,7 @@ def kod_med_hemligheter():
         if "secrets." not in text:
             continue
         start.add(str(wf.relative_to(REPO)))
-        for m in re.finditer(r"\b(?:python3?|node|sh|bash)\s+(-m\s+)?([A-Za-z0-9_./-]+)((?:\s+[A-Za-z0-9_./-]+)*)", text):
+        for m in re.finditer(r"\b(?:python3?|node|sh|bash)(?:\s+-(?!m\b)[A-Za-z]+)*\s+(-m\s+)?([A-Za-z0-9_./-]+)((?:\s+[A-Za-z0-9_./-]+)*)", text):
             mod, arg, rest = m.group(1), m.group(2), m.group(3).split()
             if mod:
                 if arg == "unittest":
@@ -361,6 +364,11 @@ def kod_med_hemligheter():
                 else:
                     kandidater = [arg]
                 for k in kandidater:
+                    if (REPO / k).is_dir():
+                        # unittest discover -s <katalog>: allt under katalogen körs (zeus-privat-prov).
+                        start |= {str(x.relative_to(REPO)) for x in (REPO / k).rglob("*.py")}
+                        start.add(k.rstrip("/") + "/__init__.py")
+                        continue
                     f = k.replace(".", "/") + ".py"
                     if (REPO / f).is_file():
                         start.add(f)
@@ -389,6 +397,14 @@ def kod_med_hemligheter():
                         if rel not in alla:
                             alla.add(rel)
                             ko.append(rel)
+    # Ett paket som importeras (python -m unittest tests.x, import cloud.y) kör sin __init__.py först, också en
+    # som läggs till senare (granskningen av #1532 på 410a898). Därför räknas __init__.py i varje katalog ovanför
+    # en körd modul, oavsett om filen finns i dag.
+    for f in list(alla):
+        if f.endswith(".py"):
+            for mapp in Path(f).parents:
+                if str(mapp) != ".":
+                    alla.add(str(mapp / "__init__.py"))
     return alla
 
 
@@ -826,9 +842,9 @@ class Workflow(unittest.TestCase):
         perms = re.search(r"^permissions:\n((?:  .*\n)+)", self.wf, re.M).group(1)
         self.assertEqual(perms, "  contents: write\n  pull-requests: write\n  checks: read\n  actions: read\n")
         self.assertRegex(self.wf, r"concurrency:\n  group: zeus-agarbeslut\n  cancel-in-progress: false")
-        self.assertIn("if: github.ref == 'refs/heads/main'", self.wf)
+        self.assertIn(forkvakt.villkor("github.ref == 'refs/heads/main'"), self.wf)
         self.assertIn("persist-credentials: false", self.wf)
-        self.assertNotIn("pull_request_target", self.wf)
+        self.assertNotIn("pull_request_target", forkvakt.utan_vakt(self.wf))
 
 
 class Kvalitet(unittest.TestCase):

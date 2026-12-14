@@ -207,10 +207,11 @@ const sek = (ms) => Math.round(ms / 1000);
     const visa = JSON.stringify(perKalla);
     assert.equal(perKalla['from:provkalla'], 1, 'exakt en begäran från vyn väntar: ' + visa);
     assert.equal(perKalla['from:zeus_sjalvstandighet_dygn'], 1, 'exakt en begäran från självständighetskortet väntar: ' + visa);
-    const menyn = s.db.hangandeK.filter((k) => k !== 'from:provkalla' && k !== 'from:zeus_sjalvstandighet_dygn');
+    assert.equal(perKalla['from:zeus_agarnotis'], 1, 'exakt en begäran från ägarnotiserna väntar: ' + visa);
+    const menyn = s.db.hangandeK.filter((k) => !['from:provkalla', 'from:zeus_sjalvstandighet_dygn', 'from:zeus_agarnotis'].includes(k));
     assert.equal(menyn.length, VANTAR_LAS, 'menyns antal väntar med exakt en läsning: ' + visa);
     assert.equal(perKalla['from:zeus_byggplaner'], 1, 'menyns antal läses inte två gånger medan det hänger: ' + visa);
-    assert.equal(s.db.hangande.length, 2 + VANTAR_LAS, 'vyn, kortet och menyns antal: en läsning var (' + visa + ')');
+    assert.equal(s.db.hangande.length, 3 + VANTAR_LAS, 'vyn, kortet, ägarnotiserna och menyns antal: en läsning var (' + visa + ')');
     s.db.lage = 'ok';
     while (s.db.hangande.length) s.db.hangande.shift()({ status: 200, ok: true });
     await s.flush();
@@ -246,9 +247,11 @@ const sek = (ms) => Math.round(ms / 1000);
     // Beslutskön läses av notiskön och av menyns antal (Väntar på dig); byggplanerna bara av menyns antal.
     const meny = () => s.anrop.filter((a) => a.k === 'from:zeus_byggplaner').length;
     const ko = () => s.anrop.filter((a) => a.k === 'from:zeus_beslutsko').length - meny();
-    const fore = ko(), menyFore = meny();
+    const agarnotiser = () => s.anrop.filter((a) => a.k === 'from:zeus_agarnotis').length;
+    const fore = ko(), menyFore = meny(), agarFore = agarnotiser();
     await s.kor(30 * MIN);
     assert(ko() - fore <= 6 && ko() - fore >= 5, 'notiskön läses högst var 5:e minut: ' + (ko() - fore) + ' gånger på 30 min');
+    assert(agarnotiser() - agarFore <= 6 && agarnotiser() - agarFore >= 5, 'ägarnotiser läses högst var 5:e minut');
     assert(meny() - menyFore <= 6 && meny() - menyFore >= 5, 'menyns antal läses högst var 5:e minut: ' + (meny() - menyFore) + ' gånger på 30 min');
   }
 

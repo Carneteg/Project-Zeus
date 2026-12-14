@@ -1,0 +1,16 @@
+{
+  "id": "pilot-kvalificering",
+  "vad": "Isolerat K6-underlag i separat privat repo. Ingen ändrad drift eller styrning här.",
+  "kedjesteg": "K6",
+  "byggare": "codex",
+  "granskare": "fristående underagent OpenAI",
+  "reserv": "claude",
+  "status": "oppen",
+  "skrivomrade": "Privat pilotrepo, katalog pilot och prov",
+  "klart": "Prov och granskad PR i respektive repo, effekt kvitteras separat.",
+  "beroenden": "Inga för isolerat prov",
+  "kraver_tobias": "Enligt gällande grindar",
+  "lage": "Privat PR 1 granskad på a02eef8e. Följ ordinarie mergegrindar i det repot.",
+  "gren": "codex/pilot-kvalificering",
+  "pr": null
+}

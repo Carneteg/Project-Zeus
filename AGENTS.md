@@ -6,7 +6,7 @@ För ordinarie Zeus-drivna affärsprojekt arbetar Zeus och projektledarna enligt
 
 ## Kanon 2026-12-01: bemanning och 60/40
 
-Tobias beslut i [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243), ordagrant återgivet i [ägarprotokollet](docs/zeus/AGARBESLUT.md#bemanning-och-6040-den-1-december-2026), styr bemanning, fördelning och prioritet där äldre beslut kolliderar.
+Tobias beslut i [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243), ordagrant återgivet i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md#bemanning-och-6040-den-1-december-2026), styr bemanning, fördelning och prioritet där äldre beslut kolliderar.
 
 - ChatGPT samordnar strategiskt, prioriterar, analyserar och följer upp leveranser. Codex leder den tekniska planeringen, fördelar arbete, utvecklar, testar och integrerar. Claude ansvarar för arkitektur, systemutveckling, databas, felsökning och driftsättning. Zeus driver projekt och verksamhet, väljer modell och fördelar arbetsuppdrag inom mandat.
 - De aktiva utvecklingsparterna är Claude och Codex. Läs [ordinarie och reserv](docs/zeus/ROLLER.md) före tilldelning. Historiska Cursor-PR:er, grenprefix och granskningsbevis behåller sin ursprungliga identitet. Regeln för en annan parts PR eller gren gäller även dem.
@@ -19,25 +19,25 @@ Produktförslag från och med 2026-12-02 följer [huvudagent–underagent–äga
 
 ## Kanon 2026-12-01: tekniska blockers löser Zeus, affärsbeslut tar Tobias
 
-Tobias 2026-12-01, ordagrant i [ägarprotokollet](docs/zeus/AGARBESLUT.md): "uppdatera och ändra till att zeus skall lösa blockers av teknisk grund själv men affärsbeslut som skall eskaleras till mig", och i formulär samma dag "Ja, med grindar (Recommended)" på alternativet "Claude/Zeus mergar och driftar tekniska rättningar själv efter fristående GODKÄNN, grön CI och grön G0-simulering. Inget 03:00–03:45. Undantag som kvarstår hos dig: pengar, nycklar/konton, nödstopp, budgettak, radering av data, ändrade ägarbeslut och styrfilerna."
+Tobias 2026-12-01, ordagrant i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md): "uppdatera och ändra till att zeus skall lösa blockers av teknisk grund själv men affärsbeslut som skall eskaleras till mig", och i formulär samma dag "Ja, med grindar (Recommended)" på alternativet "Claude/Zeus mergar och driftar tekniska rättningar själv efter fristående GODKÄNN, grön CI och grön G0-simulering. Inget 03:00–03:45. Undantag som kvarstår hos dig: pengar, nycklar/konton, nödstopp, budgettak, radering av data, ändrade ägarbeslut och styrfilerna."
 
 1. **Tekniska blockers ägs av Zeus och de byggande parterna.** Arkitektur, kod, teknikval, beroenden, miljöer, integrationer, felsökning, tester och omvägar löses och verifieras utan att lämnas till Tobias, och Tobias ombeds aldrig felsöka eller välja teknisk lösning.
 2. **Affärsbeslut ägs av Tobias** och eskaleras beslutsfärdiga (alternativ, konsekvenser, rekommendation). *Claudes tolkning av "affärsbeslut", som Tobias kan ändra:* affärsmål, målgrupp, prioriteringar, väsentligt ändrad omfattning, pris, budget, kostnader och externa åtaganden.
 3. *Claudes tolkning:* i blandade fall eskaleras bara affärsfrågan, och oberoende tekniskt arbete fortsätter.
 4. **Merge och drift av tekniska rättningar, även på C-listan (`supabase/`, `cloud/`, `.github/`, worker):** Claude mergar och driftsätter själv efter fristående GODKÄNN på exakt head, grön obligatorisk CI och grön G0-simulering. Inget 03:00–03:45 (*Claudes tolkning:* CET, och gäller drift). DRIFT_JA-posten bär citatet "Ja, med grindar (Recommended)" och den granskade sha256.
-5. **Kvar hos Tobias:** pengar, nycklar och konton, nödstopp, budgettak, radering av data, ändrade ägarbeslut och styrfilerna (`AGENTS.md`, `docs/ZEUS-UPPDRAG.md`, `docs/zeus/AGARBESLUT.md`, `docs/zeus/AUTONOMI.md`, `docs/zeus/ROLLER.md`, `docs/SAMARBETE.md`). *Claudes tolkning:* också de grindar Claude själv står under enligt `docs/SAMARBETE.md` ("ingen agent får ändra den grind den själv står under"): `zeus-drift-godkand.yml`, `zeus-merge-vakt.yml`, `zeus-agarbeslut`, `zeus-aterstall`, `scripts/zeus_drift_godkand.py`, `scripts/drift_klassa.py` och `scripts/merge_vakt.py`. Ändringar i dem byggs och granskas av Claude men mergas av Tobias.
+5. **Kvar hos Tobias:** pengar, nycklar och konton, nödstopp, budgettak, radering av data, ändrade ägarbeslut och styrfilerna (`AGENTS.md`, `docs/ZEUS-UPPDRAG.md`, `docs/zeus/AGARBESLUT.md`, `docs/zeus/AUTONOMI.md`, `docs/zeus/ROLLER.md`, `docs/SAMARBETE.md`). `docs/ZEUS-UPPDRAG.md` och `docs/zeus/AGARBESLUT.md` ligger sedan 2026-12-12 i Carneteg/Zeus-private. *Claudes tolkning:* också de grindar Claude själv står under enligt `docs/SAMARBETE.md` ("ingen agent får ändra den grind den själv står under"): `zeus-drift-godkand.yml`, `zeus-merge-vakt.yml`, `zeus-agarbeslut`, `zeus-aterstall`, `scripts/zeus_drift_godkand.py`, `scripts/drift_klassa.py` och `scripts/merge_vakt.py`. Ändringar i dem byggs och granskas av Claude men mergas av Tobias.
 6. **Företräde:** kanonen tar över kanon 2026-11-23 punkt 7, raden "Oförändrat: … C-listan Tobias" i kanon 2026-11-25 och Arbetsgång punkt 6 och 7 nedan där de krockar med punkt 4. *Claudes tolkning:* tills `AUTONOMI.md`, `ROLLER.md` och `SAMARBETE.md` har ändrats (Tobias mergar) gäller denna kanon före dem för tekniska rättningar på C-listan; i övrigt gäller de oförändrade. Codex roll som reserv för merge och drift på C-listan är inte avgjord av Tobias och ingår inte.
 7. *Claudes tolkning, mått:* noll tekniska blockers lämnade till Tobias för lösning, och noll affärsbeslut som Zeus fattar utan att eskalera.
 
 ## Kanon 2026-11-25: andras PR:er och grenar
 
-Tobias 2026-11-25, ordagrant i [ägarprotokollet](docs/zeus/AGARBESLUT.md): "det var cursor som gjorde , punkt 3" och "ja rgeln". Bakgrund: 2026-11-25 07:08:43–07:08:48 CET stängde Cursor 13 PR:er från ägarens konto utan kommentar, och samma konto pushade 07:42 CET en main-merge till Claudes gren `claude/routning-skriva-353`. [Roller](docs/zeus/ROLLER.md)
+Tobias 2026-11-25, ordagrant i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md): "det var cursor som gjorde , punkt 3" och "ja rgeln". Bakgrund: 2026-11-25 07:08:43–07:08:48 CET stängde Cursor 13 PR:er från ägarens konto utan kommentar, och samma konto pushade 07:42 CET en main-merge till Claudes gren `claude/routning-skriva-353`. [Roller](docs/zeus/ROLLER.md)
 
 **Kanon 2026-11-25:** Ingen part stänger, öppnar igen eller pushar till en annan parts PR eller gren utan Tobias ordagranna ja för just den PR:en. "Annan parts" avgörs av grenprefixet (`claude/`, `codex/`, `cursor/` …) och uppdragsraden i `RESERVATIONER.json`, aldrig av vilket GitHub-konto åtgärden görs från; regeln gäller alla parter, också åtgärder som görs från ägarens konto. Vill en part att något görs med en annans PR skriver den en kommentar på PR:en eller ett ärende till ägaren av grenen. Massåtgärder på PR:er (fler än en PR i samma åtgärd) kräver alltid Tobias ja. **Oförändrat:** merge enligt kanon 2026-11-23 punkt 7 och `AUTONOMI.md` (Claude mergar efter GODKÄNN på exakt head och grön CI, Codex reserv; C-listan Tobias) och drift via `zeus-drift-godkand` påverkas inte. **Undantag:** reservens övertagande av ett uppdrag enligt kanon 2026-11-23 punkt 3 gäller fortfarande: reserven får pusha till ordinarie partens gren efter 4 timmar utan push, bara för det reserverade uppdraget och med bytet infört i uppdragsraden, men stänger eller öppnar aldrig igen den ordinarie partens PR. *Tobias sade ja till förslaget "en part stänger eller pushar aldrig till en annan parts PR eller gren utan Tobias ordagranna ja"; att öppna igen och massåtgärder räknas in är Claudes tolkning, som Tobias kan ändra.*
 
 ## Kanon från 2026-11-23: tre parter med reserv och överlämning
 
-Tobias 2026-11-23, ordagrant i [ägarprotokollet](docs/zeus/AGARBESLUT.md): "Du kan skriva ändringen. Bortse från 1019 order utan uppdaterq den istället". Kanon ersätter kanon 2026-11-22 (#1019) och har företräde framför äldre roll-, gransknings- och samordningsregler. [Roller](docs/zeus/ROLLER.md)
+Tobias 2026-11-23, ordagrant i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md): "Du kan skriva ändringen. Bortse från 1019 order utan uppdaterq den istället". Kanon ersätter kanon 2026-11-22 (#1019) och har företräde framför äldre roll-, gransknings- och samordningsregler. [Roller](docs/zeus/ROLLER.md)
 
 1. **Bemanning 2026-11-23 (historisk):** Claude, Codex och Cursor arbetar med Zeus. Kimi är inte part. Gemini är inte part, och kravet på extra Gemini-granskning är fortsatt pausat (kvarstår från kanon 2026-11-22; Tobias sade inget om Gemini).
 2. **Planering och kö:** Codex äger planering, prioritering, arbetsfördelning och reservationsfilen. Varje part får lägga och uppdatera sina egna uppdragsrader och överlämningsfiler.
@@ -51,22 +51,25 @@ Kanon 2026-11-22 står kvar som historik i `ROLLER.md`.
 
 ## Arbetsregler och läsordning
 
-Kanon 2026-12-01 styr aktiv bemanning och prioritering. Läs granskning och samordning tillsammans med reglerna den 25 och 23 november. Äldre beslut finns i [ägarprotokollet](docs/zeus/AGARBESLUT.md). Säkerhets-, budget-, mandat- och driftgrindarna gäller varje assistent och bot som arbetar i repot.
+Kanon 2026-12-01 styr aktiv bemanning och prioritering. Läs granskning och samordning tillsammans med reglerna den 25 och 23 november. Äldre beslut finns i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md). Säkerhets-, budget-, mandat- och driftgrindarna gäller varje assistent och bot som arbetar i repot.
 
-**Målet** är att Zeus styr hela projektportföljen och levererar det som beställts. För varje aktivt projekt väljer Zeus nästa steg utifrån godkända krav och mandat, utför det, kontrollerar utfallet och fortsätter tills kraven är uppfyllda. Ett tekniskt hinder i ett projekt ska kunna hanteras medan oberoende arbete fortsätter. [Ägarbeslutet den 1 december](docs/zeus/AGARBESLUT.md#portföljens-mål-2026-12-01).
+**Målet** är att Zeus styr hela projektportföljen och levererar det som beställts. För varje aktivt projekt väljer Zeus nästa steg utifrån godkända krav och mandat, utför det, kontrollerar utfallet och fortsätter tills kraven är uppfyllda. Ett tekniskt hinder i ett projekt ska kunna hanteras medan oberoende arbete fortsätter. [Ägarbeslutet den 1 december](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md#portföljens-mål-2026-12-01).
 
 **Läs i den här ordningen före varje pass:**
 
 1. [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md): roller, bemanning och när ett uppdrag är klart.
-2. [`docs/plan/ANDA-TILL-ANDA-2026-11-17.md`](docs/plan/ANDA-TILL-ANDA-2026-11-17.md): planen, kedjestegen (K0–K8 och M1–M8) och styrreglerna.
+2. [`docs/plan/ANDA-TILL-ANDA-2026-11-17.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/plan/ANDA-TILL-ANDA-2026-11-17.md): planen, kedjestegen (K0–K8 och M1–M8) och styrreglerna.
 3. [`docs/zeus/KEDJELAGE.md`](docs/zeus/KEDJELAGE.md): läget och nästa steg, med ägare. Rött i drift går före allt annat.
 4. [`docs/zeus/RESERVATIONER.json`](docs/zeus/RESERVATIONER.json): vem som skriver var.
-5. [`docs/zeus/AGARBESLUT.md`](docs/zeus/AGARBESLUT.md): Tobias beslut, med hans egna ord.
-6. [`docs/zeus/BYGGPLAN.md`](docs/zeus/BYGGPLAN.md) till 11/12 2026: kör `git fetch origin main` och `python3 scripts/byggplan.py --main <part>`, och ta den uppgift skriptet anger. Tobias bad om planen 2026-11-28. För de uppgifter som `AGARBESLUT.md` 2026-11-28 räknar upp (C1, C3, C7, X1–X4, K1–K4) går planens part före områdena i "Vem gör vad". Planen ändrar inga grindar.
+5. [`docs/zeus/AGARBESLUT.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md): Tobias beslut, med hans egna ord.
+6. [`docs/zeus/UPPDRAG.md`](docs/zeus/UPPDRAG.md) och [`docs/zeus/OPERATIVT-MANDAT.md`](docs/zeus/OPERATIVT-MANDAT.md): Zeus uppdrag och vem som äger vad i projektcellerna.
+7. [`docs/LESSONS.md`](docs/LESSONS.md): bindande arbetsregler och lärdomar.
+
+*Historik (städning 2026-12-12):* [`docs/zeus/BYGGPLAN.md`](docs/zeus/BYGGPLAN.md) och `scripts/byggplan.py` styrde tilldelningen till och med 11/12 2026 (Tobias 2026-11-28). Efter det tas nästa uppdrag från tabellen "Nästa steg" i `KEDJELAGE.md`, en Zeus-order inom mandat eller ett uppdrag från Tobias, och reserveras enligt Arbetsgång punkt 1.
 
 **Styrreglerna** (R1–R6 i planen):
 
-- R1: Varje PR anger vilket kedjesteg den flyttar. Undantag: säkerhet, pengar, dataförlust och rött i drift. Annat läggs i [`docs/zeus/IDEKO.md`](docs/zeus/IDEKO.md).
+- R1: Varje PR anger vilket kedjesteg den flyttar. Undantag: säkerhet, pengar, dataförlust och rött i drift. Annat läggs i [`docs/zeus/IDEKO.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/IDEKO.md).
 - R2: Framsteg mäts i hur långt projekten har kommit i kedjan, inte i antal migrationer.
 - R3: En grind sparar det som är godkänt, listar alla fel på en gång och gör resten till en fråga eller ett nytt delsteg.
 - R4: Frågor till Tobias gäller affären, med 2–4 svarsalternativ och en rekommendation. Samma fråga ställs aldrig igen efter ett ja. Tekniska fel är ärenden, inte frågor.
@@ -90,8 +93,8 @@ Reservationsfilen `docs/zeus/RESERVATIONER.json` är enda källan för vem som s
 3. En fristående underagent från byggarens leverantör granskar exakt slutversion och lämnar ett versionsbundet utlåtande. Detta gäller Claude och Codex, även för BK-C och C-listan.
 4. Merge kräver GODKÄNN på samma slutversion, grön obligatorisk CI och behörighet enligt kanon och AUTONOMI.md. Codex samordnar överlämningen.
 5. En migration går i drift bara genom driftflödet, med en post i `supabase/migrations/DRIFT_JA.json` enligt [`docs/zeus/DRIFT.md`](docs/zeus/DRIFT.md).
-6. Ändringar på C-listan (det som aldrig mergas utan Tobias: filerna, migrationerna och inställningarna som listas i [`docs/zeus/AUTONOMI.md`](docs/zeus/AUTONOMI.md)) mergar Tobias, utom där han uttryckligen har gett ett undantag. Ett undantag gäller bara i två fall: det står i `docs/SAMARBETE.md`, som själv står på C-listan, eller det står i `docs/zeus/AGARBESLUT.md` för en namngiven PR och granskaren har ställt raden mot Tobias ordagranna svar och säger det i utlåtandet. `AGARBESLUT.md` är ett protokoll och ger ingen befogenhet i sig.
-7. Ett ja från Tobias som bara finns i chatten förs in i `docs/zeus/AGARBESLUT.md` med hans ord ordagrant, senast i den PR som använder det. Ett ja läses snävt: ett ja till att bygga något är inte ett drift-ja, och ett drift-ja gäller bara den fil vars sha256 det är bundet till.
+6. *Se kanon 2026-12-01 punkt 4: tekniska rättningar på C-listan mergar Claude efter GODKÄNN, grön CI och grön G0-simulering, utom det som kanonens punkt 5 lämnar hos Tobias. Punkten nedan gäller övrigt på C-listan.* Ändringar på C-listan (det som aldrig mergas utan Tobias: filerna, migrationerna och inställningarna som listas i [`docs/zeus/AUTONOMI.md`](docs/zeus/AUTONOMI.md)) mergar Tobias, utom där han uttryckligen har gett ett undantag. Ett undantag gäller bara i två fall: det står i `docs/SAMARBETE.md`, som själv står på C-listan, eller det står i `docs/zeus/AGARBESLUT.md` (i Zeus-private, se punkt 7) för en namngiven PR och granskaren har ställt raden mot Tobias ordagranna svar enligt punkt 7 och säger det i utlåtandet. `AGARBESLUT.md` är ett protokoll och ger ingen befogenhet i sig.
+7. Ett ja från Tobias som bara finns i chatten och som en PR stöder sig på (ett undantag enligt punkt 6, en ändring av ett ägarbeslut eller ett annat beslut som bara Tobias får fatta) förs in ordagrant i `docs/zeus/AGARBESLUT.md` i det privata repot [Carneteg/Zeus-private](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md) (sedan 2026-12-12). Det görs i en egen PR där, som Tobias mergar eftersom filen är en styrfil. Ordningen är: (a) PR:en i Zeus-private mergas först; (b) PR:en i project-zeus länkar till den med nummer och merge-commit; (c) granskaren läser raden på just den merge-commiten, ställer den mot Tobias ordagranna svar och anger commiten i sitt utlåtande, utan att citera raden. Kan granskaren inte läsa Zeus-private, eller är PR:en där inte mergad, blir utlåtandet NEKA. Ingen CI kontrollerar länken (zeus-privat-prov körs bara på main), så kontrollen görs av granskaren. Det publika repot får inte innehålla affärsuppgifter (siffror, kunder, priser, planer). Undantaget är de citat som driftflödet och migrationerna kräver: DRIFT_JA-posten enligt kanon punkt 4 och [`docs/zeus/DRIFT.md`](docs/zeus/DRIFT.md), och ägarcitat i en migration som prövas mot protokollet i `tests/privat/`. Ett ja läses snävt: ett ja till att bygga något är inte ett drift-ja, och ett drift-ja gäller bara den fil vars sha256 det är bundet till.
 
 **Kräver alltid Tobias:** (med de undantag som ändringen 2026-11-25 i slutet av stycket anger) destruktiv SQL; nycklar, konton och hemligheter, som aldrig lämnas i chatt eller repo; pengar som lämnar hans konto och kostnader utöver hans stående ja; budgettak, nödstopp, loopskydd och taktlarm; C-listan utom uttryckliga undantag; drift-ja för en migration som driftflödets klassare inte godkänner som lågrisk (ändrat 2026-11-25, se nedan); första gången något rör andra människor, till exempel första publiceringen (ändrat 2026-11-25 för den första publiceringen, se nedan); juridik utöver avtal och villkor; en större riktningsändring av portföljen; projektens mandat; byte av roller. Hela listan står i `AUTONOMI.md` (klasserna BK-B och BK-C), och den gäller före den här sammanfattningen. Ändring 2026-11-25: Zeus beslutar själv bara det som räknas upp i punkterna 1–5 i avsnittet "Ändring 2026-11-25" överst i `docs/zeus/AUTONOMI.md`: merge och publicering i projektens egna repon, den första publiceringen, drift av en migration med provad återställning som inte tar bort eller skriver över data, radering med säkerhetskopia på villkoren där (inte personuppgifter) och Zeus egna ändringar som går att ångra. Det gäller för varje mekanism när dess PR är mergad. Delar som rör personuppgifter, betalning eller utskick kräver fortfarande Tobias.
 
@@ -114,7 +117,7 @@ Texten nedan gäller där den inte säger emot avsnittet ovan. Den är historik 
 
 **Ägarbeslut 2026-11-10, roller och definition av klart:** Läs [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md) före varje uppdrag. Den anger vilken roll du har just nu (koordinator, byggare eller granskare), vad rollen får och inte får göra, och när ett uppdrag räknas som klart. Avsluta varje svar med `Klart.` eller `Inte klart: <vad> – <vem> – <vad Tobias ska göra>`.
 
-**Ägarbeslut 2026-11-10, slutför uppdraget först:** Ett påbörjat uppdrag slutförs till sin slutpunkt (levererat, verifierat och kvitterat i #143) eller till en redovisad blockerare. Kommer Tobias med en ny idé, ett nytt önskemål eller en ny uppgift under tiden: börja inte på det. Lägg in det i [`docs/zeus/IDEKO.md`](docs/zeus/IDEKO.md) och svara kort att det ligger på idékön och att du fortsätter med det pågående uppdraget. Undantag endast när Tobias uttryckligen skriver "avbryt", "pausa" eller "prioritera om", eller när det nya visar att det pågående uppdraget är farligt, felaktigt eller blockerat. När uppdraget är klart: redovisa väntande punkter i idékön och föreslå ordning; starta ingen punkt utan Tobias ja. Fullständig regel i `docs/zeus/IDEKO.md`.
+**Ägarbeslut 2026-11-10, slutför uppdraget först:** Ett påbörjat uppdrag slutförs till sin slutpunkt (levererat, verifierat och kvitterat i #143) eller till en redovisad blockerare. Kommer Tobias med en ny idé, ett nytt önskemål eller en ny uppgift under tiden: börja inte på det. Lägg in det i [`docs/zeus/IDEKO.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/IDEKO.md) och svara kort att det ligger på idékön och att du fortsätter med det pågående uppdraget. Undantag endast när Tobias uttryckligen skriver "avbryt", "pausa" eller "prioritera om", eller när det nya visar att det pågående uppdraget är farligt, felaktigt eller blockerat. När uppdraget är klart: redovisa väntande punkter i idékön och föreslå ordning; starta ingen punkt utan Tobias ja. Fullständig regel i `docs/zeus/IDEKO.md`.
 
 **Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](docs/zeus/KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
 
@@ -172,3 +175,22 @@ För varje icke-trivial uppgift ska projektledaren följa kontrakten
 
 `docs/SAMARBETE.md` är den auktoritativa fulltexten. Den här filen får inte
 användas för att försvaga budget-, säkerhets-, behörighets- eller driftgrindar.
+
+## Kommunikation mellan Claude och Codex (ägarbeslut 2026-12-13)
+
+Claude och Codex delar inte chatt. All kommunikation sker i PR-kommentarer och issues på GitHub. Regeln gäller utöver repots befintliga grindar för granskning, merge och drift.
+
+- **Avsluta varje leverans med en överlämningskommentar på PR:en** enligt mallen nedan. Lämna den även när du bara granskat.
+- **Anropa den andra parten i kommentaren.** Codex anropas med `@codex review`. Claude saknar GitHub-app i repot och läser därför öppna PR:er och deras kommentarer när en session startar. Skriv `Till Claude:` först i kommentaren så att den är lätt att hitta.
+- **En skrivare per PR.** Granskaren kommenterar men pushar inte till byggarens gren.
+- **Högst 3 granskningsrundor per PR.** En runda är en granskning plus byggarens svar eller ändring. Börja varje granskningskommentar med `Granskningsrunda N/3`, där N är rundans nummer (till exempel `Granskningsrunda 1/3`). Om PR:en inte är godkänd efter runda 3 slutar granskaren anropa byggaren och skriver i stället en sammanfattning till Tobias i PR:en, märkt `@Carneteg` och `Beslut behövs`: vad parterna är oense om, båda ståndpunkterna i en mening var, och granskarens rekommendation. Ingen fjärde runda startar utan Tobias svar.
+
+Mall för överlämning:
+
+```
+Gjort: <vad>
+Commit: <sha>
+Tester: <kommando> → <resultat>
+Återstår: <vad, eller "inget">
+Till mottagaren: <vad den andra parten ska göra>
+```

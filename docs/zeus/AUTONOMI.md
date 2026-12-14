@@ -48,8 +48,8 @@ besluta själv?" svarade han ordagrant:
 
 > "Allt som går att ångra inklusive radering av data och första publicering"
 
-Svaret är en del av [planen Zeus ända till ända, version 2](../plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md), och
-Tobias ord står i [AGARBESLUT.md](AGARBESLUT.md). Det här avsnittet gäller före de äldre styckena nedan där de säger
+Svaret är en del av [planen Zeus ända till ända, version 2](https://github.com/Carneteg/Zeus-private/blob/main/docs/plan/ZEUS-ANDA-TILL-ANDA-V2-2026-11-25.md), och
+Tobias ord står i [AGARBESLUT.md](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md). Det här avsnittet gäller före de äldre styckena nedan där de säger
 emot varandra. De stycken som ändras är markerade med "Ändrat 2026-11-25" och en hänvisning hit.
 
 ### Vad "går att ångra" betyder

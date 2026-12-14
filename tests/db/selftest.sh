@@ -41,7 +41,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 383:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 427:3 423:3 439:3 428:4 426:4 433:1 425:4 411:2 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 383:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 427:3 423:3 439:3 437:2 428:4 426:4 430:4 440:4 433:1 444:1 449:1 450:1 452:2 455:1 434:2 425:4 411:2 401:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -539,6 +539,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 427 (omplaneringen efter byggarens stopp för projekt med baslinje; ingen fråga till ägaren om byggarens stopp) kräver
   # 424 och prövas på en egen driftlik bas med 419 och 424 i slutprovet (tests/db/omplanering_baslinje_427.sh).
   if [ "$(basename "$f")" = "427_omplanering_baslinje.sql" ]; then continue; fi
+  # 447 förutsätter 427 och provas efter den i omplanering_baslinje_427.sh.
+  if [ "$(basename "$f")" = "447_baslinje_nekad.sql" ]; then continue; fi
   # 428 (dygnstaket delat i byggplanernas och looparnas pott) ersätter 363:s zeus_kritisk_kvar och spärr, och 363 finns
   # inte i basen; prövas på en egen driftlik bas med 363 i slutprovet (tests/db/kritisk_pottar_428.sh).
   if [ "$(basename "$f")" = "428_kritisk_pottar.sql" ]; then continue; fi
@@ -546,6 +548,11 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # zeus_plan_omforsok_356 och 400:s och 409:s självtester; 356, 400 och 409 finns inte i basen. Prövas på 409:s driftlika
   # bas i slutprovet (tests/db/kritisk_omforsok_439.sh).
   if [ "$(basename "$f")" = "439_kritisk_plan_omforsok.sql" ]; then continue; fi
+  # 437 (flödesprov bakom spärren) kontrollerar md5 för tre av 400:s funktioner och kräver 400, som prövas sist; den
+  # prövas på 400:s driftlika bas i slutprovet (tests/db/flodesprov_437.sh).
+  if [ "$(basename "$f")" = "437_flodesprov.sql" ]; then continue; fi
+  # 445 kräver 437 och provas direkt efter den i flodesprov_437.sh.
+  if [ "$(basename "$f")" = "445_bevarandekrav.sql" ]; then continue; fi
   # 423 (supportens bugg till verifierad rättning) bygger på 415 och 417 och prövas på en egen driftlik bas i slutprovet
   # (tests/db/support_rattning_423.sh).
   if [ "$(basename "$f")" = "423_support_rattning.sql" ]; then continue; fi
@@ -555,10 +562,39 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 433 (produktförslaget före nästa plan; Zeus godkänner en plan som följer förslaget) kräver 415, 426 och 431 och
   # prövas på en egen driftlik bas med dem i slutprovet (tests/db/produktforslag_433.sh).
   if [ "$(basename "$f")" = "433_produktforslag_fore_plan.sql" ]; then continue; fi
+  # 448 förutsätter 433 och provas efter den i produktforslag_433.sh.
+  if [ "$(basename "$f")" = "448_forslagsstopp.sql" ]; then continue; fi
+  # 430 (rolluppdrag i klassen granska får en behörig modell) bygger på 415 och prövas på en egen driftlik bas i
+  # slutprovet (tests/db/granska_roller_430.sh).
+  if [ "$(basename "$f")" = "430_granska_roller.sql" ]; then continue; fi
   # 425 (projektledaren väcks av stopp, felkö och tystnad, agerar på tekniska åtgärder och planeringen får projektets
   # byggstopp) ersätter 390:s steg och svep, 377:s spärr och beslutstrigger, 363:s planeringsmål och tre självtesters
   # källkontroller med md5-kontroll och prövas på en egen driftlik bas i slutprovet (tests/db/projektledare_agerar_425.sh).
   if [ "$(basename "$f")" = "425_projektledare_agerar.sql" ]; then continue; fi
+  # 434 (självdiagnos vid stillestånd) läser 390:s arbetsrad, som basen inte har (390 prövas i slutprovet), och prövas
+  # på en egen driftlik bas med 424 och 425 som i drift i slutprovet (tests/db/stillestand_434.sh).
+  if [ "$(basename "$f")" = "434_stillestand.sql" ]; then continue; fi
+  # 440 (projektledaren ser om ett tidigare beslut blev utfört; en omkörning som nattfönstret nekade prövas igen efter
+  # fönstret) ändrar 377:s mål, 390:s steg och 410:s och 425:s självtester med md5-kontroll, och prövas på 434:s
+  # driftlika bas i slutprovet (tests/db/beslut_utfall_440.sh).
+  if [ "$(basename "$f")" = "440_beslut_utfall.sql" ]; then continue; fi
+  # 444 (klassprovet för förslagspanelen) lägger sina uppdrag via 415:s rollväg, som basen inte har (415 prövas i
+  # slutprovet), och prövas på 416:s driftlika bas med 415 i slutprovet (tests/db/forslagsprov_444.sh).
+  if [ "$(basename "$f")" = "444_forslagsprov.sql" ]; then continue; fi
+  # 449 (klassprovet väljer granska bara för en godkänd modell) ändrar 444:s funktioner med md5-kontroll och kräver 444
+  # (som kräver 415), och prövas på samma driftlika bas i slutprovet (tests/db/forslagsprov_449.sh).
+  if [ "$(basename "$f")" = "449_forslagsprov_klass.sql" ]; then continue; fi
+  # 450 (förslagspanelen i skuggläge) kräver 415, 431, 444 och 449 och prövas på samma driftlika bas i slutprovet
+  # (tests/db/forslagspanel_450.sh).
+  if [ "$(basename "$f")" = "450_forslagspanel_skugga.sql" ]; then continue; fi
+  # 456 kräver 425–427 och 440. Provas i slutprovet rolltexter_452.sh.
+  if [ "$(basename "$f")" = "456_projektlardomar.sql" ]; then continue; fi
+  # 452 (rolltexterna, H5) byter källor i 415, 416 och 433, som basen inte har, och prövas på 433:s driftlika bas i
+  # slutprovet (tests/db/rolltexter_452.sh).
+  if [ "$(basename "$f")" = "452_rolltexter.sql" ]; then continue; fi
+  # 455 (ägarläget inom API:ts tidsgräns) ändrar 341:s zeus_halsa_cron_jobb och 420:s zeus_agarlage med md5-kontroll och
+  # kräver 420, som kedjan inte har, och prövas på 420:s driftlika bas i slutprovet (tests/db/agarlage_tid_455.sh).
+  if [ "$(basename "$f")" = "455_agarlage_inom_tidsgransen.sql" ]; then continue; fi
   # 399 (reconcile spärrar bara den berörda modellen; ett tekniskt fel förbrukar inget baslinjeförsök) ersätter 273:s
   # grind, 279:s interna grind och 386:s hantering; den kräver 386 som i drift och prövas på en egen driftlik bas
   # (tests/db/avstamning_399.sh, slutprov 399).
@@ -754,6 +790,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   applicera "$f"
   if [ "$(basename "$f")" = "376_leveranskvitto.sql" ]; then prov376_ater; fi
   if [ "$(basename "$f")" = "377_projektledare.sql" ]; then prov377_ater; fi
+  # 451 (kostnad per godkänt resultat, H6): vyn räknar rätt på egna rader, i en transaktion som rullas tillbaka.
+  if [ "$(basename "$f")" = "451_kostnad_per_godkand.sql" ]; then
+    $Q -d "$DB" -c 'begin' -f "$DIR/kostnad_451.sql" -c 'rollback'
+  fi
   if [ "$(basename "$f")" = "274_riskbaserad_kvalitet.sql" ]; then
     $Q -d "$DB" -f "$DIR/kvitto_motsagt_274.sql"
   fi
@@ -3026,6 +3066,9 @@ if hoppa 423; then :; elif ! sh "$DIR/support_rattning_423.sh" "$DB"; then echo 
 # krävs, utan [KRITISK] eller med en familj utanför toppen som förut, taket, inget ägarreserverat), gröna sviter förblir
 # gröna och återställningen ger före-lägets schema (tests/db/kritisk_omforsok_439.sh).
 if hoppa 439; then :; elif ! sh "$DIR/kritisk_omforsok_439.sh" "$DB"; then echo "prov 439 misslyckades" >&2; fail=1; fi
+# 437: flödesprov mot den publicerade adressen bakom spärren; 7/7, inga gröna sviter blir röda, återställningen ger
+# före-lägets schema (tests/db/flodesprov_437.sh).
+if hoppa 437; then :; elif ! sh "$DIR/flodesprov_437.sh" "$DB"; then echo "prov 437 misslyckades" >&2; fail=1; fi
 
 # 426: en plan som bara läggs om av tekniska skäl godkänns av Zeus själv inom samma mål, krav och budget, och tekniska
 # utredningar går till projektledaren (ägaren 2026-12-07). På en egen driftlik bas med 419 och 424: självtestet 6/6 utan
@@ -3034,6 +3077,10 @@ if hoppa 439; then :; elif ! sh "$DIR/kritisk_omforsok_439.sh" "$DB"; then echo 
 # till Claude, aldrig till ägaren utom för nyckel och saldo), gröna sviter förblir gröna, återställningen ger
 # före-lägets schema och tretton mutationer fälls (tests/db/teknisk_omplanering_426.sh).
 if hoppa 426; then :; elif ! sh "$DIR/teknisk_omplanering_426.sh" "$DB"; then echo "prov 426 misslyckades" >&2; fail=1; fi
+# 430: rolluppdrag i klassen granska (QA, rådslaget, supportchefen) får en behörig modell i kandidatgrinden. På en egen
+# driftlik bas med 410, 415, 416 och 417: självtestet 4/4 utan rader, beteendet 10/10, gröna sviter förblir gröna,
+# återställningen ger före-lägets schema, fyra mutationer och basen utan 430 fälls (tests/db/granska_roller_430.sh).
+if hoppa 430; then :; elif ! sh "$DIR/granska_roller_430.sh" "$DB"; then echo "prov 430 misslyckades" >&2; fail=1; fi
 # 425: projektledaren förstår sin roll, väcks av stopp, felkö och tystnad och agerar på tekniska åtgärder inom mandatet
 # (ägaren 2026-12-07). På en egen driftlik bas (382–418 som 420:s med 411, 412 och 407 före 418, och 420, 415, 419, 416, 421, 417 som i drift):
 # självtestet 8/8 utan rader, beteendet 14/14 (väckning genom 390:s svep, rollen i instruktionen, lagg_om_plan genom 367
@@ -3041,6 +3088,37 @@ if hoppa 426; then :; elif ! sh "$DIR/teknisk_omplanering_426.sh" "$DB"; then ec
 # gröna sviter förblir gröna, återställningen ger före-lägets schema, åtta mutationer fälls, och samma prov med 424
 # installerat först när 424:s SQL finns (driftordning 424, 425) (tests/db/projektledare_agerar_425.sh).
 if hoppa 425; then :; elif ! sh "$DIR/projektledare_agerar_425.sh" "$DB"; then echo "prov 425 misslyckades" >&2; fail=1; fi
+# 434: självdiagnos vid stillestånd (Tobias 2026-12-08 "Godkänner 1-4"). På en egen driftlik bas som 425:s, med 424 och
+# 425 som i drift: självtestet 7/7 utan rader, beteendet 17/17 (diagnosen för väntan på en part, kvot, kallhinder, alla
+# delar beställda, okänd orsak och nödstopp; svepets episoder, info-ärendet i projektledarens mål, väntan till midnatt,
+# inga dubbletter, veckosiffran, slut vid rörelse, vakten och brytaren), gröna sviter förblir gröna, återställningen ger
+# före-lägets schema och tio mutationer fälls (tests/db/stillestand_434.sh).
+if hoppa 434; then :; elif ! sh "$DIR/stillestand_434.sh" "$DB"; then echo "prov 434 misslyckades" >&2; fail=1; fi
+# 440: projektledaren ser om ett tidigare beslut blev utfört (Elpriskollen 2026-12-09: en omkörning nekades i
+# nattfönstret och nästa beslut trodde att den var förbrukad), och en omkörning som nattfönstret nekade prövas igen 03:46.
+# På 434:s driftlika bas med 424 och 425 som i drift: självtestet 5/5 utan rader, beteendet 9/9 (prov 1, 2, 4, 8 och 9 faller
+# utan 440), gröna sviter förblir gröna, återställningen ger före-lägets schema och nio mutationer fälls både vid
+# installationen och av beteendet (tests/db/beslut_utfall_440.sh).
+if hoppa 440; then :; elif ! sh "$DIR/beslut_utfall_440.sh" "$DB"; then echo "prov 440 misslyckades" >&2; fail=1; fi
+# 444: klassprovet för förslagspanelen. På 416:s driftlika bas med 415: självtestet 6/6 utan rader, gröna sviter förblir
+# gröna, återställningen ger före-lägets schema och sex mutationer fälls (tests/db/forslagsprov_444.sh).
+if hoppa 444; then :; elif ! sh "$DIR/forslagsprov_444.sh" "$DB"; then echo "prov 444 misslyckades" >&2; fail=1; fi
+# 449: klassprovet väljer granska bara för en godkänd modell, annars skriva. På samma bas med 415 och 444: självtestet 3/3
+# och 444:s 6/6 utan rader, gröna sviter förblir gröna, återställningen ger 444:s källor och tre mutationer fälls
+# (tests/db/forslagsprov_449.sh).
+if hoppa 449; then :; elif ! sh "$DIR/forslagsprov_449.sh" "$DB"; then echo "prov 449 misslyckades" >&2; fail=1; fi
+# 450: förslagspanelen i skuggläge. På samma bas med 415, 431, 444 och 449: självtestet 6/6 utan rader, gröna sviter
+# förblir gröna, återställningen ger före-lägets schema och sex mutationer fälls (tests/db/forslagspanel_450.sh).
+if hoppa 450; then :; elif ! sh "$DIR/forslagspanel_450.sh" "$DB"; then echo "prov 450 misslyckades" >&2; fail=1; fi
+# 452: rolltexterna säger vad mekanismen gör (H5). På 433:s driftlika bas med 433: självtestet 5/5 utan rader, gröna
+# sviter förblir gröna, återställningen ger före-lägets schema, en okänd källa stoppar före allt och fyra mutationer
+# fälls (tests/db/rolltexter_452.sh).
+if hoppa 452; then :; elif ! sh "$DIR/rolltexter_452.sh" "$DB"; then echo "prov 452 misslyckades" >&2; fail=1; fi
+# 455: ägarläget inom API:ts tidsgräns (cron-loggen läses en gång för alla jobb, hälsan en gång per anrop). På 420:s
+# driftlika bas med syntetiska cron-körningar: självtestet 3/3 och 420:s 5/5 utan rader, ägarläget och hälsan svarar
+# likadant före och efter, 420:s beteende 7/7, återställningen ger 420-lägets schema och tre mutationer fälls
+# (tests/db/agarlage_tid_455.sh).
+if hoppa 455; then :; elif ! sh "$DIR/agarlage_tid_455.sh" "$DB"; then echo "prov 455 misslyckades" >&2; fail=1; fi
 # 433: produktförslaget före nästa plan och förslagets ja i stället för 408:s plan-ja (Tobias 2026-12-08). På en egen
 # driftlik bas med 415, 424, 426 och 431 i driftordningen: självtestet 7/7 utan rader, beteendet 20/20 (förslag före
 # plan, ändra och nej, kraven i planeringens mål, Zeus godkänner en plan som följer förslaget, saknat krav, kostnad,

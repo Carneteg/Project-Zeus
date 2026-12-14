@@ -161,7 +161,10 @@ def andrade_filer(cwd: str | None = None, fore: str | None = None) -> list[str] 
 ETIKETT = "klar-for-merge"
 # Tobias 2026-12-08: högst TAK körningar av kedjan per PR; EXTRA (sätts bara av Tobias) ger en körning till.
 EXTRA = "kedja-extra"
-TAK = 3
+# Tobias 2026-12-09 ("då behöver vi fixa actions utan tak"): repot är publikt och standardlöpare är gratis, så
+# taket är borttaget (None: ingen räkning, inga API-anrop). Gäller bara så länge repot är publikt. Görs repot privat
+# igen: sätt TAK = 3 (värdet 2026-12-08), så gäller räkningen, kedja-extra och utfallet tak som förut.
+TAK: int | None = None
 # Namnen i kontrakt.yml (tests/test_ci_databas_behovs.py håller dem lika med workflowen).
 NAMN = "Migrationer och självtester (Postgres 16 med Supabase-stubbar)"
 DELNAMN = "Databaskedjan, del %s"
@@ -243,7 +246,7 @@ def kedjor_pa_pr(get, repo: str, nr: int, ref: str, korning: int | None) -> int 
                                                 or j.get("name") == GRUNDNAMN)
                        and j.get("conclusion") != "skipped" and j.get("runner_id") for j in alla):
                     antal += 1
-                    if antal >= TAK:
+                    if TAK is not None and antal >= TAK:
                         return antal
             if len(runs) < 100:
                 return antal
@@ -396,7 +399,8 @@ def main() -> int:
     satt = os.environ.get("SATT_ETIKETT", "") if handelse == "pull_request" else ""
     nya = [satt] if satt else []
     tak_nadd, antal = False, None
-    if behovs and handelse == "pull_request" and korning is None and ETIKETT in nya and EXTRA not in nya:
+    if TAK is not None and behovs and handelse == "pull_request" and korning is None and ETIKETT in nya \
+            and EXTRA not in nya:
         token, repo = os.environ.get("GH_TOKEN", ""), os.environ.get("GITHUB_REPOSITORY", "")
         try:
             nr = int(os.environ.get("PR_NR", ""))
@@ -417,6 +421,8 @@ def main() -> int:
         motiv = ("%s; taket: kedjan har redan körts %s av %d gånger på PR:en, så den körs inte igen förrän Tobias "
                  "sätter etiketten %s" % (motiv, antal if antal is not None else "(okänt antal, räkningen gick inte "
                  "att läsa)", TAK, EXTRA))
+    elif utfall == "true" and handelse == "pull_request" and TAK is None:
+        motiv = "%s (inget tak per PR: repot är publikt, Tobias 2026-12-09)" % motiv
     elif utfall == "true" and handelse == "pull_request":
         motiv = "%s (körning %s av högst %d på PR:en%s)" % (
             motiv, (antal or 0) + 1 if antal is not None else "extra", TAK, "" if antal is not None else ", " + EXTRA)

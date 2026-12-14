@@ -1,6 +1,6 @@
 # Rollkarta: roller, eskalering, AI-tillgång och produktytor
 
-Ägarbeslut 2026-12-05, ordagrant i [ägarprotokollet](AGARBESLUT.md#rollkarta-och-ai-tillgång-den-5-december-2026). Filen beskriver hur rollerna i Zeus och i varje projekt arbetar, vem som rapporterar till vem och vilka modellklasser varje roll får använda. Den ändrar inga säkerhets-, budget-, mandat-, gransknings-, merge- eller driftgrindar och inga BK-B- eller BK-C-kategorier i [AUTONOMI.md](AUTONOMI.md). Vid skillnad gäller [AGENTS.md](../../AGENTS.md), [ROLLER.md](ROLLER.md) och [OPERATIVT-MANDAT.md](OPERATIVT-MANDAT.md).
+Ägarbeslut 2026-12-05, ordagrant i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md#rollkarta-och-ai-tillgång-den-5-december-2026). Filen beskriver hur rollerna i Zeus och i varje projekt arbetar, vem som rapporterar till vem och vilka modellklasser varje roll får använda. Den ändrar inga säkerhets-, budget-, mandat-, gransknings-, merge- eller driftgrindar och inga BK-B- eller BK-C-kategorier i [AUTONOMI.md](AUTONOMI.md). Vid skillnad gäller [AGENTS.md](../../AGENTS.md), [ROLLER.md](ROLLER.md) och [OPERATIVT-MANDAT.md](OPERATIVT-MANDAT.md).
 
 **Införande:** Texten gäller från merge. Spärrarna i databasen (klasslista per roll, nya roller i roll-loggen och `zeus_rollmandat`, nya ytnycklar i ägarens avsikt) byggs efter leveransprovet den 11 december, i den ordning som står sist i filen. Fram till dess är spärrarna ett mål, inte ett faktum.
 
