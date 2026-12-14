@@ -718,6 +718,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 343 finns bara i kastbara kopior, så 356 prövas sist, på en egen driftlik bas i driftens ordning
   # (tests/db/plan_omforsok_356.sh).
   if [ "$(basename "$f")" = "356_plan_omforsok.sql" ]; then m356="$f"; continue; fi
+  # 463 kräver driftbasen i produktforslag_433.sh som kör nattprov_463_agarfragor.sh.
+  if [ "$(basename "$f")" = "463_natt_agarfragor.sql" ]; then continue; fi
   # 357 (fasgrinden utan standardkraven efterfragebevis och milstolpe_satt, zeus_steg_auto_max 1, stoppförslagen utan
   # efterfrågebevis) ersätter två vyer, två funktioner och fyra självtester och ändrar rader; den prövas sist, på en egen
   # driftlik bas i driftens ordning (tests/db/fasgrind_357.sh).

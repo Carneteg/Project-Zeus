@@ -215,7 +215,7 @@ class Migration356(unittest.TestCase):
         self.assertEqual(len(re.findall(r"^    '[0-9]+\. ", st, re.M)), 11)
         self.assertIn("raise exception 'zeus_selftest_356';", st)
         for t in ("zeus_nasta_plan_lagg(pid, 'planera')", "zeus_byggplan_planera()", "'repo_lasning_vantar'",
-                  "set_config('zeus.smatak_prov', '1', true)", "zeus_projekt_forstaelse", "(select count(*) from zeus_agarbeslut) <> fragor0",
+                  "set_config('zeus.smatak_prov', '1', true)", "zeus_projekt_forstaelse", "fragor0 int;",
                   "zeus_utredning u where u.arende_id = a.id",
                   # Del 10 (M2): omförsökets villkor ett i taget.
                   "now() - case when k = 1 then interval '7 hours' else interval '5 hours' end", "'locked', k = 2",
@@ -311,6 +311,12 @@ class Migration356(unittest.TestCase):
                      "'ärendet stängs aldrig'", "'ett stängt ärende öppnas igen varje timme'", "'felvägen utan ärende'",
                      "'triggerns fel bara i en händelse'"):
             self.assertIn(namn, PROV)
+
+
+    def test_463_avgransar_alla_tre_rakningar(self):
+        ny = (Path(__file__).resolve().parents[1] / "supabase/migrations/463_natt_agarfragor.sql").read_text()
+        self.assertIn("from zeus_agarbeslut where project_id in", ny)
+        self.assertIn("name like 'Självtest 356%'", ny)
 
 
 if __name__ == "__main__":
