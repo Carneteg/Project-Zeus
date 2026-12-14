@@ -1,0 +1,17 @@
+{
+  "id": "codex-g0-383-456-ordning-20261214",
+  "vad": "Prova 383 före 456 i G0 utan att tappa äldre återställningsprov eller aktuell projektisolering.",
+  "kedjesteg": "G0 till första byggorder",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "arende": 143,
+  "status": "pågår",
+  "skrivomrade": "scripts/g0_repokvitto.sh, tests/db/g0_forsta_byggorder.py, egen reservationsrad och överlämning.",
+  "klart": "G0 passerar både 383:s installations-/återställningsprov och byggorderprovet efter 456 med självtest och tvåprojekt-/ACL-prov; oberoende granskning på exakt head.",
+  "beroenden": "main 766f6d63b5e976a5ba43e4a8e48b6f24e7097bc9; blockerar nya G0-körningar i #1421 och #1461.",
+  "kraver_tobias": "Inget nytt ägarbeslut; endast kastbara nätlösa provbaser, inga produktionsmigrationer ändras.",
+  "lage": "Samordnat i #143. Claude äger merge/drift.",
+  "gren": "codex/g0-383-456-ordning-20261214",
+  "pr": null
+}
