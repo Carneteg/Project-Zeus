@@ -211,3 +211,23 @@ mutera m4 "               and e.data ->> 'order' = o.id::text) then
 mutera m5 "  v_utan := left(p_mal, length(p_mal) - length(v_krav));" "  v_utan := p_mal;"
 mutera m6 "       and o.status = 'stoppad' and o.utfall like 'Byggaren stoppade (424):%'" "       and o.status = 'stoppad'"
 echo '427 OK: sex mutationer fälls av beteendet eller engångsprovet'
+
+# 447 ändrar källor som 427 och sex tidigare självtester kontrollerar.
+schema "$DB" >"$TMP/fore447.sql"
+inst "$DB" "$REPO/supabase/migrations/447_baslinje_nekad.sql" '447 gick inte att installera'
+test "$(svit "$DB" zeus_selftest_baslinje_nekad_447)" = 4/4 || fel '447: självtestet gav inte 4/4'
+PGOPTIONS="-c client_min_messages=notice" $Q -d "$DB" -f "$DIR/baslinje_nekad_447.sql" >"$TMP/prov447" 2>&1 ||
+  { tail -30 "$TMP/prov447" >&2; fel '447: beteendeprovet föll'; }
+for aldre in t f; do
+  grep -q "447 OK, äldre avslag $aldre" "$TMP/prov447" || fel "447: saknar prov för äldre avslag $aldre"
+done
+for s in projektimport_237 underlagshinder_306 rokprov_343 platstak_355 stoppad_omplanering_367 \
+         baslinje_omforsok_386 borttagning_407 tekniskt_stopp_424 omplanering_baslinje_427; do
+  r=$(svit "$DB" "zeus_selftest_$s")
+  case "$r" in fel|0/0) fel "447: $s gav $r" ;; esac
+  [ "${r%/*}" = "${r#*/}" ] || fel "447: $s gav $r"
+done
+inst "$DB" "$REPO/supabase/rollback/447_baslinje_nekad.sql" '447 gick inte att återställa'
+schema "$DB" >"$TMP/efter447.sql"
+diff -q "$TMP/fore447.sql" "$TMP/efter447.sql" || fel '447: återställningen ändrade schemat'
+echo '447 OK: självtest 4/4, äldre och nya avslag, nio tidigare sviter och återställning'

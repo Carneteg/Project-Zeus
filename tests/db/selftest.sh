@@ -539,6 +539,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 427 (omplaneringen efter byggarens stopp för projekt med baslinje; ingen fråga till ägaren om byggarens stopp) kräver
   # 424 och prövas på en egen driftlik bas med 419 och 424 i slutprovet (tests/db/omplanering_baslinje_427.sh).
   if [ "$(basename "$f")" = "427_omplanering_baslinje.sql" ]; then continue; fi
+  # 447 förutsätter 427 och provas efter den i omplanering_baslinje_427.sh.
+  if [ "$(basename "$f")" = "447_baslinje_nekad.sql" ]; then continue; fi
   # 428 (dygnstaket delat i byggplanernas och looparnas pott) ersätter 363:s zeus_kritisk_kvar och spärr, och 363 finns
   # inte i basen; prövas på en egen driftlik bas med 363 i slutprovet (tests/db/kritisk_pottar_428.sh).
   if [ "$(basename "$f")" = "428_kritisk_pottar.sql" ]; then continue; fi
