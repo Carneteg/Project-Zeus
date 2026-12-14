@@ -123,6 +123,7 @@ function prRailRita(m=prRailModell,aktivId=prRailAktiv){
  if(aktivId!==undefined)prRailAktiv=aktivId;
  prRailSatKlasser();
  el.innerHTML=prRailHtml(prRailModell,prRailAktiv);
+ if(typeof menyTradRita==='function')menyTradRita();
 }
 function prRailAktivFranRutt(rutt,projekt){
  if(rutt?.id==='projektsida'&&projekt)return projekt;

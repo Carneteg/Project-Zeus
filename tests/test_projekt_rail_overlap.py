@@ -1,4 +1,7 @@
-"""Överlappsprov för smal ikonrad (#1091 / Tobias 2026-11-26).
+"""Överlappsprov för vänsterkolumnen (#1091 / Tobias 2026-11-26; arbetsytan 2026-12-14).
+
+Sedan arbetsytan (Tobias 2026-12-14, steg 2) står projekten som träd i sidomenyn och projektkolumnen är dold;
+sidomenyn får då inte heller överlappa innehållet.
 
 Ihopfälld räl (~56 px) får inte överlappa första innehållselementet vid
 1280, 1440 och 1920 på cockpit, Väntar på dig, Ekonomi och Inställningar.
@@ -75,7 +78,7 @@ class ProjektRailOverlap(unittest.TestCase):
                 page.route("**/*", self._svara)
                 page.goto("https://kommandobryggan.test/v3/#cockpit", wait_until="domcontentloaded")
                 page.wait_for_selector("#app:not([hidden])", timeout=15000)
-                page.wait_for_selector("#projektRail")
+                page.wait_for_selector("#projektRail", state="attached")
                 for h in HASHAR:
                     with self.subTest(hash=h, bredd=bredd):
                         page.evaluate(f"() => {{ location.hash = {h!r}; }}")
@@ -93,6 +96,7 @@ class ProjektRailOverlap(unittest.TestCase):
                               const vy = document.querySelector('#vy');
                               if (!rail || !innehall) return {fel: 'saknar element'};
                               const rr = rail.getBoundingClientRect();
+                              const sido = document.querySelector('.sidofalt').getBoundingClientRect();
                               const vyR = vy ? vy.getBoundingClientRect() : null;
                               const kandidater = [
                                 '#vy', '#vyRubrik', '#vyBeskrivning', '#ckSkal',
@@ -123,6 +127,7 @@ class ProjektRailOverlap(unittest.TestCase):
                                 if (ox > 0.5 && oy > 0.5) covered.push((n.id ? '#' + n.id : n.tagName));
                               }
                               return {
+                                sidoRight: sido.right,
                                 railRight: rr.right, firstLeft: first.left, firstSel,
                                 xOverlap, covered: covered.slice(0, 8), railWidth: rr.width,
                                 vyWidth: vyR ? vyR.width : null,
@@ -138,6 +143,10 @@ class ProjektRailOverlap(unittest.TestCase):
                         self.assertLessEqual(
                             res["railWidth"], 64,
                             msg=f"ihopfälld räl ska vara ~56 px, fick {res['railWidth']} @ {bredd} {h}",
+                        )
+                        self.assertLessEqual(
+                            res["sidoRight"], res["firstLeft"] + 0.5,
+                            msg=f"sidomenyn överlappar innehållet vid {bredd} {h}: {res}",
                         )
                         self.assertLessEqual(
                             res["xOverlap"], 0.5,

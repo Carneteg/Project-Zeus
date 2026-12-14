@@ -229,7 +229,8 @@ class CockpitLive(unittest.TestCase):
         bakgrund = "e => getComputedStyle(e).backgroundColor"
         rubrik = "Godkänn version 1 med budget och mandat"
         motivering = "Jag vill gå vidare till ett separat beslut om budget och mandat."
-        for tema, lila in (("dark", "rgb(118, 85, 214)"), ("light", "rgb(104, 68, 199)")):
+        # Arbetsytan (Tobias 2026-12-14): knappfärgen --fk-knapp i 12-arbetsyta.css, med en gradient ovanpå.
+        for tema, lila in (("dark", "rgb(74, 80, 214)"), ("light", "rgb(69, 83, 230)")):
             with self.subTest(tema=tema):
                 fragor = []
 

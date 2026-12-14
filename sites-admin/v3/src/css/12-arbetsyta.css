@@ -62,7 +62,7 @@ body{
 /* Knappar: mjuk gradient för vanliga åtgärder (samma val som förenkladens lila knapp). */
 button:where(:not([aria-pressed],[aria-selected],[aria-expanded],.farlig,.ja,.auk)),button.primar,
 details>summary:is(.primar,:has(~ form,~ fieldset,~ .ma-form)){
- background:linear-gradient(135deg,var(--fk-knapp),var(--ay-knapp-2));
+ background-color:var(--fk-knapp);background-image:linear-gradient(135deg,var(--fk-knapp),var(--ay-knapp-2));
  box-shadow:0 6px 16px -8px color-mix(in srgb,var(--fk-knapp) 70%,transparent)
 }
 button,summary.primar,input,textarea,select{border-radius:10px}
@@ -72,6 +72,8 @@ body:has(#app:not([hidden])) .topp-status::before{content:'';width:8px;height:8p
  box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 50%,transparent);animation:ay-puls 2.4s ease-out infinite}
 @keyframes ay-puls{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 45%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
 @media (prefers-reduced-motion:reduce){.topp-status::before{animation:none}}
+/* Ägarens rörelseval i cockpit (ck-rorelse-av) stänger också pulsen. */
+body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 
 /* Öppna produkten (68-produkt.js). */
 .produkt-knapp{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:12px;font-weight:600;font-size:13px}
@@ -89,3 +91,32 @@ body:has(#app:not([hidden])) .topp-status::before{content:'';width:8px;height:8p
 .produkt-val a:hover{border-color:var(--ay-accent)}
 .produkt-val small{color:var(--dampad)}
 .produkt-dialog .produkt-stang{float:right;background:var(--yta-2);color:var(--text);border:1px solid var(--kant);box-shadow:none}
+
+/* Steg 2: en sidomeny med Zeus-nivån och projekten som träd (69-meny-trad.js). Den separata projektkolumnen
+   (#1091) döljs; innehållet får hela bredden till höger om menyn. På 1920 px: 1920 − 260 − 2×28 = 1604 ≥ 1600. */
+@media (min-width:1001px){
+ :root{--sidobredd:260px}
+ .projekt-rail{display:none!important}
+ body.pr-rail-visa:not(.pr-rail-skjut):not(.pr-rail-opp) #innehall,body.pr-rail-visa #innehall,body.pr-rail-skjut #innehall{padding-left:28px}
+ body.pr-rail-skjut .app{padding-left:var(--sidobredd)}
+ .innehall,.innehall:has(#ckSkal.ck-modern){padding-left:28px;padding-right:28px}
+}
+.sidofalt{padding:28px 14px 18px}
+.marke{margin:0 12px 26px}
+.meny>.meny-rubrik{display:block;margin:4px 12px 8px;font:700 10px var(--font);letter-spacing:1.4px;text-transform:uppercase;color:var(--dampad)}
+.meny>.meny-trad-rubrik{margin-top:22px}
+.meny-trad{display:grid;gap:4px}
+.meny-trad-tom{margin:0 12px;font-size:12px;color:var(--dampad)}
+.meny-trad-rad{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 12px;border-radius:12px;color:var(--text);text-decoration:none}
+.meny-trad-rad:hover{background:color-mix(in srgb,var(--ay-accent) 8%,transparent)}
+.meny-trad-rad[aria-current="page"],.meny-trad-projekt.oppen>.meny-trad-rad{background:light-dark(#ffffff,rgba(142,162,255,.14));box-shadow:var(--ay-skugga),var(--ay-skugga-2)}
+.meny-trad-prick{width:10px;height:10px;border-radius:50%;background:var(--pr-farg,#a58cf0);box-shadow:0 0 0 4px color-mix(in srgb,var(--pr-farg,#a58cf0) 18%,transparent)}
+.meny-trad-text{min-width:0;display:grid;gap:1px}
+.meny-trad-text strong{font-size:13.5px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meny-trad-text span{font-size:11px;color:var(--dampad);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meny-trad-under{display:grid;gap:2px;margin:4px 0 6px 22px;padding-left:12px;border-left:2px solid color-mix(in srgb,var(--pr-farg,#a58cf0) 45%,transparent)}
+.meny-trad-under a{border:0;padding:6px 10px;border-radius:9px;font-size:13px;color:var(--dampad);text-decoration:none}
+.meny-trad-under a:hover{color:var(--text);background:color-mix(in srgb,var(--ay-accent) 8%,transparent)}
+.meny-trad-under a[aria-current]{color:var(--text);font-weight:600;background:light-dark(rgba(255,255,255,.8),rgba(142,162,255,.1))}
+.meny-trad-under .produkt-plats{margin-top:6px}
+.meny-trad-under .produkt-knapp{min-height:32px;font-size:12.5px}
