@@ -2585,6 +2585,8 @@ def make_projekt_ops(client, task_id, lev=None, worker_id=None, klar=None):
         key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
         body = {"task_id": task_id, "namn": args.get("namn"), "pris_sek": args.get("pris_sek"),
                 "beskrivning": args.get("beskrivning")}
+        if args.get("intervall") is not None:  # 453: manad ger ett månadsabonnemang, annars engångsköp
+            body["intervall"] = args.get("intervall")
         req = urllib.request.Request(url + "/functions/v1/stripe", data=json.dumps(body).encode("utf-8"), method="POST",
                                      headers={"Authorization": f"Bearer {key}", "apikey": key,
                                               "Content-Type": "application/json"})

@@ -1,0 +1,16 @@
+{
+  "id": "claude-stripe-abonnemang-20261213",
+  "vad": "Elpriskollen Pro (19 kr/mån): Zeus Stripe-väg tar månadsabonnemang. Migration 453 bokar förnyelser; Edge Function stripe och agentverktyget projekt_saljlank får intervall manad.",
+  "kedjesteg": "K6 (erbjudande och betalning)",
+  "byggare": "claude",
+  "granskare": "egen underagent (samma leverantör)",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/453_stripe_abonnemang.sql, supabase/rollback/453_stripe_abonnemang.sql, supabase/migrations/vantar/453.json, tests/db/stripe_abonnemang_453.sh, tests/test_migration_453.py, tests/db/selftest.sh (delad), supabase/functions/stripe/index.ts, supabase/functions/_shared/stripe.ts, worker_v1_2.py (projekt_saljlank skickar intervall), desktop_agent_v1_2.py (verktygets schema), docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py (en rad), docs/zeus/reservationer/**",
+  "klart": "453 i drift med självtest 4/4; Edge Function stripe driftsatt med invoice.paid i webhookens händelser.",
+  "beroenden": "083 och 089 i drift.",
+  "kraver_tobias": "Ja: merge (C-listade filer) och summabundet drift-ja för 453 (betalningar).",
+  "lage": "PR #1546 öppnad 2026-12-13 (utkast).",
+  "gren": "claude/stripe-abonnemang-453",
+  "pr": 1546
+}

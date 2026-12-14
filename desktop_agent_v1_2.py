@@ -963,11 +963,13 @@ TOOLS = [
         "description":
             "Project task with the mandate salja (migration 083): create a "
             "product, a price in SEK and a Stripe payment link. Link to it "
-            "from the site. Money is never moved by Zeus.",
+            "from the site. Money is never moved by Zeus. intervall manad "
+            "makes it a monthly subscription (453); default is a one-time purchase.",
         "parameters": {
             "type": "object",
             "properties": {
-                "namn": {"type": "string"}, "pris_sek": {"type": "number"}, "beskrivning": {"type": "string"}
+                "namn": {"type": "string"}, "pris_sek": {"type": "number"}, "beskrivning": {"type": "string"},
+                "intervall": {"type": "string", "enum": ["engang", "manad"]}
             },
             "required": ["namn", "pris_sek", "beskrivning"],
             "additionalProperties": False

@@ -392,6 +392,11 @@ def main():
                 # stops here. It does not touch the three legacy consumers measured here. It is tested on 433's
                 # production-shaped base (tests/db/rolltexter_452.sh).
                 continue
+            if number == 453:
+                # 453 (monthly subscriptions in Stripe) replaces 089's zeus_stripe_handelse after an md5 check of the
+                # production source. It does not touch the three legacy consumers measured here. It is tested on a
+                # production-shaped base (tests/db/stripe_abonnemang_453.sh).
+                continue
             if number == 455:
                 # 455 (the owner state within the API time limit) rewrites 341's zeus_halsa_cron_jobb and 420's
                 # zeus_agarlage with an md5 check and requires 420 (skipped above), so its check at the top stops here.
