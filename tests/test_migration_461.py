@@ -1,5 +1,6 @@
 """P0.4 – Fast nattfönster i omkörningsprovet. Beteendeprovet körs i beslut_utfall_440.sh."""
 import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -35,3 +36,12 @@ class TestMigration461(unittest.TestCase):
         self.assertIn("461", migrationsstatus.las()["driftordning"])
         self.assertIn(NAME, (ROOT / "tests/db/selftest.sh").read_text())
         self.assertIn("nattprov_461_fonster.sh", (ROOT / "tests/db/beslut_utfall_440.sh").read_text())
+
+    def test_x7_order(self):
+        order = subprocess.check_output(
+            [sys.executable, "-I", str(ROOT / "tests/db/x7_lage.py"), "ordning", str(ROOT)], text=True
+        ).splitlines()
+        self.assertLess(order.index("supabase/migrations/447_baslinje_nekad.sql"),
+                        order.index("supabase/migrations/456_projektlardomar.sql"))
+        self.assertLess(order.index("supabase/migrations/456_projektlardomar.sql"),
+                        order.index("supabase/migrations/" + NAME))
