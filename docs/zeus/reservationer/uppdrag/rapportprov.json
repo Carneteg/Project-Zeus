@@ -1,0 +1,16 @@
+{
+  "id": "rapportprov",
+  "vad": "Isolerat läsprov av två projektbundna rapporter i den byggda vyn.",
+  "kedjesteg": "K6",
+  "byggare": "codex",
+  "granskare": "fristående underagent OpenAI",
+  "reserv": "claude",
+  "status": "oppen",
+  "skrivomrade": "sites-admin/test-v3-paritet-b.cjs, egen reservation och överlämning. Separat privat prov i rapport/.",
+  "klart": "Test av visning, projektbyte och skrivfrihet. Ingen ändring av drift.",
+  "beroenden": "Inga för isolerat prov",
+  "kraver_tobias": "Enligt gällande grindar",
+  "lage": "Privat prov granskat på 49a37c87. Kontrollerar visning med syntetiska rader.",
+  "gren": "codex/rapportprov",
+  "pr": null
+}

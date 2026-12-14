@@ -197,6 +197,7 @@ function agarProjektHtml(pid,{extra,lr,hand,verifierat,fas,projektAt}){
  const senast=agarSenasteTider(agarTid(lr?.sedan),extra,[...hand,...rolltider,
   {tid:projektAt},{tid:verifierat?.rad?.klar_at},...beslut.map(r=>({tid:r.skapad_at}))]);
  return '<section class="agar-oversikt" data-agarprojekt><h2>Projektets läge för dig</h2>'+agarFarskhetHtml(extra,senast)
+  +'<section class="kort"><h3>Olästa notiser</h3>'+agarProjektNotiserYta(pid)+'</section>'
   +'<section class="kort agar-detalj" data-agarprojektledare><h3>Projektledarens slutsats</h3><dl class="agar-uppgifter">'
   +agarFalt('Senaste sparade förslag',ledare.slutsats)+agarFalt('Utfallet av mandatkontrollen',ledare.forslagLage)
   +agarFalt('Rapporterat arbetsläge',ledare.arbeteLage)

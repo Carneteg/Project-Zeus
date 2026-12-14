@@ -1,0 +1,16 @@
+{
+  "id": "pilotbeslut",
+  "vad": "Isolerat K6-underlag i separat privat repo. Ingen ändrad drift eller styrning här.",
+  "kedjesteg": "K6/K8",
+  "byggare": "codex",
+  "granskare": "fristående underagent OpenAI",
+  "reserv": "claude",
+  "status": "oppen",
+  "skrivomrade": "Privat K6/K8, pilotbeslut och leveransprov i pilot/",
+  "klart": "Prov och granskad PR i respektive repo, effekt kvitteras separat.",
+  "beroenden": "Inga för isolerat prov",
+  "kraver_tobias": "Enligt gällande grindar",
+  "lage": "Privat PR 3 granskad på 68110b81. Följ ordinarie mergegrindar i det repot.",
+  "gren": "codex/pilotbeslut",
+  "pr": null
+}

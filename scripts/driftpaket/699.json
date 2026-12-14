@@ -70,6 +70,21 @@
       "antal": {
         "zeus_selftest_drift_baslinje_270": 12
       }
+    },
+    "454": {
+      "sql_sha256": "b64d4da912bb32b944f46a1e181f085bc1bfb9a349ad3ad4f21361f988a3887d",
+      "kraver": [
+        "431",
+        "433"
+      ],
+      "testfil": "scripts/driftpaket/pro_forslag_454.sql",
+      "test_sha256": "90f08833a7e09fbfaad902c0a1718bfa8aadd7fb56f162bfa42b913c364795b7",
+      "sjalvtester": [
+        "zeus_selftest_pro_forslag_454"
+      ],
+      "antal": {
+        "zeus_selftest_pro_forslag_454": 3
+      }
     }
   }
 }

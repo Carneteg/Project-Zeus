@@ -2,6 +2,10 @@
 
 # Lessons ledger
 
+Accumulated project memory. Read in full before starting any task (see `.claude/skills/improvement-loop/`). Append new lessons at the end of the matching section, dated. Never delete — mark superseded entries instead.
+
+*Städning 2026-12-12:* lärdomarna ovanför rubriken och direkt under det här stycket lades till överst av misstag. De bindande avsnitten börjar vid "## Working rules (binding)". Nya lärdomar läggs i slutet av matchande avsnitt eller sist i filen.
+
 2026-11-30, 384 (Claude): `scripts/isolerat_prov.bas_ordning(repo, N)` för N > 382 lägger 382 före 363/364 (som står i
 SELFTEST_UPPSKJUTNA), men i drift kördes 382 efter 364, och 364:s källkontroll stoppar då på uppdragsvakten. En driftlik
 bas efter 382 kör 382 sist (tests/db/styrstopp_384.sh). I ett prov där en funktion skriver och samma sats läser
@@ -295,7 +299,6 @@ slutet, Unicode och för stora dokument. Styr rapportuppdrag till dess sparverkt
 så att ett långt textsvar inte kostar ett extra försök. En Drive-länk eller lokal
 kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att dölja felet.
 
-Accumulated project memory. Read in full before starting any task (see `.claude/skills/improvement-loop/`). Append new lessons at the end of the matching section, dated. Never delete — mark superseded entries instead.
 
 ## Working rules (binding)
 
@@ -307,8 +310,8 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 
 ## Security & privacy (binding)
 
-- This project is private. Never put any of its content in a public repo, and never in another project of the owner's — Zeus work stays in `Carneteg/project-zeus` and its own Supabase project (`zxxxmxrhvhxpvgqebqhb`). Nothing else is in scope, whatever else happens to be attached to a session. (2026-08-22, generalised 2026-10-10 at the owner's request)
-- Secrets (OpenAI key, Supabase service role key) live only in environment variables on the Windows PC. Never in code, never committed, never in a frontend. If a key is ever committed: rotate immediately — removing the file later does not remove it from git history. (2026-08-22)
+- **Ändrad 2026-12-12:** `Carneteg/project-zeus` är publikt sedan 2026-12-09 (Tobias 2026-12-10: förblir publikt; affärsdokumenten flyttas till `Carneteg/Zeus-private` efter 11/12). Skriv aldrig nya affärsuppgifter, nycklar eller kunddata i repot. Zeus-arbete stannar i `Carneteg/project-zeus`, `Carneteg/Zeus-private` och Supabase-projektet `zxxxmxrhvhxpvgqebqhb`; aldrig i ett annat av ägarens projekt, och inget annat ingår i arbetet, vad som än råkar vara anslutet till en session. Ursprunglig lydelse: ~~This project is private. Never put any of its content in a public repo~~, and never in another project of the owner's — Zeus work stays in `Carneteg/project-zeus` and its own Supabase project (`zxxxmxrhvhxpvgqebqhb`). Nothing else is in scope, whatever else happens to be attached to a session. (2026-08-22, generalised 2026-10-10 at the owner's request)
+- **SUPERSEDED 2026-12-12 i en del:** PC-workern togs bort 2026-10-29; nycklar finns bara som hemligheter i körmiljön (GitHub Actions, Supabase, Vercel). Resten av regeln gäller. ~~Secrets (OpenAI key, Supabase service role key) live only in environment variables on the Windows PC.~~ Never in code, never committed, never in a frontend. If a key is ever committed: rotate immediately — removing the file later does not remove it from git history. (2026-08-22)
 - `screenshots/`, `logs/`, `browser-profile/` are git-ignored and must never be committed or uploaded to Supabase. Screenshots capture whatever is on screen. (2026-08-22)
 - Supabase posture: RLS on with zero policies (deny-by-default); `claim_next_task` execute revoked from public/anon/authenticated, granted to service_role only; `search_path` pinned on the security definer function. Run `get_advisors` (security) after every DDL change — it caught the publicly-callable RPC. (2026-08-22)
 - Transport tests mark tasks `done_test`, never `completed`, so a test can never be mistaken for a real execution. (2026-08-22)
@@ -316,6 +319,7 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 - **"The board" ≠ Board OS (binding, 2026-10-11).** "The board" is a separate project in the owner's Claude chat that also holds unrelated material; Board OS is Zeus's database-governed board. The owner asked to connect The board to Zeus, then made clear the two are different and must not be mixed. I first proposed syncing this repo's docs into The board via GitHub — wrong: that would have put Zeus content into a project holding other things, exactly what the private-project rule forbids. Settled design: a manual one-way lock. Owner-picked, Zeus-relevant memos go The board → `docs/styrelsemote/` marked "Källa: The board (ägarens underlag)"; they are input, never a Board OS decision, and authorize nothing. Nothing goes Zeus → The board automatically. Before proposing any link between two of the owner's projects, ask what else lives in each. (2026-10-11)
 
 ## Environment constraints (learned the hard way)
+- 2026-12-13 (#1530, b45ae8fe, kommentar 7676664107). Pröva 447 direkt efter 427 på dess isolerade bas. Kör även de självtester vars kontrollsummor ändras.
 
 - The Claude GitHub App cannot create repositories (403). The user creates the repo on github.com (private, empty — no README init); Claude then connects it via add_repo and pushes. (2026-08-22)
 - A new Supabase project in this org costs 10 USD/month — always confirm cost with the user before creating one. Dedicated project chosen deliberately: the service role key on the PC can then only reach agent data. Project: `desktop-agent`, ref `zxxxmxrhvhxpvgqebqhb`, eu-north-1. (2026-08-22)
@@ -383,6 +387,7 @@ Accumulated project memory. Read in full before starting any task (see `.claude/
 - Social-platform automation (e.g. Instagram) violates most platforms' ToS and automated actions risk account bans/shutdown. Research + strategy + drafting are safe; automated posting/following/liking is not. Always say this plainly.
 
 ## New lessons
+- 2026-12-13 (#1529, 26fb75f6, kommentar 7676663934). Kör 448 efter 433 i samma slutprov. Kontrollera även att 433:s beteende består och att återställningen ger samma schema.
 - Renodlingen (1c2ab23) tog bort blocket som satte run_model/run_effort i run_task men lämnade användningarna kvar. NameError i except-grenen dödade workern vid varje uppdrag; inget test körde run_task. Nu: modellen sätts för alla körningar, huvudloopen fångar fel per uppdrag, RunTaskEndToEnd-testet kör run_task med stubbad agent, och recover_interrupted_tasks lägger tillbaka ett avbrutet uppdrag en gång. Kör pyflakes på worker/agent/safety efter varje större borttagning. (2026-10-11)
 
 - SECURITY HOLE found in first live run_shell task (2026-08-22): the agent
@@ -1407,3 +1412,31 @@ Tobias kunde inte besluta från Beslutskön: rubriker som "Skyddad merge: #1442 
 ## 2026-12-08 — Integrera en annan parts överlämnade PR utan att röra dess gren
 
 Codex lämnade #1422 och stacken #1425 (bas = #1422:s gren) till Claudes integrationskö, men båda låg 22 commits efter main. Claude skapade `claude/integrera-1422-1425` från main, slog ihop #1425:s exakta head med en vanlig merge och öppnade #1451. Efter fristående GODKÄNN och grön databaskedja mergades #1451 med **merge-commit**, inte squash. Då hamnade båda headarna på main, och GitHub markerade #1422 och #1425 som mergade utan att någon rörde Codex grenar. Regler: integrera via en egen gren och använd merge_method=merge, aldrig squash. Annars når originalheadarna inte main och PR:erna blir liggande öppna. Kontrollera också reservationsrader som står som pågår efter att deras PR har mergats. De låser filer för andra parter (#1328 väntade på tre sådana rader).
+
+## 2026-12-08 — Många parter som lägger till sist i samma lista krockar alltid; ge varje part en egen fil
+
+Varje migrations-PR lade sitt nummer sist i `ej_i_drift` och sin text sist i `driftordning` i `STATUS.json`, och varje driftkvitto ändrade samma rader. 430 (#1427) och 431 (#1437) fick tre sammanslagningar av main var för att lösa `STATUS.json` för hand, och varje sammanslagning gav en ny head och en ny körning av databaskedjan. Git kan inte slå ihop två tillägg på samma ställe, oavsett sortering eller tomrader. Nu registreras en väntande migration som `supabase/migrations/vantar/NNN.json` och läses via `scripts/migrationsstatus.py`; bara driftkvittot ändrar `STATUS.json`. Samma mönster gäller varje register som flera PR:er växer samtidigt.
+
+## 2026-12-10 — Ett nytt uppdragshuvud måste in i molnadapterns projektbundna mönster
+
+433:s förslagsuppdrag (`[TEXTLÄGE] [KLASS:skriva] [ROLL:pm <projekt>] …`) föll 9 av 9 gånger 9–10/12. `cloud_runtime.PROJEKTBUNDET_MAL` kände bara igen BYGGPLAN, OMPLANERA, PROJEKTANALYS, PROJEKTLEDARE och SYSTEMKARTA, så rolluppdragen fick Zeus-briefen och "Arbeta endast med Zeus-noter i docs/cloud/". Modellen vägrade ("annat projekt än arbetsytan"), skrev förslaget som fil i docs/cloud/ (ett write_file-kort som Tobias godkände utan effekt) eller fick Växelns 409 projektisolering, och verifieraren underkände. Regel: när en migration inför ett nytt projektbundet uppdragshuvud, lägg huvudet i `PROJEKTBUNDET_MAL` och ett fall i `cloud/test_runtime.py` i samma PR, och läs agent_events (`agent_decision`, `agent_verification_failed`) innan du gissar på modellen.
+
+## 2026-12-10 — Externa skillpaket: ta mönstret, inte paketet, och kolla vem som redan äger området
+
+Tobias bad om "det som är värdefullt" ur fem öppna agent-skillpaket. Två av idéerna (ny läsare utan sammanhang, motbevis av fynd) hade förslagspanelen redan tagit samma dag (`docs/zeus/FORSLAGSPANEL.md` i PR #1483), och kravprovets skribent ligger i `cloud/` (Codex område) och ägs av tråden som slår på 435. Gör så här: läs registret och öppna planer före analysen, registrera alla kandidater som `reference_only` (testet i `tests/test_reference_registry.py` kräver ägarbeslut för annat), skriv mönstret med egna ord i en skill, och lämna det som hör till en annan ägare som underlag dit i stället för att bygga det själv. Ny spärr i databasen går i Tobias ordning (en spärr i taget), inte före.
+
+## 2026-12-11 — En ny uppdragstyp ska klara ett riktigt provanrop innan flaggan slås på
+
+`produktforslag.aktiv` slogs på 9/12, och förslagsuppdragen föll sedan 12 av 12 gånger av två olika orsaker. Den första var att molnadaptern inte kände igen rollhuvudet och därför gav Zeus-avgränsningen (#1484). Den andra var att modellen letade efter ett leveransverktyg som inte finns (#1495). Varje orsak hittades först efter flera misslyckade försök i drift, och Växeln valde samma modell igen trots verifierarens nej. Regel: en ny uppdragstyp (huvud, roll eller `*.aktiv`) provas före påslag. Prompten byggs i CI som i drift, och ett anrop mot en billig modell ska klara samma verifierare och svarsläsare. Samma felorsak två gånger i rad stoppar uppdragstypen och blir ett ärende; den körs inte igen blint. Plan: H7 och H1 i `docs/zeus/HARNESS-PLAN.md`.
+
+## 2026-12-13 – Projektgränser i planeringsmål (#1540)
+
+Pröva två projekt med egna markörer även i den kapade omplaneringen. Ett prov som väntar sig ett annat projekts markör kan låsa fast en läcka. Kontrollera både direkta anropsrättigheter och varje självtest som låser en ändrad funktions källa. Kör nattprovets, G0:s och slutprovets skilda installationsordningar.
+
+## 2026-12-11 — Ett rolluppdrag behöver veta hur det levererar, inte bara vilket projekt det gäller
+
+Efter #1484 fick 433:s förslagsuppdrag rätt projektavgränsning men vägrade ändå tre gånger (Pant 10/12 22:10–22:35 UTC): "inget produktförslag-verktyg, leverera via uppdragets verktyg". Avgränsningens ord "uppdragets verktyg" fick billiga modeller att leta efter ett verktyg som inte finns; 415 läser svaret ur finish_task:s sammanfattning. Regel: ett uppdrag vars svar databasen läser ur sammanfattningen ska säga det uttryckligen i sin avgränsning (`cloud_runtime.ROLL_BESKED`), och beskedet ska vara rollneutralt: QA:s och supportens regler för saknade uppgifter ("kan_ej_provas", "jag tar reda på det") får inte överskridas av en allmän uppmaning att anta. CI-fälla samma natt: databaskedjan föll först på 343:s fönster 00:00–00:20 UTC och vid omkörningen på 425:s fönster 02:00–02:45 UTC; starta inte en kedja kring midnatt UTC.
+
+## 2026-12-13 – OMPLANERA (#1526, kommentar 7676663687, 0b5c58f)
+
+Pröva även att en profil tillkommer efter godkännandet. Vid delbyte avgör den låsta planens steg kravet. Nya planförslag prövas separat.

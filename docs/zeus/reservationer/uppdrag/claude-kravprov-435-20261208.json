@@ -1,16 +1,16 @@
 {
   "id": "claude-kravprov-435-20261208",
-  "vad": "Förslag 1: låsta kravprov (migration 435, kravprovsordern, spärren mot tests/krav/ i cloud/projektpr.py, mallens kravkörare).",
+  "vad": "Förslag 1: låsta kravprov (migration 435 utan nya tabeller, cloud/kravprov.py: skribent i annan familj, låsta tests/krav/, prov före och efter bygget, grind).",
   "kedjesteg": "K4 bygge (kvalitet)",
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
-  "status": "reserverad",
-  "skrivomrade": "supabase/migrations/435_kravprov.sql, supabase/rollback/435_kravprov.sql, tests/db/selftest_435.sh, cloud/kravprov.py (ny), cloud/test_kravprov.py (ny), cloud/projektpr.py (bara spärren och utfallet), projektmall/tests/krav/kor.mjs (ny), projektmall/.github/workflows/ci.yml, supabase/migrations/STATUS.json, docs/zeus/KRAVPROV.md",
-  "klart": "435 i drift med kravprov.aktiv = false, självtest grönt, och ett prov i sandlådan visar att en byggare som ändrar tests/krav/ stoppas.",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/435_kravprov.sql, supabase/rollback/435_kravprov.sql, supabase/migrations/vantar/435.json, cloud/kravprov.py (ny), cloud/test_kravprov.py (ny), cloud/projektpr.py (RPC-listan, förberedelsen före byggaren och kontrollen efter check_changes), tests/test_migration_435.py (ny), contracts/installningar.json, tests/test_contracts.py, sites-admin/v3/index.html (byggd), docs/zeus/KRAVPROV.md",
+  "klart": "435 i drift med kravprov.aktiv = false och självtest 7/7; molnets prov visar att saknade prov skrivs av en annan familj, att en byggare som ändrar tests/krav/ stoppas och att ett rött krav i ordern stoppar ordern.",
   "beroenden": [],
-  "kraver_tobias": "Nej för bygget (Tobias val 2026-12-08: \"Förslag 1–3\"). Drift-ja enligt stående drift-ja utanför C-listan; ny RLS gör migrationen C-listad och kräver summabundet ja.",
-  "lage": "Reserverad 2026-12-08.",
+  "kraver_tobias": "Nej: inga nya tabeller eller RLS-policyer, inte destruktiv (stående drift-ja efter fristående GODKÄNN, grön CI och G0-simulering). Att slå på kravprov.aktiv efter 11/12 är en inställning.",
+  "lage": "Byggd 2026-12-09: databasdelen lokalt PG16 7/7 med installera–återställ–installera; molndelen med 12 prov (node --test på riktiga filer).",
   "gren": "claude/kravprov-435",
   "pr": null
 }

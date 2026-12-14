@@ -10,6 +10,10 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+import sys  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import forkvakt  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("kodhandelser", REPO / "scripts" / "kodhandelser.py")
 kh = importlib.util.module_from_spec(_spec)
@@ -296,10 +300,10 @@ class Workflowen(unittest.TestCase):
         self.assertIn("pull_request_target:", WF)
         self.assertIn("types: [opened, closed, reopened, synchronize]", WF)
         self.assertIn("workflows: ['Zeus kodhändelser push']", WF)
-        self.assertIn("if: github.ref == 'refs/heads/main'", WF)
+        self.assertIn(forkvakt.villkor("github.ref == 'refs/heads/main'"), WF)
         self.assertIn("ref: main", WF)
         self.assertIn("persist-credentials: false", WF)
-        self.assertNotIn("github.event.pull_request.head", WF)
+        self.assertNotIn("github.event.pull_request.head", forkvakt.utan_vakt(WF))
         self.assertNotIn("head_sha", WF)
         self.assertEqual(re.findall(r"secrets\.(\w+)", WF), ["SUPABASE_SERVICE_ROLE_KEY"],
                          "bara den befintliga servicenyckeln")

@@ -4,5 +4,5 @@
   "gren": "claude/flodesprov-437",
   "pr": null,
   "syfte": "Tobias val 2026-12-08 17:48 (\"Förslag 1–3\"). Förslag 3, flödesprov mot publicerad adress: 400:s prov (text, tal och API efter merge) får en ny kravtyp flöde (gå till, klicka, fyll i, vänta på text) som härleds ur samma krav som 435 och körs i Chrome mot projektets Vercel-adress efter varje merge. Utfallet sparas per krav. Ersätter inget i 400 och rör inte Codex C7-kedja (392–398, 402). Bakom inställningen flodesprov.aktiv.",
-  "status": "reserverad"
+  "status": "i_drift"
 }

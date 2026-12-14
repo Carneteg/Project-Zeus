@@ -1,0 +1,16 @@
+{
+  "id": "claude-brytare-443",
+  "vad": "H1 i harness-planen, del 1: brytare per uppdragstyp och projekt (migration 443), i skuggläge först.",
+  "kedjesteg": "Zeus plattform (harness-planen H1)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/443_brytare.sql, supabase/migrations/vantar/443.json, supabase/rollback/443_brytare.sql, tests/test_migration_443.py, docs/zeus/HARNESS-PLAN.md, docs/zeus/reservationer/migrationer/443.json, docs/zeus/reservationer/uppdrag/claude-brytare-443.json (egen rad), contracts/installningar.json (en ny rad brytare.lage), tests/test_contracts.py (kontrollsumman och statusen migration 443), sites-admin/v3/index.html (byggd av build.mjs)",
+  "klart": "PR mergad, 443 i drift med självtest 7/7 och kvitto mergat; läget slås på efter skuggperioden enligt villkoret i migrationen.",
+  "beroenden": [],
+  "kraver_tobias": "Ja: summabundet drift-ja (räknas som C-listad: skyddet mot loopar och ny RLS-tabell).",
+  "lage": "Tobias 2026-12-10 13:26 och 2026-12-11 05:34 svensk tid.",
+  "gren": "claude/brytare-443",
+  "pr": 1512
+}

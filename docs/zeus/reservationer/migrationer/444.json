@@ -1,0 +1,8 @@
+{
+  "nummer": 444,
+  "agare": "claude",
+  "gren": "claude/forslagspanel-klassprov-20261212",
+  "pr": 1513,
+  "syfte": "Förslagspanelen steg 1 (idékö 48, docs/zeus/FORSLAGSPANEL.md; Tobias 2026-12-10 12:57 \"Då gör vi det! Följ din rekommendation\"): klassprov där en modell läser ett påhittat förslag med fem kända fel via 415:s rollväg och databasen räknar träffar och falska stopp. Inga nya tabeller, ingen trigger, inga rättigheter för API-roller.",
+  "status": "reserverad"
+}

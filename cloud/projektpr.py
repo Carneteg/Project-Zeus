@@ -47,6 +47,7 @@ from cloud import projektbygge as pb  # noqa: E402
 from cloud import forbedomning as fbm  # noqa: E402
 from cloud import skydd as sk  # noqa: E402
 from cloud import bevis as bv  # noqa: E402
+from cloud import kravprov as kpm  # noqa: E402
 
 KORNING = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
 SHA = re.compile(r'^[0-9a-f]{40}$')
@@ -86,6 +87,8 @@ ERSATT_ORSAK = 'ersatt_utredning'  # 251: uppdraget ersattes av en utredningsord
 
 class Avbruten(Exception):
     """GitHub avbröt jobbet (SIGTERM)."""
+    # H2: byggarens provkontroll sväljer fel men aldrig ett avbrott (C2, #1138: GitHubs avbrott får inte sväljas).
+    avbryter_bygget = True
 
 
 # ---------------------------------------------------------------- databasen
@@ -98,7 +101,9 @@ RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_grans
        # 400: kraven ur projektets kriterier, webbläsarprovets fakta och ärendet för ett kvitto som förblir ofullständigt.
        'zeus_projekt_provkrav_moln_400', 'zeus_projekt_innehallsprov_moln_400', 'zeus_projekt_leveranskvitto_arende_400',
        # 419: det blockerade försökets krav (den lästa revisionen och filerna som saknades i den).
-       'zeus_felko_krav_spara_419')
+       'zeus_felko_krav_spara_419',
+       # 435: orderns låsta kravprov (null när kravprov.aktiv är av).
+       'zeus_kravprov_order_435', 'zeus_kravprov_olasta_441')
 BEVIS_SOKVAG = re.compile(r'^[0-9a-f-]{36}/[0-9a-f-]{36}/(fore|efter)-(desktop|mobil)-(ljus|mork)\.png$')
 
 
@@ -358,6 +363,9 @@ WEBBLASARE_S = 60
 WEBBLASARE_UA = ('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 '
                  'Safari/537.36')
 WEBBLASARE_BUDGET_MS = 15000
+# Webbläsarens egen process (Playwright med verklig tidsbudget) och raden där den listar värdar som inte svarade.
+WEBBLASARE_SKRIPT = Path(__file__).resolve().with_name('webblasare_dom.py')
+SVARADE_INTE = 'ZEUS-SVARADE-INTE:'
 # Besöksraden går via Edge Function besok och kommer en stund efter provet.
 BESOK_VANTA_S = 60
 BESOK_INTERVALL_S = 10
@@ -594,7 +602,33 @@ def http_hamta(url, *, timeout=HTTP_S, max_bytes=1_000_000):
         return None, b''
 
 
-def webblasarprov(url, *, run=subprocess.run, binar=None, krav=None, hamta=http_hamta):
+def kor_processgrupp(args, *, capture_output=True, timeout=None, env=None):
+    """Som subprocess.run(capture_output=True), men i en egen processgrupp som dödas helt vid tidsgränsen, så att
+    varken Chrome eller Playwrights drivare blir kvar. Kastar subprocess.TimeoutExpired som subprocess.run."""
+    import signal
+    with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
+                          start_new_session=True) as proc:
+        try:
+            ut, fel = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+            proc.communicate()
+            raise
+    return subprocess.CompletedProcess(args, proc.returncode, ut, fel)
+
+
+def svarade_inte(logg):
+    """Värdarna som webblasare_dom.py rapporterade som obesvarade när tidsbudgeten tog slut."""
+    for rad in reversed(str(logg or '').splitlines()):
+        if rad.startswith(SVARADE_INTE):
+            return [v for v in rad[len(SVARADE_INTE):].split(',') if re.fullmatch(r'[A-Za-z0-9.-]{1,253}', v)][:10]
+    return []
+
+
+def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=http_hamta):
     """376: Chrome i körningen öppnar url, kör sidans skript (också zeus-besok.js) och läser den färdiga DOM:en.
     400: också sidans fakta (sidfakta), adressens HTTP-status och svaret från de API-sökvägar kraven nämner.
     Returnerar {'gick', 'priser', 'exempel', 'orsak', ...fakta}. Tom miljö (inga nycklar), bara projektets Vercel-adress."""
@@ -607,21 +641,25 @@ def webblasarprov(url, *, run=subprocess.run, binar=None, krav=None, hamta=http_
     if not binar:
         return nej('ingen webbläsare i körningen')
     with tempfile.TemporaryDirectory(prefix='zeus-leverans-', ignore_cleanup_errors=True) as tmp:
-        args = [binar, '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-                '--disable-extensions', f'--user-data-dir={tmp}/profil', f'--user-agent={WEBBLASARE_UA}',
-                '--enable-logging=stderr', '--v=0',
-                f'--virtual-time-budget={WEBBLASARE_BUDGET_MS}', '--dump-dom', url]
+        # En verklig tidsbudget (webblasare_dom.py): DOM:en läses när budgeten är slut, även om ett anrop väntar.
+        # Hela processgruppen har dessutom en hård gräns.
+        args = [sys.executable, str(WEBBLASARE_SKRIPT), binar, url, str(WEBBLASARE_BUDGET_MS), WEBBLASARE_UA]
         try:
             p = run(args, capture_output=True, timeout=WEBBLASARE_S,
                     env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': tmp})
         except (subprocess.TimeoutExpired, OSError):
             return nej('webbläsaren blev inte klar')
     dom = p.stdout.decode('utf-8', 'replace') if isinstance(p.stdout, bytes) else str(p.stdout or '')
-    if p.returncode != 0 or not dom.strip():
-        return nej(f'webbläsaren gav ingen sida (kod {p.returncode})')
     logg = p.stderr.decode('utf-8', 'replace') if isinstance(p.stderr, bytes) else str(getattr(p, 'stderr', '') or '')
+    vardar = svarade_inte(logg)
+    if vardar:
+        print(f'Webbläsarprovet: svarade inte inom {WEBBLASARE_BUDGET_MS // 1000} s: {", ".join(vardar)}',
+              file=sys.stderr)
+    obesvarade = f'; svarade inte: {", ".join(vardar)}'[:120] if vardar else ''
+    if p.returncode != 0 or not dom.strip():
+        return {**nej(f'webbläsaren gav ingen sida (kod {p.returncode}){obesvarade}'), 'svarade_inte': vardar}
     fakta = sidfakta(dom, logg, krav)
-    resultat = {'gick': True, **fakta,
+    resultat = {'gick': True, **fakta, 'svarade_inte': vardar,
                 'orsak': None if fakta['priser'] or krav is not None else 'inga priser på sidan'}
     if krav is not None:
         status, _ = hamta(bas.rstrip('/') + '/')
@@ -721,6 +759,9 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
             fakta = {k: resultat[k] for k in FAKTA_NYCKLAR if k in resultat}
             fakta['gick'] = gick
             fakta['exempel'] = [str(e)[:80] for e in (resultat.get('exempel') or []) if str(e).strip()][:5] if gick else []
+            from cloud import flodesprov as fpm  # 437 (lokal import: krockar inte med 435:s importrad)
+            if gick and fpm.floden(krav):  # 437: flödesproven, bara när databasen gav flöden (spärren på)
+                fakta.update(fpm.kor(url, krav, binar=bv.chrome(), ua=WEBBLASARE_UA))
             kv = db.rpc('zeus_projekt_innehallsprov_moln_400', {'p_order': order['order_id'], 'p_adress': url,
                                                                'p_fakta': fakta})
         return resultat, gick, kv
@@ -758,6 +799,9 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
     brister = (kvitto.get('innehall') or {}).get('brister') if isinstance(kvitto, dict) else None
     if gick and isinstance(brister, list) and brister:
         orsak = ' (provet: ' + '; '.join(str(b) for b in brister)[:200] + ')'
+    vardar = resultat.get('svarade_inte') if isinstance(resultat, dict) else None
+    if gick and isinstance(vardar, list) and vardar:
+        orsak += ' (svarade inte: ' + ', '.join(str(v) for v in vardar)[:120] + ')'
     return utfall('ofullstandig', f'leveranskvittot för {sha[:12]} på {url} är ofullständigt; saknas: {saknas}{orsak}',
                   'vercel_success', kvitto)
 
@@ -942,7 +986,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
               sandbox=pb.run_in_sandbox, run=subprocess.run, sleep=time.sleep, forbedom=None,
               bevis=bv.skarmdumpar, automerge=True, branch=None, github=None, vakt=None, orderfil_i_pr=True,
               ws_factory=pb.Arbetskatalog, tak_max_min=None, ci_timeout=CI_VANTA_S, prov=None, importkontext=None,
-              granskarfamiljer=None, publicering=None, granskning_rad=False):
+              granskarfamiljer=None, publicering=None, granskning_rad=False, betallank=None):
     """Hela ordern. Returnerar ett utfall {'steg', 'ok', 'text', ...}. Kastar ByggFel när ordern
     inte kunde lämnas in (då lämnas den tillbaka som planerad via uppdragets fel).
 
@@ -1054,12 +1098,38 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         # 211: självbygget har en egen, kort tidsgräns (arbetsflödet har 40 minuter totalt).
         tak = {**tak, 'min': min(float(tak.get('min') or tak_max_min), float(tak_max_min))}
     historik['tak'] = tak
+    # 435: låsta kravprov, bara i projektvägen och bara när databasen ger orderns krav (kravprov.aktiv på). Saknade
+    # prov skrivs av en annan familj än byggarens innan bygget, och proven körs på basen före bygget.
+    krav = None
+    if imp is None and automerge:
+        kp = kpm.hamta(db, order)
+        if kp is not None:
+            krav = kpm.Kravprov(kp, wt, sandbox).forbered(
+                vaxel_factory, granskarfamiljer, (order.get('bygg') or {}).get('leverantor'))
+            arbetsvagar.extend(krav.arbetsvagar())
+            historik['kravprov_fore'] = krav.fore
+    # H2: i projektvägen kör klar först npm test och orderns kravprov; rött nekar klar några gånger med utskriften.
+    provkontroll = None
+    if imp is None and automerge:
+        def provkontroll():
+            fel = [x for x in (pb.npm_prov(wt, sandbox), krav.forhand() if krav is not None else None) if x]
+            return '\n\n'.join(fel) or None
     byggare = vaxel_factory(order['klass'], 'zeus_projektbygge_v1')
     utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare, tak=tak, skydd=skydd,
-                     brief=order['brief'], journal=journal, importkontext=imp)
+                     brief=order['brief'], journal=journal, importkontext=imp, provkontroll=provkontroll,
+                     # 13/12: betallänken bara i projektvägen (inte import eller självbygge).
+                     betallank=betallank if imp is None and automerge else None)
     historik.update({'steg': utfall['varv'], 'verktyg': utfall.get('verktyg') or {},
                      'mjuk_varning': utfall.get('mjuk_varning')})
+    if utfall.get('prov_nekad'):
+        historik['prov_nekad'] = utfall['prov_nekad']
+    if utfall.get('prov_rott'):
+        historik['prov_rott'] = utfall['prov_rott']
     kostnad = utfall['kostnad_sek']
+    if krav is not None and krav.kostnad_sek:
+        # 441: kravprovsskribentens anrop ingår i orderns kostnad.
+        kostnad = round(kostnad + krav.kostnad_sek, 4)
+        historik['kravprov_kostnad_sek'] = krav.kostnad_sek
     if not utfall['klar']:
         if utfall.get('saknade_filer'):
             spara_felko_krav(db, order, base, utfall['saknade_filer'], i_basen)
@@ -1091,6 +1161,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     if not [e for e in entries if e[2] not in (pb.ORDERFIL, orderfil)]:
         raise pb.ByggFel('byggaren ändrade inga filer')
     pb.check_changes(entries, arbetsvagar)
+    if krav is not None:
+        # 435: proven är låsta, och orderns krav ska gå igenom utan att något krav som gick igenom tappas.
+        historik['kravprov'] = krav.kontrollera(entries)
     if vakt is not None:
         vakt([e[2] for e in entries])
     if not zeus_spar and [e for e in entries if e[2] in (pb.ORDERFIL, orderfil, journal)]:
@@ -1410,9 +1483,11 @@ def kor_korning(env=None, *, make_client=None, forbered, version):
                                 prompt_version=prompt_version)
             def forbedom(o, ws):
                 return fbm.forbedom(o, ws, vaxel_factory('klassa', fbm.PROMPT_VERSION), db)
+            betallank = pb.stripe_betallank(env['SUPABASE_URL'].strip(), env['SUPABASE_SERVICE_ROLE_KEY'].strip(),
+                                            order['task_id'])
             with tempfile.TemporaryDirectory(prefix='zeus-bygg-') as tmp:
                 res = run_order(order, db=db, vaxel_factory=vaxel_factory, workroot=tmp,
-                                run_id=run_id, forbedom=forbedom, **extra)
+                                run_id=run_id, forbedom=forbedom, betallank=betallank, **extra)
             if res.get('verifieringsarbete') == 'reservgranskare_saknas':
                 utfall, orsak, code = 'misslyckad', 'reservgranskare_saknas', 1
             db.avsluta_uppdrag(order['task_id'], code == 0, res['text'])
@@ -1432,7 +1507,10 @@ def kor_korning(env=None, *, make_client=None, forbered, version):
         except (pb.ByggFel, github_app.AppTokenError) as e:
             utfall, orsak, code = 'misslyckad', 'bygge_fel', 1
             db.avsluta_uppdrag(order['task_id'], False, f'Bygget stoppades: {e}')
-            forsok = ('stoppad' if str(e).startswith('Förbedömningen') else 'fel', f'Bygget stoppades: {e}', None)
+            # 441: ett kravprovsstopp sparas som försökets sammanfattning, så att zeus_kravprov_olasta_441 kan räkna
+            # stoppen per krav (felet själv sparas bara som felsignatur).
+            forsok = ('stoppad' if str(e).startswith('Förbedömningen') else 'fel', f'Bygget stoppades: {e}',
+                      str(e)[:500] if str(e).startswith('kravprov: ') else None)
             print(f'Bygget stoppades: {e}', file=sys.stderr)
     except Avbruten:
         utfall, orsak, code = 'avbruten', 'avbruten', 130

@@ -5,7 +5,8 @@
 # Z0 (Tobias 28/11 och 29/11): på en pull request körs kedjan dessutom bara med etiketten klar-for-merge, och aldrig om
 # när exakt samma träd redan har varit grönt med alla delar (scripts/ci_databas_behovs.py, vag och bevis).
 # Tobias 2026-12-08: etiketten gäller bara i händelsen labeled (en ny push efter etiketten kör inte kedjan), och kedjan
-# körs högst 3 gånger per PR; etiketten kedja-extra (bara Tobias) ger en körning till.
+# kördes högst 3 gånger per PR. Tobias 2026-12-09: repot är publikt och standardlöparna gratis, så taket är borttaget
+# (TAK = None i scripts/ci_databas_behovs.py; görs repot privat igen sätts TAK = 3). kedja-extra finns kvar för det läget.
 # Feature-brancher får samma kontroll via pull_request utan en blockerande dubblett.
 name: Kontrakt
 
@@ -402,7 +403,7 @@ jobs:
             echo "::error title=Databaskedjan väntar på klar-for-merge::Ändringen kräver databaskedjan, och den körs på en pull request bara när etiketten klar-for-merge sätts. En etikett som satt kvar från en tidigare head räknas inte. Inget prov har körts eller fallit. Ta bort och sätt etiketten när PR:en är klar, så körs kedjan på den här headen."
             exit 1
           elif [ "$VAG" = success ] && [ "$BEHOVS" = tak ] && [ "$DELAR" = skipped ]; then
-            echo "::error title=Databaskedjan har nått taket::Kedjan har redan körts 3 gånger på den här PR:en (Tobias 2026-12-08: högst 3 per PR). Inget prov har körts eller fallit. Tobias sätter etiketten kedja-extra för en körning till."
+            echo "::error title=Databaskedjan har nått taket::Kedjan har nått taket per PR (scripts/ci_databas_behovs.py TAK; inget tak sedan 2026-12-09 medan repot är publikt). Inget prov har körts eller fallit. Tobias sätter etiketten kedja-extra för en körning till."
             exit 1
           elif [ "$DELAR" = cancelled ] || [ "$VAG" = cancelled ]; then
             echo "::error title=Databaskedjan avbruten::Körningen avbröts innan kedjan var klar, vanligen för att en nyare push till PR:en ersatte den (cancel-in-progress). Det säger inget om proven; kedjan är bara inte grön på den här headen. Se körningen för den nya headen, och delarnas loggar om någon del hann bli röd före avbrottet."

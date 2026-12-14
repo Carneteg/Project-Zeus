@@ -43,7 +43,9 @@ def prova(kandidat, motprov):
         sql((TESTER / "supabase_stubs.sql").read_text())
         ordning = subprocess.check_output([sys.executable, "-I", str(TESTER / "x7_lage.py"),
                                            "ordning", str(REPO)], text=True)
-        vantande = json.loads((REPO / "supabase/migrations/STATUS.json").read_text())["ej_i_drift"]
+        sys.path.insert(0, str(REPO / "scripts"))
+        import migrationsstatus  # STATUS.json plus supabase/migrations/vantar/NNN.json
+        vantande = migrationsstatus.las(REPO)["ej_i_drift"]
         bas = ["set client_min_messages=warning;"]
         for rad in ordning.splitlines():
             if rad == "-":

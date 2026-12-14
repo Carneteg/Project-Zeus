@@ -1,0 +1,16 @@
+{
+  "id": "claude-agarbeslut-regel-20261212",
+  "vad": "Skriv om AGENTS.md-regeln om att föra in Tobias ja i AGARBESLUT, nu när filen ligger i Carneteg/Zeus-private (Tobias 2026-12-12 \"japp\").",
+  "kedjesteg": "Styrning (styrfil)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "reserverad",
+  "skrivomrade": "AGENTS.md (kanon punkt 5, regel 6 och 7)",
+  "klart": "Mergad av Tobias.",
+  "beroenden": [],
+  "kraver_tobias": "Ja: AGENTS.md är en styrfil.",
+  "lage": "Byggd 2026-12-12 på grenen claude/agarbeslut-regel.",
+  "gren": "claude/agarbeslut-regel",
+  "pr": 1536
+}

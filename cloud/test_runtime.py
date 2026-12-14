@@ -156,6 +156,13 @@ class RuntimeTests(unittest.TestCase):
             f'[TEXTLÄGE] [KLASS:skriva] [PROJEKTLEDARE {b}] [KRITISK] Nästa handling.': b,
             f'[TEXTLÄGE] [SYSTEMKARTA] IDE {ide} Rita kartan.': ide,
             f'[TEXTLÄGE] [SYSTEMKARTA] {a} Rita projektets karta.': a,
+            f'[TEXTLÄGE] [KLASS:skriva] [ROLL:pm {b}] Rollpaket (styrkontrakt, sha256 {"0" * 64}):\nSkriv förslaget.': b,
+            f'[TEXTLÄGE] [KLASS:granska] [ROLL:qa {a}] [FAMILJ:openai,google] Rollpaket.': a,
+            f'[TEXTLÄGE] [KLASS:skriva] [ROLL:supportagent {a}] Svara kunden.': a,
+            f'[TEXTLÄGE] [KLASS:skriva] [ROLL:PM {a}] Versaler är inget rollhuvud.': None,
+            f'[TEXTLÄGE] [KLASS:skriva] [ROLL:pm {a[:-1]}] Kort id.': None,
+            f'[TEXTLÄGE] [UTREDNING x] [ROLL:pm {a}] Annat uppdrag först.': None,
+            f'Skriv [ROLL:pm {a}] i texten.': None,
             '[TEXTLÄGE] Skriv en Zeus-not.': None,
             f'[TEXTLÄGE] [KLASS:skriva] [UTREDNING {a}] Utred incidenten.': None,
             f'[TEXTLÄGE] [UTREDNING x] [BYGGPLAN {a}] Utred byggplanen.': None,
@@ -176,7 +183,24 @@ class RuntimeTests(unittest.TestCase):
                     self.assertNotIn('ZEUS CONTEXT', tillagg)
                     self.assertNotIn('Denna brief gäller', tillagg)
                     self.assertNotIn('Zeus-noter', tillagg)
-                    self.assertIn(m.PROJEKTBUNDET_BESKED.format(id=pid), tillagg)
+                    # Rolluppdrag får en egen avgränsning med leverans genom finish_task, övriga samma som förut.
+                    traff = m.PROJEKTBUNDET_MAL.match(original_goal)
+                    rolluppdrag = bool(traff and traff.group(3))
+                    besked = m.ROLL_BESKED if rolluppdrag else m.PROJEKTBUNDET_BESKED
+                    self.assertIn(besked.format(id=pid), tillagg)
+                    if rolluppdrag:
+                        self.assertIn('finish_task', tillagg)
+                        self.assertIn('```json', tillagg)
+                        self.assertNotIn('uppdragets verktyg', tillagg)
+                        # Rollneutralt: ingen uppmaning att anta och ingen pm-specifik form eller ägargodkännande,
+                        # så att QA:s och supportens egna regler för saknade uppgifter gäller.
+                        for ord_ in ('antagande', 'en mening', 'ägaren'):
+                            self.assertNotIn(ord_, tillagg)
+                        # H5 F5: rollpaketet är inget styrkontrakt (247); texten säger vad det är.
+                        self.assertNotIn('styrkontrakt', tillagg)
+                        self.assertIn('Rollpaketet överst kommer från Zeus databas, med sin sha256', tillagg)
+                    else:
+                        self.assertNotIn(m.ROLL_BESKED.format(id=pid), tillagg)
                     for annat in {a, b, ide} - {pid}:
                         self.assertNotIn(annat, tillagg)
                 else:

@@ -147,7 +147,7 @@ async function tradSkriv({rpc,args,argsSchema,svarSchema,fraga,kontroll,klart}){
   if(tradSparr(r.error)){tradMeddelande=String(r.error.message).replace(/^.*zeus_(spärr|konflikt):\s*/,'');return null;}
   if(r.error&&tradSaknas(r.error)&&!r.data){tradMeddelande=TRAD_EJ_DRIFT+'. Inget skickades.';return null;}
   if(r.error||!schemaCheck(svarSchema,r.data)||!kontroll(r.data))throw new Error('obekräftat');
-  tradMeddelande=klart;return r.data;
+  tradMeddelande=typeof klart==='function'?klart(r.data):klart;return r.data;
  }catch{tradOsaker.add(id);tradMeddelande=TRAD_OBEKRAFTAT;return null;}
  finally{tradUpptagen=false;if(tradProjektId===id)tradRita();}
 }
@@ -192,8 +192,10 @@ async function tradFormular(form){
    :lage==='planera'?'Be Zeus planera i '+t.titel+'?\n\n"'+text+'"\n\nEtt planeringsuppdrag startas (kostar pengar). Planförslaget kommer som en fråga i beslutskön; inget byggs förrän du säger ja.':null;
   const svar=await tradSkriv({rpc:'zeus_trad_skicka',args,argsSchema:TRAD_V3.skickaArgs,svarSchema:TRAD_V3.skickaSvar,fraga,
    kontroll:s=>s.trad_id===t.trad_id&&s.project_id===tradProjektId&&s.lage===lage&&s.ny===true
-    &&(lage==='bestall'?s.tillagg_id!==null&&s.status==='skickat':lage==='planera'?s.task_id!==null&&s.status==='skickat':s.status==='vantar_svar'),
-   klart:lage==='bestall'?'Beställningen är mottagen. Uppdraget och kostnaden syns här när Zeus börjar.':lage==='planera'?'Planeringen har startat. Förslaget kommer i beslutskön.':'Frågan är sparad.'});
+    &&(lage==='bestall'?s.tillagg_id!==null&&s.status==='skickat':lage==='planera'?s.tillagg_id===null&&s.status==='skickat':s.status==='vantar_svar'),
+   klart:lage==='bestall'?'Beställningen är mottagen. Uppdraget och kostnaden syns här när Zeus börjar.':lage==='planera'?s=>s.task_id===null
+    ?'Meddelandet är sparat. Planeringsuppdraget lades inte. Kontrollera produktförslaget och projektets spärrar.'
+    :'Planeringen har startat. Förslaget kommer i beslutskön.':'Frågan är sparad.'});
   if(!svar)return false;
   if(lage==='fraga'||lage==='felsok')await tradDialog(t,text,svar.meddelande_id,'trad.'+svar.meddelande_id);
   else await ritaArbTradar(tradProjektId);

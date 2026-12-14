@@ -121,7 +121,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "a51ad81fe4b760452cf6b82ac88462f4299e43e7d13b17ae9cabe9581049cfc2",
+    "installningar.json": "1c9c5ed78fa4b53f72368a65536a846a0474d49db7d8f9b6c275b5854f88d930",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -275,7 +275,7 @@ CHECKSUMS = {
     "rpc/zeus_modell_budget_satt.args.schema.json": "d3a8c08c4664d0478bd9e942e36b62cab618d10fd385f5e5b3403e325943fe71",
     "rpc/zeus_modell_budget_satt.response.schema.json": "9192c093c7eb1e4bb82e174c8b813bd7d265406d584b63faf0e8ded006774285",
     "views/zeus_modell_budget_status.row.schema.json": "0679c3141a2203a8c7613eb6b2494db54545d88c12796beca9b8a881d27ff5ad",
-    "sites-access.json": "e750bce080067b67ff197ed1c9e5d929fb459f931e718eefd650d2d44b5d1917",
+    "sites-access.json": "fc22527cca2f3c5d7b45b5ec2219153a1745c793e41ba8021fb748a2e5ac67d4",
     "rpc/zeus_byggplan_sparra.args.schema.json": "bd4fa245b110689724cc957b713affe289e55569284334aa5f322d2c0c89bdb2",
     "rpc/zeus_byggplan_sparra.response.schema.json": "0edc13466cfa244d5119467c05f7a41341b2def72bb3cfc5a9dac1e03555f4bb",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
@@ -1743,6 +1743,7 @@ class Installningar(unittest.TestCase):
                 "migration 252", "migration 240", "migration 261", "migration 262", "migration 286", "migration 306",
                 "migration 335", "migration 341", "migration 343", "migration 363", "migration 364", "migration 377",
                 "migration 403", "migration 415", "migration 416", "migration 417", "migration 428", "migration 431", "migration 436",
+                "migration 434", "migration 435", "migration 437", "migration 443", "migration 444", "migration 450",
             ))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
@@ -1822,7 +1823,12 @@ class Rattigheter(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        # STATUS.json plus de väntande filerna i supabase/migrations/vantar (scripts/migrationsstatus.py).
+        import sys
+        sys.path.insert(0, str(REPO / "scripts"))
+        import migrationsstatus
+        status = migrationsstatus.las(REPO)
+        cls.vantar = migrationsstatus.vantande_filer(REPO)
         cls.i_drift = set(status["i_drift"])
         cls.ej_i_drift = set(status["ej_i_drift"])
         cls.files = {p.name[:3]: p.read_text(encoding="utf-8") for p in sorted(MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql"))}
@@ -1867,7 +1873,11 @@ class Rattigheter(unittest.TestCase):
 
     def test_every_migration_from_033_has_a_status(self):
         unknown = sorted(n for n in self.files if n >= "033" and n not in self.i_drift | self.ej_i_drift)
-        self.assertEqual(unknown, [], "migration saknas i supabase/migrations/STATUS.json")
+        self.assertEqual(unknown, [], "migration saknas i supabase/migrations/STATUS.json och i supabase/migrations/vantar")
+
+    def test_varje_vantande_fil_har_sin_migration(self):
+        """supabase/migrations/vantar/NNN.json bara för ett nummer som har filen NNN_*.sql."""
+        self.assertEqual(sorted(n for n in self.vantar if n not in self.files), [])
 
     def test_secret_vaxel_and_guard_functions_closed_for_browser_roles(self):
         """Ingen funktion som läser hemligheter, ingen zeus_vaxel_*/zeus_edge_*
@@ -2056,11 +2066,12 @@ class Instruktionsfilerna(unittest.TestCase):
     """Filerna som molnexekveraren läser (granskningen B3, 2026-10-12): korta
     nog och bara om Zeus (isoleringen i spec 3)."""
 
-    FILER = ("docs/SAMARBETE.md", "CLAUDE.md", "docs/LESSONS.md", "docs/BOARD_OS.md", "docs/ROADMAP.md", "docs/TODO.md")
+    FILER = ("docs/SAMARBETE.md", "CLAUDE.md", "docs/LESSONS.md", "docs/ROADMAP.md", "docs/TODO.md")
+    # docs/BOARD_OS.md ligger sedan 2026-12-10 i Carneteg/Zeus-private (Tobias beslut) och prövas inte här.
 
     def test_samarbete_is_well_below_the_cloud_limit(self):
         size = len((REPO / "docs" / "SAMARBETE.md").read_text(encoding="utf-8"))
-        self.assertLess(size, 60000, "SAMARBETE.md är för lång: flytta hela dagar till docs/samarbete/arkiv/")
+        self.assertLess(size, 60000, "SAMARBETE.md är för lång: flytta hela dagar till docs/samarbete/arkiv/ i Carneteg/Zeus-private")
 
     def test_no_notes_from_other_projects(self):
         for rel in self.FILER:

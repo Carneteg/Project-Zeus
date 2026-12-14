@@ -5,12 +5,14 @@
   "byggare": "claude",
   "granskare": "fristående granskare på exakt head",
   "reserv": "codex",
-  "status": "bygge",
+  "status": "mergad",
   "skrivomrade": ".github/workflows/kontrakt.yml, tests/db/selftest.sh, scripts/agarbeslut_verkstall.py (NATT_JOBB), scripts/ci_databas_behovs.py (radhänvisningar), tests/test_ci_databas_behovs.py, tests/test_agarbeslut.py, tests/test_auto_merge.py, docs/zeus/CI.md, docs/zeus/CI-BASBILD.md, docs/zeus/reservationer/uppdrag/claude-ci-basbild-20261208.json (ny)",
   "klart": "Kedjan grön på PR:en med återställda delar, mergad, och delarnas minuter mätta efter.",
-  "beroenden": ["claude-ci-kostnad-kedjan-20261208"],
+  "beroenden": [
+    "claude-ci-kostnad-kedjan-20261208"
+  ],
   "kraver_tobias": "Ja: merge (kontrakt.yml är C-listad). Tobias valde 2026-12-08 \"Ja, bygg basbilden\".",
-  "lage": "Byggs 2026-12-08.",
+  "lage": "Mergad 2026-12-08 19:26 UTC av Tobias (squash 6314853b).",
   "gren": "claude/ci-basbild",
-  "pr": null
+  "pr": 1436
 }

@@ -4,5 +4,5 @@
   "gren": "claude/426-teknisk-plan-auto",
   "pr": null,
   "syfte": "En plan som bara läggs om av tekniska skäl godkänns av Zeus själv inom samma mål, samma acceptanskrav och inte högre kostnad (ägarens beslut 2026-12-07: \"Ja, inom budget och mål (Recommended)\"), och tekniska utredningar går till projektledaren i stället för till ägaren (\"Tekniska utredningar till Zeus (Recommended)\"). Ny trigger på plankortet (efter 408) med en deterministisk jämförelse i SQL och 189:s befintliga godkännandeväg; 269:s ägarfråga får en överlämning till projektledaren (390:s väg) före kortet. Ersätter zeus_utredning_agarfraga_269 och 335:s självtest med md5-kontroll. Driftordning efter 424 och 425. Kräver Tobias drift-ja. Delade filer: supabase/migrations/STATUS.json, tests/db/selftest.sh och docs/zeus/CI.md.",
-  "status": "reserverad"
+  "status": "i_drift"
 }
