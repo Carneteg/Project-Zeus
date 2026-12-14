@@ -97,8 +97,8 @@ class Migration457(unittest.TestCase):
         self.assertIn("foreach kropp in array array[c_a, c_a, r_c, r_c] loop", SQL)
 
     def test_listorna(self):
-        self.assertIn("457", STATUS["ej_i_drift"])
-        self.assertNotIn("457", STATUS["i_drift"])
+        self.assertIn("457", STATUS["i_drift"])
+        self.assertNotIn("457", STATUS["ej_i_drift"])
         ordning = STATUS["driftordning"]["457"]
         self.assertIn("väntat 4/4", ordning)
         self.assertIn("C-listad", ordning)
