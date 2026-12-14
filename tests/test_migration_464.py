@@ -1,5 +1,6 @@
 """P0.4 – Gemensam låsordning för stoppvakten och 261. Beteendeprovet körs i produktforslag_433.sh."""
 import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -41,3 +42,12 @@ class TestMigration464(unittest.TestCase):
         self.assertIn("464", migrationsstatus.las()["driftordning"])
         self.assertIn(NAME, (ROOT / "tests/db/selftest.sh").read_text())
         self.assertIn("nattprov_464_stoppvakt.sh", (ROOT / "tests/db/produktforslag_433.sh").read_text())
+
+    def test_x7_order(self):
+        order = subprocess.check_output(
+            [sys.executable, "-I", str(ROOT / "tests/db/x7_lage.py"), "ordning", str(ROOT)], text=True
+        ).splitlines()
+        self.assertLess(order.index("supabase/migrations/447_baslinje_nekad.sql"),
+                        order.index("supabase/migrations/456_projektlardomar.sql"))
+        self.assertLess(order.index("supabase/migrations/456_projektlardomar.sql"),
+                        order.index("supabase/migrations/" + NAME))
