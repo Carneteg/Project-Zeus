@@ -1,0 +1,17 @@
+{
+  "id": "codex-pr1421-integration-20261214",
+  "vad": "Integrera #1421 mot aktuell main och verifiera projektledarens förslagskontroll.",
+  "kedjesteg": "C7 steg 2",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "arende": 1421,
+  "status": "pågår",
+  "skrivomrade": "desktop_agent_v1_2.py och worker_v1_2.py (endast #1421:s projektledarbindning och förslagskontroll), tests/test_vaxel_klient.py, tests/test_kritisk_planering_363.py, docs/zeus/overlamning/codex-projektledare-verkstall.md och denna reservationsrad.",
+  "klart": "Förslaget granskas före databasens beslut; projekt-/uppdragsbindning och vanliga leveranskrav bevaras; CI och fristående granskning gäller exakt head.",
+  "beroenden": "main 766f6d63b5e976a5ba43e4a8e48b6f24e7097bc9. Befintlig #1421 integreras utan historikomskrivning.",
+  "kraver_tobias": "Inget nytt för den tekniska rättningen; affärsbeslut och övriga ägargrindar består.",
+  "lage": "Samordnat i #143. Inga nya migrationer, kostnader eller driftändringar.",
+  "gren": "codex/390-granska-internt-forslag",
+  "pr": 1421
+}
