@@ -1827,7 +1827,7 @@ a.rk-belagg{color:var(--lank)}
    https://claude.ai/artifact/8GCYY2BQMUpYgGXito67HR, förebild PandaOS): mjukt ljust standard som inte sticker i
    ögonen, dämpat mörkt, glasytor med djup och skugga, färgmönster i bakgrunden och liv i små rörelser.
    Lagret ligger sist och ändrar bara utseendet: inga element, rutter eller data. Textfärgerna (--text, --dampad,
-   --du, --fel, --ok …) behålls, så kontrastprovet i test-v3-design.cjs gäller oförändrat. */
+   --du, --fel, --ok …) behålls. Knapparnas vita text mot gradienten mäts i test-v3-produkt.cjs. */
 :root{
  --bg:light-dark(#eef0fa,#10131f);
  --yta:light-dark(#ffffff,#181d2e);
@@ -1836,15 +1836,20 @@ a.rk-belagg{color:var(--lank)}
  --sidofalt:light-dark(rgba(255,255,255,.62),rgba(20,24,38,.72));
  --ay-glas:light-dark(rgba(255,255,255,.72),rgba(28,33,52,.66));
  --ay-glas-kant:light-dark(rgba(255,255,255,.9),rgba(255,255,255,.07));
- --ay-skugga:light-dark(0 1px 2px rgba(40,48,110,.06),0 1px 2px rgba(0,0,0,.3));
- --ay-skugga-2:light-dark(0 10px 30px -12px rgba(60,70,160,.22),0 14px 34px -14px rgba(0,0,0,.6));
+ /* light-dark() tar bara färger, så skuggornas färg står i egna variabler. */
+ --ay-skugga-farg:light-dark(rgba(40,48,110,.07),rgba(0,0,0,.32));
+ --ay-skugga-farg-2:light-dark(rgba(60,70,160,.22),rgba(0,0,0,.6));
+ --ay-skugga:0 1px 2px var(--ay-skugga-farg);
+ --ay-skugga-2:0 12px 32px -13px var(--ay-skugga-farg-2);
  --ay-accent:light-dark(#3d5bf0,#8ea2ff);
  --ay-accent-2:light-dark(#7b61ff,#a993ff);
  --ay-glod-1:light-dark(rgba(124,140,255,.30),rgba(110,90,255,.20));
  --ay-glod-2:light-dark(rgba(180,150,255,.26),rgba(40,160,200,.12));
  --ay-glod-3:light-dark(rgba(255,190,160,.22),rgba(120,70,200,.14));
  --fk-lila:light-dark(#4b4fd6,#b4a1ff);
- --fk-knapp:light-dark(#4553e6,#6a6ff0);
+ /* Vit knapptext mot hela gradienten: minst 5,5 i båda teman (test-v3-produkt.cjs mäter). */
+ --fk-knapp:light-dark(#4553e6,#4a50d6);
+ --ay-knapp-2:light-dark(#6a4fe0,#6a48d0);
 }
 body{
  background-color:var(--bg);
@@ -1882,7 +1887,7 @@ body{
 /* Knappar: mjuk gradient för vanliga åtgärder (samma val som förenkladens lila knapp). */
 button:where(:not([aria-pressed],[aria-selected],[aria-expanded],.farlig,.ja,.auk)),button.primar,
 details>summary:is(.primar,:has(~ form,~ fieldset,~ .ma-form)){
- background:linear-gradient(135deg,var(--fk-knapp),var(--ay-accent-2));
+ background:linear-gradient(135deg,var(--fk-knapp),var(--ay-knapp-2));
  box-shadow:0 6px 16px -8px color-mix(in srgb,var(--fk-knapp) 70%,transparent)
 }
 button,summary.primar,input,textarea,select{border-radius:10px}
@@ -16798,7 +16803,8 @@ async function produktFyll(){
   const pid=el.dataset.produktPlats,rad=m?.get(pid);
   el.innerHTML=rad?.url
    ?'<button type="button" class="produkt-knapp" data-produkt-oppna="'+esc(pid)+'">Öppna produkten <span aria-hidden="true">↗</span></button>'
-   :'<span class="produkt-knapp" role="note" aria-disabled="true">'+(m?'Ingen produkt än':'Produktens adress okänd')+'</span>';
+   // Ingen produkt än bara när projektets rad är läst och saknar adress; saknas raden är adressen okänd.
+   :'<span class="produkt-knapp" role="note" aria-disabled="true">'+(rad?'Ingen produkt än':'Produktens adress okänd')+'</span>';
  }
 }
 function produktDialog(pid){

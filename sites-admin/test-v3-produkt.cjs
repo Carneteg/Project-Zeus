@@ -57,5 +57,25 @@ assert.ok(!ctx.plats('"><script>').includes('<script>'));
   platser.length = 0; platser.push(ny(P1));
   await ctx.fyll();
   assert.match(platser[0].innerHTML, /Produktens adress okänd/);
+  // 6. Projekt som saknas i den lästa vyn: adressen är okänd, inte "ingen produkt".
+  ctx.nollstall();
+  ctx.lasVyStub(async () => [{ project_id: P2, projekt: 'Pant', url: null }]);
+  platser.length = 0; platser.push(ny(P1));
+  await ctx.fyll();
+  assert.match(platser[0].innerHTML, /Produktens adress okänd/);
+  // 7. Vit knapptext mot knappgradienten i 12-arbetsyta.css: minst 4,5 längs hela gradienten i båda teman.
+  const css = fs.readFileSync(path.join(__dirname, 'v3/src/css/12-arbetsyta.css'), 'utf8');
+  const par = namn => { const m = new RegExp('--' + namn + ':light-dark\\((#[0-9a-f]{6}),(#[0-9a-f]{6})\\)').exec(css); assert.ok(m, namn); return [m[1], m[2]]; };
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const lum = c => { const l = c.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; };
+  const [a1, a2] = par('fk-knapp'), [b1, b2] = par('ay-knapp-2');
+  assert.match(css, /linear-gradient\(135deg,var\(--fk-knapp\),var\(--ay-knapp-2\)\)/);
+  for (const [x, y] of [[a1, b1], [a2, b2]]) for (let t = 0; t <= 1; t += 0.1) {
+    const c = rgb(x).map((v, i) => v + (rgb(y)[i] - v) * t);
+    const k = 1.05 / (lum(c) + 0.05);
+    assert.ok(k >= 4.5, 'kontrast ' + k.toFixed(2) + ' mellan ' + x + ' och ' + y);
+  }
+  // 8. light-dark() bär bara färger: skuggvärden får inte stå i light-dark().
+  assert.doesNotMatch(css, /light-dark\(0 /);
   console.log('test-v3-produkt: OK');
 })().catch(e => { console.error(e); process.exit(1); });

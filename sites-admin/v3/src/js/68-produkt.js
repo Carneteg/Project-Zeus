@@ -32,7 +32,8 @@ async function produktFyll(){
   const pid=el.dataset.produktPlats,rad=m?.get(pid);
   el.innerHTML=rad?.url
    ?'<button type="button" class="produkt-knapp" data-produkt-oppna="'+esc(pid)+'">Öppna produkten <span aria-hidden="true">↗</span></button>'
-   :'<span class="produkt-knapp" role="note" aria-disabled="true">'+(m?'Ingen produkt än':'Produktens adress okänd')+'</span>';
+   // Ingen produkt än bara när projektets rad är läst och saknar adress; saknas raden är adressen okänd.
+   :'<span class="produkt-knapp" role="note" aria-disabled="true">'+(rad?'Ingen produkt än':'Produktens adress okänd')+'</span>';
  }
 }
 function produktDialog(pid){
