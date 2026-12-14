@@ -40,11 +40,12 @@ class MissionControl(unittest.TestCase):
         return p, fel
 
     def test_kort_ar_glas_i_morkt_tema_och_skalet_ar_platt(self):
-        # Provnamnet och båda temafallen bevaras. 12 november ersätter glas med platta kort.
+        # Provnamnet och båda temafallen bevaras. 12 november ersatte glas med platta kort; arbetsytan
+        # (Tobias 2026-12-14, mockupen med PandaOS som förebild, 12-arbetsyta.css) gör korten till glas i båda teman.
         for tema in ("dark", "light"):
             p, fel = self._sida(HEM, tema)
             bf = p.eval_on_selector(".kort", "e => getComputedStyle(e).backdropFilter")
-            self.assertIn(bf, ("none", "blur(0px)"), f"kort är platta i {tema} enligt referensen från 12 november ({bf})")
+            self.assertTrue(bf.startswith("blur("), f"kort är glas i {tema} enligt arbetsytan 2026-12-14 ({bf})")
             for sel in (".meny", ".topp"):
                 bf = p.eval_on_selector(sel, "e => getComputedStyle(e).backdropFilter")
                 self.assertEqual(bf, "none", f"{sel} är platt i {tema} enligt designstudien ({bf})")

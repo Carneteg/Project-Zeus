@@ -103,8 +103,11 @@ function ritaMeny(aktiv){
  const omrade=menyOmrade(aktiv);
  // Idag bär antalet beslut som väntar på dig (källan zeus_agarlage, 37-agarlage.js; 41c-vantar.js ritar det).
  const lank=(id,namn,ikon,farg)=>'<a class="niva-'+RUTT[id].niva+' meny-val '+farg+(omrade===id?' aktiv-grupp':'')+'" href="#'+id+'"'+(aktiv.id===id?' aria-current="page"':'')+'><span class="meny-ikon" aria-hidden="true">'+ikon+'</span><span>'+namn+'</span>'+(id==='idag'&&typeof vantarAntalHtml==='function'?vantarAntalHtml():'')+'</a>';
- $('meny').innerHTML='<p class="meny-rubrik arbetsyta">Arbetsyta</p><div class="meny-primar">'
-  +lank('idag','Idag','⚑','orange')+lank('portfolj','Projekt','▦','gron')+lank('ekonomi','Ekonomi','↗','cyan')+lank('teknik','Teknik','⚙','violett')+'</div>';
+ // Arbetsytan (steg 2, Tobias 2026-12-14): Zeus-nivån överst och projekten som träd under (69-meny-trad.js).
+ $('meny').innerHTML='<p class="meny-rubrik arbetsyta">Zeus · hela portföljen</p><div class="meny-primar">'
+  +lank('idag','Idag','⚑','orange')+lank('portfolj','Projekt','▦','gron')+lank('ekonomi','Ekonomi','↗','cyan')+lank('teknik','Teknik','⚙','violett')+'</div>'
+  +'<p class="meny-rubrik meny-trad-rubrik">Projekt</p><div id="menyProjekt" class="meny-trad"></div>';
+ if(typeof menyTradRita==='function')menyTradRita(aktiv);
  const sekundar=$('sekunderMeny');
  if(sekundar){
   let rader=[],html=null;

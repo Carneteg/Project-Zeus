@@ -1,0 +1,16 @@
+{
+  "id": "claude-arbetsyta-design-20261214",
+  "vad": "Kommandobryggan i den design Tobias godkände 2026-12-14 (mockupen med PandaOS som förebild): steg 1 är utseendet (mjukt ljust standard, dämpat mörkt, glasytor, mönster i bakgrunden, puls) och knappen Öppna produkten per projekt. Steg 2 i samma PR: sidomenyn som träd med Zeus-nivån och projekten (projektkolumnen #1091 döljs). Senare steg: Idag med levande agentkarta, övriga sidor.",
+  "kedjesteg": "Tobias 2026-12-14 12:35 UTC \"bra, kör på!\" på mockupen; 01:34 UTC \"Kommandobryggan skall få en knapp som öppnar varje projekts produkt\"",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "sites-admin/v3/src/css/12-arbetsyta.css (ny), sites-admin/v3/src/js/68-produkt.js (ny), sites-admin/v3/src/js/69-meny-trad.js (ny), sites-admin/v3/src/layout.html (en stilrad), sites-admin/v3/src/js/10-rutter.js (ritaMeny), sites-admin/v3/src/js/63-projektsidor.js (knappens plats i projekthuvudet, prRailRita ritar trädet), sites-admin/v3/src/js/66-idag.js (knappens plats i projektlistan), sites-admin/test-v3-produkt.cjs (ny), sites-admin/test-v3-meny-trad.cjs (ny), tests/test_cockpit_live.py (knappfärgen), tests/test_mission_control.py (glaskort), tests/test_projekt_rail_overlap.py (sidomenyn), .github/workflows/kontrakt.yml (provrader), sites-admin/v3/index.html och sites-admin/index.html (byggda), denna fil. Rör inte Codex område (40-hem.js, 40b-hem-*.js, 59f-baslinje.js).",
+  "klart": "PR mergad, Kommandobryggan visar det nya utseendet och knappen Öppna produkten öppnar produktens publicerade adress.",
+  "beroenden": [],
+  "kraver_tobias": "Nej: ingen migration, ingen styrfil. Adminingång och testläge i produkterna byggs av Zeus i respektive projekt.",
+  "lage": "Påbörjad 2026-12-14 12:40 UTC.",
+  "gren": "claude/project-thread-4ph3w6",
+  "pr": 1580
+}

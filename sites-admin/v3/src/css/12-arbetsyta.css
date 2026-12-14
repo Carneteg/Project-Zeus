@@ -1,0 +1,122 @@
+/* Arbetsyta (Tobias 2026-12-14 12:35 "bra, kör på!" på mockupen
+   https://claude.ai/artifact/8GCYY2BQMUpYgGXito67HR, förebild PandaOS): mjukt ljust standard som inte sticker i
+   ögonen, dämpat mörkt, glasytor med djup och skugga, färgmönster i bakgrunden och liv i små rörelser.
+   Lagret ligger sist och ändrar bara utseendet: inga element, rutter eller data. Textfärgerna (--text, --dampad,
+   --du, --fel, --ok …) behålls. Knapparnas vita text mot gradienten mäts i test-v3-produkt.cjs. */
+:root{
+ --bg:light-dark(#eef0fa,#10131f);
+ --yta:light-dark(#ffffff,#181d2e);
+ --yta-2:light-dark(#f1f2fb,#20263a);
+ --kant:light-dark(#dfe2f1,#2a3148);
+ --sidofalt:light-dark(rgba(255,255,255,.62),rgba(20,24,38,.72));
+ --ay-glas:light-dark(rgba(255,255,255,.72),rgba(28,33,52,.66));
+ --ay-glas-kant:light-dark(rgba(255,255,255,.9),rgba(255,255,255,.07));
+ /* light-dark() tar bara färger, så skuggornas färg står i egna variabler. */
+ --ay-skugga-farg:light-dark(rgba(40,48,110,.07),rgba(0,0,0,.32));
+ --ay-skugga-farg-2:light-dark(rgba(60,70,160,.22),rgba(0,0,0,.6));
+ --ay-skugga:0 1px 2px var(--ay-skugga-farg);
+ --ay-skugga-2:0 12px 32px -13px var(--ay-skugga-farg-2);
+ --ay-accent:light-dark(#3d5bf0,#8ea2ff);
+ --ay-accent-2:light-dark(#7b61ff,#a993ff);
+ --ay-glod-1:light-dark(rgba(124,140,255,.30),rgba(110,90,255,.20));
+ --ay-glod-2:light-dark(rgba(180,150,255,.26),rgba(40,160,200,.12));
+ --ay-glod-3:light-dark(rgba(255,190,160,.22),rgba(120,70,200,.14));
+ --fk-lila:light-dark(#4b4fd6,#b4a1ff);
+ /* Vit knapptext mot hela gradienten: minst 5,5 i båda teman (test-v3-produkt.cjs mäter). */
+ --fk-knapp:light-dark(#4553e6,#4a50d6);
+ --ay-knapp-2:light-dark(#6a4fe0,#6a48d0);
+}
+body{
+ background-color:var(--bg);
+ background-image:
+  radial-gradient(900px 600px at 8% -5%,var(--ay-glod-1),transparent 62%),
+  radial-gradient(800px 600px at 100% 8%,var(--ay-glod-2),transparent 60%),
+  radial-gradient(900px 700px at 70% 110%,var(--ay-glod-3),transparent 60%),
+  radial-gradient(circle at 1px 1px,light-dark(rgba(70,80,160,.07),rgba(255,255,255,.035)) 1px,transparent 1.5px);
+ background-size:auto,auto,auto,22px 22px;
+ background-attachment:fixed;
+}
+/* Sidomenyn och toppen: glas över bakgrunden. */
+.sidofalt,.projekt-rail{
+ background:var(--sidofalt);border-right:1px solid var(--ay-glas-kant);
+ backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2)
+}
+.topp{background:transparent}
+.meny .meny-val{border-radius:12px;transition:background var(--snabb),color var(--snabb),box-shadow var(--snabb)}
+.meny .meny-val:hover{background:color-mix(in srgb,var(--ay-accent) 8%,transparent)}
+.meny a.meny-val.aktiv-grupp,.meny a.meny-val[aria-current="page"]{
+ background:light-dark(rgba(255,255,255,.95),rgba(142,162,255,.14));color:var(--fk-lila);
+ box-shadow:var(--ay-skugga),var(--ay-skugga-2)
+}
+.sekunder-meny a{border-radius:10px}
+.sekunder-meny a[aria-current="page"]{background:light-dark(#ffffff,rgba(142,162,255,.14));box-shadow:var(--ay-skugga)}
+.pr-rail-rad{border-radius:14px}
+.pr-rail-rad[aria-current="page"]{background:light-dark(#ffffff,rgba(142,162,255,.14));border-color:var(--ay-glas-kant);box-shadow:var(--ay-skugga),var(--ay-skugga-2)}
+/* Kort: glas, mjuka hörn och skugga med djup. */
+.kort,.siffra,.projektkort,#ckSkal.ck-modern .ck-map-panel{
+ background:var(--ay-glas);border:1px solid var(--ay-glas-kant);border-radius:18px;
+ box-shadow:var(--ay-skugga),var(--ay-skugga-2);
+ backdrop-filter:blur(14px) saturate(1.15);-webkit-backdrop-filter:blur(14px) saturate(1.15)
+}
+.innehall h1{letter-spacing:-.8px}
+/* Knappar: mjuk gradient för vanliga åtgärder (samma val som förenkladens lila knapp). */
+button:where(:not([aria-pressed],[aria-selected],[aria-expanded],.farlig,.ja,.auk)),button.primar,
+details>summary:is(.primar,:has(~ form,~ fieldset,~ .ma-form)){
+ background-color:var(--fk-knapp);background-image:linear-gradient(135deg,var(--fk-knapp),var(--ay-knapp-2));
+ box-shadow:0 6px 16px -8px color-mix(in srgb,var(--fk-knapp) 70%,transparent)
+}
+button,summary.primar,input,textarea,select{border-radius:10px}
+/* Liv: statusen pulserar svagt när du är inloggad och sidan läser Zeus. */
+.topp-status{display:inline-flex;align-items:center;gap:7px}
+body:has(#app:not([hidden])) .topp-status::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--ok);
+ box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 50%,transparent);animation:ay-puls 2.4s ease-out infinite}
+@keyframes ay-puls{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 45%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){.topp-status::before{animation:none}}
+/* Ägarens rörelseval i cockpit (ck-rorelse-av) stänger också pulsen. */
+body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
+
+/* Öppna produkten (68-produkt.js). */
+.produkt-knapp{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:12px;font-weight:600;font-size:13px}
+.produkt-knapp[aria-disabled="true"]{background:var(--yta-2);color:var(--dampad);box-shadow:none;border:1px solid var(--kant);cursor:default}
+.pr-huvud{position:relative;background:var(--ay-glas);border-color:var(--ay-glas-kant);border-radius:18px;box-shadow:var(--ay-skugga),var(--ay-skugga-2)}
+.pr-huvud .produkt-plats{position:absolute;top:24px;right:20px}
+.pr-huvud:has(.produkt-plats .produkt-knapp) .pr-huvud-kropp h2{padding-right:190px}
+.idag-projekt .produkt-plats{margin-left:8px}
+.produkt-dialog{width:min(720px,calc(100vw - 32px));border:1px solid var(--ay-glas-kant);border-radius:20px;padding:24px 26px;
+ background:var(--yta);color:var(--text);box-shadow:0 30px 80px -20px rgba(20,24,60,.45)}
+.produkt-dialog::backdrop{background:rgba(15,20,40,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.produkt-dialog h2{margin:0 0 6px;font-size:20px}
+.produkt-val{display:grid;gap:10px;margin:16px 0}
+.produkt-val>*{display:grid;gap:3px;padding:12px 14px;border:1px solid var(--kant);border-radius:14px;background:var(--yta-2);color:var(--text);text-decoration:none}
+.produkt-val a:hover{border-color:var(--ay-accent)}
+.produkt-val small{color:var(--dampad)}
+.produkt-dialog .produkt-stang{float:right;background:var(--yta-2);color:var(--text);border:1px solid var(--kant);box-shadow:none}
+
+/* Steg 2: en sidomeny med Zeus-nivån och projekten som träd (69-meny-trad.js). Den separata projektkolumnen
+   (#1091) döljs; innehållet får hela bredden till höger om menyn. På 1920 px: 1920 − 260 − 2×28 = 1604 ≥ 1600. */
+@media (min-width:1001px){
+ :root{--sidobredd:260px}
+ .projekt-rail{display:none!important}
+ body.pr-rail-visa:not(.pr-rail-skjut):not(.pr-rail-opp) #innehall,body.pr-rail-visa #innehall,body.pr-rail-skjut #innehall{padding-left:28px}
+ body.pr-rail-skjut .app{padding-left:var(--sidobredd)}
+ .innehall,.innehall:has(#ckSkal.ck-modern){padding-left:28px;padding-right:28px}
+}
+.sidofalt{padding:28px 14px 18px}
+.marke{margin:0 12px 26px}
+.meny>.meny-rubrik{display:block;margin:4px 12px 8px;font:700 10px var(--font);letter-spacing:1.4px;text-transform:uppercase;color:var(--dampad)}
+.meny>.meny-trad-rubrik{margin-top:22px}
+.meny-trad{display:grid;gap:4px}
+.meny-trad-tom{margin:0 12px;font-size:12px;color:var(--dampad)}
+.meny-trad-rad{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 12px;border-radius:12px;color:var(--text);text-decoration:none}
+.meny-trad-rad:hover{background:color-mix(in srgb,var(--ay-accent) 8%,transparent)}
+.meny-trad-rad[aria-current="page"],.meny-trad-projekt.oppen>.meny-trad-rad{background:light-dark(#ffffff,rgba(142,162,255,.14));box-shadow:var(--ay-skugga),var(--ay-skugga-2)}
+.meny-trad-prick{width:10px;height:10px;border-radius:50%;background:var(--pr-farg,#a58cf0);box-shadow:0 0 0 4px color-mix(in srgb,var(--pr-farg,#a58cf0) 18%,transparent)}
+.meny-trad-text{min-width:0;display:grid;gap:1px}
+.meny-trad-text strong{font-size:13.5px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meny-trad-text span{font-size:11px;color:var(--dampad);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meny-trad-under{display:grid;gap:2px;margin:4px 0 6px 22px;padding-left:12px;border-left:2px solid color-mix(in srgb,var(--pr-farg,#a58cf0) 45%,transparent)}
+.meny-trad-under a{border:0;padding:6px 10px;border-radius:9px;font-size:13px;color:var(--dampad);text-decoration:none}
+.meny-trad-under a:hover{color:var(--text);background:color-mix(in srgb,var(--ay-accent) 8%,transparent)}
+.meny-trad-under a[aria-current]{color:var(--text);font-weight:600;background:light-dark(rgba(255,255,255,.8),rgba(142,162,255,.1))}
+.meny-trad-under .produkt-plats{margin-top:6px}
+.meny-trad-under .produkt-knapp{min-height:32px;font-size:12.5px}
