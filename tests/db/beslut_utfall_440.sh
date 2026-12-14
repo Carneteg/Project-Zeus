@@ -126,6 +126,7 @@ for n in 1 2 4 8 9; do
   grep -qE "^ +$n \| .* \| f$" "$TMP/utan" || { cat "$TMP/utan" >&2; fel "prov $n är inte rött utan 440"; }
 done
 echo '440 OK: utan 440 faller prov 1, 2, 4, 8 och 9'
+sh "$DIR/nattprov_462_granskarprov.sh" "$DB"
 
 # ---------------------------------------------------------------- 3. inga gröna sviter blir röda
 for s in $GRONA_FORE; do
