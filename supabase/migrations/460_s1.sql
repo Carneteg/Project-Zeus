@@ -18,13 +18,13 @@ begin
   end if;
 
   create or replace function public.zeus_is_owner_or_sql()
-  returns boolean language sql stable set search_path = public as $fn$
+  returns boolean language sql stable set search_path = public as $$
     select public.is_admin() is true or (
       public.zeus_request_role() = ''
       and session_user not in ('authenticator', 'anon', 'authenticated')
       and current_setting('role') not in ('anon', 'authenticated')
     )
-  $fn$;
+  $$;
 
   -- 043:s kontroll tillåter även service_role, som behöver rapporterna.
   -- SQL-funktioner kör satserna i ordning och returnerar sista frågans resultat.
