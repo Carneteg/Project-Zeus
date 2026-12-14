@@ -282,6 +282,8 @@ def main():
                 # baseline and keeps 339 from asking the owner about a builder's stop, not the three legacy consumers
                 # measured here.
                 continue
+            if number == 464:  # Requires the production-shaped base in produktforslag_433.sh.
+                continue
             if number == 424:
                 # 424 requires 419 (skipped above) and checks the md5 of 339's attempt gate, the plan gate, the stop watch and
                 # seven self-tests at its top;

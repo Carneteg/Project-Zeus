@@ -64,6 +64,10 @@ def _nummer(rad):
     return namn[:3] if re.match(r"^[0-9]{3}_", namn) else None
 
 
+# 464 kontrollerar även källorna som 456 byter.
+EFTER["464"] = "456"
+
+
 def _beroenden_efter(rader):
     """Flytta varje migration i EFTER sist, när den annars skulle komma före sitt beroende."""
     rader = list(rader)
