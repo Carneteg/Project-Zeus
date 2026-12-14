@@ -1,0 +1,16 @@
+{
+  "id": "codex-revision-las-20261214",
+  "vad": "Kartlägg scheman och affärsbelägg med skrivfria uttag",
+  "kedjesteg": "K6/K8",
+  "byggare": "codex",
+  "granskare": "fristående underagent OpenAI",
+  "reserv": "claude",
+  "status": "oppen",
+  "skrivomrade": "docs/zeus/EXEKVERINGSREVISION.md, scripts/prov/exekveringsrevision.sql, scripts/prov/kommersiell_analys.sql, egen reservation och överlämning",
+  "klart": "Granskad del på exakt version, utan driftsättning eller aktivering.",
+  "beroenden": "origin/main",
+  "kraver_tobias": "C-lista, betalning, drift och externa aktiviteter enligt gällande beslut",
+  "lage": "Kandidat för granskning",
+  "gren": "codex/revision-las-20261214",
+  "pr": null
+}
