@@ -80,6 +80,8 @@ for f in ip.bas_ordning('.', 418): print(f or '-')") >"$TMP/ordning"
   echo "455: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, och 382–420 i driftens ordning)"
   # pg_cron:s två tabeller (stubben har bara schemat) med syntetiska körningar: ett jobb med lyckade körningar och ett
   # senare fel, ett jobb med bara fel, ett jobb utan körningar, ett avstängt jobb, och en körning efter provets nu.
+  # 9541:s senaste lyckade körning ligger 30 min bak (gränsen för */5 är 10 min), så hjärtslaget är rött oavsett
+  # hur lång tid provet tar. Med 10 min bak låg den 2 s från gränsen och hälsan bytte svar mellan före och efter.
   $Q -d "$MALL" <<'SQL'
 create table if not exists cron.job (jobid bigserial primary key, schedule text not null, command text not null default '',
   nodename text not null default 'localhost', nodeport int not null default 5432, database text not null default 'postgres',
@@ -91,7 +93,7 @@ insert into cron.job (jobid, schedule, jobname, active) values
   (9543, '0 3 * * *', 'prov455-aldrig', true), (9544, '*/5 * * * *', 'prov455-av', false);
 insert into cron.job_run_details (jobid, status, start_time, end_time)
 select 9541, 'succeeded', now() - make_interval(mins => 5 * g), now() - make_interval(mins => 5 * g) + interval '2 seconds'
-  from generate_series(2, 400) g
+  from generate_series(6, 400) g
 union all select 9541, 'failed', now() - interval '5 minutes', now() - interval '5 minutes' + interval '1 second'
 union all select 9541, 'running', now() + interval '1 hour', null
 union all select 9542, 'failed', now() - make_interval(mins => 10 * g), null from generate_series(1, 50) g
