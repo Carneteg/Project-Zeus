@@ -578,6 +578,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # fönstret) ändrar 377:s mål, 390:s steg och 410:s och 425:s självtester med md5-kontroll, och prövas på 434:s
   # driftlika bas i slutprovet (tests/db/beslut_utfall_440.sh).
   if [ "$(basename "$f")" = "440_beslut_utfall.sql" ]; then continue; fi
+  # 461 kräver driftbasen i beslut_utfall_440.sh som kör nattprov_461_fonster.sh.
+  if [ "$(basename "$f")" = "461_natt_fonster.sql" ]; then continue; fi
   # 444 (klassprovet för förslagspanelen) lägger sina uppdrag via 415:s rollväg, som basen inte har (415 prövas i
   # slutprovet), och prövas på 416:s driftlika bas med 415 i slutprovet (tests/db/forslagsprov_444.sh).
   if [ "$(basename "$f")" = "444_forslagsprov.sql" ]; then continue; fi
