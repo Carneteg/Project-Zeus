@@ -114,6 +114,15 @@ def _emit(status, **details):
     }, separators=(",", ":"), ensure_ascii=True))
 
 
+def publiceringsprov(observation, checkout, strategi):
+    """Pröva den lästa revisionen och den bundna produktionsadressen mellan avläsningarna."""
+    from scripts.publiceringsgrind import granska, kvittomapp
+    mapp = kvittomapp()
+    bas = 'https://' + observation['alias']
+    return {'byggd': granska(bas, strategi, mapp/'byggd', rot=checkout),
+            'publik': granska(bas, strategi, mapp/'publik')}
+
+
 def main(argv=None):
     try:
         args = _arguments(argv)

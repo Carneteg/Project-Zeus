@@ -33,7 +33,7 @@ function natet(svar = { ok: true }) {
 
 test('.vercelignore släpper ut api/ och sidan, inget annat', () => {
   const regler = readFileSync(join(mall, '.vercelignore'), 'utf8').split('\n').filter((r) => r && !r.startsWith('#'));
-  assert.deepEqual(regler, ['/*', '!/index.html', '!/app.js', '!/zeus-besok.js', '!/api/']);
+  assert.deepEqual(regler, ['/*', '!/index.html', '!/app.js', '!/zeus-besok.js', '!/api/', '!/stil.css', '!/ikon.svg', '!/delning.svg', '!/robots.txt', '!/datakallor.json', '!/vercel.json', '!/sitemap.xml', '!/om.html', '!/kontakt.html', '!/integritet.html']);
 });
 
 test('api/halsa svarar 200 ok utan konfiguration', async () => {
@@ -109,7 +109,7 @@ test('sidan: med mottagare renderas formuläret med markören kontakt och postar
   assert.deepEqual(markorer(plats), ['kontakt']);
   const form = hitta(plats, (e) => e.tagName === 'FORM');
   assert.equal(form.action, '/api/kontakt');
-  hitta(plats, (e) => e.name === 'email').value = 'a@b.co';
+  assert.ok(!hitta(plats, (e) => e.name === 'email'));
   hitta(plats, (e) => e.name === 'meddelande').value = 'Hej';
   await form.lyssnare.submit({ preventDefault() {} });
   const sista = s.anrop.at(-1);

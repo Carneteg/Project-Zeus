@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://zeus-{{slug}}.vercel.app/sitemap.xml

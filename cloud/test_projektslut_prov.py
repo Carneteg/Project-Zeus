@@ -108,7 +108,8 @@ class ProjektslutProvTest(unittest.TestCase):
 
     def run_case(self):
         return prov.run_case(self.underlag, Path('/prov/produkt'), TEAM,
-                             signatur=self.signatur, invoke=self.runner)
+                             signatur=self.signatur, invoke=self.runner,
+                             grind=lambda *_: {'byggd': {'godkand': True}, 'publik': {'godkand': True}})
 
     def test_release_scope_and_separate_process_environment(self):
         with patch.dict('os.environ', {

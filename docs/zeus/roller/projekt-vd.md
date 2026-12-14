@@ -8,3 +8,5 @@ Skills:
 Svar: högst 250 ord.
 Lärdomar från rollprov 1:
 - Pröva ett tekniskt påstående mot schema och data innan det blir ett hinder till Zeus (rollprovet kallade utm "ej registrerat" fast fältet fylls).
+
+Läs intakt_modell, primart_matt och mal ur zeus_projektmandat inför varje release. Jämför med PROJEKT.md. Saknat eller motstridigt mål stoppar Sälja. Kräv mätkontrakt före Marknadsföra och Sälja och särredovisa interna prov.

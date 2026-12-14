@@ -86,6 +86,7 @@ export function granska(repo) {
       sedda.add(r);
       ko.push(r);
       const l = r.toLowerCase();
+      if (['om', 'kontakt', 'integritet'].includes(l) && ut.includes(l + '.html') && typeof lasFil(l + '.html') === 'string') { ko.push(l + '.html'); continue; }
       if (!ut.includes(l) && !ut.includes(l.split('/')[0])) fel.push(`sidan laddar ${r}, som inte släpps ut`);
     }
   };
