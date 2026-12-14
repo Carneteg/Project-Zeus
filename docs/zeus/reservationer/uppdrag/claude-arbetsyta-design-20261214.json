@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "sites-admin/v3/src/css/12-arbetsyta.css (ny), sites-admin/v3/src/js/68-produkt.js (ny), sites-admin/v3/src/js/69-meny-trad.js (ny), sites-admin/v3/src/layout.html (en stilrad), sites-admin/v3/src/js/10-rutter.js (ritaMeny), sites-admin/v3/src/js/63-projektsidor.js (knappens plats i projekthuvudet, prRailRita ritar trädet), sites-admin/v3/src/js/66-idag.js (knappens plats i projektlistan), sites-admin/test-v3-produkt.cjs (ny), sites-admin/test-v3-meny-trad.cjs (ny), tests/test_cockpit_live.py (knappfärgen), tests/test_mission_control.py (glaskort), tests/test_projekt_rail_overlap.py (sidomenyn), .github/workflows/kontrakt.yml (provrader), sites-admin/v3/index.html och sites-admin/index.html (byggda), denna fil. Rör inte Codex område (40-hem.js, 40b-hem-*.js, 59f-baslinje.js). Steg 3: sites-admin/v3/src/js/66-idag.js (Händer nu, Modellerna just nu, ordningen), 68-produkt.js, 69-meny-trad.js, 12-arbetsyta.css, sites-admin/test-v3-idag-levande.cjs (ny), sites-admin/test-v3-fas23.cjs, sites-admin/test-v3-produkt.cjs, sites-admin/test-v3-meny-trad.cjs, tests/test_forenklad_brygga.py (Idags delar), .github/workflows/kontrakt.yml. Steg 4: sites-admin/v3/src/js/62-omradesflikar.js (ofLage, ofKropp, ofSkal), 12-arbetsyta.css.",
   "klart": "PR mergad, Kommandobryggan visar det nya utseendet och knappen Öppna produkten öppnar produktens publicerade adress.",
   "beroenden": [],
   "kraver_tobias": "Nej: ingen migration, ingen styrfil. Adminingång och testläge i produkterna byggs av Zeus i respektive projekt.",
-  "lage": "Påbörjad 2026-12-14 12:40 UTC. Steg 1+2 mergade 15:08 UTC (#1580), steg 3 17:24 UTC (#1581). Steg 4 pågår.",
+  "lage": "Klar 2026-12-14: steg 1+2 #1580 (2ca78679), steg 3 #1581 (dbd24c24), steg 4 #1591 (a7773f9a). Efterarbete (rollen på omslutande element, clip-path) i denna PR",
   "gren": "claude/project-thread-4ph3w6",
   "pr": 1591
 }

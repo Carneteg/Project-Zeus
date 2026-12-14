@@ -74,7 +74,7 @@ const lugn = ctx.ofLage([], [['kostnad', 5]], false);
 assert.match(lugn, /<h2>Läget i dag<\/h2>/);
 assert.doesNotMatch(lugn, /<ul/, 'inga standardrader när allt är läst');
 const fel = ctx.ofLage(['Vissa källor kunde inte läsas (x).'], [['kostnad', null]], true);
-assert.match(fel, /<ul class="of-varning" role="status"><li>Vissa källor kunde inte läsas/);
+assert.match(fel, /<div class="of-varning" role="status"><ul><li>Vissa källor kunde inte läsas/, 'rollen på ett omslutande element, listan behåller sin semantik');
 assert.match(fel, /<strong>okänt<\/strong>/, 'okänt tal, aldrig 0');
 assert.match(ctx.ofLage(['x'], []), /of-varning/, 'standardvärdet visar varningen');
 console.log('test-v3-idag-levande: OK');
