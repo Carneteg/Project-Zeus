@@ -59,7 +59,7 @@ $s1$;
 
 -- Driftverktyget kör som SQL-ägaren. Rollbyten provas i CI (tests/s1.sql).
 create function public.zeus_selftest_s1_460()
-returns table(prov text, ok boolean)
+returns table(test text, ok boolean)
 language sql stable set search_path = public as $$
   select 'ägarkontroll', md5(prosrc) = 'c2cf4cdea1fab4f0fdeb44beaebdf921'
     from pg_proc where oid = 'public.zeus_is_owner_or_sql()'::regprocedure
