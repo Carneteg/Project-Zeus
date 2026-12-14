@@ -48,6 +48,7 @@ function idagProjektHtml(kalla){
   const namn=String(x.projekt||'Projekt med okänt namn').split(':')[0];
   return '<li data-idag-projekt="'+esc(x.project_id)+'"><a href="#projektsida/'+esc(x.project_id)+'"><b>'+esc(namn)+'</b></a> '
    +'<span class="dampad">· '+esc(alStationText(x))+' · '+esc(alFasText(x))+' · '+esc(lage)+' · väntar på dig: '+esc(idagOkant(x.antal_vantar))+'</span>'
+   +produktPlatsHtml(x.project_id)
    +agarProjektNotiserYta(x.project_id)
    +(Array.isArray(x.motsagelser)&&x.motsagelser.length?x.motsagelser.map(m=>'<p class="styr-fel" role="alert">Motsägelse i data: '+esc(m)+'</p>').join(''):'')+'</li>';
  }).join('')+'</ul>';
@@ -90,6 +91,7 @@ async function vyIdag(){
  farskStampla('idag');
  $('vy').innerHTML='<div class="idag" data-idag><p class="dampad">'+farskSpan('idag')+'</p>'
   +idagProjektHtml(kalla)+idagHalsaHtml(kalla,b)+idagBeslutHtml(kalla,b)+'</div>';
+ produktFyll();
 }
 
 // ---- Teknik: Vakter, Bygge och moln och Granskning och PR på en sida, och vägen till alla tekniska vyer ----

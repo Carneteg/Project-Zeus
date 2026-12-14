@@ -213,7 +213,7 @@ function prHuvudHtml(p,farg,lr,budgetText,mandatText,antal){
   +(mandatText?'<span>Mandat: <b>'+esc(mandatText)+'</b></span>':'')
   +(budgetText?'<span>Budget: <b>'+esc(budgetText)+'</b></span>':'')
   +'<span class="chip '+(n>0?'hog':'')+'">'+esc(marke)+'</span>'
-  +'</div></div></header>';
+  +'</div></div>'+produktPlatsHtml(p.id)+'</header>';
 }
 
 // ---- Projektläge (#1141): nästa åtgärd, ansvarig, hinder, när Zeus agerar igen ----
@@ -462,6 +462,7 @@ async function vyProjektsida(pid,detalj=null){
    +(antal===null?'<p class="dampad">Ägarbesluten kunde inte klassas fullständigt. <a href="#beslut">Öppna beslutskön</a></p>':
     mina.length?'':'<p class="dampad">Inga klassade öppna ägarbeslut för projektet.</p>')+'</div>'
    +prPanelHtml(id,mina,antal,nuText,senast)+'</div></div>';
+  produktFyll();
   // Uppdatera rälens badge för just detta projekt utan ny läsning.
   if(prRailModell){
    const rad=prRailModell.projekt.find(x=>x.id===id);
