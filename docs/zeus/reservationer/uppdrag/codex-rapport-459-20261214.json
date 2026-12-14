@@ -1,0 +1,16 @@
+{
+  "id": "codex-rapport-459-20261214",
+  "vad": "459. Skilj interna kontroller från okänd trafik och leveranser",
+  "kedjesteg": "K6/K8",
+  "byggare": "codex",
+  "granskare": "fristående underagent OpenAI",
+  "reserv": "claude",
+  "status": "oppen",
+  "skrivomrade": "supabase/migrations/459_besok_utan_prov.sql, supabase/migrations/vantar/459.json, supabase/rollback/459_besok_utan_prov.sql, tests/db/kommersiell_analys.py, tests/db/kommersiell_analys.sql, egen reservation och överlämning",
+  "klart": "Granskad del på exakt version, utan driftsättning eller aktivering.",
+  "beroenden": "codex/forslag-458-20261214",
+  "kraver_tobias": "C-lista, betalning, drift och externa aktiviteter enligt gällande beslut",
+  "lage": "Kandidat för granskning",
+  "gren": "codex/rapport-459-20261214",
+  "pr": null
+}
