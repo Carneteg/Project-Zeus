@@ -1,3 +1,0 @@
-{
-  "driftordning": "Ej i drift. Kräver 389 och 401. S1 A (#1590). Behåll ägarens RPC-anrop och neka obehöriga läsningar. Advisors väntas bli 27/0/173/1 från 27/0/173/1. Inga nya SECURITY DEFINER-funktioner eller utökade API-rättigheter. Prov i tests/s1.sql på 401:s testbas och zeus_selftest_s1_460. Återställning i supabase/rollback/460_s1.sql återinför tidigare åtkomst och kräver separat beslut."
-}

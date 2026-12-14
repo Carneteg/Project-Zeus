@@ -93,10 +93,10 @@ r=$(svit "$DB" zeus_selftest_projektpuls_401); test "$r" = 7/7 || fel "självtes
 echo '401 OK: återställningen ger före-lägets schema, kan köras igen, och 401 igen ger 7/7'
 
 # S1 använder samma kastbara bas med 389 och 401. Ingen ändring av 401:s prov.
-schema "$DB" >"$TMP/fore460.sql"
-inst "$DB" "$REPO/supabase/migrations/460_s1.sql" '460 gick inte att installera'
-test "$(svit "$DB" zeus_selftest_s1_460)" = 2/2 || fel '460: självtest'
-$Q -d "$DB" -f "$REPO/tests/s1.sql" || fel '460: rollprov'
-inst "$DB" "$REPO/supabase/rollback/460_s1.sql" '460 gick inte att återställa'
-schema "$DB" >"$TMP/efter460.sql"
-diff -q "$TMP/fore460.sql" "$TMP/efter460.sql" || fel '460: schemat efter återställning'
+schema "$DB" >"$TMP/fore465.sql"
+inst "$DB" "$REPO/supabase/migrations/465_s1.sql" '465 gick inte att installera'
+test "$(svit "$DB" zeus_selftest_s1_465)" = 2/2 || fel '465: självtest'
+$Q -d "$DB" -f "$REPO/tests/s1.sql" || fel '465: rollprov'
+inst "$DB" "$REPO/supabase/rollback/465_s1.sql" '465 gick inte att återställa'
+schema "$DB" >"$TMP/efter465.sql"
+diff -q "$TMP/fore465.sql" "$TMP/efter465.sql" || fel '465: schemat efter återställning'

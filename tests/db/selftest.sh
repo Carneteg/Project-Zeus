@@ -599,7 +599,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # slutprovet (tests/db/stripe_forsta_manad_457.sh).
   if [ "$(basename "$f")" = "457_stripe_forsta_manad.sql" ]; then continue; fi
   # S1 kräver 389 och 401. Körs sist i projektpuls_401.sh på dess isolerade bas.
-  if [ "$(basename "$f")" = "460_s1.sql" ]; then continue; fi
+  if [ "$(basename "$f")" = "465_s1.sql" ]; then continue; fi
   # 455 (ägarläget inom API:ts tidsgräns) ändrar 341:s zeus_halsa_cron_jobb och 420:s zeus_agarlage med md5-kontroll och
   # kräver 420, som kedjan inte har, och prövas på 420:s driftlika bas i slutprovet (tests/db/agarlage_tid_455.sh).
   if [ "$(basename "$f")" = "455_agarlage_inom_tidsgransen.sql" ]; then continue; fi

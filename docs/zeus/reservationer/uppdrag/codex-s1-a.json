@@ -6,7 +6,7 @@
   "granskare": "fristående Codex-underagent",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "supabase/migrations/460_s1.sql, tests/s1.sql, tests/db/selftest.sh (460), tests/db/projektpuls_401.sh (slutprov 460), supabase/migrations/vantar/460.json, supabase/rollback/460_s1.sql, migration 460, egen uppdragsrad",
+  "skrivomrade": "supabase/migrations/465_s1.sql, tests/s1.sql, tests/db/selftest.sh (465), tests/db/projektpuls_401.sh (slutprov 465), supabase/migrations/vantar/465.json, supabase/rollback/465_s1.sql, migration 465, egen uppdragsrad",
   "klart": "Verifierad härdning enligt #1590 och godkänd PR.",
   "beroenden": [],
   "kraver_tobias": "Ja per PR",

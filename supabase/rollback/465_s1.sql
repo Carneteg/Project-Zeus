@@ -1,4 +1,4 @@
--- Återinför endast de granskade källorna från före 460. Inga data ändras.
+-- Återinför endast de granskade källorna från före 465. Inga data ändras.
 do $s1$
 declare
   f record;
@@ -8,7 +8,7 @@ declare
 begin
   if (select md5(prosrc) from pg_proc where oid = 'public.zeus_is_owner_or_sql()'::regprocedure)
       <> 'c2cf4cdea1fab4f0fdeb44beaebdf921' then
-    raise exception '460: oväntad ägarkontroll';
+    raise exception '465: oväntad ägarkontroll';
   end if;
   for f in select * from (values
     ('board_budget_status()',          '0a3fb0420d2537b727e4af7c7399c8da'),
@@ -26,7 +26,7 @@ begin
     select * into strict p from pg_proc where oid = ('public.' || f.signatur)::regprocedure;
     tidigare := substr(p.prosrc, length(kontroll) + 1);
     if not starts_with(p.prosrc, kontroll) or md5(tidigare) <> f.kallhash then
-      raise exception '460: oväntad källa för %', f.signatur;
+      raise exception '465: oväntad källa för %', f.signatur;
     end if;
     execute format('create or replace function public.%I(%s) returns %s
       language sql stable security definer set search_path = public as %L',
@@ -36,6 +36,6 @@ begin
   returns boolean language sql stable set search_path = public as $fn$
   select zeus_request_role() = '' or public.is_admin()
 $fn$;
-  drop function public.zeus_selftest_s1_460();
+  drop function public.zeus_selftest_s1_465();
 end
 $s1$;

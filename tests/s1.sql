@@ -1,5 +1,5 @@
 -- psql -X -v ON_ERROR_STOP=1 -d zeus_selftest_s1 -f tests/s1.sql
--- Kör efter 460 på en kastbar testbas med tests/db/supabase_stubs.sql.
+-- Kör efter 465 på en kastbar testbas med tests/db/supabase_stubs.sql.
 begin;
 do $$
 begin

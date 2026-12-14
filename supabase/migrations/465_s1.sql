@@ -1,4 +1,4 @@
--- Kräver 389 och 401. Återställning: supabase/rollback/460_s1.sql.
+-- Kräver 389 och 401. Återställning: supabase/rollback/465_s1.sql.
 -- S1 A, #1590. Samma RPC-signaturer, ägare, OID och EXECUTE för Kommandobryggan.
 -- 034/248, 038 och 039 använder zeus_require_owner. Kanvas går genom
 -- zeus_kanvas_las (243). Övriga skrivare använder 033:s ägare/SQL-kontroll.
@@ -14,7 +14,7 @@ begin
       <> '163db0bb3878f8b6b1712547b3ba62b2'
     or (select md5(prosrc) from pg_proc where oid = 'public.zeus_krav_matning()'::regprocedure)
       <> '615aae9f0837eed7377df4c1e521e57c' then
-    raise exception '460: oväntad behörighetskontroll';
+    raise exception '465: oväntad behörighetskontroll';
   end if;
 
   create or replace function public.zeus_is_owner_or_sql()
@@ -46,7 +46,7 @@ begin
     if md5(p.prosrc) <> f.kallhash or not p.prosecdef or p.provolatile <> 's'
        or p.prolang <> (select oid from pg_language where lanname = 'sql')
        or p.proconfig is distinct from array['search_path=public'] then
-      raise exception '460: oväntad definition för %', f.signatur;
+      raise exception '465: oväntad definition för %', f.signatur;
     end if;
     execute format('create or replace function public.%I(%s) returns %s
       language sql stable security definer set search_path = public as %L',
@@ -58,7 +58,7 @@ end
 $s1$;
 
 -- Driftverktyget kör som SQL-ägaren. Rollbyten provas i CI (tests/s1.sql).
-create function public.zeus_selftest_s1_460()
+create function public.zeus_selftest_s1_465()
 returns table(test text, ok boolean)
 language sql stable set search_path = public as $$
   select 'ägarkontroll', md5(prosrc) = 'c2cf4cdea1fab4f0fdeb44beaebdf921'
@@ -74,4 +74,4 @@ language sql stable set search_path = public as $$
     'board_slot_cap','board_stripe_health','schedules_waiting_for_worker',
     'zeus_workspace_month_spend','zeus_ide_tak_sek','zeus_rad_kostnad_sek','zeus_boardos_tal');
 $$;
-revoke all on function public.zeus_selftest_s1_460() from public, anon, authenticated, service_role;
+revoke all on function public.zeus_selftest_s1_465() from public, anon, authenticated, service_role;
