@@ -1,0 +1,15 @@
+{
+  "id": "codex-s1-b",
+  "vad": "S1 B enligt #1590",
+  "kedjesteg": "Undantag säkerhet",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "requirements-cloud.txt, cloud/vercel/package*.json, docs/projekt/polymorphic/package*.json, egen uppdragsrad",
+  "klart": "Verifierad härdning enligt #1590 och godkänd PR.",
+  "beroenden": [],
+  "kraver_tobias": "Ja per PR",
+  "lage": "Ägaruppdrag 2026-12-14, ingen drift.",
+  "gren": "codex/s1-b"
+}
