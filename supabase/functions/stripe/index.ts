@@ -1,6 +1,7 @@
 // Stripe (083): produkt, pris i SEK och betallänk för ett projekt med
 // mandatet salja, och webhooken första gången. Anropas av exekveraren
 // (service_role). Webhookens hemlighet går direkt till Vault via databasen.
+import { type Bindning, matchar } from "./aktiveringssparr.ts";
 import { callerRole } from "../nyckelkontroll/kontroll.ts";
 import { HANDELSER_TEXT, handelserForm, intervallOk, lankForm, prisForm, prisOk, produktForm, STRIPE_BAS, webhookForm } from "../_shared/stripe.ts";
 
@@ -43,7 +44,14 @@ Deno.serve(async (req: Request) => {
   if (!intervallOk(intervall)) return json(400, { fel: "intervall ska vara engang eller manad" });
   try {
     const l = await rpc("zeus_stripe_lage_for", { p_task: b.task_id }) as
-      { projekt_id: string; webhook: string | null; webhook_handelser: string | null };
+      { projekt_id: string; aktiveringsbeslut?: Bindning; webhook: string | null; webhook_handelser: string | null };
+    // 089 ger inget separat aktiveringsbeslut. Den gemensamma vägen kan inte
+    // bestyrka en projektbunden anslutning. Den är därför alltid obunden.
+    // Ingen konfiguration eller uppgift från klienten får öppna den.
+    const verifieradVag: Bindning | null = null;
+    if (!matchar(l?.projekt_id, l?.aktiveringsbeslut, verifieradVag)) {
+      return json(403, { fel: "Betalningsaktivering saknar verifierad projekt-, konto- och miljöbindning." });
+    }
     let key: string;
     try { key = await rpc("zeus_edge_read_secret", { p_workspace: "zeus", p_kind: "stripe" }) as string; }
     catch { return json(409, { fel: "ingen aktiv Stripe-nyckel på nyckelsidan" }); }
