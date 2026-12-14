@@ -397,6 +397,11 @@ def main():
                 # production source. It does not touch the three legacy consumers measured here. It is tested on a
                 # production-shaped base (tests/db/stripe_abonnemang_453.sh).
                 continue
+            if number == 457:
+                # 457 (refund of a subscription's first month) requires 453 (skipped above), so its check at the top
+                # stops here. It does not touch the three legacy consumers measured here. It is tested on 453's
+                # production-shaped base (tests/db/stripe_forsta_manad_457.sh).
+                continue
             if number == 455:
                 # 455 (the owner state within the API time limit) rewrites 341's zeus_halsa_cron_jobb and 420's
                 # zeus_agarlage with an md5 check and requires 420 (skipped above), so its check at the top stops here.
