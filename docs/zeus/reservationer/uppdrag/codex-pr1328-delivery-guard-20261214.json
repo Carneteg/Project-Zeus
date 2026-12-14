@@ -1,0 +1,17 @@
+{
+  "id": "codex-pr1328-delivery-guard-20261214",
+  "vad": "Integrera #1328:s leveranskontroll mot aktuell main och rätta testets dubbla prov-parameter.",
+  "kedjesteg": "G0 och C8, faktisk produktleverans",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "arende": 1328,
+  "status": "pågår",
+  "skrivomrade": "cloud/projektpr.py (endast leveranskontroller före/efter prov), cloud/test_projektpr.py (prov-fixture och leveransregressioner), cloud/test_reservgranskning_b9_b17.py (prov-vidarebefordring), egen reservationsrad och överlämning, sites-admin/v3/index.html (genererad reservationsvy).",
+  "klart": "Journal/orderbilaga ensamma stoppas före prov och publicering; slutdiffen har en faktisk ändring; beställd dokumentation godtas; regressioner och oberoende granskning på exakt head är gröna.",
+  "beroenden": "main 766f6d63b5e976a5ba43e4a8e48b6f24e7097bc9; samordningskvitto i #143. Dot-grenen ändras inte.",
+  "kraver_tobias": "Inget nytt ägarbeslut för teknisk rättning. Claude hanterar merge/drift enligt befintliga grindar.",
+  "lage": "Avgränsad rättning; inga ändringar i H2, kravprov, betalningsfunktioner eller granskningspolicy.",
+  "gren": "codex/pr1328-delivery-guard-20261214",
+  "pr": null
+}
