@@ -32,9 +32,12 @@ function ofKort(nr,titel,status,rader){
   +(rader||[]).slice(0,3).map(t=>'<p>'+esc(t||'okänt')+'</p>').join('')+'</article>';
 }
 function ofMatt(namn,varde){return '<div class="of-matt"><span>'+esc(namn)+'</span><strong>'+esc(ofTal(varde))+'</strong></div>';}
-function ofLage(rader,matt){
- return '<section class="of-lage"><h2>Läget i dag</h2><ul>'+(rader||[]).slice(0,3).map(t=>'<li>'+esc(t||'okänt')+'</li>').join('')
-  +'</ul><div class="of-matt-rad">'+(matt||[]).map(([n,v])=>ofMatt(n,v)).join('')+'</div></section>';
+// Arbetsytan steg 4 (Tobias 2026-12-13: "minskat brus"): utan läsfel står bara talen; vid läsfel står felraderna kvar
+// som en varning, så att ett okänt tal aldrig ser ut som ett lugnt läge.
+function ofLage(rader,matt,fel=true){
+ return '<section class="of-lage"><h2>Läget i dag</h2>'
+  +(fel&&(rader||[]).length?'<ul class="of-varning" role="status">'+(rader||[]).slice(0,3).map(t=>'<li>'+esc(t||'okänt')+'</li>').join('')+'</ul>':'')
+  +'<div class="of-matt-rad">'+(matt||[]).map(([n,v])=>ofMatt(n,v)).join('')+'</div></section>';
 }
 // "Behöver dig i X" är borttagen (fas 2+3): besluten står på Idag och i Beslutskön, med samma antal ur källan.
 function ofSenaste(omrade,rader){
@@ -45,7 +48,7 @@ function ofSenaste(omrade,rader){
 function ofSkal(aktivId,rubrik,mening,kropp,under){
  return '<div class="of-skal" data-of="'+esc(aktivId)+'">'+ofFlikarHtml(aktivId)
   +'<header class="of-huvud"><h1>'+esc(rubrik)+'</h1><p class="dampad">'+esc(mening)+'</p></header>'
-  +kropp+(under?'<section class="of-under"><h2>Befintlig vy</h2>'+under+'</section>':'')+'</div>';
+  +kropp+(under?'<section class="of-under"><h2>Detaljer</h2>'+under+'</section>':'')+'</div>';
 }
 // M1: klar/mergad uppdrag räknas inte som pågående.
 function ofArAvklarat(lage){
@@ -235,10 +238,10 @@ function ofKropp(id,meta,bas,{senaste=true}={}){
  const matt=ofMattFor(id,meta,bas);
  const lageRader=bas.fel.length
   ?['Vissa källor kunde inte läsas ('+bas.fel.join(', ')+').','Siffror som saknas visas som okänt.','Inget räknas som noll vid läsfel.']
-  :['Underlaget är läst för det här området.','Tal som saknar källa visas som okänt eller "saknar källa".','Beslut står på Idag och i Beslutskön.'];
+  :[];
  const senasteRader=(Array.isArray(bas.handelser)?bas.handelser:[]).slice(0,8).map(h=>({tid:tid(h.tid),text:(h.typ||h.rubrik||h.handelse||'händelse')+(h.projekt?' · '+h.projekt:'')}));
  const kort=ofKortFor(id,meta,bas);
- return ofLage(lageRader,matt)
+ return ofLage(lageRader,matt,bas.fel.length>0)
   +'<section class="of-funktioner"><h2>Funktioner</h2><div class="of-kortgrid">'
   +kort.map((k,i)=>ofKort(i+1,k[0],k[1],k.slice(2))).join('')+'</div></section>'+(senaste?ofSenaste(meta.rubrik,senasteRader):'');
 }

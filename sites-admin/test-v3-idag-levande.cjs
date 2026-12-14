@@ -13,7 +13,7 @@ const ctx = { createClient: () => ({ auth: { getSession: async () => ({ data: { 
   window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: () => true, fetch: async () => ({ ok: false }),
   URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
 vm.createContext(ctx);
-vm.runInContext(kod + ';this.modeller=idagModeller;this.modellerHtml=idagModellerHtml;this.handerHtml=idagHanderHtml;', ctx);
+vm.runInContext(kod + ';this.ofLage=ofLage;this.modeller=idagModeller;this.modellerHtml=idagModellerHtml;this.handerHtml=idagHanderHtml;', ctx);
 
 const NU = Date.parse('2026-12-14T12:00:00Z');
 const iso = minFore => new Date(NU - minFore * 60000).toISOString();
@@ -69,4 +69,12 @@ assert.ok(!hn.includes('<script>'), 'rubriken escapas');
 assert.match(ctx.handerHtml(null), /kunde inte läsas, så det som händer nu är okänt/);
 assert.match(ctx.handerHtml([]), /Inga händelser i loggen/);
 assert.match(ctx.handerHtml([{ niva: 'zeus', rubrik: 'x', aktor: 'zeus', tid: null }]), /tid okänd/);
+// 4. Områdessidorna (steg 4): utan läsfel står bara talen; vid läsfel står felraderna kvar som en synlig varning.
+const lugn = ctx.ofLage([], [['kostnad', 5]], false);
+assert.match(lugn, /<h2>Läget i dag<\/h2>/);
+assert.doesNotMatch(lugn, /<ul/, 'inga standardrader när allt är läst');
+const fel = ctx.ofLage(['Vissa källor kunde inte läsas (x).'], [['kostnad', null]], true);
+assert.match(fel, /<ul class="of-varning" role="status"><li>Vissa källor kunde inte läsas/);
+assert.match(fel, /<strong>okänt<\/strong>/, 'okänt tal, aldrig 0');
+assert.match(ctx.ofLage(['x'], []), /of-varning/, 'standardvärdet visar varningen');
 console.log('test-v3-idag-levande: OK');
