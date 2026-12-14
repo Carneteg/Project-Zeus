@@ -76,6 +76,13 @@ else
     # 383 installeras och rullas tillbaka i de två projektklonerna, inte i basen.
     rm -- "$PROVTMP/repo/$MIG"
 fi
+# 456 ändrar också 327/330:s källpar. G0:s sena 383-installation ska
+# därför gå före 456. Behåll 383:s återställningsfall på föregående bas;
+# kör 456 och dess isoleringsprov i byggorderklonen efter installerad 383.
+MIG456=supabase/migrations/456_projektlardomar.sql
+if [[ -f "$PROVTMP/repo/$MIG456" ]]; then
+    mv -- "$PROVTMP/repo/$MIG456" "$PROVTMP/repo/tests/db/g0_orderkvitto_456.sql"
+fi
 python3 -I - "$PROVTMP/repo" <<'PY'
 from pathlib import Path
 import sys
