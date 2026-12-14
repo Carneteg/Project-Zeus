@@ -1906,7 +1906,6 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .pr-huvud{position:relative;background:var(--ay-glas);border-color:var(--ay-glas-kant);border-radius:18px;box-shadow:var(--ay-skugga),var(--ay-skugga-2)}
 .pr-huvud .produkt-plats{position:absolute;top:24px;right:20px}
 .pr-huvud:has(.produkt-plats .produkt-knapp) .pr-huvud-kropp h2{padding-right:190px}
-.idag-projekt .produkt-plats{margin-left:8px}
 .produkt-dialog{width:min(720px,calc(100vw - 32px));border:1px solid var(--ay-glas-kant);border-radius:20px;padding:24px 26px;
  background:var(--yta);color:var(--text);box-shadow:0 30px 80px -20px rgba(20,24,60,.45)}
 .produkt-dialog::backdrop{background:rgba(15,20,40,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -1918,12 +1917,17 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .produkt-dialog .produkt-stang{float:right;background:var(--yta-2);color:var(--text);border:1px solid var(--kant);box-shadow:none}
 
 /* Steg 2: en sidomeny med Zeus-nivån och projekten som träd (69-meny-trad.js). Den separata projektkolumnen
-   (#1091) döljs; innehållet får hela bredden till höger om menyn. På 1920 px: 1920 − 260 − 2×28 = 1604 ≥ 1600. */
-@media (min-width:1001px){
- :root{--sidobredd:260px}
- .projekt-rail{display:none!important}
+   (#1091) döljs; innehållet får hela bredden till höger om menyn. På 1920 px: 1920 − 260 − 2×28 = 1604 ≥ 1600.
+   Steg 3 (granskningen av #1580): kolumnen döljs på alla bredder, annars syns projekten två gånger mellan 761 och
+   1000 px och under menyn på mobil. */
+.projekt-rail{display:none!important}
+@media (min-width:761px){
  body.pr-rail-visa:not(.pr-rail-skjut):not(.pr-rail-opp) #innehall,body.pr-rail-visa #innehall,body.pr-rail-skjut #innehall{padding-left:28px}
  body.pr-rail-skjut .app{padding-left:var(--sidobredd)}
+}
+@media (max-width:760px){body.pr-rail-skjut .app{padding-left:0}}
+@media (min-width:1001px){
+ :root{--sidobredd:260px}
  .innehall,.innehall:has(#ckSkal.ck-modern){padding-left:28px;padding-right:28px}
 }
 .sidofalt{padding:28px 14px 18px}
@@ -1945,6 +1949,40 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .meny-trad-under a[aria-current]{color:var(--text);font-weight:600;background:light-dark(rgba(255,255,255,.8),rgba(142,162,255,.1))}
 .meny-trad-under .produkt-plats{margin-top:6px}
 .meny-trad-under .produkt-knapp{min-height:32px;font-size:12.5px}
+
+/* Steg 3: Idag som i mockupen (66-idag.js). Inkorgen och Händer nu bredvid varandra, modellerna med puls,
+   projekten som kort. Pulsen stängs av med prefers-reduced-motion (cockpitens rörelseval gäller bara cockpit). */
+.idag{display:grid;gap:18px}
+.idag>.idag-del,.ay-rad>.idag-del{margin:0}
+.ay-rad{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:1000px){.ay-rad{grid-template-columns:1fr}}
+.ay-flode{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.ay-flode li{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start}
+.ay-flode li>span:last-child{display:grid;gap:2px;min-width:0}
+.ay-flode b{font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
+.ay-flode small{font-size:11.5px}
+.ay-flode-prick{width:9px;height:9px;margin-top:5px;border-radius:50%;background:var(--ay-accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--ay-accent) 16%,transparent)}
+.ay-flode-prick[data-niva="projekt"]{background:var(--ay-accent-2);box-shadow:0 0 0 4px color-mix(in srgb,var(--ay-accent-2) 16%,transparent)}
+.ay-modeller{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.ay-modell{position:relative;display:grid;gap:3px;padding:14px 16px 14px 36px;border-radius:14px;
+ background:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.04));border:1px solid var(--ay-glas-kant)}
+.ay-modell b{font-size:14px}
+.ay-modell>span.dampad{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ay-modell small{font-size:11px}
+.ay-modell-lage{font-size:12.5px;font-weight:600}
+.ay-modell-puls{position:absolute;left:15px;top:19px;width:10px;height:10px;border-radius:50%;background:var(--dampad);opacity:.55}
+.ay-modell[data-lage="arbetar"]{border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+.ay-modell[data-lage="arbetar"] .ay-modell-puls{background:var(--ok);opacity:1;animation:ay-puls 1.6s ease-out infinite}
+.ay-modell[data-lage="arbetar"] .ay-modell-lage{color:var(--ok)}
+.ay-modell[data-lage="nyss"] .ay-modell-puls{background:var(--ay-accent);opacity:1;
+ box-shadow:0 0 0 4px color-mix(in srgb,var(--ay-accent) 18%,transparent)}
+.idag-projekt{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.idag-projekt>li{display:grid;gap:8px;align-content:start;padding:16px 18px;border-radius:16px;
+ background:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.04));border:1px solid var(--ay-glas-kant);box-shadow:var(--ay-skugga-2)}
+.idag-projekt .idag-projekt-namn{font-size:15px;text-decoration:none;color:var(--text)}
+.idag-projekt .idag-projekt-namn:hover{color:var(--ay-accent)}
+.idag-projekt .produkt-plats{margin-left:0}
+@media (prefers-reduced-motion:reduce){.ay-modell-puls{animation:none!important}}
 </style>
 </head>
 <body>
@@ -16461,8 +16499,8 @@ function idagProjektHtml(kalla){
  h+='<ul class="idag-projekt">'+p.map(x=>{
   const lage=(typeof LAGE_LAGEN==='object'&&LAGE_LAGEN[x.lage]?.[0])||'okänt';
   const namn=String(x.projekt||'Projekt med okänt namn').split(':')[0];
-  return '<li data-idag-projekt="'+esc(x.project_id)+'"><a href="#projektsida/'+esc(x.project_id)+'"><b>'+esc(namn)+'</b></a> '
-   +'<span class="dampad">· '+esc(alStationText(x))+' · '+esc(alFasText(x))+' · '+esc(lage)+' · väntar på dig: '+esc(idagOkant(x.antal_vantar))+'</span>'
+  return '<li data-idag-projekt="'+esc(x.project_id)+'"><a class="idag-projekt-namn" href="#projektsida/'+esc(x.project_id)+'"><b>'+esc(namn)+'</b></a> '
+   +'<span class="dampad">'+esc(alStationText(x))+' · '+esc(alFasText(x))+' · '+esc(lage)+' · väntar på dig: '+esc(idagOkant(x.antal_vantar))+'</span>'
    +produktPlatsHtml(x.project_id)
    +agarProjektNotiserYta(x.project_id)
    +(Array.isArray(x.motsagelser)&&x.motsagelser.length?x.motsagelser.map(m=>'<p class="styr-fel" role="alert">Motsägelse i data: '+esc(m)+'</p>').join(''):'')+'</li>';
@@ -16496,16 +16534,71 @@ function idagHalsaHtml(kalla,b){
  return h+'</ul><p class="idag-lankar"><a href="#teknik">Teknik →</a> <a href="#zeus">Läge och drift →</a> <a href="#ekonomi">Ekonomi →</a></p></section>';
 }
 
+// ---- Händer nu (arbetsytan steg 3): de senaste händelserna ur zeus_handelselogg ----
+function idagHanderHtml(rader){
+ let h='<section class="kort idag-del" id="idagHander" aria-labelledby="idagHanderRubrik"><h2 id="idagHanderRubrik">Händer nu</h2>';
+ if(rader===null)return h+'<p class="dampad" role="status">Händelseloggen kunde inte läsas, så det som händer nu är okänt.</p></section>';
+ if(!rader.length)return h+'<p class="tom">Inga händelser i loggen.</p></section>';
+ return h+'<ol class="ay-flode">'+rader.map(r=>'<li><span class="ay-flode-prick" data-niva="'+esc(r.niva==='zeus'?'zeus':'projekt')+'" aria-hidden="true"></span>'
+  +'<span><b>'+esc(r.rubrik||r.typ||'Händelse')+'</b><small class="dampad">'+esc([r.aktor,r.tid?ckSedanText(r.tid):'tid okänd'].filter(Boolean).join(' · '))+'</small></span></li>').join('')+'</ol>'
+  +'<p class="idag-lankar"><a href="#zeus/utveckling">Hela loggen →</a></p></section>';
+}
+
+// ---- Modellerna just nu (Tobias 2026-12-13: "viktigt att visa när ai modellerna är aktiva med liv eller puls och när
+// de senast var aktiva"). Källa: Växelns anropslogg zeus_vaxel_log. Överhoppade anrop (hoppad) är inget arbete och
+// räknas inte. reserverad = anropet pågår; en reservation äldre än 15 minuter räknas inte som pågående.
+const IDAG_MODELL_NAMN={anthropic:'Claude',openai:'OpenAI',deepseek:'DeepSeek',gemini_aistudio:'Gemini',gemini_vertex_eu:'Gemini (EU)',
+ moonshot:'Kimi',mistral:'Mistral',xiaomi_mimo:'MiMo'};
+const IDAG_PAGAR_MS=15*60000,IDAG_NYSS_MS=10*60000,IDAG_DYGN_MS=86400000,IDAG_MODELL_GRANS=500;
+// Loggen läses med ett tak. Når svaret taket och den äldsta raden är yngre än ett dygn är dygnets antal ett golv
+// ("minst N"), inte ett exakt tal (granskningen av #1581: upp till 295 anrop per dygn i drift).
+function idagModellerKapad(rader,nu=Date.now()){
+ if(!Array.isArray(rader)||rader.length<IDAG_MODELL_GRANS)return false;
+ const t=Date.parse(rader[rader.length-1]?.created_at);
+ return !Number.isFinite(t)||nu-t<IDAG_DYGN_MS;
+}
+function idagModeller(rader,nu=Date.now()){
+ const per=new Map();
+ for(const r of rader||[]){
+  if(!r||r.status==='hoppad'||typeof r.provider!=='string')continue;
+  const t=Date.parse(r.updated_at||r.created_at),start=Date.parse(r.created_at);
+  if(!Number.isFinite(t))continue;
+  const m=per.get(r.provider)||{provider:r.provider,namn:IDAG_MODELL_NAMN[r.provider]||r.provider,senast:0,senastIso:null,modell:null,arbetar:false,dygn:0};
+  if(t>m.senast){m.senast=t;m.senastIso=r.updated_at||r.created_at;m.modell=r.model||null;}
+  if(r.status==='reserverad'&&Number.isFinite(start)&&nu-start<IDAG_PAGAR_MS)m.arbetar=true;
+  if(nu-t<IDAG_DYGN_MS)m.dygn++;
+  per.set(r.provider,m);
+ }
+ return [...per.values()].map(m=>({...m,lage:m.arbetar?'arbetar':(nu-m.senast<IDAG_NYSS_MS?'nyss':'vilar')})).sort((a,b)=>b.senast-a.senast);
+}
+function idagModellerHtml(rader){
+ let h='<section class="kort idag-del" id="idagModeller" aria-labelledby="idagModellerRubrik"><h2 id="idagModellerRubrik">Modellerna just nu</h2>';
+ if(rader===null)return h+'<p class="dampad" role="status">Växelns anropslogg kunde inte läsas, så modellernas läge är okänt.</p></section>';
+ const m=idagModeller(rader),kapad=idagModellerKapad(rader);
+ if(!m.length)return h+'<p class="tom">Inga anrop i loggen.</p></section>';
+ const lageText={arbetar:'Arbetar nu',nyss:'Aktiv nyss',vilar:'Vilar'};
+ return h+'<div class="ay-modeller">'+m.map(x=>'<div class="ay-modell" data-lage="'+x.lage+'"><span class="ay-modell-puls" aria-hidden="true"></span>'
+  +'<b>'+esc(x.namn)+'</b><span class="dampad">'+esc(x.modell||'okänd modell')+'</span>'
+  +'<span class="ay-modell-lage">'+esc(lageText[x.lage])+(x.lage==='arbetar'?'':' · senast '+esc(ckSedanText(x.senastIso)))+'</span>'
+  +'<small class="dampad">'+(kapad?'minst ':'')+esc(String(x.dygn))+' anrop senaste dygnet</small></div>').join('')+'</div>'
+  +'<p class="dampad" style="font-size:12px;margin:12px 0 0">Ur Växelns anropslogg (de '+IDAG_MODELL_GRANS+' senaste anropen'+(kapad?'; fler anrop finns, så antalen är golv och en modell som bara arbetat tidigare kan saknas':'')+'). Överhoppade anrop räknas inte som arbete. <a href="#zeus/vaxeln">Växeln →</a></p></section>';
+}
+const idagLasHander=()=>lasHandelser(8).catch(()=>null);
+const idagLasModeller=()=>lasVy('zeus_vaxel_log',CK_SCHEMAS.vaxel,q=>q.neq('status','hoppad').order('created_at',{ascending:false}).limit(IDAG_MODELL_GRANS)).catch(()=>null);
+
 // ---- Idag ----
 async function vyIdag(){
  const nr=sekvNy('idag'),aktuell=()=>sekvAktuell('idag',nr)&&!(aktuellRutt&&aktuellRutt.id!=='idag');
- const [kalla,d]=await Promise.all([lasAgarlage({tvinga:true}),vantarLasMedGrans().catch(()=>null)]);
+ const [kalla,d,hander,modeller]=await Promise.all([lasAgarlage({tvinga:true}),vantarLasMedGrans().catch(()=>null),idagLasHander(),idagLasModeller()]);
  if(!aktuell())return;
  // Samma bild som Väntar på dig: källans antal och klassning, i reserven sidans räkning (märkt).
  const b=d?(kalla?.reserv?{...vantarBild(d,Date.now()),reserv:true}:vantarBild(d,Date.now(),kalla)):null;
  farskStampla('idag');
  $('vy').innerHTML='<div class="idag" data-idag><p class="dampad">'+farskSpan('idag')+'</p>'
-  +idagProjektHtml(kalla)+idagHalsaHtml(kalla,b)+idagBeslutHtml(kalla,b)+'</div>';
+  // Arbetsytan steg 3 (Tobias 2026-12-14, mockupen): inkorgen och det som händer överst, modellerna med puls, projekten
+  // som kort och Zeus hälsa sist.
+  +'<div class="ay-rad">'+idagBeslutHtml(kalla,b)+idagHanderHtml(hander)+'</div>'
+  +idagModellerHtml(modeller)+idagProjektHtml(kalla)+idagHalsaHtml(kalla,b)+'</div>';
  produktFyll();
 }
 
@@ -16810,18 +16903,22 @@ document.addEventListener('submit',e=>{
 // Adressen läses ur zeus_projekt_drift.url (samma rad som Drift visar). Bara https-adresser öppnas. Sidan får aldrig
 // några nycklar eller lösenord: inloggningen i produkten sker i produkten själv. Ett läge som produkten inte har
 // (admin eller testkund) visas som "finns inte än", aldrig som en knapp som låtsas fungera.
-let produktUrler=null,produktLasning=null;
+let produktUrler=null,produktLasning=null,produktFelTid=0;
+// Efter en misslyckad läsning väntar sidan en minut innan den läser igen, så att varje omritning inte gör ett nytt anrop.
+const PRODUKT_VANTA_MS=60000;
 function produktSakerUrl(u){
  if(typeof u!=='string'||!u.trim())return null;
  try{const x=new URL(u.trim());return x.protocol==='https:'&&!x.username&&!x.password?x.href:null;}catch{return null;}
 }
 async function produktLas(){
  if(produktUrler)return produktUrler;
+ if(!produktLasning&&produktFelTid&&Date.now()-produktFelTid<PRODUKT_VANTA_MS)return null;
  produktLasning??=(async()=>{
   try{
    const rader=await lasVy('zeus_projekt_drift',STYR_V3.drift,q=>q.limit(200));
    produktUrler=new Map(rader.map(r=>[r.project_id,{url:produktSakerUrl(r.url),namn:String(r.projekt||'').split(':')[0]}]));
-  }catch{produktUrler=null;}
+   produktFelTid=0;
+  }catch{produktUrler=null;produktFelTid=Date.now();}
   finally{produktLasning=null;}
   return produktUrler;
  })();
@@ -16852,16 +16949,24 @@ function produktDialog(pid){
   +'<h2 id="produktRubrik">Öppna '+esc(rad.namn||'produkten')+'</h2>'
   +'<p class="dampad">'+esc(host)+'</p>'
   +'<div class="produkt-val">'
-  +'<a href="'+esc(rad.url)+'" target="_blank" rel="noopener noreferrer"><b>Som besökare ↗</b><small>Produkten som den ser ut för en kund just nu.</small></a>'
+  +'<a href="'+esc(rad.url)+'" target="_blank" rel="noopener noreferrer" autofocus><b>Som besökare ↗</b><small>Produkten som den ser ut för en kund just nu.</small></a>'
   +'<div role="note"><b>Som admin</b><small>Produkten har ingen adminingång registrerad än. Zeus behöver bygga den i produkten innan knappen kan öppna den.</small></div>'
   +'<div role="note"><b>Som testkund</b><small>Testläge (testkort, inga riktiga köp) är inte registrerat för produkten än.</small></div>'
   +'</div><p class="dampad" style="font-size:12px">Inga lösenord eller nycklar visas i Kommandobryggan. Du loggar in i produkten själv.</p>';
  d.showModal?.();
+ d.querySelector?.('[autofocus]')?.focus?.();
+}
+// Klick på dialogens egen ram (padding) räknas inte som bakgrund; bara punkter utanför rutan.
+function produktUtanfor(d,e){
+ const r=d.getBoundingClientRect?.();
+ return !r||e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;
 }
 document.addEventListener('click',e=>{
  const oppna=e.target.closest?.('[data-produkt-oppna]');
  if(oppna){e.preventDefault();produktDialog(oppna.dataset.produktOppna);return;}
- if(e.target.closest?.('[data-produkt-stang]'))document.getElementById('produktDialog')?.close();
+ const d=document.getElementById('produktDialog');
+ // Stäng på Stäng-knappen och på klick på bakgrunden (klicket landar då på själva dialogen, utanför innehållet).
+ if(e.target.closest?.('[data-produkt-stang]')||(d&&e.target===d&&produktUtanfor(d,e)))d?.close();
 });
 // ---------- v3: sidomenyn som träd (arbetsyta, steg 2) ----------
 // Tobias 2026-12-14 12:35 "bra, kör på!" på mockupen (https://claude.ai/artifact/8GCYY2BQMUpYgGXito67HR): en sidomeny
@@ -16869,6 +16974,8 @@ document.addEventListener('click',e=>{
 // (#1091), som döljs i 12-arbetsyta.css men finns kvar i koden. De fyra valen (Idag, Projekt, Ekonomi, Teknik) står
 // kvar under Zeus, så varje adress nås som förut (IDAG_NAS i 66-idag.js). Projektlistan är samma modell som
 // kolumnen (prRailModell ur beslutskön och projektens läge); antal och steg ändras inte här.
+// Samma ord som prBadgeHtml i 63-projektsidor.js: 0 sägs inte, okänt sägs som okänt.
+const menyTradAntalText=n=>n===0?'':', '+(n===null||n===undefined?'Antal okänt':(n===1?'1 beslut väntar':n+' beslut väntar'));
 function menyTradProjektHtml(m,aktiv,pid){
  if(!m)return '<p class="meny-trad-tom" role="status">Läser projekten…</p>';
  if(m.fel&&!(m.projekt&&m.projekt.length))return '<p class="meny-trad-tom" role="alert">Projekten kunde inte läsas.</p>';
@@ -16879,7 +16986,9 @@ function menyTradProjektHtml(m,aktiv,pid){
   const cur=(id,pg)=>aktiv&&aktiv.id===id?' aria-current="'+(pg?'page':'true')+'"':'';
   const tek=oppen&&aktiv.cell&&aktiv.id!=='projekt/forslag';
   return '<div class="meny-trad-projekt'+(oppen?' oppen':'')+'" style="--pr-farg:'+esc(p.farg)+'">'
-   +'<a class="meny-trad-rad" href="#projektsida/'+esc(p.id)+'"'+(oppen&&aktiv.id==='projektsida'?' aria-current="page"':'')+'>'
+   // Raden bär hela namnet och antalet för skärmläsare (texten kortas med ellips; okänt antal sägs som okänt).
+   // aria-current sätts bara på Översikt, inte dessutom på raden (granskningen av #1580 och #1581).
+   +'<a class="meny-trad-rad" href="#projektsida/'+esc(p.id)+'" aria-label="'+esc(String(p.name||'Projekt')+(p.steg?', '+p.steg:'')+menyTradAntalText(p.antal))+'" title="'+esc(String(p.name||''))+'">'
    +'<span class="meny-trad-prick" aria-hidden="true"></span><span class="meny-trad-text"><strong>'+esc(String(p.name).split(':')[0])+'</strong>'
    +'<span>'+esc(p.steg)+'</span></span>'+prBadgeHtml(p.antal)+'</a>'
    +(oppen?'<div class="meny-trad-under">'

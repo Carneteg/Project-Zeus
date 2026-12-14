@@ -16,7 +16,7 @@ const ctx = { createClient: () => ({ auth: { getSession: async () => ({ data: { 
   window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: () => true, fetch: async () => ({ ok: false }),
   URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
 vm.createContext(ctx);
-vm.runInContext(kod + ';this.saker=produktSakerUrl;this.plats=produktPlatsHtml;this.fyll=produktFyll;this.nollstall=()=>{produktUrler=null;produktLasning=null;};'
+vm.runInContext(kod + ';this.saker=produktSakerUrl;this.plats=produktPlatsHtml;this.fyll=produktFyll;this.nollstall=()=>{produktUrler=null;produktLasning=null;produktFelTid=0;};'
   + 'this.lasVyStub=f=>{lasVy=f;};', ctx);
 
 // 1. Bara https utan inloggningsuppgifter.
@@ -49,13 +49,27 @@ assert.ok(!ctx.plats('"><script>').includes('<script>'));
   assert.strictEqual((dialog.innerHTML.match(/href=/g) || []).length, 1, 'bara besökarlänken är en länk');
   assert.match(dialog.innerHTML, /ingen adminingång registrerad/);
   assert.match(dialog.innerHTML, /Inga lösenord eller nycklar/);
+  assert.match(dialog.innerHTML, /rel="noopener noreferrer" autofocus>/, 'besökarlänken får fokus');
   lyssnare({ target: { closest: s => (s === '[data-produkt-stang]' ? {} : null) } });
   assert.ok(!dialog.oppen, 'Stäng stänger');
+  // Klick på bakgrunden (utanför rutan) stänger; klick inne i rutans egen ram gör det inte.
+  dialog.getBoundingClientRect = () => ({ left: 100, right: 500, top: 100, bottom: 400 });
+  dialog.showModal();
+  lyssnare({ target: Object.assign(dialog, { closest: () => null }), clientX: 120, clientY: 120 });
+  assert.ok(dialog.oppen, 'klick i rutans ram stänger inte');
+  lyssnare({ target: dialog, clientX: 20, clientY: 20 });
+  assert.ok(!dialog.oppen, 'klick på bakgrunden stänger');
   // 5. Kan vyn inte läsas är adressen okänd, inte "ingen produkt".
   ctx.nollstall();
   ctx.lasVyStub(async () => { throw new Error('zeus_projekt_drift: kunde inte läsas'); });
   platser.length = 0; platser.push(ny(P1));
   await ctx.fyll();
+  assert.match(platser[0].innerHTML, /Produktens adress okänd/);
+  // 5b. Efter ett fel läser omritningen inte om direkt (en minuts paus), så att varje omritning inte gör ett anrop.
+  let anrop = 0;
+  ctx.lasVyStub(async () => { anrop++; return []; });
+  await ctx.fyll();
+  assert.strictEqual(anrop, 0, 'ingen ny läsning inom en minut efter ett fel');
   assert.match(platser[0].innerHTML, /Produktens adress okänd/);
   // 6. Projekt som saknas i den lästa vyn: adressen är okänd, inte "ingen produkt".
   ctx.nollstall();

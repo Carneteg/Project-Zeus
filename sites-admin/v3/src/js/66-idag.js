@@ -46,8 +46,8 @@ function idagProjektHtml(kalla){
  h+='<ul class="idag-projekt">'+p.map(x=>{
   const lage=(typeof LAGE_LAGEN==='object'&&LAGE_LAGEN[x.lage]?.[0])||'okänt';
   const namn=String(x.projekt||'Projekt med okänt namn').split(':')[0];
-  return '<li data-idag-projekt="'+esc(x.project_id)+'"><a href="#projektsida/'+esc(x.project_id)+'"><b>'+esc(namn)+'</b></a> '
-   +'<span class="dampad">· '+esc(alStationText(x))+' · '+esc(alFasText(x))+' · '+esc(lage)+' · väntar på dig: '+esc(idagOkant(x.antal_vantar))+'</span>'
+  return '<li data-idag-projekt="'+esc(x.project_id)+'"><a class="idag-projekt-namn" href="#projektsida/'+esc(x.project_id)+'"><b>'+esc(namn)+'</b></a> '
+   +'<span class="dampad">'+esc(alStationText(x))+' · '+esc(alFasText(x))+' · '+esc(lage)+' · väntar på dig: '+esc(idagOkant(x.antal_vantar))+'</span>'
    +produktPlatsHtml(x.project_id)
    +agarProjektNotiserYta(x.project_id)
    +(Array.isArray(x.motsagelser)&&x.motsagelser.length?x.motsagelser.map(m=>'<p class="styr-fel" role="alert">Motsägelse i data: '+esc(m)+'</p>').join(''):'')+'</li>';
@@ -81,16 +81,71 @@ function idagHalsaHtml(kalla,b){
  return h+'</ul><p class="idag-lankar"><a href="#teknik">Teknik →</a> <a href="#zeus">Läge och drift →</a> <a href="#ekonomi">Ekonomi →</a></p></section>';
 }
 
+// ---- Händer nu (arbetsytan steg 3): de senaste händelserna ur zeus_handelselogg ----
+function idagHanderHtml(rader){
+ let h='<section class="kort idag-del" id="idagHander" aria-labelledby="idagHanderRubrik"><h2 id="idagHanderRubrik">Händer nu</h2>';
+ if(rader===null)return h+'<p class="dampad" role="status">Händelseloggen kunde inte läsas, så det som händer nu är okänt.</p></section>';
+ if(!rader.length)return h+'<p class="tom">Inga händelser i loggen.</p></section>';
+ return h+'<ol class="ay-flode">'+rader.map(r=>'<li><span class="ay-flode-prick" data-niva="'+esc(r.niva==='zeus'?'zeus':'projekt')+'" aria-hidden="true"></span>'
+  +'<span><b>'+esc(r.rubrik||r.typ||'Händelse')+'</b><small class="dampad">'+esc([r.aktor,r.tid?ckSedanText(r.tid):'tid okänd'].filter(Boolean).join(' · '))+'</small></span></li>').join('')+'</ol>'
+  +'<p class="idag-lankar"><a href="#zeus/utveckling">Hela loggen →</a></p></section>';
+}
+
+// ---- Modellerna just nu (Tobias 2026-12-13: "viktigt att visa när ai modellerna är aktiva med liv eller puls och när
+// de senast var aktiva"). Källa: Växelns anropslogg zeus_vaxel_log. Överhoppade anrop (hoppad) är inget arbete och
+// räknas inte. reserverad = anropet pågår; en reservation äldre än 15 minuter räknas inte som pågående.
+const IDAG_MODELL_NAMN={anthropic:'Claude',openai:'OpenAI',deepseek:'DeepSeek',gemini_aistudio:'Gemini',gemini_vertex_eu:'Gemini (EU)',
+ moonshot:'Kimi',mistral:'Mistral',xiaomi_mimo:'MiMo'};
+const IDAG_PAGAR_MS=15*60000,IDAG_NYSS_MS=10*60000,IDAG_DYGN_MS=86400000,IDAG_MODELL_GRANS=500;
+// Loggen läses med ett tak. Når svaret taket och den äldsta raden är yngre än ett dygn är dygnets antal ett golv
+// ("minst N"), inte ett exakt tal (granskningen av #1581: upp till 295 anrop per dygn i drift).
+function idagModellerKapad(rader,nu=Date.now()){
+ if(!Array.isArray(rader)||rader.length<IDAG_MODELL_GRANS)return false;
+ const t=Date.parse(rader[rader.length-1]?.created_at);
+ return !Number.isFinite(t)||nu-t<IDAG_DYGN_MS;
+}
+function idagModeller(rader,nu=Date.now()){
+ const per=new Map();
+ for(const r of rader||[]){
+  if(!r||r.status==='hoppad'||typeof r.provider!=='string')continue;
+  const t=Date.parse(r.updated_at||r.created_at),start=Date.parse(r.created_at);
+  if(!Number.isFinite(t))continue;
+  const m=per.get(r.provider)||{provider:r.provider,namn:IDAG_MODELL_NAMN[r.provider]||r.provider,senast:0,senastIso:null,modell:null,arbetar:false,dygn:0};
+  if(t>m.senast){m.senast=t;m.senastIso=r.updated_at||r.created_at;m.modell=r.model||null;}
+  if(r.status==='reserverad'&&Number.isFinite(start)&&nu-start<IDAG_PAGAR_MS)m.arbetar=true;
+  if(nu-t<IDAG_DYGN_MS)m.dygn++;
+  per.set(r.provider,m);
+ }
+ return [...per.values()].map(m=>({...m,lage:m.arbetar?'arbetar':(nu-m.senast<IDAG_NYSS_MS?'nyss':'vilar')})).sort((a,b)=>b.senast-a.senast);
+}
+function idagModellerHtml(rader){
+ let h='<section class="kort idag-del" id="idagModeller" aria-labelledby="idagModellerRubrik"><h2 id="idagModellerRubrik">Modellerna just nu</h2>';
+ if(rader===null)return h+'<p class="dampad" role="status">Växelns anropslogg kunde inte läsas, så modellernas läge är okänt.</p></section>';
+ const m=idagModeller(rader),kapad=idagModellerKapad(rader);
+ if(!m.length)return h+'<p class="tom">Inga anrop i loggen.</p></section>';
+ const lageText={arbetar:'Arbetar nu',nyss:'Aktiv nyss',vilar:'Vilar'};
+ return h+'<div class="ay-modeller">'+m.map(x=>'<div class="ay-modell" data-lage="'+x.lage+'"><span class="ay-modell-puls" aria-hidden="true"></span>'
+  +'<b>'+esc(x.namn)+'</b><span class="dampad">'+esc(x.modell||'okänd modell')+'</span>'
+  +'<span class="ay-modell-lage">'+esc(lageText[x.lage])+(x.lage==='arbetar'?'':' · senast '+esc(ckSedanText(x.senastIso)))+'</span>'
+  +'<small class="dampad">'+(kapad?'minst ':'')+esc(String(x.dygn))+' anrop senaste dygnet</small></div>').join('')+'</div>'
+  +'<p class="dampad" style="font-size:12px;margin:12px 0 0">Ur Växelns anropslogg (de '+IDAG_MODELL_GRANS+' senaste anropen'+(kapad?'; fler anrop finns, så antalen är golv och en modell som bara arbetat tidigare kan saknas':'')+'). Överhoppade anrop räknas inte som arbete. <a href="#zeus/vaxeln">Växeln →</a></p></section>';
+}
+const idagLasHander=()=>lasHandelser(8).catch(()=>null);
+const idagLasModeller=()=>lasVy('zeus_vaxel_log',CK_SCHEMAS.vaxel,q=>q.neq('status','hoppad').order('created_at',{ascending:false}).limit(IDAG_MODELL_GRANS)).catch(()=>null);
+
 // ---- Idag ----
 async function vyIdag(){
  const nr=sekvNy('idag'),aktuell=()=>sekvAktuell('idag',nr)&&!(aktuellRutt&&aktuellRutt.id!=='idag');
- const [kalla,d]=await Promise.all([lasAgarlage({tvinga:true}),vantarLasMedGrans().catch(()=>null)]);
+ const [kalla,d,hander,modeller]=await Promise.all([lasAgarlage({tvinga:true}),vantarLasMedGrans().catch(()=>null),idagLasHander(),idagLasModeller()]);
  if(!aktuell())return;
  // Samma bild som Väntar på dig: källans antal och klassning, i reserven sidans räkning (märkt).
  const b=d?(kalla?.reserv?{...vantarBild(d,Date.now()),reserv:true}:vantarBild(d,Date.now(),kalla)):null;
  farskStampla('idag');
  $('vy').innerHTML='<div class="idag" data-idag><p class="dampad">'+farskSpan('idag')+'</p>'
-  +idagProjektHtml(kalla)+idagHalsaHtml(kalla,b)+idagBeslutHtml(kalla,b)+'</div>';
+  // Arbetsytan steg 3 (Tobias 2026-12-14, mockupen): inkorgen och det som händer överst, modellerna med puls, projekten
+  // som kort och Zeus hälsa sist.
+  +'<div class="ay-rad">'+idagBeslutHtml(kalla,b)+idagHanderHtml(hander)+'</div>'
+  +idagModellerHtml(modeller)+idagProjektHtml(kalla)+idagHalsaHtml(kalla,b)+'</div>';
  produktFyll();
 }
 

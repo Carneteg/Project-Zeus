@@ -81,7 +81,6 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .pr-huvud{position:relative;background:var(--ay-glas);border-color:var(--ay-glas-kant);border-radius:18px;box-shadow:var(--ay-skugga),var(--ay-skugga-2)}
 .pr-huvud .produkt-plats{position:absolute;top:24px;right:20px}
 .pr-huvud:has(.produkt-plats .produkt-knapp) .pr-huvud-kropp h2{padding-right:190px}
-.idag-projekt .produkt-plats{margin-left:8px}
 .produkt-dialog{width:min(720px,calc(100vw - 32px));border:1px solid var(--ay-glas-kant);border-radius:20px;padding:24px 26px;
  background:var(--yta);color:var(--text);box-shadow:0 30px 80px -20px rgba(20,24,60,.45)}
 .produkt-dialog::backdrop{background:rgba(15,20,40,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -93,12 +92,17 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .produkt-dialog .produkt-stang{float:right;background:var(--yta-2);color:var(--text);border:1px solid var(--kant);box-shadow:none}
 
 /* Steg 2: en sidomeny med Zeus-nivån och projekten som träd (69-meny-trad.js). Den separata projektkolumnen
-   (#1091) döljs; innehållet får hela bredden till höger om menyn. På 1920 px: 1920 − 260 − 2×28 = 1604 ≥ 1600. */
-@media (min-width:1001px){
- :root{--sidobredd:260px}
- .projekt-rail{display:none!important}
+   (#1091) döljs; innehållet får hela bredden till höger om menyn. På 1920 px: 1920 − 260 − 2×28 = 1604 ≥ 1600.
+   Steg 3 (granskningen av #1580): kolumnen döljs på alla bredder, annars syns projekten två gånger mellan 761 och
+   1000 px och under menyn på mobil. */
+.projekt-rail{display:none!important}
+@media (min-width:761px){
  body.pr-rail-visa:not(.pr-rail-skjut):not(.pr-rail-opp) #innehall,body.pr-rail-visa #innehall,body.pr-rail-skjut #innehall{padding-left:28px}
  body.pr-rail-skjut .app{padding-left:var(--sidobredd)}
+}
+@media (max-width:760px){body.pr-rail-skjut .app{padding-left:0}}
+@media (min-width:1001px){
+ :root{--sidobredd:260px}
  .innehall,.innehall:has(#ckSkal.ck-modern){padding-left:28px;padding-right:28px}
 }
 .sidofalt{padding:28px 14px 18px}
@@ -120,3 +124,37 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .meny-trad-under a[aria-current]{color:var(--text);font-weight:600;background:light-dark(rgba(255,255,255,.8),rgba(142,162,255,.1))}
 .meny-trad-under .produkt-plats{margin-top:6px}
 .meny-trad-under .produkt-knapp{min-height:32px;font-size:12.5px}
+
+/* Steg 3: Idag som i mockupen (66-idag.js). Inkorgen och Händer nu bredvid varandra, modellerna med puls,
+   projekten som kort. Pulsen stängs av med prefers-reduced-motion (cockpitens rörelseval gäller bara cockpit). */
+.idag{display:grid;gap:18px}
+.idag>.idag-del,.ay-rad>.idag-del{margin:0}
+.ay-rad{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:1000px){.ay-rad{grid-template-columns:1fr}}
+.ay-flode{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.ay-flode li{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start}
+.ay-flode li>span:last-child{display:grid;gap:2px;min-width:0}
+.ay-flode b{font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
+.ay-flode small{font-size:11.5px}
+.ay-flode-prick{width:9px;height:9px;margin-top:5px;border-radius:50%;background:var(--ay-accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--ay-accent) 16%,transparent)}
+.ay-flode-prick[data-niva="projekt"]{background:var(--ay-accent-2);box-shadow:0 0 0 4px color-mix(in srgb,var(--ay-accent-2) 16%,transparent)}
+.ay-modeller{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.ay-modell{position:relative;display:grid;gap:3px;padding:14px 16px 14px 36px;border-radius:14px;
+ background:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.04));border:1px solid var(--ay-glas-kant)}
+.ay-modell b{font-size:14px}
+.ay-modell>span.dampad{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ay-modell small{font-size:11px}
+.ay-modell-lage{font-size:12.5px;font-weight:600}
+.ay-modell-puls{position:absolute;left:15px;top:19px;width:10px;height:10px;border-radius:50%;background:var(--dampad);opacity:.55}
+.ay-modell[data-lage="arbetar"]{border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+.ay-modell[data-lage="arbetar"] .ay-modell-puls{background:var(--ok);opacity:1;animation:ay-puls 1.6s ease-out infinite}
+.ay-modell[data-lage="arbetar"] .ay-modell-lage{color:var(--ok)}
+.ay-modell[data-lage="nyss"] .ay-modell-puls{background:var(--ay-accent);opacity:1;
+ box-shadow:0 0 0 4px color-mix(in srgb,var(--ay-accent) 18%,transparent)}
+.idag-projekt{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.idag-projekt>li{display:grid;gap:8px;align-content:start;padding:16px 18px;border-radius:16px;
+ background:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.04));border:1px solid var(--ay-glas-kant);box-shadow:var(--ay-skugga-2)}
+.idag-projekt .idag-projekt-namn{font-size:15px;text-decoration:none;color:var(--text)}
+.idag-projekt .idag-projekt-namn:hover{color:var(--ay-accent)}
+.idag-projekt .produkt-plats{margin-left:0}
+@media (prefers-reduced-motion:reduce){.ay-modell-puls{animation:none!important}}
