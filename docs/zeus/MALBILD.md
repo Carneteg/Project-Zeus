@@ -1,6 +1,6 @@
 # Målbild för Zeus
 
-Ägarbeslut 2026-12-14, ordagrant i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md#revision-åtgärdsplan-och-målbild-2026-12-14) (Zeus-private PR #6).
+Ägarbeslut 2026-12-14, ordagrant i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/48a4278e4ec620112c93b628f0d773d8ca60d294/docs/zeus/AGARBESLUT.md#revision-åtgärdsplan-och-målbild-2026-12-14) (Zeus-private PR #6, merge-commit 48a4278e).
 
 Filen beskriver riktningen för Zeus, alltså vad parterna arbetar mot. Den är ett mål och ingen grind. Den inför, ändrar eller tar inte bort några säkerhets-, budget-, mandat-, gransknings-, merge- eller driftgrindar. Vad som får göras och vem som beslutar styrs av [AGENTS.md](../../AGENTS.md), [AUTONOMI.md](AUTONOMI.md), [ROLLER.md](ROLLER.md), [ROLLKARTA.md](ROLLKARTA.md) och [OPERATIVT-MANDAT.md](OPERATIVT-MANDAT.md). Affärsuppgifter som siffror, kunder, priser och planer finns i Zeus-private, inte här.
 
