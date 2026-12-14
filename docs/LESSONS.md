@@ -1427,6 +1427,10 @@ Tobias bad om "det som är värdefullt" ur fem öppna agent-skillpaket. Två av 
 
 `produktforslag.aktiv` slogs på 9/12, och förslagsuppdragen föll sedan 12 av 12 gånger av två olika orsaker. Den första var att molnadaptern inte kände igen rollhuvudet och därför gav Zeus-avgränsningen (#1484). Den andra var att modellen letade efter ett leveransverktyg som inte finns (#1495). Varje orsak hittades först efter flera misslyckade försök i drift, och Växeln valde samma modell igen trots verifierarens nej. Regel: en ny uppdragstyp (huvud, roll eller `*.aktiv`) provas före påslag. Prompten byggs i CI som i drift, och ett anrop mot en billig modell ska klara samma verifierare och svarsläsare. Samma felorsak två gånger i rad stoppar uppdragstypen och blir ett ärende; den körs inte igen blint. Plan: H7 och H1 i `docs/zeus/HARNESS-PLAN.md`.
 
+## 2026-12-13 – Projektgränser i planeringsmål (#1540)
+
+Pröva två projekt med egna markörer även i den kapade omplaneringen. Ett prov som väntar sig ett annat projekts markör kan låsa fast en läcka. Kontrollera både direkta anropsrättigheter och varje självtest som låser en ändrad funktions källa. Kör nattprovets, G0:s och slutprovets skilda installationsordningar.
+
 ## 2026-12-11 — Ett rolluppdrag behöver veta hur det levererar, inte bara vilket projekt det gäller
 
 Efter #1484 fick 433:s förslagsuppdrag rätt projektavgränsning men vägrade ändå tre gånger (Pant 10/12 22:10–22:35 UTC): "inget produktförslag-verktyg, leverera via uppdragets verktyg". Avgränsningens ord "uppdragets verktyg" fick billiga modeller att leta efter ett verktyg som inte finns; 415 läser svaret ur finish_task:s sammanfattning. Regel: ett uppdrag vars svar databasen läser ur sammanfattningen ska säga det uttryckligen i sin avgränsning (`cloud_runtime.ROLL_BESKED`), och beskedet ska vara rollneutralt: QA:s och supportens regler för saknade uppgifter ("kan_ej_provas", "jag tar reda på det") får inte överskridas av en allmän uppmaning att anta. CI-fälla samma natt: databaskedjan föll först på 343:s fönster 00:00–00:20 UTC och vid omkörningen på 425:s fönster 02:00–02:45 UTC; starta inte en kedja kring midnatt UTC.

@@ -583,6 +583,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 450 (förslagspanelen i skuggläge) kräver 415, 431, 444 och 449 och prövas på samma driftlika bas i slutprovet
   # (tests/db/forslagspanel_450.sh).
   if [ "$(basename "$f")" = "450_forslagspanel_skugga.sql" ]; then continue; fi
+  # 456 kräver 425–427 och 440. Provas i slutprovet rolltexter_452.sh.
+  if [ "$(basename "$f")" = "456_projektlardomar.sql" ]; then continue; fi
   # 452 (rolltexterna, H5) byter källor i 415, 416 och 433, som basen inte har, och prövas på 433:s driftlika bas i
   # slutprovet (tests/db/rolltexter_452.sh).
   if [ "$(basename "$f")" = "452_rolltexter.sql" ]; then continue; fi
