@@ -1,0 +1,8 @@
+{
+  "nummer": 457,
+  "agare": "claude",
+  "gren": "claude/stripe-forsta-manad-457",
+  "pr": null,
+  "syfte": "Rättning av 453: en återbetald eller bestridd första abonnemangsmånad dras av (länk abonnemang → session och första fakturans payment_intent). Ersätter 453:s zeus_stripe_handelse efter md5-kontroll.",
+  "status": "oppen"
+}
