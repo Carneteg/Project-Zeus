@@ -132,6 +132,8 @@ def main():
                 # 355 requires 343 and 350, which this probe never installs (see above). 355 only lets selftest
                 # fixtures past the project slot cap, not the three legacy consumers measured here.
                 continue
+            if number == 463:  # Requires the production-shaped base in produktforslag_433.sh.
+                continue
             if number == 356:
                 # 356 requires 343 (zeus_selftest_rokprov_343, zeus_rokprov_projekt) and 355, which this probe never
                 # installs (see above). 356 changes the planning retry after a rejected plan format, not the three
