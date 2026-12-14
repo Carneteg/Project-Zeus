@@ -228,7 +228,9 @@ class ProductionReleaseTests(unittest.TestCase):
             product_test = Mock(return_value=True)
             self.assertEqual(transport.call_count, len(OBSERVATION_PATHS))
             self.assertTrue(product_test(before["observation"]["deployment_url"]))
-            after = json.loads(invoke("after", *scope, "--before-file", str(saved)))
+            with patch.object(cli, "publik_grind", return_value={"godkand": True}) as grind:
+                after = json.loads(invoke("after", *scope, "--before-file", str(saved)))
+            grind.assert_called_once_with(ALIAS)
         product_test.assert_called_once_with("https://" + DEPLOYMENT_HOST)
         self.assertEqual(after["status"], "same_release")
         self.assertEqual(after["observation"], before["observation"])

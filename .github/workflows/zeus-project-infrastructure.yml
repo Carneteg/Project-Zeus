@@ -37,6 +37,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           ZEUS_PRODUKTER_TOKEN: ${{ secrets.ZEUS_PRODUKTER_TOKEN }}
           # 186: GitHub App "Zeus byggare", installed only in the projects' own organisation.
+          ZEUS_AVSANDARE: ${{ vars.ZEUS_AVSANDARE }}
           ZEUS_BYGGARE_APP_ID: ${{ vars.ZEUS_BYGGARE_APP_ID }}
           ZEUS_BYGGARE_APP_KEY: ${{ secrets.ZEUS_BYGGARE_APP_KEY }}
         run: python -m cloud.provision
@@ -53,3 +54,10 @@ jobs:
           ZEUS_BYGGARE_APP_ID: ${{ vars.ZEUS_BYGGARE_APP_ID }}
           ZEUS_BYGGARE_APP_KEY: ${{ secrets.ZEUS_BYGGARE_APP_KEY }}
         run: python -m cloud.felko_repo
+      - name: Kontrollera nästa produktnamn före ägarens kvittens
+        if: ${{ vars.ZEUS_PRV_SOK_API != '' }}
+        timeout-minutes: 1
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ZEUS_PRV_SOK_API: ${{ vars.ZEUS_PRV_SOK_API }}
+        run: python scripts/namnkontroll.py --ko --prv-api "$ZEUS_PRV_SOK_API"

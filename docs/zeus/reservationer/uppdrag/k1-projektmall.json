@@ -6,7 +6,7 @@
   "granskare": "egen underagent och Claude separat",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "projektmall/**, projektmallar/**, scripts/**, cloud/**, docs/zeus/roller/**, docs/zeus/mallar/**, docs/zeus/reservationer/**, docs/zeus/overlamning/k1-projektmall.md, supabase/migrations/466_k1.sql, supabase/migrations/vantar/466.json, supabase/rollback/466_k1.sql, tests/**, docs/projekt/import/mingle.import.json",
+  "skrivomrade": "projektmall/**, projektmallar/**, scripts/**, cloud/**, docs/zeus/roller/**, docs/zeus/mallar/**, docs/zeus/reservationer/**, docs/zeus/overlamning/k1-projektmall.md, supabase/migrations/466_k1.sql, supabase/migrations/vantar/466.json, supabase/rollback/466_k1.sql, tests/**, docs/projekt/import/mingle.import.json, .github/workflows/zeus-project-build.yml, .github/workflows/zeus-project-infrastructure.yml",
   "klart": "Grind lokalt och publikt, självtest och separat granskning.",
   "beroenden": "Kontrollera 460–465 efter merge.",
   "kraver_tobias": "Ja, styrfil och drift. Endast utkast.",

@@ -42,7 +42,7 @@ def byggd(rot):
     """Återge bara publicerbara statiska filer, utan att starta projektkod på värden."""
     rot = Path(rot).resolve(strict=True)
     def fil(namn):
-        if not re.fullmatch(r'[A-Za-z0-9_-][A-Za-z0-9_./-]*', namn):
+        if namn != '.vercelignore' and not re.fullmatch(r'[A-Za-z0-9_-][A-Za-z0-9_./-]*', namn):
             return b''
         p = rot / namn
         if not p.is_file() or p.resolve() != p or '..' in p.parts or p.stat().st_size > MAX:
@@ -56,7 +56,8 @@ def byggd(rot):
         namn = urlsplit(url).path[1:] or 'index.html'
         if konfig.get('cleanUrls') and '.' not in namn:
             namn += '.html'
-        if '/*' in regler and '!/' + namn not in regler:
+        if '/*' in regler and '!/' + namn not in regler and not any(
+                r.startswith('!/') and r.endswith('/') and namn.startswith(r[2:]) for r in regler):
             return SAKNAS
         innehall = fil(namn)
         typ = mimetypes.guess_type(namn)[0] or 'application/octet-stream'
@@ -169,6 +170,27 @@ DOM = r"""() => {
  if (box.some((a,i)=>box.some((b,j)=>j>i && !ytor[i].contains(ytor[j]) && !ytor[j].contains(ytor[i]) &&
      Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 &&
      Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1))) fel.push('överlapp');
+ // K1 kräver 4,5 även för stora siffror där axe godtar 3.
+ const rgb = color => color.match(/[0-9.]+/g)?.map(Number);
+ const ljus = c => c.slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+     .reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+ for (const e of alla('body *').filter(synlig)) {
+   if (![...e.childNodes].some(n=>n.nodeType===3 && n.textContent.trim())) continue;
+   const f = rgb(getComputedStyle(e).color);
+   let b, p=e;
+   while(p) {
+     const stil=getComputedStyle(p);
+     if (stil.backgroundImage!=='none') break;
+     b=rgb(stil.backgroundColor);
+     if (b && b[3]!==0) break;
+     p=p.parentElement;
+   }
+   if (!p) b=[255,255,255];
+   if (f?.length===3 && b?.length===3) {
+     const x=ljus(f)+.05, y=ljus(b)+.05;
+     if (Math.max(x/y,y/x)<4.5) fel.push('kontrast');
+   }
+ }
  const meta = ['title','meta[name=description]','link[rel=canonical]','link[rel~=icon]',
      ...['title','image','description','url','type'].map(k=>'meta[property="og:'+k+'"]')].map(s=>{
      const e = document.querySelector(s);
@@ -176,6 +198,7 @@ DOM = r"""() => {
  });
  return {fel,meta,html:document.documentElement.outerHTML,text:document.body.innerText,
     avsandare:text('footer [data-avsandare]'),h1:text('h1'),
+    handel:alla('[data-handel]').filter(synlig).map(e=>[e.dataset.handel,e.innerText.trim()]),
     epost:!!document.querySelector('input[type=email],input[autocomplete=email]'),
     integritet:alla('a[href]').some(e=>synlig(e) && e.origin===location.origin && e.pathname==='/integritet'),
     formular:alla('form').map(e=>[e.getAttribute('action'),e.querySelectorAll(':required').length]),
@@ -203,6 +226,11 @@ def granska(bas, krav, katalog, *, rot=None, get=hamta):
             return lokal(url)
         return get(url)
     fel, varningar, bilder = set(), set(), {}
+    if not rot and las(bas+'/')[0] == 0:
+        resultat = dict(godkand=False, fel=['nätåtkomst saknas'], varningar=[], bilder={},
+                         adress=bas, byggd=False, tid=datetime.now(timezone.utc).isoformat())
+        (katalog/'kvitto.json').write_text(json.dumps(resultat, ensure_ascii=False, indent=2))
+        return resultat
     if krav.get('artikel9') and not krav.get('dpia_beslut'):
         fel.add('DPIA')
     if krav.get('position') and not krav.get('s11_beslut'):
@@ -242,7 +270,7 @@ def granska(bas, krav, katalog, *, rot=None, get=hamta):
         if kod == 0:
             return route.fulfill(status=404, body='')
         route.fulfill(status=kod, headers=headers, body=kropp)
-    alla = []
+    komponenter = {}
     sidtexter = set()
     with sync_playwright() as motor:
         browser = motor.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'),env={'LANG':'sv_SE.UTF-8'})
@@ -272,18 +300,18 @@ def granska(bas, krav, katalog, *, rot=None, get=hamta):
                     fel.add('spärrmarkering')
                 fel.update(rad['fel'])
                 fel.update(innehall(rad, krav, bas, las))
-                if stig == '/' or rad['punkter']:
-                    fel.update(datafel(rad['text'], rad['punkter'], kallor, datetime.now(timezone.utc)))
+                register = kallor if stig == '/' or rad['punkter'] else []
+                fel.update(datafel(rad['text'], rad['punkter'], register, datetime.now(timezone.utc)))
                 if bredd == 390:
                     sidtexter.add(rad['text'])
-                alla.append(rad['text'])
+                for typ, text in rad['handel']:
+                    komponenter.setdefault((typ, bredd), []).append(text)
                 namn = (stig[1:] or 'index') + '-' + str(bredd) + '.png'
                 bild = sida.screenshot(path=katalog/namn, full_page=True, animations='disabled')
                 bilder[namn] = hashlib.sha256(bild).hexdigest()
                 sida.evaluate((ROT/'vendor/axe/axe.min.js').read_text())
                 fel.update('axe '+kod for kod in sida.evaluate(AXE))
         browser.close()
-    text = '\n'.join(alla)
     if len(sidtexter) != len(SIDOR):
         fel.add('standardsidor')
     handel = fel if krav.get('projektklass') == 'intakt' else varningar
@@ -292,7 +320,9 @@ def granska(bas, krav, katalog, *, rot=None, get=hamta):
                               ('pris inklusive moms',r'\d+\s*(kr|sek)\s*inkl(?:\.|usive)?\s*moms')]:
         if kravnamn == 'erbjudande' and krav.get('utan_erbjudande'):
             continue
-        if not re.search(uttryck, text, re.I):
+        if not all(any(re.search(uttryck, text, re.I) and not re.search(
+                r'\b(?:inga?|ingen|inget|saknas|inte)\b', text, re.I)
+                for text in komponenter.get((kravnamn, bredd), [])) for bredd in (390,1440)):
             handel.add(kravnamn)
     resultat = dict(godkand=not fel, fel=sorted(fel), varningar=sorted(varningar), bilder=bilder,
                      adress=bas, byggd=bool(rot), tid=datetime.now(timezone.utc).isoformat())
@@ -306,8 +336,12 @@ def strategi(slug):
         raise ValueError('Ogiltig tjänst')
     grund = {'avsandare': os.environ.get('ZEUS_AVSANDARE','').strip(), 'namn':slug}
     mapp = os.environ.get('ZEUS_STRATEGIER')
+    if os.environ.get('ZEUS_STRATEGIER_JSON'):
+        grund.update(json.loads(os.environ['ZEUS_STRATEGIER_JSON']).get(slug, {}))
     if mapp:
         grund.update(json.loads((Path(mapp)/(slug+'.json')).read_text()))
+    if 'projektklass' not in grund:
+        grund['projektklass'] = 'prov'
     return grund
 
 

@@ -58,10 +58,29 @@ def kontroll(namn, doman, api, *, las=whois, sok=prv):
             'krockar': [t for t in TJÄNSTER if normalisera(t) in normalisera(namn)]}
 
 
+def nasta(rpc, api, *, prova=kontroll):
+    """Ett öppet förslag per körning. Vid uppslagsfel skrivs inget godkännande."""
+    rad = rpc('zeus_namnko_466', {})
+    if not rad:
+        return None
+    svar = prova(rad['namn'], rad['adress'], api)
+    kvitto = svar | {'forslag': rad['forslag'], 'version': rad['version']}
+    rpc('zeus_namnresultat_466', {'p_forslag': rad['forslag'], 'p_resultat': kvitto})
+    return kvitto
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('namn')
-    parser.add_argument('doman')
+    parser.add_argument('namn', nargs='?')
+    parser.add_argument('doman', nargs='?')
+    parser.add_argument('--ko', action='store_true')
     parser.add_argument('--prv-api', required=True)
     args = parser.parse_args()
-    print(json.dumps(kontroll(args.namn, args.doman, args.prv_api), ensure_ascii=False))
+    if args.ko:
+        import os
+        from cloud.rpc_http import CloudRPC
+        nasta(CloudRPC(api_key=os.environ['SUPABASE_SERVICE_ROLE_KEY']), args.prv_api)
+    elif args.namn and args.doman:
+        print(json.dumps(kontroll(args.namn, args.doman, args.prv_api), ensure_ascii=False))
+    else:
+        parser.error('Ange namn och domän eller --ko')

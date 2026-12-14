@@ -17,7 +17,7 @@ create table public.zeus_importversion_466(
   primary key(projekt,version));
 create table public.zeus_namnkvitto_466(
   forslag uuid primary key references public.zeus_produktforslag(id),
-  namn text not null, resultat jsonb not null, kvitterat timestamptz not null default now());
+  namn text not null, resultat jsonb not null, kvitterat timestamptz);
 create table public.zeus_fixtur_466(projekt uuid primary key, transaktion xid8, funktion text);
 create table public.zeus_exitunderlag_466(
   projekt uuid references public.board_projects(id), dag date, aldersband text,
@@ -41,6 +41,12 @@ create view public.zeus_kontrollplan_466 with (security_invoker=true) as
  select project_id,url, array['404','innehall','publiceringsgrind'] as kontroller
  from public.zeus_projektbyggen where nullif(btrim(url),'') is not null;
 revoke all on public.zeus_projekt_exitmatt,public.zeus_kontrollplan_466 from public,anon,authenticated,service_role;
+
+create policy agare_exit_466 on public.zeus_exitunderlag_466 for select to authenticated
+ using (public.zeus_is_owner_or_sql());
+grant select on public.zeus_exitunderlag_466, public.zeus_projekt_exitmatt to authenticated,service_role;
+grant insert on public.zeus_exitunderlag_466 to service_role;
+grant select on public.zeus_kontrollplan_466 to service_role;
 
 create function public.zeus_projekt_import_skugglage(project_id uuid, publicering_vid_merge boolean, motivering text)
 returns int language plpgsql security definer set search_path=public,pg_temp as $$
@@ -143,18 +149,49 @@ begin
   end loop;
 end $$;
 
+-- Tjänsten gör uppslagen. Ägaren får bara kvittera just den registrerade versionen.
+create function public.zeus_namnko_466() returns jsonb language sql stable security definer
+set search_path=public,pg_temp as $$
+  select jsonb_build_object('forslag',f.id,'version',f.version,'namn',b.name,'adress',b.slug||'.se')
+  from zeus_produktforslag f join board_projects b on b.id=f.project_id
+  where f.status='forslag' and b.slug is not null and b.projektklass<>'test'
+    and not exists(select from zeus_namnkvitto_466 k where k.forslag=f.id and k.namn=b.name
+      and k.resultat->>'adress'=b.slug||'.se')
+  order by f.skapad_at,f.id limit 1
+$$;
+revoke all on function public.zeus_namnko_466() from public,anon,authenticated;
+grant execute on function public.zeus_namnko_466() to service_role;
+
+create function public.zeus_namnresultat_466(p_forslag uuid,p_resultat jsonb) returns boolean
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare underlag record;
+begin
+  select b.name,b.slug,f.version into strict underlag from zeus_produktforslag f join board_projects b on b.id=f.project_id
+    where f.id=p_forslag and f.status='forslag' for update of f;
+  if (p_resultat->>'adress'=underlag.slug||'.se' and p_resultat->>'namn'=underlag.name
+      and p_resultat->>'forslag'=p_forslag::text and p_resultat->>'version'=underlag.version::text
+      and p_resultat->>'domän' in ('ledig','upptagen') and jsonb_typeof(p_resultat->'prv')='array'
+      and jsonb_typeof(p_resultat->'krockar')='array' and pg_column_size(p_resultat)<64000) is not true then
+    raise exception '466: fullständig namnkontroll för rätt förslag och domän krävs';
+  end if;
+  insert into zeus_namnkvitto_466 as k(forslag,namn,resultat) values(p_forslag,underlag.name,p_resultat)
+    on conflict(forslag) do update set namn=excluded.namn,resultat=excluded.resultat,kvitterat=null
+    where k.namn<>excluded.namn or k.resultat->>'adress'<>excluded.resultat->>'adress';
+  return found;
+end $$;
+revoke all on function public.zeus_namnresultat_466(uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.zeus_namnresultat_466(uuid,jsonb) to service_role;
+create policy namn_agare_466 on public.zeus_namnkvitto_466 for select to authenticated using (public.is_admin());
+grant select on public.zeus_namnkvitto_466 to authenticated;
+
 create function public.zeus_namnkvittens_466(p_forslag uuid,p_resultat jsonb) returns void
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare namn text;
 begin
   if zeus_agarens_session() is not true then raise exception '466: bara ägaren kvitterar'; end if;
-  select b.name into strict namn from zeus_produktforslag f join board_projects b on b.id=f.project_id
-    where f.id=p_forslag and f.status='forslag' for update of f;
-  if (p_resultat->>'adress' ~ '^[a-z0-9][a-z0-9-]*[.]se$' and p_resultat->>'namn'=namn and p_resultat->>'domän' in ('ledig','upptagen')
-      and jsonb_typeof(p_resultat->'prv')='array' and jsonb_typeof(p_resultat->'krockar')='array') is not true then
-    raise exception '466: fullständig namnkontroll krävs';
-  end if;
-  insert into zeus_namnkvitto_466 values (p_forslag,namn,p_resultat,now());
+  update zeus_namnkvitto_466 k set kvitterat=now() from zeus_produktforslag f join board_projects b on b.id=f.project_id
+    where f.id=p_forslag and f.status='forslag' and k.forslag=f.id and k.namn=b.name
+      and k.resultat=p_resultat and k.resultat->>'adress'=b.slug||'.se';
+  if not found then raise exception '466: namnprovet saknas eller avviker'; end if;
 end $$;
 revoke all on function public.zeus_namnkvittens_466(uuid,jsonb) from public,anon,service_role;
 grant execute on function public.zeus_namnkvittens_466(uuid,jsonb) to authenticated;
@@ -177,7 +214,8 @@ begin
   if exists(select from jsonb_array_elements(new.alternativ) x where coalesce(length(btrim(x->>'skillnad')),0)<3)
     then raise exception '466: jämför alternativen'; end if;
   if new.status='godkand' and not exists(select from zeus_namnkvitto_466 k join board_projects b
-     on b.id=new.project_id where k.forslag=new.id and k.namn=b.name) then
+     on b.id=new.project_id where k.forslag=new.id and k.namn=b.name and k.kvitterat is not null
+       and k.resultat->>'adress'=b.slug||'.se' and k.resultat->>'version'=new.version::text) then
     raise exception '466: namnkontrollen är inte kvitterad';
   end if;
   return new;
@@ -215,10 +253,17 @@ revoke all on function public.zeus_planvanta_466(uuid) from public,anon,authenti
 create function public.zeus_plansvar_466() returns trigger language plpgsql security definer
 set search_path=public,pg_temp as $$
 begin
+  if not exists(select from agent_events where event_type='plan_vantar_466' and data->>'fraga'=new.id::text)
+     then return null; end if;
   if exists(select from agent_events where event_type='plan_vantar_466' and data->>'fraga'=new.id::text
             and data->>'vantade'='false')
      and not exists(select from zeus_produktforslag_fraga where project_id=new.project_id and svar is null)
   then update board_projects set waiting_on_owner=false where id=new.project_id; end if;
+  -- 433 stoppar dubbletter och 448 hanterar tekniska fel. Bevara 431:s skrivflagga.
+  if not exists(select from zeus_produktforslag_fraga where project_id=new.project_id and svar is null) then
+    perform zeus_produktforslag_bestall_433(new.project_id,'agarsvar_466');
+    perform set_config('zeus.produktforslag_fn','1',true);
+  end if;
   return null;
 end $$;
 revoke all on function public.zeus_plansvar_466() from public,anon,authenticated,service_role;
@@ -226,11 +271,19 @@ create trigger plansvar_466 after update of svar on public.zeus_produktforslag_f
 for each row when (old.svar is null and new.svar is not null) execute function public.zeus_plansvar_466();
 
 -- Underlaget hämtas från Zeus, aldrig ur den granskade sidans JavaScript.
-create function public.zeus_publiceringskrav_466(p_order uuid) returns jsonb language sql stable security definer
+create function public.zeus_projektslut_krav_466(p_projekt uuid) returns jsonb language sql stable security definer
 set search_path=public,pg_temp as $$
   select jsonb_build_object('projektklass',p.projektklass,'namn',p.name,'skugglage',zeus_skugga_466(p.id),
-                            'projekt',p.id,'task_id',o.task_id)
-  from zeus_byggorder o join board_projects p on p.id=o.project_id where o.id=p_order
+                            'projekt',p.id)
+  from board_projects p where p.id=p_projekt
+$$;
+revoke all on function public.zeus_projektslut_krav_466(uuid) from public,anon,authenticated;
+grant execute on function public.zeus_projektslut_krav_466(uuid) to service_role;
+
+create function public.zeus_publiceringskrav_466(p_order uuid) returns jsonb language sql stable security definer
+set search_path=public,pg_temp as $$
+  select zeus_projektslut_krav_466(o.project_id) || jsonb_build_object('task_id',o.task_id)
+  from zeus_byggorder o where o.id=p_order
 $$;
 revoke all on function public.zeus_publiceringskrav_466(uuid) from public,anon,authenticated;
 grant execute on function public.zeus_publiceringskrav_466(uuid) to service_role;
@@ -294,10 +347,13 @@ begin
      and to_jsonb(new)-array['intakt_modell','primart_matt','mal','matkontrakt']
        = to_jsonb(old)-array['intakt_modell','primart_matt','mal','matkontrakt'] then return new; end if;
   if tg_table_name in ('zeus_ide_bedomningar', 'zeus_projektmandat') and tg_op <> 'INSERT' then$b$),
- ('zeus_projektledare_mal(uuid,text,jsonb)','4b93c49f9f0918cdf02be2280a91deaf',
-  $a$'budget_bygge_sek', m.budget_bygge_sek, 'mandat', to_jsonb(m.mandat),$a$,
-  $b$'budget_bygge_sek', m.budget_bygge_sek, 'mandat', to_jsonb(m.mandat),
-                  'projektklass',p.projektklass,'intakt_modell',m.intakt_modell,'primart_matt',m.primart_matt,'mal',m.mal,$b$),
+ ('zeus_projektledare_vack(uuid,text,jsonb)','8f0bc0b5a41bc9415b39889b1c76e01d',
+  $a$zeus_projektledare_mal(p_project, p_orsak, p_fall),$a$,
+  $b$zeus_projektledare_mal(p_project, p_orsak, p_fall) || coalesce((
+      select E'\nÄgarens mätmål (data): '||jsonb_build_object('projektklass',b.projektklass,
+        'intakt_modell',m.intakt_modell,'primart_matt',m.primart_matt,'mal',m.mal)::text
+      from zeus_projektmandat m join board_projects b on b.id=m.project_id
+      where m.project_id=p_project and m.intakt_modell is not null),''),$b$),
  ('zeus_produktforslag_fraga_431(uuid,uuid,text,text,text,text)','ddb2e89c4722cc5aa28f8e5ebe5286a6',
   $a$  f zeus_produktforslag_fraga;
 begin$a$,
@@ -327,6 +383,9 @@ begin
          and (p_handling<>'salja' or (p.projektklass='intakt' and m.intakt_modell<>'prov_saljs_ej'
            and nullif(btrim(m.primart_matt),'') is not null and nullif(btrim(m.mal),'') is not null))
          and m.matkontrakt ?& array['besok','start','anmalan','konto','aktiv','utm','kalla']))$b$),
+ ('zeus_projektpuls_aktivt_401(uuid)','f0b04cb3e48a852a9e79c9406f79401e',
+  $a$b.status = 'aktiv' and b.closed_at is null$a$,
+  $b$b.status = 'aktiv' and b.closed_at is null and b.projektklass <> 'test'$b$),
  ('zeus_projekt_tjanst_krav_401(uuid)','5a74ce527181ce06e7462999ec89c4f9',
   $a$if 'salja' = any(m.mandat) then$a$,
   $b$if 'salja' = any(m.mandat) and zeus_projekt_mandat_tillater(p_project,'salja') then$b$),
@@ -334,14 +393,15 @@ begin
   $a$kostnad_sek, tid_dagar)$a$,$b$kostnad_sek, tid_dagar, alternativ, antaganden, farskhet)$b$),
  ('zeus_produktforslag_skapa_431(uuid,jsonb)','65142386a03b038cad7ec7ece49a50b2',
   $a$(p ->> 'tid_dagar')::int)$a$,$b$(p ->> 'tid_dagar')::int, p->'alternativ',p->'antaganden',p->>'farskhet')$b$),
- ('zeus_produktforslag_bestall_433(uuid,text)','2bb79cda5514da31480b98c153c8c9b5',
-  $a$zeus_produktforslag_rollpaket_433());$a$,
-  $b$replace(zeus_produktforslag_rollpaket_433(),
-       'och minst ett om den lönar sig (till exempel kronor per månad vid ett visst antal besök)',
-       case when (select projektklass from board_projects where id=p_projekt)='intakt'
-         then 'och ett om lönsamhet. Fråga om intäktsmodell om den saknas'
-         else 'och ett om nytta. Fråga aldrig om intäktsmodell' end)
-       || ' Lägg i forslag två icke-tomma listor alternativ och antaganden med text, kalla (https) och datum (ÅÅÅÅ-MM-DD). Varje alternativ har skillnad. Ange farskhet som text om maxålder jämfört med löftet.');$b$),
+ ('zeus_produktforslag_rollpaket_433()','e3efc4d6f74bc6fdcd776bc929f487e2,df033a3f0d268d4cf9a06a835d7043c8',
+  $a$och minst ett om den lönar sig '
+    || '(till exempel kronor per månad vid ett visst antal besök).$a$,
+  $b$och minst ett om användarnytta. Fråga om intäktsmodell bara för intakt. '
+    || 'Lägg i forslag två icke-tomma listor alternativ och antaganden med text, kalla (https) och datum (ÅÅÅÅ-MM-DD). '
+    || 'Varje alternativ har skillnad. Ange farskhet som text om maxålder jämfört med löftet.$b$),
+ ('zeus_produktforslag_underlag_433(uuid)','f0234734c41e1c6801bae80545def505,7de770e85315e4999793b17b752d85c9',
+  $a$v := 'Skriv produktförslaget för projektet "'$a$,
+  $b$v := 'Projektklass ' || p.projektklass || '. Skriv produktförslaget för projektet "'$b$),
  ('zeus_produktforslag_fore_plan_433()','19df782a71aa26cea29a533b52abe739',
   $a$if zeus_produktforslag_i_sjalvtest_433(v_kontext) then$a$,
   $b$if zeus_produktforslag_i_sjalvtest_433(v_kontext) and zeus_fixtur_agd_466(v_pid,v_kontext)
@@ -365,11 +425,18 @@ begin
  ('zeus_uppgift_klar_notis_433()','75a8e49a9584ff2260e78611921ade98',
   $a$if zeus_produktforslag_i_sjalvtest_433(v_kontext) then$a$,
   $b$if zeus_produktforslag_i_sjalvtest_433(v_kontext) and zeus_fixtur_agd_466(new.project_id,v_kontext) then$b$),
- ('zeus_nasta_plan_hinder(uuid)','e12dcd94d2f84d4fdb13c8cef348a8ec',
+ ('zeus_nasta_plan_hinder(uuid)','e12dcd94d2f84d4fdb13c8cef348a8ec,af932e0271fa7baebad9b4f2de98174d',
   $a$  if p_projekt = zeus_rokprov_projekt() then$a$,
   $b$  if exists(select from zeus_produktforslag_fraga where project_id=p_projekt
      and amne ~ '^plan466_[0-9]+$' and svar is null) then return 'vantar: waiting_on_owner (466)'; end if;
   if p_projekt = zeus_rokprov_projekt() then$b$),
+ ('zeus_nasta_plan_lagg(uuid,text)','f8440cef727c817ee97527c84208e5de',
+  $a$  v_mal := zeus_byggplan_planeringsmal(p_projekt);$a$,
+  $b$  if zeus_produktforslag_galler_433(p_projekt)
+       and exists(select from zeus_produktforslag_fraga where project_id=p_projekt and amne ~ '^plan466_[0-9]+$')
+       and not exists(select from zeus_produktforslag where project_id=p_projekt and status='godkand')
+    then return null; end if;
+  v_mal := zeus_byggplan_planeringsmal(p_projekt);$b$),
  ('zeus_nasta_plan_lagg(uuid,text)','f8440cef727c817ee97527c84208e5de',
   $a$  returning id into v_id;$a$,
   $b$  returning id into v_id;
@@ -386,7 +453,7 @@ begin
   $b$'adress', k.adress, 'webblasarprov', k.webblasarprov, 'publiceringsgrind', k.publiceringsgrind,$b$)
  ) byten(fn,hash,a,b) group by fn,hash loop
    ursprung:=pg_get_functiondef(('public.'||r.fn)::regprocedure);
-   if md5(ursprung)<>r.hash then raise exception '466: oväntad källa %', r.fn; end if;
+   if md5(ursprung)<>all(string_to_array(r.hash,',')) then raise exception '466: oväntad källa %', r.fn; end if;
    ny:=ursprung;
    for i in 1..cardinality(r.a) loop
      if cardinality(string_to_array(ny,r.a[i]))<>2 then raise exception '466: fel träffantal %',r.fn; end if;
@@ -396,6 +463,45 @@ begin
    insert into public.zeus_kalla_466 values(r.fn,ursprung,md5(pg_get_functiondef(('public.'||r.fn)::regprocedure)));
  end loop;
 end $patch$;
+
+-- Flytta enbart kända kontrollsummor för 466 och följdberoenden, före/efter 447.
+-- Både in- och utgående definitioner är låsta. Inga provvillkor tas bort.
+do $summor$
+declare r record; k record; ny text;
+begin
+  for r in select fn,array_agg(a order by a) a,array_agg(b order by a) b from (values
+    ('zeus_selftest_g0_kedja_400()', 'b604d8a0f4eeadd46faddfe5462aa2dd', '72a29a058361fb53ac37e7b105c84583'),
+    ('zeus_selftest_g0_kedja_400()', 'ea21bce91da2ec8f073c28bfd8f77684', 'ea62282d9570761fae318ef3415c74eb'),
+    ('zeus_selftest_kritisk_omforsok_439()', '737cf15b26a278c83e059d183775f0cf', 'cc958088a2014522240e6178c1b32194'),
+    ('zeus_selftest_mandat_tillagg_334()', '44be38bcc42a5d6a53b9024a119ab517', '2c5438d28c80df3a2bc2262e8a5ed066'),
+    ('zeus_selftest_omplanering_baslinje_427()', '114d0c0e5480c257367789a299001be2', '2a533e48854b6c0f91269eb5371a4db6'),
+    ('zeus_selftest_omplanering_baslinje_427()', 'b6fa5cb6e839534cc71c6061e2629b2d', '3619a8866e6de2b73cb9eba3661a0685'),
+    ('zeus_selftest_planstopp_409()', '79c7ce960fcf5ade9efe1063a5d47192', '1753b2eb222fca12ca97d27d4938e39a'),
+    ('zeus_selftest_planstopp_409()', '88274298b4a4bf86a2d105003e603d46', '631a5cf2cdc943bf1de8117176b9ff8c'),
+    ('zeus_selftest_platstak_355()', '3b36c5766625f84f3715465af8d8308e', '13ffa9e4c2bd055e8ad0873881a5df2b'),
+    ('zeus_selftest_platstak_355()', '6ee4e2baddc4dcc7a425d0b94139f40d', '47fe60495afa5ab7d532619f8c90a1c6'),
+    ('zeus_selftest_rokprov_343()', '72cb5860ebe3c187bb8b777443a454f5', '60c7e8dfd1c35c8556dd995c06ed5034'),
+    ('zeus_selftest_rokprov_343()', 'afcd7c7a355b9001961ad1cdac89ace0', '79d0a63c204fc99aee609692dee127ad'),
+    ('zeus_selftest_stoppad_omplanering_367()', '602117406fd22ab6a71eb5dfb7b26cfd', '893b78d1c68b5b121a1818b9f6ead10a'),
+    ('zeus_selftest_stoppad_omplanering_367()', 'd6965122a8549d9887d55c4f0de4fdc0', '48d18fa969e554b93fc198093b2821a6'),
+    ('zeus_selftest_tekniskt_stopp_424()', '2d2c2534e58f5c6df4a803b2eb0333ed', '69c75b66f8388b6438d7a02a47bef33e'),
+    ('zeus_selftest_tekniskt_stopp_424()', '5a783fb30c17968cafce02c0d53a12f0', '6b27ebc84aa63221f1de7f9af0baad7a')
+  ) v(fn,a,b) group by fn loop
+    if to_regprocedure('public.'||r.fn) is null and r.fn='zeus_selftest_kritisk_omforsok_439()' then continue; end if;
+    ny:=pg_get_functiondef(('public.'||r.fn)::regprocedure);
+    if not md5(ny)=any(r.a) then raise exception '466: okänt självtest %',r.fn; end if;
+    insert into public.zeus_kalla_466 values(r.fn,ny,r.b[array_position(r.a,md5(ny))]);
+  end loop;
+  for r in select * from public.zeus_kalla_466 where fn like 'zeus_selftest_%' loop
+    ny:=r.fore;
+    for k in select * from public.zeus_kalla_466 loop
+      ny:=replace(ny,md5(k.fore),k.efter);
+    end loop;
+    if md5(ny)<>r.efter then raise exception '466: oväntad följdändring %',r.fn; end if;
+    execute ny;
+  end loop;
+end $summor$;
+
 
 -- Tobias 2026-12-14. Bara exakt importerat repo, aldrig ett namn som råkar likna det.
 select public.zeus_projekt_import_skugglage(project_id,false,'Tobias 2026-12-14, K1. Mingle ska ligga i skuggläge.')
@@ -440,7 +546,11 @@ begin
       'Händelser under dygnet '||antal;
     perform set_config('zeus.produktforslag_fn','1',true);
     update zeus_produktforslag_fraga set svar='Fortsätt med förslaget',svarad_at=now() where id=q;
-    return query select 'svar',not (select waiting_on_owner from board_projects where id=p),
+    perform zeus_nasta_plan_lagg(p,'efter svar');
+    return query select 'svar',not (select waiting_on_owner from board_projects where id=p)
+      and (select count(*)=1 from agent_events where data->>'project_id'=p::text
+           and event_type in ('produktforslag_bestallt_433','produktforslag_fel_433'))
+      and (select count(*)=1 from zeus_produktforslag_fraga where project_id=p),
       'Frågan är besvarad';
     perform set_config('zeus.forstaelse_fn','1',true);
     insert into zeus_projekt_import(project_id,repo,las_forst,bkb_kategorier,mandat_text,motivering)

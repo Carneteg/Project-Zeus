@@ -109,7 +109,14 @@ class ProjektslutProvTest(unittest.TestCase):
     def run_case(self):
         return prov.run_case(self.underlag, Path('/prov/produkt'), TEAM,
                              signatur=self.signatur, invoke=self.runner,
-                             grind=lambda *_: {'byggd': {'godkand': True}, 'publik': {'godkand': True}})
+                             grind=lambda *_: {'godkand': True})
+
+    def test_k1_stoppar_aven_vid_samma_release(self):
+        svar = prov.run_case(self.underlag, Path('/prov/produkt'), TEAM, signatur=self.signatur,
+                             invoke=self.runner, grind=lambda *_: {'godkand': False, 'fel': ['målytor']})
+        self.assertEqual(svar['code'], 'provkorning_ofullstandig')
+        self.assertIn('målytor', svar['nasta'])
+        self.assertNotIn('_mottagarscope', svar)
 
     def test_release_scope_and_separate_process_environment(self):
         with patch.dict('os.environ', {
