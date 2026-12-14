@@ -1,0 +1,16 @@
+{
+  "id": "codex-natt-moln-460",
+  "vad": "Månadskostnad och molnkö",
+  "kedjesteg": "Undantag: rött i drift (P0.4)",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/460_natt_moln.sql, supabase/rollback/460_natt_moln.sql, supabase/migrations/vantar/460.json, tests/test_migration_460.py, tests/db/nattprov_460_moln.sh, tests/db/selftest.sh (delad), tests/db/beslut_utfall_440.sh (anrop), docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py (egen rad)",
+  "klart": "Grönt isolerat och tre gröna nätter efter drift.",
+  "beroenden": "Driftens källor enligt P0.4",
+  "kraver_tobias": "Ja, drift-ja",
+  "lage": "Lokalt prov, ingen drift.",
+  "gren": "codex/natt-moln",
+  "pr": null
+}

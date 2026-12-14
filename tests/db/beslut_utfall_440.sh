@@ -103,6 +103,7 @@ kopia "$DB" "${DB}_fore"
 
 # ---------------------------------------------------------------- 1. installation och självtest
 inst "$DB" "$M" '440 gick inte att installera'
+sh "$DIR/nattprov_460_moln.sh" "$DB"
 FORE=$(rader "$DB")
 r=$(svit "$DB" zeus_selftest_beslut_utfall_440)
 test "$r" = 5/5 || { $Q -d "$DB" -c "select * from zeus_selftest_beslut_utfall_440()" >&2; fel "självtestet: $r"; }
