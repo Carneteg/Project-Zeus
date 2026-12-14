@@ -4,6 +4,8 @@
 // (#1091), som döljs i 12-arbetsyta.css men finns kvar i koden. De fyra valen (Idag, Projekt, Ekonomi, Teknik) står
 // kvar under Zeus, så varje adress nås som förut (IDAG_NAS i 66-idag.js). Projektlistan är samma modell som
 // kolumnen (prRailModell ur beslutskön och projektens läge); antal och steg ändras inte här.
+// Samma ord som prBadgeHtml i 63-projektsidor.js: 0 sägs inte, okänt sägs som okänt.
+const menyTradAntalText=n=>n===0?'':', '+(n===null||n===undefined?'Antal okänt':(n===1?'1 beslut väntar':n+' beslut väntar'));
 function menyTradProjektHtml(m,aktiv,pid){
  if(!m)return '<p class="meny-trad-tom" role="status">Läser projekten…</p>';
  if(m.fel&&!(m.projekt&&m.projekt.length))return '<p class="meny-trad-tom" role="alert">Projekten kunde inte läsas.</p>';
@@ -14,9 +16,9 @@ function menyTradProjektHtml(m,aktiv,pid){
   const cur=(id,pg)=>aktiv&&aktiv.id===id?' aria-current="'+(pg?'page':'true')+'"':'';
   const tek=oppen&&aktiv.cell&&aktiv.id!=='projekt/forslag';
   return '<div class="meny-trad-projekt'+(oppen?' oppen':'')+'" style="--pr-farg:'+esc(p.farg)+'">'
-   // Raden bär hela namnet för skärmläsare (texten kortas med ellips). aria-current sätts bara på Översikt, inte
-   // dessutom på raden, så att en sida aldrig har två "aktuell sida" (granskningen av #1580).
-   +'<a class="meny-trad-rad" href="#projektsida/'+esc(p.id)+'" aria-label="'+esc(String(p.name||'Projekt')+(p.steg?', '+p.steg:''))+'" title="'+esc(String(p.name||''))+'">'
+   // Raden bär hela namnet och antalet för skärmläsare (texten kortas med ellips; okänt antal sägs som okänt).
+   // aria-current sätts bara på Översikt, inte dessutom på raden (granskningen av #1580 och #1581).
+   +'<a class="meny-trad-rad" href="#projektsida/'+esc(p.id)+'" aria-label="'+esc(String(p.name||'Projekt')+(p.steg?', '+p.steg:'')+menyTradAntalText(p.antal))+'" title="'+esc(String(p.name||''))+'">'
    +'<span class="meny-trad-prick" aria-hidden="true"></span><span class="meny-trad-text"><strong>'+esc(String(p.name).split(':')[0])+'</strong>'
    +'<span>'+esc(p.steg)+'</span></span>'+prBadgeHtml(p.antal)+'</a>'
    +(oppen?'<div class="meny-trad-under">'

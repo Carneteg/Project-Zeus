@@ -53,6 +53,14 @@ assert.match(ctx.modellerHtml(null), /kunde inte läsas, så modellernas läge �
 assert.match(ctx.modellerHtml([rad('moonshot', 'hoppad', 1)]), /Inga anrop i loggen/);
 assert.ok(!ctx.modellerHtml([{ ...rad('<b>x</b>', 'klar', 1), model: '<i>y</i>' }]).match(/<b>x<\/b>|<i>y<\/i>/), 'namn och modell escapas');
 
+// 2b. Taket: når svaret taket inom ett dygn är antalet ett golv ("minst"); under taket är det exakt.
+const full = Array.from({ length: 500 }, (_, i) => radNu('anthropic', 'klar', 1 + i));
+assert.match(ctx.modellerHtml(full), /minst 500 anrop senaste dygnet/);
+assert.match(ctx.modellerHtml(full), /antalen är golv/);
+assert.doesNotMatch(ctx.modellerHtml(full.slice(0, 499)), /minst /);
+const gammal = Array.from({ length: 500 }, (_, i) => radNu('anthropic', 'klar', i * 5));
+assert.doesNotMatch(ctx.modellerHtml(gammal), /minst /, 'äldsta raden äldre än ett dygn: dygnet är helt läst');
+
 // 3. Händer nu.
 const hn = ctx.handerHtml([{ tid: iso(3), niva: 'zeus', rubrik: 'Bygge klart', aktor: 'zeus' }, { tid: iso(8), niva: 'projekt', typ: 'deploy', rubrik: '<script>' }]);
 assert.match(hn, /<ol class="ay-flode">/);
@@ -60,4 +68,5 @@ assert.match(hn, /Bygge klart/);
 assert.ok(!hn.includes('<script>'), 'rubriken escapas');
 assert.match(ctx.handerHtml(null), /kunde inte läsas, så det som händer nu är okänt/);
 assert.match(ctx.handerHtml([]), /Inga händelser i loggen/);
+assert.match(ctx.handerHtml([{ niva: 'zeus', rubrik: 'x', aktor: 'zeus', tid: null }]), /tid okänd/);
 console.log('test-v3-idag-levande: OK');

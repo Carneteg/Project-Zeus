@@ -1951,7 +1951,7 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .meny-trad-under .produkt-knapp{min-height:32px;font-size:12.5px}
 
 /* Steg 3: Idag som i mockupen (66-idag.js). Inkorgen och Händer nu bredvid varandra, modellerna med puls,
-   projekten som kort. Rörelsen stängs av med prefers-reduced-motion och ägarens rörelseval i cockpit. */
+   projekten som kort. Pulsen stängs av med prefers-reduced-motion (cockpitens rörelseval gäller bara cockpit). */
 .idag{display:grid;gap:18px}
 .idag>.idag-del,.ay-rad>.idag-del{margin:0}
 .ay-rad{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
@@ -16540,7 +16540,7 @@ function idagHanderHtml(rader){
  if(rader===null)return h+'<p class="dampad" role="status">Händelseloggen kunde inte läsas, så det som händer nu är okänt.</p></section>';
  if(!rader.length)return h+'<p class="tom">Inga händelser i loggen.</p></section>';
  return h+'<ol class="ay-flode">'+rader.map(r=>'<li><span class="ay-flode-prick" data-niva="'+esc(r.niva==='zeus'?'zeus':'projekt')+'" aria-hidden="true"></span>'
-  +'<span><b>'+esc(r.rubrik||r.typ||'Händelse')+'</b><small class="dampad">'+esc([r.aktor,ckSedanText(r.tid)].filter(Boolean).join(' · '))+'</small></span></li>').join('')+'</ol>'
+  +'<span><b>'+esc(r.rubrik||r.typ||'Händelse')+'</b><small class="dampad">'+esc([r.aktor,r.tid?ckSedanText(r.tid):'tid okänd'].filter(Boolean).join(' · '))+'</small></span></li>').join('')+'</ol>'
   +'<p class="idag-lankar"><a href="#zeus/utveckling">Hela loggen →</a></p></section>';
 }
 
@@ -16549,7 +16549,14 @@ function idagHanderHtml(rader){
 // räknas inte. reserverad = anropet pågår; en reservation äldre än 15 minuter räknas inte som pågående.
 const IDAG_MODELL_NAMN={anthropic:'Claude',openai:'OpenAI',deepseek:'DeepSeek',gemini_aistudio:'Gemini',gemini_vertex_eu:'Gemini (EU)',
  moonshot:'Kimi',mistral:'Mistral',xiaomi_mimo:'MiMo'};
-const IDAG_PAGAR_MS=15*60000,IDAG_NYSS_MS=10*60000,IDAG_DYGN_MS=86400000;
+const IDAG_PAGAR_MS=15*60000,IDAG_NYSS_MS=10*60000,IDAG_DYGN_MS=86400000,IDAG_MODELL_GRANS=500;
+// Loggen läses med ett tak. Når svaret taket och den äldsta raden är yngre än ett dygn är dygnets antal ett golv
+// ("minst N"), inte ett exakt tal (granskningen av #1581: upp till 295 anrop per dygn i drift).
+function idagModellerKapad(rader,nu=Date.now()){
+ if(!Array.isArray(rader)||rader.length<IDAG_MODELL_GRANS)return false;
+ const t=Date.parse(rader[rader.length-1]?.created_at);
+ return !Number.isFinite(t)||nu-t<IDAG_DYGN_MS;
+}
 function idagModeller(rader,nu=Date.now()){
  const per=new Map();
  for(const r of rader||[]){
@@ -16567,17 +16574,17 @@ function idagModeller(rader,nu=Date.now()){
 function idagModellerHtml(rader){
  let h='<section class="kort idag-del" id="idagModeller" aria-labelledby="idagModellerRubrik"><h2 id="idagModellerRubrik">Modellerna just nu</h2>';
  if(rader===null)return h+'<p class="dampad" role="status">Växelns anropslogg kunde inte läsas, så modellernas läge är okänt.</p></section>';
- const m=idagModeller(rader);
+ const m=idagModeller(rader),kapad=idagModellerKapad(rader);
  if(!m.length)return h+'<p class="tom">Inga anrop i loggen.</p></section>';
  const lageText={arbetar:'Arbetar nu',nyss:'Aktiv nyss',vilar:'Vilar'};
  return h+'<div class="ay-modeller">'+m.map(x=>'<div class="ay-modell" data-lage="'+x.lage+'"><span class="ay-modell-puls" aria-hidden="true"></span>'
   +'<b>'+esc(x.namn)+'</b><span class="dampad">'+esc(x.modell||'okänd modell')+'</span>'
   +'<span class="ay-modell-lage">'+esc(lageText[x.lage])+(x.lage==='arbetar'?'':' · senast '+esc(ckSedanText(x.senastIso)))+'</span>'
-  +'<small class="dampad">'+esc(String(x.dygn))+' anrop senaste dygnet</small></div>').join('')+'</div>'
-  +'<p class="dampad" style="font-size:12px;margin:12px 0 0">Ur Växelns anropslogg (de 200 senaste anropen). Överhoppade anrop räknas inte som arbete. <a href="#zeus/vaxeln">Växeln →</a></p></section>';
+  +'<small class="dampad">'+(kapad?'minst ':'')+esc(String(x.dygn))+' anrop senaste dygnet</small></div>').join('')+'</div>'
+  +'<p class="dampad" style="font-size:12px;margin:12px 0 0">Ur Växelns anropslogg (de '+IDAG_MODELL_GRANS+' senaste anropen'+(kapad?'; fler anrop finns, så antalen är golv och en modell som bara arbetat tidigare kan saknas':'')+'). Överhoppade anrop räknas inte som arbete. <a href="#zeus/vaxeln">Växeln →</a></p></section>';
 }
 const idagLasHander=()=>lasHandelser(8).catch(()=>null);
-const idagLasModeller=()=>lasVy('zeus_vaxel_log',CK_SCHEMAS.vaxel,q=>q.neq('status','hoppad').order('created_at',{ascending:false}).limit(200)).catch(()=>null);
+const idagLasModeller=()=>lasVy('zeus_vaxel_log',CK_SCHEMAS.vaxel,q=>q.neq('status','hoppad').order('created_at',{ascending:false}).limit(IDAG_MODELL_GRANS)).catch(()=>null);
 
 // ---- Idag ----
 async function vyIdag(){
@@ -16967,6 +16974,8 @@ document.addEventListener('click',e=>{
 // (#1091), som döljs i 12-arbetsyta.css men finns kvar i koden. De fyra valen (Idag, Projekt, Ekonomi, Teknik) står
 // kvar under Zeus, så varje adress nås som förut (IDAG_NAS i 66-idag.js). Projektlistan är samma modell som
 // kolumnen (prRailModell ur beslutskön och projektens läge); antal och steg ändras inte här.
+// Samma ord som prBadgeHtml i 63-projektsidor.js: 0 sägs inte, okänt sägs som okänt.
+const menyTradAntalText=n=>n===0?'':', '+(n===null||n===undefined?'Antal okänt':(n===1?'1 beslut väntar':n+' beslut väntar'));
 function menyTradProjektHtml(m,aktiv,pid){
  if(!m)return '<p class="meny-trad-tom" role="status">Läser projekten…</p>';
  if(m.fel&&!(m.projekt&&m.projekt.length))return '<p class="meny-trad-tom" role="alert">Projekten kunde inte läsas.</p>';
@@ -16977,9 +16986,9 @@ function menyTradProjektHtml(m,aktiv,pid){
   const cur=(id,pg)=>aktiv&&aktiv.id===id?' aria-current="'+(pg?'page':'true')+'"':'';
   const tek=oppen&&aktiv.cell&&aktiv.id!=='projekt/forslag';
   return '<div class="meny-trad-projekt'+(oppen?' oppen':'')+'" style="--pr-farg:'+esc(p.farg)+'">'
-   // Raden bär hela namnet för skärmläsare (texten kortas med ellips). aria-current sätts bara på Översikt, inte
-   // dessutom på raden, så att en sida aldrig har två "aktuell sida" (granskningen av #1580).
-   +'<a class="meny-trad-rad" href="#projektsida/'+esc(p.id)+'" aria-label="'+esc(String(p.name||'Projekt')+(p.steg?', '+p.steg:''))+'" title="'+esc(String(p.name||''))+'">'
+   // Raden bär hela namnet och antalet för skärmläsare (texten kortas med ellips; okänt antal sägs som okänt).
+   // aria-current sätts bara på Översikt, inte dessutom på raden (granskningen av #1580 och #1581).
+   +'<a class="meny-trad-rad" href="#projektsida/'+esc(p.id)+'" aria-label="'+esc(String(p.name||'Projekt')+(p.steg?', '+p.steg:'')+menyTradAntalText(p.antal))+'" title="'+esc(String(p.name||''))+'">'
    +'<span class="meny-trad-prick" aria-hidden="true"></span><span class="meny-trad-text"><strong>'+esc(String(p.name).split(':')[0])+'</strong>'
    +'<span>'+esc(p.steg)+'</span></span>'+prBadgeHtml(p.antal)+'</a>'
    +(oppen?'<div class="meny-trad-under">'

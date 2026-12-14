@@ -126,7 +126,7 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .meny-trad-under .produkt-knapp{min-height:32px;font-size:12.5px}
 
 /* Steg 3: Idag som i mockupen (66-idag.js). Inkorgen och Händer nu bredvid varandra, modellerna med puls,
-   projekten som kort. Rörelsen stängs av med prefers-reduced-motion och ägarens rörelseval i cockpit. */
+   projekten som kort. Pulsen stängs av med prefers-reduced-motion (cockpitens rörelseval gäller bara cockpit). */
 .idag{display:grid;gap:18px}
 .idag>.idag-del,.ay-rad>.idag-del{margin:0}
 .ay-rad{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
