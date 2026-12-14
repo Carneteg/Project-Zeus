@@ -106,6 +106,14 @@ class ProductionReleaseTests(unittest.TestCase):
             self.assertLessEqual(maximum, 512_000)
             self.assertFalse(called.kwargs)
 
+    def test_fristående_grind_kräver_klass_och_skuggläge(self):
+        from scripts.projekt_releaseobservation import publik_grind
+        for krav in ({}, {"skugglage": False}, {"projektklass": "prov"},
+                     {"projektklass": "intakt", "skugglage": True}):
+            with patch.dict(os.environ, {"ZEUS_K1_KRAV": json.dumps(krav)}, clear=True):
+                with self.assertRaises(ValueError):
+                    publik_grind(ALIAS)
+
     def test_documented_alias_and_git_source_bind_the_production_release(self):
         transport = Mock(side_effect=observation_reads())
         observer = self.observer(get=transport)

@@ -340,8 +340,6 @@ def strategi(slug):
         grund.update(json.loads(os.environ['ZEUS_STRATEGIER_JSON']).get(slug, {}))
     if mapp:
         grund.update(json.loads((Path(mapp)/(slug+'.json')).read_text()))
-    if 'projektklass' not in grund:
-        grund['projektklass'] = 'prov'
     return grund
 
 

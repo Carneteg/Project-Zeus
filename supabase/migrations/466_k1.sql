@@ -19,6 +19,9 @@ create table public.zeus_namnkvitto_466(
   forslag uuid primary key references public.zeus_produktforslag(id),
   namn text not null, resultat jsonb not null, kvitterat timestamptz);
 create table public.zeus_fixtur_466(projekt uuid primary key, transaktion xid8, funktion text);
+create table public.zeus_planstopp_466(
+  projekt uuid primary key references public.board_projects(id) on delete cascade,
+  fraga uuid not null references public.zeus_produktforslag_fraga(id), vantade boolean not null);
 create table public.zeus_exitunderlag_466(
   projekt uuid references public.board_projects(id), dag date, aldersband text,
   mau integer not null check(mau>=10), dau integer not null check(dau between 0 and mau),
@@ -28,7 +31,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['zeus_kalla_466','zeus_importversion_466','zeus_namnkvitto_466',
-                           'zeus_fixtur_466','zeus_exitunderlag_466'] loop
+                           'zeus_fixtur_466','zeus_exitunderlag_466','zeus_planstopp_466'] loop
     execute format('alter table public.%I enable row level security',t);
     execute format('revoke all on public.%I from public,anon,authenticated,service_role',t);
   end loop;
@@ -244,6 +247,7 @@ begin
   q:=zeus_produktforslag_fraga_431(p,f.id,amne466,
     'Vilken avgränsning ska gälla för produktförslaget innan planen tas fram?',
     'Planeringen väntar på ägarens besked. Godkänn förslaget separat.',null);
+  insert into zeus_planstopp_466 values(p,q,coalesce(vantade,false));
   update board_projects set waiting_on_owner=true where id=p and not coalesce(waiting_on_owner,false);
   insert into agent_events(event_type,data) values('plan_vantar_466',
     jsonb_build_object('project_id',p,'fraga',q,'vantade',coalesce(vantade,false)));
@@ -252,18 +256,17 @@ revoke all on function public.zeus_planvanta_466(uuid) from public,anon,authenti
 
 create function public.zeus_plansvar_466() returns trigger language plpgsql security definer
 set search_path=public,pg_temp as $$
+declare tidigare boolean;
 begin
-  if not exists(select from agent_events where event_type='plan_vantar_466' and data->>'fraga'=new.id::text)
-     then return null; end if;
-  if exists(select from agent_events where event_type='plan_vantar_466' and data->>'fraga'=new.id::text
-            and data->>'vantade'='false')
-     and not exists(select from zeus_produktforslag_fraga where project_id=new.project_id and svar is null)
-  then update board_projects set waiting_on_owner=false where id=new.project_id; end if;
-  -- 433 stoppar dubbletter och 448 hanterar tekniska fel. Bevara 431:s skrivflagga.
-  if not exists(select from zeus_produktforslag_fraga where project_id=new.project_id and svar is null) then
-    perform zeus_produktforslag_bestall_433(new.project_id,'agarsvar_466');
-    perform set_config('zeus.produktforslag_fn','1',true);
-  end if;
+  -- Sista svaret kan gälla en annan 431-fråga. Förbruka väntan exakt en gång.
+  perform pg_advisory_xact_lock(4330,hashtext(new.project_id::text));
+  if exists(select from zeus_produktforslag_fraga where project_id=new.project_id and svar is null)
+    then return null; end if;
+  delete from zeus_planstopp_466 where projekt=new.project_id returning vantade into tidigare;
+  if not found then return null; end if;
+  if not tidigare then update board_projects set waiting_on_owner=false where id=new.project_id; end if;
+  perform zeus_produktforslag_bestall_433(new.project_id,'agarsvar_466');
+  perform set_config('zeus.produktforslag_fn','1',true);
   return null;
 end $$;
 revoke all on function public.zeus_plansvar_466() from public,anon,authenticated,service_role;
@@ -513,6 +516,7 @@ declare
   p uuid;
   t uuid;
   q uuid;
+  andra uuid;
   antal int;
   klass text;
   nekat boolean:=false;
@@ -544,6 +548,20 @@ begin
       and zeus_nasta_plan_hinder(p) like '%waiting_on_owner%' and not exists(
         select from agent_events where event_type='byggplan_planering' and data->>'project_id'=p::text),
       'Händelser under dygnet '||antal;
+    for ordning in 1..2 loop
+      begin
+        andra:=zeus_produktforslag_fraga_431(p,null,'avgransning','Vilka användare ska delta i provet?');
+        perform set_config('zeus.produktforslag_fn','1',true);
+        update zeus_produktforslag_fraga set svar='Första svaret',svarad_at=now()
+          where id=case when ordning=1 then q else andra end;
+        return query select 'vänta '||ordning,waiting_on_owner,'En fråga kvar' from board_projects where id=p;
+        update zeus_produktforslag_fraga set svar='Andra svaret',svarad_at=now() where project_id=p and svar is null;
+        return query select 'återuppta '||ordning,not waiting_on_owner and not exists(
+          select from zeus_planstopp_466 where projekt=p),'Båda besvarade' from board_projects where id=p;
+        raise exception using errcode='Z0467',message='återställ svarsordning';
+      exception when sqlstate 'Z0467' then null;
+      end;
+    end loop;
     perform set_config('zeus.produktforslag_fn','1',true);
     update zeus_produktforslag_fraga set svar='Fortsätt med förslaget',svarad_at=now() where id=q;
     perform zeus_nasta_plan_lagg(p,'efter svar');

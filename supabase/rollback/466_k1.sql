@@ -43,7 +43,7 @@ drop function if exists public.zeus_matmal_466(uuid,text,text,text,jsonb), publi
   public.zeus_projekt_import_skugglage(uuid,boolean,text);
 drop view if exists public.zeus_projekt_exitmatt, public.zeus_kontrollplan_466;
 drop table if exists public.zeus_kalla_466, public.zeus_importversion_466, public.zeus_namnkvitto_466,
-  public.zeus_fixtur_466, public.zeus_exitunderlag_466;
+  public.zeus_fixtur_466, public.zeus_exitunderlag_466, public.zeus_planstopp_466;
 alter table public.zeus_projekt_leveranskvitton drop column if exists publiceringsgrind;
 alter table public.zeus_produktforslag drop column if exists alternativ,drop column if exists antaganden,drop column if exists farskhet;
 alter table public.zeus_projektmandat drop column if exists intakt_modell,drop column if exists primart_matt,

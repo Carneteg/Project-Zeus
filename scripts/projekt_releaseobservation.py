@@ -124,6 +124,8 @@ def publik_grind(alias):
     from scripts.publiceringsgrind import granska, kvittomapp, strategi
     krav = (json.loads(os.environ['ZEUS_K1_KRAV']) if os.environ.get('ZEUS_K1_KRAV')
             else strategi(alias.split('.')[0].removeprefix('zeus-')))
+    if krav.get('projektklass') not in ('prov','intakt') or krav.get('skugglage') is not False:
+        raise ValueError('Release kräver beslutad projektklass och bekräftat öppet publiceringsläge')
     return granska('https://' + alias, krav, kvittomapp())
 
 
