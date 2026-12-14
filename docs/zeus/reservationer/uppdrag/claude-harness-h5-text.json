@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående Claude-underagent på exakt head",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "cloud/projektbygge.py (blockerad-texten), cloud_runtime.py (ROLL_BESKED), cloud/test_projektbygge.py, cloud/test_runtime.py, docs/zeus/HARNESS-H5-ROLLTEXTER.md och den här reservationen.",
   "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI, mergad.",
   "beroenden": [],
   "kraver_tobias": "Nej: teknisk ändring av texter (AGENTS.md punkt 4). Tobias ja till H1–H6 i planens ordning 2026-12-10 och \"Kör\" 2026-12-13.",
-  "lage": "Gren skapad 2026-12-13, PR #1542.",
+  "lage": "Gren skapad 2026-12-13, PR #1542. Mergad 2026-12-13 som #1542 (43c1ce7e).",
   "gren": "claude/harness-h5-text",
   "pr": 1542
 }

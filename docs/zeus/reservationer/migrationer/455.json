@@ -1,0 +1,8 @@
+{
+  "nummer": 455,
+  "agare": "claude",
+  "gren": "claude/agarlage-tidsgrans-454",
+  "pr": 1549,
+  "syfte": "Rättning: ägarläget (420, rpc/zeus_agarlage) svarar 500 efter 8 s. Hälsans cron-läsning (341) läser loggen en gång för alla jobb i stället för per jobb, och zeus_agarlage läser zeus_halsa en gång i stället för sex. Samma svar; inga nya tabeller, index, triggrar eller rättigheter för API-roller, inga rader ändras.",
+  "status": "reserverad"
+}

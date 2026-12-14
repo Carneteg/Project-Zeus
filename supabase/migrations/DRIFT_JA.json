@@ -1098,6 +1098,27 @@
       "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). Beställt som H6 i harness-planen (Tobias 2026-12-10 \"Ja, i planens ordning\"; 2026-12-13 \"Kör\"). 451 rör inget på C-listan och är inte destruktiv: en läsvy zeus_kostnad_per_godkand_vecka (security_invoker, läsrätt för authenticated), en ren hjälpfunktion zeus_kostnad_del_451 och ett självtest; inga tabeller, rader, tak, spärrar eller cron-jobb ändras. Grindarna: fristående GODKÄNN på exakt head e0e59661 (PR #1541), grön obligatorisk CI och grön databaskedja med 451:s prov på den headen (slut-4 omkörd en gång efter ett orört provs tidsfel). Mergad till main som d853beb5. Summan är SQL-filen på main d853beb5; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "a9f120ad3658df6424ab13effc78a943fa4914e7c27e1d9a6e8183a11af319a0",
       "rollback_sha256": "baddd26adfb1222e7e75a8fbe7b2bdbc2bebfedc893429beff74fe16b00c5e65"
+    },
+    "445": {
+      "datum": "2026-12-13",
+      "citat": "ta detta",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). Tobias 2026-12-12 11:32 svensk tid i projektets chatt (citatet ovan) lämnade idékö 47 (#1522, kvittots falsklarm om det oförändrade kontaktformuläret i Vatten) till Codex, som byggde 445. 445 rör inget på C-listan och är inte destruktiv, samma slag som 437: två nya interna funktioner utan API-rättigheter och en exakt textinsättning med md5-kontroll i zeus_order_provkrav_400 (bas 093d702fe09afbc457cefe6d71ebab91, läst i drift 2026-12-13 med SELECT); inga nya tabeller, kolumner, triggrar, RLS-policyer, inställningar, cron-jobb eller ändrade rader. Grindarna: fristående GODKÄNN på exakt head 1fae592e (PR #1525, Codex underagent i PR-texten och Claude i kommentar 7676659727), grön obligatorisk CI och grön databaskedja på den headen (körning 48965628371), G0-simulering utan fel, squash-mergad till main som cff71f40. Summan är SQL-filen på main cff71f40; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "43e982a094eaffc1f4929a44f51cd9037a93e9973b5ebc17d6b35c52512ea097",
+      "rollback_sha256": "acf3c868d591a801a377e47fe244e8661013e22d9cb2ef0a3736ad5b8971cb5d"
+    },
+    "454": {
+      "datum": "2026-12-13",
+      "citat": "drift ja 453 och 454 och jag mergar de andra när det är klara för det",
+      "kalla": "Summabundet drift-ja från Tobias, eftersom 454 ändrar en rad med ägarens svar (C-listad: supabase/migrations). Tobias skrev citatet ovan i projektchatten 2026-12-13 18:13 svensk tid, efter att ha valt \"Ja, gör om till Pro-förslag\" på beslutskortet \"Ska Zeus göra ett nytt förslag för Pro fast du tryckte Godkänn?\" i projekttråden \"Starta bygget av Elpriskollen Pro\" 17:43 svensk tid. 454 är en engångsrättning: raden 735e4991 i zeus_produktforslag går från godkand/godkann till andring/andra med 431:s markör, plus en rad i agent_events; kontrollen överst stoppar om läget avviker. Inga funktioner, tabeller, triggrar, policyer, inställningar, cron-jobb eller rättigheter ändras. Grindarna: fristående GODKÄNN på exakt head 64dc6cf9 (PR #1551, efter UNDERKÄNN 810f596), grön obligatorisk CI och grön databaskedja på den headen, squash-mergad till main som 7a5a22df. Summan är SQL-filen på main 7a5a22df; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "b64d4da912bb32b944f46a1e181f085bc1bfb9a349ad3ad4f21361f988a3887d",
+      "rollback_sha256": "e94f1f5988fd5461ae9465c8ca0dbe6df0b20ed341072314bdfaa3c1396d46aa"
+    },
+    "455": {
+      "datum": "2026-12-13",
+      "citat": "gör steg 1 och 2",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET). Felsökning på Tobias fråga i projektchatten 2026-12-13 17:16 svensk tid om cirkeldiagram och aktiviteter i Kommandobryggan: Kommandobryggans ägarläge (rpc/zeus_agarlage, 420) gav 500 efter 8 s sedan minst 2026-12-12. 455 rör inget på C-listan och är inte destruktiv: exakta textersättningar med md5-kontroll i zeus_halsa_cron_jobb (341) och zeus_agarlage (420) samt ett självtest utan API-rättigheter; inga tabeller, rader, index, triggrar, RLS-policyer, rättigheter för API-roller, tak eller cron-jobb ändras (cron.job_run_details rörs inte). Grindarna: fristående GODKÄNN på exakt head d88692ed (PR #1549, kommentar 7680056994, efter granskning av 02bd7e77 och 1faa6e30 och nummerbyte från 454), grön obligatorisk CI och grön databaskedja med 455:s slutprov på den headen (körning 49161718841). Squash-mergad till main som 027ae5ed. Summan är SQL-filen på main 027ae5ed; ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "0f49b736746e840e537d74114a003d927c5dca464690405f0531abb5a7250294",
+      "rollback_sha256": "dfaa014b76397fece7220db52339f66217762bd90a2195db86b794e402e0cc73"
     }
   },
   "readback_environment_audit": {

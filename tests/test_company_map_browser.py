@@ -92,8 +92,6 @@ class ChromiumFall(unittest.TestCase):
 class CompanyMapBrowser(ChromiumFall):
     def oppna(self, rader, lage="rader", bredd=1280, tema="dark"):
         context = self.browser.new_context(viewport={"width": bredd, "height": 900}, color_scheme=tema)
-        # Ljust är standard sedan 2026-12-13; "Följ systemet" låter color_scheme styra temat i provet.
-        context.add_init_script("try{localStorage.setItem('zeus.tema','system')}catch(e){}")
         self.addCleanup(context.close)
         page = context.new_page()
         kropp = stub(rader)

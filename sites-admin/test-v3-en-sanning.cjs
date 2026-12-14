@@ -104,7 +104,7 @@ process.on('exit', () => { if (!klart) { console.error('test-v3-en-sanning: FEL,
   // Fas 2+3: startsidan är Idag. Beslut, Hälsa (felkön) och taken ur samma källa.
   api.satRutt(api.rutt.idag); await api.idag();
   const idagHtml = nbsp(nod('vy').innerHTML);
-  const idag = tal(/<p class="idag-tal[^"]*"><span class="num">([^<]*)<\/span> beslut väntar på dig/, idagHtml, 'Idag, Beslut');
+  const idag = tal(/<p class="idag-tal"><span class="num">([^<]*)<\/span> beslut väntar på dig/, idagHtml, 'Idag, Beslut');
   // Fas 2+3: menyn har ett antal, på Idag (#vantarAntal); #beslutAntal ritas inte längre.
   const vantande = { menyVantar, flik, startOversikt, startRubrik, karta, idag };
   for (const [vy, v] of Object.entries(vantande)) assert.equal(v, String(VANTAR), 'väntande i ' + vy + ' är ' + v + ', källan säger ' + VANTAR + ' (' + JSON.stringify(vantande) + ')');

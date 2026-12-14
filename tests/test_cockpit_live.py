@@ -205,8 +205,6 @@ class CockpitLive(unittest.TestCase):
         c = self.browser.new_context(viewport=ctx.pop("viewport", {"width": 1440, "height": 1000}),
                                      color_scheme=tema, **ctx)
         self.addCleanup(c.close)
-        # Ljust är standard sedan 2026-12-13; "Följ systemet" låter color_scheme styra temat i proven.
-        c.add_init_script("try{localStorage.setItem('zeus.tema','system')}catch(e){}")
         p = c.new_page()
         fel = []
         p.on("pageerror", lambda e: fel.append(str(e)))
