@@ -1436,3 +1436,7 @@ Pröva två projekt med egna markörer även i den kapade omplaneringen. Ett pro
 ## 2026-12-11 — Ett rolluppdrag behöver veta hur det levererar, inte bara vilket projekt det gäller
 
 Efter #1484 fick 433:s förslagsuppdrag rätt projektavgränsning men vägrade ändå tre gånger (Pant 10/12 22:10–22:35 UTC): "inget produktförslag-verktyg, leverera via uppdragets verktyg". Avgränsningens ord "uppdragets verktyg" fick billiga modeller att leta efter ett verktyg som inte finns; 415 läser svaret ur finish_task:s sammanfattning. Regel: ett uppdrag vars svar databasen läser ur sammanfattningen ska säga det uttryckligen i sin avgränsning (`cloud_runtime.ROLL_BESKED`), och beskedet ska vara rollneutralt: QA:s och supportens regler för saknade uppgifter ("kan_ej_provas", "jag tar reda på det") får inte överskridas av en allmän uppmaning att anta. CI-fälla samma natt: databaskedjan föll först på 343:s fönster 00:00–00:20 UTC och vid omkörningen på 425:s fönster 02:00–02:45 UTC; starta inte en kedja kring midnatt UTC.
+
+## 2026-12-13 – OMPLANERA (#1526, kommentar 7676663687, 0b5c58f)
+
+Pröva även att en profil tillkommer efter godkännandet. Vid delbyte avgör den låsta planens steg kravet. Nya planförslag prövas separat.
