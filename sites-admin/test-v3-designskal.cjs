@@ -79,7 +79,8 @@ vm.runInContext(code + `
 this.api={routes:RUTTER,renderMenu:ritaMeny,parse:tolkaHash,href:ruttHref,
  renderCockpit:vyCockpit,themeSet:temaSatt,themeRead:temaLas, overview:ckOverview,snapshot:()=>ckData,live:ckLive,openDrawer:ckOppnaLada,openModal:ckOppnaModal,
  selectProject:id=>{valtProjekt=id;},zoom:()=>ckZoom,filterSettings:fkInstFiltrera,
- areaTabs:typeof OF_FLIKAR!=='undefined'?OF_FLIKAR:[]};`, ctx);
+ areaTabs:typeof OF_FLIKAR!=='undefined'?OF_FLIKAR:[],
+ projektTeknik:async id=>{const fore=aktuellRutt;aktuellRutt=RUTT['projekt/teknik'];await vyProjektTeknik(id);const h=$('vy').innerHTML;aktuellRutt=fore;return h;}};`, ctx);
 function click(selector, attrs = {}) {
   const target = { closest: s => s === selector ? { getAttribute: k => attrs[k] ?? null } : null, matches: () => false };
   for (const listener of listeners.click || []) listener({ target, preventDefault() {}, stopPropagation() {} });
@@ -109,15 +110,20 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   }
   // Områdesflikarna (Tobias 2026-11-24) är den synliga navigen till nya områdesrutter.
   for (const f of api.areaTabs || []) reachable.add(f.hash);
+  // Fas 2+3: ett projekts tekniska vyer listas på projektets Teknik-sida (fliken Teknik).
+  const teknikSida = await api.projektTeknik(project);
+  for (const href of links(teknikSida)) reachable.add(href);
+  element('vy').innerHTML = '';
   for (const route of api.routes) assert(reachable.has(api.href(route, project)), 'visible route entry: ' + route.id);
   assert.equal(api.parse('#unknown-route').rutt.id, 'hem');
-  api.renderMenu(api.routes.find(r => r.id === 'cockpit'));
+  // Fas 2+3 (Tobias 2026-12-07): fyra primärval, Idag, Projekt, Ekonomi och Teknik. Zeus förra startsida (#cockpit),
+  // Väntar på dig och Inställningar nås i Idags och Teknikens undermenyer.
+  api.renderMenu(api.routes.find(r => r.id === 'idag'));
   const menu = element('meny').innerHTML;
   const primary = menu.slice(menu.indexOf('class="meny-primar"'));
-  // Tobias 2026-11-25 ("Ja väntar fliken"): Väntar på dig är ett eget primärval bredvid Zeus.
-  assert.deepEqual(links(primary), ['#cockpit', '#vantar', '#portfolj', '#ekonomi', '#zeus/installningar'], 'the November 12 primary choices plus Väntar på dig');
-  assert(reachable.has('#zeus'), 'system entry remains reachable in its contextual navigation');
-  assert.equal(element('sekunderMeny').hidden, true, 'cockpit is free from secondary navigation');
+  assert.deepEqual(links(primary), ['#idag', '#portfolj', '#ekonomi', '#teknik'], 'four primary choices');
+  assert(reachable.has('#zeus') && reachable.has('#cockpit') && reachable.has('#vantar'), 'system entry remains reachable in its contextual navigation');
+  assert.equal(element('sekunderMeny').hidden, true, 'Idag is free from secondary navigation');
   api.renderMenu(api.routes.find(r => r.id === 'portfolj'));
   assert.equal(element('sekunderMeny').hidden, false, 'project tools appear in their context');
   assert(links(element('sekunderMeny').innerHTML).includes('#ideer'), 'ideas remain reachable');
@@ -163,11 +169,15 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
     assert(api.overview(stale).includes('ck-source-warning'), source + ': stale fallback visible in overview');
     assert(api.overview({ ...fresh, [source]: null }).includes('ck-source-warning'), source + ': unavailable source visible in overview');
   }
+  // 420: antalet är källans (zeus_agarlage), aldrig beslutsobjekten i sidan eller åtgärdslistans eget tal; okänd källa är "?".
   const alerts = api.overview({ ...fresh, beslut: [{id:'decision'}, {id:'alarm-1'}, {id:'alarm-2'}], larm: new Set(['alarm-1', 'alarm-2']) });
-  assert(alerts.includes('0 behöver min åtgärd'), 'åtgärdstalet följer läst underlag, inte lösa beslutsobjekt eller larm');
+  assert(alerts.includes('? behöver ditt beslut') && !alerts.includes('behöver min åtgärd'), 'utan källan är antalet okänt, aldrig sidans egen räkning');
+  const medKalla = api.overview({ ...fresh, agarlage: require('./fixtur-agarlage.cjs')({ vantar: 4 }), beslut: [{id:'decision'}] });
+  assert(medKalla.includes('4 behöver ditt beslut'), 'antalet följer källan, inte beslutsobjekten');
   assert(alerts.includes('2 larm'), 'alarms remain visible in the main overview');
   assert.equal(links(alerts).filter(href => href === '#beslut').length, 1, 'larm har kvar länken till beslutskön');
-  assert.equal(links(alerts).filter(href => href === '#cockpit').length, 1, 'åtgärder leder till det verifierade underlaget');
+  assert.equal(links(alerts).filter(href => href === '#vantar').length, 1, 'antalet leder till Väntar på dig');
+  assert.equal(links(alerts).filter(href => href === '#cockpit').length, 1, 'åtgärdslistan går fortfarande att nå');
   const onlyAlerts = api.overview({ ...fresh, beslut: [{id:'alarm-1'}], larm: new Set(['alarm-1']) });
   assert(onlyAlerts.includes('1 larm'), 'alarm-only queue is never silently empty');
   assert(rendered.includes('--ck-width:100%') && rendered.includes('--ck-min-width:620px'), 'base zoom emits supported CSS lengths');
@@ -286,7 +296,7 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   newDecision.querySelectorAll = () => [];
   keydown('Escape');
   assert.equal(document.activeElement, element('selected-map-tab'), 'missing origin falls back to current map tab');
-  assert(rpcCalls.slice(before).every(([name]) => ['zeus_projekt_puls', 'zeus_projektens_lage'].includes(name)), 'zoom performs no write RPC');
+  assert(rpcCalls.slice(before).every(([name]) => ['zeus_projekt_puls', 'zeus_projektens_lage', 'zeus_agarlage'].includes(name)), 'zoom performs no write RPC');
   // Gemini 4555799255/4555799290: a detached view must not throw from a delegated event.
   const lookup = document.getElementById;
   document.getElementById = id => id === 'vy' ? null : lookup(id);

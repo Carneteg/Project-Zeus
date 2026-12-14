@@ -4,11 +4,14 @@ Ett lokalt bare-repo står för projektrepot; git-anropen till github.com skrivs
 GitHub-API:t och växeln är attrappar. Inga nycklar finns i provet.
 """
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -130,7 +133,7 @@ class Flodet(unittest.TestCase):
         return 'tok-' + str(len(self.tokens))
 
     def kor(self, svar, gh, granskning=None, db=None, *, familjer=None, granskarens_modell='anthropic/x',
-            run_id=123, rad=False, bevis=None, **kw):
+            run_id=123, rad=False, bevis=None, prov=None, **kw):
         db = db or FakeDb()
         granskare = FakeVaxel(granskning or [[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
                                                'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.',
@@ -141,7 +144,7 @@ class Flodet(unittest.TestCase):
         res = pp.run_order(order(**kw), db=db, tokens=self.token,
                            vaxel_factory=lambda klass, pv: fabrik[klass], workroot=self.work / 'r',
                            run_id=run_id, request=gh, sandbox=lambda root, cmd, **k: (0, 'ok'),
-                           run=self.run_git, sleep=lambda s: None, granskarfamiljer=familjer,
+                           run=self.run_git, sleep=lambda s: None, granskarfamiljer=familjer, prov=prov,
                            **({'granskning_rad': True} if rad else {}), **({'bevis': bevis} if bevis else {}))
         return res, db, granskare
 
@@ -762,6 +765,59 @@ class Flodet(unittest.TestCase):
         self.assertFalse(res['ok'])
         self.assertIn('kunde inte mergas', db.rpcs[-1][1]['p_motivering'])
 
+    def test_enbart_byggjournal_raknas_inte_som_leverans(self):
+        gh = FakeGitHub()
+        db = FakeDb()
+        with self.assertRaisesRegex(pb.ByggFel, 'byggaren ändrade inga filer'):
+            self.kor([[journal_anrop(1), tool('klar', 2, sammanfattning='Bara journal')]], gh, db=db)
+        self.assertEqual(gh.anrop, [])
+        self.assertEqual(db.namn(), [])
+        self.assertEqual(len(self.tokens), 1)  # Ingen publiceringsnyckel.
+
+    def test_enbart_byggjournal_startar_inte_ombyggnad(self):
+        gh = FakeGitHub()
+        db = FakeDb()
+
+        def prov(wt, filer):
+            self.fail('enbart byggjournal ska inte utlösa ombyggnad')
+
+        with self.assertRaisesRegex(pb.ByggFel, 'byggaren ändrade inga filer'):
+            self.kor([[journal_anrop(1), tool('klar', 2, sammanfattning='Bara journal')]],
+                     gh, db=db, prov=prov)
+        self.assertEqual(gh.anrop, [])
+        self.assertEqual(db.namn(), [])
+        self.assertEqual(len(self.tokens), 1)
+
+    def test_ombyggnad_som_aterstaller_enda_produktfilen_nekas(self):
+        gh = FakeGitHub()
+        db = FakeDb()
+        svar = [[tool('write_file', 1, sokvag='README.md', innehall='# Beställd ändring')],
+                [journal_anrop(2), tool('klar', 3, sammanfattning='Dokumentationen är klar')]]
+
+        def prov(wt, filer):
+            self.assertIn('README.md', filer)
+            (wt / 'README.md').write_text('# Polymorphic\n', encoding='utf-8')
+
+        with self.assertRaisesRegex(pb.ByggFel, 'byggaren ändrade inga filer'):
+            self.kor(svar, gh, db=db, prov=prov, sokvagar=['README.md'])
+        self.assertEqual(gh.anrop, [])
+        self.assertEqual(db.namn(), [])
+        self.assertEqual(len(self.tokens), 1)
+
+    def test_ombyggnad_med_bestalld_dokumentation_ar_en_leverans(self):
+        gh = FakeGitHub()
+        svar = [[tool('write_file', 1, sokvag='README.md', innehall='# Beställd ändring')],
+                [journal_anrop(2), tool('klar', 3, sammanfattning='Dokumentationen är klar')]]
+
+        def prov(wt, filer):
+            self.assertIn('README.md', filer)
+            (wt / 'README.md').write_text('# Beställd ändring som provats\n', encoding='utf-8')
+
+        res, _, _ = self.kor(svar, gh, prov=prov, sokvagar=['README.md'])
+        self.assertTrue(res['ok'])
+        doc = subprocess.check_output(
+            ['git', '--git-dir', str(self.bare), 'show', res['head'] + ':README.md'], text=True)
+        self.assertEqual(doc, '# Beställd ändring som provats\n')
     def test_byggare_som_inte_blir_klar_lamnar_inte_in(self):
         with self.assertRaises(pb.ByggFel):
             self.kor([[{'type': 'text', 'text': 'x'}], [{'type': 'text', 'text': 'x'}]], FakeGitHub())
@@ -1154,12 +1210,14 @@ class Webblasarprovet(unittest.TestCase):
                           'orsak': None})
         self.assertNotIn('http_status', res)  # utan 400:s krav görs ingen HTTP-hämtning
         args, kw = self.args[0]
-        self.assertEqual(args[-1], self.URL)
-        self.assertIn('--dump-dom', args)
-        self.assertIn('--headless=new', args)
+        # Webbläsarens egen process med verklig tidsbudget (webblasare_dom.py), inte Chromes virtuella tid.
+        self.assertEqual(args, [sys.executable, str(ROOT / 'cloud' / 'webblasare_dom.py'), '/usr/bin/chrome', self.URL,
+                                str(pp.WEBBLASARE_BUDGET_MS), pp.WEBBLASARE_UA])
+        self.assertTrue(pp.WEBBLASARE_SKRIPT.is_file())
         self.assertEqual(sorted(kw['env']), ['HOME', 'PATH'])  # inga nycklar till webbläsaren
-        self.assertIn('--user-agent=' + pp.WEBBLASARE_UA, args)
         self.assertEqual(kw['timeout'], pp.WEBBLASARE_S)
+        self.assertGreater(pp.WEBBLASARE_S * 1000, pp.WEBBLASARE_BUDGET_MS * 2)  # start och stängning ryms
+        self.assertEqual(res['svarade_inte'], [])
 
     def test_user_agent_ar_ingen_robot_for_besok(self):
         """Edge Function besok (supabase/functions/besok/logik.ts) kastar robotar; webbläsarprovets besök ska räknas."""
@@ -1198,6 +1256,158 @@ class Webblasarprovet(unittest.TestCase):
         with mock.patch.object(pp.bv, 'chrome', return_value=None):
             self.assertEqual(pp.webblasarprov(self.URL, run=lambda *a, **k: self.fail('start'))['orsak'],
                              'ingen webbläsare i körningen')
+
+
+class WebblasarprovetsTidsgrans(unittest.TestCase):
+    """2026-12-08: en värd som aldrig svarar (HaV från molnet) ska inte ta hela provet. DOM:en läses när budgeten
+    är slut, och värdarna som inte svarade rapporteras."""
+    URL = Webblasarprovet.URL
+
+    def kor(self, dom, logg, kod=0, **kw):
+        def run(args, **_):
+            return subprocess.CompletedProcess(args, kod, dom.encode('utf-8'), logg.encode('utf-8'))
+        return pp.webblasarprov(self.URL, run=run, binar='/usr/bin/chrome', **kw)
+
+    def test_sidan_provas_trots_vard_som_inte_svarade(self):
+        logg = ('[pageerror] Uncaught TypeError: x is undefined\n'
+                'ZEUS-SVARADE-INTE:gw.havochvatten.se,evil host;rm\n')
+        res = self.kor('<html><body><p>Badplats 21 °C</p></body></html>', logg, krav=[{'typ': 'sida'}],
+                       hamta=lambda url: (200, b''))
+        self.assertIs(res['gick'], True)
+        self.assertEqual(res['svarade_inte'], ['gw.havochvatten.se'])  # bara giltiga värdnamn
+        self.assertEqual(res['konsolfel'], 1)
+        self.assertNotIn('svarade_inte', pp.FAKTA_NYCKLAR)  # databasens fakta är oförändrade
+
+    def test_ingen_sida_namner_varden(self):
+        res = self.kor('', 'ZEUS-SVARADE-INTE:zeus-a.vercel.app\n', kod=2)
+        self.assertIs(res['gick'], False)
+        self.assertEqual(res['orsak'], 'webbläsaren gav ingen sida (kod 2); svarade inte: zeus-a.vercel.app')
+        self.assertLessEqual(len(res['orsak']), 200)  # 400 sparar högst 200 tecken
+
+    def test_kvittots_text_namner_varden(self):
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        res = pp.registrera_publicering(order(), KvittoDb(), pp.GitHub('zeus-projekt/polymorphic', 'tok-1', gh),
+                                        MERGE_SHA, sleep=lambda s: None, besok_vanta_s=0,
+                                        prov=lambda url: {**pris_prov(priser=0)(url), 'svarade_inte': ['gw.havochvatten.se']})
+        self.assertIn('svarade inte: gw.havochvatten.se', res['text'])
+
+    def test_processgruppen_dodas_vid_tidsgransen(self):
+        start = time.monotonic()
+        with self.assertRaises(subprocess.TimeoutExpired):
+            pp.kor_processgrupp(['sh', '-c', 'sleep 30 & sleep 30'], timeout=1, env={'PATH': '/usr/bin:/bin'})
+        self.assertLess(time.monotonic() - start, 10)
+        p = pp.kor_processgrupp(['sh', '-c', 'printf dom; printf logg >&2'], timeout=10, env={'PATH': '/usr/bin:/bin'})
+        self.assertEqual((p.returncode, p.stdout, p.stderr), (0, b'dom', b'logg'))
+
+
+class WebblasareDom(unittest.TestCase):
+    """cloud/webblasare_dom.py med en låtsad Playwright: budgeten tar slut medan ett anrop väntar."""
+
+    def test_dom_lases_nar_tiden_tar_slut(self):
+        from cloud import webblasare_dom as wd
+        nu = [0.0]
+        handelser = {}
+        goto_tid = []
+        start_kw = {}
+
+        class Anrop:
+            def __init__(self, url):
+                self.url = url
+
+        class Sida:
+            def on(self, namn, f):
+                handelser[namn] = f
+
+            def goto(self, url, wait_until, timeout):
+                goto_tid.append(timeout)
+                self.hav = Anrop('https://gw.havochvatten.se/x')
+                smhi = Anrop('https://opendata-download-metfcst.smhi.se/y')
+                for a in (Anrop(url), self.hav, smhi):
+                    handelser['request'](a)
+                handelser['requestfinished'](smhi)
+                handelser['pageerror'](type('E', (), {'name': 'TypeError', 'message': 'x'})())
+
+            def wait_for_load_state(self, lage, timeout):
+                if lage == 'networkidle':
+                    nu[0] += timeout / 1000
+                    raise TimeoutError('networkidle')
+
+            def wait_for_timeout(self, ms):
+                raise AssertionError('ingen vila när tiden redan är slut')
+
+            def content(self):
+                return '<html><body>Delvis</body></html>'
+
+        class Webblasare:
+            stangd = False
+
+            def new_context(self, user_agent):
+                self.ua = user_agent
+                return type('K', (), {'new_page': lambda _: Sida()})()
+
+            def close(self):
+                Webblasare.stangd = True
+
+        class PW:
+            def __enter__(self):
+                def launch(_, **kw):
+                    start_kw.update(kw)
+                    nu[0] += 20  # en långsam start ska inte äta sidans budget
+                    return Webblasare()
+                return type('P', (), {'chromium': type('C', (), {'launch': launch})()})()
+
+            def __exit__(self, *a):
+                return False
+
+        dom, fel, vardar = wd.oppna('/usr/bin/chrome', 'https://zeus-a.vercel.app/', 15, 'UA',
+                                    playwright=PW, klocka=lambda: nu[0])
+        self.assertEqual(dom, '<html><body>Delvis</body></html>')
+        # Huvudsidan räknas också som väntande i låtsasversionen; havochvatten finns med, smhi inte.
+        self.assertEqual(vardar, ['gw.havochvatten.se', 'zeus-a.vercel.app'])
+        self.assertEqual(fel, ['[pageerror] Uncaught TypeError: x'])
+        self.assertIsNotNone(pp.OHANTERAT.search(fel[0]))
+        self.assertTrue(Webblasare.stangd)
+        self.assertEqual(goto_tid, [15000])
+        # Sidans skript körs aldrig utan Chromes sandbox (Playwrights standard är --no-sandbox).
+        self.assertIs(start_kw['chromium_sandbox'], True)
+        self.assertNotIn('--no-sandbox', start_kw['args'])
+
+    def test_verkliga_startargument_har_sandbox(self):
+        """Playwright startar en låtsad Chrome som bara skriver ner sina argument: inget --no-sandbox."""
+        try:
+            import playwright  # noqa: F401
+        except ImportError:
+            self.skipTest('playwright saknas i den här miljön')
+        with tempfile.TemporaryDirectory() as tmp:
+            logg = Path(tmp) / 'argv.txt'
+            falsk = Path(tmp) / 'chrome'
+            falsk.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > {logg}\nexit 1\n', encoding='utf-8')
+            falsk.chmod(0o755)
+            p = subprocess.run([sys.executable, str(pp.WEBBLASARE_SKRIPT), str(falsk), 'https://zeus-a.vercel.app/', '2000',
+                                'UA'], capture_output=True, timeout=60,
+                               env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': tmp})
+            self.assertEqual(p.returncode, 3, p.stderr.decode(errors='replace')[-500:])  # ingen sida, inget grönt
+            argv = logg.read_text(encoding='utf-8').splitlines()
+        self.assertTrue(argv, 'den låtsade webbläsaren startades inte')
+        self.assertNotIn('--no-sandbox', argv)
+
+    def test_webblasare_som_kastar_ger_kod_och_orsak(self):
+        from cloud import webblasare_dom as wd
+        import contextlib
+        import io
+
+        def oppna(*a, vantar, felrader, **kw):
+            vantar['r'] = 'gw.havochvatten.se'
+            felrader.append('[pageerror] Uncaught Error: x')
+            raise RuntimeError('content\nkastade')
+        fel = io.StringIO()
+        with mock.patch.object(wd, 'oppna', oppna), contextlib.redirect_stderr(fel):
+            kod = wd.main(['x', '/usr/bin/chrome', 'https://zeus-a.vercel.app/', '15000', 'UA'])
+        self.assertEqual(kod, 3)
+        self.assertEqual(fel.getvalue().splitlines(), ['[pageerror] Uncaught Error: x',
+                                                       '[webblasare] RuntimeError: content kastade',
+                                                       'ZEUS-SVARADE-INTE:gw.havochvatten.se'])
 
 
 BED = {'typ': 'kod', 'svarighet': 'medel', 'min_niva': 2, 'tokens_in': 900000, 'tokens_out': 40000, 'minuter': 8, 'risk_tid': 'medel',
@@ -1834,6 +2044,78 @@ class Workflowet(unittest.TestCase):
         self.assertEqual(med, ['Build exactly the requested order'])
 
 
+class FelkoKrav(unittest.TestCase):
+    """419: byggaren stoppade för att filer saknades; kravet sparas med revisionen som utcheckningen läste."""
+    setUp, tearDown, run_git, token = Flodet.setUp, Flodet.tearDown, Flodet.run_git, Flodet.token
+
+    def bas(self):
+        return subprocess.run(['git', '-C', str(self.bare), 'rev-parse', 'main'], check=True, capture_output=True,
+                              text=True).stdout.strip()
+
+    def bygg(self, db, svar=None):
+        byggare = FakeVaxel(svar or [[tool('blockerad', 1, orsak='HaV-id:n och inspelade svar saknas i repot.',
+                                           saknade_filer=['tests/fixtures/svar.json', 'data/hav-id.json'])]])
+        with self.assertRaises(pb.ByggFel) as cm:
+            pp.run_order(order(), db=db, tokens=self.token, vaxel_factory=lambda k, p: byggare,
+                         workroot=self.work / 'r', run_id=1, request=FakeGitHub(), run=self.run_git,
+                         sleep=lambda s: None)
+        return str(cm.exception)
+
+    def krav(self, db):
+        return [a for n, a in db.rpcs if n == 'zeus_felko_krav_spara_419']
+
+    def test_kravet_sparas_med_den_lasta_revisionen(self):
+        db = FakeDb()
+        fel = self.bygg(db)
+        self.assertTrue(fel.startswith('byggaren stoppade: ordern går inte att bygga: HaV-id:n'))
+        self.assertIn('zeus_felko_krav_spara_419', pp.RPC)
+        self.assertEqual(self.krav(db), [{'p_korning': order()['korning_id'], 'p_las_sha': self.bas(),
+                                          'p_saknade': ['data/hav-id.json', 'tests/fixtures/svar.json']}])
+
+    def test_bara_filer_som_saknas_i_den_lasta_revisionen(self):
+        utfall = {'klar': False, 'sammanfattning': None, 'orsak': 'byggaren stoppade: ordern går inte att bygga: x',
+                  'varv': 1, 'kostnad_sek': 0, 'modeller': [], 'verktyg': {}, 'mjuk_varning': None}
+        for saknade, vant in ((['README.md', 'data/x.json'], [['data/x.json']]), (['README.md', 'package.json'], [])):
+            with self.subTest(saknade=saknade), mock.patch.object(pb, 'bygg', return_value={**utfall, 'saknade_filer': saknade}):
+                db = FakeDb()
+                shutil.rmtree(self.work / 'r', ignore_errors=True)
+                self.bygg(db)
+                self.assertEqual([a['p_saknade'] for a in self.krav(db)], vant)
+
+    def test_pathspec_magi_andrar_inte_utfallet(self):
+        # Granskningen på PR #1387: :(bogus)x och :!README.md gav rc 128 i git ls-tree och ByggFel utan "ordern går inte
+        # att bygga", alltså felsignaturen ovrigt i stället för blockerad. Nu nekas de, och ls-tree läser sökvägen literalt.
+        utfall = {'klar': False, 'sammanfattning': None, 'orsak': 'byggaren stoppade: ordern går inte att bygga: x',
+                  'varv': 1, 'kostnad_sek': 0, 'modeller': [], 'verktyg': {}, 'mjuk_varning': None}
+        for saknade, vant in (([':(bogus)x', ':!README.md'], []), ([':(bogus)x', 'data/x.json', 'a*b?.json'],
+                                                                    [['a*b?.json', 'data/x.json']])):
+            with self.subTest(saknade=saknade), mock.patch.object(pb, 'bygg', return_value={**utfall, 'saknade_filer': saknade}):
+                db = FakeDb()
+                shutil.rmtree(self.work / 'r', ignore_errors=True)
+                self.assertEqual(self.bygg(db), 'byggaren stoppade: ordern går inte att bygga: x')
+                self.assertEqual([sorted(a['p_saknade']) for a in self.krav(db)], vant)
+
+    def test_fel_i_filtreringen_andrar_inte_utfallet(self):
+        def i_basen(p):
+            raise pb.ByggFel('git ls-tree misslyckades')
+        db = FakeDb()
+        self.assertIsNone(pp.spara_felko_krav(db, order(), 'a' * 40, ['data/x.json'], i_basen))
+        self.assertEqual(self.krav(db), [])
+
+    def test_utan_saknade_filer_inget_krav(self):
+        db = FakeDb()
+        self.bygg(db, [[tool('blockerad', 1, orsak='Ordern motsäger sig själv om sidans titel.')]])
+        self.assertEqual(self.krav(db), [])
+
+    def test_fel_vid_kravet_andrar_inte_utfallet(self):
+        class Db(FakeDb):
+            def rpc(self, name, args):
+                if name == 'zeus_felko_krav_spara_419':
+                    raise RuntimeError('PGRST202')
+                return super().rpc(name, args)
+        self.assertTrue(self.bygg(Db()).startswith('byggaren stoppade: ordern går inte att bygga: HaV-id:n'))
+
+
 if __name__ == '__main__':
     unittest.main()
 
@@ -2094,3 +2376,18 @@ class Granskningen400(unittest.TestCase):
         res = pp.webblasarprov(Webblasarprovet.URL, run=run, binar='/usr/bin/chrome',
                                hamta=lambda url: ('annan_vard', b''), krav=[{'typ': 'sida'}])
         self.assertEqual((res['annan_vard'], res['http_status']), (True, None))
+
+
+class H2Avbrott(unittest.TestCase):
+    def test_avbrott_markeras_sa_att_provkontrollen_inte_svaljer_det(self):
+        # C2 (#1138): projektbygge.bygg släpper igenom fel med avbryter_bygget (prövas i test_projektbygge).
+        self.assertTrue(pp.Avbruten.avbryter_bygget)
+
+    def test_h2_prov_nekad_och_prov_rott_foljer_med_forsoket(self):
+        o = {'_forsok': {'prov_nekad': 2, 'prov_rott': 'npm test: slutkod 1'}}
+        u = fbm.forsok_utfall(o, resultat='godkand', sekunder=5)
+        self.assertEqual((u['prov_nekad'], u['prov_rott']), (2, 'npm test: slutkod 1'))
+        self.assertNotIn('prov_nekad', fbm.forsok_utfall({}, resultat='fel', fel='x', sekunder=5))
+        src = (Path(__file__).resolve().parents[1] / 'cloud/projektpr.py').read_text(encoding='utf-8')
+        self.assertIn("historik['prov_nekad'] = utfall['prov_nekad']", src)
+        self.assertIn("historik['prov_rott'] = utfall['prov_rott']", src)

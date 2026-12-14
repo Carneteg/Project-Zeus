@@ -321,13 +321,15 @@ function ritaSystemhalsa(d){
  else{const st=NYCKEL_MODELLER.map(p=>nyckelStatus(d.nycklar.data,p)),ok=st.filter(s=>s.state==='ok').length;h+=rad('Modellkapacitet',ok+' verifierade',ok?'projekt':'fel',(st.length-ok)+' saknade eller med fel.');}
  if(d.celler.fel)h+=okand('Ekonomi',d.celler.fel);
  else{const z=d.celler.data.find(c=>c.niva==='zeus');h+=z?rad('Ekonomi',kr(z.forbrukat_manad_sek)+' denna månad · '+cellBudgetText(z,d.celler.data),Number(z.budget_sek)>0&&Number(z.forbrukat_manad_sek)>Number(z.budget_sek)?'fel':'','Bara Zeus egen cell. Hela ekonomin finns under Ekonomi.'):okand('Ekonomi','Zeus cell saknas');}
- h+=d.felko.fel?okand('Incidenter',d.felko.fel):rad('Incidenter',d.felko.data.length?d.felko.data.length+' i felkön':'Inga i felkön',d.felko.data.length?'hog':'projekt','Teknisk skuld har inget eget kontrakt och visas därför inte som ett påhittat tal.');
+ // 420: Zeus egna uppdrag i felkön räknas i källan (count(*) per arbetsyta), aldrig som listans längd.
+ {const n=d.agarlage?.data?alFelkoAntal(d.agarlage.data,'zeus'):null;
+  h+=n===null?okand('Incidenter',d.agarlage?.fel||'Felköns antal kunde inte läsas'):rad('Incidenter',n?n+' i felkön (Zeus egna uppdrag)':'Inga i felkön',n?'hog':'projekt','Teknisk skuld har inget eget kontrakt och visas därför inte som ett påhittat tal.');}
  return h+'</div></section>';
 }
 // ---- läsning och ritning ----
 async function lasUtveckling(){
  const del=(namn,schema,bygg)=>las(()=>lasVy(namn,schema,bygg));
- const [arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler,beslutsko,utfall]=await Promise.all([
+ const [arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler,beslutsko,utfall,agarlage]=await Promise.all([
   del('zeus_arbetslage',UTV_V3.arbetslage,q=>q.order('ordning',{ascending:true}).limit(200)),
   las(async()=>(await lasVy('zeus_agarbeslut',UTV_V3.agarbeslut,q=>q.is('project_id',null).order('skapad_at',{ascending:false}).limit(100))).filter(r=>r.project_id==null)),
   del('zeus_bestallning_status',UTV_V3.bestallning,q=>q.order('created_at',{ascending:false}).limit(100)),
@@ -343,9 +345,10 @@ async function lasUtveckling(){
   del('zeus_selftest_logg',DRIFT_V3.sjalvtest,q=>q.order('kord_at',{ascending:false}).limit(300)),
   las(lasCeller),
   las(lasBeslutsko),
-  las(lasZeusUtfall)
+  las(lasZeusUtfall),
+  las(async()=>{const a=await lasAgarlage();if(!a)throw new Error('Källan zeus_agarlage (420) kunde inte läsas');return a;})
  ]);
- return {arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler,beslutsko,utfall};
+ return {arbetslage,agarbeslut,bestallning,eskalering,bygg,bygguppdrag,felko,radStatus,radKatalog,uppdrag,nycklar,status,tester,celler,beslutsko,utfall,agarlage};
 }
 function ritaUtveckling(d){
  $('vy').innerHTML=ritaBygglogg(d)+ritaRadet(d)+ritaZeusUppdrag(d)+ritaUtveckla(d)+ritaAiArbete(d)+ritaSystemhalsa(d);

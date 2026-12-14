@@ -247,6 +247,21 @@ async function styrKontrollerat(){
  if(confirm('Läget är nu omläst. Har du kontrollerat om den tidigare åtgärden redan genomförts? Gör inget nytt försök om läget fortfarande är oklart.')){styrOsaker=false;styrMeddela('');await styrRita();}
 }
 
+async function styrPlanSparra(form){
+ const pid=styrVisat();
+ if(!pid||!styrVisasFor(pid)||form.dataset.styrProjekt!==pid)return false;
+ const p=styrPlanSparrKandidat(styrData);
+ if(!p||form.dataset.styrPlan!==p.id||form.dataset.version!==String(p.version)){
+  styrMeddela('Byggplanen har ändrats. Läs om läget innan du spärrar en plan.');
+  return false;
+ }
+ const args={p_plan:p.id,p_orsak:styrVarde(form,'orsak')};
+ if(!utvGiltig(STYR_V3.planSparrArgs,args)){styrMeddela('Ange en orsak med 3–500 tecken. Inget skickades.');return false;}
+ return styrSkriv({rpc:'zeus_byggplan_sparra',args,argsSchema:STYR_V3.planSparrArgs,svarSchema:STYR_V3.planSparrSvar,
+  kontroll:r=>r.project_id===pid&&r.plan_id===p.id&&r.status==='sparrad',
+  fraga:'Spärra byggplan version '+p.version+' för '+styrData.projekt.data.name+'?\nProjektet förblir aktivt. Ingen ny del startar från planen. Pågående byggen eller granskningar avbryts inte.',
+  klart:r=>'Byggplan version '+p.version+' är spärrad. Projektet pausades inte.'+(r.ordrar_pagar?' Pågående delar avbröts inte.':'')});
+}
 async function styrFormular(form){
  const typ=form.dataset.styrForm;
  if(typ==='mal')return styrMal(form);
@@ -255,6 +270,7 @@ async function styrFormular(form){
  if(typ==='krav')return styrKrav(form);
  if(typ==='tillagg')return styrTillagg(form);
  if(typ==='ubudget')return styrUppdragBudget(form);
+ if(typ==='plansparr')return styrPlanSparra(form);
  if(['besluta','anta','komplettera','kvittera','verifiera','koppla'].includes(typ))return styrStegSkriv(form);
  return false;
 }

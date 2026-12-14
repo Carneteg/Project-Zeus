@@ -211,6 +211,12 @@ def main():
                 # threshold and hindrance by md5), and both are skipped above. 404 only classifies new waiting rows in the
                 # owner's queue by bunt prefix and adds lost_av to zeus_arende, not the three legacy consumers measured here.
                 continue
+            if number == 407:
+                # 407 (removal week, Tobias 2026-12-04) unschedules four pg_cron jobs, checks the md5 of 341's, 357's and
+                # 388's functions and self-tests (341 and 357 are deferred above, 388 is skipped) and requires the
+                # production jobs in cron.job. 407 only turns off watchers that open tickets and the phase gate, not the
+                # three legacy consumers measured here.
+                continue
             if number == 405:
                 # 405 checks the md5 of 262's zeus_workflow_dispatch and 332's zeus_projekt_infra_ta and runs its own
                 # self-test, which needs the production chain (334's mandate, 332's start readiness). 405 only starts the
@@ -231,6 +237,166 @@ def main():
                 # 408 requires 404's barrier on zeus_agarbeslut (checked at its top, with the md5 of the owner-session
                 # check and the baseline, intent, plan and budget answer paths), and 404 is skipped above. 408 only lets the owner's yes on the idea card count as
                 # Proceed, intent and plan approval for the same project, not the three legacy consumers measured here.
+                continue
+            if number == 409:
+                # 409 requires 253, 261, 273, 356, 363 and 400 and checks the md5 of the planning functions it replaces
+                # (356's retry, the next-plan sweep, the plan entry and 400's self-test); 400 is skipped above, so its check
+                # at the top stops in this probe. 409 only classifies technical planning stops and keeps the case with Zeus,
+                # not the three legacy consumers measured here.
+                continue
+            if number == 410:
+                # 410 checks the md5 of 390's step, 357's view zeus_fasgrind_status and the self-tests of 230, 253, 262 and
+                # 388 it amends (357 and 388 are deferred or skipped above), so its check at the top stops in this probe.
+                # 410 only changes how the project manager (390) treats owner cards, the time before the first plan and the
+                # launch gate's product proof, not the three legacy consumers measured here.
+                continue
+            if number == 418:
+                # 418 checks the md5 of 185's zeus_byggorder_starta, 280's zeus_moln_bygge_start and the exact plan status
+                # check before it changes them, and is tested on its own production-shaped base
+                # (tests/db/plan_sparr_418.sh). 418 only adds the owner's plan block (status sparrad), a guard in the build
+                # start and a clean abort in the cloud start, not the three legacy consumers measured here.
+                continue
+            if number == 419:
+                # 419 requires 418 (skipped above) and is tested on its own production-shaped base
+                # (tests/db/felko_omkorning_419.sh). It only adds new functions that rerun a build task from the error
+                # queue once the files its blocked attempt was missing are on the project's main, not the three legacy
+                # consumers measured here.
+                continue
+            if number == 428:
+                # 428 requires 363 (deferred above) and checks the md5 of 363's zeus_kritisk_kvar and reservation guard at
+                # its top; it is tested on its own production-shaped base (tests/db/kritisk_pottar_428.sh). It only splits
+                # 363's daily Opus cap into a build-plan pot and a loop pot, not the three legacy consumers measured here.
+                continue
+            if number == 447:
+                # 447 requires 399 and 427, which are absent here. It does not change the three legacy readers.
+                # Exercise it after 427 on the isolated base in tests/db/omplanering_baslinje_427.sh.
+                continue
+            if number == 427:
+                # 427 requires 424 (skipped below) and checks the md5 of 367's replanning, 339's handling, the baseline gate
+                # and two self-tests at its top; it is tested on its own production-shaped base
+                # (tests/db/omplanering_baslinje_427.sh). It only lets 367 replan a stopped part of a project with a
+                # baseline and keeps 339 from asking the owner about a builder's stop, not the three legacy consumers
+                # measured here.
+                continue
+            if number == 424:
+                # 424 requires 419 (skipped above) and checks the md5 of 339's attempt gate, the plan gate, the stop watch and
+                # seven self-tests at its top;
+                # it is tested on its own production-shaped base (tests/db/tekniskt_stopp_424.sh). It only stops a build
+                # order whose builder said it cannot be built, so that 367 replans it, not the three legacy consumers
+                # measured here.
+                continue
+            if number == 426:
+                # 426 requires 419 and 424 (skipped above) and checks the md5 of 189's approval path, 269 and 335's
+                # self-test at its top; it is tested on its own production-shaped base (tests/db/teknisk_omplanering_426.sh).
+                # It answers yes on a replanned build plan within the old plan's goal, criteria and cost, not the three
+                # legacy consumers measured here.
+                continue
+            if number == 412:
+                # 412 adds an hourly pg_cron job that moves a reconciled model connection (273) to its automatic control
+                # probe after 403's pulse, and 403 is skipped above. It does not touch the three legacy consumers measured
+                # here.
+                continue
+            if number == 411:
+                # 411 checks the md5 of 279's zeus_granskare_valbar at its top, and 279 is deferred above, so its check stops
+                # in this probe. 411 only answers false for a null reviewer without computing the reviewer candidates, not
+                # the three legacy consumers measured here.
+                continue
+            if number in (415, 416, 417, 421):
+                # 415 (QA role), 416 (council) and 417 (support) require 375, 376, 377 and 400 (skipped or deferred above),
+                # so their checks at the top stop in this probe. They only add the new roles' own tables, triggers and
+                # sweeps, not the three legacy consumers measured here. 421 changes only 416's council decision and
+                # requires 416.
+                continue
+            if number == 420:
+                # 420 (one source for the owner's numbers) checks at its top that 308/313's zeus_projektens_lage, the drift
+                # status, zeus_halsa and other production views exist, which this probe's base does not reproduce with
+                # certainty, and is tested on a copy of the chain (tests/db/agarlage_420.sh). 420 only adds a read RPC
+                # and its helpers, not the three legacy consumers measured here.
+                continue
+            if number == 430:
+                # 430 (role tasks in class granska get an eligible model) requires 415 (skipped above), so its check at
+                # the top stops in this probe. It is tested on its own production-shaped base (tests/db/granska_roller_430.sh)
+                # and only changes the candidate gate, not the three legacy consumers measured here.
+                continue
+            if number == 423:
+                # 423 (support bug to verified fix) requires 185, 356, 367, 376, 404, 415 and 417 (skipped or deferred
+                # above), so its check at the top stops in this probe. It is tested on its own production-shaped base
+                # (tests/db/support_rattning_423.sh) and only adds its own table, triggers and sweep, not the three legacy
+                # consumers measured here.
+                continue
+            if number == 425:
+                # 425 (the project manager acts on technical stops) checks the md5 of 390's step and sweep, 377's guard and
+                # decision trigger, 363's planning goal, the planning goal's source check and three self-tests it amends
+                # (among them 410's), and requires 410 and 419 (skipped above), so its check at the top stops in this probe. It only changes how the project
+                # manager is woken and acts and what the planning goal says about the project's own stops, not the three
+                # legacy consumers measured here. It is tested on its own production-shaped base
+                # (tests/db/projektledare_agerar_425.sh).
+                continue
+            if number == 440:
+                # 440 (the project leader sees whether an earlier decision was carried out) patches 377's goal, 390's step
+                # and 410's and 425's self-tests with md5 checks; 425 is skipped above, so its check at the top stops in
+                # this probe. It is tested on 434's production-shaped base (tests/db/beslut_utfall_440.sh).
+                continue
+            if number == 434:
+                # 434 (self-diagnosis when a project stands still) requires 363's zeus_kritisk_kvar (deferred above) and
+                # 404's and 425's objects (skipped above), so its check at the top stops in this probe. It only adds its own
+                # table, view, diagnosis and a ten-minute sweep, not the three legacy consumers measured here. It is tested
+                # on its own production-shaped base (tests/db/stillestand_434.sh).
+                continue
+            if number == 448:
+                # 448 replaces functions from 433, which is absent here. It does not change the three legacy readers.
+                # Exercise it after 433 on the isolated base in tests/db/produktforslag_433.sh.
+                continue
+            if number == 433:
+                # 433 (the product proposal before the next plan) requires 415, 426 and 431 (skipped above), so its check
+                # at the top stops in this probe. It only adds triggers for the planning task, the owner's plan card and
+                # notices, behind 431's switch, not the three legacy consumers measured here. It is tested on its own
+                # production-shaped base (tests/db/produktforslag_433.sh).
+                continue
+            if number == 439:
+                # 439 (one retry after a rejected [KRITISK] plan in the top class's family) replaces 409's
+                # zeus_plan_omforsok_356 and 400's and 409's self-tests with md5 checks and requires 356, 400 and 409
+                # (skipped or deferred above), so its check at the top stops in this probe. It only changes when a
+                # rejected plan proposal may be retried, not the three legacy consumers measured here. It is tested on
+                # 409's production-shaped base (tests/db/kritisk_omforsok_439.sh).
+                continue
+            if number in (437, 445):
+                # 445 requires 437 and runs in the same production-shaped test below.
+                # 437 (flow tests against the published address, behind the switch flodesprov.aktiv) checks the md5 of
+                # three of 400's functions and requires 400 (deferred above), so its check at the top stops in this probe.
+                # It only adds FLÖDE requirements behind its switch, not the three legacy consumers measured here. It is
+                # tested on 400's production-shaped base (tests/db/flodesprov_437.sh).
+                continue
+            if number == 444:
+                # 444 (class test for the proposal panel) places its tasks through 415's role path, which is not in this
+                # probe, so its check at the top stops here. It does not touch the three legacy consumers measured here.
+                # It is tested on 416's production-shaped base with 415 (tests/db/forslagsprov_444.sh).
+                continue
+            if number == 449:
+                # 449 (the class test picks granska only for an approved model) rewrites three of 444's functions with
+                # an md5 check and requires 444 (skipped above), so its check at the top stops here. It does not touch
+                # the three legacy consumers measured here. It is tested with 415 and 444 (tests/db/forslagsprov_449.sh).
+                continue
+            if number == 450:
+                # 450 (the proposal panel in shadow mode) requires 415, 431, 444 and 449, so its check at the top
+                # stops here. It does not touch the three legacy consumers measured here. It is tested on the same
+                # base (tests/db/forslagspanel_450.sh).
+                continue
+            if number == 456:
+                # The planning chain (425-427 and 440) is absent here. 456 does not touch the legacy readers.
+                # Exercise project isolation on the complete planning base in tests/db/rolltexter_452.sh.
+                continue
+            if number == 452:
+                # 452 (role texts that say what the mechanism does) checks the md5 of 415's, 416's and 433's role
+                # packages and 433's brief, and requires 415, 416, 421 and 433 (skipped above), so its check at the top
+                # stops here. It does not touch the three legacy consumers measured here. It is tested on 433's
+                # production-shaped base (tests/db/rolltexter_452.sh).
+                continue
+            if number == 455:
+                # 455 (the owner state within the API time limit) rewrites 341's zeus_halsa_cron_jobb and 420's
+                # zeus_agarlage with an md5 check and requires 420 (skipped above), so its check at the top stops here.
+                # It does not touch the three legacy consumers measured here. It is tested on 420's production-shaped
+                # base (tests/db/agarlage_tid_455.sh).
                 continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:

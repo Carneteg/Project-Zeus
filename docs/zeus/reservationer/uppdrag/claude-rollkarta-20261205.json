@@ -1,0 +1,16 @@
+{
+  "id": "claude-rollkarta-20261205",
+  "vad": "Rollkarta (Tobias 2026-12-05): roller, eskalering agent → projekt-vd → Zeus → Tobias, AI-klasser per roll, skills per roll och produktytor i docs/zeus/ROLLKARTA.md; länk i ROLLER.md och ägarbeslutet i AGARBESLUT.md. Ingen kod, ingen migration. Rollpaket (utkast) och rollprov 1 i docs/zeus/roller/.",
+  "kedjesteg": "Rollagenter (ägarbeslut 2026-11-28 och 2026-12-05)",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "mergad",
+  "skrivomrade": "docs/zeus/ROLLKARTA.md (ny), docs/zeus/ROLLER.md (ett nytt avsnitt), docs/zeus/AGARBESLUT.md (ett nytt avsnitt överst), docs/zeus/reservationer/uppdrag/claude-rollkarta-20261205.json (egen rad), docs/zeus/overlamning/claude-rollkarta-20261205.md (egen fil), docs/zeus/roller/ (ny mapp: README och rollpaket)",
+  "klart": "Mergad PR av Tobias (styrfiler).",
+  "beroenden": [],
+  "kraver_tobias": "Ja: merge, eftersom ROLLER.md och AGARBESLUT.md är styrfiler.",
+  "lage": "PR #1353 mergad 41066b91 (head d8894141). Följd-PR #1354 (ytor via 265, rollpaket, rollprov 1) mergad a292a2f (head 7d26be31, fristående GODKÄNN). Bygget (spärrar, migration) efter 11 dec som eget uppdrag.",
+  "gren": "claude/rollkarta-avslut-20261205",
+  "pr": 1353
+}

@@ -1,20 +1,22 @@
 # Samarbete: så bygger vi Zeus
 
-> Aktiv bemanning och ansvar följer [ägarbeslutet den 1 december](zeus/AGARBESLUT.md#bemanning-och-6040-den-1-december-2026) och [kanon i AGENTS.md](../AGENTS.md). ChatGPT samordnar strategiskt. Claude och Codex bygger och följer den tekniska fördelningen i [ROLLER.md](zeus/ROLLER.md). Cursor-fördelningar nedan är historik. Fördela arbetet 60 % på affärsprojekten och 40 % på Zeus enligt ägarbeslutets företräde. Redovisa vem som drev varje leverans.
+> Aktiv bemanning och ansvar följer [ägarbeslutet den 1 december](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md#bemanning-och-6040-den-1-december-2026) och [kanon i AGENTS.md](../AGENTS.md). ChatGPT samordnar strategiskt. Claude och Codex bygger och följer den tekniska fördelningen i [ROLLER.md](zeus/ROLLER.md). Cursor-fördelningar nedan är historik. Fördela arbetet 60 % på affärsprojekten och 40 % på Zeus enligt ägarbeslutets företräde. Redovisa vem som drev varje leverans.
 
-**Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](zeus/KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
+**Historik 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](zeus/KVALITET.md) ersatte då tidigare generella AI-ACK-krav. Läs [gällande kanon och den senare granskningsordningen](../AGENTS.md) för aktuellt krav på exakt version, fristående granskning där den krävs och obligatorisk CI. Intern verifiering är inte ett fristående ACK. Detta historiska beslut upphäver inte dagens grindar.
 
 *Beslutat av ägaren 2026-10-11. Läs hela filen i början av varje pass.
 Skriv din passanteckning längst ned innan du avslutar.*
 
-## Ägarbeslut 2026-11-16: Claude ansvarar från början till slut
+## Historik 2026-11-16: Claudes dåvarande helhetsansvar
+
+Detta avsnitt dokumenterar samordningen av utvecklingsarbetet vid den tidpunkten. Det ger inte Claude projektledningsmandat i Zeus-drivna produkter och ändrar inte den aktiva fördelningen ovan. Projekt-vd och Zeus följer [det operativa mandatet](zeus/OPERATIVT-MANDAT.md).
 
 **Ändrat 2026-11-17.** Codex är tillbaka. Tobias valde "Claude samordnar + reservationsfil": Claude samordnar, äger
 kön och reservationsfilen [zeus/RESERVATIONER.json](zeus/RESERVATIONER.json), bygger, mergar och driftsätter. Codex
 bygger och granskar igen. Större jobb granskas av motparten på exakt slutversion, övriga ändringar av en fristående
 granskare utan byggarens kontext. Den regeln står också i [zeus/AUTONOMI.md](zeus/AUTONOMI.md) ("Merge som BK-A") och
 ersätter undantaget från 2026-11-16 om att en fristående Claude-granskare räcker. Gällande ordning står i [AGENTS.md](../AGENTS.md) och [zeus/ROLLER.md](zeus/ROLLER.md), och Tobias beslut i
-[zeus/AGARBESLUT.md](zeus/AGARBESLUT.md). Där punkterna nedan, eller äldre avsnitt längre
+[zeus/AGARBESLUT.md](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md). Där punkterna nedan, eller äldre avsnitt längre
 ned i dokumentet, säger att Codex är ute, att Codex samordnar eller äger kön, eller att bara en fristående
 Claude-granskare granskar, gäller de inte längre. Punkterna om drift, workflows och det som kräver Tobias gäller
 som förut.
@@ -132,10 +134,7 @@ förutsätter två byggare.
 
 ## Permanent samordningsloop från 2026-10-26 (Tobias)
 
-Det här avsnittet gäller varje icke-trivial uppgift och alla anslutna agenter.
-Projektledaren äger kön, verifierar bevisen och delar ut nästa uppgift utan att
-vänta på ett nytt rutinbeslut från Tobias. Reglerna ger inga nya rättigheter
-och flyttar inga budget-, säkerhets-, behörighets- eller driftgrindar.
+Samordningsreglerna gäller inom respektive uppdrag, med den gällande rollfördelningen ovan. Projekt-vd äger sin projektkö och verifierar projektets bevis. För utveckling av själva Zeus följer den tekniska kön den aktiva fördelningen i [ROLLER.md](zeus/ROLLER.md). Reglerna ger inga nya rättigheter eller ändrade grindar.
 
 | ID | Bindande regel |
 |---|---|
@@ -145,8 +144,8 @@ och flyttar inga budget-, säkerhets-, behörighets- eller driftgrindar.
 | **SAMORDNING-4** | En agent räknas aktiv först efter verifierad mottagningskvittens och faktisk aktivitet. En skickad order, katalogpost eller prenumeration är inte startbevis. |
 | **SAMORDNING-5** | Återrapporten ska ange commit/diff eller annat konkret resultat, körda tester, CI-status, faktisk kostnad, blockerare och rekommenderat nästa steg. Projektledaren verifierar beviset. |
 | **SAMORDNING-6** | När en deluppgift är klar eller blockerad prioriterar och delar projektledaren direkt ut nästa oblockerade uppgift. Oförändrad status får inte skapa tom polling. |
-| **SAMORDNING-7** | Kod-, workflow-, SQL- och runtime-diffar verifieras på exakt sluthead enligt #681:s riskklass och beviskrav. AI-granskning är frivillig. När separat AI-review beställs är granskaren skild från byggaren och skriver inte i byggarens scope. Intern verifiering märks som intern och är inget oberoende ACK. |
-| **SAMORDNING-8** | Merge eller drift kräver gröna obligatoriska kontroller på exakt sluthead och giltigt riskbaserat kvalitetsunderlag, stängda blockerare, rätt versions-/budgetbindning och gällande ägar-/driftgrindar. Ett uteblivet AI-svar är inte en blockerare eller ett kvalitetsbevis. |
+| **SAMORDNING-7** | Kod-, workflow-, SQL- och runtime-diffar verifieras på exakt sluthead. Krav på granskning och granskarens oberoende följer [gällande AGENTS-kanon](../AGENTS.md) och riskklass. Intern verifiering märks som intern och ersätter inte ett obligatoriskt fristående ACK. |
+| **SAMORDNING-8** | Merge eller drift kräver gröna obligatoriska kontroller på exakt sluthead och giltigt riskbaserat kvalitetsunderlag, stängda blockerare, rätt versions-/budgetbindning och gällande ägar-/driftgrindar. Ett uteblivet AI-svar är inte ett kvalitetsbevis. Om gällande regel kräver en granskning ska den uppfyllas; annan oblockerad uppgift fortsätter. |
 
 ### Växlande order från Tobias (från 2026-10-27)
 
@@ -221,15 +220,15 @@ Läget för Zeus kapaciteter står i [KAPACITETSREGISTER.md](KAPACITETSREGISTER.
 
 ## Research (underlag, inget mandat)
 
-- [TikTok, paket 1 (2026-10-18)](research/2026-10-18-tiktok.md): ChatGPT:s fynd från Tobias gillade videor, jämförda med Zeus. Fynden är Paperclip, Superpowers, Glasser, en innehållsstudio, LinkedIn och Jarvis. Inget är installerat eller köpt; förslagen väntar på Tobias beslut.
-- [TikTok, paket 2 (2026-10-18)](research/2026-10-18-tiktok-paket-2.md): hela Gillar-listan (636 poster) från ChatGPT, jämförd med Zeus. Spåren är n8n-mönster, OpusClip, designreferens före kod, Tango, mobilappar, rapportering, minne och media. Inget är installerat; de bästa spåren är återbruk av eget innehåll och designreferens före kod.
-- [TikTok, paket 2, bilaga: länkregister (2026-10-18)](research/2026-10-18-tiktok-paket-2-register.md): 179 poster som kan ha nytta för teknik, rapporter eller innehåll, avdubblerade mot paket 1 och 2. Varje post har en status: researchkö, låg prioritet, täcks redan, ej relevant eller oklart. Det är en researchkö, inte ett mandat.
-- [TikTok, paket 3: fördjupning (2026-10-18)](research/2026-10-18-tiktok-paket-3.md): verktyg som ChatGPT identifierat i videobilden. Första kandidaten är TestSprite för oberoende acceptanstester. Den jämförs först med en egen Playwright-resa. Rocket, Emergent, TopoExport och Ardor.cloud bedöms som ingen åtgärd eller överlapp.
+- [TikTok, paket 1 (2026-10-18)](https://github.com/Carneteg/Zeus-private/blob/main/docs/research/2026-10-18-tiktok.md): ChatGPT:s fynd från Tobias gillade videor, jämförda med Zeus. Fynden är Paperclip, Superpowers, Glasser, en innehållsstudio, LinkedIn och Jarvis. Inget är installerat eller köpt; förslagen väntar på Tobias beslut.
+- [TikTok, paket 2 (2026-10-18)](https://github.com/Carneteg/Zeus-private/blob/main/docs/research/2026-10-18-tiktok-paket-2.md): hela Gillar-listan (636 poster) från ChatGPT, jämförd med Zeus. Spåren är n8n-mönster, OpusClip, designreferens före kod, Tango, mobilappar, rapportering, minne och media. Inget är installerat; de bästa spåren är återbruk av eget innehåll och designreferens före kod.
+- [TikTok, paket 2, bilaga: länkregister (2026-10-18)](https://github.com/Carneteg/Zeus-private/blob/main/docs/research/2026-10-18-tiktok-paket-2-register.md): 179 poster som kan ha nytta för teknik, rapporter eller innehåll, avdubblerade mot paket 1 och 2. Varje post har en status: researchkö, låg prioritet, täcks redan, ej relevant eller oklart. Det är en researchkö, inte ett mandat.
+- [TikTok, paket 3: fördjupning (2026-10-18)](https://github.com/Carneteg/Zeus-private/blob/main/docs/research/2026-10-18-tiktok-paket-3.md): verktyg som ChatGPT identifierat i videobilden. Första kandidaten är TestSprite för oberoende acceptanstester. Den jämförs först med en egen Playwright-resa. Rocket, Emergent, TopoExport och Ardor.cloud bedöms som ingen åtgärd eller överlapp.
   Kompletteringen fördjupar de 128 oklara posterna. Den rangordnar röst till idékort först och rapportmall med åtgärd och ansvar som tvåa; flerkanalsdistribution och bildvarianter är villkorade.
 
 ## Styrande uppdrag från 2026-10-12 kl. 16:12 — version 1.2
 
-Läs [ZEUS-UPPDRAG.md](ZEUS-UPPDRAG.md) före arbete. Tobias har gjort Zeus till ett leveranssystem för sina beställningar. Modellväxeln prioriteras; rådet utvärderar och Tobias godkänner före bygge. Egen bevakning, idéjakt och initiativ ska upphöra. (Ersatt 2026-11-05 av [zeus/AUTONOMI.md](zeus/AUTONOMI.md) där de krockar.) Noten gäller före äldre instruktioner där de krockar.
+Läs [ZEUS-UPPDRAG.md](https://github.com/Carneteg/Zeus-private/blob/main/docs/ZEUS-UPPDRAG.md) före arbete. Tobias har gjort Zeus till ett leveranssystem för sina beställningar. Modellväxeln prioriteras; rådet utvärderar och Tobias godkänner före bygge. Egen bevakning, idéjakt och initiativ ska upphöra. (Ersatt 2026-11-05 av [zeus/AUTONOMI.md](zeus/AUTONOMI.md) där de krockar.) Noten gäller före äldre instruktioner där de krockar.
 
 **Genomförandegodkännande 2026-10-12 kl. 16:54:** B1–B12 är godkända. Godkänd betyder inte genomförd. Databasändringar som tar bort eller skriver över data (DROP, DELETE, TRUNCATE, UPDATE utan WHERE) kräver först exakt SQL, test på Supabase-branch, torrkörning och därefter Tobias uttryckliga produktionsgodkännande. Befintlig Claude/ChatGPT-ansvarsfördelning gäller. Se ZEUS-UPPDRAG v1.2.
 
@@ -291,7 +290,7 @@ båda sidorna.
 
 ## Passlogg
 
-Äldre poster ligger i `docs/samarbete/arkiv/` (en fil per dag, 2026-10-11 till 2026-10-27). Regel: när filen passerar 50 000 tecken flyttas hela dagar dit, ordagrant och äldst först. Kontraktstestet stoppar en fil över 60 000 tecken.
+Äldre poster ligger i `docs/samarbete/arkiv/` i det privata repot Carneteg/Zeus-private (en fil per dag, 2026-10-11 till 2026-10-27). Regel: när filen passerar 50 000 tecken flyttas hela dagar dit, ordagrant och äldst först. Kontraktstestet stoppar en fil över 60 000 tecken.
 
 
 ## Projektfiler (162)

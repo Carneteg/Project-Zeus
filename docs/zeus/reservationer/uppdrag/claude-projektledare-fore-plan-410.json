@@ -1,0 +1,21 @@
+{
+  "id": "claude-projektledare-fore-plan-410",
+  "vad": "Databasdelen av vd-provets fynd 2026-12-04 (#1243 kommentar 7416468854, #1334; avgränsning kommentar 7416492763): projektledaren (390/C7) före första planen med sparad baslinje och återanvänt beslut, ägargrinden per åtgärdsklass, produktbevis före lansering, hinder med ägare, nästa försök och klart-kriterium. Migration 410.",
+  "kedjesteg": "C7 (Projektledaren) och C8 (vattenståndssidan: lanseringsgrinden)",
+  "byggare": "claude",
+  "granskare": "fristående granskare (ordnas av samordnaren)",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "supabase/migrations/410_projektledare_fore_plan.sql (ny), supabase/rollback/410_projektledare_fore_plan.sql (ny), tests/db/projektledare_fore_plan_410.sh och .sql (nya), tests/test_migration_410.py (ny), docs/zeus/overlamning/claude-projektledare-fore-plan-410.md (ny), docs/zeus/reservationer/migrationer/410.json (ny), docs/zeus/reservationer/uppdrag/claude-projektledare-fore-plan-410.json (ny); delade: supabase/migrations/STATUS.json, tests/db/selftest.sh, docs/zeus/CI.md, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
+  "klart": "410 i drift med självtestet 5/5; anslutna projekt har startrad och hinder med ägare, nästa försök och klart-kriterium; Vattnets lanseringsgrind är röd tills fulla leveranskvitton på samma release finns.",
+  "beroenden": [
+    "390",
+    "400",
+    "405",
+    "409 (#1339) går först i ordningen"
+  ],
+  "kraver_tobias": "Drift-ja med sha256 (ersätter 390:s steg och fyra självtester, ändrar fasgrindens vy). Anslutningen av projekten är en datarad som kräver C6/strikt G0 enligt byggplanen.",
+  "lage": "Byggd och provad lokalt 2026-12-04; inte pushad.",
+  "gren": "claude/projektledare-fore-plan",
+  "pr": null
+}

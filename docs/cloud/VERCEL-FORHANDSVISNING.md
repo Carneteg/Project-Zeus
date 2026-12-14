@@ -40,8 +40,10 @@ ingen obligatorisk kontroll på main, men den röda raden skymde de tre obligato
   så jobbet kommer in. Miljön `zeus-cloud` (med SUPABASE_SERVICE_ROLE_KEY, ZEUS_BYGGARE_APP_KEY och de
   andra) används aldrig här och ska aldrig öppnas för `zeus/*`.
 - **Ingen kod från PR:en körs på runnern.** Workflowet, skriptet och lockfilen kommer från main. Vercel CLI
-  64.7.0 installeras med `npm ci --ignore-scripts` från `cloud/vercel/package-lock.json`, där varje paket är
-  låst med sha512. PR:ens head checkas ut i en egen mapp utan inloggningsuppgifter
+  68.9.0 installeras med `npm ci --ignore-scripts` från `cloud/vercel/package-lock.json`, där varje paket är
+  låst med sha512. `tar` tvingas till 8.1.5 med `overrides` (2026-12-09), eftersom CLI:ns stödpaket
+  annars drar in tar 7.x med en kritisk sårbarhet; deployen här packar inte upp något med det paketet.
+  PR:ens head checkas ut i en egen mapp utan inloggningsuppgifter
   (`persist-credentials: false`) och används bara som data: `git diff` väljer projekten och `git archive`
   packar källan till en mapp utan `.git`. Inget steg har PR:en som arbetskatalog, och ingen cache används.
   Vercel bygger på sin sida.

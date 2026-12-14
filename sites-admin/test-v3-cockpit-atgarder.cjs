@@ -18,6 +18,27 @@ function base(){
 }
 const d={beslut:[]},c=env();let tests=0;
 function test(name,fn){fn();tests++;console.log('ok '+name);}
+// Tobias skärmbild 2026-12-07: tre kort i beslutskön sa "Zeus · Underlaget kunde inte läsas" och "Kommande beslut ·
+// underlag saknas · okänt" fast underlaget fanns. Texten får bara stå när en källa som kortet beror på inte kunde läsas.
+test('ett beslut i kön med läst underlag säger aldrig att underlaget inte kunde läsas',()=>{
+ const s=base();s.ko.data=[{id:UUID,kalla:'styrelse',rubrik:'Beslut med motivering',beskrivning:'Motivering'}];
+ for(const [namn,snapshot,nu] of [['aktuellt',s,NOW],['inaktuellt (äldre än 60 s)',s,NOW+120000],
+   ['driftlarmen kunde inte läsas',{...s,larm:{data:null,fel:'Driftlarmen kunde inte läsas fullständigt'}},NOW],
+   ['ägarens ärenden kunde inte läsas',{...s,agar:{data:null,fel:'Ägarens ärenden kunde inte läsas fullständigt'}},NOW]]){
+  const b=c.project(d,snapshot,nu),kort=Object.values(b.grupper).flat().find(r=>r.id==='beslut-'+UUID);
+  assert(kort,namn+': kortet finns');
+  assert.equal(kort.ansvarig,'Du',namn);assert.equal(kort.blockerare,'',namn+': '+kort.blockerare);
+  assert(b.grupper.nu.includes(kort),namn+': kortet står under Behöver min åtgärd nu');
+ }
+ const stale=c.project(d,s,NOW+120000);assert.equal(stale.inaktuell,true);assert.notEqual(stale.antal.nu,null,'inaktuellt ger inget okänt antal');
+ c.set({...s,lastAt:NOW-120000});const h=c.html(d);
+ assert(!h.includes('Underlaget kunde inte läsas')&&h.includes('Inaktuellt · underlaget lästes'),'vyn säger "Inaktuellt · ", som färskheten i 36-sanning.js, inte läsfel');
+ // Härdning: en läsning utan giltig tid räknas som inaktuell, och vyn skriver ingen påhittad tid.
+ const utanTid=c.project(d,{...s,lastAt:NaN},NOW);assert.equal(utanTid.inaktuell,true,'en läsning utan giltig tid är inaktuell');
+ c.set({...s,lastAt:NaN});assert(c.html(d).includes('Inaktuellt · underlaget lästes vid okänd tid'),'okänd lästid står som okänd');
+ const fel=c.project(d,{...s,svar:{data:null,fel:'Tidigare godkännanden kunde inte läsas fullständigt'}},NOW),k2=fel.grupper.kommande.find(r=>r.id==='beslut-'+UUID);
+ assert(k2&&k2.blockerare==='Underlaget kunde inte läsas (ägarsvaren)','ett verkligt läsfel i ägarsvaren sägs, med källan');
+});
 test('666: green CI without review is external waiting, no owner button',()=>{
  const b=c.project(d,base(),NOW);assert.equal(b.antal.nu,0);assert.equal(b.grupper.vantar[0].ansvarig,'Gemini');
  assert.match(b.grupper.vantar[0].blockerare,/granskning/);assert.equal(b.grupper.vantar[0].knapp,null);
@@ -283,7 +304,12 @@ async function asyncTests(){
  assert.equal(complete.grupper.nu[0].knapp.url,'#beslut');
  assert.equal(Object.values(complete.grupper).flat().some(r=>r.id==='pr-898'||r.id==='beslut-'+closedId),false,
   'mergad PR med äldre kökort återkommer inte');
- assert.equal(client.project(d,pages,NOW+60001).antal.nu,null,'gammal komplett läsning blir också okänd');
+ // Tobias skärmbild 2026-12-07: en läst men äldre avstämning är inaktuell, inte ett läsfel. Den ändrar varken korten
+ // eller antalen (förut blev den okänd och varje kort sa "Underlaget kunde inte läsas"); den sägs för sig.
+ const gammal=client.project(d,pages,NOW+60001);
+ assert.equal(gammal.antal.nu,1,'gammal komplett läsning behåller sitt antal');
+ assert.equal(gammal.inaktuell,true,'gammal komplett läsning märks inaktuell');
+ assert.equal(gammal.fel.length,0,'inaktuellt är inget läsfel');
  tests++;
 
  const updateTimes=[

@@ -498,5 +498,22 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     assert((await lasMatt([prov[1]])).includes('Första försöket saknas'), 'föräldralöst omförsök kan inte bli ett utfall');
     assert((await lasMatt([prov[0], prov[0]])).includes('Orderhistoriken är inkonsekvent'), 'en dublett kan inte sänka andelen');
   }
+  // 418: spärrad plan. Blandad historik (spärrad + nytt förslag) avvisas inte; förslaget visas, den spärrade utan knapp.
+  {
+    const sparrad = { ...plan().planer[1], id: U(33), version: 1, status: 'sparrad', motivering: 'Spärrade planen' };
+    let sida = setup(bas(), { planSvar: { ...plan(), planer: [plan().planer[0], sparrad], ordrar: [{ ...plan().ordrar[0], plan_id: U(33), status: 'planerad' }] } });
+    await sida.ctx.vy(P); let pl = sektion(sida.h(), 'styrPlan');
+    assert(!pl.includes('role="alert"') && pl.includes('Version 2') && pl.includes('Förslag, väntar på ditt ja') && pl.includes('Tidigare versioner (1)') && pl.includes('Version 1 · Spärrad av ägaren, bygger inget'), 'spärrad plan + nytt förslag: historiken läses och förslaget visas');
+    assert(!/<button|data-styr-form/.test(pl), 'ingen handlingsknapp i byggplanen');
+    // Bara den spärrade planen: den visas som spärrad, utan ja-hänvisning och utan knapp.
+    sida = setup(bas(), { planSvar: { ...plan(), planer: [sparrad], ordrar: [] } });
+    await sida.ctx.vy(P); pl = sektion(sida.h(), 'styrPlan');
+    assert(!pl.includes('role="alert"') && pl.includes('Spärrad av ägaren, bygger inget') && pl.includes('class="chip fel"') && !pl.includes('href="#beslut"') && !/<button|data-styr-form/.test(pl), 'ensam spärrad plan visas utan handling');
+    // Okänd planstatus avvisas som förut.
+    sida = setup(bas(), { planSvar: { ...plan(), planer: [{ ...sparrad, status: 'pausad' }], ordrar: [] } });
+    await sida.ctx.vy(P);
+    assert(sektion(sida.h(), 'styrPlan').includes('role="alert"') && !sida.h().includes('Spärrade planen'), 'okänd planstatus visas aldrig');
+  }
+  await require('./test-v3-plan-sparr.cjs');
   console.log('test-v3-styrning: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

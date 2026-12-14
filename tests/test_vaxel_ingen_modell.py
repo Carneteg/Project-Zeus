@@ -82,6 +82,20 @@ class NoModelTests(unittest.TestCase):
         self.assertEqual(self.client_error(body),
                          "växeln HTTP 409 ingen_modell: 1x kvot, 1x policy, 1x verktyg. Se Växelns logg.")
 
+    def test_planning_budget_then_six_reserves_without_role_approval(self):
+        denied = "reservmodellen saknar verifierad behörighet för arbetsrollen"
+        body = {"fel": "ingen_modell", "hoppade": [
+            skipped("p", "top", "budgeten räcker inte för toppmodellen"),
+            *(skipped("p", "reserve", denied) for _ in range(6)),
+        ]}
+        message = self.client_error(body)
+        self.assertEqual(message, "växeln HTTP 409 ingen_modell: 1x kvot, 6x saknad rollbehörighet. "
+                                  "Se Växelns logg.")
+        self.assertEqual(worker.utfall_for_fel(message), ("misslyckad", "modell"))
+        body["hoppade"][-1]["orsak"] = denied + " 429"
+        self.assertEqual(self.client_error(body), "växeln HTTP 409 ingen_modell: 1x kvot, 1x okänd, "
+                                                 "5x saknad rollbehörighet. Se Växelns logg.")
+
     def test_other_gateway_failures_keep_their_own_classification(self):
         self.assertIn(RECONCILE, self.client_error({"fel": "ingen_modell", "meddelande": RECONCILE,
                                                     "hoppade": [skipped("m", "m", FORMAT)]}))

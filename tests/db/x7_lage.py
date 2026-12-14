@@ -46,8 +46,15 @@ def ordning(repo):
 
 # Migrationer som måste installeras efter en annan, högre numrerad migration.
 # 372:s vy läser zeus_projekt_leveranskvitton, som 376 skapar. Den läggs sist,
-# som i driften (STATUS.json i_drift).
-EFTER = {"372": "376"}
+# som i driften (STATUS.json i_drift). 407 bygger på 410:s källor för 262:s och 388:s självtester (410 i drift
+# 2026-12-05) och installeras efter 410. 424 kontrollerar 407:s självtest (vaktkedjan för zeus_stoppvakt) och
+# installeras efter 407, som i driften (407 i drift 2026-12-05, 424 efter 417). 427 kräver 424 (och vaktar 424:s
+# självtest) och installeras efter 424. 447 kontrollerar i sin tur källorna efter 427.
+EFTER = {"372": "376", "407": "410", "424": "407", "427": "424", "447": "427"}
+
+
+# 456 behöver 427 och fungerar även med 447:s uppdaterade självtester.
+EFTER["456"] = "447" if "447" in EFTER else "427"
 
 
 def _nummer(rad):

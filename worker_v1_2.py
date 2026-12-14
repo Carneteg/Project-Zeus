@@ -2837,6 +2837,9 @@ PROJEKTLEDARE_KRITISKT_HUVUD = re.compile(
     r"\[PROJEKTLEDARE ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\] \[KRITISK\](?: |$)")
 
 
+OMFORSOK_MARKOR = "\n\nOmförsök (356): "
+
+
 def kritiskt_mal(goal):
     """Identifiera databasens kritiska målhuvuden (363, 377)."""
     return (isinstance(goal, str) and KRITISK_MARKER in goal
@@ -2855,14 +2858,29 @@ def projektledare_vackt(client, task_id, project_id):
     return isinstance(event, dict) and event.get("project_id") == project_id
 
 
-def kritisk_tillaten(client, workspace):
-    """363: dygnets tak för kritiska anrop (kritisk.kr_per_dygn) är inte nått. Läses före varje anrop med
-    zeus_kritisk_kvar. Ett fel eller ett oläsligt svar ger False: anropet går som vanligt, aldrig dyrare."""
-    try:
-        data = (client.rpc("zeus_kritisk_kvar", {"p_workspace": workspace}).execute()).data
-    except Exception as e:
-        print(f"[warn] dygnets kritiska tak kunde inte läsas; anropet går utan kritisk: {e}")
-        return False
+# 428: byggplanens huvud (också ägarens riktning). En byggplan har en egen pott (kritisk.bygg_kr_per_dygn).
+BYGGPLAN_HUVUD = re.compile(
+    r"^\[TEXTLÄGE\] \[BYGGPLAN [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\] ")
+
+
+def kritisk_tillaten(client, workspace, byggplan=False):
+    """363: dygnets tak för kritiska anrop är inte nått. Läses före varje anrop med zeus_kritisk_kvar (looparnas
+    pott, kritisk.kr_per_dygn) eller, för en byggplan, zeus_kritisk_kvar_bygg (byggplanernas pott, 428). Saknas
+    byggpotten (före 428) eller ger den fel läses zeus_kritisk_kvar som förut. Ett fel eller ett oläsligt svar ger
+    False: anropet går som vanligt, aldrig dyrare."""
+    data = None
+    if byggplan:
+        try:
+            data = (client.rpc("zeus_kritisk_kvar_bygg", {"p_workspace": workspace}).execute()).data
+        except Exception as e:
+            print(f"[warn] byggplanernas pott kunde inte läsas; looparnas pott läses: {e}")
+            data = None
+    if data is None:
+        try:
+            data = (client.rpc("zeus_kritisk_kvar", {"p_workspace": workspace}).execute()).data
+        except Exception as e:
+            print(f"[warn] dygnets kritiska tak kunde inte läsas; anropet går utan kritisk: {e}")
+            return False
     if isinstance(data, list) and len(data) == 1:
         data = data[0]
     return isinstance(data, dict) and data.get("tillat") is True
@@ -2951,6 +2969,7 @@ class VaxelClient:
         self.kostnadsvag = None   # 146: satt av make_vaxel_client
         self.kritisk_kontroll = None  # 363: satt av make_vaxel_client för ett kritiskt mål; anropas före varje anrop
         self.kritiska_anrop = 0
+        self.las_familjer = None  # 416: satt av make_vaxel_client ur rollhuvudets [FAMILJ:...]
         self.messages = self
 
     def body(self, request):
@@ -2975,6 +2994,8 @@ class VaxelClient:
             **({"underkannanden": min(int(self.underkannanden), 10)} if self.underkannanden else {}),
             # 363: kritisk bara för ett kritiskt mål inom dygnets tak.
             **({"kritisk": True} if kritisk else {}),
+            # 416: rådslagets familjelås; Växeln faller aldrig tyst tillbaka till en annan familj.
+            **({"las_familjer": list(self.las_familjer)} if self.las_familjer else {}),
         }
 
     @staticmethod
@@ -2987,6 +3008,7 @@ class VaxelClient:
             "systemprompten innehåller annat än text": "format",
             "ett verktygssvar innehåller annat än text": "verktyg",
             "budgeten räcker inte för toppmodellen": "kvot",
+            "reservmodellen saknar verifierad behörighet för arbetsrollen": "saknad rollbehörighet",
             "unacknowledged_recent_failure": "okvitterat",
             "policy_lock_excludes_candidate": "lås",
             "utanför las_familjer": "lås",
@@ -3049,6 +3071,27 @@ class VaxelClient:
 # skriva and koda-liten start with dearer models than research in the routing
 # table, so a rule there would raise the cost. An explicit [KLASS:x] wins.
 SAMMANFATTA_BORJAN = re.compile(r"^(?:\s*\[[^\]]*\])*\s*(sammanfatta|summera|g[öo]r en sammanfattning)\b", re.IGNORECASE)
+
+
+# 416: rådslaget låser ett rolluppdrag till en modellfamilj. Låset läses bara ur rollhuvudet som databasen skriver
+# först i målet (415:s zeus_roll_vack_415), aldrig ur text längre in, så att underlag eller modellsvar inte kan låsa.
+ROLL_FAMILJ_HUVUD = re.compile(
+    r"^\[TEXTLÄGE\] \[KLASS:[a-z-]+\] \[ROLL:[a-z]{2,20} [0-9a-f-]{36}\] "
+    r"\[FAMILJ:([a-z0-9_]{2,40}(?:,[a-z0-9_]{2,40}){0,9})\] ")
+
+
+# 433/415: ett rolluppdrag (projektledarens produktförslag, QA, rådslag, support) känns igen på rollhuvudet som
+# databasen skriver först i målet, aldrig på text längre in.
+ROLL_HUVUD = re.compile(r"^\[TEXTLÄGE\] \[KLASS:[a-z-]+\] \[ROLL:[a-z]{2,20} [0-9a-f-]{36}\] ")
+
+
+def task_las_familjer(goal):
+    """416: leverantörsfamiljerna i rollhuvudets [FAMILJ:a,b], eller None."""
+    m = ROLL_FAMILJ_HUVUD.match(goal or "")
+    if not m:
+        return None
+    familjer = m.group(1).split(",")
+    return familjer if len(set(familjer)) == len(familjer) else None
 
 
 def task_klass(goal, standard):
@@ -3159,11 +3202,17 @@ def make_vaxel_client(client, task, exekverare=None):
                         int(tak[0]["max_tokens_tak"]) if tak and tak[0].get("max_tokens_tak") else None)
     vaxel.underkannanden = uppdrag_underkannanden(client, task)
     vaxel.kostnadsvag = vag
+    vaxel.las_familjer = task_las_familjer(task.get("goal") or "")
     if kritiskt_mal(task.get("goal")):
         slug = ws_rows[0]["slug"]
         projektledare = PROJEKTLEDARE_KRITISKT_HUVUD.match(task["goal"])
         if projektledare is None or (slug == "zeus" and projektledare_vackt(client, task.get("id"), projektledare[1])):
-            vaxel.kritisk_kontroll = lambda: kritisk_tillaten(client, slug)
+            byggplan = bool(BYGGPLAN_HUVUD.match(task["goal"]))
+            vaxel.kritisk_kontroll = lambda: kritisk_tillaten(client, slug, byggplan)
+        # Prov 2026-12-12 (Växeln core.ts kritiskSkrivaProv): ett omförsök efter ett nekat eller stoppat planförslag
+        # (stycket "Omförsök (356): " som 356/409 lägger till i målet) räknas som ett underkänt försök, så att Växeln går direkt till toppklassen.
+        if OMFORSOK_MARKOR in task["goal"] and not vaxel.underkannanden:
+            vaxel.underkannanden = 1
     return vaxel
 
 
@@ -4227,6 +4276,12 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             # G0-körning 2 (systemkartan e8a321aa, 2/12): ett enda försök gjorde verifierarens första invändning
             # (lagring markerad som saknad trots plattform.databas) till felkö. Kartan rättar sig med verifierarens
             # skäl, som idéanalysen; varje försök sparar en ny version genom databasens kontroll (systemkarta_spara).
+            extra["max_verify_attempts"] = IDEANALYS_VERIFIERINGSFORSOK
+        if ROLL_HUVUD.match(goal or "") and not task.get("rad_id"):
+            # 11/12: förslagsuppdraget för Elpriskollen (bc6ebe3c) levererade ett fullständigt förslag, men verifierarens
+            # första invändning (en mening före JSON-blocket, lönsamhetskravet) blev felkö direkt, eftersom ett enda
+            # försök inte ger modellen verifierarens skäl att rätta efter. Rolluppdraget rättar sig som idéanalysen;
+            # varje försök går genom samma Växelklient och reserverar mot samma uppdragsbudget.
             extra["max_verify_attempts"] = IDEANALYS_VERIFIERINGSFORSOK
         if rad_utfall.get("ideanalys"):
             # Idéanalysen (rådet, Domaren, The board för en idé) rättar sig med verifierarens skäl, som planeringen.

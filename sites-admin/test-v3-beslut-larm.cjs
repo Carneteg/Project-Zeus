@@ -163,7 +163,7 @@ function setup({ kö = ko, rader = beslut, confirmSvar = true, felVid = null, ka
   assert.equal(await s.ctx.rapport(B), true, 'rapporten lästes');
   const las = s.lasningar.find(([t]) => t === 'zeus_projekt_baslinje');
   assert(las && las[2].some(([c, v]) => c === 'agarbeslut_id' && v === B) && las[1].includes('rapport') && las[1].includes('gap') && las[1].includes('framtid'), 'vyn läses för just frågan');
-  assert(!s.rpc.length, 'rapporten läses utan rpc (sidans klient och ägarens session)');
+  assert(!s.rpc.filter(([n]) => n !== 'zeus_agarlage').length, 'rapporten läses utan rpc (sidans klient och ägarens session); menyns antal läses ur källan 420');
   const lada = nbsp(s.nod('mcLadaKropp').innerHTML);
   assert(lada.includes('SLUTET PÅ RAPPORTEN') && lada.includes('Fynd nummer 59 i rapporten.') && lada.includes('Citat nummer 59 ur filen.'), 'hela rapporten med alla citat visas');
   assert(lada.includes('docs/IMPLEMENTATION_STATUS.md') && lada.includes('No paywall: the app is free.'), 'citatets sökväg och text visas');

@@ -1,6 +1,6 @@
 # Zeus uppdrag och styrmodell
 
-**Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
+**Gällande granskning och mandat:** följ [AGENTS.md](../../AGENTS.md) och [AUTONOMI.md](AUTONOMI.md). [#681:s riskbaserade kvalitetsmodell](KVALITET.md) är den historiska grunden. Den upphäver inte senare krav på fristående granskning, exakt PR-version, obligatoriska prov eller ägarbeslut där sådana krävs. Intern verifiering räknas inte som fristående. Skydd, budget och driftvillkor består.
 
 Källa: Tobias, 2026-11-02, ordagrant. Både Claude Code och Zeus kärna läser detta vid varje start. Det kompletterar
 "Zeus AI innovation review and execution plan"; vid krock gäller planens stegordning och evidensgrindar.
@@ -16,7 +16,7 @@ kontroll som visar fel) stoppar som förut.
 ## 1. Uppdraget
 Zeus är mitt leveranssystem och styrande organ för alla mina projekt. Zeus ska:
 - bygga och driva de lösningar jag beställer, så automatiskt som möjligt, med AI
-- styra arbetet i portföljen och följa varje aktivt projekt från godkända krav till verifierad leverans enligt [Tobias uppdatering den 1 december](AGARBESLUT.md#portföljens-mål-2026-12-01)
+- styra arbetet i portföljen och följa varje aktivt projekt från godkända krav till verifierad leverans enligt [Tobias uppdatering den 1 december](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md#portföljens-mål-2026-12-01)
 - göra det till lägsta kostnad per godkänt resultat, utan att överspendera eller fastna i loopar
 
 Zeus är en kontrollplan där Supabase äger sanningen och AI-modellerna är utbytbara specialister. Databasen, inte modellerna, äger mandat, budget och tillståndsövergångar.

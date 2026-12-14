@@ -15,6 +15,9 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import forkvakt  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
 spec = importlib.util.spec_from_file_location("auto_merge", REPO / "scripts" / "auto_merge.py")
@@ -351,7 +354,7 @@ def kod_med_hemligheter():
         if "secrets." not in text:
             continue
         start.add(str(wf.relative_to(REPO)))
-        for m in re.finditer(r"\b(?:python3?|node|sh|bash)\s+(-m\s+)?([A-Za-z0-9_./-]+)((?:\s+[A-Za-z0-9_./-]+)*)", text):
+        for m in re.finditer(r"\b(?:python3?|node|sh|bash)(?:\s+-(?!m\b)[A-Za-z]+)*\s+(-m\s+)?([A-Za-z0-9_./-]+)((?:\s+[A-Za-z0-9_./-]+)*)", text):
             mod, arg, rest = m.group(1), m.group(2), m.group(3).split()
             if mod:
                 if arg == "unittest":
@@ -361,6 +364,11 @@ def kod_med_hemligheter():
                 else:
                     kandidater = [arg]
                 for k in kandidater:
+                    if (REPO / k).is_dir():
+                        # unittest discover -s <katalog>: allt under katalogen körs (zeus-privat-prov).
+                        start |= {str(x.relative_to(REPO)) for x in (REPO / k).rglob("*.py")}
+                        start.add(k.rstrip("/") + "/__init__.py")
+                        continue
                     f = k.replace(".", "/") + ".py"
                     if (REPO / f).is_file():
                         start.add(f)
@@ -389,6 +397,14 @@ def kod_med_hemligheter():
                         if rel not in alla:
                             alla.add(rel)
                             ko.append(rel)
+    # Ett paket som importeras (python -m unittest tests.x, import cloud.y) kör sin __init__.py först, också en
+    # som läggs till senare (granskningen av #1532 på 410a898). Därför räknas __init__.py i varje katalog ovanför
+    # en körd modul, oavsett om filen finns i dag.
+    for f in list(alla):
+        if f.endswith(".py"):
+            for mapp in Path(f).parents:
+                if str(mapp) != ".":
+                    alla.add(str(mapp / "__init__.py"))
     return alla
 
 
@@ -630,7 +646,7 @@ class CLista(unittest.TestCase):
         jobb = re.findall(r"^  [a-z_-]+:\n    name: (.+)$", wf, re.M)
         # Databaskedjans hjälpjobb (snabbspåret och matrisens delar) är inte obligatoriska: jobbet databas samlar dem
         # under det obligatoriska namnet (tests/test_ci_databas_behovs.py, Workflow).
-        hjalp = {"Databaskedjan, snabbspår", "Databaskedjan, del ${{ matrix.del }}"}
+        hjalp = {"Databaskedjan, snabbspår", "Databaskedjan, grund", "Databaskedjan, del ${{ matrix.del }}"}
         self.assertEqual(len(jobb), len(am.OBLIGATORISKA) + len(hjalp))
         self.assertEqual(set(jobb) - hjalp, set(am.OBLIGATORISKA))
         self.assertTrue(hjalp <= set(jobb))
@@ -688,7 +704,10 @@ class EfterMerge(unittest.TestCase):
         gh, z = FakeGitHub(checks=[]), FakeZeus()
         am.bevaka(gh, gh, z, None, self.lage(30), NU)
         self.assertEqual(z.anrop, [])
-        am.bevaka(gh, gh, z, None, self.lage(121), NU)
+        # Databasdelen får 180 minuter (2026-12-08): 190 minuter utan CI är ingen paus, 196 är det.
+        am.bevaka(gh, gh, z, None, self.lage(190), NU)
+        self.assertEqual(z.anrop, [])
+        am.bevaka(gh, gh, z, None, self.lage(196), NU)
         self.assertEqual(z.anrop[0][:4], ("main_ci", 41, "saknas", None))
 
     def test_avbrutet_beslut_rapporteras_eller_atergar(self):
@@ -823,9 +842,9 @@ class Workflow(unittest.TestCase):
         perms = re.search(r"^permissions:\n((?:  .*\n)+)", self.wf, re.M).group(1)
         self.assertEqual(perms, "  contents: write\n  pull-requests: write\n  checks: read\n  actions: read\n")
         self.assertRegex(self.wf, r"concurrency:\n  group: zeus-agarbeslut\n  cancel-in-progress: false")
-        self.assertIn("if: github.ref == 'refs/heads/main'", self.wf)
+        self.assertIn(forkvakt.villkor("github.ref == 'refs/heads/main'"), self.wf)
         self.assertIn("persist-credentials: false", self.wf)
-        self.assertNotIn("pull_request_target", self.wf)
+        self.assertNotIn("pull_request_target", forkvakt.utan_vakt(self.wf))
 
 
 class Kvalitet(unittest.TestCase):
@@ -1063,9 +1082,9 @@ class SeriellUppdatering(unittest.TestCase):
         self.assertNotIn(("verifierad_head", "f552", ny), z.anrop)
 
     def test_hangd_ci_haller_inte_turen(self):
-        """M1 (granskningen av 5490cd2a): den senaste kontrollen startade för mer än 95 min sedan: turen släpps."""
+        """M1 (granskningen av 5490cd2a): den senaste kontrollen startade för mer än 185 min sedan: turen släpps."""
         ny = "c" * 40
-        for minuter, haller in ((94, True), (96, False), (None, False)):
+        for minuter, haller in ((184, True), (186, False), (None, False)):
             with self.subTest(minuter=minuter):
                 korande = [dict(r, status="in_progress", conclusion=None,
                                 started_at=startad(minuter) if minuter else None)
@@ -1152,9 +1171,9 @@ class SeriellUppdatering(unittest.TestCase):
                 self.assertEqual(gren.uppdaterad, [])
 
     def test_avslutad_ny_kontroll_haller_inte_turen_at_en_hangd(self):
-        """Qodo på 300acfea (Q3): en kontroll som körs sedan 90 min och en klar som startade för 5 min sedan."""
+        """Qodo på 300acfea (Q3): en kontroll som körs sedan 190 min och en klar som startade för 5 min sedan."""
         ny = "c" * 40
-        korande = [dict(r, status="in_progress", conclusion=None, started_at=startad(100))
+        korande = [dict(r, status="in_progress", conclusion=None, started_at=startad(190))
                    if r["name"] == am.OBLIGATORISKA[0] else dict(r, started_at=startad(5)) for r in GRONA]
         prs = {551: pr(mergeable_state="behind"), 552: pr(head={"sha": ny})}
         gh, skriv, z, gren = self.miljo(prs, checks_per_sha={ny: korande})
@@ -1410,7 +1429,7 @@ class PausVidRodNatt(unittest.TestCase):
 
     def test_l3_raden_vid_rod_natt_namnger_jobben_och_korningen(self):
         ut = self.assert_pausad({"schedule": [natt(7, "failure")]})
-        self.assertIn("en röd natt i vilket jobb som helst i Kontrakt (python, sites, databasvag, databasdel, databas, vaxel) pausar", ut)
+        self.assertIn("en röd natt i vilket jobb som helst i Kontrakt (python, sites, databasvag, databasgrund, databasdel, databas, vaxel) pausar", ut)
         self.assertIn("https://github.com/Carneteg/Project-Zeus/actions/runs/7", ut)
         for text in ("manuell", "workflow_dispatch"):
             self.assertNotIn(text, ut)

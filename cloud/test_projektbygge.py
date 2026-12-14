@@ -2,6 +2,8 @@
 import json
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -10,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from cloud import projektbygge as pb  # noqa: E402
+from cloud.provision import template_files  # noqa: E402
 
 U = '11111111-2222-4333-8444-555555555555'
 
@@ -86,14 +89,44 @@ class Ordern(unittest.TestCase):
         self.assertIn('`src/*`', t)
 
     def test_order_md_klarar_projektmallens_prov(self):
-        # projektmall/tests/mall.test.js ("ORDER.md nämner Zeus-formen Får ändras") körs i varje projektrepo
+        # projektmall/tests/gemensam.test.js ("ORDER.md nämner Zeus-formen Får ändras") körs i varje projektrepo
         # på den ORDER.md som Zeus skriver; byggaren får varken ändra ORDER.md eller provet (G0 2026-12-04).
+        # Provet flyttades från mall.test.js till gemensam.test.js med projektmallarna (#1295).
         import re
         t = pb.order_md(order())
         self.assertRegex(t, 'Får ändras')
         self.assertTrue(re.search(r'backticks|`sokvag`|sökvägar', t, re.I), t)
-        mall = (Path(__file__).resolve().parents[1] / 'projektmall' / 'tests' / 'mall.test.js').read_text(encoding='utf-8')
+        mall = (Path(__file__).resolve().parents[1] / 'projektmall' / 'tests' / 'gemensam.test.js').read_text(encoding='utf-8')
         self.assertIn("/backticks|`sokvag`|sökvägar/i", mall)
+
+
+    @unittest.skipUnless(shutil.which('node'), 'Projektmallens prov kräver Node')
+    def test_byggarens_order_md_i_provisionerad_mall(self):
+        byggorder = order(sokvagar=['index.html', 'tests/skeleton.test.js'])
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            for sokvag, innehall in template_files(byggorder['slug']):
+                fil = repo / sokvag
+                fil.parent.mkdir(parents=True, exist_ok=True)
+                fil.write_text(innehall, encoding='utf-8')
+            (repo / 'ZEUS-PROJECT.json').write_text('{"schema": 1}\n', encoding='utf-8')
+            # run_order skriver samma rotfil även vid import. Det avgränsade importkvittot hör till PR:en.
+            (repo / 'ORDER.md').write_text(pb.order_md(byggorder), encoding='utf-8')
+            prov = subprocess.run(['node', '--test'], cwd=repo, capture_output=True, text=True)
+            self.assertEqual(prov.returncode, 0, prov.stdout + prov.stderr)
+
+            nekade = ['ORDER.md', 'tests/mall.test.js', 'tests/gemensam.test.js', 'secret.txt', 'src/index.html']
+            lasare = """
+                import { readFileSync } from 'node:fs';
+                import { lasFarAndras, filerUtanforOrder } from './tests/orderfiler.js';
+                const md = readFileSync('ORDER.md', 'utf8');
+                console.log(JSON.stringify([lasFarAndras(md), filerUtanforOrder(md, process.argv.slice(1))]));
+            """
+            andrade = byggorder['sokvagar'] + nekade
+            svar = subprocess.run(['node', '--input-type=module', '-e', lasare, *andrade],
+                                  cwd=repo, capture_output=True, text=True)
+            self.assertEqual(svar.returncode, 0, svar.stderr)
+            self.assertEqual(json.loads(svar.stdout), [byggorder['sokvagar'], nekade])
 
 
 class Katalogen(unittest.TestCase):
@@ -302,12 +335,218 @@ class Byggaren(unittest.TestCase):
         self.assertEqual(len(v.anrop), pb.JOURNAL_NEKAD + 1)
         self.assertIn('finns inte ännu', text(v.anrop[0]['messages'][0]))
 
+    def test_h2_roda_prov_nekar_klar_tills_de_ar_grona(self):
+        utfall = ['npm test: slutkod 1\nnot ok 1 - summan', None]
+        anrop = []
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')],
+                       [tool('write_file', 3, sokvag='index.html', innehall='<h1>Rätt</h1>')],
+                       [tool('klar', 4, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None,
+                    provkontroll=lambda: anrop.append(1) or utfall[len(anrop) - 1])
+        self.assertTrue(u['klar'])
+        self.assertEqual(len(anrop), 2)
+        nekad = v.anrop[1]['messages'][2]['content'][1]['content']
+        self.assertIn('nekad: proven är inte gröna (1 av 3)', nekad)
+        self.assertIn('not ok 1 - summan', nekad)
+        self.assertEqual(u['prov_nekad'], 1)
+        self.assertNotIn('prov_rott', u)
+
+    def test_h2_efter_tre_nekanden_gar_klar_igenom_utan_nytt_stopp(self):
+        anrop = []
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')]]
+                      + [[tool('klar', i, sammanfattning='klart')] for i in range(3, 8)])
+        u = pb.bygg(order(), v, self.ws, sandbox=None,
+                    provkontroll=lambda: anrop.append(1) or 'kravprov: orderns krav går inte igenom: K1')
+        self.assertTrue(u['klar'])
+        self.assertEqual(len(anrop), pb.PROV_NEKAD)
+        self.assertEqual(len(v.anrop), pb.PROV_NEKAD + 1)
+        self.assertEqual(u['prov_nekad'], pb.PROV_NEKAD)
+        self.assertIn('K1', u['prov_rott'])
+
+    def test_betallank_finns_bara_nar_molnbygget_ger_den(self):
+        v = FakeVaxel([[tool('betallank', 1, namn='Abo', pris_sek=49)], [journal(2), tool('klar', 3, sammanfattning='k')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None)
+        self.assertTrue(u['klar'])
+        self.assertNotIn('betallank', [t['name'] for t in v.anrop[0]['tools']])
+        self.assertIn('okänt verktyg betallank', v.anrop[1]['messages'][2]['content'][0]['content'])
+
+    def test_betallank_samma_lank_och_tak_for_anrop(self):
+        anrop = []
+        def lank(a):
+            anrop.append(a)
+            return 'nekad: Stripe svarade 500: x' if a['namn'] == 'Fel' else f"betallänk: https://buy.stripe.com/{len(anrop)}"
+        v = FakeVaxel([[tool('betallank', 1, namn=' Abo ', pris_sek=49, intervall='manad'),
+                        tool('betallank', 2, namn='Abo', pris_sek=49.0, intervall='manad'),
+                        tool('betallank', 3, namn='Abo', pris_sek=0),
+                        tool('betallank', 4, namn='Abo', pris_sek=49, intervall='ar'),
+                        tool('betallank', 5, namn='Fel', pris_sek=49),
+                        tool('betallank', 6, namn='Fel', pris_sek=49),
+                        tool('betallank', 7, namn='Tredje', pris_sek=29)],
+                       [journal(8), tool('klar', 9, sammanfattning='k')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, betallank=lank)
+        self.assertTrue(u['klar'])
+        self.assertIn('betallank', [t['name'] for t in v.anrop[0]['tools']])
+        svar = [r['content'] for r in v.anrop[1]['messages'][2]['content']]
+        self.assertEqual(svar[0], 'betallänk: https://buy.stripe.com/1')
+        self.assertEqual(svar[1], svar[0])
+        self.assertIn('pris_sek', svar[2])
+        self.assertIn('intervall', svar[3])
+        self.assertTrue(svar[4].startswith('nekad: Stripe svarade 500'))
+        self.assertTrue(svar[5].startswith('nekad: Stripe svarade 500'))
+        self.assertIn('anropat Stripe 3 gånger', svar[6])
+        self.assertEqual([a['namn'] for a in anrop], ['Abo', 'Fel', 'Fel'])
+        self.assertEqual(anrop[0]['intervall'], 'manad')
+        self.assertEqual(u['verktyg']['betallank'], 7)
+        lankar = {}
+        self.assertIn('3–80', pb._betallank(lank, {'namn': 'Ab', 'pris_sek': 49}, lankar))
+        self.assertIn('5 och 50000', pb._betallank(lank, {'namn': 'Abo', 'pris_sek': 4}, lankar))
+        self.assertIn('beskrivning', pb._betallank(lank, {'namn': 'Abo', 'pris_sek': 49, 'beskrivning': {'x': 1}}, lankar))
+        self.assertEqual(lankar, {})
+
+    def test_betallank_bara_i_projektvagen_i_molnbygget(self):
+        src = (Path(__file__).resolve().parents[1] / 'cloud/projektpr.py').read_text(encoding='utf-8')
+        self.assertIn("betallank=betallank if imp is None and automerge else None)", src)
+        self.assertIn("pb.stripe_betallank(env['SUPABASE_URL'].strip(), env['SUPABASE_SERVICE_ROLE_KEY'].strip(),\n"
+                      "                                            order['task_id'])", src)
+        self.assertIn("run_id=run_id, forbedom=forbedom, betallank=betallank, **extra)", src)
+
+    def test_stripe_betallank_postar_till_edge_funktionen(self):
+        import io, urllib.error
+        sett = []
+        class Svar(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        def oppna(req, timeout):
+            sett.append((req.full_url, json.loads(req.data), req.headers.get('Authorization')))
+            return Svar(json.dumps({'betallank': 'https://buy.stripe.com/x'}).encode())
+        f = pb.stripe_betallank('https://db.example/', 'k', 'tid-1', opener=oppna)
+        self.assertEqual(f({'namn': 'Abo', 'pris_sek': 49, 'intervall': 'manad'}),
+                         'betallänk: https://buy.stripe.com/x\nLänka köpknappen till den. Skriv den inte någon annanstans.')
+        self.assertEqual(sett[0][0], 'https://db.example/functions/v1/stripe')
+        self.assertEqual(sett[0][1], {'task_id': 'tid-1', 'namn': 'Abo', 'pris_sek': 49, 'beskrivning': None,
+                                      'intervall': 'manad'})
+        self.assertEqual(sett[0][2], 'Bearer k')
+        def fel(req, timeout):
+            raise urllib.error.HTTPError(req.full_url, 400, 'x', {}, io.BytesIO(b'{"fel":"zeus_sp\\u00e4rr: salja"}'))
+        self.assertEqual(pb.stripe_betallank('https://db', 'k', 't', opener=fel)({'namn': 'P', 'pris_sek': 1}),
+                         'nekad: Stripe svarade 400: zeus_spärr: salja')
+        def tom(req, timeout):
+            return Svar(b'{"betallank": "http://fel"}')
+        self.assertEqual(pb.stripe_betallank('https://db', 'k', 't', opener=tom)({'namn': 'P', 'pris_sek': 1}),
+                         'nekad: Stripe gav ingen betallänk')
+        def nere(req, timeout):
+            raise OSError('nät')
+        self.assertIn('gick inte att nå (OSError)', pb.stripe_betallank('https://db', 'k', 't', opener=nere)({}))
+
+    def test_h2_prov_kors_inte_utan_uppdaterad_journal(self):
+        anrop = []
+        v = FakeVaxel([[tool('klar', 1, sammanfattning='klart')], [journal(2)], [tool('klar', 3, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, provkontroll=lambda: anrop.append(1) or None)
+        self.assertTrue(u['klar'])
+        self.assertEqual(len(anrop), 1)
+        self.assertNotIn('prov_nekad', u)
+
+    def test_h2_nekat_klar_blir_klar_nar_ett_tak_nas_i_stallet_for_nytt_stopp(self):
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart enligt byggaren')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, max_varv=1, provkontroll=lambda: 'npm test: slutkod 1')
+        self.assertTrue(u['klar'])
+        self.assertEqual(u['sammanfattning'], 'klart enligt byggaren')
+        self.assertEqual(u['prov_nekad'], 1)
+        # Utan nekande stoppar samma tak som förut.
+        v = FakeVaxel([[tool('list_files', 1)]])
+        self.assertFalse(pb.bygg(order(), v, self.ws, sandbox=None, max_varv=1)['klar'])
+
+    def test_h2_blockerad_efter_nekande_star_kvar_som_stopp(self):
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')],
+                       [tool('blockerad', 3, orsak='Kravet går inte att uppfylla inom sökvägarna.')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, provkontroll=lambda: 'kravprov: K1')
+        self.assertFalse(u['klar'])
+        self.assertIn('byggaren stoppade', u['orsak'])
+
+    def test_h2_undantag_i_provkontrollen_faller_inte_bygget(self):
+        def kastar():
+            raise AttributeError('x')
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, provkontroll=kastar)
+        self.assertTrue(u['klar'])
+        self.assertEqual(u['prov_rott'], 'provkontrollen fallerade (AttributeError)')
+        self.assertNotIn('prov_nekad', u)
+
+    def test_h2_avbrott_i_provkontrollen_svaljs_inte(self):
+        class Avbrott(Exception):
+            avbryter_bygget = True
+
+        def avbryt():
+            raise Avbrott()
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')]])
+        with self.assertRaises(Avbrott):
+            pb.bygg(order(), v, self.ws, sandbox=None, provkontroll=avbryt)
+
+    def test_h2_prov_kors_inte_utan_tid_kvar(self):
+        anrop = []
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, deadline_s=pb.PROV_TIDSMARGINAL - 1,
+                    provkontroll=lambda: anrop.append(1) or 'rött')
+        self.assertTrue(u['klar'])
+        self.assertEqual(anrop, [])
+
+    def test_h2_npm_prov_tal_trasig_package_json(self):
+        sb = lambda root, cmd, **kw: self.fail('ska inte köras')
+        for innehall in ('{"scripts": "node --test"}', '{"scripts": ["a"]}', '[1]', '{', '"x"'):
+            with self.subTest(innehall=innehall):
+                Path(self.tmp.name, 'package.json').write_text(innehall)
+                self.assertIsNone(pb.npm_prov(self.tmp.name, sb))
+        Path(self.tmp.name, 'package.json').unlink()
+        Path(self.tmp.name, 'package.json').symlink_to('/dev/zero')
+        self.assertIsNone(pb.npm_prov(self.tmp.name, sb))
+
+    def test_h2_npm_prov(self):
+        kort = []
+        sb = lambda kod: (lambda root, cmd, **kw: kort.append(cmd) or (kod, 'utskrift'))
+        self.assertIsNone(pb.npm_prov(self.tmp.name, sb(1)))  # ingen package.json
+        Path(self.tmp.name, 'package.json').write_text('{"scripts": {"test": "echo \\"Error: no test specified\\" && exit 1"}}')
+        self.assertIsNone(pb.npm_prov(self.tmp.name, sb(1)))  # npm:s standardskript
+        Path(self.tmp.name, 'package.json').write_text('{"scripts": {"test": "node --test"}}')
+        self.assertIsNone(pb.npm_prov(self.tmp.name, sb(0)))
+        self.assertEqual(pb.npm_prov(self.tmp.name, sb(2)), 'npm test: slutkod 2\nutskrift')
+        self.assertEqual(kort, [['sh', '-c', 'npm test']] * 2)
+
     def test_blockerad_stoppar_med_orsaken(self):
         v = FakeVaxel([[tool('blockerad', 1, orsak='Klart-när kräver ändrade prov utanför sökvägarna.')]])
         u = pb.bygg(order(), v, self.ws, sandbox=None)
         self.assertFalse(u['klar'])
         self.assertTrue(u['orsak'].startswith('byggaren stoppade: ordern går inte att bygga: Klart-när'))
         self.assertEqual(len(v.anrop), 1)
+        self.assertNotIn('saknade_filer', u)
+
+    def test_h5_blockerad_lovar_inte_agaren_en_fraga(self):
+        # H5 F2: byggarens stopp går till projektledaren (424/427), som planerar om; ägaren får ingen egen fråga.
+        text = next(t['description'] for t in pb.TOOLS if t['name'] == 'blockerad')
+        self.assertNotIn('Zeus och ägaren', text)
+        self.assertIn('projektledaren planerar om', text)
+        self.assertIn('ägaren får ingen egen fråga om stoppet', text)
+
+    def test_blockerad_med_saknade_filer(self):
+        # 419: de saknade filerna följer med utfallet i normalform (arbetskatalogens regler, sorterade, unika).
+        v = FakeVaxel([[tool('blockerad', 1, orsak='HaV-id:n och inspelade svar saknas i repot.',
+                             saknade_filer=['tests/fixtures/svar.json', '/data/hav-id.json', './data/hav-id.json'])]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None)
+        self.assertFalse(u['klar'])
+        self.assertTrue(u['orsak'].startswith('byggaren stoppade: ordern går inte att bygga: HaV-id:n'))
+        self.assertEqual(u['saknade_filer'], ['data/hav-id.json', 'tests/fixtures/svar.json'])
+
+    def test_blockerad_nekar_ogiltiga_eller_befintliga_saknade_filer(self):
+        Path(self.tmp.name, 'finns.json').write_text('{}')
+        for filer in (['../utanfor.json'], ['a\\b'], [], 'data/x.json', ['.'], ['finns.json'], ['a\x01'],
+                      [':(bogus)x'], [':!README.md'],
+                      [f'f{i}.json' for i in range(pb.MAX_SAKNADE + 1)]):
+            with self.subTest(filer=filer):
+                v = FakeVaxel([[tool('blockerad', 1, orsak='Något saknas i repot för ordern.', saknade_filer=filer)],
+                               [tool('blockerad', 2, orsak='Något saknas i repot för ordern.')]])
+                u = pb.bygg(order(), v, self.ws, sandbox=None)
+                self.assertEqual(len(v.anrop), 2)
+                self.assertIn('nekad:', text(v.anrop[1]['messages'][-1]))
+                self.assertNotIn('saknade_filer', u)
 
     def test_samtalet_mellanlagras_utan_att_andras(self):
         v = FakeVaxel([[tool('list_files', 1)], [journal(2)], [tool('klar', 3, sammanfattning='klart')]])

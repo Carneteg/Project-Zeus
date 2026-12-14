@@ -4,6 +4,7 @@
 // får ingen startknapp och varje skrivning går bara ut efter bekräftelse med kontrollerade argument.
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const html = fs.readFileSync(path.join(__dirname, 'v3/index.html'), 'utf8');
+const agarlage = require('./fixtur-agarlage.cjs'); // 420: källan för felköns antal
 const nbsp = (s) => s.replace(/ /g, ' ');
 const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
   .replace(/^import \{ createClient \} from .*$/m, '');
@@ -73,7 +74,7 @@ function setup(data, { driftstatus = status, confirmSvar = true, uppdateraFel = 
   const sb = {
     auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
     from: fraga,
-    rpc: async (n, a) => { anrop.push(['rpc', n, JSON.parse(JSON.stringify(a ?? null))]); if (Object.hasOwn(rpcSvar, n)) { const v = rpcSvar[n]; return typeof v === 'function' ? v(a) : v; } if (n === 'zeus_driftstatus') return { data: driftstatus, error: null }; if (n === 'zeus_felko_atgard') return { data: a.p_atgard, error: null }; return { data: null, error: null }; },
+    rpc: async (n, a) => { anrop.push(['rpc', n, JSON.parse(JSON.stringify(a ?? null))]); if (Object.hasOwn(rpcSvar, n)) { const v = rpcSvar[n]; return typeof v === 'function' ? v(a) : v; } if (n === 'zeus_driftstatus') return { data: driftstatus, error: null }; if (n === 'zeus_agarlage') return { data: agarlage({ felko: (data.zeus_felko || []).length, felkoZeus: (data.zeus_felko || []).filter((r) => r.arbetsyta === 'zeus').length }), error: null }; if (n === 'zeus_felko_atgard') return { data: a.p_atgard, error: null }; return { data: null, error: null }; },
   };
   const fragor = [];
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: true, json: async () => ({ version: '2026-11-01-prov' }) }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };

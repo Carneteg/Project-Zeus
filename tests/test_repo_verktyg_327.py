@@ -7,6 +7,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_repo_lasning_250 as t250  # stubbar skrivbordsmodulerna och laddar workern
@@ -74,6 +75,22 @@ class Repoverktygen(unittest.TestCase):
         self.assertIsNone(seen.get("allowed_tool_names"))
         self.assertEqual(set(seen["board_ops"]), {"repo_lista", "repo_las"})
         self.assertEqual(self.ej_bunden(), [])
+
+    def test_planerarens_anrop_innehaller_bara_bundna_boardverktyg(self):
+        repo_las.oppna = lambda *a: t250.FakeLasare()
+        ops = self.kor(DB())["board_ops"]
+
+        def advertised(bound, allowed=None):
+            with patch.dict(agent.BOARD_OPS, bound, clear=True), \
+                    patch.dict(agent.RUN_CONFIG, {"allowed_tool_names": allowed}):
+                return {tool["name"] for tool in agent._anthropic_tools()}
+
+        board = {name for name in ALLA if name.startswith("board_")}
+        self.assertEqual(advertised(ops), ALLA - board)
+        self.assertEqual(advertised({**ops, "board_state": lambda _: {}}), (ALLA - board) | {"board_state"})
+        self.assertEqual(advertised(ops, {"repo_las", "finish_task", "board_state"}), {"repo_las", "finish_task"})
+        self.assertEqual(advertised({}), ALLA)
+        self.assertEqual(advertised(worker.make_board_ops(DB(), "w1", "k1")), ALLA)
 
     def test_andra_uppdrag_rors_inte(self):
         repo_las.oppna = lambda *a: self.fail("ett vanligt uppdrag läste ett repo")

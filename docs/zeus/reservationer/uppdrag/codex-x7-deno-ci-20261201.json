@@ -1,0 +1,16 @@
+{
+  "id": "codex-x7-deno-ci-20261201",
+  "vad": "X7: kör formkontrollens Deno-prov uttryckligen i Kontrakts befintliga Deno-jobb, även vid nattlig körning.",
+  "kedjesteg": "X7",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent på exakt head",
+  "reserv": "claude",
+  "status": "oppen",
+  "skrivomrade": ".github/workflows/kontrakt.yml (en provrad i jobbet vaxel), docs/zeus/reservationer/uppdrag/codex-x7-deno-ci-20261201.json, docs/zeus/overlamning/codex-x7-deno-ci-20261201.md",
+  "klart": "Kontrakts Deno-jobb kör X7-formkontrollen som ett eget synligt steg och underkänner jobbet om provet faller.",
+  "beroenden": "X7:s befintliga prov i tests/x7/ och Kontrakts pinnade Deno.",
+  "kraver_tobias": "Merge följer gällande styr- och granskningsgrindar. Ingen driftändring.",
+  "lage": "Avgränsat till att ansluta befintligt Deno-prov till CI. X7:s tre nattliga SQL-resultat följs separat.",
+  "gren": "codex/x7-deno-ci",
+  "pr": null
+}

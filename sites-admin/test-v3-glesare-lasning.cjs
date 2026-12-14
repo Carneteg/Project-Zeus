@@ -100,8 +100,11 @@ const sek = (ms) => Math.round(ms / 1000);
   // På Hem läses dessutom självständighetskortet (364, zeus_sjalvstandighet_dygn) i en egen bakgrundsslinga högst
   // var 5:e minut: 2 läsningar till på 10 minuter, alltså 4 bakgrundsläsningar på Hem (notiskön 2 och kortet 2).
   // Menyns antal läses på alla flikar och ryms redan i 20 × första läsningen. Cockpit läser inte kortet, så N ändras inte.
-  const VANTAR_LAS = 9;
-  const N_COCKPIT = 740;
+  // 420: menyns antal är källans (zeus_agarlage, en läsning); de nio källorna läses fortfarande för projektsidornas räl.
+  const VANTAR_LAS = 10;
+  // 420: Cockpit läser källan zeus_agarlage en gång per läsning (36 källor): 20 × 36 + 2 + 2 × 10 = 742; taket höjs
+  // med en källa per läsning till 760 (76 per minut), som fortfarande inte rymmer en extra omläsning (36).
+  const N_COCKPIT = 760;
   {
     // Menyns antal läser VANTAR_LAS källor, direkt efter inloggningen och genom läsrytmen (ingen egen timer).
     const s = setup({ rutt: 'hem' });
@@ -204,10 +207,11 @@ const sek = (ms) => Math.round(ms / 1000);
     const visa = JSON.stringify(perKalla);
     assert.equal(perKalla['from:provkalla'], 1, 'exakt en begäran från vyn väntar: ' + visa);
     assert.equal(perKalla['from:zeus_sjalvstandighet_dygn'], 1, 'exakt en begäran från självständighetskortet väntar: ' + visa);
-    const menyn = s.db.hangandeK.filter((k) => k !== 'from:provkalla' && k !== 'from:zeus_sjalvstandighet_dygn');
+    assert.equal(perKalla['from:zeus_agarnotis'], 1, 'exakt en begäran från ägarnotiserna väntar: ' + visa);
+    const menyn = s.db.hangandeK.filter((k) => !['from:provkalla', 'from:zeus_sjalvstandighet_dygn', 'from:zeus_agarnotis'].includes(k));
     assert.equal(menyn.length, VANTAR_LAS, 'menyns antal väntar med exakt en läsning: ' + visa);
     assert.equal(perKalla['from:zeus_byggplaner'], 1, 'menyns antal läses inte två gånger medan det hänger: ' + visa);
-    assert.equal(s.db.hangande.length, 2 + VANTAR_LAS, 'vyn, kortet och menyns antal: en läsning var (' + visa + ')');
+    assert.equal(s.db.hangande.length, 3 + VANTAR_LAS, 'vyn, kortet, ägarnotiserna och menyns antal: en läsning var (' + visa + ')');
     s.db.lage = 'ok';
     while (s.db.hangande.length) s.db.hangande.shift()({ status: 200, ok: true });
     await s.flush();
@@ -243,9 +247,11 @@ const sek = (ms) => Math.round(ms / 1000);
     // Beslutskön läses av notiskön och av menyns antal (Väntar på dig); byggplanerna bara av menyns antal.
     const meny = () => s.anrop.filter((a) => a.k === 'from:zeus_byggplaner').length;
     const ko = () => s.anrop.filter((a) => a.k === 'from:zeus_beslutsko').length - meny();
-    const fore = ko(), menyFore = meny();
+    const agarnotiser = () => s.anrop.filter((a) => a.k === 'from:zeus_agarnotis').length;
+    const fore = ko(), menyFore = meny(), agarFore = agarnotiser();
     await s.kor(30 * MIN);
     assert(ko() - fore <= 6 && ko() - fore >= 5, 'notiskön läses högst var 5:e minut: ' + (ko() - fore) + ' gånger på 30 min');
+    assert(agarnotiser() - agarFore <= 6 && agarnotiser() - agarFore >= 5, 'ägarnotiser läses högst var 5:e minut');
     assert(meny() - menyFore <= 6 && meny() - menyFore >= 5, 'menyns antal läses högst var 5:e minut: ' + (meny() - menyFore) + ' gånger på 30 min');
   }
 

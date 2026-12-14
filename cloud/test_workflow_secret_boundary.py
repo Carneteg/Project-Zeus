@@ -16,7 +16,9 @@ WORKFLOWS = {
     ".github/workflows/zeus-build-live.yml": {
         # Publiceringen av typ 'zeus' går via appen Zeus byggare (vars.ZEUS_BYGGARE_APP_ID och nyckeln),
         # bara i publiceringssteget; den tidigare separata skrivtoken-hemligheten fanns aldrig i miljön.
-        "blob": "bce2e1227814304c3ad19814dffe8857f95e6087",
+        # Byggare 4 (parallell körning per projekt): indata projekt, samma concurrency-uttryck som zeus-cloud-run.yml
+        # (tom projekt = gruppen zeus) och projekt-id-kontroll i gate; inga hemligheter flyttade.
+        "blob": "1523d1dce21b07c1628884bfeecce2237d284c3c",
         "jobs": {
             "prepare": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_PRODUKTER_TOKEN"},
             "agent": {"SUPABASE_SERVICE_ROLE_KEY"},
@@ -46,7 +48,9 @@ WORKFLOWS = {
     ".github/workflows/zeus-cloud-run.yml": {
         # 172 (#287): korning_id in, cloud/v172_dispatch.py runs; the secrets only in the same last step.
         # 250: appens nyckel (Zeus byggare) för att planeraren ska läsa projektets privata repo.
-        "blob": "294d5c80ac269bab690546ca8eb5c8fe210d95d2",
+        # Byggare 4: indata projekt, concurrency per projekt och jobbet plats (globalt tak, bara github.token med
+        # actions: read, ingen miljö). Hemligheterna kvar i run_once steg 7.
+        "blob": "7c277eb51d3b29a159575797f6079ec967d9e7cf",
         "jobs": {"run_once": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"}},
         "placements": [("run_once", 7, "SUPABASE_SERVICE_ROLE_KEY"), ("run_once", 7, "ZEUS_BYGGARE_APP_KEY")],
     },
@@ -66,7 +70,8 @@ WORKFLOWS = {
     ".github/workflows/zeus-arbetslage-synk.yml": {
         # Steg 2 (2026-10-30): startar också när Kontrakt eller beslutskön blir klar; samma enda hemlighet.
         # Actions-kostnad punkt 6 (2026-11-17): bara Kontrakt; beslutskön synkar själv efter en merge.
-        "blob": "d08b0c2a6f358c9e4c5d796c81c70c4dc7ef9073",
+        # Forkvakt (2026-12-09, publikt repo): bara if-villkoret, inga hemligheter flyttade.
+        "blob": "8dfa5645b9a5dc254b8fb5dc7651e23cea68cf13",
         "jobs": {"sync": {"SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("sync", 2, "SUPABASE_SERVICE_ROLE_KEY")],
     },
@@ -79,7 +84,8 @@ WORKFLOWS = {
         # Qodo på 300acfea: synk checkar ut refs/heads/main (efter mergen), fortfarande utan sparade uppgifter.
         # Paus vid röd natt (Tobias 2026-11-17): läsrätt på Actions på toppnivå; inga hemligheter flyttade.
         # Granskningen av 61da4290: bara kommentaren om vad som läses ändrad (natten, ingen workflow_dispatch).
-        "blob": "2dda8e9f3975e9ee6f512246fb332037f76138fd",
+        # Forkvakt (2026-12-09, publikt repo): bara if-villkoret, inga hemligheter flyttade.
+        "blob": "b77ccb4d2149b87fc3127c0299b672bebf1f9213",
         "jobs": {"verkstall": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"},
                  "synk": {"SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("verkstall", 3, "SUPABASE_SERVICE_ROLE_KEY"), ("verkstall", 3, "ZEUS_BYGGARE_APP_KEY"),

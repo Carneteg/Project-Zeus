@@ -148,7 +148,11 @@ function vantarTidCmp(a,b){
  return ox&&oy?x-y:ox?-1:oy?1:0;
 }
 // Ren funktion: källorna in, raderna och antalet ut. Testas i test-v3-vantar.cjs.
-function vantarBild(k,nu=Date.now()){
+// kalla (420): källans svar (zeus_agarlage, 37-agarlage.js) eller null när den inte kunde läsas. Med kalla är antalet
+// och varje rads klassning källans: en rad som källan inte har räknas inte ("Inte i källan"), och antalet är källans
+// även när en lista här är ofullständig. kalla null: antalet är okänt ("?"), aldrig sidans egen räkning. Utan kalla
+// (undefined) räknar funktionen som förut; det används bara av proven för klassningen.
+function vantarBild(k,nu=Date.now(),kalla){
  let inaktuellt='';
  const rader=[],kommer=[],kallor={},extraFel=[],text=v=>typeof v==='string'?v.trim():'';
  const satt=(id,ok,antal,not)=>{kallor[id]={ok,antal:ok?antal:null,not:not||''};};
@@ -280,14 +284,24 @@ function vantarBild(k,nu=Date.now()){
  const ordning=(a,b)=>((PRIO[a.prioritet]??1)-(PRIO[b.prioritet]??1))||vantarTidCmp(a.forfaller,b.forfaller)||vantarTidCmp(a.tid,b.tid);
  rader.sort(ordning);kommer.sort(ordning);
  const fel=VANTAR_KALLOR.filter(([id])=>id!=='byggplan'&&!kallor[id]?.ok).map(([id,n])=>n+': '+(kallor[id]?.not||'okänt')).concat(extraFel);
+ if(kalla!==undefined){
+  const poster=new Map((kalla?.vantar?.poster||[]).map(p=>[p.nyckel,p]));
+  for(const r of rader){
+   const p=poster.get(r.id);
+   if(p){r.klass=p.klass;r.orsak=p.orsak;r.osaker=p.osaker;r.ejIKallan=false;}
+   else if(kalla){r.osaker=true;r.ejIKallan=true;}
+  }
+ }
  const beslut=rader.filter(r=>r.klass!=='hanteras'),hanteras=rader.filter(r=>r.klass==='hanteras');
  // Ägarfrågorna själva: kunde kön inte läsas är antalet okänt ("?"); kunde detaljerna inte läsas sägs det överst.
  const agarFel=!koOk?'Beslutskön kunde inte läsas, så antalet beslut är okänt, inte noll.':!agarOk?'Ägarfrågornas detaljer kunde inte läsas, så alla frågor i kön visas som beslut för dig.':'';
+ if(kalla!==undefined)return {rader,beslut,hanteras,kommer,kallor,fel,agarFel:kalla?'':'Källan zeus_agarlage (420) kunde inte läsas, så antalet beslut är okänt, inte noll.',inaktuellt,avgjorda,
+  antal:kalla?kalla.vantar.antal:null,antalKant:!!kalla,komplett:!!kalla,kalla:true};
  return {rader,beslut,hanteras,kommer,kallor,fel,agarFel,inaktuellt,avgjorda,antal:beslut.filter(r=>!r.osaker).length,antalKant:koOk,komplett:!fel.length};
 }
 // Rubrikens och menyns siffra: bara "Beslut för dig". Okänd ("?") när beslutskön inte kunde läsas, eller när en annan
 // källa fallerade och antalet är 0 (okänt är aldrig noll), som i vantarAntalVisning.
-function vantarAntalText(b){return b.antalKant===false||(b.komplett===false&&b.antal===0)?'?':String(b.antal);}
+function vantarAntalText(b){if(b.kalla)return Number.isInteger(b.antal)?String(b.antal):'?';return b.antalKant===false||(b.komplett===false&&b.antal===0)?'?':String(b.antal);}
 function vantarRad(r){
  const insyn=r.klass==='hanteras';
  const lank=l=>{
@@ -296,7 +310,7 @@ function vantarRad(r){
  };
  return '<article class="vantar-rad" data-vantar="'+esc(r.id)+'"><div class="vantar-huvud"><span class="chip du">'+esc(r.kalla)+'</span>'
   +(r.niva==='projekt'?'<span class="chip projekt">Projekt'+(r.projekt?' · '+esc(r.projekt):'')+'</span>':'<span class="chip zeus">Zeus</span>')
-  +(r.prioritet==='hog'?'<span class="chip hog">Prioritet hög</span>':'')+(r.osaker?'<span class="chip">Kan också stå i kön · räknas inte</span>':'')+'</div>'
+  +(r.prioritet==='hog'?'<span class="chip hog">Prioritet hög</span>':'')+(r.ejIKallan?'<span class="chip">Inte i källan · räknas inte</span>':r.osaker?'<span class="chip">Kan också stå i kön · räknas inte</span>':'')+'</div>'
   +'<h3>'+esc(r.rubrik||'Utan rubrik')+'</h3>'
   +'<p class="vantar-nar">Väntar sedan '+esc(tid(r.tid)||'okänd tid')+(r.forfaller?' · förfaller '+esc(tid(r.forfaller)):'')+(r.belopp!=null&&r.belopp!==''?' · <span class="num">'+esc(kr(r.belopp))+'</span>':'')+'</p>'
   +(r.beskrivning?'<p class="vantar-text">'+esc(beslutSammanfattning(r.beskrivning)?.kort||r.beskrivning)+'</p>':'')
@@ -310,6 +324,7 @@ function vantarHtml(b){
  // Överst: bara siffran för "Beslut för dig". Läsfel står tydligt under, aldrig som "minst" i rubriken.
  let h='<section class="kort vantar-topp" aria-live="polite"><p class="vantar-antal"><span class="num">'+esc(n)+'</span> beslut väntar på dig</p>'
   +'<p class="dampad">Bara det som är ditt: pengar, konton och nycklar, mandat, avtal och riktning. · Senaste läsningen: '+farskSpan('vantar')+'</p>'
+  +(b.reserv?'<p class="vantar-reserv" role="status"><b>Räknat i sidan, 420 inte i drift.</b> Källan zeus_agarlage finns inte i databasen än, så antalet är sidans egen räkning.</p>':'')
   +(b.agarFel?'<p class="vantar-agarfel" role="alert"><b>Okänt är aldrig noll.</b> '+esc(b.agarFel)+'</p>':'')
   +(b.fel.length?'<ul class="vantar-fel" role="alert">'+b.fel.map(f=>'<li>Läsfel · '+esc(f)+'</li>').join('')+'</ul>':'')+'</section>';
  h+='<section class="vantar-beslut"><h2>Beslut för dig</h2>'+(beslut.length?'<div class="vantar-lista">'+beslut.map(vantarRad).join('')+'</div>'
@@ -332,7 +347,7 @@ function vantarHtml(b){
 function vantarAntalVisning(s=vantarSenast){
  if(!s)return {dold:true,text:'',etikett:'Antal beslut läses in'};
  if(s.n===null||(!s.kant&&s.n===0))return {dold:false,text:'?',etikett:'Antal beslut som väntar på dig är okänt'};
- const e=(s.n===1?'1 beslut väntar på dig':s.n+' beslut väntar på dig')+(s.kant?'':'; en källa kunde inte läsas');
+ const e=(s.n===1?'1 beslut väntar på dig':s.n+' beslut väntar på dig')+(s.kant?'':'; en källa kunde inte läsas')+(typeof alReservNot==='function'?alReservNot():'');
  return {dold:s.n===0,text:String(s.n),etikett:e};
 }
 function vantarAntalHtml(){
@@ -351,8 +366,9 @@ function vantarSatAntal(b){
 async function vyVantar(){
  const nr=sekvNy('vantar'),aktuell=()=>sekvAktuell('vantar',nr)&&!(aktuellRutt&&aktuellRutt.id!=='vantar');
  try{
-  const d=await vantarLasMedGrans();
-  const b=vantarBild(d);
+  const [d,kalla]=await Promise.all([vantarLasMedGrans(),lasAgarlage({tvinga:true})]);
+  // Reserven (420 inte i drift): sidans räkning, märkt. Annars källans antal och klassning.
+  const b=kalla?.reserv?{...vantarBild(d,Date.now()),reserv:true}:vantarBild(d,Date.now(),kalla);
   if(!sekvAktuell('vantar',nr))return;
   vantarSatAntal(b);
   try{vantarEfterLas?.(d);}catch{}
@@ -377,9 +393,10 @@ async function vantarBakgrund(){
  const gen=vantarAntalGen;
  let b=null;
  try{
-  const d=await vantarLasMedGrans();
-  b=vantarBild(d);
-  try{vantarEfterLas?.(d);}catch{}
+  // Antalet är källans (420); sidans källor läses bara för projektsidornas räl (vantarEfterLas).
+  const [d,kalla]=await Promise.all([vantarEfterLas?vantarLasMedGrans().catch(()=>null):null,lasAgarlage({tvinga:true})]);
+  b=kalla&&Number.isInteger(kalla.vantar.antal)?{antal:kalla.vantar.antal,komplett:true,antalKant:true}:null;
+  try{if(d)vantarEfterLas?.(d);}catch{}
  }catch{b=null;}
  finally{vantarBakgrundPagar=false;}
  if(gen===vantarAntalGen)vantarSatAntal(b);

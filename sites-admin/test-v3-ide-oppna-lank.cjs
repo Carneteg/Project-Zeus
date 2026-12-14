@@ -126,13 +126,13 @@ function setup(data, { confirmSvar = true } = {}) {
   s.ctx.satt({ rutt: s.ctx.RUTT.ideer });
   await s.ctx.BYGGDA.ideer(); await s.tom();
   let h = s.h();
-  const meny = h.indexOf('<nav class="of-flikar"'), ny = h.indexOf('>Ny idé</summary>'), oversikt = h.indexOf('Behöver dig i Idéer');
-  assert(meny >= 0 && ny > meny && oversikt > ny, 'huvudmenyn följs av idéformuläret före områdets sammanfattning');
-  const nav = h.slice(meny, h.indexOf('</nav>', meny));
-  assert.equal((nav.match(/<a class="of-flik" href=/g) || []).length, 10, 'tio områden med riktiga länkar');
-  assert.equal((nav.match(/aria-current="page"/g) || []).length, 1);
-  assert(nav.includes('href="#ideer" aria-current="page"'), 'bara Idéer är markerat som aktuell sida');
-  assert(h.includes('<a href="#ideer/' + U(6) + '" data-ide-oppna="' + U(6) + '">Öppna idén →</a>'), 'rutans kort länkar till idén');
+  // Fas 2+3 (Tobias 2026-12-07): Idéer nås under Projekt och har ingen egen flikrad; "Behöver dig i X" är borttagen.
+  // Idéformuläret står före områdets sammanfattning (Läget i dag).
+  const ny = h.indexOf('>Ny idé</summary>'), oversikt = h.indexOf('<h2>Läget i dag</h2>');
+  assert(ny >= 0 && oversikt > ny, 'idéformuläret före områdets sammanfattning');
+  assert(!h.includes('<nav class="of-flikar"') && !h.includes('Behöver dig i'), 'ingen flikrad och ingen "Behöver dig i" på Idéer');
+  // Kortet med "Öppna idén" står inte längre i en ruta på Idéer (fas 2+3); samma kort ritas i Beslutskön och på Idag.
+  assert(s.ctx.kort(korad(6, { rubrik: 'Lokal pantinsamling' })).includes('<a href="#ideer/' + U(6) + '" data-ide-oppna="' + U(6) + '">Öppna idén →</a>'), 'beslutskortet länkar till idén');
   assert.equal(s.ctx.tillstand().valdId, U(1), 'först visas den första väntande idén');
   assert(h.includes('<section class="ide-panel" data-ide-beslutspanel aria-label="Ditt beslut"><h3 tabindex="-1">Ditt beslut</h3>'), 'beslutspanelen går att rulla till och rubriken kan få fokus');
   assert(h.includes('data-ide-godkann-knapp') && h.includes('data-ide-atgard="avsla" data-ide-id="' + U(1) + '"'), 'beslutsknapparna finns i panelen');
@@ -145,7 +145,7 @@ function setup(data, { confirmSvar = true } = {}) {
   assert.equal(s.ctx.tillstand().flik, 'vantar', 'i rätt flik');
   h = s.h();
   assert(h.includes('data-ide-kort="' + U(6) + '"') && h.includes('data-ide-atgard="avsla" data-ide-id="' + U(6) + '"') && h.includes('data-ide-form="godkann" data-ide-id="' + U(6) + '"'), 'idén visas med Godkänn och Avslå');
-  assert(h.includes('Behöver dig i Idéer'), 'områdessidan ligger kvar efter valet');
+  assert(h.includes('<h2>Läget i dag</h2>') && !h.includes('Behöver dig i'), 'områdessidan ligger kvar efter valet');
   const paneler = s.rullat.filter((r) => r[0] === 'panel' && r[1] === U(6));
   assert(paneler.length >= 2, 'rullar till beslutspanelen direkt och en gång till när skalet lagts tillbaka: ' + JSON.stringify(s.rullat));
   assert.equal(paneler[0][2].block, 'start');
@@ -204,7 +204,7 @@ function setup(data, { confirmSvar = true } = {}) {
   s.ctx.location.hash = '#ideer/' + U(6);
   await s.ctx.visaRutt('#ideer/' + U(6), true); await s.tom();
   assert.equal(s.ctx.tillstand().valdId, U(6), 'adressen väljer idén');
-  assert(s.h().includes('data-ide-form="godkann" data-ide-id="' + U(6) + '"') && s.h().includes('Behöver dig i Idéer'), 'idén visas med beslutsformuläret under områdessidan');
+  assert(s.h().includes('data-ide-form="godkann" data-ide-id="' + U(6) + '"') && s.h().includes('<h2>Läget i dag</h2>'), 'idén visas med beslutsformuläret under områdessidan');
   assert(s.rullat.some((r) => r[0] === 'panel' && r[1] === U(6)), 'och vyn rullar till beslutspanelen');
   assert(s.fokus.findLastIndex((f) => f[0] === 'panelrubrik') > s.fokus.lastIndexOf('#innehall'), 'fokus hamnar på panelens rubrik, inte på sidans innehåll');
   assert.deepEqual(s.adresser, [], 'adressen var redan idéns');
@@ -282,7 +282,7 @@ function setup(data, { confirmSvar = true } = {}) {
   await s.ctx.visaRutt('#ideer/', true); await s.tom();
   h = s.h();
   assert(!h.includes('Länken pekar inte på en idé') && !h.includes('id="ideLankStatus"'), 'tom adress: inget länkmeddelande');
-  assert(h.includes('Behöver dig i Idéer') && h.includes('data-ide-flik'), 'tom adress visar vanliga Idéer');
+  assert(h.includes('<h2>Läget i dag</h2>') && h.includes('data-ide-flik'), 'tom adress visar vanliga Idéer');
   assert.equal(s.ctx.tillstand().valdId, U(1), 'som #ideer: första väntande idén');
   assert.equal(s.ctx.tillstand().lank, '');
 

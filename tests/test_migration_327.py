@@ -134,9 +134,13 @@ class Migration327(unittest.TestCase):
         # resten av 338 prövas som alla andra filer.
         # 363 ersätter 327:s källkontroll och 327:s självtest (333:s version) ordagrant utom att de godtar 363:s
         # planeringsmål (tests/test_migration_363.py); läsningen står i källkontrollen och självtestet, inte i en spärr.
+        # 425 ersätter planeringsmålet med en exakt textersättning (projektets byggstopp före kraven) och kontrollerar då
+        # källan före och efter (md5), och låter 327:s källkontroll och självtest godta 425:s planeringsmål
+        # (tests/test_migration_425.py, tests/db/projektledare_agerar_425.sh).
         sjalvtest_338 = re.compile(r"(?s)CREATE OR REPLACE FUNCTION public\.zeus_selftest_l_stadning_333\(\)\n.*?\nend \$function\$;\n")
         for f in sorted((ROOT / "supabase/migrations").glob("[0-9][0-9][0-9]_*.sql")):
-            if int(f.name[:3]) > 230 and f != MIG_FIL and f.name not in ("330_kallrepo_import_las.sql", "333_l_stadning.sql", "363_kritisk_planering.sql"):
+            if int(f.name[:3]) > 230 and f != MIG_FIL and f.name not in ("330_kallrepo_import_las.sql", "333_l_stadning.sql", "363_kritisk_planering.sql",
+                                                                         "425_projektledare_agerar.sql"):
                 t = f.read_text(encoding="utf-8")
                 if f.name == "338_nattprov_fixturer.sql":
                     t, n = sjalvtest_338.subn("", t)

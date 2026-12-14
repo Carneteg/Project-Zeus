@@ -13,6 +13,10 @@ from unittest.mock import patch
 import urllib.error
 import zipfile
 
+import sys  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import forkvakt  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("pr_drift_report", ROOT / "scripts/pr_drift_report.py")
 m = importlib.util.module_from_spec(SPEC)
@@ -752,8 +756,10 @@ class TransportTests(unittest.TestCase):
         grants = re.findall(r"(?m)^  ([\w-]+): (\w+)$", block)
         self.assertEqual(sorted(grants), sorted({"contents": "read", "actions": "read",
                                                 "pull-requests": "write", "issues": "read"}.items()))
+        self.assertIn(forkvakt.villkor("github.repository == 'Carneteg/Project-Zeus' && github.ref == 'refs/heads/main'"),
+                      text)
         for forbidden in ("secrets.", "id-token:", "actions: write", "contents: write", "pull_request.head", "github.event."):
-            self.assertNotIn(forbidden, text)
+            self.assertNotIn(forbidden, forkvakt.utan_vakt(text))
 
     def test_workflow_permission_boundary_rejects_extra_or_old_write_scopes(self):
         text = (ROOT / ".github/workflows/zeus-pr-drift-report.yml").read_text()

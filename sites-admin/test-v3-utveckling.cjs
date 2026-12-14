@@ -111,6 +111,7 @@ function setup(data, { confirmSvar = true, felTabell = null, ignoreraFilter = fa
     return k;
   };
   const standard = {
+    zeus_agarlage: require('./fixtur-agarlage.cjs')({ felko: 9, felkoZeus: 7 }), // 420: källan för felköns antal
     zeus_contract_version: { nycklar: 2, arbetsytor: 2, vaxel: 2, installningar: 2 }, zeus_key_ui_state: ui, zeus_driftstatus: status,
     zeus_bestallning_skapa: { bestallning_id: U(40), rad_id: U(41), mapp: 'docs/rad/x', experter: 1, status: 'utvardering' },
     zeus_bygg_godkann: { id: U(42), status: 'giltig', utlatande_kod: 'ÄNDRA' },
@@ -187,7 +188,10 @@ const form = (typ, dataset, varden) => ({ dataset: { utvForm: typ, ...dataset },
   s = setup(bas(), { felTabell: 'zeus_bestallning_status' }); await s.ctx.vy(); h = s.h();
   assert(h.includes('Beställningarna är okända, inte tomma') && h.includes('byggkedja kunde inte läsas'), 'okänd byggkedja');
   s = setup(bas(), { felTabell: 'zeus_felko' }); await s.ctx.vy(); h = s.h();
-  assert(h.includes('Blockerat · minst 2') && h.includes('Okänt: zeus_felko') && !h.includes('Inga i felkön'), 'okänd felkö är inte noll');
+  // 420: listan kunde inte läsas, men antalet är källans count(*) (7 av Zeus egna), aldrig listans längd.
+  assert(h.includes('Blockerat · minst 2') && h.includes('7 i felkön (Zeus egna uppdrag)') && !h.includes('Inga i felkön'), 'okänd felkö är inte noll');
+  s = setup(bas(), { rpcFel: new Set(['zeus_agarlage']) }); await s.ctx.vy(); h = s.h();
+  assert(h.includes('Okänt: Källan zeus_agarlage (420) kunde inte läsas') && !h.includes('i felkön (Zeus'), 'okänd källa ger okänt antal, aldrig 0');
   const trasig = bas(); trasig.zeus_rad_katalog[0].roll = 'okand';
   s = setup(trasig); await s.ctx.vy(); h = s.h();
   assert(h.includes('Expertgranskningarna kunde inte hämtas') && !h.includes('id="utvForslag"'), 'en katalograd som bryter kontraktet stänger förslaget');
@@ -296,7 +300,10 @@ const form = (typ, dataset, varden) => ({ dataset: { utvForm: typ, ...dataset },
    await assert.rejects(z.ctx.lasCeller(),/kunde inte läsas/,'själva cellkällans läsfel blir aldrig en tom lista');}
   // Oväntade svarstyper får inget påhittat nollvärde eller gissad Zeus-identitet.
   {const z=setup(bas()),rows=[{niva:'totalt',budget_sek:5000}];
-   assert.equal(z.ctx.cellBudgetText({niva:'zeus',budget_sek:75},rows).replace(/\u00a0/g,' '),'Delar totaltaket 5 000 kr','aktuell totalsumma gäller före historisk cellbudget');
+   // 420 (granskningen av #1389): totaltaket tas ur källan, aldrig ur cellraden; utan läst källa är det okänt.
+   assert.equal(z.ctx.cellBudgetText({niva:'zeus',budget_sek:75},rows).replace(/\u00a0/g,' '),'Delar totaltaket (okänt belopp)','utan källan är totaltaket okänt, aldrig cellens');
+   await z.ctx.lasAgarlage({tvinga:true});
+   assert.equal(z.ctx.cellBudgetText({niva:'zeus',budget_sek:75},[{niva:'totalt',budget_sek:2500}]).replace(/\u00a0/g,' '),'Delar totaltaket 5 000 kr · Zeus egen drift 2 000 kr','källans totaltak och Zeus egen budget gäller före cellraden och historisk cellbudget');
    for(const wrong of [null,{data:rows,fel:null}]){
     assert.throws(()=>z.ctx.cellBudgetText({niva:'zeus'},wrong),/underlag kunde inte verifieras/);
     assert.throws(()=>z.ctx.ckArSjalv({project_id:U(51)},[],wrong),/identitet kunde inte verifieras/);

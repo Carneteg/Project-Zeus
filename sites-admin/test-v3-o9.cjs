@@ -71,6 +71,8 @@ assert.equal(ctx.ekCellAndel({ niva: 'zeus', budget_sek: null }), null, 'utan bu
     { niva: 'projekt', project_id: U(1), namn: 'Frisör: x', budget_sek: 300, forbrukat_totalt_sek: 288, forbrukat_manad_sek: 50 },
     { niva: 'zeus', namn: 'Zeus', budget_sek: 1500, forbrukat_manad_sek: 600 }];
   const mb = { data: [{ provider: 'anthropic', tak_sek_manad: 900, forbrukat_manad_sek: 310 }, { provider: 'mistral', tak_sek_manad: 600, forbrukat_manad_sek: 120 }] };
+  // 420: totaltaket och Zeus egen budget kommer ur källan (zeus_agarlage), här läst som stubbdata.
+  vm.runInContext('AL.data=' + JSON.stringify(require('./fixtur-agarlage.cjs')({ tak: 2500, zeus: 1500 })) + ';AL.fel=null;AL.tid=Date.now();', ctx);
   const h = ctx.ekMissionControl(celler, mb, { data: [] });
   assert(h.includes('class="matrad"') && h.includes('Kostnad · månad') && h.includes('Netto · sedan start') && !h.includes('Netto · månad'), 'Ekonomi har mätraden, med perioden i varje etikett');
   // Cockpit A: en total per period. Toppens netto är totalradens netto_sek (sedan start), aldrig intäkt minus månadens kostnad.
@@ -84,7 +86,7 @@ assert.equal(ctx.ekCellAndel({ niva: 'zeus', budget_sek: null }), null, 'utan bu
     assert(hl.includes('1,92 kr (ur loggen)') && hl.includes('summa ur zeus_vaxel_log'), 'Vertex utan budgetrad: loggens summa');
   }
   assert(/class="cellrad nara"><div class="namn" title="Frisör">/.test(h), 'Frisör nära taket glöder (288 av 300)');
-  assert(/288 kr \/ 300 kr · sedan start/.test(h.replace(/[\u00a0\u202f]/g, ' ')) && /600 kr · Delar totaltaket 2 500 kr · i månaden/.test(h.replace(/[\u00a0\u202f]/g, ' ')), 'Kostnad per cell: varje rad säger sin period och Zeus delar det verkliga totaltaket');
+  assert(/288 kr \/ 300 kr · sedan start/.test(h.replace(/[\u00a0\u202f]/g, ' ')) && /600 kr · Delar totaltaket 2 500 kr · Zeus egen drift 1 500 kr · i månaden/.test(h.replace(/[\u00a0\u202f]/g, ' ')), 'Kostnad per cell: varje rad säger sin period och Zeus delar det verkliga totaltaket');
   assert(!/600 kr \/ 1 500 kr/.test(h.replace(/[\u00a0\u202f]/g, ' ')), 'historisk Zeus-budget visas inte som aktivt celltak');
   assert(h.includes('Modellfördelning') && h.indexOf('Anthropic') < h.indexOf('Mistral'), 'modellfördelning sorterad på förbrukning');
   const fel = ctx.ekMissionControl(celler, { fel: 'nekad' }, { fel: 'nekad' });

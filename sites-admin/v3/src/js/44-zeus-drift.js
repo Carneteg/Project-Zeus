@@ -87,7 +87,7 @@ async function las(fn){try{return {data:await fn()};}catch(e){return {fel:e.mess
 async function lasTabell(q,namn){const {data,error}=await q;if(error||!Array.isArray(data))throw new Error(namn+' kunde inte läsas');return data;}
 let driftData=null;
 async function lasDrift(){
- const [workers,korning,nodstopp,status,felko,dygn,tester,scheman,version,mandat,maxRisk]=await Promise.all([
+ const [workers,korning,nodstopp,status,felko,dygn,tester,scheman,version,mandat,maxRisk,agarlage]=await Promise.all([
   las(async()=>{const d=await lasTabell(sb.from('agent_workers').select('*').order('name'),'Köragenterna');if(!d.every(arWorker))throw new Error('Köragenterna har oväntad form');return d;}),
   las(async()=>(await lasTabell(sb.from('zeus_moln_korningar').select('status,begard_at,startad_at,klar_at').order('begard_at',{ascending:false}).limit(1),'Molnkörningarna'))[0]||null),
   las(async()=>{const d=await lasTabell(sb.from('zeus_installningar').select('*').eq('nyckel','nodstopp'),'Nödstoppet');if(d.length!==1||!schemaCheck(DRIFT_V3.installning,d[0])||typeof d[0].varde!=='boolean')throw new Error('Nödstoppets läge kunde inte verifieras');return d[0];}),
@@ -98,9 +98,11 @@ async function lasDrift(){
   las(async()=>{const d=await lasTabell(sb.from('agent_schedules').select('*').order('run_at'),'Scheman');if(!d.every(arSchema))throw new Error('Scheman har oväntad form');return d;}),
   las(async()=>{const r=await fetch('/version.json',{cache:'no-store'});if(!r.ok)throw new Error('Versionen kunde inte läsas');const v=await r.json();if(typeof v?.version!=='string')throw new Error('Versionen kunde inte läsas');return v.version;}),
   las(async()=>{const d=await lasTabell(sb.from('zeus_mandat').select('id,namn,atgarder,omfang,giltig_fran,giltig_till,aterkallad_at').is('aterkallad_at',null).order('id',{ascending:false}),'Mandaten');if(!d.every(arMandat))throw new Error('Mandaten har oväntad form');return d;}),
-  las(async()=>{const d=await lasTabell(sb.from('zeus_installningar').select('*').eq('nyckel','automerge.max_risk'),'Riskgränsen');if(d.length!==1||!schemaCheck(DRIFT_V3.installning,d[0])||!Object.hasOwn(AUTOMERGE_RISK,d[0].varde))throw new Error('Riskgränsen för automerge kunde inte verifieras');return d[0];})
+  las(async()=>{const d=await lasTabell(sb.from('zeus_installningar').select('*').eq('nyckel','automerge.max_risk'),'Riskgränsen');if(d.length!==1||!schemaCheck(DRIFT_V3.installning,d[0])||!Object.hasOwn(AUTOMERGE_RISK,d[0].varde))throw new Error('Riskgränsen för automerge kunde inte verifieras');return d[0];}),
+  // 420: felköns antal är källans count(*), inte listans längd (listan nedan är de 100 senaste).
+  las(async()=>{const a=await lasAgarlage({tvinga:true});if(!a)throw new Error('Källan zeus_agarlage (420) kunde inte läsas');return a;})
  ]);
- return {workers,korning,nodstopp,status,felko,dygn,tester,scheman,version,mandat,maxRisk};
+ return {workers,korning,nodstopp,status,felko,dygn,tester,scheman,version,mandat,maxRisk,agarlage};
 }
 const kortFel=(rubrik,fel,id)=>'<section class="kort"'+(id?' id="'+id+'"':'')+'><h2>'+esc(rubrik)+'</h2><p class="tom" role="alert">'+esc(fel)+'. Inget visas som OK. Uppdatera sidan och försök igen.</p></section>';
 const jaNej=b=>b?'<span class="chip projekt">✓</span>':'<span class="chip fel">✕</span>';
@@ -145,24 +147,30 @@ function ritaKorthet(d){
  else{const k=korlage(d.workers.data,d.korning.data);h+=rad('Molnet och köragenten',k.text,k.klass);}
  if(d.tester.fel)h+=rad('Databas och självtester','Okänt: '+d.tester.fel,'hog');
  else{const t=senasteTester(d.tester.data),roda=t.filter(r=>r.ok<r.totalt);h+=rad('Databas och självtester',t.length?(roda.length?roda.length+' av '+t.length+' röda':t.length+' av '+t.length+' gröna'):'Inga självtester loggade',roda.length?'fel':t.length?'projekt':'hog');}
- if(d.felko.fel)h+=rad('Fastnade uppdrag','Okänt: '+d.felko.fel,'hog');
- else h+=rad('Fastnade uppdrag',d.felko.data.length?d.felko.data.length+' väntar på Kör igen eller Avfärda':'Inga',d.felko.data.length?'hog':'projekt');
+{const n=driftFelkoN(d);
+  if(n===null)h+=rad('Fastnade uppdrag','Okänt: '+(d.agarlage?.fel||'antalet kunde inte läsas'),'hog');
+  else h+=rad('Fastnade uppdrag',n?n+' väntar på Kör igen eller Avfärda':'Inga',n?'hog':'projekt');}
  if(d.scheman.fel)h+=rad('Nästa schema','Okänt: '+d.scheman.fel,'hog');
  else{const n=nastaSchema(d.scheman.data);h+=rad('Nästa schema',n?n.namn+' · '+n.nar+' svensk tid':'Inga kommande aktiva scheman','');}
  return h+'</div><p class="dampad">Ett schema köar ett uppdrag; körningen beror på kapacitet, budget och godkännanden.</p></section>';
 }
+// 420: felkön räknas i källan (count(*)), aldrig som listans längd.
+function driftFelkoN(d){return d?.agarlage?.data?alFelkoAntal(d.agarlage.data):null;}
+// Pulsskyddet (samma som molnTid ovan och källan 420): en tid före 1970-01-02 är "vilar eller okänd", aldrig ett datum.
+function driftKontrollText(t){return molnTid(t)?tid(t):t?'Vilar eller okänd puls':'Aldrig kontrollerad';}
 function ritaKorstatus(d){
  if(d.status.fel)return kortFel('Samlad körstatus',d.status.fel);
  const s=d.status.data;
  return '<section class="kort"><h2>Samlad körstatus</h2><p class="dampad">Rapport '+esc(tid(s.genererad_at))+'. '+Object.entries(DRIFT_LAGEN).map(([k,[t]])=>t+': '+(s.sammanfattning[k]??0)).join(' · ')+'</p>'
   +'<div class="tabell-rull" tabindex="0" role="region" aria-label="Körstatus"><table class="tabell"><thead><tr><th>Del</th><th>Läge</th><th>Resultat</th><th>Senast · källa</th></tr></thead><tbody>'
-  +s.delar.map(r=>{const [t,k]=DRIFT_LAGEN[r.lage];return '<tr><td>'+esc(DRIFT_DELAR[r.del])+'</td><td><span class="chip '+k+'">'+esc(t)+'</span></td><td>'+esc(r.detalj)+'</td><td class="dampad">'+esc([r.kontrollerad_at?tid(r.kontrollerad_at):'Aldrig kontrollerad',r.kalla].join(' · '))+'</td></tr>';}).join('')
+  +s.delar.map(r=>{const [t,k]=DRIFT_LAGEN[r.lage];return '<tr><td>'+esc(DRIFT_DELAR[r.del])+'</td><td><span class="chip '+k+'">'+esc(t)+'</span></td><td>'+esc(r.detalj)+'</td><td class="dampad">'+esc([driftKontrollText(r.kontrollerad_at),r.kalla].join(' · '))+'</td></tr>';}).join('')
   +'</tbody></table></div></section>';
 }
 function ritaFelko(d){
  if(d.felko.fel)return kortFel('Fastnade uppdrag',d.felko.fel,'felko');
- const r=d.felko.data;
- return '<section class="kort" id="felko"><h2>Fastnade uppdrag · '+r.length+'</h2><p class="dampad">Båda arbetsytorna. Kör igen köar uppdraget med räknaren nollställd; tidigare kostnad ligger kvar.</p>'
+ const r=d.felko.data,n=driftFelkoN(d);
+ return '<section class="kort" id="felko"><h2>Fastnade uppdrag · '+esc(alText(n,'okänt antal'))+'</h2><p class="dampad">Båda arbetsytorna. Kör igen köar uppdraget med räknaren nollställd; tidigare kostnad ligger kvar.'
+  +(n===null||r.length<n?' Listan visar de '+r.length+' senaste'+(n===null?'; antalet är okänt.':' av '+n+'.'):'')+'</p>'
   +(r.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Fastnade uppdrag"><table class="tabell"><thead><tr><th>Uppdrag</th><th>Försök · kostnad</th><th>Senaste fel</th><th>Fastnade</th><th>Åtgärd</th></tr></thead><tbody>'
    +r.map(x=>'<tr data-felko-rad="'+esc(x.id)+'"><td><span class="chip '+(x.arbetsyta==='zeus'?'zeus':'projekt')+'">'+esc(x.arbetsyta||'okänd')+'</span> '+esc(x.mal||x.id)+'</td><td class="num">'+esc(x.forsok)+' · '+kr(x.cost_sek)+'</td><td>'+esc(x.felko_orsak)+(x.senaste_fel?'<br><span class="dampad">'+esc(x.senaste_fel)+'</span>':'')+'</td><td class="dampad">'+esc(tid(x.felko_at))+'</td>'
     +'<td><div class="rad"><button type="button" data-felko="'+esc(x.id)+'" data-atgard="kor_igen">Kör igen</button><button type="button" data-felko="'+esc(x.id)+'" data-atgard="avfarda">Avfärda</button></div></td></tr>').join('')

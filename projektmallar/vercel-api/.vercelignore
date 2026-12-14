@@ -1,0 +1,7 @@
+# Annars serverar Vercel hela roten. Bara sidan, dess skript och funktionerna i api/ släpps ut;
+# tests/vercelignore.test.js fäller läckor (styrfiler, dolda filer, symlänkar, jokertecken).
+/*
+!/index.html
+!/app.js
+!/zeus-besok.js
+!/api/

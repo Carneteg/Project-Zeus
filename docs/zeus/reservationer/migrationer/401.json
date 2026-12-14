@@ -4,5 +4,5 @@
   "gren": "claude/projekt-tjanster-puls",
   "pr": null,
   "syfte": "Scenario C (Tobias 2026-12-03 \"Allt på en gång\"; ägarkravet att affärsprojekt aldrig blockeras tyst): projektpulsen och tjänsteregistret per projekt. Ny tabell zeus_projekt_tjanst (typ stripe, epost, supabase, doman, extern_api_nyckel; status, kostnad per månad, ägarfråga och Vault-referens secret_id, aldrig hemligheten), krav ur mandatet (salja, utskick) och planens/kriteriernas text, en samlad ägarfråga per projekt med belopp och två val, molnets väg till projektets Vercel-miljö med lease (cloud/provision.py), ägarens avstämning av en osäker reservation (zeus_avstamning_agare_401) och pulsen varje timme (pg_cron minut 13, inte 01-02 UTC): varje aktivt projekt har ett livstecken eller ett ärende hos claude; felkö utan ärende, infrastruktur 'vantar' över två timmar, osäker reservation utan ägarfråga och ofullständigt leveranskvitto utan uppföljning fångas med signatur per orsak. Ersätter ingen funktion. Kräver 253, 273 och 376 i drift och Tobias drift-ja bundet till SQL sha256. Delade filer: supabase/migrations/STATUS.json och tests/db/selftest.sh. Omnumrerad från 398 (#1287, codex/projektslut-granskarbevis, har 398); 399 och 400 är byggare 1:s och 2:s.",
-  "status": "reserverad"
+  "status": "i_drift"
 }

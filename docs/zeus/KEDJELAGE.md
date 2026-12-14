@@ -1,53 +1,46 @@
 # Kedjeläget
 
-Måttet på framsteg enligt regel R2 i [planen ända till ända](../plan/ANDA-TILL-ANDA-2026-11-17.md): hur långt varje projekt har kommit i kedjan, inte antal migrationer. Läget förs från och med 2026-11-17 här, inte i [LAGE.md](LAGE.md). Vem som skriver var står i [RESERVATIONER.json](RESERVATIONER.json), och Tobias beslut i [AGARBESLUT.md](AGARBESLUT.md). Sidan hålls på en sida: gammalt läge skrivs över, inte loggas.
+Måttet på framsteg enligt regel R2 i [planen ända till ända](https://github.com/Carneteg/Zeus-private/blob/main/docs/plan/ANDA-TILL-ANDA-2026-11-17.md): hur långt varje projekt har kommit i kedjan, inte antal migrationer. Läget förs från och med 2026-11-17 här, inte i [LAGE.md](LAGE.md). Vem som skriver var står i [RESERVATIONER.json](RESERVATIONER.json), och Tobias beslut i [AGARBESLUT.md](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md). Sidan hålls på en sida: gammalt läge skrivs över, inte loggas.
 
-**Projektisolering (Tobias 2026-11-18):** Mingle och Polymorphic (och senare projekt) utvecklas **separat**. Ett projekts hinder eller kö stoppar inte det andra. Zeus äger framdriften per projekt. Se [AGARBESLUT.md](AGARBESLUT.md) 2026-11-18.
+**Projektisolering (Tobias 2026-11-18):** varje projekt utvecklas separat. Ett projekts hinder eller kö stoppar inte ett annat, och Zeus äger framdriften per projekt. Se [AGARBESLUT.md](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md) 2026-11-18.
 
-## Läget, avläst i drift 2026-11-17
+**Aktiva leveransprojekt 2026-12-10:** Vatten (Dagens vattenstånd och badtemperatur), Elpriskollen och Pant (Lokal pantinsamling). Mingle och Polymorphic står som pausade i `zeus_projekt_status` och följs inte här förrän de återupptas.
 
-Källa: avläsningen som ligger till grund för planen, gjord med SELECT mot drift 2026-11-17 cirka 18:00 CET (tabellen i planens avsnitt Context). Rad 2 är uppdaterad efter driften av 330 och 333 den 18 november; övriga rader är inte lästa om. Inget projekt har kommit förbi steg 3.
+## Läget, avläst i drift 2026-12-10 cirka 16.40 CET
 
-| Steg i kedjan | Mingle | Polymorphic | Var det bryts |
-|---|---|---|---|
-| 1 Idé godkänd | ja | ja | mandatet är tomt och kan inte utökas |
-| 2 Import och underlag | ja | ja | repoläsningen (330) är i drift sedan 2026-11-18, och 333 har samma dag rättat regeln som hindrade att Mingles repo sparades; att Mingles repo har lästs med den nya rätten är inte avläst än |
-| 3 Startunderlag | 0 sparade, 325 försök | 0 sparade, 13 omgångar | grinden nekar hela rapporten vid första felet |
-| 4 Plan och bygge | 0 | 17 ordrar, ingen efter 7/11 | **per projekt** spärrat tills *det* projektet har steg 3; Mingle spärrar inte Polymorphic |
-| 5 Publicerad | nej | nej | kedjan har aldrig gett en adress; enda anroparen är en avstängd exekverare |
-| 6 Besök | 0 | 0 | mandat saknas |
-| 7 Erbjudande och betalning | 0 | 0 | Stripe i testläge, ingen vald intäktsmodell |
-| 8 Support | finns inte | finns inte | ingen kod |
+Källa: SELECT mot drift (`zeus_projekt_status`, `zeus_byggplaner`, `zeus_byggorder`, `zeus_projektbyggen`, `zeus_projekt_besok`, `zeus_projekt_leveranskvitton`, `zeus_projekt_erbjudanden`, `board_revenue`, `zeus_produktforslag`, `zeus_beslutsko`) och `supabase/migrations/STATUS.json` på main `537d992e`. Inget skrivet.
+
+| Steg i kedjan | Vatten | Elpriskollen | Pant | Var det bryts |
+|---|---|---|---|---|
+| 1 Idé godkänd | ja (2/12) | ja (23/11) | ja (26/11) | — |
+| 2–3 Underlag och plan | plan v8 (1 del, 10 kr) klar 10/12 11.43 | plan v10 (2 delar, 22 kr) klar 9/12 10.02 | plan v3 (2 delar, 30 kr) klar 9/12 03.01 | Produktförslag: `produktforslag.aktiv` på, men 0 rader i `zeus_produktforslag` för alla projekt. Rättningen #1484 är mergad; första förslaget kontrolleras 10/12 kväll |
+| 4 Bygge | 12 ordrar godkända, 1 stoppad | 13 godkända, 2 stoppade | 8 godkända, 2 stoppade | inget öppet bygge i något projekt |
+| 5 Publicerad | ja, 4/12, zeus-dagens-vattenstand-och-bad.vercel.app; leveranskvitton 2 klara, 10 ofullständiga | ja, 28/11, zeus-elpriskollen.vercel.app; leveranskvitton 13 klara | nej (`zeus_projektbyggen.status` = vantar) | Pant: ingen adress än |
+| 6 Besök | 23 registrerade, senast 10/12 | 16 registrerade, senast 9/12 | 0 | — |
+| 7 Erbjudande och betalning | 0 | 0 | 0 | inga erbjudanden, ingen verifierad intäkt (`intakt_verifierad_sek` 0 i alla projekt) |
+| 8 Support | — | — | — | finns ingen tabell ännu (K7) |
+
+**Leveransprovet C8 (Vatten):** utfall 1, utfall 2 och återställningen är gjorda i produktion utan tekniska ingrepp och bokförda i #1482. `BYGGPLAN.json` har C8 som `redo` tills C7 är klar. Återställningens kvitto falsklarmar på ordet "kontaktformuläret"; Tobias valde "Ja, räkna den, rätta efter 11/12" (idékö 47).
+
+**Migrationer:** 425–431, 433–437, 439 och 440 står i `i_drift` i STATUS.json. 441 (#1487) är mergad och driftsätts 12/12 före påslaget av `kravprov.aktiv`. Spärrarna `kravprov.aktiv`, `byggbarhet.aktiv` och `flodesprov.aktiv` är av till efter provet 11/12.
 
 ## Nästa steg och vem som äger det
 
-Plattformssteg (K0–K3, M*) hjälper alla projekt. **Projektspåren** (Mingle / Polymorphic) går parallellt; Zeus får inte vänta in det ena för att driva det andra (Tobias 2026-11-18).
-
-| Steg | Vad | Ägare | Väntar på | Klart när |
+| Projekt eller spår | Vad | Ägare | Väntar på | Klart när |
 |---|---|---|---|---|
-| K0 | Klart 2026-11-18. Kvittot för 326, 327, 328, 329 och 331 är mergat (#890). 330 och 333 är i drift (zeus-drift-godkand körning 69, 07:01 och 07:02 svensk tid); kvittot för dem är #893. #883 ("Bara natt och paus") är mergad | Claude | Inget | Uppfyllt: `schema_migrations` har 330 och 333, avläst med SELECT 2026-11-18 07:04 svensk tid |
-| K1 | Klart. Reservationsfil, test, planen i repot och den här sidan: mergade i #885. Styrdokumenten (`AGENTS.md`, `CLAUDE.md`, `docs/SAMARBETE.md`, ROLLER, PR-mall, ägarbesluten): mergade i #887 | Claude | Inget | testet fäller en oreserverad migration i ett negativt prov |
-| K2 | Startunderlaget: #884 (332) sparar fem korta svar och låter oberoende steg planeras — gäller **per projekt** (Mingle och Polymorphic var för sig) | Codex bygger, Claude granskar | Claude har granskat #884 (godkänd efter rättning 2026-11-18): Codex rättar och anger ny version, och provar 332 i en Supabase-gren. Frågan "Baslinjerapport saknas: Mingle" har ställts sju gånger; rättningen att den inte ställs igen efter ett ja bygger Claude lokalt, och den får sitt migrationsnummer reserverat i sin egen PR | `zeus_projektanalys` har minst 1 rad **per aktivt projekt som körs**, och inga nya tomma "Baslinjerapport saknas"-frågor efter ja |
-| K3 | Mandattillägg (334); sedan mandat **per projekt** genom mekanismen (Mingle enligt svaren 17/11; Polymorphic enligt sitt eget mandat när det finns) | Cursor bygger under Tobias ja (reservation `claude/mandat-tillagg-334`); verifiering+merge+drift enligt Tobias 2026-11-18 | [#894](https://github.com/Carneteg/Project-Zeus/pull/894): grön CI och Bugbot utan blockerare; merge och drift-ja (sha256 i DRIFT_JA); därefter Mingles mandat | `zeus_projekt_mandat_tillater` ger true för respektive projekts tillåtna handlingar efter drift och mandat-INSERT |
-| Mingle K4–K8 | Publicering, "Stöd Mingle", erbjudande, support, tidsbox — **utan** att Polymorphic måste vänta | Zeus / Claude / Codex enligt planen | Egna grindar och Tobias ja där BK-B/C kräver | Kedjelägets Mingle-kolumn flyttar steg |
-| Polymorphic K2–K8 | Fortsätt egen kedja: sparat startunderlag (samma K2-mekanism), lagning av rött test i projektrepot, nya byggorder när *Polymorphics* steg 3 finns — **utan** att Mingle måste ha levererat först | Cursor bygger (Tobias 2026-11-19); Zeus byggorder; Claude/Codex för plattformsstöd | Polymorphics egna hinder (rapport, test, exekverare), inte Mingles läge | `zeus_byggorder` får nya rader efter 7/11 när Polymorphics steg 3 är sparat; därefter publicering när mandat och exekverare tillåter |
-| M3/M4 | 335 (#888): Zeus prövar själv skrivmodeller med fungerande nyckel och frågar om nyckel bara när en nyckel verkligen saknas | Claude bygger, Codex granskar | Codex granskning av exakt slutversion; sedan Tobias drift-ja, bundet till filens sha256 | inga nya ägarfrågor i kategorin nyckel när en aktiv nyckel fungerar |
+| Alla tre | Första produktförslaget efter rättningen #1484 | Zeus; Claude kontrollerar | nästa förslagsuppdrag; Codex tar molnadaptern om 409 kvarstår | en rad i `zeus_produktforslag` |
+| Vatten | C8 färdigt; ordmatchningen i kvittot rättas | Claude | provet 11/12 (frysningen) | kvittot godkänner återställningen utan falsklarm |
+| Elpriskollen | Elpriskollen Pro som testfall för komplexa produkter | Zeus (projekt-vd) | provet 11/12; kravprov 435 på | förslag godkänt och första order byggd |
+| Pant | Publicering | Zeus | plan v3 är klar men ingen adress; orsaken inte avläst här | `zeus_projektbyggen.url` satt |
+| Steg 7 | Första erbjudandet med betallänk (Stripe testläge) | Zeus; Tobias för skarpt läge och nycklar | Tobias svar om erbjudandet är ett krav i Elpriskollen Pro | en rad i `zeus_projekt_erbjudanden` |
+| Zeus: 441 | Drift och sedan `kravprov.aktiv` på | Claude | 12/12 morgon, DRIFT_JA | 441 i `i_drift` och spärren på |
+| Beslutskön | Kortet "Skyddad merge: #1487" ligger kvar fast #1487 är mergad | Claude | — | kortet borta ur `zeus_beslutsko` |
 
-Därefter K4–K8 för Mingle **och** Polymorphics egna steg parallellt, plus spåret M1–M8. Ett steg är klart först när kriteriet går att läsa i databasen (R5).
-
-## Mingle: Tobias svar 2026-11-17
-
-Svaren på de fem frågorna i K2 ("Ja, rekommendationerna gäller", se [AGARBESLUT.md](AGARBESLUT.md)):
-
-1. Intäktsväg: donation via "Stöd Mingle" nu, och licens för arrangörer som nästa prov.
-2. Första leverans: "Stöd Mingle"-sidan.
-3. Mandat: publicera, marknadsföra organiskt och sälja. Förs in först när 334 är i drift.
-4. Väntelistan får samla e-postadresser.
-5. Tidsbox: två veckor, sedan beslut om Mingle. **Ersatt delvis 2026-11-18:** andra projekt (Polymorphic) väntar inte på den tidsboxen.
+Ett steg är klart först när kriteriet går att läsa i databasen (R5).
 
 ## Så läses tabellen om
 
-Bara SELECT, mot drift, en gång i veckan inför veckorapporten, där tabellen står först. Den som läser om skriver över tabellen ovan med datum och klockslag för avläsningen, och för Mingle och Polymorphic räknas rader per projekt (antal och senaste datum) i källorna nedan. Samma frågor varje gång. Projekten slås upp på namn i `board_projects`; vyn `zeus_projekt_status` ger en sammanställning per projekt.
+Bara SELECT, mot drift, en gång i veckan inför veckorapporten, där tabellen står först. Den som läser om skriver över tabellen ovan med datum och klockslag för avläsningen, och för varje aktivt leveransprojekt räknas rader per projekt (antal och senaste datum) i källorna nedan. Samma frågor varje gång. Projekten slås upp på namn i `board_projects`; vyn `zeus_projekt_status` ger en sammanställning per projekt.
 
 | Steg | Källa |
 |---|---|

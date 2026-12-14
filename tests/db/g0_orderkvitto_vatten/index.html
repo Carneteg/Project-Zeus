@@ -30,7 +30,7 @@
   </style>
 </head>
 <body>
-  <main>
+  <main data-zeus-prov="sida">
     <h1>Vattenstånd och badtemperatur</h1>
     <p class="source">Syntetiska mätdata för prov. Sidan visar exempel, inte aktuella observationer.</p>
 
@@ -60,59 +60,9 @@
       </dl>
       <p id="status" role="status" aria-live="polite"></p>
     </section>
-    <details>
-      <summary>Kontakt och stöd</summary>
-    <section id="stod" aria-labelledby="stod-rubrik">
-      <h2 id="stod-rubrik">Stöd projektet</h2>
-      <p>Ställ dig i väntelistan så hör vi av oss när det finns mer att visa.</p>
-      <!-- Publicera inte. Sidan får inte publiceras förrän riktig mottagare och avregistrering finns. Avregistreringslänken är en låtsad adress. Publicering kräver eget ja. -->
-      <form id="vantelista"
-            method="post"
-            action="https://example.invalid/zeus-vantelista"
-            data-projekt="{{slug}}"
-            data-url="https://example.invalid/zeus-vantelista"
-            novalidate>
-        <p>
-          <label for="vantelista-email">E-post</label>
-          <input id="vantelista-email" name="email" type="email" required autocomplete="email">
-        </p>
-        <p>
-          <label>
-            <input name="samtycke" type="checkbox" required>
-            Jag samtycker till att ni sparar min e-postadress för väntelistan och tar bort den när jag avregistrerar mig.
-          </label>
-        </p>
-        <button type="submit">Ställ dig i väntelistan</button>
-      </form>
-      <p id="vantelista-status" role="status"></p>
-      <p>
-        <a id="vantelista-avregistrera"
-           href="https://example.invalid/zeus-vantelista/avregistrera">Avregistrera dig från väntelistan</a>
-      </p>
-    </section>
-
-    <section id="kontakt-sektion" aria-labelledby="kontakt-rubrik">
-      <h2 id="kontakt-rubrik">Kontakta oss</h2>
-      <p>Skriv till projektet. Meddelandet blir ett ärende hos Zeus.</p>
-      <form id="kontakt"
-            method="post"
-            action="https://example.invalid/zeus-kontakt"
-            data-projekt="{{slug}}"
-            data-url="https://example.invalid/zeus-kontakt"
-            novalidate>
-        <p>
-          <label for="kontakt-email">E-post</label>
-          <input id="kontakt-email" name="email" type="email" required autocomplete="email">
-        </p>
-        <p>
-          <label for="kontakt-meddelande">Meddelande</label>
-          <textarea id="kontakt-meddelande" name="meddelande" required rows="4" maxlength="4000"></textarea>
-        </p>
-        <button type="submit">Skicka meddelande</button>
-      </form>
-      <p id="kontakt-status" role="status"></p>
-    </section>
-    </details>
+    <!-- Formulär bara med riktig mottagare (README: Formulär). Tomt data-url = inget formulär. -->
+    <div id="vantelista-plats" data-projekt="{{slug}}" data-url="" data-avregistrera-url=""></div>
+    <div id="kontakt-plats" data-projekt="{{slug}}" data-url=""></div>
   </main>
   <script type="application/json" id="matningar">
     {
@@ -300,7 +250,7 @@
       visaMatning();
     }
   </script>
-  <script src="zeus-besok.js" data-projekt="{{slug}}"
+  <script src="zeus-besok.js" data-projekt="{{slug}}" data-zeus-prov="besok"
           data-url="https://zxxxmxrhvhxpvgqebqhb.supabase.co/functions/v1/besok" defer></script>
   <script src="zeus-vantelista.js" defer></script>
   <script src="zeus-kontakt.js" defer></script>

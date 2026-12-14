@@ -12,18 +12,30 @@ const udd=(a,b)=>{
 };
 const rollkod=udd('// ---------- v3: Company map','// ---------- v3:');
 const vyskod=udd('// ---------- v3: beslutsunderlag','// ---------- v3: start');
+const notiskod=udd('// Projektets olästa notiser','// ---------- v3: paritet C etapp B');
 const ruttskod=udd('// ---------- v3: rutter','let valtProjekt=null;');
 const U=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const P=U(1),G=U(2),D=U(3),tid='2026-12-01T10:00:00Z';
 const esc=s=>String(s??'').replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
 const har=(s,v)=>assert(s.includes(v),v);
 const saknar=(s,v)=>assert(!s.includes(v),'Läckte eller antog: '+v);
-const k={esc,console,BYGGDA:{},tid:v=>v,document:{hidden:false,addEventListener(){}},
+const k={esc,console,LASRYTM:{BAKGRUND_MS:300000},lasSlinga:()=>{},BYGGDA:{},tid:v=>v,document:{hidden:false,addEventListener(){}},
  UUID_RE:/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
  schemaCheck:()=>true,V3_SCHEMAS:{handelse:{}},apAgarklass:()=>true,
  $:()=>({hidden:false}),aktuellRutt:{id:'projektsida'},inloggadId:U(9),omritning:null};
 vm.createContext(k);
-vm.runInContext(rollkod+'\n'+vyskod+'\n'+ruttskod,k);
+vm.runInContext(rollkod+'\n'+vyskod+'\n'+ruttskod+'\nconst PF_UUID=UUID_RE;\n'+notiskod,k);
+k.notisProv=[
+ {project_id:P,typ:'forslag_klart',ref_id:D,text:'Förslag <för P>'},
+ {project_id:G,typ:'fraga',text:'Grannprojektets fråga'}
+];
+vm.runInContext('agarNotiserAgare=inloggadId;agarNotiserData=notisProv;',k);
+const notiser=k.agarProjektNotiserYta(P);
+har(notiser,'1 oläst · 1 förslag eller fråga');
+har(notiser,'href="#projekt/'+P+'/forslag/'+D+'"');
+har(notiser,'&lt;för P&gt;');
+saknar(notiser,'Grannprojektets fråga');
+har(k.agarProjektNotiserYta(G),'Grannprojektets fråga');
 
 assert.equal(k.tolkaHash('#projektsida/'+P).projekt,P);
 assert.equal(k.tolkaHash('#projektsida/'+P+'/team/qa').detalj.id,'qa');

@@ -1,0 +1,16 @@
+{
+  "id": "claude-agarbeslut-forslagspanel-20261212",
+  "vad": "För in Tobias ägarbeslut 2026-12-10 om förslagspanelen (idékö 48) ordagrant i AGARBESLUT.md. Ingen kod, ingen migration.",
+  "kedjesteg": "styrning (ägarbeslut)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/AGARBESLUT.md (ett nytt avsnitt överst), docs/zeus/reservationer/uppdrag/claude-agarbeslut-forslagspanel-20261212.json (egen rad)",
+  "klart": "PR mergad av Tobias (styrfil).",
+  "beroenden": [],
+  "kraver_tobias": "Ja: merge, eftersom AGARBESLUT.md är en styrfil.",
+  "lage": "Öppnad 2026-12-12 vid byggstarten för förslagspanelen.",
+  "gren": "claude/agarbeslut-forslagspanel-20261212",
+  "pr": null
+}

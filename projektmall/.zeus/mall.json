@@ -1,4 +1,11 @@
 {
-  "schema": 1,
-  "mall": 1
+  "schema": 2,
+  "mall": "statisk",
+  "version": 2,
+  "prov": {
+    "sida": "alltid",
+    "besok": "alltid",
+    "vantelista": "villkor",
+    "kontakt": "villkor"
+  }
 }

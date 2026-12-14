@@ -1,6 +1,6 @@
 # Riskbaserad kvalitetsmodell
 
-Ägarbeslut [#681](https://github.com/Carneteg/Project-Zeus/issues/681), 9 november 2026. Gäller Project-Zeus och projekt som Zeus utvecklar. Ersätter generellt obligatoriskt oberoende AI-ACK i äldre instruktioner, samordningsregler och granskningsrutiner. AI-granskning är frivillig. Otillgänglig granskare är ingen blockerare. Intern verifiering får användas och får aldrig kallas oberoende.
+[Ägarbeslut #681, 9 november 2026](https://github.com/Carneteg/Project-Zeus/issues/681) är den historiska grunden för riskklassning och kvalitetsbevis. De tidigare formuleringarna om frivillig AI-granskning och otillgänglig granskare är inte aktiva undantag. Följ aktuell kanon i [AGENTS.md](../../AGENTS.md) och [AUTONOMI.md](AUTONOMI.md) för fristående granskning, exakt revision, CI och mandat. Intern verifiering får aldrig kallas oberoende.
 
 ## Kvalitetsrisk och mandat är separata
 
@@ -31,7 +31,7 @@ Ingen automatisk merge, aktivering, produktionsmigration eller budgethöjning f�
 
 ## Samordning och rapportering
 
-Från 2026-11-17 samordnar Claude Code, och granskarens GODKÄNN krävs före merge enligt [`AGENTS.md`](../../AGENTS.md) ("Gällande ordning från 2026-11-17") och [`AUTONOMI.md`](AUTONOMI.md) ("Merge som BK-A"); meningen "Codex samordnar" som stod här är historik. En skrivägare per fil. Redovisa vilka modeller som faktiskt arbetat, exakt commit, tester och kostnad som faktisk/reserverad/uppskattad/okänd. Separat AI-review får beställas för verkligt behov, inom budget, men inte bli en dold generell leveransspärr. Redovisa byggt, testat, mergat, driftsatt och verifierat var för sig. Återanvänd giltiga ägarbeslut och bevara deras head/scope och nej-svar.
+Bemanning och granskning följer den gällande ordningen i [AGENTS.md](../../AGENTS.md), [ROLLER.md](ROLLER.md) och [AUTONOMI.md](AUTONOMI.md). Den tidigare samordningstexten från 17 november är historik. En skrivägare per fil. Redovisa vilka modeller som faktiskt arbetat, exakt commit, tester och kostnad som faktisk/reserverad/uppskattad/okänd. Frivilliga extra granskningar ändrar inte obligatoriska grindar. Redovisa byggt, testat, mergat, driftsatt och verifierat var för sig. Återanvänd giltiga ägarbeslut och bevara deras head, omfattning och nej-svar.
 
 ## Intern verifiering i befintlig leveransbindning
 

@@ -1,10 +1,8 @@
 """Återspela reservgranskningens PR-underlag i lokala Git-repon, utan anrop till en modell."""
 import re
 import unittest
-from unittest import mock
 
 from cloud import projektbygge as pb
-from cloud import projektpr as pp
 from cloud import test_projektpr as fixture
 
 
@@ -18,11 +16,9 @@ class Reservgranskning(unittest.TestCase):
         self.journal = pb.journal_path(order)
 
     def kor(self, bygg, gh, *, prov=None, **orderfalt):
-        run_order = pp.run_order
-        with mock.patch.object(pp, 'run_order', side_effect=lambda *a, **k: run_order(*a, **k, prov=prov)):
-            return self.flode.kor(bygg, gh, granskare=None, rad=True,
-                                  familjer=lambda: ['anthropic', 'openai', 'xiaomi_mimo'],
-                                  granskarens_modell='openai/gpt-6.1-sol', **orderfalt)
+        return self.flode.kor(bygg, gh, granskare=None, rad=True, prov=prov,
+                              familjer=lambda: ['anthropic', 'openai', 'xiaomi_mimo'],
+                              granskarens_modell='openai/gpt-6.1-sol', **orderfalt)
 
     def test_endast_orderunika_bilagor_anges_och_hela_diffen_granskas(self):
         annan_order = 'docs/zeus/orders/11111111-2222-4333-8444-555555555555.md'

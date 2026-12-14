@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/rpc/zeus_byggplan_sparra.response.v1.json",
+  "title": "RPC zeus_byggplan_sparra(): svar",
+  "description": "Identitet och verifierad status för den spärrade planen.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "plan_id",
+    "project_id",
+    "status",
+    "redan_sparrad",
+    "ordrar_planerade",
+    "ordrar_pagar",
+    "not"
+  ],
+  "properties": {
+    "plan_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "status": {
+      "const": "sparrad"
+    },
+    "redan_sparrad": {
+      "type": "boolean"
+    },
+    "ordrar_planerade": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ordrar_pagar": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "not": {
+      "type": "string"
+    }
+  }
+}

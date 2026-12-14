@@ -1,0 +1,9 @@
+# Orderprov i en provisionerad projektmall
+
+Vattenprojektets interna skelettorder `6bdd31ef` stannade på orderfilen. #1327 rättade generatorn i `79ea7ef7`. Både vanlig och importerad byggkörning skriver arbetskopians `ORDER.md` med `order_md`. Den förkortade importtexten används i PR-beskrivningen och, när projektet har valt det, i en orderunik bilaga. [Byggjobb](https://github.com/Carneteg/Project-Zeus/actions/runs/47316913792/job/144986208269) · [Landad rättning](https://github.com/Carneteg/Project-Zeus/pull/1327)
+
+På `main` i `6d4f9bdc` klarade båda arbetskopiorna 41/41 mallprov med vattenorderns data och den provisionerade mallens källrevision `c0d2ad63`. Mallens läsare tillät de två beställda sökvägarna och nekade fyra övriga. Lokala korsprov på #1295 i `c37acf33` gav 14/14 för statisk, 15/15 för Vercel API och 12/12 för Supabase-app på båda byggvägarna. Där flyttades det gemensamma orderprovet mellan två JavaScript-filer, vilket fick #1327:s Python-prov att felaktigt underkänna mallen. [Mallrevision](https://github.com/Carneteg/Project-Zeus/pull/1295/commits/c37acf337c388f8e299dd95fec6a9362da4eca3a)
+
+Codex äger `codex/g0-orderfil-sokvagar`, med Claude som reserv. Kör `python3 -m unittest cloud.test_projektbygge.Ordern` på aktuell revision. Python kontrollerar det äldre textformatet. Integrationsprovet skriver en genererad rotfil i den provisionerade mallen, kör dess Node-prov och kontrollerar exakt vilka filer läsaren tillåter. Fristående granskning, ordinarie CI och ett eventuellt nytt arbetskvitto från vattenprojektet följs var för sig. [#1326](https://github.com/Carneteg/Project-Zeus/pull/1326) · [Reservation](https://github.com/Carneteg/Project-Zeus/issues/143#issuecomment-7409509218)
+
+Den 3 december kl. 15.09 UTC var 16 av portföljens 44 byggorder godkända på första försöket. [Daterad avläsning](codex-elpriskollen-k3-dygnsfel.md)

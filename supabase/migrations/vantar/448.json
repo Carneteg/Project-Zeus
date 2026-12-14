@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Idékö 51 efter 433. Kontrollerar källan för sju funktioner i 196, 208, 339 och 433 och ändrar deras beteende vid planstopp, saknad plats och notisskrivning. Förslagsstopp ger informationsärenden per projekt. Ingen ändring av befintliga data, API-rättigheter eller spärrinställningar. select * from zeus_selftest_forslagsstopp_448(); väntat 2/2. Återställ i supabase/rollback/448_forslagsstopp.sql före eventuell återställning av 433. Befintliga meddelanden och ärenden bevaras."
+}

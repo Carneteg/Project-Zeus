@@ -34,6 +34,7 @@
     "zeus_utskick_pausa": "rpc/zeus_utskick_pausa.args.schema.json",
     "zeus_utskick_svar_hanterad": "rpc/zeus_utskick_svar_hanterad.args.schema.json",
     "zeus_projekt_pausa": "rpc/zeus_projekt_pausa.args.schema.json",
+    "zeus_byggplan_sparra": "rpc/zeus_byggplan_sparra.args.schema.json",
     "zeus_projekt_hoj_budget": "rpc/zeus_projekt_hoj_budget.args.schema.json",
     "zeus_projekt_satt_scope": "rpc/zeus_projekt_satt_scope.args.schema.json",
     "zeus_projekt_satt_produktkrav": "rpc/zeus_projekt_satt_produktkrav.args.schema.json",
@@ -96,7 +97,10 @@
     "zeus_modellanslutningar_lista": null,
     "zeus_modellanslutning_atgard": "rpc/zeus_modellanslutning_atgard.args.schema.json",
     "zeus_baslinje_kostnad_332": "rpc/zeus_baslinje_kostnad_332.args.schema.json",
-    "zeus_projektmandat_tillagg_lagg": "rpc/zeus_projektmandat_tillagg_lagg.args.schema.json"
+    "zeus_projektmandat_tillagg_lagg": "rpc/zeus_projektmandat_tillagg_lagg.args.schema.json",
+    "zeus_produktforslag_svara": "rpc/zeus_produktforslag_svara.args.schema.json",
+    "zeus_produktforslag_fraga_svara": "rpc/zeus_produktforslag_fraga_svara.args.schema.json",
+    "zeus_agarnotis_last": "rpc/zeus_agarnotis_last.args.schema.json"
   },
   "functions": {
     "nyckelkontroll": "nyckelkontroll/request.schema.json",
@@ -212,7 +216,11 @@
     "zeus_byggplaner",
     "zeus_pagar_nu",
     "zeus_sjalvstandighet_dygn",
-    "zeus_projekt_leveranskvitton"
+    "zeus_projekt_leveranskvitton",
+    "zeus_produktforslag",
+    "zeus_produktforslag_fraga",
+    "zeus_agarnotis",
+    "zeus_forslagspanel_fynd_450"
   ],
   "forbidden": [
     "zeus_secrets",

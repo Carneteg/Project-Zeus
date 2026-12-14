@@ -66,6 +66,7 @@ CHECKSUMS = {
     "rpc/zeus_kanvas_angra.response.schema.json": "a94c29498bcd6ba5bbf5d8e38e77e924e427ab04675c21aef24e9ef247e76244",
     "rpc/zeus_kanvas_angra.args.schema.json": "edffd26c6f27f2f9638527190e7404448b2381ad70843d80644bc35e5429f5d9",
     "rpc/zeus_agarbeslut_svara.args.schema.json": "e44a63ad25fff91bd66dc44596241b646f5bd547641402d78a3461099d5d057a",
+    "rpc/zeus_agarlage.response.schema.json": "7630373ea21ebf1f1a5e9583a645670e9fe9ddc4b97c3885e89de445a4d12318",
     "rpc/zeus_budget_besluta.args.schema.json": "818dde92278144021132f938f5527a273e58e572a8fe7924986eea17100ceb6d",
     "rpc/zeus_budget_sank.args.schema.json": "d00e08abccb363a1b94f24402b93da468fbde43505d8ed94b280ef07bf164c57",
     "rpc/zeus_projekt_lagg_till.args.schema.json": "2acb31d26b8c9fb987299a2d383fa4c7814798e93782d1830751ab8fb2f19fbe",
@@ -120,7 +121,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "5258a02c193a32dd970c1f3e7168b1d4d9c52307b55b6b8cb9b39b593ca66796",
+    "installningar.json": "1c9c5ed78fa4b53f72368a65536a846a0474d49db7d8f9b6c275b5854f88d930",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -227,6 +228,11 @@ CHECKSUMS = {
     "rpc/zeus_utskick_granska.args.schema.json": "8cc2b9bf666aaf1b18a23a26e08f0c62514000de2770218e578d1e6a018f0ade",
     "rpc/zeus_utskick_granska.response.schema.json": "4c4860524c91254df28a5bcf1945ce2d3d88343fe6092edbbdb2605be073393d",
     "rpc/zeus_utskick_pausa.args.schema.json": "674783255d6efa9eb6dfdce7a9728446d32aa56e8e4cc8cf0cac9506050d0231",
+    "rpc/zeus_produktforslag_svara.args.schema.json": "6aa985d178dc25ec88d9a851378e7ac293634da35a2ac4c8a6e26062632d56f1",
+    "rpc/zeus_produktforslag_svara.response.schema.json": "bd4672cfc676198f1d1b3d919641a316f21f347173248edc14c70c3e01c4a507",
+    "rpc/zeus_produktforslag_fraga_svara.args.schema.json": "43c65ce7db9d1fff8dc7033b50965d36f715dff2eeb0361cadd8ed10e41bc85c",
+    "rpc/zeus_produktforslag_fraga_svara.response.schema.json": "1956074ffd3786f08fc5dd481c59868f6b615df496d100e46500b9e51707e61a",
+    "rpc/zeus_agarnotis_last.args.schema.json": "9677de1fc9d0546bab92956776106aea8809f520a3542d76435557b6fc1c8bd7",
     "rpc/zeus_utskick_pausa.response.schema.json": "ed56f41761435f3eb5f3913532de90aff76b964b57155158fa9db6695013e8ed",
     "rpc/zeus_utskick_svar_hanterad.args.schema.json": "99d5768be799938cd6ef3c45800b03ce196eeff6785076f48ec1d23969929df5",
     "rpc/zeus_utskick_svar_hanterad.response.schema.json": "158f164034a6724ea3b3e119a7b105e74327703839b437c260dae4c5f7a2b6a5",
@@ -269,7 +275,9 @@ CHECKSUMS = {
     "rpc/zeus_modell_budget_satt.args.schema.json": "d3a8c08c4664d0478bd9e942e36b62cab618d10fd385f5e5b3403e325943fe71",
     "rpc/zeus_modell_budget_satt.response.schema.json": "9192c093c7eb1e4bb82e174c8b813bd7d265406d584b63faf0e8ded006774285",
     "views/zeus_modell_budget_status.row.schema.json": "0679c3141a2203a8c7613eb6b2494db54545d88c12796beca9b8a881d27ff5ad",
-    "sites-access.json": "f0e4851a513b30c8f5d837b62fd64f9b5b2aa7dd38a6a31df5ce229747530059",
+    "sites-access.json": "fc22527cca2f3c5d7b45b5ec2219153a1745c793e41ba8021fb748a2e5ac67d4",
+    "rpc/zeus_byggplan_sparra.args.schema.json": "bd4fa245b110689724cc957b713affe289e55569284334aa5f322d2c0c89bdb2",
+    "rpc/zeus_byggplan_sparra.response.schema.json": "0edc13466cfa244d5119467c05f7a41341b2def72bb3cfc5a9dac1e03555f4bb",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
     "storage/zeus-projektfiler.json": "df3802be5792fe94066be8d6c6620912bed29bf483df65a9503be02fd0bd8140",
     "zeus-dialog/error.schema.json": "3f47102ec9b9c0444b8367e36939d8feed891ce46ca327bb546629b55beef2c2",
@@ -540,7 +548,7 @@ class Databasen(unittest.TestCase):
         sig = None
         for path in sorted(MIGRATIONS.glob("*.sql")):
             text = path.read_text(encoding="utf-8")
-            for m in re.finditer(rf"create\s+or\s+replace\s+function\s+(?:public\.)?{name}\s*\((.*?)\)\s*returns",
+            for m in re.finditer(rf"create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?{name}\s*\((.*?)\)\s*returns",
                                  text, re.S | re.I):
                 sig = m.group(1)
         return sig
@@ -1734,7 +1742,8 @@ class Installningar(unittest.TestCase):
                 "migration 225", "migration 227", "migration 229", "migration 230", "migration 250", "migration 251",
                 "migration 252", "migration 240", "migration 261", "migration 262", "migration 286", "migration 306",
                 "migration 335", "migration 341", "migration 343", "migration 363", "migration 364", "migration 377",
-                "migration 403",
+                "migration 403", "migration 415", "migration 416", "migration 417", "migration 428", "migration 431", "migration 436",
+                "migration 434", "migration 435", "migration 437", "migration 443", "migration 444", "migration 450",
             ))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
@@ -1814,7 +1823,12 @@ class Rattigheter(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        status = json.loads((MIGRATIONS / "STATUS.json").read_text(encoding="utf-8"))
+        # STATUS.json plus de väntande filerna i supabase/migrations/vantar (scripts/migrationsstatus.py).
+        import sys
+        sys.path.insert(0, str(REPO / "scripts"))
+        import migrationsstatus
+        status = migrationsstatus.las(REPO)
+        cls.vantar = migrationsstatus.vantande_filer(REPO)
         cls.i_drift = set(status["i_drift"])
         cls.ej_i_drift = set(status["ej_i_drift"])
         cls.files = {p.name[:3]: p.read_text(encoding="utf-8") for p in sorted(MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql"))}
@@ -1859,7 +1873,11 @@ class Rattigheter(unittest.TestCase):
 
     def test_every_migration_from_033_has_a_status(self):
         unknown = sorted(n for n in self.files if n >= "033" and n not in self.i_drift | self.ej_i_drift)
-        self.assertEqual(unknown, [], "migration saknas i supabase/migrations/STATUS.json")
+        self.assertEqual(unknown, [], "migration saknas i supabase/migrations/STATUS.json och i supabase/migrations/vantar")
+
+    def test_varje_vantande_fil_har_sin_migration(self):
+        """supabase/migrations/vantar/NNN.json bara för ett nummer som har filen NNN_*.sql."""
+        self.assertEqual(sorted(n for n in self.vantar if n not in self.files), [])
 
     def test_secret_vaxel_and_guard_functions_closed_for_browser_roles(self):
         """Ingen funktion som läser hemligheter, ingen zeus_vaxel_*/zeus_edge_*
@@ -2048,11 +2066,12 @@ class Instruktionsfilerna(unittest.TestCase):
     """Filerna som molnexekveraren läser (granskningen B3, 2026-10-12): korta
     nog och bara om Zeus (isoleringen i spec 3)."""
 
-    FILER = ("docs/SAMARBETE.md", "CLAUDE.md", "docs/LESSONS.md", "docs/BOARD_OS.md", "docs/ROADMAP.md", "docs/TODO.md")
+    FILER = ("docs/SAMARBETE.md", "CLAUDE.md", "docs/LESSONS.md", "docs/ROADMAP.md", "docs/TODO.md")
+    # docs/BOARD_OS.md ligger sedan 2026-12-10 i Carneteg/Zeus-private (Tobias beslut) och prövas inte här.
 
     def test_samarbete_is_well_below_the_cloud_limit(self):
         size = len((REPO / "docs" / "SAMARBETE.md").read_text(encoding="utf-8"))
-        self.assertLess(size, 60000, "SAMARBETE.md är för lång: flytta hela dagar till docs/samarbete/arkiv/")
+        self.assertLess(size, 60000, "SAMARBETE.md är för lång: flytta hela dagar till docs/samarbete/arkiv/ i Carneteg/Zeus-private")
 
     def test_no_notes_from_other_projects(self):
         for rel in self.FILER:
