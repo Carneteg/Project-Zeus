@@ -221,6 +221,7 @@ class Migration427(unittest.TestCase):
                                capture_output=True, text=True, check=True).stdout.split()
         nr = [r.rsplit("/", 1)[-1][:3] for r in rader]
         self.assertLess(nr.index("424"), nr.index("427"))
+        self.assertLess(nr.index("427"), nr.index("447"))
         self.assertLess(nr.index("407"), nr.index("424"))
 
     def test_status_med_sha256_och_advisors(self):

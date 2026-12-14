@@ -319,6 +319,7 @@ kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att d�
 - **"The board" ≠ Board OS (binding, 2026-10-11).** "The board" is a separate project in the owner's Claude chat that also holds unrelated material; Board OS is Zeus's database-governed board. The owner asked to connect The board to Zeus, then made clear the two are different and must not be mixed. I first proposed syncing this repo's docs into The board via GitHub — wrong: that would have put Zeus content into a project holding other things, exactly what the private-project rule forbids. Settled design: a manual one-way lock. Owner-picked, Zeus-relevant memos go The board → `docs/styrelsemote/` marked "Källa: The board (ägarens underlag)"; they are input, never a Board OS decision, and authorize nothing. Nothing goes Zeus → The board automatically. Before proposing any link between two of the owner's projects, ask what else lives in each. (2026-10-11)
 
 ## Environment constraints (learned the hard way)
+- 2026-12-13 (#1530, b45ae8fe, kommentar 7676664107). Pröva 447 direkt efter 427 på dess isolerade bas. Kör även de självtester vars kontrollsummor ändras.
 
 - The Claude GitHub App cannot create repositories (403). The user creates the repo on github.com (private, empty — no README init); Claude then connects it via add_repo and pushes. (2026-08-22)
 - A new Supabase project in this org costs 10 USD/month — always confirm cost with the user before creating one. Dedicated project chosen deliberately: the service role key on the PC can then only reach agent data. Project: `desktop-agent`, ref `zxxxmxrhvhxpvgqebqhb`, eu-north-1. (2026-08-22)
@@ -386,6 +387,7 @@ kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att d�
 - Social-platform automation (e.g. Instagram) violates most platforms' ToS and automated actions risk account bans/shutdown. Research + strategy + drafting are safe; automated posting/following/liking is not. Always say this plainly.
 
 ## New lessons
+- 2026-12-13 (#1529, 26fb75f6, kommentar 7676663934). Kör 448 efter 433 i samma slutprov. Kontrollera även att 433:s beteende består och att återställningen ger samma schema.
 - Renodlingen (1c2ab23) tog bort blocket som satte run_model/run_effort i run_task men lämnade användningarna kvar. NameError i except-grenen dödade workern vid varje uppdrag; inget test körde run_task. Nu: modellen sätts för alla körningar, huvudloopen fångar fel per uppdrag, RunTaskEndToEnd-testet kör run_task med stubbad agent, och recover_interrupted_tasks lägger tillbaka ett avbrutet uppdrag en gång. Kör pyflakes på worker/agent/safety efter varje större borttagning. (2026-10-11)
 
 - SECURITY HOLE found in first live run_shell task (2026-08-22): the agent
@@ -1427,6 +1429,14 @@ Tobias bad om "det som är värdefullt" ur fem öppna agent-skillpaket. Två av 
 
 `produktforslag.aktiv` slogs på 9/12, och förslagsuppdragen föll sedan 12 av 12 gånger av två olika orsaker. Den första var att molnadaptern inte kände igen rollhuvudet och därför gav Zeus-avgränsningen (#1484). Den andra var att modellen letade efter ett leveransverktyg som inte finns (#1495). Varje orsak hittades först efter flera misslyckade försök i drift, och Växeln valde samma modell igen trots verifierarens nej. Regel: en ny uppdragstyp (huvud, roll eller `*.aktiv`) provas före påslag. Prompten byggs i CI som i drift, och ett anrop mot en billig modell ska klara samma verifierare och svarsläsare. Samma felorsak två gånger i rad stoppar uppdragstypen och blir ett ärende; den körs inte igen blint. Plan: H7 och H1 i `docs/zeus/HARNESS-PLAN.md`.
 
+## 2026-12-13 – Projektgränser i planeringsmål (#1540)
+
+Pröva två projekt med egna markörer även i den kapade omplaneringen. Ett prov som väntar sig ett annat projekts markör kan låsa fast en läcka. Kontrollera både direkta anropsrättigheter och varje självtest som låser en ändrad funktions källa. Kör nattprovets, G0:s och slutprovets skilda installationsordningar.
+
 ## 2026-12-11 — Ett rolluppdrag behöver veta hur det levererar, inte bara vilket projekt det gäller
 
 Efter #1484 fick 433:s förslagsuppdrag rätt projektavgränsning men vägrade ändå tre gånger (Pant 10/12 22:10–22:35 UTC): "inget produktförslag-verktyg, leverera via uppdragets verktyg". Avgränsningens ord "uppdragets verktyg" fick billiga modeller att leta efter ett verktyg som inte finns; 415 läser svaret ur finish_task:s sammanfattning. Regel: ett uppdrag vars svar databasen läser ur sammanfattningen ska säga det uttryckligen i sin avgränsning (`cloud_runtime.ROLL_BESKED`), och beskedet ska vara rollneutralt: QA:s och supportens regler för saknade uppgifter ("kan_ej_provas", "jag tar reda på det") får inte överskridas av en allmän uppmaning att anta. CI-fälla samma natt: databaskedjan föll först på 343:s fönster 00:00–00:20 UTC och vid omkörningen på 425:s fönster 02:00–02:45 UTC; starta inte en kedja kring midnatt UTC.
+
+## 2026-12-13 – OMPLANERA (#1526, kommentar 7676663687, 0b5c58f)
+
+Pröva även att en profil tillkommer efter godkännandet. Vid delbyte avgör den låsta planens steg kravet. Nya planförslag prövas separat.

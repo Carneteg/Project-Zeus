@@ -539,6 +539,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 427 (omplaneringen efter byggarens stopp för projekt med baslinje; ingen fråga till ägaren om byggarens stopp) kräver
   # 424 och prövas på en egen driftlik bas med 419 och 424 i slutprovet (tests/db/omplanering_baslinje_427.sh).
   if [ "$(basename "$f")" = "427_omplanering_baslinje.sql" ]; then continue; fi
+  # 447 förutsätter 427 och provas efter den i omplanering_baslinje_427.sh.
+  if [ "$(basename "$f")" = "447_baslinje_nekad.sql" ]; then continue; fi
   # 428 (dygnstaket delat i byggplanernas och looparnas pott) ersätter 363:s zeus_kritisk_kvar och spärr, och 363 finns
   # inte i basen; prövas på en egen driftlik bas med 363 i slutprovet (tests/db/kritisk_pottar_428.sh).
   if [ "$(basename "$f")" = "428_kritisk_pottar.sql" ]; then continue; fi
@@ -560,6 +562,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 433 (produktförslaget före nästa plan; Zeus godkänner en plan som följer förslaget) kräver 415, 426 och 431 och
   # prövas på en egen driftlik bas med dem i slutprovet (tests/db/produktforslag_433.sh).
   if [ "$(basename "$f")" = "433_produktforslag_fore_plan.sql" ]; then continue; fi
+  # 448 förutsätter 433 och provas efter den i produktforslag_433.sh.
+  if [ "$(basename "$f")" = "448_forslagsstopp.sql" ]; then continue; fi
   # 430 (rolluppdrag i klassen granska får en behörig modell) bygger på 415 och prövas på en egen driftlik bas i
   # slutprovet (tests/db/granska_roller_430.sh).
   if [ "$(basename "$f")" = "430_granska_roller.sql" ]; then continue; fi
@@ -583,6 +587,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 450 (förslagspanelen i skuggläge) kräver 415, 431, 444 och 449 och prövas på samma driftlika bas i slutprovet
   # (tests/db/forslagspanel_450.sh).
   if [ "$(basename "$f")" = "450_forslagspanel_skugga.sql" ]; then continue; fi
+  # 456 kräver 425–427 och 440. Provas i slutprovet rolltexter_452.sh.
+  if [ "$(basename "$f")" = "456_projektlardomar.sql" ]; then continue; fi
   # 452 (rolltexterna, H5) byter källor i 415, 416 och 433, som basen inte har, och prövas på 433:s driftlika bas i
   # slutprovet (tests/db/rolltexter_452.sh).
   if [ "$(basename "$f")" = "452_rolltexter.sql" ]; then continue; fi

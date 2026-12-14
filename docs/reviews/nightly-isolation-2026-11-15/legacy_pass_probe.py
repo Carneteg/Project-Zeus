@@ -267,6 +267,10 @@ def main():
                 # its top; it is tested on its own production-shaped base (tests/db/kritisk_pottar_428.sh). It only splits
                 # 363's daily Opus cap into a build-plan pot and a loop pot, not the three legacy consumers measured here.
                 continue
+            if number == 447:
+                # 447 requires 399 and 427, which are absent here. It does not change the three legacy readers.
+                # Exercise it after 427 on the isolated base in tests/db/omplanering_baslinje_427.sh.
+                continue
             if number == 427:
                 # 427 requires 424 (skipped below) and checks the md5 of 367's replanning, 339's handling, the baseline gate
                 # and two self-tests at its top; it is tested on its own production-shaped base
@@ -339,6 +343,10 @@ def main():
                 # table, view, diagnosis and a ten-minute sweep, not the three legacy consumers measured here. It is tested
                 # on its own production-shaped base (tests/db/stillestand_434.sh).
                 continue
+            if number == 448:
+                # 448 replaces functions from 433, which is absent here. It does not change the three legacy readers.
+                # Exercise it after 433 on the isolated base in tests/db/produktforslag_433.sh.
+                continue
             if number == 433:
                 # 433 (the product proposal before the next plan) requires 415, 426 and 431 (skipped above), so its check
                 # at the top stops in this probe. It only adds triggers for the planning task, the owner's plan card and
@@ -373,6 +381,10 @@ def main():
                 # 450 (the proposal panel in shadow mode) requires 415, 431, 444 and 449, so its check at the top
                 # stops here. It does not touch the three legacy consumers measured here. It is tested on the same
                 # base (tests/db/forslagspanel_450.sh).
+                continue
+            if number == 456:
+                # The planning chain (425-427 and 440) is absent here. 456 does not touch the legacy readers.
+                # Exercise project isolation on the complete planning base in tests/db/rolltexter_452.sh.
                 continue
             if number == 452:
                 # 452 (role texts that say what the mechanism does) checks the md5 of 415's, 416's and 433's role

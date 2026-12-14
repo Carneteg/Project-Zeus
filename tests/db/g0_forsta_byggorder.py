@@ -139,6 +139,15 @@ def prove_in_clone(original, fixture, github, plan, directory):
         assert db.json("""select to_jsonb(current_database()=:'name' and inet_server_addr() is null
 and current_setting('zeus.g0_fixture',true)='local-only' and to_regclass('supabase_migrations.schema_migrations') is null);""",
                        name=PROBE)
+        # 383 är nu installerad i den här klonen. Lägg på 456 i rätt ordning,
+        # utan att ändra moderklonens separata 383-återställningsprov.
+        m456 = Path(__file__).with_name("g0_orderkvitto_456.sql")
+        if m456.exists():
+            db.execute("begin;\n" + m456.read_text() + "\ncommit;")
+            assert db.json("select to_jsonb(count(*)=4 and bool_and(ok)) "
+                           "from zeus_selftest_projektlardomar_456();") is True
+            db.execute(Path(__file__).with_name("projektlardomar_456.sql").read_text())
+            print("G0/456: installerad efter 383; självtest 4/4 och tvåprojekt-/ACL-prov gröna.", flush=True)
         match = re.search(r"agare constant text := '([^']+)';", OWNER.read_text())
         assert match, "Den etablerade ägarfixturen saknas."
         fixture_capacity(db)
