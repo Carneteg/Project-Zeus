@@ -1,0 +1,16 @@
+{
+  "id": "codex-s1-a",
+  "vad": "S1 A enligt #1590",
+  "kedjesteg": "Undantag säkerhet",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/460_s1.sql, tests/s1.sql, tests/db/selftest.sh (460), tests/db/projektpuls_401.sh (slutprov 460), supabase/migrations/vantar/460.json, supabase/rollback/460_s1.sql, migration 460, egen uppdragsrad",
+  "klart": "Verifierad härdning enligt #1590 och godkänd PR.",
+  "beroenden": [],
+  "kraver_tobias": "Ja per PR",
+  "lage": "Ägaruppdrag 2026-12-14, ingen drift.",
+  "pr": null,
+  "gren": "codex/s1-a"
+}
