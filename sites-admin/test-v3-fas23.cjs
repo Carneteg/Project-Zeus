@@ -89,12 +89,13 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   const { api, nod } = s;
   await api.lasAgarlage({ tvinga: true });
 
-  // 1. Roten öppnar Idag, och Idag har exakt tre delar: Beslut, Projekt, Hälsa.
+  // 1. Roten öppnar Idag. Arbetsytan steg 3 (Tobias 2026-12-14, mockupen): Beslut och Händer nu överst, modellerna med
+  // puls, projekten och Zeus hälsa sist. Inga andra delar.
   assert.equal(api.parse('').rutt.id, 'idag');
   api.satRutt(api.rutt.idag); await api.idag();
   const idag = nbsp(nod('vy').innerHTML);
   const delar = [...idag.matchAll(/<section class="kort idag-del" id="(\w+)"[^>]*><h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[2]);
-  assert.deepEqual(delar, ['Projekt', 'Zeus', 'Beslut'], 'startsidan har exakt tre delar: ' + delar);
+  assert.deepEqual(delar, ['Beslut', 'Händer nu', 'Modellerna just nu', 'Projekt', 'Zeus'], 'startsidans delar i mockupens ordning: ' + delar);
   assert.equal((idag.match(/<section /g) || []).length - (idag.match(/<section class="kort idag-del"/g) || []).length, 0, 'inga andra delar på startsidan');
   assert(idag.includes('<span class="num">5</span> beslut väntar på dig'), 'Beslut: källans antal');
   assert(idag.includes('href="#projektsida/' + P + '"') && idag.includes('Station 5 av 5 · Mål · Fas Validering (1)') && idag.includes('Motsägelse i data'), 'Projekt: station, fas och motsägelse ur källan');
@@ -167,7 +168,7 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   const ri = nbsp(r.nod('vy').innerHTML);
   assert(/<b>Felkön<\/b> <span class="num">90<\/span> uppdrag · <span class="dampad">räknat i sidan, 420 inte i drift<\/span>/.test(ri), 'reserven märker felkön på Idag');
   klart = true;
-  console.log('test-v3-fas23: ok (Idag i tre delar, fyra menyval, ' + api.RUTTER.length + ' rutter nås, Teknik slår ihop tre områden, projektets flikar Översikt och Teknik)');
+  console.log('test-v3-fas23: ok (Idag i fem delar, fyra menyval, ' + api.RUTTER.length + ' rutter nås, Teknik slår ihop tre områden, projektets flikar Översikt och Teknik)');
 })().catch((e) => { console.error(e); process.exit(1); });
 let klart = false;
 process.on('exit', () => { if (!klart) { console.error('test-v3-fas23: FEL, provet blev inte klart'); process.exitCode = 1; } });

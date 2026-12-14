@@ -29,6 +29,8 @@ h = ctx.trad(m, ctx.RUTT.projektsida, P1);
 assert.strictEqual((h.match(/meny-trad-under/g) || []).length, 1);
 assert.match(h, /class="meny-trad-projekt oppen"/);
 assert.match(h, /href="#projektsida\/[^"]+" aria-current="page">Översikt/);
+assert.strictEqual((h.match(/aria-current="page"/g) || []).length, 1, 'bara Översikt är aktuell sida, inte raden också');
+assert.match(h, /aria-label="Elpriskollen: elpris per timme, Station 4 av 5 · Bygg"/, 'raden bär hela namnet för skärmläsare');
 assert.match(h, /href="#projekt\/00000000-0000-4000-8000-000000000001\/teknik">Teknik/);
 assert.match(h, /data-produkt-plats="00000000-0000-4000-8000-000000000001"/);
 h = ctx.trad(m, ctx.RUTT['projekt/arbetsrum'], P1);

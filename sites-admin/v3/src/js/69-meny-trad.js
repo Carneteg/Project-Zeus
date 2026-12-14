@@ -14,7 +14,9 @@ function menyTradProjektHtml(m,aktiv,pid){
   const cur=(id,pg)=>aktiv&&aktiv.id===id?' aria-current="'+(pg?'page':'true')+'"':'';
   const tek=oppen&&aktiv.cell&&aktiv.id!=='projekt/forslag';
   return '<div class="meny-trad-projekt'+(oppen?' oppen':'')+'" style="--pr-farg:'+esc(p.farg)+'">'
-   +'<a class="meny-trad-rad" href="#projektsida/'+esc(p.id)+'"'+(oppen&&aktiv.id==='projektsida'?' aria-current="page"':'')+'>'
+   // Raden bär hela namnet för skärmläsare (texten kortas med ellips). aria-current sätts bara på Översikt, inte
+   // dessutom på raden, så att en sida aldrig har två "aktuell sida" (granskningen av #1580).
+   +'<a class="meny-trad-rad" href="#projektsida/'+esc(p.id)+'" aria-label="'+esc(String(p.name||'Projekt')+(p.steg?', '+p.steg:''))+'" title="'+esc(String(p.name||''))+'">'
    +'<span class="meny-trad-prick" aria-hidden="true"></span><span class="meny-trad-text"><strong>'+esc(String(p.name).split(':')[0])+'</strong>'
    +'<span>'+esc(p.steg)+'</span></span>'+prBadgeHtml(p.antal)+'</a>'
    +(oppen?'<div class="meny-trad-under">'
