@@ -562,6 +562,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 433 (produktförslaget före nästa plan; Zeus godkänner en plan som följer förslaget) kräver 415, 426 och 431 och
   # prövas på en egen driftlik bas med dem i slutprovet (tests/db/produktforslag_433.sh).
   if [ "$(basename "$f")" = "433_produktforslag_fore_plan.sql" ]; then continue; fi
+  # 448 förutsätter 433 och provas efter den i produktforslag_433.sh.
+  if [ "$(basename "$f")" = "448_forslagsstopp.sql" ]; then continue; fi
   # 430 (rolluppdrag i klassen granska får en behörig modell) bygger på 415 och prövas på en egen driftlik bas i
   # slutprovet (tests/db/granska_roller_430.sh).
   if [ "$(basename "$f")" = "430_granska_roller.sql" ]; then continue; fi

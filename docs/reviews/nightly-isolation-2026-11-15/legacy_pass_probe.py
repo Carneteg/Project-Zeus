@@ -343,6 +343,10 @@ def main():
                 # table, view, diagnosis and a ten-minute sweep, not the three legacy consumers measured here. It is tested
                 # on its own production-shaped base (tests/db/stillestand_434.sh).
                 continue
+            if number == 448:
+                # 448 replaces functions from 433, which is absent here. It does not change the three legacy readers.
+                # Exercise it after 433 on the isolated base in tests/db/produktforslag_433.sh.
+                continue
             if number == 433:
                 # 433 (the product proposal before the next plan) requires 415, 426 and 431 (skipped above), so its check
                 # at the top stops in this probe. It only adds triggers for the planning task, the owner's plan card and
