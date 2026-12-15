@@ -27,15 +27,20 @@ do $$
 declare r record; src text;
 begin
   for r in select * from (values
-    ('public.zeus_utredning_felko(uuid,boolean)', $a$zeus_felklass_472(x.error) in ('verifiering','max_tokens','styrflagga')$a$, $b$zeus_felklass_472(x.error) in ('verifiering','max_tokens','styrflagga','ingen_modell')$b$),
-    ('public.zeus_tillfalligt_fel(text)', $a$return zeus_felklass_472(p_fel)='ingen_modell' or p_fel ~*$a$, $b$if zeus_felklass_472(p_fel)='ingen_modell' then
+    ('public.zeus_utredning_felko(uuid,boolean)', '4d42eb77d66bfddfeaac862769d372c8',
+     $a$zeus_felklass_472(x.error) in ('verifiering','max_tokens','styrflagga')$a$, $b$zeus_felklass_472(x.error) in ('verifiering','max_tokens','styrflagga','ingen_modell')$b$),
+    ('public.zeus_tillfalligt_fel(text)', '81ccc735a466376a6c99b1872a82d969',
+     $a$return zeus_felklass_472(p_fel)='ingen_modell' or p_fel ~*$a$, $b$if zeus_felklass_472(p_fel)='ingen_modell' then
     return p_fel ~* '\m[1-9][0-9]*x (kvot|anslutning)\M';
   end if;
   return p_fel ~*$b$),
-    ('public.zeus_selftest_grundstabilitet_472()', $a$växeln HTTP 409 ingen_modell'$a$, $b$växeln HTTP 409 ingen_modell: 1x kvot'$b$)
-  ) v(fn, gammal, ny) loop
+    ('public.zeus_selftest_grundstabilitet_472()', '73a5ccc8bf350a9bcb57ab6968bc065d',
+     $a$växeln HTTP 409 ingen_modell'$a$, $b$växeln HTTP 409 ingen_modell: 1x kvot'$b$)
+  ) v(fn, kall_md5, gammal, ny) loop
     src:=pg_get_functiondef(r.fn::regprocedure);
-    if strpos(src,r.gammal)=0 then raise exception '473 okänd källa %',r.fn; end if;
+    if md5(src) is distinct from r.kall_md5 or strpos(src,r.gammal)=0 then
+      raise exception '473 okänd källa %',r.fn;
+    end if;
     execute replace(src,r.gammal,r.ny);
   end loop;
 end $$;
