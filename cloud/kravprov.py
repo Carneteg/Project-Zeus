@@ -221,17 +221,23 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {syncBuiltinESMExports} from 'node:module';
 const finns = fs.existsSync;
+const saknas = new Set();
+process.on('exit', () => {
+  console.log('ZEUS474 start');
+  for (const rad of saknas) console.log(rad);
+});
 function observera(obj, namn) {
   const las = obj[namn];
   obj[namn] = function(fil, ...args) {
     if (typeof fil !== 'number' && !finns(fil)) {
       const p = fil instanceof URL ? fileURLToPath(fil) : String(fil);
-      console.log('ZEUS474 ' + Buffer.from(path.relative(process.cwd(), p)).toString('hex'));
+      const typ = /^(opendir|readdir)/.test(namn) ? 'dir' : 'fil';
+      saknas.add('ZEUS474 ' + typ + ' ' + Buffer.from(path.relative(process.cwd(), p)).toString('hex'));
     }
     return las.call(this, fil, ...args);
   };
 }
-for (const namn of ['readFile','open','stat','access']) {
+for (const namn of ['readFile','open','stat','access','readdir','opendir','lstat','realpath']) {
   observera(fs, namn);
   observera(fs, namn+'Sync');
   observera(fs.promises, namn);
@@ -243,9 +249,12 @@ syncBuiltinESMExports();
 
 
 def kontrollera_lasning(kid, out, sokvagar):
-    for hexvag in re.findall(r'^# ZEUS474 ((?:[0-9a-f]{2})+)$', out or '', re.MULTILINE):
+    if (out or '').startswith('… (början kortad)') and '# ZEUS474 start' not in out:
+        raise pb.ByggFel(f'obyggbar: {kid} kan inte kontrollera sökvägar i avkortat provsvar')
+    for typ, hexvag in re.findall(r'^# ZEUS474 (fil|dir) ((?:[0-9a-f]{2})+)$', out or '', re.MULTILINE):
         vag = bytes.fromhex(hexvag).decode('utf-8', errors='replace')
-        if '..' in Path(vag).parts or not pb.path_allowed(vag, sokvagar):
+        under = typ == 'dir' and any(v.startswith(vag + '/') for v in sokvagar)
+        if '..' in Path(vag).parts or not (under or pb.path_allowed(vag, sokvagar)):
             # Egen feltyp i sammanfattningen, utanför 441:s "kravprov: "-räkning.
             raise pb.ByggFel(f'obyggbar: {kid} läser en fil som saknas utanför delens sökvägar ({vag[:200]!r})')
 

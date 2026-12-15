@@ -10,11 +10,11 @@ $a$;
            select 'obyggbar: ' || coalesce(upper(substring(rad from '(?i)\mK[1-9][0-9]*\M')), 'K'||n)
              || ' kräver en serverad fil bland delens sökvägar. ' || left(rad,160)
            from rader
-           where rad ~* '(sidans text|text(innehåll|en)? (på|i) (webb)?sidan|\m(webb|start|landnings)?sidan (visar|innehåller|anger)|på (webb|start)?sidan\M|\mhtml(-?text|en|fil(en)?)?\M|servera(d|de|s) (fil|sida)|textcontent|innertext)'
+           where rad ~* '(sidtext(en)?|sidans text|text(innehåll|en)? (på|i) (webb)?sidan|\m(webb|start|landnings)?sidan (visar|innehåller|anger)|på (webb|start)?sidan\M|\mhtml(-?text|en|fil(en)?)?\M|servera(d|de|s) (fil|sida)|textcontent|innertext)'
              and not exists (
                select from jsonb_array_elements_text(case when jsonb_typeof(p_del->'sokvagar')='array'
                  then p_del->'sokvagar' else '[]' end) v
-               where v ~* '(^|/)(public|app|pages)(/|$)|(^|/)index\.[^/]+$|\.html?$|(^|/)\*\*?$')
+               where v ~* '(^|/)(public|app|pages)(/|$)|(^|/)index\.[^/]+$|\.html?$|^\*\*?$')
            order by n limit 1)
          end
 $b$;
@@ -33,7 +33,9 @@ begin
   begin
     update zeus_installningar set varde='true' where nyckel='byggbarhet.aktiv';
     prov:=array[
-      zeus_byggdel_obyggbar_436(pant) like 'obyggbar: K3 %',
+      zeus_byggdel_obyggbar_436(pant) like 'obyggbar: K3 %'
+        and zeus_byggdel_obyggbar_436(pant||'{"sokvagar":["tests/**"],"klart_nar":["K3 Sidtexten visar pant"]}'::jsonb)
+          like 'obyggbar: K3 %',
       zeus_byggdel_obyggbar_436(pant||'{"sokvagar":["intakt.js","prototyp/index.html"]}'::jsonb) is null,
       zeus_byggdel_obyggbar_436(pant||'{"klart_nar":["Beräkningen ger 25 kr för tio flaskor"]}'::jsonb) is null,
       zeus_byggdel_obyggbar_436(pant||'{"klart_nar":["En serverad fil visar priset"]}'::jsonb) like 'obyggbar: K1 %',

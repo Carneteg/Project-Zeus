@@ -171,6 +171,16 @@ class Flode(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.wt)
         (self.wt / 'index.html').write_text('<p>tom</p>', encoding='utf-8')
 
+    def test_utebliven_katalog_och_lang_utskrift(self):
+        for anrop in ["fs.readdirSync('prototyp')", "try { fs.readFileSync('a.html') } finally { console.log('x'.repeat(15000)) }"]:
+            k = Klient([{'id': 'K1', 'innehall': LAS.split("test('k'")[0] + "test('k', () => { " + anrop + " });"},
+                        {'id': 'K2', 'innehall': GRON}])
+            with self.assertRaisesRegex(pb.ByggFel, '^obyggbar: K1'):
+                kpm.Kravprov(KP, self.wt, node_sandbox).forbered(lambda *a: k, lambda: ['openai'], 'anthropic', ['intakt.js'])
+            (self.wt / fil_('K1')).unlink()
+        with self.assertRaisesRegex(pb.ByggFel, '^obyggbar: K1'):
+            kpm.kontrollera_lasning('K1', '… (början kortad)\n...', ['intakt.js'])
+
     def test_pant_fore_bygget(self):
         las = LAS.replace("'index.html'", "['prototyp', 'index.html'].join('/')")
         k = Klient([{'id': 'K1', 'innehall': las}, {'id': 'K2', 'innehall': GRON}])
