@@ -83,6 +83,12 @@ MIG456=supabase/migrations/456_projektlardomar.sql
 if [[ -f "$PROVTMP/repo/$MIG456" ]]; then
     mv -- "$PROVTMP/repo/$MIG456" "$PROVTMP/repo/tests/db/g0_orderkvitto_456.sql"
 fi
+# 461 och 464 kontrollerar källor som 456 byter. När 456 lyfts ur basen
+# tappar 464 också sitt indirekta beroende på 447. Behåll hela nattserien
+# i nummerordning efter 456 i byggorderklonen. Bara arkivkopian flyttas.
+for nr in 460 461 462 463 464; do
+    mv -- "$PROVTMP/repo/supabase/migrations/${nr}_"*.sql "$PROVTMP/repo/tests/db/g0_orderkvitto_${nr}.sql"
+done
 python3 -I - "$PROVTMP/repo" <<'PY'
 from pathlib import Path
 import sys

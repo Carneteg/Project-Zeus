@@ -148,6 +148,11 @@ and current_setting('zeus.g0_fixture',true)='local-only' and to_regclass('supaba
                            "from zeus_selftest_projektlardomar_456();") is True
             db.execute(Path(__file__).with_name("projektlardomar_456.sql").read_text())
             print("G0/456: installerad efter 383; självtest 4/4 och tvåprojekt-/ACL-prov gröna.", flush=True)
+        # Moderbasen har 447. Kör nattseriens källkontroller först efter 383 och 456.
+        for nr in range(460, 465):
+            migration = Path(__file__).with_name(f"g0_orderkvitto_{nr}.sql")
+            db.execute("begin;\n" + migration.read_text() + "\ncommit;")
+        print("G0: 460–464 installerade efter 447 och 456 i byggorderklonen.", flush=True)
         match = re.search(r"agare constant text := '([^']+)';", OWNER.read_text())
         assert match, "Den etablerade ägarfixturen saknas."
         fixture_capacity(db)

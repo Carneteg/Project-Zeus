@@ -1,8 +1,41 @@
 """376 kör mot lokal Git och riktig Chrome på den tillåtna, arkiverade mallsidan."""
+import mimetypes
 from pathlib import Path
+import sys
 import subprocess
 import tempfile
 from urllib.parse import urlsplit
+
+if __name__ == "__main__":
+    # Behåll ordinarie DOM-läsare, Chrome-sandlåda och tidsbudget. Ge webbläsaren
+    # endast arkivets filer via Playwright, utan file-åtkomst eller nätserver.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from cloud import webblasare_dom
+    from playwright.sync_api import Browser
+    from unittest.mock import patch
+
+    root = Path(sys.argv.pop(1))
+    origin = urlsplit(sys.argv[2])
+    assets = {"/" + f.name: f for f in root.iterdir() if f.is_file()}
+    assets["/"] = assets["/index.html"]
+
+    def svar(route):
+        url = urlsplit(route.request.url)
+        if (route.request.method != "GET" or (url.scheme, url.netloc) != (origin.scheme, origin.netloc)
+                or url.path not in assets):
+            return route.abort()
+        fil = assets[url.path]
+        route.fulfill(body=fil.read_bytes(), content_type=mimetypes.guess_type(fil.name)[0] or "application/octet-stream")
+
+    ny = Browser.new_context
+
+    def arkiv(browser, **kwargs):
+        context = ny(browser, service_workers="block", **kwargs)
+        context.route("**/*", svar)
+        return context
+
+    with patch.object(Browser, "new_context", arkiv):
+        sys.exit(webblasare_dom.main(sys.argv))
 
 from cloud import projektpr
 
@@ -30,8 +63,7 @@ def publication_for(database, github, state):
                     assert args[1] == str(projektpr.WEBBLASARE_SKRIPT) and args[3] == url
                     assert url.startswith(projektpr.produktionsadress(order["slug"])+"/?")
                     assert set(kw["env"]) == {"PATH","HOME"}
-                    query = urlsplit(url).query
-                    shot = subprocess.run([*args[:3], (directory/"index.html").as_uri()+"?"+query, *args[4:]], **kw)
+                    shot = subprocess.run([args[0], __file__, str(directory), *args[2:]], **kw)
                     if shot.returncode != 0:
                         print(shot.stderr.decode(errors="replace")[-800:], flush=True)
                     assert shot.returncode == 0
