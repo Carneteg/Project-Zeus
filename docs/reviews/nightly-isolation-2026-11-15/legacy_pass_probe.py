@@ -284,6 +284,8 @@ def main():
                 continue
             if number == 472:  # Requires the complete X7 chain (incidentprov_907.sh).
                 continue
+            if number == 473:  # X7
+                continue
             if number == 464:  # Requires the production-shaped base in produktforslag_433.sh.
                 continue
             if number == 424:

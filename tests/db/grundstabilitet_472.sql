@@ -1,5 +1,6 @@
 -- X7:s kastbara bas. Kontrollera självtestet, en mutation och rollback inom samma transaktion.
 begin;
+\ir reservgrind_473.sql
 do $$
 declare
   n int;

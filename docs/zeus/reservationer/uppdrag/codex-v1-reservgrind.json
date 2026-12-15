@@ -1,0 +1,16 @@
+{
+  "id": "codex-v1-reservgrind",
+  "vad": "V1 Växelns reservgrind och omförsök",
+  "kedjesteg": "Tobias uppdrag 15/12 via OM",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "473 migration, rollback och väntelista, Växeln, worker_v1_2.py och prov",
+  "klart": "V1 Växelns reservgrind och omförsök med mutation och återställning.",
+  "beroenden": "373, 472",
+  "kraver_tobias": "Ja, drift-ja",
+  "lage": "Lokalt prov, ingen drift.",
+  "gren": "codex/v1-reservgrind",
+  "pr": null
+}
