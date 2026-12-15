@@ -47,9 +47,8 @@ def publication_for(database, github, state):
         product = state["product"]
         assert (github.git("show", sha+":index.html") != github.git("show", original+":index.html")) == product
         rules = github.git("show", sha+":.vercelignore").decode().splitlines()
-        filer = {"index.html", "zeus-besok.js", "zeus-vantelista.js", "zeus-kontakt.js",
-                 "stil.css", "ikon.svg", "delning.svg", "robots.txt", "datakallor.json",
-                 "vercel.json", "sitemap.xml", "om.html", "kontakt.html", "integritet.html"}
+        from tests.db.g0_orderkvitto_vatten.kundprov import PUBLICERADE
+        filer = set(PUBLICERADE)
         assert "/*" in rules and {rad[1:] for rad in rules if rad.startswith("!")} == {"/" + f for f in filer}
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
