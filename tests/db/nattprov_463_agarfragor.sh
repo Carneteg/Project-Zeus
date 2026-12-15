@@ -18,8 +18,11 @@ check() {
   if [ "$result" != "$2" ]; then sql -c "select * from $1() where ok is not true"; exit 1; fi
 }
 sql -1 -f "$mig"
+sql -v suite=zeus_selftest_natt_agarfragor_463 -v antal=2 -v mal=zeus_selftest_plan_omforsok_356 \
+  -v fore="Självtest 356%" -v efter="%" -f "$DIR/p04_sjalvtest.sql"
 check zeus_selftest_plan_omforsok_356 11/11
 sql -1 -f "$back"
+test "$(sql -c "select to_regprocedure('public.zeus_selftest_natt_agarfragor_463()') is null")" = t
 sql <<'SQL'
 begin;
 select set_config('request.jwt.claims','',true);

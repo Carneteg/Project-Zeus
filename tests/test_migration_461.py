@@ -26,7 +26,14 @@ class TestMigration461(unittest.TestCase):
                 if directory == "rollback":
                     before, after = after, before
                 self.assertIn(f"'public.{fn}()', '{before}', '{after}'", sql)
-            self.assertNotRegex(sql.lower(), r"\b(grant|revoke|alter|truncate)\b")
+            revoke = "revoke all on function public.zeus_selftest_natt_fonster_461() from public, anon, authenticated, service_role;"
+            self.assertEqual(sql.count(revoke), int(directory == "migrations"))
+            if directory == "migrations":
+                self.assertIn("create function public.zeus_selftest_natt_fonster_461()", sql)
+                self.assertIn("security definer set search_path = public, pg_temp", sql)
+            else:
+                self.assertIn("drop function public.zeus_selftest_natt_fonster_461();", sql)
+            self.assertNotRegex(sql.replace(revoke, "").lower(), r"\b(grant|revoke|alter|truncate)\b")
         for marker in ['03:20 Europe/Stockholm', '12:00 Europe/Stockholm', 'array_length(string_to_array', 'fel[9]']:
             self.assertIn(marker, sql)
 

@@ -1142,39 +1142,39 @@
       "rollback_sha256": "1cf074c51d145ea7840bd58a984b0dccbfab8f85f4183c4b07741d7968398293"
     },
     "460": {
-      "datum": "2026-12-14",
-      "citat": "2. Ja",
-      "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-14, ordagrant \"2. Ja\" på frågan om drift-ja för P0.4 och S1 A: migrationerna 447 och 460–465, där 447 körs före 464. Gäller 460 (#1595), squash-mergad till main efter Kodgranskarens GODKÄNN på exakt head och grön obligatorisk CI. 465 (S1 A, #1594) är inte mergad (prov 425 fall 16 rött i databaskedjan del slut-4) och förs in i en separat PR efter merge. 456 ingår inte. Avgränsat till SQL-filen med nedanstående SHA-256 på main. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
-      "sql_sha256": "4bed529b7a5eeb380a678574d3ddaebefd3bb7d4584942875c6ae7a3a77dd7d8",
-      "rollback_sha256": "f4c18ddd397f4a20cf90f2d72decbfa9a763092ca3e607b534d95a8ec688e14b"
+      "datum": "2026-12-15",
+      "citat": "Svar ja",
+      "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-15, ordagrant \"drift ja för 460 godkänt\" och därefter \"Svar ja\" på frågan om ja:t ska gälla 460–464 med de nya hasharna från #1604 (P0.4 alternativ A: egna självtester i 460–464). Gäller 460 i den version som #1604 (head 53a73261) inför, efter fristående Codex-GODKÄNN och Kodgranskarens GODKÄNN i sak. Ersätter ja:t från 2026-12-14 för tidigare SQL-version. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "784a11ee926a92ad7a3755f22f90921bbaf2ffe674656191d48f622fb23777ec",
+      "rollback_sha256": "4f599eda6d8d8b496a3c03e4576d407e8a0d8f465a6560c1fc9fe9576f0b0ac2"
     },
     "461": {
-      "datum": "2026-12-14",
-      "citat": "2. Ja",
-      "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-14, ordagrant \"2. Ja\" på frågan om drift-ja för P0.4 och S1 A: migrationerna 447 och 460–465, där 447 körs före 464. Gäller 461 (#1596), squash-mergad till main efter Kodgranskarens GODKÄNN på exakt head och grön obligatorisk CI. 465 (S1 A, #1594) är inte mergad (prov 425 fall 16 rött i databaskedjan del slut-4) och förs in i en separat PR efter merge. 456 ingår inte. Avgränsat till SQL-filen med nedanstående SHA-256 på main. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
-      "sql_sha256": "a30149a1d1bf1a1e642c35107a01a0b1978a36e1d56dca017048cb7be17159e0",
-      "rollback_sha256": "fdebad4180195b4857c56fe9fedbb623e40d291aee33068a88761c15d91860d8"
+      "datum": "2026-12-15",
+      "citat": "Svar ja",
+      "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-15, ordagrant \"drift ja för 460 godkänt\" och därefter \"Svar ja\" på frågan om ja:t ska gälla 460–464 med de nya hasharna från #1604 (P0.4 alternativ A: egna självtester i 460–464). Gäller 461 i den version som #1604 (head 53a73261) inför, efter fristående Codex-GODKÄNN och Kodgranskarens GODKÄNN i sak. Ersätter ja:t från 2026-12-14 för tidigare SQL-version. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "92c67af757ac399d0fa5bec84cd1cff6db0c3e4c6922d0ba0215ab2660f11489",
+      "rollback_sha256": "a3eb015a215e0b75fd10d13a9483c9b1af9ceee2078b96581e6ee33990f4b1e1"
     },
     "462": {
-      "datum": "2026-12-14",
-      "citat": "2. Ja",
-      "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-14, ordagrant \"2. Ja\" på frågan om drift-ja för P0.4 och S1 A: migrationerna 447 och 460–465, där 447 körs före 464. Gäller 462 (#1597), squash-mergad till main efter Kodgranskarens GODKÄNN på exakt head och grön obligatorisk CI. 465 (S1 A, #1594) är inte mergad (prov 425 fall 16 rött i databaskedjan del slut-4) och förs in i en separat PR efter merge. 456 ingår inte. Avgränsat till SQL-filen med nedanstående SHA-256 på main. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
-      "sql_sha256": "1c726670e32b4f96f2348588c7e9971064427114e9e68aeb23c8bd65f3901bf2",
-      "rollback_sha256": "d0da6e18be105b21e00c8244f4c3950a9c5939acca0e61d77c4be3a76917b3b8"
+      "datum": "2026-12-15",
+      "citat": "Svar ja",
+      "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-15, ordagrant \"drift ja för 460 godkänt\" och därefter \"Svar ja\" på frågan om ja:t ska gälla 460–464 med de nya hasharna från #1604 (P0.4 alternativ A: egna självtester i 460–464). Gäller 462 i den version som #1604 (head 53a73261) inför, efter fristående Codex-GODKÄNN och Kodgranskarens GODKÄNN i sak. Ersätter ja:t från 2026-12-14 för tidigare SQL-version. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "3dd728b81c895f727780be496494f414444acfb4d6599099a06f2d3e6da81aa4",
+      "rollback_sha256": "16097abb91b1f7ed1418cdcb59a78cdfdc0ef862388f677edd96773fca25dc1d"
     },
     "463": {
-      "datum": "2026-12-14",
-      "citat": "2. Ja",
-      "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-14, ordagrant \"2. Ja\" på frågan om drift-ja för P0.4 och S1 A: migrationerna 447 och 460–465, där 447 körs före 464. Gäller 463 (#1598), squash-mergad till main efter Kodgranskarens GODKÄNN på exakt head och grön obligatorisk CI. 465 (S1 A, #1594) är inte mergad (prov 425 fall 16 rött i databaskedjan del slut-4) och förs in i en separat PR efter merge. 456 ingår inte. Avgränsat till SQL-filen med nedanstående SHA-256 på main. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
-      "sql_sha256": "01dffa0bbfaa70fe08343fefe91957ffa052a4ff60749d1725c25e90d342ee35",
-      "rollback_sha256": "8ba8566f2c8b8d8f75df31909cda139d8cfe7b4ca47d92e72e71e5c11fc115d3"
+      "datum": "2026-12-15",
+      "citat": "Svar ja",
+      "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-15, ordagrant \"drift ja för 460 godkänt\" och därefter \"Svar ja\" på frågan om ja:t ska gälla 460–464 med de nya hasharna från #1604 (P0.4 alternativ A: egna självtester i 460–464). Gäller 463 i den version som #1604 (head 53a73261) inför, efter fristående Codex-GODKÄNN och Kodgranskarens GODKÄNN i sak. Ersätter ja:t från 2026-12-14 för tidigare SQL-version. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "f659aa72c0392441bd56b9c9f07de32ec27124c741b8c5e994d6fc1ff54bb9b4",
+      "rollback_sha256": "d0bb02614587354a984d0b4d0a006b33b9f84e39ab80ddd8f532bd63b2008ee2"
     },
     "464": {
-      "datum": "2026-12-14",
-      "citat": "2. Ja",
-      "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-14, ordagrant \"2. Ja\" på frågan om drift-ja för P0.4 och S1 A: migrationerna 447 och 460–465, där 447 körs före 464. Gäller 464 (#1599), squash-mergad till main efter Kodgranskarens GODKÄNN på exakt head och grön obligatorisk CI. 465 (S1 A, #1594) är inte mergad (prov 425 fall 16 rött i databaskedjan del slut-4) och förs in i en separat PR efter merge. 456 ingår inte. Avgränsat till SQL-filen med nedanstående SHA-256 på main. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
-      "sql_sha256": "d4398d4a868bfbc83b8aeb62b453ea8393b2532dcfd5bfbf4647219cdd61a39e",
-      "rollback_sha256": "3c4e8c597bc6be3474bd79b01f9ce06568c725ef0beddcea5d962283d8ab89f0"
+      "datum": "2026-12-15",
+      "citat": "Svar ja",
+      "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-15, ordagrant \"drift ja för 460 godkänt\" och därefter \"Svar ja\" på frågan om ja:t ska gälla 460–464 med de nya hasharna från #1604 (P0.4 alternativ A: egna självtester i 460–464). Gäller 464 i den version som #1604 (head 53a73261) inför, efter fristående Codex-GODKÄNN och Kodgranskarens GODKÄNN i sak. Ersätter ja:t från 2026-12-14 för tidigare SQL-version. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "0ae6ccada945ca5cdfe7a219553196b78fc44af1026078650430d04e36ed8453",
+      "rollback_sha256": "9a1aca5ec464756e79519ae923329a5e79b603e97df5cf8acedb792f1f47d3bd"
     }
   },
   "readback_environment_audit": {

@@ -19,8 +19,11 @@ check() {
 }
 sql -1 -f supabase/migrations/447_baslinje_nekad.sql
 sql -1 -f "$mig"
+sql -v suite=zeus_selftest_natt_stoppvakt_464 -v antal=2 -v mal=zeus_selftest_incidenter_261 \
+  -v fore="hashtextextended('zeus_stoppvakt', 0)" -v efter="hashtextextended('zeus_stoppvakt', 1)" -f "$DIR/p04_sjalvtest.sql"
 check zeus_selftest_incidenter_261 16/16
 sql -1 -f "$back"
+test "$(sql -c "select to_regprocedure('public.zeus_selftest_natt_stoppvakt_464()') is null")" = t
 sql <<'SQL'
 do $prov$
 declare pid uuid; ide uuid; wsz uuid := (select id from zeus_workspaces where slug='zeus');

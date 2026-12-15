@@ -77,3 +77,5 @@ begin
     end if;
   end loop;
 end $natt$;
+
+drop function public.zeus_selftest_natt_stoppvakt_464();
