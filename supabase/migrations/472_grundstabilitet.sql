@@ -341,11 +341,84 @@ revoke all on function public.zeus_felko_472(),public.zeus_styrflagga_472(),
 revoke all on function public.zeus_felklass_472(text) from public,anon,authenticated;
 grant execute on function public.zeus_felklass_472(text) to service_role;
 
+-- 390:s svep väljer bara förfallna, icke inaktiva rader. Direktsteget
+-- returnerar före allt arbete för inaktiv. Avsluta därför i samma transaktion
+-- som projektet stängs, även om nästa kontroll ligger långt fram i tiden.
+alter table public.zeus_projektledare_arbete_390
+  alter column nasta_at drop not null,
+  add constraint projektledare_tid_472 check (nasta_at is not null or lage='inaktiv');
+
+create function public.zeus_avsluta_projektledare_472() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  -- Som stopp_390, utan ny agenthändelse. De två pekarna till pågående
+  -- arbete måste vara null för inaktiv enligt 390:s CHECK.
+  update public.zeus_projektledare_arbete_390
+     set lage='inaktiv', nasta_at=null, uppfoljning_at=null, task_id=null, agarbeslut_id=null,
+         orsak='projekt_dodat', updated_at=now()
+   where project_id=new.id and nasta_at is not null;
+  return new;
+end $$;
+revoke all on function public.zeus_avsluta_projektledare_472() from public,anon,authenticated,service_role;
+create trigger avsluta_projektledare_472 after update of status on public.board_projects
+  for each row when (new.status='dödad' and old.status is distinct from new.status)
+  execute function public.zeus_avsluta_projektledare_472();
+
+-- Ett sent anslutnings- eller väckningsförsök får inte skapa eller återaktivera
+-- en rad efter stängningen. Liksom 390:s projektlås väntar vi inte på en stängare.
+create function public.zeus_projektledare_startvakt_472() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if tg_op='INSERT' or (old.lage='inaktiv' and (new.lage<>'inaktiv' or new.nasta_at is not null)) then
+    if (select status from public.board_projects where id=new.project_id for share nowait)='dödad' then
+      return null;
+    end if;
+  end if;
+  return new;
+end $$;
+revoke all on function public.zeus_projektledare_startvakt_472() from public,anon,authenticated,service_role;
+create trigger projektledare_startvakt_472 before insert or update of lage,nasta_at
+  on public.zeus_projektledare_arbete_390 for each row
+  execute function public.zeus_projektledare_startvakt_472();
+
+-- Även redan stängda projekt. Lämna uppdrag, beslut, ärenden och episoder i fred.
+update public.zeus_projektledare_arbete_390 a
+   set lage='inaktiv', nasta_at=null, uppfoljning_at=null, task_id=null, agarbeslut_id=null,
+       orsak='projekt_dodat', updated_at=now()
+  from public.board_projects p where p.id=a.project_id and p.status='dödad';
+
+-- Skydda också direktdiagnosen. Svepet håller projektets status stabil fram
+-- till episodens commit och hoppar över rader som håller på att stängas.
+do $projekt$
+declare
+  r record;
+  d text;
+begin
+  for r in select * from (values
+    ('public.zeus_stillestand_diagnos_434(uuid,timestamptz)',
+     '239428e13cc4f92066f901fb9be1f276','c1ceee4463b29d8ed500003c790a26f4',
+     $g$if p.id is null or a.project_id is null then$g$,
+     $n$if p.id is null or p.status = 'dödad' or a.project_id is null then$n$),
+    ('public.zeus_stillestand_svep_434(timestamptz)',
+     'e8934749eee7d5196f53b859c5c42b8f','d5deee046ebbde29c74df8207616357f',
+     $g$where a.lage not in ('inaktiv', 'klar') order by a.project_id$g$,
+     $n$where p.status <> 'dödad' and a.lage not in ('inaktiv', 'klar') order by a.project_id for share of p skip locked$n$)
+  ) v(fn,fore,efter,gammal,ny) loop
+    d:=pg_get_functiondef(r.fn::regprocedure);
+    if md5(d) is distinct from r.fore then raise exception '472: oväntad källa %',r.fn; end if;
+    execute replace(d,r.gammal,r.ny);
+    if md5(pg_get_functiondef(r.fn::regprocedure)) is distinct from r.efter then
+      raise exception '472: fel slutkälla %',r.fn;
+    end if;
+  end loop;
+end $projekt$;
+
 create function public.zeus_selftest_grundstabilitet_472()
 returns table(test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   ws uuid;
+  pid uuid;
   w uuid;
   t uuid;
   b uuid;
@@ -450,6 +523,16 @@ begin
           and zeus_utredning_tillfalligt_fel(tag)
         else n=0 and not zeus_utredning_tillfalligt_fel(tag) end);
     end loop;
+    -- Endast egna rader i nattprovet. Hela svepen körs i X7:s kastbara bas.
+    insert into board_projects(name,slug,status,phase,created_at)
+      values('G1 avslut','g1-'||left(md5(w::text),20),'aktiv','Idé',now()-interval '2 days') returning id into pid;
+    insert into zeus_projektledare_arbete_390(project_id,lage) values(pid,'vantar_slutbevis');
+    update board_projects set status='dödad',closed_at=now() where id=pid;
+    perform zeus_projektledare_steg_390(pid);
+    prov:=array_append(prov,exists(select from zeus_projektledare_arbete_390
+      where project_id=pid and lage='inaktiv' and nasta_at is null and uppfoljning_at is null)
+      and not exists(select from agent_events e where e.data->>'project_id'=pid::text and event_type='projektledare_steg_390'));
+    prov:=array_append(prov,zeus_stillestand_diagnos_434(pid) @> '{"ansluten":false,"still":false}');
     raise exception 'zeus_selftest_rollback';
   exception when raise_exception then
     if sqlerrm<>'zeus_selftest_rollback' then raise; end if;
@@ -457,6 +540,7 @@ begin
   return query select v.namn,coalesce(prov[v.i],false),'472'::text from unnest(array[
     'utkast idempotent','underkänt bara utkast','nytt uppdrag idempotent','datadrift','atomär återgång',
     'exakt en bekräftelse','första felet','andra felet','22 i ett ärende','två orsaker','nytt efter stängt',
-    'hela styrflaggan','källa','inget beslut före verifiering','ett beslut', '409 enligt ägarvärde','max_tokens utan omtag','verifiering utan omtag']) with ordinality v(namn,i);
+    'hela styrflaggan','källa','inget beslut före verifiering','ett beslut', '409 enligt ägarvärde','max_tokens utan omtag','verifiering utan omtag',
+    '390 avslutad utan steg','434 hoppar över dödad']) with ordinality v(namn,i);
 end $$;
 revoke all on function public.zeus_selftest_grundstabilitet_472() from public,anon,authenticated,service_role;

@@ -91,3 +91,34 @@ begin
   end loop;
 end $$;
 drop table public.zeus_acl_472;
+
+do $projekt$
+declare
+  r record;
+  d text;
+begin
+  for r in select * from (values
+    ('public.zeus_stillestand_diagnos_434(uuid,timestamptz)',
+     'c1ceee4463b29d8ed500003c790a26f4','239428e13cc4f92066f901fb9be1f276',
+     $g$if p.id is null or p.status = 'dödad' or a.project_id is null then$g$,
+     $n$if p.id is null or a.project_id is null then$n$),
+    ('public.zeus_stillestand_svep_434(timestamptz)',
+     'd5deee046ebbde29c74df8207616357f','e8934749eee7d5196f53b859c5c42b8f',
+     $g$where p.status <> 'dödad' and a.lage not in ('inaktiv', 'klar') order by a.project_id for share of p skip locked$g$,
+     $n$where a.lage not in ('inaktiv', 'klar') order by a.project_id$n$)
+  ) v(fn,fore,efter,gammal,ny) loop
+    d:=pg_get_functiondef(r.fn::regprocedure);
+    if md5(d) is distinct from r.fore then raise exception '472: oväntad källa %',r.fn; end if;
+    execute replace(d,r.gammal,r.ny);
+    if md5(pg_get_functiondef(r.fn::regprocedure)) is distinct from r.efter then
+      raise exception '472: fel slutkälla %',r.fn;
+    end if;
+  end loop;
+end $projekt$;
+drop trigger projektledare_startvakt_472 on public.zeus_projektledare_arbete_390;
+drop trigger avsluta_projektledare_472 on public.board_projects;
+drop function public.zeus_projektledare_startvakt_472(),public.zeus_avsluta_projektledare_472();
+-- Återställ den äldre kolumnregeln utan att återstarta dödade projekt.
+update public.zeus_projektledare_arbete_390 set nasta_at=updated_at where nasta_at is null;
+alter table public.zeus_projektledare_arbete_390
+  alter column nasta_at set not null, drop constraint projektledare_tid_472;
