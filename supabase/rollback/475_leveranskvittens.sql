@@ -2,6 +2,10 @@ do $$
 declare r record; src text;
 begin
   for r in select * from (values
+    -- 335 och 426 låser källan för 269 och för 335:s egen kontroll.
+    ('public.zeus_selftest_kontrollprov_335()','','9e1e13995b29795413b6c591d1e625f1','eb87e62fb72de477895b4d920800aa21'),
+    ('public.zeus_selftest_teknisk_plan_426()','','fd6781169d2a6853786477e41a4d3737','15d1a358e62a9de8c1912ad8948185ab'),
+    ('public.zeus_selftest_teknisk_plan_426()','','6b92c31145a7754e4b6c25faa4c9493a','f5d8f587315c0935eaf0490ab53adf38'),
     ('public.zeus_utredning_svep()','',$a$perform zeus_leveranssvep_475();
   perform zeus_utredning_agarfraga_svep_269();$a$,$b$perform zeus_utredning_agarfraga_svep_269();$b$),
     ('public.zeus_utredning_svep()','',$a$where a.klass in ('incident', 'arbete') and ((a.status='oppen' and a.ansvarig='zeus')

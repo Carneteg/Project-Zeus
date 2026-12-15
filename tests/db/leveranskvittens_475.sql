@@ -2,6 +2,11 @@ begin;
 do $$
 declare n bigint:=(select count(*) from zeus_arende); b bigint:=(select count(*) from zeus_agarbeslut);
 begin
+  if (select count(*) from zeus_selftest_kontrollprov_335() where ok)<>18 or
+     (select count(*) from zeus_selftest_teknisk_plan_426() where ok)<>7 then
+    raise exception '475 regression i 335 eller 426';
+  end if;
+  raise notice '335 18/18, 426 7/7';
   if (select count(*) from zeus_selftest_leveranskvittens_475() where ok)<>7 or
      n<>(select count(*) from zeus_arende) or b<>(select count(*) from zeus_agarbeslut)
     then raise exception '475 självtest eller läckage'; end if;
@@ -53,6 +58,11 @@ end $$;
 \ir ../../supabase/rollback/475_leveranskvittens.sql
 do $$
 begin
+  if (select count(*) from zeus_selftest_kontrollprov_335() where ok)<>18 or
+     (select count(*) from zeus_selftest_teknisk_plan_426() where ok)<>7 then
+    raise exception '475 regression i 335 eller 426';
+  end if;
+  raise notice '335 18/18, 426 7/7';
   if md5(pg_get_functiondef('zeus_utredning_svep()'::regprocedure))<>'d311b7fdba3d120df45b9ca3f47df821'
     or md5(pg_get_functiondef('zeus_utredning_starta(uuid,text)'::regprocedure))<>'9197f245971f91070d4fba52c0f1a884'
     or md5(pg_get_functiondef('zeus_utredning_agarfraga_269(uuid)'::regprocedure))<>'15d1a358e62a9de8c1912ad8948185ab'
