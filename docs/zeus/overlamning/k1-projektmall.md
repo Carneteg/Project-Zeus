@@ -1,9 +1,9 @@
 # K1 · projektmall och publiceringsgrind
 
-Gren codex/k1-projektmall, utkast #1601. Bas a36bf367. Exakt revision anges i PR-kommentaren. Tobias godkände K1 den 14 december 2026.
+Gren codex/k1-projektmall, utkast #1601. Bas #1607 (0978c8d1) på main 7066a9b9. Exakt revision anges i PR-kommentaren. Tobias godkände K1 den 14 december 2026.
 
 - Byggt i Zeus av Codex. Migration 466 med återställning, mallar, spärrar, namnkontroll och roller. Inga provsajter ändrade.
-- Lokalt prövat i Chromium och PostgreSQL 17. Kontrollera alla tester igen efter rebase när 460–465 är mergade.
+- Lokalt prövat i Chromium och PostgreSQL 17. 460–465 finns nu på main.
 - Nätpolicyn nekar GET till Vattenstånd och Elpriskollen. Pant saknar verifierad adress. Inga publika gröna kvitton. PRV:s API-kontrakt behöver verifieras.
 - Ägaren anger avsändare och klassning samt beslutar om ompublicering. Ingen merge, drift eller etikett för databaskörning. Separat granskning av Claude och Tobias merge av styrfilen krävs.
 
@@ -44,3 +44,9 @@ Före aktivering behövs ägarstyrd konfiguration i zeus-cloud. Inga roller elle
 ### PG16
 
 När 343 saknas görs undantag bara i zeus_selftest_* där också 401 och 433 saknas. Övriga baser utan 343 får fel. Med 343 gäller vanliga beroende- och källkontroller. Nummerloopen i selftest.sh skjuter upp 466. Slutprov 433 i slut-1 kör produktforslag_433.sh som installerar 448, kör k1_466.sh och skriver ut 466 OK först efter lyckat prov. K1-provet kräver installerad funktion, tio delprov, separata rollrättigheter, återställning och ominstallation. Se PR-texten för revision och körresultat.
+
+## G0 efter 460–465
+
+G0 installerar 466 efter 464. Repokvittoprovet gör det i byggorderklonen efter #1607 och kräver alla tio K1-delprov. Källkontrollerna är oförändrade. Nätlösa prov använder mallens nya filer och en syntetisk avsändare. Juristens två rättningar gäller BK-B 6 och förbudet att ge juridiskt klartecken.
+
+Före en separat beslutad installation måste de båda namnrollerna skapas, beviljas authenticator och få USAGE på public. JWT:erna ska signeras med projektets nyckel. Utökningsbara källor i stället för TJÄNSTER hör till ett senare uppdrag.

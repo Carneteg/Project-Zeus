@@ -4,6 +4,8 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -21,6 +23,14 @@ class Kontrakt(unittest.TestCase):
         self.assertEqual((r['nummer'], r['gren']), (466, 'codex/k1-projektmall'))
         self.assertIn('466', migrationsstatus.las()['driftordning'])
         self.assertTrue((ROT/'supabase/rollback/466_k1.sql').is_file())
+
+    def test_g0_installerar_466_efter_kallorna(self):
+        filer = subprocess.check_output(
+            [sys.executable, "-I", ROT / "tests/db/x7_lage.py", "ordning", ROT], text=True)
+        nummer = [Path(fil).name.split("_")[0] for fil in filer.splitlines()]
+        self.assertEqual(nummer.count("466"), 1)
+        for nr in ("424", "427", "447", "456", "461", "464"):
+            self.assertLess(nummer.index(nr), nummer.index("466"), nr)
 
     def test_466_kors_i_433_kedjan(self):
         kedja = (ROT/'tests/db/selftest.sh').read_text()
