@@ -1,4 +1,5 @@
 """435: låsta kravprov i molnet (cloud/kravprov.py)."""
+import ast
 from pathlib import Path
 import shutil
 import subprocess
@@ -396,7 +397,19 @@ class Inkoppling(unittest.TestCase):
 
     def test_441_kostnad_sammanfattning_och_rpc(self):
         src = (ROOT / 'cloud/projektpr.py').read_text(encoding='utf-8')
-        self.assertIn("'zeus_kravprov_order_435', 'zeus_kravprov_olasta_441')", src)
+        # Jämför hela RPC-tupeln, oberoende av radbrytningar och kommentarer.
+        rpc, = (rad.value for rad in ast.parse(src).body if isinstance(rad, ast.Assign)
+                and any(isinstance(mal, ast.Name) and mal.id == 'RPC' for mal in rad.targets))
+        self.assertEqual(ast.literal_eval(rpc), (
+            'zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_granskad', 'zeus_moln_klar',
+            'zeus_byggorder_forbedomning_underlag', 'zeus_byggorder_forbedomning_spara', 'zeus_forsok_logga',
+            'zeus_byggorder_kontext', 'zeus_skyddsbrott_logga', 'zeus_bevis_logga', 'zeus_sjalv_granskad',
+            'zeus_import_granskad', 'zeus_byggorder_granskningshinder', 'zeus_projekt_publicerad_moln',
+            'zeus_projekt_webblasarprov_moln', 'zeus_projekt_leveranskvitto_prova',
+            'zeus_projekt_provkrav_moln_400', 'zeus_projekt_innehallsprov_moln_400',
+            'zeus_projekt_leveranskvitto_arende_400', 'zeus_felko_krav_spara_419', 'zeus_kravprov_order_435',
+            'zeus_kravprov_olasta_441', 'zeus_publiceringskrav_466', 'zeus_publiceringskvitto_466',
+        ))
         kostnad = src.index("    kostnad = utfall['kostnad_sek']\n")
         tillagg = src.index("        kostnad = round(kostnad + krav.kostnad_sek, 4)\n")
         self.assertLess(kostnad, tillagg)

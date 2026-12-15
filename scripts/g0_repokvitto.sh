@@ -86,7 +86,8 @@ fi
 # 461 och 464 kontrollerar källor som 456 byter. När 456 lyfts ur basen
 # tappar 464 också sitt indirekta beroende på 447. Behåll hela nattserien
 # i nummerordning efter 456 i byggorderklonen. Bara arkivkopian flyttas.
-for nr in 460 461 462 463 464; do
+# 466 kräver de färdiga självtesterna från 464, även i repokvittoprovet.
+for nr in 460 461 462 463 464 466; do
     mv -- "$PROVTMP/repo/supabase/migrations/${nr}_"*.sql "$PROVTMP/repo/tests/db/g0_orderkvitto_${nr}.sql"
 done
 python3 -I - "$PROVTMP/repo" <<'PY'
@@ -109,4 +110,4 @@ if old.count(kallrad) != 1:
 harness.write_text(old.replace(kallrad, kallrad +
     '    python3 -I "$DB_DIR/g0_repokvitto_worker.py" "$PG_CONTAINER" "$FALL_DB" "$TMP"\n'))
 PY
-env -i PATH="$PATH" LANG=C.UTF-8 LC_ALL=C.UTF-8 bash "$PROVTMP/repo/$HARNESS"
+env -i PATH="$PATH" LANG=C.UTF-8 LC_ALL=C.UTF-8 ZEUS_AVSANDARE="G0 Testutgivare" bash "$PROVTMP/repo/$HARNESS"

@@ -9,3 +9,5 @@ Får inte: skapa konton, avtal, priser eller betallänkar.
 Lärdomar från rollprov 1:
 - Citera regeln för varje BK-kategori. BK-B 4 gäller första annonsen och BK-C gäller kontot.
 - Tomt mandat betyder att Tobias måste bevilja handlingen (annonser, publicera). Säg det rakt ut.
+
+Inför varje release gäller erbjudandekravet bara intakt. För prov rapporterar du en varning och startar ingen försäljning. För intakt krävs affärsmodell, primärt mått, mål och mätkontrakt i mandatet. Kontrollera pris inklusive moms, ångerrätt, villkor och ägarens betalväg. Ett undantag för erbjudandet kräver ett dokumenterat ägarbeslut. Skuggläge spärrar försäljning.

@@ -42,6 +42,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from scripts import publiceringsgrind as k1
 from cloud import github_app  # noqa: E402
 from cloud import projektbygge as pb  # noqa: E402
 from cloud import forbedomning as fbm  # noqa: E402
@@ -103,7 +104,8 @@ RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_grans
        # 419: det blockerade försökets krav (den lästa revisionen och filerna som saknades i den).
        'zeus_felko_krav_spara_419',
        # 435: orderns låsta kravprov (null när kravprov.aktiv är av).
-       'zeus_kravprov_order_435', 'zeus_kravprov_olasta_441')
+       'zeus_kravprov_order_435', 'zeus_kravprov_olasta_441',
+       'zeus_publiceringskrav_466', 'zeus_publiceringskvitto_466')
 BEVIS_SOKVAG = re.compile(r'^[0-9a-f-]{36}/[0-9a-f-]{36}/(fore|efter)-(desktop|mobil)-(ljus|mork)\.png$')
 
 
@@ -565,7 +567,7 @@ def sidfakta(dom, logg='', krav=None):
         'betalning': len(BETALLANK.findall(dom)) + len(BETALKNAPP.findall(dom)),
         'felgrans': (FELGRANS_SIDA.search(text) is not None
                      or any(FELGRANS_RUBRIK.search(_text(m.group(2))) for m in RUBRIKER.finditer(synlig))),
-        'mall': MALLSIDA in text,
+        'mall': MALLSIDA in text or 'Få en överblick över tjänsten och hur du kan lämna synpunkter.' in text,
         'webbprov': webbprov_utslag(text, krav),
         'konsolfel': len([r for r in str(logg or '').splitlines() if OHANTERAT.search(r)]),
     }
@@ -732,6 +734,14 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
     if not isinstance(nyckel, str) or not KVITTO_NYCKEL.fullmatch(nyckel):
         return utfall('ofullstandig', 'databasen gav inget leveranskvitto med nyckel; webbläsarprovet görs inte',
                       'vercel_success', kvitto)
+    if '_k1_byggd' in order:
+        krav466 = k1.strategi(slug) | db.rpc('zeus_publiceringskrav_466', {'p_order': order['order_id']})
+        publik = k1.granska(url, krav466, k1.kvittomapp())
+        db.rpc('zeus_publiceringskvitto_466', {'p_order': order['order_id'], 'p_sha': sha,
+               'p_kvitto': {'byggd': order['_k1_byggd'], 'publik': publik}})
+        if not publik['godkand']:
+            return utfall('publiceringsgrind', 'K1 stoppar leveransen. ' + ', '.join(publik['fel']),
+                          kvitto=kvitto | {'publiceringsgrind': publik})
     adress_med_markor = f'{url}/?utm_source={LEVERANS_MARKOR}&utm_content={nyckel}'
     # 400: kraven ur projektets egna kriterier. En databas utan 400 (funktionen saknas) ger 376:s prov med priser.
     try:
@@ -1377,6 +1387,20 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 'motivering': mot, 'granskad': res, 'vantar_pa_agaren': True, 'text':
                 f'PR #{pr} godkänd av granskaren; väntar på ägarens merge i beslutskön: {mot}'}
     merge_sha = None
+    if ok and publicering is registrera_publicering:
+        try:
+            krav466 = k1.strategi(slug) | db.rpc('zeus_publiceringskrav_466', {'p_order': order['order_id']})
+            if git(gitdir, wt, 'rev-parse', 'HEAD', run=run).strip() != head or git(
+                    gitdir, wt, 'status', '--porcelain', '--untracked-files=all', run=run).strip():
+                raise ValueError('Byggytan avviker från granskad version')
+            byggd = k1.granska(produktionsadress(slug), krav466, k1.kvittomapp(), rot=wt)
+            if not byggd['godkand']:
+                ok, mot = False, 'K1 stoppar publicering. ' + ', '.join(byggd['fel'])
+            order['_k1_byggd'] = byggd | {'sha': head}
+        except Avbruten:
+            raise
+        except Exception as fel:
+            ok, mot = False, 'K1 kunde inte verifiera bygget. ' + type(fel).__name__
     if ok:
         try:
             merge_sha = gh.merge(pr, head, f"Del {order['del_nr']}: {order['titel']} (#{pr})")
@@ -1400,6 +1424,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                            if 'zeus_spärr' in felrad else f'leveranskvittot kunde inte lämnas ({type(e).__name__})')}
         print('Publicering: ' + publicerad['text'], file=sys.stderr)
         text += ' Publicering: ' + publicerad['text'] + '.'
+        if '_k1_byggd' in order and not publicerad.get('klar'):
+            ok, mot = False, publicerad['text']
     utfall_rad = {'granskning': granskning, 'granskningsrad': granskningsrad} if granskning else {}
     return {'ok': ok, 'pr': pr, 'url': url, 'branch': branch, 'head': head, 'kostnad_sek': kostnad,
             'motivering': mot, 'granskad': res, 'publicering': publicerad, 'text': text, **utfall_rad}

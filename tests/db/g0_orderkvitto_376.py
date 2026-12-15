@@ -47,11 +47,12 @@ def publication_for(database, github, state):
         product = state["product"]
         assert (github.git("show", sha+":index.html") != github.git("show", original+":index.html")) == product
         rules = github.git("show", sha+":.vercelignore").decode().splitlines()
-        assert "/*" in rules and set(l[1:] for l in rules if l.startswith("!")) == {
-            "/index.html", "/zeus-besok.js", "/zeus-vantelista.js", "/zeus-kontakt.js"}
+        from tests.db.g0_orderkvitto_vatten.kundprov import PUBLICERADE
+        filer = set(PUBLICERADE)
+        assert "/*" in rules and {rad[1:] for rad in rules if rad.startswith("!")} == {"/" + f for f in filer}
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
-            for entry in ("index.html", "zeus-besok.js", "zeus-vantelista.js", "zeus-kontakt.js"):
+            for entry in sorted(filer):
                 asset = subprocess.check_output(["git", "-C", str(github.directory), "show", f"{sha}:{entry}"])
                 if entry != "index.html" or not product:
                     assert github.git("rev-parse", sha+":"+entry) == github.git("rev-parse", original+":"+entry), entry
@@ -67,7 +68,7 @@ def publication_for(database, github, state):
                     if shot.returncode != 0:
                         print(shot.stderr.decode(errors="replace")[-800:], flush=True)
                     assert shot.returncode == 0
-                    expected = "Göteborg" if product else "Projektet byggs av Zeus."
+                    expected = "Göteborg" if product else "Det finns ännu inga resultat att visa."
                     assert expected.encode() in shot.stdout
                     return shot
                 probe = projektpr.webblasarprov(url, run=mapped)

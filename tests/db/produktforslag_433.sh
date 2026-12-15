@@ -188,6 +188,9 @@ PGOPTIONS="-c client_min_messages=notice" $Q -d "$DB" -f "$DIR/forslagsstopp_448
   { tail -30 "$TMP/prov448" >&2; fel '448: beteendeprovet föll'; }
 test "$(antal_ok "$TMP/prov448")" = "$ANTAL" || fel '448: ofullständigt beteendeprov för 433'
 test "$(grep -c '448 OK:' "$TMP/prov448")" = 8 || fel '448: ofullständigt beteendeprov'
+# 466 rullar tillbaka hela provet, även den lokala importfixturen.
+PGDATABASE="$DB" sh "$DIR/k1_466.sh" >"$TMP/prov466" 2>&1 || { tail -25 "$TMP/prov466" >&2; fel '466: K1 föll'; }
+echo '466 OK: K1 och återställning'
 inst "$DB" "$REPO/supabase/rollback/448_forslagsstopp.sql" '448 gick inte att återställa'
 schema "$DB" >"$TMP/efter448.sql"
 diff -q "$TMP/fore448.sql" "$TMP/efter448.sql" || fel '448: återställningen ändrade schemat'

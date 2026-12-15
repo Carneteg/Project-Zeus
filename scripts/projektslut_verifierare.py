@@ -20,6 +20,7 @@ from cloud.elpriskollen_source import PROBE_CONTAINER
 from cloud.production_release import ProductionObservation, ProductionReleaseObserver
 from cloud.sandlada import remove_container
 from scripts.elpriskollen_helhetsprov import _now
+from scripts.projekt_releaseobservation import publiceringsprov
 
 GET = "zeus_projektslut_hamta_392"
 WAKE_RECEIVER = "zeus_besok_prov_ateruppta_393"
@@ -44,7 +45,8 @@ def _child(receipt=False):
         print(json.dumps({"sent": elpriskollen_receipt.probe_native_beacon(case["deployment_url"], case["marker"])}))
         return 0
     result = projektslut_prov.run_case(case["underlag"], Path(case["checkout"]), case["team_id"],
-                                      signatur=case["signatur"], profile=case["profile"], receipt_scope=True)
+                                      signatur=case["signatur"], profile=case["profile"], receipt_scope=True, grind=publiceringsprov,
+                                      projektkrav=case["projektkrav"])
     print(json.dumps(result, ensure_ascii=False))
     return 0
 
@@ -96,12 +98,13 @@ def _execute_child(payload, mode, env, renew):
                 _stop(process)
 
 
-def execute(case, checkout, team_id, renew, *, profile=None):
-    payload = {"underlag": case["underlag"], "signatur": case["signatur"],
+def execute(case, checkout, team_id, renew, *, profile=None, projektkrav=None):
+    payload = {"projektkrav": projektkrav, "underlag": case["underlag"], "signatur": case["signatur"],
                "team_id": team_id, "checkout": str(checkout),
                "profile": str(profile.resolve()) if profile is not None else None}
     # Neither the Supabase session nor its key is accessible to this subtree.
-    env = {key: os.environ[key] for key in (*projektslut_prov.PROV_MILJO, projektslut_prov.TOKEN) if key in os.environ}
+    env = {key: os.environ[key] for key in (*projektslut_prov.PROV_MILJO, projektslut_prov.TOKEN,
+        "ZEUS_STRATEGIER", "ZEUS_AVSANDARE", "ZEUS_KVITTON", "ZEUS_STRATEGIER_JSON") if key in os.environ}
     container_name = 'zeus-elprisprov-' + uuid4().hex
     env[PROBE_CONTAINER] = container_name
     try:
@@ -211,9 +214,14 @@ def main(argv=None):
         else:
             from supabase import create_client
             client = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
+            def prova(case, checkout, team, renew):
+                krav = client.rpc('zeus_projektslut_krav_466', {'p_projekt': args.projekt}).execute().data
+                if not isinstance(krav, dict) or krav.get('projekt') != args.projekt:
+                    raise ValueError('Projektklass saknas')
+                return execute(case, checkout, team, renew, profile=args.profile, projektkrav=krav)
             result = once(args.projekt, args.checkout, args.team_id,
                           lambda name, data: client.rpc(name, data).execute().data,
-                          probe=partial(execute, profile=args.profile))
+                          probe=prova)
     except Exception:
         result = {"code":"verifieringsarbetare_otillganglig"}
     print(json.dumps(result, ensure_ascii=False))

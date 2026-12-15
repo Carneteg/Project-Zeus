@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import mimetypes
 import os
 import subprocess
 import tempfile
@@ -16,7 +17,7 @@ from tests.db.g0_orderkvitto_besok import receive_beacon
 from tests.db.g0_orderkvitto_vatten import kundprov
 
 
-SOKVAGAR = ('index.html', *kundprov.ASSETS)
+SOKVAGAR = kundprov.PUBLICERADE
 DEPLOYMENT_ID = 'dpl_G0VattenB18'
 DEPLOYMENT_HOST = 'fast-g0-vatten-b18.vercel.app'
 ALIAS_UPDATED_AT = 1796100000000
@@ -120,7 +121,7 @@ where m.scope_key=:'id' and m.projekt_id=:'id'::uuid;''', id=project_id)
             if request.method == 'GET' and url.scheme == 'https' and url.netloc in (alias, DEPLOYMENT_HOST):
                 path = url.path.removeprefix('/') or 'index.html'
                 if path in files:
-                    mime = 'text/html; charset=utf-8' if path == 'index.html' else 'application/javascript'
+                    mime = mimetypes.guess_type(path)[0] or 'application/octet-stream'
                     request_route.fulfill(content_type=mime, body=files[path])
                     return
             if request.method == 'POST' and request.url == kundprov.BEACON:

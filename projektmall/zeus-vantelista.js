@@ -46,8 +46,14 @@
     var projekt = plats.getAttribute("data-projekt") || "";
     var body = JSON.stringify({ projekt: projekt, typ: "vantelista", email: adress, samtycke: true });
     fetch(url, { method: "POST", body: body, credentials: "omit", headers: { "content-type": "text/plain" } })
-      .then(function (r) { return r && r.ok; }, function () { return false; })
-      .then(function (ok) { status.textContent = ok ? "Du står på väntelistan." : "Det gick inte att spara. Försök igen."; });
+      .then(function (r) { return r && r.ok && r.status !== 202 && r.json().then(function (data) { return data.ok === true; }); }, function () { return false; })
+      .catch(function () { return false; })
+      .then(function (ok) {
+        if (ok && typeof CustomEvent !== "undefined") {
+          document.dispatchEvent(new CustomEvent("zeus-lead", { detail: { bekraftad: true,
+            internt: new URLSearchParams(location.search).get("utm_source") === "zeus-leveranskvitto" } }));
+        }
+        status.textContent = ok ? "Du står på väntelistan." : "Det gick inte att spara. Försök igen."; });
     status.textContent = "Skickar …";
   });
 })();

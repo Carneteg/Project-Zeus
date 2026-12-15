@@ -16,6 +16,8 @@ from uuid import UUID
 
 from cloud.elpriskollen_source import PROBE_CONTAINER
 from scripts import elpriskollen_helhetsprov as produkt
+from scripts.projekt_releaseobservation import publiceringsprov
+from scripts.publiceringsgrind import strategi
 
 
 PROJECT_ID = '34892b56-244f-4bb0-b2f0-b39827af8644'
@@ -148,7 +150,7 @@ def _outcome(code, fynd, nasta, bindning=None, release=None):
     return {'code': code, 'fynd': fynd, 'nasta': nasta, 'bindning': bindning, 'release': release}
 
 
-def run_case(underlag, checkout, team_id, *, signatur, profile=None, invoke=None, receipt_scope=False):
+def run_case(underlag, checkout, team_id, *, signatur, profile=None, invoke=None, receipt_scope=False, grind=publiceringsprov, projektkrav=None):
     """Pröva ett betrott ärendeunderlag utan att skriva en attest eller ett besök."""
 
     bindning, fel = _bind(underlag, signatur)
@@ -181,7 +183,15 @@ def run_case(underlag, checkout, team_id, *, signatur, profile=None, invoke=None
             if profile is not None:
                 probe_args.extend(['--profile', str(profile)])
             _stage(invoke, PROVKORARE, probe_args, env, run, (0,))
+            krav466 = strategi(produkt.ALIAS.split('.')[0].removeprefix('zeus-')) | (projektkrav or {})
+            k1 = grind(observation, checkout, krav466)
+            observer_env['ZEUS_K1_KRAV'] = json.dumps(krav466)
+            if 'ZEUS_KVITTON' in os.environ:
+                observer_env['ZEUS_KVITTON'] = os.environ['ZEUS_KVITTON']
             efter = _stage(invoke, OBSERVATOR, ['after', *scope, '--before-file', str(before)], observer_env, after, (0, 1, 2))
+            if efter.get('code') == 'publiceringsgrind':
+                return _outcome('provkorning_ofullstandig', [],
+                                ('K1 stoppar publik sida. ' + ', '.join(efter['fel']))[:900], bindning)
             if efter.get('status') != 'same_release':
                 return _outcome('release_efter_okand', [], nasta, bindning)
             if produkt._release(after, before=False)['observation'] != observation:
@@ -194,6 +204,9 @@ def run_case(underlag, checkout, team_id, *, signatur, profile=None, invoke=None
                     or report.get('after_observed_at') != efter['observed_at']):
                 return _outcome('releasebindning_avviker', [], nasta, bindning)
             fynd = _fynd(report)
+            if k1['godkand'] is not True:
+                return _outcome('provkorning_ofullstandig', [],
+                                ('K1 stoppar bygget. ' + ', '.join(k1['fel']))[:900], bindning)
     except (OSError, ValueError, subprocess.SubprocessError):
         return _outcome('provkorning_ofullstandig', [], nasta, bindning)
 
