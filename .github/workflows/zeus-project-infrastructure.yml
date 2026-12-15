@@ -54,10 +54,28 @@ jobs:
           ZEUS_BYGGARE_APP_ID: ${{ vars.ZEUS_BYGGARE_APP_ID }}
           ZEUS_BYGGARE_APP_KEY: ${{ secrets.ZEUS_BYGGARE_APP_KEY }}
         run: python -m cloud.felko_repo
+      # 466: separata roller för kön och kvittot. Inga nycklar vid externa uppslag.
+      - name: Läs högst ett namn ur förslagskön
+        if: ${{ vars.ZEUS_PRV_SOK_API != '' }}
+        timeout-minutes: 1
+        env:
+          ZEUS_NAMN_JWT: ${{ secrets.ZEUS_NAMN_LAS_JWT }}
+          ZEUS_PUBLISHABLE_KEY: ${{ vars.ZEUS_PUBLISHABLE_KEY }}
+        run: |
+          umask 077
+          python -m cloud.namnko las > "$RUNNER_TEMP/namn466.json"
       - name: Kontrollera nästa produktnamn före ägarens kvittens
         if: ${{ vars.ZEUS_PRV_SOK_API != '' }}
         timeout-minutes: 1
         env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           ZEUS_PRV_SOK_API: ${{ vars.ZEUS_PRV_SOK_API }}
-        run: python scripts/namnkontroll.py --ko --prv-api "$ZEUS_PRV_SOK_API"
+        run: |
+          umask 077
+          python scripts/namnkontroll.py --ko --prv-api "$ZEUS_PRV_SOK_API" < "$RUNNER_TEMP/namn466.json" > "$RUNNER_TEMP/kvitto466.json"
+      - name: Registrera namnresultat utan att kvittera åt ägaren
+        if: ${{ vars.ZEUS_PRV_SOK_API != '' }}
+        timeout-minutes: 1
+        env:
+          ZEUS_NAMN_JWT: ${{ secrets.ZEUS_NAMN_SPARA_JWT }}
+          ZEUS_PUBLISHABLE_KEY: ${{ vars.ZEUS_PUBLISHABLE_KEY }}
+        run: python -m cloud.namnko spara < "$RUNNER_TEMP/kvitto466.json"

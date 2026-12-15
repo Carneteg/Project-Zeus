@@ -22,6 +22,16 @@ class Kontrakt(unittest.TestCase):
         self.assertIn('466', migrationsstatus.las()['driftordning'])
         self.assertTrue((ROT/'supabase/rollback/466_k1.sql').is_file())
 
+    def test_466_kors_i_433_kedjan(self):
+        kedja = (ROT/'tests/db/selftest.sh').read_text()
+        self.assertIn('433:1', kedja.split('SLUTPROV="', 1)[1].split('"', 1)[0].split())
+        self.assertIn('if hoppa 433; then :; elif ! sh "$DIR/produktforslag_433.sh" "$DB"', kedja)
+        prov = (ROT/'tests/db/produktforslag_433.sh').read_text()
+        start = prov.index('PGDATABASE="$DB" sh "$DIR/k1_466.sh"')
+        self.assertLess(prov.index('migrations/448_forslagsstopp.sql'), start)
+        self.assertLess(start, prov.index("echo '466 OK:"))
+        self.assertLess(prov.index("echo '466 OK:"), prov.index('rollback/448_forslagsstopp.sql'))
+
     def test_tid_enhet_och_referens(self):
         nu = datetime(2026, 12, 14, tzinfo=timezone.utc)
         register = [{'kalla': 'Station', 'licens': 'CC0', 'maxalder_timmar': 24, 'kallangivelse': True}]

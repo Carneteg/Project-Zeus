@@ -13,8 +13,6 @@ HOST = 'zxxxmxrhvhxpvgqebqhb.supabase.co'
 COMMON = {'p_task', 'p_worker', 'p_run_id', 'p_run_attempt'}
 CHECKPOINT = COMMON | {'p_bygge', 'p_owner_run_id', 'p_owner_attempt'}
 METHODS = {
-    'zeus_namnko_466': (set(), set()),
-    'zeus_namnresultat_466': ({'p_forslag', 'p_resultat'}, set()),
     'zeus_v5_dispatch_reservera': ({'p_markor', 'p_bygg_task_id',
         'p_github_repository', 'p_github_workflow', 'p_github_ref', 'p_github_sha',
         'p_pris_sek_per_minut', 'p_max_minuter', 'p_pris_kalla',
@@ -70,7 +68,7 @@ class CloudRPC:
             raise PublicationRejected('Only approved infrastructure credentials are available')
         if not required <= args.keys() or not args.keys() <= required | optional:
             raise PublicationRejected('Cloud RPC arguments invalid')
-        for key in ('p_forslag', 'p_task', 'p_worker', 'p_preview', 'p_bygge', 'p_project', 'p_lease',
+        for key in ('p_task', 'p_worker', 'p_preview', 'p_bygge', 'p_project', 'p_lease',
                     'p_bygg_task_id', 'p_dispatch_nonce'):
             if key in args and not _uuid(args[key]):
                 raise PublicationRejected('Cloud RPC identity invalid')

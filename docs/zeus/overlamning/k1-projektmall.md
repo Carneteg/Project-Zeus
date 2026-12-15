@@ -26,3 +26,21 @@ Sista 431-svaret förbrukar planstoppet en gång oavsett svarsordning. Friståen
 ## CI-rättning 15 december
 
 Tobias gav uppdraget att rätta #1601 på 031efa2d utan rebase. Kravprovet jämför hela RPC-tupeln i ordning, inklusive de två funktionerna från 466. En äldre självtestbas som saknar 343, 401 och 433 lämnas orörd före första schemaändringen. Saknas enbart 343 stoppar installationen. På fullständig bas verifierades sandlådans klass, spärr mot omklassning, rollback och ominstallation. Proben och docs/reviews är oförändrade. Se PR-texten för exakt revision och provresultat. Ingen merge eller drift.
+
+## K1 runda 2 · 15 december
+
+Tobias beslutade om minsta behörighet. Utgångspunkt 0522dd01, utan rebase. Projektklassningen i 466 är oförändrad. Inventeringen låser både projektbyggets och infrastrukturens blobbar och hemligheternas placering per steg. I byggsteget hämtas ZEUS_STRATEGIER_JSON från secrets. ZEUS_AVSANDARE förblir publik.
+
+### Namnkontroll
+
+Kön läses i ett eget steg. Endast namn, domän, förslags-id och version förs vidare via en tillfällig fil med umask 077. WHOIS och PRV körs utan databasnyckel. Ett tredje steg lämnar resultatet. Ägarens kvittens är fortsatt separat. Inga underlag eller kvitton laddas upp som artefakter.
+
+Före aktivering behövs ägarstyrd konfiguration i zeus-cloud. Inga roller eller nycklar har satts i drift.
+
+- ZEUS_NAMN_LAS_JWT och ZEUS_NAMN_SPARA_JWT är separata hemligheter för rollerna zeus_namn_las_466 och zeus_namn_spara_466. Supabase ska verifiera signatur och giltighet. Använd separata NOLOGIN-roller utan medlemskap i privilegierade roller. PostgREST:s authenticator behöver kunna växla till dem, med USAGE på public och utan direkta tabellrättigheter.
+- Finns rollerna vid installationen ger 466 läsrollen EXECUTE på zeus_namnko_466() och skrivrollen EXECUTE på zeus_namnresultat_466(uuid,jsonb). Om rollerna saknas måste dessa rättigheter tilldelas separat före aktivering. Ingen av rollerna får kvittera. Ingen återgång till service_role.
+- ZEUS_PUBLISHABLE_KEY är en publik Supabase-nyckel. ZEUS_PRV_SOK_API ska vara en verifierad sökadress under prv.se. Tom sökadress håller de tre stegen avstängda. Nycklar och hemligheter har inte skapats eller ändrats.
+
+### PG16
+
+När 343 saknas görs undantag bara i zeus_selftest_* där också 401 och 433 saknas. Övriga baser utan 343 får fel. Med 343 gäller vanliga beroende- och källkontroller. Nummerloopen i selftest.sh skjuter upp 466. Slutprov 433 i slut-1 kör produktforslag_433.sh som installerar 448, kör k1_466.sh och skriver ut 466 OK först efter lyckat prov. K1-provet kräver installerad funktion, tio delprov, separata rollrättigheter, återställning och ominstallation. Se PR-texten för revision och körresultat.

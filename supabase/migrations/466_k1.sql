@@ -1,5 +1,6 @@
 -- 466 K1. Kör hela filen i en transaktion. Inget befintligt mandat skrivs om.
--- Äldre isolerade självtestbaser saknar hela kedjan för rökprov, puls och planering.
+-- Saknas 343 blir det fel utom i zeus_selftest_* där även 401 och 433 saknas.
+-- Med 343 på plats gäller hela installationen och samtliga källkontroller.
 -- 466 ändrar även deras funktionskällor. Installera aldrig bara en del av 466.
 do $k1$
 begin
@@ -176,8 +177,7 @@ set search_path=public,pg_temp as $$
       and k.resultat->>'adress'=b.slug||'.se')
   order by f.skapad_at,f.id limit 1
 $$;
-revoke all on function public.zeus_namnko_466() from public,anon,authenticated;
-grant execute on function public.zeus_namnko_466() to service_role;
+revoke all on function public.zeus_namnko_466() from public,anon,authenticated,service_role;
 
 create function public.zeus_namnresultat_466(p_forslag uuid,p_resultat jsonb) returns boolean
 language plpgsql security definer set search_path=public,pg_temp as $$
@@ -196,8 +196,14 @@ begin
     where k.namn<>excluded.namn or k.resultat->>'adress'<>excluded.resultat->>'adress';
   return found;
 end $$;
-revoke all on function public.zeus_namnresultat_466(uuid,jsonb) from public,anon,authenticated;
-grant execute on function public.zeus_namnresultat_466(uuid,jsonb) to service_role;
+revoke all on function public.zeus_namnresultat_466(uuid,jsonb) from public,anon,authenticated,service_role;
+-- Roller och JWT tillhandahålls separat av ägaren. Ingen reservväg via service_role.
+if to_regrole('zeus_namn_las_466') is not null then
+  grant execute on function public.zeus_namnko_466() to zeus_namn_las_466;
+end if;
+if to_regrole('zeus_namn_spara_466') is not null then
+  grant execute on function public.zeus_namnresultat_466(uuid,jsonb) to zeus_namn_spara_466;
+end if;
 create policy namn_agare_466 on public.zeus_namnkvitto_466 for select to authenticated using (public.is_admin());
 grant select on public.zeus_namnkvitto_466 to authenticated;
 

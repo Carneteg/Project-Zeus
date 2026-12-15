@@ -58,14 +58,12 @@ def kontroll(namn, doman, api, *, las=whois, sok=prv):
             'krockar': [t for t in TJÄNSTER if normalisera(t) in normalisera(namn)]}
 
 
-def nasta(rpc, api, *, prova=kontroll):
+def nasta(rad, api, *, prova=kontroll):
     """Ett öppet förslag per körning. Vid uppslagsfel skrivs inget godkännande."""
-    rad = rpc('zeus_namnko_466', {})
-    if not rad:
+    if rad is None:
         return None
     svar = prova(rad['namn'], rad['adress'], api)
     kvitto = svar | {'forslag': rad['forslag'], 'version': rad['version']}
-    rpc('zeus_namnresultat_466', {'p_forslag': rad['forslag'], 'p_resultat': kvitto})
     return kvitto
 
 
@@ -77,9 +75,7 @@ if __name__ == '__main__':
     parser.add_argument('--prv-api', required=True)
     args = parser.parse_args()
     if args.ko:
-        import os
-        from cloud.rpc_http import CloudRPC
-        nasta(CloudRPC(api_key=os.environ['SUPABASE_SERVICE_ROLE_KEY']), args.prv_api)
+        print(json.dumps(nasta(json.load(sys.stdin), args.prv_api), ensure_ascii=False))
     elif args.namn and args.doman:
         print(json.dumps(kontroll(args.namn, args.doman, args.prv_api), ensure_ascii=False))
     else:
