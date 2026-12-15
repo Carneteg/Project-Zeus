@@ -96,3 +96,35 @@ begin
     end if;
   end loop;
 end $natt$;
+
+-- P0.4: kontrollera även villkor som en tom bas inte kan skilja från den gamla källan.
+create function public.zeus_selftest_natt_moln_460()
+returns table(test text, ok boolean, detalj text)
+language plpgsql security definer set search_path = public, pg_temp as $nattprov$
+declare
+  d text := pg_get_functiondef('public.zeus_selftest_moln_kokopplad()'::regprocedure);
+begin
+  return query select '1. Månadsbas, null-vakt och radantal i molnproven',
+    not exists (
+      select from unnest(array['public.zeus_selftest_moln_kokopplad()'::regprocedure,
+                               'public.zeus_selftest_moln_bygge()'::regprocedure,
+                               'public.zeus_selftest_granskare_valfri_276()'::regprocedure]) f
+       where pg_get_functiondef(f) not like '%into v_bas%coalesce(klar_at, begard_at)%to_jsonb(100 + v_bas)%if v_k is null%'
+    ) and d like '%to_jsonb(2 + v_bas)%tak_sek = 100 + v_bas%'
+      and array_length(string_to_array(d, 'get diagnostics v_rader = row_count;'), 1) = 3, 'Källkontroll 460';
+
+  -- Kör de ändrade proven och återställ även om ett underprov skulle lämna rader.
+  begin
+    -- Köprovet använder SET ROLE som PostgreSQL nekar i SECURITY DEFINER.
+    -- Kontrollera hela källan här. Nattprov 460 kör även köprovet direkt (13/13).
+    return query select '2. Köprovets källa inklusive rollbyte och månadsvy',
+      md5(d) = 'df70778540643d2c095117a798b8f268', md5(d);
+    return query select '3. moln_bygge', count(*) = 10 and count(*) filter (where t.ok is true) = 10,
+      count(*) filter (where t.ok is true) || '/' || count(*) from public.zeus_selftest_moln_bygge() t;
+    return query select '4. granskare_valfri_276', count(*) = 12 and count(*) filter (where t.ok is true) = 12,
+      count(*) filter (where t.ok is true) || '/' || count(*) from public.zeus_selftest_granskare_valfri_276() t;
+    raise sqlstate 'Z0460' using message = 'Återställ nattprovet';
+  exception when sqlstate 'Z0460' then null;
+  end;
+end $nattprov$;
+revoke all on function public.zeus_selftest_natt_moln_460() from public, anon, authenticated, service_role;

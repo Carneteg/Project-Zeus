@@ -18,9 +18,12 @@ check() {
   if [ "$result" != "$2" ]; then sql -c "select * from $1() where ok is not true"; exit 1; fi
 }
 sql -1 -f "$mig"
+sql -v suite=zeus_selftest_natt_fonster_461 -v antal=3 -v mal=zeus_selftest_projektledare_agerar_425 \
+  -v fore="2026-01-15 12:00" -v efter="2026-01-15 03:20" -f "$DIR/p04_sjalvtest.sql"
 check zeus_selftest_projektledare_agerar_425 9/9
 check zeus_selftest_beslut_utfall_440 5/5
 sql -1 -f "$back"
+test "$(sql -c "select to_regprocedure('public.zeus_selftest_natt_fonster_461()') is null")" = t
 # Tvingat fönster, inklusive före, efter och mutation i samma transaktion.
 sql <<'SQL'
 begin;

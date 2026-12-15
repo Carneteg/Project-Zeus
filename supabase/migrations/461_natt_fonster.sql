@@ -64,3 +64,26 @@ begin
     end if;
   end loop;
 end $natt$;
+
+-- P0.4: kontrollera även villkor som en tom bas inte kan skilja från den gamla källan.
+create function public.zeus_selftest_natt_fonster_461()
+returns table(test text, ok boolean, detalj text)
+language plpgsql security definer set search_path = public, pg_temp as $nattprov$
+declare
+  d text := pg_get_functiondef('public.zeus_selftest_projektledare_agerar_425()'::regprocedure);
+begin
+  return query select '1. Båda tiderna och kopplingen från 440 till 425',
+    d like '%2026-01-15 03:20 Europe/Stockholm%nattfönstret 03:00–03:45 svensk tid%2026-01-15 12:00 Europe/Stockholm%felet är inte tillfälligt (stegtak)%'
+      and strpos(pg_get_functiondef('public.zeus_selftest_beslut_utfall_440()'::regprocedure), md5(d)) > 0, 'Källkontroll 461';
+
+  -- Kör de ändrade proven och återställ även om ett underprov skulle lämna rader.
+  begin
+    return query select '2. projektledare_agerar_425', count(*) = 9 and count(*) filter (where t.ok is true) = 9,
+      count(*) filter (where t.ok is true) || '/' || count(*) from public.zeus_selftest_projektledare_agerar_425() t;
+    return query select '3. beslut_utfall_440', count(*) = 5 and count(*) filter (where t.ok is true) = 5,
+      count(*) filter (where t.ok is true) || '/' || count(*) from public.zeus_selftest_beslut_utfall_440() t;
+    raise sqlstate 'Z0461' using message = 'Återställ nattprovet';
+  exception when sqlstate 'Z0461' then null;
+  end;
+end $nattprov$;
+revoke all on function public.zeus_selftest_natt_fonster_461() from public, anon, authenticated, service_role;

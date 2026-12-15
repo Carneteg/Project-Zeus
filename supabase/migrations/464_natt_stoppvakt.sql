@@ -77,3 +77,26 @@ begin
     end if;
   end loop;
 end $natt$;
+
+-- P0.4: kontrollera även villkor som en tom bas inte kan skilja från den gamla källan.
+create function public.zeus_selftest_natt_stoppvakt_464()
+returns table(test text, ok boolean, detalj text)
+language plpgsql security definer set search_path = public, pg_temp as $nattprov$
+declare
+  d text := pg_get_functiondef('public.zeus_selftest_incidenter_261()'::regprocedure);
+begin
+  return query select '1. Samma lås först i stoppvakten och 261, med tillfällig tidsgräns',
+    split_part(pg_get_functiondef('public.zeus_stoppvakt()'::regprocedure), E'\nbegin\n', 2)
+        like $prov$  perform pg_advisory_xact_lock(hashtextextended('zeus_stoppvakt', 0));%$prov$
+      and split_part(d, E'\nbegin\n', 2) ~
+        $prov$^  begin\s+--[^\n]+\s+perform set_config\('lock_timeout', '30s', true\);\s+perform pg_advisory_xact_lock\(hashtextextended\('zeus_stoppvakt', 0\)\);\s+perform set_config\('lock_timeout', '5s', true\);$prov$, 'Källkontroll 464';
+
+  -- Kör de ändrade proven och återställ även om ett underprov skulle lämna rader.
+  begin
+    return query select '2. incidenter_261', count(*) = 16 and count(*) filter (where t.ok is true) = 16,
+      count(*) filter (where t.ok is true) || '/' || count(*) from public.zeus_selftest_incidenter_261() t;
+    raise sqlstate 'Z0464' using message = 'Återställ nattprovet';
+  exception when sqlstate 'Z0464' then null;
+  end;
+end $nattprov$;
+revoke all on function public.zeus_selftest_natt_stoppvakt_464() from public, anon, authenticated, service_role;

@@ -18,10 +18,13 @@ check() {
   if [ "$result" != "$2" ]; then sql -c "select * from $1() where ok is not true"; exit 1; fi
 }
 sql -1 -f "$mig"
+sql -v suite=zeus_selftest_natt_moln_460 -v antal=4 -v mal=zeus_selftest_moln_kokopplad \
+  -v fore="100 + v_bas" -v efter="100 + 0" -f "$DIR/p04_sjalvtest.sql"
 check zeus_selftest_moln_kokopplad 13/13
 check zeus_selftest_moln_bygge 10/10
 check zeus_selftest_granskare_valfri_276 12/12
 sql -1 -f "$back"
+test "$(sql -c "select to_regprocedure('public.zeus_selftest_natt_moln_460()') is null")" = t
 sql <<'SQL'
 begin;
 set local zeus.moln_korning_fn='1';

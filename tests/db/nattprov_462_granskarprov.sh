@@ -18,8 +18,11 @@ check() {
   if [ "$result" != "$2" ]; then sql -c "select * from $1() where ok is not true"; exit 1; fi
 }
 sql -1 -f "$mig"
+sql -v suite=zeus_selftest_natt_granskarprov_462 -v antal=2 -v mal=zeus_selftest_granskarprov_368 \
+  -v fore="<> n_prov" -v efter="<> 1" -f "$DIR/p04_sjalvtest.sql"
 check zeus_selftest_granskarprov_368 9/9
 sql -1 -f "$back"
+test "$(sql -c "select to_regprocedure('public.zeus_selftest_natt_granskarprov_462()') is null")" = t
 sql <<'SQL'
 with c as (insert into zeus_modellanslutningar(workspace_id,provider,model,klass,capability,status,reason)
  select id,'openai','gpt-6.1-sol','granska','tools','available','unknown' from zeus_workspaces where slug='zeus' returning id)
