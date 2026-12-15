@@ -22,3 +22,7 @@ Reglerna känner igen märkta löften och ett begränsat antal uttryck i fritext
 ## Efter andra granskningen
 
 Sista 431-svaret förbrukar planstoppet en gång oavsett svarsordning. Fristående releaseobservation kräver uttrycklig klass och skugglage satt till false. 10 av 10 K1-prov och 840 av 840 äldre delprov i det avgränsade lokala urvalet gick igenom. Okänd kontrollsumma stoppade migrationen. Båda jämförelserna gav samma två varningar från zeus_ddl_vakt om att larm inte kunde skrivas.
+
+## CI-rättning 15 december
+
+Tobias gav uppdraget att rätta #1601 på 031efa2d utan rebase. Kravprovet jämför hela RPC-tupeln i ordning, inklusive de två funktionerna från 466. En äldre självtestbas som saknar 343, 401 och 433 lämnas orörd före första schemaändringen. Saknas enbart 343 stoppar installationen. På fullständig bas verifierades sandlådans klass, spärr mot omklassning, rollback och ominstallation. Proben och docs/reviews är oförändrade. Se PR-texten för exakt revision och provresultat. Ingen merge eller drift.

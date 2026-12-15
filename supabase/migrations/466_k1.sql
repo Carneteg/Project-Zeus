@@ -1,4 +1,18 @@
 -- 466 K1. Kör hela filen i en transaktion. Inget befintligt mandat skrivs om.
+-- Äldre isolerade självtestbaser saknar hela kedjan för rökprov, puls och planering.
+-- 466 ändrar även deras funktionskällor. Installera aldrig bara en del av 466.
+do $k1$
+begin
+  if to_regprocedure('public.zeus_rokprov_projekt()') is null then
+    if starts_with(current_database(), 'zeus_selftest_')
+       and to_regprocedure('public.zeus_projektpuls_aktivt_401(uuid)') is null
+       and to_regprocedure('public.zeus_produktforslag_fore_plan_433()') is null then
+      raise notice '466: självtestbasen saknar 343, 401 och 433. K1 installeras inte.';
+      return;
+    end if;
+    raise exception '466: rökprovets sandlåda kräver migration 343';
+  end if;
+
 alter table public.board_projects add column projektklass text not null default 'prov'
   check (projektklass in ('prov','intakt','test'));
 update public.board_projects set projektklass='test' where id=public.zeus_rokprov_projekt();
@@ -507,7 +521,7 @@ end $summor$;
 
 
 -- Tobias 2026-12-14. Bara exakt importerat repo, aldrig ett namn som råkar likna det.
-select public.zeus_projekt_import_skugglage(project_id,false,'Tobias 2026-12-14, K1. Mingle ska ligga i skuggläge.')
+perform public.zeus_projekt_import_skugglage(project_id,false,'Tobias 2026-12-14, K1. Mingle ska ligga i skuggläge.')
 from public.zeus_projekt_import where lower(repo)='carneteg/mingle' and publicering_vid_merge;
 
 create function public.zeus_selftest_k1_466() returns table(test text,ok boolean,detalj text)
@@ -583,3 +597,4 @@ begin
   end;
 end $$;
 revoke all on function public.zeus_selftest_k1_466() from public,anon,authenticated,service_role;
+end $k1$;
