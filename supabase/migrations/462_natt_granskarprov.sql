@@ -26,3 +26,24 @@ begin
     end if;
   end loop;
 end $natt$;
+
+-- P0.4: kontrollera även villkor som en tom bas inte kan skilja från den gamla källan.
+create function public.zeus_selftest_natt_granskarprov_462()
+returns table(test text, ok boolean, detalj text)
+language plpgsql security definer set search_path = public, pg_temp as $nattprov$
+declare
+  d text := pg_get_functiondef('public.zeus_selftest_granskarprov_368()'::regprocedure);
+begin
+  return query select '1. Samma antal på anslutningen och exakt ett aktivt prov',
+    d like '%zeus_modellanslutning_claim(c)%into n_prov from zeus_modellanslutning_prov where connection_id = c;%zeus_granskarprov_bestall(gl, gm)%prov_pagar%where connection_id = c) <> n_prov%'
+      and d like $prov$%where connection_id = c%and status in ('claimed', 'transport', 'reconcile')) <> 1%$prov$, 'Källkontroll 462';
+
+  -- Kör de ändrade proven och återställ även om ett underprov skulle lämna rader.
+  begin
+    return query select '2. granskarprov_368', count(*) = 9 and count(*) filter (where t.ok is true) = 9,
+      count(*) filter (where t.ok is true) || '/' || count(*) from public.zeus_selftest_granskarprov_368() t;
+    raise sqlstate 'Z0462' using message = 'Återställ nattprovet';
+  exception when sqlstate 'Z0462' then null;
+  end;
+end $nattprov$;
+revoke all on function public.zeus_selftest_natt_granskarprov_462() from public, anon, authenticated, service_role;

@@ -22,3 +22,25 @@ begin
     end if;
   end loop;
 end $natt$;
+
+-- P0.4: kontrollera även villkor som en tom bas inte kan skilja från den gamla källan.
+create function public.zeus_selftest_natt_agarfragor_463()
+returns table(test text, ok boolean, detalj text)
+language plpgsql security definer set search_path = public, pg_temp as $nattprov$
+declare
+  d text := pg_get_functiondef('public.zeus_selftest_plan_omforsok_356()'::regprocedure);
+begin
+  return query select '1. Endast provprojekten räknas vid baslinjen och båda jämförelserna',
+    (select count(*) = 3 from regexp_matches(d,
+      $prov$from zeus_agarbeslut where project_id in\s+\(select id from board_projects where name like 'Självtest 356%'\)$prov$, 'g'))
+      and (select count(*) = 2 from regexp_matches(d, '<> fragor0', 'g')), 'Källkontroll 463';
+
+  -- Kör de ändrade proven och återställ även om ett underprov skulle lämna rader.
+  begin
+    return query select '2. plan_omforsok_356', count(*) = 11 and count(*) filter (where t.ok is true) = 11,
+      count(*) filter (where t.ok is true) || '/' || count(*) from public.zeus_selftest_plan_omforsok_356() t;
+    raise sqlstate 'Z0463' using message = 'Återställ nattprovet';
+  exception when sqlstate 'Z0463' then null;
+  end;
+end $nattprov$;
+revoke all on function public.zeus_selftest_natt_agarfragor_463() from public, anon, authenticated, service_role;

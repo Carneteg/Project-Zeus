@@ -1,0 +1,16 @@
+{
+  "id": "codex-p04-sjalvtester",
+  "vad": "P0.4 alternativ A, egna driftprov i 460–464",
+  "kedjesteg": "Undantag: rött i drift",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/460–464, supabase/rollback/460–464, supabase/migrations/vantar/460–464, tests/test_migration_460–464.py, tests/db/nattprov_460–464, tests/db/p04_sjalvtest.sql, tests/test_p04_sjalvtester.py",
+  "klart": "Fem egna självtester med N/N, mutation och återställning.",
+  "beroenden": "447 före 464. K1 har företräde.",
+  "kraver_tobias": "Ja, nytt versionsbundet drift-ja.",
+  "lage": "Alternativ A 2026-12-15 06.10. Ingen drift.",
+  "gren": "codex/p04-sjalvtester",
+  "pr": null
+}
