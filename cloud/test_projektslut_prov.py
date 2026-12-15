@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -59,6 +60,13 @@ def case(version=0):
     return underlag, f'{PLAN}:{postgres_sha([plan_sha, version, kravhash, mandat_hash])}'
 
 
+def fixture_grind(observation, checkout, krav):
+    """392 har en simulerad release och inget renderbart projekt."""
+    assert observation['alias'] == produkt.ALIAS
+    assert krav['namn'] == produkt.ALIAS.split('.')[0].removeprefix('zeus-')
+    return {'godkand': True, 'fel': []}
+
+
 class LocalRunner:
     def __init__(self):
         self.calls = []
@@ -109,7 +117,19 @@ class ProjektslutProvTest(unittest.TestCase):
     def run_case(self):
         return prov.run_case(self.underlag, Path('/prov/produkt'), TEAM,
                              signatur=self.signatur, invoke=self.runner,
-                             grind=lambda *_: {'godkand': True})
+                             grind=fixture_grind)
+
+    def test_saknad_playwright_stoppar_ordinarie_grind(self):
+        with tempfile.TemporaryDirectory() as katalog, patch.dict(
+                'os.environ', {'ZEUS_KVITTON': katalog}, clear=True), patch.dict(
+                'sys.modules', {'playwright.sync_api': None}):
+            svar = prov.run_case(self.underlag, Path('/prov/produkt'), TEAM,
+                                 signatur=self.signatur, invoke=self.runner, receipt_scope=True)
+            self.assertEqual(svar['code'], 'provkorning_ofullstandig')
+            self.assertIn('Playwright', svar['nasta'])
+            self.assertNotIn('_mottagarscope', svar)
+            kvitto, = Path(katalog).glob('*/kvitto.json')
+            self.assertIs(json.loads(kvitto.read_text())['godkand'], False)
 
     def test_k1_stoppar_aven_vid_samma_release(self):
         svar = prov.run_case(self.underlag, Path('/prov/produkt'), TEAM, signatur=self.signatur,

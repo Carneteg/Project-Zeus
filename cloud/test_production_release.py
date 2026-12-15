@@ -114,6 +114,17 @@ class ProductionReleaseTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     publik_grind(ALIAS)
 
+    def test_publik_grind_stoppar_utan_playwright(self):
+        from scripts.projekt_releaseobservation import publik_grind
+        krav = {"projektklass": "prov", "skugglage": False}
+        with tempfile.TemporaryDirectory() as katalog, patch.dict(
+                os.environ, {"ZEUS_K1_KRAV": json.dumps(krav), "ZEUS_KVITTON": katalog}, clear=True
+        ), patch.dict("sys.modules", {"playwright.sync_api": None}):
+            resultat = publik_grind(ALIAS)
+            self.assertIs(resultat["godkand"], False)
+            self.assertEqual(resultat["fel"], ["Playwright kunde inte importeras"])
+            self.assertFalse(resultat["byggd"])
+
     def test_documented_alias_and_git_source_bind_the_production_release(self):
         transport = Mock(side_effect=observation_reads())
         observer = self.observer(get=transport)

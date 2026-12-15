@@ -213,12 +213,23 @@ AXE = """async () => (await axe.run(document,{runOnly:{type:'tag',values:[
 
 
 def granska(bas, krav, katalog, *, rot=None, get=hamta):
-    from playwright.sync_api import sync_playwright
     katalog = Path(katalog)
     katalog.mkdir(parents=True, exist_ok=True)
     bas = bas.rstrip('/')
     if not re.fullmatch(r'https://[a-z0-9.-]+', bas):
         raise ValueError('Ogiltig basadress')
+
+    def stopp(orsak):
+        resultat = dict(godkand=False, fel=[orsak], varningar=[], bilder={},
+                        adress=bas, byggd=bool(rot), tid=datetime.now(timezone.utc).isoformat())
+        (katalog/'kvitto.json').write_text(json.dumps(resultat, ensure_ascii=False, indent=2))
+        return resultat
+
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return stopp('Playwright kunde inte importeras')
+
     lokal = byggd(rot) if rot else None
     @lru_cache(maxsize=128)
     def las(url):
@@ -227,10 +238,7 @@ def granska(bas, krav, katalog, *, rot=None, get=hamta):
         return get(url)
     fel, varningar, bilder = set(), set(), {}
     if not rot and las(bas+'/')[0] == 0:
-        resultat = dict(godkand=False, fel=['nätåtkomst saknas'], varningar=[], bilder={},
-                         adress=bas, byggd=False, tid=datetime.now(timezone.utc).isoformat())
-        (katalog/'kvitto.json').write_text(json.dumps(resultat, ensure_ascii=False, indent=2))
-        return resultat
+        return stopp('nätåtkomst saknas')
     if krav.get('artikel9') and not krav.get('dpia_beslut'):
         fel.add('DPIA')
     if krav.get('position') and not krav.get('s11_beslut'):

@@ -50,3 +50,7 @@ När 343 saknas görs undantag bara i zeus_selftest_* där också 401 och 433 sa
 G0 installerar 466 efter 464. Repokvittoprovet gör det i byggorderklonen efter #1607 och kräver alla tio K1-delprov. Källkontrollerna är oförändrade. Nätlösa prov använder mallens nya filer och en syntetisk avsändare. Juristens två rättningar gäller BK-B 6 och förbudet att ge juridiskt klartecken.
 
 Före en separat beslutad installation måste de båda namnrollerna skapas, beviljas authenticator och få USAGE på public. JWT:erna ska signeras med projektets nyckel. Utökningsbara källor i stället för TJÄNSTER hör till ett senare uppdrag.
+
+## Slutprov 392 i slut-3
+
+Båda kravversionerna använder LocalRunner och en injicerad K1-fixtur för den simulerade releasen. 392 har ingen renderbar produkt. Ordinarie anrop använder fortfarande publiceringsgrinden. Vid importfel för Playwright skriver den ett underkänt kvitto för både bygge och publik sida. Negativa prov finns i cloud/test_projektslut_prov.py och cloud/test_production_release.py.
