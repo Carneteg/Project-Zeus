@@ -1,6 +1,6 @@
 # K1 · projektmall och publiceringsgrind
 
-Gren codex/k1-projektmall, utkast #1601. Bas #1607 (0978c8d1) på main 7066a9b9. Exakt revision anges i PR-kommentaren. Tobias godkände K1 den 14 december 2026.
+Gren codex/k1-projektmall, PR #1601. Bas main d6d979b8 med #1607. Exakt revision anges i PR-kommentaren. Tobias godkände K1 den 14 december 2026.
 
 - Byggt i Zeus av Codex. Migration 466 med återställning, mallar, spärrar, namnkontroll och roller. Inga provsajter ändrade.
 - Lokalt prövat i Chromium och PostgreSQL 17. 460–465 finns nu på main.
