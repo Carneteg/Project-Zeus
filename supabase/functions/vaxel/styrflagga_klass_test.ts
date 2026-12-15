@@ -17,7 +17,7 @@ async function hanterare(): Promise<(req: Request) => Promise<Response>> {
   try {
     Deno.env.get = (name: string) => ({ SUPABASE_URL: "https://db.invalid", SUPABASE_SERVICE_ROLE_KEY: "test-only" }[name]);
     Deno.serve = ((h: unknown) => { handler = h as typeof handler; }) as typeof Deno.serve;
-    await import("./index.ts?styrflagga_klass_fixture");
+    await import("./index.ts?styrflagga_klass_fixture=" + crypto.randomUUID());
   } finally {
     Deno.env.get = originalGet; Deno.serve = originalServe;
   }
@@ -29,7 +29,7 @@ type Utfall = { status: number; body: Record<string, unknown>; modeller: string[
 
 /** Första modellen (med kvitto, alltså rankad först) svarar `forsta`; den andra godkänner med ett giltigt JSON-block. */
 async function kor(handler: (req: Request) => Promise<Response>, klass: string, forsta: string,
-                   kraverJson = false): Promise<Utfall> {
+                   kraverJson = false, pant?: { events: any[]; gates: number; gammal: boolean }): Promise<Utfall> {
   const keyEpoch = new Date(Date.now() - 3_600_000).toISOString();
   const modeller: string[] = [];
   const rader: Record<string, unknown>[] = [];
@@ -47,6 +47,18 @@ async function kor(handler: (req: Request) => Promise<Response>, klass: string, 
     assert(address.startsWith("https://db.invalid/rest/v1/"), "oväntad adress: " + address);
     const u = new URL(address);
     const path = u.pathname.split("/").pop()!;
+    if (pant && path === "agent_events") pant.events.push(JSON.parse(String(init.body)));
+    if (pant && path === "zeus_modellanslutning_gate") {
+      const first = JSON.parse(String(init.body)).p_model === "claude-flagga";
+      return Response.json({ allowed: !first || ++pant.gates === 1, status: "available" });
+    }
+    if (pant && path === "zeus_modellanslutning_kandidat") {
+      const rpc = JSON.parse(String(init.body));
+      return Response.json({ allowed: !pant.gammal && rpc.p_topp === true && rpc.p_klass === "skriva" });
+    }
+    if (pant && ["zeus_modellanslutning_opgate", "zeus_modellanslutning_rapport"].includes(path)) {
+      return Response.json({ allowed: true });
+    }
     if (path === "agent_events") return new Response(null, { status: 204 });
     if (path === "zeus_edge_read_secret_bunden") return Response.json("fake-provider-key");
     if (init.method === "PATCH") {
@@ -74,13 +86,15 @@ async function kor(handler: (req: Request) => Promise<Response>, klass: string, 
       rader.push({ ...JSON.parse(String(init.body)), id: `hopp-${++n}` });
       return Response.json([rader.at(-1)]);
     }
+    const models = ["claude-flagga", "claude-godkand"];
+    if (pant) for (let i=0; i<6; i++) models.push("claude-reserv-"+i);
     const data: Record<string, unknown> = {
-      zeus_installningar: [],
+      zeus_installningar: pant ? [{nyckel:"vaxel.connection_recovery.v1",varde:true}] : [],
       zeus_workspaces: [{ id: "ws", status: "aktiv", vaxel_pa: true, tillatna_leverantorer: ["anthropic"] }],
       zeus_klasser: [{ max_tokens_tak: 1000, aktiv: true }],
-      zeus_routing: ["claude-flagga", "claude-godkand"].map((model, i) => ({ ordning: i + 1, provider: "anthropic", model })),
+      zeus_routing: models.map((model, i) => ({ ordning: i + 1, provider: "anthropic", model })),
       zeus_model_locks: [], zeus_utredning: [], zeus_byggorder: [],
-      zeus_model_prices_idag: ["claude-flagga", "claude-godkand"].map((model) => ({ provider: "anthropic", model, aktiv: true,
+      zeus_model_prices_idag: models.map((model) => ({ provider: "anthropic", model, aktiv: true,
         sek_per_mtok_in: 10, sek_per_mtok_out: 30 })),
       zeus_providers: [{ id: "anthropic" }],
       zeus_secrets: [{ id: "b1550000-0000-4000-8000-000000000001", kind: "anthropic", status: "ok",
@@ -92,7 +106,7 @@ async function kor(handler: (req: Request) => Promise<Response>, klass: string, 
   try {
     const response = await handler(new Request("https://edge.invalid", { method: "POST",
       headers: { Authorization: "Bearer test-only" },
-      body: JSON.stringify({ contract_version: 2, workspace: "zeus", klass, task_id: TASK,
+      body: JSON.stringify({ contract_version: 2, ...(pant ? {kritisk:true} : {}), workspace: "zeus", klass, task_id: TASK,
         idempotency_key: `styrflagga-${klass}-${crypto.randomUUID()}`, trace_id: "styrflagga-trace", prompt_version: "test",
         exekverare: "test", ...(kraverJson ? { kraver_json_block: true } : {}),
         request: { max_tokens: 100, messages: [{ role: "user", content: "granska diffen" }] } }),
@@ -138,4 +152,17 @@ Deno.test("styrflagga: granska och kodning eskalerar direkt, en textklass pröva
       assert(formrad && /ogiltigt strukturerat svar/.test(String(formrad.fel)));
     });
   }
+});
+
+Deno.test("Pant: sju nekade reserver med gamla grinden, kritisk skriva når topp två med recovery", async () => {
+  const handler = await hanterare();
+  const old = await kor(handler, "skriva", "", false, {events:[], gates:0, gammal:true});
+  assert.equal(old.status, 409, JSON.stringify(old));
+  assert.equal(old.rader.filter(x => x.fel === "policy").length, 7);
+  const pant = {events:[] as any[], gates:0, gammal:false};
+  const result = await kor(handler, "skriva", "", false, pant);
+  assert.equal(result.status, 200, JSON.stringify(result));
+  assert.deepEqual(result.modeller, ["claude-godkand"]);
+  assert(pant.events.some(e => e.event_type === "modellval" &&
+    e.data.hoppade?.[0]?.orsak === "anslutningen väntar på kontrollprov eller avstämning"));
 });

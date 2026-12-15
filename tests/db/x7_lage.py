@@ -67,6 +67,7 @@ def _nummer(rad):
 # 464 kontrollerar även källorna som 456 byter.
 EFTER["464"] = "456"
 EFTER["472"] = "464"
+EFTER["473"] = "472"
 
 
 def _beroenden_efter(rader):

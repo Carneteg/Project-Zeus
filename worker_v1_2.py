@@ -3007,6 +3007,7 @@ class VaxelClient:
         # model names or raw reasons: the persisted error also drives retry decisions.
         known = {
             "connection_unavailable": "anslutning",
+            "anslutningen väntar på kontrollprov eller avstämning": "anslutning",
             "output_config stöds inte i OpenAI-formatet": "format",
             "systemprompten innehåller annat än text": "format",
             "ett verktygssvar innehåller annat än text": "verktyg",
