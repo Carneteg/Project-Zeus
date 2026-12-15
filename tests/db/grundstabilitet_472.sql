@@ -12,6 +12,27 @@ begin
      or a<>(select count(*) from zeus_arende) then raise exception '472: %/18 eller fixturläckage',n; end if;
   raise notice '472: %/18',n;
 end $$;
+-- Endast i den kastbara basen. 501 träffar 261 men inte 042.
+savepoint svep;
+do $$
+declare
+  t uuid;
+begin
+  update zeus_installningar set varde='3' where nyckel='utredning.tillfalligt_max';
+  insert into agent_tasks(goal,workspace_id,status,error,i_felko,felko_at)
+    select 'G1 reservväg',id,'failed','HTTP 501',true,now() from zeus_workspaces where slug='zeus'
+    returning id into t;
+  for i in 1..3 loop
+    perform zeus_utredning_tillfalligt_svep();
+    if (select status from agent_tasks where id=t)<>(case when i<=2 then 'pending' else 'failed' end) then
+      raise exception '472: fel antal omtag i 261 vid svep %',i;
+    end if;
+    perform set_config('zeus.uppdrag_fn','1',true);
+    update agent_tasks set status='failed',i_felko=true,felko_at=clock_timestamp() where id=t;
+    perform set_config('zeus.uppdrag_fn','',true);
+  end loop;
+end $$;
+rollback to svep;
 savepoint mutation;
 alter table zeus_vaxel_log disable trigger zeus_styrflagga_472;
 do $$
@@ -28,5 +49,16 @@ begin
      zeus_tillfalligt_fel('HTTP 409 ingen_modell') or
      not has_function_privilege('service_role','zeus_fordelning_spara_forslag(jsonb,text,text)','execute')
     then raise exception '472: återställning misslyckades'; end if;
+end $$;
+-- Begränsad ACL ska klara installation och rollback utan nya rättigheter.
+revoke delete,truncate on public.zeus_fordelning_forslag from service_role;
+revoke execute on function public.zeus_budget_begar(numeric,text,uuid) from service_role;
+\ir ../../supabase/migrations/472_grundstabilitet.sql
+\ir ../../supabase/rollback/472_grundstabilitet.sql
+do $$
+begin
+  if has_table_privilege('service_role','zeus_fordelning_forslag','DELETE,TRUNCATE')
+     or has_function_privilege('service_role','zeus_budget_begar(numeric,text,uuid)','execute')
+    then raise exception '472: breddad ACL efter rollback'; end if;
 end $$;
 rollback;

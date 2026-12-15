@@ -23,6 +23,9 @@ begin
     ('zeus_tillfalligt_fel(text)', 'return p_fel ~*',
      $ny$if zeus_felklass_472(p_fel) in ('verifiering','max_tokens','styrflagga') then return false; end if;
   return zeus_felklass_472(p_fel)='ingen_modell' or p_fel ~*$ny$),
+    -- 261:s reservväg får förbruka högst två omtag och aldrig lägga dem ovanpå 042.
+    ('zeus_utredning_tillfalligt_svep()', $g$'tillfalligt_omforsok_261') < v_max$g$,
+     $ny$'tillfalligt_omforsok_261') < least(v_max,2)$ny$),
     ('zeus_utredning_tillfalligt_svep()', 'and zeus_utredning_tillfalligt_fel(x.error)',
      $ny$and zeus_utredning_tillfalligt_fel(x.error)
        and not exists (select from agent_events e where e.task_id=x.id and e.event_type='task_retry_scheduled')
@@ -77,9 +80,14 @@ alter table public.zeus_fordelning_forslag drop column status,drop column bild_i
 alter table public.agent_tasks drop column verifierad_bild,drop column felklass,drop column felsignatur,
   drop constraint agent_tasks_kalla_472,alter column source drop default;
 drop table public.zeus_boardutkast,public.zeus_fordelning_bild;
-grant execute on function public.zeus_fordelning_spara_forslag(jsonb,text,text),
-  public.zeus_fordelning_besluta(uuid,text,jsonb,text), public.zeus_budget_begar(numeric,text,uuid)
-  to service_role;
-
-grant insert,update,delete,truncate on public.zeus_fordelning_forslag,public.zeus_fordelning_beslut,
-  public.zeus_budgetbegaran to service_role;
+do $$
+declare
+  r record;
+begin
+  for r in select * from public.zeus_acl_472 loop
+    execute format('grant %s on %s %s to service_role%s',r.ratt,r.typ,
+      case when r.typ='table' then r.objekt::regclass::text else r.objekt::regprocedure::text end,
+      case when r.delegerbar then ' with grant option' else '' end);
+  end loop;
+end $$;
+drop table public.zeus_acl_472;

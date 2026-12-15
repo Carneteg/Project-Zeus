@@ -36,6 +36,28 @@ alter table public.zeus_fordelning_forslag
 alter policy zeus_fordelning_forslag_agare on public.zeus_fordelning_forslag
   using (public.is_admin() and status = 'bekraftad');
 
+-- Spara endast direkta rättigheter som återkallas. Driftens ACL kan vara
+-- snävare än standardprivilegierna på en ny testbas.
+create table public.zeus_acl_472 (
+  objekt oid, typ text, ratt text, delegerbar boolean,
+  primary key(objekt,typ,ratt)
+);
+alter table public.zeus_acl_472 enable row level security;
+revoke all on public.zeus_acl_472 from public,anon,authenticated,service_role;
+insert into public.zeus_acl_472
+select c.oid,'table',a.privilege_type,a.is_grantable
+  from pg_class c cross join lateral aclexplode(c.relacl) a
+ where c.oid in ('public.zeus_fordelning_forslag'::regclass,'public.zeus_fordelning_beslut'::regclass,
+                 'public.zeus_budgetbegaran'::regclass)
+   and a.grantee='service_role'::regrole and a.privilege_type in ('INSERT','UPDATE','DELETE','TRUNCATE')
+union all
+select p.oid,'function',a.privilege_type,a.is_grantable
+  from pg_proc p cross join lateral aclexplode(p.proacl) a
+ where p.oid in ('public.zeus_fordelning_spara_forslag(jsonb,text,text)'::regprocedure,
+                 'public.zeus_fordelning_besluta(uuid,text,jsonb,text)'::regprocedure,
+                 'public.zeus_budget_begar(numeric,text,uuid)'::regprocedure)
+   and a.grantee='service_role'::regrole and a.privilege_type='EXECUTE';
+
 -- Endast 472 och äldre självtester får anropa 180:s direkta skrivare.
 revoke execute on function public.zeus_fordelning_spara_forslag(jsonb,text,text),
   public.zeus_fordelning_besluta(uuid,text,jsonb,text), public.zeus_budget_begar(numeric,text,uuid)
@@ -195,6 +217,9 @@ begin
     ('zeus_tillfalligt_fel(text)', 'return p_fel ~*',
      $ny$if zeus_felklass_472(p_fel) in ('verifiering','max_tokens','styrflagga') then return false; end if;
   return zeus_felklass_472(p_fel)='ingen_modell' or p_fel ~*$ny$),
+    -- 261:s reservväg får förbruka högst två omtag och aldrig lägga dem ovanpå 042.
+    ('zeus_utredning_tillfalligt_svep()', $g$'tillfalligt_omforsok_261') < v_max$g$,
+     $ny$'tillfalligt_omforsok_261') < least(v_max,2)$ny$),
     ('zeus_utredning_tillfalligt_svep()', 'and zeus_utredning_tillfalligt_fel(x.error)',
      $ny$and zeus_utredning_tillfalligt_fel(x.error)
        and not exists (select from agent_events e where e.task_id=x.id and e.event_type='task_retry_scheduled')
