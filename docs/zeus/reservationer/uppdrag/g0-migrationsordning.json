@@ -6,7 +6,7 @@
   "granskare": "fristående Codex-underagent",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "scripts/g0_repokvitto.sh och tests/db/g0_forsta_byggorder.py (460–464)",
+  "skrivomrade": "scripts/g0_repokvitto.sh och tests/db/g0_forsta_byggorder.py (460–464), tests/db/g0_orderkvitto_376.py (nätlös arkivläsning)",
   "klart": "Grön G0 till X6 i isolerad PG16.",
   "beroenden": "447, 456 och 460–464",
   "kraver_tobias": "Ingen merge eller drift i uppdraget.",
