@@ -179,6 +179,8 @@ def main():
                 continue
             if number == 462:  # Requires the production-shaped base in beslut_utfall_440.sh.
                 continue
+            if number == 475:  # X7
+                continue
             if number == 373:
                 # 373 (368 struck and rewritten as 373) checks the md5 of 273's probe completion and candidate gate and runs its own self-test, which needs
                 # the full production chain. It records reviewer approvals and does not touch the three legacy consumers

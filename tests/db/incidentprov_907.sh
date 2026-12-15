@@ -70,6 +70,7 @@ while read -r f; do
 done <"$TMP/ordning"
 $Q -d "$DB" -f "$DIR/grundstabilitet_472.sql" || fel "G1 472"
 echo "X7 OK: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, sist $(tail -1 "$TMP/ordning"))"
+$Q -d "$DB" -f "$DIR/leveranskvittens_475.sql" || fel "V3 475"
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"
 

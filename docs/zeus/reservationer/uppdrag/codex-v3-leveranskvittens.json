@@ -1,0 +1,16 @@
+{
+  "id": "codex-v3-leveranskvittens",
+  "vad": "V3 Ärenden utan mottagare",
+  "kedjesteg": "Tobias uppdrag 15/12 via OM",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "475 migration, rollback och väntelista, ärendetrappa och prov",
+  "klart": "V3 Ärenden utan mottagare med mutation och återställning.",
+  "beroenden": "261, 269, 426, 472",
+  "kraver_tobias": "Ja, drift-ja",
+  "lage": "Lokalt prov, ingen drift.",
+  "gren": "codex/v3-leveranskvittens",
+  "pr": null
+}
