@@ -6,6 +6,7 @@ do $$
 declare r record; src text;
 begin
   for r in select * from (values
+    ('public.zeus_utredning_felko(uuid,boolean)', $a$zeus_felklass_472(x.error) in ('verifiering','max_tokens','styrflagga','ingen_modell')$a$, $b$zeus_felklass_472(x.error) in ('verifiering','max_tokens','styrflagga')$b$),
     ('public.zeus_tillfalligt_fel(text)', $a$if zeus_felklass_472(p_fel)='ingen_modell' then
     return p_fel ~* '\m[1-9][0-9]*x (kvot|anslutning)\M';
   end if;

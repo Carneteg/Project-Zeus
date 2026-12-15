@@ -27,6 +27,14 @@ begin
     then raise exception '473 missade omförsök'; end if;
 end $$;
 rollback to reserv;
+do $$
+begin
+  execute replace(pg_get_functiondef('zeus_utredning_felko(uuid,boolean)'::regprocedure),
+    $x$,'ingen_modell')$x$,')');
+  if not exists(select from zeus_selftest_reservgrind_473() where test like 'Pant%' and not ok)
+    then raise exception '473 missade utredningens omförsök'; end if;
+end $$;
+rollback to reserv;
 \ir ../../supabase/rollback/473_reservgrind.sql
 do $$
 begin

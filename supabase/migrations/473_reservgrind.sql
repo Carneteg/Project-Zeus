@@ -27,6 +27,7 @@ do $$
 declare r record; src text;
 begin
   for r in select * from (values
+    ('public.zeus_utredning_felko(uuid,boolean)', $a$zeus_felklass_472(x.error) in ('verifiering','max_tokens','styrflagga')$a$, $b$zeus_felklass_472(x.error) in ('verifiering','max_tokens','styrflagga','ingen_modell')$b$),
     ('public.zeus_tillfalligt_fel(text)', $a$return zeus_felklass_472(p_fel)='ingen_modell' or p_fel ~*$a$, $b$if zeus_felklass_472(p_fel)='ingen_modell' then
     return p_fel ~* '\m[1-9][0-9]*x (kvot|anslutning)\M';
   end if;
@@ -45,7 +46,7 @@ language plpgsql security definer set search_path=public,pg_temp as $$
 declare
   ws uuid:=(select id from zeus_workspaces where slug='zeus');
   m text:='claude-test-'||gen_random_uuid();
-  l uuid; t uuid; gv record; prov boolean[];
+  l uuid; t uuid; a uuid; gv record; prov boolean[];
   fel text:='växeln HTTP 409 ingen_modell: 7x policy';
 begin
   begin
@@ -73,7 +74,15 @@ begin
     insert into agent_tasks(goal,workspace_id,status,claimed_at,claimed_by)
       values(m,ws,'running',now(),(select id from agent_workers limit 1)) returning id into t;
     update agent_tasks set status='failed',error=fel where id=t;
-    prov:=array_append(prov,exists(select from agent_tasks where id=t and status='failed' and i_felko)
+    select arende_id into a from zeus_stoppvakt where task_id=t and typ='felko';
+    if a is null and exists(select from agent_tasks where id=t and i_felko) then
+      a:=zeus_arende_oppna(jsonb_build_object('klass','incident','kalla','felko','signatur',m,
+        'rubrik',m,'beskrivning',fel,'nasta_atgard','utred','task_id',t));
+      insert into zeus_stoppvakt(typ,task_id,felko_at,arende_id)
+        select 'felko',t,felko_at,a from agent_tasks where id=t;
+    end if;
+    if a is not null then perform zeus_utredning_felko(a,true); end if;
+    prov:=array_append(prov,a is not null and exists(select from agent_tasks where id=t and status='failed' and i_felko)
       and not zeus_utredning_tillfalligt_fel(fel));
     prov:=array_append(prov,zeus_tillfalligt_fel(fel||', 1x kvot') and zeus_tillfalligt_fel(fel||', 2x anslutning')
       and not zeus_tillfalligt_fel('HTTP 409 ingen_modell: 2x saknad rollbehörighet'));
