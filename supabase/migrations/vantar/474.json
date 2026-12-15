@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. V2 Krav mot sökvägar, klass C. Tobias mergar. Separat sha256-bundet drift-ja krävs. Återställ med supabase/rollback/474_krav_sokvagar.sql."
+}
