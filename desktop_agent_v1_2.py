@@ -2112,12 +2112,13 @@ VERIFIERARE_INGET_OMFORSOK = re.compile(
     r"budget|sp[aä]rr|n[oö]dstopp|redan_kort|avslutade inte sitt utlåtande", re.IGNORECASE)
 
 
-def _verifiera_med_omforsok(goal, summary, history, task_state, evidence, emit, **verify_kwargs):
-    for forsok in range(VERIFIERARE_TEKNISKA_OMFORSOK + 1):
+def _verifiera_med_omforsok(goal, summary, history, task_state, evidence, emit, *, planering=False, **verify_kwargs):
+    omforsok = VERIFIERARE_TEKNISKA_OMFORSOK if planering else 0
+    for forsok in range(omforsok + 1):
         try:
             return verify_completion(goal, summary, history, task_state, evidence(), **verify_kwargs)
         except Exception as exc:
-            if forsok >= VERIFIERARE_TEKNISKA_OMFORSOK or VERIFIERARE_INGET_OMFORSOK.search(str(exc)):
+            if forsok >= omforsok or VERIFIERARE_INGET_OMFORSOK.search(str(exc)):
                 raise
             emit("verification_retry", {"fel": f"{type(exc).__name__}: {str(exc)[:300]}", "forsok": forsok + 1})
 
@@ -2322,6 +2323,7 @@ def _run_agent(
     allowed_tool_names=None,
     plan_regelkontroll=None,
     board_truncation_retry=False,
+    compact_role_output=False,
     council_signal_report=None,
     board_memo_evidence=None,
     project_manager_task=None,
@@ -2447,7 +2449,7 @@ def _run_agent(
         "files_written": [],
         "external_verification_evidence": None,
     }
-    if board_truncation_retry:
+    if board_truncation_retry or compact_role_output:
         task_state["compact_role_output"] = True
 
     def refresh_external_evidence():
@@ -2724,7 +2726,7 @@ def _run_agent(
                 verification = ({"verified": False, "feedback": regelbrist} if regelbrist else
                                 _verifiera_med_omforsok(
                                     goal, args["summary"], history, task_state,
-                                    refresh_external_evidence, emit,
+                                    refresh_external_evidence, emit, planering=plan_regelkontroll is not None,
                                     **({"council_signal_report": council_signal_report} if council_signal_report else {}),
                                     **({"board_memo_evidence": board_memo_evidence} if board_memo_evidence else {}),
                                     **({"project_manager_task": project_manager_task} if project_manager_task else {}),
@@ -2763,6 +2765,7 @@ def _run_agent(
                                    "verification_attempt": task_state["verification_attempts"] + 1})
                 return {
                     "status": "completed",
+                    "verified": True,
                     "summary": args["summary"],
                     "task_state": task_state,
                 }

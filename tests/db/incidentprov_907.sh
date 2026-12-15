@@ -68,6 +68,7 @@ while read -r f; do
   fi
   mig "$DB" "$REPO/$f" || { tail -5 "$TMP/mig.err" >&2; fel "$f gick inte att köra i basen"; }
 done <"$TMP/ordning"
+$Q -d "$DB" -f "$DIR/grundstabilitet_472.sql" || fel "G1 472"
 echo "X7 OK: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, sist $(tail -1 "$TMP/ordning"))"
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"

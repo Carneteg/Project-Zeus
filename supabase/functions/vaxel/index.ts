@@ -992,7 +992,7 @@ Deno.serve(async (req: Request) => {
             status: "fel", kostnad_sek: cost, latency_ms: Date.now() - started,
             tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
             tokens_out: usage.output_tokens ?? 0,
-            fel: escalation.slice(0, 500),
+            fel: escalation, // 472: hela flaggan till ärendet via zeus_vaxel_log.fel
             ...cacheFields(usage),
           });
           // G0-körning 2 (2026-12-02): en styrflagga är modellens omdöme om innehållet. Kontrollprov, las-stor och
