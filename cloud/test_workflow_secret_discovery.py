@@ -1,10 +1,7 @@
 """Fail closed when a new workflow starts using GitHub secrets.
 
-The byte-locked placement test covers the three Codex-owned build workflows.
-This companion inventory test covers the entire workflow directory so a new
-credential consumer cannot silently sit outside that reviewed set.  The
-scheduled infrastructure workflow is explicitly classified here but remains
-owned and reviewed by its separate provisioning contract.
+Inventeringen omfattar hela workflow-katalogen. Både projektbygget och
+infrastrukturflödet har dessutom låsta blobbar och placeringar per steg.
 """
 from pathlib import Path
 import hashlib

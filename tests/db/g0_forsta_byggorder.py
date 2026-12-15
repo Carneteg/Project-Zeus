@@ -153,6 +153,11 @@ and current_setting('zeus.g0_fixture',true)='local-only' and to_regclass('supaba
             migration = Path(__file__).with_name(f"g0_orderkvitto_{nr}.sql")
             db.execute("begin;\n" + migration.read_text() + "\ncommit;")
         print("G0: 460–464 installerade efter 447 och 456 i byggorderklonen.", flush=True)
+        k1 = Path(__file__).with_name("g0_orderkvitto_466.sql")
+        db.execute("begin;\n" + k1.read_text() + "\ncommit;")
+        assert db.json("select to_jsonb(count(*)=10 and count(*) filter(where ok)=10) "
+                       "from zeus_selftest_k1_466();") is True
+        print("G0/466: installerad efter 464, självtest 10/10.", flush=True)
         match = re.search(r"agare constant text := '([^']+)';", OWNER.read_text())
         assert match, "Den etablerade ägarfixturen saknas."
         fixture_capacity(db)
