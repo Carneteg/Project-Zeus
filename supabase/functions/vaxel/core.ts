@@ -66,7 +66,7 @@ export function governanceFlag(content: unknown): string | null {
   const visit = (value: unknown): string | null => {
     if (typeof value === "string") {
       const text = value.trimStart();
-      return text.startsWith("[GOVERNANCE_FLAG]") ? text.slice(0, 500) : null;
+      return text.startsWith("[GOVERNANCE_FLAG]") ? text : null;
     }
     if (Array.isArray(value)) {
       for (const item of value) {

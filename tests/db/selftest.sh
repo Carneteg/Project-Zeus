@@ -540,6 +540,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "424_tekniskt_stopp_omplanering.sql" ]; then continue; fi
   # 464 kräver driftbasen i produktforslag_433.sh som kör nattprov_464_stoppvakt.sh.
   if [ "$(basename "$f")" = "464_natt_stoppvakt.sql" ]; then continue; fi
+  # 472 prövas på X7:s fulla bas i incidentprov_907.sh.
+  if [ "$(basename "$f")" = "472_grundstabilitet.sql" ]; then continue; fi
   # 427 (omplaneringen efter byggarens stopp för projekt med baslinje; ingen fråga till ägaren om byggarens stopp) kräver
   # 424 och prövas på en egen driftlik bas med 419 och 424 i slutprovet (tests/db/omplanering_baslinje_427.sh).
   if [ "$(basename "$f")" = "427_omplanering_baslinje.sql" ]; then continue; fi

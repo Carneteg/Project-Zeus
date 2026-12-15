@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. G1 grundstabilitet, klass C. Installera före G1-workern. Självtest och återställning på X7-basen i tests/db/grundstabilitet_472.sql. Stoppa workern före supabase/rollback/472_grundstabilitet.sql, som arkiverar bilder och utkast. Kräver separat versionsbundet drift-ja."
+}
