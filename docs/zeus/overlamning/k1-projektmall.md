@@ -1,6 +1,6 @@
 # K1 · projektmall och publiceringsgrind
 
-Gren codex/k1-projektmall, PR #1601. Bas main d6d979b8 med #1607. Exakt revision anges i PR-kommentaren. Tobias godkände K1 den 14 december 2026.
+Gren codex/k1-projektmall, PR #1601. Bas main 4774dfd6 med #1607, #1604 och #1608. Exakt revision anges i PR-kommentaren. Tobias godkände K1 den 14 december 2026.
 
 - Byggt i Zeus av Codex. Migration 466 med återställning, mallar, spärrar, namnkontroll och roller. Inga provsajter ändrade.
 - Lokalt prövat i Chromium och PostgreSQL 17. 460–465 finns nu på main.
@@ -54,3 +54,7 @@ Före en separat beslutad installation måste de båda namnrollerna skapas, bevi
 ## Slutprov 392 i slut-3
 
 Båda kravversionerna använder LocalRunner och en injicerad K1-fixtur för den simulerade releasen. 392 har ingen renderbar produkt. Ordinarie anrop använder fortfarande publiceringsgrinden. Vid importfel för Playwright skriver den ett underkänt kvitto för både bygge och publik sida. Negativa prov finns i cloud/test_projektslut_prov.py och cloud/test_production_release.py.
+
+## Efter G1
+
+Main behåller 472 efter 464. K1:s beroende på 464 ligger kvar. X7:s ordning i den fullständiga basen blir 464, 472 och 466. Se PR-kommentaren för provresultat på aktuell revision.
