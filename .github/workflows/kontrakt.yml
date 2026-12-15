@@ -64,6 +64,8 @@ jobs:
           --skip "sites-admin/test-*"
       - name: jsonschema
         run: python3 -m pip install --quiet "jsonschema==4.23.0"
+      - name: pypdf (så att workerns PDF-prov körs i stället för att hoppas över)
+        run: python3 -m pip install --quiet "pypdf==7.4.0"
       - name: Kontraktstester
         run: python3 -m unittest tests.test_contracts -v
       - name: Alla Python-tester
