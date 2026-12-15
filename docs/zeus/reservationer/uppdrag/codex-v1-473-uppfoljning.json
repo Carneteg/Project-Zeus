@@ -1,0 +1,16 @@
+{
+  "id": "codex-v1-473-uppfoljning",
+  "vad": "V1 uppföljning av Kodgranskarens tre anmärkningar på #1610",
+  "kedjesteg": "Tobias uppdrag 15/12 via OM",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "473 migration, rollback, väntelista och migrationsreservation",
+  "klart": "Driftordning efter 472, källkontroll i båda riktningarna och PR 1610 på reservationen.",
+  "beroenden": "472, 473",
+  "kraver_tobias": "Ja, drift-ja",
+  "lage": "Lokalt prov, ingen drift.",
+  "gren": "codex/v1-473-uppfoljning",
+  "pr": null
+}
