@@ -439,7 +439,7 @@ Deno.serve(async (req: Request) => {
     const saveAttemptChoice = async (route:Route|null, phase="attempt"): Promise<void> => {
       if (recoveryProbe) return;
       await db("agent_events",{method:"POST",body:JSON.stringify({task_id:r.task_id??null,event_type:"modellval",
-        data:{version:SELECTION_VERSION,phase,workspace_id:wsId,klass:r.klass,trace_id:r.trace_id,
+        data:{version:SELECTION_VERSION,phase,hoppade,workspace_id:wsId,klass:r.klass,trace_id:r.trace_id,
           locked:lock!==null,quality_sample_limit:100,candidates:selectionCandidates.map(x=>({...x.assessment,
             eligible:route!==null&&x.assessment.eligible,
             reason:route===null&&x.assessment.eligible?"bounded_attempts_or_operation_blocked":x.assessment.reason,
@@ -493,7 +493,9 @@ Deno.serve(async (req: Request) => {
       // Existing event ledger, no second routing/dispatch queue. Failure to
       // persist the rationale stops BEFORE reservation and provider effects.
       await db("agent_events", {method:"POST",body:JSON.stringify({task_id:r.task_id ?? null,
-        event_type:"modellval", data:{version:SELECTION_VERSION,phase:"ranking",workspace_id:wsId,klass:r.klass,
+        event_type:"modellval", data:{version:SELECTION_VERSION,phase:"ranking",
+          hoppade:assessed.filter(x=>!x.assessment.eligible).map(({route,assessment})=>({
+            provider:route.provider, model:route.model, orsak:assessment.reason})),workspace_id:wsId,klass:r.klass,
           trace_id:r.trace_id,locked:lock !== null,quality_sample_limit:100,
           candidates:assessed.map(x => ({...x.assessment,
             outcome:!x.assessment.eligible ? "excluded" : ranked[0] === x ? "selected" : "lower_rank"})),
@@ -609,7 +611,7 @@ Deno.serve(async (req: Request) => {
       }
       if (recoveryEnabled && !recoveryProbe && (i > 0 || r.klass === "granska")) {
         const eligible = await db("rpc/zeus_modellanslutning_kandidat", {method: "POST", body: JSON.stringify({
-          p_workspace: wsId, p_provider: route.provider, p_model: route.model, p_klass: r.klass, p_task: r.task_id ?? null,
+          p_workspace: wsId, p_provider: route.provider, p_model: route.model, p_klass: r.klass, p_topp: route.topp === true, p_task: r.task_id ?? null,
         })}) as {allowed?: boolean};
         if (eligible?.allowed !== true) { await skip(route, steg, "reservmodellen saknar verifierad behörighet för arbetsrollen"); continue; }
       }
