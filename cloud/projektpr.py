@@ -1115,7 +1115,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         kp = kpm.hamta(db, order)
         if kp is not None:
             krav = kpm.Kravprov(kp, wt, sandbox).forbered(
-                vaxel_factory, granskarfamiljer, (order.get('bygg') or {}).get('leverantor'))
+                vaxel_factory, granskarfamiljer, (order.get('bygg') or {}).get('leverantor'), order['sokvagar'])
             arbetsvagar.extend(krav.arbetsvagar())
             historik['kravprov_fore'] = krav.fore
     # H2: i projektvägen kör klar först npm test och orderns kravprov; rött nekar klar några gånger med utskriften.

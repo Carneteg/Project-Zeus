@@ -9,13 +9,15 @@ Allt här gäller bara när zeus_kravprov_order_435 ger ett svar, alltså med kr
 Annars (spärren av, 435 inte i drift, fel i uppslaget) gör molnet som förut.
 """
 import hashlib
+import json
+from urllib.parse import quote
 import re
 from pathlib import Path
 
 from cloud import projektbygge as pb  # noqa: E402
 
 KRAVDIR = 'tests/krav'
-PROMPT_VERSION = 'zeus_kravprov_v2'  # 441: förväntade värden ur kravtexten, prov vid det publika gränssnittet
+PROMPT_VERSION = 'zeus_kravprov_v3'  # 441: förväntade värden ur kravtexten, prov vid det publika gränssnittet
 KLASS = 'skriva'                # inte koda-*: Växelns orderlås gäller bara byggarens klasser (core.ts orderLock)
 MAX_PROV = 20_000               # tecken per provfil
 ID = re.compile(r'^K[1-5]$')
@@ -140,10 +142,14 @@ def saknade(wt, kp):
     return ut
 
 
-def skriv(client, kp, ids, familjer):
+def skriv(client, kp, ids, familjer, sokvagar=None):
     """{sökväg: innehåll} för de saknade proven, skrivna av en modell i familjerna. Kastar ByggFel vid fel svar."""
     krav = [x for x in kp['krav'] if x['id'] in ids]
     text = '## Krav (data)\n' + '\n'.join(f"- {x['id']}: {x['text']} (mäts: {x.get('matt') or '-'})" for x in krav)
+    if sokvagar is not None:
+        text += '\nDelens sökvägar (data): ' + json.dumps(sokvagar, ensure_ascii=False)
+        text += '\nKrav i denna del: ' + ', '.join(kp['i_ordern'])
+        text += '\nFör dessa krav får provet bara läsa filer som redan finns eller ryms inom delens sökvägar.'
     svar = client.create(system=SYSTEM, messages=[{'role': 'user', 'content': text}], tools=[TOOL],
                          tool_choice={'type': 'tool', 'name': 'kravprov'}, max_tokens=16000, las_familjer=familjer)
     per_id = {x['id']: x for x in krav}
@@ -207,7 +213,53 @@ def gron(kid, code, out):
             and int(c[0]) == 0 and int(sk[0]) == 0 and int(td[0]) == 0)
 
 
-def kor(wt, ids, sandbox, lasta_avtryck=None):
+# Observera de verkliga läsningarna under ordinarie förprov, även alias, path.join och låsta prov.
+# Bara den aktuella delens krav kan hindra den. Övriga krav kan höra till senare delar.
+LASPROV = r"""
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {syncBuiltinESMExports} from 'node:module';
+const finns = fs.existsSync;
+const saknas = new Set();
+process.on('exit', () => {
+  console.log('ZEUS474 start');
+  for (const rad of saknas) console.log(rad);
+});
+function observera(obj, namn) {
+  const las = obj[namn];
+  obj[namn] = function(fil, ...args) {
+    if (typeof fil !== 'number' && !finns(fil)) {
+      const p = fil instanceof URL ? fileURLToPath(fil) : String(fil);
+      const typ = /^(opendir|readdir)/.test(namn) ? 'dir' : 'fil';
+      saknas.add('ZEUS474 ' + typ + ' ' + Buffer.from(path.relative(process.cwd(), p)).toString('hex'));
+    }
+    return las.call(this, fil, ...args);
+  };
+}
+for (const namn of ['readFile','open','stat','access','readdir','opendir','lstat','realpath']) {
+  observera(fs, namn);
+  observera(fs, namn+'Sync');
+  observera(fs.promises, namn);
+}
+observera(fs, 'createReadStream');
+observera(fs, 'existsSync');
+syncBuiltinESMExports();
+"""
+
+
+def kontrollera_lasning(kid, out, sokvagar):
+    if (out or '').startswith('… (början kortad)') and '# ZEUS474 start' not in out:
+        raise pb.ByggFel(f'obyggbar: {kid} kan inte kontrollera sökvägar i avkortat provsvar')
+    for typ, hexvag in re.findall(r'^# ZEUS474 (fil|dir) ((?:[0-9a-f]{2})+)$', out or '', re.MULTILINE):
+        vag = bytes.fromhex(hexvag).decode('utf-8', errors='replace')
+        under = typ == 'dir' and any(v.startswith(vag + '/') for v in sokvagar)
+        if '..' in Path(vag).parts or not (under or pb.path_allowed(vag, sokvagar)):
+            # Egen feltyp i sammanfattningen, utanför 441:s "kravprov: "-räkning.
+            raise pb.ByggFel(f'obyggbar: {kid} läser en fil som saknas utanför delens sökvägar ({vag[:200]!r})')
+
+
+def kor(wt, ids, sandbox, lasta_avtryck=None, *, sokvagar=None, i_ordern=()):
     """{id: gick} för varje krav, enligt gron(). Med lasta_avtryck prövas efter varje körning att ingen provfil
     ändrats under körningen (byggarens kod körs i samma katalog)."""
     ut = {}
@@ -215,7 +267,13 @@ def kor(wt, ids, sandbox, lasta_avtryck=None):
         if not (Path(wt) / fil(kid)).is_file():
             ut[kid] = False
             continue
-        code, out = sandbox(wt, NODE + [fil(kid)])
+        if sokvagar is not None and kid in i_ordern:
+            kommando = NODE.copy()
+            kommando[3] += ';' + quote(LASPROV)
+            code, out = sandbox(wt, kommando + [fil(kid)])
+            kontrollera_lasning(kid, out, sokvagar)
+        else:
+            code, out = sandbox(wt, NODE + [fil(kid)])
         ut[kid] = gron(kid, code, out)
         if lasta_avtryck is not None and avtryck(wt, ids) != lasta_avtryck:
             raise pb.ByggFel('kravprov: en provfil i tests/krav/ ändrades medan proven kördes')
@@ -256,7 +314,7 @@ class Kravprov:
         self.olasta = [i for i in (kp.get('olasta') or []) if i in self.ids]
         self.kostnad_sek = 0.0
 
-    def forbered(self, vaxel_factory, granskarfamiljer, byggleverantor):
+    def forbered(self, vaxel_factory, granskarfamiljer, byggleverantor, sokvagar=None):
         ids = sorted(set(saknade(self.wt, self.kp)) | set(self.olasta))
         if ids:
             try:
@@ -268,7 +326,7 @@ class Kravprov:
                 raise pb.ByggFel('kravprov: ingen familj skild från byggaren kan skriva proven')
             skribent = vaxel_factory(KLASS, PROMPT_VERSION)
             try:
-                self.skrivna = skriv(skribent, self.kp, ids, familjer)
+                self.skrivna = skriv(skribent, self.kp, ids, familjer, sokvagar)
             finally:
                 # 441: skribentens anrop räknas in i orderns kostnad (projektpr lägger till det).
                 self.kostnad_sek = round(float(getattr(skribent, 'total_sek', 0) or 0), 4)
@@ -277,7 +335,8 @@ class Kravprov:
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text(innehall, encoding='utf-8')
         self.fore_avtryck = avtryck(self.wt, self.ids)
-        self.fore = kor(self.wt, self.ids, self.sandbox, self.fore_avtryck)
+        self.fore = kor(self.wt, self.ids, self.sandbox, self.fore_avtryck,
+                        sokvagar=sokvagar, i_ordern=self.kp['i_ordern'])
         return self
 
     def arbetsvagar(self):

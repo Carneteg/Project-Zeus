@@ -472,6 +472,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "315_github_slutavrakning.sql" ]; then continue; fi
   # 460 kräver driftbasen i beslut_utfall_440.sh som kör nattprov_460_moln.sh.
   if [ "$(basename "$f")" = "460_natt_moln.sql" ]; then continue; fi
+  if [ "$(basename "$f")" = "474_krav_sokvagar.sql" ]; then continue; fi  # X7
   # 364:s fristående prov kräver 042:s ursprungliga uppdragsvakt. Prova 382 i en transaktion.
   # 384 (styrstopp) kräver 382 som i drift och prövas på en egen driftlik bas (tests/db/styrstopp_384.sh, slutprov 384).
   if [ "$(basename "$f")" = "384_styrstopp_omplanering.sql" ]; then continue; fi

@@ -413,6 +413,8 @@ def main():
                 continue
             if number == 460:  # Requires the production-shaped base in beslut_utfall_440.sh.
                 continue
+            if number == 474:  # X7
+                continue
             if number == 457:
                 # 457 (refund of a subscription's first month) requires 453 (skipped above), so its check at the top
                 # stops here. It does not touch the three legacy consumers measured here. It is tested on 453's

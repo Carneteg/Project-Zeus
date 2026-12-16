@@ -109,7 +109,7 @@ class Skriv(unittest.TestCase):
         self.assertIn('räkna aldrig fram dem på samma sätt som koden', k.anrop[0]['system'])
         self.assertIn('Provet får bara läsa filer', k.anrop[0]['system'])
         self.assertNotIn('API-svar', k.anrop[0]['system'])
-        self.assertEqual(kpm.PROMPT_VERSION, 'zeus_kravprov_v2')
+        self.assertEqual(kpm.PROMPT_VERSION, 'zeus_kravprov_v3')
 
     def test_prov_som_laddar_annan_kod_underkanns(self):
         # 441 (granskningen av #1487): kör provet byggarens kod kan den skriva över assert eller förfalska
@@ -171,6 +171,36 @@ class Flode(unittest.TestCase):
         self.wt = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.wt)
         (self.wt / 'index.html').write_text('<p>tom</p>', encoding='utf-8')
+
+    def test_utebliven_katalog_och_lang_utskrift(self):
+        for anrop in ["fs.readdirSync('prototyp')", "try { fs.readFileSync('a.html') } finally { console.log('x'.repeat(15000)) }"]:
+            k = Klient([{'id': 'K1', 'innehall': LAS.split("test('k'")[0] + "test('k', () => { " + anrop + " });"},
+                        {'id': 'K2', 'innehall': GRON}])
+            with self.assertRaisesRegex(pb.ByggFel, '^obyggbar: K1'):
+                kpm.Kravprov(KP, self.wt, node_sandbox).forbered(lambda *a: k, lambda: ['openai'], 'anthropic', ['intakt.js'])
+            (self.wt / fil_('K1')).unlink()
+        with self.assertRaisesRegex(pb.ByggFel, '^obyggbar: K1'):
+            kpm.kontrollera_lasning('K1', '… (början kortad)\n...', ['intakt.js'])
+
+    def test_pant_fore_bygget(self):
+        las = LAS.replace("'index.html'", "['prototyp', 'index.html'].join('/')")
+        k = Klient([{'id': 'K1', 'innehall': las}, {'id': 'K2', 'innehall': GRON}])
+
+        def start(vagar):
+            return kpm.Kravprov(KP, self.wt, node_sandbox).forbered(
+                lambda *a: k, lambda: ['openai'], 'anthropic', vagar)
+
+        with self.assertRaisesRegex(pb.ByggFel, '^obyggbar: K1 .*prototyp/index.html'):
+            start(['intakt.js'])
+        self.assertIn('intakt.js', k.anrop[0]['messages'][0]['content'])
+        # Låst prov från förra omgången. En tillåten ny fil får vara röd före bygget.
+        self.assertFalse(start(['prototyp/*.html']).fore['K1'])
+        with self.assertRaisesRegex(pb.ByggFel, '^obyggbar: K1'):
+            start(['intakt.js'])
+        (self.wt / 'prototyp').mkdir()
+        (self.wt / 'prototyp/index.html').write_text('tre badplatser')
+        self.assertTrue(start(['intakt.js']).fore['K1'])
+        self.assertEqual(len(k.anrop), 1)
 
     def test_skriver_saknade_kor_fore_och_efter(self):
         k = Klient([{'id': 'K1', 'innehall': LAS}, {'id': 'K2', 'innehall': GRON}])
