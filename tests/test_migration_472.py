@@ -14,7 +14,7 @@ class Grundstabilitet(unittest.TestCase):
     def test_driftfiler_och_kedja(self):
         fil = drift.migrationsfil("472")
         sql = fil.read_text(encoding="utf-8")
-        self.assertIn("472", migrationsstatus.las()["ej_i_drift"])
+        self.assertIn("472", migrationsstatus.las()["i_drift"])
         self.assertFalse(drift.transaktionskontroll(sql))
         self.assertEqual(drift.sjalvtester(sql), ["zeus_selftest_grundstabilitet_472"])
         self.assertTrue((ROOT / "supabase/rollback" / fil.name).is_file())
