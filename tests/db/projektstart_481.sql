@@ -5,7 +5,7 @@ begin
     then raise exception '481 föll'; end if;
 end $$;
 savepoint saknas;
-drop trigger a001_start_481 on agent_tasks;
+drop trigger zeus_e_start_481 on agent_tasks;
 do $$
 begin
   if (select count(*) from zeus_selftest_projektstart_481() where not ok and test in ('uppdrag','ny karta'))<>2

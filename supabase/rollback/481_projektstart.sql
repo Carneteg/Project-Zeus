@@ -1,4 +1,4 @@
-drop trigger a001_start_481 on public.agent_tasks;
+drop trigger zeus_e_start_481 on public.agent_tasks;
 drop trigger a001_start_481 on public.zeus_byggorder;
 drop trigger start_481 on public.board_projects;
 drop function public.zeus_selftest_projektstart_481(),public.zeus_projektstart_grind_481();

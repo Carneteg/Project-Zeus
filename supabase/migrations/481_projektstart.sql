@@ -74,8 +74,8 @@ begin
     if tg_op='UPDATE' and new.status not in ('pending','claimed','running')
        and new.claimed_by is not distinct from old.claimed_by then return new; end if;
     select project_id into p from zeus_byggorder where task_id=new.id;
-    if p is not null and p is distinct from new.projekt_id then raise exception '481: fel projekt'; end if;
-    p:=coalesce(new.projekt_id,new.board_project_id);
+    if p is not null and coalesce(new.projekt_id,new.board_project_id,p)<>p then raise exception '481: fel projekt'; end if;
+    p:=coalesce(p,new.projekt_id,new.board_project_id);
   end if;
   -- Samma isolerade sandlåda som 350 och transaktionsbundna provprojekt som 466.
   -- Ingen undantagsflagga, inget namn eller slug. Det egna provet passerar alltid grinden.
@@ -91,7 +91,7 @@ create trigger start_481 before insert or update of phase on public.board_projec
 for each row execute function public.zeus_projektstart_grind_481();
 create trigger a001_start_481 before insert or update of project_id,status,task_id on public.zeus_byggorder
 for each row execute function public.zeus_projektstart_grind_481();
-create trigger a001_start_481 before insert or update of projekt_id,board_project_id,projekt_typ,bygg_godkannande_id,status,claimed_by on public.agent_tasks
+create trigger zeus_e_start_481 before insert or update of projekt_id,board_project_id,projekt_typ,bygg_godkannande_id,status,claimed_by on public.agent_tasks
 for each row execute function public.zeus_projektstart_grind_481();
 
 create function public.zeus_selftest_projektstart_481()
