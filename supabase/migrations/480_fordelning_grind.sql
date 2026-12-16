@@ -3,8 +3,9 @@
 -- vid nästa verifierade version för den månaden.
 alter table public.zeus_fordelning_forslag
   alter column status set default 'utkast',
-  drop constraint zeus_fordelning_forslag_check,
-  add column avslag_480 text,
+  drop constraint if exists zeus_fordelning_forslag_check,
+  drop constraint if exists fordelning_status_480,
+  add column if not exists avslag_480 text,
   add constraint fordelning_status_480 check (
     status in ('utkast','bekraftad','ersatt','underkand')
     and (status='underkand')=(avslag_480 is not null));
