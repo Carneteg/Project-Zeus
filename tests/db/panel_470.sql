@@ -84,3 +84,13 @@ begin
     end;
   end loop;
 end $$;
+
+do $$
+begin
+  update zeus_model_prices set sek_per_mtok_in=11,sek_per_mtok_out=55,kontext_tak_tokens=200000,
+    lang_kontext_troskel=100000,lang_kontext_faktor=5 where provider='anthropic' and model='claude-haiku-4-5';
+  update zeus_installningar set varde='"0.1"' where nyckel='vaxel.websok_sek_per_sokning';
+  if zeus_panel_maxpris_470('claude-haiku-4-5',3000,3) is distinct from 12.125 then
+    raise exception 'Fel maxpris för sökresultat och lång kontext';
+  end if;
+end $$;

@@ -418,3 +418,13 @@ begin
   return next;
 end $$;
 revoke all on function public.zeus_selftest_panel_470() from public,anon,authenticated,service_role;
+
+-- Sökresultaten tillför fakturerad indata efter att frågan skickats.
+-- Återanvänd kontexttak, långkontextpris och avrundning i 146 före reservationen.
+create function public.zeus_panel_maxpris_470(p_model text,p_tokens int,p_antal int)
+returns numeric language sql stable security definer set search_path=public,pg_temp as $$
+  select (public.zeus_vaxel_research_worst('anthropic',p_model,p_tokens,p_antal)->>'worst_sek')::numeric
+    where p_antal between 1 and 4 and public.zeus_installning('panel.pa')='true'::jsonb
+$$;
+revoke all on function public.zeus_panel_maxpris_470(text,int,int) from public,anon,authenticated;
+grant execute on function public.zeus_panel_maxpris_470(text,int,int) to service_role;

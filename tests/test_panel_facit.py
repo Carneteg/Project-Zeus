@@ -106,16 +106,32 @@ class PanelFacit(unittest.TestCase):
                 self.assertIn("Kontroll enligt checklista, inte juridisk rådgivning", skill["text"])
 
     def test_live_kraver_tre_rena_matningar(self):
-        from tests.db.panel_live import kontroll
-        fore = {"git": {"commits": ["a"], "kommentarer": []}, "head": "b" * 40}
+        from tests.db.panel_live import kontroll, markering
+        fore = {"pr": "a/b#1", "git": {"commits": ["a"], "kommentarer": []}, "head": "b" * 40}
         rader = [dict(id=i, head=fore["head"], start="människa", klar=True, kostnad=10,
-                      fraga="\n".join(self.fall["kontroll"]["underlag"]), kod="KÖR", kort=0,
+                      fraga=markering(fore) + "\n" + "\n".join(self.fall["kontroll"]["underlag"]), kod="KÖR", kort=0,
                       rapport=dict(fel=[], obelagt=[], utfall="KÖR", raknade=[])) for i in range(3)]
         kontroll("kontroll", fore, fore["git"], rader)
         for fel in ({"commits": ["a", "b"]}, {"kommentarer": ["tips"]}):
             with self.assertRaises(ValueError):
                 kontroll("kontroll", fore, fore["git"] | fel, rader)
-        for fel in ({"id": 1}, {"klar": False}, {"kostnad": None}, {"kostnad": 10.01},
+        for fel in ({"id": 1}, {"fraga": "annan PR"}, {"klar": False}, {"kostnad": None}, {"kostnad": 10.01},
                     {"head": "c" * 40}, {"start": ""}, {"kort": 1}):
             with self.assertRaises(ValueError):
                 kontroll("kontroll", fore, fore["git"], [rader[0] | fel, *rader[1:]])
+
+    def test_live_kontrollerar_pr_fil_mot_fixtur(self):
+        import base64
+        from unittest.mock import patch
+        from tests.db.panel_live import gitlage
+        text = "\n".join(self.fall["kontroll"]["underlag"])
+        blob = json.dumps(dict(type="file", encoding="base64", content=base64.b64encode(text.encode()).decode()))
+        for namn in ("kontroll", "mingle"):
+            with patch("tests.db.panel_live.subprocess.check_output",
+                       side_effect=['[[{"sha":"abc"}]]', blob, "[[]]", "[[]]", "[[]]", "[[]]"]) as gh:
+                if namn == "kontroll":
+                    self.assertEqual(gitlage("a/b#1", namn)["commits"], ["abc"])
+                else:
+                    with self.assertRaises(ValueError):
+                        gitlage("a/b#1", namn)
+                self.assertIn("repos/a/b/contents/underlag.md?ref=abc", gh.call_args_list[1].args[0])

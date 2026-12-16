@@ -23,6 +23,7 @@ drop trigger panel_budget_470 on public.zeus_vaxel_log;
 drop function public.zeus_panel_bokfor_470();
 drop function public.zeus_panel_budget_470();
 drop function public.zeus_panel_paus_470(uuid);
+drop function public.zeus_panel_maxpris_470(text,int,int);
 drop function public.zeus_panel_sok_470(uuid,int);
 drop table public.zeus_panel_kostnad_470;
 drop table public.zeus_panel_soktal_470;

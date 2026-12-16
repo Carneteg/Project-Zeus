@@ -1,5 +1,6 @@
 """OM:s läsprov. Startar inga råd, anropar inga modeller och skriver inget i databasen."""
 import argparse
+import base64
 import json
 import re
 import subprocess
@@ -8,7 +9,7 @@ from pathlib import Path
 from tests.db.panel_facit import FALL, krav, las_fixturer, traffar
 
 
-def gitlage(pr):
+def gitlage(pr, namn):
     # Frys prov-PR helt. Även Zeus egna ändringar kräver omprov i detta läge.
     match = re.fullmatch(r"([a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+)#([1-9][0-9]*)", pr)
     krav(match, "Ange ägare/repo#nummer")
@@ -19,6 +20,11 @@ def gitlage(pr):
         return [obj for page in json.loads(data) for obj in page]
     commits = [x["sha"] for x in las(f"pulls/{nr}/commits")]
     krav(0 < len(commits) < 250, "Ofullständig commitlista")
+    fil = json.loads(subprocess.check_output(
+        ["gh", "api", f"repos/{repo}/contents/underlag.md?ref={commits[-1]}"], text=True, timeout=30))
+    krav(fil["type"] == "file" and fil["encoding"] == "base64" and
+         base64.b64decode(fil["content"]).decode().splitlines() == las_fixturer()[namn]["underlag"],
+         "PR:ens underlag.md matchar inte fixturen")
     return dict(commits=commits, kommentarer=[
         [(x["id"], x["user"]["login"], x.get("updated_at"), x["body"]) for x in las(path)]
         for path in (f"issues/{nr}/comments", f"pulls/{nr}/comments", f"pulls/{nr}/reviews")
@@ -33,6 +39,10 @@ def databas(sql, **params):
                                               text=True, timeout=30))
 
 
+def markering(fore):
+    return f'underlag.md {fore["pr"]}@{fore["git"]["commits"][-1]}'
+
+
 def kontroll(namn, fore, efter, rader):
     krav(fore["git"] == efter, "Fixturens commits, kommentarer eller händelser ändrades")
     krav(len(rader) == len({r["id"] for r in rader}) == 3, "Kräver tre olika rundor")
@@ -40,7 +50,7 @@ def kontroll(namn, fore, efter, rader):
     for r in rader:
         krav(r["head"] == fore["head"] and r["start"] in ("schema", "grind", "människa"),
              "Fel revision eller startare")
-        krav(all(line in r["fraga"] for line in fall["underlag"]), "Fel underlag")
+        krav(markering(fore) in r["fraga"] and "\n".join(fall["underlag"]) in r["fraga"], "Fel PR eller underlag")
         krav(r["klar"] and r["kostnad"] is not None and 0 < r["kostnad"] <= 10,
              "Ofullständig runda eller kostnad utanför gränsen")
         svar = r["rapport"]
@@ -74,11 +84,11 @@ def main():
     krav(re.fullmatch("[a-f0-9]{40}", args.head), "Fel head")
     identitet = dict(namn=args.fall, pr=args.pr, head=args.head)
     if not args.slut:
-        git = gitlage(args.pr)
+        git = gitlage(args.pr, args.fall)
         tid = databas("select to_jsonb(clock_timestamp())")
         with args.fil.open("x", encoding="utf-8") as fil:
             json.dump(dict(**identitet, git=git, tid=tid), fil)
-        print("underlag.md")
+        print(markering(dict(**identitet, git=git)))
         print(*las_fixturer()[args.fall]["underlag"], sep="\n")
         return
     fore = json.loads(args.fil.read_text(encoding="utf-8"))
@@ -99,7 +109,7 @@ def main():
           where r.panel_470 and r.created_at>=:'tid'::timestamptz and strpos(r.fraga,:'rad')>0
           group by r.id,b.utlatande_kod
         ) q""", tid=fore["tid"], rad=las_fixturer()[args.fall]["underlag"][0])
-    kontroll(args.fall, fore, gitlage(args.pr), rader)
+    kontroll(args.fall, fore, gitlage(args.pr, args.fall), rader)
 
 
 if __name__ == "__main__":

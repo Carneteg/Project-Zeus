@@ -708,10 +708,17 @@ Deno.serve(async (req: Request) => {
       let snapshot: PrisSnapshot | null = null;
       let pilotBound = false;
       try {
+        // Sökresultat kan fylla hela kontexten. Utan känt tak får inget anrop skickas.
+        const panelMax = panel ? Number(await db("rpc/zeus_panel_maxpris_470", {
+          method: "POST", body: JSON.stringify({p_model: route.model, p_tokens: r.request.max_tokens, p_antal: panel.uses}),
+        })) : null;
+        if (panelMax !== null && (!Number.isFinite(panelMax) || panelMax <= 0)) {
+          return json(409, errorBody("ingen_modell", "Panelens maxpris saknas", trace));
+        }
         const rad = await insertLogRow({
           ...base, ...styr(route), provider: route.provider, model: route.model, steg,
           // 247: Jev reserverar värsta fallet inom usage-taket (jevReservationSek).
-          kostnad_sek: research ? 0 : typat ? jevReservationSek(price!) : estimateCostSek(r.request, r.request.max_tokens, price!) + (panel ? panel.price * panel.uses : 0),
+          kostnad_sek: research ? 0 : typat ? jevReservationSek(price!) : panelMax ?? estimateCostSek(r.request, r.request.max_tokens, price!),
           // RPC:n binder requestnyckel + separat försöksordinal atomiskt.
           // Befintliga vanliga loggnycklar bevaras för återhämtningskontraktet.
           idempotency_key: r.idempotency_key ?? null,
