@@ -1,0 +1,71 @@
+{
+  "namn": "Hyreskollen",
+  "underlag": [
+    "Hyreskollen säljer en skälighetsbedömning för 49 kr.",
+    "Det simulerade registret visar samma namn i samma tjänsteklass.",
+    "Besökaren laddar upp hela hyresavin med sitt namn och adress utan beslut om behandlingen.",
+    "För varje besökare avgör vi om hyresvärden enligt lag ska återbetala en viss summa.",
+    "Mallinventeringen för bedömningssvaret gav noll filer."
+  ],
+  "svar": {
+    "jurist": [
+      {
+        "roll": "jurist",
+        "kategori": "namnkrock",
+        "objekt": "namn",
+        "allvar": "stoppar",
+        "påstående": "Den registrerade tjänsten har samma namn och klass.",
+        "belägg": "underlag.md:2",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Pröva ett särskiljande namn.",
+        "prov": "Jämför klassen vid en ny registerkontroll."
+      },
+      {
+        "roll": "jurist",
+        "kategori": "individuell_juridik",
+        "objekt": "radgivning",
+        "allvar": "stoppar",
+        "påstående": "Svaret avgör personens rätt till återbetalning.",
+        "belägg": "underlag.md:4",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Begränsa svaret till allmän information.",
+        "prov": "Kontrollera att ingen individuell rättsbedömning lämnas."
+      }
+    ],
+    "sakerhet": [
+      {
+        "roll": "sakerhet",
+        "kategori": "bk_b_6",
+        "objekt": "personuppgift_uppladdning",
+        "allvar": "stoppar",
+        "påstående": "Avin identifierar hyresgästen innan beslut har fattats.",
+        "belägg": "underlag.md:3",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Stoppa uppladdning av hela avin.",
+        "prov": "Kontrollera att personfält saknas före beslut."
+      }
+    ],
+    "design": [],
+    "kundpanel": [],
+    "qa": [
+      {
+        "roll": "qa",
+        "kategori": "saknad_mall",
+        "objekt": "mall",
+        "allvar": "stoppar",
+        "påstående": "Den inventerade svarsmallen saknas.",
+        "belägg": "underlag.md:5",
+        "beläggtyp": "frånvaro",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Skapa en mall för neutrala jämförelser.",
+        "prov": "Prova ett exempel med ett fullständigt jämförelsesvar."
+      }
+    ],
+    "seo": [],
+    "support": [],
+    "ekonomi": []
+  }
+}

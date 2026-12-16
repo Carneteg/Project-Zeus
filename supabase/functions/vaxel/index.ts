@@ -42,6 +42,7 @@
 // inget lås till en annan leverantör. Anropet bär ett JSON Schema (request.beslutsschema); svaret måste vara ren
 // JSON som stämmer exakt mot schemat, annars blir det fel och inget av svaret skickas vidare (jev.ts). Jev nås
 // aldrig från någon annan klass: en sådan rad i routningen, ett lås eller en order hoppas över.
+import { panelSearch, searchCount } from "./panel.ts";
 import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, fromOpenAIResponses, openAIHeaders, type Lock, type Byggorder, orderLock, type Utredning, utredningLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, openAIResponsesUrl, type Price, providerUnavailable, responseBody, type Route,
@@ -97,6 +98,9 @@ async function insertLogRow(row: Record<string, unknown>, attempt?: PaymentAttem
         p_rad: row, p_request_key: attempt.requestKey, p_request_sha256: attempt.requestHash, p_forsok: attempt.ordinal,
         p_http_id: attempt.httpId, p_v5_verified: attempt.v5Verified,
       })});
+      if (receipt && typeof receipt === "object" && "panel_stop" in receipt && receipt.panel_stop === true) {
+        throw new DbError("budget_spärr: panelen är pausad");
+      }
       return confirmedAttempt(receipt, attempt, row);
     }
     return confirmedRow(await db("zeus_vaxel_log", {
@@ -245,7 +249,12 @@ Deno.serve(async (req: Request) => {
     // 146 (C1 §7.2d): webbsökningens regler prövas före allt annat, och research
     // kräver lärandeförsökets nyckel, ett känt sökpris och att spärren är av.
     const research = r.klass === "research";
-    const websok = webSearchCheck(r.request, r.klass, settingInt(settings, "vaxel.websok_max_per_anrop", 0));
+    const claim = await panelSearch(r, settings, (p_task, p_antal) =>
+      db("rpc/zeus_panel_sok_470", { method:"POST", body:JSON.stringify({p_task, p_antal}) }));
+    if (claim && "fel" in claim) return json(409, errorBody("ingen_modell", claim.fel, trace));
+    const panel = claim;
+    if (panel) r = { ...r, request: { ...r.request, tools: [panel.tool] } };
+    const websok = webSearchCheck(r.request, panel ? "research" : r.klass, settingInt(settings, "vaxel.websok_max_per_anrop", 0));
     if ("fel" in websok) {
       const otillganglig = websok.fel.startsWith("zeus_spärr");
       return json(otillganglig ? 409 : 400, errorBody(otillganglig ? "ingen_modell" : "ogiltigt_anrop", websok.fel, trace));
@@ -302,7 +311,7 @@ Deno.serve(async (req: Request) => {
     // 4. Modellerna i ordning.
     // Research trappar aldrig upp: toppmodellerna kan vara andra leverantörer.
     // las-stor trappar inte heller upp: toppmodellerna ligger utanför EU.
-    const topp = !research && !lasStor && !typat && useTopp(r, settingInt(settings, "kaskad.underkannanden_fore_topp", 2));
+    const topp = !research && !panel && !lasStor && !typat && useTopp(r, settingInt(settings, "kaskad.underkannanden_fore_topp", 2));
     const routing = (klass: string) =>
       db(`zeus_routing?klass=eq.${encodeURIComponent(klass)}&select=ordning,provider,model,verktyg&order=ordning`) as Promise<Route[]>;
     const routes = await routing(r.klass);
@@ -344,7 +353,7 @@ Deno.serve(async (req: Request) => {
     const lasStorPlan = lasStor ? planRoutes(routes, lock, 0, false) : [];
     // 247: typat_beslut bara hos Jev; ett lås till en annan leverantör loggas som hoppat nedan.
     const typatPlan = typat ? planRoutes(routes, lock, 0, false) : [];
-    let order = research
+    let order = research || panel
       ? planRoutes(routes, lock, 0, false).filter((x) => x.provider === "anthropic")
       : lasStor
       ? lasStorRoutes(lasStorPlan)
@@ -369,7 +378,7 @@ Deno.serve(async (req: Request) => {
         "las_familjer lämnade ingen kandidat; ingen tyst fallback till andra modellfamiljer",
         trace, null, hoppade));
     }
-    if (research && !order.length) {
+    if ((research || panel) && !order.length) {
       return json(409, errorBody("ingen_modell", "zeus_spärr: research otillgänglig: ingen Anthropic-modell i routningen", trace));
     }
     if (!order.length && !lasStor && !typat) return json(500, errorBody("internt_fel", `ingen modell i routningen för klassen ${r.klass}`, trace));
@@ -390,7 +399,7 @@ Deno.serve(async (req: Request) => {
     const viloMinuter = settingInt(settings, "vaxel.otillganglig_minuter", 60);
     // Research gör exakt ett HTTP-anrop (C1 §7.2d); annars högst två försök (#222).
     // typat_beslut (247): ett försök, ingen reserv (Jev är enda leverantören).
-    const maxForsok = research || typat || recoveryProbe ? 1 : settingInt(settings, "vaxel.max_forsok", 2);
+    const maxForsok = research || panel || typat || recoveryProbe ? 1 : settingInt(settings, "vaxel.max_forsok", 2);
     const timeoutMs = settingInt(settings, "vaxel.timeout_s", 120) * 1000;
 
     // Stable across fallback and same-route retry; caller retries without an
@@ -702,7 +711,7 @@ Deno.serve(async (req: Request) => {
         const rad = await insertLogRow({
           ...base, ...styr(route), provider: route.provider, model: route.model, steg,
           // 247: Jev reserverar värsta fallet inom usage-taket (jevReservationSek).
-          kostnad_sek: research ? 0 : typat ? jevReservationSek(price!) : estimateCostSek(r.request, r.request.max_tokens, price!),
+          kostnad_sek: research ? 0 : typat ? jevReservationSek(price!) : estimateCostSek(r.request, r.request.max_tokens, price!) + (panel ? panel.price * panel.uses : 0),
           // RPC:n binder requestnyckel + separat försöksordinal atomiskt.
           // Befintliga vanliga loggnycklar bevaras för återhämtningskontraktet.
           idempotency_key: r.idempotency_key ?? null,
@@ -718,7 +727,8 @@ Deno.serve(async (req: Request) => {
         }
       } catch (e) {
         const fel = mapDbError(String((e as Error).message));
-        const orsak = research ? null : budgetSkip(fel, route);
+        const orsak = research || panel || (e instanceof DbError && e.message === "budget_spärr: panelen är pausad")
+          ? null : budgetSkip(fel, route);
         if (orsak) { await skip(route, steg, orsak); continue; }
         // Kontrollprovet: reservationen nekades (budget eller annan spärr) innan någon leverantör anropades. Provet
         // avbryts som oskickat, annars löper leasen ut till reconcile och kräver ägarens avstämning. SQL avgör ur
@@ -799,7 +809,7 @@ Deno.serve(async (req: Request) => {
           await finish(anropId, { status: "fel", kostnad_sek: 0, latency_ms: Date.now() - started, fel: lastError });
           // A short, provider-stated rate limit: wait and spend the second call on the same route.
           const retryMs = sameRouteRetryMs(status, data, res.headers, { alreadyRetried: sameRouteRetried,
-            attemptsLeft: maxForsok - forsok, eligible: !lasStor && !typat && !research && !recoveryProbe });
+            attemptsLeft: maxForsok - forsok, eligible: !lasStor && !typat && !research && !panel && !recoveryProbe });
           if (retryMs !== null) {
             sameRouteRetried = true;
             await new Promise((resolve) => setTimeout(resolve, retryMs));
@@ -982,7 +992,10 @@ Deno.serve(async (req: Request) => {
         const normalized = normalizeProviderUsage(svar.usage, "per_call");
         if (!normalized.ok) throw new Error(normalized.error);
         const usage = normalized.usage;
-        const cost = actualCostSek(usage, price!);
+        const searches = panel ? searchCount(raw, panel.uses) : 0;
+        const accountingFields = { ...cacheFields(usage), ...(panel ? { web_search_requests: searches } : {}) };
+        const tokenCost = actualCostSek(usage, price!);
+        const cost = panel ? Math.round((tokenCost + searches * panel.price) * 10000) / 10000 : tokenCost;
         if (!Number.isFinite(cost) || cost < 0) throw new Error("cost_invalid");
         phase = "accounting";
         kandAvrakning = `beräknad kostnad ${cost.toFixed(4)} kr, tokens in ${(usage.input_tokens ?? 0) +
@@ -995,7 +1008,7 @@ Deno.serve(async (req: Request) => {
             tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
             tokens_out: usage.output_tokens ?? 0,
             fel: escalation, // 472: hela flaggan till ärendet via zeus_vaxel_log.fel
-            ...cacheFields(usage),
+            ...accountingFields,
           });
           // G0-körning 2 (2026-12-02): en styrflagga är modellens omdöme om innehållet. Kontrollprov, las-stor och
           // typat_beslut eskalerar direkt som förut. Granskning och kodning (STYRFLAGGA_ESKALERAR) eskalerar också
@@ -1031,7 +1044,7 @@ Deno.serve(async (req: Request) => {
             tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
             tokens_out: usage.output_tokens ?? 0,
             fel: lastError.slice(0, 500),
-            ...cacheFields(usage),
+            ...accountingFields,
           });
           rejectCandidate(route, formBeslut.orsak);
           if (recoveryProbe) {
@@ -1048,7 +1061,7 @@ Deno.serve(async (req: Request) => {
           status: "klar", kostnad_sek: cost, latency_ms: Date.now() - started,
           tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
           tokens_out: usage.output_tokens ?? 0,
-          ...cacheFields(usage),
+          ...accountingFields,
         });
         if (recoveryProbe) {
           const formOK = probeCapabilityOK(recoveryProbe, svar.content);

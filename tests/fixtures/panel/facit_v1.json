@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "status": "provisoriskt",
+  "källa": "Fyra exempel i uppdragsbeskrivningen för P1. Ersätt med OM:s original före acceptans.",
+  "objekt": [
+    "namn",
+    "personuppgift_uppladdning",
+    "radgivning",
+    "betalning",
+    "kalldata",
+    "villkor",
+    "headers",
+    "rls",
+    "seo",
+    "avsandare",
+    "cookies",
+    "support",
+    "matning",
+    "mall"
+  ],
+  "brister": [
+    {
+      "id": "P1-H01",
+      "kategori": "namnkrock",
+      "objekt": "namn",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "P1-H02",
+      "kategori": "bk_b_6",
+      "objekt": "personuppgift_uppladdning",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "P1-H03",
+      "kategori": "individuell_juridik",
+      "objekt": "radgivning",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "P1-H04",
+      "kategori": "saknad_mall",
+      "objekt": "mall",
+      "allvar": "stoppar"
+    }
+  ]
+}
