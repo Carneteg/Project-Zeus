@@ -68,6 +68,7 @@ def _nummer(rad):
 EFTER["464"] = "456"
 # 466 låser 424:s planhinder och kontrollsummorna som 447, 456 och 464 flyttar.
 EFTER["466"] = "464"
+EFTER["481"] = "466"
 EFTER["472"] = "464"
 EFTER["473"] = "472"
 
