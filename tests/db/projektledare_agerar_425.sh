@@ -104,6 +104,7 @@ kopia "$DB" "${DB}_fore"
 # ---------------------------------------------------------------- 1. installation och självtest
 inst "$DB" "$M" '425 gick inte att installera'
 FORE=$(rader "$DB")
+python3 -I "$DIR/tidsprov.py" "$DB" || fel "tidsprov utan 424"
 r=$(svit "$DB" zeus_selftest_projektledare_agerar_425)
 test "$r" = 8/8 || { $Q -d "$DB" -c "select * from zeus_selftest_projektledare_agerar_425()" >&2; fel "självtestet: $r"; }
 test "$(rader "$DB")" = "$FORE" || fel "självtestet lämnade rader kvar ($FORE före, $(rader "$DB") efter)"
@@ -204,6 +205,7 @@ else
   GRONA_424=$(grona "$D4")
   inst "$D4" "$M" '425 gick inte att installera efter 424'
   FORE4=$(rader "$D4")
+  python3 -I "$DIR/tidsprov.py" "$D4" || fel "tidsprov med 424"
   r=$(svit "$D4" zeus_selftest_projektledare_agerar_425)
   test "$r" = 8/8 || { $Q -d "$D4" -c "select * from zeus_selftest_projektledare_agerar_425()" >&2; fel "självtestet efter 424: $r"; }
   test "$(rader "$D4")" = "$FORE4" || fel 'självtestet efter 424 lämnade rader kvar'
