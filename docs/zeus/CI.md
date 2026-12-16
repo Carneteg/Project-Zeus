@@ -154,3 +154,20 @@ Fall 16 tidsätter nu sina båda projekt separat och kontrollerar att fem lärdo
 - **Zeus drift-lint (information)** (`zeus-drift-lint.yml`): bara vid push till main som rör `supabase/migrations/**` och varje natt (03:17 UTC), aldrig på PR. Den är inte obligatorisk, så `paths`-filtret lämnar ingen hängande kontroll. Före merge: `python3 scripts/drift_lint.py --bas origin/main`.
 - **Molnflödenas concurrency-grupper** (`zeus-cloud-run.yml`, `zeus-build-live.yml`, `zeus-cloud-preflight.yml`): gruppen heter `zeus-cloud-executor-zeus` (och `zeus-cloud-executor-projekt-<uuid>` när databasen skickar indatan `projekt`, vilket den inte får göra förrän arbetarnamnet är unikt per körning) i stället för `zeus-cloud-executor`. Övergång: en körning som startade under det gamla namnet serialiseras inte mot en ny, så mergen bör ske när ingen `zeus-cloud-run` eller `zeus-build-live` pågår.
 - **Projektmallarnas RLS** (`tests/db/projektmall_rls.sh`): mallen supabase-apps migrationer mot Postgres 16 i en egen databas med Supabase-stubbar och ett mutationsprov. Körs i varje del av databaskedjan (`selftest.sh`, några sekunder).
+
+### G-D, väntade advisors i Kontrakt
+
+Kör `python3 -m unittest tests.test_advisors_kontrakt -v`. Kontrakt kör samma prov via unittest discover.
+Varje väntande fil i `supabase/migrations/vantar/` jämförs med sin SQL. Redan driftsatta nummer
+hör till kvittohistoriken. Basen hämtas med driftens `baslinje` ur det sista Advisors-värdet i senaste kvittot.
+Vid ändring krävs `Advisors väntas bli X från Y` med rätt bas och resultat. Vid oförändrat antal kan en
+senare körning ange samma värde på båda sidor för en planerad bas.
+
+De fyra talen räknar RLS utan policy, ERROR (ny tabell utan RLS), SECURITY DEFINER som authenticated får köra
+och läckta lösenord (oförändrat av SQL). Anon-åtkomst och olåst search_path ger egna fel.
+472 ger fyra INFO. 466 ger fyra INFO och tre WARN enligt PostgreSQLs funktionsrättigheter.
+Provet tar bort prognosen och muterar antal, bas, behörigheter och sökväg.
+
+Kontrollen läser deklarativ SQL och RLS-slingan med FOREACH och format i 466. Godtycklig dynamisk SQL,
+ärvda rollmedlemskap och tidigare privilegier på ersatta funktioner kräver fortfarande
+katalogkontrollen i driftens torrkörning. Vid en ny DDL-form utökas provet med en fixtur.
