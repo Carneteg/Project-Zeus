@@ -70,6 +70,7 @@ EFTER["464"] = "456"
 EFTER["466"] = "464"
 EFTER["472"] = "464"
 EFTER["473"] = "472"
+EFTER["480"] = "473"
 
 
 def _beroenden_efter(rader):
