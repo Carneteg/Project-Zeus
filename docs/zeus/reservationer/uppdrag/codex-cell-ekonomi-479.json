@@ -1,0 +1,16 @@
+{
+  "id": "codex-cell-ekonomi-479",
+  "vad": "Cellernas månadskostnad efter avveckling (#1618)",
+  "kedjesteg": "Tobias uppdrag 16/12 via OM",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "479 migration, rollback och väntelista, ekonomivyn och prov",
+  "klart": "Cellernas månadskostnad efter avveckling (#1618) med mutation och återställning.",
+  "beroenden": "230",
+  "kraver_tobias": "Ja, drift-ja",
+  "lage": "Lokalt prov, ingen drift.",
+  "gren": "codex/cell-ekonomi-479",
+  "pr": null
+}
