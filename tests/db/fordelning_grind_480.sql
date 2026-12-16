@@ -1,4 +1,15 @@
 -- Inuti X7:s transaktion. Gå tillbaka till 473 innan dess eget prov.
+-- 180:s gamla väg får inte lämna ett bildlöst utkast.
+savepoint utan_bild;
+update zeus_installningar set varde='"skugga"' where nyckel='fordelning.lage';
+do $$
+begin
+  perform zeus_fordelning_spara_forslag('[]','godkand','Utkast utan bunden bild');
+  raise exception '480: bildlöst utkast godtogs';
+exception when check_violation then
+  if sqlerrm not like '%fordelning_status_480%' then raise; end if;
+end $$;
+rollback to utan_bild;
 do $$
 begin
   if (select count(*) from zeus_selftest_fordelning_grind_480() where ok)<>8

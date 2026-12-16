@@ -46,3 +46,13 @@ begin
     raise notice '480: behåller utökad status och avslag för historiken';
   end if;
 end $$;
+
+do $$
+declare src text:=pg_get_functiondef('public.zeus_fordelning_utkast_472(uuid,text,jsonb)'::regprocedure);
+begin
+  if md5(src)<>'fda2574f00ea5ca086215b9280600416' then raise exception '480: okänd källa 472'; end if;
+  src:=replace(src,'v_id := zeus_fordelning_spara_480(b.id,p_data','v_id := zeus_fordelning_spara_forslag(p_data');
+  if md5(src)<>'5febda86ec93cbad8d0447bbff1da44e' then raise exception '480: fel byte 472'; end if;
+  execute src;
+end $$;
+drop function public.zeus_fordelning_spara_480(uuid,jsonb,text,text);

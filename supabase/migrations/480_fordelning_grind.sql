@@ -1,4 +1,4 @@
--- G-E 480. 180 skriver först utkast, 472 binder bilden inom samma transaktion.
+-- G-E 480. Utkastet är bildbundet redan vid INSERT.
 -- Ingen omskrivning av historiska förslag. Äldre dubbletter ersätts först
 -- vid nästa verifierade version för den månaden.
 alter table public.zeus_fordelning_forslag
@@ -8,6 +8,7 @@ alter table public.zeus_fordelning_forslag
   add column if not exists avslag_480 text,
   add constraint fordelning_status_480 check (
     status in ('utkast','bekraftad','ersatt','underkand')
+    and (status in ('bekraftad','ersatt') or bild_id is not null)
     and (status='underkand')=(avslag_480 is not null));
 
 do $$
@@ -219,5 +220,27 @@ begin
     update agent_tasks set status='completed',verifierad_bild=b where id=t;
     prov:=array_append(prov,(select count(*)=1 from zeus_fordelning_beslut$b$);
   if md5(src)<>'e002e883a94fd356d79e90cc1b8334df' then raise exception '480: fel byte zeus_selftest_grundstabilitet_472'; end if;
+  execute src;
+end $$;
+
+-- Återanvänd exakt 180:s validering, versionslås och tak med bild-id i samma INSERT.
+do $$
+declare src text:=pg_get_functiondef('public.zeus_fordelning_spara_forslag(jsonb,text,text)'::regprocedure);
+begin
+  if md5(src)<>'400730d0510a753d7ef7c440bde624c4' then raise exception '480: okänd skrivare 180'; end if;
+  src:=replace(src,'CREATE OR REPLACE FUNCTION public.zeus_fordelning_spara_forslag(',
+    'CREATE FUNCTION public.zeus_fordelning_spara_480(p_bild uuid, ');
+  src:=replace(src,'SET search_path TO ''public''','SET search_path TO ''public'', ''pg_temp''');
+  src:=replace(src,'insert into zeus_fordelning_forslag (manad','insert into zeus_fordelning_forslag (bild_id,manad');
+  execute replace(src,'values (v_manad,','values (p_bild,v_manad,');
+end $$;
+revoke all on function public.zeus_fordelning_spara_480(uuid,jsonb,text,text) from public,anon,authenticated,service_role;
+
+do $$
+declare src text:=pg_get_functiondef('public.zeus_fordelning_utkast_472(uuid,text,jsonb)'::regprocedure);
+begin
+  if md5(src)<>'5febda86ec93cbad8d0447bbff1da44e' then raise exception '480: okänd källa 472'; end if;
+  src:=replace(src,'v_id := zeus_fordelning_spara_forslag(p_data','v_id := zeus_fordelning_spara_480(b.id,p_data');
+  if md5(src)<>'fda2574f00ea5ca086215b9280600416' then raise exception '480: fel byte 472'; end if;
   execute src;
 end $$;
