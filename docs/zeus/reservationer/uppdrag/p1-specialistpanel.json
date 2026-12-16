@@ -10,7 +10,7 @@
   "klart": "Typade fynd, deterministiskt utfall och isolerade prov.",
   "beroenden": "049, 167, 466 och G1",
   "kraver_tobias": "Ja före drift och aktivering.",
-  "lage": "Utveckling, panel.pa av.",
+  "lage": "OM:s facit och Juridiks v0.1 inlagda. Panelen är avstängd.",
   "gren": "codex/p1-specialistpanel",
-  "pr": null
+  "pr": 1617
 }

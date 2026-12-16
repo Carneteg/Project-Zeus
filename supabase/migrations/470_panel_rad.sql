@@ -180,11 +180,13 @@ begin
       case when p_utlosare='kostnad' then 'Panelen pausades vid kostnadstaket'
            else 'Panelen behöver ägarens beslut om '||replace(p_utlosare,'_',' ') end,
       'Granska rundan '||p_rad||'. '||case
-       when p_utlosare like 'individuell_%' then 'Kräver jurist: ja. Inhämta juridisk granskning.'
+       when p_utlosare like 'individuell_%' or p_utlosare='tillstandsplikt' then 'Kräver jurist: ja. Inhämta juridisk granskning.'
        when p_utlosare='kostnad' then 'Kontrollera kostnaden och besluta om ett nytt försök inom budget.'
-       else 'Kontrollera beläggen och ange villkor för fortsatt arbete.' end,
+       else 'Kräver jurist: nej. Kontrollera beläggen och ange villkor för fortsatt arbete.' end
+      ||' Utan beslut väntar arbetet. Rekommendation: avvakta tills bristen är utredd.',
       'Pröva frågan igen inom gällande mandat. Ingen automatisk publicering.',
-      'Låt arbetet vänta.',left((r.panel_rapport_470->'raknade')::text,20000))
+      'Låt arbetet vänta.',left((select jsonb_agg(f)::text from jsonb_array_elements(r.panel_rapport_470->'raknade') f
+        where f->>'kategori'=p_utlosare),20000))
     returning id into kort;
   if kort is null then raise exception '470: ägarkortet routades inte till ägaren'; end if;
   update public.zeus_panel_kort_470 set kort_id=kort where scope_id=scope and utlosare=p_utlosare;

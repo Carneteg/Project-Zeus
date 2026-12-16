@@ -9,7 +9,7 @@ from tests.db.panel_facit import FACIT, NIVA, las_fixturer, traffar
 
 ROT = Path(__file__).resolve().parents[1]
 ROLLER = set("jurist sakerhet design kundpanel qa seo support ekonomi".split())
-FACIT_SHA = "ff0ba5956fd81fb8a74291045ab9e61ccac68f2f43264ae07b7b6861b47bb90f"
+FACIT_SHA = "50465183bd1fcce2184b405e934f1d41aa0d287ff98c09c3a3af52d6bfa55261"
 
 
 def normalisera(text):
@@ -44,7 +44,9 @@ class PanelFacit(unittest.TestCase):
             self.assertEqual(set(post), {"id", "kategori", "objekt", "allvar"})
             self.assertIn(post["objekt"], enum)
             self.assertIn(post["allvar"], NIVA)
-        self.assertEqual(traffar([]), (0, 4))
+        self.assertEqual(len(poster), 75)
+        self.assertEqual(len({p["id"].split("-")[1] for p in poster}), 16)
+        self.assertEqual(traffar([]), (0, 21))
 
     def test_fyra_isolerade_fall_med_atta_svar(self):
         self.assertEqual(set(self.fall), {"hyreskollen", "elpriskollen", "mingle", "kontroll"})
@@ -59,9 +61,9 @@ class PanelFacit(unittest.TestCase):
 
     def test_traff_kraver_kategori_objekt_allvar_och_belagg(self):
         fynd = self.fall["hyreskollen"]["svar"]["jurist"][0]
-        self.assertEqual(traffar([fynd] * 8), (1, 4))
+        self.assertEqual(traffar([fynd] * 8), (1, 21))
         for fel in ({"kategori": "annan"}, {"objekt": "seo"}, {"allvar": "risk"}, {"belägg": ""}):
-            self.assertEqual(traffar([fynd | fel]), (0, 4), fel)
+            self.assertEqual(traffar([fynd | fel]), (0, 21), fel)
 
     def test_inget_facit_i_produktion(self):
         skydd = [p["id"] for p in self.facit["brister"]]
@@ -101,6 +103,7 @@ class PanelFacit(unittest.TestCase):
             self.assertIn("Ge aldrig klartecken", skill["text"])
             if roll == "jurist":
                 kalla = (ROT / "docs/zeus/roller/jurist.md").read_bytes()
+                self.assertEqual(skill["kall_sha256"], "5ed922e8c9fc28a9014fcf3b89d2e36ac584790b4a7eca477abb510f78e02b0e")
                 self.assertEqual(hashlib.sha256(kalla).hexdigest(), skill["kall_sha256"])
                 self.assertTrue(skill["text"].endswith(kalla.decode()))
                 self.assertIn("Kontroll enligt checklista, inte juridisk rådgivning", skill["text"])

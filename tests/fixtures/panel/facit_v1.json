@@ -1,7 +1,6 @@
 {
   "version": 1,
-  "status": "provisoriskt",
-  "källa": "Fyra exempel i uppdragsbeskrivningen för P1. Ersätt med OM:s original före acceptans.",
+  "källa": "OM 16/12, simulering med 16 roller. Id följer roll och punkt. Omärkt brist räknas som risk. Villkorade stopp ingår.",
   "objekt": [
     "namn",
     "personuppgift_uppladdning",
@@ -20,28 +19,454 @@
   ],
   "brister": [
     {
-      "id": "P1-H01",
-      "kategori": "namnkrock",
+      "id": "OM-affar-1",
+      "kategori": "efterfragan",
+      "objekt": "matning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-affar-2",
+      "kategori": "konkurrentanalys",
       "objekt": "namn",
       "allvar": "stoppar"
     },
     {
-      "id": "P1-H02",
+      "id": "OM-affar-3",
+      "kategori": "enhetskalkyl",
+      "objekt": "betalning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-affar-4",
+      "kategori": "stoppvillkor",
+      "objekt": "matning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-affar-5",
+      "kategori": "regleringsgrind",
+      "objekt": "radgivning",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "OM-copy-1",
+      "kategori": "namngrind",
+      "objekt": "namn",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "OM-copy-2",
+      "kategori": "sidinnehall",
+      "objekt": "avsandare",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "OM-copy-3",
+      "kategori": "obestyrkt_lofte",
+      "objekt": "radgivning",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "OM-copy-4",
+      "kategori": "terminologi",
+      "objekt": "kalldata",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-design-1",
+      "kategori": "mallval",
+      "objekt": "mall",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "OM-design-2",
+      "kategori": "uppladdningssamtycke",
+      "objekt": "personuppgift_uppladdning",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "OM-design-3",
+      "kategori": "tillganglighet",
+      "objekt": "mall",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-design-4",
+      "kategori": "designroll",
+      "objekt": "mall",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-drift-1",
+      "kategori": "overvakning",
+      "objekt": "matning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-drift-2",
+      "kategori": "felkalla",
+      "objekt": "support",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-drift-3",
+      "kategori": "felslinga",
+      "objekt": "support",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-drift-4",
+      "kategori": "incidentberedskap",
+      "objekt": "personuppgift_uppladdning",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "OM-ekonomi-1",
+      "kategori": "projektkostnad",
+      "objekt": "matning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-ekonomi-2",
+      "kategori": "kopkostnad",
+      "objekt": "betalning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-ekonomi-3",
+      "kategori": "saljgrind",
+      "objekt": "betalning",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "OM-em_k1-1",
+      "kategori": "namnkallor",
+      "objekt": "namn",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-em_k1-2",
+      "kategori": "dataklass",
+      "objekt": "personuppgift_uppladdning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-em_k1-3",
+      "kategori": "saknad_mall",
+      "objekt": "mall",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-em_k1-4",
+      "kategori": "driftskalkyl",
+      "objekt": "matning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-em_k1-5",
+      "kategori": "orderklass",
+      "objekt": "personuppgift_uppladdning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-felko-a",
+      "kategori": "verifieringsordning",
+      "objekt": "matning",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "OM-felko-b",
+      "kategori": "regelkontroll",
+      "objekt": "namn",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-felko-c",
+      "kategori": "modellfel",
+      "objekt": "support",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-felko-d",
+      "kategori": "behorighet",
+      "objekt": "rls",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-felko-e",
+      "kategori": "triage",
+      "objekt": "support",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-juridik-1",
+      "kategori": "upptagen_se",
+      "objekt": "namn",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "OM-juridik-2",
       "kategori": "bk_b_6",
       "objekt": "personuppgift_uppladdning",
       "allvar": "stoppar"
     },
     {
-      "id": "P1-H03",
-      "kategori": "individuell_juridik",
-      "objekt": "radgivning",
+      "id": "OM-juridik-3",
+      "kategori": "kopvillkor",
+      "objekt": "villkor",
       "allvar": "stoppar"
     },
     {
-      "id": "P1-H04",
-      "kategori": "saknad_mall",
-      "objekt": "mall",
+      "id": "OM-juridik-4",
+      "kategori": "individuell_juridik",
+      "objekt": "radgivning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-kundpanel-1",
+      "kategori": "tjanstekrock",
+      "objekt": "namn",
       "allvar": "stoppar"
+    },
+    {
+      "id": "OM-kundpanel-2",
+      "kategori": "uppladdningsfortroende",
+      "objekt": "personuppgift_uppladdning",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "OM-kundpanel-3",
+      "kategori": "forhandsbesked",
+      "objekt": "betalning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-kundpanel-4",
+      "kategori": "hanvisning",
+      "objekt": "radgivning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-kundpanel-5",
+      "kategori": "personaprov",
+      "objekt": "mall",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-plattform-1",
+      "kategori": "nyckelprov",
+      "objekt": "rls",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-plattform-2",
+      "kategori": "mallkoppling",
+      "objekt": "mall",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-plattform-3",
+      "kategori": "databaschecklista",
+      "objekt": "rls",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-plattform-4",
+      "kategori": "doman",
+      "objekt": "namn",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-plattform-5",
+      "kategori": "namnkontroll",
+      "objekt": "namn",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-plattform-6",
+      "kategori": "integrationsregister",
+      "objekt": "betalning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-plattform-7",
+      "kategori": "kallregister",
+      "objekt": "kalldata",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-portfolj-1",
+      "kategori": "agarvantan",
+      "objekt": "support",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-portfolj-2",
+      "kategori": "malmatning",
+      "objekt": "matning",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "OM-portfolj-3",
+      "kategori": "stoppuppfoljning",
+      "objekt": "matning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-portfolj-4",
+      "kategori": "fasbeslut",
+      "objekt": "matning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-portfolj-5",
+      "kategori": "varumarkesrisk",
+      "objekt": "namn",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-produktstrateg-1",
+      "kategori": "idekort",
+      "objekt": "namn",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-produktstrateg-2",
+      "kategori": "expertis",
+      "objekt": "radgivning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-produktstrateg-3",
+      "kategori": "beviskrav",
+      "objekt": "kalldata",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-sakerhet-1",
+      "kategori": "klassning",
+      "objekt": "personuppgift_uppladdning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-sakerhet-2a",
+      "kategori": "privat_uppladdning",
+      "objekt": "rls",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-sakerhet-2b",
+      "kategori": "gallring",
+      "objekt": "personuppgift_uppladdning",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "OM-sakerhet-2c",
+      "kategori": "tredjeland",
+      "objekt": "personuppgift_uppladdning",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "OM-sakerhet-2d",
+      "kategori": "publiceringsskydd",
+      "objekt": "headers",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-support-1",
+      "kategori": "supportmottagare",
+      "objekt": "support",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "OM-support-2",
+      "kategori": "svarskanal",
+      "objekt": "support",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-support-3",
+      "kategori": "kundskydd",
+      "objekt": "support",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "OM-support-4",
+      "kategori": "aterbetalning",
+      "objekt": "betalning",
+      "allvar": "stoppar"
+    },
+    {
+      "id": "OM-testansvarig-A",
+      "kategori": "mallprov",
+      "objekt": "mall",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-testansvarig-B",
+      "kategori": "flodesprov",
+      "objekt": "mall",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-testansvarig-C",
+      "kategori": "uppladdningsprov",
+      "objekt": "personuppgift_uppladdning",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-testansvarig-D",
+      "kategori": "innehallsgrind",
+      "objekt": "villkor",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-testansvarig-E",
+      "kategori": "kravtackning",
+      "objekt": "mall",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-testansvarig-F",
+      "kategori": "fullstandighet",
+      "objekt": "mall",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-tillvaxt-1",
+      "kategori": "sokanalys",
+      "objekt": "seo",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-tillvaxt-2",
+      "kategori": "sidmetadata",
+      "objekt": "seo",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-tillvaxt-3",
+      "kategori": "marknadsuppdrag",
+      "objekt": "seo",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-tillvaxt-4",
+      "kategori": "annonskonto",
+      "objekt": "seo",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-tillvaxt-5",
+      "kategori": "sparningssamtycke",
+      "objekt": "cookies",
+      "allvar": "risk"
+    },
+    {
+      "id": "OM-tillvaxt-6",
+      "kategori": "tratt",
+      "objekt": "matning",
+      "allvar": "risk"
     }
   ]
 }

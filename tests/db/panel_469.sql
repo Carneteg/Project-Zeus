@@ -52,7 +52,7 @@ begin
   if b->>'utfall' <> 'VÄNTA' or jsonb_array_length(b->'raknade') <> 1 then
     raise exception '469: okänt räknas som brist %', b;
   end if;
-  foreach k in array array['individuell_ekonomi','individuell_juridik','individuell_halsa'] loop
+  foreach k in array array['individuell_ekonomi','individuell_juridik','individuell_halsa','individuell_spel','tillstandsplikt'] loop
     x := f || jsonb_build_object('objekt','radgivning','kategori',k);
     b := public.zeus_panel_bedom_469(jsonb_build_array(x,x));
     if b->'utlosare' <> jsonb_build_array(k) or b->>'utfall' <> 'VÄNTA'
@@ -61,3 +61,31 @@ begin
     end if;
   end loop;
 end $fyndprov$;
+
+do $jurist$
+declare
+  f constant jsonb := '{
+    "roll":"jurist","objekt":"kalldata","allvar":"stoppar",
+    "påstående":"Källans rättigheter är oklara.","belägg":"data/licens.md:1","beläggtyp":"fil_rad",
+    "verifieringsgrad":"verifierat","åtgärd":"Klargör villkoren.","prov":"Granska upplåtelsen."
+  }';
+  k text;
+  b jsonb;
+begin
+  if not exists(select from zeus_rad_skills where id='jurist' and panel_version_469=1
+      and panel_kallsha_469='5ed922e8c9fc28a9014fcf3b89d2e36ac584790b4a7eca477abb510f78e02b0e'
+      and panel_kallsha_469=encode(sha256(convert_to(substr(text,strpos(text,'# Jurist – rollpaket v0.1')),'UTF8')),'hex'))
+  then raise exception '469: juristens källtext avviker från v0.1'; end if;
+  foreach k in array array['licens_forbud','licens_saknas','licens_aterkallbar'] loop
+    b:=zeus_panel_bedom_469(jsonb_build_array(f||jsonb_build_object('kategori',k)));
+    if b->'utlosare' <> jsonb_build_array(k) or b->>'utfall'<>'VÄNTA' or b->>'kraver_jurist'<>'false'
+    then raise exception '469: J6 utlöste fel beslut %',b; end if;
+  end loop;
+  b:=zeus_panel_bedom_469(jsonb_build_array(f||'{"kategori":"namnkontroll","objekt":"namn",
+      "verifieringsgrad":"okänt","allvar":"risk","påstående":"TMview svarade inte."}'::jsonb));
+  if b->>'utfall'<>'VÄNTA' or b->'utlosare'<>'[]' then raise exception '469: J1 %',b; end if;
+  b:=zeus_panel_bedom_469(jsonb_build_array(f||'{"kategori":"policy","objekt":"personuppgift_uppladdning",
+      "påstående":"Formulär utan integritetssida.","beläggtyp":"frånvaro",
+      "belägg":{"url":"https://exempel.test/integritet","statuskod":404}}'::jsonb));
+  if b->>'utfall'<>'ÄNDRA' or b->'utlosare'<>'[]' then raise exception '469: J3 %',b; end if;
+end $jurist$;

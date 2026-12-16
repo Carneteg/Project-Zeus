@@ -51,7 +51,7 @@ def krav(ok, meddelande):
         raise ValueError(meddelande)
 
 
-def spela_rad(svar):
+def spela_rad(svar, underlag):
     # Samma start och frysning som i drift. Bara expert- och sammanfattningstexten spelas upp.
     if not os.environ["PGDATABASE"].startswith("zeus_selftest_"):
         raise RuntimeError("Endast isolerad provbas")
@@ -60,7 +60,7 @@ def spela_rad(svar):
         update zeus_installningar set varde='true' where nyckel='panel.pa';
         insert into zeus_ideer(workspace_id,titel,kort,kalla)
           select id,'Kontrollråd','{}','tobias' from zeus_workspaces where slug='zeus' returning id as ide \gset
-        select zeus_ide_rad_starta(:'ide') as rid \gset
+        select zeus_ide_rad_starta(:'ide', :'underlag') as rid \gset
         update agent_tasks set status='running' where rad_id=:'rid' and rad_roll='expert';
         select zeus_panel_head_470(id,repeat('a',40)) as last from agent_tasks
           where rad_id=:'rid' and rad_skill='qa' \gset
@@ -68,7 +68,7 @@ def spela_rad(svar):
           where rad_id=:'rid' and rad_roll='expert';
         update agent_tasks set status='completed',result=:'motbud' where rad_id=:'rid' and rad_roll='domare';
         update agent_tasks set status='completed',result=:'motbud' where rad_id=:'rid' and rad_roll='board';
-        select jsonb_build_object('rapport',r.panel_rapport_470,'kod',b.utlatande_kod,
+        select jsonb_build_object('hel',strpos(r.fraga,:'underlag')>0,'rapport',r.panel_rapport_470,'kod',b.utlatande_kod,
             'kort',(select count(*) from zeus_panel_kort_470 k join zeus_agarbeslut a on a.id=k.kort_id
                     where k.rad_id=r.id))
           from zeus_rad r join zeus_ide_bedomningar b on b.rad_id=r.id where r.id=:'rid';
@@ -76,7 +76,7 @@ def spela_rad(svar):
     """
     return json.loads(subprocess.check_output(
         ["psql", "-XAtq", "-v", "ON_ERROR_STOP=1", "-v", "svar=" + json.dumps(svar),
-         "-v", "motbud=" + ("KÖR" if any(svar.values()) else "ÄNDRA")],
+         "-v", "underlag=" + underlag, "-v", "motbud=" + ("KÖR" if any(svar.values()) else "ÄNDRA")],
         input=sql, text=True, timeout=30))
 
 
@@ -85,10 +85,11 @@ def main():
         fynd = [f for lista in fall["svar"].values() for f in lista]
         svar = bedom(fynd)
         krav(not svar["fel"] and not svar["obelagt"], f"{namn}: ogiltig fixtur {svar}")
-        rad = spela_rad(fall["svar"])
+        rad = spela_rad(fall["svar"], "underlag.md agare/projekt#1234@" + "a"*40 + "\n" + "\n".join(fall["underlag"]))
+        krav(rad["hel"], f"{namn}: avkortat underlag")
         krav(rad["kod"] == rad["rapport"]["utfall"] == svar["utfall"], f"{namn}: ändrat utfall {rad}")
         krav(rad["kort"] == len(set(svar["utlosare"])), f"{namn}: fel antal kort")
-        giltiga = svar["raknade"]
+        giltiga = rad["rapport"]["raknade"]
         krav(len(giltiga) == len(fynd), f"{namn}: tappade fynd")
         if namn == "kontroll":
             krav(svar["utfall"] == "KÖR" and not giltiga and not svar["utlosare"],
