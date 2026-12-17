@@ -1,3 +1,6 @@
+insert into public.zeus_agarko_klass (bunt_prefix, klass, motivering, ansvarig, avstamning_403, agarens_arende, nasta_atgard) values
+  ('overlamning476', 'agarundantag', 'Ägaren avgör prioritering vid utebliven OM-kvittens eller nått tak för en överlämning enligt L1.0.', 'codex', false, false, null);
+
 -- L1.0. Samma leverans och kvittens som i 475. Första tidsgränsen gäller även äldre ärendetyper.
 alter table public.zeus_arende
   add column frist_476 timestamptz,
@@ -365,7 +368,9 @@ begin
     exception when check_violation then prov[3]:=true;
     end;
     perform zeus_overlamna_476(s,'codex','Fjärde varvet',now(),s,null,null,4);
-    prov[4]:=exists(select from zeus_agarnotis where ref_id=ref and typ='overlamning');
+    prov[4]:=exists(select from zeus_agarnotis where ref_id=ref and typ='overlamning')
+      and exists(select from zeus_agarko_klass where bunt_prefix='overlamning476' and klass='agarundantag')
+      and exists(select from zeus_agarbeslut where bunt='overlamning476:'||ref and status='vantar');
     prov[5]:=zeus_avsluta_476(ref,'pr:476');
     ref:=zeus_overlamna_476('pr:2147483646','om','Stannad PR',now(),s||'-pr',2147483646,now()-interval '25 hours');
     prov[6]:=exists(select from zeus_stopplista_476 where id=ref);

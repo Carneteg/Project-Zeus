@@ -53,3 +53,4 @@ alter table public.zeus_arende drop constraint zeus_arende_ansvarig_check,
   drop column if exists frist_476,drop column if exists steg_476,drop column if exists varv_476,
   drop column if exists bevis_476,drop column if exists gren_476,drop column if exists skrivare_476,
   drop column if exists om_sedan_476;
+delete from public.zeus_agarko_klass where bunt_prefix='overlamning476';

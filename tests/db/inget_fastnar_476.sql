@@ -84,7 +84,7 @@ end $$;
 \ir ../../supabase/rollback/476_inget_fastnar.sql
 do $$
 begin
-  if to_regprocedure('zeus_vakt_476(uuid)') is not null or
+  if exists(select from zeus_agarko_klass where bunt_prefix='overlamning476') or to_regprocedure('zeus_vakt_476(uuid)') is not null or
      not exists(select from zeus_arende where signatur='prov476' and underlag?'historik_476')
     then raise exception 'rollback'; end if;
 end $$;

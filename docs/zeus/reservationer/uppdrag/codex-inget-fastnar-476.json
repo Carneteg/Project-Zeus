@@ -8,7 +8,7 @@
   "status": "pågår",
   "skrivomrade": "476 migration, rollback och väntelista, överlämning, vakt, agarlarm och prov",
   "klart": "L1.0 Inget fastnar med mutation och återställning.",
-  "beroenden": "261, 269, 361, 431, 475",
+  "beroenden": "261, 269, 361, 404, 431, 475",
   "kraver_tobias": "Ja, drift-ja",
   "lage": "Lokalt prov, ingen drift.",
   "gren": "codex/inget-fastnar-476",

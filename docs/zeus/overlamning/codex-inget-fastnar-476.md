@@ -6,7 +6,7 @@ Codex bygger, Claude är reserv. Isolerad SQL-prövning och oberoende granskning
 
 ## Drift och uppföljning
 
-Kräver 261, 269, 361, 431 och 475. Kontrollera baslinjen på nytt före versionsbindningen om 470 går före.
+Kräver 261, 269, 361, 404, 431 och 475. Kontrollera baslinjen på nytt före versionsbindningen om 470 går före.
 Efter merge och före SQL-drift saknas RPC-funktionerna och vakten kan inte rapportera. Första körningen
 utan tidigare puls ger larm. Två olika hjärtslag i agent_events följs av Actions varje halvtimme och
 zeus_morgonvakt_476 dagligen 06.17 UTC. Timsvepet körs sju minuter över hel timme.
