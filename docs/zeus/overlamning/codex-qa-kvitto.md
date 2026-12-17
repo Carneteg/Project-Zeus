@@ -15,3 +15,9 @@ Om källan eller gränsen saknas används exempelvis
 Varje K1–K5 krävs även för korta ordrar. Ytterligare krav i 415 måste också redovisas.
 Befintliga fritextkrav utan maskinläsbar gräns kan bara få ett motiverat mätbortfall.
 Panelens qa_coverage visar delbelägg och vad som återstår. Arkivrapporten ligger kvar orörd.
+
+## Före drift
+
+Driftsätt inte 482 förrän [#1631](https://github.com/Carneteg/Project-Zeus/issues/1631)
+har en plan. Ärendet omfattar ordermallens QA-suffix och webbläsarprovets mätvärden för K1–K5.
+Utan dem kan verkliga leveranser bara redovisa mätbortfall med orsak.
