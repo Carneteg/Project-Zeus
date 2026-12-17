@@ -1,0 +1,16 @@
+{
+  "id": "p1-specialistpanel",
+  "vad": "P1 specialistpanel i idérådet",
+  "kedjesteg": "P1",
+  "byggare": "codex",
+  "granskare": "Kodgranskaren",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "469–470 med återställning, contracts/rad, docs/zeus/roller/jurist.md, docs/zeus/overlamning/p1-specialistpanel.md, worker_v1_2.py, panelmoduler, Växeln, prov och körskript",
+  "klart": "Typade fynd, deterministiskt utfall och isolerade prov.",
+  "beroenden": "049, 167, 466 och G1",
+  "kraver_tobias": "Ja före drift och aktivering.",
+  "lage": "OM:s facit och Juridiks v0.1 inlagda. Panelen är avstängd.",
+  "gren": "codex/p1-specialistpanel",
+  "pr": 1617
+}

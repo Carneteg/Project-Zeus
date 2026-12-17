@@ -541,6 +541,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "424_tekniskt_stopp_omplanering.sql" ]; then continue; fi
   # 464 kräver driftbasen i produktforslag_433.sh som kör nattprov_464_stoppvakt.sh.
   if [ "$(basename "$f")" = "464_natt_stoppvakt.sql" ]; then continue; fi
+  # P1 prövas i X7 efter 324:s egna återställningsprov i basen.
+  case "$(basename "$f")" in 469_panel_fynd.sql|470_panel_rad.sql) continue ;; esac
   # 472 prövas på X7:s fulla bas i incidentprov_907.sh.
   if [ "$(basename "$f")" = "472_grundstabilitet.sql" ]; then continue; fi
   if [ "$(basename "$f")" = "473_reservgrind.sql" ]; then continue; fi  # X7
