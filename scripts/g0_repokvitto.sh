@@ -88,7 +88,7 @@ fi
 # i nummerordning efter 456 i byggorderklonen. Bara arkivkopian flyttas.
 # 466 kräver de färdiga självtesterna från 464, även i repokvittoprovet.
 # 481 läser 466:s mätkolumner. Samma lista styr flytten och installationen.
-for nr in 460 461 462 463 464 466 481; do
+for nr in 460 461 462 463 464 466 469 470 481; do
     mv -- "$PROVTMP/repo/supabase/migrations/${nr}_"*.sql "$PROVTMP/repo/tests/db/g0_orderkvitto_${nr}.sql"
     echo "$nr"
 done > "$PROVTMP/repo/tests/db/g0_orderkvitto_ordning.txt"
