@@ -56,7 +56,7 @@ begin
   if tg_op='UPDATE' and (old.status in ('lost','stangd') or new.steg_476<old.steg_476
       or new.varv_476<old.varv_476) then raise exception 'Avslutat eller sänkt räknare'; end if;
   if new.ansvarig='om' and (tg_op='INSERT' or old.ansvarig<>'om') then new.om_sedan_476:=now(); end if;
-  if new.kvittens_av_475='om' then new.om_sedan_476:=null; end if;
+  if new.kvittens_av_475='om' or new.status in ('lost','stangd') then new.om_sedan_476:=null; end if;
   return new;
 end $$;
 create trigger zz_register_476 before insert or update on public.zeus_arende
@@ -153,7 +153,11 @@ begin
     update zeus_agarnotis set skickat_476=now() where id=p_kvitto and typ=p_typ and plats_476 is not null;
   else
     select id into nyckel from zeus_agarnotis where larmdag_476=dag and typ=p_typ and skickat_476 is null;
-    if not found then
+    if found and p_typ='om_svarar_inte' and not exists(
+      select from zeus_agarnotis n join zeus_arende a on a.id=n.ref_id
+      where n.bunt_476=nyckel and a.om_sedan_476 is not null) then
+      nyckel:=null;
+    elsif not found then
       select count(*)+1 into plats from zeus_agarnotis where larmdag_476=dag and typ=p_typ;
       if plats<=(case when p_typ='akut' then 2 else 1 end) then
         select array_agg(n.id order by n.id) into ids from zeus_agarnotis n where typ=p_typ and bunt_476 is null
@@ -205,6 +209,10 @@ begin
     if (p_roll,p_gren,p_pr) is distinct from (a.skrivare_476,a.gren_476,a.pr_nummer)
       then raise exception 'Annan skrivägare'; end if;
     update zeus_arende set varv_476=greatest(varv_476,least(p_varv,3)),
+      rubrik=case when p_tid>senast_sedd_at then left(p_steg,200) else rubrik end,
+      nasta_atgard=case when p_tid>senast_sedd_at and steg_476<3 then p_steg else nasta_atgard end,
+      frist_476=case when p_tid>senast_sedd_at and steg_476<3
+        then least(p_frist,skapad_at+interval '48 hours') else frist_476 end,
       leverans_sedan_475=greatest(leverans_sedan_475,p_tid),senast_sedd_at=greatest(senast_sedd_at,p_tid)
       where id=a.id;
   end if;
@@ -218,6 +226,23 @@ begin
   update zeus_arende set bevis_476=p_bevis,utfall=p_bevis,status='lost',stangd_at=now(),uppdaterad_at=now()
     where id=p_id and kalla='overlamning' and status in ('oppen','pagar');
   return found;
+end $$;
+
+-- En utestående OM-leverans får kvitteras även när beslutet redan ligger hos ägaren.
+-- Den sena kvittensen gäller bara den exakta OM-leveransen och kvitterar aldrig ägarens kort.
+create function public.zeus_om_kvitto_476(p_id uuid,p_sedan timestamptz) returns boolean
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare a zeus_arende;
+begin
+  select * into a from zeus_arende where id=p_id and kalla='overlamning' and status in ('oppen','pagar')
+    and om_sedan_476=p_sedan for update;
+  if not found then return false; end if;
+  if a.ansvarig='om' then return zeus_leveranskvittens_475(a.id,'om',a.leverans_sedan_475); end if;
+  if a.ansvarig<>'agaren' then return false; end if;
+  update zeus_arende set om_sedan_476=null where id=p_id;
+  insert into agent_events(event_type,data) values('leveranskvittens_475',
+    jsonb_build_object('arende',a.id,'ansvarig','om','sedan',p_sedan,'sen',true));
+  return true;
 end $$;
 
 -- Händelsedrivna körningar mäter bara faktiska 475-kvittenser. Ingen puls från ett tomt svep.
@@ -274,7 +299,8 @@ begin
         perform zeus_beslut_476(a.id);
       else
         update zeus_arende set ansvarig=reserv,steg_476=steg_476+1,varv_476=varv_476+1,
-          frist_476=least(now()+interval '8 hours',skapad_at+interval '48 hours'),uppdaterad_at=now()
+          frist_476=least(now()+case when reserv='om' then interval '24 hours' else interval '8 hours' end,
+            skapad_at+interval '48 hours'),uppdaterad_at=now()
           where id=a.id;
       end if;
     end if;
@@ -298,7 +324,7 @@ language sql stable security definer set search_path=public,pg_temp as $$
     'action_larm',coalesce(max(created_at) filter(where event_type='action_puls_476')<=now()-interval '2 hours',true),
     'om_sekunder',extract(epoch from now()-max((data->>'tid')::timestamptz) filter(where event_type='om_puls_476')),
     'stopp',(select count(*) from zeus_stopplista_476),
-    'oppna',coalesce((select jsonb_agg(jsonb_build_object('pr',pr_nummer,'id',id)) from zeus_arende
+    'oppna',coalesce((select jsonb_agg(jsonb_build_object('pr',pr_nummer,'id',id,'tid',senast_sedd_at)) from zeus_arende
       where kalla='overlamning' and status in ('oppen','pagar') and pr_nummer is not null),'[]'::jsonb))
   from agent_events where event_type in ('vakt_476','om_puls_476','action_puls_476')
 $$;
@@ -379,6 +405,8 @@ revoke all on function public.zeus_overlamna_476(text,text,text,timestamptz,text
 grant execute on function public.zeus_overlamna_476(text,text,text,timestamptz,text,int,timestamptz,int) to service_role;
 revoke all on function public.zeus_avsluta_476(uuid,text) from public,anon,authenticated,service_role;
 grant execute on function public.zeus_avsluta_476(uuid,text) to service_role;
+revoke all on function public.zeus_om_kvitto_476(uuid,timestamptz) from public,anon,authenticated,service_role;
+grant execute on function public.zeus_om_kvitto_476(uuid,timestamptz) to service_role;
 revoke all on function public.zeus_om_puls_476(text,bigint) from public,anon,authenticated,service_role;
 grant execute on function public.zeus_om_puls_476(text,bigint) to service_role;
 revoke all on function public.zeus_r6_476(public.zeus_arende,timestamptz,boolean) from public,anon,authenticated,service_role;

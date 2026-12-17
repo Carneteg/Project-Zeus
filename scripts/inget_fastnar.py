@@ -46,6 +46,8 @@ def etikett(sha):
     if {"failure", "error"} & set(latest.values()):
         return False
     errors = [a for a in pages(f"check-runs/{red[0]['id']}/annotations") if a["annotation_level"] == "failure"]
+    if len(errors) == 2:
+        errors = [a for a in errors if a["message"] != "Process completed with exit code 1."]
     return (len(errors) == 1 and errors[0]["title"] == "Databaskedjan väntar på klar-for-merge"
             and errors[0]["message"].startswith("Ändringen kräver databaskedjan"))
 
@@ -69,7 +71,7 @@ def granskning(n, sha):
     return turns, approved
 
 
-def observe(pr, now):
+def observe(pr, now, prior=None):
     branch = pr["head"]["ref"]
     if (pr["head"]["repo"] or {}).get("full_name") != REPO or "gamble" in branch.lower() or "@" in branch:
         return
@@ -85,6 +87,8 @@ def observe(pr, now):
     elif now - updated >= dt.timedelta(hours=24):
         reason = "Följ upp PR utan rörelse"
     else:
+        if prior and updated > dt.datetime.fromisoformat(prior["tid"].replace("Z", "+00:00")):
+            rpc("avsluta", p_id=prior["id"], p_bevis="sha:" + sha)
         return
     prefix = branch.split("/")[0]
     owner = prefix if prefix in ("codex", "claude", "om") else "om"
@@ -103,6 +107,7 @@ def main():
         print("::error::Timsvepets hjärtrad saknas eller är minst två timmar gammal")
     now = dt.datetime.now(dt.timezone.utc)
     opened = {p["number"]: p for p in pages("pulls")}
+    prior = {item["pr"]: item for item in report["oppna"]}
     for item in report["oppna"]:
         n = item["pr"]
         if n not in opened:
@@ -113,7 +118,7 @@ def main():
     failed = report["larm"]
     for pr in opened.values():
         try:
-            observe(pr, now)
+            observe(pr, now, prior.get(pr["number"]))
         except Exception:
             scan_error = True
             failed = True

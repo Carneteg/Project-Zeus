@@ -33,6 +33,21 @@ begin
   perform zeus_leveranskvittens_475(ref,'om',a.leverans_sedan_475);
   perform zeus_om_puls_476('workflow_run',1);
   if zeus_morgonrapport_476()->>'om_sekunder' is null then raise exception 'puls'; end if;
+  ref:=zeus_overlamna_476('helg476','om','Efter helgen',now());
+  update zeus_arende set om_sedan_476=now()-interval '10 days' where id=ref;
+  perform zeus_vakt_476(ref);
+  select * into strict a from zeus_arende where id=ref and ansvarig='agaren';
+  if not exists(select from zeus_agarnotis where ref_id=ref and typ='om_svarar_inte')
+    or zeus_agarlarm_476('om_svarar_inte') is not null then raise exception 'dagstak'; end if;
+  if zeus_om_kvitto_476(ref,now()) or not zeus_om_kvitto_476(ref,a.om_sedan_476)
+    then raise exception 'sen OM-kvittens'; end if;
+  if exists(select from zeus_arende where id=ref and (om_sedan_476 is not null or kvittens_av_475 is not null))
+    then raise exception 'fel leverans'; end if;
+  ref:=zeus_overlamna_476('pr:476','codex','Gammalt hinder',now(),'codex/prov476',476,now()-interval '25 hours');
+  perform zeus_overlamna_476('pr:476','codex','Ny orsak',now()+interval '3 hours','codex/prov476',476,now());
+  perform zeus_vakt_476(ref);
+  if not exists(select from zeus_arende where id=ref and ansvarig='codex' and rubrik='Ny orsak' and frist_476>now())
+     or exists(select from zeus_stopplista_476 where id=ref) then raise exception 'PR-rörelse'; end if;
   ref:=zeus_overlamna_476('gammal','claude','Läs kod',now(),null,null,now()-interval '48 hours');
   if not exists(select from zeus_agarnotis where ref_id=ref and typ='overlamning') then raise exception '48 timmar'; end if;
   if not exists(select from pg_index where indexrelid='zeus_larmtak_476'::regclass and indisunique)

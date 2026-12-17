@@ -40,3 +40,7 @@ och zeus.agarlarm_aktiv=ja i databasen. Inga värden läggs i repo. Prova först
 Samma nyckel används vid återförsök under Stockholmsdygnet. Kontrollera reserverade men okvitterade
 platser manuellt vid dygnsskifte för att undvika dubbelsändning. Vid rollback stoppas först larmvägen
 och schemat i GitHub, sedan återställs 476 före 475. Historik bevaras i underlag och 431:s frågor.
+
+När ägarkortet redan har skapats kan OM fortfarande kvittera den utestående leveransen med
+zeus_om_kvitto_476 och exakt om_sedan_476. Det avslutar R6 utan att kvittera ägarens beslut.
+Om en öppen PR har fått en ny händelse och inget hinder kvarstår använder Actions verifierad head som bevis.

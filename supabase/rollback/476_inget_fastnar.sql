@@ -15,6 +15,7 @@ drop function if exists public.zeus_action_puls_476();
 drop function if exists public.zeus_morgonrapport_476();
 drop function if exists public.zeus_vakt_476(uuid);
 drop function if exists public.zeus_r6_476(public.zeus_arende,timestamptz,boolean);
+drop function if exists public.zeus_om_kvitto_476(uuid,timestamptz);
 drop function if exists public.zeus_om_puls_476(text,bigint);
 drop function if exists public.zeus_avsluta_476(uuid,text);
 drop function if exists public.zeus_overlamna_476(text,text,text,timestamptz,text,int,timestamptz,int);

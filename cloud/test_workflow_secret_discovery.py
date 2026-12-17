@@ -31,6 +31,7 @@ CREDENTIAL_WORKFLOWS = frozenset({
     # 361: händelser i koden. pull_request_target och workflow_run, alltid från main utan PR:ens kod; nyckeln bara i
     # registreringssteget (zeus-kodhandelser-push.yml har inga hemligheter).
     ".github/workflows/zeus-kodhandelser.yml",
+    ".github/workflows/zeus-inget-fastnar.yml",
     ".github/workflows/zeus-forhandsvisning.yml",
     ".github/workflows/zeus-drift-godkand.yml",
     # Växeln publicera (ägarens beställning 2026-11-29): bara handstart från main, miljön zeus-drift och

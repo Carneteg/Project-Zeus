@@ -34,6 +34,10 @@ class Vakt(unittest.TestCase):
         v.observe(pr, now)
         self.assertEqual(rpc.call_args.kwargs["p_pr"], 17)
         self.assertEqual(rpc.call_args.kwargs["p_roll"], "codex")
+        rpc.reset_mock()
+        pr["updated_at"] = "2026-12-17T00:00:00Z"
+        v.observe(pr, now, dict(id="ref", tid="2026-12-16T00:00:00Z"))
+        rpc.assert_called_once_with("avsluta", p_id="ref", p_bevis="sha:" + SHA)
         pr["head"]["repo"] = {}
         v.observe(pr, now)
         rpc.assert_called_once()
@@ -44,6 +48,7 @@ class Vakt(unittest.TestCase):
         error = dict(annotation_level="failure", title="Databaskedjan väntar på klar-for-merge",
                      message="Ändringen kräver databaskedjan")
         for jobs, statuses, errors, expected in [
+            ([job], [], [error, dict(error, message="Process completed with exit code 1.")], True),
             ([job], [], [error], True), ([job, job], [], [], False),
             ([job], [dict(context="bygg", state="error")], [], False),
             ([job], [], [error, error], False), ([job], [], [dict(error, title="SQL")], False)]:
