@@ -430,6 +430,10 @@ jobs:
         run: deno check supabase/functions/vaxel/index.ts
       - name: Deno-tester mot kontraktet
         run: deno test --allow-read supabase/functions/vaxel/
+      - name: Kontrollera och prova ägarlarm utan nät eller hemligheter
+        run: |
+          deno check supabase/functions/agarlarm/index.ts
+          deno test supabase/functions/agarlarm/
       - name: X7-formkontroll i Växeln
         run: deno test --no-config --allow-read tests/x7/
       - name: Typkontroll och behörighetsprov för läskvitto

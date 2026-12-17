@@ -181,6 +181,8 @@ def main():
                 continue
             if number == 475:  # X7
                 continue
+            if number == 476:  # X7
+                continue
             if number == 482:  # X7
                 continue
             if number == 373:
