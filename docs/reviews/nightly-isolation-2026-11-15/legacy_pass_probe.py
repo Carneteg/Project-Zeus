@@ -346,6 +346,8 @@ def main():
                 continue
             if number == 461:  # Requires the production-shaped base in beslut_utfall_440.sh.
                 continue
+            if number == 480:  # X7
+                continue
             if number == 481:  # X7
                 continue
             if number == 440:

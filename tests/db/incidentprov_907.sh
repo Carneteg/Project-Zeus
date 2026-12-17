@@ -70,6 +70,7 @@ while read -r f; do
 done <"$TMP/ordning"
 $Q -d "$DB" -f "$DIR/projektstart_481.sql" || fel "G-S 481"
 $Q -d "$DB" -f "$DIR/krav_sokvagar_474.sql" || fel "V2 474"
+$Q -d "$DB" -f "$DIR/cell_ekonomi_479.sql" || fel "Ekonomi 479"
 $Q -d "$DB" -f "$DIR/grundstabilitet_472.sql" || fel "G1 472"
 echo "X7 OK: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, sist $(tail -1 "$TMP/ordning"))"
 $Q -d "$DB" -f "$DIR/leveranskvittens_475.sql" || fel "V3 475"

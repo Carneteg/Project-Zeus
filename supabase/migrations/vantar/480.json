@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Kräver 473 och uppdaterad worker. Advisors väntas bli oförändrade (ärver aktuell bas). G-E Verifierad månadsfördelning (#1621), klass C. Kodgranskaren granskar och mergar. Separat sha256-bundet drift-ja krävs. Återställ med supabase/rollback/480_fordelning_grind.sql."
+}
