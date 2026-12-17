@@ -588,6 +588,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # fönstret) ändrar 377:s mål, 390:s steg och 410:s och 425:s självtester med md5-kontroll, och prövas på 434:s
   # driftlika bas i slutprovet (tests/db/beslut_utfall_440.sh).
   if [ "$(basename "$f")" = "440_beslut_utfall.sql" ]; then continue; fi
+  if [ "$(basename "$f")" = "481_projektstart.sql" ]; then continue; fi  # X7
   # 461 kräver driftbasen i beslut_utfall_440.sh som kör nattprov_461_fonster.sh.
   if [ "$(basename "$f")" = "461_natt_fonster.sql" ]; then continue; fi
   if [ "$(basename "$f")" = "480_fordelning_grind.sql" ]; then continue; fi  # X7
@@ -771,6 +772,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 462 kräver driftbasen i beslut_utfall_440.sh som kör nattprov_462_granskarprov.sh.
   if [ "$(basename "$f")" = "462_natt_granskarprov.sql" ]; then continue; fi
   if [ "$(basename "$f")" = "475_leveranskvittens.sql" ]; then continue; fi  # X7
+  if [ "$(basename "$f")" = "482_qa_matning.sql" ]; then continue; fi  # X7
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
   # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
   # (tests/db/rollogg_375.sh).

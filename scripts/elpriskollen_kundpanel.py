@@ -188,6 +188,22 @@ def verify_report(directory, manifest, profiles):
     return report
 
 
+def qa_coverage(observations):
+    """Panelen ger delbelägg. Fullständiga krav prövas på leveransen av QA."""
+    gaps = {
+        "K1": "Panelen kör fasta prisdata och verifierar inte hela den publicerade datakedjan.",
+        "K2": "Panelen prövar tretimmarsfönstret men inte alla timmedel och markeringar.",
+        "K3": "Besked om morgondagen täcker inte alla nätverksfel och promise-fel.",
+        "K4": "Panelen saknar mottagarkvitto för sidvisningen i samma verifieringssession.",
+        "K5": "Panelen kör inte npm test och kontrollerar inte alla externa bibliotek.",
+    }
+    rows = []
+    for key, reason in gaps.items():
+        evidence = [i for i, obs in enumerate(observations) if key in obs["criteria"]]
+        rows.append({"id": key, "observationer": evidence, "orsak": reason})
+    return rows
+
+
 def summarize(catalog, snapshot, original, repeat, out, *, previous=None):
     if original.parent.resolve() != repeat.parent.resolve():
         raise ValueError("one_evidence_root_required")
@@ -266,6 +282,7 @@ def summarize(catalog, snapshot, original, repeat, out, *, previous=None):
                                                           "repair_cost":None, "production_write": False})
             report["observations"].append(item)
     out.mkdir(parents=True, exist_ok=True)
+    report["qa_coverage"] = qa_coverage(report["observations"])
     write_json(out / "customer-panel.json", report)
     return report
 
