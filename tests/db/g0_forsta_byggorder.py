@@ -58,6 +58,35 @@ group by p.id,a.id;
     return order
 
 
+def fixture_project_start(db, fixture):
+    """Låt samma provprojekt passera 481 med riktig karta, kartbeslut och mätpunkt."""
+    from tests.db.g0_orderkvitto_ny_baslinje import claim_control_task, complete_task
+
+    project, worker = fixture["project"], fixture["worker"]
+    task = db.json("""
+select to_jsonb(id) from agent_tasks where source='systemkarta' and status='pending'
+and zeus_systemkarta_projekt(id)=:'p'::uuid;
+""", p=project)
+    assert task, "Mandatets kartuppdrag saknas"
+    claim_control_task(db, task, worker)
+    mapping = {"sammanfattning": "Lokal vattensida med mätvärden för orten.",
+               "komponenter": [{"id": "vattenvy", "namn": "Vattensida", "lager": "gransnitt",
+                                 "status": "saknas", "utforande": "blockerat",
+                                 "atgard": "Bygg och prova vattenstånd och badtemperatur i index.html."}],
+               "kanter": []}
+    saved = db.json("select zeus_systemkarta_spara(:'t'::uuid,:'k'::jsonb);", service=True, t=task, k=mapping)
+    complete_task(db, task, worker, {"systemkarta_id": saved["systemkarta_id"]})
+    db.execute("update board_projects set goal_target=5,goal_unit='besokare',goal_source='besok' where id=:'p'::uuid;",
+               p=project)
+    assert db.json("select to_jsonb(not karta and baslinje and matpunkt and not redan_i_drift) "
+                   "from zeus_projektstart_481 where project_id=:'p'::uuid;", p=project) is True
+    db.execute(owner_request("insert into zeus_kartbeslut_481(karta_id) values(:'k'::uuid);"),
+               agare=fixture["owner"], k=saved["systemkarta_id"])
+    assert db.json("select to_jsonb(karta and baslinje and matpunkt and karta_id=:'k'::uuid) "
+                   "from zeus_projektstart_481 where project_id=:'p'::uuid;", p=project, k=saved["systemkarta_id"]) is True
+    print("G0/481: senaste kartan godkänd av provägaren, baslinje och mätpunkt finns.", flush=True)
+
+
 def fixture_capacity(db):
     # Samma förutsättningar som ett faktiskt projektbygge, med ogenomförbara nyckelreferenser.
     # Inget hemligt värde eller någon Vault-post skapas. Växelsvar och provider är lokala fixturer.
@@ -164,8 +193,9 @@ and current_setting('zeus.g0_fixture',true)='local-only' and to_regclass('supaba
                 print("G0/481: installerad efter 466, självtest 10/10.", flush=True)
         match = re.search(r"agare constant text := '([^']+)';", OWNER.read_text())
         assert match, "Den etablerade ägarfixturen saknas."
-        fixture_capacity(db)
         fixture = fixture | {"owner": json.loads(match.group(1))}
+        fixture_project_start(db, fixture)
+        fixture_capacity(db)
         order = approval(db,fixture["project"],plan,fixture["owner"])
         print("G0: ett simulerat ägar-ja gav exakt en verklig planbunden byggorder efter två nekade anrop.",flush=True)
         started = start_worker(db, fixture, github, plan, order)
