@@ -16,6 +16,8 @@
     "tillatna_arbetsytor"
   ],
   "properties": {
+    "version": {"type": "integer", "minimum": 1},
+    "kall_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "id": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]{1,40}$"
