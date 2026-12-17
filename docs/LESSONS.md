@@ -1440,3 +1440,7 @@ Efter #1484 fick 433:s förslagsuppdrag rätt projektavgränsning men vägrade �
 ## 2026-12-13 – OMPLANERA (#1526, kommentar 7676663687, 0b5c58f)
 
 Pröva även att en profil tillkommer efter godkännandet. Vid delbyte avgör den låsta planens steg kravet. Nya planförslag prövas separat.
+
+## 2026-12-17 – Ärenden som aldrig stängs (483)
+
+En producent som öppnar ärenden måste också ha en väg som stänger dem. 272 lämnade Cockpits ärende öppet för stängda och omverifierade mergade PR:er, så 182 av 364 öppna ärenden var inaktuella och synkens tak (200 spårade ärenden) var nära. Kontrollera vid varje ny ärendekälla: vad stänger raden, och vem läser `nasta_atgard`? Torrkör en ny migration i G0 i en transaktion som avslutas med ett avsiktligt fel, så att inget blir kvar.
