@@ -45,7 +45,7 @@ class DB(FakeDB):
         if name.startswith("zeus_sidoeffekt_"):
             return super().rpc(name, args)
         if name == "zeus_fordelning_bild_472":
-            return types.SimpleNamespace(execute=lambda: Res(dict(args["p_data"], bild_id="bild-472")))
+            return types.SimpleNamespace(execute=lambda: Res(dict(args["p_data"], bild_id="bild-472", bild_sha256="b"*64)))
         if name == "zeus_fordelning_utkast_472":
             self.anrop.append((name, args))
             if self.nekar:
@@ -157,6 +157,24 @@ class Uppdraget(unittest.TestCase):
             worker.run_task(db, "w1", {"id": "f1", "goal": GOAL}, 5)
         return next(r for r in db.rows["agent_tasks"] if r["id"] == "f1")
 
+    def test_kvitto_480_fore_slutstatus(self):
+        db = DB()
+        db.rows["zeus_fordelning_forslag"] = [FORSLAG]
+        events = []
+
+        def log(client, kind, data=None, **kw):
+            if kind == "agent_completed":
+                events.append((client.rows["agent_tasks"][0]["status"], data))
+        worker.log_db_event = log
+
+        def run_agent(goal, **kw):
+            self.assertTrue(kw["board_ops"]["fordelning_spara"]({})["success"])
+            kw["on_event"]("completed", {"verification_attempt": 1})
+            return {"status": "completed", "verified": True, "summary": "Prov"}
+        self.kor(db, run_agent)
+        self.assertEqual(events, [("running", {"verification_attempt": 1, "bild_id": "bild-472",
+                                              "bild_sha256": "b"*64, "utkast_id": "f1"})])
+
     def test_the_agent_gets_the_texts_and_data_after_the_goal_and_only_the_save_tool(self):
         seen = {}
 
@@ -250,6 +268,24 @@ class Beslutet(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             worker.run_task(db, "w1", {"id": "b1", "goal": BESLUT_GOAL}, 5)
         return next(r for r in db.rows["agent_tasks"] if r["id"] == "b1")
+
+    def test_kvitto_480_fore_slutstatus(self):
+        db = DB()
+        db.rows["zeus_fordelning_forslag"] = [FORSLAG]
+        events = []
+
+        def log(client, kind, data=None, **kw):
+            if kind == "agent_completed":
+                events.append((client.rows["agent_tasks"][0]["status"], data))
+        worker.log_db_event = log
+
+        def run_agent(goal, **kw):
+            self.assertTrue(kw["board_ops"]["fordelning_besluta"]({})["success"])
+            kw["on_event"]("completed", {"verification_attempt": 1})
+            return {"status": "completed", "verified": True, "summary": "Prov"}
+        self.kor(db, run_agent)
+        self.assertEqual(events, [("running", {"verification_attempt": 1, "bild_id": "bild-472",
+                                              "bild_sha256": "b"*64, "utkast_id": "f1"})])
 
     def test_the_board_gets_the_undecided_proposal_fenced_and_only_its_two_tools(self):
         db = DB()
