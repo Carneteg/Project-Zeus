@@ -31,6 +31,7 @@ CREDENTIAL_WORKFLOWS = frozenset({
     # 361: händelser i koden. pull_request_target och workflow_run, alltid från main utan PR:ens kod; nyckeln bara i
     # registreringssteget (zeus-kodhandelser-push.yml har inga hemligheter).
     ".github/workflows/zeus-kodhandelser.yml",
+    ".github/workflows/zeus-inget-fastnar.yml",
     ".github/workflows/zeus-forhandsvisning.yml",
     ".github/workflows/zeus-drift-godkand.yml",
     # Växeln publicera (ägarens beställning 2026-11-29): bara handstart från main, miljön zeus-drift och
@@ -103,7 +104,72 @@ def validate_inventory(sources):
     return discovered
 
 
+# Befintliga schemalagda jobb före 476. Nya jobb även i dessa filer behöver egen grind.
+LEGACY_SCHEDULED_JOBS = {
+    "zeus-agentaktivitet.yml": {"rapportera"},
+    "zeus-privat-prov.yml": {"prov"},
+    "zeus-project-infrastructure.yml": {"prepare"},
+    "zeus-agarbeslut.yml": {"verkstall", "synk"},
+    "zeus-arbetslage-synk.yml": {"sync"},
+    "zeus-aterstall.yml": {"aterstall"},
+    "zeus-koordinator.yml": {"puls"},
+}
+
+
+def check_activation(path, source):
+    # Cloud-preflight kör utan tredjepartspaket. Kräv repots blockform för jobb
+    # och neka okänd form i stället för att missa ett jobb eller läsa ett stegvillkor.
+    if not re.search(r"""\bschedule['"]?\s*:""", source):
+        return
+    error = CredentialWorkflowDiscoveryError(f"{path} saknar verifierbar aktiveringsgrind")
+    jobs = re.search(r"(?m)^jobs:[ \t]*\n((?:[ \t].*\n?|#.*\n?|\n)+)", source)
+    if not jobs:
+        raise error
+    blocks = re.split(r"(?m)^  (?=\S)", re.sub(r"(?m)^ *#.*$", "", jobs[1]))
+    if len(blocks) < 2 or blocks[0].strip():
+        raise error
+    for block in blocks[1:]:
+        name, _, body = block.partition("\n")
+        if not re.fullmatch(r"[a-zA-Z_][\w-]*:\s*", name):
+            raise error
+        name = name.rstrip()[:-1]
+        if name in LEGACY_SCHEDULED_JOBS.get(Path(path).name, set()):
+            continue
+        conditions = re.findall(r"(?m)^    if: *(?:>-? *\n)?([^\n]*(?:\n(?:     .*|(?=\n)))*)", body)
+        if len(conditions) != 1:
+            raise error
+        condition = conditions[0].strip()
+        # Kräv positiv opt-in först. Tillåt || i grupperade villkor som forkgrinden,
+        # men inte som alternativ till aktiveringen på uttryckets yttersta nivå.
+        outer = re.sub(r"'(?:''|[^'])*'", "''", condition)
+        while re.search(r"\([^()]*\)", outer):
+            outer = re.sub(r"\([^()]*\)", "group", outer)
+        if not re.match(r"^vars\.[A-Z][A-Z0-9_]*_AKTIV\s*==\s*'true'(?:\s*&&|$)", condition) or "||" in outer:
+            raise CredentialWorkflowDiscoveryError(f"{path} / {name} saknar aktiveringsgrind")
+
+
 class WorkflowCredentialDiscovery(unittest.TestCase):
+    def test_scheduled_credential_jobs_require_activation(self):
+        sources = workflow_sources()
+        for path in validate_inventory(sources):
+            with self.subTest(path=path):
+                check_activation(path, sources[path])
+
+    def test_activation_cannot_be_missing_inverted_bypassed_or_step_only(self):
+        path = ".github/workflows/ny.yaml"
+        gate = "vars.ZEUS_NY_AKTIV == 'true'"
+        source = (
+            "on: {schedule: [{cron: '0 * * * *'}]}\n"
+            "jobs:\n  nytt:\n    environment: zeus-cloud\n"
+            "    if: " + gate + "\n    steps:\n      - if: " + gate + "\n        run: echo ok\n"
+        )
+        check_activation(path, source)
+        for mutation in ("false", "vars.ZEUS_NY_AKTIV != 'false'", gate + " && false || true", gate + "\n     || true", "always()"):
+            with self.subTest(mutation=mutation), self.assertRaises(CredentialWorkflowDiscoveryError):
+                check_activation(path, source.replace(gate, mutation, 1))
+        with self.assertRaises(CredentialWorkflowDiscoveryError):
+            check_activation(path, source.replace("    if: " + gate + "\n", "", 1))
+
     def test_every_credential_workflow_is_explicitly_classified(self):
         self.assertEqual(
             validate_inventory(workflow_sources()),

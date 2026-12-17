@@ -1,4 +1,5 @@
 begin;
+\ir ../../supabase/rollback/476_inget_fastnar.sql
 do $$
 declare n bigint:=(select count(*) from zeus_arende); b bigint:=(select count(*) from zeus_agarbeslut);
 begin
