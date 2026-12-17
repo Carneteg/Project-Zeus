@@ -39,18 +39,29 @@ declare
   n integer := 0;
 begin
   for r in
-    select a.id, a.pr_nummer, a.underlag ->> 'pr_lage' as lage
+    select a.id, a.pr_nummer, a.underlag ->> 'pr_lage' as lage, a.underlag #>> '{merge_identity,merged_at}' as merged_at
       from zeus_arende a
-     where a.kalla = 'cockpit_arbetslage' and a.status in ('oppen', 'pagar')
+     where a.kalla = 'cockpit_arbetslage' and a.status in ('oppen', 'pagar') and a.pr_nummer is not null
        and a.underlag ->> 'kallor_ok' = 'true'
        and (a.underlag ->> 'pr_lage' = 'stangd'
             or (a.underlag ->> 'pr_lage' = 'mergad'
                 and coalesce(a.underlag #>> '{merge_identity,merged_at}', '')
-                      ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
-                and (a.underlag #>> '{merge_identity,merged_at}')::timestamptz < p_nu - interval '3 days'))
+                      ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'))
      order by a.skapad_at
-     for update of a skip locked
   loop
+    -- Granskningen av #1642: en omöjlig tid (till exempel månad 13) hoppas över i stället för att stoppa svepet.
+    if r.lage = 'mergad' then
+      begin
+        continue when r.merged_at::timestamptz >= p_nu - interval '3 days';
+      exception when others then
+        continue;
+      end;
+    end if;
+    -- Granskningen av #1642: samma lås per PR som 272, så att svepet och synken aldrig skriver samma ärende samtidigt.
+    perform pg_advisory_xact_lock(hashtextextended('cockpit272:pr:' || r.pr_nummer, 0));
+    continue when not exists (select 1 from zeus_arende x where x.id = r.id and x.status in ('oppen', 'pagar')
+                                and x.underlag ->> 'kallor_ok' = 'true'
+                                and x.underlag ->> 'pr_lage' is not distinct from r.lage);
     perform zeus_arende_uppdatera(r.id, 'stangd',
       case when r.lage = 'stangd'
         then 'PR #' || r.pr_nummer || ' är stängd utan merge. Inget arbete återstår i ärendet (483).'
@@ -75,7 +86,7 @@ declare
   n integer;
 begin
   begin
-    -- 1 stängd, 2 mergad gammal, 3 mergad ny, 4 öppen PR, 5 stängd men oläst källa, 6 löst (rörs inte).
+    -- 1 stängd, 2 mergad gammal, 3 mergad ny, 4 öppen PR, 5 stängd men oläst källa, 6 löst (rörs inte), 7 omöjlig tid.
     ids := array[
       zeus_arende_oppna(jsonb_build_object('klass', 'info', 'kalla', 'cockpit_arbetslage', 'signatur', 'pr:9483001',
         'rubrik', 'Merge #9483001: självtest 483', 'pr_nummer', 9483001,
@@ -97,7 +108,11 @@ begin
       zeus_arende_oppna(jsonb_build_object('klass', 'info', 'kalla', 'cockpit_arbetslage', 'signatur', 'pr:9483006',
         'rubrik', 'Merge #9483006: självtest 483', 'pr_nummer', 9483006,
         'underlag', jsonb_build_object('kallor_ok', true, 'pr_lage', 'mergad',
-                                       'merge_identity', jsonb_build_object('merged_at', gammal))))];
+                                       'merge_identity', jsonb_build_object('merged_at', gammal)))),
+      zeus_arende_oppna(jsonb_build_object('klass', 'info', 'kalla', 'cockpit_arbetslage', 'signatur', 'pr:9483007',
+        'rubrik', 'Merge #9483007: självtest 483', 'pr_nummer', 9483007,
+        'underlag', jsonb_build_object('kallor_ok', true, 'pr_lage', 'mergad',
+                                       'merge_identity', jsonb_build_object('merged_at', '2026-13-45T99:00:00Z'))))];
     perform zeus_arende_uppdatera(ids[6], 'lost', 'Merge verifierad (självtest 483).', null, null);
     n := zeus_cockpit_arende_svep_483(nu);
     select array_agg(a.status order by x.i) into st
@@ -108,7 +123,8 @@ begin
     return query select '4. Öppen PR och oläst källa står kvar', st[4] = 'oppen' and st[5] = 'oppen', st[4] || '/' || st[5];
     return query select '5. Löst ärende rörs inte, utfall med orsak',
       st[6] = 'lost' and (select utfall like '%483%' from zeus_arende where id = ids[1]), st[6];
-    return query select '6. Svepet räknar bara sina egna stängningar (minst 2)', n >= 2, n::text;
+    return query select '6. Svepet räknar sina stängningar, och en omöjlig merge-tid hoppas över utan fel',
+      n >= 2 and st[7] = 'oppen', n::text || '/' || st[7];
     raise sqlstate 'Z0483' using message = 'Återställ självtest 483';
   exception when sqlstate 'Z0483' then null;
   end;

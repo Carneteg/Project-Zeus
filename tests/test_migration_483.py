@@ -25,7 +25,7 @@ class TestMigration483(unittest.TestCase):
     def test_urval(self):
         for villkor in ["a.kalla = 'cockpit_arbetslage'", "a.status in ('oppen', 'pagar')",
                         "a.underlag ->> 'kallor_ok' = 'true'", "a.underlag ->> 'pr_lage' = 'stangd'",
-                        "< p_nu - interval '3 days'"]:
+                        ">= p_nu - interval '3 days'", "pg_advisory_xact_lock(hashtextextended('cockpit272:pr:' || r.pr_nummer, 0))"]:
             self.assertIn(villkor, MIG)
 
     def test_rattigheter(self):
