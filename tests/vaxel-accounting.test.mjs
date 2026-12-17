@@ -38,8 +38,10 @@ const invalidReservationReceipts = {
 
 for(const scenario of ['ok','duplicate','lost-rpc','wrong-attempt','wrong-http','wrong-global-ordinal','wrong-model','zero-settlement',
   'wrong-settlement','lost-settlement','refusal-zero-settlement','fallback','same-route-retry',
-  'v5-transport','v5-no-proof','rpc-budget','rpc-missing']) {
+  'v5-transport','v5-no-proof','rpc-budget','rpc-missing','m4-budget','m4-panel-stop']) {
   test(`payment chain: ${scenario}`,async()=>{
+    const m4=scenario.startsWith('m4-');
+    const opus='claude-opus-5-5';
     const reservations=[],patches=[],calls=[];let skipped=0;
     const price={provider:'anthropic',model:'test-model',tier:'standard',aktiv:true,
       sek_per_mtok_in:10,sek_per_mtok_out:30};
@@ -65,6 +67,8 @@ for(const scenario of ['ok','duplicate','lost-rpc','wrong-attempt','wrong-http',
         kostnad_sek:0.0001,fel:null,created_at:new Date(Date.now()-1000).toISOString()}]);
       if(path==='zeus_vaxel_reservera_324') {
         reservations.push(p);
+        if(scenario==='m4-panel-stop')return Response.json({panel_stop:true});
+        if(m4)return Response.json({message:'budget_spärr: dygnstak'}, {status:400});
         if(scenario==='rpc-budget'||scenario==='rpc-missing')return Response.json({message:scenario==='rpc-budget'?'budget_spärr: stop':'missing'}, {status:scenario==='rpc-budget'?400:404});
         if(scenario==='v5-no-proof'&&!p.p_v5_verified)return Response.json({message:'zeus_v5_prisbevis_saknas: verifierat pris krävs'},{status:400});
         if(scenario==='lost-rpc')throw new Error('unknown-INSERT-outcome');
@@ -88,14 +92,27 @@ for(const scenario of ['ok','duplicate','lost-rpc','wrong-attempt','wrong-http',
         zeus_klasser:[{max_tokens_tak:1000,aktiv:true}],zeus_routing:[{ordning:1,provider:'anthropic',model:'test-model'},{ordning:2,provider:'anthropic',model:'second'}],
         zeus_model_locks:[],zeus_model_prices_idag:[price,{...price,model:'second'}],zeus_providers:[{id:'anthropic'}],
         zeus_secrets:SYNTHETIC_ROUTING_KEYS,zeus_edge_read_secret_bunden:'fake-only'};
+      if(m4) {
+        data.zeus_model_prices_idag.push({...price,model:opus});
+        if(u.searchParams.get('klass')==='eq.topp')data.zeus_routing=[{ordning:1,provider:'anthropic',model:opus}];
+      }
       assert.ok(path in data,path);return Response.json(data[path]);
     };
     const response=await rawHandler(new Request('https://edge.invalid',{method:'POST',headers:{Authorization:'Bearer test-only'},
-      body:JSON.stringify({contract_version:2,workspace:'zeus',klass:'granska',trace_id:'payment-test',prompt_version:'test',
+      body:JSON.stringify({contract_version:2,workspace:'zeus',...(m4?{klass:'skriva',kritisk:true,underkannanden:1}:{klass:'granska'}),trace_id:'payment-test',prompt_version:'test',
         exekverare:'test',idempotency_key:'logical-request-324',request:{max_tokens:100,messages:[{role:'user',content:'OK'}]}})}));
     const body=await response.text();
     assert.ok(reservations.every(p=>p.p_request_key==='logical-request-324'));
-    if(['ok','fallback','same-route-retry'].includes(scenario)) {
+    if(m4) {
+      // Opus över dygnstaket hoppas över. En vanlig budgetspärr på nästa väg
+      // stoppar före tredje modellen. En panelpaus stoppar redan vid Opus.
+      const paus=scenario==='m4-panel-stop';
+      assert.deepEqual(reservations.map(p=>p.p_rad.model),paus?[opus]:[opus,'test-model'],body);
+      assert.equal(skipped,paus?0:1);
+      assert.deepEqual(calls,[]);
+      assert.equal(JSON.parse(body).fel,'budget_sparr');
+      assert.equal(response.ok,false);
+    } else if(['ok','fallback','same-route-retry'].includes(scenario)) {
       assert.equal(response.status,200,body);
       assert.equal(calls.length,scenario==='ok'?1:2);
       assert.deepEqual(reservations.map(p=>p.p_forsok),scenario==='ok'?[1]:[1,2]);

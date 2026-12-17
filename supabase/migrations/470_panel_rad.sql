@@ -124,6 +124,9 @@ begin
   return v_rad;
 end $$;
 
+-- Behåll 073:s interna startväg även vid ominstallation.
+revoke execute on function public.zeus_ide_rad_starta(uuid,text) from public,anon,authenticated,service_role;
+
 update public.zeus_panel_fore_470 s set efter=md5(pg_get_functiondef(p.oid))
   from pg_proc p where p.pronamespace='public'::regnamespace and p.proname=s.nyckel;
 
