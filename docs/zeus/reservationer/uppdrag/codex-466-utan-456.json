@@ -1,0 +1,16 @@
+{
+  "id": "codex-466-utan-456",
+  "vad": "K1 efter 464 utan 456 (#1633)",
+  "kedjesteg": "OM 17/12",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "466_k1.sql, vantar/466.json och X7",
+  "klart": "K1 efter 464 utan 456 (#1633) med mutationsprov.",
+  "beroenden": "main",
+  "kraver_tobias": "Separat drift-ja för den nya filhashen",
+  "lage": "Lokalt prov, ingen drift.",
+  "gren": "codex/466-utan-456",
+  "pr": null
+}
