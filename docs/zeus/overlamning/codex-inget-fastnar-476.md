@@ -7,7 +7,9 @@ Codex bygger, Claude är reserv. Isolerad SQL-prövning och oberoende granskning
 ## Drift och uppföljning
 
 Kräver 261, 269, 361, 404, 431 och 475. Kontrollera baslinjen på nytt före versionsbindningen om 470 går före.
-Efter merge och före SQL-drift saknas RPC-funktionerna och vakten kan inte rapportera. Första körningen
+Jobbet hoppas över vid alla händelser tills repovariabeln ZEUS_INGET_FASTNAR_AKTIV är true.
+Sätt den först efter drift-ja och verifierad SQL-drift av 476. Ta bort den före rollback.
+Första aktiva körningen
 utan tidigare puls ger larm. Två olika hjärtslag i agent_events följs av Actions varje halvtimme och
 zeus_morgonvakt_476 dagligen 06.17 UTC. Timsvepet körs sju minuter över hel timme.
 Se stopplistan som administratör med `select * from public.zeus_stopplista_476`.
