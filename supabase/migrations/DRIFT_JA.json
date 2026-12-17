@@ -1217,6 +1217,20 @@
       "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-16 07.26 CET, ordagrant ovan. Gäller 475 i den version som #1612 V3 förde in på main efter Kodgranskarens GODKÄNN och grön CI. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "0454cc218767d6ef761de86d7c06b8d838abe881cf7f295c7f3123f649637c26",
       "rollback_sha256": "25b789ec871ba1abc5a7a395e5929487193983aed7d9d7c7fcb08ba20d66aaf9"
+    },
+    "479": {
+      "datum": "2026-12-17",
+      "citat": "479 och 480 har mitt drift ja",
+      "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-17 07.30 CET, ordagrant ovan, som svar på morgonrapportens beslutspunkt (alternativ 1: ja till båda). Gäller 479 i den version som #1622 (head b900f44f, merge 8c1a04ee) förde in på main efter Kodgranskarens GODKÄNN och grön CI. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "3d545b3561fead785714e19bac9abb4f2c4fc67ede8a6c65495163b3234cc8de",
+      "rollback_sha256": "b41d3fedac700e461d6b463e9e0fada2a0382ca658bba904369b21f910641f23"
+    },
+    "480": {
+      "datum": "2026-12-17",
+      "citat": "479 och 480 har mitt drift ja",
+      "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-17 07.30 CET, ordagrant ovan, som svar på morgonrapportens beslutspunkt (alternativ 1: ja till båda). Gäller 480 i den version som #1626 (head 549c4d62, merge f2e43e4f) förde in på main efter Kodgranskarens GODKÄNN och grön CI. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "c4b8b5dc39ad7ca9d0bbacf041a921a7bff130d996090754ec22590052cbb71d",
+      "rollback_sha256": "3aa175ef3fc4cc30a2d6af77d12b2b1c831ade032b93129cbda84485229e2856"
     }
   },
   "readback_environment_audit": {
