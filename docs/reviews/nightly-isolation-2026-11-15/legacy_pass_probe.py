@@ -348,6 +348,8 @@ def main():
                 continue
             if number == 480:  # X7
                 continue
+            if number == 481:  # X7
+                continue
             if number == 440:
                 # 440 (the project leader sees whether an earlier decision was carried out) patches 377's goal, 390's step
                 # and 410's and 425's self-tests with md5 checks; 425 is skipped above, so its check at the top stops in
