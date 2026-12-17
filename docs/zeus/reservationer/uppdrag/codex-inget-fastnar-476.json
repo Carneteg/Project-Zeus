@@ -1,0 +1,16 @@
+{
+  "id": "codex-inget-fastnar-476",
+  "vad": "L1.0 Inget fastnar",
+  "kedjesteg": "Tobias uppdrag 17/12 via OM",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "476 migration, rollback och väntelista, överlämning, vakt, agarlarm och prov",
+  "klart": "L1.0 Inget fastnar med mutation och återställning.",
+  "beroenden": "261, 269, 361, 431, 475",
+  "kraver_tobias": "Ja, drift-ja",
+  "lage": "Lokalt prov, ingen drift.",
+  "gren": "codex/inget-fastnar-476",
+  "pr": null
+}

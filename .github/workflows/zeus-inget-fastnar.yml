@@ -1,0 +1,38 @@
+name: Zeus överlämningar
+on:
+  schedule:
+    - cron: '12,42 * * * *'
+  pull_request_target:
+    branches: [main]
+    types: [opened, closed, reopened, synchronize]
+  workflow_run:
+    workflows: ['Kontrakt']
+    types: [completed]
+
+permissions: {}
+jobs:
+  vakt:
+    if: >-
+      github.ref == 'refs/heads/main'
+      && (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository)
+      && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: zeus-cloud
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      checks: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Kontrollera överlämningar
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SUPABASE_URL: https://zxxxmxrhvhxpvgqebqhb.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 -I scripts/inget_fastnar.py

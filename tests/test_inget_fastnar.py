@@ -1,0 +1,65 @@
+"""L1.0, GitHub-fixturer utan nät och adresskanning av all ny kod och data i leveransen."""
+import datetime as dt
+from pathlib import Path
+import re
+import unittest
+from unittest.mock import patch
+
+from scripts import inget_fastnar as v
+
+ROOT = Path(__file__).resolve().parents[1]
+SHA = "a" * 40
+
+
+class Vakt(unittest.TestCase):
+    def test_adresser(self):
+        pattern = re.compile(rb"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}")
+        self.assertTrue(pattern.search(b"prov" + bytes([64]) + b"example.invalid"))
+        files = [p for d in ("supabase", "tests", "docs/zeus", "scripts", ".github/workflows")
+                 for p in (ROOT / d).rglob("*") if p.is_file() and p.suffix != ".pyc" and
+                 ("inget_fastnar" in p.name or "inget-fastnar" in p.name or "agarlarm" in p.parts
+                  or p.name.startswith("476"))]
+        self.assertGreaterEqual(len(files), 11)
+        for p in files:
+            self.assertIsNone(pattern.search(p.read_bytes()), str(p))
+
+    @patch.object(v, "rpc")
+    @patch.object(v, "pages", return_value=[])
+    def test_pr(self, pages, rpc):
+        now = dt.datetime(2026, 12, 17, tzinfo=dt.timezone.utc)
+        pr = dict(number=17, head=dict(repo=dict(full_name=v.REPO), ref="codex/prov", sha=SHA),
+                  updated_at="2026-12-16T00:00:00Z")
+        v.observe(pr, now - dt.timedelta(seconds=1))
+        rpc.assert_not_called()
+        v.observe(pr, now)
+        self.assertEqual(rpc.call_args.kwargs["p_pr"], 17)
+        self.assertEqual(rpc.call_args.kwargs["p_roll"], "codex")
+        pr["head"]["repo"] = {}
+        v.observe(pr, now)
+        rpc.assert_called_once()
+
+    @patch.object(v, "pages")
+    def test_bara_etikett(self, pages):
+        job = dict(conclusion="failure", name=v.DB, id=1, app=dict(slug="github-actions"))
+        error = dict(annotation_level="failure", title="Databaskedjan väntar på klar-for-merge",
+                     message="Ändringen kräver databaskedjan")
+        for jobs, statuses, errors, expected in [
+            ([job], [], [error], True), ([job, job], [], [], False),
+            ([job], [dict(context="bygg", state="error")], [], False),
+            ([job], [], [error, error], False), ([job], [], [dict(error, title="SQL")], False)]:
+            pages.side_effect = [jobs, statuses, errors]
+            self.assertEqual(v.etikett(SHA), expected)
+
+    @patch.object(v, "rpc")
+    @patch.object(v, "pages")
+    def test_drift_och_varv(self, pages, rpc):
+        row = dict(body="Granskningsrunda 3/3\nGODKÄNN " + SHA, author_association="OWNER")
+        pages.side_effect = [[row], [], [dict(filename=v.DRIFT)]]
+        pr = dict(number=21, head=dict(repo=dict(full_name=v.REPO), ref="om/prov", sha=SHA),
+                  updated_at="2026-12-16T00:00:00Z")
+        now = dt.datetime(2026, 12, 16, tzinfo=dt.timezone.utc)
+        v.observe(pr, now)
+        self.assertIn("DRIFT_JA", rpc.call_args.kwargs["p_steg"])
+        pages.side_effect = [[dict(row, body="Granskningsrunda 3/3\nÅTGÄRDA " + SHA)], []]
+        v.observe(pr, now)
+        self.assertEqual(rpc.call_args.kwargs["p_varv"], 4)
