@@ -1231,6 +1231,13 @@
       "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-17 07.30 CET, ordagrant ovan, som svar på morgonrapportens beslutspunkt (alternativ 1: ja till båda). Gäller 480 i den version som #1626 (head 549c4d62, merge f2e43e4f) förde in på main efter Kodgranskarens GODKÄNN och grön CI. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "c4b8b5dc39ad7ca9d0bbacf041a921a7bff130d996090754ec22590052cbb71d",
       "rollback_sha256": "3aa175ef3fc4cc30a2d6af77d12b2b1c831ade032b93129cbda84485229e2856"
+    },
+    "481": {
+      "datum": "2026-12-17",
+      "citat": "1",
+      "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-17 17.06 CET, ordagrant \"1\", som svar på OM:s fråga 17.03 om Kommunradar där alternativ 1 löd: driftsätt 481 (G-S) först och beställ sedan, vilket kräver ditt drift-ja för 481. Gäller 481 i den version som #1628 (head 49327c7b, merge 83435321) förde in på main efter Kodgranskarens GODKÄNN och grön CI. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "d6fd77fa2f1eec8c4f90db2ea1d99bd9e0e648091d6bd1f2464283c8457dde0e",
+      "rollback_sha256": "f0cd17287b0b7eedaa920878dd3b99d97938220b5423d2a5d5a12b6892bf1d4f"
     }
   },
   "readback_environment_audit": {
