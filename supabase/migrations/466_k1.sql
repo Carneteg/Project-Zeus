@@ -487,6 +487,7 @@ begin
  end loop;
 end $patch$;
 
+-- 464 utan 456 ger ytterligare ett låst par per självtest för 367, 424 och 427.
 -- Flytta enbart kända kontrollsummor för 466 och följdberoenden, före/efter 447.
 -- Både in- och utgående definitioner är låsta. Inga provvillkor tas bort.
 do $summor$
@@ -497,6 +498,7 @@ begin
     ('zeus_selftest_g0_kedja_400()', 'ea21bce91da2ec8f073c28bfd8f77684', 'ea62282d9570761fae318ef3415c74eb'),
     ('zeus_selftest_kritisk_omforsok_439()', '737cf15b26a278c83e059d183775f0cf', 'cc958088a2014522240e6178c1b32194'),
     ('zeus_selftest_mandat_tillagg_334()', '44be38bcc42a5d6a53b9024a119ab517', '2c5438d28c80df3a2bc2262e8a5ed066'),
+    ('zeus_selftest_omplanering_baslinje_427()', '831d64126036ad658277b1ee8ef85835', 'f5dd587bf785875ff5a781f555e78493'),
     ('zeus_selftest_omplanering_baslinje_427()', '114d0c0e5480c257367789a299001be2', '2a533e48854b6c0f91269eb5371a4db6'),
     ('zeus_selftest_omplanering_baslinje_427()', 'b6fa5cb6e839534cc71c6061e2629b2d', '3619a8866e6de2b73cb9eba3661a0685'),
     ('zeus_selftest_planstopp_409()', '79c7ce960fcf5ade9efe1063a5d47192', '1753b2eb222fca12ca97d27d4938e39a'),
@@ -505,8 +507,10 @@ begin
     ('zeus_selftest_platstak_355()', '6ee4e2baddc4dcc7a425d0b94139f40d', '47fe60495afa5ab7d532619f8c90a1c6'),
     ('zeus_selftest_rokprov_343()', '72cb5860ebe3c187bb8b777443a454f5', '60c7e8dfd1c35c8556dd995c06ed5034'),
     ('zeus_selftest_rokprov_343()', 'afcd7c7a355b9001961ad1cdac89ace0', '79d0a63c204fc99aee609692dee127ad'),
+    ('zeus_selftest_stoppad_omplanering_367()', '0cefa2ebe8167dc879e4dee13c589476', '479b3a1234925dacbdf3ac0fb686cfbf'),
     ('zeus_selftest_stoppad_omplanering_367()', '602117406fd22ab6a71eb5dfb7b26cfd', '893b78d1c68b5b121a1818b9f6ead10a'),
     ('zeus_selftest_stoppad_omplanering_367()', 'd6965122a8549d9887d55c4f0de4fdc0', '48d18fa969e554b93fc198093b2821a6'),
+    ('zeus_selftest_tekniskt_stopp_424()', '89921e681478e8172485a86bf02af18e', 'f0b79f47fe46221c5a5b4722675c96b5'),
     ('zeus_selftest_tekniskt_stopp_424()', '2d2c2534e58f5c6df4a803b2eb0333ed', '69c75b66f8388b6438d7a02a47bef33e'),
     ('zeus_selftest_tekniskt_stopp_424()', '5a783fb30c17968cafce02c0d53a12f0', '6b27ebc84aa63221f1de7f9af0baad7a')
   ) v(fn,a,b) group by fn loop

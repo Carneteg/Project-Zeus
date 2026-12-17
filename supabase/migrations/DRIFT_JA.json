@@ -1184,10 +1184,10 @@
       "rollback_sha256": "5a2bf22eb7bb8758c44f18309713bd7bebe4260f8ad0202c454a71329a82a636"
     },
     "466": {
-      "datum": "2026-12-16",
-      "citat": "Du har mitt mandat att mergade och driftsätta detta 460-466 ooch 472-475",
-      "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-16 07.26 CET, ordagrant ovan. Gäller 466 i den version som #1601 K1 förde in på main efter Kodgranskarens GODKÄNN och grön CI. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
-      "sql_sha256": "5d3d175362493ec2dda7a63d528add195ff22123bb5370e13954ac2899a77144",
+      "datum": "2026-12-17",
+      "citat": "Drift ja till 466",
+      "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-17 07.40 CET, ordagrant ovan. Ersätter ja:t från 2026-12-16 07.26 för 466, som var bundet till den tidigare SQL-filen 5d3d1753. Gäller 466 i den version som #1636 (#1633, 466 godtar även 464 utan 456) för in på main, head 00438d53 med Kodgranskarens GODKÄNN i sak. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "b5436b6c4868552703dcf5b4635abb505e7dde504a069e4f00dcba10c6d7e97b",
       "rollback_sha256": "f0910b94a11b5643e009d42cea9e72f22a74e92f67c7769328af5703cee4631f"
     },
     "472": {

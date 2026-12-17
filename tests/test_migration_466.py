@@ -24,6 +24,13 @@ class Kontrakt(unittest.TestCase):
         self.assertIn('466', migrationsstatus.las()['driftordning'])
         self.assertTrue((ROT/'supabase/rollback/466_k1.sql').is_file())
 
+    def test_466_kraver_464_aven_utan_456(self):
+        from scripts import zeus_drift_godkand as drift
+        sql = (ROT/'supabase/migrations/466_k1.sql').read_text()
+        krav = drift.forutsattningar('466', sql, migrationsstatus.las())
+        self.assertIn('464', krav)
+        self.assertFalse(set(krav) & {'456', '472', '473', '474'})
+
     def test_g0_installerar_466_efter_kallorna(self):
         filer = subprocess.check_output(
             [sys.executable, "-I", ROT / "tests/db/x7_lage.py", "ordning", ROT], text=True)
