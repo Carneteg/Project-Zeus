@@ -99,3 +99,8 @@ select set_config('zeus.drift_ja', '446 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Efterkontroll (Claude, 2026-12-18 08:39 UTC, SELECT i G0)
+
+- `select * from zeus_selftest_gap_steg_446()`: 9/9 ok.
+- `md5(pg_get_functiondef('public.zeus_byggplan_foresla(uuid,jsonb,text,uuid)'))` = `ca9d927dc3df272f2509d06bff1c47cd` (källkontrollens förläge 787405fb… är ersatt).
