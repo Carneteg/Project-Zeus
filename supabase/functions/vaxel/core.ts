@@ -63,11 +63,11 @@ export function injectGovernance(r: VaxelRequest): VaxelRequest {
  * rubrik (t.ex. "[GOVERNANCE_FLAG]\n\n**Regel:**") saknar regel och belägg och kan inte prövas.
  * Gränsen är medvetet snäv: inget innehåll alls efter markören när rubrikord och formatering räknats bort.
  * Har modellen hunnit skriva ett enda ord av regeln räknas flaggan som vanligt. */
-export function avkliptStyrflagga(flag: string, stopReason: string | null | undefined): boolean {
+export function avklipptStyrflagga(flag: string, stopReason: string | null | undefined): boolean {
   if (stopReason !== "max_tokens") return false;
   const rest = flag.replace(/^\s*\[GOVERNANCE_FLAG\]/, "")
     .replace(/\*\*|__|#+|[:*\-–—]/g, " ")
-    .replace(/\b(regel|belägg|belagg|rekommendation|rekommenderad eskalering|eskalering)\b/gi, " ")
+    .replace(/\b(regeln?|belägget|belägg|belagget|belagg|rekommendationen|rekommendation|rekommenderad eskalering|eskaleringen|eskalering)\b/gi, " ")
     .replace(/\s+/g, " ").trim();
   return rest.length === 0;
 }

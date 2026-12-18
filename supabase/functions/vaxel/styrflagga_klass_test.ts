@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { STYRFLAGGA_ESKALERAR, styrflaggaEskalerar } from "./selection.ts";
-import { avkliptStyrflagga } from "./core.ts";
+import { avklipptStyrflagga } from "./core.ts";
 
 // Granskningens rättning (G0-körning 2): en styrflagga i granska, koda-liten eller koda-stor eskalerar direkt (409),
 // så att nästa kandidats godkännande aldrig ersätter flaggan (tyst godkännande). En textklass prövar nästa kandidat.
@@ -173,14 +173,18 @@ Deno.test("Pant: sju nekade reserver med gamla grinden, kritisk skriva når topp
 // ("[GOVERNANCE_FLAG]\n\n**Regel:**") och öppnade ett ägarärende utan regel eller belägg.
 const AVKLIPPT = "[GOVERNANCE_FLAG]\n\n**Regel:**";
 Deno.test("avklippt styrflagga: bara tom flagga vid max_tokens räknas som avklippt", () => {
-  assert(avkliptStyrflagga(AVKLIPPT, "max_tokens"));
-  assert(avkliptStyrflagga("[GOVERNANCE_FLAG]", "max_tokens"));
-  assert(avkliptStyrflagga("[GOVERNANCE_FLAG] Regel: ", "max_tokens"));
-  assert(!avkliptStyrflagga(AVKLIPPT, "end_turn"), "ett avslutat svar är alltid en flagga");
-  assert(!avkliptStyrflagga(AVKLIPPT, null));
-  assert(!avkliptStyrflagga("[GOVERNANCE_FLAG] Regel: projects.isolation_required", "max_tokens"),
+  assert(avklipptStyrflagga(AVKLIPPT, "max_tokens"));
+  assert(avklipptStyrflagga("[GOVERNANCE_FLAG]", "max_tokens"));
+  assert(avklipptStyrflagga("[GOVERNANCE_FLAG] Regel: ", "max_tokens"));
+  assert(avklipptStyrflagga("[GOVERNANCE_FLAG]\n\n**Regeln:**", "max_tokens"));
+  assert(avklipptStyrflagga("[GOVERNANCE_FLAG]\n\n**Belägget:**", "max_tokens"));
+  assert(avklipptStyrflagga("[GOVERNANCE_FLAG]\n\n**Rekommendationen:**", "max_tokens"));
+  assert(!avklipptStyrflagga("[GOVERNANCE_FLAG] Regelbrott", "max_tokens"), "ett okänt ord behålls som flagga");
+  assert(!avklipptStyrflagga(AVKLIPPT, "end_turn"), "ett avslutat svar är alltid en flagga");
+  assert(!avklipptStyrflagga(AVKLIPPT, null));
+  assert(!avklipptStyrflagga("[GOVERNANCE_FLAG] Regel: projects.isolation_required", "max_tokens"),
     "har modellen hunnit skriva regeln gäller flaggan");
-  assert(!avkliptStyrflagga(FLAGGA, "max_tokens"));
+  assert(!avklipptStyrflagga(FLAGGA, "max_tokens"));
 });
 
 Deno.test("avklippt styrflagga: textklass prövar nästa kandidat utan flaggmarkör, eskalerande klasser oförändrade", async (t) => {

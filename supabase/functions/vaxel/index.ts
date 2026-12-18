@@ -47,7 +47,7 @@ import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, fromOpenAIResponses, openAIHeaders, type Lock, type Byggorder, orderLock, type Utredning, utredningLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, openAIResponsesUrl, type Price, providerUnavailable, responseBody, type Route,
   avvisatOversattAnrop, kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
-  GOVERNANCE_SHA256, GOVERNANCE_VERSION, avkliptStyrflagga, governanceFlag, injectGovernance, type PrisSnapshot, filterLasFamiljer, planRoutes, researchAvrakning,
+  GOVERNANCE_SHA256, GOVERNANCE_VERSION, avklipptStyrflagga, governanceFlag, injectGovernance, type PrisSnapshot, filterLasFamiljer, planRoutes, researchAvrakning,
   anropKraverJsonBlock, contentText, struktureratSvarBeslut,
   type ResearchUsage, hoppOrsakKod, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck, kritiskSkrivaProv, kritiskSkrivaToppar, kritiskSkrivaFastPlats,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
@@ -1012,7 +1012,7 @@ Deno.serve(async (req: Request) => {
         // prövbar flagga. I en textklass utan eskaleringskrav bokförs det som ett formfel med egen orsak (utan
         // markören, så att 472 inte öppnar ett ägarärende) och nästa kandidat prövas. Granskning, kodning,
         // kontrollprov, las-stor och typat beslut eskalerar som förut: där får en flagga aldrig försvinna.
-        if (flag && avkliptStyrflagga(flag, svar.stop_reason) &&
+        if (flag && avklipptStyrflagga(flag, svar.stop_reason) &&
             !(recoveryProbe || lasStor || typat || styrflaggaEskalerar(r.klass))) {
           lastError = `${route.model}: avklippt_styrflagga (svaret klipptes vid max_tokens före regel och belägg)`;
           await finish(anropId, {
