@@ -32,7 +32,7 @@ function idagBeslutHtml(kalla,b){
  if(!kalla)h+='<p role="alert" class="dampad">Källan zeus_agarlage kunde inte läsas, så antalet är okänt, inte noll.</p>';
  const rader=b&&Array.isArray(b.beslut)?b.beslut.filter(r=>!r.osaker):null;
  if(rader===null)h+='<p class="dampad">Besluten kunde inte listas här. Öppna Väntar på dig.</p>';
- else if(rader.length)h+='<div class="vantar-lista">'+rader.map(vantarRad).join('')+'</div>';
+ else if(rader.length)h+='<div class="vantar-lista">'+vantarDriftGrupp(rader)+'</div>';
  else if(n===0)h+='<p class="tom">Inget väntar på dig just nu.</p>';
  return h+'<p class="idag-lankar"><a href="#vantar">Alla detaljer i Väntar på dig →</a> <a href="#beslut">Beslutskön →</a></p></section>';
 }
