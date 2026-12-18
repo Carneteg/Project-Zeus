@@ -1266,6 +1266,27 @@
       "kalla": "Tobias i projekttråden \"Installera migrationerna 476, 469 och 470\" 2026-12-18 06.41 CET, ordagrant ovan, som svar på rekommendationen \"ja till alla tre i ordningen 476, 469, 470\" (frågan ställdes 2026-12-17 19.50 CET och utökades med 476 efter #1639). Installeras sist, efter 469. Specialistpanelen förblir avstängd; advisors väntas gå från 35 till 39 informationsvarningar. Gäller 470 i den version som #1617 (head 1d188c05, merge 5a1273ce) förde in på main efter GODKÄNN och grön CI. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "1f18d82b2ecc794edd0402d95d9cbd6a9ef197a400b63622f945a1ba88396b21",
       "rollback_sha256": "ce6c53e35f321898558fce2e43344f58cbe096c1e8ee35181ea3000a598de96f"
+    },
+    "383": {
+      "datum": "2026-12-18",
+      "citat": "Följ rekommendationen",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, Ändring 2026-12-07, Tobias 2026-12-07 18.42 CET: \"gör steg 1 och 2\"). Tobias valde 2026-12-18 07.08 CET i projekttråden \"Rekommendera de 11 väntande databasändringarna\" beslutskortets alternativ \"Följ rekommendationen\": på 383, 446, 448 och 456 en i taget, 482 väntar, 391–393 avskrivs. 383 rör inget på C-listan och raderar inget, men kan sätta en väntande planfråga i zeus_agarbeslut till inaktuell när en plan ersätts, och skriver board_projects.slug för projekt utan slug: en ny intern tabell med RLS utan policy och repo-RPC:er bara för service_role. Installeras efter 470. Gäller 383 i den version som #1420 (head 22e090da, squash 1b8ddc46) förde in på main efter fristående GODKÄNN (Codex-underagent) på exakt head, grön obligatorisk CI och grön databaskedja inklusive G0 till X6 på PG16. Källkontrollerna stämde mot G0 2026-12-18. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "a52080de0546dc6762738cdd0747a13c94cae5ecc76ad59048442837036981f0",
+      "rollback_sha256": "0ff03e1172b69e38728dd0a656b7406c4f64a31564ea59474f287ca05a01c632"
+    },
+    "446": {
+      "datum": "2026-12-18",
+      "citat": "Följ rekommendationen",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, Ändring 2026-12-07, Tobias 2026-12-07 18.42 CET: \"gör steg 1 och 2\"). Tobias valde 2026-12-18 07.08 CET i projekttråden \"Rekommendera de 11 väntande databasändringarna\" beslutskortets alternativ \"Följ rekommendationen\": på 383, 446, 448 och 456 en i taget, 482 väntar, 391–393 avskrivs. 446 rör inget på C-listan, ändrar inga befintliga rader eller rättigheter. Installeras efter 383. Gäller 446 i den version som #1526 (head b7ed80b5, squash 766f6d63) förde in på main 2026-12-14 06.30 UTC; fristående GODKÄNN (Codex-underagent, granskningsrunda 2/3) på exakt head kom först 06.35 UTC som efterkontroll av den redan gjorda mergen, grön obligatorisk CI och grön databaskedja (bas, slut-1 till slut-4). Källkontrollen stämde mot G0 2026-12-18. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "0484a4a3d2ea6fc00afaf344cee5a41afae6de00b012cfb9dfdcfabafa9cc337",
+      "rollback_sha256": "9b91be374b50033d797d3eb71cfbad26af380746b60b2499a9795046a16f943b"
+    },
+    "448": {
+      "datum": "2026-12-18",
+      "citat": "Följ rekommendationen",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, Ändring 2026-12-07, Tobias 2026-12-07 18.42 CET: \"gör steg 1 och 2\"). Tobias valde 2026-12-18 07.08 CET i projekttråden \"Rekommendera de 11 väntande databasändringarna\" beslutskortets alternativ \"Följ rekommendationen\": på 383, 446, 448 och 456 en i taget, 482 väntar, 391–393 avskrivs. 448 rör inget på C-listan, ändrar inga befintliga data, API-rättigheter eller spärrinställningar. Installeras efter 446. Gäller 448 i den version som #1529 (head 9ef30e30, squash b01bc7cf) förde in på main 2026-12-14 06.30 UTC; fristående GODKÄNN (Codex-underagent, granskningsrunda 2/3) på exakt head kom först 06.35 UTC som efterkontroll av den redan gjorda mergen och grön obligatorisk CI. Databaskedjan kördes inte på #1529; 448 har sedan ingått i hela serien i databaskedjan på senare PR:er (bl.a. #1642, alla delar gröna) och 466 prövar dess självtest. Källkontrollerna för alla sju funktionerna stämde mot G0 2026-12-18. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "7f6858409ec9513083a848f2f9b8dc151743699300a7a7ed28e10a83df42263a",
+      "rollback_sha256": "09f381084598d4686cb83a90f1c2a0a21fc4164de20344ff41f0d799fd6d374b"
     }
   },
   "readback_environment_audit": {
