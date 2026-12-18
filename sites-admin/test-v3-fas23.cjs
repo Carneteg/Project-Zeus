@@ -94,7 +94,7 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   assert.equal(api.parse('').rutt.id, 'idag');
   api.satRutt(api.rutt.idag); await api.idag();
   const idag = nbsp(nod('vy').innerHTML);
-  const delar = [...idag.matchAll(/<section class="kort idag-del" id="(\w+)"[^>]*><h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[2]);
+  const delar = [...idag.matchAll(/<section class="kort idag-del" id="(\w+)"[^>]*>(?:<div class="ay-karta-huvud">)?<h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[2]);
   assert.deepEqual(delar, ['Beslut', 'Händer nu', 'Modellerna just nu', 'Projekt', 'Zeus'], 'startsidans delar i mockupens ordning: ' + delar);
   assert.equal((idag.match(/<section /g) || []).length - (idag.match(/<section class="kort idag-del"/g) || []).length, 0, 'inga andra delar på startsidan');
   assert(idag.includes('<span class="num">5</span> beslut väntar på dig'), 'Beslut: källans antal');

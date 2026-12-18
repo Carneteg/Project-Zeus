@@ -118,17 +118,50 @@ function idagModeller(rader,nu=Date.now()){
  }
  return [...per.values()].map(m=>({...m,lage:m.arbetar?'arbetar':(nu-m.senast<IDAG_NYSS_MS?'nyss':'vilar')})).sort((a,b)=>b.senast-a.senast);
 }
+// Kartan (Tobias 2026-12-18: "Den skall ju se ut som alternativ 3 med cirkel och puls diagrammet", mockup v7
+// "Agenterna just nu"): modellerna som noder i en cirkel runt Zeus. En modell som arbetar har en pulserande ring och
+// flöden längs linjen in till Zeus; aktiv nyss har en stilla ring; vilar är dämpad. Varje nod säger läget och när
+// modellen senast var aktiv. Positionerna räknas fram ur antalet modeller (x i procent, y i px av kartans höjd).
+const IDAG_KARTA_H=440;
+function idagKartaPos(i,n){
+ const v=-Math.PI/2+(2*Math.PI*i)/Math.max(n,1);
+ return {x:+(50+28*Math.cos(v)).toFixed(2),y:Math.round(IDAG_KARTA_H/2+(IDAG_KARTA_H/2-58)*Math.sin(v))};
+}
 function idagModellerHtml(rader){
- let h='<section class="kort idag-del" id="idagModeller" aria-labelledby="idagModellerRubrik"><h2 id="idagModellerRubrik">Modellerna just nu</h2>';
+ let h='<section class="kort idag-del" id="idagModeller" aria-labelledby="idagModellerRubrik"><div class="ay-karta-huvud"><h2 id="idagModellerRubrik">Modellerna just nu</h2>'
+  +'<span class="dampad"><span class="ay-live" aria-hidden="true"></span>Live ur Växelns anropslogg</span></div>';
  if(rader===null)return h+'<p class="dampad" role="status">Växelns anropslogg kunde inte läsas, så modellernas läge är okänt.</p></section>';
  const m=idagModeller(rader),kapad=idagModellerKapad(rader);
  if(!m.length)return h+'<p class="tom">Inga anrop i loggen.</p></section>';
  const lageText={arbetar:'Arbetar nu',nyss:'Aktiv nyss',vilar:'Vilar'};
- return h+'<div class="ay-modeller">'+m.map(x=>'<div class="ay-modell" data-lage="'+x.lage+'"><span class="ay-modell-puls" aria-hidden="true"></span>'
-  +'<b>'+esc(x.namn)+'</b><span class="dampad">'+esc(x.modell||'okänd modell')+'</span>'
-  +'<span class="ay-modell-lage">'+esc(lageText[x.lage])+(x.lage==='arbetar'?'':' · senast '+esc(ckSedanText(x.senastIso)))+'</span>'
-  +'<small class="dampad">'+(kapad?'minst ':'')+esc(String(x.dygn))+' anrop senaste dygnet</small></div>').join('')+'</div>'
-  +'<p class="dampad" style="font-size:12px;margin:12px 0 0">Ur Växelns anropslogg (de '+IDAG_MODELL_GRANS+' senaste anropen'+(kapad?'; fler anrop finns, så antalen är golv och en modell som bara arbetat tidigare kan saknas':'')+'). Överhoppade anrop räknas inte som arbete. <a href="#zeus/vaxeln">Växeln →</a></p></section>';
+ const arbetar=m.filter(x=>x.lage==='arbetar').length;
+ const pos=m.map((x,i)=>idagKartaPos(i,m.length));
+ // Linjerna ritas i en svg med viewBox 1000×höjd, utan bevarat bildförhållande; noderna ligger i procent ovanpå.
+ let svg='<svg class="ay-karta-linjer" viewBox="0 0 1000 '+IDAG_KARTA_H+'" preserveAspectRatio="none" aria-hidden="true" focusable="false">';
+ let flod='';
+ m.forEach((x,i)=>{
+  const p=pos[i],farg=ckFarg(x.provider);
+  svg+='<line x1="'+p.x*10+'" y1="'+p.y+'" x2="500" y2="'+IDAG_KARTA_H/2+'" data-lage="'+x.lage+'" style="stroke:'+farg+'" vector-effect="non-scaling-stroke"></line>';
+  if(x.lage==='arbetar')for(let k=0;k<3;k++)flod+='<span class="ay-flod" aria-hidden="true" style="color:'+farg+';--x1:'+p.x+'%;--y1:'+p.y+'px;--x2:50%;--y2:'+IDAG_KARTA_H/2+'px;animation-delay:'+(k*0.85).toFixed(2)+'s"></span>';
+ });
+ svg+='</svg>';
+ const noder=m.map((x,i)=>{
+  // Texten står på utsidan av noden, bort från Zeus, så att linjerna inte går genom den.
+  const p=pos[i],vanster=p.x<49.5,farg=ckFarg(x.provider);
+  const plats=vanster?'right:'+(100-p.x).toFixed(2)+'%;top:'+p.y+'px;transform:translate(29px,-50%);flex-direction:row-reverse;text-align:right'
+   :'left:'+p.x+'%;top:'+p.y+'px;transform:translate(-29px,-50%)';
+  const senast=x.lage==='arbetar'?'':' · senast '+ckSedanText(x.senastIso);
+  return '<li class="ay-nod" data-lage="'+x.lage+'" style="'+plats+'">'
+   +'<span class="ay-nod-cirkel" style="--nod:'+farg+'">'+(x.lage==='arbetar'?'<span class="ay-nod-puls" aria-hidden="true"></span>':'')
+   +'<span class="ay-nod-ikon" aria-hidden="true">'+esc(String(x.namn).slice(0,1).toUpperCase())+'</span></span>'
+   +'<span class="ay-nod-text"><b>'+esc(x.namn)+'</b><span class="dampad">'+esc(x.modell||'okänd modell')+'</span>'
+   +'<span class="ay-nod-lage">'+esc(lageText[x.lage]+senast)+(x.lage==='arbetar'?'<span class="ay-vag" aria-hidden="true"><i></i><i></i><i></i></span>':'')+'</span>'
+   +'<small class="dampad">'+(kapad?'minst ':'')+esc(String(x.dygn))+' anrop senaste dygnet</small></span></li>';
+ }).join('');
+ const nav='<div class="ay-hub'+(arbetar?' ay-hub-arbetar':'')+'" style="top:'+IDAG_KARTA_H/2+'px"><b>ZEUS</b><small>'
+  +(arbetar?esc(String(arbetar))+(arbetar===1?' modell arbetar':' modeller arbetar'):'ingen modell arbetar just nu')+'</small></div>';
+ return h+'<div class="ay-karta" style="height:'+IDAG_KARTA_H+'px">'+svg+flod+nav+'<ul class="ay-noder">'+noder+'</ul></div>'
+  +'<p class="dampad" style="font-size:12px;margin:12px 0 0">Ur Växelns anropslogg (de '+IDAG_MODELL_GRANS+' senaste anropen'+(kapad?'; fler anrop finns, så antalen är golv och en modell som bara arbetat tidigare kan saknas':'')+'). Överhoppade anrop räknas inte som arbete. <a href="#cockpit">Zeus live →</a> <a href="#zeus/vaxeln">Växeln →</a></p></section>';
 }
 const idagLasHander=()=>lasHandelser(8).catch(()=>null);
 const idagLasModeller=()=>lasVy('zeus_vaxel_log',CK_SCHEMAS.vaxel,q=>q.neq('status','hoppad').order('created_at',{ascending:false}).limit(IDAG_MODELL_GRANS)).catch(()=>null);

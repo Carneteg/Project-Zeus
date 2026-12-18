@@ -46,7 +46,12 @@ assert.strictEqual(ctx.modeller([null, { provider: 'x', status: 'klar', created_
 // 2. Html (räknar mot klockan nu): puls och läge per modell, "okänt" när loggen inte kunde läsas, tom lista med egen text.
 const radNu = (provider, status, minFore) => ({ provider, model: 'm', status, created_at: new Date(Date.now() - minFore * 60000).toISOString(), updated_at: new Date(Date.now() - minFore * 60000).toISOString() });
 const h = ctx.modellerHtml([radNu('anthropic', 'reserverad', 0), radNu('deepseek', 'klar', 60 * 5)]);
-assert.match(h, /data-lage="arbetar"><span class="ay-modell-puls"/);
+assert.match(h, /<div class="ay-karta"/, 'modellerna som karta runt Zeus (mockup v7)');
+assert.match(h, /<li class="ay-nod" data-lage="arbetar"[^>]*><span class="ay-nod-cirkel"[^>]*><span class="ay-nod-puls"/, 'en modell som arbetar pulserar');
+assert.strictEqual((h.match(/class="ay-flod"/g) || []).length, 3, 'flöden bara från modellen som arbetar');
+assert.doesNotMatch(h.slice(h.indexOf('class="ay-nod" data-lage="vilar"')), /ay-nod-puls/, 'en vilande modell pulserar inte');
+assert.match(h, /1 modell arbetar/, 'navet säger hur många som arbetar');
+assert.strictEqual((h.match(/<line /g) || []).length, 2, 'en linje per modell');
 assert.match(h, /Arbetar nu/);
 assert.match(h, /Vilar · senast /);
 assert.match(ctx.modellerHtml(null), /kunde inte läsas, så modellernas läge är okänt/);
