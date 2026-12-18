@@ -1287,6 +1287,13 @@
       "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, Ändring 2026-12-07, Tobias 2026-12-07 18.42 CET: \"gör steg 1 och 2\"). Tobias valde 2026-12-18 07.08 CET i projekttråden \"Rekommendera de 11 väntande databasändringarna\" beslutskortets alternativ \"Följ rekommendationen\": på 383, 446, 448 och 456 en i taget, 482 väntar, 391–393 avskrivs. 448 rör inget på C-listan, ändrar inga befintliga data, API-rättigheter eller spärrinställningar. Installeras efter 446. Gäller 448 i den version som #1529 (head 9ef30e30, squash b01bc7cf) förde in på main 2026-12-14 06.30 UTC; fristående GODKÄNN (Codex-underagent, granskningsrunda 2/3) på exakt head kom först 06.35 UTC som efterkontroll av den redan gjorda mergen och grön obligatorisk CI. Databaskedjan kördes inte på #1529; 448 har sedan ingått i hela serien i databaskedjan på senare PR:er (bl.a. #1642, alla delar gröna) och 466 prövar dess självtest. Källkontrollerna för alla sju funktionerna stämde mot G0 2026-12-18. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "7f6858409ec9513083a848f2f9b8dc151743699300a7a7ed28e10a83df42263a",
       "rollback_sha256": "09f381084598d4686cb83a90f1c2a0a21fc4164de20344ff41f0d799fd6d374b"
+    },
+    "484": {
+      "datum": "2026-12-18",
+      "citat": "gör steg 1 och 2",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, Ändring 2026-12-07, Tobias 2026-12-07 18.42 CET). 484 rättar ett fel som stoppade Lokal pantinsamlings planering 2026-12-18 och raderar inget: en för lång planmotivering kortas, och en plan vars godkännandekort blev misslyckad släpps högst en gång per projekt och 7 dagar. PR #1653, head c5e9510c8973c94c9cce6d16fe37e6d0c8add216, squash-merge f045e1ee, fristående GODKÄNN (underagent Claude claude-opus-5-5, runda 2 efter UNDERKÄNN) på exakt head, grön obligatorisk CI och grön databaskedja (bas, slut-1 till slut-4; zeus_selftest_plan_484 9/9). Avgränsat till SQL-filen med nedanstående SHA-256.",
+      "sql_sha256": "5fb62ac15bb718f1ab383a3f863bff499a3b6b3c5e4818cd94f678be86f05d5e",
+      "rollback_sha256": "5988d3f649c0e2d01e39d62d7fd6da59c5bc4668bc75caec393c6aed19048987"
     }
   },
   "readback_environment_audit": {
