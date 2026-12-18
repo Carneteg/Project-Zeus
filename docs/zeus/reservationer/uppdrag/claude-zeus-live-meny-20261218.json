@@ -10,6 +10,7 @@
   "klart": "PR mergad och sidomenyn visar Zeus live som leder till cirkeldiagrammet.",
   "beroenden": [],
   "kraver_tobias": "Nej: ingen migration, ingen styrfil.",
-  "lage": "PR öppnas 2026-12-18",
-  "gren": "claude/project-thread-4ph3w6"
+  "lage": "PR 1647 öppnad 2026-12-18",
+  "gren": "claude/project-thread-4ph3w6",
+  "pr": 1647
 }
