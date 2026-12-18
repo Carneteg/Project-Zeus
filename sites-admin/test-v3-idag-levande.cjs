@@ -55,6 +55,8 @@ assert.strictEqual((h.match(/<line /g) || []).length, 2, 'en linje per modell');
 assert.match(h, /Arbetar nu/);
 assert.match(h, /Vilar · senast /);
 assert.match(ctx.modellerHtml(null), /kunde inte läsas, så modellernas läge är okänt/);
+assert.doesNotMatch(ctx.modellerHtml(null), /ay-live/, 'ingen live-prick när loggen inte kunde läsas');
+assert.match(h, /max-width:calc\(/, 'noden begränsas till utrymmet på sin sida');
 assert.match(ctx.modellerHtml([rad('moonshot', 'hoppad', 1)]), /Inga anrop i loggen/);
 assert.ok(!ctx.modellerHtml([{ ...rad('<b>x</b>', 'klar', 1), model: '<i>y</i>' }]).match(/<b>x<\/b>|<i>y<\/i>/), 'namn och modell escapas');
 

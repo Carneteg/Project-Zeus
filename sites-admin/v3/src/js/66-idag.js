@@ -129,7 +129,8 @@ function idagKartaPos(i,n){
 }
 function idagModellerHtml(rader){
  let h='<section class="kort idag-del" id="idagModeller" aria-labelledby="idagModellerRubrik"><div class="ay-karta-huvud"><h2 id="idagModellerRubrik">Modellerna just nu</h2>'
-  +'<span class="dampad"><span class="ay-live" aria-hidden="true"></span>Live ur Växelns anropslogg</span></div>';
+  +(rader===null?'</div>':'<span class="dampad"><span class="ay-live" aria-hidden="true"></span>Live ur Växelns anropslogg</span></div>');
+ // Okänt visas som okänt: ingen live-prick när loggen inte kunde läsas (granskningen av #1662).
  if(rader===null)return h+'<p class="dampad" role="status">Växelns anropslogg kunde inte läsas, så modellernas läge är okänt.</p></section>';
  const m=idagModeller(rader),kapad=idagModellerKapad(rader);
  if(!m.length)return h+'<p class="tom">Inga anrop i loggen.</p></section>';
@@ -150,8 +151,10 @@ function idagModellerHtml(rader){
   const p=pos[i],vanster=p.x<49.5,farg=ckFarg(x.provider);
   const plats=vanster?'right:'+(100-p.x).toFixed(2)+'%;top:'+p.y+'px;transform:translate(29px,-50%);flex-direction:row-reverse;text-align:right'
    :'left:'+p.x+'%;top:'+p.y+'px;transform:translate(-29px,-50%)';
+  // Noden får inte bli bredare än utrymmet till kartans kant på sin sida (granskningen av #1662: annars klipps texten).
+  const bredd=';max-width:calc('+(vanster?p.x:100-p.x).toFixed(2)+'% + 21px)';
   const senast=x.lage==='arbetar'?'':' · senast '+ckSedanText(x.senastIso);
-  return '<li class="ay-nod" data-lage="'+x.lage+'" style="'+plats+'">'
+  return '<li class="ay-nod" data-lage="'+x.lage+'" style="'+plats+bredd+'">'
    +'<span class="ay-nod-cirkel" style="--nod:'+farg+'">'+(x.lage==='arbetar'?'<span class="ay-nod-puls" aria-hidden="true"></span>':'')
    +'<span class="ay-nod-ikon" aria-hidden="true">'+esc(String(x.namn).slice(0,1).toUpperCase())+'</span></span>'
    +'<span class="ay-nod-text"><b>'+esc(x.namn)+'</b><span class="dampad">'+esc(x.modell||'okänd modell')+'</span>'
