@@ -310,17 +310,18 @@ const VANTAR_ZEUS_FEL=/^(?:Rätta orsaken i Zeus|Utredd \d+ gånger utan resulta
 function vantarKlartext(r){
  const t=v=>typeof v==='string'?v.trim():'',rub=t(r.rubrik),gor=t(r.gor),stada=v=>(typeof ktStada==='function'?ktStada(v):t(v));
  const kort=v=>(typeof ktKortTitel==='function'?ktKortTitel(v):stada(v));
+ const sam=typeof beslutSammanfattning==='function'?beslutSammanfattning(t(r.beskrivning))?.kort:'',beskr=stada(sam||t(r.beskrivning));
  let m;
  if(r.kalla==='Drift-ja'){
-  const nr=(/(\d{3})/.exec(rub)||[])[1]||'';
+  const nr=(/^drift-(\d+)$/.exec(t(r.id))||/(\d+)/.exec(rub)||[])[1]||'';
   return {rubrik:'En färdig ändring i Zeus databas väntar på att slås på'+(nr?' (nr '+nr+')':''),
    varfor:'Ändringen är granskad och inlagd i koden, men den riktiga databasen ändras först när du säger ja.',
-   gor:'Skriv till Claude: "slå på '+(nr||'…')+'" eller "stryk '+(nr||'…')+'". Claude förbereder tillståndet och du godkänner det med ett klick.'};
+   gor:'Be Claude om en rekommendation för ändring '+(nr||'…')+'. Säger du ja förbereder Claude tillståndet, och du godkänner det på GitHub.'};
  }
  if(r.kalla==='PR'&&(m=/^#(\d+)\s*·\s*(.*)$/s.exec(rub))){
   const titel=typeof ktPrTitel==='function'?ktPrTitel(m[2]):stada(m[2]);
-  return {rubrik:'Godkänn ändring i Zeus – '+(titel||'PR #'+m[1]),varfor:'Ändringen får bara läggas in med ditt ja.',
-   gor:'Öppna ändringen och lägg in den om du godkänner den.'};
+  return {rubrik:'Godkänn ändring i Zeus – '+(titel||'PR #'+m[1]),varfor:(beskr?beskr+' ':'')+'Ändringen får bara läggas in med ditt ja.',
+   gor:stada(gor)||'Öppna ändringen och lägg in den om du godkänner den.'};
  }
  if(r.kalla==='Ärende'||r.kalla==='Driftlarm'){
   const zeusFel=VANTAR_ZEUS_FEL.test(gor);
@@ -328,7 +329,7 @@ function vantarKlartext(r){
   if(/^Styrningsflagga i Växeln$/i.test(rub))return {rubrik:'En AI-modell stoppade en uppgift och vill att du tittar på det',
    varfor:'Modellen markerade uppgiften som något som kräver ägarens ögon. Zeus får inte gå förbi ett sådant stopp utan dig.',
    gor:'Be Claude kontrollera om stoppet var befogat. Claude säger då om du behöver göra något.'};
-  const pre=/^Behöver ägaren \((?:261|335), ([^)]+)\):\s*(.*)$/s.exec(gor);
+  const pre=/^Behöver ägaren \((?:261|335), ([^)]+)\):\s*(.*)$/si.exec(gor);
   return {rubrik:amne?'Zeus har fastnat på ”'+amne+'”':(stada(rub)||rub),
    varfor:zeusFel?'Det är ett tekniskt fel i Zeus. Det är Claudes uppgift att rätta det, inte ditt beslut.'
     :pre?'Zeus utredning säger att det behöver ditt beslut om '+pre[1].trim().toLowerCase()+'.':'',
@@ -336,7 +337,7 @@ function vantarKlartext(r){
     :pre?(typeof ktForstaMening==='function'?ktForstaMening(pre[2]):stada(pre[2]))||'Läs underlaget under Detaljer och ta ställning.'
     :(stada(gor)||'Läs underlaget under Detaljer.')};
  }
- return {rubrik:stada(rub)||rub,varfor:'',gor:stada(gor)||gor};
+ return {rubrik:stada(rub)||rub,varfor:beskr,gor:stada(gor)||gor};
 }
 function vantarRad(r){
  const insyn=r.klass==='hanteras',k=vantarKlartext(r);
@@ -361,17 +362,18 @@ function vantarRad(r){
 }
 // Flera databasändringar som väntar på drift-ja visas som ett kort (antalet ändras inte: varje ändring är ett eget ja).
 function vantarDriftGrupp(rader){
- const d=rader.filter(r=>r.kalla==='Drift-ja'&&r.klass!=='hanteras');
+ const d=rader.filter(r=>r.kalla==='Drift-ja'&&r.klass!=='hanteras'&&!r.osaker&&!r.ejIKallan);
  if(d.length<2)return rader.map(vantarRad).join('');
- const nr=d.map(r=>(/(\d{3})/.exec(String(r.rubrik||''))||[])[1]).filter(Boolean);
+ const nr=d.map(r=>(/^drift-(\d+)$/.exec(String(r.id||''))||/(\d+)/.exec(String(r.rubrik||''))||[])[1]).filter(Boolean);
  const forst=d.reduce((m,r)=>vantarTidCmp(r.tid,m)<0?r.tid:m,d[0].tid);
- const grupp='<article class="vantar-rad" data-vantar="drift-grupp"><div class="vantar-huvud"><span class="chip du">Drift-ja</span><span class="chip zeus">Zeus</span></div>'
+ const grupp='<article class="vantar-rad" data-vantar="drift-grupp"><div class="vantar-huvud"><span class="chip du">Drift-ja</span><span class="chip zeus">Zeus</span>'+(d.some(r=>r.prioritet==='hog')?'<span class="chip hog">Prioritet hög</span>':'')+'</div>'
   +'<h3>'+esc(d.length+' färdiga ändringar i Zeus databas väntar på att slås på')+'</h3>'
   +'<p class="vantar-nar">Väntar sedan '+esc(tid(forst)||'okänd tid')+'</p>'
   +'<p class="vantar-text vantar-varfor">De är granskade och inlagda i koden, men den riktiga databasen ändras först när du säger ja. Varje ändring räknas som ett eget beslut.</p>'
-  +'<p class="vantar-gor"><b>Gör så här:</b> Be Claude gå igenom dem och rekommendera vilka som ska slås på och vilka som ska strykas. Du svarar sedan ja eller nej för alla på en gång.</p>'
+  +'<p class="vantar-gor"><b>Gör så här:</b> Be Claude gå igenom dem och rekommendera vad som ska göras med var och en. Du kan sedan svara i ett och samma meddelande, ja eller nej för var och en.</p>'
   +'<details class="vantar-detaljer"><summary>Detaljer</summary><p class="vantar-text">Nummer: '+esc(nr.join(', '))+'</p>'
-  +d.map(r=>'<p class="vantar-text">'+esc(r.rubrik||'')+'. I underlaget står: '+esc(r.gor||'')+'</p>').join('')+'</details></article>';
+  +d.map(r=>'<p class="vantar-text">'+esc(r.rubrik||'')+'. I underlaget står: '+esc(r.gor||'')+'</p>').join('')
+  +(d[0].lankar||[]).filter(l=>/^https:/.test(l.url)).slice(0,1).map(l=>'<p><a class="vantar-lank" href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">'+esc(l.text)+' ↗</a></p>').join('')+'</details></article>';
  let lagd=false;
  return rader.map(r=>{if(!d.includes(r))return vantarRad(r);if(lagd)return '';lagd=true;return grupp;}).join('');
 }

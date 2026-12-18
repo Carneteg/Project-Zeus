@@ -470,6 +470,12 @@ const { api } = ctx;
     assert(gh.includes('2 färdiga ändringar i Zeus databas') && gh.includes('Nummer: 383, 391'), 'gruppen nämner antal och nummer');
     assert(gh.includes('Originaltext: Zeus har stannat: &lt;b&gt;x&lt;/b&gt;') && !gh.includes('<b>x</b>'), 'originalet under Detaljer, escapat');
     assert.equal((api.driftGrupp([rad(383)]).match(/data-vantar="drift-383"/g) || []).length, 1, 'en ensam drift-ja är ett vanligt kort');
+    const go = api.driftGrupp([{ ...rad(383), osaker: true, ejIKallan: true }, rad(391), rad(1003)]);
+    assert(go.includes('data-vantar="drift-383"') && go.includes('Inte i källan · räknas inte'), 'en osäker drift-ja grupperas inte och behåller sitt märke');
+    assert(go.includes('2 färdiga ändringar') && go.includes('Nummer: 391, 1003'), 'gruppen räknar bara säkra rader, fyrsiffriga nummer hela');
+    assert(api.klartext({ id: 'drift-1003', kalla: 'Drift-ja', rubrik: 'Migration 1003 väntar på ditt ja' }).rubrik.includes('(nr 1003)'), 'fyrsiffrigt nummer');
+    assert.equal(api.klartext({ kalla: 'Byggplan', rubrik: 'Byggplan version 2 är föreslagen', beskrivning: 'Planen är på 30 kr.', gor: 'x' }).varfor, 'Planen är på 30 kr.', 'beskrivningen står kvar som varför');
+    assert(api.klartext({ kalla: 'PR', rubrik: '#12 · X5: något', beskrivning: 'Väntar på: Ditt ja', gor: 'Granska och merga.' }).gor.includes('Granska'), 'PR:ens eget nästa steg visas');
   }
   console.log('test-v3-vantar: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
