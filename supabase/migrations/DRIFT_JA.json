@@ -1238,6 +1238,13 @@
       "kalla": "Tobias i Operations Manager-sessionen (Perplexity) 2026-12-17 17.06 CET, ordagrant \"1\", som svar på OM:s fråga 17.03 om Kommunradar där alternativ 1 löd: driftsätt 481 (G-S) först och beställ sedan, vilket kräver ditt drift-ja för 481. Gäller 481 i den version som #1628 (head 49327c7b, merge 83435321) förde in på main efter Kodgranskarens GODKÄNN och grön CI. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "d6fd77fa2f1eec8c4f90db2ea1d99bd9e0e648091d6bd1f2464283c8457dde0e",
       "rollback_sha256": "f0cd17287b0b7eedaa920878dd3b99d97938220b5423d2a5d5a12b6892bf1d4f"
+    },
+    "483": {
+      "datum": "2026-12-17",
+      "citat": "gör steg 1 och 2",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, Ändring 2026-12-07, Tobias 2026-12-07 18.42 CET). 483 rör inget på C-listan och raderar inget; Tobias valde 2026-12-17 i projekttråden även \"Ja, städa och rätta felet\". PR #1642, head 4fb530a7f5aaef8d3968dcee4ac19f486832c0cc, squash-merge 315e7db0, fristående GODKÄNN (underagent Claude claude-opus-5-5) på exakt head, grön obligatorisk CI och grön databaskedja (bas, slut-1 till slut-4). Avgränsat till SQL-filen med nedanstående SHA-256.",
+      "sql_sha256": "3e19204fdf2c7d507792d1c5b8b80994fde9e554a2e5eb10d60b5bb8b373c8a8",
+      "rollback_sha256": "94df005d2fb39381086ce1d891a0afee712fc6ba3fa6be4a7b7813b9cee8f7ed"
     }
   },
   "readback_environment_audit": {
