@@ -1245,6 +1245,27 @@
       "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, Ändring 2026-12-07, Tobias 2026-12-07 18.42 CET). 483 rör inget på C-listan och raderar inget; Tobias valde 2026-12-17 i projekttråden även \"Ja, städa och rätta felet\". PR #1642, head 4fb530a7f5aaef8d3968dcee4ac19f486832c0cc, squash-merge 315e7db0, fristående GODKÄNN (underagent Claude claude-opus-5-5) på exakt head, grön obligatorisk CI och grön databaskedja (bas, slut-1 till slut-4). Avgränsat till SQL-filen med nedanstående SHA-256.",
       "sql_sha256": "3e19204fdf2c7d507792d1c5b8b80994fde9e554a2e5eb10d60b5bb8b373c8a8",
       "rollback_sha256": "94df005d2fb39381086ce1d891a0afee712fc6ba3fa6be4a7b7813b9cee8f7ed"
+    },
+    "476": {
+      "datum": "2026-12-18",
+      "citat": "ja vi kör på din rekommendation och ordning",
+      "kalla": "Tobias i projekttråden \"Installera migrationerna 476, 469 och 470\" 2026-12-18 06.41 CET, ordagrant ovan, som svar på rekommendationen \"ja till alla tre i ordningen 476, 469, 470\" (frågan ställdes 2026-12-17 19.50 CET och utökades med 476 efter #1639). Ja:t omfattar SQL-filen och dess två cron-jobb zeus-vakt-476 (varje timme, minut 07) och zeus-morgon-476 (dagligen 06.17 UTC). Edge-funktionen agarlarm (ägarlarm via e-post) ingår inte och kräver eget ja. Installeras först. Gäller 476 i den version som #1639 (head ffd10cd0, merge 39394a21) förde in på main efter Kodgranskarens GODKÄNN och grön CI. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "9c7fc2d57279a411cb62d166af80576734ce8caa381f7a87766a7df3ddc57ee6",
+      "rollback_sha256": "4856757958345f1d7ba3aded27c1ef599cd524a76a81c1b08bc4b8aefa35a69a"
+    },
+    "469": {
+      "datum": "2026-12-18",
+      "citat": "ja vi kör på din rekommendation och ordning",
+      "kalla": "Tobias i projekttråden \"Installera migrationerna 476, 469 och 470\" 2026-12-18 06.41 CET, ordagrant ovan, som svar på rekommendationen \"ja till alla tre i ordningen 476, 469, 470\" (frågan ställdes 2026-12-17 19.50 CET och utökades med 476 efter #1639). Installeras efter 476 och före 470. Specialistpanelen förblir avstängd. Gäller 469 i den version som #1617 (head 1d188c05, merge 5a1273ce) förde in på main efter GODKÄNN och grön CI. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "e084e75c0c1f9979035aff172c064d6a9d3e8dbd49f2d6cd337d93d8f086b2a9",
+      "rollback_sha256": "54742c1c360f86b12dd73d9ca612ed35e0509d02876acb689b896ca580e13fb4"
+    },
+    "470": {
+      "datum": "2026-12-18",
+      "citat": "ja vi kör på din rekommendation och ordning",
+      "kalla": "Tobias i projekttråden \"Installera migrationerna 476, 469 och 470\" 2026-12-18 06.41 CET, ordagrant ovan, som svar på rekommendationen \"ja till alla tre i ordningen 476, 469, 470\" (frågan ställdes 2026-12-17 19.50 CET och utökades med 476 efter #1639). Installeras sist, efter 469. Specialistpanelen förblir avstängd; advisors väntas gå från 35 till 39 informationsvarningar. Gäller 470 i den version som #1617 (head 1d188c05, merge 5a1273ce) förde in på main efter GODKÄNN och grön CI. Avgränsat till SQL-filen med nedanstående SHA-256. Ändras SQL-filen gäller ja:t inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "1f18d82b2ecc794edd0402d95d9cbd6a9ef197a400b63622f945a1ba88396b21",
+      "rollback_sha256": "ce6c53e35f321898558fce2e43344f58cbe096c1e8ee35181ea3000a598de96f"
     }
   },
   "readback_environment_audit": {
