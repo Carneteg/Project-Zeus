@@ -1440,3 +1440,7 @@ Efter #1484 fick 433:s förslagsuppdrag rätt projektavgränsning men vägrade �
 ## 2026-12-13 – OMPLANERA (#1526, kommentar 7676663687, 0b5c58f)
 
 Pröva även att en profil tillkommer efter godkännandet. Vid delbyte avgör den låsta planens steg kravet. Nya planförslag prövas separat.
+
+## 2026-12-18 – Drift-ja för en migration utan eget självtest (#1649, #1650, körning 50235978365)
+
+zeus-drift-godkand stoppar i forbered när en migration inte skapar något `zeus_selftest_*` utan argument (469: proven låg i 470:s självtest). Kontrollera före drift-ja-frågan att varje nummer har ett eget självtest. Saknas det: lägg ett hashbundet, rollbackbundet läsprov i `scripts/driftpaket/699.json` (som 454 och 469) i stället för att ändra SQL-filen, så gäller drift-ja:t fortfarande. Kvitto-PR:en utan provfil får CI genom en verklig ändring, inte en tom commit.
