@@ -1840,6 +1840,8 @@ class Rattigheter(unittest.TestCase):
         cls.vantar = migrationsstatus.vantande_filer(REPO)
         cls.i_drift = set(status["i_drift"])
         cls.ej_i_drift = set(status["ej_i_drift"])
+        # Avskrivna (Tobias 2026-12-18): filerna ligger kvar men installeras aldrig.
+        cls.avskrivna = set(status.get("avskrivna") or [])
         cls.files = {p.name[:3]: p.read_text(encoding="utf-8") for p in sorted(MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql"))}
 
     @classmethod
@@ -1881,8 +1883,14 @@ class Rattigheter(unittest.TestCase):
         return meta["vault"] or name.startswith(("zeus_vaxel_", "zeus_edge_")) or name.endswith("_guard")
 
     def test_every_migration_from_033_has_a_status(self):
-        unknown = sorted(n for n in self.files if n >= "033" and n not in self.i_drift | self.ej_i_drift)
+        unknown = sorted(n for n in self.files if n >= "033" and n not in self.i_drift | self.ej_i_drift | self.avskrivna)
         self.assertEqual(unknown, [], "migration saknas i supabase/migrations/STATUS.json och i supabase/migrations/vantar")
+
+    def test_avskrivna_star_inte_i_nagon_annan_lista(self):
+        """En avskriven migration är varken i drift eller väntande, och har en egen fil."""
+        self.assertEqual(sorted(self.avskrivna & (self.i_drift | self.ej_i_drift)), [])
+        self.assertEqual(sorted(n for n in self.avskrivna if n not in self.files), [])
+        self.assertEqual(sorted(n for n in self.avskrivna if n in self.vantar), [])
 
     def test_varje_vantande_fil_har_sin_migration(self):
         """supabase/migrations/vantar/NNN.json bara för ett nummer som har filen NNN_*.sql."""
