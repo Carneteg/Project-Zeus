@@ -104,14 +104,18 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   assert(/<b>Röda regler i hälsan<\/b> <span class="num">1<\/span> av 1: Nattpasset är rött|<b>Röda regler i hälsan<\/b> <span class="num">1<\/span> av 1/.test(idag), 'Hälsa: röda regler ur källan (1)');
   assert(!idag.includes('Behöver dig i'), 'ingen "Behöver dig i" på startsidan');
 
-  // 2. Menyn har exakt fyra val, och varje rutt hör till ett av dem.
+  // 2. Menyn har exakt fem val (Zeus live sedan 2026-12-18), och varje rutt hör till ett av dem.
   api.meny(api.rutt.idag);
   const meny = nod('meny').innerHTML;
   const primar = links(meny.slice(meny.indexOf('class="meny-primar"')));
-  assert.deepEqual(primar, ['#idag', '#portfolj', '#ekonomi', '#teknik'], 'menyn har exakt fyra val: ' + primar);
-  assert.deepEqual([...meny.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ['Idag', 'Projekt', 'Ekonomi', 'Teknik']);
+  assert.deepEqual(primar, ['#idag', '#cockpit', '#portfolj', '#ekonomi', '#teknik'], 'menyn har exakt fem val: ' + primar);
+  assert.deepEqual([...meny.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ['Idag', 'Zeus live', 'Projekt', 'Ekonomi', 'Teknik']);
   assert(meny.includes('id="vantarAntal"'), 'Idag bär antalet beslut');
-  for (const r of api.RUTTER) assert(['idag', 'portfolj', 'ekonomi', 'teknik'].includes(api.omrade(r)), r.id + ' hör till ett av de fyra valen');
+  for (const r of api.RUTTER) assert(['idag', 'portfolj', 'ekonomi', 'teknik'].includes(api.omrade(r)), r.id + ' hör till Idag, Projekt, Ekonomi eller Teknik');
+  api.meny(api.rutt.cockpit);
+  assert(/meny-val violett aktiv-grupp" href="#cockpit" aria-current="page"/.test(nod('meny').innerHTML), 'Zeus live är markerad på #cockpit');
+  assert(!/aktiv-grupp" href="#teknik"/.test(nod('meny').innerHTML), 'Teknik är inte markerad på #cockpit');
+  assert(links(nod('sekunderMeny').innerHTML).includes('#zeus/installningar'), 'Zeus live behåller Teknikens undermeny');
 
   // 3. Varje tidigare rutt och funktion nås: listan IDAG_NAS täcker alla rutter, och varje påstående prövas mot det som ritas.
   const pid = P;
@@ -168,7 +172,7 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   const ri = nbsp(r.nod('vy').innerHTML);
   assert(/<b>Felkön<\/b> <span class="num">90<\/span> uppdrag · <span class="dampad">räknat i sidan, 420 inte i drift<\/span>/.test(ri), 'reserven märker felkön på Idag');
   klart = true;
-  console.log('test-v3-fas23: ok (Idag i fem delar, fyra menyval, ' + api.RUTTER.length + ' rutter nås, Teknik slår ihop tre områden, projektets flikar Översikt och Teknik)');
+  console.log('test-v3-fas23: ok (Idag i fem delar, fem menyval, ' + api.RUTTER.length + ' rutter nås, Teknik slår ihop tre områden, projektets flikar Översikt och Teknik)');
 })().catch((e) => { console.error(e); process.exit(1); });
 let klart = false;
 process.on('exit', () => { if (!klart) { console.error('test-v3-fas23: FEL, provet blev inte klart'); process.exitCode = 1; } });
