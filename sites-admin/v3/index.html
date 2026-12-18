@@ -9656,7 +9656,9 @@ const ARB_V3={
  tillagg:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_tillagg_status.row.v1.json","title":"Vy zeus_projekt_tillagg_status: status per tillägg (143, 5.2)","description":"Bara ägaren. Senaste händelsen per tillägg, och för ett tillägg som inte har startat varför (vantar_pa: aktivt_uppdrag, nodstopp, mandat, kvot, budget eller schema).","type":"object","additionalProperties":false,"required":["tillagg_id","project_id","text","kravversion","status","mottagen_at"],"properties":{"tillagg_id":{"type":"integer"},"project_id":{"type":"string"},"request_id":{"type":"string"},"text":{"type":"string"},"bas_version":{"type":"integer"},"kravversion":{"type":"integer"},"status":{"type":"string","enum":["mottagen","inplanerad","byggs","verifierad","hinder","ersatt"]},"hinder":{"type":["string","null"]},"task_id":{"type":["string","null"]},"commit_sha":{"type":["string","null"]},"url":{"type":["string","null"]},"mottagen_at":{"type":"string"},"uppdaterad_at":{"type":"string"},"vantar_pa":{"type":["string","null"],"enum":["aktivt_uppdrag","nodstopp","mandat","kvot","budget","schema",null]},"vantar_pa_forklaring":{"type":["string","null"]}}},
  laggArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_lagg_till.args.v1.json","title":"RPC zeus_projekt_lagg_till(): ägaren lägger till ett krav i ett pågående projekt (143)","description":"Bara ägaren. Tillägget blir en ny version av produktkraven (140). Samma request_id ger samma svar (ny=false); samma request_id med annan text och en bas_version som inte är senaste ger zeus_konflikt. Vid 30 beställda krav nekas tillägget med zeus_spärr och detail {\"sammanslagning_mojlig\": true}. Inget uppdrag startas av anropet.","type":"object","additionalProperties":false,"required":["p_projekt","p_text","p_request_id","p_bas_version"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_text":{"type":"string","minLength":10,"maxLength":1000},"p_request_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_bas_version":{"type":"integer","minimum":0}}},
  laggSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_lagg_till.response.v1.json","title":"RPC zeus_projekt_lagg_till(): svar","description":"Tillägget och kravversionen det skapade.","type":"object","additionalProperties":false,"required":["tillagg_id","project_id","request_id","kravversion","bas_version","status","ny"],"properties":{"tillagg_id":{"type":"integer","minimum":1},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"request_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"kravversion":{"type":"integer","minimum":1},"bas_version":{"type":"integer","minimum":0},"status":{"type":"string","enum":["mottagen","inplanerad","byggs","verifierad","hinder","ersatt"]},"ny":{"type":"boolean"}}},
- moln:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/moln/korning.v1.json","title":"Molnkörning: en körning av molnexekveraren (migration 172, ej i drift)","description":"En rad i zeus_moln_korningar (172). Databasen skapar en begäran när ett uppdrag i arbetsytan zeus väntar, exekverare.molnet är på och ingen körning är begard eller startad, och skickar workflow_dispatch med radens id som korning_id via pg_net och Vault-tokenen zeus_github_dispatch. Molnflödet byter begard till startad med zeus_moln_start(korning_id, run_id) före claim av exakt det uppdraget och avslutar alltid med zeus_moln_klar. Kostnaden är beräknad (påbörjade minuter × moln.ore_per_minut / 100 kr), inte fakturerad, och bokförs här, aldrig i zeus_vaxel_log. Se docs/cloud/KOKOPPLAD-START.md.","type":"object","additionalProperties":false,"required":["id","task_id","forsok","status","begard_at"],"properties":{"id":{"type":"string","description":"Radens primärnyckel. Skickas till molnflödet som indata korning_id och används som korning_id i zeus_moln_start och zeus_moln_klar.","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"task_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"forsok":{"type":"integer","minimum":0,"description":"agent_tasks.forsok när begäran skapades. Ett uppdrag kan få flera körningar med samma forsok när den förra aldrig tog uppdraget (start_uteblev, stoppad_fore_start:*, ej_claimad, hangd_fore_claim) eller när ett parkerat uppdrag har besvarats."},"status":{"enum":["begard","startad","klar","misslyckad","avbruten"]},"github_run_id":{"type":["integer","null"],"minimum":1},"dispatch_id":{"type":["integer","null"],"description":"pg_net:s request-id för workflow_dispatch; null om ingen dispatch skickades (pg_net eller token saknas)."},"begard_at":{"type":"string","format":"date-time"},"dispatchad_at":{"type":["string","null"],"format":"date-time"},"startad_at":{"type":["string","null"],"format":"date-time"},"klar_at":{"type":["string","null"],"format":"date-time"},"sekunder":{"type":["integer","null"],"minimum":0,"description":"Runnerns väggklocktid, rapporterad av molnflödet vid avslut.","maximum":86400},"ore_per_minut":{"type":["integer","null"],"minimum":0,"maximum":100,"description":"moln.ore_per_minut vid avslut, sparad på raden."},"kostnad_sek":{"type":["number","null"],"minimum":0,"description":"ceil(sekunder/60) × ore_per_minut / 100. Beräknad, inte fakturerad."},"orsak":{"type":["string","null"],"pattern":"^[a-z0-9_:]{1,80}$","description":"Fast kod, aldrig rå logg. Svepet sätter start_uteblev, hangd (uppdraget var claimat) eller hangd_fore_claim (uppdraget hann inte claimas)."}}}
+ moln:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/moln/korning.v1.json","title":"Molnkörning: en körning av molnexekveraren (migration 172, ej i drift)","description":"En rad i zeus_moln_korningar (172). Databasen skapar en begäran när ett uppdrag i arbetsytan zeus väntar, exekverare.molnet är på och ingen körning är begard eller startad, och skickar workflow_dispatch med radens id som korning_id via pg_net och Vault-tokenen zeus_github_dispatch. Molnflödet byter begard till startad med zeus_moln_start(korning_id, run_id) före claim av exakt det uppdraget och avslutar alltid med zeus_moln_klar. Kostnaden är beräknad (påbörjade minuter × moln.ore_per_minut / 100 kr), inte fakturerad, och bokförs här, aldrig i zeus_vaxel_log. Se docs/cloud/KOKOPPLAD-START.md.","type":"object","additionalProperties":false,"required":["id","task_id","forsok","status","begard_at"],"properties":{"id":{"type":"string","description":"Radens primärnyckel. Skickas till molnflödet som indata korning_id och används som korning_id i zeus_moln_start och zeus_moln_klar.","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"task_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"forsok":{"type":"integer","minimum":0,"description":"agent_tasks.forsok när begäran skapades. Ett uppdrag kan få flera körningar med samma forsok när den förra aldrig tog uppdraget (start_uteblev, stoppad_fore_start:*, ej_claimad, hangd_fore_claim) eller när ett parkerat uppdrag har besvarats."},"status":{"enum":["begard","startad","klar","misslyckad","avbruten"]},"github_run_id":{"type":["integer","null"],"minimum":1},"dispatch_id":{"type":["integer","null"],"description":"pg_net:s request-id för workflow_dispatch; null om ingen dispatch skickades (pg_net eller token saknas)."},"begard_at":{"type":"string","format":"date-time"},"dispatchad_at":{"type":["string","null"],"format":"date-time"},"startad_at":{"type":["string","null"],"format":"date-time"},"klar_at":{"type":["string","null"],"format":"date-time"},"sekunder":{"type":["integer","null"],"minimum":0,"description":"Runnerns väggklocktid, rapporterad av molnflödet vid avslut.","maximum":86400},"ore_per_minut":{"type":["integer","null"],"minimum":0,"maximum":100,"description":"moln.ore_per_minut vid avslut, sparad på raden."},"kostnad_sek":{"type":["number","null"],"minimum":0,"description":"ceil(sekunder/60) × ore_per_minut / 100. Beräknad, inte fakturerad."},"orsak":{"type":["string","null"],"pattern":"^[a-z0-9_:]{1,80}$","description":"Fast kod, aldrig rå logg. Svepet sätter start_uteblev, hangd (uppdraget var claimat) eller hangd_fore_claim (uppdraget hann inte claimas)."}}},
+ // Byggstartens hinder (481): finns en rad får bygget inte starta. Ägaren kvitterar kartan i zeus_kartbeslut_481.
+ start:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projektstarthinder_481.row.v1.json","title":"Vy zeus_projektstarthinder_481: det som stoppar byggstarten i ett projekt (481)","description":"Bara ägaren (security_invoker och RLS). En rad per öppet projekt som inte får starta bygget: karta (senaste systemkartan är färdig och kvitterad i zeus_kartbeslut_481), baslinje (senaste projektanalysen godkänd) och mätpunkt. Ingen rad betyder att inget hinder finns. Ägaren kvitterar kartan karta_id genom att lägga den i zeus_kartbeslut_481.","type":"object","required":["project_id","karta","baslinje","matpunkt","nasta_steg"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"projekt":{"type":["string","null"]},"karta_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"karta":{"type":"boolean"},"baslinje":{"type":"boolean"},"matpunkt":{"type":"boolean"},"matkontrakt":{"type":["boolean","null"]},"redan_i_drift":{"type":["boolean","null"]},"ansvarig":{"type":["string","null"]},"nasta_steg":{"type":"string"}},"additionalProperties":true}
 };
 const ARB_UPPDRAG_MAX=500,ARB_LISTA_MAX=50,ARB_HANDELSER_MAX=30,ARB_LIVE_HANDELSER=14,ARB_TIDSLINJE_MAX=500,ARB_MOLN_MAX=20,ARB_STYR_MAX=2000;
 const ARB_AKTIV=['claimed','running','waiting_approval'];
@@ -9863,7 +9865,7 @@ async function arbLasMoln(ids){
 }
 async function lasArbetsrum(pid){
  const egen=q=>q.eq('project_id',pid);
- const [projekt,forlopp,mal,karta,tillagg,order,uppdrag,lage]=await Promise.all([
+ const [projekt,forlopp,mal,karta,tillagg,order,uppdrag,lage,start]=await Promise.all([
   las(async()=>{const d=await lasTabell(sb.from('board_projects').select('*').eq('id',pid).limit(1),'Projektet');if(!d.every(pfArProjekt))throw new Error('Projektet har oväntad form');return arbEn(d);}),
   las(async()=>arbEn(await lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>egen(q).limit(1)))),
   las(async()=>arbEn(await styrLasVy('zeus_projekt_mal',STYR_V3.mal,q=>egen(q).limit(1)))),
@@ -9880,7 +9882,9 @@ async function lasArbetsrum(pid){
    return {rader:d.filter(t=>arbHor(t,pid)),partiell:d.length>=ARB_UPPDRAG_MAX};
   }),
   // Projektens läge (308, 59g): station, nästa steg, vem och det som väntar på ägaren. Ett fel ger okänt läge.
-  las(async()=>{const m=await lasProjektLage();if(!m)throw new Error(LAGE_OKAND);return lageRad(pid,m);})
+  las(async()=>{const m=await lasProjektLage();if(!m)throw new Error(LAGE_OKAND);return lageRad(pid,m);}),
+  // Byggstartens hinder (481): ingen rad betyder inget hinder; ett läsfel ger okänt, aldrig "inget hinder".
+  las(async()=>arbEn(await lasVy('zeus_projektstarthinder_481',ARB_V3.start,q=>egen(q).limit(1))))
  ]);
  // Händelser, live-körningar och molnkörningar läses för just projektets uppdrag.
  const rader=uppdrag.data?.rader||[],ids=rader.slice(0,100).map(t=>t.id);
@@ -9891,7 +9895,7 @@ async function lasArbetsrum(pid){
   aktivaIds.length?las(()=>arbLasHandelser(aktivaIds,ARB_LIVE_HANDELSER*aktivaIds.length)):{data:[]},
   ids.length?las(arbLasMoln.bind(null,ids)):{data:[]}
  ]);
- return {pid,projekt,forlopp,mal,karta,tillagg,order,uppdrag,handelser,live,moln,lage};
+ return {pid,projekt,forlopp,mal,karta,tillagg,order,uppdrag,handelser,live,moln,lage,start};
 }
 // Tidslinjen för ett uppdrag (12 renderDetail): alla händelser i ordning, bara för ett av projektets uppdrag.
 async function lasArbTidslinje(pid,id,uppdrag){
@@ -10004,6 +10008,24 @@ function arbHuvud(d){
 
 // ---- vänster: områdesflikar (24c projektOmradenHtml) ----
 // Plan: station, mål, det som väntar på dig och nästa steg. Station, väntar och nästa steg kommer ur läget (308).
+// Byggstartens hinder (481). Kartan kan bara kvitteras när den finns och är ritad klart; databasen prövar
+// samma sak (RLS agare_karta_481). Ett läsfel visas som okänt, aldrig som att bygget får starta.
+function arbStartHtml(d){
+ const s=d.start;
+ if(!s)return '';
+ if(s.fel)return '<p class="styr-okand" role="status" data-arb-start="okand">Byggstartens hinder kunde inte läsas och är okända.</p>';
+ const r=s.data;
+ if(!r||r.project_id!==d.pid)return '';
+ const komp=d.karta&&!d.karta.fel&&Array.isArray(d.karta.data)?d.karta.data:null;
+ const n=st=>komp?komp.filter(k=>k.status===st).length:0;
+ const kanKvittera=!r.karta&&typeof r.karta_id==='string'&&!!komp;
+ return '<div class="styr-ruta varn" role="status" data-arb-start="hinder"><b>Bygget får inte starta än</b>'
+  +'<p>'+esc(r.nasta_steg||'Okänt hinder.')+'</p>'
+  +(r.karta?'':komp?'<p class="dampad">Systemkartan har '+komp.length+' delar: '+n('finns')+' finns, '+n('delvis')+' delvis, '+n('saknas')+' saknas. Hela kartan visas under fliken Bygge.</p>'
+   :'<p class="dampad">Systemkartan är inte klar ännu. När Zeus har ritat den kan du godkänna den här.</p>')
+  +(kanKvittera?'<p>'+arbKnapp('godkann-karta','Godkänn systemkartan',' data-karta="'+esc(r.karta_id)+'"')+'</p>':'')
+  +'</div>';
+}
 function arbPlanHtml(d){
  const p=d.projekt.data,r=d.forlopp.fel?undefined:d.forlopp.data,meta=[],lr=arbLage(d);
  if(lageKant(lr))meta.push('<li>Station: <b>'+esc(lageStationText(lr))+'</b>'+(lr.sedan?' sedan '+esc(tid(lr.sedan)):'')+'</li>');
@@ -10015,7 +10037,7 @@ function arbPlanHtml(d){
  if(r&&Number.isFinite(Number(r.trolig_total_sek)))meta.push('<li>Trolig total: <b class="num">'+kr(r.trolig_total_sek)+'</b></li>');
  // Budgetvarningen ur förloppet står för sig (som före 1b): den räknas inte i "Väntar på dig" och ändrar inte läget.
  const bv=pfBudgetVarningHtml(pfBudgetVarning(r,d.pid),'arb-budgetvarning');
- const lista=(meta.length?'<ul class="arb-lista">'+meta.join('')+'</ul>':'')+(bv?'<p class="styr-ruta varn" role="status">'+bv+'</p>':'');
+ const lista=(meta.length?'<ul class="arb-lista">'+meta.join('')+'</ul>':'')+(bv?'<p class="styr-ruta varn" role="status">'+bv+'</p>':'')+arbStartHtml(d);
  if(arbAvvecklat(d))return lista+'<p class="dampad" role="status" data-arb-lage="avvecklat">'+esc(LAGE_AVVECKLAT)+'</p>';
  if(!lageKant(lr))return lista+'<p class="styr-okand" role="status" data-arb-lage="okand">'+esc(lageOkandText(lr))+' Det som väntar på dig och nästa steg är okända.</p>';
  const dig=lageDig(lr);
@@ -10306,6 +10328,21 @@ async function arbLaggTill(form){
   return {klart:s.ny?'Tillägget är mottaget som kravversion '+s.kravversion+'.':'Samma tillägg var redan mottaget som kravversion '+s.kravversion+'.'};
  });
 }
+// ---- Godkänn systemkartan (481 zeus_kartbeslut_481) ----
+// Bara den karta som visas som projektets hinder kan kvitteras. Databasen prövar att den är ritad klart
+// och att det är ägaren (RLS agare_karta_481). Klart först när svaret bekräftar exakt den kartan.
+async function arbGodkannKarta(id){
+ const pid=arbVisat();
+ const r=arbData?.start&&!arbData.start.fel?arbData.start.data:null;
+ if(!pid||!arbUuid(id)||!r||r.project_id!==pid||r.karta||r.karta_id!==id)return false;
+ return arbSkriv('Godkänn systemkartan?\nKartan visar vad produkten behöver: vad som finns, delvis finns och saknas. Ditt godkännande gäller just den här versionen av kartan. En ny version kräver ett nytt godkännande.','Godkänner kartan…',async()=>{
+  const s=await sb.from('zeus_kartbeslut_481').insert({karta_id:id}).select('karta_id,status');
+  if(arbSparr(s.error))return {sparr:'Godkännandet nekades: '+arbSparrText(s.error)};
+  if(s.error&&/row-level security|duplicate key/i.test(String(s.error.message||'')))return {sparr:'Godkännandet nekades: kartan är inte klar, redan godkänd eller så saknas behörighet.'};
+  if(s.error||!Array.isArray(s.data)||s.data.length!==1||s.data[0].karta_id!==id||s.data[0].status!=='godkand')throw new Error('obekräftat');
+  return {klart:'Systemkartan är godkänd. Bygget kan starta när baslinjen och mätpunkten också är klara.'};
+ });
+}
 // Låset släpps först när läget är omläst och ägaren intygar att den tidigare åtgärden är kontrollerad.
 async function arbKontrollerat(){
  if(!arbOsaker||!arbData)return;
@@ -10341,6 +10378,7 @@ async function arbAtgard(t){
  if(d.arbAtgard==='tidslinje')return arbVisaTidslinje(d.task);
  if(!arbKan())return false;
  if(d.arbAtgard==='avbryt')return arbAvbryt(d.task);
+ if(d.arbAtgard==='godkann-karta')return arbGodkannKarta(d.karta);
  return false;
 }
 document.addEventListener('submit',e=>{const f=e.target?.closest?.('[data-arb-form]');if(!f)return;e.preventDefault();if(arbKan())arbFormular(f);});
