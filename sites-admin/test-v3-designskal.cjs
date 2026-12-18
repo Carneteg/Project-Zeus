@@ -121,7 +121,7 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   api.renderMenu(api.routes.find(r => r.id === 'idag'));
   const menu = element('meny').innerHTML;
   const primary = menu.slice(menu.indexOf('class="meny-primar"'));
-  assert.deepEqual(links(primary), ['#idag', '#portfolj', '#ekonomi', '#teknik'], 'four primary choices');
+  assert.deepEqual(links(primary), ['#idag', '#cockpit', '#portfolj', '#ekonomi', '#teknik'], 'five primary choices (Zeus live since 2026-12-18)');
   assert(reachable.has('#zeus') && reachable.has('#cockpit') && reachable.has('#vantar'), 'system entry remains reachable in its contextual navigation');
   assert.equal(element('sekunderMeny').hidden, true, 'Idag is free from secondary navigation');
   api.renderMenu(api.routes.find(r => r.id === 'portfolj'));
