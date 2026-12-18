@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zeus.contracts/views/zeus_projektstarthinder_481.row.v1.json",
+  "title": "Vy zeus_projektstarthinder_481: det som stoppar byggstarten i ett projekt (481)",
+  "description": "Bara ägaren (security_invoker och RLS). En rad per öppet projekt som inte får starta bygget: karta (senaste systemkartan är färdig och kvitterad i zeus_kartbeslut_481), baslinje (senaste projektanalysen godkänd) och mätpunkt. Ingen rad betyder att inget hinder finns. Ägaren kvitterar kartan karta_id genom att lägga den i zeus_kartbeslut_481.",
+  "type": "object",
+  "required": ["project_id", "karta", "baslinje", "matpunkt", "nasta_steg"],
+  "properties": {
+    "project_id": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "projekt": {"type": ["string", "null"]},
+    "karta_id": {"type": ["string", "null"], "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "karta": {"type": "boolean"},
+    "baslinje": {"type": "boolean"},
+    "matpunkt": {"type": "boolean"},
+    "matkontrakt": {"type": ["boolean", "null"]},
+    "redan_i_drift": {"type": ["boolean", "null"]},
+    "ansvarig": {"type": ["string", "null"]},
+    "nasta_steg": {"type": "string"}
+  },
+  "additionalProperties": true
+}
