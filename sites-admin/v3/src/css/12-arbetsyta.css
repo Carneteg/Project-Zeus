@@ -138,26 +138,12 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .ay-flode small{font-size:11.5px}
 .ay-flode-prick{width:9px;height:9px;margin-top:5px;border-radius:50%;background:var(--ay-accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--ay-accent) 16%,transparent)}
 .ay-flode-prick[data-niva="projekt"]{background:var(--ay-accent-2);box-shadow:0 0 0 4px color-mix(in srgb,var(--ay-accent-2) 16%,transparent)}
-.ay-modeller{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
-.ay-modell{position:relative;display:grid;gap:3px;padding:14px 16px 14px 36px;border-radius:14px;
- background:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.04));border:1px solid var(--ay-glas-kant)}
-.ay-modell b{font-size:14px}
-.ay-modell>span.dampad{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ay-modell small{font-size:11px}
-.ay-modell-lage{font-size:12.5px;font-weight:600}
-.ay-modell-puls{position:absolute;left:15px;top:19px;width:10px;height:10px;border-radius:50%;background:var(--dampad);opacity:.55}
-.ay-modell[data-lage="arbetar"]{border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
-.ay-modell[data-lage="arbetar"] .ay-modell-puls{background:var(--ok);opacity:1;animation:ay-puls 1.6s ease-out infinite}
-.ay-modell[data-lage="arbetar"] .ay-modell-lage{color:var(--ok)}
-.ay-modell[data-lage="nyss"] .ay-modell-puls{background:var(--ay-accent);opacity:1;
- box-shadow:0 0 0 4px color-mix(in srgb,var(--ay-accent) 18%,transparent)}
 .idag-projekt{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
 .idag-projekt>li{display:grid;gap:8px;align-content:start;padding:16px 18px;border-radius:16px;
  background:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.04));border:1px solid var(--ay-glas-kant);box-shadow:var(--ay-skugga-2)}
 .idag-projekt .idag-projekt-namn{font-size:15px;text-decoration:none;color:var(--text)}
 .idag-projekt .idag-projekt-namn:hover{color:var(--ay-accent)}
 .idag-projekt .produkt-plats{margin-left:0}
-@media (prefers-reduced-motion:reduce){.ay-modell-puls{animation:none!important}}
 
 /* Steg 4: områdessidorna (Projekt, Ekonomi, Teknik, Idéer) i samma lugna stil som Idag. Rubriken står redan i
    sidhuvudet, så områdets egen h1 finns kvar för skärmläsare men syns inte två gånger. Flikarna blir en mjuk
@@ -179,3 +165,62 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .of-under{border-top:0;padding-top:8px;margin-top:30px}
 @media(max-width:600px){.of-flikar{display:grid}}
 .of-kort p,.of-kort h3{overflow-wrap:anywhere}
+
+/* Kartan på Idag (Tobias 2026-12-18, mockup v7 "Agenterna just nu"): modellerna i en cirkel runt Zeus, puls och flöden
+   när en modell arbetar. Rörelsen stängs av med prefers-reduced-motion. */
+.ay-karta-huvud{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ay-karta-huvud>span{font-size:12px;display:inline-flex;align-items:center;gap:6px}
+.ay-live{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block;animation:ay-puls 1.6s ease-out infinite}
+.ay-karta{position:relative;margin-top:12px;border-radius:16px;overflow:hidden;border:1px solid var(--ay-glas-kant);
+ background-color:light-dark(rgba(240,244,255,.75),rgba(18,22,34,.6));
+ background-image:radial-gradient(light-dark(rgba(64,92,132,.16),rgba(255,255,255,.07)) 1px,transparent 1px),
+  radial-gradient(420px 260px at 50% 50%,color-mix(in srgb,var(--ay-accent-2) 14%,transparent),transparent 70%);
+ background-size:20px 20px,100% 100%}
+.ay-karta-linjer{position:absolute;inset:0;width:100%;height:100%}
+.ay-karta-linjer line{stroke-width:2;stroke-dasharray:5 6;opacity:.32}
+.ay-karta-linjer line[data-lage="nyss"]{opacity:.6}
+.ay-karta-linjer line[data-lage="arbetar"]{stroke-dasharray:none;opacity:.9}
+.ay-hub{position:absolute;left:50%;transform:translate(-50%,-50%);width:132px;height:132px;border-radius:50%;
+ display:grid;place-content:center;text-align:center;gap:4px;color:#fff;
+ background:radial-gradient(circle at 38% 28%,#a18cce,#63528d 55%,#29273e);
+ box-shadow:0 0 0 10px color-mix(in srgb,var(--ay-accent-2) 14%,transparent),0 18px 40px -12px rgba(41,39,62,.55)}
+.ay-hub b{font:600 22px/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:2px}
+.ay-hub small{font-size:10.5px;max-width:104px;opacity:.9}
+.ay-hub-arbetar{animation:ay-hub 2.4s ease-in-out infinite}
+@keyframes ay-hub{0%,100%{box-shadow:0 0 0 10px color-mix(in srgb,var(--ay-accent-2) 14%,transparent),0 18px 40px -12px rgba(41,39,62,.55)}
+ 50%{box-shadow:0 0 0 20px color-mix(in srgb,var(--ay-accent-2) 8%,transparent),0 18px 40px -12px rgba(41,39,62,.55)}}
+.ay-noder{list-style:none;margin:0;padding:0}
+.ay-nod{position:absolute;display:flex;align-items:center;gap:10px;white-space:nowrap;max-width:44%;min-width:0}
+.ay-nod-cirkel{position:relative;width:50px;height:50px;flex:none}
+.ay-nod-ikon{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;font:600 19px/1 'Space Grotesk',system-ui,sans-serif;
+ color:var(--nod);background:light-dark(#fff,#22273a);border:2px solid var(--nod);box-shadow:0 6px 16px -6px rgba(20,30,60,.35)}
+.ay-nod[data-lage="vilar"] .ay-nod-ikon{opacity:.55;border-style:dashed}
+.ay-nod[data-lage="nyss"] .ay-nod-ikon{box-shadow:0 0 0 6px color-mix(in srgb,var(--nod) 18%,transparent)}
+.ay-nod-puls{position:absolute;inset:0;border-radius:50%;background:var(--nod);animation:ay-nodpuls 1.8s ease-out infinite}
+@keyframes ay-nodpuls{0%{transform:scale(1);opacity:.5}100%{transform:scale(1.9);opacity:0}}
+.ay-nod-text{display:grid;gap:1px;min-width:0;padding:4px 8px;border-radius:10px;background:light-dark(rgba(255,255,255,.72),rgba(20,24,36,.72));backdrop-filter:blur(4px)}
+.ay-nod-text b,.ay-nod-lage{overflow:hidden;text-overflow:ellipsis}
+.ay-nod-text b{font-size:14px}
+.ay-nod-text>span.dampad,.ay-nod-text small{font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+.ay-nod-lage{font-size:12px;font-weight:600}
+.ay-nod[data-lage="arbetar"] .ay-nod-lage{color:var(--ok)}
+.ay-nod[data-lage="nyss"] .ay-nod-lage{color:var(--ay-accent)}
+.ay-vag{display:inline-flex;gap:2px;align-items:flex-end;height:11px;margin-left:6px;vertical-align:-1px}
+.ay-vag i{display:block;width:3px;height:11px;border-radius:2px;background:currentColor;transform-origin:bottom;animation:ay-vag .9s ease-in-out infinite}
+.ay-vag i:nth-child(2){animation-delay:.2s}.ay-vag i:nth-child(3){animation-delay:.4s}
+@keyframes ay-vag{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+.ay-flod{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:currentColor;
+ box-shadow:0 0 12px 3px currentColor;animation:ay-flod 2.6s linear infinite;pointer-events:none;opacity:0}
+@keyframes ay-flod{0%{left:var(--x1);top:var(--y1);opacity:0}12%{opacity:1}88%{opacity:1}100%{left:var(--x2);top:var(--y2);opacity:0}}
+/* Smal yta (under 1050 px kartbredd): kartan blir en lista, så att ingen text klipps. Navet står överst, noderna i ett
+   rutnät, utan linjer och flöden. Inline-positionerna skrivs över här. */
+#idagModeller{container-type:inline-size}
+@container (max-width:1050px){
+ .ay-karta{height:auto!important;display:grid;gap:14px;padding:16px}
+ .ay-karta-linjer,.ay-flod{display:none}
+ .ay-hub{position:static;transform:none;width:auto;height:auto;border-radius:14px;padding:10px 14px;grid-auto-flow:column;justify-content:start;align-items:baseline;gap:10px}
+ .ay-noder{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+ .ay-nod{position:static;transform:none!important;flex-direction:row!important;text-align:left!important;max-width:none!important;white-space:normal}
+ .ay-nod-text{background:none;backdrop-filter:none;padding:0}
+}
+@media (prefers-reduced-motion:reduce){.ay-live,.ay-hub-arbetar,.ay-nod-puls,.ay-vag i{animation:none!important}.ay-flod{display:none}}
