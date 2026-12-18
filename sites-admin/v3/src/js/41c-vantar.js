@@ -302,22 +302,78 @@ function vantarBild(k,nu=Date.now(),kalla){
 // Rubrikens och menyns siffra: bara "Beslut för dig". Okänd ("?") när beslutskön inte kunde läsas, eller när en annan
 // källa fallerade och antalet är 0 (okänt är aldrig noll), som i vantarAntalVisning.
 function vantarAntalText(b){if(b.kalla)return Number.isInteger(b.antal)?String(b.antal):'?';return b.antalKant===false||(b.komplett===false&&b.antal===0)?'?':String(b.antal);}
+// Klartext för en rad (Tobias 2026-12-18 om Idags beslut: "these are impossible for me to understand"). Samma regler
+// som Beslutsköns kort (41a, Tobias 2026-12-08): rubrik i vardagsord, en mening om varför, vad han gör; ID:n, interna
+// märkningar och utredningstext under Detaljer. Bara läsning: radens data (rubrik, gor, klass) och antalet ändras inte,
+// och originaltexten står alltid oförändrad under Detaljer.
+const VANTAR_ZEUS_FEL=/^(?:Rätta orsaken i Zeus|Utredd \d+ gånger utan resultat)/;
+function vantarKlartext(r){
+ const t=v=>typeof v==='string'?v.trim():'',rub=t(r.rubrik),gor=t(r.gor),stada=v=>(typeof ktStada==='function'?ktStada(v):t(v));
+ const kort=v=>(typeof ktKortTitel==='function'?ktKortTitel(v):stada(v));
+ let m;
+ if(r.kalla==='Drift-ja'){
+  const nr=(/(\d{3})/.exec(rub)||[])[1]||'';
+  return {rubrik:'En färdig ändring i Zeus databas väntar på att slås på'+(nr?' (nr '+nr+')':''),
+   varfor:'Ändringen är granskad och inlagd i koden, men den riktiga databasen ändras först när du säger ja.',
+   gor:'Skriv till Claude: "slå på '+(nr||'…')+'" eller "stryk '+(nr||'…')+'". Claude förbereder tillståndet och du godkänner det med ett klick.'};
+ }
+ if(r.kalla==='PR'&&(m=/^#(\d+)\s*·\s*(.*)$/s.exec(rub))){
+  const titel=typeof ktPrTitel==='function'?ktPrTitel(m[2]):stada(m[2]);
+  return {rubrik:'Godkänn ändring i Zeus – '+(titel||'PR #'+m[1]),varfor:'Ändringen får bara läggas in med ditt ja.',
+   gor:'Öppna ändringen och lägg in den om du godkänner den.'};
+ }
+ if(r.kalla==='Ärende'||r.kalla==='Driftlarm'){
+  const zeusFel=VANTAR_ZEUS_FEL.test(gor);
+  const amne=(m=/^Zeus har stannat:\s*(.*)$/s.exec(rub))?kort(m[1].replace(/\[[^\]]*\]/g,' ').replace(/^\s*IDE\s+/i,'')):'';
+  if(/^Styrningsflagga i Växeln$/i.test(rub))return {rubrik:'En AI-modell stoppade en uppgift och vill att du tittar på det',
+   varfor:'Modellen markerade uppgiften som något som kräver ägarens ögon. Zeus får inte gå förbi ett sådant stopp utan dig.',
+   gor:'Be Claude kontrollera om stoppet var befogat. Claude säger då om du behöver göra något.'};
+  const pre=/^Behöver ägaren \((?:261|335), ([^)]+)\):\s*(.*)$/s.exec(gor);
+  return {rubrik:amne?'Zeus har fastnat på ”'+amne+'”':(stada(rub)||rub),
+   varfor:zeusFel?'Det är ett tekniskt fel i Zeus. Det är Claudes uppgift att rätta det, inte ditt beslut.'
+    :pre?'Zeus utredning säger att det behöver ditt beslut om '+pre[1].trim().toLowerCase()+'.':'',
+   gor:zeusFel?'Inget för dig. Be Claude rätta eller stänga det om det ligger kvar.'
+    :pre?(typeof ktForstaMening==='function'?ktForstaMening(pre[2]):stada(pre[2]))||'Läs underlaget under Detaljer och ta ställning.'
+    :(stada(gor)||'Läs underlaget under Detaljer.')};
+ }
+ return {rubrik:stada(rub)||rub,varfor:'',gor:stada(gor)||gor};
+}
 function vantarRad(r){
- const insyn=r.klass==='hanteras';
+ const insyn=r.klass==='hanteras',k=vantarKlartext(r);
  const lank=l=>{
   const extern=/^https:/.test(l.url);
   return '<a class="'+(l.knapp&&!insyn?'bk-knapp ja':'vantar-lank')+'" href="'+esc(l.url)+'"'+(extern?' target="_blank" rel="noopener noreferrer"':'')+'>'+esc(l.text)+(extern?' ↗':' →')+'</a>';
  };
+ const detaljer='<details class="vantar-detaljer"><summary>Detaljer</summary>'
+  +'<p class="vantar-text">Originaltext: '+esc(r.rubrik||'Utan rubrik')+'</p>'
+  +(r.beskrivning?'<p class="vantar-text">'+esc(r.beskrivning)+'</p>':'')
+  +(r.gor?'<p class="vantar-text">I underlaget står: '+esc(r.gor)+'</p>':'')+'</details>';
  return '<article class="vantar-rad" data-vantar="'+esc(r.id)+'"><div class="vantar-huvud"><span class="chip du">'+esc(r.kalla)+'</span>'
   +(r.niva==='projekt'?'<span class="chip projekt">Projekt'+(r.projekt?' · '+esc(r.projekt):'')+'</span>':'<span class="chip zeus">Zeus</span>')
   +(r.prioritet==='hog'?'<span class="chip hog">Prioritet hög</span>':'')+(r.ejIKallan?'<span class="chip">Inte i källan · räknas inte</span>':r.osaker?'<span class="chip">Kan också stå i kön · räknas inte</span>':'')+'</div>'
-  +'<h3>'+esc(r.rubrik||'Utan rubrik')+'</h3>'
+  +'<h3>'+esc(k.rubrik||r.rubrik||'Utan rubrik')+'</h3>'
   +'<p class="vantar-nar">Väntar sedan '+esc(tid(r.tid)||'okänd tid')+(r.forfaller?' · förfaller '+esc(tid(r.forfaller)):'')+(r.belopp!=null&&r.belopp!==''?' · <span class="num">'+esc(kr(r.belopp))+'</span>':'')+'</p>'
-  +(r.beskrivning?'<p class="vantar-text">'+esc(beslutSammanfattning(r.beskrivning)?.kort||r.beskrivning)+'</p>':'')
-  +(insyn?'<p class="vantar-gor"><b>Varför här:</b> '+esc(r.orsak||'')+'</p><p class="vantar-text">I underlaget står: '+esc(r.gor)+'</p>'
-   :'<p class="vantar-gor"><b>Gör så här:</b> '+esc(r.gor)+'</p>')
+  +(k.varfor?'<p class="vantar-text vantar-varfor">'+esc(k.varfor)+'</p>':'')
+  +(insyn?'<p class="vantar-gor"><b>Varför här:</b> '+esc(r.orsak||'')+'</p>'
+   :'<p class="vantar-gor"><b>Gör så här:</b> '+esc(k.gor||r.gor)+'</p>')
   +(!insyn&&r.ja?'<p class="vid-ja"><b>Ja betyder:</b> '+esc(r.ja)+'</p>':'')+(!insyn&&r.nej?'<p class="vid-nej"><b>Nej betyder:</b> '+esc(r.nej)+'</p>':'')
-  +(r.lankar.length?'<div class="vantar-lankar">'+r.lankar.map(lank).join('')+'</div>':'')+'</article>';
+  +(r.lankar.length?'<div class="vantar-lankar">'+r.lankar.map(lank).join('')+'</div>':'')+detaljer+'</article>';
+}
+// Flera databasändringar som väntar på drift-ja visas som ett kort (antalet ändras inte: varje ändring är ett eget ja).
+function vantarDriftGrupp(rader){
+ const d=rader.filter(r=>r.kalla==='Drift-ja'&&r.klass!=='hanteras');
+ if(d.length<2)return rader.map(vantarRad).join('');
+ const nr=d.map(r=>(/(\d{3})/.exec(String(r.rubrik||''))||[])[1]).filter(Boolean);
+ const forst=d.reduce((m,r)=>vantarTidCmp(r.tid,m)<0?r.tid:m,d[0].tid);
+ const grupp='<article class="vantar-rad" data-vantar="drift-grupp"><div class="vantar-huvud"><span class="chip du">Drift-ja</span><span class="chip zeus">Zeus</span></div>'
+  +'<h3>'+esc(d.length+' färdiga ändringar i Zeus databas väntar på att slås på')+'</h3>'
+  +'<p class="vantar-nar">Väntar sedan '+esc(tid(forst)||'okänd tid')+'</p>'
+  +'<p class="vantar-text vantar-varfor">De är granskade och inlagda i koden, men den riktiga databasen ändras först när du säger ja. Varje ändring räknas som ett eget beslut.</p>'
+  +'<p class="vantar-gor"><b>Gör så här:</b> Be Claude gå igenom dem och rekommendera vilka som ska slås på och vilka som ska strykas. Du svarar sedan ja eller nej för alla på en gång.</p>'
+  +'<details class="vantar-detaljer"><summary>Detaljer</summary><p class="vantar-text">Nummer: '+esc(nr.join(', '))+'</p>'
+  +d.map(r=>'<p class="vantar-text">'+esc(r.rubrik||'')+'. I underlaget står: '+esc(r.gor||'')+'</p>').join('')+'</details></article>';
+ let lagd=false;
+ return rader.map(r=>{if(!d.includes(r))return vantarRad(r);if(lagd)return '';lagd=true;return grupp;}).join('');
 }
 function vantarHtml(b){
  const n=vantarAntalText(b),beslut=b.beslut||[],hanteras=b.hanteras||[];
@@ -327,7 +383,7 @@ function vantarHtml(b){
   +(b.reserv?'<p class="vantar-reserv" role="status"><b>Räknat i sidan, 420 inte i drift.</b> Källan zeus_agarlage finns inte i databasen än, så antalet är sidans egen räkning.</p>':'')
   +(b.agarFel?'<p class="vantar-agarfel" role="alert"><b>Okänt är aldrig noll.</b> '+esc(b.agarFel)+'</p>':'')
   +(b.fel.length?'<ul class="vantar-fel" role="alert">'+b.fel.map(f=>'<li>Läsfel · '+esc(f)+'</li>').join('')+'</ul>':'')+'</section>';
- h+='<section class="vantar-beslut"><h2>Beslut för dig</h2>'+(beslut.length?'<div class="vantar-lista">'+beslut.map(vantarRad).join('')+'</div>'
+ h+='<section class="vantar-beslut"><h2>Beslut för dig</h2>'+(beslut.length?'<div class="vantar-lista">'+vantarDriftGrupp(beslut)+'</div>'
   :'<p class="tom vantar-tom">'+(b.komplett?'Inget väntar på dig just nu.':'Inget beslut hittades i de källor som gick att läsa. Läsfelen står ovan.')+'</p>')+'</section>';
  h+='<details class="kort vantar-hanteras"><summary>Zeus och assistenterna hanterar ('+esc(String(hanteras.length))+')</summary>'
   +'<p class="dampad">Det här är procedur och teknik. Du behöver inte göra något; de visas för insyn.</p>'
