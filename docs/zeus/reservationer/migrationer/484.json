@@ -1,0 +1,8 @@
+{
+  "nummer": 484,
+  "agare": "claude",
+  "gren": "claude/project-thread-od4w7p",
+  "pr": null,
+  "syfte": "Planförslag nekas inte längre för en motivering över 2000 tecken (kortas i en trigger), och en plan vars kort blev misslyckad strandar inte som forslag (sätts till ersatt). Fel som stoppade Lokal pantinsamlings omplanering 2026-12-18.",
+  "status": "reserverad"
+}
