@@ -1,0 +1,16 @@
+{
+  "id": "claude-avklippt-styrflagga-20261218",
+  "vad": "Växeln: en styrflagga som klipptes vid max_tokens direkt efter markören (ingen regel, inget belägg) öppnar inte längre ett ägarärende i textklasser; nästa kandidat prövas. Granska, koda, kontrollprov, las-stor och typat beslut eskalerar som förut. Orsak: falsklarm 18/12 00:25 UTC (rökprovets nattmarkör, förbedömning klassa).",
+  "kedjesteg": "Växeln",
+  "byggare": "claude",
+  "granskare": "fristående granskare på exakt head",
+  "reserv": "codex",
+  "status": "oppen",
+  "skrivomrade": "supabase/functions/vaxel/core.ts, supabase/functions/vaxel/index.ts, supabase/functions/vaxel/styrflagga_klass_test.ts, docs/LESSONS.md, docs/zeus/reservationer/uppdrag/claude-avklippt-styrflagga-20261218.json (ny)",
+  "klart": "Mergad av Tobias (supabase/functions/ är C-listad), Växeln driftsatt från main, nästa avklippta flagga syns som avklippt_styrflagga i zeus_vaxel_log utan ärende.",
+  "beroenden": [],
+  "kraver_tobias": "Ja: merge (C-listad sökväg).",
+  "lage": "Byggs 2026-12-18.",
+  "gren": "claude/avklippt-styrflagga",
+  "pr": null
+}

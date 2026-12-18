@@ -59,6 +59,19 @@ export function injectGovernance(r: VaxelRequest): VaxelRequest {
   return { ...r, request: { ...r.request, system } };
 }
 
+/** En styrflagga som klipptes vid max_tokens innan modellen hann skriva mer än markören och en tom
+ * rubrik (t.ex. "[GOVERNANCE_FLAG]\n\n**Regel:**") saknar regel och belägg och kan inte prövas.
+ * Gränsen är medvetet snäv: inget innehåll alls efter markören när rubrikord och formatering räknats bort.
+ * Har modellen hunnit skriva ett enda ord av regeln räknas flaggan som vanligt. */
+export function avkliptStyrflagga(flag: string, stopReason: string | null | undefined): boolean {
+  if (stopReason !== "max_tokens") return false;
+  const rest = flag.replace(/^\s*\[GOVERNANCE_FLAG\]/, "")
+    .replace(/\*\*|__|#+|[:*\-–—]/g, " ")
+    .replace(/\b(regel|belägg|belagg|rekommendation|rekommenderad eskalering|eskalering)\b/gi, " ")
+    .replace(/\s+/g, " ").trim();
+  return rest.length === 0;
+}
+
 /** Modellers styrvarningar är en separat kontrollsignal, även när rollen
  * normalt svarar med verktygsdata. Vi söker bara efter markören i början av
  * en sträng och journalför hela anropet som en eskalering i Växeln. */

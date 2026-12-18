@@ -47,7 +47,7 @@ import {
   actualCostSek, budgetSkip, cacheFields, callerRole, containsSecret, errorBody, errorStatus, estimateCostSek, fromOpenAIChat, fromOpenAIResponses, openAIHeaders, type Lock, type Byggorder, orderLock, type Utredning, utredningLock,
   keySkipReason, mapDbError, type Nyckelstatus, normalizeProviderUsage, openAIUrl, openAIResponsesUrl, type Price, providerUnavailable, responseBody, type Route,
   avvisatOversattAnrop, kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
-  GOVERNANCE_SHA256, GOVERNANCE_VERSION, governanceFlag, injectGovernance, type PrisSnapshot, filterLasFamiljer, planRoutes, researchAvrakning,
+  GOVERNANCE_SHA256, GOVERNANCE_VERSION, avkliptStyrflagga, governanceFlag, injectGovernance, type PrisSnapshot, filterLasFamiljer, planRoutes, researchAvrakning,
   anropKraverJsonBlock, contentText, struktureratSvarBeslut,
   type ResearchUsage, hoppOrsakKod, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck, kritiskSkrivaProv, kritiskSkrivaToppar, kritiskSkrivaFastPlats,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
@@ -1008,6 +1008,23 @@ Deno.serve(async (req: Request) => {
         kandAvrakning = `beräknad kostnad ${cost.toFixed(4)} kr, tokens in ${(usage.input_tokens ?? 0) +
           (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0)}, ut ${usage.output_tokens ?? 0}`;
         const flag = governanceFlag(svar.content);
+        // 18/12: ett svar som klipptes vid max_tokens direkt efter markören (ingen regel, inget belägg) är ingen
+        // prövbar flagga. I en textklass utan eskaleringskrav bokförs det som ett formfel med egen orsak (utan
+        // markören, så att 472 inte öppnar ett ägarärende) och nästa kandidat prövas. Granskning, kodning,
+        // kontrollprov, las-stor och typat beslut eskalerar som förut: där får en flagga aldrig försvinna.
+        if (flag && avkliptStyrflagga(flag, svar.stop_reason) &&
+            !(recoveryProbe || lasStor || typat || styrflaggaEskalerar(r.klass))) {
+          lastError = `${route.model}: avklippt_styrflagga (svaret klipptes vid max_tokens före regel och belägg)`;
+          await finish(anropId, {
+            status: "fel", kostnad_sek: cost, latency_ms: Date.now() - started,
+            tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
+            tokens_out: usage.output_tokens ?? 0,
+            fel: lastError.slice(0, 500),
+            ...accountingFields,
+          });
+          rejectCandidate(route, "avklippt_styrflagga");
+          continue;
+        }
         if (flag) {
           const escalation = `governance_escalation: ${flag}`;
           await finish(anropId, {

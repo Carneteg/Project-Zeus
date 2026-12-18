@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { STYRFLAGGA_ESKALERAR, styrflaggaEskalerar } from "./selection.ts";
+import { avkliptStyrflagga } from "./core.ts";
 
 // Granskningens rättning (G0-körning 2): en styrflagga i granska, koda-liten eller koda-stor eskalerar direkt (409),
 // så att nästa kandidats godkännande aldrig ersätter flaggan (tyst godkännande). En textklass prövar nästa kandidat.
@@ -29,7 +30,8 @@ type Utfall = { status: number; body: Record<string, unknown>; modeller: string[
 
 /** Första modellen (med kvitto, alltså rankad först) svarar `forsta`; den andra godkänner med ett giltigt JSON-block. */
 async function kor(handler: (req: Request) => Promise<Response>, klass: string, forsta: string,
-                   kraverJson = false, pant?: { events: any[]; gates: number; gammal: boolean }): Promise<Utfall> {
+                   kraverJson = false, pant?: { events: any[]; gates: number; gammal: boolean },
+                   forstaStopp = "end_turn"): Promise<Utfall> {
   const keyEpoch = new Date(Date.now() - 3_600_000).toISOString();
   const modeller: string[] = [];
   const rader: Record<string, unknown>[] = [];
@@ -41,7 +43,7 @@ async function kor(handler: (req: Request) => Promise<Response>, klass: string, 
       const model = JSON.parse(String(init.body)).model as string;
       modeller.push(model);
       const text = model === "claude-flagga" ? forsta : "Godkänt.\n```json\n{\"godkand\": true}\n```";
-      return Response.json({ content: [{ type: "text", text }], stop_reason: "end_turn",
+      return Response.json({ content: [{ type: "text", text }], stop_reason: model === "claude-flagga" ? forstaStopp : "end_turn",
         usage: { input_tokens: 10, output_tokens: 5 } });
     }
     assert(address.startsWith("https://db.invalid/rest/v1/"), "oväntad adress: " + address);
@@ -165,4 +167,49 @@ Deno.test("Pant: sju nekade reserver med gamla grinden, kritisk skriva når topp
   assert.deepEqual(result.modeller, ["claude-godkand"]);
   assert(pant.events.some(e => e.event_type === "modellval" &&
     e.data.hoppade?.[0]?.orsak === "anslutningen väntar på kontrollprov eller avstämning"));
+});
+
+// 18/12: Haikus förbedömning av rökprovets nattmarkör klipptes vid max_tokens direkt efter markören
+// ("[GOVERNANCE_FLAG]\n\n**Regel:**") och öppnade ett ägarärende utan regel eller belägg.
+const AVKLIPPT = "[GOVERNANCE_FLAG]\n\n**Regel:**";
+Deno.test("avklippt styrflagga: bara tom flagga vid max_tokens räknas som avklippt", () => {
+  assert(avkliptStyrflagga(AVKLIPPT, "max_tokens"));
+  assert(avkliptStyrflagga("[GOVERNANCE_FLAG]", "max_tokens"));
+  assert(avkliptStyrflagga("[GOVERNANCE_FLAG] Regel: ", "max_tokens"));
+  assert(!avkliptStyrflagga(AVKLIPPT, "end_turn"), "ett avslutat svar är alltid en flagga");
+  assert(!avkliptStyrflagga(AVKLIPPT, null));
+  assert(!avkliptStyrflagga("[GOVERNANCE_FLAG] Regel: projects.isolation_required", "max_tokens"),
+    "har modellen hunnit skriva regeln gäller flaggan");
+  assert(!avkliptStyrflagga(FLAGGA, "max_tokens"));
+});
+
+Deno.test("avklippt styrflagga: textklass prövar nästa kandidat utan flaggmarkör, eskalerande klasser oförändrade", async (t) => {
+  const handler = await hanterare();
+  for (const klass of ["skriva", "klassa"]) {
+    await t.step(`${klass}: avklippt flagga -> nästa kandidat, raden bär ingen markör`, async () => {
+      const u = await kor(handler, klass, AVKLIPPT, false, undefined, "max_tokens");
+      assert.equal(u.status, 200, JSON.stringify(u.body));
+      assert.deepEqual(u.modeller, ["claude-flagga", "claude-godkand"]);
+      const rad = u.rader.find((r) => r.model === "claude-flagga" && r.status === "fel");
+      assert(rad, JSON.stringify(u.rader));
+      const fel = String(rad!.fel);
+      assert(fel.includes("avklippt_styrflagga"), fel);
+      // 472:s utlösare (zeus_styrflagga_472) matchar dessa två; ingen av dem får stå i raden.
+      assert(!fel.includes("[GOVERNANCE_FLAG]") && !fel.includes("governance_escalation"), fel);
+    });
+  }
+  for (const klass of STYRFLAGGA_ESKALERAR) {
+    await t.step(`${klass}: avklippt flagga eskalerar fortfarande direkt`, async () => {
+      const u = await kor(handler, klass, AVKLIPPT, false, undefined, "max_tokens");
+      assert.equal(u.status, 409, JSON.stringify(u.body));
+      assert.deepEqual(u.modeller, ["claude-flagga"]);
+      assert(String(u.body.meddelande).includes("governance_escalation: [GOVERNANCE_FLAG]"));
+    });
+  }
+  await t.step("skriva: fullständig flagga vid max_tokens är fortfarande en flagga", async () => {
+    const u = await kor(handler, "skriva", FLAGGA, false, undefined, "max_tokens");
+    assert.equal(u.status, 200, JSON.stringify(u.body));
+    const rad = u.rader.find((r) => r.model === "claude-flagga" && r.status === "fel");
+    assert(rad && String(rad.fel).startsWith("governance_escalation: [GOVERNANCE_FLAG]"));
+  });
 });
