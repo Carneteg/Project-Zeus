@@ -99,3 +99,8 @@ select set_config('zeus.drift_ja', '448 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Efterkontroll (Claude, 2026-12-18 08:56 UTC, SELECT i G0)
+
+- `select * from zeus_selftest_forslagsstopp_448()`: 2/2 ok.
+- Samma läsning: `zeus_selftest_planens_repokvitto_383()` 2/2 och `zeus_selftest_gap_steg_446()` 9/9, alltså är 383 och 446 fortfarande gröna efter 448.
