@@ -5,3 +5,7 @@ verify_jwt = false
 # Isolated OIDC spending identity; never accepts the read-only workflow identity.
 [functions.pr-granskare]
 verify_jwt = false
+
+# Opaque per-grant capability is validated by the SQL ledger; no visitor JWT.
+[functions.kommunradar-budget]
+verify_jwt = false
