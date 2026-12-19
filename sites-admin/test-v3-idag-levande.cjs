@@ -13,7 +13,7 @@ const ctx = { createClient: () => ({ auth: { getSession: async () => ({ data: { 
   window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: () => true, fetch: async () => ({ ok: false }),
   URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
 vm.createContext(ctx);
-vm.runInContext(kod + ';this.ofLage=ofLage;this.modeller=idagModeller;this.modellerHtml=idagModellerHtml;this.handerHtml=idagHanderHtml;', ctx);
+vm.runInContext(kod + ';this.ofLage=ofLage;this.modeller=idagModeller;this.modellerHtml=idagModellerHtml;this.handerHtml=idagHanderHtml;this.pos=idagKartaPos;', ctx);
 
 const NU = Date.parse('2026-12-14T12:00:00Z');
 const iso = minFore => new Date(NU - minFore * 60000).toISOString();
@@ -92,4 +92,9 @@ assert.match(fem, /class="ay-karta ay-karta-tat"/);
 const css = html;
 assert.match(css, /@container \(max-width:1050px\)\{\n \.ay-karta\.ay-karta-tat\{/, 'tät karta blir lista under 1050 px');
 assert.match(css, /@container \(max-width:820px\)\{\n \.ay-karta\.ay-karta-glest\{/, 'gles karta blir lista under 820 px');
+// En gles karta står bredvid sidokorten och är smalare: sidonoderna står 17 % från mitten i stället för 28 %, så att
+// texten får plats (granskningen av #1664). Höger nod av fyra: x = 50 + 17; av fem (tät) ligger den första till höger på 28 %.
+assert.strictEqual(ctx.pos(1, 4).x, 67);
+assert.strictEqual(ctx.pos(3, 4).x, 33);
+assert.strictEqual(ctx.pos(1, 5).x, +(50 + 28 * Math.cos(-Math.PI / 2 + 2 * Math.PI / 5)).toFixed(2));
 console.log('test-v3-idag-levande: OK');

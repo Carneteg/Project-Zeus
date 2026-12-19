@@ -16784,9 +16784,11 @@ function idagModeller(rader,nu=Date.now()){
 // flöden längs linjen in till Zeus; aktiv nyss har en stilla ring; vilar är dämpad. Varje nod säger läget och när
 // modellen senast var aktiv. Positionerna räknas fram ur antalet modeller (x i procent, y i px av kartans höjd).
 const IDAG_KARTA_H=440,IDAG_KARTA_GLES=4;
+// En gles karta (högst fyra modeller) står bredvid Pågår nu och Kostnad i dag och är smalare; sidonoderna flyttas då
+// närmare Zeus (17 % i stället för 28 %) så att deras text får plats utan att kortas (granskningen av #1664).
 function idagKartaPos(i,n){
- const v=-Math.PI/2+(2*Math.PI*i)/Math.max(n,1);
- return {x:+(50+28*Math.cos(v)).toFixed(2),y:Math.round(IDAG_KARTA_H/2+(IDAG_KARTA_H/2-58)*Math.sin(v))};
+ const v=-Math.PI/2+(2*Math.PI*i)/Math.max(n,1),rx=n<=IDAG_KARTA_GLES?17:28;
+ return {x:+(50+rx*Math.cos(v)).toFixed(2),y:Math.round(IDAG_KARTA_H/2+(IDAG_KARTA_H/2-58)*Math.sin(v))};
 }
 function idagModellerHtml(rader){
  let h='<section class="kort idag-del" id="idagModeller" aria-labelledby="idagModellerRubrik"><div class="ay-karta-huvud"><h2 id="idagModellerRubrik">Modellerna just nu</h2>'
