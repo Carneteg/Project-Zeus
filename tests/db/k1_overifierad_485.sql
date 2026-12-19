@@ -24,14 +24,32 @@ begin
   end if;
 end $$;
 rollback to mutation;
--- En senare migration (486) kan definiera om en av 485:s funktioner. Då stoppar 485:s återställning på sin spärr
--- ("485: senare ändring i ..."), och den ordningen är senare migrations sak. Varvet återställning–ominstallation
--- provas därför bara när 485 är sist på alla sina funktioner (som i X7 på #1666).
+-- En senare migration (486) kan definiera om en av 485:s funktioner. Då ska 485:s återställning stoppa på sin spärr
+-- utan att ändra något (negativt prov). Sedan rullas 486 tillbaka, varvet för 485 körs, och 486 installeras igen.
 select exists(select from zeus_kalla_485 k
                where md5(pg_get_functiondef(('public.' || k.fn)::regprocedure)) <> k.efter) as senare_485 \gset
 \if :senare_485
-\echo '485: en senare migration äger en av 485:s funktioner; återställningsvarvet hoppas över'
+savepoint sparr;
+\set ON_ERROR_ROLLBACK on
+\set ON_ERROR_STOP 0
+\ir ../../supabase/rollback/485_k1_overifierad.sql
+\set ON_ERROR_STOP 1
+\set ON_ERROR_ROLLBACK off
+select :'LAST_ERROR_MESSAGE' like '485: senare ändring i %' as stoppad_485 \gset
+rollback to sparr;
+\if :stoppad_485
 \else
+do $$ begin raise exception '485: återställningen stoppade inte fast en senare migration ändrat funktionen'; end $$;
+\endif
+\ir ../../supabase/rollback/486_kommersiell_analys.sql
+do $$
+begin
+  if exists(select from zeus_kalla_485 k
+             where md5(pg_get_functiondef(('public.' || k.fn)::regprocedure)) <> k.efter) then
+    raise exception '485: en annan senare migration än 486 äger en av 485:s funktioner; rätta provet';
+  end if;
+end $$;
+\endif
 \ir ../../supabase/rollback/485_k1_overifierad.sql
 do $$
 begin
@@ -49,6 +67,15 @@ do $$
 begin
   if (select count(*) from zeus_selftest_k1_overifierad_485() where ok) <> 12 then
     raise exception '485: ominstallationen föll';
+  end if;
+end $$;
+\if :senare_485
+\ir ../../supabase/migrations/486_kommersiell_analys.sql
+do $$
+begin
+  if zeus_produktforslag_rollpaket_433() not like '%Kommersiell analys före byggbeslut%'
+     or zeus_produktforslag_rollpaket_433() not like '%overifierad%' then
+    raise exception '485: 486 gick inte att installera igen efter varvet';
   end if;
 end $$;
 \endif
