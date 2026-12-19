@@ -34,23 +34,26 @@ create temp table fore487 as select pg_get_functiondef(oid) def, proowner, proac
 -- Temporära relationer med samma namn får inte skugga de riktiga public-objekten.
 create temp table board_revenue (like public.board_revenue);
 insert into pg_temp.board_revenue values ('00000000-0000-4000-8000-000000000001',now(),'stripe:cs_live_SHADOW',999,'verifierad');
+create temp table zeus_projekt_drift (like public.zeus_projekt_drift);
+create temp table zeus_projekt_besok_7d (like public.zeus_projekt_besok_7d);
+create temp table agent_reports (like public.agent_reports including indexes);
 do $test$
 declare s text; t text;
 begin
   perform zeus_projektrapport_skriv(current_date);
-  select content into strict t from agent_reports;
+  select content into strict t from public.agent_reports;
   if t not like '%utskickskontroller senaste 7 dagarna: 1.%3 sidvisningar%med leveranskvitto 1, provmärkta utan kvitto 1, övriga oklassificerade 1.%leverantörs-id senaste 7 dagarna 0.%'
     then raise exception 'Fel uppdelning %', t; end if;
   if t not like '%hela perioden 0 kr. Testköp exkluderade 1.%Förslag: stoppa%' then
     raise exception 'Testköpet påverkade resultatet'; end if;
   insert into public.board_revenue select id,now(),'stripe:cs_live_A',19,'verifierad' from board_projects;
   perform zeus_projektrapport_skriv(current_date);
-  select content into strict t from agent_reports;
+  select content into strict t from public.agent_reports;
   if t not like '%hela perioden 19 kr. Testköp exkluderade 1.%' or t like '%Förslag: stoppa%' then
     raise exception 'Test och skarpt blandades'; end if;
   insert into public.board_revenue select id,now(),'stripe:aterbetalning:ch_A',-19,'verifierad' from board_projects;
   perform zeus_projektrapport_skriv(current_date);
-  select content into strict t from agent_reports;
+  select content into strict t from public.agent_reports;
   if t not like '%Övriga rader att stämma av 1.%' or t like '%Förslag: stoppa%' then
     raise exception 'Återbetalning kräver avstämning'; end if;
 end $test$;
