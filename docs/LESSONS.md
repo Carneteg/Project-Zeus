@@ -1457,6 +1457,14 @@ Förbedömningen (klass `klassa`, Haiku) av rökprovets nattmarkör nådde max_t
 
 Överlämningsvakten 476 skapar kortet "Överlämning behöver ditt beslut" med förklaringen "Ärende <id>" och Ja/Nej "Följ upp manuellt."/"Arbetet väntar." Tobias: "det här säger mig inget alls". Fyra kort kom samtidigt när 476 sattes i drift, alla för Codex utkast som stått still sedan 14–16 dec, och inget läser svaret. Regel: ett kort till ägaren ska säga vilken ändring det gäller och vad svaret faktiskt gör. När databasens text inte kan ändras (vakter matchar på den) läser klienten underlaget (här zeus_arende och zeus_agent_pr) och skriver klartexten, och klartexten får aldrig lova mer än vid_ja.
 
+## 2026-12-19 – Kör merge-vaktens C-kontroll före varje merge, inte efter (#1668)
+
+K1 del 2 ändrade `cloud/projektpr.py`, som står på C-listan (automerge) i `scripts/merge_vakt.py`. PR:en mergades efter GODKÄNN och grön CI men utan Tobias uttryckliga ja; "rätta k1" i AGARBESLUT gällde bara 485. Merge-vaktens ärende stängdes också för tidigt, och ett löst ärende går inte att öppna igen. Tobias gav ja i efterhand (Zeus-private #13). Regel: kör `merge_vakt.c_orsak(fil)` för varje fil i PR:en innan merge, och läs ärendets `beskrivning` innan det stängs.
+
+## 2026-12-19 – Ett återställningsprov måste tåla senare migrationer på samma funktion (#1673)
+
+485:s X7-prov körde 485:s återställning i en bas med alla migrationer. När 486 skrev om `zeus_produktforslag_rollpaket_433()` stoppade återställningen på sin egen spärr ("485: senare ändring i ..."), och slut-2 blev rött för alla PR:er. Att hoppa över varvet lämnar återställningen oprövad för gott (UNDERKÄNN). Rätt: ett negativt prov att spärren stoppar (savepoint, `\set ON_ERROR_ROLLBACK on`, `:LAST_ERROR_MESSAGE`), rulla tillbaka den senare migrationen, kör varvet och installera den senare migrationen igen.
+
 ## 2026-12-19 – En avklippt styrflagga utan belägg är ingen flagga
 
 Natten efter rättningen i #1658 kom samma falsklarm igen: Haikus förbedömning (klassa, 1 000 tokens) av rökprovets nattmarkör hann skriva en regel om budgettak och köp men klipptes vid max_tokens före belägget. #1658 krävde bara att något ord utöver rubrikerna fanns, så flaggan gick igenom. Regeln är nu: vid max_tokens gäller en flagga i en textklass bara om den har ett belägg med innehåll. Annars prövas nästa kandidat, som ser samma underlag och flaggar igen om avvikelsen är verklig. Eskalerande klasser (granska, koda) och avslutade svar är oförändrade. Lärdom: pröva en rättning mot hur svaret klipps i nästa körning, inte bara mot det fall som syntes.
