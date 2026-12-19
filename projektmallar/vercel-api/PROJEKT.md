@@ -32,3 +32,6 @@ Ordagranna citat ur AGARBESLUT; *tolkning* är märkt.
 
 - **Mål:** <resultat, tidsgräns och källa>
 - **Klart när:** <mätbara villkor>
+
+### Ägarens klassning och mål
+Projektklass prov. Intäktsmodell (intakt_modell) prov_saljs_ej. Primärt mått är godkända publiceringsprov, mål 100 %. För intakt anger ägaren abonnemang, annons, transaktion eller medlemmar_exit samt mått och mål i mandatet. Synka med mandatet innan försäljning.

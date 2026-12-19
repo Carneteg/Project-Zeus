@@ -1572,6 +1572,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,t
 .vantar-agarfel{margin:10px 0 0;padding:10px 12px;border:1px solid var(--fel);border-radius:var(--radie-s);color:var(--fel);font-size:14px}
 .vantar-beslut{margin-top:20px}.vantar-beslut h2{font-size:15px;margin:0 0 4px}.vantar-tom{margin:8px 0 0}
 .vantar-hanteras{margin-top:24px}.vantar-hanteras summary{cursor:pointer;font-weight:600}.vantar-hanteras .vantar-rad{border-left-color:var(--kant)}
+.vantar-detaljer{margin-top:10px;font-size:13px}.vantar-detaljer summary{cursor:pointer;color:var(--dampad)}
 </style>
 <style id="v3-projekt-rail">/* Vänsterkolumn (#1091). Tobias 2026-11-26: "Smal ikonrad (Rekommenderas)".
    Zeus: ihopfälld ~56 px i flödet via .innehall padding-left (ingen .app-offset, rör aldrig .topp)
@@ -1906,7 +1907,6 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .pr-huvud{position:relative;background:var(--ay-glas);border-color:var(--ay-glas-kant);border-radius:18px;box-shadow:var(--ay-skugga),var(--ay-skugga-2)}
 .pr-huvud .produkt-plats{position:absolute;top:24px;right:20px}
 .pr-huvud:has(.produkt-plats .produkt-knapp) .pr-huvud-kropp h2{padding-right:190px}
-.idag-projekt .produkt-plats{margin-left:8px}
 .produkt-dialog{width:min(720px,calc(100vw - 32px));border:1px solid var(--ay-glas-kant);border-radius:20px;padding:24px 26px;
  background:var(--yta);color:var(--text);box-shadow:0 30px 80px -20px rgba(20,24,60,.45)}
 .produkt-dialog::backdrop{background:rgba(15,20,40,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -1918,12 +1918,17 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .produkt-dialog .produkt-stang{float:right;background:var(--yta-2);color:var(--text);border:1px solid var(--kant);box-shadow:none}
 
 /* Steg 2: en sidomeny med Zeus-nivån och projekten som träd (69-meny-trad.js). Den separata projektkolumnen
-   (#1091) döljs; innehållet får hela bredden till höger om menyn. På 1920 px: 1920 − 260 − 2×28 = 1604 ≥ 1600. */
-@media (min-width:1001px){
- :root{--sidobredd:260px}
- .projekt-rail{display:none!important}
+   (#1091) döljs; innehållet får hela bredden till höger om menyn. På 1920 px: 1920 − 260 − 2×28 = 1604 ≥ 1600.
+   Steg 3 (granskningen av #1580): kolumnen döljs på alla bredder, annars syns projekten två gånger mellan 761 och
+   1000 px och under menyn på mobil. */
+.projekt-rail{display:none!important}
+@media (min-width:761px){
  body.pr-rail-visa:not(.pr-rail-skjut):not(.pr-rail-opp) #innehall,body.pr-rail-visa #innehall,body.pr-rail-skjut #innehall{padding-left:28px}
  body.pr-rail-skjut .app{padding-left:var(--sidobredd)}
+}
+@media (max-width:760px){body.pr-rail-skjut .app{padding-left:0}}
+@media (min-width:1001px){
+ :root{--sidobredd:260px}
  .innehall,.innehall:has(#ckSkal.ck-modern){padding-left:28px;padding-right:28px}
 }
 .sidofalt{padding:28px 14px 18px}
@@ -1945,6 +1950,106 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .meny-trad-under a[aria-current]{color:var(--text);font-weight:600;background:light-dark(rgba(255,255,255,.8),rgba(142,162,255,.1))}
 .meny-trad-under .produkt-plats{margin-top:6px}
 .meny-trad-under .produkt-knapp{min-height:32px;font-size:12.5px}
+
+/* Steg 3: Idag som i mockupen (66-idag.js). Inkorgen och Händer nu bredvid varandra, modellerna med puls,
+   projekten som kort. Pulsen stängs av med prefers-reduced-motion (cockpitens rörelseval gäller bara cockpit). */
+.idag{display:grid;gap:18px}
+.idag>.idag-del,.ay-rad>.idag-del{margin:0}
+.ay-rad{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:1000px){.ay-rad{grid-template-columns:1fr}}
+.ay-flode{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.ay-flode li{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start}
+.ay-flode li>span:last-child{display:grid;gap:2px;min-width:0}
+.ay-flode b{font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
+.ay-flode small{font-size:11.5px}
+.ay-flode-prick{width:9px;height:9px;margin-top:5px;border-radius:50%;background:var(--ay-accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--ay-accent) 16%,transparent)}
+.ay-flode-prick[data-niva="projekt"]{background:var(--ay-accent-2);box-shadow:0 0 0 4px color-mix(in srgb,var(--ay-accent-2) 16%,transparent)}
+.idag-projekt{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.idag-projekt>li{display:grid;gap:8px;align-content:start;padding:16px 18px;border-radius:16px;
+ background:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.04));border:1px solid var(--ay-glas-kant);box-shadow:var(--ay-skugga-2)}
+.idag-projekt .idag-projekt-namn{font-size:15px;text-decoration:none;color:var(--text)}
+.idag-projekt .idag-projekt-namn:hover{color:var(--ay-accent)}
+.idag-projekt .produkt-plats{margin-left:0}
+
+/* Steg 4: områdessidorna (Projekt, Ekonomi, Teknik, Idéer) i samma lugna stil som Idag. Rubriken står redan i
+   sidhuvudet, så områdets egen h1 finns kvar för skärmläsare men syns inte två gånger. Flikarna blir en mjuk
+   segmentrad, talen och korten glasytor, och "Detaljer" skiljs med luft i stället för streckad linje. */
+.of-huvud h1{position:absolute;width:1px;height:1px;padding:0;margin:-1px;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+.of-huvud p{color:var(--dampad);font-size:14px}
+.of-flikar{display:inline-flex;gap:4px;padding:5px;border-radius:14px;background:var(--ay-glas);border:1px solid var(--ay-glas-kant);box-shadow:var(--ay-skugga-2)}
+.of-flik{min-height:44px;padding:6px 16px;border:0;border-radius:10px;background:transparent;color:var(--dampad);font-size:13px;font-weight:600;text-decoration:none}
+.of-flik:hover{background:color-mix(in srgb,var(--ay-accent) 8%,transparent);color:var(--text);text-decoration:none}
+/* Vald flik: accentfärgad text och en accentlinje under (minst 3:1 mot raden), inte bara en ljusare yta. */
+.of-flik[aria-current="page"]{background:light-dark(#ffffff,rgba(142,162,255,.16));color:var(--ay-accent);text-decoration:none;box-shadow:inset 0 -3px 0 var(--ay-accent),var(--ay-skugga)}
+.of-lage>h2,.of-funktioner>h2,.of-senaste>h2,.of-under>h2{font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--dampad);margin:0 0 12px}
+.of-lage .of-varning ul{margin:0;padding-left:16px}
+.of-lage .of-varning{margin:0 0 12px;padding:12px 16px;border-radius:12px;border:1px solid var(--du);border-left-width:4px;background:color-mix(in srgb,var(--du) 12%,transparent)}
+.of-matt-rad{margin-top:0}
+.of-matt,.of-kort,.of-byggkort,.of-rm-kol{background:var(--ay-glas);border:1px solid var(--ay-glas-kant);border-radius:16px;box-shadow:var(--ay-skugga-2)}
+.of-matt strong{font-size:24px;letter-spacing:-.4px}
+.of-senaste li{border-top:0;border-bottom:1px solid color-mix(in srgb,var(--kant) 60%,transparent)}
+.of-under{border-top:0;padding-top:8px;margin-top:30px}
+@media(max-width:600px){.of-flikar{display:grid}}
+.of-kort p,.of-kort h3{overflow-wrap:anywhere}
+
+/* Kartan på Idag (Tobias 2026-12-18, mockup v7 "Agenterna just nu"): modellerna i en cirkel runt Zeus, puls och flöden
+   när en modell arbetar. Rörelsen stängs av med prefers-reduced-motion. */
+.ay-karta-huvud{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ay-karta-huvud>span{font-size:12px;display:inline-flex;align-items:center;gap:6px}
+.ay-live{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block;animation:ay-puls 1.6s ease-out infinite}
+.ay-karta{position:relative;margin-top:12px;border-radius:16px;overflow:hidden;border:1px solid var(--ay-glas-kant);
+ background-color:light-dark(rgba(240,244,255,.75),rgba(18,22,34,.6));
+ background-image:radial-gradient(light-dark(rgba(64,92,132,.16),rgba(255,255,255,.07)) 1px,transparent 1px),
+  radial-gradient(420px 260px at 50% 50%,color-mix(in srgb,var(--ay-accent-2) 14%,transparent),transparent 70%);
+ background-size:20px 20px,100% 100%}
+.ay-karta-linjer{position:absolute;inset:0;width:100%;height:100%}
+.ay-karta-linjer line{stroke-width:2;stroke-dasharray:5 6;opacity:.32}
+.ay-karta-linjer line[data-lage="nyss"]{opacity:.6}
+.ay-karta-linjer line[data-lage="arbetar"]{stroke-dasharray:none;opacity:.9}
+.ay-hub{position:absolute;left:50%;transform:translate(-50%,-50%);width:132px;height:132px;border-radius:50%;
+ display:grid;place-content:center;text-align:center;gap:4px;color:#fff;
+ background:radial-gradient(circle at 38% 28%,#a18cce,#63528d 55%,#29273e);
+ box-shadow:0 0 0 10px color-mix(in srgb,var(--ay-accent-2) 14%,transparent),0 18px 40px -12px rgba(41,39,62,.55)}
+.ay-hub b{font:600 22px/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:2px}
+.ay-hub small{font-size:10.5px;max-width:104px;opacity:.9}
+.ay-hub-arbetar{animation:ay-hub 2.4s ease-in-out infinite}
+@keyframes ay-hub{0%,100%{box-shadow:0 0 0 10px color-mix(in srgb,var(--ay-accent-2) 14%,transparent),0 18px 40px -12px rgba(41,39,62,.55)}
+ 50%{box-shadow:0 0 0 20px color-mix(in srgb,var(--ay-accent-2) 8%,transparent),0 18px 40px -12px rgba(41,39,62,.55)}}
+.ay-noder{list-style:none;margin:0;padding:0}
+.ay-nod{position:absolute;display:flex;align-items:center;gap:10px;white-space:nowrap;max-width:44%;min-width:0}
+.ay-nod-cirkel{position:relative;width:50px;height:50px;flex:none}
+.ay-nod-ikon{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;font:600 19px/1 'Space Grotesk',system-ui,sans-serif;
+ color:var(--nod);background:light-dark(#fff,#22273a);border:2px solid var(--nod);box-shadow:0 6px 16px -6px rgba(20,30,60,.35)}
+.ay-nod[data-lage="vilar"] .ay-nod-ikon{opacity:.55;border-style:dashed}
+.ay-nod[data-lage="nyss"] .ay-nod-ikon{box-shadow:0 0 0 6px color-mix(in srgb,var(--nod) 18%,transparent)}
+.ay-nod-puls{position:absolute;inset:0;border-radius:50%;background:var(--nod);animation:ay-nodpuls 1.8s ease-out infinite}
+@keyframes ay-nodpuls{0%{transform:scale(1);opacity:.5}100%{transform:scale(1.9);opacity:0}}
+.ay-nod-text{display:grid;gap:1px;min-width:0;padding:4px 8px;border-radius:10px;background:light-dark(rgba(255,255,255,.72),rgba(20,24,36,.72));backdrop-filter:blur(4px)}
+.ay-nod-text b,.ay-nod-lage{overflow:hidden;text-overflow:ellipsis}
+.ay-nod-text b{font-size:14px}
+.ay-nod-text>span.dampad,.ay-nod-text small{font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+.ay-nod-lage{font-size:12px;font-weight:600}
+.ay-nod[data-lage="arbetar"] .ay-nod-lage{color:var(--ok)}
+.ay-nod[data-lage="nyss"] .ay-nod-lage{color:var(--ay-accent)}
+.ay-vag{display:inline-flex;gap:2px;align-items:flex-end;height:11px;margin-left:6px;vertical-align:-1px}
+.ay-vag i{display:block;width:3px;height:11px;border-radius:2px;background:currentColor;transform-origin:bottom;animation:ay-vag .9s ease-in-out infinite}
+.ay-vag i:nth-child(2){animation-delay:.2s}.ay-vag i:nth-child(3){animation-delay:.4s}
+@keyframes ay-vag{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+.ay-flod{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:currentColor;
+ box-shadow:0 0 12px 3px currentColor;animation:ay-flod 2.6s linear infinite;pointer-events:none;opacity:0}
+@keyframes ay-flod{0%{left:var(--x1);top:var(--y1);opacity:0}12%{opacity:1}88%{opacity:1}100%{left:var(--x2);top:var(--y2);opacity:0}}
+/* Smal yta (under 1050 px kartbredd): kartan blir en lista, så att ingen text klipps. Navet står överst, noderna i ett
+   rutnät, utan linjer och flöden. Inline-positionerna skrivs över här. */
+#idagModeller{container-type:inline-size}
+@container (max-width:1050px){
+ .ay-karta{height:auto!important;display:grid;gap:14px;padding:16px}
+ .ay-karta-linjer,.ay-flod{display:none}
+ .ay-hub{position:static;transform:none;width:auto;height:auto;border-radius:14px;padding:10px 14px;grid-auto-flow:column;justify-content:start;align-items:baseline;gap:10px}
+ .ay-noder{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+ .ay-nod{position:static;transform:none!important;flex-direction:row!important;text-align:left!important;max-width:none!important;white-space:normal}
+ .ay-nod-text{background:none;backdrop-filter:none;padding:0}
+}
+@media (prefers-reduced-motion:reduce){.ay-live,.ay-hub-arbetar,.ay-nod-puls,.ay-vag i{animation:none!important}.ay-flod{display:none}}
 </style>
 </head>
 <body>
@@ -2247,7 +2352,9 @@ function tolkaHash(hash){
 }
 let valtProjekt=null;
 function ruttHref(r,projekt){return '#'+(r.cell?(projekt?'projekt/'+projekt+'/'+r.id.split('/')[1]:'portfolj'):r.id==='projektsida'&&projekt?'projektsida/'+projekt:r.id);}
-// Fyra val i menyn (fas 2+3): Idag, Projekt, Ekonomi och Teknik. Alla gamla adresser finns kvar och hör till ett av dem.
+// Fem val i menyn: Idag, Zeus live, Projekt, Ekonomi och Teknik (fas 2+3 hade fyra; Tobias 2026-12-18 hittade inte
+// cirkeldiagrammet, så Zeus live (#cockpit) fick ett eget val). Alla gamla adresser finns kvar och hör till ett av dem;
+// Zeus live behåller Teknikens undermeny men är det markerade valet.
 const MENY_IDAG=['idag','vantar','beslut','hem','karta'];
 // Teknik: Zeus egna vyer och de tre sammanslagna områdena. Ordningen är undermenyns.
 const MENY_TEKNIK=['teknik','cockpit','zeus','vakter','bygge-moln','granskning-pr','roadmap-byggare','zeus/vaxeln','zeus/utveckling',
@@ -2272,10 +2379,10 @@ function menyProjektFlikar(aktiv,pid){
 function ritaMeny(aktiv){
  const omrade=menyOmrade(aktiv);
  // Idag bär antalet beslut som väntar på dig (källan zeus_agarlage, 37-agarlage.js; 41c-vantar.js ritar det).
- const lank=(id,namn,ikon,farg)=>'<a class="niva-'+RUTT[id].niva+' meny-val '+farg+(omrade===id?' aktiv-grupp':'')+'" href="#'+id+'"'+(aktiv.id===id?' aria-current="page"':'')+'><span class="meny-ikon" aria-hidden="true">'+ikon+'</span><span>'+namn+'</span>'+(id==='idag'&&typeof vantarAntalHtml==='function'?vantarAntalHtml():'')+'</a>';
+ const lank=(id,namn,ikon,farg)=>'<a class="niva-'+RUTT[id].niva+' meny-val '+farg+((aktiv.id==='cockpit'?id==='cockpit':omrade===id)?' aktiv-grupp':'')+'" href="#'+id+'"'+(aktiv.id===id?' aria-current="page"':'')+'><span class="meny-ikon" aria-hidden="true">'+ikon+'</span><span>'+namn+'</span>'+(id==='idag'&&typeof vantarAntalHtml==='function'?vantarAntalHtml():'')+'</a>';
  // Arbetsytan (steg 2, Tobias 2026-12-14): Zeus-nivån överst och projekten som träd under (69-meny-trad.js).
  $('meny').innerHTML='<p class="meny-rubrik arbetsyta">Zeus · hela portföljen</p><div class="meny-primar">'
-  +lank('idag','Idag','⚑','orange')+lank('portfolj','Projekt','▦','gron')+lank('ekonomi','Ekonomi','↗','cyan')+lank('teknik','Teknik','⚙','violett')+'</div>'
+  +lank('idag','Idag','⚑','orange')+lank('cockpit','Zeus live','◉','violett')+lank('portfolj','Projekt','▦','gron')+lank('ekonomi','Ekonomi','↗','cyan')+lank('teknik','Teknik','⚙','violett')+'</div>'
   +'<p class="meny-rubrik meny-trad-rubrik">Projekt</p><div id="menyProjekt" class="meny-trad"></div>';
  if(typeof menyTradRita==='function')menyTradRita(aktiv);
  const sekundar=$('sekunderMeny');
@@ -3224,6 +3331,7 @@ const STANNA_ORSAK='Ägaren stannar efter denna del (beslutskön).';
 async function lasStannaIds(ko){
  const ids=ko.filter(r=>r.kalla==='agarbeslut').map(r=>r.id);
  const {rader,fel}=await lasAgarbeslutRaderFel(ids);
+ if(!fel)await ktLasOverlamning(rader);
  const lasta=new Set(fel?[]:rader.map(a=>a.id));
  const olast=new Set(ids.filter(id=>!lasta.has(id)));
  const ko2=new Map(ko.map(r=>[r.id,r]));
@@ -3563,7 +3671,7 @@ const KT_PR_PREFIX=[[/^(?:AGARBESLUT|Ägarbeslut|Styrfiler|Styrförtydligande)\b
 function ktPrTitel(t){
  let s=kt(t);
  for(const [re,ny] of KT_PR_PREFIX)if(re.test(s)){s=s.replace(re,ny);return ktStada(s.replace(/\s*\(\d{3}(?:[,\s–-]+\d{3})*\)\s*$/,''));}
- s=s.replace(/^(?:[A-ZÅÄÖ]{1,3}\d+[a-z]?|\d{3})(?:\s+steg\s+\d+)?\s*[:—–-]\s*/,'');
+ s=s.replace(/^(?:[A-ZÅÄÖ]{1,3}\d+[a-z]?|\d{3})(?:\s+steg\s+\d+)?\s*[:·—–-]\s*/,'');
  return ktStada(s.replace(/\s*\(\d{3}(?:[,\s–-]+\d{3})*\)\s*$/,''));
 }
 const ktKr=v=>{const n=Number(String(v).replace(',','.'));return Number.isFinite(n)?n.toLocaleString('sv-SE',{maximumFractionDigits:2})+' kr':v+' kr';};
@@ -3572,6 +3680,9 @@ function ktDetaljer(r,a){
  const ut=[],sett=new Set(),add=(l,v,href)=>{const k=l+'|'+v;if(v&&!sett.has(k)){sett.add(k);ut.push({l,v,href:href||''});}};
  const allt=[r&&r.rubrik,a&&a.rubrik,a&&a.forklaring,r&&r.beskrivning,a&&a.vid_ja,a&&a.vid_nej,a&&a.rekommendation,a&&a.bunt].map(kt).join('\n');
  if(a&&Number.isInteger(a.pr_nummer))add('PR-nummer','#'+a.pr_nummer);
+ const o=a&&a._overlamning;
+ if(o&&o.pr){add('PR-nummer','#'+o.pr);const u='https://github.com/Carneteg/project-zeus/pull/'+o.pr;add('Ändringen på GitHub',u,u);}
+ if(o&&o.gren)add('Gren',o.gren);
  for(const m of allt.matchAll(/(?:^|[^\w&])#(\d{2,5})\b/g))add('PR-nummer','#'+m[1]);
  for(const m of allt.matchAll(/(Ärende|Order|Uppdrag)\s+([0-9a-f]{8}-[0-9a-f-]{27})/gi))add(m[1][0].toUpperCase()+m[1].slice(1).toLowerCase(),m[2]);
  for(const m of allt.matchAll(/Exakt kodversion:\s*([0-9a-f]{7,40})/gi))add('Kodversion',m[1]);
@@ -3583,12 +3694,45 @@ function ktDetaljer(r,a){
  }
  return ut;
 }
+// Vem som skrev en överlämning (476:s skrivare_476).
+const KT_SKRIVARE={codex:['Codex','Codex'],claude:['Claude','Claudes'],om:['Driftansvarig','Driftansvariges']};
+// "14 dec" ur en tidsstämpel, eller tomt.
+function ktDag(t){const d=Date.parse(t||'');return Number.isFinite(d)?'den '+new Date(d).toLocaleDateString('sv-SE',{day:'numeric',month:'short',timeZone:'Europe/Stockholm'}).replace('.',''):'';}
+// 476:s kort pekar bara på ett ärende. Läs ärendets PR, gren, skrivare och senaste rörelse, och PR-titeln ur
+// zeus_agent_pr, med ägarens session (RLS is_admin). Går det inte att läsa blir kortet ändå begripligt, bara utan titel.
+async function ktLasOverlamning(rader){
+ const ref=new Map();
+ for(const a of rader||[]){const m=/^overlamning476:([0-9a-f-]{36})$/i.exec(kt(a&&a.bunt));if(m)ref.set(a.id,m[1]);}
+ if(!ref.size)return;
+ try{
+  const {data:ar,error}=await sb.from('zeus_arende').select('id,rubrik,pr_nummer,gren_476,skrivare_476,senast_sedd_at').in('id',[...new Set(ref.values())]);
+  if(error||!Array.isArray(ar))return;
+  const prs=[...new Set(ar.map(x=>x.pr_nummer).filter(Number.isInteger))];let titlar=new Map();
+  if(prs.length){const {data:pr}=await sb.from('zeus_agent_pr').select('pr_nummer,titel').in('pr_nummer',prs);if(Array.isArray(pr))titlar=new Map(pr.map(x=>[x.pr_nummer,x.titel]));}
+  const per=new Map(ar.map(x=>[x.id,x]));
+  for(const a of rader){const x=per.get(ref.get(a.id));if(x)a._overlamning={pr:Number.isInteger(x.pr_nummer)?x.pr_nummer:null,titel:kt(titlar.get(x.pr_nummer)),rubrik:kt(x.rubrik),gren:kt(x.gren_476),skrivare:kt(x.skrivare_476),senast:x.senast_sedd_at};}
+ }catch{/* kortet visas utan titel */}
+}
 // Varje korttyp: känns igen på bunt, fragat_av eller rubrik, och ger rubrik, varför, rekommendation, ja och nej.
 // Returnerar null när typen inte känns igen; då gäller den allmänna städningen.
 function ktTyp(r,a){
  const rub=kt(a&&a.rubrik)||kt(r.rubrik),bunt=kt(a&&a.bunt),av=kt(a&&a.fragat_av),fk=kt(a&&a.forklaring)||kt(r.beskrivning);
  const vj=kt(a&&a.vid_ja),vn=kt(a&&a.vid_nej),rek=kt(a&&a.rekommendation),p=ktProjekt(r);
  let m;
+ // Överlämningsvakten (476): en överlämnad PR eller uppgift har stått still, eller driftansvarig (OM) har inte kvitterat den.
+ // Databasens kort säger bara "Ärende <id>", så PR-titeln, vem som lämnade över och sedan när läses ur ärendet
+ // (ktLasOverlamning, ägarens session). Ingenting läser svaret: Ja och Nej stänger bara kortet.
+ if(bunt.startsWith('overlamning476:')){
+  const o=(a&&a._overlamning)||{},[vem,vems]=KT_SKRIVARE[o.skrivare]||['En agent','En agents'],sedan=ktDag(o.senast);
+  const vad=o.titel?'”'+ktKortTitel(ktPrTitel(o.titel))+'”':o.pr?'en ändring på GitHub':o.rubrik?'”'+ktKortTitel(o.rubrik)+'”':'ett arbete';
+  const om=/kvitterat|kvittens/i.test(rub);
+  return {typ:'overlamning',rubrik:vems+(o.pr?' ändring står still: ':' överlämning står still: ')+vad,
+   varfor:om?vem+' har lämnat över arbetet för kontroll, men driftansvarig har inte bekräftat att arbetet har tagits emot.'
+    :vem+' har lämnat över arbetet för kontroll, och det har inte rört sig'+(sedan?' sedan '+sedan:' på länge')+'. Zeus vakt skickar därför frågan till dig.',
+   rek:(o.pr?'Läs ändringen (länken finns under Detaljer) och avgör':'Avgör')+' om någon ska ta över arbetet. Svaret här startar ingenting.',
+   ja:'Det sparas att arbetet ska följas upp för hand. Inget startar av sig självt: be Claude eller Codex ta upp det.',
+   nej:'Arbetet får vänta. Inget ändras och inget startar.'};
+ }
  // Skyddad merge (272/316/320/395): en ändring som bara får gå in med ägarens ja.
  if((m=/^Skyddad merge: #(\d+)\s+(.*)$/s.exec(rub))){
   const titel=ktPrTitel(m[2]),risk=(/riskklass\s+(\w+)/i.exec(fk)||[])[1]||'',regler=/^Zeus regler|^Tillstånd/.test(titel);
@@ -4083,22 +4227,80 @@ function vantarBild(k,nu=Date.now(),kalla){
 // Rubrikens och menyns siffra: bara "Beslut för dig". Okänd ("?") när beslutskön inte kunde läsas, eller när en annan
 // källa fallerade och antalet är 0 (okänt är aldrig noll), som i vantarAntalVisning.
 function vantarAntalText(b){if(b.kalla)return Number.isInteger(b.antal)?String(b.antal):'?';return b.antalKant===false||(b.komplett===false&&b.antal===0)?'?':String(b.antal);}
+// Klartext för en rad (Tobias 2026-12-18 om Idags beslut: "these are impossible for me to understand"). Samma regler
+// som Beslutsköns kort (41a, Tobias 2026-12-08): rubrik i vardagsord, en mening om varför, vad han gör; ID:n, interna
+// märkningar och utredningstext under Detaljer. Bara läsning: radens data (rubrik, gor, klass) och antalet ändras inte,
+// och originaltexten står alltid oförändrad under Detaljer.
+const VANTAR_ZEUS_FEL=/^(?:Rätta orsaken i Zeus|Utredd \d+ gånger utan resultat)/;
+function vantarKlartext(r){
+ const t=v=>typeof v==='string'?v.trim():'',rub=t(r.rubrik),gor=t(r.gor),stada=v=>(typeof ktStada==='function'?ktStada(v):t(v));
+ const kort=v=>(typeof ktKortTitel==='function'?ktKortTitel(v):stada(v));
+ const sam=typeof beslutSammanfattning==='function'?beslutSammanfattning(t(r.beskrivning))?.kort:'',beskr=stada(sam||t(r.beskrivning));
+ let m;
+ if(r.kalla==='Drift-ja'){
+  const nr=(/^drift-(\d+)$/.exec(t(r.id))||/(\d+)/.exec(rub)||[])[1]||'';
+  return {rubrik:'En färdig ändring i Zeus databas väntar på att slås på'+(nr?' (nr '+nr+')':''),
+   varfor:'Ändringen är granskad och inlagd i koden, men den riktiga databasen ändras först när du säger ja.',
+   gor:'Be Claude om en rekommendation för ändring '+(nr||'…')+'. Säger du ja förbereder Claude tillståndet, och du godkänner det på GitHub.'};
+ }
+ if(r.kalla==='PR'&&(m=/^#(\d+)\s*·\s*(.*)$/s.exec(rub))){
+  const titel=typeof ktPrTitel==='function'?ktPrTitel(m[2]):stada(m[2]);
+  return {rubrik:'Godkänn ändring i Zeus – '+(titel||'PR #'+m[1]),varfor:(beskr?beskr+' ':'')+'Ändringen får bara läggas in med ditt ja.',
+   gor:stada(gor)||'Öppna ändringen och lägg in den om du godkänner den.'};
+ }
+ if(r.kalla==='Ärende'||r.kalla==='Driftlarm'){
+  const zeusFel=VANTAR_ZEUS_FEL.test(gor);
+  const amne=(m=/^Zeus har stannat:\s*(.*)$/s.exec(rub))?kort(m[1].replace(/\[[^\]]*\]/g,' ').replace(/^\s*IDE\s+/i,'')):'';
+  if(/^Styrningsflagga i Växeln$/i.test(rub))return {rubrik:'En AI-modell stoppade en uppgift och vill att du tittar på det',
+   varfor:'Modellen markerade uppgiften som något som kräver ägarens ögon. Zeus får inte gå förbi ett sådant stopp utan dig.',
+   gor:'Be Claude kontrollera om stoppet var befogat. Claude säger då om du behöver göra något.'};
+  const pre=/^Behöver ägaren \((?:261|335), ([^)]+)\):\s*(.*)$/si.exec(gor);
+  return {rubrik:amne?'Zeus har fastnat på ”'+amne+'”':(stada(rub)||rub),
+   varfor:zeusFel?'Det är ett tekniskt fel i Zeus. Det är Claudes uppgift att rätta det, inte ditt beslut.'
+    :pre?'Zeus utredning säger att det behöver ditt beslut om '+pre[1].trim().toLowerCase()+'.':'',
+   gor:zeusFel?'Inget för dig. Be Claude rätta eller stänga det om det ligger kvar.'
+    :pre?(typeof ktForstaMening==='function'?ktForstaMening(pre[2]):stada(pre[2]))||'Läs underlaget under Detaljer och ta ställning.'
+    :(stada(gor)||'Läs underlaget under Detaljer.')};
+ }
+ return {rubrik:stada(rub)||rub,varfor:beskr,gor:stada(gor)||gor};
+}
 function vantarRad(r){
- const insyn=r.klass==='hanteras';
+ const insyn=r.klass==='hanteras',k=vantarKlartext(r);
  const lank=l=>{
   const extern=/^https:/.test(l.url);
   return '<a class="'+(l.knapp&&!insyn?'bk-knapp ja':'vantar-lank')+'" href="'+esc(l.url)+'"'+(extern?' target="_blank" rel="noopener noreferrer"':'')+'>'+esc(l.text)+(extern?' ↗':' →')+'</a>';
  };
+ const detaljer='<details class="vantar-detaljer"><summary>Detaljer</summary>'
+  +'<p class="vantar-text">Originaltext: '+esc(r.rubrik||'Utan rubrik')+'</p>'
+  +(r.beskrivning?'<p class="vantar-text">'+esc(r.beskrivning)+'</p>':'')
+  +(r.gor?'<p class="vantar-text">I underlaget står: '+esc(r.gor)+'</p>':'')+'</details>';
  return '<article class="vantar-rad" data-vantar="'+esc(r.id)+'"><div class="vantar-huvud"><span class="chip du">'+esc(r.kalla)+'</span>'
   +(r.niva==='projekt'?'<span class="chip projekt">Projekt'+(r.projekt?' · '+esc(r.projekt):'')+'</span>':'<span class="chip zeus">Zeus</span>')
   +(r.prioritet==='hog'?'<span class="chip hog">Prioritet hög</span>':'')+(r.ejIKallan?'<span class="chip">Inte i källan · räknas inte</span>':r.osaker?'<span class="chip">Kan också stå i kön · räknas inte</span>':'')+'</div>'
-  +'<h3>'+esc(r.rubrik||'Utan rubrik')+'</h3>'
+  +'<h3>'+esc(k.rubrik||r.rubrik||'Utan rubrik')+'</h3>'
   +'<p class="vantar-nar">Väntar sedan '+esc(tid(r.tid)||'okänd tid')+(r.forfaller?' · förfaller '+esc(tid(r.forfaller)):'')+(r.belopp!=null&&r.belopp!==''?' · <span class="num">'+esc(kr(r.belopp))+'</span>':'')+'</p>'
-  +(r.beskrivning?'<p class="vantar-text">'+esc(beslutSammanfattning(r.beskrivning)?.kort||r.beskrivning)+'</p>':'')
-  +(insyn?'<p class="vantar-gor"><b>Varför här:</b> '+esc(r.orsak||'')+'</p><p class="vantar-text">I underlaget står: '+esc(r.gor)+'</p>'
-   :'<p class="vantar-gor"><b>Gör så här:</b> '+esc(r.gor)+'</p>')
+  +(k.varfor?'<p class="vantar-text vantar-varfor">'+esc(k.varfor)+'</p>':'')
+  +(insyn?'<p class="vantar-gor"><b>Varför här:</b> '+esc(r.orsak||'')+'</p>'
+   :'<p class="vantar-gor"><b>Gör så här:</b> '+esc(k.gor||r.gor)+'</p>')
   +(!insyn&&r.ja?'<p class="vid-ja"><b>Ja betyder:</b> '+esc(r.ja)+'</p>':'')+(!insyn&&r.nej?'<p class="vid-nej"><b>Nej betyder:</b> '+esc(r.nej)+'</p>':'')
-  +(r.lankar.length?'<div class="vantar-lankar">'+r.lankar.map(lank).join('')+'</div>':'')+'</article>';
+  +(r.lankar.length?'<div class="vantar-lankar">'+r.lankar.map(lank).join('')+'</div>':'')+detaljer+'</article>';
+}
+// Flera databasändringar som väntar på drift-ja visas som ett kort (antalet ändras inte: varje ändring är ett eget ja).
+function vantarDriftGrupp(rader){
+ const d=rader.filter(r=>r.kalla==='Drift-ja'&&r.klass!=='hanteras'&&!r.osaker&&!r.ejIKallan);
+ if(d.length<2)return rader.map(vantarRad).join('');
+ const nr=d.map(r=>(/^drift-(\d+)$/.exec(String(r.id||''))||/(\d+)/.exec(String(r.rubrik||''))||[])[1]).filter(Boolean);
+ const forst=d.reduce((m,r)=>vantarTidCmp(r.tid,m)<0?r.tid:m,d[0].tid);
+ const grupp='<article class="vantar-rad" data-vantar="drift-grupp"><div class="vantar-huvud"><span class="chip du">Drift-ja</span><span class="chip zeus">Zeus</span>'+(d.some(r=>r.prioritet==='hog')?'<span class="chip hog">Prioritet hög</span>':'')+'</div>'
+  +'<h3>'+esc(d.length+' färdiga ändringar i Zeus databas väntar på att slås på')+'</h3>'
+  +'<p class="vantar-nar">Väntar sedan '+esc(tid(forst)||'okänd tid')+'</p>'
+  +'<p class="vantar-text vantar-varfor">De är granskade och inlagda i koden, men den riktiga databasen ändras först när du säger ja. Varje ändring räknas som ett eget beslut.</p>'
+  +'<p class="vantar-gor"><b>Gör så här:</b> Be Claude gå igenom dem och rekommendera vad som ska göras med var och en. Du kan sedan svara i ett och samma meddelande, ja eller nej för var och en.</p>'
+  +'<details class="vantar-detaljer"><summary>Detaljer</summary><p class="vantar-text">Nummer: '+esc(nr.join(', '))+'</p>'
+  +d.map(r=>'<p class="vantar-text">'+esc(r.rubrik||'')+'. I underlaget står: '+esc(r.gor||'')+'</p>').join('')
+  +(d[0].lankar||[]).filter(l=>/^https:/.test(l.url)).slice(0,1).map(l=>'<p><a class="vantar-lank" href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">'+esc(l.text)+' ↗</a></p>').join('')+'</details></article>';
+ let lagd=false;
+ return rader.map(r=>{if(!d.includes(r))return vantarRad(r);if(lagd)return '';lagd=true;return grupp;}).join('');
 }
 function vantarHtml(b){
  const n=vantarAntalText(b),beslut=b.beslut||[],hanteras=b.hanteras||[];
@@ -4108,7 +4310,7 @@ function vantarHtml(b){
   +(b.reserv?'<p class="vantar-reserv" role="status"><b>Räknat i sidan, 420 inte i drift.</b> Källan zeus_agarlage finns inte i databasen än, så antalet är sidans egen räkning.</p>':'')
   +(b.agarFel?'<p class="vantar-agarfel" role="alert"><b>Okänt är aldrig noll.</b> '+esc(b.agarFel)+'</p>':'')
   +(b.fel.length?'<ul class="vantar-fel" role="alert">'+b.fel.map(f=>'<li>Läsfel · '+esc(f)+'</li>').join('')+'</ul>':'')+'</section>';
- h+='<section class="vantar-beslut"><h2>Beslut för dig</h2>'+(beslut.length?'<div class="vantar-lista">'+beslut.map(vantarRad).join('')+'</div>'
+ h+='<section class="vantar-beslut"><h2>Beslut för dig</h2>'+(beslut.length?'<div class="vantar-lista">'+vantarDriftGrupp(beslut)+'</div>'
   :'<p class="tom vantar-tom">'+(b.komplett?'Inget väntar på dig just nu.':'Inget beslut hittades i de källor som gick att läsa. Läsfelen står ovan.')+'</p>')+'</section>';
  h+='<details class="kort vantar-hanteras"><summary>Zeus och assistenterna hanterar ('+esc(String(hanteras.length))+')</summary>'
   +'<p class="dampad">Det här är procedur och teknik. Du behöver inte göra något; de visas för insyn.</p>'
@@ -9595,7 +9797,9 @@ const ARB_V3={
  tillagg:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projekt_tillagg_status.row.v1.json","title":"Vy zeus_projekt_tillagg_status: status per tillägg (143, 5.2)","description":"Bara ägaren. Senaste händelsen per tillägg, och för ett tillägg som inte har startat varför (vantar_pa: aktivt_uppdrag, nodstopp, mandat, kvot, budget eller schema).","type":"object","additionalProperties":false,"required":["tillagg_id","project_id","text","kravversion","status","mottagen_at"],"properties":{"tillagg_id":{"type":"integer"},"project_id":{"type":"string"},"request_id":{"type":"string"},"text":{"type":"string"},"bas_version":{"type":"integer"},"kravversion":{"type":"integer"},"status":{"type":"string","enum":["mottagen","inplanerad","byggs","verifierad","hinder","ersatt"]},"hinder":{"type":["string","null"]},"task_id":{"type":["string","null"]},"commit_sha":{"type":["string","null"]},"url":{"type":["string","null"]},"mottagen_at":{"type":"string"},"uppdaterad_at":{"type":"string"},"vantar_pa":{"type":["string","null"],"enum":["aktivt_uppdrag","nodstopp","mandat","kvot","budget","schema",null]},"vantar_pa_forklaring":{"type":["string","null"]}}},
  laggArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_lagg_till.args.v1.json","title":"RPC zeus_projekt_lagg_till(): ägaren lägger till ett krav i ett pågående projekt (143)","description":"Bara ägaren. Tillägget blir en ny version av produktkraven (140). Samma request_id ger samma svar (ny=false); samma request_id med annan text och en bas_version som inte är senaste ger zeus_konflikt. Vid 30 beställda krav nekas tillägget med zeus_spärr och detail {\"sammanslagning_mojlig\": true}. Inget uppdrag startas av anropet.","type":"object","additionalProperties":false,"required":["p_projekt","p_text","p_request_id","p_bas_version"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_text":{"type":"string","minLength":10,"maxLength":1000},"p_request_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_bas_version":{"type":"integer","minimum":0}}},
  laggSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projekt_lagg_till.response.v1.json","title":"RPC zeus_projekt_lagg_till(): svar","description":"Tillägget och kravversionen det skapade.","type":"object","additionalProperties":false,"required":["tillagg_id","project_id","request_id","kravversion","bas_version","status","ny"],"properties":{"tillagg_id":{"type":"integer","minimum":1},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"request_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"kravversion":{"type":"integer","minimum":1},"bas_version":{"type":"integer","minimum":0},"status":{"type":"string","enum":["mottagen","inplanerad","byggs","verifierad","hinder","ersatt"]},"ny":{"type":"boolean"}}},
- moln:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/moln/korning.v1.json","title":"Molnkörning: en körning av molnexekveraren (migration 172, ej i drift)","description":"En rad i zeus_moln_korningar (172). Databasen skapar en begäran när ett uppdrag i arbetsytan zeus väntar, exekverare.molnet är på och ingen körning är begard eller startad, och skickar workflow_dispatch med radens id som korning_id via pg_net och Vault-tokenen zeus_github_dispatch. Molnflödet byter begard till startad med zeus_moln_start(korning_id, run_id) före claim av exakt det uppdraget och avslutar alltid med zeus_moln_klar. Kostnaden är beräknad (påbörjade minuter × moln.ore_per_minut / 100 kr), inte fakturerad, och bokförs här, aldrig i zeus_vaxel_log. Se docs/cloud/KOKOPPLAD-START.md.","type":"object","additionalProperties":false,"required":["id","task_id","forsok","status","begard_at"],"properties":{"id":{"type":"string","description":"Radens primärnyckel. Skickas till molnflödet som indata korning_id och används som korning_id i zeus_moln_start och zeus_moln_klar.","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"task_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"forsok":{"type":"integer","minimum":0,"description":"agent_tasks.forsok när begäran skapades. Ett uppdrag kan få flera körningar med samma forsok när den förra aldrig tog uppdraget (start_uteblev, stoppad_fore_start:*, ej_claimad, hangd_fore_claim) eller när ett parkerat uppdrag har besvarats."},"status":{"enum":["begard","startad","klar","misslyckad","avbruten"]},"github_run_id":{"type":["integer","null"],"minimum":1},"dispatch_id":{"type":["integer","null"],"description":"pg_net:s request-id för workflow_dispatch; null om ingen dispatch skickades (pg_net eller token saknas)."},"begard_at":{"type":"string","format":"date-time"},"dispatchad_at":{"type":["string","null"],"format":"date-time"},"startad_at":{"type":["string","null"],"format":"date-time"},"klar_at":{"type":["string","null"],"format":"date-time"},"sekunder":{"type":["integer","null"],"minimum":0,"description":"Runnerns väggklocktid, rapporterad av molnflödet vid avslut.","maximum":86400},"ore_per_minut":{"type":["integer","null"],"minimum":0,"maximum":100,"description":"moln.ore_per_minut vid avslut, sparad på raden."},"kostnad_sek":{"type":["number","null"],"minimum":0,"description":"ceil(sekunder/60) × ore_per_minut / 100. Beräknad, inte fakturerad."},"orsak":{"type":["string","null"],"pattern":"^[a-z0-9_:]{1,80}$","description":"Fast kod, aldrig rå logg. Svepet sätter start_uteblev, hangd (uppdraget var claimat) eller hangd_fore_claim (uppdraget hann inte claimas)."}}}
+ moln:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/moln/korning.v1.json","title":"Molnkörning: en körning av molnexekveraren (migration 172, ej i drift)","description":"En rad i zeus_moln_korningar (172). Databasen skapar en begäran när ett uppdrag i arbetsytan zeus väntar, exekverare.molnet är på och ingen körning är begard eller startad, och skickar workflow_dispatch med radens id som korning_id via pg_net och Vault-tokenen zeus_github_dispatch. Molnflödet byter begard till startad med zeus_moln_start(korning_id, run_id) före claim av exakt det uppdraget och avslutar alltid med zeus_moln_klar. Kostnaden är beräknad (påbörjade minuter × moln.ore_per_minut / 100 kr), inte fakturerad, och bokförs här, aldrig i zeus_vaxel_log. Se docs/cloud/KOKOPPLAD-START.md.","type":"object","additionalProperties":false,"required":["id","task_id","forsok","status","begard_at"],"properties":{"id":{"type":"string","description":"Radens primärnyckel. Skickas till molnflödet som indata korning_id och används som korning_id i zeus_moln_start och zeus_moln_klar.","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"task_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"forsok":{"type":"integer","minimum":0,"description":"agent_tasks.forsok när begäran skapades. Ett uppdrag kan få flera körningar med samma forsok när den förra aldrig tog uppdraget (start_uteblev, stoppad_fore_start:*, ej_claimad, hangd_fore_claim) eller när ett parkerat uppdrag har besvarats."},"status":{"enum":["begard","startad","klar","misslyckad","avbruten"]},"github_run_id":{"type":["integer","null"],"minimum":1},"dispatch_id":{"type":["integer","null"],"description":"pg_net:s request-id för workflow_dispatch; null om ingen dispatch skickades (pg_net eller token saknas)."},"begard_at":{"type":"string","format":"date-time"},"dispatchad_at":{"type":["string","null"],"format":"date-time"},"startad_at":{"type":["string","null"],"format":"date-time"},"klar_at":{"type":["string","null"],"format":"date-time"},"sekunder":{"type":["integer","null"],"minimum":0,"description":"Runnerns väggklocktid, rapporterad av molnflödet vid avslut.","maximum":86400},"ore_per_minut":{"type":["integer","null"],"minimum":0,"maximum":100,"description":"moln.ore_per_minut vid avslut, sparad på raden."},"kostnad_sek":{"type":["number","null"],"minimum":0,"description":"ceil(sekunder/60) × ore_per_minut / 100. Beräknad, inte fakturerad."},"orsak":{"type":["string","null"],"pattern":"^[a-z0-9_:]{1,80}$","description":"Fast kod, aldrig rå logg. Svepet sätter start_uteblev, hangd (uppdraget var claimat) eller hangd_fore_claim (uppdraget hann inte claimas)."}}},
+ // Byggstartens hinder (481): finns en rad får bygget inte starta. Ägaren kvitterar kartan i zeus_kartbeslut_481.
+ start:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projektstarthinder_481.row.v1.json","title":"Vy zeus_projektstarthinder_481: det som stoppar byggstarten i ett projekt (481)","description":"Bara ägaren (security_invoker och RLS). En rad per öppet projekt som inte får starta bygget: karta (senaste systemkartan är färdig och kvitterad i zeus_kartbeslut_481), baslinje (senaste projektanalysen godkänd) och mätpunkt. Ingen rad betyder att inget hinder finns. Ägaren kvitterar kartan karta_id genom att lägga den i zeus_kartbeslut_481.","type":"object","required":["project_id","karta","baslinje","matpunkt","nasta_steg"],"properties":{"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"projekt":{"type":["string","null"]},"karta_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"karta":{"type":"boolean"},"baslinje":{"type":"boolean"},"matpunkt":{"type":"boolean"},"matkontrakt":{"type":["boolean","null"]},"redan_i_drift":{"type":["boolean","null"]},"ansvarig":{"type":["string","null"]},"nasta_steg":{"type":"string"}},"additionalProperties":true}
 };
 const ARB_UPPDRAG_MAX=500,ARB_LISTA_MAX=50,ARB_HANDELSER_MAX=30,ARB_LIVE_HANDELSER=14,ARB_TIDSLINJE_MAX=500,ARB_MOLN_MAX=20,ARB_STYR_MAX=2000;
 const ARB_AKTIV=['claimed','running','waiting_approval'];
@@ -9802,7 +10006,7 @@ async function arbLasMoln(ids){
 }
 async function lasArbetsrum(pid){
  const egen=q=>q.eq('project_id',pid);
- const [projekt,forlopp,mal,karta,tillagg,order,uppdrag,lage]=await Promise.all([
+ const [projekt,forlopp,mal,karta,tillagg,order,uppdrag,lage,start]=await Promise.all([
   las(async()=>{const d=await lasTabell(sb.from('board_projects').select('*').eq('id',pid).limit(1),'Projektet');if(!d.every(pfArProjekt))throw new Error('Projektet har oväntad form');return arbEn(d);}),
   las(async()=>arbEn(await lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>egen(q).limit(1)))),
   las(async()=>arbEn(await styrLasVy('zeus_projekt_mal',STYR_V3.mal,q=>egen(q).limit(1)))),
@@ -9819,7 +10023,9 @@ async function lasArbetsrum(pid){
    return {rader:d.filter(t=>arbHor(t,pid)),partiell:d.length>=ARB_UPPDRAG_MAX};
   }),
   // Projektens läge (308, 59g): station, nästa steg, vem och det som väntar på ägaren. Ett fel ger okänt läge.
-  las(async()=>{const m=await lasProjektLage();if(!m)throw new Error(LAGE_OKAND);return lageRad(pid,m);})
+  las(async()=>{const m=await lasProjektLage();if(!m)throw new Error(LAGE_OKAND);return lageRad(pid,m);}),
+  // Byggstartens hinder (481): ingen rad betyder inget hinder; ett läsfel ger okänt, aldrig "inget hinder".
+  las(async()=>arbEn(await lasVy('zeus_projektstarthinder_481',ARB_V3.start,q=>egen(q).limit(1))))
  ]);
  // Händelser, live-körningar och molnkörningar läses för just projektets uppdrag.
  const rader=uppdrag.data?.rader||[],ids=rader.slice(0,100).map(t=>t.id);
@@ -9830,7 +10036,7 @@ async function lasArbetsrum(pid){
   aktivaIds.length?las(()=>arbLasHandelser(aktivaIds,ARB_LIVE_HANDELSER*aktivaIds.length)):{data:[]},
   ids.length?las(arbLasMoln.bind(null,ids)):{data:[]}
  ]);
- return {pid,projekt,forlopp,mal,karta,tillagg,order,uppdrag,handelser,live,moln,lage};
+ return {pid,projekt,forlopp,mal,karta,tillagg,order,uppdrag,handelser,live,moln,lage,start};
 }
 // Tidslinjen för ett uppdrag (12 renderDetail): alla händelser i ordning, bara för ett av projektets uppdrag.
 async function lasArbTidslinje(pid,id,uppdrag){
@@ -9943,6 +10149,24 @@ function arbHuvud(d){
 
 // ---- vänster: områdesflikar (24c projektOmradenHtml) ----
 // Plan: station, mål, det som väntar på dig och nästa steg. Station, väntar och nästa steg kommer ur läget (308).
+// Byggstartens hinder (481). Kartan kan bara kvitteras när den finns och är ritad klart; databasen prövar
+// samma sak (RLS agare_karta_481). Ett läsfel visas som okänt, aldrig som att bygget får starta.
+function arbStartHtml(d){
+ const s=d.start;
+ if(!s)return '';
+ if(s.fel)return '<p class="styr-okand" role="status" data-arb-start="okand">Byggstartens hinder kunde inte läsas och är okända.</p>';
+ const r=s.data;
+ if(!r||r.project_id!==d.pid)return '';
+ const komp=d.karta&&!d.karta.fel&&Array.isArray(d.karta.data)?d.karta.data:null;
+ const n=st=>komp?komp.filter(k=>k.status===st).length:0;
+ const kanKvittera=!r.karta&&typeof r.karta_id==='string'&&!!komp;
+ return '<div class="styr-ruta varn" role="status" data-arb-start="hinder"><b>Bygget får inte starta än</b>'
+  +'<p>'+esc(r.nasta_steg||'Okänt hinder.')+'</p>'
+  +(r.karta?'':komp?'<p class="dampad">Systemkartan har '+komp.length+' delar: '+n('finns')+' finns, '+n('delvis')+' delvis, '+n('saknas')+' saknas. Hela kartan visas under fliken Bygge.</p>'
+   :'<p class="dampad">Systemkartan är inte klar ännu. När Zeus har ritat den kan du godkänna den här.</p>')
+  +(kanKvittera?'<p>'+arbKnapp('godkann-karta','Godkänn systemkartan',' data-karta="'+esc(r.karta_id)+'"')+'</p>':'')
+  +'</div>';
+}
 function arbPlanHtml(d){
  const p=d.projekt.data,r=d.forlopp.fel?undefined:d.forlopp.data,meta=[],lr=arbLage(d);
  if(lageKant(lr))meta.push('<li>Station: <b>'+esc(lageStationText(lr))+'</b>'+(lr.sedan?' sedan '+esc(tid(lr.sedan)):'')+'</li>');
@@ -9954,7 +10178,7 @@ function arbPlanHtml(d){
  if(r&&Number.isFinite(Number(r.trolig_total_sek)))meta.push('<li>Trolig total: <b class="num">'+kr(r.trolig_total_sek)+'</b></li>');
  // Budgetvarningen ur förloppet står för sig (som före 1b): den räknas inte i "Väntar på dig" och ändrar inte läget.
  const bv=pfBudgetVarningHtml(pfBudgetVarning(r,d.pid),'arb-budgetvarning');
- const lista=(meta.length?'<ul class="arb-lista">'+meta.join('')+'</ul>':'')+(bv?'<p class="styr-ruta varn" role="status">'+bv+'</p>':'');
+ const lista=(meta.length?'<ul class="arb-lista">'+meta.join('')+'</ul>':'')+(bv?'<p class="styr-ruta varn" role="status">'+bv+'</p>':'')+arbStartHtml(d);
  if(arbAvvecklat(d))return lista+'<p class="dampad" role="status" data-arb-lage="avvecklat">'+esc(LAGE_AVVECKLAT)+'</p>';
  if(!lageKant(lr))return lista+'<p class="styr-okand" role="status" data-arb-lage="okand">'+esc(lageOkandText(lr))+' Det som väntar på dig och nästa steg är okända.</p>';
  const dig=lageDig(lr);
@@ -10245,6 +10469,21 @@ async function arbLaggTill(form){
   return {klart:s.ny?'Tillägget är mottaget som kravversion '+s.kravversion+'.':'Samma tillägg var redan mottaget som kravversion '+s.kravversion+'.'};
  });
 }
+// ---- Godkänn systemkartan (481 zeus_kartbeslut_481) ----
+// Bara den karta som visas som projektets hinder kan kvitteras. Databasen prövar att den är ritad klart
+// och att det är ägaren (RLS agare_karta_481). Klart först när svaret bekräftar exakt den kartan.
+async function arbGodkannKarta(id){
+ const pid=arbVisat();
+ const r=arbData?.start&&!arbData.start.fel?arbData.start.data:null;
+ if(!pid||!arbUuid(id)||!r||r.project_id!==pid||r.karta||r.karta_id!==id)return false;
+ return arbSkriv('Godkänn systemkartan?\nKartan visar vad produkten behöver: vad som finns, delvis finns och saknas. Ditt godkännande gäller just den här versionen av kartan. En ny version kräver ett nytt godkännande.','Godkänner kartan…',async()=>{
+  const s=await sb.from('zeus_kartbeslut_481').insert({karta_id:id}).select('karta_id,status');
+  if(arbSparr(s.error))return {sparr:'Godkännandet nekades: '+arbSparrText(s.error)};
+  if(s.error&&/row-level security|duplicate key/i.test(String(s.error.message||'')))return {sparr:'Godkännandet nekades: kartan är inte klar, redan godkänd eller så saknas behörighet.'};
+  if(s.error||!Array.isArray(s.data)||s.data.length!==1||s.data[0].karta_id!==id||s.data[0].status!=='godkand')throw new Error('obekräftat');
+  return {klart:'Systemkartan är godkänd. Bygget kan starta när baslinjen och mätpunkten också är klara.'};
+ });
+}
 // Låset släpps först när läget är omläst och ägaren intygar att den tidigare åtgärden är kontrollerad.
 async function arbKontrollerat(){
  if(!arbOsaker||!arbData)return;
@@ -10280,6 +10519,7 @@ async function arbAtgard(t){
  if(d.arbAtgard==='tidslinje')return arbVisaTidslinje(d.task);
  if(!arbKan())return false;
  if(d.arbAtgard==='avbryt')return arbAvbryt(d.task);
+ if(d.arbAtgard==='godkann-karta')return arbGodkannKarta(d.karta);
  return false;
 }
 document.addEventListener('submit',e=>{const f=e.target?.closest?.('[data-arb-form]');if(!f)return;e.preventDefault();if(arbKan())arbFormular(f);});
@@ -10548,8 +10788,8 @@ document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.tradForm)
 //    Codex läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'457',
- datum:'2026-12-14',
+ migration:'484',
+ datum:'2026-12-18',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Codex)
  // och mig (migrationen som införde kortet).
@@ -12691,7 +12931,7 @@ const CK_SCHEMAS={
  riktningSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_riktning_korrigera.response.v1.json","title":"RPC zeus_riktning_korrigera(): svar","description":"Överstyrningen och planeringsuppdraget.","type":"object","additionalProperties":false,"required":["overstyrning_id","project_id","uppdrag","galler_nu","status"],"properties":{"overstyrning_id":{"type":"integer","minimum":1},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"uppdrag":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"galler_nu":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"status":{"const":"planering_lagd"}}},
 };
 const CK_FARG={anthropic:'light-dark(#9d5038,#e9af96)',mistral:'var(--zeus)',gemini_vertex_eu:'var(--projekt)',gemini_aistudio:'var(--projekt)',moonshot:'light-dark(#286c76,#9adce1)',openai:'var(--lank)',jev:'var(--varning)',deepseek:'var(--moln)',xiaomi_mimo:'light-dark(#985a91,#deb1d7)'};
-const ckFarg=p=>CK_FARG[p]||'var(--lank)';
+const ckFarg=p=>Object.hasOwn(CK_FARG,p)?CK_FARG[p]:'var(--lank)';
 // Codex är ett eget GitHub-agentflöde, inte växeln; OpenAI här är växelns GPT-anrop.
 const CK_LEV_NAMN={anthropic:'Anthropic (Claude)',mistral:'Mistral',gemini_vertex_eu:'Gemini (Vertex EU)',gemini_aistudio:'Gemini (AI Studio)',moonshot:'Moonshot (Kimi)',openai:'OpenAI (GPT)',jev:'Jev',deepseek:'DeepSeek (Flash)',xiaomi_mimo:'Xiaomi MiMo (Pro)'};
 // Namnet ur zeus_providers när det finns (ägaren kan ändra det), annars det inbyggda. På kartan används
@@ -14525,9 +14765,12 @@ function ofKort(nr,titel,status,rader){
   +(rader||[]).slice(0,3).map(t=>'<p>'+esc(t||'okänt')+'</p>').join('')+'</article>';
 }
 function ofMatt(namn,varde){return '<div class="of-matt"><span>'+esc(namn)+'</span><strong>'+esc(ofTal(varde))+'</strong></div>';}
-function ofLage(rader,matt){
- return '<section class="of-lage"><h2>Läget i dag</h2><ul>'+(rader||[]).slice(0,3).map(t=>'<li>'+esc(t||'okänt')+'</li>').join('')
-  +'</ul><div class="of-matt-rad">'+(matt||[]).map(([n,v])=>ofMatt(n,v)).join('')+'</div></section>';
+// Arbetsytan steg 4 (Tobias 2026-12-13: "minskat brus"): utan läsfel står bara talen; vid läsfel står felraderna kvar
+// som en varning, så att ett okänt tal aldrig ser ut som ett lugnt läge.
+function ofLage(rader,matt,fel=true){
+ return '<section class="of-lage"><h2>Läget i dag</h2>'
+  +(fel&&(rader||[]).length?'<div class="of-varning" role="status"><ul>'+(rader||[]).slice(0,3).map(t=>'<li>'+esc(t||'okänt')+'</li>').join('')+'</ul></div>':'')
+  +'<div class="of-matt-rad">'+(matt||[]).map(([n,v])=>ofMatt(n,v)).join('')+'</div></section>';
 }
 // "Behöver dig i X" är borttagen (fas 2+3): besluten står på Idag och i Beslutskön, med samma antal ur källan.
 function ofSenaste(omrade,rader){
@@ -14538,7 +14781,7 @@ function ofSenaste(omrade,rader){
 function ofSkal(aktivId,rubrik,mening,kropp,under){
  return '<div class="of-skal" data-of="'+esc(aktivId)+'">'+ofFlikarHtml(aktivId)
   +'<header class="of-huvud"><h1>'+esc(rubrik)+'</h1><p class="dampad">'+esc(mening)+'</p></header>'
-  +kropp+(under?'<section class="of-under"><h2>Befintlig vy</h2>'+under+'</section>':'')+'</div>';
+  +kropp+(under?'<section class="of-under"><h2>Detaljer</h2>'+under+'</section>':'')+'</div>';
 }
 // M1: klar/mergad uppdrag räknas inte som pågående.
 function ofArAvklarat(lage){
@@ -14728,10 +14971,10 @@ function ofKropp(id,meta,bas,{senaste=true}={}){
  const matt=ofMattFor(id,meta,bas);
  const lageRader=bas.fel.length
   ?['Vissa källor kunde inte läsas ('+bas.fel.join(', ')+').','Siffror som saknas visas som okänt.','Inget räknas som noll vid läsfel.']
-  :['Underlaget är läst för det här området.','Tal som saknar källa visas som okänt eller "saknar källa".','Beslut står på Idag och i Beslutskön.'];
+  :[];
  const senasteRader=(Array.isArray(bas.handelser)?bas.handelser:[]).slice(0,8).map(h=>({tid:tid(h.tid),text:(h.typ||h.rubrik||h.handelse||'händelse')+(h.projekt?' · '+h.projekt:'')}));
  const kort=ofKortFor(id,meta,bas);
- return ofLage(lageRader,matt)
+ return ofLage(lageRader,matt,bas.fel.length>0)
   +'<section class="of-funktioner"><h2>Funktioner</h2><div class="of-kortgrid">'
   +kort.map((k,i)=>ofKort(i+1,k[0],k[1],k.slice(2))).join('')+'</div></section>'+(senaste?ofSenaste(meta.rubrik,senasteRader):'');
 }
@@ -16447,7 +16690,7 @@ function idagBeslutHtml(kalla,b){
  if(!kalla)h+='<p role="alert" class="dampad">Källan zeus_agarlage kunde inte läsas, så antalet är okänt, inte noll.</p>';
  const rader=b&&Array.isArray(b.beslut)?b.beslut.filter(r=>!r.osaker):null;
  if(rader===null)h+='<p class="dampad">Besluten kunde inte listas här. Öppna Väntar på dig.</p>';
- else if(rader.length)h+='<div class="vantar-lista">'+rader.map(vantarRad).join('')+'</div>';
+ else if(rader.length)h+='<div class="vantar-lista">'+vantarDriftGrupp(rader)+'</div>';
  else if(n===0)h+='<p class="tom">Inget väntar på dig just nu.</p>';
  return h+'<p class="idag-lankar"><a href="#vantar">Alla detaljer i Väntar på dig →</a> <a href="#beslut">Beslutskön →</a></p></section>';
 }
@@ -16461,8 +16704,8 @@ function idagProjektHtml(kalla){
  h+='<ul class="idag-projekt">'+p.map(x=>{
   const lage=(typeof LAGE_LAGEN==='object'&&LAGE_LAGEN[x.lage]?.[0])||'okänt';
   const namn=String(x.projekt||'Projekt med okänt namn').split(':')[0];
-  return '<li data-idag-projekt="'+esc(x.project_id)+'"><a href="#projektsida/'+esc(x.project_id)+'"><b>'+esc(namn)+'</b></a> '
-   +'<span class="dampad">· '+esc(alStationText(x))+' · '+esc(alFasText(x))+' · '+esc(lage)+' · väntar på dig: '+esc(idagOkant(x.antal_vantar))+'</span>'
+  return '<li data-idag-projekt="'+esc(x.project_id)+'"><a class="idag-projekt-namn" href="#projektsida/'+esc(x.project_id)+'"><b>'+esc(namn)+'</b></a> '
+   +'<span class="dampad">'+esc(alStationText(x))+' · '+esc(alFasText(x))+' · '+esc(lage)+' · väntar på dig: '+esc(idagOkant(x.antal_vantar))+'</span>'
    +produktPlatsHtml(x.project_id)
    +agarProjektNotiserYta(x.project_id)
    +(Array.isArray(x.motsagelser)&&x.motsagelser.length?x.motsagelser.map(m=>'<p class="styr-fel" role="alert">Motsägelse i data: '+esc(m)+'</p>').join(''):'')+'</li>';
@@ -16496,16 +16739,107 @@ function idagHalsaHtml(kalla,b){
  return h+'</ul><p class="idag-lankar"><a href="#teknik">Teknik →</a> <a href="#zeus">Läge och drift →</a> <a href="#ekonomi">Ekonomi →</a></p></section>';
 }
 
+// ---- Händer nu (arbetsytan steg 3): de senaste händelserna ur zeus_handelselogg ----
+function idagHanderHtml(rader){
+ let h='<section class="kort idag-del" id="idagHander" aria-labelledby="idagHanderRubrik"><h2 id="idagHanderRubrik">Händer nu</h2>';
+ if(rader===null)return h+'<p class="dampad" role="status">Händelseloggen kunde inte läsas, så det som händer nu är okänt.</p></section>';
+ if(!rader.length)return h+'<p class="tom">Inga händelser i loggen.</p></section>';
+ return h+'<ol class="ay-flode">'+rader.map(r=>'<li><span class="ay-flode-prick" data-niva="'+esc(r.niva==='zeus'?'zeus':'projekt')+'" aria-hidden="true"></span>'
+  +'<span><b>'+esc(r.rubrik||r.typ||'Händelse')+'</b><small class="dampad">'+esc([r.aktor,r.tid?ckSedanText(r.tid):'tid okänd'].filter(Boolean).join(' · '))+'</small></span></li>').join('')+'</ol>'
+  +'<p class="idag-lankar"><a href="#zeus/utveckling">Hela loggen →</a></p></section>';
+}
+
+// ---- Modellerna just nu (Tobias 2026-12-13: "viktigt att visa när ai modellerna är aktiva med liv eller puls och när
+// de senast var aktiva"). Källa: Växelns anropslogg zeus_vaxel_log. Överhoppade anrop (hoppad) är inget arbete och
+// räknas inte. reserverad = anropet pågår; en reservation äldre än 15 minuter räknas inte som pågående.
+const IDAG_MODELL_NAMN={anthropic:'Claude',openai:'OpenAI',deepseek:'DeepSeek',gemini_aistudio:'Gemini',gemini_vertex_eu:'Gemini (EU)',
+ moonshot:'Kimi',mistral:'Mistral',xiaomi_mimo:'MiMo'};
+const IDAG_PAGAR_MS=15*60000,IDAG_NYSS_MS=10*60000,IDAG_DYGN_MS=86400000,IDAG_MODELL_GRANS=500;
+// Loggen läses med ett tak. Når svaret taket och den äldsta raden är yngre än ett dygn är dygnets antal ett golv
+// ("minst N"), inte ett exakt tal (granskningen av #1581: upp till 295 anrop per dygn i drift).
+function idagModellerKapad(rader,nu=Date.now()){
+ if(!Array.isArray(rader)||rader.length<IDAG_MODELL_GRANS)return false;
+ const t=Date.parse(rader[rader.length-1]?.created_at);
+ return !Number.isFinite(t)||nu-t<IDAG_DYGN_MS;
+}
+function idagModeller(rader,nu=Date.now()){
+ const per=new Map();
+ for(const r of rader||[]){
+  if(!r||r.status==='hoppad'||typeof r.provider!=='string')continue;
+  const t=Date.parse(r.updated_at||r.created_at),start=Date.parse(r.created_at);
+  if(!Number.isFinite(t))continue;
+  const m=per.get(r.provider)||{provider:r.provider,namn:IDAG_MODELL_NAMN[r.provider]||r.provider,senast:0,senastIso:null,modell:null,arbetar:false,dygn:0};
+  if(t>m.senast){m.senast=t;m.senastIso=r.updated_at||r.created_at;m.modell=r.model||null;}
+  if(r.status==='reserverad'&&Number.isFinite(start)&&nu-start<IDAG_PAGAR_MS)m.arbetar=true;
+  if(nu-t<IDAG_DYGN_MS)m.dygn++;
+  per.set(r.provider,m);
+ }
+ return [...per.values()].map(m=>({...m,lage:m.arbetar?'arbetar':(nu-m.senast<IDAG_NYSS_MS?'nyss':'vilar')})).sort((a,b)=>b.senast-a.senast);
+}
+// Kartan (Tobias 2026-12-18: "Den skall ju se ut som alternativ 3 med cirkel och puls diagrammet", mockup v7
+// "Agenterna just nu"): modellerna som noder i en cirkel runt Zeus. En modell som arbetar har en pulserande ring och
+// flöden längs linjen in till Zeus; aktiv nyss har en stilla ring; vilar är dämpad. Varje nod säger läget och när
+// modellen senast var aktiv. Positionerna räknas fram ur antalet modeller (x i procent, y i px av kartans höjd).
+const IDAG_KARTA_H=440;
+function idagKartaPos(i,n){
+ const v=-Math.PI/2+(2*Math.PI*i)/Math.max(n,1);
+ return {x:+(50+28*Math.cos(v)).toFixed(2),y:Math.round(IDAG_KARTA_H/2+(IDAG_KARTA_H/2-58)*Math.sin(v))};
+}
+function idagModellerHtml(rader){
+ let h='<section class="kort idag-del" id="idagModeller" aria-labelledby="idagModellerRubrik"><div class="ay-karta-huvud"><h2 id="idagModellerRubrik">Modellerna just nu</h2>'
+  +(rader===null?'</div>':'<span class="dampad"><span class="ay-live" aria-hidden="true"></span>Live ur Växelns anropslogg</span></div>');
+ // Okänt visas som okänt: ingen live-prick när loggen inte kunde läsas (granskningen av #1662).
+ if(rader===null)return h+'<p class="dampad" role="status">Växelns anropslogg kunde inte läsas, så modellernas läge är okänt.</p></section>';
+ const m=idagModeller(rader),kapad=idagModellerKapad(rader);
+ if(!m.length)return h+'<p class="tom">Inga anrop i loggen.</p></section>';
+ const lageText={arbetar:'Arbetar nu',nyss:'Aktiv nyss',vilar:'Vilar'};
+ const arbetar=m.filter(x=>x.lage==='arbetar').length;
+ const pos=m.map((x,i)=>idagKartaPos(i,m.length));
+ // Linjerna ritas i en svg med viewBox 1000×höjd, utan bevarat bildförhållande; noderna ligger i procent ovanpå.
+ let svg='<svg class="ay-karta-linjer" viewBox="0 0 1000 '+IDAG_KARTA_H+'" preserveAspectRatio="none" aria-hidden="true" focusable="false">';
+ let flod='';
+ m.forEach((x,i)=>{
+  const p=pos[i],farg=ckFarg(x.provider);
+  svg+='<line x1="'+p.x*10+'" y1="'+p.y+'" x2="500" y2="'+IDAG_KARTA_H/2+'" data-lage="'+x.lage+'" style="stroke:'+farg+'" vector-effect="non-scaling-stroke"></line>';
+  if(x.lage==='arbetar')for(let k=0;k<3;k++)flod+='<span class="ay-flod" aria-hidden="true" style="color:'+farg+';--x1:'+p.x+'%;--y1:'+p.y+'px;--x2:50%;--y2:'+IDAG_KARTA_H/2+'px;animation-delay:'+(k*0.85).toFixed(2)+'s"></span>';
+ });
+ svg+='</svg>';
+ const noder=m.map((x,i)=>{
+  // Texten står på utsidan av noden, bort från Zeus, så att linjerna inte går genom den.
+  const p=pos[i],vanster=p.x<49.5,farg=ckFarg(x.provider);
+  const plats=vanster?'right:'+(100-p.x).toFixed(2)+'%;top:'+p.y+'px;transform:translate(29px,-50%);flex-direction:row-reverse;text-align:right'
+   :'left:'+p.x+'%;top:'+p.y+'px;transform:translate(-29px,-50%)';
+  // Noden får inte bli bredare än utrymmet till kartans kant på sin sida (granskningen av #1662: annars klipps texten).
+  const bredd=';max-width:calc('+(vanster?p.x:100-p.x).toFixed(2)+'% + 21px)';
+  const senast=x.lage==='arbetar'?'':' · senast '+ckSedanText(x.senastIso);
+  return '<li class="ay-nod" data-lage="'+x.lage+'" style="'+plats+bredd+'">'
+   +'<span class="ay-nod-cirkel" style="--nod:'+farg+'">'+(x.lage==='arbetar'?'<span class="ay-nod-puls" aria-hidden="true"></span>':'')
+   +'<span class="ay-nod-ikon" aria-hidden="true">'+esc(String(x.namn).slice(0,1).toUpperCase())+'</span></span>'
+   +'<span class="ay-nod-text"><b>'+esc(x.namn)+'</b><span class="dampad">'+esc(x.modell||'okänd modell')+'</span>'
+   +'<span class="ay-nod-lage">'+esc(lageText[x.lage]+senast)+(x.lage==='arbetar'?'<span class="ay-vag" aria-hidden="true"><i></i><i></i><i></i></span>':'')+'</span>'
+   +'<small class="dampad">'+(kapad?'minst ':'')+esc(String(x.dygn))+' anrop senaste dygnet</small></span></li>';
+ }).join('');
+ const nav='<div class="ay-hub'+(arbetar?' ay-hub-arbetar':'')+'" style="top:'+IDAG_KARTA_H/2+'px"><b>ZEUS</b><small>'
+  +(arbetar?esc(String(arbetar))+(arbetar===1?' modell arbetar':' modeller arbetar'):'ingen modell arbetar just nu')+'</small></div>';
+ return h+'<div class="ay-karta" style="height:'+IDAG_KARTA_H+'px">'+svg+flod+nav+'<ul class="ay-noder">'+noder+'</ul></div>'
+  +'<p class="dampad" style="font-size:12px;margin:12px 0 0">Ur Växelns anropslogg (de '+IDAG_MODELL_GRANS+' senaste anropen'+(kapad?'; fler anrop finns, så antalen är golv och en modell som bara arbetat tidigare kan saknas':'')+'). Överhoppade anrop räknas inte som arbete. <a href="#cockpit">Zeus live →</a> <a href="#zeus/vaxeln">Växeln →</a></p></section>';
+}
+const idagLasHander=()=>lasHandelser(8).catch(()=>null);
+const idagLasModeller=()=>lasVy('zeus_vaxel_log',CK_SCHEMAS.vaxel,q=>q.neq('status','hoppad').order('created_at',{ascending:false}).limit(IDAG_MODELL_GRANS)).catch(()=>null);
+
 // ---- Idag ----
 async function vyIdag(){
  const nr=sekvNy('idag'),aktuell=()=>sekvAktuell('idag',nr)&&!(aktuellRutt&&aktuellRutt.id!=='idag');
- const [kalla,d]=await Promise.all([lasAgarlage({tvinga:true}),vantarLasMedGrans().catch(()=>null)]);
+ const [kalla,d,hander,modeller]=await Promise.all([lasAgarlage({tvinga:true}),vantarLasMedGrans().catch(()=>null),idagLasHander(),idagLasModeller()]);
  if(!aktuell())return;
  // Samma bild som Väntar på dig: källans antal och klassning, i reserven sidans räkning (märkt).
  const b=d?(kalla?.reserv?{...vantarBild(d,Date.now()),reserv:true}:vantarBild(d,Date.now(),kalla)):null;
  farskStampla('idag');
  $('vy').innerHTML='<div class="idag" data-idag><p class="dampad">'+farskSpan('idag')+'</p>'
-  +idagProjektHtml(kalla)+idagHalsaHtml(kalla,b)+idagBeslutHtml(kalla,b)+'</div>';
+  // Arbetsytan steg 3 (Tobias 2026-12-14, mockupen): inkorgen och det som händer överst, modellerna med puls, projekten
+  // som kort och Zeus hälsa sist.
+  +'<div class="ay-rad">'+idagBeslutHtml(kalla,b)+idagHanderHtml(hander)+'</div>'
+  +idagModellerHtml(modeller)+idagProjektHtml(kalla)+idagHalsaHtml(kalla,b)+'</div>';
  produktFyll();
 }
 
@@ -16810,18 +17144,22 @@ document.addEventListener('submit',e=>{
 // Adressen läses ur zeus_projekt_drift.url (samma rad som Drift visar). Bara https-adresser öppnas. Sidan får aldrig
 // några nycklar eller lösenord: inloggningen i produkten sker i produkten själv. Ett läge som produkten inte har
 // (admin eller testkund) visas som "finns inte än", aldrig som en knapp som låtsas fungera.
-let produktUrler=null,produktLasning=null;
+let produktUrler=null,produktLasning=null,produktFelTid=0;
+// Efter en misslyckad läsning väntar sidan en minut innan den läser igen, så att varje omritning inte gör ett nytt anrop.
+const PRODUKT_VANTA_MS=60000;
 function produktSakerUrl(u){
  if(typeof u!=='string'||!u.trim())return null;
  try{const x=new URL(u.trim());return x.protocol==='https:'&&!x.username&&!x.password?x.href:null;}catch{return null;}
 }
 async function produktLas(){
  if(produktUrler)return produktUrler;
+ if(!produktLasning&&produktFelTid&&Date.now()-produktFelTid<PRODUKT_VANTA_MS)return null;
  produktLasning??=(async()=>{
   try{
    const rader=await lasVy('zeus_projekt_drift',STYR_V3.drift,q=>q.limit(200));
    produktUrler=new Map(rader.map(r=>[r.project_id,{url:produktSakerUrl(r.url),namn:String(r.projekt||'').split(':')[0]}]));
-  }catch{produktUrler=null;}
+   produktFelTid=0;
+  }catch{produktUrler=null;produktFelTid=Date.now();}
   finally{produktLasning=null;}
   return produktUrler;
  })();
@@ -16852,16 +17190,24 @@ function produktDialog(pid){
   +'<h2 id="produktRubrik">Öppna '+esc(rad.namn||'produkten')+'</h2>'
   +'<p class="dampad">'+esc(host)+'</p>'
   +'<div class="produkt-val">'
-  +'<a href="'+esc(rad.url)+'" target="_blank" rel="noopener noreferrer"><b>Som besökare ↗</b><small>Produkten som den ser ut för en kund just nu.</small></a>'
+  +'<a href="'+esc(rad.url)+'" target="_blank" rel="noopener noreferrer" autofocus><b>Som besökare ↗</b><small>Produkten som den ser ut för en kund just nu.</small></a>'
   +'<div role="note"><b>Som admin</b><small>Produkten har ingen adminingång registrerad än. Zeus behöver bygga den i produkten innan knappen kan öppna den.</small></div>'
   +'<div role="note"><b>Som testkund</b><small>Testläge (testkort, inga riktiga köp) är inte registrerat för produkten än.</small></div>'
   +'</div><p class="dampad" style="font-size:12px">Inga lösenord eller nycklar visas i Kommandobryggan. Du loggar in i produkten själv.</p>';
  d.showModal?.();
+ d.querySelector?.('[autofocus]')?.focus?.();
+}
+// Klick på dialogens egen ram (padding) räknas inte som bakgrund; bara punkter utanför rutan.
+function produktUtanfor(d,e){
+ const r=d.getBoundingClientRect?.();
+ return !r||e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;
 }
 document.addEventListener('click',e=>{
  const oppna=e.target.closest?.('[data-produkt-oppna]');
  if(oppna){e.preventDefault();produktDialog(oppna.dataset.produktOppna);return;}
- if(e.target.closest?.('[data-produkt-stang]'))document.getElementById('produktDialog')?.close();
+ const d=document.getElementById('produktDialog');
+ // Stäng på Stäng-knappen och på klick på bakgrunden (klicket landar då på själva dialogen, utanför innehållet).
+ if(e.target.closest?.('[data-produkt-stang]')||(d&&e.target===d&&produktUtanfor(d,e)))d?.close();
 });
 // ---------- v3: sidomenyn som träd (arbetsyta, steg 2) ----------
 // Tobias 2026-12-14 12:35 "bra, kör på!" på mockupen (https://claude.ai/artifact/8GCYY2BQMUpYgGXito67HR): en sidomeny
@@ -16869,6 +17215,8 @@ document.addEventListener('click',e=>{
 // (#1091), som döljs i 12-arbetsyta.css men finns kvar i koden. De fyra valen (Idag, Projekt, Ekonomi, Teknik) står
 // kvar under Zeus, så varje adress nås som förut (IDAG_NAS i 66-idag.js). Projektlistan är samma modell som
 // kolumnen (prRailModell ur beslutskön och projektens läge); antal och steg ändras inte här.
+// Samma ord som prBadgeHtml i 63-projektsidor.js: 0 sägs inte, okänt sägs som okänt.
+const menyTradAntalText=n=>n===0?'':', '+(n===null||n===undefined?'Antal okänt':(n===1?'1 beslut väntar':n+' beslut väntar'));
 function menyTradProjektHtml(m,aktiv,pid){
  if(!m)return '<p class="meny-trad-tom" role="status">Läser projekten…</p>';
  if(m.fel&&!(m.projekt&&m.projekt.length))return '<p class="meny-trad-tom" role="alert">Projekten kunde inte läsas.</p>';
@@ -16879,7 +17227,9 @@ function menyTradProjektHtml(m,aktiv,pid){
   const cur=(id,pg)=>aktiv&&aktiv.id===id?' aria-current="'+(pg?'page':'true')+'"':'';
   const tek=oppen&&aktiv.cell&&aktiv.id!=='projekt/forslag';
   return '<div class="meny-trad-projekt'+(oppen?' oppen':'')+'" style="--pr-farg:'+esc(p.farg)+'">'
-   +'<a class="meny-trad-rad" href="#projektsida/'+esc(p.id)+'"'+(oppen&&aktiv.id==='projektsida'?' aria-current="page"':'')+'>'
+   // Raden bär hela namnet och antalet för skärmläsare (texten kortas med ellips; okänt antal sägs som okänt).
+   // aria-current sätts bara på Översikt, inte dessutom på raden (granskningen av #1580 och #1581).
+   +'<a class="meny-trad-rad" href="#projektsida/'+esc(p.id)+'" aria-label="'+esc(String(p.name||'Projekt')+(p.steg?', '+p.steg:'')+menyTradAntalText(p.antal))+'" title="'+esc(String(p.name||''))+'">'
    +'<span class="meny-trad-prick" aria-hidden="true"></span><span class="meny-trad-text"><strong>'+esc(String(p.name).split(':')[0])+'</strong>'
    +'<span>'+esc(p.steg)+'</span></span>'+prBadgeHtml(p.antal)+'</a>'
    +(oppen?'<div class="meny-trad-under">'

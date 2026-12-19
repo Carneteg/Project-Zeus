@@ -1,0 +1,8 @@
+{
+  "nummer": 483,
+  "agare": "claude",
+  "gren": "claude/project-thread-cjfkzc",
+  "pr": 1642,
+  "syfte": "Cockpits PR-ärenden stängs när PR:en är stängd eller mergad sedan mer än 3 dygn (timvis svep zeus_cockpit_arende_svep_483 via zeus_arende_uppdatera). Tobias 2026-12-17: \"Ja, städa och rätta felet\". Rör inte 272 eller synken.",
+  "status": "reserverad"
+}

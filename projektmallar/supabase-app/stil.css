@@ -1,0 +1,19 @@
+ :root {
+  --papper:#f6f5ee; --text:#142f36; --accent:#075d51; --fel:#942e25;
+  --steg:1rem; --kant:1.2rem; font:112%/1.6 system-ui,sans-serif;
+}
+* {box-sizing:border-box}
+body {margin:auto; max-width:64rem; padding:clamp(1rem,5vw,4rem); background:var(--papper); color:var(--text); overflow-wrap:anywhere}
+header, nav, footer {display:flex; align-items:center; flex-wrap:wrap; gap:var(--steg); justify-content:space-between}
+header,footer {padding-block:var(--steg); border-block:1px solid #8eaca4}
+main {padding-block:clamp(2rem,7vw,5rem)}
+h1 {font-size:clamp(2rem,5vw,4rem); line-height:1.12; letter-spacing:-.04em; max-width:21ch; margin:.4em 0}
+p {max-width:60ch}
+a {display:inline-flex; align-items:center; color:var(--accent); text-underline-offset:.25em}
+a, input, textarea, button, select, summary {min-height:44px; min-width:44px; max-width:100%; font:inherit}
+input, textarea, button {display:block; padding:.6rem; border:2px solid var(--accent); border-radius:.5rem}
+button {background:var(--accent); color:white; cursor:pointer}
+:focus-visible {outline:3px solid #944300; outline-offset:3px}
+.kort, form {background:white; border-radius:var(--kant); padding:clamp(1rem,4vw,2rem); margin-block:var(--steg)}
+.fel, [role=alert] {color:var(--fel)}
+.tom {padding:var(--steg); border-left:.3rem solid var(--accent)}

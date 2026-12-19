@@ -6,20 +6,19 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def fragment(number, start, end):
-    source = next((ROOT / "supabase/migrations").glob(f"{number}_*.sql")).read_text()
+    source = next((ROOT / "supabase/migrations").glob(f"{number}_*.sql")).read_text(encoding='utf-8')
     i = source.index(start)
     return source[i:source.index(end, i) + len(end)]
 
 
 def sql():
-    fixture = Path(__file__).with_suffix(".sql").read_text()
+    fixture = Path(__file__).with_suffix(".sql").read_text(encoding='utf-8')
     baseline = "\n".join([
         fragment("091", "create view zeus_projekt_besok_7d", ";"),
         fragment("145", "CREATE OR REPLACE FUNCTION public.zeus_projektrapport_skriv", "end $$;"),
-        fragment("452", "create or replace function public.zeus_produktforslag_rollpaket_433", "$$;"),
     ])
     fixture = fixture.replace("-- BASLINJE", baseline)
-    return re.sub(r"^\\ir (.*)$", lambda m: (Path(__file__).parent / m[1]).read_text(),
+    return re.sub(r"^\\ir (.*)$", lambda m: (Path(__file__).parent / m[1]).read_text(encoding='utf-8'),
                   fixture, flags=re.MULTILINE)
 
 

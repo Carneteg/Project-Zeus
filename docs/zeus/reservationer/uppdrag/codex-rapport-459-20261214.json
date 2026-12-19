@@ -1,16 +1,16 @@
 {
   "id": "codex-rapport-459-20261214",
-  "vad": "459. Skilj interna kontroller från okänd trafik och leveranser",
+  "vad": "487. Särredovisa provtrafik och rapporterade affärshändelser",
   "kedjesteg": "K6/K8",
   "byggare": "codex",
   "granskare": "fristående underagent OpenAI",
   "reserv": "claude",
   "status": "oppen",
-  "skrivomrade": "supabase/migrations/459_besok_utan_prov.sql, supabase/migrations/vantar/459.json, supabase/rollback/459_besok_utan_prov.sql, tests/db/kommersiell_analys.py, tests/db/kommersiell_analys.sql, egen reservation och överlämning",
+  "skrivomrade": "supabase/migrations/487_besok_utan_prov.sql, supabase/migrations/vantar/487.json, supabase/rollback/487_besok_utan_prov.sql, tests/db/kommersiell_analys.py, tests/db/kommersiell_analys.sql, egen reservation och överlämning, tests/db/kommersiell_rapport_487.sh, tests/db/selftest.sh, tests/test_migration_487.py, migration 459 struken",
   "klart": "Granskad del på exakt version, utan driftsättning eller aktivering.",
-  "beroenden": "codex/forslag-458-20261214",
+  "beroenden": "origin/main, oberoende av förslagsmigrationen",
   "kraver_tobias": "C-lista, betalning, drift och externa aktiviteter enligt gällande beslut",
-  "lage": "Kandidat för granskning",
+  "lage": "Omnumrerad 459, fristående från 1584",
   "gren": "codex/rapport-459-20261214",
-  "pr": null
+  "pr": 1585
 }

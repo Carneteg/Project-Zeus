@@ -100,6 +100,24 @@ function arbHuvud(d){
 
 // ---- vänster: områdesflikar (24c projektOmradenHtml) ----
 // Plan: station, mål, det som väntar på dig och nästa steg. Station, väntar och nästa steg kommer ur läget (308).
+// Byggstartens hinder (481). Kartan kan bara kvitteras när den finns och är ritad klart; databasen prövar
+// samma sak (RLS agare_karta_481). Ett läsfel visas som okänt, aldrig som att bygget får starta.
+function arbStartHtml(d){
+ const s=d.start;
+ if(!s)return '';
+ if(s.fel)return '<p class="styr-okand" role="status" data-arb-start="okand">Byggstartens hinder kunde inte läsas och är okända.</p>';
+ const r=s.data;
+ if(!r||r.project_id!==d.pid)return '';
+ const komp=d.karta&&!d.karta.fel&&Array.isArray(d.karta.data)?d.karta.data:null;
+ const n=st=>komp?komp.filter(k=>k.status===st).length:0;
+ const kanKvittera=!r.karta&&typeof r.karta_id==='string'&&!!komp;
+ return '<div class="styr-ruta varn" role="status" data-arb-start="hinder"><b>Bygget får inte starta än</b>'
+  +'<p>'+esc(r.nasta_steg||'Okänt hinder.')+'</p>'
+  +(r.karta?'':komp?'<p class="dampad">Systemkartan har '+komp.length+' delar: '+n('finns')+' finns, '+n('delvis')+' delvis, '+n('saknas')+' saknas. Hela kartan visas under fliken Bygge.</p>'
+   :'<p class="dampad">Systemkartan är inte klar ännu. När Zeus har ritat den kan du godkänna den här.</p>')
+  +(kanKvittera?'<p>'+arbKnapp('godkann-karta','Godkänn systemkartan',' data-karta="'+esc(r.karta_id)+'"')+'</p>':'')
+  +'</div>';
+}
 function arbPlanHtml(d){
  const p=d.projekt.data,r=d.forlopp.fel?undefined:d.forlopp.data,meta=[],lr=arbLage(d);
  if(lageKant(lr))meta.push('<li>Station: <b>'+esc(lageStationText(lr))+'</b>'+(lr.sedan?' sedan '+esc(tid(lr.sedan)):'')+'</li>');
@@ -111,7 +129,7 @@ function arbPlanHtml(d){
  if(r&&Number.isFinite(Number(r.trolig_total_sek)))meta.push('<li>Trolig total: <b class="num">'+kr(r.trolig_total_sek)+'</b></li>');
  // Budgetvarningen ur förloppet står för sig (som före 1b): den räknas inte i "Väntar på dig" och ändrar inte läget.
  const bv=pfBudgetVarningHtml(pfBudgetVarning(r,d.pid),'arb-budgetvarning');
- const lista=(meta.length?'<ul class="arb-lista">'+meta.join('')+'</ul>':'')+(bv?'<p class="styr-ruta varn" role="status">'+bv+'</p>':'');
+ const lista=(meta.length?'<ul class="arb-lista">'+meta.join('')+'</ul>':'')+(bv?'<p class="styr-ruta varn" role="status">'+bv+'</p>':'')+arbStartHtml(d);
  if(arbAvvecklat(d))return lista+'<p class="dampad" role="status" data-arb-lage="avvecklat">'+esc(LAGE_AVVECKLAT)+'</p>';
  if(!lageKant(lr))return lista+'<p class="styr-okand" role="status" data-arb-lage="okand">'+esc(lageOkandText(lr))+' Det som väntar på dig och nästa steg är okända.</p>';
  const dig=lageDig(lr);

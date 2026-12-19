@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Driftsätt inte 482 förrän det finns en plan för #1631, producenten av K1–K5. Efter installation blir QA godkänt först när ordern har mätbara krav med QA-suffix och kvittot har motsvarande mätvärden. I dag saknar verkliga leveranser båda och kan därför inte godkännas. G-Q Mätvärden i QA-kvitto (#1625), klass C. Kodgranskaren granskar och mergar. Separat sha256-bundet drift-ja krävs. Återställ med supabase/rollback/482_qa_matning.sql."
+}

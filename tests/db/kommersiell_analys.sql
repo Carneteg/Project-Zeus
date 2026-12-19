@@ -26,42 +26,43 @@ insert into zeus_projekt_leveranskvitton select id,1 from board_projects cross j
 insert into zeus_projekt_leveranskvitton values ('00000000-0000-4000-8000-000000000002',3);
 insert into agent_schedules values(1,'Utskick (daglig)');
 insert into agent_tasks values(1,'completed',now()),(1,'failed',now());
-insert into board_revenue select id,now(),'stripe:cs_test_A',19,'verifierad' from board_projects;
+insert into public.board_revenue select id,now(),'stripe:cs_test_A',19,'verifierad' from board_projects;
 -- BASLINJE
-\ir ../../supabase/migrations/458_kommersiell_analys.sql
-\ir ../../supabase/migrations/459_besok_utan_prov.sql
+create temp table fore487 as select pg_get_functiondef(oid) def, proowner, proacl, proconfig
+  from pg_proc where oid = 'public.zeus_projektrapport_skriv(date)'::regprocedure;
+\ir ../../supabase/migrations/487_besok_utan_prov.sql
+-- Temporära relationer med samma namn får inte skugga de riktiga public-objekten.
+create temp table board_revenue (like public.board_revenue);
+insert into pg_temp.board_revenue values ('00000000-0000-4000-8000-000000000001',now(),'stripe:cs_live_SHADOW',999,'verifierad');
 do $test$
 declare s text; t text;
 begin
-  s:=zeus_produktforslag_rollpaket_433();
-  if length(s)>6000 or s not like '%första segment%test av efterfrågan%betalningsvilja%testköp%'
-      or s not like '%"for_vem"%krav%"matt"%' then raise exception 'Analys eller format saknas'; end if;
   perform zeus_projektrapport_skriv(current_date);
   select content into strict t from agent_reports;
   if t not like '%utskickskontroller senaste 7 dagarna: 1.%3 sidvisningar%med leveranskvitto 1, provmärkta utan kvitto 1, övriga oklassificerade 1.%leverantörs-id senaste 7 dagarna 0.%'
     then raise exception 'Fel uppdelning %', t; end if;
   if t not like '%hela perioden 0 kr. Testköp exkluderade 1.%Förslag: stoppa%' then
     raise exception 'Testköpet påverkade resultatet'; end if;
-  insert into board_revenue select id,now(),'stripe:cs_live_A',19,'verifierad' from board_projects;
+  insert into public.board_revenue select id,now(),'stripe:cs_live_A',19,'verifierad' from board_projects;
   perform zeus_projektrapport_skriv(current_date);
   select content into strict t from agent_reports;
   if t not like '%hela perioden 19 kr. Testköp exkluderade 1.%' or t like '%Förslag: stoppa%' then
     raise exception 'Test och skarpt blandades'; end if;
-  insert into board_revenue select id,now(),'stripe:aterbetalning:ch_A',-19,'verifierad' from board_projects;
+  insert into public.board_revenue select id,now(),'stripe:aterbetalning:ch_A',-19,'verifierad' from board_projects;
   perform zeus_projektrapport_skriv(current_date);
   select content into strict t from agent_reports;
   if t not like '%Övriga rader att stämma av 1.%' or t like '%Förslag: stoppa%' then
     raise exception 'Återbetalning kräver avstämning'; end if;
 end $test$;
-\ir ../../supabase/rollback/459_besok_utan_prov.sql
-\ir ../../supabase/rollback/458_kommersiell_analys.sql
+\ir ../../supabase/rollback/487_besok_utan_prov.sql
 do $prov$
 begin
   if (select md5(prosrc) from pg_proc where oid = 'public.zeus_projektrapport_skriv(date)'::regprocedure)
-      is distinct from '82b80fe282cc21d8da293a311560c3a6'
-   or (select md5(prosrc) from pg_proc where oid = 'public.zeus_produktforslag_rollpaket_433()'::regprocedure)
-      is distinct from '7c318afb4712f0202df94ed2f5a7c7c0' then
+      is distinct from '82b80fe282cc21d8da293a311560c3a6' then
     raise exception 'Fel efter återställning';
   end if;
+  if exists(select from pg_proc p, fore487 f where p.oid='public.zeus_projektrapport_skriv(date)'::regprocedure
+      and (pg_get_functiondef(p.oid),p.proowner,p.proacl,p.proconfig) is distinct from (f.def,f.proowner,f.proacl,f.proconfig))
+  then raise exception '487: källa, ägare, rättigheter eller konfiguration återställdes inte exakt'; end if;
 end $prov$;
 rollback;

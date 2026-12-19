@@ -1,0 +1,16 @@
+{
+  "id": "codex-fordelning-grind-480",
+  "vad": "G-E Verifierad månadsfördelning (#1621)",
+  "kedjesteg": "Tobias uppdrag 16/12 via OM",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "480 migration, rollback och väntelista, Fördelarens databasgrind och worker och prov",
+  "klart": "G-E Verifierad månadsfördelning (#1621) med mutation och återställning.",
+  "beroenden": "180, 472",
+  "kraver_tobias": "Ja, drift-ja",
+  "lage": "Lokalt prov, ingen drift.",
+  "gren": "codex/fordelning-grind-480",
+  "pr": null
+}

@@ -34,6 +34,10 @@ class NoModelTests(unittest.TestCase):
         self.assertEqual(client.total_sek, 0)
         return str(caught.exception)
 
+    def test_connection_lost_after_ranking(self):
+        body = {"fel": "ingen_modell", "hoppade": [skipped("a", "m", "anslutningen väntar på kontrollprov eller avstämning")]}
+        self.assertIn("1x anslutning", self.client_error(body))
+
     def test_water_exclusions_reach_persisted_task_error(self):
         harness = gateway.RunTask()
         harness.setUp()

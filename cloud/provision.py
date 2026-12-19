@@ -6,6 +6,7 @@ existing resources and refuse to adopt another project's root or marker.
 """
 import base64
 import hashlib
+import html
 import json
 import os
 from pathlib import Path
@@ -657,7 +658,7 @@ def run_underlag_one(*, run_id, rpc, github_token, storage, request=bounded_requ
 
 
 MALL = Path(__file__).resolve().parents[1] / 'projektmall'
-MALL_MAX = 48000
+MALL_MAX = 64000
 # 401: the project templates by name. Builder 4 (projektmall/ and the workflows) adds templates here and fills
 # mall_for_plan; this module only seeds the template the job names, and an unknown name is refused.
 MALLAR = {'statisk': MALL}
@@ -678,11 +679,14 @@ def mall_rot(mall):
     return MALLAR[mall]
 
 
-def template_files(slug, root=MALL):
+def template_files(slug, root=MALL, *, avsandare=None):
     """Projektmallen (projektmall/) som (sökväg, text) med projektets slug insatt. Bara vanliga
     textfiler; inga symlänkar, och hela mallen ryms i ett enda anrop."""
     if not isinstance(slug, str) or not re.fullmatch('[a-z0-9][a-z0-9-]{1,28}[a-z0-9]', slug):
         raise Blocked('github', 'configuration')
+    if avsandare is None:
+        avsandare = os.environ.get('ZEUS_AVSANDARE', '')
+    namn = html.escape(avsandare.strip())
     files, total = [], 0
     for p in sorted(Path(root).rglob('*')):
         if p.is_symlink():
@@ -693,6 +697,8 @@ def template_files(slug, root=MALL):
         if rel == 'ZEUS-PROJECT.json' or '..' in rel.split('/'):
             raise Blocked('system', 'configuration')
         text = p.read_text(encoding='utf-8').replace('{{slug}}', slug)
+        if rel.endswith('.html'):
+            text = text.replace('{{avsandare}}', namn)
         total += len(text.encode())
         files.append((rel, text))
     if not files or total > MALL_MAX or not any(r == '.github/workflows/ci.yml' for r, _ in files):

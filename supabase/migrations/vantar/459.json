@@ -1,3 +1,0 @@
-{
-  "driftordning": "Ej i drift. Kräver 145 och 376. Kontrollerar källversionen av veckorapporten före ändring. Kontrollera provkvitton på både projekt och besök, okända besök och oförändrade råvärden. Återställ i en transaktion med supabase/rollback/459_besok_utan_prov.sql. Kräver separat driftbeslut."
-}

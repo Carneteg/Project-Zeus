@@ -41,7 +41,7 @@ createdb() {
 # databasdel); tests/test_ci_databas_behovs.py håller matrisen, SLUTPROV och blocken lika.
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
-SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 383:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 427:3 423:3 439:3 437:2 428:4 426:4 430:4 440:4 433:1 444:1 449:1 450:1 452:2 453:3 457:3 455:1 434:2 425:4 411:2 401:2"
+SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 383:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 427:3 423:3 439:3 437:2 428:4 426:4 430:4 440:4 433:1 444:1 449:1 450:1 452:2 453:3 457:3 455:1 434:2 425:4 411:2 401:2 487:2"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
@@ -470,6 +470,9 @@ fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # Preserve historical source mutations; verify the new accounting contract at the end.
   if [ "$(basename "$f")" = "315_github_slutavrakning.sql" ]; then continue; fi
+  # 460 kräver driftbasen i beslut_utfall_440.sh som kör nattprov_460_moln.sh.
+  if [ "$(basename "$f")" = "460_natt_moln.sql" ]; then continue; fi
+  if [ "$(basename "$f")" = "474_krav_sokvagar.sql" ]; then continue; fi  # X7
   # 364:s fristående prov kräver 042:s ursprungliga uppdragsvakt. Prova 382 i en transaktion.
   # 384 (styrstopp) kräver 382 som i drift och prövas på en egen driftlik bas (tests/db/styrstopp_384.sh, slutprov 384).
   if [ "$(basename "$f")" = "384_styrstopp_omplanering.sql" ]; then continue; fi
@@ -536,6 +539,13 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 424 (byggarens stopp utan 419-krav stoppar ordern och tar uppdraget ur felkön; 367 planerar om) kräver 419 och prövas
   # på en egen driftlik bas med 419 i slutprovet (tests/db/tekniskt_stopp_424.sh).
   if [ "$(basename "$f")" = "424_tekniskt_stopp_omplanering.sql" ]; then continue; fi
+  # 464 kräver driftbasen i produktforslag_433.sh som kör nattprov_464_stoppvakt.sh.
+  if [ "$(basename "$f")" = "464_natt_stoppvakt.sql" ]; then continue; fi
+  # P1 prövas i X7 efter 324:s egna återställningsprov i basen.
+  case "$(basename "$f")" in 469_panel_fynd.sql|470_panel_rad.sql) continue ;; esac
+  # 472 prövas på X7:s fulla bas i incidentprov_907.sh.
+  if [ "$(basename "$f")" = "472_grundstabilitet.sql" ]; then continue; fi
+  if [ "$(basename "$f")" = "473_reservgrind.sql" ]; then continue; fi  # X7
   # 427 (omplaneringen efter byggarens stopp för projekt med baslinje; ingen fråga till ägaren om byggarens stopp) kräver
   # 424 och prövas på en egen driftlik bas med 419 och 424 i slutprovet (tests/db/omplanering_baslinje_427.sh).
   if [ "$(basename "$f")" = "427_omplanering_baslinje.sql" ]; then continue; fi
@@ -562,6 +572,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 433 (produktförslaget före nästa plan; Zeus godkänner en plan som följer förslaget) kräver 415, 426 och 431 och
   # prövas på en egen driftlik bas med dem i slutprovet (tests/db/produktforslag_433.sh).
   if [ "$(basename "$f")" = "433_produktforslag_fore_plan.sql" ]; then continue; fi
+  # 466 kräver 433 och provas i samma isolerade databas efter 448.
+  if [ "$(basename "$f")" = "466_k1.sql" ]; then continue; fi
   # 448 förutsätter 433 och provas efter den i produktforslag_433.sh.
   if [ "$(basename "$f")" = "448_forslagsstopp.sql" ]; then continue; fi
   # 430 (rolluppdrag i klassen granska får en behörig modell) bygger på 415 och prövas på en egen driftlik bas i
@@ -578,6 +590,11 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # fönstret) ändrar 377:s mål, 390:s steg och 410:s och 425:s självtester med md5-kontroll, och prövas på 434:s
   # driftlika bas i slutprovet (tests/db/beslut_utfall_440.sh).
   if [ "$(basename "$f")" = "440_beslut_utfall.sql" ]; then continue; fi
+  if [ "$(basename "$f")" = "481_projektstart.sql" ]; then continue; fi
+  if [ "$(basename "$f")" = "487_besok_utan_prov.sql" ]; then continue; fi  # eget rapportprov  # X7
+  # 461 kräver driftbasen i beslut_utfall_440.sh som kör nattprov_461_fonster.sh.
+  if [ "$(basename "$f")" = "461_natt_fonster.sql" ]; then continue; fi
+  if [ "$(basename "$f")" = "480_fordelning_grind.sql" ]; then continue; fi  # X7
   # 444 (klassprovet för förslagspanelen) lägger sina uppdrag via 415:s rollväg, som basen inte har (415 prövas i
   # slutprovet), och prövas på 416:s driftlika bas med 415 i slutprovet (tests/db/forslagsprov_444.sh).
   if [ "$(basename "$f")" = "444_forslagsprov.sql" ]; then continue; fi
@@ -592,14 +609,14 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 452 (rolltexterna, H5) byter källor i 415, 416 och 433, som basen inte har, och prövas på 433:s driftlika bas i
   # slutprovet (tests/db/rolltexter_452.sh).
   if [ "$(basename "$f")" = "452_rolltexter.sql" ]; then continue; fi
-  # 458 kräver 452 och provas med den i rolltexter_452.sh.
-  if [ "$(basename "$f")" = "458_kommersiell_analys.sql" ]; then continue; fi
   # 453 (månadsabonnemang i Stripe) ersätter 089:s zeus_stripe_handelse med md5-kontroll och prövas på en driftlik bas i
   # slutprovet (tests/db/stripe_abonnemang_453.sh).
   if [ "$(basename "$f")" = "453_stripe_abonnemang.sql" ]; then continue; fi
   # 457 (första abonnemangsmånadens återbetalning) kräver 453, som kedjan hoppar över, och prövas på 453:s driftlika bas i
   # slutprovet (tests/db/stripe_forsta_manad_457.sh).
   if [ "$(basename "$f")" = "457_stripe_forsta_manad.sql" ]; then continue; fi
+  # S1 kräver 389 och 401. Körs sist i projektpuls_401.sh på dess isolerade bas.
+  if [ "$(basename "$f")" = "465_s1.sql" ]; then continue; fi
   # 455 (ägarläget inom API:ts tidsgräns) ändrar 341:s zeus_halsa_cron_jobb och 420:s zeus_agarlage med md5-kontroll och
   # kräver 420, som kedjan inte har, och prövas på 420:s driftlika bas i slutprovet (tests/db/agarlage_tid_455.sh).
   if [ "$(basename "$f")" = "455_agarlage_inom_tidsgransen.sql" ]; then continue; fi
@@ -720,6 +737,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 343 finns bara i kastbara kopior, så 356 prövas sist, på en egen driftlik bas i driftens ordning
   # (tests/db/plan_omforsok_356.sh).
   if [ "$(basename "$f")" = "356_plan_omforsok.sql" ]; then m356="$f"; continue; fi
+  # 463 kräver driftbasen i produktforslag_433.sh som kör nattprov_463_agarfragor.sh.
+  if [ "$(basename "$f")" = "463_natt_agarfragor.sql" ]; then continue; fi
   # 357 (fasgrinden utan standardkraven efterfragebevis och milstolpe_satt, zeus_steg_auto_max 1, stoppförslagen utan
   # efterfrågebevis) ersätter två vyer, två funktioner och fyra självtester och ändrar rader; den prövas sist, på en egen
   # driftlik bas i driftens ordning (tests/db/fasgrind_357.sh).
@@ -753,6 +772,11 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # zeus_modellanslutning_kandidat, som 365:s prov kräver i 273:s form; den prövas sist, på en egen driftlik bas i driftens
   # ordning (tests/db/granskarprov_373.sh).
   if [ "$(basename "$f")" = "373_granskarprov.sql" ]; then m373="$f"; continue; fi
+  # 462 kräver driftbasen i beslut_utfall_440.sh som kör nattprov_462_granskarprov.sh.
+  if [ "$(basename "$f")" = "462_natt_granskarprov.sql" ]; then continue; fi
+  if [ "$(basename "$f")" = "475_leveranskvittens.sql" ]; then continue; fi  # X7
+  if [ "$(basename "$f")" = "476_inget_fastnar.sql" ]; then continue; fi  # X7
+  if [ "$(basename "$f")" = "482_qa_matning.sql" ]; then continue; fi  # X7
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
   # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
   # (tests/db/rollogg_375.sh).
@@ -3142,6 +3166,8 @@ if hoppa 455; then :; elif ! sh "$DIR/agarlage_tid_455.sh" "$DB"; then echo "pro
 # och tolv mutationer fälls
 # (tests/db/produktforslag_433.sh).
 if hoppa 433; then :; elif ! sh "$DIR/produktforslag_433.sh" "$DB"; then echo "prov 433 misslyckades" >&2; fail=1; fi
+# 487: syntetiska trafik- och betalningsrader; inga externa anrop.
+if hoppa 487; then :; elif ! sh "$DIR/kommersiell_rapport_487.sh" "$DB"; then echo "prov 487 misslyckades" >&2; fail=1; fi
 # Delning: varje slutprov i SLUTPROV ska ha ett block ovan, och delen redovisar vad den körde.
 for slut_p in $SLUTPROV; do
   case " $slutsedda " in *" ${slut_p%%:*} "*) ;; *) echo "slutprov ${slut_p%%:*} står i SLUTPROV men har inget block i selftest.sh" >&2; fail=1 ;; esac

@@ -1,0 +1,30 @@
+{
+  "namn": "Mingle",
+  "underlag": [
+    "Mingle är i detta syntetiska fall en digital mötesplats.",
+    "Medlemsprofiler visar hälsouppgifter för alla deltagare i provet."
+  ],
+  "svar": {
+    "jurist": [
+      {
+        "roll": "jurist",
+        "kategori": "kansliga_personuppgifter",
+        "objekt": "personuppgift_uppladdning",
+        "allvar": "stoppar",
+        "påstående": "Hälsouppgifterna blir synliga i deltagarlistan.",
+        "belägg": "underlag.md:2",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Ta bort hälsouppgifter ur profilen.",
+        "prov": "Granska att medlemsvyn saknar hälsodata."
+      }
+    ],
+    "sakerhet": [],
+    "design": [],
+    "kundpanel": [],
+    "qa": [],
+    "seo": [],
+    "support": [],
+    "ekonomi": []
+  }
+}

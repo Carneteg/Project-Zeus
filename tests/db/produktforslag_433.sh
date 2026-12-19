@@ -92,6 +92,7 @@ kopia "$DB" "${DB}_fore"
 
 # ---------------------------------------------------------------- 1. installation och självtest
 inst "$DB" "$M433" '433 gick inte att installera'
+sh "$DIR/nattprov_463_agarfragor.sh" "$DB"
 FORE=$(rader "$DB")
 r=$(svit "$DB" zeus_selftest_produktforslag_433)
 test "$r" = 7/7 || { $Q -d "$DB" -c "select * from zeus_selftest_produktforslag_433()" >&2; fel "självtestet: $r"; }
@@ -99,6 +100,7 @@ test "$(rader "$DB")" = "$FORE" || fel "självtestet lämnade rader kvar ($FORE 
 if $Q -1 -d "$DB" -f "$M433" >"$TMP/igen" 2>&1; then fel 'en andra installation gick igenom'; fi
 grep -q '433: redan installerad' "$TMP/igen" || fel 'fel orsak vid en andra installation'
 echo '433 OK: installerad, självtestet 7/7 utan kvarlämnade rader, en andra installation stoppas'
+sh "$DIR/nattprov_464_stoppvakt.sh" "$DB"
 
 # ---------------------------------------------------------------- 2. beteendet
 beteende "$DB" "$TMP/prov" || { cat "$TMP/prov" >&2; fel 'beteendeprovet föll'; }
@@ -186,6 +188,9 @@ PGOPTIONS="-c client_min_messages=notice" $Q -d "$DB" -f "$DIR/forslagsstopp_448
   { tail -30 "$TMP/prov448" >&2; fel '448: beteendeprovet föll'; }
 test "$(antal_ok "$TMP/prov448")" = "$ANTAL" || fel '448: ofullständigt beteendeprov för 433'
 test "$(grep -c '448 OK:' "$TMP/prov448")" = 8 || fel '448: ofullständigt beteendeprov'
+# 466 rullar tillbaka hela provet, även den lokala importfixturen.
+PGDATABASE="$DB" sh "$DIR/k1_466.sh" >"$TMP/prov466" 2>&1 || { tail -25 "$TMP/prov466" >&2; fel '466: K1 föll'; }
+echo '466 OK: K1 och återställning'
 inst "$DB" "$REPO/supabase/rollback/448_forslagsstopp.sql" '448 gick inte att återställa'
 schema "$DB" >"$TMP/efter448.sql"
 diff -q "$TMP/fore448.sql" "$TMP/efter448.sql" || fel '448: återställningen ändrade schemat'

@@ -247,5 +247,5 @@ class AutoRond(unittest.TestCase):
         with mock.patch("builtins.print"):
             self.assertIsNone(worker.ide_auto_rond(Broken(), "b1"))
         src = Path(worker.__file__).read_text(encoding="utf-8")
-        self.assertIn('if final_status == "completed" and task.get("rad_roll") == "board":\n'
+        self.assertIn('if final_status == "completed" and task.get("rad_roll") == "board" and not rad_utfall.get("panel"):\n'
                       '            ide_auto_rond(client, task_id)', src)

@@ -227,6 +227,20 @@ class PanelReportTests(unittest.TestCase):
         with patch("scripts.elpriskollen_kundpanel.load_snapshot", return_value=(self.manifest, {})):
             return summarize(self.catalog, self.root, a, b, self.root/"out", previous=previous)
 
+    def test_qa_coverage_per_krav(self):
+        from scripts.elpriskollen_kundpanel import qa_coverage
+        a = self.evidence("first", "a", 19)
+        b = self.evidence("repeat", "b", 19)
+        report = self.summary(a, b)
+        saved = json.loads((self.root / "out" / "customer-panel.json").read_text())
+        self.assertEqual(report["qa_coverage"], saved["qa_coverage"])
+        archived = Path(__file__).resolve().parents[1] / "docs/prov/kundpanel/elpriskollen-46711184138/customer-panel.json"
+        for rows in (saved["qa_coverage"], qa_coverage(json.loads(archived.read_text())["observations"])):
+            self.assertEqual([r["id"] for r in rows], ["K1", "K2", "K3", "K4", "K5"])
+            self.assertTrue(all(r["orsak"].strip() and "varde" not in r for r in rows))
+            self.assertEqual(rows[3]["observationer"], [])
+            self.assertIn("mottagarkvitto", rows[3]["orsak"])
+
     def test_repeat_key_requires_independent_runs_and_verified_files(self):
         a = self.evidence("first", "run-a", 777.0)
         b = self.evidence("repeat", "run-b", 777.0)

@@ -1,0 +1,16 @@
+{
+  "id": "codex-stripe-aktiveringssparr-20261214",
+  "vad": "Tobias 14 december. Separat förslag om nekad aktivering utan uttrycklig projekt-, konto- och miljömatchning. Egen gren efter avslutad #1546.",
+  "kedjesteg": "undantag (säkerhet, pengar)",
+  "byggare": "codex",
+  "granskare": "fristående underagent OpenAI",
+  "reserv": "claude",
+  "status": "oppen",
+  "skrivomrade": "Avgränsat förslag i supabase/functions/stripe/index.ts och supabase/functions/stripe/aktiveringssparr.ts, tests/test_aktiveringssparr.py, egen reservation och överlämning",
+  "klart": "Spärr före hemlighetsläsning och externa anrop. Endast statisk kontroll och isolerad jämförelse av metadata.",
+  "beroenden": "089, 453, 457. Ingen ändring av befintlig installation.",
+  "kraver_tobias": "Ja, betalning och C-lista. Inga betalningsprov. Ingen merge eller drift.",
+  "lage": "Förslag för granskning med ordinarie områdesansvarig Claude.",
+  "gren": "codex/stripe-aktiveringssparr-20261214",
+  "pr": 1582
+}

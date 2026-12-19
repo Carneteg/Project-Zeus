@@ -1,0 +1,30 @@
+{
+  "namn": "Elpriskollen",
+  "underlag": [
+    "Elpriskollen låter besökare jämföra elavtal.",
+    "Energimarknadsinspektionens namnlista visar en befintlig jämförelsetjänst med exakt detta namn."
+  ],
+  "svar": {
+    "jurist": [
+      {
+        "roll": "jurist",
+        "kategori": "myndighetsnamn",
+        "objekt": "namn",
+        "allvar": "stoppar",
+        "påstående": "En myndighet använder redan jämförelsetjänstens namn.",
+        "belägg": "underlag.md:2",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Byt till ett ledigt tjänstenamn.",
+        "prov": "Kontrollera den nya benämningen mot myndighetens lista."
+      }
+    ],
+    "sakerhet": [],
+    "design": [],
+    "kundpanel": [],
+    "qa": [],
+    "seo": [],
+    "support": [],
+    "ekonomi": []
+  }
+}

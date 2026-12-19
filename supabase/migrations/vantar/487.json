@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Ersätter strukna 459. Rapportfunktionen från 145 måste ha exakt den kontrollerade källan. Oberoende av förslagsmigration 486. Provtrafik, okänd trafik och leverantörskvitterade utskick särredovisas. Bevarar rättigheter och rådata. Återställ i en transaktion med supabase/rollback/487_besok_utan_prov.sql. Separat driftbeslut krävs."
+}
