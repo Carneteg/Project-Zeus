@@ -1294,6 +1294,13 @@
       "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, Ändring 2026-12-07, Tobias 2026-12-07 18.42 CET). 484 rättar ett fel som stoppade Lokal pantinsamlings planering 2026-12-18 och raderar inget: en för lång planmotivering kortas, och en plan vars godkännandekort blev misslyckad släpps högst en gång per projekt och 7 dagar. PR #1653, head c5e9510c8973c94c9cce6d16fe37e6d0c8add216, squash-merge f045e1ee, fristående GODKÄNN (underagent Claude claude-opus-5-5, runda 2 efter UNDERKÄNN) på exakt head, grön obligatorisk CI och grön databaskedja (bas, slut-1 till slut-4; zeus_selftest_plan_484 9/9). Avgränsat till SQL-filen med nedanstående SHA-256.",
       "sql_sha256": "5fb62ac15bb718f1ab383a3f863bff499a3b6b3c5e4818cd94f678be86f05d5e",
       "rollback_sha256": "5988d3f649c0e2d01e39d62d7fd6da59c5bc4668bc75caec393c6aed19048987"
+    },
+    "485": {
+      "datum": "2026-12-19",
+      "citat": "Ja, driftsätt nu",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-19 09:38 UTC, på frågan \"Ska K1-rättningen driftsättas i Zeus nu?\", där kortet angav SQL-summan 37b20e7a… och återställningen d07301a7…. 485 rör en ägarspärr (466:s namnkontroll), därför ett summabundet ja. Ägarbeslutet står ordagrant i Zeus-private AGARBESLUT (PR #12, 18f835c9). PR #1666, head 8f478b4407a4587e03e09b0effc3a80475e7ed35, squash-merge d944f4db, fristående GODKÄNN på exakt head (Codex) och grön obligatorisk CI med databaskedjan. Avgränsat till SQL-filen med nedanstående SHA-256.",
+      "sql_sha256": "37b20e7a396c9161e7a1793b6ccdb4611a62057677882927ab32aec13bc46206",
+      "rollback_sha256": "d07301a7a0c0daf2c282c797bf7399f7faf2d67c05f5ebd05a6c4513a5eb4482"
     }
   },
   "readback_environment_audit": {
