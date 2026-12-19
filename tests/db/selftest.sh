@@ -468,6 +468,7 @@ m400=""
 m345=""
 fore304=""
 for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
+  if [ "$(basename "$f")" = "487_besok_utan_prov.sql" ]; then continue; fi  # eget rapportprov
   # Preserve historical source mutations; verify the new accounting contract at the end.
   if [ "$(basename "$f")" = "315_github_slutavrakning.sql" ]; then continue; fi
   # 460 kräver driftbasen i beslut_utfall_440.sh som kör nattprov_460_moln.sh.
@@ -590,8 +591,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # fönstret) ändrar 377:s mål, 390:s steg och 410:s och 425:s självtester med md5-kontroll, och prövas på 434:s
   # driftlika bas i slutprovet (tests/db/beslut_utfall_440.sh).
   if [ "$(basename "$f")" = "440_beslut_utfall.sql" ]; then continue; fi
-  if [ "$(basename "$f")" = "481_projektstart.sql" ]; then continue; fi
-  if [ "$(basename "$f")" = "487_besok_utan_prov.sql" ]; then continue; fi  # eget rapportprov  # X7
+  if [ "$(basename "$f")" = "481_projektstart.sql" ]; then continue; fi  # X7
   # 461 kräver driftbasen i beslut_utfall_440.sh som kör nattprov_461_fonster.sh.
   if [ "$(basename "$f")" = "461_natt_fonster.sql" ]; then continue; fi
   if [ "$(basename "$f")" = "480_fordelning_grind.sql" ]; then continue; fi  # X7
