@@ -252,7 +252,10 @@ class Package699(unittest.TestCase):
     def test_487_rapport_har_hashbundet_lasprov(self):
         # 487 skapar inget eget självtest; paketet ger ett rollbackbundet katalogprov utan att SQL-filen (och drift-ja:t)
         # ändras. Provet anropar inte rapporten och skriver inget.
+        # Läget läses som i flödet, utan 487 i drift (487 i drift 2026-12-19, kvitto run 50528421974).
         status = z.migrationsstatus.las(ROOT)
+        status['i_drift'] = [n for n in status.get('i_drift') or [] if n != '487']
+        status['ej_i_drift'] = sorted(set(status.get('ej_i_drift') or []) | {'487'})
         plan = z.forbered(['487'], status=status)
         self.assertEqual(plan[0]['sha256'], hashlib.sha256((ROOT / 'supabase/migrations/487_besok_utan_prov.sql').read_bytes()).hexdigest())
         self.assertEqual(plan[0]['sjalvtester'], ['zeus_selftest_rapport_487'])
