@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import zeus_drift_godkand  # noqa: E402
+import migrationsstatus  # noqa: E402
 
 NAME = "485_k1_overifierad.sql"
 MIG = (ROOT / "supabase/migrations" / NAME).read_text()
@@ -55,6 +56,10 @@ class TestMigration485(unittest.TestCase):
         self.assertIn("466", zeus_drift_godkand.forutsattningar("485", MIG, {}))
         self.assertIn("485_k1_overifierad.sql", (ROOT / "tests/db/selftest.sh").read_text())
         self.assertIn("k1_overifierad_485.sql", (ROOT / "tests/db/incidentprov_907.sh").read_text())
+
+    def test_i_drift(self):
+        # Driftsatt 2026-12-19 av zeus-drift-godkand (run 50473164215): självtest 12/12, 466:s 10/10.
+        self.assertIn("485", migrationsstatus.las()["i_drift"])
 
 
 if __name__ == "__main__":
