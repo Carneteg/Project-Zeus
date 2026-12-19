@@ -84,6 +84,21 @@ async function arbLaggTill(form){
   return {klart:s.ny?'Tillägget är mottaget som kravversion '+s.kravversion+'.':'Samma tillägg var redan mottaget som kravversion '+s.kravversion+'.'};
  });
 }
+// ---- Godkänn systemkartan (481 zeus_kartbeslut_481) ----
+// Bara den karta som visas som projektets hinder kan kvitteras. Databasen prövar att den är ritad klart
+// och att det är ägaren (RLS agare_karta_481). Klart först när svaret bekräftar exakt den kartan.
+async function arbGodkannKarta(id){
+ const pid=arbVisat();
+ const r=arbData?.start&&!arbData.start.fel?arbData.start.data:null;
+ if(!pid||!arbUuid(id)||!r||r.project_id!==pid||r.karta||r.karta_id!==id)return false;
+ return arbSkriv('Godkänn systemkartan?\nKartan visar vad produkten behöver: vad som finns, delvis finns och saknas. Ditt godkännande gäller just den här versionen av kartan. En ny version kräver ett nytt godkännande.','Godkänner kartan…',async()=>{
+  const s=await sb.from('zeus_kartbeslut_481').insert({karta_id:id}).select('karta_id,status');
+  if(arbSparr(s.error))return {sparr:'Godkännandet nekades: '+arbSparrText(s.error)};
+  if(s.error&&/row-level security|duplicate key/i.test(String(s.error.message||'')))return {sparr:'Godkännandet nekades: kartan är inte klar, redan godkänd eller så saknas behörighet.'};
+  if(s.error||!Array.isArray(s.data)||s.data.length!==1||s.data[0].karta_id!==id||s.data[0].status!=='godkand')throw new Error('obekräftat');
+  return {klart:'Systemkartan är godkänd. Bygget kan starta när baslinjen och mätpunkten också är klara.'};
+ });
+}
 // Låset släpps först när läget är omläst och ägaren intygar att den tidigare åtgärden är kontrollerad.
 async function arbKontrollerat(){
  if(!arbOsaker||!arbData)return;
@@ -119,6 +134,7 @@ async function arbAtgard(t){
  if(d.arbAtgard==='tidslinje')return arbVisaTidslinje(d.task);
  if(!arbKan())return false;
  if(d.arbAtgard==='avbryt')return arbAvbryt(d.task);
+ if(d.arbAtgard==='godkann-karta')return arbGodkannKarta(d.karta);
  return false;
 }
 document.addEventListener('submit',e=>{const f=e.target?.closest?.('[data-arb-form]');if(!f)return;e.preventDefault();if(arbKan())arbFormular(f);});

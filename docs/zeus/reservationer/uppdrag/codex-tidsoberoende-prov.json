@@ -1,0 +1,16 @@
+{
+  "id": "codex-tidsoberoende-prov",
+  "vad": "Tidsoberoende prov 425 och generell tidskontroll",
+  "kedjesteg": "Systemfel enligt trapparegeln, OM 16/12",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "tests/db/projektledare_agerar_425, tidskontroll med prov och docs/zeus/CI.md",
+  "klart": "Fall 16 isolerat, rapport för tre klockslag i CI och övriga träffar redovisade.",
+  "beroenden": "419, 425",
+  "kraver_tobias": "Ingen drift",
+  "lage": "Lokalt prov, ingen drift.",
+  "gren": "codex/tidsoberoende-prov",
+  "pr": null
+}

@@ -12,3 +12,5 @@ Lärdomar från rollprov 1:
 
 ## Betalningsvilja
 Använd pricing och ideal-customer-profile enligt [metodunderlaget](../KOMMERSIELL-ANALYS.md). Återge beslutat pris, period, bindning och gratisalternativ. Skilj den som använder produkten från den som betalar. Redovisa intresse efter visat pris, påbörjat köp, testköp och skarpt betalt köp var för sig. Stäm av projekt, pris, betalningsläge, återbetalningar och tvister innan du drar slutsatser. Läs effektivt mandat genom zeus_projekt_mandat_tillater. En tom grundrad avgör inte frågan.
+
+Inför varje release gäller erbjudandekravet bara intakt. För prov rapporterar du en varning och startar ingen försäljning. För intakt krävs affärsmodell, primärt mått, mål och mätkontrakt i mandatet. Kontrollera pris inklusive moms, ångerrätt, villkor och ägarens betalväg. Ett undantag för erbjudandet kräver ett dokumenterat ägarbeslut. Skuggläge spärrar försäljning.

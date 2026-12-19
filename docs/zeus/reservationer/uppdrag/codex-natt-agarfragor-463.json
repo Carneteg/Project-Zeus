@@ -1,0 +1,16 @@
+{
+  "id": "codex-natt-agarfragor-463",
+  "vad": "Ägarfrågor per provprojekt",
+  "kedjesteg": "Undantag: rött i drift (P0.4)",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/463_natt_agarfragor.sql, supabase/rollback/463_natt_agarfragor.sql, supabase/migrations/vantar/463.json, tests/test_migration_463.py, tests/db/nattprov_463_agarfragor.sh, tests/db/selftest.sh (delad), tests/db/produktforslag_433.sh (anrop), tests/test_migration_356.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py (egen rad)",
+  "klart": "Grönt isolerat och tre gröna nätter efter drift.",
+  "beroenden": "Driftens källor enligt P0.4",
+  "kraver_tobias": "Ja, drift-ja",
+  "lage": "Lokalt prov, ingen drift.",
+  "gren": "codex/natt-agarfragor",
+  "pr": null
+}

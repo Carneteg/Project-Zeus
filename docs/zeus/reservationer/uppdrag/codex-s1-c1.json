@@ -1,0 +1,16 @@
+{
+  "id": "codex-s1-c1",
+  "vad": "S1 C1 (#1590) höjer pypdf i workern och provar uppladdade PDF-filer.",
+  "kedjesteg": "Undantag säkerhet",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "requirements-worker.txt, tests/test_ideunderlag.py, egen uppdragsrad",
+  "klart": "Workern läser normal PDF och nekar krypterad och trasig PDF med pypdf 7.4.",
+  "beroenden": [],
+  "kraver_tobias": "Ja per PR",
+  "lage": "S1 C1, ingen migration eller drift.",
+  "pr": null,
+  "gren": "codex/s1-c1"
+}

@@ -24,7 +24,7 @@ export async function starta({ document, fetch }) {
   const falla = el(document, 'input', { name: 'webbplats', type: 'text', tabIndex: -1, autocomplete: 'off', hidden: true });
   const besked = el(document, 'p', { id: 'kontakt-status', role: 'status' });
   const form = el(document, 'form', { id: 'kontakt', method: 'post', action: '/api/kontakt', noValidate: true }, [
-    el(document, 'p', {}, [el(document, 'label', { htmlFor: 'kontakt-email', textContent: 'E-post' }), email]),
+    ...(konfig.svar ? [el(document, 'p', {}, [el(document, 'label', { htmlFor: 'kontakt-email', textContent: 'E-post' }), email])] : []),
     el(document, 'p', {}, [el(document, 'label', { htmlFor: 'kontakt-meddelande', textContent: 'Meddelande' }), meddelande]),
     falla,
     el(document, 'button', { type: 'submit', textContent: 'Skicka meddelande' }),
@@ -40,7 +40,7 @@ export async function starta({ document, fetch }) {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       credentials: 'omit',
-      body: JSON.stringify({ email: email.value, meddelande: meddelande.value, webbplats: falla.value }),
+      body: JSON.stringify({ ...(konfig.svar ? {email: email.value} : {}), meddelande: meddelande.value, webbplats: falla.value }),
     }).catch(() => null);
     const data = svar ? await svar.json().catch(() => null) : null;
     besked.textContent = svar?.ok && data?.ok ? 'Meddelandet är skickat.' : data?.fel || 'Det gick inte att skicka. Försök igen.';

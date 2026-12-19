@@ -114,6 +114,21 @@ def _emit(status, **details):
     }, separators=(",", ":"), ensure_ascii=True))
 
 
+def publiceringsprov(observation, checkout, krav):
+    """Pröva bygget före slutavläsningen. CLI kontrollerar den publika adressen."""
+    from scripts.publiceringsgrind import granska, kvittomapp
+    return granska('https://' + observation['alias'], krav, kvittomapp(), rot=checkout)
+
+
+def publik_grind(alias):
+    from scripts.publiceringsgrind import granska, kvittomapp, strategi
+    krav = (json.loads(os.environ['ZEUS_K1_KRAV']) if os.environ.get('ZEUS_K1_KRAV')
+            else strategi(alias.split('.')[0].removeprefix('zeus-')))
+    if krav.get('projektklass') not in ('prov','intakt') or krav.get('skugglage') is not False:
+        raise ValueError('Release kräver beslutad projektklass och bekräftat öppet publiceringsläge')
+    return granska('https://' + alias, krav, kvittomapp())
+
+
 def main(argv=None):
     try:
         args = _arguments(argv)
@@ -144,6 +159,18 @@ def main(argv=None):
             repo_id=args.repo_id,
             sha=args.git_sha,
         )
+        if before is not None and before_observed_at <= _utc_stamp(datetime.now(timezone.utc)):
+            if before.alias != args.alias or before.sha != args.git_sha:
+                _emit("inconclusive", code="invalid_before_file")
+                return 1
+            try:
+                resultat = publik_grind(args.alias)
+                if resultat['godkand'] is not True:
+                    _emit("inconclusive", code="publiceringsgrind", fel=resultat['fel'][:30])
+                    return 1
+            except Exception:
+                _emit("inconclusive", code="publiceringsprov_saknas")
+                return 1
         observation = observer.observe() if before is None else observer.recheck(before)
     except ProductionReleaseError as error:
         code = error.code

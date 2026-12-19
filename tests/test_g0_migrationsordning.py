@@ -1,0 +1,46 @@
+"""G0 installerar 391 efter X7-basen, sedan 383 och 456 i klonerna."""
+from pathlib import Path
+import re
+import unittest
+
+from scripts import migrationsstatus, zeus_drift_godkand
+from tests.db import x7_lage
+
+ROT = Path(__file__).resolve().parents[1]
+
+
+def sena_migrationer():
+    skript = (ROT / "scripts/g0_repokvitto.sh").read_text()
+    loop, = re.findall(r"^for nr in ([0-9 ]+); do$", skript, re.M)
+    return loop.split()
+
+
+def fel_i_ordning(sena):
+    status = migrationsstatus.las(ROT)
+    klon = ["391", "383", "456", *sena]
+    bas = [Path(f).name[:3] for f in x7_lage.ordning(str(ROT)) if f != "-"]
+    ordning = [nr for nr in bas if nr not in klon] + klon
+    # Äldre fixturer i den gemensamma X7-basen har egna installationssteg.
+    # Kontrollera alla G0-flyttar och alla migrationer från och med 456.
+    fel = []
+    installerade = set()
+    for nr in ordning:
+        for krav in zeus_drift_godkand.forutsattningar(nr, "", status):
+            if (nr >= "456" or nr in klon or krav in klon) and krav not in installerade:
+                fel.append((nr, krav))
+        installerade.add(nr)
+    return fel
+
+
+class G0Ordning(unittest.TestCase):
+    def test_kraver_galler_aven_mellan_bas_och_klon(self):
+        sena = sena_migrationer()
+        self.assertEqual(fel_i_ordning(sena), [])
+        self.assertEqual(sena, ["460", "461", "462", "463", "464", "466", "469", "470", "481"])
+
+    def test_481_i_basen_eller_fore_466_faller(self):
+        sena = sena_migrationer()
+        sena.remove("481")
+        self.assertIn(("481", "466"), fel_i_ordning(sena))
+        sena.insert(sena.index("466"), "481")
+        self.assertIn(("481", "466"), fel_i_ordning(sena))

@@ -1,0 +1,69 @@
+// Inga mottagare, länkar eller fria texter från anropet eller notiserna.
+export async function agarlarm(
+  req: Request,
+  env = (key: string) => Deno.env.get(key),
+  send = fetch,
+) {
+  const role = env("SUPABASE_SERVICE_ROLE_KEY");
+  const url = env("SUPABASE_URL");
+  const deny = (status: number) => new Response(null, { status });
+  if (!role || req.headers.get("authorization") !== "Bearer " + role) {
+    return deny(403);
+  }
+  if (
+    req.method !== "POST" || new URL(req.url).search ||
+    !["", "{}"].includes(await req.text())
+  ) return deny(400);
+  const owner = env("AGARENS_EPOST");
+  const key = env("RESEND_API_KEY");
+  if (!owner || /[,;<>\s]/.test(owner) || !key || !url) return deny(503);
+
+  async function rpc(p_typ: string, p_kvitto: string | null = null) {
+    const response = await send(url + "/rest/v1/rpc/zeus_agarlarm_476", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer " + role,
+        apikey: role!,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ p_typ, p_kvitto }),
+    });
+    if (!response.ok) throw Error();
+    return response.json();
+  }
+  let failed = false;
+  for (const typ of ["akut", "om_svarar_inte"]) {
+    try {
+      const row = await rpc(typ);
+      if (!row) continue;
+      if (
+        !Number.isSafeInteger(row.antal) || row.antal < 1 ||
+        !/^[a-f0-9-]{36}$/.test(row.id)
+      ) throw Error();
+      const subject = typ === "akut"
+        ? "Zeus – akut"
+        : "Zeus – OM har inte svarat";
+      const result = await send("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + key,
+          "content-type": "application/json",
+          "Idempotency-Key": row.id,
+        },
+        body: JSON.stringify({
+          from: owner,
+          to: [owner],
+          subject,
+          text: subject + "\n" + row.antal +
+            "\nhttps://project-zeus-sites-admin.vercel.app/v3/#vantar",
+        }),
+      });
+      if (!result.ok) throw Error();
+      await rpc(typ, row.id);
+    } catch {
+      failed = true;
+    }
+  }
+  return deny(failed ? 502 : 204);
+}
+if (import.meta.main) Deno.serve((req) => agarlarm(req));

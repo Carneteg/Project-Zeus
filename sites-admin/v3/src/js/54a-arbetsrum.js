@@ -13,7 +13,9 @@ const ARB_V3={
  tillagg:@contract("views/zeus_projekt_tillagg_status.row.schema.json"),
  laggArgs:@contract("rpc/zeus_projekt_lagg_till.args.schema.json"),
  laggSvar:@contract("rpc/zeus_projekt_lagg_till.response.schema.json"),
- moln:@contract("moln/korning.schema.json")
+ moln:@contract("moln/korning.schema.json"),
+ // Byggstartens hinder (481): finns en rad får bygget inte starta. Ägaren kvitterar kartan i zeus_kartbeslut_481.
+ start:@contract("views/zeus_projektstarthinder_481.row.schema.json")
 };
 const ARB_UPPDRAG_MAX=500,ARB_LISTA_MAX=50,ARB_HANDELSER_MAX=30,ARB_LIVE_HANDELSER=14,ARB_TIDSLINJE_MAX=500,ARB_MOLN_MAX=20,ARB_STYR_MAX=2000;
 const ARB_AKTIV=['claimed','running','waiting_approval'];
@@ -220,7 +222,7 @@ async function arbLasMoln(ids){
 }
 async function lasArbetsrum(pid){
  const egen=q=>q.eq('project_id',pid);
- const [projekt,forlopp,mal,karta,tillagg,order,uppdrag,lage]=await Promise.all([
+ const [projekt,forlopp,mal,karta,tillagg,order,uppdrag,lage,start]=await Promise.all([
   las(async()=>{const d=await lasTabell(sb.from('board_projects').select('*').eq('id',pid).limit(1),'Projektet');if(!d.every(pfArProjekt))throw new Error('Projektet har oväntad form');return arbEn(d);}),
   las(async()=>arbEn(await lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>egen(q).limit(1)))),
   las(async()=>arbEn(await styrLasVy('zeus_projekt_mal',STYR_V3.mal,q=>egen(q).limit(1)))),
@@ -237,7 +239,9 @@ async function lasArbetsrum(pid){
    return {rader:d.filter(t=>arbHor(t,pid)),partiell:d.length>=ARB_UPPDRAG_MAX};
   }),
   // Projektens läge (308, 59g): station, nästa steg, vem och det som väntar på ägaren. Ett fel ger okänt läge.
-  las(async()=>{const m=await lasProjektLage();if(!m)throw new Error(LAGE_OKAND);return lageRad(pid,m);})
+  las(async()=>{const m=await lasProjektLage();if(!m)throw new Error(LAGE_OKAND);return lageRad(pid,m);}),
+  // Byggstartens hinder (481): ingen rad betyder inget hinder; ett läsfel ger okänt, aldrig "inget hinder".
+  las(async()=>arbEn(await lasVy('zeus_projektstarthinder_481',ARB_V3.start,q=>egen(q).limit(1))))
  ]);
  // Händelser, live-körningar och molnkörningar läses för just projektets uppdrag.
  const rader=uppdrag.data?.rader||[],ids=rader.slice(0,100).map(t=>t.id);
@@ -248,7 +252,7 @@ async function lasArbetsrum(pid){
   aktivaIds.length?las(()=>arbLasHandelser(aktivaIds,ARB_LIVE_HANDELSER*aktivaIds.length)):{data:[]},
   ids.length?las(arbLasMoln.bind(null,ids)):{data:[]}
  ]);
- return {pid,projekt,forlopp,mal,karta,tillagg,order,uppdrag,handelser,live,moln,lage};
+ return {pid,projekt,forlopp,mal,karta,tillagg,order,uppdrag,handelser,live,moln,lage,start};
 }
 // Tidslinjen för ett uppdrag (12 renderDetail): alla händelser i ordning, bara för ett av projektets uppdrag.
 async function lasArbTidslinje(pid,id,uppdrag){

@@ -61,7 +61,7 @@ class ProjektmallProvision(unittest.TestCase):
     @unittest.skipUnless(shutil.which('npm') and shutil.which('node'), 'npm/node krävs')
     def test_provisionerad_elpriskollen_npm_test_gron(self):
         """Acceptans: mallen som ett fristående repo får grön npm test (Elpriskollen-prov)."""
-        files = template_files('elpriskollen')
+        files = template_files('elpriskollen', avsandare='Testutgivare')
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for rel, text in files:

@@ -162,13 +162,5 @@ schema "$DB" >"$TMP/igen456.sql"
 diff -q "$TMP/med456.sql" "$TMP/igen456.sql" || fel '456: olika schema efter ominstallation'
 echo '456 OK: projektisolering, tio sviter, återställning utan global läsning och ominstallation'
 
-# 458 ersätter 452:s PM-text. Kontrollera även att 452:s löften håller.
-M458="$REPO/supabase/migrations/458_kommersiell_analys.sql"
-inst "$DB" "$M458" 'installation av 458'
-test "$(svit "$DB" zeus_selftest_rolltexter_452)" = 5/5 || fel '458 bröt 452'
-test "$($Q -At -d "$DB" -c "select zeus_produktforslag_rollpaket_433() like '%Kommersiell analys före byggbeslut%'")" = t || fel '458 saknar analys'
-inst "$DB" "$REPO/supabase/rollback/458_kommersiell_analys.sql" 'återställning av 458'
-schema "$DB" >"$TMP/utan458.sql"
-diff -q "$TMP/med456.sql" "$TMP/utan458.sql" || fel '458 ändrade schemat efter återställning'
-inst "$DB" "$M458" 'ominstallation av 458'
-echo '458 OK med 452, återställning och ominstallation'
+# 486: lägg bara till analys även när det nuvarande rollpaketet kommer från 466 eller 485.
+python3 "$DIR/kommersiell_rolltext_486.py" "$BASE"

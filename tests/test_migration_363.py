@@ -250,7 +250,22 @@ class Migration363(unittest.TestCase):
         self.assertIn('return fel === "budget_sparr" && route.topp ? "budgeten räcker inte för toppmodellen" : null;', core)
         self.assertIn('if (/budget_spärr/.test(message)) return "budget_sparr";', core)
         index = (ROOT / "supabase/functions/vaxel/index.ts").read_text(encoding="utf-8")
-        self.assertIn("const orsak = research ? null : budgetSkip(fel, route);\n        if (orsak) { await skip(route, steg, orsak); continue; }", index)
+        # P1 får varken välja en toppväg för panelsökning eller kringgå en
+        # paus genom att prova nästa modell. Övriga toppvägar behåller M4.
+        self.assertIn('const research = r.klass === "research";', index)
+        self.assertIn('const panel = claim;', index)
+        self.assertIn('const topp = !research && !panel && !lasStor && !typat && useTopp(', index)
+        self.assertIn(
+            'if (receipt && typeof receipt === "object" && "panel_stop" in receipt && receipt.panel_stop === true) {\n'
+            '        throw new DbError("budget_spärr: panelen är pausad");\n'
+            '      }', index)
+        reservation = index[index.index("const rad = await insertLogRow({"):]
+        self.assertIn(
+            '} catch (e) {\n'
+            '        const fel = mapDbError(String((e as Error).message));\n'
+            '        const orsak = research || panel || (e instanceof DbError && e.message === "budget_spärr: panelen är pausad")\n'
+            '          ? null : budgetSkip(fel, route);\n'
+            '        if (orsak) { await skip(route, steg, orsak); continue; }', reservation)
         self.assertIn("[...toppRoutes.map(x => ({...x, topp:true})), ...routes.filter(x =>", index)
         self.assertIn("const base = { workspace_id: wsId, task_id: r.task_id ?? null, klass: r.klass, kritisk: r.kritisk ?? false, topp,", index)
 

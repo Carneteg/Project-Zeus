@@ -122,6 +122,26 @@ Provet `tests/test_ci_databas_behovs.py` (klassen Beroenden) läser `tests/db` o
 
 Nästa steg, en ögonblicksbild av basen som PR:er återställer, är beskrivet men inte byggt: [CI-BASBILD.md](CI-BASBILD.md).
 
+## Tidsberoende databasprov
+
+I Kontrakt kör `Alla Python-tester` en sökning i SQL- och skalfiler under `tests/db`.
+`python3 -m unittest tests.test_tidsprov` listar `TIDSKANDIDAT` med fil och rad för direkta klockläsningar, timuttag, konvertering till klockslag och nattfönster med aktuell tid.
+Det är en radvis sökning. Den kan missa anrop via andra funktioner eller över radbrytningar. En träff kan vara avsiktlig och stoppar därför inte CI.
+
+I `slut-4` kör `projektledare_agerar_425.sh` även `tidsprov.py` i de kastbara 425-baserna utan och med 424.
+Kontrollen jämför de 16 beteendefallen och självtesterna i 410, 419 och 425, totalt 35 domar per klockslag och bas.
+Den låser indata till 419:s nattfönster vid 03.00, 12.00 och 22.30 CET den 15 januari. Originalets predikat körs med den valda tiden när anropet gäller transaktionens tid. Explicita tidpunkter och serverns klocka lämnas i fred. Varje provsvit körs i en egen transaktion som rullas tillbaka.
+Lägg till fler jämförbara självtester med förväntat antal i `SVITER`.
+
+Sök efter `TIDSSKILLNAD` i loggen för fil, rad, delprov och utfall per tid. Nya skillnader, genomgående röda prov, fel tidsläge och ofullständiga sviter fäller kontrollen.
+Den historiska basen före 461 har en känd skillnad i `supabase/migrations/425_projektledare_agerar.sql`, del 8 (rad 861, villkoret på rad 1246).
+Bara röd vid 03.00 och grön vid båda övriga tider rapporteras som känt utfall. Ordinarie installation, självtester, mutationer och rollback har kvar sina krav.
+
+Kör lokalt med `sh tests/db/projektledare_agerar_425.sh zeus_selftest_tid` mot den isolerade testservern.
+Vid felsökning av fall 16, kontrollera även ordningen vid lika tidsstämplar. I basen före 456 läser 363 de fem senaste lärdomarna från alla projekt.
+Flera tidigare fall hade samma `uppdaterad_at` som fall 16. Med samma data men ändrad fysisk radordning blev målet 7713 tecken utan plandelar vid alla tre tiderna.
+Fall 16 tidsätter nu sina båda projekt separat och kontrollerar att fem lärdomar à 300 tecken kommer med.
+
 ## Tvinga fram en full körning
 
 - Vänta på natten, eller kör om den senaste nattkörningen i GitHub (Actions, Kontrakt, körningen med händelsen schedule, "Re-run all jobs").
@@ -134,3 +154,20 @@ Nästa steg, en ögonblicksbild av basen som PR:er återställer, är beskrivet 
 - **Zeus drift-lint (information)** (`zeus-drift-lint.yml`): bara vid push till main som rör `supabase/migrations/**` och varje natt (03:17 UTC), aldrig på PR. Den är inte obligatorisk, så `paths`-filtret lämnar ingen hängande kontroll. Före merge: `python3 scripts/drift_lint.py --bas origin/main`.
 - **Molnflödenas concurrency-grupper** (`zeus-cloud-run.yml`, `zeus-build-live.yml`, `zeus-cloud-preflight.yml`): gruppen heter `zeus-cloud-executor-zeus` (och `zeus-cloud-executor-projekt-<uuid>` när databasen skickar indatan `projekt`, vilket den inte får göra förrän arbetarnamnet är unikt per körning) i stället för `zeus-cloud-executor`. Övergång: en körning som startade under det gamla namnet serialiseras inte mot en ny, så mergen bör ske när ingen `zeus-cloud-run` eller `zeus-build-live` pågår.
 - **Projektmallarnas RLS** (`tests/db/projektmall_rls.sh`): mallen supabase-apps migrationer mot Postgres 16 i en egen databas med Supabase-stubbar och ett mutationsprov. Körs i varje del av databaskedjan (`selftest.sh`, några sekunder).
+
+### G-D, väntade advisors i Kontrakt
+
+Kör `python3 -m unittest tests.test_advisors_kontrakt -v`. Kontrakt kör samma prov via unittest discover.
+Varje väntande fil i `supabase/migrations/vantar/` jämförs med sin SQL. Redan driftsatta nummer
+hör till kvittohistoriken. Basen hämtas med driftens `baslinje` ur det sista Advisors-värdet i senaste kvittot.
+Vid ändring krävs `Advisors väntas bli X från Y` med rätt bas och resultat. Vid oförändrat antal kan en
+senare körning ange samma värde på båda sidor för en planerad bas.
+
+De fyra talen räknar RLS utan policy, ERROR (ny tabell utan RLS), SECURITY DEFINER som authenticated får köra
+och läckta lösenord (oförändrat av SQL). Anon-åtkomst och olåst search_path ger egna fel.
+472 ger fyra INFO. 466 ger fyra INFO och tre WARN enligt PostgreSQLs funktionsrättigheter.
+Provet tar bort prognosen och muterar antal, bas, behörigheter och sökväg.
+
+Kontrollen läser deklarativ SQL och RLS-slingan med FOREACH och format i 466. Godtycklig dynamisk SQL,
+ärvda rollmedlemskap och tidigare privilegier på ersatta funktioner kräver fortfarande
+katalogkontrollen i driftens torrkörning. Vid en ny DDL-form utökas provet med en fixtur.

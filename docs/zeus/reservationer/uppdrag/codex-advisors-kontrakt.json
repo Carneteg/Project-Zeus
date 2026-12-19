@@ -1,0 +1,16 @@
+{
+  "id": "codex-advisors-kontrakt",
+  "vad": "G-D Advisors i Kontrakt (#1623)",
+  "kedjesteg": "Fas 1, OM 16/12",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "Statiskt prov, vantar 466 och 475, docs/zeus/CI.md",
+  "klart": "G-D Advisors i Kontrakt (#1623) med mutationsprov.",
+  "beroenden": "main",
+  "kraver_tobias": "Ingen drift",
+  "lage": "Lokalt prov, ingen drift.",
+  "gren": "codex/advisors-kontrakt",
+  "pr": null
+}

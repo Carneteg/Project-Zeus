@@ -1,0 +1,16 @@
+{
+  "id": "claude-overlamning-klartext-20261219",
+  "vad": "Beslutskön visar 476:s kort \"Överlämning behöver ditt beslut\" i klartext: vems ändring, vilken PR-titel, sedan när den stått still och att svaret inte startar något. PR, gren och ärende under Detaljer. Tobias 2026-12-19: \"det här säger mig inget alls\", ja till rättningen. Bara klienten; G0 oförändrad.",
+  "kedjesteg": "Ägarvyn",
+  "byggare": "claude",
+  "granskare": "fristående granskare",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "sites-admin/v3/src/js/41a-beslut-klartext.js, sites-admin/v3/src/js/41-beslut.js, sites-admin/v3/index.html, sites-admin/test-v3-beslut-klartext.cjs, docs/LESSONS.md, docs/zeus/reservationer/uppdrag/claude-overlamning-klartext-20261219.json",
+  "klart": "PR mergad och Kommandobryggan visar klartexten i produktion.",
+  "beroenden": [],
+  "kraver_tobias": "Nej (teknisk klientändring, ingen styrfil, ingen migration).",
+  "lage": "PR öppnad 2026-12-19.",
+  "gren": "claude/overlamning-klartext",
+  "pr": 1665
+}

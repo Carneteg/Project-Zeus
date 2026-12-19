@@ -154,7 +154,7 @@ def _bounded_request(host, path, headers, maximum, *, method, body, methods, bro
         if browser_headers:
             # Preserve browser policy on read-only replay. No upstream cookie values are needed.
             allowed = ('content-type', 'content-security-policy', 'access-control-allow-origin',
-                       'access-control-allow-credentials', 'x-content-type-options', 'referrer-policy',
+                       'access-control-allow-credentials', 'x-content-type-options', 'referrer-policy', 'permissions-policy',
                        'cross-origin-opener-policy', 'cross-origin-embedder-policy', 'cross-origin-resource-policy')
             policy = {k: response.getheader(k) for k in allowed if response.getheader(k) is not None}
             return response.status, bytes(chunks), policy, response.getheader('set-cookie') is not None

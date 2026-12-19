@@ -1,0 +1,16 @@
+{
+  "id": "g0-migrationsordning",
+  "vad": "Kör nattserien efter 447 och 456 i G0 till X6",
+  "kedjesteg": "G0",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "scripts/g0_repokvitto.sh och tests/db/g0_forsta_byggorder.py (460–464), tests/db/g0_orderkvitto_376.py (nätlös arkivläsning)",
+  "klart": "Grön G0 till X6 i isolerad PG16.",
+  "beroenden": "447, 456 och 460–464",
+  "kraver_tobias": "Ingen merge eller drift i uppdraget.",
+  "lage": "Lokalt prov",
+  "gren": "codex/g0-migrationsordning",
+  "pr": 1607
+}

@@ -1,6 +1,6 @@
 # Från produktförslag till kundbevis
 
-Lokal kandidat. 458 utvecklar projektledarens befintliga rollpaket. 459 specificerar råvärden i veckorapporten. Inga nya tabeller, arbetare, kanaler eller scheman. Dokumenterade rollpaket är underlag för H7 tills de kopplats till granskade körvägar.
+Lokal kandidat. 486 (ersätter 458) utvecklar projektledarens befintliga rollpaket. 459 specificerar råvärden i veckorapporten. Inga nya tabeller, arbetare, kanaler eller scheman. Dokumenterade rollpaket är underlag för H7 tills de kopplats till granskade körvägar.
 
 ## Hur arbetet går till
 

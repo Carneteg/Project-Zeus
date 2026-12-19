@@ -1,16 +1,16 @@
 {
   "id": "codex-forslag-458-20261214",
-  "vad": "458. Pröva kundproblem och aktivering i produktförslaget",
+  "vad": "486. Pröva kundproblem utan att skriva över senare förslagskrav",
   "kedjesteg": "K6/K8",
   "byggare": "codex",
   "granskare": "fristående underagent OpenAI",
   "reserv": "claude",
   "status": "oppen",
-  "skrivomrade": "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, tests/db/selftest.sh, tests/db/rolltexter_452.sh, docs/zeus/KOMMERSIELL-ANALYS.md, docs/zeus/roller/marknadschef.md, docs/zeus/roller/marknadsforare.md, docs/zeus/roller/projekt-vd.md, docs/zeus/roller/saljare.md, docs/zeus/roller/saljchef.md, supabase/migrations/458_kommersiell_analys.sql, supabase/migrations/vantar/458.json, supabase/rollback/458_kommersiell_analys.sql, tests/test_migration_458.py, egen reservation och överlämning",
+  "skrivomrade": "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, tests/db/selftest.sh, tests/db/rolltexter_452.sh, docs/zeus/KOMMERSIELL-ANALYS.md, docs/zeus/roller/marknadschef.md, docs/zeus/roller/marknadsforare.md, docs/zeus/roller/projekt-vd.md, docs/zeus/roller/saljare.md, docs/zeus/roller/saljchef.md, supabase/migrations/486_kommersiell_analys.sql, supabase/migrations/vantar/486.json, supabase/rollback/486_kommersiell_analys.sql, tests/test_migration_486.py, egen reservation och överlämning, tests/db/kommersiell_rolltext_486.py, tests/db/incidentprov_907.sh, tests/db/x7_lage.py, migration 458 struken, tests/fixtures/rollpaket_486.json",
   "klart": "Granskad del på exakt version, utan driftsättning eller aktivering.",
   "beroenden": "origin/main",
   "kraver_tobias": "C-lista, betalning, drift och externa aktiviteter enligt gällande beslut",
-  "lage": "Kandidat för granskning",
+  "lage": "Omnumrering från 458: bevarar 466 och 485; ingen drift",
   "gren": "codex/forslag-458-20261214",
-  "pr": null
+  "pr": 1584
 }

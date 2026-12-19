@@ -1,3 +1,0 @@
-{
-  "driftordning": "Ej i drift. Kräver 452. Kontrollerar källversionen av rollpaketet i 433. Ändrar endast instruktionerna i befintlig funktion. Kontrollera 452 och produktförslagsproven samt H7 för den nya promptversionen före påslag. Återställ i en transaktion med supabase/rollback/458_kommersiell_analys.sql. Kräver separat driftbeslut."
-}

@@ -13,3 +13,13 @@ Lärdomar från rollprov 1:
 
 ## Första kundtestet
 Använd beachhead-segment, ideal-customer-profile och product-marketing enligt [metodunderlaget](../KOMMERSIELL-ANALYS.md). Jämför två möjliga segment utifrån problemets frekvens, befintligt alternativ och kostnaden att nå dem. Välj ett, ange vad som skulle motbevisa valet och märk osäkerhet. Föreslå ett mätbart kundinitiativ efter att villkoren visats. Redovisa kvittobundna prov, enbart provmärkta och oklassificerade besök var för sig. Inget av dessa antal anger verifierade kunder.
+
+## Skrivstandard vid release
+
+Skriv konkret svenska med besökarens uppgift först. Använd aktiva verb, korta meningar och en tydlig nästa handling.
+
+- [ ] Vem har problemet och vilket resultat kan personen få här?
+- [ ] Uttrycker H1 nyttan även utan projektnamnet?
+- [ ] Stöder aktuella källor varje löfte om pengar, plats, tid och ägande?
+- [ ] Visar sidan mätpunkt, enhet, referens och inaktuell data öppet?
+- [ ] Mät besök, start, serverbekräftad anmälan, konto och aktivitet med källa och UTM. Särredovisa interna prov.

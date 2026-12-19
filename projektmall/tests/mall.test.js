@@ -37,7 +37,7 @@ function oppna(skript, id, data) {
   const doc = skapaDokument({ [id]: { projekt: 'prov', ...data } });
   const anrop = [];
   vm.runInNewContext(readFileSync(join(mall, skript), 'utf8'), {
-    document: doc, fetch: (adress, opts) => { anrop.push({ adress, opts }); return Promise.resolve({ ok: true }); },
+    document: doc, fetch: (adress, opts) => { anrop.push({ adress, opts }); return Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true }) }); },
   });
   const plats = doc.getElementById(id);
   const form = hitta(plats, (e) => e.tagName === 'FORM');
@@ -95,7 +95,7 @@ test('väntelistan med mottagare: markör, samtycke, avregistrering, 0 anrop uta
 });
 
 test('kontakt med mottagare: markör, 0 anrop utan meddelande, 1 med', async () => {
-  const k = kontakt(RIKTIG);
+  const k = oppna('zeus-kontakt.js', 'kontakt-plats', { url: RIKTIG, svar: 'epost' });
   assert.deepEqual(markorer(k.plats), ['kontakt']);
   k.falt('email').value = 'a@b.co';
   assert.equal(await k.submit(), 'E-post och meddelande krävs.');
@@ -106,4 +106,12 @@ test('kontakt med mottagare: markör, 0 anrop utan meddelande, 1 med', async () 
   assert.equal(k.anrop.length, 1);
   const b = JSON.parse(k.anrop[0].opts.body);
   assert.deepEqual([b.email, b.meddelande, b.typ, k.anrop[0].opts.credentials], ['a@b.co', 'Hej', 'kontakt', 'omit']);
+});
+
+test('kontakt frågar normalt inte efter adress', async () => {
+  const k = kontakt(RIKTIG);
+  assert.ok(!k.falt('email'));
+  k.falt('meddelande').value = 'Hej';
+  await k.submit();
+  assert.ok(!('email' in JSON.parse(k.anrop[0].opts.body)));
 });

@@ -1,0 +1,16 @@
+{
+  "id": "claude-kartbeslut-knapp-20261218",
+  "vad": "Kommandobryggan v3, projektets arbetsrum: visa byggstartens hinder (481) och en knapp där ägaren godkänner den ritade systemkartan (zeus_kartbeslut_481). Utan knappen kunde inget projekt som inte redan är i drift starta bygget. 481 ändras inte.",
+  "kedjesteg": "Kommandobryggan",
+  "byggare": "claude",
+  "granskare": "fristående granskare på exakt head",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "sites-admin/v3/src/js/54a-arbetsrum.js, sites-admin/v3/src/js/54b-arbetsrum-vy.js, sites-admin/v3/src/js/54c-arbetsrum-skriv.js, sites-admin/v3/index.html, sites-admin/index.html, sites-admin/test-v3-arbetsrum.cjs, contracts/sites-access.json, contracts/views/zeus_projektstarthinder_481.row.schema.json (ny), tests/test_contracts.py, docs/zeus/reservationer/uppdrag/claude-kartbeslut-knapp-20261218.json (ny)",
+  "klart": "Merge efter GODKÄNN på exakt head och grön obligatorisk CI; Tobias kan godkänna en ritad karta i arbetsrummet.",
+  "beroenden": ["481 i drift (#1628, #1641)"],
+  "kraver_tobias": "Nej för merge (Kommandobryggan, inte C-listad). Tobias valde 2026-12-18 att Claude rättar.",
+  "lage": "Byggs 2026-12-18.",
+  "gren": "claude/kartbeslut-knapp",
+  "pr": null
+}

@@ -54,14 +54,14 @@ from pathlib import Path
 import sys
 
 from cloud.projektslut_prov import run_case
-from cloud.test_projektslut_prov import LocalRunner
+from cloud.test_projektslut_prov import LocalRunner, fixture_grind
 
 claim = json.loads(Path(sys.argv[1]).read_text())
 underlag = claim['underlag']
 assert claim['code'] == 'claimed' and underlag['kravversion'] == 1
 assert type(underlag['krav_id']) is int and underlag['krav_id'] > 0
 report = run_case(underlag, Path('/isolerad-produkt'), claim['team_id'],
-                  signatur=claim['signatur'], invoke=LocalRunner())
+                  signatur=claim['signatur'], invoke=LocalRunner(), grind=fixture_grind)
 assert report['code'] == 'mottagarkvitto_saknas', report
 assert [row['status'] for row in report['fynd']] == ['pass', 'pass', 'pass', 'unknown', 'pass']
 print(f"392: produktkrav v1 med krav_id={underlag['krav_id']} gav fem fynd, mottagarkvittot saknas.")
@@ -187,7 +187,8 @@ def probe(claim, checkout, team, _renew):
     fixture.TIDER = tuple(
         (start + timedelta(microseconds=i)).strftime('%Y-%m-%dT%H:%M:%S.%fZ') for i in range(4)
     )
-    result = run_case(claim['underlag'], checkout, team, signatur=claim['signatur'], invoke=fixture.LocalRunner())
+    result = run_case(claim['underlag'], checkout, team, signatur=claim['signatur'],
+                      invoke=fixture.LocalRunner(), grind=fixture.fixture_grind)
     assert result['code'] == 'mottagarkvitto_saknas', result
     assert result['release']['sha'] == claim['underlag']['slutlig_mergad_sha']
     assert [row['status'] for row in result['fynd']] == ['pass', 'pass', 'pass', 'unknown', 'pass']

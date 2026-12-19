@@ -249,6 +249,21 @@ class Package699(unittest.TestCase):
         self.assertFalse(z.transaktionskontroll(plan['testtext']))
         self.assertNotRegex(plan['testtext'].lower(), r'\b(?:insert|update|delete|truncate|session\s+authorization)\b')
 
+    def test_469_panel_har_hashbundet_lasprov(self):
+        # 469 skapar inget eget självtest (470:s kräver 470); paketet ger ett rollbackbundet läsprov utan att SQL-filen
+        # (och drift-ja:t) ändras.
+        # Läget läses som i flödet (STATUS.json plus supabase/migrations/vantar), utan 469 och 470 i drift.
+        status = z.migrationsstatus.las(ROOT)
+        status['i_drift'] = [n for n in status.get('i_drift') or [] if n not in ('469', '470')]
+        status['ej_i_drift'] = sorted(set(status.get('ej_i_drift') or []) | {'469', '470'})
+        plan = z.forbered(['469', '470'], status=status)
+        self.assertEqual(plan[0]['sha256'], 'e084e75c0c1f9979035aff172c064d6a9d3e8dbd49f2d6cd337d93d8f086b2a9')
+        self.assertEqual(plan[0]['sjalvtester'], ['zeus_selftest_panel_469'])
+        self.assertEqual(plan[0]['antal'], {'zeus_selftest_panel_469': 4})
+        self.assertEqual(plan[1]['sjalvtester'], ['zeus_selftest_panel_470'])
+        self.assertFalse(z.transaktionskontroll(plan[0]['testtext']))
+        self.assertNotRegex(plan[0]['testtext'].lower(), r'\b(?:insert|update|delete|truncate|alter|drop|grant|revoke|session\s+authorization)\b')
+
     def test_budget_fixture_285_runs_all_26_cases_and_preserves_approved_271(self):
         # Paketets koppling prövas oavsett om 285 redan hunnit i drift: förbered
         # stannar annars på att numret står under i_drift i STATUS.json.

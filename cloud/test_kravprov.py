@@ -1,4 +1,5 @@
 """435: låsta kravprov i molnet (cloud/kravprov.py)."""
+import ast
 from pathlib import Path
 import shutil
 import subprocess
@@ -108,7 +109,7 @@ class Skriv(unittest.TestCase):
         self.assertIn('räkna aldrig fram dem på samma sätt som koden', k.anrop[0]['system'])
         self.assertIn('Provet får bara läsa filer', k.anrop[0]['system'])
         self.assertNotIn('API-svar', k.anrop[0]['system'])
-        self.assertEqual(kpm.PROMPT_VERSION, 'zeus_kravprov_v2')
+        self.assertEqual(kpm.PROMPT_VERSION, 'zeus_kravprov_v3')
 
     def test_prov_som_laddar_annan_kod_underkanns(self):
         # 441 (granskningen av #1487): kör provet byggarens kod kan den skriva över assert eller förfalska
@@ -170,6 +171,36 @@ class Flode(unittest.TestCase):
         self.wt = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.wt)
         (self.wt / 'index.html').write_text('<p>tom</p>', encoding='utf-8')
+
+    def test_utebliven_katalog_och_lang_utskrift(self):
+        for anrop in ["fs.readdirSync('prototyp')", "try { fs.readFileSync('a.html') } finally { console.log('x'.repeat(15000)) }"]:
+            k = Klient([{'id': 'K1', 'innehall': LAS.split("test('k'")[0] + "test('k', () => { " + anrop + " });"},
+                        {'id': 'K2', 'innehall': GRON}])
+            with self.assertRaisesRegex(pb.ByggFel, '^obyggbar: K1'):
+                kpm.Kravprov(KP, self.wt, node_sandbox).forbered(lambda *a: k, lambda: ['openai'], 'anthropic', ['intakt.js'])
+            (self.wt / fil_('K1')).unlink()
+        with self.assertRaisesRegex(pb.ByggFel, '^obyggbar: K1'):
+            kpm.kontrollera_lasning('K1', '… (början kortad)\n...', ['intakt.js'])
+
+    def test_pant_fore_bygget(self):
+        las = LAS.replace("'index.html'", "['prototyp', 'index.html'].join('/')")
+        k = Klient([{'id': 'K1', 'innehall': las}, {'id': 'K2', 'innehall': GRON}])
+
+        def start(vagar):
+            return kpm.Kravprov(KP, self.wt, node_sandbox).forbered(
+                lambda *a: k, lambda: ['openai'], 'anthropic', vagar)
+
+        with self.assertRaisesRegex(pb.ByggFel, '^obyggbar: K1 .*prototyp/index.html'):
+            start(['intakt.js'])
+        self.assertIn('intakt.js', k.anrop[0]['messages'][0]['content'])
+        # Låst prov från förra omgången. En tillåten ny fil får vara röd före bygget.
+        self.assertFalse(start(['prototyp/*.html']).fore['K1'])
+        with self.assertRaisesRegex(pb.ByggFel, '^obyggbar: K1'):
+            start(['intakt.js'])
+        (self.wt / 'prototyp').mkdir()
+        (self.wt / 'prototyp/index.html').write_text('tre badplatser')
+        self.assertTrue(start(['intakt.js']).fore['K1'])
+        self.assertEqual(len(k.anrop), 1)
 
     def test_skriver_saknade_kor_fore_och_efter(self):
         k = Klient([{'id': 'K1', 'innehall': LAS}, {'id': 'K2', 'innehall': GRON}])
@@ -366,7 +397,19 @@ class Inkoppling(unittest.TestCase):
 
     def test_441_kostnad_sammanfattning_och_rpc(self):
         src = (ROOT / 'cloud/projektpr.py').read_text(encoding='utf-8')
-        self.assertIn("'zeus_kravprov_order_435', 'zeus_kravprov_olasta_441')", src)
+        # Jämför hela RPC-tupeln, oberoende av radbrytningar och kommentarer.
+        rpc, = (rad.value for rad in ast.parse(src).body if isinstance(rad, ast.Assign)
+                and any(isinstance(mal, ast.Name) and mal.id == 'RPC' for mal in rad.targets))
+        self.assertEqual(ast.literal_eval(rpc), (
+            'zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_granskad', 'zeus_moln_klar',
+            'zeus_byggorder_forbedomning_underlag', 'zeus_byggorder_forbedomning_spara', 'zeus_forsok_logga',
+            'zeus_byggorder_kontext', 'zeus_skyddsbrott_logga', 'zeus_bevis_logga', 'zeus_sjalv_granskad',
+            'zeus_import_granskad', 'zeus_byggorder_granskningshinder', 'zeus_projekt_publicerad_moln',
+            'zeus_projekt_webblasarprov_moln', 'zeus_projekt_leveranskvitto_prova',
+            'zeus_projekt_provkrav_moln_400', 'zeus_projekt_innehallsprov_moln_400',
+            'zeus_projekt_leveranskvitto_arende_400', 'zeus_felko_krav_spara_419', 'zeus_kravprov_order_435',
+            'zeus_kravprov_olasta_441', 'zeus_publiceringskrav_466', 'zeus_publiceringskvitto_466',
+        ))
         kostnad = src.index("    kostnad = utfall['kostnad_sek']\n")
         tillagg = src.index("        kostnad = round(kostnad + krav.kostnad_sek, 4)\n")
         self.assertLess(kostnad, tillagg)

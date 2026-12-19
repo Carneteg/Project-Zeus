@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. P1 typade fynd och åtta panelroller. Kräver separat drift-ja. Kör före 470. Återställ sist med supabase/rollback/469_panel_fynd.sql."
+}

@@ -55,11 +55,24 @@ EFTER = {"372": "376", "407": "410", "424": "407", "427": "424", "447": "427"}
 
 # 456 behöver 427 och fungerar även med 447:s uppdaterade självtester.
 EFTER["456"] = "447" if "447" in EFTER else "427"
+# 461 kontrollerar även källorna som 456 byter.
+EFTER["461"] = "456"
 
 
 def _nummer(rad):
     namn = os.path.basename(rad)
     return namn[:3] if re.match(r"^[0-9]{3}_", namn) else None
+
+
+# 464 kontrollerar även källorna som 456 byter.
+EFTER["464"] = "456"
+# 466 låser 424:s planhinder och kontrollsummorna som 447, 456 och 464 flyttar.
+EFTER["466"] = "464"
+EFTER["481"] = "466"
+EFTER["486"] = "485" if "485" in EFTER else "481"
+EFTER["472"] = "464"
+EFTER["473"] = "472"
+EFTER["480"] = "473"
 
 
 def _beroenden_efter(rader):
