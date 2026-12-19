@@ -249,6 +249,16 @@ class Package699(unittest.TestCase):
         self.assertFalse(z.transaktionskontroll(plan['testtext']))
         self.assertNotRegex(plan['testtext'].lower(), r'\b(?:insert|update|delete|truncate|session\s+authorization)\b')
 
+    def test_487_rapport_har_hashbundet_lasprov(self):
+        # 487 skapar inget eget självtest; paketet ger ett rollbackbundet katalogprov utan att SQL-filen (och drift-ja:t)
+        # ändras. Provet anropar inte rapporten och skriver inget.
+        status = z.migrationsstatus.las(ROOT)
+        plan = z.forbered(['487'], status=status)
+        self.assertEqual(plan[0]['sha256'], hashlib.sha256((ROOT / 'supabase/migrations/487_besok_utan_prov.sql').read_bytes()).hexdigest())
+        self.assertEqual(plan[0]['sjalvtester'], ['zeus_selftest_rapport_487'])
+        self.assertEqual(plan[0]['antal'], {'zeus_selftest_rapport_487': 4})
+        self.assertNotRegex(plan[0]['testtext'].lower(), r'\b(?:insert|update|delete|truncate|perform)\b')
+
     def test_469_panel_har_hashbundet_lasprov(self):
         # 469 skapar inget eget självtest (470:s kräver 470); paketet ger ett rollbackbundet läsprov utan att SQL-filen
         # (och drift-ja:t) ändras.

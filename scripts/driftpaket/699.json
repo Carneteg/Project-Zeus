@@ -97,6 +97,18 @@
       "antal": {
         "zeus_selftest_panel_469": 4
       }
+    },
+    "487": {
+      "sql_sha256": "ec57d673777b9fb58b41f754c3807622696408fefdc36c453a36bc564747a0e3",
+      "kraver": [],
+      "testfil": "scripts/driftpaket/rapport_487.sql",
+      "test_sha256": "c4ab407f0ac64c033fdacd422a59cdba2d1072cbfbddb9f12ea6b9015608d585",
+      "sjalvtester": [
+        "zeus_selftest_rapport_487"
+      ],
+      "antal": {
+        "zeus_selftest_rapport_487": 4
+      }
     }
   }
 }

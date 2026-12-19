@@ -1301,6 +1301,13 @@
       "kalla": "Tobias beslutskort i projekttråden 2026-12-19 09:38 UTC, på frågan \"Ska K1-rättningen driftsättas i Zeus nu?\", där kortet angav SQL-summan 37b20e7a… och återställningen d07301a7…. 485 rör en ägarspärr (466:s namnkontroll), därför ett summabundet ja. Ägarbeslutet står ordagrant i Zeus-private AGARBESLUT (PR #12, 18f835c9). PR #1666, head 8f478b4407a4587e03e09b0effc3a80475e7ed35, squash-merge d944f4db, fristående GODKÄNN på exakt head (Codex) och grön obligatorisk CI med databaskedjan. Avgränsat till SQL-filen med nedanstående SHA-256.",
       "sql_sha256": "37b20e7a396c9161e7a1793b6ccdb4611a62057677882927ab32aec13bc46206",
       "rollback_sha256": "d07301a7a0c0daf2c282c797bf7399f7faf2d67c05f5ebd05a6c4513a5eb4482"
+    },
+    "487": {
+      "datum": "2026-12-19",
+      "citat": "gör detta åt mig",
+      "kalla": "Tobias i projekttråden 2026-12-19 16:13 UTC, som svar på Claudes rekommendation för kortet \"4 färdiga ändringar i Zeus databas väntar på att slås på\": \"487 ja, 486 nej, 482 nej, 456 nej\". Dessutom stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, Ändring 2026-12-07). 487 byter bara veckorapportens funktionskropp, bevarar ägare och rättigheter och raderar inget. PR #1585, head 566077028ae217dae2d5367116fc71feacc1b30b, squash-merge b326ddf7, fristående GODKÄNN (Claude, motpart till Codex) på exakt head, grön obligatorisk CI och databaskedja. Avgränsat till SQL-filen med nedanstående SHA-256.",
+      "sql_sha256": "ec57d673777b9fb58b41f754c3807622696408fefdc36c453a36bc564747a0e3",
+      "rollback_sha256": "9582bf2ac266fff7ec19fa57f10fa63d74d65a5196cca6f2a42e7d5233c9bd5f"
     }
   },
   "readback_environment_audit": {
