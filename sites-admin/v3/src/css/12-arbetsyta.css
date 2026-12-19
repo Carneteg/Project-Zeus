@@ -264,3 +264,47 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .ay-kostnad-stapel{grid-column:1/-1;height:5px;border-radius:5px;background:color-mix(in srgb,var(--nod) 14%,transparent);overflow:hidden}
 .ay-kostnad-stapel i{display:block;height:100%;border-radius:5px;background:var(--nod)}
 @media (prefers-reduced-motion:reduce){.ay-pagar-igang .ay-pagar-prick,.ay-pagar-stapel i{animation:none!important}.ay-pagar-stapel i{left:0;width:100%;opacity:.5}}
+
+/* Agenter (66b-agenter.js, mockup v7, Tobias 2026-12-19): en ruta per modell med puls och dagens arbete, dagens logg,
+   och en sida per modell. Färgen per modell kommer från ckFarg (bara fasta nycklar). */
+.ag{display:grid;gap:18px}
+.ag-rutnat{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.ag-kort{display:flex;gap:14px;align-items:center;margin:0;height:100%;box-sizing:border-box;text-decoration:none;color:inherit;transition:transform .2s,box-shadow .2s}
+.ag-kort:hover,.ag-kort:focus-visible{transform:translateY(-2px);box-shadow:0 10px 28px -14px color-mix(in srgb,var(--ay-accent,#6b5bd6) 55%,transparent)}
+.ag-kort[data-lage="vilar"] .ag-kort-text b{opacity:.8}
+.ag-kort-text{display:grid;gap:2px;min-width:0}
+.ag-kort-text b{font-size:15px}
+.ag-kort-text>.dampad,.ag-kort-text small{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag-lage{font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+[data-lage="arbetar"] .ag-lage{color:var(--ok)}
+[data-lage="nyss"] .ag-lage{color:var(--ay-accent,var(--lank))}
+.ag-ikon{position:relative;width:48px;height:48px;flex:none}
+.ag-ikon-bokstav{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;font:600 18px/1 'Space Grotesk',system-ui,sans-serif;
+ color:var(--nod);border:2px solid var(--nod);background:light-dark(#fff,#151926)}
+.ag-ikon-bokstav[data-lage="vilar"]{opacity:.55;border-style:dashed}
+.ag-ikon-bokstav[data-lage="nyss"]{box-shadow:0 0 0 6px color-mix(in srgb,var(--nod) 18%,transparent)}
+.ag-ikon .ay-nod-puls{background:var(--nod)}
+.ag-logg{list-style:none;margin:8px 0 0;padding:0;display:grid}
+.ag-logg li{display:grid;grid-template-columns:52px minmax(90px,auto) 1fr auto auto;gap:4px 14px;align-items:baseline;padding:8px 0 8px 12px;border-top:1px solid var(--ay-glas-kant,var(--kant));position:relative;font-size:13.5px}
+.ag-logg li::before{content:"";position:absolute;left:0;top:13px;width:6px;height:6px;border-radius:50%;background:var(--nod)}
+.ag-logg li:first-child{border-top:0}
+.ag[data-agent] .ag-logg li{grid-template-columns:52px 1fr auto auto}
+.ag-tid,.ag-kr{font-variant-numeric:tabular-nums}
+.ag-status{font-size:12px;font-weight:600}
+.ag-status[data-status="fel"]{color:var(--fel)}
+.ag-status[data-status="reserverad"]{color:var(--ok)}
+.ag-status[data-status="osaker"]{color:var(--varning)}
+.ag-delad{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:18px;align-items:start}
+@media (max-width:1100px){.ag-delad{grid-template-columns:1fr}}
+.ag-huvud-rad{display:flex;gap:16px;align-items:center}
+.ag-huvud-rad h2{margin:0;font-size:20px}
+.ag-huvud-rad>div{display:grid;gap:2px}
+.ag-huvud .ag-ikon{width:60px;height:60px}
+.ag-rutor{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 8px}
+.ag-ruta{display:grid;gap:4px;padding:10px 12px;border-radius:12px;background:light-dark(rgba(255,255,255,.6),rgba(255,255,255,.04));border:1px solid var(--ay-glas-kant,var(--kant))}
+.ag-ruta span{font-size:12px}
+.ag-ruta b{font:600 18px/1.15 'Space Grotesk',system-ui,sans-serif}
+.ag-klasser{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ag-klasser li{display:flex;justify-content:space-between;font-size:13.5px}
+@media (max-width:700px){.ag-logg li,.ag[data-agent] .ag-logg li{grid-template-columns:48px 1fr auto}.ag-logg li>b,.ag-logg li>.ag-status{display:none}}
+@media (prefers-reduced-motion:reduce){.ag-kort{transition:none}.ag-ikon .ay-nod-puls{animation:none!important}}
