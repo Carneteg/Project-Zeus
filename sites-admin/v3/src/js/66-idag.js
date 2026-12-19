@@ -9,7 +9,7 @@
 // Var varje rutt nås efter fas 2+3. meny: ett av de fyra valen; undermeny: Idags eller Teknikens undermeny;
 // projekt: ett projekts flikar (Översikt eller Teknik); portfolj: Projekts undermeny.
 const IDAG_NAS={
- idag:'meny',portfolj:'meny',ekonomi:'meny',teknik:'meny',
+ idag:'meny',agenter:'meny',portfolj:'meny',ekonomi:'meny',teknik:'meny',
  vantar:'undermeny:idag',beslut:'undermeny:idag',hem:'undermeny:idag',karta:'undermeny:idag',
  cockpit:'undermeny:teknik',zeus:'undermeny:teknik',vakter:'undermeny:teknik','bygge-moln':'undermeny:teknik',
  'granskning-pr':'undermeny:teknik','roadmap-byggare':'undermeny:teknik','zeus/vaxeln':'undermeny:teknik',

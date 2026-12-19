@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
-  "status": "pagar",
+  "status": "klar",
   "skrivomrade": "sites-admin/v3/src/js/66-idag.js (idagPagar*, idagKostnad*, vyIdag), sites-admin/v3/src/css/12-arbetsyta.css, sites-admin/test-v3-idag-pagar.cjs, sites-admin/test-v3-fas23.cjs, sites-admin/test-v3-idag-levande.cjs, tests/test_forenklad_brygga.py, .github/workflows/kontrakt.yml (en provrad), sites-admin/v3/index.html (byggd), denna fil och claude-idag-karta-20261218.json (status klar).",
   "klart": "PR mergad och Idag visar Pågår nu och Kostnad i dag bredvid kartan.",
   "beroenden": [],
   "kraver_tobias": "Nej: ingen migration, ingen styrfil.",
-  "lage": "PR 1664 öppnad 2026-12-19",
+  "lage": "PR 1664 mergad 2026-12-19",
   "gren": "claude/project-thread-4ph3w6",
   "pr": 1664
 }
