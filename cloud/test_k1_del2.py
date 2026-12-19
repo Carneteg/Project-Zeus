@@ -40,6 +40,34 @@ class NyaFel(unittest.TestCase):
         self.assertEqual(pp.k1_nya_fel(PAKET, PAKET), [])
         self.assertEqual(pp.k1_nya_fel(['robots.txt'], PAKET), [])  # delen rättade en del av paketet
 
+    def test_krav_och_innehall_stoppar_alltid(self):
+        # Granskningen av #1668: fel som hänger på projektets krav eller inte säger var de sitter får aldrig
+        # räknas som "fanns redan".
+        for fel in ('DPIA', 'S11', 'ångerrätt', 'köpvillkor', 'strategi pengar', 'datafärskhet', 'kontrast',
+                    'axe color-contrast', 'platshållare', 'projektklass eller skuggläge'):
+            with self.subTest(fel=fel):
+                self.assertEqual(pp.k1_nya_fel(PAKET + [fel], PAKET + [fel], {'projektklass': 'prov'}), [fel])
+
+    def test_testprojektets_klass(self):
+        fel = PAKET + ['projektklass eller skuggläge']
+        self.assertEqual(pp.k1_nya_fel(fel, fel, {'projektklass': 'test'}), [])
+        self.assertEqual(pp.k1_nya_fel(fel, fel, {'projektklass': 'test', 'skugglage': True}),
+                         ['projektklass eller skuggläge'])
+        self.assertEqual(pp.k1_nya_fel(fel, PAKET, {'projektklass': 'test'}), [])
+
+    def test_fore_med_lasning_utan_svar_ar_okant(self):
+        def granska(bas, krav, katalog, *, get):
+            get(bas + '/')
+            get(bas + '/robots.txt')
+            return resultat(['robots.txt'])
+        svar = {'https://x.vercel.app/': (200, b'<html>', {}), 'https://x.vercel.app/robots.txt': (0, b'', {})}
+        with mock.patch.object(pp.k1, 'granska', side_effect=granska), \
+                mock.patch.object(pp.k1, 'hamta', side_effect=svar.get), \
+                mock.patch.object(pp.k1, 'kvittomapp', return_value='/tmp'):
+            self.assertIsNone(pp.k1_fore('https://x.vercel.app', {}))
+            svar['https://x.vercel.app/robots.txt'] = (404, b'', {})
+            self.assertEqual(pp.k1_fore('https://x.vercel.app', {}), ['robots.txt'])
+
     def test_okant_fore_lage_ger_alla_fel(self):
         self.assertEqual(pp.k1_nya_fel(['b', 'a'], None), ['a', 'b'])
 
@@ -110,7 +138,7 @@ class FöreMerge(unittest.TestCase):
         self.prov = pris_prov()
         anrop = []
 
-        def granska(bas, krav, katalog, *, rot=None):
+        def granska(bas, krav, katalog, *, rot=None, get=None):
             anrop.append('byggd' if rot else 'publik')
             return resultat(byggd if rot else publik)
         granskare = FakeVaxel([[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',

@@ -688,11 +688,40 @@ FAKTA_NYCKLAR = ('gick', 'http_status', 'annan_vard', 'text_tecken', 'konsolfel'
                  'formular', 'betalning', 'inloggning', 'markorer', 'api', 'webbprov', 'exempel', 'orsak')
 
 
-def k1_nya_fel(fel, fore):
-    """K1 del 2: K1-fel som inte fanns på den publika sidan före merge. fore None (okänt läge) ger alla fel."""
+# K1 del 2: bara publiceringspaketets brister får finnas kvar från sidan före merge. Allt annat (DPIA, S11,
+# handelskraven, datafel, tillgänglighet, löften utan ägarens text, platshållare) stoppar alltid, även om sidan
+# redan har felet, eftersom felnamnet inte säger var på sidan det sitter eller hänger på projektets krav.
+K1_PAKETFEL = frozenset({
+    'robots.txt', 'sitemap.xml', 'datakallor.json', 'källregister', '404-prov', 'säkerhetsheaders',
+    'startsida', 'standardsida /om', 'standardsida /integritet', 'standardsida /kontakt', 'standardsidor',
+    'avsändare', 'metadata', 'canonical eller delningsbild', 'favicon eller delningsbild'})
+# Rökprovets sandlåda är ett testprojekt (ägarbeslut); dess klass är en känd brist, inte delens fel.
+K1_TESTKLASS = 'projektklass eller skuggläge'
+
+
+def k1_nya_fel(fel, fore, krav=None):
+    """K1 del 2: K1-fel som stoppar en del. Ett fel i K1_PAKETFEL som sidan redan hade före merge stoppar inte;
+    för ett testprojekt utan skuggläge stoppar inte heller K1_TESTKLASS. fore None (okänt läge) ger alla fel."""
     if not isinstance(fore, list):
         return sorted(fel)
-    return sorted(set(fel) - set(fore))
+    tal = set(fore) & K1_PAKETFEL
+    if isinstance(krav, dict) and krav.get('projektklass') == 'test' and not krav.get('skugglage'):
+        tal.add(K1_TESTKLASS)
+    return sorted(set(fel) - tal)
+
+
+def k1_fore(adress, krav):
+    """K1 del 2: den publika sidans K1-fel före merge, eller None om någon läsning inte fick svar (då är läget
+    okänt och delen prövas mot hela K1, som förut)."""
+    tomma = []
+
+    def get(url):
+        svar = k1.hamta(url)
+        if svar[0] == 0:
+            tomma.append(url)
+        return svar
+    fel = k1.granska(adress, krav, k1.kvittomapp(), get=get)['fel']
+    return None if tomma else sorted(fel)
 
 
 def k1_bara_kvar(order, publicerad):
@@ -754,7 +783,7 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
         db.rpc('zeus_publiceringskvitto_466', {'p_order': order['order_id'], 'p_sha': sha,
                'p_kvitto': {'byggd': order['_k1_byggd'], 'publik': publik}})
         if not publik['godkand']:
-            nya = k1_nya_fel(publik['fel'], order['_k1_byggd'].get('fore'))
+            nya = k1_nya_fel(publik['fel'], order['_k1_byggd'].get('fore'), krav466)
             if nya:
                 return utfall('publiceringsgrind', 'K1 stoppar leveransen. ' + ', '.join(nya),
                               kvitto=kvitto | {'publiceringsgrind': publik})
@@ -1418,8 +1447,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 # K1 del 2 (Tobias "rätta k1" 2026-12-19): en del stoppas bara för fel som den publika sidan inte redan har. Varje merge
                 # publiceras, så kravet på hela paketet stoppade varje del, även en som inte rör paketet (Pant,
                 # Rökprovet). Hela paketet krävs fortfarande vid projektslutet (projektslut_prov) och i kvittot.
-                fore = sorted(k1.granska(produktionsadress(slug), krav466, k1.kvittomapp())['fel'])
-                nya = k1_nya_fel(byggd['fel'], fore)
+                fore = k1_fore(produktionsadress(slug), krav466)
+                nya = k1_nya_fel(byggd['fel'], fore, krav466)
                 if nya:
                     ok, mot = False, 'K1 stoppar publicering. ' + ', '.join(nya)
             order['_k1_byggd'] = byggd | {'sha': head, 'fore': fore}
