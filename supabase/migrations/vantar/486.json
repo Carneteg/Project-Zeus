@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Ersätter strukna 458. Kräver 452 och stöder exakt källorna från 452, 466 och 485. Lägger till analys utan att ersätta aktuella förslagskrav. Återställ i en transaktion med supabase/rollback/486_kommersiell_analys.sql; okänd senare källa stoppar. Separat driftbeslut och H7 före påslag krävs."
+}

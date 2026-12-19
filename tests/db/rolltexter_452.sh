@@ -161,3 +161,6 @@ inst "$DB" "$M456" 'ominstallation av 456'
 schema "$DB" >"$TMP/igen456.sql"
 diff -q "$TMP/med456.sql" "$TMP/igen456.sql" || fel '456: olika schema efter ominstallation'
 echo '456 OK: projektisolering, tio sviter, återställning utan global läsning och ominstallation'
+
+# 486: lägg bara till analys även när det nuvarande rollpaketet kommer från 466 eller 485.
+python3 "$DIR/kommersiell_rolltext_486.py" "$BASE"
