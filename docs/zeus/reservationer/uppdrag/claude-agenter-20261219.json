@@ -6,7 +6,7 @@
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
   "status": "pagar",
-  "skrivomrade": "sites-admin/v3/src/js/66b-agenter.js (ny), sites-admin/v3/src/js/10-rutter.js (rutt, adress, meny), sites-admin/v3/src/js/66-idag.js (IDAG_NAS), sites-admin/v3/src/css/12-arbetsyta.css, sites-admin/v3/PARITET.json (en rad), sites-admin/test-v3-agenter.cjs (ny), test-v3-fas23.cjs, test-v3-designskal.cjs, test-v3-nav.cjs, tests/test_forenklad_brygga.py, .github/workflows/kontrakt.yml (en provrad), sites-admin/v3/index.html (byggd), denna fil och claude-idag-pagar-kostnad-20261219.json (status klar).",
+  "skrivomrade": "sites-admin/v3/src/js/66b-agenter.js (ny), sites-admin/v3/src/js/10-rutter.js (rutt, adress, meny), sites-admin/v3/src/js/66-idag.js (IDAG_NAS, kanda per modell i idagKostnad, raden per modell i idagKostnadHtml), sites-admin/v3/src/css/12-arbetsyta.css, sites-admin/v3/PARITET.json (en rad), sites-admin/test-v3-agenter.cjs (ny), test-v3-fas23.cjs, test-v3-designskal.cjs, test-v3-nav.cjs, test-v3-idag-pagar.cjs, tests/test_forenklad_brygga.py, .github/workflows/kontrakt.yml (en provrad), sites-admin/v3/index.html (byggd), denna fil och claude-idag-pagar-kostnad-20261219.json (status klar).",
   "klart": "PR mergad och menyvalet Agenter visar modellerna och dagens arbete.",
   "beroenden": [
     "claude-idag-pagar-kostnad-20261219"
@@ -14,5 +14,5 @@
   "kraver_tobias": "Nej: ingen migration, ingen styrfil.",
   "lage": "byggs 2026-12-19",
   "gren": "claude/project-thread-4ph3w6",
-  "pr": null
+  "pr": 1670
 }

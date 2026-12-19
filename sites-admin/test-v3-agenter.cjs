@@ -78,6 +78,18 @@ assert.match(ctx.en(okand, 'mistral', NU), /Kostnad i dag<\/span><b>okänd<\/b>/
 const blandat = ctx.en([rad('mistral', 'klar', 2, 0.5), rad('mistral', 'klar', 3, null)], 'mistral', NU);
 assert.match(blandat, /Kostnad i dag<\/span><b>minst 0,50 kr<\/b>/, 'blandat: den kända summan är ett golv');
 
+// 3c. En reservation äldre än 15 minuter pågår inte (Idags regel): den sägs inte avslutad och räknas inte som pågående.
+if (NU - new Date(new Date(NU).setHours(0, 0, 0, 0)).getTime() > 18 * 60000) {
+  const gammal = [rad('anthropic', 'reserverad', 16, 3), rad('anthropic', 'klar', 17, 1)];
+  const lg = ctx.lista(gammal, NU)[0];
+  assert.strictEqual(lg.pagar, 0, 'gammal reservation pågår inte');
+  assert.strictEqual(lg.ejAvslutat, 1);
+  const eg = ctx.en(gammal, 'anthropic', NU);
+  assert.doesNotMatch(eg, /pågår/, 'varken loggen eller texten säger pågår');
+  assert.match(eg, /1 anrop är inte avslutade och har ingen kostnad ännu\./);
+  assert.match(eg, />inte avslutat<\/span>/);
+}
+
 // 4. Okänt när loggen inte går att läsa, aldrig 0 kr.
 for (const h of [ctx.sida(null), ctx.en(null, 'anthropic')]) {
   assert.match(h, /kunde inte läsas, så agenternas läge, arbete och kostnad är okända/);
