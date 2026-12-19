@@ -27,17 +27,23 @@ function agentIdag(rader,nu=Date.now()){
  return {idag,minst};
 }
 function agentLista(rader,nu=Date.now()){
+ // nu skickas vidare överallt, så att en körning som passerar midnatt räknar mot samma tidpunkt.
  const lage=idagModeller(rader,nu),{idag,minst}=agentIdag(rader,nu);
  return lage.map(m=>{
   const egna=idag.filter(r=>r.provider===m.provider),k=idagKostnad(egna,nu);
-  return {...m,idagAntal:egna.length,kostnad:k,minst};
+  return {...m,idagAntal:egna.length,kostnad:k,okanda:agentOkanda(egna),pagar:egna.filter(r=>r.status==='reserverad').length,minst};
  });
 }
 function agentLageText(m){
  const t={arbetar:'Arbetar nu',nyss:'Aktiv nyss',vilar:'Vilar'}[m.lage]||'Okänt läge';
  return m.lage==='arbetar'?t:t+' · senast '+ckSedanText(m.senastIso);
 }
-function agentKostnadText(k,minst){return (minst?'minst ':'')+kr(k.summa);}
+// Kostnaden för avslutade anrop. Anrop med okänd debitering (osaker, eller avslutade utan läsbar kostnad) gör summan
+// ofullständig och sägs ut, så att okänt aldrig ser ut som 0 kr. Pågående anrop har ännu ingen kostnad.
+function agentOkanda(rader){
+ return (rader||[]).filter(r=>r&&(r.status==='osaker'||(IDAG_KOSTNAD_KLAR.has(r.status)&&(r.kostnad_sek===null||r.kostnad_sek===undefined||r.kostnad_sek===''||!Number.isFinite(Number(r.kostnad_sek)))))).length;
+}
+function agentKostnadText(k,minst,okanda){return (minst?'minst ':'')+kr(k.summa)+(okanda?' + '+okanda+(okanda===1?' okänd':' okända'):'');}
 function agentIkon(m){
  return '<span class="ag-ikon" style="--nod:'+ckFarg(m.provider)+'">'+(m.lage==='arbetar'?'<span class="ay-nod-puls" aria-hidden="true"></span>':'')
   +'<span class="ag-ikon-bokstav" data-lage="'+esc(m.lage)+'" aria-hidden="true">'+esc(String(m.namn).slice(0,1).toUpperCase())+'</span></span>';
@@ -50,7 +56,7 @@ function agentLoggHtml(rader,visaModell){
    +(visaModell?'<b>'+esc(idagModellNamn(r.provider))+'</b>':'')
    +'<span>'+esc(idagKlassText(r.klass))+'</span>'
    +'<span class="ag-status" data-status="'+esc(String(r.status||''))+'">'+esc(agentStatusText(r))+'</span>'
-   +'<span class="dampad ag-kr">'+(avslutad&&r.kostnad_sek!==null&&r.kostnad_sek!==''&&Number.isFinite(k)?esc(kr(k)):avslutad?'kostnad okänd':'reserverat')+'</span></li>';
+   +'<span class="dampad ag-kr">'+(avslutad&&r.kostnad_sek!==null&&r.kostnad_sek!==''&&Number.isFinite(k)?esc(kr(k)):avslutad||r.status==='osaker'?'kostnad okänd':'reserverat')+'</span></li>';
  }).join('')+'</ol>';
 }
 const AGENT_OKANT='<p class="dampad" role="status">Växelns anropslogg kunde inte läsas, så agenternas läge, arbete och kostnad är okända.</p>';
@@ -63,7 +69,7 @@ function agenterHtml(rader,nu=Date.now()){
  h+='<ul class="ag-rutnat">'+lista.map(m=>'<li><a class="kort ag-kort" data-lage="'+esc(m.lage)+'" href="#agenter/'+esc(m.provider)+'">'+agentIkon(m)
   +'<span class="ag-kort-text"><b>'+esc(m.namn)+'</b><span class="dampad">'+esc(m.modell||'okänd modell')+'</span>'
   +'<span class="ag-lage">'+esc(agentLageText(m))+(m.lage==='arbetar'?'<span class="ay-vag" aria-hidden="true"><i></i><i></i><i></i></span>':'')+'</span>'
-  +'<small class="dampad">I dag: '+(minst?'minst ':'')+esc(String(m.idagAntal))+' anrop · '+esc(agentKostnadText(m.kostnad,minst))+'</small></span></a></li>').join('')+'</ul>';
+  +'<small class="dampad">I dag: '+(minst?'minst ':'')+esc(String(m.idagAntal))+' anrop · '+esc(agentKostnadText(m.kostnad,minst,m.okanda))+'</small></span></a></li>').join('')+'</ul>';
  h+='<section class="kort" id="agentLogg" aria-labelledby="agentLoggRubrik"><h2 id="agentLoggRubrik">Loggen i dag</h2>'
   +(minst?'<p class="dampad">Fler anrop i dag än de '+esc(String(AGENT_GRANS))+' som lästes; de äldsta syns inte.</p>':'')
   +agentLoggHtml(idag.slice(0,100),true)+(idag.length>100?'<p class="dampad">Visar de 100 senaste av '+esc(String(idag.length))+(minst?' eller fler':'')+'.</p>':'')
@@ -84,8 +90,9 @@ function agentHtml(rader,provider,nu=Date.now()){
   +'<div><h2 id="agentRubrik">'+esc(m.namn)+'</h2><span class="dampad">'+esc(m.modell||'okänd modell')+'</span>'
   +'<span class="ag-lage">'+esc(agentLageText(m))+(m.lage==='arbetar'?'<span class="ay-vag" aria-hidden="true"><i></i><i></i><i></i></span>':'')+'</span></div></div>'
   +'<div class="ag-rutor">'+ruta('Senast aktiv',m.senastIso?ckSedanText(m.senastIso):'okänt')+ruta('Anrop i dag',(minst?'minst ':'')+m.idagAntal)
-  +ruta('Kostnad i dag',agentKostnadText(k,minst))+'</div>'
-  +(k.oklara?'<p class="dampad">'+esc(String(k.oklara))+(k.oklara===1?' anrop är inte avslutat':' anrop är inte avslutade')+' och räknas inte ('+esc(kr(k.reserverat))+' reserverat).</p>':'')
+  +ruta('Kostnad i dag',agentKostnadText(k,minst,m.okanda))+'</div>'
+  +'<p class="dampad">Kostnaden gäller avslutade anrop.'+(m.pagar?' '+esc(String(m.pagar))+' anrop pågår och har ingen kostnad ännu.':'')
+  +(m.okanda?' '+esc(String(m.okanda))+' anrop har okänd kostnad (osäkert utfall eller saknat belopp) och ingår inte i summan.':'')+'</p>'
   +(perKlass.size?'<h3 class="ay-sidorubrik">Uppgifter i dag</h3><ul class="ag-klasser">'+[...perKlass.entries()].sort((a,b)=>b[1]-a[1]).map(([t,n])=>'<li><span>'+esc(t)+'</span><b>'+esc(String(n))+'</b></li>').join('')+'</ul>':'')
   +'<p class="idag-lankar"><a href="#zeus/vaxeln">Modellval och priser i Växeln →</a></p></section>'
   +'<section class="kort" aria-labelledby="agentLoggRubrik"><h2 id="agentLoggRubrik">Det här har '+esc(m.namn)+' gjort i dag</h2>'
