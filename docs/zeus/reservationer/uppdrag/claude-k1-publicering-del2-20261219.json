@@ -5,14 +5,14 @@
   "byggare": "claude",
   "granskare": "fristående Claude-underagent och Codex på exakt head",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "cloud/projektpr.py (K1-blocket före merge, registrera_publicering K1-delen, k1_id, k1_nya_fel, k1_bara_kvar), scripts/publiceringsgrind.py (bara resultatfältet sidfel), cloud/test_k1_del2.py (ny), ett prov i tests/test_migration_466.py och den här reservationen.",
   "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI, mergad. Nästa byggorder för Lokal pantinsamling eller Rökprovet stoppas inte längre av K1 för brister som sidan redan hade.",
   "beroenden": [
     "485 (#1666)"
   ],
   "kraver_tobias": "Nej: Tobias \"rätta k1\" 2026-12-19 (Zeus-private AGARBESLUT #12). Ingen migration, ingen ändring av databasens krav.",
-  "lage": "PR #1668. Codex P1 (sidbundna fel per sida) rättat; cloud-sviten grön lokalt (1467 prov), 466-proven med Chromium gröna.",
+  "lage": "Mergad 2026-12-19 som 29920f56 (#1668). C-listad fil (cloud/projektpr.py) mergad före ägarens ja; Tobias ja i efterhand 11:13 UTC, AGARBESLUT Zeus-private #13.",
   "gren": "claude/k1-publicering-regression",
   "pr": 1668
 }
