@@ -377,7 +377,8 @@ async function prLasSida(pid){
    catch{return null;}
   }),
   // Senast hänt: bara detta projekt (M4). Misslyckad logg → tom lista, aldrig hela sidans fel.
-  las(async()=>{try{return await lasVy('zeus_handelselogg',V3_SCHEMAS.handelse,q=>q.eq('project_id',pid).order('tid',{ascending:false}).limit(8));}catch{return [];}}),
+  // Läsfel blir fel (inte tom lista), så att översikten kan säga okänt; panelen visar fortfarande en tom lista.
+  las(()=>lasVy('zeus_handelselogg',V3_SCHEMAS.handelse,q=>q.eq('project_id',pid).order('tid',{ascending:false}).limit(8))),
   las(async()=>{
    const {data,fel}=await lasPulsResultat();
    if(fel||!data)return null;
@@ -458,7 +459,7 @@ async function vyProjektsida(pid,detalj=null){
   $('vyBeskrivning').textContent='Projektets läge, kedja och de beslut som väntar på dig.';
   // Steg 4 (likt PandaOS): översikten överst; det äldre underlaget oförändrat under "Mer om projektet".
   $('vy').innerHTML='<div class="pr-sida">'+prHuvudHtml(p,farg,lr,budgetText,mandatText,antal)
-   +prOversiktHtml({lr,farg,publicerad,besok,antal,arbete,hand:handRader,verifierat:d.verifierat,mina})
+   +prOversiktHtml({lr,farg,publicerad,besok,antal,arbete,hand:d.hand?.fel?null:handRader,verifierat:d.verifierat,mina})
    +'<details class="pr-mer"><summary>Mer om projektet: team, projektläge och kedjan</summary>'
    +agarProjektHtml(id,{extra,lr,hand:handRader,verifierat:d.verifierat,fas:p.phase,projektAt:p.updated_at})
    +prLageKort(lr,puls,plan,forl,handRader,agarLedarModell(extra.projektledare).slutsats,d.verifierat)

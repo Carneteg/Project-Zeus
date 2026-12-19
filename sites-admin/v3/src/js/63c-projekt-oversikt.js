@@ -3,7 +3,7 @@
 // projektet och det som händer. Allt ur källor som sidan redan får läsa: projektens läge (313), Växelns byggorder och
 // agent_tasks (samma kolumner som Zeus live), ägarbesluten och händelseloggen. Det äldre underlaget (team, projektläge,
 // kedja med beslutskort) ligger kvar oförändrat under "Mer om projektet". Okänt visas som okänt, aldrig som 0.
-// Inga skrivningar: ett beslut öppnas i Beslut, där svaret ges med samma spärrar som förut (svaraBeslut).
+// Översikten skriver inget: ett beslut öppnas i Beslut, där svaret ges med samma spärrar som förut (svaraBeslut).
 const PR_OV_ORDER_STATUS=['planerad','byggs','granskas'];
 const PR_OV_ORDER_TEXT={planerad:'Planerad',byggs:'Byggs nu',granskas:'Granskas'};
 const PR_OV_TASK_STATUS=['pending','queued','claimed','running','waiting_approval'];
@@ -12,30 +12,36 @@ const PR_OV_IGANG=new Set(['byggs','granskas','claimed','running']);
 const PR_OV_MAX=6;
 const PR_OV_AKTOR={zeus:'Zeus',claude:'Claude',codex:'Codex',agaren:'Du',tobias:'Du',vercel:'Vercel',github:'GitHub'};
 
-// Arbetet i projektet: byggorderns delar och uppdrag som inte är avslutade. Läsfel → null (okänt), aldrig tom lista.
+// Arbetet i projektet: byggorderns delar och uppdrag som inte är avslutade. Det som är igång läses för sig, så att köade
+// rader aldrig tränger undan det som pågår (granskning av #1677). En läsning som når taket gör talet till "minst".
+// Läsfel → null (okänt), aldrig tom lista.
 async function prOvLasArbete(pid){
  const las=async q=>{try{const {data,error}=await q;return error||!Array.isArray(data)?null:data;}catch{return null;}};
- const [order,uppdrag]=await Promise.all([
-  las(sb.from('zeus_byggorder').select('id,project_id,status,del_nr,titel,uppdaterad_at')
-   .eq('project_id',pid).in('status',PR_OV_ORDER_STATUS).order('uppdaterad_at',{ascending:false}).limit(PR_OV_MAX)),
-  las(sb.from('agent_tasks').select('id,goal,status,created_at,board_project_id')
-   .eq('board_project_id',pid).in('status',PR_OV_TASK_STATUS).order('created_at',{ascending:false}).limit(PR_OV_MAX))
+ const order=st=>las(sb.from('zeus_byggorder').select('id,project_id,status,del_nr,titel,uppdaterad_at')
+  .eq('project_id',pid).in('status',st).order('uppdaterad_at',{ascending:false}).limit(PR_OV_MAX));
+ const uppdrag=st=>las(sb.from('agent_tasks').select('id,goal,status,created_at,board_project_id')
+  .eq('board_project_id',pid).in('status',st).order('created_at',{ascending:false}).limit(PR_OV_MAX));
+ const [oIgang,oKo,tIgang,tKo]=await Promise.all([
+  order(PR_OV_ORDER_STATUS.filter(x=>PR_OV_IGANG.has(x))),order(PR_OV_ORDER_STATUS.filter(x=>!PR_OV_IGANG.has(x))),
+  uppdrag(PR_OV_TASK_STATUS.filter(x=>PR_OV_IGANG.has(x))),uppdrag(PR_OV_TASK_STATUS.filter(x=>!PR_OV_IGANG.has(x)))
  ]);
- if(order===null&&uppdrag===null)return null;
+ const delar=[oIgang,oKo,tIgang,tKo];
+ if(delar.every(d=>d===null))return null;
  const rader=[];
- for(const o of order||[]){
+ for(const o of [...(oIgang||[]),...(oKo||[])]){
   if(!o||o.project_id!==pid||!PR_OV_ORDER_STATUS.includes(o.status))continue;
   rader.push({sak:(Number.isInteger(o.del_nr)?'Del '+o.del_nr+': ':'')+(String(o.titel||'').trim()||'Byggdel utan namn'),
    vem:'Byggorder',status:PR_OV_ORDER_TEXT[o.status],igang:PR_OV_IGANG.has(o.status),tid:o.uppdaterad_at});
  }
- for(const t of uppdrag||[]){
+ for(const t of [...(tIgang||[]),...(tKo||[])]){
   if(!t||t.board_project_id!==pid||!PR_OV_TASK_STATUS.includes(t.status))continue;
   rader.push({sak:typeof ckArbTitel==='function'?ckArbTitel(t):(String(t.goal||'').trim()||'Uppdrag utan beskrivning'),
    vem:'Uppdrag',status:PR_OV_TASK_TEXT[t.status],igang:PR_OV_IGANG.has(t.status),tid:t.created_at});
  }
  rader.sort((a,b)=>(b.igang-a.igang)||((Date.parse(b.tid)||0)-(Date.parse(a.tid)||0)));
- // Är bara en av källorna läst är listan ofullständig: det sägs i kortet.
- return {rader,ofullstandig:order===null||uppdrag===null};
+ // ofullstandig: någon källa kunde inte läsas. vidTak: det igång-arbete som lästes kan vara fler än taket.
+ return {rader,ofullstandig:delar.some(d=>d===null),igangOkant:oIgang===null||tIgang===null,
+  vidTak:[oIgang,tIgang].some(d=>Array.isArray(d)&&d.length>=PR_OV_MAX)};
 }
 
 // Ett stegs läge på tidslinjen. Samma regler som kedjan (prKedjaLage) men "Zeus arbetar" heter det den är:
@@ -47,6 +53,8 @@ function prOvStegLage(i,lr,publicerad,besok){
 }
 const PR_OV_STEG_TEXT={klar:'Klar',vantar:'Väntar på dig',arbetar:'Zeus arbetar',sparrad:'Spärrad',pausad:'Pausad',senare:'Senare'};
 
+// Saknad eller oläsbar tid är okänd, inte "aldrig".
+const prOvSedan=t=>Number.isFinite(Date.parse(t))?ckSedanText(t):'okänd tid';
 function prOvTalHtml(etikett,varde,okand){
  return '<div class="pr-ov-tal"><span class="dampad">'+esc(etikett)+'</span><b'+(okand?' class="dampad"':'')+'>'+esc(varde)+'</b></div>';
 }
@@ -73,11 +81,12 @@ function prOvHeroHtml(o){
  h+='</ol><div class="pr-ov-talrad">';
  h+=prOvTalHtml('Beslut som väntar',antal===null||antal===undefined?'okänt':String(antal),antal===null||antal===undefined);
  const ig=arbete?arbete.rader.filter(r=>r.igang).length:null;
- h+=prOvTalHtml('Arbete pågår',arbete===null?'okänt':(arbete.ofullstandig&&!ig?'okänt':(arbete.ofullstandig?'minst ':'')+ig),arbete===null||(arbete.ofullstandig&&!ig));
+ const igOkant=arbete===null||(arbete.igangOkant&&!ig);
+ h+=prOvTalHtml('Arbete pågår',igOkant?'okänt':((arbete.igangOkant||arbete.vidTak)?'minst ':'')+ig,igOkant);
  const [vt,vo]=prOvVerifieratKort(verifierat);
  h+=prOvTalHtml('Verifierad leverans',vt,vo);
- const senast=(hand||[])[0];
- h+=prOvTalHtml('Senast hänt',senast?ckSedanText(senast.tid||senast.skapad_at):'inget i loggen',!senast);
+ const senast=hand?hand[0]:null;
+ h+=prOvTalHtml('Senast hänt',hand===null?'okänt':(senast?prOvSedan(senast.tid||senast.skapad_at):'inget i loggen'),!senast);
  return h+'</div></section>';
 }
 function prOvArbeteHtml(arbete){
@@ -85,7 +94,7 @@ function prOvArbeteHtml(arbete){
  if(arbete===null)return h+'<p class="dampad" role="status">Arbetet kunde inte läsas, så det som pågår är okänt.</p></section>';
  if(!arbete.rader.length)h+='<p class="dampad">'+(arbete.ofullstandig?'Inget arbete i den del som gick att läsa.':'Inget arbete pågår just nu.')+'</p>';
  else h+='<ul class="pr-ov-lista">'+arbete.rader.slice(0,PR_OV_MAX).map(r=>
-  '<li'+(r.igang?' class="igang"':'')+'><span class="pr-ov-rad"><b>'+esc(r.sak)+'</b><small class="dampad">'+esc(r.status+' · '+r.vem+(r.tid?' · '+ckSedanText(r.tid):''))+'</small></span>'
+  '<li'+(r.igang?' class="igang"':'')+'><span class="pr-ov-rad"><b>'+esc(r.sak)+'</b><small class="dampad">'+esc(r.status+' · '+r.vem+(r.tid?' · '+prOvSedan(r.tid):''))+'</small></span>'
   +(r.igang?'<span class="pr-ov-aktiv" aria-hidden="true"><i></i></span>':'')+'</li>').join('')+'</ul>';
  if(arbete.ofullstandig)h+='<p class="dampad">En av arbetskällorna kunde inte läsas, så listan kan vara ofullständig.</p>';
  return h+'</section>';
@@ -106,12 +115,13 @@ function prOvBeslutHtml(mina,antal){
 }
 function prOvHanderHtml(hand){
  let h='<section class="pr-ov-kort pr-ov-hander" aria-labelledby="prOvHander"><h2 id="prOvHander"><span class="pr-ov-live" aria-hidden="true"></span>Händer i projektet</h2>';
- const rader=(hand||[]).slice(0,PR_OV_MAX);
+ if(hand===null)return h+'<p class="dampad" role="status">Projektets logg kunde inte läsas, så det som händer är okänt.</p></section>';
+ const rader=hand.slice(0,PR_OV_MAX);
  if(!rader.length)return h+'<p class="dampad">Lugnt just nu. Inget i projektets logg.</p></section>';
  return h+'<ul class="pr-ov-lista">'+rader.map(x=>{
   const vem=Object.hasOwn(PR_OV_AKTOR,String(x.aktor||''))?PR_OV_AKTOR[x.aktor]:(String(x.aktor||'').trim()||'Zeus');
   return '<li><span class="pr-ov-initial" aria-hidden="true">'+esc(vem.slice(0,1).toUpperCase())+'</span>'
-   +'<span class="pr-ov-rad"><b>'+esc(x.rubrik||x.typ||'Händelse')+'</b><small class="dampad">'+esc(vem+' · '+ckSedanText(x.tid||x.skapad_at))+'</small></span></li>';
+   +'<span class="pr-ov-rad"><b>'+esc(x.rubrik||x.typ||'Händelse')+'</b><small class="dampad">'+esc(vem+' · '+prOvSedan(x.tid||x.skapad_at))+'</small></span></li>';
  }).join('')+'</ul></section>';
 }
 function prOversiktHtml(o){
@@ -120,7 +130,8 @@ function prOversiktHtml(o){
   +prOvHanderHtml(o.hand)+'</div>';
 }
 // Ett beslut i listan öppnar Beslut och pekar ut kortet (gaTillBeslut i 41-beslut.js).
+// Bara ett vanligt klick (inte ny flik), och bara en gång: ritaBeslut nollställer, liksom ett läsfel i Beslut.
 document.addEventListener('click',e=>{
  const a=e.target?.closest?.('[data-pr-beslut]');
- if(a)beslutGaEfter=a.dataset.prBeslut;
+ if(a&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&!e.button)beslutGaEfter=a.dataset.prBeslut;
 });

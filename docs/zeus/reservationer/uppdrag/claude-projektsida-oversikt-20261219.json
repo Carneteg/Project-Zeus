@@ -1,6 +1,6 @@
 {
   "id": "claude-projektsida-oversikt-20261219",
-  "vad": "Kommandobryggan: projektsidans översikt likt PandaOS (mockup v7). Överst var projektet står (stegen, läget, nästa steg och fyra tal), sedan arbete och beslut i projektet och det som händer. Det äldre underlaget (team, projektläge, kedjan med beslutskort) ligger oförändrat under Mer om projektet. Ett beslut i listan öppnar Beslut och pekar ut kortet; inga svar ges på projektsidan.",
+  "vad": "Kommandobryggan: projektsidans översikt likt PandaOS (mockup v7). Överst var projektet står (stegen, läget, nästa steg och fyra tal), sedan arbete och beslut i projektet och det som händer. Det äldre underlaget (team, projektläge, kedjan med beslutskort) ligger oförändrat under Mer om projektet. Ett beslut i listan öppnar Beslut och pekar ut kortet; översikten svarar inte på beslut (korten under Mer om projektet är oförändrade).",
   "kedjesteg": "Tobias 2026-12-19 06:30 \"ja till din plan, kör\" och 17:42 \"kör\" (steg 4)",
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic) på exakt head",
