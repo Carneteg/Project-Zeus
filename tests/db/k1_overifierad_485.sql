@@ -24,6 +24,14 @@ begin
   end if;
 end $$;
 rollback to mutation;
+-- En senare migration (486) kan definiera om en av 485:s funktioner. Då stoppar 485:s återställning på sin spärr
+-- ("485: senare ändring i ..."), och den ordningen är senare migrations sak. Varvet återställning–ominstallation
+-- provas därför bara när 485 är sist på alla sina funktioner (som i X7 på #1666).
+select exists(select from zeus_kalla_485 k
+               where md5(pg_get_functiondef(('public.' || k.fn)::regprocedure)) <> k.efter) as senare_485 \gset
+\if :senare_485
+\echo '485: en senare migration äger en av 485:s funktioner; återställningsvarvet hoppas över'
+\else
 \ir ../../supabase/rollback/485_k1_overifierad.sql
 do $$
 begin
@@ -43,4 +51,5 @@ begin
     raise exception '485: ominstallationen föll';
   end if;
 end $$;
+\endif
 rollback;
