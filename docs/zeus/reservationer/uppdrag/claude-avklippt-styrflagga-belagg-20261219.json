@@ -1,0 +1,16 @@
+{
+  "id": "claude-avklippt-styrflagga-belagg-20261219",
+  "vad": "Växeln: en styrflagga som klipptes vid max_tokens gäller i textklasser bara om den har ett belägg med innehåll; annars prövas nästa kandidat utan flaggmarkör i loggen. Uppföljning av #1658 efter falsklarmet 19/12 00:25 UTC (regel utan belägg).",
+  "kedjesteg": "Växeln",
+  "byggare": "claude",
+  "granskare": "fristående granskare på exakt head",
+  "reserv": "codex",
+  "status": "oppen",
+  "skrivomrade": "supabase/functions/vaxel/core.ts, supabase/functions/vaxel/index.ts, supabase/functions/vaxel/styrflagga_klass_test.ts, docs/LESSONS.md, docs/zeus/reservationer/uppdrag/claude-avklippt-styrflagga-belagg-20261219.json (ny)",
+  "klart": "Mergad av Tobias (supabase/functions/ är C-listad), Växeln driftsatt från main.",
+  "beroenden": [],
+  "kraver_tobias": "Ja: merge (C-listad sökväg).",
+  "lage": "Byggs 2026-12-19.",
+  "gren": "claude/project-thread-fhno2s",
+  "pr": 1671
+}
