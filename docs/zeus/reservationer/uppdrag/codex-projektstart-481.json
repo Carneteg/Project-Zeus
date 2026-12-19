@@ -1,0 +1,16 @@
+{
+  "id": "codex-projektstart-481",
+  "vad": "G-S Projektstartsgrind (#1624)",
+  "kedjesteg": "Tobias uppdrag 16/12 via OM",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "481 migration, rollback och väntelista, projektstart och prov",
+  "klart": "G-S Projektstartsgrind (#1624) med mutation och återställning.",
+  "beroenden": "123, 127, 237, 332, 466",
+  "kraver_tobias": "Ja, drift-ja",
+  "lage": "Lokalt prov, ingen drift.",
+  "gren": "codex/projektstart-481",
+  "pr": null
+}

@@ -380,11 +380,42 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   s = setup(bas()); await s.ctx.vy(U(99));
   assert(s.h().includes('finns inte i portföljen') && !s.h().includes('data-arb-form'), 'ett projekt som inte finns får inga åtgärder');
 
+  // ---- byggstartens hinder och kartans godkännande (481) ----
+  const KARTA = U(90);
+  const hinder = (extra = {}) => ({ project_id: P, projekt: 'Alfa', karta_id: KARTA, karta: false, baslinje: true, matpunkt: true, matkontrakt: false, redan_i_drift: false, ansvarig: 'agaren', nasta_steg: 'Färdigställ och godkänn senaste systemkartan', ...extra });
+  s = setup(bas()); await s.ctx.vy(P);
+  assert(!s.h().includes('data-arb-start') && s.fragorDb.find(([t]) => t === 'zeus_projektstarthinder_481')[1].filter.some((f) => f[0] === 'eq' && f[1] === 'project_id' && f[2] === P), 'utan hinder: ingen ruta, läst bara för projektet');
+  s = setup({ ...bas(), zeus_projektstarthinder_481: [hinder()] }); await s.ctx.vy(P); h = s.h();
+  assert(h.includes('Bygget får inte starta än') && h.includes('Färdigställ och godkänn senaste systemkartan') && h.includes('2 delar: 1 finns, 0 delvis, 1 saknas'), 'hindret och kartans sammanfattning visas');
+  assert(h.includes('data-arb-atgard="godkann-karta" data-karta="' + KARTA + '"'), 'knappen gäller den visade kartan');
+  assert.equal(await s.ctx.atgard(knapp('godkann-karta', { karta: U(91) })), false, 'en annan karta än den visade godkänns aldrig');
+  assert(!s.skrivningar.length, 'inget skrivet för en annan karta');
+  s = setup({ ...bas(), zeus_projektstarthinder_481: [hinder()] }, { insertSvar: { data: [{ karta_id: KARTA, status: 'godkand' }], error: null } }); await s.ctx.vy(P);
+  assert.equal(await s.ctx.atgard(knapp('godkann-karta', { karta: KARTA })), true, 'den visade kartan godkänns');
+  assert.deepEqual(s.skrivningar.pop(), ['zeus_kartbeslut_481', 'insert', { karta_id: KARTA }], 'bara kartans id skrivs');
+  assert(s.fragor.some((f) => f.startsWith('Godkänn systemkartan?')), 'godkännandet kräver bekräftelse');
+  s = setup({ ...bas(), zeus_projektstarthinder_481: [hinder()] }, { confirmSvar: false }); await s.ctx.vy(P);
+  assert.equal(await s.ctx.atgard(knapp('godkann-karta', { karta: KARTA })), false, 'nej i bekräftelsen skriver inget');
+  assert(!s.skrivningar.length, 'inget skrivet utan bekräftelse');
+  s = setup({ ...bas(), zeus_projektstarthinder_481: [hinder()] }, { insertSvar: { data: null, error: { message: 'new row violates row-level security policy' } } }); await s.ctx.vy(P);
+  assert.equal(await s.ctx.atgard(knapp('godkann-karta', { karta: KARTA })), false, 'en nekad kvittering räknas inte som klar');
+  assert(s.ctx.lage().meddelande.includes('nekades') && !s.ctx.lage().osaker, 'nekad: sägs, låser inte');
+  s = setup({ ...bas(), zeus_projektstarthinder_481: [hinder()] }, { insertSvar: { data: [{ karta_id: KARTA }], error: null } }); await s.ctx.vy(P);
+  assert.equal(await s.ctx.atgard(knapp('godkann-karta', { karta: KARTA })), false, 'ett svar utan status är obekräftat');
+  assert(s.ctx.lage().osaker, 'obekräftat svar låser nya försök');
+  { const d = { ...bas(), zeus_projektstarthinder_481: [hinder()] }; d.zeus_systemkarta_status = []; s = setup(d); await s.ctx.vy(P);
+    assert(s.h().includes('Systemkartan är inte klar ännu') && !s.h().includes('data-arb-atgard="godkann-karta"'), 'utan ritad karta: ingen knapp'); }
+  s = setup({ ...bas(), zeus_projektstarthinder_481: [hinder({ karta: true, baslinje: false, nasta_steg: 'Granska och godkänn baslinjen' })] }); await s.ctx.vy(P);
+  assert(s.h().includes('Granska och godkänn baslinjen') && !s.h().includes('data-arb-atgard="godkann-karta"'), 'godkänd karta: hindret visas utan knapp');
+  s = setup(bas(), { felTabell: 'zeus_projektstarthinder_481' }); await s.ctx.vy(P);
+  assert(s.h().includes('Byggstartens hinder kunde inte läsas') && !s.h().includes('data-arb-atgard="godkann-karta"'), 'oläsbart hinder är okänt, utan knapp');
+
   // ---- källan ----
   const src = ['54a-arbetsrum.js', '54b-arbetsrum-vy.js', '54c-arbetsrum-skriv.js'].map((f) => read('v3/src/js/' + f)).join('');
   assert.equal([...src.matchAll(/\.update\(/g)].length, 1, 'den enda direkta uppdateringen är Avbryt');
   assert(/sb\.from\('agent_tasks'\)\.update\(\{status:'cancelled',completed_at:new Date\(\)\.toISOString\(\)\}\)\.eq\('id',id\)\.in\('status',ARB_AVBRYTBAR\)/.test(src), 'Avbryt med samma värden som nuvarande sida och bara i ett avbrytbart läge');
-  assert.equal([...src.matchAll(/\.insert\(/g)].length, 1, 'den enda inläggningen är styrningen');
+  assert.equal([...src.matchAll(/\.insert\(/g)].length, 2, 'de enda inläggningarna är styrningen och kartans godkännande');
+  assert(/sb\.from\('zeus_kartbeslut_481'\)\.insert\(\{karta_id:id\}\)/.test(src), 'kartans godkännande lägger bara karta_id (481)');
   assert(/sb\.from\('agent_nudges'\)\.insert\(\{task_id:id,text\}\)/.test(src), 'styrningen som nuvarande sida');
   assert(!/\.delete\(|\.upsert\(/.test(src), 'inga andra tabellskrivningar');
   assert.deepEqual([...new Set([...src.matchAll(/sb\.rpc\('([a-z_]+)'/g)].map((m) => m[1]))], ['zeus_projekt_lagg_till'], 'samma RPC som nuvarande sida');

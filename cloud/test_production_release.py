@@ -106,6 +106,25 @@ class ProductionReleaseTests(unittest.TestCase):
             self.assertLessEqual(maximum, 512_000)
             self.assertFalse(called.kwargs)
 
+    def test_fristående_grind_kräver_klass_och_skuggläge(self):
+        from scripts.projekt_releaseobservation import publik_grind
+        for krav in ({}, {"skugglage": False}, {"projektklass": "prov"},
+                     {"projektklass": "intakt", "skugglage": True}):
+            with patch.dict(os.environ, {"ZEUS_K1_KRAV": json.dumps(krav)}, clear=True):
+                with self.assertRaises(ValueError):
+                    publik_grind(ALIAS)
+
+    def test_publik_grind_stoppar_utan_playwright(self):
+        from scripts.projekt_releaseobservation import publik_grind
+        krav = {"projektklass": "prov", "skugglage": False}
+        with tempfile.TemporaryDirectory() as katalog, patch.dict(
+                os.environ, {"ZEUS_K1_KRAV": json.dumps(krav), "ZEUS_KVITTON": katalog}, clear=True
+        ), patch.dict("sys.modules", {"playwright.sync_api": None}):
+            resultat = publik_grind(ALIAS)
+            self.assertIs(resultat["godkand"], False)
+            self.assertEqual(resultat["fel"], ["Playwright kunde inte importeras"])
+            self.assertFalse(resultat["byggd"])
+
     def test_documented_alias_and_git_source_bind_the_production_release(self):
         transport = Mock(side_effect=observation_reads())
         observer = self.observer(get=transport)
@@ -228,7 +247,9 @@ class ProductionReleaseTests(unittest.TestCase):
             product_test = Mock(return_value=True)
             self.assertEqual(transport.call_count, len(OBSERVATION_PATHS))
             self.assertTrue(product_test(before["observation"]["deployment_url"]))
-            after = json.loads(invoke("after", *scope, "--before-file", str(saved)))
+            with patch.object(cli, "publik_grind", return_value={"godkand": True}) as grind:
+                after = json.loads(invoke("after", *scope, "--before-file", str(saved)))
+            grind.assert_called_once_with(ALIAS)
         product_test.assert_called_once_with("https://" + DEPLOYMENT_HOST)
         self.assertEqual(after["status"], "same_release")
         self.assertEqual(after["observation"], before["observation"])

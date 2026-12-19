@@ -102,7 +102,7 @@ const ctx = { createClient: () => sb,
   window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, clearTimeout() {}, confirm: () => true, fetch: async () => ({ ok: false }),
   URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
 vm.createContext(ctx);
-vm.runInContext(kod + `;this.api={klass:vantarKlass,mergePr:vantarMergePr,bild:vantarBild,html:vantarHtml,las:vantarLas,lasGrans:vantarLasMedGrans,vy:vyVantar,menyAntal:vantarAntalHtml,bakgrund:vantarBakgrund,
+vm.runInContext(kod + `;this.api={klartext:vantarKlartext,driftGrupp:vantarDriftGrupp,klass:vantarKlass,mergePr:vantarMergePr,bild:vantarBild,html:vantarHtml,las:vantarLas,lasGrans:vantarLasMedGrans,vy:vyVantar,menyAntal:vantarAntalHtml,bakgrund:vantarBakgrund,
  satAntal:vantarSatAntal,antalText:vantarAntalText,senast:()=>vantarSenast,cmp:vantarTidCmp,
  meny:ritaMeny,rutt:RUTT,parse:tolkaHash,byggda:BYGGDA,satRutt:r=>{aktuellRutt=r;}};`, ctx);
 const { api } = ctx;
@@ -449,5 +449,33 @@ const { api } = ctx;
   assert.deepEqual(skrivningar, [], 'fliken skriver aldrig');
   assert(lasRpc.length > 0 && lasRpc.every((n) => n === 'zeus_projektens_lage' || n === 'zeus_agarlage'), 'bara läs-RPC:erna för projektens läge och källan (420)');
   assert(!/sb\.rpc\(|\.insert\(|\.update\(|\.upsert\(|\.delete\(/.test(fs.readFileSync(path.join(__dirname, 'v3/src/js/41c-vantar.js'), 'utf8')), 'ingen skrivväg i källan');
+  // Klartext (Tobias 2026-12-18: "these are impossible for me to understand"): rubrik i vardagsord, ID:n och
+  // interna märkningar under Detaljer, originalet oförändrat där. Texterna nedan är de som stod på Idag i drift.
+  {
+    const st = api.klartext({ kalla: 'Ärende', rubrik: 'Zeus har stannat: [TEXTLÄGE] [SYSTEMKARTA] IDE 9d5cdb11-9614-401b-9e38-bdb822b3a3d2 Analysen är klar och idén väntar på ägarens beslut. Rita idéns systemkarta',
+      gor: 'Rätta orsaken i Zeus och lös ärendet (zeus_utredning_klar eller zeus_arende_uppdatera): UTREDNING 261 — ärende 9c5b1f4e' });
+    assert(!/TEXTLÄGE|SYSTEMKARTA|9d5cdb11|IDE /.test(st.rubrik), 'inga interna märkningar eller ID:n i rubriken: ' + st.rubrik);
+    assert(st.rubrik.startsWith('Zeus har fastnat på ”Analysen är klar'), st.rubrik);
+    assert(/Claudes uppgift/.test(st.varfor) && /^Inget för dig/.test(st.gor), 'ett fel i Zeus sägs vara Claudes, inte ägarens');
+    assert(!/zeus_|261/.test(st.gor), 'inga funktionsnamn i Gör så här');
+    const sf = api.klartext({ kalla: 'Ärende', rubrik: 'Styrningsflagga i Växeln', gor: 'Utred händelsen och välj nästa åtgärd inom mandatet.' });
+    assert(/AI-modell stoppade/.test(sf.rubrik), 'styrningsflaggan i klartext');
+    const dr = api.klartext({ kalla: 'Drift-ja', rubrik: 'Migration 383 väntar på ditt ja', gor: 'Läs migrationens SQL och svara i chatten: "ja 383 <sha>"' });
+    assert(dr.rubrik.includes('(nr 383)') && !/sha|SQL/.test(dr.gor), 'drift-ja utan sha och SQL: ' + dr.gor);
+    const pr = api.klartext({ kalla: 'PR', rubrik: '#1644 · DRIFT_JA: drift-ja för 483 (städning av Cockpits PR-ärenden)', gor: 'x' });
+    assert(/^Godkänn ändring i Zeus – Tillstånd att installera/.test(pr.rubrik), pr.rubrik);
+    const rad = (n) => ({ id: 'drift-' + n, kalla: 'Drift-ja', klass: 'beslut', niva: 'zeus', rubrik: 'Migration ' + n + ' väntar på ditt ja', gor: 'ja ' + n, tid: min(n), lankar: [] });
+    const gh = api.driftGrupp([rad(383), rad(391), { ...rad(1), id: 'arende-x', kalla: 'Ärende', rubrik: 'Zeus har stannat: <b>x</b>' }]);
+    assert.equal((gh.match(/data-vantar=/g) || []).length, 2, 'två drift-ja blir ett kort, ärendet sitt eget');
+    assert(gh.includes('2 färdiga ändringar i Zeus databas') && gh.includes('Nummer: 383, 391'), 'gruppen nämner antal och nummer');
+    assert(gh.includes('Originaltext: Zeus har stannat: &lt;b&gt;x&lt;/b&gt;') && !gh.includes('<b>x</b>'), 'originalet under Detaljer, escapat');
+    assert.equal((api.driftGrupp([rad(383)]).match(/data-vantar="drift-383"/g) || []).length, 1, 'en ensam drift-ja är ett vanligt kort');
+    const go = api.driftGrupp([{ ...rad(383), osaker: true, ejIKallan: true }, rad(391), rad(1003)]);
+    assert(go.includes('data-vantar="drift-383"') && go.includes('Inte i källan · räknas inte'), 'en osäker drift-ja grupperas inte och behåller sitt märke');
+    assert(go.includes('2 färdiga ändringar') && go.includes('Nummer: 391, 1003'), 'gruppen räknar bara säkra rader, fyrsiffriga nummer hela');
+    assert(api.klartext({ id: 'drift-1003', kalla: 'Drift-ja', rubrik: 'Migration 1003 väntar på ditt ja' }).rubrik.includes('(nr 1003)'), 'fyrsiffrigt nummer');
+    assert.equal(api.klartext({ kalla: 'Byggplan', rubrik: 'Byggplan version 2 är föreslagen', beskrivning: 'Planen är på 30 kr.', gor: 'x' }).varfor, 'Planen är på 30 kr.', 'beskrivningen står kvar som varför');
+    assert(api.klartext({ kalla: 'PR', rubrik: '#12 · X5: något', beskrivning: 'Väntar på: Ditt ja', gor: 'Granska och merga.' }).gor.includes('Granska'), 'PR:ens eget nästa steg visas');
+  }
   console.log('test-v3-vantar: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

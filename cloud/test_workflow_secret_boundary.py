@@ -57,10 +57,21 @@ WORKFLOWS = {
     # Candidate 315: internal source/placement check, pending Claude's final review.
     # Bind stays in the existing credential step after tests, never in setup or generated code.
     ".github/workflows/zeus-project-build.yml": {
-        # 343 L1 (#1002): timeout_min-indata + tak 215; hemligheterna kvar i samma byggsteg (index 6).
-        "blob": "4e663c998be91f732e69a039a2cf9a13d49c6e13",
-        "jobs": {"build_order": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"}},
-        "placements": [("build_order", 6, "SUPABASE_SERVICE_ROLE_KEY"), ("build_order", 6, "ZEUS_BYGGARE_APP_KEY")],
+        # K1: strategin är en hemlighet i samma byggsteg, aldrig en variabel.
+        "blob": "9919e00b2dd2817370a326c3a68162be65457419",
+        "jobs": {"build_order": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_STRATEGIER_JSON", "ZEUS_BYGGARE_APP_KEY"}},
+        "placements": [("build_order", 6, "SUPABASE_SERVICE_ROLE_KEY"), ("build_order", 6, "ZEUS_STRATEGIER_JSON"),
+                       ("build_order", 6, "ZEUS_BYGGARE_APP_KEY")],
+    },
+    ".github/workflows/zeus-project-infrastructure.yml": {
+        # K1: skilda behörigheter i steg 4 och 6. Uppslaget i steg 5 har ingen hemlighet.
+        "blob": "b3a89b68177954eb497b0b748c3398980b11a380",
+        "jobs": {"prepare": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_PRODUKTER_TOKEN", "ZEUS_BYGGARE_APP_KEY",
+                             "ZEUS_NAMN_LAS_JWT", "ZEUS_NAMN_SPARA_JWT"}},
+        "placements": [("prepare", 2, "SUPABASE_SERVICE_ROLE_KEY"), ("prepare", 2, "ZEUS_PRODUKTER_TOKEN"),
+                       ("prepare", 2, "ZEUS_BYGGARE_APP_KEY"), ("prepare", 3, "SUPABASE_SERVICE_ROLE_KEY"),
+                       ("prepare", 3, "ZEUS_BYGGARE_APP_KEY"), ("prepare", 4, "ZEUS_NAMN_LAS_JWT"),
+                       ("prepare", 6, "ZEUS_NAMN_SPARA_JWT")],
     },
     ".github/workflows/zeus-github-settlement.yml": {
         "blob": "f0ba3f1ee01cfbbc6b899f84f44f4ee8a2329cb4",
@@ -280,6 +291,18 @@ class WorkflowCredentialBoundary(unittest.TestCase):
         with self.assertRaisesRegex(
                 CredentialBoundaryError, "unreviewed workflow blob"):
             reviewed_contract(path, data=changed)
+
+    def test_k1_hemligheter_stannar_i_ratt_steg(self):
+        bygg = ".github/workflows/zeus-project-build.yml"
+        infra = ".github/workflows/zeus-project-infrastructure.yml"
+        for path, gammal, ny in (
+                (bygg, "secrets.ZEUS_STRATEGIER_JSON", "vars.ZEUS_STRATEGIER_JSON"),
+                (infra, "vars.ZEUS_PRV_SOK_API }}", "secrets.SUPABASE_SERVICE_ROLE_KEY }}"),
+                (infra, "secrets.ZEUS_NAMN_LAS_JWT", "secrets.ZEUS_NAMN_SPARA_JWT")):
+            text = (ROOT / path).read_text(encoding="utf-8")
+            self.assertIn(gammal, text)
+            with self.assertRaises(CredentialBoundaryError):
+                validate_reviewed_semantics(path, text.replace(gammal, ny, 1))
 
     def test_environment_removal_is_rejected_at_blob_boundary(self):
         path = ".github/workflows/zeus-cloud-run.yml"

@@ -32,6 +32,7 @@ const STANNA_ORSAK='Ägaren stannar efter denna del (beslutskön).';
 async function lasStannaIds(ko){
  const ids=ko.filter(r=>r.kalla==='agarbeslut').map(r=>r.id);
  const {rader,fel}=await lasAgarbeslutRaderFel(ids);
+ if(!fel)await ktLasOverlamning(rader);
  const lasta=new Set(fel?[]:rader.map(a=>a.id));
  const olast=new Set(ids.filter(id=>!lasta.has(id)));
  const ko2=new Map(ko.map(r=>[r.id,r]));

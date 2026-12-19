@@ -38,7 +38,7 @@ VERIFIER = "strict independent task-completion verifier"
 
 
 class G0BoardVerifieringsomtag(unittest.TestCase):
-    def kor(self, *, ide=True, ratta_memot=True, ratta_summary=True):
+    def kor(self, *, ide=True, giltigt_memo=True, giltig_summary=True):
         board = test_ideer.TheBoard()
         board.setUp()
         self.addCleanup(board.tearDown)
@@ -74,12 +74,12 @@ class G0BoardVerifieringsomtag(unittest.TestCase):
             self.assertEqual(payload["exekverare"], "zeus-cloud")
             requests.append(payload["trace_id"])
             body = payload["request"]
-            if len(requests) > 9:
+            if len(requests) > 3:
                 self.fail("Den begränsade modellsekvensen tog aldrig slut")
             steg = (len(requests) - 1) % 3
             number = (len(requests) - 1) // 3 + 1
-            memo = RATT if number > 1 and ratta_memot else FEL
-            summary = EFTER_SUMMARY if number > 1 and ratta_summary else FORE_SUMMARY
+            memo = RATT if giltigt_memo else FEL
+            summary = EFTER_SUMMARY if giltig_summary else FORE_SUMMARY
             is_verifier = VERIFIER in body.get("system", "")
             self.assertEqual(is_verifier, steg == 2)
             self.assertEqual(task["status"], "running")
@@ -105,9 +105,6 @@ class G0BoardVerifieringsomtag(unittest.TestCase):
                 verdict = "VERIFIED" if corrected else "FAILED: " + AVSLAG
                 response["content"] = [{"type": "text", "text": verdict}]
             else:
-                if steg == 0 and number > 1:
-                    self.assertIn(AVSLAG, json.dumps(body["messages"], ensure_ascii=False))
-                    self.assertFalse(any(name == "zeus_ide_auto_rond" for name, _ in rpc_calls))
                 action = "write_file" if steg == 0 else "finish_task"
                 fields = {"path": report, "content": memo} if steg == 0 else {"summary": summary}
                 response["content"] = [{"type": "tool_use", "name": action, "id": f"tool_{len(requests)}",
@@ -133,32 +130,33 @@ class G0BoardVerifieringsomtag(unittest.TestCase):
         follows = [args for name, args in rpc_calls if name == "zeus_ide_auto_rond"]
         return task, file_path, requests, verifieringar, events, follows
 
-    def test_semantic_rejection_reaches_a_corrected_board_memo_on_same_claim(self):
+    def test_verified_first_memo_starts_followup(self):
         task, report, requests, verifieringar, events, follows = self.kor()
         self.assertEqual((task["status"], task["result"]), ("completed", EFTER_SUMMARY), task["_logs"])
         self.assertEqual(task.get("cost_sek", 0), 0)
-        self.assertEqual((len(requests), verifieringar), (6, [1, 2]))
+        self.assertEqual((len(requests), verifieringar), (3, [1]))
         self.assertEqual(report.read_text(encoding="utf-8"), RATT)
-        self.assertEqual(events["agent_verification_failed"], {"attempt": 1, "feedback": "FAILED: " + AVSLAG})
-        self.assertEqual(events["agent_completed"]["verification_attempt"], 2)
+        self.assertNotIn("agent_verification_failed", events)
+        self.assertEqual(events["agent_completed"]["verification_attempt"], 1)
         self.assertEqual(follows, [{"p_task": TASK}])
 
     def test_board_without_idea_stops_after_its_first_rejection(self):
-        task, report, requests, verifieringar, events, follows = self.kor(ide=False)
+        task, report, requests, verifieringar, events, follows = self.kor(ide=False, giltigt_memo=False, giltig_summary=False)
         self.assertEqual(task["status"], "failed", task["_logs"])
         self.assertEqual((len(requests), verifieringar), (3, [1]))
         self.assertEqual(report.read_text(encoding="utf-8"), FEL)
         self.assertEqual(events["agent_verification_exhausted"]["attempts"], 1)
         self.assertFalse(follows)
 
-    def test_idea_board_stops_on_third_semantic_rejection(self):
-        for ratta_memot, ratta_summary in [(False, False), (True, False), (False, True)]:
-            with self.subTest(ratta_memot=ratta_memot, ratta_summary=ratta_summary):
+    def test_idea_board_stops_on_first_semantic_rejection(self):
+        for giltigt_memo, giltig_summary in [(False, False), (True, False), (False, True)]:
+            with self.subTest(giltigt_memo=giltigt_memo, giltig_summary=giltig_summary):
                 task, _, requests, verifieringar, events, follows = self.kor(
-                    ratta_memot=ratta_memot, ratta_summary=ratta_summary)
+                    giltigt_memo=giltigt_memo, giltig_summary=giltig_summary)
                 self.assertEqual(task["status"], "failed", task["_logs"])
-                self.assertEqual((len(requests), verifieringar), (9, [1, 2, 3]), task["_logs"])
-                self.assertEqual(events["agent_verification_exhausted"]["attempts"], 3)
+                self.assertEqual((len(requests), verifieringar), (3, [1]), task["_logs"])
+                self.assertEqual(events["agent_verification_exhausted"]["attempts"], 1)
+                self.assertEqual(events["agent_verification_failed"], {"attempt": 1, "feedback": "FAILED: " + AVSLAG})
                 self.assertFalse(follows)
 
 

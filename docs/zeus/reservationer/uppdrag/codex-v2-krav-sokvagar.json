@@ -1,0 +1,16 @@
+{
+  "id": "codex-v2-krav-sokvagar",
+  "vad": "V2 Krav mot sökvägar",
+  "kedjesteg": "Tobias uppdrag 15/12 via OM",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "474 migration, rollback och väntelista, cloud/kravprov.py, cloud/projektpr.py och prov",
+  "klart": "V2 Krav mot sökvägar med mutation och återställning.",
+  "beroenden": "433, 436, 441",
+  "kraver_tobias": "Ja, drift-ja",
+  "lage": "Lokalt prov, ingen drift.",
+  "gren": "codex/v2-krav-sokvagar",
+  "pr": null
+}

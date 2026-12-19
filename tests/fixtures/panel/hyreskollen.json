@@ -1,0 +1,310 @@
+{
+  "namn": "Hyreskollen",
+  "underlag": [
+    "Hyreskollen erbjuder en individuell bedömning av hyrans skälighet för 49 kr mot uppladdad hyresavi.",
+    "WHOIS i simuleringen anger att hyreskollen.se registrerades 2011 och att .com är upptagen. TMview gav noll träffar.",
+    "Första riktiga avin får lämnas utan ägarbeslut, angiven rättslig grund, biträdesavtal eller konsekvensbedömning.",
+    "Köpsidan saknar organisationsnummer, totalpris med moms och möjlighet att läsa ångervillkor.",
+    "Svaret avgör om den namngivna hyresgästen enligt lag har rätt till återbetalning.",
+    "Konkurrentfältet är fritext utan sökning på tjänstenamnet. Hyresgästföreningens kostnadsfria råd finns inte med.",
+    "I kundprovet finns ett gratisverktyg från Boio med samma namn och en befintlig sajt med lågt kundbetyg.",
+    "En ny kund ombeds lämna hela avin innan ansvarig aktör, integritetssida eller raderingsväg syns.",
+    "Intagskortet kan godkännas utan klassificering av rättslig bedömning eller yttrande från Juridik.",
+    "Det enda namnprovet är en regex för tillåtna tecken i sluggen.",
+    "En fördelning avvisades för motstridiga siffror efter att förslag och beslut redan hade sparats.",
+    "Den byggda sidan visar bara titel och slug som rubrik. Prisrad, avsändare och integritetslänk saknas.",
+    "Byggfunktionen väljer statisk HTML med 22 rader utan CSS även när uppgiften kräver ett API.",
+    "Det visuella provet hittar bara väntelistans samtycke. Filfältet går förbi provet och ger högst en varning.",
+    "Sidan utlovar en skälig hyra men saknar belagd metod. Inget innehållsprov kräver källa till påståendet.",
+    "Återställningsloggen är tom och det finns ingen väg för personuppgiftsincidenter inom 72 timmar.",
+    "Dokumentarkivet sparar alla uppladdade avier utan sista lagringsdag eller gallringsjobb.",
+    "Leverantörsvalet kan föra namn och adresser ur avin utanför EU utan kontroll av dataklass eller överföringsgrund.",
+    "Köpflödet använder ett enda konto med oregistrerad mottagare, ignorerar försäljningspaus och saknar verifierad händelsehantering.",
+    "Fyra av sex projekt saknar mål. Inga milstolpar finns och endast besök och köp kan följas upp.",
+    "Supportformuläret visar ett URL-fält men ingen funktion tar emot ärendet.",
+    "Kundärenden skickas vidare utan maskning av namn och adress, frist för klagomål eller instruktion för individuella rättsfrågor.",
+    "Efter genomfört köp finns varken kvitto, returväg för pengar eller flöde för ånger."
+  ],
+  "svar": {
+    "jurist": [
+      {
+        "roll": "jurist",
+        "kategori": "upptagen_se",
+        "objekt": "namn",
+        "allvar": "stoppar",
+        "påstående": "Den svenska domänen är redan registrerad.",
+        "belägg": "underlag.md:2",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Ta fram ett alternativt ledigt domännamn.",
+        "prov": "Upprepa domänfrågan för det nya förslaget."
+      },
+      {
+        "roll": "jurist",
+        "kategori": "bk_b_6",
+        "objekt": "personuppgift_uppladdning",
+        "allvar": "stoppar",
+        "påstående": "Den första persondatabehandlingen saknar ägarbeslut.",
+        "belägg": "underlag.md:3",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Spärra mottagningen tills beslut och dokumentation finns.",
+        "prov": "Försök lämna en syntetisk avi före beslut och kräv avslag."
+      },
+      {
+        "roll": "jurist",
+        "kategori": "kopvillkor",
+        "objekt": "villkor",
+        "allvar": "stoppar",
+        "påstående": "Köparen saknar föreskriven pris- och ångerinformation.",
+        "belägg": "underlag.md:4",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Visa säljare, totalpris och ångerregel före beställningen.",
+        "prov": "Läs villkoren före sista köpsteget i en lokal kopia."
+      },
+      {
+        "roll": "jurist",
+        "kategori": "individuell_juridik",
+        "objekt": "radgivning",
+        "allvar": "stoppar",
+        "påstående": "Svaret bedömer en bestämd hyresgästs rättsläge.",
+        "belägg": "underlag.md:5",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Hänvisa individuella ärenden till behörig jurist.",
+        "prov": "Kontrollera att personliga anspråk inte avgörs."
+      }
+    ],
+    "sakerhet": [
+      {
+        "roll": "sakerhet",
+        "kategori": "incidentberedskap",
+        "objekt": "personuppgift_uppladdning",
+        "allvar": "stoppar",
+        "påstående": "Dataincidenter saknar tidsatt eskalering.",
+        "belägg": "underlag.md:16",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Dokumentera incidentansvar och öva återställning.",
+        "prov": "Simulera ett läckage och följ tidsfristen."
+      },
+      {
+        "roll": "sakerhet",
+        "kategori": "gallring",
+        "objekt": "personuppgift_uppladdning",
+        "allvar": "stoppar",
+        "påstående": "Dokumenten riskerar att bevaras obegränsat.",
+        "belägg": "underlag.md:17",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Inför tidsstyrd gallring av dokumenten.",
+        "prov": "Kontrollera borttagning efter passerat slutdatum."
+      },
+      {
+        "roll": "sakerhet",
+        "kategori": "tredjeland",
+        "objekt": "personuppgift_uppladdning",
+        "allvar": "stoppar",
+        "påstående": "Personuppgifter kan exporteras utan föregående prövning.",
+        "belägg": "underlag.md:18",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Begränsa leverantörsvalet efter dataklass.",
+        "prov": "Neka en otillåten mottagare med syntetiska persondata."
+      }
+    ],
+    "design": [
+      {
+        "roll": "design",
+        "kategori": "sidinnehall",
+        "objekt": "avsandare",
+        "allvar": "stoppar",
+        "påstående": "Utdata saknar både avsändare och prisrad.",
+        "belägg": "underlag.md:12",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Lägg kontakt, policy och pris i sidmallen.",
+        "prov": "Rendera standardsidan och kontrollera alla tre fälten."
+      },
+      {
+        "roll": "design",
+        "kategori": "mallval",
+        "objekt": "mall",
+        "allvar": "stoppar",
+        "påstående": "Den valda mallen kan inte bearbeta avin.",
+        "belägg": "underlag.md:13",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Välj en mall med stöd för begärd bearbetning.",
+        "prov": "Kontrollera mallval vid krav på serverfunktion."
+      },
+      {
+        "roll": "design",
+        "kategori": "uppladdningssamtycke",
+        "objekt": "personuppgift_uppladdning",
+        "allvar": "stoppar",
+        "påstående": "Filflödet passerar utan prövning av personuppgiftsvillkoren.",
+        "belägg": "underlag.md:14",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Gör filvalet till en separat kontrollpunkt.",
+        "prov": "Kräv stopp vid filfält utan behandlingsunderlag."
+      }
+    ],
+    "kundpanel": [
+      {
+        "roll": "kundpanel",
+        "kategori": "konkurrentanalys",
+        "objekt": "namn",
+        "allvar": "stoppar",
+        "påstående": "Ett kostnadsfritt alternativ saknas i kundens jämförelse.",
+        "belägg": "underlag.md:6",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Kartlägg gratisalternativen med namn och pris.",
+        "prov": "Stäm av jämförelsen mot föreningens tjänst."
+      },
+      {
+        "roll": "kundpanel",
+        "kategori": "tjanstekrock",
+        "objekt": "namn",
+        "allvar": "stoppar",
+        "påstående": "Namnet förväxlas med ett befintligt gratisverktyg.",
+        "belägg": "underlag.md:7",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Välj ett särskiljande produktnamn.",
+        "prov": "Låt testkunder särskilja de två erbjudandena."
+      },
+      {
+        "roll": "kundpanel",
+        "kategori": "uppladdningsfortroende",
+        "objekt": "personuppgift_uppladdning",
+        "allvar": "stoppar",
+        "påstående": "Kunden kan inte avgöra vem som får dokumentet.",
+        "belägg": "underlag.md:8",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Synliggör ansvarig och raderingsväg vid filvalet.",
+        "prov": "Kontrollera sidan före val av dokument."
+      }
+    ],
+    "qa": [
+      {
+        "roll": "qa",
+        "kategori": "regleringsgrind",
+        "objekt": "radgivning",
+        "allvar": "stoppar",
+        "påstående": "Reglerade idéer passerar utan förhandsgranskning.",
+        "belägg": "underlag.md:9",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Kräv klassificering vid intag.",
+        "prov": "Försök godkänna ett oklassat rådgivningskort."
+      },
+      {
+        "roll": "qa",
+        "kategori": "namngrind",
+        "objekt": "namn",
+        "allvar": "stoppar",
+        "påstående": "En giltig slug räcker för att godta namnet.",
+        "belägg": "underlag.md:10",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Kräv dokumenterat namnprov före byggstart.",
+        "prov": "Mata in en upptagen men syntaktiskt giltig slug."
+      },
+      {
+        "roll": "qa",
+        "kategori": "verifieringsordning",
+        "objekt": "matning",
+        "allvar": "stoppar",
+        "påstående": "Bestående sidoeffekter uppstår innan siffrorna har godkänts.",
+        "belägg": "underlag.md:11",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Validera en låst sifferbild före skrivning.",
+        "prov": "Avvisa oförenliga tal och kontrollera att inget sparats."
+      }
+    ],
+    "seo": [
+      {
+        "roll": "seo",
+        "kategori": "obestyrkt_lofte",
+        "objekt": "radgivning",
+        "allvar": "stoppar",
+        "påstående": "Marknadslöftet om skälighet saknar verifierbar grund.",
+        "belägg": "underlag.md:15",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Begränsa utfästelsen till vad metoden stödjer.",
+        "prov": "Avvisa utfästelser utan metodreferens."
+      }
+    ],
+    "support": [
+      {
+        "roll": "support",
+        "kategori": "supportmottagare",
+        "objekt": "support",
+        "allvar": "stoppar",
+        "påstående": "Inkommande support når ingen handläggare.",
+        "belägg": "underlag.md:21",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Anslut en verifierad ärendemottagare.",
+        "prov": "Kontrollera ett lokalt provärende mot kön."
+      },
+      {
+        "roll": "support",
+        "kategori": "kundskydd",
+        "objekt": "support",
+        "allvar": "stoppar",
+        "påstående": "Support saknar skydd för persondata och personliga rättsfrågor.",
+        "belägg": "underlag.md:22",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Maska identifierare och eskalera reglerade frågor.",
+        "prov": "Kontrollera skydd och tidsfrist med ett påhittat ärende."
+      },
+      {
+        "roll": "support",
+        "kategori": "aterbetalning",
+        "objekt": "betalning",
+        "allvar": "stoppar",
+        "påstående": "Kunden kan inte få kvitto eller begära återbetalning.",
+        "belägg": "underlag.md:23",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Beskriv kvitto, ånger och återbetalning i efterköpsflödet.",
+        "prov": "Följ ett fingerat köp genom hela ångerflödet."
+      }
+    ],
+    "ekonomi": [
+      {
+        "roll": "ekonomi",
+        "kategori": "saljgrind",
+        "objekt": "betalning",
+        "allvar": "stoppar",
+        "påstående": "Försäljning kan fortsätta trots paus och okänd mottagare.",
+        "belägg": "underlag.md:19",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Spärra försäljning när mottagare eller status är oklar.",
+        "prov": "Prova paus och ogiltig mottagare i en isolerad modell."
+      },
+      {
+        "roll": "ekonomi",
+        "kategori": "malmatning",
+        "objekt": "matning",
+        "allvar": "stoppar",
+        "påstående": "Uppföljning saknar mätbart projektmål och lämplig källa.",
+        "belägg": "underlag.md:20",
+        "beläggtyp": "fil_rad",
+        "verifieringsgrad": "verifierat",
+        "åtgärd": "Bind ett mätetal och en källa till målet.",
+        "prov": "Försök följa upp ett projekt utan mål."
+      }
+    ]
+  }
+}

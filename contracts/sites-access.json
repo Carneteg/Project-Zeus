@@ -220,7 +220,7 @@
     "zeus_produktforslag",
     "zeus_produktforslag_fraga",
     "zeus_agarnotis",
-    "zeus_forslagspanel_fynd_450"
+    "zeus_forslagspanel_fynd_450", "zeus_projektstarthinder_481", "zeus_kartbeslut_481"
   ],
   "forbidden": [
     "zeus_secrets",

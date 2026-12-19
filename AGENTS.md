@@ -4,6 +4,22 @@
 
 För ordinarie Zeus-drivna affärsprojekt arbetar Zeus och projektledarna enligt [Zeus operativa mandat](docs/zeus/OPERATIVT-MANDAT.md) och införandeuppdrag [#1334](https://github.com/Carneteg/Project-Zeus/issues/1334). Zeus leder portföljen, avropar modeller genom Växeln och ser till att tekniska hinder får verifierad återhämtning. Varje repos P/T-projektledare äger utförandet och rapporterar hinder till Zeus på samma uppdrag. Ett tekniskt stopp lämnas inte automatiskt till Claude eller Codex. Claude och Codex får arbeta direkt i produkterna inom respektive befintliga mandat enligt kanon 2026-12-01 ([#1243](https://github.com/Carneteg/Project-Zeus/issues/1243)). Det redovisas separat från Zeus autonoma leveranser. Befintliga säkerhets-, budget-, merge- och driftgrindar består.
 
+## Kanon 2026-12-16: granskaren mergar
+
+Tobias 2026-12-16 i OM-sessionen, efter förslaget "Granskaren mergar. I Zeus mergar Codex eller Kodgranskaren …" och svaret "Vi kör på 1.". Han skrev också: "Jag tycker överlag att du kan tillåta codex och claude att merga dem istället för att jag gör det".
+
+1. **Den part som granskat PR:en mergar.** I Zeus är det Kodgranskaren eller Codex när Codex är granskare, och Claude när Claude är granskare. Den part som byggt PR:en mergar aldrig sin egen PR.
+2. **Villkor för merge** (alla ska vara uppfyllda):
+   - GODKÄNN på exakt den head som mergas
+   - grön obligatorisk CI mot aktuell main. Om main har ändrats sedan kedjan kördes används `gh pr update-branch`, och granskaren bekräftar att merge-commiten bara innehåller main
+   - PR:en är inte ett utkast
+   - kommandot är `gh pr merge N --squash --match-head-commit <full sha>`
+3. **Merge är inte drift.** En migration i klass C får mergas enligt punkt 2. Driftsättning kräver fortfarande Tobias separata ja och en versionsbunden DRIFT_JA-post.
+4. **Kvar hos Tobias:** styrfilerna och grindarna i punkt 5 i kanon 2026-12-01, `DRIFT_JA.json`, driftsättning, pengar, nycklar och konton, radering av data och ändrade ägarbeslut.
+5. **Efterkontroll:** OM kontrollerar varje merge mot GODKÄNN-kommentaren och head-sha. En avvikelse rapporteras till Tobias och rättas med en revert-PR.
+6. **Kravintegriteten består.** Ingen part får sänka ett krav eller en tröskel för att kunna merga (spec L1, R7).
+7. **Företräde:** kanonen tar över kravet på Tobias ja per PR och den öppna frågan om Codex roll i punkt 6 i kanon 2026-12-01. I övrigt gäller grindarna som förut.
+
 ## Kanon 2026-12-01: bemanning och 60/40
 
 Tobias beslut i [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243), ordagrant återgivet i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md#bemanning-och-6040-den-1-december-2026), styr bemanning, fördelning och prioritet där äldre beslut kolliderar.
@@ -57,6 +73,7 @@ Kanon 2026-12-01 styr aktiv bemanning och prioritering. Läs granskning och samo
 
 **Läs i den här ordningen före varje pass:**
 
+0. [`docs/zeus/MALBILD.md`](docs/zeus/MALBILD.md): vad Zeus ska bli (en självständig produktbyggare som också marknadsför, säljer, produktutvecklar och supportar varje projekt och sig själv) och riktningen för arbetet. Ägarbeslut 2026-12-14 i ägarprotokollet (Zeus-private PR #6, merge-commit 48a4278e).
 1. [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md): roller, bemanning och när ett uppdrag är klart.
 2. [`docs/plan/ANDA-TILL-ANDA-2026-11-17.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/plan/ANDA-TILL-ANDA-2026-11-17.md): planen, kedjestegen (K0–K8 och M1–M8) och styrreglerna.
 3. [`docs/zeus/KEDJELAGE.md`](docs/zeus/KEDJELAGE.md): läget och nästa steg, med ägare. Rött i drift går före allt annat.

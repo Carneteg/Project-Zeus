@@ -89,12 +89,13 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   const { api, nod } = s;
   await api.lasAgarlage({ tvinga: true });
 
-  // 1. Roten öppnar Idag, och Idag har exakt tre delar: Beslut, Projekt, Hälsa.
+  // 1. Roten öppnar Idag. Arbetsytan steg 3 (Tobias 2026-12-14, mockupen): Beslut och Händer nu överst, modellerna med
+  // puls, projekten och Zeus hälsa sist. Inga andra delar.
   assert.equal(api.parse('').rutt.id, 'idag');
   api.satRutt(api.rutt.idag); await api.idag();
   const idag = nbsp(nod('vy').innerHTML);
-  const delar = [...idag.matchAll(/<section class="kort idag-del" id="(\w+)"[^>]*><h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[2]);
-  assert.deepEqual(delar, ['Projekt', 'Zeus', 'Beslut'], 'startsidan har exakt tre delar: ' + delar);
+  const delar = [...idag.matchAll(/<section class="kort idag-del" id="(\w+)"[^>]*>(?:<div class="ay-karta-huvud">)?<h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[2]);
+  assert.deepEqual(delar, ['Beslut', 'Händer nu', 'Modellerna just nu', 'Projekt', 'Zeus'], 'startsidans delar i mockupens ordning: ' + delar);
   assert.equal((idag.match(/<section /g) || []).length - (idag.match(/<section class="kort idag-del"/g) || []).length, 0, 'inga andra delar på startsidan');
   assert(idag.includes('<span class="num">5</span> beslut väntar på dig'), 'Beslut: källans antal');
   assert(idag.includes('href="#projektsida/' + P + '"') && idag.includes('Station 5 av 5 · Mål · Fas Validering (1)') && idag.includes('Motsägelse i data'), 'Projekt: station, fas och motsägelse ur källan');
@@ -103,14 +104,18 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   assert(/<b>Röda regler i hälsan<\/b> <span class="num">1<\/span> av 1: Nattpasset är rött|<b>Röda regler i hälsan<\/b> <span class="num">1<\/span> av 1/.test(idag), 'Hälsa: röda regler ur källan (1)');
   assert(!idag.includes('Behöver dig i'), 'ingen "Behöver dig i" på startsidan');
 
-  // 2. Menyn har exakt fyra val, och varje rutt hör till ett av dem.
+  // 2. Menyn har exakt fem val (Zeus live sedan 2026-12-18), och varje rutt hör till ett av dem.
   api.meny(api.rutt.idag);
   const meny = nod('meny').innerHTML;
   const primar = links(meny.slice(meny.indexOf('class="meny-primar"')));
-  assert.deepEqual(primar, ['#idag', '#portfolj', '#ekonomi', '#teknik'], 'menyn har exakt fyra val: ' + primar);
-  assert.deepEqual([...meny.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ['Idag', 'Projekt', 'Ekonomi', 'Teknik']);
+  assert.deepEqual(primar, ['#idag', '#cockpit', '#portfolj', '#ekonomi', '#teknik'], 'menyn har exakt fem val: ' + primar);
+  assert.deepEqual([...meny.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ['Idag', 'Zeus live', 'Projekt', 'Ekonomi', 'Teknik']);
   assert(meny.includes('id="vantarAntal"'), 'Idag bär antalet beslut');
-  for (const r of api.RUTTER) assert(['idag', 'portfolj', 'ekonomi', 'teknik'].includes(api.omrade(r)), r.id + ' hör till ett av de fyra valen');
+  for (const r of api.RUTTER) assert(['idag', 'portfolj', 'ekonomi', 'teknik'].includes(api.omrade(r)), r.id + ' hör till Idag, Projekt, Ekonomi eller Teknik');
+  api.meny(api.rutt.cockpit);
+  assert(/meny-val violett aktiv-grupp" href="#cockpit" aria-current="page"/.test(nod('meny').innerHTML), 'Zeus live är markerad på #cockpit');
+  assert(!/aktiv-grupp" href="#teknik"/.test(nod('meny').innerHTML), 'Teknik är inte markerad på #cockpit');
+  assert(links(nod('sekunderMeny').innerHTML).includes('#zeus/installningar'), 'Zeus live behåller Teknikens undermeny');
 
   // 3. Varje tidigare rutt och funktion nås: listan IDAG_NAS täcker alla rutter, och varje påstående prövas mot det som ritas.
   const pid = P;
@@ -167,7 +172,7 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   const ri = nbsp(r.nod('vy').innerHTML);
   assert(/<b>Felkön<\/b> <span class="num">90<\/span> uppdrag · <span class="dampad">räknat i sidan, 420 inte i drift<\/span>/.test(ri), 'reserven märker felkön på Idag');
   klart = true;
-  console.log('test-v3-fas23: ok (Idag i tre delar, fyra menyval, ' + api.RUTTER.length + ' rutter nås, Teknik slår ihop tre områden, projektets flikar Översikt och Teknik)');
+  console.log('test-v3-fas23: ok (Idag i fem delar, fem menyval, ' + api.RUTTER.length + ' rutter nås, Teknik slår ihop tre områden, projektets flikar Översikt och Teknik)');
 })().catch((e) => { console.error(e); process.exit(1); });
 let klart = false;
 process.on('exit', () => { if (!klart) { console.error('test-v3-fas23: FEL, provet blev inte klart'); process.exitCode = 1; } });

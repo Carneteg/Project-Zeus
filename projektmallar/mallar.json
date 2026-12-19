@@ -4,7 +4,7 @@
   "mallar": {
     "statisk": {
       "sokvag": "projektmall",
-      "version": 2,
+      "version": 3,
       "innehall": "Statisk HTML, besöksräknare; väntelista och kontakt bara med registrerad mottagare (data-url).",
       "miljovariabler": [],
       "prov": [
@@ -16,7 +16,7 @@
     },
     "vercel-api": {
       "sokvag": "projektmallar/vercel-api",
-      "version": 1,
+      "version": 2,
       "innehall": "Statisk sida + serverlösa Vercel-funktioner i api/ (process.env); kontakt via KONTAKT_WEBHOOK_URL.",
       "miljovariabler": [
         "KONTAKT_WEBHOOK_URL"
@@ -30,7 +30,7 @@
     },
     "supabase-app": {
       "sokvag": "projektmallar/supabase-app",
-      "version": 1,
+      "version": 2,
       "innehall": "Inloggning (e-postlänk) och användarens egna rader i Supabase med RLS; konfiguration via /api/konfig.",
       "miljovariabler": [
         "SUPABASE_URL",

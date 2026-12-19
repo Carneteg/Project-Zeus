@@ -3,18 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{slug}}</title>
+  <title>Se vad du kan prova i {{slug}} | {{slug}}</title>
+  <meta name="description" content="Få en överblick över tjänsten och hur du kan lämna synpunkter.">
+  <link rel="canonical" href="https://zeus-{{slug}}.vercel.app/">
+  <link rel="icon" href="/ikon.svg">
+  <link rel="stylesheet" href="/stil.css">
+  <meta property="og:title" content="Se vad du kan prova i {{slug}}">
+  <meta property="og:description" content="Få en överblick över tjänsten och hur du kan lämna synpunkter.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://zeus-{{slug}}.vercel.app/">
+  <meta property="og:image" content="https://zeus-{{slug}}.vercel.app/delning.svg">
 </head>
 <body>
+  <header><a href="/">{{slug}}</a><nav><a href="/om">Om oss</a><a href="/integritet">Integritet</a><a href="/kontakt">Kontakt</a></nav></header>
   <main data-zeus-prov="sida">
-    <h1>{{slug}}</h1>
-    <p>Projektet byggs av Zeus. Den första byggordern ersätter den här sidan.</p>
+    <h1 data-vardelofte>Se vad du kan prova i {{slug}}</h1>
+    <div class="kort"><p>Få en överblick över tjänsten och hur du kan lämna synpunkter.</p></div>
+    <p class="tom">Det finns ännu inga resultat att visa.</p><template id="fellage"><p class="fel" role="alert">Det gick inte att läsa in resultaten.</p><a href="/">Försök igen</a></template>
     <p id="status" role="status"></p>
     <div id="inloggning-plats"></div>
     <div id="data-plats"></div>
   </main>
+  <footer>Avsändare <strong data-avsandare>{{avsandare}}</strong></footer>
   <script src="zeus-besok.js" data-projekt="{{slug}}" data-zeus-prov="besok"
           data-url="https://zxxxmxrhvhxpvgqebqhb.supabase.co/functions/v1/besok" defer></script>
   <script src="app.js" type="module"></script>
+
 </body>
 </html>

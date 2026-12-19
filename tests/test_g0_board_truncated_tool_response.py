@@ -97,7 +97,7 @@ class BoardToolTruncation(unittest.TestCase):
 
         self.assertEqual(task['status'], 'failed', task.get('result'))
         self.assertIn('max_tokens', task['result'])
-        self.assertEqual([r['trace_id'] for r in transport.sent], [f'{suite.TASK}:1', f'{suite.TASK}:2'])
+        self.assertEqual([r['trace_id'] for r in transport.sent], [f'{suite.TASK}:1'])
         for sent in transport.sent:
             self.assertEqual(sent['task_id'], suite.TASK)
             self.assertEqual(sent['request']['max_tokens'], 4000)
@@ -105,9 +105,9 @@ class BoardToolTruncation(unittest.TestCase):
             self.assertIn(role_text, prompt)
             self.assertIn(REPORT, prompt)
             self.assertIn(suite.worker.IDE_SIGNAL_REGEL, prompt)
-        self.assertEqual([v for k, v in events if k == 'agent_board_truncation_retry'], [{'step': 1, 'next_step': 2}])
+        self.assertEqual([v for k, v in events if k == 'agent_board_truncation_retry'], [])
         clips = [v for k, v in events if k == 'agent_max_tokens']
-        self.assertEqual([v['step'] for v in clips], [1, 2])
+        self.assertEqual([v['step'] for v in clips], [1])
         for clip in clips:
             self.assertEqual(clip['text_chars'], 0)
             self.assertEqual(clip['response_blocks'], {'text': 0, 'tool_use': 1, 'thinking': 0,

@@ -349,13 +349,13 @@ class Verifieringsforsok(RunTask):
             worker.run_task(self.db, "w1", {"id": TASK, "workspace_id": WS, **task}, 5)
         return seen
 
-    def test_ideanalysens_tre_roller_far_tre_forsok_genom_samma_vaxelklient(self):
+    def test_ideanalysens_tre_roller_far_ett_forsok_genom_samma_vaxelklient(self):
         for roll, skill_id in (("expert", "butik"), ("domare", "domaren"), ("board", "the-board")):
             with self.subTest(roll=roll):
                 seen = self.kor({"goal": f"[RÅD-{roll.upper()}] x", "rad_id": "r-ide", "rad_roll": roll,
                                  "rad_skill": skill_id})
                 self.assertIsInstance(seen["model_client"], worker.VaxelClient)
-                self.assertEqual(seen["max_verify_attempts"], 3)
+                self.assertEqual(seen["max_verify_attempts"], 1)
                 self.assertEqual(seen["model_client"].task_id, TASK, "varje försök reserverar mot uppdraget")
 
     def test_rad_utan_ide_har_kvar_ett_forsok(self):
@@ -363,7 +363,7 @@ class Verifieringsforsok(RunTask):
                          "rad_skill": "domaren"})
         self.assertEqual(seen["max_verify_attempts"], 1)
 
-    def test_all_budgeted_idea_roles_get_compact_output_and_one_truncation_retry(self):
+    def test_all_budgeted_idea_roles_get_compact_output_without_truncation_retry(self):
         for council, role, skill_id, budget, expected in (
                 ("r-ide", "board", "the-board", 10, True),
                 ("r-schema", "board", "the-board", 10, False),
@@ -373,20 +373,21 @@ class Verifieringsforsok(RunTask):
             with self.subTest(council=council, role=role, budget=budget):
                 kw = self.kor({"goal": "[RÅD-BOARD] IDÉ ATT BEDÖMA", "rad_id": council, "rad_roll": role,
                                "rad_skill": skill_id, "budget_sek": budget})
-                self.assertEqual(bool(kw.get("board_truncation_retry")), expected)
+                self.assertEqual(bool(kw.get("compact_role_output")), expected)
+                self.assertFalse(kw.get("board_truncation_retry"))
 
     def test_idemarkor_i_malet_racker_inte(self):
         seen = self.kor({"goal": "[TEXTLÄGE] IDÉ ATT BEDÖMA: [RÅD-BOARD] x"})
         self.assertEqual(seen["max_verify_attempts"], 1)
 
-    def test_rolluppdrag_far_tre_forsok_genom_samma_vaxelklient(self):
+    def test_rolluppdrag_far_ett_forsok_genom_samma_vaxelklient(self):
         pid = "34892b56-244f-4bb0-b2f0-b39827af8644"
         for goal in (f"[TEXTLÄGE] [KLASS:skriva] [ROLL:pm {pid}] Rollpaket produktförslag",
                      f"[TEXTLÄGE] [KLASS:skriva] [ROLL:qa {pid}] [FAMILJ:openai,google] Rollpaket"):
             with self.subTest(goal=goal[:40]):
                 seen = self.kor({"goal": goal})
                 self.assertIsInstance(seen["model_client"], worker.VaxelClient)
-                self.assertEqual(seen["max_verify_attempts"], 3)
+                self.assertEqual(seen["max_verify_attempts"], 1)
                 self.assertEqual(seen["model_client"].task_id, TASK, "varje försök reserverar mot uppdraget")
 
     def test_rollmarkor_langre_in_i_malet_racker_inte(self):
@@ -1282,14 +1283,14 @@ class AgentLoop(unittest.TestCase):
                 self.assertTrue(any(k == "agent_verification_retry" for k, _ in events))
                 self.assertIn(("agent_completed", {"summary": "Plan 1", "verification_attempt": 1}), events)
 
-    def test_a_verifier_that_keeps_crashing_gets_the_ordinary_task_retry(self):
-        # Föll verifieraren två gånger: en fast text med "tillfälligt", som uppdragsvakten (382) kör om.
+    def test_a_verifier_that_keeps_crashing_gets_no_task_retry(self):
+        # 472: planeringens tekniska omtag ska inte starta om hela uppdraget.
         krasch = self._vaxelfel(502, b'{"fel":"leverantor_fel","meddelande":"claude: leverantorssvar_osakert"}')
         flagga = self._vaxelfel(409, b'{"fel":"internt_fel","meddelande":"governance_escalation: [GOVERNANCE_FLAG] x"}')
         self.replies[:] = [self._finish("Plan 1"), krasch, flagga]
         task, events = self._run_planner("BYGGPLAN")
         self.assertEqual((task["status"], task["result"]), ("failed", "Plan 1"))
-        self.assertIn("tillfälligt tekniskt fel", task["error"])
+        self.assertNotIn("tillfälligt tekniskt fel", task["error"])
         self.assertNotIn("GOVERNANCE_FLAG", task["error"])
         self.assertEqual(len(self.sent), 3)
         self.assertIn("governance_escalation", next(p["feedback"] for k, p in events if k == "agent_verification_unavailable"))

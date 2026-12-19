@@ -132,6 +132,8 @@ def main():
                 # 355 requires 343 and 350, which this probe never installs (see above). 355 only lets selftest
                 # fixtures past the project slot cap, not the three legacy consumers measured here.
                 continue
+            if number == 463:  # Requires the production-shaped base in produktforslag_433.sh.
+                continue
             if number == 356:
                 # 356 requires 343 (zeus_selftest_rokprov_343, zeus_rokprov_projekt) and 355, which this probe never
                 # installs (see above). 356 changes the planning retry after a rejected plan format, not the three
@@ -174,6 +176,14 @@ def main():
                 # 367 checks the md5 of the plan gate, the stop sweep, the project state, the pulse and three self-tests
                 # and runs its own self-test, which needs the full production chain. It replans a stopped build part
                 # and does not touch the three legacy consumers measured here.
+                continue
+            if number == 462:  # Requires the production-shaped base in beslut_utfall_440.sh.
+                continue
+            if number == 475:  # X7
+                continue
+            if number == 476:  # X7
+                continue
+            if number == 482:  # X7
                 continue
             if number == 373:
                 # 373 (368 struck and rewritten as 373) checks the md5 of 273's probe completion and candidate gate and runs its own self-test, which needs
@@ -278,6 +288,12 @@ def main():
                 # baseline and keeps 339 from asking the owner about a builder's stop, not the three legacy consumers
                 # measured here.
                 continue
+            if number == 472:  # Requires the complete X7 chain (incidentprov_907.sh).
+                continue
+            if number == 473:  # X7
+                continue
+            if number == 464:  # Requires the production-shaped base in produktforslag_433.sh.
+                continue
             if number == 424:
                 # 424 requires 419 (skipped above) and checks the md5 of 339's attempt gate, the plan gate, the stop watch and
                 # seven self-tests at its top;
@@ -331,6 +347,12 @@ def main():
                 # manager is woken and acts and what the planning goal says about the project's own stops, not the three
                 # legacy consumers measured here. It is tested on its own production-shaped base
                 # (tests/db/projektledare_agerar_425.sh).
+                continue
+            if number == 461:  # Requires the production-shaped base in beslut_utfall_440.sh.
+                continue
+            if number == 480:  # X7
+                continue
+            if number == 481:  # X7
                 continue
             if number == 440:
                 # 440 (the project leader sees whether an earlier decision was carried out) patches 377's goal, 390's step
@@ -396,6 +418,10 @@ def main():
                 # 453 (monthly subscriptions in Stripe) replaces 089's zeus_stripe_handelse after an md5 check of the
                 # production source. It does not touch the three legacy consumers measured here. It is tested on a
                 # production-shaped base (tests/db/stripe_abonnemang_453.sh).
+                continue
+            if number == 460:  # Requires the production-shaped base in beslut_utfall_440.sh.
+                continue
+            if number == 474:  # X7
                 continue
             if number == 457:
                 # 457 (refund of a subscription's first month) requires 453 (skipped above), so its check at the top

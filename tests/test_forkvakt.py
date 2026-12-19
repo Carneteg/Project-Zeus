@@ -16,6 +16,7 @@ WF = Path(__file__).resolve().parents[1] / ".github" / "workflows"
 VAKTADE = {
     "zeus-agentaktivitet.yml": ("rapportera", "github.ref == 'refs/heads/main'"),
     "zeus-kodhandelser.yml": ("registrera", "github.ref == 'refs/heads/main'"),
+    "zeus-inget-fastnar.yml": ("vakt", "vars.ZEUS_INGET_FASTNAR_AKTIV == 'true' && github.ref == 'refs/heads/main'"),
     "zeus-agarbeslut.yml": ("verkstall", "github.ref == 'refs/heads/main'"),
     "zeus-arbetslage-synk.yml": ("sync", "github.ref == 'refs/heads/main'"),
     "zeus-pr-drift-report.yml": ("publish", "github.repository == 'Carneteg/Project-Zeus' && github.ref == 'refs/heads/main'"),

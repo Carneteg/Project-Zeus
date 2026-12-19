@@ -103,6 +103,7 @@ kopia "$DB" "${DB}_fore"
 
 # ---------------------------------------------------------------- 1. installation och självtest
 inst "$DB" "$M" '440 gick inte att installera'
+sh "$DIR/nattprov_460_moln.sh" "$DB"
 FORE=$(rader "$DB")
 r=$(svit "$DB" zeus_selftest_beslut_utfall_440)
 test "$r" = 5/5 || { $Q -d "$DB" -c "select * from zeus_selftest_beslut_utfall_440()" >&2; fel "självtestet: $r"; }
@@ -110,6 +111,7 @@ test "$(rader "$DB")" = "$FORE" || fel "självtestet lämnade rader kvar ($FORE 
 if $Q -1 -d "$DB" -f "$M" >"$TMP/igen" 2>&1; then fel 'en andra installation gick igenom'; fi
 grep -q '440: redan installerad' "$TMP/igen" || fel 'fel orsak vid en andra installation'
 echo '440 OK: installerad, självtestet 5/5 utan kvarlämnade rader, en andra installation stoppas'
+sh "$DIR/nattprov_461_fonster.sh" "$DB"
 
 # ---------------------------------------------------------------- 2. beteendet
 beteende "$DB" "$TMP/prov" || { cat "$TMP/prov" >&2; fel 'beteendeprovet föll'; }
@@ -124,6 +126,7 @@ for n in 1 2 4 8 9; do
   grep -qE "^ +$n \| .* \| f$" "$TMP/utan" || { cat "$TMP/utan" >&2; fel "prov $n är inte rött utan 440"; }
 done
 echo '440 OK: utan 440 faller prov 1, 2, 4, 8 och 9'
+sh "$DIR/nattprov_462_granskarprov.sh" "$DB"
 
 # ---------------------------------------------------------------- 3. inga gröna sviter blir röda
 for s in $GRONA_FORE; do

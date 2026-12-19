@@ -1440,3 +1440,19 @@ Efter #1484 fick 433:s förslagsuppdrag rätt projektavgränsning men vägrade �
 ## 2026-12-13 – OMPLANERA (#1526, kommentar 7676663687, 0b5c58f)
 
 Pröva även att en profil tillkommer efter godkännandet. Vid delbyte avgör den låsta planens steg kravet. Nya planförslag prövas separat.
+
+## 2026-12-18 – Drift-ja för en migration utan eget självtest (#1649, #1650, körning 50235978365)
+
+zeus-drift-godkand stoppar i forbered när en migration inte skapar något `zeus_selftest_*` utan argument (469: proven låg i 470:s självtest). Kontrollera före drift-ja-frågan att varje nummer har ett eget självtest. Saknas det: lägg ett hashbundet, rollbackbundet läsprov i `scripts/driftpaket/699.json` (som 454 och 469) i stället för att ändra SQL-filen, så gäller drift-ja:t fortfarande. Kvitto-PR:en utan provfil får CI genom en verklig ändring, inte en tom commit.
+
+## 2026-12-18 – Gamla mergade migrationer: pröva alla källås mot drift före drift-ja (#1652, 456)
+
+En migration som har väntat i veckor kan ha källkontroller (md5 av funktioner) som senare driftsatta migrationer har gjort inaktuella. 456 låser elva funktioner; 461, 464 och 466 hade hunnit skriva om självtesterna för 425, 440, 367, 424 och 427, så 456 skulle stoppa med "6 av 11 funktioner stämde". CI fångade det inte, eftersom kedjan installerar 456 före 460–464. Läs varje låst summa i G0 med SELECT innan drift-ja föreslås, inte bara ett urval, och låt en fristående granskare pröva installationen i driftens faktiska ordning. Kontrollera också att en gammal driftordnings "Advisors väntas bli … från …" stämmer med dagens baslinje (383: 27/0/163/1 blev 40/0/176/1).
+
+## 2026-12-18 – En avklippt styrflagga är ingen flagga (Växeln, falsklarm i Idag)
+
+Förbedömningen (klass `klassa`, Haiku) av rökprovets nattmarkör nådde max_tokens direkt efter `[GOVERNANCE_FLAG]` och sparade `governance_escalation: [GOVERNANCE_FLAG]\n\n**Regel:**`. 472 öppnade då ett ägarärende ("En AI-modell stoppade en uppgift") utan regel eller belägg, fast uppgiften gick vidare och blev klar. Läs `zeus_vaxel_log.tokens_out` mot klassens tak och flaggans text innan ett sådant kort tas som ett innehållsomdöme. Rättningen gäller bara tomma flaggor vid `max_tokens` i textklasser; i granska/koda, kontrollprov, las-stor och typat beslut får en flagga aldrig försvinna, även avklippt.
+
+## 2026-12-19 – Ett ägarkort som bara pekar på ett id är inget beslutskort (476, Beslut)
+
+Överlämningsvakten 476 skapar kortet "Överlämning behöver ditt beslut" med förklaringen "Ärende <id>" och Ja/Nej "Följ upp manuellt."/"Arbetet väntar." Tobias: "det här säger mig inget alls". Fyra kort kom samtidigt när 476 sattes i drift, alla för Codex utkast som stått still sedan 14–16 dec, och inget läser svaret. Regel: ett kort till ägaren ska säga vilken ändring det gäller och vad svaret faktiskt gör. När databasens text inte kan ändras (vakter matchar på den) läser klienten underlaget (här zeus_arende och zeus_agent_pr) och skriver klartexten, och klartexten får aldrig lova mer än vid_ja.

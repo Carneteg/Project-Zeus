@@ -1,0 +1,16 @@
+{
+  "id": "codex-qa-kvitto",
+  "vad": "G-Q Mätvärden i QA-kvitto (#1625)",
+  "kedjesteg": "Tobias uppdrag 16/12 via OM",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "482 migration, rollback och väntelista, QA-mall, kvittogrind och prov",
+  "klart": "G-Q Mätvärden i QA-kvitto (#1625) med mutation och återställning.",
+  "beroenden": "415, 423, 452",
+  "kraver_tobias": "Ja, drift-ja",
+  "lage": "Lokalt prov, ingen drift.",
+  "gren": "codex/qa-kvitto",
+  "pr": null
+}
