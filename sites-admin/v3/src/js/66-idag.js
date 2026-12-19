@@ -9,7 +9,7 @@
 // Var varje rutt nås efter fas 2+3. meny: ett av de fyra valen; undermeny: Idags eller Teknikens undermeny;
 // projekt: ett projekts flikar (Översikt eller Teknik); portfolj: Projekts undermeny.
 const IDAG_NAS={
- idag:'meny',portfolj:'meny',ekonomi:'meny',teknik:'meny',
+ idag:'meny',agenter:'meny',portfolj:'meny',ekonomi:'meny',teknik:'meny',
  vantar:'undermeny:idag',beslut:'undermeny:idag',hem:'undermeny:idag',karta:'undermeny:idag',
  cockpit:'undermeny:teknik',zeus:'undermeny:teknik',vakter:'undermeny:teknik','bygge-moln':'undermeny:teknik',
  'granskning-pr':'undermeny:teknik','roadmap-byggare':'undermeny:teknik','zeus/vaxeln':'undermeny:teknik',
@@ -172,8 +172,9 @@ function idagModellerHtml(rader){
 // mockup v7: korten bredvid kartan). Samma rader som kartan, inga nya läsningar. Bara verkliga värden: det som pågår är
 // Växelns reserverade anrop (yngre än 15 min) och kostnaden är summan av kostnad_sek för avslutade anrop (klar, fel) sedan
 // midnatt i webbläsarens lokala tid. Växeln skriver reservationens maxbelopp i kostnad_sek redan när anropet reserveras
-// (vaxel/index.ts), och osaker behåller det, så de räknas inte som kostnad utan visas för sig som reserverat. Okänt visas som okänt,
-// aldrig 0. Stapeln under ett pågående anrop visar aktivitet, inte hur långt det har kommit (det vet ingen källa).
+// (vaxel/index.ts): pågående anrop (reserverad) räknas därför inte som kostnad utan visas för sig som reserverat. Osäkert
+// utfall (osaker) och avslutade anrop utan läsbart belopp har okänd debitering; summan visas då som okänd eller minst.
+// Okänt visas som okänt, aldrig 0. Stapeln under ett pågående anrop visar aktivitet, inte hur långt det har kommit (det vet ingen källa).
 const IDAG_KLASS_TEXT={skriva:'skriver text',koda:'kodar','koda-liten':'kodar (liten ändring)','koda-stor':'kodar (stor ändring)',granska:'granskar',
  klassa:'sorterar',planera:'planerar',research:'söker underlag','las-stor':'läser stort underlag',sammanfatta:'sammanfattar'};
 const idagKlassText=k=>typeof k==='string'&&k?(Object.hasOwn(IDAG_KLASS_TEXT,k)?IDAG_KLASS_TEXT[k]:k):'okänd uppgift';
@@ -211,7 +212,7 @@ function idagKostnad(rader,nu=Date.now()){
  // Då är summan ofullständig: den visas som "minst", eller som okänd om ingen kostnad alls är känd (Codex efterkontroll
  // av #1664, kommentar 7863413407: okänt får aldrig bli 0 kr).
  let summa=0,utan=0,antal=0,oklara=0,reserverat=0,kanda=0;
- const utanPer=new Map();
+ const utanPer=new Map(),kandaPer=new Map();
  for(const r of rader||[]){
   if(!r||r.status==='hoppad'||typeof r.provider!=='string')continue;
   const t=Date.parse(r.created_at);
@@ -220,12 +221,12 @@ function idagKostnad(rader,nu=Date.now()){
   const k=r.kostnad_sek===null||r.kostnad_sek===undefined||r.kostnad_sek===''?NaN:Number(r.kostnad_sek);
   if(r.status==='reserverad'){oklara++;if(Number.isFinite(k))reserverat+=k;continue;}
   if(!IDAG_KOSTNAD_KLAR.has(r.status)||!Number.isFinite(k)){utan++;utanPer.set(r.provider,(utanPer.get(r.provider)||0)+1);if(!per.has(r.provider))per.set(r.provider,0);continue;}
-  kanda++;summa+=k;per.set(r.provider,(per.get(r.provider)||0)+k);
+  kanda++;kandaPer.set(r.provider,(kandaPer.get(r.provider)||0)+1);summa+=k;per.set(r.provider,(per.get(r.provider)||0)+k);
  }
  // Når läsningen taket och den äldsta raden är från i dag kan fler anrop i dag finnas: summan är då ett golv.
  const sista=Array.isArray(rader)&&rader.length?Date.parse(rader[rader.length-1]?.created_at):NaN;
  const minst=Array.isArray(rader)&&rader.length>=IDAG_MODELL_GRANS&&(!Number.isFinite(sista)||sista>=start);
- return {summa,utan,antal,oklara,reserverat,kanda,minst,per:[...per.entries()].map(([provider,sek])=>({provider,sek,utan:utanPer.get(provider)||0})).sort((a,b)=>b.sek-a.sek)};
+ return {summa,utan,antal,oklara,reserverat,kanda,minst,per:[...per.entries()].map(([provider,sek])=>({provider,sek,utan:utanPer.get(provider)||0,kanda:kandaPer.get(provider)||0})).sort((a,b)=>b.sek-a.sek)};
 }
 // Ett belopp som text: okänt när inget belopp är känt men anrop saknar kostnad, annars "minst" när något saknas.
 function idagBeloppText(sek,kanda,utan,minst){
@@ -239,7 +240,7 @@ function idagKostnadHtml(rader,nu=Date.now()){
  let ut=h+'<p class="ay-kostnad-summa"><b>'+esc(idagBeloppText(k.summa,k.kanda,k.utan,k.minst))+'</b><small class="dampad">för avslutade AI-anrop sedan midnatt ('+esc(String(k.antal-k.oklara))+' anrop)</small></p>';
  if(k.per.length){
   const max=Math.max(...k.per.map(x=>x.sek),0);
-  ut+='<ul class="ay-kostnad-lista">'+k.per.map(x=>'<li style="--nod:'+ckFarg(x.provider)+'"><span>'+esc(idagModellNamn(x.provider))+'</span><b>'+esc(x.utan&&!x.sek?'okänd':(x.utan?'minst ':'')+kr(x.sek))+'</b>'
+  ut+='<ul class="ay-kostnad-lista">'+k.per.map(x=>'<li style="--nod:'+ckFarg(x.provider)+'"><span>'+esc(idagModellNamn(x.provider))+'</span><b>'+esc(idagBeloppText(x.sek,x.kanda,x.utan,false))+'</b>'
    +'<span class="ay-kostnad-stapel" aria-hidden="true"><i style="width:'+(max>0?Math.max(2,Math.round(100*x.sek/max)):2)+'%"></i></span></li>').join('')+'</ul>';
  }else if(!k.antal)ut+='<p class="dampad">Inga anrop sedan midnatt.</p>';
  if(k.oklara)ut+='<p class="dampad">'+esc(String(k.oklara))+(k.oklara===1?' anrop är inte avslutat':' anrop är inte avslutade')+' och räknas inte ('+esc(kr(k.reserverat))+' reserverat).</p>';

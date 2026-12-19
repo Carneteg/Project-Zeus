@@ -17,7 +17,7 @@ for (const r of RUTTER) {
   if (r.cell) assert(r.niva === 'projekt' && r.id.startsWith('projekt/'), `${r.id} är en cellvy`);
 }
 // Fas 2+3 (Tobias 2026-12-07): Idag och Teknik är nya globala vyer; inga gamla rutter är borttagna.
-assert.deepEqual(RUTTER.filter((r) => r.niva === 'global').map((r) => r.id), ['idag', 'teknik', 'hem', 'karta', 'cockpit', 'beslut', 'vantar', 'ekonomi', 'arkiv', 'fraga', 'roadmap-byggare', 'bygge-moln', 'granskning-pr', 'vakter']);
+assert.deepEqual(RUTTER.filter((r) => r.niva === 'global').map((r) => r.id), ['idag', 'teknik', 'hem', 'karta', 'agenter', 'cockpit', 'beslut', 'vantar', 'ekonomi', 'arkiv', 'fraga', 'roadmap-byggare', 'bygge-moln', 'granskning-pr', 'vakter']);
 assert.equal(tolkaHash('#roadmap-byggare').rutt.id, 'roadmap-byggare');
 assert.equal(tolkaHash('#bygge-moln').rutt.id, 'bygge-moln');
 assert.equal(tolkaHash('#granskning-pr').rutt.id, 'granskning-pr');
