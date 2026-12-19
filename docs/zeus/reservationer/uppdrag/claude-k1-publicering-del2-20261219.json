@@ -1,0 +1,16 @@
+{
+  "id": "claude-k1-publicering-del2-20261219",
+  "vad": "K1 del 2: publiceringsgrinden (466) stoppar en byggdel före merge bara för K1-fel som den publika sidan inte redan har, och efter merge räknas delen inte som misslyckad när kvittot bara saknar K1 och sidan inte blev sämre. Hela paketet krävs fortfarande i leveranskvittot och vid projektslutet (projektslut_prov).",
+  "kedjesteg": "C3 (publicering och leveranskvitto)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent och Codex på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "cloud/projektpr.py (K1-blocket före merge, registrera_publicering K1-delen, k1_nya_fel, k1_bara_kvar), cloud/test_k1_del2.py (ny) och den här reservationen.",
+  "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI, mergad. Nästa byggorder för Lokal pantinsamling eller Rökprovet stoppas inte längre av K1 för brister som sidan redan hade.",
+  "beroenden": ["485 (#1666)"],
+  "kraver_tobias": "Nej: Tobias \"rätta k1\" 2026-12-19 (Zeus-private AGARBESLUT #12). Ingen migration, ingen ändring av databasens krav.",
+  "lage": "Gren claude/k1-publicering-regression skapad 2026-12-19; cloud-sviten grön lokalt (1460 prov).",
+  "gren": "claude/k1-publicering-regression",
+  "pr": null
+}
