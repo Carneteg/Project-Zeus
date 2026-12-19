@@ -48,7 +48,8 @@ assert.doesNotMatch(osaker, />klar /);
 assert.match(ctx.pagarHtml(null, NU), /kunde inte läsas, så det som pågår är okänt/, 'okänt när loggen inte går att läsa');
 assert.match(ctx.pagarHtml([rad('x<b>', 'reserverad', 1, null, '<i>')], NU), /<b>x&lt;b&gt; &lt;i&gt;<\/b>/, 'texten escapas');
 
-// 2. Kostnad i dag: summa sedan midnatt (svensk tid), per modell, utan hoppad. Anrop utan kostnad räknas inte men nämns.
+// 2. Kostnad i dag: summa sedan midnatt (svensk tid), per modell, utan hoppad. Pågående anrop räknas för sig som
+// reserverat; anrop med okänd debitering (osaker, eller avslutat utan läsbart belopp) gör summan ofullständig.
 const k = ctx.kostnad([
   rad('anthropic', 'klar', 10, 1.25),
   rad('anthropic', 'klar', 60, '0.75'),
@@ -63,11 +64,13 @@ const k = ctx.kostnad([
 ], NU);
 assert.strictEqual(k.summa, 6.75, '1,25 + 0,75 + 0,5 + 0,25 + 4; reserverat och osäkert räknas inte');
 assert.strictEqual(k.antal, 8);
-assert.strictEqual(k.oklara, 2);
-assert.strictEqual(k.reserverat, 5.4, '3,4 + 2');
-assert.strictEqual(k.utan, 1);
+assert.strictEqual(k.oklara, 1, 'bara det pågående anropet');
+assert.strictEqual(k.reserverat, 3.4, 'osäkert utfall är inte reserverat, utan okänt');
+assert.strictEqual(k.utan, 2, 'osaker + trasigt belopp');
+assert.strictEqual(k.kanda, 5);
 assert.strictEqual(k.minst, false);
-assert.strictEqual(JSON.stringify(k.per.map(x => [x.provider, x.sek])), JSON.stringify([['openai', 4.75], ['anthropic', 2]]));
+assert.strictEqual(JSON.stringify(k.per.map(x => [x.provider, x.sek, x.utan])), JSON.stringify([['openai', 4.75, 1], ['anthropic', 2, 1]]));
+assert.match(ctx.kostnadHtml([rad('anthropic', 'klar', 10, 1.25), rad('anthropic', 'osaker', 20, 2)], NU), /<b>minst 1,25 kr<\/b>/);
 
 const kh = ctx.kostnadHtml([rad('anthropic', 'klar', 10, 1.25), rad('openai', 'reserverad', 1, 3.4)], NU);
 assert.match(kh, /<b>1,25 kr<\/b>/, 'reservationens 3,40 kr ingår inte i summan');
@@ -77,6 +80,18 @@ assert.match(kh, /href="#ekonomi"/);
 assert.match(ctx.kostnadHtml(null, NU), /dagens kostnad är okänd/, 'okänt, aldrig 0 kr');
 assert.doesNotMatch(ctx.kostnadHtml(null, NU), /0 kr/);
 assert.match(ctx.kostnadHtml([], NU), /Inga anrop sedan midnatt/);
+
+// 2b. Okänt är aldrig 0 kr (Codex efterkontroll av #1664, kommentar 7863413407).
+const bara = ctx.kostnadHtml([rad('openai', 'klar', 10, null)], NU);
+assert.match(bara, /ay-kostnad-summa"><b>okänd<\/b>/, 'bara saknad kostnad: summan är okänd');
+assert.match(bara, /<span>OpenAI<\/span><b>okänd<\/b>/, 'modellens rad är också okänd');
+assert.doesNotMatch(bara, /0 kr/);
+assert.match(bara, /1 anrop har okänd kostnad/);
+const blandad = ctx.kostnadHtml([rad('openai', 'klar', 10, 0.5), rad('openai', 'klar', 12, null), rad('anthropic', 'klar', 14, 1)], NU);
+assert.match(blandad, /ay-kostnad-summa"><b>minst 1,50 kr<\/b>/, 'blandat: den kända summan är ett golv');
+assert.match(blandad, /<span>OpenAI<\/span><b>minst 0,50 kr<\/b>/);
+assert.match(blandad, /<span>Claude<\/span><b>1 kr<\/b>/, 'en modell utan saknade belopp visar sin summa');
+assert.match(ctx.kostnadHtml([rad('anthropic', 'osaker', 20, 2)], NU), /<b>okänd<\/b>/, 'bara osäkert utfall: okänd');
 
 // 3. Taket: 500 rader som alla är från i dag ger "minst".
 const full = Array.from({ length: 500 }, (_, i) => rad('openai', 'klar', i % 600, 0.01));

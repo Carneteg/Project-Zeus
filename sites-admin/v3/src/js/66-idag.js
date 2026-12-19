@@ -207,34 +207,43 @@ function idagMidnatt(nu=Date.now()){const d=new Date(nu);d.setHours(0,0,0,0);ret
 const IDAG_KOSTNAD_KLAR=new Set(['klar','fel']);
 function idagKostnad(rader,nu=Date.now()){
  const start=idagMidnatt(nu),per=new Map();
- let summa=0,utan=0,antal=0,oklara=0,reserverat=0;
+ // utan = anrop med okänd debitering: osäkert utfall (osaker, behåller reservationen) eller avslutat utan läsbart belopp.
+ // Då är summan ofullständig: den visas som "minst", eller som okänd om ingen kostnad alls är känd (Codex efterkontroll
+ // av #1664, kommentar 7863413407: okänt får aldrig bli 0 kr).
+ let summa=0,utan=0,antal=0,oklara=0,reserverat=0,kanda=0;
+ const utanPer=new Map();
  for(const r of rader||[]){
   if(!r||r.status==='hoppad'||typeof r.provider!=='string')continue;
   const t=Date.parse(r.created_at);
   if(!Number.isFinite(t)||t<start)continue;
   antal++;
   const k=r.kostnad_sek===null||r.kostnad_sek===undefined||r.kostnad_sek===''?NaN:Number(r.kostnad_sek);
-  if(!IDAG_KOSTNAD_KLAR.has(r.status)){oklara++;if(Number.isFinite(k))reserverat+=k;continue;}
-  if(!Number.isFinite(k)){utan++;continue;}
-  summa+=k;per.set(r.provider,(per.get(r.provider)||0)+k);
+  if(r.status==='reserverad'){oklara++;if(Number.isFinite(k))reserverat+=k;continue;}
+  if(!IDAG_KOSTNAD_KLAR.has(r.status)||!Number.isFinite(k)){utan++;utanPer.set(r.provider,(utanPer.get(r.provider)||0)+1);if(!per.has(r.provider))per.set(r.provider,0);continue;}
+  kanda++;summa+=k;per.set(r.provider,(per.get(r.provider)||0)+k);
  }
  // Når läsningen taket och den äldsta raden är från i dag kan fler anrop i dag finnas: summan är då ett golv.
  const sista=Array.isArray(rader)&&rader.length?Date.parse(rader[rader.length-1]?.created_at):NaN;
  const minst=Array.isArray(rader)&&rader.length>=IDAG_MODELL_GRANS&&(!Number.isFinite(sista)||sista>=start);
- return {summa,utan,antal,oklara,reserverat,minst,per:[...per.entries()].map(([provider,sek])=>({provider,sek})).sort((a,b)=>b.sek-a.sek)};
+ return {summa,utan,antal,oklara,reserverat,kanda,minst,per:[...per.entries()].map(([provider,sek])=>({provider,sek,utan:utanPer.get(provider)||0})).sort((a,b)=>b.sek-a.sek)};
+}
+// Ett belopp som text: okänt när inget belopp är känt men anrop saknar kostnad, annars "minst" när något saknas.
+function idagBeloppText(sek,kanda,utan,minst){
+ if(utan&&!kanda)return 'okänd';
+ return (minst||utan?'minst ':'')+kr(sek);
 }
 function idagKostnadHtml(rader,nu=Date.now()){
  const h='<section class="kort idag-del ay-sidokort" id="idagKostnad" aria-labelledby="idagKostnadRubrik"><h2 id="idagKostnadRubrik">Kostnad i dag</h2>';
  if(rader===null)return h+'<p class="dampad" role="status">Växelns anropslogg kunde inte läsas, så dagens kostnad är okänd.</p></section>';
  const k=idagKostnad(rader,nu);
- let ut=h+'<p class="ay-kostnad-summa"><b>'+(k.minst?'minst ':'')+esc(kr(k.summa))+'</b><small class="dampad">för avslutade AI-anrop sedan midnatt ('+esc(String(k.antal-k.oklara))+' anrop)</small></p>';
+ let ut=h+'<p class="ay-kostnad-summa"><b>'+esc(idagBeloppText(k.summa,k.kanda,k.utan,k.minst))+'</b><small class="dampad">för avslutade AI-anrop sedan midnatt ('+esc(String(k.antal-k.oklara))+' anrop)</small></p>';
  if(k.per.length){
   const max=Math.max(...k.per.map(x=>x.sek),0);
-  ut+='<ul class="ay-kostnad-lista">'+k.per.map(x=>'<li style="--nod:'+ckFarg(x.provider)+'"><span>'+esc(idagModellNamn(x.provider))+'</span><b>'+esc(kr(x.sek))+'</b>'
+  ut+='<ul class="ay-kostnad-lista">'+k.per.map(x=>'<li style="--nod:'+ckFarg(x.provider)+'"><span>'+esc(idagModellNamn(x.provider))+'</span><b>'+esc(x.utan&&!x.sek?'okänd':(x.utan?'minst ':'')+kr(x.sek))+'</b>'
    +'<span class="ay-kostnad-stapel" aria-hidden="true"><i style="width:'+(max>0?Math.max(2,Math.round(100*x.sek/max)):2)+'%"></i></span></li>').join('')+'</ul>';
  }else if(!k.antal)ut+='<p class="dampad">Inga anrop sedan midnatt.</p>';
  if(k.oklara)ut+='<p class="dampad">'+esc(String(k.oklara))+(k.oklara===1?' anrop är inte avslutat':' anrop är inte avslutade')+' och räknas inte ('+esc(kr(k.reserverat))+' reserverat).</p>';
- if(k.utan)ut+='<p class="dampad">'+esc(String(k.utan))+' avslutade anrop saknar kostnad och räknas inte.</p>';
+ if(k.utan)ut+='<p class="dampad">'+esc(String(k.utan))+' anrop har okänd kostnad (osäkert utfall eller saknat belopp), så summan är ofullständig.</p>';
  if(k.minst)ut+='<p class="dampad">Fler anrop i dag än de '+esc(String(IDAG_MODELL_GRANS))+' som lästes, så summan är ett golv.</p>';
  return ut+'<p class="idag-lankar"><a href="#ekonomi">Öppna ekonomi →</a></p></section>';
 }
