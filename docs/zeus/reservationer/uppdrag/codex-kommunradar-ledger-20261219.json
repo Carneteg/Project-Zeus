@@ -6,7 +6,7 @@
   "granskare": "fristående underagent OpenAI och Claude enligt riskgrind",
   "reserv": "claude",
   "status": "reserverad",
-  "skrivomrade": "supabase/migrations/488_extern_provbudget.sql, supabase/rollback/488_extern_provbudget.sql, supabase/migrations/vantar/488.json, tests/test_migration_488.py, tests/db/extern_provbudget_488.*, tests/fixtures/budget_488.json, tests/db/selftest.sh, supabase/functions/kommunradar-budget/*, tests/test_extern_budget_edge.py, egna reservationer och överlämning, supabase/config.toml (endast kommunradar-budget), tests/extern-budget-edge.test.mjs",
+  "skrivomrade": "supabase/migrations/488_extern_provbudget.sql, supabase/rollback/488_extern_provbudget.sql, supabase/migrations/vantar/488.json, tests/test_migration_488.py, tests/db/extern_provbudget_488.*, tests/fixtures/budget_488.json, tests/db/selftest.sh, supabase/functions/kommunradar-budget/*, tests/test_extern_budget_edge.py, egna reservationer och överlämning, supabase/config.toml (endast kommunradar-budget), tests/extern-budget-edge.test.mjs, docs/reviews/KOMMUNKRADAR-PRODUKTKOPPLING-20261219.sql",
   "klart": "Exakt-version-granskad och provad koppling; byggt, testat och drift särredovisas",
   "beroenden": "Aktuell main, befintliga globala budgetfunktioner; ingen återaktivering av Kain",
   "kraver_tobias": "Ägarbeslut om provets ram finns; separat versionsbunden driftgrind består",

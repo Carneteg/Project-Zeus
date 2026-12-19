@@ -37,6 +37,13 @@ def sql():
  # Migration reversibility is proven before any audit/financial row exists.
  base+=(ROOT/'supabase/rollback/488_extern_provbudget.sql').read_text()
  base+=(ROOT/'supabase/migrations/488_extern_provbudget.sql').read_text()
+ base+='create table zeus_selftest_logg(funktion text,ok int,totalt int,fel jsonb);\n'
+ nightly=(ROOT/'supabase/migrations/145_nightly_selftests.sql').read_text().split('CREATE OR REPLACE FUNCTION public.zeus_kor_sjalvtester_natt()',1)[1].split('end $$;',1)[0]+'end $$;'
+ base+='CREATE OR REPLACE FUNCTION public.zeus_kor_sjalvtester_natt()'+nightly+'\n'
+ base+='''do $$declare r record;begin
+ select * into strict r from zeus_kor_sjalvtester_natt() where funktion='zeus_selftest_extern_budget_488';
+ if r.ok<>6 or r.totalt<>6 or exists(select from zeus_selftest_logg where fel<>'[]'::jsonb) then raise exception 'Nightly consumer contract failed';end if;
+ end$$;\n'''
  base+=(Path(__file__).with_suffix('.sql')).read_text()
  return base
 if __name__=='__main__':print(sql())

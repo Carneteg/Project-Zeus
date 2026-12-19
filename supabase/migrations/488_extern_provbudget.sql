@@ -237,13 +237,15 @@ grant execute on function public.zeus_extern_budget_skapa_488(text,uuid,text,num
 grant execute on function public.zeus_extern_budget_avsluta_488(uuid,boolean) to authenticated;
 
 -- Read-only deployment witness; behavior is exercised on an isolated PostgreSQL fixture in CI.
-create function public.zeus_selftest_extern_budget_488() returns table(test text,ok boolean)
+create function public.zeus_selftest_extern_budget_488() returns table(test text,ok boolean,detalj text)
  language sql security definer set search_path=public,pg_temp as $$
+ select q.test,q.ok,'Privat ledger, exakta rättigheter och globala kopplingar'::text from (
  select 'rls', (select count(*)=2 and bool_and(c.relrowsecurity) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname in ('zeus_extern_budget_488','zeus_extern_anrop_488'))
  union all select 'no_raw_api',not exists(select from (values('anon'),('authenticated'),('service_role')) r(role), (values('zeus_extern_budget_488'),('zeus_extern_anrop_488')) t(tab) where has_table_privilege(r.role,'public.'||t.tab,'SELECT,INSERT,UPDATE,DELETE'))
  union all select 'no_public_consumer',not exists(select from (values('anon'),('authenticated')) r(role), (values('public.zeus_extern_budget_status_488(uuid,text)'),('public.zeus_extern_anrop_reservera_488(uuid,text,text,text,text,numeric)'),('public.zeus_extern_anrop_avrakna_488(uuid,text,text,bigint,bigint,text,text,boolean)')) f(sig) where has_function_privilege(r.role,f.sig,'EXECUTE'))
  union all select 'consumer_service_only',has_function_privilege('service_role','public.zeus_extern_budget_status_488(uuid,text)','EXECUTE') and not has_function_privilege('service_role','public.zeus_extern_budget_skapa_488(text,uuid,text,numeric,timestamptz,text,numeric,numeric,text,text,text[])','EXECUTE')
  union all select 'global_reservation_hook',strpos((select prosrc from pg_proc where oid='public.zeus_budget_reserverat()'::regprocedure),'public.zeus_extern_reserverat_488()')>0
  union all select 'global_cost_hook',strpos((select prosrc from pg_proc where oid='public.zeus_manad_kostnad(uuid)'::regprocedure),'public.zeus_extern_kostnad_488(p_workspace)')>0
+ ) q(test,ok)
 $$;
 revoke all on function public.zeus_selftest_extern_budget_488() from public,anon,authenticated,service_role;

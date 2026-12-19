@@ -1,3 +1,5 @@
+-- Nightly runner contract: it reads test, ok AND detalj from every suite.
+select test,ok,detalj from zeus_selftest_extern_budget_488();
 do $$begin if exists(select from zeus_selftest_extern_budget_488() where not ok) then raise exception '488 selftest failed';end if;end$$;
 -- Entire fixture is disposable, synthetic and never deployed.
 insert into board_projects values('00000000-0000-4000-8000-000000000488',null,'kommunradar');
