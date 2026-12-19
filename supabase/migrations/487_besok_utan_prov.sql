@@ -1,19 +1,24 @@
--- 487. Rapporten specificerar 091:s råvärden. Vyn, rådata och 376:s kvitton är oförändrade.
--- Behåll befintlig ägare och ACL. Kör i en transaktion.
-do $kontroll$
+-- 487. Byt endast rapportens funktionskropp; bevara ägare och ACL; sökvägen härdas med explicit pg_temp sist.
+-- Vyn, rådata och 376:s kvitton är oförändrade. Kör i en transaktion.
+do $andring487$
+declare ursprung text; kalla text;
 begin
-  if (select md5(prosrc) from pg_proc where oid = 'public.zeus_projektrapport_skriv(date)'::regprocedure)
-      is distinct from '82b80fe282cc21d8da293a311560c3a6' then
+  select pg_get_functiondef(oid), prosrc into strict ursprung, kalla
+    from pg_proc where oid = 'public.zeus_projektrapport_skriv(date)'::regprocedure;
+  if md5(kalla) is distinct from '82b80fe282cc21d8da293a311560c3a6' then
     raise exception '487: oväntad version av veckorapporten';
   end if;
-end $kontroll$;
-
-CREATE OR REPLACE FUNCTION public.zeus_projektrapport_skriv(p_till date)
- RETURNS text
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $$
+  if cardinality(string_to_array(ursprung, kalla)) <> 2 then
+    raise exception '487: källbytet träffar inte exakt en gång';
+  end if;
+  if cardinality(string_to_array(ursprung, $fore487$SET search_path TO 'public'
+$fore487$)) <> 2 then
+    raise exception '487: oväntad låst sökväg';
+  end if;
+  ursprung := replace(ursprung, $fore487$SET search_path TO 'public'
+$fore487$, $efter487$SET search_path TO 'public', 'pg_temp'
+$efter487$);
+  execute replace(ursprung, kalla, $kalla487$
 declare
   vecka text := to_char(p_till, 'IYYY-"V"IW');
   v_path text := 'docs/rapporter/projekt-' || to_char(p_till, 'IYYY-"V"IW') || '.md';
@@ -97,4 +102,5 @@ begin
   values (v_path, 'Projektrapport ' || vecka, md)
   on conflict (path) do update set title = excluded.title, content = excluded.content, updated_at = now();
   return v_path;
-end $$;
+end $kalla487$);
+end $andring487$;

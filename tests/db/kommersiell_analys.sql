@@ -28,9 +28,21 @@ insert into agent_schedules values(1,'Utskick (daglig)');
 insert into agent_tasks values(1,'completed',now()),(1,'failed',now());
 insert into public.board_revenue select id,now(),'stripe:cs_test_A',19,'verifierad' from board_projects;
 -- BASLINJE
+revoke all on function public.zeus_projektrapport_skriv(date) from public;
 create temp table fore487 as select pg_get_functiondef(oid) def, proowner, proacl, proconfig
   from pg_proc where oid = 'public.zeus_projektrapport_skriv(date)'::regprocedure;
 \ir ../../supabase/migrations/487_besok_utan_prov.sql
+do $metadata487$
+begin
+  if exists(select from pg_proc p, fore487 f where p.oid='public.zeus_projektrapport_skriv(date)'::regprocedure
+      and ((p.proowner,p.proacl) is distinct from (f.proowner,f.proacl)
+        or p.proconfig is distinct from array['search_path=public, pg_temp']))
+  then raise exception '487: installationen ändrade ägare, rättigheter eller konfiguration'; end if;
+  if exists(select from pg_proc p, lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+      where p.oid='public.zeus_projektrapport_skriv(date)'::regprocedure and a.grantee=0 and a.privilege_type='EXECUTE') then
+    raise exception '487: installationen öppnade rapporten för public';
+  end if;
+end $metadata487$;
 -- Temporära relationer med samma namn får inte skugga de riktiga public-objekten.
 create temp table board_revenue (like public.board_revenue);
 insert into pg_temp.board_revenue values ('00000000-0000-4000-8000-000000000001',now(),'stripe:cs_live_SHADOW',999,'verifierad');

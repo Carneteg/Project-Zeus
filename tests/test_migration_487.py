@@ -10,6 +10,8 @@ ATER = (ROOT / 'supabase/rollback/487_besok_utan_prov.sql').read_text(encoding='
 
 
 def body(source):
+    if '$kalla487$' in source:
+        return source.split('$kalla487$', 2)[1]
     return source.split('AS $$', 1)[1].split('end $$;', 1)[0] + 'end '
 
 
@@ -24,7 +26,15 @@ class Rapport487(unittest.TestCase):
 
     def test_public_objects_precede_temporary_schema(self):
         # Explicit pg_temp last prevents temporary relations from shadowing public objects.
-        self.assertIn("SET search_path TO 'public', 'pg_temp'", MIG)
+        # Preserve owner/ACL and harden only the locked search_path.
+        for sql in (MIG, ATER):
+            self.assertIn('pg_get_functiondef(oid), prosrc', sql)
+            self.assertIn('cardinality(string_to_array(ursprung, kalla)) <> 2', sql)
+            self.assertIn('execute replace(ursprung, kalla, $kalla487$', sql)
+        baseline = (ROOT / 'supabase/migrations/145_nightly_selftests.sql').read_text(encoding='utf-8')
+        self.assertIn("SET search_path TO 'public'", baseline)
+        self.assertIn("$efter487$SET search_path TO 'public', 'pg_temp'\n$efter487$", MIG)
+        self.assertIn("$efter487$SET search_path TO 'public'\n$efter487$", ATER)
         self.assertNotRegex(MIG.lower(), r'\b(grant|revoke|alter table|delete from|truncate)\b')
 
     def test_partition_and_deterministic_sources(self):
