@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare på exakt head",
   "reserv": "codex",
-  "status": "oppen",
+  "status": "klar",
   "skrivomrade": "supabase/functions/vaxel/core.ts, supabase/functions/vaxel/index.ts, supabase/functions/vaxel/styrflagga_klass_test.ts, docs/LESSONS.md, docs/zeus/reservationer/uppdrag/claude-avklippt-styrflagga-20261218.json (ny)",
   "klart": "Mergad av Tobias (supabase/functions/ är C-listad), Växeln driftsatt från main, nästa avklippta flagga syns som avklippt_styrflagga i zeus_vaxel_log utan ärende.",
   "beroenden": [],
   "kraver_tobias": "Ja: merge (C-listad sökväg).",
-  "lage": "Byggs 2026-12-18.",
+  "lage": "Klar 2026-12-19: mergad av Tobias i #1658 (d96e1e7d), Växeln driftsatt från main 06:24 UTC via zeus-vaxel-publicera (run 50454048776), version 42 -> 43, 12 filer avlästa i drift.",
   "gren": "claude/avklippt-styrflagga",
   "pr": 1658
 }

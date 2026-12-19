@@ -1452,3 +1452,7 @@ En migration som har väntat i veckor kan ha källkontroller (md5 av funktioner)
 ## 2026-12-18 – En avklippt styrflagga är ingen flagga (Växeln, falsklarm i Idag)
 
 Förbedömningen (klass `klassa`, Haiku) av rökprovets nattmarkör nådde max_tokens direkt efter `[GOVERNANCE_FLAG]` och sparade `governance_escalation: [GOVERNANCE_FLAG]\n\n**Regel:**`. 472 öppnade då ett ägarärende ("En AI-modell stoppade en uppgift") utan regel eller belägg, fast uppgiften gick vidare och blev klar. Läs `zeus_vaxel_log.tokens_out` mot klassens tak och flaggans text innan ett sådant kort tas som ett innehållsomdöme. Rättningen gäller bara tomma flaggor vid `max_tokens` i textklasser; i granska/koda, kontrollprov, las-stor och typat beslut får en flagga aldrig försvinna, även avklippt.
+
+## 2026-12-19 – Ett ägarkort som bara pekar på ett id är inget beslutskort (476, Beslut)
+
+Överlämningsvakten 476 skapar kortet "Överlämning behöver ditt beslut" med förklaringen "Ärende <id>" och Ja/Nej "Följ upp manuellt."/"Arbetet väntar." Tobias: "det här säger mig inget alls". Fyra kort kom samtidigt när 476 sattes i drift, alla för Codex utkast som stått still sedan 14–16 dec, och inget läser svaret. Regel: ett kort till ägaren ska säga vilken ändring det gäller och vad svaret faktiskt gör. När databasens text inte kan ändras (vakter matchar på den) läser klienten underlaget (här zeus_arende och zeus_agent_pr) och skriver klartexten, och klartexten får aldrig lova mer än vid_ja.
