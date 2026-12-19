@@ -62,6 +62,10 @@ jobs:
           python3 scripts/wall_check.py --shape "api key shape" --added HEAD^1..HEAD
           --skip "tests/*" --skip "cloud/test_*" --skip "supabase/migrations/*" --skip "supabase/functions/*_test.ts"
           --skip "sites-admin/test-*"
+      - uses: actions/setup-node@v4
+        with:
+          # tests/test_aktiveringssparr.py kör node --experimental-strip-types, som kräver Node 22.
+          node-version: "22"
       - name: jsonschema
         run: python3 -m pip install --quiet "jsonschema==4.23.0"
       - name: pypdf (så att workerns PDF-prov körs i stället för att hoppas över)
