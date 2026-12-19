@@ -68,13 +68,15 @@ assert.match(ctx.en(rader, 'mistral', NU), /har inga anrop/);
 // 3b. Okänd kostnad visas aldrig som 0 kr: osäkert utfall och avslutade anrop utan läsbart belopp sägs ut.
 const okand = [rad('deepseek', 'osaker', 2, 5), rad('mistral', 'klar', 2, 'abc')];
 const so = ctx.sida(okand, NU);
-assert.match(so, /I dag: 1 anrop · 0 kr \+ 1 okänd/, 'osaker: summan är ofullständig');
+assert.match(so, /I dag: 1 anrop · okänd</, 'bara osaker: kostnaden är okänd');
 assert.doesNotMatch(so, /anrop · 0 kr</);
 const eo = ctx.en(okand, 'deepseek', NU);
-assert.match(eo, /Kostnad i dag<\/span><b>0 kr \+ 1 okänd<\/b>/);
+assert.match(eo, /Kostnad i dag<\/span><b>okänd<\/b>/);
 assert.match(eo, /1 anrop har okänd kostnad/);
 assert.match(eo, /osäkert utfall<\/span><span class="dampad ag-kr">kostnad okänd</, 'loggraden säger okänd kostnad, inte reserverat');
-assert.match(ctx.en(okand, 'mistral', NU), /0 kr \+ 1 okänd/, 'klar utan läsbart belopp');
+assert.match(ctx.en(okand, 'mistral', NU), /Kostnad i dag<\/span><b>okänd<\/b>/, 'klar utan läsbart belopp');
+const blandat = ctx.en([rad('mistral', 'klar', 2, 0.5), rad('mistral', 'klar', 3, null)], 'mistral', NU);
+assert.match(blandat, /Kostnad i dag<\/span><b>minst 0,50 kr<\/b>/, 'blandat: den kända summan är ett golv');
 
 // 4. Okänt när loggen inte går att läsa, aldrig 0 kr.
 for (const h of [ctx.sida(null), ctx.en(null, 'anthropic')]) {

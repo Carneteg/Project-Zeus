@@ -2,8 +2,8 @@
 // "vad kan vi göra mer för att det skall bli likt PandaOS?", mockup v7). Bara verkliga värden ur Växelns anropslogg:
 // pågående = reserverat anrop yngre än 15 min; kostnad = summan av kostnad_sek för avslutade anrop (klar, fel) sedan
 // midnatt i webbläsarens lokala tid (provet sätter svensk tid). Växeln skriver reservationens maxbelopp redan vid
-// reservationen, så reserverade och osäkra rader har en kostnad som inte är verklig och räknas för sig. Okänt visas som okänt,
-// aldrig 0 kr, och når läsningen taket blir summan ett golv ("minst").
+// reservationen, så pågående anrop räknas för sig som reserverat; osäkert utfall och avslutade anrop utan läsbart belopp
+// har okänd debitering. Okänt visas som okänt eller "minst", aldrig 0 kr, och når läsningen taket blir summan ett golv.
 process.env.TZ = 'Europe/Stockholm';
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const html = fs.readFileSync(path.join(__dirname, 'v3/index.html'), 'utf8');
@@ -92,6 +92,10 @@ assert.match(blandad, /ay-kostnad-summa"><b>minst 1,50 kr<\/b>/, 'blandat: den k
 assert.match(blandad, /<span>OpenAI<\/span><b>minst 0,50 kr<\/b>/);
 assert.match(blandad, /<span>Claude<\/span><b>1 kr<\/b>/, 'en modell utan saknade belopp visar sin summa');
 assert.match(ctx.kostnadHtml([rad('anthropic', 'osaker', 20, 2)], NU), /<b>okänd<\/b>/, 'bara osäkert utfall: okänd');
+// Ett känt belopp på 0 kr plus ett okänt: både summan och modellens rad säger minst 0 kr (samma villkor, granskningen av c2e670a3).
+const noll = ctx.kostnadHtml([rad('openai', 'klar', 10, 0), rad('openai', 'klar', 12, null)], NU);
+assert.match(noll, /ay-kostnad-summa"><b>minst 0 kr<\/b>/);
+assert.match(noll, /<span>OpenAI<\/span><b>minst 0 kr<\/b>/);
 
 // 3. Taket: 500 rader som alla är från i dag ger "minst".
 const full = Array.from({ length: 500 }, (_, i) => rad('openai', 'klar', i % 600, 0.01));
