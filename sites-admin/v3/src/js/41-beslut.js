@@ -23,7 +23,7 @@ const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Den gamla sidan ligger på /v2/ sedan v3 blev standard (Tobias 2026-11-02).
 const GAMMAL_PLATS={styrelse:'/v2/#projects',ide:'#ideer',leveranssteg:'/v2/#ideas',budget:'/v2/#pengar'};
 let beslutFilter='alla',beslutRader=[],beslutStanna=new Set(),beslutVid=new Map(),beslutLarm=[],larmUpptagen=false;
-let beslutBaslinje=new Set(),beslutRapportLast=new Set(),beslutOlast=new Set(),beslutValt=null;
+let beslutBaslinje=new Set(),beslutRapportLast=new Set(),beslutOlast=new Set(),beslutValt=null,beslutGaEfter=null;
 const LARM_AV=new Set(['merge_vakt','ddl_vakt']);
 const STANNA_ORSAK='Ägaren stannar efter denna del (beslutskön).';
 // Kön (192) visar varken typen eller vid_ja/vid_nej, så ägarbesluten läses i zeus_agarbeslut (lasAgarbeslutRader).
@@ -146,6 +146,10 @@ function gaTillBeslut(id){
  return true;
 }
 function ritaBeslut(){
+ // Öppnad från projektsidans beslutslista (63c): visa alla frågor och peka ut den valda, en gång.
+ const ga=beslutGaEfter&&beslutRader.some(r=>r.id===beslutGaEfter)?beslutGaEfter:null;
+ beslutGaEfter=null;
+ if(ga){beslutFilter='alla';beslutValt=ga;}
  const rader=sorteraKo(beslutRader).filter(r=>beslutFilter==='alla'||r.niva===beslutFilter);
  const n=v=>beslutRader.filter(r=>v==='alla'||r.niva===v).length;
  let h='<div class="filter" role="tablist" aria-label="Filtrera">'+[['alla','Alla'],['projekt','Projekt'],['zeus','Zeus']].map(([v,t])=>'<button type="button" role="tab" data-filter="'+v+'" aria-selected="'+(beslutFilter===v)+'">'+t+' · '+n(v)+'</button>').join('')+'</div>';
@@ -156,11 +160,12 @@ function ritaBeslut(){
  h+=mcLadaSkal();
  $('vy').innerHTML=h;
  alUppdatera();
+ if(ga)gaTillBeslut(ga);
 }
 async function vyBeslut(){
  // Bara den senaste läsningen, och bara medan Beslutskön visas, får rita vyn eller ändra beslutsantalet (Qodo på #775).
  const nr=sekvNy('beslut'),aktuell=()=>sekvAktuell('beslut',nr)&&!(aktuellRutt&&aktuellRutt.id!=='beslut');
- try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);if(!aktuell())return;beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;beslutRader=ko;levData=lev;pcNotisKo(ko);ritaBeslut();}catch(e){if(!aktuell())return;alUppdatera();$('vy').innerHTML=felRuta(e);}
+ try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);if(!aktuell())return;beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;beslutRader=ko;levData=lev;pcNotisKo(ko);ritaBeslut();}catch(e){beslutGaEfter=null;if(!aktuell())return;alUppdatera();$('vy').innerHTML=felRuta(e);}
 }
 // Detaljlådan (F2): allt kön och ägarbeslutet vet om raden, inget annat. Frågans hela text står bara här (kortet
 // visar en sammanfattning), med radbrytningarna kvar. Svar ges på kortet, inte i lådan.

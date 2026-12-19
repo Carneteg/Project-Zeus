@@ -105,6 +105,11 @@ class AgarvyBrowser(ChromiumFall):
         self.addCleanup(context.close)
         page = context.new_page()
         page.add_init_script("window.ownerTables = " + json.dumps(underlag() if tabeller is None else tabeller) + ";")
+        # Projektsidan visar översikten överst och ägarvyns underlag under "Mer om projektet" (steg 4, 2026-12-19).
+        # Proven här gäller underlaget, så de fäller ut den delen som ägaren gör med ett klick.
+        page.add_init_script("""new MutationObserver(() => {
+          for (const d of document.querySelectorAll('details.pr-mer:not([open])')) d.open = true;
+        }).observe(document, {childList: true, subtree: true});""")
 
         def svara(route):
             url = urlparse(route.request.url)
