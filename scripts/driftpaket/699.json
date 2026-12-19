@@ -85,6 +85,18 @@
       "antal": {
         "zeus_selftest_pro_forslag_454": 3
       }
+    },
+    "469": {
+      "sql_sha256": "e084e75c0c1f9979035aff172c064d6a9d3e8dbd49f2d6cd337d93d8f086b2a9",
+      "kraver": [],
+      "testfil": "scripts/driftpaket/panel_469.sql",
+      "test_sha256": "6b5571b0f508d878852cf6cd2625c4ba99e01dba535cdc9271730ad7b9890879",
+      "sjalvtester": [
+        "zeus_selftest_panel_469"
+      ],
+      "antal": {
+        "zeus_selftest_panel_469": 4
+      }
     }
   }
 }

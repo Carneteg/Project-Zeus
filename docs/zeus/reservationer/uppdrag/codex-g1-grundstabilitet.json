@@ -1,0 +1,16 @@
+{
+  "id": "codex-g1-grundstabilitet",
+  "vad": "G1 grundstabilitet",
+  "kedjesteg": "Undantag: rött i drift (G1)",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "472 migration, rollback och väntelista, worker_v1_2.py, fördelning, berörda prov och CI",
+  "klart": "Verifierade utkast, fryst underlag, triage och omförsök enligt G1.",
+  "beroenden": "042, 180, 253, 261, 318, 382",
+  "kraver_tobias": "Ja, drift-ja",
+  "lage": "Lokalt prov, ingen drift.",
+  "gren": "codex/g1-grundstabilitet",
+  "pr": null
+}

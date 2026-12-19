@@ -1,0 +1,16 @@
+{
+  "id": "claude-zeus-live-meny-20261218",
+  "vad": "Kommandobryggan: cirkeldiagrammet (Cockpit, #cockpit) får ett eget val i sidomenyn, Zeus live, direkt under Idag. Inget i själva diagrammet ändras; det nåddes förut bara via Teknik och ZEUS-loggan.",
+  "kedjesteg": "Tobias 2026-12-18 04:54 UTC frågade var cirkeldiagrammet med livspulser finns",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "klar",
+  "skrivomrade": "sites-admin/v3/src/js/10-rutter.js (ritaMeny), sites-admin/test-v3-fas23.cjs, sites-admin/test-v3-designskal.cjs, tests/test_forenklad_brygga.py, sites-admin/v3/index.html (byggd), denna fil.",
+  "klart": "PR mergad och sidomenyn visar Zeus live som leder till cirkeldiagrammet.",
+  "beroenden": [],
+  "kraver_tobias": "Nej: ingen migration, ingen styrfil.",
+  "lage": "Klar 2026-12-18: PR 1647 mergad (c77c8b5c)",
+  "gren": "claude/project-thread-4ph3w6",
+  "pr": 1647
+}

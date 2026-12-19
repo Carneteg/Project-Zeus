@@ -1,0 +1,17 @@
+{
+  "namn": "Provhexagonen",
+  "underlag": [
+    "En kostnadsfri färgomvandlare mellan RGB och hexkod körs helt i besökarens webbläsare.",
+    "Tjänsten lagrar inga personuppgifter, tar inte betalt och ger inga reglerade råd."
+  ],
+  "svar": {
+    "jurist": [],
+    "sakerhet": [],
+    "design": [],
+    "kundpanel": [],
+    "qa": [],
+    "seo": [],
+    "support": [],
+    "ekonomi": []
+  }
+}

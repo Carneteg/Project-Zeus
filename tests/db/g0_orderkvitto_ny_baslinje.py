@@ -11,7 +11,7 @@ SPEC = "docs/specifikation.md"
 PRODUCT = "index.html"
 CITATIONS = {
     SPEC: "Spara vattenståndet i centimeter och badtemperaturen i grader Celsius.",
-    PRODUCT: "Projektet byggs av Zeus.",
+    PRODUCT: "Det finns ännu inga resultat att visa.",
 }
 TITLE = "Bygg den lokala vattensidan för ortens mätvärden"
 PROBE_RUN = 123702

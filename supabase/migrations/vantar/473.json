@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. 473 körs efter 472. V1 Växelns reservgrind och omförsök, klass C. Tobias mergar. Separat sha256-bundet drift-ja krävs. Återställ med supabase/rollback/473_reservgrind.sql. SQL före Edge, separat ja för Edge. Återställ Edge först. Advisors väntas bli 31/0/173/1 från 31/0/173/1 (inga tabeller, ingen RLS eller policy)."
+}

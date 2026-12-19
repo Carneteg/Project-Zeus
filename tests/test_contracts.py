@@ -133,9 +133,17 @@ CHECKSUMS = {
     "nyckelkontroll/request.schema.json": "0f4a353219a9ffffdc818317afa8533a6f2769682ad6302097099aee454c69fd",
     "nyckelkontroll/response.schema.json": "287f0ab9dfcb034b7e82b71c9a92acca2674ea85923d622cd3ee127b5ff8ab1e",
     "providers.json": "58096ce5fe8df05c2364d48ee23b9e0445af41b118ba928ef0bd35e54090077b",
-    "rad/skill.schema.json": "cd6ca2e349049970518f938f8182f55a240f6fa04e24ad5c96a18df370d8fa61",
+    "rad/skill.schema.json": "0b29c5280884a4756cb892e6ab71c9b0e103bc93ddc1697a1b3afa112154f91c",
+    "rad/skills/design.json": "7a6742cd59f8178b9b699cabd25c9a9dec407512c4a3d0062d64d73653a9f841",
     "rad/skills/domaren.json": "0b80beb617beecd2206a7bd88e26091439d2d95b393164c042b22247fd607bdc",
+    "rad/skills/ekonomi.json": "2cc1b5c739567ee3af0d2ff469bdfb10291f34676d729a78aacd43c36a5d2441",
+    "rad/skills/jurist.json": "2a379c58aa24d808d1d6106838ff4b3074594caeb0250ea0751053a595ed9246",
+    "rad/skills/kundpanel.json": "ace03e256f2b1714ee77d1a74753022a505a16780e94fd06eb855b3b8b40e49d",
+    "rad/skills/qa.json": "042032cf31413272c0295b1506f0dc14bd393f03549d981d891731f036eb7aea",
     "rad/skills/refraim-trust-transparency.json": "0a5c56887aed29abde445caf7669af54a3987a9272dec3b1327b42ece0c44d2a",
+    "rad/skills/sakerhet.json": "835bf809f1772e22e1e2673a187098b452623631b3748abce34e78b069e19b7e",
+    "rad/skills/seo.json": "f1e5305299e5f05cef98c5232267cdf42edbcaf9eead6834651a7eb80ed9b82e",
+    "rad/skills/support.json": "fc2f68980de3cc12932cf6cf6ea87c0745d53c9b603e831432f8153904c14e26",
     "rad/skills/the-board.json": "433094c563aa1d15bfbbec58e5c7d224a6d75eb3c1fd5c9c654db83e56e168ac",
     "rad/skills/zeus-digital-product-storefront.json": "9fedab029016e290b2b54e65618596e41bc20191c3aaca32423e20b2821776f9",
     "rpc/zeus_bestallning_andra.args.schema.json": "ddf2324498d313aaedc008519d5e4dbd224782214afacf97ae952c234e420092",
@@ -275,7 +283,7 @@ CHECKSUMS = {
     "rpc/zeus_modell_budget_satt.args.schema.json": "d3a8c08c4664d0478bd9e942e36b62cab618d10fd385f5e5b3403e325943fe71",
     "rpc/zeus_modell_budget_satt.response.schema.json": "9192c093c7eb1e4bb82e174c8b813bd7d265406d584b63faf0e8ded006774285",
     "views/zeus_modell_budget_status.row.schema.json": "0679c3141a2203a8c7613eb6b2494db54545d88c12796beca9b8a881d27ff5ad",
-    "sites-access.json": "fc22527cca2f3c5d7b45b5ec2219153a1745c793e41ba8021fb748a2e5ac67d4",
+    "sites-access.json": "11a84c28eb7b14fc3c8eb7f937677a8dba1cd966a2ac1cb99eecdc96831d4bb9",
     "rpc/zeus_byggplan_sparra.args.schema.json": "bd4fa245b110689724cc957b713affe289e55569284334aa5f322d2c0c89bdb2",
     "rpc/zeus_byggplan_sparra.response.schema.json": "0edc13466cfa244d5119467c05f7a41341b2def72bb3cfc5a9dac1e03555f4bb",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
@@ -329,6 +337,7 @@ CHECKSUMS = {
     "views/zeus_rad_katalog.row.schema.json": "aa2c1390ff4e7d817dd90c7a19b238c5dadf787fc4d2b2543534f6778df3d977",
     "views/zeus_rad_status.row.schema.json": "577b8010520d3fb0c0c89fa0b36aa92250850ab7b2d4248bd1eda4754c786e76",
     "views/zeus_routing.row.schema.json": "ed1ab69cfafc2df0362c2eef6dc2860a3660917463f2cadd574d7d7c9acf532d",
+    "views/zeus_projektstarthinder_481.row.schema.json": "399cd4edb9b72d053f73a32797d62ae1c088c693b1fc5d8a1d3104ccd63b71b8",
     "views/zeus_selftest_logg.row.schema.json": "2c718dc798270d5adce48c36c2de56ec6bd249048416a10dd94169541d645e2f",
     "views/zeus_systemkarta_status.row.schema.json": "168566219c286cabeb32923dab325ddba92c04a35f9224e1d8b86558c30fbb99",
     "views/zeus_tidslogg.row.schema.json": "bd9a05055dff3298b94871888762720cc270b0c91b7e753337552e8ed425554e",
@@ -1831,6 +1840,8 @@ class Rattigheter(unittest.TestCase):
         cls.vantar = migrationsstatus.vantande_filer(REPO)
         cls.i_drift = set(status["i_drift"])
         cls.ej_i_drift = set(status["ej_i_drift"])
+        # Avskrivna (Tobias 2026-12-18): filerna ligger kvar men installeras aldrig.
+        cls.avskrivna = set(status.get("avskrivna") or [])
         cls.files = {p.name[:3]: p.read_text(encoding="utf-8") for p in sorted(MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql"))}
 
     @classmethod
@@ -1872,8 +1883,14 @@ class Rattigheter(unittest.TestCase):
         return meta["vault"] or name.startswith(("zeus_vaxel_", "zeus_edge_")) or name.endswith("_guard")
 
     def test_every_migration_from_033_has_a_status(self):
-        unknown = sorted(n for n in self.files if n >= "033" and n not in self.i_drift | self.ej_i_drift)
+        unknown = sorted(n for n in self.files if n >= "033" and n not in self.i_drift | self.ej_i_drift | self.avskrivna)
         self.assertEqual(unknown, [], "migration saknas i supabase/migrations/STATUS.json och i supabase/migrations/vantar")
+
+    def test_avskrivna_star_inte_i_nagon_annan_lista(self):
+        """En avskriven migration är varken i drift eller väntande, och har en egen fil."""
+        self.assertEqual(sorted(self.avskrivna & (self.i_drift | self.ej_i_drift)), [])
+        self.assertEqual(sorted(n for n in self.avskrivna if n not in self.files), [])
+        self.assertEqual(sorted(n for n in self.avskrivna if n in self.vantar), [])
 
     def test_varje_vantande_fil_har_sin_migration(self):
         """supabase/migrations/vantar/NNN.json bara för ett nummer som har filen NNN_*.sql."""

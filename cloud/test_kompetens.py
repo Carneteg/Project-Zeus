@@ -118,6 +118,26 @@ class Kompetens(unittest.TestCase):
             self.assertIn('qa/'+namn, r['förslag'])
             self.assertFalse(r['aktiverade_här'])
 
+    def test_okanda_kort_ger_kontrollerat_fel(self):
+        from scripts.kompetensrapport import rapport
+        steg = [dict(id='a', roll='pm', extern=False, fran=[], belagg=['X'],
+                     leverans='okant-kort', granskningskrav='kontroll')]
+        with self.assertRaisesRegex(ValueError, 'ogiltig överlämning'):
+            överlämning(steg, {'X'}, [('pm', ['okant-kort'], [])])
+        with self.assertRaisesRegex(ValueError, 'ogiltigt eller upprepat kvitto'):
+            rapport(DAG, projekt=PID, utfall=[dict(projekt=PID, roll='qa', kort='okant-kort')])
+
+    def test_beroenden_ar_ordningsoberoende_men_obligatoriska(self):
+        plan = [('pm', ['value-proposition'], []), ('qa', ['test-scenarios'], ['a']),
+                ('pm', ['value-proposition'], ['a', 'b'])]
+        steg = [dict(id=i, roll=r, extern=False, fran=f, belagg=['X'],
+                     leverans=n[0], granskningskrav='kontroll') for i, (r, n, f) in zip('abc', plan)]
+        steg[-1]['fran'] = ['b', 'a']
+        self.assertEqual(överlämning(steg, {'X'}, plan), 3)
+        del steg[-1]['fran']
+        with self.assertRaisesRegex(ValueError, 'ogiltig överlämning'):
+            överlämning(steg, {'X'}, plan)
+
     def test_pakethuvud_415_417_452_458(self):
         def paket(nr, namn):
             sql = next((ROOT/'supabase/migrations').glob(f'{nr}_*.sql')).read_text()

@@ -62,8 +62,14 @@ jobs:
           python3 scripts/wall_check.py --shape "api key shape" --added HEAD^1..HEAD
           --skip "tests/*" --skip "cloud/test_*" --skip "supabase/migrations/*" --skip "supabase/functions/*_test.ts"
           --skip "sites-admin/test-*"
+      - uses: actions/setup-node@v4
+        with:
+          # tests/test_aktiveringssparr.py kör node --experimental-strip-types, som kräver Node 22.
+          node-version: "22"
       - name: jsonschema
         run: python3 -m pip install --quiet "jsonschema==4.23.0"
+      - name: pypdf (så att workerns PDF-prov körs i stället för att hoppas över)
+        run: python3 -m pip install --quiet "pypdf==7.4.0"
       - name: Kontraktstester
         run: python3 -m unittest tests.test_contracts -v
       - name: Alla Python-tester
@@ -100,6 +106,7 @@ jobs:
           node sites-admin/test-v3-produktforslag.cjs
           node sites-admin/test-v3-produkt.cjs
           node sites-admin/test-v3-meny-trad.cjs
+          node sites-admin/test-v3-idag-levande.cjs
           node sites-admin/test-v3-paritet-a.cjs
           node sites-admin/test-v3-drift.cjs
           node sites-admin/test-v3-kodhandelser.cjs
@@ -427,6 +434,10 @@ jobs:
         run: deno check supabase/functions/vaxel/index.ts
       - name: Deno-tester mot kontraktet
         run: deno test --allow-read supabase/functions/vaxel/
+      - name: Kontrollera och prova ägarlarm utan nät eller hemligheter
+        run: |
+          deno check supabase/functions/agarlarm/index.ts
+          deno test supabase/functions/agarlarm/
       - name: X7-formkontroll i Växeln
         run: deno test --no-config --allow-read tests/x7/
       - name: Typkontroll och behörighetsprov för läskvitto

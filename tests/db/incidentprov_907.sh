@@ -62,13 +62,43 @@ for m in 343_rokprov_natt 356_plan_omforsok 365_rokprov_inlamning_sha; do
   grep -q "^supabase/migrations/$m.sql\$" "$TMP/ordning" || fel "basen saknar $m"
 done
 while read -r f; do
+  # 474 ligger redan i basen. Behåll ordinarie kedja med 456 och pröva
+  # också 464 utan 456 både före och efter 472–473 i en kastbar kopia.
+  case "$f" in
+    */456_*)
+      utan="${DB}_utan456"
+      kopia "$DB" "$utan"
+      for nr in 461 464 472 473; do
+        mig "$utan" "$REPO"/supabase/migrations/"${nr}"_*.sql || { tail -5 "$TMP/mig.err" >&2; fel "$nr utan 456"; }
+        case "$nr" in
+          464|473) $Q -d "$utan" -f "$DIR/k1_utan_456.sql" || fel "466 utan 456 efter $nr" ;;
+        esac
+      done
+      # Mutation: ta bort precis de tre nya paren. Endast rätt stopp räknas.
+      sed '/831d64126036ad658277b1ee8ef85835/d; /0cefa2ebe8167dc879e4dee13c589476/d; /89921e681478e8172485a86bf02af18e/d' \
+        "$REPO/supabase/migrations/466_k1.sql" >"$TMP/gammal466.sql"
+      if $Q -d "$utan" -1 -f "$TMP/gammal466.sql" 2>"$TMP/466.err" ||
+         ! grep -Eq '466: okänt självtest zeus_selftest_(omplanering_baslinje_427|stoppad_omplanering_367|tekniskt_stopp_424)\(' "$TMP/466.err"; then
+        fel "466: gamla listan gav inte väntat stopp"
+      fi
+      echo 'X7 OK: 466 utan 456, 10/10 efter 464 och efter 472–474, rollback och mutation'
+      ;;
+  esac
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
   fi
   mig "$DB" "$REPO/$f" || { tail -5 "$TMP/mig.err" >&2; fel "$f gick inte att köra i basen"; }
 done <"$TMP/ordning"
+$Q -d "$DB" -f "$DIR/projektstart_481.sql" || fel "G-S 481"
+PGDATABASE="$DB" sh "$DIR/panel_470.sh" || fel "P1 469–470"
+$Q -d "$DB" -f "$DIR/krav_sokvagar_474.sql" || fel "V2 474"
+$Q -d "$DB" -f "$DIR/cell_ekonomi_479.sql" || fel "Ekonomi 479"
+$Q -d "$DB" -f "$DIR/qa_matning_482.sql" || fel "G-Q 482"
+$Q -d "$DB" -f "$DIR/grundstabilitet_472.sql" || fel "G1 472"
 echo "X7 OK: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, sist $(tail -1 "$TMP/ordning"))"
+$Q -d "$DB" -f "$DIR/inget_fastnar_476.sql" || fel "L1.0 476"
+$Q -d "$DB" -f "$DIR/leveranskvittens_475.sql" || fel "V3 475"
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"
 

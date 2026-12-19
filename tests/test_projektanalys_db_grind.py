@@ -171,10 +171,8 @@ class FelOrsak(unittest.TestCase):
                 self.assertEqual(text, "Agenten blev inte godkänd i verifieringen. "
                                        "Verifierarens skäl står i uppdragets agent_events.")
 
-    def test_verifierare_som_kraschar_far_omforsok_men_inte_stopp(self):
-        # G0-körning 2 (2/12): verifieraren kraschade (RuntimeError) och uppdraget gick direkt till felkön.
-        # Ett tekniskt fel ska ge uppdragsvaktens omförsök (382: zeus_tillfalligt_fel matchar exekverare.tillfalliga_fel,
-        # standardvärdet i 042 och driftens värde 2026-12-03), också verifierarens styrflagga; budget, spärr och nödstopp inte.
+    def test_verifierarfel_ger_inte_nytt_uppdragsforsok(self):
+        # 472: verifieringsfel ska aldrig matcha 042:s mönster för omförsök.
         tillfalliga = re.compile(
             r"timeout|timed out|overloaded|rate.?limit|\b429\b|\b50[0234]\b|\b529\b|connection|temporar|tillfällig"
             r"|econnreset|remotedisconnected|server disconnected|slutade svara", re.IGNORECASE)
@@ -187,7 +185,7 @@ class FelOrsak(unittest.TestCase):
             with self.subTest(fel=fel):
                 text = worker.agent_fel_orsak({"status": "verification_failed", "feedback": forled + fel})
                 self.assertIn("verifieraren kunde inte köras", text)
-                self.assertTrue(tillfalliga.search(text), text)
+                self.assertFalse(tillfalliga.search(text), text)
                 self.assertFalse(stopp_db.search(text), text)
                 self.assertNotIn(fel.split(": ", 1)[1], text)  # str(exc) följer aldrig med
         for fel in ("RuntimeError: växeln HTTP 402 budget_sparr: Uppdragets tak är nått",

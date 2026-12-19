@@ -105,7 +105,7 @@ class Projektmallar(unittest.TestCase):
     def test_varje_provisionerad_mall_far_gron_npm_test_utan_nycklar(self):
         for namn, rot in MALLAR.items():
             with self.subTest(namn), tempfile.TemporaryDirectory() as tmp:
-                for rel, text in template_files('elpriskollen', root=rot):
+                for rel, text in template_files('elpriskollen', root=rot, avsandare='Testutgivare'):
                     path = Path(tmp) / rel
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text(text, encoding='utf-8')

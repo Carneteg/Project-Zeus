@@ -1,0 +1,16 @@
+{
+  "id": "codex-natt-stoppvakt-464",
+  "vad": "Gemensam låsordning för stoppvakten och 261",
+  "kedjesteg": "Undantag: rött i drift (P0.4)",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/464_natt_stoppvakt.sql, supabase/rollback/464_natt_stoppvakt.sql, supabase/migrations/vantar/464.json, tests/test_migration_464.py, tests/db/nattprov_464_stoppvakt.sh, tests/db/selftest.sh (delad), tests/db/produktforslag_433.sh (anrop), docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py (egen rad), tests/db/x7_lage.py (egen ordningsrad)",
+  "klart": "Grönt isolerat och tre gröna nätter efter drift.",
+  "beroenden": "Driftens källor enligt P0.4",
+  "kraver_tobias": "Ja, drift-ja och mergebeslut",
+  "lage": "Lokalt prov, ingen drift.",
+  "gren": "codex/natt-stoppvakt",
+  "pr": null
+}

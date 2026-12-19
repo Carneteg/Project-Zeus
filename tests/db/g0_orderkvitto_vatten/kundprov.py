@@ -5,7 +5,9 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect
 
-ASSETS = ('zeus-besok.js', 'zeus-vantelista.js', 'zeus-kontakt.js')
+ASSETS = ('zeus-besok.js', 'zeus-vantelista.js', 'zeus-kontakt.js', 'ikon.svg')
+PUBLICERADE = ('index.html', *ASSETS, 'stil.css', 'delning.svg', 'robots.txt', 'datakallor.json',
+               'vercel.json', 'sitemap.xml', 'om.html', 'kontakt.html', 'integritet.html')
 BEACON = 'https://zxxxmxrhvhxpvgqebqhb.supabase.co/functions/v1/besok'
 PAINT_MARK = 'zeus-kundprov-text'
 PAINT_STYLE = f'::highlight({PAINT_MARK}) {{ color: transparent !important; }}'
@@ -70,7 +72,8 @@ def run(page, html, assets, *, slug):
         if route.request.method == 'GET' and target == origin and url.path == '/':
             route.fulfill(content_type='text/html; charset=utf-8', body=html)
         elif route.request.method == 'GET' and target == origin and url.path.removeprefix('/') in assets:
-            route.fulfill(content_type='application/javascript', body=assets[url.path.removeprefix('/')])
+            mime = 'image/svg+xml' if url.path == '/ikon.svg' else 'application/javascript'
+            route.fulfill(content_type=mime, body=assets[url.path.removeprefix('/')])
         elif route.request.method == 'POST' and route.request.url == BEACON:
             beacons.append(json.loads(route.request.post_data))
             route.fulfill(status=204, headers={'access-control-allow-origin': '*'})

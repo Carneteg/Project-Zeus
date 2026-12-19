@@ -1,0 +1,16 @@
+{
+  "id": "codex-natt-fonster-461",
+  "vad": "Fast nattfönster i omkörningsprovet",
+  "kedjesteg": "Undantag: rött i drift (P0.4)",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/461_natt_fonster.sql, supabase/rollback/461_natt_fonster.sql, supabase/migrations/vantar/461.json, tests/test_migration_461.py, tests/db/nattprov_461_fonster.sh, tests/db/selftest.sh (delad), tests/db/beslut_utfall_440.sh (anrop), docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py (egen rad), tests/db/x7_lage.py (egen ordningsrad)",
+  "klart": "Grönt isolerat och tre gröna nätter efter drift.",
+  "beroenden": "Driftens källor enligt P0.4",
+  "kraver_tobias": "Ja, drift-ja",
+  "lage": "Lokalt prov, ingen drift.",
+  "gren": "codex/natt-fonster",
+  "pr": null
+}

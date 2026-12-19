@@ -69,10 +69,10 @@ def överlämning(steg, källor, plan):
     klara = set()
     for rad, (roll, namn, krav) in zip(steg, plan):
         if (not rad['id'] or rad['id'] in klara or rad['roll'] != roll
-                or rad['extern'] is not False or rad['fran'] != krav or not set(krav) <= klara
+                or rad['extern'] is not False or set(rad.get('fran', [])) != set(krav) or not set(krav) <= klara
                 or not rad['leverans'].strip() or not rad['granskningskrav'].strip()
                 or not rad['belagg'] or not set(rad['belagg']) <= källor
-                or any(roll not in KORT[n]['roller'] or n not in rad['leverans'] for n in namn)):
+                or any(n not in KORT or roll not in KORT[n]['roller'] or n not in rad['leverans'] for n in namn)):
             raise ValueError('ogiltig överlämning')
         klara.add(rad['id'])
     return len(klara)

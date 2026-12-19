@@ -636,6 +636,9 @@ def run_once(w, c, root):
 
             abort.last_reason = None
             kwargs['abort_check'] = abort
+            if kwargs.pop('panel_expert', False):
+                # Bara rådets underlag till sökanropet, aldrig molnets interna kontext.
+                return w.run_panel_expert(goal, **kwargs)
             # The worker's own policy (B7 text-only, the council's, or the
             # build's worktree) still applies after the cloud adapter's.
             kwargs['tool_policy'] = task_tool_policy(root, mode, kwargs.get('tool_policy'))

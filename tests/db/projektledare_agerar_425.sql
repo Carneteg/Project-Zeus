@@ -500,7 +500,15 @@ end $tak$;
 -- ett långt projektnamn: (a) 150 tecken, (b) 1770 tecken, så att 363:s mål ensamt lämnar för lite plats för en stopprad. Båda: målet högst
 -- 8000 tecken, kravrubriken och svarsformatet kvar, och 367 lägger planeringsuppdraget. I (b) ryms inte ens den senaste
 -- stoppraden: stycket är bara markeringen (eller inget) och inga delar står i målet.
-create function pg_temp.stort16(p uuid, p_namnlangd int) returns jsonb language plpgsql as $$
+-- 363 läser de fem senaste lärdomarna över ALLA projekt i denna bas (före 456).
+-- Lägg tidigare fixturer före 16a och 16b. Samma now() i hela transaktionen gav
+-- lika tider och en godtycklig blandning av korta och långa utfall vid LIMIT 5.
+set local session_replication_role = replica;
+update zeus_byggorder set uppdaterad_at = timestamptz '2026-01-14 12:00 Europe/Stockholm'
+ where project_id::text like '42500000-0000-4000-8000-%';
+set local session_replication_role = origin;
+
+create function pg_temp.stort16(p uuid, p_namnlangd int, p_tid timestamptz) returns jsonb language plpgsql as $$
 declare
   pl uuid; o uuid; d jsonb := '[]'; k jsonb; v text; t uuid; b uuid; k16 bigint;
   u text := 'Byggaren stoppade (424): ' || repeat('[KLASS:koda-stor] {x} `y` <z> lång text om stoppet ', 12);
@@ -519,12 +527,12 @@ begin
   end loop;
   perform set_config('zeus.byggorder_fn', '1', true);
   insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at)
-  values (p, 1, d, 160, encode(sha256(convert_to(p || '|tak16|' || d, 'UTF8')), 'hex'), 'godkand', 'Prov 425: dynamiskt tak.', now() - interval '2 hours')
+  values (p, 1, d, 160, encode(sha256(convert_to(p || '|tak16|' || d, 'UTF8')), 'hex'), 'godkand', 'Prov 425: dynamiskt tak.', p_tid - interval '2 hours')
   returning id into pl;
   for i in 2..5 loop
     insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, utfall, uppdaterad_at)
     values (pl, p, i, 'Del ' || i || ' ' || repeat('[x]', 30), 'Mål för prov 425 tak.', array['k'], array['src/del' || i || '.js'], 20,
-            'underkand', u || i, now() - interval '1 hour' - i * interval '1 minute');
+            'underkand', u || i, p_tid - interval '1 hour' - i * interval '1 minute');
   end loop;
   for i in 1..5 loop
     insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, utfall, pr_nummer)
@@ -532,7 +540,7 @@ begin
   end loop;
   insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, utfall, uppdaterad_at)
   values (pl, p, 1, 'Del 1 ' || repeat('[x]', 30), 'Mål för prov 425 tak.', array['k'], array['src/del1.js'], 20, 'stoppad', u || '1',
-          now() - interval '1 minute')
+          p_tid - interval '1 minute')
   returning id into o;
   perform set_config('zeus.byggorder_fn', '', true);
   -- Ägarens kommentar på 600 tecken till ett äldre planförslag (fixtur utan triggrar, som 427:s prov skriver baslinjen).
@@ -540,15 +548,17 @@ begin
   insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, fragat_av, status, svar, svar_av, besvarad_at,
                                byggplan_id, project_id, kommentar)
   values ('ovrigt', 'Prov 425: äldre plan', 'Ett äldre planförslag i prov 425.', 'Planen godkänns.', 'Planen avslås.', 'zeus',
-          'nej', 'nej', 'tobias.carneteg@gmail.com', now() - interval '3 hours', pl, p, repeat('Ägaren kommenterar. ', 50))
+          'nej', 'nej', 'tobias.carneteg@gmail.com', p_tid - interval '3 hours', pl, p, repeat('Ägaren kommenterar. ', 50))
   returning id into b;
+  -- Fem lärdomar à 300 ersätter tidigare fallens kortare texter. Två upprepningar
+  -- per krav ger utrymme för en hel del i (a) och endast markeringen i (b).
   -- Fyra krav i projektets kravversion 1 (363:s rubrik "Krav (senaste versionen)"), också utan triggrar.
   for i in 1..4 loop
     insert into zeus_projekt_tillagg (project_id, request_id, text, bas_version, kravversion)
-    values (p, gen_random_uuid(), 'Krav ' || i || ': ' || repeat('Sidan ska visa värdet med källa och tid. ', 8) || 'Slut.', 0, 1)
+    values (p, gen_random_uuid(), 'Krav ' || i || ': ' || repeat('Sidan ska visa värdet med källa och tid. ', 2) || 'Slut.', 0, 1)
     returning id into k16;
     insert into zeus_projekt_krav_innehall (project_id, version, tillagg_id, bar_text)
-    values (p, 1, k16, 'Krav ' || i || ': ' || repeat('Sidan ska visa värdet med källa och tid. ', 8) || 'Slut.');
+    values (p, 1, k16, 'Krav ' || i || ': ' || repeat('Sidan ska visa värdet med källa och tid. ', 2) || 'Slut.');
   end loop;
   set local session_replication_role = origin;
   v := zeus_byggplan_planeringsmal(p);
@@ -567,6 +577,8 @@ begin
     'krav', strpos(v, E'\n\nKrav (senaste versionen):\n') > 0,
     'kommentar', strpos(v, 'Ägarens kommentar till förra förslaget: Ägaren kommenterar.') > 0,
     'lardomar', (select count(*) from regexp_matches(substring(v from E'Lärdomar från tidigare byggordrar \\(alla projekt\\):\n(.*)\n\nRegler'), E'(^|\n)- ', 'g')),
+    'egna_lardomar', zeus_bygg_lardomar(null, 5) = zeus_bygg_lardomar(p, 5)
+      and length(zeus_bygg_lardomar(p, 5)) = 5 * (2 + 300) + 4,
     'stycke', strpos(v, 'Byggstopp i projektet (425;') > 0,
     'markering', strpos(v, 'ryms inte i planeringsmålet') > 0,
     'delar', strpos(v, 'klart_nar ordagrant): [') > 0,
@@ -576,12 +588,13 @@ begin
 end $$;
 do $tak16$
 declare
-  a jsonb := pg_temp.stort16('42500000-0000-4000-8000-000000000016', 150);
-  b jsonb := pg_temp.stort16('42500000-0000-4000-8000-000000000017', 1770);
+  a jsonb := pg_temp.stort16('42500000-0000-4000-8000-000000000016', 150, '2026-01-15 12:00 Europe/Stockholm');
+  b jsonb := pg_temp.stort16('42500000-0000-4000-8000-000000000017', 1770, '2026-01-15 15:00 Europe/Stockholm');
 begin
   raise notice '425 tak16: (a) % (b) %', a, b;
   insert into prov425 values (16, 'Dynamiskt tak: 363:s fält fyllda (tes, mål, stoppvillkor, ägarens kommentar, fem lärdomar) med ett långt projektnamn och med ett namn som nästan fyller målet: målet högst 8000 tecken, kravrubriken och svarsformatet kvar, 367 lägger uppdraget; med det trånga målet bara markeringen och inga delar',
     (a ->> 'langd')::int <= 8000 and (a ->> 'format')::boolean and (a ->> 'krav')::boolean and (a ->> 'kommentar')::boolean
+    and (a ->> 'egna_lardomar')::boolean and (b ->> 'egna_lardomar')::boolean
     and (a ->> 'lardomar')::int = 5 and (a ->> 'stycke')::boolean and (a ->> 'delar')::boolean and (a ->> '367')::boolean
     and (b ->> 'langd')::int <= 8000 and (b ->> 'format')::boolean and (b ->> 'krav')::boolean
     and (b ->> 'markering')::boolean and not (b ->> 'delar')::boolean and (b ->> '367')::boolean);

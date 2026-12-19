@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Kräver 253. Nytt timvist svep zeus_cockpit_arende_svep_483 (cron zeus-cockpit-svep-483, minut 37) stänger öppna cockpit_arbetslage-ärenden vars lästa underlag säger PR stängd, eller mergad för mer än 3 dygn sedan, med zeus_arende_uppdatera (status stangd, utfall med orsak). Inga rader raderas, ingen befintlig funktion ersätts. Självtest zeus_selftest_cockpit_svep_483 6/6 (rullas tillbaka). Två nya security definer-funktioner utan API-roll; advisors väntas oförändrade. Tobias 2026-12-17 i projekttråden: \"Ja, städa och rätta felet\". Kräver drift-ja enligt DRIFT.md. Återställ med supabase/rollback/483_cockpit_arende_svep.sql."
+}

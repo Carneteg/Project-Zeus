@@ -32,15 +32,15 @@ export default async function handler(req, res) {
   if (b.webbplats) return res.status(202).json({ ok: true }); // honungsfällan: svara som vanligt, skicka inget
   const email = String(b.email || '').trim();
   const meddelande = String(b.meddelande || '').trim();
-  if (!email || !meddelande) return res.status(400).json({ fel: 'E-post och meddelande krävs.' });
-  if (email.length > 254 || meddelande.length > 4000 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!meddelande) return res.status(400).json({ fel: 'Meddelande krävs.' });
+  if (email.length > 254 || meddelande.length > 4000 || email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ fel: 'Ange en giltig e-postadress och högst 4000 tecken.' });
   }
   try {
     const r = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ typ: 'kontakt', email, meddelande }),
+      body: JSON.stringify({ typ: 'kontakt', ...(email ? {email} : {}), meddelande }),
     });
     if (r.ok) return res.status(202).json({ ok: true });
   } catch {}

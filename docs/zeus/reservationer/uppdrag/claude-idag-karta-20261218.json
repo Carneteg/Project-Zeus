@@ -1,0 +1,16 @@
+{
+  "id": "claude-idag-karta-20261218",
+  "vad": "Kommandobryggan: Idags del Modellerna just nu ritas som mockup v7:s karta (Agenterna just nu): modellerna i en cirkel runt Zeus, pulserande ring och flöden när en modell arbetar, läge och senast aktiv per modell. Under 1050 px kartbredd blir kartan en lista.",
+  "kedjesteg": "Tobias 2026-12-18 09:28 UTC: \"Den skall ju se ut som alternativ 3 med cirkel och puls diagrammet\"",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "sites-admin/v3/src/js/66-idag.js (idagModellerHtml, idagKartaPos), sites-admin/v3/src/css/12-arbetsyta.css, sites-admin/v3/src/js/60-cockpit.js (ckFarg: bara egna nycklar), sites-admin/test-v3-idag-levande.cjs, sites-admin/test-v3-fas23.cjs, sites-admin/v3/index.html (byggd), denna fil och claude-zeus-live-meny-20261218.json (status klar).",
+  "klart": "PR mergad och Idag visar modellerna som karta runt Zeus med puls.",
+  "beroenden": [],
+  "kraver_tobias": "Nej: ingen migration, ingen styrfil.",
+  "lage": "PR 1662 öppnad 2026-12-18",
+  "gren": "claude/project-thread-4ph3w6",
+  "pr": 1662
+}

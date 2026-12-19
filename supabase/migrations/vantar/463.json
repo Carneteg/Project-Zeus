@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. P0.4 steg 4/5. Den globala planeringen kan fråga om ett annat projekt. Räkna bara frågor för Självtest 356-projekten. Källkontroll före och efter med md5(pg_get_functiondef). Behåller ägare, ACL och search_path. Lokalt prov sh tests/db/nattprov_463_agarfragor.sh, 9/11 → 11/11 med separat aktivt projekt. Återställ med supabase/rollback/463_natt_agarfragor.sql (sha256 d0bb02614587354a984d0b4d0a006b33b9f84e39ab80ddd8f532bd63b2008ee2). C-listad, kräver grön CI, G0 och versionsbundet drift-ja. Självtest: select * from public.zeus_selftest_natt_agarfragor_463(); väntat 2/2. Ingen API-roll får köra det."
+}

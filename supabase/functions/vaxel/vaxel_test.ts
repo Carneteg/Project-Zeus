@@ -60,6 +60,8 @@ Deno.test("styrkontraktet läggs först utan att inkommande prompt muteras", asy
 });
 
 Deno.test("styrvarningar hittas i både text- och verktygssvar", () => {
+  const longFlag = "[GOVERNANCE_FLAG] " + "x".repeat(4500);
+  assertEquals(governanceFlag([{ type: "text", text: longFlag }]), longFlag);
   assertEquals(
     governanceFlag([{ type: "text", text: "  [GOVERNANCE_FLAG] isolering bruten" }]),
     "[GOVERNANCE_FLAG] isolering bruten",

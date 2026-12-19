@@ -27,6 +27,8 @@ def rapport(idag, huvuden=None, projekt=None, utfall=()):
         if not projekt or rad['projekt'] != projekt:
             raise ValueError('fel projekt')
         roll, namn = rad['roll'], rad['kort']
+        if namn not in KORT:
+            raise ValueError('ogiltigt eller upprepat kvitto')
         k = KORT[namn]
         if (roll not in k['roller'] or rad['version'] != version(k)
                 or not rad['kvitto'] or rad['kvitto'] in sedda

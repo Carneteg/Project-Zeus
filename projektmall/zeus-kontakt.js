@@ -15,11 +15,12 @@
     return e;
   }
 
+  var svar = plats.getAttribute("data-svar") === "epost";
   var email = el("input", { id: "kontakt-email", name: "email", type: "email", required: true, autocomplete: "email" });
   var meddelande = el("textarea", { id: "kontakt-meddelande", name: "meddelande", required: true, rows: 4, maxLength: 4000 });
   var status = el("p", { id: "kontakt-status", role: "status" });
   var form = el("form", { id: "kontakt", method: "post", action: url, noValidate: true }, [
-    el("p", {}, [el("label", { htmlFor: "kontakt-email", textContent: "E-post" }), email]),
+    ...(svar ? [el("p", {}, [el("label", { htmlFor: "kontakt-email", textContent: "E-post" }), email])] : []),
     el("p", {}, [el("label", { htmlFor: "kontakt-meddelande", textContent: "Meddelande" }), meddelande]),
     el("button", { type: "submit", textContent: "Skicka meddelande" }),
   ]);
@@ -34,14 +35,14 @@
     ev.preventDefault();
     var adress = (email.value || "").trim();
     var text = (meddelande.value || "").trim();
-    if (!adress || !text) {
-      return void (status.textContent = "E-post och meddelande krävs.");
+    if ((svar && !adress) || !text) {
+      return void (status.textContent = svar ? "E-post och meddelande krävs." : "Meddelande krävs.");
     }
-    if (adress.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adress)) {
+    if (svar && (adress.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adress))) {
       return void (status.textContent = "Ange en giltig e-postadress.");
     }
     var projekt = plats.getAttribute("data-projekt") || "";
-    var body = JSON.stringify({ projekt: projekt, typ: "kontakt", email: adress, meddelande: text.slice(0, 4000) });
+    var body = JSON.stringify({ projekt: projekt, typ: "kontakt", ...(svar ? {email: adress} : {}), meddelande: text.slice(0, 4000) });
     fetch(url, { method: "POST", body: body, credentials: "omit", headers: { "content-type": "text/plain" } })
       .then(function (r) { return r && r.ok; }, function () { return false; })
       .then(function (ok) { status.textContent = ok ? "Meddelandet är skickat." : "Det gick inte att skicka. Försök igen."; });

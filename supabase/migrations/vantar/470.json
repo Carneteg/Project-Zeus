@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. P1 idéråd. Kräver 469 och 466. Advisors väntas bli 39/0/176/1 från 35/0/176/1 (fyra nya RLS-tabeller utan klientpolicy, inga nya publika funktioner). Ägarändringar kräver Tobias ja. Panelen förblir avstängd. Återställ före 469 med supabase/rollback/470_panel_rad.sql endast utan historik."
+}

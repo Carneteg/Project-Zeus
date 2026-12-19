@@ -19,7 +19,7 @@ V = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(V)
 WORKFLOW = ROT / '.github/workflows/zeus-vaxel-publicera.yml'
 INGANG = 'supabase/functions/vaxel/index.ts'
-# Samma elva filer som deno info ger för ingången (avläst 2026-11-29). Listan står här så att
+# Samma tolv filer som deno info ger för ingången. Listan står här så att
 # provet går utan deno på runnern, och en ändring i Växelns importer syns som ett fallerat prov.
 VANTADE = [
     'supabase/functions/_shared/vertex.ts',
@@ -28,6 +28,7 @@ VANTADE = [
     'supabase/functions/vaxel/core.ts',
     'supabase/functions/vaxel/index.ts',
     'supabase/functions/vaxel/jev.ts',
+    'supabase/functions/vaxel/panel.ts',
     'supabase/functions/vaxel/payment.ts',
     'supabase/functions/vaxel/provider_failure.ts',
     'supabase/functions/vaxel/provider_quota_reset.ts',
@@ -102,7 +103,7 @@ class Avsandare:
 
 
 class Importgrafen(unittest.TestCase):
-    def test_vaxelns_elva_filer(self):
+    def test_vaxelns_tolv_filer(self):
         filer = V.importgraf(V.las_fran_arbetstrad(ROT), INGANG)
         self.assertEqual([namn for namn, _ in filer], VANTADE)
         for namn, rad in filer:
@@ -776,8 +777,8 @@ class Aterstallningen(unittest.TestCase):
     arbetskopians historik. CI checkar ut grunt (fetch-depth 2), så HEAD~3 finns inte där
     och proven skulle bli överhoppade just på den väg som behöver prövas.
 
-    Grafen här är syntetisk (två filer). Att Växelns verkliga elva filer hänger ihop prövas
-    av Importgrafen.test_vaxelns_elva_filer genom arbetsträdsläsaren.
+    Grafen här är syntetisk (två filer). Att Växelns verkliga tolv filer hänger ihop prövas
+    av Importgrafen.test_vaxelns_tolv_filer genom arbetsträdsläsaren.
     """
 
     def repo(self):

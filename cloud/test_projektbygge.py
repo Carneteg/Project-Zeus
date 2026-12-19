@@ -105,7 +105,7 @@ class Ordern(unittest.TestCase):
         byggorder = order(sokvagar=['index.html', 'tests/skeleton.test.js'])
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-            for sokvag, innehall in template_files(byggorder['slug']):
+            for sokvag, innehall in template_files(byggorder['slug'], avsandare='Testutgivare'):
                 fil = repo / sokvag
                 fil.parent.mkdir(parents=True, exist_ok=True)
                 fil.write_text(innehall, encoding='utf-8')
