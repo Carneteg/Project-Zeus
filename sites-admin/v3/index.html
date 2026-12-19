@@ -17888,9 +17888,21 @@ function skalVaxelHtml(aktiv,pid){
   +'<a href="'+(pid?'#projektsida/'+esc(pid):'#portfolj')+'"'+(projekt?' aria-current="true"':'')+'>'
   +(namn?'<span class="skal-vaxel-prick" aria-hidden="true"'+(skalProjekt(pid)?.farg?' style="--pr-farg:'+esc(skalProjekt(pid).farg)+'"':'')+'></span>'+esc(namn):'Projekt')+'</a></div>';
 }
+let skalRadKopplad=false;
 function skalRita(aktiv=aktuellRutt){
  const rad=typeof $==='function'?$('ikonrad'):null;
- if(rad)rad.innerHTML=skalIkonradHtml(aktiv);
+ if(rad){
+  rad.innerHTML=skalIkonradHtml(aktiv);
+  // Lyssnaren sitter på ikonraden (inte på document) och kopplas en gång.
+  if(!skalRadKopplad&&typeof rad.addEventListener==='function'){
+   skalRadKopplad=true;
+   rad.addEventListener('click',e=>{
+    if(!e.target?.closest?.('[data-skal-tema]'))return;
+    e.preventDefault();
+    document.getElementById?.('temaVaxla')?.click?.();
+   });
+  }
+ }
  const sm=typeof $==='function'?$('smulor'):null;
  if(sm)sm.innerHTML=skalSmulorHtml(aktiv,valtProjekt)+skalVaxelHtml(aktiv,valtProjekt);
 }
@@ -17904,11 +17916,6 @@ if(typeof menyTradRita==='function'){
  const _skalMenyTrad=menyTradRita;
  menyTradRita=function(aktiv=aktuellRutt){_skalMenyTrad(aktiv);skalRita(aktiv);};
 }
-document.addEventListener('click',e=>{
- if(!e.target?.closest?.('[data-skal-tema]'))return;
- e.preventDefault();
- document.getElementById?.('temaVaxla')?.click?.();
-});
 // ---------- v3: start ----------
 starta();
 
