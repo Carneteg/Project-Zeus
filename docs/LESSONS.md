@@ -1448,3 +1448,7 @@ zeus-drift-godkand stoppar i forbered när en migration inte skapar något `zeus
 ## 2026-12-18 – Gamla mergade migrationer: pröva alla källås mot drift före drift-ja (#1652, 456)
 
 En migration som har väntat i veckor kan ha källkontroller (md5 av funktioner) som senare driftsatta migrationer har gjort inaktuella. 456 låser elva funktioner; 461, 464 och 466 hade hunnit skriva om självtesterna för 425, 440, 367, 424 och 427, så 456 skulle stoppa med "6 av 11 funktioner stämde". CI fångade det inte, eftersom kedjan installerar 456 före 460–464. Läs varje låst summa i G0 med SELECT innan drift-ja föreslås, inte bara ett urval, och låt en fristående granskare pröva installationen i driftens faktiska ordning. Kontrollera också att en gammal driftordnings "Advisors väntas bli … från …" stämmer med dagens baslinje (383: 27/0/163/1 blev 40/0/176/1).
+
+## 2026-12-18 – En avklippt styrflagga är ingen flagga (Växeln, falsklarm i Idag)
+
+Förbedömningen (klass `klassa`, Haiku) av rökprovets nattmarkör nådde max_tokens direkt efter `[GOVERNANCE_FLAG]` och sparade `governance_escalation: [GOVERNANCE_FLAG]\n\n**Regel:**`. 472 öppnade då ett ägarärende ("En AI-modell stoppade en uppgift") utan regel eller belägg, fast uppgiften gick vidare och blev klar. Läs `zeus_vaxel_log.tokens_out` mot klassens tak och flaggans text innan ett sådant kort tas som ett innehållsomdöme. Rättningen gäller bara tomma flaggor vid `max_tokens` i textklasser; i granska/koda, kontrollprov, las-stor och typat beslut får en flagga aldrig försvinna, även avklippt.
