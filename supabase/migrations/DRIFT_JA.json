@@ -1308,6 +1308,13 @@
       "kalla": "Tobias i projekttråden 2026-12-19 16:13 UTC, som svar på Claudes rekommendation för kortet \"4 färdiga ändringar i Zeus databas väntar på att slås på\": \"487 ja, 486 nej, 482 nej, 456 nej\". Dessutom stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, Ändring 2026-12-07). 487 byter bara veckorapportens funktionskropp, bevarar ägare och rättigheter och raderar inget. PR #1585, head 566077028ae217dae2d5367116fc71feacc1b30b, squash-merge b326ddf7, fristående GODKÄNN (Claude, motpart till Codex) på exakt head, grön obligatorisk CI och databaskedja. Avgränsat till SQL-filen med nedanstående SHA-256.",
       "sql_sha256": "ec57d673777b9fb58b41f754c3807622696408fefdc36c453a36bc564747a0e3",
       "rollback_sha256": "9582bf2ac266fff7ec19fa57f10fa63d74d65a5196cca6f2a42e7d5233c9bd5f"
+    },
+    "488": {
+      "datum": "2026-12-19",
+      "citat": "Ja, driftsätt 488",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-19 16:45 UTC, på frågan \"Får jag driftsätta budgetspärren 488 när granskning och CI är gröna?\", där kortet angav SQL-summan e1859c0d… och återställningen a13fb7d9…. 488 rör budgetfunktioner (zeus_manad_kostnad, zeus_budget_reserverat) och står därför på C-listan, därav ett summabundet ja. Ramen (5 000 kr/mån globalt, högst 25 kr för Kommunradars företagsprov) är Tobias beslut i Zeus-private PR #14 (ea76063b). Installationen utfärdar ingen tilldelning eller nyckel. PR #1672, head 9a6cae78bd5eb31cb4c7e7c950ccb6b24ae24b7b, squash-merge 96e9ea34, Claude-granskning (fynd rättat, runda 2) och fristående GODKÄNN på exakt head (Codex/OpenAI), grön obligatorisk CI med databaskedjan (run 50512821633, slutprov 488 i slut-3). Avgränsat till SQL-filen med nedanstående SHA-256.",
+      "sql_sha256": "e1859c0d4fe6ca2e1be86d0ade9aa80cf28083559b995fe37550804eddd9a12b",
+      "rollback_sha256": "a13fb7d9912a5aa5afa1b202cc2ca4c1acec7d51036239e5b295b46d814d5e33"
     }
   },
   "readback_environment_audit": {
