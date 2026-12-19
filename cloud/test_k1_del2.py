@@ -1,0 +1,208 @@
+"""K1 del 2 (Tobias "rätta k1" 2026-12-19): publiceringsgrinden stoppar en del bara för K1-fel som den publika
+sidan inte redan har. Hela paketet krävs fortfarande i leveranskvittot och vid projektslutet."""
+import unittest
+from unittest import mock
+
+from cloud import projektpr as pp
+from cloud.test_projektpr import KvittoDb, FakeGitHub, MERGE_SHA, vercel, pris_prov, order
+
+PAKET = ['robots.txt', 'sitemap.xml', 'standardsida /om']
+
+
+class K1Db(KvittoDb):
+    """Leveranskvittot med 466:s villkor: klar kräver att både byggd och publik K1 är godkända."""
+
+    def bedom(self):
+        k = super().bedom()
+        g = self.kv.get('publiceringsgrind')
+        if not (g and g['byggd'].get('godkand') and g['publik'].get('godkand')):
+            k['saknas'] = k['saknas'] + ['publiceringsgrind']
+            k['status'] = self.kv['status'] = 'ofullstandig'
+        return k
+
+    def rpc(self, name, args):
+        if name == 'zeus_publiceringskrav_466':
+            return {'projektklass': 'prov'}
+        if name == 'zeus_publiceringskvitto_466':
+            self.rpcs.append((name, args))
+            self.kv['publiceringsgrind'] = args['p_kvitto']
+            return None
+        return super().rpc(name, args)
+
+
+def resultat(fel):
+    return {'godkand': not fel, 'fel': sorted(fel), 'varningar': []}
+
+
+class NyaFel(unittest.TestCase):
+    def test_bara_fel_som_inte_fanns_fore(self):
+        self.assertEqual(pp.k1_nya_fel(PAKET + ['säkerhetsheaders'], PAKET), ['säkerhetsheaders'])
+        self.assertEqual(pp.k1_nya_fel(PAKET, PAKET), [])
+        self.assertEqual(pp.k1_nya_fel(['robots.txt'], PAKET), [])  # delen rättade en del av paketet
+
+    def test_krav_och_innehall_stoppar_alltid(self):
+        # Granskningen av #1668: fel som hänger på projektets krav eller inte säger var de sitter får aldrig
+        # räknas som "fanns redan".
+        for fel in ('DPIA', 'S11', 'ångerrätt', 'köpvillkor', 'strategi pengar', 'datafärskhet', 'kontrast',
+                    'axe color-contrast', 'platshållare', 'projektklass eller skuggläge'):
+            with self.subTest(fel=fel):
+                self.assertEqual(pp.k1_nya_fel(PAKET + [fel], PAKET + [fel], {'projektklass': 'prov'}), [fel])
+
+    def test_testprojektets_klass(self):
+        fel = PAKET + ['projektklass eller skuggläge']
+        self.assertEqual(pp.k1_nya_fel(fel, fel, {'projektklass': 'test'}), [])
+        self.assertEqual(pp.k1_nya_fel(fel, fel, {'projektklass': 'test', 'skugglage': True}),
+                         ['projektklass eller skuggläge'])
+        self.assertEqual(pp.k1_nya_fel(fel, PAKET, {'projektklass': 'test'}), [])
+
+    def test_fore_med_lasning_utan_svar_ar_okant(self):
+        def granska(bas, krav, katalog, *, get):
+            get(bas + '/')
+            get(bas + '/robots.txt')
+            return resultat(['robots.txt'])
+        svar = {'https://x.vercel.app/': (200, b'<html>', {}), 'https://x.vercel.app/robots.txt': (0, b'', {})}
+        with mock.patch.object(pp.k1, 'granska', side_effect=granska), \
+                mock.patch.object(pp.k1, 'hamta', side_effect=svar.get), \
+                mock.patch.object(pp.k1, 'kvittomapp', return_value='/tmp'):
+            self.assertIsNone(pp.k1_fore('https://x.vercel.app', {}))
+            svar['https://x.vercel.app/robots.txt'] = (404, b'', {})
+            self.assertEqual(pp.k1_fore('https://x.vercel.app', {}), ['robots.txt'])
+
+    def test_sidbundna_fel_jamfors_per_sida(self):
+        # Codex på #1668: att /om redan saknar en säkerhetsheader får inte släppa igenom att startsidan tappar den.
+        fore = pp.k1_id({'fel': ['säkerhetsheaders'], 'sidfel': {'/om': ['säkerhetsheaders']}})
+        self.assertEqual(fore, ['säkerhetsheaders /om'])
+        efter = pp.k1_id({'fel': ['säkerhetsheaders', 'metadata'],
+                          'sidfel': {'/om': ['säkerhetsheaders'], '/': ['säkerhetsheaders', 'metadata']}})
+        self.assertEqual(pp.k1_nya_fel(efter, fore), ['metadata /', 'säkerhetsheaders /'])
+        samma = pp.k1_id({'fel': ['säkerhetsheaders'], 'sidfel': {'/om': ['säkerhetsheaders']}})
+        self.assertEqual(pp.k1_nya_fel(samma, fore), [])
+
+    def test_sidbundet_fel_utan_sida_tals_aldrig(self):
+        # Ett resultat utan sidfel (äldre grind) ger bara namnet, som inte finns bland de tålda.
+        utan = pp.k1_id({'fel': ['metadata', 'robots.txt']})
+        self.assertEqual(utan, ['metadata', 'robots.txt'])
+        self.assertEqual(pp.k1_nya_fel(utan, utan), ['metadata'])
+
+    def test_innehallsfel_pa_sida_stannar_som_namn(self):
+        # sidfel kan bära innehållsfel som inte är sidbundna paketfel; de jämförs bara som namn och stoppar.
+        r = {'fel': ['platshållare'], 'sidfel': {'/': ['platshållare']}}
+        self.assertEqual(pp.k1_id(r), ['platshållare'])
+        self.assertEqual(pp.k1_nya_fel(pp.k1_id(r), pp.k1_id(r)), ['platshållare'])
+
+    def test_okant_fore_lage_ger_alla_fel(self):
+        self.assertEqual(pp.k1_nya_fel(['b', 'a'], None), ['a', 'b'])
+
+    def test_bara_kvar_kraver_alla_villkor(self):
+        pub = {'utfall': 'ofullstandig', 'kvitto': {'saknas': ['publiceringsgrind']}}
+        self.assertTrue(pp.k1_bara_kvar({'_k1_oforsamrad': True}, pub))
+        self.assertFalse(pp.k1_bara_kvar({}, pub))
+        self.assertFalse(pp.k1_bara_kvar({'_k1_oforsamrad': True},
+                                         {'utfall': 'ofullstandig', 'kvitto': {'saknas': ['publiceringsgrind', 'besoksrad']}}))
+        self.assertFalse(pp.k1_bara_kvar({'_k1_oforsamrad': True},
+                                         {'utfall': 'publiceringsgrind', 'kvitto': {'saknas': ['publiceringsgrind']}}))
+
+
+class Leveranskvittot(unittest.TestCase):
+    def kor(self, publik, fore):
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        db = K1Db()
+        db.besok = True
+        o = order() | {'_last_commit': 'b' * 40, '_k1_byggd': resultat(PAKET) | {'sha': 'a' * 40, 'fore': fore}}
+        with mock.patch.object(pp.k1, 'strategi', return_value={}), \
+                mock.patch.object(pp.k1, 'granska', return_value=resultat(publik)), \
+                mock.patch.object(pp.k1, 'kvittomapp', return_value='/tmp'):
+            res = pp.registrera_publicering(o, db, pp.GitHub('zeus-projekt/polymorphic', 'tok-1', gh), MERGE_SHA,
+                                            sleep=lambda s: None, prov=pris_prov(), besok_vanta_s=0)
+        return o, res, db
+
+    def test_samma_brister_som_fore_stoppar_inte_delen(self):
+        o, res, db = self.kor(PAKET, PAKET)
+        self.assertEqual(res['utfall'], 'ofullstandig')  # kvittot är ärligt: K1 saknas fortfarande
+        self.assertEqual(res['kvitto']['saknas'], ['publiceringsgrind'])
+        self.assertTrue(pp.k1_bara_kvar(o, res))
+        self.assertEqual([n for n, _ in db.rpcs].count('zeus_publiceringskvitto_466'), 1)
+
+    def test_nytt_fel_stoppar_leveransen(self):
+        o, res, _ = self.kor(PAKET + ['säkerhetsheaders'], PAKET)
+        self.assertEqual(res['utfall'], 'publiceringsgrind')
+        self.assertEqual(res['text'], 'K1 stoppar leveransen. säkerhetsheaders')
+        self.assertFalse(pp.k1_bara_kvar(o, res))
+
+    def test_sidan_battre_an_bygget_stoppar_inte_delen(self):
+        o, res, _ = self.kor([], PAKET)  # bygget hade paketbrister, den publika sidan klarar hela K1
+        self.assertEqual(res['kvitto']['saknas'], ['publiceringsgrind'])
+        self.assertTrue(pp.k1_bara_kvar(o, res))
+
+    def test_okant_fore_lage_stoppar_som_forut(self):
+        o, res, _ = self.kor(PAKET, None)
+        self.assertEqual(res['utfall'], 'publiceringsgrind')
+        self.assertFalse(pp.k1_bara_kvar(o, res))
+
+
+if __name__ == '__main__':
+    unittest.main()
+
+
+from cloud.test_projektpr import FakeVaxel, tool, journal_anrop  # noqa: E402
+from cloud import test_projektpr as tp  # noqa: E402  (inte Flodet direkt: dess prov skulle köras här igen)
+
+
+class FöreMerge(unittest.TestCase):
+    """Hela vägen: run_order med 466:s publicering. K1 mockas; byggd (rot satt) och publik sida (före merge)."""
+
+    setUp, tearDown, run_git, token = tp.Flodet.setUp, tp.Flodet.tearDown, tp.Flodet.run_git, tp.Flodet.token
+
+    def anrop(self, db, namn):
+        return [a for n, a in db.rpcs if n == namn]
+
+    def kor_k1(self, byggd, publik):
+        gh = FakeGitHub()
+        gh.sha_statuses[MERGE_SHA] = [vercel('success')]
+        db = K1Db()
+        db.besok = True
+        self.prov = pris_prov()
+        anrop = []
+
+        def granska(bas, krav, katalog, *, rot=None, get=None):
+            anrop.append('byggd' if rot else 'publik')
+            return resultat(byggd if rot else publik)
+        granskare = FakeVaxel([[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
+                                 'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.',
+                                           'kriterier': []}}]])
+        granskare.modeller = {'anthropic/x'}
+        byggare = FakeVaxel([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
+                             [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]])
+        fabrik = {'koda-liten': byggare, 'granska': granskare}
+        with mock.patch.object(pp.k1, 'strategi', return_value={}), \
+                mock.patch.object(pp.k1, 'granska', side_effect=granska), \
+                mock.patch.object(pp.k1, 'kvittomapp', return_value='/tmp'), \
+                mock.patch.dict(pp.registrera_publicering.__kwdefaults__, {'prov': self.prov, 'besok_vanta_s': 0}):
+            res = pp.run_order(order(), db=db, tokens=self.token, vaxel_factory=lambda klass, pv: fabrik[klass],
+                               workroot=self.work / 'r', run_id=123, request=gh,
+                               sandbox=lambda root, cmd, **k: (0, 'ok'), run=self.run_git, sleep=lambda s: None,
+                               publicering=pp.registrera_publicering)
+        return res, db, anrop
+
+    def test_del_utan_nya_k1_fel_mergas(self):
+        res, db, anrop = self.kor_k1(PAKET, PAKET)
+        self.assertTrue(res['ok'], res.get('motivering'))
+        self.assertEqual(anrop, ['byggd', 'publik', 'publik'])  # byggd, sidan före merge, sidan efter merge
+        self.assertEqual([a['p_godkand'] for a in self.anrop(db, 'zeus_byggorder_granskad')], [True])
+        self.assertEqual(res['publicering']['kvitto']['saknas'], ['publiceringsgrind'])
+        kv = self.anrop(db, 'zeus_publiceringskvitto_466')[0]['p_kvitto']
+        self.assertEqual(kv['byggd']['fore'], sorted(PAKET))
+
+    def test_del_med_nytt_k1_fel_stoppas_fore_merge(self):
+        res, db, anrop = self.kor_k1(PAKET + ['säkerhetsheaders'], PAKET)
+        self.assertFalse(res['ok'])
+        self.assertEqual(res['motivering'], 'K1 stoppar publicering. säkerhetsheaders')
+        self.assertEqual([a['p_godkand'] for a in self.anrop(db, 'zeus_byggorder_granskad')], [False])
+        self.assertEqual(anrop, ['byggd', 'publik'])
+
+    def test_godkant_bygge_laser_inte_sidan_fore(self):
+        res, _, anrop = self.kor_k1([], [])
+        self.assertTrue(res['ok'], res.get('motivering'))
+        self.assertEqual(anrop, ['byggd', 'publik'])  # bara efter merge
+
