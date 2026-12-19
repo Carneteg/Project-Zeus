@@ -13,7 +13,7 @@ Lärdomar från rollprov 1:
 
 ## Utebliven kommersiell aktivitet
 
-Vid projektgenomgång, förfallen prövning och uteblivet utfall äger projekt-vd diagnosen. Kontrollera mandat inklusive tillägg, publicerad version, budget, arbetare, uppdrag, kvitto och exponering. Ange datum och referens för senaste observerade effekt. Skilj inaktiv kanal från pågående prov och avslutat prov med noll respons enligt [standarden](../EXEKVERINGSREVISION.md).
+Vid projektgenomgång, förfallen prövning och uteblivet utfall äger projekt-vd diagnosen. Kontrollera mandat inklusive tillägg, publicerad version, budget, arbetare, uppdrag, kvitto och exponering. Ange datum och referens för senaste observerade effekt. Skilj inaktiv kanal från pågående prov och avslutat prov med noll respons enligt [det operativa mandatet](../OPERATIVT-MANDAT.md).
 
 Lös lokala fel inom mandat. Lyft tekniska hinder till Zeus med en ansvarig, tid för nästa kontroll och verifierbart återställningsvillkor. Återanvänd ett öppet ärende för samma orsak. Följ upp efter rättning tills ett tillåtet uppdrag ger avsett bevis. Enbart körstatus räcker aldrig. Eskalera endast återstående affärsbeslut till Tobias via Zeus. Rapportera oklarheter utan att väcka pausade projekt.
 

@@ -1,6 +1,6 @@
 # Från produktförslag till kundbevis
 
-Lokal kandidat. 486 (ersätter 458) utvecklar projektledarens befintliga rollpaket. 459 specificerar råvärden i veckorapporten. Inga nya tabeller, arbetare, kanaler eller scheman. Dokumenterade rollpaket är underlag för H7 tills de kopplats till granskade körvägar.
+Lokal kandidat. 486 (ersätter 458) utvecklar projektledarens befintliga rollpaket. 487 (ersätter 459) specificerar råvärden i veckorapporten. Inga nya tabeller, arbetare, kanaler eller scheman. Dokumenterade rollpaket är underlag för H7 tills de kopplats till granskade körvägar.
 
 ## Hur arbetet går till
 
@@ -14,7 +14,7 @@ Lokal kandidat. 486 (ersätter 458) utvecklar projektledarens befintliga rollpak
 
 - 334 läser grundmandat och tillägg. 133:s driftvy och 143:s projektläge visar grundraden. Använd aldrig dessa visningsfält som behörighetsbeslut.
 - 364 filtrerar daglig projektdispatch vid saknad arbetare. 415:s rollsvep gäller QA. Ta inte bort filtret. För nästa interna prov ska projekt-vd kunna beställa ett avgränsat textutkast via 415 i projektets kontext. Före påslag krävs separat kontroll av rollklass, svarsläsare, budget, återförsök och H7 mot aktuell text. Ingen direkt koppling från ett modellsvar till en extern effekt.
-- Använd scripts/prov/kommersiell_analys.sql i en administrativ lässession med projekt-id och två tidsgränser. Kontrollerna gäller portföljen. För affärsbedömningen behövs också källa för oberoende kund. Jämför scripts/projekt_besok_underlag.sql där oklassificerade även omfattar lösa provmarkörer.
+- Använd scripts/projekt_besok_underlag.sql i en behörig lässession med projekt-id och två tidsgränser för trafikklassningen. Där omfattar oklassificerade även lösa provmarkörer. För affärsbedömningen behövs dessutom egna belägg för oberoende kund och avstämda betalningar. Rapportprovet i #1585 använder enbart syntetiska data.
 - Före drift krävs de vanliga testerna och versionsbundna besluten. Återställ via motsvarande filer under supabase/rollback. Historiska agentuppdrag, besök och kvitton ändras inte.
 
 ## Källor och kontrollsummor
@@ -30,4 +30,4 @@ Självständigt formulerade svenska arbetsinstruktioner. Båda projekten har MIT
 | [pricing](https://github.com/coreyhaines31/marketingskills/blob/64d38bd2457a813a7c8db1f2f7d0a0cd87bdecb1/skills/pricing/SKILL.md) | 64d38bd245 | `4d3e8cf4919fc174c3347b26234e3a25036d2580` |
 | [analytics](https://github.com/coreyhaines31/marketingskills/blob/64d38bd2457a813a7c8db1f2f7d0a0cd87bdecb1/skills/analytics/SKILL.md) | 64d38bd245 | `e569468a606408e3c714fda86d0d4c074be5c906` |
 
-Se även [ansvar, aktivering och portföljens bevistrappa](EXEKVERINGSREVISION.md).
+Se även [operativt ansvar](OPERATIVT-MANDAT.md) och [leveransramverket](LEVERANSRAMVERK.md).
