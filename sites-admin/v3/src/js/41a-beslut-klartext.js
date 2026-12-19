@@ -108,9 +108,9 @@ function ktTyp(r,a){
   const vad=o.titel?'”'+ktKortTitel(ktPrTitel(o.titel))+'”':o.pr?'en ändring på GitHub':o.rubrik?'”'+ktKortTitel(o.rubrik)+'”':'ett arbete';
   const om=/kvitterat|kvittens/i.test(rub);
   return {typ:'overlamning',rubrik:vems+(o.pr?' ändring står still: ':' överlämning står still: ')+vad,
-   varfor:om?vem+' lämnade över arbetet'+(sedan?' '+sedan:'')+' för kontroll, men driftansvarig har inte bekräftat att den tagit emot det.'
-    :vem+' lämnade över arbetet'+(sedan?' '+sedan:'')+' för kontroll, och ingen har rört det sedan dess. Zeus vakt skickar därför frågan till dig.',
-   rek:'Läs ändringen (länken finns under Detaljer) och avgör om någon ska ta över den. Svaret här startar ingenting.',
+   varfor:om?vem+' har lämnat över arbetet för kontroll, men driftansvarig har inte bekräftat att arbetet har tagits emot.'
+    :vem+' har lämnat över arbetet för kontroll, och det har inte rört sig'+(sedan?' sedan '+sedan:' på länge')+'. Zeus vakt skickar därför frågan till dig.',
+   rek:(o.pr?'Läs ändringen (länken finns under Detaljer) och avgör':'Avgör')+' om någon ska ta över arbetet. Svaret här startar ingenting.',
    ja:'Det sparas att arbetet ska följas upp för hand. Inget startar av sig självt: be Claude eller Codex ta upp det.',
    nej:'Arbetet får vänta. Inget ändras och inget startar.'};
  }

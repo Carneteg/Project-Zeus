@@ -170,7 +170,8 @@ const k1582 = ctx.klar({ rubrik: 'Överlämning behöver ditt beslut', beskrivni
     gren: 'codex/stripe-aktiveringssparr-20261214', skrivare: 'codex', senast: '2026-12-16T06:30:12+00:00' } }));
 assert.strictEqual(k1582.typ, 'overlamning');
 assert.strictEqual(k1582.rubrik, 'Codex ändring står still: ”Neka betalningsaktivering när projekt, konto och miljö inte är styrkta”');
-assert.match(k1582.varfor, /^Codex lämnade över arbetet den 16 dec för kontroll, och ingen har rört det sedan dess/);
+assert.match(k1582.varfor, /^Codex har lämnat över arbetet för kontroll, och det har inte rört sig sedan den 16 dec\./);
+assert.match(k1582.rek, /länken finns under Detaljer/);
 assert.match(k1582.rek, /Svaret här startar ingenting/);
 // Granskningsfälla (41a): ja får inte lova mer än databasens "Följ upp manuellt." – inget startar.
 assert.match(k1582.ja, /Inget startar av sig självt/);
@@ -184,6 +185,7 @@ assert.strictEqual(k1584.rubrik, 'Codex ändring står still: ”Pröva kundprob
 const utan = ctx.klar({ rubrik: 'OM har inte kvitterat överlämningen' }, O476(U(9), { rubrik: 'OM har inte kvitterat överlämningen' }));
 assert.strictEqual(utan.rubrik, 'En agents överlämning står still: ett arbete');
 assert.match(utan.varfor, /driftansvarig har inte bekräftat/);
+assert.ok(!/länken/.test(utan.rek), 'ingen länk utlovas när PR saknas: ' + utan.rek);
 for (const k of [k1582, k1584, utan]) for (const f of ['rubrik', 'varfor', 'rek', 'ja', 'nej']) assert.ok(!JARGONG.test(k[f]), f + ': ' + k[f]);
 // 7. ktLasOverlamning läser ärendet och PR-titeln med ägarens klient och hänger dem på kortets rad.
 (async () => {
@@ -199,6 +201,13 @@ for (const k of [k1582, k1584, utan]) for (const f of ['rubrik', 'varfor', 'rek'
   assert.strictEqual(rader[0]._overlamning.titel, 'Neka betalningsaktivering');
   assert.strictEqual(rader[0]._overlamning.pr, 1582);
   assert.strictEqual(rader[1]._overlamning, undefined, 'andra kort rörs inte');
+  // Felvägen: ett fel eller undantag från klienten lämnar raden orörd.
+  for (const fel of [async () => ({ data: null, error: { message: 'nej' } }), async () => { throw new Error('nät'); }]) {
+    const ctx3 = { ...ctx, createClient: () => ({ ...ctx.createClient(), from: () => ({ select: () => ({ in: fel }) }) }) };
+    vm.createContext(ctx3); vm.runInContext(kod + ';this.las=ktLasOverlamning;', ctx3);
+    const r = [O476(U(7), { id: U(1) })]; await ctx3.las(r);
+    assert.strictEqual(r[0]._overlamning, undefined);
+  }
   console.log('test-v3-beslut-klartext: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
 
