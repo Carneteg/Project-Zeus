@@ -1,6 +1,7 @@
 """K1:s filer, spärrar och de viktigaste negativa proven. Inget nät och ingen drift."""
 import importlib.util
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 import shutil
@@ -115,6 +116,14 @@ class Webblasare(unittest.TestCase):
         self.assertEqual(kvitto['fel'], [])
         self.assertEqual(len(kvitto['bilder']), 8)
         self.assertIn('köpvillkor', kvitto['varningar'])
+
+    def test_sidfel_anger_sidan(self):
+        # K1 del 2 (#1668): sidbundna fel bär sidan, så att en del jämförs per sida och inte bara per namn.
+        p = self.rot/'om.html'
+        p.write_text(re.sub(r'<h1[^>]*>.*?</h1>', '', p.read_text(), count=1, flags=re.S))
+        kvitto = self.prov()
+        self.assertIn('metadata', kvitto['fel'])
+        self.assertEqual({stig for stig, namn in kvitto['sidfel'].items() if 'metadata' in namn}, {'/om'})
 
     def test_fynd_i_isolerad_fixtur(self):
         (self.rot/'om.html').unlink()

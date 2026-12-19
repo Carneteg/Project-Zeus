@@ -692,19 +692,33 @@ FAKTA_NYCKLAR = ('gick', 'http_status', 'annan_vard', 'text_tecken', 'konsolfel'
 # handelskraven, datafel, tillgänglighet, löften utan ägarens text, platshållare) stoppar alltid, även om sidan
 # redan har felet, eftersom felnamnet inte säger var på sidan det sitter eller hänger på projektets krav.
 K1_PAKETFEL = frozenset({
-    'robots.txt', 'sitemap.xml', 'datakallor.json', 'källregister', '404-prov', 'säkerhetsheaders',
-    'startsida', 'standardsida /om', 'standardsida /integritet', 'standardsida /kontakt', 'standardsidor',
-    'avsändare', 'metadata', 'canonical eller delningsbild', 'favicon eller delningsbild'})
+    'robots.txt', 'sitemap.xml', 'datakallor.json', 'källregister', '404-prov',
+    'startsida', 'standardsida /om', 'standardsida /integritet', 'standardsida /kontakt', 'standardsidor'})
+# Sidbundna paketfel jämförs per sida ('metadata /om'), aldrig bara per namn: att /om redan saknar en
+# säkerhetsheader får inte släppa igenom att startsidan tappar den (Codex på #1668).
+K1_SIDBUNDNA = ('säkerhetsheaders', 'avsändare', 'metadata', 'canonical eller delningsbild',
+                'favicon eller delningsbild')
+K1_TALS = K1_PAKETFEL | {f'{namn} {stig}' for namn in K1_SIDBUNDNA for stig in k1.SIDOR}
 # Rökprovets sandlåda är ett testprojekt (ägarbeslut); dess klass är en känd brist, inte delens fel.
 K1_TESTKLASS = 'projektklass eller skuggläge'
 
 
+def k1_id(resultat):
+    """K1 del 2: felen i ett K1-resultat, med sida för de sidbundna ('metadata /om'). Ett sidbundet fel utan
+    sidinformation står kvar som bara namnet och kan då aldrig räknas som "fanns redan"."""
+    sidfel = resultat.get('sidfel') if isinstance(resultat.get('sidfel'), dict) else {}
+    pasida = {f'{namn} {stig}' for stig, namnen in sidfel.items() for namn in namnen if namn in K1_SIDBUNDNA}
+    tackta = {i.rsplit(' /', 1)[0] for i in pasida}
+    return sorted({f for f in resultat['fel'] if f not in tackta} | pasida)
+
+
 def k1_nya_fel(fel, fore, krav=None):
-    """K1 del 2: K1-fel som stoppar en del. Ett fel i K1_PAKETFEL som sidan redan hade före merge stoppar inte;
-    för ett testprojekt utan skuggläge stoppar inte heller K1_TESTKLASS. fore None (okänt läge) ger alla fel."""
+    """K1 del 2: K1-fel (som k1_id) som stoppar en del. Ett tålt fel (K1_TALS) som sidan redan hade före merge
+    stoppar inte; för ett testprojekt utan skuggläge stoppar inte heller K1_TESTKLASS. fore None (okänt läge)
+    ger alla fel."""
     if not isinstance(fore, list):
         return sorted(fel)
-    tal = set(fore) & K1_PAKETFEL
+    tal = set(fore) & K1_TALS
     if isinstance(krav, dict) and krav.get('projektklass') == 'test' and not krav.get('skugglage'):
         tal.add(K1_TESTKLASS)
     return sorted(set(fel) - tal)
@@ -720,8 +734,8 @@ def k1_fore(adress, krav):
         if svar[0] == 0:
             tomma.append(url)
         return svar
-    fel = k1.granska(adress, krav, k1.kvittomapp(), get=get)['fel']
-    return None if tomma else sorted(fel)
+    resultat = k1.granska(adress, krav, k1.kvittomapp(), get=get)
+    return None if tomma else k1_id(resultat)
 
 
 def k1_bara_kvar(order, publicerad):
@@ -783,7 +797,7 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
         db.rpc('zeus_publiceringskvitto_466', {'p_order': order['order_id'], 'p_sha': sha,
                'p_kvitto': {'byggd': order['_k1_byggd'], 'publik': publik}})
         if not publik['godkand']:
-            nya = k1_nya_fel(publik['fel'], order['_k1_byggd'].get('fore'), krav466)
+            nya = k1_nya_fel(k1_id(publik), order['_k1_byggd'].get('fore'), krav466)
             if nya:
                 return utfall('publiceringsgrind', 'K1 stoppar leveransen. ' + ', '.join(nya),
                               kvitto=kvitto | {'publiceringsgrind': publik})
@@ -1452,7 +1466,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 # publiceras, så kravet på hela paketet stoppade varje del, även en som inte rör paketet (Pant,
                 # Rökprovet). Hela paketet krävs fortfarande vid projektslutet (projektslut_prov) och i kvittot.
                 fore = k1_fore(produktionsadress(slug), krav466)
-                nya = k1_nya_fel(byggd['fel'], fore, krav466)
+                nya = k1_nya_fel(k1_id(byggd), fore, krav466)
                 if nya:
                     ok, mot = False, 'K1 stoppar publicering. ' + ', '.join(nya)
             order['_k1_byggd'] = byggd | {'sha': head, 'fore': fore}

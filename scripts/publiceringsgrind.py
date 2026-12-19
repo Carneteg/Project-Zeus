@@ -279,6 +279,7 @@ def granska(bas, krav, katalog, *, rot=None, get=hamta):
             return route.fulfill(status=404, body='')
         route.fulfill(status=kod, headers=headers, body=kropp)
     komponenter = {}
+    sidfel = {}  # K1 del 2: sidbundna fel per sida, så att en jämförelse före/efter ser vilken sida felet gäller
     sidtexter = set()
     with sync_playwright() as motor:
         browser = motor.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'),env={'LANG':'sv_SE.UTF-8'})
@@ -296,6 +297,7 @@ def granska(bas, krav, katalog, *, rot=None, get=hamta):
                     or "frame-ancestors 'none'" not in huvuden.get(RUBRIKER[0],'')
                     or huvuden.get('x-content-type-options') != 'nosniff'):
                 fel.add('säkerhetsheaders')
+                sidfel.setdefault(stig, set()).add('säkerhetsheaders')
             for bredd in (390,1440):
                 sida.set_viewport_size({'width':bredd,'height':900})
                 sida.goto(bas+stig, wait_until='networkidle')
@@ -307,7 +309,9 @@ def granska(bas, krav, katalog, *, rot=None, get=hamta):
                 if re.search(rb'publicera\s+inte', kropp, re.I) and not krav.get('publiceringsbeslut'):
                     fel.add('spärrmarkering')
                 fel.update(rad['fel'])
-                fel.update(innehall(rad, krav, bas, las))
+                sidans = innehall(rad, krav, bas, las)
+                fel.update(sidans)
+                sidfel.setdefault(stig, set()).update(sidans)
                 register = kallor if stig == '/' or rad['punkter'] else []
                 fel.update(datafel(rad['text'], rad['punkter'], register, datetime.now(timezone.utc)))
                 if bredd == 390:
@@ -333,6 +337,7 @@ def granska(bas, krav, katalog, *, rot=None, get=hamta):
                 for text in komponenter.get((kravnamn, bredd), [])) for bredd in (390,1440)):
             handel.add(kravnamn)
     resultat = dict(godkand=not fel, fel=sorted(fel), varningar=sorted(varningar), bilder=bilder,
+                    sidfel={stig: sorted(namn) for stig, namn in sidfel.items() if namn},
                      adress=bas, byggd=bool(rot), tid=datetime.now(timezone.utc).isoformat())
     (katalog/'kvitto.json').write_text(json.dumps(resultat, ensure_ascii=False, indent=2))
     return resultat

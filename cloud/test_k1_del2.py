@@ -68,6 +68,28 @@ class NyaFel(unittest.TestCase):
             svar['https://x.vercel.app/robots.txt'] = (404, b'', {})
             self.assertEqual(pp.k1_fore('https://x.vercel.app', {}), ['robots.txt'])
 
+    def test_sidbundna_fel_jamfors_per_sida(self):
+        # Codex på #1668: att /om redan saknar en säkerhetsheader får inte släppa igenom att startsidan tappar den.
+        fore = pp.k1_id({'fel': ['säkerhetsheaders'], 'sidfel': {'/om': ['säkerhetsheaders']}})
+        self.assertEqual(fore, ['säkerhetsheaders /om'])
+        efter = pp.k1_id({'fel': ['säkerhetsheaders', 'metadata'],
+                          'sidfel': {'/om': ['säkerhetsheaders'], '/': ['säkerhetsheaders', 'metadata']}})
+        self.assertEqual(pp.k1_nya_fel(efter, fore), ['metadata /', 'säkerhetsheaders /'])
+        samma = pp.k1_id({'fel': ['säkerhetsheaders'], 'sidfel': {'/om': ['säkerhetsheaders']}})
+        self.assertEqual(pp.k1_nya_fel(samma, fore), [])
+
+    def test_sidbundet_fel_utan_sida_tals_aldrig(self):
+        # Ett resultat utan sidfel (äldre grind) ger bara namnet, som inte finns bland de tålda.
+        utan = pp.k1_id({'fel': ['metadata', 'robots.txt']})
+        self.assertEqual(utan, ['metadata', 'robots.txt'])
+        self.assertEqual(pp.k1_nya_fel(utan, utan), ['metadata'])
+
+    def test_innehallsfel_pa_sida_stannar_som_namn(self):
+        # sidfel kan bära innehållsfel som inte är sidbundna paketfel; de jämförs bara som namn och stoppar.
+        r = {'fel': ['platshållare'], 'sidfel': {'/': ['platshållare']}}
+        self.assertEqual(pp.k1_id(r), ['platshållare'])
+        self.assertEqual(pp.k1_nya_fel(pp.k1_id(r), pp.k1_id(r)), ['platshållare'])
+
     def test_okant_fore_lage_ger_alla_fel(self):
         self.assertEqual(pp.k1_nya_fel(['b', 'a'], None), ['a', 'b'])
 
