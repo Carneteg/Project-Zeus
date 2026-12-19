@@ -5,14 +5,14 @@
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
-  "status": "pagar",
+  "status": "klar",
   "skrivomrade": "sites-admin/v3/src/js/63c-projekt-oversikt.js (ny), sites-admin/v3/src/js/63-projektsidor.js (vyProjektsida), sites-admin/v3/src/js/41-beslut.js (beslutGaEfter i ritaBeslut), sites-admin/v3/src/css/12-arbetsyta.css, sites-admin/test-v3-projekt-oversikt.cjs (ny), sites-admin/test-v3-projektsidor.cjs (en require-rad), tests/test_resa_agarvy.py (fäller ut Mer om projektet), sites-admin/v3/index.html (byggd), denna fil och claude-beslut-inkorg-20261219.json (status klar).",
   "klart": "PR mergad och projektsidan visar översikten överst.",
   "beroenden": [
     "claude-beslut-inkorg-20261219"
   ],
   "kraver_tobias": "Nej: ingen migration, ingen styrfil.",
-  "lage": "byggs 2026-12-19",
+  "lage": "PR 1677 mergad 2026-12-19",
   "gren": "claude/project-thread-4ph3w6",
   "pr": 1677
 }

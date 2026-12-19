@@ -1,0 +1,18 @@
+{
+  "id": "claude-skal-20261219",
+  "vad": "Kommandobryggan: skalet likt PandaOS (mockup v7). Ikonrad längst till vänster med områdena, tema och inställningar (från 1001 px), brödsmula överst i innehållet och växel mellan Zeus-nivån och det öppna projektet. Inga nya läsningar; projektnamnet kommer ur sidomenyns modell.",
+  "kedjesteg": "Tobias 2026-12-19 06:30 \"ja till din plan, kör\" och 19:16 \"gör det\" (steg 5)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "sites-admin/v3/src/js/69b-skal.js (ny), sites-admin/v3/src/layout.html (#ikonrad, #smulor), sites-admin/v3/src/css/12-arbetsyta.css, sites-admin/test-v3-skal.cjs (ny), sites-admin/test-v3-meny-trad.cjs (en require-rad), sites-admin/v3/index.html (byggd), denna fil och claude-projektsida-oversikt-20261219.json (status klar).",
+  "klart": "PR mergad och skalet syns i Kommandobryggan.",
+  "beroenden": [
+    "claude-projektsida-oversikt-20261219"
+  ],
+  "kraver_tobias": "Nej: ingen migration, ingen styrfil.",
+  "lage": "byggs 2026-12-19",
+  "gren": "claude/project-thread-4ph3w6",
+  "pr": 1678
+}
