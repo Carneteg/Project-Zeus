@@ -122,7 +122,7 @@ function idagModeller(rader,nu=Date.now()){
 // "Agenterna just nu"): modellerna som noder i en cirkel runt Zeus. En modell som arbetar har en pulserande ring och
 // flöden längs linjen in till Zeus; aktiv nyss har en stilla ring; vilar är dämpad. Varje nod säger läget och när
 // modellen senast var aktiv. Positionerna räknas fram ur antalet modeller (x i procent, y i px av kartans höjd).
-const IDAG_KARTA_H=440;
+const IDAG_KARTA_H=440,IDAG_KARTA_GLES=4;
 function idagKartaPos(i,n){
  const v=-Math.PI/2+(2*Math.PI*i)/Math.max(n,1);
  return {x:+(50+28*Math.cos(v)).toFixed(2),y:Math.round(IDAG_KARTA_H/2+(IDAG_KARTA_H/2-58)*Math.sin(v))};
@@ -163,12 +163,14 @@ function idagModellerHtml(rader){
  }).join('');
  const nav='<div class="ay-hub'+(arbetar?' ay-hub-arbetar':'')+'" style="top:'+IDAG_KARTA_H/2+'px"><b>ZEUS</b><small>'
   +(arbetar?esc(String(arbetar))+(arbetar===1?' modell arbetar':' modeller arbetar'):'ingen modell arbetar just nu')+'</small></div>';
- return h+'<div class="ay-karta" style="height:'+IDAG_KARTA_H+'px">'+svg+flod+nav+'<ul class="ay-noder">'+noder+'</ul></div>'
+ return h+'<div class="ay-karta '+(m.length<=IDAG_KARTA_GLES?'ay-karta-glest':'ay-karta-tat')+'" style="height:'+IDAG_KARTA_H+'px">'+svg+flod+nav+'<ul class="ay-noder">'+noder+'</ul></div>'
   +'<p class="dampad" style="font-size:12px;margin:12px 0 0">Ur Växelns anropslogg (de '+IDAG_MODELL_GRANS+' senaste anropen'+(kapad?'; fler anrop finns, så antalen är golv och en modell som bara arbetat tidigare kan saknas':'')+'). Överhoppade anrop räknas inte som arbete. <a href="#cockpit">Zeus live →</a> <a href="#zeus/vaxeln">Växeln →</a></p></section>';
 }
 // ---- Pågår nu och Kostnad i dag (Tobias 2026-12-19: "vad kan vi göra mer för att det skall bli likt PandaOS?",
 // mockup v7: korten bredvid kartan). Samma rader som kartan, inga nya läsningar. Bara verkliga värden: det som pågår är
-// Växelns reserverade anrop (yngre än 15 min) och kostnaden är summan av kostnad_sek sedan midnatt. Okänt visas som okänt,
+// Växelns reserverade anrop (yngre än 15 min) och kostnaden är summan av kostnad_sek för avslutade anrop (klar, fel) sedan
+// midnatt i webbläsarens lokala tid. Växeln skriver reservationens maxbelopp i kostnad_sek redan när anropet reserveras
+// (vaxel/index.ts), och osaker behåller det, så de räknas inte som kostnad utan visas för sig som reserverat. Okänt visas som okänt,
 // aldrig 0. Stapeln under ett pågående anrop visar aktivitet, inte hur långt det har kommit (det vet ingen källa).
 const IDAG_KLASS_TEXT={skriva:'skriver text',koda:'kodar','koda-liten':'kodar (liten ändring)','koda-stor':'kodar (stor ändring)',granska:'granskar',
  klassa:'sorterar',planera:'planerar',research:'söker underlag','las-stor':'läser stort underlag',sammanfatta:'sammanfattar'};
@@ -189,7 +191,7 @@ function idagPagarHtml(rader,nu=Date.now()){
   const farg=ckFarg(r.provider);
   return '<li class="ay-pagar'+(igang?' ay-pagar-igang':'')+'" style="--nod:'+farg+'"><span class="ay-pagar-prick" aria-hidden="true"></span>'
    +'<span class="ay-pagar-text"><b>'+esc(idagModellNamn(r.provider))+' '+esc(idagKlassText(r.klass))+'</b>'
-   +'<small class="dampad">'+esc((igang?'började ':(r.status==='fel'?'misslyckades ':'klar '))+ckSedanText(igang?r.created_at:(r.updated_at||r.created_at)))+'</small>'
+   +'<small class="dampad">'+esc((igang?'började ':(r.status==='fel'?'misslyckades ':r.status==='klar'?'klar ':'osäkert utfall, '))+ckSedanText(igang?r.created_at:(r.updated_at||r.created_at)))+'</small>'
    +(igang?'<span class="ay-pagar-stapel" aria-hidden="true"><i></i></span>':'')+'</span></li>';
  };
  let ut=h;
@@ -200,34 +202,37 @@ function idagPagarHtml(rader,nu=Date.now()){
  return ut+'<p class="idag-lankar"><a href="#cockpit">Zeus live →</a></p></section>';
 }
 function idagMidnatt(nu=Date.now()){const d=new Date(nu);d.setHours(0,0,0,0);return d.getTime();}
+const IDAG_KOSTNAD_KLAR=new Set(['klar','fel']);
 function idagKostnad(rader,nu=Date.now()){
  const start=idagMidnatt(nu),per=new Map();
- let summa=0,utan=0,antal=0;
+ let summa=0,utan=0,antal=0,oklara=0,reserverat=0;
  for(const r of rader||[]){
   if(!r||r.status==='hoppad'||typeof r.provider!=='string')continue;
   const t=Date.parse(r.created_at);
   if(!Number.isFinite(t)||t<start)continue;
   antal++;
   const k=r.kostnad_sek===null||r.kostnad_sek===undefined||r.kostnad_sek===''?NaN:Number(r.kostnad_sek);
+  if(!IDAG_KOSTNAD_KLAR.has(r.status)){oklara++;if(Number.isFinite(k))reserverat+=k;continue;}
   if(!Number.isFinite(k)){utan++;continue;}
   summa+=k;per.set(r.provider,(per.get(r.provider)||0)+k);
  }
  // Når läsningen taket och den äldsta raden är från i dag kan fler anrop i dag finnas: summan är då ett golv.
  const sista=Array.isArray(rader)&&rader.length?Date.parse(rader[rader.length-1]?.created_at):NaN;
  const minst=Array.isArray(rader)&&rader.length>=IDAG_MODELL_GRANS&&(!Number.isFinite(sista)||sista>=start);
- return {summa,utan,antal,minst,per:[...per.entries()].map(([provider,sek])=>({provider,sek})).sort((a,b)=>b.sek-a.sek)};
+ return {summa,utan,antal,oklara,reserverat,minst,per:[...per.entries()].map(([provider,sek])=>({provider,sek})).sort((a,b)=>b.sek-a.sek)};
 }
 function idagKostnadHtml(rader,nu=Date.now()){
  const h='<section class="kort idag-del ay-sidokort" id="idagKostnad" aria-labelledby="idagKostnadRubrik"><h2 id="idagKostnadRubrik">Kostnad i dag</h2>';
  if(rader===null)return h+'<p class="dampad" role="status">Växelns anropslogg kunde inte läsas, så dagens kostnad är okänd.</p></section>';
  const k=idagKostnad(rader,nu);
- let ut=h+'<p class="ay-kostnad-summa"><b>'+(k.minst?'minst ':'')+esc(kr(k.summa))+'</b><small class="dampad">för AI-anrop sedan midnatt ('+esc(String(k.antal))+' anrop)</small></p>';
+ let ut=h+'<p class="ay-kostnad-summa"><b>'+(k.minst?'minst ':'')+esc(kr(k.summa))+'</b><small class="dampad">för avslutade AI-anrop sedan midnatt ('+esc(String(k.antal-k.oklara))+' anrop)</small></p>';
  if(k.per.length){
   const max=Math.max(...k.per.map(x=>x.sek),0);
   ut+='<ul class="ay-kostnad-lista">'+k.per.map(x=>'<li style="--nod:'+ckFarg(x.provider)+'"><span>'+esc(idagModellNamn(x.provider))+'</span><b>'+esc(kr(x.sek))+'</b>'
    +'<span class="ay-kostnad-stapel" aria-hidden="true"><i style="width:'+(max>0?Math.max(2,Math.round(100*x.sek/max)):2)+'%"></i></span></li>').join('')+'</ul>';
  }else if(!k.antal)ut+='<p class="dampad">Inga anrop sedan midnatt.</p>';
- if(k.utan)ut+='<p class="dampad">'+esc(String(k.utan))+' anrop har ingen kostnad ännu och räknas inte.</p>';
+ if(k.oklara)ut+='<p class="dampad">'+esc(String(k.oklara))+(k.oklara===1?' anrop är inte avslutat':' anrop är inte avslutade')+' och räknas inte ('+esc(kr(k.reserverat))+' reserverat).</p>';
+ if(k.utan)ut+='<p class="dampad">'+esc(String(k.utan))+' avslutade anrop saknar kostnad och räknas inte.</p>';
  if(k.minst)ut+='<p class="dampad">Fler anrop i dag än de '+esc(String(IDAG_MODELL_GRANS))+' som lästes, så summan är ett golv.</p>';
  return ut+'<p class="idag-lankar"><a href="#ekonomi">Öppna ekonomi →</a></p></section>';
 }
@@ -246,8 +251,8 @@ async function vyIdag(){
   // Arbetsytan steg 3 (Tobias 2026-12-14, mockupen): inkorgen och det som händer överst, modellerna med puls, projekten
   // som kort och Zeus hälsa sist.
   +'<div class="ay-rad">'+idagBeslutHtml(kalla,b)+idagHanderHtml(hander)+'</div>'
-  // Kartan med Pågår nu och Kostnad i dag bredvid (mockup v7).
-  +'<div class="ay-rad ay-rad-karta">'+idagModellerHtml(modeller)+'<div class="ay-sida">'+idagPagarHtml(modeller)+idagKostnadHtml(modeller)+'</div></div>'
+  // Kartan med Pågår nu och Kostnad i dag bredvid (mockup v7); under kartan när fler än fyra modeller behöver hela bredden.
+  +'<div class="ay-rad ay-rad-karta'+(Array.isArray(modeller)&&idagModeller(modeller).length>IDAG_KARTA_GLES?' ay-rad-under':'')+'">'+idagModellerHtml(modeller)+'<div class="ay-sida">'+idagPagarHtml(modeller)+idagKostnadHtml(modeller)+'</div></div>'
   +idagProjektHtml(kalla)+idagHalsaHtml(kalla,b)+'</div>';
  produktFyll();
 }

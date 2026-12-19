@@ -1,6 +1,8 @@
 // Kommandobryggan v3: Idag, korten "Pågår nu" och "Kostnad i dag" bredvid kartan (66-idag.js, Tobias 2026-12-19
 // "vad kan vi göra mer för att det skall bli likt PandaOS?", mockup v7). Bara verkliga värden ur Växelns anropslogg:
-// pågående = reserverat anrop yngre än 15 min; kostnad = summan av kostnad_sek sedan midnatt. Okänt visas som okänt,
+// pågående = reserverat anrop yngre än 15 min; kostnad = summan av kostnad_sek för avslutade anrop (klar, fel) sedan
+// midnatt i webbläsarens lokala tid (provet sätter svensk tid). Växeln skriver reservationens maxbelopp redan vid
+// reservationen, så reserverade och osäkra rader har en kostnad som inte är verklig och räknas för sig. Okänt visas som okänt,
 // aldrig 0 kr, och når läsningen taket blir summan ett golv ("minst").
 process.env.TZ = 'Europe/Stockholm';
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
@@ -40,6 +42,9 @@ assert.match(ph, /<b>OpenAI kodar \(liten ändring\)<\/b>/);
 assert.strictEqual((ph.match(/ay-pagar-stapel/g) || []).length, 1, 'stapel bara på det som pågår');
 assert.match(ph, /Senast gjort/);
 assert.match(ctx.pagarHtml([rad('openai', 'klar', 20, 0.5)], NU), /Inget anrop pågår just nu/);
+const osaker = ctx.pagarHtml([rad('openai', 'osaker', 20, 2)], NU);
+assert.match(osaker, /osäkert utfall, /, 'osaker visas inte som klar');
+assert.doesNotMatch(osaker, />klar /);
 assert.match(ctx.pagarHtml(null, NU), /kunde inte läsas, så det som pågår är okänt/, 'okänt när loggen inte går att läsa');
 assert.match(ctx.pagarHtml([rad('x<b>', 'reserverad', 1, null, '<i>')], NU), /<b>x&lt;b&gt; &lt;i&gt;<\/b>/, 'texten escapas');
 
@@ -48,20 +53,26 @@ const k = ctx.kostnad([
   rad('anthropic', 'klar', 10, 1.25),
   rad('anthropic', 'klar', 60, '0.75'),
   rad('openai', 'klar', 30, 0.5),
-  rad('openai', 'reserverad', 1, null),
+  rad('openai', 'reserverad', 1, 3.4),        // reservationens maxbelopp: ingen verklig kostnad
+  rad('anthropic', 'osaker', 20, 2),          // osäkert utfall: behåller reservationen
+  rad('openai', 'fel', 40, 0.25),             // misslyckat anrop debiteras
+  rad('openai', 'klar', 45, 'abc'),           // trasigt värde: räknas inte, inte som 0
   rad('deepseek', 'hoppad', 5, 9),            // hoppad räknas inte
   rad('openai', 'klar', 11 * 60 + 30, 4),     // 00:30 i dag: räknas
   rad('openai', 'klar', 12 * 60 + 30, 100),   // 23:30 i går: räknas inte
 ], NU);
-assert.strictEqual(k.summa, 6.5, '1,25 + 0,75 + 0,5 + 4');
-assert.strictEqual(k.antal, 5);
+assert.strictEqual(k.summa, 6.75, '1,25 + 0,75 + 0,5 + 0,25 + 4; reserverat och osäkert räknas inte');
+assert.strictEqual(k.antal, 8);
+assert.strictEqual(k.oklara, 2);
+assert.strictEqual(k.reserverat, 5.4, '3,4 + 2');
 assert.strictEqual(k.utan, 1);
 assert.strictEqual(k.minst, false);
-assert.strictEqual(JSON.stringify(k.per.map(x => [x.provider, x.sek])), JSON.stringify([['openai', 4.5], ['anthropic', 2]]));
+assert.strictEqual(JSON.stringify(k.per.map(x => [x.provider, x.sek])), JSON.stringify([['openai', 4.75], ['anthropic', 2]]));
 
-const kh = ctx.kostnadHtml([rad('anthropic', 'klar', 10, 1.25), rad('openai', 'reserverad', 1, null)], NU);
-assert.match(kh, /<b>1,25 kr<\/b>/);
-assert.match(kh, /1 anrop har ingen kostnad ännu/);
+const kh = ctx.kostnadHtml([rad('anthropic', 'klar', 10, 1.25), rad('openai', 'reserverad', 1, 3.4)], NU);
+assert.match(kh, /<b>1,25 kr<\/b>/, 'reservationens 3,40 kr ingår inte i summan');
+assert.match(kh, /\(1 anrop\)/);
+assert.match(kh, /1 anrop är inte avslutat och räknas inte \(3,40 kr reserverat\)/);
 assert.match(kh, /href="#ekonomi"/);
 assert.match(ctx.kostnadHtml(null, NU), /dagens kostnad är okänd/, 'okänt, aldrig 0 kr');
 assert.doesNotMatch(ctx.kostnadHtml(null, NU), /0 kr/);
