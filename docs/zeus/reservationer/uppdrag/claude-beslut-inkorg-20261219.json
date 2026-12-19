@@ -1,0 +1,18 @@
+{
+  "id": "claude-beslut-inkorg-20261219",
+  "vad": "Kommandobryggan: Beslut som inkorg. En kort lista till vänster med alla frågor i köns ordning pekar ut korten till höger (markerar och tar fram kortet). Korten, svaren och spärrarna i svaraBeslut är oförändrade; inget kort döljs.",
+  "kedjesteg": "Tobias 2026-12-19 06:30 \"ja till din plan, kör\" och 17:12 \"Kör\" (steg 3)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "sites-admin/v3/src/js/41-beslut.js (beslutIndexHtml, gaTillBeslut, ritaBeslut, klickhanteraren, vald-klass i beslutKort), sites-admin/v3/src/css/12-arbetsyta.css, sites-admin/test-v3-beslut-inkorg.cjs (ny), sites-admin/test-v3-beslut-kort.cjs (en require-rad), sites-admin/v3/index.html (byggd), denna fil och claude-agenter-20261219.json (status klar).",
+  "klart": "PR mergad och Beslut visar listan bredvid korten på bred skärm.",
+  "beroenden": [
+    "claude-agenter-20261219"
+  ],
+  "kraver_tobias": "Nej: ingen migration, ingen styrfil.",
+  "lage": "byggs 2026-12-19",
+  "gren": "claude/project-thread-4ph3w6",
+  "pr": null
+}
