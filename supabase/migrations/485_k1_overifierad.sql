@@ -21,7 +21,7 @@
 -- Originalkällorna sparas i zeus_kalla_485 och återställs av supabase/rollback/485_k1_overifierad.sql, som måste köras
 -- före 466:s återställning. Nytt: zeus_forslagsrad_ok_485(jsonb), zeus_namnkontroll_aktiv_485() och
 -- zeus_selftest_k1_overifierad_485() (security definer, ingen API-roll), tabellen zeus_kalla_485 (RLS, ingen policy).
--- Inga rader ändras vid installationen. Prov: zeus_selftest_k1_overifierad_485 (12 delar) och tests/db/k1_485.sh.
+-- Inga rader ändras vid installationen. Prov: zeus_selftest_k1_overifierad_485 (12 delar) och tests/db/k1_overifierad_485.sql.
 
 do $sparr485$
 begin
@@ -94,7 +94,7 @@ begin
      $a$'"kostnad_sek": 100, "tid_dagar": 5}, "fragor"$a$,
      $b$'"alternativ": [{"text": "ett annat sätt att lösa behovet", "skillnad": "hur förslaget skiljer sig", '
     || '"kalla": "overifierad", "datum": "ÅÅÅÅ-MM-DD"}], "antaganden": [{"text": "det du antar", '
-    || '"kalla": "https-adress ur underlaget eller overifierad", "datum": "ÅÅÅÅ-MM-DD"}], '
+    || '"kalla": "overifierad", "datum": "ÅÅÅÅ-MM-DD"}], '
     || '"farskhet": "hur gammal datan får vara jämfört med löftet", '
     || '"kostnad_sek": 100, "tid_dagar": 5}, "fragor"$b$)
   ) v(nr, fn, a, b) group by fn loop
