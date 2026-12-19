@@ -90,13 +90,14 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   await api.lasAgarlage({ tvinga: true });
 
   // 1. Roten öppnar Idag. Arbetsytan steg 3 (Tobias 2026-12-14, mockupen): Beslut och Händer nu överst, modellerna med
-  // puls, projekten och Zeus hälsa sist. Inga andra delar.
+  // puls (med Pågår nu och Kostnad i dag bredvid, Tobias 2026-12-19 "likt PandaOS"), projekten och Zeus hälsa sist.
+  // Inga andra delar.
   assert.equal(api.parse('').rutt.id, 'idag');
   api.satRutt(api.rutt.idag); await api.idag();
   const idag = nbsp(nod('vy').innerHTML);
-  const delar = [...idag.matchAll(/<section class="kort idag-del" id="(\w+)"[^>]*>(?:<div class="ay-karta-huvud">)?<h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[2]);
-  assert.deepEqual(delar, ['Beslut', 'Händer nu', 'Modellerna just nu', 'Projekt', 'Zeus'], 'startsidans delar i mockupens ordning: ' + delar);
-  assert.equal((idag.match(/<section /g) || []).length - (idag.match(/<section class="kort idag-del"/g) || []).length, 0, 'inga andra delar på startsidan');
+  const delar = [...idag.matchAll(/<section class="kort idag-del(?: ay-sidokort)?" id="(\w+)"[^>]*>(?:<div class="ay-karta-huvud">)?<h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[2]);
+  assert.deepEqual(delar, ['Beslut', 'Händer nu', 'Modellerna just nu', 'Pågår nu', 'Kostnad i dag', 'Projekt', 'Zeus'], 'startsidans delar i mockupens ordning: ' + delar);
+  assert.equal((idag.match(/<section /g) || []).length - (idag.match(/<section class="kort idag-del(?: ay-sidokort)?"/g) || []).length, 0, 'inga andra delar på startsidan');
   assert(idag.includes('<span class="num">5</span> beslut väntar på dig'), 'Beslut: källans antal');
   assert(idag.includes('href="#projektsida/' + P + '"') && idag.includes('Station 5 av 5 · Mål · Fas Validering (1)') && idag.includes('Motsägelse i data'), 'Projekt: station, fas och motsägelse ur källan');
   assert(idag.includes('<b>Felkön</b> <span class="num">90</span>') && idag.includes('vilar eller okänd puls') && !/1 jan/.test(idag), 'Hälsa: felkön och pulsen ur källan');

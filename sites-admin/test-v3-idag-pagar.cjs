@@ -1,0 +1,78 @@
+// Kommandobryggan v3: Idag, korten "Pågår nu" och "Kostnad i dag" bredvid kartan (66-idag.js, Tobias 2026-12-19
+// "vad kan vi göra mer för att det skall bli likt PandaOS?", mockup v7). Bara verkliga värden ur Växelns anropslogg:
+// pågående = reserverat anrop yngre än 15 min; kostnad = summan av kostnad_sek sedan midnatt. Okänt visas som okänt,
+// aldrig 0 kr, och når läsningen taket blir summan ett golv ("minst").
+process.env.TZ = 'Europe/Stockholm';
+const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
+const html = fs.readFileSync(path.join(__dirname, 'v3/index.html'), 'utf8');
+const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
+  .replace(/^import \{ createClient \} from .*$/m, '');
+const el = () => ({ addEventListener() {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, querySelector: () => null, querySelectorAll: () => [] });
+const ctx = { createClient: () => ({ auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: () => ({}), rpc: async () => ({}) }),
+  document: { getElementById: el, addEventListener() {}, hidden: false, title: '', activeElement: null, body: { appendChild() {} }, createElement: () => ({ setAttribute() {}, classList: { add() {} } }), querySelectorAll: () => [] },
+  window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: () => true, fetch: async () => ({ ok: false }),
+  URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
+vm.createContext(ctx);
+vm.runInContext(kod + ';this.pagar=idagPagar;this.pagarHtml=idagPagarHtml;this.kostnad=idagKostnad;this.kostnadHtml=idagKostnadHtml;', ctx);
+
+// 12:00 svensk tid; midnatt = 23:00Z dagen före.
+const NU = Date.parse('2026-12-19T11:00:00Z');
+const iso = minFore => new Date(NU - minFore * 60000).toISOString();
+const rad = (provider, status, minFore, kostnad_sek = null, klass = 'skriva') => ({ provider, model: 'm', klass, status, kostnad_sek, created_at: iso(minFore), updated_at: iso(minFore) });
+
+// 1. Pågår nu: bara reserverade anrop yngre än 15 min, äldst först. hoppad och gamla reservationer räknas inte.
+const p = ctx.pagar([
+  rad('anthropic', 'reserverad', 2, null, 'granska'),
+  rad('openai', 'reserverad', 9, null, 'koda-liten'),
+  rad('deepseek', 'reserverad', 40),   // för gammal
+  rad('moonshot', 'hoppad', 1),        // inget arbete
+  rad('openai', 'klar', 20, 0.5),
+  rad('anthropic', 'fel', 30, 0.01),
+  rad('anthropic', 'klar', 50, 0.2),
+  rad('anthropic', 'klar', 70, 0.2),
+], NU);
+assert.strictEqual(JSON.stringify(p.pagar.map(r => r.provider)), JSON.stringify(['openai', 'anthropic']), 'pågående, äldst först');
+assert.strictEqual(JSON.stringify(p.senast.map(r => r.status)), JSON.stringify(['klar', 'fel', 'klar']), 'senast gjort: tre senaste avslutade, utan hoppad och reserverade');
+
+const ph = ctx.pagarHtml([rad('anthropic', 'reserverad', 2, null, 'granska'), rad('openai', 'klar', 20, 0.5, 'koda-liten')], NU);
+assert.match(ph, /<b>Claude granskar<\/b>/, 'modell och uppgift i klartext');
+assert.match(ph, /<b>OpenAI kodar \(liten ändring\)<\/b>/);
+assert.strictEqual((ph.match(/ay-pagar-stapel/g) || []).length, 1, 'stapel bara på det som pågår');
+assert.match(ph, /Senast gjort/);
+assert.match(ctx.pagarHtml([rad('openai', 'klar', 20, 0.5)], NU), /Inget anrop pågår just nu/);
+assert.match(ctx.pagarHtml(null, NU), /kunde inte läsas, så det som pågår är okänt/, 'okänt när loggen inte går att läsa');
+assert.match(ctx.pagarHtml([rad('x<b>', 'reserverad', 1, null, '<i>')], NU), /<b>x&lt;b&gt; &lt;i&gt;<\/b>/, 'texten escapas');
+
+// 2. Kostnad i dag: summa sedan midnatt (svensk tid), per modell, utan hoppad. Anrop utan kostnad räknas inte men nämns.
+const k = ctx.kostnad([
+  rad('anthropic', 'klar', 10, 1.25),
+  rad('anthropic', 'klar', 60, '0.75'),
+  rad('openai', 'klar', 30, 0.5),
+  rad('openai', 'reserverad', 1, null),
+  rad('deepseek', 'hoppad', 5, 9),            // hoppad räknas inte
+  rad('openai', 'klar', 11 * 60 + 30, 4),     // 00:30 i dag: räknas
+  rad('openai', 'klar', 12 * 60 + 30, 100),   // 23:30 i går: räknas inte
+], NU);
+assert.strictEqual(k.summa, 6.5, '1,25 + 0,75 + 0,5 + 4');
+assert.strictEqual(k.antal, 5);
+assert.strictEqual(k.utan, 1);
+assert.strictEqual(k.minst, false);
+assert.strictEqual(JSON.stringify(k.per.map(x => [x.provider, x.sek])), JSON.stringify([['openai', 4.5], ['anthropic', 2]]));
+
+const kh = ctx.kostnadHtml([rad('anthropic', 'klar', 10, 1.25), rad('openai', 'reserverad', 1, null)], NU);
+assert.match(kh, /<b>1,25 kr<\/b>/);
+assert.match(kh, /1 anrop har ingen kostnad ännu/);
+assert.match(kh, /href="#ekonomi"/);
+assert.match(ctx.kostnadHtml(null, NU), /dagens kostnad är okänd/, 'okänt, aldrig 0 kr');
+assert.doesNotMatch(ctx.kostnadHtml(null, NU), /0 kr/);
+assert.match(ctx.kostnadHtml([], NU), /Inga anrop sedan midnatt/);
+
+// 3. Taket: 500 rader som alla är från i dag ger "minst".
+const full = Array.from({ length: 500 }, (_, i) => rad('openai', 'klar', i % 600, 0.01));
+const kf = ctx.kostnad(full, NU);
+assert.strictEqual(kf.minst, true);
+assert.match(ctx.kostnadHtml(full, NU), /<b>minst /);
+const fullIgar = full.concat([]); fullIgar[499] = rad('openai', 'klar', 13 * 60, 0.01);
+assert.strictEqual(ctx.kostnad(fullIgar, NU).minst, false, 'äldsta raden från i går: dagen är komplett');
+
+console.log('test-v3-idag-pagar: ok');
