@@ -1008,13 +1008,14 @@ Deno.serve(async (req: Request) => {
         kandAvrakning = `beräknad kostnad ${cost.toFixed(4)} kr, tokens in ${(usage.input_tokens ?? 0) +
           (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0)}, ut ${usage.output_tokens ?? 0}`;
         const flag = governanceFlag(svar.content);
-        // 18/12: ett svar som klipptes vid max_tokens direkt efter markören (ingen regel, inget belägg) är ingen
+        // 18/12 och 19/12: ett svar som klipptes vid max_tokens innan modellen hann skriva ett belägg är ingen
         // prövbar flagga. I en textklass utan eskaleringskrav bokförs det som ett formfel med egen orsak (utan
         // markören, så att 472 inte öppnar ett ägarärende) och nästa kandidat prövas. Granskning, kodning,
         // kontrollprov, las-stor och typat beslut eskalerar som förut: där får en flagga aldrig försvinna.
         if (flag && avklipptStyrflagga(flag, svar.stop_reason) &&
             !(recoveryProbe || lasStor || typat || styrflaggaEskalerar(r.klass))) {
-          lastError = `${route.model}: avklippt_styrflagga (svaret klipptes vid max_tokens före regel och belägg)`;
+          lastError = `${route.model}: avklippt_styrflagga (svaret klipptes vid max_tokens före belägget): ` +
+            flag.replace("[GOVERNANCE_FLAG]", "").replace(/governance_escalation/gi, "").trim().slice(0, 300);
           await finish(anropId, {
             status: "fel", kostnad_sek: cost, latency_ms: Date.now() - started,
             tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
