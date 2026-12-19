@@ -99,3 +99,10 @@ select set_config('zeus.drift_ja', '488 Tobias ja i supabase/migrations/DRIFT_JA
   "verified_by": "zeus-drift-godkand (körning och kontroll); Carneteg (ja i DRIFT_JA.json)"
 }
 ```
+
+## Efterkontroll (Claude, 2026-12-19 19:10 UTC, bara SELECT i G0)
+
+- `zeus_selftest_extern_budget_488()` ger 6/6 ok.
+- Tabellerna `zeus_extern_budget_488` och `zeus_extern_anrop_488` har 0 rader. Ingen tilldelning är utfärdad.
+- `md5(prosrc)` är `a3584fca…` för `zeus_manad_kostnad` och `d49e8f7b…` för `zeus_budget_reserverat`. Det är samma värden som återställningens lås.
+- Rättigheterna stämmer med migrationen. `budget_status`, `anrop_reservera` och `anrop_avrakna` får köras bara av service_role. `budget_skapa` och `budget_avsluta` får köras bara av authenticated och skyddas av ägarkontroll. `auth`, `kostnad` och `reserverat` saknar API-roll.
