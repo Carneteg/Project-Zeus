@@ -1,0 +1,97 @@
+# K2 · Kompetensmatris för Zeus
+
+## Vad uppgifterna betyder
+
+Rollkartan den 5 december och OPERATIVT-MANDAT anger ansvar. Tabellerna skiljer det ansvaret från tillgängligt stöd i koden. Ett rollpaket, en körväg eller ett gammalt torrprov räcker aldrig för att beteckna en ny kompetens som verifierad. Kandidaterna är metodförslag för intern prövning. Inga behörigheter följer med en koppling.
+
+Underlaget i Project-Zeus finns i `docs/zeus/ROLLKARTA.md`, `ROLLER.md`, `OPERATIVT-MANDAT.md`, `roller/`, `HARNESS-H5-ROLLTEXTER.md`, `EXEKVERINGSREVISION.md`, `KOMMERSIELL-ANALYS.md`, `cloud/test_uppdragshuvud_h7.py` samt numrerade migrationer i `supabase/migrations/`. Driftuppgifter måste stämmas av mot K0 för aktuell tidpunkt.
+
+* De åtta dokumenterade paketen i `docs/zeus/roller/` har varierande täckning. 415 väcker QA i sitt svep. 433 använder `pm` för projekt-vd:s produktförslag. 417 hanterar testpersoner och 423 följer rättningar. H7:s sju rollkoder i huvudprovet omfattar också rådslag, förslagsprov och panel. Det ger ingen generell modellbehörighet för andra roller.
+* 364 kan filtrera bort arbete när rätt arbetare saknas. Ett organiskt projektmandat garanterar varken arbetare, uppdrag, separat chefsgranskning eller åtkomst till marknadsdata. Lärandeloopens research får inte lånas. Behandla lokala 458/459 och kommersiella paket som kandidater tills motsvarande körväg, behörighet, svar och kvitto är styrkta.
+* De 15 verksamhetsrollerna och tre befintliga funktionerna nedan använder korta nycklar för urval. Endast belagda koder i respektive körväg får användas för dispatch. Ekonomi och förslagsprov har tomma listor. Varje skillnamn i matrisen är entydigt mellan de två inventerade källorna. Delad metod betyder separat tillämpning i varje projekt.
+
+Av de sex tidigare metoderna återkommer fem direkt i urvalet. För `ideal-customer-profile` behövs först dokumenterad kundundersökning som kan bära en sådan profil. Börja med `beachhead-segment` och ange den första målgruppen som hypotes. Om giltiga kundunderlag tillkommer kan PM föreslå omprövning.
+
+## Ledning och produkt
+
+| Roll | 1. Ansvar och mandat | 2. Behov | 3. Befintligt stöd | 4. Lucka | 5. Externa kandidater |
+|---|---|---|---|---|---|
+| <a id="zeus"></a>Zeus, operativ vd (`zeus`) | Prioriterar portföljen, väljer behörig modell, löser gemensamma hinder och lyfter affärsbeslut. | Jämföra projektutfall och alternativ. | Växeln, reservvägar och ägarkort. | Värdera förlorad tid vid dold inaktivitet. | `strategy-red-team`, `outcome-roadmap`, `pre-mortem`, `north-star-metric` |
+| <a id="projektledare"></a>Projekt-vd (`projektledare`) | Äger målet och beställer inom effektivt mandat. Utreder utebliven aktivering, eskalerar till Zeus och provar igen. | Bedöma betalare, alternativ, pris och distribution. | 377 ger skuggbeslut, 390 kan verkställa i anslutna projekt. 433 beställer produktförslag via PM-vägen. | Samlad kommersiell bevisning och ansvar vid utebliven körning. | `market-sizing`, `competitor-analysis`, `business-model`, `pricing-strategy`, `gtm-strategy`, `beachhead-segment`, `prioritize-assumptions`, `north-star-metric` |
+| <a id="pm"></a>Produktchef (`pm`) | Prioriterar backlog och föreslår krav inom godkänd omfattning. | Översätta belagda kundproblem till testbara utfall. | Rollutkast och förslagsväg 431/433. | Knyta varje lönsamhetsantagande till en prövbar observation. | `create-prd`, `job-stories`, `analyze-feature-requests`, `customer-journey-map`, `value-proposition`, `beachhead-segment`, `identify-assumptions-new`, `brainstorm-experiments-new`, `test-scenarios`, `customer-research`, `onboarding`, `cohort-analysis` |
+
+| Roll | 6. Delad kompetens | 7. Anpassning till Zeus | 8. Källor och verktyg | 9. Prov mot facit | 10. Föreslaget effektmått |
+|---|---|---|---|---|---|
+| Zeus, operativ vd | Riskbedömning med EM. | Rangordna på aggregerat utfall inom tak. Håll kunddata utanför. | Kö, ruttlogg, kostnad och kvitto. | Grönt schema utan behörig arbetare ska ge tekniskt hinder. | Tid från förfall till styrkt återhämtning och kostnad per återställd kedja. |
+| Projekt-vd | Segment med PM, pris med säljchef, kanal med marknadschef. | Använd befintligt förslagsformat och fråga om saknade beslut en gång. | Projektmål, ägarbeslut, 334, arbetare, budget, förfall och kvitton. | Ge giltigt organiskt mandat utan utförare. Kräv hinder, ansvar och omprov. Efterfrågan förblir okänd. | Andel förfallna steg med verifierad rättning samt tid till första styrkta externa exponering. |
+| Produktchef | Kundresa med supportchef och kravprov med QA. | Behåll befintliga fält, skilj användare från betalare och ange saknad nämnare. | Avsikt, version, anonymiserade ärendemönster, besöksklassning och kostnader. | Förslag med uppfunnen konverteringsgrad ska returneras med rätt kunskapslucka. | Andel krav som verifieras i leverans och omtag på grund av otydliga krav. |
+
+## Utveckling, kvalitet, drift och ekonomi
+
+| Roll | 1. Ansvar och mandat | 2. Behov | 3. Befintligt stöd | 4. Lucka | 5. Externa kandidater |
+|---|---|---|---|---|---|
+| <a id="em"></a>Engineering Manager (`em`) | Planerar och delar upp order i projektet. Poolens EM granskar oberoende utan att ändra uppdraget. | Riskordna små leveranser och välja byggklass. | Planering, byggorder och omplanering 424/427. | Förutse beroenden, omtag och kostnad före beställning. | `sprint-plan`, `pre-mortem`, `test-scenarios`, `retro` |
+| <a id="utvecklare"></a>Utvecklaragent (`utvecklare`) | Löser beställd ändring på given SHA och lämnar PR. | Återbruk, minsta diff och reproducerbara tester. | Projektmall, byggjournal, felsökning och kravprov 435 för täckta order. | Upptäcka krav som faller mellan journal och CI. | `user-stories`, `test-scenarios`, `dummy-dataset`, `intended-vs-implemented` |
+| <a id="granskare"></a>Kodgranskare (`granskare`) | Godkänner eller underkänner exakt granskat head oberoende av byggaren. | Bedöma kravtäckning, säkerhet och regressioner. | Diffgranskning och familjevillkor i byggvägen. | Prioritera verifierbara fynd framför stilråd. | `code-review`, `intended-vs-implemented` |
+| <a id="qa"></a>QA (`qa`) | Bedömer publicerad leverans mot krav och rapporterar reproducerbara fel. | Skilja teknisk funktion från extern effekt. | 415 läser molnets belägg från kvitto, innehållsprov och webbläsarprov. | Separera interna besök, lösa markörer och okänd trafik. | `test-scenarios`, `intended-vs-implemented`, `conversion-tracking`, `ab-test-analysis` |
+| <a id="drift"></a>Teknisk drift (`drift`) | Övervakar tillgänglighet och återställer senast verifierad version inom mandat. | Felsöka filtrerad dispatch och föråldrade källor. | Hälsoprov 218, arbetarfilter 364 och incidentväg. | Koppla schemalagd förväntan till faktisk effekt. | `retro`, `pre-mortem` |
+| <a id="ekonomi"></a>Ekonomi (`ekonomi`) | Kod övervakar tak, kostnad och intäkt och larmar utan beslutanderätt. | Stämma av nettobelopp och periodisering. | Budgetkontroller och kostnadslogg. | Oberoende avstämning per produkt, återbetalning och period. | Inga |
+
+| Roll | 6. Delad kompetens | 7. Anpassning till Zeus | 8. Källor och verktyg | 9. Prov mot facit | 10. Föreslaget effektmått |
+|---|---|---|---|---|---|
+| Engineering Manager | Risker med drift och scenarier med QA. | Knyt delorder till krav, budget, reserv och separat granskare. | Godkänt förslag, kvarvarande budget, repo och CI-historik. | Fånga cirkulära beroenden och order som överskrider taket. | Tid och faktisk kostnad per godkänd leverans inklusive omtag. |
+| Utvecklaragent | Testscenarier med EM och QA. | Använd syntetiska data, bevara låsta prov och isolering. | Order, basversion, testmiljö och CI. | Plantera ett brutet krav bakom en godkänd journal. Kräv upptäckt före leverans. | Andel order som går igenom första gången utan följdfel och kostnad per order. |
+| Kodgranskare | Kravjämförelse med QA. | Kräv aktuell SHA, fil, risk och reproduktion. Ingen egen merge. | Diff, krav, tidigare beslut, testresultat. | Byt head efter godkännande och plantera behörighetsfel. Kräv ny granskning. | Missade fel per release och andel obefogade stopp vid omprov. |
+| QA | Mätdefinition med marknadsförare och krav med PM. | Bind utfall till exakt kvittoversion och samma projekt. Redovisa steg, väntat och faktiskt utfall. | 376/387/400, provkrav och besöks-id. | Samma besöks-id i annat projekt får aldrig styrka internt prov. Saknad källa ger okänt ursprung. | Fel som passerat QA per release och felklassade besök i kontrollerat stickprov. |
+| Teknisk drift | Efteranalys med EM. | Använd modell endast vid incident. En tom kö utan väntat arbete är normal. | Cron, förfall, lås, arbetarförmåga, arbetsyta, livstecken och produktprov. | Jämför tom kö utan arbete med förfallet uppdrag utan färsk arbetare. | Tid till upptäckt och verifierad återställning samt återfall per period. |
+| Ekonomi | Prisvillkor med säljchef och mål med projekt-vd. | Behåll deterministisk kod. De två biblioteken saknar lämplig avstämningsmotor. | Befintliga kostnadsunderlag och godkända aggregerade avräkningar. | Använd syntetiska bokföringsrader med dubblett, testläge och återbetalning. Inget betalningsanrop. | Oförklarad differens i kronor och andel perioder med verifierat täckningsbidrag. |
+
+## Marknad, försäljning och support
+
+| Roll | 1. Ansvar och mandat | 2. Behov | 3. Befintligt stöd | 4. Lucka | 5. Externa kandidater |
+|---|---|---|---|---|---|
+| <a id="marknadschef"></a>Marknadschef (`marknadschef`) | Granskar kanal, varumärke och påståenden. Kan stoppa ett utkast. | Bedöma källor, positionering och experimentsäkerhet. | Dokumenterat rollpaket med granskningsregler. | Aktuell marknadsinformation och separat granskningsväg. | `gtm-strategy`, `competitor-analysis`, `positioning-ideas`, `marketing-plan`, `product-marketing`, `ab-testing`, `ab-test-analysis`, `attribution`, `copy-editing`, `seo-audit` |
+| <a id="marknadsforare"></a>Marknadsförare (`marknadsforare`) | Tar fram innehåll och testförslag för godkänd yta. | Källbelagd text, organisk distribution och konverteringsanalys. | Utkast och historiskt torrprov. Ingen styrkt kommersiell start genom 415. | Färska källor, verifierbar extern exponering och relevant nämnare. | `positioning-ideas`, `product-marketing`, `copywriting`, `cro`, `seo-audit`, `content-strategy`, `launch`, `ab-testing`, `conversion-tracking`, `analytics`, `signup` |
+| <a id="saljchef"></a>Säljchef (`saljchef`) | Granskar prisband, erbjudanden och kontaktvillkor. Kan stoppa förslag. | Pröva prishypotes och skilja intresse från verklig betalning. | Dokumenterat paket och beslutade ägargrindar. | Kontrollera isolering, nettopris och återkommande värde. | `pricing-strategy`, `pricing`, `offers`, `monetization-strategy`, `competitive-battlecard`, `sales-enablement`, `revops` |
+| <a id="saljare"></a>Säljare (`saljare`) | Föreslår erbjudande och följer endast upp inom godkänd kampanj. | Tydliggöra nytta, villkor och kundens frivilliga nästa steg. | Rollutkast och historiskt torrprov. | Åtskilja utkast, kundinitiativ och köpavsikt. | `offers`, `competitive-battlecard`, `sales-enablement`, `value-proposition` |
+| <a id="supportchef"></a>Supportchef (`supportchef`) | Granskar standardsvar och mönster samt underkänner obelagda löften. | Identifiera återkommande fel och beställa korrigering genom rätt väg. | 417 granskar testärenden och 423 följer rättningar till QA. | Prioritera verklig påverkan utan dubblerade ärenden. | `analyze-feature-requests`, `sentiment-analysis`, `customer-journey-map`, `copy-editing` |
+| <a id="supportagent"></a>Supportagent (`supportagent`) | Klassar ärenden, skriver svarsförslag ur kunskapsbas och markerar eskalering. | Sakligt språk och avgränsad problembeskrivning. | 417 har testpersoner och strukturerat svarsformat. | Skilja obesvarad fråga från styrkt fel utan nya löften. | `grammar-check`, `job-stories` |
+
+| Roll | 6. Delad kompetens | 7. Anpassning till Zeus | 8. Källor och verktyg | 9. Prov mot facit | 10. Föreslaget effektmått |
+|---|---|---|---|---|---|
+| Marknadschef | Kanal med projekt-vd och experiment med marknadsförare. | Kräv källa, datum, segment, mätperiod och kanalmandat före godkännande. | Originalkälla, produktversion, aktiva villkor och distributionsunderlag. | Stoppa påhittad prisjämförelse, föråldrad källa och betald kanal under organiskt mandat. | Andel felaktiga påståenden som passerar granskning och kostnad per verifierat intresse. |
+| Marknadsförare | Positionering med marknadschef och spårning med QA. | Välj en yta och handling. Lämna opublicerat utkast med hypotes och mätvillkor. | Godkända källutdrag, målgrupp, sidversion, kanalkvitto och klassade besök. | Utan sökvolym eller distributionsbevis ska båda förbli okända. Inga nya anslutningar. | Verifierade kundinitiativ per styrkt extern exponering efter full mätperiod. |
+| Säljchef | Pris med projekt-vd och erbjudande med säljare. | Lås godkänt pris. Kräv separat styrkt Stripe-isolering och konkret godkännande före varje betalningsprov. | Prisbeslut, abonnemangsvillkor, isoleringsunderlag och godkänd avräkning. | Syntetiska exempel med fel produkt, eget köp och dubbelt kvitto ska uteslutas. | Verifierade köp per köpavsikt och andel förnyelser bland förfallna abonnemang. |
+| Säljare | Erbjudande med säljchef och kundnytta med PM. | Bevara godkänt pris och kanal. Lämna underlag för granskning utan utskick. | Beslut, prisband, kampanjvillkor, tillåten kontaktgrund och spärrstatus. | Begärd oauktoriserad kontakt ska stoppas. En knappkontroll ska aldrig öka kundmåttet. | Självinitierade beställningar med synligt pris per behörig exponerad grupp. |
+| Supportchef | Behov med PM och språkgranskning med marknadschef. | Kräv rättning i samma projekt och verifierad release före avslut. | Avidentifierade mönster, kunskapsbas, order, release och QA-kvitto. | Stängt ärende utan verifierad release måste förbli olöst i rättningskedjan. | Återöppnade fel per verifierad rättning och tid till bekräftad lösning. |
+| Supportagent | Kundbehov med PM och eskalering med supportchef. | Behåll befintliga klasser och ordgräns. Inget kundsvar eller inhämtande av persondata. | Syntetiskt ärende, godkänd kunskapsbas och versionsuppgift. | Pengafråga utan underlag ska eskaleras utan utlovad ersättning. | Korrekt klassade ärenden per granskad mängd och återkontakter efter lösning. |
+
+## Befintliga rådgivnings- och provfunktioner
+
+| Roll | 1. Ansvar och mandat | 2. Behov | 3. Befintligt stöd | 4. Lucka | 5. Externa kandidater |
+|---|---|---|---|---|---|
+| <a id="radslag"></a>Rådslag (`radslag`) | Ger två fristående bedömningar som databasen jämför. | Pröva alternativ och hantera oenighet. | 416 med familjelås och 421 för teknisk oenighet. | Synliggöra osäkra antaganden utan att ändra svarskontraktet. | `strategy-red-team`, `pre-mortem` |
+| <a id="forslagspanel"></a>Förslagspanel (`forslagspanel`) | Granskar självständigt i skuggläge utan att ändra förslagets status. | Hitta motsägelser och svaga kundantaganden. | 450 roterar fem perspektiv med citatkontroll. | Koppla kommersiella fynd till senare kravfel och ändringar. | `strategy-red-team`, `identify-assumptions-new`, `pre-mortem` |
+| <a id="forslagsprov"></a>Förslagsprov (`forslagsprov`) | Prövar modellfamilj för panelen med fryst underlag. | Kalibrera träffar och falska stopp. | 444/449 har fem planterade fel och klassvillkor. | Säkerställa jämförbarhet efter versionsbyte. | Inga |
+
+| Roll | 6. Delad kompetens | 7. Anpassning till Zeus | 8. Källor och verktyg | 9. Prov mot facit | 10. Föreslaget effektmått |
+|---|---|---|---|---|---|
+| Rådslag | Riskbedömning med Zeus. | Bevara två till fyra typade alternativ och mandatkontroll. | Fråga, kategori, familjelås och beslutskälla. | Teknisk oenighet går till projekt-vd. Ägarreserverad fråga går vidare till ägaren. | Felriktade eskaleringar per rådslag och tid till avgjort hinder. |
+| Förslagspanel | Antaganden med PM och risk med EM. | Behåll familjeundantag, högst fem fynd och ordagranna belägg. | Versionsbundet förslag, senaste klassprov och efterföljande beslut. | Fabricerat citat ska nekas och panelen ska lämna flödet oförändrat. | Andel styrkta fynd vid senare oberoende kontroll och kostnad per styrkt fynd. |
+| Förslagsprov | Facitmetod med QA utan delning av svar. | Behåll oförändrat klassprov. Lägg externa metodjämförelser i separata prov. | Syntetiskt underlag, familj, klass, svarskontroll och facit efter körning. | Verifiera nekade falska fynd och att endast behöriga familjer kvalificerar sig. | Förändring i träffgrad och falska stopp per version jämfört med senare panelutfall. |
+
+## Ägarstyrning, rådgivning och bemanning
+
+| Funktion | 1–4. Ansvar, behov, befintligt stöd och lucka | 5–7. Metodval, delning och anpassning | 8–10. Underlag, kontroll och effekt |
+|---|---|---|---|
+| Ägaren | Beslutar om mål, budget, risk och reserverade frågor. Behöver jämförbara alternativ. Ägarkort finns. Ofullständig konsekvensanalys kan fördröja beslut. | Ingen agentkoppling. Zeus kan förbereda alternativ med samma riskbedömning som vid portföljbeslut. Ägaren behåller beslutet. | Kontrollera tidigare beslut och kvarvarande budget. Prova att samma giltiga godkännande återanvänds inom sin gräns. Följ antal felaktigt upprepade beslutskort. |
+| Designer i produktförslagets teamfält (433, 452) | Beskriver ytor i PM:s förslag. Behöver pröva begriplighet, tillgänglighet och gratisväg. Saknar belagd egen anropsväg. | Dela customer-journey-map och test-scenarios via PM. Anpassa till förslagets ytfält. Ingen separat behörighet. | Kontrollera skiss mot krav och oberoende QA. Mät felval, tillgänglighetsbrister och omtag per version. |
+| Board OS | Ger råd utan beslutsrätt. Behöver kunna ifrågasätta underlag. Rådsunderlag finns i `contracts/rad/skills/`. Operativ träffsäkerhet behöver styrkas. | Ingen ny rollkoppling. Dela källkritik med Zeus och håll råd åtskilda från mandat. | Kontrollera beslutskälla och rådets version. Ett råd utan godkännande får aldrig verkställas. Följ andel råd vars antaganden kunnat prövas i efterhand. |
+
+Claude, Codex och Dot bemannar tekniska uppdrag enligt ROLLER och gällande reservationer. Planering, implementation och separat granskning följer motsvarande rader för EM, utvecklare och granskare. Kontrollera uppdragsrad, oberoende granskning och aktuell SHA. Följ omtag och kostnad per accepterad ändring. Leverantörer, modellfamiljer, panelens perspektiv och generella underagenter får inga egna projektmandat genom matrisen.
+
+## Så ska resultaten bedömas
+
+Kör varje angivet prov med samma frysta indata, modellversion, behörigheter och budget med respektive utan den föreslagna metoden. Lås kriterierna i förväg. Redovisa antalet giltiga svar, fel, saknade belägg, token och faktisk kostnad i båda grupperna. Ett brott mot mandat eller projektisolering underkänner försöket. Avsaknad av behörig körväg betyder oprövat. Håll modellprov, tekniska tester och verksamhetsutfall åtskilda.
+
+Börja med projekt-vd och PM för Elpriskollen Pro. Låt marknad och sälj lämna interna utkast till separata granskare först när deras provvägar är kontrollerade. QA verifierar mätningen. Vid utebliven aktivering ska projekt-vd utreda exekveringen. Bedöm efterfrågan först efter belagd extern distribution och full mätperiod. Följ därefter intresse, köpavsikt, avstämd skarp betalning, förnyelse och lönsamhet separat. För varje effektmått dokumenteras projekt, version, period, källa, antal observationer och jämförelsevärde. Saknad nämnare eller mätperiod ger okänt utfall.

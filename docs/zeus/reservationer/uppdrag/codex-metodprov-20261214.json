@@ -1,0 +1,16 @@
+{
+  "id": "codex-metodprov-20261214",
+  "vad": "Prova ett rollbundet metodkort i taget och följ upp utfall lokalt",
+  "kedjesteg": "K6/K8",
+  "byggare": "codex",
+  "granskare": "fristående underagent OpenAI",
+  "reserv": "claude",
+  "status": "oppen",
+  "skrivomrade": "skills/zeus/metoder.json, cloud/kompetens.py, cloud/test_kompetens.py, scripts/kompetensrapport.py, docs/zeus/KOMPETENSBIBLIOTEK.md, docs/zeus/KOMPETENSPROV.md, docs/zeus/roller/README.md, egen reservation och överlämning",
+  "klart": "Granskad del på exakt version, utan driftsättning eller aktivering.",
+  "beroenden": "codex/metodimport-20261214",
+  "kraver_tobias": "C-lista, betalning, drift och externa aktiviteter enligt gällande beslut",
+  "lage": "Synkad med main 2026-12-19; felhantering rättad, 8 riktade prov gröna; fristående granskning och CI återstår",
+  "gren": "codex/metodprov-20261214",
+  "pr": 1588
+}

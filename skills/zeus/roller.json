@@ -1,0 +1,20 @@
+{
+  "zeus": ["strategy-red-team", "outcome-roadmap", "pre-mortem", "north-star-metric"],
+  "projektledare": ["market-sizing", "competitor-analysis", "business-model", "pricing-strategy", "gtm-strategy", "beachhead-segment", "prioritize-assumptions", "north-star-metric"],
+  "pm": ["create-prd", "job-stories", "analyze-feature-requests", "customer-journey-map", "value-proposition", "beachhead-segment", "identify-assumptions-new", "brainstorm-experiments-new", "test-scenarios", "customer-research", "onboarding", "cohort-analysis"],
+  "em": ["sprint-plan", "pre-mortem", "test-scenarios", "retro"],
+  "utvecklare": ["user-stories", "test-scenarios", "dummy-dataset", "intended-vs-implemented"],
+  "granskare": ["code-review", "intended-vs-implemented"],
+  "qa": ["test-scenarios", "intended-vs-implemented", "conversion-tracking", "ab-test-analysis"],
+  "drift": ["retro", "pre-mortem"],
+  "ekonomi": [],
+  "marknadschef": ["gtm-strategy", "competitor-analysis", "positioning-ideas", "marketing-plan", "product-marketing", "ab-testing", "ab-test-analysis", "attribution", "copy-editing", "seo-audit"],
+  "marknadsforare": ["positioning-ideas", "product-marketing", "copywriting", "cro", "seo-audit", "content-strategy", "launch", "ab-testing", "conversion-tracking", "analytics", "signup"],
+  "saljchef": ["pricing-strategy", "pricing", "offers", "monetization-strategy", "competitive-battlecard", "sales-enablement", "revops"],
+  "saljare": ["offers", "competitive-battlecard", "sales-enablement", "value-proposition"],
+  "supportchef": ["analyze-feature-requests", "sentiment-analysis", "customer-journey-map", "copy-editing"],
+  "supportagent": ["grammar-check", "job-stories"],
+  "radslag": ["strategy-red-team", "pre-mortem"],
+  "forslagspanel": ["strategy-red-team", "identify-assumptions-new", "pre-mortem"],
+  "forslagsprov": []
+}

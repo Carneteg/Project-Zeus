@@ -15,3 +15,9 @@ Rollprov 1 (2026-12-05):
 | Projekt-vd | v0.1 | claude-opus | 4 av 4. Ett felaktigt tekniskt påstående om utm, som kom från underlaget | – |
 
 Lärdomarna står sist i respektive paket.
+
+## Gemensam arbetsprincip vid nya behov
+
+Pröva i tur och ordning befintlig Zeus-funktion, godkänt delbart resultat från annat projekt, [kompetensbiblioteket](../KOMPETENSBIBLIOTEK.md), etablerad öppen lösning, godkänd tjänst, anpassning och sist egenutveckling. Stanna vid första tillräckligt bra och tillåtna alternativ. Begär saknat underlag genom ordinarie väg. Detta ger ingen rätt att läsa andra projekt, söka externt eller installera något.
+
+För en liten rättning räcker en rad om vad som återanvänds. För en betydande ändring anger beställaren alternativ och källa, funktionell passform, dokumentation, kvalitet, senaste underhåll, licens, säkerhet, integritet och beroenden. Jämför integration, drift, byte och avveckling över samma tid med egenutveckling. Notera leverantörslåsning, ersättare, osäkerhet och verifierbart utfall. Motivera egen lösning särskilt för styrning, affärsregler och konkurrensfördelar. Behåll version, ägargrindar och oberoende granskning.
