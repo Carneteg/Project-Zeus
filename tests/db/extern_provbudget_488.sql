@@ -4,9 +4,11 @@ do $$begin if exists(select from zeus_selftest_extern_budget_488() where not ok)
 -- Entire fixture is disposable, synthetic and never deployed.
 insert into board_projects values('00000000-0000-4000-8000-000000000488',null,'kommunradar');
 insert into zeus_projekt_import values('00000000-0000-4000-8000-000000000488','Carneteg/kommunradar');
+-- Freeze the request once: psql executes these statements in separate transactions.
+create temp table fixture_expiry488 as select now()+interval '1 hour' as expires_at;
 create function pg_temp.issue488(k text,amount numeric default 25) returns uuid language sql as $$
  select (public.zeus_extern_budget_skapa_488(k,'00000000-0000-4000-8000-000000000488',
- encode(sha256(convert_to(repeat('synthetic-token-',4),'UTF8')),'hex'),amount,now()+interval '1 hour','synthetic-model',1,2,
+ encode(sha256(convert_to(repeat('synthetic-token-',4),'UTF8')),'hex'),amount,(select expires_at from fixture_expiry488),'synthetic-model',1,2,
  'SYNTHETIC fixed budget prices, not real provider prices','SYNTHETIC OWNER APPROVAL FOR ISOLATED TESTS ONLY',array['simployer','framsikt'])->>'id')::uuid
 $$;
 create temp table fixture_grant488 as select pg_temp.issue488('synthetic-grant-488') id;
