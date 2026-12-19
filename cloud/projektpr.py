@@ -790,6 +790,10 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
             # K1 del 2: sidan har samma K1-brister som före merge. Kvittot förblir ofullständigt (publiceringsgrind),
             # men delen räknas inte som misslyckad för det.
             order['_k1_oforsamrad'] = True
+        elif not order['_k1_byggd'].get('godkand'):
+            # K1 del 2: bygget släpptes för gamla paketbrister men den publika sidan klarar hela K1 (byggets lokala
+            # läsning kan sakna det Vercel lägger till). Kvittot saknar publiceringsgrind; delen blev inte sämre.
+            order['_k1_oforsamrad'] = True
     adress_med_markor = f'{url}/?utm_source={LEVERANS_MARKOR}&utm_content={nyckel}'
     # 400: kraven ur projektets egna kriterier. En databas utan 400 (funktionen saknas) ger 376:s prov med priser.
     try:

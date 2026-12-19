@@ -108,6 +108,11 @@ class Leveranskvittot(unittest.TestCase):
         self.assertEqual(res['text'], 'K1 stoppar leveransen. säkerhetsheaders')
         self.assertFalse(pp.k1_bara_kvar(o, res))
 
+    def test_sidan_battre_an_bygget_stoppar_inte_delen(self):
+        o, res, _ = self.kor([], PAKET)  # bygget hade paketbrister, den publika sidan klarar hela K1
+        self.assertEqual(res['kvitto']['saknas'], ['publiceringsgrind'])
+        self.assertTrue(pp.k1_bara_kvar(o, res))
+
     def test_okant_fore_lage_stoppar_som_forut(self):
         o, res, _ = self.kor(PAKET, None)
         self.assertEqual(res['utfall'], 'publiceringsgrind')
