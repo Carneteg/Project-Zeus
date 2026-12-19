@@ -41,3 +41,4 @@ assert.match(ctx.trad(null, ctx.RUTT.idag, null), /Läser projekten/);
 assert.match(ctx.trad({ fel: true, projekt: [] }, ctx.RUTT.idag, null), /kunde inte läsas/);
 assert.match(ctx.trad({ fel: false, projekt: [] }, ctx.RUTT.idag, null), /Inga aktiva projekt/);
 console.log('test-v3-meny-trad: OK');
+require('./test-v3-skal.cjs');
