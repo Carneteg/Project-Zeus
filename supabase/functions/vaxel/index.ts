@@ -1015,7 +1015,7 @@ Deno.serve(async (req: Request) => {
         if (flag && avklipptStyrflagga(flag, svar.stop_reason) &&
             !(recoveryProbe || lasStor || typat || styrflaggaEskalerar(r.klass))) {
           lastError = `${route.model}: avklippt_styrflagga (svaret klipptes vid max_tokens före belägget): ` +
-            flag.replace("[GOVERNANCE_FLAG]", "").replace(/governance_escalation/gi, "").trim().slice(0, 300);
+            flag.replace(/\[GOVERNANCE_FLAG\]/gi, "").replace(/governance_escalation/gi, "").trim().slice(0, 300);
           await finish(anropId, {
             status: "fel", kostnad_sek: cost, latency_ms: Date.now() - started,
             tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),

@@ -185,7 +185,7 @@ Deno.test("avklippt styrflagga: vid max_tokens gäller flaggan bara med ett bel�
   assert(!avklipptStyrflagga(FLAGGA, "max_tokens"), "belägg med innehåll är en flagga");
   assert(!avklipptStyrflagga("[GOVERNANCE_FLAG]\n**Regel:** x\n**Belägget:** diffen rör Pant", "max_tokens"));
   assert(!avklipptStyrflagga("[GOVERNANCE_FLAG] Rule: x. Evidence: touches another project", "max_tokens"));
-  assert(!avklipptStyrflagga("[GOVERNANCE_FLAG] Regel: x. Bevis: budget 900 kr", "max_tokens"));
+  assert(!avklipptStyrflagga("[GOVERNANCE_FLAG] Regel: x. Bevis: uppgiften köper en tjänst", "max_tokens"));
   assert(!avklipptStyrflagga("[GOVERNANCE_FLAG]\n**BELÄGG:** köp utan tak", "max_tokens"), "versaler");
   assert(!avklipptStyrflagga(AVKLIPPT, "end_turn"), "ett avslutat svar är alltid en flagga");
   assert(!avklipptStyrflagga(AVKLIPPT_REGEL, "end_turn"));
@@ -226,6 +226,13 @@ Deno.test("avklippt styrflagga: textklass prövar nästa kandidat utan flaggmark
       assert(!fel.includes("[GOVERNANCE_FLAG]") && !fel.includes("governance_escalation"), fel);
     });
   }
+  await t.step("klassa: dubbel markör i avklippt flagga lämnar ingen markör i raden", async () => {
+    const u = await kor(handler, "klassa", AVKLIPPT_REGEL + " [GOVERNANCE_FLAG] [governance_flag] Governance_Escalation",
+      false, undefined, "max_tokens");
+    assert.equal(u.status, 200, JSON.stringify(u.body));
+    const fel = String(u.rader.find((r) => r.model === "claude-flagga" && r.status === "fel")!.fel);
+    assert(!fel.includes("[GOVERNANCE_FLAG]") && !fel.toLowerCase().includes("governance_escalation"), fel);
+  });
   await t.step("skriva: fullständig flagga vid max_tokens är fortfarande en flagga", async () => {
     const u = await kor(handler, "skriva", FLAGGA, false, undefined, "max_tokens");
     assert.equal(u.status, 200, JSON.stringify(u.body));
