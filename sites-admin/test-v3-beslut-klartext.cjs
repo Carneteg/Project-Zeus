@@ -161,4 +161,44 @@ const k335 = ctx.klar({ rubrik: 'Utredningen kan inte välja modell: Del 2 i Zeu
 assert.strictEqual(k335.rek, 'Fyll på krediterna hos leverantören, eller pausa leverantören. Ett ja ändrar ingenting av sig självt.');
 assert.match(k335.ja, /gör du i Kommandobryggan eller hos leverantören/);
 assert.ok(!/rätta det för hand|Zeus har fastnat/.test(k335.rek + k335.ja + k335.rubrik), 'ingen standardtext för riktning');
-console.log('test-v3-beslut-klartext: ok');
+// 6. Överlämningsvakten (476), Tobias 2026-12-19 om korten "Överlämning behöver ditt beslut": "det här säger mig inget alls".
+// Databasens kort säger bara "Ärende <id>"; PR, titel, skrivare och datum läses ur ärendet (verkliga rader ur G0, 18 dec).
+const O476 = (ref, extra) => ({ typ: 'ovrigt', fragat_av: 'zeus', kategori: 'riktning', bunt: 'overlamning476:' + ref, rubrik: 'Överlämning behöver ditt beslut',
+  forklaring: 'Ärende ' + ref, rekommendation: 'Prioritera manuell uppföljning.', vid_ja: 'Följ upp manuellt.', vid_nej: 'Arbetet väntar.', ...extra });
+const k1582 = ctx.klar({ rubrik: 'Överlämning behöver ditt beslut', beskrivning: 'Ärende ' + U(7) },
+  O476(U(7), { _overlamning: { pr: 1582, titel: 'Neka betalningsaktivering när projekt, konto och miljö inte är styrkta', rubrik: 'Följ upp PR utan rörelse',
+    gren: 'codex/stripe-aktiveringssparr-20261214', skrivare: 'codex', senast: '2026-12-16T06:30:12+00:00' } }));
+assert.strictEqual(k1582.typ, 'overlamning');
+assert.strictEqual(k1582.rubrik, 'Codex ändring står still: ”Neka betalningsaktivering när projekt, konto och miljö inte är styrkta”');
+assert.match(k1582.varfor, /^Codex lämnade över arbetet den 16 dec för kontroll, och ingen har rört det sedan dess/);
+assert.match(k1582.rek, /Svaret här startar ingenting/);
+// Granskningsfälla (41a): ja får inte lova mer än databasens "Följ upp manuellt." – inget startar.
+assert.match(k1582.ja, /Inget startar av sig självt/);
+assert.strictEqual(d(k1582)['PR-nummer'], '#1582');
+assert.strictEqual(d(k1582)['Ändringen på GitHub'], 'https://github.com/Carneteg/project-zeus/pull/1582');
+assert.strictEqual(d(k1582)['Gren'], 'codex/stripe-aktiveringssparr-20261214');
+assert.strictEqual(d(k1582)['Ärende'], U(7));
+const k1584 = ctx.klar({ rubrik: 'Överlämning behöver ditt beslut' }, O476(U(8), { _overlamning: { pr: 1584, titel: '458 · Pröva kundproblem och aktivering i produktförslag', skrivare: 'codex', senast: '2026-12-14T15:55:28+00:00' } }));
+assert.strictEqual(k1584.rubrik, 'Codex ändring står still: ”Pröva kundproblem och aktivering i produktförslag”');
+// Kunde ärendet inte läsas blir kortet ändå begripligt, och OM-varianten säger att kvittensen saknas.
+const utan = ctx.klar({ rubrik: 'OM har inte kvitterat överlämningen' }, O476(U(9), { rubrik: 'OM har inte kvitterat överlämningen' }));
+assert.strictEqual(utan.rubrik, 'En agents överlämning står still: ett arbete');
+assert.match(utan.varfor, /driftansvarig har inte bekräftat/);
+for (const k of [k1582, k1584, utan]) for (const f of ['rubrik', 'varfor', 'rek', 'ja', 'nej']) assert.ok(!JARGONG.test(k[f]), f + ': ' + k[f]);
+// 7. ktLasOverlamning läser ärendet och PR-titeln med ägarens klient och hänger dem på kortets rad.
+(async () => {
+  const tabeller = { zeus_arende: [{ id: U(7), rubrik: 'Följ upp PR utan rörelse', pr_nummer: 1582, gren_476: 'codex/x', skrivare_476: 'codex', senast_sedd_at: '2026-12-16T06:30:12+00:00' }],
+    zeus_agent_pr: [{ pr_nummer: 1582, titel: 'Neka betalningsaktivering' }] };
+  const fragor = [];
+  const ctx2 = { ...ctx, createClient: () => ({ ...ctx.createClient(), from: (t) => ({ select: (k) => ({ in: async (kol, v) => { fragor.push(t + ':' + kol); return { data: tabeller[t].filter((r) => v.includes(r[kol])), error: null }; } }) }) }) };
+  vm.createContext(ctx2);
+  vm.runInContext(kod + ';this.las=ktLasOverlamning;', ctx2);
+  const rader = [O476(U(7), { id: U(1) }), { id: U(2), bunt: 'utredning269:' + U(3) }];
+  await ctx2.las(rader);
+  assert.deepStrictEqual(fragor, ['zeus_arende:id', 'zeus_agent_pr:pr_nummer']);
+  assert.strictEqual(rader[0]._overlamning.titel, 'Neka betalningsaktivering');
+  assert.strictEqual(rader[0]._overlamning.pr, 1582);
+  assert.strictEqual(rader[1]._overlamning, undefined, 'andra kort rörs inte');
+  console.log('test-v3-beslut-klartext: ok');
+})().catch((e) => { console.error(e); process.exit(1); });
+

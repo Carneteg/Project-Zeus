@@ -3331,6 +3331,7 @@ const STANNA_ORSAK='Ägaren stannar efter denna del (beslutskön).';
 async function lasStannaIds(ko){
  const ids=ko.filter(r=>r.kalla==='agarbeslut').map(r=>r.id);
  const {rader,fel}=await lasAgarbeslutRaderFel(ids);
+ if(!fel)await ktLasOverlamning(rader);
  const lasta=new Set(fel?[]:rader.map(a=>a.id));
  const olast=new Set(ids.filter(id=>!lasta.has(id)));
  const ko2=new Map(ko.map(r=>[r.id,r]));
@@ -3670,7 +3671,7 @@ const KT_PR_PREFIX=[[/^(?:AGARBESLUT|Ägarbeslut|Styrfiler|Styrförtydligande)\b
 function ktPrTitel(t){
  let s=kt(t);
  for(const [re,ny] of KT_PR_PREFIX)if(re.test(s)){s=s.replace(re,ny);return ktStada(s.replace(/\s*\(\d{3}(?:[,\s–-]+\d{3})*\)\s*$/,''));}
- s=s.replace(/^(?:[A-ZÅÄÖ]{1,3}\d+[a-z]?|\d{3})(?:\s+steg\s+\d+)?\s*[:—–-]\s*/,'');
+ s=s.replace(/^(?:[A-ZÅÄÖ]{1,3}\d+[a-z]?|\d{3})(?:\s+steg\s+\d+)?\s*[:·—–-]\s*/,'');
  return ktStada(s.replace(/\s*\(\d{3}(?:[,\s–-]+\d{3})*\)\s*$/,''));
 }
 const ktKr=v=>{const n=Number(String(v).replace(',','.'));return Number.isFinite(n)?n.toLocaleString('sv-SE',{maximumFractionDigits:2})+' kr':v+' kr';};
@@ -3679,6 +3680,9 @@ function ktDetaljer(r,a){
  const ut=[],sett=new Set(),add=(l,v,href)=>{const k=l+'|'+v;if(v&&!sett.has(k)){sett.add(k);ut.push({l,v,href:href||''});}};
  const allt=[r&&r.rubrik,a&&a.rubrik,a&&a.forklaring,r&&r.beskrivning,a&&a.vid_ja,a&&a.vid_nej,a&&a.rekommendation,a&&a.bunt].map(kt).join('\n');
  if(a&&Number.isInteger(a.pr_nummer))add('PR-nummer','#'+a.pr_nummer);
+ const o=a&&a._overlamning;
+ if(o&&o.pr){add('PR-nummer','#'+o.pr);const u='https://github.com/Carneteg/project-zeus/pull/'+o.pr;add('Ändringen på GitHub',u,u);}
+ if(o&&o.gren)add('Gren',o.gren);
  for(const m of allt.matchAll(/(?:^|[^\w&])#(\d{2,5})\b/g))add('PR-nummer','#'+m[1]);
  for(const m of allt.matchAll(/(Ärende|Order|Uppdrag)\s+([0-9a-f]{8}-[0-9a-f-]{27})/gi))add(m[1][0].toUpperCase()+m[1].slice(1).toLowerCase(),m[2]);
  for(const m of allt.matchAll(/Exakt kodversion:\s*([0-9a-f]{7,40})/gi))add('Kodversion',m[1]);
@@ -3690,12 +3694,45 @@ function ktDetaljer(r,a){
  }
  return ut;
 }
+// Vem som skrev en överlämning (476:s skrivare_476).
+const KT_SKRIVARE={codex:['Codex','Codex'],claude:['Claude','Claudes'],om:['Driftansvarig','Driftansvariges']};
+// "14 dec" ur en tidsstämpel, eller tomt.
+function ktDag(t){const d=Date.parse(t||'');return Number.isFinite(d)?'den '+new Date(d).toLocaleDateString('sv-SE',{day:'numeric',month:'short',timeZone:'Europe/Stockholm'}).replace('.',''):'';}
+// 476:s kort pekar bara på ett ärende. Läs ärendets PR, gren, skrivare och senaste rörelse, och PR-titeln ur
+// zeus_agent_pr, med ägarens session (RLS is_admin). Går det inte att läsa blir kortet ändå begripligt, bara utan titel.
+async function ktLasOverlamning(rader){
+ const ref=new Map();
+ for(const a of rader||[]){const m=/^overlamning476:([0-9a-f-]{36})$/i.exec(kt(a&&a.bunt));if(m)ref.set(a.id,m[1]);}
+ if(!ref.size)return;
+ try{
+  const {data:ar,error}=await sb.from('zeus_arende').select('id,rubrik,pr_nummer,gren_476,skrivare_476,senast_sedd_at').in('id',[...new Set(ref.values())]);
+  if(error||!Array.isArray(ar))return;
+  const prs=[...new Set(ar.map(x=>x.pr_nummer).filter(Number.isInteger))];let titlar=new Map();
+  if(prs.length){const {data:pr}=await sb.from('zeus_agent_pr').select('pr_nummer,titel').in('pr_nummer',prs);if(Array.isArray(pr))titlar=new Map(pr.map(x=>[x.pr_nummer,x.titel]));}
+  const per=new Map(ar.map(x=>[x.id,x]));
+  for(const a of rader){const x=per.get(ref.get(a.id));if(x)a._overlamning={pr:Number.isInteger(x.pr_nummer)?x.pr_nummer:null,titel:kt(titlar.get(x.pr_nummer)),rubrik:kt(x.rubrik),gren:kt(x.gren_476),skrivare:kt(x.skrivare_476),senast:x.senast_sedd_at};}
+ }catch{/* kortet visas utan titel */}
+}
 // Varje korttyp: känns igen på bunt, fragat_av eller rubrik, och ger rubrik, varför, rekommendation, ja och nej.
 // Returnerar null när typen inte känns igen; då gäller den allmänna städningen.
 function ktTyp(r,a){
  const rub=kt(a&&a.rubrik)||kt(r.rubrik),bunt=kt(a&&a.bunt),av=kt(a&&a.fragat_av),fk=kt(a&&a.forklaring)||kt(r.beskrivning);
  const vj=kt(a&&a.vid_ja),vn=kt(a&&a.vid_nej),rek=kt(a&&a.rekommendation),p=ktProjekt(r);
  let m;
+ // Överlämningsvakten (476): en överlämnad PR eller uppgift har stått still, eller driftansvarig (OM) har inte kvitterat den.
+ // Databasens kort säger bara "Ärende <id>", så PR-titeln, vem som lämnade över och sedan när läses ur ärendet
+ // (ktLasOverlamning, ägarens session). Ingenting läser svaret: Ja och Nej stänger bara kortet.
+ if(bunt.startsWith('overlamning476:')){
+  const o=(a&&a._overlamning)||{},[vem,vems]=KT_SKRIVARE[o.skrivare]||['En agent','En agents'],sedan=ktDag(o.senast);
+  const vad=o.titel?'”'+ktKortTitel(ktPrTitel(o.titel))+'”':o.pr?'en ändring på GitHub':o.rubrik?'”'+ktKortTitel(o.rubrik)+'”':'ett arbete';
+  const om=/kvitterat|kvittens/i.test(rub);
+  return {typ:'overlamning',rubrik:vems+(o.pr?' ändring står still: ':' överlämning står still: ')+vad,
+   varfor:om?vem+' lämnade över arbetet'+(sedan?' '+sedan:'')+' för kontroll, men driftansvarig har inte bekräftat att den tagit emot det.'
+    :vem+' lämnade över arbetet'+(sedan?' '+sedan:'')+' för kontroll, och ingen har rört det sedan dess. Zeus vakt skickar därför frågan till dig.',
+   rek:'Läs ändringen (länken finns under Detaljer) och avgör om någon ska ta över den. Svaret här startar ingenting.',
+   ja:'Det sparas att arbetet ska följas upp för hand. Inget startar av sig självt: be Claude eller Codex ta upp det.',
+   nej:'Arbetet får vänta. Inget ändras och inget startar.'};
+ }
  // Skyddad merge (272/316/320/395): en ändring som bara får gå in med ägarens ja.
  if((m=/^Skyddad merge: #(\d+)\s+(.*)$/s.exec(rub))){
   const titel=ktPrTitel(m[2]),risk=(/riskklass\s+(\w+)/i.exec(fk)||[])[1]||'',regler=/^Zeus regler|^Tillstånd/.test(titel);
