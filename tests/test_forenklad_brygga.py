@@ -61,8 +61,8 @@ class ForenkladBryggaResor:
                 # Fas 2+3 (Tobias 2026-12-07): roten öppnar Idag i tre delar, och menyn har fyra val. Idag bär antalet
                 # beslut ur källan (okänt '?', dolt tills det lästs); Zeus förra startsida nås under Teknik.
                 p.wait_for_selector('#idagBeslut')
-                # Arbetsytan steg 3 (Tobias 2026-12-14, mockupen): Beslut och Händer nu överst, modellerna, projekten, Zeus.
-                self.assertEqual(p.locator('.idag-del h2').all_text_contents(), ['Beslut', 'Händer nu', 'Modellerna just nu', 'Projekt', 'Zeus'])
+                # Arbetsytan steg 3 (Tobias 2026-12-14, mockupen): Beslut och Händer nu överst, modellerna med Pågår nu och Kostnad i dag bredvid (2026-12-19), projekten, Zeus.
+                self.assertEqual(p.locator('.idag-del h2').all_text_contents(), ['Beslut', 'Händer nu', 'Modellerna just nu', 'Pågår nu', 'Kostnad i dag', 'Projekt', 'Zeus'])
                 self.assertEqual(p.locator('#idagHalsa h3').all_text_contents(), ['Zeus-notiser', 'Drift och hälsa'])
                 self.assertEqual(p.locator('#agarNotiser').count(), 0)
                 p.wait_for_function("document.querySelector('#vantarAntal')?.textContent==='2'")

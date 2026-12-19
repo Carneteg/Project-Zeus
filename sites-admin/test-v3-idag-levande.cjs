@@ -13,7 +13,7 @@ const ctx = { createClient: () => ({ auth: { getSession: async () => ({ data: { 
   window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: () => true, fetch: async () => ({ ok: false }),
   URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
 vm.createContext(ctx);
-vm.runInContext(kod + ';this.ofLage=ofLage;this.modeller=idagModeller;this.modellerHtml=idagModellerHtml;this.handerHtml=idagHanderHtml;', ctx);
+vm.runInContext(kod + ';this.ofLage=ofLage;this.modeller=idagModeller;this.modellerHtml=idagModellerHtml;this.handerHtml=idagHanderHtml;this.pos=idagKartaPos;', ctx);
 
 const NU = Date.parse('2026-12-14T12:00:00Z');
 const iso = minFore => new Date(NU - minFore * 60000).toISOString();
@@ -46,7 +46,7 @@ assert.strictEqual(ctx.modeller([null, { provider: 'x', status: 'klar', created_
 // 2. Html (räknar mot klockan nu): puls och läge per modell, "okänt" när loggen inte kunde läsas, tom lista med egen text.
 const radNu = (provider, status, minFore) => ({ provider, model: 'm', status, created_at: new Date(Date.now() - minFore * 60000).toISOString(), updated_at: new Date(Date.now() - minFore * 60000).toISOString() });
 const h = ctx.modellerHtml([radNu('anthropic', 'reserverad', 0), radNu('deepseek', 'klar', 60 * 5)]);
-assert.match(h, /<div class="ay-karta"/, 'modellerna som karta runt Zeus (mockup v7)');
+assert.match(h, /<div class="ay-karta ay-karta-(glest|tat)"/, 'modellerna som karta runt Zeus (mockup v7)');
 assert.match(h, /<li class="ay-nod" data-lage="arbetar"[^>]*><span class="ay-nod-cirkel"[^>]*><span class="ay-nod-puls"/, 'en modell som arbetar pulserar');
 assert.strictEqual((h.match(/class="ay-flod"/g) || []).length, 3, 'flöden bara från modellen som arbetar');
 assert.doesNotMatch(h.slice(h.indexOf('class="ay-nod" data-lage="vilar"')), /ay-nod-puls/, 'en vilande modell pulserar inte');
@@ -84,4 +84,17 @@ const fel = ctx.ofLage(['Vissa källor kunde inte läsas (x).'], [['kostnad', nu
 assert.match(fel, /<div class="of-varning" role="status"><ul><li>Vissa källor kunde inte läsas/, 'rollen på ett omslutande element, listan behåller sin semantik');
 assert.match(fel, /<strong>okänt<\/strong>/, 'okänt tal, aldrig 0');
 assert.match(ctx.ofLage(['x'], []), /of-varning/, 'standardvärdet visar varningen');
+// 3. Gränsen för listläget beror på antalet modeller (granskningen av #1664): högst fyra = glest (lista under 820 px
+// kartbredd), fler = tätt (lista under 1050 px). Två modeller ovan är glest; fem är tätt.
+assert.match(h, /class="ay-karta ay-karta-glest"/);
+const fem = ctx.modellerHtml(['anthropic', 'openai', 'deepseek', 'mistral', 'moonshot'].map(p => radNu(p, 'klar', 3)));
+assert.match(fem, /class="ay-karta ay-karta-tat"/);
+const css = html;
+assert.match(css, /@container \(max-width:1050px\)\{\n \.ay-karta\.ay-karta-tat\{/, 'tät karta blir lista under 1050 px');
+assert.match(css, /@container \(max-width:820px\)\{\n \.ay-karta\.ay-karta-glest\{/, 'gles karta blir lista under 820 px');
+// En gles karta står bredvid sidokorten och är smalare: sidonoderna står 17 % från mitten i stället för 28 %, så att
+// texten får plats (granskningen av #1664). Höger nod av fyra: x = 50 + 17; av fem (tät) ligger den första till höger på 28 %.
+assert.strictEqual(ctx.pos(1, 4).x, 67);
+assert.strictEqual(ctx.pos(3, 4).x, 33);
+assert.strictEqual(ctx.pos(1, 5).x, +(50 + 28 * Math.cos(-Math.PI / 2 + 2 * Math.PI / 5)).toFixed(2));
 console.log('test-v3-idag-levande: OK');

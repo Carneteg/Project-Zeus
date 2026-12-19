@@ -1,0 +1,16 @@
+{
+  "id": "claude-idag-pagar-kostnad-20261219",
+  "vad": "Kommandobryggan: Idag får korten Pågår nu (Växelns reserverade anrop, senast gjort) och Kostnad i dag (kostnad_sek sedan midnatt per modell) bredvid modellkartan, som i mockup v7. Med högst fyra modeller står korten bredvid kartan och kartan blir lista under 820 px kartbredd; med fler står korten under kartan och gränsen är 1050 px.",
+  "kedjesteg": "Tobias 2026-12-19 06:13 UTC: \"vad kan vi göra mer för att det skall bli likt PandaOS?\" (steg 1 av fem föreslagna)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "sites-admin/v3/src/js/66-idag.js (idagPagar*, idagKostnad*, vyIdag), sites-admin/v3/src/css/12-arbetsyta.css, sites-admin/test-v3-idag-pagar.cjs, sites-admin/test-v3-fas23.cjs, sites-admin/test-v3-idag-levande.cjs, tests/test_forenklad_brygga.py, .github/workflows/kontrakt.yml (en provrad), sites-admin/v3/index.html (byggd), denna fil och claude-idag-karta-20261218.json (status klar).",
+  "klart": "PR mergad och Idag visar Pågår nu och Kostnad i dag bredvid kartan.",
+  "beroenden": [],
+  "kraver_tobias": "Nej: ingen migration, ingen styrfil.",
+  "lage": "PR 1664 öppnad 2026-12-19",
+  "gren": "claude/project-thread-4ph3w6",
+  "pr": 1664
+}
