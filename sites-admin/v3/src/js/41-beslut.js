@@ -141,7 +141,7 @@ function gaTillBeslut(id){
  vy.querySelectorAll('.beslut-lista .beslut.vald').forEach(k=>k.classList.remove('vald'));
  kort.classList.add('vald');
  vy.querySelectorAll('[data-beslut-ga]').forEach(b=>{if(b.dataset.beslutGa===id)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');});
- kort.scrollIntoView?.({block:'start',behavior:'smooth'});
+ kort.scrollIntoView?.({block:'start',behavior:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
  const h=kort.querySelector('h2');if(h){h.setAttribute('tabindex','-1');h.focus?.({preventScroll:true});}
  return true;
 }

@@ -10,7 +10,7 @@ const ctx = { createClient: () => ({ auth: { getSession: async () => ({ data: { 
   window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: () => true, fetch: async () => ({ ok: false }),
   URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
 vm.createContext(ctx);
-vm.runInContext(kod + ';this.index=beslutIndexHtml;this.kort=beslutKort;this.valj=id=>{beslutValt=id;};', ctx);
+vm.runInContext(kod + ';this.index=beslutIndexHtml;this.kort=beslutKort;this.valj=id=>{beslutValt=id;};this.ga=gaTillBeslut;this.valt=()=>beslutValt;', ctx);
 
 const rad = (id, rubrik, niva, extra = {}) => ({ id, rubrik, niva, kalla: 'agarbeslut', skapad_at: '2026-12-19T10:00:00Z', prioritet: 'normal', ...extra });
 const a = rad('11111111-1111-4111-8111-111111111111', 'Merga kvitto 219', 'zeus');
@@ -37,5 +37,33 @@ assert.match(k, /class="beslut niva-zeus vald"/);
 assert.match(k, /data-svar="ja"/);
 assert.match(k, /data-svar="nej"/);
 assert.doesNotMatch(ctx.kort(b), / vald"/);
+
+// 4. Klicket i listan: rätt kort markeras och får fokus, rätt rad får aria-current; okänt id ändrar ingenting.
+const klasser = () => { const s = new Set(); return { add: c => s.add(c), remove: c => s.delete(c), has: c => s.has(c) }; };
+const h2 = () => ({ attr: {}, fokus: 0, setAttribute(k, v) { this.attr[k] = v; }, focus() { this.fokus++; } });
+const fKort = id => ({ dataset: { id }, classList: klasser(), rubrik: h2(), rullad: 0, scrollIntoView() { this.rullad++; }, querySelector(q) { return q === 'h2' ? this.rubrik : null; } });
+const fKnapp = id => ({ dataset: { beslutGa: id }, attr: {}, setAttribute(k, v) { this.attr[k] = v; }, removeAttribute(k) { delete this.attr[k]; } });
+const kortA = fKort(a.id), kortB = fKort(b.id), knappA = fKnapp(a.id), knappB = fKnapp(b.id);
+ctx.document.getElementById = id => id === 'vy' ? { querySelectorAll(q) {
+  if (q === '.beslut-lista .beslut') return [kortB, kortA];
+  if (q === '.beslut-lista .beslut.vald') return [kortB, kortA].filter(k => k.classList.has('vald'));
+  if (q === '[data-beslut-ga]') return [knappB, knappA];
+  return []; } } : el();
+ctx.valj(null);
+assert.strictEqual(ctx.ga('okänt-id'), false);
+assert.strictEqual(ctx.valt(), null, 'okänt id väljer inget');
+assert.strictEqual(ctx.ga(b.id), true);
+assert.ok(kortB.classList.has('vald') && !kortA.classList.has('vald'));
+assert.strictEqual(knappB.attr['aria-current'], 'true');
+assert.strictEqual(kortB.rubrik.fokus, 1, 'fokus till kortets rubrik');
+assert.strictEqual(kortB.rullad, 1);
+assert.strictEqual(ctx.ga(a.id), true);
+assert.ok(kortA.classList.has('vald') && !kortB.classList.has('vald'), 'det förra kortet tappar markeringen');
+assert.strictEqual(knappA.attr['aria-current'], 'true');
+assert.strictEqual(knappB.attr['aria-current'], undefined);
+assert.strictEqual(ctx.valt(), a.id);
+// 5. Klickhanteraren skickar listans klick till gaTillBeslut och inte till ett svar.
+const src = fs.readFileSync(path.join(__dirname, 'v3/src/js/41-beslut.js'), 'utf8');
+assert.match(src, /closest\?\.\('\[data-beslut-ga\]'\);if\(ga\)\{gaTillBeslut\(ga\.dataset\.beslutGa\);return;\}/);
 
 console.log('test-v3-beslut-inkorg: ok');
