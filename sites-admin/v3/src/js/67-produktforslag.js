@@ -117,6 +117,18 @@ function pfoPanelHtml(f,panel){
    return '<li><span class="pfo-allvar '+kl+'">'+esc(a)+'</span> '+esc(x.fraga)+'<br><span class="dampad">'+esc(PFO_TYP[x.typ]||x.typ)+' · avsnitt '+esc(x.avsnitt)
     +' · ”'+esc(x.citat)+'” · '+esc(x.provider)+'</span></li>';}).join('')+'</ul></details>';
 }
+// 485: antaganden och alternativ med källa, eller tydligt märkta som overifierade (pm har ingen webbsökning).
+function pfoUnderlagHtml(f){
+ const rad=x=>{const u=pfoHttps(x?.kalla);
+  return '<li>'+esc(pfoText(x?.text??x))+(x?.skillnad?'<span class="dampad"> · skillnad: '+esc(x.skillnad)+'</span>':'')
+   +(u?' <a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">källa</a>'+(x?.datum?'<span class="dampad"> '+esc(x.datum)+'</span>':'')
+     :' <strong class="pfo-overifierad">overifierat</strong>')+'</li>';};
+ const ant=pfoLista(f.antaganden),alt=pfoLista(f.alternativ);
+ if(!ant.length&&!alt.length)return '';
+ return (ant.length?'<h3>Antaganden</h3><ul class="pfo-underlag">'+ant.map(rad).join('')+'</ul>':'')
+  +(alt.length?'<h3>Alternativ</h3><ul class="pfo-underlag">'+alt.map(rad).join('')+'</ul>':'')
+  +(f.farskhet?'<p class="dampad">Färskhet: '+esc(f.farskhet)+'</p>':'');
+}
 function pfoForslagetHtml(f,panel){
  if(!f)return '<p class="tom">Inget förslag än.</p>';
  const kostnad=f.kostnad_sek!==null&&f.kostnad_sek!==undefined?kr(f.kostnad_sek):'–';
@@ -125,6 +137,7 @@ function pfoForslagetHtml(f,panel){
   +'<h3>Funktioner</h3><ol>'+pfoLista(f.funktioner).map(x=>'<li>'+esc(pfoText(x))+'</li>').join('')+'</ol>'
   +'<h3>Ingår inte</h3>'+(pfoLista(f.ingar_inte).length?'<ul>'+pfoLista(f.ingar_inte).map(x=>'<li>'+esc(pfoText(x))+'</li>').join('')+'</ul>':'<p class="dampad">Inget angivet.</p>')
   +'<h3>Klart och lönsamt när</h3><ol class="pfo-krav">'+pfoLista(f.krav).map(k=>'<li>'+esc(k?.text||'')+'<span class="dampad"> · mäts: '+esc(k?.matt||'–')+'</span></li>').join('')+'</ol>'
+  +pfoUnderlagHtml(f)
   +'<p class="dampad">Kostnad: '+esc(kostnad)+' · tid: '+esc(f.tid_dagar!==null&&f.tid_dagar!==undefined?f.tid_dagar+' dagar':'–')+'</p>'
   +pfoPanelHtml(f,panel);
 }

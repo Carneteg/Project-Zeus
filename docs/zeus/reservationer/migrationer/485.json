@@ -1,0 +1,8 @@
+{
+  "nummer": 485,
+  "agare": "claude",
+  "gren": "claude/k1-overifierad-485",
+  "pr": 1666,
+  "syfte": "K1 (466) stoppar alla produktförslag: källkravet godtar kalla overifierad när pm saknar webbsökning, rollpaketet visar radernas form, och Godkänn kräver namnprov bara när namnkontrollens roller finns (Tobias 2026-12-19, kort: \"Ja, tills tjänsten finns\"). Reserv åt Codex.",
+  "status": "reserverad"
+}
