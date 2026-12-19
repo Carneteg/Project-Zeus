@@ -175,6 +175,15 @@ module.exports=(async()=>{
  assert.match(x.vy.innerHTML,/Panelens fynd kunde inte läsas\. Läget är okänt, inte tomt/);
  x=setup({tabeller:{zeus_forslagspanel_fynd_450:[fynd({fraga:ond,citat:ond,avsnitt:ond,provider:ond,typ:ond,allvar:ond})]}});
  await vm.runInContext('vyProduktforslag',x.c)(pid);assert.doesNotMatch(x.vy.innerHTML,/<img src=x/);
- console.log('test-v3-produktforslag: ok (rendering, mockup bara https, frågesvar, beslut med exakt version, nekade fall, notiser, tillstånd, escaping, förslagspanelen)');
+ // 485: antaganden och alternativ visas, med källa som länk bara för https, annars märkta som overifierade; text escapas.
+ x=setup({tabeller:{zeus_produktforslag:[forslag({antaganden:[{text:'Kunder vill ha mejl',kalla:'overifierad'},{text:'Spotpris per timme',kalla:'https://example.se/pris',datum:'2026-12-18'},{text:ond,kalla:'javascript:alert(1)'}],alternativ:[{text:'Gratisvyn',skillnad:'Inget larm',kalla:'overifierad'}],farskhet:'Högst en timme gammal data.'})]}});
+ await vm.runInContext('vyProduktforslag',x.c)(pid);h=x.vy.innerHTML;
+ assert.match(h,/<h3>Antaganden<\/h3><ul class="pfo-underlag"><li>Kunder vill ha mejl <strong class="pfo-overifierad">overifierat<\/strong><\/li>/);
+ assert.match(h,/Spotpris per timme <a href="https:\/\/example\.se\/pris" target="_blank" rel="noopener noreferrer">källa<\/a><span class="dampad"> 2026-12-18<\/span>/);
+ assert.doesNotMatch(h,/javascript:/);assert.doesNotMatch(h,/<img src=x/);
+ assert.match(h,/<h3>Alternativ<\/h3><ul class="pfo-underlag"><li>Gratisvyn<span class="dampad"> · skillnad: Inget larm<\/span> <strong class="pfo-overifierad">overifierat<\/strong>/);
+ assert.match(h,/Färskhet: Högst en timme gammal data\./);
+ x=setup();await vm.runInContext('vyProduktforslag',x.c)(pid);assert.doesNotMatch(x.vy.innerHTML,/<h3>Antaganden<\/h3>/);
+ console.log('test-v3-produktforslag: ok (rendering, mockup bara https, frågesvar, beslut med exakt version, nekade fall, notiser, tillstånd, escaping, förslagspanelen, antaganden 485)');
 })();
 if(require.main===module)module.exports.catch(err=>{console.error(err);process.exitCode=1;});

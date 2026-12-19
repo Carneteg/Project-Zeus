@@ -69,6 +69,8 @@ EFTER["464"] = "456"
 # 466 låser 424:s planhinder och kontrollsummorna som 447, 456 och 464 flyttar.
 EFTER["466"] = "464"
 EFTER["481"] = "466"
+# 485 byter källor i 466 (förslagskravet) och 433:s rollpaket efter 452.
+EFTER["485"] = "481"
 EFTER["472"] = "464"
 EFTER["473"] = "472"
 EFTER["480"] = "473"
