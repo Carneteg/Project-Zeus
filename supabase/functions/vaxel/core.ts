@@ -69,7 +69,7 @@ export function avklipptStyrflagga(flag: string, stopReason: string | null | und
   // Natten 19/12 hann Haiku skriva en regel ("explicit_caps_are_absolute och purchases_remain…") men klipptes
   // före belägget, för en uppgift som varken rörde pengar eller köp. Textklassen prövar nästa kandidat, som
   // ser samma underlag och flaggar igen om avvikelsen är verklig.
-  const m = flag.match(/(?:belägg(?:et)?|belagg(?:et)?|bevis(?:et)?|underlag(?:et)?|evidence)\s*[*_]*\s*:\s*([\s\S]*)$/i);
+  const m = flag.match(/(?:belägg(?:et)?|belagg(?:et)?|bevis(?:et)?|underlag(?:et)?|evidence)[ \t]*[*_]*[ \t]*(?:[:\-–—]|\r?\n)\s*([\s\S]*)$/i);
   if (!m) return true;
   const rest = m[1]
     .replace(/\*\*|__|#+|[:*`\-–—]/g, " ")

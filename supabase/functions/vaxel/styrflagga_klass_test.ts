@@ -187,6 +187,11 @@ Deno.test("avklippt styrflagga: vid max_tokens gäller flaggan bara med ett bel�
   assert(!avklipptStyrflagga("[GOVERNANCE_FLAG] Rule: x. Evidence: touches another project", "max_tokens"));
   assert(!avklipptStyrflagga("[GOVERNANCE_FLAG] Regel: x. Bevis: uppgiften köper en tjänst", "max_tokens"));
   assert(!avklipptStyrflagga("[GOVERNANCE_FLAG]\n**BELÄGG:** köp utan tak", "max_tokens"), "versaler");
+  assert(!avklipptStyrflagga("[GOVERNANCE_FLAG]\n**Belägg**\nDet här rör Pant", "max_tokens"), "rubrik och ny rad");
+  assert(!avklipptStyrflagga("[GOVERNANCE_FLAG]\n**Belägg** - Det här rör Pant", "max_tokens"), "bindestreck");
+  assert(!avklipptStyrflagga("[GOVERNANCE_FLAG]\n**Belägg** – Det här rör Pant", "max_tokens"), "tankstreck");
+  assert(avklipptStyrflagga("[GOVERNANCE_FLAG]\n**Regel:** x\n**Belägg**\n", "max_tokens"), "tom rubrik med ny rad");
+  assert(avklipptStyrflagga("[GOVERNANCE_FLAG] Regel: x. Underlagsfel och bevisligen", "max_tokens"), "ord som bara börjar likt");
   assert(!avklipptStyrflagga(AVKLIPPT, "end_turn"), "ett avslutat svar är alltid en flagga");
   assert(!avklipptStyrflagga(AVKLIPPT_REGEL, "end_turn"));
   assert(!avklipptStyrflagga(AVKLIPPT, null));
