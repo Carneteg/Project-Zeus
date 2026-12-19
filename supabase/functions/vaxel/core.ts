@@ -65,9 +65,15 @@ export function injectGovernance(r: VaxelRequest): VaxelRequest {
  * Har modellen hunnit skriva ett enda ord av regeln räknas flaggan som vanligt. */
 export function avklipptStyrflagga(flag: string, stopReason: string | null | undefined): boolean {
   if (stopReason !== "max_tokens") return false;
-  const rest = flag.replace(/^\s*\[GOVERNANCE_FLAG\]/, "")
-    .replace(/\*\*|__|#+|[:*\-–—]/g, " ")
-    .replace(/\b(regeln?|belägget|belägg|belagget|belagg|rekommendationen|rekommendation|rekommenderad eskalering|eskaleringen|eskalering)\b/gi, " ")
+  // 19/12: en flagga som klipptes vid max_tokens gäller bara om modellen hann skriva ett belägg med innehåll.
+  // Natten 19/12 hann Haiku skriva en regel ("explicit_caps_are_absolute och purchases_remain…") men klipptes
+  // före belägget, för en uppgift som varken rörde pengar eller köp. Textklassen prövar nästa kandidat, som
+  // ser samma underlag och flaggar igen om avvikelsen är verklig.
+  const m = flag.match(/(?:belägg(?:et)?|belagg(?:et)?|bevis(?:et)?|underlag(?:et)?|evidence)[ \t]*[*_]*[ \t]*(?:[:\-–—]|\r?\n)\s*([\s\S]*)$/i);
+  if (!m) return true;
+  const rest = m[1]
+    .replace(/\*\*|__|#+|[:*`\-–—]/g, " ")
+    .replace(/(rekommendationen|rekommendation|rekommenderad eskalering|eskaleringen|eskalering)/gi, " ")
     .replace(/\s+/g, " ").trim();
   return rest.length === 0;
 }
