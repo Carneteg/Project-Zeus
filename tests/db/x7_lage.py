@@ -69,10 +69,10 @@ EFTER["464"] = "456"
 # 466 låser 424:s planhinder och kontrollsummorna som 447, 456 och 464 flyttar.
 EFTER["466"] = "464"
 EFTER["481"] = "466"
-EFTER["486"] = "485" if "485" in EFTER else "481"
 EFTER["472"] = "464"
 EFTER["473"] = "472"
 EFTER["480"] = "473"
+EFTER["486"] = "485" if "485" in EFTER else "481"
 
 
 def _beroenden_efter(rader):
