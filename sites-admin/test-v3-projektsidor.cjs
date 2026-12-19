@@ -388,3 +388,6 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
 
   console.log('test-v3-projektsidor: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// Projektsidans översikt (steg 4, likt PandaOS) körs härifrån så att kontrakt.yml inte behöver ändras.
+require('./test-v3-projekt-oversikt.cjs');

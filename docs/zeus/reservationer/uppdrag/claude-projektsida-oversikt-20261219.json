@@ -1,0 +1,18 @@
+{
+  "id": "claude-projektsida-oversikt-20261219",
+  "vad": "Kommandobryggan: projektsidans översikt likt PandaOS (mockup v7). Överst var projektet står (stegen, läget, nästa steg och fyra tal), sedan arbete och beslut i projektet och det som händer. Det äldre underlaget (team, projektläge, kedjan med beslutskort) ligger oförändrat under Mer om projektet. Ett beslut i listan öppnar Beslut och pekar ut kortet; inga svar ges på projektsidan.",
+  "kedjesteg": "Tobias 2026-12-19 06:30 \"ja till din plan, kör\" och 17:42 \"kör\" (steg 4)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "sites-admin/v3/src/js/63c-projekt-oversikt.js (ny), sites-admin/v3/src/js/63-projektsidor.js (vyProjektsida), sites-admin/v3/src/js/41-beslut.js (beslutGaEfter i ritaBeslut), sites-admin/v3/src/css/12-arbetsyta.css, sites-admin/test-v3-projekt-oversikt.cjs (ny), sites-admin/test-v3-projektsidor.cjs (en require-rad), tests/test_resa_agarvy.py (fäller ut Mer om projektet), sites-admin/v3/index.html (byggd), denna fil och claude-beslut-inkorg-20261219.json (status klar).",
+  "klart": "PR mergad och projektsidan visar översikten överst.",
+  "beroenden": [
+    "claude-beslut-inkorg-20261219"
+  ],
+  "kraver_tobias": "Nej: ingen migration, ingen styrfil.",
+  "lage": "byggs 2026-12-19",
+  "gren": "claude/project-thread-4ph3w6",
+  "pr": null
+}

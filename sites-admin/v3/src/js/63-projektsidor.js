@@ -421,7 +421,7 @@ async function vyProjektsida(pid,detalj=null){
    farskStampla('projektsida');
    return;
   }
-  const [d,extra]=await Promise.all([prLasSida(id),agarLasProjektExtra(id)]);
+  const [d,extra,arbete]=await Promise.all([prLasSida(id),agarLasProjektExtra(id),prOvLasArbete(id)]);
   if(!aktuell())return;
   if(d.projekt.fel)throw new Error(d.projekt.fel);
   const p=d.projekt.data,lr=lageRad(id,d.lage);
@@ -456,13 +456,16 @@ async function vyProjektsida(pid,detalj=null){
   farskStampla('projektsida');
   $('vyRubrik').textContent=p.name;
   $('vyBeskrivning').textContent='Projektets läge, kedja och de beslut som väntar på dig.';
+  // Steg 4 (likt PandaOS): översikten överst; det äldre underlaget oförändrat under "Mer om projektet".
   $('vy').innerHTML='<div class="pr-sida">'+prHuvudHtml(p,farg,lr,budgetText,mandatText,antal)
+   +prOversiktHtml({lr,farg,publicerad,besok,antal,arbete,hand:handRader,verifierat:d.verifierat,mina})
+   +'<details class="pr-mer"><summary>Mer om projektet: team, projektläge och kedjan</summary>'
    +agarProjektHtml(id,{extra,lr,hand:handRader,verifierat:d.verifierat,fas:p.phase,projektAt:p.updated_at})
    +prLageKort(lr,puls,plan,forl,handRader,agarLedarModell(extra.projektledare).slutsats,d.verifierat)
    +'<div class="pr-layout"><div>'+prKedjaHtml(lr,per,publicerad,besok)
    +(antal===null?'<p class="dampad">Ägarbesluten kunde inte klassas fullständigt. <a href="#beslut">Öppna beslutskön</a></p>':
     mina.length?'':'<p class="dampad">Inga klassade öppna ägarbeslut för projektet.</p>')+'</div>'
-   +prPanelHtml(id,mina,antal,nuText,senast)+'</div></div>';
+   +prPanelHtml(id,mina,antal,nuText,senast)+'</div></details></div>';
   produktFyll();
   // Uppdatera rälens badge för just detta projekt utan ny läsning.
   if(prRailModell){

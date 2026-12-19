@@ -2152,6 +2152,55 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .beslut-lista .beslut.vald{box-shadow:0 0 0 2px var(--lank),0 10px 28px rgba(30,40,90,.10)}
 .beslut-lista .beslut{scroll-margin-top:16px}
 @media (max-width:1100px){.beslut-inkorg.med-index{display:block}.beslut-index{display:none}}
+
+/* ---- Projektsidans översikt (steg 4, likt PandaOS; 63c-projekt-oversikt.js) ---- */
+.pr-ov{display:grid;gap:16px}
+.pr-ov-hero,.pr-ov-kort{position:relative;overflow:hidden;background:var(--ay-glas);border:1px solid var(--ay-glas-kant);border-radius:18px;box-shadow:var(--ay-skugga),var(--ay-skugga-2)}
+.pr-ov-hero{padding:22px 24px;display:grid;gap:18px}
+.pr-ov-hero::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(520px 240px at 0% 0%,color-mix(in srgb,var(--pr-farg,#7b61ff) 16%,transparent),transparent 70%)}
+.pr-ov-hero>*{position:relative}
+.pr-ov-topp{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.pr-ov-topp h2,.pr-ov-kort h2{margin:0;font-size:17px;font-weight:700}
+.pr-ov-status{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--pr-farg,#7b61ff) 18%,transparent);color:var(--text)}
+.pr-ov-status[data-lage="vantar_dig"]{background:color-mix(in srgb,var(--varning) 22%,transparent)}
+.pr-ov-status[data-lage="blockerad"]{background:color-mix(in srgb,var(--fel) 20%,transparent)}
+.pr-ov-nasta{margin-left:auto;font-size:13px}
+.pr-ov-nasta b{color:var(--text)}
+.pr-ov-tidslinje{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.pr-ov-tidslinje li{display:flex;flex-direction:column;gap:4px;min-width:0}
+.pr-ov-stapel{display:block;height:8px;border-radius:4px;background:color-mix(in srgb,var(--text) 10%,transparent)}
+.pr-ov-tidslinje li[data-lage="klar"] .pr-ov-stapel{background:var(--pr-farg,#7b61ff)}
+.pr-ov-tidslinje li[aria-current] .pr-ov-stapel{background:color-mix(in srgb,var(--pr-farg,#7b61ff) 50%,transparent);animation:pr-ov-andas 2.4s ease-in-out infinite}
+.pr-ov-tidslinje li[data-lage="vantar"] .pr-ov-stapel{background:var(--varning)}
+.pr-ov-tidslinje li[data-lage="sparrad"] .pr-ov-stapel{background:var(--fel)}
+.pr-ov-tidslinje b{font-size:12px;color:var(--dampad);font-weight:600}
+.pr-ov-tidslinje li[aria-current] b{color:var(--text);font-weight:700}
+.pr-ov-tidslinje small{font-size:11px;color:var(--dampad)}
+@keyframes pr-ov-andas{0%,100%{opacity:1}50%{opacity:.55}}
+.pr-ov-talrad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.pr-ov-tal{display:grid;gap:4px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--yta) 70%,transparent);border:1px solid var(--ay-glas-kant)}
+.pr-ov-tal span{font-size:12px}
+.pr-ov-tal b{font-size:20px;font-weight:650;letter-spacing:-.3px;overflow-wrap:anywhere}
+.pr-ov-tva{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+.pr-ov-kort{padding:16px 18px;display:grid;gap:6px;align-content:start}
+.pr-ov-lista{list-style:none;margin:0;padding:0;display:grid}
+.pr-ov-lista li{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:10px 0;border-top:1px solid var(--ay-glas-kant)}
+.pr-ov-hander .pr-ov-lista li{grid-template-columns:30px minmax(0,1fr);align-items:center}
+.pr-ov-rad{display:grid;gap:2px;min-width:0}
+.pr-ov-rad b,.pr-ov-beslut b{font-weight:600;overflow-wrap:anywhere}
+.pr-ov-rad small,.pr-ov-beslut small{font-size:12px}
+.pr-ov-beslut{display:grid;gap:2px;color:var(--text);text-decoration:none;border-radius:10px}
+.pr-ov-beslut:hover .pr-ov-oppna,.pr-ov-beslut:focus-visible .pr-ov-oppna{text-decoration:underline}
+.pr-ov-oppna{color:var(--ay-accent)}
+.pr-ov-aktiv{display:block;position:relative;height:4px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--ok) 16%,transparent)}
+.pr-ov-aktiv i{position:absolute;top:0;bottom:0;width:35%;border-radius:4px;background:var(--ok);animation:ay-pagarstapel 1.6s ease-in-out infinite}
+.pr-ov-initial{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:color-mix(in srgb,var(--ay-accent) 16%,transparent);color:var(--ay-accent)}
+.pr-ov-live{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--ok);vertical-align:middle;animation:ay-puls 2s infinite}
+.pr-mer{border:1px solid var(--ay-glas-kant);border-radius:16px;background:color-mix(in srgb,var(--yta) 50%,transparent);padding:4px 16px}
+.pr-mer>summary{cursor:pointer;padding:12px 0;font-weight:600;min-height:24px}
+.pr-mer[open]{display:grid;gap:18px;padding-bottom:16px}
+@media (max-width:900px){.pr-ov-talrad{grid-template-columns:repeat(2,minmax(0,1fr))}.pr-ov-tidslinje{grid-template-columns:repeat(3,minmax(0,1fr))}.pr-ov-nasta{margin-left:0}}
+@media (prefers-reduced-motion:reduce){.pr-ov-tidslinje li[aria-current] .pr-ov-stapel,.pr-ov-live{animation:none!important}.pr-ov-aktiv i{animation:none!important;left:0;width:100%;opacity:.5}}
 </style>
 </head>
 <body>
@@ -3429,7 +3478,7 @@ const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Den gamla sidan ligger på /v2/ sedan v3 blev standard (Tobias 2026-11-02).
 const GAMMAL_PLATS={styrelse:'/v2/#projects',ide:'#ideer',leveranssteg:'/v2/#ideas',budget:'/v2/#pengar'};
 let beslutFilter='alla',beslutRader=[],beslutStanna=new Set(),beslutVid=new Map(),beslutLarm=[],larmUpptagen=false;
-let beslutBaslinje=new Set(),beslutRapportLast=new Set(),beslutOlast=new Set(),beslutValt=null;
+let beslutBaslinje=new Set(),beslutRapportLast=new Set(),beslutOlast=new Set(),beslutValt=null,beslutGaEfter=null;
 const LARM_AV=new Set(['merge_vakt','ddl_vakt']);
 const STANNA_ORSAK='Ägaren stannar efter denna del (beslutskön).';
 // Kön (192) visar varken typen eller vid_ja/vid_nej, så ägarbesluten läses i zeus_agarbeslut (lasAgarbeslutRader).
@@ -3552,6 +3601,10 @@ function gaTillBeslut(id){
  return true;
 }
 function ritaBeslut(){
+ // Öppnad från projektsidans beslutslista (63c): visa alla frågor och peka ut den valda, en gång.
+ const ga=beslutGaEfter&&beslutRader.some(r=>r.id===beslutGaEfter)?beslutGaEfter:null;
+ beslutGaEfter=null;
+ if(ga){beslutFilter='alla';beslutValt=ga;}
  const rader=sorteraKo(beslutRader).filter(r=>beslutFilter==='alla'||r.niva===beslutFilter);
  const n=v=>beslutRader.filter(r=>v==='alla'||r.niva===v).length;
  let h='<div class="filter" role="tablist" aria-label="Filtrera">'+[['alla','Alla'],['projekt','Projekt'],['zeus','Zeus']].map(([v,t])=>'<button type="button" role="tab" data-filter="'+v+'" aria-selected="'+(beslutFilter===v)+'">'+t+' · '+n(v)+'</button>').join('')+'</div>';
@@ -3562,6 +3615,7 @@ function ritaBeslut(){
  h+=mcLadaSkal();
  $('vy').innerHTML=h;
  alUppdatera();
+ if(ga)gaTillBeslut(ga);
 }
 async function vyBeslut(){
  // Bara den senaste läsningen, och bara medan Beslutskön visas, får rita vyn eller ändra beslutsantalet (Qodo på #775).
@@ -15756,7 +15810,7 @@ async function vyProjektsida(pid,detalj=null){
    farskStampla('projektsida');
    return;
   }
-  const [d,extra]=await Promise.all([prLasSida(id),agarLasProjektExtra(id)]);
+  const [d,extra,arbete]=await Promise.all([prLasSida(id),agarLasProjektExtra(id),prOvLasArbete(id)]);
   if(!aktuell())return;
   if(d.projekt.fel)throw new Error(d.projekt.fel);
   const p=d.projekt.data,lr=lageRad(id,d.lage);
@@ -15791,13 +15845,16 @@ async function vyProjektsida(pid,detalj=null){
   farskStampla('projektsida');
   $('vyRubrik').textContent=p.name;
   $('vyBeskrivning').textContent='Projektets läge, kedja och de beslut som väntar på dig.';
+  // Steg 4 (likt PandaOS): översikten överst; det äldre underlaget oförändrat under "Mer om projektet".
   $('vy').innerHTML='<div class="pr-sida">'+prHuvudHtml(p,farg,lr,budgetText,mandatText,antal)
+   +prOversiktHtml({lr,farg,publicerad,besok,antal,arbete,hand:handRader,verifierat:d.verifierat,mina})
+   +'<details class="pr-mer"><summary>Mer om projektet: team, projektläge och kedjan</summary>'
    +agarProjektHtml(id,{extra,lr,hand:handRader,verifierat:d.verifierat,fas:p.phase,projektAt:p.updated_at})
    +prLageKort(lr,puls,plan,forl,handRader,agarLedarModell(extra.projektledare).slutsats,d.verifierat)
    +'<div class="pr-layout"><div>'+prKedjaHtml(lr,per,publicerad,besok)
    +(antal===null?'<p class="dampad">Ägarbesluten kunde inte klassas fullständigt. <a href="#beslut">Öppna beslutskön</a></p>':
     mina.length?'':'<p class="dampad">Inga klassade öppna ägarbeslut för projektet.</p>')+'</div>'
-   +prPanelHtml(id,mina,antal,nuText,senast)+'</div></div>';
+   +prPanelHtml(id,mina,antal,nuText,senast)+'</div></details></div>';
   produktFyll();
   // Uppdatera rälens badge för just detta projekt utan ny läsning.
   if(prRailModell){
@@ -16052,6 +16109,132 @@ async function vyCompanyMap(){
  }catch(e){if(!aktuell())return;$('vy').innerHTML=felRuta(e);}
 }
 BYGGDA['company-map']=()=>vyCompanyMap();
+// ---- Projektsidans översikt (Tobias 2026-12-19, "likt PandaOS", steg 4; mockup v7:s projektvy) ----
+// Överst: var projektet står (tidslinje med stegen, läget, nästa steg och fyra tal), sedan arbete och beslut i
+// projektet och det som händer. Allt ur källor som sidan redan får läsa: projektens läge (313), Växelns byggorder och
+// agent_tasks (samma kolumner som Zeus live), ägarbesluten och händelseloggen. Det äldre underlaget (team, projektläge,
+// kedja med beslutskort) ligger kvar oförändrat under "Mer om projektet". Okänt visas som okänt, aldrig som 0.
+// Inga skrivningar: ett beslut öppnas i Beslut, där svaret ges med samma spärrar som förut (svaraBeslut).
+const PR_OV_ORDER_STATUS=['planerad','byggs','granskas'];
+const PR_OV_ORDER_TEXT={planerad:'Planerad',byggs:'Byggs nu',granskas:'Granskas'};
+const PR_OV_TASK_STATUS=['pending','queued','claimed','running','waiting_approval'];
+const PR_OV_TASK_TEXT={pending:'I kö',queued:'I kö',claimed:'Startar',running:'Pågår',waiting_approval:'Väntar på godkännande'};
+const PR_OV_IGANG=new Set(['byggs','granskas','claimed','running']);
+const PR_OV_MAX=6;
+const PR_OV_AKTOR={zeus:'Zeus',claude:'Claude',codex:'Codex',agaren:'Du',tobias:'Du',vercel:'Vercel',github:'GitHub'};
+
+// Arbetet i projektet: byggorderns delar och uppdrag som inte är avslutade. Läsfel → null (okänt), aldrig tom lista.
+async function prOvLasArbete(pid){
+ const las=async q=>{try{const {data,error}=await q;return error||!Array.isArray(data)?null:data;}catch{return null;}};
+ const [order,uppdrag]=await Promise.all([
+  las(sb.from('zeus_byggorder').select('id,project_id,status,del_nr,titel,uppdaterad_at')
+   .eq('project_id',pid).in('status',PR_OV_ORDER_STATUS).order('uppdaterad_at',{ascending:false}).limit(PR_OV_MAX)),
+  las(sb.from('agent_tasks').select('id,goal,status,created_at,board_project_id')
+   .eq('board_project_id',pid).in('status',PR_OV_TASK_STATUS).order('created_at',{ascending:false}).limit(PR_OV_MAX))
+ ]);
+ if(order===null&&uppdrag===null)return null;
+ const rader=[];
+ for(const o of order||[]){
+  if(!o||o.project_id!==pid||!PR_OV_ORDER_STATUS.includes(o.status))continue;
+  rader.push({sak:(Number.isInteger(o.del_nr)?'Del '+o.del_nr+': ':'')+(String(o.titel||'').trim()||'Byggdel utan namn'),
+   vem:'Byggorder',status:PR_OV_ORDER_TEXT[o.status],igang:PR_OV_IGANG.has(o.status),tid:o.uppdaterad_at});
+ }
+ for(const t of uppdrag||[]){
+  if(!t||t.board_project_id!==pid||!PR_OV_TASK_STATUS.includes(t.status))continue;
+  rader.push({sak:typeof ckArbTitel==='function'?ckArbTitel(t):(String(t.goal||'').trim()||'Uppdrag utan beskrivning'),
+   vem:'Uppdrag',status:PR_OV_TASK_TEXT[t.status],igang:PR_OV_IGANG.has(t.status),tid:t.created_at});
+ }
+ rader.sort((a,b)=>(b.igang-a.igang)||((Date.parse(b.tid)||0)-(Date.parse(a.tid)||0)));
+ // Är bara en av källorna läst är listan ofullständig: det sägs i kortet.
+ return {rader,ofullstandig:order===null||uppdrag===null};
+}
+
+// Ett stegs läge på tidslinjen. Samma regler som kedjan (prKedjaLage) men "Zeus arbetar" heter det den är:
+// steget väntar bara på dig när läget säger det (vantar_dig, eller blockerad med dig som ansvarig).
+function prOvStegLage(i,lr,publicerad,besok){
+ const l=prKedjaLage(i,lr,publicerad,besok);
+ if(l==='vantar'&&lageKant(lr)&&!lageBehoverDig(lr))return lr.lage==='pausad'?'pausad':'arbetar';
+ return l;
+}
+const PR_OV_STEG_TEXT={klar:'Klar',vantar:'Väntar på dig',arbetar:'Zeus arbetar',sparrad:'Spärrad',pausad:'Pausad',senare:'Senare'};
+
+function prOvTalHtml(etikett,varde,okand){
+ return '<div class="pr-ov-tal"><span class="dampad">'+esc(etikett)+'</span><b'+(okand?' class="dampad"':'')+'>'+esc(varde)+'</b></div>';
+}
+function prOvVerifieratKort(v){
+ if(!v||v.fel)return ['Kunde inte läsas',true];
+ if(!v.rad)return ['Inget ännu',false];
+ return ['Levererad '+(tid(v.rad.klar_at)||''),false];
+}
+function prOvHeroHtml(o){
+ const {lr,farg,publicerad,besok,antal,arbete,hand,verifierat}=o;
+ const kant=lageKant(lr);
+ const status=kant?(LAGE_LAGEN[lr.lage]||['Okänt'])[0]:'Läget okänt';
+ const nasta=kant&&typeof lr.nasta_steg==='string'&&lr.nasta_steg.trim()?lr.nasta_steg.trim():null;
+ let h='<section class="pr-ov-hero" aria-labelledby="prOvRubrik" style="--pr-farg:'+esc(farg)+'">'
+  +'<div class="pr-ov-topp"><h2 id="prOvRubrik">Var projektet står</h2>'
+  +'<span class="pr-ov-status" data-lage="'+esc(kant?lr.lage:'okand')+'">'+esc(status)+'</span>'
+  +'<span class="pr-ov-nasta dampad">Nästa: <b>'+esc(nasta||(kant?'inget planerat steg':'okänt'))+'</b></span></div>'
+  +'<ol class="pr-ov-tidslinje" aria-label="Projektets steg">';
+ PR_KEDJA.forEach((s,i)=>{
+  const l=prOvStegLage(i,lr,publicerad,besok);
+  h+='<li data-lage="'+l+'"'+(['vantar','arbetar','sparrad','pausad'].includes(l)?' aria-current="step"':'')+'>'
+   +'<span class="pr-ov-stapel" aria-hidden="true"></span><b>'+esc(s.etikett)+'</b><small>'+esc(PR_OV_STEG_TEXT[l]||'Senare')+'</small></li>';
+ });
+ h+='</ol><div class="pr-ov-talrad">';
+ h+=prOvTalHtml('Beslut som väntar',antal===null||antal===undefined?'okänt':String(antal),antal===null||antal===undefined);
+ const ig=arbete?arbete.rader.filter(r=>r.igang).length:null;
+ h+=prOvTalHtml('Arbete pågår',arbete===null?'okänt':(arbete.ofullstandig&&!ig?'okänt':(arbete.ofullstandig?'minst ':'')+ig),arbete===null||(arbete.ofullstandig&&!ig));
+ const [vt,vo]=prOvVerifieratKort(verifierat);
+ h+=prOvTalHtml('Verifierad leverans',vt,vo);
+ const senast=(hand||[])[0];
+ h+=prOvTalHtml('Senast hänt',senast?ckSedanText(senast.tid||senast.skapad_at):'inget i loggen',!senast);
+ return h+'</div></section>';
+}
+function prOvArbeteHtml(arbete){
+ let h='<section class="pr-ov-kort" aria-labelledby="prOvArbete"><h2 id="prOvArbete">Arbete i projektet</h2>';
+ if(arbete===null)return h+'<p class="dampad" role="status">Arbetet kunde inte läsas, så det som pågår är okänt.</p></section>';
+ if(!arbete.rader.length)h+='<p class="dampad">'+(arbete.ofullstandig?'Inget arbete i den del som gick att läsa.':'Inget arbete pågår just nu.')+'</p>';
+ else h+='<ul class="pr-ov-lista">'+arbete.rader.slice(0,PR_OV_MAX).map(r=>
+  '<li'+(r.igang?' class="igang"':'')+'><span class="pr-ov-rad"><b>'+esc(r.sak)+'</b><small class="dampad">'+esc(r.status+' · '+r.vem+(r.tid?' · '+ckSedanText(r.tid):''))+'</small></span>'
+  +(r.igang?'<span class="pr-ov-aktiv" aria-hidden="true"><i></i></span>':'')+'</li>').join('')+'</ul>';
+ if(arbete.ofullstandig)h+='<p class="dampad">En av arbetskällorna kunde inte läsas, så listan kan vara ofullständig.</p>';
+ return h+'</section>';
+}
+function prOvBeslutHtml(mina,antal){
+ let h='<section class="pr-ov-kort" aria-labelledby="prOvBeslut"><h2 id="prOvBeslut">Beslut i projektet</h2>';
+ if(!mina.length){
+  h+='<p class="dampad">'+(antal===null?'Ägarbesluten kunde inte klassas fullständigt.':'Inga beslut väntar.')+'</p>';
+  return h+(antal===null?'<p><a href="#beslut">Öppna Beslut →</a></p>':'')+'</section>';
+ }
+ h+='<ul class="pr-ov-lista">'+mina.slice(0,PR_OV_MAX).map(r=>{
+  const k=beslutKlartext(r,(beslutVid.get(r.id)||{}).rad);
+  return '<li><a class="pr-ov-beslut" href="#beslut" data-pr-beslut="'+esc(r.id)+'"><b>'+esc(k.rubrik)+'</b>'
+   +'<small class="dampad">Väntar på dig'+(r.skapad_at?' sedan '+esc(tid(r.skapad_at)):'')+' · <span class="pr-ov-oppna">Öppna →</span></small></a></li>';
+ }).join('')+'</ul>';
+ if(mina.length>PR_OV_MAX)h+='<p class="dampad">och '+esc(String(mina.length-PR_OV_MAX))+' till i <a href="#beslut">Beslut</a>.</p>';
+ return h+'</section>';
+}
+function prOvHanderHtml(hand){
+ let h='<section class="pr-ov-kort pr-ov-hander" aria-labelledby="prOvHander"><h2 id="prOvHander"><span class="pr-ov-live" aria-hidden="true"></span>Händer i projektet</h2>';
+ const rader=(hand||[]).slice(0,PR_OV_MAX);
+ if(!rader.length)return h+'<p class="dampad">Lugnt just nu. Inget i projektets logg.</p></section>';
+ return h+'<ul class="pr-ov-lista">'+rader.map(x=>{
+  const vem=Object.hasOwn(PR_OV_AKTOR,String(x.aktor||''))?PR_OV_AKTOR[x.aktor]:(String(x.aktor||'').trim()||'Zeus');
+  return '<li><span class="pr-ov-initial" aria-hidden="true">'+esc(vem.slice(0,1).toUpperCase())+'</span>'
+   +'<span class="pr-ov-rad"><b>'+esc(x.rubrik||x.typ||'Händelse')+'</b><small class="dampad">'+esc(vem+' · '+ckSedanText(x.tid||x.skapad_at))+'</small></span></li>';
+ }).join('')+'</ul></section>';
+}
+function prOversiktHtml(o){
+ return '<div class="pr-ov">'+prOvHeroHtml(o)
+  +'<div class="pr-ov-tva">'+prOvArbeteHtml(o.arbete)+prOvBeslutHtml(o.mina,o.antal)+'</div>'
+  +prOvHanderHtml(o.hand)+'</div>';
+}
+// Ett beslut i listan öppnar Beslut och pekar ut kortet (gaTillBeslut i 41-beslut.js).
+document.addEventListener('click',e=>{
+ const a=e.target?.closest?.('[data-pr-beslut]');
+ if(a)beslutGaEfter=a.dataset.prBeslut;
+});
 // ---------- v3: Beställ funktion (K9 / #1153) ----------
 // Ägaren beställer en Zeus-funktion från Beslutskön. Formuläret anropar
 // zeus_funktion_bestall; listan läser zeus_funktion_bestallning. Texten i vad

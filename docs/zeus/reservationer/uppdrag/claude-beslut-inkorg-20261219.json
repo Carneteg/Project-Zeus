@@ -5,14 +5,14 @@
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
-  "status": "pagar",
+  "status": "klar",
   "skrivomrade": "sites-admin/v3/src/js/41-beslut.js (beslutIndexHtml, gaTillBeslut, ritaBeslut, klickhanteraren, vald-klass i beslutKort), sites-admin/v3/src/css/12-arbetsyta.css, sites-admin/test-v3-beslut-inkorg.cjs (ny), sites-admin/test-v3-beslut-kort.cjs (en require-rad), sites-admin/v3/index.html (byggd), denna fil och claude-agenter-20261219.json (status klar).",
   "klart": "PR mergad och Beslut visar listan bredvid korten på bred skärm.",
   "beroenden": [
     "claude-agenter-20261219"
   ],
   "kraver_tobias": "Nej: ingen migration, ingen styrfil.",
-  "lage": "byggs 2026-12-19",
+  "lage": "PR 1676 mergad 2026-12-19",
   "gren": "claude/project-thread-4ph3w6",
   "pr": 1676
 }
