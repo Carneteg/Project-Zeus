@@ -688,6 +688,20 @@ FAKTA_NYCKLAR = ('gick', 'http_status', 'annan_vard', 'text_tecken', 'konsolfel'
                  'formular', 'betalning', 'inloggning', 'markorer', 'api', 'webbprov', 'exempel', 'orsak')
 
 
+def k1_nya_fel(fel, fore):
+    """K1 del 2: K1-fel som inte fanns på den publika sidan före merge. fore None (okänt läge) ger alla fel."""
+    if not isinstance(fore, list):
+        return sorted(fel)
+    return sorted(set(fel) - set(fore))
+
+
+def k1_bara_kvar(order, publicerad):
+    """K1 del 2: kvittot saknar bara K1, och sidan var redan lika bristfällig före merge."""
+    kvitto = publicerad.get('kvitto') if isinstance(publicerad, dict) else None
+    return (order.get('_k1_oforsamrad') is True and publicerad.get('utfall') == 'ofullstandig'
+            and isinstance(kvitto, dict) and kvitto.get('saknas') == ['publiceringsgrind'])
+
+
 def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblasarprov,
                            vanta_s=PUBLICERING_VANTA_S, intervall_s=PUBLICERING_INTERVALL_S,
                            besok_vanta_s=BESOK_VANTA_S, besok_intervall_s=BESOK_INTERVALL_S):
@@ -740,8 +754,13 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
         db.rpc('zeus_publiceringskvitto_466', {'p_order': order['order_id'], 'p_sha': sha,
                'p_kvitto': {'byggd': order['_k1_byggd'], 'publik': publik}})
         if not publik['godkand']:
-            return utfall('publiceringsgrind', 'K1 stoppar leveransen. ' + ', '.join(publik['fel']),
-                          kvitto=kvitto | {'publiceringsgrind': publik})
+            nya = k1_nya_fel(publik['fel'], order['_k1_byggd'].get('fore'))
+            if nya:
+                return utfall('publiceringsgrind', 'K1 stoppar leveransen. ' + ', '.join(nya),
+                              kvitto=kvitto | {'publiceringsgrind': publik})
+            # K1 del 2: sidan har samma K1-brister som före merge. Kvittot förblir ofullständigt (publiceringsgrind),
+            # men delen räknas inte som misslyckad för det.
+            order['_k1_oforsamrad'] = True
     adress_med_markor = f'{url}/?utm_source={LEVERANS_MARKOR}&utm_content={nyckel}'
     # 400: kraven ur projektets egna kriterier. En databas utan 400 (funktionen saknas) ger 376:s prov med priser.
     try:
@@ -1394,9 +1413,16 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                     gitdir, wt, 'status', '--porcelain', '--untracked-files=all', run=run).strip():
                 raise ValueError('Byggytan avviker från granskad version')
             byggd = k1.granska(produktionsadress(slug), krav466, k1.kvittomapp(), rot=wt)
+            fore = None
             if not byggd['godkand']:
-                ok, mot = False, 'K1 stoppar publicering. ' + ', '.join(byggd['fel'])
-            order['_k1_byggd'] = byggd | {'sha': head}
+                # K1 del 2 (Tobias "rätta k1" 2026-12-19): en del stoppas bara för fel som den publika sidan inte redan har. Varje merge
+                # publiceras, så kravet på hela paketet stoppade varje del, även en som inte rör paketet (Pant,
+                # Rökprovet). Hela paketet krävs fortfarande vid projektslutet (projektslut_prov) och i kvittot.
+                fore = sorted(k1.granska(produktionsadress(slug), krav466, k1.kvittomapp())['fel'])
+                nya = k1_nya_fel(byggd['fel'], fore)
+                if nya:
+                    ok, mot = False, 'K1 stoppar publicering. ' + ', '.join(nya)
+            order['_k1_byggd'] = byggd | {'sha': head, 'fore': fore}
         except Avbruten:
             raise
         except Exception as fel:
@@ -1424,7 +1450,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                            if 'zeus_spärr' in felrad else f'leveranskvittot kunde inte lämnas ({type(e).__name__})')}
         print('Publicering: ' + publicerad['text'], file=sys.stderr)
         text += ' Publicering: ' + publicerad['text'] + '.'
-        if '_k1_byggd' in order and not publicerad.get('klar'):
+        if '_k1_byggd' in order and not publicerad.get('klar') and not k1_bara_kvar(order, publicerad):
             ok, mot = False, publicerad['text']
     utfall_rad = {'granskning': granskning, 'granskningsrad': granskningsrad} if granskning else {}
     return {'ok': ok, 'pr': pr, 'url': url, 'branch': branch, 'head': head, 'kostnad_sek': kostnad,
