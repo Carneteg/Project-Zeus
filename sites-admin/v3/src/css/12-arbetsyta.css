@@ -306,5 +306,5 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .ag-ruta b{font:600 18px/1.15 'Space Grotesk',system-ui,sans-serif}
 .ag-klasser{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .ag-klasser li{display:flex;justify-content:space-between;font-size:13.5px}
-@media (max-width:700px){.ag-logg li{grid-template-columns:48px 1fr auto}.ag-logg li>b,.ag-logg li>.ag-status{display:none}}
+@media (max-width:700px){.ag-logg li,.ag[data-agent] .ag-logg li{grid-template-columns:48px 1fr auto}.ag-logg li>b,.ag-logg li>.ag-status{display:none}}
 @media (prefers-reduced-motion:reduce){.ag-kort{transition:none}.ag-ikon .ay-nod-puls{animation:none!important}}

@@ -9,7 +9,7 @@
 const AGENT_GRANS=1000;
 const AGENT_PROVIDER_RE=/^[a-z0-9_]{1,40}$/;
 const agentLas=()=>lasVy('zeus_vaxel_log',CK_SCHEMAS.vaxel,q=>q.neq('status','hoppad').order('created_at',{ascending:false}).limit(AGENT_GRANS)).catch(()=>null);
-const agentKlocka=iso=>{const d=new Date(iso);return Number.isNaN(d.getTime())?'–':d.toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'});};
+const agentKlocka=iso=>{if(!iso)return '–';const d=new Date(iso);return Number.isNaN(d.getTime())?'–':d.toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'});};
 // Samma regel som Idag: en reservation yngre än IDAG_PAGAR_MS pågår; en äldre är inte avslutad (Växeln gör om den till osaker senare).
 const agentPagar=(r,nu)=>r.status==='reserverad'&&nu-Date.parse(r.created_at)<IDAG_PAGAR_MS;
 function agentStatusText(r,nu=Date.now()){
@@ -55,7 +55,7 @@ function agentLoggHtml(rader,visaModell,nu=Date.now()){
   return '<li style="--nod:'+ckFarg(r.provider)+'"><span class="dampad ag-tid">'+esc(agentKlocka(r.created_at))+'</span>'
    +(visaModell?'<b>'+esc(idagModellNamn(r.provider))+'</b>':'')
    +'<span>'+esc(idagKlassText(r.klass))+'</span>'
-   +'<span class="ag-status" data-status="'+esc(String(r.status||''))+'">'+esc(agentStatusText(r,nu))+'</span>'
+   +'<span class="ag-status" data-status="'+esc(r.status==='reserverad'&&!agentPagar(r,nu)?'inte-avslutat':String(r.status||''))+'">'+esc(agentStatusText(r,nu))+'</span>'
    +'<span class="dampad ag-kr">'+(avslutad&&r.kostnad_sek!==null&&r.kostnad_sek!==''&&Number.isFinite(k)?esc(kr(k)):avslutad||r.status==='osaker'?'kostnad okänd':'reserverat')+'</span></li>';
  }).join('')+'</ol>';
 }
@@ -91,7 +91,7 @@ function agentHtml(rader,provider,nu=Date.now()){
   +'<span class="ag-lage">'+esc(agentLageText(m))+(m.lage==='arbetar'?'<span class="ay-vag" aria-hidden="true"><i></i><i></i><i></i></span>':'')+'</span></div></div>'
   +'<div class="ag-rutor">'+ruta('Senast aktiv',m.senastIso?ckSedanText(m.senastIso):'okänt')+ruta('Anrop i dag',(minst?'minst ':'')+m.idagAntal)
   +ruta('Kostnad i dag',agentKostnadText(k,minst))+'</div>'
-  +'<p class="dampad">Kostnaden gäller avslutade anrop.'+(m.pagar?' '+esc(String(m.pagar))+' anrop pågår och har ingen kostnad ännu.':'')+(m.ejAvslutat?' '+esc(String(m.ejAvslutat))+' anrop är inte avslutade och har ingen kostnad ännu.':'')
+  +'<p class="dampad">Kostnaden gäller avslutade anrop.'+(m.pagar?' '+esc(String(m.pagar))+' anrop pågår och har ingen kostnad ännu.':'')+(m.ejAvslutat?' '+esc(String(m.ejAvslutat))+(m.ejAvslutat===1?' anrop är inte avslutat':' anrop är inte avslutade')+' och har ingen kostnad ännu.':'')
   +(k.utan?' '+esc(String(k.utan))+' anrop har okänd kostnad (osäkert utfall eller saknat belopp) och ingår inte i summan.':'')+'</p>'
   +(perKlass.size?'<h3 class="ay-sidorubrik">Uppgifter i dag</h3><ul class="ag-klasser">'+[...perKlass.entries()].sort((a,b)=>b[1]-a[1]).map(([t,n])=>'<li><span>'+esc(t)+'</span><b>'+esc(String(n))+'</b></li>').join('')+'</ul>':'')
   +'<p class="idag-lankar"><a href="#zeus/vaxeln">Modellval och priser i Växeln →</a></p></section>'

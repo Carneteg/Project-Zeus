@@ -86,8 +86,8 @@ if (NU - new Date(new Date(NU).setHours(0, 0, 0, 0)).getTime() > 18 * 60000) {
   assert.strictEqual(lg.ejAvslutat, 1);
   const eg = ctx.en(gammal, 'anthropic', NU);
   assert.doesNotMatch(eg, /pågår/, 'varken loggen eller texten säger pågår');
-  assert.match(eg, /1 anrop är inte avslutade och har ingen kostnad ännu\./);
-  assert.match(eg, />inte avslutat<\/span>/);
+  assert.match(eg, /1 anrop är inte avslutat och har ingen kostnad ännu\./);
+  assert.match(eg, /data-status="inte-avslutat">inte avslutat<\/span>/, 'egen markör, inte grön som pågår');
 }
 
 // 4. Okänt när loggen inte går att läsa, aldrig 0 kr.
