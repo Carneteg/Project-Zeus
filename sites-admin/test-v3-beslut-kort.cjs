@@ -118,3 +118,5 @@ require('./test-v3-ladda-upp-underlag.cjs');
 
 // Klartexten på korten (Tobias 2026-12-08) prövas i en egen fil som körs härifrån, så att Kontrakt inte behöver ändras.
 require('./test-v3-beslut-klartext.cjs');
+// Inkorgen (Tobias 2026-12-19, steg 3) prövas på samma sätt i en egen fil.
+require('./test-v3-beslut-inkorg.cjs');

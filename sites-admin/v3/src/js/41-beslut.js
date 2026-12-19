@@ -23,7 +23,7 @@ const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Den gamla sidan ligger på /v2/ sedan v3 blev standard (Tobias 2026-11-02).
 const GAMMAL_PLATS={styrelse:'/v2/#projects',ide:'#ideer',leveranssteg:'/v2/#ideas',budget:'/v2/#pengar'};
 let beslutFilter='alla',beslutRader=[],beslutStanna=new Set(),beslutVid=new Map(),beslutLarm=[],larmUpptagen=false;
-let beslutBaslinje=new Set(),beslutRapportLast=new Set(),beslutOlast=new Set();
+let beslutBaslinje=new Set(),beslutRapportLast=new Set(),beslutOlast=new Set(),beslutValt=null;
 const LARM_AV=new Set(['merge_vakt','ddl_vakt']);
 const STANNA_ORSAK='Ägaren stannar efter denna del (beslutskön).';
 // Kön (192) visar varken typen eller vid_ja/vid_nej, så ägarbesluten läses i zeus_agarbeslut (lasAgarbeslutRader).
@@ -89,7 +89,7 @@ function beslutKort(r){
  // Tobias 2026-12-08: kortet visar klartexten (41a-beslut-klartext.js); originaltexten står kvar i Detaljer.
  const klar=beslutKlartext(r,(beslutVid.get(r.id)||{}).rad);
  const niva=r.niva==='projekt'?'<span class="chip projekt">Projekt'+(r.projekt?' · '+esc(String(r.projekt).split(':')[0]):'')+'</span>':'<span class="chip zeus">Zeus · systemet</span>';
- let h='<article class="beslut niva-'+esc(r.niva)+'" data-id="'+esc(r.id)+'"><div class="huvud">'+niva+'<span class="chip">'+esc(KALLA[r.kalla]||r.kalla)+'</span>'
+ let h='<article class="beslut niva-'+esc(r.niva)+(beslutValt===r.id?' vald':'')+'" data-id="'+esc(r.id)+'"><div class="huvud">'+niva+'<span class="chip">'+esc(KALLA[r.kalla]||r.kalla)+'</span>'
   +(r.prioritet==='hog'?'<span class="chip hog">Prioritet hög</span>':'')
   +'<span class="nar">'+esc(tid(r.skapad_at))+(r.forfaller_at?' · förfaller '+esc(tid(r.forfaller_at)):'')+'</span></div><div class="kropp"><h2>'+esc(klar.rubrik)+'</h2>'
   +beslutSammanHtml({...r,beskrivning:klar.varfor||r.beskrivning})+(r.belopp_sek!=null?'<p class="dampad">Belopp: <span class="num">'+kr(r.belopp_sek)+'</span></p>':'');
@@ -120,13 +120,38 @@ function beslutKort(r){
  }
  return h+'</div></article>';
 }
+// Inkorgen (Tobias 2026-12-19, "likt PandaOS", steg 3): en kort lista till vänster med alla frågor i köns ordning,
+// korten till höger som förut. Listan bara pekar: ett klick tar fram och markerar kortet, och svaret ges på kortet
+// med samma spärrar (svaraBeslut). Inget kort döljs. Med en fråga, eller på smal skärm, visas bara korten.
+function beslutIndexHtml(rader){
+ if(rader.length<2)return '';
+ return '<nav class="beslut-index" aria-label="Frågor som väntar"><p class="beslut-index-rubrik">'+esc(String(rader.length))+' frågor väntar</p><ol>'
+  +rader.map(r=>{
+   const klar=beslutKlartext(r,(beslutVid.get(r.id)||{}).rad),vald=beslutValt===r.id;
+   return '<li><button type="button" class="beslut-index-rad niva-'+esc(r.niva)+'" data-beslut-ga="'+esc(r.id)+'"'+(vald?' aria-current="true"':'')+'>'
+    +'<span class="beslut-index-titel">'+esc(klar.rubrik)+'</span>'
+    +'<span class="beslut-index-meta">'+esc(r.niva==='projekt'?(r.projekt?String(r.projekt).split(':')[0]:'Projekt'):'Zeus')+' · '+esc(KALLA[r.kalla]||r.kalla)
+    +(r.skapad_at?' · '+esc(tid(r.skapad_at)):'')+(r.prioritet==='hog'?' · <b>hög</b>':'')+'</span></button></li>';
+  }).join('')+'</ol></nav>';
+}
+function gaTillBeslut(id){
+ const vy=$('vy'),kort=[...(vy?.querySelectorAll?.('.beslut-lista .beslut')||[])].find(k=>k.dataset.id===id);
+ if(!kort)return false;
+ beslutValt=id;
+ vy.querySelectorAll('.beslut-lista .beslut.vald').forEach(k=>k.classList.remove('vald'));
+ kort.classList.add('vald');
+ vy.querySelectorAll('[data-beslut-ga]').forEach(b=>{if(b.dataset.beslutGa===id)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');});
+ kort.scrollIntoView?.({block:'start',behavior:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+ const h=kort.querySelector('h2');if(h){h.setAttribute('tabindex','-1');h.focus?.({preventScroll:true});}
+ return true;
+}
 function ritaBeslut(){
  const rader=sorteraKo(beslutRader).filter(r=>beslutFilter==='alla'||r.niva===beslutFilter);
  const n=v=>beslutRader.filter(r=>v==='alla'||r.niva===v).length;
  let h='<div class="filter" role="tablist" aria-label="Filtrera">'+[['alla','Alla'],['projekt','Projekt'],['zeus','Zeus']].map(([v,t])=>'<button type="button" role="tab" data-filter="'+v+'" aria-selected="'+(beslutFilter===v)+'">'+t+' · '+n(v)+'</button>').join('')+'</div>';
  h+='<p class="dampad" role="status" id="beslutStatus"></p>'+pcNotisHtml();
  if(beslutFilter!=='projekt')h+=larmAllaHtml();
- h+=rader.length?'<div class="beslut-lista">'+rader.map(beslutKort).join('')+'</div>':'<div class="tom">Inget '+(beslutFilter==='zeus'?'från Zeus':beslutFilter==='projekt'?'från projekten':'')+' väntar på dig.</div>';
+ h+=rader.length?'<div class="beslut-inkorg'+(rader.length>1?' med-index':'')+'">'+beslutIndexHtml(rader)+'<div class="beslut-lista">'+rader.map(beslutKort).join('')+'</div></div>':'<div class="tom">Inget '+(beslutFilter==='zeus'?'från Zeus':beslutFilter==='projekt'?'från projekten':'')+' väntar på dig.</div>';
  if(beslutFilter!=='projekt')h+=ritaLevBestallningar();
  h+=mcLadaSkal();
  $('vy').innerHTML=h;
@@ -315,6 +340,7 @@ document.addEventListener('click',e=>{
  const f=e.target.closest?.('[data-filter]');if(f){beslutFilter=f.dataset.filter;ritaBeslut();return;}
  if(e.target.closest?.('[data-larm-alla]')){svaraAllaLarm();return;}
  const br=e.target.closest?.('[data-baslinje-rapport]');if(br){const kort=br.closest('.beslut');if(kort)oppnaBaslinjeRapport(kort.dataset.id);return;}
+ const ga=e.target.closest?.('[data-beslut-ga]');if(ga){gaTillBeslut(ga.dataset.beslutGa);return;}
  const dk=e.target.closest?.('[data-beslut-detalj]');if(dk){const kort=dk.closest('.beslut');if(kort)oppnaBeslutDetalj(kort.dataset.id);return;}
  const s=e.target.closest?.('[data-svar]');if(s){const kort=s.closest('.beslut');if(kort)svaraBeslut(kort,s.dataset.svar,s.dataset.stanna==='1');}
 });
