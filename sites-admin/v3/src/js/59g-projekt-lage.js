@@ -64,7 +64,10 @@ function lageVilandeText(r){const v=lageVilande(r);return v.length?'Står kvar t
 function lageAntalVantar(r){const d=lageDig(r);return d?d.length:null;}
 // Vart en post som väntar på ägaren leder: ägarens ärenden visas i Cockpitens åtgärdslista, nästa steg i projektets
 // Arbetsrum, resten i beslutskön.
-function lageVantarHref(v,pid){return v&&v.kalla==='arende'?'#cockpit':v&&v.kalla==='nasta_steg'?(pid?'#projekt/'+pid+'/arbetsrum':'#portfolj'):'#beslut';}
+// En stoppad del (308/313: "Ta ställning till den stoppade del N: …") hanteras i Styrning, där byggordrarna står med
+// utfall och planen kan spärras. Övriga nästa steg leder till projektets Arbetsrum.
+const lageStoppadDel=v=>!!v&&v.kalla==='nasta_steg'&&/^Ta ställning till den stoppade del \d+/.test(String(v.rubrik||''));
+function lageVantarHref(v,pid){return v&&v.kalla==='arende'?'#cockpit':v&&v.kalla==='nasta_steg'?(pid?'#projekt/'+pid+(lageStoppadDel(v)?'/styrning':'/arbetsrum'):'#portfolj'):'#beslut';}
 function lageVantarText(v){return String(v?.rubrik||'Namnlös fråga');}
 // Motsägelserna mellan board_projects och läget: en röd rad per post, som fel att rätta.
 function lageMotsagelserHtml(r){

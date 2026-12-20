@@ -177,7 +177,7 @@ async function vyKarta(){
  if(lageExtra===null)h+=kartaOkand('Projektens läge',lage.fel||LAGE_OKAND);
  else h+=lageExtra.map(({r,v})=>kartaRad('lage:'+r.project_id+':'+(v.id||'nasta'),{rubrik:lageVantarText(v),text:r.projekt+'. '+(r.varfor||''),
    lage:{niva:'vantar',text:KARTA_VANTAR_TYP[lageVantarTyp(v)][1]},
-   atgarder:[{t:KARTA_VANTAR_TYP[lageVantarTyp(v)][2],h:lageVantarHref(v,r.project_id)}],exempel:'Ta det här efter del 2.',projekt:r.project_id},
+   atgarder:[{t:lageStoppadDel(v)?'Öppna Styrning':KARTA_VANTAR_TYP[lageVantarTyp(v)][2],h:lageVantarHref(v,r.project_id)}],exempel:'Ta det här efter del 2.',projekt:r.project_id},
    String(r.projekt||'Projekt').split(':')[0],'projekt',KARTA_VANTAR_TYP[lageVantarTyp(v)][0])).join('');
  if(!ko.fel&&lageExtra!==null&&!ko.data.length&&!lageExtra.length)h+='<li class="karta-rad"><span class="dampad">Inget väntar på dig just nu.</span></li>';
  else if(!ko.fel&&ko.data.length)h+=sorteraKo(ko.data).slice(0,6).map(r=>kartaRad('beslut:'+r.id,{rubrik:r.rubrik,text:r.beskrivning||'',

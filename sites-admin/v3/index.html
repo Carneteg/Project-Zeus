@@ -4359,8 +4359,8 @@ function vantarBild(k,nu=Date.now(),kalla){
     const blockerad=r.lage==='blockerad';
     rader.push({...vantarKlass({kalla:'lage',rad:{typ:typ==='nasta'?(blockerad?'sparr':'nasta'):'beslut'}}),id:'lage-'+pid+'-'+(v.id||typ),kalla:typ==='nasta'?(blockerad?'Spärr':'Nästa steg'):'Beslut',niva:'projekt',projekt:(r.projekt||namn.get(pid)||'').split(':')[0]||null,
      rubrik:lageVantarText(v),beskrivning:typ==='nasta'?text(r.varfor):'',prioritet:blockerad?'hog':'normal',tid:v.skapad_at||r.sedan,
-     gor:typ==='nasta'?(blockerad?'Spärren kan bara du häva. Öppna projektets Arbetsrum och ta ställning.':'Projektets nästa steg väntar på dig. Öppna Arbetsrum.'):'Beslutet väntar på ditt svar i Beslutskön.',
-     lankar:[{text:typ==='nasta'?'Öppna Arbetsrum':'Svara i Beslutskön',url:lageVantarHref(v,pid),knapp:true}]});
+     gor:typ==='nasta'?(lageStoppadDel(v)?'En del i bygget är stoppad. Öppna projektets Styrning och ta ställning till den stoppade delen.':blockerad?'Spärren kan bara du häva. Öppna projektets Arbetsrum och ta ställning.':'Projektets nästa steg väntar på dig. Öppna Arbetsrum.'):'Beslutet väntar på ditt svar i Beslutskön.',
+     lankar:[{text:typ==='nasta'?(lageStoppadDel(v)?'Öppna Styrning':'Öppna Arbetsrum'):'Svara i Beslutskön',url:lageVantarHref(v,pid),knapp:true}]});
     antal++;
    }
   }
@@ -6778,7 +6778,7 @@ function ritaPortfolj(d,puls=''){
  let h=agare+pfMissionControl(d,alla,radFor)+pimHtml();
  h+='<div class="filter" role="group" aria-label="Visa projekt">'+Object.keys(PF_FILTER).map(k=>'<button type="button" data-pf-filter="'+k+'" aria-pressed="'+(k===pfFilter)+'">'+PF_FILTER[k]+' · '+antal[k]+'</button>').join('')+'</div>';
  if(dig===null)h+='<section class="kort utv-dig" role="status" data-pf-vantar="okand"><h2>Projektsteg som väntar på dig · okänt</h2><p class="styr-okand">'+esc(LAGE_OKAND)+'. Det som väntar på dig visas inte som noll.</p></section>';
- else if(dig.length)h+='<section class="kort utv-dig" role="status"><h2>Projektsteg som väntar på dig · '+digAntal+'</h2><ul>'+dig.map(x=>'<li><a href="'+pfHref(x.p.id)+'"><b>'+esc(x.p.name||'Projekt')+':</b></a> '+esc(lageVantarText(x.x))+' <a href="'+lageVantarHref(x.x,x.p.id)+'">'+({nasta:'Öppna Arbetsrum',arende:'Öppna åtgärdslistan',beslut:'Svara'}[lageVantarTyp(x.x)])+' →</a></li>').join('')+'</ul></section>';
+ else if(dig.length)h+='<section class="kort utv-dig" role="status"><h2>Projektsteg som väntar på dig · '+digAntal+'</h2><ul>'+dig.map(x=>'<li><a href="'+pfHref(x.p.id)+'"><b>'+esc(x.p.name||'Projekt')+':</b></a> '+esc(lageVantarText(x.x))+' <a href="'+lageVantarHref(x.x,x.p.id)+'">'+(lageStoppadDel(x.x)?'Öppna Styrning':{nasta:'Öppna Arbetsrum',arende:'Öppna åtgärdslistan',beslut:'Svara'}[lageVantarTyp(x.x)])+' →</a></li>').join('')+'</ul></section>';
  const noter=[];
  if(d.forlopp.fel)noter.push('Förloppet kunde inte läsas, så budgeten är okänd.');
  if(d.uppdrag.fel)noter.push('Projektens uppdrag kunde inte läsas; pågående arbete är okänt, inte tomt.');
@@ -10294,8 +10294,10 @@ const arbOkandRuta=(rubrik,fel,id)=>'<section class="kort arb-del" id="'+id+'"><
 const arbAvvecklat=d=>arArkiverad(d.projekt?.data);
 const arbLage=d=>d.lage?.fel||!d.lage?undefined:d.lage.data;
 const arbVantarKnapp=v=>v&&v.kalla==='arende'?'Öppna åtgärdslistan':'Svara i beslutskön';
-// Nästa steg (vantar_dig utan poster) är redan Arbetsrummets egen rad: ingen länk till beslutskön.
-const arbVantarLank=v=>v&&v.kalla==='nasta_steg'?'':' <a href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>';
+// Nästa steg (vantar_dig utan poster) är redan Arbetsrummets egen rad: ingen länk till beslutskön. En stoppad del
+// hanteras i Styrning och får en länk dit.
+const arbVantarLank=(v,pid)=>lageStoppadDel(v)&&pid?' <a href="'+lageVantarHref(v,pid)+'">Öppna Styrning →</a>'
+ :v&&v.kalla==='nasta_steg'?'':' <a href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>';
 function arbNuHtml(d){
  const lage=arbLage(d);
  const nu=d.uppdrag.fel?{lage:'okand'}:pfArbetarNu(d.pid,d.uppdrag.data);
@@ -10326,7 +10328,7 @@ function arbNuHtml(d){
  if(vantar)return ruta('vantar','<b>Väntar på ditt godkännande:</b> '+esc(arbTitel(vantar))+' '+beslut+okandNot);
  if(dig&&dig.length){const v=dig[0];
   return ruta('vantar','<b>Väntar på dig.</b> '+esc(lageVantarText(v))+(dig.length>1?' <span class="dampad">(och '+(dig.length-1)+' till)</span>':'')
-   +arbVantarLank(v)+okandNot);}
+   +arbVantarLank(v,d.pid)+okandNot);}
  if(nu.lage==='ko')return ruta('','<b>Nästa i kön:</b> '+esc(arbTitel(nu.uppdrag))+digOkand);
  if(nu.lage==='okand')return ruta('',okandText+digOkand);
  const order=d.order?.fel?null:arbSenasteOrdrar(d.order?.data).sort((a,b)=>String(b.uppdaterad_at).localeCompare(String(a.uppdaterad_at)))[0];
@@ -10406,7 +10408,7 @@ function arbPlanHtml(d){
  return lista+lageMotsagelserHtml(lr)
   +(dig.length?'<div class="styr-ruta varn" role="status"><b>Väntar på dig · '+dig.length+'</b><ul>'+dig.map(v=>'<li><span>'+esc(lageVantarText(v))+'</span>'
     +(v.skapad_at?'<br><span class="dampad">sedan '+esc(tid(v.skapad_at))+'</span>':'')
-    +(v.kalla==='nasta_steg'?'':'<br><a class="knapp-lank" href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>')+'</li>').join('')+'</ul></div>':lageVilande(lr).length?'<p class="dampad" data-arb-vilande>'+esc(lageVilandeText(lr))+'</p>':'<p class="dampad">Inget i projektet väntar på dig just nu.</p>')
+    +(lageStoppadDel(v)&&d.pid?'<br><a class="knapp-lank" href="'+lageVantarHref(v,d.pid)+'">Öppna Styrning →</a>':v.kalla==='nasta_steg'?'':'<br><a class="knapp-lank" href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>')+'</li>').join('')+'</ul></div>':lageVilande(lr).length?'<p class="dampad" data-arb-vilande>'+esc(lageVilandeText(lr))+'</p>':'<p class="dampad">Inget i projektet väntar på dig just nu.</p>')
   +'<p><b>Nästa steg:</b> '+esc(lr.nasta_steg)+' <span class="dampad">· '+esc(LAGE_VEM[lr.vem]||'okänt')+'</span></p>'
   +(lr.varfor?'<p class="dampad">Varför: '+esc(lr.varfor)+'</p>':'');
 }
@@ -11168,7 +11170,7 @@ async function vyKarta(){
  if(lageExtra===null)h+=kartaOkand('Projektens läge',lage.fel||LAGE_OKAND);
  else h+=lageExtra.map(({r,v})=>kartaRad('lage:'+r.project_id+':'+(v.id||'nasta'),{rubrik:lageVantarText(v),text:r.projekt+'. '+(r.varfor||''),
    lage:{niva:'vantar',text:KARTA_VANTAR_TYP[lageVantarTyp(v)][1]},
-   atgarder:[{t:KARTA_VANTAR_TYP[lageVantarTyp(v)][2],h:lageVantarHref(v,r.project_id)}],exempel:'Ta det här efter del 2.',projekt:r.project_id},
+   atgarder:[{t:lageStoppadDel(v)?'Öppna Styrning':KARTA_VANTAR_TYP[lageVantarTyp(v)][2],h:lageVantarHref(v,r.project_id)}],exempel:'Ta det här efter del 2.',projekt:r.project_id},
    String(r.projekt||'Projekt').split(':')[0],'projekt',KARTA_VANTAR_TYP[lageVantarTyp(v)][0])).join('');
  if(!ko.fel&&lageExtra!==null&&!ko.data.length&&!lageExtra.length)h+='<li class="karta-rad"><span class="dampad">Inget väntar på dig just nu.</span></li>';
  else if(!ko.fel&&ko.data.length)h+=sorteraKo(ko.data).slice(0,6).map(r=>kartaRad('beslut:'+r.id,{rubrik:r.rubrik,text:r.beskrivning||'',
@@ -12023,6 +12025,11 @@ function pulsBeslutHtml(koRader,pid){
 }
 // Lång form för cellen (#1110): beslut → läge → okänt. Pulsens detaljer får ligga under, aldrig styra orsaken.
 // opts med nyckeln lageRad (även null/undefined) aktiverar #1110-ordningen; utan opts behålls äldre pulsrad.
+function pulsSammaSida(href){
+ if(typeof location==='undefined'||typeof tolkaHash!=='function')return false;
+ const a=tolkaHash(location.hash),b=tolkaHash(href);
+ return !!a?.rutt&&a.rutt===b?.rutt&&(a.projekt||null)===(b.projekt||null);
+}
 function pulsLang(projektId,opts){
  const harLage=!!opts&&Object.prototype.hasOwnProperty.call(opts,'lageRad');
  const lr=harLage?opts.lageRad:undefined,ko=harLage?(opts.ko||[]):[];
@@ -12037,10 +12044,13 @@ function pulsLang(projektId,opts){
    if(beslutFranKo.length&&typeof beslutKort==='function'){
     h+=pulsBeslutHtml(beslutFranKo,projektId);
    }else{
-    const forsta=dig[0],rest=dig.length-1;
+    const forsta=dig[0],rest=dig.length-1,href=lageVantarHref(forsta,projektId);
+    // En länk till sidan du redan står på gör ingenting (Tobias 2026-12-20): den visas då inte.
+    // Rutt och projekt jämförs, inte texten: #projekt/<id> och #projekt/<id>/arbetsrum är samma sida.
+    const harDar=pulsSammaSida(href);
     h+='<p role="status" data-jn="vantar"><b>Väntar på dig:</b> '+esc(lageVantarText(forsta))+'</p>'
-     +'<p><a href="'+lageVantarHref(forsta,projektId)+'">Öppna →</a>'
-     +(rest>0?' · <a href="#beslut">+'+rest+' till</a>':'')+'</p>';
+     +((!harDar||rest>0)?'<p>'+(harDar?'':'<a href="'+href+'">Öppna →</a>')
+     +(rest>0?(harDar?'':' · ')+'<a href="#beslut">+'+rest+' till</a>':'')+'</p>':'');
    }
   }else{
    h+=pulsLageRadHtml(lr);
@@ -13099,7 +13109,10 @@ function lageVilandeText(r){const v=lageVilande(r);return v.length?'Står kvar t
 function lageAntalVantar(r){const d=lageDig(r);return d?d.length:null;}
 // Vart en post som väntar på ägaren leder: ägarens ärenden visas i Cockpitens åtgärdslista, nästa steg i projektets
 // Arbetsrum, resten i beslutskön.
-function lageVantarHref(v,pid){return v&&v.kalla==='arende'?'#cockpit':v&&v.kalla==='nasta_steg'?(pid?'#projekt/'+pid+'/arbetsrum':'#portfolj'):'#beslut';}
+// En stoppad del (308/313: "Ta ställning till den stoppade del N: …") hanteras i Styrning, där byggordrarna står med
+// utfall och planen kan spärras. Övriga nästa steg leder till projektets Arbetsrum.
+const lageStoppadDel=v=>!!v&&v.kalla==='nasta_steg'&&/^Ta ställning till den stoppade del \d+/.test(String(v.rubrik||''));
+function lageVantarHref(v,pid){return v&&v.kalla==='arende'?'#cockpit':v&&v.kalla==='nasta_steg'?(pid?'#projekt/'+pid+(lageStoppadDel(v)?'/styrning':'/arbetsrum'):'#portfolj'):'#beslut';}
 function lageVantarText(v){return String(v?.rubrik||'Namnlös fråga');}
 // Motsägelserna mellan board_projects och läget: en röd rad per post, som fel att rätta.
 function lageMotsagelserHtml(r){

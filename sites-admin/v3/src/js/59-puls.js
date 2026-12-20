@@ -80,6 +80,11 @@ function pulsBeslutHtml(koRader,pid){
 }
 // Lång form för cellen (#1110): beslut → läge → okänt. Pulsens detaljer får ligga under, aldrig styra orsaken.
 // opts med nyckeln lageRad (även null/undefined) aktiverar #1110-ordningen; utan opts behålls äldre pulsrad.
+function pulsSammaSida(href){
+ if(typeof location==='undefined'||typeof tolkaHash!=='function')return false;
+ const a=tolkaHash(location.hash),b=tolkaHash(href);
+ return !!a?.rutt&&a.rutt===b?.rutt&&(a.projekt||null)===(b.projekt||null);
+}
 function pulsLang(projektId,opts){
  const harLage=!!opts&&Object.prototype.hasOwnProperty.call(opts,'lageRad');
  const lr=harLage?opts.lageRad:undefined,ko=harLage?(opts.ko||[]):[];
@@ -94,10 +99,13 @@ function pulsLang(projektId,opts){
    if(beslutFranKo.length&&typeof beslutKort==='function'){
     h+=pulsBeslutHtml(beslutFranKo,projektId);
    }else{
-    const forsta=dig[0],rest=dig.length-1;
+    const forsta=dig[0],rest=dig.length-1,href=lageVantarHref(forsta,projektId);
+    // En länk till sidan du redan står på gör ingenting (Tobias 2026-12-20): den visas då inte.
+    // Rutt och projekt jämförs, inte texten: #projekt/<id> och #projekt/<id>/arbetsrum är samma sida.
+    const harDar=pulsSammaSida(href);
     h+='<p role="status" data-jn="vantar"><b>Väntar på dig:</b> '+esc(lageVantarText(forsta))+'</p>'
-     +'<p><a href="'+lageVantarHref(forsta,projektId)+'">Öppna →</a>'
-     +(rest>0?' · <a href="#beslut">+'+rest+' till</a>':'')+'</p>';
+     +((!harDar||rest>0)?'<p>'+(harDar?'':'<a href="'+href+'">Öppna →</a>')
+     +(rest>0?(harDar?'':' · ')+'<a href="#beslut">+'+rest+' till</a>':'')+'</p>':'');
    }
   }else{
    h+=pulsLageRadHtml(lr);
