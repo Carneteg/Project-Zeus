@@ -60,6 +60,14 @@ begin
   if public.zeus_flodesprov_infoga_489(m) = m then
     raise exception '489: helt mål fick ingen instruktion';
   end if;
+  -- 367:s egen lärdomsrubrik ("(alla projekt)" utan 456, "(detta projekt)" med 456) står efter instruktionen.
+  execute 'select ' || substring(k367 from E'v_hdr constant text := (E''[^;]*);') into d;
+  m := E'Krav' || d || E'- L\n\nRegler: 1–20 delar i ordning. B' || f;
+  if public.zeus_flodesprov_infoga_489(m)
+     is distinct from E'Krav' || public.zeus_flodesprov_instruktion_489() || d || E'- L\n\nRegler: 1–20 delar i ordning. B' || f then
+    raise exception '489: instruktionen står inte före 367:s lärdomsrubrik';
+  end if;
+  m := E'Krav\n\nLärdomar från tidigare byggordrar (detta projekt):\n- L\n\nRegler: 1–20 delar i ordning. B' || f;
   for n in 1 .. length(f) - 1 loop
     if public.zeus_flodesprov_infoga_489(left(m, length(m) - n)) is distinct from left(m, length(m) - n) then
       raise exception '489: mål kapat % tecken in i svarsformatet ändrades', length(f) - n;

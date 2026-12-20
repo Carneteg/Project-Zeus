@@ -64,7 +64,8 @@ class Migration489(unittest.TestCase):
         self.assertIn("fq := strpos(reverse(coalesce(p_mal, '')), reverse(f));", infoga)
         self.assertIn("q := strpos(reverse(fore), reverse(r));", infoga)
         self.assertIn('"klass": "koda-liten"}]}', infoga)
-        self.assertIn("Lärdomar från tidigare byggordrar (detta projekt):", infoga)
+        self.assertIn("h constant text := E'\\n\\nLärdomar från tidigare byggordrar (';", infoga)
+        self.assertIn("(alla projekt)", infoga)
         instr = SQL[SQL.index("create function public.zeus_flodesprov_instruktion_489"):SQL.index("create function public.zeus_flodesprov_infoga_489")]
         self.assertNotIn("Regler:", instr)
         x7 = (ROOT / "tests/db/flodesprov_planerare_489.sql").read_text(encoding="utf-8")
@@ -134,7 +135,7 @@ class Migration489(unittest.TestCase):
         self.assertIn("väntat 6/6", STATUS["driftordning"]["489"])
         self.assertIn("Advisors väntas bli 43/0/178/1 från 43/0/178/1", STATUS["driftordning"]["489"])
         self.assertEqual(RESERVATION["nummer"], 489)
-        self.assertEqual(RESERVATION["gren"], "claude/flodesprov-planerare")
+        self.assertEqual(RESERVATION["gren"], "claude/flodesprov-489-rubrik")
 
 
 if __name__ == "__main__":
