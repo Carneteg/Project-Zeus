@@ -179,7 +179,7 @@ def main():
                 continue
             if number == 462:  # Requires the production-shaped base in beslut_utfall_440.sh.
                 continue
-            if number == 475:  # X7
+            if number in (475, 490):  # X7: 490 patches the function installed by 475.
                 continue
             if number == 476:  # X7
                 continue
