@@ -778,7 +778,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 462 kräver driftbasen i beslut_utfall_440.sh som kör nattprov_462_granskarprov.sh.
   if [ "$(basename "$f")" = "462_natt_granskarprov.sql" ]; then continue; fi
   if [ "$(basename "$f")" = "475_leveranskvittens.sql" ]; then continue; fi  # X7
-  if [ "$(basename "$f")" = "489_sandlada.sql" ]; then continue; fi  # X7
+  if [ "$(basename "$f")" = "490_sandlada.sql" ]; then continue; fi  # X7
   if [ "$(basename "$f")" = "476_inget_fastnar.sql" ]; then continue; fi  # X7
   if [ "$(basename "$f")" = "482_qa_matning.sql" ]; then continue; fi  # X7
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
