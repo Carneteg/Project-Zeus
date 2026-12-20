@@ -49,7 +49,7 @@ import {
   avvisatOversattAnrop, kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, avklipptStyrflagga, governanceFlag, injectGovernance, type PrisSnapshot, filterLasFamiljer, planRoutes, researchAvrakning,
   anropKraverJsonBlock, contentText, struktureratSvarBeslut,
-  type ResearchUsage, hoppOrsakKod, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck, kritiskSkrivaProv, kritiskSkrivaToppar, kritiskSkrivaFastPlats,
+  type ResearchUsage, hoppOrsakKod, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck, kritiskSkrivaProv, kritiskSkrivaToppar, kritiskSkrivaFastPlats, forslagOmtagFastPlats,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
 import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, UNVERIFIED_REASON, ingenModellText, styrflaggaEskalerar, type Assessment } from "./selection.ts";
@@ -323,7 +323,8 @@ Deno.serve(async (req: Request) => {
     // Ett omförsök (arbetaren skickar underkannanden >= 1, också efter ett nekat planförslag) går direkt till toppklassen.
     const toppRoutes = topp
       ? kritiskSkrivaToppar(await routing("topp"), routes, {
-          kritiskSkriva: kritiskSkrivaFastPlats({klass:r.klass, kritisk:r.kritisk, nu:new Date()}),
+          kritiskSkriva: kritiskSkrivaFastPlats({klass:r.klass, kritisk:r.kritisk, nu:new Date()}) ||
+            forslagOmtagFastPlats({klass:r.klass, forslag_omtag:r.forslag_omtag, topp}),
           prov: kritiskSkrivaProv({klass:r.klass, kritisk:r.kritisk, omforsok:(r.underkannanden ?? 0) >= 1, nu:new Date()}),
         })
       : [];
