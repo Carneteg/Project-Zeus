@@ -10,7 +10,7 @@
   "klart": "Exakt godkänd SQL och rollback återlästa efter ordinarie driftflöde; verkligt driftkvitto redovisas separat",
   "beroenden": "Privat PR 15 faktiskt mergad och återläst; teknisk PR 1692 grön mot aktuell main och mergad av granskaren",
   "kraver_tobias": "Befintligt namngivet ja i privat PR 15; inga nya mandat, gränser eller beslut skapas",
-  "lage": "Reserverat i väntan på föregående PR:ers slutprov och merge. Ingen driftpost eller driftsättning ännu.",
+  "lage": "Endast DRIFT_JA490 och testets explicita nummerlista föreslås efter faktiska mergebevis för privat15 och teknisk1692. Ingen installation eller tilldelning ännu.",
   "gren": "codex/kommunradar-month-drift490-20261220",
   "pr": null
 }
