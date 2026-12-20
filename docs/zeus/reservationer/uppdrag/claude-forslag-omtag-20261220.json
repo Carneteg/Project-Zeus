@@ -15,8 +15,5 @@
   "kraver_tobias": "Ja: worker_v1_2.py står på C-listan, Tobias mergar.",
   "gren": "claude/forslag-starkare-familj",
   "lage": "Del 1 mergad 2026-12-20 (#1687, d536dcfd). Del 2 mergad 2026-12-20 (#1689, 3aa7c153): toppklassen läggs till, men Växeln valde ändå samma billigaste verifierade modell (724fca61). Del 3: efter ett underkännande låses rättningen och dess verifiering till anthropic (las_familjer), gren claude/forslag-starkare-familj.",
-  "pr": [
-    1687,
-    1689
-  ]
+  "pr": null
 }
