@@ -1,0 +1,16 @@
+{
+  "id": "codex-provkrav-betalning-491",
+  "vad": "Rätta falskt betalningskrav och simulera leveranskedjan utan publicering.",
+  "kedjesteg": "K4 (leveranskvitto)",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent på exakt head",
+  "reserv": "claude",
+  "status": "pagar",
+  "skrivomrade": "Migration, återställning och prov 491, tests/db/selftest.sh och tests/db/flodesprov_437.sh (enbart 491), egna reservationer och överlämning.",
+  "klart": "Ekonomitext ger inget kassakrav. Verkligt betalningskrav, ofullständigt bevis och publiceringsfel stoppar fortfarande. Fristående granskning och grön CI.",
+  "beroenden": ["445", "437"],
+  "kraver_tobias": "Inget nytt mandat eller ändrat publiceringskrav. Drift separat.",
+  "gren": "codex/provkrav-betalning-491",
+  "lage": "Isolerad simulering. Inte i drift.",
+  "pr": null
+}
