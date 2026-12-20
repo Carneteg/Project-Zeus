@@ -1315,6 +1315,13 @@
       "kalla": "Tobias beslutskort i projekttråden 2026-12-19 16:45 UTC, på frågan \"Får jag driftsätta budgetspärren 488 när granskning och CI är gröna?\", där kortet angav SQL-summan e1859c0d… och återställningen a13fb7d9…. 488 rör budgetfunktioner (zeus_manad_kostnad, zeus_budget_reserverat) och står därför på C-listan, därav ett summabundet ja. Ramen (5 000 kr/mån globalt, högst 25 kr för Kommunradars företagsprov) är Tobias beslut i Zeus-private PR #14 (ea76063b). Installationen utfärdar ingen tilldelning eller nyckel. PR #1672, head 9a6cae78bd5eb31cb4c7e7c950ccb6b24ae24b7b, squash-merge 96e9ea34, Claude-granskning (fynd rättat, runda 2) och fristående GODKÄNN på exakt head (Codex/OpenAI), grön obligatorisk CI med databaskedjan (run 50512821633, slutprov 488 i slut-3). Avgränsat till SQL-filen med nedanstående SHA-256.",
       "sql_sha256": "e1859c0d4fe6ca2e1be86d0ade9aa80cf28083559b995fe37550804eddd9a12b",
       "rollback_sha256": "a13fb7d9912a5aa5afa1b202cc2ca4c1acec7d51036239e5b295b46d814d5e33"
+    },
+    "489": {
+      "datum": "2026-12-20",
+      "citat": "gör steg 1 och 2",
+      "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET, citatet ovan). Uppdraget: Tobias 2026-12-10 11:57 \"Då gör vi det! Följ din rekommendation\" (kravprov 435, sedan flödesprov 437) och dagsplanen 2026-12-20 (\"bra, då godkänner jag detta kör på\"). 489 ger planeraren instruktionen om FLÖDE-rader när flodesprov.aktiv är på: två nya funktioner, ett självtest, en exakt textinsättning i zeus_nasta_plan_lagg (ägare, ACL och search_path behålls) och flyttade kontrollsummor i 409:s och 439:s självtester. Inga tabeller, inställningar, RLS, cron eller data ändras; rör inget på C-listan och är inte destruktiv. Grindarna: PR #1684 (head 7a5a2a29, squash 498b7e0f) och PR #1688 (head 3f60c0fc, squash 826f7d7f), fristående GODKÄNN på exakt head för båda (fjärde granskningsrundan på #1684 godkänd av Tobias via beslutskort 2026-12-20 08:20 UTC), grön obligatorisk CI och databaskedja med X7-provet (367, 427, 409, 439, 466 med spärren av och på) och G0 till X6. Avgränsat till SQL-filen med nedanstående SHA-256. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "47360b07fea8c24d9fbcdc6463f75837e7b462006a6f1fd2e8db6c9f3f889e17",
+      "rollback_sha256": "a0ebc0e3a90d76239199b441babeee263545e6733c7d99b107ddfc5ca5e42c33"
     }
   },
   "readback_environment_audit": {
