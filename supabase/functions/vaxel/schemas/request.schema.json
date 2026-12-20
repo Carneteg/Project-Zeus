@@ -51,6 +51,10 @@
       "minimum": 0,
       "maximum": 10
     },
+    "forslag_omtag": {
+      "type": "boolean",
+      "description": "Rättning av ett underkänt produktförslag (433). Med upptrappning får toppmodellerna fast plats före verifierade billigare modeller."
+    },
     "trace_id": {
       "type": "string",
       "minLength": 8,

@@ -6,14 +6,14 @@
   "granskare": "fristående Claude-underagent på exakt head",
   "reserv": "codex",
   "status": "pagar",
-  "skrivomrade": "worker_v1_2.py (FORSLAG_HUVUD och max_verify_attempts i run_task), tests/test_vaxel_klient.py och den här reservationen. Del 2: on_event i run_task (FORSLAG_TRAPPSTEG).",
+  "skrivomrade": "worker_v1_2.py (FORSLAG_HUVUD och max_verify_attempts i run_task), tests/test_vaxel_klient.py och den här reservationen. Del 2: on_event i run_task (FORSLAG_TRAPPSTEG). Del 3: Växelns fält forslag_omtag (supabase/functions/vaxel/core.ts, index.ts, schemas/request.schema.json, forslag_omtag_test.ts), contracts/vaxel/request.schema.json, tests/test_contracts.py (summan) och VaxelClient.body i worker_v1_2.py.",
   "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI, Tobias merge (C-listad fil). Nästa förslagsuppdrag kan rätta sig efter verifierarens skäl.",
   "beroenden": [
     "472 (#1608)",
     "485 (#1666)"
   ],
-  "kraver_tobias": "Ja: worker_v1_2.py står på C-listan, Tobias mergar.",
-  "gren": "claude/forslag-trappa-upp",
-  "lage": "Del 1 mergad 2026-12-20 (#1687, d536dcfd). Del 2: ett underkänt förslag trappar upp Växeln till toppklassen, gren claude/forslag-trappa-upp.",
+  "kraver_tobias": "Ja: worker_v1_2.py och supabase/functions/ står på C-listan. Tobias beslutskort 2026-12-20 16:09 UTC \"Ja, bygg rättningen\".",
+  "gren": "claude/forslag-toppmodell",
+  "lage": "Del 1 mergad 2026-12-20 (#1687, d536dcfd), del 2 mergad (#1689, 3aa7c153). Del 3: del 2 nådde aldrig toppmodellen (724fca61: verifierad billig modell före toppmodeller utan kvitto), så rättningen skickar forslag_omtag och Växeln ger toppvägarna fast plats. Gren claude/forslag-toppmodell; Växeln publiceras efter merge och före nästa förslagsuppdrag.",
   "pr": null
 }
