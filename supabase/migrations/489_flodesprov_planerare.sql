@@ -96,7 +96,9 @@ as $fn$
 -- förekomsten av formatet. Ett mål som 363 kapat (i kraven, reglerna eller formatet) är oförändrat.
 declare
   r constant text := E'\n\nRegler: 1–20 delar i ordning.';
-  h constant text := E'\n\nLärdomar från tidigare byggordrar (detta projekt):\n';
+  -- 363 skriver "(alla projekt)" och 456 "(detta projekt)"; 367 har samma rubrik som 363 i samma läge. 456 är inte i
+  -- drift 2026-12-20, så båda måste gå.
+  h constant text := E'\n\nLärdomar från tidigare byggordrar (';
   f constant text := E'\n\nSvara med en kort motivering och sist ett enda JSON-block mellan ```json och ```:\n'
     || '{"motivering": "...", "delar": [{"nr": 1, "titel": "...", "mal": "...", "klart_nar": ["..."],'
     || ' "sokvagar": ["..."], "uppskattad_sek": 50, "klass": "koda-liten"}]}';
@@ -215,6 +217,8 @@ begin
           = E'Tes\n\nRegler: 1–20 delar i ordning. A\n\nKrav' || t || E'\n\nRegler: 1–20 delar i ordning. B' || f
         and zeus_flodesprov_infoga_489(E'Krav\n\nLärdomar från tidigare byggordrar (detta projekt):\n- L\n\nRegler: 1–20 delar i ordning. B' || f)
           = E'Krav' || t || E'\n\nLärdomar från tidigare byggordrar (detta projekt):\n- L\n\nRegler: 1–20 delar i ordning. B' || f
+        and zeus_flodesprov_infoga_489(E'Krav\n\nLärdomar från tidigare byggordrar (alla projekt):\n- L\n\nRegler: 1–20 delar i ordning. B' || f)
+          = E'Krav' || t || E'\n\nLärdomar från tidigare byggordrar (alla projekt):\n- L\n\nRegler: 1–20 delar i ordning. B' || f
         -- 363 kapar vid 8000 tecken: i kraven, i reglerna eller mitt i svarsformatet. 367 bygger om sådana mål.
         and zeus_flodesprov_infoga_489(E'Tes\n\nKrav kapade') = E'Tes\n\nKrav kapade'
         and zeus_flodesprov_infoga_489(E'Krav\n\nRegler: 1–20 delar i ordning. B' || left(f, length(f) - 10))
