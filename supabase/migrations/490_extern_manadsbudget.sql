@@ -66,7 +66,9 @@ begin
 end $$;
 revoke all on function public.zeus_extern_manad_skapa_490(text,uuid,text,numeric,date,text,numeric,numeric,text,text,text[]) from public,anon,authenticated,service_role;
 grant execute on function public.zeus_extern_manad_skapa_490(text,uuid,text,numeric,date,text,numeric,numeric,text,text,text[]) to authenticated;
--- CREATE OR REPLACE retains the original service-only ACL of status_488.
+-- Keep the existing service-only ACL explicit, including in static release checks.
+revoke all on function public.zeus_extern_budget_status_488(uuid,text) from public,anon,authenticated,service_role;
+grant execute on function public.zeus_extern_budget_status_488(uuid,text) to service_role;
 
 create function public.zeus_selftest_extern_manad_490() returns table(test text,ok boolean,detalj text)
  language sql security definer set search_path=public,pg_temp as $$
