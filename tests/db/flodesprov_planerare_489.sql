@@ -41,6 +41,31 @@ begin
   end if;
   raise notice '489 X7: %', (select string_agg(p.sjalvtest || ' ' || p.lage || ' ' || (p.antal - cardinality(p.fel)) || '/' || p.antal, ', ') from prov489 p);
 end $$;
+-- 363 kapar målet vid 8000 tecken, också mitt i svarsformatet, och 367 bygger om sådana mål (granskningen av b2e93525).
+-- 489:s svarsformat måste vara exakt 367:s v_format, och ett mål som slutar mitt i formatet lämnas oförändrat.
+do $$
+declare
+  k367 text := pg_get_functiondef('public.zeus_stopp_omplanera_367(uuid)'::regprocedure);
+  kinf text := pg_get_functiondef('public.zeus_flodesprov_infoga_489(text)'::regprocedure);
+  d text;
+  f text;
+  m text;
+begin
+  d := substring(k367 from E'v_format constant text := (E''[^;]*);');
+  if d is null or position(d in kinf) = 0 then
+    raise exception '489: svarsformatet i infoga är inte 367:s v_format';
+  end if;
+  execute 'select ' || d into f;
+  m := E'Krav\n\nLärdomar från tidigare byggordrar (detta projekt):\n- L\n\nRegler: 1–20 delar i ordning. B' || f;
+  if public.zeus_flodesprov_infoga_489(m) = m then
+    raise exception '489: helt mål fick ingen instruktion';
+  end if;
+  for n in 1 .. length(f) - 1 loop
+    if public.zeus_flodesprov_infoga_489(left(m, length(m) - n)) is distinct from left(m, length(m) - n) then
+      raise exception '489: mål kapat % tecken in i svarsformatet ändrades', length(f) - n;
+    end if;
+  end loop;
+end $$;
 \ir ../../supabase/rollback/489_flodesprov_planerare.sql
 \ir ../../supabase/rollback/489_flodesprov_planerare.sql
 do $$

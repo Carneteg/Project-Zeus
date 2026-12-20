@@ -11,13 +11,15 @@
 -- Texten sätts in före 363:s sista regelrad ("\n\nRegler: 1–20 delar i ordning.") och före lärdomarna (189) när de står
 -- direkt före den, inte efter svarsformatet: 367 (omplanering av en stoppad del) läser tillbaka målet, godtar efter
 -- svarsformatet bara 356:s omförsöksstycke och kräver lärdomarna direkt före reglerna (granskningen av 2bb93d2a och
--- X7-provet). Saknas regelraden (ett mål som 363 kapat vid 8000 tecken)
--- läggs ingen instruktion till.
+-- X7-provet). Saknas 363:s fullständiga svarsformat eller regelraden före det (ett mål som 363 kapat vid 8000
+-- tecken, i kraven, reglerna eller formatet) läggs ingen instruktion till, så att 367 kan bygga om det kapade målet
+-- som förut (granskningen av b2e93525). Andra planeringsvägar (t.ex. zeus_byggdel_omplaneringsmal för en enskild del)
+-- får ingen instruktion; FLÖDE-rader i de planerna kommer bara från planeraren. Klart-när har kvar 363:s tak på 10 rader.
 --
 -- 489 gör, och inget annat:
 --   1. zeus_flodesprov_instruktion_489() (immutable, sql): instruktionen, med ett exempel som 437:s regel godtar.
---      zeus_flodesprov_infoga_489(text) (immutable): målet med instruktionen före den sista regelraden, och före 189:s
---      lärdomar när de står direkt före den; oförändrat utan regelrad.
+--      zeus_flodesprov_infoga_489(text) (immutable): målet med instruktionen före den sista regelraden före 363:s
+--      svarsformat, och före 189:s lärdomar när de står före den; oförändrat utan helt svarsformat eller regelrad.
 --   2. zeus_nasta_plan_lagg(uuid,text): en exakt textinsättning efter "if v_mal is null ... end if;": när
 --      flodesprov.aktiv är på sätts instruktionen in i planeringsmålet (1). Av: målet är oförändrat.
 --      Före: md5 68f7b4c4d22a6dcb7028a8c7be78d5b8 (466:s version, driftens 2026-12-20), efter: eab6ea8f96f68d73fe7658af33c75569.
@@ -76,7 +78,8 @@ as $fn$
       || 'delens flöden. Molnet kör raden i Chrome mot projektets publicerade adress efter merge, och ett flöde som inte går '
       || 'igenom gör leveranskvittot ofullständigt. Raden läses också som kriterietext: ord som köp, betala, logga in och kr '
       || 'blir krav på betalning, inloggning och priser, så skriv bara flöden för det delen faktiskt bygger, och inga '
-      || 'FLÖDE-rader för delar där besökaren inte gör något på sidan.'
+      || 'FLÖDE-rader för delar där besökaren inte gör något på sidan. FLÖDE-raderna räknas in i klart_nar, som har högst 10 '
+      || 'rader per del.'
 $fn$;
 revoke all on function public.zeus_flodesprov_instruktion_489() from public, anon, authenticated, service_role;
 
@@ -86,21 +89,33 @@ language plpgsql
 immutable
 set search_path = public, pg_temp
 as $fn$
--- 489: instruktionen före 363:s regler, och före 189:s lärdomar när de står direkt före reglerna. 367 (omplanering av en
--- stoppad del) läser tillbaka målet: efter svarsformatet godtar den bara 356:s stycke, och lärdomarna ska stå direkt
--- före reglerna. Utan regelrad (ett mål som 363 kapat vid 8000 tecken) är målet oförändrat.
+-- 489: instruktionen före 363:s regler, och före 189:s lärdomar när de står före reglerna. 367 (omplanering av en
+-- stoppad del) läser tillbaka målet: efter svarsformatet godtar den bara 356:s stycke, lärdomarna ska stå direkt före
+-- reglerna, och ett mål utan helt svarsformat måste vara exakt 363:s kapade text (8000 tecken). Därför ändras målet
+-- bara när 363:s fullständiga svarsformat finns (samma text som 367:s v_format), och regelraden söks före den sista
+-- förekomsten av formatet. Ett mål som 363 kapat (i kraven, reglerna eller formatet) är oförändrat.
 declare
   r constant text := E'\n\nRegler: 1–20 delar i ordning.';
   h constant text := E'\n\nLärdomar från tidigare byggordrar (detta projekt):\n';
+  f constant text := E'\n\nSvara med en kort motivering och sist ett enda JSON-block mellan ```json och ```:\n'
+    || '{"motivering": "...", "delar": [{"nr": 1, "titel": "...", "mal": "...", "klart_nar": ["..."],'
+    || ' "sokvagar": ["..."], "uppskattad_sek": 50, "klass": "koda-liten"}]}';
+  fq int;
+  fore text;
   q int;
   pos int;
   hq int;
 begin
-  q := strpos(reverse(coalesce(p_mal, '')), reverse(r));
+  fq := strpos(reverse(coalesce(p_mal, '')), reverse(f));
+  if fq = 0 then
+    return p_mal;
+  end if;
+  fore := left(p_mal, length(p_mal) - fq - length(f) + 1);  -- allt före den sista förekomsten av svarsformatet
+  q := strpos(reverse(fore), reverse(r));
   if q = 0 then
     return p_mal;
   end if;
-  pos := length(p_mal) - q - length(r) + 2;  -- början av den sista regelraden
+  pos := length(fore) - q - length(r) + 2;  -- början av den sista regelraden före formatet
   hq := strpos(reverse(left(p_mal, pos - 1)), reverse(h));
   if hq > 0 then
     pos := pos - 1 - hq - length(h) + 2;      -- början av den sista lärdomsrubriken före reglerna
@@ -170,6 +185,7 @@ declare
   krav jsonb;
   kalla text := pg_get_functiondef('public.zeus_nasta_plan_lagg(uuid,text)'::regprocedure);
   m text;
+  f text;
 begin
   rad := substring(t from E'\n(FLÖDE: [^\n]+)\n');
   krav := zeus_flodesprov_regler_437(array[rad]);
@@ -190,13 +206,20 @@ begin
         and position('zeus_flodesprov_infoga_489(v_mal)' in kalla) < position('zeus_plan_omforsok_356(p_projekt)' in kalla);
   detalj := md5(kalla); return next;
 
-  test := 'instruktionen står före lärdomarna och den sista regelraden, inget efter svarsformatet ändras, kapat mål oförändrat';
-  m := E'Tes\n\nRegler: 1–20 delar i ordning. A\n\nKrav\n\nRegler: 1–20 delar i ordning. B\n\nSvara med X';
+  test := 'instruktionen står före lärdomarna och den sista regelraden före svarsformatet; mål utan helt svarsformat (kapat) oförändrat';
+  f := E'\n\nSvara med en kort motivering och sist ett enda JSON-block mellan ```json och ```:\n'
+       || '{"motivering": "...", "delar": [{"nr": 1, "titel": "...", "mal": "...", "klart_nar": ["..."],'
+       || ' "sokvagar": ["..."], "uppskattad_sek": 50, "klass": "koda-liten"}]}';
+  m := E'Tes\n\nRegler: 1–20 delar i ordning. A\n\nKrav\n\nRegler: 1–20 delar i ordning. B' || f;
   ok := zeus_flodesprov_infoga_489(m)
-          = E'Tes\n\nRegler: 1–20 delar i ordning. A\n\nKrav' || t || E'\n\nRegler: 1–20 delar i ordning. B\n\nSvara med X'
-        and zeus_flodesprov_infoga_489(E'Krav\n\nLärdomar från tidigare byggordrar (detta projekt):\n- L\n\nRegler: 1–20 delar i ordning. B')
-          = E'Krav' || t || E'\n\nLärdomar från tidigare byggordrar (detta projekt):\n- L\n\nRegler: 1–20 delar i ordning. B'
+          = E'Tes\n\nRegler: 1–20 delar i ordning. A\n\nKrav' || t || E'\n\nRegler: 1–20 delar i ordning. B' || f
+        and zeus_flodesprov_infoga_489(E'Krav\n\nLärdomar från tidigare byggordrar (detta projekt):\n- L\n\nRegler: 1–20 delar i ordning. B' || f)
+          = E'Krav' || t || E'\n\nLärdomar från tidigare byggordrar (detta projekt):\n- L\n\nRegler: 1–20 delar i ordning. B' || f
+        -- 363 kapar vid 8000 tecken: i kraven, i reglerna eller mitt i svarsformatet. 367 bygger om sådana mål.
         and zeus_flodesprov_infoga_489(E'Tes\n\nKrav kapade') = E'Tes\n\nKrav kapade'
+        and zeus_flodesprov_infoga_489(E'Krav\n\nRegler: 1–20 delar i ordning. B' || left(f, length(f) - 10))
+          = E'Krav\n\nRegler: 1–20 delar i ordning. B' || left(f, length(f) - 10)
+        and zeus_flodesprov_infoga_489(E'Krav' || f || E'\n\nRegler: 1–20 delar i ordning. C') = E'Krav' || f || E'\n\nRegler: 1–20 delar i ordning. C'
         and zeus_flodesprov_infoga_489(null) is null;
   detalj := null; return next;
 

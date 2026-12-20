@@ -60,13 +60,17 @@ class Migration489(unittest.TestCase):
         # 367 godtar efter 363:s svarsformat bara 356:s stycke: instruktionen sätts in före den sista regelraden.
         infoga = SQL[SQL.index("create function public.zeus_flodesprov_infoga_489"):]
         self.assertIn("E'\\n\\nRegler: 1–20 delar i ordning.'", infoga)
-        self.assertIn("strpos(reverse(coalesce(p_mal, '')), reverse(r))", infoga)
+        # Ett mål som 363 kapat (också mitt i svarsformatet) lämnas orört, så att 367 kan bygga om det.
+        self.assertIn("fq := strpos(reverse(coalesce(p_mal, '')), reverse(f));", infoga)
+        self.assertIn("q := strpos(reverse(fore), reverse(r));", infoga)
+        self.assertIn('"klass": "koda-liten"}]}', infoga)
         self.assertIn("Lärdomar från tidigare byggordrar (detta projekt):", infoga)
         instr = SQL[SQL.index("create function public.zeus_flodesprov_instruktion_489"):SQL.index("create function public.zeus_flodesprov_infoga_489")]
         self.assertNotIn("Regler:", instr)
         x7 = (ROOT / "tests/db/flodesprov_planerare_489.sql").read_text(encoding="utf-8")
         self.assertIn("stoppad_omplanering_367", x7)
         self.assertIn("nytt underkänt prov med flodesprov.aktiv på", x7)
+        self.assertIn("svarsformatet i infoga är inte 367:s v_format", x7)
         self.assertIn("v_mal := zeus_byggplan_planeringsmal(p_projekt);", byt)
 
     def test_kontrollsummorna_flyttas_och_aterstalls(self):
