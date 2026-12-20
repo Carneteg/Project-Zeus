@@ -94,10 +94,12 @@ function pulsLang(projektId,opts){
    if(beslutFranKo.length&&typeof beslutKort==='function'){
     h+=pulsBeslutHtml(beslutFranKo,projektId);
    }else{
-    const forsta=dig[0],rest=dig.length-1;
+    const forsta=dig[0],rest=dig.length-1,href=lageVantarHref(forsta,projektId);
+    // En länk till sidan du redan står på gör ingenting (Tobias 2026-12-20): den visas då inte.
+    const harDar=typeof location!=='undefined'&&location.hash===href;
     h+='<p role="status" data-jn="vantar"><b>Väntar på dig:</b> '+esc(lageVantarText(forsta))+'</p>'
-     +'<p><a href="'+lageVantarHref(forsta,projektId)+'">Öppna →</a>'
-     +(rest>0?' · <a href="#beslut">+'+rest+' till</a>':'')+'</p>';
+     +((!harDar||rest>0)?'<p>'+(harDar?'':'<a href="'+href+'">Öppna →</a>')
+     +(rest>0?(harDar?'':' · ')+'<a href="#beslut">+'+rest+' till</a>':'')+'</p>':'');
    }
   }else{
    h+=pulsLageRadHtml(lr);

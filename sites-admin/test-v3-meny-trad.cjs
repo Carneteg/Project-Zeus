@@ -42,3 +42,4 @@ assert.match(ctx.trad({ fel: true, projekt: [] }, ctx.RUTT.idag, null), /kunde i
 assert.match(ctx.trad({ fel: false, projekt: [] }, ctx.RUTT.idag, null), /Inga aktiva projekt/);
 console.log('test-v3-meny-trad: OK');
 require('./test-v3-skal.cjs');
+require('./test-v3-stoppad-del.cjs');
