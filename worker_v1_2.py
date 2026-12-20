@@ -3188,6 +3188,9 @@ FORSLAG_HUVUD = re.compile(
 # modellen skälet. Varje försök går genom samma Växelklient och reserverar mot samma uppdragsbudget; felbrytaren
 # (443) begränsar nya uppdrag som förut.
 FORSLAG_VERIFIERINGSFORSOK = 3
+# Varje underkännande av förslaget räknas som två mot Växelns tröskel för toppklassen (standard 2), så att
+# rättningen efter första underkännandet skrivs av en toppmodell i stället för samma billigaste modell.
+FORSLAG_TRAPPSTEG = 2
 
 
 def task_las_familjer(goal):
@@ -4409,7 +4412,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         )
 
     extra["max_verify_attempts"] = 1  # 472: bara planering (382) och produktförslaget (433) får rätta efter verifieringen.
-    if vaxel is not None and not task.get("rad_id") and FORSLAG_HUVUD.match(goal or ""):
+    forslag = vaxel is not None and not task.get("rad_id") and bool(FORSLAG_HUVUD.match(goal or ""))
+    if forslag:
         extra["max_verify_attempts"] = FORSLAG_VERIFIERINGSFORSOK
     running_fields = {"status": "running", "started_at": now_iso()}
     if utredning_underlag is not None:
@@ -4433,6 +4437,11 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
     fordelning_kvitto = {}
 
     def on_event(kind, payload):
+        if kind == "verification_failed" and forslag:
+            # Ett underkänt produktförslag trappar upp Växeln till toppklassen (kaskad.underkannanden_fore_topp)
+            # inför rättningen. 20/12: 08d52b4c skrev och verifierades tre gånger av samma billigaste modell och
+            # föll på en ny invändning varje gång.
+            vaxel.underkannanden = min(int(vaxel.underkannanden or 0) + FORSLAG_TRAPPSTEG, 10)
         if kind == "completed" and bild and fordelning_kvitto:
             payload = {**payload, **fordelning_kvitto, "bild_id": bild["bild_id"],
                        "bild_sha256": bild["bild_sha256"]}
