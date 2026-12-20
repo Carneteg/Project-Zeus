@@ -382,13 +382,32 @@ class Verifieringsforsok(RunTask):
 
     def test_rolluppdrag_far_ett_forsok_genom_samma_vaxelklient(self):
         pid = "34892b56-244f-4bb0-b2f0-b39827af8644"
+        sha = "9" * 64
         for goal in (f"[TEXTLÄGE] [KLASS:skriva] [ROLL:pm {pid}] Rollpaket produktförslag",
-                     f"[TEXTLÄGE] [KLASS:skriva] [ROLL:qa {pid}] [FAMILJ:openai,google] Rollpaket"):
+                     f"[TEXTLÄGE] [KLASS:skriva] [ROLL:qa {pid}] [FAMILJ:openai,google] Rollpaket",
+                     # Bara pm:s förslagsrollpaket får rätta sig; samma rad i en annan roll eller längre in räknas inte.
+                     f"[TEXTLÄGE] [KLASS:skriva] [ROLL:qa {pid}] Rollpaket (styrkontrakt, sha256 {sha}):\n"
+                     "Rollpaket produktförslag (433, 452)",
+                     f"[TEXTLÄGE] [KLASS:skriva] [ROLL:pm {pid}] Rollpaket (styrkontrakt, sha256 {sha}):\n"
+                     "Annat. Rollpaket produktförslag (433, 452)"):
             with self.subTest(goal=goal[:40]):
                 seen = self.kor({"goal": goal})
                 self.assertIsInstance(seen["model_client"], worker.VaxelClient)
                 self.assertEqual(seen["max_verify_attempts"], 1)
                 self.assertEqual(seen["model_client"].task_id, TASK, "varje försök reserverar mot uppdraget")
+
+    def test_produktforslaget_far_ratta_sig_efter_verifieringen(self):
+        # 20/12: två Pro-förslag föll på verifierarens första invändning eftersom ett enda försök inte ger skälet.
+        pid = "34892b56-244f-4bb0-b2f0-b39827af8644"
+        goal = (f"[TEXTLÄGE] [KLASS:skriva] [ROLL:pm {pid}] Rollpaket (styrkontrakt, sha256 {'a' * 64}):\n"
+                "Rollpaket produktförslag (433, 452), version 2. Du är projektets projektledare (pm).")
+        seen = self.kor({"goal": goal})
+        self.assertIsInstance(seen["model_client"], worker.VaxelClient)
+        self.assertEqual(seen["max_verify_attempts"], 3)
+        self.assertEqual(seen["model_client"].task_id, TASK, "varje försök reserverar mot uppdraget")
+        # Ett rådslagsuppdrag med samma mål (rad_id) har kvar ett försök.
+        self.assertEqual(self.kor({"goal": goal, "rad_id": "r-schema", "rad_roll": "domare",
+                                   "rad_skill": "domaren"})["max_verify_attempts"], 1)
 
     def test_rollmarkor_langre_in_i_malet_racker_inte(self):
         pid = "34892b56-244f-4bb0-b2f0-b39827af8644"

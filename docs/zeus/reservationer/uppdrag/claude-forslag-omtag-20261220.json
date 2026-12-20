@@ -1,0 +1,19 @@
+{
+  "id": "claude-forslag-omtag-20261220",
+  "vad": "Projektledarens produktförslag (433) får tre verifieringsförsök med verifierarens skäl, som planeringen. 472 gav alla rolluppdrag ett försök, så förslaget blev felkö på verifierarens första invändning.",
+  "kedjesteg": "C1 (produktförslag)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "worker_v1_2.py (FORSLAG_HUVUD och max_verify_attempts i run_task), tests/test_vaxel_klient.py och den här reservationen.",
+  "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI, Tobias merge (C-listad fil). Nästa förslagsuppdrag kan rätta sig efter verifierarens skäl.",
+  "beroenden": [
+    "472 (#1608)",
+    "485 (#1666)"
+  ],
+  "kraver_tobias": "Ja: worker_v1_2.py står på C-listan, Tobias mergar.",
+  "gren": "claude/forslag-omtag-verifiering",
+  "lage": "Byggd och provad lokalt 2026-12-20; väntar på granskning, CI och Tobias merge.",
+  "pr": null
+}
