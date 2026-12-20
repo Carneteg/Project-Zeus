@@ -1,0 +1,16 @@
+{
+  "id": "codex-kommunradar-month-drift490-20261220",
+  "vad": "Versionsbunden driftpost för den redan granskade migrationen 490",
+  "kedjesteg": "K6/K8",
+  "byggare": "codex",
+  "granskare": "fristående OpenAI-underagent enligt AGENTS.md; granskaren mergar",
+  "reserv": "claude",
+  "status": "reserverad",
+  "skrivomrade": "supabase/migrations/DRIFT_JA.json (endast migrationer.490), tests/test_zeus_drift_godkand.py (endast lägga till 490 i förväntad nummerlista), egen reservation och överlämning",
+  "klart": "Exakt godkänd SQL och rollback återlästa efter ordinarie driftflöde; verkligt driftkvitto redovisas separat",
+  "beroenden": "Privat PR 15 faktiskt mergad och återläst; teknisk PR 1692 grön mot aktuell main och mergad av granskaren",
+  "kraver_tobias": "Befintligt namngivet ja i privat PR 15; inga nya mandat, gränser eller beslut skapas",
+  "lage": "Reserverat i väntan på föregående PR:ers slutprov och merge. Ingen driftpost eller driftsättning ännu.",
+  "gren": "codex/kommunradar-month-drift490-20261220",
+  "pr": null
+}
