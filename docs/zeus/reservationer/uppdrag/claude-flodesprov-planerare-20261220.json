@@ -1,0 +1,19 @@
+{
+  "id": "claude-flodesprov-planerare-20261220",
+  "vad": "Före påslag av flödesprov (437): planeraren får instruktionen om FLÖDE-rader (migration 489), så att flodesprov.aktiv = true faktiskt ger flödesprov.",
+  "kedjesteg": "K4 bygge (kvalitet)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "tests/db/flodesprov_planerare_489.sql (ny), tests/db/incidentprov_907.sh och tests/db/selftest.sh (en rad var), scripts/g0_repokvitto.sh, tests/db/x7_lage.py, tests/test_g0_migrationsordning.py, supabase/migrations/489_flodesprov_planerare.sql, supabase/rollback/489_flodesprov_planerare.sql, supabase/migrations/vantar/489.json, tests/test_migration_489.py (ny), docs/zeus/KRAVPROV.md",
+  "klart": "489 i drift med självtest 6/6 och 409:s/439:s självtester gröna; med flodesprov.aktiv på får nästa planeringsuppdrag instruktionen och exemplet godtas av 437:s regel.",
+  "beroenden": [
+    "437",
+    "466"
+  ],
+  "kraver_tobias": "Nej: inga nya tabeller, rättigheter eller RLS-policyer, inte destruktiv (stående drift-ja efter fristående GODKÄNN, grön CI och G0-simulering). Att slå på flodesprov.aktiv är Tobias inställning (dagsplanen 2026-12-20).",
+  "lage": "Byggd 2026-12-20, rättad efter granskning 1–3 (instruktionen före lärdomarna och 363:s sista regelrad före svarsformatet, kapade mål orörda; G0-klonen installerar 486 efter 485, så att 367:s omplanering fungerar med spärren på; 409:s och 439:s självtester låser källan; selftest.sh hoppar över 489, X7 prövar den efter 485): lokalt PG16 med driftens exakta källor 6/6, andra installationen stoppas, av ger oförändrat mål, på ger instruktionen, återställning två gånger ger 68f7b4c4/631a5cf2/cc958088, installera igen 6/6, anon nekas.",
+  "gren": "claude/flodesprov-planerare",
+  "pr": null
+}

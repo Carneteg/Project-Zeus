@@ -356,6 +356,8 @@ def main():
                 continue
             if number == 485:  # X7, requires 466 and 433 (absent here)
                 continue
+            if number == 489:  # X7, requires 437 and 466 (absent here)
+                continue
             if number == 440:
                 # 440 (the project leader sees whether an earlier decision was carried out) patches 377's goal, 390's step
                 # and 410's and 425's self-tests with md5 checks; 425 is skipped above, so its check at the top stops in
