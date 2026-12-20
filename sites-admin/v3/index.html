@@ -4359,7 +4359,7 @@ function vantarBild(k,nu=Date.now(),kalla){
     const blockerad=r.lage==='blockerad';
     rader.push({...vantarKlass({kalla:'lage',rad:{typ:typ==='nasta'?(blockerad?'sparr':'nasta'):'beslut'}}),id:'lage-'+pid+'-'+(v.id||typ),kalla:typ==='nasta'?(blockerad?'Spärr':'Nästa steg'):'Beslut',niva:'projekt',projekt:(r.projekt||namn.get(pid)||'').split(':')[0]||null,
      rubrik:lageVantarText(v),beskrivning:typ==='nasta'?text(r.varfor):'',prioritet:blockerad?'hog':'normal',tid:v.skapad_at||r.sedan,
-     gor:typ==='nasta'?(blockerad?'Spärren kan bara du häva. Öppna projektets Arbetsrum och ta ställning.':'Projektets nästa steg väntar på dig. Öppna Arbetsrum.'):'Beslutet väntar på ditt svar i Beslutskön.',
+     gor:typ==='nasta'?(lageStoppadDel(v)?'En del i bygget är stoppad. Öppna projektets Styrning och ta ställning till den stoppade delen.':blockerad?'Spärren kan bara du häva. Öppna projektets Arbetsrum och ta ställning.':'Projektets nästa steg väntar på dig. Öppna Arbetsrum.'):'Beslutet väntar på ditt svar i Beslutskön.',
      lankar:[{text:typ==='nasta'?(lageStoppadDel(v)?'Öppna Styrning':'Öppna Arbetsrum'):'Svara i Beslutskön',url:lageVantarHref(v,pid),knapp:true}]});
     antal++;
    }
@@ -12025,6 +12025,11 @@ function pulsBeslutHtml(koRader,pid){
 }
 // Lång form för cellen (#1110): beslut → läge → okänt. Pulsens detaljer får ligga under, aldrig styra orsaken.
 // opts med nyckeln lageRad (även null/undefined) aktiverar #1110-ordningen; utan opts behålls äldre pulsrad.
+function pulsSammaSida(href){
+ if(typeof location==='undefined'||typeof tolkaHash!=='function')return false;
+ const a=tolkaHash(location.hash),b=tolkaHash(href);
+ return !!a?.rutt&&a.rutt===b?.rutt&&(a.projekt||null)===(b.projekt||null);
+}
 function pulsLang(projektId,opts){
  const harLage=!!opts&&Object.prototype.hasOwnProperty.call(opts,'lageRad');
  const lr=harLage?opts.lageRad:undefined,ko=harLage?(opts.ko||[]):[];
@@ -12041,7 +12046,8 @@ function pulsLang(projektId,opts){
    }else{
     const forsta=dig[0],rest=dig.length-1,href=lageVantarHref(forsta,projektId);
     // En länk till sidan du redan står på gör ingenting (Tobias 2026-12-20): den visas då inte.
-    const harDar=typeof location!=='undefined'&&location.hash===href;
+    // Rutt och projekt jämförs, inte texten: #projekt/<id> och #projekt/<id>/arbetsrum är samma sida.
+    const harDar=pulsSammaSida(href);
     h+='<p role="status" data-jn="vantar"><b>Väntar på dig:</b> '+esc(lageVantarText(forsta))+'</p>'
      +((!harDar||rest>0)?'<p>'+(harDar?'':'<a href="'+href+'">Öppna →</a>')
      +(rest>0?(harDar?'':' · ')+'<a href="#beslut">+'+rest+' till</a>':'')+'</p>':'');

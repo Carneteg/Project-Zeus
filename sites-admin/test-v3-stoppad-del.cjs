@@ -31,10 +31,19 @@ assert.match(h, new RegExp('<a href="#projekt/' + P + '/styrning">Öppna →</a>
 h = ctx.puls(P, { lageRad: { ...lr, lage: 'vantar_dig', vem: 'tobias', nasta_steg: mal.rubrik }, ko: [] });
 assert.match(h, /Sätt ett mätbart mål/);
 assert.doesNotMatch(h, /Öppna →/, 'ingen länk till samma sida');
+ctx.location.hash = '#projekt/' + P;
+h = ctx.puls(P, { lageRad: { ...lr, lage: 'vantar_dig', vem: 'tobias', nasta_steg: mal.rubrik }, ko: [] });
+assert.doesNotMatch(h, /Öppna →/, '#projekt/<id> är också Arbetsrummet');
+ctx.location.hash = '#projekt/00000000-0000-4000-8000-000000000001/arbetsrum';
+h = ctx.puls(P, { lageRad: { ...lr, lage: 'vantar_dig', vem: 'tobias', nasta_steg: mal.rubrik }, ko: [] });
+assert.match(h, /Öppna →/, 'ett annat projekts Arbetsrum är en annan sida');
 ctx.location.hash = '#idag';
 h = ctx.puls(P, { lageRad: { ...lr, lage: 'vantar_dig', vem: 'tobias', nasta_steg: mal.rubrik }, ko: [] });
 assert.match(h, new RegExp('<a href="#projekt/' + P + '/arbetsrum">Öppna →</a>'), 'från en annan sida leder länken till Arbetsrum');
 // Arbetsrummets egen rad: stoppad del får länk till Styrning, andra nästa steg ingen länk.
 assert.match(ctx.arbLank(stopp, P), new RegExp('href="#projekt/' + P + '/styrning">Öppna Styrning →'));
 assert.strictEqual(ctx.arbLank(mal, P), '');
+// Väntar på dig-listan: texten och knappen säger båda Styrning för en stoppad del.
+const v41 = fs.readFileSync(path.join(__dirname, 'v3/src/js/41c-vantar.js'), 'utf8');
+assert.match(v41, /lageStoppadDel\(v\)\?'En del i bygget är stoppad\. Öppna projektets Styrning/);
 console.log('test-v3-stoppad-del: OK');
