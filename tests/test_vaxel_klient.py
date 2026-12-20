@@ -345,9 +345,14 @@ class Verifieringsforsok(RunTask):
             seen.update(kw, goal=g)
             # Verifieraren underkänner `underkand` gånger; trappan läses av inför varje rättning.
             seen["trappa"] = [kw["model_client"].underkannanden] if "model_client" in kw else []
+            # Vilka toppfält Växeln får inför varje försök (20/12: forslag_omtag ger toppvägarna fast plats).
+            falt = lambda: {k: v for k, v in kw["model_client"].body({"max_tokens": 10, "messages": []}).items()
+                            if k in ("underkannanden", "forslag_omtag")} if "model_client" in kw else {}
+            seen["falt"] = [falt()]
             for n in range(underkand):
                 kw["on_event"]("verification_failed", {"feedback": "FAILED: x", "attempt": n + 1})
                 seen["trappa"].append(kw["model_client"].underkannanden)
+                seen["falt"].append(falt())
             return {"status": "completed", "summary": "KÖR (BUILD)"}
         agent.run_agent = run_agent
         with mock.patch.object(worker.beslut, "registrera", return_value=None):
@@ -427,6 +432,23 @@ class Verifieringsforsok(RunTask):
             self.assertEqual(self.kor({"goal": qa}, underkand=1)["trappa"], [0, 0])
         with mock.patch.object(worker, "uppdrag_underkannanden", return_value=9):
             self.assertEqual(self.kor({"goal": goal}, underkand=1)["trappa"], [9, 10], "taket är 10 (Växelns kontrakt)")
+
+    def test_underkant_produktforslag_ber_om_toppvagarnas_fasta_plats(self):
+        # 20/12: 724fca61 skickade underkannanden men Växeln valde ändå den verifierade billigaste modellen, eftersom
+        # toppmodellerna saknade färskt kvitto. Rättningen skickar forslag_omtag så att toppvägarna får fast plats.
+        pid = "34892b56-244f-4bb0-b2f0-b39827af8644"
+        goal = (f"[TEXTLÄGE] [KLASS:skriva] [ROLL:pm {pid}] Rollpaket (styrkontrakt, sha256 {'a' * 64}):\n"
+                "Rollpaket produktförslag (433, 452), version 2.")
+        with mock.patch.object(worker, "uppdrag_underkannanden", return_value=0):
+            self.assertEqual(self.kor({"goal": goal}, underkand=2)["falt"],
+                             [{}, {"underkannanden": 2, "forslag_omtag": True},
+                              {"underkannanden": 4, "forslag_omtag": True}])
+            qa = f"[TEXTLÄGE] [KLASS:skriva] [ROLL:qa {pid}] Rollpaket"
+            self.assertEqual(self.kor({"goal": qa}, underkand=1)["falt"], [{}, {}])
+        # Ett omförsök av ett förslag (underkännanden i databasen) men ännu inget underkännande i detta försök:
+        # vanlig upptrappning, utan fast plats.
+        with mock.patch.object(worker, "uppdrag_underkannanden", return_value=3):
+            self.assertEqual(self.kor({"goal": goal}, underkand=0)["falt"], [{"underkannanden": 3}])
 
     def test_rollmarkor_langre_in_i_malet_racker_inte(self):
         pid = "34892b56-244f-4bb0-b2f0-b39827af8644"

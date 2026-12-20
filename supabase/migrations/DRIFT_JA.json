@@ -1322,6 +1322,13 @@
       "kalla": "Stående drift-ja för tekniska migrationer utanför C-listan (docs/zeus/AUTONOMI.md, \"Ändring 2026-12-07\": Tobias 2026-12-07 18.42 CET, citatet ovan). Uppdraget: Tobias 2026-12-10 11:57 \"Då gör vi det! Följ din rekommendation\" (kravprov 435, sedan flödesprov 437) och dagsplanen 2026-12-20 (\"bra, då godkänner jag detta kör på\"). 489 ger planeraren instruktionen om FLÖDE-rader när flodesprov.aktiv är på: två nya funktioner, ett självtest, en exakt textinsättning i zeus_nasta_plan_lagg (ägare, ACL och search_path behålls) och flyttade kontrollsummor i 409:s och 439:s självtester. Inga tabeller, inställningar, RLS, cron eller data ändras; rör inget på C-listan och är inte destruktiv. Grindarna: PR #1684 (head 7a5a2a29, squash 498b7e0f) och PR #1688 (head 3f60c0fc, squash 826f7d7f), fristående GODKÄNN på exakt head för båda (fjärde granskningsrundan på #1684 godkänd av Tobias via beslutskort 2026-12-20 08:20 UTC), grön obligatorisk CI och databaskedja med X7-provet (367, 427, 409, 439, 466 med spärren av och på) på båda, och G0 till X6 grön på #1684 (#1688 rörde inga filer som startar det flödet). Avgränsat till SQL-filen med nedanstående SHA-256. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "47360b07fea8c24d9fbcdc6463f75837e7b462006a6f1fd2e8db6c9f3f889e17",
       "rollback_sha256": "a0ebc0e3a90d76239199b441babeee263545e6733c7d99b107ddfc5ca5e42c33"
+    },
+    "490": {
+      "datum": "2026-12-20",
+      "citat": "ja",
+      "kalla": "Tobias ordagranna svar på den namngivna frågan om Codex får merga beslutsfilen PR15 och driftsätta den granskade budgetkopplingen när samtliga tester och granskningar är godkända. Protokoll: https://github.com/Carneteg/Zeus-private/pull/15, faktiskt mergat och återläst på https://github.com/Carneteg/Zeus-private/blob/4a3f1ef6bd1806458d71d3722c3903a726a1dc2b/docs/zeus/AGARBESLUT.md. Frågan band SQL/rollback på ec29e72d51ea4c02048f0f8ebbf926e41a6112ba till samma oförändrade hashvärden som här. Teknisk PR1692 reviewer-mergad som f81bce01c163c0b1b0652b06a3acc497af347c4d efter exakt-head GODKÄNN https://github.com/Carneteg/Project-Zeus/pull/1692#issuecomment-7892223808 och full grön CI https://github.com/Carneteg/Project-Zeus/actions/runs/50652170933 på a3b18b420b1e90918eae5c0f0879e38a9fe02dd2. Detta verkställer endast det befintliga versionsbundna ja-svaret för migration 490; inga nya mandat eller tilldelningskvitton skapas.",
+      "sql_sha256": "8d99a246843fbe6581fa1468956ac357c2761a4ee86a5b2cdbe07b28e4fd5709",
+      "rollback_sha256": "ca98133fc77bb51d361b44ddb9733197528cc54f574597efe2e61fcd93f6bbe9"
     }
   },
   "readback_environment_audit": {
