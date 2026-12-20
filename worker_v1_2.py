@@ -3063,6 +3063,7 @@ class VaxelClient:
         self.kritiska_anrop = 0
         self.projektledare_id = None  # Sätts bara för ett uppdrag med bindande väckning i Zeus.
         self.las_familjer = None  # 416: satt av make_vaxel_client ur rollhuvudets [FAMILJ:...]
+        self.forslag_omtag = False  # 20/12: satt i run_task när ett produktförslag (433) har underkänts
         self.messages = self
 
     def body(self, request):
@@ -3089,6 +3090,8 @@ class VaxelClient:
             **({"kritisk": True} if kritisk else {}),
             # 416: rådslagets familjelås; Växeln faller aldrig tyst tillbaka till en annan familj.
             **({"las_familjer": list(self.las_familjer)} if self.las_familjer else {}),
+            # 20/12: rättningen av ett underkänt produktförslag får toppvägarna med fast plats i Växeln.
+            **({"forslag_omtag": True} if self.forslag_omtag and self.underkannanden else {}),
         }
 
     @staticmethod
@@ -4442,6 +4445,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             # inför rättningen. 20/12: 08d52b4c skrev och verifierades tre gånger av samma billigaste modell och
             # föll på en ny invändning varje gång.
             vaxel.underkannanden = min(int(vaxel.underkannanden or 0) + FORSLAG_TRAPPSTEG, 10)
+            # Utan fast plats gick en verifierad billig modell före toppmodellerna (724fca61, 20/12).
+            vaxel.forslag_omtag = True
         if kind == "completed" and bild and fordelning_kvitto:
             payload = {**payload, **fordelning_kvitto, "bild_id": bild["bild_id"],
                        "bild_sha256": bild["bild_sha256"]}
