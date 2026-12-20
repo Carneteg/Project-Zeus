@@ -7,13 +7,13 @@
   "reserv": "codex",
   "status": "pågår",
   "skrivomrade": "tests/db/flodesprov_planerare_489.sql (ny), tests/db/incidentprov_907.sh och tests/db/selftest.sh (en rad var), scripts/g0_repokvitto.sh, tests/db/x7_lage.py, tests/test_g0_migrationsordning.py, supabase/migrations/489_flodesprov_planerare.sql, supabase/rollback/489_flodesprov_planerare.sql, supabase/migrations/vantar/489.json, tests/test_migration_489.py (ny), docs/zeus/KRAVPROV.md",
-  "klart": "489 i drift med självtest 5/5 och 409:s/439:s självtester gröna; med flodesprov.aktiv på får nästa planeringsuppdrag instruktionen och exemplet godtas av 437:s regel.",
+  "klart": "489 i drift med självtest 6/6 och 409:s/439:s självtester gröna; med flodesprov.aktiv på får nästa planeringsuppdrag instruktionen och exemplet godtas av 437:s regel.",
   "beroenden": [
     "437",
     "466"
   ],
   "kraver_tobias": "Nej: inga nya tabeller, rättigheter eller RLS-policyer, inte destruktiv (stående drift-ja efter fristående GODKÄNN, grön CI och G0-simulering). Att slå på flodesprov.aktiv är Tobias inställning (dagsplanen 2026-12-20).",
-  "lage": "Byggd 2026-12-20, rättad efter granskning (409:s och 439:s självtester låser källan; selftest.sh hoppar över 489, X7 prövar den efter 485): lokalt PG16 med driftens exakta källor 5/5, andra installationen stoppas, av ger oförändrat mål, på ger instruktionen, återställning två gånger ger 68f7b4c4/631a5cf2/cc958088, installera igen 5/5, anon nekas.",
+  "lage": "Byggd 2026-12-20, rättad efter granskning 1 och 2 (instruktionen före 363:s sista regelrad, så att 367:s omplanering fungerar med spärren på; 409:s och 439:s självtester låser källan; selftest.sh hoppar över 489, X7 prövar den efter 485): lokalt PG16 med driftens exakta källor 6/6, andra installationen stoppas, av ger oförändrat mål, på ger instruktionen, återställning två gånger ger 68f7b4c4/631a5cf2/cc958088, installera igen 6/6, anon nekas.",
   "gren": "claude/flodesprov-planerare",
   "pr": null
 }

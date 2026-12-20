@@ -1,6 +1,6 @@
 """489: planerarens instruktion om FLÖDE-rader, före flodesprov.aktiv = true (437, docs/zeus/KRAVPROV.md).
 
-Beteendet prövas i databasen av migrationens självtest (zeus_selftest_flodesprov_planerare_489, 5/5 i kontrollen
+Beteendet prövas i databasen av migrationens självtest (zeus_selftest_flodesprov_planerare_489, 6/6 i kontrollen
 efteråt). Här prövas att filerna gör det de säger: en enda exakt textinsättning i zeus_nasta_plan_lagg bakom
 flodesprov.aktiv, planeringsmallen orörd, inga nya tabeller eller rättigheter, att instruktionens exempel följer 437:s
 regel och molnets steg, återställningen och listorna.
@@ -23,9 +23,9 @@ SQL = (MIGRATIONER / NAMN).read_text(encoding="utf-8")
 ROLLBACK = (ROOT / "supabase/rollback" / NAMN).read_text(encoding="utf-8")
 STATUS = migrationsstatus.las()
 RESERVATION = json.loads((ROOT / "docs/zeus/reservationer/migrationer/489.json").read_text(encoding="utf-8"))
-NYA = ["zeus_flodesprov_instruktion_489()", "zeus_selftest_flodesprov_planerare_489()"]
+NYA = ["zeus_flodesprov_instruktion_489()", "zeus_flodesprov_infoga_489(text)", "zeus_selftest_flodesprov_planerare_489()"]
 FORE = "68f7b4c4d22a6dcb7028a8c7be78d5b8"
-EFTER = "d069e0a1cc1e4e57daff93bcca007aac"
+EFTER = "eab6ea8f96f68d73fe7658af33c75569"
 
 
 def utan_kommentarer(sql):
@@ -56,21 +56,31 @@ class Migration489(unittest.TestCase):
     def test_insattningen_ar_bakom_sparren(self):
         byt = SQL[SQL.index("do $byt489$"):SQL.index("end $byt489$;")]
         self.assertIn("zeus_installning(''flodesprov.aktiv'') = ''true''::jsonb", byt)
-        self.assertIn("v_mal := v_mal || zeus_flodesprov_instruktion_489();", byt)
+        self.assertIn("v_mal := zeus_flodesprov_infoga_489(v_mal);", byt)
+        # 367 godtar efter 363:s svarsformat bara 356:s stycke: instruktionen sätts in före den sista regelraden.
+        infoga = SQL[SQL.index("create function public.zeus_flodesprov_infoga_489"):]
+        self.assertIn("E'\\n\\nRegler: 1–20 delar i ordning.'", infoga)
+        self.assertIn("strpos(reverse(coalesce(p_mal, '')), reverse(r))", infoga)
+        self.assertIn("Lärdomar från tidigare byggordrar (detta projekt):", infoga)
+        instr = SQL[SQL.index("create function public.zeus_flodesprov_instruktion_489"):SQL.index("create function public.zeus_flodesprov_infoga_489")]
+        self.assertNotIn("Regler:", instr)
+        x7 = (ROOT / "tests/db/flodesprov_planerare_489.sql").read_text(encoding="utf-8")
+        self.assertIn("stoppad_omplanering_367", x7)
+        self.assertIn("nytt underkänt prov med flodesprov.aktiv på", x7)
         self.assertIn("v_mal := zeus_byggplan_planeringsmal(p_projekt);", byt)
 
     def test_kontrollsummorna_flyttas_och_aterstalls(self):
         # 409:s och 439:s självtester låser zeus_nasta_plan_lagg (466). 489 flyttar summorna, återställningen tillbaka.
-        par = [(FORE, EFTER), ("631a5cf2cdc943bf1de8117176b9ff8c", "354fd0221a3d06e75b4df59efd471686"),
-               ("cc958088a2014522240e6178c1b32194", "f3a29407155d4c6ea43e21c4e6a49435")]
+        par = [(FORE, EFTER), ("631a5cf2cdc943bf1de8117176b9ff8c", "03ff9b66d515262d5d9539ea94ec61ad"),
+               ("cc958088a2014522240e6178c1b32194", "49a28882b926f8387cc39383b680be3a")]
         summor = SQL[SQL.index("do $summor489$"):SQL.index("end $summor489$;")]
         for fore, efter in par:
             self.assertIn(fore, SQL)
             self.assertIn(efter, SQL)
             self.assertIn(fore, ROLLBACK)
             self.assertIn(efter, ROLLBACK)
-        self.assertIn("'zeus_selftest_planstopp_409()', '631a5cf2cdc943bf1de8117176b9ff8c', '354fd0221a3d06e75b4df59efd471686'", summor)
-        self.assertIn("'zeus_selftest_kritisk_omforsok_439()', 'cc958088a2014522240e6178c1b32194', 'f3a29407155d4c6ea43e21c4e6a49435'", summor)
+        self.assertIn("'zeus_selftest_planstopp_409()', '631a5cf2cdc943bf1de8117176b9ff8c', '03ff9b66d515262d5d9539ea94ec61ad'", summor)
+        self.assertIn("'zeus_selftest_kritisk_omforsok_439()', 'cc958088a2014522240e6178c1b32194', '49a28882b926f8387cc39383b680be3a'", summor)
         self.assertIn("raise exception '489: okänt självtest", summor)
         self.assertIn("raise exception '489: oväntad följdändring", summor)
         byt = SQL[SQL.index("do $byt489$"):SQL.index("end $byt489$;")]
@@ -100,8 +110,8 @@ class Migration489(unittest.TestCase):
         st = utan_kommentarer(SQL[start:SQL.index("$fn$;", start)]).lower()
         for ord_ in ("update ", "insert ", "delete "):
             self.assertNotIn(ord_, st)
-        self.assertEqual(st.count("return next;"), 5)
-        self.assertIn("where ok) <> 5 then", SQL)
+        self.assertEqual(st.count("return next;"), 6)
+        self.assertIn("where ok) <> 6 then", SQL)
 
     def test_aterstallningen(self):
         for namn in NYA:
@@ -117,7 +127,7 @@ class Migration489(unittest.TestCase):
 
     def test_listorna(self):
         self.assertIn("489", STATUS["ej_i_drift"])
-        self.assertIn("väntat 5/5", STATUS["driftordning"]["489"])
+        self.assertIn("väntat 6/6", STATUS["driftordning"]["489"])
         self.assertIn("Advisors väntas bli 43/0/178/1 från 43/0/178/1", STATUS["driftordning"]["489"])
         self.assertEqual(RESERVATION["nummer"], 489)
         self.assertEqual(RESERVATION["gren"], "claude/flodesprov-planerare")
