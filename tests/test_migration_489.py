@@ -21,7 +21,7 @@ MIGRATIONER = ROOT / "supabase/migrations"
 NAMN = "489_flodesprov_planerare.sql"
 SQL = (MIGRATIONER / NAMN).read_text(encoding="utf-8")
 ROLLBACK = (ROOT / "supabase/rollback" / NAMN).read_text(encoding="utf-8")
-STATUS = migrationsstatus.las()
+STATUS = migrationsstatus.las(ROOT)
 RESERVATION = json.loads((ROOT / "docs/zeus/reservationer/migrationer/489.json").read_text(encoding="utf-8"))
 NYA = ["zeus_flodesprov_instruktion_489()", "zeus_flodesprov_infoga_489(text)", "zeus_selftest_flodesprov_planerare_489()"]
 FORE = "68f7b4c4d22a6dcb7028a8c7be78d5b8"
