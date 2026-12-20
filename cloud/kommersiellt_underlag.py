@@ -50,7 +50,7 @@ def produktforslag(pakettext):
 
 NYTTA = (
     'Skilj färdig produkt från faktisk nytta. Skriv två separata rader i forslag.krav, inom gränsen fem krav. '
-    'En rad anger när produkten är klar. Börja den andra radens text med ”Användarnytta” och ange vilken '
+    'En rad anger när produkten är klar. Börja den andra radens text med \u201dAnvändarnytta\u201d och ange vilken '
     'uppgift användaren ska lyckas med. I matt anger du mätkälla, tidsfönster, täljare, nämnare och '
     'godkänd nivå. Behåll beslutade gränser. Märk en ny gräns som föreslagen. '
     'Exempel på mått att anpassa till projektet (föreslaget, inget uppmätt resultat): '
