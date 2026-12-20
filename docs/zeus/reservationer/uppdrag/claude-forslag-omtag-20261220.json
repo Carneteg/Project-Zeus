@@ -6,14 +6,14 @@
   "granskare": "fristående Claude-underagent på exakt head",
   "reserv": "codex",
   "status": "pagar",
-  "skrivomrade": "worker_v1_2.py (FORSLAG_HUVUD och max_verify_attempts i run_task), tests/test_vaxel_klient.py och den här reservationen.",
+  "skrivomrade": "worker_v1_2.py (FORSLAG_HUVUD och max_verify_attempts i run_task), tests/test_vaxel_klient.py och den här reservationen. Del 2: on_event i run_task (FORSLAG_TRAPPSTEG).",
   "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI, Tobias merge (C-listad fil). Nästa förslagsuppdrag kan rätta sig efter verifierarens skäl.",
   "beroenden": [
     "472 (#1608)",
     "485 (#1666)"
   ],
   "kraver_tobias": "Ja: worker_v1_2.py står på C-listan, Tobias mergar.",
-  "gren": "claude/forslag-omtag-verifiering",
-  "lage": "Byggd och provad lokalt 2026-12-20; väntar på granskning, CI och Tobias merge.",
+  "gren": "claude/forslag-trappa-upp",
+  "lage": "Del 1 mergad 2026-12-20 (#1687, d536dcfd). Del 2: ett underkänt förslag trappar upp Växeln till toppklassen, gren claude/forslag-trappa-upp.",
   "pr": null
 }

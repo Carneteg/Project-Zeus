@@ -7,3 +7,6 @@ Lokala tester täcker version 485 och 486 samt fel roll, fel kontrollsumma och i
 Nästa steg är fristående granskning och CI. Ingen driftsättning eller ny körning har beställts.
 Efter godkänd driftsättning ska nästa ordinarie försök ge en ny förslagsversion med mätbar nytta.
 Ett godkänt agentuppdrag räcker inte. Ägarbeslut och bevis på efterfrågan prövas separat.
+
+Efter #1693 återför #1686 det kommersiella underlaget och dess regressionstest.
+Jämför nästa ordinarie förslagsversion med verifierarens skäl. Resultatet kan också påverkas av #1689.

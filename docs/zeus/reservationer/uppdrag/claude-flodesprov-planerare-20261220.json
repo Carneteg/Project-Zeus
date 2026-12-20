@@ -13,7 +13,7 @@
     "466"
   ],
   "kraver_tobias": "Nej: inga nya tabeller, rättigheter eller RLS-policyer, inte destruktiv (stående drift-ja efter fristående GODKÄNN, grön CI och G0-simulering). Att slå på flodesprov.aktiv är Tobias inställning (dagsplanen 2026-12-20).",
-  "lage": "Byggd 2026-12-20, rättad efter granskning 1–3 (instruktionen före lärdomarna och 363:s sista regelrad före svarsformatet, kapade mål orörda; G0-klonen installerar 486 efter 485, så att 367:s omplanering fungerar med spärren på; 409:s och 439:s självtester låser källan; selftest.sh hoppar över 489, X7 prövar den efter 485): lokalt PG16 med driftens exakta källor 6/6, andra installationen stoppas, av ger oförändrat mål, på ger instruktionen, återställning två gånger ger 68f7b4c4/631a5cf2/cc958088, installera igen 6/6, anon nekas.",
-  "gren": "claude/flodesprov-planerare",
+  "lage": "Byggd 2026-12-20, rättad efter granskning 1–3 (instruktionen före lärdomarna och 363:s sista regelrad före svarsformatet, kapade mål orörda; G0-klonen installerar 486 efter 485, så att 367:s omplanering fungerar med spärren på; 409:s och 439:s självtester låser källan; selftest.sh hoppar över 489, X7 prövar den efter 485): lokalt PG16 med driftens exakta källor 6/6, andra installationen stoppas, av ger oförändrat mål, på ger instruktionen, återställning två gånger ger 68f7b4c4/631a5cf2/cc958088, installera igen 6/6, anon nekas. Mergad 2026-12-20 (#1684, 498b7e0f). Före drift: driften saknar 456, så 363 och 367 skriver lärdomsrubriken \"(alla projekt)\"; infoga söker nu båda rubrikerna (gren claude/flodesprov-489-rubrik).",
+  "gren": "claude/flodesprov-489-rubrik",
   "pr": null
 }
