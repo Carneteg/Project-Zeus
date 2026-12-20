@@ -1,6 +1,6 @@
 """489: planerarens instruktion om FLÖDE-rader, före flodesprov.aktiv = true (437, docs/zeus/KRAVPROV.md).
 
-Beteendet prövas i databasen av migrationens självtest (zeus_selftest_flodesprov_planerare_489, 4/4 i kontrollen
+Beteendet prövas i databasen av migrationens självtest (zeus_selftest_flodesprov_planerare_489, 5/5 i kontrollen
 efteråt). Här prövas att filerna gör det de säger: en enda exakt textinsättning i zeus_nasta_plan_lagg bakom
 flodesprov.aktiv, planeringsmallen orörd, inga nya tabeller eller rättigheter, att instruktionens exempel följer 437:s
 regel och molnets steg, återställningen och listorna.
@@ -25,6 +25,7 @@ STATUS = migrationsstatus.las()
 RESERVATION = json.loads((ROOT / "docs/zeus/reservationer/migrationer/489.json").read_text(encoding="utf-8"))
 NYA = ["zeus_flodesprov_instruktion_489()", "zeus_selftest_flodesprov_planerare_489()"]
 FORE = "68f7b4c4d22a6dcb7028a8c7be78d5b8"
+EFTER = "d069e0a1cc1e4e57daff93bcca007aac"
 
 
 def utan_kommentarer(sql):
@@ -58,6 +59,28 @@ class Migration489(unittest.TestCase):
         self.assertIn("v_mal := v_mal || zeus_flodesprov_instruktion_489();", byt)
         self.assertIn("v_mal := zeus_byggplan_planeringsmal(p_projekt);", byt)
 
+    def test_kontrollsummorna_flyttas_och_aterstalls(self):
+        # 409:s och 439:s självtester låser zeus_nasta_plan_lagg (466). 489 flyttar summorna, återställningen tillbaka.
+        par = [(FORE, EFTER), ("631a5cf2cdc943bf1de8117176b9ff8c", "354fd0221a3d06e75b4df59efd471686"),
+               ("cc958088a2014522240e6178c1b32194", "f3a29407155d4c6ea43e21c4e6a49435")]
+        summor = SQL[SQL.index("do $summor489$"):SQL.index("end $summor489$;")]
+        for fore, efter in par:
+            self.assertIn(fore, SQL)
+            self.assertIn(efter, SQL)
+            self.assertIn(fore, ROLLBACK)
+            self.assertIn(efter, ROLLBACK)
+        self.assertIn("'zeus_selftest_planstopp_409()', '631a5cf2cdc943bf1de8117176b9ff8c', '354fd0221a3d06e75b4df59efd471686'", summor)
+        self.assertIn("'zeus_selftest_kritisk_omforsok_439()', 'cc958088a2014522240e6178c1b32194', 'f3a29407155d4c6ea43e21c4e6a49435'", summor)
+        self.assertIn("raise exception '489: okänt självtest", summor)
+        self.assertIn("raise exception '489: oväntad följdändring", summor)
+        byt = SQL[SQL.index("do $byt489$"):SQL.index("end $byt489$;")]
+        self.assertIn(f"is distinct from '{EFTER}' then", byt)
+        # X7 prövar 489 efter 485, och selftest.sh hoppar över den i nummerloopen.
+        selftest = (ROOT / "tests/db/selftest.sh").read_text(encoding="utf-8")
+        self.assertIn('"489_flodesprov_planerare.sql" ]; then continue; fi', selftest)
+        x7 = (ROOT / "tests/db/incidentprov_907.sh").read_text(encoding="utf-8")
+        self.assertLess(x7.index("k1_overifierad_485.sql"), x7.index("flodesprov_planerare_489.sql"))
+
     def test_exemplet_foljer_437_och_molnet(self):
         instr = SQL[SQL.index("create function public.zeus_flodesprov_instruktion_489"):SQL.index("revoke all on function public.zeus_flodesprov_instruktion_489")]
         rad = re.search(r"\|\| E'(FLÖDE: [^\\]+)\\n'", instr).group(1)
@@ -68,7 +91,8 @@ class Migration489(unittest.TestCase):
         self.assertTrue(steg[-1].startswith('vänta på "'))
         self.assertTrue(steg[0].startswith("gå till /"))
         self.assertEqual(flodesprov.GOR, ("ga_till", "klicka", "fyll_i", "vanta"))
-        for ord_ in ("högst 8 steg", "högst 5 flöden", "sista steget är vänta på", "börjar med /", "80 tecken"):
+        for ord_ in ("högst 8 steg", "högst 5 flöden", "sista steget är vänta på", "börjar med /", "80 tecken",
+                     "unikt i delen", "900 tecken", "[QA ...]", "utan ; | eller citattecken", "inga ? # eller å ä ö"):
             self.assertIn(ord_, instr)
 
     def test_sjalvtestet_skriver_ingenting(self):
@@ -76,8 +100,8 @@ class Migration489(unittest.TestCase):
         st = utan_kommentarer(SQL[start:SQL.index("$fn$;", start)]).lower()
         for ord_ in ("update ", "insert ", "delete "):
             self.assertNotIn(ord_, st)
-        self.assertEqual(st.count("return next;"), 4)
-        self.assertIn("where ok) <> 4 then", SQL)
+        self.assertEqual(st.count("return next;"), 5)
+        self.assertIn("where ok) <> 5 then", SQL)
 
     def test_aterstallningen(self):
         for namn in NYA:
@@ -93,7 +117,7 @@ class Migration489(unittest.TestCase):
 
     def test_listorna(self):
         self.assertIn("489", STATUS["ej_i_drift"])
-        self.assertIn("väntat 4/4", STATUS["driftordning"]["489"])
+        self.assertIn("väntat 5/5", STATUS["driftordning"]["489"])
         self.assertIn("Advisors väntas bli 43/0/178/1 från 43/0/178/1", STATUS["driftordning"]["489"])
         self.assertEqual(RESERVATION["nummer"], 489)
         self.assertEqual(RESERVATION["gren"], "claude/flodesprov-planerare")
