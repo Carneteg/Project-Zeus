@@ -131,7 +131,8 @@ class Migration489(unittest.TestCase):
         self.assertNotIn("delete ", ROLLBACK.lower())
 
     def test_listorna(self):
-        self.assertIn("489", STATUS["ej_i_drift"])
+        # Driftsatt 2026-12-20 12:25 UTC av zeus-drift-godkand (run 50624739082): självtest 6/6, 409 och 439 4/4.
+        self.assertIn("489", STATUS["i_drift"])
         self.assertIn("väntat 6/6", STATUS["driftordning"]["489"])
         self.assertIn("Advisors väntas bli 43/0/178/1 från 43/0/178/1", STATUS["driftordning"]["489"])
         self.assertEqual(RESERVATION["nummer"], 489)
