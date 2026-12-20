@@ -336,13 +336,18 @@ class Verifieringsforsok(RunTask):
         self.db.rows["zeus_rad_skills"] = [skill("butik", "expert"), skill("domaren", "domare"),
                                            skill("the-board", "board")]
 
-    def kor(self, task):
+    def kor(self, task, underkand=0):
         self.db.rows["zeus_installningar"] = [{"nyckel": "exekverare.via_vaxel", "varde": True}]
         self.db.rows["agent_tasks"] = [{"id": TASK, "status": "claimed", "claimed_by": "w1", **task}]
         seen = {}
 
         def run_agent(g, **kw):
             seen.update(kw, goal=g)
+            # Verifieraren underkänner `underkand` gånger; trappan läses av inför varje rättning.
+            seen["trappa"] = [kw["model_client"].underkannanden] if "model_client" in kw else []
+            for n in range(underkand):
+                kw["on_event"]("verification_failed", {"feedback": "FAILED: x", "attempt": n + 1})
+                seen["trappa"].append(kw["model_client"].underkannanden)
             return {"status": "completed", "summary": "KÖR (BUILD)"}
         agent.run_agent = run_agent
         with mock.patch.object(worker.beslut, "registrera", return_value=None):
@@ -408,6 +413,20 @@ class Verifieringsforsok(RunTask):
         # Ett rådslagsuppdrag med samma mål (rad_id) har kvar ett försök.
         self.assertEqual(self.kor({"goal": goal, "rad_id": "r-schema", "rad_roll": "domare",
                                    "rad_skill": "domaren"})["max_verify_attempts"], 1)
+
+    def test_underkant_produktforslag_trappar_upp_vaxeln(self):
+        # 20/12: 08d52b4c skrevs och verifierades tre gånger av samma billigaste modell. Efter ett underkännande ska
+        # rättningen nå Växelns toppklass (kaskad.underkannanden_fore_topp, standard 2).
+        pid = "34892b56-244f-4bb0-b2f0-b39827af8644"
+        goal = (f"[TEXTLÄGE] [KLASS:skriva] [ROLL:pm {pid}] Rollpaket (styrkontrakt, sha256 {'a' * 64}):\n"
+                "Rollpaket produktförslag (433, 452), version 2.")
+        with mock.patch.object(worker, "uppdrag_underkannanden", return_value=0):
+            self.assertEqual(self.kor({"goal": goal}, underkand=2)["trappa"], [0, 2, 4])
+            # Andra rolluppdrag trappas inte upp av verifieringen.
+            qa = f"[TEXTLÄGE] [KLASS:skriva] [ROLL:qa {pid}] Rollpaket"
+            self.assertEqual(self.kor({"goal": qa}, underkand=1)["trappa"], [0, 0])
+        with mock.patch.object(worker, "uppdrag_underkannanden", return_value=9):
+            self.assertEqual(self.kor({"goal": goal}, underkand=1)["trappa"], [9, 10], "taket är 10 (Växelns kontrakt)")
 
     def test_rollmarkor_langre_in_i_malet_racker_inte(self):
         pid = "34892b56-244f-4bb0-b2f0-b39827af8644"
