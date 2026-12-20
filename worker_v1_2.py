@@ -3178,6 +3178,17 @@ ROLL_FAMILJ_HUVUD = re.compile(
 # databasen skriver först i målet, aldrig på text längre in.
 ROLL_HUVUD = re.compile(r"^\[TEXTLÄGE\] \[KLASS:[a-z-]+\] \[ROLL:[a-z]{2,20} [0-9a-f-]{36}\] ")
 
+# 433/472: projektledarens produktförslag känns igen på pm-huvudet och rollpaketets första rad, som databasen
+# (zeus_produktforslag_rollpaket_433) skriver direkt efter styrkontraktets rad. Text längre in räknas inte.
+FORSLAG_HUVUD = re.compile(
+    r"^\[TEXTLÄGE\] \[KLASS:skriva\] \[ROLL:pm [0-9a-f-]{36}\] Rollpaket \(styrkontrakt, sha256 [0-9a-f]{64}\):\n"
+    r"Rollpaket produktförslag \(433")
+# Förslaget får rätta sig efter verifierarens skäl. 20/12: två Pro-förslag (0f104552, 8e6e368a) föll på verifierarens
+# första invändning (krav på användarnytta och när produkten är klar) och blev felkö, eftersom ett enda försök inte ger
+# modellen skälet. Varje försök går genom samma Växelklient och reserverar mot samma uppdragsbudget; felbrytaren
+# (443) begränsar nya uppdrag som förut.
+FORSLAG_VERIFIERINGSFORSOK = 3
+
 
 def task_las_familjer(goal):
     """416: leverantörsfamiljerna i rollhuvudets [FAMILJ:a,b], eller None."""
@@ -4397,7 +4408,9 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             lambda: idea_verification_evidence(client, task_id)
         )
 
-    extra["max_verify_attempts"] = 1  # 472: bara planering (382) får rätta efter verifieringen.
+    extra["max_verify_attempts"] = 1  # 472: bara planering (382) och produktförslaget (433) får rätta efter verifieringen.
+    if vaxel is not None and not task.get("rad_id") and FORSLAG_HUVUD.match(goal or ""):
+        extra["max_verify_attempts"] = FORSLAG_VERIFIERINGSFORSOK
     running_fields = {"status": "running", "started_at": now_iso()}
     if utredning_underlag is not None:
         if not utredning_underlag.finish(running_fields):

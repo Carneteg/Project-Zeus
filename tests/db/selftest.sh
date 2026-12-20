@@ -593,6 +593,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "440_beslut_utfall.sql" ]; then continue; fi
   if [ "$(basename "$f")" = "481_projektstart.sql" ]; then continue; fi  # X7
   if [ "$(basename "$f")" = "485_k1_overifierad.sql" ]; then continue; fi  # X7, kräver 466
+  if [ "$(basename "$f")" = "489_flodesprov_planerare.sql" ]; then continue; fi  # X7, kräver 437 och 466
   # 461 kräver driftbasen i beslut_utfall_440.sh som kör nattprov_461_fonster.sh.
   if [ "$(basename "$f")" = "461_natt_fonster.sql" ]; then continue; fi
   if [ "$(basename "$f")" = "480_fordelning_grind.sql" ]; then continue; fi  # X7
