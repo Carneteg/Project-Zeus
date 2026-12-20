@@ -88,7 +88,8 @@ def zeus_kontext(goal, context, mode):
         if m.group(3) or '[PROJEKTLEDARE ' in huvud:
             from cloud.kommersiellt_underlag import underlag
             roll = huvud.split('[ROLL:', 1)[1].split(' ', 1)[0] if m.group(3) else 'projektledare'
-            extra = underlag(pid, roll, datetime.now(timezone.utc).date())
+            pakettext = goal[m.end():] if roll == 'pm' and '[KLASS:skriva]' in huvud else ''
+            extra = underlag(pid, roll, datetime.now(timezone.utc).date(), pakettext=pakettext)
         return extra + '\n\n=== AVGRÄNSNING ===\n' + besked.format(id=pid)
     return '\n\n=== ZEUS CONTEXT ===\n' + context + '\n' + ZEUS_WRITE_SCOPE[mode]
 

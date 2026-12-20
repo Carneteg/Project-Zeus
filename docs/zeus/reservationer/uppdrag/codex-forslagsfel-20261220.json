@@ -1,0 +1,16 @@
+{
+  "id": "codex-forslagsfel-20261220",
+  "vad": "Skilj mätbar användarnytta från leverans och pris i produktförslag",
+  "kedjesteg": "K6/K8",
+  "byggare": "codex",
+  "granskare": "fristående underagent OpenAI",
+  "reserv": "claude",
+  "status": "oppen",
+  "skrivomrade": "cloud_runtime.py, cloud/kommersiellt_underlag.py, cloud/test_forslagsnytta.py, egen reservation och överlämning",
+  "klart": "Isolerade prov för produktförslag och oförändrade övriga roller. Effekt i drift följs separat.",
+  "beroenden": "origin/main 3a223818",
+  "kraver_tobias": "Drift, mandat och externa aktiviteter enligt gällande beslut",
+  "lage": "Lokal rättelse i skuggläge",
+  "gren": "codex/forslagsfel-20261220",
+  "pr": null
+}

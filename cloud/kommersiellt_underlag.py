@@ -2,6 +2,7 @@
 from datetime import date, timedelta
 from hashlib import sha1, sha256
 import json
+import re
 
 PILOT = '34892b56-244f-4bb0-b2f0-b39827af8644'
 ROLLER = {'pm', 'saljare', 'saljchef', 'marknadsforare', 'marknadschef'}
@@ -35,11 +36,37 @@ def kontrollera_dokument(namn, dokument):
     return any(namn == n and blob == b and citat.encode() in dokument for n, b, citat in KALLOR)
 
 
-def underlag(projekt, roll, idag):
+# 415 lägger det hashade rollpaketet först, följt av två radbrytningar och projektdata.
+# Använd aldrig en träff i projektdata för att välja instruktioner.
+def produktforslag(pakettext):
+    huvud, _, rest = pakettext.partition('\n')
+    match = re.fullmatch(r' Rollpaket \(styrkontrakt, sha256 ([a-f0-9]{64})\):', huvud)
+    paket, separator, _ = rest.partition('\n\n')
+    return bool(match and separator
+                and paket.startswith('Rollpaket produktförslag (433, 452), version 2.')
+                and 'användarnytta' in paket
+                and sha256(paket.encode()).hexdigest() == match[1])
+
+
+NYTTA = (
+    'Skilj färdig produkt från faktisk nytta. Skriv två separata rader i forslag.krav, inom gränsen fem krav. '
+    'En rad anger när produkten är klar. Börja den andra radens text med ”Användarnytta” och ange vilken '
+    'uppgift användaren ska lyckas med. I matt anger du mätkälla, tidsfönster, täljare, nämnare och '
+    'godkänd nivå. Behåll beslutade gränser. Märk en ny gräns som föreslagen. '
+    'Exempel på mått att anpassa till projektet (föreslaget, inget uppmätt resultat): '
+    'Under sju dagar klarar minst 4 av 5 deltagare uppgiften utan hjälp enligt testprotokollet. '
+    'Pris, intäkt och visade villkor mäter inte i sig användarnytta. Håll varje text och matt inom 200 tecken. '
+    'Beskriv bara mätningen. Starta inga prov och kontakta ingen.'
+)
+
+
+def underlag(projekt, roll, idag, *, pakettext=''):
     """Data för granskade roller. Högst sju dagars giltighet från avläsningen."""
     if roll not in ROLLER | {'projektledare'}:
         return ''
     text = (VD + ' ' if roll == 'projektledare' else '') + TRAPPA
+    if roll == 'pm' and produktforslag(pakettext):
+        text += ' ' + NYTTA
     if projekt == PILOT and KONTROLL <= idag < KONTROLL + timedelta(days=7):
         data = [{'url': f'https://github.com/home-assistant/home-assistant.io/blob/{REVISION}/source/_integrations/{n}.markdown',
                  'git_blob': b, 'citat': c, 'kontrollerad': KONTROLL.isoformat()} for n, b, c in KALLOR]
