@@ -6,14 +6,17 @@
   "granskare": "fristående Claude-underagent på exakt head",
   "reserv": "codex",
   "status": "pagar",
-  "skrivomrade": "worker_v1_2.py (FORSLAG_HUVUD och max_verify_attempts i run_task), tests/test_vaxel_klient.py och den här reservationen. Del 2: on_event i run_task (FORSLAG_TRAPPSTEG).",
+  "skrivomrade": "worker_v1_2.py (FORSLAG_HUVUD och max_verify_attempts i run_task), tests/test_vaxel_klient.py och den här reservationen. Del 2: on_event i run_task (FORSLAG_TRAPPSTEG). Del 3: FORSLAG_RATTNINGSFAMILJ och las_familjer i on_event.",
   "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI, Tobias merge (C-listad fil). Nästa förslagsuppdrag kan rätta sig efter verifierarens skäl.",
   "beroenden": [
     "472 (#1608)",
     "485 (#1666)"
   ],
   "kraver_tobias": "Ja: worker_v1_2.py står på C-listan, Tobias mergar.",
-  "gren": "claude/forslag-trappa-upp",
-  "lage": "Del 1 mergad 2026-12-20 (#1687, d536dcfd). Del 2: ett underkänt förslag trappar upp Växeln till toppklassen, gren claude/forslag-trappa-upp.",
-  "pr": null
+  "gren": "claude/forslag-starkare-familj",
+  "lage": "Del 1 mergad 2026-12-20 (#1687, d536dcfd). Del 2 mergad 2026-12-20 (#1689, 3aa7c153): toppklassen läggs till, men Växeln valde ändå samma billigaste verifierade modell (724fca61). Del 3: efter ett underkännande låses rättningen och dess verifiering till anthropic (las_familjer), gren claude/forslag-starkare-familj.",
+  "pr": [
+    1687,
+    1689
+  ]
 }

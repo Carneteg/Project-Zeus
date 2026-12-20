@@ -3191,6 +3191,11 @@ FORSLAG_VERIFIERINGSFORSOK = 3
 # Varje underkännande av förslaget räknas som två mot Växelns tröskel för toppklassen (standard 2), så att
 # rättningen efter första underkännandet skrivs av en toppmodell i stället för samma billigaste modell.
 FORSLAG_TRAPPSTEG = 2
+# 20/12 (724fca61): toppklassen räckte inte. Växeln rangordnar verifierade modeller före obekräftade toppmodeller och
+# valde ändå samma billigaste verifierade modell för både skrivning och verifiering i alla tre försöken. Efter ett
+# underkännande låses rättningen (och dess verifiering) därför till en familj med verifierade skriva-modeller (416:s
+# las_familjer; Växeln faller aldrig tyst tillbaka). Ett lås som rollhuvudet redan satt ändras inte.
+FORSLAG_RATTNINGSFAMILJ = ("anthropic",)
 
 
 def task_las_familjer(goal):
@@ -4442,6 +4447,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             # inför rättningen. 20/12: 08d52b4c skrev och verifierades tre gånger av samma billigaste modell och
             # föll på en ny invändning varje gång.
             vaxel.underkannanden = min(int(vaxel.underkannanden or 0) + FORSLAG_TRAPPSTEG, 10)
+            if not vaxel.las_familjer:
+                vaxel.las_familjer = list(FORSLAG_RATTNINGSFAMILJ)
         if kind == "completed" and bild and fordelning_kvitto:
             payload = {**payload, **fordelning_kvitto, "bild_id": bild["bild_id"],
                        "bild_sha256": bild["bild_sha256"]}
