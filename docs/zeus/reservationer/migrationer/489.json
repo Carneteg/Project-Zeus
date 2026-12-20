@@ -1,0 +1,8 @@
+{
+  "nummer": 489,
+  "agare": "claude",
+  "gren": "claude/flodesprov-planerare",
+  "pr": null,
+  "syfte": "Planeraren får instruktionen om FLÖDE-rader i klart-när när flodesprov.aktiv är på (437 före påslag, docs/zeus/KRAVPROV.md). Textinsättning i zeus_nasta_plan_lagg; planeringsmallen och dess md5 rörs inte. Inga nya tabeller.",
+  "status": "reserverad"
+}
