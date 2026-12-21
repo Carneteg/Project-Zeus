@@ -114,7 +114,7 @@ schema "$DB" >"$TMP/fore491.sql"
 inst "$DB" "$M491" '491 gick inte att installera'
 $Q -d "$DB" -f "$DIR/betalningskrav_491.sql" || fel '491 provkrav'
 $Q -d "$DB" -f "$DIR/bevarandekrav_445.sql" || fel '491 stör 445'
-for s in zeus_selftest_g0_kedja_400:5/5 zeus_selftest_flodesprov_437:7/7 zeus_selftest_bevarandekrav_445:4/4 zeus_selftest_betalningskrav_491:6/6; do
+for s in zeus_selftest_g0_kedja_400:5/5 zeus_selftest_flodesprov_437:7/7 zeus_selftest_bevarandekrav_445:4/4 zeus_selftest_betalningskrav_491:7/7; do
   r=$(svit "$DB" "${s%:*}")
   test "$r" = "${s#*:}" || fel "491: $s gav $r"
 done

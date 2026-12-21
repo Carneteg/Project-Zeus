@@ -13,7 +13,9 @@ begin
   if current_database() !~ '^zeus_selftest(_|$)' then raise exception 'Endast i testbas'; end if;
   for r in select * from (values
     ('Betalningsvilja är inte verifierad. Redovisa betalningskostnader.', false, false, true),
+    ('Analysera betalningsviljans styrka. Redovisa betalningskostnadernas utveckling.', false, false, true),
     ('Betalningsvilja och betalningskostnader. Lägg till betalningslänk.', true, false, false),
+    ('Betalningsviljans nivå och betalningskostnadernas utveckling. Lägg till betalningslänk.', true, false, false),
     ('Visa betalningskostnad och erbjud Stripe Checkout.', true, false, false),
     ('Betalning krävs.', true, false, false),
     ('Jämför betalningsviljan. Visa formulär.', false, true, false),

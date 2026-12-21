@@ -4,7 +4,7 @@ create function public.zeus_betalningskrav_491(p_text text)
 returns boolean language sql immutable strict set search_path = public, pg_temp as $fn$
   -- Behåll 400:s övriga träffar även i samma mening. Okända sammansättningar
   -- förblir krav. Förkorta inte texten som övriga kontroller läser.
-  select p_text ~* '(\mbetalning(?!s(?:vilja(?:n)?|kostnad(?:en|er(?:na)?)?)\M)|\mbetala\M|\mkassa\M|till kassan|checkout|\mköp\M|köpknapp|\mbeställ\M|förbeställ|stripe)'
+  select p_text ~* '(\mbetalning(?!s(?:vilja(?:n)?|kostnad(?:en|er(?:na)?)?)s?\M)|\mbetala\M|\mkassa\M|till kassan|checkout|\mköp\M|köpknapp|\mbeställ\M|förbeställ|stripe)'
 $fn$;
 revoke all on function public.zeus_betalningskrav_491(text) from public, anon, authenticated, service_role;
 
@@ -26,6 +26,7 @@ language sql stable set search_path = public, pg_temp as $fn$
   from (values
     ('Ekonomi', 'Betalningsvilja och betalningskostnader', false),
     ('Böjningar', 'BETALNINGSVILJAN, betalningskostnad, betalningskostnaden och betalningskostnaderna.', false),
+    ('Genitiv', 'Betalningsviljas, betalningsviljans, betalningskostnads, betalningskostnadens, betalningskostnaders och BETALNINGSKOSTNADERNAS effekter.', false),
     ('Blandat', 'Visa betalningskostnader och lägg till betalningsknapp', true),
     ('Självständigt krav', 'Ta emot betalning och visa betalningsvilja', true),
     ('Annan signal', 'Betalningsvilja: gå till kassan', true),
