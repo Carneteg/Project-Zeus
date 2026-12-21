@@ -1,0 +1,86 @@
+name: Teardown av referenstjänst
+
+# Steg 1 (Tobias 2026-12-21): körs bara för hand. Läser en publik adress utan inloggning,
+# sparar skärmbilder och elefantens material som körningsfiler, aldrig i repot.
+# Regler och arbetsgång: docs/zeus/TEARDOWN.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Publik https-adress till referensen'
+        required: true
+        type: string
+      villkor_granskade:
+        description: 'Jag har läst tjänstens villkor och de tillåter automatisk läsning'
+        required: true
+        type: boolean
+        default: false
+      agarens_notering:
+        description: 'Tobias referens: vad du gillar och vill att Zeus tar med (tomt = Zeus egen referens)'
+        required: false
+        type: string
+        default: ''
+      rundor:
+        description: 'Antal rundor (1–4) för att se uppdateringstakten'
+        required: false
+        type: number
+        default: 1
+      mellan_min:
+        description: 'Minuter mellan rundorna (5–60)'
+        required: false
+        type: number
+        default: 30
+
+permissions:
+  contents: read
+
+concurrency:
+  group: teardown
+  cancel-in-progress: false
+
+jobs:
+  teardown:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Förbered Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/tdvenv"
+          "$RUNNER_TEMP/tdvenv/bin/python" -m pip install 'playwright==1.55.0'
+          "$RUNNER_TEMP/tdvenv/bin/python" -m playwright install --with-deps chromium
+      - name: Teardown
+        shell: bash
+        env:
+          TD_URL: ${{ inputs.url }}
+          TD_VILLKOR: ${{ inputs.villkor_granskade }}
+          TD_NOTERING: ${{ inputs.agarens_notering }}
+          TD_RUNDOR: ${{ inputs.rundor }}
+          TD_MELLAN: ${{ inputs.mellan_min }}
+        run: |
+          set -euo pipefail
+          flagga=()
+          if [ "$TD_VILLKOR" = "true" ]; then flagga=(--villkor-granskade); fi
+          "$RUNNER_TEMP/tdvenv/bin/python" -m scripts.teardown --url "$TD_URL" --out teardown-ut \
+            --rundor "$TD_RUNDOR" --mellan-min "$TD_MELLAN" --agarens-notering "$TD_NOTERING" "${flagga[@]}"
+      # Guldfisken får bara skärmbilderna; elefanten får allt. Därför två filer.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: teardown-skarmbilder-${{ github.run_id }}
+          path: teardown-ut/skarmbilder/
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: teardown-elefant-${{ github.run_id }}
+          path: teardown-ut/teardown.json
+          retention-days: 14
+          if-no-files-found: error

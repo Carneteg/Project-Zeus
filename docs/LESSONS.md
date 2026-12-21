@@ -1468,3 +1468,11 @@ K1 del 2 ändrade `cloud/projektpr.py`, som står på C-listan (automerge) i `sc
 ## 2026-12-19 – En avklippt styrflagga utan belägg är ingen flagga
 
 Natten efter rättningen i #1658 kom samma falsklarm igen: Haikus förbedömning (klassa, 1 000 tokens) av rökprovets nattmarkör hann skriva en regel om budgettak och köp men klipptes vid max_tokens före belägget. #1658 krävde bara att något ord utöver rubrikerna fanns, så flaggan gick igenom. Regeln är nu: vid max_tokens gäller en flagga i en textklass bara om den har ett belägg med innehåll. Annars prövas nästa kandidat, som ser samma underlag och flaggar igen om avvikelsen är verklig. Eskalerande klasser (granska, koda) och avslutade svar är oförändrade. Lärdom: pröva en rättning mot hur svaret klipps i nästa körning, inte bara mot det fall som syntes.
+
+## 2026-12-21 – Teardown: spara formen, aldrig värdena
+
+En teardown av en annans tjänst ska visa hur den fungerar, inte bära med sig dess data. `scripts/teardown.py` sparar
+därför frågeparametrarnas namn och JSON-svarens nycklar och typer, plus en kontrollsumma per svar för att se
+uppdateringstakten. Värden kan vara nycklar eller persondata och får inte hamna i körningsfiler från ett publikt repo.
+Lokalt prov: Python-paketet `playwright==1.55.0` vill ha sin egen Chromium-build (1187); förinstallerade
+`/opt/pw-browsers` har en annan, så installera med `PLAYWRIGHT_BROWSERS_PATH` till en egen mapp.
