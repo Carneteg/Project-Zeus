@@ -81,6 +81,8 @@ EFTER["489"] = "485"
 EFTER["493"] = "486"
 # 494 byter text i 493:s rollpaket och i 433:s underlag (källan efter 466).
 EFTER["494"] = "493"
+# 495 lägger en mening i 494:s rollpaket.
+EFTER["495"] = "494"
 # 496 byter lägets källa och de låsta summorna i 367:s, 424:s och 427:s självtester.
 EFTER["496"] = "427"
 
