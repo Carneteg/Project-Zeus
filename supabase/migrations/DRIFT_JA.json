@@ -1350,6 +1350,13 @@
       "kalla": "Tobias beslutskort i projekttråden 2026-12-21 09:24:58 UTC, på frågan \"Få 494 driftsättas när granskning och CI är gröna?\", där kortet angav SQL-summan 7e226834…. 494 byter text i projektledarens rollpaket (zeus_produktforslag_rollpaket_433) och underlag (zeus_produktforslag_underlag_433), lägger hjälpfunktioner, den interna källtabellen zeus_kalla_494 (RLS på, inga rättigheter), förnyelsen zeus_produktforslag_fornya_494 med schemat :39 och självtestet zeus_selftest_forslag_underlag_494. Förnyelsen avbryter bara väntande, ej påbörjade förslagsuppdrag med gammal rollpaketssumma och rullar tillbaka om inget nytt läggs; ingen data raderas. PR #1702, head 5b3fa1a29317f99575f75a0807aa883558fff3ea, squash-merge fb80526333789ba23adab36e1d46bcf3bc3c094e, fristående GODKÄNN på exakt head (granskartråd), grön obligatorisk CI med databaskedjan (körning 50792410387, 11 av 11 jobb gröna). Avgränsat till SQL-filen med nedanstående SHA-256.",
       "sql_sha256": "7e22683495ce7b9230f7ee75573963932c8b6fd5abbb0982a6f554cc70d5cc68",
       "rollback_sha256": "7753c2514f67d84abe004a855fe6ee802b18e13988a4e1d1acb2d20610835274"
+    },
+    "495": {
+      "datum": "2026-12-21",
+      "citat": "Ja, bygg och driftsätt",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-21 14:48:36 UTC, på frågan \"Får jag bygga en liten rättning så att förslaget sparas nästa gång?\", där alternativet sa att drift-ja binds till SQL-summan i PR:en. 495 lägger en mening om databasens gränser för förslaget i projektledarens rollpaket (zeus_produktforslag_rollpaket_433) och självtestet zeus_selftest_forslag_granser_495; inga tabeller, rättigheter, inställningar eller data ändras. PR #1708, head 5dd6abf89f9928538a085155a85247cc875c4ca5, squash-merge 53b49eb2163bcff201a2a0cffeaac573b15d15d8, fristående GODKÄNN på exakt head (granskartråd), grön obligatorisk CI med databaskedjan (körning 50854236762, 11 av 11 jobb gröna). Avgränsat till SQL-filen med nedanstående SHA-256.",
+      "sql_sha256": "6179d4ffa5bb67d12106f444cfd8a0357ae73589986ae5f1516cd09791a6e273",
+      "rollback_sha256": "5303de599e7c0cccac8e86b4ed8725b65506e74c08c69f4d0cdc7d8a8f87ac10"
     }
   },
   "readback_environment_audit": {
