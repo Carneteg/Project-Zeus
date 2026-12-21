@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Kräver 494. Lägger en mening om databasens gränser (ytans namn 2-80 tecken, ingar_inte, team, farskhet, tid_dagar) i projektledarens rollpaket (433) och självtestet zeus_selftest_forslag_granser_495 (4/4). Godtar källan i drift efter 494 och källan efter 486 ovanpå den; okänd källa stoppar. Återställ i en transaktion med supabase/rollback/495_forslag_granser.sql."
+}

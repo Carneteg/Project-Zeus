@@ -1,0 +1,16 @@
+{
+  "id": "claude-forslag-granser-20261221",
+  "vad": "Migration 495: Pro-förslaget 8b96e51e godkändes av verifieraren 21/12 men sparades inte, eftersom en yta hade ett namn över 80 tecken. Rollpaketet får en mening med databasens gränser som JSON-exemplet inte säger.",
+  "kedjesteg": "undantag (rött i drift: produktförslaget för Elpriskollen Pro sparas inte)",
+  "byggare": "claude",
+  "granskare": "fristående granskartråd på exakt head",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "supabase/migrations/495_forslag_granser.sql, supabase/rollback/495_forslag_granser.sql, supabase/migrations/vantar/495.json, tests/db/forslag_granser_495.py, tests/fixtures/rollpaket_495.json, tests/test_migration_495.py, raderna för 495 i tests/db/rolltexter_452.sh, tests/db/selftest.sh, tests/db/x7_lage.py, tests/db/k1_overifierad_485.sql, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py och legacy_pass_probe.py, denna fil.",
+  "klart": "495 i drift och nästa förslagsuppdrag har meningen om gränserna i målet.",
+  "beroenden": ["494 (PR 1702, i drift)"],
+  "kraver_tobias": "Drift-ja bundet till SQL-summan (Tobias kort 2026-12-21 14:48 UTC: Ja, bygg och driftsätt).",
+  "lage": "Byggd; väntar på granskning och CI.",
+  "gren": "claude/forslag-granser-495",
+  "pr": 1708
+}
