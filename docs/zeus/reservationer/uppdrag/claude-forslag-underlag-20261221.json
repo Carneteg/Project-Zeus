@@ -1,0 +1,18 @@
+{
+  "id": "claude-forslag-underlag-20261221",
+  "vad": "Migration 494: åtgärd 3–5 i utredningen av varför Elpriskollen Pro-förslaget underkänns (21/12). Underlaget får hela förra förslaget och ägarens kommentarer till alla versioner, en äldre plan visas inte; färskheten mäts mot förslagets eget löfte; formkraven fäller inte innehåll och verifieringen räknar upp alla brister; ett köat förslagsuppdrag med gammalt rollpaket beställs om.",
+  "kedjesteg": "undantag (rött i drift: produktförslaget för Elpriskollen Pro faller i verifieringen)",
+  "byggare": "claude",
+  "granskare": "fristående underagent (Anthropic) på exakt head",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "supabase/migrations/494_forslag_underlag.sql, supabase/rollback/494_forslag_underlag.sql, supabase/migrations/vantar/494.json, tests/db/forslag_underlag_494.py, tests/fixtures/underlag_494.json, tests/test_migration_494.py, raderna för 494 i tests/db/rolltexter_452.sh, tests/db/selftest.sh, tests/db/x7_lage.py, tests/db/k1_overifierad_485.sql, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py och legacy_pass_probe.py, denna fil.",
+  "klart": "494 i drift och nästa förslagsuppdrag för ett projekt med Ändra har förra förslaget i sin helhet i målet.",
+  "beroenden": [
+    "493 (PR 1700)"
+  ],
+  "kraver_tobias": "Drift-ja bundet till SQL-summan (migration som ändrar rollpaket och lägger ett pg_cron-jobb).",
+  "lage": "Byggd på 493:s gren; väntar på granskning och CI.",
+  "gren": "claude/project-thread-8i9akm",
+  "pr": 1702
+}

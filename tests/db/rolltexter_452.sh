@@ -167,3 +167,6 @@ python3 "$DIR/kommersiell_rolltext_486.py" "$BASE"
 
 # 493: meningen om kostnad och tid läggs till i rollpaketet från 485 och efter 486.
 python3 "$DIR/forslag_estimat_493.py" "$BASE"
+
+# 494: underlaget och rollpaketet efter 493 (och 486), förnyelsen av väntande förslagsuppdrag.
+python3 "$DIR/forslag_underlag_494.py" "$BASE"
