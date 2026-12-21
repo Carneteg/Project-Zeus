@@ -1357,6 +1357,13 @@
       "kalla": "Tobias beslutskort i projekttråden 2026-12-21 14:48:36 UTC, på frågan \"Får jag bygga en liten rättning så att förslaget sparas nästa gång?\", där alternativet sa att drift-ja binds till SQL-summan i PR:en. 495 lägger en mening om databasens gränser för förslaget i projektledarens rollpaket (zeus_produktforslag_rollpaket_433) och självtestet zeus_selftest_forslag_granser_495; inga tabeller, rättigheter, inställningar eller data ändras. PR #1708, head 5dd6abf89f9928538a085155a85247cc875c4ca5, squash-merge 53b49eb2163bcff201a2a0cffeaac573b15d15d8, fristående GODKÄNN på exakt head (granskartråd), grön obligatorisk CI med databaskedjan (körning 50854236762, 11 av 11 jobb gröna). Avgränsat till SQL-filen med nedanstående SHA-256.",
       "sql_sha256": "6179d4ffa5bb67d12106f444cfd8a0357ae73589986ae5f1516cd09791a6e273",
       "rollback_sha256": "5303de599e7c0cccac8e86b4ed8725b65506e74c08c69f4d0cdc7d8a8f87ac10"
+    },
+    "496": {
+      "datum": "2026-12-21",
+      "citat": "Ja, med grindar (Recommended)",
+      "kalla": "Kanon 2026-12-01 punkt 4 i AGENTS.md: Tobias svar \"Ja, med grindar (Recommended)\" 2026-12-01 på alternativet \"Claude/Zeus mergar och driftar tekniska rättningar själv efter fristående GODKÄNN, grön CI och grön G0-simulering. Inget 03:00–03:45.\" (ordagrant i AGARBESLUT). 496 är en teknisk rättning av en motsägelse på projektkorten i Kommandobryggan: zeus_projektens_lage() räknade inte ägarens obesvarade frågor om produktförslaget (zeus_produktforslag_fraga) som väntande, så ett projekt med waiting_on_owner=true visades som att inget väntade. Exakt textbyte i funktionen (ingen data skrivs), byte av låsta källsummor i självtesterna 367, 424 och 427, intern källtabell zeus_kalla_496 (RLS på, inga rättigheter) och självtestet zeus_selftest_lage_fraga_496. Utan pengar, nycklar, nödstopp, budgettak, radering av data eller styrfiler. PR #1709, head 08abc67f35436bf1d2ea7accdbd7b16f24c2359d, squash-merge 007171247e14c21a48a8ce3c0cad334e7d414ed9, fristående GODKÄNN på exakt head (PR-kommentar 7924071919), grön obligatorisk CI med databaskedjan (alla delar gröna). Avgränsat till SQL 496 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
+      "sql_sha256": "bf21dcc7c7465cf9bacb80b0b09e78d232ca23b5cefa2e1a7443b02e932ae3e1",
+      "rollback_sha256": "b7f7b35027ec42a4decf6e9c09a3e26bca9a667065c8feb7e8dee844a0aebba3"
     }
   },
   "readback_environment_audit": {
