@@ -10,7 +10,7 @@
   "klart": "495 i drift och nästa förslagsuppdrag har meningen om gränserna i målet.",
   "beroenden": ["494 (PR 1702, i drift)"],
   "kraver_tobias": "Drift-ja bundet till SQL-summan (Tobias kort 2026-12-21 14:48 UTC: Ja, bygg och driftsätt).",
-  "lage": "Byggs.",
+  "lage": "Byggd; väntar på granskning och CI.",
   "gren": "claude/forslag-granser-495",
-  "pr": null
+  "pr": 1708
 }
