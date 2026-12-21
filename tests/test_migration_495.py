@@ -45,8 +45,9 @@ class LageFraga495(unittest.TestCase):
         # Inga rader i ägarens tabeller skrivs vid installationen.
         self.assertIn("'zeus_selftest_stoppad_omplanering_367()', 'zeus_selftest_tekniskt_stopp_424()'", MIG)
         self.assertIn("'zeus_selftest_omplanering_baslinje_427()'", MIG)
+        kod = "\n".join(r for r in MIG.splitlines() if not r.lstrip().startswith("--"))
         for ord in ('update ', 'delete ', 'truncate '):
-            self.assertNotIn(ord, MIG.lower().replace('-- ', ''), ord)
+            self.assertNotIn(ord, kod.lower(), ord)
 
 
 if __name__ == '__main__':
