@@ -1336,6 +1336,13 @@
       "kalla": "Versionsbundet ägarbeslut för #1685 (a722b4c980cc73f619c7b9ba0bd11a8ad6aedf81). Carneteg/Zeus-private#18, merge 3b9888f34c4cd0c028107afc4ba13e79cbd4d845, protokoll i docs/zeus/AGARBESLUT.md.",
       "sql_sha256": "5149ae578104d85989b9226835d5f42b0276d3ba4f9eec693ee1f78e2053948e",
       "rollback_sha256": "b1cbd1606725810443f7d3e4d9d5e346932ed45b33477e4f17f5172a3572604e"
+    },
+    "493": {
+      "datum": "2026-12-21",
+      "citat": "Ja, driftsätt när grön",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-21 06:02:51 UTC, på frågan \"Får rättningen av förslagskraven driftsättas när den är granskad och grön?\", där kortet angav SQL-summan 89159cf3…. 493 lägger en mening om kostnad och tid i projektledarens rollpaket (zeus_produktforslag_rollpaket_433) och självtestet zeus_selftest_forslag_estimat_493; inga tabeller, rättigheter, inställningar eller data ändras. PR #1700, head e03b0ca8b36d70e72bd1363c5522607af9b51a4f, squash-merge 113762ea77d4298a7260d080ee8e0cc1861700c2, fristående GODKÄNN på exakt head (granskartråd), grön obligatorisk CI med databaskedjan (körning 50756510834, X7 och G0-klonen med 493). Avgränsat till SQL-filen med nedanstående SHA-256.",
+      "sql_sha256": "89159cf3ebd0fa7e667f02d235737cab7158e2a642a85bcb92eca148c9295050",
+      "rollback_sha256": "53e52dd0698040483139c1d4222b83cbcdb1afd367b893b642931e64b7999cd2"
     }
   },
   "readback_environment_audit": {
