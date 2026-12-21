@@ -57,6 +57,15 @@ class Grans(unittest.TestCase):
         self.assertEqual(h.redirect_request(req, None, 302, "Found", {}, "https://www.example.se/robots.txt").full_url,
                          "https://www.example.se/robots.txt")
 
+    def test_standardvagen_anvander_saker_omdirigering(self):
+        from unittest.mock import MagicMock, patch
+        opener = MagicMock()
+        opener.open.return_value.__enter__.return_value.read.return_value = b"User-agent: *"
+        with patch.object(t, "build_opener", return_value=opener) as bygg:
+            self.assertEqual(t.hamta_robots("https://example.se/"), "User-agent: *")
+        self.assertEqual(len(bygg.call_args.args), 1)
+        self.assertIsInstance(bygg.call_args.args[0], t.SakerOmdirigering)
+
     def test_robots(self):
         url = "https://example.se/elpris"
         self.assertTrue(t.robots_tillater(url, ""))

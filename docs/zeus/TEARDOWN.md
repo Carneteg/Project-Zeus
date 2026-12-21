@@ -56,6 +56,8 @@ utdata privata, alltså inte som inputs, loggar eller körningsfiler i det här 
 - robots.txt följs för agentnamnet `ZeusTeardown` och för `*` (RFC 9309): 404 och andra 4xx betyder inga förbud,
   401/403, 5xx och nätfel betyder förbud.
 - Omdirigeras sidan till en annan värd stannar vyn: den värden är inte prövad.
+- Värdnamn slås inte upp i DNS före körningen: ett publikt namn som pekar på en privat adress stoppas inte.
+  Verktyget körs därför bara för hand, mot adresser som den som kör har valt.
 - Ingen inloggning, inga klick, inga formulär, inget kringgående av skydd, ingen dekompilering av appar.
 - En sidladdning per vy och runda, högst 4 rundor, minst 5 minuter isär.
 - Den som startar körningen intygar att tjänstens villkor är lästa och tillåter automatisk läsning
