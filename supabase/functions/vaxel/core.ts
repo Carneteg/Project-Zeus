@@ -6,7 +6,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TRACE = /^[A-Za-z0-9._:-]+$/;
 const TOP = ["contract_version", "workspace", "task_id", "klass", "kritisk", "underkannanden", "trace_id",
   "prompt_version", "idempotency_key", "exekverare", "request", "recovery_probe_id", "las_familjer",
-  "kraver_json_block"];
+  "kraver_json_block", "forslag_omtag"];
 // 247: beslutsschema (JSON Schema) finns bara i klassen typat_beslut och krävs där (jev.ts).
 const REQ = ["system", "messages", "tools", "tool_choice", "max_tokens", "output_config", "beslutsschema"];
 /** Leverantörs-id i las_familjer (zeus_providers.id), t.ex. anthropic, gemini_aistudio. */
@@ -37,6 +37,8 @@ export type VaxelRequest = {
   /** true = svar måste innehålla ett tolkbart ```json```-block; false = ingen formkontroll.
    *  Saknas fältet: ingen formkontroll (ingen automatik, se anropKraverJsonBlock). */
   kraver_json_block?: boolean;
+  /** 20/12: rättning av ett underkänt produktförslag (433). Med topp får toppvägarna fast plats (forslagOmtagFastPlats). */
+  forslag_omtag?: boolean;
   request: Record<string, unknown> & { messages: unknown[]; max_tokens: number };
 };
 
@@ -154,6 +156,7 @@ export function validateRequest(body: unknown): string[] {
       }
     }
   }
+  if ("forslag_omtag" in b && typeof b.forslag_omtag !== "boolean") e.push("forslag_omtag ska vara true/false");
   if ("kraver_json_block" in b && typeof b.kraver_json_block !== "boolean") {
     e.push("kraver_json_block ska vara true/false");
   }
@@ -534,6 +537,14 @@ export function kritiskSkrivaProv(a: { klass: string; kritisk?: boolean; omforso
 export function kritiskSkrivaFastPlats(a: { klass: string; kritisk?: boolean; nu: Date }): boolean {
   return a.klass === "skriva" && a.kritisk === true &&
     Number.isFinite(a.nu.getTime()) && a.nu.getTime() < Date.parse(KRITISK_SKRIVA_PROV_TILL);
+}
+
+/** 20/12 (Tobias beslutskort "Ja, bygg rättningen"): rättningen av ett underkänt produktförslag (433) går till
+ *  toppklassen med fast plats, som kritisk skriva. Utan fast plats gick en verifierad billig skriva-modell före
+ *  toppmodellerna, som saknade färskt kvitto (724fca61: tre försök på samma billiga modell trots underkannanden).
+ *  Gäller bara klass skriva och bara när upptrappningen redan gäller (topp); andra anrop påverkas inte. */
+export function forslagOmtagFastPlats(a: { klass: string; forslag_omtag?: boolean; topp: boolean }): boolean {
+  return a.topp && a.klass === "skriva" && a.forslag_omtag === true;
 }
 
 /** Toppvägarna för kritisk skriva, med fast plats (kritiskPlats) som rangordningen följer före verifierad-först
