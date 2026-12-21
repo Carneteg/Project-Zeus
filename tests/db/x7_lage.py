@@ -79,6 +79,8 @@ EFTER["486"] = "485" if "485" in EFTER else "481"
 EFTER["489"] = "485"
 # 493 lägger en mening i 485:s rollpaket och godtar källan efter 486.
 EFTER["493"] = "486"
+# 494 byter text i 493:s rollpaket och i 433:s underlag (källan efter 466).
+EFTER["494"] = "493"
 
 
 def _beroenden_efter(rader):

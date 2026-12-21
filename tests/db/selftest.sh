@@ -616,6 +616,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "486_kommersiell_analys.sql" ]; then continue; fi
   # 493 (meningen om kostnad och tid i rollpaketet) kräver 485 och provas i rolltexter_452.sh och X7.
   if [ "$(basename "$f")" = "493_forslag_estimat.sql" ]; then continue; fi
+  # 494 (förslagets underlag och rollpaket) kräver 493 och provas i rolltexter_452.sh och X7.
+  if [ "$(basename "$f")" = "494_forslag_underlag.sql" ]; then continue; fi
   # 453 (månadsabonnemang i Stripe) ersätter 089:s zeus_stripe_handelse med md5-kontroll och prövas på en driftlik bas i
   # slutprovet (tests/db/stripe_abonnemang_453.sh).
   if [ "$(basename "$f")" = "453_stripe_abonnemang.sql" ]; then continue; fi
