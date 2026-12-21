@@ -10,7 +10,7 @@ M313 = (ROOT / 'supabase/migrations/313_projektlage_kantfall.sql').read_text(enc
 
 
 def byte():
-    fore, efter = re.search(r'replace\(ursprung, \$fore495\$(.*?)\$fore495\$, \$efter495\$(.*?)\$efter495\$',
+    fore, efter = re.search(r'replace\(fore, \$fore495\$(.*?)\$fore495\$, \$efter495\$(.*?)\$efter495\$',
                             MIG, re.S).groups()
     return fore, efter
 
@@ -27,8 +27,8 @@ class LageFraga495(unittest.TestCase):
         fore, efter = byte()
         self.assertTrue(efter.endswith(fore))
         tillagg = efter[:-len(fore)]
-        self.assertIn('from zeus_produktforslag_fraga q', tillagg)
-        self.assertIn('q.project_id = bp.id and q.svar is null', tillagg)
+        self.assertIn('from zeus_produktforslag_fraga pf', tillagg)
+        self.assertIn('pf.project_id = bp.id and pf.svar is null', tillagg)
         self.assertTrue(tillagg.rstrip().endswith('union all'))
         # Självtestets prov 5 tar bort exakt tillägget och jämför med originalet.
         prov5 = re.search(r'replace\(kalla, \$e\$(.*?)\$e\$', MIG, re.S).group(1)
@@ -43,6 +43,8 @@ class LageFraga495(unittest.TestCase):
         self.assertIn('execute r.fore', ATER)
         self.assertIn('drop table if exists public.zeus_kalla_495', ATER)
         # Inga rader i ägarens tabeller skrivs vid installationen.
+        self.assertIn("'zeus_selftest_stoppad_omplanering_367()', 'zeus_selftest_tekniskt_stopp_424()'", MIG)
+        self.assertIn("'zeus_selftest_omplanering_baslinje_427()'", MIG)
         for ord in ('update ', 'delete ', 'truncate '):
             self.assertNotIn(ord, MIG.lower().replace('-- ', ''), ord)
 
