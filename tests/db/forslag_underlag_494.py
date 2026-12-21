@@ -164,11 +164,16 @@ begin
   insert into zeus_produktforslag (project_id, version, status, vad, agarens_svar, agarens_kommentar, skapad_at)
   select p, v, 'ersatt', repeat('v', 5000), 'andra', 'Kommentar ' || v || ' ' || repeat('k', 1500), now() - interval '1 day' * (20 - v)
     from generate_series(3, 7) v;
+  insert into zeus_projekt_avsikt (project_id, nyckel, varde, status)
+  select p, 'nyckel_' || n, repeat('a', 300), 'gallande' from generate_series(1, 12) n;
+  insert into zeus_produktforslag_fraga (project_id, amne, fraga, svar, svarad_at)
+  select p, 'amne_' || n, repeat('f', 200), repeat('s', 300), now() - interval '1 hour' * (20 - n) from generate_series(1, 15) n;
   insert into zeus_produktforslag_fraga (project_id, amne, fraga, svar, svarad_at) values (p, 'amne_x', 'Fråga?', 'Svar X', now());
   u := zeus_produktforslag_underlag_433(p);
   if u not like '%- (3 äldre kommentarer visas inte)%' or u like '%- v1 (andra)%' or u like '%- v3 (andra)%'
      or u not like '%- v7 (andra): Kommentar 7 %' or u not like '%… (avkortad)%Ägarens kommentarer%'
-     or u not like '%amne_x: Fråga? Svar: Svar X' or length(u) >= 12000 then
+     or u not like '%amne_x: Fråga? Svar: Svar X' or u not like '%Kommentar 7 k%k … (avkortad)%'
+     or length(u) >= 24000 then
     raise exception '494: längdtaket kapar fel: % tecken', length(u);
   end if;
 end $b$;

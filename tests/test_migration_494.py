@@ -33,7 +33,7 @@ def byten():
 class ForslagUnderlag494(unittest.TestCase):
     def test_kallorna_godtas_och_varje_byte_traffar_en_gang(self):
         lista = byten()
-        self.assertEqual([b[0] for b in lista], ['1', '2', '3', '4', '5', '6'])
+        self.assertEqual([b[0] for b in lista], ['1', '2', '3', '4', '5', '6', '7'])
         for version, kalla in rollpaket().items():
             with self.subTest(version=version):
                 self.assertIn(hashlib.md5(kalla.encode()).hexdigest(), MIG)

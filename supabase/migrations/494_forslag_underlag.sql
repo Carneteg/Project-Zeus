@@ -16,10 +16,11 @@
 --    från förra förslaget och ägarens kommentarer, och en äldre plan styr inte; verifieringen räknar upp alla brister
 --    på en gång och underkänner inte på inledningens längd eller på namn och fackord. JSON-exemplet är oförändrat.
 --    Godtar källan efter 493 (ba5ccff2) och efter 493 och 486 (342224f9). Okänd källa stoppar före ändringen.
--- 2. Underlaget (zeus_produktforslag_underlag_433): tre exakta textbyten. Förra förslaget skickas i sin helhet
+-- 2. Underlaget (zeus_produktforslag_underlag_433): fyra exakta textbyten. Förra förslaget skickas i sin helhet
 --    (zeus_forslag_helhet_494), ägarens kommentarer till alla versioner skickas äldst först
 --    (zeus_forslag_kommentarer_494), en plan som är äldre än ett förslag som inte är godkänt visas inte, och en
---    avkortad planmotivering märks som avkortad. Godtar källan i drift (69b1ad9b).
+--    avkortad planmotivering märks som avkortad, och taket höjs från 12 000 till 24 000 tecken (415 godtar 30 000).
+--    Godtar källan i drift (69b1ad9b).
 -- 3. zeus_produktforslag_fornya_494(): ett förslagsuppdrag som väntar (pending, inte plockat) med ett annat rollpaket
 --    än det aktuella avbryts och beställs om genom 433:s vanliga beställning, så att det får aktuell text. Körs av
 --    pg_cron 39 minuter över varje timme utom 01 och 02 UTC (aldrig 03:00–03:45 svensk tid), före 433:s svep (:41).
@@ -71,14 +72,16 @@ $helhet494$;
 revoke all on function public.zeus_forslag_helhet_494(public.zeus_produktforslag) from public, anon, authenticated, service_role;
 
 -- Ägarens kommentarer till projektets förslag, äldst först, eller null när det inte finns några. Högst de fyra
--- senaste (med en rad om att äldre finns), så att underlagets tak på 12 000 tecken aldrig kapar den nyaste
--- kommentaren eller de besvarade frågorna: 4 × 1000 + förslaget 4000 ryms med marginal.
+-- senaste (med en rad om att äldre finns), varje kommentar högst 1000 tecken och märkt när den kortats. Underlagets
+-- tak höjs samtidigt från 12 000 till 24 000 tecken (415 godtar 30 000), så att förslaget och kommentarerna inte
+-- tränger ut de besvarade frågorna, som står sist.
 create function public.zeus_forslag_kommentarer_494(p_projekt uuid)
 returns text
 language sql stable set search_path = public, pg_temp as $komm494$
   select case when max(x.antal) > 4 then '- (' || (max(x.antal) - 4) || E' äldre kommentarer visas inte)\n' else '' end
          || string_agg('- v' || x.version || ' (' || x.svar || '): ' || x.text, E'\n' order by x.version)
-    from (select f.version, coalesce(f.agarens_svar, f.status) svar, left(btrim(f.agarens_kommentar), 1000) text,
+    from (select f.version, coalesce(f.agarens_svar, f.status) svar, left(btrim(f.agarens_kommentar), 1000)
+                   || case when length(btrim(f.agarens_kommentar)) > 1000 then ' … (avkortad)' else '' end text,
                  count(*) over () antal, row_number() over (order by f.version desc) nr
             from zeus_produktforslag f
            where f.project_id = p_projekt and nullif(btrim(f.agarens_kommentar), '') is not null) x
@@ -117,7 +120,10 @@ $b$),
      $b$E'\n\nFörra förslaget v' || s.version || ' (' || s.status || '), i sin helhet (494): '
          || zeus_forslag_helhet_494(s)
          || coalesce(E'\n\nÄgarens kommentarer till förslagen, äldst först. Alla gäller tills ägaren säger något annat:\n'
-                     || zeus_forslag_kommentarer_494(p_projekt), '')$b$)
+                     || zeus_forslag_kommentarer_494(p_projekt), '')$b$),
+    (7, 'zeus_produktforslag_underlag_433(uuid)',
+     $a$return left(v, 12000);$a$,
+     $b$return left(v, 24000);$b$)
   ) v(nr, fn, a, b) group by fn loop
     ursprung := pg_get_functiondef(('public.' || r.fn)::regprocedure);
     ny := ursprung;
@@ -225,7 +231,7 @@ begin
   return query select '5. Underlaget: äldre plan visas inte, avkortad motivering märks',
     underlag like '%pl.created_at <= s.skapad_at then%visas inte (494)%'
       and underlag like '%then '' … (avkortad)'' else%'
-      and underlag like '%Besvarade frågor (fråga inte om dem igen)%' and underlag like '%return left(v, 12000);%', 'ok';
+      and underlag like '%Besvarade frågor (fråga inte om dem igen)%' and underlag like '%return left(v, 24000);%', 'ok';
   return query select '6. Förnyelsen jämför rollpaketets sha256 och beställer genom 433',
     fornya like '%status = ''pending'' and a.claimed_by is null%'
       and fornya like '%continue when t.pid is null or t.gammal is null or t.gammal = v_sha;%'
