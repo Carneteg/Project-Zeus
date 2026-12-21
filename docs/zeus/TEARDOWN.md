@@ -13,20 +13,26 @@ som inte syns utifrån märks som antagande och blir aldrig ett krav.
 
 ## Steg 1 (det här verktyget)
 
-`scripts/teardown.py`, körs för hand i GitHub Actions med `teardown.yml` (workflow_dispatch). Ingen grind, ingen
-migration, inget i G0. Två körningsfiler, 14 dagar:
+`scripts/teardown.py` körs för hand av Claude i dess egen molnsession, med Chromium och Playwright. Det körs inte
+i GitHub Actions i det här repot: repot är publikt, och körningsloggar och körningsfiler kan då läsas av alla.
+Vilka referenser ett projekt studerar hör till Zeus-private. Ingen grind, ingen migration, inget i G0.
 
-| Fil | Innehåll | Vem läser |
+```
+python3 -m scripts.teardown --url https://… --out <privat mapp> --villkor-granskade \
+  [--rundor 1-4 --mellan-min 5-60] [--agarens-notering "vad Tobias gillar"]
+```
+
+| Utdata | Innehåll | Vem läser |
 |---|---|---|
-| `teardown-skarmbilder-<run>` | Helsida i dator- och mobilvy per runda | Guldfisken (bara den) |
-| `teardown-elefant-<run>` | Rubriker, formulärfält utan värden, JSON-LD-typer, tredjepartsvärdar, alla anrop (värd, sökväg, frågeparametrarnas namn), formen på JSON-svar (nycklar och typer), kontrollsumma per svar och vilka svar som ändrades mellan rundorna | Elefanten |
+| `skarmbilder/` | Helsida i dator- och mobilvy per runda | Guldfisken (bara den) |
+| `teardown.json` | Rubriker, formulärfält utan värden, JSON-LD-typer, tredjepartsvärdar, alla anrop (metod, värd, sökväg, parameternamn), formen på JSON-svar (nycklar och typer), kontrollsumma per svar och vilka svar som ändrades mellan rundorna | Elefanten |
 
-Flera rundor (1–4, 5–60 minuter isär) visar uppdateringstakten. För ett dygn: kör igen och jämför `andringar` och
-kontrollsummorna.
+Utdata sparas privat (projektets delade filer eller Zeus-private), aldrig i det här repot. `teardown.json`
+skrivs efter varje runda. Flera rundor visar uppdateringstakten; för ett dygn körs verktyget igen och
+kontrollsummorna jämförs.
 
-**Tobias referenser går först.** Fyll i `agarens_notering` med vad du gillar. Körningen märks då `kalla: agaren`
-och `prioritet: 1`, och det du gillar är det första som prövas. Referenser utan notering är Zeus egna
-(`prioritet: 2`).
+**Tobias referenser går först.** Med `--agarens-notering` (vad han gillar) märks körningen `kalla: agaren` och
+`prioritet: 1`, och det han gillar prövas först. Referenser utan notering är Zeus egna (`prioritet: 2`).
 
 ## Arbetsgång (elefant och guldfisk)
 
@@ -40,17 +46,22 @@ och `prioritet: 1`, och det du gillar är det första som prövas. Referenser ut
    referensen och vår produkt: klarar referensen provet är provet realistiskt.
 
 Steg 1 gör 1–4 för hand. Att lägga det i kedjan (ett eget uppdrag före förslaget, referensfält per projekt) är ny
-styrning och kräver Tobias undantag från frysningen.
+styrning och kräver Tobias undantag från frysningen. En körning i kedjan måste då hålla adresser, noteringar och
+utdata privata, alltså inte som inputs, loggar eller körningsfiler i det här repots Actions.
 
 ## Gränser
 
-- Bara publika `https`-adresser på port 443, inga IP-adresser och inga interna värdar.
-- robots.txt följs för agentnamnet `ZeusTeardown` och för `*`. 401/403 på robots.txt räknas som förbud.
+- Bara publika `https`-adresser på port 443, inga IP-adresser (även kortformer som `127.1`), inga interna värdar
+  och inga tjänster som pekar ett namn på valfri IP (till exempel `nip.io`).
+- robots.txt följs för agentnamnet `ZeusTeardown` och för `*` (RFC 9309): 404 och andra 4xx betyder inga förbud,
+  401/403, 5xx och nätfel betyder förbud.
+- Omdirigeras sidan till en annan värd stannar vyn: den värden är inte prövad.
 - Ingen inloggning, inga klick, inga formulär, inget kringgående av skydd, ingen dekompilering av appar.
 - En sidladdning per vy och runda, högst 4 rundor, minst 5 minuter isär.
 - Den som startar körningen intygar att tjänstens villkor är lästa och tillåter automatisk läsning
-  (`villkor_granskade`). Utan intyg avbryts körningen.
-- Frågeparametrarnas värden och JSON-svarens värden sparas aldrig (de kan vara nycklar eller persondata).
+  (`--villkor-granskade`). Utan intyg avbryts körningen.
+- Frågeparametrarnas värden och JSON-svarens värden sparas aldrig (de kan vara nycklar eller persondata), inte
+  heller i start- eller kanonisk adress.
 - Vi lär oss av funktioner och fakta. Text, design och kod kopieras inte. Öppen källkod används bara via
   referensregistret (`third_party/references/registry.json`) och dess licens.
 - Projekten hålls isär: en teardown hör till ett projekt och används inte i ett annat.

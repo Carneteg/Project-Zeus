@@ -212,8 +212,8 @@ Migrationer i drift: den utsedda operatören startar `zeus-drift-godkand.yml` me
 GitHub. Därefter torrkörning, apply, kontroller och kvitto-PR:
 [`docs/zeus/DRIFT.md`](docs/zeus/DRIFT.md).
 
-Teardown av en referenstjänst (från 2026-12-21, bara för hand): `teardown.yml` läser en publik adress i en
-webbläsare och sparar skärmbilder och nätverksanrop som körningsfiler, aldrig i repot. Regler och arbetsgång:
+Teardown av en referenstjänst (från 2026-12-21, bara för hand): `scripts/teardown.py` läser en publik adress i en
+webbläsare och sparar skärmbilder och nätverksanrop privat, aldrig i repot och inte i Actions. Regler och arbetsgång:
 [`docs/zeus/TEARDOWN.md`](docs/zeus/TEARDOWN.md).
 
 ## Doktrin och dokument

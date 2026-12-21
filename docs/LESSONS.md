@@ -1473,6 +1473,8 @@ Natten efter rättningen i #1658 kom samma falsklarm igen: Haikus förbedömning
 
 En teardown av en annans tjänst ska visa hur den fungerar, inte bära med sig dess data. `scripts/teardown.py` sparar
 därför frågeparametrarnas namn och JSON-svarens nycklar och typer, plus en kontrollsumma per svar för att se
-uppdateringstakten. Värden kan vara nycklar eller persondata och får inte hamna i körningsfiler från ett publikt repo.
+uppdateringstakten. Värden kan vara nycklar eller persondata. Kör inte verktyget i Actions här: i ett publikt repo
+kan alla läsa stegens env (inputs) i loggen och ladda ner körningsfilerna, så vilka referenser vi studerar läcker.
+Vänta inte på `networkidle` ensam: sidor med strömmande data (EventSource) blir aldrig tysta.
 Lokalt prov: Python-paketet `playwright==1.55.0` vill ha sin egen Chromium-build (1187); förinstallerade
 `/opt/pw-browsers` har en annan, så installera med `PLAYWRIGHT_BROWSERS_PATH` till en egen mapp.

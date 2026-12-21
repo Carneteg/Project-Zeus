@@ -8,6 +8,7 @@ import http.server
 import json
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -20,10 +21,29 @@ class Grans(unittest.TestCase):
         for fel in ("http://example.se", "https://user:pw@example.se", "https://localhost/",
                     "https://127.0.0.1/", "https://[::1]/", "https://10.0.0.5/", "https://intranat/",
                     "https://example.se:8443/", "ftp://example.se", "https://tjanst.internal/",
-                    "javascript:alert(1)"):
+                    "javascript:alert(1)", "https://127.1/", "https://0x7f.0.0.1/", "https://2130706433/",
+                    "https://10.0.0.5.nip.io/"):
             with self.assertRaises(t.Avbrott, msg=fel) as ctx:
                 t.validera_url(fel)
             self.assertEqual(ctx.exception.kod, 2)
+
+    def test_hex_bokstaver_i_namn_ar_ok(self):
+        self.assertEqual(t.validera_url("https://cafe.be/"), "https://cafe.be/")
+
+    def test_robots_som_inte_gar_att_lasa(self):
+        import urllib.error
+
+        def svar(kod):
+            def oppna(*a, **k):
+                if kod is None:
+                    raise urllib.error.URLError("nätet nere")
+                raise urllib.error.HTTPError("u", kod, "x", {}, None)
+            return oppna
+        self.assertEqual(t.hamta_robots("https://example.se/", oppna=svar(404)), "")
+        for kod in (401, 403, 500, 503, None):
+            with self.assertRaises(t.Avbrott, msg=kod) as ctx:
+                t.hamta_robots("https://example.se/", oppna=svar(kod))
+            self.assertEqual(ctx.exception.kod, 3)
 
     def test_robots(self):
         url = "https://example.se/elpris"
@@ -65,7 +85,15 @@ class Form(unittest.TestCase):
                   dict(tid="t2", anrop=[dict(a, innehall_sha256="1")]),
                   dict(tid="t3", anrop=[dict(a, innehall_sha256="2"), dict(a, sokvag="/ny", innehall_sha256="9")])]
         self.assertEqual(t.andringar(rundor),
-                         [{"runda": 3, "tid": "t3", "vy": "dator", "vard": "api.x.se", "sokvag": "/pris"}])
+                         [{"runda": 3, "tid": "t3", "vy": "dator", "metod": "GET", "vard": "api.x.se", "sokvag": "/pris"}])
+
+    def test_samma_nyckel_flera_svar_och_ny_ordning_ar_ingen_andring(self):
+        a = dict(vy="dator", vard="api.x.se", sokvag="/pris", parametrar=["zon"])
+        se1, se2 = dict(a, innehall_sha256="1"), dict(a, innehall_sha256="2")
+        self.assertEqual(t.andringar([dict(tid="t1", anrop=[se1, se2])]), [])
+        self.assertEqual(t.andringar([dict(tid="t1", anrop=[se1, se2]), dict(tid="t2", anrop=[se2, se1])]), [])
+        post = dict(se1, metod="POST", innehall_sha256="3")
+        self.assertEqual(t.andringar([dict(tid="t1", anrop=[se1, post]), dict(tid="t2", anrop=[se1, post])]), [])
 
 
 def chromium():
@@ -83,7 +111,7 @@ SIDA = """<!doctype html><html lang="sv"><head><meta name="viewport" content="wi
 <script type="application/ld+json">{"@type":"WebApplication"}</script></head>
 <body><h1>Dagens elpris</h1><h2>Larm</h2><form method="post"><input type="email" name="epost" required>
 <button>Starta larm</button></form><div id="p"></div>
-<script>fetch('/api/pris?zon=SE3&nyckel=hemlig').then(r=>r.json()).then(d=>{document.getElementById('p').textContent=d.priser.length})</script>
+<script>new EventSource('/strom');fetch('/api/pris?zon=SE3&nyckel=hemlig').then(r=>r.json()).then(d=>{document.getElementById('p').textContent=d.priser.length})</script>
 </body></html>"""
 
 
@@ -98,6 +126,21 @@ class Hel(unittest.TestCase):
             pris.write_text(json.dumps({"zon": "SE3", "priser": [{"ore": 10}]}), encoding="utf-8")
 
             class Handler(http.server.SimpleHTTPRequestHandler):
+                def do_GET(self):
+                    if self.path.startswith("/strom"):  # strömmande data: sidan blir aldrig "network idle"
+                        self.send_response(200)
+                        self.send_header("Content-Type", "text/event-stream")
+                        self.end_headers()
+                        try:
+                            for _ in range(60):
+                                self.wfile.write(b"data: 1\n\n")
+                                self.wfile.flush()
+                                time.sleep(0.5)
+                        except OSError:
+                            pass
+                        return
+                    super().do_GET()
+
                 def guess_type(self, path):
                     return "application/json" if path.endswith("pris") else super().guess_type(path)
 
@@ -116,6 +159,7 @@ class Hel(unittest.TestCase):
                 server.shutdown()
             bilder = sorted(p.name for p in (ut / "skarmbilder").iterdir())
             self.assertEqual(bilder, ["runda1-dator.png", "runda1-mobil.png", "runda2-dator.png", "runda2-mobil.png"])
+            self.assertEqual(res["adress"]["sokvag"], "/")
             self.assertEqual((res["kalla"], res["prioritet"], res["agarens_notering"]),
                              ("agaren", 1, "Larmet före pris"))
             sida = res["rundor"][0]["sidor"][0]

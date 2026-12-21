@@ -1,16 +1,16 @@
 {
   "id": "claude-teardown-steg1-20261221",
-  "vad": "Steg 1 av teardown av referenstjänster: scripts/teardown.py och teardown.yml (workflow_dispatch) läser en publik adress i Chromium, sparar skärmbilder (guldfisken) och sidstruktur, anrop och JSON-form utan värden (elefanten) som körningsfiler. Ägarens referens med notering får prioritet 1.",
+  "vad": "Steg 1 av teardown av referenstjänster: scripts/teardown.py läser en publik adress i Chromium och sparar skärmbilder (guldfisken) och sidstruktur, anrop och JSON-form utan värden (elefanten) privat. Körs för hand av Claude, inte i Actions (publikt repo). Ägarens referens med notering får prioritet 1. Planen ligger i Zeus-private.",
   "kedjesteg": "Verktyg utan grind; ingen migration, inget i G0, ingen ändring av kedjan (frysningen)",
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
   "status": "pagar",
-  "skrivomrade": "scripts/teardown.py (ny), tests/test_teardown.py (ny), .github/workflows/teardown.yml (ny), docs/zeus/TEARDOWN.md (ny), docs/zeus/REFERENS-UTMANARE-PLAN.md (ny), README.md (ett stycke under Köra), docs/LESSONS.md (en lärdom), docs/zeus/reservationer/uppdrag/claude-teardown-steg1-20261221.json (ny), docs/zeus/overlamning/claude-teardown-steg1-20261221.md (ny)",
-  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI; tests.test_teardown grön; en körning för hand mot en publik adress ger båda körningsfilerna.",
+  "skrivomrade": "scripts/teardown.py (ny), tests/test_teardown.py (ny), docs/zeus/TEARDOWN.md (ny), README.md (ett stycke under Köra), docs/LESSONS.md (en lärdom), docs/zeus/reservationer/uppdrag/claude-teardown-steg1-20261221.json (ny), docs/zeus/overlamning/claude-teardown-steg1-20261221.md (ny)",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI; tests.test_teardown grön; en körning för hand mot en publik adress ger skärmbilder och teardown.json.",
   "beroenden": "Inga. Körningen på två referenser för Elpriskollen Pro väntar på att Pro-förslaget godkänns.",
-  "kraver_tobias": "Merge om .github/workflows räknas som C-lista. Ingen migration, ingen drift.",
-  "lage": "Tobias 2026-12-21 15:43 CET: \"ja\" på att bygga steg 1 och köra det för hand på två referenser när Pro-förslaget är godkänt. 16:48 CET: \"bra, då kör vi, lägg upp en plan för detta\" plus utmanande subagenter; planen ligger i samma PR.",
+  "kraver_tobias": "Nej (ingen migration, ingen workflow, inga styrfiler).",
+  "lage": "Tobias 2026-12-21 15:43 CET: \"ja\" på att bygga steg 1 och köra det för hand på två referenser när Pro-förslaget är godkänt. 16:48 CET: \"bra, då kör vi, lägg upp en plan för detta\" plus utmanande subagenter; planen ligger i samma PR. Granskning 1 (GODKÄNN EFTER RÄTTNING): Actions i publikt repo exponerar referenserna → workflow struken, körs i Claudes session; plan med siffror flyttad till Zeus-private.",
   "gren": "claude/teardown-steg1",
-  "pr": null
+  "pr": 1710
 }

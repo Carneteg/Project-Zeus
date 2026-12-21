@@ -1,8 +1,10 @@
 """Teardown av en befintlig, publik webbtjänst (referensfall).
 
 Tobias 2026-12-21: Zeus ska kunna plocka isär hur andra har löst samma sak, med en
-webbläsare i molnet och skärmbilder. Det här är steg 1: ett verktyg som körs för
-hand i GitHub Actions (teardown.yml). Ingen grind, ingen migration, inget i G0.
+webbläsare i molnet och skärmbilder. Det här är steg 1: ett verktyg som Claude kör för
+hand i sin egen molnsession. Det körs inte i Actions här, eftersom repot är publikt och
+körningsloggar och körningsfiler då kan läsas av alla (vilka referenser ett projekt
+studerar hör till Zeus-private). Ingen grind, ingen migration, inget i G0.
 
 Vad som sparas (bara det tjänsten själv skickar till varje anonym besökare):
 
@@ -26,6 +28,7 @@ import argparse
 import hashlib
 import ipaddress
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -46,6 +49,8 @@ MAX_ANROP = 400
 MAX_JSON_BYTES = 2_000_000
 FORMDJUP = 3
 SUMMERADE_TYPER = {"document", "xhr", "fetch"}
+# Tjänster som gör om ett värdnamn till valfri IP-adress, även en privat.
+DNS_TILL_IP = (".nip.io", ".sslip.io", ".xip.io", ".localtest.me")
 
 
 class Avbrott(Exception):
@@ -74,8 +79,8 @@ def validera_url(url):
         ip = None
     if ip is not None:
         raise Avbrott(2, "ange ett värdnamn, inte en IP-adress")
-    if "." not in vard:
-        raise Avbrott(2, "bara publika värdar")
+    if "." not in vard or re.fullmatch(r"(0x[0-9a-f]+|[0-9]+)(\.(0x[0-9a-f]+|[0-9]+))*", vard) or vard.endswith(DNS_TILL_IP):
+        raise Avbrott(2, "bara publika värdnamn")
     return delar.geturl()
 
 
@@ -86,17 +91,19 @@ def robots_tillater(url, robots_text):
     return parser.can_fetch(AGENT, url) and parser.can_fetch("*", url)
 
 
-def hamta_robots(url, timeout=15):
+def hamta_robots(url, timeout=15, oppna=urlopen):
+    """RFC 9309 2.3.1: 4xx betyder ingen robots.txt (inga förbud), men 401/403 läses här
+    strängare som förbud. 5xx och nätfel betyder fullständigt förbud."""
     delar = urlsplit(url)
     adress = f"https://{delar.hostname}/robots.txt"
     try:
-        with urlopen(Request(adress, headers={"User-Agent": AGENT}), timeout=timeout) as svar:
+        with oppna(Request(adress, headers={"User-Agent": AGENT}), timeout=timeout) as svar:
             return svar.read(500_000).decode("utf-8", "replace")
-    except Exception as fel:  # 404 eller nätfel: ingen robots.txt betyder inga förbud
+    except Exception as fel:
         status = getattr(fel, "code", None)
-        if status in (401, 403):
-            raise Avbrott(3, f"robots.txt svarade {status}; tolkas som förbud") from fel
-        return ""
+        if isinstance(status, int) and 400 <= status < 500 and status not in (401, 403):
+            return ""
+        raise Avbrott(3, f"robots.txt gick inte att läsa ({status or type(fel).__name__}); tolkas som förbud") from fel
 
 
 def anropsnyckel(url):
@@ -129,18 +136,26 @@ def nyckelform(data, djup=0):
 
 
 def andringar(rundor):
-    """Vilka anrop fick nytt innehåll mellan rundorna (uppdateringstakten)."""
-    senaste, ut = {}, []
-    for nr, runda in enumerate(rundor, 1):
+    """Vilka anrop fick nytt innehåll mellan rundorna (uppdateringstakten).
+
+    Flera anrop kan dela nyckel (samma sökväg med olika parametervärden, som inte sparas),
+    och ordningen kan skifta. Därför jämförs mängden kontrollsummor per nyckel och runda."""
+    per_runda = []
+    for runda in rundor:
+        summor = {}
         for anrop in runda.get("anrop", []):
-            summa = anrop.get("innehall_sha256")
-            if not summa:
-                continue
-            nyckel = (anrop["vy"], anrop["vard"], anrop["sokvag"], tuple(anrop["parametrar"]))
-            if nyckel in senaste and senaste[nyckel] != summa:
-                ut.append({"runda": nr, "tid": runda["tid"], "vy": nyckel[0],
-                           "vard": nyckel[1], "sokvag": nyckel[2]})
-            senaste[nyckel] = summa
+            if anrop.get("innehall_sha256"):
+                nyckel = (anrop["vy"], anrop.get("metod", "GET"), anrop["vard"], anrop["sokvag"],
+                          tuple(anrop["parametrar"]))
+                summor.setdefault(nyckel, set()).add(anrop["innehall_sha256"])
+        per_runda.append(summor)
+    senaste, ut = {}, []
+    for nr, (runda, summor) in enumerate(zip(rundor, per_runda), 1):
+        for nyckel, mangd in sorted(summor.items()):
+            if nyckel in senaste and senaste[nyckel] != mangd:
+                ut.append({"runda": nr, "tid": runda["tid"], "vy": nyckel[0], "metod": nyckel[1],
+                           "vard": nyckel[2], "sokvag": nyckel[3]})
+            senaste[nyckel] = mangd
     return ut
 
 
@@ -158,7 +173,8 @@ STRUKTUR_JS = """() => {
     titel: document.title.slice(0, 200),
     beskrivning: meta('description'),
     robots: meta('robots'),
-    kanonisk: (document.querySelector('link[rel="canonical"]') || {}).href || null,
+    kanonisk: (() => { const l = document.querySelector('link[rel="canonical"]'); if (!l) return null;
+      try { const u = new URL(l.href); return u.origin + u.pathname; } catch (e) { return 'ogiltig'; } })(),
     sprak: document.documentElement.lang || null,
     rubriker: [...document.querySelectorAll('h1,h2,h3')].slice(0, 40).map(h => ({niva: h.tagName.toLowerCase(), text: text(h)})),
     formular: [...document.querySelectorAll('form')].slice(0, 10).map(f => ({
@@ -203,22 +219,31 @@ def las_vy(browser, url, vy, mapp, nr):
 
     page.on("response", svar)
     try:
-        page.goto(url, wait_until="networkidle", timeout=45_000)
+        page.goto(url, wait_until="load", timeout=45_000)
+        # Sidor med strömmande data blir aldrig "network idle"; vänta kort och gå vidare.
+        try:
+            page.wait_for_load_state("networkidle", timeout=10_000)
+        except Exception:
+            pass
+        slut = urlsplit(page.url)
+        if slut.hostname != urlsplit(url).hostname:
+            # Omdirigerad till en annan värd: den är varken validerad eller prövad mot robots.txt.
+            return {"vy": vy, "fel": "omdirigerad till annan värd", "slutadress": anropsnyckel(page.url)}, anrop
+        # Rulla ner i steg så att sent laddat innehåll hämtas; inga klick, inga formulär.
+        for _ in range(8):
+            page.mouse.wheel(0, 900)
+            page.wait_for_timeout(400)
+        page.wait_for_timeout(1500)
+        struktur = page.evaluate(STRUKTUR_JS)
+        bild = mapp / "skarmbilder" / f"runda{nr}-{vy}.png"
+        page.screenshot(path=str(bild), full_page=True)
+        struktur.update(vy=vy, slutadress=anropsnyckel(page.url),
+                        skarmbild=bild.name, skarmbild_sha256=hashlib.sha256(bild.read_bytes()).hexdigest())
+        return struktur, anrop
     except Exception as fel:
+        return {"vy": vy, "fel": type(fel).__name__}, anrop
+    finally:
         context.close()
-        return {"vy": vy, "fel": type(fel).__name__}, []
-    # Rulla ner i steg så att sent laddat innehåll hämtas; inga klick, inga formulär.
-    for _ in range(8):
-        page.mouse.wheel(0, 900)
-        page.wait_for_timeout(400)
-    page.wait_for_timeout(1500)
-    struktur = page.evaluate(STRUKTUR_JS)
-    bild = mapp / "skarmbilder" / f"runda{nr}-{vy}.png"
-    page.screenshot(path=str(bild), full_page=True)
-    struktur.update(vy=vy, slutadress=anropsnyckel(page.url),
-                    skarmbild=bild.name, skarmbild_sha256=hashlib.sha256(bild.read_bytes()).hexdigest())
-    context.close()
-    return struktur, anrop
 
 
 def kor(url, mapp, rundor, mellan_min, playwright_factory=None, sov=time.sleep, notering=None):
@@ -230,7 +255,8 @@ def kor(url, mapp, rundor, mellan_min, playwright_factory=None, sov=time.sleep, 
     # referens case vi vill ta de bästa delarna från". En referens som ägaren pekar ut, med det han
     # gillar, går före referenser som Zeus hittar själv.
     kalla = "agaren" if notering else "zeus"
-    resultat = {"adress": url, "agent": AGENT, "kalla": kalla, "prioritet": 1 if kalla == "agaren" else 2,
+    start = anropsnyckel(url)
+    resultat = {"adress": start, "agent": AGENT, "kalla": kalla, "prioritet": 1 if kalla == "agaren" else 2,
                 "agarens_notering": (notering or "").strip()[:1000] or None, "rundor": []}
     with playwright_factory() as pw:
         browser = pw.chromium.launch(headless=True)
@@ -245,11 +271,15 @@ def kor(url, mapp, rundor, mellan_min, playwright_factory=None, sov=time.sleep, 
                     runda["sidor"].append(struktur)
                     runda["anrop"].extend(anrop)
                 resultat["rundor"].append(runda)
+                spara(mapp, resultat, start["vard"])  # efter varje runda: ett avbrott kostar inte allt
         finally:
             browser.close()
+    return spara(mapp, resultat, start["vard"])
+
+
+def spara(mapp, resultat, vard):
     resultat["andringar"] = andringar(resultat["rundor"])
-    resultat["tredjepartsvardar"] = sorted({a["vard"] for r in resultat["rundor"] for a in r["anrop"]}
-                                           - {urlsplit(url).hostname.lower()})
+    resultat["tredjepartsvardar"] = sorted({a["vard"] for r in resultat["rundor"] for a in r["anrop"]} - {vard})
     (mapp / "teardown.json").write_text(json.dumps(resultat, ensure_ascii=False, indent=1), encoding="utf-8")
     return resultat
 
