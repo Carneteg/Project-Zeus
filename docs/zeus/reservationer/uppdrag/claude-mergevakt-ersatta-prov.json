@@ -1,0 +1,19 @@
+{
+  "id": "claude-mergevakt-ersatta-prov",
+  "vad": "K4: skilj ersatta CI-avbrott och bevisad väntan på etikett från riktiga provfel i mergevakten. Återspela #1705 utan driftanrop.",
+  "kedjesteg": "K4",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent (Anthropic) på exakt head",
+  "reserv": null,
+  "status": "tilldelad",
+  "skrivomrade": "scripts/merge_vakt.py, tests/test_merge_vakt.py, denna uppdragsrad och egen överlämning. Behåll befintliga behörigheter.",
+  "klart": "CI-delen för #1705 blir grön endast med verifierad senare full grön Kontrakt på samma PR och head. Behåll råhistoriken. Verkligt provfel, fel källa, annan version, okända eller ofullständiga bevis får inte döljas. Separata spärrar för skyddade filer och kritisk risk består. Oberoende GODKÄNN, grön CI mot aktuell main och Tobias merge av grindändringen.",
+  "beroenden": [
+    "Carneteg/Zeus-private#20 @ 6db2bf9fb29b28403f4251d6c7daac43086e815b",
+    "Project-Zeus#1705: körningar 50853541833 och 50854160024"
+  ],
+  "kraver_tobias": "Tobias mergar grindändringen enligt AGENTS.md. Inget driftmandat.",
+  "gren": "claude/mergevakt-ersatta-prov",
+  "pr": null,
+  "lage": "Tilldelat av Codex. Ingen kodändring i tilldelningen. Provfall: head 6ad7b45aea0f236afe4cbf3b5f0d4f25208b059a, väntan i jobb 156956684231, därefter full kedja. Kontrollera även att ett verkligt fel i samma jobbnamn inte maskeras."
+}
