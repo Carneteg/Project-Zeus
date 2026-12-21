@@ -1329,6 +1329,13 @@
       "kalla": "Tobias ordagranna svar på den namngivna frågan om Codex får merga beslutsfilen PR15 och driftsätta den granskade budgetkopplingen när samtliga tester och granskningar är godkända. Protokoll: https://github.com/Carneteg/Zeus-private/pull/15, faktiskt mergat och återläst på https://github.com/Carneteg/Zeus-private/blob/4a3f1ef6bd1806458d71d3722c3903a726a1dc2b/docs/zeus/AGARBESLUT.md. Frågan band SQL/rollback på ec29e72d51ea4c02048f0f8ebbf926e41a6112ba till samma oförändrade hashvärden som här. Teknisk PR1692 reviewer-mergad som f81bce01c163c0b1b0652b06a3acc497af347c4d efter exakt-head GODKÄNN https://github.com/Carneteg/Project-Zeus/pull/1692#issuecomment-7892223808 och full grön CI https://github.com/Carneteg/Project-Zeus/actions/runs/50652170933 på a3b18b420b1e90918eae5c0f0879e38a9fe02dd2. Detta verkställer endast det befintliga versionsbundna ja-svaret för migration 490; inga nya mandat eller tilldelningskvitton skapas.",
       "sql_sha256": "8d99a246843fbe6581fa1468956ac357c2761a4ee86a5b2cdbe07b28e4fd5709",
       "rollback_sha256": "ca98133fc77bb51d361b44ddb9733197528cc54f574597efe2e61fcd93f6bbe9"
+    },
+    "492": {
+      "datum": "2026-12-21",
+      "citat": "Ja till drift av exakt 492 efter godkända kontroller. Behåll kravet på annan part för merge.",
+      "kalla": "Versionsbundet ägarbeslut för #1685 (a722b4c980cc73f619c7b9ba0bd11a8ad6aedf81). Carneteg/Zeus-private#18, merge 3b9888f34c4cd0c028107afc4ba13e79cbd4d845, protokoll i docs/zeus/AGARBESLUT.md.",
+      "sql_sha256": "5149ae578104d85989b9226835d5f42b0276d3ba4f9eec693ee1f78e2053948e",
+      "rollback_sha256": "b1cbd1606725810443f7d3e4d9d5e346932ed45b33477e4f17f5172a3572604e"
     }
   },
   "readback_environment_audit": {
