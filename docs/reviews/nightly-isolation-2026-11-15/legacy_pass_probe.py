@@ -415,6 +415,9 @@ def main():
             if number == 486:
                 # 486 needs a supported role source; its dedicated PG16 probe covers 452, 466 and 485.
                 continue
+            if number == 493:
+                # 493 needs 485's role source (or 486's); its dedicated PG16 probe in tests/db/rolltexter_452.sh covers both.
+                continue
             if number == 452:
                 # 452 (role texts that say what the mechanism does) checks the md5 of 415's, 416's and 433's role
                 # packages and 433's brief, and requires 415, 416, 421 and 433 (skipped above), so its check at the top
