@@ -123,7 +123,7 @@ function kartaLageExtra(ko,lage,celler){
 }
 const KARTA_VANTAR_TYP={beslut:['Beslut','Beslutet väntar på ditt svar i beslutskön.','Svara i beslutskön'],arende:['Ärende','Ett ärende väntar på dig i Cockpitens åtgärdslista.','Öppna åtgärdslistan'],nasta:['Nästa steg','Projektets nästa steg väntar på dig.','Öppna Arbetsrum'],
  fraga:['Fråga','Frågan om produktförslaget väntar på ditt svar under projektets Produktförslag.','Svara under Produktförslag']};
-// 495: en obesvarad fråga om produktförslaget räknas som beslut i läget men besvaras under Produktförslag.
+// 496: en obesvarad fråga om produktförslaget räknas som beslut i läget men besvaras under Produktförslag.
 const kartaVantarTyp=v=>v&&v.kalla==='fraga'?'fraga':lageVantarTyp(v);
 function kartaRad(k,o,chip,chipKlass,under){
  return '<li class="karta-rad klickbar"'+kartaReg(k,o)+'><span class="chip '+chipKlass+'">'+esc(chip)+'</span><b>'+esc(o.rubrik)+kartaMarke(k)+'</b>'+(under?'<span class="dampad">'+esc(under)+'</span>':'')+kartaSvarHtml(o,false)+'</li>';

@@ -787,9 +787,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "492_sandlada.sql" ]; then continue; fi  # X7
   if [ "$(basename "$f")" = "476_inget_fastnar.sql" ]; then continue; fi  # X7
   if [ "$(basename "$f")" = "482_qa_matning.sql" ]; then continue; fi  # X7
-  # 495 byter 313:s projektläge och de låsta summorna i 367:s, 424:s och 427:s självtester; 313:s återställningsprov i
-  # kedjan kräver 313:s källa. 495 prövas i X7:s driftlika bas (tests/db/x7_lage.py, EFTER["495"]).
-  if [ "$(basename "$f")" = "495_lage_k1_fraga.sql" ]; then continue; fi  # X7
+  # 496 byter 313:s projektläge och de låsta summorna i 367:s, 424:s och 427:s självtester; 313:s återställningsprov i
+  # kedjan kräver 313:s källa. 496 prövas i X7:s driftlika bas (tests/db/x7_lage.py, EFTER["496"]).
+  if [ "$(basename "$f")" = "496_lage_k1_fraga.sql" ]; then continue; fi  # X7
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
   # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
   # (tests/db/rollogg_375.sh).

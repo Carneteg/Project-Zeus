@@ -447,11 +447,11 @@ def main():
                 # It does not touch the three legacy consumers measured here. It is tested on 420's production-shaped
                 # base (tests/db/agarlage_tid_455.sh).
                 continue
-            if number == 495:
-                # 495 (owner questions count as waiting in the project state) rewrites 313's zeus_projektens_lage and
+            if number == 496:
+                # 496 (owner questions count as waiting in the project state) rewrites 313's zeus_projektens_lage and
                 # the md5 locks in 367's, 424's and 427's self-tests. Here 339 is deferred and checks the md5 of
-                # zeus_projektens_lage, so 495 must not run before it. It does not touch the three legacy consumers
-                # measured here. It is tested on an X7 production-shaped base (tests/db/x7_lage.py, EFTER["495"]).
+                # zeus_projektens_lage, so 496 must not run before it. It does not touch the three legacy consumers
+                # measured here. It is tested on an X7 production-shaped base (tests/db/x7_lage.py, EFTER["496"]).
                 continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
