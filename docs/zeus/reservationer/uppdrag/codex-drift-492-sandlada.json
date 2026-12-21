@@ -1,0 +1,16 @@
+{
+  "id": "codex-drift-492-sandlada",
+  "vad": "Versionsbundet driftprov och driftpost för sandlåderättelsen 492",
+  "kedjesteg": "K6",
+  "byggare": "codex",
+  "granskare": "Fristående granskare, annan part för merge",
+  "reserv": "claude",
+  "status": "reserverad",
+  "skrivomrade": "scripts/driftpaket/699.json (492), scripts/driftpaket/sandlada_492.sql, supabase/migrations/DRIFT_JA.json (492), tests/test_zeus_drift_godkand.py (nummerlista och prov 492), egen reservation och överlämning",
+  "klart": "Grön kontroll av exakt filpar, torrprov och återläsning efter installation",
+  "beroenden": "#1685 och ägarprotokoll Zeus-private #18",
+  "kraver_tobias": "Versionsbundet driftbeslut och merge av ägarprotokollet",
+  "lage": "Förbereds inför fristående granskning",
+  "gren": "codex/drift-492-sandlada",
+  "pr": null
+}

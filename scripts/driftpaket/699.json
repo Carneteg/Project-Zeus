@@ -109,6 +109,21 @@
       "antal": {
         "zeus_selftest_rapport_487": 4
       }
+    },
+    "492": {
+      "sql_sha256": "5149ae578104d85989b9226835d5f42b0276d3ba4f9eec693ee1f78e2053948e",
+      "kraver": [
+        "343",
+        "475"
+      ],
+      "testfil": "scripts/driftpaket/sandlada_492.sql",
+      "test_sha256": "dc11fff9d274ff747b296a813b4b01fa7e5947dc703a6c17cc5078eae23254fa",
+      "sjalvtester": [
+        "zeus_selftest_sandlada_492"
+      ],
+      "antal": {
+        "zeus_selftest_sandlada_492": 4
+      }
     }
   }
 }
