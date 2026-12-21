@@ -88,9 +88,10 @@ fi
 # i nummerordning efter 456 i byggorderklonen. Bara arkivkopian flyttas.
 # 466 kräver de färdiga självtesterna från 464, även i repokvittoprovet.
 # 481 läser 466:s mätkolumner. 485 byter källor i 466. 486 byter 485:s rollpaket_433 (i basen
-# kastar 466 "oväntad källa"). 489 kräver 466:s zeus_nasta_plan_lagg.
+# kastar 466 "oväntad källa"). 489 kräver 466:s zeus_nasta_plan_lagg. 493 lägger en mening i rollpaketet
+# efter 485 och 486.
 # Samma lista styr flytten och installationen.
-for nr in 460 461 462 463 464 466 469 470 481 485 486 489; do
+for nr in 460 461 462 463 464 466 469 470 481 485 486 489 493; do
     mv -- "$PROVTMP/repo/supabase/migrations/${nr}_"*.sql "$PROVTMP/repo/tests/db/g0_orderkvitto_${nr}.sql"
     echo "$nr"
 done > "$PROVTMP/repo/tests/db/g0_orderkvitto_ordning.txt"

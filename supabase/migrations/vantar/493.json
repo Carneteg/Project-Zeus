@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Kräver 485. Lägger en mening om kostnad och tid i projektledarens rollpaket (433) och självtestet zeus_selftest_forslag_estimat_493 (5/5). Godtar källan från 485 och källan efter 486; okänd källa stoppar. Återställ i en transaktion med supabase/rollback/493_forslag_estimat.sql."
+}

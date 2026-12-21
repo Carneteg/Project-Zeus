@@ -77,6 +77,8 @@ EFTER["480"] = "473"
 EFTER["486"] = "485" if "485" in EFTER else "481"
 # 489 kontrollerar zeus_nasta_plan_lagg som 466 ger (md5 68f7b4c4).
 EFTER["489"] = "485"
+# 493 lägger en mening i 485:s rollpaket och godtar källan efter 486.
+EFTER["493"] = "486"
 
 
 def _beroenden_efter(rader):
