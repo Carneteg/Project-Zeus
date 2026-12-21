@@ -22,7 +22,8 @@ class Grans(unittest.TestCase):
                     "https://127.0.0.1/", "https://[::1]/", "https://10.0.0.5/", "https://intranat/",
                     "https://example.se:8443/", "ftp://example.se", "https://tjanst.internal/",
                     "javascript:alert(1)", "https://127.1/", "https://0x7f.0.0.1/", "https://2130706433/",
-                    "https://10.0.0.5.nip.io/"):
+                    "https://10.0.0.5.nip.io/", "https://127.0.0.1./", "https://localhost./",
+                    "https://foo.internal./", "https://1.2.3.4.nip.io./", "https://metadata.google.internal./"):
             with self.assertRaises(t.Avbrott, msg=fel) as ctx:
                 t.validera_url(fel)
             self.assertEqual(ctx.exception.kod, 2)

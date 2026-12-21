@@ -70,7 +70,7 @@ def validera_url(url):
         raise Avbrott(2, "adressen får inte bära inloggningsuppgifter")
     if delar.port not in (None, 443):
         raise Avbrott(2, "bara standardporten 443")
-    vard = delar.hostname.lower()
+    vard = delar.hostname.lower().rstrip(".")  # "127.0.0.1." och "localhost." är samma värdar
     if vard == "localhost" or vard.endswith((".localhost", ".local", ".internal")):
         raise Avbrott(2, "bara publika värdar")
     try:
