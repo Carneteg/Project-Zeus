@@ -106,3 +106,21 @@ schema "$DB" >"$TMP/efter445.sql"
 diff -q "$TMP/fore445.sql" "$TMP/efter445.sql" || fel '445 gav ändrat schema efter återställning'
 inst "$DB" "$M445" '445 gick inte att installera igen'
 echo '445 OK: Vatten PR 16, nya krav, 400, 437, 445 och återställning'
+
+# 491 måste prövas med 445:s bevarandefilter, även när själva provkravet är blandat.
+M491="$REPO/supabase/migrations/491_betalningskrav.sql"
+A491="$REPO/supabase/rollback/491_betalningskrav.sql"
+schema "$DB" >"$TMP/fore491.sql"
+inst "$DB" "$M491" '491 gick inte att installera'
+$Q -d "$DB" -f "$DIR/betalningskrav_491.sql" || fel '491 provkrav'
+$Q -d "$DB" -f "$DIR/bevarandekrav_445.sql" || fel '491 stör 445'
+for s in zeus_selftest_g0_kedja_400:5/5 zeus_selftest_flodesprov_437:7/7 zeus_selftest_bevarandekrav_445:4/4 zeus_selftest_betalningskrav_491:7/7; do
+  r=$(svit "$DB" "${s%:*}")
+  test "$r" = "${s#*:}" || fel "491: $s gav $r"
+done
+inst "$DB" "$A491" '491 gick inte att återställa'
+inst "$DB" "$A491" '491 gick inte att återställa igen'
+schema "$DB" >"$TMP/efter491.sql"
+diff -q "$TMP/fore491.sql" "$TMP/efter491.sql" || fel '491 gav ändrat schema efter återställning'
+inst "$DB" "$M491" '491 gick inte att installera igen'
+echo '491 OK: ekonomiska antaganden, verklig betalning, övriga prov och återställning'
