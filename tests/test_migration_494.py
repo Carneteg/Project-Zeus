@@ -70,7 +70,8 @@ class ForslagUnderlag494(unittest.TestCase):
         fornya = MIG.split('create function public.zeus_produktforslag_fornya_494()')[1].split('$fornya494$;')[0]
         self.assertIn("a.status = 'pending' and a.claimed_by is null", fornya)
         self.assertIn("e.data -> 'ref' ->> 'typ' = 'produktforslag_433'", fornya)
-        self.assertIn('continue when t.gammal is not distinct from v_sha;', fornya)
+        self.assertIn('continue when t.pid is null or t.gammal is null or t.gammal = v_sha;', fornya)
+        self.assertIn("if coalesce((x ->> 'lagt')::boolean, false) is not true then", fornya)
         self.assertIn("where id = t.id and status = 'pending';", fornya)
         self.assertIn("zeus_produktforslag_bestall_433(t.pid, 'fornyat_494')", fornya)
         self.assertNotRegex(fornya.lower(), r'\b(delete|truncate|drop)\b')

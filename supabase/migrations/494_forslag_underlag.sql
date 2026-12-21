@@ -23,7 +23,10 @@
 -- 3. zeus_produktforslag_fornya_494(): ett förslagsuppdrag som väntar (pending, inte plockat) med ett annat rollpaket
 --    än det aktuella avbryts och beställs om genom 433:s vanliga beställning, så att det får aktuell text. Körs av
 --    pg_cron 39 minuter över varje timme utom 01 och 02 UTC (aldrig 03:00–03:45 svensk tid), före 433:s svep (:41).
---    Avbrottet loggas som produktforslag_fornyat_494 med gammalt och nytt uppdrag.
+--    Avbrottet loggas som produktforslag_fornyat_494 med gammalt och nytt uppdrag. Lägger beställningen inget nytt
+--    uppdrag (433:s dygnsgräns, nödstopp, dygnstak) rullas avbrottet tillbaka och det gamla står kvar. Ett avbrutet
+--    uppdrag räknas av 433:s svarstrigger som ett förslag utan svar och därmed en gång i 448:s räkning (tre på ett
+--    dygn ger ärendet om förslagsstopp); det gäller en gång per ersatt uppdrag, inte per timme.
 -- Originalkällorna sparas i zeus_kalla_494 och återställs av supabase/rollback/494_forslag_underlag.sql. Ägare,
 -- rättigheter och övriga attribut bevaras (create or replace ur pg_get_functiondef). Inga rader ändras vid
 -- installationen. Nya funktioner har fast search_path och ingen API-roll. Prov: zeus_selftest_forslag_underlag_494
@@ -55,24 +58,31 @@ alter table public.zeus_kalla_494 enable row level security;
 revoke all on public.zeus_kalla_494 from public, anon, authenticated, service_role;
 
 -- Förra förslaget i sin helhet, som JSON med förslagets egna fältnamn i förslagets ordning. Tomma fält utelämnas.
+-- Högst 4000 tecken; en avkortning märks, så att modellen inte tar den för hela förslaget.
 create function public.zeus_forslag_helhet_494(s public.zeus_produktforslag)
 returns text
 language sql stable set search_path = public, pg_temp as $helhet494$
-  select left(json_strip_nulls(json_build_object(
-    'vad', s.vad, 'for_vem', s.for_vem, 'funktioner', s.funktioner, 'ingar_inte', s.ingar_inte, 'krav', s.krav,
-    'ytor', s.ytor, 'team', s.team, 'kostnad_sek', s.kostnad_sek, 'tid_dagar', s.tid_dagar,
-    'alternativ', s.alternativ, 'antaganden', s.antaganden, 'farskhet', s.farskhet))::text, 5000)
+  select case when length(j) > 4000 then left(j, 4000) || ' … (avkortad)' else j end
+    from (select json_strip_nulls(json_build_object(
+      'vad', s.vad, 'for_vem', s.for_vem, 'funktioner', s.funktioner, 'ingar_inte', s.ingar_inte, 'krav', s.krav,
+      'ytor', s.ytor, 'team', s.team, 'kostnad_sek', s.kostnad_sek, 'tid_dagar', s.tid_dagar,
+      'alternativ', s.alternativ, 'antaganden', s.antaganden, 'farskhet', s.farskhet))::text j) x
 $helhet494$;
 revoke all on function public.zeus_forslag_helhet_494(public.zeus_produktforslag) from public, anon, authenticated, service_role;
 
--- Ägarens kommentarer till projektets förslag, äldst först, eller null när det inte finns några.
+-- Ägarens kommentarer till projektets förslag, äldst först, eller null när det inte finns några. Högst de fyra
+-- senaste (med en rad om att äldre finns), så att underlagets tak på 12 000 tecken aldrig kapar den nyaste
+-- kommentaren eller de besvarade frågorna: 4 × 1000 + förslaget 4000 ryms med marginal.
 create function public.zeus_forslag_kommentarer_494(p_projekt uuid)
 returns text
 language sql stable set search_path = public, pg_temp as $komm494$
-  select string_agg('- v' || f.version || ' (' || coalesce(f.agarens_svar, f.status) || '): '
-                    || left(btrim(f.agarens_kommentar), 1200), E'\n' order by f.version)
-    from zeus_produktforslag f
-   where f.project_id = p_projekt and nullif(btrim(f.agarens_kommentar), '') is not null
+  select case when max(x.antal) > 4 then '- (' || (max(x.antal) - 4) || E' äldre kommentarer visas inte)\n' else '' end
+         || string_agg('- v' || x.version || ' (' || x.svar || '): ' || x.text, E'\n' order by x.version)
+    from (select f.version, coalesce(f.agarens_svar, f.status) svar, left(btrim(f.agarens_kommentar), 1000) text,
+                 count(*) over () antal, row_number() over (order by f.version desc) nr
+            from zeus_produktforslag f
+           where f.project_id = p_projekt and nullif(btrim(f.agarens_kommentar), '') is not null) x
+   where x.nr <= 4
 $komm494$;
 revoke all on function public.zeus_forslag_kommentarer_494(uuid) from public, anon, authenticated, service_role;
 
@@ -133,24 +143,32 @@ declare
   v_ut jsonb := '[]'::jsonb;
 begin
   for t in
-    select a.id, (e.data ->> 'project_id')::uuid pid,
+    select a.id,
+           (select (e.data ->> 'project_id')::uuid from agent_events e where e.task_id = a.id
+               and e.event_type = 'roll_vackt' order by e.id limit 1) pid,
            substring(a.goal from '^\[TEXTLÄGE\] \[KLASS:skriva\] \[ROLL:pm [0-9a-f-]{36}\] (?:\[FAMILJ:[^]]*\] )?Rollpaket \(styrkontrakt, sha256 ([0-9a-f]{64})\):') gammal
       from agent_tasks a
-      join agent_events e on e.task_id = a.id and e.event_type = 'roll_vackt'
-                         and e.data ->> 'roll' = 'pm' and e.data -> 'ref' ->> 'typ' = 'produktforslag_433'
      where a.status = 'pending' and a.claimed_by is null
        and a.goal like '[TEXTLÄGE] [KLASS:skriva] [ROLL:pm %'
+       and exists (select 1 from agent_events e where e.task_id = a.id and e.event_type = 'roll_vackt'
+                     and e.data ->> 'roll' = 'pm' and e.data -> 'ref' ->> 'typ' = 'produktforslag_433')
      order by a.created_at
      limit 20
      for update of a skip locked
   loop
-    continue when t.gammal is not distinct from v_sha;
+    -- Ett mål utan känt rollhuvud rörs inte; ett aktuellt rollpaket rörs inte.
+    continue when t.pid is null or t.gammal is null or t.gammal = v_sha;
     begin
       update agent_tasks
          set status = 'cancelled',
              error = '494: ersatt av ett nytt förslagsuppdrag med aktuellt rollpaket och underlag'
        where id = t.id and status = 'pending';
       x := zeus_produktforslag_bestall_433(t.pid, 'fornyat_494');
+      -- Lades inget nytt uppdrag (dygnsgränsen, nödstopp, dygnstak …) rullas avbrottet tillbaka: det gamla uppdraget
+      -- står kvar och prövas igen nästa timme.
+      if coalesce((x ->> 'lagt')::boolean, false) is not true then
+        raise exception '494: inget nytt förslagsuppdrag lades (%)', coalesce(x ->> 'orsak', 'okänt skäl');
+      end if;
       insert into agent_events (task_id, event_type, data)
       values (t.id, 'produktforslag_fornyat_494',
               jsonb_build_object('project_id', t.pid, 'gammalt_uppdrag', t.id, 'nytt_uppdrag', x ->> 'task_id',
@@ -159,7 +177,8 @@ begin
       v_ut := v_ut || jsonb_build_object('project_id', t.pid, 'gammalt', t.id, 'nytt', x ->> 'task_id');
     exception when others then
       insert into agent_events (task_id, event_type, data)
-      values (t.id, 'produktforslag_fornyat_fel_494', jsonb_build_object('project_id', t.pid, 'fel', left(sqlerrm, 300)));
+      values (t.id, 'produktforslag_fornyat_fel_494', jsonb_build_object('project_id', t.pid, 'fel', left(sqlerrm, 300),
+                                                                         'kvar', true));
     end;
   end loop;
   return jsonb_build_object('rollpaket_sha256', v_sha, 'fornyade', v_ut);
@@ -209,7 +228,8 @@ begin
       and underlag like '%Besvarade frågor (fråga inte om dem igen)%' and underlag like '%return left(v, 12000);%', 'ok';
   return query select '6. Förnyelsen jämför rollpaketets sha256 och beställer genom 433',
     fornya like '%status = ''pending'' and a.claimed_by is null%'
-      and fornya like '%continue when t.gammal is not distinct from v_sha;%'
+      and fornya like '%continue when t.pid is null or t.gammal is null or t.gammal = v_sha;%'
+      and fornya like '%494: inget nytt förslagsuppdrag lades%'
       and fornya like '%zeus_produktforslag_bestall_433(t.pid, ''fornyat_494'')%', 'ok';
   if to_regclass('cron.job') is not null then
     execute $c$select exists (select 1 from cron.job where jobname = 'zeus-produktforslag-fornya-494'

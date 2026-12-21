@@ -65,6 +65,10 @@ begin
               where e.data ->> 'project_id' = p::text and t.status in ('pending', 'claimed', 'running')) then
     return jsonb_build_object('lagt', false, 'orsak', 'ett förslagsuppdrag pågår');
   end if;
+  if (select count(*) from agent_tasks t join agent_events e on e.task_id = t.id and e.event_type = 'roll_vackt'
+       where e.data ->> 'project_id' = p::text and t.created_at > now() - interval '24 hours') >= 3 then
+    return jsonb_build_object('lagt', false, 'orsak', 'tre förslagsuppdrag det senaste dygnet');
+  end if;
   insert into agent_tasks (goal) values ('[TEXTLÄGE] [KLASS:skriva] [ROLL:pm ' || p || '] Rollpaket (styrkontrakt, sha256 '
     || encode(sha256(convert_to(rp, 'UTF8')), 'hex') || E'):\n' || rp || E'\n\n' || zeus_produktforslag_underlag_433(p))
   returning id into v;
@@ -136,6 +140,36 @@ begin
   svar := zeus_produktforslag_fornya_494();
   if jsonb_array_length(svar -> 'fornyade') <> 0 or (select status from agent_tasks where id = ny) <> 'pending' then
     raise exception '494: ett aktuellt uppdrag förnyades: %', svar;
+  end if;
+  -- Dygnsgränsen: lägger beställningen inget nytt uppdrag står det gamla kvar, och felet loggas.
+  update agent_tasks set status = 'failed' where id = ny;
+  insert into agent_tasks (goal) values ('[TEXTLÄGE] [KLASS:skriva] [ROLL:pm ' || p || '] Rollpaket (styrkontrakt, sha256 '
+    || repeat('c', 64) || E'):\nRollpaket produktförslag (433, 452), version 2. gammalt') returning id into gammal;
+  insert into agent_events (task_id, event_type, data) values (gammal, 'roll_vackt', jsonb_build_object('project_id', p,
+    'roll', 'pm', 'ref', jsonb_build_object('typ', 'produktforslag_433')));
+  svar := zeus_produktforslag_fornya_494();
+  if (select status from agent_tasks where id = gammal) <> 'pending' or jsonb_array_length(svar -> 'fornyade') <> 0
+     or not exists (select from agent_events where task_id = gammal and event_type = 'produktforslag_fornyat_fel_494'
+                      and data ->> 'fel' like '494: inget nytt förslagsuppdrag lades (tre förslagsuppdrag%') then
+    raise exception '494: avbrottet rullades inte tillbaka vid dygnsgränsen: %', svar;
+  end if;
+  -- Ett mål utan känt rollhuvud rörs inte.
+  update agent_tasks set goal = '[TEXTLÄGE] [KLASS:skriva] [ROLL:pm ' || p || '] utan rollpaket' where id = gammal;
+  delete from agent_tasks where id <> gammal and goal like '%' || p || '%';
+  svar := zeus_produktforslag_fornya_494();
+  if (select status from agent_tasks where id = gammal) <> 'pending' then
+    raise exception '494: ett mål utan rollhuvud avbröts';
+  end if;
+  -- Längd: högst de fyra senaste kommentarerna, ett långt förslag märks avkortat, de besvarade frågorna står kvar.
+  insert into zeus_produktforslag (project_id, version, status, vad, agarens_svar, agarens_kommentar, skapad_at)
+  select p, v, 'ersatt', repeat('v', 5000), 'andra', 'Kommentar ' || v || ' ' || repeat('k', 1500), now() - interval '1 day' * (20 - v)
+    from generate_series(3, 7) v;
+  insert into zeus_produktforslag_fraga (project_id, amne, fraga, svar, svarad_at) values (p, 'amne_x', 'Fråga?', 'Svar X', now());
+  u := zeus_produktforslag_underlag_433(p);
+  if u not like '%- (3 äldre kommentarer visas inte)%' or u like '%- v1 (andra)%' or u like '%- v3 (andra)%'
+     or u not like '%- v7 (andra): Kommentar 7 %' or u not like '%… (avkortad)%Ägarens kommentarer%'
+     or u not like '%amne_x: Fråga? Svar: Svar X' or length(u) >= 12000 then
+    raise exception '494: längdtaket kapar fel: % tecken', length(u);
   end if;
 end $b$;
 """
