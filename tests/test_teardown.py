@@ -46,6 +46,17 @@ class Grans(unittest.TestCase):
                 t.hamta_robots("https://example.se/", oppna=svar(kod))
             self.assertEqual(ctx.exception.kod, 3)
 
+    def test_robots_omdirigering_provas(self):
+        from urllib.request import Request
+        h = t.SakerOmdirigering()
+        req = Request("https://example.se/robots.txt")
+        for mal in ("http://169.254.169.254/latest", "https://localhost/robots.txt", "https://10.0.0.1/"):
+            with self.assertRaises(t.Avbrott, msg=mal) as ctx:
+                h.redirect_request(req, None, 302, "Found", {}, mal)
+            self.assertEqual(ctx.exception.kod, 3)
+        self.assertEqual(h.redirect_request(req, None, 302, "Found", {}, "https://www.example.se/robots.txt").full_url,
+                         "https://www.example.se/robots.txt")
+
     def test_robots(self):
         url = "https://example.se/elpris"
         self.assertTrue(t.robots_tillater(url, ""))

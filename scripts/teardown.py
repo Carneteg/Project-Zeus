@@ -34,7 +34,7 @@ import time
 from pathlib import Path
 from urllib import robotparser
 from urllib.parse import parse_qsl, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 AGENT = "ZeusTeardown/1.0 (+https://github.com/Carneteg/Project-Zeus/blob/main/docs/zeus/TEARDOWN.md)"
 VYER = {
@@ -91,7 +91,22 @@ def robots_tillater(url, robots_text):
     return parser.can_fetch(AGENT, url) and parser.can_fetch("*", url)
 
 
-def hamta_robots(url, timeout=15, oppna=urlopen):
+class SakerOmdirigering(HTTPRedirectHandler):
+    """robots.txt får bara följas vidare till en adress som klarar samma prov (ingen SSRF)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        try:
+            validera_url(newurl)
+        except Avbrott as fel:
+            raise Avbrott(3, f"robots.txt omdirigerade till en otillåten adress ({fel})") from fel
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _oppna(req, timeout):
+    return build_opener(SakerOmdirigering()).open(req, timeout=timeout)
+
+
+def hamta_robots(url, timeout=15, oppna=_oppna):
     """RFC 9309 2.3.1: 4xx betyder ingen robots.txt (inga förbud), men 401/403 läses här
     strängare som förbud. 5xx och nätfel betyder fullständigt förbud."""
     delar = urlsplit(url)
@@ -99,6 +114,8 @@ def hamta_robots(url, timeout=15, oppna=urlopen):
     try:
         with oppna(Request(adress, headers={"User-Agent": AGENT}), timeout=timeout) as svar:
             return svar.read(500_000).decode("utf-8", "replace")
+    except Avbrott:
+        raise
     except Exception as fel:
         status = getattr(fel, "code", None)
         if isinstance(status, int) and 400 <= status < 500 and status not in (401, 403):
