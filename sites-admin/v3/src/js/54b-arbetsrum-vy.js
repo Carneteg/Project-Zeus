@@ -23,11 +23,11 @@ const arbOkandRuta=(rubrik,fel,id)=>'<section class="kort arb-del" id="'+id+'"><
 // Ett arkiverat projekt (arArkiverad, som Cockpit och Portfölj) följs inte av läget: arbAvvecklat, inte okänt läge.
 const arbAvvecklat=d=>arArkiverad(d.projekt?.data);
 const arbLage=d=>d.lage?.fel||!d.lage?undefined:d.lage.data;
-const arbVantarKnapp=v=>v&&v.kalla==='arende'?'Öppna åtgärdslistan':'Svara i beslutskön';
+const arbVantarKnapp=v=>v&&v.kalla==='arende'?'Öppna åtgärdslistan':v&&v.kalla==='fraga'?'Svara under Produktförslag':'Svara i beslutskön';
 // Nästa steg (vantar_dig utan poster) är redan Arbetsrummets egen rad: ingen länk till beslutskön. En stoppad del
 // hanteras i Styrning och får en länk dit.
 const arbVantarLank=(v,pid)=>lageStoppadDel(v)&&pid?' <a href="'+lageVantarHref(v,pid)+'">Öppna Styrning →</a>'
- :v&&v.kalla==='nasta_steg'?'':' <a href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>';
+ :v&&v.kalla==='nasta_steg'?'':' <a href="'+lageVantarHref(v,pid)+'">'+esc(arbVantarKnapp(v))+' →</a>';
 function arbNuHtml(d){
  const lage=arbLage(d);
  const nu=d.uppdrag.fel?{lage:'okand'}:pfArbetarNu(d.pid,d.uppdrag.data);
@@ -138,7 +138,7 @@ function arbPlanHtml(d){
  return lista+lageMotsagelserHtml(lr)
   +(dig.length?'<div class="styr-ruta varn" role="status"><b>Väntar på dig · '+dig.length+'</b><ul>'+dig.map(v=>'<li><span>'+esc(lageVantarText(v))+'</span>'
     +(v.skapad_at?'<br><span class="dampad">sedan '+esc(tid(v.skapad_at))+'</span>':'')
-    +(lageStoppadDel(v)&&d.pid?'<br><a class="knapp-lank" href="'+lageVantarHref(v,d.pid)+'">Öppna Styrning →</a>':v.kalla==='nasta_steg'?'':'<br><a class="knapp-lank" href="'+lageVantarHref(v)+'">'+esc(arbVantarKnapp(v))+' →</a>')+'</li>').join('')+'</ul></div>':lageVilande(lr).length?'<p class="dampad" data-arb-vilande>'+esc(lageVilandeText(lr))+'</p>':'<p class="dampad">Inget i projektet väntar på dig just nu.</p>')
+    +(lageStoppadDel(v)&&d.pid?'<br><a class="knapp-lank" href="'+lageVantarHref(v,d.pid)+'">Öppna Styrning →</a>':v.kalla==='nasta_steg'?'':'<br><a class="knapp-lank" href="'+lageVantarHref(v,d.pid)+'">'+esc(arbVantarKnapp(v))+' →</a>')+'</li>').join('')+'</ul></div>':lageVilande(lr).length?'<p class="dampad" data-arb-vilande>'+esc(lageVilandeText(lr))+'</p>':'<p class="dampad">Inget i projektet väntar på dig just nu.</p>')
   +'<p><b>Nästa steg:</b> '+esc(lr.nasta_steg)+' <span class="dampad">· '+esc(LAGE_VEM[lr.vem]||'okänt')+'</span></p>'
   +(lr.varfor?'<p class="dampad">Varför: '+esc(lr.varfor)+'</p>':'');
 }
