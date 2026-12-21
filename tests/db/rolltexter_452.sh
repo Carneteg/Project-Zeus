@@ -164,3 +164,6 @@ echo '456 OK: projektisolering, tio sviter, återställning utan global läsning
 
 # 486: lägg bara till analys även när det nuvarande rollpaketet kommer från 466 eller 485.
 python3 "$DIR/kommersiell_rolltext_486.py" "$BASE"
+
+# 493: meningen om kostnad och tid läggs till i rollpaketet från 485 och efter 486.
+python3 "$DIR/forslag_estimat_493.py" "$BASE"
