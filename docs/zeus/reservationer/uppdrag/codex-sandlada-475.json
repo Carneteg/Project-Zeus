@@ -1,0 +1,16 @@
+{
+  "id": "codex-sandlada-475",
+  "vad": "Håll rökprovets tekniska ärenden utanför ägarkort i leveranssvepet",
+  "kedjesteg": "K6",
+  "byggare": "codex",
+  "granskare": "fristående underagent OpenAI",
+  "reserv": "claude",
+  "status": "reserverad",
+  "skrivomrade": "supabase/migrations/492_sandlada.sql, supabase/rollback/492_sandlada.sql, supabase/migrations/vantar/492.json, tests/test_migration_492.py, tests/db/sandlada_492.sql, tests/db/incidentprov_907.sh, tests/db/selftest.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, egna reservationer och överlämning",
+  "klart": "Övriga ärenden hanteras i isolerat prov.",
+  "beroenden": "343 och 475",
+  "kraver_tobias": "Separat versionsbunden driftgrind",
+  "lage": "Lokal rättelse",
+  "gren": "codex/sandlada-475",
+  "pr": null
+}
