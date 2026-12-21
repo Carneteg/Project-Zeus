@@ -564,7 +564,6 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "437_flodesprov.sql" ]; then continue; fi
   # 445 kräver 437 och provas direkt efter den i flodesprov_437.sh.
   if [ "$(basename "$f")" = "445_bevarandekrav.sql" ]; then continue; fi
-  if [ "$(basename "$f")" = "491_betalningskrav.sql" ]; then continue; fi  # efter 445 i flodesprov_437.sh
   # 423 (supportens bugg till verifierad rättning) bygger på 415 och 417 och prövas på en egen driftlik bas i slutprovet
   # (tests/db/support_rattning_423.sh).
   if [ "$(basename "$f")" = "423_support_rattning.sql" ]; then continue; fi

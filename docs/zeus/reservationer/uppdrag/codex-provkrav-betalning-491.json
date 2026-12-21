@@ -5,12 +5,15 @@
   "byggare": "codex",
   "granskare": "fristående Codex-underagent på exakt head",
   "reserv": "claude",
-  "status": "pagar",
+  "status": "blockerad",
   "skrivomrade": "Migration, återställning och prov 491, tests/db/selftest.sh, tests/db/flodesprov_437.sh och docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py (enbart 491), egna reservationer och överlämning.",
   "klart": "Ekonomitext ger inget kassakrav. Verkligt betalningskrav, ofullständigt bevis och publiceringsfel stoppar fortfarande. Fristående granskning och grön CI.",
-  "beroenden": ["445", "437"],
+  "beroenden": [
+    "445",
+    "437"
+  ],
   "kraver_tobias": "Inget nytt mandat eller ändrat publiceringskrav. Drift separat.",
   "gren": "codex/provkrav-betalning-491",
-  "lage": "Isolerad simulering. Inte i drift.",
-  "pr": null
+  "lage": "491 stryks genom separat korrigering av mergeavvikelsen; ej installerad. Återinförande under nytt reservationsnummer efter full CI och fristående granskning.",
+  "pr": 1695
 }
