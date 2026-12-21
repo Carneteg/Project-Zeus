@@ -211,7 +211,7 @@ function vantarBild(k,nu=Date.now(),kalla){
     if(typ==='arende')continue; // ärendena kommer ur ärendekällan (samma urval som 313)
     if(typ==='beslut'&&(!koOk||v.id&&koIds.has(v.id)))continue; // står redan i kön, eller kön är okänd (räknas där)
     const blockerad=r.lage==='blockerad';
-    rader.push({...vantarKlass({kalla:'lage',rad:{typ:typ==='nasta'?(blockerad?'sparr':'nasta'):'beslut'}}),id:'lage-'+pid+'-'+(v.id||typ),kalla:typ==='nasta'?(blockerad?'Spärr':'Nästa steg'):'Beslut',niva:'projekt',projekt:(r.projekt||namn.get(pid)||'').split(':')[0]||null,
+    rader.push({...vantarKlass({kalla:'lage',rad:{typ:typ==='nasta'?(blockerad?'sparr':'nasta'):'beslut'}}),id:'lage-'+pid+'-'+(v.id||typ),kalla:typ==='nasta'?(blockerad?'Spärr':'Nästa steg'):v.kalla==='fraga'?'Fråga':'Beslut',niva:'projekt',projekt:(r.projekt||namn.get(pid)||'').split(':')[0]||null,
      rubrik:lageVantarText(v),beskrivning:typ==='nasta'?text(r.varfor):'',prioritet:blockerad?'hog':'normal',tid:v.skapad_at||r.sedan,
      gor:typ==='nasta'?(lageStoppadDel(v)?'En del i bygget är stoppad. Öppna projektets Styrning och ta ställning till den stoppade delen.':blockerad?'Spärren kan bara du häva. Öppna projektets Arbetsrum och ta ställning.':'Projektets nästa steg väntar på dig. Öppna Arbetsrum.'):(v.kalla==='fraga'?'Frågan om produktförslaget väntar på ditt svar under projektets Produktförslag.':'Beslutet väntar på ditt svar i Beslutskön.'),
      lankar:[{text:typ==='nasta'?(lageStoppadDel(v)?'Öppna Styrning':'Öppna Arbetsrum'):v.kalla==='fraga'?'Svara under Produktförslag':'Svara i Beslutskön',url:lageVantarHref(v,pid),knapp:true}]});

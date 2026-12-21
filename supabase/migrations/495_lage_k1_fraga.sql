@@ -81,60 +81,61 @@ begin
 end $patch495$;
 
 create function public.zeus_selftest_lage_fraga_495()
-returns jsonb
+returns table(test text, ok boolean, detalj text)
 language plpgsql stable set search_path = public, pg_temp as $prov495$
 declare
   k public.zeus_kalla_495;
   kalla text := pg_get_functiondef('public.zeus_projektens_lage()'::regprocedure);
-  ok int := 0;
+  l jsonb;
 begin
-  select * into k from zeus_kalla_495 where fn = 'zeus_projektens_lage()';
-  if k.fn is null then raise exception '495 prov 1: källan saknas'; end if;
-  ok := ok + 1;
-  if md5(kalla) <> k.efter then raise exception '495 prov 2: zeus_projektens_lage har ändrats efter 495'; end if;
-  ok := ok + 1;
-  if position('from zeus_produktforslag_fraga pf' in kalla) = 0 or position('pf.svar is null' in kalla) = 0 then
-    raise exception '495 prov 3: läget läser inte obesvarade frågor';
-  end if;
-  ok := ok + 1;
-  if (select p.prosecdef and p.provolatile = 's' from pg_proc p where p.oid = 'public.zeus_projektens_lage()'::regprocedure)
-     is not true then
-    raise exception '495 prov 4: läget ska vara security definer och stable';
-  end if;
-  ok := ok + 1;
-  if replace(kalla, $e$            select 'fraga', pf.id, coalesce(nullif(btrim(pf.fraga), ''), 'Fråga om produktförslaget'), pf.skapad_at
+  select * into k from zeus_kalla_495 x where x.fn = 'zeus_projektens_lage()';
+  return query select '1. Lägets källa före 495 är sparad'::text, k.fn is not null, null::text;
+  return query select '2. Varje bytt funktion har kvar summan efter 495 (kedjan 367, 424, 427 är hel)'::text,
+    not exists (select 1 from zeus_kalla_495 x where md5(pg_get_functiondef(('public.' || x.fn)::regprocedure)) <> x.efter),
+    (select string_agg(x.fn, ', ') from zeus_kalla_495 x where md5(pg_get_functiondef(('public.' || x.fn)::regprocedure)) <> x.efter);
+  return query select '3. Läget läser obesvarade frågor (alias pf)'::text,
+    position('from zeus_produktforslag_fraga pf' in kalla) > 0 and position('pf.svar is null' in kalla) > 0, null::text;
+  return query select '4. Läget är security definer och stable'::text,
+    coalesce((select p.prosecdef and p.provolatile = 's' from pg_proc p where p.oid = 'public.zeus_projektens_lage()'::regprocedure), false),
+    null::text;
+  return query select '5. Textbytet är det enda som ändrats i läget'::text,
+    k.fn is not null and replace(kalla, $e$            select 'fraga', pf.id, coalesce(nullif(btrim(pf.fraga), ''), 'Fråga om produktförslaget'), pf.skapad_at
               from zeus_produktforslag_fraga pf
              where pf.project_id = bp.id and pf.svar is null
             union all
-$e$, '') <> k.fore then
-    raise exception '495 prov 5: textbytet är inte det enda som ändrats';
-  end if;
-  ok := ok + 1;
-  -- 6. Varje bytt funktion har kvar den summa 495 sparade (ingen senare ändring, kedjan är hel).
-  if exists (select 1 from zeus_kalla_495 x where md5(pg_get_functiondef(('public.' || x.fn)::regprocedure)) <> x.efter) then
-    raise exception '495 prov 6: en bytt funktion har ändrats efter 495';
-  end if;
-  ok := ok + 1;
-  -- 7. Läget går att läsa, och varje projekts antal är lika med listans längd (granskningen av #1709: ett alias som
-  --    krockar med en variabel i funktionen fäller hela läget).
-  if exists (select 1 from jsonb_array_elements(zeus_projektens_lage()) x
-              where (x ->> 'antal_vantar')::int <> jsonb_array_length(x -> 'vantar_pa_dig')) then
-    raise exception '495 prov 7: antal och lista skiljer sig';
-  end if;
-  ok := ok + 1;
-  -- 8. Varje obesvarad fråga står i sitt projekts lista som kalla fraga, och ingen besvarad fråga gör det.
-  if exists (select 1 from zeus_produktforslag_fraga f join board_projects b on b.id = f.project_id and b.status <> 'dödad'
-              where f.svar is null and not exists (
-                select 1 from jsonb_array_elements(zeus_projektens_lage()) x, jsonb_array_elements(x -> 'vantar_pa_dig') v
-                 where x ->> 'project_id' = f.project_id::text and v ->> 'kalla' = 'fraga' and v ->> 'id' = f.id::text))
-     or exists (select 1 from jsonb_array_elements(zeus_projektens_lage()) x, jsonb_array_elements(x -> 'vantar_pa_dig') v
-                 join zeus_produktforslag_fraga f on f.id::text = v ->> 'id'
-                where v ->> 'kalla' = 'fraga' and f.svar is not null) then
-    raise exception '495 prov 8: frågorna i läget stämmer inte med zeus_produktforslag_fraga';
-  end if;
-  ok := ok + 1;
-  return jsonb_build_object('prov', 'zeus_selftest_lage_fraga_495', 'godkanda', ok, 'av', 8);
+$e$, '') = k.fore, null::text;
+  -- 6–7: läget går att läsa (granskningen av #1709: ett alias som krockar med en variabel fällde hela läget).
+  begin
+    l := zeus_projektens_lage();
+  exception when others then
+    return query select '6. Läget går att läsa, och antal är listans längd'::text, false, left(sqlerrm, 300);
+    return query select '7. Varje obesvarad fråga står som kalla fraga, ingen besvarad'::text, false, 'läget kunde inte läsas'::text;
+    return;
+  end;
+  return query select '6. Läget går att läsa, och antal är listans längd'::text,
+    not exists (select 1 from jsonb_array_elements(l) x where (x ->> 'antal_vantar')::int <> jsonb_array_length(x -> 'vantar_pa_dig')),
+    null::text;
+  return query select '7. Varje obesvarad fråga står som kalla fraga, ingen besvarad'::text,
+    not exists (select 1 from zeus_produktforslag_fraga f join board_projects b on b.id = f.project_id and b.status <> 'dödad'
+                 where f.svar is null and not exists (
+                   select 1 from jsonb_array_elements(l) x, jsonb_array_elements(x -> 'vantar_pa_dig') v
+                    where x ->> 'project_id' = f.project_id::text and v ->> 'kalla' = 'fraga' and v ->> 'id' = f.id::text))
+    and not exists (select 1 from jsonb_array_elements(l) x, jsonb_array_elements(x -> 'vantar_pa_dig') v
+                      join zeus_produktforslag_fraga f on f.id::text = v ->> 'id'
+                     where v ->> 'kalla' = 'fraga' and f.svar is not null),
+    (select count(*)::text || ' obesvarade frågor' from zeus_produktforslag_fraga f where f.svar is null);
+  return query select '8. Självtestet och källtabellen saknar API-roll'::text,
+    not has_function_privilege('authenticated', 'public.zeus_selftest_lage_fraga_495()', 'execute')
+    and not has_table_privilege('authenticated', 'public.zeus_kalla_495', 'select'), null::text;
 end $prov495$;
 revoke all on function public.zeus_selftest_lage_fraga_495() from public, anon, authenticated, service_role;
 
-select public.zeus_selftest_lage_fraga_495();
+do $slut495$
+declare r record;
+begin
+  for r in select * from public.zeus_selftest_lage_fraga_495() loop
+    if r.ok is not true then
+      raise exception '495: självtestet faller: % (%)', r.test, coalesce(r.detalj, '');
+    end if;
+  end loop;
+end $slut495$;
