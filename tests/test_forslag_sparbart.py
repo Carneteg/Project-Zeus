@@ -61,7 +61,7 @@ class ForslagetGarAttSpara(unittest.TestCase):
 
     def test_varje_intervall_i_spara_funktionen_star_i_rollpaketet(self):
         paket = rollpaket()
-        intervall = {(int(a), int(b)) for a, b in re.findall(r'not between (\d+) and (\d+)', skapa_431())}
+        intervall = {(int(a), int(b)) for a, b in re.findall(r'not\s+between\s+(\d+)\s+and\s+(\d+)', skapa_431(), re.I)}
         self.assertEqual(intervall, set(SKAPA), 'spara-funktionen har en gräns som provet inte känner')
         for par, texter in SKAPA.items():
             for text in texter:
