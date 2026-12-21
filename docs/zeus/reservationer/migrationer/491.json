@@ -2,7 +2,7 @@
   "nummer": 491,
   "agare": "codex",
   "gren": "codex/provkrav-betalning-491",
-  "pr": null,
-  "syfte": "K4: skilj ekonomiska antaganden från krav på betalning i webbprovet efter 445.",
-  "status": "reserverad"
+  "pr": 1695,
+  "syfte": "K4: skilj ekonomiska antaganden från krav på betalning i webbprovet efter 445. Numret stryks vid rättning av avvikande merge #1695; återanvänds aldrig.",
+  "status": "struken"
 }

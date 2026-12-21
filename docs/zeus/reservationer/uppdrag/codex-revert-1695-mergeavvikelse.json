@@ -1,0 +1,19 @@
+{
+  "id": "codex-revert-1695-mergeavvikelse",
+  "vad": "Rätta avvikande merge #1695 enligt AGENTS.md kanon 2026-12-16 punkt 5; endast 491:s tekniska delta återställs. Behåll reservationshistorik.",
+  "kedjesteg": "K4 (leveranskvitto)",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent på exakt head",
+  "reserv": "claude",
+  "status": "pagar",
+  "skrivomrade": "491:s filer och radfiler; tests/db/selftest.sh, tests/db/flodesprov_437.sh och docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py endast 491-hunkerna; egen reservation och överlämning.",
+  "klart": "491:s felaktiga merge återställd utan påverkan på 492–494; fristående GODKÄNN och grön CI på aktuell main.",
+  "beroenden": [
+    "#1695",
+    "445"
+  ],
+  "kraver_tobias": "Ingen driftsättning i revert-PR. Ny migration under nytt nummer kräver separat versionsbundna bevis.",
+  "gren": "codex/revert-1695-mergeavvikelse",
+  "lage": "491:s tekniska delta återställt i grenen; 492/493 bevarade. Miniprov 24/24 på PG17.6. Väntar fristående granskning och full CI.",
+  "pr": null
+}
