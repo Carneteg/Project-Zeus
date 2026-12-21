@@ -14,6 +14,6 @@
   ],
   "kraver_tobias": "Ingen driftsättning i revert-PR. Ny migration under nytt nummer kräver separat versionsbundna bevis.",
   "gren": "codex/revert-1695-mergeavvikelse",
-  "lage": "Reserverar korrigeringen. 491 ej installerad i drift.",
+  "lage": "491:s tekniska delta återställt i grenen; 492/493 bevarade. Miniprov 24/24 på PG17.6. Väntar fristående granskning och full CI.",
   "pr": null
 }
