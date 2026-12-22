@@ -224,7 +224,6 @@ class ProvkorPlan(unittest.TestCase):
         ut = self.kor(underlag([delen(1, ['index.html'])], {1: ['K1']}))
         self.assertIn('K2 finns inte i någon del', self.fynd(ut, 'slut', 'kravtäckning')[0]['text'])
         self.assertTrue(any(f['text'].startswith('K2 mäts') for f in self.fynd(ut, 'risk', 'kravprov')))
-        self.assertIn('K2', self.fynd(ut, 'risk', 'byggaren')[0]['text'])
 
     def test_vercelignore_utesluter_nya_sidor(self):
         self.skriv('.vercelignore', '# bara sidan\n/*\n!/index.html\n!/app.js\n')

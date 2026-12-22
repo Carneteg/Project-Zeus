@@ -343,12 +343,6 @@ def kravprov(r, u, delar, kvar, repo):
                 r.lagg('risk', [d['nr']], 'kravprov (435)',
                        f'det låsta provet för {kid} läser {", ".join(x["lasta"])} men inte delens nya '
                        f'{", ".join(nya)}. Det som byggs där räknas inte')
-    # Byggaren ser alla prov i tests/krav/ och har stannat två gånger för att krav utanför ordern var röda.
-    roda = sorted(kid for kid in krav if kid not in utfall or utfall[kid]['rott'])
-    berorda = [n for n in kvar if set(roda) - set(i_del.get(n, []))]
-    if roda and berorda:
-        r.lagg('risk', berorda, 'byggaren', f'{", ".join(roda)} är inte gröna och hör inte till de här delarna. Spärren '
-               'släpper igenom det, men ordern säger det inte, och byggaren har förut stoppat sig själv för det')
 
 
 # ------------------------------------------------------------------ publicering
