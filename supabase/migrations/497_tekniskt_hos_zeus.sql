@@ -547,14 +547,33 @@ revoke all on function public.zeus_utredning_svar_497() from public, anon, authe
 revoke all on function public.zeus_svar_ej_verkstallt_497() from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------- 3. ärenden som redan ligger fel
--- Öppna tekniska ärenden hos ägaren flyttas; inget raderas och varje flytt loggas. Ett ärende med en fråga som väntar
--- på svar, ett nyckel-, konto- eller budgetskäl eller en okänd källa rörs inte. Ett ja som ägaren redan har gett på
+-- Öppna tekniska ärenden hos ägaren flyttas; inget raderas och varje flytt loggas. Ett ärende med
+-- ett nyckel-, konto- eller budgetskäl eller en okänd källa rörs inte. Ett ja som ägaren redan har gett på
 -- ett flyttat ärende får sitt resultat.
 do $flytt497$
 declare
   r zeus_arende;
   v_till text;
 begin
+  -- Kort som redan väntar är skrivna för de gamla svaren ("inget startar") och får inte besvaras med de nya. De stängs,
+  -- och bunten får ett förled så att 269 kan ställa frågan på nytt med rätt text om den fortfarande är ägarens.
+  -- En väntande fråga om tre granskningsrundor är ägarens och får i stället den nya texten på plats.
+  update zeus_agarbeslut b
+     set rubrik = 'Tre granskningar utan godkännande: ' || coalesce('PR #' || a.pr_nummer, 'ett arbete'),
+         forklaring = 'Granskaren har underkänt ändringen tre gånger. Din regel är att du då avgör om arbetet ska fortsätta.'
+           || coalesce(' Skälen står i https://github.com/Carneteg/Project-Zeus/pull/' || a.pr_nummer, ''),
+         rekommendation = 'Ja – en sista runda. Säg nej om ändringen inte längre behövs.',
+         risk = 'Bara den här ändringen står still. Inget i drift påverkas.',
+         alternativ = jsonb_build_array('Ja: en sista runda', 'Nej: stäng ändringen'),
+         vid_ja = 'Zeus lägger arbetet hos Claude, som rättar det som underkändes och begär en sista granskning.',
+         vid_nej = 'Zeus lägger arbetet hos Claude, som stänger ändringen och skriver varför.'
+    from zeus_arende a
+   where b.status = 'vantar' and b.bunt = 'overlamning476:' || a.id and a.rubrik = 'Beslut behövs efter tre granskningsrundor';
+  update zeus_agarbeslut
+     set status = 'inaktuell', verkstalld_at = now(), bunt = 'fore497:' || bunt,
+         resultat = 'Kortet är ersatt (497). Behövs du fortfarande får du en ny fråga som säger vad ditt svar gör.'
+   where status = 'vantar' and (bunt like 'utredning269:%' or bunt like 'overlamning476:%')
+     and vid_ja not like 'Zeus lägger arbetet hos Claude%';
   for r in select a.* from zeus_arende a
             where a.ansvarig = 'agaren' and a.status in ('oppen', 'pagar') and a.klass <> 'info'
               and zeus_teknisk_kalla_497(a.kalla)

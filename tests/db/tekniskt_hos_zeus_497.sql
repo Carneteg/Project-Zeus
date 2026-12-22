@@ -29,7 +29,7 @@ begin
     ('nyckel',         'incident', 'stoppvakt',               'Behöver ägaren (261, nyckel): prov', 'agaren'),
     ('budget',         'incident', 'stoppvakt',               'Behöver ägaren (261, budget): prov', 'agaren'),
     ('konto',          'incident', 'stoppvakt',               'Behöver ägaren (335, konto): prov', 'agaren'),
-    ('vantande_fraga', 'incident', 'stoppvakt',               'Behöver ägaren (261, riktning): prov', 'agaren'),
+    ('vantande_fraga', 'incident', 'stoppvakt',               'Behöver ägaren (261, riktning): prov', 'claude'),
     ('juridik',        'arbete',   'juridik',                 'Granska avtalet.', 'agaren')) t(namn, klass, kalla, nasta, efter)
   loop
     insert into zeus_arende(klass, kalla, signatur, rubrik, beskrivning, ansvarig, nasta_atgard)
@@ -40,6 +40,14 @@ begin
     select 'ovrigt', 'Prov ' || namn, 'Prov för 497.', 'Prov.', 'Prov.', 'zeus', 'riktning', 'utredning269:' || id, 'Prov.', 'Prov.', '["Ja","Nej"]'::jsonb
       from fall497 where namn in ('kravprov', 'vantande_fraga');
   update zeus_agarbeslut set status = 'ja' where bunt = 'utredning269:' || (select id from fall497 where namn = 'kravprov');
+  -- Codex på #1723: gamla kort som väntar vid installationen (nyckel, tidsgräns och tre rundor).
+  perform zeus_utredning_agarfraga_269((select id from fall497 where namn = 'nyckel'));
+  v := zeus_overlamna_476('gammalt497', 'claude', 'Följ upp PR utan rörelse', now(), null, null, now() - interval '49 hours');
+  insert into fall497 values ('gammal_overlamning', v, 'claude');
+  v := zeus_overlamna_476('rundor497', 'claude', 'Beslut behövs efter tre granskningsrundor', now(), null, null, now(), 4);
+  insert into fall497 values ('tre_rundor', v, 'agaren');
+  if (select count(*) from zeus_agarbeslut b join fall497 f on b.bunt in ('utredning269:' || f.id, 'overlamning476:' || f.id)
+       where b.status = 'vantar') <> 4 then raise exception '497 fixturen med gamla kort'; end if;
 end $$;
 \ir ../../supabase/migrations/497_tekniskt_hos_zeus.sql
 do $$
@@ -49,12 +57,18 @@ begin
    where a.ansvarig <> f.efter or a.status <> 'oppen';
   if v is not null then raise exception '497 flytt: %', v; end if;
   if (select count(*) from agent_events e join fall497 f on f.id::text = e.data ->> 'arende'
-       where e.event_type = 'tekniskt_arende_497' and e.data ->> 'fran' = 'agaren') <> 6 then raise exception '497 flyttlogg'; end if;
+       where e.event_type = 'tekniskt_arende_497' and e.data ->> 'fran' = 'agaren') <> 8 then raise exception '497 flyttlogg'; end if;
   if not exists (select 1 from zeus_agarbeslut b join fall497 f on b.bunt = 'utredning269:' || f.id
                   where f.namn = 'kravprov' and b.status = 'verkstalld' and b.resultat like 'Ärendet flyttades till Claude%')
     then raise exception '497 det givna jaet fick inget resultat'; end if;
   if exists (select 1 from fall497 f join zeus_arende a using (id) where f.efter = 'claude' and (a.nasta_atgard ~ 'Ägarbeslut behövs|Behöver ägaren'))
     then raise exception '497 gammal text kvar'; end if;
+
+  if exists (select 1 from zeus_agarbeslut where status = 'vantar' and (bunt like 'utredning269:%' or bunt like 'overlamning476:%')
+              and vid_ja not like 'Zeus lägger %') then raise exception '497 ett gammalt kort väntar kvar'; end if;
+  if (select count(*) from zeus_agarbeslut where bunt like 'fore497:%' and status = 'inaktuell') <> 3 then raise exception '497 gamla kort'; end if;
+  if not exists (select 1 from zeus_agarbeslut b join fall497 f on b.bunt = 'overlamning476:' || f.id where f.namn = 'tre_rundor'
+                  and b.status = 'vantar' and b.rubrik like 'Tre granskningar%') then raise exception '497 tre rundor vid installationen'; end if;
 
   -- 2. Ägarfrågesvepet går igenom allt utan fel, frågar om nyckel, budget och konto och inget annat, och flyttar inget
   --    ärende fram och tillbaka när det körs om.
@@ -62,7 +76,7 @@ begin
   perform zeus_utredning_agarfraga_svep_269();
   select string_agg(f.namn, ',' order by f.namn) into v from fall497 f
     where exists (select 1 from zeus_agarbeslut b where b.bunt = 'utredning269:' || f.id and b.status = 'vantar');
-  if v is distinct from 'budget,konto,nyckel,vantande_fraga' then raise exception '497 frågor: %', v; end if;
+  if v is distinct from 'budget,konto,nyckel' then raise exception '497 frågor: %', v; end if;
   if (select ansvarig from zeus_arende a join fall497 f using (id) where f.namn = 'juridik') <> 'agaren'
     then raise exception '497 ett ärende från en okänd källa flyttades'; end if;
   if (select string_agg(ansvarig, ',') from zeus_arende a join fall497 f using (id) where f.namn = 'kravprov') <> 'claude'
