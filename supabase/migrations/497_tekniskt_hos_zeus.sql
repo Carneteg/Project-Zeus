@@ -124,6 +124,9 @@ begin
     perform zeus_agarens_merge_497(p_arende);
     return;
   end if;
+  if exists (select 1 from zeus_arende a where a.id = p_arende and a.ansvarig = 'agaren' and zeus_agarens_skal_497(a)) then
+    return;  -- en assistent har lagt en fråga på ägaren
+  end if;
   update zeus_arende set steg_476 = 3, uppdaterad_at = now()
    where id = p_arende and steg_476 < 3 and status in ('oppen', 'pagar');
   if found then
@@ -181,7 +184,13 @@ begin
   -- Utredningens frågor (269, 335) gäller här bara nyckel, konto, saldo eller budget. Texten säger det svaret gör
   -- (zeus_utredning_svar_497); 269:s och 335:s källor ändras inte.
   if new.bunt like 'utredning269:%' then
-    if new.kategori = 'budget_over_mandat' then
+    if exists (select 1 from zeus_arende x where x.id = zeus_kort_arende_497(new.bunt) and x.nasta_atgard like 'Behöver ägaren: %') then
+      new.rubrik := left('Zeus behöver din hjälp: ' || regexp_replace(new.rubrik, '^Utredning behöver ditt beslut: ', ''), 200);
+      new.forklaring := (select left('Det här behöver du göra: ' || regexp_replace(x.nasta_atgard, '^Behöver ägaren: ', ''), 1000)
+                           from zeus_arende x where x.id = zeus_kort_arende_497(new.bunt));
+      new.rekommendation := 'Ja – gör det som står ovan och svara sedan ja. Svara nej om du inte vill.';
+      new.vid_ja := 'Zeus lägger ärendet hos Claude, som fortsätter arbetet.';
+    elsif new.kategori = 'budget_over_mandat' then
       new.rubrik := left('Budgeten räcker inte: ' || regexp_replace(new.rubrik, '^Utredning behöver ditt beslut: ', ''), 200);
       new.forklaring := 'Zeus stoppade arbetet eftersom det gemensamma månadstaket är nått. Inga mer pengar används.';
       new.rekommendation := 'Nej – behåll taket och låt arbetet vänta. Vill du fortsätta nu: höj taket i Styrning först och svara sedan ja.';
@@ -196,15 +205,12 @@ begin
       new.forklaring := 'En AI-leverantör nekade Zeus arbete för att saldot är slut (402).';
       new.rekommendation := 'Ja – fyll på saldot hos leverantören eller pausa leverantören under Nycklar, och svara sedan ja.';
       new.vid_ja := 'Zeus lägger ärendet hos Claude, som kör om det som stod still.';
+      -- Ärendet följer frågan, så att ingen vakt flyttar det medan den väntar.
+      update zeus_arende set ansvarig = 'agaren', nasta_atgard = 'Behöver ägaren (335, konto): saldot är slut hos en AI-leverantör.', uppdaterad_at = now()
+       where id = zeus_kort_arende_497(new.bunt) and status in ('oppen', 'pagar');
     elsif new.kategori = 'konto' then
       new.rekommendation := left(replace(new.rekommendation, ' Ett ja ändrar ingenting av sig självt.', '') || ' Svara ja när det är gjort.', 500);
       new.vid_ja := 'Zeus lägger ärendet hos Claude, som provar modellen igen och kör om det som stod still.';
-    elsif exists (select 1 from zeus_arende x where x.id = zeus_kort_arende_497(new.bunt) and x.nasta_atgard like 'Behöver ägaren: %') then
-      new.rubrik := left('Zeus behöver din hjälp: ' || regexp_replace(new.rubrik, '^Utredning behöver ditt beslut: ', ''), 200);
-      new.forklaring := (select left('Det här behöver du göra: ' || regexp_replace(x.nasta_atgard, '^Behöver ägaren: ', ''), 1000)
-                           from zeus_arende x where x.id = zeus_kort_arende_497(new.bunt));
-      new.rekommendation := 'Ja – gör det som står ovan och svara sedan ja. Svara nej om du inte vill.';
-      new.vid_ja := 'Zeus lägger ärendet hos Claude, som fortsätter arbetet.';
     else  -- 426 släpper bara fram ett kontoskäl (335) hit; skälet är databasens egen text, inte en modells
       new.rubrik := left('Kontot hos en AI-leverantör behöver dig: ' || regexp_replace(new.rubrik, '^Utredning behöver ditt beslut: ', ''), 200);
       new.forklaring := left('Zeus kom inte vidare: ' || coalesce((select regexp_replace(x.nasta_atgard, '^Behöver ägaren \(335, konto\): ', '') from zeus_arende x
@@ -428,6 +434,32 @@ $b$),
      $b$  if p_varv>3 then perform zeus_beslut_476(a.id);
   elsif a.skapad_at<=now()-interval '48 hours' or (a.steg_476=3 and p_steg like 'Invänta Tobias%')
     then perform zeus_overlamning_tid_497(a.id); end if;$b$),
+    (33, 'zeus_overlamna_476(text,text,text,timestamp with time zone,text,integer,timestamp with time zone,integer)', '86ced891342076a65a0fba8670263d8c',
+     $a$      nasta_atgard=case when p_tid>senast_sedd_at and steg_476<3 then p_steg$a$,
+     $b$      nasta_atgard=case when p_tid>senast_sedd_at and steg_476<3
+        and not (ansvarig='agaren' and nasta_atgard like 'Behöver ägaren: %') then p_steg$b$),
+    (34, 'zeus_vakt_476(uuid)', '3565101479589c94427aabf7537c24ae',
+     $a$    if a.steg_476=3 then continue; end if;$a$,
+     $b$    if a.steg_476=3 or (a.ansvarig='agaren' and zeus_agarens_skal_497(a)) then continue; end if;$b$),
+    (35, 'zeus_utredning_avsluta(uuid,text,text,text,text)', '89f6d99184972a759cdc2f9f711a59d5',
+     $a$    return jsonb_build_object('utredning', u.id, 'arende', a.id, 'arende_status', a.status);
+  end if;
+$a$,
+     $b$    return jsonb_build_object('utredning', u.id, 'arende', a.id, 'arende_status', a.status);
+  end if;
+  -- 497: har ärendet blivit ägarens fråga eller granskarens stopp medan modellen arbetade ändrar utredningen inget.
+  if zeus_styrarende_497(a) or (a.ansvarig = 'agaren' and zeus_agarens_skal_497(a)) then
+    perform set_config('zeus.uppdrag_fn', '1', true);
+    update agent_tasks set i_felko = false,
+           felko_orsak = left(coalesce(felko_orsak, '') || ' Utredningen avslutad utan verkan (497).', 2000)
+     where id = u.task_id and i_felko;
+    perform set_config('zeus.uppdrag_fn', '', true);
+    update zeus_arende set status = 'oppen', uppdaterad_at = now(),
+           utfall = left('Utredningen ändrade inget (497): ' || v_utfall, 2000) where id = a.id;
+    perform zeus_utredning_agarfraga_269(a.id);
+    return jsonb_build_object('utredning', u.id, 'arende', a.id, 'arende_status', 'oppen', 'utan_verkan', true);
+  end if;
+$b$),
     (13, 'zeus_vakt_476(uuid)', '3565101479589c94427aabf7537c24ae',
      $a$        and k.tid>=a.skapad_at and k.aktor_part<>a.skrivare_476) then
       perform zeus_beslut_476(a.id);$a$,

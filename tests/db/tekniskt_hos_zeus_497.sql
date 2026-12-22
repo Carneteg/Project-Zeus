@@ -221,6 +221,54 @@ begin
     or (select ansvarig from zeus_arende where id = v) <> 'agaren' then raise exception '497 assistentens ägarskäl'; end if;
 end $$;
 
+-- 5c. Slutgranskningen av #1723: assistentens fråga och granskarens stopp håller genom svep och pågående utredningar.
+do $$
+declare d uuid; v uuid; t uuid; u uuid; utfall text;
+begin
+  d := zeus_overlamna_476('pr:990102','claude','Följ upp PR',now(),'claude/h497',990102,now()-interval '47 hours',1);
+  perform zeus_arende_uppdatera(d, 'oppen', null, 'Behöver ägaren: godkänn avtalet med leverantören.', 'agaren');
+  perform zeus_vakt_476();
+  update zeus_arende set senast_sedd_at = now() - interval '1 minute' where id = d;
+  perform zeus_overlamna_476('pr:990102','claude','Följ upp PR igen',now(),'claude/h497',990102,now(),1);
+  perform zeus_overlamning_tid_497(d);
+  perform zeus_utredning_svep();
+  perform zeus_vakt_476();
+  perform zeus_leveranssvep_475();
+  if not exists (select 1 from zeus_arende where id = d and ansvarig = 'agaren' and nasta_atgard like 'Behöver ägaren: godkänn%')
+    or not exists (select 1 from zeus_agarbeslut where bunt = 'utredning269:' || d and status = 'vantar' and forklaring like '%godkänn avtalet%')
+    then raise exception '497 överlämningens ägarfråga'; end if;
+
+  foreach utfall in array array['klar', 'misslyckad', 'styr'] loop
+    insert into zeus_arende(klass, kalla, signatur, rubrik, beskrivning, ansvarig, nasta_atgard, status)
+      values ('incident', 'stoppvakt', 'pagar497' || utfall, 'Stopp ' || utfall, 'prov', 'zeus', 'Utreds', 'pagar') returning id into v;
+    insert into agent_tasks(goal, workspace_id, error) values ('Prov 497 ' || utfall, (select id from zeus_workspaces where slug = 'zeus'),
+      case when utfall = 'klar' then 'insufficient_balance' end) returning id into t;
+    insert into zeus_utredning(arende_id, forsok, task_id, leverantor, modell, tak_sek) values (v, 1, t, 'anthropic', 'prov', 1) returning id into u;
+    if utfall = 'styr' then
+      update zeus_arende set underlag = underlag || '{"felklass":"styrflagga"}' where id = v;
+      perform zeus_utredning_avsluta(u, 'klar', 'avfarda', 'teknisk', 'Avfärda.');
+      if not exists (select 1 from zeus_arende where id = v and status = 'oppen' and ansvarig = 'claude') then raise exception '497 en modell avfärdade en styrflagga'; end if;
+    else
+      perform zeus_arende_uppdatera(v, 'pagar', null, 'Behöver ägaren: godkänn avtalet med leverantören.', 'agaren');
+      perform zeus_utredning_avsluta(u, utfall, 'vanta', 'teknisk', 'Vänta.');
+      if not exists (select 1 from zeus_arende where id = v and ansvarig = 'agaren')
+        or not exists (select 1 from zeus_agarbeslut where bunt = 'utredning269:' || v and status = 'vantar' and forklaring like '%godkänn avtalet%')
+        then raise exception '497 utredningen tog ägarens fråga (%)', utfall; end if;
+    end if;
+  end loop;
+
+  -- Saldot slut (402): ärendet följer frågan till ägaren.
+  insert into zeus_arende(klass, kalla, signatur, rubrik, beskrivning, ansvarig, nasta_atgard)
+    values ('incident', 'stoppvakt', 'saldo497', 'Saldo', 'prov', 'zeus', 'Utreds') returning id into v;
+  for i in 1..3 loop
+    insert into agent_tasks(goal, workspace_id, error) values ('Prov 497 saldo ' || i, (select id from zeus_workspaces where slug = 'zeus'), 'insufficient_balance') returning id into t;
+    insert into zeus_utredning(arende_id, forsok, task_id, leverantor, modell, tak_sek, status, avslutad_at) values (v, i, t, 'anthropic', 'prov', 1, 'misslyckad', now());
+  end loop;
+  perform zeus_utredning_agarfraga_269(v);
+  if not exists (select 1 from zeus_agarbeslut where bunt = 'utredning269:' || v and status = 'vantar' and rubrik like 'Saldot är slut%')
+    or (select ansvarig from zeus_arende where id = v) <> 'agaren' then raise exception '497 saldo'; end if;
+end $$;
+
 -- 6. Mutationer: varje regel fälls av självtestet när den tas bort.
 do $$
 declare r record; src text;
