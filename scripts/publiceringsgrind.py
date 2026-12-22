@@ -128,7 +128,9 @@ def innehall(sida, krav, bas, las):
     for lank in sida['lankar']:
         u = urlsplit(lank)
         if u.scheme != 'https':
-            fel.add('extern länk')
+            # Eget namn: en länk som inte är https (javascript:, http:, data:) stoppar alltid en del, medan
+            # 'extern länk' (https utanför ägarens lista) prövas vid projektslutet (K1_SLUTFEL i cloud/projektpr.py).
+            fel.add('osäker länk')
             continue
         if u.netloc in ('buy.stripe.com', 'checkout.stripe.com') or re.search(
                 r'avregistrera|unsubscribe|checkout|betal', u.path, re.I):

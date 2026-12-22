@@ -700,6 +700,10 @@ K1_PAKETFEL = frozenset({
 K1_SIDBUNDNA = ('säkerhetsheaders', 'avsändare', 'metadata', 'canonical eller delningsbild',
                 'favicon eller delningsbild')
 K1_TALS = K1_PAKETFEL | {f'{namn} {stig}' for namn in K1_SIDBUNDNA for stig in k1.SIDOR}
+# Ägarens löfteslista (ZEUS_STRATEGIER_JSON: loften och lankar) prövas vid projektslutet, inte i varje del
+# (Tobias 2026-12-22). Listan godkänner exakta textrader, och en produkt som skriver nya rader i varje del
+# (Elpriskollen Pro) stoppades annars i varje del. Projektslutet (projektslut_prov) och kvittot kräver dem fortfarande.
+K1_SLUTFEL = frozenset({'strategi pengar', 'strategi geografi', 'strategi data', 'strategi agande', 'extern länk'})
 # Rökprovets sandlåda är ett testprojekt (ägarbeslut); dess klass är en känd brist, inte delens fel.
 K1_TESTKLASS = 'projektklass eller skuggläge'
 
@@ -716,13 +720,14 @@ def k1_id(resultat):
 def k1_nya_fel(fel, fore, krav=None):
     """K1 del 2: K1-fel (som k1_id) som stoppar en del. Ett tålt fel (K1_TALS) som sidan redan hade före merge
     stoppar inte; för ett testprojekt utan skuggläge stoppar inte heller K1_TESTKLASS. fore None (okänt läge)
-    ger alla fel."""
+    ger alla fel. Fel i K1_SLUTFEL stoppar aldrig en del; projektslutet prövar dem."""
+    fel = set(fel) - K1_SLUTFEL
     if not isinstance(fore, list):
         return sorted(fel)
     tal = set(fore) & K1_TALS
     if isinstance(krav, dict) and krav.get('projektklass') == 'test' and not krav.get('skugglage'):
         tal.add(K1_TESTKLASS)
-    return sorted(set(fel) - tal)
+    return sorted(fel - tal)
 
 
 def k1_fore(adress, krav):
@@ -1185,6 +1190,10 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 vaxel_factory, granskarfamiljer, (order.get('bygg') or {}).get('leverantor'), order['sokvagar'])
             arbetsvagar.extend(krav.arbetsvagar())
             historik['kravprov_fore'] = krav.fore
+            order['kravprov_md'] = krav.ordertext()
+            # ORDER.md i arbetskopian, PR-texten och byggarens meddelande säger samma sak om delens krav.
+            ordertext = pb.order_md(order)
+            (wt / pb.ORDERFIL).write_text(ordertext, encoding='utf-8')
     # H2: i projektvägen kör klar först npm test och orderns kravprov; rött nekar klar några gånger med utskriften.
     provkontroll = None
     if imp is None and automerge:

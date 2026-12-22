@@ -1,0 +1,16 @@
+{
+  "id": "claude-provkorning-byggplan-20261222",
+  "vad": "Provkörning av en hel byggplan mot spärrarna (356, 435, 436, 437, K1), saknade ägaruppgifter och publicering, innan något byggs. Körs för hand och rapporterar bara.",
+  "kedjesteg": "Verktyg utan grind; ingen migration, inget i G0, ingen ändring av kedjan (frysningen)",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "klar",
+  "skrivomrade": "scripts/provkor_plan.py (ny), tests/test_provkor_plan.py (ny), docs/zeus/PROVKORNING.md (ny), README.md (ett stycke under Köra), docs/LESSONS.md (en lärdom), docs/zeus/reservationer/uppdrag/claude-provkorning-byggplan-20261222.json (ny), docs/zeus/overlamning/claude-provkorning-byggplan-20261222.md (ny)",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI; tests.test_provkor_plan grön; en körning mot en riktig plan hittar de stopp som redan har inträffat.",
+  "beroenden": "Inga.",
+  "kraver_tobias": "Nej för verktyget. Ett fast steg i kedjan kräver Tobias undantag från frysningen.",
+  "lage": "Tobias 2026-12-22: \"Just att zeus stannar här igen, det måste vi kunna lösa tycker jag med simulering och testning\".",
+  "gren": "claude/project-thread-w0tf4p",
+  "pr": 1725
+}

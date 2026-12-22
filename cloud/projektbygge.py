@@ -177,6 +177,8 @@ def order_md(order):
              order['mal'].strip(), '', '## Klart när', *[f'- {x}' for x in order['klart_nar']], '',
              '## Får ändras', *[f'- `{x}`' for x in order['sokvagar']], '',
              'Allt annat än de listade sökvägarna nekas. Filen skrivs av Zeus och ändras inte av byggaren.', '']
+    if isinstance(order.get('kravprov_md'), str) and order['kravprov_md']:
+        rader.append(order['kravprov_md'])
     return '\n'.join(rader)
 
 
@@ -455,7 +457,7 @@ TOOLS = [
     {'name': 'install', 'description': 'Installera beroenden enligt package-lock.json (npm ci utan installationsskript).',
      'input_schema': {'type': 'object', 'properties': {}, 'required': []}},
     {'name': 'klar', 'description': 'Ordern är byggd och står i byggjournalen. Avslutar bygget. Har ordern prov '
-                                    '(npm test och orderns låsta kravprov i tests/krav/) kör Zeus dem först; är '
+                                    '(npm test och de låsta kravprov i tests/krav/ som ORDER.md säger prövas i denna del) kör Zeus dem först; är '
                                     'något rött nekas klar med utskriften, så att du kan rätta koden.',
      'input_schema': {'type': 'object', 'properties': {'sammanfattning': {'type': 'string'}},
                       'required': ['sammanfattning']}},
