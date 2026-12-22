@@ -11,6 +11,6 @@
   "beroenden": "Merge efter #1729 och #1730.",
   "kraver_tobias": "Nej.",
   "gren": "claude/project-thread-w0tf4p",
-  "lage": "Kod och tester klara lokalt. Fristående granskning pågår; PR öppnas när #1729 och #1730 är mergade.",
+  "lage": "Kod och tester klara lokalt. Fristående GODKÄNN på d0882c03, därefter småfynd rättade; ny granskning av slutversionen krävs. PR öppnas när #1729 och #1730 är mergade.",
   "pr": null
 }

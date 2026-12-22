@@ -1,7 +1,15 @@
 """K1 del 2 (Tobias "rätta k1" 2026-12-19): publiceringsgrinden stoppar en del bara för K1-fel som den publika
 sidan inte redan har. Hela paketet krävs fortfarande i leveranskvittot och vid projektslutet."""
+import json
+import shutil
+import tempfile
 import unittest
 from unittest import mock
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
 
 from cloud import projektpr as pp
 from cloud.test_projektpr import KvittoDb, FakeGitHub, MERGE_SHA, vercel, pris_prov, order
@@ -68,6 +76,37 @@ class NyaFel(unittest.TestCase):
             self.assertIsNone(pp.k1_fore('https://x.vercel.app', {}))
             svar['https://x.vercel.app/robots.txt'] = (404, b'', {})
             self.assertEqual(pp.k1_fore('https://x.vercel.app', {}), ['robots.txt'])
+
+    def test_kallans_driftstopp_gor_inte_fore_laget_okant(self):
+        kalla = 'https://kalla.se/'
+
+        def granska(bas, krav, katalog, *, get):
+            get(kalla)
+            return resultat(['extern länk', 'robots.txt'])
+        with mock.patch.object(pp.k1, 'granska', side_effect=granska), \
+                mock.patch.object(pp.k1, 'hamta', return_value=(0, b'', {})), \
+                mock.patch.object(pp.k1, 'kvittomapp', return_value='/tmp'):
+            self.assertEqual(pp.k1_fore('https://x.vercel.app', {'kallankar': {kalla: 'Källa'}}),
+                             ['extern länk', 'robots.txt'])
+            self.assertIsNone(pp.k1_fore('https://x.vercel.app', {}))
+
+    @unittest.skipUnless(sync_playwright and (shutil.which('chromium') or shutil.which('google-chrome')),
+                         'Chromium och Playwright krävs')
+    def test_hela_grinden_laser_kallan_ur_datakallor(self):
+        from scripts import publiceringsgrind as k1
+        bas = 'https://zeus-elpriskollen.vercel.app'
+        krav = {'projektklass': 'prov', 'kallankar': k1.KALLANKAR['elpriskollen']}
+
+        def fel(kalla):
+            def get(url):
+                if url == bas + '/datakallor.json':
+                    return 200, json.dumps({'kallor': [{'kalla': kalla}]}).encode(), {}
+                html = '<h1>Rubrik</h1><a href="https://www.elprisetjustnu.se">Källa</a>'
+                return 200, html.encode(), {'content-type': 'text/html; charset=utf-8'}
+            with tempfile.TemporaryDirectory() as mapp:
+                return k1.granska(bas, krav, mapp, get=get)['fel']
+        self.assertNotIn('extern länk', fel('Elpriset just nu.se'))
+        self.assertIn('extern länk', fel('Annan källa'))
 
     def test_sidbundna_fel_jamfors_per_sida(self):
         # Codex på #1668: att /om redan saknar en säkerhetsheader får inte släppa igenom att startsidan tappar den.

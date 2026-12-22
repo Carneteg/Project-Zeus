@@ -749,7 +749,8 @@ def k1_fore(adress, krav):
 
     def get(url):
         svar = k1.hamta(url)
-        if svar[0] == 0:
+        # Datakällans adress (KALLANKAR) säger inget om sidans läge: att källan är nere gör inte läget okänt.
+        if svar[0] == 0 and url not in krav.get('kallankar', {}):
             tomma.append(url)
         return svar
     resultat = k1.granska(adress, krav, k1.kvittomapp(), get=get)
