@@ -2,7 +2,7 @@
   "nummer": 498,
   "agare": "claude",
   "gren": "claude/plan-ram-498",
-  "pr": 1727,
+  "pr": 1729,
   "syfte": "Planeringsmålet ber om verklig kostnad när produktförslagets ram är förbrukad, i stället för högst 0 kr som alltid nekas",
   "status": "reserverad"
 }
