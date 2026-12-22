@@ -30,6 +30,7 @@ en fråga till ägaren. Har projektet ingen CI står det "ingen CI" och det räk
 Inga nycklar skrivs till disk, loggas eller ges till containern.
 """
 import base64
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -1330,11 +1331,19 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         fel = None
         orderbilagor = []
         if automerge and imp is None:
+            # 435: de låsta kravprov som Zeus själv skrev före bygget hör till ordern, fast de ligger utanför dess
+            # sökvägar. Utan dem här flaggade granskaren Zeus egna filer som otillåtna (Elpriskollen 2026-12-22).
+            # Innehållet jämförs med det Zeus skrev, så en ändrad fil blir aldrig en styrkt bilaga.
+            kravfiler = krav.skrivna if krav is not None else {}
             for status, mode, path in entries:
-                if path not in (journal, orderfil):
+                if path not in (journal, orderfil) and path not in kravfiler:
                     continue
                 try:
-                    if path == orderfil:
+                    if path in kravfiler:
+                        data = kravfiler[path].encode('utf-8')
+                        blob = git(gitdir, wt, 'rev-parse', f'{head}:{path}', run=run).strip()
+                        styrkt = blob == hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()  # gits blob-id
+                    elif path == orderfil:
                         blob = git(gitdir, wt, 'rev-parse', f'{head}:{path}', run=run).strip()
                         styrkt = orderfil_blob is not None and blob == orderfil_blob
                     else:
