@@ -456,6 +456,10 @@ def main():
                 # zeus_projektens_lage, so 496 must not run before it. It does not touch the three legacy consumers
                 # measured here. It is tested on an X7 production-shaped base (tests/db/x7_lage.py, EFTER["496"]).
                 continue
+            if number == 497:
+                # 497 (technical cases stay with the assistants) checks the md5 of functions from 426, 475 and 476,
+                # which are skipped here. It is tested on an X7 production-shaped base (tests/db/x7_lage.py).
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path

@@ -6,7 +6,7 @@
   "granskare": "fristående underagent på exakt head, och Codex",
   "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "supabase/migrations/497_tekniskt_hos_zeus.sql, supabase/migrations/vantar/497.json, supabase/rollback/497_tekniskt_hos_zeus.sql, tests/db/tekniskt_hos_zeus_497.sql, tests/db/incidentprov_907.sh, tests/db/inget_fastnar_476.sql, tests/db/leveranskvittens_475.sql, tests/db/sandlada_492.sql, tests/db/selftest.sh, tests/db/x7_lage.py, tests/test_migration_497.py, sites-admin/v3/src/js/41a-beslut-klartext.js, sites-admin/v3/index.html, sites-admin/test-v3-beslut-klartext.cjs",
+  "skrivomrade": "supabase/migrations/497_tekniskt_hos_zeus.sql, supabase/migrations/vantar/497.json, supabase/rollback/497_tekniskt_hos_zeus.sql, tests/db/tekniskt_hos_zeus_497.sql, tests/db/incidentprov_907.sh, tests/db/inget_fastnar_476.sql, tests/db/leveranskvittens_475.sql, tests/db/sandlada_492.sql, tests/db/selftest.sh, tests/db/x7_lage.py, tests/test_migration_497.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, sites-admin/v3/src/js/41a-beslut-klartext.js, sites-admin/v3/index.html, sites-admin/test-v3-beslut-klartext.cjs",
   "klart": "497 är installerad och inget tekniskt ärende ligger hos ägaren.",
   "beroenden": "Tobias drift-ja för 497.",
   "kraver_tobias": "Ja: drift-ja för migration 497 efter granskning och merge.",
