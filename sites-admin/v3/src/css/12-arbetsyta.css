@@ -353,6 +353,12 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 @keyframes pr-ov-andas{0%,100%{opacity:1}50%{opacity:.55}}
 .pr-ov-talrad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .pr-ov-tal{display:grid;gap:4px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--yta) 70%,transparent);border:1px solid var(--ay-glas-kant)}
+.pr-ov-tal{font:inherit;color:inherit;text-align:left;cursor:pointer}
+.pr-ov-tal:hover,.pr-ov-tal:focus-visible{border-color:var(--ay-accent)}
+.pr-ov-tidslinje a{display:flex;flex-direction:column;gap:4px;min-height:44px;color:inherit;text-decoration:none;border-radius:8px}
+.pr-ov-tidslinje a:hover b,.pr-ov-tidslinje a:focus-visible b{color:var(--text);text-decoration:underline}
+.pr-ov-forslag{display:grid;gap:6px;padding:14px;border-radius:14px;border:1px solid var(--varning)}
+.pr-ov-forslag p{margin:0}
 .pr-ov-tal span{font-size:12px}
 .pr-ov-tal b{font-size:20px;font-weight:650;letter-spacing:-.3px;overflow-wrap:anywhere}
 .pr-ov-tva{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
@@ -361,11 +367,9 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .pr-ov-lista li{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:10px 0;border-top:1px solid var(--ay-glas-kant)}
 .pr-ov-hander .pr-ov-lista li{grid-template-columns:30px minmax(0,1fr);align-items:center}
 .pr-ov-rad{display:grid;gap:2px;min-width:0}
-.pr-ov-rad b,.pr-ov-beslut b{font-weight:600;overflow-wrap:anywhere}
-.pr-ov-rad small,.pr-ov-beslut small{font-size:12px}
-.pr-ov-beslut{display:grid;gap:2px;color:var(--text);text-decoration:none;border-radius:10px}
-.pr-ov-beslut:hover .pr-ov-oppna,.pr-ov-beslut:focus-visible .pr-ov-oppna{text-decoration:underline}
-.pr-ov-oppna{color:var(--ay-accent)}
+.pr-ov-rad b{font-weight:600;overflow-wrap:anywhere}
+.pr-ov-rad small{font-size:12px}
+.pr-ov-varfor{margin:0;overflow-wrap:anywhere}
 .pr-ov-aktiv{display:block;position:relative;height:4px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--ok) 16%,transparent)}
 .pr-ov-aktiv i{position:absolute;top:0;bottom:0;width:35%;border-radius:4px;background:var(--ok);animation:ay-pagarstapel 1.6s ease-in-out infinite}
 .pr-ov-initial{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:color-mix(in srgb,var(--ay-accent) 16%,transparent);color:var(--ay-accent)}

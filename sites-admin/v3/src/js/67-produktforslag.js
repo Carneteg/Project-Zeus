@@ -45,8 +45,9 @@ async function pfoLas(pid){
   tab(sb.from('zeus_installningar').select('nyckel,varde').eq('nyckel','produktforslag.aktiv').limit(1),'Spärren'),
   tab(sb.from('zeus_forslagspanel_fynd_450').select('forslag_id,provider,lins,nr,avsnitt,citat,typ,allvar,fraga,skugga,skapad_at').eq('project_id',pid).order('skapad_at',{ascending:false}).limit(100),'Panelens fynd')
  ]);
+ const produkt=typeof prOvLasProdukt==='function'?await prOvLasProdukt(pid):null;
  const aktiv=sparr.data?(sparr.data[0]?sparr.data[0].varde===true:null):null;
- return {pid,forslag,fragor,notiser,stopp,aktiv,panel,saknas:!!(forslag.saknas||fragor.saknas)};
+ return {pid,produktUrl:produkt?.publicerad?produkt.url:null,produktOkand:produkt?.fel===true,forslag,fragor,notiser,stopp,aktiv,panel,saknas:!!(forslag.saknas||fragor.saknas)};
 }
 
 // ---- vänster: samtalet ----
@@ -141,11 +142,13 @@ function pfoForslagetHtml(f,panel){
   +'<p class="dampad">Kostnad: '+esc(kostnad)+' · tid: '+esc(f.tid_dagar!==null&&f.tid_dagar!==undefined?f.tid_dagar+' dagar':'–')+'</p>'
   +pfoPanelHtml(f,panel);
 }
-function pfoMockupHtml(f){
+// Finns produkten redan ska fliken visa den, inte säga att det saknas en mockup (Tobias 2026-12-22, Kommunradar).
+function pfoMockupHtml(f,url,okand){
  const ytor=pfoLista(f?.ytor);
  if(!ytor.length)return '<p class="tom">Inga ytor eller mockups i förslaget än. Designern lägger en mockup per yta.</p>';
  return '<ul class="pfo-ytor">'+ytor.map(y=>{const u=pfoHttps(y?.mockup);
-  return '<li><b>'+esc(y?.yta||'Yta')+'</b> '+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Öppna mockupen →</a>':'<span class="dampad">ingen mockup än</span>')+'</li>';}).join('')
+  return '<li><b>'+esc(y?.yta||'Yta')+'</b> '+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Öppna mockupen →</a>':url&&/^\s*(hemsida|webbplats|startsida|sajt)/i.test(String(y?.yta||''))?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Finns redan: öppna sidan →</a>'
+   :'<span class="dampad">'+(url?'Zeus har ingen mockup och ingen adress. Finns den redan, skriv adressen i samtalet.':okand?'ingen mockup i förslaget. Produktens adress kunde inte läsas, så sidan kan finnas ändå.':'ingen mockup än')+'</span>')+'</li>';}).join('')
   +'</ul><p class="dampad">Kommentera direkt i mockupen; ändringar ber du om i samtalet.</p>';
 }
 function pfoBeslutListaHtml(d){
@@ -163,7 +166,7 @@ function pfoTeamHtml(f){
 }
 function pfoForhandHtml(d){
  const f=d.forslag.data?.[0];
- const inre={forslaget:()=>pfoForslagetHtml(f,d.panel),mockup:()=>pfoMockupHtml(f),beslut:()=>pfoBeslutListaHtml(d),team:()=>pfoTeamHtml(f)}[pfoFlik]||(()=>pfoForslagetHtml(f,d.panel));
+ const inre={forslaget:()=>pfoForslagetHtml(f,d.panel),mockup:()=>pfoMockupHtml(f,d.produktUrl,d.produktOkand),beslut:()=>pfoBeslutListaHtml(d),team:()=>pfoTeamHtml(f)}[pfoFlik]||(()=>pfoForslagetHtml(f,d.panel));
  return '<section class="kort pfo-forhand" aria-label="Förhandsvisning"><div class="pfo-flikar" role="tablist">'
   +PFO_FLIKAR.map(([id,namn])=>'<button type="button" role="tab" class="pfo-flik" data-pfo-flik="'+id+'" aria-selected="'+(pfoFlik===id)+'">'+esc(namn)+'</button>').join('')
   +'</div><div class="pfo-flikinnehall" role="tabpanel">'+inre()+'</div></section>';
