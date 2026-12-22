@@ -249,6 +249,29 @@ class ProvkorPlan(unittest.TestCase):
         self.assertIn('strategi data', slut)
         self.assertEqual(len(self.fynd(self.kor(underlag(delar), k1=None), 'info', 'publiceringsgrinden')), 1)
 
+    def test_ny_sida_utan_avsandare_stoppas_av_k1(self):
+        # Hände 2026-12-22: ordern förbjöd avsändare och K1 krävde den, så delen kunde aldrig bli godkänd.
+        def niva(*klart, sida='om.html'):
+            ut = self.kor(underlag([delen(1, [sida], [sida], klart=klart)]))
+            return [f['niva'] for f in ut['fynd'] if 'data-avsandare' in f['text']]
+        self.assertEqual(niva('Ingen postadress hittas på; sidorna innehåller ingen avsändare än'), ['stopp'])
+        self.assertEqual(niva('Sidorna byggs utan avsändaruppgifter'), ['stopp'])
+        self.assertEqual(niva('Sidfoten visar avsändaren', 'Ingen avsändare i sidhuvudet'), ['risk'])
+        for forbud in ('Sidorna byggs ej med avsändaruppgifter', 'Avsändaren visas inte'):
+            self.assertEqual(niva(forbud), ['stopp'], forbud)
+        for tillatet in ('Ingen avsändare hittas på', 'Avsändaren visas utan postadress', 'Ingen sida saknar avsändare',
+                         'Sidfoten visar avsändaren men utan logotyp'):
+            self.assertEqual(niva(tillatet), ['risk'], tillatet)
+        self.assertEqual(niva('Sidan finns'), ['risk'])
+        self.assertEqual(niva('Sidan finns', sida='app.js'), [])
+        self.skriv('om.html', '<h1>Om</h1>')
+        self.assertEqual(niva('Sidan ändras utan avsändare'), [])
+
+    def test_sidan_raknas_bara_for_delen_som_skapar_den(self):
+        d = [delen(1, ['om.html'], ['om.html']), delen(2, ['om.html'], klart=('Sidan har ingen avsändare',), beror=(1,))]
+        ut = self.kor(underlag(d))
+        self.assertEqual([f['delar'] for f in ut['fynd'] if 'data-avsandare' in f['text']], [[1]])
+
     def test_k1_som_inte_kan_koras(self):
         u = underlag([delen(1, ['app.js'])])
         ut = pp.provkor(u, self.repo, k1_fel=lambda *_: ValueError('x'))
