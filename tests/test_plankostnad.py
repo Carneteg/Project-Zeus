@@ -49,7 +49,7 @@ class Snittet(unittest.TestCase):
     def test_texten_foljer_databasens_storleksregel(self):
         """zeus_byggdel_stor avgör klassen; ändras gränserna där ska texten till planeraren ändras i samma PR."""
         kallor = [f for f in sorted((REPO / "supabase/migrations").glob("*.sql"))
-                  if re.search(r"create or replace function (public\.)?zeus_byggdel_stor\(", f.read_text("utf-8"))]
+                  if re.search(r"create or replace function (public\.)?zeus_byggdel_stor\(", f.read_text("utf-8"), re.I)]
         sql = kallor[-1].read_text("utf-8").split("function zeus_byggdel_stor(")[1].split("$$;")[0]
         self.assertRegex(sql, r"s like '%/' or s like '%\*%'\) >= 2\)::int\) >= 2\s*$", "två mappar, två av fyra villkor")
         granser = (re.search(r"'mal', ''\)\) > (\d+)", sql), re.search(r"'klart_nar' end\), 0\) >= (\d+)", sql),
