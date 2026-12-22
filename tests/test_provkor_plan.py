@@ -298,9 +298,17 @@ class ProvkorPlan(unittest.TestCase):
             with self.assertRaises(ValueError):
                 pp.sql(plan=daligt)
 
+    def test_tomt_underlag_ger_ett_tydligt_fel(self):
+        u = self.repo / 'u.json'
+        u.write_text('[]')
+        ut = io.StringIO()
+        with contextlib.redirect_stderr(ut), self.assertRaises(SystemExit):
+            pp.main(['--underlag', str(u), '--repo', str(self.repo)])
+        self.assertIn('underlaget är tomt', ut.getvalue())
+
     def test_rapporten_ar_ingen_grind(self):
         u = self.repo.parent / (self.repo.name + '.json')
-        self.addCleanup(u.unlink)
+        self.addCleanup(u.unlink, missing_ok=True)
         u.write_text(json.dumps([{'underlag': underlag([delen(1, ['app.js'], mal='Visa postadress på sidan.')],
                                                        projekt={})}]))
         subprocess.run(['git', '-C', str(self.repo), 'add', '-A'], check=True)

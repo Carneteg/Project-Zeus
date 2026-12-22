@@ -592,6 +592,8 @@ def main(argv=None):
         p.error('ange --underlag och --repo, eller --sql-plan/--sql-uppdrag')
     u = json.loads(a.underlag.read_text(encoding='utf-8'))
     if isinstance(u, list):  # svaret från databasen: en rad med kolumnen underlag
+        if not u:
+            p.error('underlaget är tomt: planen eller uppdraget finns inte')
         u = u[0]['underlag']
     ut = provkor(u, a.repo, None if a.klara is None else [int(x) for x in a.klara.split(',') if x.strip()])
     if a.json:
