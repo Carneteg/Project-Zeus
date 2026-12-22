@@ -2,7 +2,7 @@
 
 - **Mål:** ägaren får bara frågor som är hans, och varje ja startar arbete.
 - **Uppdrag:** Tobias 2026-12-22, "ja till 1720".
-- **Gren:** `claude/tekniskt-stannar-hos-zeus-497`
+- **Gren:** `claude/project-thread-19zp49` (#1730, tillsammans med 499 och 501; tidigare `claude/tekniskt-stannar-hos-zeus-497`, #1723)
 
 ## Gjort
 

@@ -10,7 +10,7 @@
   "klart": "497 är installerad och inget tekniskt ärende ligger hos ägaren.",
   "beroenden": "Tobias drift-ja för 497.",
   "kraver_tobias": "Ja: drift-ja för migration 497 efter granskning och merge.",
-  "lage": "Övertagen 2026-12-22 (Tobias ja), main intagen, korttexten och vaktens regel om tre rundor rättade. Väntar på granskning.",
-  "gren": "claude/tekniskt-stannar-hos-zeus-497",
-  "pr": 1723
+  "lage": "Övertagen 2026-12-22 (Tobias ja), main intagen, korttexten och vaktens regel om tre rundor rättade. Godkänd i #1723 och därefter samlad i #1730 med 499 och 501; #1723 stängs när #1730 är mergad.",
+  "gren": "claude/project-thread-19zp49",
+  "pr": 1730
 }
