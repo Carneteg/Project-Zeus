@@ -274,8 +274,11 @@ class Flode(unittest.TestCase):
                                                                'anthropic')
         text = kr.ordertext()
         self.assertIn('ska vara gröna: K1', text)
-        self.assertIn('Prövas inte i denna del: K2', text)
+        self.assertNotIn('Prövas inte i denna del', text)  # K2 var grönt före och får inte tappas
         self.assertIn('ska förbli gröna: K2', text)
+        kr.olasta = ['K2']  # 441: ett upplåst prov prövas inte
+        self.assertIn('Prövas inte i denna del: K2', kr.ordertext())
+        self.assertNotIn('förbli gröna', kr.ordertext())
         utan = kpm.Kravprov(dict(KP, i_ordern=[]), self.wt, node_sandbox)
         utan.fore = {}
         self.assertIn('ska vara gröna: inga.', utan.ordertext())
