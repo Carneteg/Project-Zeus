@@ -2236,6 +2236,14 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
  .ikonrad-val[aria-current]{color:var(--fk-lila);background:light-dark(rgba(255,255,255,.95),rgba(142,162,255,.16));box-shadow:var(--ay-skugga),var(--ay-skugga-2)}
  .ikonrad-linje{width:28px;height:1px;margin:8px 0;background:var(--ay-glas-kant)}
 }
+/* Beslut (Tobias 2026-12-22): Ja och Nej väger lika, med samma färger som "Ja betyder" och "Nej betyder". Förut var Nej
+   fylld som huvudknapp och Ja nedtonad. Övriga knappar på kortet är neutrala. */
+.beslut .rad button:where(:not(.ja,.nej)){background:var(--glas-2);border-color:var(--glas-kant-2);color:var(--text);box-shadow:none}
+.beslut .rad .ja,.beslut.niva-zeus .rad .ja,.beslut .rad .nej{background:transparent;border-width:2px;font-weight:600;color:var(--text);box-shadow:none}
+.beslut .rad .ja,.beslut.niva-zeus .rad .ja{border-color:var(--ok)}
+.beslut .rad .nej{border-color:var(--fel)}
+.beslut .rad .ja:hover:not(:disabled),.beslut.niva-zeus .rad .ja:hover:not(:disabled){background:var(--ok);border-color:var(--ok);color:var(--yta)}
+.beslut .rad .nej:hover:not(:disabled){background:var(--fel);border-color:var(--fel);color:var(--yta)}
 </style>
 </head>
 <body>
@@ -3596,7 +3604,7 @@ function beslutKort(r){
    +'<label class="dampad" for="k-'+esc(r.id)+'">Kommentar (valfri)</label><textarea id="k-'+esc(r.id)+'" maxlength="1000"></textarea>'
    +'<div class="rad"><button type="button" class="ja" data-svar="ja"'+(okand?' disabled title="Frågan kunde inte läsas; uppdatera sidan"':olast?' disabled title="Läs hela rapporten först"':'')+'>Ja</button>'
    +(beslutStanna.has(r.id)?'<button type="button" data-svar="ja" data-stanna="1">Ja, och stanna efter denna del</button>':'')
-   +'<button type="button" data-svar="nej">Nej</button>'+'<button type="button" class="detalj-knapp" data-beslut-detalj>Detaljer →</button>'+'<span class="dampad" role="status"></span></div>';
+   +'<button type="button" class="nej" data-svar="nej">Nej</button>'+'<button type="button" class="detalj-knapp" data-beslut-detalj>Detaljer →</button>'+'<span class="dampad" role="status"></span></div>';
  }else if(r.kalla==='produktforslag'){
   // Förslagets innehåll och svar (67b-forslag-i-beslut.js).
   h+=fibKropp(r);
@@ -3822,6 +3830,8 @@ async function svaraBeslut(kort,svar,stanna){
  if(svar==='ja'&&beslutOlast.has(id)){status.textContent='Frågan kunde inte läsas, så Ja är spärrat. Uppdatera sidan och försök igen. Inget svar skickades.';return;}
  if(svar==='ja'&&beslutBaslinje.has(id)&&!beslutRapportLast.has(id)){status.textContent='Läs hela rapporten först (Hela rapporten med filcitat). Inget svar skickades.';return;}
  if(!schemaCheck(V3_SCHEMAS.svara,args)){status.textContent='Svaret följer inte kontraktet (kommentaren får vara högst 1 000 tecken).';return;}
+ // Ett ja startar planen som den är, och kommentaren läses först av nästa plan. Ett nej med kommentar ger en ny plan nu.
+ if(svar==='ja'&&kommentar&&beslutVid.get(id)?.byggplan&&!confirm('Du svarar Ja. Planen byggs som den är, och din kommentar ändrar den inte. Vill du ha en ändrad plan: välj Avbryt och svara Nej med samma kommentar.')){status.textContent='Inget svar skickades. Svara Nej för att få en ändrad plan.';return;}
  const rad=stanna?beslutRader.find(r=>r.id===id):null,pausArgs=rad?{p_projekt:rad.project_id,p_orsak:STANNA_ORSAK}:null;
  if(stanna&&(svar!=='ja'||!beslutStanna.has(id)||!pausArgs||!schemaCheck(V3_SCHEMAS.pausa,pausArgs))){status.textContent='Projektet kunde inte pausas härifrån. Inget svar skickades.';return;}
  const slapp=()=>kort.querySelectorAll('button').forEach(b=>{b.disabled=b.dataset?.svar==='ja'&&(beslutOlast.has(id)||beslutBaslinje.has(id)&&!beslutRapportLast.has(id));});
@@ -17882,7 +17892,7 @@ function fibKropp(r){
   +'<form class="pfo-form" data-fib-form data-fib-forslag="'+esc(f.id)+'"><label class="dampad" for="'+esc(rid)+'">Kommentar (krävs för Ändra)</label>'
   +'<textarea id="'+esc(rid)+'" rows="2" maxlength="1000">'+esc(pfoUtkast.get(rid)||'')+'</textarea>'
   +'<div class="rad">'+(hinder?'':'<button type="button" class="ja" data-fib-svar="godkann"'+av+'>Godkänn</button>')
-  +'<button type="button" data-fib-svar="andra"'+av+'>Ändra</button><button type="button" data-fib-svar="nej"'+av+'>Nej</button>'
+  +'<button type="button" data-fib-svar="andra"'+av+'>Ändra</button><button type="button" class="nej" data-fib-svar="nej"'+av+'>Nej</button>'
   +'<span class="dampad" role="status" data-fib-status>'+esc(fibBesked.get(f.id)||'')+'</span></div></form>';
 }
 // Uppdaterar korten på plats. En hel omritning skulle tömma utkast och pågående svar på de andra korten.

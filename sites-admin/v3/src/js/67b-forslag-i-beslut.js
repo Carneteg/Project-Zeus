@@ -59,7 +59,7 @@ function fibKropp(r){
   +'<form class="pfo-form" data-fib-form data-fib-forslag="'+esc(f.id)+'"><label class="dampad" for="'+esc(rid)+'">Kommentar (krävs för Ändra)</label>'
   +'<textarea id="'+esc(rid)+'" rows="2" maxlength="1000">'+esc(pfoUtkast.get(rid)||'')+'</textarea>'
   +'<div class="rad">'+(hinder?'':'<button type="button" class="ja" data-fib-svar="godkann"'+av+'>Godkänn</button>')
-  +'<button type="button" data-fib-svar="andra"'+av+'>Ändra</button><button type="button" data-fib-svar="nej"'+av+'>Nej</button>'
+  +'<button type="button" data-fib-svar="andra"'+av+'>Ändra</button><button type="button" class="nej" data-fib-svar="nej"'+av+'>Nej</button>'
   +'<span class="dampad" role="status" data-fib-status>'+esc(fibBesked.get(f.id)||'')+'</span></div></form>';
 }
 // Uppdaterar korten på plats. En hel omritning skulle tömma utkast och pågående svar på de andra korten.

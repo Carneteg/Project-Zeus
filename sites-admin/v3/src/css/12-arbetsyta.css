@@ -411,3 +411,11 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
  .ikonrad-val[aria-current]{color:var(--fk-lila);background:light-dark(rgba(255,255,255,.95),rgba(142,162,255,.16));box-shadow:var(--ay-skugga),var(--ay-skugga-2)}
  .ikonrad-linje{width:28px;height:1px;margin:8px 0;background:var(--ay-glas-kant)}
 }
+/* Beslut (Tobias 2026-12-22): Ja och Nej väger lika, med samma färger som "Ja betyder" och "Nej betyder". Förut var Nej
+   fylld som huvudknapp och Ja nedtonad. Övriga knappar på kortet är neutrala. */
+.beslut .rad button:where(:not(.ja,.nej)){background:var(--glas-2);border-color:var(--glas-kant-2);color:var(--text);box-shadow:none}
+.beslut .rad .ja,.beslut.niva-zeus .rad .ja,.beslut .rad .nej{background:transparent;border-width:2px;font-weight:600;color:var(--text);box-shadow:none}
+.beslut .rad .ja,.beslut.niva-zeus .rad .ja{border-color:var(--ok)}
+.beslut .rad .nej{border-color:var(--fel)}
+.beslut .rad .ja:hover:not(:disabled),.beslut.niva-zeus .rad .ja:hover:not(:disabled){background:var(--ok);border-color:var(--ok);color:var(--yta)}
+.beslut .rad .nej:hover:not(:disabled){background:var(--fel);border-color:var(--fel);color:var(--yta)}
