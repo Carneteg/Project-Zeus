@@ -69,6 +69,7 @@ KOSTNAD_MINST = 3               # färre godkända delar än så ger inget snitt
 BYGGKLASSER = ("koda-liten", "koda-stor")
 ROKPROV = "Rökprovets nattmarkör"   # 343: nattens enradiga prov är ingen produktdel
 AVSLUTADE = ("godkand", "underkand", "stoppad")
+KOSTNAD_RUBRIK = "VERKLIGA BYGGKOSTNADER"
 
 
 def kostnad_snitt(rader):
@@ -90,17 +91,25 @@ def kostnad_block(rader):
     s = kostnad_snitt(rader)
     if not s:
         return ""
-    priser = "\n".join(f"- {k}: i snitt {kr:.0f} kr per godkänd del, omförsök inräknade (dyraste försöket {mest:.0f} kr, "
+    priser = "\n".join(f"- {k}: i snitt {max(kr, 1):.0f} kr per godkänd del, omförsök inräknade (dyraste försöket {mest:.0f} kr, "
                        f"{n} godkända delar)" for k, (kr, mest, n) in s.items())
-    return ("\n\nVERKLIGA BYGGKOSTNADER (Zeus byggordrar de senaste " + str(KOSTNAD_DAGAR) + " dagarna, alla projekt, räknat i kod):\n"
+    return ("\n\n" + KOSTNAD_RUBRIK + " (Zeus byggordrar de senaste " + str(KOSTNAD_DAGAR) + " dagarna, alla projekt, räknat i kod):\n"
             + priser +
             "\nUtgå från snittet när du sätter uppskattad_sek, inte från exemplet i svarsformatet eller från uppskattningar i "
             "äldre planer. En lägre uppskattning kräver ett skäl i motiveringen. Zeus bygger en del som koda-stor när planen "
             "säger det, och även när planen säger koda-liten om minst två av detta gäller: målet är längre än 1500 tecken, "
             "klart_nar har minst 5 rader, sokvagar har minst 6 sökvägar, minst två sökvägar är mappar eller mönster. Räkna då "
-            "med priset för koda-stor. Sänk aldrig en uppskattning för att summan ska rymmas i produktförslagets ram eller i "
-            "det som är kvar av en tidigare plan: skriv den verkliga kostnaden och säg i motiveringen att ramen överskrids, så "
-            "avgör ägaren. Byggbudgeten gäller som förut.")
+            "med priset för koda-stor.\n"
+            "Så läses summorna ovan: raden 'Byggbudget kvar' är en fast gräns som planen aldrig får överskrida. Raden 'Summan av "
+            "delarna får inte vara högre än ... (förslagets kostnad ...)' anger när planen går till ägaren för beslut: en plan "
+            "över den summan är giltig om motiveringen säger att den överskrids och med hur mycket. Sänk inte en uppskattning "
+            "för att rymmas i förslagets kostnad. Återge inte snittkostnaderna i svaret: det skrivs ut i en publik logg.")
+
+
+def utan_kostnad(goal):
+    """Målet för utskrift: Actions-loggarna är publika, så kostnadsunderlaget skrivs aldrig ut."""
+    fore, rubrik, _ = goal.partition("\n\n" + KOSTNAD_RUBRIK)
+    return fore + (f"\n\n[kostnadsunderlaget visas inte, totalt {len(goal)} tecken]" if rubrik else "")
 
 
 def kostnad_hamta(client, nu=None):

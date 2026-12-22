@@ -309,7 +309,8 @@ class Byggaren(unittest.TestCase):
         self.assertEqual(Path(self.tmp.name, 'index.html').read_bytes().decode(), ratt)
         # Ett fel ändrar ingenting och säger vad som är fel.
         for a, orsak in (({'gammal': 'rad', 'ny': 'x'}, 'finns 3 gånger'), ({'gammal': 'saknas', 'ny': 'x'}, 'finns inte'),
-                         ({}, 'ska vara text'), ({'ny': ''}, 'ny saknas'), ({'gammal': 1, 'ny': 'x'}, 'ska vara text')):
+                         ({}, 'ska vara text'), ({'ny': ''}, 'ny saknas'), ({'gammal': 1, 'ny': 'x'}, 'ska vara text'),
+                         ({'gammal': '', 'ny': 'x'}, 'gammal är tom')):
             with self.subTest(a=a):
                 svar = kor(**a)
                 self.assertTrue(svar.startswith('nekad: '))
@@ -321,10 +322,11 @@ class Byggaren(unittest.TestCase):
         (rot / 'app.js').write_text('a')                      # utanför orderns sökvägar
         (rot / 'ORDER.md').write_text('a')
         (rot / 'bild').write_bytes(b'a\xff')
+        (rot / 'mapp').mkdir()
         (rot / 'lank').symlink_to(rot / 'app.js')
-        self.ws.sokvagar += ['bild', 'lank', 'ORDER.md']
+        self.ws.sokvagar += ['bild', 'lank', 'mapp', 'ORDER.md']
         self.ws.write('index.html', 'a' * (pb.MAX_FIL - 1))
-        for sokvag, orsak in (('app.js', 'utanför'), ('ORDER.md', 'utanför'), ('bild', 'UTF-8'), ('lank', 'symlänk'),
+        for sokvag, orsak in (('app.js', 'utanför'), ('ORDER.md', 'utanför'), ('bild', 'UTF-8'), ('mapp', 'vanlig fil'), ('lank', 'symlänk'),
                               ('../x', 'lämnar'), ('saknas.html', 'finns inte'), ('index.html', 'för stort')):
             with self.subTest(sokvag=sokvag):
                 svar = pb.utfor(self.ws, 'edit_file', {'sokvag': sokvag, 'ny': 'bb'})[0]

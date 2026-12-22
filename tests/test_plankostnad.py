@@ -51,12 +51,32 @@ class Snittet(unittest.TestCase):
         kallor = [f for f in sorted((REPO / "supabase/migrations").glob("*.sql"))
                   if re.search(r"create or replace function (public\.)?zeus_byggdel_stor\(", f.read_text("utf-8"))]
         sql = kallor[-1].read_text("utf-8").split("function zeus_byggdel_stor(")[1].split("$$;")[0]
+        self.assertRegex(sql, r"s like '%/' or s like '%\*%'\) >= 2\)::int\) >= 2\s*$", "två mappar, två av fyra villkor")
         granser = (re.search(r"'mal', ''\)\) > (\d+)", sql), re.search(r"'klart_nar' end\), 0\) >= (\d+)", sql),
                    re.search(r"'sokvagar' end\), 0\) >= (\d+)", sql))
         mal, klart, vagar = (g.group(1) for g in granser)
         text = p.kostnad_block(UNDERLAG)
-        for bit in (f"längre än {mal} tecken", f"klart_nar har minst {klart} rader", f"minst {vagar} sökvägar"):
+        for bit in (f"längre än {mal} tecken", f"klart_nar har minst {klart} rader", f"minst {vagar} sökvägar",
+                    "om minst två av detta gäller", "minst två sökvägar är mappar eller mönster"):
             self.assertIn(bit, text)
+
+    def test_texten_laser_databasens_tva_summor_ratt(self):
+        """Byggbudgeten är fast. Förslagets kostnad avgör bara om ägaren tillfrågas (433, 498)."""
+        text = p.kostnad_block(UNDERLAG)
+        for fil, rad_i_malet, i_texten in (
+                ("363_kritisk_planering.sql", "Byggbudget kvar: ", "'Byggbudget kvar' är en fast gräns"),
+                ("498_planram_text.sql", "Summan av delarna får inte vara högre än ", "'Summan av delarna får inte vara högre än"),
+                ("498_planram_text.sql", "(förslagets kostnad ", "(förslagets kostnad ...)' anger när planen går till ägaren")):
+            self.assertIn(rad_i_malet, (REPO / "supabase/migrations" / fil).read_text("utf-8"))
+            self.assertIn(i_texten, text)
+
+    def test_underlaget_skrivs_aldrig_ut(self):
+        """Actions-loggarna är publika; run_agent och workern skriver ut målet genom _goal_for_stdout."""
+        ut = agent._goal_for_stdout("[TEXTLÄGE] [BYGGPLAN x] Planera." + p.kostnad_block(UNDERLAG) + "\n\nMer text 230")
+        self.assertIn("Planera.", ut)
+        for hemligt in (RUBRIK, "230", "300"):
+            self.assertNotIn(hemligt, ut)
+        self.assertEqual(agent._goal_for_stdout("vanligt"), "vanligt")
 
 
 class Fraga:
@@ -98,13 +118,16 @@ class Workern(unittest.TestCase):
         return sett[0]
 
     def test_planeraren_far_underlaget(self):
-        for goal in (GOAL, OMPLAN):
-            with self.subTest(goal=goal[:30]):
-                self.assertIn(RUBRIK, self.mal(DBMedOrdrar(), goal))
-                self.assertNotIn("plankostnad_fel", [a[1] for a, _ in self.loggat])
+        self.assertIn(RUBRIK, self.mal(DBMedOrdrar()))
+        self.assertNotIn("plankostnad_fel", [a[1] for a, _ in self.loggat])
 
     def test_andra_uppdrag_far_det_inte(self):
         self.assertNotIn(RUBRIK, self.mal(DBMedOrdrar(), "[TEXTLÄGE] Skriv en rapport."))
+
+    def test_omplaneringen_far_det_inte(self):
+        """250 nekar en omplanerad del som kostar mer än förut, så verkliga priser skulle bara fälla svaret."""
+        self.assertIn("får inte kosta mer än förut", (REPO / "supabase/migrations/250_kallatkomst.sql").read_text("utf-8"))
+        self.assertNotIn(RUBRIK, self.mal(DBMedOrdrar(), OMPLAN))
 
     def test_lasfel_stoppar_inte_planeringen(self):
         class Trasig(DB):

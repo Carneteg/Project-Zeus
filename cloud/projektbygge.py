@@ -272,9 +272,10 @@ class Arbetskatalog:
             fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW)
         except OSError:
             raise ByggFel('filen finns inte') from None
+        if not stat.S_ISREG(os.fstat(fd).st_mode):  # före fdopen, som kastar IsADirectoryError för en mapp
+            os.close(fd)
+            raise ByggFel('inte en vanlig fil')
         with os.fdopen(fd, 'rb') as f:
-            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
-                raise ByggFel('inte en vanlig fil')
             data = f.read(MAX_FIL + 1)
         if len(data) > MAX_FIL:
             raise ByggFel(f'filen är större än {MAX_FIL} byte')
@@ -299,12 +300,14 @@ class Arbetskatalog:
         write, så sökvägar, symlänkar och storlek prövas som där."""
         if not isinstance(ny, str) or (gammal is not None and not isinstance(gammal, str)):
             raise ByggFel('gammal och ny ska vara text')
-        if not gammal and not ny:
+        if gammal == '':
+            raise ByggFel('gammal är tom; ange texten som ska bytas, eller utelämna gammal för att lägga till sist')
+        if gammal is None and not ny:
             raise ByggFel('ny saknas')
         text = self.read(rel)
         if '\ufffd' in text:
             raise ByggFel('filen är inte ren UTF-8-text; använd write_file')
-        if not gammal:
+        if gammal is None:
             return self.write(rel, text + ny)
         n = text.count(gammal)
         if n != 1:

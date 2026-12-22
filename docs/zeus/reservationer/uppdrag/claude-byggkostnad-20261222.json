@@ -6,11 +6,11 @@
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "planregler.py, worker_v1_2.py (planeringsgrenen i run_task), cloud/projektbygge.py, cloud/test_projektbygge.py, tests/test_plankostnad.py (ny), docs/zeus/reservationer/uppdrag/claude-byggkostnad-20261222.json (ny), docs/zeus/overlamning/claude-byggkostnad-20261222.md (ny)",
+  "skrivomrade": "planregler.py, worker_v1_2.py (planeringsgrenen i run_task), desktop_agent_v1_2.py (_goal_for_stdout), cloud/projektbygge.py, cloud/test_projektbygge.py, tests/test_plankostnad.py (ny), docs/zeus/reservationer/uppdrag/claude-byggkostnad-20261222.json (ny), docs/zeus/overlamning/claude-byggkostnad-20261222.md (ny)",
   "klart": "Mergad efter GODKÄNN på exakt head, grön CI och Tobias ja; nästa byggplans uppskattningar ligger nära verkliga kostnader per klass, och byggarens svar klipps inte av vid max_tokens när en befintlig fil ändras.",
   "beroenden": "Mergas inte förrän driften av 497–501 är klar.",
   "kraver_tobias": "Ja: Tobias har bett om att ändringen inte tas i drift utan hans ja, och worker- och molnkoden gäller direkt efter merge.",
   "lage": "Tobias 2026-12-22: \"Kör 2-4\" (punkt 4: rättningen testas och granskas men sätts inte i drift). cloud/projektbygge.py står också i köade codex-elpriskollen-forsta-order-20261125, som saknar gren och PR.",
   "gren": "claude/project-thread-6jnjb9",
-  "pr": null
+  "pr": 1735
 }
