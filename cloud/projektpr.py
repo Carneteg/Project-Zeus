@@ -141,6 +141,10 @@ class Databas:
         rows = self._c.table('zeus_installningar').select('varde').eq('nyckel', nyckel).execute().data
         return rows[0]['varde'] if rows else None
 
+    def egna_betallankar(self, projekt):
+        """Projektets egna sparade betallänkar (K1)."""
+        return k1.egna_betallankar(self._c, projekt)
+
     def avsluta_uppdrag(self, task_id, ok, text):
         """Klart: completed med sammanfattningen. Misslyckat: failed, och 042 gör omförsök eller
         felkö; 188 lämnar då tillbaka ordern som planerad."""
@@ -708,6 +712,14 @@ K1_SLUTFEL = frozenset({'strategi pengar', 'strategi geografi', 'strategi data',
 K1_TESTKLASS = 'projektklass eller skuggläge'
 
 
+def k1_krav(db, slug, order):
+    """K1:s krav för en order: ägarens strategi, databasens krav och projektets egna sparade betallänkar. De egna
+    länkarna läses alltid ur databasen, aldrig ur strategin eller repot."""
+    krav = k1.strategi(slug) | db.rpc('zeus_publiceringskrav_466', {'p_order': order['order_id']})
+    projekt = krav.get('projekt')
+    return krav | {'egna_betallankar': db.egna_betallankar(projekt) if projekt else []}
+
+
 def k1_id(resultat):
     """K1 del 2: felen i ett K1-resultat, med sida för de sidbundna ('metadata /om'). Ett sidbundet fel utan
     sidinformation står kvar som bara namnet och kan då aldrig räknas som "fanns redan"."""
@@ -737,7 +749,8 @@ def k1_fore(adress, krav):
 
     def get(url):
         svar = k1.hamta(url)
-        if svar[0] == 0:
+        # Datakällans adress (KALLANKAR) säger inget om sidans läge: att källan är nere gör inte läget okänt.
+        if svar[0] == 0 and url not in krav.get('kallankar', {}):
             tomma.append(url)
         return svar
     resultat = k1.granska(adress, krav, k1.kvittomapp(), get=get)
@@ -798,7 +811,7 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
         return utfall('ofullstandig', 'databasen gav inget leveranskvitto med nyckel; webbläsarprovet görs inte',
                       'vercel_success', kvitto)
     if '_k1_byggd' in order:
-        krav466 = k1.strategi(slug) | db.rpc('zeus_publiceringskrav_466', {'p_order': order['order_id']})
+        krav466 = k1_krav(db, slug, order)
         publik = k1.granska(url, krav466, k1.kvittomapp())
         db.rpc('zeus_publiceringskvitto_466', {'p_order': order['order_id'], 'p_sha': sha,
                'p_kvitto': {'byggd': order['_k1_byggd'], 'publik': publik}})
@@ -1473,7 +1486,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     merge_sha = None
     if ok and publicering is registrera_publicering:
         try:
-            krav466 = k1.strategi(slug) | db.rpc('zeus_publiceringskrav_466', {'p_order': order['order_id']})
+            krav466 = k1_krav(db, slug, order)
             if git(gitdir, wt, 'rev-parse', 'HEAD', run=run).strip() != head or git(
                     gitdir, wt, 'status', '--porcelain', '--untracked-files=all', run=run).strip():
                 raise ValueError('Byggytan avviker från granskad version')
