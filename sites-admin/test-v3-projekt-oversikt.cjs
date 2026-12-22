@@ -152,7 +152,7 @@ const nu = new Date().toISOString();
 
   // 4. En produkt som redan finns (Kommunradar, Mingle): bygget är klart och resten gäller nästa version.
   svar = { zeus_projektbyggen: [{ project_id: P, url: 'https://minglemingle.se/', status: 'vantar', publicerad_at: '2026-11-21T17:16:02Z' }],
-    zeus_projekt_besok_7d: [{ project_id: P, sidvisningar: 0 }] };
+    zeus_projekt_besok_7d: [{ project_id: P, sidvisningar: 0, kallor: {} }] };
   const pr = await ctx.lasProdukt(P);
   assert.strictEqual(pr.publicerad, true); assert.strictEqual(pr.besok, 0);
   const pausad = lr({ station: 'byggplan', lage: 'pausad', nasta_steg: 'Projektet är pausat' });
@@ -160,6 +160,12 @@ const nu = new Date().toISOString();
   assert.match(mh, /<b>Plan<\/b><small>Nästa version: pausad</); assert.match(mh, /<b>Bygge<\/b><small>Klar</);
   assert.match(mh, /<b>Besök<\/b><small>Inga besök mätta</); assert.match(mh, /Publicerad<\/span><b>/);
   assert.match(ctx.ov({ ...o, publicerad: true, besok: true, produkt: { ...pr, besok: 12 } }), /<b>Besök<\/b><small>12 på 7 dagar</);
+  // Pant 2026-12-22: de enda sidvisningarna var Zeus leveransprov. De är inga besök.
+  const besok = async (sidvisningar, kallor) => { svar.zeus_projekt_besok_7d = [{ project_id: P, sidvisningar, kallor }]; return (await ctx.lasProdukt(P)).besok; };
+  assert.strictEqual(await besok(2, { 'zeus-leveranskvitto': 2 }), 0);
+  assert.strictEqual(await besok(9, { direkt: 5, 'Claude-prov ': 1, 'zeus-leveranskvitto': 3 }), 5);
+  assert.strictEqual(await besok(9, { 'zeus-leveranskvitto': 3 }), null, 'källor som inte syns är okända, inte noll');
+  assert.strictEqual(await besok(3, null), null);
   svar.zeus_projektbyggen[0].publicerad_at = null;
   assert.strictEqual((await ctx.lasProdukt(P)).publicerad, false, 'en reserverad adress är inte publicerad');
   svar.zeus_projektbyggen = 'fel';

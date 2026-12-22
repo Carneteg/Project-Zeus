@@ -62,18 +62,31 @@ async function prOvLasForslag(pid){
 // Produkten som redan finns: adress och publiceringstid ur zeus_projektbyggen (också produkter som ägaren byggt utanför
 // Zeus, som Kommunradar och Mingle) och besöken de senaste sju dagarna. Tobias 2026-12-22: "Bygget är klart, besökare
 // kommer redan in". Läsfel: {fel:true}, och då sägs inget om produkten.
+// Zeus egna prov räknas aldrig som besök. Samma märken som 487. Vyn ger bara de fem största källorna: finns fler
+// sidvisningar än så och ingen av de synliga är ett riktigt besök är antalet okänt (null).
+const PR_OV_PROVKALLOR=new Set(['zeus-leveranskvitto','claude-prov','zeus-helhetsprov','zeus-helhetsprov-v1']);
+function prOvRiktigaBesok(rad){
+ if(!rad||!Number.isInteger(rad.sidvisningar)||!rad.kallor||typeof rad.kallor!=='object'||Array.isArray(rad.kallor))return null;
+ let alla=0,riktiga=0;
+ for(const [kalla,n] of Object.entries(rad.kallor)){
+  if(!Number.isInteger(n))return null;
+  alla+=n;
+  if(!PR_OV_PROVKALLOR.has(kalla.trim().toLowerCase()))riktiga+=n;
+ }
+ return riktiga||(alla>=rad.sidvisningar?0:null);
+}
 async function prOvLasProdukt(pid){
  try{
   const [b,v]=await Promise.all([
    sb.from('zeus_projektbyggen').select('project_id,url,publicerad_at').eq('project_id',pid).limit(1),
-   sb.from('zeus_projekt_besok_7d').select('project_id,sidvisningar').eq('project_id',pid).limit(1)]);
+   sb.from('zeus_projekt_besok_7d').select('project_id,sidvisningar,kallor').eq('project_id',pid).limit(1)]);
   const rad=(x,k)=>!x.error&&Array.isArray(x.data)?x.data.find(r=>r&&r.project_id===pid)||k:null;
   const bygge=rad(b,{}),besok=rad(v,{});
   if(!bygge)return {fel:true};
   const url=produktSakerUrl(bygge.url);
   // Bara en adress med publiceringstid är publicerad; en reserverad adress räcker inte.
   return {fel:false,url,publicerad:!!(url&&bygge.publicerad_at),publiceradAt:bygge.publicerad_at||null,
-   besok:besok&&Number.isInteger(besok.sidvisningar)?besok.sidvisningar:null};
+   besok:prOvRiktigaBesok(besok)};
  }catch{return {fel:true};}
 }
 // Antalet beslut på projektsidan: ägarbesluten och förslaget. Okänt om någon av dem är okänd.
