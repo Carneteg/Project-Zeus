@@ -232,3 +232,22 @@ inst "$DB" "$REPO/supabase/rollback/448_forslagsstopp.sql" '448 gick inte att å
 schema "$DB" >"$TMP/efter448.sql"
 diff -q "$TMP/fore448.sql" "$TMP/efter448.sql" || fel '448: återställningen ändrade schemat'
 echo '448 OK: självtest 2/2, 433 7/7, beteende 20+8 och återställning'
+
+# 498 ersätter 433:s planeringsmål (ramens mening) med källkontroll mot 433. Prova på samma kastbara bas efter 448.
+schema "$DB" >"$TMP/fore498.sql"
+inst "$DB" "$REPO/supabase/migrations/498_planram_text.sql" '498 gick inte att installera'
+test "$(svit "$DB" zeus_selftest_planram_498)" = 5/5 || fel '498: självtestet gav inte 5/5'
+test "$(svit "$DB" zeus_selftest_produktforslag_433)" = 7/7 || fel '498: 433 gav inte 7/7'
+test "$($Q -At -d "$DB" -c "select zeus_planram_text_498(30, 0) like '%mer än 0 kr%' and zeus_planram_text_498(30, 0) not like '%högre än 0%'")" = t ||
+  fel '498: förbrukad ram ber fortfarande om högst 0 kr'
+inst "$DB" "$REPO/supabase/rollback/498_planram_text.sql" '498 gick inte att återställa'
+schema "$DB" >"$TMP/efter498.sql"
+diff -q "$TMP/fore498.sql" "$TMP/efter498.sql" || fel '498: återställningen ändrade schemat'
+# Med ramens gren bortmutad fäller självtestet.
+m498="$TMP/m498.sql"
+sed 's/              when p_kvar <= 0$/              when false/' "$REPO/supabase/migrations/498_planram_text.sql" >"$m498"
+grep -q '              when false$' "$m498" || fel '498: mutationen hittade inte raden'
+inst "$DB" "$m498" '498: mutationen gick inte att installera'
+test "$(svit "$DB" zeus_selftest_planram_498)" != 5/5 || fel '498: mutationen fälldes inte av självtestet'
+inst "$DB" "$REPO/supabase/rollback/498_planram_text.sql" '498 gick inte att återställa efter mutationen'
+echo '498 OK: självtest 5/5, 433 7/7, återställning och en mutation'
