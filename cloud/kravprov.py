@@ -366,6 +366,23 @@ class Kravprov:
     def arbetsvagar(self):
         return list(self.skrivna)
 
+    def ordertext(self):
+        """ORDER.md-stycket som säger vilka låsta prov delen prövas mot. Utan det läste byggaren alla K1–K5 i
+        tests/krav/ som orderns och stoppade delar vars egna krav var tomma (Elpriskollen del 3, 2026-12-22), fast
+        grind() bara kräver i_ordern och att inget grönt prov blir rött."""
+        delens = [i for i in self.kp['i_ordern'] if i not in self.olasta]
+        # Samma regel som grind(): ett grönt prov utanför delen får inte tappas, ett upplåst (441) räknas inte.
+        grona = sorted(i for i, v in self.fore.items() if v is True and i not in delens and i not in self.olasta)
+        ovriga = [i for i in self.ids if i not in delens and i not in grona]
+        rader = ['## Låsta kravprov i tests/krav/', '',
+                 '- Prövas i denna del och ska vara gröna: ' + (', '.join(delens) if delens else 'inga.')]
+        if ovriga:
+            rader.append('- Prövas inte i denna del: ' + ', '.join(ovriga) + '. De gäller andra delar eller '
+                         'projektslutet. Får vara röda, ändras inte och är inget skäl att stoppa ordern.')
+        if grona:
+            rader.append('- Var gröna före bygget och ska förbli gröna: ' + ', '.join(grona) + '.')
+        return '\n'.join(rader + [''])
+
     def forhand(self):
         """H2: samma dom som kontrollera() men under bygget, när byggaren anropar klar. Ger None när orderns krav går
         igenom utan att något tappas, annars texten byggaren får. Kastar inte för röda prov; ändrade låsta prov ger
