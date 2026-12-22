@@ -14,7 +14,7 @@ const bstArArende=r=>!!r&&bstUuid(r.id)&&typeof r.status==='string'&&typeof r.ti
 let bstUpptagen=false;
 function bstKnappar(r){
  return '<label class="dampad" for="bst-'+esc(r.id)+'">Ditt svar (krävs för en fråga, valfritt vid avslag)</label><textarea id="bst-'+esc(r.id)+'" maxlength="2000"></textarea>'
-  +'<div class="rad">'+Object.entries(BST_SVAR).map(([v,t])=>'<button type="button"'+(v==='godkänd'?' class="ja"':'')+' data-bst-svar="'+esc(v)+'">'+esc(t)+'</button>').join('')
+  +'<div class="rad">'+Object.entries(BST_SVAR).map(([v,t])=>'<button type="button"'+(v==='godkänd'?' class="ja"':v==='avslagen'?' class="nej"':'')+' data-bst-svar="'+esc(v)+'">'+esc(t)+'</button>').join('')
   +'<button type="button" class="detalj-knapp" data-beslut-detalj>Detaljer →</button><span class="dampad" role="status"></span></div>';
 }
 // Om Beslutskön någon gång gör beslutKort till en konstant faller sidan tillbaka på länken; test-v3-paritet-b
