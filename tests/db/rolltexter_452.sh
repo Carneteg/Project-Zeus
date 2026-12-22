@@ -177,11 +177,45 @@ while read -r f; do
 done <"$TMP/sen456.ordning"
 test "$(svit "$sen" zeus_selftest_lage_fraga_496)" = 8/8 || fel '496 var inte 8/8 före sen 456'
 SEN_SVITER="byggplan_repo_327 kallrepo_import_330 kritisk_planering_363 stoppad_omplanering_367 tekniskt_stopp_424 projektledare_agerar_425 teknisk_plan_426 omplanering_baslinje_427 beslut_utfall_440"
+senvittne() {
+  $Q -At -d "$1" -c "select coalesce(jsonb_agg(jsonb_build_object('test',test,'ok',ok,'detalj',case when ok is true then null else detalj end) order by test),'[]'::jsonb) from public.zeus_selftest_$2()"
+}
 for s in $SEN_SVITER; do
-  r=$(svit "$sen" "zeus_selftest_$s")
-  case "$r" in fel|0/0) fel "456: självtest $s gick inte att köra före sen installation";; esac
-  printf '%s %s\n' "$s" "$r" >>"$TMP/sen456.fore"
+  senvittne "$sen" "$s" >"$TMP/$s.fore" || fel "456: $s gick inte att köra före sen installation"
 done
+# Jämför varje test, inte bara antalet gröna. Endast 367 fall 6 med läskvittofelet från 383 får vara rött före.
+senjamfor() {
+  for s in $SEN_SVITER; do
+    senvittne "$1" "$s" >"$TMP/$s.efter" || fel "456: $s gick inte att köra efter sen installation"
+    python3 - "$s" "$TMP/$s.fore" "$TMP/$s.efter" <<'PY'
+import json
+import sys
+svit, fore, efter = sys.argv[1:]
+def las(f):
+    rader = json.load(open(f, encoding="utf-8"))
+    resultat = {r["test"]: r for r in rader}
+    if not resultat or len(resultat) != len(rader) or any(r["ok"] not in (True, False) for r in rader):
+        sys.exit(f"456: {svit} tom, tvetydig eller okänd status")
+    return resultat
+a, b = las(fore), las(efter)
+if set(a) != set(b):
+    sys.exit(f"456: {svit} har andra testnamn")
+for namn, rad in a.items():
+    annan = b[namn]
+    if rad["ok"] is True:
+        if annan["ok"] is not True:
+            sys.exit(f"456: {svit} regression {namn}: {annan['detalj']}")
+    else:
+        if (svit != "stoppad_omplanering_367" or not namn.startswith("6. planförslaget går till ägaren som vanligt:")
+                or "läskvitto" not in (rad["detalj"] or "")):
+            sys.exit(f"456: {svit} oväntat rött före: {namn}: {rad['detalj']}")
+        if annan["ok"] is not True and rad["detalj"] != annan["detalj"]:
+            sys.exit(f"456: {svit} förändrat tidigare rött fall: {namn}: {annan['detalj']}")
+        print(f"456: {svit} känt läskvittofel före: {namn}; efter {'grönt' if annan['ok'] else 'samma röda'}")
+print(f"456: {svit} per-test jämförelse klar")
+PY
+  done
+}
 
 # Prova att fel i 496:s lagrade återställningskälla stoppar hela 456-transaktionen.
 m="${DB}_sen456mut"; MUT="$MUT $m"
@@ -197,26 +231,46 @@ schema "$m" >"$TMP/mut456efter.sql"
 diff -q "$TMP/mut456fore.sql" "$TMP/mut456efter.sql" || fel '456: okänd källa lämnade schemaändringar'
 test "$kfore" = "$($Q -At -d "$m" -c "select md5(string_agg(fn||md5(fore)||efter, '' order by fn)) from public.zeus_kalla_496")" || fel '456: okänd källa ändrade återställningsrader'
 dropdb "$m"
+# En API-roll får inte kunna ändra exekverbar återställningskälla, även med kolumnvis grant.
+m="${DB}_sen456acl"; MUT="$MUT $m"
+kopia "$sen" "$m"
+$Q -d "$m" -c "grant update(fore) on public.zeus_kalla_496 to service_role"
+schema "$m" >"$TMP/acl456fore.sql"
+if $Q -1 -d "$m" -f "$M456" >"$TMP/acl456.log" 2>&1 ||
+   ! grep -q '456: okänd ägare eller behörighet för återställningstabell 496' "$TMP/acl456.log"; then
+  cat "$TMP/acl456.log" >&2; fel '456: okänd behörighet stoppades inte som väntat'
+fi
+schema "$m" >"$TMP/acl456efter.sql"
+diff -q "$TMP/acl456fore.sql" "$TMP/acl456efter.sql" || fel '456: okänd behörighet lämnade schemaändringar'
+dropdb "$m"
 inst "$sen" "$M456" 'sen 456 gick inte att installera'
 test "$(svit "$sen" zeus_selftest_projektlardomar_456)" = 4/4 || fel 'sen 456 självtest'
 test "$(svit "$sen" zeus_selftest_lage_fraga_496)" = 8/8 || fel '496 efter sen 456'
-while read -r s fore; do
-  r=$(svit "$sen" "zeus_selftest_$s")
-  # 383 kan ha ett redan rött fall i 367; visa både före och efter och kräv minst samma antal gröna.
-  case "$r" in fel|0/0) fel "456: självtest $s gick inte att köra efter sen installation";; esac
-  test "${r#*/}" = "${fore#*/}" && test "${r%/*}" -ge "${fore%/*}" || fel "456: $s $fore före, $r efter"
-  echo "456 sen: $s $fore före, $r efter"
-done <"$TMP/sen456.fore"
-
+senjamfor "$sen"
 $Q -d "$sen" -f "$DIR/projektlardomar_456.sql" || fel 'sen 456: projektisolering'
+# Båda rollbackordningarna från samma verifierade installationsläge.
+omv="${DB}_sen456omv"; MUT="$MUT $omv"
+kopia "$sen" "$omv"
+inst "$omv" "$REPO/supabase/rollback/496_lage_k1_fraga.sql" '496 först efter sen 456'
+test "$(svit "$omv" zeus_selftest_projektlardomar_456)" = 4/4 || fel '456 efter återställning av 496'
+senjamfor "$omv"
+$Q -d "$omv" -f "$DIR/projektlardomar_456.sql" || fel 'projektisolering efter återställning av 496'
+inst "$omv" "$REPO/supabase/rollback/456_projektlardomar.sql" '456 efter 496:s återställning'
+$Q -d "$omv" -f "$DIR/projektlardomar_456.sql" || fel 'projektisolering efter båda återställningarna'
+inst "$omv" "$M456" 'ominstallation efter båda återställningarna'
+senjamfor "$omv"
 inst "$sen" "$REPO/supabase/rollback/456_projektlardomar.sql" 'sen 456 återställning'
 $Q -d "$sen" -f "$DIR/projektlardomar_456.sql" || fel 'sen 456: projektisolering efter återställning'
+test "$(svit "$sen" zeus_selftest_lage_fraga_496)" = 8/8 || fel '496 efter återställning av 456'
 inst "$sen" "$M456" 'sen 456 ominstallation'
 test "$(svit "$sen" zeus_selftest_lage_fraga_496)" = 8/8 || fel '496 efter ominstallation av 456'
-inst "$sen" "$REPO/supabase/rollback/496_lage_k1_fraga.sql" '496 återställning efter sen 456'
-test "$(svit "$sen" zeus_selftest_projektlardomar_456)" = 4/4 || fel '456 efter återställning av 496'
-$Q -d "$sen" -f "$DIR/projektlardomar_456.sql" || fel 'projektisolering efter återställning av 496'
-echo '456 OK: sen installation, 496 8/8, okänd källspärr samt återställning av båda migrationerna'
+senjamfor "$sen"
+inst "$sen" "$REPO/supabase/rollback/456_projektlardomar.sql" 'sen 456 återställning före 496'
+inst "$sen" "$REPO/supabase/rollback/496_lage_k1_fraga.sql" '496 direkt efter 456 återställning'
+$Q -d "$sen" -f "$DIR/projektlardomar_456.sql" || fel 'projektisolering efter direkt återställning av 456 och 496'
+inst "$sen" "$M456" 'sen 456 efter båda återställningarna'
+senjamfor "$sen"
+echo '456 OK: sen installation, 496 8/8, okänd källspärr samt båda direkta återställningsordningarna'
 
 # 486: lägg bara till analys även när det nuvarande rollpaketet kommer från 466 eller 485.
 python3 "$DIR/kommersiell_rolltext_486.py" "$BASE"

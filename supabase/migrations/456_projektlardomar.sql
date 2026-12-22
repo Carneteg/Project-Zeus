@@ -130,6 +130,17 @@ begin
   -- får inte återgå till globala lärdomar eller gamla kontrollsummor.
   -- Endast de tre exakt kända posterna uppdateras; lägets källa ändras inte.
   if to_regclass('public.zeus_kalla_496') is not null then
+    -- 496:s återställare exekverar dessa lagrade källor. Tillåt inte en tabell
+    -- där API-roller kan läsa eller ändra dem, ens med kolumnvisa grants.
+    if not exists (select 1 from pg_class c
+        where c.oid='public.zeus_kalla_496'::regclass
+          and c.relkind='r' and c.relrowsecurity
+          and pg_get_userbyid(c.relowner)='postgres')
+       or exists (select 1 from unnest(array['anon','authenticated','service_role']) x(roll)
+          where has_table_privilege(x.roll,'public.zeus_kalla_496','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+             or has_any_column_privilege(x.roll,'public.zeus_kalla_496','SELECT,INSERT,UPDATE,REFERENCES')) then
+      raise exception '456: okänd ägare eller behörighet för återställningstabell 496';
+    end if;
     if (select count(*) from public.zeus_kalla_496) <> 4
        or not exists (select 1 from public.zeus_kalla_496 k
          where k.fn='zeus_projektens_lage()'

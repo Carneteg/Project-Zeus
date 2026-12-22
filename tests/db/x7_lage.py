@@ -50,13 +50,14 @@ def ordning_sen456(repo):
     sys.path.insert(0, os.path.join(repo, "scripts"))
     import isolerat_prov as ip  # noqa: E402
     rader = [f or "-" for f in ip.bas_ordning(repo, SIST_FRAN)]
-    # 372 använder 376:s vy; den körs först där STATUS anger den.
-    rader = [r for r in rader if _nummer(r) != "372"]
     katalog = os.path.join(repo, "supabase", "migrations")
     with open(os.path.join(katalog, "STATUS.json"), encoding="utf-8") as fh:
         drift = json.load(fh)["i_drift"]
+    suffix = drift[drift.index("376"):drift.index("496") + 1]
+    # Även 370, 371, 372 och 375 måste flyttas ur den historiska basen.
+    rader = [r for r in rader if _nummer(r) not in set(suffix)]
     befintliga = {_nummer(r) for r in rader}
-    for nr in drift[drift.index("376"):drift.index("496") + 1]:
+    for nr in suffix:
         if nr == "456" or nr in befintliga:
             continue
         filer = glob.glob(os.path.join(katalog, nr + "_*.sql"))
@@ -64,6 +65,8 @@ def ordning_sen456(repo):
             raise ValueError("456: saknad eller tvetydig migrationsfil " + nr)
         rader.append(os.path.relpath(filer[0], repo))
         befintliga.add(nr)
+    if [_nummer(r) for r in rader[-len([n for n in suffix if n != "456"]):]] != [n for n in suffix if n != "456"]:
+        raise ValueError("456: avvikande driftordning i suffixet")
     return rader
 
 
