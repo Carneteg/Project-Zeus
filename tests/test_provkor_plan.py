@@ -1,0 +1,206 @@
+"""Provkörningen av byggplaner (scripts/provkor_plan.py) mot ett påhittat projekt."""
+import contextlib
+import io
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+from cloud import kravprov as kpm
+from scripts import provkor_plan as pp
+
+KRAV = [{'text': 'Sidan visar priset.', 'matt': 'Priset syns.'},
+        {'text': 'Användare lyckas utan hjälp.', 'matt': 'Fyra av fem deltagare under 7 dagar.'}]
+PROV = """import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const read = f => fs.readFileSync(f, 'utf8');
+test('krav', () => {
+  const html = read('index.html');
+  const docs = read('PROJEKT.md');
+  assert.match(html, /pris/);
+  assert.match(docs, /deltagare/);
+});
+"""
+
+
+def delen(nr, sokvagar, nya=(), klart=('npm test går igenom',), beror=(), mal='Ett mål som är långt nog.'):
+    return {'nr': nr, 'titel': f'Del {nr}', 'mal': mal, 'klart_nar': list(klart), 'sokvagar': list(sokvagar),
+            'nya': list(nya), 'beror_pa': list(beror), 'uppskattad_sek': 5}
+
+
+def underlag(delar, i_ordern=None, **mer):
+    db = [{'nr': d['nr'], 'ogiltiga': [], 'kallhinder': None, 'obyggbar': None, 'flode': None,
+           'i_ordern': (i_ordern or {}).get(d['nr'], [])} for d in delar]
+    return {'plan': {'id': 'x', 'version': 1, 'status': 'forslag', 'delar': delar}, 'projekt': {'slug': 'prov'},
+            'krav': KRAV, 'installningar': {'kravprov': True, 'byggbarhet': False, 'flodesprov': True},
+            'vercelignore_ok': False, 'klara': [], 'db': db} | mer
+
+
+class ProvkorPlan(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.repo = Path(t.name).resolve()
+        self.skriv('index.html', '<h1>Sidan</h1>')
+        self.skriv('PROJEKT.md', '# Projektet')
+        self.skriv('app.js', 'export const a = 1;')
+        subprocess.run(['git', 'init', '-q', str(self.repo)], check=True)
+
+    def skriv(self, namn, innehall):
+        p = self.repo / namn
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(innehall, encoding='utf-8')
+
+    def skriv_prov(self, kid='K2', innehall=PROV):
+        self.skriv(kpm.fil(kid), kpm.markor(KRAV[int(kid[1]) - 1]) + innehall)
+
+    def kor(self, u, k1=(), klara=None):
+        subprocess.run(['git', '-C', str(self.repo), 'add', '-A'], check=True)
+        return pp.provkor(u, self.repo, klara, k1_fel=lambda *_: None if k1 is None else list(k1))
+
+    def fynd(self, ut, niva, grind):
+        return [f for f in ut['fynd'] if f['niva'] == niva and f['grind'].startswith(grind)]
+
+    def test_ren_plan_ger_inga_stopp(self):
+        ut = self.kor(underlag([delen(1, ['app.js'])], {1: ['K1', 'K2']}, krav=KRAV[:1]))
+        self.assertEqual([f for f in ut['fynd'] if f['niva'] in ('stopp', 'slut')], [])
+
+    def test_alla_planfel_pa_en_gang(self):
+        d1, d2 = delen(1, ['.vercelignore']), delen(3, ['app.js'], klart=())
+        u = underlag([d1, d2])
+        u['db'][0]['ogiltiga'] = ['.vercelignore']
+        ut = self.kor(u)
+        self.assertEqual({(tuple(f['delar']), f['text'].split(':')[0]) for f in self.fynd(ut, 'stopp', 'planspärren')},
+                         {((1,), 'otillåten sökväg'), ((2,), 'har nummer 3 men ska ha 2; ska ha 1–10 klart-när')})
+
+    def test_byggbarhet_foljer_sparren(self):
+        for pa, niva in ((False, 'risk'), (True, 'stopp')):
+            u = underlag([delen(1, ['app.js'])])
+            u['installningar']['byggbarhet'] = pa
+            u['db'][0]['obyggbar'] = 'obyggbar: del 1'
+            self.assertEqual(len(self.fynd(self.kor(u), niva, 'byggbarhet')), 1)
+
+    def test_forslag_provas_mot_repots_filer(self):
+        u = underlag([delen(1, ['app.js', 'ny.js', 'saknas.js'], ['ny.js'])])
+        u['plan']['id'] = None
+        self.assertIn('saknas.js', self.fynd(self.kor(u), 'stopp', 'källkontrollen')[0]['text'])
+
+    def test_agaruppgift_saknas_och_finns(self):
+        d = delen(1, ['app.js'], mal='Visa företagsnamn och postadress i sidfoten.')
+        text = self.fynd(self.kor(underlag([d])), 'stopp', 'ägaruppgifter')[0]['text']
+        self.assertIn('företagsnamn, postadress', text)
+        self.skriv('PROJEKT.md', 'Avsändare: Exempel AB, Storgatan 1, 111 22 Exempelstad')
+        self.assertEqual(self.fynd(self.kor(underlag([d])), 'stopp', 'ägaruppgifter'), [])
+
+    def test_avsandaradress_ur_miljon_ar_inget_foretagsnamn(self):
+        d = delen(1, ['app.js'], klart=['Avsändaradressen läses från miljövariabeln LARM_AVSANDARE'])
+        ut = self.kor(underlag([d]))
+        self.assertEqual(self.fynd(ut, 'stopp', 'ägaruppgifter'), [])
+        self.assertIn('LARM_AVSANDARE', self.fynd(ut, 'info', 'ägaruppgifter')[0]['text'])
+
+    def test_kod_utan_skriptfil(self):
+        klart = ['kallor.json anger källan, och sidfoten läser från den']
+        self.assertEqual(len(self.fynd(self.kor(underlag([delen(1, ['index.html'], klart=klart)])), 'stopp', 'sökvägar')), 1)
+        self.assertEqual(self.fynd(self.kor(underlag([delen(1, ['app.js'], klart=klart)])), 'stopp', 'sökvägar'), [])
+
+    @unittest.skipUnless(shutil.which('node'), 'node saknas')
+    def test_kravprov_visar_alla_kontroller_och_deras_filer(self):
+        self.skriv_prov()
+        x = pp.kor_kravprov(self.repo, kpm.fil('K2'))
+        self.assertTrue(x['rott'])
+        self.assertEqual(x['lasta'], ['index.html', 'PROJEKT.md'])
+        self.assertEqual(x['fel'], [{'vad': '/pris/', 'kallor': ['index.html']},
+                                    {'vad': '/deltagare/', 'kallor': ['PROJEKT.md']}])
+        self.skriv('index.html', 'pris')
+        self.skriv('PROJEKT.md', 'deltagare')
+        self.assertFalse(pp.kor_kravprov(self.repo, kpm.fil('K2'))['rott'])
+
+    @unittest.skipUnless(shutil.which('node'), 'node saknas')
+    def test_kravprov_som_delen_inte_kan_gora_gront(self):
+        self.skriv_prov()
+        for sokvagar, stopp in ((['index.html'], 1), (['index.html', 'PROJEKT.md'], 0)):
+            ut = self.kor(underlag([delen(1, sokvagar)], {1: ['K2']}))
+            self.assertEqual(len(self.fynd(ut, 'stopp', 'kravprov')), stopp, sokvagar)
+        # En tidigare del får ändra filen: risk, inte stopp.
+        ut = self.kor(underlag([delen(1, ['PROJEKT.md']), delen(2, ['index.html'], beror=[1])], {2: ['K2']}))
+        self.assertEqual(self.fynd(ut, 'stopp', 'kravprov'), [])
+        self.assertTrue(any('tidigare del' in f['text'] for f in self.fynd(ut, 'risk', 'kravprov')))
+
+    @unittest.skipUnless(shutil.which('node'), 'node saknas')
+    def test_kravprov_kor_inte_otillaten_kod_och_skriver_inget(self):
+        self.skriv_prov(innehall=PROV + "\nimport 'node:child_process';\n")
+        self.assertIsNone(pp.kor_kravprov(self.repo, kpm.fil('K2')))
+        self.skriv_prov(innehall=PROV + "\nfs.writeFileSync('ny.txt', 'x');\n")
+        pp.kor_kravprov(self.repo, kpm.fil('K2'))
+        self.assertFalse((self.repo / 'ny.txt').exists())
+
+    def test_krav_for_en_annan_text_racknas_inte(self):
+        self.skriv(kpm.fil('K2'), '// krav gammalt\n' + PROV)
+        ut = self.kor(underlag([delen(1, ['index.html'])], {1: ['K2']}))
+        self.assertEqual(self.fynd(ut, 'stopp', 'kravprov'), [])
+
+    def test_krav_utan_del_och_krav_i_verkligheten(self):
+        ut = self.kor(underlag([delen(1, ['index.html'])], {1: ['K1']}))
+        self.assertIn('K2 finns inte i någon del', self.fynd(ut, 'slut', 'kravtäckning')[0]['text'])
+        self.assertTrue(any(f['text'].startswith('K2 mäts') for f in self.fynd(ut, 'risk', 'kravprov')))
+        self.assertIn('K2', self.fynd(ut, 'risk', 'byggaren')[0]['text'])
+
+    def test_vercelignore_utesluter_nya_sidor(self):
+        self.skriv('.vercelignore', '# bara sidan\n/*\n!/index.html\n!/app.js\n')
+        ut = self.kor(underlag([delen(1, ['app.js']), delen(2, ['pro.html', 'api/a.js', 'tests/a.test.js'],
+                                                            ['pro.html', 'api/a.js', 'tests/a.test.js'])]))
+        f, = self.fynd(ut, 'slut', 'publicering')
+        self.assertEqual(f['delar'], [2])
+        self.assertIn('api/a.js, pro.html. ', f['text'])
+        self.assertIn('ingen ny plan kan rätta det', f['text'])
+
+    def test_clean_urls(self):
+        d = delen(1, ['om.html'], ['om.html'])
+        self.assertIn('/om', self.fynd(self.kor(underlag([d])), 'slut', 'publicering')[0]['text'])
+        self.skriv('vercel.json', '{"cleanUrls": true}')
+        self.assertEqual(self.fynd(self.kor(underlag([d])), 'slut', 'publicering'), [])
+
+    def test_k1_fel_i_koden_stoppar_tills_en_del_rattar_det(self):
+        delar = [delen(1, ['app.js']), delen(2, ['index.html'], mal='Rätta målytor på sidan.'), delen(3, ['app.js'])]
+        ut = self.kor(underlag(delar), k1=['målytor', 'metadata /', 'strategi data', 'sitemap.xml'])
+        self.assertEqual([f['delar'] for f in self.fynd(ut, 'stopp', 'publiceringsgrinden')], [[1]])
+        slut = ' '.join(f['text'] for f in self.fynd(ut, 'slut', 'publiceringsgrinden'))
+        self.assertIn('sitemap.xml', slut)
+        self.assertIn('strategi data', slut)
+        self.assertEqual(len(self.fynd(self.kor(underlag(delar), k1=None), 'info', 'publiceringsgrinden')), 1)
+
+    def test_klara_delar_provas_inte_och_beroende_vantar(self):
+        delar = [delen(1, ['app.js'], mal='Visa postadress på sidan.'), delen(2, ['app.js'], beror=[1]),
+                 delen(3, ['app.js'], beror=[2])]
+        self.assertEqual(self.kor(underlag(delar))['vantar'], {2: [1], 3: [2]})
+        ut = self.kor(underlag(delar), klara=[1])
+        self.assertEqual((self.fynd(ut, 'stopp', 'ägaruppgifter'), ut['vantar']), ([], {}))
+
+    def test_sql_ar_en_select_och_tar_bara_uuid(self):
+        i = '00000000-0000-0000-0000-000000000000'
+        for s in (pp.sql(plan=i), pp.sql(uppdrag=i)):
+            self.assertTrue(s.startswith('with kalla as ('))
+            self.assertNotRegex(s, re.compile(r'\b(insert|update|delete|perform|alter|create|drop)\b|;', re.I))
+        self.assertIn("'```json\\s*(\\{.*\\})\\s*```'", pp.sql(uppdrag=i))
+        for daligt in ("x' or true --", '', i + "'"):
+            with self.assertRaises(ValueError):
+                pp.sql(plan=daligt)
+
+    def test_rapporten_ar_ingen_grind(self):
+        u = self.repo.parent / (self.repo.name + '.json')
+        self.addCleanup(u.unlink)
+        u.write_text(json.dumps([{'underlag': underlag([delen(1, ['app.js'], mal='Visa postadress på sidan.')],
+                                                       projekt={})}]))
+        subprocess.run(['git', '-C', str(self.repo), 'add', '-A'], check=True)
+        ut = io.StringIO()
+        with contextlib.redirect_stdout(ut):
+            self.assertEqual(pp.main(['--underlag', str(u), '--repo', str(self.repo)]), 0)
+        self.assertIn('## Stoppar bygget (1)', ut.getvalue())
+
+
+if __name__ == '__main__':
+    unittest.main()

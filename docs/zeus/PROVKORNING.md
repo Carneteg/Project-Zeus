@@ -1,0 +1,56 @@
+# Provkörning av byggplaner
+
+Tobias 2026-12-22, ordagrant: "Just att zeus stannar här igen, det måste vi kunna lösa tycker jag med simulering och
+testning".
+
+## Vad det är
+
+Spärrarna runt ett projektbygge slår till en i taget, ofta först när en order redan har kostat pengar. Provkörningen
+tar hela byggplanen och prövar varje del mot spärrarna på en gång, innan något byggs. Resultatet är en samlad lista.
+
+Verktyget **rapporterar bara**. Det är ingen spärr, skriver inget i G0 eller i projektrepot och gör inga modellanrop.
+Avslutskoden är 0 även när listan innehåller stopp. Att göra provkörningen till ett fast steg i kedjan är ny styrning
+och kräver Tobias undantag från frysningen.
+
+## Köra
+
+1. Skriv ut SELECT-satsen: `python3 -m scripts.provkor_plan --sql-plan <plan-id>`. För ett planförslag, även ett som
+   databasen nekade: `--sql-uppdrag <uppdrag-id>`.
+2. Kör den mot G0 och spara svaret som JSON **utanför repot**. Underlaget innehåller projektets plan, och det här
+   repot är publikt.
+3. Hämta projektrepots main och kör
+   `python3 -m scripts.provkor_plan --underlag u.json --repo <projektrepo> [--klara 1,2] [--json ut.json]`.
+
+`--klara` anger vilka delar som redan ligger i projektrepot. Utan flaggan används de som G0 redovisar som klara.
+Kravproven kräver `node`. K1 kräver Python-paketet `playwright==1.55.0` och `google-chrome`; saknas de står det i
+rapporten att K1 inte är prövad.
+
+## Vad som prövas
+
+| Källa | Hur |
+|---|---|
+| Planspärren (356), otillåtna sökvägar, byggbarhet (436), flöden (437) | Databasens egna funktioner i SELECT, plus planens form för alla delar på en gång |
+| Källkontrollen | Databasen för en sparad plan, repots filer för ett förslag |
+| Låsta kravprov (435) | Körs på riktigt mot projektrepot. Alla underkända kontroller visas, med vilken fil de läser |
+| K1 (`scripts/publiceringsgrind.py`) | Körs på riktigt mot projektrepot |
+| Ägaruppgifter | Företagsnamn, adress och kontaktväg som en del ska visa men som saknas i ordern och repot |
+| Publicering | Filer som `.vercelignore` utesluter, och adresser utan filändelse när `cleanUrls` saknas |
+| Kravtäckning | Krav i produktförslaget som inte finns i någon del |
+
+| Nivå | Betydelse |
+|---|---|
+| stopp | En spärr eller byggaren säger nej |
+| slut | Delen kan byggas, men projektet blir inte klart eller sidan fungerar inte |
+| risk | Har stoppat förut, eller går inte att avgöra i förväg |
+| info | Bör vara känt |
+
+## Vad den inte ser
+
+- Kod som inte är skriven än. Provkörningen vet vilka filer en del får ändra, inte om ändringen blir bra.
+- Kravprov som ännu inte finns. De skrivs när ordern byggs, så bara redan låsta prov kan köras.
+- Tillfälliga fel: modellanrop, GitHub, Vercel, tak och kö.
+- Reglerna för ägaruppgifter och saknad kod letar efter ord i planen. De kan missa en annan formulering.
+- Planformens gränser är avskrivna från `zeus_byggplan_kontroll`. Ändras de där ska `planform` ändras här.
+
+Kravprovens kod kommer från projektrepot. Den körs bara om 435:s egen kontroll av tillåten kod godtar den, med nodes
+rättighetsspärr (läsa i projektrepot, inte skriva) och utan sessionens miljövariabler.
