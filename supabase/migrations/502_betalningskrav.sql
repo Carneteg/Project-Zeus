@@ -9,8 +9,8 @@ begin
   if md5(def) <> 'e4684e975dcee2511af4a8e9027466c7' then
     raise exception '502 kräver provkraven efter 445';
   end if;
-  execute replace(def, $a$\mbetalning|\mbetala\M$a$, $b$\mbetalning(?!svilja\M|skostnader\M)|\mbetala\M$b$);
-  if md5(pg_get_functiondef(fn)) <> '94cb469ac4391a79d1427ada73592e77' then
+  execute replace(def, $a$\mbetalning|\mbetala\M$a$, $b$\mbetalning(?!s(?:vilja(?:n)?|kostnad(?:en|er(?:na)?)?)s?\M)|\mbetala\M$b$);
+  if md5(pg_get_functiondef(fn)) <> 'ed3307ddaf6cccace60b9563be514add' then
     raise exception '502 fick inte den förväntade definitionen';
   end if;
 end $install$;
@@ -29,6 +29,9 @@ language sql stable set search_path = public, pg_temp as $test$
   from (values
     ('Verifiera betalningsvilja', false),
     ('Räkna bort drift- och BETALNINGSKOSTNADER.', false),
+    ('Betalningsviljan, betalningskostnad, betalningskostnaden och betalningskostnaderna', false),
+    ('Betalningsviljas, betalningsviljans, betalningskostnads, betalningskostnadens, betalningskostnaders och BETALNINGSKOSTNADERNAS effekter.', false),
+    ('Betalningskostnadsflöde', true),
     ('Betalningsvilja och betalning', true),
     ('Visa betalningskostnader och en betalningslänk', true),
     ('Betala här', true),

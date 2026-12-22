@@ -16,7 +16,7 @@ class Betalningskrav(unittest.TestCase):
         self.assertIn(f"md5(pg_get_functiondef(fn)) <> '{fore}'", DOWN)
         gammal, ny = re.search(r"replace\(def, (\$a\$.*?\$a\$), (\$b\$.*?\$b\$)\)", UP).groups()
         self.assertIn(f"replace(def, {ny}, {gammal})", DOWN)
-        self.assertEqual(ny[3:-3].replace(r"(?!svilja\M|skostnader\M)", ""), gammal[3:-3])
+        self.assertEqual(ny[3:-3].replace(r"(?!s(?:vilja(?:n)?|kostnad(?:en|er(?:na)?)?)s?\M)", ""), gammal[3:-3])
 
     def test_ingen_andring_av_data_eller_api(self):
         self.assertNotRegex(UP.lower(), r"\b(insert|update|delete|grant|truncate|alter|drop)\b")
