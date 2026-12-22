@@ -22,7 +22,6 @@ import re
 import subprocess
 import sys
 import tempfile
-from urllib.parse import quote
 
 ROT = Path(__file__).resolve().parents[1]
 if str(ROT) not in sys.path:
@@ -232,7 +231,7 @@ def lankar_ut(repo):
 
 
 def kor_kravprov(repo, kid):
-    """{'rott', 'lasta', 'saknas', 'fel': [{'vad', 'kallor'}]}, eller None när provet inte får eller kan köras.
+    """{'rott', 'fangar', 'lasta', 'saknas', 'fel': [{'vad', 'kallor'}]}, eller None när provet inte får eller kan köras.
 
     Första körningen ger domen, med kedjans egen regel (kpm.gron) och läsobservation (kpm.LASPROV). Ett rött prov körs
     en gång till med SPANA, som bara förklarar vad som är rött och aldrig ändrar domen."""
@@ -258,6 +257,8 @@ def kor_kravprov(repo, kid):
         rader = re.findall(r'^PROVKOR (\{.*\})$', kor(SPANA).stdout, re.MULTILINE)
     except (OSError, subprocess.TimeoutExpired):
         return None
+    svar['fangar'] = bool(re.search(r'\b(try|catch|throws|doesNotThrow|rejects|doesNotReject)\b',
+                                    p.read_text(encoding='utf-8')))
     if 'ZEUS474 start' not in svar['saknas']:  # node kom aldrig i gång med provet
         return None
     if len(rader) == 1:
@@ -311,13 +312,14 @@ def kravprov(r, u, delar, kvar, repo):
         if d['nr'] not in kvar:
             continue
         # Ett klart-när som "Kravproven K1 och K3 går igenom" kräver proven även när regeln inte räknar dem till ordern.
-        namnda = {k for rad in lista(d, 'klart_nar') if 'kravprov' in rad.lower() for k in re.findall(r'\bK[1-5]\b', rad)}
+        namnda = {k for rad in lista(d, 'klart_nar') if re.search(r'kravprov.*(går igenom|grön)', rad, re.I)
+                  and not re.search(r'\b(ingår|går) inte\b', rad) for k in re.findall(r'\bK[1-5]\b', rad)}
         for kid in sorted(namnda | set(i_del.get(d['nr'], []))):
             x = utfall.get(kid)
             if not x:
                 continue
             tidigare = [s for e in delar if e['nr'] in kvar and e['nr'] < d['nr'] for s in lista(e, 'sokvagar')]
-            stopp = olaslig(kid, x, lista(d, 'sokvagar') + tidigare)
+            stopp = olaslig(kid, x, lista(d, 'sokvagar') + tidigare) if kid in i_del.get(d['nr'], []) else None
             if stopp:
                 r.lagg('stopp', [d['nr']], 'kravprov (474)', stopp)
             if not x['rott']:
@@ -328,7 +330,8 @@ def kravprov(r, u, delar, kvar, repo):
                 if not kallor or any(far_andra(k, lista(d, 'sokvagar')) for k in kallor):
                     continue
                 (senare if any(far_andra(k, tidigare) for k in kallor) else hinder).append((f['vad'], kallor))
-            for niva, rader, slut in (('stopp', hinder, 'som delen inte får ändra'),
+            # Fångar provet själv fel kan en underkänd kontroll vara väntad. Då går det inte att säga stopp.
+            for niva, rader, slut in (('risk' if x['fangar'] else 'stopp', hinder, 'som delen inte får ändra'),
                                       ('risk', senare, 'som bara en tidigare del får ändra')):
                 if rader:
                     filer = sorted({k for _, ks in rader for k in ks})
@@ -462,8 +465,8 @@ UPPGIFTER = {
     'organisationsnummer': (r'organisationsnummer|org\.?nr', r'\b\d{6}-\d{4}\b'),
     'kontaktväg': (r'kontakt\.html|/kontakt\b|kontaktadress|kontaktmejl', r'[\w.+-]+@[\w-]+\.[a-z]{2,}'),
 }
-# "Ingen postadress hittas på" och "utan avsändare" är inget krav på uppgiften.
-NEKAD = re.compile(r'\b(ingen|inga|inget|utan|aldrig|hårdkodar)\b', re.I)
+# "Ingen postadress hittas på", "utan avsändare" och "avsändaren via miljövariabel" är inget krav på uppgiften i repot.
+NEKAD = re.compile(r'\b(ingen|inga|inget|inte|utan|aldrig|miljövariabeln?)\b', re.I)
 MILJO = re.compile(r'\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b')
 
 
@@ -475,7 +478,7 @@ def agaruppgifter(r, delar, kvar, repo, repofiler):
     for d in delar:
         if d['nr'] not in kvar:
             continue
-        t = '\n'.join(rad for rad in text(d).split('\n') if not NEKAD.search(rad))
+        t = '\n'.join(led for led in re.split(r'[\n,;]', text(d)) if not NEKAD.search(led))
         saknas = [namn for namn, (behov, finns) in UPPGIFTER.items()
                   if re.search(behov, t, re.I) and not re.search(finns, t) and not re.search(finns, repotext)]
         for niva, namn in (('stopp', [x for x in saknas if x != 'kontaktväg']),

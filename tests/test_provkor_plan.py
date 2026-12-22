@@ -101,11 +101,26 @@ class ProvkorPlan(unittest.TestCase):
         d = delen(1, ['app.js'], klart=['Ingen postadress hittas på', 'Sidan byggs utan avsändare'])
         self.assertEqual(self.fynd(self.kor(underlag([d])), 'stopp', 'ägaruppgifter'), [])
 
+    def test_nekat_led_doljer_inte_resten_av_raden(self):
+        d = delen(1, ['app.js'], klart=['Sidfoten visar företagsnamn och postadress, utan spårning'])
+        self.assertEqual(len(self.fynd(self.kor(underlag([d])), 'stopp', 'ägaruppgifter')), 1)
+
+    @unittest.skipUnless(shutil.which('node'), 'node saknas')
+    def test_prov_som_fangar_fel_ger_risk_inte_stopp(self):
+        for fanga in ("try { assert.match(docs, /deltagare/); } catch {}",
+                      "assert.throws(() => assert.match(docs, /deltagare/));"):
+            self.skriv_prov(innehall=PROV.replace('assert.match(docs, /deltagare/);', fanga))
+            ut = self.kor(underlag([delen(1, ['index.html'])], {1: ['K2']}))
+            self.assertEqual(self.fynd(ut, 'stopp', 'kravprov'), [], fanga)
+            self.assertTrue(any('/deltagare/' in f['text'] for f in self.fynd(ut, 'risk', 'kravprov')), fanga)
+
     @unittest.skipUnless(shutil.which('node'), 'node saknas')
     def test_kravprov_som_bara_namns_i_klart_nar(self):
         self.skriv_prov()
         d = delen(1, ['index.html'], klart=['Kravprovet K2 går igenom'])
         self.assertEqual(len(self.fynd(self.kor(underlag([d])), 'stopp', 'kravprov')), 1)
+        d = delen(1, ['index.html'], klart=['Kravprovet K2 ingår inte i den här delen'])
+        self.assertEqual(self.fynd(self.kor(underlag([d])), 'stopp', 'kravprov'), [])
 
     def test_avsandaradress_ur_miljon_ar_inget_foretagsnamn(self):
         d = delen(1, ['app.js'], klart=['Avsändaradressen läses från miljövariabeln LARM_AVSANDARE'])

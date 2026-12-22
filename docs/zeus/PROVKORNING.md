@@ -54,6 +54,7 @@ rapporten att K1 inte är prövad.
 - Kravprov som 441 har låst upp efter två stopp i samma del stoppar inte i kedjan, men kan stå som stopp här.
 - K1:s tålda fel räknas mot repots main, inte mot den publika sidan.
 - Ett kravprov som skriver filer eller läser utanför repot nekas här men inte alltid i kedjan. Det syns då som rött.
+- Ett kravprov som själv fångar fel (`try`, `assert.throws`) ger bara risk, eftersom en underkänd kontroll kan vara väntad.
 - Planformens gränser är avskrivna från `zeus_byggplan_kontroll`. Ändras de där ska `planform` ändras här.
 
 Kravprovens kod kommer från projektrepot. Den körs bara om 435:s egen kontroll av tillåten kod godtar den och repot
