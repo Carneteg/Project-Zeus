@@ -12,5 +12,5 @@
   "kraver_tobias": "Nej: teknisk rättning. Ingen migration, ingen drift av databasen.",
   "lage": "Byggd, väntar på granskning.",
   "gren": "claude/projektsida-visar-beslut",
-  "pr": null
+  "pr": 1718
 }
