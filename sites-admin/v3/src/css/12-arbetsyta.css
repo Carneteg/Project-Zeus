@@ -353,6 +353,12 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 @keyframes pr-ov-andas{0%,100%{opacity:1}50%{opacity:.55}}
 .pr-ov-talrad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .pr-ov-tal{display:grid;gap:4px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--yta) 70%,transparent);border:1px solid var(--ay-glas-kant)}
+.pr-ov-tal{font:inherit;color:inherit;text-align:left;cursor:pointer}
+.pr-ov-tal:hover,.pr-ov-tal:focus-visible{border-color:var(--ay-accent)}
+.pr-ov-tidslinje a{display:flex;flex-direction:column;gap:4px;min-height:44px;color:inherit;text-decoration:none;border-radius:8px}
+.pr-ov-tidslinje a:hover b,.pr-ov-tidslinje a:focus-visible b{color:var(--text);text-decoration:underline}
+.pr-ov-forslag{display:grid;gap:6px;padding:14px;border-radius:14px;border:1px solid var(--varning)}
+.pr-ov-forslag p{margin:0}
 .pr-ov-tal span{font-size:12px}
 .pr-ov-tal b{font-size:20px;font-weight:650;letter-spacing:-.3px;overflow-wrap:anywhere}
 .pr-ov-tva{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}

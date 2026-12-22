@@ -1,6 +1,7 @@
 // Kommandobryggan v3: projektsidans översikt (63c-projekt-oversikt.js, Tobias 2026-12-19 "likt PandaOS", steg 4).
 // Överst var projektet står (steg, läge, nästa steg, fyra tal), sedan arbete, beslut och det som händer. Okänt är okänt,
-// aldrig 0; listan över beslut svarar inte på något utan öppnar Beslut och pekar ut kortet.
+// aldrig 0. Besluten besvaras på sidan med samma kort och spärrar som i Beslut (Tobias 2026-12-22), och ett
+// produktförslag som väntar på svar räknas som ett beslut.
 // Körs från test-v3-projektsidor.cjs (require), så att kontrakt.yml inte behöver ändras.
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const html = fs.readFileSync(path.join(__dirname, 'v3/index.html'), 'utf8');
@@ -28,7 +29,7 @@ const ctx = { createClient: () => ({ auth: { getSession: async () => ({ data: { 
   window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: () => true, fetch: async () => ({ ok: false }),
   URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
 vm.createContext(ctx);
-vm.runInContext(kod + ';this.ov=prOversiktHtml;this.steg=prOvStegLage;this.lasArbete=prOvLasArbete;this.rita=ritaBeslut;'
+vm.runInContext(kod + ';this.ov=prOversiktHtml;this.steg=prOvStegLage;this.lasArbete=prOvLasArbete;this.lasForslag=prOvLasForslag;this.antal=prOvAntal;this.rita=ritaBeslut;'
   + 'this.satt=(rader,ga)=>{beslutRader=rader;beslutGaEfter=ga;beslutFilter="zeus";};this.lage=()=>({filter:beslutFilter,valt:beslutValt,efter:beslutGaEfter});', ctx);
 
 const P = '00000000-0000-4000-8000-000000000009', ANNAN = '00000000-0000-4000-8000-000000000010';
@@ -84,7 +85,7 @@ const nu = new Date().toISOString();
 
   // 3. Översikten: tal, okänt som okänt, escaping, beslut som länkar utan svarsknappar.
   const bes = { id: '11111111-1111-4111-8111-111111111111', kalla: 'agarbeslut', niva: 'projekt', project_id: P, projekt: 'Refraim', rubrik: 'Godkänn <plan>', skapad_at: nu, prioritet: 'normal' };
-  const o = { lr: lr(), farg: '#f0a24a', publicerad: false, besok: false, antal: 1, arbete: a, hand: [{ tid: nu, rubrik: 'Del 2 <startad>', aktor: 'zeus' }], verifierat: { fel: false, rad: null }, mina: [bes] };
+  const o = { pid: P, forslag: { vantar: null, fel: false }, lr: lr(), farg: '#f0a24a', publicerad: false, besok: false, antal: 1, arbete: a, hand: [{ tid: nu, rubrik: 'Del 2 <startad>', aktor: 'zeus' }], verifierat: { fel: false, rad: null }, mina: [bes] };
   const h = ctx.ov(o);
   assert.match(h, /Var projektet står/);
   assert.match(h, /class="pr-ov-status" data-lage="zeus_arbetar">Zeus arbetar</);
@@ -97,8 +98,41 @@ const nu = new Date().toISOString();
   assert.match(h, /Kundpanel &lt;b&gt;/); assert.doesNotMatch(h, /Kundpanel <b>/);
   assert.match(h, /Del 2 &lt;startad&gt;/);
   assert.match(h, /Godkänn &lt;plan&gt;/);
-  assert.match(h, new RegExp('href="#beslut" data-pr-beslut="' + bes.id + '"'));
-  assert.doesNotMatch(h, /data-svar=/, 'översikten svarar inte på beslut');
+  assert.match(h, new RegExp('<article class="beslut[^>]*data-id="' + bes.id + '"'), 'beslutskortet står på projektsidan');
+  assert.match(h, /data-svar="ja"[^]*data-svar="nej"/, 'Ja och Nej ges direkt på projektsidan');
+  // Steg och tal går att klicka på.
+  assert.match(h, new RegExp('<a href="#projekt/' + P + '/forslag">.*?<b>Plan</b>'));
+  assert.match(h, new RegExp('<a href="#projekt/' + P + '/styrning">.*?<b>Bygge</b>'));
+  for (const mal of ['prOvBeslut', 'prOvArbete', 'prOvHander']) {
+    assert.match(h, new RegExp('data-pr-hopp="' + mal + '"')); assert.match(h, new RegExp('id="' + mal + '"'));
+  }
+  assert.match(h, /data-pr-hopp="prMer"/);
+
+  // Kommunradar 2026-12-22: förslaget väntade på ägaren, men sidan sa "Inga beslut väntar" och "Zeus arbetar".
+  svar = { zeus_produktforslag: [
+    { id: 'f1', project_id: P, version: 1, status: 'ersatt', skapad_at: nu }, { id: 'f2', project_id: P, version: 2, status: 'forslag', skapad_at: nu },
+    { id: 'f3', project_id: ANNAN, version: 9, status: 'forslag', skapad_at: nu }] };
+  const forslag = await ctx.lasForslag(P);
+  assert.strictEqual(forslag.vantar.id, 'f2'); assert.strictEqual(forslag.fel, false);
+  assert.strictEqual(ctx.antal(0, forslag), 1);
+  assert.strictEqual(ctx.antal(null, forslag), null);
+  const fh = ctx.ov({ ...o, mina: [], antal: 1, forslag });
+  assert.match(fh, /data-lage="vantar_dig">Väntar på dig</);
+  assert.match(fh, /Nästa: <b>Du svarar på produktförslaget<\/b>/);
+  assert.match(fh, /<li data-lage="vantar" aria-current="step">.*?<b>Plan<\/b><small>Väntar på dig<\/small>/);
+  assert.match(fh, new RegExp('href="#projekt/' + P + '/forslag">Läs och svara'));
+  assert.doesNotMatch(fh, /Inga beslut väntar/);
+  svar.zeus_produktforslag.push({ id: 'f4', project_id: P, version: 3, status: 'godkand', skapad_at: nu });
+  assert.strictEqual((await ctx.lasForslag(P)).vantar, null, 'bara den senaste versionen väntar');
+  svar = { zeus_produktforslag: 'fel' };
+  const fel = await ctx.lasForslag(P);
+  assert.strictEqual(ctx.antal(0, fel), null, 'ett läsfel är okänt, aldrig 0');
+  assert.doesNotMatch(ctx.ov({ ...o, mina: [], antal: null, forslag: fel }), /Inga beslut väntar/);
+
+  // Samma händelse i rad blir en rad med antal.
+  const lika = ctx.ov({ ...o, hand: [1, 2, 3, 4].map(i => ({ tid: nu, rubrik: 'Projektet har inget nästa steg', aktor: i % 2 ? 'agaren' : 'stoppvakt' })).concat([{ tid: nu, rubrik: 'Annat', aktor: 'zeus' }]) });
+  assert.strictEqual(lika.split('Projektet har inget nästa steg').length, 2);
+  assert.match(lika, /4 gånger, senast /); assert.match(lika, /<b>Annat<\/b>/);
   const okand = ctx.ov({ ...o, antal: null, arbete: null, verifierat: { fel: true }, hand: [], mina: [], lr: null });
   assert.match(okand, /Beslut som väntar<\/span><b class="dampad">okänt<\/b>/);
   assert.match(okand, /Arbete pågår<\/span><b class="dampad">okänt<\/b>/);
@@ -129,8 +163,8 @@ const nu = new Date().toISOString();
 
   // 5. Källan: projektsidan bygger översikten och behåller det äldre underlaget under "Mer om projektet".
   const src = fs.readFileSync(path.join(__dirname, 'v3/src/js/63-projektsidor.js'), 'utf8');
-  assert.match(src, /prOversiktHtml\(\{lr,farg,publicerad,besok,antal,arbete,/);
-  assert.match(src, /<details class="pr-mer"><summary>Mer om projektet/);
+  assert.match(src, /prOversiktHtml\(\{pid:id,forslag,lr,farg,publicerad,besok,antal:antalAllt,arbete,/);
+  assert.match(src, /<details class="pr-mer" id="prMer"><summary>Mer om projektet/);
   assert.match(src, /hand:d\.hand\?\.fel\?null:handRader/, 'loggens läsfel når översikten som okänt');
   console.log('test-v3-projekt-oversikt: ok');
 })().catch(e => { console.error(e); process.exit(1); });

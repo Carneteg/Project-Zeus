@@ -3,14 +3,16 @@
 // projektet och det som händer. Allt ur källor som sidan redan får läsa: projektens läge (313), Växelns byggorder och
 // agent_tasks (samma kolumner som Zeus live), ägarbesluten och händelseloggen. Det äldre underlaget (team, projektläge,
 // kedja med beslutskort) ligger kvar oförändrat under "Mer om projektet". Okänt visas som okänt, aldrig som 0.
-// Översikten skriver inget: ett beslut öppnas i Beslut, där svaret ges med samma spärrar som förut (svaraBeslut).
+// Tobias 2026-12-22: "här borde jag kunna klicka på saker för att kunna gå vidare" och "jag vill inte behöva klicka mig in
+// i någon beslutskö … utan direkt fatta beslut där". Därför: beslutskorten står här med samma knappar och spärrar som i
+// Beslut (svaraBeslut), ett produktförslag som väntar på svar räknas som ett beslut, och steg och tal går att klicka på.
 const PR_OV_ORDER_STATUS=['planerad','byggs','granskas'];
 const PR_OV_ORDER_TEXT={planerad:'Planerad',byggs:'Byggs nu',granskas:'Granskas'};
 const PR_OV_TASK_STATUS=['pending','queued','claimed','running','waiting_approval'];
 const PR_OV_TASK_TEXT={pending:'I kö',queued:'I kö',claimed:'Startar',running:'Pågår',waiting_approval:'Väntar på godkännande'};
 const PR_OV_IGANG=new Set(['byggs','granskas','claimed','running']);
 const PR_OV_MAX=6;
-const PR_OV_AKTOR={zeus:'Zeus',claude:'Claude',codex:'Codex',agaren:'Du',tobias:'Du',vercel:'Vercel',github:'GitHub'};
+const PR_OV_AKTOR={zeus:'Zeus',claude:'Claude',codex:'Codex',agaren:'Du',tobias:'Du',stoppvakt:'Zeus vakt',vercel:'Vercel',github:'GitHub'};
 
 // Arbetet i projektet: byggorderns delar och uppdrag som inte är avslutade. Det som är igång läses för sig, så att köade
 // rader aldrig tränger undan det som pågår (granskning av #1677). En läsning som når taket gör talet till "minst".
@@ -44,6 +46,24 @@ async function prOvLasArbete(pid){
   vidTak:[oIgang,tIgang].some(d=>Array.isArray(d)&&d.length>=PR_OV_MAX)};
 }
 
+// Produktförslaget som väntar på ägarens svar: projektets senaste version, med status forslag. Den frågan finns inte i
+// beslutskön (433), så utan den här läsningen sa sidan "Inga beslut väntar" medan projektet stod still.
+// {vantar:null|rad, fel}: ett läsfel är okänt, aldrig "inget väntar".
+async function prOvLasForslag(pid){
+ try{
+  const {data,error}=await sb.from('zeus_produktforslag').select('id,project_id,version,status,skapad_at')
+   .eq('project_id',pid).order('version',{ascending:false}).limit(1);
+  if(error)return {vantar:null,fel:!(typeof pfoSaknas==='function'&&pfoSaknas(error))};
+  if(!Array.isArray(data))return {vantar:null,fel:true};
+  const f=data[0];
+  return {vantar:f&&f.project_id===pid&&f.status==='forslag'&&Number.isInteger(f.version)?f:null,fel:false};
+ }catch{return {vantar:null,fel:true};}
+}
+// Antalet beslut på projektsidan: ägarbesluten och förslaget. Okänt om någon av dem är okänd.
+const prOvAntal=(antal,forslag)=>antal===null||antal===undefined||forslag?.fel?null:antal+(forslag?.vantar?1:0);
+// Vart varje steg leder.
+const PR_OV_STEG_SIDA={ide:'arbetsrum',baslinje:'arbetsrum',plan:'forslag',bygge:'styrning',publicerad:'drift',besok:'drift'};
+
 // Ett stegs läge på tidslinjen. Samma regler som kedjan (prKedjaLage) men "Zeus arbetar" heter det den är:
 // steget väntar bara på dig när läget säger det (vantar_dig, eller blockerad med dig som ansvarig).
 function prOvStegLage(i,lr,publicerad,besok){
@@ -55,8 +75,9 @@ const PR_OV_STEG_TEXT={klar:'Klar',vantar:'Väntar på dig',arbetar:'Zeus arbeta
 
 // Saknad eller oläsbar tid är okänd, inte "aldrig".
 const prOvSedan=t=>Number.isFinite(Date.parse(t))?ckSedanText(t):'okänd tid';
-function prOvTalHtml(etikett,varde,okand){
- return '<div class="pr-ov-tal"><span class="dampad">'+esc(etikett)+'</span><b'+(okand?' class="dampad"':'')+'>'+esc(varde)+'</b></div>';
+// mal: id för rutan på samma sida som talet leder till.
+function prOvTalHtml(etikett,varde,okand,mal){
+ return '<button type="button" class="pr-ov-tal" data-pr-hopp="'+esc(mal)+'"><span class="dampad">'+esc(etikett)+'</span><b'+(okand?' class="dampad"':'')+'>'+esc(varde)+'</b></button>';
 }
 function prOvVerifieratKort(v){
  if(!v||v.fel)return ['Kunde inte läsas',true];
@@ -64,33 +85,34 @@ function prOvVerifieratKort(v){
  return ['Levererad '+(tid(v.rad.klar_at)||''),false];
 }
 function prOvHeroHtml(o){
- const {lr,farg,publicerad,besok,antal,arbete,hand,verifierat}=o;
+ const {pid,lr,farg,publicerad,besok,antal,arbete,hand,verifierat,forslag}=o,vantar=forslag?.vantar||null;
  const kant=lageKant(lr);
- const status=kant?(LAGE_LAGEN[lr.lage]||['Okänt'])[0]:'Läget okänt';
- const nasta=kant&&typeof lr.nasta_steg==='string'&&lr.nasta_steg.trim()?lr.nasta_steg.trim():null;
+ const status=vantar?'Väntar på dig':kant?(LAGE_LAGEN[lr.lage]||['Okänt'])[0]:'Läget okänt';
+ const nasta=vantar?'Du svarar på produktförslaget':kant&&typeof lr.nasta_steg==='string'&&lr.nasta_steg.trim()?lr.nasta_steg.trim():null;
  let h='<section class="pr-ov-hero" aria-labelledby="prOvRubrik" style="--pr-farg:'+esc(farg)+'">'
   +'<div class="pr-ov-topp"><h2 id="prOvRubrik">Var projektet står</h2>'
-  +'<span class="pr-ov-status" data-lage="'+esc(kant?lr.lage:'okand')+'">'+esc(status)+'</span>'
+  +'<span class="pr-ov-status" data-lage="'+esc(vantar?'vantar_dig':kant?lr.lage:'okand')+'">'+esc(status)+'</span>'
   +'<span class="pr-ov-nasta dampad">Nästa: <b>'+esc(nasta||(kant?'inget planerat steg':'okänt'))+'</b></span></div>'
   +'<ol class="pr-ov-tidslinje" aria-label="Projektets steg">';
  PR_KEDJA.forEach((s,i)=>{
-  const l=prOvStegLage(i,lr,publicerad,besok);
+  const l=vantar&&s.id==='plan'?'vantar':prOvStegLage(i,lr,publicerad,besok);
+  const mal=UUID_RE.test(pid||'')?'#projekt/'+pid+'/'+PR_OV_STEG_SIDA[s.id]:'';
   h+='<li data-lage="'+l+'"'+(['vantar','arbetar','sparrad','pausad'].includes(l)?' aria-current="step"':'')+'>'
-   +'<span class="pr-ov-stapel" aria-hidden="true"></span><b>'+esc(s.etikett)+'</b><small>'+esc(PR_OV_STEG_TEXT[l]||'Senare')+'</small></li>';
+   +(mal?'<a href="'+esc(mal)+'">':'')+'<span class="pr-ov-stapel" aria-hidden="true"></span><b>'+esc(s.etikett)+'</b><small>'+esc(PR_OV_STEG_TEXT[l]||'Senare')+'</small>'+(mal?'</a>':'')+'</li>';
  });
  h+='</ol><div class="pr-ov-talrad">';
- h+=prOvTalHtml('Beslut som väntar',antal===null||antal===undefined?'okänt':String(antal),antal===null||antal===undefined);
+ h+=prOvTalHtml('Beslut som väntar',antal===null||antal===undefined?'okänt':String(antal),antal===null||antal===undefined,'prOvBeslut');
  const ig=arbete?arbete.rader.filter(r=>r.igang).length:null;
  const igOkant=arbete===null||(arbete.igangOkant&&!ig);
- h+=prOvTalHtml('Arbete pågår',igOkant?'okänt':((arbete.igangOkant||arbete.vidTak)?'minst ':'')+ig,igOkant);
+ h+=prOvTalHtml('Arbete pågår',igOkant?'okänt':((arbete.igangOkant||arbete.vidTak)?'minst ':'')+ig,igOkant,'prOvArbete');
  const [vt,vo]=prOvVerifieratKort(verifierat);
- h+=prOvTalHtml('Verifierad leverans',vt,vo);
+ h+=prOvTalHtml('Verifierad leverans',vt,vo,'prMer');
  const senast=hand?hand[0]:null;
- h+=prOvTalHtml('Senast hänt',hand===null?'okänt':(senast?prOvSedan(senast.tid||senast.skapad_at):'inget i loggen'),!senast);
+ h+=prOvTalHtml('Senast hänt',hand===null?'okänt':(senast?prOvSedan(senast.tid||senast.skapad_at):'inget i loggen'),!senast,'prOvHander');
  return h+'</div></section>';
 }
 function prOvArbeteHtml(arbete){
- let h='<section class="pr-ov-kort" aria-labelledby="prOvArbete"><h2 id="prOvArbete">Arbete i projektet</h2>';
+ let h='<section class="pr-ov-kort" aria-labelledby="prOvArbete"><h2 id="prOvArbete" tabindex="-1">Arbete i projektet</h2>';
  if(arbete===null)return h+'<p class="dampad" role="status">Arbetet kunde inte läsas, så det som pågår är okänt.</p></section>';
  if(!arbete.rader.length)h+='<p class="dampad">'+(arbete.ofullstandig?'Inget arbete i den del som gick att läsa.':'Inget arbete pågår just nu.')+'</p>';
  else h+='<ul class="pr-ov-lista">'+arbete.rader.slice(0,PR_OV_MAX).map(r=>
@@ -99,39 +121,50 @@ function prOvArbeteHtml(arbete){
  if(arbete.ofullstandig)h+='<p class="dampad">En av arbetskällorna kunde inte läsas, så listan kan vara ofullständig.</p>';
  return h+'</section>';
 }
-function prOvBeslutHtml(mina,antal){
- let h='<section class="pr-ov-kort" aria-labelledby="prOvBeslut"><h2 id="prOvBeslut">Beslut i projektet</h2>';
- if(!mina.length){
-  h+='<p class="dampad">'+(antal===null?'Ägarbesluten kunde inte klassas fullständigt.':'Inga beslut väntar.')+'</p>';
-  return h+(antal===null?'<p><a href="#beslut">Öppna Beslut →</a></p>':'')+'</section>';
+function prOvBeslutHtml(mina,antal,forslag,pid){
+ const f=forslag?.vantar||null;
+ let h='<section class="pr-ov-kort pr-ov-beslutsruta" aria-labelledby="prOvBeslut"><h2 id="prOvBeslut" tabindex="-1">Beslut i projektet</h2>';
+ if(f)h+='<div class="pr-ov-forslag"><p><b>Zeus har skrivit ett förslag på hur produkten ska bli.</b> Inget mer planeras i projektet förrän du har svarat.</p>'
+  +'<p class="dampad">Version '+esc(String(f.version))+(f.skapad_at?' · väntar sedan '+esc(tid(f.skapad_at)):'')+'</p>'
+  +'<p><a class="knapp-lank" href="#projekt/'+esc(pid)+'/forslag">Läs och svara →</a></p></div>';
+ if(forslag?.fel)h+='<p role="status">Produktförslaget kunde inte läsas, så det kan finnas ett beslut som inte syns här. <a href="#projekt/'+esc(pid)+'/forslag">Öppna Produktförslag →</a></p>';
+ if(mina.length)h+='<div class="beslut-lista">'+mina.map(beslutKort).join('')+'</div>';
+ if(antal===null&&!forslag?.fel)return h+'<p class="dampad">Ägarbesluten kunde inte klassas fullständigt.</p><p><a href="#beslut">Öppna Beslut →</a></p></section>';
+ return h+(f||mina.length||forslag?.fel?'':'<p class="dampad">Inga beslut väntar.</p>')+'</section>';
+}
+// Samma händelse flera gånger i rad blir en rad med antal. "Du" och vakten turas om om samma sak, så aktören jämförs inte.
+function prOvSlaIhop(hand){
+ const ut=[];
+ for(const x of hand){
+  const rubrik=String(x.rubrik||x.typ||'Händelse'),sist=ut[ut.length-1];
+  if(sist&&sist.rubrik===rubrik)sist.antal++;
+  else ut.push({x,rubrik,antal:1});
  }
- h+='<ul class="pr-ov-lista">'+mina.slice(0,PR_OV_MAX).map(r=>{
-  const k=beslutKlartext(r,(beslutVid.get(r.id)||{}).rad);
-  return '<li><a class="pr-ov-beslut" href="#beslut" data-pr-beslut="'+esc(r.id)+'"><b>'+esc(k.rubrik)+'</b>'
-   +'<small class="dampad">Väntar på dig'+(r.skapad_at?' sedan '+esc(tid(r.skapad_at)):'')+' · <span class="pr-ov-oppna">Öppna →</span></small></a></li>';
- }).join('')+'</ul>';
- if(mina.length>PR_OV_MAX)h+='<p class="dampad">och '+esc(String(mina.length-PR_OV_MAX))+' till i <a href="#beslut">Beslut</a>.</p>';
- return h+'</section>';
+ return ut;
 }
 function prOvHanderHtml(hand){
- let h='<section class="pr-ov-kort pr-ov-hander" aria-labelledby="prOvHander"><h2 id="prOvHander"><span class="pr-ov-live" aria-hidden="true"></span>Händer i projektet</h2>';
+ let h='<section class="pr-ov-kort pr-ov-hander" aria-labelledby="prOvHander"><h2 id="prOvHander" tabindex="-1"><span class="pr-ov-live" aria-hidden="true"></span>Händer i projektet</h2>';
  if(hand===null)return h+'<p class="dampad" role="status">Projektets logg kunde inte läsas, så det som händer är okänt.</p></section>';
- const rader=hand.slice(0,PR_OV_MAX);
+ const rader=prOvSlaIhop(hand).slice(0,PR_OV_MAX);
  if(!rader.length)return h+'<p class="dampad">Lugnt just nu. Inget i projektets logg.</p></section>';
- return h+'<ul class="pr-ov-lista">'+rader.map(x=>{
+ return h+'<ul class="pr-ov-lista">'+rader.map(({x,rubrik,antal})=>{
   const vem=Object.hasOwn(PR_OV_AKTOR,String(x.aktor||''))?PR_OV_AKTOR[x.aktor]:(String(x.aktor||'').trim()||'Zeus');
   return '<li><span class="pr-ov-initial" aria-hidden="true">'+esc(vem.slice(0,1).toUpperCase())+'</span>'
-   +'<span class="pr-ov-rad"><b>'+esc(x.rubrik||x.typ||'Händelse')+'</b><small class="dampad">'+esc(vem+' · '+prOvSedan(x.tid||x.skapad_at))+'</small></span></li>';
+   +'<span class="pr-ov-rad"><b>'+esc(rubrik)+'</b><small class="dampad">'+esc((antal>1?antal+' gånger, senast ':vem+' · ')+prOvSedan(x.tid||x.skapad_at))+'</small></span></li>';
  }).join('')+'</ul></section>';
 }
 function prOversiktHtml(o){
  return '<div class="pr-ov">'+prOvHeroHtml(o)
-  +'<div class="pr-ov-tva">'+prOvArbeteHtml(o.arbete)+prOvBeslutHtml(o.mina,o.antal)+'</div>'
-  +prOvHanderHtml(o.hand)+'</div>';
+  +prOvBeslutHtml(o.mina,o.antal,o.forslag,o.pid)
+  +'<div class="pr-ov-tva">'+prOvArbeteHtml(o.arbete)+prOvHanderHtml(o.hand)+'</div></div>';
 }
-// Ett beslut i listan öppnar Beslut och pekar ut kortet (gaTillBeslut i 41-beslut.js).
-// Bara ett vanligt klick (inte ny flik), och bara en gång: ritaBeslut nollställer, liksom ett läsfel i Beslut.
+// Ett tal i översikten går till rutan det gäller. Ligger den i det hopfällda underlaget fälls det ut.
 document.addEventListener('click',e=>{
- const a=e.target?.closest?.('[data-pr-beslut]');
- if(a&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&!e.button)beslutGaEfter=a.dataset.prBeslut;
+ const b=e.target?.closest?.('[data-pr-hopp]');
+ if(!b)return;
+ const mal=$(b.dataset.prHopp);
+ if(!mal)return;
+ if(mal.tagName==='DETAILS')mal.open=true;
+ mal.scrollIntoView?.({block:'start',behavior:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+ mal.focus?.({preventScroll:true});
 });

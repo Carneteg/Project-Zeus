@@ -339,7 +339,8 @@ async function svaraBeslut(kort,svar,stanna){
  const {error}=await sb.rpc('zeus_agarbeslut_svara',args);
  if(error){status.textContent=(stanna?'Projektet stannar efter denna del, men svaret sparades inte: ':'Svaret sparades inte: ')+String(error.message||'').replace(/^zeus_spärr:\s*/,'');slapp();return;}
  toast(stanna?'Ja sparat. Zeus verkställer och stannar efter denna del.':svar==='ja'?'Ja sparat. Zeus verkställer.':'Nej sparat.');
- await vyBeslut();
+ // Svaret kan ges direkt på projektsidan: stanna där och läs om den.
+ if(aktuellRutt?.id==='projektsida'&&typeof vyProjektsida==='function')await vyProjektsida(valtProjekt);else await vyBeslut();
 }
 document.addEventListener('click',e=>{
  const f=e.target.closest?.('[data-filter]');if(f){beslutFilter=f.dataset.filter;ritaBeslut();return;}

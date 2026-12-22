@@ -1,0 +1,16 @@
+{
+  "id": "claude-projektsida-beslut-20261222",
+  "vad": "Projektsidan visar ett produktförslag som väntar på ägaren, beslut besvaras direkt på sidan, steg och tal går att klicka på och upprepade händelser slås ihop.",
+  "kedjesteg": "K4",
+  "byggare": "claude",
+  "granskare": "fristående underagent på exakt head, och Codex",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "sites-admin/v3/src/js/63c-projekt-oversikt.js, sites-admin/v3/src/js/63-projektsidor.js, sites-admin/v3/src/js/41-beslut.js, sites-admin/v3/src/css/12-arbetsyta.css, sites-admin/v3/src/css/09-projekt-rail.css, sites-admin/v3/index.html, sites-admin/test-v3-projekt-oversikt.cjs, sites-admin/test-v3-projektsidor.cjs, docs/zeus/overlamning/claude-projektsida-beslut-20261222.md, docs/zeus/reservationer/uppdrag/claude-projektsida-beslut-20261222.json",
+  "klart": "Kommunradars sida säger att produktförslaget väntar på Tobias, och beslut kan besvaras där.",
+  "beroenden": "Inga.",
+  "kraver_tobias": "Nej: teknisk rättning. Ingen migration, ingen drift av databasen.",
+  "lage": "Byggd, väntar på granskning.",
+  "gren": "claude/projektsida-visar-beslut",
+  "pr": null
+}
