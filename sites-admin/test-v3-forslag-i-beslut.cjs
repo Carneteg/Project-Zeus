@@ -10,7 +10,7 @@ const F1 = U(1), F2 = U(2), P1 = U(11), P2 = U(12);
 const forslag = (o = {}) => ({ id: F1, project_id: P1, version: 2, status: 'forslag', vad: 'En sida om badvatten <b>', for_vem: 'Badgäster', krav: [{ text: 'Tre platser visas', matt: 'Räkna' }],
   kostnad_sek: 40, tid_dagar: 2, alternativ: [{ text: 'a' }], antaganden: [{ text: 'b' }], farskhet: 'Uppdateras varje dag', skapad_at: '2026-12-22T08:00:00Z', ...o });
 
-function setup({ tabeller = {}, fel = {}, svar, rpcFel = null, ja = true } = {}) {
+function setup({ tabeller = {}, fel = {}, svar, rpcFel = null, ja = true, grind = null } = {}) {
   const el = {}, lyss = {}, anrop = [], fragor = [];
   const data = { zeus_beslutsko: [], zeus_produktforslag: [forslag()], zeus_produktforslag_fraga: [],
     board_projects: [{ id: P1, name: 'Badkollen: hela namnet', status: 'aktiv', phase: 'Validering' }, { id: P2, name: 'Gammalt', status: 'dödad', phase: 'Avvecklat' }], ...tabeller };
@@ -18,14 +18,18 @@ function setup({ tabeller = {}, fel = {}, svar, rpcFel = null, ja = true } = {})
     q.then = (a, b) => Promise.resolve(fel[t] ? { data: null, error: fel[t] } : { data: data[t] || [], error: null }).then(a, b); return q; };
   const nod = () => ({ innerHTML: '', textContent: '', addEventListener() {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, querySelector: () => null, querySelectorAll: () => [] });
   const ctx = { createClient: () => ({ auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) }, from: fran,
-      rpc: async (n, a) => { if (n === 'zeus_produktforslag_svara') { anrop.push(a); return rpcFel ? { data: null, error: rpcFel } : { data: svar, error: null }; } return { data: null, error: { message: 'saknas' } }; } }),
+      rpc: async (n, a) => { if (n === 'zeus_produktforslag_svara') { anrop.push(a); await grind; return rpcFel ? { data: null, error: rpcFel } : { data: svar, error: null }; } return { data: null, error: { message: 'saknas' } }; } }),
     document: { getElementById: (id) => el[id] || (el[id] = nod()), addEventListener: (k, f) => (lyss[k] = lyss[k] || []).push(f), hidden: false, title: '', activeElement: null, body: { appendChild() {} }, createElement: nod },
     window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, clearTimeout() {}, confirm: (t) => { fragor.push(t); return ja; }, fetch: async () => ({ ok: false }),
     URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
   vm.runInContext(kod + ';this.vy=vyBeslut;this.rutt=r=>{aktuellRutt=r;};this.svara=fibSvara;this.rader=()=>beslutRader;this.gissa=vantarKoAtgard;this.hinder=pfoGodkannHinder;', ctx);
   ctx.rutt({ id: 'beslut' });
-  return { ctx, el, anrop, fragor, lyss, h: () => el.vy.innerHTML };
+  // Korten på sidan: beskedet och knapparna uppdateras på plats, så vyn får inte ritas om.
+  const st = { textContent: '' }, kn = { disabled: false }; let ritat = 0, inne = '';
+  ctx.document.getElementById('vy').querySelectorAll = (q) => (q.includes('data-fib-status') ? [st] : q.includes('data-fib-svar') ? [kn] : []);
+  Object.defineProperty(el.vy, 'innerHTML', { get: () => inne, set: (v) => { inne = v; ritat++; } });
+  return { ctx, el, anrop, fragor, lyss, st, kn, ritat: () => ritat, h: () => inne };
 }
 const status = {}, form = (id, text) => { status.textContent = ''; return { dataset: { fibForslag: id }, querySelector: (s) => s === 'textarea' ? { value: text } : status, querySelectorAll: () => [] }; };
 
@@ -66,14 +70,15 @@ const status = {}, form = (id, text) => { status.textContent = ''; return { data
   assert.equal(await s.ctx.svara(form(F1, ''), 'godkann'), true);
   assert.deepEqual(JSON.parse(JSON.stringify(s.anrop)), [{ p_forslag: F1, p_svar: 'godkann', p_kommentar: null }]); assert(s.fragor[0].includes('Badkollen'));
   s = setup({ svar: { forslag_id: F1, version: 2, status: 'andring' } }); await s.ctx.vy();
-  assert.equal(await s.ctx.svara(form(F1, 'ab'), 'andra'), false); assert.equal(s.anrop.length, 0); assert(s.h().includes('minst 3 tecken'));
+  assert.equal(await s.ctx.svara(form(F1, 'ab'), 'andra'), false); assert.equal(s.anrop.length, 0); assert(s.st.textContent.includes('minst 3 tecken')); assert.equal(s.ritat(), 1, 'andra kort rörs inte');
   assert.equal(await s.ctx.svara(form(F1, ' Lägg till karta '), 'andra'), true); assert.equal(s.anrop[0].p_kommentar, 'Lägg till karta');
   assert.equal(await s.ctx.svara(form(F2, ''), 'nej'), false); assert.equal(await s.ctx.svara(form(F1, ''), 'radera'), false);
   s = setup({ ja: false }); await s.ctx.vy(); assert.equal(await s.ctx.svara(form(F1, ''), 'nej'), false); assert.equal(s.anrop.length, 0);
   // Databasens nej står kvar på kortet också när vyn ritas om medan svaret pågår, och knapparna går att använda igen.
-  s = setup({ rpcFel: { message: 'zeus_spärr: förslaget är redan <b>besvarat' } }); await s.ctx.vy();
-  const vantar = s.ctx.svara(form(F1, ''), 'nej'); assert(s.h().includes('Sparar…') && /data-fib-svar="nej" disabled/.test(s.h()));
-  await s.ctx.vy(); assert.equal(await vantar, false);
+  let slapp; s = setup({ grind: new Promise((k) => { slapp = k; }), rpcFel: { message: 'zeus_spärr: förslaget är redan <b>besvarat' } }); await s.ctx.vy();
+  const vantar = s.ctx.svara(form(F1, ''), 'nej'); assert(s.st.textContent === 'Sparar…' && s.kn.disabled && s.ritat() === 1);
+  await s.ctx.vy(); assert(s.h().includes('Sparar…') && /data-fib-svar="nej" disabled/.test(s.h())); slapp(); assert.equal(await vantar, false);
+  assert(s.st.textContent.includes('förslaget är redan') && !s.kn.disabled && s.ritat() === 2); await s.ctx.vy();
   assert(s.h().includes('förslaget är redan &lt;b&gt;besvarat') && !/data-fib-svar="nej" disabled/.test(s.h())); await s.ctx.vy(); assert(s.h().includes('förslaget är redan'));
   assert.equal(await s.ctx.svara(form(F1, ''), 'nej'), false); assert.equal(s.anrop.length, 2);
   // En obesvarad fråga syns också utan förslag, och då står det inte att inget väntar. Avvecklade projekt räknas inte.

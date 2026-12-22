@@ -42,9 +42,9 @@ function fibKo(ko,d){
   belopp_sek:f.kostnad_sek??null,skapad_at:f.skapad_at,svar:'zeus_produktforslag_svara'})));
 }
 const fibFelHtml=()=>fibData.fel?'<p role="alert">Produktförslagen kunde inte läsas, så det kan finnas ett beslut som inte syns här. Uppdatera sidan.</p>':'';
-// Zeus frågor om produkten (431) besvaras på förslagets sida. Projektet planeras inte vidare förrän de är besvarade (466).
+// Zeus frågor om produkten (431) besvaras på förslagets sida. Frågorna plan466_N stoppar planeringen (466).
 const fibFragorHtml=()=>fibData.fragor.map(x=>'<p role="status" data-fib-fragor="'+esc(x.pid)+'"><b>'+esc(x.projekt.split(':')[0])+':</b> Zeus har '+(x.antal===1?'en fråga':esc(String(x.antal))+' frågor')
- +' till dig och planerar inte vidare utan svar. <a href="#projekt/'+esc(x.pid)+'/forslag">Svara →</a></p>').join('');
+ +' till dig och kan vänta med planeringen tills du har svarat. <a href="#projekt/'+esc(x.pid)+'/forslag">Svara →</a></p>').join('');
 function fibKropp(r){
  const lank=UUID_RE.test(r.project_id||'')?'#projekt/'+r.project_id+'/forslag':'#portfolj',x=fibData.poster.get(r.id);
  if(!x)return '<p class="dampad">Hela förslaget kunde inte läsas här. Läs och svara på förslagets egen sida.</p><div class="rad"><a class="knapp-lank" href="'+esc(lank)+'">Läs och svara →</a></div>';
@@ -62,9 +62,16 @@ function fibKropp(r){
   +'<button type="button" data-fib-svar="andra"'+av+'>Ändra</button><button type="button" data-fib-svar="nej"'+av+'>Nej</button>'
   +'<span class="dampad" role="status" data-fib-status>'+esc(fibBesked.get(f.id)||'')+'</span></div></form>';
 }
+// Uppdaterar korten på plats. En hel omritning skulle tömma utkast och pågående svar på de andra korten.
+function fibVisa(id,text){
+ fibBesked.set(id,text);
+ const vy=document.getElementById('vy');
+ for(const s of vy.querySelectorAll('[data-fib-forslag="'+id+'"] [data-fib-status]'))s.textContent=text;
+ for(const b of vy.querySelectorAll('[data-fib-svar]'))b.disabled=fibUpptagen;
+}
 async function fibSvara(form,svar){
  const id=form.dataset.fibForslag,x=fibData.poster.get(id);
- const visa=t=>{fibBesked.set(id,t);if(aktuellRutt?.id==='beslut')ritaBeslut();};
+ const visa=t=>fibVisa(id,t);
  if(fibUpptagen||!x||!['godkann','andra','nej'].includes(svar))return false;
  const {f,projekt,obesvarade}=x,text=String(form.querySelector('textarea')?.value||'').trim(),namn=projekt.split(':')[0];
  if(svar==='godkann'&&pfoGodkannHinder(f,obesvarade)){visa(pfoGodkannHinder(f,obesvarade));return false;}

@@ -72,8 +72,8 @@ function pfoGodkannHinder(f,obesvarade){
   return 'Förslaget saknar underlag som numera krävs, så det går inte att godkänna. Välj Ändra och skriv "lägg till underlag", så gör Zeus en ny version.';
  return '';
 }
-// 466: projektet planeras inte vidare medan Zeus har en obesvarad fråga, så en ny version väntar också på svaret.
-const pfoAndraVantar=n=>n>0?' Zeus skriver den nya versionen först när du har svarat på '+(n===1?'frågan':'frågorna')+' i projektet.':'';
+// 466: frågorna plan466_N stoppar planeringen tills de är besvarade, och då väntar också en ny version.
+const pfoAndraVantar=n=>n>0?' Zeus kan vänta med den nya versionen tills du har svarat på '+(n===1?'frågan':'frågorna')+' i projektet.':'';
 // Vad som gäller när förslaget inte går att svara på, i stället för knapparna.
 // 433 kan godkänna en plan som följer förslaget utan att fråga, så texten lovar inget plankort. Ett tillägg (143) läses av
 // nästa planering, och då går planen till ägaren.

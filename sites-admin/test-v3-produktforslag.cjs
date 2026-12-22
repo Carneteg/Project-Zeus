@@ -34,7 +34,7 @@ module.exports=(async()=>{
  let x=setup();await vm.runInContext('vyProduktforslag',x.c)(pid);let h=x.vy.innerHTML;
  assert.match(h,/Samtal med Zeus/);assert.match(h,/Produktförslag version 2/);assert.match(h,/Ska sidan bara ha besökare nu/);
  assert.match(h,/1 ny notis/);assert.match(h,/data-pfo-last="alla"/);
- assert.match(h,/Svara på 1 fråga från Zeus innan du kan godkänna\. Väljer du Ändra: Zeus skriver den nya versionen först när du har svarat på frågan/);assert.doesNotMatch(h,/data-pfo-svar="godkann"/);assert.match(h,/data-pfo-svar="andra"/);
+ assert.match(h,/Svara på 1 fråga från Zeus innan du kan godkänna\. Väljer du Ändra: Zeus kan vänta med den nya versionen tills du har svarat på frågan/);assert.doesNotMatch(h,/data-pfo-svar="godkann"/);assert.match(h,/data-pfo-svar="andra"/);
  assert.match(h,/Ändrat sedan version 1/);assert.match(h,/Visa karta/);assert.match(h,/Visa vattenstånd/);
  // Byter ägaren projekt medan ett svar pågår ritas inte det gamla projektets förslag under det nya.
  {const y=setup();let slapp;y.c.sb.rpc=async(n,a)=>{y.calls.push([n,{...a}]);await new Promise(r=>slapp=r);return {data:{id:q1},error:null};};
