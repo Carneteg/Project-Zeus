@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Kräver 445 (i drift). Skiljer två analysord från ett krav på betalning i zeus_order_provkrav_400. Inga projektrader, kvitton, betalningar eller behörigheter ändras. Självtest zeus_selftest_betalningskrav_502 8/8. Återställ före 445 med supabase/rollback/502_betalningskrav.sql."
+}

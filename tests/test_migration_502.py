@@ -1,0 +1,25 @@
+"""Kontrollera att 502 är en avgränsad, reversibel ändring av 400 efter 445."""
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+NAME = "502_betalningskrav.sql"
+UP = (ROOT / "supabase/migrations" / NAME).read_text(encoding="utf-8")
+DOWN = (ROOT / "supabase/rollback" / NAME).read_text(encoding="utf-8")
+
+
+class Betalningskrav(unittest.TestCase):
+    def test_samma_ankare_i_bada_riktningarna(self):
+        fore, efter = re.findall(r"md5\([^\n]+? <> '([0-9a-f]{32})'", UP)
+        self.assertIn(f"md5(def) = '{efter}'", DOWN)
+        self.assertIn(f"md5(pg_get_functiondef(fn)) <> '{fore}'", DOWN)
+        gammal, ny = re.search(r"replace\(def, (\$a\$.*?\$a\$), (\$b\$.*?\$b\$)\)", UP).groups()
+        self.assertIn(f"replace(def, {ny}, {gammal})", DOWN)
+        self.assertEqual(ny[3:-3].replace(r"(?!svilja\M|skostnader\M)", ""), gammal[3:-3])
+
+    def test_ingen_andring_av_data_eller_api(self):
+        self.assertNotRegex(UP.lower(), r"\b(insert|update|delete|grant|truncate|alter|drop)\b")
+        self.assertIn("revoke all on function public.zeus_selftest_betalningskrav_502() "
+                      "from public, anon, authenticated, service_role;", UP)
+        self.assertIn("drop function if exists public.zeus_selftest_betalningskrav_502();", DOWN)
