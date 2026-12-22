@@ -70,6 +70,12 @@ begin
   if not exists (select 1 from zeus_agarbeslut b join fall497 f on b.bunt = 'overlamning476:' || f.id where f.namn = 'tre_rundor'
                   and b.status = 'vantar' and b.rubrik like 'Tre granskningar%') then raise exception '497 tre rundor vid installationen'; end if;
 
+  -- En PR med ett gammalt tidskort får ändå frågan om tre rundor.
+  update zeus_arende set senast_sedd_at = now() - interval '1 minute' where signatur = 'gammalt497';
+  perform zeus_overlamna_476('gammalt497', 'claude', 'Beslut behövs efter tre granskningsrundor', now(), null, null, now(), 4);
+  if (select count(*) from zeus_agarbeslut b join fall497 f on b.bunt = 'overlamning476:' || f.id where f.namn = 'gammal_overlamning'
+       and b.status = 'vantar' and b.rubrik like 'Tre granskningar%') <> 1 then raise exception '497 rundor efter gammalt tidskort'; end if;
+
   -- 2. Ägarfrågesvepet går igenom allt utan fel, frågar om nyckel, budget och konto och inget annat, och flyttar inget
   --    ärende fram och tillbaka när det körs om.
   perform zeus_utredning_agarfraga_svep_269();
@@ -149,6 +155,10 @@ begin
   select * into x from zeus_agarbeslut where bunt = 'overlamning476:merge:' || d;
   if x.status is distinct from 'vantar' or x.rubrik not like 'Lägg in en godkänd ändring%' or (select ansvarig from zeus_arende where id = d) <> 'agaren'
     then raise exception '497 ägarens merge'; end if;
+  perform zeus_utredning_svep();
+  if (select ansvarig from zeus_arende where id = d) <> 'agaren'
+    or exists (select 1 from zeus_arende a join zeus_agarbeslut b on b.bunt = 'overlamning476:' || a.id and b.status = 'vantar' where a.ansvarig <> 'agaren')
+    then raise exception '497 svepet tog en överlämning som väntar på ägaren'; end if;
   update zeus_agarbeslut set status = 'ja' where id = x.id;
   if not exists (select 1 from zeus_arende where id = d and ansvarig = 'claude' and nasta_atgard like '%kontrollera att den är inlagd%')
     then raise exception '497 svaret på ägarens merge'; end if;

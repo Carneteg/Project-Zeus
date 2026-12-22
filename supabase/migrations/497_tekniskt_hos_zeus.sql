@@ -344,7 +344,11 @@ begin
     (2, 'zeus_utredning_till_projektledare_426(uuid,text,text)', '732781e0734ed8a391ae90516231a967',
      $a$  -- Den tekniska reserven är redan satt: ärendet ligger hos Claude, inget kort.
 $a$,
-     $b$  -- 497: ett tekniskt ärende blir aldrig ett ägarkort. Står det redan hos en assistent ligger det kvar där.
+     $b$  -- 497: en överlämning hos ägaren väntar på 476:s eget kort och flyttas aldrig härifrån.
+  if a.ansvarig = 'agaren' and a.kalla = 'overlamning' then
+    return true;
+  end if;
+  -- 497: ett tekniskt ärende blir aldrig ett ägarkort. Står det redan hos en assistent ligger det kvar där.
   if a.ansvarig = 'agaren' or a.kalla not in ('stoppvakt', 'qa') then
     if a.ansvarig not in ('claude', 'codex') and (a.ansvarig <> 'agaren' or zeus_teknisk_kalla_497(a.kalla)) then
       perform zeus_teknisk_mottagare_497(a.id, 'utredningen löste inte felet');
@@ -438,15 +442,18 @@ $b$),
     (32, 'zeus_beslut_476(uuid)', '0f664c2240abb216eed6c99a5ab18a83',
      $a$    where id=ref and steg_476<3 and status in ('oppen','pagar');$a$,
      $b$    where id=ref and status in ('oppen','pagar')
-      and (steg_476<3 or not exists(select from zeus_agarnotis n where n.ref_id=ref and n.typ='overlamning'));$b$),
+      and (steg_476<3 or not exists(select from zeus_agarbeslut b where b.bunt='overlamning476:'||ref and b.rubrik like 'Tre granskningar%'));$b$),
     (15, 'zeus_notis_476(uuid,text,text)', '1bf99de9fcd995b3d5626c8f2e27fbd9',
      $a$declare tidigare text:=current_setting('zeus.produktforslag_fn',true); skapad boolean;$a$,
      $b$declare tidigare text:=current_setting('zeus.produktforslag_fn',true); skapad boolean; a zeus_arende; vad text;$b$),
     (16, 'zeus_notis_476(uuid,text,text)', '1bf99de9fcd995b3d5626c8f2e27fbd9',
-     $a$  if skapad and slag in ('om_vantar','overlamning') and not exists($a$,
+     $a$  if skapad and slag in ('om_vantar','overlamning') and not exists(
+    select from zeus_agarbeslut where bunt='overlamning476:'||ref) then$a$,
      $b$  select * into a from zeus_arende where id=ref;
   vad:=case when a.pr_nummer is not null then 'PR #'||a.pr_nummer else 'arbetet '||left(coalesce(a.signatur,ref::text),80) end;
-  if skapad and slag='overlamning' and not exists($b$),
+  -- Kortet avgör, inte notisen: en äldre tidsnotis får inte dölja frågan om tre rundor.
+  if slag='overlamning' and not exists(
+    select from zeus_agarbeslut where bunt='overlamning476:'||ref and rubrik like 'Tre granskningar%') then$b$),
     (17, 'zeus_notis_476(uuid,text,text)', '1bf99de9fcd995b3d5626c8f2e27fbd9',
      $a$'kategori','riktning','bunt','overlamning476:'||ref,'rubrik',titel,'forklaring','Ärende '||ref,
       'rekommendation','Prioritera manuell uppföljning.','risk','Arbetet står still.',
