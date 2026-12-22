@@ -140,7 +140,7 @@ def innehall(sida, krav, bas, las, kallor=()):
         if u.netloc in ('buy.stripe.com', 'checkout.stripe.com') or re.search(
                 r'avregistrera|unsubscribe|checkout|betal', u.path, re.I):
             # Ett GET får inte avregistrera, inleda köp eller skapa en session. Undantag: exakt den betallänk som Zeus
-            # eget verktyg har skapat och sparat för projektet (egna_betallankar, läst ur G0 av cloud/projektpr.py).
+            # eget verktyg har skapat och sparat för projektet (egna_betallankar, läst ur G0 av byggkedjan och projektslutet).
             # Den skapas under bygget och kan därför inte stå i ägarens lista i förväg.
             egen = u.netloc == 'buy.stripe.com' and lank in krav.get('egna_betallankar', [])
             if not egen and krav.get('lankar', {}).get(lank) != krav.get('avsandare'):

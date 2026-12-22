@@ -30,12 +30,15 @@ class K1Db(KvittoDb):
 
     def rpc(self, name, args):
         if name == 'zeus_publiceringskrav_466':
-            return {'projektklass': 'prov'}
+            return {'projektklass': 'prov', 'projekt': 'p1'}
         if name == 'zeus_publiceringskvitto_466':
             self.rpcs.append((name, args))
             self.kv['publiceringsgrind'] = args['p_kvitto']
             return None
         return super().rpc(name, args)
+
+    def egna_betallankar(self, projekt):
+        return [f'https://buy.stripe.com/{projekt}']
 
 
 def resultat(fel):
@@ -191,6 +194,9 @@ class NyaFel(unittest.TestCase):
         with mock.patch.dict('os.environ', {'ZEUS_AVSANDARE': 'a'}, clear=True):
             krav = k1.strategi('elpriskollen')
             annat = k1.strategi('vatten')
+        with mock.patch.dict('os.environ', {'ZEUS_AVSANDARE': 'a', 'ZEUS_STRATEGIER_JSON': json.dumps(
+                {'vatten': {'kallankar': {'https://evil.se/': namn}}})}, clear=True):
+            self.assertEqual(k1.strategi('vatten')['kallankar'], {})  # listan finns bara i koden
 
         def fel(lank, register=kallor, regler=krav, svar=200):
             sida = {'html': '', 'text': '', 'avsandare': 'a', 'epost': False, 'integritet': True,
@@ -212,6 +218,8 @@ class NyaFel(unittest.TestCase):
         self.assertEqual(fel(kalla, []), {'extern länk'})
         self.assertEqual(fel(kalla, [{'kalla': 'Annan'}, {'kalla': None}, {'kalla': [namn]}, {}]), {'extern länk'})
         self.assertEqual(fel(kalla, regler=annat), {'extern länk'})
+        # Står länken i ägarens lista gäller den regeln, med rätt ägare.
+        self.assertEqual(fel(kalla, regler=krav | {'lankar': {kalla: 'annan'}}), {'länkens ägare eller svar'})
 
     def test_egna_betallankar_lases_bara_for_projektet(self):
         fragor = []
@@ -317,8 +325,10 @@ class FöreMerge(unittest.TestCase):
         db.besok = True
         self.prov = pris_prov()
         anrop = []
+        self.krav = []
 
         def granska(bas, krav, katalog, *, rot=None, get=None):
+            self.krav.append(krav)
             anrop.append('byggd' if rot else 'publik')
             return resultat(byggd if rot else publik)
         granskare = FakeVaxel([[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
@@ -346,6 +356,12 @@ class FöreMerge(unittest.TestCase):
         self.assertEqual(res['publicering']['kvitto']['saknas'], ['publiceringsgrind'])
         kv = self.anrop(db, 'zeus_publiceringskvitto_466')[0]['p_kvitto']
         self.assertEqual(kv['byggd']['fore'], sorted(PAKET))
+
+    def test_projektets_egna_betallankar_nar_varje_provning(self):
+        # Både före merge och på den publika sidan efteråt; annars stoppas projektets egen betallänk.
+        _, _, anrop = self.kor_k1(PAKET, PAKET)
+        self.assertEqual([k.get('egna_betallankar') for k in self.krav],
+                         [['https://buy.stripe.com/p1']] * len(anrop))
 
     def test_del_med_nytt_k1_fel_stoppas_fore_merge(self):
         res, db, anrop = self.kor_k1(PAKET + ['säkerhetsheaders'], PAKET)
