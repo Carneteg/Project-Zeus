@@ -86,6 +86,7 @@ begin
                             'kvar_sek', case when f.kostnad_sek is null then null else greatest(f.kostnad_sek - v_anvant, 0) end,
                             'besvarad_at', f.besvarad_at);
 end $ram500$;
+revoke all on function public.zeus_produktforslag_planram_433(uuid) from public, anon, authenticated, service_role;
 
 create function public.zeus_selftest_planregler_500()
 returns table(test text, ok boolean, detalj text)
