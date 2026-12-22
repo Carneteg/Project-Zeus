@@ -1190,6 +1190,10 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 vaxel_factory, granskarfamiljer, (order.get('bygg') or {}).get('leverantor'), order['sokvagar'])
             arbetsvagar.extend(krav.arbetsvagar())
             historik['kravprov_fore'] = krav.fore
+            order['kravprov_md'] = krav.ordertext()
+            # ORDER.md i arbetskopian, PR-texten och byggarens meddelande säger samma sak om delens krav.
+            ordertext = pb.order_md(order)
+            (wt / pb.ORDERFIL).write_text(ordertext, encoding='utf-8')
     # H2: i projektvägen kör klar först npm test och orderns kravprov; rött nekar klar några gånger med utskriften.
     provkontroll = None
     if imp is None and automerge:
