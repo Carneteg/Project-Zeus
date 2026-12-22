@@ -126,12 +126,53 @@ begin
   end loop;
 end $$;
 
+-- 5b. Granskningen av #1723: ägarens egen merge, tre rundor efter ett tidsbyte, budget på ett molnkvitto, en assistent
+--     som lägger ett skäl på ägaren, och budgetkortets nej.
+do $$
+declare d uuid; v uuid; u uuid; x zeus_agarbeslut;
+begin
+  d := zeus_overlamna_476('pr:990001','claude','Invänta Tobias merge av DRIFT_JA',now()-interval '25 hours','claude/x497',990001,now()-interval '49 hours',1);
+  select * into x from zeus_agarbeslut where bunt = 'overlamning476:' || d;
+  if x.status is distinct from 'vantar' or x.rubrik not like 'Lägg in en godkänd ändring%' or (select ansvarig from zeus_arende where id = d) <> 'agaren'
+    then raise exception '497 ägarens merge'; end if;
+  update zeus_agarbeslut set status = 'ja' where id = x.id;
+  if not exists (select 1 from zeus_arende where id = d and ansvarig = 'claude' and nasta_atgard like '%kontrollera att den är inlagd%')
+    then raise exception '497 svaret på ägarens merge'; end if;
+  perform zeus_overlamna_476('pr:990001','claude','Invänta Tobias merge av DRIFT_JA',now(),'claude/x497',990001,now(),1);
+  if (select ansvarig from zeus_arende where id = d) <> 'claude' then raise exception '497 besvarad merge gick tillbaka'; end if;
+
+  d := zeus_overlamna_476('pr:990002','claude','Följ upp PR',now()-interval '25 hours','claude/y497',990002,now()-interval '49 hours',1);
+  if exists (select 1 from zeus_agarbeslut where bunt = 'overlamning476:' || d) then raise exception '497 tid gav kort'; end if;
+  perform zeus_overlamna_476('pr:990002','claude','Beslut behövs efter tre granskningsrundor',now(),'claude/y497',990002,now(),4);
+  perform zeus_overlamna_476('pr:990002','claude','Beslut behövs efter tre granskningsrundor',now(),'claude/y497',990002,now(),4);
+  if (select count(*) from zeus_agarbeslut where bunt = 'overlamning476:' || d and rubrik like 'Tre granskningar%' and status = 'vantar') <> 1
+    or (select ansvarig from zeus_arende where id = d) <> 'agaren' then raise exception '497 tre rundor efter tidsbyte'; end if;
+
+  insert into zeus_arende(klass, kalla, signatur, rubrik, beskrivning, ansvarig, nasta_atgard)
+    values ('incident', 'moln_okvitterad', 'budget497', 'Molnkörning', 'prov', 'zeus', 'Utred') returning id into v;
+  insert into agent_tasks(goal, workspace_id) values ('Prov 497', (select id from zeus_workspaces where slug = 'zeus')) returning id into d;
+  insert into zeus_utredning(arende_id, forsok, task_id, leverantor, modell, tak_sek) values (v, 1, d, 'anthropic', 'prov', 1) returning id into u;
+  perform zeus_utredning_avsluta(u, 'klar', 'agaren', 'budget', 'Taket är nått.');
+  select * into x from zeus_agarbeslut where bunt = 'utredning269:' || v;
+  if x.status is distinct from 'vantar' or x.kategori <> 'budget_over_mandat' then raise exception '497 budget försvann'; end if;
+  update zeus_agarbeslut set status = 'nej' where id = x.id;
+  if not exists (select 1 from zeus_arende where id = v and ansvarig = 'claude' and nasta_atgard like '%Ägaren behåller taket%')
+    then raise exception '497 budgetens nej'; end if;
+
+  insert into zeus_arende(klass, kalla, signatur, rubrik, beskrivning, ansvarig, nasta_atgard)
+    values ('incident', 'stoppvakt', 'avtal497', 'Avtal', 'prov', 'claude', 'Utred') returning id into v;
+  perform zeus_arende_uppdatera(v, 'oppen', null, 'Behöver ägaren: godkänn avtalet med leverantören.', 'agaren');
+  perform zeus_utredning_agarfraga_svep_269();
+  if not exists (select 1 from zeus_agarbeslut where bunt = 'utredning269:' || v and status = 'vantar' and forklaring like '%godkänn avtalet%')
+    or (select ansvarig from zeus_arende where id = v) <> 'agaren' then raise exception '497 assistentens ägarskäl'; end if;
+end $$;
+
 -- 6. Mutationer: varje regel fälls av självtestet när den tas bort.
 do $$
 declare r record; src text;
 begin
   for r in select * from (values
-    ('zeus_teknisk_mottagare_497(uuid,text,text)', $a$then 'codex' else 'claude'$a$, $b$then 'claude' else 'claude'$b$, '1.%'),
+    ('zeus_teknisk_mottagare_497(uuid,text,text,text)', $a$then 'codex' else 'claude'$a$, $b$then 'claude' else 'claude'$b$, '1.%'),
     ('zeus_utredning_till_projektledare_426(uuid,text,text)', $a$(a.ansvarig = 'agaren' and zeus_agarens_skal_497(a))$a$, $b$a.ansvarig = 'agaren'$b$, '2.%'),
     ('zeus_agarkort_kontroll_497()', $a$new.kategori = 'nyckel'$a$, $b$new.kategori = 'annat'$b$, '3.%'),
     ('zeus_utredning_svar_497()', $a$v_till := zeus_teknisk_mottagare_497($a$, $b$v_till := 'claude'; perform concat($b$, '4.%'),

@@ -42,10 +42,11 @@ language sql immutable set search_path = public, pg_temp as $fn$
          ~* 'governance_escalation|\[GOVERNANCE_FLAG\]', false)
 $fn$;
 
--- Ärendet gäller något bara ägaren kan göra: en nyckel, ett konto eller budgeten.
+-- Ärendet gäller något bara ägaren kan göra: en nyckel, ett konto eller budgeten, eller något en assistent uttryckligen
+-- har lagt på ägaren med texten "Behöver ägaren: <vad och varför>". Modellernas utredningar skriver aldrig den formen.
 create function public.zeus_agarens_skal_497(a zeus_arende) returns boolean
 language sql immutable set search_path = public, pg_temp as $fn$
-  select coalesce(a.nasta_atgard ~ '^Behöver ägaren \((261|335), (budget|nyckel|konto)\)', false)
+  select coalesce(a.nasta_atgard ~ '^Behöver ägaren(: | \((261|335), (budget|nyckel|konto)\))', false)
 $fn$;
 
 -- Källor som bara gäller Zeus egen teknik. Ett ärende som någon har lagt på ägaren från en annan källa flyttas aldrig
@@ -60,7 +61,7 @@ language sql immutable set search_path = public, pg_temp as $fn$
 $fn$;
 
 -- Ger ett tekniskt ärende en ny mottagare med 475:s frist. Returnerar mottagaren, eller null om inget ändrades.
-create function public.zeus_teknisk_mottagare_497(p_arende uuid, p_skal text, p_atgard text default null) returns text
+create function public.zeus_teknisk_mottagare_497(p_arende uuid, p_skal text, p_atgard text default null, p_till text default null) returns text
 language plpgsql security definer set search_path = public, pg_temp as $fn$
 declare
   a zeus_arende;
@@ -71,7 +72,7 @@ begin
   if a.id is null or a.status not in ('oppen', 'pagar') then
     return null;
   end if;
-  v_till := case when a.ansvarig = 'claude' then 'codex' else 'claude' end;
+  v_till := coalesce(p_till, case when a.ansvarig = 'claude' then 'codex' else 'claude' end);
   v_atgard := coalesce(nullif(btrim(p_atgard), ''),
     case when a.nasta_atgard ~ '\(475\)\.$|^Invänta ägarbeslut$|^Behöver ägaren' then 'Utred orsaken, rätta den och stäng ärendet.'
          else regexp_replace(a.nasta_atgard, '^(Claude|Codex) \(497\): .*? \| ', '') end);
@@ -85,10 +86,15 @@ begin
   return v_till;
 end $fn$;
 
--- 476: en överlämning som bara har blivit gammal går till nästa mottagare, inte till ägaren.
+-- 476: en överlämning som bara har blivit gammal går till nästa mottagare. Väntar den på ägarens egen merge
+-- (scripts/inget_fastnar.py: "Invänta Tobias merge av DRIFT_JA") är den ägarens.
 create function public.zeus_overlamning_tid_497(p_arende uuid) returns void
 language plpgsql security definer set search_path = public, pg_temp as $fn$
 begin
+  if exists (select 1 from zeus_arende where id = p_arende and rubrik like 'Invänta Tobias%') then
+    perform zeus_beslut_476(p_arende);
+    return;
+  end if;
   update zeus_arende set steg_476 = 3, uppdaterad_at = now()
    where id = p_arende and steg_476 < 3 and status in ('oppen', 'pagar');
   if found then
@@ -120,6 +126,12 @@ language sql immutable set search_path = public, pg_temp as $fn$
   select 'svar497:' || md5(coalesce(p_projekt::text, '') || '|' || coalesce(p_bunt, '') || '|' || coalesce(p_rubrik, ''))
 $fn$;
 
+-- Ärendets id ur kortets bunt (utredning269:<id>, overlamning476:<id>).
+create function public.zeus_kort_arende_497(p_bunt text) returns uuid
+language sql immutable set search_path = public, pg_temp as $fn$
+  select substring(p_bunt from ':([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$')::uuid
+$fn$;
+
 -- Kortets sista kontroll före ägarens kö.
 create function public.zeus_agarkort_kontroll_497() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $fn$
@@ -142,7 +154,7 @@ begin
   if new.bunt like 'utredning269:%' then
     if new.kategori = 'budget_over_mandat' then
       new.rubrik := left('Budgeten räcker inte: ' || regexp_replace(new.rubrik, '^Utredning behöver ditt beslut: ', ''), 200);
-      new.forklaring := 'Zeus stoppade arbetet eftersom det gemensamma månadstaket är nått. Inget mer pengar används.';
+      new.forklaring := 'Zeus stoppade arbetet eftersom det gemensamma månadstaket är nått. Inga mer pengar används.';
       new.rekommendation := 'Nej – behåll taket och låt arbetet vänta. Vill du fortsätta nu: höj taket i Styrning först och svara sedan ja.';
       new.vid_ja := 'Zeus lägger ärendet hos Claude, som kör om arbetet inom det tak som gäller då. Svaret höjer inget tak.';
     elsif new.kategori = 'nyckel' then
@@ -158,18 +170,26 @@ begin
     elsif new.kategori = 'konto' then
       new.rekommendation := left(replace(new.rekommendation, ' Ett ja ändrar ingenting av sig självt.', '') || ' Svara ja när det är gjort.', 500);
       new.vid_ja := 'Zeus lägger ärendet hos Claude, som provar modellen igen och kör om det som stod still.';
+    elsif exists (select 1 from zeus_arende x where x.id = zeus_kort_arende_497(new.bunt) and x.nasta_atgard like 'Behöver ägaren: %') then
+      new.rubrik := left('Zeus behöver din hjälp: ' || regexp_replace(new.rubrik, '^Utredning behöver ditt beslut: ', ''), 200);
+      new.forklaring := (select left('Det här behöver du göra: ' || regexp_replace(x.nasta_atgard, '^Behöver ägaren: ', ''), 1000)
+                           from zeus_arende x where x.id = zeus_kort_arende_497(new.bunt));
+      new.rekommendation := 'Ja – gör det som står ovan och svara sedan ja. Svara nej om du inte vill.';
+      new.vid_ja := 'Zeus lägger ärendet hos Claude, som fortsätter arbetet.';
     else  -- 426 släpper bara fram ett kontoskäl (335) hit; skälet är databasens egen text, inte en modells
       new.rubrik := left('Kontot hos en AI-leverantör behöver dig: ' || regexp_replace(new.rubrik, '^Utredning behöver ditt beslut: ', ''), 200);
       new.forklaring := left('Zeus kom inte vidare: ' || coalesce((select regexp_replace(x.nasta_atgard, '^Behöver ägaren \(335, konto\): ', '') from zeus_arende x
-        where x.id::text = split_part(new.bunt, ':', 2) and x.nasta_atgard like 'Behöver ägaren (335, konto): %'),
+        where x.id = zeus_kort_arende_497(new.bunt) and x.nasta_atgard like 'Behöver ägaren (335, konto): %'),
         'ingen AI-modell kan väljas för arbetet.'), 1000);
       new.rekommendation := 'Ja – gör det som står ovan under Nycklar eller hos leverantören och svara sedan ja.';
       new.vid_ja := 'Zeus lägger ärendet hos Claude, som provar modellen igen och kör om det som stod still.';
     end if;
     if new.vid_ja like 'Zeus lägger ärendet hos Claude%' then
       new.risk := 'Ärendet och det som väntar på det står still. Resten av Zeus arbetar vidare.';
-      new.vid_nej := 'Zeus lägger ärendet hos Claude, som löser det utan din åtgärd eller stänger det. Du får inte frågan igen.';
-      new.alternativ := jsonb_build_array('Ja: jag har gjort det, kör om', 'Nej: lös det utan mig eller stäng');
+      new.vid_nej := case when new.kategori = 'budget_over_mandat'
+        then 'Taket ligger kvar. Ärendet ligger hos Claude, som kör om arbetet när en ny månad ger utrymme.'
+        else 'Zeus lägger ärendet hos Claude, som löser det utan din åtgärd eller stänger det. Du får inte frågan igen.' end;
+      new.alternativ := jsonb_build_array('Ja: jag har gjort det, kör om', case when new.kategori = 'budget_over_mandat' then 'Nej: behåll taket och vänta' else 'Nej: lös det utan mig eller stäng' end);
     end if;
   end if;
 
@@ -216,15 +236,20 @@ declare
   v_atgard text;
   v_till text;
 begin
-  select * into a from zeus_arende where id::text = split_part(new.bunt, ':', 2) for update;
+  select * into a from zeus_arende where id = zeus_kort_arende_497(new.bunt) for update;
   if a.id is null or a.status not in ('oppen', 'pagar') then
     update zeus_agarbeslut set status = 'verkstalld', verkstalld_at = now(),
            resultat = 'Ärendet var redan avslutat när du svarade; inget mer behövs.' where id = new.id;
     return null;
   end if;
-  if new.bunt like 'overlamning476:%' then
+  if new.bunt like 'overlamning476:%' and a.rubrik like 'Invänta Tobias%' then
+    v_atgard := case when new.status = 'ja' then 'Ägaren har lagt in ändringen: kontrollera att den är inlagd och stäng ärendet.'
+                     else 'Ägaren vill inte lägga in ändringen: stäng den och skriv varför.' end;
+  elsif new.bunt like 'overlamning476:%' then
     v_atgard := case when new.status = 'ja' then 'Ägaren sa ja till en sista granskningsrunda: rätta det granskaren underkände och be om granskning.'
                      else 'Ägaren sa nej till fler rundor: stäng ändringen och skriv varför.' end;
+  elsif new.status = 'nej' and new.kategori = 'budget_over_mandat' then
+    v_atgard := 'Ägaren behåller taket: kör om arbetet när en ny månad ger utrymme. Höj inget tak och fråga inte igen.';
   else
     v_atgard := case when new.status = 'ja' then 'Ägaren har gjort sin del: kontrollera kopplingen, saldot eller taket, kör om det som stod still och stäng ärendet.'
                      else 'Ägaren gör inget: lös ärendet utan nyckeln, pengarna eller kontot, eller stäng det med skäl. Fråga inte igen.' end;
@@ -232,7 +257,7 @@ begin
   if nullif(btrim(coalesce(new.kommentar, '')), '') is not null then
     v_atgard := v_atgard || ' Ägarens kommentar finns på frågan ' || new.id || '.';
   end if;
-  v_till := zeus_teknisk_mottagare_497(a.id, 'ägaren svarade ' || new.status, v_atgard);
+  v_till := zeus_teknisk_mottagare_497(a.id, 'ägaren svarade ' || new.status, v_atgard, 'claude');
   update zeus_agarbeslut set status = 'verkstalld', verkstalld_at = now(),
          resultat = 'Ärendet ligger nu hos ' || initcap(v_till) || '. ' || left(v_atgard, 500)
    where id = new.id;
@@ -316,7 +341,8 @@ $b$),
   end if;$a$,
      $b$    -- 497: granskarens stopp gäller tills det är rättat. En assistent rättar; ingen modell utreder eller avfärdar det.
     if new.ansvarig not in ('claude','codex') then new.ansvarig:='claude'; end if;
-  elsif new.status in ('oppen','pagar') and new.ansvarig='agaren' and new.kalla in ('moln_okvitterad','stillastaende_vakt') then
+  elsif new.status in ('oppen','pagar') and new.ansvarig='agaren' and new.kalla in ('moln_okvitterad','stillastaende_vakt')
+    and not zeus_agarens_skal_497(new) then
     new.ansvarig:=case when new.klass='info' then 'zeus' else 'claude' end;
   end if;$b$),
     (6, 'zeus_utredning_starta(uuid,text)', 'fb811a487db7cd7aaee111fe98709d74',
@@ -376,27 +402,39 @@ $b$),
         perform zeus_beslut_476(a.id);$a$,
      $b$      if a.ansvarig in ('om','agaren') or a.steg_476=2 then
         perform zeus_overlamning_tid_497(a.id);$b$),
+    -- Fler än tre rundor frågar även när överlämningen redan har bytt mottagare på tid.
+    (32, 'zeus_beslut_476(uuid)', '0f664c2240abb216eed6c99a5ab18a83',
+     $a$    where id=ref and steg_476<3 and status in ('oppen','pagar');$a$,
+     $b$    where id=ref and status in ('oppen','pagar')
+      and (steg_476<3 or not exists(select from zeus_agarnotis n where n.ref_id=ref and n.typ='overlamning'));$b$),
     (15, 'zeus_notis_476(uuid,text,text)', '1bf99de9fcd995b3d5626c8f2e27fbd9',
      $a$declare tidigare text:=current_setting('zeus.produktforslag_fn',true); skapad boolean;$a$,
-     $b$declare tidigare text:=current_setting('zeus.produktforslag_fn',true); skapad boolean; a zeus_arende; vad text;$b$),
+     $b$declare tidigare text:=current_setting('zeus.produktforslag_fn',true); skapad boolean; a zeus_arende; vad text; egen boolean;$b$),
     (16, 'zeus_notis_476(uuid,text,text)', '1bf99de9fcd995b3d5626c8f2e27fbd9',
      $a$  if skapad and slag in ('om_vantar','overlamning') and not exists($a$,
      $b$  select * into a from zeus_arende where id=ref;
   vad:=case when a.pr_nummer is not null then 'PR #'||a.pr_nummer else 'arbetet '||left(coalesce(a.signatur,ref::text),80) end;
+  egen:=coalesce(a.rubrik like 'Invänta Tobias%',false);
   if skapad and slag='overlamning' and not exists($b$),
     (17, 'zeus_notis_476(uuid,text,text)', '1bf99de9fcd995b3d5626c8f2e27fbd9',
      $a$'kategori','riktning','bunt','overlamning476:'||ref,'rubrik',titel,'forklaring','Ärende '||ref,
       'rekommendation','Prioritera manuell uppföljning.','risk','Arbetet står still.',
       'alternativ',jsonb_build_array('Prioritera uppföljning','Behåll stoppet'),
       'vid_ja','Följ upp manuellt.','vid_nej','Arbetet väntar.'));$a$,
-     $b$'kategori','riktning','bunt','overlamning476:'||ref,'rubrik','Tre granskningar utan godkännande: '||vad,
-      'forklaring','Granskaren har underkänt '||vad||' tre gånger. Din regel är att du då avgör om arbetet ska fortsätta.'
-        ||coalesce(' Skälen står i https://github.com/Carneteg/Project-Zeus/pull/'||a.pr_nummer,''),
-      'rekommendation','Ja – en sista runda. Säg nej om ändringen inte längre behövs.',
+     $b$'kategori','riktning','bunt','overlamning476:'||ref,
+      'rubrik',case when egen then 'Lägg in en godkänd ändring: '||vad else 'Tre granskningar utan godkännande: '||vad end,
+      'forklaring',case when egen then vad||' är granskad och godkänd, men bara du får lägga in den.'
+          ||coalesce(' Den finns på https://github.com/Carneteg/Project-Zeus/pull/'||a.pr_nummer,'')
+        else 'Granskaren har underkänt '||vad||' tre gånger. Din regel är att du då avgör om arbetet ska fortsätta.'
+          ||coalesce(' Skälen står i https://github.com/Carneteg/Project-Zeus/pull/'||a.pr_nummer,'') end,
+      'rekommendation',case when egen then 'Ja – lägg in ändringen på GitHub och svara sedan ja.'
+        else 'Ja – en sista runda. Säg nej om ändringen inte längre behövs.' end,
       'risk','Bara den här ändringen står still. Inget i drift påverkas.',
-      'alternativ',jsonb_build_array('Ja: en sista runda','Nej: stäng ändringen'),
-      'vid_ja','Zeus lägger arbetet hos en assistent som rättar det som underkändes och begär en sista granskning.',
-      'vid_nej','Zeus lägger arbetet hos en assistent som stänger ändringen och skriver varför.'));$b$),
+      'alternativ',case when egen then jsonb_build_array('Ja: jag har lagt in den','Nej: stäng ändringen')
+        else jsonb_build_array('Ja: en sista runda','Nej: stäng ändringen') end,
+      'vid_ja',case when egen then 'Zeus lägger arbetet hos Claude, som kontrollerar att ändringen är inlagd och stänger ärendet.'
+        else 'Zeus lägger arbetet hos Claude, som rättar det som underkändes och begär en sista granskning.' end,
+      'vid_nej','Zeus lägger arbetet hos Claude, som stänger ändringen och skriver varför.'));$b$),
     -- Självtesterna som krävde det gamla beteendet.
     (18, 'zeus_selftest_leveranskvittens_475()', '0bba99ef123c12187dea580bd838ab38',
      $a$    prov:=array_append(prov,(select count(*)=2 from zeus_arende where id in (b,c) and ansvarig='agaren')
@@ -472,10 +510,11 @@ end $patch497$;
 revoke all on function public.zeus_styrarende_497(zeus_arende) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_agarens_skal_497(zeus_arende) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_teknisk_kalla_497(text) from public, anon, authenticated, service_role;
-revoke all on function public.zeus_teknisk_mottagare_497(uuid,text,text) from public, anon, authenticated, service_role;
+revoke all on function public.zeus_teknisk_mottagare_497(uuid,text,text,text) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_overlamning_tid_497(uuid) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_nasta_steg_hinder_497(uuid) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_svar_signatur_497(uuid,text,text) from public, anon, authenticated, service_role;
+revoke all on function public.zeus_kort_arende_497(text) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_agarkort_kontroll_497() from public, anon, authenticated, service_role;
 revoke all on function public.zeus_utredning_svar_497() from public, anon, authenticated, service_role;
 revoke all on function public.zeus_svar_ej_verkstallt_497() from public, anon, authenticated, service_role;
@@ -492,7 +531,7 @@ begin
   for r in select a.* from zeus_arende a
             where a.ansvarig = 'agaren' and a.status in ('oppen', 'pagar') and a.klass <> 'info'
               and zeus_teknisk_kalla_497(a.kalla)
-              and not (a.nasta_atgard ~ '^Behöver ägaren \((261|335), (budget|nyckel|konto)\)')
+              and not zeus_agarens_skal_497(a)
               and not exists (select 1 from zeus_agarbeslut b where b.status = 'vantar'
                                 and b.bunt in ('utredning269:' || a.id, 'overlamning476:' || a.id))
             order by a.skapad_at, a.id
@@ -578,7 +617,7 @@ begin
   end;
   prov[8] := (select count(*) = 3 from pg_trigger t where t.tgrelid = 'public.zeus_agarbeslut'::regclass and t.tgenabled = 'O'
                 and t.tgname in ('zeus_agarbeslut_t_kort_497', 'zeus_utredning_svar_497', 'zeus_svar_ej_verkstallt_497'))
-             and (select count(*) = 14 from zeus_kalla_497)
+             and (select count(*) = 15 from zeus_kalla_497)
              and not exists (select 1 from zeus_kalla_497 q where md5(pg_get_functiondef(('public.' || q.fn)::regprocedure)) <> q.efter);
   prov[9] := not exists (select 1 from pg_proc p cross join unnest(array['anon', 'authenticated', 'service_role']) r
                           where p.pronamespace = 'public'::regnamespace and p.proname ~ '_497$' and has_function_privilege(r, p.oid, 'execute'))

@@ -3946,9 +3946,11 @@ function ktTyp(r,a){
  let m;
  // 497: databasens kort säger själv vad som har hänt, vad det påverkar, vad Zeus rekommenderar och vad ett ja startar.
  if(/^(utredning269|overlamning476):/.test(bunt)&&/^Zeus lägger (ärendet|arbetet) hos /.test(vj)){
-  const o=(a&&a._overlamning)||{},paverkan=kt(a&&a.risk),svar={rek:ktStada(rek),ja:ktStada(vj),nej:ktStada(vn)};
+  const o=(a&&a._overlamning)||{},paverkan=ktStada(kt(a&&a.risk)),svar={rek:ktStada(rek),ja:ktStada(vj),nej:ktStada(vn)};
   if(bunt.startsWith('overlamning476:')){
    const vad=o.titel?'”'+ktKortTitel(ktPrTitel(o.titel))+'”':'en ändring i Zeus';
+   if(/^Lägg in en godkänd ändring:/.test(kt(a&&a.rubrik)))return {typ:'overlamning',rubrik:'Lägg in en godkänd ändring: '+vad,
+    varfor:'Ändringen är granskad och godkänd, men bara du får lägga in den.'+(o.pr?' Den finns på GitHub (länken finns under Detaljer).':'')+(paverkan?' '+paverkan:''),...svar};
    return {typ:'overlamning',rubrik:'Granskaren har sagt nej tre gånger: '+vad,
     varfor:'Din regel är att du då avgör om arbetet ska fortsätta.'+(o.pr?' Skälen står på GitHub (länken finns under Detaljer).':'')+(paverkan?' '+paverkan:''),...svar};
   }

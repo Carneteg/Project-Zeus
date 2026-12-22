@@ -16,12 +16,12 @@ class TeknisktHosZeus497(unittest.TestCase):
         byten = re.findall(r"^    \(\d+, '(zeus_[a-z0-9_]+)\([^']*\)', '([^']+)',$", MIG, re.M)
         for namn, summa in byten:
             self.assertRegex(summa, r'^[0-9a-f]{32}$', namn)
-        self.assertEqual(len({n for n, _ in byten}), 14)
-        self.assertIn('count(*) = 14 from zeus_kalla_497', MIG)
+        self.assertEqual(len({n for n, _ in byten}), 15)
+        self.assertIn('count(*) = 15 from zeus_kalla_497', MIG)
 
     def test_varje_ny_funktion_ar_stangd_for_api_roller_och_tas_bort_vid_aterstallning(self):
         nya = re.findall(r'^create function public\.(zeus_[a-z0-9_]+)\(', MIG, re.M)
-        self.assertEqual(len(nya), 11)
+        self.assertEqual(len(nya), 12)
         for namn in nya:
             self.assertRegex(MIG, r'revoke all on function public\.' + namn + r'\([^\n]*from public, anon, authenticated, service_role;')
             self.assertIn('drop function if exists public.' + namn + '(', ATER)
@@ -37,7 +37,7 @@ class TeknisktHosZeus497(unittest.TestCase):
 
     def test_kortets_ja_som_visas_ar_det_svaret_gor(self):
         # Texten i Kommandobryggan känner igen databasens nya kort på samma inledning som svarets trigger verkställer.
-        for ja in re.findall(r"new\.vid_ja := '([^']+)'", MIG) + re.findall(r"'vid_ja','(Zeus[^']+)'", MIG):
+        for ja in re.findall(r"new\.vid_ja := '([^']+)'", MIG) + re.findall(r"(?:then|else) '(Zeus lägger arbetet[^']+)'", MIG):
             self.assertRegex(ja, r'^Zeus lägger (ärendet|arbetet) hos ')
         self.assertIn('/^Zeus lägger (ärendet|arbetet) hos /', KLARTEXT)
 
