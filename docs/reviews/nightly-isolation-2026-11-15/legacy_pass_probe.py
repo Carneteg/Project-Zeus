@@ -456,6 +456,9 @@ def main():
                 # zeus_projektens_lage, so 496 must not run before it. It does not touch the three legacy consumers
                 # measured here. It is tested on an X7 production-shaped base (tests/db/x7_lage.py, EFTER["496"]).
                 continue
+            if number == 500:
+                # 500 replaces 433's cost-frame function (433 is absent here); tests/db/produktforslag_433.sh covers it.
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path

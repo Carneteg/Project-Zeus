@@ -179,6 +179,23 @@ mutera m12 "               and y.status in ('godkand', 'sparrad')) then
     return v_info || jsonb_build_object('hinder', 'planen ersätter"
 echo '433 OK: tolv mutationer fälls av beteendet eller självtestet'
 
+# 500 ersätter 433:s ramfunktion och 185:s sökvägskontroll med källkontroll. Prova på samma kastbara bas efter 433.
+schema "$DB" >"$TMP/fore500.sql"
+inst "$DB" "$REPO/supabase/migrations/500_planregler.sql" '500 gick inte att installera'
+test "$(svit "$DB" zeus_selftest_planregler_500)" = 6/6 || fel '500: självtestet gav inte 6/6'
+test "$(svit "$DB" zeus_selftest_produktforslag_433)" = 7/7 || fel '500: 433 gav inte 7/7'
+inst "$DB" "$REPO/supabase/rollback/500_planregler.sql" '500 gick inte att återställa'
+schema "$DB" >"$TMP/efter500.sql"
+diff -q "$TMP/fore500.sql" "$TMP/efter500.sql" || fel '500: återställningen ändrade schemat'
+# Utan villkoret att ordern är godkänd fäller självtestet.
+m500="$TMP/m500.sql"
+sed "s/ and o.status = 'godkand'$//" "$REPO/supabase/migrations/500_planregler.sql" >"$m500"
+! grep -q "and o.status = 'godkand'$" "$m500" || fel '500: mutationen hittade inte raden'
+inst "$DB" "$m500" '500: mutationen gick inte att installera'
+test "$(svit "$DB" zeus_selftest_planregler_500)" != 6/6 || fel '500: mutationen fälldes inte av självtestet'
+inst "$DB" "$REPO/supabase/rollback/500_planregler.sql" '500 gick inte att återställa efter mutationen'
+echo '500 OK: självtest 6/6, 433 7/7, återställning och en mutation'
+
 # 448 kräver 433. Prova på samma kastbara bas efter 433:s egna prov.
 schema "$DB" >"$TMP/fore448.sql"
 inst "$DB" "$REPO/supabase/migrations/448_forslagsstopp.sql" '448 gick inte att installera'
