@@ -1364,6 +1364,41 @@
       "kalla": "Kanon 2026-12-01 punkt 4 i AGENTS.md: Tobias svar \"Ja, med grindar (Recommended)\" 2026-12-01 på alternativet \"Claude/Zeus mergar och driftar tekniska rättningar själv efter fristående GODKÄNN, grön CI och grön G0-simulering. Inget 03:00–03:45.\" (ordagrant i AGARBESLUT). 496 är en teknisk rättning av en motsägelse på projektkorten i Kommandobryggan: zeus_projektens_lage() räknade inte ägarens obesvarade frågor om produktförslaget (zeus_produktforslag_fraga) som väntande, så ett projekt med waiting_on_owner=true visades som att inget väntade. Exakt textbyte i funktionen (ingen data skrivs), byte av låsta källsummor i självtesterna 367, 424 och 427, intern källtabell zeus_kalla_496 (RLS på, inga rättigheter) och självtestet zeus_selftest_lage_fraga_496. Utan pengar, nycklar, nödstopp, budgettak, radering av data eller styrfiler. PR #1709, head 08abc67f35436bf1d2ea7accdbd7b16f24c2359d, squash-merge 007171247e14c21a48a8ce3c0cad334e7d414ed9, fristående GODKÄNN på exakt head (PR-kommentar 7924071919), grön obligatorisk CI med databaskedjan (alla delar gröna). Avgränsat till SQL 496 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "bf21dcc7c7465cf9bacb80b0b09e78d232ca23b5cefa2e1a7443b02e932ae3e1",
       "rollback_sha256": "b7f7b35027ec42a4decf6e9c09a3e26bca9a667065c8feb7e8dee844a0aebba3"
+    },
+    "497": {
+      "datum": "2026-12-22",
+      "citat": "Ja, installera alla tre",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-22 22:16:29 UTC, på frågan \"Får jag installera de tre rättningarna i Zeus i kväll?\", där kortet angav 497, 499 och 501 i #1730, vars PR-text har SQL-summorna. 497 låter tekniska ärenden stanna hos Zeus, Claude eller Codex; nycklar, konton, saldo, budget över taket och ägarens egen merge går fortfarande till ägaren. Lägger den interna källtabellen zeus_kalla_497 (RLS på, inga API-rättigheter) och självtestet zeus_selftest_tekniskt_hos_zeus_497. Flyttar felplacerade öppna ärenden och stänger väntande kort vars ärende är avslutat; inget raderas. PR #1730, head 618373b164cab597e003c428fa2b2d92830912fc, squash-merge c715d576451b6edf2a0dba27bb2d5e7c554fe99d, fristående GODKÄNN på exakt head (PR-kommentar 7963132639), grön obligatorisk CI med databaskedjan (körning 51136951000, alla delar gröna). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "e71ceccf2adf19f2d744bae45ae13778c558041c16646962531c8126515980a0",
+      "rollback_sha256": "5428daae7ee2d0e1910178c2096f4c6a54c4297499945cc7045512e5af43254e"
+    },
+    "498": {
+      "datum": "2026-12-22",
+      "citat": "Ja, driftsätt båda",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-22 22:16:11 UTC, på frågan \"Driftsätta rättningarna 498 och 500 som låter Pant planeras igen?\", med ja:t bundet till SQL-summorna för 498 och 500. 498 byter ramens mening i planeringsmålet när inget är kvar av ramen; ingen spärr, ram eller summa ändras och inga rader skrivs. Självtest zeus_selftest_planram_498. PR #1729, head 2429bfa049a751010be184ad4635e8907914d8aa, squash-merge 5fb94537427548e08995daaa37536b61f2acebd0, fristående GODKÄNN på exakt head (PR-kommentar 7958537108), grön obligatorisk CI med databaskedjan (körning 51107839481). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "e1b9c387201c9fadebc37950e66b2216bd8c61eebd87a693a145adc8cc06b719",
+      "rollback_sha256": "386d8f1a87fa81a377ccca1a2326865b104855e8332226076ce4df85572e773a"
+    },
+    "499": {
+      "datum": "2026-12-22",
+      "citat": "Ja, installera alla tre",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-22 22:16:29 UTC, på frågan \"Får jag installera de tre rättningarna i Zeus i kväll?\", där kortet angav 497, 499 och 501 i #1730, vars PR-text har SQL-summorna. 499 lägger en gren sist i vyn zeus_beslutsko med produktförslag som väntar på ägaren; inga rättigheter ändras och inga rader skrivs. Självtest zeus_selftest_beslutsko_forslag_499. PR #1730, head 618373b164cab597e003c428fa2b2d92830912fc, squash-merge c715d576451b6edf2a0dba27bb2d5e7c554fe99d, fristående GODKÄNN på exakt head (PR-kommentar 7963132639), grön obligatorisk CI med databaskedjan (körning 51136951000, alla delar gröna). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "443649c0c22a3b632385cefe425cab4e45664e05b445b6b6728ecf2947900332",
+      "rollback_sha256": "032b2e93eca6be48c7feb609f9af05c6dc667745941f13728264b2673746caa9"
+    },
+    "500": {
+      "datum": "2026-12-22",
+      "citat": "Ja, driftsätt båda",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-22 22:16:11 UTC, på frågan \"Driftsätta rättningarna 498 och 500 som låter Pant planeras igen?\", med ja:t bundet till SQL-summorna för 498 och 500. 500 räknar en ersatt plan bara med de delar vars order blev godkänd och tillåter exakt .vercelignore i projektets rot; inga rader skrivs. Självtest zeus_selftest_planregler_500. PR #1729, head 2429bfa049a751010be184ad4635e8907914d8aa, squash-merge 5fb94537427548e08995daaa37536b61f2acebd0, fristående GODKÄNN på exakt head (PR-kommentar 7958537108), grön obligatorisk CI med databaskedjan (körning 51107839481). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "72a238ee445762b985b5b0ae8c9284d9d2043b56c568d6999780351bbb25bd43",
+      "rollback_sha256": "2436576849c8b16bce9c5d7d8677bba4574fc6d67cdc3591ac000d3fa64f07b3"
+    },
+    "501": {
+      "datum": "2026-12-22",
+      "citat": "Ja, installera alla tre",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-22 22:16:29 UTC, på frågan \"Får jag installera de tre rättningarna i Zeus i kväll?\", där kortet angav 497, 499 och 501 i #1730, vars PR-text har SQL-summorna. 501 slutar skapa kortet \"Byggorder stoppad\", så att stoppvakten provar en annan modell, planerar om delen eller lämnar ett ärende hos Claude; inget tak höjs. Lägger den interna källtabellen zeus_kalla_501 (RLS på, inga API-rättigheter) och självtestet zeus_selftest_byggorder_utan_kort_501. Väntande kort av sorten blir inaktuella; inget raderas. PR #1730, head 618373b164cab597e003c428fa2b2d92830912fc, squash-merge c715d576451b6edf2a0dba27bb2d5e7c554fe99d, fristående GODKÄNN på exakt head (PR-kommentar 7963132639), grön obligatorisk CI med databaskedjan (körning 51136951000, alla delar gröna). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "fb3b1912eda1731c8bde3ced244aa9536f889dfc50776184df6a0a509085b5e7",
+      "rollback_sha256": "05082756a1a0f7c31bd964a965b5ef1495850372592cba0e67075c349392cde4"
     }
   },
   "readback_environment_audit": {
