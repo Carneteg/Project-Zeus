@@ -46,6 +46,10 @@ begin
   insert into fall497 values ('gammal_overlamning', v, 'claude');
   v := zeus_overlamna_476('rundor497', 'claude', 'Beslut behövs efter tre granskningsrundor', now(), null, null, now(), 4);
   insert into fall497 values ('tre_rundor', v, 'agaren');
+  -- Frågan om tre rundor på en ändring som sedan blev inlagd: ärendet är avslutat men kortet väntar kvar.
+  v := zeus_overlamna_476('pr:990497', 'claude', 'Beslut behövs efter tre granskningsrundor', now(), 'claude/inlagd497', 990497, now(), 4);
+  if not zeus_avsluta_476(v, 'pr:990497') or not exists (select 1 from zeus_agarbeslut where bunt = 'overlamning476:' || v and status = 'vantar')
+    then raise exception '497 fixturen med en inlagd ändring'; end if;
   if (select count(*) from zeus_agarbeslut b join fall497 f on b.bunt in ('utredning269:' || f.id, 'overlamning476:' || f.id)
        where b.status = 'vantar') <> 4 then raise exception '497 fixturen med gamla kort'; end if;
 end $$;
@@ -66,9 +70,12 @@ begin
 
   if exists (select 1 from zeus_agarbeslut where status = 'vantar' and (bunt like 'utredning269:%' or bunt like 'overlamning476:%')
               and vid_ja not like 'Zeus lägger %') then raise exception '497 ett gammalt kort väntar kvar'; end if;
-  if (select count(*) from zeus_agarbeslut where bunt like 'fore497:%' and status = 'inaktuell') <> 3 then raise exception '497 gamla kort'; end if;
+  if (select count(*) from zeus_agarbeslut where bunt like 'fore497:%' and status = 'inaktuell') <> 4
+    or not exists (select 1 from zeus_agarbeslut b join zeus_arende a on b.bunt = 'fore497:overlamning476:' || a.id where a.signatur = 'pr:990497')
+    then raise exception '497 gamla kort'; end if;
   if not exists (select 1 from zeus_agarbeslut b join fall497 f on b.bunt = 'overlamning476:' || f.id where f.namn = 'tre_rundor'
-                  and b.status = 'vantar' and b.rubrik like 'Tre granskningar%') then raise exception '497 tre rundor vid installationen'; end if;
+                  and b.status = 'vantar' and b.rubrik like 'Tre granskningar%' and b.forklaring like 'Tre granskningsrundor har gått utan godkännande%')
+    then raise exception '497 tre rundor vid installationen'; end if;
 
   -- En PR med ett gammalt tidskort får ändå frågan om tre rundor.
   update zeus_arende set senast_sedd_at = now() - interval '1 minute' where signatur = 'gammalt497';

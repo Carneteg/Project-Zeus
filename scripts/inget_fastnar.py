@@ -56,6 +56,7 @@ def granskning(n, sha):
     comments = list(pages(f"issues/{n}/comments")) + list(pages(f"pulls/{n}/reviews"))
     turns = 0
     approved = False
+    senast = False  # senaste utlåtandet, oavsett head: en godkänd ändring som bara har fått en ny head är inget nej
     for row in sorted(comments, key=lambda x: x.get("submitted_at") or x.get("created_at") or ""):
         if row["author_association"] not in ("OWNER", "MEMBER", "COLLABORATOR"):
             continue
@@ -68,7 +69,13 @@ def granskning(n, sha):
                 approved = False
             elif re.search(r"(?m)^(?:\*\*)?GODKÄNN\b", body):
                 approved = True
-    return turns, approved
+        if row.get("state") == "CHANGES_REQUESTED" or "ÅTGÄRDA" in body:
+            senast = False
+        elif re.search(r"(?m)^(?:\*\*)?GODKÄNN\b", body):
+            senast = True
+        elif "UNDERKÄNN" in body:
+            senast = False
+    return turns, approved, senast
 
 
 def observe(pr, now, prior=None):
@@ -77,10 +84,13 @@ def observe(pr, now, prior=None):
         return
     n, sha = pr["number"], pr["head"]["sha"]
     updated = dt.datetime.fromisoformat(pr["updated_at"].replace("Z", "+00:00"))
-    turns, approved = granskning(n, sha)
+    turns, approved, senast = granskning(n, sha)
+    # Ägarens fråga gäller bara när tre rundor slutade utan godkännande. Är den senaste rundan godkänd men headen ny
+    # (till exempel main intagen) är det granskaren som bekräftar den, inte ägaren.
+    agarfraga = turns >= 3 and not approved and not senast
     if approved and any(f["filename"] == DRIFT for f in pages(f"pulls/{n}/files")):
         reason = "Invänta Tobias merge av DRIFT_JA"
-    elif turns >= 3 and not approved:
+    elif agarfraga:
         reason = "Beslut behövs efter tre granskningsrundor"
     elif etikett(sha):
         reason = "OM kontrollerar etikettgrinden"
@@ -94,7 +104,7 @@ def observe(pr, now, prior=None):
     owner = prefix if prefix in ("codex", "claude", "om") else "om"
     rpc("overlamna", p_nyckel=f"pr:{n}", p_pr=n, p_gren=branch, p_roll=owner, p_steg=reason,
         p_tid=updated.isoformat(), p_frist=(updated + dt.timedelta(hours=24)).isoformat(),
-        p_varv=4 if turns >= 3 and not approved else turns)
+        p_varv=4 if agarfraga else turns)
 
 
 def main():

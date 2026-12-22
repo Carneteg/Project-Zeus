@@ -518,7 +518,7 @@ $b$),
       'vid_ja','Följ upp manuellt.','vid_nej','Arbetet väntar.'));$a$,
      $b$'kategori','riktning','bunt','overlamning476:'||ref,
       'rubrik','Tre granskningar utan godkännande: '||vad,
-      'forklaring','Granskaren har underkänt '||vad||' tre gånger. Din regel är att du då avgör om arbetet ska fortsätta.'
+      'forklaring','Tre granskningsrundor har gått utan godkännande av '||vad||'. Din regel är att du då avgör om arbetet ska fortsätta.'
         ||coalesce(' Skälen står i https://github.com/Carneteg/Project-Zeus/pull/'||a.pr_nummer,''),
       'rekommendation','Ja – en sista runda. Säg nej om ändringen inte längre behövs.',
       'risk','Bara den här ändringen står still. Inget i drift påverkas.',
@@ -621,10 +621,11 @@ declare
 begin
   -- Kort som redan väntar är skrivna för de gamla svaren ("inget startar") och får inte besvaras med de nya. De stängs,
   -- och bunten får ett förled så att 269 kan ställa frågan på nytt med rätt text om den fortfarande är ägarens.
-  -- En väntande fråga om tre granskningsrundor är ägarens och får i stället den nya texten på plats.
+  -- En väntande fråga om tre granskningsrundor är ägarens och får i stället den nya texten på plats. Är ärendet redan
+  -- avslutat (ändringen är inlagd eller stängd) finns inget att fråga om, och kortet stängs nedan.
   update zeus_agarbeslut b
      set rubrik = 'Tre granskningar utan godkännande: ' || coalesce('PR #' || a.pr_nummer, 'ett arbete'),
-         forklaring = 'Granskaren har underkänt ändringen tre gånger. Din regel är att du då avgör om arbetet ska fortsätta.'
+         forklaring = 'Tre granskningsrundor har gått utan godkännande av ändringen. Din regel är att du då avgör om arbetet ska fortsätta.'
            || coalesce(' Skälen står i https://github.com/Carneteg/Project-Zeus/pull/' || a.pr_nummer, ''),
          rekommendation = 'Ja – en sista runda. Säg nej om ändringen inte längre behövs.',
          risk = 'Bara den här ändringen står still. Inget i drift påverkas.',
@@ -632,7 +633,8 @@ begin
          vid_ja = 'Zeus lägger arbetet hos Claude, som rättar det som underkändes och begär en sista granskning.',
          vid_nej = 'Zeus lägger arbetet hos Claude, som stänger ändringen och skriver varför.'
     from zeus_arende a
-   where b.status = 'vantar' and b.bunt = 'overlamning476:' || a.id and a.rubrik = 'Beslut behövs efter tre granskningsrundor';
+   where b.status = 'vantar' and b.bunt = 'overlamning476:' || a.id and a.rubrik = 'Beslut behövs efter tre granskningsrundor'
+     and a.status in ('oppen', 'pagar');
   update zeus_agarbeslut
      set status = 'inaktuell', verkstalld_at = now(), bunt = 'fore497:' || bunt,
          resultat = 'Kortet är ersatt (497). Behövs du fortfarande får du en ny fråga som säger vad ditt svar gör.'

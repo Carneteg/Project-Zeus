@@ -195,11 +195,11 @@ const k497 = ctx.klar({ rubrik: N497.rubrik, projekt: 'Elpriskollen' }, N497);
 assert.strictEqual(k497.rubrik, 'Elpriskollen: En nyckel behövs: Zeus har stannat');
 assert.match(k497.varfor, /saknas eller nekas\. Ärendet och det som väntar/);
 assert.strictEqual(k497.ja, N497.vid_ja);
-const k497o = ctx.klar({ rubrik: 'x' }, O476(U(12), { rubrik: 'Tre granskningar utan godkännande: PR #1705', forklaring: 'Granskaren har underkänt PR #1705 tre gånger. Skälen står i https://github.com/Carneteg/Project-Zeus/pull/1705',
+const k497o = ctx.klar({ rubrik: 'x' }, O476(U(12), { rubrik: 'Tre granskningar utan godkännande: PR #1705', forklaring: 'Tre granskningsrundor har gått utan godkännande av PR #1705. Skälen står i https://github.com/Carneteg/Project-Zeus/pull/1705',
   risk: 'Bara den här ändringen står still. Inget i drift påverkas.', rekommendation: 'Ja – en sista runda. Säg nej om ändringen inte längre behövs.',
   vid_ja: 'Zeus lägger arbetet hos Claude, som rättar det som underkändes och begär en sista granskning.', vid_nej: 'Zeus lägger arbetet hos Claude, som stänger ändringen och skriver varför.',
   _overlamning: { pr: 1705, titel: 'Backa en ändring', skrivare: 'claude' } }));
-assert.strictEqual(k497o.rubrik, 'Granskaren har sagt nej tre gånger: ”Backa en ändring”');
+assert.strictEqual(k497o.rubrik, 'Tre granskningar utan godkännande: ”Backa en ändring”');
 assert.match(k497o.ja, /en sista granskning/);
 const k497m = ctx.klar({ rubrik: 'x' }, O476(U(13), { rubrik: 'Lägg in en godkänd ändring: PR #1706', forklaring: 'PR #1706 är granskad.', rekommendation: 'Ja – lägg in ändringen på GitHub och svara sedan ja.',
   vid_ja: 'Zeus lägger arbetet hos Claude, som kontrollerar att ändringen är inlagd och stänger ärendet.', vid_nej: 'Zeus lägger arbetet hos Claude, som stänger ändringen och skriver varför.', _overlamning: { pr: 1706, titel: 'Drift-ja för 494' } }));

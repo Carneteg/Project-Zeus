@@ -10,6 +10,7 @@
 - Ett kort där ett ja inte startar något stoppas och blir ett ärende hos Claude. Ett ja som misslyckas blir ett tekniskt ärende, och samma fråga ställs inte igen.
 - Ett svar på nyckel-, konto-, budget- och granskningsrundefrågor startar arbete och får ett resultat.
 - De sex felplacerade ärendena flyttas när 497 installeras.
+- Frågan om tre granskningsrundor ställs bara när den senaste rundan slutade utan godkännande. En godkänd ändring som bara har tagit in main är granskarens att bekräfta (`scripts/inget_fastnar.py`). Kort om ändringar som redan är inlagda stängs vid installationen.
 
 ## Återstår i #1720
 

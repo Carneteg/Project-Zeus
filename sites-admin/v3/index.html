@@ -3966,7 +3966,7 @@ function ktTyp(r,a){
    const vad=o.titel?'”'+ktKortTitel(ktPrTitel(o.titel))+'”':'en ändring i Zeus';
    if(/^Lägg in en godkänd ändring:/.test(kt(a&&a.rubrik)))return {typ:'overlamning',rubrik:'Lägg in en godkänd ändring: '+vad,
     varfor:'Ändringen är granskad och godkänd, men bara du får lägga in den.'+(o.pr?' Den finns på GitHub (länken finns under Detaljer).':'')+(paverkan?' '+paverkan:''),...svar};
-   return {typ:'overlamning',rubrik:'Granskaren har sagt nej tre gånger: '+vad,
+   return {typ:'overlamning',rubrik:'Tre granskningar utan godkännande: '+vad,
     varfor:'Din regel är att du då avgör om arbetet ska fortsätta.'+(o.pr?' Skälen står på GitHub (länken finns under Detaljer).':'')+(paverkan?' '+paverkan:''),...svar};
   }
   return {typ:'utredning',rubrik:ktMedProjekt(p,ktStada(rub)),varfor:ktStada(fk+(paverkan?' '+paverkan:'')),...svar};
