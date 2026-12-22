@@ -50,7 +50,7 @@ function idagProjektHtml(kalla){
    +'<span class="dampad">'+esc(alStationText(x))+' · '+esc(alFasText(x))+' · '+esc(lage)+' · väntar på dig: '+esc(idagOkant(x.antal_vantar))+'</span>'
    +produktPlatsHtml(x.project_id)
    +agarProjektNotiserYta(x.project_id)
-   +(Array.isArray(x.motsagelser)&&x.motsagelser.length?x.motsagelser.map(m=>'<p class="styr-fel" role="alert">Motsägelse i data: '+esc(m)+'</p>').join(''):'')+'</li>';
+   +lageMotsagelser(x.motsagelser).map(m=>'<p class="styr-fel" role="alert">Motsägelse i data: '+esc(m)+'</p>').join('')+'</li>';
  }).join('')+'</ul>';
  return h+'<p class="idag-lankar"><a href="#portfolj">Alla projekt →</a></p></section>';
 }

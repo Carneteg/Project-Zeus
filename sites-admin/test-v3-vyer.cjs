@@ -78,6 +78,17 @@ function setup(data, rpcFel = {}, lasFel = []) {
   await s.ctx.svaraBeslut(lang, 'nej');
   assert.equal(s.rpc.filter(([n]) => n === 'zeus_agarbeslut_svara').length, 1, 'för lång kommentar stoppas före anropet');
 
+  // Ett ja med kommentar på en byggplan: kommentaren ändrar inte planen, så ägaren får säga till en gång till (2026-12-22).
+  const p = setup({ ...ok, zeus_agarbeslut: [{ ...agarRader[0], byggplan_id: U(77) }, agarRader[1]] }), fragor = [];
+  let bekrafta = false; p.ctx.confirm = (x) => { fragor.push(x); return bekrafta; };
+  await p.ctx.vyBeslut();
+  const svarat = () => p.rpc.filter(([n]) => n === 'zeus_agarbeslut_svara').map(([, x]) => x.p_svar);
+  await p.ctx.svaraBeslut(kort, 'ja'); assert.deepEqual(svarat(), []); assert(fragor[0].includes('kommentar ändrar den inte') && status.textContent.includes('Inget svar skickades'));
+  await p.ctx.svaraBeslut(kort, 'nej'); assert.deepEqual(svarat(), ['nej']); assert.equal(fragor.length, 1, 'ett nej frågar inte');
+  await p.ctx.svaraBeslut({ ...kort, querySelector: (q) => q === 'textarea' ? { value: ' ' } : status }, 'ja'); assert.equal(fragor.length, 1, 'utan kommentar ingen fråga');
+  await p.ctx.svaraBeslut({ ...kort, dataset: { id: U(3) } }, 'ja'); assert.equal(fragor.length, 1, 'bara byggplaner');
+  bekrafta = true; await p.ctx.svaraBeslut(kort, 'ja'); assert.deepEqual(svarat(), ['nej', 'ja', 'ja', 'ja']);
+
   // Ekonomi: cellerna, taket och kostnaden per händelse.
   await s.ctx.vyEkonomi();
   h = nbsp(s.nod('vy').innerHTML);
