@@ -2,11 +2,10 @@
 -- frågor 1 och 2; projekttråden "Få Lokal pantinsamling att röra sig").
 --
 -- 1. Bara det som faktiskt byggs räknas mot produktförslagets kostnad. zeus_produktforslag_planram_433 räknade varje
---    ersatt plan som ägaren sagt ja till med hela sin summa, också när inget av den byggdes. Lokal pantinsamling stod
---    därför på 53 av 30 kr (fyra omplaneringar à 5 kr) och Elpriskollen på 199 av 95 kr, och planeringsmålet sa
---    "högst 0.00 kr". Nu räknas godkända, klara och spärrade planer som förut med hela sin summa, men en ersatt plan
---    bara med de delar vars order blev godkänd (byggd). Förslagets kostnad, byggbudgeten och alla tak är oförändrade.
---    Läst i G0 2026-12-22 med samma uttryck: Pant 28 av 30 kr, Elpriskollen 34 av 95 kr.
+--    ersatt plan som ägaren sagt ja till med hela sin summa, också när inget av den byggdes. Efter några omplaneringar
+--    var ramen därför förbrukad i två projekt (läst i G0 2026-12-22), och planeringsmålet sa "högst 0.00 kr". Nu
+--    räknas godkända, klara och spärrade planer som förut med hela sin summa, men en ersatt plan bara med de delar
+--    vars order blev godkänd (byggd). Förslagets kostnad, byggbudgeten och alla tak är oförändrade.
 --    Ägarens förbehåll i frågan: ramen höjs inte, och risken är att många omplaneringar kostar utan att synas i
 --    ramen. Omplaneringarnas kostnad syns fortfarande i agent_tasks och i månadstaken.
 -- 2. Exakt .vercelignore i projektets rot får stå i en dels sökvägar. zeus_byggorder_sokvag_ok (185) krävde att en
