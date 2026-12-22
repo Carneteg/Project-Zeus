@@ -461,6 +461,11 @@ def main():
                 # not touch the three legacy consumers measured here. It is tested on an X7 production-shaped base
                 # (tests/db/beslutsko_forslag_499.sql).
                 continue
+            if number == 501:
+                # 501 (a stopped build order creates no owner card) checks the md5 of 185's and 249's functions and
+                # requires 339 and 367. It does not touch the three legacy consumers measured here. It is tested on an
+                # X7 production-shaped base (tests/db/byggorder_utan_kort_501.sql).
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path

@@ -113,6 +113,8 @@ EFTER["495"] = "494"
 EFTER["496"] = "427"
 # 499 lägger produktförslagen (431) i beslutskön.
 EFTER["499"] = "496"
+# 501 tar bort kortet "Byggorder stoppad" (185, 249), så att 339 och 367 tar delen själva.
+EFTER["501"] = "499"
 
 
 def _beroenden_efter(rader):

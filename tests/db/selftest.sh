@@ -793,6 +793,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "496_lage_k1_fraga.sql" ]; then continue; fi  # X7
   # 499 låter beslutskön läsa 431:s förslag; den prövas i X7:s driftlika bas (EFTER["499"]).
   if [ "$(basename "$f")" = "499_beslutsko_forslag.sql" ]; then continue; fi  # X7
+  # 501 kräver 339:s och 367:s källor och byter självtesterna 185 och 251; den prövas i X7 (EFTER["501"]).
+  if [ "$(basename "$f")" = "501_byggorder_utan_kort.sql" ]; then continue; fi  # X7
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
   # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
   # (tests/db/rollogg_375.sh).
