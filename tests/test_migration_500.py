@@ -48,18 +48,28 @@ class TestMigration500(unittest.TestCase):
         ny = fn(MIG, "zeus_produktforslag_planram_433")
         self.assertNotIn("svar = 'ja'", ny)
         self.assertIn("pl.status in ('godkand', 'klar', 'sparrad')", ny)
-        self.assertIn("o.status = 'godkand'", ny)
-        self.assertIn("o.del_nr::text = d ->> 'nr'", ny)
+        self.assertIn("zeus_planram_byggt_500(pl.delar, array(", ny)
+        self.assertIn("o.status = 'godkand' and o.created_at >= f.besvarad_at", ny)
         self.assertIn("greatest(f.kostnad_sek - v_anvant, 0)", ny)  # ramen höjs inte
+        hjalp = fn(MIG, "zeus_planram_byggt_500")
+        self.assertIn("btrim(d ->> 'nr')::int end = any(coalesce(p_byggda, '{}'))", hjalp)
+        self.assertIn("immutable", hjalp)
+
+    def test_beteende_med_rader_provas(self):
+        prov = (ROOT / "tests/db/produktforslag_433.sh").read_text()
+        self.assertIn('"$DIR/planregler_500.sql"', prov)
+        self.assertIn("= 88/0", prov)
+        self.assertIn("= 23/7", prov)
 
     def test_aterstallning_ger_originalen(self):
         self.assertEqual(fn(ATER, "zeus_byggorder_sokvag_ok"), fn(K185, "zeus_byggorder_sokvag_ok"))
         self.assertEqual(fn(ATER, "zeus_produktforslag_planram_433"), fn(K433, "zeus_produktforslag_planram_433"))
         self.assertIn("drop function if exists public.zeus_selftest_planregler_500();", ATER)
+        self.assertIn("drop function if exists public.zeus_planram_byggt_500(jsonb, int[]);", ATER)
 
     def test_rattigheter_och_sjalvtest(self):
-        self.assertIn("revoke all on function public.zeus_selftest_planregler_500() from public, anon, authenticated, "
-                      "service_role;", MIG)
+        for f in ("zeus_selftest_planregler_500()", "zeus_planram_byggt_500(jsonb, int[])"):
+            self.assertIn(f"revoke all on function public.{f} from public, anon, authenticated, service_role;", MIG)
         self.assertEqual(len(re.findall(r"return query select '\d\.", MIG)), 6)
 
     def test_registrering(self):

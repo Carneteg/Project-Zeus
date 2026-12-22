@@ -187,14 +187,34 @@ test "$(svit "$DB" zeus_selftest_produktforslag_433)" = 7/7 || fel '500: 433 gav
 inst "$DB" "$REPO/supabase/rollback/500_planregler.sql" '500 gick inte att återställa'
 schema "$DB" >"$TMP/efter500.sql"
 diff -q "$TMP/fore500.sql" "$TMP/efter500.sql" || fel '500: återställningen ändrade schemat'
-# Utan villkoret att ordern är godkänd fäller självtestet.
-m500="$TMP/m500.sql"
-sed "s/ and o.status = 'godkand'$//" "$REPO/supabase/migrations/500_planregler.sql" >"$m500"
-! grep -q "and o.status = 'godkand'$" "$m500" || fel '500: mutationen hittade inte raden'
-inst "$DB" "$m500" '500: mutationen gick inte att installera'
-test "$(svit "$DB" zeus_selftest_planregler_500)" != 6/6 || fel '500: mutationen fälldes inte av självtestet'
-inst "$DB" "$REPO/supabase/rollback/500_planregler.sql" '500 gick inte att återställa efter mutationen'
-echo '500 OK: självtest 6/6, 433 7/7, återställning och en mutation'
+# Beteendet med rader på en egen minimal bas: före 500 räknas ersatta planer med hela summan, efter bara byggda delar
+# under förslaget (dubbla godkända order på samma del räknas en gång, order före förslagets ja inte alls).
+R500="${BASE}_pr500_$$"
+MUT="$MUT $R500"
+$Q -d postgres -c "create database \"$R500\""
+$Q -d "$R500" -f "$DIR/planregler_500.sql" >/dev/null
+inst "$R500" "$REPO/supabase/rollback/500_planregler.sql" '500: originalkällorna gick inte att installera'
+ram500() { $Q -At -d "$R500" -c "select (r ->> 'anvant_sek') || '/' || (r ->> 'kvar_sek')
+  from zeus_produktforslag_planram_433('00000000-0000-0000-0000-0000000000a1') r"; }
+test "$(ram500)" = 88/0 || fel "500: före 500 väntades 88/0, fick $(ram500)"
+inst "$R500" "$REPO/supabase/migrations/500_planregler.sql" '500 gick inte att installera på den minimala basen'
+test "$(ram500)" = 23/7 || fel "500: efter 500 väntades 23/7, fick $(ram500)"
+test "$(svit "$R500" zeus_selftest_planregler_500)" = 6/6 || fel '500: självtestet på den minimala basen'
+inst "$R500" "$REPO/supabase/rollback/500_planregler.sql" '500 gick inte att återställa på den minimala basen'
+test "$(ram500)" = 88/0 || fel '500: återställningen gav inte den gamla regeln'
+# Mutationer: utan delnumrets villkor, utan orderns status eller utan orderns tid fäller självtestet eller beteendet.
+for mut in "s/ then btrim(d ->> 'nr')::int end = any(coalesce(p_byggda, '{}'))\$/ then 1 end is not null/" \
+           "s/ and o.status = 'godkand' and o.created_at >= f.besvarad_at)))\$/ and o.created_at >= f.besvarad_at)))/" \
+           "s/ and o.status = 'godkand' and o.created_at >= f.besvarad_at)))\$/ and o.status = 'godkand')))/"; do
+  m500="$TMP/m500.sql"
+  sed "$mut" "$REPO/supabase/migrations/500_planregler.sql" >"$m500"
+  ! cmp -s "$m500" "$REPO/supabase/migrations/500_planregler.sql" || fel "500: mutationen hittade inte raden ($mut)"
+  inst "$R500" "$m500" '500: mutationen gick inte att installera'
+  if [ "$(svit "$R500" zeus_selftest_planregler_500)" = 6/6 ] && [ "$(ram500)" = 23/7 ]; then fel "500: mutationen fälldes inte ($mut)"; fi
+  inst "$R500" "$REPO/supabase/rollback/500_planregler.sql" '500 gick inte att återställa efter mutationen'
+done
+dropdb --if-exists -- "$R500" >/dev/null 2>&1 || true
+echo '500 OK: självtest 6/6, 433 7/7, återställning, beteende med rader och tre mutationer'
 
 # 448 kräver 433. Prova på samma kastbara bas efter 433:s egna prov.
 schema "$DB" >"$TMP/fore448.sql"
