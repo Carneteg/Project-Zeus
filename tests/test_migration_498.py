@@ -63,7 +63,9 @@ class TestMigration498(unittest.TestCase):
     def test_registrering(self):
         res = json.loads((ROOT / "docs/zeus/reservationer/migrationer/498.json").read_text())
         self.assertEqual((res["nummer"], res["agare"]), (498, "claude"))
-        self.assertIn("498", migrationsstatus.las()["ej_i_drift"])
+        status = migrationsstatus.las()
+        self.assertIn("498", status["i_drift"])
+        self.assertNotIn("498", status["ej_i_drift"])
 
 
 if __name__ == "__main__":
