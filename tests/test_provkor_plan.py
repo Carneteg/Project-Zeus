@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 from cloud import kravprov as kpm
 from scripts import provkor_plan as pp
@@ -96,6 +97,16 @@ class ProvkorPlan(unittest.TestCase):
         self.skriv('PROJEKT.md', 'Avsändare: Exempel AB, Storgatan 1, 111 22 Exempelstad')
         self.assertEqual(self.fynd(self.kor(underlag([d])), 'stopp', 'ägaruppgifter'), [])
 
+    def test_nekad_uppgift_ar_inget_krav(self):
+        d = delen(1, ['app.js'], klart=['Ingen postadress hittas på', 'Sidan byggs utan avsändare'])
+        self.assertEqual(self.fynd(self.kor(underlag([d])), 'stopp', 'ägaruppgifter'), [])
+
+    @unittest.skipUnless(shutil.which('node'), 'node saknas')
+    def test_kravprov_som_bara_namns_i_klart_nar(self):
+        self.skriv_prov()
+        d = delen(1, ['index.html'], klart=['Kravprovet K2 går igenom'])
+        self.assertEqual(len(self.fynd(self.kor(underlag([d])), 'stopp', 'kravprov')), 1)
+
     def test_avsandaradress_ur_miljon_ar_inget_foretagsnamn(self):
         d = delen(1, ['app.js'], klart=['Avsändaradressen läses från miljövariabeln LARM_AVSANDARE'])
         ut = self.kor(underlag([d]))
@@ -104,8 +115,8 @@ class ProvkorPlan(unittest.TestCase):
 
     def test_kod_utan_skriptfil(self):
         klart = ['kallor.json anger källan, och sidfoten läser från den']
-        self.assertEqual(len(self.fynd(self.kor(underlag([delen(1, ['index.html'], klart=klart)])), 'stopp', 'sökvägar')), 1)
-        self.assertEqual(self.fynd(self.kor(underlag([delen(1, ['app.js'], klart=klart)])), 'stopp', 'sökvägar'), [])
+        self.assertEqual(len(self.fynd(self.kor(underlag([delen(1, ['index.html'], klart=klart)])), 'risk', 'sökvägar')), 1)
+        self.assertEqual(self.fynd(self.kor(underlag([delen(1, ['app.js'], klart=klart)])), 'risk', 'sökvägar'), [])
 
     @unittest.skipUnless(shutil.which('node'), 'node saknas')
     def test_kravprov_visar_alla_kontroller_och_deras_filer(self):
@@ -149,6 +160,8 @@ class ProvkorPlan(unittest.TestCase):
                 ('överhoppat', "test('a', {skip: true}, () => {});", False),
                 ('utan test', "fs.existsSync('index.html');", False),
                 ('kastar', "test('a', () => { throw new Error('x'); });", False),
+                ('fångad kontroll', "test('a', () => { try { assert.match('a', /b/); } catch {} });", True),
+                ('väntat fel', "test('a', () => assert.throws(() => assert.ok(false)));", True),
                 ('läser mapp', "test('a', () => assert.ok(fs.readdirSync('.').includes('index.html')));", True)):
             self.skriv_prov(innehall=import_ + kropp + '\n')
             with self.subTest(namn):
@@ -169,6 +182,12 @@ class ProvkorPlan(unittest.TestCase):
         ut = self.kor(underlag([delen(1, ['index.html'])], {1: ['K2']}))
         self.assertIn('saknas.md', self.fynd(ut, 'stopp', 'kravprov (474)')[0]['text'])
         ut = self.kor(underlag([delen(1, ['index.html', 'saknas.md'], ['saknas.md'])], {1: ['K2']}))
+        self.assertEqual(self.fynd(ut, 'stopp', 'kravprov'), [])
+
+    @unittest.skipUnless(shutil.which('node'), 'node saknas')
+    def test_fil_efter_en_rod_kontroll_ar_inget_stopp(self):
+        self.skriv_prov(innehall=PROV.replace('assert.match(docs, /deltagare/);', "fs.existsSync('valfri.html');"))
+        ut = self.kor(underlag([delen(1, ['index.html'])], {1: ['K2']}))
         self.assertEqual(self.fynd(ut, 'stopp', 'kravprov'), [])
 
     @unittest.skipUnless(shutil.which('node'), 'node saknas')
@@ -219,7 +238,17 @@ class ProvkorPlan(unittest.TestCase):
     def test_k1_som_inte_kan_koras(self):
         u = underlag([delen(1, ['app.js'])])
         ut = pp.provkor(u, self.repo, k1_fel=lambda *_: ValueError('x'))
-        self.assertIn('K1 kan inte läsa', self.fynd(ut, 'stopp', 'publiceringsgrinden')[0]['text'])
+        self.assertIn('K1 kan inte pröva', self.fynd(ut, 'stopp', 'publiceringsgrinden')[0]['text'])
+
+    def test_k1_skiljer_startfel_fran_sidfel(self):
+        u = {'projekt': {'slug': 'prov'}}
+        for text, saknas in (('BrowserType.launch: Executable missing', True), ('Page.wait_for_function: Timeout', False)):
+            with mock.patch.object(pp.k1, 'granska', side_effect=RuntimeError(text)):
+                self.assertEqual(pp.kor_k1(u, self.repo) is None, saknas, text)
+
+    def test_vercel_json_som_lista_faller_inte_rapporten(self):
+        self.skriv('vercel.json', '[]')
+        self.assertEqual(len(self.fynd(self.kor(underlag([delen(1, ['om.html'], ['om.html'])])), 'slut', 'publicering')), 1)
 
     def test_k1_testprojekt_tal_projektklassen(self):
         u = underlag([delen(1, ['app.js'])], projekt={'slug': 'prov', 'k1': {'projektklass': 'test'}})
