@@ -1478,3 +1478,12 @@ kan alla läsa stegens env (inputs) i loggen och ladda ner körningsfilerna, så
 Vänta inte på `networkidle` ensam: sidor med strömmande data (EventSource) blir aldrig tysta.
 Lokalt prov: Python-paketet `playwright==1.55.0` vill ha sin egen Chromium-build (1187); förinstallerade
 `/opt/pw-browsers` har en annan, så installera med `PLAYWRIGHT_BROWSERS_PATH` till en egen mapp.
+
+## 2026-12-22 – Pröva hela planen på en gång, mot de riktiga spärrarna
+
+Varje spärr i projektbygget säger nej till en del i taget och visar bara sitt första fel, så en plan med fyra fel
+stannar fyra gånger. `scripts/provkor_plan.py` kör samma spärrar mot hela planen innan bygget och visar alla fel.
+Två fel syntes först då, eftersom ingen spärr letar efter dem: ett låst kravprov som kräver text i en befintlig fil som
+delen inte får ändra (delen kan aldrig bli grön; 474 fångar bara filer som saknas), och nya sidor som `.vercelignore` utesluter (delen blir grön men sidan svarar 404).
+Pröva ett sådant verktyg åt båda hållen: hittar det stoppen som redan har hänt, och tiger det om planer som gick igenom?
+Kopiera inte spärrens regel när den går att anropa: varje kopia i första versionen gav ett annat svar än spärren.
