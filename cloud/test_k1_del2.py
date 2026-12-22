@@ -42,8 +42,9 @@ class NyaFel(unittest.TestCase):
 
     def test_krav_och_innehall_stoppar_alltid(self):
         # Granskningen av #1668: fel som hänger på projektets krav eller inte säger var de sitter får aldrig
-        # räknas som "fanns redan".
-        for fel in ('DPIA', 'S11', 'ångerrätt', 'köpvillkor', 'strategi pengar', 'datafärskhet', 'kontrast',
+        # räknas som "fanns redan". Löfteslistans fel (K1_SLUTFEL) prövas i stället vid projektslutet, se
+        # test_loftesfel_provas_vid_projektslutet.
+        for fel in ('DPIA', 'S11', 'ångerrätt', 'köpvillkor', 'datafärskhet', 'kontrast',
                     'axe color-contrast', 'platshållare', 'projektklass eller skuggläge'):
             with self.subTest(fel=fel):
                 self.assertEqual(pp.k1_nya_fel(PAKET + [fel], PAKET + [fel], {'projektklass': 'prov'}), [fel])
@@ -89,6 +90,15 @@ class NyaFel(unittest.TestCase):
         r = {'fel': ['platshållare'], 'sidfel': {'/': ['platshållare']}}
         self.assertEqual(pp.k1_id(r), ['platshållare'])
         self.assertEqual(pp.k1_nya_fel(pp.k1_id(r), pp.k1_id(r)), ['platshållare'])
+
+    def test_loftesfel_provas_vid_projektslutet(self):
+        # Tobias 2026-12-22: ägarens löfteslista (strategi och externa länkar) stoppar inte en del, varken nya
+        # eller gamla fel och inte heller vid okänt före-läge. Andra innehållsfel stoppar som förut.
+        fel = ['extern länk', 'målytor', 'strategi data', 'strategi pengar']
+        self.assertEqual(pp.k1_nya_fel(fel, []), ['målytor'])
+        self.assertEqual(pp.k1_nya_fel(fel, None), ['målytor'])
+        self.assertEqual(pp.k1_nya_fel(['strategi geografi', 'strategi agande'], ['metadata /']), [])
+        self.assertTrue(pp.K1_SLUTFEL.isdisjoint(pp.K1_TALS))
 
     def test_okant_fore_lage_ger_alla_fel(self):
         self.assertEqual(pp.k1_nya_fel(['b', 'a'], None), ['a', 'b'])
