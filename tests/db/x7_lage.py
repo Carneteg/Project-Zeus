@@ -85,6 +85,8 @@ EFTER["494"] = "493"
 EFTER["495"] = "494"
 # 496 byter lägets källa och de låsta summorna i 367:s, 424:s och 427:s självtester.
 EFTER["496"] = "427"
+# 497 byter källor i 426, 472, 475 och 476 och läggs sist.
+EFTER["497"] = "496"
 
 
 def _beroenden_efter(rader):
