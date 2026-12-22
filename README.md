@@ -216,6 +216,10 @@ Teardown av en referenstjänst (från 2026-12-21, bara för hand): `scripts/tear
 webbläsare och sparar skärmbilder och nätverksanrop privat, aldrig i repot och inte i Actions. Regler och arbetsgång:
 [`docs/zeus/TEARDOWN.md`](docs/zeus/TEARDOWN.md).
 
+Provkörning av en byggplan (från 2026-12-22, bara för hand): `scripts/provkor_plan.py` prövar alla delar mot
+spärrarna innan något byggs och ger en samlad lista. Den rapporterar bara och är ingen spärr:
+[`docs/zeus/PROVKORNING.md`](docs/zeus/PROVKORNING.md).
+
 ## Doktrin och dokument
 
 - `docs/zeus/AUTONOMI.md` — överordnad styrregel: beslutsklasserna BK-A, BK-B och BK-C, vad som når beslutskön och vilka grindar som ändras i 229–233
