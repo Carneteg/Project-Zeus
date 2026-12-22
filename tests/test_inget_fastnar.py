@@ -81,11 +81,18 @@ class Vakt(unittest.TestCase):
             return dict(body=body, author_association="OWNER")
 
         ja = rad("Granskningsrunda 3/3\n\nGODKÄNN på `" + gammal + "`, runda 1 var UNDERKÄNN")
+        tva = rad("Granskningsrunda 2/3\n\nGODKÄNN på " + gammal)
         for rader, fraga in [([ja], False),
                              ([ja, rad("ÅTGÄRDA på " + SHA)], True),
                              ([ja, rad("UNDERKÄNN på " + SHA)], True),
                              ([rad("GODKÄNN på " + gammal), rad("Granskningsrunda 3/3 UNDERKÄNN")], True),
                              ([rad("Granskningsrunda 3/3")], True),
+                             ([tva, rad("Granskningsrunda 3/3\n\n@Carneteg Beslut behövs")], True),
+                             ([tva, rad("Granskningsrunda 3/3\n\nTvå blockerande fynd (P1)")], True),
+                             ([tva, rad("Granskningsrunda 3/3\n\nGODKÄNN EFTER RÄTTNING på " + gammal)], True),
+                             ([ja, rad("@Carneteg Beslut behövs")], True),
+                             ([rad("Granskningsrunda 3/3"), dict(tva, state="DISMISSED")], True),
+                             ([tva, rad("Granskningsrunda 3/3\n\nGODKÄNN på " + gammal), rad("Till Codex: klart")], False),
                              ([dict(ja, author_association="NONE"), rad("Granskningsrunda 3/3")], True)]:
             rpc.reset_mock()
             # kommentarer, granskningar och, när ägaren inte frågas, etikettens kontroller

@@ -8,6 +8,7 @@ import urllib.request
 REPO = "Carneteg/Project-Zeus"
 DB = "Migrationer och självtester (Postgres 16 med Supabase-stubbar)"
 DRIFT = "supabase/migrations/DRIFT_JA.json"
+JA = re.compile(r"(?m)^(?:\*\*)?GODKÄNN\b(?! EFTER)")  # "GODKÄNN EFTER RÄTTNING" är inget godkännande
 
 
 def request(url, token, body=None):
@@ -67,13 +68,14 @@ def granskning(n, sha):
         if sha in body or row.get("commit_id") == sha:
             if row.get("state") in ("CHANGES_REQUESTED", "DISMISSED") or "ÅTGÄRDA" in body:
                 approved = False
-            elif re.search(r"(?m)^(?:\*\*)?GODKÄNN\b", body):
+            elif JA.search(body):
                 approved = True
-        if row.get("state") == "CHANGES_REQUESTED" or "ÅTGÄRDA" in body:
+        # Vid tvekan inget ja: en ny runda, ett tillbakadraget ja eller en begäran om ägarens beslut nollställer.
+        if row.get("state") in ("CHANGES_REQUESTED", "DISMISSED") or re.search(r"ÅTGÄRDA|(?i:beslut behövs)", body):
             senast = False
-        elif re.search(r"(?m)^(?:\*\*)?GODKÄNN\b", body):
+        elif JA.search(body):
             senast = True
-        elif "UNDERKÄNN" in body:
+        elif match or re.search(r"UNDERKÄNN|GODKÄNN EFTER", body):
             senast = False
     return turns, approved, senast
 
