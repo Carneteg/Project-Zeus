@@ -57,7 +57,7 @@ language sql immutable set search_path = public, pg_temp as $fn$
                               'styrflagga', 'governance_escalation', 'granskningshinder', 'merge_vakt', 'beteendevakt',
                               'felko', 'leveranskvitto', 'leveranskvitto_prov', 'overlamning', 'om_timeout', 'system_ci',
                               'samma_fel', 'rokprov', 'stoppad_del', 'byggplan_omforsok', 'baslinje_nekad',
-                              'projektledare', 'agarko_sparr', 'svar_ej_verkstallt', 'agarkort_ofullstandigt'), false)
+                              'projektledare', 'agarko_sparr', 'svar_ej_verkstallt', 'agarkort_ofullstandigt', 'agarsvar'), false)
 $fn$;
 
 -- Ger ett tekniskt ärende en ny mottagare med 475:s frist. Returnerar mottagaren, eller null om inget ändrades.
@@ -98,6 +98,9 @@ begin
     return;
   end if;
   v_vad := case when a.pr_nummer is not null then 'PR #' || a.pr_nummer else 'arbetet ' || left(a.signatur, 80) end;
+  if a.ansvarig = 'agaren' and zeus_agarens_skal_497(a) then
+    perform zeus_utredning_agarfraga_269(a.id);  -- assistentens fråga får sitt kort innan texten byts
+  end if;
   update zeus_agarbeslut set status = 'inaktuell', verkstalld_at = now(),
          resultat = 'Ändringen blev godkänd innan du svarade. Du får en ny fråga om att lägga in den.'
    where bunt = 'overlamning476:' || a.id and status = 'vantar';
@@ -190,6 +193,7 @@ begin
                            from zeus_arende x where x.id = zeus_kort_arende_497(new.bunt));
       new.rekommendation := 'Ja – gör det som står ovan och svara sedan ja. Svara nej om du inte vill.';
       new.vid_ja := 'Zeus lägger ärendet hos Claude, som fortsätter arbetet.';
+      new.kategori := 'riktning';  -- nejet gäller assistentens fråga, inte ett tidigare budgetskäl
     elsif new.kategori = 'budget_over_mandat' then
       new.rubrik := left('Budgeten räcker inte: ' || regexp_replace(new.rubrik, '^Utredning behöver ditt beslut: ', ''), 200);
       new.forklaring := 'Zeus stoppade arbetet eftersom det gemensamma månadstaket är nått. Inga mer pengar används.';
@@ -200,7 +204,8 @@ begin
       new.forklaring := 'Zeus kan inte arbeta vidare eftersom en nyckel till en AI-leverantör saknas eller nekas.';
       new.rekommendation := 'Ja – öppna Nycklar, rätta eller lägg till nyckeln och svara sedan ja.';
       new.vid_ja := 'Zeus lägger ärendet hos Claude, som kontrollerar kopplingen och kör om det som stod still.';
-    elsif new.forklaring like '%(402)%' then
+    elsif new.forklaring like '%(402)%' or exists (select 1 from zeus_utredning u join agent_tasks t on t.id = u.task_id
+            where u.arende_id = zeus_kort_arende_497(new.bunt) and t.error like '%insufficient_balance%') then
       new.rubrik := left('Saldot är slut hos en AI-leverantör: ' || regexp_replace(new.rubrik, '^Utredning behöver ditt beslut: ', ''), 200);
       new.forklaring := 'En AI-leverantör nekade Zeus arbete för att saldot är slut (402).';
       new.rekommendation := 'Ja – fyll på saldot hos leverantören eller pausa leverantören under Nycklar, och svara sedan ja.';
@@ -291,6 +296,17 @@ begin
   end if;
   if nullif(btrim(coalesce(new.kommentar, '')), '') is not null then
     v_atgard := v_atgard || ' Ägarens kommentar finns på frågan ' || new.id || '.';
+  end if;
+  -- Väntar en annan fråga på samma ärende ligger ärendet kvar hos ägaren, och svaret blir ett eget ärende.
+  if exists (select 1 from zeus_agarbeslut b where b.id <> new.id and b.status = 'vantar' and zeus_kort_arende_497(b.bunt) = a.id
+               and (b.bunt like 'utredning269:%' or b.bunt like 'overlamning476:%')) then
+    perform zeus_arende_oppna(jsonb_build_object('klass', 'arbete', 'kalla', 'agarsvar', 'ansvarig', 'claude',
+      'project_id', a.project_id, 'pr_nummer', a.pr_nummer, 'signatur', 'agarsvar497:' || new.id,
+      'rubrik', left('Genomför ägarens svar: ' || new.rubrik, 200), 'beskrivning', left(new.forklaring, 4000),
+      'nasta_atgard', left(v_atgard, 1000), 'underlag', jsonb_build_object('agarbeslut_id', new.id, 'arende', a.id, 'migration', '497')));
+    update zeus_agarbeslut set status = 'verkstalld', verkstalld_at = now(),
+           resultat = 'Svaret ligger hos Claude. En annan fråga om samma arbete väntar fortfarande på dig.' where id = new.id;
+    return null;
   end if;
   v_till := zeus_teknisk_mottagare_497(a.id, 'ägaren svarade ' || new.status, v_atgard, 'claude');
   update zeus_agarbeslut set status = 'verkstalld', verkstalld_at = now(),
@@ -475,6 +491,15 @@ $b$),
      $a$    where id=ref and steg_476<3 and status in ('oppen','pagar');$a$,
      $b$    where id=ref and status in ('oppen','pagar')
       and (steg_476<3 or not exists(select from zeus_agarbeslut b where b.bunt='overlamning476:'||ref and b.rubrik like 'Tre granskningar%'));$b$),
+    (36, 'zeus_beslut_476(uuid)', '0f664c2240abb216eed6c99a5ab18a83',
+     $a$begin
+  update zeus_arende set ansvarig='agaren'$a$,
+     $b$begin
+  -- 497: en fråga som en assistent har lagt på ägaren får sitt kort innan texten byts.
+  if exists(select from zeus_arende a where a.id=ref and a.ansvarig='agaren' and zeus_agarens_skal_497(a)) then
+    perform zeus_utredning_agarfraga_269(ref);
+  end if;
+  update zeus_arende set ansvarig='agaren'$b$),
     (15, 'zeus_notis_476(uuid,text,text)', '1bf99de9fcd995b3d5626c8f2e27fbd9',
      $a$declare tidigare text:=current_setting('zeus.produktforslag_fn',true); skapad boolean;$a$,
      $b$declare tidigare text:=current_setting('zeus.produktforslag_fn',true); skapad boolean; a zeus_arende; vad text;$b$),

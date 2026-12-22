@@ -238,6 +238,20 @@ begin
     or not exists (select 1 from zeus_agarbeslut where bunt = 'utredning269:' || d and status = 'vantar' and forklaring like '%godkänn avtalet%')
     then raise exception '497 överlämningens ägarfråga'; end if;
 
+  -- Tre rundor observeras medan assistentens fråga ligger: båda korten väntar, och svaret på det ena drar inte bort det andra.
+  d := zeus_overlamna_476('pr:990103','claude','Följ upp PR',now(),'claude/i497',990103,now()-interval '1 hour',1);
+  perform zeus_arende_uppdatera(d, 'oppen', null, 'Behöver ägaren: godkänn avtalet med leverantören.', 'agaren');
+  perform zeus_overlamna_476('pr:990103','claude','Beslut behövs efter tre granskningsrundor',now(),'claude/i497',990103,now(),4);
+  if (select count(*) from zeus_agarbeslut where bunt in ('utredning269:' || d, 'overlamning476:' || d) and status = 'vantar') <> 2 then raise exception '497 två frågor'; end if;
+  update zeus_agarbeslut set status = 'ja' where bunt = 'overlamning476:' || d;
+  perform zeus_utredning_svep(); perform zeus_vakt_476(); perform zeus_leveranssvep_475();
+  if (select ansvarig from zeus_arende where id = d) <> 'agaren'
+    or (select status from zeus_agarbeslut where bunt = 'utredning269:' || d) <> 'vantar'
+    or not exists (select 1 from zeus_arende where kalla = 'agarsvar' and ansvarig = 'claude' and pr_nummer = 990103 and nasta_atgard like '%sista granskningsrunda%')
+    then raise exception '497 svaret drog bort den andra frågan'; end if;
+  update zeus_agarbeslut set status = 'ja' where bunt = 'utredning269:' || d;
+  if (select ansvarig from zeus_arende where id = d) <> 'claude' then raise exception '497 sista svaret'; end if;
+
   foreach utfall in array array['klar', 'misslyckad', 'styr'] loop
     insert into zeus_arende(klass, kalla, signatur, rubrik, beskrivning, ansvarig, nasta_atgard, status)
       values ('incident', 'stoppvakt', 'pagar497' || utfall, 'Stopp ' || utfall, 'prov', 'zeus', 'Utreds', 'pagar') returning id into v;
