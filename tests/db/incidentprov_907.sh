@@ -92,6 +92,8 @@ while read -r f; do
 done <"$TMP/ordning"
 $Q -d "$DB" -f "$DIR/projektstart_481.sql" || fel "G-S 481"
 $Q -d "$DB" -f "$DIR/k1_overifierad_485.sql" || fel "K1 485"
+$Q -d "$DB" -f "$DIR/beslutsko_forslag_499.sql" || fel "Beslutskö 499"
+$Q -d "$DB" -f "$DIR/byggorder_utan_kort_501.sql" || fel "Byggorder utan kort 501"
 $Q -d "$DB" -f "$DIR/flodesprov_planerare_489.sql" || fel "Flödesprov 489"
 PGDATABASE="$DB" sh "$DIR/panel_470.sh" || fel "P1 469–470"
 $Q -d "$DB" -f "$DIR/krav_sokvagar_474.sql" || fel "V2 474"
@@ -102,6 +104,7 @@ echo "X7 OK: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, sist $(
 $Q -d "$DB" -f "$DIR/inget_fastnar_476.sql" || fel "L1.0 476"
 $Q -d "$DB" -f "$DIR/leveranskvittens_475.sql" || fel "V3 475"
 $Q -d "$DB" -f "$DIR/sandlada_492.sql" || fel "Sandlåda 492"
+$Q -d "$DB" -f "$DIR/tekniskt_hos_zeus_497.sql" || fel "Tekniskt hos Zeus 497"
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"
 

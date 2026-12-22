@@ -68,3 +68,37 @@ class Vakt(unittest.TestCase):
         pages.side_effect = [[dict(row, body="Granskningsrunda 3/3\nÅTGÄRDA " + SHA)], []]
         v.observe(pr, now)
         self.assertEqual(rpc.call_args.kwargs["p_varv"], 4)
+
+    @patch.object(v, "rpc")
+    @patch.object(v, "pages")
+    def test_ny_head_efter_godkannande_ar_ingen_agarfraga(self, pages, rpc):
+        gammal = "b" * 40
+        pr = dict(number=22, head=dict(repo=dict(full_name=v.REPO), ref="claude/prov", sha=SHA),
+                  updated_at="2026-12-16T00:00:00Z")
+        now = dt.datetime(2026, 12, 16, tzinfo=dt.timezone.utc)
+
+        def rad(body):
+            return dict(body=body, author_association="OWNER")
+
+        ja = rad("Granskningsrunda 3/3\n\nGODKÄNN på `" + gammal + "`, runda 1 var UNDERKÄNN")
+        tva = rad("Granskningsrunda 2/3\n\nGODKÄNN på " + gammal)
+        for rader, fraga in [([ja], False),
+                             ([ja, rad("ÅTGÄRDA på " + SHA)], True),
+                             ([ja, rad("UNDERKÄNN på " + SHA)], True),
+                             ([rad("GODKÄNN på " + gammal), rad("Granskningsrunda 3/3 UNDERKÄNN")], True),
+                             ([rad("Granskningsrunda 3/3")], True),
+                             ([tva, rad("Granskningsrunda 3/3\n\n@Carneteg Beslut behövs")], True),
+                             ([tva, rad("Granskningsrunda 3/3\n\nTvå blockerande fynd (P1)")], True),
+                             ([tva, rad("Granskningsrunda 3/3\n\nGODKÄNN EFTER RÄTTNING på " + gammal)], True),
+                             ([ja, rad("@Carneteg Beslut behövs")], True),
+                             ([rad("Granskningsrunda 3/3"), dict(tva, state="DISMISSED")], True),
+                             ([tva, rad("Granskningsrunda 3/3\n\nGODKÄNN på " + gammal), rad("Till Codex: klart")], False),
+                             ([dict(ja, author_association="NONE"), rad("Granskningsrunda 3/3")], True)]:
+            rpc.reset_mock()
+            # kommentarer, granskningar och, när ägaren inte frågas, etikettens kontroller
+            pages.side_effect = [rader, []] + ([] if fraga else [[]])
+            v.observe(pr, now)
+            if fraga:
+                self.assertEqual(rpc.call_args.kwargs["p_varv"], 4, rader)
+            else:
+                rpc.assert_not_called()

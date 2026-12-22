@@ -1,4 +1,6 @@
 begin;
+-- 497 ändrar vägen till ägaren och provas för sig; här provas källan före 497.
+\ir ../../supabase/rollback/497_tekniskt_hos_zeus.sql
 \ir ../../supabase/rollback/476_inget_fastnar.sql
 do $$
 declare n bigint:=(select count(*) from zeus_arende); b bigint:=(select count(*) from zeus_agarbeslut);
