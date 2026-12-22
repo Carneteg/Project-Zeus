@@ -402,6 +402,30 @@ def publicering(r, u, delar, kvar, repo, repofiler):
     return borta
 
 
+AVSANDARE = re.compile(r'\bavs[äa]ndar(?!adress)', re.I)
+FORBJUDEN = re.compile(r'\b(ingen|inga|inget|inte|utan|aldrig)\b(?!.*\bhitta)', re.I)
+
+
+def nya_sidor(r, delar, kvar, repofiler):
+    """K1 prövar även sidor som delen själv skapar. De fanns inte före, så inget av deras fel tålas (K1_TALS), och
+    avsändaren i sidfoten krävs på var och en."""
+    skapade = set(repofiler)
+    for d in delar:
+        sidor = [stig for stig, fil in SIDFIL.items() if fil in lista(d, 'sokvagar') and fil not in skapade]
+        skapade |= {SIDFIL[stig] for stig in sidor}
+        if not sidor or d['nr'] not in kvar:
+            continue
+        leder = [led for led in re.split(r'[\n,;]', text(d)) if AVSANDARE.search(led)]
+        nej = [led for led in leder if FORBJUDEN.search(led)]
+        krav = f'K1 kräver ägarens avsändare i sidfoten (footer [data-avsandare]) på varje ny sida ({", ".join(sidor)})'
+        if nej and len(nej) == len(leder):
+            r.lagg('stopp', [d['nr']], 'publiceringsgrinden (K1)', f'{krav}, men delen säger nej till den: '
+                   f'"{nej[-1].strip()[:160]}"')
+        else:
+            r.lagg('risk', [d['nr']], 'publiceringsgrinden (K1)', f'{krav}. Texten ska vara exakt värdet i '
+                   'ZEUS_AVSANDARE, som inte läses här' + ('' if leder else '. Delen nämner inte avsändaren'))
+
+
 def kor_k1(u, repo):
     """K1:s fel för repots filer som de är nu, med samma kod som grinden. None när webbläsare eller adress saknas, och
     felet självt när K1 inte kan läsa filerna."""
@@ -537,6 +561,7 @@ def provkor(u, repo, klara=None, k1_fel=kor_k1):
     kravprov(r, u, delar, kvar, repo)
     borta = publicering(r, u, delar, kvar, repo, repofiler)
     k1fynd(r, u, delar, kvar, k1_fel(u, repo), borta)
+    nya_sidor(r, delar, kvar, repofiler)
     befintliga_prov(r, delar, kvar, repo, repofiler)
     stoppade = {n for f in r.fynd if f['niva'] == 'stopp' for n in f['delar']}
     vantar = {}

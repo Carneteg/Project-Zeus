@@ -33,6 +33,7 @@ rapporten att K1 inte är prövad.
 | Källkontrollen | Databasen för en sparad plan, repots filer för ett förslag |
 | Låsta kravprov (435, 474) | Körs på riktigt mot projektrepot och bedöms med kedjans egen regel. Alla underkända kontroller visas, med vilken fil de läser, och prov som läser en saknad fil utanför delen |
 | K1 (`scripts/publiceringsgrind.py`) | Körs på riktigt mot projektrepot |
+| K1 för sidor som delen skapar | Ingen sida finns att pröva än. Bara avsändaren prövas, mot delens text: förbjuder delen den är det stopp |
 | Ägaruppgifter | Företagsnamn, adress och kontaktväg som en del ska visa men som saknas i ordern och repot |
 | Publicering | Filer som `.vercelignore` utesluter, och adresser utan filändelse när `cleanUrls` saknas |
 | Kravtäckning | Krav i produktförslaget som inte finns i någon del. Nivån är slut, men en sådan plan godkänns inte heller automatiskt |
@@ -46,7 +47,8 @@ rapporten att K1 inte är prövad.
 
 ## Vad den inte ser
 
-- Kod som inte är skriven än. Provkörningen vet vilka filer en del får ändra, inte om ändringen blir bra.
+- Kod som inte är skriven än. Provkörningen vet vilka filer en del får ändra, inte om ändringen blir bra. K1:s övriga
+  krav på en ny sida (metadata, delningsbild, storlek på länkar) syns därför först när den är byggd.
 - Kravprov som ännu inte finns. De skrivs när ordern byggs, så bara redan låsta prov kan köras.
 - Tillfälliga fel: modellanrop, GitHub, Vercel, tak och kö.
 - Reglerna för ägaruppgifter och saknad kod letar efter ord i planen. De kan missa en annan formulering eller larma i onödan.

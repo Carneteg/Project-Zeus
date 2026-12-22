@@ -1487,3 +1487,5 @@ Två fel syntes först då, eftersom ingen spärr letar efter dem: ett låst kra
 delen inte får ändra (delen kan aldrig bli grön; 474 fångar bara filer som saknas), och nya sidor som `.vercelignore` utesluter (delen blir grön men sidan svarar 404).
 Pröva ett sådant verktyg åt båda hållen: hittar det stoppen som redan har hänt, och tiger det om planer som gick igenom?
 Kopiera inte spärrens regel när den går att anropa: varje kopia i första versionen gav ett annat svar än spärren.
+Efterspel samma dag: nästa bygge stannade i del 1 på något provkörningen inte såg. Ordern förbjöd avsändare på nya sidor, medan
+K1 kräver den på varje sida; bara gamla sidors fel tålas. Kör man en grind mot koden som den är nu missar man det delen skapar.
