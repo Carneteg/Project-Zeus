@@ -415,6 +415,9 @@ def main():
             if number == 486:
                 # 486 needs a supported role source; its dedicated PG16 probe covers 452, 466 and 485.
                 continue
+            if number == 498:
+                # 498 replaces 433's planning brief (433 is absent here); tests/db/produktforslag_433.sh covers it.
+                continue
             if number == 495:
                 # 495 needs 494's role source; its dedicated PG16 probe in tests/db/rolltexter_452.sh covers it.
                 continue
@@ -455,6 +458,9 @@ def main():
                 # the md5 locks in 367's, 424's and 427's self-tests. Here 339 is deferred and checks the md5 of
                 # zeus_projektens_lage, so 496 must not run before it. It does not touch the three legacy consumers
                 # measured here. It is tested on an X7 production-shaped base (tests/db/x7_lage.py, EFTER["496"]).
+                continue
+            if number == 500:
+                # 500 replaces 433's cost-frame function (433 is absent here); tests/db/produktforslag_433.sh covers it.
                 continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
