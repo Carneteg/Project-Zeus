@@ -23,3 +23,11 @@ class Betalningskrav(unittest.TestCase):
         self.assertIn("revoke all on function public.zeus_selftest_betalningskrav_502() "
                       "from public, anon, authenticated, service_role;", UP)
         self.assertIn("drop function if exists public.zeus_selftest_betalningskrav_502();", DOWN)
+
+    def test_testdata_foljer_minimilangd(self):
+        fixture = (ROOT / 'tests/db/betalningskrav_502.sql').read_text(encoding='utf-8')
+        skalen = re.findall(r"repeat\('a',64\),'(?:godkand|klar)','([^']+)'", fixture)
+        malen = re.findall(r"values\(ord_id,plan,projekt,1,'[^']+','([^']+)'", fixture)
+        self.assertEqual((len(skalen), len(malen)), (2, 2))
+        for text in skalen + malen:
+            self.assertGreaterEqual(len(text), 10, text)

@@ -11,7 +11,7 @@ declare
 begin
   if current_database() !~ '^zeus_selftest(_|$)' then raise exception 'Endast i testbas'; end if;
   for r in select * from (values
-    ('Visa 200 kr per förening. Verifiera betalningsvilja och räkna bort betalningskostnader.', false),
+    ('Visa 125 kr per månad. Verifiera betalningsvilja och räkna bort betalningskostnader.', false),
     ('Betalningsvilja är inte verifierad och inget betalflöde finns', false),
     ('Verifiera betalningsvilja men kräv betalning', true),
     ('Betalningskostnader. Lägg till köpknapp', true),
@@ -25,9 +25,9 @@ begin
     perform set_config('session_replication_role','replica',true);
     insert into zeus_byggplaner(id,project_id,version,delar,total_sek,sha256,status,motivering)
     values(plan,projekt,8,jsonb_build_array(jsonb_build_object('nr',1,'klart_nar',
-      jsonb_build_array(r.rad,'Visa 200 kr och dagens värden','GET /bad','data-zeus-prov="bad"'))),10,repeat('a',64),'godkand','Prov 502');
+      jsonb_build_array(r.rad,'Visa 125 kr och dagens värden','GET /bad','data-zeus-prov="bad"'))),10,repeat('a',64),'godkand','Avgränsa betalningskrav för prisanalys');
     insert into zeus_byggorder(id,plan_id,project_id,del_nr,titel,mal,klart_nar,sokvagar,budget_sek,status)
-    values(ord_id,plan,projekt,1,'Pris','Visa pris',array['WEBBPROV: bad | text | Badplats'],array['index.html'],10,'stoppad');
+    values(ord_id,plan,projekt,1,'Prisanalys','Visa priser och dagens värden',array['WEBBPROV: bad | text | Badplats'],array['index.html'],10,'stoppad');
     perform set_config('session_replication_role','origin',true);
     krav := zeus_order_provkrav_400(ord_id)->'krav';
     if krav is null or (krav @> '[{"typ":"betalning"}]') is distinct from r.nytt
