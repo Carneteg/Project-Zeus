@@ -2,7 +2,7 @@
   "nummer": 500,
   "agare": "claude",
   "gren": "claude/plan-regler-500",
-  "pr": null,
+  "pr": 1729,
   "syfte": "Ägarbeslut 2026-12-22: bara byggda delar av ersatta planer räknas mot förslagets kostnad, och .vercelignore får stå i en plan",
   "status": "reserverad"
 }
