@@ -4485,6 +4485,11 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         if repo_lasare is not None:
             from cloud import repo_las
             repo_ops = repo_las.repo_ops(repo_lasare)
+        try:
+            repo_block += planregler.kostnad_block(planregler.kostnad_hamta(client))
+        except Exception as e:
+            # Kostnadsunderlaget är bara en hjälp: utan det planerar uppdraget som förut.
+            log_db_event(client, "plankostnad_fel", {"fel": type(e).__name__}, task_id=task_id, worker_id=worker_id)
 
     if utredning_underlag is not None:
         repo_ops = utredning_underlag.ops()
