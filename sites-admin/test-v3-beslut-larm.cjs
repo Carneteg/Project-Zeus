@@ -25,7 +25,7 @@ const beslut = [
 
 function setup({ kö = ko, rader = beslut, confirmSvar = true, felVid = null, kastVid = null, lasFel = false, vy = [], vyFel = false } = {}) {
   const noder = new Map(), rpc = [], fragor = [], toasts = [], lasningar = [];
-  const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', disabled: false, addEventListener() {}, focus() {}, setAttribute() {}, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
+  const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', disabled: false, addEventListener() {}, focus() {}, setAttribute() {}, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], classList: ((k) => ({ add: (x) => k.add(x), remove: (x) => k.delete(x), toggle() {}, contains: (x) => k.has(x) }))(new Set()) }); return noder.get(id); };
   const fraga = (tabell) => {
     const f = [], lika = [];
     const k = { select(c) { lasningar.push([tabell, c, lika]); return k; }, order() { return k; }, limit() { return k; }, eq(c, v) { lika.push([c, v]); return k; }, in(c, v) { f.push([c, v]); return k; },
@@ -172,6 +172,12 @@ function setup({ kö = ko, rader = beslut, confirmSvar = true, felVid = null, ka
   kb = kortFor(B);
   await s.ctx.svaraBeslut(kb.k, 'ja', false);
   assert.deepEqual(s.svar(), [{ p_id: B, p_svar: 'ja', p_kommentar: null }], 'efter rapporten går Proceed');
+  // Lådan stängs medan rapporten läses (sidan ritas om): rapporten har inte visats, så Ja släpps inte.
+  s = setup({ kö: koB, rader: beslutB.map((x) => ({ ...x })), vy: vyB });
+  await s.ctx.vyBeslut();
+  const pagar = s.ctx.rapport(B);
+  s.nod('mcLada').classList.remove('oppna');
+  assert.equal(await pagar, false, 'stängd låda räknas inte som läst');
   // Vyn kan inte läsas: Ja förblir avstängd, Nej går.
   s = setup({ kö: koB, rader: beslutB.map((x) => ({ ...x })), vy: vyB, vyFel: true });
   await s.ctx.vyBeslut();
