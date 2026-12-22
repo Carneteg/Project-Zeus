@@ -1,0 +1,16 @@
+{
+  "id": "claude-projektmall-byggregler-20261222",
+  "vad": "Tre korta byggregler i projektmallens AGENTS.md (kontrollera att en funktion finns, pröva kantfall, rapportera bara det som är kontrollerat) och lika mycket gammal text bort. Samma text i alla tre mallar.",
+  "kedjesteg": "Undantag R1: litet uppdrag från Tobias 2026-12-22, kvalitet i bygget",
+  "byggare": "claude",
+  "granskare": "fristående underagent på exakt head, och Codex",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "projektmall/AGENTS.md, projektmallar/supabase-app/AGENTS.md, projektmallar/vercel-api/AGENTS.md, .zeus/mall.json i de tre mallarna, projektmallar/mallar.json, docs/zeus/MCP.md, docs/zeus/overlamning/claude-projektmall-byggregler-20261222.md, docs/zeus/reservationer/uppdrag/claude-projektmall-byggregler-20261222.json",
+  "klart": "Gröna prov och GODKÄNN på exakt head. Mergas tidigast efter mätningen av kravprov.aktiv 2026-12-26 08.15 svensk tid, eftersom mallens AGENTS.md ingår i byggarens instruktion.",
+  "beroenden": "Mätveckan för kravprov.aktiv 19–26/12.",
+  "kraver_tobias": "Nej. Ingen migration, ingen drift, ingen styrfil.",
+  "lage": "Byggd, väntar på granskning och på att mätveckan är slut.",
+  "gren": "claude/projektmall-byggregler",
+  "pr": null
+}

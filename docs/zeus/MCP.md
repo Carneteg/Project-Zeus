@@ -44,4 +44,7 @@ Codex lägger samma två servrar i `~/.codex/config.toml`, med samma adress och 
 
 `projektmall/.cursor/rules/kodkvalitet-js-ts.mdc` kommer från `PatrickJS/awesome-cursorrules` (CC0) och
 följer med varje nytt projektrepo. Projektets `AGENTS.md` och `ORDER.md` gäller före regelfilen.
+Tre rader i mallens `AGENTS.md` (regel 2 och 6) är omskrivna efter samma samlings
+`rules/anti-sycophancy-code-discipline-cursorrules-prompt-file.mdc`, läst 2026-12-22: kontrollera att en funktion
+finns, pröva kantfall och rapportera bara det som är kontrollerat.
 Regler för Expo och React Native hör hemma i Mingles eget repo, inte i den gemensamma mallen.
