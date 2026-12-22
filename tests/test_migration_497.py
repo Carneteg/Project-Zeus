@@ -21,7 +21,7 @@ class TeknisktHosZeus497(unittest.TestCase):
 
     def test_varje_ny_funktion_ar_stangd_for_api_roller_och_tas_bort_vid_aterstallning(self):
         nya = re.findall(r'^create function public\.(zeus_[a-z0-9_]+)\(', MIG, re.M)
-        self.assertEqual(len(nya), 12)
+        self.assertEqual(len(nya), 13)
         for namn in nya:
             self.assertRegex(MIG, r'revoke all on function public\.' + namn + r'\([^\n]*from public, anon, authenticated, service_role;')
             self.assertIn('drop function if exists public.' + namn + '(', ATER)
@@ -37,8 +37,9 @@ class TeknisktHosZeus497(unittest.TestCase):
 
     def test_kortets_ja_som_visas_ar_det_svaret_gor(self):
         # Texten i Kommandobryggan känner igen databasens nya kort på samma inledning som svarets trigger verkställer.
-        for ja in re.findall(r"new\.vid_ja := '([^']+)'", MIG) + re.findall(r"(?:then|else) '(Zeus lägger arbetet[^']+)'", MIG):
-            self.assertRegex(ja, r'^Zeus lägger (ärendet|arbetet) hos ')
+        for ja in re.findall(r"new\.vid_ja := '([^']+)'", MIG) + re.findall(r"'vid_ja', ?'([^']+)'", MIG.split('-- 4. självtestet')[0]):
+            if ja not in ('Följ upp manuellt.', 'Claude föreslår en ny version av planen för delen.'):  # gamla texter som byts ut
+                self.assertRegex(ja, r'^Zeus lägger (ärendet|arbetet) hos ')
         self.assertIn('/^Zeus lägger (ärendet|arbetet) hos /', KLARTEXT)
 
     def test_provet_kors_i_x7(self):

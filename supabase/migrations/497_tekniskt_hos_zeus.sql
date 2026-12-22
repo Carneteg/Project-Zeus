@@ -86,13 +86,42 @@ begin
   return v_till;
 end $fn$;
 
+-- Ägarens egen merge får ett eget kort (bunt overlamning476:merge:<id>), skilt från frågan om en sista granskningsrunda.
+create function public.zeus_agarens_merge_497(p_arende uuid) returns void
+language plpgsql security definer set search_path = public, pg_temp as $fn$
+declare
+  a zeus_arende;
+  v_vad text;
+begin
+  select * into a from zeus_arende where id = p_arende and status in ('oppen', 'pagar') for update;
+  if a.id is null or exists (select 1 from zeus_agarbeslut where bunt = 'overlamning476:merge:' || a.id) then
+    return;
+  end if;
+  v_vad := case when a.pr_nummer is not null then 'PR #' || a.pr_nummer else 'arbetet ' || left(a.signatur, 80) end;
+  update zeus_agarbeslut set status = 'inaktuell', verkstalld_at = now(),
+         resultat = 'Ändringen blev godkänd innan du svarade. Du får en ny fråga om att lägga in den.'
+   where bunt = 'overlamning476:' || a.id and status = 'vantar';
+  update zeus_arende set ansvarig = 'agaren', steg_476 = 3, om_sedan_476 = null, nasta_atgard = 'Invänta ägarbeslut', uppdaterad_at = now()
+   where id = a.id;
+  perform zeus_agarbeslut_skapa_v2(jsonb_build_object('typ', 'ovrigt', 'fragat_av', 'zeus', 'prioritet', 'hog',
+    'kategori', 'riktning', 'bunt', 'overlamning476:merge:' || a.id,
+    'rubrik', 'Lägg in en godkänd ändring: ' || v_vad,
+    'forklaring', v_vad || ' är granskad och godkänd, men bara du får lägga in den.'
+      || coalesce(' Den finns på https://github.com/Carneteg/Project-Zeus/pull/' || a.pr_nummer, ''),
+    'rekommendation', 'Ja – lägg in ändringen på GitHub och svara sedan ja.',
+    'risk', 'Bara den här ändringen står still. Inget i drift påverkas.',
+    'alternativ', jsonb_build_array('Ja: jag har lagt in den', 'Nej: stäng ändringen'),
+    'vid_ja', 'Zeus lägger arbetet hos Claude, som kontrollerar att ändringen är inlagd och stänger ärendet.',
+    'vid_nej', 'Zeus lägger arbetet hos Claude, som stänger ändringen och skriver varför.'));
+end $fn$;
+
 -- 476: en överlämning som bara har blivit gammal går till nästa mottagare. Väntar den på ägarens egen merge
 -- (scripts/inget_fastnar.py: "Invänta Tobias merge av DRIFT_JA") är den ägarens.
 create function public.zeus_overlamning_tid_497(p_arende uuid) returns void
 language plpgsql security definer set search_path = public, pg_temp as $fn$
 begin
   if exists (select 1 from zeus_arende where id = p_arende and rubrik like 'Invänta Tobias%') then
-    perform zeus_beslut_476(p_arende);
+    perform zeus_agarens_merge_497(p_arende);
     return;
   end if;
   update zeus_arende set steg_476 = 3, uppdaterad_at = now()
@@ -242,7 +271,7 @@ begin
            resultat = 'Ärendet var redan avslutat när du svarade; inget mer behövs.' where id = new.id;
     return null;
   end if;
-  if new.bunt like 'overlamning476:%' and a.rubrik like 'Invänta Tobias%' then
+  if new.bunt like 'overlamning476:merge:%' then
     v_atgard := case when new.status = 'ja' then 'Ägaren har lagt in ändringen: kontrollera att den är inlagd och stäng ärendet.'
                      else 'Ägaren vill inte lägga in ändringen: stäng den och skriv varför.' end;
   elsif new.bunt like 'overlamning476:%' then
@@ -340,7 +369,9 @@ $b$),
     new.eskalerad_at_475:=coalesce(new.eskalerad_at_475,now());
   end if;$a$,
      $b$    -- 497: granskarens stopp gäller tills det är rättat. En assistent rättar; ingen modell utreder eller avfärdar det.
-    if new.ansvarig not in ('claude','codex') then new.ansvarig:='claude'; end if;
+    -- En assistent får lägga det på ägaren med "Behöver ägaren: ...", till exempel för ett utökat mandat.
+    if new.ansvarig not in ('claude','codex') and not (new.ansvarig='agaren' and zeus_agarens_skal_497(new))
+      then new.ansvarig:='claude'; end if;
   elsif new.status in ('oppen','pagar') and new.ansvarig='agaren' and new.kalla in ('moln_okvitterad','stillastaende_vakt')
     and not zeus_agarens_skal_497(new) then
     new.ansvarig:=case when new.klass='info' then 'zeus' else 'claude' end;
@@ -391,7 +422,8 @@ $b$),
     (12, 'zeus_overlamna_476(text,text,text,timestamp with time zone,text,integer,timestamp with time zone,integer)', '86ced891342076a65a0fba8670263d8c',
      $a$  if p_varv>3 or a.skapad_at<=now()-interval '48 hours' then perform zeus_beslut_476(a.id); end if;$a$,
      $b$  if p_varv>3 then perform zeus_beslut_476(a.id);
-  elsif a.skapad_at<=now()-interval '48 hours' then perform zeus_overlamning_tid_497(a.id); end if;$b$),
+  elsif a.skapad_at<=now()-interval '48 hours' or (a.steg_476=3 and p_steg like 'Invänta Tobias%')
+    then perform zeus_overlamning_tid_497(a.id); end if;$b$),
     (13, 'zeus_vakt_476(uuid)', '3565101479589c94427aabf7537c24ae',
      $a$        and k.tid>=a.skapad_at and k.aktor_part<>a.skrivare_476) then
       perform zeus_beslut_476(a.id);$a$,
@@ -409,12 +441,11 @@ $b$),
       and (steg_476<3 or not exists(select from zeus_agarnotis n where n.ref_id=ref and n.typ='overlamning'));$b$),
     (15, 'zeus_notis_476(uuid,text,text)', '1bf99de9fcd995b3d5626c8f2e27fbd9',
      $a$declare tidigare text:=current_setting('zeus.produktforslag_fn',true); skapad boolean;$a$,
-     $b$declare tidigare text:=current_setting('zeus.produktforslag_fn',true); skapad boolean; a zeus_arende; vad text; egen boolean;$b$),
+     $b$declare tidigare text:=current_setting('zeus.produktforslag_fn',true); skapad boolean; a zeus_arende; vad text;$b$),
     (16, 'zeus_notis_476(uuid,text,text)', '1bf99de9fcd995b3d5626c8f2e27fbd9',
      $a$  if skapad and slag in ('om_vantar','overlamning') and not exists($a$,
      $b$  select * into a from zeus_arende where id=ref;
   vad:=case when a.pr_nummer is not null then 'PR #'||a.pr_nummer else 'arbetet '||left(coalesce(a.signatur,ref::text),80) end;
-  egen:=coalesce(a.rubrik like 'Invänta Tobias%',false);
   if skapad and slag='overlamning' and not exists($b$),
     (17, 'zeus_notis_476(uuid,text,text)', '1bf99de9fcd995b3d5626c8f2e27fbd9',
      $a$'kategori','riktning','bunt','overlamning476:'||ref,'rubrik',titel,'forklaring','Ärende '||ref,
@@ -422,18 +453,13 @@ $b$),
       'alternativ',jsonb_build_array('Prioritera uppföljning','Behåll stoppet'),
       'vid_ja','Följ upp manuellt.','vid_nej','Arbetet väntar.'));$a$,
      $b$'kategori','riktning','bunt','overlamning476:'||ref,
-      'rubrik',case when egen then 'Lägg in en godkänd ändring: '||vad else 'Tre granskningar utan godkännande: '||vad end,
-      'forklaring',case when egen then vad||' är granskad och godkänd, men bara du får lägga in den.'
-          ||coalesce(' Den finns på https://github.com/Carneteg/Project-Zeus/pull/'||a.pr_nummer,'')
-        else 'Granskaren har underkänt '||vad||' tre gånger. Din regel är att du då avgör om arbetet ska fortsätta.'
-          ||coalesce(' Skälen står i https://github.com/Carneteg/Project-Zeus/pull/'||a.pr_nummer,'') end,
-      'rekommendation',case when egen then 'Ja – lägg in ändringen på GitHub och svara sedan ja.'
-        else 'Ja – en sista runda. Säg nej om ändringen inte längre behövs.' end,
+      'rubrik','Tre granskningar utan godkännande: '||vad,
+      'forklaring','Granskaren har underkänt '||vad||' tre gånger. Din regel är att du då avgör om arbetet ska fortsätta.'
+        ||coalesce(' Skälen står i https://github.com/Carneteg/Project-Zeus/pull/'||a.pr_nummer,''),
+      'rekommendation','Ja – en sista runda. Säg nej om ändringen inte längre behövs.',
       'risk','Bara den här ändringen står still. Inget i drift påverkas.',
-      'alternativ',case when egen then jsonb_build_array('Ja: jag har lagt in den','Nej: stäng ändringen')
-        else jsonb_build_array('Ja: en sista runda','Nej: stäng ändringen') end,
-      'vid_ja',case when egen then 'Zeus lägger arbetet hos Claude, som kontrollerar att ändringen är inlagd och stänger ärendet.'
-        else 'Zeus lägger arbetet hos Claude, som rättar det som underkändes och begär en sista granskning.' end,
+      'alternativ',jsonb_build_array('Ja: en sista runda','Nej: stäng ändringen'),
+      'vid_ja','Zeus lägger arbetet hos Claude, som rättar det som underkändes och begär en sista granskning.',
       'vid_nej','Zeus lägger arbetet hos Claude, som stänger ändringen och skriver varför.'));$b$),
     -- Självtesterna som krävde det gamla beteendet.
     (18, 'zeus_selftest_leveranskvittens_475()', '0bba99ef123c12187dea580bd838ab38',
@@ -511,6 +537,7 @@ revoke all on function public.zeus_styrarende_497(zeus_arende) from public, anon
 revoke all on function public.zeus_agarens_skal_497(zeus_arende) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_teknisk_kalla_497(text) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_teknisk_mottagare_497(uuid,text,text,text) from public, anon, authenticated, service_role;
+revoke all on function public.zeus_agarens_merge_497(uuid) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_overlamning_tid_497(uuid) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_nasta_steg_hinder_497(uuid) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_svar_signatur_497(uuid,text,text) from public, anon, authenticated, service_role;

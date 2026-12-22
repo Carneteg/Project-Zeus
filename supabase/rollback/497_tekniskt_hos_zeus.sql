@@ -26,6 +26,7 @@ drop function if exists public.zeus_kort_arende_497(text);
 drop function if exists public.zeus_svar_signatur_497(uuid,text,text);
 drop function if exists public.zeus_nasta_steg_hinder_497(uuid);
 drop function if exists public.zeus_overlamning_tid_497(uuid);
+drop function if exists public.zeus_agarens_merge_497(uuid);
 drop function if exists public.zeus_teknisk_mottagare_497(uuid,text,text,text);
 drop function if exists public.zeus_teknisk_kalla_497(text);
 drop function if exists public.zeus_agarens_skal_497(zeus_arende);

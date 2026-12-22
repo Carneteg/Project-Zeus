@@ -83,7 +83,7 @@ function ktDag(t){const d=Date.parse(t||'');return Number.isFinite(d)?'den '+new
 // zeus_agent_pr, med ägarens session (RLS is_admin). Går det inte att läsa blir kortet ändå begripligt, bara utan titel.
 async function ktLasOverlamning(rader){
  const ref=new Map();
- for(const a of rader||[]){const m=/^overlamning476:([0-9a-f-]{36})$/i.exec(kt(a&&a.bunt));if(m)ref.set(a.id,m[1]);}
+ for(const a of rader||[]){const m=/^overlamning476:(?:merge:)?([0-9a-f-]{36})$/i.exec(kt(a&&a.bunt));if(m)ref.set(a.id,m[1]);}
  if(!ref.size)return;
  try{
   const {data:ar,error}=await sb.from('zeus_arende').select('id,rubrik,pr_nummer,gren_476,skrivare_476,senast_sedd_at').in('id',[...new Set(ref.values())]);

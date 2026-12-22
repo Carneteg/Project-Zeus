@@ -132,7 +132,7 @@ do $$
 declare d uuid; v uuid; u uuid; x zeus_agarbeslut;
 begin
   d := zeus_overlamna_476('pr:990001','claude','Invänta Tobias merge av DRIFT_JA',now()-interval '25 hours','claude/x497',990001,now()-interval '49 hours',1);
-  select * into x from zeus_agarbeslut where bunt = 'overlamning476:' || d;
+  select * into x from zeus_agarbeslut where bunt = 'overlamning476:merge:' || d;
   if x.status is distinct from 'vantar' or x.rubrik not like 'Lägg in en godkänd ändring%' or (select ansvarig from zeus_arende where id = d) <> 'agaren'
     then raise exception '497 ägarens merge'; end if;
   update zeus_agarbeslut set status = 'ja' where id = x.id;
@@ -147,6 +147,36 @@ begin
   perform zeus_overlamna_476('pr:990002','claude','Beslut behövs efter tre granskningsrundor',now(),'claude/y497',990002,now(),4);
   if (select count(*) from zeus_agarbeslut where bunt = 'overlamning476:' || d and rubrik like 'Tre granskningar%' and status = 'vantar') <> 1
     or (select ansvarig from zeus_arende where id = d) <> 'agaren' then raise exception '497 tre rundor efter tidsbyte'; end if;
+
+  -- Ändringen blir godkänd medan frågan om en sista runda väntar: den frågan stängs och en ny om merge ställs.
+  update zeus_arende set senast_sedd_at = now() - interval '1 minute' where id = d;
+  perform zeus_overlamna_476('pr:990002','claude','Invänta Tobias merge av DRIFT_JA',now(),'claude/y497',990002,now(),3);
+  if (select status from zeus_agarbeslut where bunt = 'overlamning476:' || d) <> 'inaktuell'
+    or (select status from zeus_agarbeslut where bunt = 'overlamning476:merge:' || d) is distinct from 'vantar'
+    then raise exception '497 merge efter tre rundor'; end if;
+  -- Ärendets rubrik byts medan mergefrågan väntar: svaret gör ändå det kortet sa.
+  update zeus_arende set senast_sedd_at = now() - interval '1 minute' where id = d;
+  perform zeus_overlamna_476('pr:990002','claude','Följ upp PR utan rörelse',now(),'claude/y497',990002,now(),3);
+  update zeus_agarbeslut set status = 'ja' where bunt = 'overlamning476:merge:' || d;
+  if (select nasta_atgard from zeus_arende where id = d) not like '%har lagt in ändringen%' then raise exception '497 fel tolkat svar'; end if;
+  -- Omvänt: frågan om en sista runda besvaras som just den frågan, även när rubriken har bytts.
+  d := zeus_overlamna_476('pr:990003','claude','Beslut behövs efter tre granskningsrundor',now(),'claude/z497',990003,now(),4);
+  update zeus_arende set rubrik = 'Invänta Tobias merge av DRIFT_JA' where id = d;
+  update zeus_agarbeslut set status = 'ja' where bunt = 'overlamning476:' || d;
+  if (select nasta_atgard from zeus_arende where id = d) not like '%sista granskningsrunda%' then raise exception '497 fel tolkat svar 2'; end if;
+  -- Rundan lyckas: ägaren får en egen fråga om merge.
+  update zeus_arende set senast_sedd_at = now() - interval '1 minute' where id = d;
+  perform zeus_overlamna_476('pr:990003','claude','Invänta Tobias merge av DRIFT_JA',now(),'claude/z497',990003,now(),3);
+  if (select ansvarig from zeus_arende where id = d) <> 'agaren'
+    or (select status from zeus_agarbeslut where bunt = 'overlamning476:merge:' || d) is distinct from 'vantar' then raise exception '497 merge efter sista rundan'; end if;
+  -- Ett styrärende kan läggas på ägaren av en assistent, men aldrig utan uttryckligt skäl.
+  insert into zeus_arende(klass, kalla, signatur, rubrik, beskrivning, ansvarig, nasta_atgard)
+    values ('incident', 'styrflagga', 'styr497', 'Styrningsflagga', 'governance_escalation', 'agaren', 'Utred') returning id into v;
+  if (select ansvarig from zeus_arende where id = v) <> 'claude' then raise exception '497 styrärende'; end if;
+  perform zeus_arende_uppdatera(v, 'oppen', null, 'Behöver ägaren: utöka mandatet för tests/krav.', 'agaren');
+  perform zeus_utredning_agarfraga_svep_269();
+  if (select ansvarig from zeus_arende where id = v) <> 'agaren' or not exists (select 1 from zeus_agarbeslut
+      where bunt = 'utredning269:' || v and status = 'vantar' and forklaring like '%utöka mandatet%') then raise exception '497 styrärende till ägaren'; end if;
 
   insert into zeus_arende(klass, kalla, signatur, rubrik, beskrivning, ansvarig, nasta_atgard)
     values ('incident', 'moln_okvitterad', 'budget497', 'Molnkörning', 'prov', 'zeus', 'Utred') returning id into v;
