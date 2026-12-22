@@ -14,6 +14,7 @@ Nivåer: stopp = en spärr eller byggaren säger nej; slut = delen kan byggas me
 fungerar inte; risk = har stoppat förut eller går inte att avgöra i förväg; info = bör vara känt.
 """
 import argparse
+import fnmatch
 import json
 import os
 from pathlib import Path
@@ -21,6 +22,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from urllib.parse import quote
 
 ROT = Path(__file__).resolve().parents[1]
 if str(ROT) not in sys.path:
@@ -57,7 +59,11 @@ select jsonb_build_object(
                                                          else '[]'::jsonb end) v
                     where not zeus_byggorder_sokvag_ok(v) and not (f = 'antaganden' and v ~ '\\s')),
       'kallhinder', {kallhinder},
-      'obyggbar', zeus_byggdel_obyggbar_regler_436(d),
+      'obyggbar', zeus_byggdel_obyggbar_regler_436(d || jsonb_build_object('nya', (
+         -- som i zeus_byggdel_kallhinder: tidigare delars nya filer räknas också
+         select coalesce(jsonb_agg(v), '[]'::jsonb) from jsonb_array_elements(k.delar) with ordinality y(e, m),
+                jsonb_array_elements_text(case when jsonb_typeof(e -> 'nya') = 'array' then e -> 'nya'
+                                               else '[]'::jsonb end) v where m <= n))),
       'i_ordern', zeus_kravprov_regler_435((select krav from krav), d -> 'klart_nar') -> 'i_ordern',
       'flode', zeus_flodesprov_regler_437(array(select jsonb_array_elements_text(
                  case when jsonb_typeof(d -> 'klart_nar') = 'array' then d -> 'klart_nar' else '[]'::jsonb end))))
@@ -142,13 +148,21 @@ def databas(r, u, kvar):
             r.lagg('stopp', [nr], 'flödesprov (437)', 'delens FLÖDE-rader är ogiltiga; leveranskvittot blir ofullständigt')
 
 
+def sokvag_finns(filer, s):
+    """Som zeus_sokvag_finns: filen själv, en mapp med innehåll eller ett mönster som träffar."""
+    if '*' in s:
+        return any(fnmatch.fnmatchcase(f, s) for f in filer)
+    return s in filer or any(f.startswith(s.rstrip('/') + '/') for f in filer)
+
+
 def filer_finns(r, delar, kvar, repofiler):
     """Sökvägar i ett förslag som varken finns i repot eller står i nya (databasen prövar det för en sparad plan)."""
     skapade = set()
     for d in delar:
         skapade |= set(lista(d, 'nya'))
-        saknas = [s for s in lista(d, 'sokvagar') if s not in skapade and s not in repofiler
-                  and '*' not in s and not s.endswith('/')]
+        # Samma prövning som zeus_byggdel_kallhinder. Ett antagande med blanksteg är fritext (429).
+        saknas = [s for s in lista(d, 'sokvagar') + [a for a in lista(d, 'antaganden') if not re.search(r'\s', a)]
+                  if s not in skapade and not sokvag_finns(repofiler | skapade, s)]
         if saknas and d['nr'] in kvar:
             r.lagg('stopp', [d['nr']], 'källkontrollen',
                    'finns inte i repot och står inte i nya: ' + ', '.join(saknas))
@@ -165,6 +179,8 @@ import path from 'node:path';
 import assert from 'node:assert';
 import {syncBuiltinESMExports} from 'node:module';
 import {fileURLToPath} from 'node:url';
+// Provet får inget nät. Modulerna kan det inte importera (kpm.tillatet), så bara de globala vägarna återstår.
+for (const namn of ['fetch', 'WebSocket', 'EventSource']) delete globalThis[namn];
 const lasta = new Map(), fel = [];
 const rel = p => path.relative(process.cwd(), p instanceof URL ? fileURLToPath(p) : path.resolve(String(p)));
 for (const [obj, namn] of [[fs, 'readFileSync'], [fs, 'existsSync'], [fs, 'statSync'], [fs.promises, 'readFile']]) {
@@ -189,6 +205,13 @@ for (const a of [assert, assert.strict]) for (const namn of ['ok', 'match', 'doe
     }
   };
 }
+for (const [obj, namn] of [[fs, 'readdirSync'], [fs, 'readdir'], [fs, 'opendirSync'], [fs.promises, 'readdir']]) {
+  const las = obj[namn];
+  obj[namn] = function (p, ...rest) {
+    lasta.set((rel(p) || '.') + '/', '');
+    return las.call(this, p, ...rest);
+  };
+}
 syncBuiltinESMExports();
 process.on('exit', () => {
   fs.writeSync(1, '\nPROVKOR ' + JSON.stringify({lasta: [...lasta.keys()], fel}) + '\n');
@@ -196,11 +219,24 @@ process.on('exit', () => {
 """
 
 
-def kor_kravprov(repo, fil):
-    """{'rott': bool, 'lasta': [...], 'fel': [{'vad', 'kallor'}]}, eller None när provet inte får eller kan köras."""
+def lankar_ut(repo):
+    """Sant när repot har en symlänk som pekar ut ur repot. Nodes läsrätt följer länken."""
+    for mapp, mappar, filer in os.walk(repo):
+        for namn in mappar + filer:
+            p = Path(mapp) / namn
+            if p.is_symlink() and not p.resolve().is_relative_to(repo):
+                return True
+    return False
+
+
+def kor_kravprov(repo, kid):
+    """{'rott', 'lasta', 'saknas', 'fel': [{'vad', 'kallor'}]}, eller None när provet inte får eller kan köras.
+
+    Domen är kedjans egen (kpm.gron) och de saknade filerna noteras av kedjans egen läsobservation (kpm.LASPROV)."""
     repo = Path(repo).resolve()
+    fil = kpm.fil(kid)
     p = repo / fil
-    if p.is_symlink() or not p.is_file() or not kpm.tillatet(p.read_text(encoding='utf-8')):
+    if lankar_ut(repo) or not p.is_file() or not kpm.tillatet(p.read_text(encoding='utf-8')):
         return None
     with tempfile.TemporaryDirectory(prefix='provkor-') as mapp:
         spana = Path(mapp).resolve() / 'spana.mjs'
@@ -208,7 +244,8 @@ def kor_kravprov(repo, fil):
         try:
             ut = subprocess.run(
                 ['node', '--permission', f'--allow-fs-read={repo}', f'--allow-fs-read={spana.parent}',
-                 '--disallow-code-generation-from-strings', '--import', str(spana), str(p)],
+                 '--import', 'data:text/javascript,' + quote(kpm.LASPROV), '--import', str(spana),
+                 *(x for x in kpm.NODE[1:] if x != '--test'), fil],  # utan barnprocess, som rättigheterna nekar
                 cwd=repo, env={'PATH': os.environ.get('PATH', ''), 'LANG': 'C.UTF-8'},
                 capture_output=True, text=True, timeout=60)
         except (OSError, subprocess.TimeoutExpired):
@@ -218,10 +255,26 @@ def kor_kravprov(repo, fil):
         return None
     svar = json.loads(rader[0])
     svar['lasta'] = [f for f in svar['lasta'] if f != fil and not f.startswith('..')]
-    svar['rott'] = ut.returncode != 0 or bool(svar['fel'])
-    if ut.returncode != 0 and not svar['fel']:
-        svar['fel'] = [{'vad': 'provet avbröts', 'kallor': []}]
+    svar['saknas'] = '\n'.join('# ' + rad for rad in ut.stdout.split('\n') if rad.startswith('ZEUS474 '))
+    svar['rott'] = bool(svar['fel']) or not kpm.gron(kid, ut.returncode, ut.stdout)
+    if svar['rott'] and not svar['fel']:
+        svar['fel'] = [{'vad': 'provet avbröts, hoppades över eller har inga test', 'kallor': []}]
     return svar
+
+
+def far_andra(fil, sokvagar):
+    """Kan delen ändra det som lästes? En läst mapp (slutar på /) räcker det att skriva en fil i."""
+    if fil.endswith('/'):
+        return fil == './' or any(s.startswith(fil) for s in sokvagar)
+    return pb.path_allowed(fil, sokvagar)
+
+
+def olaslig(kid, x, sokvagar):
+    """Kedjans stopp före bygget (474) när provet läser en saknad fil utanför delens sökvägar, annars None."""
+    try:
+        kpm.kontrollera_lasning(kid, x['saknas'], sokvagar)
+    except pb.ByggFel as e:
+        return str(e)
 
 
 VERKLIGHET = re.compile(r'\d+ dagar|deltagare|intäkt|avstämd|betalande|i produktion|är publicerad|publicerat', re.I)
@@ -242,7 +295,7 @@ def kravprov(r, u, delar, kvar, repo):
                'läser filer kan inte visa det: skribenten kan misslyckas, eller så prövas bara att texten finns')
     # Ett prov vars första rad hör till en annan kravtext skrivs om av molnet och säger inget om nästa bygge.
     omskrivs = set(kpm.saknade(repo, {'krav': [k | {'id': kid} for kid, k in krav.items()]}))
-    utfall = {kid: kor_kravprov(repo, kpm.fil(kid)) for kid in krav if kid not in omskrivs}
+    utfall = {kid: kor_kravprov(repo, kid) for kid in krav if kid not in omskrivs}
     for kid, x in utfall.items():
         if x is None:
             r.lagg('risk', [], 'kravprov (435)', f'provet för {kid} kunde inte köras')
@@ -252,15 +305,20 @@ def kravprov(r, u, delar, kvar, repo):
             continue
         for kid in i_del.get(d['nr'], []):
             x = utfall.get(kid)
-            if not x or not x['rott']:
+            if not x:
                 continue
             tidigare = [s for e in delar if e['nr'] in kvar and e['nr'] < d['nr'] for s in lista(e, 'sokvagar')]
+            stopp = olaslig(kid, x, lista(d, 'sokvagar') + tidigare)
+            if stopp:
+                r.lagg('stopp', [d['nr']], 'kravprov (474)', stopp)
+            if not x['rott']:
+                continue
             hinder, senare = [], []
             for f in x['fel']:
                 kallor = f['kallor'] or x['lasta']
-                if any(pb.path_allowed(k, lista(d, 'sokvagar')) for k in kallor):
+                if not kallor or any(far_andra(k, lista(d, 'sokvagar')) for k in kallor):
                     continue
-                (senare if any(pb.path_allowed(k, tidigare) for k in kallor) else hinder).append((f['vad'], kallor))
+                (senare if any(far_andra(k, tidigare) for k in kallor) else hinder).append((f['vad'], kallor))
             for niva, rader, slut in (('stopp', hinder, 'som delen inte får ändra'),
                                       ('risk', senare, 'som bara en tidigare del får ändra')):
                 if rader:
@@ -338,23 +396,32 @@ def publicering(r, u, delar, kvar, repo, repofiler):
 
 
 def kor_k1(u, repo):
-    """K1:s fel för repots filer som de är nu, med samma kod som grinden. None när ingen webbläsare finns."""
+    """K1:s fel för repots filer som de är nu, med samma kod som grinden. None när ingen webbläsare finns, och
+    felet självt när K1 inte kan läsa filerna."""
     slug = (u.get('projekt') or {}).get('slug')
     if not slug:
         return None
     from cloud import projektpr as pr
     krav = {'avsandare': '', 'namn': slug} | ((u['projekt'].get('k1')) or {})
     with tempfile.TemporaryDirectory(prefix='provkor-k1-') as mapp:
-        svar = k1.granska(pr.produktionsadress(slug), krav, mapp, rot=repo)
+        try:
+            svar = k1.granska(pr.produktionsadress(slug), krav, mapp, rot=repo)
+        except Exception as fel:
+            return None if type(fel).__module__.startswith('playwright') else fel
     return None if svar['fel'] == ['Playwright kunde inte importeras'] else pr.k1_id(svar)
 
 
 def k1fynd(r, u, delar, kvar, fel, borta):
     from cloud import projektpr as pr
     if fel is None:
-        r.lagg('info', [], 'publiceringsgrinden (K1)', 'K1 kördes inte: Playwright saknas i miljön')
+        r.lagg('info', [], 'publiceringsgrinden (K1)', 'K1 kördes inte: Playwright eller google-chrome saknas i miljön')
         return
-    hard = [f for f in fel if f not in pr.K1_TALS and f not in pr.K1_SLUTFEL]
+    if isinstance(fel, Exception):
+        r.lagg('stopp', kvar, 'publiceringsgrinden (K1)', f'K1 kan inte läsa projektets filer ({type(fel).__name__}). '
+               'I kedjan blir det "K1 kunde inte verifiera bygget" för varje del tills det är rättat')
+        return
+    # Den publika sidan antas ha samma fel som repots main, så kedjans tålda fel räknas bort här också.
+    hard = pr.k1_nya_fel(fel, list(fel), (u.get('projekt') or {}).get('k1'))
     kvarvarande = [d for d in delar if d['nr'] in kvar]
     # Felet finns redan i koden, så varje del ärver det tills en del rättar det.
     for f in hard:

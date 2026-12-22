@@ -110,14 +110,14 @@ class ProvkorPlan(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'node saknas')
     def test_kravprov_visar_alla_kontroller_och_deras_filer(self):
         self.skriv_prov()
-        x = pp.kor_kravprov(self.repo, kpm.fil('K2'))
+        x = pp.kor_kravprov(self.repo, 'K2')
         self.assertTrue(x['rott'])
         self.assertEqual(x['lasta'], ['index.html', 'PROJEKT.md'])
         self.assertEqual(x['fel'], [{'vad': '/pris/', 'kallor': ['index.html']},
                                     {'vad': '/deltagare/', 'kallor': ['PROJEKT.md']}])
         self.skriv('index.html', 'pris')
         self.skriv('PROJEKT.md', 'deltagare')
-        self.assertFalse(pp.kor_kravprov(self.repo, kpm.fil('K2'))['rott'])
+        self.assertFalse(pp.kor_kravprov(self.repo, 'K2')['rott'])
 
     @unittest.skipUnless(shutil.which('node'), 'node saknas')
     def test_kravprov_som_delen_inte_kan_gora_gront(self):
@@ -133,10 +133,53 @@ class ProvkorPlan(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'node saknas')
     def test_kravprov_kor_inte_otillaten_kod_och_skriver_inget(self):
         self.skriv_prov(innehall=PROV + "\nimport 'node:child_process';\n")
-        self.assertIsNone(pp.kor_kravprov(self.repo, kpm.fil('K2')))
+        self.assertIsNone(pp.kor_kravprov(self.repo, 'K2'))
         self.skriv_prov(innehall=PROV + "\nfs.writeFileSync('ny.txt', 'x');\n")
-        pp.kor_kravprov(self.repo, kpm.fil('K2'))
+        pp.kor_kravprov(self.repo, 'K2')
         self.assertFalse((self.repo / 'ny.txt').exists())
+
+    @unittest.skipUnless(shutil.which('node'), 'node saknas')
+    def test_samma_dom_som_kedjan(self):
+        import_ = "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport fs from 'node:fs';\n"
+        sandbox = lambda wt, k: (lambda u: (u.returncode, u.stdout))(  # noqa: E731
+            subprocess.run(k, cwd=wt, capture_output=True, text=True))
+        for namn, kropp, gron in (
+                ('grönt', "test('a', () => assert.ok(fs.readFileSync('index.html', 'utf8')));", True),
+                ('rött', "test('a', () => assert.ok(false));", False),
+                ('överhoppat', "test('a', {skip: true}, () => {});", False),
+                ('utan test', "fs.existsSync('index.html');", False),
+                ('kastar', "test('a', () => { throw new Error('x'); });", False),
+                ('läser mapp', "test('a', () => assert.ok(fs.readdirSync('.').includes('index.html')));", True)):
+            self.skriv_prov(innehall=import_ + kropp + '\n')
+            with self.subTest(namn):
+                self.assertEqual(kpm.kor(self.repo, ['K2'], sandbox), {'K2': gron})
+                self.assertEqual(pp.kor_kravprov(self.repo, 'K2')['rott'], not gron)
+
+    @unittest.skipUnless(shutil.which('node'), 'node saknas')
+    def test_kravprov_nar_varken_nat_eller_filer_utanfor(self):
+        self.skriv_prov(innehall="import test from 'node:test';\nimport assert from 'node:assert/strict';\n"
+                        "test('a', () => assert.equal(typeof fetch + typeof WebSocket, 'undefinedundefined'));\n")
+        self.assertFalse(pp.kor_kravprov(self.repo, 'K2')['rott'])
+        (self.repo / 'lank').symlink_to('/etc')
+        self.assertIsNone(pp.kor_kravprov(self.repo, 'K2'))
+
+    @unittest.skipUnless(shutil.which('node'), 'node saknas')
+    def test_kravprov_som_laser_en_saknad_fil_utanfor_delen(self):
+        self.skriv_prov(innehall=PROV.replace("read('PROJEKT.md')", "read('saknas.md')"))
+        ut = self.kor(underlag([delen(1, ['index.html'])], {1: ['K2']}))
+        self.assertIn('saknas.md', self.fynd(ut, 'stopp', 'kravprov (474)')[0]['text'])
+        ut = self.kor(underlag([delen(1, ['index.html', 'saknas.md'], ['saknas.md'])], {1: ['K2']}))
+        self.assertEqual(self.fynd(ut, 'stopp', 'kravprov'), [])
+
+    @unittest.skipUnless(shutil.which('node'), 'node saknas')
+    def test_last_mapp_ar_inget_stopp_nar_delen_skriver_i_den(self):
+        self.skriv('docs/a.md', 'x')
+        self.skriv_prov(innehall="import test from 'node:test';\nimport assert from 'node:assert/strict';\n"
+                        "import fs from 'node:fs';\n"
+                        "test('a', () => assert.ok(fs.readdirSync('docs').includes('b.md')));\n")
+        for sokvag, stopp in (('docs/b.md', 0), ('app.js', 1)):
+            ut = self.kor(underlag([delen(1, [sokvag], [sokvag])], {1: ['K2']}))
+            self.assertEqual(len(self.fynd(ut, 'stopp', 'kravprov')), stopp, sokvag)
 
     def test_krav_for_en_annan_text_racknas_inte(self):
         self.skriv(kpm.fil('K2'), '// krav gammalt\n' + PROV)
@@ -172,6 +215,27 @@ class ProvkorPlan(unittest.TestCase):
         self.assertIn('sitemap.xml', slut)
         self.assertIn('strategi data', slut)
         self.assertEqual(len(self.fynd(self.kor(underlag(delar), k1=None), 'info', 'publiceringsgrinden')), 1)
+
+    def test_k1_som_inte_kan_koras(self):
+        u = underlag([delen(1, ['app.js'])])
+        ut = pp.provkor(u, self.repo, k1_fel=lambda *_: ValueError('x'))
+        self.assertIn('K1 kan inte läsa', self.fynd(ut, 'stopp', 'publiceringsgrinden')[0]['text'])
+
+    def test_k1_testprojekt_tal_projektklassen(self):
+        u = underlag([delen(1, ['app.js'])], projekt={'slug': 'prov', 'k1': {'projektklass': 'test'}})
+        self.assertEqual(self.fynd(self.kor(u, k1=['projektklass eller skuggläge']), 'stopp', 'publicering'), [])
+        u['projekt']['k1'] = {'projektklass': 'skarp'}
+        self.assertEqual(len(self.fynd(self.kor(u, k1=['projektklass eller skuggläge']), 'stopp', 'publicering')), 1)
+
+    def test_kallkontroll_av_monster_mappar_och_antaganden(self):
+        self.skriv('src/a.js', '')
+        for s, finns in (('src', 1), ('src/', 1), ('src/*.js', 1), ('lib/', 0), ('lib/*', 0)):
+            u = underlag([delen(1, [s])])
+            u['plan']['id'] = None
+            self.assertEqual(self.fynd(self.kor(u), 'stopp', 'källkontrollen') == [], bool(finns), s)
+        u = underlag([delen(1, ['app.js']) | {'antaganden': ['en fri text', 'borta.js']}])
+        u['plan']['id'] = None
+        self.assertTrue(self.fynd(self.kor(u), 'stopp', 'källkontrollen')[0]['text'].endswith('nya: borta.js'))
 
     def test_klara_delar_provas_inte_och_beroende_vantar(self):
         delar = [delen(1, ['app.js'], mal='Visa postadress på sidan.'), delen(2, ['app.js'], beror=[1]),

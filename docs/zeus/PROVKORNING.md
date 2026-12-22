@@ -31,11 +31,11 @@ rapporten att K1 inte är prövad.
 |---|---|
 | Planspärren (356), otillåtna sökvägar, byggbarhet (436), flöden (437) | Databasens egna funktioner i SELECT, plus planens form för alla delar på en gång |
 | Källkontrollen | Databasen för en sparad plan, repots filer för ett förslag |
-| Låsta kravprov (435) | Körs på riktigt mot projektrepot. Alla underkända kontroller visas, med vilken fil de läser |
+| Låsta kravprov (435, 474) | Körs på riktigt mot projektrepot och bedöms med kedjans egen regel. Alla underkända kontroller visas, med vilken fil de läser, och prov som läser en saknad fil utanför delen |
 | K1 (`scripts/publiceringsgrind.py`) | Körs på riktigt mot projektrepot |
 | Ägaruppgifter | Företagsnamn, adress och kontaktväg som en del ska visa men som saknas i ordern och repot |
 | Publicering | Filer som `.vercelignore` utesluter, och adresser utan filändelse när `cleanUrls` saknas |
-| Kravtäckning | Krav i produktförslaget som inte finns i någon del |
+| Kravtäckning | Krav i produktförslaget som inte finns i någon del. Nivån är slut, men en sådan plan godkänns inte heller automatiskt |
 
 | Nivå | Betydelse |
 |---|---|
@@ -50,7 +50,12 @@ rapporten att K1 inte är prövad.
 - Kravprov som ännu inte finns. De skrivs när ordern byggs, så bara redan låsta prov kan köras.
 - Tillfälliga fel: modellanrop, GitHub, Vercel, tak och kö.
 - Reglerna för ägaruppgifter och saknad kod letar efter ord i planen. De kan missa en annan formulering.
+- Kostnadsramar: förslagets ram (433) och budgeten när planen läggs in prövas inte.
+- Kravprov som 441 har låst upp efter två stopp i samma del stoppar inte i kedjan, men kan stå som stopp här.
+- K1:s tålda fel räknas mot repots main, inte mot den publika sidan.
 - Planformens gränser är avskrivna från `zeus_byggplan_kontroll`. Ändras de där ska `planform` ändras här.
 
-Kravprovens kod kommer från projektrepot. Den körs bara om 435:s egen kontroll av tillåten kod godtar den, med nodes
-rättighetsspärr (läsa i projektrepot, inte skriva) och utan sessionens miljövariabler.
+Kravprovens kod kommer från projektrepot. Den körs bara om 435:s egen kontroll av tillåten kod godtar den och repot
+saknar symlänkar som pekar ut, med nodes rättighetsspärr (läsa i projektrepot, inte skriva), utan nätfunktioner och
+utan sessionens miljövariabler. Som i 435 är det ett skydd mot misstag, inte mot en fientlig skribent. K1 öppnar
+projektets sidor i Chrome på samma sätt som grinden gör. Kör därför bara verktyget mot Zeus egna projektrepon.
