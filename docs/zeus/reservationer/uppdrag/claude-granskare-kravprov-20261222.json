@@ -1,0 +1,16 @@
+{
+  "id": "claude-granskare-kravprov-20261222",
+  "vad": "Zeus egna kravprov räknas som orderns bilagor i granskningen, och kravprovsskribenten får ett nytt försök med skälet innan bygget stoppas.",
+  "kedjesteg": "K4",
+  "byggare": "claude",
+  "granskare": "fristående underagent på exakt head, och Codex",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "cloud/projektpr.py, cloud/kravprov.py, cloud/test_reservgranskning_b9_b17.py, cloud/test_kravprov.py, docs/zeus/overlamning/claude-granskare-kravprov-20261222.md, docs/zeus/reservationer/uppdrag/claude-granskare-kravprov-20261222.json",
+  "klart": "Nästa byggorder med kravprov granskas utan styrflagga för tests/krav/.",
+  "beroenden": "Inga.",
+  "kraver_tobias": "Nej: teknisk rättning. Ingen migration, ingen drift av databasen.",
+  "lage": "Byggd, väntar på granskning.",
+  "gren": "claude/granskare-kravprov-bilagor",
+  "pr": 1719
+}

@@ -142,33 +142,57 @@ def saknade(wt, kp):
     return ut
 
 
+def ogiltigt_prov(innehall):
+    """Varför ett svar inte duger som prov, i en fast text till skribenten; None när det är giltigt."""
+    if not isinstance(innehall, str):
+        return 'provet saknas i svaret'
+    if not 20 <= len(innehall) <= MAX_PROV:
+        return f'provet ska vara 20–{MAX_PROV} tecken'
+    if 'node:test' not in innehall:
+        return 'provet använder inte node:test'
+    if not tillatet(innehall):
+        return 'provet importerar eller anropar något som inte är tillåtet enligt reglerna'
+    return None
+
+
 def skriv(client, kp, ids, familjer, sokvagar=None):
-    """{sökväg: innehåll} för de saknade proven, skrivna av en modell i familjerna. Kastar ByggFel vid fel svar."""
-    krav = [x for x in kp['krav'] if x['id'] in ids]
-    text = '## Krav (data)\n' + '\n'.join(f"- {x['id']}: {x['text']} (mäts: {x.get('matt') or '-'})" for x in krav)
-    if sokvagar is not None:
-        text += '\nDelens sökvägar (data): ' + json.dumps(sokvagar, ensure_ascii=False)
-        text += '\nKrav i denna del: ' + ', '.join(kp['i_ordern'])
-        text += '\nFör dessa krav får provet bara läsa filer som redan finns eller ryms inom delens sökvägar.'
-    svar = client.create(system=SYSTEM, messages=[{'role': 'user', 'content': text}], tools=[TOOL],
-                         tool_choice={'type': 'tool', 'name': 'kravprov'}, max_tokens=16000, las_familjer=familjer)
-    per_id = {x['id']: x for x in krav}
-    filer = {}
-    for b in (svar.get('content') if isinstance(svar, dict) else None) or []:
-        if not (isinstance(b, dict) and b.get('type') == 'tool_use' and b.get('name') == 'kravprov'):
-            continue
-        inp = b.get('input')
-        for p in (inp.get('prov') if isinstance(inp, dict) else None) or []:
-            if not isinstance(p, dict):
+    """{sökväg: innehåll} för de saknade proven, skrivna av en modell i familjerna. Kastar ByggFel vid fel svar.
+
+    Saknas eller underkänns något prov får skribenten ett nytt försök, bara för de proven och med skälet. Giltiga prov
+    behålls. Är något fortfarande ogiltigt stoppas bygget som förut."""
+    per_id = {x['id']: x for x in kp['krav'] if x['id'] in ids}
+    filer, brister = {}, {}
+    for _ in range(2):
+        kvar = [i for i in per_id if fil(i) not in filer]
+        text = '## Krav (data)\n' + '\n'.join(
+            f"- {i}: {per_id[i]['text']} (mäts: {per_id[i].get('matt') or '-'})" for i in kvar)
+        if sokvagar is not None:
+            text += '\nDelens sökvägar (data): ' + json.dumps(sokvagar, ensure_ascii=False)
+            text += '\nKrav i denna del: ' + ', '.join(kp['i_ordern'])
+            text += '\nFör dessa krav får provet bara läsa filer som redan finns eller ryms inom delens sökvägar.'
+        if brister:
+            text += ('\n\n## Förra försöket underkändes\n' + '\n'.join(f'- {i}: {brister[i]}' for i in kvar)
+                     + '\nSkriv bara om dessa prov.')
+        svar = client.create(system=SYSTEM, messages=[{'role': 'user', 'content': text}], tools=[TOOL],
+                             tool_choice={'type': 'tool', 'name': 'kravprov'}, max_tokens=16000, las_familjer=familjer)
+        brister = {i: 'provet saknas i svaret' for i in kvar}
+        for b in (svar.get('content') if isinstance(svar, dict) else None) or []:
+            if not (isinstance(b, dict) and b.get('type') == 'tool_use' and b.get('name') == 'kravprov'):
                 continue
-            kid, innehall = p.get('id'), p.get('innehall')
-            if kid in ids and isinstance(innehall, str) and 20 <= len(innehall) <= MAX_PROV and 'node:test' in innehall \
-                    and tillatet(innehall):
-                filer[fil(kid)] = markor(per_id[kid]) + innehall
-    if sorted(filer) != sorted(fil(i) for i in ids):
-        raise pb.ByggFel('kravprov: skribenten gav inte ett giltigt prov för varje krav ('
-                         + ', '.join(i for i in ids if fil(i) not in filer) + ')')
-    return filer
+            inp = b.get('input')
+            for p in (inp.get('prov') if isinstance(inp, dict) else None) or []:
+                if not isinstance(p, dict) or p.get('id') not in kvar:
+                    continue
+                kid, innehall = p['id'], p.get('innehall')
+                skal = ogiltigt_prov(innehall)
+                if skal:
+                    brister[kid] = skal
+                else:
+                    filer[fil(kid)] = markor(per_id[kid]) + innehall
+        if sorted(filer) == sorted(fil(i) for i in ids):
+            return filer
+    raise pb.ByggFel('kravprov: skribenten gav inte ett giltigt prov för varje krav ('
+                     + ', '.join(i for i in ids if fil(i) not in filer) + ')')
 
 
 def avtryck(wt, ids):
