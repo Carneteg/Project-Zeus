@@ -111,8 +111,10 @@ EFTER["494"] = "493"
 EFTER["495"] = "494"
 # 496 byter lägets källa och de låsta summorna i 367:s, 424:s och 427:s självtester.
 EFTER["496"] = "427"
+# 497 byter källor i 426, 472, 475 och 476.
+EFTER["497"] = "496"
 # 499 lägger produktförslagen (431) i beslutskön.
-EFTER["499"] = "496"
+EFTER["499"] = "497"
 # 501 tar bort kortet "Byggorder stoppad" (185, 249), så att 339 och 367 tar delen själva.
 EFTER["501"] = "499"
 

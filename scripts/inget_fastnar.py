@@ -8,6 +8,7 @@ import urllib.request
 REPO = "Carneteg/Project-Zeus"
 DB = "Migrationer och självtester (Postgres 16 med Supabase-stubbar)"
 DRIFT = "supabase/migrations/DRIFT_JA.json"
+JA = re.compile(r"(?m)^(?:\*\*)?GODKÄNN\b(?! EFTER)")  # "GODKÄNN EFTER RÄTTNING" är inget godkännande
 
 
 def request(url, token, body=None):
@@ -56,6 +57,7 @@ def granskning(n, sha):
     comments = list(pages(f"issues/{n}/comments")) + list(pages(f"pulls/{n}/reviews"))
     turns = 0
     approved = False
+    senast = False  # senaste utlåtandet, oavsett head: en godkänd ändring som bara har fått en ny head är inget nej
     for row in sorted(comments, key=lambda x: x.get("submitted_at") or x.get("created_at") or ""):
         if row["author_association"] not in ("OWNER", "MEMBER", "COLLABORATOR"):
             continue
@@ -66,9 +68,16 @@ def granskning(n, sha):
         if sha in body or row.get("commit_id") == sha:
             if row.get("state") in ("CHANGES_REQUESTED", "DISMISSED") or "ÅTGÄRDA" in body:
                 approved = False
-            elif re.search(r"(?m)^(?:\*\*)?GODKÄNN\b", body):
+            elif JA.search(body):
                 approved = True
-    return turns, approved
+        # Vid tvekan inget ja: en ny runda, ett tillbakadraget ja eller en begäran om ägarens beslut nollställer.
+        if row.get("state") in ("CHANGES_REQUESTED", "DISMISSED") or re.search(r"ÅTGÄRDA|(?i:beslut behövs)", body):
+            senast = False
+        elif JA.search(body):
+            senast = True
+        elif match or re.search(r"UNDERKÄNN|GODKÄNN EFTER", body):
+            senast = False
+    return turns, approved, senast
 
 
 def observe(pr, now, prior=None):
@@ -77,10 +86,13 @@ def observe(pr, now, prior=None):
         return
     n, sha = pr["number"], pr["head"]["sha"]
     updated = dt.datetime.fromisoformat(pr["updated_at"].replace("Z", "+00:00"))
-    turns, approved = granskning(n, sha)
+    turns, approved, senast = granskning(n, sha)
+    # Ägarens fråga gäller bara när tre rundor slutade utan godkännande. Är den senaste rundan godkänd men headen ny
+    # (till exempel main intagen) är det granskaren som bekräftar den, inte ägaren.
+    agarfraga = turns >= 3 and not approved and not senast
     if approved and any(f["filename"] == DRIFT for f in pages(f"pulls/{n}/files")):
         reason = "Invänta Tobias merge av DRIFT_JA"
-    elif turns >= 3 and not approved:
+    elif agarfraga:
         reason = "Beslut behövs efter tre granskningsrundor"
     elif etikett(sha):
         reason = "OM kontrollerar etikettgrinden"
@@ -94,7 +106,7 @@ def observe(pr, now, prior=None):
     owner = prefix if prefix in ("codex", "claude", "om") else "om"
     rpc("overlamna", p_nyckel=f"pr:{n}", p_pr=n, p_gren=branch, p_roll=owner, p_steg=reason,
         p_tid=updated.isoformat(), p_frist=(updated + dt.timedelta(hours=24)).isoformat(),
-        p_varv=4 if turns >= 3 and not approved else turns)
+        p_varv=4 if agarfraga else turns)
 
 
 def main():

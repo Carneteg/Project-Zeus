@@ -3940,7 +3940,7 @@ function ktDag(t){const d=Date.parse(t||'');return Number.isFinite(d)?'den '+new
 // zeus_agent_pr, med ägarens session (RLS is_admin). Går det inte att läsa blir kortet ändå begripligt, bara utan titel.
 async function ktLasOverlamning(rader){
  const ref=new Map();
- for(const a of rader||[]){const m=/^overlamning476:([0-9a-f-]{36})$/i.exec(kt(a&&a.bunt));if(m)ref.set(a.id,m[1]);}
+ for(const a of rader||[]){const m=/^overlamning476:(?:merge:)?([0-9a-f-]{36})$/i.exec(kt(a&&a.bunt));if(m)ref.set(a.id,m[1]);}
  if(!ref.size)return;
  try{
   const {data:ar,error}=await sb.from('zeus_arende').select('id,rubrik,pr_nummer,gren_476,skrivare_476,senast_sedd_at').in('id',[...new Set(ref.values())]);
@@ -3959,6 +3959,18 @@ function ktTyp(r,a){
  let m;
  // Produktförslag (431): vad Zeus vill bygga, före byggplanen.
  if(r.kalla==='produktforslag')return {typ:'produktforslag',rubrik:ktMedProjekt(p,'Ska Zeus bygga så här?'),varfor:fk,rek:'',ja:'',nej:''};
+ // 497: databasens kort säger själv vad som har hänt, vad det påverkar, vad Zeus rekommenderar och vad ett ja startar.
+ if(/^(utredning269|overlamning476):/.test(bunt)&&/^Zeus lägger (ärendet|arbetet) hos /.test(vj)){
+  const o=(a&&a._overlamning)||{},paverkan=ktStada(kt(a&&a.risk)),svar={rek:ktStada(rek),ja:ktStada(vj),nej:ktStada(vn)};
+  if(bunt.startsWith('overlamning476:')){
+   const vad=o.titel?'”'+ktKortTitel(ktPrTitel(o.titel))+'”':'en ändring i Zeus';
+   if(/^Lägg in en godkänd ändring:/.test(kt(a&&a.rubrik)))return {typ:'overlamning',rubrik:'Lägg in en godkänd ändring: '+vad,
+    varfor:'Ändringen är granskad och godkänd, men bara du får lägga in den.'+(o.pr?' Den finns på GitHub (länken finns under Detaljer).':'')+(paverkan?' '+paverkan:''),...svar};
+   return {typ:'overlamning',rubrik:'Tre granskningar utan godkännande: '+vad,
+    varfor:'Din regel är att du då avgör om arbetet ska fortsätta.'+(o.pr?' Skälen står på GitHub (länken finns under Detaljer).':'')+(paverkan?' '+paverkan:''),...svar};
+  }
+  return {typ:'utredning',rubrik:ktMedProjekt(p,ktStada(rub)),varfor:ktStada(fk+(paverkan?' '+paverkan:'')),...svar};
+ }
  // Överlämningsvakten (476): en överlämnad PR eller uppgift har stått still, eller driftansvarig (OM) har inte kvitterat den.
  // Databasens kort säger bara "Ärende <id>", så PR-titeln, vem som lämnade över och sedan när läses ur ärendet
  // (ktLasOverlamning, ägarens session). Ingenting läser svaret: Ja och Nej stänger bara kortet.

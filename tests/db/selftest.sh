@@ -788,6 +788,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "492_sandlada.sql" ]; then continue; fi  # X7
   if [ "$(basename "$f")" = "476_inget_fastnar.sql" ]; then continue; fi  # X7
   if [ "$(basename "$f")" = "482_qa_matning.sql" ]; then continue; fi  # X7
+  if [ "$(basename "$f")" = "497_tekniskt_hos_zeus.sql" ]; then continue; fi  # X7, kräver 426 och 472–476
   # 496 byter 313:s projektläge och de låsta summorna i 367:s, 424:s och 427:s självtester; 313:s återställningsprov i
   # kedjan kräver 313:s källa. 496 prövas i X7:s driftlika bas (tests/db/x7_lage.py, EFTER["496"]).
   if [ "$(basename "$f")" = "496_lage_k1_fraga.sql" ]; then continue; fi  # X7
