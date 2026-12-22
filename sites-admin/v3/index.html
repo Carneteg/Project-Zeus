@@ -3748,13 +3748,13 @@ function baslinjeKostnadHtml(k){
 async function oppnaBaslinjeRapport(id){
  const r=beslutRader.find(x=>x.id===id);if(!r||!beslutBaslinje.has(id))return false;
  mcOppnaLada('Hela rapporten',r.rubrik,'<p class="dampad" role="status">Läser rapporten…</p>');
+ const kropp=$('mcLadaKropp');
  let rad=null,fel='';
  try{
   const {data,error}=await sb.from('zeus_projekt_baslinje').select('analys_id,projekt,version,omgang,status,citat,rapport,framtid,gap,intakt_db,agarbeslut_id').eq('agarbeslut_id',id).limit(1);
   if(error)fel=String(error.message||'okänt fel');
   else rad=(Array.isArray(data)?data:[]).find(x=>x&&typeof x==='object'&&x.agarbeslut_id===id)||null;
  }catch{fel='svaret kom inte fram';}
- const kropp=$('mcLadaKropp');
  if(!rad){
   if(kropp)kropp.innerHTML='<p role="alert">Rapporten kunde inte läsas'+(fel?' ('+esc(fel)+')':'')+'. Proceed (Ja) släpps inte förrän den har lästs; Adjust (Nej) kan du svara ändå.</p>';
   return false;
@@ -3765,8 +3765,8 @@ async function oppnaBaslinjeRapport(id){
    if(!error&&data&&typeof data==='object'&&!Array.isArray(data))rad.kostnad=data;
   }catch{/* En saknad kostnadsuppgift ändrar inte rapportens innehåll. */}
  }
- // Ja släpps bara när rapporten verkligen har visats.
- if(!kropp)return false;
+ // Ja släpps bara när rapporten verkligen visas: samma låda sitter kvar i sidan och är öppen efter läsningen.
+ if(!kropp||$('mcLadaKropp')!==kropp||!$('mcLada')?.classList?.contains?.('oppna'))return false;
  kropp.innerHTML=baslinjeRapportHtml(rad);
  beslutRapportLast.add(id);
  const ja=$('vy')?.querySelector?.('.beslut[data-id="'+id+'"] [data-svar="ja"]');
@@ -15865,7 +15865,8 @@ async function vyProjektsida(pid,detalj=null){
   const forl=Array.isArray(d.forlopp.data)?d.forlopp.data[0]:null;
   const budgetText=forl?pfBudgetText(forl,p):null;
   const mandatText=typeof p.mandate==='string'&&p.mandate.trim()?p.mandate.trim().slice(0,140):null;
-  const publicerad=!!(forl&&((typeof forl.url==='string'&&forl.url)||forl.bygg_status==='klar'))||produkt.publicerad===true;
+  // Projektets bygge (adress och publiceringstid) avgör; förloppet är reserv när det inte kunde läsas.
+  const publicerad=produkt.fel!==true?produkt.publicerad===true:!!(forl&&((typeof forl.url==='string'&&forl.url)||forl.bygg_status==='klar'));
   const besok=produkt.besok>0;
   const antal=apBeslutsantal(klassade,id),forslagVilar=!!forslagLast.vantar&&(p.status!=='aktiv'||lr?.lage==='pausad');
   // Inget väntar på ägaren i ett pausat eller avvecklat projekt (59g, lageDig).
@@ -16261,10 +16262,12 @@ function prOvHeroHtml(o){
  PR_KEDJA.forEach((s,i)=>{
   let l=vantar&&s.id==='plan'?'vantar':prOvStegLage(i,lr,publicerad,besok),text=PR_OV_STEG_TEXT[l]||'Senare';
   // Produkten finns redan: bygget är klart, och steget som är aktuellt gäller nästa version.
+  // Kunde produkten inte läsas är det okänt om den finns, aldrig "Senare".
   if(publicerad&&i<4){
    if(s.id==='bygge'&&l==='senare'){l='klar';text='Klar';}
-   else if(l!=='klar')text='Nästa version: '+text.toLowerCase();
-  }
+   else if(!kant)text='Okänt';
+   else if(l!=='klar')text='Nästa version: '+(l==='arbetar'?text:text.toLowerCase());
+  }else if(!publicerad&&produkt?.fel&&i>=3&&l==='senare')text='Okänt';
   if(s.id==='besok'&&publicerad)text=produkt?.besok>0?produkt.besok+' på 7 dagar':produkt?.besok===0?'Inga besök mätta':'Okänt';
   const mal=UUID_RE.test(pid||'')?'#projekt/'+pid+'/'+PR_OV_STEG_SIDA[s.id]:'';
   h+='<li data-lage="'+l+'"'+(['vantar','arbetar','sparrad','pausad'].includes(l)?' aria-current="step"':'')+'>'
@@ -16275,7 +16278,7 @@ function prOvHeroHtml(o){
  const ig=arbete?arbete.rader.filter(r=>r.igang).length:null;
  const igOkant=arbete===null||(arbete.igangOkant&&!ig);
  h+=prOvTalHtml('Arbete pågår',igOkant?'okänt':((arbete.igangOkant||arbete.vidTak)?'minst ':'')+ig,igOkant,'prOvArbete');
- const [vt,vo]=prOvVerifieratKort(verifierat);
+ const [vt,vo]=!publicerad&&produkt?.fel&&!verifierat?.rad?['okänt',true]:prOvVerifieratKort(verifierat);
  // Utan leveranskvitto men publicerad: säg det som är känt i stället för "Inget ännu".
  const pub=publicerad&&produkt?.publiceradAt&&!vo&&!verifierat?.rad;
  h+=prOvTalHtml(pub?'Publicerad':'Verifierad leverans',pub?tid(produkt.publiceradAt):vt,vo,'prMer');
@@ -16299,7 +16302,7 @@ function prOvBeslutHtml(mina,antal,forslag,pid,vilande){
  if(f)h+='<div class="pr-ov-forslag"><p><b>Zeus har skrivit ett förslag på hur produkten ska bli.</b> Inget mer planeras i projektet förrän du har svarat.</p>'
   +'<p class="dampad">Version '+esc(String(f.version))+(f.skapad_at?' · väntar sedan '+esc(tid(f.skapad_at)):'')+'</p>'
   +'<p><a class="knapp-lank" href="#projekt/'+esc(pid)+'/forslag">Läs och svara →</a></p></div>';
- if(vilande)h+='<p class="dampad">Ett produktförslag står kvar men väntar inte på dig, eftersom projektet är pausat. <a href="#projekt/'+esc(pid)+'/forslag">Öppna Produktförslag →</a></p>';
+ if(vilande)h+='<p class="dampad">Ett produktförslag står kvar men väntar inte på dig, eftersom projektet inte är igång. <a href="#projekt/'+esc(pid)+'/forslag">Öppna Produktförslag →</a></p>';
  if(forslag?.fel)h+='<p role="status">Produktförslaget kunde inte läsas, så det kan finnas ett beslut som inte syns här. <a href="#projekt/'+esc(pid)+'/forslag">Öppna Produktförslag →</a></p>';
  if(mina.length)h+='<div class="beslut-lista">'+mina.map(beslutKort).join('')+'</div>';
  if(antal===null)return h+'<p class="dampad">Ägarbesluten kunde inte klassas fullständigt.</p><p><a href="#beslut">Öppna Beslut →</a></p></section>';
@@ -16339,7 +16342,7 @@ document.addEventListener('click',e=>{
  if(!mal)return;
  if(mal.tagName==='DETAILS')mal.open=true;
  mal.scrollIntoView?.({block:'start',behavior:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
- mal.focus?.({preventScroll:true});
+ (mal.tagName==='DETAILS'&&mal.querySelector('summary')||mal).focus?.({preventScroll:true});
 });
 // ---------- v3: Beställ funktion (K9 / #1153) ----------
 // Ägaren beställer en Zeus-funktion från Beslutskön. Formuläret anropar
@@ -17527,7 +17530,7 @@ async function pfoLas(pid){
  ]);
  const produkt=typeof prOvLasProdukt==='function'?await prOvLasProdukt(pid):null;
  const aktiv=sparr.data?(sparr.data[0]?sparr.data[0].varde===true:null):null;
- return {pid,produktUrl:produkt?.publicerad?produkt.url:null,forslag,fragor,notiser,stopp,aktiv,panel,saknas:!!(forslag.saknas||fragor.saknas)};
+ return {pid,produktUrl:produkt?.publicerad?produkt.url:null,produktOkand:produkt?.fel===true,forslag,fragor,notiser,stopp,aktiv,panel,saknas:!!(forslag.saknas||fragor.saknas)};
 }
 
 // ---- vänster: samtalet ----
@@ -17623,12 +17626,12 @@ function pfoForslagetHtml(f,panel){
   +pfoPanelHtml(f,panel);
 }
 // Finns produkten redan ska fliken visa den, inte säga att det saknas en mockup (Tobias 2026-12-22, Kommunradar).
-function pfoMockupHtml(f,url){
+function pfoMockupHtml(f,url,okand){
  const ytor=pfoLista(f?.ytor);
  if(!ytor.length)return '<p class="tom">Inga ytor eller mockups i förslaget än. Designern lägger en mockup per yta.</p>';
  return '<ul class="pfo-ytor">'+ytor.map(y=>{const u=pfoHttps(y?.mockup);
   return '<li><b>'+esc(y?.yta||'Yta')+'</b> '+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Öppna mockupen →</a>':url&&/^\s*(hemsida|webbplats|startsida|sajt)/i.test(String(y?.yta||''))?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Finns redan: öppna sidan →</a>'
-   :'<span class="dampad">'+(url?'Zeus har ingen mockup och ingen adress. Finns den redan, skriv adressen i samtalet.':'ingen mockup än')+'</span>')+'</li>';}).join('')
+   :'<span class="dampad">'+(url?'Zeus har ingen mockup och ingen adress. Finns den redan, skriv adressen i samtalet.':okand?'ingen mockup i förslaget. Produktens adress kunde inte läsas, så sidan kan finnas ändå.':'ingen mockup än')+'</span>')+'</li>';}).join('')
   +'</ul><p class="dampad">Kommentera direkt i mockupen; ändringar ber du om i samtalet.</p>';
 }
 function pfoBeslutListaHtml(d){
@@ -17646,7 +17649,7 @@ function pfoTeamHtml(f){
 }
 function pfoForhandHtml(d){
  const f=d.forslag.data?.[0];
- const inre={forslaget:()=>pfoForslagetHtml(f,d.panel),mockup:()=>pfoMockupHtml(f,d.produktUrl),beslut:()=>pfoBeslutListaHtml(d),team:()=>pfoTeamHtml(f)}[pfoFlik]||(()=>pfoForslagetHtml(f,d.panel));
+ const inre={forslaget:()=>pfoForslagetHtml(f,d.panel),mockup:()=>pfoMockupHtml(f,d.produktUrl,d.produktOkand),beslut:()=>pfoBeslutListaHtml(d),team:()=>pfoTeamHtml(f)}[pfoFlik]||(()=>pfoForslagetHtml(f,d.panel));
  return '<section class="kort pfo-forhand" aria-label="Förhandsvisning"><div class="pfo-flikar" role="tablist">'
   +PFO_FLIKAR.map(([id,namn])=>'<button type="button" role="tab" class="pfo-flik" data-pfo-flik="'+id+'" aria-selected="'+(pfoFlik===id)+'">'+esc(namn)+'</button>').join('')
   +'</div><div class="pfo-flikinnehall" role="tabpanel">'+inre()+'</div></section>';

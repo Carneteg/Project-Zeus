@@ -118,7 +118,8 @@ module.exports=(async()=>{
  x.listeners.input({target:{id:kid,value:'Lägg till en karta'}});x.listeners.input({target:{id:sid,value:'Bara besökare'}});
  // Kommunradar 2026-12-22: finns produkten redan visas den i stället för "ingen mockup än".
  {const m=vm.runInContext("pfoMockupHtml({ytor:[{yta:'Hemsida'},{yta:'Adminsida'}]},'https://k.test/')",x.c);
-  assert.match(m,/Hemsida<\/b> <a href="https:\/\/k\.test\/"/);assert.match(m,/Adminsida<\/b> <span class="dampad">Zeus har ingen mockup och ingen adress/);assert.doesNotMatch(m,/ingen mockup än/);}
+  assert.match(m,/Hemsida<\/b> <a href="https:\/\/k\.test\/"/);assert.match(m,/Adminsida<\/b> <span class="dampad">Zeus har ingen mockup och ingen adress/);assert.doesNotMatch(m,/ingen mockup än/);
+  assert.match(vm.runInContext("pfoMockupHtml({ytor:[{yta:'Hemsida'}]},null,true)",x.c),/adress kunde inte läsas/);}
  x.listeners.click({target:{closest:s=>s==='[data-pfo-flik]'?{dataset:{pfoFlik:'mockup'}}:null}});
  assert.equal(x.rutor[kid].value,'Lägg till en karta');assert.equal(x.rutor[sid].value,'Bara besökare');
  await vm.runInContext('vyProduktforslag',x.c)(pid);assert.equal(x.rutor[kid].value,'Lägg till en karta','omläsning behåller texten');

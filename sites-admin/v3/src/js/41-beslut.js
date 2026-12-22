@@ -256,13 +256,13 @@ function baslinjeKostnadHtml(k){
 async function oppnaBaslinjeRapport(id){
  const r=beslutRader.find(x=>x.id===id);if(!r||!beslutBaslinje.has(id))return false;
  mcOppnaLada('Hela rapporten',r.rubrik,'<p class="dampad" role="status">Läser rapporten…</p>');
+ const kropp=$('mcLadaKropp');
  let rad=null,fel='';
  try{
   const {data,error}=await sb.from('zeus_projekt_baslinje').select('analys_id,projekt,version,omgang,status,citat,rapport,framtid,gap,intakt_db,agarbeslut_id').eq('agarbeslut_id',id).limit(1);
   if(error)fel=String(error.message||'okänt fel');
   else rad=(Array.isArray(data)?data:[]).find(x=>x&&typeof x==='object'&&x.agarbeslut_id===id)||null;
  }catch{fel='svaret kom inte fram';}
- const kropp=$('mcLadaKropp');
  if(!rad){
   if(kropp)kropp.innerHTML='<p role="alert">Rapporten kunde inte läsas'+(fel?' ('+esc(fel)+')':'')+'. Proceed (Ja) släpps inte förrän den har lästs; Adjust (Nej) kan du svara ändå.</p>';
   return false;
@@ -273,8 +273,8 @@ async function oppnaBaslinjeRapport(id){
    if(!error&&data&&typeof data==='object'&&!Array.isArray(data))rad.kostnad=data;
   }catch{/* En saknad kostnadsuppgift ändrar inte rapportens innehåll. */}
  }
- // Ja släpps bara när rapporten verkligen har visats.
- if(!kropp)return false;
+ // Ja släpps bara när rapporten verkligen visas: samma låda sitter kvar i sidan och är öppen efter läsningen.
+ if(!kropp||$('mcLadaKropp')!==kropp||!$('mcLada')?.classList?.contains?.('oppna'))return false;
  kropp.innerHTML=baslinjeRapportHtml(rad);
  beslutRapportLast.add(id);
  const ja=$('vy')?.querySelector?.('.beslut[data-id="'+id+'"] [data-svar="ja"]');

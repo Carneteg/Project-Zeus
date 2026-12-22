@@ -164,10 +164,16 @@ const nu = new Date().toISOString();
   assert.strictEqual((await ctx.lasProdukt(P)).publicerad, false, 'en reserverad adress är inte publicerad');
   svar.zeus_projektbyggen = 'fel';
   assert.strictEqual((await ctx.lasProdukt(P)).fel, true);
+  // Läsfel på produkten är okänt, aldrig "Senare" eller "Inget ännu".
+  const of = ctx.ov({ ...o, mina: [], antal: 0, lr: pausad, produkt: { fel: true } });
+  for (const steg of ['Bygge', 'Publicerad', 'Besök']) assert.match(of, new RegExp('<b>' + steg + '</b><small>Okänt<'));
+  assert.match(of, /Verifierad leverans<\/span><b class="dampad">okänt</);
+  assert.match(ctx.ov({ ...o, lr: lr(), publicerad: true, produkt: pr }), /<b>Bygge<\/b><small>Nästa version: Zeus arbetar</);
+  assert.match(ctx.ov({ ...o, lr: null, publicerad: true, produkt: pr }), /<b>Plan<\/b><small>Okänt</);
   // Ett stopp säger varför.
   assert.match(ctx.ov({ ...o, lr: lr({ lage: 'blockerad', varfor: 'Del 2 är stoppad <x>' }) }), /Varför det står still:<\/b> Del 2 är stoppad &lt;x&gt;/);
   // Ett vilande förslag i ett pausat projekt väntar inte på ägaren.
-  assert.match(ctx.ov({ ...o, mina: [], antal: 0, forslagVilar: true }), /väntar inte på dig, eftersom projektet är pausat/);
+  assert.match(ctx.ov({ ...o, mina: [], antal: 0, forslagVilar: true }), /väntar inte på dig, eftersom projektet inte är igång/);
   // Två läsfel samtidigt: båda syns.
   const tva = ctx.ov({ ...o, mina: [], antal: null, antalAgar: null, forslag: { vantar: null, fel: true } });
   assert.match(tva, /Produktförslaget kunde inte läsas/); assert.match(tva, /Ägarbesluten kunde inte klassas/);

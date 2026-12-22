@@ -421,7 +421,8 @@ async function vyProjektsida(pid,detalj=null){
   const forl=Array.isArray(d.forlopp.data)?d.forlopp.data[0]:null;
   const budgetText=forl?pfBudgetText(forl,p):null;
   const mandatText=typeof p.mandate==='string'&&p.mandate.trim()?p.mandate.trim().slice(0,140):null;
-  const publicerad=!!(forl&&((typeof forl.url==='string'&&forl.url)||forl.bygg_status==='klar'))||produkt.publicerad===true;
+  // Projektets bygge (adress och publiceringstid) avgör; förloppet är reserv när det inte kunde läsas.
+  const publicerad=produkt.fel!==true?produkt.publicerad===true:!!(forl&&((typeof forl.url==='string'&&forl.url)||forl.bygg_status==='klar'));
   const besok=produkt.besok>0;
   const antal=apBeslutsantal(klassade,id),forslagVilar=!!forslagLast.vantar&&(p.status!=='aktiv'||lr?.lage==='pausad');
   // Inget väntar på ägaren i ett pausat eller avvecklat projekt (59g, lageDig).

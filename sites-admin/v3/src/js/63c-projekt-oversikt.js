@@ -116,10 +116,12 @@ function prOvHeroHtml(o){
  PR_KEDJA.forEach((s,i)=>{
   let l=vantar&&s.id==='plan'?'vantar':prOvStegLage(i,lr,publicerad,besok),text=PR_OV_STEG_TEXT[l]||'Senare';
   // Produkten finns redan: bygget är klart, och steget som är aktuellt gäller nästa version.
+  // Kunde produkten inte läsas är det okänt om den finns, aldrig "Senare".
   if(publicerad&&i<4){
    if(s.id==='bygge'&&l==='senare'){l='klar';text='Klar';}
-   else if(l!=='klar')text='Nästa version: '+text.toLowerCase();
-  }
+   else if(!kant)text='Okänt';
+   else if(l!=='klar')text='Nästa version: '+(l==='arbetar'?text:text.toLowerCase());
+  }else if(!publicerad&&produkt?.fel&&i>=3&&l==='senare')text='Okänt';
   if(s.id==='besok'&&publicerad)text=produkt?.besok>0?produkt.besok+' på 7 dagar':produkt?.besok===0?'Inga besök mätta':'Okänt';
   const mal=UUID_RE.test(pid||'')?'#projekt/'+pid+'/'+PR_OV_STEG_SIDA[s.id]:'';
   h+='<li data-lage="'+l+'"'+(['vantar','arbetar','sparrad','pausad'].includes(l)?' aria-current="step"':'')+'>'
@@ -130,7 +132,7 @@ function prOvHeroHtml(o){
  const ig=arbete?arbete.rader.filter(r=>r.igang).length:null;
  const igOkant=arbete===null||(arbete.igangOkant&&!ig);
  h+=prOvTalHtml('Arbete pågår',igOkant?'okänt':((arbete.igangOkant||arbete.vidTak)?'minst ':'')+ig,igOkant,'prOvArbete');
- const [vt,vo]=prOvVerifieratKort(verifierat);
+ const [vt,vo]=!publicerad&&produkt?.fel&&!verifierat?.rad?['okänt',true]:prOvVerifieratKort(verifierat);
  // Utan leveranskvitto men publicerad: säg det som är känt i stället för "Inget ännu".
  const pub=publicerad&&produkt?.publiceradAt&&!vo&&!verifierat?.rad;
  h+=prOvTalHtml(pub?'Publicerad':'Verifierad leverans',pub?tid(produkt.publiceradAt):vt,vo,'prMer');
@@ -154,7 +156,7 @@ function prOvBeslutHtml(mina,antal,forslag,pid,vilande){
  if(f)h+='<div class="pr-ov-forslag"><p><b>Zeus har skrivit ett förslag på hur produkten ska bli.</b> Inget mer planeras i projektet förrän du har svarat.</p>'
   +'<p class="dampad">Version '+esc(String(f.version))+(f.skapad_at?' · väntar sedan '+esc(tid(f.skapad_at)):'')+'</p>'
   +'<p><a class="knapp-lank" href="#projekt/'+esc(pid)+'/forslag">Läs och svara →</a></p></div>';
- if(vilande)h+='<p class="dampad">Ett produktförslag står kvar men väntar inte på dig, eftersom projektet är pausat. <a href="#projekt/'+esc(pid)+'/forslag">Öppna Produktförslag →</a></p>';
+ if(vilande)h+='<p class="dampad">Ett produktförslag står kvar men väntar inte på dig, eftersom projektet inte är igång. <a href="#projekt/'+esc(pid)+'/forslag">Öppna Produktförslag →</a></p>';
  if(forslag?.fel)h+='<p role="status">Produktförslaget kunde inte läsas, så det kan finnas ett beslut som inte syns här. <a href="#projekt/'+esc(pid)+'/forslag">Öppna Produktförslag →</a></p>';
  if(mina.length)h+='<div class="beslut-lista">'+mina.map(beslutKort).join('')+'</div>';
  if(antal===null)return h+'<p class="dampad">Ägarbesluten kunde inte klassas fullständigt.</p><p><a href="#beslut">Öppna Beslut →</a></p></section>';
@@ -194,5 +196,5 @@ document.addEventListener('click',e=>{
  if(!mal)return;
  if(mal.tagName==='DETAILS')mal.open=true;
  mal.scrollIntoView?.({block:'start',behavior:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
- mal.focus?.({preventScroll:true});
+ (mal.tagName==='DETAILS'&&mal.querySelector('summary')||mal).focus?.({preventScroll:true});
 });
