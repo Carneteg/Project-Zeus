@@ -456,6 +456,11 @@ def main():
                 # zeus_projektens_lage, so 496 must not run before it. It does not touch the three legacy consumers
                 # measured here. It is tested on an X7 production-shaped base (tests/db/x7_lage.py, EFTER["496"]).
                 continue
+            if number == 499:
+                # 499 (product proposals in the decision queue) only adds a branch to the view zeus_beslutsko. It does
+                # not touch the three legacy consumers measured here. It is tested on an X7 production-shaped base
+                # (tests/db/beslutsko_forslag_499.sql).
+                continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
                 later[number] = path

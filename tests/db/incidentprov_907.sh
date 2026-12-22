@@ -92,6 +92,7 @@ while read -r f; do
 done <"$TMP/ordning"
 $Q -d "$DB" -f "$DIR/projektstart_481.sql" || fel "G-S 481"
 $Q -d "$DB" -f "$DIR/k1_overifierad_485.sql" || fel "K1 485"
+$Q -d "$DB" -f "$DIR/beslutsko_forslag_499.sql" || fel "Beslutskö 499"
 $Q -d "$DB" -f "$DIR/flodesprov_planerare_489.sql" || fel "Flödesprov 489"
 PGDATABASE="$DB" sh "$DIR/panel_470.sh" || fel "P1 469–470"
 $Q -d "$DB" -f "$DIR/krav_sokvagar_474.sql" || fel "V2 474"

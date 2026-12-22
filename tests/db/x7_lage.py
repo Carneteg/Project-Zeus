@@ -111,6 +111,8 @@ EFTER["494"] = "493"
 EFTER["495"] = "494"
 # 496 byter lägets källa och de låsta summorna i 367:s, 424:s och 427:s självtester.
 EFTER["496"] = "427"
+# 499 lägger produktförslagen (431) i beslutskön.
+EFTER["499"] = "496"
 
 
 def _beroenden_efter(rader):
