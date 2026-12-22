@@ -37,8 +37,9 @@ class ByggorderUtanKort501(unittest.TestCase):
         self.assertEqual(kod(MIG).count('create trigger'), 1)
 
     def test_inga_api_rattigheter(self):
-        for fn in re.findall(r'create function public\.(\w+)\(', MIG):
-            self.assertIn(f'revoke all on function public.{fn}() from public, anon, authenticated, service_role;', MIG)
+        for fn, arg in re.findall(r'create function public\.(\w+)\(([^)]*)\)', MIG):
+            typer = ', '.join(a.split()[1] for a in arg.split(',') if a.strip())
+            self.assertIn(f'revoke all on function public.{fn}({typer}) from public, anon, authenticated, service_role;', MIG)
 
     def test_registrerad_och_provad(self):
         vantar = json.loads((ROOT / 'supabase/migrations/vantar/501.json').read_text(encoding='utf-8'))

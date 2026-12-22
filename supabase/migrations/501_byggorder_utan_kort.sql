@@ -6,10 +6,14 @@
 --
 -- Efter 501 när en del stoppas:
 --   * underkänd för gott (zeus_byggorder_granskad): inget kort. Stoppvakten (var tionde minut) tar delen: ett försök med en
---     annan modellfamilj (339), annars en ny planversion (367) som ägaren godkänner som i dag, annars ett ärende hos Claude.
---     Omplaneringen väntar inte på dygnsspärren: stoppet loggas som byggarens stopp (424), en gång per order.
+--     annan modellfamilj (339), annars en ny planversion (367), annars ett ärende hos Claude. Planen godkänns som i dag:
+--     av ägaren, eller av Zeus inom 426:s villkor (samma krav, inte dyrare, högst två i rad).
+--     Omplaneringen väntar inte på dygnsspärren: stoppet loggas som byggarens stopp (424). Gäller stoppet tak, budget,
+--     skydd eller förbedömning (426:s klasser) loggas det inte så, och ägarens spärrar i 339 och 426 gäller.
 --   * miljöfel som inte kunde undersökas (zeus_miljo_stoppa_fraga): ett ärende hos Claude (339).
 --     Finns ett försök kvar gör 339 det och stänger ärendet, annars planerar 367 om delen, en gång.
+--   * samma order stoppas igen efter att ärendet stängts (höjd budget 229, släppt utredning 261): 339 och 367 känner igen
+--     delen på det stängda ärendet och gör inget. Därför öppnas ett nytt ärende hos Claude (zeus_stopp_ater_501).
 -- Pengar, konton och juridik ändras inte: budgetkort (229, 400), nycklar, plan-kort och 339:s egen fråga (vars ja
 -- verkställs) ställs som förut.
 --
@@ -37,6 +41,30 @@ create table public.zeus_kalla_501(fn text primary key, fore text not null, efte
 alter table public.zeus_kalla_501 enable row level security;
 revoke all on public.zeus_kalla_501 from public, anon, authenticated, service_role;
 
+-- Ett nytt ärende av typen hinder när orderns ärende redan är stängt; annars händer inget. Det stängda rörs inte.
+create function public.zeus_stopp_ater_501(p_order uuid, p_orsak text) returns uuid
+language plpgsql security definer set search_path = public, pg_temp as $fn$
+declare
+  o zeus_byggorder;
+  a zeus_arende;
+begin
+  select * into o from zeus_byggorder where id = p_order;
+  select * into a from zeus_arende x
+   where x.kalla = 'stoppad_del' and x.signatur = zeus_stopp_bunt_339(o.plan_id, o.del_nr) || ':' || o.id::text
+   order by x.status in ('oppen', 'pagar') desc, x.skapad_at desc limit 1;
+  if a.id is null or a.status in ('oppen', 'pagar') then
+    return null;
+  end if;
+  return zeus_arende_oppna(jsonb_build_object(
+    'klass', 'arbete', 'kalla', 'stoppad_del', 'signatur', a.signatur, 'ansvarig', 'claude', 'rubrik', a.rubrik,
+    'beskrivning', left('Delen stoppades igen (501) efter att ärendet ' || a.id || ' stängdes. ' || coalesce(p_orsak, 'Okänd orsak.'), 4000),
+    'nasta_atgard', 'Claude: Zeus gör ett försök med en annan modellfamilj (339) eller planerar om delen (367). Händer inget av det: föreslå en ny version av planen.',
+    'project_id', o.project_id, 'order_id', o.id,
+    'underlag', jsonb_build_object('migration', '501', 'typ', 'hinder', 'plan', o.plan_id, 'del_nr', o.del_nr, 'order', o.id,
+                                   'fore', a.id, 'orsak', left(coalesce(p_orsak, ''), 1000))));
+end $fn$;
+revoke all on function public.zeus_stopp_ater_501(uuid, text) from public, anon, authenticated, service_role;
+
 do $patch501$
 declare
   f record;
@@ -63,9 +91,12 @@ $b$),
     v_fraga := null;  -- en redan öppen fråga räcker; stoppet står kvar ändå
   end;
 $a$, $b$  -- 501: finns inget eget försök kvar (339) planeras delen om direkt, som vid byggarens stopp: 424:s händelse släpper
-  -- dygnsspärren en gång (zeus_nasta_plan_hinder) och gör att 339 aldrig frågar ägaren om delen (427).
+  -- dygnsspärren (zeus_nasta_plan_hinder) och gör att 339 aldrig frågar ägaren om delen (427). Tak, budget, skydd och
+  -- förbedömning loggas inte så: 426 ska se dem.
   begin
-    if zeus_stopp_forsok_hinder_339(o.id) is not null then
+    perform zeus_stopp_ater_501(o.id, 'Senaste granskningen: ' || v_motiv);
+    if zeus_stopp_forsok_hinder_339(o.id) is not null
+       and zeus_felsignatur(v_motiv) not in ('kostnadstak', 'tidstak', 'stegtak', 'budget', 'skyddsregel', 'forbedomning') then
       insert into agent_events (task_id, event_type, data)
       values (o.task_id, 'byggorder_tekniskt_stopp_424', jsonb_build_object('order', o.id, 'project_id', o.project_id,
               'plan_id', o.plan_id, 'del_nr', o.del_nr, 'forsok', o.forsok, 'via', 'granskning501', 'skal', left(v_motiv, 1000)));
@@ -90,6 +121,7 @@ $a$,
      $b$  -- 501: miljön, inte koden eller planen, stoppade delen: ett ärende hos Claude, aldrig ett kort hos ägaren. Typen är
   -- hinder: 339 gör då sitt försök om det finns kvar och stänger ärendet. Med tekniskt_fel låste 339 och 367 varandra.
   begin
+    perform zeus_stopp_ater_501(o.id, 'Miljöfel som Zeus inte kunde undersöka (249): ' || coalesce(p_motiv, 'okänt fel'));
     perform zeus_stopp_arende_339(o.id, 'hinder',
       left('Miljöfel som Zeus inte kunde undersöka (249): ' || coalesce(p_motiv, 'okänt fel'), 1000));
   exception when others then
@@ -155,7 +187,7 @@ create trigger zeus_skyddsregel_ja_501 after update of status on public.zeus_aga
 -- ---------------------------------------------------------------- kort som redan väntar
 update public.zeus_agarbeslut
    set status = 'inaktuell', verkstalld_at = now(),
-       resultat = 'Du behöver inte svara (501). Zeus provar en annan modell eller planerar om delen själv. En ny plan får du godkänna som vanligt.'
+       resultat = 'Du behöver inte svara (501). Zeus provar en annan modell eller planerar om delen själv. En ny plan godkänns som vanligt.'
  where status = 'vantar' and svar is null and fragat_av = 'zeus' and rubrik like 'Byggorder stoppad: %';
 
 create function public.zeus_selftest_byggorder_utan_kort_501()

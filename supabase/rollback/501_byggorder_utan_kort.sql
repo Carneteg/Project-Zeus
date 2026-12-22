@@ -16,5 +16,6 @@ begin
 end $ater501$;
 drop trigger if exists zeus_skyddsregel_ja_501 on public.zeus_agarbeslut;
 drop function if exists public.zeus_skyddsregel_ja_501();
+drop function if exists public.zeus_stopp_ater_501(uuid, text);
 drop function if exists public.zeus_selftest_byggorder_utan_kort_501();
 drop table if exists public.zeus_kalla_501;

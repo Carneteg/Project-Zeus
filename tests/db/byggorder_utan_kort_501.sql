@@ -117,6 +117,45 @@ begin
   raise notice '501 OK: %', (select string_agg(e.event_type, ', ' order by e.id) from agent_events e where e.event_type like 'stopp3%' and e.created_at = now());
 end $$;
 
+-- Samma order stoppas igen efter att dess ärende har stängts (höjd budget, släppt utredning): ett nytt ärende öppnas, det
+-- stängda rörs inte, och delen planeras om. Tak, budget och skydd loggas inte som byggarens stopp.
+insert into o501 values ('igen', pg_temp.order501('Prov 501 igen')), ('miljoigen', pg_temp.order501('Prov 501 miljö igen')),
+                        ('skydd', pg_temp.order501('Prov 501 skydd'));
+create temp table a501 on commit drop as
+  select x.lage, x.id as order_id, zeus_stopp_arende_339(x.id, 'hinder', 'Prov 501: första stoppet.') as arende
+    from o501 x where x.lage in ('igen', 'miljoigen');
+do $$ begin perform zeus_arende_uppdatera(arende, 'lost', 'Prov 501: ordern hämtades igen.') from a501; end $$;
+do $$
+declare
+  o uuid := (select id from o501 where lage = 'igen');
+  s uuid := (select id from o501 where lage = 'skydd');
+  x record;
+begin
+  perform zeus_byggorder_granskad(o, false, 'Kriterium 1 saknar prov som visar ändringen.');
+  perform zeus_miljo_stoppa_fraga((select id from o501 where lage = 'miljoigen'), 'Prov 501: GitHub svarade inte.');
+  for x in select * from a501 loop
+    if (select count(*) from zeus_arende a where a.order_id = x.order_id and a.kalla = 'stoppad_del' and a.status = 'oppen'
+          and a.ansvarig = 'claude' and a.underlag ->> 'typ' = 'hinder' and a.id <> x.arende) <> 1
+       or (select status from zeus_arende where id = x.arende) <> 'lost' then
+      raise exception '501: andra stoppet fick inget nytt ärende (%)', x.lage;
+    end if;
+  end loop;
+  perform zeus_byggorder_granskad(s, false, 'Skyddsregeln stoppade ändringen.');
+  if exists (select 1 from agent_events e where e.event_type = 'byggorder_tekniskt_stopp_424' and e.data ->> 'order' = s::text) then
+    raise exception '501: ett skyddsstopp loggades som byggarens stopp';
+  end if;
+  perform zeus_stopp_svep_339();
+  if not exists (select 1 from agent_events e where e.event_type = 'stopp367_omplanering' and e.data -> 'ordrar' ? o::text) then
+    raise exception '501: delen planerades inte om efter andra stoppet: %',
+      zeus_nasta_plan_hinder((select project_id from zeus_byggorder where id = o));
+  end if;
+  if not exists (select 1 from zeus_agarbeslut b join zeus_byggorder z on z.project_id = b.project_id where z.id = s and b.status = 'vantar')
+     and not exists (select 1 from zeus_arende a where a.order_id = s and a.status = 'oppen' and a.ansvarig = 'claude') then
+    raise exception '501: skyddsstoppet har varken fråga eller ärende';
+  end if;
+  raise notice '501 andra stoppet OK';
+end $$;
+
 -- Mutation: en källa som skapar kortet igen fälls av självtestet.
 savepoint mutation;
 do $m$ begin

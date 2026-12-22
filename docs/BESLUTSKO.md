@@ -175,7 +175,7 @@ själv hanterar och loggar.
   körningstaket körs igen bara när Tobias svarar (triggrar som `zeus_stoppvakt_svar` reagerar på vantar -> ja/nej),
   och inget verkställer ett ärende ännu. De ligger därför kvar i kön som ägaråtgärder (kategori `aterupptagning`).
   Sedan 501 skapar granskningen inget kort: stoppvakten provar en annan modellfamilj (339), planerar om delen (367) eller
-  lämnar ett ärende hos Claude. Ägaren godkänner den nya planen som förut.
+  lämnar ett ärende hos Claude. Den nya planen godkänns som förut: av ägaren, eller av Zeus inom 426:s villkor.
   Moln-PR:en efter 253 flyttar dem till ärenden i samma ändring som verkställaren för ärenden.
 - **Ärendena.** `zeus_arende` har klass, källa, signatur, ansvarig, nästa åtgärd, försök och länkar till order,
   uppdrag, PR och migration. Samma händelse igen (samma källa och signatur) uppdaterar det öppna ärendet i stället för
