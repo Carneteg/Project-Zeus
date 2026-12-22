@@ -162,6 +162,62 @@ schema "$DB" >"$TMP/igen456.sql"
 diff -q "$TMP/med456.sql" "$TMP/igen456.sql" || fel '456: olika schema efter ominstallation'
 echo '456 OK: projektisolering, tio sviter, återställning utan global läsning och ominstallation'
 
+# 456 har ännu inte installerats i drift där 461, 383 och 496 redan ligger.
+# Bygg en separat driftlik bas i den ordningen; ändra inte 452:s historiska prov.
+sen="${DB}_sen456"; MUT="$MUT $sen"
+$Q -d postgres -c "create database \"$sen\""
+$Q -d "$sen" -f "$DIR/supabase_stubs.sql" >/dev/null
+python3 -I "$DIR/x7_lage.py" ordning-sen456 "$REPO" >"$TMP/sen456.ordning" || fel '456: sen driftordning saknas'
+while read -r f; do
+  if [ "$f" = - ]; then
+    $Q -d "$sen" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
+    continue
+  fi
+  mig "$sen" "$REPO/$f" || { tail -5 "$TMP/mig.err" >&2; fel "sen 456: $f"; }
+done <"$TMP/sen456.ordning"
+test "$(svit "$sen" zeus_selftest_lage_fraga_496)" = 8/8 || fel '496 var inte 8/8 före sen 456'
+SEN_SVITER="byggplan_repo_327 kallrepo_import_330 kritisk_planering_363 stoppad_omplanering_367 tekniskt_stopp_424 projektledare_agerar_425 teknisk_plan_426 omplanering_baslinje_427 beslut_utfall_440"
+for s in $SEN_SVITER; do
+  r=$(svit "$sen" "zeus_selftest_$s")
+  case "$r" in fel|0/0) fel "456: självtest $s gick inte att köra före sen installation";; esac
+  printf '%s %s\n' "$s" "$r" >>"$TMP/sen456.fore"
+done
+
+# Prova att fel i 496:s lagrade återställningskälla stoppar hela 456-transaktionen.
+m="${DB}_sen456mut"; MUT="$MUT $m"
+kopia "$sen" "$m"
+$Q -d "$m" -c "update public.zeus_kalla_496 set fore=fore||' ' where fn='zeus_selftest_stoppad_omplanering_367()'"
+schema "$m" >"$TMP/mut456fore.sql"
+kfore=$($Q -At -d "$m" -c "select md5(string_agg(fn||md5(fore)||efter, '' order by fn)) from public.zeus_kalla_496")
+if $Q -1 -d "$m" -f "$M456" >"$TMP/mut456.log" 2>&1 ||
+   ! grep -q '456: okänd återställningskälla 496' "$TMP/mut456.log"; then
+  cat "$TMP/mut456.log" >&2; fel '456: felaktig återställningskälla stoppades inte som väntat'
+fi
+schema "$m" >"$TMP/mut456efter.sql"
+diff -q "$TMP/mut456fore.sql" "$TMP/mut456efter.sql" || fel '456: okänd källa lämnade schemaändringar'
+test "$kfore" = "$($Q -At -d "$m" -c "select md5(string_agg(fn||md5(fore)||efter, '' order by fn)) from public.zeus_kalla_496")" || fel '456: okänd källa ändrade återställningsrader'
+dropdb "$m"
+inst "$sen" "$M456" 'sen 456 gick inte att installera'
+test "$(svit "$sen" zeus_selftest_projektlardomar_456)" = 4/4 || fel 'sen 456 självtest'
+test "$(svit "$sen" zeus_selftest_lage_fraga_496)" = 8/8 || fel '496 efter sen 456'
+while read -r s fore; do
+  r=$(svit "$sen" "zeus_selftest_$s")
+  # 383 kan ha ett redan rött fall i 367; visa både före och efter och kräv minst samma antal gröna.
+  case "$r" in fel|0/0) fel "456: självtest $s gick inte att köra efter sen installation";; esac
+  test "${r#*/}" = "${fore#*/}" && test "${r%/*}" -ge "${fore%/*}" || fel "456: $s $fore före, $r efter"
+  echo "456 sen: $s $fore före, $r efter"
+done <"$TMP/sen456.fore"
+
+$Q -d "$sen" -f "$DIR/projektlardomar_456.sql" || fel 'sen 456: projektisolering'
+inst "$sen" "$REPO/supabase/rollback/456_projektlardomar.sql" 'sen 456 återställning'
+$Q -d "$sen" -f "$DIR/projektlardomar_456.sql" || fel 'sen 456: projektisolering efter återställning'
+inst "$sen" "$M456" 'sen 456 ominstallation'
+test "$(svit "$sen" zeus_selftest_lage_fraga_496)" = 8/8 || fel '496 efter ominstallation av 456'
+inst "$sen" "$REPO/supabase/rollback/496_lage_k1_fraga.sql" '496 återställning efter sen 456'
+test "$(svit "$sen" zeus_selftest_projektlardomar_456)" = 4/4 || fel '456 efter återställning av 496'
+$Q -d "$sen" -f "$DIR/projektlardomar_456.sql" || fel 'projektisolering efter återställning av 496'
+echo '456 OK: sen installation, 496 8/8, okänd källspärr samt återställning av båda migrationerna'
+
 # 486: lägg bara till analys även när det nuvarande rollpaketet kommer från 466 eller 485.
 python3 "$DIR/kommersiell_rolltext_486.py" "$BASE"
 

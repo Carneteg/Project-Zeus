@@ -2,6 +2,7 @@
 
 Tre kommandon, bara standardbiblioteket (körs med python3 -I):
   ordning REPO   migrationerna för provets driftlika bas, en per rad ('-' är platsen för 268-fixturen).
+  ordning-sen456 REPO  driftens ordning till och med 496, utan 456 (för sen installation).
   lage REPO      fall 1:s läge: 'strikt' eller 'kan_vanta', och skälet.
   bedom REPO     läser provets rader på stdin, skriver utlåtandet och avslutar med 0 (inget rött) eller 1.
 
@@ -42,6 +43,28 @@ def ordning(repo):
         if re.match(r"^[0-9]{3}_.*\.sql$", f) and int(f[:3]) >= SIST_FRAN:
             rader.append("supabase/migrations/" + f)
     return _beroenden_efter(rader)
+
+
+def ordning_sen456(repo):
+    """Samma historiska bas som X7, sedan faktisk driftordning fram till 496, utan 456."""
+    sys.path.insert(0, os.path.join(repo, "scripts"))
+    import isolerat_prov as ip  # noqa: E402
+    rader = [f or "-" for f in ip.bas_ordning(repo, SIST_FRAN)]
+    # 372 använder 376:s vy; den körs först där STATUS anger den.
+    rader = [r for r in rader if _nummer(r) != "372"]
+    katalog = os.path.join(repo, "supabase", "migrations")
+    with open(os.path.join(katalog, "STATUS.json"), encoding="utf-8") as fh:
+        drift = json.load(fh)["i_drift"]
+    befintliga = {_nummer(r) for r in rader}
+    for nr in drift[drift.index("376"):drift.index("496") + 1]:
+        if nr == "456" or nr in befintliga:
+            continue
+        filer = glob.glob(os.path.join(katalog, nr + "_*.sql"))
+        if len(filer) != 1:
+            raise ValueError("456: saknad eller tvetydig migrationsfil " + nr)
+        rader.append(os.path.relpath(filer[0], repo))
+        befintliga.add(nr)
+    return rader
 
 
 # Migrationer som måste installeras efter en annan, högre numrerad migration.
@@ -175,12 +198,15 @@ def bedom(rader, lage_varde):
 
 
 def main(argv):
-    if len(argv) != 3 or argv[1] not in ("ordning", "lage", "bedom"):
-        print("användning: x7_lage.py ordning|lage|bedom REPO", file=sys.stderr)
+    if len(argv) != 3 or argv[1] not in ("ordning", "ordning-sen456", "lage", "bedom"):
+        print("användning: x7_lage.py ordning|ordning-sen456|lage|bedom REPO", file=sys.stderr)
         return 2
     repo = argv[2]
     if argv[1] == "ordning":
         print("\n".join(ordning(repo)))
+        return 0
+    if argv[1] == "ordning-sen456":
+        print("\n".join(ordning_sen456(repo)))
         return 0
     if argv[1] == "lage":
         print("%s: %s" % lage(repo))
