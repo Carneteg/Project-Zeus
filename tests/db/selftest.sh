@@ -575,8 +575,12 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "433_produktforslag_fore_plan.sql" ]; then continue; fi
   # 466 kräver 433 och provas i samma isolerade databas efter 448.
   if [ "$(basename "$f")" = "466_k1.sql" ]; then continue; fi
+  # 500 ersätter 433:s ramfunktion och provas efter 433 i produktforslag_433.sh.
+  if [ "$(basename "$f")" = "500_planregler.sql" ]; then continue; fi
   # 448 förutsätter 433 och provas efter den i produktforslag_433.sh.
   if [ "$(basename "$f")" = "448_forslagsstopp.sql" ]; then continue; fi
+  # 498 ersätter 433:s planeringsmål och provas efter 448 i produktforslag_433.sh.
+  if [ "$(basename "$f")" = "498_planram_text.sql" ]; then continue; fi
   # 430 (rolluppdrag i klassen granska får en behörig modell) bygger på 415 och prövas på en egen driftlik bas i
   # slutprovet (tests/db/granska_roller_430.sh).
   if [ "$(basename "$f")" = "430_granska_roller.sql" ]; then continue; fi

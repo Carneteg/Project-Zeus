@@ -415,6 +415,9 @@ def main():
             if number == 486:
                 # 486 needs a supported role source; its dedicated PG16 probe covers 452, 466 and 485.
                 continue
+            if number == 498:
+                # 498 replaces 433's planning brief (433 is absent here); tests/db/produktforslag_433.sh covers it.
+                continue
             if number == 495:
                 # 495 needs 494's role source; its dedicated PG16 probe in tests/db/rolltexter_452.sh covers it.
                 continue
@@ -464,6 +467,9 @@ def main():
                 # 499 (product proposals in the decision queue) only adds a branch to the view zeus_beslutsko. It does
                 # not touch the three legacy consumers measured here. It is tested on an X7 production-shaped base
                 # (tests/db/beslutsko_forslag_499.sql).
+                continue
+            if number == 500:
+                # 500 replaces 433's cost-frame function (433 is absent here); tests/db/produktforslag_433.sh covers it.
                 continue
             if number == 501:
                 # 501 (a stopped build order creates no owner card) checks the md5 of 185's and 249's functions and
