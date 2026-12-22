@@ -26,7 +26,7 @@ class BeslutskoForslag499(unittest.TestCase):
     def test_samma_urval_som_klienten(self):
         self.assertIn("f.status = 'forslag' and bp.status = 'aktiv'", MIG)
         self.assertIn("coalesce(bp.phase, '') not in ('Pausat', 'Avvecklat')", MIG)
-        igang = re.search(r'const fibIgang=.*', KLIENT).group(0)
+        igang = re.search(r'const\s+fibIgang\s*=.*', KLIENT).group(0)
         for ord_ in ("'aktiv'", "'Pausat'", "'Avvecklat'"):
             self.assertIn(ord_, igang)
 
