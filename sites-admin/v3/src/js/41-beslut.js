@@ -23,7 +23,7 @@ const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Den gamla sidan ligger på /v2/ sedan v3 blev standard (Tobias 2026-11-02).
 const GAMMAL_PLATS={styrelse:'/v2/#projects',ide:'#ideer',leveranssteg:'/v2/#ideas',budget:'/v2/#pengar'};
 let beslutFilter='alla',beslutRader=[],beslutStanna=new Set(),beslutVid=new Map(),beslutLarm=[],larmUpptagen=false;
-let beslutBaslinje=new Set(),beslutRapportLast=new Set(),beslutOlast=new Set(),beslutValt=null,beslutGaEfter=null;
+let beslutBaslinje=new Set(),beslutRapportLast=new Set(),beslutOlast=new Set(),beslutValt=null;
 const LARM_AV=new Set(['merge_vakt','ddl_vakt']);
 const STANNA_ORSAK='Ägaren stannar efter denna del (beslutskön).';
 // Kön (192) visar varken typen eller vid_ja/vid_nej, så ägarbesluten läses i zeus_agarbeslut (lasAgarbeslutRader).
@@ -146,10 +146,6 @@ function gaTillBeslut(id){
  return true;
 }
 function ritaBeslut(){
- // Öppnad från projektsidans beslutslista (63c): visa alla frågor och peka ut den valda, en gång.
- const ga=beslutGaEfter&&beslutRader.some(r=>r.id===beslutGaEfter)?beslutGaEfter:null;
- beslutGaEfter=null;
- if(ga){beslutFilter='alla';beslutValt=ga;}
  const rader=sorteraKo(beslutRader).filter(r=>beslutFilter==='alla'||r.niva===beslutFilter);
  const n=v=>beslutRader.filter(r=>v==='alla'||r.niva===v).length;
  let h='<div class="filter" role="tablist" aria-label="Filtrera">'+[['alla','Alla'],['projekt','Projekt'],['zeus','Zeus']].map(([v,t])=>'<button type="button" role="tab" data-filter="'+v+'" aria-selected="'+(beslutFilter===v)+'">'+t+' · '+n(v)+'</button>').join('')+'</div>';
@@ -160,12 +156,15 @@ function ritaBeslut(){
  h+=mcLadaSkal();
  $('vy').innerHTML=h;
  alUppdatera();
- if(ga)gaTillBeslut(ga);
+}
+// Ett svar kan ges i Beslut eller direkt på projektsidan: läs om den vy där det gavs.
+async function beslutLasOm(){
+ if(aktuellRutt?.id==='projektsida'&&typeof vyProjektsida==='function')await vyProjektsida(valtProjekt,aktuellDetalj);else await vyBeslut();
 }
 async function vyBeslut(){
  // Bara den senaste läsningen, och bara medan Beslutskön visas, får rita vyn eller ändra beslutsantalet (Qodo på #775).
  const nr=sekvNy('beslut'),aktuell=()=>sekvAktuell('beslut',nr)&&!(aktuellRutt&&aktuellRutt.id!=='beslut');
- try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);if(!aktuell())return;beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;beslutRader=ko;levData=lev;pcNotisKo(ko);ritaBeslut();}catch(e){beslutGaEfter=null;if(!aktuell())return;alUppdatera();$('vy').innerHTML=felRuta(e);}
+ try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);if(!aktuell())return;beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;beslutRader=ko;levData=lev;pcNotisKo(ko);ritaBeslut();}catch(e){if(!aktuell())return;alUppdatera();$('vy').innerHTML=felRuta(e);}
 }
 // Detaljlådan (F2): allt kön och ägarbeslutet vet om raden, inget annat. Frågans hela text står bara här (kortet
 // visar en sammanfattning), med radbrytningarna kvar. Svar ges på kortet, inte i lådan.
@@ -257,13 +256,13 @@ function baslinjeKostnadHtml(k){
 async function oppnaBaslinjeRapport(id){
  const r=beslutRader.find(x=>x.id===id);if(!r||!beslutBaslinje.has(id))return false;
  mcOppnaLada('Hela rapporten',r.rubrik,'<p class="dampad" role="status">Läser rapporten…</p>');
+ const kropp=$('mcLadaKropp');
  let rad=null,fel='';
  try{
   const {data,error}=await sb.from('zeus_projekt_baslinje').select('analys_id,projekt,version,omgang,status,citat,rapport,framtid,gap,intakt_db,agarbeslut_id').eq('agarbeslut_id',id).limit(1);
   if(error)fel=String(error.message||'okänt fel');
   else rad=(Array.isArray(data)?data:[]).find(x=>x&&typeof x==='object'&&x.agarbeslut_id===id)||null;
  }catch{fel='svaret kom inte fram';}
- const kropp=$('mcLadaKropp');
  if(!rad){
   if(kropp)kropp.innerHTML='<p role="alert">Rapporten kunde inte läsas'+(fel?' ('+esc(fel)+')':'')+'. Proceed (Ja) släpps inte förrän den har lästs; Adjust (Nej) kan du svara ändå.</p>';
   return false;
@@ -274,7 +273,9 @@ async function oppnaBaslinjeRapport(id){
    if(!error&&data&&typeof data==='object'&&!Array.isArray(data))rad.kostnad=data;
   }catch{/* En saknad kostnadsuppgift ändrar inte rapportens innehåll. */}
  }
- if(kropp)kropp.innerHTML=baslinjeRapportHtml(rad);
+ // Ja släpps bara när rapporten verkligen visas: samma låda sitter kvar i sidan och är öppen efter läsningen.
+ if(!kropp||$('mcLadaKropp')!==kropp||!$('mcLada')?.classList?.contains?.('oppna'))return false;
+ kropp.innerHTML=baslinjeRapportHtml(rad);
  beslutRapportLast.add(id);
  const ja=$('vy')?.querySelector?.('.beslut[data-id="'+id+'"] [data-svar="ja"]');
  if(ja){ja.disabled=false;ja.removeAttribute?.('title');}
@@ -339,7 +340,7 @@ async function svaraBeslut(kort,svar,stanna){
  const {error}=await sb.rpc('zeus_agarbeslut_svara',args);
  if(error){status.textContent=(stanna?'Projektet stannar efter denna del, men svaret sparades inte: ':'Svaret sparades inte: ')+String(error.message||'').replace(/^zeus_spärr:\s*/,'');slapp();return;}
  toast(stanna?'Ja sparat. Zeus verkställer och stannar efter denna del.':svar==='ja'?'Ja sparat. Zeus verkställer.':'Nej sparat.');
- await vyBeslut();
+ await beslutLasOm();
 }
 document.addEventListener('click',e=>{
  const f=e.target.closest?.('[data-filter]');if(f){beslutFilter=f.dataset.filter;ritaBeslut();return;}
