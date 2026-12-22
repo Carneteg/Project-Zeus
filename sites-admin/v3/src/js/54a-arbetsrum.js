@@ -243,7 +243,7 @@ async function lasArbetsrum(pid){
   // Byggstartens hinder (481): ingen rad betyder inget hinder; ett läsfel ger okänt, aldrig "inget hinder".
   las(async()=>arbEn(await lasVy('zeus_projektstarthinder_481',ARB_V3.start,q=>egen(q).limit(1)))),
   // Byggs projektet efter en byggplan (185)? Då kommer tillägg (21a) med först i nästa plan.
-  las(()=>lasTabell(sb.from('zeus_byggplaner').select('id,project_id').eq('project_id',pid).limit(1),'Byggplanerna'))
+  las(()=>lasTabell(sb.from('zeus_byggplaner').select('id,project_id,status').eq('project_id',pid).in('status',['godkand','sparrad','klar']).limit(1),'Byggplanerna'))
  ]);
  // Händelser, live-körningar och molnkörningar läses för just projektets uppdrag.
  const rader=uppdrag.data?.rader||[],ids=rader.slice(0,100).map(t=>t.id);

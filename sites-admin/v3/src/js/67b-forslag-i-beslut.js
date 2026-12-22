@@ -7,26 +7,32 @@
 // Går förslagen inte att läsa sägs det överst, aldrig "inget väntar". Svaret går samma väg som på förslagets egen sida
 // (zeus_produktforslag_svara, pfoRpc i 67-produktforslag.js) och databasen prövar det.
 const FIB_MAX=100;
-let fibData={poster:new Map(),fel:false},fibUpptagen=false;
+let fibData={poster:new Map(),fragor:[],fel:false},fibUpptagen=false;
+// Svarets besked per förslag. Vyn ritas om medan svaret pågår (slingan, filter, ett annat svar), så det sparas här.
+const fibBesked=new Map();
 const fibIgang=p=>p.status==='aktiv'&&!['Pausat','Avvecklat'].includes(p.phase);
 async function fibLas(){
+ const fel={poster:new Map(),fragor:[],fel:true},tomt={poster:new Map(),fragor:[],fel:false};
  try{
-  const {data,error}=await sb.from('zeus_produktforslag').select('*').eq('status','forslag').order('skapad_at',{ascending:false}).limit(FIB_MAX);
-  if(error)return {poster:new Map(),fel:!pfoSaknas(error)};
-  if(!Array.isArray(data)||data.length>=FIB_MAX)return {poster:new Map(),fel:true};
-  const forslag=data.filter(f=>f&&f.status==='forslag'&&PFO_UUID_RE.test(f.id||'')&&PFO_UUID_RE.test(f.project_id||'')&&Number.isInteger(f.version));
-  if(forslag.length!==data.length)return {poster:new Map(),fel:true};
-  if(!forslag.length)return {poster:new Map(),fel:false};
-  const pid=[...new Set(forslag.map(f=>f.project_id))];
-  const [p,q]=await Promise.all([
-   sb.from('board_projects').select('id,name,status,phase').in('id',pid),
-   sb.from('zeus_produktforslag_fraga').select('id,project_id,svar').in('project_id',pid)]);
-  if(p.error||q.error||!Array.isArray(p.data)||!Array.isArray(q.data))return {poster:new Map(),fel:true};
+  const [f,q]=await Promise.all([
+   sb.from('zeus_produktforslag').select('*').eq('status','forslag').order('skapad_at',{ascending:false}).limit(FIB_MAX),
+   sb.from('zeus_produktforslag_fraga').select('id,project_id,svar').is('svar',null).limit(FIB_MAX)]);
+  if(f.error||q.error)return pfoSaknas(f.error||q.error)?tomt:fel;
+  if(![f.data,q.data].every(d=>Array.isArray(d)&&d.length<FIB_MAX))return fel;
+  const forslag=f.data,fragor=q.data.filter(x=>x&&typeof x.svar!=='string');
+  if(!forslag.every(x=>x&&x.status==='forslag'&&PFO_UUID_RE.test(x.id||'')&&PFO_UUID_RE.test(x.project_id||'')&&Number.isInteger(x.version))
+   ||!fragor.every(x=>PFO_UUID_RE.test(x.project_id||'')))return fel;
+  const pid=[...new Set([...forslag,...fragor].map(x=>x.project_id))];
+  if(!pid.length)return tomt;
+  const p=await sb.from('board_projects').select('id,name,status,phase').in('id',pid);
+  if(p.error||!Array.isArray(p.data))return fel;
   const projekt=new Map(p.data.map(x=>[x.id,x]));
-  if(pid.some(id=>!projekt.has(id)))return {poster:new Map(),fel:true};
-  return {fel:false,poster:new Map(forslag.filter(f=>fibIgang(projekt.get(f.project_id))).map(f=>[f.id,
-   {f,projekt:String(projekt.get(f.project_id).name||''),obesvarade:q.data.filter(x=>x.project_id===f.project_id&&typeof x.svar!=='string').length}]))};
- }catch{return {poster:new Map(),fel:true};}
+  if(pid.some(id=>!projekt.has(id)))return fel;
+  const igang=pid.filter(id=>fibIgang(projekt.get(id))),antal=id=>fragor.filter(x=>x.project_id===id).length;
+  return {fel:false,
+   poster:new Map(forslag.filter(x=>igang.includes(x.project_id)).map(x=>[x.id,{f:x,projekt:String(projekt.get(x.project_id).name||''),obesvarade:antal(x.project_id)}])),
+   fragor:igang.filter(antal).map(id=>({pid:id,projekt:String(projekt.get(id).name||''),antal:antal(id)}))};
+ }catch{return fel;}
 }
 // Kön med förslagen: samma form som databasens rader, så att lista, filter och antal fungerar som för övriga beslut.
 function fibKo(ko,d){
@@ -36,6 +42,9 @@ function fibKo(ko,d){
   belopp_sek:f.kostnad_sek??null,skapad_at:f.skapad_at,svar:'zeus_produktforslag_svara'})));
 }
 const fibFelHtml=()=>fibData.fel?'<p role="alert">Produktförslagen kunde inte läsas, så det kan finnas ett beslut som inte syns här. Uppdatera sidan.</p>':'';
+// Zeus frågor om produkten (431) besvaras på förslagets sida. Projektet planeras inte vidare förrän de är besvarade (466).
+const fibFragorHtml=()=>fibData.fragor.map(x=>'<p role="status" data-fib-fragor="'+esc(x.pid)+'"><b>'+esc(x.projekt.split(':')[0])+':</b> Zeus har '+(x.antal===1?'en fråga':esc(String(x.antal))+' frågor')
+ +' till dig och planerar inte vidare utan svar. <a href="#projekt/'+esc(x.pid)+'/forslag">Svara →</a></p>').join('');
 function fibKropp(r){
  const lank=UUID_RE.test(r.project_id||'')?'#projekt/'+r.project_id+'/forslag':'#portfolj',x=fibData.poster.get(r.id);
  if(!x)return '<p class="dampad">Hela förslaget kunde inte läsas här. Läs och svara på förslagets egen sida.</p><div class="rad"><a class="knapp-lank" href="'+esc(lank)+'">Läs och svara →</a></div>';
@@ -46,29 +55,29 @@ function fibKropp(r){
   +'<p><a href="'+esc(lank)+'">Läs hela förslaget →</a></p>'
   +'<p class="vid-ja"><b>Godkänn betyder:</b> förslaget låses och Zeus gör en byggplan. Planen kommer hit för ditt svar när den kräver det.</p>'
   +'<p class="vid-nej"><b>Nej betyder:</b> Zeus lägger inget nytt förslag för projektet.</p>'
-  +(hinder?'<p role="status">'+esc(hinder)+'</p>':'')
+  +(hinder?'<p role="status">'+esc(hinder+(obesvarade>0?' Väljer du Ändra:'+pfoAndraVantar(obesvarade):''))+'</p>':'')
   +'<form class="pfo-form" data-fib-form data-fib-forslag="'+esc(f.id)+'"><label class="dampad" for="'+esc(rid)+'">Kommentar (krävs för Ändra)</label>'
   +'<textarea id="'+esc(rid)+'" rows="2" maxlength="1000">'+esc(pfoUtkast.get(rid)||'')+'</textarea>'
   +'<div class="rad">'+(hinder?'':'<button type="button" class="ja" data-fib-svar="godkann"'+av+'>Godkänn</button>')
   +'<button type="button" data-fib-svar="andra"'+av+'>Ändra</button><button type="button" data-fib-svar="nej"'+av+'>Nej</button>'
-  +'<span class="dampad" role="status" data-fib-status></span></div></form>';
+  +'<span class="dampad" role="status" data-fib-status>'+esc(fibBesked.get(f.id)||'')+'</span></div></form>';
 }
 async function fibSvara(form,svar){
- const id=form.dataset.fibForslag,x=fibData.poster.get(id),status=form.querySelector('[data-fib-status]'),visa=t=>{if(status)status.textContent=t;};
+ const id=form.dataset.fibForslag,x=fibData.poster.get(id);
+ const visa=t=>{fibBesked.set(id,t);if(aktuellRutt?.id==='beslut')ritaBeslut();};
  if(fibUpptagen||!x||!['godkann','andra','nej'].includes(svar))return false;
  const {f,projekt,obesvarade}=x,text=String(form.querySelector('textarea')?.value||'').trim(),namn=projekt.split(':')[0];
  if(svar==='godkann'&&pfoGodkannHinder(f,obesvarade)){visa(pfoGodkannHinder(f,obesvarade));return false;}
  if(svar==='andra'&&text.length<3){visa('Skriv vad som ska ändras (minst 3 tecken).');return false;}
  if(!confirm({godkann:'Godkänna produktförslag version '+f.version+' för '+namn+'?',andra:'Be Zeus ändra förslaget för '+namn+'?',nej:'Säga nej till produktförslag version '+f.version+' för '+namn+'?'}[svar]))return false;
- const las=v=>{fibUpptagen=v;form.querySelectorAll('button').forEach(b=>{b.disabled=v;});};
- las(true);visa('Sparar…');
+ fibUpptagen=true;visa('Sparar…');
  let res;
  try{res=await pfoRpc('zeus_produktforslag_svara',{p_forslag:id,p_svar:svar,p_kommentar:text||null},PFO_V3.svaraArgs,PFO_V3.svaraSvar);}
  catch{res={fel:'Svaret kom inte fram. Uppdatera sidan och kontrollera förslaget innan du svarar igen.'};}
- las(false);
+ fibUpptagen=false;
  if(res.fel){visa(res.fel);return false;}
- pfoUtkast.delete('pfoKommentar-'+id);
- toast({godkand:'Förslaget är godkänt.',andring:'Zeus har fått din ändring.',avslagen:'Du sa nej till förslaget.'}[res.data.status]);
+ fibBesked.delete(id);pfoUtkast.delete('pfoKommentar-'+id);
+ toast({godkand:'Förslaget är godkänt.',andring:'Zeus har fått din ändring.'+pfoAndraVantar(obesvarade),avslagen:'Du sa nej till förslaget.'}[res.data.status]);
  await beslutLasOm();
  return true;
 }

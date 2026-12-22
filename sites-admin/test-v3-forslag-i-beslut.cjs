@@ -60,19 +60,25 @@ const status = {}, form = (id, text) => { status.textContent = ''; return { data
     assert.equal(await s.ctx.svara(form(F1, ''), 'godkann'), false); assert.equal(s.anrop.length, 0);
   }
 
+  assert.match(s.h(), /data-fib-svar="andra"/);
   // Svaren går till databasen med exakt förslag. Ändra kräver text, nekad bekräftelse skickar inget.
   s = setup({ svar: { forslag_id: F1, version: 2, status: 'godkand' } }); await s.ctx.vy();
   assert.equal(await s.ctx.svara(form(F1, ''), 'godkann'), true);
   assert.deepEqual(JSON.parse(JSON.stringify(s.anrop)), [{ p_forslag: F1, p_svar: 'godkann', p_kommentar: null }]); assert(s.fragor[0].includes('Badkollen'));
   s = setup({ svar: { forslag_id: F1, version: 2, status: 'andring' } }); await s.ctx.vy();
-  assert.equal(await s.ctx.svara(form(F1, 'ab'), 'andra'), false); assert.equal(s.anrop.length, 0); assert(status.textContent.includes('minst 3 tecken'));
+  assert.equal(await s.ctx.svara(form(F1, 'ab'), 'andra'), false); assert.equal(s.anrop.length, 0); assert(s.h().includes('minst 3 tecken'));
   assert.equal(await s.ctx.svara(form(F1, ' Lägg till karta '), 'andra'), true); assert.equal(s.anrop[0].p_kommentar, 'Lägg till karta');
   assert.equal(await s.ctx.svara(form(F2, ''), 'nej'), false); assert.equal(await s.ctx.svara(form(F1, ''), 'radera'), false);
   s = setup({ ja: false }); await s.ctx.vy(); assert.equal(await s.ctx.svara(form(F1, ''), 'nej'), false); assert.equal(s.anrop.length, 0);
-  // Databasens nej visas på kortet, och knapparna går att använda igen.
-  s = setup({ rpcFel: { message: 'zeus_spärr: förslaget är redan besvarat' } }); await s.ctx.vy();
-  assert.equal(await s.ctx.svara(form(F1, ''), 'nej'), false); assert.equal(status.textContent, 'förslaget är redan besvarat');
+  // Databasens nej står kvar på kortet också när vyn ritas om medan svaret pågår, och knapparna går att använda igen.
+  s = setup({ rpcFel: { message: 'zeus_spärr: förslaget är redan <b>besvarat' } }); await s.ctx.vy();
+  const vantar = s.ctx.svara(form(F1, ''), 'nej'); assert(s.h().includes('Sparar…') && /data-fib-svar="nej" disabled/.test(s.h()));
+  await s.ctx.vy(); assert.equal(await vantar, false);
+  assert(s.h().includes('förslaget är redan &lt;b&gt;besvarat') && !/data-fib-svar="nej" disabled/.test(s.h())); await s.ctx.vy(); assert(s.h().includes('förslaget är redan'));
   assert.equal(await s.ctx.svara(form(F1, ''), 'nej'), false); assert.equal(s.anrop.length, 2);
+  // En obesvarad fråga syns också utan förslag, och då står det inte att inget väntar. Avvecklade projekt räknas inte.
+  s = setup({ tabeller: { zeus_produktforslag: [], zeus_produktforslag_fraga: [{ id: U(5), project_id: P1, svar: null }, { id: U(6), project_id: P2, svar: null }] } }); await s.ctx.vy();
+  assert(s.h().includes('Zeus har en fråga till dig') && !s.h().includes('class="tom">Inget') && !s.h().includes('Gammalt'));
   // Ett tryck på knappen når svaret.
   s = setup({ svar: { forslag_id: F1, version: 2, status: 'avslagen' } }); await s.ctx.vy();
   const f = form(F1, ''), knapp = { disabled: false, dataset: { fibSvar: 'nej' }, closest: () => f };
