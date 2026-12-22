@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående underagent på exakt head",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "docs/BESLUTSKO.md, supabase/migrations/499_beslutsko_forslag.sql, supabase/migrations/501_byggorder_utan_kort.sql, supabase/migrations/vantar/499.json, supabase/migrations/vantar/501.json, supabase/rollback/499_beslutsko_forslag.sql, supabase/rollback/501_byggorder_utan_kort.sql, tests/db/beslutsko_forslag_499.sql, tests/db/byggorder_utan_kort_501.sql, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, tests/test_migration_499.py, tests/test_migration_501.py, docs/zeus/overlamning/claude-forslag-i-beslut-20261222.md, docs/zeus/reservationer/uppdrag/claude-forslag-i-beslut-20261222.json, docs/zeus/reservationer/migrationer/499.json, docs/zeus/reservationer/migrationer/501.json",
   "klart": "Antalet på Idag stämmer med Beslut, och ett tekniskt byggstopp ger ingen fråga till ägaren.",
   "beroenden": "Klienten i #1726 är publicerad. 499 och 501 är oberoende av varandra och av 497.",
   "kraver_tobias": "Drift-ja för 499 och 501, var för sig och bundet till SQL-summan.",
-  "lage": "Byggd, väntar på granskning.",
+  "lage": "Klar 2026-12-22: #1730 mergad, drift-ja i #1732, 499 och 501 i drift med gröna självtester, kvitton #1734 och #1738.",
   "gren": "claude/project-thread-19zp49",
   "pr": 1730
 }
