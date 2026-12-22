@@ -51,7 +51,7 @@ rapporten att K1 inte är prövad.
   krav på en ny sida (metadata, delningsbild, storlek på länkar) syns därför först när den är byggd.
 - Kravprov som ännu inte finns. De skrivs när ordern byggs, så bara redan låsta prov kan köras.
 - Tillfälliga fel: modellanrop, GitHub, Vercel, tak och kö.
-- Reglerna för ägaruppgifter och saknad kod letar efter ord i planen. De kan missa en annan formulering eller larma i onödan.
+- Reglerna för ägaruppgifter, avsändare och saknad kod letar efter ord i planen. De kan missa en annan formulering eller larma i onödan.
 - Kostnadsramar: förslagets ram (433) och budgeten när planen läggs in prövas inte.
 - Kravprov som 441 har låst upp efter två stopp i samma del stoppar inte i kedjan, men kan stå som stopp här.
 - K1:s tålda fel räknas mot repots main, inte mot den publika sidan.

@@ -403,7 +403,9 @@ def publicering(r, u, delar, kvar, repo, repofiler):
 
 
 AVSANDARE = re.compile(r'\bavs[äa]ndar(?!adress)', re.I)
-FORBJUDEN = re.compile(r'\b(ingen|inga|inget|inte|utan|aldrig)\b(?!.*\bhitta)', re.I)
+# Nekandet måste gälla avsändaren: "visar avsändaren utan postadress" och "ingen avsändare hittas på" är inget förbud.
+FORBJUDEN = re.compile(r'\b(ingen|inga|inget|inte|ej|utan|aldrig)\s+((?!sakna)\S+\s+){0,3}avs[äa]ndar(?!.*\bhitta)'
+                       r'|\bavs[äa]ndar\S*\s+(\S+\s+){0,2}(inte|ej|aldrig)\b(?!.*\bhitta)', re.I)
 
 
 def nya_sidor(r, delar, kvar, repofiler):

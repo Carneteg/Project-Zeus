@@ -257,7 +257,11 @@ class ProvkorPlan(unittest.TestCase):
         self.assertEqual(niva('Ingen postadress hittas på; sidorna innehåller ingen avsändare än'), ['stopp'])
         self.assertEqual(niva('Sidorna byggs utan avsändaruppgifter'), ['stopp'])
         self.assertEqual(niva('Sidfoten visar avsändaren', 'Ingen avsändare i sidhuvudet'), ['risk'])
-        self.assertEqual(niva('Ingen avsändare hittas på'), ['risk'])
+        for forbud in ('Sidorna byggs ej med avsändaruppgifter', 'Avsändaren visas inte'):
+            self.assertEqual(niva(forbud), ['stopp'], forbud)
+        for tillatet in ('Ingen avsändare hittas på', 'Avsändaren visas utan postadress', 'Ingen sida saknar avsändare',
+                         'Sidfoten visar avsändaren men utan logotyp'):
+            self.assertEqual(niva(tillatet), ['risk'], tillatet)
         self.assertEqual(niva('Sidan finns'), ['risk'])
         self.assertEqual(niva('Sidan finns', sida='app.js'), [])
         self.skriv('om.html', '<h1>Om</h1>')
