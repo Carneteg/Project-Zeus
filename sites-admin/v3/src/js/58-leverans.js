@@ -171,7 +171,7 @@ async function levGodkannande(id,status){
  try{
   const {data,error}=await sb.from('agent_approvals').update({status,decided_at:new Date().toISOString()}).eq('id',id).eq('status','pending').select('id,status');
   if(error||!Array.isArray(data)||data.length!==1||data[0].id!==id||data[0].status!==status)throw new Error();
-  toast(status==='approved'?'Godkänt.':'Avslaget.');await vyBeslut();return true;
+  toast(status==='approved'?'Godkänt.':'Avslaget.');await beslutLasOm();return true;
  }catch{meddela('Beslutet kunde inte bekräftas. Uppdatera sidan och kontrollera kön.');return false;}
  finally{hemUpptagen.delete('godk:'+id);}
 }

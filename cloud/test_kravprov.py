@@ -130,6 +130,31 @@ class Skriv(unittest.TestCase):
             kpm.skriv(Klient([{'id': 'K1', 'innehall': GRON + "import h from './api/h.js';\n"},
                               {'id': 'K2', 'innehall': GRON}]), KP, ['K1', 'K2'], ['openai'])
 
+    def test_ett_ogiltigt_prov_far_ett_nytt_forsok_med_skalet(self):
+        # Elpriskollen 2026-12-22: ett enda ogiltigt prov (K4) stoppade hela bygget och blev en fråga till ägaren.
+        ond = GRON + "import h from './api/h.js';\n"
+
+        class K(Klient):
+            def create(self, **kw):
+                self.prov = [{'id': 'K1', 'innehall': GRON}, {'id': 'K2', 'innehall': ond}] if not self.anrop else [
+                    {'id': 'K1', 'innehall': ROD}, {'id': 'K2', 'innehall': GRON}]
+                return super().create(**kw)
+        k = K([], kostnad=0.5)
+        filer = kpm.skriv(k, KP, ['K1', 'K2'], ['openai'])
+        self.assertEqual(len(k.anrop), 2)
+        andra = k.anrop[1]['messages'][0]['content']
+        self.assertIn('- K2: provet importerar eller anropar något som inte är tillåtet', andra)
+        self.assertNotIn('K1', andra)
+        self.assertEqual(k.anrop[1]['las_familjer'], ['openai'])
+        self.assertIn('assert.ok(true)', filer['tests/krav/K1.krav.mjs'])  # ett giltigt prov skrivs inte om
+        self.assertEqual(k.total_sek, 1.0)
+
+    def test_hogst_tva_forsok(self):
+        k = Klient([{'id': 'K1', 'innehall': GRON}])
+        with self.assertRaisesRegex(pb.ByggFel, r'giltigt prov för varje krav \(K2\)'):
+            kpm.skriv(k, KP, ['K1', 'K2'], ['openai'])
+        self.assertEqual(len(k.anrop), 2)
+
     def test_svar_i_fel_form_stoppar_utan_krasch(self):
         for svar in (None, 'text', {'content': [{'type': 'tool_use', 'name': 'kravprov', 'input': 'sträng'}]}):
             class K:

@@ -1,6 +1,7 @@
 """Återspela reservgranskningens PR-underlag i lokala Git-repon, utan anrop till en modell."""
 import re
 import unittest
+from unittest import mock
 
 from cloud import projektbygge as pb
 from cloud import test_projektpr as fixture
@@ -61,4 +62,61 @@ class Reservgranskning(unittest.TestCase):
 
         self.assertEqual(res['granskning'], 'rad_ej_genomford')
         self.assertIn(f'Orderbilagan {self.journal} kunde inte styrkas', res['granskningsrad']['motivering'])
+        self.assertEqual(reviewer.anrop, [])
+
+
+KRAVFIL = 'tests/krav/K1.krav.mjs'
+
+
+class FakeKravprov:
+    """Kravprov som Zeus skrev före bygget (435), utan modell och node."""
+    ids, fore, kostnad_sek = ['K1'], {'K1': False}, 0.0
+
+    def __init__(self, kp, wt, sandbox):
+        self.wt, self.skrivna = wt, {KRAVFIL: "// krav å\nimport test from 'node:test';\n"}
+
+    def forbered(self, *_):
+        for path, text in self.skrivna.items():
+            (self.wt / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.wt / path).write_text(text, encoding='utf-8')
+        return self
+
+    def arbetsvagar(self):
+        return list(self.skrivna)
+
+    def forhand(self):
+        return None
+
+    def kontrollera(self, entries):
+        return {'fore': self.fore, 'efter': {'K1': True}, 'skrivna': sorted(self.skrivna)}
+
+
+class KravprovSomBilagor(unittest.TestCase):
+    """Elpriskollen 2026-12-22: granskaren flaggade Zeus egna kravprov som filer utanför ordern."""
+
+    setUp = Reservgranskning.setUp
+    kor = Reservgranskning.kor
+
+    def kor_med_kravprov(self, prov=None):
+        with mock.patch.object(fixture.pp.kpm, 'hamta', return_value={'krav': [], 'i_ordern': ['K1']}), \
+                mock.patch.object(fixture.pp.kpm, 'Kravprov', FakeKravprov):
+            return self.kor(self.flode.BYGG, fixture.FakeGitHub(), prov=prov)
+
+    def test_zeus_egna_kravprov_anges_som_orderns_bilagor(self):
+        res, _, reviewer = self.kor_med_kravprov()
+
+        self.assertEqual(res['granskning'], 'godkand')
+        request, = reviewer.anrop
+        segment = request['system'].split('orderns tekniska PR-bilagor: ', 1)[1].split('. De hör', 1)[0]
+        self.assertCountEqual(re.findall(r'`([^`]+)`', segment), [self.journal, self.orderfil, KRAVFIL])
+        self.assertIn(f'+++ b/{KRAVFIL}', request['messages'][0]['content'])
+
+    def test_andrat_kravprov_styrks_aldrig(self):
+        def andra(wt, _):
+            (wt / KRAVFIL).write_text('// tomt prov\n', encoding='utf-8')
+
+        res, _, reviewer = self.kor_med_kravprov(prov=andra)
+
+        self.assertEqual(res['granskning'], 'rad_ej_genomford')
+        self.assertIn(f'Orderbilagan {KRAVFIL} kunde inte styrkas', res['granskningsrad']['motivering'])
         self.assertEqual(reviewer.anrop, [])

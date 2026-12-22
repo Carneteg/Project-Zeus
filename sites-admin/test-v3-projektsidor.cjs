@@ -249,14 +249,15 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(sida.includes('Idé') && sida.includes('Baslinje') && sida.includes('Besök'), 'sex kedjesteg');
   assert(sida.includes('Baslinje Proceed'), 'P1-beslut syns');
   assert(!sida.includes('Godkänn idé'), 'P2-beslut saknas på P1 (M3)');
-  assert(/data-steg="baslinje"[\s\S]*Baslinje Proceed/.test(sida), 'kort under baslinje-block (M3)');
+  assert(sida.indexOf('<article class="beslut') > sida.indexOf('id="prOvBeslut"') && sida.indexOf('<article class="beslut') < sida.indexOf('id="prMer"')
+    && sida.split('<article class="beslut').length === 2, 'kortet står en gång, överst och inte i det hopfällda underlaget (Tobias 2026-12-22)');
   assert(sida.includes('Behöver dig') && sida.includes('Zeus gör nu') && sida.includes('Senast hänt'), 'sidopanel');
   assert(sida.includes('data-lage="vantar"') || sida.includes('Väntar på dig'), 'baslinjesteg väntar');
   assert(sida.includes('Bygg startad'), 'projektets händelse syns');
   assert(!sida.includes('Zeus-global händelse'), 'Zeus-global händelse filtreras bort (M4)');
   assert(!sida.includes('Polymorphic bygg'), 'annat projekts händelse filtreras bort (M4)');
 
-  // ---- beslutKort återanvänds: exakt HTML från beslutKort ska finnas under steget ----
+  // ---- beslutKort återanvänds: exakt HTML från beslutKort ska finnas på sidan ----
   assert(typeof ctx.beslutKort === 'function', 'beslutKort finns');
   const p1Rad = D.zeus_beslutsko.find((r) => r.id === ZB);
   const kortHtml = ctx.beslutKort(p1Rad);
