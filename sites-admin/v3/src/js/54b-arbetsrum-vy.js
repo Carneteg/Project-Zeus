@@ -186,9 +186,13 @@ function arbOmradenHtml(d){
 function arbLaggTillHtml(d){
  const pid=d.pid,bas=arbBasVersion(d),u=arbUtkast[pid]||{};
  let h='<section class="kort arb-del" id="arbLaggTill"><h2>Lägg till i projektet</h2>';
- if(d.tillagg.fel||bas===undefined)return h+'<p class="tom" role="alert">Tilläggen eller aktuell kravversion kunde inte läsas'+(!d.forlopp.fel&&!d.forlopp.data?' (projektet har inget förlopp ännu)':'')+'. Inget kan skickas medan läget är okänt.</p></section>';
+ // Förloppet har en rad för varje projekt med mandat, och databasen nekar tillägg utan mandat (143).
+ if(!d.tillagg.fel&&!d.forlopp.fel&&!d.forlopp.data)return h+'<p class="dampad" role="status" data-arb-lagg-dold>Projektet har inget godkänt mandat ännu, så det kan inte ta emot tillägg.</p></section>';
+ if(d.tillagg.fel||bas===undefined)return h+'<p class="tom" role="alert">Tilläggen eller aktuell kravversion kunde inte läsas. Inget kan skickas medan läget är okänt.</p></section>';
  h+='<details data-arb-details="lagg"'+(String(u.text||'').trim()?' open':'')+'><summary>Beskriv ett nytt tillägg</summary><form class="formular" data-arb-form="lagg">'
   +'<p class="dampad">Beskriv bara det som ska tillkomma. Zeus sparar det som en ny kravversion och tar upp det vid nästa säkra steg inom befintligt mandat och budget. Inget bygge direktstartas.</p>'
+  // Byggplanens delar är låsta; planeringen (185/327) läser kraven först när nästa plan skrivs.
+  +(d.planer?.data?.length?'<p class="dampad">Projektet byggs efter en byggplan. Tillägget kommer med när nästa plan skrivs, inte i delar som redan är planerade.</p>':'')
   +'<label>Nytt tillägg (10–1000 tecken)<textarea name="text" rows="4" minlength="10" maxlength="1000" placeholder="Till exempel: lägg till e-postprenumerationer och en sida för sponsorer">'+esc(u.text||'')+'</textarea></label>'
   +'<div class="rad"><span class="dampad">Utgår från kravversion '+esc(bas)+'.</span><button type="submit" class="primar"'+arbAv()+'>Skicka till Zeus</button></div></form></details>';
  const rader=d.tillagg.data;

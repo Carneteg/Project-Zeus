@@ -1,0 +1,16 @@
+{
+  "id": "claude-forslag-i-beslut-20261222",
+  "vad": "Produktförslag visas och besvaras i Beslut, knappar som databasen skulle neka döljs med skälet, och den falska motsägelsen när något väntar visas inte.",
+  "kedjesteg": "K4",
+  "byggare": "claude",
+  "granskare": "fristående underagent på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": ".github/workflows/kontrakt.yml, contracts/views/zeus_beslutsko.row.schema.json, sites-admin/test-v3-arbetsrum.cjs, sites-admin/test-v3-produktforslag.cjs, sites-admin/test-v3-projektlage.cjs, sites-admin/v3/index.html, sites-admin/v3/src/js/41-beslut.js, sites-admin/v3/src/js/41a-beslut-klartext.js, sites-admin/v3/src/js/41c-vantar.js, sites-admin/v3/src/js/54a-arbetsrum.js, sites-admin/v3/src/js/54b-arbetsrum-vy.js, sites-admin/v3/src/js/59g-projekt-lage.js, sites-admin/v3/src/js/64b-agarportfolj.js, sites-admin/v3/src/js/66-idag.js, sites-admin/v3/src/js/67-produktforslag.js, tests/test_contracts.py, sites-admin/test-v3-forslag-i-beslut.cjs, sites-admin/v3/src/js/67b-forslag-i-beslut.js, docs/zeus/overlamning/claude-forslag-i-beslut-20261222.md, docs/zeus/reservationer/uppdrag/claude-forslag-i-beslut-20261222.json, docs/zeus/reservationer/migrationer/498.json",
+  "klart": "Ett förslag som väntar på ägaren kan läsas och besvaras i Beslut, i mobil och på dator.",
+  "beroenden": "Klienten och kontraktet publiceras före migration 498, annars kan kön inte läsas.",
+  "kraver_tobias": "Nej för klienten. Migration 498 kommer i en egen PR och kräver drift-ja.",
+  "lage": "Byggd, väntar på granskning.",
+  "gren": "claude/project-thread-19zp49",
+  "pr": null
+}

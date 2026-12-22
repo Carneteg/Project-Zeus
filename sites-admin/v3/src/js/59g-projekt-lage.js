@@ -71,9 +71,12 @@ const lageStoppadDel=v=>!!v&&v.kalla==='nasta_steg'&&/^Ta ställning till den st
 function lageVantarHref(v,pid){return v&&v.kalla==='fraga'&&pid?'#projekt/'+pid+'/forslag':v&&v.kalla==='arende'?'#cockpit':v&&v.kalla==='nasta_steg'?(pid?'#projekt/'+pid+(lageStoppadDel(v)?'/styrning':'/arbetsrum'):'#portfolj'):'#beslut';}
 function lageVantarText(v){return String(v?.rubrik||'Namnlös fråga');}
 // Motsägelserna mellan board_projects och läget: en röd rad per post, som fel att rätta.
+// Flaggan waiting_on_owner är inte längre källan: när kön har en sak som väntar är det kön som gäller, och att den gamla
+// flaggan säger annat är inget fel för ägaren att se. Övriga motsägelser visas som förut.
+const lageMotsagelser=l=>(Array.isArray(l)?l:[]).filter(m=>!/^Projektet är markerat som att inget väntar på dig, men \d+ sak/.test(String(m)));
 function lageMotsagelserHtml(r){
- if(!lageKant(r)||!Array.isArray(r.motsagelser)||!r.motsagelser.length)return '';
- return r.motsagelser.map(m=>'<p class="styr-fel lage-motsagelse" role="alert">Motsägelse i data: '+esc(m)+'</p>').join('');
+ if(!lageKant(r))return '';
+ return lageMotsagelser(r.motsagelser).map(m=>'<p class="styr-fel lage-motsagelse" role="alert">Motsägelse i data: '+esc(m)+'</p>').join('');
 }
 // 308 följer inte avvecklade projekt (status dödad): de saknas i läget med avsikt och visas som avvecklade.
 const LAGE_AVVECKLAT='Avvecklat: projektens läge (308) följer inte avvecklade projekt.';

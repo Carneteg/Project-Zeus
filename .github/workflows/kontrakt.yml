@@ -104,6 +104,7 @@ jobs:
           node sites-admin/test-v3-nav.cjs
           node sites-admin/test-v3-vyer.cjs
           node sites-admin/test-v3-produktforslag.cjs
+          node sites-admin/test-v3-forslag-i-beslut.cjs
           node sites-admin/test-v3-produkt.cjs
           node sites-admin/test-v3-meny-trad.cjs
           node sites-admin/test-v3-idag-levande.cjs

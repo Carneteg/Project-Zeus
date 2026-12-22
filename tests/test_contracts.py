@@ -108,7 +108,7 @@ CHECKSUMS = {
     "views/zeus_agarbeslut.row.schema.json": "e8916a85f1da775eea51d8e86263c2796e36200c527153fcfbfa029641abda48",
     "views/zeus_roadmap.row.schema.json": "143c74f5915a01616ff6eb35f92cb1f55558ece1f59bb85c32097627ec3dadca",
     "views/zeus_audit.row.schema.json": "8764f08378f7666466b474a6d3a59cce345c4d69e58637e1fb9d0ede5bd20ec8",
-    "views/zeus_beslutsko.row.schema.json": "d64a7cb436f0349215481cdee76dd3267f01fc51f482b11342973f5ce9008e6a",
+    "views/zeus_beslutsko.row.schema.json": "b043face63dcb94eb7cc91ab34a1bd54dc86b39b7de2cbb6eacb00867078cba5",
     "views/zeus_cell_ekonomi.row.schema.json": "6b70b1a5703c6fc8dae09f822dbd934eede13b6e42fcb03d7423bf7bccccda05",
     "views/zeus_handelselogg.row.schema.json": "e4b0da807808dcad83d23fb7f7d8f68ec4f540afcac1d741290a8ede3d2dbdee",
     "views/zeus_kostnadsposter.row.schema.json": "4bc6ccbb76abf3f6805a9830d6311761222021d5eab6818603e7a77d781e30d5",

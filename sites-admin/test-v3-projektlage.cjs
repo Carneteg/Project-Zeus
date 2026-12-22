@@ -427,8 +427,8 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
   // ---- (c) motsägelserna står som röda rader, en per post ----
   s = setup(bas()); await s.ctx.vyArbetsrum(P);
   const mh = sektion(s.h(), 'arbHuvud');
-  assert.equal((mh.match(/<p class="styr-fel lage-motsagelse" role="alert">Motsägelse i data: /g) || []).length, 2, 'två motsägelser, två röda rader');
-  assert(mh.includes('Motsägelse i data: Fasen är Bygge, men projektet har ingen godkänd byggplan.') && mh.includes('Motsägelse i data: Projektet är markerat som att inget väntar på dig, men 2 saker väntar.'), 'motsägelsernas text');
+  assert.equal((mh.match(/<p class="styr-fel lage-motsagelse" role="alert">Motsägelse i data: /g) || []).length, 1, 'en verklig motsägelse, en röd rad');
+  assert(mh.includes('Motsägelse i data: Fasen är Bygge, men projektet har ingen godkänd byggplan.') && !mh.includes('markerat som att inget väntar på dig'), 'motsägelsernas text');
   {
     const d = bas(); d.lage = [{ ...LAGE_P, motsagelser: ['<script>x</script>'] }, LAGE_Q];
     const t = setup(d); await t.ctx.vyArbetsrum(P);
