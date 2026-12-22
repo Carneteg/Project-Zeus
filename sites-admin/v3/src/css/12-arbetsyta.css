@@ -367,11 +367,9 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .pr-ov-lista li{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:10px 0;border-top:1px solid var(--ay-glas-kant)}
 .pr-ov-hander .pr-ov-lista li{grid-template-columns:30px minmax(0,1fr);align-items:center}
 .pr-ov-rad{display:grid;gap:2px;min-width:0}
-.pr-ov-rad b,.pr-ov-beslut b{font-weight:600;overflow-wrap:anywhere}
-.pr-ov-rad small,.pr-ov-beslut small{font-size:12px}
-.pr-ov-beslut{display:grid;gap:2px;color:var(--text);text-decoration:none;border-radius:10px}
-.pr-ov-beslut:hover .pr-ov-oppna,.pr-ov-beslut:focus-visible .pr-ov-oppna{text-decoration:underline}
-.pr-ov-oppna{color:var(--ay-accent)}
+.pr-ov-rad b{font-weight:600;overflow-wrap:anywhere}
+.pr-ov-rad small{font-size:12px}
+.pr-ov-varfor{margin:0;overflow-wrap:anywhere}
 .pr-ov-aktiv{display:block;position:relative;height:4px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--ok) 16%,transparent)}
 .pr-ov-aktiv i{position:absolute;top:0;bottom:0;width:35%;border-radius:4px;background:var(--ok);animation:ay-pagarstapel 1.6s ease-in-out infinite}
 .pr-ov-initial{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:color-mix(in srgb,var(--ay-accent) 16%,transparent);color:var(--ay-accent)}

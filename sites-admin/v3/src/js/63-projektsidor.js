@@ -406,7 +406,7 @@ async function vyProjektsida(pid,detalj=null){
    farskStampla('projektsida');
    return;
   }
-  const [d,extra,arbete,forslag]=await Promise.all([prLasSida(id),agarLasProjektExtra(id),prOvLasArbete(id),prOvLasForslag(id)]);
+  const [d,extra,arbete,forslagLast,produkt]=await Promise.all([prLasSida(id),agarLasProjektExtra(id),prOvLasArbete(id),prOvLasForslag(id),prOvLasProdukt(id)]);
   if(!aktuell())return;
   if(d.projekt.fel)throw new Error(d.projekt.fel);
   const p=d.projekt.data,lr=lageRad(id,d.lage);
@@ -421,9 +421,11 @@ async function vyProjektsida(pid,detalj=null){
   const forl=Array.isArray(d.forlopp.data)?d.forlopp.data[0]:null;
   const budgetText=forl?pfBudgetText(forl,p):null;
   const mandatText=typeof p.mandate==='string'&&p.mandate.trim()?p.mandate.trim().slice(0,140):null;
-  const publicerad=!!(forl&&((typeof forl.url==='string'&&forl.url)||forl.bygg_status==='klar'));
-  const besok=false; // besöksräkning saknas i förloppsraden; noden visas som senare tills kedjesteg 8 finns
-  const antal=apBeslutsantal(klassade,id),antalAllt=prOvAntal(antal,forslag);
+  const publicerad=!!(forl&&((typeof forl.url==='string'&&forl.url)||forl.bygg_status==='klar'))||produkt.publicerad===true;
+  const besok=produkt.besok>0;
+  const antal=apBeslutsantal(klassade,id),forslagVilar=!!forslagLast.vantar&&(p.status!=='aktiv'||lr?.lage==='pausad');
+  // Inget väntar på ägaren i ett pausat eller avvecklat projekt (59g, lageDig).
+  const forslag=forslagVilar?{vantar:null,fel:false}:forslagLast,antalAllt=prOvAntal(antal,forslag);
   const nuText=lageKant(lr)?(lr.lage==='zeus_arbetar'?lr.nasta_steg:(lr.lage==='pausad'?'Projektet är pausat':null)):null;
   const senast=(d.hand.data||[]).slice(0,5)
    .map(h=>({tid:tid(h.tid||h.skapad_at),text:h.rubrik||h.handelse||h.typ||'Händelse'}));
@@ -435,19 +437,19 @@ async function vyProjektsida(pid,detalj=null){
   $('vyBeskrivning').textContent='Projektets läge, kedja och de beslut som väntar på dig.';
   // Steg 4 (likt PandaOS): översikten överst; det äldre underlaget oförändrat under "Mer om projektet".
   $('vy').innerHTML='<div class="pr-sida">'+prHuvudHtml(p,farg,lr,budgetText,mandatText,antalAllt)
-   +prOversiktHtml({pid:id,forslag,lr,farg,publicerad,besok,antal:antalAllt,arbete,hand:d.hand?.fel?null:handRader,verifierat:d.verifierat,mina})
+   +prOversiktHtml({pid:id,forslag,forslagVilar,produkt,antalAgar:antal,lr,farg,publicerad,besok,antal:antalAllt,arbete,hand:d.hand?.fel?null:handRader,verifierat:d.verifierat,mina})
    +'<details class="pr-mer" id="prMer"><summary>Mer om projektet: team, projektläge och kedjan</summary>'
    +agarProjektHtml(id,{extra,lr,hand:handRader,verifierat:d.verifierat,fas:p.phase,projektAt:p.updated_at})
    +prLageKort(lr,puls,plan,forl,handRader,agarLedarModell(extra.projektledare).slutsats,d.verifierat)
    +'<div class="pr-layout"><div>'+prKedjaHtml(lr,publicerad,besok)
    +(antal===null?'<p class="dampad">Ägarbesluten kunde inte klassas fullständigt. <a href="#beslut">Öppna beslutskön</a></p>':
     mina.length?'':'<p class="dampad">Inga klassade öppna ägarbeslut för projektet.</p>')+'</div>'
-   +prPanelHtml(id,mina,antal,nuText,senast)+'</div></details></div>';
+   +prPanelHtml(id,mina,antal,nuText,senast)+'</div></details></div>'+mcLadaSkal();
   produktFyll();
   // Uppdatera rälens badge för just detta projekt utan ny läsning.
   if(prRailModell){
    const rad=prRailModell.projekt.find(x=>x.id===id);
-   if(rad){rad.antal=antalAllt;rad.steg=prStegText(lr);prRailRita(prRailModell,id);}
+   if(rad){rad.antal=antal;rad.steg=prStegText(lr);prRailRita(prRailModell,id);}
   }
  }catch(e){if(!aktuell())return;$('vy').innerHTML=felRuta(e);}
 }

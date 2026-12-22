@@ -29,8 +29,8 @@ const ctx = { createClient: () => ({ auth: { getSession: async () => ({ data: { 
   window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: () => true, fetch: async () => ({ ok: false }),
   URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
 vm.createContext(ctx);
-vm.runInContext(kod + ';this.ov=prOversiktHtml;this.steg=prOvStegLage;this.lasArbete=prOvLasArbete;this.lasForslag=prOvLasForslag;this.antal=prOvAntal;this.rita=ritaBeslut;'
-  + 'this.satt=(rader,ga)=>{beslutRader=rader;beslutGaEfter=ga;beslutFilter="zeus";};this.lage=()=>({filter:beslutFilter,valt:beslutValt,efter:beslutGaEfter});', ctx);
+vm.runInContext(kod + ';this.ov=prOversiktHtml;this.steg=prOvStegLage;this.lasArbete=prOvLasArbete;this.lasForslag=prOvLasForslag;this.antal=prOvAntal;this.lasProdukt=prOvLasProdukt;this.rapportLast=id=>beslutRapportLast.has(id);this.baslinjeUtanLada=r=>{const f=document.getElementById;document.getElementById=id=>id.startsWith("mc")?null:f(id);beslutRader=[r];beslutBaslinje=new Set([r.id]);return oppnaBaslinjeRapport(r.id).finally(()=>{document.getElementById=f;});};this.rita=ritaBeslut;'
+  , ctx);
 
 const P = '00000000-0000-4000-8000-000000000009', ANNAN = '00000000-0000-4000-8000-000000000010';
 const lr = x => ({ project_id: P, projekt: 'Refraim', station: 'bygg', lage: 'zeus_arbetar', vem: 'zeus', nasta_steg: 'Bygger del 2', varfor: null, sedan: null, vantar_pa_dig: [], antal_vantar: 0, motsagelser: [], ...x });
@@ -150,20 +150,36 @@ const nu = new Date().toISOString();
   const halvH = ctx.ov({ ...o, arbete: { rader: [], ofullstandig: true, igangOkant: true } });
   assert.match(halvH, /Arbete pågår<\/span><b class="dampad">okänt<\/b>/, 'ofullständig läsning utan rader är okänt');
 
-  // 4. Beslut öppnat från projektsidan: alla frågor visas och den valda pekas ut, en gång.
-  const z = { ...bes, id: '22222222-2222-4222-8222-222222222222', niva: 'zeus', project_id: null, projekt: null };
-  ctx.satt([z, bes], bes.id);
-  ctx.rita();
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.lage())), { filter: 'alla', valt: bes.id, efter: null });
-  assert.match(el('vy').innerHTML, new RegExp('data-id="' + bes.id + '"'));
-  ctx.satt([z], bes.id);
-  ctx.rita();
-  assert.strictEqual(ctx.lage().filter, 'zeus', 'ett beslut som inte finns i kön ändrar inget filter');
-  assert.strictEqual(ctx.lage().efter, null);
+  // 4. En produkt som redan finns (Kommunradar, Mingle): bygget är klart och resten gäller nästa version.
+  svar = { zeus_projektbyggen: [{ project_id: P, url: 'https://minglemingle.se/', status: 'vantar', publicerad_at: '2026-11-21T17:16:02Z' }],
+    zeus_projekt_besok_7d: [{ project_id: P, sidvisningar: 0 }] };
+  const pr = await ctx.lasProdukt(P);
+  assert.strictEqual(pr.publicerad, true); assert.strictEqual(pr.besok, 0);
+  const pausad = lr({ station: 'byggplan', lage: 'pausad', nasta_steg: 'Projektet är pausat' });
+  const mh = ctx.ov({ ...o, mina: [], antal: 0, lr: pausad, publicerad: true, produkt: pr });
+  assert.match(mh, /<b>Plan<\/b><small>Nästa version: pausad</); assert.match(mh, /<b>Bygge<\/b><small>Klar</);
+  assert.match(mh, /<b>Besök<\/b><small>Inga besök mätta</); assert.match(mh, /Publicerad<\/span><b>/);
+  assert.match(ctx.ov({ ...o, publicerad: true, besok: true, produkt: { ...pr, besok: 12 } }), /<b>Besök<\/b><small>12 på 7 dagar</);
+  svar.zeus_projektbyggen[0].publicerad_at = null;
+  assert.strictEqual((await ctx.lasProdukt(P)).publicerad, false, 'en reserverad adress är inte publicerad');
+  svar.zeus_projektbyggen = 'fel';
+  assert.strictEqual((await ctx.lasProdukt(P)).fel, true);
+  // Ett stopp säger varför.
+  assert.match(ctx.ov({ ...o, lr: lr({ lage: 'blockerad', varfor: 'Del 2 är stoppad <x>' }) }), /Varför det står still:<\/b> Del 2 är stoppad &lt;x&gt;/);
+  // Ett vilande förslag i ett pausat projekt väntar inte på ägaren.
+  assert.match(ctx.ov({ ...o, mina: [], antal: 0, forslagVilar: true }), /väntar inte på dig, eftersom projektet är pausat/);
+  // Två läsfel samtidigt: båda syns.
+  const tva = ctx.ov({ ...o, mina: [], antal: null, antalAgar: null, forslag: { vantar: null, fel: true } });
+  assert.match(tva, /Produktförslaget kunde inte läsas/); assert.match(tva, /Ägarbesluten kunde inte klassas/);
+  // Ja på en baslinje släpps aldrig när lådan med rapporten saknas.
+  svar = { zeus_projekt_baslinje: [{ agarbeslut_id: bes.id, rapport: {} }] };
+  assert.strictEqual(await ctx.baslinjeUtanLada(bes), false);
+  assert.strictEqual(ctx.rapportLast(bes.id), false);
 
   // 5. Källan: projektsidan bygger översikten och behåller det äldre underlaget under "Mer om projektet".
   const src = fs.readFileSync(path.join(__dirname, 'v3/src/js/63-projektsidor.js'), 'utf8');
-  assert.match(src, /prOversiktHtml\(\{pid:id,forslag,lr,farg,publicerad,besok,antal:antalAllt,arbete,/);
+  assert.match(src, /mcLadaSkal\(\);/, 'detaljlådan finns på projektsidan');
+  assert.match(src, /prOversiktHtml\(\{pid:id,forslag,forslagVilar,produkt,antalAgar:antal,lr,farg,publicerad,besok,antal:antalAllt,arbete,/);
   assert.match(src, /<details class="pr-mer" id="prMer"><summary>Mer om projektet/);
   assert.match(src, /hand:d\.hand\?\.fel\?null:handRader/, 'loggens läsfel når översikten som okänt');
   console.log('test-v3-projekt-oversikt: ok');
