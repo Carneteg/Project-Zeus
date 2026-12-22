@@ -309,7 +309,8 @@ class CockpitLive(unittest.TestCase):
                     ["zeus_ide_board_overstyr", {"p_ide": ide_id, "p_motivering": motivering}]])
                 p.evaluate("location.hash = '#beslut'")
                 detaljer = p.get_by_role("button", name="Detaljer →").first
-                self.assertEqual(detaljer.evaluate(bakgrund), lila)
+                # I Beslut är Detaljer neutral, så att bara Ja och Nej framhävs (Tobias 2026-12-22).
+                self.assertNotEqual(detaljer.evaluate(bakgrund), lila)
                 self.assertEqual(fel, [])
 
     def test_arbetsrum_vantar_pa_agaren_utan_gron_tomgang(self):

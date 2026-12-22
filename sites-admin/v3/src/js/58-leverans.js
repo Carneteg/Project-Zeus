@@ -152,7 +152,7 @@ function levBeslutKropp(r){
   return e?'<p class="dampad">'+esc(e.titel)+' · '+esc(UTV_ESK[e.kod]||e.kod)+'</p><div class="rad"><button type="button" data-lev-atgard="fortsatt" data-id="'+esc(e.eskalering_id)+'">Fortsätt enligt reglerna</button><button type="button" class="farlig" data-lev-atgard="esk-stoppa" data-id="'+esc(e.eskalering_id)+'">Stoppa</button></div>'
    :'<p class="dampad">Eskaleringen är inte längre öppen. Uppdatera sidan.</p>';
  }
- if(r.kalla==='godkannande')return '<div class="rad"><button type="button" class="ja" data-lev-godk="approved" data-id="'+esc(r.id)+'">Godkänn</button><button type="button" class="farlig" data-lev-godk="rejected" data-id="'+esc(r.id)+'">Avslå</button></div>';
+ if(r.kalla==='godkannande')return '<div class="rad"><button type="button" class="ja" data-lev-godk="approved" data-id="'+esc(r.id)+'">Godkänn</button><button type="button" class="nej" data-lev-godk="rejected" data-id="'+esc(r.id)+'">Avslå</button></div>';
  return null;
 }
 // Beställningar som inte står i kön (godkända, bygge, utvärdering, eskalerade): starta, återkalla, stoppa.

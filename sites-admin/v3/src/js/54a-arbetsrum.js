@@ -222,7 +222,7 @@ async function arbLasMoln(ids){
 }
 async function lasArbetsrum(pid){
  const egen=q=>q.eq('project_id',pid);
- const [projekt,forlopp,mal,karta,tillagg,order,uppdrag,lage,start]=await Promise.all([
+ const [projekt,forlopp,mal,karta,tillagg,order,uppdrag,lage,start,planer]=await Promise.all([
   las(async()=>{const d=await lasTabell(sb.from('board_projects').select('*').eq('id',pid).limit(1),'Projektet');if(!d.every(pfArProjekt))throw new Error('Projektet har oväntad form');return arbEn(d);}),
   las(async()=>arbEn(await lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>egen(q).limit(1)))),
   las(async()=>arbEn(await styrLasVy('zeus_projekt_mal',STYR_V3.mal,q=>egen(q).limit(1)))),
@@ -241,7 +241,9 @@ async function lasArbetsrum(pid){
   // Projektens läge (308, 59g): station, nästa steg, vem och det som väntar på ägaren. Ett fel ger okänt läge.
   las(async()=>{const m=await lasProjektLage();if(!m)throw new Error(LAGE_OKAND);return lageRad(pid,m);}),
   // Byggstartens hinder (481): ingen rad betyder inget hinder; ett läsfel ger okänt, aldrig "inget hinder".
-  las(async()=>arbEn(await lasVy('zeus_projektstarthinder_481',ARB_V3.start,q=>egen(q).limit(1))))
+  las(async()=>arbEn(await lasVy('zeus_projektstarthinder_481',ARB_V3.start,q=>egen(q).limit(1)))),
+  // Byggs projektet efter en byggplan (185)? Då kommer tillägg (21a) med först i nästa plan.
+  las(()=>lasTabell(sb.from('zeus_byggplaner').select('id,project_id,status').eq('project_id',pid).in('status',['godkand','sparrad','klar']).limit(1),'Byggplanerna'))
  ]);
  // Händelser, live-körningar och molnkörningar läses för just projektets uppdrag.
  const rader=uppdrag.data?.rader||[],ids=rader.slice(0,100).map(t=>t.id);
@@ -252,7 +254,7 @@ async function lasArbetsrum(pid){
   aktivaIds.length?las(()=>arbLasHandelser(aktivaIds,ARB_LIVE_HANDELSER*aktivaIds.length)):{data:[]},
   ids.length?las(arbLasMoln.bind(null,ids)):{data:[]}
  ]);
- return {pid,projekt,forlopp,mal,karta,tillagg,order,uppdrag,handelser,live,moln,lage,start};
+ return {pid,projekt,forlopp,mal,karta,tillagg,order,uppdrag,handelser,live,moln,lage,start,planer};
 }
 // Tidslinjen för ett uppdrag (12 renderDetail): alla händelser i ordning, bara för ett av projektets uppdrag.
 async function lasArbTidslinje(pid,id,uppdrag){

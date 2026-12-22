@@ -100,6 +100,8 @@ function ktTyp(r,a){
  const rub=kt(a&&a.rubrik)||kt(r.rubrik),bunt=kt(a&&a.bunt),av=kt(a&&a.fragat_av),fk=kt(a&&a.forklaring)||kt(r.beskrivning);
  const vj=kt(a&&a.vid_ja),vn=kt(a&&a.vid_nej),rek=kt(a&&a.rekommendation),p=ktProjekt(r);
  let m;
+ // Produktförslag (431): vad Zeus vill bygga, före byggplanen.
+ if(r.kalla==='produktforslag')return {typ:'produktforslag',rubrik:ktMedProjekt(p,'Ska Zeus bygga så här?'),varfor:fk,rek:'',ja:'',nej:''};
  // 497: databasens kort säger själv vad som har hänt, vad det påverkar, vad Zeus rekommenderar och vad ett ja startar.
  if(/^(utredning269|overlamning476):/.test(bunt)&&/^Zeus lägger (ärendet|arbetet) hos /.test(vj)){
   const o=(a&&a._overlamning)||{},paverkan=ktStada(kt(a&&a.risk)),svar={rek:ktStada(rek),ja:ktStada(vj),nej:ktStada(vn)};

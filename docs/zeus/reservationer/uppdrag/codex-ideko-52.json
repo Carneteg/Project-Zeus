@@ -9,8 +9,13 @@
   "status": "pågår",
   "skrivomrade": "supabase/migrations/456_projektlardomar.sql, supabase/rollback/456_projektlardomar.sql, supabase/migrations/vantar/456.json, tests/db/projektlardomar_456.sql, tests/db/selftest.sh, tests/db/rolltexter_452.sh, tests/db/x7_lage.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, docs/zeus/reservationer/migrationer/456.json, docs/zeus/reservationer/uppdrag/codex-ideko-52.json, docs/zeus/overlamning/codex-ideko-52.md, docs/LESSONS.md",
   "klart": "Isolerade mål i PG16, negativprov, säker återställning, granskning och driftkvitto.",
-  "beroenden": ["425","426","427","440"],
+  "beroenden": [
+    "425",
+    "426",
+    "427",
+    "440"
+  ],
   "kraver_tobias": "Enligt AGENTS.md och DRIFT.md.",
-  "lage": "M1 före senare steg. Enbart lokala prov och CI.",
+  "lage": "M1 före senare steg. Kandidat för sen installation efter 461, 383 och 496. Exakt-head-CI, oberoende granskning, separat grenprov, torrkörning och versionsbundet driftbeslut återstår.",
   "gren": "codex/ideko-52"
 }

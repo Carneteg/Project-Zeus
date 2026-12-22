@@ -2236,6 +2236,14 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
  .ikonrad-val[aria-current]{color:var(--fk-lila);background:light-dark(rgba(255,255,255,.95),rgba(142,162,255,.16));box-shadow:var(--ay-skugga),var(--ay-skugga-2)}
  .ikonrad-linje{width:28px;height:1px;margin:8px 0;background:var(--ay-glas-kant)}
 }
+/* Beslut (Tobias 2026-12-22): Ja och Nej väger lika, med samma färger som "Ja betyder" och "Nej betyder". Förut var Nej
+   fylld som huvudknapp och Ja nedtonad. Övriga knappar på kortet är neutrala; .farlig och .primar behåller sina färger. */
+.beslut .rad button:where(:not(.ja,.nej,.farlig,.primar)){background:var(--glas-2);border-color:var(--glas-kant-2);color:var(--text);box-shadow:none}
+.beslut .rad .ja,.beslut.niva-zeus .rad .ja,.beslut .rad .nej{background:transparent;border-width:2px;font-weight:600;color:var(--text);box-shadow:none}
+.beslut .rad .ja,.beslut.niva-zeus .rad .ja{border-color:var(--ok)}
+.beslut .rad .nej{border-color:var(--fel)}
+.beslut .rad .ja:hover:not(:disabled),.beslut.niva-zeus .rad .ja:hover:not(:disabled){background:var(--ok);border-color:var(--ok);color:var(--yta)}
+.beslut .rad .nej:hover:not(:disabled){background:var(--fel);border-color:var(--fel);color:var(--yta)}
 </style>
 </head>
 <body>
@@ -2807,7 +2815,7 @@ sb.auth.onAuthStateChange((handelse,session)=>{if(handelse==='SIGNED_OUT'||hande
 // Varje rad prövas mot sitt kontrakt i contracts/ innan den visas. En rad som inte stämmer
 // visas aldrig som om den vore rätt; vyn säger i stället att läget inte kunde läsas.
 const V3_SCHEMAS={
- beslutsko:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_beslutsko.row.v1.json","title":"Vy zeus_beslutsko: allt som väntar på ägaren (192)","description":"Bara ägaren (security_invoker och RLS). En rad per väntande beslut ur alla köer. kalla säger vilken kö; svar är den RPC eller tabell som dagens sida redan svarar med. niva: projekt när beslutet hör till ett projekt, annars zeus. Sites: order prioritet, forfaller_at, skapad_at.","type":"object","additionalProperties":false,"required":["kalla","id","niva","rubrik","prioritet","skapad_at","svar"],"properties":{"kalla":{"enum":["agarbeslut","styrelse","godkannande","ide","leveranssteg","bestallning","eskalering","budget"]},"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"niva":{"enum":["projekt","zeus"]},"project_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"projekt":{"type":["string","null"]},"rubrik":{"type":"string"},"beskrivning":{"type":["string","null"]},"prioritet":{"enum":["hog","normal","lag"]},"forfaller_at":{"type":["string","null"],"format":"date-time"},"belopp_sek":{"type":["number","string","null"]},"skapad_at":{"type":"string","format":"date-time"},"svar":{"enum":["zeus_agarbeslut_svara","board_requests","agent_approvals","zeus_ide_besluta","zeus_leveranssteg_besluta","zeus_bygg_godkann","zeus_eskalering_svara","zeus_budget_besluta"]}}},
+ beslutsko:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_beslutsko.row.v1.json","title":"Vy zeus_beslutsko: allt som väntar på ägaren (192)","description":"Bara ägaren (security_invoker och RLS). En rad per väntande beslut ur alla köer. kalla säger vilken kö; svar är den RPC eller tabell som dagens sida redan svarar med. niva: projekt när beslutet hör till ett projekt, annars zeus. Sites: order prioritet, forfaller_at, skapad_at.","type":"object","additionalProperties":false,"required":["kalla","id","niva","rubrik","prioritet","skapad_at","svar"],"properties":{"kalla":{"enum":["agarbeslut","styrelse","godkannande","ide","leveranssteg","bestallning","eskalering","budget","produktforslag"]},"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"niva":{"enum":["projekt","zeus"]},"project_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"projekt":{"type":["string","null"]},"rubrik":{"type":"string"},"beskrivning":{"type":["string","null"]},"prioritet":{"enum":["hog","normal","lag"]},"forfaller_at":{"type":["string","null"],"format":"date-time"},"belopp_sek":{"type":["number","string","null"]},"skapad_at":{"type":"string","format":"date-time"},"svar":{"enum":["zeus_agarbeslut_svara","board_requests","agent_approvals","zeus_ide_besluta","zeus_leveranssteg_besluta","zeus_bygg_godkann","zeus_eskalering_svara","zeus_budget_besluta","zeus_produktforslag_svara"]}}},
  cell:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_cell_ekonomi.row.v1.json","title":"Vy zeus_cell_ekonomi: ekonomi per projektcell och för Zeus (192)","description":"Bara ägaren. Innevarande månad (Europe/Stockholm). niva projekt: ett aktivt projekt med byggbudget (mandat plus höjningar, annars den godkända byggplanens total, 193). zeus: Zeus egen arbetsyta utan projekt, budget = arbetsytans månadsbudget. gemensamt: kostnad utan projekt i andra arbetsytor. totalt: hela månaden mot taket budget.manadstak_totalt_sek. github_manad_sek räknas inte mot taket. netto_sek = verifierad intäkt minus kostnad totalt.","type":"object","additionalProperties":false,"required":["niva","namn","forbrukat_manad_sek","github_manad_sek","forbrukat_totalt_sek","intakt_verifierad_sek","intakt_antagen_sek","netto_sek","manad_start"],"properties":{"niva":{"enum":["projekt","zeus","gemensamt","totalt"]},"project_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"namn":{"type":"string"},"budget_sek":{"type":["number","string","null"]},"forbrukat_manad_sek":{"type":["number","string"]},"github_manad_sek":{"type":["number","string"]},"forbrukat_totalt_sek":{"type":["number","string"]},"intakt_verifierad_sek":{"type":["number","string"]},"intakt_antagen_sek":{"type":["number","string"]},"netto_sek":{"type":["number","string"]},"manad_start":{"type":"string","format":"date-time"}}},
  handelse:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_handelselogg.row.v1.json","title":"Vy zeus_handelselogg: vem, när, vad och kostnad (192)","description":"Bara ägaren. Befintliga loggar i en ström: ägarens svar och verkställandet i beslutskön, inställningsändringar, styrelseärenden, budgetbeslut, eskaleringar, byggordrar som avslutats och molnkörningar. Läser bara. Sites: order tid desc.","type":"object","additionalProperties":false,"required":["tid","niva","typ","rubrik","aktor","kalla_id"],"properties":{"tid":{"type":"string","format":"date-time"},"niva":{"enum":["projekt","zeus"]},"project_id":{"type":["string","null"],"pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"typ":{"enum":["beslut","verkstallt","installning","styrelse","budget","eskalering","byggorder","molnkorning"]},"rubrik":{"type":"string"},"detalj":{"type":["string","null"]},"kostnad_sek":{"type":["number","string","null"]},"aktor":{"type":"string"},"kalla_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}},
  svara:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_agarbeslut_svara.args.v1.json","title":"RPC zeus_agarbeslut_svara(): ägaren svarar ja eller nej på en fråga i beslutskön (183)","description":"Bara ägaren. Gäller en väntande fråga och bara en gång. Ett ja på en merge startar workflowet zeus-agarbeslut; ett nej verkställs aldrig. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_id","p_svar"],"properties":{"p_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_svar":{"enum":["ja","nej"]},"p_kommentar":{"type":["string","null"],"maxLength":1000}}},
@@ -3510,7 +3518,7 @@ lasSlinga('sjalvstandighet',LASRYTM.BAKGRUND_MS,()=>typeof aktuellRutt!=='undefi
 // zeus_agarbeslut_svara på annat sätt kan svara Ja utan att ha läst den.
 // Kan ägarbeslutens rader inte läsas (lasAgarbeslutRaderFel ger fel, eller en rad saknas) går det inte att se om
 // frågan är en baslinje. Då är Ja spärrat för den frågan tills sidan har lästs om; Nej går.
-const KALLA={agarbeslut:'Ägarbeslut',styrelse:'Styrelsen',godkannande:'Agentens godkännande',ide:'Idé att godkänna',leveranssteg:'Leveranssteg',bestallning:'Bygggodkännande',eskalering:'Eskalering',budget:'Budget'};
+const KALLA={agarbeslut:'Ägarbeslut',styrelse:'Styrelsen',godkannande:'Agentens godkännande',ide:'Idé att godkänna',leveranssteg:'Leveranssteg',bestallning:'Bygggodkännande',eskalering:'Eskalering',budget:'Budget',produktforslag:'Produktförslag'};
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Den gamla sidan ligger på /v2/ sedan v3 blev standard (Tobias 2026-11-02).
 const GAMMAL_PLATS={styrelse:'/v2/#projects',ide:'#ideer',leveranssteg:'/v2/#ideas',budget:'/v2/#pengar'};
@@ -3596,7 +3604,10 @@ function beslutKort(r){
    +'<label class="dampad" for="k-'+esc(r.id)+'">Kommentar (valfri)</label><textarea id="k-'+esc(r.id)+'" maxlength="1000"></textarea>'
    +'<div class="rad"><button type="button" class="ja" data-svar="ja"'+(okand?' disabled title="Frågan kunde inte läsas; uppdatera sidan"':olast?' disabled title="Läs hela rapporten först"':'')+'>Ja</button>'
    +(beslutStanna.has(r.id)?'<button type="button" data-svar="ja" data-stanna="1">Ja, och stanna efter denna del</button>':'')
-   +'<button type="button" data-svar="nej">Nej</button>'+'<button type="button" class="detalj-knapp" data-beslut-detalj>Detaljer →</button>'+'<span class="dampad" role="status"></span></div>';
+   +'<button type="button" class="nej" data-svar="nej">Nej</button>'+'<button type="button" class="detalj-knapp" data-beslut-detalj>Detaljer →</button>'+'<span class="dampad" role="status"></span></div>';
+ }else if(r.kalla==='produktforslag'){
+  // Förslagets innehåll och svar (67b-forslag-i-beslut.js).
+  h+=fibKropp(r);
  }else if(levBeslutKropp(r)!==null){
   // Beställningar, eskaleringar och godkännanden har ingen Detaljer-knapp; är texten förkortad får kortet en, så att
   // hela texten alltid går att nå.
@@ -3641,9 +3652,9 @@ function ritaBeslut(){
  const rader=sorteraKo(beslutRader).filter(r=>beslutFilter==='alla'||r.niva===beslutFilter);
  const n=v=>beslutRader.filter(r=>v==='alla'||r.niva===v).length;
  let h='<div class="filter" role="tablist" aria-label="Filtrera">'+[['alla','Alla'],['projekt','Projekt'],['zeus','Zeus']].map(([v,t])=>'<button type="button" role="tab" data-filter="'+v+'" aria-selected="'+(beslutFilter===v)+'">'+t+' · '+n(v)+'</button>').join('')+'</div>';
- h+='<p class="dampad" role="status" id="beslutStatus"></p>'+pcNotisHtml();
+ h+='<p class="dampad" role="status" id="beslutStatus"></p>'+(beslutFilter!=='zeus'?fibFelHtml()+fibFragorHtml():'')+pcNotisHtml();
  if(beslutFilter!=='projekt')h+=larmAllaHtml();
- h+=rader.length?'<div class="beslut-inkorg'+(rader.length>1?' med-index':'')+'">'+beslutIndexHtml(rader)+'<div class="beslut-lista">'+rader.map(beslutKort).join('')+'</div></div>':'<div class="tom">Inget '+(beslutFilter==='zeus'?'från Zeus':beslutFilter==='projekt'?'från projekten':'')+' väntar på dig.</div>';
+ h+=rader.length?'<div class="beslut-inkorg'+(rader.length>1?' med-index':'')+'">'+beslutIndexHtml(rader)+'<div class="beslut-lista">'+rader.map(beslutKort).join('')+'</div></div>':beslutFilter!=='zeus'&&(fibData.fel||fibData.fragor.length)?'':'<div class="tom">Inget '+(beslutFilter==='zeus'?'från Zeus':beslutFilter==='projekt'?'från projekten':'')+' väntar på dig.</div>';
  if(beslutFilter!=='projekt')h+=ritaLevBestallningar();
  h+=mcLadaSkal();
  $('vy').innerHTML=h;
@@ -3656,7 +3667,7 @@ async function beslutLasOm(){
 async function vyBeslut(){
  // Bara den senaste läsningen, och bara medan Beslutskön visas, får rita vyn eller ändra beslutsantalet (Qodo på #775).
  const nr=sekvNy('beslut'),aktuell=()=>sekvAktuell('beslut',nr)&&!(aktuellRutt&&aktuellRutt.id!=='beslut');
- try{const [ko,lev]=await Promise.all([lasBeslutsko(),lasLevData()]);const info=await lasStannaIds(ko);if(!aktuell())return;beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;beslutRader=ko;levData=lev;pcNotisKo(ko);ritaBeslut();}catch(e){if(!aktuell())return;alUppdatera();$('vy').innerHTML=felRuta(e);}
+ try{const [dbKo,lev,fib]=await Promise.all([lasBeslutsko(),lasLevData(),fibLas()]);const ko=fibKo(dbKo,fib);const info=await lasStannaIds(ko);if(!aktuell())return;beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;beslutRader=ko;levData=lev;fibData=fib;pcNotisKo(dbKo);ritaBeslut();}catch(e){if(!aktuell())return;alUppdatera();$('vy').innerHTML=felRuta(e);}
 }
 // Detaljlådan (F2): allt kön och ägarbeslutet vet om raden, inget annat. Frågans hela text står bara här (kortet
 // visar en sammanfattning), med radbrytningarna kvar. Svar ges på kortet, inte i lådan.
@@ -3819,6 +3830,8 @@ async function svaraBeslut(kort,svar,stanna){
  if(svar==='ja'&&beslutOlast.has(id)){status.textContent='Frågan kunde inte läsas, så Ja är spärrat. Uppdatera sidan och försök igen. Inget svar skickades.';return;}
  if(svar==='ja'&&beslutBaslinje.has(id)&&!beslutRapportLast.has(id)){status.textContent='Läs hela rapporten först (Hela rapporten med filcitat). Inget svar skickades.';return;}
  if(!schemaCheck(V3_SCHEMAS.svara,args)){status.textContent='Svaret följer inte kontraktet (kommentaren får vara högst 1 000 tecken).';return;}
+ // Ett ja startar planen som den är, och kommentaren läses först av nästa plan. Ett nej med kommentar ger en ny plan.
+ if(svar==='ja'&&kommentar&&beslutVid.get(id)?.byggplan&&!confirm('Du svarar Ja. Planen byggs som den är, och din kommentar ändrar den inte. Vill du ha en ändrad plan: välj Avbryt och svara Nej med samma kommentar.')){status.textContent='Inget svar skickades. Svara Nej för att få en ändrad plan.';return;}
  const rad=stanna?beslutRader.find(r=>r.id===id):null,pausArgs=rad?{p_projekt:rad.project_id,p_orsak:STANNA_ORSAK}:null;
  if(stanna&&(svar!=='ja'||!beslutStanna.has(id)||!pausArgs||!schemaCheck(V3_SCHEMAS.pausa,pausArgs))){status.textContent='Projektet kunde inte pausas härifrån. Inget svar skickades.';return;}
  const slapp=()=>kort.querySelectorAll('button').forEach(b=>{b.disabled=b.dataset?.svar==='ja'&&(beslutOlast.has(id)||beslutBaslinje.has(id)&&!beslutRapportLast.has(id));});
@@ -3944,6 +3957,8 @@ function ktTyp(r,a){
  const rub=kt(a&&a.rubrik)||kt(r.rubrik),bunt=kt(a&&a.bunt),av=kt(a&&a.fragat_av),fk=kt(a&&a.forklaring)||kt(r.beskrivning);
  const vj=kt(a&&a.vid_ja),vn=kt(a&&a.vid_nej),rek=kt(a&&a.rekommendation),p=ktProjekt(r);
  let m;
+ // Produktförslag (431): vad Zeus vill bygga, före byggplanen.
+ if(r.kalla==='produktforslag')return {typ:'produktforslag',rubrik:ktMedProjekt(p,'Ska Zeus bygga så här?'),varfor:fk,rek:'',ja:'',nej:''};
  // 497: databasens kort säger själv vad som har hänt, vad det påverkar, vad Zeus rekommenderar och vad ett ja startar.
  if(/^(utredning269|overlamning476):/.test(bunt)&&/^Zeus lägger (ärendet|arbetet) hos /.test(vj)){
   const o=(a&&a._overlamning)||{},paverkan=ktStada(kt(a&&a.risk)),svar={rek:ktStada(rek),ja:ktStada(vj),nej:ktStada(vn)};
@@ -4103,7 +4118,7 @@ const bstArArende=r=>!!r&&bstUuid(r.id)&&typeof r.status==='string'&&typeof r.ti
 let bstUpptagen=false;
 function bstKnappar(r){
  return '<label class="dampad" for="bst-'+esc(r.id)+'">Ditt svar (krävs för en fråga, valfritt vid avslag)</label><textarea id="bst-'+esc(r.id)+'" maxlength="2000"></textarea>'
-  +'<div class="rad">'+Object.entries(BST_SVAR).map(([v,t])=>'<button type="button"'+(v==='godkänd'?' class="ja"':'')+' data-bst-svar="'+esc(v)+'">'+esc(t)+'</button>').join('')
+  +'<div class="rad">'+Object.entries(BST_SVAR).map(([v,t])=>'<button type="button"'+(v==='godkänd'?' class="ja"':v==='avslagen'?' class="nej"':'')+' data-bst-svar="'+esc(v)+'">'+esc(t)+'</button>').join('')
   +'<button type="button" class="detalj-knapp" data-beslut-detalj>Detaljer →</button><span class="dampad" role="status"></span></div>';
 }
 // Om Beslutskön någon gång gör beslutKort till en konstant faller sidan tillbaka på länken; test-v3-paritet-b
@@ -4300,6 +4315,7 @@ function vantarKoAtgard(r,a){
  }
  if(r.kalla==='leveranssteg'&&vantarUUID(r.project_id))return {text:'Godkänn eller ändra steget i projektets Styrning.',lankar:[{text:'Öppna Styrning',url:'#projekt/'+r.project_id+'/styrning',knapp:true}]};
  if(r.kalla==='ide')return {text:'Godkänn eller avslå idén under Idéer.',lankar:[{text:'Öppna idén',url:vantarUUID(r.id)?'#ideer/'+String(r.id).toLowerCase():'#ideer',knapp:true}]};
+ if(r.kalla==='produktforslag')return {text:'Läs förslaget och svara Godkänn, Ändra eller Nej i Beslutskön.',lankar:[{text:'Svara i Beslutskön',url:'#beslut',knapp:true}]};
  const plats=GAMMAL_PLATS[r.kalla];
  if(plats)return {text:'Svara där frågan besvaras i dag.',lankar:[{text:plats.startsWith('/')?'Svara i nuvarande sida':'Öppna',url:plats,knapp:true}]};
  return {text:'Läs underlaget och svara i Beslutskön.',lankar:[{text:'Svara i Beslutskön',url:'#beslut',knapp:true}]};
@@ -4884,7 +4900,7 @@ function fdBegaranHtml(d){
   let h='<article class="beslut" data-fd-begaran="'+esc(b.id)+'"><div class="huvud"><span class="chip">'+esc(FD_STATUS[b.status])+'</span><span class="nar">'+esc(b.manad.slice(0,7))+'</span></div><div class="kropp"><h3>'+fdKr(begart)+' begärt</h3><p>'+esc(b.motivering)+'</p>';
   if(b.status!=='vantar')h+='<p class="dampad">Beviljat: '+fdKr(b.beviljat_sek)+(b.status==='sankt'&&b.ursprungligt_beviljat_sek!=null?' (först '+fdKr(b.ursprungligt_beviljat_sek)+')':'')+(b.kommentar?' · '+esc(b.kommentar):'')+'</p>';
   if(denna&&b.status==='vantar')h+='<form data-fd-form="besluta" data-id="'+esc(b.id)+'"><label>Belopp att bevilja (kr) <input name="belopp" type="number" min="0" max="'+esc(String(begart))+'" step="1" value="'+esc(String(begart))+'"></label> <label>Kommentar (valfri) <input name="kommentar" maxlength="2000"></label>'
-   +'<div class="rad"><button type="submit" class="ja" value="hela"'+fdAv()+'>Bevilja '+fdKr(begart)+'</button><button type="submit" value="belopp"'+fdAv()+'>Bevilja beloppet</button><button type="submit" value="avsla"'+fdAv()+'>Avslå</button></div></form>';
+   +'<div class="rad"><button type="submit" class="ja" value="hela"'+fdAv()+'>Bevilja '+fdKr(begart)+'</button><button type="submit" value="belopp"'+fdAv()+'>Bevilja beloppet</button><button type="submit" class="nej" value="avsla"'+fdAv()+'>Avslå</button></div></form>';
   else if(denna&&['beviljad','sankt'].includes(b.status)&&Number(b.beviljat_sek)>0)h+='<details><summary>Sänk beloppet</summary><form data-fd-form="sank" data-id="'+esc(b.id)+'"><label>Nytt belopp (kr) <input name="belopp" type="number" min="0" max="'+esc(String(Math.max(0,Number(b.beviljat_sek)-1)))+'" step="1" value="0"></label> <label>Kommentar (valfri) <input name="kommentar" maxlength="2000"></label> <button type="submit"'+fdAv()+'>Sänk</button></form><p class="dampad">Taket kan inte hamna under det som redan är förbrukat.</p></details>';
   return h+'</div></article>';
  }).join('');
@@ -10243,7 +10259,7 @@ async function arbLasMoln(ids){
 }
 async function lasArbetsrum(pid){
  const egen=q=>q.eq('project_id',pid);
- const [projekt,forlopp,mal,karta,tillagg,order,uppdrag,lage,start]=await Promise.all([
+ const [projekt,forlopp,mal,karta,tillagg,order,uppdrag,lage,start,planer]=await Promise.all([
   las(async()=>{const d=await lasTabell(sb.from('board_projects').select('*').eq('id',pid).limit(1),'Projektet');if(!d.every(pfArProjekt))throw new Error('Projektet har oväntad form');return arbEn(d);}),
   las(async()=>arbEn(await lasVy('zeus_projekt_forlopp',PF_V3.forlopp,q=>egen(q).limit(1)))),
   las(async()=>arbEn(await styrLasVy('zeus_projekt_mal',STYR_V3.mal,q=>egen(q).limit(1)))),
@@ -10262,7 +10278,9 @@ async function lasArbetsrum(pid){
   // Projektens läge (308, 59g): station, nästa steg, vem och det som väntar på ägaren. Ett fel ger okänt läge.
   las(async()=>{const m=await lasProjektLage();if(!m)throw new Error(LAGE_OKAND);return lageRad(pid,m);}),
   // Byggstartens hinder (481): ingen rad betyder inget hinder; ett läsfel ger okänt, aldrig "inget hinder".
-  las(async()=>arbEn(await lasVy('zeus_projektstarthinder_481',ARB_V3.start,q=>egen(q).limit(1))))
+  las(async()=>arbEn(await lasVy('zeus_projektstarthinder_481',ARB_V3.start,q=>egen(q).limit(1)))),
+  // Byggs projektet efter en byggplan (185)? Då kommer tillägg (21a) med först i nästa plan.
+  las(()=>lasTabell(sb.from('zeus_byggplaner').select('id,project_id,status').eq('project_id',pid).in('status',['godkand','sparrad','klar']).limit(1),'Byggplanerna'))
  ]);
  // Händelser, live-körningar och molnkörningar läses för just projektets uppdrag.
  const rader=uppdrag.data?.rader||[],ids=rader.slice(0,100).map(t=>t.id);
@@ -10273,7 +10291,7 @@ async function lasArbetsrum(pid){
   aktivaIds.length?las(()=>arbLasHandelser(aktivaIds,ARB_LIVE_HANDELSER*aktivaIds.length)):{data:[]},
   ids.length?las(arbLasMoln.bind(null,ids)):{data:[]}
  ]);
- return {pid,projekt,forlopp,mal,karta,tillagg,order,uppdrag,handelser,live,moln,lage,start};
+ return {pid,projekt,forlopp,mal,karta,tillagg,order,uppdrag,handelser,live,moln,lage,start,planer};
 }
 // Tidslinjen för ett uppdrag (12 renderDetail): alla händelser i ordning, bara för ett av projektets uppdrag.
 async function lasArbTidslinje(pid,id,uppdrag){
@@ -10472,9 +10490,14 @@ function arbOmradenHtml(d){
 function arbLaggTillHtml(d){
  const pid=d.pid,bas=arbBasVersion(d),u=arbUtkast[pid]||{};
  let h='<section class="kort arb-del" id="arbLaggTill"><h2>Lägg till i projektet</h2>';
- if(d.tillagg.fel||bas===undefined)return h+'<p class="tom" role="alert">Tilläggen eller aktuell kravversion kunde inte läsas'+(!d.forlopp.fel&&!d.forlopp.data?' (projektet har inget förlopp ännu)':'')+'. Inget kan skickas medan läget är okänt.</p></section>';
+ if(d.projekt.data?.status==='dödad')return h+'<p class="dampad" role="status" data-arb-lagg-dold>Projektet är avslutat och tar inte emot tillägg.</p></section>';
+ // Förloppet har en rad för varje projekt med mandat, och databasen nekar tillägg utan mandat (143).
+ if(!d.tillagg.fel&&!d.forlopp.fel&&!d.forlopp.data)return h+'<p class="dampad" role="status" data-arb-lagg-dold>Projektet har inget godkänt mandat ännu, så det kan inte ta emot tillägg.</p></section>';
+ if(d.tillagg.fel||bas===undefined)return h+'<p class="tom" role="alert">Tilläggen eller aktuell kravversion kunde inte läsas. Inget kan skickas medan läget är okänt.</p></section>';
  h+='<details data-arb-details="lagg"'+(String(u.text||'').trim()?' open':'')+'><summary>Beskriv ett nytt tillägg</summary><form class="formular" data-arb-form="lagg">'
   +'<p class="dampad">Beskriv bara det som ska tillkomma. Zeus sparar det som en ny kravversion och tar upp det vid nästa säkra steg inom befintligt mandat och budget. Inget bygge direktstartas.</p>'
+  // Byggplanens delar är låsta; planeringen (185/327) läser kraven först när nästa plan skrivs.
+  +(d.planer?.data?.length?'<p class="dampad">Projektet byggs efter en byggplan. Tillägget kommer med när nästa plan skrivs, inte i delar som redan är planerade.</p>':d.planer?.fel?'<p class="dampad">Byggplanen kunde inte läsas, så det är okänt när tillägget kommer med.</p>':'')
   +'<label>Nytt tillägg (10–1000 tecken)<textarea name="text" rows="4" minlength="10" maxlength="1000" placeholder="Till exempel: lägg till e-postprenumerationer och en sida för sponsorer">'+esc(u.text||'')+'</textarea></label>'
   +'<div class="rad"><span class="dampad">Utgår från kravversion '+esc(bas)+'.</span><button type="submit" class="primar"'+arbAv()+'>Skicka till Zeus</button></div></form></details>';
  const rader=d.tillagg.data;
@@ -11867,7 +11890,7 @@ function levBeslutKropp(r){
   return e?'<p class="dampad">'+esc(e.titel)+' · '+esc(UTV_ESK[e.kod]||e.kod)+'</p><div class="rad"><button type="button" data-lev-atgard="fortsatt" data-id="'+esc(e.eskalering_id)+'">Fortsätt enligt reglerna</button><button type="button" class="farlig" data-lev-atgard="esk-stoppa" data-id="'+esc(e.eskalering_id)+'">Stoppa</button></div>'
    :'<p class="dampad">Eskaleringen är inte längre öppen. Uppdatera sidan.</p>';
  }
- if(r.kalla==='godkannande')return '<div class="rad"><button type="button" class="ja" data-lev-godk="approved" data-id="'+esc(r.id)+'">Godkänn</button><button type="button" class="farlig" data-lev-godk="rejected" data-id="'+esc(r.id)+'">Avslå</button></div>';
+ if(r.kalla==='godkannande')return '<div class="rad"><button type="button" class="ja" data-lev-godk="approved" data-id="'+esc(r.id)+'">Godkänn</button><button type="button" class="nej" data-lev-godk="rejected" data-id="'+esc(r.id)+'">Avslå</button></div>';
  return null;
 }
 // Beställningar som inte står i kön (godkända, bygge, utvärdering, eskalerade): starta, återkalla, stoppa.
@@ -13135,9 +13158,12 @@ const lageStoppadDel=v=>!!v&&v.kalla==='nasta_steg'&&/^Ta ställning till den st
 function lageVantarHref(v,pid){return v&&v.kalla==='fraga'&&pid?'#projekt/'+pid+'/forslag':v&&v.kalla==='arende'?'#cockpit':v&&v.kalla==='nasta_steg'?(pid?'#projekt/'+pid+(lageStoppadDel(v)?'/styrning':'/arbetsrum'):'#portfolj'):'#beslut';}
 function lageVantarText(v){return String(v?.rubrik||'Namnlös fråga');}
 // Motsägelserna mellan board_projects och läget: en röd rad per post, som fel att rätta.
+// Flaggan waiting_on_owner är inte längre källan: när kön har en sak som väntar är det kön som gäller, och att den gamla
+// flaggan säger annat är inget fel för ägaren att se. Övriga motsägelser visas som förut.
+const lageMotsagelser=l=>(Array.isArray(l)?l:[]).filter(m=>!/^Projektet är markerat som att inget väntar på dig, men \d+ sak/.test(String(m)));
 function lageMotsagelserHtml(r){
- if(!lageKant(r)||!Array.isArray(r.motsagelser)||!r.motsagelser.length)return '';
- return r.motsagelser.map(m=>'<p class="styr-fel lage-motsagelse" role="alert">Motsägelse i data: '+esc(m)+'</p>').join('');
+ if(!lageKant(r))return '';
+ return lageMotsagelser(r.motsagelser).map(m=>'<p class="styr-fel lage-motsagelse" role="alert">Motsägelse i data: '+esc(m)+'</p>').join('');
 }
 // 308 följer inte avvecklade projekt (status dödad): de saknas i läget med avsikt och visas som avvecklade.
 const LAGE_AVVECKLAT='Avvecklat: projektens läge (308) följer inte avvecklade projekt.';
@@ -16678,6 +16704,8 @@ async function apLasBeslut(pid=null){
  const cockpit=await apLasCockpit(detaljer.data||[]);
  const rader=[],oklassade=[];
  for(const r of ko.data||[]){
+  // Projektsidan läser och räknar förslaget själv (prOvLasForslag, 63c); här skulle det räknas två gånger.
+  if(pid!==null&&r.kalla==='produktforslag')continue;
   if(r.kalla==='agarbeslut'){
    const a=klass.get(r.id);
    const krav=a&&a.project_id===r.project_id?apAgarklass(a,cockpit):null;
@@ -17158,7 +17186,7 @@ function idagProjektHtml(kalla){
    +'<span class="dampad">'+esc(alStationText(x))+' · '+esc(alFasText(x))+' · '+esc(lage)+' · väntar på dig: '+esc(idagOkant(x.antal_vantar))+'</span>'
    +produktPlatsHtml(x.project_id)
    +agarProjektNotiserYta(x.project_id)
-   +(Array.isArray(x.motsagelser)&&x.motsagelser.length?x.motsagelser.map(m=>'<p class="styr-fel" role="alert">Motsägelse i data: '+esc(m)+'</p>').join(''):'')+'</li>';
+   +lageMotsagelser(x.motsagelser).map(m=>'<p class="styr-fel" role="alert">Motsägelse i data: '+esc(m)+'</p>').join('')+'</li>';
  }).join('')+'</ul>';
  return h+'<p class="idag-lankar"><a href="#portfolj">Alla projekt →</a></p></section>';
 }
@@ -17570,14 +17598,33 @@ function pfoFragaHtml(q){
   +'<button class="knapp" type="submit"'+(pfoUpptagen?' disabled':'')+'>Svara</button></form>';
  return pfoZeusRad(h,besvarad?'':'pfo-vantar');
 }
+// En knapp som databasen skulle neka visas inte; i stället står skälet (Tobias 2026-12-22). Tomt när Godkänn går.
+// Underlaget: samma fält som zeus_forslagskrav_466 kräver; förslag som skrevs före det saknar dem och kan inte godkännas.
+// Namnkontrollen (466/485) prövas inte här: den är inte aktiv. Slås den på nekar databasen, och dess text visas.
+function pfoGodkannHinder(f,obesvarade){
+ if(obesvarade>0)return 'Svara på '+obesvarade+(obesvarade===1?' fråga':' frågor')+' från Zeus innan du kan godkänna.';
+ const tomt=v=>v!==undefined&&!pfoLista(v).length;
+ if(tomt(f.alternativ)||tomt(f.antaganden)||(f.farskhet!==undefined&&String(f.farskhet??'').trim().length<10))
+  return 'Förslaget saknar underlag som numera krävs, så det går inte att godkänna. Välj Ändra och skriv "lägg till underlag", så gör Zeus en ny version.';
+ return '';
+}
+// 466: frågorna plan466_N stoppar planeringen tills de är besvarade, och då väntar också en ny version.
+const pfoAndraVantar=n=>n>0?' Zeus kan vänta med den nya versionen tills du har svarat på '+(n===1?'frågan':'frågorna')+' i projektet.':'';
+// Vad som gäller när förslaget inte går att svara på, i stället för knapparna.
+// 433 kan godkänna en plan som följer förslaget utan att fråga, så texten lovar inget plankort. Ett tillägg (143) läses av
+// nästa planering, och då går planen till ägaren.
+const PFO_LAST={godkand:'Förslaget är godkänt och låst, så det går inte att ändra här. Kommer en byggplan till dig i Beslut: svara Nej och skriv vad som ska ändras. Annars skriver du det under Lägg till i projektet i Arbetsrum, så kommer det med i nästa plan.',
+ andring:'Zeus har fått din ändring och skriver en ny version. Den kommer till dig i Beslut.',
+ avslagen:'Du har sagt nej. Zeus lägger inget nytt förslag för projektet.',
+ ersatt:'Den här versionen är ersatt och går inte att svara på.'};
 function pfoBeslutHtml(f,obesvarade){
- if(f.status!=='forslag')return '';
- const las=obesvarade>0;
+ if(f.status!=='forslag')return PFO_LAST[f.status]?pfoZeusRad('<p class="dampad" role="status" data-pfo-last-lage>'+esc(PFO_LAST[f.status]+(f.status==='andring'?pfoAndraVantar(obesvarade):''))+'</p>'):'';
+ const hinder=pfoGodkannHinder(f,obesvarade);
  return pfoZeusRad('<p class="pfo-etikett">Ditt beslut · version '+esc(String(f.version))+'</p>'
-  +(las?'<p role="status" class="dampad">Svara på '+esc(String(obesvarade))+(obesvarade===1?' fråga':' frågor')+' ovan innan du kan godkänna.</p>':'')
+  +(hinder?'<p role="status" class="dampad">'+esc(hinder+(obesvarade>0?' Väljer du Ändra:'+pfoAndraVantar(obesvarade):''))+'</p>':'')
   +'<form class="pfo-form" data-pfo-form="beslut" data-pfo-forslag="'+esc(f.id)+'" data-pfo-version="'+esc(String(f.version))+'">'
   +'<label for="pfoKommentar-'+esc(f.id)+'">Vad ska ändras? (krävs för Ändra)</label><textarea id="pfoKommentar-'+esc(f.id)+'" rows="2" maxlength="1000"></textarea>'
-  +'<div class="pfo-knappar"><button class="knapp primar" type="submit" data-pfo-svar="godkann"'+(las||pfoUpptagen?' disabled':'')+'>Godkänn</button>'
+  +'<div class="pfo-knappar">'+(hinder?'':'<button class="knapp primar" type="submit" data-pfo-svar="godkann"'+(pfoUpptagen?' disabled':'')+'>Godkänn</button>')
   +'<button class="knapp" type="submit" data-pfo-svar="andra"'+(pfoUpptagen?' disabled':'')+'>Ändra</button>'
   +'<button class="knapp fara" type="submit" data-pfo-svar="nej"'+(pfoUpptagen?' disabled':'')+'>Nej</button></div></form>','pfo-vantar');
 }
@@ -17751,6 +17798,8 @@ async function pfoSkicka(form,knapp){
   if(adress&&(adress[1]!==pid||adress[2]!==form.dataset.pfoForslag))return;
   const id=form.dataset.pfoForslag,svar=knapp?.dataset?.pfoSvar,f=pfoData.forslag.data?.[0];
   if(!f||f.id!==id||String(f.version)!==form.dataset.pfoVersion||f.status!=='forslag'||!['godkann','andra','nej'].includes(svar))return;
+  const hinder=svar==='godkann'?pfoGodkannHinder(f,(pfoData.fragor.data||[]).filter(q=>typeof q.svar!=='string').length):'';
+  if(hinder){pfoSattMeddelande(pid,hinder);pfoRita();return;}
   if(svar==='andra'&&text.length<3){pfoSattMeddelande(pid,'Skriv vad som ska ändras (minst 3 tecken).');pfoRita();return;}
   const fraga={godkann:'Godkänna produktförslag version '+f.version+'?',andra:'Be Zeus ändra förslaget?',nej:'Säga nej till produktförslag version '+f.version+'?'}[svar];
   if(!confirm(fraga))return;
@@ -17794,6 +17843,101 @@ document.addEventListener('submit',e=>{
  if(!aktuellRutt||aktuellRutt.id!=='projekt/forslag')return;
  pfoSkicka(f,e.submitter||pfoKnapp);
 });
+// ---------- v3: produktförslag i Beslut ----------
+// Tobias 2026-12-22 ("bra! kör på de 3 ändringarna"): allt som väntar på ägaren samlas i Beslut. Ett produktförslag
+// (431) med status forslag visas som ett kort i kön med det han behöver för att svara, och svaret ges på kortet.
+// Beslutskön (192) har inte med förslagen förrän databasens vy har fått dem, så förslagen läses här ur
+// zeus_produktforslag och läggs till i kön; står förslaget redan i kön visas det en gång. Bara projekt som är igång
+// räknas: i ett pausat eller avvecklat projekt väntar inget på ägaren (samma regel som projektsidan).
+// Går förslagen inte att läsa sägs det överst, aldrig "inget väntar". Svaret går samma väg som på förslagets egen sida
+// (zeus_produktforslag_svara, pfoRpc i 67-produktforslag.js) och databasen prövar det.
+const FIB_MAX=100;
+let fibData={poster:new Map(),fragor:[],fel:false},fibUpptagen=false;
+// Svarets besked per förslag. Vyn ritas om medan svaret pågår (slingan, filter, ett annat svar), så det sparas här.
+const fibBesked=new Map();
+const fibIgang=p=>p.status==='aktiv'&&!['Pausat','Avvecklat'].includes(p.phase);
+async function fibLas(){
+ const fel={poster:new Map(),fragor:[],fel:true},tomt={poster:new Map(),fragor:[],fel:false};
+ try{
+  const [f,q]=await Promise.all([
+   sb.from('zeus_produktforslag').select('*').eq('status','forslag').order('skapad_at',{ascending:false}).limit(FIB_MAX),
+   sb.from('zeus_produktforslag_fraga').select('id,project_id,svar').is('svar',null).limit(FIB_MAX)]);
+  if(f.error||q.error)return pfoSaknas(f.error||q.error)?tomt:fel;
+  if(![f.data,q.data].every(d=>Array.isArray(d)&&d.length<FIB_MAX))return fel;
+  const forslag=f.data,fragor=q.data.filter(x=>x&&typeof x.svar!=='string');
+  if(!forslag.every(x=>x&&x.status==='forslag'&&PFO_UUID_RE.test(x.id||'')&&PFO_UUID_RE.test(x.project_id||'')&&Number.isInteger(x.version))
+   ||!fragor.every(x=>PFO_UUID_RE.test(x.project_id||'')))return fel;
+  const pid=[...new Set([...forslag,...fragor].map(x=>x.project_id))];
+  if(!pid.length)return tomt;
+  const p=await sb.from('board_projects').select('id,name,status,phase').in('id',pid);
+  if(p.error||!Array.isArray(p.data))return fel;
+  const projekt=new Map(p.data.map(x=>[x.id,x]));
+  if(pid.some(id=>!projekt.has(id)))return fel;
+  const igang=pid.filter(id=>fibIgang(projekt.get(id))),antal=id=>fragor.filter(x=>x.project_id===id).length;
+  return {fel:false,
+   poster:new Map(forslag.filter(x=>igang.includes(x.project_id)).map(x=>[x.id,{f:x,projekt:String(projekt.get(x.project_id).name||''),obesvarade:antal(x.project_id)}])),
+   fragor:igang.filter(antal).map(id=>({pid:id,projekt:String(projekt.get(id).name||''),antal:antal(id)}))};
+ }catch{return fel;}
+}
+// Kön med förslagen: samma form som databasens rader, så att lista, filter och antal fungerar som för övriga beslut.
+function fibKo(ko,d){
+ const finns=new Set(ko.filter(r=>r.kalla==='produktforslag').map(r=>r.id));
+ return ko.concat([...d.poster.values()].filter(x=>!finns.has(x.f.id)).map(({f,projekt})=>({kalla:'produktforslag',id:f.id,niva:'projekt',
+  project_id:f.project_id,projekt,rubrik:'Produktförslag version '+f.version,beskrivning:f.vad,prioritet:'normal',forfaller_at:null,
+  belopp_sek:f.kostnad_sek??null,skapad_at:f.skapad_at,svar:'zeus_produktforslag_svara'})));
+}
+const fibFelHtml=()=>fibData.fel?'<p role="alert">Produktförslagen kunde inte läsas, så det kan finnas ett beslut som inte syns här. Uppdatera sidan.</p>':'';
+// Zeus frågor om produkten (431) besvaras på förslagets sida. Frågorna plan466_N stoppar planeringen (466).
+const fibFragorHtml=()=>fibData.fragor.map(x=>'<p role="status" data-fib-fragor="'+esc(x.pid)+'"><b>'+esc(x.projekt.split(':')[0])+':</b> Zeus har '+(x.antal===1?'en fråga':esc(String(x.antal))+' frågor')
+ +' till dig och kan vänta med planeringen tills du har svarat. <a href="#projekt/'+esc(x.pid)+'/forslag">Svara →</a></p>').join('');
+function fibKropp(r){
+ const lank=UUID_RE.test(r.project_id||'')?'#projekt/'+r.project_id+'/forslag':'#portfolj',x=fibData.poster.get(r.id);
+ if(!x)return '<p class="dampad">Hela förslaget kunde inte läsas här. Läs och svara på förslagets egen sida.</p><div class="rad"><a class="knapp-lank" href="'+esc(lank)+'">Läs och svara →</a></div>';
+ const {f,obesvarade}=x,krav=pfoLista(f.krav),hinder=pfoGodkannHinder(f,obesvarade),av=fibUpptagen?' disabled':'',rid='pfoKommentar-'+f.id;
+ return '<p><b>För vem:</b> '+esc(f.for_vem)+'</p>'
+  +(krav.length?'<div><b>Klart när:</b><ul class="pfo-krav">'+krav.map(k=>'<li>'+esc(pfoText(k))+'</li>').join('')+'</ul></div>':'')
+  +(f.tid_dagar!==null&&f.tid_dagar!==undefined?'<p class="dampad">Beräknad tid: '+esc(String(f.tid_dagar))+(Number(f.tid_dagar)===1?' dag':' dagar')+'</p>':'')
+  +'<p><a href="'+esc(lank)+'">Läs hela förslaget →</a></p>'
+  +'<p class="vid-ja"><b>Godkänn betyder:</b> förslaget låses och Zeus gör en byggplan. Planen kommer hit för ditt svar när den kräver det.</p>'
+  +'<p class="vid-nej"><b>Nej betyder:</b> Zeus lägger inget nytt förslag för projektet.</p>'
+  +(hinder?'<p role="status">'+esc(hinder+(obesvarade>0?' Väljer du Ändra:'+pfoAndraVantar(obesvarade):''))+'</p>':'')
+  +'<form class="pfo-form" data-fib-form data-fib-forslag="'+esc(f.id)+'"><label class="dampad" for="'+esc(rid)+'">Kommentar (krävs för Ändra)</label>'
+  +'<textarea id="'+esc(rid)+'" rows="2" maxlength="1000">'+esc(pfoUtkast.get(rid)||'')+'</textarea>'
+  +'<div class="rad">'+(hinder?'':'<button type="button" class="ja" data-fib-svar="godkann"'+av+'>Godkänn</button>')
+  +'<button type="button" data-fib-svar="andra"'+av+'>Ändra</button><button type="button" class="nej" data-fib-svar="nej"'+av+'>Nej</button>'
+  +'<span class="dampad" role="status" data-fib-status>'+esc(fibBesked.get(f.id)||'')+'</span></div></form>';
+}
+// Uppdaterar korten på plats. En hel omritning skulle tömma utkast och pågående svar på de andra korten.
+function fibVisa(id,text){
+ fibBesked.set(id,text);
+ const vy=document.getElementById('vy');
+ for(const s of vy.querySelectorAll('[data-fib-forslag="'+id+'"] [data-fib-status]'))s.textContent=text;
+ for(const b of vy.querySelectorAll('[data-fib-svar]'))b.disabled=fibUpptagen;
+}
+async function fibSvara(form,svar){
+ const id=form.dataset.fibForslag,x=fibData.poster.get(id);
+ const visa=t=>fibVisa(id,t);
+ if(fibUpptagen||!x||!['godkann','andra','nej'].includes(svar))return false;
+ const {f,projekt,obesvarade}=x,text=String(form.querySelector('textarea')?.value||'').trim(),namn=projekt.split(':')[0];
+ if(svar==='godkann'&&pfoGodkannHinder(f,obesvarade)){visa(pfoGodkannHinder(f,obesvarade));return false;}
+ if(svar==='andra'&&text.length<3){visa('Skriv vad som ska ändras (minst 3 tecken).');return false;}
+ if(!confirm({godkann:'Godkänna produktförslag version '+f.version+' för '+namn+'?',andra:'Be Zeus ändra förslaget för '+namn+'?',nej:'Säga nej till produktförslag version '+f.version+' för '+namn+'?'}[svar]))return false;
+ fibUpptagen=true;visa('Sparar…');
+ let res;
+ try{res=await pfoRpc('zeus_produktforslag_svara',{p_forslag:id,p_svar:svar,p_kommentar:text||null},PFO_V3.svaraArgs,PFO_V3.svaraSvar);}
+ catch{res={fel:'Svaret kom inte fram. Uppdatera sidan och kontrollera förslaget innan du svarar igen.'};}
+ fibUpptagen=false;
+ if(res.fel){visa(res.fel);return false;}
+ fibBesked.delete(id);pfoUtkast.delete('pfoKommentar-'+id);
+ toast({godkand:'Förslaget är godkänt.',andring:'Zeus har fått din ändring.'+pfoAndraVantar(obesvarade),avslagen:'Du sa nej till förslaget.'}[res.data.status]);
+ await beslutLasOm();
+ return true;
+}
+document.addEventListener('click',e=>{
+ const b=e.target?.closest?.('[data-fib-svar]'),f=b&&!b.disabled?b.closest('[data-fib-form]'):null;
+ if(f)fibSvara(f,b.dataset.fibSvar);
+});
+document.addEventListener('submit',e=>{if(e.target?.closest?.('[data-fib-form]'))e.preventDefault();});
 // ---------- v3: Öppna produkten ----------
 // Tobias 2026-12-14 ("Kommandobryggan skall få en knapp som öppnar varje projekts produkt", mockupen godkänd 12:35):
 // varje projekt får en knapp som öppnar projektets produkt så att han kan pröva den själv.

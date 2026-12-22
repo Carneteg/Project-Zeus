@@ -351,9 +351,15 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   s = setup(bas(), { rpcSvar: { zeus_projekt_lagg_till: { data: null, error: { message: 'zeus_konflikt: kraven har ändrats' } } } }); await s.ctx.vy(P);
   assert.equal(await s.ctx.form(form('lagg', { text: 'Lägg till en sida för sponsorer' })), false);
   assert(!s.ctx.lage().osaker && s.ctx.lage().meddelande.includes('kraven har ändrats') && s.h().includes('Lägg till en sida för sponsorer'), 'konflikten visas och utkastet finns kvar');
+  const medPlan = bas(); medPlan.zeus_byggplaner = [{ id: U(90), project_id: P, status: 'godkand' }];
+  s = setup(medPlan); await s.ctx.vy(P);
+  assert(sektion(s.h(), 'arbLaggTill').includes('när nästa plan skrivs') && sektion(s.h(), 'arbLaggTill').includes('data-arb-form'), 'med byggplan sägs när tillägget kommer med');
+  const avslutat = bas(); avslutat.board_projects = avslutat.board_projects.map((p) => (p.id === P ? { ...p, status: 'dödad' } : p));
+  s = setup(avslutat); await s.ctx.vy(P);
+  assert(sektion(s.h(), 'arbLaggTill').includes('avslutat') && !sektion(s.h(), 'arbLaggTill').includes('data-arb-form'), 'avslutat projekt: rutan dold, med skälet');
   const utanForlopp = bas(); utanForlopp.zeus_projekt_forlopp = [];
   s = setup(utanForlopp); await s.ctx.vy(P);
-  assert(sektion(s.h(), 'arbLaggTill').includes('role="alert"') && !sektion(s.h(), 'arbLaggTill').includes('data-arb-form'), 'utan kravversion kan inget skickas');
+  assert(sektion(s.h(), 'arbLaggTill').includes('inget godkänt mandat') && !sektion(s.h(), 'arbLaggTill').includes('data-arb-form'), 'utan mandat är rutan dold, med skälet');
   assert(await s.ctx.form(form('lagg', { text: 'Lägg till en sida för sponsorer' })) === false && !skriv(s).length, 'och inget skickas');
 
   // ---- okänt är okänt ----
