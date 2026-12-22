@@ -462,8 +462,22 @@ def main():
                 # zeus_projektens_lage, so 496 must not run before it. It does not touch the three legacy consumers
                 # measured here. It is tested on an X7 production-shaped base (tests/db/x7_lage.py, EFTER["496"]).
                 continue
+            if number == 497:
+                # 497 (technical cases stay with the assistants) checks the md5 of functions from 426, 475 and 476,
+                # which are skipped here. It is tested on an X7 production-shaped base (tests/db/x7_lage.py).
+                continue
+            if number == 499:
+                # 499 (product proposals in the decision queue) only adds a branch to the view zeus_beslutsko. It does
+                # not touch the three legacy consumers measured here. It is tested on an X7 production-shaped base
+                # (tests/db/beslutsko_forslag_499.sql).
+                continue
             if number == 500:
                 # 500 replaces 433's cost-frame function (433 is absent here); tests/db/produktforslag_433.sh covers it.
+                continue
+            if number == 501:
+                # 501 (a stopped build order creates no owner card) checks the md5 of 185's and 249's functions and
+                # requires 339 and 367. It does not touch the three legacy consumers measured here. It is tested on an
+                # X7 production-shaped base (tests/db/byggorder_utan_kort_501.sql).
                 continue
             dependency = re.match(r'-- körs efter: (\d{3})$', path.read_text().splitlines()[0])
             if number in deferred:
