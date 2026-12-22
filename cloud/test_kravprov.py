@@ -265,6 +265,29 @@ class Flode(unittest.TestCase):
         kr.olasta = ['K2']  # 441: ett upplåst krav räknas inte
         self.assertIsNone(kr.forhand())
 
+    def test_ordertext_sager_vilka_krav_delen_provas_mot(self):
+        # Elpriskollen del 3 (2026-12-22): byggaren läste alla prov i tests/krav/ som orderns och stoppade delen.
+        (self.wt / 'index.html').write_text('<p>10 kr</p>', encoding='utf-8')
+        kronor = LAS.replace('/tre badplatser/', '/kr/')
+        k = Klient([{'id': 'K1', 'innehall': LAS}, {'id': 'K2', 'innehall': kronor}])
+        kr = kpm.Kravprov(KP, self.wt, node_sandbox).forbered(lambda klass, pv: k, lambda: ['anthropic', 'openai'],
+                                                               'anthropic')
+        text = kr.ordertext()
+        self.assertIn('ska vara gröna: K1', text)
+        self.assertNotIn('Prövas inte i denna del', text)  # K2 var grönt före och får inte tappas
+        self.assertIn('ska förbli gröna: K2', text)
+        kr.olasta = ['K2']  # 441: ett upplåst prov prövas inte
+        self.assertIn('Prövas inte i denna del: K2', kr.ordertext())
+        self.assertNotIn('förbli gröna', kr.ordertext())
+        utan = kpm.Kravprov(dict(KP, i_ordern=[]), self.wt, node_sandbox)
+        utan.fore = {}
+        self.assertIn('ska vara gröna: inga.', utan.ordertext())
+        self.assertIn('Prövas inte i denna del: K1, K2', utan.ordertext())
+        order = {'del_nr': 3, 'titel': 't', 'order_id': 'o', 'forsok': 0, 'budget_sek': 1, 'mal': 'm',
+                 'klart_nar': ['x'], 'sokvagar': ['a'], 'kravprov_md': text}
+        self.assertIn('## Låsta kravprov i tests/krav/', pb.order_md(order))
+        self.assertNotIn('Låsta kravprov', pb.order_md({**order, 'kravprov_md': None}))
+
     def test_befintliga_prov_skrivs_inte_om_och_en_andring_stoppar(self):
         (self.wt / 'tests/krav').mkdir(parents=True)
         m1, m2 = kpm.markor(KP['krav'][0]), kpm.markor(KP['krav'][1])

@@ -84,6 +84,9 @@ class FakeKravprov:
     def arbetsvagar(self):
         return list(self.skrivna)
 
+    def ordertext(self):
+        return '## Låsta kravprov i tests/krav/\n\n- Prövas i denna del och ska vara gröna: K1\n'
+
     def forhand(self):
         return None
 
