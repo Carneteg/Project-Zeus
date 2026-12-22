@@ -84,6 +84,9 @@ const status = {}, form = (id, text) => { status.textContent = ''; return { data
   // En obesvarad fråga syns också utan förslag, och då står det inte att inget väntar. Avvecklade projekt räknas inte.
   s = setup({ tabeller: { zeus_produktforslag: [], zeus_produktforslag_fraga: [{ id: U(5), project_id: P1, svar: null }, { id: U(6), project_id: P2, svar: null }] } }); await s.ctx.vy();
   assert(s.h().includes('Zeus har en fråga till dig') && !s.h().includes('class="tom">Inget') && !s.h().includes('Gammalt'));
+  // Ja och Nej väger lika på alla kortsorter, och den neutrala regeln rör inte stopp- och huvudknappar.
+  assert(html.includes('.beslut .rad button:where(:not(.ja,.nej,.farlig,.primar))'));
+  for (const k of ['class="nej" data-svar="nej"', 'class="nej" data-fib-svar="nej"', 'class="nej" data-lev-godk="rejected"', 'class="nej" value="avsla"', "v==='avslagen'?' class=\"nej\"'"]) assert(kod.includes(k), k);
   // Ett tryck på knappen når svaret.
   s = setup({ svar: { forslag_id: F1, version: 2, status: 'avslagen' } }); await s.ctx.vy();
   const f = form(F1, ''), knapp = { disabled: false, dataset: { fibSvar: 'nej' }, closest: () => f };

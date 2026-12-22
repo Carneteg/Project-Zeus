@@ -412,8 +412,8 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
  .ikonrad-linje{width:28px;height:1px;margin:8px 0;background:var(--ay-glas-kant)}
 }
 /* Beslut (Tobias 2026-12-22): Ja och Nej väger lika, med samma färger som "Ja betyder" och "Nej betyder". Förut var Nej
-   fylld som huvudknapp och Ja nedtonad. Övriga knappar på kortet är neutrala. */
-.beslut .rad button:where(:not(.ja,.nej)){background:var(--glas-2);border-color:var(--glas-kant-2);color:var(--text);box-shadow:none}
+   fylld som huvudknapp och Ja nedtonad. Övriga knappar på kortet är neutrala; .farlig och .primar behåller sina färger. */
+.beslut .rad button:where(:not(.ja,.nej,.farlig,.primar)){background:var(--glas-2);border-color:var(--glas-kant-2);color:var(--text);box-shadow:none}
 .beslut .rad .ja,.beslut.niva-zeus .rad .ja,.beslut .rad .nej{background:transparent;border-width:2px;font-weight:600;color:var(--text);box-shadow:none}
 .beslut .rad .ja,.beslut.niva-zeus .rad .ja{border-color:var(--ok)}
 .beslut .rad .nej{border-color:var(--fel)}

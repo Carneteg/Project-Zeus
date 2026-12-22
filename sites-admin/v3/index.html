@@ -2237,8 +2237,8 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
  .ikonrad-linje{width:28px;height:1px;margin:8px 0;background:var(--ay-glas-kant)}
 }
 /* Beslut (Tobias 2026-12-22): Ja och Nej väger lika, med samma färger som "Ja betyder" och "Nej betyder". Förut var Nej
-   fylld som huvudknapp och Ja nedtonad. Övriga knappar på kortet är neutrala. */
-.beslut .rad button:where(:not(.ja,.nej)){background:var(--glas-2);border-color:var(--glas-kant-2);color:var(--text);box-shadow:none}
+   fylld som huvudknapp och Ja nedtonad. Övriga knappar på kortet är neutrala; .farlig och .primar behåller sina färger. */
+.beslut .rad button:where(:not(.ja,.nej,.farlig,.primar)){background:var(--glas-2);border-color:var(--glas-kant-2);color:var(--text);box-shadow:none}
 .beslut .rad .ja,.beslut.niva-zeus .rad .ja,.beslut .rad .nej{background:transparent;border-width:2px;font-weight:600;color:var(--text);box-shadow:none}
 .beslut .rad .ja,.beslut.niva-zeus .rad .ja{border-color:var(--ok)}
 .beslut .rad .nej{border-color:var(--fel)}
@@ -3830,7 +3830,7 @@ async function svaraBeslut(kort,svar,stanna){
  if(svar==='ja'&&beslutOlast.has(id)){status.textContent='Frågan kunde inte läsas, så Ja är spärrat. Uppdatera sidan och försök igen. Inget svar skickades.';return;}
  if(svar==='ja'&&beslutBaslinje.has(id)&&!beslutRapportLast.has(id)){status.textContent='Läs hela rapporten först (Hela rapporten med filcitat). Inget svar skickades.';return;}
  if(!schemaCheck(V3_SCHEMAS.svara,args)){status.textContent='Svaret följer inte kontraktet (kommentaren får vara högst 1 000 tecken).';return;}
- // Ett ja startar planen som den är, och kommentaren läses först av nästa plan. Ett nej med kommentar ger en ny plan nu.
+ // Ett ja startar planen som den är, och kommentaren läses först av nästa plan. Ett nej med kommentar ger en ny plan.
  if(svar==='ja'&&kommentar&&beslutVid.get(id)?.byggplan&&!confirm('Du svarar Ja. Planen byggs som den är, och din kommentar ändrar den inte. Vill du ha en ändrad plan: välj Avbryt och svara Nej med samma kommentar.')){status.textContent='Inget svar skickades. Svara Nej för att få en ändrad plan.';return;}
  const rad=stanna?beslutRader.find(r=>r.id===id):null,pausArgs=rad?{p_projekt:rad.project_id,p_orsak:STANNA_ORSAK}:null;
  if(stanna&&(svar!=='ja'||!beslutStanna.has(id)||!pausArgs||!schemaCheck(V3_SCHEMAS.pausa,pausArgs))){status.textContent='Projektet kunde inte pausas härifrån. Inget svar skickades.';return;}
@@ -4106,7 +4106,7 @@ const bstArArende=r=>!!r&&bstUuid(r.id)&&typeof r.status==='string'&&typeof r.ti
 let bstUpptagen=false;
 function bstKnappar(r){
  return '<label class="dampad" for="bst-'+esc(r.id)+'">Ditt svar (krävs för en fråga, valfritt vid avslag)</label><textarea id="bst-'+esc(r.id)+'" maxlength="2000"></textarea>'
-  +'<div class="rad">'+Object.entries(BST_SVAR).map(([v,t])=>'<button type="button"'+(v==='godkänd'?' class="ja"':'')+' data-bst-svar="'+esc(v)+'">'+esc(t)+'</button>').join('')
+  +'<div class="rad">'+Object.entries(BST_SVAR).map(([v,t])=>'<button type="button"'+(v==='godkänd'?' class="ja"':v==='avslagen'?' class="nej"':'')+' data-bst-svar="'+esc(v)+'">'+esc(t)+'</button>').join('')
   +'<button type="button" class="detalj-knapp" data-beslut-detalj>Detaljer →</button><span class="dampad" role="status"></span></div>';
 }
 // Om Beslutskön någon gång gör beslutKort till en konstant faller sidan tillbaka på länken; test-v3-paritet-b
@@ -4888,7 +4888,7 @@ function fdBegaranHtml(d){
   let h='<article class="beslut" data-fd-begaran="'+esc(b.id)+'"><div class="huvud"><span class="chip">'+esc(FD_STATUS[b.status])+'</span><span class="nar">'+esc(b.manad.slice(0,7))+'</span></div><div class="kropp"><h3>'+fdKr(begart)+' begärt</h3><p>'+esc(b.motivering)+'</p>';
   if(b.status!=='vantar')h+='<p class="dampad">Beviljat: '+fdKr(b.beviljat_sek)+(b.status==='sankt'&&b.ursprungligt_beviljat_sek!=null?' (först '+fdKr(b.ursprungligt_beviljat_sek)+')':'')+(b.kommentar?' · '+esc(b.kommentar):'')+'</p>';
   if(denna&&b.status==='vantar')h+='<form data-fd-form="besluta" data-id="'+esc(b.id)+'"><label>Belopp att bevilja (kr) <input name="belopp" type="number" min="0" max="'+esc(String(begart))+'" step="1" value="'+esc(String(begart))+'"></label> <label>Kommentar (valfri) <input name="kommentar" maxlength="2000"></label>'
-   +'<div class="rad"><button type="submit" class="ja" value="hela"'+fdAv()+'>Bevilja '+fdKr(begart)+'</button><button type="submit" value="belopp"'+fdAv()+'>Bevilja beloppet</button><button type="submit" value="avsla"'+fdAv()+'>Avslå</button></div></form>';
+   +'<div class="rad"><button type="submit" class="ja" value="hela"'+fdAv()+'>Bevilja '+fdKr(begart)+'</button><button type="submit" value="belopp"'+fdAv()+'>Bevilja beloppet</button><button type="submit" class="nej" value="avsla"'+fdAv()+'>Avslå</button></div></form>';
   else if(denna&&['beviljad','sankt'].includes(b.status)&&Number(b.beviljat_sek)>0)h+='<details><summary>Sänk beloppet</summary><form data-fd-form="sank" data-id="'+esc(b.id)+'"><label>Nytt belopp (kr) <input name="belopp" type="number" min="0" max="'+esc(String(Math.max(0,Number(b.beviljat_sek)-1)))+'" step="1" value="0"></label> <label>Kommentar (valfri) <input name="kommentar" maxlength="2000"></label> <button type="submit"'+fdAv()+'>Sänk</button></form><p class="dampad">Taket kan inte hamna under det som redan är förbrukat.</p></details>';
   return h+'</div></article>';
  }).join('');
@@ -11878,7 +11878,7 @@ function levBeslutKropp(r){
   return e?'<p class="dampad">'+esc(e.titel)+' · '+esc(UTV_ESK[e.kod]||e.kod)+'</p><div class="rad"><button type="button" data-lev-atgard="fortsatt" data-id="'+esc(e.eskalering_id)+'">Fortsätt enligt reglerna</button><button type="button" class="farlig" data-lev-atgard="esk-stoppa" data-id="'+esc(e.eskalering_id)+'">Stoppa</button></div>'
    :'<p class="dampad">Eskaleringen är inte längre öppen. Uppdatera sidan.</p>';
  }
- if(r.kalla==='godkannande')return '<div class="rad"><button type="button" class="ja" data-lev-godk="approved" data-id="'+esc(r.id)+'">Godkänn</button><button type="button" class="farlig" data-lev-godk="rejected" data-id="'+esc(r.id)+'">Avslå</button></div>';
+ if(r.kalla==='godkannande')return '<div class="rad"><button type="button" class="ja" data-lev-godk="approved" data-id="'+esc(r.id)+'">Godkänn</button><button type="button" class="nej" data-lev-godk="rejected" data-id="'+esc(r.id)+'">Avslå</button></div>';
  return null;
 }
 // Beställningar som inte står i kön (godkända, bygge, utvärdering, eskalerade): starta, återkalla, stoppa.
