@@ -415,6 +415,9 @@ def main():
             if number == 486:
                 # 486 needs a supported role source; its dedicated PG16 probe covers 452, 466 and 485.
                 continue
+            if number == 498:
+                # 498 replaces 433's planning brief (433 is absent here); tests/db/produktforslag_433.sh covers it.
+                continue
             if number == 495:
                 # 495 needs 494's role source; its dedicated PG16 probe in tests/db/rolltexter_452.sh covers it.
                 continue
