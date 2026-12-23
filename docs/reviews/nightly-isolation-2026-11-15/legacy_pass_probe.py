@@ -471,6 +471,10 @@ def main():
             if number == 500:
                 # 500 replaces 433's cost-frame function (433 is absent here); tests/db/produktforslag_433.sh covers it.
                 continue
+            if number == 504:
+                # The legacy base omits the 415 role sweep. X7 installs 504 after 466 and
+                # exercises the sweep and rollback in tests/db/marknadsutkast_504.sql.
+                continue
             if number == 501:
                 # 501 (a stopped build order creates no owner card) checks the md5 of 185's and 249's functions and
                 # requires 339 and 367. It does not touch the three legacy consumers measured here. It is tested on an
