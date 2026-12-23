@@ -1,0 +1,16 @@
+{
+  "id": "claude-github-tyst-omstart-20261223",
+  "vad": "En byggorder som stannar före start för att GitHub inte svarar körs om av databasen själv, en gång (exekverare.omforsok). Förut hamnade den i felkön och ägaren fick trycka Kör igen. Nekanden, och tystnad först vid publiceringen när bygget redan är betalt, körs inte om.",
+  "kedjesteg": "Rättning av ett fel som stoppar bygget; ingen migration, ingen ändrad inställning, ingen ny grind",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "cloud/github_app.py, cloud/projektpr.py, cloud/test_github_app.py, cloud/test_projektpr.py, tests/db/g0_orderkvitto_appfel.py, tests/db/g0_orderkvitto_floede.py, docs/LESSONS.md, docs/zeus/reservationer/uppdrag/claude-github-tyst-omstart-20261223.json (ny), docs/zeus/overlamning/claude-github-tyst-omstart-20261223.md (ny)",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head, grön CI, grön G0-simulering och Tobias ja.",
+  "beroenden": "Bygger på #1740.",
+  "kraver_tobias": "Ja: cloud/github_app.py och cloud/projektpr.py står på C-listan, och Tobias har bett om frågan före merge.",
+  "gren": "claude/project-thread-8njj7w",
+  "lage": "Byggd och provad 2026-12-23; väntar på granskning, CI och Tobias ja.",
+  "pr": null
+}
