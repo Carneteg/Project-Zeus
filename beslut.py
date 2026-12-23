@@ -45,7 +45,7 @@ def registrera(client, task, underkannanden=0):
             "p_task": task["id"], "p_klass": klass, "p_svarighet": svarighet, "p_risk": risk,
             "p_skal": skal}).execute()).data
     except Exception as e:
-        print(f"[warn] beslutsunderlaget kunde inte sparas: {e}")
+        print(f"[warn] beslutsunderlaget kunde inte sparas: {safety_v2.fel_for_stdout(e)}")
         return None
     return svar if isinstance(svar, dict) else None
 
