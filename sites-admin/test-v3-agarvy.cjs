@@ -14,6 +14,7 @@ const rollkod=udd('// ---------- v3: Company map','// ---------- v3:');
 const vyskod=udd('// ---------- v3: beslutsunderlag','// ---------- v3: start');
 const notiskod=udd('// Projektets olästa notiser','// ---------- v3: paritet C etapp B');
 const ruttskod=udd('// ---------- v3: rutter','let valtProjekt=null;');
+const nejkod=udd('function vidNejText(v){','// Ägarbesluten i kön');
 const U=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const P=U(1),G=U(2),D=U(3),tid='2026-12-01T10:00:00Z';
 const esc=s=>String(s??'').replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
@@ -24,7 +25,7 @@ const k={esc,console,LASRYTM:{BAKGRUND_MS:300000},lasSlinga:()=>{},BYGGDA:{},tid
  schemaCheck:()=>true,V3_SCHEMAS:{handelse:{}},apAgarklass:()=>true,
  $:()=>({hidden:false}),aktuellRutt:{id:'projektsida'},inloggadId:U(9),omritning:null};
 vm.createContext(k);
-vm.runInContext(rollkod+'\n'+vyskod+'\n'+ruttskod+'\nconst PF_UUID=UUID_RE;\n'+notiskod,k);
+vm.runInContext(nejkod+'\n'+rollkod+'\n'+vyskod+'\n'+ruttskod+'\nconst PF_UUID=UUID_RE;\n'+notiskod,k);
 k.notisProv=[
  {project_id:P,typ:'forslag_klart',ref_id:D,text:'Förslag <för P>'},
  {project_id:G,typ:'fraga',text:'Grannprojektets fråga'}
