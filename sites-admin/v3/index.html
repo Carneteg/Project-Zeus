@@ -2897,6 +2897,13 @@ function lasAudit(){
  }
  return lasAuditKalla();
 }
+// Byggplanens fråga (230) lovar i databasen att Zeus väntar 7 dagar efter ett nej utan kommentar. Efter ett stoppat bygge
+// lägger Zeus då inget nytt förslag alls (367), så satsen ersätts med en som stämmer i båda fallen (Tobias 2026-12-23).
+// Bara texten på sidan byts. Alla ytor som visar vid_nej går genom den här funktionen.
+function vidNejText(v){
+ return typeof v==='string'?v.replace('Med en kommentar föreslår Zeus en ny inom ett dygn, med kommentaren som underlag; utan kommentar väntar Zeus 7 dagar.',
+  'Skriv i kommentaren vad som ska ändras, så föreslår Zeus en ny inom ett dygn. Utan kommentar är det inte säkert att det kommer någon ny plan.'):v;
+}
 // Ägarbesluten i kön med typ, status, projekt och texterna vid_ja/vid_nej (zeus_agarbeslut, bara dessa kolumner).
 // Kan de inte läsas ges en tom lista: kortet visar då inga förklaringar och ingen stanna-knapp.
 // lasAgarbeslutRaderFel säger också om läsningen misslyckades (fel), för Beslutskön som då spärrar Ja.
@@ -2904,7 +2911,7 @@ async function lasAgarbeslutRaderFel(ids){
  if(!ids.length)return {rader:[],fel:false};
  try{
   const {data,error}=await sb.from('zeus_agarbeslut').select('*').in('id',ids);
-  return error||!Array.isArray(data)?{rader:[],fel:true}:{rader:data.filter(a=>a&&typeof a==='object'),fel:false};
+  return error||!Array.isArray(data)?{rader:[],fel:true}:{rader:data.filter(a=>a&&typeof a==='object').map(a=>({...a,vid_nej:vidNejText(a.vid_nej)})),fel:false};
  }catch{return {rader:[],fel:true};}
 }
 async function lasAgarbeslutRader(ids){return (await lasAgarbeslutRaderFel(ids)).rader;}
@@ -4360,7 +4367,7 @@ function vantarBild(k,nu=Date.now(),kalla){
    const atgard=vantarKoAtgard(r,a);
    rader.push({...kl,id:'ko-'+r.id,kalla:KALLA[r.kalla]||r.kalla,niva:r.niva,projekt:r.projekt?String(r.projekt).split(':')[0]:null,
     rubrik:r.rubrik,beskrivning:text(r.beskrivning),prioritet:r.prioritet,tid:r.skapad_at,forfaller:r.forfaller_at,belopp:r.belopp_sek,
-    gor:atgard.text,ja:text(a?.vid_ja),nej:text(a?.vid_nej),lankar:atgard.lankar});
+    gor:atgard.text,ja:text(a?.vid_ja),nej:text(vidNejText(a?.vid_nej)),lankar:atgard.lankar});
   }
   for(const a of agar.values())if(typeof a.bunt==='string')koBunt.add(a.bunt);
   satt('ko',true,k.ko.data.length-avgjorda,[agarOk?'':'Ägarfrågornas Ja/Nej-texter kunde inte läsas för alla frågor; Beslutskön visar hela frågan.',
@@ -9875,7 +9882,7 @@ function tlDetaljHtml(s){
  // Tobias 2026-11-03: en fråga som väntar besvaras i Beslutskön, inte här; säg vad ja och nej betyder och länka dit.
  if(s.typ==='agarbeslut'&&s.beslut?.status==='vantar'){
   const alt=s.alternativ||{};
-  h+='<div class="tl-svara">'+(alt.vid_ja?'<p><b>Ja betyder:</b> '+esc(tlKort(alt.vid_ja,200))+'</p>':'')+(alt.vid_nej?'<p><b>Nej betyder:</b> '+esc(tlKort(alt.vid_nej,200))+'</p>':'')
+  h+='<div class="tl-svara">'+(alt.vid_ja?'<p><b>Ja betyder:</b> '+esc(tlKort(alt.vid_ja,200))+'</p>':'')+(alt.vid_nej?'<p><b>Nej betyder:</b> '+esc(tlKort(vidNejText(alt.vid_nej),200))+'</p>':'')
    +'<p><a href="#beslut">Svara i beslutskön →</a></p></div>';
  }
  return h+'<details class="fas-details tl-allt"><summary>Visa hela underlaget</summary><div class="tl-falten">'+TL_FALT.map(([k,t])=>'<section class="tl-falt"><h4>'+t+'</h4>'+tlVarde(k,s[k],0)+'</section>').join('')
@@ -17139,7 +17146,7 @@ function agarBeslutHtml(pid,id,extra){
  return ram+'<h2>'+esc(r.rubrik)+'</h2>'+agarFarskhetHtml(extra,agarSenasteTider(null,extra,historik))
   +'<dl class="agar-uppgifter">'+agarFalt('Beslutsläge',AGAR_BESLUT_STATUS[r.status])
   +agarFalt('Motivering',r.forklaring)+agarFalt('Rekommendation',r.rekommendation)
-  +agarFalt('Alternativ',agarAlternativText(r.alternativ))+agarFalt('Vid ja',r.vid_ja)+agarFalt('Vid nej',r.vid_nej)
+  +agarFalt('Alternativ',agarAlternativText(r.alternativ))+agarFalt('Vid ja',r.vid_ja)+agarFalt('Vid nej',vidNejText(r.vid_nej))
   +agarFalt('Oenighet',null)
   +agarFalt('Risk',r.risk)+agarFalt('Faktiskt beslut',svar)
   +agarFalt(agarkrav?'Vem behöver svara':'Sparad svarare',agarkrav?'Ägaren':svarare)

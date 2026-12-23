@@ -183,7 +183,7 @@ function vantarBild(k,nu=Date.now(),kalla){
    const atgard=vantarKoAtgard(r,a);
    rader.push({...kl,id:'ko-'+r.id,kalla:KALLA[r.kalla]||r.kalla,niva:r.niva,projekt:r.projekt?String(r.projekt).split(':')[0]:null,
     rubrik:r.rubrik,beskrivning:text(r.beskrivning),prioritet:r.prioritet,tid:r.skapad_at,forfaller:r.forfaller_at,belopp:r.belopp_sek,
-    gor:atgard.text,ja:text(a?.vid_ja),nej:text(a?.vid_nej),lankar:atgard.lankar});
+    gor:atgard.text,ja:text(a?.vid_ja),nej:text(vidNejText(a?.vid_nej)),lankar:atgard.lankar});
   }
   for(const a of agar.values())if(typeof a.bunt==='string')koBunt.add(a.bunt);
   satt('ko',true,k.ko.data.length-avgjorda,[agarOk?'':'Ägarfrågornas Ja/Nej-texter kunde inte läsas för alla frågor; Beslutskön visar hela frågan.',

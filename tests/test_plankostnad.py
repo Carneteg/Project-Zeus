@@ -73,10 +73,9 @@ class Snittet(unittest.TestCase):
     def test_underlaget_skrivs_aldrig_ut(self):
         """Actions-loggarna är publika; run_agent och workern skriver ut målet genom _goal_for_stdout."""
         ut = agent._goal_for_stdout("[TEXTLÄGE] [BYGGPLAN x] Planera." + p.kostnad_block(UNDERLAG) + "\n\nMer text 230")
-        self.assertIn("Planera.", ut)
-        for hemligt in (RUBRIK, "230", "300"):
+        for hemligt in ("Planera.", RUBRIK, "230", "300"):
             self.assertNotIn(hemligt, ut)
-        self.assertEqual(agent._goal_for_stdout("vanligt"), "vanligt")
+        self.assertEqual(agent._goal_for_stdout("vanligt"), "[totalt 7 tecken]")
 
 
 class Fraga:

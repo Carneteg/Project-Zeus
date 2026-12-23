@@ -84,6 +84,13 @@ function lasAudit(){
  }
  return lasAuditKalla();
 }
+// Byggplanens fråga (230) lovar i databasen att Zeus väntar 7 dagar efter ett nej utan kommentar. Efter ett stoppat bygge
+// lägger Zeus då inget nytt förslag alls (367), så satsen ersätts med en som stämmer i båda fallen (Tobias 2026-12-23).
+// Bara texten på sidan byts. Alla ytor som visar vid_nej går genom den här funktionen.
+function vidNejText(v){
+ return typeof v==='string'?v.replace('Med en kommentar föreslår Zeus en ny inom ett dygn, med kommentaren som underlag; utan kommentar väntar Zeus 7 dagar.',
+  'Skriv i kommentaren vad som ska ändras, så föreslår Zeus en ny inom ett dygn. Utan kommentar är det inte säkert att det kommer någon ny plan.'):v;
+}
 // Ägarbesluten i kön med typ, status, projekt och texterna vid_ja/vid_nej (zeus_agarbeslut, bara dessa kolumner).
 // Kan de inte läsas ges en tom lista: kortet visar då inga förklaringar och ingen stanna-knapp.
 // lasAgarbeslutRaderFel säger också om läsningen misslyckades (fel), för Beslutskön som då spärrar Ja.
@@ -91,7 +98,7 @@ async function lasAgarbeslutRaderFel(ids){
  if(!ids.length)return {rader:[],fel:false};
  try{
   const {data,error}=await sb.from('zeus_agarbeslut').select('*').in('id',ids);
-  return error||!Array.isArray(data)?{rader:[],fel:true}:{rader:data.filter(a=>a&&typeof a==='object'),fel:false};
+  return error||!Array.isArray(data)?{rader:[],fel:true}:{rader:data.filter(a=>a&&typeof a==='object').map(a=>({...a,vid_nej:vidNejText(a.vid_nej)})),fel:false};
  }catch{return {rader:[],fel:true};}
 }
 async function lasAgarbeslutRader(ids){return (await lasAgarbeslutRaderFel(ids)).rader;}
