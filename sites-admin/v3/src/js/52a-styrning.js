@@ -42,7 +42,8 @@ const STYR_V3={
  ubudget:@contract("views/zeus_uppdrag_budget.row.schema.json"),
  tillagg:@contract("views/zeus_projektmandat_tillagg.row.schema.json"),
  tillaggArgs:@contract("rpc/zeus_projektmandat_tillagg_lagg.args.schema.json"),
- tillaggSvar:@contract("rpc/zeus_projektmandat_tillagg_lagg.response.schema.json")
+ tillaggSvar:@contract("rpc/zeus_projektmandat_tillagg_lagg.response.schema.json"),
+ matmalArgs:@contract("rpc/zeus_matmal_466.args.schema.json")
 };
 // zeus_projektmal_satt har inget svarskontrakt; funktionen (171) svarar med projektet och det sparade målet.
 const STYR_MAL_SVAR={type:'object',required:['project_id','mal','enhet','kalla'],properties:{project_id:{type:'string'},mal:{type:['number','null']},enhet:{enum:['betalda_kop','anvandare','besokare','annat',null]},kalla:{enum:['stripe','besok',null]}}};
@@ -64,6 +65,21 @@ const STYR_INST_PREFIX=['granskning.','bygge.','projekt.'];
 const STYR_UPPDRAG_MAX=500,STYR_UPPDRAG_BUDGET_MAX=500;
 // De fyra handlingar ett mandattillägg får innehålla (334), i den ordning de visas och skickas.
 const STYR_TILLAGG_HANDLINGAR=['publicera','organiskt','annonser','salja'],STYR_TILLAGG_MAX=100;
+// Mål och mätkontrakt (466, K1): intäktsmodellen, måttet, målet och de sju mätpunkterna som mandatkontrollen kräver
+// före Sälja. Förslagen nedan är förifyllda så att ägaren läser och ändrar i stället för att skriva allt; inget sparas
+// utan ägarens tryck och bekräftelse. Databasen kräver prov_saljs_ej exakt när projektet inte är intäktsprojekt.
+const STYR_MATMAL_MODELL={abonnemang:'Abonnemang (återkommande betalning)',transaktion:'Engångsköp',annons:'Annonser',medlemmar_exit:'Medlemmar eller försäljning av tjänsten',prov_saljs_ej:'Prov, säljs inte'};
+const STYR_MATMAL_FORSLAG={matt:'Avstämda köp i Stripe',mal:'Ett köp går igenom i Stripes testläge'};
+// Mätpunkterna i den ordning databasen (466) och importmallen räknar upp dem, med en förklaring och ett förslag var.
+const STYR_MATMAL_PUNKTER=[
+ ['besok','Besök','Hur ett besök räknas.','Besöksräknaren på sajten räknar en sidvisning per sida och besök. Zeus egna prov och robotar räknas inte.'],
+ ['start','Start','Vad som räknas som att en kund börjar köpa.','Ett klick på köpknappen som öppnar Stripes kassa.'],
+ ['anmalan','Anmälan','Vad kunden lämnar när hen anmäler sig.','E-postadress, som kunden anger i Stripes kassa.'],
+ ['konto','Konto','Om kunden får ett konto och var det finns.','Inget eget konto. Kunden finns som kund i Stripe.'],
+ ['aktiv','Aktiv kund','När en kund räknas som aktiv.','En kund med betalt abonnemang enligt Stripes händelse till Zeus. Uppsagd eller återbetald kund räknas inte.'],
+ ['utm','Kampanjmärkning (utm)','Hur kampanjlänkar märks.','Kampanjlänkar märks med utm_source, utm_medium och utm_campaign. Utan märkning räknas besöket som direkt.'],
+ ['kalla','Källa','Var siffrorna läses och vad som inte räknas.','Köp läses ur Stripes händelser till Zeus. Köp i testläge räknas som prov, aldrig som intäkt.']
+];
 const styrUuid=v=>typeof v==='string'&&PF_UUID.test(v);
 
 // ---- lokal formprövning där kontrakt saknas (agent_tasks, zeus_byggplan_lage) ----
