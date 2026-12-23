@@ -13,6 +13,7 @@ or returned in an error. No third-party action or package is needed: openssl is 
 GitHub-hosted runner.
 """
 import base64
+import http.client
 import json
 import os
 import re
@@ -22,6 +23,7 @@ import tempfile
 import time
 
 from cloud.preview_http import ResponseTooLarge, _bounded_request, bounded_request
+from cloud.publish_flow import PublicationPending
 
 ORG = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}')
 APP_ID = re.compile(r'[1-9][0-9]{0,15}')
@@ -43,10 +45,12 @@ SJALV_PERMISSIONS = {'contents': 'write', 'pull_requests': 'write', 'checks': 'r
 LIVE_PUSH_PERMISSIONS = {'contents': 'write', 'metadata': 'read'}
 
 
-# Uppslaget av installationen görs om efter så här många sekunder när GitHub inte svarar. Summan (22 s) ryms i
-# JWT:ns livslängd. Utan omförsök stannade hela byggordern på ett enda tappat svar (9, 22 och 23 december 2026).
+# Uppslaget av installationen görs om efter så här många sekunder när GitHub inte svarar. Utan omförsök stannade hela
+# byggordern på ett enda tappat svar (9, 22 och 23 december 2026). Värsta fallet, fyra anrop som alla når sina
+# tidsgränser (cirka 70 s var) plus 22 s väntan, är cirka 300 s och ryms i JWT:ns 480 s.
 LOOKUP_VANTA = (2, 5, 15)
 LOOKUP_IGEN = (500, 502, 503, 504)
+NATFEL = (PublicationPending, OSError, http.client.HTTPException, subprocess.SubprocessError, ValueError)
 
 
 class AppTokenError(Exception):
@@ -100,6 +104,18 @@ def app_jwt(app_id, key_pem, *, now=None, sign=_sign_with_openssl):
     return (unsigned + b'.' + _b64(signature)).decode()
 
 
+def _svarade_inte(error):
+    """True only when every link in the error chain is an ordinary network failure.
+
+    _bounded_request turns every Exception into PublicationPending, also the one a SIGTERM handler raises to stop
+    the build. That one is kept in __context__, and it must stop the run, never start another attempt."""
+    while error is not None:
+        if isinstance(error, ResponseTooLarge) or not isinstance(error, NATFEL):
+            return False
+        error = error.__context__
+    return True
+
+
 def _lookup(request, path, headers):
     """Look the installation up; GitHub not answering (no reply, 500, 502, 503, 504) is tried again.
 
@@ -110,11 +126,12 @@ def _lookup(request, path, headers):
             status, raw = request('api.github.com', path, headers, 65536, method='GET')
             if vanta is None or status not in LOOKUP_IGEN:
                 return status, raw
-        except ResponseTooLarge:
-            raise
-        except Exception:
-            if vanta is None:
+            kind = 'http'
+        except Exception as error:
+            if vanta is None or not _svarade_inte(error):
                 raise
+            kind, status = 'transport', None
+        _installation_diagnostic('lookup-retry', kind, status)
         time.sleep(vanta)
 
 

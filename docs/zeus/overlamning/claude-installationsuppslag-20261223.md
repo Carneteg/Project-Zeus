@@ -10,5 +10,11 @@ steget vid nästa körning.
 Avgränsning: bara läsningen görs om, högst fyra försök. POST som utfärdar nyckeln görs inte om, eftersom ett tappat svar
 kan lämna en giltig nyckel som ingen kan återkalla.
 
-Återstår: fristående granskning, grön CI och Tobias mergebeslut (`cloud/github_app.py` står på C-listan). Felet som blir kvar efter fyra försök heter fortfarande
-`installation` och hamnar i felkön som förut.
+Avbrott: `_bounded_request` gör om även SIGTERM-hanterarens undantag till `PublicationPending`. Uppslaget går därför igenom
+undantagskedjan och försöker igen bara när varje led är ett nätfel. Ett avbrutet bygge stannar direkt, som förut.
+
+Granskningsrunda 1: UNDERKÄNN d6d3fa97 (avbrottet svaldes, och löftet om POST var bara provat i en av tre funktioner).
+Båda är rättade och har prov.
+
+Återstår: ny fristående granskning, grön CI och Tobias mergebeslut (`cloud/github_app.py` står på C-listan). Felet som
+blir kvar efter fyra försök heter fortfarande `installation` och hamnar i felkön som förut.

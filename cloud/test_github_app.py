@@ -1,6 +1,7 @@
 """186: GitHub App installation token for the projects' own organisation."""
 import base64
 import contextlib
+import http.client
 import io
 import json
 import subprocess
@@ -12,7 +13,7 @@ from unittest import mock
 from cloud import github_app
 from cloud.github_app import (AppTokenError, app_jwt, installation_token, installation_token_import,
                               installation_token_sjalv)
-from cloud.preview_http import PublicationPending, ResponseTooLarge
+from cloud.preview_http import PublicationPending, ResponseTooLarge, bounded_request
 
 KEY = '-----BEGIN PRIVATE KEY-----\nsynthetic\n-----END PRIVATE KEY-----\n'
 
@@ -124,14 +125,10 @@ class GitHubAppTests(unittest.TestCase):
         # 23 december 2026: ett enda tappat svar stannade hela byggordern före första modellanropet.
         nere = PublicationPending('no reply')
         token = json.dumps({'token': 'ghs_' + 'x' * 36}).encode()
-        kwargs = {'sign': fake_sign, 'now': 1000}
-        for account, issue in (
-                ('zeus-projekt', lambda r: installation_token('zeus-projekt', '1', KEY, request=r, **kwargs)),
-                ('Carneteg', lambda r: installation_token_sjalv('1', KEY, request=r, **kwargs)),
-                ('Carneteg', lambda r: installation_token_import('Carneteg', 'Mingle', '1', KEY, request=r, **kwargs))):
+        for nr, (account, issue) in enumerate(self.alla_vagar()):
             ok = json.dumps({'id': 55, 'account': {'login': account}}).encode()
             for fel in (nere, (500, b''), (502, b''), (503, b''), (504, b'')):
-                with self.subTest(account=account, fel=str(fel)):
+                with self.subTest(vag=nr, fel=str(fel)), contextlib.redirect_stderr(io.StringIO()):
                     self.calls.clear()
                     self.vantat.clear()
                     self.assertTrue(issue(self.svar(fel, fel, fel, (200, ok), (201, token))).startswith('ghs_'))
@@ -148,25 +145,61 @@ class GitHubAppTests(unittest.TestCase):
                     installation_token('zeus-projekt', '1', KEY, request=self.svar(*[fel] * 9), sign=fake_sign)
                 self.assertEqual(str(e.exception), 'installation')
                 self.assertEqual(len(self.calls), 4)
-                self.assertEqual(log.getvalue(), 'GitHub App installation: stage=lookup ' + spar + '\n')
+                self.assertEqual(log.getvalue(), ('GitHub App installation: stage=lookup-retry ' + spar + '\n') * 3
+                                 + 'GitHub App installation: stage=lookup ' + spar + '\n')
+
+    def alla_vagar(self):
+        """The three functions that issue a token, with the account their lookup must return."""
+        kwargs = {'sign': fake_sign, 'now': 1000}
+        return (
+            ('zeus-projekt', lambda r: installation_token('zeus-projekt', '1', KEY, request=r, **kwargs)),
+            ('Carneteg', lambda r: installation_token_sjalv('1', KEY, request=r, **kwargs)),
+            ('Carneteg', lambda r: installation_token_import('Carneteg', 'Mingle', '1', KEY, request=r, **kwargs)))
 
     def test_refusals_oversized_replies_and_token_requests_are_never_repeated(self):
-        ok = json.dumps({'id': 55, 'account': {'login': 'zeus-projekt'}}).encode()
-        for name, replies in (('401', [(401, b'')]), ('403', [(403, b'')]), ('404', [(404, b'')]),
-                              ('429', [(429, b'')]), ('oversized', [ResponseTooLarge()]),
-                              ('token-503', [(200, ok), (503, b'')]),
-                              ('token-lost', [(200, ok), PublicationPending('no reply')])):
-            with self.subTest(case=name):
-                self.calls.clear()
-                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(AppTokenError):
-                    installation_token('zeus-projekt', '1', KEY, request=self.svar(*replies), sign=fake_sign)
-                self.assertEqual(len(self.calls), len(replies))
-                self.assertEqual(self.vantat, [])
+        for nr, (account, issue) in enumerate(self.alla_vagar()):
+            ok = json.dumps({'id': 55, 'account': {'login': account}}).encode()
+            for name, replies in (('401', [(401, b'')]), ('403', [(403, b'')]), ('404', [(404, b'')]),
+                                  ('429', [(429, b'')]), ('oversized', [ResponseTooLarge()]),
+                                  ('token-503', [(200, ok), (503, b'')]),
+                                  ('token-lost', [(200, ok), PublicationPending('no reply')])):
+                with self.subTest(vag=nr, case=name):
+                    self.calls.clear()
+                    with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(AppTokenError):
+                        issue(self.svar(*replies))
+                    self.assertEqual(len(self.calls), len(replies))
+                    self.assertEqual(self.vantat, [])
 
-    def test_an_interrupted_lookup_stops_at_once(self):
-        with self.assertRaises(KeyboardInterrupt):
-            installation_token('zeus-projekt', '1', KEY, request=self.svar(KeyboardInterrupt()), sign=fake_sign)
-        self.assertEqual(self.vantat, [])
+    def test_the_real_transport_is_repeated_for_network_errors_but_never_for_an_interruption(self):
+        # Molnets SIGTERM-hanterare kastar en vanlig Exception, och _bounded_request gör om den till
+        # PublicationPending. Den får stoppa körningen; den är inte ett svar som uteblev.
+        class Avbruten(Exception):
+            pass
+
+        dns = subprocess.CalledProcessError(1, 'dns')
+        for fel, anrop in ((TimeoutError(), 4), (ConnectionResetError(), 4), (http.client.RemoteDisconnected(), 4),
+                           (dns, 4), (Avbruten(), 1)):
+            for var in ('namnuppslag', 'anslutning', 'svar'):
+                for nr, (_, issue) in enumerate(self.alla_vagar()):
+                    with self.subTest(fel=type(fel).__name__, var=var, vag=nr), \
+                            mock.patch('cloud.preview_http.subprocess.run') as run, \
+                            mock.patch('cloud.preview_http._PinnedTLS') as tls, \
+                            contextlib.redirect_stderr(io.StringIO()):
+                        run.return_value.stdout = b'["140.82.121.6"]'
+                        {'namnuppslag': run, 'anslutning': tls.return_value.request,
+                         'svar': tls.return_value.getresponse}[var].side_effect = fel
+                        with self.assertRaises(AppTokenError):
+                            issue(bounded_request)
+                        self.assertEqual(run.call_count, anrop)
+
+    def test_an_interruption_while_waiting_stops_at_once(self):
+        class Avbruten(Exception):
+            pass
+
+        with mock.patch.object(github_app.time, 'sleep', side_effect=Avbruten()), \
+                contextlib.redirect_stderr(io.StringIO()), self.assertRaises(AppTokenError):
+            installation_token('zeus-projekt', '1', KEY, request=self.svar((503, b''), (200, b'')), sign=fake_sign)
+        self.assertEqual(len(self.calls), 1)
 
     def test_diagnostic_stream_failure_preserves_error_but_not_baseexception(self):
         def request(*args, **kwargs):
