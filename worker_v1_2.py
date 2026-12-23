@@ -200,7 +200,7 @@ def log_db_event(client, event_type, data=None, task_id=None, worker_id=None):
             "worker_id": worker_id,
         }).execute()
     except Exception as e:
-        print(f"[warn] failed to log event '{event_type}': {e}")
+        print(f"[warn] failed to log event '{event_type}': {agent.fel_for_stdout(e)}")
 
 
 def register_worker(client, name):
@@ -2096,7 +2096,7 @@ def _komponent_utfall(client, task_id, ok, rad, commit):
         client.rpc("zeus_komponent_resultat", {"p_task": task_id, "p_ok": ok, "p_tester": {"leverans": rad[:1000]},
                                                "p_commit": commit, "p_blockerare": None if ok else rad[:1000]}).execute()
     except Exception as e:
-        print(f"[warn] komponentens utfall kunde inte sparas: {e}")
+        print(f"[warn] komponentens utfall kunde inte sparas: {agent.fel_for_stdout(e)}")
 
 
 def _leverera_projekt(client, task_id, lev, granskare=None, steg=None, worker_id=None, leverans=None):
@@ -2261,7 +2261,7 @@ def registrera_utfall(client, task_id, steg, utfall, kategori=None, orsak=None, 
             "p_belagg": safety_v2.maskera(belagg or {}), "p_kodversion": kodversion(),
             "p_modell": modell, "p_varaktighet_s": varaktighet_s}).execute()
     except Exception as e:
-        print(f"[warn] utfallet {steg} kunde inte registreras: {e}")
+        print(f"[warn] utfallet {steg} kunde inte registreras: {agent.fel_for_stdout(e)}")
 
 
 def larande_aterkoppling(client):
@@ -3808,7 +3808,7 @@ def make_approval_handler(client, worker_id, task_id, timeout_seconds, rot=None)
         if g.get("ny"):
             log_db_event(client, "approval_requested", {"approval_id": approval_id, "action": action, "reason": reason},
                          task_id=task_id, worker_id=worker_id)
-        print(f"  WAITING FOR APPROVAL: {action} ({reason})")
+        print(f"  WAITING FOR APPROVAL: {action}")
         deadline = time.time() + vanta_s
         while time.time() < deadline:
             # A kill switch or cancel during the wait aborts the approval.
@@ -3843,7 +3843,7 @@ def _approval_legacy(client, worker_id, task_id, timeout_seconds, action, descri
     set_task_status(client, task_id, {"status": "waiting_approval"})
     log_db_event(client, "approval_requested", {"approval_id": approval_id, "action": action, "reason": reason},
                  task_id=task_id, worker_id=worker_id)
-    print(f"  WAITING FOR APPROVAL: {action} ({reason})")
+    print(f"  WAITING FOR APPROVAL: {action}")
     deadline = time.time() + timeout_seconds
     while time.time() < deadline:
         if not worker_enabled(client, worker_id) or read_task_status(client, task_id) == "cancelled":
@@ -4765,7 +4765,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             client, "task_failed", {"error": str(e)},
             task_id=task_id, worker_id=worker_id
         )
-        print("TASK FAILED:", e)
+        print("TASK FAILED:", agent.fel_for_stdout(e), "(hela felet står i agent_tasks.error)")
 
     finally:
         if lev:
@@ -5207,7 +5207,7 @@ def main():
                 try:
                     run_task(client, worker_id, task, timeout_seconds)
                 except Exception as e:
-                    print("TASK CRASHED THE RUN LOOP:", e)
+                    print("TASK CRASHED THE RUN LOOP:", agent.fel_for_stdout(e))
                     try:
                         set_task_status(client, task["id"], {
                             "status": "failed", "completed_at": now_iso(),
@@ -5216,7 +5216,7 @@ def main():
                         log_db_event(client, "task_failed", {"error": str(e)},
                                      task_id=task["id"], worker_id=worker_id)
                     except Exception as e2:
-                        print(f"[warn] could not mark the task failed: {e2}")
+                        print(f"[warn] could not mark the task failed: {agent.fel_for_stdout(e2)}")
                 continue
 
             time.sleep(random.uniform(POLL_MIN_SECONDS, POLL_MAX_SECONDS))

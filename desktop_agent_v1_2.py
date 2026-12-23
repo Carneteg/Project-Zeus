@@ -1741,10 +1741,26 @@ def _is_baseline_goal(goal):
     return bool(re.match(r"^\[TEXTLÄGE\] \[PROJEKTANALYS [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\]", goal))
 
 
+# Stdout i molnet är GitHubs publika Actions-logg (repot är publikt sedan 2026-12-09). Byggplaner, projektunderlag,
+# belopp och modelltext skrivs därför aldrig ut (Tobias 2026-12-23): bara uppdragets styrtaggar, verktygets namn,
+# utfallet och textens längd. Hela innehållet står i databasen (agent_tasks och agent_events).
+_STYRTAGGAR = re.compile(r"(?:\[[A-ZÅÄÖ0-9_-]{2,40}(?::[a-z0-9-]{1,40})?"
+                         r"(?: [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})?\] ?)+")
+
+
+def _langd_for_stdout(value):
+    return f"[{len(str(value))} tecken, se databasen]"
+
+
 def _goal_for_stdout(goal):
-    if _is_baseline_goal(goal):
-        return goal.splitlines()[0][:300] + f" [totalt {len(goal)} tecken]"
-    return goal
+    taggar = _STYRTAGGAR.match(goal)
+    return (taggar.group(0).strip() + " " if taggar else "") + f"[totalt {len(goal)} tecken]"
+
+
+def fel_for_stdout(error):
+    """Feltypen och en eventuell felkod. Meddelandet kan bära uppdragets text eller den nekade databasraden."""
+    kod = str(getattr(error, "code", None) or "")
+    return type(error).__name__ + (f" {kod}" if re.fullmatch(r"[A-Z0-9]{3,10}", kod) else "")
 
 
 # Baslinjens rapport lämnas som strukturerad utdata (output_config.format) i stället för som ett
@@ -2511,7 +2527,7 @@ def _run_agent(
         summary = "Run aborted before completion."
         if reason:
             summary = f"Run aborted: {reason[:240]}"
-        print("ABORTED by kill switch / cancel.", reason)
+        print("ABORTED by kill switch / cancel. Orsaken står i agent_events (aborted).")
         return {"status": "aborted", "summary": summary, "task_state": task_state}
 
     for step in range(1, MAX_STEPS + 1):
@@ -2530,10 +2546,10 @@ def _run_agent(
                     if not text:
                         continue
                     task_state["owner_nudges"].append(text)
-                    print(f"OWNER STEERING: {text}")
+                    print("OWNER STEERING:", _langd_for_stdout(text))
                     emit("owner_nudge", {"step": step, "text": text})
             except Exception as e:
-                print(f"[warn] steering channel failed: {e}")
+                print(f"[warn] steering channel failed: {fel_for_stdout(e)}")
 
         print("=" * 60)
         print(f"STEP {step}/{MAX_STEPS}")
@@ -2630,7 +2646,7 @@ def _run_agent(
                 emit("empty_reply", {"step": step, "retry": empty_replies})
                 continue
             if text:
-                print("AGENT:", text)
+                print("AGENT:", _langd_for_stdout(text))
                 last_text = text
             if text and text_replies < TEXT_REPLY_RETRIES:
                 text_replies += 1
@@ -2664,10 +2680,7 @@ def _run_agent(
         # and no raw string matching on it (escaping varies by model).
         args = call.input if isinstance(call.input, dict) else {}
 
-        if _is_baseline_goal(goal):
-            print("DECISION:", call.name, "[rapport sparas;", len(str(args.get("summary") or "")), "tecken]")
-        else:
-            print("DECISION:", call.name, "ARGS:", args)
+        print("DECISION:", call.name, "ARGS:", _langd_for_stdout(args))
         emit("decision", {"step": step, "action": call.name, "args": maskera(args)})
 
         if call.name == "finish_task" and (allowed_tool_names is None or call.name in allowed_tool_names):
@@ -2760,7 +2773,7 @@ def _run_agent(
                 task_state["completed_requirements"] = [GOAL_REF]
                 task_state["remaining_requirements"] = []
                 print("TASK COMPLETE")
-                print(args["summary"])
+                print("SUMMARY:", _langd_for_stdout(args["summary"]))
                 emit("completed", {"summary": args["summary"],
                                    "verification_attempt": task_state["verification_attempts"] + 1})
                 return {
@@ -2885,9 +2898,10 @@ def _run_agent(
         else:
             task_state["successful_actions"] += 1
 
-        # 250: utskriften (körningens logg) får samma maskering som händelserna; modellen får resultatet omaskerat
-        # bara genom historiken nedan.
-        print("RESULT:", json.dumps(maskera(result), ensure_ascii=False)[:2000])
+        # 250: händelserna får resultatet maskerat och modellen får det omaskerat genom historiken nedan.
+        # Utskriften (den publika loggen) får bara utfallet och längden.
+        print("RESULT:", "blocked" if result.get("blocked") else
+              "failed" if result.get("success") is False else "ok", _langd_for_stdout(result))
         emit("result", {"step": step, "action": call.name, "result": maskera(result)})
         if result.get("terminal") and result.get("success") is False:
             task_state["status"] = "failed"

@@ -1505,3 +1505,10 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Etiketten `klar-for-merge` ligger kvar efter en push och startar då ingen ny kedja. Ta bort den och sätt den igen.
 - Ett rött kontraktsjobb som avbröts vid 10 minuter är tidsgränsen, inte koden. Läs slutet av loggen och kör om bara det
   jobbet. `merge_vakt` räknar dessutom en avbruten dubblettkörning som röd, så dess larm kan vara falskt.
+
+### 2026-12-23 — Actions-loggen är publik: skriv ut utfall, aldrig innehåll
+
+- `print` i arbetaren, agenten och `cloud/` hamnar i en logg som alla kan läsa sedan repot blev publikt. Måltext,
+  byggplaner, modellsvar, verktygsresultat och undantags meddelanden hör hemma i `agent_tasks` och `agent_events`.
+  Använd `_langd_for_stdout` och `fel_for_stdout` i `desktop_agent_v1_2.py`; `tests/test_publik_logg.py` vaktar det.
+- Ett undantag från databasen kan bära hela den nekade raden (`Failing row contains …`). Skriv ut typ och felkod.
