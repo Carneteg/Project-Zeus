@@ -310,6 +310,29 @@ function styrTillaggHtml(d){
   +'<label>Kommentar (valfri, högst 2 000 tecken)<textarea name="kommentar" maxlength="2000" rows="2"></textarea></label>'
   +'<div class="rad"><button type="submit" class="primar"'+styrAv()+'>Lägg till mandat</button></div></form></details></section>';
 }
+// Mål och mätkontrakt (466, K1). Sites läser inte projektmandatet direkt, så sparade värden visas inte här;
+// rutan visar förslag som ägaren kan ändra. Ett okänt projekt ger ingen knapp.
+function styrMatmalHtml(d){
+ const p=d.projekt.data;
+ if(!p||!styrUuid(p.id))return '';
+ const klass=typeof p.projektklass==='string'?p.projektklass:null;
+ const intakt=klass==='intakt';
+ const modell=intakt?'abonnemang':'prov_saljs_ej';
+ const val=Object.entries(STYR_MATMAL_MODELL).map(([k,t])=>'<option value="'+k+'"'+(k===modell?' selected':'')+'>'+esc(t)+'</option>').join('');
+ const klassText=klass===null?'Projektets klass är okänd. Databasen prövar modellen när du sparar.'
+  :intakt?'Projektet är ett intäktsprojekt. Välj hur det tar betalt; "Prov, säljs inte" nekas.'
+  :'Projektet är inte ett intäktsprojekt ännu, så bara "Prov, säljs inte" godtas. Sälja kräver att projektet först blir intäktsprojekt.';
+ return '<section class="kort" id="styrMatmal"><h2>Mål och mätkontrakt</h2>'
+  +'<p class="dampad">Zeus får sälja först när projektet har en intäktsmodell, ett mått, ett mål och ett mätkontrakt. Fälten nedan är förslag. Läs och ändra, och spara bara om du håller med. Det som redan är sparat visas inte här; att spara skriver över det.</p>'
+  +'<p class="styr-not" role="status">'+esc(klassText)+'</p>'
+  +'<details data-styr-details="matmal"><summary>Fyll i mål och mätkontrakt</summary><form class="formular styr-form" data-styr-form="matmal" data-styr-projekt="'+esc(p.id)+'">'
+  +'<label>Hur projektet tar betalt<select name="modell">'+val+'</select></label>'
+  +'<label>Vad som mäts (högst 200 tecken)<input name="matt" maxlength="200" value="'+esc(STYR_MATMAL_FORSLAG.matt)+'"></label>'
+  +'<label>Målet (högst 200 tecken)<input name="mal" maxlength="200" value="'+esc(STYR_MATMAL_FORSLAG.mal)+'"></label>'
+  +'<h3>Mätkontrakt</h3>'
+  +STYR_MATMAL_PUNKTER.map(([k,namn,fraga,forslag])=>'<label>'+esc(namn)+' <span class="dampad">'+esc(fraga)+'</span><textarea name="k_'+k+'" maxlength="300" rows="2">'+esc(forslag)+'</textarea></label>').join('')
+  +'<div class="rad"><button type="submit" class="primar"'+styrAv()+'>Spara mål och mätkontrakt</button></div></form></details></section>';
+}
 function styrInstHtml(d){
  if(d.inst.fel)return styrOkand('Projektinställningar',d.inst.fel,'styrInst');
  return '<section class="kort" id="styrInst"><details><summary>Projektinställningar ('+d.inst.data.length+')</summary><p class="dampad">Granskning, bygge och projektuppdrag. De gäller alla projekt och visas här bara; de ändras och loggas under <a href="#zeus/installningar">Zeus · Inställningar</a>.</p>'
@@ -320,7 +343,7 @@ function styrInstHtml(d){
 function ritaStyrning(d){
  const h=styrHuvud(d);
  if(d.projekt.fel||!d.projekt.data)return h;
- return h+styrMalHtml(d)+'<section id="styrFasgrind"></section><section class="kort" id="styrTidslinje"></section>'+styrForloppHtml(d)+styrFastnadeHtml(d)+styrUppdragBudgetHtml(d)+styrPlanHtml(d)+styrStegHtml(d)+styrKravHtml(d)+styrMandatHtml(d)+styrTillaggHtml(d)+styrInstHtml(d);
+ return h+styrMalHtml(d)+'<section id="styrFasgrind"></section><section class="kort" id="styrTidslinje"></section>'+styrForloppHtml(d)+styrFastnadeHtml(d)+styrUppdragBudgetHtml(d)+styrPlanHtml(d)+styrStegHtml(d)+styrKravHtml(d)+styrMandatHtml(d)+styrTillaggHtml(d)+styrMatmalHtml(d)+styrInstHtml(d);
 }
 // Fasgrinden och tidslinjen byggs av andra delar (53, 53b); sektionerna ritas av dem när funktionerna finns.
 async function styrRita(){
