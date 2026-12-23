@@ -11,6 +11,6 @@
   "beroenden": "494 i drift. Delar tests/db/selftest.sh och legacy_pass_probe.py med #1731 och #1746 (olika rader).",
   "kraver_tobias": "Drift-ja bundet till sha256.",
   "gren": "claude/project-thread-kuy9b9",
-  "pr": null,
+  "pr": 1751,
   "lage": "Migration 505 är skriven och provad lokalt mot driftens källor. Granskning och CI återstår. Inget är ändrat i drift."
 }
