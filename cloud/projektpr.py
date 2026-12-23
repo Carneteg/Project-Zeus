@@ -39,10 +39,12 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+import safety_v2  # noqa: E402
 from scripts import publiceringsgrind as k1
 from cloud import github_app  # noqa: E402
 from cloud import projektbygge as pb  # noqa: E402
@@ -832,8 +834,8 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
     try:
         krav = db.rpc('zeus_projekt_provkrav_moln_400', {'p_order': order['order_id']})
     except Exception as exc:  # Databasen utan 400, eller ett nej: 376:s väg. Orsaken loggas.
-        print(f'Leveranskvittot: provkraven (400) kunde inte läsas, 376:s prov görs: {type(exc).__name__}: '
-              f'{str(exc)[:200]}', file=sys.stderr)
+        print(f'Leveranskvittot: provkraven (400) kunde inte läsas, 376:s prov görs: {safety_v2.fel_for_stdout(exc)}',
+              file=sys.stderr)
         krav = None
     krav = krav.get('krav') if isinstance(krav, dict) and isinstance(krav.get('krav'), list) else None
 
@@ -1526,7 +1528,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             publicerad = {'registrerad': False, 'utfall': 'fel', 'bevis': None, 'klar': False, 'kvitto': None, 'text':
                           ('leveranskvittot kunde inte lämnas: ' + felrad[felrad.index('zeus_spärr'):][:200]
                            if 'zeus_spärr' in felrad else f'leveranskvittot kunde inte lämnas ({type(e).__name__})')}
-        print('Publicering: ' + publicerad['text'], file=sys.stderr)
+        print('Publicering: ' + ('klar ' if publicerad.get('klar') else 'inte klar ') + _langd(publicerad['text']),
+              file=sys.stderr)
         text += ' Publicering: ' + publicerad['text'] + '.'
         if '_k1_byggd' in order and not publicerad.get('klar') and not k1_bara_kvar(order, publicerad):
             ok, mot = False, publicerad['text']
@@ -1579,6 +1582,20 @@ def main(env=None, *, make_client=None):
     return kor_korning(env, make_client=make_client, forbered=_projekt_forbered, version='zeus_projektbygge_v1')
 
 
+def _langd(text):
+    """Jobbloggen är publik: granskarens och felens text sparas i databasen och visas där bara som längd."""
+    return f'[{len(str(text))} tecken, se databasen]'
+
+
+def kor_publikt(start):
+    """Startar en körning. Ett ofångat fel visas med kodrader och feltyp, aldrig med meddelandet; slutkoden är 1."""
+    try:
+        return start()
+    except Exception as exc:  # noqa: BLE001
+        print(''.join(traceback.format_tb(exc.__traceback__)) + type(exc).__name__, file=sys.stderr)
+        return 1
+
+
 def kor_korning(env=None, *, make_client=None, forbered, version):
     """En molnkörning med en byggorder från start till zeus_moln_klar. forbered(order, db, env) prövar ordern
     och ger run_order sina nycklar och tillval (projektvägen ovan, självbygget i cloud/sjalvbygge.py)."""
@@ -1629,15 +1646,15 @@ def kor_korning(env=None, *, make_client=None, forbered, version):
             # a successful delivery or a negative verdict about the builder.
             resultat = 'stoppad' if res.get('verifieringsarbete') else ('godkand' if res['ok'] else 'underkand')
             forsok = (resultat, None if res['ok'] else res['motivering'], res['motivering'])
-            print(res['text'][:500])
+            print(f"Bygget slutade: {resultat}, PR {res.get('pr')} " + _langd(res['text']))
         except Ersatt as e:
             # 251: uppdraget är ersatt av en utredningsorder (databasen satte det till cancelled); inget försök loggas.
             utfall, orsak = 'avbruten', ERSATT_ORSAK
-            print(f'Uppdraget ersattes av en utredningsorder: {e}')
+            print(f'Uppdraget ersattes av en utredningsorder {_langd(e)}')
         except Vantar as e:
             # 227: uppdraget väntar redan (databasen satte det till pending); inget försök loggas.
             utfall, orsak = 'avbruten', VANTAR_ORSAK
-            print(f'Bygget väntar på en ledig leverantör: {e}')
+            print(f'Bygget väntar på en ledig leverantör {_langd(e)}')
         except (pb.ByggFel, github_app.AppTokenError) as e:
             utfall, orsak, code = 'misslyckad', 'bygge_fel', 1
             db.avsluta_uppdrag(order['task_id'], False, f'Bygget stoppades: {e}')
@@ -1645,7 +1662,7 @@ def kor_korning(env=None, *, make_client=None, forbered, version):
             # stoppen per krav (felet själv sparas bara som felsignatur).
             forsok = ('stoppad' if str(e).startswith('Förbedömningen') else 'fel', f'Bygget stoppades: {e}',
                       str(e)[:500] if str(e).startswith('kravprov: ') else None)
-            print(f'Bygget stoppades: {e}', file=sys.stderr)
+            print(f'Bygget stoppades: {safety_v2.fel_for_stdout(e)} {_langd(e)}', file=sys.stderr)
     except Avbruten:
         utfall, orsak, code = 'avbruten', 'avbruten', 130
         db.avsluta_uppdrag(order['task_id'], False, 'Körningen avbröts av GitHub.')
@@ -1670,4 +1687,4 @@ def kor_korning(env=None, *, make_client=None, forbered, version):
 
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    raise SystemExit(kor_publikt(main))
