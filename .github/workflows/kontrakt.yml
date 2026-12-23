@@ -463,6 +463,10 @@ jobs:
         run: deno check supabase/functions/publicera/index.ts supabase/functions/stripe/index.ts supabase/functions/stripe-webhook/index.ts
       - name: Deno-tester projekt och försäljning (081/083)
         run: deno test --allow-read supabase/functions/publicera/
+      - name: Betallänkens hela kedja, molnets anrop mot Edge Function stripe med attrapper
+        run: |
+          deno check tests/stripe_kedja/attrapp.ts
+          python3 -m unittest -v tests.test_stripe_kedja
       - name: Typkontroll för Jevs ägarstyrda prov
         run: deno check supabase/functions/jev-prova/index.ts
       - name: Typkontroll besöksräknaren (091)
