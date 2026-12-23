@@ -38,6 +38,7 @@ from pathlib import Path
 import anthropic
 import browser_controller
 import nathamtning
+import planregler
 from safety_v2 import safety_check_v2, log_event, maskera, minimal_miljo
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -1744,7 +1745,7 @@ def _is_baseline_goal(goal):
 def _goal_for_stdout(goal):
     if _is_baseline_goal(goal):
         return goal.splitlines()[0][:300] + f" [totalt {len(goal)} tecken]"
-    return goal
+    return planregler.utan_kostnad(goal)
 
 
 # Baslinjens rapport lämnas som strukturerad utdata (output_config.format) i stället för som ett
