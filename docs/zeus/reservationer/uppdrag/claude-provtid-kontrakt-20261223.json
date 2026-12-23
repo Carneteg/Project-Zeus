@@ -11,5 +11,6 @@
   "beroenden": "Mergas efter #1735 och #1740.",
   "kraver_tobias": "Ja: filen står på C-listan. Tobias svarade ja 2026-12-23 05:14 UTC.",
   "lage": "Klar när PR:en är mergad.",
-  "gren": "claude/project-thread-19zp49"
+  "gren": "claude/project-thread-19zp49",
+  "pr": 1741
 }
