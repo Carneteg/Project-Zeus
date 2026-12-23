@@ -1,4 +1,5 @@
 """Actions-loggen är publik: körningens utskrift bär aldrig uppdragets, modellens eller databasens text (Tobias 2026-12-23)."""
+import ast
 import contextlib
 import io
 import json
@@ -12,6 +13,8 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_board_os as base  # stubbar skrivbordsmodulerna och laddar arbetaren
+
+import safety_v2
 
 worker, agent = base.worker, base.agent
 PID = "0277ee9e-1111-4222-8333-444455556666"
@@ -72,16 +75,59 @@ class AgentensUtskrift(unittest.TestCase):
         self.assertIn(HEMLIG, handelser)
 
     def test_bara_kanda_taggar_foljer_med(self):
-        for mal in (f"[{HEMLIG}] bygg", f"[Fri text] {HEMLIG}", HEMLIG):
+        for mal in (f"[{HEMLIG}] bygg", f"[Fri text] {HEMLIG}", HEMLIG, "[HEMLIGPLAN] x", "[4711] [KR] x",
+                    "[KUND:pantbolaget-4711-kr] x", "[KLASS:pantbolaget] x", "[BYGGPLAN 4711] x"):
             self.assertEqual(agent._goal_for_stdout(mal), f"[totalt {len(mal)} tecken]")
+
+
+class Kallkoden(unittest.TestCase):
+    """Varje print i molnkörningens moduler: undantag och innehållsvariabler får bara passera genom en av funktionerna."""
+    MODULER = ("worker_v1_2.py", "desktop_agent_v1_2.py", "cloud_runtime.py", "safety_v2.py", "stegkontroll.py", "beslut.py")
+    INNEHALL = {"reason", "text", "summary", "args", "goal", "result", "description", "content", "p"}
+    SAKRA = {"fel_for_stdout", "_langd_for_stdout", "_goal_for_stdout", "type", "len", "format_tb"}
+    # Fasta texter (inaktuella mallar respektive incident_runtime_error) och den lokala frågan, som inte finns i molnet.
+    UNDANTAG = ("HOPPAR ÖVER:", "TASK REPORT FAILED:", "Action:", "Why:", "Details:")
+
+    def namn(self, nod):
+        if isinstance(nod, ast.Call):
+            f = nod.func
+            if (f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")) in self.SAKRA:
+                return
+        if isinstance(nod, ast.Name):
+            yield nod.id
+        # result.get("blocked") väljer bara mellan fasta ord
+        for barn in ([nod.body, nod.orelse] if isinstance(nod, ast.IfExp) else ast.iter_child_nodes(nod)):
+            yield from self.namn(barn)
+
+    def lackor(self, kalla):
+        trad = ast.parse(kalla)
+        fel = {n.name for n in ast.walk(trad) if isinstance(n, ast.ExceptHandler) and n.name} | {"gr_fel"}
+        for n in ast.walk(trad):
+            if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "print":
+                forsta = n.args[0].value if n.args and isinstance(n.args[0], ast.Constant) else ""
+                if str(forsta).strip() in self.UNDANTAG:
+                    continue
+                traff = {x for a in n.args for x in self.namn(a)} & (fel | self.INNEHALL)
+                if traff:
+                    yield n.lineno, sorted(traff)
+
+    def test_ingen_utskrift_bar_innehall_eller_felmeddelande(self):
+        for modul in self.MODULER:
+            self.assertEqual(list(self.lackor((ROOT / modul).read_text(encoding="utf-8"))), [], modul)
+
+    def test_kontrollen_faller_for_kanda_lackor(self):
+        for rad in ('print("TASK FAILED:", e)', 'print(f"x: {str(e)[:200]}")', 'print(f"  WAITING ({reason})")',
+                    'print(args["summary"])', 'print("AGENT:", text)'):
+            kalla = f"try:\n    pass\nexcept Exception as e:\n    {rad}\n"
+            self.assertEqual(len(list(self.lackor(kalla))), 1, rad)
 
 
 class ArbetarensUtskrift(unittest.TestCase):
     def test_fel_visas_med_typ_och_kod(self):
-        self.assertEqual(agent.fel_for_stdout(Databasfel(HEMLIG)), "Databasfel 23514")
+        self.assertEqual(safety_v2.fel_for_stdout(Databasfel(HEMLIG)), "Databasfel 23514")
         fel = RuntimeError(HEMLIG)
         fel.code = HEMLIG
-        self.assertEqual(agent.fel_for_stdout(fel), "RuntimeError")
+        self.assertEqual(safety_v2.fel_for_stdout(fel), "RuntimeError")
 
     def test_nekad_handelse_skriver_inte_ut_raden(self):
         klient, ut = mock.Mock(), io.StringIO()

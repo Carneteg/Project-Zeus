@@ -1510,5 +1510,5 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 
 - `print` i arbetaren, agenten och `cloud/` hamnar i en logg som alla kan läsa sedan repot blev publikt. Måltext,
   byggplaner, modellsvar, verktygsresultat och undantags meddelanden hör hemma i `agent_tasks` och `agent_events`.
-  Använd `_langd_for_stdout` och `fel_for_stdout` i `desktop_agent_v1_2.py`; `tests/test_publik_logg.py` vaktar det.
+  Använd `safety_v2.fel_for_stdout` och agentens `_langd_for_stdout`; `tests/test_publik_logg.py` vaktar det.
 - Ett undantag från databasen kan bära hela den nekade raden (`Failing row contains …`). Skriv ut typ och felkod.

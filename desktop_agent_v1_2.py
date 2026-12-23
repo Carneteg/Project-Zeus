@@ -38,7 +38,7 @@ from pathlib import Path
 import anthropic
 import browser_controller
 import nathamtning
-from safety_v2 import safety_check_v2, log_event, maskera, minimal_miljo
+from safety_v2 import safety_check_v2, log_event, maskera, minimal_miljo, fel_for_stdout
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -1744,8 +1744,13 @@ def _is_baseline_goal(goal):
 # Stdout i molnet är GitHubs publika Actions-logg (repot är publikt sedan 2026-12-09). Byggplaner, projektunderlag,
 # belopp och modelltext skrivs därför aldrig ut (Tobias 2026-12-23): bara uppdragets styrtaggar, verktygets namn,
 # utfallet och textens längd. Hela innehållet står i databasen (agent_tasks och agent_events).
-_STYRTAGGAR = re.compile(r"(?:\[[A-ZÅÄÖ0-9_-]{2,40}(?::[a-z0-9-]{1,40})?"
-                         r"(?: [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})?\] ?)+")
+# Bara kända taggar med databasens id:n och Växelns klasser följer med; annan text inom hakparentes räknas som innehåll.
+_STYRTAGGAR = re.compile(
+    r"(?:\[(?:(?:TEXTLÄGE|KRITISK|BYGGE|PROJEKT|STYRELSE|RÅD|RÅD-BOARD|RÅD-DOMARE|SYSTEMKARTA|IDÉBEVAKNING|IDÉUNDERLAG"
+    r"|UTSKICK|FORDELNING|FORDELNING-BESLUT|FORDELNING-UTFALL)"
+    r"|KLASS:(?:granska|koda-liten|koda-stor|klassa|las-stor|research|sammanfatta|skriva)"
+    r"|(?:BYGGPLAN|OMPLANERA|PROJEKTANALYS|PROJEKTLEDARE|UTREDNING|BYGGORDER|ROLL:[a-z]{2,20})"
+    r" [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\] ?)+")
 
 
 def _langd_for_stdout(value):
@@ -1755,12 +1760,6 @@ def _langd_for_stdout(value):
 def _goal_for_stdout(goal):
     taggar = _STYRTAGGAR.match(goal)
     return (taggar.group(0).strip() + " " if taggar else "") + f"[totalt {len(goal)} tecken]"
-
-
-def fel_for_stdout(error):
-    """Feltypen och en eventuell felkod. Meddelandet kan bära uppdragets text eller den nekade databasraden."""
-    kod = str(getattr(error, "code", None) or "")
-    return type(error).__name__ + (f" {kod}" if re.fullmatch(r"[A-Z0-9]{3,10}", kod) else "")
 
 
 # Baslinjens rapport lämnas som strukturerad utdata (output_config.format) i stället för som ett
@@ -2680,7 +2679,9 @@ def _run_agent(
         # and no raw string matching on it (escaping varies by model).
         args = call.input if isinstance(call.input, dict) else {}
 
-        print("DECISION:", call.name, "ARGS:", _langd_for_stdout(args))
+        # Namnet är modellens text tills verktyget har prövats.
+        namn = call.name if re.fullmatch(r"[a-z][a-z0-9_]{1,40}", str(call.name)) else "okänt verktyg"
+        print("DECISION:", namn, "ARGS:", _langd_for_stdout(args))
         emit("decision", {"step": step, "action": call.name, "args": maskera(args)})
 
         if call.name == "finish_task" and (allowed_tool_names is None or call.name in allowed_tool_names):
