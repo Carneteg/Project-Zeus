@@ -178,6 +178,7 @@ class GitHubAppTests(unittest.TestCase):
 
         dns = subprocess.CalledProcessError(1, 'dns')
         for fel, anrop in ((TimeoutError(), 4), (ConnectionResetError(), 4), (http.client.RemoteDisconnected(), 4),
+                           (http.client.BadStatusLine('x'), 4), (ValueError('trasigt svar'), 4),
                            (dns, 4), (Avbruten(), 1)):
             for var in ('namnuppslag', 'anslutning', 'svar'):
                 for nr, (_, issue) in enumerate(self.alla_vagar()):
