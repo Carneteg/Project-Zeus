@@ -1,0 +1,16 @@
+{
+  "id": "claude-provfixtur-mandat-503",
+  "vad": "Rätta fixturerna i zeus_selftest_mandat_tillagg_334, som är rött i nattpasset sedan 466 började kräva mätkontrakt.",
+  "kedjesteg": "K4",
+  "byggare": "claude",
+  "granskare": "fristående underagent på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/503_provfixturer_matkontrakt.sql, supabase/migrations/vantar/503.json, supabase/rollback/503_provfixturer_matkontrakt.sql, tests/db/provfixturer_503.sql, tests/db/incidentprov_907.sh, tests/db/x7_lage.py, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py, tests/test_migration_503.py, docs/zeus/reservationer/migrationer/503.json, docs/zeus/reservationer/uppdrag/claude-provfixtur-mandat-503.json",
+  "klart": "Självtestet är 10/10 med 466 installerad, och ett mandat utan fullständigt mätkontrakt nekas fortfarande salja och organiskt.",
+  "beroenden": "334 och 466 i drift. Undantagen i tests/db/selftest.sh och legacy_pass_probe.py görs efter #1731, som ändrar samma filer.",
+  "kraver_tobias": "Merge och separat drift-ja för granskad version.",
+  "lage": "Inkopplad i X7 och G0. Väntar på #1731 för de två delade filerna. Ingen ändring av drift.",
+  "gren": "claude/provfixtur-mandat-503",
+  "pr": 1744
+}

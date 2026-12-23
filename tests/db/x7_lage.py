@@ -117,6 +117,8 @@ EFTER["497"] = "496"
 EFTER["499"] = "497"
 # 501 tar bort kortet "Byggorder stoppad" (185, 249), så att 339 och 367 tar delen själva.
 EFTER["501"] = "499"
+# 503 ger 334:s självtest det mätkontrakt som 466 kräver.
+EFTER["503"] = "466"
 
 
 def _beroenden_efter(rader):

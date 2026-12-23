@@ -105,6 +105,7 @@ $Q -d "$DB" -f "$DIR/inget_fastnar_476.sql" || fel "L1.0 476"
 $Q -d "$DB" -f "$DIR/leveranskvittens_475.sql" || fel "V3 475"
 $Q -d "$DB" -f "$DIR/sandlada_492.sql" || fel "Sandlåda 492"
 $Q -d "$DB" -f "$DIR/tekniskt_hos_zeus_497.sql" || fel "Tekniskt hos Zeus 497"
+$Q -d "$DB" -f "$DIR/provfixturer_503.sql" || fel "Mandatprovet 503"
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"
 
