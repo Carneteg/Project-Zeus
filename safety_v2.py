@@ -394,6 +394,12 @@ _HEMLIGA_MONSTER = (
 _INNEHALLSFALT = frozenset({"content", "text", "value", "body", "page_excerpt", "stdout", "stderr", "html", "innehall"})
 
 
+def fel_for_stdout(error):
+    """Feltypen och en eventuell felkod. Meddelandet kan bära uppdragets text eller den nekade databasraden."""
+    kod = str(getattr(error, "code", None) or "")
+    return type(error).__name__ + (f" {kod}" if re.fullmatch(r"[A-Z0-9]{3,10}", kod) else "")
+
+
 def maskera_text(text):
     text = str(text)
     for m in _HEMLIGA_MONSTER:
