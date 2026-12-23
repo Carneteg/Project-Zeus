@@ -25,3 +25,39 @@ grant usage on schema auth to anon, authenticated, service_role;
 -- Supabase standardrätt: nya funktioner i public ges till anon, authenticated, service_role.
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+
+-- Fryst historisk 343: sätt enbart tiden för självtestets övergående projekt.
+-- 355+ har redan en egen rättning. Rör aldrig migrationsfilerna eller hälsoregeln.
+create schema zeus_ci_fixture;
+revoke all on schema zeus_ci_fixture from public;
+create function zeus_ci_fixture.rok343_created_at()
+returns trigger language plpgsql set search_path = pg_catalog, public as $$
+declare
+  provtid text := nullif(current_setting('zeus_ci.rok343_fixtur_utc', true), '');
+begin
+  if new.name = 'Självtest 343'
+     and to_jsonb(new) ->> 'slug' = 'selftest-rokprov-343'
+     and new.created_at = now()
+     and position($old$if exists (select 1 from zeus_halsa_fynd(t_ut) f where f.regel = 'rokprov' and f.lage = 'rott')$old$ in
+         coalesce((select p.prosrc from pg_proc p
+                   where p.oid = to_regprocedure('public.zeus_selftest_rokprov_343()')), '')) > 0 then
+    new.created_at := (((now() at time zone 'UTC')::date
+                     + coalesce(provtid::time, time '00:20:01')) at time zone 'UTC');
+  end if;
+  return new;
+end $$;
+
+-- Stubbarna körs före tabellen. Kopior av den lokala basen ärver fixturtriggern.
+create function zeus_ci_fixture.attach_rok343()
+returns event_trigger language plpgsql set search_path = pg_catalog, public as $$
+begin
+  if exists (select 1 from pg_event_trigger_ddl_commands() d
+             where d.classid = 'pg_class'::regclass
+               and d.objid = to_regclass('public.board_projects')) then
+    create trigger zz_zeus_ci_rok343_created_at before insert on public.board_projects
+      for each row when (new.name = 'Självtest 343')
+      execute function zeus_ci_fixture.rok343_created_at();
+  end if;
+end $$;
+create event trigger zeus_ci_rok343_create on ddl_command_end
+  when tag in ('CREATE TABLE') execute function zeus_ci_fixture.attach_rok343();
