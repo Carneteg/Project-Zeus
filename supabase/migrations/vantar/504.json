@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Efter 415 och 466. Kräver separat driftbeslut. Rollsvepet kan beställa ett internt textutkast för Elpriskollen PR 31 via 415, högst 10 kr inom befintligt tak. Inga externa åtgärder. Självtest zeus_selftest_marknad_504 2/2. Återställ i en transaktion med supabase/rollback/504_marknadsutkast.sql. Redan lagt uppdrag och historik kvarstår."
+}
