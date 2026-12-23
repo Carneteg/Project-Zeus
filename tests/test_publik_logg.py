@@ -5,6 +5,7 @@ import io
 import json
 import subprocess
 import sys
+import tempfile
 import types
 import unittest
 from pathlib import Path
@@ -82,9 +83,11 @@ class AgentensUtskrift(unittest.TestCase):
 
 class Kallkoden(unittest.TestCase):
     """Varje print i molnkörningens moduler: undantag och innehållsvariabler får bara passera genom en av funktionerna."""
-    MODULER = ("worker_v1_2.py", "desktop_agent_v1_2.py", "cloud_runtime.py", "safety_v2.py", "stegkontroll.py", "beslut.py")
+    MODULER = ("worker_v1_2.py", "desktop_agent_v1_2.py", "cloud_runtime.py", "safety_v2.py", "stegkontroll.py", "beslut.py",
+               "cloud/v172_dispatch.py")
     INNEHALL = {"reason", "text", "summary", "args", "goal", "result", "description", "content", "p"}
     SAKRA = {"fel_for_stdout", "_langd_for_stdout", "_goal_for_stdout", "type", "len", "format_tb"}
+    STROMMAR = ("sys.stdout.write", "sys.stderr.write")
     # Fasta texter (inaktuella mallar respektive incident_runtime_error) och den lokala frågan, som inte finns i molnet.
     UNDANTAG = ("HOPPAR ÖVER:", "TASK REPORT FAILED:", "Action:", "Why:", "Details:")
 
@@ -103,7 +106,7 @@ class Kallkoden(unittest.TestCase):
         trad = ast.parse(kalla)
         fel = {n.name for n in ast.walk(trad) if isinstance(n, ast.ExceptHandler) and n.name} | {"gr_fel"}
         for n in ast.walk(trad):
-            if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "print":
+            if isinstance(n, ast.Call) and (getattr(n.func, "id", "") == "print" or ast.unparse(n.func) in self.STROMMAR):
                 forsta = n.args[0].value if n.args and isinstance(n.args[0], ast.Constant) else ""
                 if str(forsta).strip() in self.UNDANTAG:
                     continue
@@ -117,7 +120,7 @@ class Kallkoden(unittest.TestCase):
 
     def test_kontrollen_faller_for_kanda_lackor(self):
         for rad in ('print("TASK FAILED:", e)', 'print(f"x: {str(e)[:200]}")', 'print(f"  WAITING ({reason})")',
-                    'print(args["summary"])', 'print("AGENT:", text)'):
+                    'print(args["summary"])', 'print("AGENT:", text)', 'sys.stderr.write(str(e))'):
             kalla = f"try:\n    pass\nexcept Exception as e:\n    {rad}\n"
             self.assertEqual(len(list(self.lackor(kalla))), 1, rad)
 
@@ -145,6 +148,38 @@ class ArbetarensUtskrift(unittest.TestCase):
         self.assertIn("ValueError", r.stderr)
         self.assertIn("validate_config", r.stderr)
         self.assertNotIn("Missing cloud settings: SUPABASE_URL", r.stderr + r.stdout)
+
+    def test_databasfel_i_startprogrammet_visar_inte_meddelandet(self):
+        """v172_dispatch är cloud_runtimes förälder och skriver i samma logg; både start och avslut anropar databasen."""
+        for faller in ("zeus_moln_start", "zeus_moln_klar"):
+            with self.subTest(faller), tempfile.TemporaryDirectory() as mapp:
+                (Path(mapp) / "supabase.py").write_text(f"""
+import os
+class Databasfel(Exception):
+    pass
+class Fraga:
+    def __init__(self, namn): self.namn = namn
+    def __getattr__(self, _): return lambda *a, **k: self
+    def execute(self):
+        if self.namn == {faller!r}:
+            raise Databasfel(os.environ["RADEN"])
+        self.data = {PID!r} if self.namn == "zeus_moln_start" else []
+        return self
+class Klient:
+    def rpc(self, namn, args): return Fraga(namn)
+    def table(self, namn): return Fraga(namn)
+def create_client(*a): return Klient()
+""", encoding="utf-8")
+                # Arbetsmappen är tom, så barnprocessen cloud_runtime.py finns inte och avslutas direkt.
+                r = subprocess.run([sys.executable, str(ROOT / "cloud/v172_dispatch.py")], cwd=mapp, capture_output=True,
+                                   text=True, timeout=60, env={
+                                       "PATH": "/usr/bin:/bin", "PYTHONPATH": mapp, "ZEUS_KORNING_ID": PID,
+                                       "GITHUB_RUN_ID": "1", "SUPABASE_URL": "x", "SUPABASE_SERVICE_ROLE_KEY": "x",
+                                       "RADEN": f"Failing row contains ({HEMLIG})"})
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("Databasfel", r.stderr)
+                self.assertIn("in main", r.stderr)
+                self.assertNotIn("HEMLIGPLAN", r.stderr + r.stdout)
 
 
 if __name__ == "__main__":
