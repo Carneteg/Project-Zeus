@@ -68,6 +68,13 @@ class StripeKedja(unittest.TestCase):
         self.assertIn('403', text)
         self.assertFalse([x for x in logg if 'zeus_edge_read_secret' in x or 'api.stripe.com' in x], logg)
 
+    def test_inget_agarsvar_oppnar_inte(self):
+        for scenario in ('ja_utan_agarsvar', 'zeus_svar', 'senare_nej', 'pausad'):
+            with self.subTest(scenario):
+                text, logg = self.kor(scenario)
+                self.assertIn('403', text)
+                self.assertFalse([x for x in logg if 'zeus_edge_read_secret' in x or 'api.stripe.com' in x], logg)
+
     def test_skarp_nyckel_nar_aldrig_stripe(self):
         text, logg = self.kor('live_nyckel')
         self.assertIn('403', text)

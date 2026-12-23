@@ -1,7 +1,9 @@
 // Stripe (083): produkt, pris i SEK och betallänk för ett projekt med
 // mandatet salja, och webhooken första gången. Anropas av exekveraren
 // (service_role). Webhookens hemlighet går direkt till Vault via databasen.
-import { type Bindning, kontoHint, matchar, miljoForNyckel, TESTLAGE_KATEGORI, testlageBeslut } from "./aktiveringssparr.ts";
+// Deploykrav: verify_jwt=false (--no-verify-jwt), eftersom molnets sb_secret
+// inte är en JWT. Behörigheten prövas i funktionen (_shared/exekverare.ts).
+import { type Bindning, kontoHint, kortKonto, matchar, miljoForNyckel, TESTLAGE_KATEGORI, testlageBeslut } from "./aktiveringssparr.ts";
 import { arExekveraren } from "../_shared/exekverare.ts";
 import { HANDELSER_TEXT, handelserForm, intervallOk, lankForm, prisForm, prisOk, produktForm, STRIPE_BAS, webhookForm } from "../_shared/stripe.ts";
 
@@ -32,12 +34,15 @@ async function rad(path: string): Promise<Record<string, unknown> | null> {
   return Array.isArray(rows) && rows.length ? rows[0] as Record<string, unknown> : null;
 }
 
-/** Ägarens senaste Ja för testläge i projektet, bundet till Zeus enda sandlådekonto. */
+/** Ägarens senast besvarade kort om testläge i projektet. Ett senare Nej stänger;
+ *  bara ägarens eget Ja, bundet till ett aktivt sandlådekonto, öppnar. */
 async function testlage(projekt: string): Promise<Bindning | null> {
   if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(String(projekt))) return null;
-  const kort = await rad(`zeus_agarbeslut?select=project_id,status,detaljer&kategori=eq.${TESTLAGE_KATEGORI}` +
-    `&project_id=eq.${projekt}&status=eq.ja&order=besvarad_at.desc&limit=1`);
-  const konto = await rad("board_stripe_accounts?select=account_id,mode,active,sales_paused&mode=eq.sandbox&active=is.true&limit=1");
+  const kort = await rad(`zeus_agarbeslut?select=project_id,status,svar,svar_av,detaljer&kategori=eq.${TESTLAGE_KATEGORI}` +
+    `&project_id=eq.${projekt}&svar=not.is.null&order=besvarad_at.desc.nullslast&limit=1`);
+  const id = kortKonto(kort);
+  if (!id) return null;
+  const konto = await rad(`board_stripe_accounts?select=account_id,mode,active,sales_paused&account_id=eq.${id}&limit=1`);
   return testlageBeslut(projekt, kort, konto);
 }
 

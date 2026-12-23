@@ -26,12 +26,22 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   if (p === "/rest/v1/rpc/zeus_edge_read_secret") return svar(200, NYCKEL);
   if (p.startsWith("/rest/v1/rpc/")) return svar(200, null);
   if (p === "/rest/v1/zeus_agarbeslut") {
-    if (url.searchParams.get("kategori") !== "eq.stripe_testlage" || url.searchParams.get("status") !== "eq.ja") return svar(400, {});
-    return svar(200, SCENARIO === "utan_beslut" ? [] :
-      [{ project_id: PROJEKT, status: "ja", detaljer: JSON.stringify({ konto_id: KONTO, miljo: "sandbox" }) }]);
+    const q = url.searchParams;
+    if (q.get("kategori") !== "eq.stripe_testlage" || q.get("project_id") !== `eq.${PROJEKT}` ||
+        q.get("svar") !== "not.is.null" || q.get("order") !== "besvarad_at.desc.nullslast") return svar(400, {});
+    const detaljer = JSON.stringify({ konto_id: KONTO, miljo: "sandbox" });
+    const agarensJa = { project_id: PROJEKT, status: "ja", svar: "ja", svar_av: "agare@example.com", detaljer };
+    if (SCENARIO === "utan_beslut") return svar(200, []);
+    // Zeus kan sätta status ja inom mandat utan ägarens svar (286/317); det får aldrig räknas.
+    if (SCENARIO === "ja_utan_agarsvar") return svar(200, [{ ...agarensJa, svar: null, svar_av: null }]);
+    if (SCENARIO === "zeus_svar") return svar(200, [{ ...agarensJa, svar_av: "agarkort_408:auto" }]);
+    // Ägarens senaste svar är nej: ett äldre ja öppnar inte.
+    if (SCENARIO === "senare_nej") return svar(200, [{ ...agarensJa, status: "nej", svar: "nej" }]);
+    return svar(200, [agarensJa]);
   }
   if (p === "/rest/v1/board_stripe_accounts") {
-    return svar(200, [{ account_id: KONTO, mode: "sandbox", active: true, sales_paused: false }]);
+    if (url.searchParams.get("account_id") !== `eq.${KONTO}`) return svar(200, []);
+    return svar(200, [{ account_id: KONTO, mode: "sandbox", active: true, sales_paused: SCENARIO === "pausad" }]);
   }
   return svar(404, {});
 }) as typeof fetch;

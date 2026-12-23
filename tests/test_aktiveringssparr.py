@@ -41,10 +41,11 @@ class Aktiveringssparr(unittest.TestCase):
             }
             for (const x of [{...b,miljo:'okänd'}, {...b,konto_id:''}])
                 assert.equal(matchar(p,x,x), false);
-            const kort = {project_id:p, status:'ja', detaljer:JSON.stringify({konto_id:'acct_ABC', miljo:'sandbox'})};
+            const kort = {project_id:p, status:'ja', svar:'ja', svar_av:'agare@example.com', detaljer:JSON.stringify({konto_id:'acct_ABC', miljo:'sandbox'})};
             const konto = {account_id:'acct_ABC', mode:'sandbox', active:true, sales_paused:false};
             assert.deepEqual(testlageBeslut(p,kort,konto), b);
-            for (const [k,c] of [[{...kort,status:'vantar'},konto], [{...kort,project_id:p.slice(0,-1)+'2'},konto],
+            for (const [k,c] of [[{...kort,status:'vantar'},konto], [{...kort,svar:null},konto], [{...kort,svar_av:null},konto],
+                                 [{...kort,svar_av:'agarkort_408:x'},konto], [{...kort,status:'nej',svar:'nej'},konto], [{...kort,project_id:p.slice(0,-1)+'2'},konto],
                                  [{...kort,detaljer:JSON.stringify({konto_id:'acct_ABC', miljo:'live'})},konto],
                                  [{...kort,detaljer:'{'},konto], [kort,{...konto,account_id:'acct_DEF'}],
                                  [kort,{...konto,mode:'live'}], [kort,{...konto,active:false}],
