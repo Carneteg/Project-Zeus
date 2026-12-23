@@ -1512,3 +1512,11 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   byggplaner, modellsvar, verktygsresultat och undantags meddelanden hör hemma i `agent_tasks` och `agent_events`.
   Använd `safety_v2.fel_for_stdout` och agentens `_langd_for_stdout`; `tests/test_publik_logg.py` vaktar det.
 - Ett undantag från databasen kan bära hela den nekade raden (`Failing row contains …`). Skriv ut typ och felkod.
+
+### 2026-12-23 — Feltexten avgör om databasen kör om uppdraget
+
+- `zeus_tillfalligt_fel` matchar uppdragets feltext mot `exekverare.tillfalliga_fel`. Koden `installation` matchade
+  inget, så ett nätfel före start hamnade i felkön fyra gånger och väntade på ägaren. Ett nytt molnfel som är värt en
+  omkörning ska säga det i texten ("tillfälligt"), och ett fel som inte är det får aldrig råka göra det.
+- Skilj på före och efter att pengar är spenderade. En omkörning före första modellanropet kostar några öre; samma
+  fel vid publiceringen hade byggt allt en gång till.

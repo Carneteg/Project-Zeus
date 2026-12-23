@@ -72,7 +72,8 @@ def prove_app_failure(db, fixture, repo, plan, order, job, variant):
     assert len(requests) == (1 if variant == "lookup" else 2)
     output = captured.getvalue()
     assert f"stage={variant} kind=http status={404 if variant == 'lookup' else 403}" in output
-    assert "Bygget stoppades: installation" in output and secret not in output
+    # Jobbloggen är publik (#1742): den visar feltypen, och koden "installation" prövas i databasraden nedan.
+    assert "Bygget stoppades: AppTokenError [" in output and secret not in output, output
     assert [name for name, _, _ in client.calls] == [
         "zeus_moln_bygge_start", "zeus_forsok_logga", "zeus_moln_klar"]
     assert not client.rejections, client.rejections
@@ -99,3 +100,74 @@ where o.id=:'order_id'::uuid;
     assert secret not in json.dumps(result)
     print("G0 App-fel: " + variant + " gav en misslyckad molnkörning och samma order i felkö; "
           "ingen PR, leveranskvitto, modell eller nytt App-anrop.", flush=True)
+
+
+def prove_no_answer(db, fixture, repo, plan, order, job):
+    """GitHub svarar inte alls före start: databasen kör om samma order själv en gång, sedan stannar den i felkön."""
+    before = db.json(ORDER_SNAPSHOT, order_id=order["id"])
+    limit = db.json("select zeus_installning('exekverare.omforsok');")
+    assert limit == 1, limit
+    real_token = github_app.installation_token
+    requests = []
+    env = {"GITHUB_RUN_ATTEMPT": "1", "SUPABASE_URL": "lokal-postgresql-socket",
+           "SUPABASE_SERVICE_ROLE_KEY": "lokal-fixtur", "ZEUS_BYGGARE_APP_ID": "123",
+           "ZEUS_BYGGARE_APP_KEY": "-----BEGIN syntetisk"}
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Nät, Git, modell och publicering får inte anropas när GitHub inte svarar")
+
+    def request(host, path, headers, maximum, *, method, body=None):
+        requests.append(method)
+        raise TimeoutError()
+
+    def installation(org, app_id, key, **kwargs):
+        return real_token(org, app_id, key, **kwargs, request=request,
+                          sign=lambda _message, _key: b"x" * 64, now=1_700_000_000)
+
+    def prepare(payload, live_db, current_env):
+        settings = projektpr._projekt_forbered(payload, live_db, current_env)
+        settings.update(request=forbidden, run=forbidden, sandbox=forbidden, github=forbidden,
+                        publicering=forbidden, bevis=None, sleep=forbidden)
+        return settings
+
+    def run(current_job, run_id):
+        requests.clear()
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()), \
+                patch.object(github_app, "installation_token", side_effect=installation), \
+                patch.object(github_app.time, "sleep"), \
+                patch.object(projektbygge, "Vaxel", side_effect=forbidden):
+            code = projektpr.kor_korning({**env, "ZEUS_KORNING_ID": current_job, "GITHUB_RUN_ID": run_id},
+                                        make_client=lambda: LocalClient(db), forbered=prepare,
+                                        version="G0 lokalt prov utan svar")
+        assert code == 1 and requests == ["GET"] * 4, (code, requests)
+        return db.json("""
+select jsonb_build_object('task',t.status,'felko',t.i_felko,'forsok',t.forsok,'error',t.error,'order',o.status,
+  'vantar',t.nasta_forsok_at > now(),'nasta',zeus_moln_nasta_bygge(),'modellkostnad',coalesce(t.cost_sek,0),
+  'signatur',(select f.felsignatur from zeus_forsok f where f.task_id=t.id order by f.id desc limit 1),
+  'ordrar',(select count(*) from zeus_byggorder p where p.plan_id=o.plan_id))
+from zeus_byggorder o join agent_tasks t on t.id=o.task_id where o.id=:'order_id'::uuid;
+""", order_id=order["id"])
+
+    text = "Bygget stoppades: GitHub svarade inte före start (tillfälligt fel)"
+    same = {"error": text, "order": "planerad", "nasta": None, "modellkostnad": 0, "signatur": "miljo",
+            "ordrar": before["ordrar"]}
+    first = run(job, "123601")
+    assert first == {**same, "task": "pending", "felko": False, "forsok": 1, "vantar": True}, first
+    # Väntetiden har gått, och textuppdraget som zeus_moln_klar hann begära (en byggstart väntar på det) är avslutat.
+    # Molnets ordinarie urval tar då samma order, utan att någon trycker på Kör igen.
+    db.execute(f"""
+begin;
+select set_config('zeus.uppdrag_fn','1',true), set_config('zeus.moln_korning_fn','1',true);
+update agent_tasks set nasta_forsok_at=now()-interval '1 second'
+ where id=(select task_id from zeus_byggorder where id='{order["id"]}');
+update zeus_moln_korningar set status='avbruten', klar_at=now(), sekunder=0, kostnad_sek=0
+ where byggorder_id is null and status='begard';
+commit;
+""")
+    assert db.json("select to_jsonb(zeus_moln_nasta_bygge());") == order["id"]
+    again = db.json("select to_jsonb(zeus_moln_begar_bygge_intern());")
+    assert again and again != job, (again, db.json("select to_jsonb(zeus_moln_bygghinder());"))
+    second = run(again, "123602")
+    assert second == {**same, "task": "failed", "felko": True, "forsok": 2, "vantar": False}, second
+    print("G0 utan svar från GitHub: samma order kördes om en gång av databasen och stannade sedan i felkön; "
+          "ingen modell, PR eller ny order.", flush=True)
