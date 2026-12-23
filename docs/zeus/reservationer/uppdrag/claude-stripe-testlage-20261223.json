@@ -11,5 +11,6 @@
   "beroenden": "Bygger vidare på Codex aktiveringsspärr (#1582, mergad 2026-12-19): matchar() och Bindning behålls, den hårdkodat obundna vägen ersätts av ägarens testlägesbeslut. Codex reservation codex-stripe-aktiveringssparr-20261214 står kvar som oppen trots merge.",
   "kraver_tobias": "Drift: Tobias ja 2026-12-23 09:12 UTC (granskad, gröna prov, bara testläge). Ägarbeslutet för testläge trycker han själv i Beslut.",
   "gren": "claude/stripe-testlage-505",
-  "lage": "Byggd och provad lokalt; PR och granskning pågår."
+  "lage": "PR #1747; fristående granskning och CI pågår.",
+  "pr": 1747
 }
