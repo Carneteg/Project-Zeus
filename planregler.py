@@ -106,12 +106,6 @@ def kostnad_block(rader):
             "för att rymmas i förslagets kostnad. Återge inte snittkostnaderna i svaret: det skrivs ut i en publik logg.")
 
 
-def utan_kostnad(goal):
-    """Målet för utskrift: Actions-loggarna är publika, så kostnadsunderlaget skrivs aldrig ut."""
-    fore, rubrik, _ = goal.partition("\n\n" + KOSTNAD_RUBRIK)
-    return fore + (f"\n\n[kostnadsunderlaget visas inte, totalt {len(goal)} tecken]" if rubrik else "")
-
-
 def kostnad_hamta(client, nu=None):
     """Byggordrarna som underlaget räknas på."""
     fran = (nu or datetime.now(timezone.utc)) - timedelta(days=KOSTNAD_DAGAR)
