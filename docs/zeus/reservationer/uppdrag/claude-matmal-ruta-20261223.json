@@ -1,0 +1,16 @@
+{
+  "id": "claude-matmal-ruta-20261223",
+  "vad": "Rutan Mål och mätkontrakt i Kommandobryggans Styrning anropar den befintliga funktionen zeus_matmal_466 i ägarens egen session. Förifyllda förslag; inget sparas utan ägarens tryck och bekräftelse. Ingen spärr eller migration ändras.",
+  "kedjesteg": "Saknad knapp för en befintlig ägarfunktion; ingen migration, inget i G0, ingen ny grind",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "contracts/rpc/zeus_matmal_466.args.schema.json (ny), contracts/sites-access.json, tests/test_contracts.py, sites-admin/v3/src/js/52a-styrning.js, sites-admin/v3/src/js/52b-styrning-vy.js, sites-admin/v3/src/js/52c-styrning-skriv.js, sites-admin/v3/index.html, sites-admin/v3/PARITET.json, sites-admin/test-v3-styrning.cjs, docs/zeus/reservationer/uppdrag/claude-matmal-ruta-20261223.json (ny)",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, efter #1735.",
+  "beroenden": "Mergas efter #1735; ordning stäms av med #1741.",
+  "kraver_tobias": "Nej för merge om granskaren bedömer kontraktet som tekniskt. Att spara rutan gör Tobias själv.",
+  "gren": "claude/project-thread-8i9akm",
+  "lage": "Byggd och testad lokalt.",
+  "pr": null
+}
