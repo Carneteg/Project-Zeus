@@ -1118,7 +1118,13 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     # Ägarbeslutet 2026-11-28: rådet gäller bara projektvägen; självbygget (automerge=False) och importen behåller dagens regel.
     rad = granskning_rad is True and automerge is True and imp is None
     granskning = granskningsrad = None
-    read_token = tokens(github_app.BUILD_READ_PERMISSIONS)
+    try:
+        read_token = tokens(github_app.BUILD_READ_PERMISSIONS)
+    except github_app.GitHubSvaradeInte:
+        # Inget är byggt och ingen modell är anropad. "tillfälligt" matchar exekverare.tillfalliga_fel, så databasen kör
+        # om ordern själv (högst exekverare.omforsok gånger); "GitHub svarade inte" ger felsignaturen miljo. Samma fel
+        # när den färdiga koden ska publiceras körs inte om, för då byggs och betalas allt en gång till.
+        raise pb.ByggFel('GitHub svarade inte före start (tillfälligt fel)') from None
     bas_gren, privat = github(repo, read_token, request).repo_info() if imp is not None else ('main', True)
     # 240: i ett importerat repo står bara orderns mål, delen och gapsteget i det som hamnar i repot eller PR:en,
     # aldrig målprofilen, intäktsmålen eller ägarens ord (repot kan vara publikt).
