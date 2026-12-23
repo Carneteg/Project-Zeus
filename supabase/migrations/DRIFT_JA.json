@@ -1399,6 +1399,13 @@
       "kalla": "Tobias beslutskort i projekttråden 2026-12-22 22:16:29 UTC, på frågan \"Får jag installera de tre rättningarna i Zeus i kväll?\", där kortet angav 497, 499 och 501 i #1730, vars PR-text har SQL-summorna. 501 slutar skapa kortet \"Byggorder stoppad\", så att stoppvakten provar en annan modell, planerar om delen eller lämnar ett ärende hos Claude; inget tak höjs. Lägger den interna källtabellen zeus_kalla_501 (RLS på, inga API-rättigheter) och självtestet zeus_selftest_byggorder_utan_kort_501. Väntande kort av sorten blir inaktuella; inget raderas. PR #1730, head 618373b164cab597e003c428fa2b2d92830912fc, squash-merge c715d576451b6edf2a0dba27bb2d5e7c554fe99d, fristående GODKÄNN på exakt head (PR-kommentar 7963132639), grön obligatorisk CI med databaskedjan (körning 51136951000, alla delar gröna). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "fb3b1912eda1731c8bde3ced244aa9536f889dfc50776184df6a0a509085b5e7",
       "rollback_sha256": "05082756a1a0f7c31bd964a965b5ef1495850372592cba0e67075c349392cde4"
+    },
+    "505": {
+      "datum": "2026-12-23",
+      "citat": "Ja, när proven är gröna",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-23 19:40:08 UTC, på frågan \"Får rättningen 505 mergas och sättas i drift?\", där kortet angav hela SQL-summan 826b8b2d… och länkade SQL-filen. 505 beställer ett nytt produktförslag när det godkända är färdigbyggt och ägaren själv har satt ett nytt mål; inga rader ändras vid installationen. PR #1751, head 974f5476152ac7ae5e9fe8a5868a4efc1a87e693, squash-merge 703de414a3d068608ffa5581824dd70e8f063904, fristående GODKÄNN på exakt head, Codex granskning utan fynd, grön obligatorisk CI med databaskedjan (körning 51410167407). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "826b8b2dbefaed7fef5e9eecbfe3540ca780b81360fd55d00e21849080311750",
+      "rollback_sha256": "8f94a1a708decb538a706893a563471daefc6ceec3e39ef04bafbf2c6c83e495"
     }
   },
   "readback_environment_audit": {
