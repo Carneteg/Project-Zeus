@@ -140,6 +140,8 @@ begin
   return jsonb_build_object('marknad_504',pilot,'qa', v_lagt);
 end $$;
 
+revoke all on function public.zeus_roller_svep_415() from public, anon, authenticated, service_role;
+
 create function public.zeus_selftest_marknad_504()
 returns table(test text, ok boolean, detalj text) language sql set search_path = public, pg_temp as $$
   select 'svar', zeus_marknad_svar_504('{"hypotes":"Möjlig grupp","utkast":"Exempeltext","kundinitiativ":"Frivillig handling","matning":"Mått under en vecka"}')

@@ -79,6 +79,14 @@ begin
     where e.event_type='roll_vackt' and e.data#>>'{ref,typ}'='marknadsutkast_504'
       and a.goal like '[TEXTLÄGE] [KLASS:skriva] [ROLL:marknadsforare '||pid||'] %'
       and a.workspace_id=(select id from zeus_workspaces where slug='zeus') and a.budget_sek=10;
+  begin
+    update agent_tasks set created_at=now()-interval '121 minutes' where id=t;
+    assert zeus_marknad_svep_504()='hinder';
+    assert zeus_marknad_svep_504()='avslutat';
+    assert (select count(*)=1 from agent_events where event_type='marknad_svar_504' and task_id=t);
+    raise sqlstate 'P0504';
+  exception when sqlstate 'P0504' then null;
+  end;
   update agent_tasks set status='running',started_at=now() where id=t;
   update agent_tasks set status='completed',completed_at=now(),result=$s$```json
 {"hypotes":"Hushåll med timpris","utkast":"Se elpris i ditt område","kundinitiativ":"Begär bevakning","matning":"Andel externa besök under en vecka"}
