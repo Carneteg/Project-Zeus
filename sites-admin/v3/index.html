@@ -2897,6 +2897,13 @@ function lasAudit(){
  }
  return lasAuditKalla();
 }
+// Byggplanens fråga (230) lovar i databasen att Zeus väntar 7 dagar efter ett nej utan kommentar. Efter ett stoppat bygge
+// lägger Zeus då inget nytt förslag alls (367), så satsen ersätts med en som stämmer i båda fallen (Tobias 2026-12-23).
+// Bara texten på sidan byts. Alla ytor som visar vid_nej går genom den här funktionen.
+function vidNejText(v){
+ return typeof v==='string'?v.replace('Med en kommentar föreslår Zeus en ny inom ett dygn, med kommentaren som underlag; utan kommentar väntar Zeus 7 dagar.',
+  'Skriv i kommentaren vad som ska ändras, så föreslår Zeus en ny inom ett dygn. Utan kommentar är det inte säkert att det kommer någon ny plan.'):v;
+}
 // Ägarbesluten i kön med typ, status, projekt och texterna vid_ja/vid_nej (zeus_agarbeslut, bara dessa kolumner).
 // Kan de inte läsas ges en tom lista: kortet visar då inga förklaringar och ingen stanna-knapp.
 // lasAgarbeslutRaderFel säger också om läsningen misslyckades (fel), för Beslutskön som då spärrar Ja.
@@ -2904,7 +2911,7 @@ async function lasAgarbeslutRaderFel(ids){
  if(!ids.length)return {rader:[],fel:false};
  try{
   const {data,error}=await sb.from('zeus_agarbeslut').select('*').in('id',ids);
-  return error||!Array.isArray(data)?{rader:[],fel:true}:{rader:data.filter(a=>a&&typeof a==='object'),fel:false};
+  return error||!Array.isArray(data)?{rader:[],fel:true}:{rader:data.filter(a=>a&&typeof a==='object').map(a=>({...a,vid_nej:vidNejText(a.vid_nej)})),fel:false};
  }catch{return {rader:[],fel:true};}
 }
 async function lasAgarbeslutRader(ids){return (await lasAgarbeslutRaderFel(ids)).rader;}
@@ -4360,7 +4367,7 @@ function vantarBild(k,nu=Date.now(),kalla){
    const atgard=vantarKoAtgard(r,a);
    rader.push({...kl,id:'ko-'+r.id,kalla:KALLA[r.kalla]||r.kalla,niva:r.niva,projekt:r.projekt?String(r.projekt).split(':')[0]:null,
     rubrik:r.rubrik,beskrivning:text(r.beskrivning),prioritet:r.prioritet,tid:r.skapad_at,forfaller:r.forfaller_at,belopp:r.belopp_sek,
-    gor:atgard.text,ja:text(a?.vid_ja),nej:text(a?.vid_nej),lankar:atgard.lankar});
+    gor:atgard.text,ja:text(a?.vid_ja),nej:text(vidNejText(a?.vid_nej)),lankar:atgard.lankar});
   }
   for(const a of agar.values())if(typeof a.bunt==='string')koBunt.add(a.bunt);
   satt('ko',true,k.ko.data.length-avgjorda,[agarOk?'':'Ägarfrågornas Ja/Nej-texter kunde inte läsas för alla frågor; Beslutskön visar hela frågan.',
@@ -8543,7 +8550,8 @@ const STYR_V3={
  ubudget:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_uppdrag_budget.row.v1.json","title":"Vy zeus_uppdrag_budget: budget mot förbrukning per uppdrag (055)","description":"Bara läsning, bara ägaren. Bara metadata: inget mål eller resultat. budget_sek är uppdragets budget (standard uppdrag.standardbudget_sek; bara ägaren sätter en egen). forbrukat_sek är växelns faktiska kostnad (klar och fel), reserverat_sek är anrop som pågår, kvar_sek = budget − förbrukat − reserverat. Alla försök (forsok) räknas in. Växeln nekar ett anrop som skulle gå över budgeten (budget_spärr).","type":"object","required":["task_id","status","budget_sek","forbrukat_sek","reserverat_sek","kvar_sek","anrop","forsok","created_at"],"properties":{"task_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"arbetsyta":{"type":["string","null"]},"source":{"type":["string","null"]},"status":{"enum":["pending","claimed","running","waiting_approval","completed","failed","cancelled","done_test"]},"budget_sek":{"type":["number","string"]},"forbrukat_sek":{"type":["number","string"]},"reserverat_sek":{"type":["number","string"]},"kvar_sek":{"type":["number","string"]},"anrop":{"type":"integer","minimum":0},"forsok":{"type":"integer","minimum":0},"created_at":{"type":"string"},"completed_at":{"type":["string","null"]}}},
  tillagg:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/views/zeus_projektmandat_tillagg.row.v1.json","title":"Tabell zeus_projektmandat_tillagg: ägarens mandattillägg (334)","description":"Bara ägaren läser (RLS is_admin). En rad per tillägg: nya handlingar för ett projekt utöver basmandatet i zeus_projektmandat. Skrivs bara av zeus_projektmandat_tillagg_lagg (bara INSERT); raderna ändras eller tas aldrig bort. zeus_projekt_mandat_tillater läser basmandatet och tilläggen. Sites: filter project_id, order godkand_at desc.","type":"object","required":["id","project_id","mandat","kommentar","skapad_av","godkand_at"],"properties":{"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"mandat":{"type":"array","minItems":1,"items":{"enum":["publicera","organiskt","annonser","salja"]}},"kommentar":{"type":["string","null"],"maxLength":2000},"skapad_av":{"type":"string"},"godkand_at":{"type":"string","format":"date-time"}}},
  tillaggArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projektmandat_tillagg_lagg.args.v1.json","title":"RPC zeus_projektmandat_tillagg_lagg(): ägaren lägger ett mandattillägg (334)","description":"Bara ägaren (is_admin). Nya handlingar läggs till projektets mandat som en egen rad i zeus_projektmandat_tillagg, som bara tar INSERT. Basmandatet och budgeten ändras aldrig. Projektet måste ha ett basmandat, och annonser kräver att basmandatets annonsbudget är över 0 kr. Kommentaren trimmas i databasen; tom blir null. Fel kommer som zeus_spärr.","type":"object","additionalProperties":false,"required":["p_projekt","p_mandat"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_mandat":{"type":"array","minItems":1,"maxItems":4,"uniqueItems":true,"items":{"enum":["publicera","organiskt","annonser","salja"]}},"p_kommentar":{"type":["string","null"],"minLength":1,"maxLength":2000}}},
- tillaggSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projektmandat_tillagg_lagg.response.v1.json","title":"RPC zeus_projektmandat_tillagg_lagg(): svar","description":"Det sparade tillägget: radens id, projektet och handlingarna som lades till (334).","type":"object","additionalProperties":false,"required":["id","project_id","mandat"],"properties":{"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"mandat":{"type":"array","minItems":1,"items":{"enum":["publicera","organiskt","annonser","salja"]}}}}
+ tillaggSvar:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_projektmandat_tillagg_lagg.response.v1.json","title":"RPC zeus_projektmandat_tillagg_lagg(): svar","description":"Det sparade tillägget: radens id, projektet och handlingarna som lades till (334).","type":"object","additionalProperties":false,"required":["id","project_id","mandat"],"properties":{"id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"project_id":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"mandat":{"type":"array","minItems":1,"items":{"enum":["publicera","organiskt","annonser","salja"]}}}},
+ matmalArgs:{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://zeus.contracts/rpc/zeus_matmal_466.args.v1.json","title":"RPC zeus_matmal_466(): ägaren sparar projektets intäktsmodell, mål och mätkontrakt (466, K1)","description":"Bara i ägarens egen session (zeus_agarens_session). Skriver intakt_modell, primart_matt, mal och matkontrakt på projektets mandat och inget annat; spärrar och projektklass ändras inte. prov_saljs_ej krävs exakt när projektet inte är intäktsprojekt. Mått och mål trimmas i databasen och ska vara 1–200 tecken; mätkontraktet har de sju nycklarna med text på 1–300 tecken. Funktionen svarar inget (void). Fel kommer som undantag som börjar med 466:.","type":"object","additionalProperties":false,"required":["p_projekt","p_modell","p_matt","p_mal","p_kontrakt"],"properties":{"p_projekt":{"type":"string","pattern":"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},"p_modell":{"enum":["abonnemang","annons","transaktion","medlemmar_exit","prov_saljs_ej"]},"p_matt":{"type":"string","minLength":1,"maxLength":200},"p_mal":{"type":"string","minLength":1,"maxLength":200},"p_kontrakt":{"type":"object","additionalProperties":false,"required":["besok","start","anmalan","konto","aktiv","utm","kalla"],"properties":{"besok":{"type":"string","minLength":1,"maxLength":300},"start":{"type":"string","minLength":1,"maxLength":300},"anmalan":{"type":"string","minLength":1,"maxLength":300},"konto":{"type":"string","minLength":1,"maxLength":300},"aktiv":{"type":"string","minLength":1,"maxLength":300},"utm":{"type":"string","minLength":1,"maxLength":300},"kalla":{"type":"string","minLength":1,"maxLength":300}}}}}
 };
 // zeus_projektmal_satt har inget svarskontrakt; funktionen (171) svarar med projektet och det sparade målet.
 const STYR_MAL_SVAR={type:'object',required:['project_id','mal','enhet','kalla'],properties:{project_id:{type:'string'},mal:{type:['number','null']},enhet:{enum:['betalda_kop','anvandare','besokare','annat',null]},kalla:{enum:['stripe','besok',null]}}};
@@ -8565,6 +8573,21 @@ const STYR_INST_PREFIX=['granskning.','bygge.','projekt.'];
 const STYR_UPPDRAG_MAX=500,STYR_UPPDRAG_BUDGET_MAX=500;
 // De fyra handlingar ett mandattillägg får innehålla (334), i den ordning de visas och skickas.
 const STYR_TILLAGG_HANDLINGAR=['publicera','organiskt','annonser','salja'],STYR_TILLAGG_MAX=100;
+// Mål och mätkontrakt (466, K1): intäktsmodellen, måttet, målet och de sju mätpunkterna som mandatkontrollen kräver
+// före Sälja. Förslagen nedan är förifyllda så att ägaren läser och ändrar i stället för att skriva allt; inget sparas
+// utan ägarens tryck och bekräftelse. Databasen kräver prov_saljs_ej exakt när projektet inte är intäktsprojekt.
+const STYR_MATMAL_MODELL={abonnemang:'Abonnemang (återkommande betalning)',transaktion:'Engångsköp',annons:'Annonser',medlemmar_exit:'Medlemmar eller försäljning av tjänsten',prov_saljs_ej:'Prov, säljs inte'};
+const STYR_MATMAL_FORSLAG={matt:'Avstämda köp i Stripe',mal:'Ett köp går igenom i Stripes testläge'};
+// Mätpunkterna i den ordning databasen (466) och importmallen räknar upp dem, med en förklaring och ett förslag var.
+const STYR_MATMAL_PUNKTER=[
+ ['besok','Besök','Hur ett besök räknas.','Besöksräknaren på sajten räknar en sidvisning per sida och besök. Zeus egna prov och robotar räknas inte.'],
+ ['start','Start','Vad som räknas som att en kund börjar köpa.','Ett klick på köpknappen som öppnar Stripes kassa.'],
+ ['anmalan','Anmälan','Vad kunden lämnar när hen anmäler sig.','E-postadress, som kunden anger i Stripes kassa.'],
+ ['konto','Konto','Om kunden får ett konto och var det finns.','Inget eget konto. Kunden finns som kund i Stripe.'],
+ ['aktiv','Aktiv kund','När en kund räknas som aktiv.','En kund med betalt abonnemang enligt Stripes händelse till Zeus. Uppsagd eller återbetald kund räknas inte.'],
+ ['utm','Kampanjmärkning (utm)','Hur kampanjlänkar märks.','Kampanjlänkar märks med utm_source, utm_medium och utm_campaign. Utan märkning räknas besöket som direkt.'],
+ ['kalla','Källa','Var siffrorna läses och vad som inte räknas.','Köp läses ur Stripes händelser till Zeus. Köp i testläge räknas som prov, aldrig som intäkt.']
+];
 const styrUuid=v=>typeof v==='string'&&PF_UUID.test(v);
 
 // ---- lokal formprövning där kontrakt saknas (agent_tasks, zeus_byggplan_lage) ----
@@ -9002,6 +9025,29 @@ function styrTillaggHtml(d){
   +'<label>Kommentar (valfri, högst 2 000 tecken)<textarea name="kommentar" maxlength="2000" rows="2"></textarea></label>'
   +'<div class="rad"><button type="submit" class="primar"'+styrAv()+'>Lägg till mandat</button></div></form></details></section>';
 }
+// Mål och mätkontrakt (466, K1). Sites läser inte projektmandatet direkt, så sparade värden visas inte här;
+// rutan visar förslag som ägaren kan ändra. Ett okänt projekt ger ingen knapp.
+function styrMatmalHtml(d){
+ const p=d.projekt.data;
+ if(!p||!styrUuid(p.id))return '';
+ const klass=typeof p.projektklass==='string'?p.projektklass:null;
+ const intakt=klass==='intakt';
+ const modell=intakt?'abonnemang':'prov_saljs_ej';
+ const val=Object.entries(STYR_MATMAL_MODELL).map(([k,t])=>'<option value="'+k+'"'+(k===modell?' selected':'')+'>'+esc(t)+'</option>').join('');
+ const klassText=klass===null?'Projektets klass är okänd. Databasen prövar modellen när du sparar.'
+  :intakt?'Projektet är ett intäktsprojekt. Välj hur det tar betalt; "Prov, säljs inte" nekas.'
+  :'Projektet är inte ett intäktsprojekt ännu, så bara "Prov, säljs inte" godtas. Sälja kräver att projektet först blir intäktsprojekt.';
+ return '<section class="kort" id="styrMatmal"><h2>Mål och mätkontrakt</h2>'
+  +'<p class="dampad">Zeus får sälja först när projektet har en intäktsmodell, ett mått, ett mål och ett mätkontrakt. Fälten nedan är förslag. Läs och ändra, och spara bara om du håller med. Det som redan är sparat visas inte här; att spara skriver över det.</p>'
+  +'<p class="styr-not" role="status">'+esc(klassText)+'</p>'
+  +'<details data-styr-details="matmal"><summary>Fyll i mål och mätkontrakt</summary><form class="formular styr-form" data-styr-form="matmal" data-styr-projekt="'+esc(p.id)+'">'
+  +'<label>Hur projektet tar betalt<select name="modell">'+val+'</select></label>'
+  +'<label>Vad som mäts (högst 200 tecken)<input name="matt" maxlength="200" value="'+esc(STYR_MATMAL_FORSLAG.matt)+'"></label>'
+  +'<label>Målet (högst 200 tecken)<input name="mal" maxlength="200" value="'+esc(STYR_MATMAL_FORSLAG.mal)+'"></label>'
+  +'<h3>Mätkontrakt</h3>'
+  +STYR_MATMAL_PUNKTER.map(([k,namn,fraga,forslag])=>'<label>'+esc(namn)+' <span class="dampad">'+esc(fraga)+'</span><textarea name="k_'+k+'" maxlength="300" rows="2">'+esc(forslag)+'</textarea></label>').join('')
+  +'<div class="rad"><button type="submit" class="primar"'+styrAv()+'>Spara mål och mätkontrakt</button></div></form></details></section>';
+}
 function styrInstHtml(d){
  if(d.inst.fel)return styrOkand('Projektinställningar',d.inst.fel,'styrInst');
  return '<section class="kort" id="styrInst"><details><summary>Projektinställningar ('+d.inst.data.length+')</summary><p class="dampad">Granskning, bygge och projektuppdrag. De gäller alla projekt och visas här bara; de ändras och loggas under <a href="#zeus/installningar">Zeus · Inställningar</a>.</p>'
@@ -9012,7 +9058,7 @@ function styrInstHtml(d){
 function ritaStyrning(d){
  const h=styrHuvud(d);
  if(d.projekt.fel||!d.projekt.data)return h;
- return h+styrMalHtml(d)+'<section id="styrFasgrind"></section><section class="kort" id="styrTidslinje"></section>'+styrForloppHtml(d)+styrFastnadeHtml(d)+styrUppdragBudgetHtml(d)+styrPlanHtml(d)+styrStegHtml(d)+styrKravHtml(d)+styrMandatHtml(d)+styrTillaggHtml(d)+styrInstHtml(d);
+ return h+styrMalHtml(d)+'<section id="styrFasgrind"></section><section class="kort" id="styrTidslinje"></section>'+styrForloppHtml(d)+styrFastnadeHtml(d)+styrUppdragBudgetHtml(d)+styrPlanHtml(d)+styrStegHtml(d)+styrKravHtml(d)+styrMandatHtml(d)+styrTillaggHtml(d)+styrMatmalHtml(d)+styrInstHtml(d);
 }
 // Fasgrinden och tidslinjen byggs av andra delar (53, 53b); sektionerna ritas av dem när funktionerna finns.
 async function styrRita(){
@@ -9054,13 +9100,14 @@ const styrVisasFor=pid=>(!aktuellRutt||aktuellRutt.id==='projekt/styrning')&&(!v
 const styrSteg=id=>styrData?.steg?.data?.find(s=>s.steg_id===id)||null;
 // Ett anrop utan bekräftelsefråga. Returnerar {data} när svaret är bekräftat, {sparr} vid databasens spärr.
 // Kastar när svaret inte kan bekräftas.
-async function styrAnrop(rpc,args,svar){
+async function styrAnrop(rpc,args,svar,nekad){
  const r=await sb.rpc(rpc,args);
  if(styrSparr(r.error))return {sparr:styrSparrText(r.error)};
+ if(r.error&&nekad){const t=nekad(r.error);if(t)return {sparr:t};}
  if(r.error||!svar(r.data))throw new Error('obekräftat');
  return {data:r.data};
 }
-async function styrSkriv({rpc,args,argsSchema,svarSchema,kontroll,fraga,klart}){
+async function styrSkriv({rpc,args,argsSchema,svarSchema,kontroll,fraga,klart,nekad}){
  const pid=styrVisat();
  if(!pid||!utvGiltig(argsSchema,args)||args.p_projekt!==undefined&&args.p_projekt!==pid)return false;
  if(!confirm(fraga))return false;
@@ -9070,7 +9117,7 @@ async function styrSkriv({rpc,args,argsSchema,svarSchema,kontroll,fraga,klart}){
  // bara som en toast; den vyn ritas om med sina egna data. Ett obekräftat svar låser ändå alla vyer.
  const besked=(t,ocksaToast)=>{if(styrVisasFor(pid)){styrMeddela(t);if(ocksaToast)toast(t);}else toast(t);};
  try{
-  const r=await styrAnrop(rpc,args,d=>schemaCheck(svarSchema,d)&&kontroll(d));
+  const r=await styrAnrop(rpc,args,d=>schemaCheck(svarSchema,d)&&kontroll(d),nekad);
   if(r.sparr){besked(r.sparr,false);return false;}
   besked(typeof klart==='function'?klart(r.data):klart,true);ok=true;return true;
  }catch{styrOsaker=true;besked(STYR_OBEKRAFTAT,false);if(!styrVisasFor(pid))styrMeddelande=STYR_OBEKRAFTAT;return false;}
@@ -9162,6 +9209,30 @@ async function styrTillagg(form){
   kontroll:d=>d.project_id===pid&&d.mandat.length===mandat.length&&d.mandat.every((h,i)=>h===mandat[i]),
   fraga:'Ge '+(styrData.projekt.data.name||'projektet')+' mandat att: '+namn+'?\nTillägget sparas som ett eget beslut och kan inte ändras eller tas bort. Basmandatet och budgeten ändras inte.'+(kommentar?'\nKommentar: '+kommentar:''),
   klart:'Mandatet är tillagt: '+namn+'.'});
+}
+// ---- mål och mätkontrakt (466, K1) ----
+// Ägarens knapp: sparar intäktsmodell, mått, mål och de sju mätpunkterna för det visade projektet med
+// zeus_matmal_466. Inget skickas utan bekräftelse. Funktionen svarar inget (void), så bara ett svar utan fel och
+// utan data räknas. Databasens nej börjar med "466:" och visas som det är, utan att låsa vyn.
+const STYR_MATMAL_SVAR={type:'null'};
+const styrMatmalNekad=e=>{const d=String(e?.message||'').split('466:');const t=d.slice(1).join('466:').trim().slice(0,300);return d.length>1&&t?'Databasen nekade: '+t:null;};
+async function styrMatmal(form){
+ const pid=styrVisat();
+ if(!pid)return false;
+ if(form.dataset?.styrProjekt!==pid){styrMeddela('Formuläret hör till ett annat projekt. Ladda om sidan och försök igen.');return false;}
+ const kontrakt=Object.fromEntries(STYR_MATMAL_PUNKTER.map(([k])=>[k,styrVarde(form,'k_'+k)]));
+ const args={p_projekt:pid,p_modell:styrVarde(form,'modell'),p_matt:styrVarde(form,'matt'),p_mal:styrVarde(form,'mal'),p_kontrakt:kontrakt};
+ if(!utvGiltig(STYR_V3.matmalArgs,args)){
+  const tom=STYR_MATMAL_PUNKTER.filter(([k])=>!kontrakt[k]).map(([,n])=>n);
+  styrMeddela(!Object.hasOwn(STYR_MATMAL_MODELL,args.p_modell)?'Välj hur projektet tar betalt.'
+   :!args.p_matt||!args.p_mal?'Fyll i både vad som mäts och målet (högst 200 tecken).'
+   :tom.length?'Fyll i alla mätpunkter. Tomma: '+tom.join(', ')+'.':'Mått och mål får vara högst 200 tecken och varje mätpunkt högst 300.');
+  return false;
+ }
+ const namn=styrData.projekt.data.name||'projektet';
+ return styrSkriv({rpc:'zeus_matmal_466',args,argsSchema:STYR_V3.matmalArgs,svarSchema:STYR_MATMAL_SVAR,kontroll:()=>true,nekad:styrMatmalNekad,
+  fraga:'Spara mål och mätkontrakt för '+namn+'?\nHur projektet tar betalt: '+STYR_MATMAL_MODELL[args.p_modell]+'\nVad som mäts: '+args.p_matt+'\nMålet: '+args.p_mal+'\nDet som redan är sparat skrivs över. Inga spärrar eller budgetar ändras.',
+  klart:'Mål och mätkontrakt är sparade för '+namn+'.'});
 }
 // ---- fastnade uppdrag: Kör igen och höj uppdragets budget (24, 05) ----
 function styrFastnat(id){
@@ -9304,6 +9375,7 @@ async function styrFormular(form){
  if(typ==='scope')return styrScope(form);
  if(typ==='krav')return styrKrav(form);
  if(typ==='tillagg')return styrTillagg(form);
+ if(typ==='matmal')return styrMatmal(form);
  if(typ==='ubudget')return styrUppdragBudget(form);
  if(typ==='plansparr')return styrPlanSparra(form);
  if(['besluta','anta','komplettera','kvittera','verifiera','koppla'].includes(typ))return styrStegSkriv(form);
@@ -9810,7 +9882,7 @@ function tlDetaljHtml(s){
  // Tobias 2026-11-03: en fråga som väntar besvaras i Beslutskön, inte här; säg vad ja och nej betyder och länka dit.
  if(s.typ==='agarbeslut'&&s.beslut?.status==='vantar'){
   const alt=s.alternativ||{};
-  h+='<div class="tl-svara">'+(alt.vid_ja?'<p><b>Ja betyder:</b> '+esc(tlKort(alt.vid_ja,200))+'</p>':'')+(alt.vid_nej?'<p><b>Nej betyder:</b> '+esc(tlKort(alt.vid_nej,200))+'</p>':'')
+  h+='<div class="tl-svara">'+(alt.vid_ja?'<p><b>Ja betyder:</b> '+esc(tlKort(alt.vid_ja,200))+'</p>':'')+(alt.vid_nej?'<p><b>Nej betyder:</b> '+esc(tlKort(vidNejText(alt.vid_nej),200))+'</p>':'')
    +'<p><a href="#beslut">Svara i beslutskön →</a></p></div>';
  }
  return h+'<details class="fas-details tl-allt"><summary>Visa hela underlaget</summary><div class="tl-falten">'+TL_FALT.map(([k,t])=>'<section class="tl-falt"><h4>'+t+'</h4>'+tlVarde(k,s[k],0)+'</section>').join('')
@@ -17074,7 +17146,7 @@ function agarBeslutHtml(pid,id,extra){
  return ram+'<h2>'+esc(r.rubrik)+'</h2>'+agarFarskhetHtml(extra,agarSenasteTider(null,extra,historik))
   +'<dl class="agar-uppgifter">'+agarFalt('Beslutsläge',AGAR_BESLUT_STATUS[r.status])
   +agarFalt('Motivering',r.forklaring)+agarFalt('Rekommendation',r.rekommendation)
-  +agarFalt('Alternativ',agarAlternativText(r.alternativ))+agarFalt('Vid ja',r.vid_ja)+agarFalt('Vid nej',r.vid_nej)
+  +agarFalt('Alternativ',agarAlternativText(r.alternativ))+agarFalt('Vid ja',r.vid_ja)+agarFalt('Vid nej',vidNejText(r.vid_nej))
   +agarFalt('Oenighet',null)
   +agarFalt('Risk',r.risk)+agarFalt('Faktiskt beslut',svar)
   +agarFalt(agarkrav?'Vem behöver svara':'Sparad svarare',agarkrav?'Ägaren':svarare)

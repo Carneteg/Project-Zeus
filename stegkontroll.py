@@ -18,6 +18,8 @@ import re
 import subprocess
 from pathlib import Path
 
+import safety_v2
+
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 
 
@@ -68,7 +70,7 @@ class Stegkontroll:
         except Exception as e:
             if "zeus_spärr" in str(e):
                 raise StegSparr(f"steget {steg} återupptas inte: {str(e)[:200]}") from None
-            print(f"[warn] verifierat steg {steg} kunde inte läsas; steget körs: {e}")
+            print(f"[warn] verifierat steg {steg} kunde inte läsas; steget körs: {safety_v2.fel_for_stdout(e)}")
             return None
         if isinstance(res, dict):
             self.ateranvanda.append(steg)
@@ -85,5 +87,5 @@ class Stegkontroll:
                 "p_input_hash": indata_hash(indata), "p_resultat": resultat}).execute()).data or {}
             return bool(res.get("sparad"))
         except Exception as e:
-            print(f"[warn] verifierat steg {steg} kunde inte sparas: {e}")
+            print(f"[warn] verifierat steg {steg} kunde inte sparas: {safety_v2.fel_for_stdout(e)}")
             return False

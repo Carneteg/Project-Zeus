@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import time
+import traceback
 from supabase import create_client
 
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
@@ -95,4 +96,10 @@ def main():
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        exit_code = main()
+    except Exception as exc:
+        # The job log is public: an uncaught error shows code lines and its type, never the database's message.
+        print("".join(traceback.format_tb(exc.__traceback__)) + type(exc).__name__, file=sys.stderr)
+        exit_code = 1
+    raise SystemExit(exit_code)

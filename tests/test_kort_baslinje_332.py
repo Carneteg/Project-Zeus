@@ -46,7 +46,7 @@ class KortBaslinje(unittest.TestCase):
         self.assertNotIn(report,out.getvalue())
         self.assertNotIn('HEMLIG_REPO_332',out.getvalue())
         self.assertIn('totalt',out.getvalue())
-        self.assertEqual(agent._goal_for_stdout('vanligt uppdrag'),'vanligt uppdrag')
+        self.assertEqual(agent._goal_for_stdout('vanligt uppdrag'),'[totalt 15 tecken]')
 
     def test_rollback_ar_publicerbar_utan_att_vidga_nyckelgrinden(self):
         import importlib.util
