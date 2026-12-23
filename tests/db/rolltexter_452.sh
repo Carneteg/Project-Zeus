@@ -283,3 +283,6 @@ python3 "$DIR/forslag_underlag_494.py" "$BASE"
 
 # 495: meningen om databasens gränser i rollpaketet efter 494 (och 486).
 python3 "$DIR/forslag_granser_495.py" "$BASE"
+
+# 505: nytt förslag före nästa plan när det godkända är färdigbyggt och ägaren har satt ett nytt mål.
+python3 "$DIR/nytt_forslag_505.py" "$BASE"

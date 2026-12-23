@@ -44,6 +44,10 @@ do $$ begin raise exception '485: återställningen stoppade inte fast en senare
 select to_regprocedure('public.zeus_selftest_forslag_estimat_493()') is not null as med_493 \gset
 select to_regprocedure('public.zeus_selftest_forslag_underlag_494()') is not null as med_494 \gset
 select to_regprocedure('public.zeus_selftest_forslag_granser_495()') is not null as med_495 \gset
+select to_regprocedure('public.zeus_selftest_nytt_forslag_505()') is not null as med_505 \gset
+\if :med_505
+\ir ../../supabase/rollback/505_nytt_forslag_efter_byggt.sql
+\endif
 \if :med_495
 \ir ../../supabase/rollback/495_forslag_granser.sql
 \endif
@@ -58,7 +62,7 @@ do $$
 begin
   if exists(select from zeus_kalla_485 k
              where md5(pg_get_functiondef(('public.' || k.fn)::regprocedure)) <> k.efter) then
-    raise exception '485: en annan senare migration än 486, 493, 494 och 495 äger en av 485:s funktioner; rätta provet';
+    raise exception '485: en annan senare migration än 486, 493, 494, 495 och 505 äger en av 485:s funktioner; rätta provet';
   end if;
 end $$;
 \endif
@@ -114,6 +118,15 @@ begin
     raise exception '485: 495 gick inte att installera igen efter varvet';
   end if;
 end $$;
+\if :med_505
+\ir ../../supabase/migrations/505_nytt_forslag_efter_byggt.sql
+do $$
+begin
+  if (select count(*) from zeus_selftest_nytt_forslag_505() where ok) <> 6 then
+    raise exception '485: 505 gick inte att installera igen efter varvet';
+  end if;
+end $$;
+\endif
 \endif
 \endif
 \endif
