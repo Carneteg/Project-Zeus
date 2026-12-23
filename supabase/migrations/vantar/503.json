@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Kräver 334 och 466. Ger självtestet zeus_selftest_mandat_tillagg_334 den klass, det mätmål och det mätkontrakt som 466 kräver för salja och organiskt (rött i nattpasset sedan 2026-12-18). Bara fixturerna ändras: inga kontroller, spärrar, regler eller verksamhetsrader. Godtar bara källan md5 099f3f013e8f4cd27e71d31149f304f5 (läst i drift 2026-12-23). Självtest 10/10 efter installation. Återställ i en transaktion med supabase/rollback/503_provfixturer_matkontrakt.sql. Kvar före drift: inkoppling i CI-kedjan (efter #1731), exakt-head-granskning, grön CI och Tobias drift-ja."
+}
