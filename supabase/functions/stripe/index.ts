@@ -1,12 +1,13 @@
 // Stripe (083): produkt, pris i SEK och betallänk för ett projekt med
 // mandatet salja, och webhooken första gången. Anropas av exekveraren
 // (service_role). Webhookens hemlighet går direkt till Vault via databasen.
-import { type Bindning, matchar } from "./aktiveringssparr.ts";
-import { callerRole } from "../nyckelkontroll/kontroll.ts";
+import { type Bindning, kontoHint, matchar, miljoForNyckel, TESTLAGE_KATEGORI, testlageBeslut } from "./aktiveringssparr.ts";
+import { arExekveraren } from "../_shared/exekverare.ts";
 import { HANDELSER_TEXT, handelserForm, intervallOk, lankForm, prisForm, prisOk, produktForm, STRIPE_BAS, webhookForm } from "../_shared/stripe.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const SECRET_KEYS = Deno.env.get("SUPABASE_SECRET_KEYS") ?? null;
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -21,6 +22,25 @@ async function rpc(name: string, args: Record<string, unknown>): Promise<unknown
   return text ? JSON.parse(text) : null;
 }
 
+async function rad(path: string): Promise<Record<string, unknown> | null> {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, Accept: "application/json" },
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(text.slice(0, 300));
+  const rows = text ? JSON.parse(text) : [];
+  return Array.isArray(rows) && rows.length ? rows[0] as Record<string, unknown> : null;
+}
+
+/** Ägarens senaste Ja för testläge i projektet, bundet till Zeus enda sandlådekonto. */
+async function testlage(projekt: string): Promise<Bindning | null> {
+  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(String(projekt))) return null;
+  const kort = await rad(`zeus_agarbeslut?select=project_id,status,detaljer&kategori=eq.${TESTLAGE_KATEGORI}` +
+    `&project_id=eq.${projekt}&status=eq.ja&order=besvarad_at.desc&limit=1`);
+  const konto = await rad("board_stripe_accounts?select=account_id,mode,active,sales_paused&mode=eq.sandbox&active=is.true&limit=1");
+  return testlageBeslut(projekt, kort, konto);
+}
+
 async function stripe(key: string, path: string, body: string): Promise<Record<string, unknown>> {
   const res = await fetch(`${STRIPE_BAS}${path}`, {
     method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/x-www-form-urlencoded" }, body,
@@ -31,9 +51,18 @@ async function stripe(key: string, path: string, body: string): Promise<Record<s
   return data;
 }
 
+async function stripeKonto(key: string): Promise<string | null> {
+  const res = await fetch(`${STRIPE_BAS}/account`, {
+    headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20_000),
+  });
+  const data = await res.json().catch(() => ({})) as Record<string, unknown>;
+  if (!res.ok) throw new Error(`Stripe ${res.status}`);
+  return typeof data.id === "string" ? data.id : null;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json(405, { fel: "bara POST" });
-  if (callerRole(req.headers.get("Authorization")) !== "service_role") return json(401, { fel: "bara exekveraren skapar betallänkar" });
+  if (!arExekveraren(req.headers.get("Authorization"), req.headers.get("apikey"), SECRET_KEYS, SERVICE_KEY)) return json(401, { fel: "bara exekveraren skapar betallänkar" });
   let b: { task_id?: string; namn?: string; pris_sek?: number; beskrivning?: string; intervall?: unknown };
   try { b = await req.json(); } catch { return json(400, { fel: "inte JSON" }); }
   const pris = Number(b.pris_sek);
@@ -44,17 +73,26 @@ Deno.serve(async (req: Request) => {
   if (!intervallOk(intervall)) return json(400, { fel: "intervall ska vara engang eller manad" });
   try {
     const l = await rpc("zeus_stripe_lage_for", { p_task: b.task_id }) as
-      { projekt_id: string; aktiveringsbeslut?: Bindning; webhook: string | null; webhook_handelser: string | null };
-    // 089 ger inget separat aktiveringsbeslut. Den gemensamma vägen kan inte
-    // bestyrka en projektbunden anslutning. Den är därför alltid obunden.
-    // Ingen konfiguration eller uppgift från klienten får öppna den.
-    const verifieradVag: Bindning | null = null;
-    if (!matchar(l?.projekt_id, l?.aktiveringsbeslut, verifieradVag)) {
-      return json(403, { fel: "Betalningsaktivering saknar verifierad projekt-, konto- och miljöbindning." });
+      { projekt_id: string; webhook: string | null; webhook_handelser: string | null };
+    // 089 ger inget aktiveringsbeslut. Det enda som öppnar vägen är ägarens Ja
+    // på kortet för testläge (aktiveringssparr.ts), bundet till projekt, konto
+    // och sandlåda. Ingen uppgift från klienten räknas. Utan beslut nekas allt
+    // innan nyckeln läses.
+    const beslut = await testlage(l?.projekt_id);
+    if (!beslut) {
+      return json(403, { fel: "Betalningsaktivering saknar ägarens beslut om testläge för projektet och kontot." });
     }
     let key: string;
     try { key = await rpc("zeus_edge_read_secret", { p_workspace: "zeus", p_kind: "stripe" }) as string; }
     catch { return json(409, { fel: "ingen aktiv Stripe-nyckel på nyckelsidan" }); }
+    // Skarpt läge är stängt: en nyckel som inte är en testnyckel når aldrig Stripe.
+    const miljo = miljoForNyckel(key);
+    if (miljo !== "sandbox") return json(403, { fel: "Bara testläge är öppet; den aktiva Stripe-nyckeln är inte en testnyckel." });
+    const konto = await stripeKonto(key);
+    const verifieradVag: Bindning | null = konto ? { projekt_id: l.projekt_id, konto_id: konto, miljo } : null;
+    if (!matchar(l.projekt_id, beslut, verifieradVag)) {
+      return json(403, { fel: `Testnyckeln hör till ett annat Stripe-konto (…${kontoHint(konto)}) än beslutet (…${kontoHint(beslut.konto_id)}).` });
+    }
     if (!l.webhook) {
       const w = await stripe(key, "/webhook_endpoints", webhookForm(`${SUPABASE_URL}/functions/v1/stripe-webhook`));
       await rpc("zeus_stripe_webhook_registrera", { p_endpoint: w.id, p_hemlighet: w.secret });
