@@ -12,5 +12,5 @@
   "kraver_tobias": "Drift-ja bundet till sha256.",
   "gren": "claude/project-thread-kuy9b9",
   "pr": 1751,
-  "lage": "Migration 505 är skriven och provad lokalt mot driftens källor. Granskning och CI återstår. Inget är ändrat i drift."
+  "lage": "Mergad i #1751 och i drift 2026-12-23 20:59 UTC (körning 51436609812, självtest 6/6, advisors oförändrade). Kvar: Tobias sparar en ny målbeskrivning och Zeus beställer ett nytt förslag."
 }
