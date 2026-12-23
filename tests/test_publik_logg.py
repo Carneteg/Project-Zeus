@@ -99,6 +99,8 @@ class Kallkoden(unittest.TestCase):
                 return
         if isinstance(nod, ast.Name):
             yield nod.id
+        if isinstance(nod, ast.Subscript) and isinstance(nod.slice, ast.Constant):
+            yield nod.slice.value
         # result.get("blocked") väljer bara mellan fasta ord
         for barn in ([nod.body, nod.orelse] if isinstance(nod, ast.IfExp) else ast.iter_child_nodes(nod)):
             yield from self.namn(barn)
@@ -121,7 +123,8 @@ class Kallkoden(unittest.TestCase):
 
     def test_kontrollen_faller_for_kanda_lackor(self):
         for rad in ('print("TASK FAILED:", e)', 'print(f"x: {str(e)[:200]}")', 'print(f"  WAITING ({reason})")',
-                    'print(args["summary"])', 'print("AGENT:", text)', 'sys.stderr.write(str(e))'):
+                    'print(args["summary"])', 'print("AGENT:", text)', 'sys.stderr.write(str(e))',
+                    'print("Publicering: " + svar["text"])'):
             kalla = f"try:\n    pass\nexcept Exception as e:\n    {rad}\n"
             self.assertEqual(len(list(self.lackor(kalla))), 1, rad)
 
