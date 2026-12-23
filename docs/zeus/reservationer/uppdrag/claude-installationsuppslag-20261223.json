@@ -7,10 +7,10 @@
   "reserv": "codex",
   "status": "pagar",
   "skrivomrade": "cloud/github_app.py, cloud/test_github_app.py, cloud/test_projektimport.py, docs/zeus/reservationer/uppdrag/claude-installationsuppslag-20261223.json (ny), docs/zeus/overlamning/claude-installationsuppslag-20261223.md (ny)",
-  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI.",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head, grön CI och Tobias ja.",
   "beroenden": "Inga.",
-  "kraver_tobias": "Nej.",
+  "kraver_tobias": "Ja: cloud/github_app.py står på C-listan (AUTONOMI.md), så Tobias beslutar om merge av exakt head.",
   "gren": "claude/project-thread-w0tf4p",
-  "lage": "Byggd 2026-12-23, väntar på granskning. Mergas inte utan klartecken från koordinatorn.",
-  "pr": null
+  "lage": "PR #1740. Väntar på fristående granskning, grön CI och Tobias mergebeslut.",
+  "pr": 1740
 }

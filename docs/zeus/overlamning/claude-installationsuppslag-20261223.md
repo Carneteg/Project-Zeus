@@ -10,5 +10,5 @@ steget vid nästa körning.
 Avgränsning: bara läsningen görs om, högst fyra försök. POST som utfärdar nyckeln görs inte om, eftersom ett tappat svar
 kan lämna en giltig nyckel som ingen kan återkalla.
 
-Återstår: fristående granskning, grön CI och merge. Felet som blir kvar efter fyra försök heter fortfarande
+Återstår: fristående granskning, grön CI och Tobias mergebeslut (`cloud/github_app.py` står på C-listan). Felet som blir kvar efter fyra försök heter fortfarande
 `installation` och hamnar i felkön som förut.
