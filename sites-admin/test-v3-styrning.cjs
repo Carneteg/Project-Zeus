@@ -514,6 +514,58 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     await sida.ctx.vy(P);
     assert(sektion(sida.h(), 'styrPlan').includes('role="alert"') && !sida.h().includes('Spärrade planen'), 'okänd planstatus visas aldrig');
   }
+  // 466 K1: Mål och mätkontrakt. Förifyllda förslag, inget sparas utan tryck och bekräftelse, void-svar räknas,
+  // databasens nej (466:) visas utan att låsa vyn, och argumenten följer kontraktet.
+  {
+    const PUNKTER = ['besok', 'start', 'anmalan', 'konto', 'aktiv', 'utm', 'kalla'];
+    const intakt = () => { const d = bas(); d.board_projects[0].projektklass = 'intakt'; return d; };
+    const mm = (falt, projekt = P) => form('matmal', falt, { styrProjekt: projekt });
+    const fyllt = (x = {}) => ({ modell: 'abonnemang', matt: '  Avstämda köp  ', mal: 'Ett köp i testläge', ...Object.fromEntries(PUNKTER.map((k) => ['k_' + k, ' Punkt ' + k + ' '])), ...x });
+    let sida = setup(intakt(), { rpcSvar: { zeus_matmal_466: { data: null, error: null } } });
+    await sida.ctx.vy(P);
+    let mk = sektion(sida.h(), 'styrMatmal');
+    assert(mk.includes('<h2>Mål och mätkontrakt</h2>') && mk.includes('data-styr-form="matmal" data-styr-projekt="' + P + '"'), 'rutan finns och bär projektet');
+    assert(mk.includes('<option value="abonnemang" selected>') && mk.includes('Projektet är ett intäktsprojekt'), 'intäktsprojekt: abonnemang föreslås');
+    for (const k of PUNKTER) assert(new RegExp('name="k_' + k + '" maxlength="300" rows="2">[^<]+</textarea>').test(mk), k + ' är förifylld');
+    assert(mk.includes('value="Avstämda köp i Stripe"') && mk.includes('value="Ett köp går igenom i Stripes testläge"'), 'mått och mål är förifyllda');
+    assert(!sida.anrop.some((x) => x[0] === 'zeus_matmal_466'), 'inget sparas när rutan visas');
+    // Formulär för ett annat projekt, tomma fält och okänd modell skickas aldrig.
+    assert.equal(await sida.ctx.form(mm(fyllt(), Q)), false);
+    assert(!sida.anrop.length && !sida.fragor.length && sida.ctx.lage().meddelande.includes('annat projekt'), 'fel projekt: inget anrop');
+    assert.equal(await sida.ctx.form(mm(fyllt({ k_utm: '   ', k_kalla: '' }))), false);
+    assert(!sida.anrop.length && !sida.fragor.length && sida.ctx.lage().meddelande === 'Fyll i alla mätpunkter. Tomma: Kampanjmärkning (utm), Källa.', 'tomma mätpunkter: inget anrop, namnges');
+    assert.equal(await sida.ctx.form(mm(fyllt({ modell: 'gratis' }))), false);
+    assert(!sida.anrop.length && sida.ctx.lage().meddelande === 'Välj hur projektet tar betalt.', 'okänd modell skickas inte');
+    assert.equal(await sida.ctx.form(mm(fyllt({ mal: 'x'.repeat(201) }))), false);
+    assert(!sida.anrop.length && !sida.fragor.length, 'för långt mål skickas inte');
+    // Nej i bekräftelsen stoppar anropet.
+    let nej = setup(intakt(), { confirmSvar: false }); await nej.ctx.vy(P);
+    assert.equal(await nej.ctx.form(mm(fyllt())), false); assert.equal(nej.anrop.length, 0, 'nej i bekräftelsen stoppar anropet');
+    // Lyckad skrivning: trimmade argument, bekräftelse med klartext, void-svar räknas och vyn läses om.
+    assert.equal(await sida.ctx.form(mm(fyllt())), true);
+    assert.deepEqual(sida.anrop.pop(), ['zeus_matmal_466', { p_projekt: P, p_modell: 'abonnemang', p_matt: 'Avstämda köp', p_mal: 'Ett köp i testläge', p_kontrakt: Object.fromEntries(PUNKTER.map((k) => [k, 'Punkt ' + k])) }], 'rätt RPC och trimmade args');
+    const fr = sida.fragor.pop();
+    assert(fr.includes('Spara mål och mätkontrakt för Alfa <bygge>?') && fr.includes('Abonnemang (återkommande betalning)') && fr.includes('skrivs över') && fr.includes('Inga spärrar eller budgetar ändras'), 'bekräftelse i klartext');
+    assert(sida.ctx.lage().meddelande === 'Mål och mätkontrakt är sparade för Alfa <bygge>.' && !sida.ctx.lage().osaker, 'void-svaret räknas som klart');
+    // Ett oväntat svar (data i stället för void) låser vyn som andra obekräftade svar.
+    let konst = setup(intakt(), { rpcSvar: { zeus_matmal_466: { data: { ok: true }, error: null } } }); await konst.ctx.vy(P);
+    assert.equal(await konst.ctx.form(mm(fyllt())), false);
+    assert(konst.ctx.lage().osaker, 'ett oväntat svar låser nya försök');
+    // Prov-projekt: bara prov_saljs_ej föreslås, och databasens nej visas ordagrant utan att låsa.
+    const provData = bas(); provData.board_projects[0].projektklass = 'prov';
+    let prov = setup(provData, { rpcSvar: { zeus_matmal_466: { data: null, error: { message: '466: fel modell eller ofullständigt mål och mätkontrakt' } } } });
+    await prov.ctx.vy(P); mk = sektion(prov.h(), 'styrMatmal');
+    assert(mk.includes('<option value="prov_saljs_ej" selected>') && mk.includes('inte ett intäktsprojekt ännu'), 'prov-projekt: Prov, säljs inte föreslås och förklaras');
+    assert.equal(await prov.ctx.form(mm(fyllt())), false);
+    assert(prov.ctx.lage().meddelande === 'Databasen nekade: fel modell eller ofullständigt mål och mätkontrakt' && !prov.ctx.lage().osaker, 'databasens nej visas och låser inte');
+    // Okänd klass: databasen får pröva modellen, och texten säger att klassen är okänd.
+    let okand = setup(bas()); await okand.ctx.vy(P);
+    assert(sektion(okand.h(), 'styrMatmal').includes('Projektets klass är okänd'), 'okänd klass sägs ut');
+    // Kontraktet: Sites får anropa funktionen, och argumenten är de fem som 466 tar.
+    const access = JSON.parse(read('../contracts/sites-access.json'));
+    assert.equal(access.rpc.zeus_matmal_466, 'rpc/zeus_matmal_466.args.schema.json', 'zeus_matmal_466 står i sites-access');
+    assert.deepEqual(Object.keys(JSON.parse(read('../contracts/rpc/zeus_matmal_466.args.schema.json')).properties.p_kontrakt.properties), PUNKTER, 'mätkontraktets sju nycklar');
+  }
   await require('./test-v3-plan-sparr.cjs');
   console.log('test-v3-styrning: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
