@@ -1,0 +1,16 @@
+{
+  "id": "claude-publik-logg-20261223",
+  "vad": "Molnarbetaren skriver inte längre ut uppdragets mål, byggplaner, modellsvar eller verktygsresultat i de publika Actions-loggarna.",
+  "kedjesteg": "Undantag R1: säkerhet (uppgifter i publik logg). Ingen migration, ingen ny spärr och inget nytt kvitto",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "desktop_agent_v1_2.py (utskrifterna i _run_agent och _goal_for_stdout), worker_v1_2.py (utskrifter av fel och godkännandeskäl), safety_v2.py (fel_for_stdout), stegkontroll.py och beslut.py (felutskrifter), cloud_runtime.py och cloud/v172_dispatch.py (ofångat fel i __main__), tests/test_publik_logg.py (ny), tests/test_kort_baslinje_332.py, planregler.py (utan_kostnad tas bort, oanvänd) och tests/test_plankostnad.py (efter #1735), docs/zeus/reservationer/uppdrag/claude-publik-logg-20261223.json (ny), docs/zeus/overlamning/claude-publik-logg-20261223.md (ny)",
+  "klart": "Mergad efter GODKÄNN på exakt head och grön CI, och loggen för nästa byggplan i zeus-cloud-run innehåller varken måltext, plan eller belopp.",
+  "beroenden": "Mergas efter #1735 och #1743, före #1741.",
+  "kraver_tobias": "Nej, Tobias ja 2026-12-23.",
+  "lage": "#1735, #1740 och #1743 är mergade och intagna. Återstår: granskning på slutlig head och databaskedjan.",
+  "gren": "claude/project-thread-e7d3w9",
+  "pr": 1742
+}
