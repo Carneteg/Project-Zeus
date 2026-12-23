@@ -21,7 +21,7 @@ import sys
 import tempfile
 import time
 
-from cloud.preview_http import _bounded_request, bounded_request
+from cloud.preview_http import ResponseTooLarge, _bounded_request, bounded_request
 
 ORG = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}')
 APP_ID = re.compile(r'[1-9][0-9]{0,15}')
@@ -41,6 +41,12 @@ SJALV_PERMISSIONS = {'contents': 'write', 'pull_requests': 'write', 'checks': 'r
                      'statuses': 'read', 'metadata': 'read'}
 # Livepubliceringen av typ 'zeus' (cloud/live_pipeline.py) pushar bara en ny gren: ls-remote och push.
 LIVE_PUSH_PERMISSIONS = {'contents': 'write', 'metadata': 'read'}
+
+
+# Uppslaget av installationen görs om efter så här många sekunder när GitHub inte svarar. Summan (22 s) ryms i
+# JWT:ns livslängd. Utan omförsök stannade hela byggordern på ett enda tappat svar (9, 22 och 23 december 2026).
+LOOKUP_VANTA = (2, 5, 15)
+LOOKUP_IGEN = (500, 502, 503, 504)
 
 
 class AppTokenError(Exception):
@@ -94,6 +100,24 @@ def app_jwt(app_id, key_pem, *, now=None, sign=_sign_with_openssl):
     return (unsigned + b'.' + _b64(signature)).decode()
 
 
+def _lookup(request, path, headers):
+    """Look the installation up; GitHub not answering (no reply, 500, 502, 503, 504) is tried again.
+
+    Only this read is repeated. The POST that issues a token is not: a lost reply could leave a valid token
+    that nobody can revoke. A refusal (401, 403, 404) and an oversized reply are final at once."""
+    for vanta in (*LOOKUP_VANTA, None):
+        try:
+            status, raw = request('api.github.com', path, headers, 65536, method='GET')
+            if vanta is None or status not in LOOKUP_IGEN:
+                return status, raw
+        except ResponseTooLarge:
+            raise
+        except Exception:
+            if vanta is None:
+                raise
+        time.sleep(vanta)
+
+
 def installation_token(org, app_id, key_pem, *, permissions=None, repositories=None,
                        request=bounded_request, sign=_sign_with_openssl, now=None):
     """Return a token valid for at most one hour, limited to the given permissions and repositories."""
@@ -115,7 +139,7 @@ def installation_token(org, app_id, key_pem, *, permissions=None, repositories=N
                'Content-Type': 'application/json'}
     stage, kind, status = 'lookup', 'transport', None
     try:
-        status, raw = request('api.github.com', '/orgs/' + org + '/installation', headers, 65536, method='GET')
+        status, raw = _lookup(request, '/orgs/' + org + '/installation', headers)
         kind = 'http'
         if status != 200:
             raise ValueError()
@@ -163,8 +187,7 @@ def installation_token_sjalv(app_id, key_pem, *, permissions=None, request=bound
                'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Zeus-byggare',
                'Content-Type': 'application/json'}
     try:
-        status, raw = request('api.github.com', '/repos/' + SJALV_OWNER + '/' + SJALV_REPO + '/installation',
-                              headers, 65536, method='GET')
+        status, raw = _lookup(request, '/repos/' + SJALV_OWNER + '/' + SJALV_REPO + '/installation', headers)
         value = json.loads(raw)
         installation = value.get('id') if isinstance(value, dict) else None
         account = (value.get('account') or {}).get('login') if isinstance(value, dict) else None
@@ -217,8 +240,7 @@ def installation_token_import(owner, repo, app_id, key_pem, *, permissions=None,
                'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Zeus-byggare',
                'Content-Type': 'application/json'}
     try:
-        status, raw = request('api.github.com', '/repos/' + owner + '/' + repo + '/installation',
-                              headers, 65536, method='GET')
+        status, raw = _lookup(request, '/repos/' + owner + '/' + repo + '/installation', headers)
         if status == 404:
             # 237: the app is not installed on this repository (GitHub also answers 404 for a private repository
             # the app cannot see). A distinct, visible reason instead of a generic credentials failure.

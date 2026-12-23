@@ -1,0 +1,16 @@
+{
+  "id": "claude-installationsuppslag-20261223",
+  "vad": "Molnets uppslag av GitHub-appens installation görs om upp till tre gånger (2, 5 och 15 s) när GitHub inte svarar eller svarar 500, 502, 503 eller 504. Förut stannade hela byggordern på ett enda tappat svar. Nekanden (401, 403, 404) och utfärdandet av nyckeln görs aldrig om.",
+  "kedjesteg": "Rättning av ett fel som stoppar bygget; ingen migration, inget i G0, ingen ny grind",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "cloud/github_app.py, cloud/test_github_app.py, cloud/test_projektimport.py, docs/zeus/reservationer/uppdrag/claude-installationsuppslag-20261223.json (ny), docs/zeus/overlamning/claude-installationsuppslag-20261223.md (ny)",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI.",
+  "beroenden": "Inga.",
+  "kraver_tobias": "Nej.",
+  "gren": "claude/project-thread-w0tf4p",
+  "lage": "Byggd 2026-12-23, väntar på granskning. Mergas inte utan klartecken från koordinatorn.",
+  "pr": null
+}
