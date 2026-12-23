@@ -84,9 +84,10 @@ class AgentensUtskrift(unittest.TestCase):
 class Kallkoden(unittest.TestCase):
     """Varje print i molnkörningens moduler: undantag och innehållsvariabler får bara passera genom en av funktionerna."""
     MODULER = ("worker_v1_2.py", "desktop_agent_v1_2.py", "cloud_runtime.py", "safety_v2.py", "stegkontroll.py", "beslut.py",
-               "cloud/v172_dispatch.py")
+               "cloud/v172_dispatch.py", "cloud/projektpr.py", "cloud/sjalvbygge.py", "cloud/forbedomning.py",
+               "cloud/skydd.py", "cloud/github_app.py")
     INNEHALL = {"reason", "text", "summary", "args", "goal", "result", "description", "content", "p"}
-    SAKRA = {"fel_for_stdout", "_langd_for_stdout", "_goal_for_stdout", "type", "len", "format_tb"}
+    SAKRA = {"fel_for_stdout", "_langd_for_stdout", "_goal_for_stdout", "type", "len", "format_tb", "_langd"}
     STROMMAR = ("sys.stdout.write", "sys.stderr.write")
     # Fasta texter (inaktuella mallar respektive incident_runtime_error) och den lokala frågan, som inte finns i molnet.
     UNDANTAG = ("HOPPAR ÖVER:", "TASK REPORT FAILED:", "Action:", "Why:", "Details:")
