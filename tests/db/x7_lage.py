@@ -117,6 +117,8 @@ EFTER["497"] = "496"
 EFTER["499"] = "497"
 # 501 tar bort kortet "Byggorder stoppad" (185, 249), så att 339 och 367 tar delen själva.
 EFTER["501"] = "499"
+# 505 byter text i 433:s beställning (källan efter 466) och i underlaget efter 494.
+EFTER["505"] = "495"
 
 
 def _beroenden_efter(rader):
