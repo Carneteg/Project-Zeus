@@ -435,7 +435,8 @@ def kor_k1(u, repo):
     if not slug:
         return None
     from cloud import projektpr as pr
-    krav = {'avsandare': '', 'namn': slug} | ((u['projekt'].get('k1')) or {})
+    # Källänkarna finns i koden. Projektets sparade betallänkar ligger i databasen och läses inte här (PROVKORNING.md).
+    krav = {'avsandare': '', 'namn': slug} | ((u['projekt'].get('k1')) or {}) | {'kallankar': k1.KALLANKAR.get(slug, {})}
     with tempfile.TemporaryDirectory(prefix='provkor-k1-') as mapp:
         try:
             svar = k1.granska(pr.produktionsadress(slug), krav, mapp, rot=repo)

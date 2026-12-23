@@ -24,6 +24,10 @@ SIDOR = ('/', '/om', '/integritet', '/kontakt')
 RUBRIKER = ('content-security-policy', 'referrer-policy', 'permissions-policy', 'x-content-type-options')
 MAX = 2_000_000
 SAKNAS = (0, b'', {})
+# Datakällor vars villkor ber om en länk, per projekt: exakt adress som webbläsaren återger den -> källans namn i
+# projektets datakallor.json. Listan ligger här och inte i projektets repo, eftersom byggaren själv skriver
+# datakallor.json och annars kunde godkänna vilken extern länk som helst. Ny rad kräver granskad PR.
+KALLANKAR = {'elpriskollen': {'https://www.elprisetjustnu.se/': 'Elpriset just nu.se'}}
 
 
 def hamta(url):
@@ -99,8 +103,9 @@ def datafel(text, punkter, kallor, nu):
     return fel
 
 
-def innehall(sida, krav, bas, las):
+def innehall(sida, krav, bas, las, kallor=()):
     fel = set()
+    registrerade = {k.get('kalla') for k in kallor if isinstance(k.get('kalla'), str)}
     html, text = sida['html'], sida['text']
     if re.search(r'\.invalid\b|\{\{', html, re.I):
         fel.add('platshållare')
@@ -134,11 +139,20 @@ def innehall(sida, krav, bas, las):
             continue
         if u.netloc in ('buy.stripe.com', 'checkout.stripe.com') or re.search(
                 r'avregistrera|unsubscribe|checkout|betal', u.path, re.I):
-            # Ett GET får inte avregistrera, inleda köp eller skapa en session.
-            if krav.get('lankar', {}).get(lank) != krav.get('avsandare'):
+            # Ett GET får inte avregistrera, inleda köp eller skapa en session. Undantag: exakt den betallänk som Zeus
+            # eget verktyg har skapat och sparat för projektet (egna_betallankar, läst ur G0 av byggkedjan och projektslutet).
+            # Den skapas under bygget och kan därför inte stå i ägarens lista i förväg.
+            egen = u.netloc == 'buy.stripe.com' and lank in krav.get('egna_betallankar', [])
+            if not egen and krav.get('lankar', {}).get(lank) != krav.get('avsandare'):
                 fel.add('länkens ägare')
             continue
         if u.netloc == urlsplit(bas).netloc:
+            continue
+        if krav.get('kallankar', {}).get(lank) in registrerade and lank not in krav.get('lankar', {}):
+            # Projektets datakälla: länken står i KALLANKAR och källan i sidans datakallor.json. Svarar den inte är det
+            # 'extern länk' (prövas vid projektslutet), så att källans driftstopp inte stoppar en del.
+            if las(lank)[0] != 200:
+                fel.add('extern länk')
             continue
         if u.scheme != 'https' or lank not in krav.get('lankar', {}):
             fel.add('extern länk')
@@ -311,7 +325,7 @@ def granska(bas, krav, katalog, *, rot=None, get=hamta):
                 if re.search(rb'publicera\s+inte', kropp, re.I) and not krav.get('publiceringsbeslut'):
                     fel.add('spärrmarkering')
                 fel.update(rad['fel'])
-                sidans = innehall(rad, krav, bas, las)
+                sidans = innehall(rad, krav, bas, las, kallor)
                 fel.update(sidans)
                 sidfel.setdefault(stig, set()).update(sidans)
                 register = kallor if stig == '/' or rad['punkter'] else []
@@ -355,7 +369,14 @@ def strategi(slug):
         grund.update(json.loads(os.environ['ZEUS_STRATEGIER_JSON']).get(slug, {}))
     if mapp:
         grund.update(json.loads((Path(mapp)/(slug+'.json')).read_text()))
-    return grund
+    return grund | {'kallankar': KALLANKAR.get(slug, {})}
+
+
+def egna_betallankar(klient, projekt):
+    """Betallänkarna som Zeus verktyg har sparat för just det projektet (083). Raderna skapas bara av
+    zeus_projekt_erbjudande_spara och ändras aldrig."""
+    rader = klient.table('zeus_projekt_erbjudanden').select('betallank').eq('project_id', projekt).execute().data
+    return [rad['betallank'] for rad in rader or []]
 
 
 def kvittomapp():

@@ -21,6 +21,21 @@ class WorkerTests(TestCase):
         self.report = {"code": "release_fore_okand", "fynd": [], "release": None,
                        "bindning": None, "nasta": "Läs aktuell release igen."}
 
+    def test_projektslutet_provar_med_projektets_egna_betallankar(self):
+        import sys
+        client = Mock()
+        client.rpc.return_value.execute.return_value.data = {"projekt": self.project, "projektklass": "intakt"}
+        urval = client.table.return_value.select.return_value.eq
+        urval.return_value.execute.return_value.data = [{"betallank": "https://buy.stripe.com/egen"}]
+        with patch.dict(sys.modules, {"supabase": Mock(create_client=Mock(return_value=client))}), \
+                patch.dict("os.environ", {"SUPABASE_URL": "x", "SUPABASE_SERVICE_ROLE_KEY": "x"}), \
+                patch.object(worker, "once") as once, patch.object(worker, "execute") as execute, patch("builtins.print"):
+            once.side_effect = lambda *a, probe: (probe(self.case, a[1], "t", lambda: True), {"code": "idle"})[1]
+            self.assertEqual(worker.main(["--projekt", self.project, "--checkout", "/checkout"]), 0)
+        client.table.assert_called_once_with("zeus_projekt_erbjudanden")
+        urval.assert_called_once_with("project_id", self.project)
+        self.assertEqual(execute.call_args.kwargs["projektkrav"]["egna_betallankar"], ["https://buy.stripe.com/egen"])
+
     def run_once(self, rpc, probe):
         return worker.once(self.project, Path("/checkout"), "team_fixture", rpc, probe=probe)
 

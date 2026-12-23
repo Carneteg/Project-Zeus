@@ -1489,3 +1489,19 @@ Pröva ett sådant verktyg åt båda hållen: hittar det stoppen som redan har h
 Kopiera inte spärrens regel när den går att anropa: varje kopia i första versionen gav ett annat svar än spärren.
 Efterspel samma dag: nästa bygge stannade i del 1 på något provkörningen inte såg. Ordern förbjöd avsändare på nya sidor, medan
 K1 kräver den på varje sida; bara gamla sidors fel tålas. Kör man en grind mot koden som den är nu missar man det delen skapar.
+
+## 2026-12-22 – Från drift-ja till kvitto: sex saker som kostade tid
+
+Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fastnade:
+
+- Läs `schema_migrations` precis innan en driftkörning startas. 501 var redan installerad när byggaren skulle starta
+  den. Alla sessioner delar GitHub-konto, så körningens `actor` säger inte vem som startade; skriv i tråden före start.
+- Kör den migration som höjer advisors sist. `vantar/<nr>.json` anger "från"-talet, och det slutar stämma för nästa
+  om ordningen kastas om.
+- Driftflödets kvitto-PR får ingen CI, eftersom den skapas med arbetsflödets egen token. Lägg samma commit på en egen
+  gren, öppna en egen PR och stäng robotens. Prov som kräver "inte i drift" vänds i samma PR.
+- Grenskyddet på main har `strict=true` (avläst 2026-12-22), alltså måste main vara intagen. `CLAUDE.md` säger
+  fortfarande false. Varje merge gör därför andras gröna PR:er inaktuella: samla småsaker och fråga vem som står på tur.
+- Etiketten `klar-for-merge` ligger kvar efter en push och startar då ingen ny kedja. Ta bort den och sätt den igen.
+- Ett rött kontraktsjobb som avbröts vid 10 minuter är tidsgränsen, inte koden. Läs slutet av loggen och kör om bara det
+  jobbet. `merge_vakt` räknar dessutom en avbruten dubblettkörning som röd, så dess larm kan vara falskt.

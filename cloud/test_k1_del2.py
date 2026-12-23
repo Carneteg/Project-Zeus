@@ -1,7 +1,15 @@
 """K1 del 2 (Tobias "rätta k1" 2026-12-19): publiceringsgrinden stoppar en del bara för K1-fel som den publika
 sidan inte redan har. Hela paketet krävs fortfarande i leveranskvittot och vid projektslutet."""
+import json
+import shutil
+import tempfile
 import unittest
 from unittest import mock
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
 
 from cloud import projektpr as pp
 from cloud.test_projektpr import KvittoDb, FakeGitHub, MERGE_SHA, vercel, pris_prov, order
@@ -22,12 +30,15 @@ class K1Db(KvittoDb):
 
     def rpc(self, name, args):
         if name == 'zeus_publiceringskrav_466':
-            return {'projektklass': 'prov'}
+            return {'projektklass': 'prov', 'projekt': 'p1'}
         if name == 'zeus_publiceringskvitto_466':
             self.rpcs.append((name, args))
             self.kv['publiceringsgrind'] = args['p_kvitto']
             return None
         return super().rpc(name, args)
+
+    def egna_betallankar(self, projekt):
+        return [f'https://buy.stripe.com/{projekt}']
 
 
 def resultat(fel):
@@ -68,6 +79,37 @@ class NyaFel(unittest.TestCase):
             self.assertIsNone(pp.k1_fore('https://x.vercel.app', {}))
             svar['https://x.vercel.app/robots.txt'] = (404, b'', {})
             self.assertEqual(pp.k1_fore('https://x.vercel.app', {}), ['robots.txt'])
+
+    def test_kallans_driftstopp_gor_inte_fore_laget_okant(self):
+        kalla = 'https://kalla.se/'
+
+        def granska(bas, krav, katalog, *, get):
+            get(kalla)
+            return resultat(['extern länk', 'robots.txt'])
+        with mock.patch.object(pp.k1, 'granska', side_effect=granska), \
+                mock.patch.object(pp.k1, 'hamta', return_value=(0, b'', {})), \
+                mock.patch.object(pp.k1, 'kvittomapp', return_value='/tmp'):
+            self.assertEqual(pp.k1_fore('https://x.vercel.app', {'kallankar': {kalla: 'Källa'}}),
+                             ['extern länk', 'robots.txt'])
+            self.assertIsNone(pp.k1_fore('https://x.vercel.app', {}))
+
+    @unittest.skipUnless(sync_playwright and (shutil.which('chromium') or shutil.which('google-chrome')),
+                         'Chromium och Playwright krävs')
+    def test_hela_grinden_laser_kallan_ur_datakallor(self):
+        from scripts import publiceringsgrind as k1
+        bas = 'https://zeus-elpriskollen.vercel.app'
+        krav = {'projektklass': 'prov', 'kallankar': k1.KALLANKAR['elpriskollen']}
+
+        def fel(kalla):
+            def get(url):
+                if url == bas + '/datakallor.json':
+                    return 200, json.dumps({'kallor': [{'kalla': kalla}]}).encode(), {}
+                html = '<h1>Rubrik</h1><a href="https://www.elprisetjustnu.se">Källa</a>'
+                return 200, html.encode(), {'content-type': 'text/html; charset=utf-8'}
+            with tempfile.TemporaryDirectory() as mapp:
+                return k1.granska(bas, krav, mapp, get=get)['fel']
+        self.assertNotIn('extern länk', fel('Elpriset just nu.se'))
+        self.assertIn('extern länk', fel('Annan källa'))
 
     def test_sidbundna_fel_jamfors_per_sida(self):
         # Codex på #1668: att /om redan saknar en säkerhetsheader får inte släppa igenom att startsidan tappar den.
@@ -114,6 +156,100 @@ class NyaFel(unittest.TestCase):
         self.assertIn('osäker länk', fel)
         self.assertIn('extern länk', fel)
         self.assertEqual(pp.k1_nya_fel(sorted(fel), []), ['osäker länk'])
+
+    def test_bara_projektets_egen_betallank_godtas(self):
+        # Elpriskollen plan 15 del 5 (provkörd 2026-12-22): betallänken skapas under bygget och kan inte stå i
+        # ägarens lista i förväg. Bara exakt den sparade länken släpps; andra Stripe-länkar stoppar som förut.
+        from scripts import publiceringsgrind as k1
+        bas = 'https://zeus-x.vercel.app'
+        egen = 'https://buy.stripe.com/test_egen1'
+
+        def fel(lank, **krav):
+            sida = {'html': '', 'text': '', 'avsandare': 'a', 'epost': False, 'integritet': True,
+                    'meta': ['t', 'd', bas + '/', bas + '/f.png', 'i', bas + '/b.png'], 'h1': 'Rubrik',
+                    'formular': [], 'loften': [], 'lankar': [lank]}
+            las = lambda url: (200, b'', {'content-type': 'image/png'})
+            return pp.k1_nya_fel(sorted(k1.innehall(sida, {'avsandare': 'a', 'namn': 'x'} | krav, bas, las)), [])
+
+        self.assertEqual(fel(egen, egna_betallankar=[egen]), [])
+        self.assertEqual(fel(egen), ['länkens ägare'])
+        self.assertEqual(fel(egen, egna_betallankar=[]), ['länkens ägare'])
+        for frammande in ('https://buy.stripe.com/test_annan', egen + '2', egen + '?x=1', egen + '#x',
+                          'https://buy.stripe.com.evil.se/betal/test_egen1', 'https://evil.se/betal'):
+            with self.subTest(lank=frammande):
+                self.assertEqual(fel(frammande, egna_betallankar=[egen]), ['länkens ägare'])
+        # En sparad rad räcker inte för andra slag av länkar.
+        for lank in ('https://checkout.stripe.com/c/x', 'https://evil.se/betal', bas + '/avregistrera'):
+            with self.subTest(sparad=lank):
+                self.assertEqual(fel(lank, egna_betallankar=[lank]), ['länkens ägare'])
+        self.assertEqual(fel(egen, lankar={egen: 'a'}), [])  # ägarens lista gäller som förut
+
+    def test_bara_projektets_registrerade_kallank_godtas(self):
+        # Elpriskollen (2026-12-22): källans villkor ber om en länk, men K1 fällde den vid projektslutet.
+        from scripts import publiceringsgrind as k1
+        bas = 'https://zeus-elpriskollen.vercel.app'
+        kalla = 'https://www.elprisetjustnu.se/'
+        namn = 'Elpriset just nu.se'
+        kallor = [{'kalla': namn, 'licens': 'fri'}]
+        with mock.patch.dict('os.environ', {'ZEUS_AVSANDARE': 'a'}, clear=True):
+            krav = k1.strategi('elpriskollen')
+            annat = k1.strategi('vatten')
+        with mock.patch.dict('os.environ', {'ZEUS_AVSANDARE': 'a', 'ZEUS_STRATEGIER_JSON': json.dumps(
+                {'vatten': {'kallankar': {'https://evil.se/': namn}}})}, clear=True):
+            self.assertEqual(k1.strategi('vatten')['kallankar'], {})  # listan finns bara i koden
+
+        def fel(lank, register=kallor, regler=krav, svar=200):
+            sida = {'html': '', 'text': '', 'avsandare': 'a', 'epost': False, 'integritet': True,
+                    'meta': ['t', 'd', bas + '/', bas + '/f.png', 'i', bas + '/b.png'], 'h1': 'Rubrik',
+                    'formular': [], 'loften': [], 'lankar': [lank]}
+            las = lambda url: (200 if url.startswith(bas) else svar, b'', {'content-type': 'image/png'})
+            return k1.innehall(sida, regler, bas, las, register)
+
+        self.assertEqual(fel(kalla), set())
+        self.assertEqual(fel(kalla, svar=500), {'extern länk'})
+        # Byggaren skriver datakallor.json, så en rad där räcker aldrig för en annan adress.
+        for lank in ('https://evil.se/', kalla + 'x', kalla + '?x=1', kalla + '#x', 'https://elprisetjustnu.se/',
+                     'https://www.elprisetjustnu.se.evil.se/', 'https://www.elprisetjustnu.se@evil.se/'):
+            with self.subTest(lank=lank):
+                self.assertEqual(fel(lank, kallor + [{'kalla': lank, 'lank': lank}, {'kalla': None}]), {'extern länk'})
+        self.assertEqual(fel('http://www.elprisetjustnu.se/'), {'osäker länk'})
+        self.assertEqual(fel(kalla + 'betala'), {'länkens ägare'})
+        # Länken gäller bara när källan är registrerad, och bara i det egna projektet.
+        self.assertEqual(fel(kalla, []), {'extern länk'})
+        self.assertEqual(fel(kalla, [{'kalla': 'Annan'}, {'kalla': None}, {'kalla': [namn]}, {}]), {'extern länk'})
+        self.assertEqual(fel(kalla, regler=annat), {'extern länk'})
+        # Står länken i ägarens lista gäller den regeln, med rätt ägare.
+        self.assertEqual(fel(kalla, regler=krav | {'lankar': {kalla: 'annan'}}), {'länkens ägare eller svar'})
+
+    def test_egna_betallankar_lases_bara_for_projektet(self):
+        fragor = []
+
+        class Fraga:
+            def __init__(self, rader):
+                self.rader = rader
+
+            def select(self, kol):
+                return self
+
+            def eq(self, kol, varde):
+                fragor.append((kol, varde))
+                return Fraga([r for r in self.rader if r[kol] == varde])
+
+            def execute(self):
+                return mock.Mock(data=self.rader)
+
+        client = mock.Mock()
+        client.table.side_effect = lambda namn: Fraga({'zeus_projekt_erbjudanden': [
+            {'project_id': 'p1', 'betallank': 'https://buy.stripe.com/a'},
+            {'project_id': 'p2', 'betallank': 'https://buy.stripe.com/b'}]}[namn])
+        db = pp.Databas(client, 'w')
+        svar = {'projektklass': 'intakt', 'projekt': 'p1'}
+        with mock.patch.object(db, 'rpc', side_effect=lambda *_: dict(svar)), \
+                mock.patch.object(pp.k1, 'strategi', return_value={'egna_betallankar': ['https://buy.stripe.com/x']}):
+            self.assertEqual(pp.k1_krav(db, 'x', {'order_id': 'o'})['egna_betallankar'], ['https://buy.stripe.com/a'])
+            self.assertEqual(fragor, [('project_id', 'p1')])
+            svar.pop('projekt')
+            self.assertEqual(pp.k1_krav(db, 'x', {'order_id': 'o'})['egna_betallankar'], [])
 
     def test_okant_fore_lage_ger_alla_fel(self):
         self.assertEqual(pp.k1_nya_fel(['b', 'a'], None), ['a', 'b'])
@@ -189,8 +325,10 @@ class FöreMerge(unittest.TestCase):
         db.besok = True
         self.prov = pris_prov()
         anrop = []
+        self.krav = []
 
         def granska(bas, krav, katalog, *, rot=None, get=None):
+            self.krav.append(krav)
             anrop.append('byggd' if rot else 'publik')
             return resultat(byggd if rot else publik)
         granskare = FakeVaxel([[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
@@ -218,6 +356,12 @@ class FöreMerge(unittest.TestCase):
         self.assertEqual(res['publicering']['kvitto']['saknas'], ['publiceringsgrind'])
         kv = self.anrop(db, 'zeus_publiceringskvitto_466')[0]['p_kvitto']
         self.assertEqual(kv['byggd']['fore'], sorted(PAKET))
+
+    def test_projektets_egna_betallankar_nar_varje_provning(self):
+        # Både före merge och på den publika sidan efteråt; annars stoppas projektets egen betallänk.
+        _, _, anrop = self.kor_k1(PAKET, PAKET)
+        self.assertEqual([k.get('egna_betallankar') for k in self.krav],
+                         [['https://buy.stripe.com/p1']] * len(anrop))
 
     def test_del_med_nytt_k1_fel_stoppas_fore_merge(self):
         res, db, anrop = self.kor_k1(PAKET + ['säkerhetsheaders'], PAKET)
