@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import unittest
+from unittest import mock
 from urllib.parse import quote
 
 from cloud import provision
@@ -436,7 +437,7 @@ class UnderlagTests(unittest.TestCase):
         sent = [a for n, a in self.sent if n == 'zeus_projekt_underlag_klar'][0]['p_result']
         self.assertEqual(sent['code'], 'credentials')
         self.assertNotIn('atgard', sent)
-        with self.assertRaises(Blocked) as e:
+        with mock.patch('cloud.github_app.time.sleep'), self.assertRaises(Blocked) as e:
             provision.import_token('Carneteg', 'Aurefold', '12345', KEY, request=lambda *a, **k: (500, b'{}'),
                                    sign=lambda m, k: b's' * 256)
         self.assertEqual((e.exception.code, e.exception.atgard), ('credentials', None))

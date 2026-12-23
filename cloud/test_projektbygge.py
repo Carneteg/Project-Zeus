@@ -299,6 +299,54 @@ class Byggaren(unittest.TestCase):
         self.assertIn('klipptes', svar['content'])
         self.assertEqual(self.ws.read('index.html'), '<h1>Hej</h1>')
 
+    def test_edit_file_andrar_bara_det_angivna(self):
+        self.ws.write('index.html', 'rad 1\r\nrad 2 å\r\nrad 3\r\n')
+        kor = lambda **a: pb.utfor(self.ws, 'edit_file', {'sokvag': 'index.html', **a})[0]
+        self.assertIn('ändrade filen', kor(gammal='rad 2 å', ny='rad två \\1'))
+        self.assertIn('ändrade filen', kor(ny='rad 4\r\n'))
+        self.assertIn('ändrade filen', kor(gammal='rad 3\r\n', ny=''))
+        ratt = 'rad 1\r\nrad två \\1\r\nrad 4\r\n'
+        self.assertEqual(Path(self.tmp.name, 'index.html').read_bytes().decode(), ratt)
+        # Ett fel ändrar ingenting och säger vad som är fel.
+        for a, orsak in (({'gammal': 'rad', 'ny': 'x'}, 'finns 3 gånger'), ({'gammal': 'saknas', 'ny': 'x'}, 'finns inte'),
+                         ({}, 'ska vara text'), ({'ny': ''}, 'ny saknas'), ({'gammal': 1, 'ny': 'x'}, 'ska vara text'),
+                         ({'gammal': '', 'ny': 'x'}, 'gammal är tom')):
+            with self.subTest(a=a):
+                svar = kor(**a)
+                self.assertTrue(svar.startswith('nekad: '))
+                self.assertIn(orsak, svar)
+        self.assertEqual(Path(self.tmp.name, 'index.html').read_bytes().decode(), ratt)
+
+    def test_edit_file_har_samma_granser_som_write_file(self):
+        rot = Path(self.tmp.name)
+        (rot / 'app.js').write_text('a')                      # utanför orderns sökvägar
+        (rot / 'ORDER.md').write_text('a')
+        (rot / 'bild').write_bytes(b'a\xff')
+        (rot / 'mapp').mkdir()
+        (rot / 'lank').symlink_to(rot / 'app.js')
+        self.ws.sokvagar += ['bild', 'lank', 'mapp', 'ORDER.md']
+        self.ws.write('index.html', 'a' * (pb.MAX_FIL - 1))
+        for sokvag, orsak in (('app.js', 'utanför'), ('ORDER.md', 'utanför'), ('bild', 'UTF-8'), ('mapp', 'vanlig fil'), ('lank', 'symlänk'),
+                              ('../x', 'lämnar'), ('saknas.html', 'finns inte'), ('index.html', 'för stort')):
+            with self.subTest(sokvag=sokvag):
+                svar = pb.utfor(self.ws, 'edit_file', {'sokvag': sokvag, 'ny': 'bb'})[0]
+                self.assertTrue(svar.startswith('nekad: '))
+                self.assertIn(orsak, svar)
+        self.assertEqual((rot / 'app.js').read_text(), 'a')
+        self.assertEqual((rot / 'bild').read_bytes(), b'a\xff')
+
+    def test_stor_fil_i_delar_och_journal_med_edit_file(self):
+        v = FakeVaxel([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>\n')],
+                       [tool('edit_file', 2, sokvag='index.html', ny='<p>Del två</p>\n')],
+                       [tool('write_file', 3, sokvag=pb.JOURNAL, innehall='# Byggjournal\n')],
+                       [tool('edit_file', 4, sokvag=pb.JOURNAL, ny='\n## Del 1: Skelett\nByggt.\n'),
+                        tool('klar', 5, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None)
+        self.assertTrue(u['klar'])
+        self.assertEqual(self.ws.read('index.html'), '<h1>Hej</h1>\n<p>Del två</p>\n')
+        self.assertIn('edit_file', v.anrop[0]['system'][0]['text'])
+        self.assertIn('edit_file', pb.AVKLIPPT)
+
     def test_avklippt_tre_ganger_stoppar(self):
         class Klipp(FakeVaxel):
             def create(self, **req):
