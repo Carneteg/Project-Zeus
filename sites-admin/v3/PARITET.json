@@ -1044,6 +1044,16 @@
    "motivering": "K3 (Tobias 2026-11-19: \"bygg knappen för Mingles mandat\"). Sektionen Mandattillägg i cellens Styrning: gällande handlingar ur basmandatet (zeus_projekt_drift) och tilläggen, kryssrutor utan förval och en bekräftelse före skrivningen. Basmandatet och budgeten ändras aldrig; mandatet ges först när ägaren själv klickar."
   },
   {
+   "id": "styr.matmal",
+   "funktion": "Mål och mätkontrakt: ägaren sparar intäktsmodell, mått, mål och de sju mätpunkterna som mandatkontrollen kräver före Sälja (zeus_matmal_466, 466 K1)",
+   "idag": "",
+   "ny": "#projekt/styrning",
+   "niva": "projekt",
+   "skiva": 4,
+   "status": "byggd",
+   "motivering": "Funktionen fanns i databasen men saknade knapp. Rutan har förifyllda förslag som ägaren läser och ändrar; inget sparas utan tryck och bekräftelse. Inga spärrar ändras."
+  },
+  {
    "id": "agenter.lista",
    "funktion": "Agenter: en ruta per AI-modell med puls när den arbetar, senast aktiv och dagens anrop och kostnad, dagens logg, och en sida per modell med vad den gjort i dag (zeus_vaxel_log; bara läsning)",
    "idag": null,
