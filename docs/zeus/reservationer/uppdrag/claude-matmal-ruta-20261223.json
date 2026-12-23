@@ -11,6 +11,6 @@
   "beroenden": "Mergas efter #1735; ordning stäms av med #1741.",
   "kraver_tobias": "Nej för merge om granskaren bedömer kontraktet som tekniskt. Att spara rutan gör Tobias själv.",
   "gren": "claude/project-thread-8i9akm",
-  "lage": "Byggd och testad lokalt.",
-  "pr": null
+  "lage": "PR #1743. GODKÄNN på a1ef29ed, main intagen efter #1735; delta-granskning och CI före merge.",
+  "pr": 1743
 }

@@ -9208,7 +9208,7 @@ async function styrTillagg(form){
 // zeus_matmal_466. Inget skickas utan bekräftelse. Funktionen svarar inget (void), så bara ett svar utan fel och
 // utan data räknas. Databasens nej börjar med "466:" och visas som det är, utan att låsa vyn.
 const STYR_MATMAL_SVAR={type:'null'};
-const styrMatmalNekad=e=>{const m=/466:\s*(.{1,300})/.exec(String(e?.message||''));return m?'Databasen nekade: '+m[1].trim():null;};
+const styrMatmalNekad=e=>{const d=String(e?.message||'').split('466:');const t=d.slice(1).join('466:').trim().slice(0,300);return d.length>1&&t?'Databasen nekade: '+t:null;};
 async function styrMatmal(form){
  const pid=styrVisat();
  if(!pid)return false;
