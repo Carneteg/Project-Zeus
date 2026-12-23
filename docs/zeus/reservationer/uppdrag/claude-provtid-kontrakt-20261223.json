@@ -1,0 +1,15 @@
+{
+  "id": "claude-provtid-kontrakt-20261223",
+  "vad": "Jobbet Kontrakt, Sites, databas och worker får 20 minuter i stället för 10, så att det inte avbryts slumpmässigt.",
+  "kedjesteg": "K4",
+  "byggare": "claude",
+  "granskare": "fristående underagent på exakt head",
+  "reserv": "codex",
+  "status": "klar",
+  "skrivomrade": ".github/workflows/kontrakt.yml (bara tidsgränsen för jobbet python), denna fil.",
+  "klart": "PR mergad och jobbet har 20 minuter på main.",
+  "beroenden": "Mergas efter #1735 och #1740.",
+  "kraver_tobias": "Ja: filen står på C-listan. Tobias svarade ja 2026-12-23 05:14 UTC.",
+  "lage": "Klar när PR:en är mergad.",
+  "gren": "claude/project-thread-19zp49"
+}
