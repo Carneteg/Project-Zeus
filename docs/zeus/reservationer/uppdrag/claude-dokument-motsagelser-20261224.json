@@ -1,0 +1,16 @@
+{
+  "id": "claude-dokument-motsagelser-20261224",
+  "vad": "Rätta motsägelser mellan dokumenten om repots synlighet, budgettak, roller och granskningskrav. Inga nya regler. Tobias 2026-12-24: \"Ja\" på frågan om texträttningen ska starta.",
+  "kedjesteg": "undantag (styrning: agenter ska inte läsa inaktuella regler)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "OPERATIONS.md, README.md, docs/ROADMAP.md, docs/LESSONS.md (befintliga rader), docs/zeus/BYGGPLAN.md (rad C14)",
+  "klart": "PR:en är mergad till main.",
+  "lage": "Öppnad 2026-12-24. Mergas inte medan provkedjorna för #1761, #1759, #1731 och #1760 går.",
+  "beroenden": [],
+  "kraver_tobias": "–",
+  "gren": "claude/dokument-motsagelser-20261224",
+  "pr": null
+}
