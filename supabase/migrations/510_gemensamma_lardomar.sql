@@ -9,6 +9,10 @@ begin
      or to_regprocedure('public.zeus_byggplan_planeringsmal(uuid)') is null then
     raise exception '510 kräver 456';
   end if;
+  if to_regprocedure('public.zeus_rokprov_projekt()') is null
+     or to_regclass('public.zeus_rokprov') is null then
+    raise exception '510 kräver 343:s röktestmarkörer';
+  end if;
   if public.zeus_bygg_lardomar(null,5) is not null or exists (
     select from unnest(array['anon','authenticated','service_role']) r
     cross join unnest(array['public.zeus_bygg_lardomar(uuid,integer,uuid)',
@@ -74,6 +78,11 @@ language sql stable set search_path = public, pg_temp as $kalla$
                              and t.projekt_id=o.project_id and t.projekt_typ='bygg'
    where f.id=p_forsok and f.uppgiftstyp='bygg' and f.roll='bygg'
      and f.testfall is false
+     -- 343:s riktiga röktest använder vanliga byggorder med testfall=false.
+     -- Den fasta identiteten spärras även när internt prov-GUC pekar om läsaren.
+     and o.project_id <> 'c0a80343-7f3b-4d2e-9b1a-343000000001'::uuid
+     and o.project_id <> public.zeus_rokprov_projekt()
+     and not exists (select from public.zeus_rokprov r where r.project_id=o.project_id)
      and public.zeus_lardom_klass_510(f.resultat,f.felsignatur) is not null
 $kalla$;
 revoke all on function public.zeus_lardom_kalla_510(bigint) from public, anon, authenticated, service_role;

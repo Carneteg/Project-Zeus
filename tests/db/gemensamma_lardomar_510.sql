@@ -96,6 +96,25 @@ begin
      or exists (select from public.zeus_lardom_gemensamma_510()) then
     raise exception '510: samma order/projekt räknas upp eller delas';
   end if;
+  -- 343:s verkliga röktest skapar riktiga försöksrader med testfall=false.
+  -- Både funktionen (intern testpekare) och den historiska nattloggen spärrar det.
+  perform set_config('zeus.rokprov_prov_projekt',b::text,true);
+  if public.zeus_rokprov_projekt() is distinct from b
+     or public.zeus_lardom_registrera_510(f3) is not false
+     or exists (select from public.zeus_lardom_gemensamma_510()) then
+    raise exception '510: röktestprojektet fick lyfta stödet över gränsen';
+  end if;
+  perform set_config('zeus.rokprov_prov_projekt','',true);
+  begin
+    insert into public.zeus_rokprov(natt,project_id,plan_id,order_id,steg)
+      values(current_date,b,pl,bo,'order');
+    if public.zeus_lardom_registrera_510(f3) is not false
+       or exists (select from public.zeus_lardom_gemensamma_510()) then
+      raise exception '510: historiskt röktestprojekt delades';
+    end if;
+    raise exception 'syntetisk röktestrad återställs' using errcode='ZX510';
+  exception when sqlstate 'ZX510' then null;
+  end;
   if public.zeus_lardom_registrera_510(f3) is not true then raise exception '510: oberoende projekt saknas'; end if;
   select jsonb_agg(to_jsonb(g)) into got from public.zeus_lardom_gemensamma_510() g;
   if got is distinct from jsonb_build_array(jsonb_build_object('kod','ci_verifiering','lardom',
