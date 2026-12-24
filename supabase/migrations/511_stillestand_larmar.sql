@@ -1,6 +1,6 @@
 -- 511: larmen "GitHub-vakten har stannat" och "Timsvepet har stannat" når aldrig ägarens mejl.
 -- Felet: zeus_morgonvakt_476 lägger dem som typen vakt. zeus_notis_476 ringer bara för typen akut, och
--- zeus_agarlarm_476 lämnar bara ut akut och om_svarar_inte. Larmen syns därför ingenstans utanför databasen.
+-- zeus_agarlarm_476 lämnar bara ut akut och om_svarar_inte. Larmen når därför aldrig ägaren.
 --
 -- 511 gör en sak: morgonvakten lägger de två larmen som akut, med källkontroll mot driften före och efter. Då gäller
 -- 476:s befintliga väg och dess tak: högst två akutmejl per dygn, och larm samma morgon samlas i ett. Mejl går först
