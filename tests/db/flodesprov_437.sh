@@ -114,14 +114,16 @@ schema "$DB" >"$TMP/fore502.sql"
 inst "$DB" "$M502" '502 gick inte att installera'
 $Q -d "$DB" -f "$DIR/betalningskrav_502.sql" || fel '502 provkrav'
 $Q -d "$DB" -f "$DIR/bevarandekrav_445.sql" || fel '445 efter 502'
-for s in zeus_selftest_g0_kedja_400:5/5 zeus_selftest_flodesprov_437:7/7 zeus_selftest_bevarandekrav_445:4/4 zeus_selftest_betalningskrav_502:11/11; do
+for s in zeus_selftest_g0_kedja_400:5/5 zeus_selftest_flodesprov_437:7/7 zeus_selftest_bevarandekrav_445:4/4 zeus_selftest_betalningskrav_502:21/21; do
   r=$(svit "$DB" "${s%:*}")
   test "$r" = "${s#*:}" || fel "502: $s gav $r"
 done
+if $Q -1 -d "$DB" -f "$M502" >"$TMP/igen502" 2>&1; then fel '502: en andra installation gick igenom'; fi
+grep -q '502 kräver provkraven efter 445' "$TMP/igen502" || { cat "$TMP/igen502" >&2; fel '502: fel orsak vid en andra installation'; }
 inst "$DB" "$A502" '502 gick inte att återställa'
 inst "$DB" "$A502" '502 gick inte att återställa igen'
 schema "$DB" >"$TMP/efter502.sql"
 diff -q "$TMP/fore502.sql" "$TMP/efter502.sql" || fel '502 ändrade schemat efter återställning'
 inst "$DB" "$M502" '502 gick inte att installera igen'
-test "$(svit "$DB" zeus_selftest_betalningskrav_502)" = 11/11 || fel '502 efter ominstallation'
+test "$(svit "$DB" zeus_selftest_betalningskrav_502)" = 21/21 || fel '502 efter ominstallation'
 echo '502 OK: analysord, köpkrav, övriga prov och återställning'

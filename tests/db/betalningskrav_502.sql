@@ -49,6 +49,7 @@ declare
   ord_id uuid;
   krav jsonb;
   prov jsonb;
+  utfall jsonb;
   fakta constant jsonb := '{"http_status":200,"text_tecken":800,"konsolfel":0,"priser":2,"betalning":0}';
 begin
   if current_database() !~ '^zeus_selftest(_|$)' then raise exception 'Endast i testbas'; end if;
@@ -59,6 +60,24 @@ begin
     ('Betalningsviljans nivå och betalningskostnadernas utveckling. Lägg till betalningslänk.', true, false, false),
     ('Visa betalningskostnad och erbjud Stripe Checkout.', true, false, false),
     ('Betalning krävs.', true, false, false),
+    ('Testa betalningsviljan på 49 kr med en betallänk', true, false, false),
+    ('Testa betalningsviljan på 49 kr med en betalknapp', true, false, false),
+    ('Mät betalningsvilja: ta betalt med Swish, 49 kr', true, false, false),
+    ('Testa betalningsviljan på 49 kr, besökaren ska kunna betala', true, false, false),
+    ('Visa BETALLÄNKEN på prissidan', true, false, false),
+    ('Pröva betalknapparna för olika prisnivåer', true, false, false),
+    ('Prissidan tar betalt vid val av tjänst', true, false, false),
+    ('Mät betalningsviljan på 49 kr. Provresultat utan betallänk ska underkännas.', true, false, false),
+    ('Mät betalningsviljan på 49 kr. Ingen betallänk får saknas på prissidan.', true, false, false),
+    ('Mät betalningsvilja. Ta emot betalt med Swish, 49 kr.', true, false, false),
+    ('Verifiera betalningsviljan. Ingen betallänk ska byggas.', false, false, true),
+    ('Visa betalningskostnader. Utan betalknapp. Vi ska inte ta betalt.', false, false, true),
+    ('Undersök betalningsviljan. Utan att ta betalt.', false, false, true),
+    ('Testa intresset, ta inte betalt i provet.', false, false, true),
+    ('Ingen betallänk, men bygg en betalknapp.', true, false, false),
+    (E'Ingen betallänk.\nTa betalt med Swish.', true, false, false),
+    ('Ingen betalknapp, men ta betalt med Swish.', true, false, false),
+    ('Ingen betallänk, men besökaren måste kunna betala.', true, false, false),
     ('Jämför betalningsviljan. Visa formulär.', false, true, false),
     (E'Visa betalningskostnader.\nWEBBPROV: rubrik | text | Om oss', false, false, false)
   ) t(rad, betalning, formular, godkand) loop
@@ -73,13 +92,17 @@ begin
     perform set_config('session_replication_role','origin',true);
     krav := zeus_order_provkrav_400(ord_id);
     prov := krav || jsonb_build_object('gick',true,'fakta',fakta,'version',400);
+    utfall := zeus_leveranskvitto_innehall_400(prov);
     if (krav->'krav' @> '[{"typ":"betalning"}]') is distinct from r.betalning
         or (krav->'krav' @> '[{"typ":"formular"}]') is distinct from r.formular
         or (krav->'krav' @> '[{"typ":"webbprov","id":"rubrik"}]') is distinct from (r.rad like '%WEBBPROV:%')
         or (krav->'krav' @> '[{"typ":"priser"},{"typ":"sida"}]') is not true
-        or (zeus_leveranskvitto_innehall_400(prov)->>'ok')::boolean is distinct from r.godkand
+        or (utfall->>'ok')::boolean is distinct from r.godkand
+        or (utfall->'brister' @> '["ingen betalknapp eller betallänk på sidan"]') is distinct from r.betalning
+        or (zeus_leveranskvitto_innehall_400(jsonb_set(prov,'{fakta,betalning}','1'))->>'ok')::boolean
+           is distinct from (r.godkand or r.betalning)
         or (zeus_leveranskvitto_innehall_400(jsonb_set(prov,'{fakta,priser}','0'))->>'ok')::boolean is not false
-    then raise exception '502: %: %, %',r.rad,krav,zeus_leveranskvitto_innehall_400(prov); end if;
+    then raise exception '502: %: %, %',r.rad,krav,utfall; end if;
   end loop;
   -- En ekonomitext utan mätbart innehåll får inte ge ett generiskt godkännande.
   perform set_config('session_replication_role','replica',true);
