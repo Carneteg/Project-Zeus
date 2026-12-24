@@ -1413,6 +1413,20 @@
       "kalla": "Tobias beslutskort i projekttråden 2026-12-24 07:03:23 UTC, på frågan \"Får jag merga och driftsätta rättningen när proven är gröna?\", där kortet angav hela SQL-summan f9f3ebf3… och återställningens 0fdaba7d… och länkade PR:en. 506 gör att felutredningens svep inte stannar på en rad och rättar nattens röda självtester; inga rader ändras vid installationen. PR #1756, head e344c7d1c5b996390d8cd7c9c90c6c745f9b8c0e, squash-merge f8ae2a7124b8c9b392e60b81250f762eab8e124f, fristående GODKÄNN på exakt head, grön obligatorisk CI med databaskedjan (körning 51521045939). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "f9f3ebf3aadd0072c6c18ce9d6a8aa8c27b6703ca36a7155b04868d43e7cb924",
       "rollback_sha256": "0fdaba7d72de44d69d993ba847031e9bb944dc1f2dcc5f57890c5e49453d7142"
+    },
+    "509": {
+      "datum": "2026-12-24",
+      "citat": "Ja, när proven är gröna",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-24 10:30:06 UTC, på frågan \"Får rättningen av leveranskvittona mergas och sättas i drift när proven är gröna?\", där kortet länkade PR:en och den godkända versionen och sa att ja:t gäller dess innehåll. SQL-summan stod inte på kortet; den är räknad på filen i den versionen, och Tobias bekräftar den genom att merga den här posten. 509 gör att leveranskvittot prövar varje dels egna krav på delens sidor och hela planen vid sista delen; inga rader ändras vid installationen. PR #1760, head 2600c6b5899274e27f7ec418251d5d46a0f2f8b0, squash-merge 2cb51a36e8f73acaba1b0086b37fd3cabd6f3b1f, fristående GODKÄNN på exakt head, grön obligatorisk CI med databaskedjan. Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "a70efb10d9019b4d4ea24f61a7ce3d59c0338d81df59af07fb3ed341352ad28b",
+      "rollback_sha256": "116e011b7197f1e78a935bfe52f9ec54d4f6bb1773e869311935eb2bd3d162a0"
+    },
+    "456": {
+      "datum": "2026-12-23",
+      "citat": "ja till drift av 456, förutsatt att grenprov, torrkörning och kontroll av externa anrop går igenom. Ja:et gäller nuvarande filversion.",
+      "kalla": "Tobias kommentar på #1540 2026-12-23 05:57:17 UTC (7981465335). Nuvarande filversion var SQL-filen med nedanstående SHA-256, oförändrad sedan #1722 (head bab84c41d94788eed70d464d7d0891d9d408252d, squash-merge 86c8c93d5a2f964e460c91555da72108b1d436fd, fristående GODKÄNN 7946715829 på exakt head, grön obligatorisk CI med databaskedjan). 456 isolerar bygglärdomar per projekt och stänger direkta API-anrop; inga verksamhetsrader ändras, men tre rader i återställningstabellen zeus_kalla_496 byts atomiskt. Grenprovet och kontrollen av externa anrop gick igenom 2026-12-24 på en separat Supabase-gren (borttagen), redovisat på #1540. Torrkörningen görs av zeus-drift-godkand före installationen och stoppar vid fel. Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "74cfdc1dc6d420d496a9dcd5ea86f4e807437f8a28e1c16f4f4a2c2f36465a31",
+      "rollback_sha256": "d6c7b299eeb939e5ec27107863c775710fd256f5768ef79c33e225d812bf8940"
     }
   },
   "readback_environment_audit": {
