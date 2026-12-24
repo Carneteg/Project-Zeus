@@ -11,6 +11,6 @@
   "beroenden": "383, 466, 476, 488, 489 och 497 i drift. Delar tests/db/selftest.sh och legacy_pass_probe.py med #1731 och #1746 (olika rader). Ersätter 503 (#1744).",
   "kraver_tobias": "Ja till merge (C-listad) och drift-ja bundet till sha256.",
   "gren": "claude/felutredning-nattprov-506",
-  "pr": null,
+  "pr": 1756,
   "lage": "Tobias 2026-12-24: felutredningen och nattproven lagas före den nya granskningsregeln."
 }
