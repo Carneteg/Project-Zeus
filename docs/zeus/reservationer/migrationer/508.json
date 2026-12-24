@@ -4,5 +4,5 @@
   "gren": "claude/granskning-stoppar-sakfel",
   "pr": 1761,
   "syfte": "Granskarens sakfel går till ägaren efter sista rundan, och övriga fynd blir ett ärende",
-  "status": "reserverad"
+  "status": "i_drift"
 }
