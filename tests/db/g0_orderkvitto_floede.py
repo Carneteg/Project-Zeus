@@ -37,7 +37,10 @@ class ReviewModel:
 
     def create(self, **request):
         state = self.state
-        assert request["las_familjer"] == [self.model.split("/")[0]], (request["las_familjer"], self.model)
+        family, = request["las_familjer"]  # en familj i taget, aldrig byggarens
+        assert family != state["builder"].split("/")[0]
+        if family != self.model.split("/")[0]:  # orderns valda granskare saknas i klassen granska
+            self.model = family + "/lokal-granskarfixtur"
         self.modeller.add(self.model)
         head = state["head"]
         git = state["repo"].git
