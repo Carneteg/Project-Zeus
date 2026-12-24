@@ -1,0 +1,16 @@
+{
+  "id": "claude-styrfiler-motsagelser-20261224",
+  "vad": "Styrfilerna rättas där äldre text säger emot gällande kanon om roller, granskning och första publicering. Inga nya regler. Tobias 2026-12-24: \"Ja\" på frågan om texträttningen ska starta.",
+  "kedjesteg": "undantag (styrning: agenter ska inte läsa inaktuella regler)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "AGENTS.md, docs/SAMARBETE.md, docs/zeus/AUTONOMI.md, docs/zeus/ROLLER.md",
+  "klart": "PR:en är mergad till main av Tobias.",
+  "lage": "Öppnad 2026-12-24. Mergas inte medan provkedjorna för #1761, #1759, #1731 och #1760 går.",
+  "beroenden": [],
+  "kraver_tobias": "Merge (styrfiler).",
+  "gren": "claude/styrfiler-motsagelser-20261224",
+  "pr": null
+}

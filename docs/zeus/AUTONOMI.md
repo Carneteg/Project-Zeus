@@ -209,7 +209,7 @@ Allt internt, inom de tak som gäller:
 Varje BK-A-beslut loggas i `zeus_sjalvandring` (203) och kan ångras med `zeus_sjalvandring_angra`. Beslutet visas i
 ett flöde i Kommandobryggan, inte i beslutskön.
 
-**Merge som BK-A.** Under ägarbeslutet den 22 november gäller bemanningen i [AGENTS.md](../../AGENTS.md). För arbete som byggts av Codex eller Cursor får merge utföras av Tobias eller med uttrycklig delegering enligt ägarbeslutet. Villkoren är:
+**Merge som BK-A.** Bemanningen och vem som mergar följer kanon 2026-12-01 och 2026-12-16 i [AGENTS.md](../../AGENTS.md). Villkoren är:
 - obligatorisk CI är grön på exakt head;
 - en fristående underagent från byggarens leverantör har kommenterat GODKÄNN på exakt head, med modell och leverantör;
 - ingen skyddsregel (F36) har slagit till;
@@ -217,7 +217,7 @@ ett flöde i Kommandobryggan, inte i beslutskön.
 
 Zeus egen verkställare följer sitt separata mandat för självbyggen, inklusive kravet på granskare från en annan leverantör.
 
-För BK-C och C-listan krävs samma granskning på exakt head och Tobias mergebeslut. Den extra Gemini-granskningen är pausad. Cursor bygger reserverade Zeus-uppdrag. Se [ROLLER.md](ROLLER.md) för planering, arbetsfördelning och ansvar för överlämning till drift.
+För BK-C och C-listan krävs samma granskning på exakt head och Tobias mergebeslut, utom där kanon 2026-12-01 punkt 4–5 och kanon 2026-12-16 i [AGENTS.md](../../AGENTS.md) säger något annat. Den extra Gemini-granskningen är pausad. Se [ROLLER.md](ROLLER.md) för planering, arbetsfördelning och ansvar för överlämning till drift.
 
 **C-listan.** En ändring i något av följande mergas aldrig som BK-A, utan är BK-C:
 - `.github/workflows/` (undantag från 2026-11-16, Tobias: "workflows ingår också" – Claude mergar dem som BK-A, utom de workflows som är grindar för Claudes eget mandat och ändringar i hanteringen av hemligheter, som förblir BK-C; listan står i SAMARBETE.md);
@@ -322,7 +322,7 @@ Grundregeln:
    - BK-A: grön CI och en oberoende granskare (villkoren för merge ovan).
    - BK-B: som BK-A, plus att en människa granskar och godkänner.
    - BK-C: grön obligatorisk CI, full granskning av varje ändrad rad mot krav och risk och mänskligt godkännande av exakt den version som mergas.
-     Codex och Cursor använder en fristående underagent från byggarens leverantör enligt [gällande kanon](../../AGENTS.md).
+     Claude och Codex använder en fristående underagent från byggarens leverantör enligt [gällande kanon](../../AGENTS.md).
      För Zeus självbyggen gäller det separata kravet på granskare från en annan leverantör.
 4. **Samma fel två gånger.** Ordern stoppas som förut. Nästa steg är exakt en undersökningsorder med en annan väg
    eller en annan modell, inte en fråga till Tobias. Undersökningsordern omfattas själv av försöken (`attempts` i
