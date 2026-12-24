@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående Claude-underagent på exakt head",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "OPERATIONS.md, README.md, docs/ROADMAP.md, docs/LESSONS.md (befintliga rader), docs/zeus/BYGGPLAN.md (rad C14)",
   "klart": "PR:en är mergad till main.",
-  "lage": "Öppnad 2026-12-24. Mergas inte medan provkedjorna för #1761, #1759, #1731 och #1760 går.",
+  "lage": "Klar: mergad i #1762 (c4d2a18c) 2026-12-24.",
   "beroenden": [],
   "kraver_tobias": "–",
   "gren": "claude/dokument-motsagelser-20261224",
-  "pr": null
+  "pr": 1762
 }

@@ -210,7 +210,9 @@ Reglerna gäller roller. Tobias kan byta vem som har en roll utan att något ann
 
 ## Bemanning (ändras endast av ägaren)
 
-| Roll | Nu | Ändrad |
+*Historik: tabellen visar bemanningen i november. Aktuell bemanning står i [Gällande bemanning från 2026-12-01](#gällande-bemanning-från-2026-12-01), och merge följer kanon i [AGENTS.md](../../AGENTS.md). Cursor och Kimi är inte aktiva parter, och Gemini-granskningen är pausad.*
+
+| Roll | I november 2026 | Ändrad |
 |---|---|---|
 | Ägare | Tobias | 2026-11-10 |
 | Koordinator | Zeus, systemet | 2026-11-11 |
