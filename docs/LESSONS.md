@@ -1520,15 +1520,3 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   omkörning ska säga det i texten ("tillfälligt"), och ett fel som inte är det får aldrig råka göra det.
 - Skilj på före och efter att pengar är spenderade. En omkörning före första modellanropet kostar några öre; samma
   fel vid publiceringen hade byggt allt en gång till.
-
-### 2026-12-24: grenprov av 456 (#1540), driftlik Supabase-gren på nio minuter
-- En ny Supabase-gren stannar fortfarande vid 217 (071 saknas i historiken). Så blev basen driftlik: vänta tills
-  grenen visar MIGRATIONS_FAILED, pausa cron, ge `public` driftens standardrättigheter och spela om historikens
-  grant/revoke, kör `tests/db/recovery683_baseline.sql` och därefter 218 och framåt i `x7_lage.py ordning-sen456`
-  plus de senare numren i `i_drift`. Filerna hämtas med `pg_net` från repots publika adress på en låst commit och
-  jämförs med md5 innan de körs. Jämför sedan funktionernas md5 och ACL med drift före provet.
-- Kör filen i en transaktion där cron-jobben slås på före och av efter: 322 och 426 kräver ett aktivt jobb.
-- 425:s självtest fall 7 blir rött om hela filen körs med `execute` inifrån en funktion: funktionen letar efter sitt
-  eget namn i `pg_context` och hittar det i filtexten. Kör slutkontrollen separat, det är inget fel i 425.
-- Supabase-verktygets kostnadsfråga vid `create_branch` når inte ägaren i en projekttråd. Be ägaren skapa grenen i
-  Supabase själv; prov och borttagning går därefter utan frågor.
