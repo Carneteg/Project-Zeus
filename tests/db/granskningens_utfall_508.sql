@@ -263,6 +263,10 @@ declare h zeus_byggorder := pg_temp.o('h'); m zeus_byggorder := pg_temp.o('mi');
 begin
   perform set_config('session_replication_role', 'replica', true);
   update zeus_byggorder set utfall = 'Granskaren: Sakfel: besparingen räknas på fel period.' where plan_id in (h.plan_id, m.plan_id) and forsok < 2;
+  -- Utan underkända försök i loggen har 339 inget att byta modellfamilj från, och provet vore grönt även utan rättningen.
+  insert into zeus_forsok (project_id, order_id, uppgiftstyp, provider, model, resultat, felsignatur)
+  select project_id, id, 'koda-liten', 'anthropic', 'claude-sonnet-5-5', 'underkand', 'ovrigt'
+    from zeus_byggorder where plan_id in (h.plan_id, m.plan_id) and forsok < 2;
   update zeus_byggorder set head_sha = repeat('c', 40), pr_nummer = 9 where id = h.id;
   update agent_tasks set created_at = now() - interval '30 hours'
    where id in (select foreslagen_av_task from zeus_byggplaner where id in (h.plan_id, m.plan_id));
