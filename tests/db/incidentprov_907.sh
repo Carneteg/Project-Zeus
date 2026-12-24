@@ -84,7 +84,7 @@ while read -r f; do
       echo 'X7 OK: 466 utan 456, 10/10 efter 464 och efter 472–474, rollback och mutation'
       ;;
   esac
-  case "$f" in */506_*) continue ;; esac  # installeras och provas sist, efter 497:s prov
+  case "$f" in */506_*|*/508_*) continue ;; esac  # installeras och provas sist, efter 497:s prov
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
@@ -108,6 +108,8 @@ $Q -d "$DB" -f "$DIR/sandlada_492.sql" || fel "Sandlåda 492"
 $Q -d "$DB" -f "$DIR/tekniskt_hos_zeus_497.sql" || fel "Tekniskt hos Zeus 497"
 $Q -d "$DB" -f "$DIR/natt_506.sql" || fel "Felutredning och nattprov 506"
 mig "$DB" "$REPO"/supabase/migrations/506_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '506 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/granskningens_utfall_508.sql" || fel "Granskningens utfall 508"
+mig "$DB" "$REPO"/supabase/migrations/508_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '508 gick inte att köra i basen'; }
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"
 

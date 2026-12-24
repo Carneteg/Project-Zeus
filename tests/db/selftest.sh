@@ -806,6 +806,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "501_byggorder_utan_kort.sql" ]; then continue; fi  # X7
   # 506 kräver 383, 466, 476, 488, 489 och 497; den prövas sist i X7:s driftlika bas (tests/db/natt_506.sql).
   if [ "$(basename "$f")" = "506_felutredning_och_nattprov.sql" ]; then continue; fi  # X7
+  # 508 kräver 339, 343, 367, 424 och 501; den prövas sist i X7:s driftlika bas (tests/db/granskningens_utfall_508.sql).
+  if [ "$(basename "$f")" = "508_granskningens_utfall.sql" ]; then continue; fi  # X7
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
   # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
   # (tests/db/rollogg_375.sh).
