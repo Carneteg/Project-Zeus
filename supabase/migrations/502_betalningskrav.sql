@@ -1,4 +1,4 @@
--- Kräver 445. Kör i en transaktion. Rör bara betalningsvillkoret i 400.
+-- Kräver 445 och 509. Kör i en transaktion. Rör bara betalningsvillkoret i 400.
 -- Analys av betalningsvilja och betalningskostnader är inte en beställning
 -- av kassa. Extra köpord prövas bara när ett analysord finns.
 do $install$
@@ -6,8 +6,8 @@ declare
   fn constant regprocedure := 'public.zeus_order_provkrav_400(uuid)'::regprocedure;
   def text := pg_get_functiondef(fn);
 begin
-  if md5(def) <> 'e4684e975dcee2511af4a8e9027466c7' then
-    raise exception '502 kräver provkraven efter 445';
+  if md5(def) <> 'd23762ebea71f99146403caf8072792d' then
+    raise exception '502 kräver provkraven efter 509';
   end if;
   execute replace(def, $a$  if v_alla ~* '(\mbetalning|\mbetala\M|\mkassa\M|till kassan|checkout|\mköp\M|köpknapp|\mbeställ\M|förbeställ|stripe)' then$a$, $b$  if v_alla ~* '(\mbetalning(?!s(?:vilja(?:n)?|kostnad(?:en|er(?:na)?)?)s?\M)|\mbetala\M|\mkassa\M|till kassan|checkout|\mköp\M|köpknapp|\mbeställ\M|förbeställ|stripe)'
      -- Utanför analysfallen är utfallet identiskt med 400/445.
@@ -16,7 +16,7 @@ begin
        where rad ~* 'betal(?!nings(?:vilja(?:n)?|kostnad(?:en|er(?:na)?)?)s?\M)|köp|beställ|kassa|swish|klarna|paypal|varukorg|prenumerera|\mhandla\M'
          and rad !~* '^(?:(?:prototyp(?:en)?(?: har)? |sidan har )?(?:ingen|inga|inget|utan)(?: att)?[[:blank:]]+(?:(?:betal[-]?(?:länk|knapp|flöde|sida|funktion)|kassafunktion)(?:en|et|ar(?:na)?)?(?:[[:blank:]]+och[[:blank:]]+kassafunktion)?(?:[[:blank:]]+(?:i testet|finns|ska byggas))?|ta[[:blank:]]+(?:emot[[:blank:]]+)?betalt(?:[[:blank:]]+av besökaren)?)|betal[-]?(?:länk|knapp|flöde|sida|funktion)(?:en|et)?[[:blank:]]+ingår inte|(?:(?:vi[[:blank:]]+)?ska inte|(?:prova|testet görs) utan att)[[:blank:]]+ta[[:blank:]]+(?:emot[[:blank:]]+)?betalt(?:[[:blank:]]+av besökaren)?|betalningsvilja är inte verifierad och inget betalflöde finns)$'
      )) then$b$);
-  if md5(pg_get_functiondef(fn)) <> '1e8e55bc9a5d678e89c7d520b9905663' then
+  if md5(pg_get_functiondef(fn)) <> 'd707c810c600ea09f3f856cf5e55f8c0' then
     raise exception '502 fick inte den förväntade definitionen';
   end if;
 end $install$;

@@ -58,6 +58,9 @@ SHA = re.compile(r'^[0-9a-f]{40}$')
 CI_VANTA_S = 10 * 60
 CI_INTERVALL_S = 20
 MAX_DIFF = 60_000
+# Ägarbeslutet 2026-12-24: i projektvägen kan granskningen stoppa mergen, så en stor del ska kunna läsas hel. En ännu
+# större diff granskas inte (granskningshinder), den kortas aldrig i det tysta.
+MAX_DIFF_TYPAD = 240_000
 # GitHub Actions-jobb som körs på PR:en men inte är projektets prov och därför aldrig avgör CI-läget.
 # forhandsvisning: .github/workflows/zeus-forhandsvisning.yml, "Inte en obligatorisk kontroll". Den deployar
 # en förhandsvisning hos Vercel och kan bli röd av skäl som inte har med bygget att göra (PR #572-#574
@@ -100,7 +103,7 @@ class Avbruten(Exception):
 RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_granskad', 'zeus_moln_klar',
        'zeus_byggorder_forbedomning_underlag', 'zeus_byggorder_forbedomning_spara', 'zeus_forsok_logga',
        'zeus_byggorder_kontext', 'zeus_skyddsbrott_logga', 'zeus_bevis_logga', 'zeus_sjalv_granskad',
-       'zeus_import_granskad', 'zeus_byggorder_granskningshinder', 'zeus_projekt_publicerad_moln',
+       'zeus_import_granskad', 'zeus_byggorder_granskningshinder', 'zeus_granskning_uppfoljning_508', 'zeus_projekt_publicerad_moln',
        'zeus_projekt_webblasarprov_moln', 'zeus_projekt_leveranskvitto_prova',
        # 400: kraven ur projektets kriterier, webbläsarprovets fakta och ärendet för ett kvitto som förblir ofullständigt.
        'zeus_projekt_provkrav_moln_400', 'zeus_projekt_innehallsprov_moln_400', 'zeus_projekt_leveranskvitto_arende_400',
@@ -143,9 +146,9 @@ class Databas:
         rows = self._c.table('zeus_installningar').select('varde').eq('nyckel', nyckel).execute().data
         return rows[0]['varde'] if rows else None
 
-    def egna_betallankar(self, projekt):
-        """Projektets egna sparade betallänkar (K1)."""
-        return k1.egna_betallankar(self._c, projekt)
+    def egna_erbjudanden(self, projekt):
+        """Projektets egna sparade betallänkar och priser (K1)."""
+        return k1.egna_erbjudanden(self._c, projekt)
 
     def avsluta_uppdrag(self, task_id, ok, text):
         """Klart: completed med sammanfattningen. Misslyckat: failed, och 042 gör omförsök eller
@@ -301,8 +304,8 @@ class GitHub:
         return v.get('sha')
 
     def kommentera(self, number, text):
-        """Ägarbeslutet 2026-11-28: en kommentar på PR:en (granskningens råd på projektvägen). Sant när GitHub tog emot den; kastar aldrig
-        för ett nej, eftersom rådet aldrig får stoppa leveransen."""
+        """En kommentar på PR:en (granskningens fynd på projektvägen). Sant när GitHub tog emot den; kastar aldrig
+        för ett nej, eftersom kommentaren bara visar fynden; stoppet sker i ordern."""
         status, _ = self.call('POST', f'/issues/{int(number)}/comments', {'body': str(text)[:60000]})
         return status == 201
 
@@ -436,6 +439,11 @@ RUBRIKER = re.compile(r'(?is)<(title|h1|h2)\b[^>]*>(.*?)</\1\s*>')
 # Projektmallens orörda sida (projektmall/index.html): byggordern har inte ersatt den.
 MALLSIDA = 'Den första byggordern ersätter den här sidan.'
 API_SOKVAG = re.compile(r'^/[A-Za-z0-9._~/-]{0,200}$')
+# 509: undersidorna som ett krav på formulär, betalning eller inloggning gäller (kravets "sidor"). Samma spärr som K1:
+# ett GET får inte avregistrera, inleda köp, logga ut eller radera.
+UNDERSIDA = re.compile(r'^/(?!.*(?:avregistrera|unsubscribe|checkout|betal|logout|delete))[a-z0-9][a-z0-9/_-]{0,99}$')
+UNDERSIDOR_MAX = 10
+SIDKRAV = ('formular', 'betalning', 'inloggning')
 WEBBPROV_TAL = r'(?<![\w.,])-?\d{1,9}(?:[  ]\d{3})*(?:[.,]\d+)?[  ]?'
 HTTP_S = 15
 
@@ -637,9 +645,46 @@ def svarade_inte(logg):
     return []
 
 
+def _oppna(url, run, binar):
+    """Chrome öppnar url i en tom hemkatalog och utan nycklar. Kastar TimeoutExpired eller OSError."""
+    with tempfile.TemporaryDirectory(prefix='zeus-leverans-', ignore_cleanup_errors=True) as tmp:
+        # En verklig tidsbudget (webblasare_dom.py): DOM:en läses när budgeten är slut, även om ett anrop väntar.
+        # Hela processgruppen har dessutom en hård gräns.
+        args = [sys.executable, str(WEBBLASARE_SKRIPT), binar, url, str(WEBBLASARE_BUDGET_MS), WEBBLASARE_UA]
+        return run(args, capture_output=True, timeout=WEBBLASARE_S,
+                   env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': tmp})
+
+
+def undersidors_fakta(bas, krav, fakta, *, run, binar, hamta):
+    """509: antalet formulär, betalknappar och inloggningar på undersidorna som kraven gäller, för de krav som
+    startsidan inte uppfyller. En sida som inte svarar 200 på samma värd, eller som webbläsaren inte kan öppna, ger
+    inget, och en dold knapp räknas inte. Besöket har bara leveransprovets markör (provtrafik), inte kvittots nyckel."""
+    kvar = {}
+    for k in krav if isinstance(krav, list) else []:
+        if isinstance(k, dict) and k.get('typ') in SIDKRAV and not fakta.get(k['typ']):
+            sidor = k.get('sidor') if isinstance(k.get('sidor'), list) else []
+            kvar[k['typ']] = [s for s in sidor if isinstance(s, str) and UNDERSIDA.fullmatch(s)]
+    funna = {}
+    for sida in list(dict.fromkeys(s for sidor in kvar.values() for s in sidor))[:UNDERSIDOR_MAX]:
+        typer = [typ for typ, sidor in kvar.items() if sida in sidor and typ not in funna]
+        if not typer or hamta(bas + sida)[0] != 200:
+            continue
+        try:
+            p = _oppna(f'{bas}{sida}?utm_source={LEVERANS_MARKOR}', run, binar)
+        except (subprocess.TimeoutExpired, OSError):
+            continue
+        if p.returncode != 0:
+            continue
+        dom = p.stdout.decode('utf-8', 'replace') if isinstance(p.stdout, bytes) else str(p.stdout or '')
+        sidans = sidfakta(synlig_dom(re.sub(r'(?s)<!--.*?-->', '', dom)))
+        funna.update({typ: sidans[typ] for typ in typer if sidans[typ]})
+    return funna
+
+
 def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=http_hamta):
     """376: Chrome i körningen öppnar url, kör sidans skript (också zeus-besok.js) och läser den färdiga DOM:en.
     400: också sidans fakta (sidfakta), adressens HTTP-status och svaret från de API-sökvägar kraven nämner.
+    509: formulär, betalning och inloggning får också finnas på de undersidor som kravet gäller.
     Returnerar {'gick', 'priser', 'exempel', 'orsak', ...fakta}. Tom miljö (inga nycklar), bara projektets Vercel-adress."""
     def nej(orsak):
         return {'gick': False, 'priser': 0, 'exempel': [], 'orsak': orsak}
@@ -649,15 +694,10 @@ def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=htt
     binar = binar or bv.chrome()
     if not binar:
         return nej('ingen webbläsare i körningen')
-    with tempfile.TemporaryDirectory(prefix='zeus-leverans-', ignore_cleanup_errors=True) as tmp:
-        # En verklig tidsbudget (webblasare_dom.py): DOM:en läses när budgeten är slut, även om ett anrop väntar.
-        # Hela processgruppen har dessutom en hård gräns.
-        args = [sys.executable, str(WEBBLASARE_SKRIPT), binar, url, str(WEBBLASARE_BUDGET_MS), WEBBLASARE_UA]
-        try:
-            p = run(args, capture_output=True, timeout=WEBBLASARE_S,
-                    env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': tmp})
-        except (subprocess.TimeoutExpired, OSError):
-            return nej('webbläsaren blev inte klar')
+    try:
+        p = _oppna(url, run, binar)
+    except (subprocess.TimeoutExpired, OSError):
+        return nej('webbläsaren blev inte klar')
     dom = p.stdout.decode('utf-8', 'replace') if isinstance(p.stdout, bytes) else str(p.stdout or '')
     logg = p.stderr.decode('utf-8', 'replace') if isinstance(p.stderr, bytes) else str(getattr(p, 'stderr', '') or '')
     vardar = svarade_inte(logg)
@@ -672,6 +712,12 @@ def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=htt
                 'orsak': None if fakta['priser'] or krav is not None else 'inga priser på sidan'}
     if krav is not None:
         status, _ = hamta(bas.rstrip('/') + '/')
+        for k in krav if isinstance(krav, list) else []:
+            # 509: en del utan egna provbara krav ger kravet sida delens egna sidor. De ska svara som startsidan.
+            if isinstance(k, dict) and k.get('typ') == 'sida' and isinstance(k.get('sidor'), list):
+                for sida in k['sidor'][:UNDERSIDOR_MAX]:
+                    if status == 200 and isinstance(sida, str) and UNDERSIDA.fullmatch(sida):
+                        status, _ = hamta(bas.rstrip('/') + sida)
         resultat['annan_vard'] = status == 'annan_vard'
         resultat['http_status'] = status if isinstance(status, int) else None
         api = {}
@@ -688,6 +734,7 @@ def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=htt
                 ar_json = False
             api[sokvag] = {'status': st, 'json': ar_json}
         resultat['api'] = api
+        resultat.update(undersidors_fakta(bas.rstrip('/'), krav, fakta, run=run, binar=binar, hamta=hamta))
     return resultat
 
 
@@ -715,11 +762,11 @@ K1_TESTKLASS = 'projektklass eller skuggläge'
 
 
 def k1_krav(db, slug, order):
-    """K1:s krav för en order: ägarens strategi, databasens krav och projektets egna sparade betallänkar. De egna
-    länkarna läses alltid ur databasen, aldrig ur strategin eller repot."""
+    """K1:s krav för en order: ägarens strategi, databasens krav och projektets egna sparade erbjudanden (betallänkar och
+    priser). De egna erbjudandena läses alltid ur databasen, aldrig ur strategin eller repot."""
     krav = k1.strategi(slug) | db.rpc('zeus_publiceringskrav_466', {'p_order': order['order_id']})
     projekt = krav.get('projekt')
-    return krav | {'egna_betallankar': db.egna_betallankar(projekt) if projekt else []}
+    return krav | (db.egna_erbjudanden(projekt) if projekt else {'egna_betallankar': [], 'egna_priser': []})
 
 
 def k1_id(resultat):
@@ -956,15 +1003,76 @@ STYRFLAGGA = re.compile(
     r'^växeln HTTP 409 internt_fel: ([a-z0-9_]+/[A-Za-z0-9._:-]+): governance_escalation: (\[GOVERNANCE_FLAG\].*)$', re.S)
 
 
+# Ägarbeslutet 2026-12-24 (projektvägen): granskaren anger typ för varje fynd. Bara sakfel stoppar mergen.
+FYNDTYPER = ('sakfel', 'bevis_saknas', 'process')
+SAKFEL_PREFIX = GRANSKARE_PREFIX + 'Sakfel: '  # databasen (508) känner igen ett sakfel på den här inledningen
+GRANSKA_TYPER = (
+    ' Skriv varje invändning som ett eget fynd med typ. sakfel: koden eller texten gör fel, uppfyller inte ett krav i '
+    'ordern, räknar fel, är skadlig eller avslöjar en hemlighet; skriv filen, vad som blir fel och när. bevis_saknas: '
+    'du ser inget fel men saknar ett prov, en körning eller ett underlag som visar att det stämmer. process: journal, '
+    'format, ordningsföljd, produktionsverifiering eller annan formalia. Bara sakfel stoppar leveransen: kalla aldrig '
+    'ett ouppfyllt krav för bevis_saknas, och kalla aldrig ett saknat bevis för sakfel. Har du ingen invändning är '
+    'fynd en tom lista. Sätt godkand till false bara när det finns minst ett sakfel.')
+GRANSKA_TOOL_TYPAD = {
+    'name': 'utlatande', 'description': 'Granskningens utlåtande.',
+    'input_schema': {'type': 'object', 'properties': {
+        **GRANSKA_TOOL['input_schema']['properties'],
+        'fynd': {'type': 'array', 'description': 'En post per invändning; tom lista när inget finns att invända.',
+                 'items': {'type': 'object', 'properties': {
+                     'typ': {'type': 'string', 'enum': list(FYNDTYPER)},
+                     'text': {'type': 'string', 'description': 'Filen, vad som är fel eller saknas och när det märks.'}},
+                     'required': ['typ', 'text']}}},
+        'required': ['godkand', 'motivering', 'kriterier', 'fynd']}}
+LASFILER = ('package-lock.json', 'npm-shrinkwrap.json')
+BILDFILER = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.ico', '.woff', '.woff2', '.ttf', '.otf')
+MAX_FYND = 20  # zeus_granskning_uppfoljning_508 tar högst så många
+
+
+def granskningsdiff(diff):
+    """(diffen utan låsfiler, bilder och typsnitt, sökvägarna som togs bort). Granskaren kan inte läsa dem, så de blir i
+    stället ett fynd av typen bevis_saknas. Varje annan fil som git visar som binär (ett NUL-tecken eller -diff i
+    .gitattributes räcker) står kvar, och då kan ändringen inte granskas."""
+    delar = re.split(r'(?m)^(?=diff --git )', diff)
+    ut, bort = [], []
+    for d in delar:
+        m = re.match(r'diff --git a/(.+) b/\1$', d.split('\n', 1)[0])
+        if m and (m[1].rsplit('/', 1)[-1] in LASFILER
+                  or m[1].lower().endswith(BILDFILER) and re.search(r'(?m)^Binary files .* differ$', d)):
+            bort.append(m[1])
+            d = d.split('\n', 1)[0] + '\n(innehållet visas inte för granskaren)\n'
+        ut.append(d)
+    return ''.join(ut), bort
+
+
+def typade_fynd(inp, dolj):
+    """Granskarens fynd [{'typ', 'text'}], eller None när utlåtandet inte går att använda: ett fynd utan giltig typ,
+    eller ett underkännande utan något fynd. Då frågas en annan modell."""
+    fynd = inp.get('fynd')
+    if not isinstance(fynd, list):
+        return None
+    ut = []
+    for f in fynd:
+        if not isinstance(f, dict) or f.get('typ') not in FYNDTYPER or not isinstance(f.get('text'), str) \
+                or len(f['text'].strip()) < 10:
+            return None
+        ut.append({'typ': f['typ'], 'text': dolj(f['text'].strip())[:600]})
+    underkant = inp.get('godkand') is not True or any(
+        isinstance(k, dict) and k.get('uppfyllt') is False for k in inp.get('kriterier') or [])
+    return None if underkant and not ut else ut
+
+
 def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis=None, ci_lage='gron',
-            familjer=None, dolj=None, orderbilagor=()):
+            familjer=None, dolj=None, orderbilagor=(), typade=None):
     """(godkand, motivering, utslag). 203 (F39): godkänt kräver att granskaren godkänner och att varje
     kriterium har ett utslag och är uppfyllt. Ett svar utan giltigt utlåtande underkänns.
 
     240: ci_lage 'ingen' (ett importerat repo utan CI) byter meningen "CI är grön." mot GRANSKA_INGEN_CI.
 
     C2: dolj (Skydd.dolj) körs på granskarens motiveringar före klippningen, så att en nyckel vid gränsen aldrig
-    kortas under mönstrets minimilängd och sparas delvis."""
+    kortas under mönstrets minimilängd och sparas delvis.
+
+    Ägarbeslutet 2026-12-24: typade är en lista som fylls med granskarens fynd med typ (projektvägen). Ett utlåtande
+    utan giltiga typer räknas då som inget utlåtande (utslag None), och en styrflagga är ett fel, inget omdöme."""
     dolj = dolj or (lambda t: t)
     kriterier = [k for k in (kriterier or []) if isinstance(k, dict) and 'nr' in k and k.get('text')]
     text = (pb.order_md(order) + '\n## Byggarens sammanfattning\n' + (sammanfattning or '-')
@@ -980,13 +1088,15 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
                    'De hör till ordern även om listan över produktfiler inte nämner dem. '
                    'Granska bilagornas innehåll och all kod som visas i diffen. '
                    'Övriga sökvägar omfattas av orderns vanliga regel.')
+    if typade is not None:
+        system += GRANSKA_TYPER
     try:
         svar = client.create(system=system, messages=[{'role': 'user', 'content': text}],
-                             tools=[GRANSKA_TOOL], tool_choice={'type': 'auto'},
+                             tools=[GRANSKA_TOOL if typade is None else GRANSKA_TOOL_TYPAD], tool_choice={'type': 'auto'},
                              max_tokens=2500, **({'las_familjer': familjer} if familjer else {}))
     except pb.ByggFel as exc:
         flagga = STYRFLAGGA.match(str(exc))
-        if not flagga:
+        if not flagga or typade is not None:
             raise
         # G0-körning 2 (rökprovet 41f7adae, 2026-12-03): granskaren svarade med [GOVERNANCE_FLAG], och Växeln gav 409
         # när alla kandidater hade flaggat. Flaggan är granskarens omdöme om leveransen: utlåtandet blir underkänt med
@@ -1021,11 +1131,57 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
                                                   'motivering': 'Granskaren gav inget utslag.'} for k in kriterier]
             brister = [u for u in utslag if not u['uppfyllt']]
             mot = dolj(mot)
+            if typade is not None:
+                fynd = typade_fynd(inp, dolj)
+                if fynd is None:
+                    continue
+                typade.extend(fynd)
+                return not any(f['typ'] == 'sakfel' for f in fynd), mot[:2000], utslag
             if inp['godkand'] and brister:
                 return False, (mot + ' Underkänt: kriterium ' + ', '.join(str(u['nr']) for u in brister)
                                + ' är inte uppfyllt.')[:2000], utslag
             return inp['godkand'], mot[:2000], utslag
     return False, 'Granskaren gav inget giltigt utlåtande; ordern underkänns och görs om.', None
+
+
+GRANSKNING_OMTAG_S = 300  # ett andra varv genom familjerna bara när det första gick fort (ett tillfälligt fel)
+
+
+def granska_typat(order, client, familjer, diff, rader, sammanfattning, *, kriterier, bevis, dolj, orderbilagor,
+                  sleep=time.sleep, now=time.monotonic):
+    """Ägarbeslutet 2026-12-24: en familj i taget tills ett giltigt utlåtande finns, "försök med en annan modell".
+
+    Ger {'granskare', 'motivering', 'kriterier', 'fynd'} eller {'fel': varför ingen kunde granska}. Går det första varvet
+    fort görs ett till efter en minut, så att ett kort avbrott hos Växeln inte stoppar delen."""
+    skal, start = {}, now()
+    for varv in (0, 1):
+        if varv:
+            if now() - start > GRANSKNING_OMTAG_S:
+                break
+            sleep(60)
+        for familj in familjer:
+            client.modeller.clear()
+            fynd = []
+            try:
+                _, mot, utslag = granska(order, client, diff, rader, sammanfattning, kriterier, bevis,
+                                         familjer=[familj], dolj=dolj, orderbilagor=orderbilagor, typade=fynd)
+            except pb.ByggFel as e:
+                skal[familj] = dolj(str(e))[:200]
+                continue
+            modeller = sorted(client.modeller)
+            if len(modeller) != 1 or modeller[0].partition('/')[0] != familj:
+                skal[familj] = 'den faktiska modellen kunde inte verifieras'
+            elif utslag is None:
+                skal[familj] = 'inget giltigt utlåtande med typade fynd'
+            else:
+                return {'granskare': modeller[0], 'motivering': mot, 'kriterier': utslag, 'fynd': fynd}
+    return {'fel': ('Ingen modell i en annan familj kunde granska: '
+                    + '; '.join(f'{f}: {t}' for f, t in skal.items()))[:1500]}
+
+
+def fyndrader(fynd):
+    namn = {'sakfel': 'Sakfel', 'bevis_saknas': 'Bevis saknas', 'process': 'Process'}
+    return ''.join(f"\n- **{namn[f['typ']]}:** {f['text']}" for f in fynd)
 
 
 # ---------------------------------------------------------------- flödet
@@ -1083,7 +1239,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
               sandbox=pb.run_in_sandbox, run=subprocess.run, sleep=time.sleep, forbedom=None,
               bevis=bv.skarmdumpar, automerge=True, branch=None, github=None, vakt=None, orderfil_i_pr=True,
               ws_factory=pb.Arbetskatalog, tak_max_min=None, ci_timeout=CI_VANTA_S, prov=None, importkontext=None,
-              granskarfamiljer=None, publicering=None, granskning_rad=False, betallank=None):
+              granskarfamiljer=None, publicering=None, granskning_typad=False, betallank=None):
     """Hela ordern. Returnerar ett utfall {'steg', 'ok', 'text', ...}. Kastar ByggFel när ordern
     inte kunde lämnas in (då lämnas den tillbaka som planerad via uppdragets fel).
 
@@ -1100,10 +1256,12 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     (projektvägen ger registrera_publicering, leveranskvittot) med order['_last_commit'] = den lästa basen. Utfallet
     ändrar aldrig ordern; det står i 'publicering' och i texten.
 
-    Ägarbeslutet 2026-11-28: granskning_rad=True (bara _projekt_forbered) gör granskningen från en annan familj till
-    ett råd. Grön CI räcker för merge; granskningen som inte kunde genomföras eller underkände står i 'granskning' och
-    'granskningsrad', i texten och som kommentar på PR:en, och anmäls aldrig som granskningshinder (365). Gäller bara
-    när Zeus själv mergar (automerge) i ett projektrepo, aldrig självbygget eller ett importerat repo."""
+    Ägarbeslutet 2026-12-24 (ersätter rådet från 2026-11-28): granskning_typad=True (bara _projekt_forbered) kräver grön
+    CI och ett utlåtande från en annan modellfamilj med typade fynd. Ett sakfel stoppar mergen och ger en rättning
+    (zeus_byggorder_granskad, högst bygge.max_rattningar, sedan ägaren via 508). Bevis saknas och process stoppar inte:
+    de blir ett ärende efter mergen (zeus_granskning_uppfoljning_508). Kan ingen modell granska mergas inget, och hindret
+    anmäls (365). Gäller bara när Zeus själv mergar (automerge) i ett projektrepo, aldrig självbygget eller ett
+    importerat repo."""
     pb.normalisera_granskare(order)
     repo, slug = order['repo'], order['slug']
     journal = pb.journal_path(order)
@@ -1115,9 +1273,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     imp = importkontext if isinstance(importkontext, dict) else None
     if imp is not None:
         automerge = False  # 240: ett importerat repo mergas aldrig av Zeus, oavsett anroparen
-    # Ägarbeslutet 2026-11-28: rådet gäller bara projektvägen; självbygget (automerge=False) och importen behåller dagens regel.
-    rad = granskning_rad is True and automerge is True and imp is None
-    granskning = granskningsrad = None
+    # Bara projektvägen; självbygget (automerge=False) och importen behåller sin regel.
+    typad = granskning_typad is True and automerge is True and imp is None
+    granskning, granskningsfynd = None, []
     try:
         read_token = tokens(github_app.BUILD_READ_PERMISSIONS)
     except github_app.GitHubSvaradeInte:
@@ -1293,7 +1451,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     git(gitdir, wt, '-c', 'user.name=Zeus byggare', '-c', 'user.email=zeus-byggare@users.noreply.github.com',
         'commit', '-q', '--no-verify', '-m', meddelande, run=run)
     head = git(gitdir, wt, 'rev-parse', 'HEAD', run=run).strip()
-    diff = git(gitdir, wt, 'diff', '--no-color', '--no-ext-diff', base, head, run=run)
+    # quotepath: annars skriver git å, ä och ö i filnamn som koder, och granskningsdiff känner inte igen bilden.
+    diff = git(gitdir, wt, '-c', 'core.quotepath=false', 'diff', '--no-color', '--no-ext-diff', base, head, run=run)
     # 203 (F36): leveransen (byggarens hela diff, utan Zeus ORDER.md, och sammanfattningen) mot skyddsreglerna
     # innan något pushas.
     egen = git(gitdir, wt, 'diff', '--no-color', '--no-ext-diff', base, head, '--', '.',
@@ -1304,9 +1463,13 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     if vakt is not None:
         # 211: den slutliga diffen, exakt det som pushas, prövas igen.
         vakt([x for x in git(gitdir, wt, 'diff', '--name-only', '--no-renames', '-z', base, head, run=run).split('\0') if x])
-    diff_kortad = len(diff) > MAX_DIFF
+    olasta = []
+    if typad:
+        diff, olasta = granskningsdiff(diff)
+    max_diff = MAX_DIFF_TYPAD if typad else MAX_DIFF
+    diff_kortad = len(diff) > max_diff
     if diff_kortad:
-        diff = diff[:MAX_DIFF] + '\n… (diffen kortad)'
+        diff = diff[:max_diff] + '\n… (diffen kortad)'
 
     # 240: de ändrade filer som rör projektets skyddade sökvägar. Planen och ordern nekas redan i databasen (237),
     # och PR:en mergas aldrig av Zeus; en träff här står i PR:en och i ägarens fråga.
@@ -1385,7 +1548,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                     fel = f'Orderbilagan {path} kunde inte styrkas för den inlämnade revisionen.'
                     break
                 orderbilagor.append(path)
-        if not fel and vald is None and granskarfamiljer is not None:
+        if not fel and (vald is None or typad) and granskarfamiljer is not None:
             byggmodeller = utfall['modeller']
             byggfamiljer = {modell.partition('/')[0] for modell in byggmodeller}
             if diff_kortad or re.search(r'^Binary files .* differ$', diff, flags=re.MULTILINE):
@@ -1405,18 +1568,70 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                     familjer = [familj for familj in tillgangliga if familj not in byggfamiljer][:20]
             if not familjer and not fel:
                 fel = 'Ingen granskarfamilj skild från den faktiska byggaren är tillgänglig.'
-        if not fel and (vald is not None or familjer):
+        if typad:
+            if vald is not None and not familjer and not fel:
+                fel = 'Ingen granskarfamilj skild från den faktiska byggaren är tillgänglig.'
+            if familjer and vald is not None and vald['leverantor'] in familjer:
+                familjer.sort(key=lambda f: f != vald['leverantor'])  # orderns valda granskare först
+            if not fel:
+                granskare = vaxel_factory('granska', 'zeus_projektgranskning_v1')
+                svar = granska_typat(order, granskare, familjer, diff, rader, utfall['sammanfattning'],
+                                     kriterier=kontext.get('kriterier'), bevis=bevistext, dolj=skydd.dolj,
+                                     orderbilagor=orderbilagor, sleep=sleep)
+                kostnad = round(kostnad + granskare.total_sek, 4)
+                fel = svar.get('fel')
+            if not fel:
+                granskningsfynd = [{'typ': f['typ'], 'text': skydd.dolj(f['text'])} for f in svar['fynd']]
+                if olasta:
+                    granskningsfynd.append({'typ': 'bevis_saknas', 'text': (
+                        'Granskaren kunde inte läsa innehållet i ' + ', '.join(olasta))[:600]})
+                granskningsfynd += [{'typ': 'bevis_saknas', 'text': skydd.dolj(
+                    f"Granskaren anser inte att kriterium {k['nr']} är uppfyllt: {k['motivering'] or 'ingen motivering'}")[:600]}
+                    for k in svar['kriterier'] if not k['uppfyllt']]
+                # Sakfelen först, och först därefter gränsen, så att ett sakfel aldrig kapas bort.
+                granskningsfynd.sort(key=lambda f: f['typ'] != 'sakfel')
+                if len(granskningsfynd) > MAX_FYND:
+                    over = len(granskningsfynd) - MAX_FYND + 1
+                    granskningsfynd[MAX_FYND - 1:] = [{'typ': 'sakfel' if all(
+                        f['typ'] == 'sakfel' for f in granskningsfynd) else 'bevis_saknas',
+                        'text': f'Granskaren lämnade {over} fynd till som inte får plats här.'}]
+                historik.update({'granskare': svar['granskare'], 'kriterier': svar['kriterier']})
+                sakfel = [f['text'] for f in granskningsfynd if f['typ'] == 'sakfel']
+                ok = not sakfel
+                if ok:
+                    # Försöksloggen (203) tar inte emot ett godkännande med ett ouppfyllt kriterium. Det som brister är
+                    # här ett bevis eller process och står bland fynden, så bara de uppfyllda loggas.
+                    historik['kriterier'] = [k for k in svar['kriterier'] if k['uppfyllt']]
+                granskning = 'sakfel' if sakfel else ('uppfoljning' if granskningsfynd else 'godkand')
+                if sakfel:
+                    mot = (SAKFEL_PREFIX + ' | '.join(sakfel))[:2000]
+                else:
+                    mot = ('CI grön och granskaren fann inget sakfel'
+                           + (f' ({len(granskningsfynd)} fynd följs upp i ett ärende)' if granskningsfynd else '')
+                           + ': ' + svar['motivering'])[:2000]
+                if granskningsfynd:
+                    kommentar = (('## Granskningen stoppar mergen\n' if sakfel else '## Granskningens fynd (stoppar inte)\n')
+                                 + fyndrader(granskningsfynd)
+                                 + ('\n\nInget mergas förrän sakfelen är rättade och hela delen har granskats igen.' if sakfel
+                                    else '\n\nMergas delen följs fynden upp i ett ärende.'))
+                    try:
+                        gh.kommentera(pr, skydd.dolj(kommentar))
+                    except Avbruten:
+                        raise  # GitHub avbröt jobbet; kor_korning avslutar körningen som avbruten
+                    except Exception as e:  # noqa: BLE001  fynden finns också i databasen
+                        print(f'Granskningens fynd kunde inte kommenteras ({type(e).__name__})', file=sys.stderr)
+        elif not fel and (vald is not None or familjer):
             granskare = vaxel_factory('granska', 'zeus_projektgranskning_v1')
             try:
                 ok, mot, utslag = granska(order, granskare, diff, rader, utfall['sammanfattning'],
                                           kontext.get('kriterier'), bevistext, ci_lage=lage, familjer=familjer,
                                           dolj=skydd.dolj, orderbilagor=orderbilagor)
             except pb.ByggFel:
-                if vald is not None and not rad:
+                if vald is not None:
                     raise
                 fel = 'Växeln kunde inte genomföra reservgranskningen i en annan familj.'
             else:
-                # Granskarens text är fri modelltext och går till databasen (p_motivering, försöksloggen, rådet) och
+                # Granskarens text är fri modelltext och går till databasen (p_motivering, försöksloggen, PR-kommentaren) och
                 # PR:en: skyddsreglernas mönster döljs här, som i kommentaren, så att en hemlighet aldrig sparas.
                 mot = skydd.dolj(mot)
                 utslag = None if utslag is None else [
@@ -1434,35 +1649,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                     mot = (GRANSKARE_PREFIX + mot)[:2000]  # 249: fri modelltext är aldrig molnets miljöfel
                 granskarnamn = next(iter(granskare.modeller)) if familjer else f"{vald['leverantor']}/{vald['modell']}"
                 historik.update({'granskare': granskarnamn, 'kriterier': utslag})
-        if rad and lage == 'gron':
-            # Ägarbeslutet 2026-11-28: bara grön CI (projektvägen räknar aldrig "ingen CI" som grönt). Granskningen är ett råd.
-            if fel or (vald is None and not familjer):
-                granskning = 'rad_ej_genomford'
-                granskningsrad = {'utfall': granskning, 'motivering': fel or 'Ingen granskare var vald.', 'fynd': []}
-                historik.update({'granskare': None, 'kriterier': []})
-                radtext = 'granskningen kunde inte genomföras: ' + granskningsrad['motivering']
-            else:
-                granskning = 'godkand' if ok else 'underkand'
-                fynd = [u for u in (utslag or []) if not u['uppfyllt']]
-                granskningsrad = {'utfall': granskning, 'motivering': mot, 'fynd': fynd,
-                                  'granskare': historik.get('granskare')}
-                radtext = ('granskaren godkände: ' if ok else 'granskaren underkände: ') + mot
-            mot = ('CI grön; Zeus mergar efter grön CI (ägarbeslut 2026-11-28). Granskningen från en annan familj '
-                   'är ett råd och stoppar inte: ' + radtext)[:2000]
-            ok = True
-            if granskning != 'godkand':
-                kommentar = ('## Granskningens råd (stoppar inte)\n\n' + radtext + ''.join(
-                    f"\n- Kriterium {u['nr']}: {u['motivering']}" for u in granskningsrad['fynd'])
-                    + '\n\nGrön CI räcker för merge i projektrepon (ägarbeslut 2026-11-28).')
-                try:
-                    # Skyddsreglernas mönster döljs, så att en hemlighet i granskarens text aldrig hamnar på PR:en.
-                    granskningsrad['kommentar'] = bool(gh.kommentera(pr, skydd.dolj(kommentar)))
-                except Avbruten:
-                    raise  # GitHub avbröt jobbet; kor_korning avslutar körningen som avbruten
-                except Exception as e:  # noqa: BLE001  rådet får aldrig stoppa leveransen
-                    granskningsrad['kommentar'] = False
-                    print(f'Granskningens råd kunde inte kommenteras ({type(e).__name__})', file=sys.stderr)
-        elif fel or (vald is None and not familjer):
+        if fel or (vald is None and not familjer):
             mot = fel or ('Verifieringsarbete återstår: låsta kriterier saknar betrodda provbevis '
                           'för denna kodversion. Ingen AI-granskare krävs för byggstart.')
             kod = 'reservgranskare_saknas' if fel else 'kriteriebevis_saknas'
@@ -1521,6 +1708,19 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     res = db.rpc('zeus_byggorder_granskad', {'p_order': order['order_id'], 'p_godkand': ok,
                                              'p_motivering': mot if len(mot) >= 10 else mot + ' (granskning)'})
     text = f"PR #{pr} {'godkänd och mergad' if ok else 'underkänd'}: {mot}"
+    if ok and granskningsfynd:
+        # Bevis saknas och process stoppar inte, men följs upp. Mergen är gjord; ett fel här syns i texten och loggen.
+        for sista in (False, True):
+            try:
+                db.rpc('zeus_granskning_uppfoljning_508', {'p_order': order['order_id'], 'p_pr': pr, 'p_head': head,
+                                                           'p_fynd': granskningsfynd})
+                break
+            except Avbruten:
+                raise
+            except Exception as e:  # noqa: BLE001
+                print(f'Uppföljningsärendet kunde inte läggas ({type(e).__name__})', file=sys.stderr)
+                if sista:
+                    text += ' Uppföljningsärendet för granskningens fynd kunde inte läggas; fynden står på PR:en.'
     publicerad = None
     if ok and publicering is not None:
         # #1134, 376: leveranskvittot efter merge; inget här får ändra orderns utfall eller stoppa körningen.
@@ -1539,7 +1739,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         text += ' Publicering: ' + publicerad['text'] + '.'
         if '_k1_byggd' in order and not publicerad.get('klar') and not k1_bara_kvar(order, publicerad):
             ok, mot = False, publicerad['text']
-    utfall_rad = {'granskning': granskning, 'granskningsrad': granskningsrad} if granskning else {}
+    utfall_rad = {'granskning': granskning, 'granskningsfynd': granskningsfynd} if granskning else {}
     return {'ok': ok, 'pr': pr, 'url': url, 'branch': branch, 'head': head, 'kostnad_sek': kostnad,
             'motivering': mot, 'granskad': res, 'publicering': publicerad, 'text': text, **utfall_rad}
 
@@ -1581,7 +1781,7 @@ def _projekt_forbered(order, db, env):
         return github_app.installation_token(org, app_id, key, permissions=perms,
                                              repositories=[order['slug']])
     return {'tokens': tokens, 'granskarfamiljer': db.granskarfamiljer, 'publicering': registrera_publicering,
-            'granskning_rad': True}  # ägarbeslutet 2026-11-28: grön CI räcker; granskningen är ett råd
+            'granskning_typad': True}  # ägarbeslutet 2026-12-24: sakfel stoppar mergen, övriga fynd följs upp
 
 
 def main(env=None, *, make_client=None):

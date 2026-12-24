@@ -1,4 +1,4 @@
-"""Kontrollera att 502 är en avgränsad, reversibel ändring av 400 efter 445."""
+"""Kontrollera att 502 är en avgränsad, reversibel ändring av 400 efter 509."""
 from pathlib import Path
 import re
 import unittest
