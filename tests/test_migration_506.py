@@ -56,8 +56,10 @@ class Migration506(unittest.TestCase):
     def test_registrerad_och_provad_i_kedjan(self):
         res = json.loads((ROOT / 'docs/zeus/reservationer/migrationer/506.json').read_text(encoding='utf-8'))
         self.assertEqual((res['nummer'], res['agare']), (506, 'claude'))
-        text = migrationsstatus.las()['driftordning']['506']
-        self.assertTrue(text.startswith('Ej i drift.'))
+        status = migrationsstatus.las()
+        text = status['driftordning']['506']
+        self.assertIn('506', status['i_drift'])
+        self.assertIn('Driftsatt 2026-12-24', text)
         for fil in ('supabase/migrations/', 'supabase/rollback/'):
             self.assertIn(hashlib.sha256((ROOT / fil / NAMN).read_bytes()).hexdigest(), text)
         kedja = (ROOT / 'tests/db/incidentprov_907.sh').read_text(encoding='utf-8')

@@ -184,9 +184,9 @@ class Flodet(unittest.TestCase):
         return res, db
 
     def test_sjalvbygget_utan_granskare_behaller_dagens_regel(self):
-        # Ägarbeslutet 2026-11-28 gäller bara projektrepon. Självbygget utan granskare från en annan familj stannar
-        # som i dag (granskningshinder, ingen merge och ingen fråga till ägaren), även om rådet skickas med.
-        for tillval in ({}, {'granskning_rad': True}):
+        # Ägarbeslutet 2026-12-24 gäller bara projektrepon. Självbygget utan granskare från en annan familj stannar
+        # som i dag (granskningshinder, ingen merge och ingen fråga till ägaren), även om typad granskning skickas med.
+        for tillval in ({}, {'granskning_typad': True}):
             with self.subTest(tillval=tillval):
                 self.tom_fjarrgren()
                 gh = FakeGitHub()
@@ -203,7 +203,7 @@ class Flodet(unittest.TestCase):
 
     def test_sjalvbygget_stoppar_nar_vaxeln_inte_kan_granska(self):
         # Som i dag: en vald granskare som växeln inte kan köra stoppar bygget; ingen merge, ingen fråga om merge.
-        for tillval in ({}, {'granskning_rad': True}):
+        for tillval in ({}, {'granskning_typad': True}):
             with self.subTest(tillval=tillval):
                 self.tom_fjarrgren()
                 gh, db = FakeGitHub(), FakeDb()
