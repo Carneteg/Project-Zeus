@@ -2,7 +2,7 @@
   "nummer": 507,
   "agare": "claude",
   "gren": "claude/leveranskvitto-delkrav-507",
-  "pr": null,
+  "pr": 1760,
   "syfte": "Leveranskvittot prövar varje dels egna krav på de sidor delen gäller, och hela planen vid sista delen",
   "status": "reserverad"
 }

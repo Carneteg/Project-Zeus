@@ -14,5 +14,5 @@
   "kraver_tobias": "Drift-ja för 507, bundet till sha256.",
   "lage": "Byggd ovanpå 502; väntar på att #1731 mergas.",
   "gren": "claude/leveranskvitto-delkrav-507",
-  "pr": null
+  "pr": 1760
 }
