@@ -1555,3 +1555,9 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   fallna jobben en gång.
 - Kom överens om mergeordningen före databaskedjan. #1761 var grön i fyra delar av fem när #1760 mergades först, och hela
   kedjan (två timmar) fick köras om.
+
+### 2026-12-24 — Sätt en larmgräns efter uppmätt takt, inte efter schemat
+
+- GitHub kör schemalagda arbetsflöden när det finns plats. Ett schema på två körningar i timmen gav fyra per dygn och
+  luckor på upp till tio timmar. En larmgräns på två timmar larmade därför varje dag, och ingen läste larmet längre.
+  Mät luckorna i drift innan gränsen sätts, och sätt den över den största normala luckan.
