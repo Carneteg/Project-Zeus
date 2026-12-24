@@ -1,4 +1,4 @@
--- Syntetiska projekt och källmarkörer. Kör på kastbar PG16 efter 456 och 510.
+-- Syntetiska projekt och källmarkörer. Kör på kastbar PG16 efter 456, 466 och 510.
 \set ON_ERROR_STOP on
 begin;
 do $prov$
@@ -115,6 +115,25 @@ begin
     raise exception 'syntetisk röktestrad återställs' using errcode='ZX510';
   exception when sqlstate 'ZX510' then null;
   end;
+  -- Ägarens klassning omfattar också andra testprojekt än röktestsandlådan.
+  begin
+    update board_projects set projektklass='test' where id=b;
+    if public.zeus_lardom_registrera_510(f3) is not false
+       or exists (select from public.zeus_lardom_gemensamma_510()) then
+      raise exception '510: testklassat projekt delades';
+    end if;
+    raise exception 'syntetisk testklass återställs' using errcode='ZX510';
+  exception when sqlstate 'ZX510' then null;
+  end;
+  begin
+    update agent_tasks set status='done_test' where id=btask;
+    if public.zeus_lardom_registrera_510(f3) is not false
+       or exists (select from public.zeus_lardom_gemensamma_510()) then
+      raise exception '510: done_test delades';
+    end if;
+    raise exception 'syntetisk teststatus återställs' using errcode='ZX510';
+  exception when sqlstate 'ZX510' then null;
+  end;
   if public.zeus_lardom_registrera_510(f3) is not true then raise exception '510: oberoende projekt saknas'; end if;
   select jsonb_agg(to_jsonb(g)) into got from public.zeus_lardom_gemensamma_510() g;
   if got is distinct from jsonb_build_array(jsonb_build_object('kod','ci_verifiering','lardom',
@@ -124,6 +143,24 @@ begin
   if not exists (select from public.zeus_lardom_stod_510() where kod='ci_verifiering' and projekt_antal=2 and order_antal=2) then
     raise exception '510: fel antal oberoende belägg';
   end if;
+
+  -- Omklassning vid läsning: redan sparade belägg får inte bära gammalt stöd.
+  begin
+    update board_projects set projektklass='test' where id=b;
+    if exists (select from public.zeus_lardom_gemensamma_510()) then
+      raise exception '510: omklassat projekt delades';
+    end if;
+    raise exception 'syntetisk testklass återställs' using errcode='ZX510';
+  exception when sqlstate 'ZX510' then null;
+  end;
+  begin
+    update agent_tasks set status='done_test' where id=btask;
+    if exists (select from public.zeus_lardom_gemensamma_510()) then
+      raise exception '510: omklassat testuppdrag delades';
+    end if;
+    raise exception 'syntetisk teststatus återställs' using errcode='ZX510';
+  exception when sqlstate 'ZX510' then null;
+  end;
 
   -- Två olika fel generaliseras till samma råd. Det rådet visas först när
   -- båda projekten bidragit; exakt samma statiska text utan markör eller ID.

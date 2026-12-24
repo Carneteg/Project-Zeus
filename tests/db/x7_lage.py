@@ -122,8 +122,8 @@ EFTER["505"] = "495"
 # 506 byter källor i 230, 261, 383, 489 och 497. incidentprov_907.sh installerar den sist, efter de prov som
 # återställer 475, 485, 489 och 497 (deras återställningar kräver källorna före 506).
 EFTER["506"] = "505"
-# M2 kräver M1 även när 456 flyttas sist i X7:s ordning.
-EFTER["510"] = "456"
+# M2 kräver 466:s testklassning och M1 via 464/456.
+EFTER["510"] = "466"
 
 
 def _beroenden_efter(rader):

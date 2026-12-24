@@ -1,4 +1,4 @@
--- 510, idékö 52 M2 (#1540). Kräver 456 (M1).
+-- 510, idékö 52 M2 (#1540). Kräver 343, 456 (M1) och 466.
 -- Endast intern, begränsad kunskapsbank. Ingen bakgrundskörning, API-grant,
 -- koppling till planeringsmål eller kopiering av fria texter. M3 kopplar in
 -- behöriga anropare. Kör hela filen i en transaktion.
@@ -12,6 +12,11 @@ begin
   if to_regprocedure('public.zeus_rokprov_projekt()') is null
      or to_regclass('public.zeus_rokprov') is null then
     raise exception '510 kräver 343:s röktestmarkörer';
+  end if;
+  if not exists (select from pg_attribute
+    where attrelid='public.board_projects'::regclass
+      and attname='projektklass' and not attisdropped) then
+    raise exception '510 kräver 466:s projektklass';
   end if;
   if public.zeus_bygg_lardomar(null,5) is not null or exists (
     select from unnest(array['anon','authenticated','service_role']) r
@@ -74,8 +79,10 @@ language sql stable set search_path = public, pg_temp as $kalla$
     from public.zeus_forsok f
     join public.zeus_byggorder o on o.id=f.order_id and o.project_id=f.project_id
     join public.zeus_byggplaner b on b.id=o.plan_id and b.project_id=o.project_id
+    join public.board_projects p on p.id=o.project_id and p.projektklass in ('prov','intakt')
     join public.agent_tasks t on t.id=f.task_id and t.id=o.task_id
                              and t.projekt_id=o.project_id and t.projekt_typ='bygg'
+                             and t.status <> 'done_test'
    where f.id=p_forsok and f.uppgiftstyp='bygg' and f.roll='bygg'
      and f.testfall is false
      -- 343:s riktiga röktest använder vanliga byggorder med testfall=false.

@@ -11,9 +11,10 @@
   "klart": "SQL-prov med separata projekt, strikt klassning och säkerhetsgrind, aggregering och återställning; oberoende granskning, grön CI och faktiskt driftkvitto. M3 integrerar först därefter.",
   "beroenden": [
     "343",
-    "456"
+    "456",
+    "466"
   ],
   "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
-  "lage": "M2-kandidat: 510, ny intern bank med fasta regeltexter, verifiering av försök/order/plan/uppdrag, privata referenser, aggregering och återkallelse. Tre kontraktprov och skal/Python-syntax gröna lokalt. PG16 saknas lokalt; full CI, oberoende exakt-head-granskning och separat driftväg återstår. Ingen merge medan #1761 eller #1731 kör provkedjan. Fristående granskning av be5aa0a3 fann P1: 343:s riktiga röktest använder vanliga försök med testfall=false. Rättat med fast identitet, aktuell röktestpekare och nattlogg samt separata regressionsfall. Ny exakt-head-granskning och PG16-prov återstår.",
+  "lage": "M2-kandidat: 510, ny intern bank med fasta regeltexter, verifiering av försök/order/plan/uppdrag, privata referenser, aggregering och återkallelse. Tre kontraktprov och skal/Python-syntax gröna lokalt. PG16 saknas lokalt; full CI, oberoende exakt-head-granskning och separat driftväg återstår. Ingen merge medan #1761 eller #1731 kör provkedjan. Fristående granskning av be5aa0a3 fann P1: 343:s riktiga röktest använder vanliga försök med testfall=false. Rättat med fast identitet, aktuell röktestpekare och nattlogg samt separata regressionsfall. Ny exakt-head-granskning och PG16-prov återstår. Granskning på 4906aa17: ytterligare P1 om testklassade projekt och done_test; spärrarna och beteendeproven utökade, 466 krävs.",
   "gren": "codex/ideko-52-m2-510"
 }

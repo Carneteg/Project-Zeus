@@ -162,7 +162,7 @@ schema "$DB" >"$TMP/igen456.sql"
 diff -q "$TMP/med456.sql" "$TMP/igen456.sql" || fel '456: olika schema efter ominstallation'
 echo '456 OK: projektisolering, tio sviter, återställning utan global läsning och ominstallation'
 
-# 510: M2 provas utan externa anrop, både på 456:s historiska och sena bas.
+# 510: M2 provas utan externa anrop på den sena 456-basen med 466.
 # Kör ingen ny drift eller kostnad. Prova om en andra installation och en
 # återställning med belägg stoppas atomiskt; återställ tom bank två gånger.
 prov510() {
@@ -201,7 +201,18 @@ prov510() {
   inst "$db510" "$a510" '510 städa före återstående 456-prov'
   echo '510 OK: delningsgrind, två projekt, privat belägg, återkallelse, API-spärr, återställning'
 }
-prov510 "$DB"
+# Historiska 456 före 466 ska inte kunna installera M2 utan testklassning.
+if test "$($Q -At -d "$DB" -c "select count(*) from pg_attribute where attrelid='public.board_projects'::regclass and attname='projektklass' and not attisdropped")" = 0; then
+  schema "$DB" >"$TMP/510tidigfore.sql"
+  if $Q -1 -d "$DB" -f "$REPO/supabase/migrations/510_gemensamma_lardomar.sql" >"$TMP/510tidig.log" 2>&1 ||
+     ! grep -q '510 kräver 466:s projektklass' "$TMP/510tidig.log"; then
+    cat "$TMP/510tidig.log" >&2; fel '510: saknad klassning stoppades inte'
+  fi
+  schema "$DB" >"$TMP/510tidigefter.sql"
+  diff -q "$TMP/510tidigfore.sql" "$TMP/510tidigefter.sql" || fel '510: saknad klassning lämnade schemaändringar'
+else
+  prov510 "$DB"
+fi
 
 # 456 har ännu inte installerats i drift där 461, 383 och 496 redan ligger.
 # Bygg en separat driftlik bas i den ordningen; ändra inte 452:s historiska prov.
