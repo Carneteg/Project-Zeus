@@ -12,5 +12,5 @@
   "kraver_tobias": "Ja till merge (C-listad) och drift-ja bundet till sha256.",
   "gren": "claude/falskt-githublarm-507",
   "pr": 1759,
-  "lage": "Tobias 2026-12-24: ja till steg 1 i åtgärdsplanen, där rättningen av larmet ingår."
+  "lage": "I drift 2026-12-24 (#1759, drift-ja #1776, körning 51670274853). Kvar: inget falskt larm på sju dagar, till och med 2026-12-31."
 }
