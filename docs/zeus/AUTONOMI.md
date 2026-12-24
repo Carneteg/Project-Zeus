@@ -393,7 +393,7 @@ krävs inte för en migration med en återställning som CI har provat och som i
 - **Skyddsreglerna F36** (203) på ordern, byggarens kommandon och leveransen. En träff stoppar som förut.
 - **Allt kan ångras.** Varje självändring loggas i `zeus_sjalvandring` och kan ångras. Försämras utfallet backar Zeus
   själv.
-- **Projektisolering**, nycklar i Vault och att samma leverantör inte både bygger och slutgodkänner gäller som förut.
+- **Projektisolering**, nycklar i Vault och, för Zeus självbyggen, att samma leverantör inte både bygger och slutgodkänner gäller som förut.
 - **Projektets egna regler** gäller där de är strängare, till exempel ett mandat av typen förslag eller att en
   arbetsyta aldrig får publicera automatiskt.
 - **Vid tvekan** väljs den strängare klassen. Det som rör andra människor, pengar som lämnar Tobias konto eller
