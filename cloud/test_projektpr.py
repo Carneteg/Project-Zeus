@@ -241,6 +241,29 @@ class Flodet(unittest.TestCase):
             fynd=[('bevis_saknas', 'Provets kontroll av markören syns inte i diffen.')])], db=FakeDb(kontext=kontext), _forsok=historik)
         self.assertTrue(res['ok'])
         self.assertEqual([k['nr'] for k in historik['kriterier']], [1])
+        self.assertIn('kriterium 2 är uppfyllt: Syns inte.', res['granskningsfynd'][-1]['text'])
+
+    def test_kod_som_git_visar_som_binar_mergas_aldrig(self):
+        # Ett NUL-tecken räcker för att git ska dölja filen, och då har granskaren inte sett koden.
+        gh = FakeGitHub()
+        bygg = [[tool('write_file', 1, sokvag='index.html', innehall='<script>x()</script>\0')], self.BYGG[1]]
+        res, db, reviewer = self.kor(bygg, gh, granskare=None, typad=True, familjer=self.FAMILJER)
+        self.hindrad(gh, res, db)
+        self.assertEqual(reviewer.anrop, [])
+
+    def test_ett_sakfel_sist_i_en_lang_lista_stoppar(self):
+        fynd = [('process', f'Journalen saknar rad {n}.') for n in range(25)] + [('sakfel', 'Priset visas i fel enhet.')]
+        gh = FakeGitHub()
+        res, db, _ = self.typat(gh, [utlatande(False, 'Priset är fel i sidan.', fynd=fynd)])
+        self.assertEqual((res['ok'], self.merges(gh), len(res['granskningsfynd'])), (False, [], 20))
+        self.assertIn('Sakfel: Priset visas i fel enhet.', db.rpcs[-1][1]['p_motivering'])
+
+    def test_fler_fynd_an_arendet_tar_kapas_synligt(self):
+        fynd = [('process', f'Journalen saknar rad {n}.') for n in range(25)]
+        gh = FakeGitHub()
+        res, db, _ = self.typat(gh, [utlatande(fynd=fynd)])
+        p_fynd = db.rpcs[-1][1]['p_fynd']
+        self.assertEqual((res['ok'], len(p_fynd), p_fynd[-1]['text']), (True, 20, 'Granskaren lämnade 6 fynd till som inte får plats här.'))
 
     def test_utan_fynd_mergas_utan_kommentar_och_arende(self):
         gh = FakeGitHub()

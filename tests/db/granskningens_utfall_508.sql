@@ -209,12 +209,53 @@ end $$;
 reset role;
 
 -- Mutation: utan triggern går delen vidare utan ägaren, och självtestet ser den avstängda triggern.
+-- Sakfel i runda 1 och 2, röd CI i sista: ingen granskning har visat att felet är rättat, så ägaren får frågan. Har en
+-- senare granskning passerat (K1 föll sedan) gäller sakfelet inte längre.
+insert into o508 values ('ci', pg_temp.order508('Prov 508 röd CI')), ('k1', pg_temp.order508('Prov 508 K1'));
+do $$
+declare c zeus_byggorder := pg_temp.o('ci'); k zeus_byggorder := pg_temp.o('k1');
+begin
+  perform set_config('zeus.byggorder_fn', '1', true);
+  update zeus_byggorder set utfall = 'Granskaren: Sakfel: besparingen räknas på fel period.' where plan_id in (c.plan_id, k.plan_id) and forsok < 2;
+  update zeus_byggorder set utfall = 'K1 stoppar publicering. pris' where plan_id = k.plan_id and forsok = 1;
+  perform set_config('zeus.byggorder_fn', '', true);
+  perform zeus_byggorder_granskad(c.id, false, 'Kriterium 1 faller i projektets prov.');
+  perform zeus_byggorder_granskad(k.id, false, 'Kriterium 1 faller i projektets prov.');
+  perform zeus_stopp_svep_339();
+  if (select count(*) from zeus_agarbeslut where project_id = c.project_id and status = 'vantar' and forklaring like '%Sakfelet: besparingen räknas på fel period.%') <> 1
+     or exists (select 1 from agent_events e where e.event_type = 'stopp367_omplanering' and e.data -> 'ordrar' ? c.id::text) then
+    raise exception '508: ett orättat sakfel nådde inte ägaren när sista rundan föll på annat: %', (select jsonb_agg(to_jsonb(b)) from zeus_agarbeslut b where project_id = c.project_id);
+  end if;
+  if exists (select 1 from agent_events e where e.event_type = 'sakfel_till_agaren_508' and e.data ->> 'order' = k.id::text) then
+    raise exception '508: ett rättat sakfel gick till ägaren';
+  end if;
+end $$;
+
+-- En paus gör inte frågan inaktuell, och efter pausen planerar Zeus inte om delen. Läggs projektet ned släpps frågan.
+do $$
+declare c zeus_byggorder := pg_temp.o('ci');
+begin
+  update board_projects set status = 'pausad' where id = c.project_id;
+  perform zeus_stopp_svep_339();
+  update board_projects set status = 'aktiv' where id = c.project_id;
+  perform zeus_stopp_svep_339();
+  if (select count(*) from zeus_agarbeslut where project_id = c.project_id and status = 'vantar') <> 1
+     or exists (select 1 from agent_events e where e.event_type = 'stopp367_omplanering' and e.data -> 'ordrar' ? c.id::text) then
+    raise exception '508: pausen tog bort frågan';
+  end if;
+  update board_projects set status = 'dödad' where id = c.project_id;
+  perform zeus_stopp_svep_339();
+  if exists (select 1 from zeus_agarbeslut where project_id = c.project_id and status = 'vantar') then
+    raise exception '508: frågan står kvar för ett nedlagt projekt';
+  end if;
+end $$;
+
 insert into o508 values ('m1', pg_temp.order508('Prov 508 mutation 1'));
 savepoint m;
 do $$
 declare o zeus_byggorder := pg_temp.o('m1');
 begin
-  alter table zeus_byggorder disable trigger zeus_sakfel_till_agaren_508;
+  alter table agent_events disable trigger zeus_sakfel_till_agaren_508;
   if exists (select 1 from zeus_selftest_granskningens_utfall_508() where test like '1.%' and ok) then
     raise exception '508: självtestet såg inte den avstängda triggern';
   end if;

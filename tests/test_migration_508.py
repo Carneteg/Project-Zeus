@@ -29,10 +29,10 @@ class Migration508(unittest.TestCase):
         self.assertEqual(set(re.findall(r'insert into (\w+)', kod)), {'agent_events'})
         skapade = set(re.findall(r'create function public\.(\w+)', MIG))
         self.assertEqual(skapade, set(re.findall(r'drop function if exists public\.(\w+)', ATER)))
-        self.assertIn('drop trigger if exists zeus_sakfel_till_agaren_508 on public.zeus_byggorder;', ATER)
+        self.assertEqual(set(re.findall(r'create trigger (\w+)', MIG)), set(re.findall(r'drop trigger if exists (\w+)', ATER)))
 
     def test_rattigheter(self):
-        for f in ('zeus_sakfel_till_agaren_508()', 'zeus_selftest_granskningens_utfall_508()'):
+        for f in ('zeus_sakfel_till_agaren_508()', 'zeus_sakfel_stopp_508()', 'zeus_sakfel_fraga_kvar_508()', 'zeus_sakfel_kvar_508(uuid)', 'zeus_selftest_granskningens_utfall_508()'):
             self.assertIn(f'revoke all on function public.{f} from public, anon, authenticated, service_role;', MIG)
         self.assertIn('revoke all on function public.zeus_granskning_uppfoljning_508(uuid, integer, text, jsonb) from public, anon, authenticated;', MIG)
 

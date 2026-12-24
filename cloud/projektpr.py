@@ -980,16 +980,20 @@ GRANSKA_TOOL_TYPAD = {
                      'required': ['typ', 'text']}}},
         'required': ['godkand', 'motivering', 'kriterier', 'fynd']}}
 LASFILER = ('package-lock.json', 'npm-shrinkwrap.json')
+BILDFILER = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.ico', '.woff', '.woff2', '.ttf', '.otf')
+MAX_FYND = 20  # zeus_granskning_uppfoljning_508 tar högst så många
 
 
 def granskningsdiff(diff):
-    """(diffen utan låsfiler och binärfiler, sökvägarna som togs bort). Granskaren kan inte läsa dem, så de blir i
-    stället ett fynd av typen bevis_saknas."""
+    """(diffen utan låsfiler, bilder och typsnitt, sökvägarna som togs bort). Granskaren kan inte läsa dem, så de blir i
+    stället ett fynd av typen bevis_saknas. Varje annan fil som git visar som binär (ett NUL-tecken eller -diff i
+    .gitattributes räcker) står kvar, och då kan ändringen inte granskas."""
     delar = re.split(r'(?m)^(?=diff --git )', diff)
     ut, bort = [], []
     for d in delar:
         m = re.match(r'diff --git a/(.+) b/\1$', d.split('\n', 1)[0])
-        if m and (m[1].rsplit('/', 1)[-1] in LASFILER or re.search(r'(?m)^Binary files .* differ$', d)):
+        if m and (m[1].rsplit('/', 1)[-1] in LASFILER
+                  or m[1].lower().endswith(BILDFILER) and re.search(r'(?m)^Binary files .* differ$', d)):
             bort.append(m[1])
             d = d.split('\n', 1)[0] + '\n(innehållet visas inte för granskaren)\n'
         ut.append(d)
@@ -1010,7 +1014,7 @@ def typade_fynd(inp, dolj):
         ut.append({'typ': f['typ'], 'text': dolj(f['text'].strip())[:600]})
     underkant = inp.get('godkand') is not True or any(
         isinstance(k, dict) and k.get('uppfyllt') is False for k in inp.get('kriterier') or [])
-    return None if underkant and not ut else ut[:20]
+    return None if underkant and not ut else ut
 
 
 def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis=None, ci_lage='gron',
@@ -1536,6 +1540,16 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 if olasta:
                     granskningsfynd.append({'typ': 'bevis_saknas', 'text': (
                         'Granskaren kunde inte läsa innehållet i ' + ', '.join(olasta))[:600]})
+                granskningsfynd += [{'typ': 'bevis_saknas', 'text': skydd.dolj(
+                    f"Granskaren anser inte att kriterium {k['nr']} är uppfyllt: {k['motivering'] or 'ingen motivering'}")[:600]}
+                    for k in svar['kriterier'] if not k['uppfyllt']]
+                # Sakfelen först, och först därefter gränsen, så att ett sakfel aldrig kapas bort.
+                granskningsfynd.sort(key=lambda f: f['typ'] != 'sakfel')
+                if len(granskningsfynd) > MAX_FYND:
+                    over = len(granskningsfynd) - MAX_FYND + 1
+                    granskningsfynd[MAX_FYND - 1:] = [{'typ': 'sakfel' if all(
+                        f['typ'] == 'sakfel' for f in granskningsfynd) else 'bevis_saknas',
+                        'text': f'Granskaren lämnade {over} fynd till som inte får plats här.'}]
                 historik.update({'granskare': svar['granskare'], 'kriterier': svar['kriterier']})
                 sakfel = [f['text'] for f in granskningsfynd if f['typ'] == 'sakfel']
                 ok = not sakfel
@@ -1553,7 +1567,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 if granskningsfynd:
                     kommentar = (('## Granskningen stoppar mergen\n' if sakfel else '## Granskningens fynd (stoppar inte)\n')
                                  + fyndrader(granskningsfynd)
-                                 + '\n\nSakfel rättas och granskas igen. Övriga fynd följs upp i ett ärende hos Zeus.')
+                                 + ('\n\nSakfelen rättas, och sedan granskas hela delen igen.' if sakfel
+                                    else '\n\nFynden följs upp i ett ärende.'))
                     try:
                         gh.kommentera(pr, skydd.dolj(kommentar))
                     except Avbruten:

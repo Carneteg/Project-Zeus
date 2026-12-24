@@ -6,10 +6,12 @@
 -- rättningar, alltså tre rundor. "Bevis saknas" och "process" stoppar inte.
 --
 -- 508 gör två saker:
---   * zeus_sakfel_till_agaren_508 (trigger på zeus_byggorder): stoppas ordern med ett sakfel får ägaren 339:s fråga om
---     delen. Dess ja ger en ny planversion som ägaren godkänner, dess nej låter delen stå stoppad (339 verkställer båda).
---     Utan 508 skulle 339 ge delen till en annan modellfamilj eller 367 planera om den utan ägaren (501). 424:s händelse
---     loggas därför också: 339 gör inget eget försök, och 367 planerar inte om en del som ägaren har fått frågan om.
+--   * Stoppas delen medan ett sakfel inte är rättat får ägaren 339:s fråga om den. Dess ja ger en ny planversion som ägaren
+--     godkänner, dess nej låter delen stå stoppad (339 verkställer båda). Utan 508 skulle 339 ge delen till en annan
+--     modellfamilj eller 367 planera om den utan ägaren (501). Därför loggar zeus_sakfel_stopp_508 424:s händelse direkt
+--     vid ett sakfel i sista rundan: 339 gör då inget eget försök. zeus_sakfel_till_agaren_508 ställer frågan vid varje
+--     sådan händelse om delens senaste granskning var ett sakfel, och 367 planerar inte om en del som ägaren har fått
+--     frågan om. zeus_sakfel_fraga_kvar_508 låter frågan vänta genom en projektpaus.
 --     Kan frågan inte ställas (339: ett ja går inte att verkställa) får Claude ett ärende av typen sakfel, som varken 339
 --     eller 367 tar över. Ett fel här stoppar aldrig orderns uppdatering; det loggas.
 --   * zeus_granskning_uppfoljning_508: fynden som inte stoppade blir ett ärende hos Claude, ett per godkänd order (ett
@@ -33,46 +35,108 @@ begin
   end if;
 end $sparr508$;
 
-create function public.zeus_sakfel_till_agaren_508() returns trigger
+-- Delens senaste genomförda granskning, om den var ett sakfel: utfallets text, annars null. Röd CI, miljöfel och
+-- byggarens stopp är ingen granskning, så de visar inte att ett tidigare sakfel är rättat. K1 och mergen prövas först när
+-- granskaren inte har funnit något sakfel.
+create function public.zeus_sakfel_kvar_508(p_order uuid) returns text
+language sql stable security definer set search_path = public, pg_temp as $fn$
+  select case when x.utfall like 'Granskaren: Sakfel: %' then x.utfall end
+    from zeus_byggorder o join zeus_byggorder x on x.plan_id = o.plan_id and x.del_nr = o.del_nr and x.forsok <= o.forsok
+   where o.id = p_order
+     and (x.utfall like 'Granskaren: Sakfel: %' or x.utfall like 'K1 %' or x.utfall like 'Godkänd men %')
+   order by x.forsok desc limit 1
+$fn$;
+revoke all on function public.zeus_sakfel_kvar_508(uuid) from public, anon, authenticated, service_role;
+
+-- Ett sakfel i sista rundan: 424:s händelse, som är tecknet på att Zeus inte har något eget försök kvar.
+create function public.zeus_sakfel_stopp_508() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $fn$
-declare
-  v_fraga uuid;
-  v_arende uuid;
-  v_hinder text;
 begin
   insert into agent_events (task_id, event_type, data)
   values (new.task_id, 'byggorder_tekniskt_stopp_424', jsonb_build_object('order', new.id, 'project_id', new.project_id,
           'plan_id', new.plan_id, 'del_nr', new.del_nr, 'forsok', new.forsok, 'via', 'sakfel508', 'skal', left(new.utfall, 1000)));
-  begin
-    v_fraga := zeus_stopp_fraga_339(new.id, 'Granskaren fann ett sakfel som inte är rättat, och Zeus har inga rättningar kvar. '
-                                            || 'Inget är mergat; du avgör hur delen går vidare.');
-  exception when others then
-    v_hinder := left(sqlerrm, 500);
-  end;
-  if v_fraga is null then
-    v_arende := zeus_arende_oppna(jsonb_build_object(
-      'klass', 'arbete', 'kalla', 'stoppad_del', 'ansvarig', 'claude', 'project_id', new.project_id, 'order_id', new.id,
-      'signatur', zeus_stopp_bunt_339(new.plan_id, new.del_nr) || ':' || new.id::text,
-      'rubrik', left('Sakfel stoppar del ' || new.del_nr || ' ' || new.titel, 200),
-      'beskrivning', left('Granskaren fann ett sakfel som inte är rättat, och Zeus har inga rättningar kvar. ' || new.utfall
-                          || E'\n' || 'Ägaren har inte fått frågan: ' || coalesce(v_hinder, 'den blev ett ärende i stället för ett kort.'), 4000),
-      'nasta_atgard', 'Claude: häv hindret och låt ägaren avgöra hur delen går vidare. Zeus gör inget eget försök och planerar inte om delen (508).',
-      'underlag', jsonb_build_object('migration', '508', 'typ', 'sakfel', 'plan', new.plan_id, 'del_nr', new.del_nr, 'order', new.id,
-                                     'hinder', v_hinder)));
-  end if;
-  insert into agent_events (task_id, event_type, data)
-  values (new.task_id, 'sakfel_till_agaren_508', jsonb_build_object('order', new.id, 'project_id', new.project_id,
-          'fraga', v_fraga, 'arende', v_arende, 'hinder', v_hinder));
   return null;
 exception when others then
   insert into agent_events (event_type, data)
   values ('sakfel508_fel', jsonb_build_object('order', new.id, 'kod', sqlstate, 'fel', left(sqlerrm, 300)));
   return null;
 end $fn$;
-revoke all on function public.zeus_sakfel_till_agaren_508() from public, anon, authenticated, service_role;
-create trigger zeus_sakfel_till_agaren_508 after update of status on public.zeus_byggorder
+revoke all on function public.zeus_sakfel_stopp_508() from public, anon, authenticated, service_role;
+create trigger zeus_sakfel_stopp_508 after update of status on public.zeus_byggorder
   for each row when (new.status = 'stoppad' and old.status is distinct from new.status and new.utfall like 'Granskaren: Sakfel: %')
+  execute function public.zeus_sakfel_stopp_508();
+
+-- 424:s händelse för en del vars sakfel inte är rättat, också när sista försöket föll på något annat (röd CI, byggarens
+-- stopp): ägaren får frågan innan 367 planerar om delen. En gång per order.
+create function public.zeus_sakfel_till_agaren_508() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $fn$
+declare
+  o zeus_byggorder;
+  v_sakfel text;
+  v_fraga uuid;
+  v_arende uuid;
+  v_hinder text;
+begin
+  select * into o from zeus_byggorder x where x.id::text = new.data ->> 'order' and x.status = 'stoppad';
+  v_sakfel := zeus_sakfel_kvar_508(o.id);
+  if v_sakfel is null or exists (select 1 from agent_events e where e.event_type = 'sakfel_till_agaren_508' and e.data ->> 'order' = o.id::text) then
+    return null;
+  end if;
+  begin
+    v_fraga := zeus_stopp_fraga_339(o.id, 'Granskaren fann ett sakfel som inte är rättat, och Zeus har inga rättningar kvar. '
+      || 'Inget är mergat; du avgör hur delen går vidare.'
+      || case when o.utfall is distinct from v_sakfel then ' Sakfelet: ' || substr(v_sakfel, 21) else '' end);
+    if v_fraga is not null and not exists (select 1 from zeus_agarbeslut b where b.id = v_fraga and b.status = 'vantar') then
+      v_hinder := 'ägaren har redan svarat på en tidigare fråga om delen (' || v_fraga || ').';
+      v_fraga := null;
+    end if;
+  exception when others then
+    v_hinder := left(sqlerrm, 500);
+  end;
+  if v_fraga is null then
+    v_arende := zeus_arende_oppna(jsonb_build_object(
+      'klass', 'arbete', 'kalla', 'stoppad_del', 'ansvarig', 'claude', 'project_id', o.project_id, 'order_id', o.id,
+      'signatur', zeus_stopp_bunt_339(o.plan_id, o.del_nr) || ':' || o.id::text,
+      'rubrik', left('Sakfel stoppar del ' || o.del_nr || ' ' || o.titel, 200),
+      'beskrivning', left('Granskaren fann ett sakfel som inte är rättat, och Zeus har inga rättningar kvar. ' || v_sakfel
+                          || E'\n' || 'Ägaren har inte fått frågan: ' || coalesce(v_hinder, 'den blev ett ärende i stället för ett kort.'), 4000),
+      'nasta_atgard', 'Claude: häv hindret och låt ägaren avgöra hur delen går vidare. Zeus gör inget eget försök och planerar inte om delen (508).',
+      'underlag', jsonb_build_object('migration', '508', 'typ', 'sakfel', 'plan', o.plan_id, 'del_nr', o.del_nr, 'order', o.id,
+                                     'hinder', v_hinder)));
+  end if;
+  insert into agent_events (task_id, event_type, data)
+  values (o.task_id, 'sakfel_till_agaren_508', jsonb_build_object('order', o.id, 'project_id', o.project_id,
+          'fraga', v_fraga, 'arende', v_arende, 'hinder', v_hinder));
+  return null;
+exception when others then
+  insert into agent_events (event_type, data)
+  values ('sakfel508_fel', jsonb_build_object('order', new.data ->> 'order', 'kod', sqlstate, 'fel', left(sqlerrm, 300)));
+  return null;
+end $fn$;
+revoke all on function public.zeus_sakfel_till_agaren_508() from public, anon, authenticated, service_role;
+create trigger zeus_sakfel_till_agaren_508 after insert on public.agent_events
+  for each row when (new.event_type = 'byggorder_tekniskt_stopp_424')
   execute function public.zeus_sakfel_till_agaren_508();
+
+-- 339:s svep gör frågan inaktuell medan projektet är pausat, och efter pausen skulle 367 planera om delen utan ägaren. En
+-- fråga om ett sakfel väntar därför kvar så länge delen är stoppad i den godkända planen och projektet inte är nedlagt.
+create function public.zeus_sakfel_fraga_kvar_508() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $fn$
+begin
+  if exists (select 1 from agent_events e
+               join zeus_byggorder o on o.id::text = e.data ->> 'order' and o.status = 'stoppad'
+               join zeus_byggplaner pl on pl.id = o.plan_id and pl.status = 'godkand'
+               join board_projects bp on bp.id = o.project_id and bp.status <> 'dödad' and bp.phase <> 'Avvecklat'
+              where e.event_type = 'sakfel_till_agaren_508' and e.data ->> 'fraga' = old.id::text
+                and not exists (select 1 from zeus_byggorder x where x.plan_id = o.plan_id and x.del_nr = o.del_nr and x.forsok > o.forsok)) then
+    return null;
+  end if;
+  return new;
+end $fn$;
+revoke all on function public.zeus_sakfel_fraga_kvar_508() from public, anon, authenticated, service_role;
+create trigger zeus_sakfel_fraga_kvar_508 before update of status on public.zeus_agarbeslut
+  for each row when (old.bunt like 'stopp339:%' and old.status = 'vantar' and new.status = 'inaktuell')
+  execute function public.zeus_sakfel_fraga_kvar_508();
 
 -- Molnet anropar den efter mergen, med PR:en, den granskade committen och fynden [{typ, text}]. Ger ärendets id.
 create function public.zeus_granskning_uppfoljning_508(p_order uuid, p_pr integer, p_head text, p_fynd jsonb) returns uuid
@@ -121,10 +185,10 @@ declare
   v_fel text;
   x record;
 begin
-  prov[1] := (select pg_get_triggerdef(t.oid) like '%AFTER UPDATE OF status%' and t.tgenabled = 'O'
-                     and pg_get_triggerdef(t.oid) like '%Granskaren: Sakfel: \%%'
-                from pg_trigger t where t.tgrelid = 'public.zeus_byggorder'::regclass and t.tgname = 'zeus_sakfel_till_agaren_508');
-  prov[2] := (select count(*) = 3 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '_508$')
+  prov[1] := (select count(*) = 3 and bool_and(t.tgenabled = 'O') from pg_trigger t
+               where (t.tgrelid, t.tgname::text) in (('public.zeus_byggorder'::regclass, 'zeus_sakfel_stopp_508'),
+                 ('public.agent_events'::regclass, 'zeus_sakfel_till_agaren_508'), ('public.zeus_agarbeslut'::regclass, 'zeus_sakfel_fraga_kvar_508')));
+  prov[2] := (select count(*) = 6 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '_508$')
              and not exists (select 1 from pg_proc p cross join unnest(array['anon', 'authenticated']) r
                               where p.pronamespace = 'public'::regnamespace and p.proname ~ '_508$' and has_function_privilege(r, p.oid, 'execute'))
              and has_function_privilege('service_role', 'public.zeus_granskning_uppfoljning_508(uuid,integer,text,jsonb)', 'execute')
@@ -160,7 +224,7 @@ begin
     when others then prov[5] := false; v_fel := sqlstate || ' ' || left(sqlerrm, 200);
   end;
   return query select u.i || '. ' || u.namn, coalesce(prov[u.i], false), case when u.i = 5 then v_fel end
-    from unnest(array['triggern för sakfel är på', 'rättigheter', 'högst tre granskningsrundor', 'frågan går till ägaren och svaret verkställs',
+    from unnest(array['triggrarna för sakfel är på', 'rättigheter', 'högst tre granskningsrundor', 'frågan går till ägaren och svaret verkställs',
       'övriga fynd blir ett ärende, felaktiga anrop nekas']) with ordinality u(namn, i);
 end $prov508$;
 revoke all on function public.zeus_selftest_granskningens_utfall_508() from public, anon, authenticated, service_role;
