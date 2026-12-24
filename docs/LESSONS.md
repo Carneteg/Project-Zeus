@@ -1532,3 +1532,16 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   eget namn i `pg_context` och hittar det i filtexten. Kör slutkontrollen separat, det är inget fel i 425.
 - Supabase-verktygets kostnadsfråga vid `create_branch` når inte ägaren i en projekttråd. Be ägaren skapa grenen i
   Supabase själv; prov och borttagning går därefter utan frågor.
+
+### 2026-12-24: granskarens sakfel stoppar merge (506, 508)
+- Ett svep som går igenom flera rader ska isolera fel per rad. Ett enda svar som en annan funktion nekade ("Ogiltig
+  överlämning") stannade hela felutredningen (506).
+- När molnet stoppar en order måste databasen läsa samma stopp. 508 visade tre vägar där frågan inte nådde ägaren:
+  granskningshinder, miljöfel och 339:s återtag när en annan modellfamilj fanns kvar. Pröva varje väg till "ägaren får
+  frågan" i databasen, inte bara att ordern stoppas.
+- `incidentprov_907.sh` installerar 506 och 508 sist. En ny migration som byter 475-, 485-, 489- eller 497-källor ska in
+  på samma ställe, annars faller de äldre provens återställning.
+- "403 Forbidden" vid hämtning av `postgres:16` är Docker Hub, inte ändringen. Vänta tills körningen är klar och kör om de
+  fallna jobben en gång.
+- Kom överens om mergeordningen före databaskedjan. #1761 var grön i fyra delar av fem när #1760 mergades först, och hela
+  kedjan (två timmar) fick köras om.
