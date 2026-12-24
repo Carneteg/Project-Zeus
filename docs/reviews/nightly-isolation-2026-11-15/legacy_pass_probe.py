@@ -474,6 +474,11 @@ def main():
             if number == 500:
                 # 500 replaces 433's cost-frame function (433 is absent here); tests/db/produktforslag_433.sh covers it.
                 continue
+            if number == 506:
+                # 506 (one bad row no longer stops the investigation sweep; night fixtures) checks the md5 of functions
+                # from 383, 466, 476, 488, 489 and 497, which are absent here. It does not touch the three legacy
+                # consumers measured here. It is tested on an X7 production-shaped base (tests/db/natt_506.sql).
+                continue
             if number == 501:
                 # 501 (a stopped build order creates no owner card) checks the md5 of 185's and 249's functions and
                 # requires 339 and 367. It does not touch the three legacy consumers measured here. It is tested on an

@@ -119,6 +119,9 @@ EFTER["499"] = "497"
 EFTER["501"] = "499"
 # 505 byter text i 433:s beställning (källan efter 466) och i underlaget efter 494.
 EFTER["505"] = "495"
+# 506 byter källor i 230, 261, 383, 489 och 497. incidentprov_907.sh installerar den sist, efter de prov som
+# återställer 475, 485, 489 och 497 (deras återställningar kräver källorna före 506).
+EFTER["506"] = "505"
 
 
 def _beroenden_efter(rader):
