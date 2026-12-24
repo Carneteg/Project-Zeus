@@ -1,0 +1,16 @@
+{
+  "id": "claude-felutredning-nattprov-20261224",
+  "vad": "Felutredningens svep (261) stannar inte på en enda rad, och de 17 röda nattproven prövar rätt sak igen (506).",
+  "kedjesteg": "rättning av ett fel som stoppar driften",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/506_felutredning_och_nattprov.sql, supabase/rollback/506_felutredning_och_nattprov.sql, supabase/migrations/vantar/506.json, tests/db/natt_506.sql, tests/test_migration_506.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, tests/test_g0_migrationsordning.py, scripts/g0_repokvitto.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias ja, inga nya utredning_261_fel och ett grönt nattpass.",
+  "beroenden": "383, 466, 476, 488, 489 och 497 i drift. Delar tests/db/selftest.sh och legacy_pass_probe.py med #1731 och #1746 (olika rader). Ersätter 503 (#1744).",
+  "kraver_tobias": "Ja till merge (C-listad) och drift-ja bundet till sha256.",
+  "gren": "claude/felutredning-nattprov-506",
+  "pr": 1756,
+  "lage": "Tobias 2026-12-24: felutredningen och nattproven lagas före den nya granskningsregeln."
+}
