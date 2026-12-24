@@ -386,6 +386,9 @@ def main():
                 # rejected plan proposal may be retried, not the three legacy consumers measured here. It is tested on
                 # 409's production-shaped base (tests/db/kritisk_omforsok_439.sh).
                 continue
+            if number in (502, 509):
+                # Installed and tested with 445 in tests/db/flodesprov_437.sh.
+                continue
             if number in (437, 445):
                 # 445 requires 437 and runs in the same production-shaped test below.
                 # 437 (flow tests against the published address, behind the switch flodesprov.aktiv) checks the md5 of
@@ -478,6 +481,11 @@ def main():
                 # 506 (one bad row no longer stops the investigation sweep; night fixtures) checks the md5 of functions
                 # from 383, 466, 476, 488, 489 and 497, which are absent here. It does not touch the three legacy
                 # consumers measured here. It is tested on an X7 production-shaped base (tests/db/natt_506.sql).
+                continue
+            if number == 508:
+                # 508 (the reviewer's factual errors reach the owner after the last round) requires 339, 343, 367, 424 and
+                # 501, which are absent here. It adds one trigger and changes no existing function. It is tested on an X7
+                # production-shaped base (tests/db/granskningens_utfall_508.sql).
                 continue
             if number == 501:
                 # 501 (a stopped build order creates no owner card) checks the md5 of 185's and 249's functions and

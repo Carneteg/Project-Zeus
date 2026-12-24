@@ -122,6 +122,10 @@ EFTER["505"] = "495"
 # 506 byter källor i 230, 261, 383, 489 och 497. incidentprov_907.sh installerar den sist, efter de prov som
 # återställer 475, 485, 489 och 497 (deras återställningar kräver källorna före 506).
 EFTER["506"] = "505"
+# 508 lägger en trigger på zeus_byggorder och kräver 501. Den installeras också sist, efter 506.
+EFTER["508"] = "506"
+# 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
+EFTER["502"] = "509"
 
 
 def _beroenden_efter(rader):
