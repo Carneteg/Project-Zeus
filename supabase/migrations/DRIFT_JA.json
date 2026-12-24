@@ -1406,6 +1406,13 @@
       "kalla": "Tobias beslutskort i projekttråden 2026-12-23 19:40:08 UTC, på frågan \"Får rättningen 505 mergas och sättas i drift?\", där kortet angav hela SQL-summan 826b8b2d… och länkade SQL-filen. 505 beställer ett nytt produktförslag när det godkända är färdigbyggt och ägaren själv har satt ett nytt mål; inga rader ändras vid installationen. PR #1751, head 974f5476152ac7ae5e9fe8a5868a4efc1a87e693, squash-merge 703de414a3d068608ffa5581824dd70e8f063904, fristående GODKÄNN på exakt head, Codex granskning utan fynd, grön obligatorisk CI med databaskedjan (körning 51410167407). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "826b8b2dbefaed7fef5e9eecbfe3540ca780b81360fd55d00e21849080311750",
       "rollback_sha256": "8f94a1a708decb538a706893a563471daefc6ceec3e39ef04bafbf2c6c83e495"
+    },
+    "506": {
+      "datum": "2026-12-24",
+      "citat": "Ja, när allt är grönt",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-24 07:03:23 UTC, på frågan \"Får jag merga och driftsätta rättningen när proven är gröna?\", där kortet angav hela SQL-summan f9f3ebf3… och återställningens 0fdaba7d… och länkade PR:en. 506 gör att felutredningens svep inte stannar på en rad och rättar nattens röda självtester; inga rader ändras vid installationen. PR #1756, head e344c7d1c5b996390d8cd7c9c90c6c745f9b8c0e, squash-merge f8ae2a7124b8c9b392e60b81250f762eab8e124f, fristående GODKÄNN på exakt head, grön obligatorisk CI med databaskedjan (körning 51521045939). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "f9f3ebf3aadd0072c6c18ce9d6a8aa8c27b6703ca36a7155b04868d43e7cb924",
+      "rollback_sha256": "0fdaba7d72de44d69d993ba847031e9bb944dc1f2dcc5f57890c5e49453d7142"
     }
   },
   "readback_environment_audit": {
