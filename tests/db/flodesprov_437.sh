@@ -111,10 +111,11 @@ echo '445 OK: Vatten PR 16, nya krav, 400, 437, 445 och återställning'
 M502="$REPO/supabase/migrations/502_betalningskrav.sql"
 A502="$REPO/supabase/rollback/502_betalningskrav.sql"
 schema "$DB" >"$TMP/fore502.sql"
+$Q -d "$DB" -v fore502=true -f "$DIR/betalningskrav_502.sql" || fel '502 provkrav på basen före installation'
 inst "$DB" "$M502" '502 gick inte att installera'
 $Q -d "$DB" -f "$DIR/betalningskrav_502.sql" || fel '502 provkrav'
 $Q -d "$DB" -f "$DIR/bevarandekrav_445.sql" || fel '445 efter 502'
-for s in zeus_selftest_g0_kedja_400:5/5 zeus_selftest_flodesprov_437:7/7 zeus_selftest_bevarandekrav_445:4/4 zeus_selftest_betalningskrav_502:21/21; do
+for s in zeus_selftest_g0_kedja_400:5/5 zeus_selftest_flodesprov_437:7/7 zeus_selftest_bevarandekrav_445:4/4 zeus_selftest_betalningskrav_502:56/56; do
   r=$(svit "$DB" "${s%:*}")
   test "$r" = "${s#*:}" || fel "502: $s gav $r"
 done
@@ -125,5 +126,5 @@ inst "$DB" "$A502" '502 gick inte att återställa igen'
 schema "$DB" >"$TMP/efter502.sql"
 diff -q "$TMP/fore502.sql" "$TMP/efter502.sql" || fel '502 ändrade schemat efter återställning'
 inst "$DB" "$M502" '502 gick inte att installera igen'
-test "$(svit "$DB" zeus_selftest_betalningskrav_502)" = 21/21 || fel '502 efter ominstallation'
+test "$(svit "$DB" zeus_selftest_betalningskrav_502)" = 56/56 || fel '502 efter ominstallation'
 echo '502 OK: analysord, köpkrav, övriga prov och återställning'
