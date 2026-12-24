@@ -8,7 +8,7 @@ För ordinarie Zeus-drivna affärsprojekt arbetar Zeus och projektledarna enligt
 
 Tobias 2026-12-16 i OM-sessionen, efter förslaget "Granskaren mergar. I Zeus mergar Codex eller Kodgranskaren …" och svaret "Vi kör på 1.". Han skrev också: "Jag tycker överlag att du kan tillåta codex och claude att merga dem istället för att jag gör det".
 
-1. **Den part som granskat PR:en mergar.** I Zeus är det Kodgranskaren eller Codex när Codex är granskare, och Claude när Claude är granskare. Den part som byggt PR:en mergar aldrig sin egen PR.
+1. **Den part som granskat PR:en mergar.** I Zeus är det Kodgranskaren eller Codex när Codex är granskare, och Claude när Claude är granskare. Den part som byggt PR:en mergar aldrig sin egen PR, utom Claude, som får merga tekniska ändringar efter GODKÄNN från en fristående granskare och gröna prov (Tobias 2026-12-24, ägarprotokollet i Zeus-private). Villkoren i punkt 2 och det som ligger hos Tobias i punkt 4 gäller även då.
 2. **Villkor för merge** (alla ska vara uppfyllda):
    - GODKÄNN på exakt den head som mergas
    - grön obligatorisk CI mot aktuell main. Om main har ändrats sedan kedjan kördes används `gh pr update-branch`, och granskaren bekräftar att merge-commiten bara innehåller main
@@ -136,7 +136,7 @@ Texten nedan gäller där den inte säger emot avsnittet ovan. Den är historik 
 
 **Ägarbeslut 2026-11-10, slutför uppdraget först:** Ett påbörjat uppdrag slutförs till sin slutpunkt (levererat, verifierat och kvitterat i #143) eller till en redovisad blockerare. Kommer Tobias med en ny idé, ett nytt önskemål eller en ny uppgift under tiden: börja inte på det. Lägg in det i [`docs/zeus/IDEKO.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/IDEKO.md) och svara kort att det ligger på idékön och att du fortsätter med det pågående uppdraget. Undantag endast när Tobias uttryckligen skriver "avbryt", "pausa" eller "prioritera om", eller när det nya visar att det pågående uppdraget är farligt, felaktigt eller blockerat. När uppdraget är klart: redovisa väntande punkter i idékön och föreslå ordning; starta ingen punkt utan Tobias ja. Fullständig regel i `docs/zeus/IDEKO.md`.
 
-**Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](docs/zeus/KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
+*Delen om frivillig AI-granskning är historik; fristående granskning krävs enligt kanon ovan. Övriga krav gäller:* **Ägarbeslut 2026-11-09, #681:** [Riskbaserad kvalitetsmodell](docs/zeus/KVALITET.md) ersätter alla generella krav på oberoende AI-ACK i detta dokument och äldre rutiner. AI-granskning är frivillig; intern verifiering redovisas som intern. Exakt kodversion, relevanta tester, blockerande säkerhetsfynd och befintliga säkerhets-, mandat-, budget- och ägargrindar består. Historiska pass nedan bevaras som historik. Kritisk kvalitetsrisk kräver isolerat prov, återställning och uttryckligt ägarbeslut.
 
 *Historik, ersatt 2026-11-17 av läsordningen och rollerna i "Gällande ordning" ovan:* **Läs först [`docs/zeus/LAGE.md`](docs/zeus/LAGE.md) före varje nytt uppdrag** (Tobias 2026-11-07): den
 aktuella planen, vad som är i drift, vad som väntar på vem och nästa steg. Säger den något annat än
@@ -167,8 +167,8 @@ För varje icke-trivial uppgift ska projektledaren följa kontrakten
   Claude har endast beställda läsgranskningar, inga stående bygg-, merge- eller driftpass.
 - Merge och drift kräver versionsbunden riskbaserad verifiering enligt #681,
   gröna obligatoriska kontroller och inga blockerande fynd samt befintligt mandat.
-  AI-granskning är frivillig; byggarens egen verifiering redovisas som intern.
-  När en separat AI-granskare anlitas lämnar den sitt faktiska läskvitto utan att ändra head.
+  Fristående granskning på exakt head krävs enligt kanon ovan; byggarens egen verifiering redovisas som intern.
+  Granskaren lämnar sitt faktiska läskvitto utan att ändra head.
 - Modellernas roller (när, hur och varför en leverantör används, inklusive
   DeepSeek och Xiaomi MiMo) står i
   `docs/specs/MODELLROLLER.md`: aldrig nycklar till en modell, kunddata och
