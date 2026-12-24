@@ -1,6 +1,6 @@
 # Project Zeus — vision, roadmap & security charter
 
-> **Underordnat `docs/zeus/AUTONOMI.md` (2026-11-05) och `docs/ZEUS-UPPDRAG.md`.** Zeus beslutar själv om interna saker inom taken, även projekt- och byggstarter (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av projektens totaltak (2 500 kr/mån) kräver alltid en människa (BK-C). Zeus egen cell har inget penningtak (Tobias 2026-11-05, genomförs i migration 235). Där texten nedan säger annat är den historik och gäller inte.
+> **Underordnat `docs/zeus/AUTONOMI.md` (2026-11-05) och `docs/ZEUS-UPPDRAG.md`.** Zeus beslutar själv om interna saker inom taken, även projekt- och byggstarter (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av totaltaket kräver alltid en människa (BK-C). Totaltaket är 5 000 kr i månaden för all förbrukning, även Zeus egen cell (`budget.manadstak_totalt_sek`, Tobias 2026-11-08; se [AUTONOMI.md](zeus/AUTONOMI.md)). Undantagen från 2026-11-25 och kanon i [AGENTS.md](../AGENTS.md) går före den här sammanfattningen. Där texten nedan säger annat är den historik och gäller inte.
 
 The governing document. The vision is the ceiling; we build one block at a
 time, and **security is the first requirement of every block — not an
@@ -60,8 +60,9 @@ Capability grows; the gates grow with it.
   AI-reachable; social-media content help is nice-to-have, not central.
 - **Hard lines (binding):** security, money, and personal messages.
   **ÄNDRAD 2026-09-16 (Board OS, se docs/BOARD_OS.md):** the board may
-  PROPOSE spending within 500 kr/month for all Zeus (owner decision 2026-10-12) and 500 kr per purchase, logged in
-  the budget ledger — but no money actually moves without the owner's click,
+  PROPOSE spending up to 500 kr per purchase, within the board's own monthly purchase cap
+  (`boardos.manadstak_sek`) and the total cap of 5 000 kr/month for all Zeus (owner decision 2026-11-08,
+  replaces 500 kr/month from 2026-10-12), logged in the budget ledger — but no money actually moves without the owner's click,
   and card/credential entry stays BLOCKED in safety_v2. API cost counts
   against the same ceiling. Personal messages may still be DRAFTED but never
   SENT by the agent; publishing and messages to people remain the owner's.

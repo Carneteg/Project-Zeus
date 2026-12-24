@@ -38,8 +38,9 @@
 > i överlappande delar i stället för att kapas efter 12 000 tecken. För stora
 > ägarunderlag blir ett uttryckligt läshinder. [Prov och införande](docs/reviews/BASLINJE-AGARUNDERLAG-2026-11-09.md).
 
-> **Aktuella roller (från 2026-11-17):** Claude Code samordnar, bygger, mergar och driftsätter; Codex bygger och
-> granskar. Gällande ordning står i [`AGENTS.md`](AGENTS.md), avsnittet "Gällande ordning från 2026-11-17", och i
+> **Aktuella roller (kanon 2026-12-01):** ChatGPT samordnar strategiskt. Codex leder teknisk planering och fördelning.
+> Claude ansvarar för arkitektur, databas, felsökning och driftsättning. Båda bygger. Zeus och projektledarna driver
+> affärsprojekten. Gällande ordning står i [`AGENTS.md`](AGENTS.md) och
 > [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md). Resten av det här stycket är historik:
 > Codex samordnar och bygger permanent enligt Tobias beslut 2026-11-07 16:38.
 > Andra modeller får avgränsade uppdrag med verifierad mottagning och en skrivägare per fil.
@@ -81,7 +82,7 @@ ingen rättighet, nyckel, migration eller produktionsinställning ändras här.
 > försöksgräns. Vanliga 429-fel behåller ordinarie väntande återförsök. Merge och publicering av Växeln är genomförda;
 > nytt betalt liveprov är inte utfört. Inga krediter fylls på och inga nycklar ändras.
 
-> **Överordnad styrregel: [AUTONOMI.md](docs/zeus/AUTONOMI.md), gäller från 2026-11-05.** Zeus beslutar själv om interna saker inom taken (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av projektens totaltak kräver alltid en människa (BK-C). Zeus egen cell har inget penningtak (Tobias 2026-11-05, migration 235). Inga småtak för något projekt (Tobias 2026-11-06, migration 252, i drift sedan 2026-11-07): totaltaket, 5 000 kr i månaden (ägarbeslut 2026-11-08), är det enda penningtaket.
+> **Överordnad styrregel: [AUTONOMI.md](docs/zeus/AUTONOMI.md), gäller från 2026-11-05.** Zeus beslutar själv om interna saker inom taken (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av projektens totaltak kräver alltid en människa (BK-C). Zeus egen cell ligger under totaltaket tills Tobias beslutar annat. Inga småtak för något projekt (Tobias 2026-11-06, migration 252, i drift sedan 2026-11-07): totaltaket, 5 000 kr i månaden (ägarbeslut 2026-11-08), är det enda penningtaket.
 >
 > **Styrande uppdrag: [Zeus v2.0](https://github.com/Carneteg/Zeus-private/blob/main/docs/ZEUS-UPPDRAG.md), gäller från 2026-10-16.** Vid motstridiga äldre beskrivningar gäller uppdragets senaste version, och AUTONOMI.md före båda.
 
@@ -282,6 +283,6 @@ Versionsbindning, provomfattning och driftsättningsgräns står i
 
 ## Kvalitetsmodell från 9 november 2026
 
-Ägarbeslut #681 avskaffar generellt obligatoriskt AI-ACK. [Riskbaserad kvalitet](docs/zeus/KVALITET.md) skiljer verifiering från mandat; befintliga säkerhets- och ägargrindar består. PR:en förbereder första producent-/DB-steget; den innebär inte att hela M3 eller produktionen är verifierad.
+*Historik:* ägarbeslut #681 avskaffade då generellt obligatoriskt AI-ACK. I dag krävs fristående granskning på exakt head enligt [AGENTS.md](AGENTS.md). [Riskbaserad kvalitet](docs/zeus/KVALITET.md) skiljer verifiering från mandat; befintliga säkerhets- och ägargrindar består. PR:en förbereder första producent-/DB-steget; den innebär inte att hela M3 eller produktionen är verifierad.
 
 275 förbereder [intern verifiering med bevarad kravbindning](docs/reviews/INTERN-VERIFIERING-275-2026-11-09.md): explicit workeradapter, verkliga kriteriebevis och typade kvitton utan AI-leverantör. DB275 är installerad enligt driftkvittot; ingen automatisk workeromkoppling är aktiverad.

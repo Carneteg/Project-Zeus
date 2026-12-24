@@ -1,6 +1,6 @@
 # Project Zeus — Operations & systems
 
-> **Underordnat `docs/zeus/AUTONOMI.md` (2026-11-05) och `docs/ZEUS-UPPDRAG.md`.** Zeus beslutar själv om interna saker inom taken, även projekt- och byggstarter (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av projektens totaltak (2 500 kr/mån) kräver alltid en människa (BK-C). Zeus egen cell har inget penningtak (Tobias 2026-11-05, genomförs i migration 235). Där texten nedan säger annat är den historik och gäller inte.
+> **Underordnat `docs/zeus/AUTONOMI.md` (2026-11-05) och `docs/ZEUS-UPPDRAG.md`.** Zeus beslutar själv om interna saker inom taken, även projekt- och byggstarter (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av totaltaket kräver alltid en människa (BK-C). Totaltaket är 5 000 kr i månaden för all förbrukning, även Zeus egen cell (`budget.manadstak_totalt_sek`, Tobias 2026-11-08; se [AUTONOMI.md](docs/zeus/AUTONOMI.md)). Undantagen från 2026-11-25 och kanon i [AGENTS.md](AGENTS.md) går före den här sammanfattningen. Där texten nedan säger annat är den historik och gäller inte.
 
 Så fungerar driften och vem som gör vad. Skriven så att du (ägaren) nästan
 aldrig behöver röra PowerShell.
@@ -9,9 +9,9 @@ aldrig behöver röra PowerShell.
 
 | System | Vad som bor där | Vem ändrar |
 |---|---|---|
-| **GitHub** (`Carneteg/Project-Zeus`, privat) | All kod, dokument, migrationer, adminsidan, lärdomsliggaren | Claude, direkt. Du pushar inte kod för hand |
-| **Supabase** (projekt **Project Zeus**, ref `zxxxmxrhvhxpvgqebqhb`, Stockholm) | Databasen: uppdrag, händelser, godkännanden, schemaläggning, styrelsens portfölj, budgetliggare, intäktstrappa, Stripe-register, nödstoppet | Claude lägger migrationer. Du loggar bara in |
-| **ChatGPT Sites** ("Zeus · Kommandobryggan") | **Adminytan och platsen för beslut**, källa i `sites-admin/` | ChatGPT (se `docs/SAMARBETE.md`) |
+| **GitHub** (`Carneteg/Project-Zeus`, publikt sedan 2026-12-09) | All kod, tekniska dokument, migrationer, adminsidan, lärdomsliggaren. Affärsdokumenten ligger i det privata `Carneteg/Zeus-private` | Claude och Codex, via gren och PR enligt [ROLLER.md](docs/zeus/ROLLER.md). Du pushar inte kod för hand |
+| **Supabase** (projekt **Project Zeus**, ref `zxxxmxrhvhxpvgqebqhb`, Stockholm) | Databasen: uppdrag, händelser, godkännanden, schemaläggning, styrelsens portfölj, budgetliggare, intäktstrappa, Stripe-register, nödstoppet | Claude (reserv Codex), genom driftflödet i [DRIFT.md](docs/zeus/DRIFT.md). Du loggar bara in |
+| **Vercel** (`project-zeus-sites-admin`, "Zeus · Kommandobryggan") | **Adminytan och platsen för beslut**, källa i `sites-admin/` | Codex (reserv Claude) enligt [ROLLER.md](docs/zeus/ROLLER.md) |
 | **Vercel** (`project-zeus-admin`, `project-zeus-ship`) | Den gamla adminsidan (låses när Kommandobryggan klarar allt), och kajen där färdiga produkter blir publika | Auto-deploy vid varje push |
 | **GitHub Actions** (`zeus-cloud-run.yml`) | **Molnexekveraren**: kör agenten för ett uppdrag i taget, alltid med koden på `main` | Svepet i databasen begär körningarna (172). Ingen dator behöver vara på |
 
@@ -42,9 +42,8 @@ https://project-zeus-sites-admin.vercel.app (Vercel-projektet `project-zeus-site
 
 ## Adminsidan
 
-**Kommandobryggan:** `https://zeus-kommandobryggan.superisle32.chatgpt.site`
-(ChatGPT Sites, privat). Här fattar du besluten. Källan speglas i
-`sites-admin/` och ChatGPT sköter sidan.
+**Kommandobryggan** (adressen står ovan) är platsen där du fattar besluten.
+Den tidigare kopian på ChatGPT Sites är avvecklad sedan 2026-10-18.
 
 Den gamla adminsidan `https://project-zeus-admin.vercel.app` fungerar tills
 vidare mot samma data och låses när Kommandobryggan klarar allt den klarar.
@@ -80,5 +79,7 @@ vara `admin` *före* första deploy, annars 404:ar bas-URL:en.
   workern kontrollerar det mellan varje steg och avbryter ett pågående uppdrag.
 - Lösenord, engångskoder och kortnummer blockeras av säkerhetsgrinden —
   de matas aldrig in och går inte att godkänna på distans.
-- Taken (10 projekt, 500 kr per köp, 500 kr per månad för hela Zeus, 12 uppdrag per dag)
-  ligger som databasspärrar som styrelsen inte kommer åt.
+- Taken ligger som databasspärrar som styrelsen inte kommer åt: totaltaket 5 000 kr i månaden
+  för hela Zeus (`budget.manadstak_totalt_sek`), 500 kr per köp (`boardos.max_kop_sek`), 10 projekt
+  och 12 styrelseuppdrag per dag. Styrelsens köp har dessutom ett eget, lägre månadstak
+  (`boardos.manadstak_sek`). Inställningen i databasen gäller om en siffra här skiljer sig.
