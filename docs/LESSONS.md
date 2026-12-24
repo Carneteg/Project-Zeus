@@ -1566,5 +1566,6 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Förslagets krav måste stå ordagrant i planens `klart_nar` (433), och `zeus_order_provkrav_400` läser samma ord. Ett krav
   som bara säger att betalning inte är tillämplig ger ändå kravet på en betalknapp. Pröva kravtexterna mot sökorden med en
   SELECT före godkännandet; efteråt är förslaget låst.
-- En migration som kräver en högre numrerad migration ska stå i `EFTER` i `tests/db/x7_lage.py`. Annars installerar
-  provbasen dem i nummerordning och kedjan faller. Kör `tests/test_g0_migrationsordning.py` lokalt före kedjan.
+- En migration som kräver en högre numrerad migration, eller en lägre som själv flyttats via `EFTER`, ska stå i `EFTER` i
+  `tests/db/x7_lage.py`. Annars installerar provbasen dem i nummerordning och kedjan faller. Kör
+  `tests/test_g0_migrationsordning.py` lokalt före kedjan.
