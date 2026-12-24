@@ -364,8 +364,8 @@ kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att d�
 
 ## Samarbete och adminyta (binding, 2026-10-11)
 
-- Ägarens beslut 2026-10-11: Kommandobryggan i ChatGPT Sites (`zeus-kommandobryggan.superisle32.chatgpt.site`, källa i `sites-admin/`) är adminytan och platsen för beslut. Den ersätter `project-zeus-admin.vercel.app` i den rollen. Vercel-adminen (`admin/`) låses när Kommandobryggan klarar allt den klarar; fram till dess testas båda sidorna.
-- ChatGPT och Claude bygger Zeus tillsammans: ChatGPT sköter adminytan och molnagenten, Claude sköter kod, tester och migrationer, Board OS föreslår och ägaren godkänner. Rollerna och passloggen finns i `docs/SAMARBETE.md`, som läses i början av varje pass och fylls i innan passet avslutas.
+- *Ersatt 2026-10-18: Kommandobryggan körs på Vercel, `project-zeus-sites-admin.vercel.app`, och Sites-kopian är avvecklad.* Ägarens beslut 2026-10-11: Kommandobryggan i ChatGPT Sites (`zeus-kommandobryggan.superisle32.chatgpt.site`, källa i `sites-admin/`) är adminytan och platsen för beslut. Den ersätter `project-zeus-admin.vercel.app` i den rollen. Vercel-adminen (`admin/`) låses när Kommandobryggan klarar allt den klarar; fram till dess testas båda sidorna.
+- *Ersatt av kanon 2026-12-01 i AGENTS.md: Claude och Codex bygger, ChatGPT samordnar strategiskt.* ChatGPT och Claude bygger Zeus tillsammans: ChatGPT sköter adminytan och molnagenten, Claude sköter kod, tester och migrationer, Board OS föreslår och ägaren godkänner. Rollerna och passloggen finns i `docs/SAMARBETE.md`, som läses i början av varje pass och fylls i innan passet avslutas.
 - Den enda sanningen är GitHub `main` och Supabase `zxxxmxrhvhxpvgqebqhb`. Det som bara finns i en chatt, en Site eller en lokal kopia gäller inte förrän det ligger där.
 - En exekverare: när molnagenten går live stängs den lokala workern av (nödstopp + `uninstall-autostart.bat`). Två exekverare mot samma kö är just felet c7d65f2 rättade på en maskin; samma worker-id på två ställen skulle dessutom få `recover_interrupted_tasks` att lägga tillbaka den andras pågående uppdrag.
 - Ingen service_role i en webbsida. Taken och grindarna ligger kvar som databastriggers, aldrig som sidlogik.
@@ -405,7 +405,7 @@ kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att d�
 
 (Append here, dated. Move into a section above when a pattern is clear.)
 
-- The project is named **Project Zeus** (user decision, 2026-08-22; formerly DesktopAgent). GitHub repo: `Carneteg/Project-Zeus` (private). Frozen v1.0 files keep their internal DesktopAgent naming — never rename verified files in place.
+- The project is named **Project Zeus** (user decision, 2026-08-22; formerly DesktopAgent). GitHub repo: `Carneteg/Project-Zeus` (private then; *public since 2026-12-09*). Frozen v1.0 files keep their internal DesktopAgent naming — never rename verified files in place.
 - Always verify a target repo is empty AND private before pushing — the name `Project-Zeus` briefly pointed at the old public Pulskoll repo during setup. (2026-08-22)
 - v1.1 transport verified end-to-end 2026-08-22: heartbeat, claim→done_test in seconds, kill switch blocks claiming while disabled and resumes cleanly.
 - v1.2 built 2026-08-22: `safety_v2.py` (semantic gate), `desktop_agent_v1_2.py` (goal-as-data, injected approval_handler + abort_check), `worker_v1_2.py` (live execution, kill switch checked between every step, async approvals via agent_approvals/waiting_approval). Semantic gate unit-tested (10/10 classifications; RED honors approve/deny). This is a NEW file set — the v1.0 frozen files are untouched.

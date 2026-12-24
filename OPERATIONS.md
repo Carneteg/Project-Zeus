@@ -1,6 +1,6 @@
 # Project Zeus — Operations & systems
 
-> **Underordnat `docs/zeus/AUTONOMI.md` (2026-11-05) och `docs/ZEUS-UPPDRAG.md`.** Zeus beslutar själv om interna saker inom taken, även projekt- och byggstarter (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av totaltaket kräver alltid en människa (BK-C). Totaltaket är 5 000 kr i månaden för all förbrukning, även Zeus egen cell (`budget.manadstak_totalt_sek`, Tobias 2026-11-08; se [AUTONOMI.md](docs/zeus/AUTONOMI.md)). Undantagen från 2026-11-25 och kanon i [AGENTS.md](AGENTS.md) går före den här sammanfattningen. Där texten nedan säger annat är den historik och gäller inte.
+> **Underordnat `docs/zeus/AUTONOMI.md` (2026-11-05) och `docs/ZEUS-UPPDRAG.md`.** Zeus beslutar själv om interna saker inom taken, även projekt- och byggstarter (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av totaltaket kräver alltid en människa (BK-C). Totaltaket är 5 000 kr i månaden för all förbrukning, även Zeus egen cell tills Tobias beslutar annat (`budget.manadstak_totalt_sek`, Tobias 2026-11-08; se [AUTONOMI.md](docs/zeus/AUTONOMI.md)). Undantagen från 2026-11-25 och kanon i [AGENTS.md](AGENTS.md) går före den här sammanfattningen. Där texten nedan säger annat är den historik och gäller inte.
 
 Så fungerar driften och vem som gör vad. Skriven så att du (ägaren) nästan
 aldrig behöver röra PowerShell.
@@ -81,5 +81,5 @@ vara `admin` *före* första deploy, annars 404:ar bas-URL:en.
   de matas aldrig in och går inte att godkänna på distans.
 - Taken ligger som databasspärrar som styrelsen inte kommer åt: totaltaket 5 000 kr i månaden
   för hela Zeus (`budget.manadstak_totalt_sek`), 500 kr per köp (`boardos.max_kop_sek`), 10 projekt
-  och 12 styrelseuppdrag per dag. Styrelsens köp har dessutom ett eget, lägre månadstak
-  (`boardos.manadstak_sek`). Inställningen i databasen gäller om en siffra här skiljer sig.
+  och 12 styrelseuppdrag per dag. Styrelsens köp stoppas dessutom när Zeus samlade förbrukning
+  för månaden når `boardos.manadstak_sek`.
