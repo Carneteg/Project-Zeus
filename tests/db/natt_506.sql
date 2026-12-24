@@ -124,7 +124,8 @@ begin
 end $$;
 drop trigger zzz_prov506 on zeus_utredning;
 
--- 4b. En ägarfråga som inte går att ställa och en sammanfattning som inte går att skapa stoppar inte resten av svepet.
+-- 4b. En ägarfråga som inte går att ställa, ett leveransärende som inte går att flytta och en sammanfattning som inte går att skapa stoppar
+-- inte resten av svepet.
 create function pg_temp.fallfraga506() returns trigger language plpgsql as $f$
 begin
   if new.bunt = 'utredning269:' || (select id from pg_temp.f506 where namn = 'fraga_trasig') then raise exception 'prov 506: trasig fråga'; end if;
@@ -135,10 +136,16 @@ begin
   if new.kalla = 'arende_sammanfattning' then raise exception 'prov 506: trasig sammanfattning'; end if;
   return new;
 end $f$;
+create function pg_temp.falllev506() returns trigger language plpgsql as $f$
+begin
+  if new.ansvarig is distinct from old.ansvarig and new.signatur = 'prov506:lev_trasig' then raise exception 'prov 506: trasig leverans'; end if;
+  return new;
+end $f$;
 create trigger aaa_prov506 before insert on zeus_agarbeslut for each row execute function pg_temp.fallfraga506();
 create trigger aaa_prov506 before insert on zeus_arende for each row execute function pg_temp.fallsumma506();
+create trigger zzz_prov506 before update on zeus_arende for each row execute function pg_temp.falllev506();
 do $$
-declare a uuid; t uuid; n int; i int; v jsonb; v_namn text; ws uuid := (select id from zeus_workspaces where slug = 'zeus');
+declare a uuid; t uuid; l uuid; n int; i int; v jsonb; v_namn text; ws uuid := (select id from zeus_workspaces where slug = 'zeus');
 begin
   delete from zeus_arende where kalla = 'arende_sammanfattning';
   foreach v_namn in array array['fraga_trasig', 'fraga_hel', 'sist'] loop
@@ -148,6 +155,13 @@ begin
             case v_namn when 'sist' then 'claude' else 'agaren' end, case v_namn when 'sist' then 'pagar' else 'oppen' end,
             now() - case v_namn when 'fraga_trasig' then interval '60 days' else interval '59 days' end) returning id into a;
     insert into f506 values (v_namn, a);
+  end loop;
+  -- Två överlämnade ärenden utan kvittens på 49 timmar byter mottagare (475, 497); det första går inte att flytta.
+  foreach v_namn in array array['lev_trasig', 'lev_vanlig'] loop
+    insert into zeus_arende (klass, kalla, signatur, rubrik, beskrivning, nasta_atgard, ansvarig, skapad_at)
+    values ('arbete', 'projektslut_verifiering', 'prov506:' || v_namn, 'Prov 506', 'Prov 506: en rad.', 'Kör provet.', 'claude',
+            now() - interval '49 hours') returning id into l;
+    insert into f506 values (v_namn, l);
   end loop;
   insert into agent_tasks (goal, workspace_id, status, result)
   values ('Prov 506: utred', ws, 'completed', 'Prov. ÅTGÄRD: VÄNTA ORSAK: TEKNISK') returning id into t;
@@ -160,13 +174,24 @@ begin
   if not exists (select 1 from zeus_utredning u join f506 f on f.id = u.arende_id where f.namn = 'sist' and u.avslutad_at is not null) then
     raise exception '506: en trasig sammanfattning rullade tillbaka svepet';
   end if;
+  if (select count(*) from zeus_arende x join f506 f on f.id = x.id where (f.namn, x.ansvarig) in (('lev_trasig', 'claude'), ('lev_vanlig', 'codex'))) <> 2 then
+    raise exception '506: det vanliga leveransärendet bytte inte mottagare bredvid det trasiga';
+  end if;
   select count(*) into n from agent_events e where e.event_type = 'utredning_261_fel'
-    and ((e.data ->> 'fel' = 'prov 506: trasig fråga' and e.data ->> 'rad' = (select id::text from f506 where namn = 'fraga_trasig'))
+    and ((e.data ->> 'fel' = 'prov 506: trasig leverans' and e.data ->> 'rad' = (select id::text from f506 where namn = 'lev_trasig')) or (e.data ->> 'fel' = 'prov 506: trasig fråga' and e.data ->> 'rad' = (select id::text from f506 where namn = 'fraga_trasig'))
          or (e.data ->> 'fel' = 'prov 506: trasig sammanfattning' and e.data ->> 'del' = 'svep_sammanfattning'));
-  if n <> 2 then raise exception '506: väntade två loggrader för frågan och sammanfattningen, fick %', n; end if;
+  if n <> 3 then raise exception '506: väntade tre loggrader för frågan, leveransen och sammanfattningen, fick %', n; end if;
+  -- Ett direkt anrop för ett enda ärende visar felet som förut.
+  begin
+    perform zeus_leveranssvep_475((select id from f506 where namn = 'lev_trasig'));
+    raise exception '506: ett direkt anrop dolde felet';
+  exception when others then
+    if sqlerrm <> 'prov 506: trasig leverans' then raise; end if;
+  end;
 end $$;
 drop trigger aaa_prov506 on zeus_agarbeslut;
 drop trigger aaa_prov506 on zeus_arende;
+drop trigger zzz_prov506 on zeus_arende;
 
 -- 5. En plan utan läskvitto nekas fortfarande utanför ett självtest (383).
 do $$

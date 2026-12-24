@@ -3,7 +3,7 @@ do $ater506$
 declare r record;
 begin
   for r in select * from (values
-      ('zeus_selftest_tekniskt_hos_zeus_497()', '8c4dee9ba543bd16631af4e948041bf9', '2e4b551cac94340ee8782ec80e7a1827', $kalla506$CREATE OR REPLACE FUNCTION public.zeus_selftest_tekniskt_hos_zeus_497()
+      ('zeus_selftest_tekniskt_hos_zeus_497()', '872a6b912271cd742d2e4a47274efbec', '2e4b551cac94340ee8782ec80e7a1827', $kalla506$CREATE OR REPLACE FUNCTION public.zeus_selftest_tekniskt_hos_zeus_497()
  RETURNS TABLE(test text, ok boolean, detalj text)
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -2720,6 +2720,36 @@ begin
   loop
     v_id := zeus_utredning_agarfraga_269(r.id);
     if v_id is not null then n := n+1; end if;
+  end loop;
+  return n;
+end $function$
+$kalla506$),
+      ('zeus_leveranssvep_475(uuid)', '137fbb9ac6747f513aae89d8ba842831', '847c52daaa11f4e5215a3b18f9df8829', $kalla506$CREATE OR REPLACE FUNCTION public.zeus_leveranssvep_475(p_id uuid DEFAULT NULL::uuid)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare a zeus_arende; n int:=0; steg text;
+begin
+  if zeus_incident_261_av() or zeus_installning('nodstopp')='true'::jsonb then return 0; end if;
+  for a in select x.* from zeus_arende x
+    where (p_id is null or x.id=p_id) and x.status in ('oppen','pagar') and zeus_leveranssteg_475(x) in ('stang','kort')
+    order by x.signatur,x.id for update skip locked
+  loop
+    steg:=zeus_leveranssteg_475(a);
+    if steg='stang' then
+      perform zeus_arende_uppdatera(a.id,'stangd','Info avslutad efter sju dygn (475).');
+    elsif steg='kort' then
+      -- 343 dämpar sandlådans ägarfrågor. Behåll det öppna ärendet
+      -- hos mottagaren utan att kvittera, flytta fristen eller räkna leverans.
+      if a.project_id = public.zeus_rokprov_projekt() then
+        continue;
+      end if;
+      -- 497: tid är aldrig en ägarfråga. Nästa mottagare får ärendet med en ny frist.
+      perform zeus_teknisk_mottagare_497(a.id, 'ingen kvitterade på 48 timmar');
+    end if;
+    n:=n+1;
   end loop;
   return n;
 end $function$

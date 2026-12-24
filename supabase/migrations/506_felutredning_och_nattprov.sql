@@ -5,7 +5,7 @@
 --
 -- 506 gör, med exakta textbyten och md5-kontroll före och efter:
 -- 1. Avslutet av en utredning rensar texten och lämnar en överlämning öppen; bara 476:s kontrollerbara bevis stänger den.
--- 2. Svepet: varje steg, rad och ägarfråga (269) och dagens sammanfattning har ett eget försök. Felet loggas en gång per rad och dygn (zeus_utredning_fel_506).
+-- 2. Svepet: varje steg, rad, ägarfråga (269), leveransärende (475) och dagens sammanfattning har ett eget försök. Felet loggas en gång per rad och dygn (zeus_utredning_fel_506).
 -- 3. Planeringen (230): ett projekt som saknar ett godkänt förslag efter ägarens svar (466) spärrar inte längre yngre projekt. Ett anrop
 --    lägger högst ett uppdrag, men kan ställa 466:s fråga för flera projekt i stället för ett per anrop.
 -- 4. Kostnadsposterna får 488:s externa AI-anrop, som budgetens summa redan räknar.
@@ -13,7 +13,7 @@
 --    som förut, och 506:s självtest prövar att en plan utan läskvitto nekas.
 -- 6. Fixturerna i 334, försäljning, Stripe och projektbygge får 466:s klass, mål och mätkontrakt; 261 stänger
 --    överlämningar med bevis; 356 räknar bara provets egna ärenden. Inga kontroller tas bort.
--- 7. Källkontrollerna i 400, 409, 439 och 489 får planeringens nya summa, och 497:s godtar 506:s två versioner.
+-- 7. Källkontrollerna i 400, 409, 439 och 489 får planeringens nya summa, och 497:s godtar 506:s tre versioner.
 -- Inga tabeller, triggrar, policyer eller cron-jobb, och inga rader ändras. Kräver 383, 466, 476, 488, 489 och 497.
 -- Kör i en transaktion. Återställning: supabase/rollback/506_felutredning_och_nattprov.sql.
 -- Prov: zeus_selftest_natt_506 (6 delar) och tests/db/natt_506.sql.
@@ -237,6 +237,41 @@ $b506$,
     perform zeus_utredning_fel_506('svep_sammanfattning', null, sqlstate, sqlerrm);
   end;
 $b506$]),
+      ('zeus_leveranssvep_475(uuid)', '847c52daaa11f4e5215a3b18f9df8829', '137fbb9ac6747f513aae89d8ba842831',
+       array[1],
+       array[$a506$    steg:=zeus_leveranssteg_475(a);
+    if steg='stang' then
+      perform zeus_arende_uppdatera(a.id,'stangd','Info avslutad efter sju dygn (475).');
+    elsif steg='kort' then
+      -- 343 dämpar sandlådans ägarfrågor. Behåll det öppna ärendet
+      -- hos mottagaren utan att kvittera, flytta fristen eller räkna leverans.
+      if a.project_id = public.zeus_rokprov_projekt() then
+        continue;
+      end if;
+      -- 497: tid är aldrig en ägarfråga. Nästa mottagare får ärendet med en ny frist.
+      perform zeus_teknisk_mottagare_497(a.id, 'ingen kvitterade på 48 timmar');
+    end if;
+    n:=n+1;
+$a506$],
+       array[$b506$    begin  -- 506: ett ärende som felar stoppar inte de andra
+      steg:=zeus_leveranssteg_475(a);
+      if steg='stang' then
+        perform zeus_arende_uppdatera(a.id,'stangd','Info avslutad efter sju dygn (475).');
+      elsif steg='kort' then
+        -- 343 dämpar sandlådans ägarfrågor. Behåll det öppna ärendet
+        -- hos mottagaren utan att kvittera, flytta fristen eller räkna leverans.
+        if a.project_id = public.zeus_rokprov_projekt() then
+          continue;
+        end if;
+        -- 497: tid är aldrig en ägarfråga. Nästa mottagare får ärendet med en ny frist.
+        perform zeus_teknisk_mottagare_497(a.id, 'ingen kvitterade på 48 timmar');
+      end if;
+      n:=n+1;
+    exception when others then
+      if p_id is not null then raise; end if;
+      perform zeus_utredning_fel_506('svep_leverans', a.id, sqlstate, sqlerrm);
+    end;
+$b506$]),
       ('zeus_utredning_agarfraga_svep_269()', '45ecd1b4c4ade248f83d5e953da84037', '8853121886584ff82707e0e25e8c2fa8',
        array[1],
        array[$a506$    v_id := zeus_utredning_agarfraga_269(r.id);
@@ -372,11 +407,11 @@ $b506$]),
         $a506$49a28882b926f8387cc39383b680be3a$a506$],
        array[$b506$bd384ffead8aa6ccfbe0874ef7c2e010$b506$,
         $b506$40859f289a2bca873f8a984aa505169a$b506$]),
-      ('zeus_selftest_tekniskt_hos_zeus_497()', '2e4b551cac94340ee8782ec80e7a1827', '8c4dee9ba543bd16631af4e948041bf9',
+      ('zeus_selftest_tekniskt_hos_zeus_497()', '2e4b551cac94340ee8782ec80e7a1827', '872a6b912271cd742d2e4a47274efbec',
        array[1],
        array[$a506$md5(pg_get_functiondef(('public.' || q.fn)::regprocedure)) <> q.efter);$a506$],
        array[$b506$md5(pg_get_functiondef(('public.' || q.fn)::regprocedure)) not in (q.efter,
-                               '76d6034bc030b7ffb8d8430d6836312c', '95b21cfe5dfc4dd69a6dee7223b0f047'));  -- 506: avslutet och 261$b506$])
+                               '76d6034bc030b7ffb8d8430d6836312c', '137fbb9ac6747f513aae89d8ba842831', '95b21cfe5dfc4dd69a6dee7223b0f047'));  -- 506: avslutet, 475 och 261$b506$])
   ) v(fn, fore, efter, antal, a, b) loop
     ny := pg_get_functiondef(('public.' || r.fn)::regprocedure);
     if md5(ny) <> r.fore then
@@ -449,7 +484,7 @@ begin
       fel[2] := coalesce(fel[2], sqlerrm);
     end;
 
-    -- 3: sex egna försök i svepet utöver 340:s och ett per ägarfråga, och loggen är dygnsbegränsad. Beteendet vid fel provas i tests/db/natt_506.sql.
+    -- 3: sex egna försök i svepet utöver 340:s och ett per ägarfråga och leveransärende, och loggen är dygnsbegränsad. Beteendet vid fel provas i tests/db/natt_506.sql.
     s := pg_get_functiondef('public.zeus_utredning_svep()'::regprocedure);
     f := gen_random_uuid();
     perform zeus_utredning_fel_506('prov_506', f, 'XX000', 'prov');
@@ -458,7 +493,8 @@ begin
     perform zeus_utredning_fel_506('prov_506', null, 'XX000', 'prov');
     select count(*) into n from agent_events e where e.event_type = 'utredning_261_fel' and e.data ->> 'del' = 'prov_506';
     if n <> 2 or cardinality(string_to_array(s, 'perform zeus_utredning_fel_506(')) <> 7
-       or pg_get_functiondef('public.zeus_utredning_agarfraga_svep_269()'::regprocedure) not like '%zeus_utredning_fel_506(''svep_agarfraga'', r.id,%' then
+       or pg_get_functiondef('public.zeus_utredning_agarfraga_svep_269()'::regprocedure) not like '%zeus_utredning_fel_506(''svep_agarfraga'', r.id,%'
+       or pg_get_functiondef('public.zeus_leveranssvep_475(uuid)'::regprocedure) not like '%zeus_utredning_fel_506(''svep_leverans'', a.id,%' then
       fel[3] := n || ' loggrader';
     end if;
 

@@ -25,7 +25,7 @@ def md5(text):
 
 class Migration506(unittest.TestCase):
     def test_byten_kallsummor_och_aterstallning_hanger_ihop(self):
-        self.assertEqual(len(BYTEN), 16)
+        self.assertEqual(len(BYTEN), 17)
         self.assertEqual({b[0] for b in BYTEN}, set(KALLOR))
         for fn, fore, efter, antal, a, b in BYTEN:
             nuvarande, tidigare, kalla = KALLOR[fn]
