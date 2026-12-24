@@ -84,9 +84,10 @@ class AgentensUtskrift(unittest.TestCase):
 class Kallkoden(unittest.TestCase):
     """Varje print i molnkörningens moduler: undantag och innehållsvariabler får bara passera genom en av funktionerna."""
     MODULER = ("worker_v1_2.py", "desktop_agent_v1_2.py", "cloud_runtime.py", "safety_v2.py", "stegkontroll.py", "beslut.py",
-               "cloud/v172_dispatch.py")
+               "cloud/v172_dispatch.py", "cloud/projektpr.py", "cloud/sjalvbygge.py", "cloud/forbedomning.py",
+               "cloud/skydd.py", "cloud/github_app.py")
     INNEHALL = {"reason", "text", "summary", "args", "goal", "result", "description", "content", "p"}
-    SAKRA = {"fel_for_stdout", "_langd_for_stdout", "_goal_for_stdout", "type", "len", "format_tb"}
+    SAKRA = {"fel_for_stdout", "_langd_for_stdout", "_goal_for_stdout", "type", "len", "format_tb", "_langd"}
     STROMMAR = ("sys.stdout.write", "sys.stderr.write")
     # Fasta texter (inaktuella mallar respektive incident_runtime_error) och den lokala frågan, som inte finns i molnet.
     UNDANTAG = ("HOPPAR ÖVER:", "TASK REPORT FAILED:", "Action:", "Why:", "Details:")
@@ -98,6 +99,8 @@ class Kallkoden(unittest.TestCase):
                 return
         if isinstance(nod, ast.Name):
             yield nod.id
+        if isinstance(nod, ast.Subscript) and isinstance(nod.slice, ast.Constant):
+            yield nod.slice.value
         # result.get("blocked") väljer bara mellan fasta ord
         for barn in ([nod.body, nod.orelse] if isinstance(nod, ast.IfExp) else ast.iter_child_nodes(nod)):
             yield from self.namn(barn)
@@ -120,7 +123,8 @@ class Kallkoden(unittest.TestCase):
 
     def test_kontrollen_faller_for_kanda_lackor(self):
         for rad in ('print("TASK FAILED:", e)', 'print(f"x: {str(e)[:200]}")', 'print(f"  WAITING ({reason})")',
-                    'print(args["summary"])', 'print("AGENT:", text)', 'sys.stderr.write(str(e))'):
+                    'print(args["summary"])', 'print("AGENT:", text)', 'sys.stderr.write(str(e))',
+                    'print("Publicering: " + svar["text"])'):
             kalla = f"try:\n    pass\nexcept Exception as e:\n    {rad}\n"
             self.assertEqual(len(list(self.lackor(kalla))), 1, rad)
 

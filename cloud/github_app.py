@@ -57,6 +57,11 @@ class AppTokenError(Exception):
     """Carries no provider message, key or token."""
 
 
+class GitHubSvaradeInte(AppTokenError):
+    """GitHub never answered the installation lookup, not even when it was repeated. Nothing was refused and no
+    token was issued, so the same order can be started again later."""
+
+
 def _installation_diagnostic(stage, kind, status):
     """Emit only fixed labels and a validated HTTP status, never provider data."""
     code = str(status) if type(status) is int and 100 <= status <= 599 else 'unknown'
@@ -120,17 +125,21 @@ def _lookup(request, path, headers):
     """Look the installation up; GitHub not answering (no reply, 500, 502, 503, 504) is tried again.
 
     Only this read is repeated. The POST that issues a token is not: a lost reply could leave a valid token
-    that nobody can revoke. A refusal (401, 403, 404) and an oversized reply are final at once."""
+    that nobody can revoke. A refusal (401, 403, 404) and an oversized reply are final at once. When the last
+    attempt goes unanswered too, GitHubSvaradeInte tells the caller that nothing was refused."""
     for vanta in (*LOOKUP_VANTA, None):
         try:
             status, raw = request('api.github.com', path, headers, 65536, method='GET')
-            if vanta is None or status not in LOOKUP_IGEN:
+            if status not in LOOKUP_IGEN:
                 return status, raw
             kind = 'http'
         except Exception as error:
-            if vanta is None or not _svarade_inte(error):
+            if not _svarade_inte(error):
                 raise
             kind, status = 'transport', None
+        if vanta is None:
+            _installation_diagnostic('lookup', kind, status)
+            raise GitHubSvaradeInte('installation')
         _installation_diagnostic('lookup-retry', kind, status)
         time.sleep(vanta)
 

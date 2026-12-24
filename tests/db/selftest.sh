@@ -623,6 +623,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "494_forslag_underlag.sql" ]; then continue; fi
   # 495 (gränserna i rollpaketet) kräver 494 och provas i rolltexter_452.sh och X7.
   if [ "$(basename "$f")" = "495_forslag_granser.sql" ]; then continue; fi
+  # 505 (nytt förslag när det gamla är färdigbyggt) kräver 494 och provas i rolltexter_452.sh och X7.
+  if [ "$(basename "$f")" = "505_nytt_forslag_efter_byggt.sql" ]; then continue; fi
   # 453 (månadsabonnemang i Stripe) ersätter 089:s zeus_stripe_handelse med md5-kontroll och prövas på en driftlik bas i
   # slutprovet (tests/db/stripe_abonnemang_453.sh).
   if [ "$(basename "$f")" = "453_stripe_abonnemang.sql" ]; then continue; fi
@@ -802,6 +804,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "501_byggorder_utan_kort.sql" ]; then continue; fi  # X7
   # 504 kräver rollsvepet 415 och mandatkontrollen 466 som saknas här. X7 prövar installation och återställning.
   if [ "$(basename "$f")" = "504_marknadsutkast.sql" ]; then continue; fi  # X7
+  # 506 kräver 383, 466, 476, 488, 489 och 497; den prövas sist i X7:s driftlika bas (tests/db/natt_506.sql).
+  if [ "$(basename "$f")" = "506_felutredning_och_nattprov.sql" ]; then continue; fi  # X7
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
   # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
   # (tests/db/rollogg_375.sh).

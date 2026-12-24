@@ -117,8 +117,13 @@ EFTER["497"] = "496"
 EFTER["499"] = "497"
 # 501 tar bort kortet "Byggorder stoppad" (185, 249), så att 339 och 367 tar delen själva.
 EFTER["501"] = "499"
-# 466 flyttas efter sina beroenden. Först därefter kan 504 prövas med både 415 och 466.
-EFTER["504"] = "466"
+# 505 byter text i 433:s beställning (källan efter 466) och i underlaget efter 494.
+EFTER["505"] = "495"
+# 506 byter källor i 230, 261, 383, 489 och 497. incidentprov_907.sh installerar den sist, efter de prov som
+# återställer 475, 485, 489 och 497 (deras återställningar kräver källorna före 506).
+EFTER["506"] = "505"
+# 504 prövas efter redan installerade 505 och 506, utan att röra de tidiga X7-proven.
+EFTER["504"] = "506"
 
 
 def _beroenden_efter(rader):

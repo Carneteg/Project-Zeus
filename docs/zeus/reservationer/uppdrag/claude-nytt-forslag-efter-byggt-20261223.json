@@ -1,0 +1,16 @@
+{
+  "id": "claude-nytt-forslag-efter-byggt-20261223",
+  "vad": "Ett färdigbyggt produktförslag spärrar inte nästa förslag när ägaren har satt en ny målbeskrivning.",
+  "kedjesteg": "K2, rättning av ett fel som stoppar bygget",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/505_nytt_forslag_efter_byggt.sql, supabase/rollback/505_nytt_forslag_efter_byggt.sql, supabase/migrations/vantar/505.json, tests/db/nytt_forslag_505.py, tests/test_migration_505.py, tests/fixtures/nytt_forslag_505.json, tests/db/rolltexter_452.sh, tests/db/selftest.sh, tests/db/x7_lage.py, tests/test_g0_migrationsordning.py, scripts/g0_repokvitto.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias ja, och ett nytt förslag har beställts för Lokal pantinsamling.",
+  "beroenden": "494 i drift. Delar tests/db/selftest.sh och legacy_pass_probe.py med #1731 och #1746 (olika rader).",
+  "kraver_tobias": "Drift-ja bundet till sha256.",
+  "gren": "claude/project-thread-kuy9b9",
+  "pr": 1751,
+  "lage": "Mergad i #1751 och i drift 2026-12-23 20:59 UTC (körning 51436609812, självtest 6/6, advisors oförändrade). Kvar: Tobias sparar en ny målbeskrivning och Zeus beställer ett nytt förslag."
+}

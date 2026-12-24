@@ -1,6 +1,6 @@
 {
   "id": "codex-elpriskollen-exekvering-20261223",
-  "vad": "504. Återställ intern kommersiell exekvering för Elpriskollen PR 31",
+  "vad": "504. Återställ intern kommersiell exekvering för Elpriskollens senaste kompletta leverans",
   "kedjesteg": "K6/K8",
   "byggare": "codex",
   "granskare": "claude",
@@ -8,7 +8,7 @@
   "status": "oppen",
   "skrivomrade": "supabase/migrations/504_marknadsutkast.sql, supabase/rollback/504_marknadsutkast.sql, supabase/migrations/vantar/504.json, tests/db/marknadsutkast_504.sql, tests/db/incidentprov_907.sh, cloud/test_uppdragshuvud_h7.py, egen reservation och överlämning, tests/db/selftest.sh, tests/db/x7_lage.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
   "klart": "Ett textuppdrag vid giltigt mandat, verifierad budget och klart kvitto. Svaret kräver granskning.",
-  "beroenden": "415, 466 och Elpriskollens PR 31",
+  "beroenden": "415, 466; i driftordning efter 506. Komplett leveranskvitto för Elpriskollen och samma produktadress.",
   "kraver_tobias": "Ingen egen merge eller driftsättning utan uttryckligt godkännande.",
   "lage": "Isolerat prov utan modell och utan extern åtgärd",
   "gren": "codex/elpriskollen-exekvering-20261223",

@@ -1,4 +1,5 @@
 -- En intern beställning för Elpriskollen via 415. Ingen extern åtgärd eller ändring av rollmandat.
+-- Driftordning: kräver 415 och 466. Kör efter 506.
 -- Kör hela filen i en transaktion. Inget uppdrag vid installation. Se vantar/504.json.
 do $kontroll$
 begin
@@ -25,7 +26,10 @@ create function public.zeus_marknad_svep_504()
 returns text language plpgsql set search_path = public, pg_temp as $$
 declare
   p constant uuid := '34892b56-244f-4bb0-b2f0-b39827af8644';
-  ref constant jsonb := jsonb_build_object('typ','marknadsutkast_504','project_id',p);
+  ref jsonb;
+  tidigare_ref jsonb;
+  uppdrag uuid;
+  rollhuvud constant text := '[TEXTLÄGE] [KLASS:skriva] [ROLL:marknadsforare '||p||'] %';
   paket constant text := 'Internt organiskt textutkast för Elpriskollen. Ingen publicering, kontakt, betalning, länk eller extern åtgärd. '
     || 'Använd bara givna fakta. Lägg inga löften om besparingar eller pris. Efterfrågan är okänd. '
     || 'Svara med ett enda json-block i finish_task, med exakt fyra textfält om 10–500 tecken vardera. '
@@ -33,39 +37,55 @@ declare
     || 'kundinitiativ: en frivillig handling efter visade villkor. matning: nämnare, mätperiod och hur interna prov utesluts.';
   t agent_tasks;
   r jsonb;
-  giltig boolean;
   utfall text;
   budget numeric;
 begin
   -- Samma lås som rollbudgeten. Även två samtidiga svep får bara beställa en gång.
   perform pg_advisory_xact_lock(415, hashtext(p::text));
-  select a.* into t from agent_events e join agent_tasks a on a.id=e.task_id
-   where e.event_type='roll_vackt' and e.data->'ref'=ref
+  -- Projekt och pilottyp bildar engångsnyckeln, även om en ny leverans tillkommer.
+  select a.id, e.data->'ref' into uppdrag, tidigare_ref
+    from agent_events e join agent_tasks a on a.id=e.task_id
+   where e.event_type='roll_vackt' and e.data->>'project_id'=p::text and e.data->>'roll'='marknadsforare'
+     and e.data#>>'{ref,typ}'='marknadsutkast_504' and e.data#>>'{ref,project_id}'=p::text
+     -- 415:s rolluppdrag har normalt inget äldre projekt_id; rollhuvudet och händelsen binder projektet.
+     and (a.projekt_id=p or a.projekt_id is null) and (a.board_project_id=p or a.board_project_id is null)
+     and a.workspace_id=(select id from zeus_workspaces where slug='zeus') and a.goal like rollhuvud
    order by e.id limit 1;
-  if t.id is not null and exists (select from agent_events where task_id=t.id and event_type='marknad_svar_504') then
-    return 'avslutat';
+  if uppdrag is not null then
+    select * into strict t from agent_tasks where id=uppdrag;
+    if exists (select from agent_events where task_id=t.id and event_type='marknad_svar_504') then
+      return 'avslutat';
+    end if;
   end if;
 
-  select exists (
-    select from board_projects b join zeus_projektbyggen g on g.project_id=b.id
-    join lateral (select * from zeus_projekt_leveranskvitton x where x.project_id=b.id
-                  order by x.created_at desc, x.order_id desc limit 1) k on true
+  -- För en ny order: filtrera bort ofullständiga/felaktiga kvitton före rangordning.
+  -- För ett befintligt uppdrag: verifiera enbart den kanoniska referens som bands vid beställning.
+  select k.ref into ref
+    from board_projects b join zeus_projektbyggen g on g.project_id=b.id
+    join lateral (
+      select v.ref from zeus_projekt_leveranskvitton x
+      join zeus_byggorder o on o.id=x.order_id and o.project_id=x.project_id
+      cross join lateral (select jsonb_build_object('typ','marknadsutkast_504','project_id',p,
+        'order_id',x.order_id,'kvitto_nyckel',x.nyckel,'mergad_sha',x.mergad_sha,'pr_nummer',x.pr_nummer) as ref) v
+      where x.project_id=b.id and x.status='klar'
+        and x.publiceringsgrind @> '{"byggd":{"godkand":true},"publik":{"godkand":true}}'
+        and x.webblasarprov @> '{"gick":true}'
+        and x.adress=rtrim(g.url,'/') and rtrim(x.projekt_url,'/')=x.adress
+        and (uppdrag is null or v.ref=tidigare_ref)
+      order by x.created_at desc, x.order_id desc limit 1
+    ) k on true
     where b.id=p and b.slug='elpriskollen' and b.status='aktiv' and b.projektklass='intakt'
       and not b.sales_paused and not b.waiting_on_owner
       and not exists (select from zeus_projekt_paus where project_id=p and lage<>'aktiv')
-      and g.status='klar' and g.publicerad_at is not null
-      and k.status='klar' and k.mergad_sha='77420b8631bfb2bc5d948489214f0daf27e08c87'
-      and k.publiceringsgrind @> '{"byggd":{"godkand":true},"publik":{"godkand":true}}'
-      and k.webblasarprov @> '{"gick":true}'
+      and g.slug=b.slug and g.status='klar' and g.publicerad_at is not null
       and zeus_installning('nodstopp')='false'::jsonb
       and zeus_projekt_mandat_tillater(p,'organiskt')
       and zeus_projekt_mandat_tillater(p,'salja')
       and zeus_projekt_mandat_tillater(p,'publicera')
-      and zeus_rollmandat_tillater('projektledare','kalla_in_specialist')
-  ) into giltig;
+      and zeus_rollmandat_tillater('projektledare','kalla_in_specialist');
 
   if t.id is null then
-    if not giltig then return 'spärrat'; end if;
+    if ref is null then return 'spärrat'; end if;
     if zeus_projekt_exekverare_finns_364() or exists (
       select from agent_tasks where projekt_id=p and projekt_typ='marknad'
     ) then return 'annan väg'; end if;
@@ -73,7 +93,7 @@ begin
     if budget is null or budget not between 0.01 and 10
        or coalesce((zeus_roll_kvar(p)->>'kvar')::numeric,0)<budget then return 'budget'; end if;
     r := zeus_roll_vack_415(p,'marknadsforare','skriva',null,
-       'Leveranskvitto för PR 31 är klart. QA är inte styrkt. Inga kundbevis. Utkastet kräver separat granskning.',
+       format('Leveranskvitto för PR %s är klart. QA är inte styrkt. Inga kundbevis. Utkastet kräver separat granskning.', ref->>'pr_nummer'),
        ref,paket);
     if r->>'lagt' is distinct from 'true' then return 'väntar'; end if;
     select * into strict t from agent_tasks where id=(r->>'task_id')::uuid;
@@ -89,16 +109,16 @@ begin
     return 'pågår';
   end if;
   utfall := 'hinder';
-  if giltig and t.status='completed' and not t.i_felko
+  if ref is not null and t.status='completed' and not t.i_felko
      and t.workspace_id=(select id from zeus_workspaces where slug='zeus')
-     and t.goal like '[TEXTLÄGE] [KLASS:skriva] [ROLL:marknadsforare '||p||'] %' then
+     and t.goal like rollhuvud then
     r := zeus_roll_svar_415(t.id);
     if r->>'project_id'=p::text and r->>'roll'='marknadsforare' and r->'ref'=ref
        and zeus_marknad_svar_504(r->'svar') then utfall := 'för granskning'; end if;
   end if;
   -- Varken modelltext eller påstådda affärsresultat förs vidare automatiskt.
   insert into agent_events(task_id,event_type,data) values(t.id,'marknad_svar_504',
-    jsonb_build_object('project_id',p,'utfall',utfall,'status',t.status));
+    jsonb_build_object('project_id',p,'ref',tidigare_ref,'utfall',utfall,'status',t.status));
   perform zeus_rollhandelse_lagg(p,'pm','Internt marknadsutkast: '||utfall,'Ingen extern effekt verifierad',
     case when utfall='hinder' then 'hinder' else 'klar' end,t.id::text,
     case when utfall='hinder' then 'Zeus utreder uppdrag, mandat och svar före nytt beslut'

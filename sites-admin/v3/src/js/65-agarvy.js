@@ -287,7 +287,7 @@ function agarBeslutHtml(pid,id,extra){
  return ram+'<h2>'+esc(r.rubrik)+'</h2>'+agarFarskhetHtml(extra,agarSenasteTider(null,extra,historik))
   +'<dl class="agar-uppgifter">'+agarFalt('Beslutsläge',AGAR_BESLUT_STATUS[r.status])
   +agarFalt('Motivering',r.forklaring)+agarFalt('Rekommendation',r.rekommendation)
-  +agarFalt('Alternativ',agarAlternativText(r.alternativ))+agarFalt('Vid ja',r.vid_ja)+agarFalt('Vid nej',r.vid_nej)
+  +agarFalt('Alternativ',agarAlternativText(r.alternativ))+agarFalt('Vid ja',r.vid_ja)+agarFalt('Vid nej',vidNejText(r.vid_nej))
   +agarFalt('Oenighet',null)
   +agarFalt('Risk',r.risk)+agarFalt('Faktiskt beslut',svar)
   +agarFalt(agarkrav?'Vem behöver svara':'Sparad svarare',agarkrav?'Ägaren':svarare)

@@ -3,6 +3,8 @@
 Ett lokalt bare-repo står för projektrepot; git-anropen till github.com skrivs om till det.
 GitHub-API:t och växeln är attrappar. Inga nycklar finns i provet.
 """
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -151,6 +153,16 @@ class Flodet(unittest.TestCase):
     # Ägarbeslutet 2026-11-28: på projektvägen räcker grön CI; granskningen från en annan familj är ett råd.
     BYGG = [[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
             [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]]
+
+    def test_github_som_inte_svarar_vid_publiceringen_kors_inte_om(self):
+        """Då är bygget redan betalt; en omkörning skulle bygga allt en gång till."""
+        def token(perms):
+            if perms != pp.github_app.BUILD_READ_PERMISSIONS:
+                raise pp.github_app.GitHubSvaradeInte('installation')
+            return 'tok'
+        with mock.patch.object(self, 'token', token), self.assertRaises(pp.github_app.AppTokenError) as e:
+            self.kor(self.BYGG, FakeGitHub())
+        self.assertEqual(str(e.exception), 'installation')
 
     def merges(self, gh):
         return [b for m, p, b in gh.anrop if m == 'PUT' and p.endswith('/merge')]
@@ -1801,6 +1813,54 @@ class Main(unittest.TestCase):
                          (order()['task_id'], 'fel', 'claude-sonnet-5-5'))
         self.assertIn('Bygget stoppades', f['p_utfall']['fel'])
         self.assertEqual(f['p_utfall']['version'], 'abcdef123456 zeus_projektbygge_v1')
+
+    def test_github_som_inte_svarar_fore_start_ger_ett_tillfalligt_fel(self):
+        """Databasen kör om uppdraget själv när felet är tillfälligt (exekverare.tillfalliga_fel, läst i drift 2026-12-23)."""
+        tillfalligt = re.compile(r'timeout|timed out|connection|temporar|tillfällig|slutade svara', re.I)
+        for fel, text, omkorning in (
+                (pp.github_app.GitHubSvaradeInte('installation'), 'GitHub svarade inte före start (tillfälligt fel)', True),
+                (pp.github_app.AppTokenError('installation'), 'installation', False)):
+            c, log = self.client(order())
+            with self.subTest(text), mock.patch.object(pp.github_app, 'installation_token', side_effect=fel) as nyckel, \
+                    contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(pp.main(self.env(), make_client=lambda: c), 1)
+                nyckel.assert_called_once()
+                upd = [x[2] for x in log if x[0] == 'update']
+                self.assertEqual([(u['status'], u['error']) for u in upd], [('failed', 'Bygget stoppades: ' + text)])
+                self.assertEqual(bool(tillfalligt.search(upd[0]['error'])), omkorning)
+                self.assertNotIn('zeus_byggorder_kontext', [x[1] for x in log])
+
+    def test_publika_loggen_visar_utfall_men_inte_texten(self):
+        """Jobbloggen är publik (Tobias 2026-12-23). Databasen får texten som förut."""
+        hemligt = 'granskarens omdöme HEMLIGPLAN 4711 kr'
+        fall = [({'return_value': {'ok': ok, 'pr': 7, 'motivering': hemligt, 'text': f'PR #7: {hemligt}'}}, 0, ord_)
+                for ok, ord_ in ((True, 'godkand, PR 7'), (False, 'underkand, PR 7'))]
+        fall += [({'side_effect': pp.Ersatt(hemligt)}, 0, 'utredningsorder'),
+                 ({'side_effect': pp.Vantar(hemligt)}, 0, 'ledig leverantör'),
+                 ({'side_effect': pp.pb.ByggFel(hemligt)}, 1, 'Bygget stoppades: ByggFel'),
+                 ({'side_effect': ValueError(hemligt)}, 1, 'Oväntat fel: ValueError')]
+        for kor, kod, synligt in fall:
+            c, log = self.client(order())
+            ut = io.StringIO()
+            with self.subTest(synligt), mock.patch.object(pp, 'run_order', **kor), \
+                    mock.patch.object(pp, '_projekt_forbered', return_value={}), \
+                    contextlib.redirect_stdout(ut), contextlib.redirect_stderr(ut):
+                self.assertEqual(pp.main(self.env(), make_client=lambda: c), kod)
+                self.assertIn(synligt, ut.getvalue())
+                self.assertNotIn('HEMLIGPLAN', ut.getvalue())
+                if 'return_value' in kor or synligt.endswith('ByggFel'):
+                    self.assertIn('HEMLIGPLAN', json.dumps([x[2] for x in log if x[0] == 'update'], ensure_ascii=False))
+
+    def test_ofangat_fel_visar_kodrader_och_typ(self):
+        def start():
+            raise RuntimeError(meddelande)
+        meddelande = 'Failing row contains (4711)'
+        ut = io.StringIO()
+        with contextlib.redirect_stderr(ut):
+            self.assertEqual(pp.kor_publikt(start), 1)
+            self.assertEqual(pp.kor_publikt(lambda: 130), 130)
+        self.assertIn('in start', ut.getvalue())
+        self.assertEqual(ut.getvalue().splitlines()[-1], 'RuntimeError')
 
     def test_utan_organisation_stoppas_bygget(self):
         c, log = self.client(order(), org='')

@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 from cloud import github_app
-from cloud.github_app import (AppTokenError, app_jwt, installation_token, installation_token_import,
+from cloud.github_app import (AppTokenError, GitHubSvaradeInte, app_jwt, installation_token, installation_token_import,
                               installation_token_sjalv)
 from cloud.preview_http import PublicationPending, ResponseTooLarge, bounded_request
 
@@ -148,6 +148,26 @@ class GitHubAppTests(unittest.TestCase):
                 self.assertEqual(log.getvalue(), ('GitHub App installation: stage=lookup-retry ' + spar + '\n') * 3
                                  + 'GitHub App installation: stage=lookup ' + spar + '\n')
 
+    def test_only_an_unanswered_lookup_is_marked_as_no_answer(self):
+        # Databasen kör om en byggorder på det här beskedet. Ett nekande eller ett tappat nyckelsvar får aldrig ge det.
+        nere, avbrott = PublicationPending('no reply'), PublicationPending('stopped')
+        avbrott.__context__ = RuntimeError('SIGTERM')
+        for nr, (account, issue) in enumerate(self.alla_vagar()):
+            ok = json.dumps({'id': 55, 'account': {'login': account}}).encode()
+            for name, replies, vantat in (
+                    ('tyst', [nere] * 4, True), ('503', [(503, b'')] * 4, True), ('blandat', [nere, (502, b'')] * 2, True),
+                    ('401', [(401, b'')], False), ('403', [(403, b'')], False), ('404', [(404, b'')], False),
+                    ('nekad-efter-tystnad', [nere, (403, b'')], False), ('for-stort', [ResponseTooLarge()], False),
+                    ('trasigt', [(200, b'x')], False), ('avbrott', [avbrott], False),
+                    ('avbrott-sist', [nere] * 3 + [avbrott], False),
+                    ('nyckel-503', [(200, ok), (503, b'')], False), ('nyckel-tyst', [(200, ok), nere], False)):
+                with self.subTest(vag=nr, case=name), contextlib.redirect_stderr(io.StringIO()), \
+                        self.assertRaises(AppTokenError) as e:
+                    issue(self.svar(*replies))
+                with self.subTest(vag=nr, case=name):
+                    self.assertEqual(isinstance(e.exception, GitHubSvaradeInte), vantat)
+                    self.assertEqual(str(e.exception), 'not_installed' if (nr, name) == (2, '404') else 'installation')
+
     def alla_vagar(self):
         """The three functions that issue a token, with the account their lookup must return."""
         kwargs = {'sign': fake_sign, 'now': 1000}
@@ -178,6 +198,7 @@ class GitHubAppTests(unittest.TestCase):
 
         dns = subprocess.CalledProcessError(1, 'dns')
         for fel, anrop in ((TimeoutError(), 4), (ConnectionResetError(), 4), (http.client.RemoteDisconnected(), 4),
+                           (http.client.BadStatusLine('x'), 4), (ValueError('trasigt svar'), 4),
                            (dns, 4), (Avbruten(), 1)):
             for var in ('namnuppslag', 'anslutning', 'svar'):
                 for nr, (_, issue) in enumerate(self.alla_vagar()):
