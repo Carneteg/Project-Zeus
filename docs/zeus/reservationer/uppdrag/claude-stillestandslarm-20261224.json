@@ -11,6 +11,6 @@
   "beroenden": "476 och 507 i drift. Delar provkedjans filer med #1769 och #1746 (olika rader).",
   "kraver_tobias": "Ja till merge (C-listad) och drift-ja bundet till sha256. Nyckel och driftsättning av agarlarm frågas separat.",
   "gren": "claude/vaktlarm-mejl-511",
-  "pr": null,
+  "pr": 1778,
   "lage": "Tobias 2026-12-24: ja till steg 1 i åtgärdsplanen, där larm till mejlen förbereds."
 }
