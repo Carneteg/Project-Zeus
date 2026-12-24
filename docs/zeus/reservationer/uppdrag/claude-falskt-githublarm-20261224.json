@@ -8,7 +8,7 @@
   "status": "pågår",
   "skrivomrade": "supabase/migrations/507_githubvakt_tolv_timmar.sql, supabase/rollback/507_githubvakt_tolv_timmar.sql, supabase/migrations/vantar/507.json, scripts/inget_fastnar.py, tests/db/githubvakt_507.sql, tests/test_migration_507.py, tests/test_inget_fastnar.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, tests/test_g0_migrationsordning.py, scripts/g0_repokvitto.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, docs/LESSONS.md",
   "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias ja, och inget falskt larm på sju dagar.",
-  "beroenden": "476 i drift. Mergas efter #1761 (508); #1731 väntar inte på den och går efter. Delar tests/db/selftest.sh och legacy_pass_probe.py med #1731 och #1746 (olika rader).",
+  "beroenden": "476 i drift. Mergas efter #1761 (508) och #1731 (502), båda i drift. Delar tests/db/selftest.sh och legacy_pass_probe.py med #1731 och #1746 (olika rader).",
   "kraver_tobias": "Ja till merge (C-listad) och drift-ja bundet till sha256.",
   "gren": "claude/falskt-githublarm-507",
   "pr": 1759,

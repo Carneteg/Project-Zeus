@@ -1434,6 +1434,13 @@
       "kalla": "Tobias beslutskort i projekttråden 2026-12-24 10:16 UTC, på frågan \"Införa den nya granskningsregeln när alla prov är gröna?\", där kortet angav SQL-summan 9db5d081…. 508 gör att ett sakfel som granskaren hittat stoppar merge och går till ägaren efter högst tre rundor, och att övriga fynd blir ett ärende; inga rader ändras vid installationen. PR #1761, head c600465c18662e7b46b9fc48e1ce42a5a3e9460c, squash-merge f5abf1a8bab4056825220ad85ca5ed6f91f47198, fristående GODKÄNN på exakt head, grön obligatorisk CI med databaskedjan (körning 51592846536). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "9db5d08180fb46345f1afb1032a6155d5de95ea68b599240aa9df8a11a88a3c5",
       "rollback_sha256": "cf7e86367bce630f92160ab3f725ab2bee2e8c1a64f41711d205841203aa21f3"
+    },
+    "502": {
+      "datum": "2026-12-24",
+      "citat": "Ja, sätt i drift",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-24 17:58 UTC, på frågan \"Sätta rättningen av betalknappsfelet i drift i kväll?\", där kortet angav SQL-summan d438fdae1cc07c3d51155a678b6b863bc2193dc869dd7328dfa1f930913dbe33. 502 gör att en analys av betalningsvilja eller betalningskostnader inte ensam kräver en betalknapp i leveransprovet; inga rader ändras. PR #1731, head 2c258aa26049c598e5d4cffda760bfed6b285e98, squash-merge 43ae3f4edb2d9d751094a42320d81bd73260d411, fristående GODKÄNN 8041412039 på exakt head, grön obligatorisk CI med databaskedjan (körning 51620782723). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "d438fdae1cc07c3d51155a678b6b863bc2193dc869dd7328dfa1f930913dbe33",
+      "rollback_sha256": "743382402288abf14c2ddb236231892f80df59c38ee267e87c5407ee55aa4d87"
     }
   },
   "readback_environment_audit": {

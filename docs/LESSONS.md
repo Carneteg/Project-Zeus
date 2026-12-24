@@ -334,7 +334,7 @@ kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att d�
 ## Board OS (binding, 2026-09-16)
 
 - The doctrine is now "lär fritt, agera gatat UTÅT": internal moves (start/pause/kill a project, dispatch work, log a decision) belong to the board; anything that leaves the machine, binds the owner, or spends money is his click. Full charter: `docs/BOARD_OS.md`. (2026-09-16)
-- Caps live in DATABASE TRIGGERS, never in app logic: the worker holds the service_role key and bypasses RLS, so a Python-side cap is a suggestion. 10 active projects, 500 kr per purchase, 500 kr per month for all Zeus (owner decision 2026-10-12; formerly 2 000), 12 board dispatches per day. `supabase/migrations/` is in AGENT_CORE_MARKERS so the agent cannot edit the files holding them. (2026-09-16)
+- Caps live in DATABASE TRIGGERS, never in app logic: the worker holds the service_role key and bypasses RLS, so a Python-side cap is a suggestion. 10 active projects, 500 kr per purchase, 500 kr per month for all Zeus (owner decision 2026-10-12; formerly 2 000; *superseded 2026-11-08: the total cap is 5 000 kr per month, see AUTONOMI.md*), 12 board dispatches per day. `supabase/migrations/` is in AGENT_CORE_MARKERS so the agent cannot edit the files holding them. (2026-09-16)
 - An unanswered request is never an approval, and the board cannot answer for the owner: the trigger refuses `godkänd`/`avslagen` when the caller is service_role. (2026-09-16)
 - Revenue is VERIFIERAD only with a named real source (payment, payout, bank export) — a check constraint, not a prompt instruction. Assumed revenue is shown separately and never summed in. (2026-09-16)
 - The board never writes its own goals: it picks a type (research/värdering/utkast/bygge/test) and the worker composes the goal with the hard lines baked in. A self-dispatching loop on a poisoned premise is the main new risk; the daily cap bounds it. (2026-09-16)
@@ -364,8 +364,8 @@ kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att d�
 
 ## Samarbete och adminyta (binding, 2026-10-11)
 
-- Ägarens beslut 2026-10-11: Kommandobryggan i ChatGPT Sites (`zeus-kommandobryggan.superisle32.chatgpt.site`, källa i `sites-admin/`) är adminytan och platsen för beslut. Den ersätter `project-zeus-admin.vercel.app` i den rollen. Vercel-adminen (`admin/`) låses när Kommandobryggan klarar allt den klarar; fram till dess testas båda sidorna.
-- ChatGPT och Claude bygger Zeus tillsammans: ChatGPT sköter adminytan och molnagenten, Claude sköter kod, tester och migrationer, Board OS föreslår och ägaren godkänner. Rollerna och passloggen finns i `docs/SAMARBETE.md`, som läses i början av varje pass och fylls i innan passet avslutas.
+- *Ersatt 2026-10-18: Kommandobryggan körs på Vercel, `project-zeus-sites-admin.vercel.app`, och Sites-kopian är avvecklad.* Ägarens beslut 2026-10-11: Kommandobryggan i ChatGPT Sites (`zeus-kommandobryggan.superisle32.chatgpt.site`, källa i `sites-admin/`) är adminytan och platsen för beslut. Den ersätter `project-zeus-admin.vercel.app` i den rollen. Vercel-adminen (`admin/`) låses när Kommandobryggan klarar allt den klarar; fram till dess testas båda sidorna.
+- *Ersatt av kanon 2026-12-01 i AGENTS.md: Claude och Codex bygger, ChatGPT samordnar strategiskt.* ChatGPT och Claude bygger Zeus tillsammans: ChatGPT sköter adminytan och molnagenten, Claude sköter kod, tester och migrationer, Board OS föreslår och ägaren godkänner. Rollerna och passloggen finns i `docs/SAMARBETE.md`, som läses i början av varje pass och fylls i innan passet avslutas.
 - Den enda sanningen är GitHub `main` och Supabase `zxxxmxrhvhxpvgqebqhb`. Det som bara finns i en chatt, en Site eller en lokal kopia gäller inte förrän det ligger där.
 - En exekverare: när molnagenten går live stängs den lokala workern av (nödstopp + `uninstall-autostart.bat`). Två exekverare mot samma kö är just felet c7d65f2 rättade på en maskin; samma worker-id på två ställen skulle dessutom få `recover_interrupted_tasks` att lägga tillbaka den andras pågående uppdrag.
 - Ingen service_role i en webbsida. Taken och grindarna ligger kvar som databastriggers, aldrig som sidlogik.
@@ -378,7 +378,7 @@ kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att d�
 - Ingen domän och ingen affiliate tills nytt beslut. Sajten går på Vercels gratisadress. Målet "första provisionskronan" i portföljen gäller inte förrän en ny intäktsmodell är beslutad (beslutsloggen 2026-10-11).
 - Molnbyggare går på UTC: datumet för "i dag" måste räknas i Europe/Stockholm (`run.stockholm_today`), annars visar nattbygget gårdagen.
 - Vercel-kopplingen i Claude-sessionen ser teamet men varken listar, läser eller skapar projekt (list = 0, get = 404, create = 403). Vercel-projekt skapas därför av ägaren i Vercels gränssnitt.
-- AI-texten är avstängd i den automatiska publiceringen tills nyckeln ligger i GitHub-hemligheterna och kostnaden räknas in i budgetliggaren. API-kostnad utanför liggaren skulle kringgå det samlade 500 kr-taket.
+- AI-texten är avstängd i den automatiska publiceringen tills nyckeln ligger i GitHub-hemligheterna och kostnaden räknas in i budgetliggaren. API-kostnad utanför liggaren skulle kringgå det samlade 500 kr-taket (*ersatt 2026-11-08: totaltaket är 5 000 kr i månaden*).
 
 ## Honesty rule (binding)
 
@@ -405,7 +405,7 @@ kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att d�
 
 (Append here, dated. Move into a section above when a pattern is clear.)
 
-- The project is named **Project Zeus** (user decision, 2026-08-22; formerly DesktopAgent). GitHub repo: `Carneteg/Project-Zeus` (private). Frozen v1.0 files keep their internal DesktopAgent naming — never rename verified files in place.
+- The project is named **Project Zeus** (user decision, 2026-08-22; formerly DesktopAgent). GitHub repo: `Carneteg/Project-Zeus` (private then; *public since 2026-12-09*). Frozen v1.0 files keep their internal DesktopAgent naming — never rename verified files in place.
 - Always verify a target repo is empty AND private before pushing — the name `Project-Zeus` briefly pointed at the old public Pulskoll repo during setup. (2026-08-22)
 - v1.1 transport verified end-to-end 2026-08-22: heartbeat, claim→done_test in seconds, kill switch blocks claiming while disabled and resumes cleanly.
 - v1.2 built 2026-08-22: `safety_v2.py` (semantic gate), `desktop_agent_v1_2.py` (goal-as-data, injected approval_handler + abort_check), `worker_v1_2.py` (live execution, kill switch checked between every step, async approvals via agent_approvals/waiting_approval). Semantic gate unit-tested (10/10 classifications; RED honors approve/deny). This is a NEW file set — the v1.0 frozen files are untouched.
@@ -462,11 +462,11 @@ kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att d�
 
 - 2026-10-12, Tobias/ChatGPT: docs/ZEUS-UPPDRAG.md v1.0 ersätter äldre, motstridiga uppdrag: Zeus levererar ägarens beställningar, väljer prisvärda modeller och kräver godkänd rådsutvärdering före bygge. Egen idéjakt, bevakning och självstart ska upphöra. Ändringslistan B1–B12 väntar på Tobias godkännande; ingen ändring i drift, scheman eller migrationer görs före det. En dokumentationscommit är inte tillstånd att genomföra listan.
 
-- 2026-10-12, Tobias/ChatGPT: ZEUS-UPPDRAG v1.1 godkänner särskilt avslut av Beslutsacceleratorn med historik kvar och 500 kr/mån för hela Zeus. Projektbudget standard 0, summa högst 500. B1–B12 väntar separat. Förslagsrutan ska utvärdera med skills och ronder, sedan The boards slutbedömning och Tobias bygggodkännande; extern The board är inte Board OS. En klientkontroll ersätter aldrig atomisk summaspärr i databasen.
+- 2026-10-12, Tobias/ChatGPT: ZEUS-UPPDRAG v1.1 godkänner särskilt avslut av Beslutsacceleratorn med historik kvar och 500 kr/mån för hela Zeus (*ersatt 2026-11-08: totaltaket är 5 000 kr i månaden*). Projektbudget standard 0, summa högst 500. B1–B12 väntar separat. Förslagsrutan ska utvärdera med skills och ronder, sedan The boards slutbedömning och Tobias bygggodkännande; extern The board är inte Board OS. En klientkontroll ersätter aldrig atomisk summaspärr i databasen.
 
 - 2026-10-12 kl. 16:54, Tobias/ChatGPT: ZEUS-UPPDRAG v1.2 supersedes earlier B1–B12 freezes: all twelve are approved, but not completed. For any production SQL that removes/overwrites data (DROP, DELETE, TRUNCATE, UPDATE without WHERE), first show the exact SQL, test on a Supabase branch, perform/report a dry run, THEN obtain explicit owner production approval. A WHERE clause is not a blanket exception for overwriting data. Do not confuse the B approval with that final SQL approval. Keep Claude backend/contract ownership and version-bound owner building approval. Weekly memo and board-cycle schedules are disabled and verified; dispatcher/mandate restrictions remain to implement.
 
-- 2026-10-12, Claude: Tobias förtydligade uppdraget (v1.3): Zeus får föreslå och själv utreda idéer inom 500 kr-taket, men aldrig själv starta projekt eller bygge. Läs alltid senaste ZEUS-UPPDRAG.md innan B-arbete; ChatGPT och Claude får ägarens svar i olika chattar, så stäm av versionen och skriv in svaret i uppdraget samma pass.
+- 2026-10-12, Claude: Tobias förtydligade uppdraget (v1.3): Zeus får föreslå och själv utreda idéer inom 500 kr-taket (*ersatt 2026-11-08: totaltaket är 5 000 kr i månaden*), men aldrig själv starta projekt eller bygge. Läs alltid senaste ZEUS-UPPDRAG.md innan B-arbete; ChatGPT och Claude får ägarens svar i olika chattar, så stäm av versionen och skriv in svaret i uppdraget samma pass.
 
 - 2026-10-12, ChatGPT: Skills ska visas från hela zeus_rad_katalog med metadata och tillgänglighet, inte ersättas av knappen Styrelsemöte. Visa Domaren efter expertskills och separat The board sist. Extern The board är inte Domaren/Board OS; markera ej ansluten överlämning ärligt och starta inget genom en läsvy. Bevara senaste ZEUS-UPPDRAG v1.3 vid samtidiga Claude-ändringar.
 
@@ -1533,8 +1533,20 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Supabase-verktygets kostnadsfråga vid `create_branch` når inte ägaren i en projekttråd. Be ägaren skapa grenen i
   Supabase själv; prov och borttagning går därefter utan frågor.
 
+<<<<<<< HEAD
 ### 2026-12-24 — Sätt en larmgräns efter uppmätt takt, inte efter schemat
 
 - GitHub kör schemalagda arbetsflöden när det finns plats. Ett schema på två körningar i timmen gav fyra per dygn och
   luckor på upp till tio timmar. En larmgräns på två timmar larmade därför varje dag, och ingen läste larmet längre.
   Mät luckorna i drift innan gränsen sätts, och sätt den över den största normala luckan.
+=======
+### 2026-12-24: 509, leveranskvittots krav per del (#1760)
+- Ett prov av en levererad del ska ha delens egna krav och sidor. Krav ur hela planen underkänner rätt byggda delar.
+- Ett kvitto bedöms på sparade fakta. En rättad regel ändrar inte äldre kvitton, och svepet
+  `zeus-leveranskvitto-400` gör inget nytt prov. Fyll aldrig i dem för hand.
+- Pröva en ny kvittoregel mot en levererad sida utan att skriva: kör `projektpr.webblasarprov` med kraven från
+  `zeus_order_provkrav_400` och bara markören `zeus-leveranskvitto` i adressen, och ge fakta till
+  `zeus_leveranskvitto_innehall_400` i en SELECT.
+- Två migrationer som väntar på drift-ja samtidigt läggs i en gemensam DRIFT_JA-PR. Två PR:er krockar på samma rader
+  och kräver två godkännanden av ägaren.
+>>>>>>> origin/main
