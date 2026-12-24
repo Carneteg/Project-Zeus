@@ -3,7 +3,7 @@
 **Mål:** leveranskvittot underkänner inte en rätt byggd del, och godtar inte en del där knappen saknas (Tobias
 2026-12-24 "ja till rättning").
 
-**Gren:** `claude/leveranskvitto-delkrav-507` (byggd ovanpå #1731, migration 502)
+**Gren:** `claude/leveranskvitto-delkrav-507` (fristående från #1731/502 sedan 2026-12-24; migrationen heter 509)
 
 **Gjort**
 
@@ -22,10 +22,11 @@
   startsidans data saknas.
 - Vid sista delen räcker det att knappen finns på någon av planens sidor. FLÖDE-raderna prövar rätt sida när
   `flodesprov.aktiv` är på.
-- Ett nekande ("ingen köpknapp") i delens egen text kan fortfarande ge ett betalningskrav; 502 undantar några former.
+- Ett nekande ("ingen köpknapp") i delens egen text kan fortfarande ge ett betalningskrav, som i dag. Mönstren ändras i 502 (#1731), inte här.
 - Sparade kvitton prövas inte om. De som ska räknas behöver en egen omprövning efter drift.
 
-**Nästa steg:** #1731 mergas, main tas in, databaskedjan körs, fristående GODKÄNN på exakt head, merge av annan part,
-drift-ja från Tobias för 502 och sedan 509.
+**Nästa steg:** databaskedjan, fristående GODKÄNN på exakt head, Tobias ja till merge (C-listad), merge av annan part,
+summabundet drift-ja från Tobias.
 
-**Hinder:** 502 måste vara i main och i drift före 509.
+**Ordning:** 502 och 509 ändrar samma funktion (`zeus_order_provkrav_400`) och kontrollerar dess md5. Den som mergas
+sist byter sin förväntade md5 och kör om proven. 509 bygger på 445, som är i drift.

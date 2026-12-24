@@ -1,4 +1,4 @@
--- Återställer zeus_order_provkrav_400 till läget efter 502. Kör i en transaktion, före återställning av 502.
+-- Återställer zeus_order_provkrav_400 till läget efter 445. Kör i en transaktion, före återställning av 445.
 -- Skriver inte över senare ändringar. Kan köras igen.
 do $undo$
 declare
@@ -6,7 +6,7 @@ declare
   def text := pg_get_functiondef(fn);
   r record;
 begin
-  if md5(def) = 'c38808db787fc7c47f9b1e696892c92f' then
+  if md5(def) = 'd23762ebea71f99146403caf8072792d' then
     for r in select * from (values
       (1, E'  v_webb jsonb;\nbegin\n', E'  v_webb jsonb;\n  v_del jsonb;\nbegin\n'),
       (2, E'  v_texter := zeus_provkrav_texter_400(o.project_id);\n',
@@ -35,7 +35,7 @@ begin
     end loop;
     execute def;
   end if;
-  if md5(pg_get_functiondef(fn)) <> '964297bc6df27c937537d076da84b532' then
+  if md5(pg_get_functiondef(fn)) <> 'e4684e975dcee2511af4a8e9027466c7' then
     raise exception '509 kan inte återställas, provkraven har ändrats';
   end if;
 end $undo$;

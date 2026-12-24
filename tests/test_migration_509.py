@@ -23,11 +23,6 @@ class Migration509(unittest.TestCase):
                  for s in (MIG, ATER)]
         self.assertEqual(*byten)
 
-    def test_bygger_pa_502(self):
-        m502 = (ROOT / 'supabase/migrations/502_betalningskrav.sql').read_text(encoding='utf-8')
-        fore, = re.findall(r"md5\(def\) <> '(\w{32})'", MIG)
-        self.assertIn(f"md5(pg_get_functiondef(fn)) <> '{fore}'", m502)
-
     def test_inga_rader_eller_rattigheter(self):
         kod = re.sub(r'--[^\n]*', '', MIG).lower()
         self.assertNotRegex(kod, r'\b(grant|insert|delete|update|alter|truncate|drop)\b')

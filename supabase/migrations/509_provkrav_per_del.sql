@@ -23,9 +23,9 @@
 --      från fältet. En del utan egna provbara krav (till exempel en ren textsida) är inte "oprovbar": startsidan och
 --      delens egna sidor ska svara. Bara hela planen kan vara oprovbar. Priser, värden, markörer och WEBBPROV läses på
 --      startsidan som förut, så att ett pris på en undersida inte döljer att startsidans data saknas.
---      Mönstren (400, 445, 502), WEBBPROV och FLÖDE är oförändrade.
+--      Mönstren (400, 445), WEBBPROV och FLÖDE är oförändrade.
 --   5. zeus_selftest_provkrav_per_del_509(): läser inga projekt och skriver ingenting.
--- Kräver 502. Inga nya tabeller, triggrar, rättigheter eller cron-jobb; inga rader ändras, inte heller sparade kvitton.
+-- Kräver 445. Inga nya tabeller, triggrar, rättigheter eller cron-jobb; inga rader ändras, inte heller sparade kvitton.
 -- Självtest: select * from zeus_selftest_provkrav_per_del_509();
 -- Återställning: supabase/rollback/509_provkrav_per_del.sql. Prov: tests/db/provkrav_per_del_509.sql.
 
@@ -130,8 +130,8 @@ declare
   def text := pg_get_functiondef(fn);
   r record;
 begin
-  if md5(def) <> '964297bc6df27c937537d076da84b532' then
-    raise exception '509 kräver provkraven efter 502';
+  if md5(def) <> 'e4684e975dcee2511af4a8e9027466c7' then
+    raise exception '509 kräver provkraven efter 445';
   end if;
   for r in select * from (values
     (1, E'  v_webb jsonb;\nbegin\n', E'  v_webb jsonb;\n  v_del jsonb;\nbegin\n'),
@@ -163,7 +163,7 @@ begin
     def := replace(def, r.fore, r.efter);
   end loop;
   execute def;
-  if md5(pg_get_functiondef(fn)) <> 'c38808db787fc7c47f9b1e696892c92f' then
+  if md5(pg_get_functiondef(fn)) <> 'd23762ebea71f99146403caf8072792d' then
     raise exception '509 fick inte den förväntade definitionen (%)', md5(pg_get_functiondef(fn));
   end if;
 end $install$;

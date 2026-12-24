@@ -1,8 +1,0 @@
-{
-  "nummer": 502,
-  "agare": "codex",
-  "gren": "codex/provkrav-betalningsvilja-502",
-  "pr": 1731,
-  "syfte": "Rätta felaktigt krav på betalning vid analys av betalningsvilja och betalningskostnader. Behåll köpkrav och publiceringskontroller.",
-  "status": "reserverad"
-}
