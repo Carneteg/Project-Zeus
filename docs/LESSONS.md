@@ -1532,3 +1532,13 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   eget namn i `pg_context` och hittar det i filtexten. Kör slutkontrollen separat, det är inget fel i 425.
 - Supabase-verktygets kostnadsfråga vid `create_branch` når inte ägaren i en projekttråd. Be ägaren skapa grenen i
   Supabase själv; prov och borttagning går därefter utan frågor.
+
+### 2026-12-24: 509, leveranskvittots krav per del (#1760)
+- Ett prov av en levererad del ska ha delens egna krav och sidor. Krav ur hela planen underkänner rätt byggda delar.
+- Ett kvitto bedöms på sparade fakta. En rättad regel ändrar inte äldre kvitton, och svepet
+  `zeus-leveranskvitto-400` gör inget nytt prov. Fyll aldrig i dem för hand.
+- Pröva en ny kvittoregel mot en levererad sida utan att skriva: kör `projektpr.webblasarprov` med kraven från
+  `zeus_order_provkrav_400` och bara markören `zeus-leveranskvitto` i adressen, och ge fakta till
+  `zeus_leveranskvitto_innehall_400` i en SELECT.
+- Två migrationer som väntar på drift-ja samtidigt läggs i en gemensam DRIFT_JA-PR. Två PR:er krockar på samma rader
+  och kräver två godkännanden av ägaren.
