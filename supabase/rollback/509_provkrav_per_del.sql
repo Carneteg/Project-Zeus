@@ -6,11 +6,11 @@ declare
   def text := pg_get_functiondef(fn);
   r record;
 begin
-  if md5(def) = '668d5728232aa250f2046086ee183d43' then
+  if md5(def) = 'c38808db787fc7c47f9b1e696892c92f' then
     for r in select * from (values
       (1, E'  v_webb jsonb;\nbegin\n', E'  v_webb jsonb;\n  v_del jsonb;\nbegin\n'),
       (2, E'  v_texter := zeus_provkrav_texter_400(o.project_id);\n',
-          E'  v_del := zeus_provkrav_order_507(p_order);  -- 507: delens egna krav, hela planen vid sista delen\n'
+          E'  v_del := zeus_provkrav_order_509(p_order);  -- 509: delens egna krav, hela planen vid sista delen\n'
           || E'  v_texter := array(select jsonb_array_elements_text(v_del -> ''passiva''));\n'),
       (3, E'  if v_alla ~* ''(formulär|',
           E'  v_alla := zeus_nya_krav_445(array(select jsonb_array_elements_text(v_del -> ''interaktiva'')));\n'
@@ -36,10 +36,10 @@ begin
     execute def;
   end if;
   if md5(pg_get_functiondef(fn)) <> '964297bc6df27c937537d076da84b532' then
-    raise exception '507 kan inte återställas, provkraven har ändrats';
+    raise exception '509 kan inte återställas, provkraven har ändrats';
   end if;
 end $undo$;
-drop function if exists public.zeus_selftest_provkrav_per_del_507();
-drop function if exists public.zeus_provkrav_order_507(uuid);
-drop function if exists public.zeus_provkrav_sidor_507(jsonb);
-drop function if exists public.zeus_provkrav_urval_507(jsonb, integer, integer[]);
+drop function if exists public.zeus_selftest_provkrav_per_del_509();
+drop function if exists public.zeus_provkrav_order_509(uuid);
+drop function if exists public.zeus_provkrav_sidor_509(jsonb);
+drop function if exists public.zeus_provkrav_urval_509(jsonb, integer, integer[]);

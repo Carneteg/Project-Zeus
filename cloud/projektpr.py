@@ -436,7 +436,7 @@ RUBRIKER = re.compile(r'(?is)<(title|h1|h2)\b[^>]*>(.*?)</\1\s*>')
 # Projektmallens orörda sida (projektmall/index.html): byggordern har inte ersatt den.
 MALLSIDA = 'Den första byggordern ersätter den här sidan.'
 API_SOKVAG = re.compile(r'^/[A-Za-z0-9._~/-]{0,200}$')
-# 507: undersidorna som ett krav på formulär, betalning eller inloggning gäller (kravets "sidor"). Samma spärr som K1:
+# 509: undersidorna som ett krav på formulär, betalning eller inloggning gäller (kravets "sidor"). Samma spärr som K1:
 # ett GET får inte avregistrera, inleda köp, logga ut eller radera.
 UNDERSIDA = re.compile(r'^/(?!.*(?:avregistrera|unsubscribe|checkout|betal|logout|delete))[a-z0-9][a-z0-9/_-]{0,99}$')
 UNDERSIDOR_MAX = 10
@@ -653,7 +653,7 @@ def _oppna(url, run, binar):
 
 
 def undersidors_fakta(bas, krav, fakta, *, run, binar, hamta):
-    """507: antalet formulär, betalknappar och inloggningar på undersidorna som kraven gäller, för de krav som
+    """509: antalet formulär, betalknappar och inloggningar på undersidorna som kraven gäller, för de krav som
     startsidan inte uppfyller. En sida som inte svarar 200 på samma värd, eller som webbläsaren inte kan öppna, ger
     inget, och en dold knapp räknas inte. Besöket har bara leveransprovets markör (provtrafik), inte kvittots nyckel."""
     kvar = {}
@@ -681,7 +681,7 @@ def undersidors_fakta(bas, krav, fakta, *, run, binar, hamta):
 def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=http_hamta):
     """376: Chrome i körningen öppnar url, kör sidans skript (också zeus-besok.js) och läser den färdiga DOM:en.
     400: också sidans fakta (sidfakta), adressens HTTP-status och svaret från de API-sökvägar kraven nämner.
-    507: formulär, betalning och inloggning får också finnas på de undersidor som kravet gäller.
+    509: formulär, betalning och inloggning får också finnas på de undersidor som kravet gäller.
     Returnerar {'gick', 'priser', 'exempel', 'orsak', ...fakta}. Tom miljö (inga nycklar), bara projektets Vercel-adress."""
     def nej(orsak):
         return {'gick': False, 'priser': 0, 'exempel': [], 'orsak': orsak}
@@ -710,7 +710,7 @@ def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=htt
     if krav is not None:
         status, _ = hamta(bas.rstrip('/') + '/')
         for k in krav if isinstance(krav, list) else []:
-            # 507: en del utan egna provbara krav ger kravet sida delens egna sidor. De ska svara som startsidan.
+            # 509: en del utan egna provbara krav ger kravet sida delens egna sidor. De ska svara som startsidan.
             if isinstance(k, dict) and k.get('typ') == 'sida' and isinstance(k.get('sidor'), list):
                 for sida in k['sidor'][:UNDERSIDOR_MAX]:
                     if status == 200 and isinstance(sida, str) and UNDERSIDA.fullmatch(sida):

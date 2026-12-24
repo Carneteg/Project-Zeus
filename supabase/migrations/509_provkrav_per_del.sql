@@ -1,17 +1,17 @@
--- 507: leveranskvittot prövar varje dels egna krav på de sidor delen gäller, och hela planen vid sista delen
+-- 509: leveranskvittot prövar varje dels egna krav på de sidor delen gäller, och hela planen vid sista delen
 -- (Tobias 2026-12-24, "ja till rättning").
 --
 -- Läget: zeus_order_provkrav_400 läser kraven ur hela den senaste planen, och molnet räknar formulär, betalning och
 -- inloggning bara på startsidan. En del som bara skriver villkor får då kravet "betalknapp", och en del som lägger
 -- knappen på en undersida underkänns fast knappen finns.
 --
--- 507 gör, och inget annat:
---   1. zeus_provkrav_urval_507(delar, nr, klara) (immutable): orderns egen del i planen. När planens alla andra delar är
+-- 509 gör, och inget annat:
+--   1. zeus_provkrav_urval_509(delar, nr, klara) (immutable): orderns egen del i planen. När planens alla andra delar är
 --      klara gäller hela planen.
---   2. zeus_provkrav_sidor_507(delar) (immutable): undersidorna som delarna gäller, först FLÖDE-radernas "gå till", sedan
+--   2. zeus_provkrav_sidor_509(delar) (immutable): undersidorna som delarna gäller, först FLÖDE-radernas "gå till", sedan
 --      delens html-filer (sokvagar), sist övriga sökvägar i mål och klart-när. Högst tio; inte startsidan, API:er eller
 --      andra filer.
---   3. zeus_provkrav_order_507(order) (stable): texterna och sidorna för en order, ur orderns egen plan. En order utan
+--   3. zeus_provkrav_order_509(order) (stable): texterna och sidorna för en order, ur orderns egen plan. En order utan
 --      del i planen läses som förut (zeus_provkrav_texter_400).
 --      En annan del är klar när dess order är godkänd och dess kvitto (utan kvitto: godkännandet) är äldre än orderns
 --      eget kvitto. Kraven ändras alltså inte av en del som blir klar medan provet pågår, och den del som registreras
@@ -24,12 +24,12 @@
 --      delens egna sidor ska svara. Bara hela planen kan vara oprovbar. Priser, värden, markörer och WEBBPROV läses på
 --      startsidan som förut, så att ett pris på en undersida inte döljer att startsidans data saknas.
 --      Mönstren (400, 445, 502), WEBBPROV och FLÖDE är oförändrade.
---   5. zeus_selftest_provkrav_per_del_507(): läser inga projekt och skriver ingenting.
+--   5. zeus_selftest_provkrav_per_del_509(): läser inga projekt och skriver ingenting.
 -- Kräver 502. Inga nya tabeller, triggrar, rättigheter eller cron-jobb; inga rader ändras, inte heller sparade kvitton.
--- Självtest: select * from zeus_selftest_provkrav_per_del_507();
--- Återställning: supabase/rollback/507_provkrav_per_del.sql. Prov: tests/db/provkrav_per_del_507.sql.
+-- Självtest: select * from zeus_selftest_provkrav_per_del_509();
+-- Återställning: supabase/rollback/509_provkrav_per_del.sql. Prov: tests/db/provkrav_per_del_509.sql.
 
-create function public.zeus_provkrav_urval_507(p_delar jsonb, p_nr integer, p_klara integer[])
+create function public.zeus_provkrav_urval_509(p_delar jsonb, p_nr integer, p_klara integer[])
 returns jsonb language sql immutable set search_path = public, pg_temp as $fn$
   with d as (
     select e.value as del, e.ordinality as n, (e.value ->> 'nr') = p_nr::text as egen,
@@ -43,9 +43,9 @@ returns jsonb language sql immutable set search_path = public, pg_temp as $fn$
            coalesce((select jsonb_agg(d.del order by d.n) from d where d.egen or h.hela), '[]'::jsonb))
     from h
 $fn$;
-revoke all on function public.zeus_provkrav_urval_507(jsonb, integer, integer[]) from public, anon, authenticated, service_role;
+revoke all on function public.zeus_provkrav_urval_509(jsonb, integer, integer[]) from public, anon, authenticated, service_role;
 
-create function public.zeus_provkrav_sidor_507(p_delar jsonb)
+create function public.zeus_provkrav_sidor_509(p_delar jsonb)
 returns jsonb language sql immutable set search_path = public, pg_temp as $fn$
   with d as (
     select e.ordinality as n, coalesce(e.value ->> 'mal', '') as mal,
@@ -74,9 +74,9 @@ returns jsonb language sql immutable set search_path = public, pg_temp as $fn$
   )
   select coalesce(jsonb_agg(sida order by plats), '[]'::jsonb) from sidor
 $fn$;
-revoke all on function public.zeus_provkrav_sidor_507(jsonb) from public, anon, authenticated, service_role;
+revoke all on function public.zeus_provkrav_sidor_509(jsonb) from public, anon, authenticated, service_role;
 
-create function public.zeus_provkrav_order_507(p_order uuid)
+create function public.zeus_provkrav_order_509(p_order uuid)
 returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $fn$
 declare
   o zeus_byggorder;
@@ -87,7 +87,7 @@ declare
 begin
   select * into o from zeus_byggorder where id = p_order;
   v_mitt := coalesce((select k.created_at from zeus_projekt_leveranskvitton k where k.order_id = p_order), now());
-  select zeus_provkrav_urval_507(b.delar, o.del_nr, array(
+  select zeus_provkrav_urval_509(b.delar, o.del_nr, array(
            select a.del_nr from zeus_byggorder a left join zeus_projekt_leveranskvitton k on k.order_id = a.id
             where a.plan_id = o.plan_id and a.status = 'godkand' and coalesce(k.created_at, a.uppdaterad_at) <= v_mitt))
     into v_urval from zeus_byggplaner b where b.id = o.plan_id;
@@ -114,15 +114,15 @@ begin
     'hela', v_urval -> 'hela',
     'passiva', v_mandat || v_egna,
     'interaktiva', case when (v_urval ->> 'hela')::boolean then v_mandat || v_egna else v_egna end,
-    'sidor', zeus_provkrav_sidor_507(v_urval -> 'delar'),
+    'sidor', zeus_provkrav_sidor_509(v_urval -> 'delar'),
     -- Bara delens egna html-filer i roten: de ska svara när delen inte har något annat att pröva.
-    'filsidor', zeus_provkrav_sidor_507(jsonb_build_array(jsonb_build_object('sokvagar', coalesce((
+    'filsidor', zeus_provkrav_sidor_509(jsonb_build_array(jsonb_build_object('sokvagar', coalesce((
       select jsonb_agg(f.value) from jsonb_array_elements(v_urval -> 'delar') d,
              jsonb_array_elements(case when jsonb_typeof(d.value -> 'sokvagar') = 'array'
                                        then d.value -> 'sokvagar' else '[]'::jsonb end) f
        where f.value #>> '{}' !~ '/'), '[]'::jsonb)))));
 end $fn$;
-revoke all on function public.zeus_provkrav_order_507(uuid) from public, anon, authenticated, service_role;
+revoke all on function public.zeus_provkrav_order_509(uuid) from public, anon, authenticated, service_role;
 
 do $install$
 declare
@@ -131,12 +131,12 @@ declare
   r record;
 begin
   if md5(def) <> '964297bc6df27c937537d076da84b532' then
-    raise exception '507 kräver provkraven efter 502';
+    raise exception '509 kräver provkraven efter 502';
   end if;
   for r in select * from (values
     (1, E'  v_webb jsonb;\nbegin\n', E'  v_webb jsonb;\n  v_del jsonb;\nbegin\n'),
     (2, E'  v_texter := zeus_provkrav_texter_400(o.project_id);\n',
-        E'  v_del := zeus_provkrav_order_507(p_order);  -- 507: delens egna krav, hela planen vid sista delen\n'
+        E'  v_del := zeus_provkrav_order_509(p_order);  -- 509: delens egna krav, hela planen vid sista delen\n'
         || E'  v_texter := array(select jsonb_array_elements_text(v_del -> ''passiva''));\n'),
     (3, E'  if v_alla ~* ''(formulär|',
         E'  v_alla := zeus_nya_krav_445(array(select jsonb_array_elements_text(v_del -> ''interaktiva'')));\n'
@@ -158,17 +158,17 @@ begin
         || E'                            ''generiskt'', jsonb_array_length(v_krav) = 0 and cardinality(v_texter) = 0,\n'))
     v(nr, fore, efter) order by nr loop
     if (length(def) - length(replace(def, r.fore, ''))) <> length(r.fore) then
-      raise exception '507: ankare % finns inte exakt en gång', r.nr;
+      raise exception '509: ankare % finns inte exakt en gång', r.nr;
     end if;
     def := replace(def, r.fore, r.efter);
   end loop;
   execute def;
-  if md5(pg_get_functiondef(fn)) <> '668d5728232aa250f2046086ee183d43' then
-    raise exception '507 fick inte den förväntade definitionen (%)', md5(pg_get_functiondef(fn));
+  if md5(pg_get_functiondef(fn)) <> 'c38808db787fc7c47f9b1e696892c92f' then
+    raise exception '509 fick inte den förväntade definitionen (%)', md5(pg_get_functiondef(fn));
   end if;
 end $install$;
 
-create function public.zeus_selftest_provkrav_per_del_507()
+create function public.zeus_selftest_provkrav_per_del_509()
 returns table(test text, ok boolean, detalj text)
 language sql stable set search_path = public, pg_temp as $test$
   with plan(delar) as (values (jsonb_build_array(
@@ -177,23 +177,23 @@ language sql stable set search_path = public, pg_temp as $test$
       'FLÖDE: kop | gå till /kop; vänta på "Beställ"', 'GET /api/pris svarar, /assets/app.js laddas och priset är 7 kr/månad eller 80 kr /år'),
       'sokvagar', jsonb_build_array('index.html', 'tack.html', 'app.js', 'tests/kop.html')))))
   , urval as (
-    select 'första delen: bara den egna' as namn, zeus_provkrav_urval_507(delar, 1, '{}') as fick,
+    select 'första delen: bara den egna' as namn, zeus_provkrav_urval_509(delar, 1, '{}') as fick,
            jsonb_build_object('hela', false, 'delar', jsonb_build_array(delar -> 0)) as vantat from plan
-    union all select 'sista delen: hela planen', zeus_provkrav_urval_507(delar, 2, '{1}'),
+    union all select 'sista delen: hela planen', zeus_provkrav_urval_509(delar, 2, '{1}'),
            jsonb_build_object('hela', true, 'delar', delar) from plan
-    union all select 'sista delen före den första: bara den egna', zeus_provkrav_urval_507(delar, 2, '{2}'),
+    union all select 'sista delen före den första: bara den egna', zeus_provkrav_urval_509(delar, 2, '{2}'),
            jsonb_build_object('hela', false, 'delar', jsonb_build_array(delar -> 1)) from plan
-    union all select 'en plan med en del: hela planen', zeus_provkrav_urval_507(jsonb_build_array(delar -> 0), 1, '{}'),
+    union all select 'en plan med en del: hela planen', zeus_provkrav_urval_509(jsonb_build_array(delar -> 0), 1, '{}'),
            jsonb_build_object('hela', true, 'delar', jsonb_build_array(delar -> 0)) from plan
-    union all select 'en del utanför planen: inget urval', zeus_provkrav_urval_507(delar, 9, '{1,2}'),
+    union all select 'en del utanför planen: inget urval', zeus_provkrav_urval_509(delar, 9, '{1,2}'),
            '{"hela": false, "delar": []}'::jsonb from plan
-    union all select 'FLÖDE-sidan först, sedan delens html-filer, inga API:er', zeus_provkrav_sidor_507(delar), '["/kop", "/tack", "/villkor"]'::jsonb
+    union all select 'FLÖDE-sidan först, sedan delens html-filer, inga API:er', zeus_provkrav_sidor_509(delar), '["/kop", "/tack", "/villkor"]'::jsonb
       from plan
   )
   select namn, fick is not distinct from vantat, fick::text from urval
   union all
-  select 'provkraven läser delens krav', position('zeus_provkrav_order_507(p_order)' in def) > 0
+  select 'provkraven läser delens krav', position('zeus_provkrav_order_509(p_order)' in def) > 0
          and position('zeus_provkrav_texter_400' in def) = 0, 'zeus_order_provkrav_400'
     from pg_get_functiondef('public.zeus_order_provkrav_400(uuid)'::regprocedure) def
 $test$;
-revoke all on function public.zeus_selftest_provkrav_per_del_507() from public, anon, authenticated, service_role;
+revoke all on function public.zeus_selftest_provkrav_per_del_509() from public, anon, authenticated, service_role;

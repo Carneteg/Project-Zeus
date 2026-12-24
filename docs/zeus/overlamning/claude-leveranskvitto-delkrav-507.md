@@ -7,7 +7,7 @@
 
 **Gjort**
 
-- Migration 507: kraven tas ur orderns egen del i dess egen plan, och ur hela planen när alla andra delar är godkända.
+- Migration 509: kraven tas ur orderns egen del i dess egen plan, och ur hela planen när alla andra delar är godkända.
   En del räknas som klar när dess kvitto är äldre än orderns eget, så kraven ändras inte medan provet pågår.
   Mandatets krav på formulär, betalning och inloggning prövas vid sista delen; övriga mandatkrav i varje del, som förut.
 - `cloud/projektpr.py`: formulär, betalknapp och inloggning räknas också på de undersidor som kravet anger (`sidor`,
@@ -26,6 +26,6 @@
 - Sparade kvitton prövas inte om. De som ska räknas behöver en egen omprövning efter drift.
 
 **Nästa steg:** #1731 mergas, main tas in, databaskedjan körs, fristående GODKÄNN på exakt head, merge av annan part,
-drift-ja från Tobias för 502 och sedan 507.
+drift-ja från Tobias för 502 och sedan 509.
 
-**Hinder:** 502 måste vara i main och i drift före 507.
+**Hinder:** 502 måste vara i main och i drift före 509.

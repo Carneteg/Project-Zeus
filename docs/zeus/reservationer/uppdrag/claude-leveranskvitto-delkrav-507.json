@@ -6,12 +6,12 @@
   "granskare": "fristående underagent på exakt head",
   "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "cloud/projektpr.py, cloud/test_projektpr.py, cloud/test_k1_del2.py, cloud/test_projektslut_verifierare.py, scripts/publiceringsgrind.py, scripts/projektslut_verifierare.py, supabase/migrations/507_provkrav_per_del.sql, supabase/migrations/vantar/507.json, supabase/rollback/507_provkrav_per_del.sql, tests/db/provkrav_per_del_507.sql, tests/db/flodesprov_437.sh, tests/db/selftest.sh, tests/test_migration_507.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
+  "skrivomrade": "cloud/projektpr.py, cloud/test_projektpr.py, cloud/test_k1_del2.py, cloud/test_projektslut_verifierare.py, scripts/publiceringsgrind.py, scripts/projektslut_verifierare.py, supabase/migrations/509_provkrav_per_del.sql, supabase/migrations/vantar/509.json, supabase/rollback/509_provkrav_per_del.sql, tests/db/provkrav_per_del_509.sql, tests/db/flodesprov_437.sh, tests/db/selftest.sh, tests/test_migration_509.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
   "klart": "En del underkänns inte för en annan dels krav, en knapp på delens undersida godtas och en knapp som saknas stoppas.",
   "beroenden": [
     "502 (#1731)"
   ],
-  "kraver_tobias": "Drift-ja för 507, bundet till sha256.",
+  "kraver_tobias": "Drift-ja för 509, bundet till sha256.",
   "lage": "Byggd ovanpå 502; väntar på att #1731 mergas.",
   "gren": "claude/leveranskvitto-delkrav-507",
   "pr": 1760

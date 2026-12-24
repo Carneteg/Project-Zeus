@@ -1,4 +1,4 @@
-"""507: leveranskvittot prövar varje dels egna krav på delens sidor, och hela planen vid sista delen."""
+"""509: leveranskvittot prövar varje dels egna krav på delens sidor, och hela planen vid sista delen."""
 import hashlib
 import json
 from pathlib import Path
@@ -6,14 +6,14 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-NAMN = '507_provkrav_per_del.sql'
+NAMN = '509_provkrav_per_del.sql'
 UPP = ROOT / 'supabase/migrations' / NAMN
 NER = ROOT / 'supabase/rollback' / NAMN
 MIG = UPP.read_text(encoding='utf-8')
 ATER = NER.read_text(encoding='utf-8')
 
 
-class Migration507(unittest.TestCase):
+class Migration509(unittest.TestCase):
     def test_samma_byten_och_summor_i_bada_riktningarna(self):
         fore, = re.findall(r"md5\(def\) <> '(\w{32})'", MIG)
         efter, = re.findall(r"md5\(pg_get_functiondef\(fn\)\) <> '(\w{32})'", MIG)
@@ -39,14 +39,14 @@ class Migration507(unittest.TestCase):
             self.assertIn(f'drop function if exists public.{namn}(', ATER)
 
     def test_registrerad_med_ratt_summor_och_provad_i_kedjan(self):
-        res = json.loads((ROOT / 'docs/zeus/reservationer/migrationer/507.json').read_text(encoding='utf-8'))
-        self.assertEqual((res['nummer'], res['agare']), (507, 'claude'))
-        vantar = ROOT / 'supabase/migrations/vantar/507.json'
+        res = json.loads((ROOT / 'docs/zeus/reservationer/migrationer/509.json').read_text(encoding='utf-8'))
+        self.assertEqual((res['nummer'], res['agare']), (509, 'claude'))
+        vantar = ROOT / 'supabase/migrations/vantar/509.json'
         if vantar.exists():
             text = json.loads(vantar.read_text(encoding='utf-8'))['driftordning']
             for fil in (UPP, NER):
                 self.assertIn(hashlib.sha256(fil.read_bytes()).hexdigest(), text)
-        self.assertIn('provkrav_per_del_507.sql', (ROOT / 'tests/db/flodesprov_437.sh').read_text(encoding='utf-8'))
+        self.assertIn('provkrav_per_del_509.sql', (ROOT / 'tests/db/flodesprov_437.sh').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

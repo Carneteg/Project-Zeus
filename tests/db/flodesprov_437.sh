@@ -128,24 +128,24 @@ inst "$DB" "$M502" '502 gick inte att installera igen'
 test "$(svit "$DB" zeus_selftest_betalningskrav_502)" = 21/21 || fel '502 efter ominstallation'
 echo '502 OK: analysord, köpkrav, övriga prov och återställning'
 
-# 507: varje dels egna krav på delens sidor, hela planen vid sista delen. Bygger på 502.
-M507="$REPO/supabase/migrations/507_provkrav_per_del.sql"
-A507="$REPO/supabase/rollback/507_provkrav_per_del.sql"
-schema "$DB" >"$TMP/fore507.sql"
-inst "$DB" "$M507" '507 gick inte att installera'
-$Q -d "$DB" -f "$DIR/provkrav_per_del_507.sql" || fel '507 provkrav'
-$Q -d "$DB" -f "$DIR/bevarandekrav_445.sql" || fel '445 efter 507'
-$Q -d "$DB" -f "$DIR/betalningskrav_502.sql" || fel '502 efter 507'
-for s in zeus_selftest_g0_kedja_400:5/5 zeus_selftest_flodesprov_437:7/7 zeus_selftest_bevarandekrav_445:4/4 zeus_selftest_betalningskrav_502:21/21 zeus_selftest_provkrav_per_del_507:7/7; do
+# 509: varje dels egna krav på delens sidor, hela planen vid sista delen. Bygger på 502.
+M509="$REPO/supabase/migrations/509_provkrav_per_del.sql"
+A509="$REPO/supabase/rollback/509_provkrav_per_del.sql"
+schema "$DB" >"$TMP/fore509.sql"
+inst "$DB" "$M509" '509 gick inte att installera'
+$Q -d "$DB" -f "$DIR/provkrav_per_del_509.sql" || fel '509 provkrav'
+$Q -d "$DB" -f "$DIR/bevarandekrav_445.sql" || fel '445 efter 509'
+$Q -d "$DB" -f "$DIR/betalningskrav_502.sql" || fel '502 efter 509'
+for s in zeus_selftest_g0_kedja_400:5/5 zeus_selftest_flodesprov_437:7/7 zeus_selftest_bevarandekrav_445:4/4 zeus_selftest_betalningskrav_502:21/21 zeus_selftest_provkrav_per_del_509:7/7; do
   r=$(svit "$DB" "${s%:*}")
-  test "$r" = "${s#*:}" || fel "507: $s gav $r"
+  test "$r" = "${s#*:}" || fel "509: $s gav $r"
 done
-if $Q -1 -d "$DB" -f "$M507" >"$TMP/igen507" 2>&1; then fel '507: en andra installation gick igenom'; fi
-if $Q -1 -d "$DB" -f "$A502" >"$TMP/ater502" 2>&1; then fel '507: 502 gick att återställa före 507'; fi
-inst "$DB" "$A507" '507 gick inte att återställa'
-inst "$DB" "$A507" '507 gick inte att återställa igen'
-schema "$DB" >"$TMP/efter507.sql"
-diff -q "$TMP/fore507.sql" "$TMP/efter507.sql" || fel '507 ändrade schemat efter återställning'
-inst "$DB" "$M507" '507 gick inte att installera igen'
-test "$(svit "$DB" zeus_selftest_provkrav_per_del_507)" = 7/7 || fel '507 efter ominstallation'
-echo '507 OK: egna krav per del, hela planen vid sista delen, tidigare prov och återställning'
+if $Q -1 -d "$DB" -f "$M509" >"$TMP/igen509" 2>&1; then fel '509: en andra installation gick igenom'; fi
+if $Q -1 -d "$DB" -f "$A502" >"$TMP/ater502" 2>&1; then fel '509: 502 gick att återställa före 509'; fi
+inst "$DB" "$A509" '509 gick inte att återställa'
+inst "$DB" "$A509" '509 gick inte att återställa igen'
+schema "$DB" >"$TMP/efter509.sql"
+diff -q "$TMP/fore509.sql" "$TMP/efter509.sql" || fel '509 ändrade schemat efter återställning'
+inst "$DB" "$M509" '509 gick inte att installera igen'
+test "$(svit "$DB" zeus_selftest_provkrav_per_del_509)" = 7/7 || fel '509 efter ominstallation'
+echo '509 OK: egna krav per del, hela planen vid sista delen, tidigare prov och återställning'

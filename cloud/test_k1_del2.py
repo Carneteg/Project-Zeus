@@ -185,7 +185,7 @@ class NyaFel(unittest.TestCase):
         self.assertEqual(fel(egen, lankar={egen: 'a'}), [])  # ägarens lista gäller som förut
 
     def test_prisraden_godtas_bara_nar_den_ar_det_sparade_priset(self):
-        # 507: priset måste synas för ett intäktsprojekt, men raden kan inte stå i ägarens löfteslista i förväg.
+        # 509: priset måste synas för ett intäktsprojekt, men raden kan inte stå i ägarens löfteslista i förväg.
         from scripts import publiceringsgrind as k1
         bas = 'https://zeus-x.vercel.app'
 

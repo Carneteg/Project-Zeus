@@ -2229,8 +2229,8 @@ class Sidfakta400(unittest.TestCase):
         self.assertIsNone(res['orsak'])
 
 
-class Undersidor507(unittest.TestCase):
-    """507: formulär, betalning och inloggning får finnas på undersidan som kravet gäller (Elpriskollen PR 34)."""
+class Undersidor509(unittest.TestCase):
+    """509: formulär, betalning och inloggning får finnas på undersidan som kravet gäller (Elpriskollen PR 34)."""
     KNAPP = b'<html><body><p>Pro</p><a href="https://buy.stripe.com/test_x">Best\xc3\xa4ll</a></body></html>'
     TOM = b'<html><body><p>Inget h\xc3\xa4r</p></body></html>'
 
@@ -2258,7 +2258,7 @@ class Undersidor507(unittest.TestCase):
 
     def test_saknad_knapp_stoppas(self):
         self.assertEqual(self.prov({}, self.betalning('/pro'))['betalning'], 0)
-        # Knappen finns på en sida som kravet inte gäller, eller kravet har inga sidor (en databas utan 507).
+        # Knappen finns på en sida som kravet inte gäller, eller kravet har inga sidor (en databas utan 509).
         self.assertEqual(self.prov({'/annan': self.KNAPP}, self.betalning('/pro'))['betalning'], 0)
         self.assertEqual(self.prov({'/pro': self.KNAPP}, [{'typ': 'betalning'}])['betalning'], 0)
         self.assertEqual(len(self.oppnade), 1)
