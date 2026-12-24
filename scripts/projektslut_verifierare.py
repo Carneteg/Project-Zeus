@@ -21,7 +21,7 @@ from cloud.production_release import ProductionObservation, ProductionReleaseObs
 from cloud.sandlada import remove_container
 from scripts.elpriskollen_helhetsprov import _now
 from scripts.projekt_releaseobservation import publiceringsprov
-from scripts.publiceringsgrind import egna_betallankar
+from scripts.publiceringsgrind import egna_erbjudanden
 
 GET = "zeus_projektslut_hamta_392"
 WAKE_RECEIVER = "zeus_besok_prov_ateruppta_393"
@@ -219,7 +219,7 @@ def main(argv=None):
                 krav = client.rpc('zeus_projektslut_krav_466', {'p_projekt': args.projekt}).execute().data
                 if not isinstance(krav, dict) or krav.get('projekt') != args.projekt:
                     raise ValueError('Projektklass saknas')
-                krav = krav | {'egna_betallankar': egna_betallankar(client, args.projekt)}
+                krav = krav | egna_erbjudanden(client, args.projekt)
                 return execute(case, checkout, team, renew, profile=args.profile, projektkrav=krav)
             result = once(args.projekt, args.checkout, args.team_id,
                           lambda name, data: client.rpc(name, data).execute().data,
