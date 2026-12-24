@@ -8,7 +8,7 @@ För ordinarie Zeus-drivna affärsprojekt arbetar Zeus och projektledarna enligt
 
 Tobias 2026-12-16 i OM-sessionen, efter förslaget "Granskaren mergar. I Zeus mergar Codex eller Kodgranskaren …" och svaret "Vi kör på 1.". Han skrev också: "Jag tycker överlag att du kan tillåta codex och claude att merga dem istället för att jag gör det".
 
-1. **Den part som granskat PR:en mergar.** I Zeus är det Kodgranskaren eller Codex när Codex är granskare, och Claude när Claude är granskare. Den part som byggt PR:en mergar aldrig sin egen PR.
+1. **Den part som granskat PR:en mergar.** I Zeus är det Kodgranskaren eller Codex när Codex är granskare, och Claude när Claude är granskare. Den part som byggt PR:en mergar aldrig sin egen PR, utom Claude, som får merga tekniska ändringar efter GODKÄNN från en fristående granskare och gröna prov (Tobias 2026-12-24, ägarprotokollet i Zeus-private). Villkoren i punkt 2 och det som ligger hos Tobias i punkt 4 gäller även då.
 2. **Villkor för merge** (alla ska vara uppfyllda):
    - GODKÄNN på exakt den head som mergas
    - grön obligatorisk CI mot aktuell main. Om main har ändrats sedan kedjan kördes används `gh pr update-branch`, och granskaren bekräftar att merge-commiten bara innehåller main
