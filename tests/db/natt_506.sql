@@ -124,6 +124,50 @@ begin
 end $$;
 drop trigger zzz_prov506 on zeus_utredning;
 
+-- 4b. En ägarfråga som inte går att ställa och en sammanfattning som inte går att skapa stoppar inte resten av svepet.
+create function pg_temp.fallfraga506() returns trigger language plpgsql as $f$
+begin
+  if new.bunt = 'utredning269:' || (select id from pg_temp.f506 where namn = 'fraga_trasig') then raise exception 'prov 506: trasig fråga'; end if;
+  return new;
+end $f$;
+create function pg_temp.fallsumma506() returns trigger language plpgsql as $f$
+begin
+  if new.kalla = 'arende_sammanfattning' then raise exception 'prov 506: trasig sammanfattning'; end if;
+  return new;
+end $f$;
+create trigger aaa_prov506 before insert on zeus_agarbeslut for each row execute function pg_temp.fallfraga506();
+create trigger aaa_prov506 before insert on zeus_arende for each row execute function pg_temp.fallsumma506();
+do $$
+declare a uuid; t uuid; n int; i int; v jsonb; v_namn text; ws uuid := (select id from zeus_workspaces where slug = 'zeus');
+begin
+  delete from zeus_arende where kalla = 'arende_sammanfattning';
+  foreach v_namn in array array['fraga_trasig', 'fraga_hel', 'sist'] loop
+    insert into zeus_arende (klass, kalla, signatur, rubrik, beskrivning, nasta_atgard, ansvarig, status, skapad_at)
+    values ('incident', 'stoppvakt', 'prov506:' || v_namn, 'Prov 506', 'Prov 506: en rad.',
+            case v_namn when 'sist' then 'Utred.' else 'Behöver ägaren (261, nyckel): prov' end,
+            case v_namn when 'sist' then 'claude' else 'agaren' end, case v_namn when 'sist' then 'pagar' else 'oppen' end,
+            now() - case v_namn when 'fraga_trasig' then interval '60 days' else interval '59 days' end) returning id into a;
+    insert into f506 values (v_namn, a);
+  end loop;
+  insert into agent_tasks (goal, workspace_id, status, result)
+  values ('Prov 506: utred', ws, 'completed', 'Prov. ÅTGÄRD: VÄNTA ORSAK: TEKNISK') returning id into t;
+  insert into zeus_utredning (arende_id, forsok, task_id, leverantor, modell, tak_sek) values (a, 1, t, 'openai', 'prov', 1);
+  for i in 1 .. 2 loop v := zeus_utredning_svep(); end loop;
+  if exists (select 1 from zeus_agarbeslut b join f506 f on b.bunt = 'utredning269:' || f.id where f.namn = 'fraga_trasig')
+     or not exists (select 1 from zeus_agarbeslut b join f506 f on b.bunt = 'utredning269:' || f.id where f.namn = 'fraga_hel') then
+    raise exception '506: den hela ägarfrågan ställdes inte bredvid den trasiga';
+  end if;
+  if not exists (select 1 from zeus_utredning u join f506 f on f.id = u.arende_id where f.namn = 'sist' and u.avslutad_at is not null) then
+    raise exception '506: en trasig sammanfattning rullade tillbaka svepet';
+  end if;
+  select count(*) into n from agent_events e where e.event_type = 'utredning_261_fel'
+    and ((e.data ->> 'fel' = 'prov 506: trasig fråga' and e.data ->> 'rad' = (select id::text from f506 where namn = 'fraga_trasig'))
+         or (e.data ->> 'fel' = 'prov 506: trasig sammanfattning' and e.data ->> 'del' = 'svep_sammanfattning'));
+  if n <> 2 then raise exception '506: väntade två loggrader för frågan och sammanfattningen, fick %', n; end if;
+end $$;
+drop trigger aaa_prov506 on zeus_agarbeslut;
+drop trigger aaa_prov506 on zeus_arende;
+
 -- 5. En plan utan läskvitto nekas fortfarande utanför ett självtest (383).
 do $$
 declare p uuid; ide uuid; t uuid; ws uuid := (select id from zeus_workspaces where slug = 'zeus');

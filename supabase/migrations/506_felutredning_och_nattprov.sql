@@ -5,8 +5,9 @@
 --
 -- 506 gör, med exakta textbyten och md5-kontroll före och efter:
 -- 1. Avslutet av en utredning rensar texten och lämnar en överlämning öppen; bara 476:s kontrollerbara bevis stänger den.
--- 2. Svepet: varje steg och varje rad har ett eget försök. Felet loggas en gång per rad och dygn (zeus_utredning_fel_506).
--- 3. Planeringen (230): ett projekt som saknar ett godkänt förslag efter ägarens svar (466) spärrar inte längre yngre projekt.
+-- 2. Svepet: varje steg, rad och ägarfråga (269) och dagens sammanfattning har ett eget försök. Felet loggas en gång per rad och dygn (zeus_utredning_fel_506).
+-- 3. Planeringen (230): ett projekt som saknar ett godkänt förslag efter ägarens svar (466) spärrar inte längre yngre projekt. Ett anrop
+--    lägger högst ett uppdrag, men kan ställa 466:s fråga för flera projekt i stället för ett per anrop.
 -- 4. Kostnadsposterna får 488:s externa AI-anrop, som budgetens summa redan räknar.
 -- 5. Läskvittot (383) godtar ett självtests eget projekt i samma transaktion, med 466:s undantag. Riktiga planer prövas
 --    som förut, och 506:s självtest prövar att en plan utan läskvitto nekas.
@@ -103,8 +104,8 @@ declare
   i int;
 begin
   for r in select * from (values
-      ('zeus_utredning_svep()', 'd7298efd14a28bcf05c920fc91d3e922', 'ea2479f053a80e3f521ee3085001d609',
-       array[1, 1, 1, 1],
+      ('zeus_utredning_svep()', 'd7298efd14a28bcf05c920fc91d3e922', 'c6df7285d98129f9f6da011922b05cbd',
+       array[1, 1, 1, 1, 1],
        array[$a506$  perform zeus_leveranssvep_475();
   perform zeus_utredning_agarfraga_svep_269();
 $a506$,
@@ -131,6 +132,28 @@ $a506$,
                        (select a.utfall from zeus_arende a join zeus_utredning_hall h on h.arende_id = a.id where h.id = r.id)) ->> 'kvar')::boolean, false) then
       v_slappta := v_slappta + 1;
     end if;
+$a506$,
+        $a506$  for r in select id from zeus_arende where kalla = 'arende_sammanfattning' and status in ('oppen', 'pagar')
+                                         and signatur <> 'sammanfattning:' || v_dag loop
+    update zeus_arende set status = 'stangd', stangd_at = now(), uppdaterad_at = now(), utfall = 'Ersatt av en nyare dag (261).'
+     where id = r.id;
+  end loop;
+  if not exists (select 1 from zeus_arende where kalla = 'arende_sammanfattning' and signatur = 'sammanfattning:' || v_dag) then
+    select count(*), string_agg('- ' || left(a.rubrik, 120) || ' (' || a.klass || ', ' || a.kalla || ', ' || a.status
+                                || case when a.ansvarig = 'agaren' then ', behöver ägaren' else '' end
+                                || coalesce(': ' || left(a.utfall, 160), '') || ')', E'\n' order by a.skapad_at)
+      into v_antal, v_text
+      from zeus_arende a
+     where a.status in ('oppen', 'pagar') and a.klass <> 'info' and a.skapad_at < now() - make_interval(hours => v_timmar);
+    if v_antal > 0 then
+      v_sammanf := zeus_arende_oppna(jsonb_build_object(
+        'klass', 'info', 'kalla', 'arende_sammanfattning', 'signatur', 'sammanfattning:' || v_dag, 'ansvarig', 'zeus',
+        'rubrik', left('Ärenden som står öppna: ' || v_antal || ' (' || v_dag || ')', 200),
+        'beskrivning', left('Sammanfattning (261) av öppna tekniska ärenden äldre än ' || v_timmar || ' timmar. Zeus utreder dem '
+                            || 'själv; de som behöver ägaren är märkta. Ingen fråga per ärende.' || E'\n' || coalesce(v_text, ''), 4000),
+        'nasta_atgard', 'Information till ägaren; inget att svara på.'));
+    end if;
+  end if;
 $a506$],
        array[$b506$  -- 506: ett fel i ett steg eller för en rad rullar bara tillbaka det steget eller den raden, som 340 gjorde för nya
   -- utredningar. Felet loggas högst en gång per rad och dygn och prövas igen i nästa svep.
@@ -184,6 +207,46 @@ $b506$,
     exception when others then
       v_felade := v_felade + 1;
       perform zeus_utredning_fel_506('svep_slapp', r.id, sqlstate, sqlerrm);
+    end;
+$b506$,
+        $b506$  begin  -- 506
+    for r in select id from zeus_arende where kalla = 'arende_sammanfattning' and status in ('oppen', 'pagar')
+                                           and signatur <> 'sammanfattning:' || v_dag loop
+      update zeus_arende set status = 'stangd', stangd_at = now(), uppdaterad_at = now(), utfall = 'Ersatt av en nyare dag (261).'
+       where id = r.id;
+    end loop;
+    if not exists (select 1 from zeus_arende where kalla = 'arende_sammanfattning' and signatur = 'sammanfattning:' || v_dag) then
+      select count(*), string_agg('- ' || left(a.rubrik, 120) || ' (' || a.klass || ', ' || a.kalla || ', ' || a.status
+                                  || case when a.ansvarig = 'agaren' then ', behöver ägaren' else '' end
+                                  || coalesce(': ' || left(a.utfall, 160), '') || ')', E'\n' order by a.skapad_at)
+        into v_antal, v_text
+        from zeus_arende a
+       where a.status in ('oppen', 'pagar') and a.klass <> 'info' and a.skapad_at < now() - make_interval(hours => v_timmar);
+      if v_antal > 0 then
+        v_sammanf := zeus_arende_oppna(jsonb_build_object(
+          'klass', 'info', 'kalla', 'arende_sammanfattning', 'signatur', 'sammanfattning:' || v_dag, 'ansvarig', 'zeus',
+          'rubrik', left('Ärenden som står öppna: ' || v_antal || ' (' || v_dag || ')', 200),
+          'beskrivning', left('Sammanfattning (261) av öppna tekniska ärenden äldre än ' || v_timmar || ' timmar. Zeus utreder dem '
+                              || 'själv; de som behöver ägaren är märkta. Ingen fråga per ärende.' || E'\n' || coalesce(v_text, ''), 4000),
+          'nasta_atgard', 'Information till ägaren; inget att svara på.'));
+      end if;
+    end if;
+  exception when others then
+    v_felade := v_felade + 1;
+    v_sammanf := null;
+    perform zeus_utredning_fel_506('svep_sammanfattning', null, sqlstate, sqlerrm);
+  end;
+$b506$]),
+      ('zeus_utredning_agarfraga_svep_269()', '45ecd1b4c4ade248f83d5e953da84037', '8853121886584ff82707e0e25e8c2fa8',
+       array[1],
+       array[$a506$    v_id := zeus_utredning_agarfraga_269(r.id);
+    if v_id is not null then n := n+1; end if;
+$a506$],
+       array[$b506$    begin  -- 506: en rad som inte går att fråga om stoppar inte de andra
+      v_id := zeus_utredning_agarfraga_269(r.id);
+      if v_id is not null then n := n+1; end if;
+    exception when others then
+      perform zeus_utredning_fel_506('svep_agarfraga', r.id, sqlstate, sqlerrm);
     end;
 $b506$]),
       ('zeus_utredning_avsluta(uuid,text,text,text,text)', '48fb09f0fe66e542af12f586496951d1', '76d6034bc030b7ffb8d8430d6836312c',
@@ -341,7 +404,7 @@ declare
   v_test text[] := array[
     '1. svaret på en utredd överlämning med @ och KÖR_IGEN sparas: texten rensas och överlämningen står öppen',
     '2. en vanlig utredning i samma svep avslutas som förut',
-    '3. svepet provar varje steg och rad för sig och loggar felet en gång per dygn',
+    '3. svepet har ett eget försök per steg och rad, och ett fel loggas en gång per dygn',
     '4. en plan utan läskvitto nekas fortfarande (383)',
     '5. ett projekt där inget uppdrag kan läggas spärrar inte planeringen av nästa projekt',
     '6. 488:s anrop finns bland kostnadsposterna och ingen API-roll kör 506:s interna funktioner'];
@@ -386,7 +449,7 @@ begin
       fel[2] := coalesce(fel[2], sqlerrm);
     end;
 
-    -- 3: fyra egna steg utöver 340:s, och loggen är dygnsbegränsad. Beteendet vid fel provas i tests/db/natt_506.sql.
+    -- 3: sex egna försök i svepet utöver 340:s och ett per ägarfråga, och loggen är dygnsbegränsad. Beteendet vid fel provas i tests/db/natt_506.sql.
     s := pg_get_functiondef('public.zeus_utredning_svep()'::regprocedure);
     f := gen_random_uuid();
     perform zeus_utredning_fel_506('prov_506', f, 'XX000', 'prov');
@@ -394,7 +457,8 @@ begin
     perform zeus_utredning_fel_506('prov_506', null, 'XX000', 'prov');
     perform zeus_utredning_fel_506('prov_506', null, 'XX000', 'prov');
     select count(*) into n from agent_events e where e.event_type = 'utredning_261_fel' and e.data ->> 'del' = 'prov_506';
-    if n <> 2 or cardinality(string_to_array(s, 'perform zeus_utredning_fel_506(')) <> 6 then
+    if n <> 2 or cardinality(string_to_array(s, 'perform zeus_utredning_fel_506(')) <> 7
+       or pg_get_functiondef('public.zeus_utredning_agarfraga_svep_269()'::regprocedure) not like '%zeus_utredning_fel_506(''svep_agarfraga'', r.id,%' then
       fel[3] := n || ' loggrader';
     end if;
 

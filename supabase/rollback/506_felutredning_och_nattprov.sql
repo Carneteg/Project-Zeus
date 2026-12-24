@@ -2699,7 +2699,32 @@ begin
   return jsonb_build_object('utredning', u.id, 'arende', a.id, 'status', p_status, 'atgard', v_atgard, 'orsak', v_orsak) || v_res;
 end $function$
 $kalla506$),
-      ('zeus_utredning_svep()', 'ea2479f053a80e3f521ee3085001d609', 'd7298efd14a28bcf05c920fc91d3e922', $kalla506$CREATE OR REPLACE FUNCTION public.zeus_utredning_svep()
+      ('zeus_utredning_agarfraga_svep_269()', '8853121886584ff82707e0e25e8c2fa8', '45ecd1b4c4ade248f83d5e953da84037', $kalla506$CREATE OR REPLACE FUNCTION public.zeus_utredning_agarfraga_svep_269()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare r record; n int := 0; v_id uuid;
+  v_max int := least(greatest(coalesce((zeus_installning('utredning.max_forsok') #>> '{}')::int,2),0),3);
+begin
+  for r in select a.id from zeus_arende a where a.status='oppen' and a.klass<>'info'
+    and (a.ansvarig='agaren' or (v_max>0 and
+      (select count(*) from zeus_utredning u where u.arende_id=a.id and u.status='misslyckad') >=
+        v_max))
+    and not exists(select 1 from zeus_agarbeslut b where b.bunt='utredning269:' || a.id)
+    and not exists(select 1 from zeus_utredning u where u.arende_id=a.id and u.status='pagar')
+    and not exists(select 1 from zeus_sjalvandring s join zeus_agarbeslut b on b.id::text=s.bevis->>'fraga'
+      where s.vad='utredning' and s.nyckel='riktning:' || a.id)
+    order by a.skapad_at limit 50
+  loop
+    v_id := zeus_utredning_agarfraga_269(r.id);
+    if v_id is not null then n := n+1; end if;
+  end loop;
+  return n;
+end $function$
+$kalla506$),
+      ('zeus_utredning_svep()', 'c6df7285d98129f9f6da011922b05cbd', 'd7298efd14a28bcf05c920fc91d3e922', $kalla506$CREATE OR REPLACE FUNCTION public.zeus_utredning_svep()
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
