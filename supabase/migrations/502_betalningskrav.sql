@@ -13,10 +13,10 @@ begin
      -- Utanför analysfallen är utfallet identiskt med 400/445.
      or (v_alla ~* '\mbetalning(?=s(?:vilja(?:n)?|kostnad(?:en|er(?:na)?)?)s?\M)' and exists (
        select 1 from regexp_split_to_table(v_alla, E'\n') r(rad)
-       where rad ~* '\mbetal(?!nings(?:vilja(?:n)?|kostnad(?:en|er(?:na)?)?)s?\M)|\mköp(?:a|er|länk|flöde)|\mbeställ|\mswish\M'
+       where rad ~* 'betal(?!nings(?:vilja(?:n)?|kostnad(?:en|er(?:na)?)?)s?\M)|köp|beställ|kassa|swish|klarna|paypal|varukorg|prenumerera|\mhandla\M'
          and rad !~* '^(?:(?:prototyp(?:en)?(?: har)? |sidan har )?(?:ingen|inga|inget|utan)(?: att)?[[:blank:]]+(?:(?:betal[-]?(?:länk|knapp|flöde|sida|funktion)|kassafunktion)(?:en|et|ar(?:na)?)?(?:[[:blank:]]+och[[:blank:]]+kassafunktion)?(?:[[:blank:]]+(?:i testet|finns|ska byggas))?|ta[[:blank:]]+(?:emot[[:blank:]]+)?betalt(?:[[:blank:]]+av besökaren)?)|betal[-]?(?:länk|knapp|flöde|sida|funktion)(?:en|et)?[[:blank:]]+ingår inte|(?:(?:vi[[:blank:]]+)?ska inte|(?:prova|testet görs) utan att)[[:blank:]]+ta[[:blank:]]+(?:emot[[:blank:]]+)?betalt(?:[[:blank:]]+av besökaren)?|betalningsvilja är inte verifierad och inget betalflöde finns)$'
      )) then$b$);
-  if md5(pg_get_functiondef(fn)) <> '3dd93682d16c11d3816caa806e2a50c4' then
+  if md5(pg_get_functiondef(fn)) <> '1e8e55bc9a5d678e89c7d520b9905663' then
     raise exception '502 fick inte den förväntade definitionen';
   end if;
 end $install$;
@@ -88,7 +88,35 @@ language sql stable set search_path = public, pg_temp as $test$
     ('Mät betalningsviljan. Testet görs utan att ta betalt av besökaren', true, false),
     ('Ingen betallänk, men bygg en betalknapp. Mät betalningsvilja.', true, true),
     ('Mät betalningsvilja. Ingen betallänk. Ta betalt med Swish.', true, true),
-    ('Betalningskostnad. Ska kunna betala.', true, true)
+    ('Betalningskostnad. Ska kunna betala.', true, true),
+    ('Testa betalningsviljan på 49 kr med kortbetalning', true, true),
+    ('Testa betalningsviljan med en Swishbetalning', true, true),
+    ('Testa betalningsviljan med en engångsbetalning', true, true),
+    ('Testa betalningsviljan med förskottsbetalning', true, true),
+    ('Testa betalningsviljan. Fakturabetalning ska kunna väljas', true, true),
+    ('Testa betalningsviljan. Köpet på 49 kr ska gå att slutföra', true, true),
+    ('Testa betalningsviljan. Besökaren kan slutföra köpet', true, true),
+    ('Testa betalningsviljan med en köpsida', true, true),
+    ('Testa betalningsviljan med en köpfunktion', true, true),
+    ('Testa betalningsviljan med ett köpformulär', true, true),
+    ('Testa betalningsviljan: besökaren har köpt för 49 kr', true, true),
+    ('Testa betalningsviljan med ett testköp på 49 kr', true, true),
+    ('Testa betalningsviljan med ett provköp på 49 kr', true, true),
+    ('Testa betalningsviljan. Kassan visar 49 kr', true, true),
+    ('Testa betalningsviljan med ett kassaflöde', true, true),
+    ('Testa betalningsviljan med en kassasida', true, true),
+    ('Visa betalningskostnaden i kassan', true, true),
+    ('Testa betalningsviljan med en swishknapp', true, true),
+    ('Testa betalningsviljan. Besökaren kan swisha', true, true),
+    ('Testa betalningsviljan med Klarna', true, true),
+    ('Testa betalningsviljan med PayPal', true, true),
+    ('Testa betalningsviljan med en varukorg', true, true),
+    ('Testa betalningsviljan: besökaren kan förhandsbeställa', true, true),
+    ('Testa betalningsviljan: besökaren kan prenumerera', true, true),
+    ('Testa betalningsviljan: besökaren ska kunna handla för 49 kr', true, true),
+    ('Redovisa betalningskostnaderna. Kortbetalningen ska fungera.', true, true),
+    ('Mät betalningsviljan. Testköpet ska gå att slutföra.', true, true),
+    ('Mät betalningsviljan med en kassavy.', true, true)
   ) t(exempel, fore, efter))
   select exempel, monster is not null and analys is not null and kop is not null and avgransning is not null
       and (ord ~* $main$(\mbetalning|\mbetala\M|\mkassa\M|till kassan|checkout|\mköp\M|köpknapp|\mbeställ\M|förbeställ|stripe)$main$) = fore
