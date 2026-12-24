@@ -1533,13 +1533,6 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Supabase-verktygets kostnadsfråga vid `create_branch` når inte ägaren i en projekttråd. Be ägaren skapa grenen i
   Supabase själv; prov och borttagning går därefter utan frågor.
 
-<<<<<<< HEAD
-### 2026-12-24 — Sätt en larmgräns efter uppmätt takt, inte efter schemat
-
-- GitHub kör schemalagda arbetsflöden när det finns plats. Ett schema på två körningar i timmen gav fyra per dygn och
-  luckor på upp till tio timmar. En larmgräns på två timmar larmade därför varje dag, och ingen läste larmet längre.
-  Mät luckorna i drift innan gränsen sätts, och sätt den över den största normala luckan.
-=======
 ### 2026-12-24: 509, leveranskvittots krav per del (#1760)
 - Ett prov av en levererad del ska ha delens egna krav och sidor. Krav ur hela planen underkänner rätt byggda delar.
 - Ett kvitto bedöms på sparade fakta. En rättad regel ändrar inte äldre kvitton, och svepet
@@ -1549,4 +1542,9 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   `zeus_leveranskvitto_innehall_400` i en SELECT.
 - Två migrationer som väntar på drift-ja samtidigt läggs i en gemensam DRIFT_JA-PR. Två PR:er krockar på samma rader
   och kräver två godkännanden av ägaren.
->>>>>>> origin/main
+
+### 2026-12-24 — Sätt en larmgräns efter uppmätt takt, inte efter schemat
+
+- GitHub kör schemalagda arbetsflöden när det finns plats. Ett schema på två körningar i timmen gav fyra per dygn och
+  luckor på upp till tio timmar. En larmgräns på två timmar larmade därför varje dag, och ingen läste larmet längre.
+  Mät luckorna i drift innan gränsen sätts, och sätt den över den största normala luckan.
