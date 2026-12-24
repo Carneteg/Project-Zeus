@@ -11,6 +11,6 @@
   "beroenden": "476 i drift. Mergas efter #1731. Delar tests/db/selftest.sh och legacy_pass_probe.py med #1731 och #1746 (olika rader).",
   "kraver_tobias": "Ja till merge (C-listad) och drift-ja bundet till sha256.",
   "gren": "claude/falskt-githublarm-507",
-  "pr": null,
+  "pr": 1759,
   "lage": "Tobias 2026-12-24: ja till steg 1 i åtgärdsplanen, där rättningen av larmet ingår."
 }
