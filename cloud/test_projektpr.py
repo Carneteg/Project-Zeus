@@ -2229,6 +2229,64 @@ class Sidfakta400(unittest.TestCase):
         self.assertIsNone(res['orsak'])
 
 
+class Undersidor507(unittest.TestCase):
+    """507: formulär, betalning och inloggning får finnas på undersidan som kravet gäller (Elpriskollen PR 34)."""
+    KNAPP = b'<html><body><p>Pro</p><a href="https://buy.stripe.com/test_x">Best\xc3\xa4ll</a></body></html>'
+    TOM = b'<html><body><p>Inget h\xc3\xa4r</p></body></html>'
+
+    def prov(self, sidor, krav, status=None):
+        self.oppnade = []
+
+        def run(args, **kw):
+            url = args[3]
+            self.oppnade.append(url)
+            stig = '/' + url[len(ADRESS):].split('?')[0].lstrip('/')
+            if sidor.get(stig) is TimeoutError:
+                raise subprocess.TimeoutExpired(args, 1)
+            return subprocess.CompletedProcess(args, 0, sidor.get(stig, self.TOM), b'')
+        return pp.webblasarprov(Webblasarprovet.URL, run=run, binar='/usr/bin/chrome', krav=krav,
+                                hamta=lambda url: ((status or {}).get(url[len(ADRESS):], 200), b''))
+
+    @staticmethod
+    def betalning(*sidor):
+        return [{'typ': 'sida'}, {'typ': 'betalning', 'sidor': list(sidor)}]
+
+    def test_knapp_pa_ratt_sida_godtas(self):
+        res = self.prov({'/pro': self.KNAPP}, self.betalning('/pro'))
+        self.assertEqual(res['betalning'], 2)  # länken och knappen
+        self.assertEqual(self.oppnade[1:], [ADRESS + '/pro?utm_source=zeus-leveranskvitto'])
+
+    def test_saknad_knapp_stoppas(self):
+        self.assertEqual(self.prov({}, self.betalning('/pro'))['betalning'], 0)
+        # Knappen finns på en sida som kravet inte gäller, eller kravet har inga sidor (en databas utan 507).
+        self.assertEqual(self.prov({'/annan': self.KNAPP}, self.betalning('/pro'))['betalning'], 0)
+        self.assertEqual(self.prov({'/pro': self.KNAPP}, [{'typ': 'betalning'}])['betalning'], 0)
+        self.assertEqual(len(self.oppnade), 1)
+
+    def test_sida_som_inte_svarar_ger_inget(self):
+        for svar in (404, 500, 'annan_vard', None):
+            with self.subTest(svar=svar):
+                res = self.prov({'/pro': self.KNAPP}, self.betalning('/pro'), {'/pro': svar})
+                self.assertEqual((res['betalning'], len(self.oppnade)), (0, 1))
+        res = self.prov({'/pro': TimeoutError}, self.betalning('/pro'))
+        self.assertEqual((res['gick'], res['betalning']), (True, 0))
+
+    def test_startsidan_racker_och_oppnar_inga_undersidor(self):
+        self.assertEqual(self.prov({'/': self.KNAPP}, self.betalning('/pro'))['betalning'], 2)
+        self.assertEqual(len(self.oppnade), 1)
+
+    def test_varje_krav_raknas_bara_pa_sina_egna_sidor(self):
+        res = self.prov({'/pro': self.KNAPP + b'<form></form>'}, [
+            {'typ': 'betalning', 'sidor': ['/pro']}, {'typ': 'formular', 'sidor': ['/kontakt']}])
+        self.assertEqual((res['betalning'], res['formular']), (2, 0))
+
+    def test_bara_vanliga_sidor_och_hogst_fem(self):
+        self.prov({}, self.betalning('https://annan.se/x', '//annan.se', '/api/../x', '/logout', '/avregistrera', 7, '/'))
+        self.assertEqual(len(self.oppnade), 1)
+        self.prov({}, self.betalning(*[f'/s{i}' for i in range(9)]))
+        self.assertEqual(len(self.oppnade), 1 + pp.UNDERSIDOR_MAX)
+
+
 class KvittoDb400(KvittoDb):
     """400: databasen med kraven ur projektets kriterier. ok avgör om innehållsprovet räknas (som
     zeus_leveranskvitto_innehall_400); prov_ok är en lista med ett utfall per prov."""

@@ -386,7 +386,7 @@ def main():
                 # rejected plan proposal may be retried, not the three legacy consumers measured here. It is tested on
                 # 409's production-shaped base (tests/db/kritisk_omforsok_439.sh).
                 continue
-            if number == 502:
+            if number in (502, 507):
                 # Installed and tested with 445 in tests/db/flodesprov_437.sh.
                 continue
             if number in (437, 445):
