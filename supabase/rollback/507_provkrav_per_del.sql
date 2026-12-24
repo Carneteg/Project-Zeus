@@ -6,7 +6,7 @@ declare
   def text := pg_get_functiondef(fn);
   r record;
 begin
-  if md5(def) = '16c0e8b5e0f8e1878653c823270c3ae1' then
+  if md5(def) = '668d5728232aa250f2046086ee183d43' then
     for r in select * from (values
       (1, E'  v_webb jsonb;\nbegin\n', E'  v_webb jsonb;\n  v_del jsonb;\nbegin\n'),
       (2, E'  v_texter := zeus_provkrav_texter_400(o.project_id);\n',
@@ -21,7 +21,16 @@ begin
           || E'                                   then k || jsonb_build_object(''sidor'', v_del -> ''sidor'') else k end order by n), ''[]''::jsonb)\n'
           || E'      into v_krav from jsonb_array_elements(v_krav) with ordinality t(k, n);\n'
           || E'  end if;\n'
-          || E'  v_webb := zeus_webbprov_krav_400(o.klart_nar);\n')) v(nr, fore, efter) order by nr loop
+          || E'  v_webb := zeus_webbprov_krav_400(o.klart_nar);\n'),
+      (5, E'  if jsonb_array_length(v_krav) = 0 and cardinality(v_texter) > 0 then\n',
+          E'  if jsonb_array_length(v_krav) = 0 and cardinality(v_texter) > 0 and v_del ->> ''hela'' = ''true'' then\n'),
+      (6, E'  return jsonb_build_object(''krav'', ''[{"typ": "sida"}]''::jsonb || v_krav,\n'
+          || E'                            ''generiskt'', jsonb_array_length(v_krav) = 0,\n',
+          E'  return jsonb_build_object(''krav'', jsonb_build_array(jsonb_strip_nulls(jsonb_build_object(''typ'', ''sida'', ''sidor'',\n'
+          || E'                              case when jsonb_array_length(v_krav) = 0 and cardinality(v_texter) > 0\n'
+          || E'                                   then nullif(v_del -> ''filsidor'', ''[]''::jsonb) end))) || v_krav,\n'
+          || E'                            ''generiskt'', jsonb_array_length(v_krav) = 0 and cardinality(v_texter) = 0,\n'))
+      v(nr, fore, efter) order by nr desc loop
       def := replace(def, r.efter, r.fore);
     end loop;
     execute def;

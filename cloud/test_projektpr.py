@@ -2280,10 +2280,23 @@ class Undersidor507(unittest.TestCase):
             {'typ': 'betalning', 'sidor': ['/pro']}, {'typ': 'formular', 'sidor': ['/kontakt']}])
         self.assertEqual((res['betalning'], res['formular']), (2, 0))
 
-    def test_bara_vanliga_sidor_och_hogst_fem(self):
-        self.prov({}, self.betalning('https://annan.se/x', '//annan.se', '/api/../x', '/logout', '/avregistrera', 7, '/'))
+    def test_dold_knapp_raknas_inte(self):
+        for dom in (b'<body><p>Pro</p><div hidden>' + self.KNAPP + b'</div></body>', b'<body><p>Pro</p><!--' + self.KNAPP + b'--></body>'):
+            self.assertEqual(self.prov({'/pro': dom}, self.betalning('/pro'))['betalning'], 0)
+
+    def test_textdelens_egna_sidor_ska_svara(self):
+        krav = [{'typ': 'sida', 'sidor': ['/villkor']}]
+        self.assertEqual(self.prov({}, krav)['http_status'], 200)
+        self.assertEqual(self.prov({}, krav, {'/villkor': 404})['http_status'], 404)
+        res = self.prov({}, krav, {'/villkor': 'annan_vard'})
+        self.assertEqual((res['http_status'], res['annan_vard']), (None, True))
+        self.assertEqual(self.prov({}, krav, {'/': 500})['http_status'], 500)  # startsidans fel döljs inte
+
+    def test_bara_vanliga_sidor_och_ett_tak(self):
+        self.prov({}, self.betalning('https://annan.se/x', '//annan.se', '/api/../x', '/logout', '/avregistrera',
+                                     '/checkout', '/betala', 7, '/'))
         self.assertEqual(len(self.oppnade), 1)
-        self.prov({}, self.betalning(*[f'/s{i}' for i in range(9)]))
+        self.prov({}, self.betalning(*[f'/s{i}' for i in range(15)]))
         self.assertEqual(len(self.oppnade), 1 + pp.UNDERSIDOR_MAX)
 
 

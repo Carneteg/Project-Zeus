@@ -19,7 +19,7 @@ class Migration507(unittest.TestCase):
         efter, = re.findall(r"md5\(pg_get_functiondef\(fn\)\) <> '(\w{32})'", MIG)
         self.assertIn(f"md5(def) = '{efter}'", ATER)
         self.assertIn(f"md5(pg_get_functiondef(fn)) <> '{fore}'", ATER)
-        byten = [re.sub(r'\s+', ' ', re.search(r'select \* from \(values(.*?)\) v\(nr, fore, efter\)', s, re.S)[1])
+        byten = [re.sub(r'\s+', ' ', re.search(r'select \* from \(values(.*?)\)\s+v\(nr, fore, efter\)', s, re.S)[1])
                  for s in (MIG, ATER)]
         self.assertEqual(*byten)
 

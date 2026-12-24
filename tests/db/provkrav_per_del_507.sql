@@ -59,6 +59,19 @@ begin
     end if;
   end loop;
 
+  -- Kraven ligger fast under provet: en del som godkänns efter orderns kvitto ändrar dem inte, och den som registreras
+  -- sist prövar hela planen.
+  perform set_config('zeus.leveranskvitto_fn', '1', true);
+  update zeus_byggorder set status = 'godkand', uppdaterad_at = now() - interval '2 hours' where id = o1;
+  update zeus_byggorder set status = 'godkand', uppdaterad_at = now() - interval '30 minutes' where id = o2;
+  insert into zeus_projekt_leveranskvitton(order_id,project_id,nyckel,mergad_sha,vercel_status,adress,created_at) values
+    (o1, projekt, 'lk-0000000000000001', repeat('a',40), 'klar', 'https://zeus-prov.vercel.app', now() - interval '1 hour');
+  if zeus_order_provkrav_400(o1)->'krav' @> '[{"typ":"betalning"}]' then raise exception '507: en senare godkänd del ändrade kraven'; end if;
+  insert into zeus_projekt_leveranskvitton(order_id,project_id,nyckel,mergad_sha,vercel_status,adress,created_at) values
+    (o2, projekt, 'lk-0000000000000002', repeat('b',40), 'klar', 'https://zeus-prov.vercel.app', now());
+  if zeus_order_provkrav_400(o1)->'krav' @> '[{"typ":"betalning"}]' then raise exception '507: ett senare kvitto ändrade kraven'; end if;
+  if zeus_order_provkrav_400(o2) is distinct from krav then raise exception '507: den sist registrerade prövar inte hela planen'; end if;
+
   -- En nyare plan för projektet ändrar inte kraven för en order i en äldre plan.
   update zeus_byggplaner set status = 'ersatt' where id = plan;
   insert into zeus_byggplaner(id,project_id,version,delar,total_sek,sha256,status,motivering)
@@ -70,5 +83,27 @@ begin
   update zeus_byggorder set del_nr = 9 where id = o2;
   krav := zeus_order_provkrav_400(o2);
   if not (krav->'krav' @> '[{"typ":"inloggning"}]') or krav::text like '%sidor%' then raise exception '507 reservvägen: %', krav; end if;
+
+  -- En ren textdel utan egna provbara krav: startsidan och delens egna sidor ska svara, och den är inte "oprovbar".
+  -- Samma texter som hel plan är oprovbara, som före 507.
+  update zeus_projektmandat set acceptanskriterier =
+    '["Besökaren kan beställa ett kort via Stripe", "Sidan går att läsa på en mobil", "Texterna är på svenska"]' where project_id = projekt;
+  delete from zeus_projekt_leveranskvitton where project_id = projekt;
+  update zeus_byggplaner set delar = '[{"nr":1,"mal":"Skriv regler","klart_nar":["Reglerna finns"],"sokvagar":["regler.html","index.html","docs/x.html"]},
+    {"nr":2,"mal":"Skriv om oss","klart_nar":["Texten finns"]}]' where id = plan;
+  update zeus_byggorder set del_nr = 2, status = 'stoppad' where id = o2;
+  krav := zeus_order_provkrav_400(o1);
+  if krav->'krav' is distinct from '[{"typ":"sida","sidor":["/regler"]}]' or krav @> '{"oprovbart":true}' or krav @> '{"generiskt":true}' then
+    raise exception '507 textdelen: %', krav;
+  end if;
+  utfall := zeus_leveranskvitto_innehall_400(krav || jsonb_build_object('gick',true,'version',400,'fakta',grund));
+  if (utfall->>'ok')::boolean is not true then raise exception '507 textdelen underkändes: %', utfall; end if;
+  utfall := zeus_leveranskvitto_innehall_400(krav || jsonb_build_object('gick',true,'version',400,'fakta',grund || '{"http_status":404}'));
+  if (utfall->>'ok')::boolean is not false then raise exception '507 textdelens sida svarade 404: %', utfall; end if;
+  krav := zeus_order_provkrav_400(o2);  -- sista delen: mandatets köp prövas nu
+  if not (krav->'krav' @> '[{"typ":"betalning"}]') then raise exception '507 textplanens sista del: %', krav; end if;
+  update zeus_projektmandat set acceptanskriterier =
+    '["Tjänsten är enkel att förstå", "Sidan går att läsa på en mobil", "Texterna är på svenska"]' where project_id = projekt;
+  if not zeus_order_provkrav_400(o2) @> '{"oprovbart":true}' then raise exception '507: en oprovbar plan släpptes'; end if;
 end $prov$;
 rollback;

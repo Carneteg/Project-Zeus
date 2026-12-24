@@ -436,10 +436,10 @@ RUBRIKER = re.compile(r'(?is)<(title|h1|h2)\b[^>]*>(.*?)</\1\s*>')
 # Projektmallens orörda sida (projektmall/index.html): byggordern har inte ersatt den.
 MALLSIDA = 'Den första byggordern ersätter den här sidan.'
 API_SOKVAG = re.compile(r'^/[A-Za-z0-9._~/-]{0,200}$')
-# 507: undersidorna som ett krav på formulär, betalning eller inloggning gäller (kravets "sidor"). Sidor som gör något
-# redan när de öppnas läses aldrig här.
-UNDERSIDA = re.compile(r'^/(?!.*(?:avregistrera|unsubscribe|logout|delete))[a-z0-9][a-z0-9/_-]{0,99}$')
-UNDERSIDOR_MAX = 5
+# 507: undersidorna som ett krav på formulär, betalning eller inloggning gäller (kravets "sidor"). Samma spärr som K1:
+# ett GET får inte avregistrera, inleda köp, logga ut eller radera.
+UNDERSIDA = re.compile(r'^/(?!.*(?:avregistrera|unsubscribe|checkout|betal|logout|delete))[a-z0-9][a-z0-9/_-]{0,99}$')
+UNDERSIDOR_MAX = 10
 SIDKRAV = ('formular', 'betalning', 'inloggning')
 WEBBPROV_TAL = r'(?<![\w.,])-?\d{1,9}(?:[  ]\d{3})*(?:[.,]\d+)?[  ]?'
 HTTP_S = 15
@@ -655,7 +655,7 @@ def _oppna(url, run, binar):
 def undersidors_fakta(bas, krav, fakta, *, run, binar, hamta):
     """507: antalet formulär, betalknappar och inloggningar på undersidorna som kraven gäller, för de krav som
     startsidan inte uppfyller. En sida som inte svarar 200 på samma värd, eller som webbläsaren inte kan öppna, ger
-    inget. Besöket har bara leveransprovets markör (provtrafik), inte kvittots nyckel."""
+    inget, och en dold knapp räknas inte. Besöket har bara leveransprovets markör (provtrafik), inte kvittots nyckel."""
     kvar = {}
     for k in krav if isinstance(krav, list) else []:
         if isinstance(k, dict) and k.get('typ') in SIDKRAV and not fakta.get(k['typ']):
@@ -673,7 +673,7 @@ def undersidors_fakta(bas, krav, fakta, *, run, binar, hamta):
         if p.returncode != 0:
             continue
         dom = p.stdout.decode('utf-8', 'replace') if isinstance(p.stdout, bytes) else str(p.stdout or '')
-        sidans = sidfakta(dom)
+        sidans = sidfakta(synlig_dom(re.sub(r'(?s)<!--.*?-->', '', dom)))
         funna.update({typ: sidans[typ] for typ in typer if sidans[typ]})
     return funna
 
@@ -709,6 +709,12 @@ def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=htt
                 'orsak': None if fakta['priser'] or krav is not None else 'inga priser på sidan'}
     if krav is not None:
         status, _ = hamta(bas.rstrip('/') + '/')
+        for k in krav if isinstance(krav, list) else []:
+            # 507: en del utan egna provbara krav ger kravet sida delens egna sidor. De ska svara som startsidan.
+            if isinstance(k, dict) and k.get('typ') == 'sida' and isinstance(k.get('sidor'), list):
+                for sida in k['sidor'][:UNDERSIDOR_MAX]:
+                    if status == 200 and isinstance(sida, str) and UNDERSIDA.fullmatch(sida):
+                        status, _ = hamta(bas.rstrip('/') + sida)
         resultat['annan_vard'] = status == 'annan_vard'
         resultat['http_status'] = status if isinstance(status, int) else None
         api = {}
