@@ -424,6 +424,9 @@ def main():
             if number == 495:
                 # 495 needs 494's role source; its dedicated PG16 probe in tests/db/rolltexter_452.sh covers it.
                 continue
+            if number == 505:
+                # 505 needs 494's brief source; its dedicated PG16 probe in tests/db/rolltexter_452.sh covers it.
+                continue
             if number == 494:
                 # 494 needs 493's role source; its dedicated PG16 probe in tests/db/rolltexter_452.sh covers it.
                 continue
