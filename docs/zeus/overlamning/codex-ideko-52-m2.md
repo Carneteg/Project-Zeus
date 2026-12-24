@@ -2,9 +2,10 @@
 
 - Mål: strukturera och återbruka säkra generella tekniska lärdomar med privata, spårbara belägg. M3 kopplar in konsumenter senare.
 - Ägare / reserv: Codex / Claude (ingen parallell byggare).
-- Gren och bas: codex/ideko-52-m2-510 från 380ad21051a223de56ee1e476c03d6bbfb83fb29.
-- Gjort: M1 (456) kontrollerad i drift via #1767; M2:s skrivområde och nummer reserverade.
-- Nästa steg: bygg ny migration, fokuserade negativa och positiva SQL-prov, återställning och oberoende granskning.
-- Hinder: ingen merge medan #1761 eller #1731 kör provkedjan; separat driftbeslut. Ingen ny kostnad beställd.
+- Gren och bas: codex/ideko-52-m2-510 från 380ad21051a223de56ee1e476c03d6bbfb83fb29. Exakt kandidatkvittens lämnas i PR.
+- Gjort: 456 i drift via #1767. 510 ger en tom intern beläggsbank, sluten klassning, fasta råd först efter två oberoende projekt, återkallelse och API-spärr; ingen integration, kostnad eller drift.
+- Prov: tre statiska kontraktprov, skal- och Python-syntax gröna lokalt. PG16-beteende-, rollback- och externa API-prov ännu inte körda här; full CI på exakt head krävs.
+- Nästa steg: fristående granskning och rättning vid fynd; låt #1761 och #1731 avsluta sin provkedja innan 510:s tur. Håll PR som utkast utan klar-for-merge tills granskad. Granskaren mergar, Claude ansvarar för versionsbundet driftflöde.
+- Hinder: lokal PG16 saknas. Ingen betald provgren eller drift-ja beställd. Ingen ny del startas före M2:s kvitto.
 - Senast uppdaterad: 2026-12-24 av Codex.
 - Andel byggorder godkända på första försöket: ej nyavläst; inget påstående om aktuellt tal.

@@ -162,6 +162,47 @@ schema "$DB" >"$TMP/igen456.sql"
 diff -q "$TMP/med456.sql" "$TMP/igen456.sql" || fel '456: olika schema efter ominstallation'
 echo '456 OK: projektisolering, tio sviter, återställning utan global läsning och ominstallation'
 
+# 510: M2 provas utan externa anrop, både på 456:s historiska och sena bas.
+# Kör ingen ny drift eller kostnad. Prova om en andra installation och en
+# återställning med belägg stoppas atomiskt; återställ tom bank två gånger.
+prov510() {
+  db510=$1
+  m510="$REPO/supabase/migrations/510_gemensamma_lardomar.sql"
+  a510="$REPO/supabase/rollback/510_gemensamma_lardomar.sql"
+  schema "$db510" >"$TMP/510fore.sql"
+  inst "$db510" "$m510" '510 installation'
+  test "$(svit "$db510" zeus_selftest_gemensamma_lardomar_510)" = 8/8 || fel '510 självtest'
+  $Q -d "$db510" -f "$DIR/gemensamma_lardomar_510.sql" || fel '510 beteendeprov'
+  test "$(svit "$db510" zeus_selftest_projektlardomar_456)" = 4/4 || fel '510 ändrade M1'
+  schema "$db510" >"$TMP/510med.sql"
+  if $Q -1 -d "$db510" -f "$m510" >"$TMP/510dubbel.log" 2>&1; then
+    fel '510: dubbelinstallation tilläts'
+  fi
+  schema "$db510" >"$TMP/510dubbel.sql"
+  diff -q "$TMP/510med.sql" "$TMP/510dubbel.sql" || fel '510: dubbelinstallation ändrade schema'
+  # En syntetisk intern referens i den kastbara databasen, aldrig driftdata.
+  $Q -d "$db510" -c "insert into public.zeus_lardom_belagg_510(forsok_id,kod) values (9223372036854775807,'ci_verifiering')"
+  if $Q -1 -d "$db510" -f "$a510" >"$TMP/510bevara.log" 2>&1 ||
+     ! grep -q '510: återställning stoppad; privata belägg måste bevaras' "$TMP/510bevara.log"; then
+    cat "$TMP/510bevara.log" >&2; fel '510: återställningen skyddade inte belägg'
+  fi
+  test "$($Q -At -d "$db510" -c 'select count(*) from public.zeus_lardom_belagg_510')" = 1 || fel '510: förlorat belägg'
+  schema "$db510" >"$TMP/510bevara.sql"
+  diff -q "$TMP/510med.sql" "$TMP/510bevara.sql" || fel '510: nekad återställning ändrade schema'
+  $Q -d "$db510" -c 'delete from public.zeus_lardom_belagg_510 where forsok_id=9223372036854775807'
+  inst "$db510" "$a510" '510 återställning'
+  inst "$db510" "$a510" '510 dubbel återställning'
+  schema "$db510" >"$TMP/510ater.sql"
+  diff -q "$TMP/510fore.sql" "$TMP/510ater.sql" || fel '510: återställning av tom bank gav annat schema'
+  inst "$db510" "$m510" '510 ominstallation'
+  test "$(svit "$db510" zeus_selftest_gemensamma_lardomar_510)" = 8/8 || fel '510 ominstallation självtest'
+  schema "$db510" >"$TMP/510igen.sql"
+  diff -q "$TMP/510med.sql" "$TMP/510igen.sql" || fel '510: ominstallation gav annat schema'
+  inst "$db510" "$a510" '510 städa före återstående 456-prov'
+  echo '510 OK: delningsgrind, två projekt, privat belägg, återkallelse, API-spärr, återställning'
+}
+prov510 "$DB"
+
 # 456 har ännu inte installerats i drift där 461, 383 och 496 redan ligger.
 # Bygg en separat driftlik bas i den ordningen; ändra inte 452:s historiska prov.
 sen="${DB}_sen456"; MUT="$MUT $sen"
@@ -248,6 +289,7 @@ test "$(svit "$sen" zeus_selftest_projektlardomar_456)" = 4/4 || fel 'sen 456 sj
 test "$(svit "$sen" zeus_selftest_lage_fraga_496)" = 8/8 || fel '496 efter sen 456'
 senjamfor "$sen"
 $Q -d "$sen" -f "$DIR/projektlardomar_456.sql" || fel 'sen 456: projektisolering'
+prov510 "$sen"
 # Båda rollbackordningarna från samma verifierade installationsläge.
 omv="${DB}_sen456omv"; MUT="$MUT $omv"
 kopia "$sen" "$omv"
