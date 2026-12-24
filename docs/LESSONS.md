@@ -1520,3 +1520,9 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   omkörning ska säga det i texten ("tillfälligt"), och ett fel som inte är det får aldrig råka göra det.
 - Skilj på före och efter att pengar är spenderade. En omkörning före första modellanropet kostar några öre; samma
   fel vid publiceringen hade byggt allt en gång till.
+
+### 2026-12-24 — Sätt en larmgräns efter uppmätt takt, inte efter schemat
+
+- GitHub kör schemalagda arbetsflöden när det finns plats. Ett schema på två körningar i timmen gav fyra per dygn och
+  luckor på upp till tio timmar. En larmgräns på två timmar larmade därför varje dag, och ingen läste larmet längre.
+  Mät luckorna i drift innan gränsen sätts, och sätt den över den största normala luckan.

@@ -138,7 +138,7 @@ def main():
     if not scan_error:
         rpc("action_puls")
     if report["action_larm"]:
-        print("::error::GitHub-vaktens föregående hjärtrad saknas eller är minst två timmar gammal")
+        print("::error::GitHub-vaktens föregående hjärtrad saknas eller är för gammal (gränsen är tolv timmar, 507)")
         failed = True
     if failed:
         raise SystemExit(1)
