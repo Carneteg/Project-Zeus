@@ -11,6 +11,6 @@
   "beroenden": "339, 343, 367, 424 och 501 i drift. Delar tests/db/selftest.sh, x7_lage.py och legacy_pass_probe.py med #1731, #1746 och #1759.",
   "kraver_tobias": "Ja till merge (C-listad) och drift-ja bundet till sha256.",
   "gren": "claude/granskning-stoppar-sakfel",
-  "pr": null,
+  "pr": 1761,
   "lage": "Tobias 2026-12-24: sakfel stoppar merge, efter högst tre rundor avgör han; bevis saknas och process följs upp i ett ärende."
 }
