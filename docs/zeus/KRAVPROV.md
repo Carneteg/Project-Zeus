@@ -4,7 +4,7 @@ Tobias 2026-12-08 17:48, på frågan "Vilka förbättringar ska jag bygga?": "F�
 
 ## Varför (avläst 2026-12-08, main 411e5b4 och G0)
 
-- Produktordrar mergas när CI är grön. Granskningen från en annan familj är bara ett råd (ägarbeslut 2026-11-28, `granskning_rad` i `cloud/projektpr.py`). Under de senaste 15 dagarna har ingen granskning av en produktorder sparats i `zeus_granskningar`.
+- Produktordrar mergas när CI är grön. Granskningen från en annan familj var då bara ett råd (ägarbeslut 2026-11-28). Sedan ägarbeslutet 2026-12-24 stoppar ett sakfel mergen (`granska_typat` i `cloud/projektpr.py`, 508); saknade bevis och process blir ett ärende. Under de senaste 15 dagarna har ingen granskning av en produktorder sparats i `zeus_granskningar`.
 - Testerna som gör CI grön skriver byggaren själv, i samma diff som koden.
 - Av de 5 stoppade ordrarna i Vatten, Elpriskollen och Pant beror 4 på planen: två har ett klart-när som byggaren inte kan uppfylla (en exakt commit-SHA, text som inte går att ta fram) och två planer ersattes. Den femte stoppades av granskningsinfrastrukturen.
 - 400 provar redan den publicerade sidan efter varje merge: text, tal, formulär och API-svar. Det saknas prov av flöden, alltså att en användare kan göra något på sidan och får rätt resultat.

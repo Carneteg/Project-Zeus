@@ -37,8 +37,8 @@ class K1Db(KvittoDb):
             return None
         return super().rpc(name, args)
 
-    def egna_betallankar(self, projekt):
-        return [f'https://buy.stripe.com/{projekt}']
+    def egna_erbjudanden(self, projekt):
+        return {'egna_betallankar': [f'https://buy.stripe.com/{projekt}'], 'egna_priser': ['7']}
 
 
 def resultat(fel):
@@ -184,6 +184,32 @@ class NyaFel(unittest.TestCase):
                 self.assertEqual(fel(lank, egna_betallankar=[lank]), ['länkens ägare'])
         self.assertEqual(fel(egen, lankar={egen: 'a'}), [])  # ägarens lista gäller som förut
 
+    def test_prisraden_godtas_bara_nar_den_ar_det_sparade_priset(self):
+        # 509: priset måste synas för ett intäktsprojekt, men raden kan inte stå i ägarens löfteslista i förväg.
+        from scripts import publiceringsgrind as k1
+        bas = 'https://zeus-x.vercel.app'
+
+        def fel(rad, priser=('7.00', '1249.50'), markt=False, **krav):
+            sida = {'html': '', 'text': 'Rubrik\n' + rad, 'avsandare': 'a', 'epost': False, 'integritet': True,
+                    'meta': ['t', 'd', bas + '/', bas + '/f.png', 'i', bas + '/b.png'], 'h1': 'Rubrik',
+                    'formular': [], 'loften': [('pengar', rad)] if markt else [], 'lankar': []}
+            las = lambda url: (200, b'', {'content-type': 'image/png'})
+            return k1.innehall(sida, {'avsandare': 'a', 'namn': 'x', 'egna_priser': list(priser)} | krav, bas, las)
+
+        for rad in ('7 kr inkl. moms per månad', '7 kr/mån inkl. moms', '7 kr per månad, inklusive moms',
+                    'Pris: 7,00 kr inkl. moms', '1 249,50 kr inkl. moms', '7 SEK inkl moms.'):
+            with self.subTest(rad=rad):
+                self.assertEqual(fel(rad), set())
+                self.assertEqual(fel(rad, markt=True), set())
+                self.assertEqual(fel(rad, priser=()), {'strategi pengar'})
+        for rad in ('8 kr inkl. moms per månad', '7,50 kr inkl. moms', '17 kr inkl. moms', '7 kr',
+                    '7 kr per månad', '7 kr exkl. moms', '7 kr inkl. moms per år', 'Gratis i en månad, sedan 7 kr inkl. moms',
+                    'Du sparar 7 kr inkl. moms', '7 kr inkl. moms per månad, gratis första veckan',
+                    'Från 7 kr inkl. moms', '7 kr inkl. moms 8 kr inkl. moms'):
+            with self.subTest(rad=rad):
+                self.assertEqual(fel(rad), {'strategi pengar'})
+        self.assertEqual(fel('7 kr', loften={'pengar': ['7 kr']}), set())  # ägarens lista gäller som förut
+
     def test_bara_projektets_registrerade_kallank_godtas(self):
         # Elpriskollen (2026-12-22): källans villkor ber om en länk, men K1 fällde den vid projektslutet.
         from scripts import publiceringsgrind as k1
@@ -221,7 +247,7 @@ class NyaFel(unittest.TestCase):
         # Står länken i ägarens lista gäller den regeln, med rätt ägare.
         self.assertEqual(fel(kalla, regler=krav | {'lankar': {kalla: 'annan'}}), {'länkens ägare eller svar'})
 
-    def test_egna_betallankar_lases_bara_for_projektet(self):
+    def test_egna_erbjudanden_lases_bara_for_projektet(self):
         fragor = []
 
         class Fraga:
@@ -240,16 +266,19 @@ class NyaFel(unittest.TestCase):
 
         client = mock.Mock()
         client.table.side_effect = lambda namn: Fraga({'zeus_projekt_erbjudanden': [
-            {'project_id': 'p1', 'betallank': 'https://buy.stripe.com/a'},
-            {'project_id': 'p2', 'betallank': 'https://buy.stripe.com/b'}]}[namn])
+            {'project_id': 'p1', 'betallank': 'https://buy.stripe.com/a', 'pris_sek': 7.0},
+            {'project_id': 'p2', 'betallank': 'https://buy.stripe.com/b', 'pris_sek': 8.0}]}[namn])
         db = pp.Databas(client, 'w')
         svar = {'projektklass': 'intakt', 'projekt': 'p1'}
         with mock.patch.object(db, 'rpc', side_effect=lambda *_: dict(svar)), \
-                mock.patch.object(pp.k1, 'strategi', return_value={'egna_betallankar': ['https://buy.stripe.com/x']}):
-            self.assertEqual(pp.k1_krav(db, 'x', {'order_id': 'o'})['egna_betallankar'], ['https://buy.stripe.com/a'])
+                mock.patch.object(pp.k1, 'strategi', return_value={'egna_betallankar': ['https://buy.stripe.com/x'],
+                                                                         'egna_priser': ['9']}):
+            krav = pp.k1_krav(db, 'x', {'order_id': 'o'})
+            self.assertEqual((krav['egna_betallankar'], krav['egna_priser']), (['https://buy.stripe.com/a'], ['7.0']))
             self.assertEqual(fragor, [('project_id', 'p1')])
             svar.pop('projekt')
-            self.assertEqual(pp.k1_krav(db, 'x', {'order_id': 'o'})['egna_betallankar'], [])
+            krav = pp.k1_krav(db, 'x', {'order_id': 'o'})
+            self.assertEqual((krav['egna_betallankar'], krav['egna_priser']), ([], []))
 
     def test_okant_fore_lage_ger_alla_fel(self):
         self.assertEqual(pp.k1_nya_fel(['b', 'a'], None), ['a', 'b'])
@@ -357,11 +386,11 @@ class FöreMerge(unittest.TestCase):
         kv = self.anrop(db, 'zeus_publiceringskvitto_466')[0]['p_kvitto']
         self.assertEqual(kv['byggd']['fore'], sorted(PAKET))
 
-    def test_projektets_egna_betallankar_nar_varje_provning(self):
+    def test_projektets_egna_erbjudanden_nar_varje_provning(self):
         # Både före merge och på den publika sidan efteråt; annars stoppas projektets egen betallänk.
         _, _, anrop = self.kor_k1(PAKET, PAKET)
-        self.assertEqual([k.get('egna_betallankar') for k in self.krav],
-                         [['https://buy.stripe.com/p1']] * len(anrop))
+        self.assertEqual([(k.get('egna_betallankar'), k.get('egna_priser')) for k in self.krav],
+                         [(['https://buy.stripe.com/p1'], ['7'])] * len(anrop))
 
     def test_del_med_nytt_k1_fel_stoppas_fore_merge(self):
         res, db, anrop = self.kor_k1(PAKET + ['säkerhetsheaders'], PAKET)

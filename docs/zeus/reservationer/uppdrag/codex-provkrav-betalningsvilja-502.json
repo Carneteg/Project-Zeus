@@ -1,0 +1,15 @@
+{
+  "id": "codex-provkrav-betalningsvilja-502",
+  "vad": "Skilj mellan ekonomisk analys och krav på betalning i leveransprovet.",
+  "kedjesteg": "K4",
+  "byggare": "codex",
+  "granskare": "Fristående Codex-granskare och Claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/502_betalningskrav.sql, supabase/migrations/vantar/502.json, supabase/rollback/502_betalningskrav.sql, tests/db/betalningskrav_502.sql, tests/test_migration_502.py, tests/db/flodesprov_437.sh, tests/db/selftest.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
+  "klart": "Analysord ger inget falskt betalningskrav. Verkliga köpkrav och övriga prov består.",
+  "beroenden": "445 och 509 i drift",
+  "kraver_tobias": "Separat drift-ja för granskad version.",
+  "lage": "Felet återskapat. Ingen ändring av drift eller produkt.",
+  "gren": "codex/provkrav-betalningsvilja-502",
+  "pr": 1731
+}
