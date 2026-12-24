@@ -14,6 +14,7 @@ NAMN = '511_stillestand_larmar.sql'
 MIG = (ROOT / 'supabase/migrations' / NAMN).read_text(encoding='utf-8')
 ATER = (ROOT / 'supabase/rollback' / NAMN).read_text(encoding='utf-8')
 FORE, EFTER = 'f50770062426020eeff5831cad38651d', 'f5c2b5785cbf5d284f2c4a4d7cf11bab'
+LARM_FORE, LARM_EFTER = '9b556e69e20be4ca1bd78c2c479dbbac', 'cf743217f4d8b2a3a3e40f318b3735a5'
 
 
 def kalla_476():
@@ -28,6 +29,10 @@ def byte(sql):
     return re.search(r'\$a511\$(.*?)\$a511\$, \$b511\$(.*?)\$b511\$', sql, re.S).groups()
 
 
+def larmbyte(sql):
+    return re.search(r'\$c511\$(.*?)\$c511\$, \$d511\$(.*?)\$d511\$', sql, re.S).groups()
+
+
 def md5(text):
     return hashlib.md5(text.encode()).hexdigest()
 
@@ -40,8 +45,12 @@ class Migration511(unittest.TestCase):
         self.assertEqual(kalla.count(gammal), 2)
         self.assertEqual(md5(kalla.replace(gammal, ny)), EFTER)
         self.assertEqual(byte(ATER), (ny, gammal))
-        self.assertEqual(re.findall(r"'(\w{32})'", MIG), [FORE, EFTER])
-        self.assertEqual(re.findall(r"'(\w{32})'", ATER), [EFTER, FORE])
+        self.assertEqual(re.findall(r"'(\w{32})'", MIG), [FORE, LARM_FORE, EFTER, LARM_EFTER])
+        self.assertEqual(re.findall(r"'(\w{32})'", ATER), [EFTER, LARM_EFTER, FORE, LARM_FORE])
+        gammal, ny = larmbyte(MIG)
+        text = (ROOT / 'supabase/migrations/476_inget_fastnar.sql').read_text(encoding='utf-8')
+        self.assertEqual(text.count(gammal), 1)
+        self.assertEqual(larmbyte(ATER), (ny, gammal))
 
     def test_installationen_ror_inga_rader_eller_rattigheter(self):
         kod = re.sub(r'\$prov511\$.*?\$prov511\$', '', re.sub(r'--[^\n]*', '', MIG), flags=re.S).lower()

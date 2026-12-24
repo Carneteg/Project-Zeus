@@ -23,7 +23,7 @@ rollback to fore;
 do $$
 declare k text := pg_get_functiondef('public.zeus_morgonvakt_476()'::regprocedure); m text; svar jsonb; i int;
 begin
-  if (select count(*) filter (where ok) from zeus_selftest_stillestand_511()) <> 4 then raise exception '511: självtest'; end if;
+  if (select count(*) filter (where ok) from zeus_selftest_stillestand_511()) <> 5 then raise exception '511: självtest'; end if;
   if exists (select from ringt_511) then raise exception '511: självtestet ringde'; end if;
   foreach m in array array[
     replace(k, '''akut'',''GitHub-vakten', '''vakt'',''GitHub-vakten'),
@@ -41,6 +41,9 @@ begin
   if (svar ->> 'antal')::int is distinct from 2 or zeus_agarlarm_476('akut') is distinct from svar then
     raise exception '511: larmen samlades inte: %', svar;
   end if;
+  if svar -> 'orsaker' is distinct from '["GitHub-vakten har stannat", "Timsvepet har stannat"]'::jsonb then
+    raise exception '511: larmet säger inte vad som har stannat: %', svar;
+  end if;
   perform zeus_agarlarm_476('akut', (svar ->> 'id')::uuid);
   if zeus_agarlarm_476('akut') is not null then raise exception '511: samma larm mejlas igen'; end if;
   -- Taket är två mejl per dygn, gemensamt med övriga akutlarm.
@@ -48,16 +51,18 @@ begin
     perform zeus_morgonvakt_476();
     svar := zeus_agarlarm_476('akut');
     if (svar is null) <> (i = 3) then raise exception '511: taket håller inte, mejl %', i; end if;
+    if i = 2 and not svar ? 'orsaker' then raise exception '511: orsaker saknas'; end if;
     if svar is not null then perform zeus_agarlarm_476('akut', (svar ->> 'id')::uuid); end if;
   end loop;
 end $$;
 \ir ../../supabase/rollback/511_stillestand_larmar.sql
 do $$ begin
   if md5(pg_get_functiondef('public.zeus_morgonvakt_476()'::regprocedure)) <> 'f50770062426020eeff5831cad38651d'
+     or md5(pg_get_functiondef('public.zeus_agarlarm_476(text,uuid)'::regprocedure)) <> '9b556e69e20be4ca1bd78c2c479dbbac'
      or to_regprocedure('public.zeus_selftest_stillestand_511()') is not null then
     raise exception '511: återställningen är inte exakt';
   end if;
 end $$;
 \ir ../../supabase/rollback/511_stillestand_larmar.sql
 rollback;
-\echo '511 OK: felet återskapat, självtest 4/4, ett samlat mejl, tak två per dygn, 3 mutationer, exakt återställning'
+\echo '511 OK: felet återskapat, självtest 5/5, ett samlat mejl, rubrikerna med, tak två per dygn, 3 mutationer, exakt återställning'
