@@ -245,7 +245,7 @@ class Flodet(unittest.TestCase):
 
     def test_en_bild_med_svenskt_namn_blir_bevis_saknas(self):
         gh = FakeGitHub()
-        bygg = [[tool('write_file', 1, sokvag='karta-över-ån.png', innehall='bild\0'),
+        bygg = [[tool('write_file', 1, sokvag='src/karta-över-ån.png', innehall='bild\0'),
                  tool('write_file', 2, sokvag='index.html', innehall='<h1>Hej</h1>')], self.BYGG[1]]
         res, _, _ = self.kor(bygg, gh, granskare=None, typad=True, familjer=self.FAMILJER)
         self.assertEqual((res['ok'], [f['typ'] for f in res['granskningsfynd']]), (True, ['bevis_saknas']))
