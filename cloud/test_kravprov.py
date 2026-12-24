@@ -452,7 +452,7 @@ class Inkoppling(unittest.TestCase):
             'zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_granskad', 'zeus_moln_klar',
             'zeus_byggorder_forbedomning_underlag', 'zeus_byggorder_forbedomning_spara', 'zeus_forsok_logga',
             'zeus_byggorder_kontext', 'zeus_skyddsbrott_logga', 'zeus_bevis_logga', 'zeus_sjalv_granskad',
-            'zeus_import_granskad', 'zeus_byggorder_granskningshinder', 'zeus_projekt_publicerad_moln',
+            'zeus_import_granskad', 'zeus_byggorder_granskningshinder', 'zeus_granskning_uppfoljning_508', 'zeus_projekt_publicerad_moln',
             'zeus_projekt_webblasarprov_moln', 'zeus_projekt_leveranskvitto_prova',
             'zeus_projekt_provkrav_moln_400', 'zeus_projekt_innehallsprov_moln_400',
             'zeus_projekt_leveranskvitto_arende_400', 'zeus_felko_krav_spara_419', 'zeus_kravprov_order_435',

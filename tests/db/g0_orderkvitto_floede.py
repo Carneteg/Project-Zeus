@@ -30,12 +30,15 @@ class ReviewModel:
 
     def __init__(self, state, model, criteria):
         self.state = state
-        self.modeller = {model}
+        self.model = model
+        self.modeller = set()
         self.total_sek = 0
         self.criteria = criteria
 
     def create(self, **request):
         state = self.state
+        assert request["las_familjer"] == [self.model.split("/")[0]]
+        self.modeller.add(self.model)
         head = state["head"]
         git = state["repo"].git
         path = state["path"]
@@ -69,7 +72,8 @@ class ReviewModel:
                         motivering="Prövat i det inlämnade Git-trädet och det separata sakprovet.")
                    for item in self.criteria]
         state["review_ok"] = all(verified.values())
-        return {"content": [tool("utlatande", 1, godkand=state["review_ok"], motivering=reason, kriterier=verdict)]}
+        return {"content": [tool("utlatande", 1, godkand=state["review_ok"], motivering=reason, kriterier=verdict,
+                                 fynd=[] if state["review_ok"] else [{"typ": "sakfel", "text": reason}])]}
 
 
 def full_run(database, fixture, repo, plan, order, job, red, *, product=False,
@@ -169,12 +173,7 @@ def full_run(database, fixture, repo, plan, order, job, red, *, product=False,
                  "zeus_byggorder_forbedomning_spara", "zeus_byggorder_inlamnad", "zeus_byggorder_granskad",
                  "zeus_forsok_logga", "zeus_moln_klar"]
     observed = [name for name, _, _ in client.calls if name in canonical]
-    if red:
-        canonical.remove("zeus_forsok_logga")
-        assert len(client.rejections) == 1 and client.rejections[0][0] == "zeus_forsok_logga", client.rejections
-        assert "ett godkännande kräver att varje kriterium är uppfyllt" in client.rejections[0][1], client.rejections
-    else:
-        assert not client.rejections, client.rejections
+    assert not client.rejections, client.rejections
     assert observed == canonical, observed
     submitted = database.json(ORDER_SNAPSHOT, order_id=order["id"])
     row = submitted["order"]
@@ -185,23 +184,38 @@ from zeus_moln_korningar k join agent_tasks t on t.id=k.task_id
 left join zeus_forsok f on f.task_id=t.id and f.order_id=k.byggorder_id
 where k.id=:'id'::uuid group by k.status,t.status;
 """, id=job)
-    assert counts == {"run":"klar", "task":"completed", "attempts":0 if red else 1,
-                      "result":None if red else "godkand", "logged_head":None if red else state["head"]}, counts
+    assert counts == {"run":"klar", "task":"completed", "attempts":1,
+                      "result":"underkand" if red else "godkand", "logged_head":state["head"]}, counts
+    if red:
+        prove_factual_error(database, repo, order, row, state, submitted, base)
+        return state
     assert row["status"] == "godkand" and row["head_sha"] == row["verifierad_sha"] == state["head"], row
     assert repo.head() != base and repo.git("rev-parse", repo.head()+"^").decode() == base
     assert repo.git("rev-parse", repo.head()+"^{tree}") == repo.git("rev-parse",state["head"]+"^{tree}")
     adapter = state["adapter"]
-    assert adapter.ci_ok and all(bool(value) == (not red) for value in adapter.facts.values())
-    assert state["review"] and state["review_ok"] == (not red)
-    assert bool(adapter.comments) == red
-    if red:
-        assert "stoppar inte" in adapter.comments[0]
+    assert adapter.ci_ok and all(adapter.facts.values())
+    assert state["review"] and state["review_ok"] and not adapter.comments
     assert state["publication"]["utfall"] == expected_publication and submitted["kvitton"] == 1
     print("G0 orderprov " + json.dumps({"sokvag":path,"sakprov":adapter.facts,"mall_ci":adapter.ci_ok,"projekt":fixture["project"],
           "plan":plan["plan"],"order":order["id"],"head":state["head"],"main":repo.head(),
-          "granskarfamilj":state["review"],"rad":"underkand" if red else "godkand","forsok":counts,
+          "granskarfamilj":state["review"],"granskning":"godkand","forsok":counts,
           "saknas":state["publication"]["kvitto"]["saknas"],"produkt_verifierad":False}, ensure_ascii=False),flush=True)
     return state
+
+
+def prove_factual_error(database, repo, order, row, state, submitted, base):
+    """Ägarbeslutet 2026-12-24: grön CI men ett sakfel. Inget mergas eller publiceras, och en rättning bär sakfelet."""
+    adapter = state["adapter"]
+    assert adapter.ci_ok and not any(adapter.facts.values()) and state["review"] and not state["review_ok"]
+    assert row["status"] == "underkand" and row["utfall"].startswith(projektpr.SAKFEL_PREFIX), row
+    assert row["verifierad_sha"] is None and repo.head() == base, row
+    assert state["publication"] is None and submitted["kvitton"] == 0
+    assert len(adapter.comments) == 1 and "stoppar mergen" in adapter.comments[0], adapter.comments
+    corrections = database.json("""
+select coalesce(jsonb_agg(jsonb_build_object('forsok',forsok,'mal',mal)),'[]') from zeus_byggorder where foregaende=:'id'::uuid;
+""", id=order["id"])
+    assert len(corrections) == 1 and corrections[0]["forsok"] == 1 and "Sakfel: Specifikationens" in corrections[0]["mal"], corrections
+    print("G0 orderprov: sakfel stoppade mergen, rättning 1 bär felet", flush=True)
 
 
 def prove_product_order(case, fixture, repo, plan, order, job, *, webbprov=(),
