@@ -1,6 +1,6 @@
 {
   "id": "claude-styrfiler-motsagelser-20261224",
-  "vad": "Styrfilerna rättas där äldre text säger emot gällande kanon om roller, granskning och första publicering. Inga nya regler. Tobias 2026-12-24: \"Ja\" på frågan om texträttningen ska starta.",
+  "vad": "Styrfilerna rättas där äldre text säger emot gällande kanon om roller, granskning och första publicering. En regel ändras: Claude får merga egna tekniska ändringar efter fristående granskning (Tobias kortval 2026-12-24 15:50 UTC). I övrigt inga nya regler. Tobias 2026-12-24: \"Ja\" på frågan om texträttningen ska starta.",
   "kedjesteg": "undantag (styrning: agenter ska inte läsa inaktuella regler)",
   "byggare": "claude",
   "granskare": "fristående Claude-underagent på exakt head",
