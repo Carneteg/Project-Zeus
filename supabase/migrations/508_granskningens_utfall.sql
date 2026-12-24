@@ -67,7 +67,7 @@ create trigger zeus_sakfel_stopp_508 after update of status on public.zeus_byggo
   execute function public.zeus_sakfel_stopp_508();
 
 -- Ett stopp för en del vars sakfel inte är rättat, också när försöket föll på något annat: röd CI eller byggarens stopp
--- (424), ingen modell kunde granska (365) eller miljön föll två gånger (249). De två sista loggar inte 424:s händelse. Ägaren får frågan innan 367 planerar om delen. En gång per order.
+-- (424), ingen modell kunde granska (365) eller miljön föll två gånger (249). De två sista loggar inte 424:s händelse. Ägaren får frågan innan 367 planerar om delen. En gång per stopp.
 create function public.zeus_sakfel_till_agaren_508() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $fn$
 declare
@@ -79,7 +79,20 @@ declare
 begin
   select * into o from zeus_byggorder x where x.id::text = new.data ->> 'order' and x.status = 'stoppad';
   v_sakfel := zeus_sakfel_kvar_508(o.id);
-  if v_sakfel is null or exists (select 1 from agent_events e where e.event_type = 'sakfel_till_agaren_508' and e.data ->> 'order' = o.id::text) then
+  -- Hämtas ordern igen drar 339 tillbaka frågan (inaktuell); stoppas den sedan på nytt ska ägaren få den igen.
+  if v_sakfel is null or exists (
+       select 1 from agent_events e
+        where e.event_type = 'sakfel_till_agaren_508' and e.data ->> 'order' = o.id::text
+          and (exists (select 1 from zeus_agarbeslut b where b.id::text = e.data ->> 'fraga' and b.status <> 'inaktuell')
+               or exists (select 1 from zeus_arende a where a.id::text = e.data ->> 'arende' and a.status in ('oppen', 'pagar')))) then
+    return null;
+  end if;
+  -- Utan 424:s händelse skulle 339 dra tillbaka frågan och bygga om delen med en annan modellfamilj. Den här triggern
+  -- ställer frågan när händelsen loggas.
+  if new.event_type <> 'byggorder_tekniskt_stopp_424' then
+    insert into agent_events (task_id, event_type, data)
+    values (o.task_id, 'byggorder_tekniskt_stopp_424', jsonb_build_object('order', o.id, 'project_id', o.project_id,
+            'plan_id', o.plan_id, 'del_nr', o.del_nr, 'forsok', o.forsok, 'via', 'sakfel508', 'skal', left(v_sakfel, 1000)));
     return null;
   end if;
   begin

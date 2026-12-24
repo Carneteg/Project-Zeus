@@ -252,6 +252,11 @@ end $$;
 
 -- Kunde ingen modell granska rättningen, eller föll miljön två gånger, loggas inte 424:s händelse. Frågan ska ändå ställas,
 -- också när 367:s dygnsspärr har gått ut och Zeus annars planerar om delen.
+savepoint familj;
+-- En annan modellfamilj kan bygga: 339 får inte dra tillbaka frågan för ett eget försök.
+create or replace function public.zeus_modell_valbar(p_klass text, p_provider text, p_model text) returns boolean
+language sql stable security definer set search_path = public as $f$ select p_provider in ('openai', 'anthropic') $f$;
+alter table zeus_byggorder disable trigger a001_start_481;
 insert into o508 values ('h', pg_temp.order508('Prov 508 granskningshinder')), ('mi', pg_temp.order508('Prov 508 miljö'));
 do $$
 declare h zeus_byggorder := pg_temp.o('h'); m zeus_byggorder := pg_temp.o('mi'); o zeus_byggorder;
@@ -277,6 +282,26 @@ begin
     end if;
   end loop;
 end $$;
+
+-- Hämtas ordern igen och stoppas av ett nytt sakfel får ägaren en ny fråga.
+do $$
+declare h zeus_byggorder := pg_temp.o('h');
+begin
+  perform set_config('zeus.byggorder_fn', '1', true);
+  update zeus_byggorder set status = 'granskas' where id = h.id;
+  perform set_config('zeus.byggorder_fn', '', true);
+  perform zeus_stopp_svep_339();
+  if exists (select 1 from zeus_agarbeslut where project_id = h.project_id and status = 'vantar') then
+    raise exception '508: frågan står kvar fast delen granskas igen';
+  end if;
+  perform zeus_byggorder_granskad(h.id, false, 'Granskaren: Sakfel: priset visas i fel enhet.');
+  perform zeus_stopp_svep_339();
+  if (select count(*) from zeus_agarbeslut where project_id = h.project_id and status = 'vantar' and forklaring like '%fel enhet%') <> 1
+     or exists (select 1 from zeus_byggorder x where x.foregaende = h.id) then
+    raise exception '508: ett nytt sakfel på samma order nådde inte ägaren: %', (select jsonb_agg(to_jsonb(b)) from zeus_agarbeslut b where project_id = h.project_id);
+  end if;
+end $$;
+rollback to familj;
 
 insert into o508 values ('m1', pg_temp.order508('Prov 508 mutation 1'));
 savepoint m;
