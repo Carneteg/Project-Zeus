@@ -124,6 +124,8 @@ EFTER["505"] = "495"
 EFTER["506"] = "505"
 # 508 lägger en trigger på zeus_byggorder och kräver 501. Den installeras också sist, efter 506.
 EFTER["508"] = "506"
+# 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
+EFTER["502"] = "509"
 
 
 def _beroenden_efter(rader):
