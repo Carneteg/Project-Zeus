@@ -41,8 +41,8 @@ class Migration508(unittest.TestCase):
         self.assertEqual((res['nummer'], res['agare']), (508, 'claude'))
         status = migrationsstatus.las()
         text = status['driftordning']['508']
-        self.assertNotIn('508', status['i_drift'])
-        self.assertTrue(text.startswith('Ej i drift.'))
+        self.assertIn('508', status['i_drift'])
+        self.assertIn('Driftsatt 2026-12-24', text)
         for fil in ('supabase/migrations/', 'supabase/rollback/'):
             self.assertIn(hashlib.sha256((ROOT / fil / NAMN).read_bytes()).hexdigest(), text)
         kedja = (ROOT / 'tests/db/incidentprov_907.sh').read_text(encoding='utf-8')
