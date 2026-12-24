@@ -1407,7 +1407,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     git(gitdir, wt, '-c', 'user.name=Zeus byggare', '-c', 'user.email=zeus-byggare@users.noreply.github.com',
         'commit', '-q', '--no-verify', '-m', meddelande, run=run)
     head = git(gitdir, wt, 'rev-parse', 'HEAD', run=run).strip()
-    diff = git(gitdir, wt, 'diff', '--no-color', '--no-ext-diff', base, head, run=run)
+    # quotepath: annars skriver git å, ä och ö i filnamn som koder, och granskningsdiff känner inte igen bilden.
+    diff = git(gitdir, wt, '-c', 'core.quotepath=false', 'diff', '--no-color', '--no-ext-diff', base, head, run=run)
     # 203 (F36): leveransen (byggarens hela diff, utan Zeus ORDER.md, och sammanfattningen) mot skyddsreglerna
     # innan något pushas.
     egen = git(gitdir, wt, 'diff', '--no-color', '--no-ext-diff', base, head, '--', '.',
@@ -1567,8 +1568,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 if granskningsfynd:
                     kommentar = (('## Granskningen stoppar mergen\n' if sakfel else '## Granskningens fynd (stoppar inte)\n')
                                  + fyndrader(granskningsfynd)
-                                 + ('\n\nSakfelen rättas, och sedan granskas hela delen igen.' if sakfel
-                                    else '\n\nFynden följs upp i ett ärende.'))
+                                 + ('\n\nInget mergas förrän sakfelen är rättade och hela delen har granskats igen.' if sakfel
+                                    else '\n\nMergas delen följs fynden upp i ett ärende.'))
                     try:
                         gh.kommentera(pr, skydd.dolj(kommentar))
                     except Avbruten:

@@ -250,6 +250,34 @@ begin
   end if;
 end $$;
 
+-- Kunde ingen modell granska rättningen, eller föll miljön två gånger, loggas inte 424:s händelse. Frågan ska ändå ställas,
+-- också när 367:s dygnsspärr har gått ut och Zeus annars planerar om delen.
+insert into o508 values ('h', pg_temp.order508('Prov 508 granskningshinder')), ('mi', pg_temp.order508('Prov 508 miljö'));
+do $$
+declare h zeus_byggorder := pg_temp.o('h'); m zeus_byggorder := pg_temp.o('mi'); o zeus_byggorder;
+begin
+  perform set_config('session_replication_role', 'replica', true);
+  update zeus_byggorder set utfall = 'Granskaren: Sakfel: besparingen räknas på fel period.' where plan_id in (h.plan_id, m.plan_id) and forsok < 2;
+  update zeus_byggorder set head_sha = repeat('c', 40), pr_nummer = 9 where id = h.id;
+  update agent_tasks set created_at = now() - interval '30 hours'
+   where id in (select foreslagen_av_task from zeus_byggplaner where id in (h.plan_id, m.plan_id));
+  perform set_config('session_replication_role', 'origin', true);
+  insert into agent_events (event_type, data) values ('miljo_omforsok', jsonb_build_object('order', m.id));
+  perform zeus_byggorder_granskningshinder(h.id, repeat('c', 40), 'Ingen modell i en annan familj kunde granska: växeln svarade inte');
+  if not zeus_byggorder_granskad(m.id, false, 'CI är röd: CI kunde inte läsas') ? 'miljo_undersok' then
+    raise exception '508: provet återskapar inte ett upprepat miljöfel';
+  end if;
+  perform zeus_stopp_svep_339();
+  foreach o in array array[h, m] loop
+    if (select count(*) from zeus_agarbeslut where project_id = o.project_id and status = 'vantar' and bunt = 'stopp339:' || o.plan_id || ':1'
+          and forklaring like '%Sakfelet: besparingen räknas på fel period.%') <> 1
+       or exists (select 1 from agent_events e where e.event_type = 'stopp367_omplanering' and e.data -> 'ordrar' ? o.id::text)
+       or exists (select 1 from zeus_byggorder x where x.foregaende = o.id) then
+      raise exception '508: ett orättat sakfel nådde inte ägaren efter ett hinder: %, %', o.titel, (select jsonb_agg(to_jsonb(b)) from zeus_agarbeslut b where project_id = o.project_id);
+    end if;
+  end loop;
+end $$;
+
 insert into o508 values ('m1', pg_temp.order508('Prov 508 mutation 1'));
 savepoint m;
 do $$

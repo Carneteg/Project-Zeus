@@ -10,7 +10,7 @@
 --     godkänner, dess nej låter delen stå stoppad (339 verkställer båda). Utan 508 skulle 339 ge delen till en annan
 --     modellfamilj eller 367 planera om den utan ägaren (501). Därför loggar zeus_sakfel_stopp_508 424:s händelse direkt
 --     vid ett sakfel i sista rundan: 339 gör då inget eget försök. zeus_sakfel_till_agaren_508 ställer frågan vid varje
---     sådan händelse om delens senaste granskning var ett sakfel, och 367 planerar inte om en del som ägaren har fått
+--     sådan händelse, ett granskningshinder (365) och ett upprepat miljöfel (249), om delens senaste granskning var ett sakfel, och 367 planerar inte om en del som ägaren har fått
 --     frågan om. zeus_sakfel_fraga_kvar_508 låter frågan vänta genom en projektpaus.
 --     Kan frågan inte ställas (339: ett ja går inte att verkställa) får Claude ett ärende av typen sakfel, som varken 339
 --     eller 367 tar över. Ett fel här stoppar aldrig orderns uppdatering; det loggas.
@@ -66,8 +66,8 @@ create trigger zeus_sakfel_stopp_508 after update of status on public.zeus_byggo
   for each row when (new.status = 'stoppad' and old.status is distinct from new.status and new.utfall like 'Granskaren: Sakfel: %')
   execute function public.zeus_sakfel_stopp_508();
 
--- 424:s händelse för en del vars sakfel inte är rättat, också när sista försöket föll på något annat (röd CI, byggarens
--- stopp): ägaren får frågan innan 367 planerar om delen. En gång per order.
+-- Ett stopp för en del vars sakfel inte är rättat, också när försöket föll på något annat: röd CI eller byggarens stopp
+-- (424), ingen modell kunde granska (365) eller miljön föll två gånger (249). De två sista loggar inte 424:s händelse. Ägaren får frågan innan 367 planerar om delen. En gång per order.
 create function public.zeus_sakfel_till_agaren_508() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $fn$
 declare
@@ -83,7 +83,7 @@ begin
     return null;
   end if;
   begin
-    v_fraga := zeus_stopp_fraga_339(o.id, 'Granskaren fann ett sakfel som inte är rättat, och Zeus har inga rättningar kvar. '
+    v_fraga := zeus_stopp_fraga_339(o.id, 'Granskaren fann ett sakfel som inte är rättat, och Zeus kan inte rätta det själv. '
       || 'Inget är mergat; du avgör hur delen går vidare.'
       || case when o.utfall is distinct from v_sakfel then ' Sakfelet: ' || substr(v_sakfel, 21) else '' end);
     if v_fraga is not null and not exists (select 1 from zeus_agarbeslut b where b.id = v_fraga and b.status = 'vantar') then
@@ -98,7 +98,7 @@ begin
       'klass', 'arbete', 'kalla', 'stoppad_del', 'ansvarig', 'claude', 'project_id', o.project_id, 'order_id', o.id,
       'signatur', zeus_stopp_bunt_339(o.plan_id, o.del_nr) || ':' || o.id::text,
       'rubrik', left('Sakfel stoppar del ' || o.del_nr || ' ' || o.titel, 200),
-      'beskrivning', left('Granskaren fann ett sakfel som inte är rättat, och Zeus har inga rättningar kvar. ' || v_sakfel
+      'beskrivning', left('Granskaren fann ett sakfel som inte är rättat, och Zeus kan inte rätta det själv. ' || v_sakfel
                           || E'\n' || 'Ägaren har inte fått frågan: ' || coalesce(v_hinder, 'den blev ett ärende i stället för ett kort.'), 4000),
       'nasta_atgard', 'Claude: häv hindret och låt ägaren avgöra hur delen går vidare. Zeus gör inget eget försök och planerar inte om delen (508).',
       'underlag', jsonb_build_object('migration', '508', 'typ', 'sakfel', 'plan', o.plan_id, 'del_nr', o.del_nr, 'order', o.id,
@@ -115,7 +115,7 @@ exception when others then
 end $fn$;
 revoke all on function public.zeus_sakfel_till_agaren_508() from public, anon, authenticated, service_role;
 create trigger zeus_sakfel_till_agaren_508 after insert on public.agent_events
-  for each row when (new.event_type = 'byggorder_tekniskt_stopp_424')
+  for each row when (new.event_type in ('byggorder_tekniskt_stopp_424', 'granskningshinder', 'miljo_undersok'))
   execute function public.zeus_sakfel_till_agaren_508();
 
 -- 339:s svep gör frågan inaktuell medan projektet är pausat, och efter pausen skulle 367 planera om delen utan ägaren. En

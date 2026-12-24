@@ -243,6 +243,14 @@ class Flodet(unittest.TestCase):
         self.assertEqual([k['nr'] for k in historik['kriterier']], [1])
         self.assertIn('kriterium 2 är uppfyllt: Syns inte.', res['granskningsfynd'][-1]['text'])
 
+    def test_en_bild_med_svenskt_namn_blir_bevis_saknas(self):
+        gh = FakeGitHub()
+        bygg = [[tool('write_file', 1, sokvag='karta-över-ån.png', innehall='bild\0'),
+                 tool('write_file', 2, sokvag='index.html', innehall='<h1>Hej</h1>')], self.BYGG[1]]
+        res, _, _ = self.kor(bygg, gh, granskare=None, typad=True, familjer=self.FAMILJER)
+        self.assertEqual((res['ok'], [f['typ'] for f in res['granskningsfynd']]), (True, ['bevis_saknas']))
+        self.assertIn('karta-över-ån.png', res['granskningsfynd'][0]['text'])
+
     def test_kod_som_git_visar_som_binar_mergas_aldrig(self):
         # Ett NUL-tecken räcker för att git ska dölja filen, och då har granskaren inte sett koden.
         gh = FakeGitHub()
