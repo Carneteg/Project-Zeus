@@ -146,9 +146,9 @@ class Databas:
         rows = self._c.table('zeus_installningar').select('varde').eq('nyckel', nyckel).execute().data
         return rows[0]['varde'] if rows else None
 
-    def egna_betallankar(self, projekt):
-        """Projektets egna sparade betallänkar (K1)."""
-        return k1.egna_betallankar(self._c, projekt)
+    def egna_erbjudanden(self, projekt):
+        """Projektets egna sparade betallänkar och priser (K1)."""
+        return k1.egna_erbjudanden(self._c, projekt)
 
     def avsluta_uppdrag(self, task_id, ok, text):
         """Klart: completed med sammanfattningen. Misslyckat: failed, och 042 gör omförsök eller
@@ -439,6 +439,11 @@ RUBRIKER = re.compile(r'(?is)<(title|h1|h2)\b[^>]*>(.*?)</\1\s*>')
 # Projektmallens orörda sida (projektmall/index.html): byggordern har inte ersatt den.
 MALLSIDA = 'Den första byggordern ersätter den här sidan.'
 API_SOKVAG = re.compile(r'^/[A-Za-z0-9._~/-]{0,200}$')
+# 509: undersidorna som ett krav på formulär, betalning eller inloggning gäller (kravets "sidor"). Samma spärr som K1:
+# ett GET får inte avregistrera, inleda köp, logga ut eller radera.
+UNDERSIDA = re.compile(r'^/(?!.*(?:avregistrera|unsubscribe|checkout|betal|logout|delete))[a-z0-9][a-z0-9/_-]{0,99}$')
+UNDERSIDOR_MAX = 10
+SIDKRAV = ('formular', 'betalning', 'inloggning')
 WEBBPROV_TAL = r'(?<![\w.,])-?\d{1,9}(?:[  ]\d{3})*(?:[.,]\d+)?[  ]?'
 HTTP_S = 15
 
@@ -640,9 +645,46 @@ def svarade_inte(logg):
     return []
 
 
+def _oppna(url, run, binar):
+    """Chrome öppnar url i en tom hemkatalog och utan nycklar. Kastar TimeoutExpired eller OSError."""
+    with tempfile.TemporaryDirectory(prefix='zeus-leverans-', ignore_cleanup_errors=True) as tmp:
+        # En verklig tidsbudget (webblasare_dom.py): DOM:en läses när budgeten är slut, även om ett anrop väntar.
+        # Hela processgruppen har dessutom en hård gräns.
+        args = [sys.executable, str(WEBBLASARE_SKRIPT), binar, url, str(WEBBLASARE_BUDGET_MS), WEBBLASARE_UA]
+        return run(args, capture_output=True, timeout=WEBBLASARE_S,
+                   env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': tmp})
+
+
+def undersidors_fakta(bas, krav, fakta, *, run, binar, hamta):
+    """509: antalet formulär, betalknappar och inloggningar på undersidorna som kraven gäller, för de krav som
+    startsidan inte uppfyller. En sida som inte svarar 200 på samma värd, eller som webbläsaren inte kan öppna, ger
+    inget, och en dold knapp räknas inte. Besöket har bara leveransprovets markör (provtrafik), inte kvittots nyckel."""
+    kvar = {}
+    for k in krav if isinstance(krav, list) else []:
+        if isinstance(k, dict) and k.get('typ') in SIDKRAV and not fakta.get(k['typ']):
+            sidor = k.get('sidor') if isinstance(k.get('sidor'), list) else []
+            kvar[k['typ']] = [s for s in sidor if isinstance(s, str) and UNDERSIDA.fullmatch(s)]
+    funna = {}
+    for sida in list(dict.fromkeys(s for sidor in kvar.values() for s in sidor))[:UNDERSIDOR_MAX]:
+        typer = [typ for typ, sidor in kvar.items() if sida in sidor and typ not in funna]
+        if not typer or hamta(bas + sida)[0] != 200:
+            continue
+        try:
+            p = _oppna(f'{bas}{sida}?utm_source={LEVERANS_MARKOR}', run, binar)
+        except (subprocess.TimeoutExpired, OSError):
+            continue
+        if p.returncode != 0:
+            continue
+        dom = p.stdout.decode('utf-8', 'replace') if isinstance(p.stdout, bytes) else str(p.stdout or '')
+        sidans = sidfakta(synlig_dom(re.sub(r'(?s)<!--.*?-->', '', dom)))
+        funna.update({typ: sidans[typ] for typ in typer if sidans[typ]})
+    return funna
+
+
 def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=http_hamta):
     """376: Chrome i körningen öppnar url, kör sidans skript (också zeus-besok.js) och läser den färdiga DOM:en.
     400: också sidans fakta (sidfakta), adressens HTTP-status och svaret från de API-sökvägar kraven nämner.
+    509: formulär, betalning och inloggning får också finnas på de undersidor som kravet gäller.
     Returnerar {'gick', 'priser', 'exempel', 'orsak', ...fakta}. Tom miljö (inga nycklar), bara projektets Vercel-adress."""
     def nej(orsak):
         return {'gick': False, 'priser': 0, 'exempel': [], 'orsak': orsak}
@@ -652,15 +694,10 @@ def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=htt
     binar = binar or bv.chrome()
     if not binar:
         return nej('ingen webbläsare i körningen')
-    with tempfile.TemporaryDirectory(prefix='zeus-leverans-', ignore_cleanup_errors=True) as tmp:
-        # En verklig tidsbudget (webblasare_dom.py): DOM:en läses när budgeten är slut, även om ett anrop väntar.
-        # Hela processgruppen har dessutom en hård gräns.
-        args = [sys.executable, str(WEBBLASARE_SKRIPT), binar, url, str(WEBBLASARE_BUDGET_MS), WEBBLASARE_UA]
-        try:
-            p = run(args, capture_output=True, timeout=WEBBLASARE_S,
-                    env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': tmp})
-        except (subprocess.TimeoutExpired, OSError):
-            return nej('webbläsaren blev inte klar')
+    try:
+        p = _oppna(url, run, binar)
+    except (subprocess.TimeoutExpired, OSError):
+        return nej('webbläsaren blev inte klar')
     dom = p.stdout.decode('utf-8', 'replace') if isinstance(p.stdout, bytes) else str(p.stdout or '')
     logg = p.stderr.decode('utf-8', 'replace') if isinstance(p.stderr, bytes) else str(getattr(p, 'stderr', '') or '')
     vardar = svarade_inte(logg)
@@ -675,6 +712,12 @@ def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=htt
                 'orsak': None if fakta['priser'] or krav is not None else 'inga priser på sidan'}
     if krav is not None:
         status, _ = hamta(bas.rstrip('/') + '/')
+        for k in krav if isinstance(krav, list) else []:
+            # 509: en del utan egna provbara krav ger kravet sida delens egna sidor. De ska svara som startsidan.
+            if isinstance(k, dict) and k.get('typ') == 'sida' and isinstance(k.get('sidor'), list):
+                for sida in k['sidor'][:UNDERSIDOR_MAX]:
+                    if status == 200 and isinstance(sida, str) and UNDERSIDA.fullmatch(sida):
+                        status, _ = hamta(bas.rstrip('/') + sida)
         resultat['annan_vard'] = status == 'annan_vard'
         resultat['http_status'] = status if isinstance(status, int) else None
         api = {}
@@ -691,6 +734,7 @@ def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=htt
                 ar_json = False
             api[sokvag] = {'status': st, 'json': ar_json}
         resultat['api'] = api
+        resultat.update(undersidors_fakta(bas.rstrip('/'), krav, fakta, run=run, binar=binar, hamta=hamta))
     return resultat
 
 
@@ -718,11 +762,11 @@ K1_TESTKLASS = 'projektklass eller skuggläge'
 
 
 def k1_krav(db, slug, order):
-    """K1:s krav för en order: ägarens strategi, databasens krav och projektets egna sparade betallänkar. De egna
-    länkarna läses alltid ur databasen, aldrig ur strategin eller repot."""
+    """K1:s krav för en order: ägarens strategi, databasens krav och projektets egna sparade erbjudanden (betallänkar och
+    priser). De egna erbjudandena läses alltid ur databasen, aldrig ur strategin eller repot."""
     krav = k1.strategi(slug) | db.rpc('zeus_publiceringskrav_466', {'p_order': order['order_id']})
     projekt = krav.get('projekt')
-    return krav | {'egna_betallankar': db.egna_betallankar(projekt) if projekt else []}
+    return krav | (db.egna_erbjudanden(projekt) if projekt else {'egna_betallankar': [], 'egna_priser': []})
 
 
 def k1_id(resultat):
