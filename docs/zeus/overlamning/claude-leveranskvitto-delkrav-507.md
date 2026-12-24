@@ -25,8 +25,11 @@
 - Ett nekande ("ingen köpknapp") i delens egen text kan fortfarande ge ett betalningskrav, som i dag. Mönstren ändras i 502 (#1731), inte här.
 - Sparade kvitton prövas inte om. De som ska räknas behöver en egen omprövning efter drift.
 
-**Nästa steg:** databaskedjan, fristående GODKÄNN på exakt head, Tobias ja till merge (C-listad), merge av annan part,
-summabundet drift-ja från Tobias.
+**Läge 2026-12-24:** i drift (#1760, drift-ja #1764, kvitto #1767). Självtest 7/7, md5 för `zeus_order_provkrav_400`
+är `d23762ebea71f99146403caf8072792d`. 502 (#1731) utgår från det läget.
 
-**Ordning:** 502 och 509 ändrar samma funktion (`zeus_order_provkrav_400`) och kontrollerar dess md5. Den som mergas
-sist byter sin förväntade md5 och kör om proven. 509 bygger på 445, som är i drift.
+**Prov efter drift, bara läsning:** det nya webbläsarprovet hittar köpknappen på undersidan `/pro`, databasens bedömning
+av de nya fakta ger inga brister, och den enda prisrad som löftesregeln träffar godtas. Flödets utfall togs från det
+sparade kvittot; flödet kördes inte om.
+
+**Kvar:** inget. Det gamla kvittot står kvar som ofullständigt, eftersom Zeus bara prövar en sida direkt efter en merge.
