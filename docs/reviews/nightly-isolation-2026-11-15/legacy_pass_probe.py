@@ -386,6 +386,9 @@ def main():
                 # rejected plan proposal may be retried, not the three legacy consumers measured here. It is tested on
                 # 409's production-shaped base (tests/db/kritisk_omforsok_439.sh).
                 continue
+            if number == 509:
+                # Installed and tested with 445 in tests/db/flodesprov_437.sh.
+                continue
             if number in (437, 445):
                 # 445 requires 437 and runs in the same production-shaped test below.
                 # 437 (flow tests against the published address, behind the switch flodesprov.aktiv) checks the md5 of
