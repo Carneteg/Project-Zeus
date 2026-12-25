@@ -13452,7 +13452,8 @@ function ckFasIndex(fas,senaste){const i=ckFasKand(fas);if(i>=0)return i;const j
 // Ett aktivt, publicerat projekt som inte byggs står under MARKNAD (Tobias 2026-12-24: "Rätta att Elpriskollen
 // står under Analys fast den är publicerad"). Fasen i databasen ligger kvar på Validering efter publiceringen.
 // Ett projekt i Bygge stannar där: en publicerad prototyp är inte en färdig produkt.
-const ckPublicerad=(p,drift)=>p.status==='aktiv'&&(drift||[]).some(r=>r&&r.project_id===p.project_id&&r.url&&r.publicerad_at)&&[0,1].includes(ckFasKand(p.fas));
+// Zeus eget testprojekt (Rökprovets sandlåda) är publicerat men ingen produkt och flyttas aldrig.
+const ckPublicerad=(p,drift)=>p.status==='aktiv'&&p.project_id!==IDE_ROKPROV_PROJEKT&&(drift||[]).some(r=>r&&r.project_id===p.project_id&&r.url&&r.publicerad_at)&&[0,1].includes(ckFasKand(p.fas));
 const ckFasText=q=>q.publicerad?'Publicerad':String(q.p.fas||'');
 const ckSenasteFas=new Map();
 // Zeus egen cell: infraradens sjalv, eller exakt Zeus repo eller slug (211). Fälten prövas också på
