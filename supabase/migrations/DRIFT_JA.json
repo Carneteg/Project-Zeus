@@ -1455,6 +1455,13 @@
       "kalla": "Tobias beslutskort i projekttråden 2026-12-25 03:55 UTC, på frågan \"Får Claude installera larmrättningen när alla prov är gröna?\", där kortet angav SQL-filens summa förkortad som 31a052c1…48fb2e. 511 gör larmen om att GitHub-vakten eller timsvepet har stannat akuta, så att de kan mejlas när ägaren slagit på mejllarmet; inga rader ändras och inget mejl skickas av installationen. PR #1778, head 47615c36293a72cc1109cd8760241b262c094bf7, squash-merge 00d5a590e8cf0303bf5eaf83209bc7b41242e1b4, fristående GODKÄNN 8056206655 på exakt head, grön obligatorisk CI med databaskedjan (körning 51726356156). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "31a052c10303d1f109278130b98558ca61679d10dd4ac3dbea2342e27e48fb2e",
       "rollback_sha256": "884867623d4715f5c0a7a616bcec543d89a08ad51ef8e7395aa38f856b6855e4"
+    },
+    "512": {
+      "datum": "2026-12-25",
+      "citat": "Ja, när allt är grönt",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-25 11:07 UTC, på frågan \"Får jag installera rättningen när alla prov är gröna?\", där kortet angav SQL-filens summa. 512 klipper bara texten före gapet i planeringens underlag, så att hela gapet alltid står med; inga rader ändras. PR #1790, head 36acd1ce8eec9aba5a84425923f2f95d4ebb1666, squash-merge 8a25febfcaf00641cbe2d4dc66351c8624688598, fristående GODKÄNN 8063330397 på exakt head, grön obligatorisk CI med databaskedjan (körning 51769052875). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "66f7b8b99de440104367a70ddcef39ffc942c1b319bc3bc8a08ae7441a8822f8",
+      "rollback_sha256": "62060b33d44fa39b6175f7e74e83b194c8c9a3ba25593902ba1ffa8d29e4a059"
     }
   },
   "readback_environment_audit": {
