@@ -9,7 +9,7 @@ const UH_OMRADEN=[
  {id:'planer',namn:'Planer',text:'Allt som är byggt och planerat, och om det fungerar',vyer:['zeus/roadmap'],ord:'roadmap audit byggplan'},
  {id:'modeller',namn:'Modeller och nycklar',text:'Leverantörer, modellval, nycklar och priser',vyer:['zeus/vaxeln','agenter'],ord:'nyckel växeln agent api openai anthropic gemini'},
  {id:'kostnader',namn:'Kostnader',text:'Per projekt, modell och dag, samt månadens tak',vyer:['ekonomi'],ord:'kostnad ekonomi budget netto intäkt pengar'},
- {id:'projekt',namn:'Projektens teknik',text:'Filer, versioner, publicering, utskick och samtalslogg',vyer:['kunder','company-map'],projekt:true,ord:'arbetsrum styrning baslinje mandat kunder roller import'},
+ {id:'projekt',namn:'Projektens teknik',text:'Filer, versioner, publicering, utskick och samtalslogg',vyer:['kunder','company-map'],projekt:true,ord:'produktförslag förslag arbetsrum styrning baslinje mandat kunder roller import'},
  {id:'installningar',namn:'Inställningar',text:'Alla inställningar och loggen över ändringar',vyer:['zeus/installningar'],ord:'inställning utseende tema mörkt ljust ändringslogg'},
  {id:'arkiv',namn:'Arkiv',text:'Avslutade projekt, avslagna idéer och kodhändelser',vyer:['arkiv','zeus/kodhandelser'],ord:'historik stoppade återuppta'}
 ];
@@ -34,7 +34,7 @@ function uhListaHtml(sok){
  const ord=uhNorm(sok).split(/\s+/).filter(Boolean);
  const rad=(o,traffar)=>'<li><a class="uh-rad" href="'+uhHref(o)+'"><b>'+esc(o.namn)+'</b><span>'+esc(o.text)+'</span></a>'
   +(traffar.length?'<ul class="uh-traffar">'+traffar.map(([t,h])=>'<li><a href="'+esc(h)+'">'+esc(t)+'</a></li>').join('')+'</ul>':'')+'</li>';
- const rader=UH_OMRADEN.map(o=>{
+ const rader=(ord.length?[...UH_OMRADEN,UH_GAMLA]:UH_OMRADEN).map(o=>{
   if(!ord.length)return rad(o,[]);
   const sett=new Set(),traffar=uhPoster(o).filter(([t,h,b])=>uhTraff(t+' '+b,ord)&&!sett.has(t)&&sett.add(t)).slice(0,5);
   return traffar.length||uhTraff([o.namn,o.text,o.ord].join(' '),ord)?rad(o,traffar):'';

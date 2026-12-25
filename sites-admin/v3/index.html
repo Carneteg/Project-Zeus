@@ -2553,6 +2553,8 @@ async function visaRutt(hash,fokus=false){
  // måste innehålla exakt det sparade innehållet) säger det, så att hoppet till det nya innehållet inte kommer oväntat.
  vyUpptagen(true,VY_MINNE.has(nyckel));
  if(vy&&aktuellNyckel!==nyckel)vy.innerHTML=VY_MINNE.get(nyckel)||'<div class="tom" role="status">Läser…</div>';
+ // En ny sida börjar högst upp, så att toppmenyn och Stoppa Zeus syns. Fokus nedan får inte rulla förbi dem.
+ if(fokus&&aktuellNyckel!==nyckel&&typeof window.scrollTo==='function')window.scrollTo(0,0);
  aktuellNyckel=nyckel;
  // Den första läsningen registreras som pågående omritning, så att en synlig flik eller intervallet inte
  // startar en andra läsning av samma vy medan den här pågår.
@@ -2562,7 +2564,7 @@ async function visaRutt(hash,fokus=false){
  try{await p;}finally{if(omritning&&omritning.p===p)omritning=null;if(mitt===vyNummer)vyUpptagen(false);if(VY_SLINGA)lasStampla(VY_SLINGA);}
  if(mitt===vyNummer){if($('vy'))VY_MINNE.set(nyckel,$('vy').innerHTML);if(rutt.cell)await pulsYtaRita(projekt||valtProjekt);}
  else if(VY_MINNE.has(aktuellNyckel)&&$('vy'))$('vy').innerHTML=VY_MINNE.get(aktuellNyckel);
- if(fokus&&mitt===vyNummer)$('innehall').focus?.();
+ if(fokus&&mitt===vyNummer)$('innehall').focus?.({preventScroll:true});
  // Sist, så att fokus hamnar på idéns beslutspanel och inte på sidans innehåll.
  if(ide!==undefined&&mitt===vyNummer&&typeof ideOppnaLank==='function')await ideOppnaLank(ide);
 }
@@ -2649,7 +2651,7 @@ function omritaOmMojligt(){
 }
 // Alla vyer, också Cockpit, läses om var 30:e sekund medan fliken syns; aldrig när den är dold, och glesare efter
 // fel (09-lasrytm.js). Cockpit läste förut ~35 källor var fjärde sekund (databasens IO-budget tog slut 2026-11-25).
-const VY_SLINGA=typeof lasSlinga==='function'?lasSlinga('vy',LASRYTM.VY_MS,()=>omritaOmMojligt()):null;
+const VY_SLINGA=typeof lasSlinga==='function'?lasSlinga('vy',LASRYTM.VY_MS,()=>{if(typeof stoppLas==='function')stoppLas();return omritaOmMojligt();}):null;
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));
 
 // Samma synliga och upplästa status i alla vyer; okänt skiljs från verifierat 0. Talet är källans (420,
@@ -5197,10 +5199,12 @@ function stoppSatt(rad){
  k.textContent=stoppPa?'Zeus är stoppad. Starta igen':'Stoppa Zeus';
  k.classList?.toggle?.('pa',stoppPa);
 }
+// Oläst läge sägs på knappen. Den går att trycka på ändå, eftersom trycket läser om läget först.
+function stoppOkant(){stoppPa=null;stoppTid=0;const k=$('stoppaZeus');if(k){k.textContent='Stoppa Zeus (läget okänt)';k.classList?.toggle?.('pa',false);}}
 async function stoppLas(){
- if(stoppTid&&Date.now()-stoppTid<60000)return;
+ if(stoppTid&&Date.now()-stoppTid<55000)return;
  stoppTid=Date.now();
- try{stoppSatt(await lasNodstopp());}catch{stoppTid=0;}
+ try{stoppSatt(await lasNodstopp());}catch{stoppOkant();}
 }
 async function stoppTryck(){
  if(stoppUpptagen)return;
@@ -17409,7 +17413,7 @@ const UH_OMRADEN=[
  {id:'planer',namn:'Planer',text:'Allt som är byggt och planerat, och om det fungerar',vyer:['zeus/roadmap'],ord:'roadmap audit byggplan'},
  {id:'modeller',namn:'Modeller och nycklar',text:'Leverantörer, modellval, nycklar och priser',vyer:['zeus/vaxeln','agenter'],ord:'nyckel växeln agent api openai anthropic gemini'},
  {id:'kostnader',namn:'Kostnader',text:'Per projekt, modell och dag, samt månadens tak',vyer:['ekonomi'],ord:'kostnad ekonomi budget netto intäkt pengar'},
- {id:'projekt',namn:'Projektens teknik',text:'Filer, versioner, publicering, utskick och samtalslogg',vyer:['kunder','company-map'],projekt:true,ord:'arbetsrum styrning baslinje mandat kunder roller import'},
+ {id:'projekt',namn:'Projektens teknik',text:'Filer, versioner, publicering, utskick och samtalslogg',vyer:['kunder','company-map'],projekt:true,ord:'produktförslag förslag arbetsrum styrning baslinje mandat kunder roller import'},
  {id:'installningar',namn:'Inställningar',text:'Alla inställningar och loggen över ändringar',vyer:['zeus/installningar'],ord:'inställning utseende tema mörkt ljust ändringslogg'},
  {id:'arkiv',namn:'Arkiv',text:'Avslutade projekt, avslagna idéer och kodhändelser',vyer:['arkiv','zeus/kodhandelser'],ord:'historik stoppade återuppta'}
 ];
@@ -17434,7 +17438,7 @@ function uhListaHtml(sok){
  const ord=uhNorm(sok).split(/\s+/).filter(Boolean);
  const rad=(o,traffar)=>'<li><a class="uh-rad" href="'+uhHref(o)+'"><b>'+esc(o.namn)+'</b><span>'+esc(o.text)+'</span></a>'
   +(traffar.length?'<ul class="uh-traffar">'+traffar.map(([t,h])=>'<li><a href="'+esc(h)+'">'+esc(t)+'</a></li>').join('')+'</ul>':'')+'</li>';
- const rader=UH_OMRADEN.map(o=>{
+ const rader=(ord.length?[...UH_OMRADEN,UH_GAMLA]:UH_OMRADEN).map(o=>{
   if(!ord.length)return rad(o,[]);
   const sett=new Set(),traffar=uhPoster(o).filter(([t,h,b])=>uhTraff(t+' '+b,ord)&&!sett.has(t)&&sett.add(t)).slice(0,5);
   return traffar.length||uhTraff([o.namn,o.text,o.ord].join(' '),ord)?rad(o,traffar):'';

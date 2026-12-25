@@ -66,6 +66,25 @@ class ProjektRailOverlap(unittest.TestCase):
             return route.fulfill(content_type="application/json", body=self.paritet)
         return route.abort()
 
+    def test_menyn_syns_efter_varje_sidbyte(self):
+        """Fokus på innehållet efter ett klick får inte rulla toppmenyn och Stoppa Zeus ur bild."""
+        for bredd in (390, 1440):
+            page = self.browser.new_page(viewport={"width": bredd, "height": 700})
+            page.route("**/*", self._svara)
+            page.goto("https://kommandobryggan.test/v3/#idag", wait_until="domcontentloaded")
+            page.wait_for_selector("#app:not([hidden])", timeout=15000)
+            for h in ("#under-huven", "#cockpit", "#portfolj", "#idag"):
+                with self.subTest(bredd=bredd, h=h):
+                    page.evaluate("window.scrollTo(0, 9999)")
+                    page.locator(f'.topp a[href="{h}"]').last.evaluate("e => e.click()")
+                    page.wait_for_function(
+                        "h => document.body.dataset.vy === h.slice(1) && document.activeElement?.id === 'innehall'"
+                        " && document.getElementById('vy').getAttribute('aria-busy') !== 'true'", arg=h, timeout=10000)
+                    self.assertGreaterEqual(page.locator("#stoppaZeus").bounding_box()["y"], 0)
+                    self.assertEqual(page.evaluate("scrollY"), 0)
+                    page.evaluate("document.activeElement.blur()")
+            page.close()
+
     def test_toppmenyn_tacker_inget(self):
         for bredd in BREDDER:
             with self.subTest(bredd=bredd):

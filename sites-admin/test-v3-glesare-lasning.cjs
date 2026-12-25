@@ -107,6 +107,9 @@ const sek = (ms) => Math.round(ms / 1000);
   // 2026-12-25: Cockpit läser också zeus_projekt_drift (publicerad eller inte, 37 källor): 20 × 37 + 2 + 2 × 10 = 762;
   // taket höjs med en källa per läsning till 780 (78 per minut), som inte rymmer en extra omläsning (37).
   const N_COCKPIT = 780;
+  // Stoppa Zeus i toppmenyn visar nödstoppets läge på alla sidor: en rad, högst en gång per minut, alltså 10 till på
+  // 10 minuter. Tillsammans 790, som fortfarande inte rymmer en extra omläsning av Cockpit (37).
+  const STOPP_LAS = 10;
   {
     // Menyns antal läser VANTAR_LAS källor, direkt efter inloggningen och genom läsrytmen (ingen egen timer).
     const s = setup({ rutt: 'hem' });
@@ -133,9 +136,9 @@ const sek = (ms) => Math.round(ms / 1000);
     const sjalv = s.anrop.filter((a) => a.k === 'from:zeus_sjalvstandighet_dygn').length;
     assert(rutt === 'hem' ? sjalv >= 1 && sjalv <= 3 : sjalv === 0, rutt + ': självständighetskortet läses bara på Hem, högst var 5:e minut (' + sjalv + ')');
     if (rutt === 'cockpit') {
-      const perGang = forsta - VANTAR_LAS - 1; // stoppknappen i toppmenyn läser sitt läge en gång, inte vid varje omläsning
+      const perGang = forsta - VANTAR_LAS - 1; // stoppknappen i toppmenyn läser sitt läge en gång, sedan högst en gång per minut
       assert(perGang * 20 + 2 + 2 * VANTAR_LAS <= N_COCKPIT, 'Cockpit läser ' + perGang + ' källor per gång (och menyns antal ' + VANTAR_LAS + '); justera N om den växt');
-      assert(n <= N_COCKPIT, 'Cockpit: högst ' + N_COCKPIT + ' anrop per 10 min, fick ' + n);
+      assert(n <= N_COCKPIT + STOPP_LAS, 'Cockpit: högst ' + (N_COCKPIT + STOPP_LAS) + ' anrop per 10 min, fick ' + n);
     }
   }
 

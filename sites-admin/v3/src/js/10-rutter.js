@@ -164,6 +164,8 @@ async function visaRutt(hash,fokus=false){
  // måste innehålla exakt det sparade innehållet) säger det, så att hoppet till det nya innehållet inte kommer oväntat.
  vyUpptagen(true,VY_MINNE.has(nyckel));
  if(vy&&aktuellNyckel!==nyckel)vy.innerHTML=VY_MINNE.get(nyckel)||'<div class="tom" role="status">Läser…</div>';
+ // En ny sida börjar högst upp, så att toppmenyn och Stoppa Zeus syns. Fokus nedan får inte rulla förbi dem.
+ if(fokus&&aktuellNyckel!==nyckel&&typeof window.scrollTo==='function')window.scrollTo(0,0);
  aktuellNyckel=nyckel;
  // Den första läsningen registreras som pågående omritning, så att en synlig flik eller intervallet inte
  // startar en andra läsning av samma vy medan den här pågår.
@@ -173,7 +175,7 @@ async function visaRutt(hash,fokus=false){
  try{await p;}finally{if(omritning&&omritning.p===p)omritning=null;if(mitt===vyNummer)vyUpptagen(false);if(VY_SLINGA)lasStampla(VY_SLINGA);}
  if(mitt===vyNummer){if($('vy'))VY_MINNE.set(nyckel,$('vy').innerHTML);if(rutt.cell)await pulsYtaRita(projekt||valtProjekt);}
  else if(VY_MINNE.has(aktuellNyckel)&&$('vy'))$('vy').innerHTML=VY_MINNE.get(aktuellNyckel);
- if(fokus&&mitt===vyNummer)$('innehall').focus?.();
+ if(fokus&&mitt===vyNummer)$('innehall').focus?.({preventScroll:true});
  // Sist, så att fokus hamnar på idéns beslutspanel och inte på sidans innehåll.
  if(ide!==undefined&&mitt===vyNummer&&typeof ideOppnaLank==='function')await ideOppnaLank(ide);
 }
@@ -260,7 +262,7 @@ function omritaOmMojligt(){
 }
 // Alla vyer, också Cockpit, läses om var 30:e sekund medan fliken syns; aldrig när den är dold, och glesare efter
 // fel (09-lasrytm.js). Cockpit läste förut ~35 källor var fjärde sekund (databasens IO-budget tog slut 2026-11-25).
-const VY_SLINGA=typeof lasSlinga==='function'?lasSlinga('vy',LASRYTM.VY_MS,()=>omritaOmMojligt()):null;
+const VY_SLINGA=typeof lasSlinga==='function'?lasSlinga('vy',LASRYTM.VY_MS,()=>{if(typeof stoppLas==='function')stoppLas();return omritaOmMojligt();}):null;
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));
 
 // Samma synliga och upplästa status i alla vyer; okänt skiljs från verifierat 0. Talet är källans (420,

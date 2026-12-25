@@ -241,10 +241,12 @@ function stoppSatt(rad){
  k.textContent=stoppPa?'Zeus är stoppad. Starta igen':'Stoppa Zeus';
  k.classList?.toggle?.('pa',stoppPa);
 }
+// Oläst läge sägs på knappen. Den går att trycka på ändå, eftersom trycket läser om läget först.
+function stoppOkant(){stoppPa=null;stoppTid=0;const k=$('stoppaZeus');if(k){k.textContent='Stoppa Zeus (läget okänt)';k.classList?.toggle?.('pa',false);}}
 async function stoppLas(){
- if(stoppTid&&Date.now()-stoppTid<60000)return;
+ if(stoppTid&&Date.now()-stoppTid<55000)return;
  stoppTid=Date.now();
- try{stoppSatt(await lasNodstopp());}catch{stoppTid=0;}
+ try{stoppSatt(await lasNodstopp());}catch{stoppOkant();}
 }
 async function stoppTryck(){
  if(stoppUpptagen)return;

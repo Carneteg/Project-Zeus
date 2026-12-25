@@ -52,6 +52,7 @@ let klart = false;
   // Läget kan inte läsas: inget skrivs och det sägs.
   s = setup({ lasFel: true }); await s.ctx.las(); await s.ctx.tryck();
   assert.equal(s.logg.skriv.length, 0); assert.match(s.ctx.toastText(), /inget ändrades/);
+  assert.equal(s.knapp.textContent, 'Stoppa Zeus (läget okänt)', 'ett oläst läge visas inte som igång');
   // Skrivningen misslyckas: det sägs, och knappen påstår inte att Zeus är stoppad.
   s = setup({ skrivFel: true }); await s.ctx.las(); await s.ctx.tryck();
   assert.equal(s.knapp.textContent, 'Stoppa Zeus'); assert.match(s.ctx.toastText(), /kunde inte bekräftas/);
