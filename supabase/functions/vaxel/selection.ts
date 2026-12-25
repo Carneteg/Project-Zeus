@@ -102,7 +102,9 @@ export function assess(route: Route, price: Price | undefined, evidence: Evidenc
   // strukturerat svar är modellens omdöme om innehållet, ingen driftstörning: det spärrar inte modellen för andra
   // uppdrag. Inom samma uppdrag räknas det (så att nästa försök där går till en annan modell).
   // Undantag 2026-12-25: en granskning låst till en enda familj kan inte gå till en annan. Där får granskaren svara igen
-  // efter sin styrflagga (cloud/projektpr.py granska_typat kräver då flaggan som fynd); annars stod delen still en timme.
+  // efter sin styrflagga; annars stod delen still en timme. Projektgranskningen (cloud/projektpr.py granska_typat) kräver då
+  // flaggan som fynd. Gäller alla granska-anrop låsta till en familj, även rådslag och förslagsprov. 472 har redan sparat
+  // flaggan som ett ärende.
   const egenFlagga=(r: Receipt)=>klass==='granska'&&evidence.enfamilj===true&&/^governance_escalation: /.test(r.fel??'');
   const omdome=(r: Receipt)=>r.status==='fel'&&typeof r.fel==='string'&&INNEHALLSOMDOME.test(r.fel)&&
     (egenFlagga(r)||!(evidence.task_id!=null&&r.task_id===evidence.task_id));

@@ -298,7 +298,7 @@ class Flodet(unittest.TestCase):
         otypat = utlatande(False, 'Något känns fel med leveransen.', fynd=())
         for nr, (namn, svar, fel) in enumerate((
                 ('växelfel', [utlatande()], {'openai': 'växeln HTTP 502 leverantor_fel: osäkert'}),
-                ('styrflagga', [utlatande()], {'openai': flagga}),
+                ('styrflagga', [utlatande(fynd=[('process', 'Flaggan gäller byggjournalen, inte koden.')])], {'openai': flagga}),
                 ('underkänt utan fynd', [otypat, utlatande()], None),
                 ('fynd saknas', [utlatande(fynd=None), utlatande()], None),
                 ('okänd typ', [utlatande(fynd=[('allvarligt', 'Något är fel i filen index.html.')]), utlatande()], None)), 1):
@@ -383,7 +383,7 @@ class Flodet(unittest.TestCase):
         self.assertEqual((ut['granskare'], [f['typ'] for f in ut['fynd']], sov), ('openai/gpt-6.1-sol', ['process'], []))
         forsta, andra = klient.anrop
         self.assertIn('kontroll i produktion görs av Zeus efter mergen', forsta['system'])
-        self.assertNotIn('förra svar', forsta['system'])
+        self.assertNotIn('tidigare svar', forsta['system'])
         self.assertIn('började med en styrflagga', andra['system'])
         self.assertIn('production_verification_required', andra['messages'][0]['content'])
         self.assertEqual(andra['las_familjer'], ['openai'])
@@ -398,11 +398,23 @@ class Flodet(unittest.TestCase):
 
     def test_styrflagga_forsvinner_aldrig_tyst(self):
         # Ett godkännande utan flaggan som fynd, eller en ny flagga, är inget utlåtande: hinder, aldrig merge.
-        for svar in (utlatande(), self.PRODFLAGGA):
-            with self.subTest(str(svar)[:20]):
-                ut, klient, sov = self.flaggad(svar, self.PRODFLAGGA, svar)
-                self.assertIn('Ingen modell', ut['fel'])
-                self.assertEqual((len(klient.anrop), sov), (4, [60]))
+        for svar in (utlatande(), self.PRODFLAGGA, 'växeln svarade inte'):
+            for sist in (utlatande(), self.PRODFLAGGA):
+                with self.subTest(f'{str(svar)[:20]} {str(sist)[:20]}'):
+                    ut, klient, sov = self.flaggad(svar, sist)
+                    self.assertIn('Ingen modell', ut['fel'])
+                    self.assertEqual((len(klient.anrop), sov), (3, [60]))
+                    # Andra varvet får också flaggan; annars kunde ett rent svar dölja den (granskningen av #1798).
+                    self.assertIn('production_verification_required', klient.anrop[2]['messages'][0]['content'])
+
+    def test_styrflagga_foljer_med_till_en_annan_familj(self):
+        for fynd, mergar in (((), False), ([('process', 'Produktionen kontrolleras efter mergen.')], True)):
+            klient = FakeGranskare([utlatande(fynd=fynd)] * 2, 'anthropic/x', {'openai': self.PRODFLAGGA})
+            svar = pp.granska_typat(order(), klient, ['openai', 'xiaomi_mimo'], 'diff', [], '', kriterier=[], bevis=None,
+                                    dolj=None, orderbilagor=(), sleep=lambda s: None, now=lambda: 0)
+            self.assertEqual('fel' not in svar, mergar)
+            annan = next(a for a in klient.anrop if a['las_familjer'] == ['xiaomi_mimo'])
+            self.assertIn('production_verification_required', annan['messages'][0]['content'])
 
     def test_lasfiler_och_binarfiler_blir_bevis_saknas(self):
         diff = ('diff --git a/package-lock.json b/package-lock.json\n--- a/package-lock.json\n+++ b/package-lock.json\n+x\n'
