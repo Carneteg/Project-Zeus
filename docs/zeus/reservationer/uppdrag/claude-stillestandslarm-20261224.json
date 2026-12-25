@@ -1,0 +1,16 @@
+{
+  "id": "claude-stillestandslarm-20261224",
+  "vad": "Larmen om att en vakt har stannat når ägarens mejl (511, sedan driftsättning av agarlarm).",
+  "kedjesteg": "rättning av larm som inte når fram",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/511_stillestand_larmar.sql, supabase/rollback/511_stillestand_larmar.sql, supabase/migrations/vantar/511.json, supabase/functions/agarlarm/index.ts, supabase/functions/agarlarm/index_test.ts, tests/db/stillestand_511.sql, tests/test_migration_511.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, tests/test_g0_migrationsordning.py, scripts/g0_repokvitto.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias ja, och ett provlarm har nått ägarens inkorg.",
+  "beroenden": "476 och 507 i drift. Delar provkedjans filer med #1769 och #1746 (olika rader).",
+  "kraver_tobias": "Ja till merge (C-listad) och drift-ja bundet till sha256. Nyckel och driftsättning av agarlarm frågas separat.",
+  "gren": "claude/vaktlarm-mejl-511",
+  "pr": 1778,
+  "lage": "Tobias 2026-12-24: ja till steg 1 i åtgärdsplanen, där larm till mejlen förbereds."
+}

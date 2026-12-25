@@ -7,7 +7,7 @@
   "granskare": "Fristående OpenAI-underagent på exakt head; granskaren mergar enligt kanon",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "supabase/migrations/510_gemensamma_lardomar.sql, supabase/rollback/510_gemensamma_lardomar.sql, supabase/migrations/vantar/510.json, tests/db/gemensamma_lardomar_510.sql, tests/db/rolltexter_452.sh, tests/db/selftest.sh, tests/db/x7_lage.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, tests/test_migration_510.py, docs/zeus/reservationer/migrationer/510.json, docs/zeus/reservationer/uppdrag/codex-ideko-52-m2.json, docs/zeus/overlamning/codex-ideko-52-m2.md",
+  "skrivomrade": "supabase/migrations/510_gemensamma_lardomar.sql, supabase/rollback/510_gemensamma_lardomar.sql, supabase/migrations/vantar/510.json, tests/db/gemensamma_lardomar_510.sql, tests/db/rolltexter_452.sh, tests/db/selftest.sh, tests/db/x7_lage.py, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, tests/test_migration_510.py, docs/zeus/reservationer/migrationer/510.json, docs/zeus/reservationer/uppdrag/codex-ideko-52-m2.json, docs/zeus/overlamning/codex-ideko-52-m2.md",
   "klart": "SQL-prov med separata projekt, strikt klassning och säkerhetsgrind, aggregering och återställning; oberoende granskning, grön CI och faktiskt driftkvitto. M3 integrerar först därefter.",
   "beroenden": [
     "343",
@@ -15,6 +15,6 @@
     "466"
   ],
   "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
-  "lage": "M2-kandidat: 510, ny intern bank med fasta regeltexter, verifiering av försök/order/plan/uppdrag, privata referenser, aggregering och återkallelse. Tre kontraktprov och skal/Python-syntax gröna lokalt. PG16 saknas lokalt; full CI, oberoende exakt-head-granskning och separat driftväg återstår. Ingen merge medan #1761 eller #1731 kör provkedjan. Fristående granskning av be5aa0a3 fann P1: 343:s riktiga röktest använder vanliga försök med testfall=false. Rättat med fast identitet, aktuell röktestpekare och nattlogg samt separata regressionsfall. Ny exakt-head-granskning och PG16-prov återstår. Granskning på 4906aa17: ytterligare P1 om testklassade projekt och done_test; spärrarna och beteendeproven utökade, 466 krävs.",
+  "lage": "M2-kandidat: 510, ny intern bank med fasta regeltexter, verifiering av försök/order/plan/uppdrag, privata referenser, aggregering och återkallelse. Tre kontraktprov och skal/Python-syntax gröna lokalt. G0-ordning och Advisors rättade efter samordning i #1769. Full CI, oberoende granskning och separat driftväg återstår. Fristående granskning av be5aa0a3 fann P1: 343:s riktiga röktest använder vanliga försök med testfall=false. Rättat med fast identitet, aktuell röktestpekare och nattlogg samt separata regressionsfall. Ny exakt-head-granskning och PG16-prov återstår. Granskning på 4906aa17: ytterligare P1 om testklassade projekt och done_test; spärrarna och beteendeproven utökade, 466 krävs.",
   "gren": "codex/ideko-52-m2-510"
 }

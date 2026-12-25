@@ -17,7 +17,7 @@ class Reservgranskning(unittest.TestCase):
         self.journal = pb.journal_path(order)
 
     def kor(self, bygg, gh, *, prov=None, **orderfalt):
-        return self.flode.kor(bygg, gh, granskare=None, rad=True, prov=prov,
+        return self.flode.kor(bygg, gh, granskare=None, typad=True, prov=prov,
                               familjer=lambda: ['anthropic', 'openai', 'xiaomi_mimo'],
                               granskarens_modell='openai/gpt-6.1-sol', **orderfalt)
 
@@ -30,7 +30,7 @@ class Reservgranskning(unittest.TestCase):
 
         self.assertEqual(res['granskning'], 'godkand')
         request, = reviewer.anrop
-        self.assertEqual(request['las_familjer'], ['openai', 'xiaomi_mimo'])
+        self.assertEqual(request['las_familjer'], ['openai'])
         segment = request['system'].split('orderns tekniska PR-bilagor: ', 1)[1].split('. De hör', 1)[0]
         self.assertCountEqual(re.findall(r'`([^`]+)`', segment), [self.journal, self.orderfil])
         self.assertIn('Granska bilagornas innehåll och all kod som visas i diffen', request['system'])
@@ -48,10 +48,10 @@ class Reservgranskning(unittest.TestCase):
         gh = fixture.FakeGitHub()
         res, _, reviewer = self.kor(self.flode.BYGG, gh, prov=andrat_radslut)
 
-        self.assertEqual(res['granskning'], 'rad_ej_genomford')
-        self.assertIn(f'Orderbilagan {self.orderfil} kunde inte styrkas', res['granskningsrad']['motivering'])
+        self.assertEqual(res['verifieringsarbete'], 'reservgranskare_saknas')
+        self.assertIn(f'Orderbilagan {self.orderfil} kunde inte styrkas', res['motivering'])
         self.assertEqual(reviewer.anrop, [])
-        self.assertEqual(self.flode.merges(gh)[0]['sha'], res['head'])
+        self.assertEqual(self.flode.merges(gh), [])
 
     def test_journalen_maste_innehalla_orderdelens_rubrik_pa_slutrevisionen(self):
         def byt_ut_journal(wt, _):
@@ -60,8 +60,8 @@ class Reservgranskning(unittest.TestCase):
 
         res, _, reviewer = self.kor(self.flode.BYGG, fixture.FakeGitHub(), prov=byt_ut_journal)
 
-        self.assertEqual(res['granskning'], 'rad_ej_genomford')
-        self.assertIn(f'Orderbilagan {self.journal} kunde inte styrkas', res['granskningsrad']['motivering'])
+        self.assertEqual(res['verifieringsarbete'], 'reservgranskare_saknas')
+        self.assertIn(f'Orderbilagan {self.journal} kunde inte styrkas', res['motivering'])
         self.assertEqual(reviewer.anrop, [])
 
 
@@ -120,6 +120,6 @@ class KravprovSomBilagor(unittest.TestCase):
 
         res, _, reviewer = self.kor_med_kravprov(prov=andra)
 
-        self.assertEqual(res['granskning'], 'rad_ej_genomford')
-        self.assertIn(f'Orderbilagan {KRAVFIL} kunde inte styrkas', res['granskningsrad']['motivering'])
+        self.assertEqual(res['verifieringsarbete'], 'reservgranskare_saknas')
+        self.assertIn(f'Orderbilagan {KRAVFIL} kunde inte styrkas', res['motivering'])
         self.assertEqual(reviewer.anrop, [])

@@ -43,7 +43,7 @@ Granskning, CI, C-listan och drift följer `AGENTS.md`, `AUTONOMI.md` och `DRIFT
 | C11 | Roll-loggen: vad, varför, status och belägg per roll och projekt | C1 | drift-ja |
 | C12 | Rådslag mellan modeller före en ägarfråga | C1, C11 | drift-ja |
 | C13 | QA-rollen | C3, C11 | drift-ja |
-| C14 | Zeus driftbudget 2000 kr (klar 28/11) | – | ändrar inställningen |
+| C14 | Zeus driftbudget 2000 kr (klar 28/11). Gäller Zeus egen arbetsyta, inte totaltaket på 5 000 kr | – | ändrar inställningen |
 | C15 | Nattligt rökprov i sandlådan med de tre incidenterna som fall. Tre godkända nätter före det skarpa vattenprovet | C1 | drift-ja |
 | Z0 | Steg 0: Actions-kostnaden (ögonblicksbild, kedjan vid klar för merge, småjobben) | – | merge (C-listan) |
 | Z1 | Steg 1: körmiljön, de vanligaste felen per slag rättas | Z0 | drift-ja om migration |

@@ -386,7 +386,7 @@ def main():
                 # rejected plan proposal may be retried, not the three legacy consumers measured here. It is tested on
                 # 409's production-shaped base (tests/db/kritisk_omforsok_439.sh).
                 continue
-            if number == 509:
+            if number in (502, 509):
                 # Installed and tested with 445 in tests/db/flodesprov_437.sh.
                 continue
             if number in (437, 445):
@@ -480,10 +480,23 @@ def main():
             if number == 500:
                 # 500 replaces 433's cost-frame function (433 is absent here); tests/db/produktforslag_433.sh covers it.
                 continue
+            if number == 507:
+                # 507 (the GitHub watchdog alarm limit) replaces one limit in 476's function, which is absent here. It
+                # is tested on an X7 production-shaped base (tests/db/githubvakt_507.sql).
+                continue
+            if number == 511:
+                # 511 (the standstill alarms become urgent) replaces the notice type in 476's function, which is absent
+                # here. It is tested on an X7 production-shaped base (tests/db/stillestand_511.sql).
+                continue
             if number == 506:
                 # 506 (one bad row no longer stops the investigation sweep; night fixtures) checks the md5 of functions
                 # from 383, 466, 476, 488, 489 and 497, which are absent here. It does not touch the three legacy
                 # consumers measured here. It is tested on an X7 production-shaped base (tests/db/natt_506.sql).
+                continue
+            if number == 508:
+                # 508 (the reviewer's factual errors reach the owner after the last round) requires 339, 343, 367, 424 and
+                # 501, which are absent here. It adds one trigger and changes no existing function. It is tested on an X7
+                # production-shaped base (tests/db/granskningens_utfall_508.sql).
                 continue
             if number == 501:
                 # 501 (a stopped build order creates no owner card) checks the md5 of 185's and 249's functions and
