@@ -812,6 +812,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "507_githubvakt_tolv_timmar.sql" ]; then continue; fi  # X7
   # 511 (morgonvaktens larm blir akuta) kräver 476 och 507 och provas i X7 (tests/db/stillestand_511.sql).
   if [ "$(basename "$f")" = "511_stillestand_larmar.sql" ]; then continue; fi  # X7
+  # 512 (hela gapet i planeringens underlag) provas på den driftlika basen i X7 (tests/db/hela_gapet_512.sql).
+  if [ "$(basename "$f")" = "512_hela_gapet.sql" ]; then continue; fi  # X7
   # 508 kräver 339, 343, 367, 424 och 501; den prövas sist i X7:s driftlika bas (tests/db/granskningens_utfall_508.sql).
   if [ "$(basename "$f")" = "508_granskningens_utfall.sql" ]; then continue; fi  # X7
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
