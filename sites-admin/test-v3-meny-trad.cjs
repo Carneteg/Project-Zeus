@@ -17,7 +17,8 @@ function setup({ varde = false, lasFel = false, ja = true, skrivFel = false } = 
       if (n === 'then') return (ok, nej) => {
         if (t !== 'zeus_installningar') return Promise.resolve({ data: [], error: null }).then(ok, nej);
         if (skriv) { logg.skriv.push(skriv); if (skrivFel) return Promise.resolve({ data: null, error: { message: 'x' } }).then(ok, nej); db.varde = skriv.varde; } else logg.las++;
-        return Promise.resolve(lasFel ? { data: null, error: { message: 'x' } } : { data: [rad()], error: null }).then(ok, nej);
+        const svar = lasFel ? { data: null, error: { message: 'x' } } : { data: [rad()], error: null };
+        return Promise.resolve(db.vanta).then(() => svar).then(ok, nej);
       };
       if (n === 'update') return (v) => { skriv = v; return k; };
       return () => k;
@@ -29,7 +30,7 @@ function setup({ varde = false, lasFel = false, ja = true, skrivFel = false } = 
     window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, clearTimeout() {}, confirm: (t) => { logg.fragor.push(t); return ja; }, fetch: async () => ({ ok: false }),
     URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';aktuellRutt=RUTT.idag;this.las=stoppLas;this.tryck=stoppTryck;this.toastText=()=>$("toast").textContent;', ctx);
+  vm.runInContext(kod + ';aktuellRutt=RUTT.idag;this.las=stoppLas;this.tryck=stoppTryck;this.satt=stoppSatt;this.SLINGA=STOPP_SLINGA;this.lasSlingaKor=lasSlingaKor;this.toastText=()=>$("toast").textContent;', ctx);
   return { ctx, db, logg, knapp: nod('stoppaZeus'), lyssnare };
 }
 let klart = false;
@@ -50,12 +51,23 @@ let klart = false;
   assert.equal(s.logg.skriv.length, 0); assert.equal(s.logg.fragor.length, 0); assert.equal(s.knapp.textContent, 'Zeus är stoppad. Starta igen');
   assert.match(s.ctx.toastText(), /redan stoppad/);
   // Läget kan inte läsas: inget skrivs och det sägs.
-  s = setup({ lasFel: true }); await s.ctx.las(); await s.ctx.tryck();
+  s = setup({ lasFel: true }); await s.ctx.las().catch(() => {}); await s.ctx.tryck();
   assert.equal(s.logg.skriv.length, 0); assert.match(s.ctx.toastText(), /inget ändrades/);
   assert.equal(s.knapp.textContent, 'Stoppa Zeus (läget okänt)', 'ett oläst läge visas inte som igång');
   // Skrivningen misslyckas: det sägs, och knappen påstår inte att Zeus är stoppad.
   s = setup({ skrivFel: true }); await s.ctx.las(); await s.ctx.tryck();
   assert.equal(s.knapp.textContent, 'Stoppa Zeus'); assert.match(s.ctx.toastText(), /kunde inte bekräftas/);
+  // Ett svar som var på väg när läget ändrades får inte skriva över det nya läget.
+  s = setup(); await s.ctx.las();
+  let slapp; s.db.vanta = new Promise((ok) => { slapp = ok; });
+  const vantar = s.ctx.las(); s.ctx.satt({ varde: true }); slapp(); await vantar;
+  assert.equal(s.knapp.textContent, 'Zeus är stoppad. Starta igen', 'ett äldre svar kastas');
+  // Läsrytmen: inget läses när sidan är utloggad, en läsning åt gången, och ett fel väntar minst en minut.
+  s = setup({ lasFel: true }); s.ctx.document.getElementById('app').hidden = true;
+  assert.equal(s.ctx.lasSlingaKor(s.ctx.SLINGA), null); assert.equal(s.logg.las, 0, 'utloggad: ingen läsning');
+  s.ctx.document.getElementById('app').hidden = false;
+  const p1 = s.ctx.lasSlingaKor(s.ctx.SLINGA); assert(p1); assert.equal(s.ctx.lasSlingaKor(s.ctx.SLINGA), null, 'ingen parallell läsning'); await p1;
+  assert.equal(s.ctx.SLINGA.fel, 1); assert(s.ctx.SLINGA.nasta - Date.now() >= 59000, 'väntar efter fel'); assert.equal(s.ctx.lasSlingaKor(s.ctx.SLINGA), null); assert.equal(s.logg.las, 1);
   klart = true; console.log('test-v3-meny-trad: OK (Stoppa Zeus i toppmenyn)');
 })().catch((e) => { console.error(e); process.exit(1); });
 process.on('exit', () => { if (!klart) process.exitCode = 1; });

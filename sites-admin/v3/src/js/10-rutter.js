@@ -146,7 +146,7 @@ async function visaRutt(hash,fokus=false){
  const {rutt,projekt,ide,detalj}=tolkaHash(hash);
  if(projekt)valtProjekt=projekt;
  ritaMeny(rutt);
- if(typeof stoppLas==='function')stoppLas();
+ if(typeof STOPP_SLINGA!=='undefined'&&STOPP_SLINGA)lasSlingaKor(STOPP_SLINGA);
  const tillbaka=$('smulor');
  if(tillbaka){tillbaka.innerHTML=typeof tillbakaHtml==='function'?tillbakaHtml(rutt,detalj):'';tillbaka.hidden=!tillbaka.innerHTML;}
  document.body?.setAttribute?.('data-vy',rutt.id);
@@ -262,7 +262,7 @@ function omritaOmMojligt(){
 }
 // Alla vyer, också Cockpit, läses om var 30:e sekund medan fliken syns; aldrig när den är dold, och glesare efter
 // fel (09-lasrytm.js). Cockpit läste förut ~35 källor var fjärde sekund (databasens IO-budget tog slut 2026-11-25).
-const VY_SLINGA=typeof lasSlinga==='function'?lasSlinga('vy',LASRYTM.VY_MS,()=>{if(typeof stoppLas==='function')stoppLas();return omritaOmMojligt();}):null;
+const VY_SLINGA=typeof lasSlinga==='function'?lasSlinga('vy',LASRYTM.VY_MS,()=>omritaOmMojligt()):null;
 window.addEventListener('hashchange',()=>visaRutt(location.hash,true));
 
 // Samma synliga och upplästa status i alla vyer; okänt skiljs från verifierat 0. Talet är källans (420,

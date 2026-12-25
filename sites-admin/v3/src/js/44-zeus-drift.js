@@ -234,20 +234,21 @@ async function satNodstopp(pa,rad=driftData?.nodstopp?.data){
 }
 // Stoppa Zeus i toppmenyn: samma skrivning och bekräftelse som kortet Nödstopp under Drift. Läget läses på nytt före varje
 // tryck, så knappen kan aldrig släppa ett stopp som den inte har visat.
-let stoppPa=null,stoppTid=0,stoppUpptagen=false;
+let stoppPa=null,stoppNr=0,stoppUpptagen=false;
+function stoppVisa(text,pa){const k=$('stoppaZeus');if(k){k.textContent=text;k.classList?.toggle?.('pa',pa);}}
 function stoppSatt(rad){
- stoppPa=rad.varde;stoppTid=Date.now();
- const k=$('stoppaZeus');if(!k)return;
- k.textContent=stoppPa?'Zeus är stoppad. Starta igen':'Stoppa Zeus';
- k.classList?.toggle?.('pa',stoppPa);
+ stoppPa=rad.varde;stoppNr++;
+ stoppVisa(stoppPa?'Zeus är stoppad. Starta igen':'Stoppa Zeus',stoppPa);
 }
-// Oläst läge sägs på knappen. Den går att trycka på ändå, eftersom trycket läser om läget först.
-function stoppOkant(){stoppPa=null;stoppTid=0;const k=$('stoppaZeus');if(k){k.textContent='Stoppa Zeus (läget okänt)';k.classList?.toggle?.('pa',false);}}
+// Läget läses genom läsrytmen (09-lasrytm.js): högst en gång per minut, en läsning åt gången och glesare efter fel.
+// Ett svar som är äldre än ett läge som redan visats kastas. Oläst läge sägs på knappen; den går att trycka på ändå,
+// eftersom trycket läser om läget först.
 async function stoppLas(){
- if(stoppTid&&Date.now()-stoppTid<55000)return;
- stoppTid=Date.now();
- try{stoppSatt(await lasNodstopp());}catch{stoppOkant();}
+ const nr=stoppNr;
+ try{const rad=await lasNodstopp();if(nr===stoppNr)stoppSatt(rad);}
+ catch(e){if(nr===stoppNr){stoppPa=null;stoppVisa('Stoppa Zeus (läget okänt)',false);}throw e;}
 }
+const STOPP_SLINGA=typeof lasSlinga==='function'?lasSlinga('stopp',60000,()=>$('app')?.hidden?undefined:stoppLas()):null;
 async function stoppTryck(){
  if(stoppUpptagen)return;
  stoppUpptagen=true;
