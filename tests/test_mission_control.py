@@ -63,7 +63,7 @@ class MissionControl(unittest.TestCase):
 
                 p.evaluate("location.hash='#zeus'")
                 p.locator('#underHuven[aria-current="true"]').wait_for()
-                tillbaka = p.get_by_role("navigation", name="Var du är").get_by_role("link", name="← Under huven")
+                tillbaka = p.get_by_role("navigation", name="Var du är").get_by_role("link", name="\u2190 Under huven")
                 lankar = p.locator(".topp a, .topp button").all()[1:] + [tillbaka]
                 self.assertEqual(len(lankar), 6)
                 for lank in lankar:
@@ -73,7 +73,7 @@ class MissionControl(unittest.TestCase):
                     self.assertLessEqual(ruta["x"] + ruta["width"], bredd)
                 p.locator("#stoppaZeus").focus()
                 p.keyboard.press("Tab")
-                self.assertEqual(p.locator(":focus").inner_text(), "← Under huven")
+                self.assertEqual(p.locator(":focus").inner_text(), "\u2190 Under huven")
                 self.assertGreaterEqual(p.locator(":focus").evaluate(
                     "e => parseFloat(getComputedStyle(e).outlineWidth)"), 2)
                 p.keyboard.press("Enter")

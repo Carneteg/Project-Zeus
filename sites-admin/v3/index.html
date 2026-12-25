@@ -5164,8 +5164,11 @@ function ritaVersion(d){
   +(commit?'<p>Köragentens kod: '+esc(commit.detalj)+'</p>':'')+'<p class="dampad">Molnet kör alltid den senaste koden på main. Det finns ingen lokal köragent att uppdatera.</p></section>';
 }
 async function vyZeusDrift(){
+ const nr=stoppNr;
  [driftData]=await Promise.all([lasDrift(),pcLasHandelser()]);
  const d=driftData;
+ // Har nödstoppet ändrats medan sidan lästes är radens läge gammalt: läs den raden igen, så att kortet och knappen stämmer.
+ if(nr!==stoppNr)d.nodstopp=await las(lasNodstopp);
  if(d.nodstopp.data)stoppSatt(d.nodstopp.data);
  $('vy').innerHTML=ritaNodstopp(d)+ritaAutomerge(d)+ritaKorthet(d)+ritaKorstatus(d)+ritaFelko(d)+ritaStabil(d)+ritaScheman(d)+ritaVersion(d)+pcHandelserHtml()+'<section class="kort" id="kontrollkvittoMount"></section>';
  mountKvitto(document.getElementById('kontrollkvittoMount'));
