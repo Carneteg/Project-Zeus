@@ -88,6 +88,18 @@ function ritaTidslogg(d){
   +'<span class="dampad" role="status" id="hemTidStatus">'+(hemTidOsaker?'Förra posten kunde inte bekräftas. Kontrollera listan först.':'')+'</span></div></form></details>';
  return h+'</section>';
 }
+// Själva skrivningen, delad av formuläret på Hem och Zeus (63e-zeus.js). false: utfallet är okänt, och inget nytt
+// försök går innan ägaren har kontrollerat (hemBestallOsaker).
+async function bestallningSkicka(args){
+ if(hemBestallOsaker||hemUpptagen.has('bestall'))return false;
+ hemUpptagen.add('bestall');
+ try{
+  const {data,error}=await sb.rpc('zeus_bestallning_skapa',args);
+  if(error||!schemaCheck(UTV_V3.skapaSvar,data))throw new Error();
+  return true;
+ }catch{hemBestallOsaker=true;return false;}
+ finally{hemUpptagen.delete('bestall');}
+}
 async function hemBestall(){
  const meddela=t=>{const s=$('hemBestallStatus');if(s)s.textContent=t;};
  if(hemBestallOsaker||hemUpptagen.has('bestall'))return false;
@@ -99,10 +111,9 @@ async function hemBestall(){
  const args={p_titel:utkast.titel.trim(),p_fraga:utkast.fraga.trim(),p_skills:valda};
  if(valda.some(id=>!tillatna.has(id))||!utvGiltig(UTV_V3.skapaArgs,args)){meddela('Titel 3–200 tecken, text 10–4 000 tecken och 1–8 expertgranskningar. Inget skickades.');return false;}
  if(!confirm('Beställ "'+args.p_titel+'" med '+valda.length+' expertgranskningar? Rådets utvärdering kostar mot Zeus budget. Inget bygge startar.'))return false;
- hemUpptagen.add('bestall');meddela('Skickar…');
+ meddela('Skickar…');
  try{
-  const {data,error}=await sb.rpc('zeus_bestallning_skapa',args);
-  if(error||!schemaCheck(UTV_V3.skapaSvar,data))throw new Error();
+  if(!await bestallningSkicka(args))throw new Error();
   toast('Beställningen är skapad. Rådet utvärderar.');
   if(aktuellRutt?.id==='cockpit'){
    const form=$('hemBestallForm'),nu=[...(form?.querySelectorAll?.('input[name="skill"]:checked')||[])].map(x=>x.value);
@@ -113,7 +124,6 @@ async function hemBestall(){
   else if(aktuellRutt?.id==='hem')await vyHem();
   return true;
  }catch{hemBestallOsaker=true;meddela('Beställningen kunde inte bekräftas. Kontrollera förloppet innan du försöker igen.');return false;}
- finally{hemUpptagen.delete('bestall');}
 }
 async function hemLoggaTid(){
  const meddela=t=>{const s=$('hemTidStatus');if(s)s.textContent=t;};
@@ -183,7 +193,7 @@ document.addEventListener('click',e=>{
  const t=e.target.closest?.('[data-lev-atgard],[data-lev-godk],[data-hem-kontrollerat]');if(!t)return;
  if(t.dataset.levGodk)levGodkannande(t.dataset.id,t.dataset.levGodk);
  else if(t.dataset.levAtgard)utvAtgard(t.dataset.levAtgard,t.dataset.id,levData,vyBeslut,'beslutStatus');
- else if(t.dataset.hemKontrollerat==='bestall'){if(confirm('Har du kontrollerat förloppet? Ett nytt försök kan skapa en beställning till.')){hemBestallOsaker=false;if(aktuellRutt?.id==='cockpit')vyCockpit();else if(aktuellRutt?.id==='hem')vyHem();}}
+ else if(t.dataset.hemKontrollerat==='bestall'){if(confirm('Har du kontrollerat förloppet? Ett nytt försök kan skapa en beställning till.')){hemBestallOsaker=false;if(aktuellRutt?.id==='cockpit')vyCockpit();else if(aktuellRutt?.id==='hem')vyHem();else if(aktuellRutt?.id==='zeus-nu')znFormRita('[data-zn-expert]');}}
  else if(t.dataset.hemKontrollerat==='tid'){if(confirm('Har du kontrollerat om posten redan finns i tidsloggen?')){hemTidOsaker=false;vyHem();}}
 });
 document.addEventListener('submit',e=>{

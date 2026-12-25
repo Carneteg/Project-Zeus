@@ -72,6 +72,21 @@ PROJEKT_JS = r"""() => { const D=window.__ckD,U=window.__ckU,min=m=>new Date(Dat
 }"""
 
 
+# Zeus (skissen Tobias godkände 2026-12-24): modellerna, projekten och rollerna. Påhittad provdata ovanpå PROJEKT_JS.
+ZEUS_JS = r"""() => { const D=window.__ckD,U=window.__ckU,min=m=>new Date(Date.now()-m*60000).toISOString();
+ const lev=(id,namn,aktiv=true)=>({...D.zeus_providers[0],id,namn,aktiv});
+ D.zeus_providers=[lev('anthropic','Anthropic (Claude)'),lev('deepseek','DeepSeek (Flash)'),lev('openai','OpenAI (GPT)'),lev('gemini_vertex_eu','Google Gemini (Vertex EU)'),lev('gemini_aistudio','Google Gemini (AI Studio)'),
+  lev('moonshot','Moonshot (Kimi)'),lev('mistral','Mistral (EU)'),lev('xiaomi_mimo','Xiaomi MiMo (Pro)'),lev('jev','Jev (Beslut)',false)];
+ const grund=D.zeus_vaxel_log[0],v=(n,provider,model,status,kostnad_sek,m)=>({...grund,id:U(1000+n),task_id:null,provider,model,status,kostnad_sek,created_at:min(m),updated_at:min(m)});
+ D.zeus_vaxel_log=[v(1,'anthropic','claude-a','klar',10.4,300),v(2,'anthropic','claude-b','klar',2,2000),v(3,'anthropic','claude-a','hoppad',0,1),v(4,'openai','gpt-a','reserverad',0.5,2),
+  v(5,'openai','gpt-a','klar',0.4,60),v(6,'mistral','mistral-a','osaker',null,90),v(7,'deepseek','flash','klar',5,60*24*8),v(8,'gemini_aistudio','gemini-a','klar',1,500),v(9,'gemini_vertex_eu','gemini-b','fel',1,700)];
+ let n=0;const r=(p,roll,status,m,vad,x)=>({id:++n,projekt_id:U(p),roll,vad,varfor:'Kontrollerna var gröna',status,belagg:null,nasta_steg:'Nästa del i byggplanen',tid:min(m),kalla:'byggorder',...x});
+ D.zeus_rollhandelse=[r(9,'em','klar',60,'Godkände startsidan'),r(9,'em','klar',600,'Godkände grunden'),r(9,'utvecklare','klar',80,'Lämnade startsidan till granskning'),r(9,'qa','hinder',30,'Kunde inte prova startsidan',{varfor:'Mätning saknas',nasta_steg:null}),
+  r(9,'granskare','klar',60*24*9,'En gammal händelse'),r(10,'pm','klar',90,'Skrev ett förslag'),r(99,'em','klar',5,'Zeus eget prov')];
+ D.zeus_arbetslage=[];
+}"""
+
+
 # En omläsning tvingas som i test_cockpit_live.LAS_NU: lässlingorna åldras och fliken säger att den syns (09-lasrytm.js).
 class ForenkladBryggaResor:
     """Journeys collected by test_cockpit_live; this mixin is not collected twice."""
@@ -82,6 +97,7 @@ class ForenkladBryggaResor:
             stub = stub.replace("if(n==='is_admin')", "if(n==='zeus_installning_angra')return {data:{angrad:true,andringar:1},error:null};if(n==='zeus_contract_version')return {data:{nycklar:2,arbetsytor:2,vaxel:2,installningar:2},error:null};if(n==='is_admin')")
             stub = stub.replace("if(n==='is_admin')", "if(n==='zeus_bestallning_skapa'){if(window.__fkOrderFail||window.__fkOrderError)return {data:null,error:{message:'unconfirmed'}};if(window.__fkDelay)await new Promise(r=>window.__fkResolve=r);return {data:{bestallning_id:U(700),rad_id:U(701),mapp:'prov',experter:1,status:'utvardering'},error:null};}if(n==='is_admin')")
             stub = stub.replace("let first=0,last=Infinity;const k={", "let first=0,last=Infinity,write=null;const k={is(c,v){f.push(r=>(r[c]??null)===v);return k},update(p){write=p;return k},delete(){write='delete';return k},")
+            stub = stub.replace("return {auth:{", "return {functions:{invoke:async(n,o)=>{window.__fkFragor=(window.__fkFragor||[]).concat([[n,o.body]]);return window.__fkSvar||{data:null,error:{}}}},auth:{", 1)
             stub = stub.replace("select(){return k}", "select(cols){window.__fkSelects=(window.__fkSelects||[]).concat([[t,cols]]);return k}")
             stub = stub.replace("then(ok,nej){", "then(ok,nej){window.__fkReads=(window.__fkReads||[]).concat([t]);")
             stub = stub.replace("rows.sort((a,b)=>", "if(write){window.__fkWrites=(window.__fkWrites||0)+1;window.__fkWriteTables=(window.__fkWriteTables||[]).concat([t]);if(write==='delete')window.__ckD[t]=(window.__ckD[t]||[]).filter(r=>!rows.includes(r));else rows.forEach(r=>Object.assign(r,write));}rows.sort((a,b)=>")
@@ -122,7 +138,7 @@ class ForenkladBryggaResor:
                 self.assertRegex('|'.join(p.locator('.idag-sida h2').all_text_contents()), r'^Fel som lagas utan dig\|AI-kostnad i [a-z]+\|Projekt$')
                 self.assertEqual(p.locator('#agarNotiser').count(), 0)
                 p.wait_for_function("document.querySelector('#vantarAntal')?.textContent==='2'")
-                self.assertEqual(p.locator('#meny a').evaluate_all("es=>es.map(e=>e.hash)"), ['#idag', '#projekt', '#cockpit'])
+                self.assertEqual(p.locator('#meny a').evaluate_all("es=>es.map(e=>e.hash)"), ['#idag', '#projekt', '#zeus-nu'])
                 self.assertEqual(p.locator('#stoppaZeus').inner_text(), 'Stoppa Zeus')
                 for lank in p.locator('.topp a, .topp button').all()[1:]:
                     self.assertGreaterEqual(lank.bounding_box()['height'], 44)
@@ -132,7 +148,7 @@ class ForenkladBryggaResor:
                 p.fill('#uhSok', 'nyckel')
                 self.assertEqual(p.locator('.uh-rad b').all_text_contents()[0], 'Modeller och nycklar')
                 self.assertEqual(p.locator('#uhSok').evaluate('e=>e===document.activeElement'), True)
-                p.click('#meny a[href="#cockpit"]')
+                p.evaluate("location.hash='#cockpit'")
                 p.wait_for_selector('#ckSkal')
                 p.click('.fk-mer [data-ck-nod="kp"]')
                 self.assertIn('Händelseloggen', p.locator('#ckLada h3').inner_text())
@@ -471,6 +487,133 @@ class ForenkladBryggaResor:
         self.assertIn('Vilka produkter som är publicerade kunde inte läsas.', p.locator('.pj').inner_text())
         self.assertFalse(errors + errors2, errors + errors2)
 
+    def _zeus(self, fore=None, **ctx):
+        p, errors = self._kontext(**ctx)
+        p.goto('https://kommandobryggan.test/v3/#under-huven')
+        p.wait_for_selector('.uh-rad')
+        for js in (IDAG_JS, PROJEKT_JS, ZEUS_JS, fore):
+            if js:
+                p.evaluate(js)
+        p.click('.meny-val:has-text("Zeus")')
+        p.wait_for_selector('.zn-karta .zn-yta')
+        return p, errors
+
+    def _zeus_val(self, p, nod):
+        p.click('[data-zn-nod="' + nod + '"]')
+        return dict(zip(p.locator('.zn-info dt').all_inner_texts(), p.locator('.zn-info dd').all_inner_texts()))
+
+    def test_zeus_tre_diagram_som_i_skissen(self):
+        p, errors = self._zeus()
+        rubrik = p.locator('#vyRubrik')
+        self.assertEqual(rubrik.inner_text(), 'Modellerna Zeus använder')
+        self.assertEqual(p.locator('[data-zn-vy]').all_inner_texts(), ['AI-modeller', 'Projekt', 'Roller'])
+        self.assertEqual(p.locator('.zn-text b').all_inner_texts(), ['OpenAI', 'Moonshot', 'DeepSeek', 'Mistral', 'Jev', 'Gemini', 'Xiaomi MiMo', 'Anthropic'])
+        # Bara modellen med ett anrop igång rör sig. Överhoppade anrop och anrop äldre än sju dagar är inget arbete.
+        self.assertEqual(p.locator('.zn-nod.arbetar').evaluate_all('l=>l.map(e=>e.dataset.znNod)'), ['m:openai'])
+        self.assertEqual(p.locator('.zn-hub').inner_text().split('\n')[-1], '1 modell arbetar')
+        a = self._zeus_val(p, 'm:anthropic')
+        self.assertEqual((a['Klara anrop, 7 dagar'], a['Kostnad, 7 dagar'].replace('\u00a0', ' '), a['Modeller']), ('2', '12 kr', 'claude-a, claude-b'))
+        self.assertEqual(self._zeus_val(p, 'm:gemini')['Kostnad, 7 dagar'].replace('\u00a0', ' '), '2 kr')
+        self.assertEqual(self._zeus_val(p, 'm:mistral')['Kostnad, 7 dagar'], 'Okänd')
+        d = self._zeus_val(p, 'm:deepseek')
+        self.assertEqual((d['Senast använd'], d['Klara anrop, 7 dagar'], d['Modeller']), ('Inte de senaste 7 dagarna', '0', 'Flash'))
+        p.click('[data-zn-vy="p"]')
+        self.assertEqual(rubrik.inner_text(), 'Var projekten är')
+        self.assertEqual(p.locator('.zn-kolumner section h2').all_inner_texts(), ['Idé', 'Analys', 'Bygge', 'Marknad'])
+        self.assertEqual(p.locator('.zn-kolumner section').nth(2).locator('b').all_inner_texts(), ['Exempelprojektet', 'Tredje projektet'])
+        self.assertEqual(self._zeus_val(p, 'p:' + self._pid(p)), {'Läge': 'Väntar på dig', 'Steg': 'Bygge', 'Nästa steg': 'Svara på frågan om testet', 'Vem har nästa steg': 'Du'})
+        self.assertEqual(p.locator('.zn-info > a').get_attribute('href'), '#projektsida/' + self._pid(p))
+        p.click('[data-zn-vy="r"]')
+        self.assertEqual(rubrik.inner_text(), 'Vad rollerna gör')
+        # Bara roller med händelser de senaste sju dagarna; Zeus eget prov är inget projekt.
+        self.assertEqual(p.locator('.zn-roll b').all_inner_texts(), ['Byggledare', 'Utvecklare', 'Provare', 'Produktledare'])
+        self.assertEqual(p.locator('.zn-roll .zn-text > span').all_inner_texts(), ['2 händelser', '1 händelse', 'Hinder', '1 händelse'])
+        self.assertEqual(p.locator('.zn-projektnav b').all_inner_texts(), ['Exempelprojektet', 'Andra projektet'])
+        self.assertEqual(p.locator('.zn-info h2').inner_text(), 'Provare')
+        for vy in 'mpr':
+            p.click('[data-zn-vy="' + vy + '"]')
+            for bredd in (390, 820, 1440):
+                p.set_viewport_size({'width': bredd, 'height': 900})
+                self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), bredd + 1)
+        self.assertFalse(errors, errors)
+
+    def test_zeus_omlasning_behaller_val_och_fokus(self):
+        p, errors = self._zeus()
+        p.click('[data-zn-nod="m:openai"]')
+        p.evaluate("()=>{window.__nod=document.querySelector('[data-zn-nod=\"m:openai\"]')}")
+        # Oförändrat underlag ritar inte om, så pulsen börjar inte om.
+        p.evaluate(LAS_NU)
+        p.wait_for_timeout(300)
+        self.assertTrue(p.evaluate('window.__nod.isConnected'))
+        p.evaluate("()=>{const r=window.__ckD.zeus_vaxel_log.find(r=>r.status==='reserverad');r.status='klar'}")
+        p.evaluate(LAS_NU)
+        p.wait_for_function("!document.querySelector('.zn-nod.arbetar')")
+        self.assertEqual(p.evaluate('document.activeElement.dataset.znNod'), 'm:openai')
+        self.assertIn('Ingen arbetar nu', p.locator('.zn-hub').inner_text())
+        self.assertFalse(errors, errors)
+
+    def test_zeus_okanda_kallor_sags(self):
+        p, errors = self._zeus(fore="()=>{window.__ckErrors={zeus_vaxel_log:'denied',zeus_rollhandelse:'denied'}}")
+        self.assertIn('Vad modellerna gör är okänt', p.locator('.zn-info').inner_text())
+        self.assertEqual(p.locator('.zn-info dd').all_inner_texts()[:3], ['Okänt', 'Okänt', 'Okänd'])
+        self.assertEqual(p.locator('.zn-nod.arbetar').count(), 0)
+        self.assertIn('Okänt vem som arbetar', p.locator('.zn-hub').inner_text())
+        p.click('[data-zn-vy="r"]')
+        self.assertIn('Rollernas logg kunde inte läsas', p.locator('.zn-info').inner_text())
+        p, errors2 = self._zeus(fore="()=>{window.__ckErrors={board_projects:'denied'}}")
+        p.click('[data-zn-vy="p"]')
+        self.assertIn('Var de är är okänt', p.locator('.zn-info').inner_text())
+        self.assertFalse(errors + errors2, errors + errors2)
+
+    def test_zeus_fraga_och_bestallning_fran_samma_falt(self):
+        p, errors = self._zeus()
+        skicka = '.zn-form form button'
+        p.fill('#znText', 'Kort')
+        p.click(skicka)
+        self.assertIn('minst 10 tecken', p.locator('.zn-not').inner_text())
+        text = 'Bygg en sida om priser. Den ska vara enkel.'
+        p.fill('#znText', text)
+        p.click(skicka)
+        # Skicka i sig sänder inget: ägaren väljer om det är en fråga eller en beställning.
+        self.assertEqual(self._rpc(p, 'zeus_bestallning_skapa'), [])
+        p.click('[data-zn-gor="bestall"]')
+        p.click('[data-zn-gor="skicka"]')
+        self.assertIn('Välj en till åtta experter', p.locator('.zn-not').inner_text())
+        self.assertEqual(self._rpc(p, 'zeus_bestallning_skapa'), [])
+        p.check('[data-zn-expert]')
+        # Ett obekräftat svar spärrar nya försök tills ägaren har kontrollerat.
+        p.evaluate('window.__fkOrderFail=true')
+        p.click('[data-zn-gor="skicka"]')
+        p.wait_for_selector('[data-hem-kontrollerat]')
+        self.assertEqual(p.locator('[data-zn-gor="skicka"]').count(), 0)
+        self.assertEqual(p.input_value('#znText'), text)
+        p.evaluate('()=>{window.__fkOrderFail=false;window.confirm=()=>true}')
+        p.click('[data-hem-kontrollerat]')
+        p.click('[data-zn-gor="skicka"]')
+        p.wait_for_function("document.querySelector('.zn-not').textContent.startsWith('Beställningen är skickad')")
+        self.assertEqual(self._rpc(p, 'zeus_bestallning_skapa')[-1], {'p_titel': 'Bygg en sida om priser.', 'p_fraga': text, 'p_skills': ['ekonom']})
+        self.assertEqual(p.input_value('#znText'), '')
+        self.assertFalse(errors, errors)
+
+    def test_zeus_fraga_besvaras_pa_sidan(self):
+        p, errors = self._zeus()
+        fraga = 'Hur går det för projekten?'
+        p.fill('#znText', fraga)
+        p.press('#znText', 'Enter')
+        p.click('[data-zn-gor="fraga"]')
+        # Utan svar står texten kvar, och felet sägs.
+        p.wait_for_function("document.querySelector('.zn-not').textContent.includes('kunde inte svara')")
+        self.assertEqual(p.input_value('#znText'), fraga)
+        p.evaluate("""()=>{window.__fkSvar={error:null,data:{contract_version:1,answer:'Två är <b>igång</b>.',provider:'openai',model:'gpt-a',cost_sek:0.2,contexts:['zeus'],missing_contexts:[],hoppade:[],trace_id:'t'}}}""")
+        p.click('.zn-form form button')
+        p.click('[data-zn-gor="fraga"]')
+        p.wait_for_selector('.zn-svar')
+        self.assertIn('Två är <b>igång</b>.', p.locator('.zn-svar').inner_text())
+        namn, body = p.evaluate('window.__fkFragor.at(-1)')
+        self.assertEqual((namn, body['question']), ('zeus-dialog', fraga))
+        self.assertEqual(self._rpc(p, 'zeus_bestallning_skapa'), [])
+        self.assertFalse(errors, errors)
+
     def test_settings_shortcuts_search_and_no_write(self):
         p, errors = self._sida()
         p.click('#underHuven')
@@ -534,7 +677,7 @@ class ForenkladBryggaResor:
         self.assertEqual(p.locator('#hemBestall').count(), 0, 'Ett sent svar får inte rita Hem över Ekonomi')
         self.assertEqual(p.locator('#ckSkal').count(), 0)
         self.assertEqual(p.evaluate("window.__ckRpc.filter(([n])=>n==='zeus_bestallning_skapa').length"), 1)
-        p.click('#meny a[href="#cockpit"]')
+        p.evaluate("location.hash='#cockpit'")
         p.wait_for_selector('#ckSkal')
         p.fill('#hemBestallTitel', 'Nästa tydliga leverans')
         p.press('#hemBestallTitel', 'Enter')
@@ -671,7 +814,7 @@ class ForenkladBryggaResor:
         p.wait_for_selector('#hemBestallStatus:has-text("kunde inte bekräftas")')
         p.click('.fk-mer a[href="#hem"]')
         p.wait_for_selector('[data-hem-kontrollerat="bestall"]')
-        p.click('#meny a[href="#cockpit"]')
+        p.evaluate("location.hash='#cockpit'")
         p.wait_for_selector('#ckSkal [data-hem-kontrollerat="bestall"]', state='attached')
         if not p.locator('[data-hem-kontrollerat="bestall"]').is_visible():
             p.locator('#hemBestallForm details > summary').click()
@@ -712,7 +855,7 @@ class ForenkladBryggaResor:
         self.assertTrue(p.locator('#vantarAntal').is_visible())
         p.click('#underHuven')
         p.click('.uh-rad[href=\"#ekonomi\"]')
-        p.click('#meny a[href="#cockpit"]')
+        p.evaluate("location.hash='#cockpit'")
         p.wait_for_function("document.querySelector('#vantarAntal').textContent==='2'")
         p.evaluate("window.__ckErrors={zeus_beslutsko:'denied'};for(const s of window.__lasSlingor)s.nasta=0;document.dispatchEvent(new Event('visibilitychange'))")
         p.wait_for_function("document.querySelector('#vantarAntal').getAttribute('aria-label')?.includes('okänt')")

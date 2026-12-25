@@ -5,7 +5,7 @@
 const UH_OMRADEN=[
  {id:'drift',namn:'Drift',text:'Körstatus, stopp, scheman och uppdrag som har fastnat',vyer:['zeus'],ord:'nödstopp felkö köragent automerge version'},
  {id:'prov',namn:'Prov och vakter',text:'Nattprov, hälsokontroller och larm',vyer:['vakter'],ord:'nattpass självtest stoppvakt hälsa'},
- {id:'bygge',namn:'Bygge och granskning',text:'Bygguppdrag, vem som gör vad, granskarens svar och ändringar på väg in',vyer:['bygge-moln','granskning-pr','zeus/utveckling'],ord:'byggorder github pr ci merge codex claude rådet bygglogg'},
+ {id:'bygge',namn:'Bygge och granskning',text:'Bygguppdrag, vem som gör vad, granskarens svar och ändringar på väg in',vyer:['bygge-moln','granskning-pr','zeus/utveckling','cockpit'],ord:'zeus live cockpit byggorder github pr ci merge codex claude rådet bygglogg'},
  {id:'planer',namn:'Planer',text:'Allt som är byggt och planerat, och om det fungerar',vyer:['zeus/roadmap'],ord:'roadmap audit byggplan'},
  {id:'modeller',namn:'Modeller och nycklar',text:'Leverantörer, modellval, nycklar och priser',vyer:['zeus/vaxeln','agenter'],ord:'nyckel växeln agent api openai anthropic gemini'},
  {id:'kostnader',namn:'Kostnader',text:'Per projekt, modell och dag, samt månadens tak',vyer:['ekonomi'],ord:'kostnad ekonomi budget netto intäkt pengar'},

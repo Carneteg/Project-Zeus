@@ -103,12 +103,12 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   // 2. Toppmenyn har exakt tre val, och varje rutt hör till ett av dem eller till Under huven (Tobias 2026-12-24).
   api.meny(api.rutt.idag);
   const meny = nod('meny').innerHTML, primar = links(meny);
-  assert.deepEqual(primar, ['#idag', '#projekt', '#cockpit'], 'menyn har exakt tre val: ' + primar);
+  assert.deepEqual(primar, ['#idag', '#projekt', '#zeus-nu'], 'menyn har exakt tre val: ' + primar);
   assert.deepEqual([...meny.matchAll(/<a [^>]*>([^<]+?) ?</g)].map((m) => m[1]), ['Idag', 'Projekt', 'Zeus']);
   assert(meny.includes('id="vantarAntal"'), 'Idag bär antalet beslut');
-  for (const r of api.RUTTER) assert(['idag', 'projekt', 'cockpit', 'under-huven'].includes(api.omrade(r)), r.id + ' hör till ett område');
-  api.meny(api.rutt.cockpit);
-  assert(/href="#cockpit" aria-current="page"/.test(nod('meny').innerHTML), 'Zeus är markerad på #cockpit');
+  for (const r of api.RUTTER) assert(['idag', 'projekt', 'zeus-nu', 'under-huven'].includes(api.omrade(r)), r.id + ' hör till ett område');
+  api.meny(api.rutt['zeus-nu']);
+  assert(/href="#zeus-nu" aria-current="page"/.test(nod('meny').innerHTML), 'Zeus är markerad på #zeus-nu');
   api.meny(api.rutt.zeus);
   assert(!nod('meny').innerHTML.includes('aria-current') && nod('underHuven').attrs['aria-current'] === 'true', 'en teknisk vy markerar bara Under huven');
 
@@ -133,7 +133,7 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   assert(syns['huven:projekt'].has('#projekt/' + P + '/teknik'), 'Projektens teknik leder till projektets tekniska sida');
   assert.equal(api.parse('#under-huven/finns-inte').detalj, undefined, 'ett okänt område visar hela listan');
   // Vägen tillbaka.
-  assert.equal(api.tillbaka(api.rutt.idag), ''); assert.equal(api.tillbaka(api.rutt.cockpit), ''); assert.equal(api.tillbaka(api.rutt['under-huven']), '');
+  assert.equal(api.tillbaka(api.rutt.idag), ''); assert.equal(api.tillbaka(api.rutt['zeus-nu']), ''); assert.equal(api.tillbaka(api.rutt['under-huven']), '');
   assert.deepEqual(links(api.tillbaka(api.rutt.zeus)), ['#under-huven']);
   assert.deepEqual(links(api.tillbaka(api.rutt['bygge-moln'])), ['#under-huven', '#under-huven/bygge']);
   // Sökningen: områden, funktioner och inställningar. Ingen träff säger det.

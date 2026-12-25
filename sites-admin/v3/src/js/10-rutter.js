@@ -12,7 +12,8 @@ const RUTTER=[
  {id:'hem',niva:'global',etikett:'Hem',beskrivning:'Beställ, se vad som väntar och hur det går för projekten.'},
  {id:'karta',niva:'global',etikett:'Zeus just nu',beskrivning:'Hur Zeus är byggt, vad som väntar på dig, vad som pågår och vad som kommer härnäst.'},
  {id:'agenter',niva:'global',etikett:'Agenter',beskrivning:'AI-modellerna: vem som arbetar nu, när de senast var aktiva och vad de gjort och kostat i dag.'},
- {id:'cockpit',niva:'global',etikett:'Zeus',beskrivning:'Arbetet, besluten och projekten på ett ställe.'},
+ {id:'zeus-nu',niva:'global',etikett:'Zeus',beskrivning:'AI-modellerna, projekten och rollerna i ett diagram, och det som kommer härnäst.'},
+ {id:'cockpit',niva:'global',etikett:'Arbetsläget',beskrivning:'Pågående uppdrag, åtgärder, händelser och modellernas anslutningar i detalj.'},
  {id:'beslut',niva:'global',etikett:'Beslutskö',beskrivning:'Alla beslut som väntar på dig, från projekten och från Zeus.'},
  {id:'vantar',niva:'global',etikett:'Väntar på dig',beskrivning:'Allt som väntar på ditt beslut eller svar: vad, sedan när, vad du gör och var.'},
  {id:'ekonomi',niva:'global',etikett:'Ekonomi',beskrivning:'Kostnad, budget och netto, uppdelat på projekt och Zeus.'},
@@ -91,11 +92,11 @@ function ruttHref(r,projekt){return '#'+(r.cell?(projekt?'projekt/'+projekt+'/'+
 // Tre val i toppmenyn: Idag, Projekt och Zeus (skissen Tobias godkände 2026-12-24). Allt annat hör till Under huven.
 const MENY_IDAG=['idag','vantar','beslut'];
 const MENY_PROJEKT=['projekt','projektsida','ideer'];
-const MENY_ZEUS=['cockpit','fraga'];
+const MENY_ZEUS=['zeus-nu','fraga'];
 function menyOmrade(r){
  if(MENY_IDAG.includes(r.id))return 'idag';
  if(MENY_PROJEKT.includes(r.id)||r.cell)return 'projekt';
- if(MENY_ZEUS.includes(r.id))return 'cockpit';
+ if(MENY_ZEUS.includes(r.id))return 'zeus-nu';
  return 'under-huven';
 }
 // Ett projekts flikar: Översikt (projektsidan) och Teknik (projektets tekniska vyer). Varje cellvy hör till Teknik.
@@ -113,7 +114,7 @@ function ritaMeny(aktiv){
  const omrade=menyOmrade(aktiv),har=id=>aktiv.id===id?' aria-current="page"':omrade===id?' aria-current="true"':'';
  // Idag bär antalet beslut som väntar på dig (källan zeus_agarlage, 37-agarlage.js; 41c-vantar.js ritar det).
  const lank=(id,namn)=>'<a class="meny-val" href="#'+id+'"'+har(id)+'>'+namn+(id==='idag'&&typeof vantarAntalHtml==='function'?' '+vantarAntalHtml():'')+'</a>';
- $('meny').innerHTML=lank('idag','Idag')+lank('projekt','Projekt')+lank('cockpit','Zeus');
+ $('meny').innerHTML=lank('idag','Idag')+lank('projekt','Projekt')+lank('zeus-nu','Zeus');
  const uh=$('underHuven');
  if(uh){
   const v=aktiv.id==='under-huven'?'page':omrade==='under-huven'?'true':null;
@@ -151,7 +152,7 @@ async function visaRutt(hash,fokus=false){
  const tillbaka=$('smulor');
  if(tillbaka){tillbaka.innerHTML=typeof tillbakaHtml==='function'?tillbakaHtml(rutt,detalj):'';tillbaka.hidden=!tillbaka.innerHTML;}
  document.body?.setAttribute?.('data-vy',rutt.id);
- const n=$('vyNiva');n.textContent=['cockpit','idag','under-huven'].includes(rutt.id)?'Kommandobryggan':NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;
+ const n=$('vyNiva');n.textContent=['zeus-nu','idag','under-huven'].includes(rutt.id)?'Kommandobryggan':NIVAER[rutt.niva];n.className='vy-niva '+rutt.niva;
  $('vyRubrik').textContent=rutt.etikett;$('vyBeskrivning').textContent=rutt.beskrivning;
  document.title=rutt.etikett+' · Kommandobryggan';
  // Sidbytet syns direkt: senast ritade innehåll för adressen, annars "Läser…". Klick fungerar i det
@@ -230,7 +231,7 @@ function vyTillstandFolj(t,n,mitt){
 // Byggda vyer ritas av sin egen funktion; övriga visar paritetslistan. Den öppna vyn läses om
 // var 30:e sekund när fliken syns, och när fliken blir synlig igen om läsningen då är äldre (09-lasrytm.js),
 // så att kön och siffrorna inte blir gamla. Datans ålder visas i vyerna (36-sanning.js); äldre än 60 s är "Inaktuellt".
-const BYGGDA={idag:()=>vyIdag(),'under-huven':(projekt,detalj)=>vyUnderHuven(detalj),'projekt/teknik':(projekt)=>vyProjektTeknik(projekt||valtProjekt),hem:()=>vyHem(),karta:()=>vyKarta(),cockpit:()=>vyCockpit(),agenter:(projekt,detalj)=>vyAgenter(projekt,detalj),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/kodhandelser':()=>vyKodhandelser(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt),'projekt/arbetsrum':(projekt)=>vyArbetsrum(projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder(),fraga:()=>vyFraga(),'projekt/drift':(projekt)=>vyProjektDrift(projekt||valtProjekt),'projekt/forslag':(projekt)=>vyProduktforslag(projekt||valtProjekt),'projekt/underhuven':(projekt)=>vyProjektUnderhuven(projekt||valtProjekt),'roadmap-byggare':()=>vyOmrade('roadmap-byggare'),'bygge-moln':()=>vyOmrade('bygge-moln'),'granskning-pr':()=>vyOmrade('granskning-pr'),vakter:()=>vyOmrade('vakter')};
+const BYGGDA={idag:()=>vyIdag(),'under-huven':(projekt,detalj)=>vyUnderHuven(detalj),'projekt/teknik':(projekt)=>vyProjektTeknik(projekt||valtProjekt),hem:()=>vyHem(),karta:()=>vyKarta(),'zeus-nu':()=>vyZeusNu(),cockpit:()=>vyCockpit(),agenter:(projekt,detalj)=>vyAgenter(projekt,detalj),zeus:()=>vyZeusDrift(),'zeus/vaxeln':()=>vyZeusVaxeln(),'zeus/utveckling':()=>vyZeusUtveckling(),'zeus/kodhandelser':()=>vyKodhandelser(),'zeus/installningar':()=>vyZeusInstallningar(),'zeus/sa-funkar':()=>vySaFunkar(),beslut:()=>vyBeslut(),ekonomi:()=>vyEkonomi(),ideer:()=>vyIdeer(),'zeus/roadmap':()=>vyRoadmap('zeus',null),'projekt/roadmap':(projekt)=>vyRoadmap('projekt',projekt||valtProjekt),'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt),'projekt/arbetsrum':(projekt)=>vyArbetsrum(projekt||valtProjekt),portfolj:()=>vyPortfolj(),byggkarta:()=>vyByggkarta(),arkiv:()=>vyArkiv(),kunder:()=>vyKunder(),fraga:()=>vyFraga(),'projekt/drift':(projekt)=>vyProjektDrift(projekt||valtProjekt),'projekt/forslag':(projekt)=>vyProduktforslag(projekt||valtProjekt),'projekt/underhuven':(projekt)=>vyProjektUnderhuven(projekt||valtProjekt),'roadmap-byggare':()=>vyOmrade('roadmap-byggare'),'bygge-moln':()=>vyOmrade('bygge-moln'),'granskning-pr':()=>vyOmrade('granskning-pr'),vakter:()=>vyOmrade('vakter')};
 let aktuellRutt=null,aktuellDetalj=null;
 async function ritaAktuell(rutt,projekt,detalj=null){
  aktuellRutt=rutt;aktuellDetalj=detalj;
