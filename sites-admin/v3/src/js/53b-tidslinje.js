@@ -213,7 +213,7 @@ function tlDetaljHtml(s){
  if(s.typ==='agarbeslut'&&s.beslut?.status==='vantar'){
   const alt=s.alternativ||{};
   h+='<div class="tl-svara">'+(alt.vid_ja?'<p><b>Ja betyder:</b> '+esc(tlKort(alt.vid_ja,200))+'</p>':'')+(alt.vid_nej?'<p><b>Nej betyder:</b> '+esc(tlKort(vidNejText(alt.vid_nej),200))+'</p>':'')
-   +'<p><a href="#beslut">Svara i beslutskön →</a></p></div>';
+   +'<p><a href="#idag">Svara på Idag →</a></p></div>';
  }
  return h+'<details class="fas-details tl-allt"><summary>Visa hela underlaget</summary><div class="tl-falten">'+TL_FALT.map(([k,t])=>'<section class="tl-falt"><h4>'+t+'</h4>'+tlVarde(k,s[k],0)+'</section>').join('')
   +'<details class="fas-details tl-ra"><summary>Visa rådata</summary><pre>'+esc(JSON.stringify(s,null,2))+'</pre></details></div></details></div>';
@@ -277,7 +277,7 @@ function tlAterHtml(){
 }
 function tlStyrHtml(){
  return '<div class="tl-styr"><h3>Styr Zeus</h3>'
-  +'<div class="tl-kontroll"><h3>Korrigera riktning</h3><p class="dampad">Säg vad Zeus ska göra annorlunda. Zeus föreslår en ny planversion som hamnar i beslutskön; inget byggs på den förrän du har sagt ja.</p>'
+  +'<div class="tl-kontroll"><h3>Korrigera riktning</h3><p class="dampad">Säg vad Zeus ska göra annorlunda. Zeus föreslår en ny planversion som hamnar på Idag; inget byggs på den förrän du har sagt ja.</p>'
   +'<details class="fas-details"><summary>Korrigera riktning</summary><form class="formular styr-form" data-tl-form="riktning">'
   +'<label>Instruktion till Zeus (10–2 000 tecken)<textarea name="instruktion" maxlength="2000" required></textarea></label>'
   +'<div class="rad"><button type="submit" class="primar"'+tlDis()+'>Skicka riktningen</button></div></form></details></div>'
@@ -329,9 +329,9 @@ async function tlRiktning(form){
  const id=tlProjektId,instr=tlVardeI(form,'instruktion');
  if(!tlTextOk(instr))return tlMeddela('Instruktionen måste vara 10–2 000 tecken. Inget skickades.');
  return tlSkriv({rpc:'zeus_riktning_korrigera',args:{p_projekt:id,p_instruktion:instr},argsSchema:TL_V3.riktningArgs,svarSchema:TL_V3.riktningSvar,
-  fraga:'Korrigera riktningen för projektet?\n\n'+instr+'\n\nZeus föreslår en ny planversion som hamnar i beslutskön. Den godkända planen gäller tills du har sagt ja; inget byggs på den nya riktningen före det.',
+  fraga:'Korrigera riktningen för projektet?\n\n'+instr+'\n\nZeus föreslår en ny planversion som hamnar på Idag. Den godkända planen gäller tills du har sagt ja; inget byggs på den nya riktningen före det.',
   kontroll:d=>d.project_id===id&&d.status==='planering_lagd',
-  klart:'Riktningen är skickad. Ett nytt planförslag kommer i beslutskön; inget byggs förrän du har sagt ja.'});
+  klart:'Riktningen är skickad. Ett nytt planförslag kommer på Idag; inget byggs förrän du har sagt ja.'});
 }
 async function tlPausa(form,pausa){
  const id=tlProjektId,p=tlData?.paus;
@@ -408,7 +408,7 @@ async function tlAterstall(form){
   fraga:'Återställ '+TL_ATER_TYP[typ].toLowerCase()+'?\n\nNu: '+tlSammanfatta(a.svar.fran)+'\nEfter: '+tlSammanfatta(till)+(till.sa_gors?'\n\n'+till.sa_gors:'')+'\n\nOrsak: '+orsak,
   kontroll:d=>d.typ===typ&&(typ!=='kod'||d.mal_sha===undefined||d.mal_sha===a.mal),
   klart:d=>d.status==='begard'?'Återställningen är begärd. Molnet öppnar en PR'+(d.gren?' från grenen '+d.gren:'')+'; kvittot syns i tidslinjen.'
-   :d.status==='forslag'?'Planen är ett nytt förslag'+(d.version?' (version '+d.version+')':'')+' i beslutskön. Inget byggs förrän du har sagt ja.'
+   :d.status==='forslag'?'Planen är ett nytt förslag'+(d.version?' (version '+d.version+')':'')+' på Idag. Inget byggs förrän du har sagt ja.'
    :'Autonominivån är återställd'+(d.niva_nu?' (nu '+d.niva_nu+')':'')+'.',
   efter:()=>{tlAter=null;}});
 }

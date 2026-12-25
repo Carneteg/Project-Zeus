@@ -17,12 +17,19 @@ for (const r of RUTTER) {
   if (r.cell) assert(r.niva === 'projekt' && r.id.startsWith('projekt/'), `${r.id} är en cellvy`);
 }
 // Under huven ersätter Teknik (Tobias 2026-12-24); #teknik leder dit.
-assert.deepEqual(RUTTER.filter((r) => r.niva === 'global').map((r) => r.id), ['idag', 'under-huven', 'hem', 'karta', 'agenter', 'zeus-nu', 'cockpit', 'beslut', 'vantar', 'ekonomi', 'arkiv', 'fraga', 'roadmap-byggare', 'bygge-moln', 'granskning-pr', 'vakter']);
-assert.equal(tolkaHash('#roadmap-byggare').rutt.id, 'roadmap-byggare');
+assert.deepEqual(RUTTER.filter((r) => r.niva === 'global').map((r) => r.id), ['idag', 'under-huven', 'bygguppdrag', 'planer', 'arenden', 'hem', 'karta', 'agenter', 'zeus-nu', 'cockpit', 'beslut', 'vantar', 'ekonomi', 'arkiv', 'fraga', 'roadmap-byggare', 'bygge-moln', 'granskning-pr', 'vakter']);
+assert.equal(tolkaHash('#gammal/roadmap-byggare').rutt.id, 'roadmap-byggare');
+// Gömda vyer (Tobias 2026-12-24, punkt 4 och 5): den gamla adressen öppnar den nya platsen, #gammal/ den gamla vyn.
+for (const [gammal, ny] of [['hem', 'zeus-nu'], ['karta', 'zeus-nu'], ['agenter', 'zeus-nu'], ['agenter/anthropic', 'zeus-nu'], ['zeus/sa-funkar', 'zeus-nu'], ['alla-projekt', 'projekt'],
+  ['portfolj', 'projekt'], ['byggkarta', 'bygguppdrag'], ['roadmap-byggare', 'bygguppdrag'], ['beslut', 'idag'], ['vantar', 'idag']]) {
+  assert.equal(tolkaHash('#' + gammal).rutt.id, ny, gammal + ' leder till ' + ny);
+  assert.equal(tolkaHash('#gammal/' + gammal).rutt.id, gammal.split('/an')[0], gammal + ' går att öppna i två veckor');
+}
+t0 = tolkaHash('#projekt/' + id + '/agent'); assert.equal(t0.rutt.id, 'projekt/teknik'); assert.equal(t0.projekt, id);
 assert.equal(tolkaHash('#bygge-moln').rutt.id, 'bygge-moln');
 assert.equal(tolkaHash('#granskning-pr').rutt.id, 'granskning-pr');
 assert.equal(tolkaHash('#vakter').rutt.id, 'vakter');
-assert.equal(tolkaHash('#alla-projekt').rutt.id, 'alla-projekt');
+assert.equal(tolkaHash('#gammal/alla-projekt').rutt.id, 'alla-projekt');
 assert.equal(tolkaHash('#projektsida/' + id).rutt.id, 'projektsida');
 assert.equal(tolkaHash('#projektsida/' + id).projekt, id);
 

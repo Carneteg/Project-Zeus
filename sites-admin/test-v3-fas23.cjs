@@ -72,7 +72,7 @@ function setup(data, klocka = null) {
     clearTimeout: klocka ? (id) => { if (klocka.timrar[id - 1]) klocka.timrar[id - 1].kvar = false; } : () => {}, requestAnimationFrame() {}, confirm: () => false, fetch: async () => ({ ok: true, json: async () => ({ version: 'prov', rader: [] }) }),
     URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, NaN, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + `;this.api={RUTTER,NAS:IDAG_NAS,href:ruttHref,valj:p=>{valtProjekt=p;},idag:vyIdag,projekt:vyProjekt,huven:vyUnderHuven,UH:[...UH_OMRADEN,UH_GAMLA],uhLista:uhListaHtml,tillbaka:tillbakaHtml,projektTeknik:vyProjektTeknik,ofKropp,ofMeta:ofOmradeMeta,parse:tolkaHash,meny:ritaMeny,rutt:RUTT,omrade:menyOmrade,vantar:vyVantar,menyAntal:vantarAntalHtml,satBeslut:satBeslutAntal,drift:vyZeusDrift,karta:vyKarta,
+  vm.runInContext(kod + `;this.api={RUTTER,GOMDA,NAS:IDAG_NAS,href:ruttHref,valj:p=>{valtProjekt=p;},idag:vyIdag,projekt:vyProjekt,huven:vyUnderHuven,UH:[...UH_OMRADEN],uhLista:uhListaHtml,tillbaka:tillbakaHtml,projektTeknik:vyProjektTeknik,ofKropp,ofMeta:ofOmradeMeta,parse:tolkaHash,meny:ritaMeny,rutt:RUTT,omrade:menyOmrade,vantar:vyVantar,menyAntal:vantarAntalHtml,satBeslut:satBeslutAntal,drift:vyZeusDrift,karta:vyKarta,
     cockpit:vyCockpit,idag:vyIdag,ckData:()=>ckData,fkHem:fkHemSammanfattning,omradeKort:(id,bas)=>ofKortFor(id,ofOmradeMeta(id),bas),omradeMatt:(id,bas)=>ofMattFor(id,ofOmradeMeta(id),bas),
     lasAgarlage,AL,cellBudgetText,prStegText,satRutt:r=>{aktuellRutt=r;}};`, ctx);
   return { api: ctx.api, nod, rpc, from: fromAnrop };
@@ -119,7 +119,7 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
     sidfot: new Set(links(html.slice(html.indexOf('<footer class="sidfot">'), html.indexOf('</footer>')))), projekt: new Set(), 'projekt:oversikt': new Set(), 'projekt:teknik': new Set() };
   api.satRutt(api.rutt['under-huven']); await api.huven();
   const huven = nod('vy').innerHTML;
-  // Skissens nio områden, i skissens ordning, och de gamla sidorna för sig.
+  // Skissens nio områden, i skissens ordning.
   assert.deepEqual([...huven.matchAll(/class="uh-rad"[^>]*><b>([^<]+)</g)].map((m) => m[1]),
     ['Drift', 'Prov och vakter', 'Bygge och granskning', 'Planer', 'Modeller och nycklar', 'Kostnader', 'Projektens teknik', 'Inställningar', 'Arkiv']);
   for (const o of api.UH) {
@@ -157,7 +157,16 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   for (const h of links(nod('vy').innerHTML)) syns['projekt:teknik'].add(h);
   const saknas = [];
   for (const r of api.RUTTER) {
-    const href = api.href(r, pid), dar = api.NAS[r.id];
+    const href = api.href(r, pid), dar = api.NAS[r.id], gomd = api.GOMDA[r.id];
+    // Gömda vyer (Tobias 2026-12-24): ingen länk leder dit, den gamla adressen öppnar den nya platsen och #gammal/ den gamla.
+    assert.equal(dar === 'gomd', !!gomd, r.id + ' är gömd i både IDAG_NAS och GOMDA');
+    if (gomd) {
+      assert.equal(api.parse(href).rutt.id, gomd[0], r.id + ' leder till sin nya plats');
+      assert.equal(api.parse('#gammal/' + r.id).rutt.id, r.id, r.id + ' går att öppna i två veckor');
+      assert(api.tillbaka(r).includes('href="#' + gomd[0] + '"'), r.id + ' visar var innehållet finns nu');
+      for (const [plats, m] of Object.entries(syns)) assert(!m.has(href), r.id + ' länkas inte från ' + plats);
+      continue;
+    }
     const omr = dar.startsWith('projekt:') ? dar : dar;
     const mangd = omr === 'projekt:oversikt' ? syns['projekt:oversikt'] : syns[omr];
     if (!mangd || !mangd.has(href)) saknas.push(r.id + ' (' + dar + ', ' + href + ')');

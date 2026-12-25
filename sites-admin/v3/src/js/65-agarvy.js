@@ -158,7 +158,7 @@ function agarFarskhetHtml(extra,senast){
 }
 function agarBeslutslista(rader,pid){
  return '<ul class="agar-lista">'+rader.map(r=>{
-  const href=!r.kalla||r.kalla==='agarbeslut'?agarHref(pid,'beslut',r.id):vantarKoAtgard(r,null).lankar[0]?.url||'#vantar';
+  const href=!r.kalla||r.kalla==='agarbeslut'?agarHref(pid,'beslut',r.id):vantarKoAtgard(r,null).lankar[0]?.url||'#idag';
   return '<li><a href="'+esc(href)+'">'+esc(r.rubrik)+'</a>'
    +(agarTid(r.skapad_at)?' · '+agarTidHtml(r.skapad_at):'')+'</li>';
  }).join('')+'</ul>';
@@ -212,7 +212,7 @@ function agarProjektHtml(pid,{extra,lr,hand,verifierat,fas,projektAt}){
   +'<section class="kort"><h3>Beslut för dig</h3>'
   +(beslut.length?agarBeslutslista(beslut,pid):antal===null?'':'<p>Inga ägarbeslut i den lästa kön.</p>')
   +(antal===null?'<p class="dampad">Hela beslutsläget är okänt. Kön eller dess klassning kunde inte läsas fullständigt.</p>':'')
-  +'<p><a href="#vantar">Öppna Väntar på dig</a></p>'
+  +'<p><a href="#idag">Öppna Väntar på dig</a></p>'
   +(tidigare.length?'<h4>Tidigare ägarbeslut</h4>'+agarBeslutslista(tidigare,pid):extra.tidigare?.fel?'<p class="dampad">Beslutshistoriken kunde inte läsas.</p>':'')
   +'</section></div></section>';
 }
@@ -296,7 +296,7 @@ function agarBeslutHtml(pid,id,extra){
   +(agarText(r.detaljer)?'<details><summary>Hela sparade beslutsunderlaget</summary><p class="agar-sparad-text">'+esc(r.detaljer)+'</p></details>':'')
   +'<h3>Beslutshistorik</h3><ol class="agar-lista">'+punkter+'</ol>'
   +(extra.beslutshand?.fel?'<p class="dampad">Händelseloggen kunde inte läsas. Historiken visar beslutspostens sparade tider.</p>':'')
-  +(agarkrav?'<p><a href="#beslut">Svara i den ordinarie beslutskön</a></p>':'')+'</section>';
+  +(agarkrav?'<p><a href="#idag">Svara på Idag</a></p>':'')+'</section>';
 }
 
 // Realtime är en signal att läsa om. Kanalens innehåll används aldrig som besluts- eller projektdata.

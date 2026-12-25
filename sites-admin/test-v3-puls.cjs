@@ -53,7 +53,7 @@ function setup(svar) {
   assert(s.ctx.pulsKort(U(9)).includes('Okänt'), 'ett projekt som saknas i pulsen är okänt');
   const lang = s.ctx.pulsLang(U(6));
   assert(lang.includes('Just nu') && lang.includes('Del 3 &lt;i&gt;godkänd&lt;/i&gt;') && lang.includes('31,75 kr'), lang);
-  assert(s.ctx.pulsLang(U(2)).includes('href="#beslut"'), 'väntar på dig länkar till beslutskön');
+  assert(s.ctx.pulsLang(U(2)).includes('href="#idag"'), 'väntar på dig länkar till beslutskön');
   assert.equal((s.ctx.pulsLista().match(/<li>/g) || []).length, 6, 'Portföljen får en rad per projekt');
 
   // Kontraktsbrott och saknad funktion visas som Okänt, aldrig som ett läge.
@@ -73,7 +73,7 @@ function setup(svar) {
   assert(!s.nod('pulsYta').hidden && s.nod('pulsYta').innerHTML.includes('Just nu'), 'cellen visar Just nu');
   // Utan 308 i stubben: okänt (aldrig tomt / "inget att göra").
   assert(/okänt|Okänt|okand/i.test(s.nod('pulsYta').innerHTML), 'utan läge: okänt i Just nu');
-  await s.ctx.visaRutt('#hem');
+  await s.ctx.visaRutt('#gammal/hem');
   assert(s.nod('pulsYta').hidden && s.nod('pulsYta').innerHTML === '', 'Hem visar inte cellens yta');
   console.log('test-v3-puls: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -26,7 +26,7 @@ STUB = b"""export function createClient(){
 }"""
 
 BREDDER = (390, 1280, 1440, 1920)
-HASHAR = ("#cockpit", "#vantar", "#ekonomi", "#zeus/installningar", "#under-huven")
+HASHAR = ("#cockpit", "#arenden", "#ekonomi", "#zeus/installningar", "#under-huven")
 
 
 @unittest.skipUnless(HAR_PLAYWRIGHT or KRAV, "Playwright saknas (sätt ZEUS_KRAV_WEBBLASARE=1 för att kräva testet)")

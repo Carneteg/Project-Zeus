@@ -330,3 +330,13 @@ body[data-vy="zeus-nu"] .innehall h1{margin:0;padding:8px 380px 8px 0;font-size:
  .zn-form form button{width:100%}
  .zn-val{grid-template-columns:1fr}
 }
+/* Hopfällda rutor på Bygguppdrag och Ärenden visar att de går att öppna. */
+body:is([data-vy="bygguppdrag"],[data-vy="arenden"]) #vy details.kort>summary{gap:8px;list-style:none}
+body:is([data-vy="bygguppdrag"],[data-vy="arenden"]) #vy details.kort>summary::-webkit-details-marker{display:none}
+body:is([data-vy="bygguppdrag"],[data-vy="arenden"]) #vy details.kort>summary::before{content:"\25B8";color:var(--dampad)}
+body:is([data-vy="bygguppdrag"],[data-vy="arenden"]) #vy details.kort[open]>summary::before{content:"\25BE"}
+.idag-form form>p.dampad:first-child{display:none}
+.idag-ovriga{display:grid;gap:12px}.idag-ovriga>summary{min-height:44px;gap:8px;color:var(--dampad);list-style:none}.idag-ovriga>summary::-webkit-details-marker{display:none}
+.idag-ovriga>summary::before{content:"\25B8"}.idag-ovriga[open]>summary::before{content:"\25BE"}.idag-ovriga>.idag-kort{margin-top:12px}
+/* Svaret på ett formulär syns nederst på skärmen även när kortet står högt upp. */
+#idagBeslut #beslutStatus:not(:empty){position:sticky;bottom:12px;padding:12px;border:1px solid var(--kant);border-radius:10px;background:var(--yta)}

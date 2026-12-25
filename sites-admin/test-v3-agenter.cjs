@@ -101,9 +101,9 @@ const full = Array.from({ length: ctx.GRANS }, () => rad('openai', 'klar', 2, 0.
 assert.match(ctx.sida(full, NU), /I dag: minst 1000 anrop · minst /);
 
 // 6. Adressen: #agenter/<leverantör> tas emot bara som enkelt namn; annat ger listan.
-assert.strictEqual(ctx.tolka('#agenter/anthropic').detalj.id, 'anthropic');
-assert.strictEqual(ctx.tolka('#agenter').rutt.id, 'agenter');
-assert.notStrictEqual(ctx.tolka('#agenter/<img>').rutt.id, 'agenter');
+assert.strictEqual(ctx.tolka('#gammal/agenter/anthropic').detalj.id, 'anthropic');
+assert.strictEqual(ctx.tolka('#gammal/agenter').rutt.id, 'agenter');
+assert.notStrictEqual(ctx.tolka('#gammal/agenter/<img>').rutt.id, 'agenter');
 assert.match(ctx.en(rader, 'x"><b>', NU), /x&quot;&gt;&lt;b&gt;/, 'namnet escapas');
 
 console.log('test-v3-agenter: ok');

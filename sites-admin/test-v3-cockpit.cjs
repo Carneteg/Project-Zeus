@@ -167,13 +167,13 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   assert(/class="flode stoppad" data-ck-linje="lev:openai"/.test(h), 'stoppad leverantör har dämpad linje');
   // 420: rubrikens antal och felkön är källans (zeus_agarlage), inte sidans egen räkning eller listans längd.
   assert(h.includes('ck-raknare har') && /<b><span[^>]*>3<\/span><\/b> beslut väntar/.test(h) && !h.includes('behöver min åtgärd'), 'antalet beslut är källans');
-  assert(/FELKÖ <b><span[^>]*>/.test(h) && h.includes('href="#vantar" class="ck-raknare'), 'felkön ur källan och antalet leder till Väntar på dig');
+  assert(/FELKÖ <b><span[^>]*>/.test(h) && h.includes('href="#idag" class="ck-raknare'), 'felkön ur källan och antalet leder till Väntar på dig');
   { const g0 = grund(); g0.agarlage = null; const s0 = setup(g0); await s0.ctx.vyCockpit(); const h0 = s0.h();
     assert(/<b><span title="Källan zeus_agarlage kunde inte läsas[^"]*">\?<\/span><\/b> beslut väntar/.test(h0) && /FELKÖ <b><span title="Källan zeus_agarlage/.test(h0), 'utan källan är antalen okända, aldrig 0'); }
   // Beslutsstacken: stoppvaktens fråga överst trots lägre prioritet.
   const stack = h.slice(h.indexOf('id="ckAtgarder"'));
   assert(stack.includes('Frisör står still') && stack.includes('Merga kvitto') && stack.indexOf('Frisör står still') < stack.indexOf('Merga kvitto') && stack.includes('Kommande beslut'), 'stoppvaktens svarbara fråga kommer före PR-beslutet som saknar underlag');
-  assert(stack.includes('href="#beslut"') && !/data-ck-svar/.test(stack), 'beslut besvaras i Beslutskön, inte härifrån');
+  assert(stack.includes('href="#idag"') && !/data-ck-svar/.test(stack), 'beslut besvaras i Beslutskön, inte härifrån');
   // esc: data med HTML visas som text.
   assert(!h.includes('<i>byggs</i>') && h.includes('&lt;i&gt;byggs'), 'loggrader escapas');
 
@@ -369,7 +369,7 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     assert(texter.includes('Merga del 2'), 'ett vanligt beslut syns i loggen');
     const st = lh.slice(lh.indexOf('id="ckAtgarder"'));
     assert(!st.includes('Merge utanför verkställaren') && st.includes('Frisör står still'), 'stacken utelämnar larm men visar stoppvaktens fråga');
-    assert(lh.includes('1 larm i beslutskön</a>'), 'larmen har kvar sin länk till beslutskön');
+    assert(lh.includes('1 larm på Idag</a>'), 'larmen har kvar sin länk till beslutskön');
     assert(lh.indexOf('id="ckAtgarder"') > lh.indexOf('ck-hoger'), 'åtgärderna ligger på samma plats i högerspalten');
   }
 
