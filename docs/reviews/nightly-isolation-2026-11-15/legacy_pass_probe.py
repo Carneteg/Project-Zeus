@@ -488,6 +488,10 @@ def main():
                 # 511 (the standstill alarms become urgent) replaces the notice type in 476's function, which is absent
                 # here. It is tested on an X7 production-shaped base (tests/db/stillestand_511.sql).
                 continue
+            if number == 512:
+                # 512 (the whole gap in the planning context) edits 332's function, which is absent here. It is tested
+                # on an X7 production-shaped base (tests/db/hela_gapet_512.sql).
+                continue
             if number == 506:
                 # 506 (one bad row no longer stops the investigation sweep; night fixtures) checks the md5 of functions
                 # from 383, 466, 476, 488, 489 and 497, which are absent here. It does not touch the three legacy

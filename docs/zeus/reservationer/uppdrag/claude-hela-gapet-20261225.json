@@ -1,0 +1,16 @@
+{
+  "id": "claude-hela-gapet-20261225",
+  "vad": "512: hela gapet står alltid i planeringens och byggorderns underlag. Pants två planer 25/12 nekades eftersom stegen klipptes bort.",
+  "kedjesteg": "rättning av fel som stoppar bygget",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/512_hela_gapet.sql, supabase/rollback/512_hela_gapet.sql, supabase/migrations/vantar/512.json, tests/db/hela_gapet_512.sql, tests/test_migration_512.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/test_g0_migrationsordning.py, scripts/g0_repokvitto.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias drift-ja, och en ny plan för Pant har klarat Zeus kontroll.",
+  "beroenden": "332 i drift. Delar provkedjans filer med #1769 och #1746 (olika rader).",
+  "kraver_tobias": "Drift-ja bundet till sha256.",
+  "gren": "claude/project-thread-kuy9b9",
+  "pr": 1790,
+  "lage": "Tobias 2026-12-25 10:35 svensk tid (kort): Ja, rätta och fortsätt; Pant räknas som ej klarat prov."
+}
