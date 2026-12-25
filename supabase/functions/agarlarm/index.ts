@@ -5,25 +5,46 @@ const ORSAKER = [
   "Timsvepet har stannat",
 ];
 
+// SHA-256 av ringnyckeln: 32 slumpade byte som databasen skapade i Vault (posten service_role_key,
+// namnet är låst i zeus_ring_476). Den kan bara utlösa det här anropet. Tjänsterollens nyckel
+// lämnar aldrig Edge och godtas inte här. Byts nyckeln i Vault byts summan här.
+const RINGNYCKEL_SHA256 =
+  "4d3203af7b1b3cd83106e61994ca31a0677e72265d029fb5df436e24e804e462";
+
+async function sha256(text: string) {
+  const summa = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(text),
+  );
+  return Array.from(
+    new Uint8Array(summa),
+    (b) => b.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
 // Inga mottagare, länkar eller fria texter från anropet eller notiserna.
 export async function agarlarm(
   req: Request,
   env = (key: string) => Deno.env.get(key),
   send = fetch,
+  ringnyckel = RINGNYCKEL_SHA256,
 ) {
   const role = env("SUPABASE_SERVICE_ROLE_KEY");
   const url = env("SUPABASE_URL");
   const deny = (status: number) => new Response(null, { status });
-  if (!role || req.headers.get("authorization") !== "Bearer " + role) {
-    return deny(403);
-  }
+  const anrop = req.headers.get("authorization") ?? "";
+  if (
+    !anrop.startsWith("Bearer ") || await sha256(anrop.slice(7)) !== ringnyckel
+  ) return deny(403);
   if (
     req.method !== "POST" || new URL(req.url).search ||
     !["", "{}"].includes(await req.text())
   ) return deny(400);
   const owner = env("AGARENS_EPOST");
   const key = env("RESEND_API_KEY");
-  if (!owner || /[,;<>\s]/.test(owner) || !key || !url) return deny(503);
+  if (!role || !owner || /[,;<>\s]/.test(owner) || !key || !url) {
+    return deny(503);
+  }
 
   async function rpc(p_typ: string, p_kvitto: string | null = null) {
     const response = await send(url + "/rest/v1/rpc/zeus_agarlarm_476", {
