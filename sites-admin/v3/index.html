@@ -16609,13 +16609,16 @@ function psNuHtml(d,lr){
 // därefter stegen i ägarens egen målbeskrivning som ingen färdig plan har byggt. Importens automatiska steg visas inte.
 function psKommer(d){
  if(d.planer.fel||d.byggt.fel||d.forslag.fel||d.mal.fel)return null;
- const ut=[],f=d.forslag.data[0],plan=d.planer.data.find(p=>p.status==='godkand'),vantar=d.planer.data.find(p=>p.status==='forslag');
+ const ut=[],f=d.forslag.data[0],m=d.mal.data[0],plan=d.planer.data.find(p=>p.status==='godkand'),vantar=d.planer.data.find(p=>p.status==='forslag');
  if(plan)for(const x of plan.delar){if(!d.byggt.data.some(o=>o.plan_id===plan.id&&o.del_nr===x.nr))ut.push([pjKort(x.titel)||'Byggdel utan namn','Ingår i den godkända planen.']);}
- else if(f?.status==='forslag')ut.push(['Du svarar på produktförslaget','Efter ditt ja skriver Zeus en byggplan.']);
+ else if(f?.status==='forslag')ut.push(['Du svarar på produktförslaget','Efter ditt ja skriver Zeus en byggplan. Följer den förslaget bygger Zeus direkt, annars får du frågan.']);
  else if(vantar)ut.push(['Du svarar på byggplanen','Inget byggs förrän du har godkänt den.']);
- else if(f?.status==='andring')ut.push(['Nytt förslag och byggplan','Du godkänner båda innan något byggs.']);
- else ut.push(['Ny byggplan','Du godkänner den innan något byggs.']);
- const m=d.mal.data[0];
+ else if(f?.status==='andring')ut.push(['Nytt förslag och byggplan','Du godkänner förslaget. Följer planen det bygger Zeus direkt, annars får du frågan.']);
+ // 433: en plan som följer det godkända förslaget kan Zeus godkänna själv, så texten lovar ingen fråga om planen.
+ // 505: är förslaget byggt och målet nyare än det kommer ett nytt förslag först.
+ else if(f?.status==='godkand'&&!(Date.parse(m?.skapad_at)>Date.parse(f.skapad_at)&&d.planer.data.some(p=>p.status==='klar'&&Date.parse(p.created_at)>Date.parse(f.skapad_at))))
+  ut.push(['Ny byggplan','Följer den förslaget du har godkänt bygger Zeus direkt. Annars får du frågan.']);
+ else ut.push(['Nytt produktförslag','Du får frågan om förslaget innan Zeus planerar bygget.']);
  if(m?.kalla==='agare'){
   const klara=new Set(d.planer.data.filter(p=>p.status==='klar'&&Date.parse(p.created_at)>Date.parse(m.gap_sedan)).flatMap(p=>p.delar.map(x=>x.gap_steg)));
   for(const g of m.gap)if(!klara.has(g.nr))ut.push([(g.typ==='agare'?'Du: ':'')+pjKort(g.steg),g.utfall?'Klart när: '+pjSlut(pjKort(g.utfall)):'']);
@@ -16658,7 +16661,7 @@ function psHandelser(d){
 function psHandelserHtml(d){
  const r=psHandelser(d);
  return '<section id="psHant"><h2>Senaste händelser</h2>'+(r===null?'<p>Händelserna kunde inte läsas.</p>':r.length
-  ?'<dl class="ps-hant">'+r.map(x=>'<dt>'+esc(psTid(x.tid))+'</dt><dd>'+esc(x.text)+'</dd>').join('')+'</dl>':'<p>Inget har hänt än.</p>')+'</section>';
+  ?'<dl class="ps-hant">'+r.map(x=>'<dt>'+esc(psTid(x.tid))+'</dt><dd>'+esc(x.text)+'</dd>').join('')+'</dl>':'<p>Inget har hänt än.</p>')+(d.svar.fel?'<p>Vem som svarade på besluten kunde inte läsas.</p>':'')+'</section>';
 }
 function psAndraHtml(d){
  if(d.projekt.data.status!=='aktiv')return '';
@@ -16755,7 +16758,7 @@ async function psSkickaAndring(form){
 async function psSparaMal(form){
  const pid=form.dataset.psMal,m=psData?.pid===pid?psData.mal.data?.[0]:null;
  if(psSkickar)return;
- if(!m){toast('Sidan läses in. Försök igen om ett ögonblick.');return;}
+ if(!m){toast(psData?.mal.fel?'Målet kunde inte läsas, så det går inte att spara. Läs om sidan.':'Sidan läses in. Försök igen om ett ögonblick.');return;}
  const f=n=>String(form.elements[n].value||'').trim(),aldrig=f('aldrig').split(/\n+/).map(s=>s.trim()).filter(Boolean);
  const visa=t=>{psMalFel.set(pid,t);form.querySelector('.ps-fel').textContent=t;};
  if(!aldrig.length||aldrig.length>10)return visa('Skriv mellan en och tio gränser, en per rad.');

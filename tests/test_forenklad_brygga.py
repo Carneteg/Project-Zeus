@@ -458,6 +458,10 @@ class ForenkladBryggaResor:
             self.assertIn(bit, text)
         self.assertNotIn('0 kr', text)
         self.assertFalse(errors, errors)
+        # Ett godkänt förslag utan plan: Zeus kan godkänna planen själv (433), så sidan lovar ingen fråga om den.
+        p, errors = self._projektsida(fore="window.__ckD.zeus_produktforslag[0].status='godkand';window.__ckD.zeus_byggplaner=[]")
+        self.assertRegex(p.locator('.ps-kommer li').first.inner_text(), r'(?s)1\. Ny byggplan.*bygger Zeus direkt\. Annars får du frågan\.')
+        self.assertFalse(errors, errors)
         # Utan läst publicering kan ett projekt i Analys vara publicerat, så steget är okänt.
         fore = "window.__ckD.board_projects[1].phase='Validering';window.__ckErrors={zeus_projekt_drift:'denied'}"
         p, errors = self._projektsida(fore=fore)
