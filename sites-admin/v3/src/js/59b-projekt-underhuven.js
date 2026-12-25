@@ -106,7 +106,7 @@ function uhRapporterHtml(d){
 function uhRita(){if(uhData&&$('vy'))$('vy').innerHTML='<div data-uh-vy>'+uhRepoHtml(uhData)+blHtml(uhData)+pcVersionerHtml(uhData.versioner,uhData.pid)+uhFilerHtml(uhData)+uhRapporterHtml(uhData)+exHtml(uhData.pid)+'</div>';}
 async function vyProjektUnderhuven(projekt){
  const vy=$('vy');
- if(!uhUuid(projekt)){uhData=null;vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a>.</div>';return;}
+ if(!uhUuid(projekt)){uhData=null;vy.innerHTML='<div class="tom">Välj ett projekt under <a href="#projekt">Projekt</a>.</div>';return;}
  const gen=++uhGen;
  if(uhData&&uhData.pid!==projekt){uhMeddelande='';uhRapport=null;}
  const d=await lasUnderhuven(projekt);

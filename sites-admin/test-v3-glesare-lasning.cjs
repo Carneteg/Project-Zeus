@@ -12,6 +12,7 @@ const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastInd
   .replace(/^import \{ createClient \} from .*$/m, '');
 const START = Date.parse('2026-11-25T09:00:00Z'), MIN = 60000;
 
+const HASH = (r) => (['hem', 'karta', 'agenter', 'beslut', 'vantar', 'portfolj'].includes(r) ? '#gammal/' : '#') + r; // gömda vyer (2026-12-24)
 function setup({ rutt = 'cockpit', hidden = false, notis = false } = {}) {
   let nu = START, tid = 0;
   const timers = [], anrop = [], lyss = {}, auth = [];
@@ -52,7 +53,7 @@ function setup({ rutt = 'cockpit', hidden = false, notis = false } = {}) {
   const ta = (id) => { const i = timers.findIndex((x) => x.id === id); if (i >= 0) timers.splice(i, 1); };
   const ctx = {
     document, window: { addEventListener() {}, removeEventListener() {}, scrollY: 0, matchMedia: () => ({ matches: false, addEventListener() {} }) },
-    location: { hash: '#' + rutt, href: 'https://kb.test/v3/#' + rutt },
+    location: { hash: HASH(rutt), href: 'https://kb.test/v3/' + HASH(rutt) },
     localStorage: { getItem: (k) => (notis && k === 'zeus.v3.notiser' ? '1' : null), setItem() {}, removeItem() {} },
     Notification: notis ? Object.assign(function () {}, { permission: 'granted' }) : undefined,
     navigator: {}, setInterval: (f, ms) => satt(f, ms, true), setTimeout: (f, ms) => satt(f, ms, false), clearTimeout: ta, clearInterval: ta,

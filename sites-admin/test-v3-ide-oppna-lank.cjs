@@ -270,11 +270,11 @@ function setup(data, { confirmSvar = true } = {}) {
   s = setup(bas());
   s.ctx.satt({ rutt: s.ctx.RUTT.ideer });
   await s.ctx.BYGGDA.ideer(); await s.tom();
-  s.ctx.location.hash = '#beslut';
+  s.ctx.location.hash = '#gammal/beslut';
   const fore2 = s.adresser.length;
   vm.runInContext('ideValj("' + U(6) + '")', s.ctx); await s.tom();
   assert.equal(s.adresser.length, fore2, 'utanför #ideer ändras inte adressen');
-  assert.equal(s.ctx.location.hash, '#beslut');
+  assert.equal(s.ctx.location.hash, '#gammal/beslut');
 
   // ---- (f) tom adress #ideer/ ----
   s = setup(bas());

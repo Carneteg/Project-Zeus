@@ -105,7 +105,7 @@ class ForenkladBryggaResor:
         return fixture.CockpitLive._svara(self, route)
 
     def test_settings_search_finds_function_orders_and_links_to_beslut(self):
-        # K9 (#1153) krav 4: sökningen (#1149) hittar beställningarna och leder till raden i Beslut.
+        # K9 (#1153) krav 4: sökningen (#1149) hittar beställningarna och leder till raden under Bygguppdrag.
         p, errors = self._sida()
         p.click('#underHuven')
         p.click('.uh-rad[href=\"#zeus/installningar\"]')
@@ -119,7 +119,7 @@ class ForenkladBryggaResor:
         self.assertIn('1 funktionsbeställning matchar', p.locator('#fkInstAntal').inner_text())
         rad = p.evaluate('window.__ckU(900)')
         lank.click()
-        p.wait_for_function("location.hash==='#beslut'")
+        p.wait_for_function("location.hash==='#bygguppdrag'")
         p.wait_for_function("document.activeElement?.getAttribute('data-fb-rad')===" + repr(rad))
         self.assertEqual(p.locator('#fbSektion input[type="search"]').count(), 0)
         self.assertFalse(errors, errors)
@@ -572,7 +572,7 @@ class ForenkladBryggaResor:
 
     def test_hem_bestallning_kan_inte_skickas_igen_under_omlasningen(self):
         p, errors = self._kontext()
-        p.goto('https://kommandobryggan.test/v3/#hem')
+        p.goto('https://kommandobryggan.test/v3/#gammal/hem')
         p.wait_for_selector('#hemBestallForm', state='attached')
         p.evaluate("()=>{window.confirm=()=>true;document.querySelector('#hemBestall details').open=true}")
         p.fill('#hemBestallTitel', 'En tydlig leverans')
@@ -815,8 +815,8 @@ class ForenkladBryggaResor:
         before=p.evaluate("window.__fkReads.filter(t=>t==='zeus_rad_katalog').length")
         p.evaluate("for(const s of window.__lasSlingor)s.nasta=0;document.dispatchEvent(new Event('visibilitychange'))")
         p.wait_for_function("n=>window.__fkReads.filter(t=>t==='zeus_rad_katalog').length>n", arg=before)
-        p.click('.fk-mer a[href="#beslut"]')
-        p.wait_for_selector('#vyRubrik:has-text("Beslutskö")')
+        p.click('.fk-mer a[href="#idag"]')
+        p.wait_for_selector('#vyRubrik:has-text("väntar på dig")')
         self.assertFalse(errors, errors)
 
 
@@ -845,7 +845,7 @@ class ForenkladBryggaResor:
         p.evaluate('window.__fkOrderError=true;window.confirm=()=>true')
         p.click('#hemBestallForm button[type="submit"]')
         p.wait_for_selector('#hemBestallStatus:has-text("kunde inte bekräftas")')
-        p.click('.fk-mer a[href="#hem"]')
+        p.evaluate("location.hash='#gammal/hem'")
         p.wait_for_selector('[data-hem-kontrollerat="bestall"]')
         p.evaluate("location.hash='#cockpit'")
         p.wait_for_selector('#ckSkal [data-hem-kontrollerat="bestall"]', state='attached')
@@ -900,7 +900,7 @@ class ForenkladBryggaResor:
     def test_late_read_error_after_navigation_keeps_current_count(self):
         # Qodo på #775: en äldre läsning som faller efter ett vybyte får inte skriva "?" över den nya vyns antal
         # eller rita över den nya vyn.
-        for start, mal in (('hem', 'beslut'), ('beslut', 'hem')):
+        for start, mal in (('gammal/hem', 'gammal/beslut'), ('gammal/beslut', 'gammal/hem')):
             with self.subTest(start=start, mal=mal):
                 p, errors = self._sida()
                 p.evaluate("window.__ckErrors={};window.__ckRelease=null;window.__ckGateOnce={zeus_beslutsko:new Promise(r=>window.__ckRelease=r)};location.hash='#"+start+"'")
@@ -913,13 +913,13 @@ class ForenkladBryggaResor:
                 self.assertEqual(p.locator('#vantarAntal').get_attribute('aria-label'), '1 beslut väntar på dig')
                 self.assertEqual(p.evaluate("location.hash"), '#'+mal)
                 # Den nya vyn står kvar: den äldre läsningen ritade inte över den.
-                self.assertEqual(p.locator('#vy #beslutStatus' if mal == 'beslut' else '#vy #hemBestall').count(), 1)
+                self.assertEqual(p.locator('#vy #beslutStatus' if mal == 'gammal/beslut' else '#vy #hemBestall').count(), 1)
                 p.evaluate("window.__ckErrors={}")
                 self.assertFalse(errors, errors)
 
     def test_late_success_after_navigation_keeps_current_view(self):
         # Även ett lyckat sent svar får inte skriva över det nyss verifierade antalet.
-        for start, mal in (('hem', 'beslut'), ('beslut', 'hem')):
+        for start, mal in (('gammal/hem', 'gammal/beslut'), ('gammal/beslut', 'gammal/hem')):
             with self.subTest(start=start, mal=mal):
                 p, errors = self._sida()
                 p.evaluate("window.__ckOldQueue=[...window.__ckD.zeus_beslutsko];window.__ckErrors={};window.__ckRelease=null;window.__ckGateOnce={zeus_beslutsko:new Promise(r=>window.__ckRelease=r)};location.hash='#"+start+"'")
@@ -932,24 +932,83 @@ class ForenkladBryggaResor:
                 self.assertEqual(p.locator('#vantarAntal').get_attribute('aria-label'), '1 beslut väntar på dig')
                 self.assertEqual(p.evaluate("location.hash"), '#'+mal)
                 # Den nya vyn står kvar: den äldre läsningen ritade inte över den.
-                self.assertEqual(p.locator('#vy #beslutStatus' if mal == 'beslut' else '#vy #hemBestall').count(), 1)
+                self.assertEqual(p.locator('#vy #beslutStatus' if mal == 'gammal/beslut' else '#vy #hemBestall').count(), 1)
                 p.evaluate("window.__ckErrors={}")
                 self.assertFalse(errors, errors)
+
+    # Gömda vyer och deras nya platser (Tobias 2026-12-24, punkt 4 och 5).
+    BESTALLNING = r"""() => { const D=window.__ckD,U=window.__ckU,T=new Date().toISOString();
+     const b=(n,status,x)=>({bestallning_id:U(n),titel:'Beställning '+n,status,ronder_max:3,ronder:1,bedomning_id:null,utlatande_version:null,utlatande_kod:null,sakerhet:null,sha:null,godkannande_id:null,godkannande_status:null,budget_sek:null,bygguppdrag:0,forbrukat_sek:1.5,branch:null,commit_sha:null,tester_ok:null,kvitto_at:null,oppna_eskaleringar:0,created_at:T,updated_at:T,...x});
+     D.zeus_bestallning_status=[b(600,'vantar_godkannande',{titel:'Rapportvyn',bedomning_id:U(601),sha:'a'.repeat(64),utlatande_version:2,utlatande_kod:'KÖR'}),b(602,'godkand',{godkannande_id:U(603),godkannande_status:'giltig',budget_sek:20})];
+     D.zeus_beslutsko=[{kalla:'bestallning',id:U(600),niva:'zeus',project_id:null,projekt:null,rubrik:'Rapportvyn',beskrivning:'Utlåtande KÖR',prioritet:'normal',forfaller_at:null,belopp_sek:null,skapad_at:T,svar:'zeus_bygg_godkann'}]; }"""
+
+    def test_gomd_vy_oppnar_den_nya_platsen_och_gar_att_na_i_tva_veckor(self):
+        p, errors = self._sida()
+        for gammal, rubrik in (('vantar', 'väntar på dig'), ('byggkarta', 'Bygguppdrag'), ('portfolj', 'Projekt'), ('agenter/anthropic', 'Modellerna Zeus använder')):
+            p.evaluate("h=>location.hash=h", '#' + gammal)
+            p.wait_for_function("t=>document.querySelector('#vyRubrik').textContent.includes(t)", arg=rubrik)
+        p.evaluate("location.hash='#gammal/portfolj'")
+        p.wait_for_selector('#smulor:has-text("gömd och tas bort")')
+        self.assertEqual(p.locator('#smulor a').get_attribute('href'), '#projekt')
+        self.assertFalse(errors, errors)
+
+    def test_bygggodkannande_pa_idag_behaller_det_ifyllda(self):
+        p, errors = self._sida()
+        p.evaluate(self.BESTALLNING)
+        p.evaluate("window.__ckD.zeus_beslutsko.push({...window.__ckD.zeus_beslutsko[0],kalla:'godkannande',id:window.__ckU(700),rubrik:'En till'});location.hash='#idag'")
+        kort = p.locator('[data-idag-kort$="000600"]')
+        kort.locator('summary:has-text("Ja, godkänn och sätt en budget")').click()
+        kort.locator('input[name="budget"]').fill('25')
+        self.assertFalse(kort.locator('.utv-sha').is_visible(), 'kontrollsumman visas inte för ägaren')
+        self.assertEqual(kort.locator('a[href="#idag"]').count(), 0, 'kortet leder inte till sig självt')
+        # Ett tryck på ett annat kort ritar om hela sidan medan formuläret är ifyllt.
+        p.click('[data-idag-kort$="000700"] [data-idag-gor="intenu"]')
+        p.wait_for_selector('[data-idag-kort$="000700"]:has-text("Ligger kvar till i morgon")')
+        self.assertEqual(p.locator('input[name="budget"]').input_value(), '25')
+        self.assertTrue(p.locator('input[name="budget"]').is_visible(), 'formuläret är fortfarande utfällt')
+        self.assertFalse(errors, errors)
+
+    def test_bygguppdrag_visar_bestallningar_och_sag_till_codex(self):
+        p, errors = self._sida()
+        p.evaluate(self.BESTALLNING)
+        p.evaluate("""() => { window.confirm=()=>true; window.__ckRpcSvar={...window.__ckRpcSvar,zeus_claude_instruktion_skapa:a=>{window.__instr=a;return {data:null,error:{message:'nej'}};}}; location.hash='#bygguppdrag'; }""")
+        p.wait_for_selector('#beslutBestallningar:has-text("Beställning 602")')
+        self.assertIn('Rapportvyn', p.locator('#hemForlopp').inner_text())
+        self.assertEqual(p.locator('#hemForlopp a').evaluate_all("l=>l.map(a=>a.getAttribute('href'))"), ['#idag'])
+        p.click('#bygCodex > summary')
+        p.fill('#kartaText', 'Kör provet igen')
+        p.click('[data-karta-skicka]')
+        p.wait_for_selector('#bygCodexYta:has-text("Det gick inte att bekräfta")')
+        self.assertEqual(p.evaluate("[window.__instr.p_kort,window.__instr.p_text]"), ['allmant', 'Kör provet igen'])
+        self.assertTrue(p.locator('[data-karta-skicka]').is_disabled(), 'inget nytt försök förrän listan är kontrollerad')
+        self.assertFalse(errors, errors)
+
+    def test_kostnader_visar_projektens_budget(self):
+        p, errors = self._sida()
+        p.evaluate(IDAG_JS)
+        p.evaluate(PROJEKT_JS)
+        p.evaluate("location.hash='#ekonomi'")
+        p.wait_for_selector('#ekProjektbudget tbody tr')
+        tabell = p.locator('#ekProjektbudget').inner_text()
+        self.assertIn('Exempelprojektet', tabell)
+        self.assertNotIn('Avslutat projekt', tabell)
+        self.assertIn('okänt', p.locator('#ekMal').inner_text(), 'utan källa är nettot okänt, inte noll')
+        self.assertFalse(errors, errors)
 
     def test_decision_count_label_follows_home_queue_and_read_errors(self):
         p, errors = self._sida()
         # Fas 2+3: antalet står på Idag i menyn (#vantarAntal, källan zeus_agarlage); #beslutAntal finns inte längre.
         p.wait_for_function("document.querySelector('#vantarAntal')?.getAttribute('aria-label')==='2 beslut väntar på dig'")
-        p.evaluate("window.__ckD.zeus_beslutsko=window.__ckD.zeus_beslutsko.slice(0,1);location.hash='#hem'")
+        p.evaluate("window.__ckD.zeus_beslutsko=window.__ckD.zeus_beslutsko.slice(0,1);location.hash='#gammal/hem'")
         p.wait_for_selector('#hemBestall')
         # 420: antalet är källans och läses om efter vyns läsning.
         p.wait_for_function("document.querySelector('#vantarAntal').textContent==='1'")
         self.assertEqual(p.locator('#vantarAntal').get_attribute('aria-label'), '1 beslut väntar på dig')
-        p.evaluate("window.__ckD.zeus_beslutsko=[];location.hash='#beslut'")
+        p.evaluate("window.__ckD.zeus_beslutsko=[];location.hash='#gammal/beslut'")
         p.wait_for_function("document.querySelector('#vantarAntal').textContent==='0'")
         self.assertTrue(p.locator('#vantarAntal').is_hidden())
         self.assertEqual(p.locator('#vantarAntal').get_attribute('aria-label'), '0 beslut väntar på dig')
-        for route in ('hem', 'beslut'):
+        for route in ('gammal/hem', 'gammal/beslut'):
             with self.subTest(route=route):
                 p.evaluate("window.__ckErrors={zeus_beslutsko:'denied'};location.hash='#"+route+"'")
                 p.wait_for_function("document.querySelector('#vantarAntal').textContent==='?'")

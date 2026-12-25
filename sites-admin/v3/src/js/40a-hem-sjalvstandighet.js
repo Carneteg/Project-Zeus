@@ -37,4 +37,4 @@ function lasSjalvstandighet(){
   .then(data=>{hemSjalv={data,fel:null};hemSjalvRita();},e=>{hemSjalv={data:hemSjalv.data,fel:String(e?.message||e)};hemSjalvRita();throw e;});
 }
 // Bakgrundsslingan: bara när Hem är den öppna vyn och sidan är inloggad (annars avstår slingan utan att något räknas).
-lasSlinga('sjalvstandighet',LASRYTM.BAKGRUND_MS,()=>typeof aktuellRutt!=='undefined'&&aktuellRutt&&aktuellRutt.id==='hem'&&!$('app')?.hidden?lasSjalvstandighet():undefined);
+lasSlinga('sjalvstandighet',LASRYTM.BAKGRUND_MS,()=>typeof aktuellRutt!=='undefined'&&aktuellRutt&&['hem','bygguppdrag'].includes(aktuellRutt.id)&&!$('app')?.hidden?lasSjalvstandighet():undefined);

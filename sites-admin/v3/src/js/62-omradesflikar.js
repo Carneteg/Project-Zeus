@@ -223,7 +223,7 @@ function ofKropp(id,meta,bas,{senaste=true}={}){
   +'<section class="of-funktioner"><h2>Funktioner</h2><div class="of-kortgrid">'
   +kort.map((k,i)=>ofKort(i+1,k[0],k[1],k.slice(2))).join('')+'</div></section>'+(senaste?ofSenaste(meta.rubrik,senasteRader):'');
 }
-function ofArbetsplan(data){
+function ofPlanHtml(data){
  const rader=data.roadmap;
  const projekt=new Map((data.projekt||[]).map(r=>[r.project_id,r.projekt]));
  const kolumn=(nyckel,namn)=>{
@@ -236,10 +236,13 @@ function ofArbetsplan(data){
  const plan=rader===null?'<p role="alert">Planen kunde inte läsas.</p>'
   :(rader.length===500?'<p>Visar de första 500 planposterna.</p>':'')
    +'<div class="roadmap">'+KOLUMNER.map(([k,n])=>kolumn(k,n)).join('')+'</div>';
- return '<details class="kort" id="byggarbete-plan"><summary>Roadmap</summary>'+plan+'</details>'
-  +'<details class="kort" id="byggarbete-reservationer"><summary>Uppdrag vid senaste publicering</summary>'
+ return plan;
+}
+function ofReservationerHtml(){
+ return '<details class="kort" id="byggarbete-reservationer"><summary>Uppdrag vid senaste publicering</summary>'
   +(Array.isArray(OF_RESERV?.uppdrag)?'<div class="of-bygggrid">'+ofByggareKort()+'</div>':'<p>Reservationsbild saknas.</p>')+'</details>';
 }
+function ofArbetsplan(data){return '<details class="kort" id="byggarbete-plan"><summary>Roadmap</summary>'+ofPlanHtml(data)+'</details>'+ofReservationerHtml();}
 async function vyOmrade(id){
  const meta=ofOmradeMeta(id);if(!meta){$('vy').innerHTML=felRuta(new Error('Okänt område'));return;}
  const generation=vyNummer;

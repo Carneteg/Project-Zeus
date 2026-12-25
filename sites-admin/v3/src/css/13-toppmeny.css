@@ -329,3 +329,9 @@ body[data-vy="zeus-nu"] .innehall h1{margin:0;padding:8px 380px 8px 0;font-size:
  .zn-form form button{width:100%}
  .zn-val{grid-template-columns:1fr}
 }
+/* Hopfällda rutor på Bygguppdrag och Ärenden visar att de går att öppna. */
+body:is([data-vy="bygguppdrag"],[data-vy="arenden"]) #vy details.kort>summary{gap:8px;list-style:none}
+body:is([data-vy="bygguppdrag"],[data-vy="arenden"]) #vy details.kort>summary::-webkit-details-marker{display:none}
+body:is([data-vy="bygguppdrag"],[data-vy="arenden"]) #vy details.kort>summary::before{content:"\25B8";color:var(--dampad)}
+body:is([data-vy="bygguppdrag"],[data-vy="arenden"]) #vy details.kort[open]>summary::before{content:"\25BE"}
+.idag-form form>p.dampad:first-child{display:none}

@@ -97,7 +97,7 @@ process.on('exit', () => { if (!klart) { console.error('test-v3-en-sanning: FEL,
   const flik = tal(/<span class="num">([^<]*)<\/span> beslut väntar på dig/, nod('vy').innerHTML, 'fliken Väntar på dig');
   api.satRutt(api.rutt.cockpit); await api.cockpit();
   const start = nbsp(nod('vy').innerHTML);
-  const startOversikt = tal(/<a href="#vantar"><i><\/i>([^<]*) behöver ditt beslut<\/a>/, start, 'startsidans översikt');
+  const startOversikt = tal(/<a href="#idag"><i><\/i>([^<]*) behöver ditt beslut<\/a>/, start, 'startsidans översikt');
   const startRubrik = tal(/<b><span[^>]*>([^<]*)<\/span><\/b> beslut väntar/, start, 'startsidans rubrik');
   api.satRutt(api.rutt.karta); await api.karta();
   const karta = tal(/<h2>Väntar på dig · <span class="num"[^>]*>([^<]*)<\/span> beslut<\/h2>/, nod('vy').innerHTML, 'Zeus just nu');

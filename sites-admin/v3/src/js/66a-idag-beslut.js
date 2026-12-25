@@ -3,7 +3,7 @@
 // vantarBild (41c) blir ett kort med plats, fråga, vad Ja och Nej betyder och rådet. Svaret går samma väg och genom
 // samma spärrar som i Beslutskön: ägarfrågor med beslutHinder/beslutSkicka (41), produktförslag med pfoGodkannHinder och
 // zeus_produktforslag_svara (67), agentens godkännande med levGodkSkicka (58), eskaleringar med zeus_eskalering_svara (46).
-// Det som kräver ett formulär eller görs någon annanstans (bygggodkännande, idé, leveranssteg, budget, PR, ärende) har
+// Ett bygggodkännande har sitt formulär på kortet (58, levBeslutKropp). Det som görs någon annanstans (idé, leveranssteg, budget, PR, ärende) har
 // inga svarsknappar utan en länk dit svaret ges. Drift-ja ges i DRIFT_JA.json och har därför heller inga knappar.
 // Ångra: ett svar skickas först efter IDAG_ANGRA_MS. Lämnas sidan eller fliken innan dess skickas det direkt, så att ett
 // svar aldrig försvinner tyst. Databasen kan inte ta tillbaka ett sparat svar, så efter det finns ingen Ångra.
@@ -59,14 +59,20 @@ function idagKort(r,d=idagData){
  }
  if(ko&&ko.kalla==='godkannande')return {plats:projekt,fraga:ktStada(ko.rubrik)||ko.rubrik,varfor:beslutSammanfattning(ktStada(ko.beskrivning)).kort,ja:'Agenten får göra det här.',nej:'Agenten får inte göra det.',detaljId:koId,
   hinder:()=>UUID_RE.test(koId)?'':'Frågan saknar ett giltigt id. Inget svar skickades.',skicka:async svar=>await levGodkSkicka(koId,svar==='ja'?'approved':'rejected')?'':IDAG_EJ_SPARAT,kvitto:svar=>svar==='ja'?'Godkänt.':'Avslaget.'};
+ const best=ko&&ko.kalla==='bestallning'?d?.lev?.bestallning?.data?.find(x=>x.bestallning_id===koId):null;
+ if(best)return {plats:projekt,fraga:'Ska Zeus bygga ”'+(best.titel||'beställningen')+'”?',varfor:'Bygget startar först när du har godkänt exakt den här versionen och satt en budget.',form:levBeslutKropp(ko)
+  // Samma formulär som under Bygguppdrag, med Ja och Nej i vardagsord. Versionens kontrollsumma döljs (13-toppmeny.css).
+  .replace('Godkänn exakt version','Ja, godkänn och sätt en budget').replace('Ändra och starta ny granskningsrond','Be om en ändring').replace('Stoppa beställningen','Nej, stoppa beställningen')};
  const e=ko&&ko.kalla==='eskalering'?d?.lev?.eskalering?.data?.find(x=>x.eskalering_id===koId):null;
  if(e)return {plats:projekt,fraga:'Ska Zeus fortsätta med ”'+e.titel+'”?',varfor:UTV_ESK[e.kod]||'',ja:'Zeus fortsätter enligt reglerna.',nej:'Beställningen stoppas för gott.',detaljId:koId,hinder:()=>'',
   skicka:async svar=>{const s=svar==='ja'?'fortsatt':'stoppa',args={p_id:koId,p_svar:s,p_kommentar:null};
    if(!utvGiltig(UTV_V3.eskArgs,args))return 'Svaret följer inte kontraktet. Inget skickades.';
    const {data,error}=await sb.rpc('zeus_eskalering_svara',args);
    return error||!schemaCheck(UTV_V3.eskSvar,data)||data.eskalering_id!==koId||data.svar!==s?IDAG_EJ_SPARAT:'';},kvitto:svar=>svar==='ja'?'Zeus fortsätter.':'Beställningen är stoppad.'};
- const k=vantarKlartext(r);
- return {plats:projekt,fraga:k.rubrik,varfor:k.varfor,ja:r.ja,nej:r.nej,gor:'Så svarar du: '+(k.gor||r.gor),lankar:r.lankar};
+ if(ko&&['bestallning','eskalering'].includes(ko.kalla))return {plats:projekt,fraga:ko.rubrik,gor:'Hela frågan kunde inte läsas, så den går inte att besvara nu. Uppdatera sidan.'};
+ const k=vantarKlartext(r),lankar=r.lankar.filter(l=>l.url!=='#idag');
+ // En länk hit från Idag leder ingenstans. Finns ingen annan plats går frågan inte att besvara här, och det sägs.
+ return {plats:projekt,fraga:k.rubrik,varfor:k.varfor,ja:r.ja,nej:r.nej,gor:lankar.length||!r.lankar.length?'Så svarar du: '+(k.gor||r.gor):'Frågan går inte att besvara här nu. Uppdatera sidan, eller be Claude om hjälp.',lankar};
 }
 const IDAG_SVAR_TEXT={ja:'Du svarade Ja.',nej:'Du svarade Nej.',andra:'Du bad om en ändring.'};
 function idagKortHtml(r,inteNu=idagInteNuLas()){
@@ -87,6 +93,7 @@ function idagKortHtml(r,inteNu=idagInteNuLas()){
   +(k.detaljId?knapp('detaljer','Alla detaljer','idag-tyst'):'')+'</div></details>':'';
  return topp+(k.varfor?'<p class="idag-varfor">'+esc(k.varfor)+'</p>':'')
   +'<div class="idag-betyder">'+rad('ja','Ja',k.ja)+rad('nej','Nej',k.nej)+rad('rad','Råd',k.rad)+'</div>'
+  +(k.form?'<div class="idag-form">'+k.form+'</div>':'')
   +(k.gor?'<p class="idag-varfor">'+esc(k.gor)+'</p>':'')
   +(k.skicka&&k.jaStopp?'<p class="idag-varfor" id="idagStopp-'+id+'">'+esc(k.jaStopp)+'</p>':'')
   +(fel?'<p class="idag-fel" role="alert">'+esc(fel)+'</p>':'')

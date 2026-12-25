@@ -172,7 +172,7 @@ class AgarvyBrowser(ChromiumFall):
                 self.assertEqual(annat.locator("[data-kundprov]").count(), 0)
 
     def test_portfolj_projekt_team_beslut_och_realtid(self):
-        page = self.oppna("alla-projekt")
+        page = self.oppna("gammal/alla-projekt")
         oversikt = page.locator("[data-agarportfolj]")
         oversikt.wait_for()
         self.assertIn("Affärsnyttan är okänd", oversikt.inner_text())
@@ -218,7 +218,7 @@ class AgarvyBrowser(ChromiumFall):
              "detalj": "verkstalld · Villkoret tillämpades i projektet.", "aktor": rad["fragat_av"]},
         ]
 
-        page = self.oppna("alla-projekt")
+        page = self.oppna("gammal/alla-projekt")
         page.locator("[data-agarportfolj]").wait_for()
         page.evaluate("data => Object.assign(window.ownerTables, data)", data)
         page.locator(f'a.pr-alla-kort[href="#projektsida/{P1}"]').click()

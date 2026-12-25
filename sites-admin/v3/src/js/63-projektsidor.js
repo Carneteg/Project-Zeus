@@ -105,7 +105,7 @@ function prKedjaHtml(lr,publicerad,besok){
 }
 function prPanelHtml(pid,beslut,antal,nuText,senast){
  const behovHtml=(beslut.length?agarBeslutslista(beslut,pid):'')
-  +(antal===null?'<p class="dampad">Ägarbeslutets klassning är ofullständig. <a href="#beslut">Öppna beslutskön</a></p>':
+  +(antal===null?'<p class="dampad">Ägarbeslutets klassning är ofullständig. <a href="#idag">Öppna Idag</a></p>':
    beslut.length?'':'<p class="dampad">Inga klassade öppna ägarbeslut för projektet.</p>');
  const nuHtml=nuText?'<p>'+esc(nuText)+'</p>':'<p class="dampad">Inget pågående i det lästa underlaget.</p>';
  const senHtml=senast&&senast.length
@@ -376,7 +376,7 @@ async function vyProjektUnderlag(pid){
    +agarProjektHtml(id,{extra,lr,hand:handRader,verifierat:d.verifierat,fas:p.phase,projektAt:p.updated_at})
    +prLageKort(lr,puls,plan,forl,handRader,agarLedarModell(extra.projektledare).slutsats,d.verifierat)
    +'<div class="pr-layout"><div>'+prKedjaHtml(lr,publicerad,besok)
-   +(antal===null?'<p class="dampad">Ägarbesluten kunde inte klassas fullständigt. <a href="#beslut">Öppna beslutskön</a></p>':
+   +(antal===null?'<p class="dampad">Ägarbesluten kunde inte klassas fullständigt. <a href="#idag">Öppna Idag</a></p>':
     mina.length?'':'<p class="dampad">Inga klassade öppna ägarbeslut för projektet.</p>')+'</div>'
    +prPanelHtml(id,mina,antal,nuText,senast)+'</div></details></div>'+mcLadaSkal();
   produktFyll();
