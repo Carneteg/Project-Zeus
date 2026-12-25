@@ -1569,3 +1569,20 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - En migration som kräver en högre numrerad migration, eller en lägre som själv flyttats via `EFTER`, ska stå i `EFTER` i
   `tests/db/x7_lage.py`. Annars installerar provbasen dem i nummerordning och kedjan faller. Kör
   `tests/test_g0_migrationsordning.py` lokalt före kedjan.
+
+### 2026-12-25: låsta prov som Zeus själv byter (Pant del 1)
+- Säger granskaren att låsta prov ändrats: kontrollera först om Zeus skrev filerna. Byggaren kan inte rätta det, så varje
+  nytt försök faller på samma sak.
+- Ett kravprov skrivs i den del där kravet prövas. Skrivs det tidigare låses det till fel filer.
+- En stoppad del läggs inte om av `zeus_byggorder_nasta` efter en ändrad status: (plan, del, försök) är unikt och den
+  lägger försök 0. Ett nytt försök behöver nästa nummer.
+- Med ett byggskript kräver Vercel mappen `public/`, och paketlistan måste släppas ut i `.vercelignore`.
+- Ett databasprov som jämför `string_agg` med en text behöver `order by`. Prov 365 föll på #1796 för att raderna kom i
+  annan ordning (K före V), inte för ändringen.
+
+### 2026-12-25: en styrflagga får inte bli ett tekniskt fel (rättning av 508)
+- Ändras hur ett svar från granskaren tolkas: pröva även svaret som inte är ett utlåtande. 508 gjorde styrflaggan till ett
+  fel, och Växeln spärrade då samma modell i samma uppdrag i en timme. Omförsöket efter en minut kunde aldrig lyckas.
+- "Försök med en annan modell" hjälper bara om det finns en annan godkänd familj. Kontrollera det i policyn, inte i koden.
+- Granskaren läser hela styrkontraktet. Regler som inte gäller före merge (produktionskontroll, antal försök) måste sägas i
+  granskningens instruktion, annars flaggar den på dem.

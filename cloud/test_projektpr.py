@@ -307,7 +307,8 @@ class Flodet(unittest.TestCase):
                 self.work = self.work.parent / f'annan{nr}'
                 self.work.mkdir()
                 res, _, reviewer = self.typat(gh, svar, granskarfel=fel, run_id=300 + nr)
-                self.assertEqual([a['las_familjer'] for a in reviewer.anrop], [['openai'], ['xiaomi_mimo']])
+                self.assertEqual([a['las_familjer'] for a in reviewer.anrop],
+                                 [['openai']] * (2 if namn == 'styrflagga' else 1) + [['xiaomi_mimo']])  # flaggan frågas om
                 self.assertEqual((res['ok'], len(self.merges(gh))), (True, 1))
 
     def test_ingen_modell_kan_granska_ger_hinder_och_ingen_merge(self):
@@ -348,6 +349,60 @@ class Flodet(unittest.TestCase):
                                 orderbilagor=(), sleep=sov.append, now=lambda: next(tider))
         self.assertIn('Ingen modell', svar['fel'])
         self.assertEqual((len(klient.anrop), sov), (1, []))
+
+    # Elpriskollen del 1 (2026-12-25): granskaren flaggade bara att produktionen inte var kontrollerad, och delen stoppades.
+    PRODFLAGGA = ('växeln HTTP 409 internt_fel: openai/gpt-6.1-sol: governance_escalation: [GOVERNANCE_FLAG] Kontraktets '
+                  'execution.production_verification_required saknar uppföljning.')
+
+    # Pant del 1 (2026-12-25, PR 26): flaggan gällde försöksnumret i ordern, fast ägaren hade sagt ja till omstarten.
+    FORSOKSFLAGGA = ('växeln HTTP 409 internt_fel: openai/gpt-6.1-sol: governance_escalation: [GOVERNANCE_FLAG] Regeln '
+                     'attempts.task_total_maximum är 2 och kräver eskalering efter maxgränsen, men ordern och orderbilagan '
+                     'anger uttryckligen försök 3. Ägarens angivna ja till omstart ändrar inte governance-kontraktets '
+                     'försöksgräns')
+
+    def flaggad(self, *svar, forst=PRODFLAGGA):
+        """Granskaren flaggar första gången och ger sedan svaren i tur och ordning (en sträng är ett fel)."""
+        klient, kvar = FakeGranskare([], 'x'), [forst, *svar]
+
+        def create(**req):
+            klient.anrop.append(req)
+            s = kvar.pop(0)
+            if isinstance(s, str):
+                raise pb.ByggFel(s)
+            klient.modeller.add('openai/gpt-6.1-sol')
+            return {'content': s}
+        klient.create = create
+        sov = []
+        ut = pp.granska_typat(order(), klient, ['openai'], 'diff', [], '', kriterier=[], bevis=None, dolj=None,
+                              orderbilagor=(), sleep=sov.append, now=lambda: 0)
+        return ut, klient, sov
+
+    def test_styrflagga_ger_en_ny_fraga_till_samma_granskare(self):
+        process = [('process', 'Produktionen kontrolleras först efter mergen.')]
+        ut, klient, sov = self.flaggad(utlatande(fynd=process))
+        self.assertEqual((ut['granskare'], [f['typ'] for f in ut['fynd']], sov), ('openai/gpt-6.1-sol', ['process'], []))
+        forsta, andra = klient.anrop
+        self.assertIn('kontroll i produktion görs av Zeus efter mergen', forsta['system'])
+        self.assertNotIn('förra svar', forsta['system'])
+        self.assertIn('började med en styrflagga', andra['system'])
+        self.assertIn('production_verification_required', andra['messages'][0]['content'])
+        self.assertEqual(andra['las_familjer'], ['openai'])
+
+    def test_styrflagga_om_forsoksgransen_blir_processfynd_och_sakfel_stoppar(self):
+        for typ in ('process', 'sakfel'):
+            ut, klient, _ = self.flaggad(utlatande(typ != 'sakfel', fynd=[(typ, 'Ordern anger försök 3, gränsen är 2.')]),
+                                         forst=self.FORSOKSFLAGGA)
+            self.assertEqual([f['typ'] for f in ut['fynd']], [typ])
+            self.assertIn('Antalet försök och omstarter styrs av Zeus och ägaren', klient.anrop[0]['system'])
+            self.assertIn('attempts.task_total_maximum är 2', klient.anrop[1]['messages'][0]['content'])
+
+    def test_styrflagga_forsvinner_aldrig_tyst(self):
+        # Ett godkännande utan flaggan som fynd, eller en ny flagga, är inget utlåtande: hinder, aldrig merge.
+        for svar in (utlatande(), self.PRODFLAGGA):
+            with self.subTest(str(svar)[:20]):
+                ut, klient, sov = self.flaggad(svar, self.PRODFLAGGA, svar)
+                self.assertIn('Ingen modell', ut['fel'])
+                self.assertEqual((len(klient.anrop), sov), (4, [60]))
 
     def test_lasfiler_och_binarfiler_blir_bevis_saknas(self):
         diff = ('diff --git a/package-lock.json b/package-lock.json\n--- a/package-lock.json\n+++ b/package-lock.json\n+x\n'

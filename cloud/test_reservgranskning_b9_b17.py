@@ -113,6 +113,8 @@ class KravprovSomBilagor(unittest.TestCase):
         segment = request['system'].split('orderns tekniska PR-bilagor: ', 1)[1].split('. De hör', 1)[0]
         self.assertCountEqual(re.findall(r'`([^`]+)`', segment), [self.journal, self.orderfil, KRAVFIL])
         self.assertIn(f'+++ b/{KRAVFIL}', request['messages'][0]['content'])
+        # Pant 2026-12-25: granskaren ska veta att Zeus, inte byggaren, skrev eller bytte provet.
+        self.assertIn(f'skrivna av Zeus själv före bygget, inte av byggaren: `{KRAVFIL}`.', request['system'])
 
     def test_andrat_kravprov_styrks_aldrig(self):
         def andra(wt, _):
