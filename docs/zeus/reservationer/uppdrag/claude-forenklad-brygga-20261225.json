@@ -10,7 +10,7 @@
   "klart": "De nya vyerna är publicerade och jämförda med skisserna del för del, och de sju vyerna är gömda. Raderingen sker tidigast 14 dagar senare.",
   "beroenden": "Inga migrationer i steg 1 till 6.",
   "kraver_tobias": "Nej för steg 1 till 6 (beslutet är infört). Ja och Nej på databasändringar (steg 7) kräver en ändrad driftregel.",
-  "gren": "claude/forenklad-brygga-steg2",
-  "pr": 1781,
-  "lage": "Steg 1 mergat i #1780. Steg 2 (toppmeny och Under huven) i #1781. Steg 3 (Idag) på grenen claude/forenklad-brygga-steg3."
+  "gren": "claude/forenklad-brygga-steg3",
+  "pr": 1782,
+  "lage": "Steg 1 mergat i #1780. Steg 2 (toppmeny och Under huven) i #1781. Steg 3 (Idag) i #1782."
 }
