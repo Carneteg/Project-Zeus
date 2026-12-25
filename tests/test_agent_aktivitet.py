@@ -416,7 +416,7 @@ class Driftfragor(unittest.TestCase):
     def test_svar_som_inte_galler_versionen_eller_inte_ar_agarens_raknas_inte(self):
         for f in (self._fraga("ja", "ja", "b" * 64), self._fraga("nej", "nej", "b" * 64),
                   self._fraga("ja", "ja", svar_av=None), self._fraga("ja", "ja", fragat_av="annan"),
-                  self._fraga("inaktuell", "ja")):
+                  self._fraga("inaktuell", "ja"), self._fraga("ja", "nej"), self._fraga("nej", "ja")):
             with self.subTest(f=f):
                 kod, logg, rapport, _, _ = self._kor([f])
                 self.assertEqual(kod, 0, logg)
@@ -437,6 +437,13 @@ class Driftfragor(unittest.TestCase):
         kod, logg, _, nya, slut = self._kor([self._fraga("ja", "ja", migration="221")], ej=())
         self.assertEqual((kod, nya, [s["p_status"] for s in slut]), (0, [], ["verkstalld"]), logg)
 
+        kod, logg, _, nya, slut = self._kor([self._fraga("vantar", migration="221")], ej=())
+        self.assertEqual((kod, nya, [s["p_resultat"] for s in slut]), (0, [], ["Ändring 221 är redan installerad."]), logg)
+
+    def test_fragan_stalls_igen_nar_filen_gar_tillbaka_till_en_tidigare_version(self):
+        kod, logg, _, nya, slut = self._kor([self._fraga("inaktuell")])
+        self.assertEqual((kod, len(nya), slut), (0, 1, []), logg)
+
     def test_oppen_fraga_fran_nagon_annan_dubbleras_inte(self):
         kod, logg, _, nya, slut = self._kor([self._fraga("vantar", fragat_av="annan", detaljer=None)])
         self.assertEqual((kod, nya, slut), (0, [], []), logg)
@@ -446,6 +453,9 @@ class Driftfragor(unittest.TestCase):
         self.assertEqual((kod, nya, slut), (1, [], []))
         self.assertEqual(rapport, [{"p_rader": [self.RAD]}])
         self.assertIn("HTTP 500", logg)
+        with mock.patch.object(v.Zeus, "driftfragor", side_effect=urllib.error.URLError("nätet")):
+            kod, logg, rapport, nya, slut = self._kor()
+        self.assertEqual((kod, nya, slut, rapport), (1, [], [], [{"p_rader": [self.RAD]}]), logg)
 
     def test_fraga_som_inte_blev_vantande_ger_rod_korning(self):
         for svar in ((201, []), (201, [{"status": "inaktuell"}]), (400, {"message": "zeus_spärr: x"})):

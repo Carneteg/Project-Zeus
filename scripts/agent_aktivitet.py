@@ -326,6 +326,9 @@ def synka_fragor(zeus, rader, fragor, shas, i_drift, rot):
             if f["status"] == "ja" and nr in i_drift:
                 zeus.avsluta_driftfraga(f["id"], "verkstalld", "Ändring %s är installerad (STATUS.json på main)." % nr)
                 continue
+            if nr in i_drift:
+                zeus.avsluta_driftfraga(f["id"], "inaktuell", "Ändring %s är redan installerad." % nr)
+                continue
             if fragans_sha(f) != shas.get(nr):
                 zeus.avsluta_driftfraga(f["id"], "inaktuell",
                                         "Ändring %s har gjorts om eller tagits bort. Svaret gäller inte längre." % nr)
@@ -353,7 +356,7 @@ def kor_drift(zeus, rot=None):
     fel = None
     try:
         fragor = zeus.driftfragor()
-    except RuntimeError as e:
+    except (RuntimeError, OSError) as e:
         # Listan rapporteras ändå, utan svaren: hellre ett kort för mycket än ett som försvinner.
         fragor, fel = [], e
     try:

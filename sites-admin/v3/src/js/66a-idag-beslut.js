@@ -41,7 +41,7 @@ function idagKort(r,d=idagData){
   return {plats:projekt,fraga:k.rubrik,varfor:[s.kort,belopp].filter(Boolean).join(' '),ja:k.ja,nej:k.nej,rad:k.rek||IDAG_DOM[s.dom]||'',helText:vid.detaljer||'',kommentar:'Kommentar (valfri)',detaljId:koId,stanna:beslutStanna.has(koId),rapportId:baslinje?koId:'',
    jaStopp:baslinje?'Läs hela rapporten innan du svarar Ja.':beslutOlast.has(koId)?'Hela frågan kunde inte läsas, så Ja är spärrat. Uppdatera sidan.':'',
    varning:(svar,text)=>beslutPlanVarning(koId,svar,text)?BESLUT_PLAN_VARNING:'',
-   hinder:(svar,text,stanna)=>beslutHinder(koId,svar,text,stanna),skicka:(svar,text,stanna,visa)=>beslutSkicka(koId,svar,text,stanna,visa),kvitto:vid.rad?.fragat_av==='driftfraga'?svar=>svar==='ja'?'Ja sparat. Claude installerar ändringen.':'Nej sparat. Inget ändras.':beslutKvitto};
+   hinder:(svar,text,stanna)=>beslutHinder(koId,svar,text,stanna),skicka:(svar,text,stanna,visa)=>beslutSkicka(koId,svar,text,stanna,visa),kvitto:vid.rad?.fragat_av==='driftfraga'?svar=>svar==='ja'?'Ja sparat. Claude installerar ändringen, men inte direkt.':'Nej sparat. Inget ändras.':beslutKvitto};
  }
  if(ko&&ko.kalla==='produktforslag'){
   const lank={text:'Läs hela förslaget',url:UUID_RE.test(ko.project_id||'')?'#projekt/'+ko.project_id+'/forslag':'#projekt'},x=d?.fib?.poster?.get(koId);

@@ -15,8 +15,10 @@ okej att den inte väntar på mig". Workflow: `.github/workflows/zeus-drift-godk
    vardagssvenska och `sql_sha256` för exakt den SQL-fil som ligger på main. Skriv aldrig affärsdata där, repot är publikt.
 2. `scripts/agent_aktivitet.py` (workflowet zeus-agentaktivitet) ställer frågan i beslutskön när numret väntar och
    summan stämmer. Ändras SQL-filen blir frågan inaktuell. Då krävs en ny förklaring och ett nytt svar.
-3. Svaret sparas i `zeus_agarbeslut` med vem och när. Ett nej tar bort kortet tills SQL-filen ändras.
-4. Efter ett ja för Claude in posten i `DRIFT_JA.json` med datum, citatet från kortet, frågans id och samma `sql_sha256`.
+   Kontrollera före PR:en att migrationen går att installera i dag, till exempel att källorna den låser med md5 stämmer
+   med databasen. Annars lovar kortet något som inte går att göra.
+3. Svaret sparas i `zeus_agarbeslut` med vem och när. Ett nej tar bort kortet tills SQL-filen ändras. Ångrar Tobias sig ger han sitt ja i chatten.
+4. Ingen larmar om ett nytt ja: Claude läser svaren i `zeus_agarbeslut`. Efter ett ja för Claude in posten i `DRIFT_JA.json` med datum, citatet från kortet, frågans id och samma `sql_sha256`.
    Kontrollera först att raden i `zeus_agarbeslut` har `status` ja, `svar_av` och samma summa i `detaljer`.
 
 Skriptet svarar aldrig och installerar aldrig. Granskning, torrkörning, självtester och grindarna nedan är oförändrade.

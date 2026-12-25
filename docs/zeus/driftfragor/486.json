@@ -1,8 +1,0 @@
-{
-  "sql_sha256": "a9c8a9b838b2b56b6e3d7dc4685442ddf3745c73dd178d699477249421401b11",
-  "fraga": "Ska produktförslag innehålla en affärsanalys?",
-  "varfor": "Zeus skulle då beskriva kund, betalare och test av efterfrågan i varje produktförslag.",
-  "ja": "Claude installerar ändringen. Nya produktförslag får en affärsanalys.",
-  "nej": "Inget ändras. Frågan kommer tillbaka bara om ändringen görs om.",
-  "rad": "Nej, inte nu. Den ska provköras innan den slås på."
-}

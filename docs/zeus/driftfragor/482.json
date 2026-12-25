@@ -3,6 +3,6 @@
   "fraga": "Ska kvalitetsprovet jämföra uppmätta värden med kraven?",
   "varfor": "Provet skulle då godkänna en leverans bara när ett uppmätt värde når gränsen i kravet.",
   "ja": "Claude installerar ändringen. Leveranser utan uppmätta värden blir inte godkända.",
-  "nej": "Inget ändras. Frågan kommer tillbaka bara om ändringen görs om.",
+  "nej": "Inget ändras. Vill du slå på den senare säger du det till Claude i chatten.",
   "rad": "Nej, inte nu. Leveranserna har inga uppmätta värden än, så inget skulle bli godkänt."
 }
