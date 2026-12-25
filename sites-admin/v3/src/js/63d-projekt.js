@@ -10,9 +10,11 @@ const pjNamn=p=>String(p?.name||'Projekt utan namn').split(':')[0];
 // Zeus egen kod och nattprovets sandlåda är inga produkter: de står för sig under listan.
 const pjZeusEgen=p=>p.slug===CK_SJALV_SLUG||p.id===IDE_ROKPROV_PROJEKT;
 // Steget: samma regel som cirkeldiagrammets kolumner (60-cockpit.js). En pausad eller okänd fas ger stationen ur läget.
+// Utan läst publicering kan ett projekt i Idé eller Analys lika gärna vara publicerat: då är steget okänt (-1).
 function pjSteg(p,lr,drift){
- if(ckPublicerad({status:p.status,project_id:p.id,fas:p.phase},drift||[]))return 3;
  const i=ckFasKand(p.phase);
+ if(!drift&&p.status==='aktiv'&&(i===0||i===1))return -1;
+ if(ckPublicerad({status:p.status,project_id:p.id,fas:p.phase},drift||[]))return 3;
  return i>=0?i:lageKant(lr)?PJ_STATION[lr.station]??-1:-1;
 }
 const pjPublicerad=(pid,drift)=>drift?drift.find(r=>r.project_id===pid&&r.url&&r.publicerad_at)||null:null;
@@ -45,6 +47,7 @@ function pjListaHtml(d){
  const aktiva=mina.filter(p=>p.status==='aktiv').sort((a,b)=>dig(b)-dig(a)),pausade=mina.filter(p=>p.status==='pausad'),egna=alla.filter(pjZeusEgen);
  let h='<div class="pj">'+ny;
  if(!d.lage)h+='<p role="alert">Projektens läge kunde inte läsas. Nästa steg är okänt.</p>';
+ if(d.drift.fel)h+='<p role="alert">Vilka produkter som är publicerade kunde inte läsas.</p>';
  h+=aktiva.length?'<div>'+aktiva.map(p=>pjRadHtml(p,lageFor(p),d.drift.data)).join('')+'</div>':'<p>Lämna en idé så granskar Zeus den. Projektet visas här när du har godkänt det.</p>';
  if(pausade.length)h+='<section><h2>Pausade</h2>'+pausade.map(p=>'<div class="pj-paus"><a href="#projektsida/'+esc(p.id)+'">'+esc(pjNamn(p))+'</a>'
   +'<button type="button" data-pj-paus="nej" data-pj-id="'+esc(p.id)+'" data-namn="'+esc(pjNamn(p))+'" aria-label="Återuppta '+esc(pjNamn(p))+'"'+(pjUpptagen?' disabled':'')+'>Återuppta</button></div>').join('')+'</section>';
@@ -95,7 +98,7 @@ async function psLas(pid){
   las(()=>apLasBeslut(pid)),
   prOvLasArbete(pid),
   las(()=>psRader(sb.from('zeus_produktforslag').select('id,project_id,version,status,skapad_at').eq('project_id',pid).order('version',{ascending:false}).limit(1),mitt)),
-  las(()=>psRader(sb.from('zeus_malprofil').select('project_id,version,profil,gap,kalla,skapad_at').eq('project_id',pid).eq('status','gallande').limit(1),r=>mitt(r)&&!!r.profil&&typeof r.profil==='object'&&Array.isArray(r.gap))),
+  las(()=>psRader(sb.from('zeus_malprofil').select('project_id,version,status,profil,gap,kalla,skapad_at').eq('project_id',pid).in('status',['gallande','ersatt']).order('version',{ascending:false}).limit(50),r=>mitt(r)&&!!r.profil&&typeof r.profil==='object'&&Array.isArray(r.gap))),
   las(()=>psRader(sb.from('zeus_byggplaner').select('id,project_id,version,status,delar,created_at').eq('project_id',pid).in('status',['forslag','godkand','klar']).order('version',{ascending:false}).limit(40),r=>mitt(r)&&Array.isArray(r.delar))),
   las(()=>psRader(sb.from('zeus_byggorder').select('id,plan_id,project_id,del_nr,titel,status,uppdaterad_at').eq('project_id',pid).eq('status','godkand').order('uppdaterad_at',{ascending:false}).limit(100),mitt)),
   pjLasDrift(),
@@ -103,7 +106,17 @@ async function psLas(pid){
   las(()=>lasVy('zeus_cell_ekonomi',V3_SCHEMAS.cell,q=>q.eq('project_id',pid).limit(1))),
   las(()=>psRader(sb.from('zeus_projekt_mal').select('project_id,mal,varde,enhet').eq('project_id',pid).limit(1),mitt))
  ]);
- return {pid,projekt,lage,extra,arbete,forslag,mal,planer,byggt,drift,hand,kostnad,matt};
+ // Målet är den gällande versionen. gap_sedan: när dess steg skrevs, även om ägaren sedan har ändrat resten av målet.
+ if(!mal.fel){
+  const g=mal.data.find(r=>r.status==='gallande'),lika=JSON.stringify(g?.gap);
+  let sedan=g?.skapad_at;
+  if(g)for(const r of mal.data.filter(r=>r.version<g.version)){if(JSON.stringify(r.gap)!==lika)break;sedan=r.skapad_at;}
+  mal.data=g?[{...g,gap_sedan:sedan}]:[];
+ }
+ // Händelseloggen kallar varje besvarad fråga ägarens. Vem som svarade och vad står i frågan själv.
+ const ids=[...new Set((hand.data||[]).filter(r=>r.typ==='beslut').map(r=>r.kalla_id).filter(x=>UUID_RE.test(x)))];
+ const svar=ids.length?await las(()=>psRader(sb.from('zeus_agarbeslut').select('id,svar,svar_av,kommentar').in('id',ids).limit(20),r=>!!r?.id)):{data:[]};
+ return {pid,projekt,lage,extra,arbete,forslag,mal,planer,byggt,drift,hand,svar,kostnad,matt};
 }
 const psTom=t=>!t||typeof t!=='string'||!t.trim()||/^(okänt|kompletteras av ägaren)/i.test(t.trim());
 // "I dag 05.30", "I går 21.44" eller "20 december", svensk tid.
@@ -129,6 +142,7 @@ function psNuHtml(d,lr){
  // Varför det står still sägs bara när det gör det; annars är fältet en mätning mot målet.
  if(lr.lage==='blockerad'&&lr.varfor)t+=stycke('Det står still för att: '+pjSlut(pjKort(lr.varfor)));
  if(d.arbete===null||d.arbete.igangOkant&&!igang.length)t+=stycke('Vad som byggs just nu kunde inte läsas.');
+ if(lageBehoverDig(lr)&&lr.vantar_pa_dig.some(x=>x.kalla==='fraga'))t+='<a class="ps-lank" href="#projekt/'+esc(d.pid)+'/forslag">Svara på Zeus fråga</a>';
  return h(t);
 }
 // Det som kommer: den godkända planens delar som inte är byggda, annars förslaget och planen som ägaren får svara på,
@@ -136,14 +150,14 @@ function psNuHtml(d,lr){
 function psKommer(d){
  if(d.planer.fel||d.byggt.fel||d.forslag.fel||d.mal.fel)return null;
  const ut=[],f=d.forslag.data[0],plan=d.planer.data.find(p=>p.status==='godkand'),vantar=d.planer.data.find(p=>p.status==='forslag');
- if(plan)for(const x of plan.delar){if(!d.byggt.data.some(o=>o.plan_id===plan.id&&o.del_nr===x.nr))ut.push([pjKort(x.titel)||'Byggdel utan namn','Ingår i planen du har godkänt.']);}
+ if(plan)for(const x of plan.delar){if(!d.byggt.data.some(o=>o.plan_id===plan.id&&o.del_nr===x.nr))ut.push([pjKort(x.titel)||'Byggdel utan namn','Ingår i den godkända planen.']);}
  else if(f?.status==='forslag')ut.push(['Du svarar på produktförslaget','Efter ditt ja skriver Zeus en byggplan.']);
  else if(vantar)ut.push(['Du svarar på byggplanen','Inget byggs förrän du har godkänt den.']);
  else if(f?.status==='andring')ut.push(['Nytt förslag och byggplan','Du godkänner båda innan något byggs.']);
  else ut.push(['Ny byggplan','Du godkänner den innan något byggs.']);
  const m=d.mal.data[0];
  if(m?.kalla==='agare'){
-  const klara=new Set(d.planer.data.filter(p=>p.status==='klar'&&Date.parse(p.created_at)>Date.parse(m.skapad_at)).flatMap(p=>p.delar.map(x=>x.gap_steg)));
+  const klara=new Set(d.planer.data.filter(p=>p.status==='klar'&&Date.parse(p.created_at)>Date.parse(m.gap_sedan)).flatMap(p=>p.delar.map(x=>x.gap_steg)));
   for(const g of m.gap)if(!klara.has(g.nr))ut.push([(g.typ==='agare'?'Du: ':'')+pjKort(g.steg),g.utfall?'Klart när: '+pjSlut(pjKort(g.utfall)):'']);
  }
  return ut.slice(0,PJ_MAX);
@@ -161,12 +175,18 @@ function psByggtHtml(d){
   +(titlar.length?'<ul>'+titlar.slice(0,5).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>'+(titlar.length>5?'<p><a class="ps-lank" href="#projekt/'+esc(d.pid)+'/roadmap">Visa allt som är byggt</a></p>':'')
    :pub?'':'<p>Inget är byggt än.</p>'));
 }
+// Ägarens egna svar bär inloggningens adress. Zeus egna ja bär migrationens namn eller en kommentar om mandatet.
+function psSvarText(s){
+ const vad=['ja','nej'].includes(s?.svar)?' '+s.svar:'',av=String(s?.svar_av||'');
+ if(/^Zeus beslutade inom mandat/.test(s?.kommentar||'')||/^[a-z_]+_\d+:/.test(av))return 'Zeus svarade'+vad+' inom ditt mandat';
+ return av.includes('@')?'Du svarade'+vad:'Besvarat'+(vad?' med'+vad:'');
+}
 function psHandelser(d){
  if(d.hand.fel)return null;
  const ut=[];
  for(const r of d.hand.data){
   const rubrik=pjKort(r.rubrik),detalj=String(r.detalj||'');let text='';
-  if(r.typ==='beslut'&&r.aktor==='agaren')text='Du svarade'+(/^Svar: ja\b/.test(detalj)?' ja':/^Svar: nej\b/.test(detalj)?' nej':'')+': '+rubrik;
+  if(r.typ==='beslut'&&!/^Svar: (inaktuell|omklassificerad)\b/.test(detalj))text=psSvarText(d.svar.data?.find(x=>x.id===r.kalla_id))+': '+rubrik;
   else if(r.typ==='byggorder')text=(/^godkand\b/.test(detalj)?'Byggt: ':/^(stoppad|underkand)\b/.test(detalj)?'Blev inte godkänt: ':'Bygge: ')+rubrik;
   if(text&&!ut.some(x=>x.text===text))ut.push({tid:r.tid,text});
  }
@@ -195,6 +215,7 @@ function psMalHtml(d){
  if(!psTom(pris))rader.push('Pris: '+pjSlut(pris));
  if(!rader.length&&!psTom(p.thesis))rader.push(beslutSammanfattning(p.thesis).kort);
  const x=d.matt.data?.[0];
+ if(d.matt.fel)rader.push('Hur långt projektet har kommit mot målet kunde inte läsas.');
  if(x&&x.mal!=null&&x.varde!=null)rader.push(Number(x.varde).toLocaleString('sv-SE')+' av '+Number(x.mal).toLocaleString('sv-SE')+(x.enhet==='betalda_kop'?' betalda köp.':' besökare.'));
  return h((rader.length?rader.map(t=>'<p>'+esc(t)+'</p>').join(''):'<p>Inget mål är beskrivet.</p>')+psMalFormHtml(d));
 }
@@ -253,21 +274,28 @@ async function vyProjektet(id){
   farskStampla('projektsida');
  }catch(e){if(aktuell())$('vy').innerHTML=felRuta(e);}
 }
+// Sidan kan ha ritats om under anropet, så även den knapp som syns nu slås på.
+function psKlar(b){
+ psSkickar=false;b.disabled=false;
+ const ny=$('vy').querySelector?.('.ps-andra button');if(ny)ny.disabled=false;
+}
 async function psSkickaAndring(form){
  const pid=form.dataset.psAndra;
- if(psSkickar||psData?.pid!==pid)return;
+ if(psSkickar)return;
+ if(psData?.pid!==pid){toast('Sidan läses in. Försök igen om ett ögonblick.');return;}
  psSkickar=true;const b=form.querySelector('button');b.disabled=true;
  let ok=false;
  try{ok=await projektRiktning(pid,form.elements.text.value);}
  catch{toast('Svaret kunde inte bekräftas. Läs om sidan innan du skickar igen.');}
- finally{psSkickar=false;b.disabled=false;}
+ finally{psKlar(b);}
  if(!ok)return;
  psUtkast.delete(pid);form.reset();form.elements.text.value='';
  if(aktuellRutt?.id==='projektsida'&&valtProjekt===pid&&!aktuellDetalj)await vyProjektsida(pid);
 }
 async function psSparaMal(form){
  const pid=form.dataset.psMal,m=psData?.pid===pid?psData.mal.data?.[0]:null;
- if(!m||psSkickar)return;
+ if(psSkickar)return;
+ if(!m){toast('Sidan läses in. Försök igen om ett ögonblick.');return;}
  const f=n=>String(form.elements[n].value||'').trim(),aldrig=f('aldrig').split(/\n+/).map(s=>s.trim()).filter(Boolean);
  const visa=t=>{psMalFel.set(pid,t);form.querySelector('.ps-fel').textContent=t;};
  if(!aldrig.length||aldrig.length>10)return visa('Skriv mellan en och tio gränser, en per rad.');
@@ -283,7 +311,7 @@ async function psSparaMal(form){
   if(error){if(/zeus_spärr/.test(String(error.message||'')))fel='Målet sparades inte. '+uhSparr(error);}
   else if(blMalprofilRad(data))fel='';
  }catch{}
- finally{psSkickar=false;b.disabled=false;}
+ finally{psKlar(b);}
  if(fel)return visa(fel);
  psMalFel.delete(pid);toast('Målet är sparat.');
  const ruta=form.closest('details');if(ruta)ruta.open=false;
