@@ -7,6 +7,22 @@
 okej att den inte väntar på mig". Workflow: `.github/workflows/zeus-drift-godkand.yml`, kod:
 `scripts/zeus_drift_godkand.py`, prov: `tests/test_zeus_drift_godkand.py`.*
 
+## Ja och Nej i Kommandobryggan
+
+*Tobias 2026-12-25, "Ja, bygg knapparna".* Tobias kan ge sitt ja till en migration med knappen på Idag.
+
+1. Den som vill ha ett ja lägger `docs/zeus/driftfragor/NNN.json` i en PR: `fraga`, `varfor`, `ja`, `nej` och `rad` i
+   vardagssvenska och `sql_sha256` för exakt den SQL-fil som ligger på main. Skriv aldrig affärsdata där, repot är publikt.
+2. `scripts/agent_aktivitet.py` (workflowet zeus-agentaktivitet) ställer frågan i beslutskön när numret väntar och
+   summan stämmer. Ändras SQL-filen blir frågan inaktuell. Då krävs en ny förklaring och ett nytt svar.
+3. Svaret sparas i `zeus_agarbeslut` med vem och när. Ett nej tar bort kortet tills SQL-filen ändras.
+4. Efter ett ja för Claude in posten i `DRIFT_JA.json` med datum, citatet från kortet, frågans id och samma `sql_sha256`.
+   Kontrollera först att raden i `zeus_agarbeslut` har `status` ja, `svar_av` och samma summa i `detaljer`.
+
+Skriptet svarar aldrig och installerar aldrig. Granskning, torrkörning, självtester och grindarna nedan är oförändrade.
+
+## Körningen
+
 **Så körs det:** Claude startar workflowet med numret (Actions → Zeus drift efter godkännande → Run workflow,
 `migration` = `NNN` eller `NNN,MMM`). Ingen människa trycker på något: körningen väntar inte på ett godkännande.
 

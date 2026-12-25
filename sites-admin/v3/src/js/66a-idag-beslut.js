@@ -4,7 +4,8 @@
 // samma spärrar som i Beslutskön: ägarfrågor med beslutHinder/beslutSkicka (41), produktförslag med pfoGodkannHinder och
 // zeus_produktforslag_svara (67), agentens godkännande med levGodkSkicka (58), eskaleringar med zeus_eskalering_svara (46).
 // Ett bygggodkännande har sitt formulär på kortet (58, levBeslutKropp). Det som görs någon annanstans (idé, leveranssteg, budget, PR, ärende) har
-// inga svarsknappar utan en länk dit svaret ges. Drift-ja ges i DRIFT_JA.json och har därför heller inga knappar.
+// inga svarsknappar utan en länk dit svaret ges. En databasändring besvaras som en ägarfråga (scripts/agent_aktivitet.py ställer
+// den när ändringen har en förklaring i docs/zeus/driftfragor/). Utan förklaring finns bara raden Drift-ja, utan knappar.
 // Ångra: ett svar skickas först efter IDAG_ANGRA_MS. Lämnas sidan eller fliken innan dess skickas det direkt, så att ett
 // svar aldrig försvinner tyst. Databasen kan inte ta tillbaka ett sparat svar, så efter det finns ingen Ångra.
 // Inte nu fäller bara ihop kortet till i morgon i den här webbläsaren. Frågan är obesvarad och räknas fortfarande.
@@ -12,11 +13,6 @@ const IDAG_ANGRA_MS=10000,IDAG_INTE_NU='zeus.idag.intenu';
 let idagData=null; // {kalla,b,tak,fib,lev}: senaste läsningen, så att kortet kan ritas om utan en ny läsning
 const idagSvar=new Map(),idagUtkast=new Map(),idagFel=new Map(); // per kort: svar på väg, kommentar, senaste fel
 const IDAG_EJ_SPARAT='Svaret kunde inte bekräftas. Uppdatera sidan och kontrollera frågan innan du svarar igen.';
-// Drift-frågorna i vardagsord, ur skissen Tobias godkände. Rådet följer supabase/migrations/vantar/<nr>.json.
-const IDAG_DRIFT={
- 482:{fraga:'Ska kvalitetsprovet jämföra uppmätta värden med kraven?',rad:'Vänta. Leveranserna har inga uppmätta värden än, så inget skulle bli godkänt.'},
- 486:{fraga:'Ska produktförslag innehålla en affärsanalys?',rad:'Vänta. Den ska provköras innan den slås på.'}
-};
 // Styrelsens domsord (41, BESLUT_DOM) som råd när frågan saknar en egen rekommendation.
 const IDAG_DOM={'KÖR':'Kör.','ÄNDRA':'Ändra.','VÄNTA':'Vänta.','STOPPA':'Stoppa.'};
 const idagDagSlut=(nu=Date.now())=>{const d=new Date(nu);d.setHours(24,0,0,0);return d.getTime();};
@@ -34,9 +30,10 @@ function idagKort(r,d=idagData){
  const projekt=r.projekt||(r.niva==='projekt'?'Projekt':'Zeus'),koId=/^ko-(.+)$/.exec(r.id)?.[1];
  const ko=koId?beslutRader.find(x=>x.id===koId):null;
  if(r.kalla==='Drift-ja'){
-  const nr=(/^drift-(\d+)$/.exec(r.id)||[])[1]||'',m=Object.hasOwn(IDAG_DRIFT,nr)?IDAG_DRIFT[nr]:null;
-  return {plats:'Zeus',fraga:m?'Ändring '+nr+': '+m.fraga.replace(/^S/,'s'):'Ska ändring '+nr+' slås på i Zeus databas?',ja:'Ändringen slås på i Zeus databas.',nej:'Inget ändras.',
-   rad:m?.rad||'Be Claude förklara ändringen innan du svarar.',gor:'Kortet har inga svarsknappar. Svara Claude i chatten: ”Ja till ändring '+nr+'” eller ”Nej till ändring '+nr+'”.',lankar:r.lankar.map(l=>({...l,text:'Visa på GitHub'}))};
+  const nr=(/^drift-(\d+)$/.exec(r.id)||[])[1]||'';
+  if(r.svar)return {plats:'Zeus',fraga:'Ändring '+nr+': du har svarat '+(r.svar==='ja'?'Ja':'Nej'),varfor:'Svaret är sparat. Kortet försvinner när Zeus har läst in det.',lankar:[]};
+  return {plats:'Zeus',fraga:'Ska ändring '+nr+' slås på i Zeus databas?',ja:'Ändringen slås på i Zeus databas.',nej:'Inget ändras.',
+   rad:'Be Claude förklara ändringen innan du svarar.',gor:'Kortet har inga svarsknappar. Svara Claude i chatten: ”Ja till ändring '+nr+'” eller ”Nej till ändring '+nr+'”.',lankar:r.lankar.map(l=>({...l,text:'Visa på GitHub'}))};
  }
  if(ko&&ko.kalla==='agarbeslut'){
   const vid=beslutVid.get(koId)||{},k=beslutKlartext(ko,vid.rad),baslinje=beslutBaslinje.has(koId)&&!beslutRapportLast.has(koId);
@@ -44,7 +41,7 @@ function idagKort(r,d=idagData){
   return {plats:projekt,fraga:k.rubrik,varfor:[s.kort,belopp].filter(Boolean).join(' '),ja:k.ja,nej:k.nej,rad:k.rek||IDAG_DOM[s.dom]||'',helText:vid.detaljer||'',kommentar:'Kommentar (valfri)',detaljId:koId,stanna:beslutStanna.has(koId),rapportId:baslinje?koId:'',
    jaStopp:baslinje?'Läs hela rapporten innan du svarar Ja.':beslutOlast.has(koId)?'Hela frågan kunde inte läsas, så Ja är spärrat. Uppdatera sidan.':'',
    varning:(svar,text)=>beslutPlanVarning(koId,svar,text)?BESLUT_PLAN_VARNING:'',
-   hinder:(svar,text,stanna)=>beslutHinder(koId,svar,text,stanna),skicka:(svar,text,stanna,visa)=>beslutSkicka(koId,svar,text,stanna,visa),kvitto:beslutKvitto};
+   hinder:(svar,text,stanna)=>beslutHinder(koId,svar,text,stanna),skicka:(svar,text,stanna,visa)=>beslutSkicka(koId,svar,text,stanna,visa),kvitto:vid.rad?.fragat_av==='driftfraga'?svar=>svar==='ja'?'Ja sparat. Claude installerar ändringen.':'Nej sparat. Inget ändras.':beslutKvitto};
  }
  if(ko&&ko.kalla==='produktforslag'){
   const lank={text:'Läs hela förslaget',url:UUID_RE.test(ko.project_id||'')?'#projekt/'+ko.project_id+'/forslag':'#projekt'},x=d?.fib?.poster?.get(koId);

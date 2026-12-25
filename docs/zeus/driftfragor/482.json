@@ -1,0 +1,8 @@
+{
+  "sql_sha256": "0729c90d92f493e4962a5aac9d999c3457bb574f773b89fdb27e84ec992bf346",
+  "fraga": "Ska kvalitetsprovet jämföra uppmätta värden med kraven?",
+  "varfor": "Provet skulle då godkänna en leverans bara när ett uppmätt värde når gränsen i kravet.",
+  "ja": "Claude installerar ändringen. Leveranser utan uppmätta värden blir inte godkända.",
+  "nej": "Inget ändras. Frågan kommer tillbaka bara om ändringen görs om.",
+  "rad": "Nej, inte nu. Leveranserna har inga uppmätta värden än, så inget skulle bli godkänt."
+}

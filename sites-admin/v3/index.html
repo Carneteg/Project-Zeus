@@ -4284,6 +4284,8 @@ function ktTyp(r,a){
  if(bunt.startsWith('baslinjehinder270:')&&(m=/^Baslinjerapport saknas:\s*(.*)$/s.exec(rub)))return {typ:'baslinjehinder',rubrik:ktStada(m[1])+': Zeus bild av projektet saknas',
   varfor:'Förra läsningen av projektet sparades aldrig, så projektet står still.',rek:'Ja – låt Zeus läsa projektet igen.',
   ja:'Zeus läser projektet igen. Du får sedan godkänna den nya bilden för sig.',nej:'Ingen ny läsning. Projektet står kvar stilla.'};
+ // Driftfrågan (scripts/agent_aktivitet.py): texten är redan skriven i vardagsord och visas som den är.
+ if(av==='driftfraga')return {typ:'drift',rubrik:rub,varfor:fk,rek:kt(rek),ja:kt(vj),nej:kt(vn)};
  // Merge och drift som någon har frågat om för hand.
  if((m=/^Merga Zeus självbygge:\s*del \d+,\s*(.*)$/s.exec(rub)))return {typ:'sjalvbygge',rubrik:'Godkänn Zeus eget bygge – '+ktKortTitel(m[1]),varfor:'Zeus har byggt en del av sig själv. Testerna och granskaren har godkänt den.',rek:ktStada(rek),ja:ktStada(vj),nej:ktStada(vn)};
  if((m=/^(?:Merga|Godkänn kodmerge av)\s*#?(\d+)?[^:]*:\s*(.*)$/s.exec(rub)))return {typ:'merge',rubrik:'Godkänn ändring i Zeus – '+ktPrTitel(m[2]),varfor:ktForstaMening(fk),rek:ktStada(rek||ktRad(fk,'Rekommendation')),ja:ktStada(vj),nej:ktStada(vn)};
@@ -4494,7 +4496,7 @@ async function vantarLasTabell(namn,fraga,giltig){
 // Läser alla källor parallellt. Varje källa är {data} eller {fel}; en källa som fallerar stoppar inte de andra.
 // Ägarfrågorna läses som alla väntande frågor, så att de inte behöver vänta på kön.
 async function vantarLas(){
- const [ko,agar,lage,planer,projekt,drift,arbete,arende,vakt]=await Promise.all([
+ const [ko,agar,lage,planer,projekt,drift,arbete,arende,vakt,driftsvar]=await Promise.all([
   vantarLasTabell('Beslutskön',()=>sb.from('zeus_beslutsko').select('*').order('skapad_at',{ascending:false}).limit(VANTAR_MAX+1),r=>schemaCheck(V3_SCHEMAS.beslutsko,r)),
   vantarLasTabell('Ägarfrågorna',()=>sb.from('zeus_agarbeslut').select('*').eq('status','vantar').limit(VANTAR_MAX+1),r=>vantarUUID(r.id)),
   (async()=>{const m=await lasProjektLage();return m?{data:m}:{fel:LAGE_OKAND};})(),
@@ -4506,9 +4508,12 @@ async function vantarLas(){
   vantarLasTabell('Ärendena',()=>sb.from('zeus_arende').select('id,kalla,ansvarig,status,rubrik,nasta_atgard,project_id,skapad_at,senast_sedd_at').eq('ansvarig','agaren').in('status',['oppen','pagar']).order('skapad_at',{ascending:true}).limit(VANTAR_MAX+1),
    r=>vantarUUID(r.id)&&typeof r.rubrik==='string'),
   vantarLasTabell('Underlagsvaktens ärenden',()=>sb.from('zeus_arende').select('id,kalla,ansvarig,status,rubrik,nasta_atgard,project_id,skapad_at,senast_sedd_at').eq('kalla','underlag_vakt').in('status',['oppen','pagar']).order('skapad_at',{ascending:true}).limit(VANTAR_MAX+1),
-   r=>vantarUUID(r.id)&&typeof r.rubrik==='string')
+   r=>vantarUUID(r.id)&&typeof r.rubrik==='string'),
+  // De senaste svaren på driftfrågorna. Faller läsningen visas korten som obesvarade, aldrig tvärtom.
+  vantarLasTabell('Svaren på driftfrågorna',()=>sb.from('zeus_agarbeslut').select('migration,svar,besvarad_at').eq('fragat_av','driftfraga').in('status',['ja','nej']).order('besvarad_at',{ascending:false}).limit(VANTAR_MAX+1),
+   r=>/^\d{3}$/.test(r.migration)&&['ja','nej'].includes(r.svar)&&Number.isFinite(Date.parse(r.besvarad_at)))
  ]);
- return {ko,agar,lage,planer,projekt,drift,arbete,arende,vakt,lastAt:Date.now()};
+ return {ko,agar,lage,planer,projekt,drift,arbete,arende,vakt,driftsvar,lastAt:Date.now()};
 }
 // Samma läsning med en tidsgräns: ett anrop som hänger ger okänt, aldrig ett fruset antal.
 function vantarLasMedGrans(ms=VANTAR_TIDSGRANS_MS){
@@ -4521,7 +4526,7 @@ function vantarLasMedGrans(ms=VANTAR_TIDSGRANS_MS){
 function vantarKoAtgard(r,a){
  if(r.kalla==='agarbeslut'){
   const pr=Number.isInteger(a?.pr_nummer)&&a.pr_nummer>0?a.pr_nummer:null;
-  return {text:'Läs frågan och svara Ja eller Nej på Idag.'+(a?.typ==='drift_migration'?' Ett ja här gäller bara frågan, inte drift-ja i DRIFT_JA.json.':''),
+  return {text:'Läs frågan och svara Ja eller Nej på Idag.'+(a?.fragat_av==='driftfraga'?' Säger du ja installerar Claude exakt den här versionen.':a?.typ==='drift_migration'?' Ett ja här gäller bara frågan, inte drift-ja i DRIFT_JA.json.':''),
    lankar:[{text:'Svara på Idag',url:'#idag',knapp:true}].concat(pr?[{text:'PR #'+pr,url:'https://github.com/Carneteg/Project-Zeus/pull/'+pr}]:[])};
  }
  if(r.kalla==='leveranssteg'&&vantarUUID(r.project_id))return {text:'Godkänn eller ändra steget i projektets Styrning.',lankar:[{text:'Öppna Styrning',url:'#projekt/'+r.project_id+'/styrning',knapp:true}]};
@@ -4615,7 +4620,9 @@ function vantarBild(k,nu=Date.now(),kalla){
  if(k.drift?.fel||!Array.isArray(k.drift?.data))satt('drift',false,null,k.drift?.fel||'Driftläget kunde inte läsas');
  else{
   const vantar=k.drift.data.filter(r=>/väntar på ditt ja/i.test(r.rubrik||'')&&!(koKand&&koMig.has(String(r.nummer))));
-  for(const r of vantar)rader.push({...vantarKlass({kalla:'drift',rad:r}),osaker,id:'drift-'+r.nummer,kalla:'Drift-ja',niva:'zeus',projekt:null,rubrik:r.rubrik,beskrivning:'',prioritet:'normal',tid:r.uppdaterad_at,
+  // Ett svar som är nyare än rapporten: raden står kvar (och räknas) tills nästa rapport, men frågan är besvarad.
+  const besvarad=r=>(Array.isArray(k.driftsvar?.data)?k.driftsvar.data:[]).find(s=>String(s.migration)===String(r.nummer).padStart(3,'0')&&Date.parse(s.besvarad_at)>Date.parse(r.uppdaterad_at))?.svar||'';
+  for(const r of vantar)rader.push({...vantarKlass({kalla:'drift',rad:r}),osaker,svar:besvarad(r),id:'drift-'+r.nummer,kalla:'Drift-ja',niva:'zeus',projekt:null,rubrik:r.rubrik,beskrivning:'',prioritet:'normal',tid:r.uppdaterad_at,
    gor:'Läs migrationens SQL och svara i chatten: "ja '+r.nummer+' <de första 8 tecknen i SQL-filens sha256>". Ja:et förs in i DRIFT_JA.json.',
    lankar:[{text:'DRIFT_JA.json',url:'https://github.com/Carneteg/Project-Zeus/blob/main/supabase/migrations/DRIFT_JA.json'}]});
   const senast=k.drift.data.reduce((m,r)=>String(r.kalla_at||'')>m?String(r.kalla_at):m,'');
@@ -18336,7 +18343,8 @@ async function vyProjektTeknik(pid){
 // samma spärrar som i Beslutskön: ägarfrågor med beslutHinder/beslutSkicka (41), produktförslag med pfoGodkannHinder och
 // zeus_produktforslag_svara (67), agentens godkännande med levGodkSkicka (58), eskaleringar med zeus_eskalering_svara (46).
 // Ett bygggodkännande har sitt formulär på kortet (58, levBeslutKropp). Det som görs någon annanstans (idé, leveranssteg, budget, PR, ärende) har
-// inga svarsknappar utan en länk dit svaret ges. Drift-ja ges i DRIFT_JA.json och har därför heller inga knappar.
+// inga svarsknappar utan en länk dit svaret ges. En databasändring besvaras som en ägarfråga (scripts/agent_aktivitet.py ställer
+// den när ändringen har en förklaring i docs/zeus/driftfragor/). Utan förklaring finns bara raden Drift-ja, utan knappar.
 // Ångra: ett svar skickas först efter IDAG_ANGRA_MS. Lämnas sidan eller fliken innan dess skickas det direkt, så att ett
 // svar aldrig försvinner tyst. Databasen kan inte ta tillbaka ett sparat svar, så efter det finns ingen Ångra.
 // Inte nu fäller bara ihop kortet till i morgon i den här webbläsaren. Frågan är obesvarad och räknas fortfarande.
@@ -18344,11 +18352,6 @@ const IDAG_ANGRA_MS=10000,IDAG_INTE_NU='zeus.idag.intenu';
 let idagData=null; // {kalla,b,tak,fib,lev}: senaste läsningen, så att kortet kan ritas om utan en ny läsning
 const idagSvar=new Map(),idagUtkast=new Map(),idagFel=new Map(); // per kort: svar på väg, kommentar, senaste fel
 const IDAG_EJ_SPARAT='Svaret kunde inte bekräftas. Uppdatera sidan och kontrollera frågan innan du svarar igen.';
-// Drift-frågorna i vardagsord, ur skissen Tobias godkände. Rådet följer supabase/migrations/vantar/<nr>.json.
-const IDAG_DRIFT={
- 482:{fraga:'Ska kvalitetsprovet jämföra uppmätta värden med kraven?',rad:'Vänta. Leveranserna har inga uppmätta värden än, så inget skulle bli godkänt.'},
- 486:{fraga:'Ska produktförslag innehålla en affärsanalys?',rad:'Vänta. Den ska provköras innan den slås på.'}
-};
 // Styrelsens domsord (41, BESLUT_DOM) som råd när frågan saknar en egen rekommendation.
 const IDAG_DOM={'KÖR':'Kör.','ÄNDRA':'Ändra.','VÄNTA':'Vänta.','STOPPA':'Stoppa.'};
 const idagDagSlut=(nu=Date.now())=>{const d=new Date(nu);d.setHours(24,0,0,0);return d.getTime();};
@@ -18366,9 +18369,10 @@ function idagKort(r,d=idagData){
  const projekt=r.projekt||(r.niva==='projekt'?'Projekt':'Zeus'),koId=/^ko-(.+)$/.exec(r.id)?.[1];
  const ko=koId?beslutRader.find(x=>x.id===koId):null;
  if(r.kalla==='Drift-ja'){
-  const nr=(/^drift-(\d+)$/.exec(r.id)||[])[1]||'',m=Object.hasOwn(IDAG_DRIFT,nr)?IDAG_DRIFT[nr]:null;
-  return {plats:'Zeus',fraga:m?'Ändring '+nr+': '+m.fraga.replace(/^S/,'s'):'Ska ändring '+nr+' slås på i Zeus databas?',ja:'Ändringen slås på i Zeus databas.',nej:'Inget ändras.',
-   rad:m?.rad||'Be Claude förklara ändringen innan du svarar.',gor:'Kortet har inga svarsknappar. Svara Claude i chatten: ”Ja till ändring '+nr+'” eller ”Nej till ändring '+nr+'”.',lankar:r.lankar.map(l=>({...l,text:'Visa på GitHub'}))};
+  const nr=(/^drift-(\d+)$/.exec(r.id)||[])[1]||'';
+  if(r.svar)return {plats:'Zeus',fraga:'Ändring '+nr+': du har svarat '+(r.svar==='ja'?'Ja':'Nej'),varfor:'Svaret är sparat. Kortet försvinner när Zeus har läst in det.',lankar:[]};
+  return {plats:'Zeus',fraga:'Ska ändring '+nr+' slås på i Zeus databas?',ja:'Ändringen slås på i Zeus databas.',nej:'Inget ändras.',
+   rad:'Be Claude förklara ändringen innan du svarar.',gor:'Kortet har inga svarsknappar. Svara Claude i chatten: ”Ja till ändring '+nr+'” eller ”Nej till ändring '+nr+'”.',lankar:r.lankar.map(l=>({...l,text:'Visa på GitHub'}))};
  }
  if(ko&&ko.kalla==='agarbeslut'){
   const vid=beslutVid.get(koId)||{},k=beslutKlartext(ko,vid.rad),baslinje=beslutBaslinje.has(koId)&&!beslutRapportLast.has(koId);
@@ -18376,7 +18380,7 @@ function idagKort(r,d=idagData){
   return {plats:projekt,fraga:k.rubrik,varfor:[s.kort,belopp].filter(Boolean).join(' '),ja:k.ja,nej:k.nej,rad:k.rek||IDAG_DOM[s.dom]||'',helText:vid.detaljer||'',kommentar:'Kommentar (valfri)',detaljId:koId,stanna:beslutStanna.has(koId),rapportId:baslinje?koId:'',
    jaStopp:baslinje?'Läs hela rapporten innan du svarar Ja.':beslutOlast.has(koId)?'Hela frågan kunde inte läsas, så Ja är spärrat. Uppdatera sidan.':'',
    varning:(svar,text)=>beslutPlanVarning(koId,svar,text)?BESLUT_PLAN_VARNING:'',
-   hinder:(svar,text,stanna)=>beslutHinder(koId,svar,text,stanna),skicka:(svar,text,stanna,visa)=>beslutSkicka(koId,svar,text,stanna,visa),kvitto:beslutKvitto};
+   hinder:(svar,text,stanna)=>beslutHinder(koId,svar,text,stanna),skicka:(svar,text,stanna,visa)=>beslutSkicka(koId,svar,text,stanna,visa),kvitto:vid.rad?.fragat_av==='driftfraga'?svar=>svar==='ja'?'Ja sparat. Claude installerar ändringen.':'Nej sparat. Inget ändras.':beslutKvitto};
  }
  if(ko&&ko.kalla==='produktforslag'){
   const lank={text:'Läs hela förslaget',url:UUID_RE.test(ko.project_id||'')?'#projekt/'+ko.project_id+'/forslag':'#projekt'},x=d?.fib?.poster?.get(koId);

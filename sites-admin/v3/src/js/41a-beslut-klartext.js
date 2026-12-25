@@ -216,6 +216,8 @@ function ktTyp(r,a){
  if(bunt.startsWith('baslinjehinder270:')&&(m=/^Baslinjerapport saknas:\s*(.*)$/s.exec(rub)))return {typ:'baslinjehinder',rubrik:ktStada(m[1])+': Zeus bild av projektet saknas',
   varfor:'Förra läsningen av projektet sparades aldrig, så projektet står still.',rek:'Ja – låt Zeus läsa projektet igen.',
   ja:'Zeus läser projektet igen. Du får sedan godkänna den nya bilden för sig.',nej:'Ingen ny läsning. Projektet står kvar stilla.'};
+ // Driftfrågan (scripts/agent_aktivitet.py): texten är redan skriven i vardagsord och visas som den är.
+ if(av==='driftfraga')return {typ:'drift',rubrik:rub,varfor:fk,rek:kt(rek),ja:kt(vj),nej:kt(vn)};
  // Merge och drift som någon har frågat om för hand.
  if((m=/^Merga Zeus självbygge:\s*del \d+,\s*(.*)$/s.exec(rub)))return {typ:'sjalvbygge',rubrik:'Godkänn Zeus eget bygge – '+ktKortTitel(m[1]),varfor:'Zeus har byggt en del av sig själv. Testerna och granskaren har godkänt den.',rek:ktStada(rek),ja:ktStada(vj),nej:ktStada(vn)};
  if((m=/^(?:Merga|Godkänn kodmerge av)\s*#?(\d+)?[^:]*:\s*(.*)$/s.exec(rub)))return {typ:'merge',rubrik:'Godkänn ändring i Zeus – '+ktPrTitel(m[2]),varfor:ktForstaMening(fk),rek:ktStada(rek||ktRad(fk,'Rekommendation')),ja:ktStada(vj),nej:ktStada(vn)};

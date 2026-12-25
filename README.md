@@ -281,8 +281,9 @@ Logga ut ligger i sidfoten.
 Idag visar besluten som kort. Ägarfrågor, produktförslag, agentens godkännanden och eskaleringar besvaras med
 Ja eller Nej på kortet, med samma spärrar som tidigare i Beslutskön, och bygggodkännanden i ett formulär på kortet. Svaret skickas efter tio sekunder och kan ångras
 till dess; lämnas sidan skickas det direkt. Inte nu fäller ihop kortet till nästa dag i den webbläsaren, och
-beslutet räknas fortfarande. Ändringar i databasen besvaras i chatten med Claude;
-de korten har inga svarsknappar, säger det och har ändringens nummer i rubriken. Till höger står fel som
+beslutet räknas fortfarande. En ändring i databasen besvaras också med Ja eller Nej på kortet,
+när den har en förklaring i `docs/zeus/driftfragor/` (se [DRIFT.md](docs/zeus/DRIFT.md#ja-och-nej-i-kommandobryggan)). Utan förklaring har kortet inga
+svarsknappar och hänvisar till chatten med Claude. Numret står alltid i rubriken. Till höger står fel som
 lagas, månadens AI-kostnad och projekten. Frågor som Zeus sköter själv, till exempel skyddade merger, ligger hopfällda
 under besluten och går att besvara. Larm besvaras ett i taget; Ja till alla larm finns inte på Idag. Ägaren beslutade detta 2026-12-24 (Zeus-private #26).
 
