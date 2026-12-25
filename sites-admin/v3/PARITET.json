@@ -1210,13 +1210,13 @@
   },
   {
    "id": "fas23.teknik",
-   "funktion": "Teknik: Vakter, Bygge och moln och Granskning och PR ihopslagna, och länkar till alla tekniska vyer",
+   "funktion": "Under huven: nio områden med sök, som leder till alla tekniska vyer (ersätter Teknik)",
    "idag": null,
-   "ny": "#teknik",
+   "ny": "#under-huven",
    "niva": "global",
    "skiva": 9,
    "status": "byggd",
-   "motivering": "Fas 2+3, Tobias 2026-12-07: sidomenyn Idag, Projekt, Ekonomi, Teknik; ingen funktion tas bort, bara synligheten."
+   "motivering": "Tobias 2026-12-24: toppmenyn Idag, Projekt, Zeus och Under huven; ersätter fas 2+3:s Teknik."
   },
   {
    "id": "fas23.projekt-teknik",

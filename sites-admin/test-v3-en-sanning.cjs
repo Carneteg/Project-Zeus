@@ -151,13 +151,11 @@ process.on('exit', () => { if (!klart) { console.error('test-v3-en-sanning: FEL,
   assert(nbsp(api.prStegText({ project_id: P, station: 'mal', lage: 'zeus_arbetar', vem: 'zeus', vantar_pa_dig: [], motsagelser: [] })) === 'Station 5 av 5 · Mål · Fas Validering (1)', 'projektsidan: Station och Fas');
   assert(!/Steg [0-9]/.test(nod('vy').innerHTML.replace(/Steg upp/g, '')), 'Zeus just nu skriver inte "Steg N" om fas eller station');
 
-  // 6. Menyn: Drift/Läge markerar inte Inställningar. Fas 2+3 (Tobias 2026-12-07): Inställningar är inget eget menyval
-  // längre; Drift och Inställningar hör båda till Teknik och står i dess undermeny.
-  assert.equal(api.omrade(api.rutt.zeus), 'teknik', 'Läge och drift hör till Teknik');
+  // 6. Menyn: Drift markerar inte Inställningar. Båda hör till Under huven (Tobias 2026-12-24).
+  assert.equal(api.omrade(api.rutt.zeus), 'under-huven', 'Läge och drift hör till Under huven');
   api.meny(api.rutt.zeus);
   assert(!/href="#zeus\/installningar"[^>]*aria-current/.test(nod('meny').innerHTML + nod('sekunderMeny').innerHTML), 'Inställningar är inte markerad för Drift');
-  assert(nod('sekunderMeny').innerHTML.includes('href="#zeus/installningar"'), 'Inställningar nås i Teknikens undermeny');
-  assert.equal(api.omrade(api.rutt['zeus/installningar']), 'teknik', 'Inställningar hör till Teknik');
+  assert.equal(api.omrade(api.rutt['zeus/installningar']), 'under-huven', 'Inställningar hör till Under huven');
 
   // 7. Okänd källa (ett fel, inte en saknad funktion): allt är "?" eller "okänt", aldrig 0 eller listans längd.
   const o = setup({ ...bas(), agarlage: null, agarlageFel: { message: 'permission denied' } });

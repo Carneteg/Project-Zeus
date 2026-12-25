@@ -36,22 +36,8 @@ body{
  background-size:auto,auto,auto,22px 22px;
  background-attachment:fixed;
 }
-/* Sidomenyn och toppen: glas över bakgrunden. */
-.sidofalt,.projekt-rail{
- background:var(--sidofalt);border-right:1px solid var(--ay-glas-kant);
- backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2)
-}
-.topp{background:transparent}
-.meny .meny-val{border-radius:12px;transition:background var(--snabb),color var(--snabb),box-shadow var(--snabb)}
-.meny .meny-val:hover{background:color-mix(in srgb,var(--ay-accent) 8%,transparent)}
-.meny a.meny-val.aktiv-grupp,.meny a.meny-val[aria-current="page"]{
- background:light-dark(rgba(255,255,255,.95),rgba(142,162,255,.14));color:var(--fk-lila);
- box-shadow:var(--ay-skugga),var(--ay-skugga-2)
-}
 .sekunder-meny a{border-radius:10px}
 .sekunder-meny a[aria-current="page"]{background:light-dark(#ffffff,rgba(142,162,255,.14));box-shadow:var(--ay-skugga)}
-.pr-rail-rad{border-radius:14px}
-.pr-rail-rad[aria-current="page"]{background:light-dark(#ffffff,rgba(142,162,255,.14));border-color:var(--ay-glas-kant);box-shadow:var(--ay-skugga),var(--ay-skugga-2)}
 /* Kort: glas, mjuka hörn och skugga med djup. */
 .kort,.siffra,.projektkort,#ckSkal.ck-modern .ck-map-panel{
  background:var(--ay-glas);border:1px solid var(--ay-glas-kant);border-radius:18px;
@@ -66,15 +52,7 @@ details>summary:is(.primar,:has(~ form,~ fieldset,~ .ma-form)){
  box-shadow:0 6px 16px -8px color-mix(in srgb,var(--fk-knapp) 70%,transparent)
 }
 button,summary.primar,input,textarea,select{border-radius:10px}
-/* Liv: statusen pulserar svagt när du är inloggad och sidan läser Zeus. */
-.topp-status{display:inline-flex;align-items:center;gap:7px}
-body:has(#app:not([hidden])) .topp-status::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--ok);
- box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 50%,transparent);animation:ay-puls 2.4s ease-out infinite}
 @keyframes ay-puls{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 45%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
-@media (prefers-reduced-motion:reduce){.topp-status::before{animation:none}}
-/* Ägarens rörelseval i cockpit (ck-rorelse-av) stänger också pulsen. */
-body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
-
 /* Öppna produkten (68-produkt.js). */
 .produkt-knapp{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:12px;font-weight:600;font-size:13px}
 .produkt-knapp[aria-disabled="true"]{background:var(--yta-2);color:var(--dampad);box-shadow:none;border:1px solid var(--kant);cursor:default}
@@ -91,38 +69,6 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 .produkt-val small{color:var(--dampad)}
 .produkt-dialog .produkt-stang{float:right;background:var(--yta-2);color:var(--text);border:1px solid var(--kant);box-shadow:none}
 
-/* Steg 2: en sidomeny med Zeus-nivån och projekten som träd (69-meny-trad.js). Den separata projektkolumnen
-   (#1091) döljs; innehållet får hela bredden till höger om menyn. På 1920 px: 1920 − 260 − 2×28 = 1604 ≥ 1600.
-   Steg 3 (granskningen av #1580): kolumnen döljs på alla bredder, annars syns projekten två gånger mellan 761 och
-   1000 px och under menyn på mobil. */
-.projekt-rail{display:none!important}
-@media (min-width:761px){
- body.pr-rail-visa:not(.pr-rail-skjut):not(.pr-rail-opp) #innehall,body.pr-rail-visa #innehall,body.pr-rail-skjut #innehall{padding-left:28px}
- body.pr-rail-skjut .app{padding-left:var(--sidobredd)}
-}
-@media (max-width:760px){body.pr-rail-skjut .app{padding-left:0}}
-@media (min-width:1001px){
- :root{--sidobredd:260px}
- .innehall,.innehall:has(#ckSkal.ck-modern){padding-left:28px;padding-right:28px}
-}
-.sidofalt{padding:28px 14px 18px}
-.marke{margin:0 12px 26px}
-.meny>.meny-rubrik{display:block;margin:4px 12px 8px;font:700 10px var(--font);letter-spacing:1.4px;text-transform:uppercase;color:var(--dampad)}
-.meny>.meny-trad-rubrik{margin-top:22px}
-.meny-trad{display:grid;gap:4px}
-.meny-trad-tom{margin:0 12px;font-size:12px;color:var(--dampad)}
-.meny-trad-rad{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 12px;border-radius:12px;color:var(--text);text-decoration:none}
-.meny-trad-rad:hover{background:color-mix(in srgb,var(--ay-accent) 8%,transparent)}
-.meny-trad-rad[aria-current="page"],.meny-trad-projekt.oppen>.meny-trad-rad{background:light-dark(#ffffff,rgba(142,162,255,.14));box-shadow:var(--ay-skugga),var(--ay-skugga-2)}
-.meny-trad-prick{width:10px;height:10px;border-radius:50%;background:var(--pr-farg,#a58cf0);box-shadow:0 0 0 4px color-mix(in srgb,var(--pr-farg,#a58cf0) 18%,transparent)}
-.meny-trad-text{min-width:0;display:grid;gap:1px}
-.meny-trad-text strong{font-size:13.5px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.meny-trad-text span{font-size:11px;color:var(--dampad);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.meny-trad-under{display:grid;gap:2px;margin:4px 0 6px 22px;padding-left:12px;border-left:2px solid color-mix(in srgb,var(--pr-farg,#a58cf0) 45%,transparent)}
-.meny-trad-under a{border:0;padding:6px 10px;border-radius:9px;font-size:13px;color:var(--dampad);text-decoration:none}
-.meny-trad-under a:hover{color:var(--text);background:color-mix(in srgb,var(--ay-accent) 8%,transparent)}
-.meny-trad-under a[aria-current]{color:var(--text);font-weight:600;background:light-dark(rgba(255,255,255,.8),rgba(142,162,255,.1))}
-.meny-trad-under .produkt-plats{margin-top:6px}
 .meny-trad-under .produkt-knapp{min-height:32px;font-size:12.5px}
 
 /* Steg 3: Idag som i mockupen (66-idag.js). Inkorgen och Händer nu bredvid varandra, modellerna med puls,
@@ -380,37 +326,6 @@ body:has(#ckSkal.ck-rorelse-av) .topp-status::before{animation:none}
 @media (max-width:900px){.pr-ov-talrad{grid-template-columns:repeat(2,minmax(0,1fr))}.pr-ov-tidslinje{grid-template-columns:repeat(3,minmax(0,1fr))}.pr-ov-nasta{margin-left:0}}
 @media (prefers-reduced-motion:reduce){.pr-ov-tidslinje li[aria-current] .pr-ov-stapel,.pr-ov-live{animation:none!important}.pr-ov-aktiv i{animation:none!important;left:0;width:100%;opacity:.5}}
 
-/* ---- Skalet likt PandaOS (steg 5, 69b-skal.js): ikonrad, brödsmula och växel Zeus/projekt ---- */
-.ikonrad{display:none}
-.smulor{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;min-height:44px;margin:0 0 14px;padding:0 0 10px;border-bottom:1px solid var(--ay-glas-kant)}
-.smulor ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px}
-.smulor li{display:inline-flex;align-items:center;gap:6px}
-.smulor a{color:var(--dampad);text-decoration:none;border-radius:8px;padding:4px 6px;min-height:24px}
-.smulor a:hover,.smulor a:focus-visible{color:var(--text);background:color-mix(in srgb,var(--ay-accent) 8%,transparent)}
-.smulor [aria-current="page"]{font-weight:600;color:var(--text);padding:4px 6px}
-.smulor-pil{color:var(--dampad)}
-.skal-vaxel{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:color-mix(in srgb,var(--text) 6%,transparent);border:1px solid var(--ay-glas-kant)}
-.skal-vaxel a{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 12px;border-radius:9px;font-size:13px;font-weight:600;color:var(--dampad);text-decoration:none;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.skal-vaxel a[aria-current]{background:light-dark(#ffffff,rgba(142,162,255,.16));color:var(--text);box-shadow:var(--ay-skugga)}
-.skal-vaxel-prick{width:8px;height:8px;border-radius:50%;flex:none;background:var(--pr-farg,var(--ay-accent-2))}
-@media (min-width:1001px){
- :root{--ikonrad:60px;--sidobredd:200px}
- .ikonrad{position:fixed;inset:0 auto 0 0;z-index:31;width:var(--ikonrad);display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 0;box-sizing:border-box;
-  background:var(--sidofalt);border-right:1px solid var(--ay-glas-kant);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2)}
- .sidofalt{left:var(--ikonrad)}
- .app,body.pr-rail-skjut .app{padding-left:calc(var(--ikonrad) + var(--sidobredd))}
- .topp{margin-left:calc(var(--ikonrad) + var(--sidobredd))}
- /* Märket står i ikonraden; menyns eget märke behövs inte två gånger. */
- .sidofalt .marke{display:none}
- /* Körstatus och anslutning står uppe till höger (07-forenklad.css); raden lämnar plats åt dem. */
- .smulor{padding-right:min(340px,30%)}
- .ikonrad-marke{width:38px;height:38px;margin-bottom:14px;border-radius:12px;display:grid;place-items:center;color:#fff;text-decoration:none;font:700 17px var(--font);
-  background:linear-gradient(135deg,#4a72f5,#8b6dff);box-shadow:0 8px 18px rgba(74,114,245,.35)}
- .ikonrad-val{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;color:var(--dampad);background:transparent;border:0;box-shadow:none;padding:0;cursor:pointer;text-decoration:none}
- .ikonrad-val:hover,.ikonrad-val:focus-visible{color:var(--text);background:color-mix(in srgb,var(--ay-accent) 10%,transparent)}
- .ikonrad-val[aria-current]{color:var(--fk-lila);background:light-dark(rgba(255,255,255,.95),rgba(142,162,255,.16));box-shadow:var(--ay-skugga),var(--ay-skugga-2)}
- .ikonrad-linje{width:28px;height:1px;margin:8px 0;background:var(--ay-glas-kant)}
-}
 /* Beslut (Tobias 2026-12-22): Ja och Nej väger lika, med samma färger som "Ja betyder" och "Nej betyder". Förut var Nej
    fylld som huvudknapp och Ja nedtonad. Övriga knappar på kortet är neutrala; .farlig och .primar behåller sina färger. */
 .beslut .rad button:where(:not(.ja,.nej,.farlig,.primar)){background:var(--glas-2);border-color:var(--glas-kant-2);color:var(--text);box-shadow:none}

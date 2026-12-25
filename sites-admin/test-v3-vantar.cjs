@@ -113,11 +113,11 @@ const { api } = ctx;
   assert.equal(typeof api.byggda.vantar, 'function', 'Väntar på dig ritas av sin egen funktion');
   api.meny(api.rutt.vantar);
   const meny = element('meny').innerHTML;
-  // Fas 2+3 (Tobias 2026-12-07): Väntar på dig hör till Idag, som bär antalet; fliken nås i Idags undermeny.
-  assert(/<a class="niva-global meny-val orange aktiv-grupp" href="#idag">/.test(meny), 'Idag är markerad när Väntar på dig är öppen');
+  // Väntar på dig hör till Idag, som bär antalet; sidan nås från Idag och har en väg tillbaka dit.
+  assert(/<a class="meny-val" href="#idag" aria-current="true">/.test(meny), 'Idag är markerad när Väntar på dig är öppen');
   assert(meny.includes('id="vantarAntal" hidden'), 'antalet är dolt tills det har lästs, aldrig 0');
-  assert(!/meny-val violett aktiv-grupp/.test(meny), 'Teknik är inte markerad när Väntar på dig är öppen');
-  assert(/href="#vantar" aria-current="page">Väntar på dig</.test(element('sekunderMeny').innerHTML), 'Väntar på dig står i Idags undermeny');
+  assert.equal((meny.match(/aria-current/g) || []).length, 1, 'bara Idag är markerad');
+  assert.equal(vm.runInContext('tillbakaHtml(RUTT.vantar)', ctx), '<a href="#idag">← Idag</a>');
 
   // 1. Alla källor lästa.
   const b = api.bild(await api.las(), nu);

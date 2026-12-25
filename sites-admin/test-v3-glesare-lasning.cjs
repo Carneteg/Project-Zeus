@@ -107,12 +107,17 @@ const sek = (ms) => Math.round(ms / 1000);
   // 2026-12-25: Cockpit läser också zeus_projekt_drift (publicerad eller inte, 37 källor): 20 × 37 + 2 + 2 × 10 = 762;
   // taket höjs med en källa per läsning till 780 (78 per minut), som inte rymmer en extra omläsning (37).
   const N_COCKPIT = 780;
+  // Stoppa Zeus i toppmenyn visar nödstoppets läge på alla sidor: en rad, högst en gång per minut, alltså 10 till på
+  // 10 minuter. Tillsammans 790, som fortfarande inte rymmer en extra omläsning av Cockpit (37).
+  const STOPP_LAS = 10;
   {
     // Menyns antal läser VANTAR_LAS källor, direkt efter inloggningen och genom läsrytmen (ingen egen timer).
     const s = setup({ rutt: 'hem' });
     provvy(s);
     await s.flush(); await s.kor(1000);
-    const meny = s.anrop.filter((a) => a.k !== 'rpc:is_admin' && a.k !== 'from:provkalla' && a.k !== 'from:zeus_sjalvstandighet_dygn');
+    const meny = s.anrop.filter((a) => a.k !== 'rpc:is_admin' && a.k !== 'from:provkalla' && a.k !== 'from:zeus_sjalvstandighet_dygn' && a.k !== 'from:zeus_installningar');
+    // Stoppa Zeus i toppmenyn läser nödstoppets rad en gång; den räknas för sig.
+    assert.equal(s.anrop.filter((a) => a.k === 'from:zeus_installningar').length, 1, 'stoppknappen läser läget en gång');
     assert.equal(meny.length, VANTAR_LAS, 'menyns antal läser ' + meny.length + ' källor: ' + meny.map((a) => a.k));
     assert(s.ctx.VANTAR_SLINGA && s.ctx.VANTAR_SLINGA.intervall >= s.ctx.LASRYTM.BAKGRUND_MS, 'menyns antal läses genom läsrytmen, högst var 5:e minut');
   }
@@ -131,8 +136,9 @@ const sek = (ms) => Math.round(ms / 1000);
     const sjalv = s.anrop.filter((a) => a.k === 'from:zeus_sjalvstandighet_dygn').length;
     assert(rutt === 'hem' ? sjalv >= 1 && sjalv <= 3 : sjalv === 0, rutt + ': självständighetskortet läses bara på Hem, högst var 5:e minut (' + sjalv + ')');
     if (rutt === 'cockpit') {
-      assert((forsta - VANTAR_LAS) * 20 + 2 + 2 * VANTAR_LAS <= N_COCKPIT, 'Cockpit läser ' + (forsta - VANTAR_LAS) + ' källor per gång (och menyns antal ' + VANTAR_LAS + '); justera N om den växt');
-      assert(n <= N_COCKPIT, 'Cockpit: högst ' + N_COCKPIT + ' anrop per 10 min, fick ' + n);
+      const perGang = forsta - VANTAR_LAS - 1; // stoppknappen i toppmenyn läser sitt läge en gång, sedan högst en gång per minut
+      assert(perGang * 20 + 2 + 2 * VANTAR_LAS <= N_COCKPIT, 'Cockpit läser ' + perGang + ' källor per gång (och menyns antal ' + VANTAR_LAS + '); justera N om den växt');
+      assert(n <= N_COCKPIT + STOPP_LAS, 'Cockpit: högst ' + (N_COCKPIT + STOPP_LAS) + ' anrop per 10 min, fick ' + n);
     }
   }
 
@@ -210,10 +216,11 @@ const sek = (ms) => Math.round(ms / 1000);
     assert.equal(perKalla['from:provkalla'], 1, 'exakt en begäran från vyn väntar: ' + visa);
     assert.equal(perKalla['from:zeus_sjalvstandighet_dygn'], 1, 'exakt en begäran från självständighetskortet väntar: ' + visa);
     assert.equal(perKalla['from:zeus_agarnotis'], 1, 'exakt en begäran från ägarnotiserna väntar: ' + visa);
-    const menyn = s.db.hangandeK.filter((k) => !['from:provkalla', 'from:zeus_sjalvstandighet_dygn', 'from:zeus_agarnotis'].includes(k));
+    const menyn = s.db.hangandeK.filter((k) => !['from:provkalla', 'from:zeus_sjalvstandighet_dygn', 'from:zeus_agarnotis', 'from:zeus_installningar'].includes(k));
+    assert.equal(perKalla['from:zeus_installningar'], 1, 'exakt en begäran från stoppknappen väntar: ' + visa);
     assert.equal(menyn.length, VANTAR_LAS, 'menyns antal väntar med exakt en läsning: ' + visa);
     assert.equal(perKalla['from:zeus_byggplaner'], 1, 'menyns antal läses inte två gånger medan det hänger: ' + visa);
-    assert.equal(s.db.hangande.length, 3 + VANTAR_LAS, 'vyn, kortet, ägarnotiserna och menyns antal: en läsning var (' + visa + ')');
+    assert.equal(s.db.hangande.length, 4 + VANTAR_LAS, 'vyn, kortet, ägarnotiserna, stoppknappen och menyns antal: en läsning var (' + visa + ')');
     s.db.lage = 'ok';
     while (s.db.hangande.length) s.db.hangande.shift()({ status: 200, ok: true });
     await s.flush();

@@ -16,8 +16,8 @@ for (const r of RUTTER) {
   if (r.niva === 'zeus') assert(r.id === 'zeus' || r.id.startsWith('zeus/'), `${r.id} är en Zeus-vy`);
   if (r.cell) assert(r.niva === 'projekt' && r.id.startsWith('projekt/'), `${r.id} är en cellvy`);
 }
-// Fas 2+3 (Tobias 2026-12-07): Idag och Teknik är nya globala vyer; inga gamla rutter är borttagna.
-assert.deepEqual(RUTTER.filter((r) => r.niva === 'global').map((r) => r.id), ['idag', 'teknik', 'hem', 'karta', 'agenter', 'cockpit', 'beslut', 'vantar', 'ekonomi', 'arkiv', 'fraga', 'roadmap-byggare', 'bygge-moln', 'granskning-pr', 'vakter']);
+// Under huven ersätter Teknik (Tobias 2026-12-24); #teknik leder dit.
+assert.deepEqual(RUTTER.filter((r) => r.niva === 'global').map((r) => r.id), ['idag', 'under-huven', 'hem', 'karta', 'agenter', 'cockpit', 'beslut', 'vantar', 'ekonomi', 'arkiv', 'fraga', 'roadmap-byggare', 'bygge-moln', 'granskning-pr', 'vakter']);
 assert.equal(tolkaHash('#roadmap-byggare').rutt.id, 'roadmap-byggare');
 assert.equal(tolkaHash('#bygge-moln').rutt.id, 'bygge-moln');
 assert.equal(tolkaHash('#granskning-pr').rutt.id, 'granskning-pr');
@@ -26,20 +26,20 @@ assert.equal(tolkaHash('#alla-projekt').rutt.id, 'alla-projekt');
 assert.equal(tolkaHash('#projektsida/' + id).rutt.id, 'projektsida');
 assert.equal(tolkaHash('#projektsida/' + id).projekt, id);
 
-// Rutter: okänt leder till Hem; cellvyer kräver ett projekt-id.
-// Fas 2+3: roten öppnar Idag (Beslut, Projekt, Hälsa). Zeus förra startsida nås på #cockpit under Teknik.
+// Rutter: okänt leder till Idag; cellvyer kräver ett projekt-id.
+// Fas 2+3: roten öppnar Idag (Beslut, Projekt, Hälsa). Zeus förra startsida nås på #cockpit, menyvalet Zeus.
 assert.equal(tolkaHash('').rutt.id, 'idag', 'roten öppnar Idag');
 assert.equal(tolkaHash('#cockpit').rutt.id, 'cockpit', 'Zeus förra startsida finns kvar');
-assert.equal(tolkaHash('#teknik').rutt.id, 'teknik');
+assert.equal(tolkaHash('#teknik').rutt.id, 'under-huven', 'den gamla adressen leder till Under huven');
 t0 = tolkaHash('#projekt/' + id + '/teknik'); assert.equal(t0.rutt.id, 'projekt/teknik'); assert.equal(t0.projekt, id);
-assert.equal(tolkaHash('#nonsens').rutt.id, 'hem');
+assert.equal(tolkaHash('#nonsens').rutt.id, 'idag');
 assert.equal(tolkaHash('#zeus/vaxeln').rutt.id, 'zeus/vaxeln');
-assert.equal(tolkaHash('#projekt/arbetsrum').rutt.id, 'hem', 'en cellvy utan projekt finns inte');
+assert.equal(tolkaHash('#projekt/arbetsrum').rutt.id, 'idag', 'en cellvy utan projekt finns inte');
 let t = tolkaHash('#projekt/' + id);
 assert.equal(t.rutt.id, 'projekt/arbetsrum'); assert.equal(t.projekt, id);
 t = tolkaHash('#projekt/' + id + '/styrning');
 assert.equal(t.rutt.id, 'projekt/styrning'); assert.equal(t.projekt, id);
-assert.equal(tolkaHash('#projekt/' + id + '/okand').rutt.id, 'hem');
+assert.equal(tolkaHash('#projekt/' + id + '/okand').rutt.id, 'idag');
 assert.equal(ruttHref(RUTTER.find((r) => r.id === 'projekt/drift'), id), '#projekt/' + id + '/drift');
 assert.equal(ruttHref(RUTTER.find((r) => r.id === 'projekt/drift'), null), '#portfolj');
 
@@ -50,7 +50,7 @@ assert(html.includes("sb.rpc('is_admin')"), 'åtkomst kontrolleras med is_admin'
 assert(html.includes("new URL('/v3/',location.href)"), 'inloggningslänken leder till /v3/');
 assert(html.includes(read('src/js/00-start.js')), '00-start.js delas med nuvarande sida');
 assert(!/service_role|sb_secret_/.test(html), 'ingen hemlig nyckel i sidan');
-for (const idn of ['toast', 'meny', 'vy', 'inloggning', 'epost', 'losenord', 'loggaIn', 'skickaLank', 'loggaUt', 'projektRail'])
+for (const idn of ['toast', 'meny', 'vy', 'inloggning', 'epost', 'losenord', 'loggaIn', 'skickaLank', 'loggaUt', 'underHuven', 'stoppaZeus', 'smulor'])
   assert(html.includes('id="' + idn + '"'), `#${idn} finns`);
 const layout = read('v3/src/layout.html');
 assert(!/style="/.test(layout), 'inga stilattribut i layouten');

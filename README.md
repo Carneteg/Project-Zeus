@@ -272,6 +272,14 @@ modellista. Den är inte i drift. Leverantörernas faktiska bortfall, daterad f�
 Supabase-gren-/gransknings-/ägargrindar står i
 [rotorsaksunderlaget](docs/reviews/LEVERANTORSBORTFALL-2026-11-08.md).
 
+## Kommandobryggans meny (v3)
+
+Toppmenyn har tre val: Idag, Projekt och Zeus. Till höger ligger Under huven och Stoppa Zeus, som är
+samma nödstopp som under Drift. Under huven samlar allt tekniskt i nio områden med ett sökfält, och
+länkar till de gamla sidorna tills de nya vyerna är klara. Gamla adresser som `#teknik` leder till
+Under huven. Mörkt är standard; ljust eller Följ systemet väljs under Inställningar. Fråga Zeus och
+Logga ut ligger i sidfoten. Ägaren beslutade detta 2026-12-24 (Zeus-private #26).
+
 ## Omritning under nätväntan
 
 Kommandobryggans omritning bevarar även kort som öppnas eller stängs och observerad scroll under

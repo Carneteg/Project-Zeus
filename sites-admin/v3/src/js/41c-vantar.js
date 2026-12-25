@@ -442,7 +442,7 @@ BYGGDA.vantar=()=>vyVantar();
 // 2026-11-25 "ja glesare läsning"): direkt när menyn första gången ritas och sedan högst var 5:e minut
 // (LASRYTM.BAKGRUND_MS), inget medan fliken är dold, aldrig parallellt och med läsrytmens väntan efter fel.
 // Den öppna fliken läses om av rutterna. Ett bakgrundssvar som kommer efter ett nyare antal skriver inte över det.
-// vantarEfterLas: valfri krok (#1091) — 63-projektsidor sätter den så rälen speglas utan att kopiera vyVantar.
+// vantarEfterLas: valfri krok (#1091) — 63-projektsidor sätter den så projektmodellen fylls utan att kopiera vyVantar.
 let vantarEfterLas=null;
 let vantarBakgrundPagar=false;
 function vantarBakgrundAvstar(){return vantarBakgrundPagar||document.hidden||!$('app')||$('app').hidden||aktuellRutt?.id==='vantar';}
@@ -452,7 +452,7 @@ async function vantarBakgrund(){
  const gen=vantarAntalGen;
  let b=null;
  try{
-  // Antalet är källans (420); sidans källor läses bara för projektsidornas räl (vantarEfterLas).
+  // Antalet är källans (420); sidans källor läses bara för projektsidornas modell (vantarEfterLas).
   const [d,kalla]=await Promise.all([vantarEfterLas?vantarLasMedGrans().catch(()=>null):null,lasAgarlage({tvinga:true})]);
   b=kalla&&Number.isInteger(kalla.vantar.antal)?{antal:kalla.vantar.antal,komplett:true,antalKant:true}:null;
   try{if(d)vantarEfterLas?.(d);}catch{}
