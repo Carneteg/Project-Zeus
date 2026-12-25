@@ -244,6 +244,53 @@ class ForenkladBryggaResor:
         self.assertEqual(self._svar(p), [])
         self.assertFalse(errors + errors2, errors + errors2)
 
+    def test_idag_visar_fragans_hela_text(self):
+        # Ägarens avsikt (265) har sina numrerade frågor i detaljer. De ska synas innan han svarar.
+        p, errors = self._idag(fore="window.__ckD.zeus_agarbeslut[0].detaljer='1. Vem betalar?\\n2. <b>Vad</b> får aldrig hända?'")
+        kort = self._kort(p, 'Har testpersonerna')
+        self.assertTrue(kort.locator('.idag-heltext').is_visible())
+        self.assertEqual(kort.locator('.idag-heltext').inner_text(), '1. Vem betalar?\n2. <b>Vad</b> får aldrig hända?')
+        self.assertTrue(kort.locator('textarea').is_visible())
+        self.assertFalse(errors, errors)
+
+    def test_idag_svar_sparas_fore_utloggning(self):
+        p, errors = self._idag()
+        self._kort(p, 'Har testpersonerna').locator('[data-idag-gor="ja"]').click()
+        # signOut går i provet direkt till omladdning; ordningen avgörs av om svaret redan är sparat då.
+        p.evaluate("""() => { const f=window.__ckRpcSvar.zeus_agarbeslut_svara;
+          window.__ckRpcSvar.zeus_agarbeslut_svara=async a=>{await new Promise(r=>setTimeout(r,200));sessionStorage.setItem('sparat',a.p_svar);return f(a);};
+          addEventListener('beforeunload',()=>sessionStorage.setItem('fore',sessionStorage.getItem('sparat')||'inget')); }""")
+        with p.expect_navigation():
+            p.click('#loggaUt')
+        self.assertEqual(p.evaluate("sessionStorage.getItem('fore')"), 'ja')
+        self.assertFalse(errors, errors)
+
+    def test_idag_nekat_svar_stoppar_utloggning(self):
+        p, errors = self._idag(fore='window.__nekat=true')
+        kort = self._kort(p, 'Har testpersonerna')
+        kort.locator('[data-idag-gor="ja"]').click()
+        p.click('#loggaUt')
+        kort.locator('[role="alert"]').wait_for()
+        self.assertTrue(p.locator('#loggaUt').is_visible())
+        self.assertFalse(errors, errors)
+
+    def test_idag_sparat_innehall_kan_inte_ge_ett_andra_svar(self):
+        # Kortet sparas med Ångra av en omläsning. Vid återkomst medan läsningen hänger är svaret redan skickat.
+        p, errors = self._idag()
+        kort = self._kort(p, 'Har testpersonerna')
+        kort.locator('[data-idag-gor="ja"]').click()
+        p.evaluate(LAS_NU)
+        p.wait_for_timeout(300)
+        p.click('#meny a[href="#portfolj"]')
+        p.wait_for_function("window.__ckRpc.some(([n])=>n==='zeus_agarbeslut_svara')")
+        p.evaluate("window.__ckHang={zeus_beslutsko:true}")
+        p.click('#meny a[href="#idag"]')
+        kort.wait_for()
+        self.assertIn('Svaret är sparat.', kort.inner_text())
+        self.assertEqual(kort.locator('button').count(), 0)
+        self.assertEqual(len(self._svar(p)), 1)
+        self.assertFalse(errors, errors)
+
     def test_idag_inte_nu_ligger_kvar_och_raknas(self):
         p, errors = self._idag()
         kort = p.locator('[data-idag-kort="drift-999"]')

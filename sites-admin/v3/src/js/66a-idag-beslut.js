@@ -17,6 +17,8 @@ const IDAG_DRIFT={
  482:{fraga:'Ska kvalitetsprovet jämföra uppmätta värden med kraven?',rad:'Vänta. Leveranserna har inga uppmätta värden än, så inget skulle bli godkänt.'},
  486:{fraga:'Ska produktförslag innehålla en affärsanalys?',rad:'Vänta. Den ska provköras innan den slås på.'}
 };
+// Styrelsens domsord (41, BESLUT_DOM) som råd när frågan saknar en egen rekommendation.
+const IDAG_DOM={'KÖR':'Kör.','ÄNDRA':'Ändra.','VÄNTA':'Vänta.','STOPPA':'Stoppa.'};
 const idagDagSlut=(nu=Date.now())=>{const d=new Date(nu);d.setHours(24,0,0,0);return d.getTime();};
 function idagInteNuLas(nu=Date.now()){
  try{const o=JSON.parse(localStorage.getItem(IDAG_INTE_NU)||'{}');return Object.fromEntries(Object.entries(o&&typeof o==='object'?o:{}).filter(([,t])=>Number(t)>nu));}catch{return {};}
@@ -38,7 +40,8 @@ function idagKort(r,d=idagData){
  }
  if(ko&&ko.kalla==='agarbeslut'){
   const vid=beslutVid.get(koId)||{},k=beslutKlartext(ko,vid.rad),baslinje=beslutBaslinje.has(koId)&&!beslutRapportLast.has(koId);
-  return {plats:projekt,fraga:k.rubrik,varfor:beslutSammanfattning(k.varfor).kort,ja:k.ja,nej:k.nej,rad:k.rek,kommentar:'Kommentar (valfri)',detaljId:koId,stanna:beslutStanna.has(koId),rapportId:baslinje?koId:'',
+  const s=beslutSammanfattning(k.varfor),belopp=ko.belopp_sek!=null?'Belopp: '+kr(ko.belopp_sek)+'.':'';
+  return {plats:projekt,fraga:k.rubrik,varfor:[s.kort,belopp].filter(Boolean).join(' '),ja:k.ja,nej:k.nej,rad:k.rek||IDAG_DOM[s.dom]||'',helText:vid.detaljer||'',kommentar:'Kommentar (valfri)',detaljId:koId,stanna:beslutStanna.has(koId),rapportId:baslinje?koId:'',
    jaStopp:baslinje?'Läs hela rapporten innan du svarar Ja.':beslutOlast.has(koId)?'Hela frågan kunde inte läsas, så Ja är spärrat. Uppdatera sidan.':'',
    varning:(svar,text)=>beslutPlanVarning(koId,svar,text)?BESLUT_PLAN_VARNING:'',
    hinder:(svar,text,stanna)=>beslutHinder(koId,svar,text,stanna),skicka:(svar,text,stanna,visa)=>beslutSkicka(koId,svar,text,stanna,visa),kvitto:beslutKvitto};
@@ -76,7 +79,9 @@ function idagKortHtml(r,inteNu=idagInteNuLas()){
  const rad=(klass,ord,text)=>text?'<b class="'+klass+'">'+ord+'</b><span>'+esc(text)+'</span>':'';
  const lank=l=>'<a class="idag-lank" href="'+esc(l.url)+'"'+(/^https:/.test(l.url)?' target="_blank" rel="noopener noreferrer"':'')+'>'+esc(l.text)+'</a>';
  const extern=(k.lankar||[]).filter(l=>/^(https:|#|\/)/.test(l.url)).map(lank).join('');
- const mer=k.skicka&&(k.kommentar||k.detaljId)?'<details class="idag-mer" id="idagMer-'+id+'"><summary>Mer om frågan</summary>'
+ const mer=k.skicka&&(k.kommentar||k.detaljId)?'<details class="idag-mer" id="idagMer-'+id+'"'+(k.helText?' open':'')+'><summary data-idag-fokus="mer-'+id+'">Mer om frågan</summary>'
+  // Frågans hela text (zeus_agarbeslut.detaljer) kan ha flera frågor och är därför uppfälld från början.
+  +(k.helText?'<div class="idag-heltext" data-avsikt-fulltext>'+esc(k.helText)+'</div>':'')
   +(k.kommentar?'<label for="idagText-'+id+'">'+esc(k.kommentar)+'</label><textarea id="idagText-'+id+'" data-idag-text data-idag-fokus="text-'+id+'" rows="2" maxlength="1000">'+esc(utkast)+'</textarea>':'')
   +'<div class="idag-knappar">'+(k.andra?knapp('andra','Be om ändringen','idag-tyst'):'')+(k.stanna?knapp('stanna','Ja, och stanna efter denna del','idag-tyst',k.jaStopp?' disabled':''):'')
   +(k.detaljId?knapp('detaljer','Alla detaljer','idag-tyst'):'')+'</div></details>':'';
@@ -89,29 +94,42 @@ function idagKortHtml(r,inteNu=idagInteNuLas()){
   +(k.rapportId?knapp('rapport','Läs rapporten','idag-tyst'):'')+(k.skicka?'':extern)+knapp('intenu','Inte nu','idag-tyst')+(k.skicka?extern:'')+'</div>'+mer+'</article>';
 }
 const idagPaSidan=()=>aktuellRutt?.id==='idag'&&!!idagData;
-function idagSkickaSen(id){const p=idagSvar.get(id);if(p&&p.lage==='vantar'){clearTimeout(p.timer);return idagSkicka(id);}}
-async function idagSkicka(id){
- const p=idagSvar.get(id);if(!p||p.lage!=='vantar')return;
- p.lage='skickar';p.text='Sparar…';if(idagPaSidan())idagRita();
+// Skickar ett svar nu. true = sparat. Ett svar som redan är på väg skickas inte igen; samma löfte väntas in.
+function idagSkicka(id){
+ const p=idagSvar.get(id);if(!p)return Promise.resolve(true);
+ if(p.lage==='vantar'){clearTimeout(p.timer);p.lage='skickar';p.text='Sparar…';p.lofte=idagSkickaNu(id,p);}
+ return p.lofte;
+}
+async function idagSkickaNu(id,p){
  let fel='';
  // Spärrarna prövas en gång till: läget kan ha ändrats sedan knappen trycktes.
- try{fel=p.kort.hinder(p.svar,p.kommentar,p.stanna)||await p.kort.skicka(p.svar,p.kommentar,p.stanna,t=>{p.text=t;if(idagPaSidan())idagRita();})||'';}
+ try{
+  // Är sidan öppen gäller den senaste läsningens läge, annars läget när knappen trycktes.
+  const r=idagPaSidan()?idagData.b?.beslut?.find(x=>x.id===id):null,nu=r?idagKort(r):null;
+  if(nu?.skicka)p.kort=nu;
+  if(idagPaSidan())idagRita();
+  fel=p.kort.hinder(p.svar,p.kommentar,p.stanna)||await p.kort.skicka(p.svar,p.kommentar,p.stanna,t=>{p.text=t;if(idagPaSidan())idagRita();})||'';
+ }
  catch{fel=IDAG_EJ_SPARAT;}
- idagSvar.delete(id);
- if(fel){idagFel.set(id,fel);toast('Svaret sparades inte. Öppna Idag och läs varför.');if(idagPaSidan())idagRita();return;}
+ if(fel){idagSvar.delete(id);idagFel.set(id,fel);toast('Svaret sparades inte. Öppna Idag och läs varför.');if(idagPaSidan())idagRita();return false;}
+ // Kortet står kvar som sparat, utan knappar, tills en läsning som började efter svaret har kommit (vyIdag). Annars
+ // kunde en äldre läsning eller det sparade innehållet från förra besöket visa frågan som obesvarad.
+ p.lage='sparat';p.text='Svaret är sparat.';
  idagFel.delete(id);idagUtkast.delete(id);
  toast(p.kort.kvitto(p.svar,p.stanna));
- if(idagPaSidan())await vyIdag();else alUppdatera();
+ if(idagPaSidan())vyIdag().catch(()=>{});else alUppdatera();
+ return true;
 }
 function idagTryck(id,vad){
  const r=idagData?.b?.beslut?.find(x=>x.id===id);if(!r)return;
  const p=idagSvar.get(id),koId=id.replace(/^ko-/,'');
  if(vad==='angra'){
-  if(p&&p.lage!=='vantar')return;
+  // Knappen kan ligga kvar från ett äldre utseende fast svaret redan är skickat: visa läget som det är.
+  if(p?p.lage!=='vantar':!idagInteNuLas()[id]){idagRita();return;}
   if(p){clearTimeout(p.timer);idagSvar.delete(id);}else idagInteNuSatt(id,false);
   idagRita(p?p.svar+'-'+id:'intenu-'+id);return;
  }
- if(p)return;
+ if(p){idagRita();return;}
  if(vad==='detaljer'){oppnaBeslutDetalj(koId);return;}
  if(vad==='rapport'){Promise.resolve(oppnaBaslinjeRapport(koId)).then(ok=>{if(ok&&idagPaSidan())idagRita();});return;}
  if(vad==='intenu'){if(idagInteNuSatt(id,true))idagRita('angra-'+id);else{idagFel.set(id,'Webbläsaren kunde inte spara valet. Frågan ligger kvar.');idagRita();}return;}
@@ -127,12 +145,12 @@ function idagTryck(id,vad){
  idagRita('angra-'+id);
 }
 // Svar som väntar på sin ångertid skickas när sidan lämnas, byts eller döljs.
-const idagSkickaAlla=()=>{for(const id of [...idagSvar.keys()])idagSkickaSen(id);};
+const idagSkickaAlla=async()=>(await Promise.all([...idagSvar.keys()].map(idagSkicka))).every(Boolean);
 globalThis.window?.addEventListener?.('hashchange',idagSkickaAlla);
 globalThis.window?.addEventListener?.('pagehide',idagSkickaAlla);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)idagSkickaAlla();});
 // Stängs fliken medan ett svar är på väg frågar webbläsaren först, eftersom ett avbrutet anrop annars kan gå förlorat.
-globalThis.window?.addEventListener?.('beforeunload',e=>{if(!idagSvar.size)return;idagSkickaAlla();e.preventDefault?.();});
+globalThis.window?.addEventListener?.('beforeunload',e=>{if(![...idagSvar.values()].some(p=>p.lage!=='sparat'))return;idagSkickaAlla();e.preventDefault?.();});
 document.addEventListener('click',e=>{
  const k=e.target?.closest?.('[data-idag-gor]'),kort=k&&!k.disabled?k.closest('[data-idag-kort]'):null;
  if(kort)idagTryck(kort.dataset.idagKort,k.dataset.idagGor);

@@ -35,7 +35,8 @@ function idagFelHtml(kalla){
  h+=rott.slice(0,IDAG_FEL_MAX).map(r=>{const d=idagDatum(r.sedan);return '<p><b>'+esc(Object.hasOwn(IDAG_REGLER,r.regel)?IDAG_REGLER[r.regel]:r.rubrik||r.regel)+'</b><br>Claude ansvarar.'+(d?' Sedan '+esc(d)+'.':'')+'</p>';}).join('');
  return h+(rott.length>IDAG_FEL_MAX?'<p><a href="#vakter">'+esc(String(rott.length-IDAG_FEL_MAX))+' till →</a></p>':'')+'</section>';
 }
-// Månadens AI-kostnad för hela Zeus ur källan (zeus_agarlage, totalt förbrukat) mot taket för AI-anrop.
+// Månadens AI-kostnad för hela Zeus ur källan (zeus_agarlage, totalt förbrukat) mot taket för AI-anrop. Summan har också med
+// små bokförda köp, så den kan bli något hög men aldrig för låg. Växelns logg har fler rader än en läsning får hämta.
 function idagKostnadManadHtml(kalla,tak,nu=Date.now()){
  const manad=new Date(nu).toLocaleDateString('sv-SE',{month:'long',timeZone:'Europe/Stockholm'}),n=kalla?alTak(kalla).totaltak.forbrukat:null;
  const h='<section class="idag-lage" id="idagAiKostnad"><h2>AI-kostnad i '+esc(manad)+'</h2><div class="idag-belopp"><span>'+esc(alBelopp(n))+'</span>';
@@ -242,7 +243,8 @@ const idagRubrik=n=>n===null?'Okänt antal beslut väntar på dig':n===0?'Inget 
 // Ritar sidan ur idagData. Fokus, markören, uppfällda delar och kommentarer finns kvar. fokus: nyckeln som ska få fokus.
 function idagRita(fokus){
  const {kalla,b,tak}=idagData,vy=$('vy'),n=kalla?alVantarAntal(kalla):null,rader=Array.isArray(b?.beslut)?b.beslut.filter(r=>!r.osaker):null;
- const el=document.activeElement,hade=el&&vy.contains?.(el)?el.dataset?.idagFokus||'':null,val=el?.tagName==='TEXTAREA'?[el.selectionStart,el.selectionEnd]:null;
+ // Lådan ritas inte om, så fokus i den lämnas i fred.
+ const el=document.activeElement,hade=el&&vy.contains?.(el)&&!el.closest?.('#mcLada')?el.dataset?.idagFokus||'':null,lank=el?.tagName==='A'?el.getAttribute('href'):null,val=el?.tagName==='TEXTAREA'?[el.selectionStart,el.selectionEnd]:null;
  const tillstand=vyTillstandTa(),inteNu=idagInteNuLas();
  $('vyRubrik').textContent=idagRubrik(n);
  let h='<div class="idag" data-idag><section class="idag-beslut" id="idagBeslut" aria-label="Beslut">';
@@ -262,12 +264,15 @@ function idagRita(fokus){
  vyTillstandSatt(tillstand);
  const nyckel=fokus||hade;
  if(nyckel===null||nyckel===undefined)return;
- const mal=[...vy.querySelectorAll('[data-idag-fokus]')].find(x=>x.dataset.idagFokus===nyckel&&!x.disabled);
+ const mal=[...vy.querySelectorAll('[data-idag-fokus]')].find(x=>x.dataset.idagFokus===nyckel&&!x.disabled)||(lank&&!fokus?[...vy.querySelectorAll('a')].find(a=>a.getAttribute('href')===lank):null);
  if(mal){mal.focus({preventScroll:true});if(val&&mal.tagName==='TEXTAREA')mal.setSelectionRange(...val);}
  else{const r=$('vyRubrik');r.setAttribute('tabindex','-1');r.focus({preventScroll:true});}
 }
 async function vyIdag(){
  const nr=sekvNy('idag'),aktuell=()=>sekvAktuell('idag',nr)&&!(aktuellRutt&&aktuellRutt.id!=='idag');
+ // Sidbytet visar det senast sparade innehållet. Finns svar på väg eller sparade visas deras verkliga läge direkt.
+ if(idagData&&idagSvar.size)idagRita();
+ const sparade=[...idagSvar].filter(([,p])=>p.lage==='sparat').map(([id])=>id);
  const [kalla,d,tak]=await Promise.all([lasAgarlage({tvinga:true}),vantarLasMedGrans().catch(()=>null),idagLasTak()]);
  if(!aktuell())return;
  // Det korten behöver för att kunna besvaras: frågornas spärrar, produktförslagen och eskaleringarna. Bara det som finns i kön läses.
@@ -279,6 +284,7 @@ async function vyIdag(){
  // Samma bild som Väntar på dig: källans antal och klassning, i reserven sidans räkning (märkt).
  const b=d?(kalla?.reserv?{...vantarBild(d,Date.now()),reserv:true}:vantarBild(d,Date.now(),kalla)):null;
  idagData={kalla,b,tak,fib,lev};
+ if(b)for(const id of sparade)idagSvar.delete(id);
  farskStampla('idag');
  idagRita();
 }
