@@ -158,6 +158,15 @@ Deno.test('G0 2026-12-02: ett innehållsomdöme (styrflagga, underkänt format) 
     const samma=assess(route,price,{history:[rad(fel,'t1')],active:0,blocker:null,task_id:'t1'},req,'ws','skriva',now);
     assert.equal(samma.reason,UNACKNOWLEDGED_REASON,fel);
   }
+  // 2026-12-25: en granskning låst till en familj får svara igen efter sin flagga. Inget annat släpps igenom.
+  const flagga='governance_escalation: [GOVERNANCE_FLAG] Regel: x';
+  const igen=(fel:string,klass:string,enfamilj:boolean)=>assess(route,price,{history:[{...rad(fel,'t1'),klass}],active:0,
+    blocker:null,task_id:'t1',enfamilj},req,'ws',klass,now).reason;
+  assert.equal(igen(flagga,'granska',true),UNVERIFIED_REASON);
+  assert.equal(igen(flagga,'granska',false),UNACKNOWLEDGED_REASON);
+  assert.equal(igen(flagga,'koda-liten',true),UNACKNOWLEDGED_REASON);
+  assert.equal(igen('gpt-6-luna: ogiltigt strukturerat svar: x','granska',true),UNACKNOWLEDGED_REASON);
+  assert.equal(igen('gpt-6-luna: HTTP 500','granska',true),UNACKNOWLEDGED_REASON);
   // Ett driftfel spärrar som förut, också i andra uppdrag.
   const drift=assess(route,price,{history:[rad('gpt-6-luna: HTTP 500','t1')],active:0,blocker:null,task_id:'t2'},req,'ws','skriva',now);
   assert.equal(drift.reason,UNACKNOWLEDGED_REASON);

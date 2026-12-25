@@ -1,0 +1,16 @@
+{
+  "id": "claude-styrflagga-omfraga-20261225",
+  "vad": "En styrflagga i projektgranskningen ger en ny fråga till samma granskare, som måste skriva flaggan som typat fynd. Förut stoppades delen som granskningshinder (Elpriskollen del 1 och Pant del 1 25/12).",
+  "kedjesteg": "rättning av fel som stoppar bygget",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "cloud/projektpr.py (granska, granska_typat), cloud/test_projektpr.py, supabase/functions/vaxel/selection.ts, index.ts och selection_test.ts",
+  "klart": "Mergad på Tobias ja, Växeln publicerad och en riktig granskning gjord efter en flagga eller utan flagga.",
+  "beroenden": "Samma PR som claude-kravprov-ratt-del-20261225.",
+  "kraver_tobias": "Ja till merge och publicering av Växeln (cloud/ och supabase/ är C-listade).",
+  "gren": "claude/project-thread-g4jal4",
+  "pr": null,
+  "lage": "Byggd 2026-12-25."
+}
