@@ -46,7 +46,7 @@ const fibFelHtml=()=>fibData.fel?'<p role="alert">Produktförslagen kunde inte l
 const fibFragorHtml=()=>fibData.fragor.map(x=>'<p role="status" data-fib-fragor="'+esc(x.pid)+'"><b>'+esc(x.projekt.split(':')[0])+':</b> Zeus har '+(x.antal===1?'en fråga':esc(String(x.antal))+' frågor')
  +' till dig och kan vänta med planeringen tills du har svarat. <a href="#projekt/'+esc(x.pid)+'/forslag">Svara →</a></p>').join('');
 function fibKropp(r){
- const lank=UUID_RE.test(r.project_id||'')?'#projekt/'+r.project_id+'/forslag':'#portfolj',x=fibData.poster.get(r.id);
+ const lank=UUID_RE.test(r.project_id||'')?'#projekt/'+r.project_id+'/forslag':'#projekt',x=fibData.poster.get(r.id);
  if(!x)return '<p class="dampad">Hela förslaget kunde inte läsas här. Läs och svara på förslagets egen sida.</p><div class="rad"><a class="knapp-lank" href="'+esc(lank)+'">Läs och svara →</a></div>';
  const {f,obesvarade}=x,krav=pfoLista(f.krav),hinder=pfoGodkannHinder(f,obesvarade),av=fibUpptagen?' disabled':'',rid='pfoKommentar-'+f.id;
  return '<p><b>För vem:</b> '+esc(f.for_vem)+'</p>'

@@ -72,7 +72,7 @@ function setup(data, klocka = null) {
     clearTimeout: klocka ? (id) => { if (klocka.timrar[id - 1]) klocka.timrar[id - 1].kvar = false; } : () => {}, requestAnimationFrame() {}, confirm: () => false, fetch: async () => ({ ok: true, json: async () => ({ version: 'prov', rader: [] }) }),
     URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, NaN, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + `;this.api={RUTTER,NAS:IDAG_NAS,href:ruttHref,valj:p=>{valtProjekt=p;},idag:vyIdag,huven:vyUnderHuven,UH:[...UH_OMRADEN,UH_GAMLA],uhLista:uhListaHtml,tillbaka:tillbakaHtml,projektTeknik:vyProjektTeknik,ofKropp,ofMeta:ofOmradeMeta,parse:tolkaHash,meny:ritaMeny,rutt:RUTT,omrade:menyOmrade,vantar:vyVantar,menyAntal:vantarAntalHtml,satBeslut:satBeslutAntal,drift:vyZeusDrift,karta:vyKarta,
+  vm.runInContext(kod + `;this.api={RUTTER,NAS:IDAG_NAS,href:ruttHref,valj:p=>{valtProjekt=p;},idag:vyIdag,projekt:vyProjekt,huven:vyUnderHuven,UH:[...UH_OMRADEN,UH_GAMLA],uhLista:uhListaHtml,tillbaka:tillbakaHtml,projektTeknik:vyProjektTeknik,ofKropp,ofMeta:ofOmradeMeta,parse:tolkaHash,meny:ritaMeny,rutt:RUTT,omrade:menyOmrade,vantar:vyVantar,menyAntal:vantarAntalHtml,satBeslut:satBeslutAntal,drift:vyZeusDrift,karta:vyKarta,
     cockpit:vyCockpit,idag:vyIdag,ckData:()=>ckData,fkHem:fkHemSammanfattning,omradeKort:(id,bas)=>ofKortFor(id,ofOmradeMeta(id),bas),omradeMatt:(id,bas)=>ofMattFor(id,ofOmradeMeta(id),bas),
     lasAgarlage,AL,cellBudgetText,prStegText,satRutt:r=>{aktuellRutt=r;}};`, ctx);
   return { api: ctx.api, nod, rpc, from: fromAnrop };
@@ -103,12 +103,12 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   // 2. Toppmenyn har exakt tre val, och varje rutt hör till ett av dem eller till Under huven (Tobias 2026-12-24).
   api.meny(api.rutt.idag);
   const meny = nod('meny').innerHTML, primar = links(meny);
-  assert.deepEqual(primar, ['#idag', '#portfolj', '#cockpit'], 'menyn har exakt tre val: ' + primar);
+  assert.deepEqual(primar, ['#idag', '#projekt', '#zeus-nu'], 'menyn har exakt tre val: ' + primar);
   assert.deepEqual([...meny.matchAll(/<a [^>]*>([^<]+?) ?</g)].map((m) => m[1]), ['Idag', 'Projekt', 'Zeus']);
   assert(meny.includes('id="vantarAntal"'), 'Idag bär antalet beslut');
-  for (const r of api.RUTTER) assert(['idag', 'portfolj', 'cockpit', 'under-huven'].includes(api.omrade(r)), r.id + ' hör till ett område');
-  api.meny(api.rutt.cockpit);
-  assert(/href="#cockpit" aria-current="page"/.test(nod('meny').innerHTML), 'Zeus är markerad på #cockpit');
+  for (const r of api.RUTTER) assert(['idag', 'projekt', 'zeus-nu', 'under-huven'].includes(api.omrade(r)), r.id + ' hör till ett område');
+  api.meny(api.rutt['zeus-nu']);
+  assert(/href="#zeus-nu" aria-current="page"/.test(nod('meny').innerHTML), 'Zeus är markerad på #zeus-nu');
   api.meny(api.rutt.zeus);
   assert(!nod('meny').innerHTML.includes('aria-current') && nod('underHuven').attrs['aria-current'] === 'true', 'en teknisk vy markerar bara Under huven');
 
@@ -116,7 +116,7 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   const pid = P;
   assert.deepEqual(Object.keys(api.NAS).sort(), api.RUTTER.map((r) => r.id).sort(), 'IDAG_NAS listar exakt alla rutter');
   const syns = { meny: new Set([...primar, ...links(html.slice(html.indexOf('<header class="topp">'), html.indexOf('</header>')))]), idag: new Set(links(idag)),
-    sidfot: new Set(links(html.slice(html.indexOf('<footer class="sidfot">'), html.indexOf('</footer>')))), portfolj: new Set(), 'projekt:oversikt': new Set(), 'projekt:teknik': new Set() };
+    sidfot: new Set(links(html.slice(html.indexOf('<footer class="sidfot">'), html.indexOf('</footer>')))), projekt: new Set(), 'projekt:oversikt': new Set(), 'projekt:teknik': new Set() };
   api.satRutt(api.rutt['under-huven']); await api.huven();
   const huven = nod('vy').innerHTML;
   // Skissens nio områden, i skissens ordning, och de gamla sidorna för sig.
@@ -133,7 +133,7 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   assert(syns['huven:projekt'].has('#projekt/' + P + '/teknik'), 'Projektens teknik leder till projektets tekniska sida');
   assert.equal(api.parse('#under-huven/finns-inte').detalj, undefined, 'ett okänt område visar hela listan');
   // Vägen tillbaka.
-  assert.equal(api.tillbaka(api.rutt.idag), ''); assert.equal(api.tillbaka(api.rutt.cockpit), ''); assert.equal(api.tillbaka(api.rutt['under-huven']), '');
+  assert.equal(api.tillbaka(api.rutt.idag), ''); assert.equal(api.tillbaka(api.rutt['zeus-nu']), ''); assert.equal(api.tillbaka(api.rutt['under-huven']), '');
   assert.deepEqual(links(api.tillbaka(api.rutt.zeus)), ['#under-huven']);
   assert.deepEqual(links(api.tillbaka(api.rutt['bygge-moln'])), ['#under-huven', '#under-huven/bygge']);
   // Sökningen: områden, funktioner och inställningar. Ingen träff säger det.
@@ -141,8 +141,12 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   assert(api.uhLista('nyckelrotation').includes('>Inställningar<') && /Nyckelrotation/.test(api.uhLista('nyckelrotation')), 'en inställning hittas med sitt namn');
   assert(api.uhLista('TAK').includes('>Kostnader<'), 'versaler spelar ingen roll');
   assert(api.uhLista('zzzz').includes('Ingen träff. Prova ett annat ord') && !api.uhLista('<b>x').includes('<b>x'), 'ingen träff sägs');
-  api.valj(null); api.meny(api.rutt.portfolj); for (const h of links(nod('sekunderMeny').innerHTML)) syns.portfolj.add(h);
+  api.valj(null); api.satRutt(api.rutt.projekt); await api.projekt();
+  for (const h of links(nod('vy').innerHTML)) syns.projekt.add(h);
+  assert.deepEqual(links(api.tillbaka(api.rutt.projektsida)), ['#projekt']); assert.deepEqual(links(api.tillbaka(api.rutt.ideer)), ['#projekt']);
   api.valj(pid); api.meny(api.rutt.projektsida);
+  assert(!nod('sekunderMeny').innerHTML.includes('projekt-flik'), 'projektsidan är en sida utan flikar');
+  api.meny(api.rutt['projekt/teknik']);
   const flikar = nod('sekunderMeny').innerHTML;
   assert.deepEqual([...flikar.matchAll(/class="niva-projekt projekt-flik"[^>]*>([^<]+)</g)].map((m) => m[1]), ['Översikt', 'Teknik'], 'ett projekt har flikarna Översikt och Teknik');
   for (const h of links(flikar)) syns['projekt:oversikt'].add(h);

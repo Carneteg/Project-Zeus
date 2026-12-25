@@ -73,7 +73,7 @@ class ProjektRailOverlap(unittest.TestCase):
             page.route("**/*", self._svara)
             page.goto("https://kommandobryggan.test/v3/#idag", wait_until="domcontentloaded")
             page.wait_for_selector("#app:not([hidden])", timeout=15000)
-            for h in ("#under-huven", "#cockpit", "#portfolj", "#idag"):
+            for h in ("#under-huven", "#zeus-nu", "#projekt", "#idag"):
                 with self.subTest(bredd=bredd, h=h):
                     page.evaluate("window.scrollTo(0, 9999)")
                     page.locator(f'.topp a[href="{h}"]').last.evaluate("e => e.click()")

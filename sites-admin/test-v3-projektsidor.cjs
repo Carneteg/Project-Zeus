@@ -193,10 +193,10 @@ vm.runInContext(kod + ';this.prModellFranVantar=prModellFranVantar;this.prModell
   assert(/^Klar · sedan /.test(agerarKlar), 'klar visar lage+sedan, inte mål-påstående');
   assert(!/målet är nått|Inget mer just nu/.test(agerarKlar), 'klar överclaimar inte');
 
-  // ---- projektsida: 376 inte i drift (tabellen saknas) → Kunde inte läsas, sidan i övrigt hel ----
+  // ---- projektets underlag: 376 inte i drift (tabellen saknas) → Kunde inte läsas, sidan i övrigt hel ----
   fel.zeus_projekt_leveranskvitton = true;
-  ctx.aktuellRutt = ctx.RUTT.projektsida;
-  await ctx.BYGGDA.projektsida(P1);
+  ctx.aktuellRutt = ctx.RUTT['projekt/underlag'];
+  await ctx.BYGGDA['projekt/underlag'](P1);
   assert(el('vy').innerHTML.includes('pr-kedja') && el('vy').innerHTML.includes('Senaste verifierade resultat</dt><dd class="dampad">Kunde inte läsas.'), 'läsfel på kvittot fäller inte sidan');
   ctx.aktuellRutt = ctx.RUTT['alla-projekt'];
   await ctx.BYGGDA['alla-projekt']();
@@ -226,7 +226,7 @@ vm.runInContext(kod + ';this.prModellFranVantar=prModellFranVantar;this.prModell
   const minglesAntal = () => ctx.prModellNu().projekt.find((p) => p.id === P1).antal;
   await ctx.visaRutt('#vantar');
   assert.equal(minglesAntal(), null, 'Väntar på dig räknar inte råa 308-rader');
-  await ctx.visaRutt('#projektsida/'+P1);
+  await ctx.visaRutt('#projekt/'+P1+'/underlag');
   assert.equal(minglesAntal(), null, 'återkomst till projektet behåller okänt antal');
   const sida = el('vy').innerHTML;
   assert(sida.includes('Levererad PR #7') && !sida.includes('PR #8'), 'projektsidan visar klart kvitto, inte ofullständigt');
@@ -256,7 +256,7 @@ vm.runInContext(kod + ';this.prModellFranVantar=prModellFranVantar;this.prModell
   assert(!sida.includes('Teknikrad i gammal kö')&&!sida.includes('Oklassad rad i gammal kö'), 'teknisk och oklassad rad visas inte som ägaråtgärd i kedjan');
   assert(sida.includes('Ägarbesluten kunde inte klassas fullständigt.')&&sida.includes('href="#beslut">Öppna beslutskön'), 'oklassad rad ger okänd täckning och fungerande källväg');
   fel.zeus_agarbeslut = true;
-  await ctx.BYGGDA.projektsida(P1);
+  await ctx.BYGGDA['projekt/underlag'](P1);
   const olast = el('vy').innerHTML;
   assert(olast.includes('Ägarbesluten kunde inte klassas fullständigt.')&&!olast.includes('Inga klassade öppna ägarbeslut'), 'läsfel räknas aldrig som tom beslutskö');
   assert(!olast.includes('Teknikrad i gammal kö')&&!olast.includes('Oklassad rad i gammal kö'));
@@ -266,15 +266,34 @@ vm.runInContext(kod + ';this.prModellFranVantar=prModellFranVantar;this.prModell
   D.board_projects[0] = originalProjekt;
   D.lage[0] = originalLage;
 
+  // ---- Kommer härnäst: samma regler som databasen (433 och 505) för varje svar på produktförslaget ----
+  const dag = (n) => new Date(Date.UTC(2026, 11, n)).toISOString(), ok = (data) => ({ data });
+  const kommer = (forslag, { planer = [], byggt = [], mal = [], slug = 'exempel' } = {}) => Array.from(ctx.psKommer({ projekt: ok({ id: P1, slug }),
+    forslag: ok(forslag), planer: ok(planer), byggt: ok(byggt), mal: ok(mal) }), (r) => r[0]);
+  const fo = (version, status, besvarad) => ({ version, status, krav: [{ text: 'Kartan visas' }], skapad_at: dag(1), besvarad_at: besvarad ? dag(besvarad) : null });
+  const steg = [{ nr: 1, steg: 'Steg ett', typ: 'zeus', utfall: 'x' }], agarmal = (n, kalla = 'agare') => [{ kalla, skapad_at: dag(n), gap_sedan: dag(n), gap: steg }];
+  const klarOrder = [{ plan_id: 'a', del_nr: 1, klart_nar: ['Klart: kartan visas i mobil'], created_at: dag(6) }];
+  assert.deepEqual(kommer([]), ['Nytt produktförslag']);
+  assert.deepEqual(kommer([], { slug: 'project-zeus' }), ['Ny byggplan'], 'Zeus egen arbetsyta har inga produktförslag');
+  assert.deepEqual(kommer([fo(1, 'forslag')]), ['Du svarar på produktförslaget']);
+  assert.deepEqual(kommer([fo(1, 'andring', 5)]), ['Nytt förslag och byggplan']);
+  assert.deepEqual(kommer([fo(1, 'avslagen', 5)], { mal: agarmal(9) }), ['Inget nytt förslag'], 'efter ett nej lovas inget nytt');
+  assert.deepEqual(kommer([fo(2, 'avslagen', 5), fo(1, 'godkand', 3)]), ['Ny byggplan'], 'ett äldre godkänt förslag gäller');
+  assert.deepEqual(kommer([fo(1, 'godkand', 5)], { mal: agarmal(9) }), ['Ny byggplan', 'Steg ett'], 'nytt mål men kraven är inte byggda');
+  assert.deepEqual(kommer([fo(1, 'godkand', 5)], { byggt: klarOrder, mal: agarmal(9) }), ['Nytt produktförslag', 'Steg ett'], '505');
+  assert.deepEqual(kommer([fo(1, 'godkand', 5)], { byggt: klarOrder, mal: agarmal(4) }), ['Ny byggplan', 'Steg ett'], 'målet är äldre än svaret');
+  assert.deepEqual(kommer([fo(1, 'godkand', 5)], { byggt: klarOrder, mal: agarmal(9, 'agare_proceed') }), ['Ny byggplan'], 'målet är inte ägarens eget');
+  assert.deepEqual(kommer([fo(1, 'avslagen', 5)], { planer: [{ id: 'b', status: 'forslag', delar: [] }] }), ['Du svarar på byggplanen']);
+
   // ---- esc runt projektnamn (M3) ----
   const xss = ctx.prHuvudHtml({ name: 'A <b>X</b>' }, '#f00', null, null, null, 0);
   assert(xss.includes('A &lt;b&gt;X&lt;/b&gt;'), 'projektnamn escapas');
   assert(!xss.includes('<b>X</b>'), 'rå <b> i namn syns inte');
 
-  // ---- Raden under Projekt har bara Projekt och Idéer; projektsidan nås från projektet ----
+  // ---- Projekt har ingen egen rad; projektsidan nås från projektet ----
   ctx.valtProjekt = P1;
-  ctx.ritaMeny(ctx.RUTT.portfolj);
-  assert(!/Projektsida/.test(el('sekunderMeny').innerHTML) && el('sekunderMeny').innerHTML.includes('#ideer'));
+  ctx.ritaMeny(ctx.RUTT.projekt);
+  assert.equal(el('sekunderMeny').innerHTML, '');
 
   // ---- alla projekt ----
   ctx.aktuellRutt = ctx.RUTT['alla-projekt'];
