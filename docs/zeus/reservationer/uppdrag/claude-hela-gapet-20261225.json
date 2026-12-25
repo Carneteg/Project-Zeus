@@ -11,6 +11,6 @@
   "beroenden": "332 i drift. Delar provkedjans filer med #1769 och #1746 (olika rader).",
   "kraver_tobias": "Drift-ja bundet till sha256.",
   "gren": "claude/project-thread-kuy9b9",
-  "pr": null,
+  "pr": 1790,
   "lage": "Tobias 2026-12-25 10:35 svensk tid (kort): Ja, rätta och fortsätt; Pant räknas som ej klarat prov."
 }
