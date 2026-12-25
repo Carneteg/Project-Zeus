@@ -109,7 +109,7 @@ har(beslut,'Sparad verkställighet');
 saknar(beslut,'Sparad verkställighet · Projektledaren');
 har(beslut,'A · Vänta');
 har(beslut,'&lt;script&gt;källa');
-saknar(beslut,'Svara i den ordinarie beslutskön');
+saknar(beslut,'Svara på Idag');
 const utanLogg=k.agarBeslutHtml(P,D,{hamtat:tid,beslut:{data:[r]},beslutshand:{fel:true}});
 har(utanLogg,'Svar sparades · Tobias');
 har(utanLogg,'Verkställande registrerades');

@@ -309,7 +309,7 @@ class CockpitLive(unittest.TestCase):
                 self.assertTrue(all("Idén som överstyrs" in fraga for fraga in fragor))
                 self.assertEqual(p.evaluate(ideanrop), [
                     ["zeus_ide_board_overstyr", {"p_ide": ide_id, "p_motivering": motivering}]])
-                p.evaluate("location.hash = '#beslut'")
+                p.evaluate("location.hash = '#gammal/beslut'")
                 detaljer = p.get_by_role("button", name="Detaljer →").first
                 # I Beslut är Detaljer neutral, så att bara Ja och Nej framhävs (Tobias 2026-12-22).
                 self.assertNotEqual(detaljer.evaluate(bakgrund), lila)
@@ -344,7 +344,7 @@ class CockpitLive(unittest.TestCase):
         self.assertIn('Station 4 av 5 · Bygg', huvud.inner_text())
         self.assertIn('Motsägelse i data: Fasen är Validering', huvud.locator('.lage-motsagelse').inner_text())
         self.assertNotIn('Inget körs eller väntar', huvud.inner_text())
-        self.assertTrue(huvud.locator('a[href="#beslut"]').is_visible())
+        self.assertTrue(huvud.locator('a[href="#idag"]').is_visible())
         self.assertEqual(huvud.locator('.arb-nu-pagar').count(), 0)
         self.assertIn('Osäker kostnad registrerad', p.locator('#arbHandelser').inner_text())
         self.assertNotIn('vaxel_reservation_slappt', p.locator('#arbHandelser').inner_text())
@@ -677,7 +677,7 @@ class CockpitLive(unittest.TestCase):
         nya_loggrader_synliga('Inaktuell källa med rörelse på')
         # Sparat cockpitval får inte åsidosätta reduced-motion i andra vyer.
         p.evaluate("() => { window.__ckHang = {}; }")
-        p.goto(HEM.replace('#cockpit', '#hem'))
+        p.goto(HEM.replace('#cockpit', '#gammal/hem'))
         p.wait_for_selector('.matrad')
         self.assertEqual(p.evaluate('() => document.getAnimations().length'), 0,
                          'Hem respekterar systemets reduced-motion efter cockpitens opt-in')
@@ -940,7 +940,7 @@ class CockpitLive(unittest.TestCase):
                     belopp_sek:null,skapad_at:new Date().toISOString(),svar:'zeus_agarbeslut_svara'});
                 }""")
                 refresh()
-                self.assertEqual(card.locator('a.bk-knapp').get_attribute('href'), '#beslut')
+                self.assertEqual(card.locator('a.bk-knapp').get_attribute('href'), '#idag')
                 p.evaluate("""() => {const D=window.__ckD,U=window.__ckU;
                   D.zeus_agarbeslut.find(q=>q.id===U(911)).status='ja';D.zeus_arende[0].underlag.giltigt_ja=true;
                   D.zeus_beslutsko=D.zeus_beslutsko.filter(q=>q.id!==U(911));}""")

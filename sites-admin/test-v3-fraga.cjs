@@ -54,17 +54,17 @@ const svar = { contract_version: 1, answer: 'Rekommendation: <b>nej</b>.', provi
   let slapp;
   s.ctx.BYGGDA.hem = () => new Promise((r) => { slapp = () => { s.nod('vy').innerHTML = 'HEM'; r(); }; });
   s.ctx.BYGGDA.beslut = async () => { s.nod('vy').innerHTML = 'KÖ'; };
-  const forsta = s.ctx.visaRutt('#hem');
+  const forsta = s.ctx.visaRutt('#gammal/hem');
   assert.equal(s.nod('vy').innerHTML, '<div class="tom" role="status">Läser…</div>', 'ny sida visar Läser… direkt');
-  await s.ctx.visaRutt('#beslut');
+  await s.ctx.visaRutt('#gammal/beslut');
   slapp(); await forsta;
   assert.equal(s.nod('vy').innerHTML, 'KÖ', 'den nya sidan står kvar');
   // Tillbaka till en besökt sida: sparat innehåll visas direkt.
   s.ctx.BYGGDA.hem = () => new Promise(() => {});
-  s.ctx.visaRutt('#beslut'); await new Promise((r) => setImmediate(r));
+  s.ctx.visaRutt('#gammal/beslut'); await new Promise((r) => setImmediate(r));
   s.ctx.BYGGDA.beslut = () => new Promise(() => {});
-  s.ctx.visaRutt('#hem');
-  s.ctx.visaRutt('#beslut');
+  s.ctx.visaRutt('#gammal/hem');
+  s.ctx.visaRutt('#gammal/beslut');
   assert.equal(s.nod('vy').innerHTML, 'KÖ', 'besökt sida visas direkt ur minnet');
   console.log('test-v3-fraga: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

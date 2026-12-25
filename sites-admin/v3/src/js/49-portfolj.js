@@ -16,7 +16,7 @@ const pfArProjekt=p=>!!p&&typeof p.id==='string'&&PF_UUID.test(p.id)&&typeof p.n
  &&(p.phase==null||typeof p.phase==='string')&&(p.next_action==null||typeof p.next_action==='string')&&(p.thesis==null||typeof p.thesis==='string');
 const pfArUppdrag=t=>!!t&&typeof t.id==='string'&&typeof t.status==='string'&&(t.goal==null||typeof t.goal==='string');
 const pfArIntakt=r=>!!r&&typeof r.project_id==='string'&&r.kind==='verifierad'&&Number.isFinite(Number(r.amount_sek));
-const pfHref=id=>PF_UUID.test(String(id))?'#projektsida/'+String(id).toLowerCase():'#portfolj';
+const pfHref=id=>PF_UUID.test(String(id))?'#projektsida/'+String(id).toLowerCase():'#projekt';
 
 // ---- regler (samma som 24c, 24d, 19 och 07) ----
 // Ett uppdrag hör till projektet via board_project_id (portföljen) eller projekt_id (projektkedjan, 081).
@@ -344,7 +344,7 @@ function ritaByggkarta(d){
  if(d.projekt.fel)return kortFel('Byggkartan',d.projekt.fel+'; projektstatus är okänd');
  if(d.uppdrag.fel)return kortFel('Byggkartan',d.uppdrag.fel+'; vad som byggs är okänt, inte tomt');
  const aktiva=d.projekt.data.filter(bkAktivt);
- if(!aktiva.length)return '<div class="tom">Inga aktiva eller pausade projekt är registrerade. <a href="#portfolj">Öppna Portföljen</a></div>';
+ if(!aktiva.length)return '<div class="tom">Inga aktiva eller pausade projekt är registrerade. <a href="#projekt">Öppna Projekt</a></div>';
  const poster=bkPoster(d.projekt.data,d.uppdrag.data);
  const per=Object.fromEntries(Object.keys(BK_LAGEN).map(k=>[k,poster.filter(x=>x.post.lage===k)]));
  let h='<p class="dampad" role="status">Aktiva projekt: '+aktiva.length+' · senast sammanställd '+esc(tid(new Date().toISOString()))+'.'

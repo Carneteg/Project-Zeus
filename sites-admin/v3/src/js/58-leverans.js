@@ -69,7 +69,7 @@ function ritaForlopp(d){
  for(const r of synliga.slice(0,10)){
   const s=levSteg(r),klar=s>=LEV_STEG.length;
   h+='<li><b>'+esc(r.titel||'Beställning')+'</b><span class="dampad">'+esc(UTV_BEST_STATUS[r.status]||'Okänd status')+' · '+esc(klar?'Levererad':'Steg '+(s+1)+' av '+LEV_STEG.length+': '+LEV_STEG[s])+' · '+esc((r.ronder||0)+' / '+(r.ronder_max||'–')+' ronder')+' · '+kr(r.forbrukat_sek)+'</span>'
-   +(['vantar_godkannande','eskalerad','godkand'].includes(r.status)?'<a href="#beslut">Besluta i beslutskön →</a>':'')+'</li>';
+   +(['vantar_godkannande','eskalerad'].includes(r.status)?'<a href="#idag">Besluta på Idag →</a>':r.status==='godkand'&&aktuellRutt?.id!=='bygguppdrag'?'<a href="#bygguppdrag">Starta under Bygguppdrag →</a>':'')+'</li>';
  }
  return h+'</ul></section>';
 }
@@ -88,6 +88,16 @@ function ritaTidslogg(d){
   +'<span class="dampad" role="status" id="hemTidStatus">'+(hemTidOsaker?'Förra posten kunde inte bekräftas. Kontrollera listan först.':'')+'</span></div></form></details>';
  return h+'</section>';
 }
+// Själva skrivningen, delad av formuläret på Hem och Zeus (63e-zeus.js). false: utfallet är okänt, och inget nytt
+// försök går innan ägaren har kontrollerat (hemBestallOsaker). Den som anropar håller spärren hemUpptagen 'bestall' tills
+// det egna formuläret är omritat, så att samma beställning inte kan skickas två gånger.
+async function bestallningSkicka(args){
+ try{
+  const {data,error}=await sb.rpc('zeus_bestallning_skapa',args);
+  if(error||!schemaCheck(UTV_V3.skapaSvar,data))throw new Error();
+  return true;
+ }catch{hemBestallOsaker=true;return false;}
+}
 async function hemBestall(){
  const meddela=t=>{const s=$('hemBestallStatus');if(s)s.textContent=t;};
  if(hemBestallOsaker||hemUpptagen.has('bestall'))return false;
@@ -101,8 +111,7 @@ async function hemBestall(){
  if(!confirm('Beställ "'+args.p_titel+'" med '+valda.length+' expertgranskningar? Rådets utvärdering kostar mot Zeus budget. Inget bygge startar.'))return false;
  hemUpptagen.add('bestall');meddela('Skickar…');
  try{
-  const {data,error}=await sb.rpc('zeus_bestallning_skapa',args);
-  if(error||!schemaCheck(UTV_V3.skapaSvar,data))throw new Error();
+  if(!await bestallningSkicka(args))throw new Error();
   toast('Beställningen är skapad. Rådet utvärderar.');
   if(aktuellRutt?.id==='cockpit'){
    const form=$('hemBestallForm'),nu=[...(form?.querySelectorAll?.('input[name="skill"]:checked')||[])].map(x=>x.value);
@@ -182,13 +191,13 @@ async function levGodkannande(id,status){
 document.addEventListener('click',e=>{
  const t=e.target.closest?.('[data-lev-atgard],[data-lev-godk],[data-hem-kontrollerat]');if(!t)return;
  if(t.dataset.levGodk)levGodkannande(t.dataset.id,t.dataset.levGodk);
- else if(t.dataset.levAtgard)utvAtgard(t.dataset.levAtgard,t.dataset.id,levData,vyBeslut,'beslutStatus');
- else if(t.dataset.hemKontrollerat==='bestall'){if(confirm('Har du kontrollerat förloppet? Ett nytt försök kan skapa en beställning till.')){hemBestallOsaker=false;if(aktuellRutt?.id==='cockpit')vyCockpit();else if(aktuellRutt?.id==='hem')vyHem();}}
+ else if(t.dataset.levAtgard)utvAtgard(t.dataset.levAtgard,t.dataset.id,levData,beslutLasOm,'beslutStatus');
+ else if(t.dataset.hemKontrollerat==='bestall'){if(confirm('Har du kontrollerat förloppet? Ett nytt försök kan skapa en beställning till.')){hemBestallOsaker=false;if(aktuellRutt?.id==='cockpit')vyCockpit();else if(aktuellRutt?.id==='hem')vyHem();else if(aktuellRutt?.id==='zeus-nu')znFormRita('[data-zn-expert]');}}
  else if(t.dataset.hemKontrollerat==='tid'){if(confirm('Har du kontrollerat om posten redan finns i tidsloggen?')){hemTidOsaker=false;vyHem();}}
 });
 document.addEventListener('submit',e=>{
  const f=e.target;if(!f)return;
  if(f.id==='hemBestallForm'){e.preventDefault();hemBestall();}
  else if(f.id==='hemTidForm'){e.preventDefault();hemLoggaTid();}
- else if(f.dataset?.levForm){e.preventDefault();utvFormular(f,levData,vyBeslut,'beslutStatus');}
+ else if(f.dataset?.levForm){e.preventDefault();utvFormular(f,levData,beslutLasOm,'beslutStatus');}
 });

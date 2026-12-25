@@ -185,7 +185,7 @@ const ORSAK = 'Fel modell för delen, byt till den stora.';
       alternativ: { vid_ja: 'Claude kör delen igen <b>nu</b>.', vid_nej: 'Delen står still.' }, atgard: { roll: 'agaren' } })] });
     await v.ctx.rita(P); await v.ctx.atgard('visa', knapp({ nyckel: 'agarbeslut:' + U(900) }));
     const hv = v.h();
-    assert(hv.includes('<a href="#beslut">Svara i beslutskön →</a>') && hv.includes('<b>Ja betyder:</b> Claude kör delen igen &lt;b&gt;nu&lt;/b&gt;.') && hv.includes('<b>Nej betyder:</b> Delen står still.'), 'väntande fråga: ja, nej och länk till kön');
+    assert(hv.includes('<a href="#idag">Svara på Idag →</a>') && hv.includes('<b>Ja betyder:</b> Claude kör delen igen &lt;b&gt;nu&lt;/b&gt;.') && hv.includes('<b>Nej betyder:</b> Delen står still.'), 'väntande fråga: ja, nej och länk till kön');
   }
   console.log('PASS tre punkter per steg; de åtta fälten och rådata bara bakom detaljer');
 
@@ -229,8 +229,8 @@ const ORSAK = 'Fel modell för delen, byt till den stora.';
   assert(!s.skriv().length, 'för lång instruktion stoppas');
   await s.ctx.formular(form('riktning', { instruktion: '  Bygg betalningen före formuläret  ' }));
   assert.deepEqual(s.rpc('zeus_riktning_korrigera'), [{ p_projekt: P, p_instruktion: 'Bygg betalningen före formuläret' }], 'rätt RPC och argument');
-  assert(s.fragor[0].includes('beslutskön') && s.fragor[0].includes('inget byggs på den nya riktningen före det'), 'bekräftelsen säger att inget byggs före ja');
-  assert(s.meddelande().includes('Ett nytt planförslag kommer i beslutskön') && s.rpc('zeus_projekt_tidslinje').length === 2, 'tidslinjen läses om efter lyckat anrop');
+  assert(s.fragor[0].includes('på Idag') && s.fragor[0].includes('inget byggs på den nya riktningen före det'), 'bekräftelsen säger att inget byggs före ja');
+  assert(s.meddelande().includes('Ett nytt planförslag kommer på Idag') && s.rpc('zeus_projekt_tidslinje').length === 2, 'tidslinjen läses om efter lyckat anrop');
   s = setup({ confirmSvar: false }); await s.ctx.rita(P);
   await s.ctx.formular(form('riktning', { instruktion: 'Bygg betalningen före formuläret' }));
   assert(s.fragor.length === 1 && !s.skriv().length, 'nej i bekräftelsen skickar inget');

@@ -12,6 +12,7 @@ const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastInd
   .replace(/^import \{ createClient \} from .*$/m, '');
 const START = Date.parse('2026-11-25T09:00:00Z'), MIN = 60000;
 
+const HASH = (r) => (['hem', 'karta', 'agenter', 'beslut', 'vantar', 'portfolj'].includes(r) ? '#gammal/' : '#') + r; // gömda vyer (2026-12-24)
 function setup({ rutt = 'cockpit', hidden = false, notis = false } = {}) {
   let nu = START, tid = 0;
   const timers = [], anrop = [], lyss = {}, auth = [];
@@ -52,7 +53,7 @@ function setup({ rutt = 'cockpit', hidden = false, notis = false } = {}) {
   const ta = (id) => { const i = timers.findIndex((x) => x.id === id); if (i >= 0) timers.splice(i, 1); };
   const ctx = {
     document, window: { addEventListener() {}, removeEventListener() {}, scrollY: 0, matchMedia: () => ({ matches: false, addEventListener() {} }) },
-    location: { hash: '#' + rutt, href: 'https://kb.test/v3/#' + rutt },
+    location: { hash: HASH(rutt), href: 'https://kb.test/v3/' + HASH(rutt) },
     localStorage: { getItem: (k) => (notis && k === 'zeus.v3.notiser' ? '1' : null), setItem() {}, removeItem() {} },
     Notification: notis ? Object.assign(function () {}, { permission: 'granted' }) : undefined,
     navigator: {}, setInterval: (f, ms) => satt(f, ms, true), setTimeout: (f, ms) => satt(f, ms, false), clearTimeout: ta, clearInterval: ta,
@@ -101,7 +102,8 @@ const sek = (ms) => Math.round(ms / 1000);
   // var 5:e minut: 2 läsningar till på 10 minuter, alltså 4 bakgrundsläsningar på Hem (notiskön 2 och kortet 2).
   // Menyns antal läses på alla flikar och ryms redan i 20 × första läsningen. Cockpit läser inte kortet, så N ändras inte.
   // 420: menyns antal är källans (zeus_agarlage, en läsning); de nio källorna läses fortfarande för projektsidornas räl.
-  const VANTAR_LAS = 10;
+  // 2026-12-25: svaren på driftfrågorna är den elfte källan. För Cockpit 20 × 37 + 2 + 2 × 11 = 764, inom taket nedan.
+  const VANTAR_LAS = 11;
   // 420: Cockpit läser källan zeus_agarlage en gång per läsning (36 källor): 20 × 36 + 2 + 2 × 10 = 742; taket höjs
   // med en källa per läsning till 760 (76 per minut), som fortfarande inte rymmer en extra omläsning (36).
   // 2026-12-25: Cockpit läser också zeus_projekt_drift (publicerad eller inte, 37 källor): 20 × 37 + 2 + 2 × 10 = 762;

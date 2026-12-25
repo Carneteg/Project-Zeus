@@ -26,7 +26,7 @@ STUB = b"""export function createClient(){
 }"""
 
 BREDDER = (390, 1280, 1440, 1920)
-HASHAR = ("#cockpit", "#vantar", "#ekonomi", "#zeus/installningar", "#under-huven")
+HASHAR = ("#cockpit", "#arenden", "#ekonomi", "#zeus/installningar", "#under-huven")
 
 
 @unittest.skipUnless(HAR_PLAYWRIGHT or KRAV, "Playwright saknas (sätt ZEUS_KRAV_WEBBLASARE=1 för att kräva testet)")
@@ -73,7 +73,7 @@ class ProjektRailOverlap(unittest.TestCase):
             page.route("**/*", self._svara)
             page.goto("https://kommandobryggan.test/v3/#idag", wait_until="domcontentloaded")
             page.wait_for_selector("#app:not([hidden])", timeout=15000)
-            for h in ("#under-huven", "#cockpit", "#portfolj", "#idag"):
+            for h in ("#under-huven", "#zeus-nu", "#projekt", "#idag"):
                 with self.subTest(bredd=bredd, h=h):
                     page.evaluate("window.scrollTo(0, 9999)")
                     page.locator(f'.topp a[href="{h}"]').last.evaluate("e => e.click()")

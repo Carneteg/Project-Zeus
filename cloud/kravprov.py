@@ -10,6 +10,7 @@ Annars (spärren av, 435 inte i drift, fel i uppslaget) gör molnet som förut.
 """
 import hashlib
 import json
+import os
 from urllib.parse import quote
 import re
 from pathlib import Path
@@ -155,7 +156,22 @@ def ogiltigt_prov(innehall):
     return None
 
 
-def skriv(client, kp, ids, familjer, sokvagar=None):
+MAX_REPOFILER = 400
+
+
+def repofiler(wt):
+    """Repots filer (relativa sökvägar) som skribenten får se, så att proven läser filer som finns."""
+    ut = []
+    for rot, mappar, filer in os.walk(wt):
+        mappar[:] = sorted(m for m in mappar if m not in ('.git', 'node_modules'))
+        rel = Path(rot).relative_to(wt)
+        ut += [(rel / f).as_posix() for f in sorted(filer)]
+    ut = sorted(f for f in ut if not f.startswith((KRAVDIR + '/', 'docs/zeus/orders/', 'docs/zeus/builds/'))
+                and f not in (pb.ORDERFIL, '.git') and '\n' not in f)
+    return ut[:MAX_REPOFILER]
+
+
+def skriv(client, kp, ids, familjer, sokvagar=None, filer_i_repot=()):
     """{sökväg: innehåll} för de saknade proven, skrivna av en modell i familjerna. Kastar ByggFel vid fel svar.
 
     Saknas eller underkänns något prov får skribenten ett nytt försök, bara för de proven och med skälet. Giltiga prov
@@ -170,6 +186,9 @@ def skriv(client, kp, ids, familjer, sokvagar=None):
             text += '\nDelens sökvägar (data): ' + json.dumps(sokvagar, ensure_ascii=False)
             text += '\nKrav i denna del: ' + ', '.join(kp['i_ordern'])
             text += '\nFör dessa krav får provet bara läsa filer som redan finns eller ryms inom delens sökvägar.'
+            if filer_i_repot:
+                text += ('\nFiler som redan finns i repot (data, högst ' + str(MAX_REPOFILER) + '): ' + json.dumps(list(filer_i_repot), ensure_ascii=False)
+                         + '\nPröva kravet i de filer där det är byggt, även utanför delens sökvägar.')
         if brister:
             text += ('\n\n## Förra försöket underkändes\n' + '\n'.join(f'- {i}: {brister[i]}' for i in kvar)
                      + '\nSkriv bara om dessa prov.')
@@ -335,11 +354,17 @@ class Kravprov:
         self.skrivna = {}
         self.fore = {}
         self.fore_avtryck = {}
+        self.vantar = []  # krav utan prov för det gällande förslaget, som hör till en annan del
         self.olasta = [i for i in (kp.get('olasta') or []) if i in self.ids]
         self.kostnad_sek = 0.0
 
     def forbered(self, vaxel_factory, granskarfamiljer, byggleverantor, sokvagar=None):
-        ids = sorted(set(saknade(self.wt, self.kp)) | set(self.olasta))
+        # Ett prov skrivs först i den del där kravet prövas. Skrevs alla i del 1 låstes de till del 1:s filer och kunde
+        # aldrig bli gröna i den del som bygger kravet, och granskaren såg ett förslagsbyte som ändrade låsta prov
+        # (Pant del 1, 2026-12-25). Ett prov från ett ersatt förslag körs inte och kan inte stoppa en annan del.
+        saknas = set(saknade(self.wt, self.kp))
+        self.vantar = sorted(saknas - set(self.kp['i_ordern']) - set(self.olasta))
+        ids = sorted((saknas | set(self.olasta)) - set(self.vantar))
         if ids:
             try:
                 tillgangliga = list(granskarfamiljer()) if granskarfamiljer is not None else []
@@ -350,7 +375,7 @@ class Kravprov:
                 raise pb.ByggFel('kravprov: ingen familj skild från byggaren kan skriva proven')
             skribent = vaxel_factory(KLASS, PROMPT_VERSION)
             try:
-                self.skrivna = skriv(skribent, self.kp, ids, familjer, sokvagar)
+                self.skrivna = skriv(skribent, self.kp, ids, familjer, sokvagar, repofiler(self.wt))
             finally:
                 # 441: skribentens anrop räknas in i orderns kostnad (projektpr lägger till det).
                 self.kostnad_sek = round(float(getattr(skribent, 'total_sek', 0) or 0), 4)
@@ -359,9 +384,14 @@ class Kravprov:
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text(innehall, encoding='utf-8')
         self.fore_avtryck = avtryck(self.wt, self.ids)
-        self.fore = kor(self.wt, self.ids, self.sandbox, self.fore_avtryck,
-                        sokvagar=sokvagar, i_ordern=self.kp['i_ordern'])
+        self.fore = self._kor(sokvagar=sokvagar, i_ordern=self.kp['i_ordern'])
         return self
+
+    def _kor(self, **kw):
+        """Domen per krav. Ett krav vars prov väntar på sin del körs inte och räknas som inte uppfyllt."""
+        ut = kor(self.wt, [i for i in self.ids if i not in self.vantar], self.sandbox,
+                 {i: v for i, v in self.fore_avtryck.items() if i not in self.vantar}, **kw)
+        return {i: ut.get(i, False) for i in self.ids}
 
     def arbetsvagar(self):
         return list(self.skrivna)
@@ -390,7 +420,7 @@ class Kravprov:
         if avtryck(self.wt, self.ids) != self.fore_avtryck:
             return 'kravprov: låsta prov i tests/krav/ är ändrade; återställ dem, de får inte ändras.'
         try:
-            efter = kor(self.wt, self.ids, self.sandbox, self.fore_avtryck)
+            efter = self._kor()
         except pb.ByggFel as e:
             return str(e)
         return grind([i for i in self.kp['i_ordern'] if i not in self.olasta],
@@ -401,7 +431,7 @@ class Kravprov:
         lasta(entries, self.skrivna)
         if avtryck(self.wt, self.ids) != self.fore_avtryck:
             raise pb.ByggFel('kravprov: byggaren ändrade låsta prov i tests/krav/')
-        efter = kor(self.wt, self.ids, self.sandbox, self.fore_avtryck)
+        efter = self._kor()
         # 441: ett upplåst prov (olasta) stoppar inte ordern; utfallet står kvar i historiken.
         hinder = grind([i for i in self.kp['i_ordern'] if i not in self.olasta],
                        {i: v for i, v in self.fore.items() if i not in self.olasta},

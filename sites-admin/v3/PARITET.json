@@ -5,7 +5,7 @@
    "id": "oversikt.vad-vantar",
    "funktion": "Vad väntar på dig (beslut att ta)",
    "idag": "#overview",
-   "ny": "#beslut",
+   "ny": "#idag",
    "niva": "global",
    "skiva": 1,
    "status": "byggd"
@@ -14,7 +14,7 @@
    "id": "oversikt.vad-hander",
    "funktion": "Vad händer nu (pågående arbete)",
    "idag": "#overview",
-   "ny": "#hem",
+   "ny": "#zeus-nu",
    "niva": "global",
    "skiva": 1,
    "status": "byggd"
@@ -23,7 +23,7 @@
    "id": "oversikt.tre-siffror",
    "funktion": "Tre siffror: kostnad, budget, netto",
    "idag": "#overview",
-   "ny": "#hem",
+   "ny": "#ekonomi",
    "niva": "global",
    "skiva": 1,
    "status": "byggd"
@@ -41,7 +41,7 @@
    "id": "oversikt.kraver-atgard",
    "funktion": "Kräver åtgärd",
    "idag": "#overview",
-   "ny": "#beslut",
+   "ny": "#idag",
    "niva": "global",
    "skiva": 1,
    "status": "byggd"
@@ -59,7 +59,7 @@
    "id": "oversikt.bestallning-till-leverans",
    "funktion": "Beställning till leverans (förlopp)",
    "idag": "#overview",
-   "ny": "#hem",
+   "ny": "#bygguppdrag",
    "niva": "global",
    "skiva": 1,
    "status": "byggd"
@@ -77,16 +77,17 @@
    "id": "oversikt.tidslogg",
    "funktion": "Tidslogg (zeus_tidslogg)",
    "idag": "#overview",
-   "ny": "#hem",
+   "ny": "#cockpit",
    "niva": "global",
    "skiva": 1,
-   "status": "byggd"
+   "status": "struken",
+   "motivering": "Tobias 2026-12-24: Hem tas bort. Tidsloggen följer inte med; #cockpit och projektets logg visar händelserna."
   },
   {
    "id": "hem.bestall",
    "funktion": "Beställ: Vad ska Zeus leverera? (zeus_bestallning_skapa)",
    "idag": "#overview",
-   "ny": "#hem",
+   "ny": "#zeus-nu",
    "niva": "global",
    "skiva": 1,
    "status": "byggd"
@@ -131,7 +132,7 @@
    "id": "uppdrag.bestallningar",
    "funktion": "Beställningar och bygg-godkännande",
    "idag": "#tasks",
-   "ny": "#beslut",
+   "ny": "#bygguppdrag",
    "niva": "global",
    "skiva": 1,
    "status": "byggd"
@@ -140,7 +141,7 @@
    "id": "uppdrag.eskaleringar",
    "funktion": "Eskaleringar (zeus_eskalering_svara)",
    "idag": "#tasks",
-   "ny": "#beslut",
+   "ny": "#idag",
    "niva": "global",
    "skiva": 1,
    "status": "byggd"
@@ -195,8 +196,8 @@
    "id": "ideer.uppladdning",
    "funktion": "Idéuppladdning (zeus_ide_underlag_skicka, lagring zeus-ideunderlag)",
    "idag": "#ideas",
-   "ny": "#hem",
-   "niva": "global",
+   "ny": "#ideer",
+   "niva": "projekt",
    "skiva": 1,
    "status": "byggd"
   },
@@ -204,8 +205,8 @@
    "id": "ideer.manuellt",
    "funktion": "Fyll i själv: manuellt idékort (zeus_ide_skapa)",
    "idag": "#ideas",
-   "ny": "#hem",
-   "niva": "global",
+   "ny": "#ideer",
+   "niva": "projekt",
    "skiva": 1,
    "status": "byggd"
   },
@@ -258,7 +259,7 @@
    "id": "ideer.godkann",
    "funktion": "Godkänn version (zeus_ide_godkann_kriterier, zeus_ide_besluta)",
    "idag": "#ideas",
-   "ny": "#beslut",
+   "ny": "#idag",
    "niva": "global",
    "skiva": 1,
    "status": "byggd"
@@ -276,7 +277,7 @@
    "id": "ideer.avsla",
    "funktion": "Avslå idé",
    "idag": "#ideas",
-   "ny": "#beslut",
+   "ny": "#idag",
    "niva": "global",
    "skiva": 1,
    "status": "byggd"
@@ -366,8 +367,8 @@
    "id": "projekt.portfoljtabell",
    "funktion": "Portföljtabell",
    "idag": "#projects",
-   "ny": "#portfolj",
-   "niva": "projekt",
+   "ny": "#ekonomi",
+   "niva": "global",
    "skiva": 3,
    "status": "byggd"
   },
@@ -375,8 +376,8 @@
    "id": "projekt.kort",
    "funktion": "Projektkort på Hem",
    "idag": "#projects",
-   "ny": "#hem",
-   "niva": "global",
+   "ny": "#projekt",
+   "niva": "projekt",
    "skiva": 1,
    "status": "byggd"
   },
@@ -528,7 +529,7 @@
    "id": "projekt.board",
    "funktion": "Projektbeslut och styrelseärenden (board_requests, board_ledger, board_projects)",
    "idag": "#projects",
-   "ny": "#beslut",
+   "ny": "#idag",
    "niva": "global",
    "skiva": 1,
    "status": "byggd"
@@ -537,8 +538,8 @@
    "id": "byggkarta.vy",
    "funktion": "Byggkarta i fyra lägen",
    "idag": "#byggkarta",
-   "ny": "#byggkarta",
-   "niva": "projekt",
+   "ny": "#bygguppdrag",
+   "niva": "global",
    "skiva": 3,
    "status": "byggd"
   },
@@ -609,7 +610,7 @@
    "id": "pengar.trappa",
    "funktion": "Netto mot milstolpe (board_ladder_status)",
    "idag": "#pengar",
-   "ny": "#hem",
+   "ny": "#ekonomi",
    "niva": "global",
    "skiva": 1,
    "status": "byggd"
@@ -717,7 +718,7 @@
    "id": "kor.godkannanden",
    "funktion": "Godkännanden för agenter (agent_approvals)",
    "idag": "#operations",
-   "ny": "#beslut",
+   "ny": "#idag",
    "niva": "global",
    "skiva": 1,
    "status": "byggd"
@@ -816,7 +817,7 @@
    "id": "zeus.agarbeslut",
    "funktion": "Zeus ägarbeslut i kön (zeus_agarbeslut_svara)",
    "idag": "#overview",
-   "ny": "#beslut",
+   "ny": "#idag",
    "niva": "global",
    "skiva": 1,
    "status": "byggd"
@@ -825,15 +826,16 @@
    "id": "flow.sa-funkar",
    "funktion": "Så funkar Zeus",
    "idag": "#flow",
-   "ny": "#zeus/sa-funkar",
-   "niva": "zeus",
+   "ny": "#zeus-nu",
+   "niva": "global",
    "skiva": 2,
-   "status": "byggd"
+   "status": "struken",
+   "motivering": "Tobias 2026-12-24, punkt 4: Så funkar Zeus göms i två veckor och raderas sedan."
   },
   {
    "id": "spec.tradar",
    "funktion": "Trådar och samtal per cell",
-   "idag": "",
+   "idag": null,
    "ny": "#projekt/arbetsrum",
    "niva": "projekt",
    "skiva": 5,
@@ -842,7 +844,7 @@
   {
    "id": "spec.versioner",
    "funktion": "Versioner per cell med återställ",
-   "idag": "",
+   "idag": null,
    "ny": "#projekt/underhuven",
    "niva": "projekt",
    "skiva": 6,
@@ -852,7 +854,7 @@
   {
    "id": "spec.export",
    "funktion": "Export av kod och data",
-   "idag": "",
+   "idag": null,
    "ny": "#projekt/underhuven",
    "niva": "projekt",
    "skiva": 6,
@@ -862,7 +864,7 @@
   {
    "id": "spec.initiativ",
    "funktion": "Initiativ, milstolpar och kill-kriterier",
-   "idag": "",
+   "idag": null,
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
@@ -871,7 +873,7 @@
   {
    "id": "spec.fasgrind",
    "funktion": "Fasgrind kopplad till bevis",
-   "idag": "",
+   "idag": null,
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
@@ -880,7 +882,7 @@
   {
    "id": "spec.handelselogg",
    "funktion": "Sammanhållen händelselogg",
-   "idag": "",
+   "idag": null,
    "ny": "#zeus",
    "niva": "zeus",
    "skiva": 1,
@@ -890,9 +892,9 @@
   {
    "id": "spec.notiser",
    "funktion": "Notiser för nya beslut",
-   "idag": "",
-   "ny": "#beslut",
-   "niva": "global",
+   "idag": null,
+   "ny": "#zeus/installningar",
+   "niva": "zeus",
    "skiva": 7,
    "status": "byggd",
    "motivering": "Paritet C etapp A: webbläsarens notis för nya beslut medan Kommandobryggan är öppen, slås på i Beslutskön. Push utan öppen sida kräver en ny nyckel och är inte byggt."
@@ -901,7 +903,7 @@
    "id": "global.vantar-pa-dig",
    "funktion": "Väntar på dig: allt som väntar på ägaren med antal överst och en rad per sak (vad, sedan när, vad han gör och länk) ur beslutskön, byggplaner i förslag, drift-ja, arbetsläget och ägarens ärenden",
    "idag": null,
-   "ny": "#vantar",
+   "ny": "#idag",
    "niva": "global",
    "skiva": 9,
    "status": "byggd",
@@ -910,18 +912,19 @@
   {
    "id": "spec.agent",
    "funktion": "Agent per cell: instruktioner och skills (MCP per cell flyttat till roadmapen)",
-   "idag": "",
-   "ny": "#projekt/agent",
+   "idag": null,
+   "ny": "#projekt/teknik",
    "niva": "projekt",
    "skiva": 8,
-   "status": "ej_byggd"
+   "status": "struken",
+   "motivering": "Tobias 2026-12-24, punkt 4: projektets Agent-flik tas bort. Vyn byggdes aldrig."
   },
   {
    "id": "spec.prognos",
    "funktion": "Prognos mot utfall",
-   "idag": "",
-   "ny": "#portfolj",
-   "niva": "projekt",
+   "idag": null,
+   "ny": "#ekonomi",
+   "niva": "global",
    "skiva": 8,
    "status": "byggd",
    "motivering": "Paritet C etapp B: kolumnen Mot prognos i Portföljen läser zeus_prognos_utfall (219): utfall mot prognos för försök med båda, testfall räknas inte. Fungerar när migration 219 är i drift; innan dess visas okänt."
@@ -929,9 +932,9 @@
   {
    "id": "spec.import",
    "funktion": "Import av befintligt projekt i karantän",
-   "idag": "",
-   "ny": "#portfolj",
-   "niva": "projekt",
+   "idag": null,
+   "ny": "#under-huven",
+   "niva": "global",
    "skiva": 8,
    "status": "struken",
    "motivering": "Flyttad till roadmapen (Tobias 2026-11-04: \"flytta MCP och import\"). Import av befintligt projekt i karantän är ett eget produktsteg med karantänrepo, licens- och hemlighetsskanning och godkännandeflöde, inte ett krav för att byta från gamla sidan. Steg 1 finns i projektmottagningen (#434)."
@@ -939,9 +942,9 @@
   {
    "id": "projekt.importera",
    "funktion": "Importera projekt: ägaren importerar ett befintligt repo (Mingle, Aurefold eller ett annat) med zeus_projekt_importera",
-   "idag": "",
-   "ny": "#portfolj",
-   "niva": "projekt",
+   "idag": null,
+   "ny": "#under-huven",
+   "niva": "global",
    "skiva": 8,
    "status": "byggd",
    "motivering": "Nytt i v3 (Tobias 2026-11-07). Kortet Importera projekt i Portföljen anropar 237:s zeus_projekt_importera med ägarens inloggning, efter en bekräftelse. Mingle och Aurefold har bara namn, repo och skyddade sökvägar (ett skydd) ur docs/projekt/import/ (build.mjs), med ett generiskt mandat och README.md som läs-först: sidan är statisk, så inget om projektens innehåll finns i den. Zeus skriver baslinjen ur repot. Ingen karantän: det är spec.import, som är struken."
@@ -949,7 +952,7 @@
   {
    "id": "spec.stripe",
    "funktion": "Stripe, intäkt, annonser och besök per cell",
-   "idag": "",
+   "idag": null,
    "ny": "#projekt/drift",
    "niva": "projekt",
    "skiva": 7,
@@ -959,7 +962,7 @@
   {
    "id": "spec.roadmap-zeus",
    "funktion": "Roadmap och audit för Zeus: byggt, pågår, väntar, planerat och om det fungerar",
-   "idag": "",
+   "idag": null,
    "ny": "#zeus/roadmap",
    "niva": "zeus",
    "skiva": 2,
@@ -968,7 +971,7 @@
   {
    "id": "spec.roadmap-projekt",
    "funktion": "Roadmap och audit per projekt: byggplanens delar, budget och senaste bygge",
-   "idag": "",
+   "idag": null,
    "ny": "#projekt/roadmap",
    "niva": "projekt",
    "skiva": 4,
@@ -977,8 +980,8 @@
   {
    "id": "spec.zeus-just-nu",
    "funktion": "Zeus just nu: ritningen över Zeus, läget och klickbara kort med Administrera och Säg till Claude",
-   "idag": "",
-   "ny": "#karta",
+   "idag": null,
+   "ny": "#zeus-nu",
    "niva": "global",
    "skiva": 5,
    "status": "byggd"
@@ -986,7 +989,7 @@
   {
    "id": "styr.tidslinje",
    "funktion": "Tidslinje: varje autonomt steg med observation, bedömning, alternativ, beslut, åtgärd, resultat, nästa steg och mandat (zeus_projekt_tidslinje)",
-   "idag": "",
+   "idag": null,
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
@@ -996,7 +999,7 @@
   {
    "id": "styr.riktning",
    "funktion": "Korrigera riktning: ägarens instruktion ger ett nytt planförslag i beslutskön (zeus_riktning_korrigera)",
-   "idag": "",
+   "idag": null,
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
@@ -1006,7 +1009,7 @@
   {
    "id": "styr.overstyr",
    "funktion": "Överstyr ett beslut: modell, godkänd tid och dela för nästa försök på en del (zeus_beslut_overstyr)",
-   "idag": "",
+   "idag": null,
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
@@ -1016,7 +1019,7 @@
   {
    "id": "styr.paus-checkpoint",
    "funktion": "Pausa efter pågående del och återuppta (zeus_projekt_pausa_checkpoint, zeus_projekt_ateruppta)",
-   "idag": "",
+   "idag": null,
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
@@ -1026,7 +1029,7 @@
   {
    "id": "styr.aterstall",
    "funktion": "Återställ kod, plan eller autonomi med förhandsvisning före bekräftelse (zeus_aterstall_forhandsvisa, zeus_aterstall)",
-   "idag": "",
+   "idag": null,
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
@@ -1036,7 +1039,7 @@
   {
    "id": "styr.mandat-tillagg",
    "funktion": "Lägg till mandat: ägaren ger projektet fler handlingar (publicera, organiskt, annonser, sälja) som ett mandattillägg (zeus_projektmandat_tillagg_lagg, 334)",
-   "idag": "",
+   "idag": null,
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
@@ -1046,7 +1049,7 @@
   {
    "id": "styr.matmal",
    "funktion": "Mål och mätkontrakt: ägaren sparar intäktsmodell, mått, mål och de sju mätpunkterna som mandatkontrollen kräver före Sälja (zeus_matmal_466, 466 K1)",
-   "idag": "",
+   "idag": null,
    "ny": "#projekt/styrning",
    "niva": "projekt",
    "skiva": 4,
@@ -1057,7 +1060,7 @@
    "id": "agenter.lista",
    "funktion": "Agenter: en ruta per AI-modell med puls när den arbetar, senast aktiv och dagens anrop och kostnad, dagens logg, och en sida per modell med vad den gjort i dag (zeus_vaxel_log; bara läsning)",
    "idag": null,
-   "ny": "#agenter",
+   "ny": "#zeus-nu",
    "niva": "global",
    "skiva": 9,
    "status": "byggd"
@@ -1093,7 +1096,7 @@
    "id": "omrade.roadmap-byggare",
    "funktion": "Områdesflik Roadmap och byggare: kort per byggare (Claude, Codex, Cursor, Zeus) från RESERVATIONER, roadmap Nu/Nästa/Senare, Behöver dig och Senaste",
    "idag": null,
-   "ny": "#roadmap-byggare",
+   "ny": "#bygguppdrag",
    "niva": "global",
    "skiva": 9,
    "status": "byggd",
@@ -1162,7 +1165,7 @@
    "id": "projekt.alla-projekt",
    "funktion": "Alla projekt: en ruta per aktivt projekt med stegstapel (6 delar) och antal beslut",
    "idag": null,
-   "ny": "#alla-projekt",
+   "ny": "#projekt",
    "niva": "projekt",
    "skiva": 9,
    "status": "byggd",
@@ -1172,7 +1175,7 @@
    "id": "beslut.bestall-funktion",
    "funktion": "Beställ funktion: formulär vad/varför/prioritet och lista med läge inkommen→levererad (zeus_funktion_bestall, #1153 K9)",
    "idag": null,
-   "ny": "#beslut",
+   "ny": "#bygguppdrag",
    "niva": "global",
    "skiva": 9,
    "status": "byggd",
@@ -1209,6 +1212,66 @@
    "motivering": "Ägarbeslut 2026-12-24 (Zeus-private #26), skissen Idag. Ersätter startsidan i tre delar från 2026-12-07. Felkö, drift och modeller finns under Under huven och Zeus."
   },
   {
+   "id": "enkel.projekt",
+   "funktion": "Projekt: steg, nästa steg och vem projektet väntar på, och pausade projekt med Återuppta",
+   "idag": null,
+   "ny": "#projekt",
+   "niva": "projekt",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Ägarbeslut 2026-12-24 (Zeus-private #26), skissen Projekt. Portföljens budget och import ligger kvar under Projektens teknik."
+  },
+  {
+   "id": "enkel.projektsida",
+   "funktion": "Projektsidan: steg, det som händer nu, det som kommer, det som är byggt, målet, gränserna och AI-kostnaden",
+   "idag": null,
+   "ny": "#projektsida",
+   "niva": "projekt",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Ägarbeslut 2026-12-24 (Zeus-private #26), skissen Projektsidan. Paus, ändring och nytt mål använder samma funktioner som tidigare."
+  },
+  {
+   "id": "enkel.projektunderlag",
+   "funktion": "Projektets underlag: team, projektläge, kedja, arbete och projektlogg",
+   "idag": null,
+   "ny": "#projekt/underlag",
+   "niva": "projekt",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Den tidigare projektsidan, flyttad till Projektets teknik när projektsidan byggdes om 2026-12-25."
+  },
+  {
+   "id": "enkel.zeus-diagram",
+   "funktion": "Zeus: cirkeldiagrammet med AI-modeller, Projekt och Roller, puls när något arbetar och detaljer om det valda",
+   "idag": null,
+   "ny": "#zeus-nu",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Ägarbeslut 2026-12-24 (Zeus-private #26), skissen Zeus. Den tidigare sidan med uppdrag, åtgärder och händelser ligger kvar under Bygge och granskning."
+  },
+  {
+   "id": "enkel.zeus-nasta",
+   "funktion": "Zeus: det som kommer härnäst, ur hälsans röda regler och backloggen",
+   "idag": null,
+   "ny": "#zeus-nu",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Ägarbeslut 2026-12-24 (Zeus-private #26), skissen Zeus. Hela planen ligger under Planer."
+  },
+  {
+   "id": "enkel.zeus-bestall",
+   "funktion": "Zeus: beställ eller fråga från ett enda fält",
+   "idag": null,
+   "ny": "#zeus-nu",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Ägarbeslut 2026-12-24 (Zeus-private #26), skissen Zeus. Samma vägar och kontroller som Fråga Zeus och beställningen på Hem."
+  },
+  {
    "id": "fas23.teknik",
    "funktion": "Under huven: nio områden med sök, som leder till alla tekniska vyer (ersätter Teknik)",
    "idag": null,
@@ -1237,6 +1300,24 @@
    "skiva": 9,
    "status": "byggd",
    "motivering": "Nytt krav (Tobias 2026-12-08): samtal med Zeus och förhandsvisning (Förslaget med skillnad, Mockup, Beslut, Vem gör vad). Genväg från projektets Översikt, ingen tredje flik."
+  },
+  {
+   "id": "planer.hela-planen",
+   "funktion": "Hela planen: allt som är byggt, pågår, väntar och är planerat, i Zeus och i projekten",
+   "idag": null,
+   "ny": "#planer",
+   "niva": "global",
+   "skiva": 7,
+   "status": "byggd"
+  },
+  {
+   "id": "arenden.insyn",
+   "funktion": "Ärenden: det Zeus och assistenterna hanterar utan ägaren, och vilka källor som gick att läsa",
+   "idag": null,
+   "ny": "#arenden",
+   "niva": "global",
+   "skiva": 7,
+   "status": "byggd"
   }
  ]
 }
