@@ -11,6 +11,6 @@
   "beroenden": "Inga migrationer i steg 1 till 6.",
   "kraver_tobias": "Nej för steg 1 till 6 (beslutet är infört). Ja och Nej på databasändringar (steg 7) kräver en ändrad driftregel.",
   "gren": "claude/forenklad-brygga-steg2",
-  "pr": 1780,
-  "lage": "Steg 1 i #1780. Steg 2 (toppmeny och Under huven) är byggt och ska granskas."
+  "pr": 1781,
+  "lage": "Steg 1 mergat i #1780. Steg 2 (toppmeny och Under huven) i #1781."
 }
