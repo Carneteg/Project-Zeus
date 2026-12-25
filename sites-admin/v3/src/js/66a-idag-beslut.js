@@ -60,7 +60,7 @@ function idagKort(r,d=idagData){
  if(ko&&ko.kalla==='godkannande')return {plats:projekt,fraga:ktStada(ko.rubrik)||ko.rubrik,varfor:beslutSammanfattning(ktStada(ko.beskrivning)).kort,ja:'Agenten får göra det här.',nej:'Agenten får inte göra det.',detaljId:koId,
   hinder:()=>UUID_RE.test(koId)?'':'Frågan saknar ett giltigt id. Inget svar skickades.',skicka:async svar=>await levGodkSkicka(koId,svar==='ja'?'approved':'rejected')?'':IDAG_EJ_SPARAT,kvitto:svar=>svar==='ja'?'Godkänt.':'Avslaget.'};
  const best=ko&&ko.kalla==='bestallning'?d?.lev?.bestallning?.data?.find(x=>x.bestallning_id===koId):null;
- if(best)return {plats:projekt,fraga:'Ska Zeus bygga ”'+(best.titel||'beställningen')+'”?',varfor:'Bygget startar först när du har godkänt exakt den här versionen och satt en budget.',form:levBeslutKropp(ko)
+ if(best)return {plats:projekt,fraga:'Ska Zeus bygga ”'+(best.titel||'beställningen')+'”?',varfor:'Bygget startar först när du har godkänt exakt den här versionen och satt en budget.',version:(best.bedomning_id||'')+'|'+(best.sha||'')+'|'+(best.ronder??''),form:levBeslutKropp(ko)
   // Samma formulär som under Bygguppdrag, med Ja och Nej i vardagsord. Versionens kontrollsumma döljs (13-toppmeny.css).
   .replace('Godkänn exakt version','Ja, godkänn och sätt en budget').replace('Ändra och starta ny granskningsrond','Be om en ändring').replace('Stoppa beställningen','Nej, stoppa beställningen')};
  const e=ko&&ko.kalla==='eskalering'?d?.lev?.eskalering?.data?.find(x=>x.eskalering_id===koId):null;
@@ -93,7 +93,7 @@ function idagKortHtml(r,inteNu=idagInteNuLas()){
   +(k.detaljId?knapp('detaljer','Alla detaljer','idag-tyst'):'')+'</div></details>':'';
  return topp+(k.varfor?'<p class="idag-varfor">'+esc(k.varfor)+'</p>':'')
   +'<div class="idag-betyder">'+rad('ja','Ja',k.ja)+rad('nej','Nej',k.nej)+rad('rad','Råd',k.rad)+'</div>'
-  +(k.form?'<div class="idag-form">'+k.form+'</div>':'')
+  +(k.form?'<div class="idag-form" data-idag-version="'+esc(k.version||'')+'">'+k.form+'</div>':'')
   +(k.gor?'<p class="idag-varfor">'+esc(k.gor)+'</p>':'')
   +(k.skicka&&k.jaStopp?'<p class="idag-varfor" id="idagStopp-'+id+'">'+esc(k.jaStopp)+'</p>':'')
   +(fel?'<p class="idag-fel" role="alert">'+esc(fel)+'</p>':'')
@@ -101,10 +101,12 @@ function idagKortHtml(r,inteNu=idagInteNuLas()){
   +(k.rapportId?knapp('rapport','Läs rapporten','idag-tyst'):'')+(k.skicka?'':extern)+knapp('intenu','Inte nu','idag-tyst')+(k.skicka?extern:'')+'</div>'+mer+'</article>';
 }
 // Frågor i kön som källan inte räknar som ägarens beslut (skyddade merger, tekniska frågor) eller inte har hunnit räkna.
-// De går att besvara på Idag, hopfällda under besluten, med samma kort och spärrar.
-const idagOvriga=b=>[...(b?.hanteras||[]),...(b?.beslut||[]).filter(r=>r.osaker)].filter(r=>/^ko-/.test(r.id));
+// De går att besvara på Idag under besluten, med samma kort och spärrar: de som Zeus sköter hopfällda, de oräknade öppet.
+const idagOvriga=b=>(b?.hanteras||[]).filter(r=>/^ko-/.test(r.id)),idagOraknade=b=>(b?.beslut||[]).filter(r=>r.osaker&&/^ko-/.test(r.id));
 const idagRad=id=>[...(idagData?.b?.beslut||[]),...idagOvriga(idagData?.b)].find(x=>x.id===id);
-const idagFormular=new Map(); // ifyllda formulär per beställning och version, så att de finns kvar efter Inte nu och Ångra
+// Ifyllda formulär per kort och version, så att de finns kvar efter Inte nu och Ångra. De kastas när frågan har lämnat kön
+// (vyIdag), och en ny version av beställningen börjar alltid tom.
+const idagFormular=new Map(),idagFormNyckel=f=>f.closest('[data-idag-kort]')?.dataset.idagKort+'|'+(f.closest('[data-idag-version]')?.dataset.idagVersion||'')+'|'+f.dataset.levForm;
 const idagPaSidan=()=>aktuellRutt?.id==='idag'&&!!idagData;
 // Skickar ett svar nu. true = sparat. Ett svar som redan är på väg skickas inte igen; samma löfte väntas in.
 function idagSkicka(id){

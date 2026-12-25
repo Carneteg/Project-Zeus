@@ -973,6 +973,27 @@ class ForenkladBryggaResor:
         self.assertTrue(p.locator('input[name="budget"]').is_visible(), 'formuläret är fortfarande utfällt')
         self.assertFalse(errors, errors)
 
+    def test_ny_version_av_en_bestallning_borjar_med_tomma_formular(self):
+        # En redan skickad begäran om ändring får inte ligga ifylld på nästa version.
+        p, errors = self._sida()
+        p.evaluate(self.BESTALLNING)
+        p.evaluate("location.hash='#idag'")
+        om = "for(const s of window.__lasSlingor)s.nasta=0;document.dispatchEvent(new Event('visibilitychange'))"
+        text = p.locator('form[data-lev-form="andra"] textarea')
+        for via_tom_ko in (True, False):
+            with self.subTest(via_tom_ko=via_tom_ko):
+                p.locator('summary:has-text("Be om en ändring")').click()
+                self.assertEqual(text.input_value(), '')
+                text.fill('Lägg till en sida om priser')
+                p.evaluate("()=>{document.activeElement.blur();for(const d of document.querySelectorAll('#vy details'))d.open=false;}")
+                if via_tom_ko:
+                    p.evaluate("()=>{window.__ko=window.__ckD.zeus_beslutsko;window.__ckD.zeus_beslutsko=[];" + om + "}")
+                    p.wait_for_function("!document.querySelector('[data-idag-kort]')")
+                p.evaluate("()=>{const D=window.__ckD,U=window.__ckU,n=window.__n=(window.__n||610)+1;D.zeus_beslutsko=window.__ko;Object.assign(D.zeus_bestallning_status[0],{bedomning_id:U(n),sha:'b'.repeat(61)+n,utlatande_version:n});" + om + "}")
+                p.wait_for_function("()=>document.querySelector('[data-lev-form=\"godkann\"]')?.dataset.sha.endsWith(window.__n)")
+                self.assertEqual(text.input_value(), '')
+        self.assertFalse(errors, errors)
+
     def test_fraga_som_inte_raknas_gar_att_besvara_fran_lanken_i_arenden(self):
         # Skyddade merger klassas som hanterade av källan. Svaret får inte bara finnas i den gömda Beslutskön.
         p, errors = self._sida()

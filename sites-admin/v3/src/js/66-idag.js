@@ -246,9 +246,9 @@ function idagRita(fokus){
  const {kalla,b,tak}=idagData,vy=$('vy'),n=kalla?alVantarAntal(kalla):null,rader=Array.isArray(b?.beslut)?b.beslut.filter(r=>!r.osaker):null;
  // Lådan ritas inte om, så fokus i den lämnas i fred.
  const el=document.activeElement,hade=el&&vy.contains?.(el)&&!el.closest?.('#mcLada')?el.dataset?.idagFokus||'':null,lank=el?.tagName==='A'?el.getAttribute('href'):null,val=el?.tagName==='TEXTAREA'?[el.selectionStart,el.selectionEnd]:null;
- const tillstand=vyTillstandTa(),inteNu=idagInteNuLas(),formNyckel=f=>f.dataset.levForm+'|'+f.dataset.id+'|'+(f.dataset.sha||'');
+ const tillstand=vyTillstandTa(),inteNu=idagInteNuLas();
  // Ett bygggodkännande besvaras i ett formulär på kortet. Det ifyllda formuläret flyttas med när sidan ritas om.
- for(const f of vy.querySelectorAll?.('form[data-lev-form]')||[])idagFormular.set(formNyckel(f),f);
+ for(const f of vy.querySelectorAll?.('form[data-lev-form]')||[])idagFormular.set(idagFormNyckel(f),f);
  $('vyRubrik').textContent=idagRubrik(n);
  let h='<div class="idag" data-idag><section class="idag-beslut" id="idagBeslut" aria-label="Beslut">';
  if(kalla?.reserv)h+='<p class="idag-not">Antalet är '+esc(AL_RESERV_TEXT)+'.</p>';
@@ -257,8 +257,9 @@ function idagRita(fokus){
  else{
   h+=rader.map(r=>idagKortHtml(r,inteNu)).join('');
   if(n!==null&&n>rader.length)h+='<p class="idag-not" role="status">'+esc(String(n-rader.length))+' av besluten kunde inte visas här. Öppna Ärenden nedan.</p>';
-  const ovriga=idagOvriga(b);
-  if(ovriga.length)h+='<details class="idag-ovriga" id="idagOvriga"><summary>'+(ovriga.length===1?'En fråga till som inte räknas':ovriga.length+' frågor till som inte räknas')+' som ditt beslut</summary><p class="idag-not">Zeus och assistenterna sköter dem. Du kan svara om du vill.</p>'+ovriga.map(r=>idagKortHtml(r,inteNu)).join('')+'</details>';
+  const ovriga=idagOvriga(b),oraknade=idagOraknade(b);
+  if(oraknade.length)h+='<p class="idag-not" role="status">'+(oraknade.length===1?'Frågan nedan':'Frågorna nedan')+' har inte räknats än.</p>'+oraknade.map(r=>idagKortHtml(r,inteNu)).join('');
+  if(ovriga.length)h+='<details class="idag-ovriga" id="idagOvriga"><summary data-idag-fokus="ovriga">'+(ovriga.length===1?'En fråga till som inte räknas':ovriga.length+' frågor till som inte räknas')+' som ditt beslut</summary><p class="idag-not">Zeus och assistenterna sköter dem. Du kan svara om du vill.</p>'+ovriga.map(r=>idagKortHtml(r,inteNu)).join('')+'</details>';
   if(b.fel?.length)h+='<p class="idag-not" role="status">En eller flera källor kunde inte läsas, så listan kan sakna något.</p>';
  }
  h+=fibFelHtml()+fibFragorHtml()+'<p class="idag-lankar" role="status" id="beslutStatus"></p><p class="idag-lankar"><a href="#arenden">Ärenden</a>'+farskSpan('idag')+'</p></section>'
@@ -266,7 +267,7 @@ function idagRita(fokus){
  // En öppen detaljlåda ligger bredvid och ritas inte om: rapporten ska gå att läsa klart.
  const yta=vy.querySelector?.('[data-idag]');
  if(yta&&vy.querySelector('#mcLada'))yta.outerHTML=h;else vy.innerHTML=h+mcLadaSkal();
- for(const f of vy.querySelectorAll?.('form[data-lev-form]')||[]){const gammal=idagFormular.get(formNyckel(f));if(gammal)f.replaceWith(gammal);}
+ for(const f of vy.querySelectorAll?.('form[data-lev-form]')||[]){const gammal=idagFormular.get(idagFormNyckel(f));if(gammal)f.replaceWith(gammal);}
  vyTillstandSatt(tillstand);
  if(el?.closest?.('form[data-lev-form]')&&vy.contains(el)){el.focus({preventScroll:true});return;}
  const nyckel=fokus||hade;
@@ -288,7 +289,12 @@ async function vyIdag(){
  if(!aktuell())return;
  beslutRader=ko;beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;
  fibData=fib;if(lev)levData=lev;
- if(Array.isArray(d?.ko?.data))pcNotisKo(ko);
+ if(Array.isArray(d?.ko?.data)){
+  pcNotisKo(ko);
+  const iKo=new Set(ko.map(r=>'ko-'+r.id));
+  for(const f of $('vy').querySelectorAll?.('form[data-lev-form]')||[])idagFormular.set(idagFormNyckel(f),f);
+  for(const k of idagFormular.keys())if(!iKo.has(k.split('|')[0]))idagFormular.delete(k);
+ }
  // Samma bild som Väntar på dig: källans antal och klassning, i reserven sidans räkning (märkt).
  const b=d?(kalla?.reserv?{...vantarBild(d,Date.now()),reserv:true}:vantarBild(d,Date.now(),kalla)):null;
  idagData={kalla,b,tak,fib,lev};
