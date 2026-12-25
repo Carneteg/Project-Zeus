@@ -48,6 +48,8 @@ inte innehålla tjänsterollens nyckel. Den är 32 slumpade byte som databasen s
 igen dess SHA-256. Nyckeln kan bara utlösa larmanropet. `ALTER ROLE … SET zeus.agarlarm_aktiv` nekas av Supabase,
 så inställningen sätts i cron-jobbet zeus-vakt-476:
 `set zeus.agarlarm_aktiv='ja'; select public.zeus_vakt_476()`. Stäng av genom att ta bort `set`-delen.
+Bara det jobbet ringer. Ett akutlarm mejlas därför vid nästa timsvep (minut 07), alltså inom en timme.
+Publicera alltid agarlarm med verify_jwt=false (supabase/config.toml); annars svarar Supabase 401 och larmet blir tyst.
 
 När ägarkortet redan har skapats kan OM fortfarande kvittera den utestående leveransen med
 zeus_om_kvitto_476 och exakt om_sedan_476. Det avslutar R6 utan att kvittera ägarens beslut.
