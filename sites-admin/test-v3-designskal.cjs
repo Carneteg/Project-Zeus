@@ -122,7 +122,7 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   assert.equal(api.parse('#unknown-route').rutt.id, 'idag');
   // Tre val i toppmenyn och Under huven för sig (skisserna Tobias godkände 2026-12-24).
   api.renderMenu(api.routes.find(r => r.id === 'idag'));
-  assert.deepEqual(links(element('meny').innerHTML), ['#idag', '#projekt', '#cockpit'], 'three primary choices');
+  assert.deepEqual(links(element('meny').innerHTML), ['#idag', '#projekt', '#zeus-nu'], 'three primary choices');
   assert(!('aria-current' in element('underHuven')), 'Under huven is not current on Idag');
   assert.equal(element('sekunderMeny').hidden, true, 'Idag is free from secondary navigation');
   api.renderMenu(api.routes.find(r => r.id === 'projekt'));

@@ -293,6 +293,12 @@ senaste händelserna. Bredvid står målet, vad Zeus aldrig får göra och måna
 projektet, skicka en ändring och skriva om målet. Den tidigare projektsidan ligger under Projektets teknik som
 Underlag, och Portföljen (`#portfolj`) nås från Projektens teknik under Under huven.
 
+Zeus (`#zeus-nu`) har ett cirkeldiagram med tre lägen: AI-modeller (när de senast användes, klara anrop och
+kostnad de senaste sju dagarna), Projekt (vilket steg de är i) och Roller (de som varit aktiva de senaste sju
+dagarna). Puls visas bara när något arbetar. Under diagrammet står det som kommer härnäst och ett fält för att
+beställa eller fråga. Skicka sänder inget förrän ägaren har valt vilket det är. Den tidigare sidan (`#cockpit`)
+heter Arbetsläget och ligger under Bygge och granskning.
+
 ## Omritning under nätväntan
 
 Kommandobryggans omritning bevarar även kort som öppnas eller stängs och observerad scroll under

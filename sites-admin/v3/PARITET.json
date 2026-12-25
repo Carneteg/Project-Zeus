@@ -1239,6 +1239,36 @@
    "motivering": "Den tidigare projektsidan, flyttad till Projektets teknik när projektsidan byggdes om 2026-12-25."
   },
   {
+   "id": "enkel.zeus-diagram",
+   "funktion": "Zeus: cirkeldiagrammet med AI-modeller, Projekt och Roller, puls när något arbetar och detaljer om det valda",
+   "idag": null,
+   "ny": "#zeus-nu",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Ägarbeslut 2026-12-24 (Zeus-private #26), skissen Zeus. Den tidigare sidan med uppdrag, åtgärder och händelser ligger kvar under Bygge och granskning."
+  },
+  {
+   "id": "enkel.zeus-nasta",
+   "funktion": "Zeus: det som kommer härnäst, ur hälsans röda regler och backloggen",
+   "idag": null,
+   "ny": "#zeus-nu",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Ägarbeslut 2026-12-24 (Zeus-private #26), skissen Zeus. Hela planen ligger under Planer."
+  },
+  {
+   "id": "enkel.zeus-bestall",
+   "funktion": "Zeus: beställ eller fråga från ett enda fält",
+   "idag": null,
+   "ny": "#zeus-nu",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Ägarbeslut 2026-12-24 (Zeus-private #26), skissen Zeus. Samma vägar och kontroller som Fråga Zeus och beställningen på Hem."
+  },
+  {
    "id": "fas23.teknik",
    "funktion": "Under huven: nio områden med sök, som leder till alla tekniska vyer (ersätter Teknik)",
    "idag": null,

@@ -6,9 +6,9 @@
 // Var varje rutt nås. meny: toppmenyn; idag: länk på Idag; projekt: länk på Projekt; sidfot: sidfoten;
 // huven:<område>: ett område under Under huven (66c-under-huven.js); projekt: ett projekts flikar.
 const IDAG_NAS={
- idag:'meny',projekt:'meny',cockpit:'meny','under-huven':'meny',
+ idag:'meny',projekt:'meny','zeus-nu':'meny','under-huven':'meny',
  vantar:'idag',beslut:'idag',ideer:'projekt',fraga:'sidfot',
- zeus:'huven:drift',vakter:'huven:prov','bygge-moln':'huven:bygge','granskning-pr':'huven:bygge','zeus/utveckling':'huven:bygge',
+ zeus:'huven:drift',vakter:'huven:prov','bygge-moln':'huven:bygge','granskning-pr':'huven:bygge','zeus/utveckling':'huven:bygge',cockpit:'huven:bygge',
  'zeus/roadmap':'huven:planer','zeus/vaxeln':'huven:modeller',agenter:'huven:modeller',ekonomi:'huven:kostnader',
  portfolj:'huven:projekt',kunder:'huven:projekt','company-map':'huven:projekt','zeus/installningar':'huven:installningar',
  arkiv:'huven:arkiv','zeus/kodhandelser':'huven:arkiv',
