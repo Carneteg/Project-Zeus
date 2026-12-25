@@ -36,7 +36,7 @@ function idagKort(r,d=idagData){
  if(r.kalla==='Drift-ja'){
   const nr=(/^drift-(\d+)$/.exec(r.id)||[])[1]||'',m=Object.hasOwn(IDAG_DRIFT,nr)?IDAG_DRIFT[nr]:null;
   return {plats:'Zeus',fraga:m?'Ändring '+nr+': '+m.fraga.replace(/^S/,'s'):'Ska ändring '+nr+' slås på i Zeus databas?',ja:'Ändringen slås på i Zeus databas.',nej:'Inget ändras.',
-   rad:m?.rad||'Be Claude förklara ändringen innan du svarar.',gor:'Kortet har inga knappar. Svara Claude i chatten: ”Ja till ändring '+nr+'” eller ”Nej till ändring '+nr+'”.',lankar:r.lankar.map(l=>({...l,text:'Visa på GitHub'}))};
+   rad:m?.rad||'Be Claude förklara ändringen innan du svarar.',gor:'Kortet har inga svarsknappar. Svara Claude i chatten: ”Ja till ändring '+nr+'” eller ”Nej till ändring '+nr+'”.',lankar:r.lankar.map(l=>({...l,text:'Visa på GitHub'}))};
  }
  if(ko&&ko.kalla==='agarbeslut'){
   const vid=beslutVid.get(koId)||{},k=beslutKlartext(ko,vid.rad),baslinje=beslutBaslinje.has(koId)&&!beslutRapportLast.has(koId);
