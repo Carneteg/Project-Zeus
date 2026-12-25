@@ -552,6 +552,39 @@ class ForenkladBryggaResor:
         self.assertIn('Ingen arbetar nu', p.locator('.zn-hub').inner_text())
         self.assertFalse(errors, errors)
 
+    def test_zeus_puls_foljer_lasningen_med_markoren_i_faltet(self):
+        p, errors = self._zeus()
+        p.fill('#znText', 'En påbörjad text')
+        p.evaluate("()=>{window.__ckD.zeus_vaxel_log.find(r=>r.status==='reserverad').status='klar'}")
+        p.evaluate(LAS_NU)
+        p.wait_for_function("!document.querySelector('.zn-nod.arbetar')")
+        self.assertEqual(p.evaluate("[document.activeElement.id,document.activeElement.value]"), ['znText', 'En påbörjad text'])
+        self.assertFalse(errors, errors)
+
+    def test_zeus_puls_stannar_nar_lasningen_stannat(self):
+        p, errors = self._zeus()
+        self.assertEqual(p.locator('.zn-nod.arbetar').count(), 1)
+        p.evaluate("()=>{window.__ckHang={zeus_vaxel_log:true};const f=Date.now;Date.now=()=>f()+61000}")
+        p.wait_for_function("!document.querySelector('.zn-nod.arbetar')")
+        self.assertIn('Vad som pågår nu är okänt', p.locator('.zn-info').inner_text())
+        self.assertIn('Okänt vem som arbetar', p.locator('.zn-hub').inner_text())
+        self.assertFalse(errors, errors)
+
+    def test_hem_bestallning_kan_inte_skickas_igen_under_omlasningen(self):
+        p, errors = self._kontext()
+        p.goto('https://kommandobryggan.test/v3/#hem')
+        p.wait_for_selector('#hemBestallForm', state='attached')
+        p.evaluate("()=>{window.confirm=()=>true;document.querySelector('#hemBestall details').open=true}")
+        p.fill('#hemBestallTitel', 'En tydlig leverans')
+        p.fill('#hemBestallFraga', 'Skapa en rapport med tydligt underlag')
+        p.check('#hemBestallForm input[name="skill"]')
+        p.evaluate("()=>{window.__ckHang={zeus_bestallning_status:true}}")
+        for _ in range(3):
+            p.click('#hemBestallForm button[type="submit"]')
+            p.wait_for_timeout(100)
+        self.assertEqual(len(self._rpc(p, 'zeus_bestallning_skapa')), 1)
+        self.assertFalse(errors, errors)
+
     def test_zeus_okanda_kallor_sags(self):
         p, errors = self._zeus(fore="()=>{window.__ckErrors={zeus_vaxel_log:'denied',zeus_rollhandelse:'denied'}}")
         self.assertIn('Vad modellerna gör är okänt', p.locator('.zn-info').inner_text())

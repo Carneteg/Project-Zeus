@@ -258,7 +258,8 @@ function omritaAktuell(){
 function omritaOmMojligt(){
  if(document.hidden||!aktuellRutt||!BYGGDA[aktuellRutt.id]||aktuellRutt.id==='fraga'||$('app').hidden)return;
  // Rita inte om medan ägaren skriver (kommentar i kön, nytt schema) eller har ett formulär uppfällt.
- if(['TEXTAREA','INPUT','SELECT'].includes(document.activeElement?.tagName))return;
+ // [data-las-om]: ett formulär som omritningen inte rör, så att det som visas bredvid det inte blir gammalt.
+ if(['TEXTAREA','INPUT','SELECT'].includes(document.activeElement?.tagName)&&!document.activeElement.closest?.('[data-las-om]'))return;
  if($('vy').querySelector?.('details[open] form'))return;
  return omritaAktuell();
 }

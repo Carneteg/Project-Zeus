@@ -2884,7 +2884,8 @@ function omritaAktuell(){
 function omritaOmMojligt(){
  if(document.hidden||!aktuellRutt||!BYGGDA[aktuellRutt.id]||aktuellRutt.id==='fraga'||$('app').hidden)return;
  // Rita inte om medan ägaren skriver (kommentar i kön, nytt schema) eller har ett formulär uppfällt.
- if(['TEXTAREA','INPUT','SELECT'].includes(document.activeElement?.tagName))return;
+ // [data-las-om]: ett formulär som omritningen inte rör, så att det som visas bredvid det inte blir gammalt.
+ if(['TEXTAREA','INPUT','SELECT'].includes(document.activeElement?.tagName)&&!document.activeElement.closest?.('[data-las-om]'))return;
  if($('vy').querySelector?.('details[open] form'))return;
  return omritaAktuell();
 }
@@ -3186,6 +3187,7 @@ function farskTick(nu=Date.now()){
   el.classList?.toggle?.('inaktuell',farskInaktuell(k,nu));
  }
  if(typeof ckArbetsTick==='function')ckArbetsTick();
+ if(typeof znTick==='function')znTick(nu);
  // Cockpiten: när datan är inaktuell stannar alla arbetspulser (klassen stänger av animationerna i 04).
  const skal=typeof document.getElementById==='function'?document.getElementById('ckSkal'):null;
  skal?.classList?.toggle?.('ck-inaktuell',farskInaktuell('cockpit',nu)||!!(typeof ckFel!=='undefined'&&ckFel));
@@ -12100,16 +12102,14 @@ function ritaTidslogg(d){
  return h+'</section>';
 }
 // Själva skrivningen, delad av formuläret på Hem och Zeus (63e-zeus.js). false: utfallet är okänt, och inget nytt
-// försök går innan ägaren har kontrollerat (hemBestallOsaker).
+// försök går innan ägaren har kontrollerat (hemBestallOsaker). Den som anropar håller spärren hemUpptagen 'bestall' tills
+// det egna formuläret är omritat, så att samma beställning inte kan skickas två gånger.
 async function bestallningSkicka(args){
- if(hemBestallOsaker||hemUpptagen.has('bestall'))return false;
- hemUpptagen.add('bestall');
  try{
   const {data,error}=await sb.rpc('zeus_bestallning_skapa',args);
   if(error||!schemaCheck(UTV_V3.skapaSvar,data))throw new Error();
   return true;
  }catch{hemBestallOsaker=true;return false;}
- finally{hemUpptagen.delete('bestall');}
 }
 async function hemBestall(){
  const meddela=t=>{const s=$('hemBestallStatus');if(s)s.textContent=t;};
@@ -12122,7 +12122,7 @@ async function hemBestall(){
  const args={p_titel:utkast.titel.trim(),p_fraga:utkast.fraga.trim(),p_skills:valda};
  if(valda.some(id=>!tillatna.has(id))||!utvGiltig(UTV_V3.skapaArgs,args)){meddela('Titel 3–200 tecken, text 10–4 000 tecken och 1–8 expertgranskningar. Inget skickades.');return false;}
  if(!confirm('Beställ "'+args.p_titel+'" med '+valda.length+' expertgranskningar? Rådets utvärdering kostar mot Zeus budget. Inget bygge startar.'))return false;
- meddela('Skickar…');
+ hemUpptagen.add('bestall');meddela('Skickar…');
  try{
   if(!await bestallningSkicka(args))throw new Error();
   toast('Beställningen är skapad. Rådet utvärderar.');
@@ -12135,6 +12135,7 @@ async function hemBestall(){
   else if(aktuellRutt?.id==='hem')await vyHem();
   return true;
  }catch{hemBestallOsaker=true;meddela('Beställningen kunde inte bekräftas. Kontrollera förloppet innan du försöker igen.');return false;}
+ finally{hemUpptagen.delete('bestall');}
 }
 async function hemLoggaTid(){
  const meddela=t=>{const s=$('hemTidStatus');if(s)s.textContent=t;};
@@ -16973,7 +16974,7 @@ function znModeller(d,nu=Date.now()){
   const kand=ZN_MODELLER.find(m=>m[0]===p.id),namn=kand?.[1]||p.lev[0]?.namn||p.id;
   const senast=p.rader.reduce((a,r)=>!a||Date.parse(r.created_at)>Date.parse(a.created_at)?r:a,null);
   // Arbetar: ett anrop som har startat nyss och inte är avslutat. Efter ett läsfel vet vi inte, och då rör sig inget.
-  const arbetar=!d.logg.fel&&p.rader.some(r=>r.status==='reserverad'&&nu-Date.parse(r.created_at)<LIVSSIGNAL_MAX_S*1000);
+  const arbetar=!d.logg.fel&&!d.gammal&&p.rader.some(r=>r.status==='reserverad'&&nu-Date.parse(r.created_at)<LIVSSIGNAL_MAX_S*1000);
   const avslutade=p.rader.filter(r=>r.status!=='reserverad'),belopp=r=>IDAG_KOSTNAD_KLAR.has(r.status)&&r.kostnad_sek!==null&&r.kostnad_sek!==''?Number(r.kostnad_sek):NaN;
   const kanda=avslutade.map(belopp).filter(Number.isFinite),okand=!d.logg.data;
   const minst=!!d.logg.data?.kapad;
@@ -16990,7 +16991,7 @@ function znModeller(d,nu=Date.now()){
 function znProjekt(d){
  return (d.projekt.data||[]).filter(p=>!arArkiverad(p)&&p.status!=='dödad'&&!pjZeusEgen(p)).map(p=>{
   const lr=lageRad(p.id,d.lage||null),steg=pjSteg(p,lr,d.drift.data),paus=p.status==='pausad',kant=lageKant(lr),dig=kant&&lageBehoverDig(lr);
-  const arbetar=!paus&&!!d.jobb?.projekt.has(p.id),still=kant&&lr.lage==='blockerad';
+  const arbetar=!paus&&!d.gammal&&!!d.jobb?.projekt.has(p.id),still=kant&&lr.lage==='blockerad';
   const lage=paus?'Pausad':arbetar?'Zeus arbetar nu':!kant?'Läget är okänt':dig?'Väntar på dig':still?'Står still':pjPublicerad(p.id,d.drift.data)?'Publicerad':lr.lage==='klar'?'Klar':'Väntar på Zeus';
   return {id:p.id,namn:pjNamn(p),steg,paus,arbetar,lage,varning:!paus&&!arbetar&&(dig||still),
    rader:[['Läge',lage],['Steg',steg<0?'Okänt':PJ_STEG[steg]],['Nästa steg',paus?'Inget så länge projektet är pausat':kant?pjKort(lr.nasta_steg)||'Inget':'Okänt'],
@@ -17023,7 +17024,7 @@ function znModellerHtml(d,lista){
  const n=lista.filter(m=>m.arbetar).length;
  const pos=lista.map((m,i)=>{const t=-Math.PI/2+2*Math.PI*i/lista.length;return [50+38*Math.cos(t),292+226*Math.sin(t)].map(v=>Math.round(v*10)/10);});
  return '<div class="zn-yta">'+znLinjer(640,lista.map((m,i)=>znLinje(500,310,pos[i][0]*10,pos[i][1],m.arbetar?'arbetar':m.anvand?'':'vilar',m.farg)))
-  +znHub('stor',d.logg.fel?'Okänt vem som arbetar':n?n+(n===1?' modell arbetar':' modeller arbetar'):'Ingen arbetar nu',n>0)
+  +znHub('stor',d.logg.fel||d.gammal?'Okänt vem som arbetar':n?n+(n===1?' modell arbetar':' modeller arbetar'):'Ingen arbetar nu',n>0)
   +lista.map((m,i)=>znKnapp('m',m,m.arbetar?'arbetar':'','left:'+pos[i][0]+'%;top:'+pos[i][1]+'px;--farg:'+m.farg)+'<span class="zn-cirkel" aria-hidden="true">'+esc(m.bokstav)+'</span>'+znText(m.namn,m.lage)+'</button>').join('')+'</div>';
 }
 function znProjektHtml(d,lista){
@@ -17077,7 +17078,7 @@ function znBild(d){
   not:d.roller.data.oklara?'<p role="status">'+d.roller.data.oklara+(d.roller.data.oklara===1?' händelse':' händelser')+' i loggen kunde inte tolkas och visas inte.</p>':''};
 }
 function znInfoHtml(b){
- return b.not+(b.val?'<h2>'+esc(b.val.namn)+'</h2><dl>'+b.val.rader.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'
+ return (znData?.gammal?'<p role="alert">Sidan har inte kunnat uppdateras sedan '+esc(psTid(new Date(znData.tid).toISOString()))+'. Vad som pågår nu är okänt.</p>':'')+b.not+(b.val?'<h2>'+esc(b.val.namn)+'</h2><dl>'+b.val.rader.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'
   +(b.pid?'<a href="#projektsida/'+esc(b.pid)+'">Öppna projektet</a>':''):'');
 }
 // Det som lagas först: hälsans röda regler, med samma ord och i samma ordning som på Idag. Sedan backloggens pågående och ej påbörjade.
@@ -17144,11 +17145,14 @@ async function znGor(vad){
   return;
  }
  if(vad!=='skicka'||hemBestallOsaker||hemUpptagen.has('bestall'))return;
+ if([...text].length<10){f.not='Skriv minst 10 tecken.';return znFormRita('#znText');}
  const tillatna=new Set(utvTillgangligaSkills(f.katalog?.data||[]).map(s=>s.id)),rad=text.split(/\n|(?<=[.!?]) /)[0].trim();
  const args={p_titel:[...(rad.length>=3?rad:text)].slice(0,200).join(''),p_fraga:text,p_skills:f.valda.filter(id=>tillatna.has(id))};
  if(!utvGiltig(UTV_V3.skapaArgs,args)){f.not='Välj en till åtta experter. Inget skickades.';return znFormRita('[data-zn-expert]');}
- f.lage='skickar';f.not='Skickar beställningen…';znFormRita();
- if(await bestallningSkicka(args)){f.lage='skriv';f.text='';f.valda=[];f.not='Beställningen är skickad. Följ den under <a href="#beslut">Beslut</a>.';znFormRita('#znText');}
+ hemUpptagen.add('bestall');f.lage='skickar';f.not='Skickar beställningen…';znFormRita();
+ let skapad=false;
+ try{skapad=await bestallningSkicka(args);}finally{hemUpptagen.delete('bestall');}
+ if(skapad){f.lage='skriv';f.text='';f.valda=[];f.not='Beställningen är skickad. Följ den under <a href="#beslut">Beslut</a>.';znFormRita('#znText');}
  else{f.lage='bestall';f.not='Beställningen kunde inte bekräftas.';znFormRita('[data-hem-kontrollerat]');}
 }
 
@@ -17166,7 +17170,7 @@ function znRita(helt=false){
  const ny=helt||!$('znKarta');
  if(ny)vy.innerHTML='<div class="zn"><div class="zn-byt" role="group" aria-label="Visa i diagrammet">'+ZN_VYER.map(([id,namn])=>'<button type="button" data-zn-vy="'+id+'">'+namn+'</button>').join('')+'</div>'
   +'<div class="zn-tva"><div class="zn-karta" id="znKarta"></div><aside class="zn-info" id="znInfo" aria-live="polite"></aside></div>'
-  +'<section class="zn-nasta" id="znNasta" aria-label="Kommer härnäst för Zeus"></section><div class="zn-form" id="znForm">'+znFormHtml()+'</div></div>';
+  +'<section class="zn-nasta" id="znNasta" aria-label="Kommer härnäst för Zeus"></section><div class="zn-form" id="znForm" data-las-om>'+znFormHtml()+'</div></div>';
  for(const k of vy.querySelectorAll?.('[data-zn-vy]')||[])k.setAttribute('aria-pressed',String(k.dataset.znVy===znVy));
  znSkriv('znKarta',b.karta);znSkriv('znInfo',znInfoHtml(b));znSkriv('znNasta',znNastaHtml(znData));
  if(ny)znRulla();
@@ -17185,8 +17189,14 @@ async function vyZeusNu(){
  if(!aktuell())return;
  // Anropen är grunden för pulsen: vid läsfel visas de senast lästa siffrorna med sin tid, utan rörelse.
  const l=logg.fel&&znData?.logg.data?{fel:logg.fel,data:znData.logg.data,tid:znData.logg.tid}:{...logg,tid:Date.now()};
- znData={logg:l,lev,projekt,lage,drift,roller,jobb,kalla,plan};
+ znData={logg:l,lev,projekt,lage,drift,roller,jobb,kalla,plan,tid:Date.now(),gammal:false};
+ farskStampla('zeus-nu');
  znRita();
+}
+// Klockan (36): när läsningen har stannat vet vi inte vad som pågår, och då stannar pulsen.
+function znTick(nu){
+ if(!znData||znData.gammal||aktuellRutt?.id!=='zeus-nu'||!$('znKarta')||!farskInaktuell('zeus-nu',nu))return;
+ znData.gammal=true;znRita();
 }
 document.addEventListener('click',e=>{
  const t=e.target?.closest?.('[data-zn-vy],[data-zn-nod],[data-zn-gor]');if(!t)return;

@@ -89,16 +89,14 @@ function ritaTidslogg(d){
  return h+'</section>';
 }
 // Själva skrivningen, delad av formuläret på Hem och Zeus (63e-zeus.js). false: utfallet är okänt, och inget nytt
-// försök går innan ägaren har kontrollerat (hemBestallOsaker).
+// försök går innan ägaren har kontrollerat (hemBestallOsaker). Den som anropar håller spärren hemUpptagen 'bestall' tills
+// det egna formuläret är omritat, så att samma beställning inte kan skickas två gånger.
 async function bestallningSkicka(args){
- if(hemBestallOsaker||hemUpptagen.has('bestall'))return false;
- hemUpptagen.add('bestall');
  try{
   const {data,error}=await sb.rpc('zeus_bestallning_skapa',args);
   if(error||!schemaCheck(UTV_V3.skapaSvar,data))throw new Error();
   return true;
  }catch{hemBestallOsaker=true;return false;}
- finally{hemUpptagen.delete('bestall');}
 }
 async function hemBestall(){
  const meddela=t=>{const s=$('hemBestallStatus');if(s)s.textContent=t;};
@@ -111,7 +109,7 @@ async function hemBestall(){
  const args={p_titel:utkast.titel.trim(),p_fraga:utkast.fraga.trim(),p_skills:valda};
  if(valda.some(id=>!tillatna.has(id))||!utvGiltig(UTV_V3.skapaArgs,args)){meddela('Titel 3–200 tecken, text 10–4 000 tecken och 1–8 expertgranskningar. Inget skickades.');return false;}
  if(!confirm('Beställ "'+args.p_titel+'" med '+valda.length+' expertgranskningar? Rådets utvärdering kostar mot Zeus budget. Inget bygge startar.'))return false;
- meddela('Skickar…');
+ hemUpptagen.add('bestall');meddela('Skickar…');
  try{
   if(!await bestallningSkicka(args))throw new Error();
   toast('Beställningen är skapad. Rådet utvärderar.');
@@ -124,6 +122,7 @@ async function hemBestall(){
   else if(aktuellRutt?.id==='hem')await vyHem();
   return true;
  }catch{hemBestallOsaker=true;meddela('Beställningen kunde inte bekräftas. Kontrollera förloppet innan du försöker igen.');return false;}
+ finally{hemUpptagen.delete('bestall');}
 }
 async function hemLoggaTid(){
  const meddela=t=>{const s=$('hemTidStatus');if(s)s.textContent=t;};
