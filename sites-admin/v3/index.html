@@ -16557,10 +16557,10 @@ async function psLas(pid){
   lasProjektLage(),
   las(()=>apLasBeslut(pid)),
   prOvLasArbete(pid),
-  las(()=>psRader(sb.from('zeus_produktforslag').select('id,project_id,version,status,skapad_at').eq('project_id',pid).order('version',{ascending:false}).limit(1),mitt)),
+  las(()=>psRader(sb.from('zeus_produktforslag').select('id,project_id,version,status,krav,skapad_at,besvarad_at').eq('project_id',pid).order('version',{ascending:false}).limit(50),mitt)),
   las(()=>psRader(sb.from('zeus_malprofil').select('project_id,version,status,profil,gap,kalla,skapad_at').eq('project_id',pid).in('status',['gallande','ersatt']).order('version',{ascending:false}).limit(50),r=>mitt(r)&&!!r.profil&&typeof r.profil==='object'&&Array.isArray(r.gap))),
   las(()=>psRader(sb.from('zeus_byggplaner').select('id,project_id,version,status,delar,created_at').eq('project_id',pid).in('status',['forslag','godkand','klar']).order('version',{ascending:false}).limit(40),r=>mitt(r)&&Array.isArray(r.delar))),
-  las(()=>psRader(sb.from('zeus_byggorder').select('id,plan_id,project_id,del_nr,titel,status,uppdaterad_at').eq('project_id',pid).eq('status','godkand').order('uppdaterad_at',{ascending:false}).limit(100),mitt)),
+  las(()=>psRader(sb.from('zeus_byggorder').select('id,plan_id,project_id,del_nr,titel,status,klart_nar,created_at,uppdaterad_at').eq('project_id',pid).eq('status','godkand').order('uppdaterad_at',{ascending:false}).limit(100),mitt)),
   pjLasDrift(),
   las(()=>lasVy('zeus_handelselogg',V3_SCHEMAS.handelse,q=>q.eq('project_id',pid).in('typ',['beslut','byggorder']).order('tid',{ascending:false}).limit(12))),
   las(()=>lasVy('zeus_cell_ekonomi',V3_SCHEMAS.cell,q=>q.eq('project_id',pid).limit(1))),
@@ -16605,6 +16605,21 @@ function psNuHtml(d,lr){
  if(lageBehoverDig(lr)&&lr.vantar_pa_dig.some(x=>x.kalla==='fraga'))t+='<a class="ps-lank" href="#projekt/'+esc(d.pid)+'/forslag">Svara på Zeus fråga</a>';
  return h(t);
 }
+const godkant=d=>d.forslag.data.find(f=>f.status==='godkand')||null;
+// Nästa steg när ingen plan finns, med databasens regler (433 och 505). En plan som följer det godkända förslaget kan
+// Zeus godkänna själv, så texten lovar ingen fråga om planen. Är alla krav byggda och har ägaren satt ett nytt mål efter
+// sitt senaste ja eller nej skriver Zeus ett nytt förslag först.
+function psUtanPlan(d,f,m){
+ const g=godkant(d),nytt=[['Nytt produktförslag','Du får frågan om förslaget innan Zeus planerar bygget.']];
+ if(pjZeusEgen(d.projekt.data))return [['Ny byggplan','Zeus skriver den när det finns något att bygga.']];
+ if(!g)return f?.status==='avslagen'?[['Inget nytt förslag','Du sa nej till produktförslaget. Zeus lägger inget nytt för projektet.']]:nytt;
+ const svarad=Math.max(...d.forslag.data.filter(x=>['godkand','avslagen'].includes(x.status)).map(x=>Date.parse(x.besvarad_at)||0));
+ const krav=(Array.isArray(g.krav)?g.krav:[]).map(k=>String(k?.text||'').trim().toLowerCase());
+ const byggda=d.byggt.data.filter(o=>Date.parse(o.created_at)>=Date.parse(g.besvarad_at)).flatMap(o=>Array.isArray(o.klart_nar)?o.klart_nar:[]).map(x=>String(x).toLowerCase());
+ const klart=krav.length>0&&krav.every(k=>k&&byggda.some(x=>x.includes(k)));
+ if(klart&&m?.kalla==='agare'&&Date.parse(m.skapad_at)>svarad)return nytt;
+ return [['Ny byggplan','Följer den förslaget du har godkänt bygger Zeus direkt. Annars får du frågan.']];
+}
 // Det som kommer: den godkända planens delar som inte är byggda, annars förslaget och planen som ägaren får svara på,
 // därefter stegen i ägarens egen målbeskrivning som ingen färdig plan har byggt. Importens automatiska steg visas inte.
 function psKommer(d){
@@ -16614,11 +16629,9 @@ function psKommer(d){
  else if(f?.status==='forslag')ut.push(['Du svarar på produktförslaget','Efter ditt ja skriver Zeus en byggplan. Följer den förslaget bygger Zeus direkt, annars får du frågan.']);
  else if(vantar)ut.push(['Du svarar på byggplanen','Inget byggs förrän du har godkänt den.']);
  else if(f?.status==='andring')ut.push(['Nytt förslag och byggplan','Du godkänner förslaget. Följer planen det bygger Zeus direkt, annars får du frågan.']);
- // 433: en plan som följer det godkända förslaget kan Zeus godkänna själv, så texten lovar ingen fråga om planen.
- // 505: är förslaget byggt och målet nyare än det kommer ett nytt förslag först.
- else if(f?.status==='godkand'&&!(Date.parse(m?.skapad_at)>Date.parse(f.skapad_at)&&d.planer.data.some(p=>p.status==='klar'&&Date.parse(p.created_at)>Date.parse(f.skapad_at))))
-  ut.push(['Ny byggplan','Följer den förslaget du har godkänt bygger Zeus direkt. Annars får du frågan.']);
- else ut.push(['Nytt produktförslag','Du får frågan om förslaget innan Zeus planerar bygget.']);
+ else ut.push(...psUtanPlan(d,f,m));
+ // Efter ägarens nej, utan ett äldre godkänt förslag, planerar Zeus inget mer. Då lovas inga steg heller.
+ if(f?.status==='avslagen'&&!plan&&!vantar&&!godkant(d))return ut;
  if(m?.kalla==='agare'){
   const klara=new Set(d.planer.data.filter(p=>p.status==='klar'&&Date.parse(p.created_at)>Date.parse(m.gap_sedan)).flatMap(p=>p.delar.map(x=>x.gap_steg)));
   for(const g of m.gap)if(!klara.has(g.nr))ut.push([(g.typ==='agare'?'Du: ':'')+pjKort(g.steg),g.utfall?'Klart när: '+pjSlut(pjKort(g.utfall)):'']);

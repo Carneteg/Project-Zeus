@@ -266,6 +266,25 @@ vm.runInContext(kod + ';this.prModellFranVantar=prModellFranVantar;this.prModell
   D.board_projects[0] = originalProjekt;
   D.lage[0] = originalLage;
 
+  // ---- Kommer härnäst: samma regler som databasen (433 och 505) för varje svar på produktförslaget ----
+  const dag = (n) => new Date(Date.UTC(2026, 11, n)).toISOString(), ok = (data) => ({ data });
+  const kommer = (forslag, { planer = [], byggt = [], mal = [], slug = 'exempel' } = {}) => Array.from(ctx.psKommer({ projekt: ok({ id: P1, slug }),
+    forslag: ok(forslag), planer: ok(planer), byggt: ok(byggt), mal: ok(mal) }), (r) => r[0]);
+  const fo = (version, status, besvarad) => ({ version, status, krav: [{ text: 'Kartan visas' }], skapad_at: dag(1), besvarad_at: besvarad ? dag(besvarad) : null });
+  const steg = [{ nr: 1, steg: 'Steg ett', typ: 'zeus', utfall: 'x' }], agarmal = (n, kalla = 'agare') => [{ kalla, skapad_at: dag(n), gap_sedan: dag(n), gap: steg }];
+  const klarOrder = [{ plan_id: 'a', del_nr: 1, klart_nar: ['Klart: kartan visas i mobil'], created_at: dag(6) }];
+  assert.deepEqual(kommer([]), ['Nytt produktförslag']);
+  assert.deepEqual(kommer([], { slug: 'project-zeus' }), ['Ny byggplan'], 'Zeus egen arbetsyta har inga produktförslag');
+  assert.deepEqual(kommer([fo(1, 'forslag')]), ['Du svarar på produktförslaget']);
+  assert.deepEqual(kommer([fo(1, 'andring', 5)]), ['Nytt förslag och byggplan']);
+  assert.deepEqual(kommer([fo(1, 'avslagen', 5)], { mal: agarmal(9) }), ['Inget nytt förslag'], 'efter ett nej lovas inget nytt');
+  assert.deepEqual(kommer([fo(2, 'avslagen', 5), fo(1, 'godkand', 3)]), ['Ny byggplan'], 'ett äldre godkänt förslag gäller');
+  assert.deepEqual(kommer([fo(1, 'godkand', 5)], { mal: agarmal(9) }), ['Ny byggplan', 'Steg ett'], 'nytt mål men kraven är inte byggda');
+  assert.deepEqual(kommer([fo(1, 'godkand', 5)], { byggt: klarOrder, mal: agarmal(9) }), ['Nytt produktförslag', 'Steg ett'], '505');
+  assert.deepEqual(kommer([fo(1, 'godkand', 5)], { byggt: klarOrder, mal: agarmal(4) }), ['Ny byggplan', 'Steg ett'], 'målet är äldre än svaret');
+  assert.deepEqual(kommer([fo(1, 'godkand', 5)], { byggt: klarOrder, mal: agarmal(9, 'agare_proceed') }), ['Ny byggplan'], 'målet är inte ägarens eget');
+  assert.deepEqual(kommer([fo(1, 'avslagen', 5)], { planer: [{ id: 'b', status: 'forslag', delar: [] }] }), ['Du svarar på byggplanen']);
+
   // ---- esc runt projektnamn (M3) ----
   const xss = ctx.prHuvudHtml({ name: 'A <b>X</b>' }, '#f00', null, null, null, 0);
   assert(xss.includes('A &lt;b&gt;X&lt;/b&gt;'), 'projektnamn escapas');
