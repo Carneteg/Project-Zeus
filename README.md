@@ -286,6 +286,12 @@ till dess; lämnas sidan skickas det direkt. Inte nu fäller ihop kortet till n�
 beslutet räknas fortfarande. Ändringar i databasen besvaras i chatten med Claude. Till höger står fel som
 lagas, månadens AI-kostnad och projekten. Ägaren beslutade detta 2026-12-24 (Zeus-private #26).
 
+Projekt visar varje aktivt projekt med steg, nästa steg och vem det väntar på, och pausade projekt med
+Återuppta. Projektsidan visar besluten först, sedan vad som händer nu, vad som kommer, vad som är byggt och de
+senaste händelserna. Bredvid står målet, vad Zeus aldrig får göra och månadens AI-kostnad. Där kan ägaren pausa
+projektet, skicka en ändring och skriva om målet. Den tidigare projektsidan ligger under Projektets teknik som
+Underlag, och Portföljen (`#portfolj`) nås från Projektens teknik under Under huven.
+
 ## Omritning under nätväntan
 
 Kommandobryggans omritning bevarar även kort som öppnas eller stängs och observerad scroll under

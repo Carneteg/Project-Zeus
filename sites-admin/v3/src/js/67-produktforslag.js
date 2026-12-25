@@ -218,7 +218,7 @@ function pfoAdress(){
 }
 async function vyProduktforslag(projekt){
  const vy=$('vy');
- if(!(typeof projekt==='string'&&PFO_UUID_RE.test(projekt))){vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a>.</div>';return;}
+ if(!(typeof projekt==='string'&&PFO_UUID_RE.test(projekt))){vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#projekt">Projekt</a>.</div>';return;}
  const gen=++pfoGen,d=await pfoLas(projekt);
  if(gen!==pfoGen||!pfoVisasFor(projekt))return;
  const adress=pfoAdress();

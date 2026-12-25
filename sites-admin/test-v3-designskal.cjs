@@ -113,7 +113,7 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   // Under huven (Tobias 2026-12-24): listan och områdenas sidor leder till de tekniska vyerna.
   for (const o of [null, ...api.huvenOmraden.map(o => o.id)]) for (const href of links(await api.huven(o))) reachable.add(href);
   await api.renderCockpit();
-  for (const href of ['#vantar', '#beslut']) reachable.add(href); // Idags länkar, prövade i test-v3-fas23.cjs
+  for (const href of ['#vantar', '#beslut', '#ideer']) reachable.add(href); // Idags och Projekts länkar, prövade i test-v3-fas23.cjs
   // Fas 2+3: ett projekts tekniska vyer listas på projektets Teknik-sida (fliken Teknik).
   const teknikSida = await api.projektTeknik(project);
   for (const href of links(teknikSida)) reachable.add(href);
@@ -122,12 +122,11 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   assert.equal(api.parse('#unknown-route').rutt.id, 'idag');
   // Tre val i toppmenyn och Under huven för sig (skisserna Tobias godkände 2026-12-24).
   api.renderMenu(api.routes.find(r => r.id === 'idag'));
-  assert.deepEqual(links(element('meny').innerHTML), ['#idag', '#portfolj', '#cockpit'], 'three primary choices');
+  assert.deepEqual(links(element('meny').innerHTML), ['#idag', '#projekt', '#cockpit'], 'three primary choices');
   assert(!('aria-current' in element('underHuven')), 'Under huven is not current on Idag');
   assert.equal(element('sekunderMeny').hidden, true, 'Idag is free from secondary navigation');
-  api.renderMenu(api.routes.find(r => r.id === 'portfolj'));
-  assert.equal(element('sekunderMeny').hidden, false, 'project tools appear in their context');
-  assert(links(element('sekunderMeny').innerHTML).includes('#ideer'), 'ideas remain reachable');
+  api.renderMenu(api.routes.find(r => r.id === 'projekt'));
+  assert.equal(element('sekunderMeny').hidden, true, 'Projekt is free from secondary navigation');
   api.renderMenu(api.routes.find(r => r.id === 'zeus'));
   assert.equal(element('underHuven')['aria-current'], 'true', 'technical views belong to Under huven');
 

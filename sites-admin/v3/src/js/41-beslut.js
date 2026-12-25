@@ -162,7 +162,8 @@ function ritaBeslut(){
 }
 // Ett svar kan ges i Beslut eller direkt på projektsidan: läs om den vy där det gavs.
 async function beslutLasOm(){
- if(aktuellRutt?.id==='projektsida'&&typeof vyProjektsida==='function')await vyProjektsida(valtProjekt,aktuellDetalj);else await vyBeslut();
+ if(aktuellRutt?.id==='projektsida'&&typeof vyProjektsida==='function')await vyProjektsida(valtProjekt,aktuellDetalj);
+ else if(aktuellRutt?.id==='projekt/underlag')await vyProjektUnderlag(valtProjekt);else await vyBeslut();
 }
 async function vyBeslut(){
  // Bara den senaste läsningen, och bara medan Beslutskön visas, får rita vyn eller ändra beslutsantalet (Qodo på #775).

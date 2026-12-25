@@ -41,7 +41,7 @@ t = tolkaHash('#projekt/' + id + '/styrning');
 assert.equal(t.rutt.id, 'projekt/styrning'); assert.equal(t.projekt, id);
 assert.equal(tolkaHash('#projekt/' + id + '/okand').rutt.id, 'idag');
 assert.equal(ruttHref(RUTTER.find((r) => r.id === 'projekt/drift'), id), '#projekt/' + id + '/drift');
-assert.equal(ruttHref(RUTTER.find((r) => r.id === 'projekt/drift'), null), '#portfolj');
+assert.equal(ruttHref(RUTTER.find((r) => r.id === 'projekt/drift'), null), '#projekt');
 
 // Byggd sida: samma klient och åtkomstkontroll som nuvarande sida, länken tillbaka till /v3/,
 // ingen hemlig nyckel och delad kod istället för kopior.

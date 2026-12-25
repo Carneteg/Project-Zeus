@@ -193,10 +193,10 @@ vm.runInContext(kod + ';this.prModellFranVantar=prModellFranVantar;this.prModell
   assert(/^Klar · sedan /.test(agerarKlar), 'klar visar lage+sedan, inte mål-påstående');
   assert(!/målet är nått|Inget mer just nu/.test(agerarKlar), 'klar överclaimar inte');
 
-  // ---- projektsida: 376 inte i drift (tabellen saknas) → Kunde inte läsas, sidan i övrigt hel ----
+  // ---- projektets underlag: 376 inte i drift (tabellen saknas) → Kunde inte läsas, sidan i övrigt hel ----
   fel.zeus_projekt_leveranskvitton = true;
-  ctx.aktuellRutt = ctx.RUTT.projektsida;
-  await ctx.BYGGDA.projektsida(P1);
+  ctx.aktuellRutt = ctx.RUTT['projekt/underlag'];
+  await ctx.BYGGDA['projekt/underlag'](P1);
   assert(el('vy').innerHTML.includes('pr-kedja') && el('vy').innerHTML.includes('Senaste verifierade resultat</dt><dd class="dampad">Kunde inte läsas.'), 'läsfel på kvittot fäller inte sidan');
   ctx.aktuellRutt = ctx.RUTT['alla-projekt'];
   await ctx.BYGGDA['alla-projekt']();
@@ -226,7 +226,7 @@ vm.runInContext(kod + ';this.prModellFranVantar=prModellFranVantar;this.prModell
   const minglesAntal = () => ctx.prModellNu().projekt.find((p) => p.id === P1).antal;
   await ctx.visaRutt('#vantar');
   assert.equal(minglesAntal(), null, 'Väntar på dig räknar inte råa 308-rader');
-  await ctx.visaRutt('#projektsida/'+P1);
+  await ctx.visaRutt('#projekt/'+P1+'/underlag');
   assert.equal(minglesAntal(), null, 'återkomst till projektet behåller okänt antal');
   const sida = el('vy').innerHTML;
   assert(sida.includes('Levererad PR #7') && !sida.includes('PR #8'), 'projektsidan visar klart kvitto, inte ofullständigt');
@@ -256,7 +256,7 @@ vm.runInContext(kod + ';this.prModellFranVantar=prModellFranVantar;this.prModell
   assert(!sida.includes('Teknikrad i gammal kö')&&!sida.includes('Oklassad rad i gammal kö'), 'teknisk och oklassad rad visas inte som ägaråtgärd i kedjan');
   assert(sida.includes('Ägarbesluten kunde inte klassas fullständigt.')&&sida.includes('href="#beslut">Öppna beslutskön'), 'oklassad rad ger okänd täckning och fungerande källväg');
   fel.zeus_agarbeslut = true;
-  await ctx.BYGGDA.projektsida(P1);
+  await ctx.BYGGDA['projekt/underlag'](P1);
   const olast = el('vy').innerHTML;
   assert(olast.includes('Ägarbesluten kunde inte klassas fullständigt.')&&!olast.includes('Inga klassade öppna ägarbeslut'), 'läsfel räknas aldrig som tom beslutskö');
   assert(!olast.includes('Teknikrad i gammal kö')&&!olast.includes('Oklassad rad i gammal kö'));
@@ -271,10 +271,10 @@ vm.runInContext(kod + ';this.prModellFranVantar=prModellFranVantar;this.prModell
   assert(xss.includes('A &lt;b&gt;X&lt;/b&gt;'), 'projektnamn escapas');
   assert(!xss.includes('<b>X</b>'), 'rå <b> i namn syns inte');
 
-  // ---- Raden under Projekt har bara Projekt och Idéer; projektsidan nås från projektet ----
+  // ---- Projekt har ingen egen rad; projektsidan nås från projektet ----
   ctx.valtProjekt = P1;
-  ctx.ritaMeny(ctx.RUTT.portfolj);
-  assert(!/Projektsida/.test(el('sekunderMeny').innerHTML) && el('sekunderMeny').innerHTML.includes('#ideer'));
+  ctx.ritaMeny(ctx.RUTT.projekt);
+  assert.equal(el('sekunderMeny').innerHTML, '');
 
   // ---- alla projekt ----
   ctx.aktuellRutt = ctx.RUTT['alla-projekt'];
