@@ -11,6 +11,6 @@
   "beroenden": "Inga migrationer.",
   "kraver_tobias": "Nej för bygget. Regeln för steg 7 beslutade Tobias 2026-12-25 (Ja, bygg knapparna); den skrivs in i AGARBESLUT i Zeus-private, som Tobias mergar.",
   "gren": "claude/databasandring-knappar",
-  "pr": 1785,
+  "pr": 1792,
   "lage": "Steg 1 mergat i #1780. Steg 2 (toppmeny och Under huven) i #1781. Steg 3 (Idag) i #1782. Steg 4 (Projekt och projektsidan) i #1783. Steg 5 (Zeus) i #1784. Steg 6 (gömda vyer, Bygguppdrag, Hela planen och Ärenden) i #1785. Steg 7 (Ja och Nej för databasändringar) i en egen PR på samma gren som ovan."
 }

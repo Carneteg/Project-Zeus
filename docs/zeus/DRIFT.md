@@ -21,6 +21,11 @@ okej att den inte väntar på mig". Workflow: `.github/workflows/zeus-drift-godk
 4. Ingen larmar om ett nytt ja: Claude läser svaren i `zeus_agarbeslut`. Efter ett ja för Claude in posten i `DRIFT_JA.json` med datum, citatet från kortet, frågans id och samma `sql_sha256`.
    Kontrollera först att raden i `zeus_agarbeslut` har `status` ja, `svar_av` och samma summa i `detaljer`.
 
+Tar Tobias tillbaka ett ja installeras ändringen inte och posten tas bort ur `DRIFT_JA.json` om den hunnit dit. Avsluta
+frågan som inaktuell med `zeus_agarbeslut_verkstall` innan nästa rapport. Gör likadant med en öppen fråga vars
+förklaring rättas, eftersom skriptet bara jämför SQL-filens summa. Installera inom 24 timmar från svaret, annars
+loggar 253:s DDL-vakt ett incidentärende.
+
 Skriptet svarar aldrig och installerar aldrig. Granskning, torrkörning, självtester och grindarna nedan är oförändrade.
 
 ## Körningen
