@@ -9,7 +9,7 @@ const UH_OMRADEN=[
  {id:'planer',namn:'Planer',text:'Allt som är byggt och planerat, och om det fungerar',vyer:['zeus/roadmap'],ord:'roadmap audit byggplan'},
  {id:'modeller',namn:'Modeller och nycklar',text:'Leverantörer, modellval, nycklar och priser',vyer:['zeus/vaxeln','agenter'],ord:'nyckel växeln agent api openai anthropic gemini'},
  {id:'kostnader',namn:'Kostnader',text:'Per projekt, modell och dag, samt månadens tak',vyer:['ekonomi'],ord:'kostnad ekonomi budget netto intäkt pengar'},
- {id:'projekt',namn:'Projektens teknik',text:'Filer, versioner, publicering, utskick och samtalslogg',vyer:['kunder','company-map'],projekt:true,ord:'produktförslag förslag arbetsrum styrning baslinje mandat kunder roller import'},
+ {id:'projekt',namn:'Projektens teknik',text:'Filer, versioner, publicering, utskick och samtalslogg',vyer:['portfolj','kunder','company-map'],projekt:true,ord:'produktförslag förslag arbetsrum styrning baslinje mandat kunder roller import'},
  {id:'installningar',namn:'Inställningar',text:'Alla inställningar och loggen över ändringar',vyer:['zeus/installningar'],ord:'inställning utseende tema mörkt ljust ändringslogg'},
  {id:'arkiv',namn:'Arkiv',text:'Avslutade projekt, avslagna idéer och kodhändelser',vyer:['arkiv','zeus/kodhandelser'],ord:'historik stoppade återuppta'}
 ];
@@ -52,8 +52,7 @@ async function vyUnderHuven(detalj=null){
    if(generation!==vyNummer||aktuellRutt?.id!=='under-huven')return;
    const lista=kalla&&!kalla.reserv&&Array.isArray(kalla.projekt)?kalla.projekt:null;
    projekt=(lista?'':'<p role="alert">Projekten kunde inte läsas här. De nås också via Projekt.</p>')
-    +(lista||[]).map(p=>uhRadHtml('#projekt/'+p.project_id+'/teknik',String(p.projekt||'Projekt med okänt namn').split(':')[0],'Arbetsrum, styrning, filer, versioner och publicering')).join('')
-    +uhRadHtml('#portfolj','Alla projekt','Budget, avräkning och import av projekt');
+    +(lista||[]).map(p=>uhRadHtml('#projekt/'+p.project_id+'/teknik',String(p.projekt||'Projekt med okänt namn').split(':')[0],'Arbetsrum, styrning, filer, versioner och publicering')).join('');
   }
   $('vy').innerHTML='<ul class="uh-lista">'+projekt+o.vyer.map(id=>uhRadHtml('#'+id,RUTT[id].etikett,RUTT[id].beskrivning)).join('')+'</ul>';
   return;
@@ -76,6 +75,8 @@ function tillbakaHtml(aktiv,detalj=null){
  if(!aktiv)return '';
  if(aktiv.id==='under-huven')return detalj?lank('#under-huven','← Under huven'):'';
  if(['vantar','beslut'].includes(aktiv.id))return lank('#idag','← Idag');
+ if(aktiv.id==='projektsida')return lank('#projekt','Alla projekt')+(detalj&&valtProjekt?'<span aria-hidden="true">/</span>'+lank('#projektsida/'+valtProjekt,'Projektet'):'');
+ if(aktiv.id==='ideer')return lank('#projekt','← Projekt');
  const o=menyOmrade(aktiv)==='under-huven'?uhOmradeForRutt(aktiv.id):null;
  if(!o)return '';
  return lank('#under-huven','← Under huven')+(uhDirekt(o)?'':'<span aria-hidden="true">/</span>'+lank(uhHref(o),o.namn));

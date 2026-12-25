@@ -45,6 +45,32 @@ IDAG_JS = r"""() => { const D=window.__ckD,U=window.__ckU,min=m=>new Date(Date.n
   zeus_eskalering_svara:a=>{klar(a.p_id);return {data:{eskalering_id:a.p_id,svar:a.p_svar,status:'utvardering'},error:null};}};
 }"""
 
+# Projekt och projektsidan (Tobias 2026-12-24): påhittade projekt med plan, mål, byggda delar och händelser. Körs efter IDAG_JS.
+PROJEKT_JS = r"""() => { const D=window.__ckD,U=window.__ckU,min=m=>new Date(Date.now()-m*60000).toISOString(),P=U(9);
+ const pr=(n,slug,name,status,phase)=>({id:U(n),slug,name,status,phase,thesis:'Kort idé.'});
+ D.board_projects=[pr(99,'project-zeus','Zeus','aktiv',null),pr(9,'exempel','Exempelprojektet','aktiv','Bygge'),pr(10,'andra','Andra projektet','aktiv','Analys'),pr(12,'tredje','Tredje projektet: en lång undertitel','pausad','Bygge'),pr(13,'gammalt','Avslutat projekt','dödad','Bygge')];
+ const lr=(n,station,lage,vem,nasta,varfor,x)=>({project_id:U(n),projekt:'p'+n,station,lage,vem,vantar_pa_dig:[],antal_vantar:0,nasta_steg:nasta,varfor,motsagelser:[],sedan:min(60),...x});
+ D.zeus_agarbeslut[0].beslutsklass='affar';
+ const svar=(m,svar,svar_av)=>D.zeus_agarbeslut.push({id:U(m),project_id:P,status:'verkstalld',svar,svar_av,kommentar:null,beslutsklass:'affar'});
+ svar(100,'ja','agare@example.se');svar(120,'nej','agare@example.se');svar(110,'ja','produktforslag_433: förslag 2');
+ window.__ckLage=[lr(9,'bygg','vantar_dig','tobias','Svara på frågan om testet',null,{antal_vantar:1,vantar_pa_dig:[{kalla:'agarbeslut',id:U(960),rubrik:'x',skapad_at:min(60)}]}),
+  lr(10,'baslinje','zeus_arbetar','zeus','Zeus skriver analysen',null),lr(12,'bygg','pausad','ingen','Återuppta projektet',null)];
+ D.zeus_projekt_drift=[{project_id:P,projekt:'x',projekt_status:'aktiv',url:'https://exempel.test',publicerad_at:'2026-12-01T10:00:00Z',mandat:[],budget_bygge_sek:0,forbrukat_bygge_sek:0,intakt_verifierad_sek:0,godkand_at:min(900)}];
+ D.zeus_malprofil=[{project_id:P,version:2,status:'gallande',kalla:'agare',skapad_at:min(300),
+  profil:{format:'kort_v1',malkund:'Personer som provar',karaktar:'En enkel tjänst. Den växer senare.',intaktsmodell:{vem_betalar:'kunden',for_vad:'tjänsten',pris_ungefar:'10 kr i månaden'},intakt_3m_sek:0,intakt_12m_sek:100,aldrig:['ta betalt i testet','<b>göra</b> utskick']},
+  gap:[{nr:1,steg:'Riktiga uppgifter sparas',typ:'zeus',utfall:'Uppgifterna finns kvar i morgon'},{nr:2,steg:'Inbjudningar',typ:'zeus',utfall:'En inbjuden kommer in'},{nr:3,steg:'Bjuda in testpersoner',typ:'agare',utfall:'De klarar flödet'}]}];
+ const del=(nr,titel,gap_steg)=>({nr,titel,gap_steg});
+ D.zeus_byggplaner=[{id:U(970),project_id:P,version:2,status:'godkand',delar:[del(1,'Startsidan',1),del(2,'Kontaktsidan',1)],created_at:min(200)},{id:U(971),project_id:P,version:1,status:'klar',delar:[del(1,'Grunden',2)],created_at:min(250)}];
+ D.zeus_byggorder=[{id:U(980),plan_id:U(970),project_id:P,del_nr:1,titel:'Startsidan',status:'godkand',uppdaterad_at:min(20)},{id:U(981),plan_id:U(971),project_id:P,del_nr:1,titel:'Grunden',status:'godkand',uppdaterad_at:min(220)}];
+ const h=(m,typ,rubrik,detalj,aktor)=>({tid:min(m),niva:'projekt',project_id:P,typ,rubrik,detalj,kalla_id:U(m),aktor});
+ D.zeus_handelselogg=[h(20,'byggorder','Startsidan','godkand','zeus'),h(100,'beslut','Byggplan 2','Svar: ja','agaren'),h(110,'beslut','Byggplan 1','Svar: verkstalld','agaren'),h(120,'beslut','Något annat','Svar: verkstalld','agaren')];
+ D.zeus_cell_ekonomi=[{niva:'projekt',project_id:P,namn:'Exempelprojektet',forbrukat_manad_sek:59.4,github_manad_sek:0,forbrukat_totalt_sek:80,intakt_verifierad_sek:0,intakt_antagen_sek:0,netto_sek:-80,manad_start:'2026-12-01T00:00:00Z'}];
+ window.__ckRpcSvar.zeus_projektens_lage=()=>({data:window.__ckLage,error:null});
+ window.__ckRpcSvar.zeus_projekt_pausa=a=>{const p=D.board_projects.find(r=>r.id===a.p_projekt);if(window.__obekraftat)return {data:null,error:null};p.status=a.p_pausa?'pausad':'aktiv';return {data:{status:p.status},error:null};};
+ window.__ckRpcSvar.zeus_riktning_korrigera=()=>window.__obekraftat?{data:null,error:null}:{data:{overstyrning_id:1,project_id:P,uppdrag:U(990),galler_nu:null,status:'planering_lagd'},error:null};
+ window.__ckRpcSvar.zeus_malprofil_satt=a=>{if(window.__nekat)return {data:null,error:{message:'zeus_spärr: målkund saknas'}};const g=D.zeus_malprofil[0],ny={...g,malprofil_id:3,version:3,profil:a.p_framtid,gap:a.p_gap,skapad_at:min(0)};g.status='ersatt';D.zeus_malprofil=[ny,g];return {data:ny,error:null};};
+}"""
+
 
 # En omläsning tvingas som i test_cockpit_live.LAS_NU: lässlingorna åldras och fliken säger att den syns (09-lasrytm.js).
 class ForenkladBryggaResor:
@@ -96,7 +122,7 @@ class ForenkladBryggaResor:
                 self.assertRegex('|'.join(p.locator('.idag-sida h2').all_text_contents()), r'^Fel som lagas utan dig\|AI-kostnad i [a-z]+\|Projekt$')
                 self.assertEqual(p.locator('#agarNotiser').count(), 0)
                 p.wait_for_function("document.querySelector('#vantarAntal')?.textContent==='2'")
-                self.assertEqual(p.locator('#meny a').evaluate_all("es=>es.map(e=>e.hash)"), ['#idag', '#portfolj', '#cockpit'])
+                self.assertEqual(p.locator('#meny a').evaluate_all("es=>es.map(e=>e.hash)"), ['#idag', '#projekt', '#cockpit'])
                 self.assertEqual(p.locator('#stoppaZeus').inner_text(), 'Stoppa Zeus')
                 for lank in p.locator('.topp a, .topp button').all()[1:]:
                     self.assertGreaterEqual(lank.bounding_box()['height'], 44)
@@ -216,12 +242,12 @@ class ForenkladBryggaResor:
         self._kort(p, 'produktförslag version 3').locator('[data-idag-gor="ja"]').click()
         self._kort(p, 'fortsätta med').locator('[data-idag-gor="nej"]').click()
         self.assertEqual(self._svar(p), [])
-        p.click('#meny a[href="#portfolj"]')
+        p.click('#meny a[href="#projekt"]')
         p.wait_for_function("window.__ckRpc.filter(([n])=>/_svara$/.test(n)).length===2")
         ids = p.evaluate('[window.__ckU(950),window.__ckU(940)]')
         self.assertEqual(self._svar(p), [['zeus_produktforslag_svara', {'p_forslag': ids[0], 'p_svar': 'godkann', 'p_kommentar': None}],
                                          ['zeus_eskalering_svara', {'p_id': ids[1], 'p_svar': 'stoppa', 'p_kommentar': None}]])
-        self.assertEqual(p.evaluate('location.hash'), '#portfolj')
+        self.assertEqual(p.evaluate('location.hash'), '#projekt')
         self.assertFalse(errors, errors)
 
     def test_idag_nekat_svar_syns_pa_kortet(self):
@@ -294,7 +320,7 @@ class ForenkladBryggaResor:
         kort.locator('[data-idag-gor="ja"]').click()
         p.evaluate(LAS_NU)
         p.wait_for_timeout(300)
-        p.click('#meny a[href="#portfolj"]')
+        p.click('#meny a[href="#projekt"]')
         p.wait_for_function("window.__ckRpc.some(([n])=>n==='zeus_agarbeslut_svara')")
         p.evaluate("window.__ckHang={zeus_beslutsko:true}")
         p.click('#meny a[href="#idag"]')
@@ -322,6 +348,141 @@ class ForenkladBryggaResor:
         self.assertEqual(kort.locator('button').all_inner_texts(), ['Inte nu'])
         self.assertEqual(self._svar(p), [])
         self.assertFalse(errors, errors)
+
+    def _projekt(self, hashdel='#projekt', fore=None, **ctx):
+        p, errors = self._kontext(**ctx)
+        p.goto('https://kommandobryggan.test/v3/#under-huven')
+        p.wait_for_selector('.uh-rad')
+        p.evaluate(IDAG_JS)
+        p.evaluate(PROJEKT_JS)
+        if fore:
+            p.evaluate(fore)
+        p.evaluate('window.confirm=t=>{window.__fraga=t;return true}')
+        p.evaluate('h=>{location.hash=h}', hashdel)
+        p.wait_for_selector('.pj' if hashdel == '#projekt' else '.ps')
+        return p, errors
+
+    def _pid(self, p, n=9):
+        return p.evaluate('n=>window.__ckU(n)', n)
+
+    def _projektsida(self, **kw):
+        # U(9) i provdatat (test_cockpit_live.STUB).
+        return self._projekt('#projektsida/00000000-0000-4000-8000-000000000009', **kw)
+
+    def _rpc(self, p, namn):
+        return p.evaluate("namn=>window.__ckRpc.filter(([n])=>n===namn).map(([,a])=>a)", namn)
+
+    def test_projekt_som_i_skissen(self):
+        p, errors = self._projekt()
+        self.assertEqual(p.locator('#vyRubrik').inner_text(), 'Två projekt är igång')
+        self.assertEqual(p.locator('.pj-ny').get_attribute('href'), '#ideer')
+        rader = p.locator('.pj-rad').all_inner_texts()
+        self.assertEqual(len(rader), 2)
+        self.assertRegex(rader[0], r'(?s)Exempelprojektet.*Bygge\. Publicerad.*Nästa steg.*Svara på frågan om testet.*Väntar på.*Dig')
+        self.assertRegex(rader[1], r'(?s)Andra projektet.*Analys.*Zeus skriver analysen.*Zeus')
+        self.assertEqual(p.locator('.pj-paus').inner_text().split('\n')[0], 'Tredje projektet')
+        self.assertIn('Zeus egna arbetsytor: Zeus', p.locator('.pj-fot').inner_text())
+        self.assertNotIn('Avslutat projekt', p.locator('.pj').inner_text())
+        for bredd in (390, 820, 1440):
+            p.set_viewport_size({'width': bredd, 'height': 900})
+            self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), bredd + 1)
+        p.click('.pj-paus button')
+        p.wait_for_function("document.querySelector('#vyRubrik').textContent==='Tre projekt är igång'")
+        self.assertEqual(self._rpc(p, 'zeus_projekt_pausa'), [{'p_projekt': self._pid(p, 12), 'p_pausa': False}])
+        self.assertFalse(errors, errors)
+
+    def test_projekt_okand_kalla_ar_okand(self):
+        p, errors = self._projekt(fore="window.__ckRpcSvar.zeus_projektens_lage=()=>({data:null,error:{message:'denied'}})")
+        self.assertIn('Projektens läge kunde inte läsas', p.locator('.pj').inner_text())
+        self.assertRegex(p.locator('.pj-rad').first.inner_text(), r'(?s)Nästa steg.*Okänt.*Väntar på.*Okänt')
+        p, errors2 = self._projekt(fore="window.__ckErrors={board_projects:'denied'}")
+        self.assertIn('Vad som är igång är okänt', p.locator('.pj').inner_text())
+        self.assertEqual(p.locator('#vyRubrik').inner_text(), 'Projekt')
+        self.assertFalse(errors + errors2, errors + errors2)
+
+    def test_projektsidan_som_i_skissen(self):
+        p, errors = self._projektsida()
+        self.assertEqual(p.locator('#vyRubrik').inner_text(), 'Exempelprojektet')
+        self.assertEqual(p.locator('.smulor a').inner_text(), 'Alla projekt')
+        self.assertEqual(p.locator('.ps-oppna').get_attribute('href'), 'https://exempel.test/')
+        self.assertEqual(p.locator('.ps-steg li').evaluate_all('l=>l.map(e=>e.dataset.lage)'), ['klar', 'klar', 'nu', 'sen'])
+        # Beslutet står först med samma kort och svar som i Beslut.
+        self.assertEqual(p.locator('.ps-huvud > :first-child [data-svar="ja"]').count(), 1)
+        self.assertIn('Har testpersonerna provat hela flödet?', p.locator('.ps-huvud > :first-child').inner_text())
+        # Kvar av den godkända planen, sedan stegen i målet som ingen färdig plan har byggt.
+        self.assertEqual(p.locator('.ps-kommer b').all_inner_texts(), ['1. Kontaktsidan', '2. Riktiga uppgifter sparas', '3. Du: Bjuda in testpersoner'])
+        self.assertEqual(p.locator('#psByggt li').all_inner_texts(), ['Startsidan', 'Grunden'])
+        self.assertEqual(p.locator('.ps-hant dd').all_inner_texts(), ['Byggt: Startsidan', 'Du svarade ja: Byggplan 2', 'Zeus svarade ja inom ditt mandat: Byggplan 1', 'Du svarade nej: Något annat', 'Du sparade en ny målbeskrivning'])
+        self.assertIn('Personer som provar.', p.locator('#psMal').inner_text())
+        self.assertIn('Pris: 10 kr i månaden.', p.locator('#psMal').inner_text())
+        self.assertEqual(p.locator('#psAldrig li').all_inner_texts(), ['ta betalt i testet', '<b>göra</b> utskick'])
+        self.assertEqual(p.locator('.ps-belopp').inner_text().replace('\u00a0', ' '), '59 kr')
+        for bredd in (390, 820, 1440):
+            p.set_viewport_size({'width': bredd, 'height': 900})
+            self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), bredd + 1)
+        self.assertFalse(errors, errors)
+
+    def test_projektsidan_andring_paus_och_nytt_mal(self):
+        p, errors = self._projektsida()
+        pid = self._pid(p)
+        # En påbörjad ändring överlever en omläsning, och ett obekräftat svar behåller texten.
+        p.fill('#psAndra', 'Lägg till en sida med vanliga frågor')
+        p.evaluate(LAS_NU)
+        p.wait_for_timeout(300)
+        self.assertEqual(p.input_value('#psAndra'), 'Lägg till en sida med vanliga frågor')
+        p.evaluate('window.__obekraftat=true')
+        p.click('.ps-andra button')
+        p.wait_for_function("window.__ckRpc.some(([n])=>n==='zeus_riktning_korrigera')")
+        p.wait_for_function("!document.querySelector('.ps-andra button').disabled")
+        self.assertEqual(p.input_value('#psAndra'), 'Lägg till en sida med vanliga frågor')
+        p.evaluate('window.__obekraftat=false')
+        p.click('.ps-andra button')
+        p.wait_for_function("document.querySelector('#psAndra').value===''")
+        self.assertEqual(self._rpc(p, 'zeus_riktning_korrigera')[-1], {'p_projekt': pid, 'p_instruktion': 'Lägg till en sida med vanliga frågor'})
+        # Målet: ifyllt med det som gäller, stegen följer med oförändrade och ett nekat svar syns på sidan.
+        p.click('.ps-mal summary')
+        self.assertEqual(p.input_value('[name=malkund]'), 'Personer som provar')
+        p.fill('[name=malkund]', 'Föreningar')
+        p.evaluate('window.__nekat=true')
+        p.click('.ps-mal button')
+        p.wait_for_function("document.querySelector('.ps-mal .ps-fel').textContent.includes('målkund saknas')")
+        self.assertIn('Den ersätter den som gäller i dag', p.evaluate('window.__fraga'))
+        p.evaluate(LAS_NU)
+        p.wait_for_timeout(300)
+        self.assertEqual(p.input_value('[name=malkund]'), 'Föreningar', 'en omläsning får inte kasta det ägaren skriver')
+        p.evaluate('window.__nekat=false')
+        p.click('.ps-mal button')
+        p.wait_for_function("document.querySelector('#psMal').textContent.includes('Föreningar.')")
+        sparat = self._rpc(p, 'zeus_malprofil_satt')[-1]
+        self.assertEqual((sparat['p_projekt'], sparat['p_framtid']['malkund'], len(sparat['p_gap'])), (pid, 'Föreningar', 3))
+        self.assertNotIn('format', sparat['p_framtid'])
+        # Målet är en ny version, men stegen är desamma: det som redan är byggt kommer inte tillbaka.
+        self.assertEqual(p.locator('.ps-kommer b').all_inner_texts(), ['1. Kontaktsidan', '2. Riktiga uppgifter sparas', '3. Du: Bjuda in testpersoner'])
+        p.click('#psPaus')
+        p.wait_for_function("document.querySelector('#psPaus').textContent==='Återuppta'")
+        self.assertIn('Projektet är pausat.', p.locator('#psNu').inner_text())
+        self.assertEqual(p.locator('.ps-andra').count(), 0)
+        self.assertFalse(errors, errors)
+
+    def test_projektsidan_okanda_kallor_sags(self):
+        p, errors = self._projektsida(fore="window.__ckErrors={zeus_malprofil:'denied',zeus_byggorder:'denied',zeus_cell_ekonomi:'denied',zeus_handelselogg:'denied',zeus_projekt_drift:'denied'}")
+        text = p.locator('.ps').inner_text()
+        for bit in ('Målet kunde inte läsas', 'Gränserna kunde inte läsas', 'det som kommer är okänt', 'Det som är byggt kunde inte läsas', 'Händelserna kunde inte läsas', 'Produktens adress kunde inte läsas', 'Okänd'):
+            self.assertIn(bit, text)
+        self.assertNotIn('0 kr', text)
+        self.assertFalse(errors, errors)
+        # Ett godkänt förslag utan plan: Zeus kan godkänna planen själv (433), så sidan lovar ingen fråga om den.
+        p, errors = self._projektsida(fore="window.__ckD.zeus_produktforslag[0].status='godkand';window.__ckD.zeus_byggplaner=[]")
+        self.assertRegex(p.locator('.ps-kommer li').first.inner_text(), r'(?s)1\. Ny byggplan.*bygger Zeus direkt\. Annars får du frågan\.')
+        self.assertFalse(errors, errors)
+        # Utan läst publicering kan ett projekt i Analys vara publicerat, så steget är okänt.
+        fore = "window.__ckD.board_projects[1].phase='Validering';window.__ckErrors={zeus_projekt_drift:'denied'}"
+        p, errors = self._projektsida(fore=fore)
+        self.assertEqual(p.locator('.ps-steg [data-lage="okant"]').count(), 4)
+        p, errors2 = self._projekt(fore=fore)
+        self.assertIn('Steget är okänt', p.locator('.pj-rad').first.inner_text())
+        self.assertIn('Vilka produkter som är publicerade kunde inte läsas.', p.locator('.pj').inner_text())
+        self.assertFalse(errors + errors2, errors + errors2)
 
     def test_settings_shortcuts_search_and_no_write(self):
         p, errors = self._sida()

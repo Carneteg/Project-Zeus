@@ -3,22 +3,22 @@
 // menyer från 2026-12-07). Varje vy som inte är borttagen nås där IDAG_NAS säger, prövat i test-v3-fas23.cjs.
 // Alla tal på Idag kommer ur källan zeus_agarlage (37-agarlage.js, migration 420). Okänt är "okänt", aldrig 0.
 
-// Var varje rutt nås. meny: toppmenyn; idag: länk på Idag; portfolj: raden under Projekt; sidfot: sidfoten;
+// Var varje rutt nås. meny: toppmenyn; idag: länk på Idag; projekt: länk på Projekt; sidfot: sidfoten;
 // huven:<område>: ett område under Under huven (66c-under-huven.js); projekt: ett projekts flikar.
 const IDAG_NAS={
- idag:'meny',portfolj:'meny',cockpit:'meny','under-huven':'meny',
- vantar:'idag',beslut:'idag',ideer:'portfolj',fraga:'sidfot',
+ idag:'meny',projekt:'meny',cockpit:'meny','under-huven':'meny',
+ vantar:'idag',beslut:'idag',ideer:'projekt',fraga:'sidfot',
  zeus:'huven:drift',vakter:'huven:prov','bygge-moln':'huven:bygge','granskning-pr':'huven:bygge','zeus/utveckling':'huven:bygge',
  'zeus/roadmap':'huven:planer','zeus/vaxeln':'huven:modeller',agenter:'huven:modeller',ekonomi:'huven:kostnader',
- kunder:'huven:projekt','company-map':'huven:projekt','zeus/installningar':'huven:installningar',
+ portfolj:'huven:projekt',kunder:'huven:projekt','company-map':'huven:projekt','zeus/installningar':'huven:installningar',
  arkiv:'huven:arkiv','zeus/kodhandelser':'huven:arkiv',
  hem:'huven:gamla',karta:'huven:gamla','alla-projekt':'huven:gamla',byggkarta:'huven:gamla','roadmap-byggare':'huven:gamla','zeus/sa-funkar':'huven:gamla',
- projektsida:'projekt:oversikt','projekt/teknik':'projekt:teknik','projekt/arbetsrum':'projekt:teknik',
+ projektsida:'projekt:oversikt','projekt/teknik':'projekt:teknik','projekt/underlag':'projekt:teknik','projekt/arbetsrum':'projekt:teknik',
  'projekt/styrning':'projekt:teknik','projekt/roadmap':'projekt:teknik','projekt/agent':'projekt:teknik',
  'projekt/underhuven':'projekt:teknik','projekt/drift':'projekt:teknik','projekt/forslag':'projekt:oversikt'
 };
 // Projektets tekniska vyer, i den ordning de står under projektets Teknik.
-const PROJEKT_TEKNIK=['projekt/arbetsrum','projekt/styrning','projekt/roadmap','projekt/agent','projekt/underhuven','projekt/drift'];
+const PROJEKT_TEKNIK=['projekt/underlag','projekt/arbetsrum','projekt/styrning','projekt/roadmap','projekt/agent','projekt/underhuven','projekt/drift'];
 
 // ---- Läget, högerspalten (skissen Idag, Tobias 2026-12-24) ----
 // Hälsans röda regler i vardagsord. Bara det regeln själv kan visa sägs; en okänd regel visas med sin egen rubrik.
@@ -48,7 +48,7 @@ function idagKostnadManadHtml(kalla,tak,nu=Date.now()){
 }
 function idagProjektHtml(kalla){
  const h='<section class="idag-lage idag-projektlista" id="idagProjekt"><h2>Projekt</h2>',p=kalla&&!kalla.reserv&&Array.isArray(kalla.projekt)?kalla.projekt:null;
- if(!p)return h+'<p>Projektens läge är okänt. <a href="#portfolj">Öppna Projekt →</a></p></section>';
+ if(!p)return h+'<p>Projektens läge är okänt. <a href="#projekt">Öppna Projekt →</a></p></section>';
  const visa=p.filter(x=>x.project_id!==IDE_ROKPROV_PROJEKT);
  if(!visa.length)return h+'<p>Inga aktiva projekt.</p></section>';
  return h+visa.map(x=>{
@@ -270,8 +270,8 @@ function idagRita(fokus){
 }
 async function vyIdag(){
  const nr=sekvNy('idag'),aktuell=()=>sekvAktuell('idag',nr)&&!(aktuellRutt&&aktuellRutt.id!=='idag');
- // Sidbytet visar det senast sparade innehållet. Finns svar på väg eller sparade visas deras verkliga läge direkt.
- if(idagData&&idagSvar.size)idagRita();
+ // Sidbytet visar det senast sparade innehållet, som kan ha ett ångrat eller redan skickat svar: visa det verkliga läget direkt.
+ if(idagData)idagRita();
  const sparade=[...idagSvar].filter(([,p])=>p.lage==='sparat').map(([id])=>id);
  const [kalla,d,tak]=await Promise.all([lasAgarlage({tvinga:true}),vantarLasMedGrans().catch(()=>null),idagLasTak()]);
  if(!aktuell())return;

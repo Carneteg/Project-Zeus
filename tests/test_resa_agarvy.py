@@ -105,7 +105,7 @@ class AgarvyBrowser(ChromiumFall):
         self.addCleanup(context.close)
         page = context.new_page()
         page.add_init_script("window.ownerTables = " + json.dumps(underlag() if tabeller is None else tabeller) + ";")
-        # Projektsidan visar översikten överst och ägarvyns underlag under "Mer om projektet" (steg 4, 2026-12-19).
+        # Projektets underlag visar översikten överst och ägarvyns underlag under "Mer om projektet" (steg 4, 2026-12-19).
         # Proven här gäller underlaget, så de fäller ut den delen som ägaren gör med ett klick.
         page.add_init_script("""new MutationObserver(() => {
           for (const d of document.querySelectorAll('details.pr-mer:not([open])')) d.open = true;
@@ -132,6 +132,11 @@ class AgarvyBrowser(ChromiumFall):
         page.wait_for_selector("#app:not([hidden])")
         return page
 
+    def till_underlaget(self, page, pid):
+        """Ägarens väg från projektsidan till teamens underlag (2026-12-25): Projektets teknik, sedan Underlag."""
+        page.locator(f'.ps-fot a[href="#projekt/{pid}/teknik"]').click()
+        page.locator(f'#vy a[href="#projekt/{pid}/underlag"]').click()
+
     def test_panelrapporten_ar_bunden_till_last_projekt(self):
         pid = "34892b56-244f-4bb0-b2f0-b39827af8644"
         team = "customer-intelligence"
@@ -140,7 +145,7 @@ class AgarvyBrowser(ChromiumFall):
         data["board_projects"] = [projekt, PROJEKT[0]]
         api_test = Path(__file__).with_name("agarvy_kundprov.mjs")
         rad_fran_api = json.loads(subprocess.check_output(["node", str(api_test), "--json"]))
-        page = self.oppna(f"projektsida/{pid}", bredd=390, tabeller=data, panelrad=rad_fran_api)
+        page = self.oppna(f"projekt/{pid}/underlag", bredd=390, tabeller=data, panelrad=rad_fran_api)
         rad = page.locator(f'a[href="#projektsida/{pid}/team/{team}"]')
         self.assertIn("Fynd i kundprov", rad.locator("..").inner_text())
         rad.click()
@@ -175,6 +180,7 @@ class AgarvyBrowser(ChromiumFall):
         self.assertTrue(oversikt.get_by_role("link", name=RUBRIK).is_visible())
 
         page.locator(f'a.pr-alla-kort[href="#projektsida/{P1}"]').click()
+        self.till_underlaget(page, P1)
         projekt = page.locator("[data-agarprojekt]")
         projekt.wait_for()
         self.assertEqual(projekt.locator("[data-agarteams] a").count(), 8)
@@ -216,6 +222,7 @@ class AgarvyBrowser(ChromiumFall):
         page.locator("[data-agarportfolj]").wait_for()
         page.evaluate("data => Object.assign(window.ownerTables, data)", data)
         page.locator(f'a.pr-alla-kort[href="#projektsida/{P1}"]').click()
+        self.till_underlaget(page, P1)
         projekt = page.locator("[data-agarprojekt]")
         projekt.get_by_role("link", name="Öppna projektledarens underlag").click()
         page.locator('[data-agarteam="projektledare"]').get_by_role("link", name=RUBRIK).click()
@@ -233,7 +240,7 @@ class AgarvyBrowser(ChromiumFall):
         self.assertNotIn(rad["fragat_av"], verkstallning.inner_text())
 
     def test_mobil_okant_team_och_isolerat_beslut(self):
-        page = self.oppna("projektsida/" + P1, bredd=390)
+        page = self.oppna(f"projekt/{P1}/underlag", bredd=390)
         projekt = page.locator("[data-agarprojekt]")
         projekt.locator(f'a[href="#projektsida/{P1}/team/sales"]').click()
         sales = page.locator('[data-agarteam="sales"]')
@@ -253,7 +260,7 @@ class AgarvyBrowser(ChromiumFall):
             ("historiskt verkställt", "verkstalld", None, None,
              "Okänt i sparat underlag", "Svarsdatum registrerades"),
         )
-        page = self.oppna("projektsida/" + P1)
+        page = self.oppna(f"projekt/{P1}/underlag")
         for fall, status, svar, svarare, besked, handelse in cases:
             with self.subTest(fall=fall):
                 page.locator("[data-agarprojekt]").wait_for()
@@ -276,6 +283,7 @@ class AgarvyBrowser(ChromiumFall):
                     self.assertEqual(dd.inner_text(), varde)
                 self.assertIn(handelse, beslut.locator("ol li").last.inner_text())
                 beslut.get_by_role("link", name="Till projektöversikten").click()
+                self.till_underlaget(page, P1)
 
 
 if __name__ == "__main__":

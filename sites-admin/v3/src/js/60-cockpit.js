@@ -886,17 +886,19 @@ function ckSpelaUpp(nya){
 }
 
 // ---- Ägaråtgärder ----
-async function ckPausa(pid,pausa,namn){
+// Paus och återstart för alla vyer (63d använder samma). true = databasen har bekräftat.
+async function projektPausa(pid,pausa,namn){
  const fraga=pausa?('Pausa '+namn+'?\nAllt arbete i projektet stoppas: bygge, marknadsföring och utskick. Inget raderas, och du kan återstarta projektet när du vill.')
   :('Återstarta '+namn+'?\nProjektet får ta emot nya uppdrag igen, inom sitt mandat och sin budget.');
- if(!confirm(fraga))return;
- const r=await sb.rpc('zeus_projekt_pausa',{p_projekt:pid,p_pausa:pausa});
- if(r.error){toast('Åtgärden nekades: '+String(r.error.message||'').slice(0,200));return;}
- const d=r.data;
- if(d&&d.status===(pausa?'pausad':'aktiv')){toast(pausa?'Projektet är pausat.':'Projektet är återstartat.');ckStangLada();await vyCockpit();}
- else toast('Svaret kunde inte bekräftas — uppdatera sidan och kontrollera läget före ett nytt försök.');
+ if(!confirm(fraga))return false;
+ let r;try{r=await sb.rpc('zeus_projekt_pausa',{p_projekt:pid,p_pausa:pausa});}catch{r={data:null};}
+ if(r.error){toast('Åtgärden nekades: '+String(r.error.message||'').replace(/^zeus_spärr:\s*/,'').slice(0,200));return false;}
+ if(r.data?.status===(pausa?'pausad':'aktiv')){toast(pausa?'Projektet är pausat.':'Projektet är återstartat.');return true;}
+ toast('Svaret kunde inte bekräftas. Uppdatera sidan och kontrollera läget före ett nytt försök.');return false;
 }
-async function ckRiktning(pid,text){
+async function ckPausa(pid,pausa,namn){if(await projektPausa(pid,pausa,namn)){ckStangLada();await vyCockpit();}}
+// En ändring från ägaren till ett projekt (63d använder samma). true = databasen har bekräftat.
+async function projektRiktning(pid,text){
  const args={p_projekt:pid,p_instruktion:String(text||'').trim()};
  if(!schemaCheck(CK_SCHEMAS.riktningArgs,args)){toast('Instruktionen ska vara 10–2 000 tecken.');return false;}
  if(!confirm('Skicka instruktionen till Zeus?\nEtt planeringsuppdrag läggs; den nya planen gäller först när du godkänt den.'))return false;
@@ -904,6 +906,10 @@ async function ckRiktning(pid,text){
  if(r.error){toast('Instruktionen nekades: '+String(r.error.message||'').replace(/^zeus_spärr:\s*/,'').slice(0,200));return false;}
  if(!r.data||!schemaCheck(CK_SCHEMAS.riktningSvar,r.data)||r.data.project_id!==pid){toast('Svaret kunde inte bekräftas — kontrollera Styrning innan du skickar igen.');return false;}
  toast('Planeringsuppdraget är lagt. Zeus föreslår en ny plan som du godkänner.');
+ return true;
+}
+async function ckRiktning(pid,text){
+ if(!await projektRiktning(pid,text))return false;
  ckLive.modal=null;ckStangLada();await vyCockpit();return true;
 }
 let ckFocusReturn=null,ckModalReturn=null;

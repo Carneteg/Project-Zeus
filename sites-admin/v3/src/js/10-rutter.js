@@ -22,19 +22,21 @@ const RUTTER=[
  {id:'bygge-moln',niva:'global',etikett:'Bygge och moln',beskrivning:'Byggordrar, molnkörningar, rökprov och tak.'},
  {id:'granskning-pr',niva:'global',etikett:'Granskning och PR',beskrivning:'Byggare, granskning, CI och merge.'},
  {id:'vakter',niva:'global',etikett:'Vakter',beskrivning:'Hälsa, stoppvakt, merge- och DDL-vakt och nattpass.'},
- {id:'portfolj',niva:'projekt',etikett:'Portfölj',beskrivning:'Alla projekt, deras steg, budget och netto.'},
+ {id:'projekt',niva:'projekt',etikett:'Projekt',beskrivning:''},
+ {id:'portfolj',niva:'projekt',etikett:'Portfölj',beskrivning:'Budget, avräkning, netto och import av projekt.'},
  {id:'alla-projekt',niva:'projekt',etikett:'Alla projekt',beskrivning:'Översikt över aktiva projekt med steg och beslut.'},
  {id:'company-map',niva:'projekt',etikett:'Company map',beskrivning:'Vad Zeus roller gör nu och varför, per projekt, ordagrant ur roll-loggen.'},
- {id:'projektsida',niva:'projekt',etikett:'Projektsida',beskrivning:'Kedjan, besluten och läget för ett projekt.'},
+ {id:'projektsida',niva:'projekt',etikett:'Projektsida',beskrivning:''},
  {id:'ideer',niva:'projekt',etikett:'Idéer',beskrivning:'Idétratten från underlag till godkänd version.'},
  {id:'kunder',niva:'projekt',etikett:'Kunder',beskrivning:'Utskick, målgrupper och svar.'},
  {id:'byggkarta',niva:'projekt',etikett:'Byggkarta',beskrivning:'Vad som byggs i varje projekt.'},
+ {id:'projekt/underlag',niva:'projekt',etikett:'Underlag',cell:true,beskrivning:'Teamet, projektläget, kedjan, arbetet och loggen för projektet.'},
  {id:'projekt/arbetsrum',niva:'projekt',etikett:'Arbetsrum',cell:true,beskrivning:'Samtal, agentens arbete och resultat för projektet.'},
  {id:'projekt/styrning',niva:'projekt',etikett:'Styrning',cell:true,beskrivning:'Plan, steg, mål, budget och mandat för projektet.'},
  {id:'projekt/roadmap',niva:'projekt',etikett:'Roadmap och audit',cell:true,beskrivning:'Vad som är byggt och planerat i projektet, och om det fungerar.'},
  {id:'projekt/agent',niva:'projekt',etikett:'Agent',cell:true,beskrivning:'Modell, instruktioner och verktyg för projektets agent.'},
  {id:'projekt/underhuven',niva:'projekt',etikett:'Under huven',cell:true,beskrivning:'Filer, versioner, nycklar och rapporter för projektet.'},
- {id:'projekt/teknik',niva:'projekt',etikett:'Teknik',cell:true,beskrivning:'Projektets tekniska vyer: Arbetsrum, Styrning, Roadmap och audit, Agent, Under huven och Drift.'},
+ {id:'projekt/teknik',niva:'projekt',etikett:'Teknik',cell:true,beskrivning:'Projektets tekniska vyer: Underlag, Arbetsrum, Styrning, Roadmap och audit, Agent, Under huven och Drift.'},
  {id:'projekt/drift',niva:'projekt',etikett:'Drift',cell:true,beskrivning:'Publicering, intäkt, besök och utskick för projektet.'},
  {id:'projekt/forslag',niva:'projekt',etikett:'Produktförslag',cell:true,beskrivning:'Zeus förslag på hur produkten ser ut och fungerar, Zeus frågor och dina beslut före byggplanen (431).'},
  {id:'zeus',niva:'zeus',etikett:'Läge och drift',beskrivning:'Körstatus, nödstopp, felkö, köragenter och scheman. Bara Zeus egen hälsa.'},
@@ -47,7 +49,7 @@ const RUTTER=[
 ];
 const RUTT=Object.fromEntries(RUTTER.map(r=>[r.id,r]));
 const UUID='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const CELL_HASH=new RegExp('^projekt/('+UUID+')(?:/(arbetsrum|styrning|roadmap|agent|underhuven|drift|teknik|forslag))?$');
+const CELL_HASH=new RegExp('^projekt/('+UUID+')(?:/(underlag|arbetsrum|styrning|roadmap|agent|underhuven|drift|teknik|forslag))?$');
 const FORSLAG_HASH=new RegExp('^projekt/('+UUID+')/forslag/('+UUID+')$');
 const PROJEKTSIDA_HASH=new RegExp('^projektsida/('+UUID+')(?:/(team|beslut)/([a-z0-9-]+))?$','i');
 // #ideer/<ide_id> öppnar Idéer med just den idén vald (länken Öppna idén i beslutskorten, 41-beslut.js). Det som står
@@ -85,21 +87,21 @@ function tolkaHash(hash){
  return {rutt:RUTT.idag,projekt:null};
 }
 let valtProjekt=null;
-function ruttHref(r,projekt){return '#'+(r.cell?(projekt?'projekt/'+projekt+'/'+r.id.split('/')[1]:'portfolj'):r.id==='projektsida'&&projekt?'projektsida/'+projekt:r.id);}
+function ruttHref(r,projekt){return '#'+(r.cell?(projekt?'projekt/'+projekt+'/'+r.id.split('/')[1]:'projekt'):r.id==='projektsida'&&projekt?'projektsida/'+projekt:r.id);}
 // Tre val i toppmenyn: Idag, Projekt och Zeus (skissen Tobias godkände 2026-12-24). Allt annat hör till Under huven.
 const MENY_IDAG=['idag','vantar','beslut'];
-const MENY_PROJEKT=['portfolj','projektsida','ideer'];
+const MENY_PROJEKT=['projekt','projektsida','ideer'];
 const MENY_ZEUS=['cockpit','fraga'];
 function menyOmrade(r){
  if(MENY_IDAG.includes(r.id))return 'idag';
- if(MENY_PROJEKT.includes(r.id)||r.cell)return 'portfolj';
+ if(MENY_PROJEKT.includes(r.id)||r.cell)return 'projekt';
  if(MENY_ZEUS.includes(r.id))return 'cockpit';
  return 'under-huven';
 }
 // Ett projekts flikar: Översikt (projektsidan) och Teknik (projektets tekniska vyer). Varje cellvy hör till Teknik.
 function menyProjektFlikar(aktiv,pid){
  const tek=aktiv.cell&&aktiv.id!=='projekt/forslag';
- return '<a class="niva-projekt" href="#portfolj">← Alla projekt</a>'
+ return '<a class="niva-projekt" href="#projekt">← Alla projekt</a>'
   +'<a class="niva-projekt projekt-flik" href="#projektsida/'+esc(pid)+'"'+(aktiv.id==='projektsida'?' aria-current="page"':'')+'>Översikt</a>'
   +'<a class="niva-projekt projekt-flik" href="#projekt/'+esc(pid)+'/teknik"'+(tek?' aria-current="'+(aktiv.id==='projekt/teknik'?'page':'true')+'"':'')+'>Teknik</a>'
   // Under Teknik står den öppna tekniska vyn; alla projektets tekniska vyer listas på projektets Teknik-sida.
@@ -111,18 +113,17 @@ function ritaMeny(aktiv){
  const omrade=menyOmrade(aktiv),har=id=>aktiv.id===id?' aria-current="page"':omrade===id?' aria-current="true"':'';
  // Idag bär antalet beslut som väntar på dig (källan zeus_agarlage, 37-agarlage.js; 41c-vantar.js ritar det).
  const lank=(id,namn)=>'<a class="meny-val" href="#'+id+'"'+har(id)+'>'+namn+(id==='idag'&&typeof vantarAntalHtml==='function'?' '+vantarAntalHtml():'')+'</a>';
- $('meny').innerHTML=lank('idag','Idag')+lank('portfolj','Projekt')+lank('cockpit','Zeus');
+ $('meny').innerHTML=lank('idag','Idag')+lank('projekt','Projekt')+lank('cockpit','Zeus');
  const uh=$('underHuven');
  if(uh){
   const v=aktiv.id==='under-huven'?'page':omrade==='under-huven'?'true':null;
   if(v)uh.setAttribute?.('aria-current',v);else uh.removeAttribute?.('aria-current');
  }
- // Ett projekt har två flikar, Översikt och Teknik. Projekt visar dessutom vägen till Idéer.
+ // Projektets tekniska vyer har flikarna Översikt och Teknik. Projektsidan och Idéer har en väg tillbaka (66c).
  const sekundar=$('sekunderMeny');
  if(sekundar){
   let html='';
-  if(omrade==='portfolj'&&valtProjekt&&(aktiv.cell||aktiv.id==='projektsida'))html=menyProjektFlikar(aktiv,valtProjekt);
-  else if(omrade==='portfolj')html=['portfolj','ideer'].map(id=>'<a href="#'+id+'"'+(aktiv.id===id?' aria-current="page"':'')+'>'+esc(id==='portfolj'?'Projekt':RUTT[id].etikett)+'</a>').join('');
+  if(omrade==='projekt'&&valtProjekt&&aktiv.cell)html=menyProjektFlikar(aktiv,valtProjekt);
   sekundar.innerHTML=html;sekundar.hidden=!html;
  }
 }

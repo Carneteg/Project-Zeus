@@ -47,7 +47,7 @@ function idagKort(r,d=idagData){
    hinder:(svar,text,stanna)=>beslutHinder(koId,svar,text,stanna),skicka:(svar,text,stanna,visa)=>beslutSkicka(koId,svar,text,stanna,visa),kvitto:beslutKvitto};
  }
  if(ko&&ko.kalla==='produktforslag'){
-  const lank={text:'Läs hela förslaget',url:UUID_RE.test(ko.project_id||'')?'#projekt/'+ko.project_id+'/forslag':'#portfolj'},x=d?.fib?.poster?.get(koId);
+  const lank={text:'Läs hela förslaget',url:UUID_RE.test(ko.project_id||'')?'#projekt/'+ko.project_id+'/forslag':'#projekt'},x=d?.fib?.poster?.get(koId);
   const kort={plats:projekt,fraga:'Ska Zeus gå vidare med '+String(ko.rubrik||'produktförslaget').replace(/^P/,'p')+'?',varfor:beslutSammanfattning(ktStada(ko.beskrivning)).kort,
    ja:'Förslaget låses och Zeus gör en byggplan.'+(ko.belopp_sek!=null?' Beräknad kostnad: '+krHel(ko.belopp_sek)+'.':''),nej:'Zeus lägger inget nytt förslag för projektet.',lankar:[lank]};
   if(!x)return {...kort,gor:'Hela förslaget kunde inte läsas här. Läs och svara på förslagets egen sida.'};
