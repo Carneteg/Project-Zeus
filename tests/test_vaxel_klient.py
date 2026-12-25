@@ -1251,6 +1251,17 @@ class AgentLoop(unittest.TestCase):
                 task, events = self._run_planner(marker)
                 self.assertEqual((task["status"], task["result"]), ("completed", good))
                 self.assertIn("Byggregel 7", next(p["feedback"] for k, p in events if k == "agent_verification_failed"))
+        # En summary med json-block gäller alltid, också när planen innehåller ``` eller är trasig.
+        citat = 'Slutlig.\n```json\n{"delar": [{"nr": 1, "mal": "README har ```bash"}]}\n```'
+        trasig = '```json\n{"delar": [\n```'
+        utkast = '```json\n{"delar": [{"nr": 1}]}\n```'
+        for summary in (citat, trasig, good, None, {"delar": []}):
+            self.assertEqual(worker.planregler.hel_plan(summary, utkast), summary)
+        # Text som databasen inte kan läsa väljs aldrig: två block, versaler, annat block, inga delar, för djup.
+        for text in (utkast + "\n" + utkast, utkast.replace("json", "JSON"), '```json\n{"a": 1}\n```\n' + utkast,
+                     '```json\n{"a": 1}\n```', "", '```json\n{"delar": ' + "[" * 200000 + "}\n```"):
+            self.assertEqual(worker.planregler.hel_plan(kort, text), kort)
+        self.assertEqual(worker.planregler.hel_plan(kort, citat), citat)
         with self.subTest(fall="utan plan någonstans prövas summary som förut"):
             self.sent.clear()
             self.replies[:] = [svar("Klart.", kort), self._rejected("planen saknas"), self._finish(good), self._VERIFIED]
