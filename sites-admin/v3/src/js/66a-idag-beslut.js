@@ -35,8 +35,8 @@ function idagKort(r,d=idagData){
  const ko=koId?beslutRader.find(x=>x.id===koId):null;
  if(r.kalla==='Drift-ja'){
   const nr=(/^drift-(\d+)$/.exec(r.id)||[])[1]||'',m=Object.hasOwn(IDAG_DRIFT,nr)?IDAG_DRIFT[nr]:null;
-  return {plats:'Zeus, ändring '+nr,fraga:m?.fraga||'Ska ändring '+nr+' slås på i Zeus databas?',ja:'Ändringen slås på i Zeus databas.',nej:'Inget ändras.',
-   rad:m?.rad||'Be Claude förklara ändringen innan du svarar.',gor:'Så svarar du: skriv till Claude i chatten, ja eller nej till ändring '+nr+'.',lankar:r.lankar.map(l=>({...l,text:'Visa på GitHub'}))};
+  return {plats:'Zeus',fraga:m?'Ändring '+nr+': '+m.fraga.replace(/^S/,'s'):'Ska ändring '+nr+' slås på i Zeus databas?',ja:'Ändringen slås på i Zeus databas.',nej:'Inget ändras.',
+   rad:m?.rad||'Be Claude förklara ändringen innan du svarar.',gor:'Kortet har inga knappar. Svara Claude i chatten: ”Ja till ändring '+nr+'” eller ”Nej till ändring '+nr+'”.',lankar:r.lankar.map(l=>({...l,text:'Visa på GitHub'}))};
  }
  if(ko&&ko.kalla==='agarbeslut'){
   const vid=beslutVid.get(koId)||{},k=beslutKlartext(ko,vid.rad),baslinje=beslutBaslinje.has(koId)&&!beslutRapportLast.has(koId);
@@ -76,6 +76,7 @@ function idagKortHtml(r,inteNu=idagInteNuLas()){
  const slut=h=>topp+'<div class="idag-efter" role="status">'+h+'</div></article>';
  if(p)return slut('<span>'+IDAG_SVAR_TEXT[p.svar]+' '+esc(p.lage==='vantar'?'Skickas om tio sekunder.':p.text||'Sparar…')+'</span>'+(p.lage==='vantar'?knapp('angra','Ångra','idag-angra'):''));
  if(inteNu[r.id])return slut('<span>Ligger kvar till i morgon.</span>'+knapp('angra','Ångra','idag-angra'));
+ // Utan svarsknappar står det Om ja och Om nej i dämpad text: ett färgat Ja såg ut som en knapp (Tobias 2026-12-25).
  const rad=(klass,ord,text)=>text?'<b class="'+klass+'">'+ord+'</b><span>'+esc(text)+'</span>':'';
  const lank=l=>'<a class="idag-lank" href="'+esc(l.url)+'"'+(/^https:/.test(l.url)?' target="_blank" rel="noopener noreferrer"':'')+'>'+esc(l.text)+'</a>';
  const extern=(k.lankar||[]).filter(l=>/^(https:|#|\/)/.test(l.url)).map(lank).join('');
@@ -86,7 +87,7 @@ function idagKortHtml(r,inteNu=idagInteNuLas()){
   +'<div class="idag-knappar">'+(k.andra?knapp('andra','Be om ändringen','idag-tyst'):'')+(k.stanna?knapp('stanna','Ja, och stanna efter denna del','idag-tyst',k.jaStopp?' disabled':''):'')
   +(k.detaljId?knapp('detaljer','Alla detaljer','idag-tyst'):'')+'</div></details>':'';
  return topp+(k.varfor?'<p class="idag-varfor">'+esc(k.varfor)+'</p>':'')
-  +'<div class="idag-betyder">'+rad('ja','Ja',k.ja)+rad('nej','Nej',k.nej)+rad('rad','Råd',k.rad)+'</div>'
+  +'<div class="idag-betyder">'+(k.skicka?rad('ja','Ja',k.ja)+rad('nej','Nej',k.nej):rad('utan','Om ja',k.ja)+rad('utan','Om nej',k.nej))+rad('rad','Råd',k.rad)+'</div>'
   +(k.gor?'<p class="idag-varfor">'+esc(k.gor)+'</p>':'')
   +(k.skicka&&k.jaStopp?'<p class="idag-varfor" id="idagStopp-'+id+'">'+esc(k.jaStopp)+'</p>':'')
   +(fel?'<p class="idag-fel" role="alert">'+esc(fel)+'</p>':'')

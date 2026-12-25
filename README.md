@@ -283,7 +283,8 @@ Logga ut ligger i sidfoten.
 Idag visar besluten som kort. Ägarfrågor, produktförslag, agentens godkännanden och eskaleringar besvaras med
 Ja eller Nej på kortet, med samma spärrar som i Beslutskön. Svaret skickas efter tio sekunder och kan ångras
 till dess; lämnas sidan skickas det direkt. Inte nu fäller ihop kortet till nästa dag i den webbläsaren, och
-beslutet räknas fortfarande. Ändringar i databasen besvaras i chatten med Claude. Till höger står fel som
+beslutet räknas fortfarande. Ändringar i databasen besvaras i chatten med Claude;
+de korten har inga svarsknappar, säger det och har ändringens nummer i rubriken. Till höger står fel som
 lagas, månadens AI-kostnad och projekten. Ägaren beslutade detta 2026-12-24 (Zeus-private #26).
 
 ## Omritning under nätväntan
