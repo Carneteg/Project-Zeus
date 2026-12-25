@@ -179,7 +179,7 @@ class ForenkladBryggaResor:
         # Drift-ja och idéer besvaras någon annanstans: inga svarsknappar som inte gör något, i stället vägen dit.
         drift = self._kort(p, 'Ska ändring 999 slås på')
         self.assertEqual(drift.locator('button').all_inner_texts(), ['Inte nu'])
-        self.assertIn('Kortet har inga svarsknappar. Svara Claude i chatten: ”Ja till ändring 999”', drift.inner_text())
+        self.assertIn('Kortet har inga svarsknappar. Svara Claude i chatten: \u201dJa till ändring 999\u201d', drift.inner_text())
         # Tobias 2026-12-25: ett färgat Ja och Nej utan knapp gick inte att skilja från en knapp.
         self.assertEqual(drift.locator('.idag-betyder b').all_inner_texts(), ['Om ja', 'Om nej', 'Råd'])
         self.assertEqual(drift.locator('.idag-betyder .ja, .idag-betyder .nej').count(), 0)
@@ -208,7 +208,7 @@ class ForenkladBryggaResor:
         kort = p.locator('[data-idag-kort="drift-482"]')
         kort.wait_for()
         self.assertEqual(kort.locator('h2').inner_text(), 'Ändring 482: ska kvalitetsprovet jämföra uppmätta värden med kraven?')
-        self.assertIn('”Nej till ändring 482”', kort.inner_text())
+        self.assertIn('\u201dNej till ändring 482\u201d', kort.inner_text())
         self.assertFalse(errors, errors)
 
     def test_idag_svar_skickas_efter_angertiden_och_kan_angras(self):
