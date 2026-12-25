@@ -177,9 +177,12 @@ class ForenkladBryggaResor:
         for kort in ('Har testpersonerna', 'produktförslag version 3', 'fortsätta med'):
             self.assertEqual(self._kort(p, kort).locator('.idag-knappar').first.locator('button').all_inner_texts(), ['Ja', 'Nej', 'Inte nu'])
         # Drift-ja och idéer besvaras någon annanstans: inga svarsknappar som inte gör något, i stället vägen dit.
-        drift = self._kort(p, 'Zeus, ändring 999')
+        drift = self._kort(p, 'Ska ändring 999 slås på')
         self.assertEqual(drift.locator('button').all_inner_texts(), ['Inte nu'])
-        self.assertIn('skriv till Claude', drift.inner_text())
+        self.assertIn('Kortet har inga svarsknappar. Svara Claude i chatten: ”Ja till ändring 999”', drift.inner_text())
+        # Tobias 2026-12-25: ett färgat Ja och Nej utan knapp gick inte att skilja från en knapp.
+        self.assertEqual(drift.locator('.idag-betyder b').all_inner_texts(), ['Om ja', 'Om nej', 'Råd'])
+        self.assertEqual(drift.locator('.idag-betyder .ja, .idag-betyder .nej').count(), 0)
         self.assertEqual(self._kort(p, 'En ny idé').locator('button').all_inner_texts(), ['Inte nu'])
         self.assertTrue(self._kort(p, 'En ny idé').locator('a').first.get_attribute('href').startswith('#ideer/'))
         sida = p.locator('.idag-sida').inner_text().replace('\u00a0', ' ')
@@ -196,6 +199,16 @@ class ForenkladBryggaResor:
         for width in (320, 390, 761, 1000, 1440):
             p.set_viewport_size({'width': width, 'height': 900})
             self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), width)
+        self.assertFalse(errors, errors)
+
+    def test_idag_andringens_nummer_star_i_rubriken(self):
+        # Numret behövs för att svara i chatten, även när frågan har en egen text (Tobias 2026-12-25).
+        p, errors = self._idag()
+        p.evaluate("window.__ckD.zeus_pagar_nu[0].nummer=482;for(const s of window.__lasSlingor)s.nasta=0;document.dispatchEvent(new Event('visibilitychange'))")
+        kort = p.locator('[data-idag-kort="drift-482"]')
+        kort.wait_for()
+        self.assertEqual(kort.locator('h2').inner_text(), 'Ändring 482: ska kvalitetsprovet jämföra uppmätta värden med kraven?')
+        self.assertIn('”Nej till ändring 482”', kort.inner_text())
         self.assertFalse(errors, errors)
 
     def test_idag_svar_skickas_efter_angertiden_och_kan_angras(self):
