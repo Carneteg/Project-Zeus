@@ -1822,8 +1822,7 @@ button,summary.primar,input,textarea,select{border-radius:10px}
 
 /* Steg 3: Idag som i mockupen (66-idag.js). Inkorgen och Händer nu bredvid varandra, modellerna med puls,
    projekten som kort. Pulsen stängs av med prefers-reduced-motion (cockpitens rörelseval gäller bara cockpit). */
-.idag{display:grid;gap:18px}
-.idag>.idag-del,.ay-rad>.idag-del{margin:0}
+.ay-rad>.idag-del{margin:0}
 .ay-rad{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
 @media (max-width:1000px){.ay-rad{grid-template-columns:1fr}}
 .ay-flode{list-style:none;margin:0;padding:0;display:grid;gap:12px}
@@ -1833,12 +1832,6 @@ button,summary.primar,input,textarea,select{border-radius:10px}
 .ay-flode small{font-size:11.5px}
 .ay-flode-prick{width:9px;height:9px;margin-top:5px;border-radius:50%;background:var(--ay-accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--ay-accent) 16%,transparent)}
 .ay-flode-prick[data-niva="projekt"]{background:var(--ay-accent-2);box-shadow:0 0 0 4px color-mix(in srgb,var(--ay-accent-2) 16%,transparent)}
-.idag-projekt{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
-.idag-projekt>li{display:grid;gap:8px;align-content:start;padding:16px 18px;border-radius:16px;
- background:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.04));border:1px solid var(--ay-glas-kant);box-shadow:var(--ay-skugga-2)}
-.idag-projekt .idag-projekt-namn{font-size:15px;text-decoration:none;color:var(--text)}
-.idag-projekt .idag-projekt-namn:hover{color:var(--ay-accent)}
-.idag-projekt .produkt-plats{margin-left:0}
 
 /* Steg 4: områdessidorna (Projekt, Ekonomi, Teknik, Idéer) i samma lugna stil som Idag. Rubriken står redan i
    sidhuvudet, så områdets egen h1 finns kvar för skärmläsare men syns inte två gånger. Flikarna blir en mjuk
@@ -2160,6 +2153,61 @@ body[data-vy="under-huven"] .innehall{max-width:960px}
 .uh-traffar a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent-lank)}
 .uh-ingen{margin:0;padding:17px 4px;border-top:1px solid var(--linje);color:var(--text-2)}
 .uh-gamla{margin:28px 4px 0;font-size:14px;color:var(--dampad)}
+
+/* Idag (66-idag.js och 66a-idag-beslut.js), måtten ur skissen Idag */
+body[data-vy="idag"] .innehall{max-width:1240px;box-sizing:border-box}
+body[data-vy="idag"] #vyBeskrivning{display:none}
+body[data-vy="idag"] .innehall h1{margin-bottom:32px}
+.idag{display:flex;flex-wrap:wrap;align-items:flex-start;gap:40px;color:var(--text-2)}
+.idag-beslut{flex:999 1 600px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.idag-kort{background:var(--yta);border:1px solid var(--kant);border-radius:14px;padding:22px 24px;display:flex;flex-direction:column;gap:12px;overflow-wrap:anywhere}
+.idag-plats{font-size:14px;color:var(--dampad)}
+.idag-kort h2{margin:0;font-size:21px;line-height:1.3;font-weight:600;letter-spacing:0;color:var(--text)}
+.idag-varfor,.idag-not,.idag-fel{margin:0}
+.idag-fel{color:light-dark(#8c2f38,#ffb3b3)}
+.idag-betyder{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
+.idag-betyder:empty{display:none}
+.idag-betyder .ja{color:light-dark(#0f6655,#8fe0c8)}
+.idag-betyder .nej{color:light-dark(#8c2f38,#ffb3b3)}
+.idag-betyder .rad{color:light-dark(#8a4f00,#f0b56b)}
+.idag-knappar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.idag-kort button{margin:0;min-height:44px;padding:0 18px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--text-2);box-shadow:none;font:500 16px/1.2 var(--font);cursor:pointer}
+.idag-kort button:hover:not(:disabled){background:var(--yta-2)}
+.idag-kort button:disabled{opacity:.5;cursor:not-allowed}
+.idag-kort button.idag-ja,.idag-kort button.idag-nej{min-width:96px;font-weight:600}
+.idag-kort button.idag-ja{border-color:light-dark(#0f6655,#6fd3bf);background:light-dark(#dcf3ec,#15352f);color:light-dark(#0b4a3e,#c9f5ea)}
+.idag-kort button.idag-ja:hover:not(:disabled){background:light-dark(#c9ebe1,#1c463e)}
+.idag-kort button.idag-nej{border-color:var(--stopp-kant);color:var(--stopp-text)}
+.idag-kort button.idag-angra{padding:0 14px;color:var(--accent-lank);text-decoration:underline;font-weight:400}
+.idag-efter{display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:44px}
+.idag-lank{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;color:var(--accent-lank)}
+.idag-kort .idag-mer{margin:0;padding:0;border:0;background:none}
+.idag-kort .idag-mer:not([open]){margin-bottom:-10px}
+.idag-mer summary{margin:0;padding:0;font-weight:500;display:inline-flex;align-items:center;min-height:44px;color:var(--dampad);cursor:pointer}
+.idag-mer summary:hover{color:var(--text)}
+.idag-heltext{white-space:pre-wrap;margin:0 0 12px;color:var(--text)}
+.idag-mer label{display:block;margin:4px 0 6px;font-size:14px}
+.idag-mer textarea{width:100%;box-sizing:border-box;margin-bottom:10px;padding:10px 12px;border:1px solid light-dark(#7c839f,#656c8c);border-radius:10px;background:light-dark(#fff,#111425);color:var(--text);font:inherit}
+.idag-mer .idag-knappar button{padding:0 14px;border-color:var(--kant)}
+.idag .idag-lankar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;margin:0;font-size:14px;color:var(--dampad)}
+.idag .idag-lankar a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent-lank)}
+.idag-sida{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:32px}
+.mc-lada:not(.oppna){box-shadow:none}
+.idag-lage{display:flex;flex-direction:column;gap:12px;margin:0}
+.idag-lage+.idag-lage{border-top:1px solid var(--linje);padding-top:28px}
+.idag-lage h2{margin:0;font-size:18px;line-height:1.5;font-weight:600;letter-spacing:0;color:var(--text)}
+.idag-lage p{margin:0}
+.idag-lage b{font-weight:700;color:var(--text)}
+.idag-belopp{display:flex;align-items:baseline;gap:10px}
+.idag-belopp span{font-size:34px;line-height:1.5;font-weight:600;letter-spacing:-.02em;color:var(--text)}
+.idag-belopp small{font-size:16px;color:var(--dampad)}
+.idag-stapel{height:10px;border-radius:5px;background:var(--linje);overflow:hidden}
+.idag-stapel div{height:10px;background:var(--accent)}
+.idag-stapel.full div{background:#d9606b}
+.idag-projektlista{gap:4px}
+.idag-projektlista h2{margin-bottom:8px}
+.idag-projektlista a{display:block;padding:10px 0;color:var(--text-2);text-decoration:none;overflow-wrap:anywhere}
+.idag-projektlista a:hover b{color:var(--accent-lank)}
 @media (min-width:761px){.uh-traffar{padding-left:268px}}
 @media (max-width:760px){
  .topp{padding:10px 16px;gap:4px 8px}
@@ -2170,6 +2218,9 @@ body[data-vy="under-huven"] .innehall{max-width:960px}
  .innehall,.innehall:has(#ckSkal.ck-modern){padding:28px 16px 48px}
  .innehall h1{font-size:30px}
  .sidfot{padding:12px 16px}
+ .idag{gap:32px}
+ .idag-beslut,.idag-sida{flex-basis:100%}
+ .idag-kort{padding:18px 16px}
 }
 </style>
 </head>
@@ -2695,7 +2746,8 @@ $('skickaLank').onclick=()=>{
  return inloggning('skickaLank',()=>sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:new URL('/v3/',location.href).href}}),
   'Om adressen hör till ditt Zeus-konto skickas en länk. Öppna den senaste länken i inkorgen.');
 };
-$('loggaUt').onclick=async()=>{await sb.auth.signOut();location.reload();};
+// Ett svar på Idag som väntar på sin ångertid sparas innan sessionen tas bort. Går det inte att spara stannar ägaren kvar.
+$('loggaUt').onclick=async()=>{if(typeof idagSkickaAlla==='function'&&!await idagSkickaAlla())return;await sb.auth.signOut();location.reload();};
 function visaInloggning(meddelande){
  if(typeof agarRealtimeStoppa==='function')agarRealtimeStoppa();
  inloggadId=null;$('inloggning').hidden=false;$('app').hidden=true;$('loggaUt').hidden=true;
@@ -3745,28 +3797,44 @@ async function svaraAllaLarm(){
  await vyBeslut();
  return klara;
 }
+// Spärrarna för ett svar på en ägarfråga. Beslutskön och Idag (66a-idag-beslut.js) använder samma två funktioner, så att
+// ett svar från Idag aldrig kan gå förbi en spärr som gäller här. Tom text = svaret får skickas.
+const beslutPausArgs=id=>{const r=beslutRader.find(x=>x.id===id);return r?{p_projekt:r.project_id,p_orsak:STANNA_ORSAK}:null;};
+const beslutJaSparrat=id=>beslutOlast.has(id)||beslutBaslinje.has(id)&&!beslutRapportLast.has(id);
+const BESLUT_PLAN_VARNING='Du svarar Ja. Planen byggs som den är, och din kommentar ändrar den inte. Vill du ha en ändrad plan: välj Avbryt och svara Nej med samma kommentar.';
+// Ett ja startar planen som den är, och kommentaren läses först av nästa plan. Ett nej med kommentar ger en ny plan.
+const beslutPlanVarning=(id,svar,kommentar)=>svar==='ja'&&!!kommentar&&!!beslutVid.get(id)?.byggplan;
+function beslutHinder(id,svar,kommentar,stanna){
+ if(svar==='ja'&&beslutOlast.has(id))return 'Frågan kunde inte läsas, så Ja är spärrat. Uppdatera sidan och försök igen. Inget svar skickades.';
+ if(svar==='ja'&&beslutBaslinje.has(id)&&!beslutRapportLast.has(id))return 'Läs hela rapporten först (Hela rapporten med filcitat). Inget svar skickades.';
+ if(!schemaCheck(V3_SCHEMAS.svara,{p_id:id,p_svar:svar,p_kommentar:kommentar}))return 'Svaret följer inte kontraktet (kommentaren får vara högst 1 000 tecken).';
+ const pausArgs=stanna?beslutPausArgs(id):null;
+ if(stanna&&(svar!=='ja'||!beslutStanna.has(id)||!pausArgs||!schemaCheck(V3_SCHEMAS.pausa,pausArgs)))return 'Projektet kunde inte pausas härifrån. Inget svar skickades.';
+ return '';
+}
+// Skickar svaret. visa(text) får läget under tiden. Tom text tillbaka = sparat, annars felet.
 // stanna: pausa projektet först; misslyckas pausen (utom när den redan är begärd) skickas inget ja.
+async function beslutSkicka(id,svar,kommentar,stanna,visa=()=>{}){
+ const rent=e=>String(e.message||'').replace(/^zeus_spärr:\s*/,'');
+ if(stanna){
+  visa('Pausar projektet efter denna del…');
+  const p=await sb.rpc('zeus_projekt_pausa_checkpoint',beslutPausArgs(id));
+  if(p.error&&!/pausas redan/.test(String(p.error.message||'')))return 'Pausen sparades inte, inget svar skickades: '+rent(p.error);
+ }
+ visa(stanna?'Projektet stannar efter denna del. Sparar ja…':'Sparar…');
+ const {error}=await sb.rpc('zeus_agarbeslut_svara',{p_id:id,p_svar:svar,p_kommentar:kommentar});
+ return error?(stanna?'Projektet stannar efter denna del, men svaret sparades inte: ':'Svaret sparades inte: ')+rent(error):'';
+}
+const beslutKvitto=(svar,stanna)=>stanna?'Ja sparat. Zeus verkställer och stannar efter denna del.':svar==='ja'?'Ja sparat. Zeus verkställer.':'Nej sparat.';
 async function svaraBeslut(kort,svar,stanna){
  const id=kort.dataset.id,kommentar=kort.querySelector('textarea')?.value.trim()||null,status=kort.querySelector('[role="status"]');
- const args={p_id:id,p_svar:svar,p_kommentar:kommentar};
- if(svar==='ja'&&beslutOlast.has(id)){status.textContent='Frågan kunde inte läsas, så Ja är spärrat. Uppdatera sidan och försök igen. Inget svar skickades.';return;}
- if(svar==='ja'&&beslutBaslinje.has(id)&&!beslutRapportLast.has(id)){status.textContent='Läs hela rapporten först (Hela rapporten med filcitat). Inget svar skickades.';return;}
- if(!schemaCheck(V3_SCHEMAS.svara,args)){status.textContent='Svaret följer inte kontraktet (kommentaren får vara högst 1 000 tecken).';return;}
- // Ett ja startar planen som den är, och kommentaren läses först av nästa plan. Ett nej med kommentar ger en ny plan.
- if(svar==='ja'&&kommentar&&beslutVid.get(id)?.byggplan&&!confirm('Du svarar Ja. Planen byggs som den är, och din kommentar ändrar den inte. Vill du ha en ändrad plan: välj Avbryt och svara Nej med samma kommentar.')){status.textContent='Inget svar skickades. Svara Nej för att få en ändrad plan.';return;}
- const rad=stanna?beslutRader.find(r=>r.id===id):null,pausArgs=rad?{p_projekt:rad.project_id,p_orsak:STANNA_ORSAK}:null;
- if(stanna&&(svar!=='ja'||!beslutStanna.has(id)||!pausArgs||!schemaCheck(V3_SCHEMAS.pausa,pausArgs))){status.textContent='Projektet kunde inte pausas härifrån. Inget svar skickades.';return;}
- const slapp=()=>kort.querySelectorAll('button').forEach(b=>{b.disabled=b.dataset?.svar==='ja'&&(beslutOlast.has(id)||beslutBaslinje.has(id)&&!beslutRapportLast.has(id));});
+ const hinder=beslutHinder(id,svar,kommentar,stanna);
+ if(hinder){status.textContent=hinder;return;}
+ if(beslutPlanVarning(id,svar,kommentar)&&!confirm(BESLUT_PLAN_VARNING)){status.textContent='Inget svar skickades. Svara Nej för att få en ändrad plan.';return;}
  kort.querySelectorAll('button').forEach(b=>b.disabled=true);
- if(stanna){
-  status.textContent='Pausar projektet efter denna del…';
-  const p=await sb.rpc('zeus_projekt_pausa_checkpoint',pausArgs);
-  if(p.error&&!/pausas redan/.test(String(p.error.message||''))){status.textContent='Pausen sparades inte, inget svar skickades: '+String(p.error.message||'').replace(/^zeus_spärr:\s*/,'');slapp();return;}
- }
- status.textContent=stanna?'Projektet stannar efter denna del. Sparar ja…':'Sparar…';
- const {error}=await sb.rpc('zeus_agarbeslut_svara',args);
- if(error){status.textContent=(stanna?'Projektet stannar efter denna del, men svaret sparades inte: ':'Svaret sparades inte: ')+String(error.message||'').replace(/^zeus_spärr:\s*/,'');slapp();return;}
- toast(stanna?'Ja sparat. Zeus verkställer och stannar efter denna del.':svar==='ja'?'Ja sparat. Zeus verkställer.':'Nej sparat.');
+ const fel=await beslutSkicka(id,svar,kommentar,stanna,t=>{status.textContent=t;});
+ if(fel){status.textContent=fel;kort.querySelectorAll('button').forEach(b=>{b.disabled=b.dataset?.svar==='ja'&&beslutJaSparrat(id);});return;}
+ toast(beslutKvitto(svar,stanna));
  await beslutLasOm();
 }
 document.addEventListener('click',e=>{
@@ -11910,6 +11978,11 @@ function ritaLevBestallningar(){
  const rader=levData.bestallning.data.filter(r=>!['stoppad','levererad','vantar_godkannande'].includes(r.status));
  return h+(rader.length?rader.map(r=>utvBestallningKort(r,'lev')).join(''):'<p class="dampad">Inga andra pågående beställningar.</p>')+'</section>';
 }
+// Själva skrivningen, delad med Idag (66a-idag-beslut.js): bara ett godkännande som fortfarande väntar ändras.
+async function levGodkSkicka(id,status){
+ const {data,error}=await sb.from('agent_approvals').update({status,decided_at:new Date().toISOString()}).eq('id',id).eq('status','pending').select('id,status');
+ return !error&&Array.isArray(data)&&data.length===1&&data[0].id===id&&data[0].status===status;
+}
 async function levGodkannande(id,status){
  const meddela=t=>{const s=$('beslutStatus');if(s)s.textContent=t;};
  const r=beslutRader.find(x=>x.kalla==='godkannande'&&x.id===id);
@@ -11917,8 +11990,7 @@ async function levGodkannande(id,status){
  if(!confirm((status==='approved'?'Godkänna':'Avslå')+' "'+r.rubrik+'"?'))return false;
  hemUpptagen.add('godk:'+id);meddela('Sparar…');
  try{
-  const {data,error}=await sb.from('agent_approvals').update({status,decided_at:new Date().toISOString()}).eq('id',id).eq('status','pending').select('id,status');
-  if(error||!Array.isArray(data)||data.length!==1||data[0].id!==id||data[0].status!==status)throw new Error();
+  if(!await levGodkSkicka(id,status))throw new Error();
   toast(status==='approved'?'Godkänt.':'Avslaget.');await beslutLasOm();return true;
  }catch{meddela('Beslutet kunde inte bekräftas. Uppdatera sidan och kontrollera kön.');return false;}
  finally{hemUpptagen.delete('godk:'+id);}
@@ -17042,65 +17114,47 @@ const IDAG_NAS={
 };
 // Projektets tekniska vyer, i den ordning de står under projektets Teknik.
 const PROJEKT_TEKNIK=['projekt/arbetsrum','projekt/styrning','projekt/roadmap','projekt/agent','projekt/underhuven','projekt/drift'];
-const idagOkant=v=>alText(v,'okänt');
 
-// ---- Beslut ----
-function idagBeslutHtml(kalla,b){
- const n=kalla?alVantarAntal(kalla):null,reserv=kalla?.reserv;
- let h='<section class="kort idag-del" id="idagBeslut" aria-labelledby="idagBeslutRubrik"><h2 id="idagBeslutRubrik">Beslut</h2>'
-  +'<p class="idag-tal"><span class="num">'+esc(idagOkant(n))+'</span> beslut väntar på dig'+(reserv?' · <span class="dampad">'+esc(AL_RESERV_TEXT)+'</span>':'')+'</p>';
- if(!kalla)h+='<p role="alert" class="dampad">Källan zeus_agarlage kunde inte läsas, så antalet är okänt, inte noll.</p>';
- const rader=b&&Array.isArray(b.beslut)?b.beslut.filter(r=>!r.osaker):null;
- if(rader===null)h+='<p class="dampad">Besluten kunde inte listas här. Öppna Väntar på dig.</p>';
- else if(rader.length)h+='<div class="vantar-lista">'+vantarDriftGrupp(rader)+'</div>';
- else if(n===0)h+='<p class="tom">Inget väntar på dig just nu.</p>';
- return h+'<p class="idag-lankar"><a href="#vantar">Alla detaljer i Väntar på dig →</a> <a href="#beslut">Beslutskön →</a></p></section>';
+// ---- Läget, högerspalten (skissen Idag, Tobias 2026-12-24) ----
+// Hälsans röda regler i vardagsord. Bara det regeln själv kan visa sägs; en okänd regel visas med sin egen rubrik.
+const IDAG_REGLER={arende:'Ärenden ligger utan att någon har läst dem',bygg:'Ett bygge i Zeus står still',familj:'För få AI-modeller är provade för vissa uppgifter',
+ fel:'Samma fel kommer flera gånger',hjarta:'Alla schemalagda jobb kunde inte kontrolleras',ja:'Tidigare ja har inte fått effekt',natt:'Nattprov är röda',rokprov:'Nattens provbygge är rött'};
+const IDAG_FEL_MAX=3;
+const idagDatum=iso=>{const t=Date.parse(iso||'');return Number.isFinite(t)?new Date(t).toLocaleDateString('sv-SE',{day:'numeric',month:'long',timeZone:'Europe/Stockholm'}):'';};
+function idagFelHtml(kalla){
+ const regler=kalla&&!kalla.reserv&&Array.isArray(kalla.halsa?.regler)?kalla.halsa.regler:null;
+ let h='<section class="idag-lage" id="idagFelLagas"><h2>Fel som lagas utan dig</h2>';
+ if(!regler)return h+'<p>Zeus hälsa kunde inte läsas, så felen är okända.</p></section>';
+ const rott=regler.filter(r=>r.lage==='rott').sort((a,b)=>(Date.parse(b.sedan||'')||0)-(Date.parse(a.sedan||'')||0));
+ if(!rott.length)return h+'<p>Inga kända fel just nu.</p></section>';
+ h+=rott.slice(0,IDAG_FEL_MAX).map(r=>{const d=idagDatum(r.sedan);return '<p><b>'+esc(Object.hasOwn(IDAG_REGLER,r.regel)?IDAG_REGLER[r.regel]:r.rubrik||r.regel)+'</b><br>Claude ansvarar.'+(d?' Sedan '+esc(d)+'.':'')+'</p>';}).join('');
+ return h+(rott.length>IDAG_FEL_MAX?'<p><a href="#vakter">'+esc(String(rott.length-IDAG_FEL_MAX))+' till →</a></p>':'')+'</section>';
 }
-
-// ---- Projekt ----
+// Månadens AI-kostnad för hela Zeus ur källan (zeus_agarlage, totalt förbrukat) mot taket för AI-anrop. Summan har också med
+// små bokförda köp, så den kan bli något hög men aldrig för låg. Växelns logg har fler rader än en läsning får hämta.
+function idagKostnadManadHtml(kalla,tak,nu=Date.now()){
+ const manad=new Date(nu).toLocaleDateString('sv-SE',{month:'long',timeZone:'Europe/Stockholm'}),n=kalla?alTak(kalla).totaltak.forbrukat:null;
+ const h='<section class="idag-lage" id="idagAiKostnad"><h2>AI-kostnad i '+esc(manad)+'</h2><div class="idag-belopp"><span>'+esc(alBelopp(n))+'</span>';
+ if(!Number.isFinite(tak)||tak<=0)return h+'<small>taket är okänt</small></div></section>';
+ const ut=h+'<small>av '+esc(krHel(tak))+'</small></div>';
+ if(n===null)return ut+'</section>';
+ const procent=Math.round(100*n/tak);
+ return ut+'<div class="idag-stapel'+(procent>=100?' full':'')+'" role="img" aria-label="'+esc(String(procent))+' procent av månadens tak är använt"><div style="width:'+Math.min(100,Math.max(0,procent))+'%"></div></div></section>';
+}
 function idagProjektHtml(kalla){
- let h='<section class="kort idag-del" id="idagProjekt" aria-labelledby="idagProjektRubrik"><h2 id="idagProjektRubrik">Projekt</h2>';
- const p=kalla&&!kalla.reserv&&Array.isArray(kalla.projekt)?kalla.projekt:null;
- if(p===null)return h+'<p class="dampad" role="status">Projektens läge är okänt'+(kalla?.reserv?' ('+esc(AL_RESERV_TEXT)+')':'')+'. <a href="#portfolj">Öppna Projekt →</a></p></section>';
- if(!p.length)return h+'<p class="tom">Inga aktiva projekt i källan.</p><p><a href="#portfolj">Öppna Projekt →</a></p></section>';
- h+='<ul class="idag-projekt">'+p.map(x=>{
-  const lage=(typeof LAGE_LAGEN==='object'&&LAGE_LAGEN[x.lage]?.[0])||'okänt';
-  const namn=String(x.projekt||'Projekt med okänt namn').split(':')[0];
-  return '<li data-idag-projekt="'+esc(x.project_id)+'"><a class="idag-projekt-namn" href="#projektsida/'+esc(x.project_id)+'"><b>'+esc(namn)+'</b></a> '
-   +'<span class="dampad">'+esc(alStationText(x))+' · '+esc(alFasText(x))+' · '+esc(lage)+' · väntar på dig: '+esc(idagOkant(x.antal_vantar))+'</span>'
-   +produktPlatsHtml(x.project_id)
-   +agarProjektNotiserYta(x.project_id)
-   +lageMotsagelser(x.motsagelser).map(m=>'<p class="styr-fel" role="alert">Motsägelse i data: '+esc(m)+'</p>').join('')+'</li>';
- }).join('')+'</ul>';
- return h+'<p class="idag-lankar"><a href="#portfolj">Alla projekt →</a></p></section>';
+ const h='<section class="idag-lage idag-projektlista" id="idagProjekt"><h2>Projekt</h2>',p=kalla&&!kalla.reserv&&Array.isArray(kalla.projekt)?kalla.projekt:null;
+ if(!p)return h+'<p>Projektens läge är okänt. <a href="#portfolj">Öppna Projekt →</a></p></section>';
+ const visa=p.filter(x=>x.project_id!==IDE_ROKPROV_PROJEKT);
+ if(!visa.length)return h+'<p>Inga aktiva projekt.</p></section>';
+ return h+visa.map(x=>{
+  const steg=ktStada(x.nasta_steg),lage=x.lage==='vantar_dig'?'Väntar på ditt svar':LAGE_LAGEN[x.lage]?.[0]||'Läget är okänt';
+  const rad=x.lage==='vantar_dig'||x.lage==='pausad'||!steg?lage+(steg||x.lage==='vantar_dig'||x.lage==='pausad'?'':', inget nästa steg'):lage+': '+beslutSammanfattning(steg).kort;
+  return '<a href="#projektsida/'+esc(x.project_id)+'"><b>'+esc(String(x.projekt||'Projekt utan namn').split(':')[0])+'</b><br>'+esc(rad)+(x.motsagelser?.length?'<br>Uppgifterna om läget går inte ihop.':'')+'</a>';
+ }).join('')+'</section>';
 }
 
-// ---- Hälsa ----
-function idagHalsaHtml(kalla,b){
- const system=Array.isArray(b?.beslut)?b.beslut.filter(r=>r.niva==='zeus'&&!r.osaker):null;
- let h='<section class="kort idag-del" id="idagHalsa" aria-labelledby="idagHalsaRubrik"><h2 id="idagHalsaRubrik">Zeus</h2><h3>Zeus-notiser</h3>';
- if(system?.length)h+='<ul>'+system.map(r=>'<li><a href="'+esc(r.lankar.find(l=>l.url.startsWith('#'))?.url||'#vantar')+'">'+esc(r.rubrik)+'</a></li>').join('')+'</ul>';
- else h+='<p class="dampad">'+(system?'Inga Zeus-beslut väntar.':'Zeus beslut kunde inte läsas.')+'</p>';
- h+='<h3>Drift och hälsa</h3><ul class="idag-halsa">';
- const felko=kalla?alFelkoAntal(kalla):null;
- h+='<li><b>Felkön</b> <span class="num">'+esc(idagOkant(felko))+'</span> uppdrag'+(kalla?.reserv?' · <span class="dampad">'+esc(AL_RESERV_TEXT)+'</span>':'')+'</li>';
- const halsa=kalla?.halsa;
- h+='<li><b>Röda regler i hälsan</b> '+(halsa&&Array.isArray(halsa.regler)?'<span class="num">'+esc(idagOkant(halsa.roda))+'</span> av '+esc(String(halsa.regler.length))
-   +(halsa.roda?': '+esc(halsa.regler.filter(r=>r.lage==='rott').map(r=>r.rubrik||r.regel).join(', ')):''):'okänt')+'</li>';
- const delar=kalla?.drift?.delar;
- if(Array.isArray(delar)&&delar.length){
-  for(const d of delar){
-   const namn=(typeof DRIFT_DELAR==='object'&&DRIFT_DELAR[d.del])||d.del;
-   const lage=(typeof DRIFT_LAGEN==='object'&&DRIFT_LAGEN[d.lage]?.[0])||d.lage||'okänt';
-   h+='<li><b>'+esc(namn)+'</b> '+esc(lage)+(d.puls==='vilar_eller_okand'?' · vilar eller okänd puls':'')+'</li>';
-  }
- }else h+='<li><b>Körstatus</b> okänt'+(kalla?.drift?.fel?' ('+esc(kalla.drift.fel)+')':'')+'</li>';
- const t=alTak(kalla??null);
- h+='<li class="idag-kostnad"><b>Kostnad denna månad</b> '+esc(alBelopp(t.totaltak.forbrukat))+' förbrukat · '+esc(t.totaltak.etikett)+' '+esc(alBelopp(t.totaltak.tak))
-  +' · '+esc(t.zeus.etikett)+' '+esc(alBelopp(t.zeus.tak))+'</li>';
- return h+'</ul><p class="idag-lankar"><a href="#under-huven">Under huven →</a> <a href="#zeus">Läge och drift →</a> <a href="#ekonomi">Ekonomi →</a></p></section>';
-}
-
+// Händer nu, Modellerna just nu, Pågår nu och Kostnad i dag visas inte längre på Idag (skissen 2026-12-24). Funktionerna
+// är kvar tills Zeus-sidan och Under huven har tagit över dem; Agenter (66b) använder deras räkning.
 // ---- Händer nu (arbetsytan steg 3): de senaste händelserna ur zeus_handelselogg ----
 function idagHanderHtml(rader){
  let h='<section class="kort idag-del" id="idagHander" aria-labelledby="idagHanderRubrik"><h2 id="idagHanderRubrik">Händer nu</h2>';
@@ -17272,21 +17326,62 @@ const idagLasHander=()=>lasHandelser(8).catch(()=>null);
 const idagLasModeller=()=>lasVy('zeus_vaxel_log',CK_SCHEMAS.vaxel,q=>q.neq('status','hoppad').order('created_at',{ascending:false}).limit(IDAG_MODELL_GRANS)).catch(()=>null);
 
 // ---- Idag ----
+// Taket för AI-anrop (vaxel.manadstak_sek) ändras sällan och läses högst var 5:e minut. Okänt tak är null, aldrig 0.
+let idagTakLast={tak:null,tid:0};
+async function idagLasTak(){
+ if(idagTakLast.tak!==null&&Date.now()-idagTakLast.tid<LASRYTM.BAKGRUND_MS)return idagTakLast.tak;
+ try{const {data,error}=await sb.from('zeus_installningar').select('nyckel,varde').eq('nyckel','vaxel.manadstak_sek').limit(1),r=!error&&Array.isArray(data)?data.find(x=>x?.nyckel==='vaxel.manadstak_sek'):null;
+  idagTakLast={tak:r&&r.varde!==null&&r.varde!==''&&Number.isFinite(Number(r.varde))?Number(r.varde):null,tid:Date.now()};}catch{idagTakLast={tak:null,tid:0};}
+ return idagTakLast.tak;
+}
+const idagRubrik=n=>n===null?'Okänt antal beslut väntar på dig':n===0?'Inget väntar på dig':n+' beslut väntar på dig';
+// Ritar sidan ur idagData. Fokus, markören, uppfällda delar och kommentarer finns kvar. fokus: nyckeln som ska få fokus.
+function idagRita(fokus){
+ const {kalla,b,tak}=idagData,vy=$('vy'),n=kalla?alVantarAntal(kalla):null,rader=Array.isArray(b?.beslut)?b.beslut.filter(r=>!r.osaker):null;
+ // Lådan ritas inte om, så fokus i den lämnas i fred.
+ const el=document.activeElement,hade=el&&vy.contains?.(el)&&!el.closest?.('#mcLada')?el.dataset?.idagFokus||'':null,lank=el?.tagName==='A'?el.getAttribute('href'):null,val=el?.tagName==='TEXTAREA'?[el.selectionStart,el.selectionEnd]:null;
+ const tillstand=vyTillstandTa(),inteNu=idagInteNuLas();
+ $('vyRubrik').textContent=idagRubrik(n);
+ let h='<div class="idag" data-idag><section class="idag-beslut" id="idagBeslut" aria-label="Beslut">';
+ if(kalla?.reserv)h+='<p class="idag-not">Antalet är '+esc(AL_RESERV_TEXT)+'.</p>';
+ if(!kalla)h+='<p class="idag-not" role="alert">Zeus läge kunde inte läsas, så antalet beslut är okänt, inte noll. Uppdatera sidan.</p>';
+ if(rader===null)h+='<p class="idag-not" role="alert">Besluten kunde inte listas här. Öppna alla detaljer nedan.</p>';
+ else{
+  h+=rader.map(r=>idagKortHtml(r,inteNu)).join('');
+  if(n!==null&&n>rader.length)h+='<p class="idag-not" role="status">'+esc(String(n-rader.length))+' av besluten kunde inte visas här. Öppna alla detaljer nedan.</p>';
+  if(b.fel?.length)h+='<p class="idag-not" role="status">En eller flera källor kunde inte läsas, så listan kan sakna något.</p>';
+ }
+ h+='<p class="idag-lankar"><a href="#vantar">Alla detaljer</a><a href="#beslut">Beslutskön</a>'+farskSpan('idag')+'</p></section>'
+  +'<aside class="idag-sida" aria-label="Läget">'+idagFelHtml(kalla)+idagKostnadManadHtml(kalla,tak)+idagProjektHtml(kalla)+'</aside></div>';
+ // En öppen detaljlåda ligger bredvid och ritas inte om: rapporten ska gå att läsa klart.
+ const yta=vy.querySelector?.('[data-idag]');
+ if(yta&&vy.querySelector('#mcLada'))yta.outerHTML=h;else vy.innerHTML=h+mcLadaSkal();
+ vyTillstandSatt(tillstand);
+ const nyckel=fokus||hade;
+ if(nyckel===null||nyckel===undefined)return;
+ const mal=[...vy.querySelectorAll('[data-idag-fokus]')].find(x=>x.dataset.idagFokus===nyckel&&!x.disabled)||(lank&&!fokus?[...vy.querySelectorAll('a')].find(a=>a.getAttribute('href')===lank):null);
+ if(mal){mal.focus({preventScroll:true});if(val&&mal.tagName==='TEXTAREA')mal.setSelectionRange(...val);}
+ else{const r=$('vyRubrik');r.setAttribute('tabindex','-1');r.focus({preventScroll:true});}
+}
 async function vyIdag(){
  const nr=sekvNy('idag'),aktuell=()=>sekvAktuell('idag',nr)&&!(aktuellRutt&&aktuellRutt.id!=='idag');
- const [kalla,d,hander,modeller]=await Promise.all([lasAgarlage({tvinga:true}),vantarLasMedGrans().catch(()=>null),idagLasHander(),idagLasModeller()]);
+ // Sidbytet visar det senast sparade innehållet. Finns svar på väg eller sparade visas deras verkliga läge direkt.
+ if(idagData&&idagSvar.size)idagRita();
+ const sparade=[...idagSvar].filter(([,p])=>p.lage==='sparat').map(([id])=>id);
+ const [kalla,d,tak]=await Promise.all([lasAgarlage({tvinga:true}),vantarLasMedGrans().catch(()=>null),idagLasTak()]);
  if(!aktuell())return;
+ // Det korten behöver för att kunna besvaras: frågornas spärrar, produktförslagen och eskaleringarna. Bara det som finns i kön läses.
+ const ko=Array.isArray(d?.ko?.data)?d.ko.data:[],har=k=>ko.some(r=>r.kalla===k);
+ const [info,fib,lev]=await Promise.all([lasStannaIds(ko),har('produktforslag')?fibLas():null,har('eskalering')?lasLevData():null]);
+ if(!aktuell())return;
+ beslutRader=ko;beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;
+ if(fib)fibData=fib;if(lev)levData=lev;
  // Samma bild som Väntar på dig: källans antal och klassning, i reserven sidans räkning (märkt).
  const b=d?(kalla?.reserv?{...vantarBild(d,Date.now()),reserv:true}:vantarBild(d,Date.now(),kalla)):null;
+ idagData={kalla,b,tak,fib,lev};
+ if(b)for(const id of sparade)idagSvar.delete(id);
  farskStampla('idag');
- $('vy').innerHTML='<div class="idag" data-idag><p class="dampad">'+farskSpan('idag')+'</p>'
-  // Arbetsytan steg 3 (Tobias 2026-12-14, mockupen): inkorgen och det som händer överst, modellerna med puls, projekten
-  // som kort och Zeus hälsa sist.
-  +'<div class="ay-rad">'+idagBeslutHtml(kalla,b)+idagHanderHtml(hander)+'</div>'
-  // Kartan med Pågår nu och Kostnad i dag bredvid (mockup v7); under kartan när fler än fyra modeller behöver hela bredden.
-  +'<div class="ay-rad ay-rad-karta'+(Array.isArray(modeller)&&idagModeller(modeller).length>IDAG_KARTA_GLES?' ay-rad-under':'')+'">'+idagModellerHtml(modeller)+'<div class="ay-sida">'+idagPagarHtml(modeller)+idagKostnadHtml(modeller)+'</div></div>'
-  +idagProjektHtml(kalla)+idagHalsaHtml(kalla,b)+'</div>';
- produktFyll();
+ idagRita();
 }
 
 // ---- Projektets Teknik: projektets tekniska vyer ----
@@ -17300,6 +17395,164 @@ async function vyProjektTeknik(pid){
   +'<ul>'+PROJEKT_TEKNIK.map(id=>'<li><a href="#projekt/'+esc(pid)+'/'+esc(id.split('/')[1])+'">'+esc(RUTT[id].etikett)+'</a> <span class="dampad">'+esc(RUTT[id].beskrivning)+'</span></li>').join('')+'</ul>'
   +'<p><a href="#projektsida/'+esc(pid)+'">← Översikt</a></p></section>';
 }
+// ---------- v3: Idag, beslutskorten ----------
+// Tobias 2026-12-24 (förenklad brygga, skissen Idag): beslut besvaras med Ja eller Nej direkt på kortet. Varje beslut ur
+// vantarBild (41c) blir ett kort med plats, fråga, vad Ja och Nej betyder och rådet. Svaret går samma väg och genom
+// samma spärrar som i Beslutskön: ägarfrågor med beslutHinder/beslutSkicka (41), produktförslag med pfoGodkannHinder och
+// zeus_produktforslag_svara (67), agentens godkännande med levGodkSkicka (58), eskaleringar med zeus_eskalering_svara (46).
+// Det som kräver ett formulär eller görs någon annanstans (bygggodkännande, idé, leveranssteg, budget, PR, ärende) har
+// inga svarsknappar utan en länk dit svaret ges. Drift-ja ges i DRIFT_JA.json och har därför heller inga knappar.
+// Ångra: ett svar skickas först efter IDAG_ANGRA_MS. Lämnas sidan eller fliken innan dess skickas det direkt, så att ett
+// svar aldrig försvinner tyst. Databasen kan inte ta tillbaka ett sparat svar, så efter det finns ingen Ångra.
+// Inte nu fäller bara ihop kortet till i morgon i den här webbläsaren. Frågan är obesvarad och räknas fortfarande.
+const IDAG_ANGRA_MS=10000,IDAG_INTE_NU='zeus.idag.intenu';
+let idagData=null; // {kalla,b,tak,fib,lev}: senaste läsningen, så att kortet kan ritas om utan en ny läsning
+const idagSvar=new Map(),idagUtkast=new Map(),idagFel=new Map(); // per kort: svar på väg, kommentar, senaste fel
+const IDAG_EJ_SPARAT='Svaret kunde inte bekräftas. Uppdatera sidan och kontrollera frågan innan du svarar igen.';
+// Drift-frågorna i vardagsord, ur skissen Tobias godkände. Rådet följer supabase/migrations/vantar/<nr>.json.
+const IDAG_DRIFT={
+ 482:{fraga:'Ska kvalitetsprovet jämföra uppmätta värden med kraven?',rad:'Vänta. Leveranserna har inga uppmätta värden än, så inget skulle bli godkänt.'},
+ 486:{fraga:'Ska produktförslag innehålla en affärsanalys?',rad:'Vänta. Den ska provköras innan den slås på.'}
+};
+// Styrelsens domsord (41, BESLUT_DOM) som råd när frågan saknar en egen rekommendation.
+const IDAG_DOM={'KÖR':'Kör.','ÄNDRA':'Ändra.','VÄNTA':'Vänta.','STOPPA':'Stoppa.'};
+const idagDagSlut=(nu=Date.now())=>{const d=new Date(nu);d.setHours(24,0,0,0);return d.getTime();};
+function idagInteNuLas(nu=Date.now()){
+ try{const o=JSON.parse(localStorage.getItem(IDAG_INTE_NU)||'{}');return Object.fromEntries(Object.entries(o&&typeof o==='object'?o:{}).filter(([,t])=>Number(t)>nu));}catch{return {};}
+}
+function idagInteNuSatt(id,pa){
+ const o=idagInteNuLas();
+ if(pa)o[id]=idagDagSlut();else delete o[id];
+ try{localStorage.setItem(IDAG_INTE_NU,JSON.stringify(o));return true;}catch{return false;}
+}
+// Ren funktion: en rad ur vantarBild in, kortets innehåll ut. skicka(svar,kommentar,stanna,visa) finns bara när frågan går
+// att besvara här och ger tom text eller felet. hinder(svar,kommentar,stanna) ger tom text eller varför svaret inte går.
+function idagKort(r,d=idagData){
+ const projekt=r.projekt||(r.niva==='projekt'?'Projekt':'Zeus'),koId=/^ko-(.+)$/.exec(r.id)?.[1];
+ const ko=koId?beslutRader.find(x=>x.id===koId):null;
+ if(r.kalla==='Drift-ja'){
+  const nr=(/^drift-(\d+)$/.exec(r.id)||[])[1]||'',m=Object.hasOwn(IDAG_DRIFT,nr)?IDAG_DRIFT[nr]:null;
+  return {plats:'Zeus, ändring '+nr,fraga:m?.fraga||'Ska ändring '+nr+' slås på i Zeus databas?',ja:'Ändringen slås på i Zeus databas.',nej:'Inget ändras.',
+   rad:m?.rad||'Be Claude förklara ändringen innan du svarar.',gor:'Så svarar du: skriv till Claude i chatten, ja eller nej till ändring '+nr+'.',lankar:r.lankar.map(l=>({...l,text:'Visa på GitHub'}))};
+ }
+ if(ko&&ko.kalla==='agarbeslut'){
+  const vid=beslutVid.get(koId)||{},k=beslutKlartext(ko,vid.rad),baslinje=beslutBaslinje.has(koId)&&!beslutRapportLast.has(koId);
+  const s=beslutSammanfattning(k.varfor),belopp=ko.belopp_sek!=null?'Belopp: '+kr(ko.belopp_sek)+'.':'';
+  return {plats:projekt,fraga:k.rubrik,varfor:[s.kort,belopp].filter(Boolean).join(' '),ja:k.ja,nej:k.nej,rad:k.rek||IDAG_DOM[s.dom]||'',helText:vid.detaljer||'',kommentar:'Kommentar (valfri)',detaljId:koId,stanna:beslutStanna.has(koId),rapportId:baslinje?koId:'',
+   jaStopp:baslinje?'Läs hela rapporten innan du svarar Ja.':beslutOlast.has(koId)?'Hela frågan kunde inte läsas, så Ja är spärrat. Uppdatera sidan.':'',
+   varning:(svar,text)=>beslutPlanVarning(koId,svar,text)?BESLUT_PLAN_VARNING:'',
+   hinder:(svar,text,stanna)=>beslutHinder(koId,svar,text,stanna),skicka:(svar,text,stanna,visa)=>beslutSkicka(koId,svar,text,stanna,visa),kvitto:beslutKvitto};
+ }
+ if(ko&&ko.kalla==='produktforslag'){
+  const lank={text:'Läs hela förslaget',url:UUID_RE.test(ko.project_id||'')?'#projekt/'+ko.project_id+'/forslag':'#portfolj'},x=d?.fib?.poster?.get(koId);
+  const kort={plats:projekt,fraga:'Ska Zeus gå vidare med '+String(ko.rubrik||'produktförslaget').replace(/^P/,'p')+'?',varfor:beslutSammanfattning(ktStada(ko.beskrivning)).kort,
+   ja:'Förslaget låses och Zeus gör en byggplan.'+(ko.belopp_sek!=null?' Beräknad kostnad: '+krHel(ko.belopp_sek)+'.':''),nej:'Zeus lägger inget nytt förslag för projektet.',lankar:[lank]};
+  if(!x)return {...kort,gor:'Hela förslaget kunde inte läsas här. Läs och svara på förslagets egen sida.'};
+  const hinder=()=>pfoGodkannHinder(x.f,x.obesvarade);
+  return {...kort,kommentar:'Vad ska ändras?',andra:true,jaStopp:hinder(),
+   hinder:(svar,text)=>svar==='ja'?hinder():svar==='andra'&&String(text||'').length<3?'Skriv vad som ska ändras (minst 3 tecken). Inget svar skickades.':'',
+   skicka:async(svar,text)=>(await pfoRpc('zeus_produktforslag_svara',{p_forslag:koId,p_svar:{ja:'godkann',nej:'nej',andra:'andra'}[svar],p_kommentar:text},PFO_V3.svaraArgs,PFO_V3.svaraSvar)).fel||'',
+   kvitto:svar=>({ja:'Förslaget är godkänt.',nej:'Du sa nej till förslaget.',andra:'Zeus har fått din ändring.'+pfoAndraVantar(x.obesvarade)})[svar]};
+ }
+ if(ko&&ko.kalla==='godkannande')return {plats:projekt,fraga:ktStada(ko.rubrik)||ko.rubrik,varfor:beslutSammanfattning(ktStada(ko.beskrivning)).kort,ja:'Agenten får göra det här.',nej:'Agenten får inte göra det.',detaljId:koId,
+  hinder:()=>UUID_RE.test(koId)?'':'Frågan saknar ett giltigt id. Inget svar skickades.',skicka:async svar=>await levGodkSkicka(koId,svar==='ja'?'approved':'rejected')?'':IDAG_EJ_SPARAT,kvitto:svar=>svar==='ja'?'Godkänt.':'Avslaget.'};
+ const e=ko&&ko.kalla==='eskalering'?d?.lev?.eskalering?.data?.find(x=>x.eskalering_id===koId):null;
+ if(e)return {plats:projekt,fraga:'Ska Zeus fortsätta med ”'+e.titel+'”?',varfor:UTV_ESK[e.kod]||'',ja:'Zeus fortsätter enligt reglerna.',nej:'Beställningen stoppas för gott.',detaljId:koId,hinder:()=>'',
+  skicka:async svar=>{const s=svar==='ja'?'fortsatt':'stoppa',args={p_id:koId,p_svar:s,p_kommentar:null};
+   if(!utvGiltig(UTV_V3.eskArgs,args))return 'Svaret följer inte kontraktet. Inget skickades.';
+   const {data,error}=await sb.rpc('zeus_eskalering_svara',args);
+   return error||!schemaCheck(UTV_V3.eskSvar,data)||data.eskalering_id!==koId||data.svar!==s?IDAG_EJ_SPARAT:'';},kvitto:svar=>svar==='ja'?'Zeus fortsätter.':'Beställningen är stoppad.'};
+ const k=vantarKlartext(r);
+ return {plats:projekt,fraga:k.rubrik,varfor:k.varfor,ja:r.ja,nej:r.nej,gor:'Så svarar du: '+(k.gor||r.gor),lankar:r.lankar};
+}
+const IDAG_SVAR_TEXT={ja:'Du svarade Ja.',nej:'Du svarade Nej.',andra:'Du bad om en ändring.'};
+function idagKortHtml(r,inteNu=idagInteNuLas()){
+ const k=idagKort(r),id=esc(r.id),p=idagSvar.get(r.id),fel=idagFel.get(r.id),utkast=idagUtkast.get(r.id)||'';
+ const knapp=(vad,text,klass,extra='')=>'<button type="button" class="'+klass+'" data-idag-gor="'+vad+'" data-idag-fokus="'+vad+'-'+id+'"'+extra+'>'+text+'</button>';
+ const topp='<article class="idag-kort" data-idag-kort="'+id+'" aria-labelledby="idagFraga-'+id+'"><div class="idag-plats">'+esc(k.plats)+'</div><h2 id="idagFraga-'+id+'">'+esc(k.fraga||r.rubrik||'Fråga utan rubrik')+'</h2>';
+ const slut=h=>topp+'<div class="idag-efter" role="status">'+h+'</div></article>';
+ if(p)return slut('<span>'+IDAG_SVAR_TEXT[p.svar]+' '+esc(p.lage==='vantar'?'Skickas om tio sekunder.':p.text||'Sparar…')+'</span>'+(p.lage==='vantar'?knapp('angra','Ångra','idag-angra'):''));
+ if(inteNu[r.id])return slut('<span>Ligger kvar till i morgon.</span>'+knapp('angra','Ångra','idag-angra'));
+ const rad=(klass,ord,text)=>text?'<b class="'+klass+'">'+ord+'</b><span>'+esc(text)+'</span>':'';
+ const lank=l=>'<a class="idag-lank" href="'+esc(l.url)+'"'+(/^https:/.test(l.url)?' target="_blank" rel="noopener noreferrer"':'')+'>'+esc(l.text)+'</a>';
+ const extern=(k.lankar||[]).filter(l=>/^(https:|#|\/)/.test(l.url)).map(lank).join('');
+ const mer=k.skicka&&(k.kommentar||k.detaljId)?'<details class="idag-mer" id="idagMer-'+id+'"'+(k.helText?' open':'')+'><summary data-idag-fokus="mer-'+id+'">Mer om frågan</summary>'
+  // Frågans hela text (zeus_agarbeslut.detaljer) kan ha flera frågor och är därför uppfälld från början.
+  +(k.helText?'<div class="idag-heltext" data-avsikt-fulltext>'+esc(k.helText)+'</div>':'')
+  +(k.kommentar?'<label for="idagText-'+id+'">'+esc(k.kommentar)+'</label><textarea id="idagText-'+id+'" data-idag-text data-idag-fokus="text-'+id+'" rows="2" maxlength="1000">'+esc(utkast)+'</textarea>':'')
+  +'<div class="idag-knappar">'+(k.andra?knapp('andra','Be om ändringen','idag-tyst'):'')+(k.stanna?knapp('stanna','Ja, och stanna efter denna del','idag-tyst',k.jaStopp?' disabled':''):'')
+  +(k.detaljId?knapp('detaljer','Alla detaljer','idag-tyst'):'')+'</div></details>':'';
+ return topp+(k.varfor?'<p class="idag-varfor">'+esc(k.varfor)+'</p>':'')
+  +'<div class="idag-betyder">'+rad('ja','Ja',k.ja)+rad('nej','Nej',k.nej)+rad('rad','Råd',k.rad)+'</div>'
+  +(k.gor?'<p class="idag-varfor">'+esc(k.gor)+'</p>':'')
+  +(k.skicka&&k.jaStopp?'<p class="idag-varfor" id="idagStopp-'+id+'">'+esc(k.jaStopp)+'</p>':'')
+  +(fel?'<p class="idag-fel" role="alert">'+esc(fel)+'</p>':'')
+  +'<div class="idag-knappar">'+(k.skicka?knapp('ja','Ja','idag-ja',k.jaStopp?' disabled aria-describedby="idagStopp-'+id+'"':'')+knapp('nej','Nej','idag-nej'):'')
+  +(k.rapportId?knapp('rapport','Läs rapporten','idag-tyst'):'')+(k.skicka?'':extern)+knapp('intenu','Inte nu','idag-tyst')+(k.skicka?extern:'')+'</div>'+mer+'</article>';
+}
+const idagPaSidan=()=>aktuellRutt?.id==='idag'&&!!idagData;
+// Skickar ett svar nu. true = sparat. Ett svar som redan är på väg skickas inte igen; samma löfte väntas in.
+function idagSkicka(id){
+ const p=idagSvar.get(id);if(!p)return Promise.resolve(true);
+ if(p.lage==='vantar'){clearTimeout(p.timer);p.lage='skickar';p.text='Sparar…';p.lofte=idagSkickaNu(id,p);}
+ return p.lofte;
+}
+async function idagSkickaNu(id,p){
+ let fel='';
+ // Spärrarna prövas en gång till: läget kan ha ändrats sedan knappen trycktes.
+ try{
+  // Är sidan öppen gäller den senaste läsningens läge, annars läget när knappen trycktes.
+  const r=idagPaSidan()?idagData.b?.beslut?.find(x=>x.id===id):null,nu=r?idagKort(r):null;
+  if(nu?.skicka)p.kort=nu;
+  if(idagPaSidan())idagRita();
+  fel=p.kort.hinder(p.svar,p.kommentar,p.stanna)||await p.kort.skicka(p.svar,p.kommentar,p.stanna,t=>{p.text=t;if(idagPaSidan())idagRita();})||'';
+ }
+ catch{fel=IDAG_EJ_SPARAT;}
+ if(fel){idagSvar.delete(id);idagFel.set(id,fel);toast('Svaret sparades inte. Öppna Idag och läs varför.');if(idagPaSidan())idagRita();return false;}
+ // Kortet står kvar som sparat, utan knappar, tills en läsning som började efter svaret har kommit (vyIdag). Annars
+ // kunde en äldre läsning eller det sparade innehållet från förra besöket visa frågan som obesvarad.
+ p.lage='sparat';p.text='Svaret är sparat.';
+ idagFel.delete(id);idagUtkast.delete(id);
+ toast(p.kort.kvitto(p.svar,p.stanna));
+ if(idagPaSidan())vyIdag().catch(()=>{});else alUppdatera();
+ return true;
+}
+function idagTryck(id,vad){
+ const r=idagData?.b?.beslut?.find(x=>x.id===id);if(!r)return;
+ const p=idagSvar.get(id),koId=id.replace(/^ko-/,'');
+ if(vad==='angra'){
+  // Knappen kan ligga kvar från ett äldre utseende fast svaret redan är skickat: visa läget som det är.
+  if(p?p.lage!=='vantar':!idagInteNuLas()[id]){idagRita();return;}
+  if(p){clearTimeout(p.timer);idagSvar.delete(id);}else idagInteNuSatt(id,false);
+  idagRita(p?p.svar+'-'+id:'intenu-'+id);return;
+ }
+ if(p){idagRita();return;}
+ if(vad==='detaljer'){oppnaBeslutDetalj(koId);return;}
+ if(vad==='rapport'){Promise.resolve(oppnaBaslinjeRapport(koId)).then(ok=>{if(ok&&idagPaSidan())idagRita();});return;}
+ if(vad==='intenu'){if(idagInteNuSatt(id,true))idagRita('angra-'+id);else{idagFel.set(id,'Webbläsaren kunde inte spara valet. Frågan ligger kvar.');idagRita();}return;}
+ const kort=idagKort(r),stanna=vad==='stanna',svar=stanna?'ja':vad;
+ if(!kort.skicka||!['ja','nej','andra'].includes(svar))return;
+ const kommentar=(idagUtkast.get(id)||'').trim()||null;
+ const hinder=kort.hinder(svar,kommentar,stanna);
+ if(hinder){idagFel.set(id,hinder);idagRita(vad+'-'+id);return;}
+ const varning=kort.varning?.(svar,kommentar);
+ if(varning&&!confirm(varning)){idagFel.set(id,'Inget svar skickades. Svara Nej för att få en ändrad plan.');idagRita(vad+'-'+id);return;}
+ idagFel.delete(id);
+ idagSvar.set(id,{svar,kommentar,stanna,kort,lage:'vantar',text:'',timer:setTimeout(()=>idagSkicka(id),IDAG_ANGRA_MS)});
+ idagRita('angra-'+id);
+}
+// Svar som väntar på sin ångertid skickas när sidan lämnas, byts eller döljs.
+const idagSkickaAlla=async()=>(await Promise.all([...idagSvar.keys()].map(idagSkicka))).every(Boolean);
+globalThis.window?.addEventListener?.('hashchange',idagSkickaAlla);
+globalThis.window?.addEventListener?.('pagehide',idagSkickaAlla);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)idagSkickaAlla();});
+// Stängs fliken medan ett svar är på väg frågar webbläsaren först, eftersom ett avbrutet anrop annars kan gå förlorat.
+globalThis.window?.addEventListener?.('beforeunload',e=>{if(![...idagSvar.values()].some(p=>p.lage!=='sparat'))return;idagSkickaAlla();e.preventDefault?.();});
+document.addEventListener('click',e=>{
+ const k=e.target?.closest?.('[data-idag-gor]'),kort=k&&!k.disabled?k.closest('[data-idag-kort]'):null;
+ if(kort)idagTryck(kort.dataset.idagKort,k.dataset.idagGor);
+});
+document.addEventListener('input',e=>{const kort=e.target?.matches?.('[data-idag-text]')?e.target.closest('[data-idag-kort]'):null;if(kort)idagUtkast.set(kort.dataset.idagKort,e.target.value);});
 // ---------- v3: Agenter (mockup v7, Tobias 2026-12-19: "vad kan vi göra mer för att det skall bli likt PandaOS?",
 // steg 2, ja 06:30 "ja till din plan, kör") ----------
 // En sida med en ruta per AI-modell (puls när den arbetar, senast aktiv, dagens anrop och kostnad) och dagens logg,

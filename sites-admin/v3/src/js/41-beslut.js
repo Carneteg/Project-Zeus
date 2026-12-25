@@ -323,28 +323,44 @@ async function svaraAllaLarm(){
  await vyBeslut();
  return klara;
 }
+// Spärrarna för ett svar på en ägarfråga. Beslutskön och Idag (66a-idag-beslut.js) använder samma två funktioner, så att
+// ett svar från Idag aldrig kan gå förbi en spärr som gäller här. Tom text = svaret får skickas.
+const beslutPausArgs=id=>{const r=beslutRader.find(x=>x.id===id);return r?{p_projekt:r.project_id,p_orsak:STANNA_ORSAK}:null;};
+const beslutJaSparrat=id=>beslutOlast.has(id)||beslutBaslinje.has(id)&&!beslutRapportLast.has(id);
+const BESLUT_PLAN_VARNING='Du svarar Ja. Planen byggs som den är, och din kommentar ändrar den inte. Vill du ha en ändrad plan: välj Avbryt och svara Nej med samma kommentar.';
+// Ett ja startar planen som den är, och kommentaren läses först av nästa plan. Ett nej med kommentar ger en ny plan.
+const beslutPlanVarning=(id,svar,kommentar)=>svar==='ja'&&!!kommentar&&!!beslutVid.get(id)?.byggplan;
+function beslutHinder(id,svar,kommentar,stanna){
+ if(svar==='ja'&&beslutOlast.has(id))return 'Frågan kunde inte läsas, så Ja är spärrat. Uppdatera sidan och försök igen. Inget svar skickades.';
+ if(svar==='ja'&&beslutBaslinje.has(id)&&!beslutRapportLast.has(id))return 'Läs hela rapporten först (Hela rapporten med filcitat). Inget svar skickades.';
+ if(!schemaCheck(V3_SCHEMAS.svara,{p_id:id,p_svar:svar,p_kommentar:kommentar}))return 'Svaret följer inte kontraktet (kommentaren får vara högst 1 000 tecken).';
+ const pausArgs=stanna?beslutPausArgs(id):null;
+ if(stanna&&(svar!=='ja'||!beslutStanna.has(id)||!pausArgs||!schemaCheck(V3_SCHEMAS.pausa,pausArgs)))return 'Projektet kunde inte pausas härifrån. Inget svar skickades.';
+ return '';
+}
+// Skickar svaret. visa(text) får läget under tiden. Tom text tillbaka = sparat, annars felet.
 // stanna: pausa projektet först; misslyckas pausen (utom när den redan är begärd) skickas inget ja.
+async function beslutSkicka(id,svar,kommentar,stanna,visa=()=>{}){
+ const rent=e=>String(e.message||'').replace(/^zeus_spärr:\s*/,'');
+ if(stanna){
+  visa('Pausar projektet efter denna del…');
+  const p=await sb.rpc('zeus_projekt_pausa_checkpoint',beslutPausArgs(id));
+  if(p.error&&!/pausas redan/.test(String(p.error.message||'')))return 'Pausen sparades inte, inget svar skickades: '+rent(p.error);
+ }
+ visa(stanna?'Projektet stannar efter denna del. Sparar ja…':'Sparar…');
+ const {error}=await sb.rpc('zeus_agarbeslut_svara',{p_id:id,p_svar:svar,p_kommentar:kommentar});
+ return error?(stanna?'Projektet stannar efter denna del, men svaret sparades inte: ':'Svaret sparades inte: ')+rent(error):'';
+}
+const beslutKvitto=(svar,stanna)=>stanna?'Ja sparat. Zeus verkställer och stannar efter denna del.':svar==='ja'?'Ja sparat. Zeus verkställer.':'Nej sparat.';
 async function svaraBeslut(kort,svar,stanna){
  const id=kort.dataset.id,kommentar=kort.querySelector('textarea')?.value.trim()||null,status=kort.querySelector('[role="status"]');
- const args={p_id:id,p_svar:svar,p_kommentar:kommentar};
- if(svar==='ja'&&beslutOlast.has(id)){status.textContent='Frågan kunde inte läsas, så Ja är spärrat. Uppdatera sidan och försök igen. Inget svar skickades.';return;}
- if(svar==='ja'&&beslutBaslinje.has(id)&&!beslutRapportLast.has(id)){status.textContent='Läs hela rapporten först (Hela rapporten med filcitat). Inget svar skickades.';return;}
- if(!schemaCheck(V3_SCHEMAS.svara,args)){status.textContent='Svaret följer inte kontraktet (kommentaren får vara högst 1 000 tecken).';return;}
- // Ett ja startar planen som den är, och kommentaren läses först av nästa plan. Ett nej med kommentar ger en ny plan.
- if(svar==='ja'&&kommentar&&beslutVid.get(id)?.byggplan&&!confirm('Du svarar Ja. Planen byggs som den är, och din kommentar ändrar den inte. Vill du ha en ändrad plan: välj Avbryt och svara Nej med samma kommentar.')){status.textContent='Inget svar skickades. Svara Nej för att få en ändrad plan.';return;}
- const rad=stanna?beslutRader.find(r=>r.id===id):null,pausArgs=rad?{p_projekt:rad.project_id,p_orsak:STANNA_ORSAK}:null;
- if(stanna&&(svar!=='ja'||!beslutStanna.has(id)||!pausArgs||!schemaCheck(V3_SCHEMAS.pausa,pausArgs))){status.textContent='Projektet kunde inte pausas härifrån. Inget svar skickades.';return;}
- const slapp=()=>kort.querySelectorAll('button').forEach(b=>{b.disabled=b.dataset?.svar==='ja'&&(beslutOlast.has(id)||beslutBaslinje.has(id)&&!beslutRapportLast.has(id));});
+ const hinder=beslutHinder(id,svar,kommentar,stanna);
+ if(hinder){status.textContent=hinder;return;}
+ if(beslutPlanVarning(id,svar,kommentar)&&!confirm(BESLUT_PLAN_VARNING)){status.textContent='Inget svar skickades. Svara Nej för att få en ändrad plan.';return;}
  kort.querySelectorAll('button').forEach(b=>b.disabled=true);
- if(stanna){
-  status.textContent='Pausar projektet efter denna del…';
-  const p=await sb.rpc('zeus_projekt_pausa_checkpoint',pausArgs);
-  if(p.error&&!/pausas redan/.test(String(p.error.message||''))){status.textContent='Pausen sparades inte, inget svar skickades: '+String(p.error.message||'').replace(/^zeus_spärr:\s*/,'');slapp();return;}
- }
- status.textContent=stanna?'Projektet stannar efter denna del. Sparar ja…':'Sparar…';
- const {error}=await sb.rpc('zeus_agarbeslut_svara',args);
- if(error){status.textContent=(stanna?'Projektet stannar efter denna del, men svaret sparades inte: ':'Svaret sparades inte: ')+String(error.message||'').replace(/^zeus_spärr:\s*/,'');slapp();return;}
- toast(stanna?'Ja sparat. Zeus verkställer och stannar efter denna del.':svar==='ja'?'Ja sparat. Zeus verkställer.':'Nej sparat.');
+ const fel=await beslutSkicka(id,svar,kommentar,stanna,t=>{status.textContent=t;});
+ if(fel){status.textContent=fel;kort.querySelectorAll('button').forEach(b=>{b.disabled=b.dataset?.svar==='ja'&&beslutJaSparrat(id);});return;}
+ toast(beslutKvitto(svar,stanna));
  await beslutLasOm();
 }
 document.addEventListener('click',e=>{

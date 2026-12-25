@@ -1200,13 +1200,13 @@
   },
   {
    "id": "fas23.idag",
-   "funktion": "Idag: en sida i tre delar (Beslut, Projekt, Hälsa) med alla tal ur zeus_agarlage",
+   "funktion": "Idag: beslut med Ja och Nej på kortet, fel som lagas, månadens AI-kostnad och projekten",
    "idag": null,
    "ny": "#idag",
    "niva": "global",
    "skiva": 9,
    "status": "byggd",
-   "motivering": "Fas 2+3, Tobias 2026-12-07: \"Stäng sajten i nuvarande form och ersätt den med en enda sida i tre delar: Beslut … Projekt … Hälsa\"."
+   "motivering": "Ägarbeslut 2026-12-24 (Zeus-private #26), skissen Idag. Ersätter startsidan i tre delar från 2026-12-07. Felkö, drift och modeller finns under Under huven och Zeus."
   },
   {
    "id": "fas23.teknik",
