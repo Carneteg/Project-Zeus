@@ -502,7 +502,7 @@ select 'vanligt felhandelse ' || case when not exists (select 1 from agent_event
 -- Regel 29 (261): ingen incident "Zeus har stannat" hos zeus och ingen utredning av en modell.
 select 'vanligt utredning ' || case
   when exists (select 1 from zeus_arende a join p on p.id = a.project_id where a.klass = 'incident' or a.ansvarig = 'zeus' or a.kalla = 'stoppvakt')
-    then 'FEL ' || (select string_agg(p.namn || ':' || a.kalla || ':' || a.klass || ':' || a.ansvarig || ':' || left(a.rubrik, 40), ' ') from zeus_arende a join p on p.id = a.project_id
+    then 'FEL ' || (select string_agg(p.namn || ':' || a.kalla || ':' || a.klass || ':' || a.ansvarig || ':' || left(a.rubrik, 40), ' ' order by p.namn, a.kalla) from zeus_arende a join p on p.id = a.project_id
                      where a.klass = 'incident' or a.ansvarig = 'zeus' or a.kalla = 'stoppvakt')
   when (select count(*) from zeus_utredning) <> (select utredningar from fore) then 'FEL en utredning startades'
   when exists (select 1 from agent_events e where e.event_type in ('stopp339_fel', 'utredning_261_fel') and e.created_at >= (select min(x.created_at) from zeus_byggorder x join p on p.o = x.id))
@@ -1157,7 +1157,7 @@ kopia "$DB" "${DB}_mut"
 ut=$(vanligt "${DB}_mut" "$(andra "$GH" "$MARKOR" "$UTAN_MARKOR"); alter table zeus_forsok disable trigger zeus_forsok_granskningshinder_365; alter table agent_tasks disable trigger zeus_z_felko_granskningshinder_365")
 slang "${DB}_mut"
 for rad in 'vanligt fixturen ok' 'vanligt ordern FEL K:underkand' 'vanligt betalt FEL en ny order: ' 'V del 1 försök 1 planerad' \
-           'vanligt forsoket FEL K:stoppad:anthropic:ovrigt' 'vanligt felkon FEL K:failed:true V:failed:true' 'vanligt utredning FEL V:stoppvakt:incident:zeus'; do
+           'vanligt forsoket FEL K:stoppad:anthropic:ovrigt' 'vanligt felkon FEL K:failed:true V:failed:true' 'vanligt utredning FEL K:stoppvakt:incident:zeus'; do
   case "$ut" in *"$rad"*) ;; *) fel "utan rättningen visar provet inte '$rad': $(printf '%s\n' "$ut" | tr '\n' ' ')" ;; esac
 done
 echo '365 OK: utan rättningen visar provet i de vanliga projekten 339:s betalda försök (ordern underkänd, en ny order planerad), byggarens familj som misslyckad och incidenten hos zeus'

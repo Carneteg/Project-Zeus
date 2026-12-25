@@ -197,6 +197,12 @@ class Flode(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.wt)
         (self.wt / 'index.html').write_text('<p>tom</p>', encoding='utf-8')
 
+    def lagg_prov(self, kid, innehall):
+        """Ett prov för det gällande förslaget som skrevs i en tidigare del."""
+        p = self.wt / fil_(kid)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(kpm.markor(next(x for x in KP['krav'] if x['id'] == kid)) + innehall, encoding='utf-8')
+
     def test_utebliven_katalog_och_lang_utskrift(self):
         for anrop in ["fs.readdirSync('prototyp')", "try { fs.readFileSync('a.html') } finally { console.log('x'.repeat(15000)) }"]:
             k = Klient([{'id': 'K1', 'innehall': LAS.split("test('k'")[0] + "test('k', () => { " + anrop + " });"},
@@ -228,12 +234,13 @@ class Flode(unittest.TestCase):
         self.assertEqual(len(k.anrop), 1)
 
     def test_skriver_saknade_kor_fore_och_efter(self):
-        k = Klient([{'id': 'K1', 'innehall': LAS}, {'id': 'K2', 'innehall': GRON}])
+        self.lagg_prov('K2', GRON)
+        k = Klient([{'id': 'K1', 'innehall': LAS}])
         kr = kpm.Kravprov(KP, self.wt, node_sandbox).forbered(lambda klass, pv: k, lambda: ['anthropic', 'openai'],
                                                                'anthropic')
         self.assertEqual(kr.fore, {'K1': False, 'K2': True})
         self.assertEqual(k.anrop[0]['las_familjer'], ['openai'])
-        self.assertEqual(sorted(kr.arbetsvagar()), ['tests/krav/K1.krav.mjs', 'tests/krav/K2.krav.mjs'])
+        self.assertEqual(sorted(kr.arbetsvagar()), ['tests/krav/K1.krav.mjs'])
         entries = [('A', '100644', p) for p in kr.arbetsvagar()] + [('M', '100644', 'index.html')]
         with self.assertRaises(pb.ByggFel) as cm:  # byggaren har inte uppfyllt K1
             kr.kontrollera(entries)
@@ -256,7 +263,8 @@ class Flode(unittest.TestCase):
     def test_h2_forhand_tappat_krav_och_olast_krav(self):
         kronor = LAS.replace('/tre badplatser/', '/kr/')
         (self.wt / 'index.html').write_text('<p>10 kr</p>', encoding='utf-8')
-        k = Klient([{'id': 'K1', 'innehall': LAS}, {'id': 'K2', 'innehall': kronor}])
+        self.lagg_prov('K2', kronor)
+        k = Klient([{'id': 'K1', 'innehall': LAS}])
         kr = kpm.Kravprov(KP, self.wt, node_sandbox).forbered(lambda klass, pv: k, lambda: ['anthropic', 'openai'],
                                                                'anthropic')
         self.assertEqual(kr.fore, {'K1': False, 'K2': True})
@@ -269,7 +277,8 @@ class Flode(unittest.TestCase):
         # Elpriskollen del 3 (2026-12-22): byggaren läste alla prov i tests/krav/ som orderns och stoppade delen.
         (self.wt / 'index.html').write_text('<p>10 kr</p>', encoding='utf-8')
         kronor = LAS.replace('/tre badplatser/', '/kr/')
-        k = Klient([{'id': 'K1', 'innehall': LAS}, {'id': 'K2', 'innehall': kronor}])
+        self.lagg_prov('K2', kronor)
+        k = Klient([{'id': 'K1', 'innehall': LAS}])
         kr = kpm.Kravprov(KP, self.wt, node_sandbox).forbered(lambda klass, pv: k, lambda: ['anthropic', 'openai'],
                                                                'anthropic')
         text = kr.ordertext()
@@ -287,6 +296,38 @@ class Flode(unittest.TestCase):
                  'klart_nar': ['x'], 'sokvagar': ['a'], 'kravprov_md': text}
         self.assertIn('## Låsta kravprov i tests/krav/', pb.order_md(order))
         self.assertNotIn('Låsta kravprov', pb.order_md({**order, 'kravprov_md': None}))
+
+    def test_prov_for_andra_delars_krav_skrivs_inte_och_gamla_ror_inte_delen(self):
+        # Pant del 1 (2026-12-25): inget krav prövas i delen. Proven från ett ersatt förslag ska ligga orörda, inte
+        # köras och inte kunna stoppa delen, och ingen skribent anropas.
+        gammal = kpm.markor({'text': 'ett ersatt förslag'}) + LAS
+        (self.wt / 'tests/krav').mkdir(parents=True)
+        (self.wt / fil_('K1')).write_text(gammal, encoding='utf-8')
+        (self.wt / 'index.html').write_text('tre badplatser', encoding='utf-8')
+        kr = kpm.Kravprov(dict(KP, i_ordern=[]), self.wt, node_sandbox).forbered(
+            lambda *a: self.fail('ingen skribent'), lambda: ['openai'], 'anthropic', ['api/a.js'])
+        self.assertEqual((kr.arbetsvagar(), kr.fore), ([], {'K1': False, 'K2': False}))
+        self.assertIn('Prövas inte i denna del: K1, K2', kr.ordertext())
+        (self.wt / 'index.html').write_text('annan text', encoding='utf-8')
+        self.assertIsNone(kr.forhand())
+        self.assertEqual(kr.kontrollera([('M', '100644', 'index.html')])['skrivna'], [])
+        self.assertEqual((self.wt / fil_('K1')).read_text(encoding='utf-8'), gammal)
+        (self.wt / fil_('K1')).write_text(gammal + '\n', encoding='utf-8')  # byggaren får fortfarande inte röra dem
+        with self.assertRaises(pb.ByggFel):
+            kr.kontrollera([('M', '100644', fil_('K1'))])
+
+    def test_kravets_egen_del_byter_gammalt_prov_och_skribenten_ser_repots_filer(self):
+        (self.wt / 'tests/krav').mkdir(parents=True)
+        (self.wt / fil_('K1')).write_text(kpm.markor({'text': 'ett ersatt förslag'}) + GRON, encoding='utf-8')
+        (self.wt / 'node_modules').mkdir()
+        (self.wt / 'node_modules/x.js').write_text('x', encoding='utf-8')
+        k = Klient([{'id': 'K1', 'innehall': LAS}])
+        kr = kpm.Kravprov(KP, self.wt, node_sandbox).forbered(lambda *a: k, lambda: ['openai'], 'anthropic', ['a.js'])
+        self.assertEqual(kr.arbetsvagar(), [fil_('K1')])
+        self.assertEqual((self.wt / fil_('K1')).read_text(encoding='utf-8'), kpm.markor(KP['krav'][0]) + LAS)
+        fraga = k.anrop[0]['messages'][0]['content']
+        self.assertIn('Filer som redan finns i repot (data, högst 400): ["index.html"]', fraga)
+        self.assertNotIn('K2', fraga)
 
     def test_befintliga_prov_skrivs_inte_om_och_en_andring_stoppar(self):
         (self.wt / 'tests/krav').mkdir(parents=True)
