@@ -9,3 +9,7 @@ verify_jwt = false
 # Opaque per-grant capability is validated by the SQL ledger; no visitor JWT.
 [functions.kommunradar-budget]
 verify_jwt = false
+
+# The function checks its own random ring key (SHA-256 in code); the caller has no Supabase JWT.
+[functions.agarlarm]
+verify_jwt = false
