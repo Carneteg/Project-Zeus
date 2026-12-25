@@ -11,6 +11,6 @@
   "beroenden": "Går in före #1783 till #1785, samma byggare.",
   "kraver_tobias": "Nej.",
   "gren": "claude/idag-kort-utan-knappar",
-  "pr": null,
+  "pr": 1791,
   "lage": "Byggd, väntar på granskning."
 }
