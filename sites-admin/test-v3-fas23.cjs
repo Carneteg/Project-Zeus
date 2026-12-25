@@ -87,20 +87,17 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   const { api, nod } = s;
   await api.lasAgarlage({ tvinga: true });
 
-  // 1. Roten öppnar Idag. Arbetsytan steg 3 (Tobias 2026-12-14, mockupen): Beslut och Händer nu överst, modellerna med
-  // puls (med Pågår nu och Kostnad i dag bredvid, Tobias 2026-12-19 "likt PandaOS"), projekten och Zeus hälsa sist.
-  // Inga andra delar.
+  // 1. Roten öppnar Idag. Skissen Idag (Tobias 2026-12-24): rubriken bär antalet, besluten till vänster, och till höger
+  // felen som lagas, månadens AI-kostnad och projekten. Inget annat. Korten prövas i tests/test_forenklad_brygga.py.
   assert.equal(api.parse('').rutt.id, 'idag');
   api.satRutt(api.rutt.idag); await api.idag();
   const idag = nbsp(nod('vy').innerHTML);
-  const delar = [...idag.matchAll(/<section class="kort idag-del(?: ay-sidokort)?" id="(\w+)"[^>]*>(?:<div class="ay-karta-huvud">)?<h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[2]);
-  assert.deepEqual(delar, ['Beslut', 'Händer nu', 'Modellerna just nu', 'Pågår nu', 'Kostnad i dag', 'Projekt', 'Zeus'], 'startsidans delar i mockupens ordning: ' + delar);
-  assert.equal((idag.match(/<section /g) || []).length - (idag.match(/<section class="kort idag-del(?: ay-sidokort)?"/g) || []).length, 0, 'inga andra delar på startsidan');
-  assert(idag.includes('<span class="num">5</span> beslut väntar på dig'), 'Beslut: källans antal');
-  assert(idag.includes('href="#projektsida/' + P + '"') && idag.includes('Station 5 av 5 · Mål · Fas Validering (1)') && idag.includes('Motsägelse i data'), 'Projekt: station, fas och motsägelse ur källan');
-  assert(idag.includes('<b>Felkön</b> <span class="num">90</span>') && idag.includes('vilar eller okänd puls') && !/1 jan/.test(idag), 'Hälsa: felkön och pulsen ur källan');
-  assert(idag.includes('väntar på dig: 2'), 'Projekt: projektets antal väntande ur källan (2)');
-  assert(/<b>Röda regler i hälsan<\/b> <span class="num">1<\/span> av 1: Nattpasset är rött|<b>Röda regler i hälsan<\/b> <span class="num">1<\/span> av 1/.test(idag), 'Hälsa: röda regler ur källan (1)');
+  const delar = [...idag.matchAll(/<section class="idag-lage[^"]*" id="\w+"><h2>([^<]+)<\/h2>/g)].map((m) => m[1].replace(/ i [a-z]+$/, ''));
+  assert.deepEqual(delar, ['Fel som lagas utan dig', 'AI-kostnad', 'Projekt'], 'högerspaltens delar i skissens ordning: ' + delar);
+  assert.equal((idag.match(/<section /g) || []).length, 4, 'inga andra delar på startsidan');
+  assert.equal(nod('vyRubrik').textContent, '5 beslut väntar på dig', 'rubriken: källans antal');
+  assert(idag.includes('href="#projektsida/' + P + '"') && idag.includes('Zeus arbetar: x') && idag.includes('Uppgifterna om läget går inte ihop.'), 'Projekt: läge, nästa steg och motsägelse ur källan');
+  assert(/<b>[^<]+<\/b><br>Claude ansvarar\./.test(idag), 'ett fel ur hälsans röda regler');
   assert(!idag.includes('Behöver dig i'), 'ingen "Behöver dig i" på startsidan');
 
   // 2. Toppmenyn har exakt tre val, och varje rutt hör till ett av dem eller till Under huven (Tobias 2026-12-24).
@@ -177,17 +174,15 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   await o.api.lasAgarlage({ tvinga: true });
   o.api.satRutt(o.api.rutt.idag); await o.api.idag();
   const oi = nbsp(o.nod('vy').innerHTML);
-  assert(oi.includes('<span class="num">okänt</span> beslut väntar på dig') && oi.includes('<b>Felkön</b> <span class="num">okänt</span>') && oi.includes('Projektens läge är okänt'), 'okänd källa ger okänt');
-  assert(!/<span class="num">0<\/span>/.test(oi), 'aldrig 0 när källan är okänd');
-  const kostnad = /<li class="idag-kostnad">([\s\S]*?)<\/li>/.exec(oi);
-  assert(kostnad && kostnad[1].includes('okänt förbrukat') && kostnad[1].includes('Totaltak för hela Zeus okänt'), 'okänd källa: kostnaden är "okänt förbrukat", aldrig 0: ' + (kostnad && kostnad[1]));
+  assert.equal(o.nod('vyRubrik').textContent, 'Okänt antal beslut väntar på dig');
+  assert(oi.includes('okänt, inte noll') && oi.includes('Projektens läge är okänt') && oi.includes('felen är okända'), 'okänd källa ger okänt');
+  assert(/<div class="idag-belopp"><span>okänt<\/span>/.test(oi) && !oi.includes('0 kr') && !oi.includes('Inga kända fel') && !oi.includes('Inget väntar'), 'aldrig 0 eller tomt när källan är okänd');
 
-  // 6. Reserven (420 inte i drift): felkön är count och märks "räknat i sidan, 420 inte i drift".
+  // 6. Reserven (420 inte i drift): antalet märks "räknat i sidan, 420 inte i drift".
   const r = setup({ ...bas(), agarlage: null, agarlageFel: { code: 'PGRST202', message: 'Could not find the function' }, felkoCount: 90 });
   await r.api.lasAgarlage({ tvinga: true });
   r.api.satRutt(r.api.rutt.idag); await r.api.idag();
-  const ri = nbsp(r.nod('vy').innerHTML);
-  assert(/<b>Felkön<\/b> <span class="num">90<\/span> uppdrag · <span class="dampad">räknat i sidan, 420 inte i drift<\/span>/.test(ri), 'reserven märker felkön på Idag');
+  assert(nbsp(r.nod('vy').innerHTML).includes('Antalet är räknat i sidan, 420 inte i drift.'), 'reserven märker antalet på Idag');
   klart = true;
   console.log('test-v3-fas23: ok (tre menyval, Under huven i nio områden, ' + api.RUTTER.length + ' rutter nås, projektets flikar Översikt och Teknik)');
 })().catch((e) => { console.error(e); process.exit(1); });

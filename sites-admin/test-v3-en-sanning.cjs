@@ -101,10 +101,10 @@ process.on('exit', () => { if (!klart) { console.error('test-v3-en-sanning: FEL,
   const startRubrik = tal(/<b><span[^>]*>([^<]*)<\/span><\/b> beslut väntar/, start, 'startsidans rubrik');
   api.satRutt(api.rutt.karta); await api.karta();
   const karta = tal(/<h2>Väntar på dig · <span class="num"[^>]*>([^<]*)<\/span> beslut<\/h2>/, nod('vy').innerHTML, 'Zeus just nu');
-  // Fas 2+3: startsidan är Idag. Beslut, Hälsa (felkön) och taken ur samma källa.
+  // Fas 2+3: startsidan är Idag. antalet och månadens kostnad ur samma källa.
   api.satRutt(api.rutt.idag); await api.idag();
   const idagHtml = nbsp(nod('vy').innerHTML);
-  const idag = tal(/<p class="idag-tal"><span class="num">([^<]*)<\/span> beslut väntar på dig/, idagHtml, 'Idag, Beslut');
+  const idag = tal(/^(\S+) beslut väntar på dig$/, nod('vyRubrik').textContent, 'Idag, rubriken');
   // Fas 2+3: menyn har ett antal, på Idag (#vantarAntal); #beslutAntal ritas inte längre.
   const vantande = { menyVantar, flik, startOversikt, startRubrik, karta, idag };
   for (const [vy, v] of Object.entries(vantande)) assert.equal(v, String(VANTAR), 'väntande i ' + vy + ' är ' + v + ', källan säger ' + VANTAR + ' (' + JSON.stringify(vantande) + ')');
@@ -118,8 +118,7 @@ process.on('exit', () => { if (!klart) { console.error('test-v3-en-sanning: FEL,
   const driftKorthet = tal(/<b>Fastnade uppdrag<\/b><span class="chip [^"]*">([0-9?]+) väntar/, drift, 'Drift, läget i korthet');
   api.satRutt(api.rutt.karta); await api.karta();
   const kartaFelko = tal(/<b>([0-9]+) uppdrag i felkön/, nod('vy').innerHTML, 'Zeus just nu, felkön');
-  const idagFelko = tal(/<b>Felkön<\/b> <span class="num">([^<]*)<\/span>/, idagHtml, 'Idag, Hälsa');
-  const felko = { ckFelko, system, driftKort, driftKorthet, kartaFelko, idagFelko };
+  const felko = { ckFelko, system, driftKort, driftKorthet, kartaFelko };
   for (const [vy, v] of Object.entries(felko)) assert.equal(v, String(FELKO), 'felkön i ' + vy + ' är ' + v + ', källan säger ' + FELKO + ' (' + JSON.stringify(felko) + ')');
   assert(drift.includes('Listan visar de 50 senaste av 90.'), 'Drift säger att listan är avkortad');
 
@@ -129,7 +128,7 @@ process.on('exit', () => { if (!klart) { console.error('test-v3-en-sanning: FEL,
   // 4. Taken heter det de är och kommer ur källan: System, Ekonomi (kort och mått) och Zeus cellbudget.
   const fk = nbsp(api.fkHem(api.ckData()));
   assert(fk.includes('Totaltak för hela Zeus 5 000 kr') && fk.includes('Zeus egen drift 2 000 kr'), 'System visar båda taken med namn');
-  assert(idagHtml.includes('Totaltak för hela Zeus 5 000 kr') && idagHtml.includes('Zeus egen drift 2 000 kr'), 'Idag visar båda taken ur källan');
+  assert(/<div class="idag-belopp"><span>[0-9 ]+ kr<\/span>/.test(idagHtml), 'Idag visar månadens kostnad ur källan');
   const ekBas = { celler: bas().zeus_cell_ekonomi, agarlage: bas().agarlage, ko: [], fel: [] };
   const ekKort = api.omradeKort('ekonomi', ekBas).map((k) => k.join(' | '));
   assert(!ekKort.join(' ').includes('500 kr)') && !ekKort.join(' ').includes('tak 500'), 'Ekonomi hårdkodar inget tak: ' + ekKort[0]);
