@@ -3,7 +3,7 @@
 // Återanvänd befintliga kontraktsprövade läsningar och bekräftade skrivflöden.
 function fkBelopp(v){return v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?kr(Number(v)):'Okänt';}
 function fkMerLankar(){
- return '<nav class="fk-mer" aria-label="Fler verktyg"><span>Mer</span><a href="#idag">Idag</a><a href="#bygguppdrag">Beställningar</a><button type="button" class="fk-lankknapp" data-ck-nod="kp">Händelselogg</button><a href="#arkiv">Arkiv</a><a href="#zeus/utveckling">Utveckling av Zeus</a><a href="#zeus/sa-funkar">Så funkar Zeus</a></nav>';
+ return '<nav class="fk-mer" aria-label="Fler verktyg"><span>Mer</span><a href="#idag">Idag</a><a href="#bygguppdrag">Beställningar</a><button type="button" class="fk-lankknapp" data-ck-nod="kp">Händelselogg</button><a href="#arkiv">Arkiv</a><a href="#zeus/utveckling">Utveckling av Zeus</a></nav>';
 }
 // Projektradens läge (Qodo på #815): arkiverat först, sedan en giltig rad i projektens läge (308), annars okänt.
 // Behöver dig bara enligt lageBehoverDig. Pulsen är separat information (fkPulsText), aldrig läget.

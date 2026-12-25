@@ -100,6 +100,11 @@ function idagKortHtml(r,inteNu=idagInteNuLas()){
   +'<div class="idag-knappar">'+(k.skicka?knapp('ja','Ja','idag-ja',k.jaStopp?' disabled aria-describedby="idagStopp-'+id+'"':'')+knapp('nej','Nej','idag-nej'):'')
   +(k.rapportId?knapp('rapport','Läs rapporten','idag-tyst'):'')+(k.skicka?'':extern)+knapp('intenu','Inte nu','idag-tyst')+(k.skicka?extern:'')+'</div>'+mer+'</article>';
 }
+// Frågor i kön som källan inte räknar som ägarens beslut (skyddade merger, tekniska frågor) eller inte har hunnit räkna.
+// De går att besvara på Idag, hopfällda under besluten, med samma kort och spärrar.
+const idagOvriga=b=>[...(b?.hanteras||[]),...(b?.beslut||[]).filter(r=>r.osaker)].filter(r=>/^ko-/.test(r.id));
+const idagRad=id=>[...(idagData?.b?.beslut||[]),...idagOvriga(idagData?.b)].find(x=>x.id===id);
+const idagFormular=new Map(); // ifyllda formulär per beställning och version, så att de finns kvar efter Inte nu och Ångra
 const idagPaSidan=()=>aktuellRutt?.id==='idag'&&!!idagData;
 // Skickar ett svar nu. true = sparat. Ett svar som redan är på väg skickas inte igen; samma löfte väntas in.
 function idagSkicka(id){
@@ -112,7 +117,7 @@ async function idagSkickaNu(id,p){
  // Spärrarna prövas en gång till: läget kan ha ändrats sedan knappen trycktes.
  try{
   // Är sidan öppen gäller den senaste läsningens läge, annars läget när knappen trycktes.
-  const r=idagPaSidan()?idagData.b?.beslut?.find(x=>x.id===id):null,nu=r?idagKort(r):null;
+  const r=idagPaSidan()?idagRad(id):null,nu=r?idagKort(r):null;
   if(nu?.skicka)p.kort=nu;
   if(idagPaSidan())idagRita();
   fel=p.kort.hinder(p.svar,p.kommentar,p.stanna)||await p.kort.skicka(p.svar,p.kommentar,p.stanna,t=>{p.text=t;if(idagPaSidan())idagRita();})||'';
@@ -128,7 +133,7 @@ async function idagSkickaNu(id,p){
  return true;
 }
 function idagTryck(id,vad){
- const r=idagData?.b?.beslut?.find(x=>x.id===id);if(!r)return;
+ const r=idagRad(id);if(!r)return;
  const p=idagSvar.get(id),koId=id.replace(/^ko-/,'');
  if(vad==='angra'){
   // Knappen kan ligga kvar från ett äldre utseende fast svaret redan är skickat: visa läget som det är.

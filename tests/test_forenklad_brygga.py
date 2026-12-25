@@ -964,8 +964,32 @@ class ForenkladBryggaResor:
         # Ett tryck på ett annat kort ritar om hela sidan medan formuläret är ifyllt.
         p.click('[data-idag-kort$="000700"] [data-idag-gor="intenu"]')
         p.wait_for_selector('[data-idag-kort$="000700"]:has-text("Ligger kvar till i morgon")')
+        # Inte nu och Ångra på formulärets eget kort tar inte bort det ifyllda.
+        kort.locator('[data-idag-gor="intenu"]').click()
+        kort.locator('[data-idag-gor="angra"]').click()
+        if not kort.locator('input[name="budget"]').is_visible():
+            kort.locator('summary:has-text("Ja, godkänn och sätt en budget")').click()
         self.assertEqual(p.locator('input[name="budget"]').input_value(), '25')
         self.assertTrue(p.locator('input[name="budget"]').is_visible(), 'formuläret är fortfarande utfällt')
+        self.assertFalse(errors, errors)
+
+    def test_fraga_som_inte_raknas_gar_att_besvara_fran_lanken_i_arenden(self):
+        # Skyddade merger klassas som hanterade av källan. Svaret får inte bara finnas i den gömda Beslutskön.
+        p, errors = self._sida()
+        p.evaluate(IDAG_JS)
+        p.evaluate(r"""() => { const D=window.__ckD,U=window.__ckU,rad=D.zeus_beslutsko.find(r=>r.id===U(960));
+         D.zeus_beslutsko=[{...rad,rubrik:'Skyddad merge: #666 Exempel',niva:'zeus',project_id:null,projekt:null}];
+         D.zeus_agarbeslut=[{...D.zeus_agarbeslut[0],typ:'ovrigt',project_id:null,bunt:'cockpit272:666:'+'a'.repeat(40),pr_nummer:666}];D.zeus_pagar_nu=[];
+         const f=window.__ckAgarlage;window.__ckAgarlage=x=>{const l=f(x);l.vantar.poster.forEach(q=>{q.klass='hanteras';q.orsak='x';});l.vantar.hanteras=l.vantar.antal;l.vantar.antal=0;return l;};
+         location.hash='#arenden'; }""")
+        p.click('#vy a[href="#idag"]')
+        p.click('#idagOvriga > summary')
+        self.assertEqual(p.locator('#vyRubrik').inner_text(), 'Inget väntar på dig')
+        kort = p.locator('#idagOvriga [data-idag-kort$="000960"]')
+        kort.locator('[data-idag-gor="nej"]').click()
+        kort.locator('text=Du svarade Nej.').wait_for()
+        p.evaluate("location.hash='#projekt'")
+        p.wait_for_function("window.__ckD.zeus_beslutsko.length===0")
         self.assertFalse(errors, errors)
 
     def test_bygguppdrag_visar_bestallningar_och_sag_till_codex(self):

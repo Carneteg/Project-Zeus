@@ -2414,6 +2414,10 @@ body:is([data-vy="bygguppdrag"],[data-vy="arenden"]) #vy details.kort>summary::-
 body:is([data-vy="bygguppdrag"],[data-vy="arenden"]) #vy details.kort>summary::before{content:"\25B8";color:var(--dampad)}
 body:is([data-vy="bygguppdrag"],[data-vy="arenden"]) #vy details.kort[open]>summary::before{content:"\25BE"}
 .idag-form form>p.dampad:first-child{display:none}
+.idag-ovriga{display:grid;gap:12px}.idag-ovriga>summary{min-height:44px;gap:8px;color:var(--dampad);list-style:none}.idag-ovriga>summary::-webkit-details-marker{display:none}
+.idag-ovriga>summary::before{content:"\25B8"}.idag-ovriga[open]>summary::before{content:"\25BE"}.idag-ovriga>.idag-kort{margin-top:12px}
+/* Svaret på ett formulär syns nederst på skärmen även när kortet står högt upp. */
+#idagBeslut #beslutStatus:not(:empty){position:sticky;bottom:12px;padding:12px;border:1px solid var(--kant);border-radius:10px;background:var(--yta)}
 </style>
 </head>
 <body>
@@ -15135,7 +15139,7 @@ if(typeof sb!=='undefined'&&sb?.auth?.onAuthStateChange)sb.auth.onAuthStateChang
 // Återanvänd befintliga kontraktsprövade läsningar och bekräftade skrivflöden.
 function fkBelopp(v){return v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?kr(Number(v)):'Okänt';}
 function fkMerLankar(){
- return '<nav class="fk-mer" aria-label="Fler verktyg"><span>Mer</span><a href="#idag">Idag</a><a href="#bygguppdrag">Beställningar</a><button type="button" class="fk-lankknapp" data-ck-nod="kp">Händelselogg</button><a href="#arkiv">Arkiv</a><a href="#zeus/utveckling">Utveckling av Zeus</a><a href="#zeus/sa-funkar">Så funkar Zeus</a></nav>';
+ return '<nav class="fk-mer" aria-label="Fler verktyg"><span>Mer</span><a href="#idag">Idag</a><a href="#bygguppdrag">Beställningar</a><button type="button" class="fk-lankknapp" data-ck-nod="kp">Händelselogg</button><a href="#arkiv">Arkiv</a><a href="#zeus/utveckling">Utveckling av Zeus</a></nav>';
 }
 // Projektradens läge (Qodo på #815): arkiverat först, sedan en giltig rad i projektens läge (308), annars okänt.
 // Behöver dig bara enligt lageBehoverDig. Pulsen är separat information (fkPulsText), aldrig läget.
@@ -18259,7 +18263,7 @@ function idagRita(fokus){
  const el=document.activeElement,hade=el&&vy.contains?.(el)&&!el.closest?.('#mcLada')?el.dataset?.idagFokus||'':null,lank=el?.tagName==='A'?el.getAttribute('href'):null,val=el?.tagName==='TEXTAREA'?[el.selectionStart,el.selectionEnd]:null;
  const tillstand=vyTillstandTa(),inteNu=idagInteNuLas(),formNyckel=f=>f.dataset.levForm+'|'+f.dataset.id+'|'+(f.dataset.sha||'');
  // Ett bygggodkännande besvaras i ett formulär på kortet. Det ifyllda formuläret flyttas med när sidan ritas om.
- const formular=new Map([...(vy.querySelectorAll?.('form[data-lev-form]')||[])].map(f=>[formNyckel(f),f]));
+ for(const f of vy.querySelectorAll?.('form[data-lev-form]')||[])idagFormular.set(formNyckel(f),f);
  $('vyRubrik').textContent=idagRubrik(n);
  let h='<div class="idag" data-idag><section class="idag-beslut" id="idagBeslut" aria-label="Beslut">';
  if(kalla?.reserv)h+='<p class="idag-not">Antalet är '+esc(AL_RESERV_TEXT)+'.</p>';
@@ -18268,6 +18272,8 @@ function idagRita(fokus){
  else{
   h+=rader.map(r=>idagKortHtml(r,inteNu)).join('');
   if(n!==null&&n>rader.length)h+='<p class="idag-not" role="status">'+esc(String(n-rader.length))+' av besluten kunde inte visas här. Öppna Ärenden nedan.</p>';
+  const ovriga=idagOvriga(b);
+  if(ovriga.length)h+='<details class="idag-ovriga" id="idagOvriga"><summary>'+(ovriga.length===1?'En fråga till som inte räknas':ovriga.length+' frågor till som inte räknas')+' som ditt beslut</summary><p class="idag-not">Zeus och assistenterna sköter dem. Du kan svara om du vill.</p>'+ovriga.map(r=>idagKortHtml(r,inteNu)).join('')+'</details>';
   if(b.fel?.length)h+='<p class="idag-not" role="status">En eller flera källor kunde inte läsas, så listan kan sakna något.</p>';
  }
  h+=fibFelHtml()+fibFragorHtml()+'<p class="idag-lankar" role="status" id="beslutStatus"></p><p class="idag-lankar"><a href="#arenden">Ärenden</a>'+farskSpan('idag')+'</p></section>'
@@ -18275,7 +18281,7 @@ function idagRita(fokus){
  // En öppen detaljlåda ligger bredvid och ritas inte om: rapporten ska gå att läsa klart.
  const yta=vy.querySelector?.('[data-idag]');
  if(yta&&vy.querySelector('#mcLada'))yta.outerHTML=h;else vy.innerHTML=h+mcLadaSkal();
- for(const f of vy.querySelectorAll?.('form[data-lev-form]')||[]){const gammal=formular.get(formNyckel(f));if(gammal)f.replaceWith(gammal);}
+ for(const f of vy.querySelectorAll?.('form[data-lev-form]')||[]){const gammal=idagFormular.get(formNyckel(f));if(gammal)f.replaceWith(gammal);}
  vyTillstandSatt(tillstand);
  if(el?.closest?.('form[data-lev-form]')&&vy.contains(el)){el.focus({preventScroll:true});return;}
  const nyckel=fokus||hade;
@@ -18419,6 +18425,11 @@ function idagKortHtml(r,inteNu=idagInteNuLas()){
   +'<div class="idag-knappar">'+(k.skicka?knapp('ja','Ja','idag-ja',k.jaStopp?' disabled aria-describedby="idagStopp-'+id+'"':'')+knapp('nej','Nej','idag-nej'):'')
   +(k.rapportId?knapp('rapport','Läs rapporten','idag-tyst'):'')+(k.skicka?'':extern)+knapp('intenu','Inte nu','idag-tyst')+(k.skicka?extern:'')+'</div>'+mer+'</article>';
 }
+// Frågor i kön som källan inte räknar som ägarens beslut (skyddade merger, tekniska frågor) eller inte har hunnit räkna.
+// De går att besvara på Idag, hopfällda under besluten, med samma kort och spärrar.
+const idagOvriga=b=>[...(b?.hanteras||[]),...(b?.beslut||[]).filter(r=>r.osaker)].filter(r=>/^ko-/.test(r.id));
+const idagRad=id=>[...(idagData?.b?.beslut||[]),...idagOvriga(idagData?.b)].find(x=>x.id===id);
+const idagFormular=new Map(); // ifyllda formulär per beställning och version, så att de finns kvar efter Inte nu och Ångra
 const idagPaSidan=()=>aktuellRutt?.id==='idag'&&!!idagData;
 // Skickar ett svar nu. true = sparat. Ett svar som redan är på väg skickas inte igen; samma löfte väntas in.
 function idagSkicka(id){
@@ -18431,7 +18442,7 @@ async function idagSkickaNu(id,p){
  // Spärrarna prövas en gång till: läget kan ha ändrats sedan knappen trycktes.
  try{
   // Är sidan öppen gäller den senaste läsningens läge, annars läget när knappen trycktes.
-  const r=idagPaSidan()?idagData.b?.beslut?.find(x=>x.id===id):null,nu=r?idagKort(r):null;
+  const r=idagPaSidan()?idagRad(id):null,nu=r?idagKort(r):null;
   if(nu?.skicka)p.kort=nu;
   if(idagPaSidan())idagRita();
   fel=p.kort.hinder(p.svar,p.kommentar,p.stanna)||await p.kort.skicka(p.svar,p.kommentar,p.stanna,t=>{p.text=t;if(idagPaSidan())idagRita();})||'';
@@ -18447,7 +18458,7 @@ async function idagSkickaNu(id,p){
  return true;
 }
 function idagTryck(id,vad){
- const r=idagData?.b?.beslut?.find(x=>x.id===id);if(!r)return;
+ const r=idagRad(id);if(!r)return;
  const p=idagSvar.get(id),koId=id.replace(/^ko-/,'');
  if(vad==='angra'){
   // Knappen kan ligga kvar från ett äldre utseende fast svaret redan är skickat: visa läget som det är.
