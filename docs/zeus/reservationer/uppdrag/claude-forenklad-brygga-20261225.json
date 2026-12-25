@@ -1,0 +1,16 @@
+{
+  "id": "claude-forenklad-brygga-20261225",
+  "vad": "Förenklad Kommandobrygga v3 enligt Tobias beställning 2026-12-24 (Zeus-private #26, merge-commit 8dd7180). Steg 1: ett publicerat projekt som inte byggs visas under Marknad.",
+  "kedjesteg": "undantag: ägarens beställning, bara gränssnitt",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "sites-admin/v3/, sites-admin/test-v3-*.cjs, tests/test_forenklad_brygga.py, tests/test_cockpit_live.py, tests/test_mission_control.py, tests/test_projekt_rail_overlap.py, README.md, docs/LESSONS.md",
+  "klart": "De nya vyerna är publicerade och jämförda med skisserna del för del, och de sju vyerna är gömda. Raderingen sker tidigast 14 dagar senare.",
+  "beroenden": "Inga migrationer i steg 1 till 6.",
+  "kraver_tobias": "Nej för steg 1 till 6 (beslutet är infört). Ja och Nej på databasändringar (steg 7) kräver en ändrad driftregel.",
+  "gren": "claude/project-thread-s1azh5",
+  "pr": null,
+  "lage": "Steg 1 byggs."
+}
