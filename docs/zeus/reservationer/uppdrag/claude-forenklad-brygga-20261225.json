@@ -11,6 +11,6 @@
   "beroenden": "Inga migrationer i steg 1 till 6.",
   "kraver_tobias": "Nej för steg 1 till 6 (beslutet är infört). Ja och Nej på databasändringar (steg 7) kräver en ändrad driftregel.",
   "gren": "claude/forenklad-brygga-steg6",
-  "pr": 1783,
-  "lage": "Steg 1 mergat i #1780. Steg 2 (toppmeny och Under huven) i #1781. Steg 3 (Idag) i #1782. Steg 4 (Projekt och projektsidan) i #1783. Steg 5 (Zeus) i #1784. Steg 6 (gömda vyer, Bygguppdrag, Hela planen och Ärenden) på grenen claude/forenklad-brygga-steg6."
+  "pr": 1785,
+  "lage": "Steg 1 mergat i #1780. Steg 2 (toppmeny och Under huven) i #1781. Steg 3 (Idag) i #1782. Steg 4 (Projekt och projektsidan) i #1783. Steg 5 (Zeus) i #1784. Steg 6 (gömda vyer, Bygguppdrag, Hela planen och Ärenden) i #1785."
 }
