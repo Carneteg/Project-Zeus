@@ -1,3 +1,10 @@
+// Bara de här rubrikerna får följa med i mejlet; allt annat från databasen utelämnas.
+const ORSAKER = [
+  "Akut larm i Zeus",
+  "GitHub-vakten har stannat",
+  "Timsvepet har stannat",
+];
+
 // Inga mottagare, länkar eller fria texter från anropet eller notiserna.
 export async function agarlarm(
   req: Request,
@@ -43,6 +50,9 @@ export async function agarlarm(
       const subject = typ === "akut"
         ? "Zeus – akut"
         : "Zeus – OM har inte svarat";
+      const orsaker = ORSAKER.filter((o) =>
+        Array.isArray(row.orsaker) && row.orsaker.includes(o)
+      );
       const result = await send("https://api.resend.com/emails", {
         method: "POST",
         headers: {
@@ -54,7 +64,7 @@ export async function agarlarm(
           from: owner,
           to: [owner],
           subject,
-          text: subject + "\n" + row.antal +
+          text: [subject, row.antal, ...orsaker].join("\n") +
             "\nhttps://project-zeus-sites-admin.vercel.app/v3/#vantar",
         }),
       });
