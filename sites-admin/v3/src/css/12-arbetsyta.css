@@ -73,8 +73,7 @@ button,summary.primar,input,textarea,select{border-radius:10px}
 
 /* Steg 3: Idag som i mockupen (66-idag.js). Inkorgen och Händer nu bredvid varandra, modellerna med puls,
    projekten som kort. Pulsen stängs av med prefers-reduced-motion (cockpitens rörelseval gäller bara cockpit). */
-.idag{display:grid;gap:18px}
-.idag>.idag-del,.ay-rad>.idag-del{margin:0}
+.ay-rad>.idag-del{margin:0}
 .ay-rad{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
 @media (max-width:1000px){.ay-rad{grid-template-columns:1fr}}
 .ay-flode{list-style:none;margin:0;padding:0;display:grid;gap:12px}
@@ -84,12 +83,6 @@ button,summary.primar,input,textarea,select{border-radius:10px}
 .ay-flode small{font-size:11.5px}
 .ay-flode-prick{width:9px;height:9px;margin-top:5px;border-radius:50%;background:var(--ay-accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--ay-accent) 16%,transparent)}
 .ay-flode-prick[data-niva="projekt"]{background:var(--ay-accent-2);box-shadow:0 0 0 4px color-mix(in srgb,var(--ay-accent-2) 16%,transparent)}
-.idag-projekt{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
-.idag-projekt>li{display:grid;gap:8px;align-content:start;padding:16px 18px;border-radius:16px;
- background:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.04));border:1px solid var(--ay-glas-kant);box-shadow:var(--ay-skugga-2)}
-.idag-projekt .idag-projekt-namn{font-size:15px;text-decoration:none;color:var(--text)}
-.idag-projekt .idag-projekt-namn:hover{color:var(--ay-accent)}
-.idag-projekt .produkt-plats{margin-left:0}
 
 /* Steg 4: områdessidorna (Projekt, Ekonomi, Teknik, Idéer) i samma lugna stil som Idag. Rubriken står redan i
    sidhuvudet, så områdets egen h1 finns kvar för skärmläsare men syns inte två gånger. Flikarna blir en mjuk

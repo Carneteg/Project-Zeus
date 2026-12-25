@@ -278,7 +278,13 @@ Toppmenyn har tre val: Idag, Projekt och Zeus. Till höger ligger Under huven oc
 samma nödstopp som under Drift. Under huven samlar allt tekniskt i nio områden med ett sökfält, och
 länkar till de gamla sidorna tills de nya vyerna är klara. Gamla adresser som `#teknik` leder till
 Under huven. Mörkt är standard; ljust eller Följ systemet väljs under Inställningar. Fråga Zeus och
-Logga ut ligger i sidfoten. Ägaren beslutade detta 2026-12-24 (Zeus-private #26).
+Logga ut ligger i sidfoten.
+
+Idag visar besluten som kort. Ägarfrågor, produktförslag, agentens godkännanden och eskaleringar besvaras med
+Ja eller Nej på kortet, med samma spärrar som i Beslutskön. Svaret skickas efter tio sekunder och kan ångras
+till dess; lämnas sidan skickas det direkt. Inte nu fäller ihop kortet till nästa dag i den webbläsaren, och
+beslutet räknas fortfarande. Ändringar i databasen besvaras i chatten med Claude. Till höger står fel som
+lagas, månadens AI-kostnad och projekten. Ägaren beslutade detta 2026-12-24 (Zeus-private #26).
 
 ## Omritning under nätväntan
 

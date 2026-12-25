@@ -74,6 +74,60 @@ body[data-vy="under-huven"] .innehall{max-width:960px}
 .uh-traffar a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent-lank)}
 .uh-ingen{margin:0;padding:17px 4px;border-top:1px solid var(--linje);color:var(--text-2)}
 .uh-gamla{margin:28px 4px 0;font-size:14px;color:var(--dampad)}
+
+/* Idag (66-idag.js och 66a-idag-beslut.js), måtten ur skissen Idag */
+body[data-vy="idag"] .innehall{max-width:1240px;box-sizing:border-box}
+body[data-vy="idag"] #vyBeskrivning{display:none}
+body[data-vy="idag"] .innehall h1{margin-bottom:32px}
+.idag{display:flex;flex-wrap:wrap;align-items:flex-start;gap:40px;color:var(--text-2)}
+.idag-beslut{flex:999 1 600px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.idag-kort{background:var(--yta);border:1px solid var(--kant);border-radius:14px;padding:22px 24px;display:flex;flex-direction:column;gap:12px;overflow-wrap:anywhere}
+.idag-plats{font-size:14px;color:var(--dampad)}
+.idag-kort h2{margin:0;font-size:21px;line-height:1.3;font-weight:600;letter-spacing:0;color:var(--text)}
+.idag-varfor,.idag-not,.idag-fel{margin:0}
+.idag-fel{color:light-dark(#8c2f38,#ffb3b3)}
+.idag-betyder{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
+.idag-betyder:empty{display:none}
+.idag-betyder .ja{color:light-dark(#0f6655,#8fe0c8)}
+.idag-betyder .nej{color:light-dark(#8c2f38,#ffb3b3)}
+.idag-betyder .rad{color:light-dark(#8a4f00,#f0b56b)}
+.idag-knappar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.idag-kort button{margin:0;min-height:44px;padding:0 18px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--text-2);box-shadow:none;font:500 16px/1.2 var(--font);cursor:pointer}
+.idag-kort button:hover:not(:disabled){background:var(--yta-2)}
+.idag-kort button:disabled{opacity:.5;cursor:not-allowed}
+.idag-kort button.idag-ja,.idag-kort button.idag-nej{min-width:96px;font-weight:600}
+.idag-kort button.idag-ja{border-color:light-dark(#0f6655,#6fd3bf);background:light-dark(#dcf3ec,#15352f);color:light-dark(#0b4a3e,#c9f5ea)}
+.idag-kort button.idag-ja:hover:not(:disabled){background:light-dark(#c9ebe1,#1c463e)}
+.idag-kort button.idag-nej{border-color:var(--stopp-kant);color:var(--stopp-text)}
+.idag-kort button.idag-angra{padding:0 14px;color:var(--accent-lank);text-decoration:underline;font-weight:400}
+.idag-efter{display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:44px}
+.idag-lank{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;color:var(--accent-lank)}
+.idag-kort .idag-mer{margin:0;padding:0;border:0;background:none}
+.idag-kort .idag-mer:not([open]){margin-bottom:-10px}
+.idag-mer summary{margin:0;padding:0;font-weight:500;display:inline-flex;align-items:center;min-height:44px;color:var(--dampad);cursor:pointer}
+.idag-mer summary:hover{color:var(--text)}
+.idag-mer label{display:block;margin:4px 0 6px;font-size:14px}
+.idag-mer textarea{width:100%;box-sizing:border-box;margin-bottom:10px;padding:10px 12px;border:1px solid light-dark(#7c839f,#656c8c);border-radius:10px;background:light-dark(#fff,#111425);color:var(--text);font:inherit}
+.idag-mer .idag-knappar button{padding:0 14px;border-color:var(--kant)}
+.idag .idag-lankar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;margin:0;font-size:14px;color:var(--dampad)}
+.idag .idag-lankar a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent-lank)}
+.idag-sida{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:32px}
+.mc-lada:not(.oppna){box-shadow:none}
+.idag-lage{display:flex;flex-direction:column;gap:12px;margin:0}
+.idag-lage+.idag-lage{border-top:1px solid var(--linje);padding-top:28px}
+.idag-lage h2{margin:0;font-size:18px;line-height:1.5;font-weight:600;letter-spacing:0;color:var(--text)}
+.idag-lage p{margin:0}
+.idag-lage b{font-weight:700;color:var(--text)}
+.idag-belopp{display:flex;align-items:baseline;gap:10px}
+.idag-belopp span{font-size:34px;line-height:1.5;font-weight:600;letter-spacing:-.02em;color:var(--text)}
+.idag-belopp small{font-size:16px;color:var(--dampad)}
+.idag-stapel{height:10px;border-radius:5px;background:var(--linje);overflow:hidden}
+.idag-stapel div{height:10px;background:var(--accent)}
+.idag-stapel.full div{background:#d9606b}
+.idag-projektlista{gap:4px}
+.idag-projektlista h2{margin-bottom:8px}
+.idag-projektlista a{display:block;padding:10px 0;color:var(--text-2);text-decoration:none;overflow-wrap:anywhere}
+.idag-projektlista a:hover b{color:var(--accent-lank)}
 @media (min-width:761px){.uh-traffar{padding-left:268px}}
 @media (max-width:760px){
  .topp{padding:10px 16px;gap:4px 8px}
@@ -84,4 +138,7 @@ body[data-vy="under-huven"] .innehall{max-width:960px}
  .innehall,.innehall:has(#ckSkal.ck-modern){padding:28px 16px 48px}
  .innehall h1{font-size:30px}
  .sidfot{padding:12px 16px}
+ .idag{gap:32px}
+ .idag-beslut,.idag-sida{flex-basis:100%}
+ .idag-kort{padding:18px 16px}
 }

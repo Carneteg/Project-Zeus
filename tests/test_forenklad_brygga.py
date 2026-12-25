@@ -2,6 +2,9 @@
 import unittest
 from urllib.parse import urlparse
 
+# Som i test_cockpit_live: en omläsning av den öppna sidan, direkt eller med styrd klocka.
+LAS_NU = "for(const s of window.__lasSlingor)s.nasta=0;document.dispatchEvent(new Event('visibilitychange'))"
+LAS_MS = 35000
 
 
 SEED = r"""
@@ -16,6 +19,31 @@ D.zeus_rad_katalog=[{id:'ekonom',namn:'Ekonom',roll:'expert',beskrivning:'Gransk
 // K9 (#1153): en funktionsbeställning som inställningssökningen (#1149) ska hitta.
 D.zeus_funktion_bestallning=[{id:U(900),vad:'Sökbar funktionsbeställning',varfor:'Svårt att hitta',prioritet:'hog',lage:'byggplan',byggplan_uppgift:'K7',pr_url:null,skapad_at:T,uppdaterad_at:null}];
 """
+# Idag (Tobias 2026-12-24): beslut av de slag som kan vänta, med påhittat innehåll. Körs innan sidan läses om.
+IDAG_JS = r"""() => { const D=window.__ckD,U=window.__ckU,min=m=>new Date(Date.now()-m*60000).toISOString(),P=U(9);
+ const ko=(id,kalla,rubrik,x)=>({kalla,id:U(id),niva:'projekt',project_id:P,projekt:'Exempelprojektet',rubrik,beskrivning:null,prioritet:'normal',forfaller_at:null,belopp_sek:null,skapad_at:min(id-900),svar:'zeus_agarbeslut_svara',...x});
+ D.zeus_beslutsko=[ko(960,'agarbeslut','Har testpersonerna provat hela flödet?',{beskrivning:'Nästa steg bygger på att flödet är provat.'}),
+  ko(950,'produktforslag','Produktförslag version 3',{beskrivning:'En enkel tjänst för inbjudna testpersoner. Testet är stängt för allmänheten.',belopp_sek:20,svar:'zeus_produktforslag_svara'}),
+  ko(940,'eskalering','Budgeten är slut',{niva:'zeus',project_id:null,projekt:null,svar:'zeus_eskalering_svara'}),
+  ko(930,'ide','En ny idé',{niva:'zeus',project_id:null,projekt:null,svar:'zeus_ide_besluta'})];
+ D.zeus_agarbeslut=[{id:U(960),typ:'ovrigt',status:'vantar',project_id:P,vid_ja:'Testet är gjort. Zeus går vidare.',vid_nej:'Testet återstår.',rekommendation:'Svara Ja när alla har provat.',fragat_av:'zeus',bunt:null}];
+ D.zeus_produktforslag=[{id:U(950),project_id:P,version:3,status:'forslag',vad:'En enkel tjänst',for_vem:'Testpersoner',krav:[],kostnad_sek:20,tid_dagar:3,skapad_at:min(50)}];
+ D.board_projects=[{id:U(99),slug:'project-zeus',name:'Zeus',status:'aktiv',phase:null},{id:P,slug:'exempel',name:'Exempelprojektet',status:'aktiv',phase:'Bygge'}];
+ D.zeus_eskaleringar_oppna=[{eskalering_id:U(940),bestallning_id:U(941),titel:'Rapporten',kod:'budget_slut',fraga:'Budgeten är slut',created_at:min(40)}];
+ D.zeus_pagar_nu=[{typ:'drift',nummer:999,agent:null,rubrik:'Migration 999 väntar på ditt ja',uppdaterad_at:min(30),kalla_at:min(2)}];
+ if(!D.zeus_installningar.some(r=>r.nyckel==='vaxel.manadstak_sek'))D.zeus_installningar.push({...D.zeus_installningar[0],nyckel:'vaxel.manadstak_sek',varde:2000});
+ window.__ckAgarlage=D=>{const p=D.zeus_beslutsko.map(r=>'ko-'+r.id).concat(D.zeus_pagar_nu.map(r=>'drift-'+r.nummer)).map(nyckel=>({nyckel,kalla:'ko',klass:'beslut',orsak:'',osaker:false}));
+  const tak=n=>({kalla:'prov',forbrukat_sek:n,forbrukat_status:'faktisk',kvar_sek:1}),projekt=(id,projekt,lage,nasta_steg)=>({project_id:id,projekt,station:'bygg',station_nr:4,stationer:5,fas:'Bygge',fas_steg:2,motsagelser:[],lage,vem:'zeus',antal_vantar:0,nasta_steg});
+  return {version:420,genererad_at:new Date().toISOString(),vantar:{antal:p.length,hanteras:0,kallor:{ko:4,lage:0,drift:1,arbete:0,arende:0},poster:p},felko:{antal:0,per_arbetsyta:{}},
+   halsa:{regler:[{regel:'bygg',rubrik:'En byggorder står still',lage:'rott',antal:1,fynd:1,sedan:'2026-12-18T17:47:00Z'},{regel:'natt',rubrik:'Nattpasset är rött',lage:'ok',antal:0,fynd:0,sedan:null}],roda:1},
+   drift:{delar:[],fel:null},projekt:[projekt(P,'Exempelprojektet','vantar_dig','Svara'),projekt(U(10),'Andra projektet','zeus_arbetar','Bygger del 2 av 4'),projekt(U(12),'Tredje projektet','pausad',null)],
+   kostnad:{totaltak:{etikett:'Totaltak för hela Zeus',tak_sek:5000,...tak(980)},zeus_egen:{etikett:'Zeus egen drift',budget_sek:2000,...tak(600)},reserverad_sek:0,okand_kostnad_antal:0},omraden:{vakter:{},bygge:{},granskning:{}},motsagelser:[]};};
+ // Ett sparat svar tar bort frågan ur kön, som i databasen.
+ const klar=id=>{D.zeus_beslutsko=D.zeus_beslutsko.filter(r=>r.id!==id);};
+ window.__ckRpcSvar={zeus_agarbeslut_svara:a=>{if(window.__nekat)return {data:null,error:{message:'zeus_spärr: frågan är redan besvarad'}};klar(a.p_id);return {data:null,error:null};},
+  zeus_produktforslag_svara:a=>{klar(a.p_forslag);return {data:{forslag_id:a.p_forslag,version:3,status:{godkann:'godkand',nej:'avslagen',andra:'andring'}[a.p_svar]},error:null};},
+  zeus_eskalering_svara:a=>{klar(a.p_id);return {data:{eskalering_id:a.p_id,svar:a.p_svar,status:'utvardering'},error:null};}};
+}"""
 
 
 # En omläsning tvingas som i test_cockpit_live.LAS_NU: lässlingorna åldras och fliken säger att den syns (09-lasrytm.js).
@@ -27,7 +55,7 @@ class ForenkladBryggaResor:
             stub = fixture.STUB.replace("export function createClient(){", SEED + "\nexport function createClient(){")
             stub = stub.replace("if(n==='is_admin')", "if(n==='zeus_installning_angra')return {data:{angrad:true,andringar:1},error:null};if(n==='zeus_contract_version')return {data:{nycklar:2,arbetsytor:2,vaxel:2,installningar:2},error:null};if(n==='is_admin')")
             stub = stub.replace("if(n==='is_admin')", "if(n==='zeus_bestallning_skapa'){if(window.__fkOrderFail||window.__fkOrderError)return {data:null,error:{message:'unconfirmed'}};if(window.__fkDelay)await new Promise(r=>window.__fkResolve=r);return {data:{bestallning_id:U(700),rad_id:U(701),mapp:'prov',experter:1,status:'utvardering'},error:null};}if(n==='is_admin')")
-            stub = stub.replace("let first=0,last=Infinity;const k={", "let first=0,last=Infinity,write=null;const k={update(p){write=p;return k},delete(){write='delete';return k},")
+            stub = stub.replace("let first=0,last=Infinity;const k={", "let first=0,last=Infinity,write=null;const k={is(c,v){f.push(r=>(r[c]??null)===v);return k},update(p){write=p;return k},delete(){write='delete';return k},")
             stub = stub.replace("select(){return k}", "select(cols){window.__fkSelects=(window.__fkSelects||[]).concat([[t,cols]]);return k}")
             stub = stub.replace("then(ok,nej){", "then(ok,nej){window.__fkReads=(window.__fkReads||[]).concat([t]);")
             stub = stub.replace("rows.sort((a,b)=>", "if(write){window.__fkWrites=(window.__fkWrites||0)+1;window.__fkWriteTables=(window.__fkWriteTables||[]).concat([t]);if(write==='delete')window.__ckD[t]=(window.__ckD[t]||[]).filter(r=>!rows.includes(r));else rows.forEach(r=>Object.assign(r,write));}rows.sort((a,b)=>")
@@ -62,9 +90,10 @@ class ForenkladBryggaResor:
                 # Roten öppnar Idag. Toppmenyn har tre val och Under huven (Tobias 2026-12-24). Idag bär antalet beslut ur
                 # källan (okänt '?', dolt tills det lästs).
                 p.wait_for_selector('#idagBeslut')
-                # Arbetsytan steg 3 (Tobias 2026-12-14, mockupen): Beslut och Händer nu överst, modellerna med Pågår nu och Kostnad i dag bredvid (2026-12-19), projekten, Zeus.
-                self.assertEqual(p.locator('.idag-del h2').all_text_contents(), ['Beslut', 'Händer nu', 'Modellerna just nu', 'Pågår nu', 'Kostnad i dag', 'Projekt', 'Zeus'])
-                self.assertEqual(p.locator('#idagHalsa h3').all_text_contents(), ['Zeus-notiser', 'Drift och hälsa'])
+                # Skissen Idag (Tobias 2026-12-24): beslutskorten till vänster, felen, kostnaden och projekten till höger.
+                self.assertEqual(p.locator('#vyRubrik').inner_text(), '2 beslut väntar på dig')
+                self.assertEqual(p.locator('.idag-kort').count(), 2)
+                self.assertRegex('|'.join(p.locator('.idag-sida h2').all_text_contents()), r'^Fel som lagas utan dig\|AI-kostnad i [a-z]+\|Projekt$')
                 self.assertEqual(p.locator('#agarNotiser').count(), 0)
                 p.wait_for_function("document.querySelector('#vantarAntal')?.textContent==='2'")
                 self.assertEqual(p.locator('#meny a').evaluate_all("es=>es.map(e=>e.hash)"), ['#idag', '#portfolj', '#cockpit'])
@@ -88,6 +117,151 @@ class ForenkladBryggaResor:
                     self.assertGreater(p.locator('#ckAtgarder').bounding_box()['y'], p.locator('.ck-map-panel').bounding_box()['y'])
                     self.assertGreater(p.locator('#hemBestall').bounding_box()['y'], p.locator('#ckAtgarder').bounding_box()['y'])
                 self.assertFalse(errors, errors)
+
+    def _idag(self, klocka=False, fore=None, **ctx):
+        """Idag med IDAG_JS. klocka: sidans tid styrs av provet."""
+        p, errors = self._kontext(**ctx)
+        if klocka:
+            p.clock.install()
+        p.goto('https://kommandobryggan.test/v3/#under-huven')
+        p.wait_for_selector('.uh-rad')
+        p.evaluate(IDAG_JS)
+        if fore:
+            p.evaluate(fore)
+        p.click('#meny a[href="#idag"]')
+        p.wait_for_selector('.idag-kort')
+        return p, errors
+
+    @staticmethod
+    def _kort(p, text):
+        return p.locator('.idag-kort', has_text=text)
+
+    @staticmethod
+    def _svar(p):
+        return p.evaluate("window.__ckRpc.filter(([n])=>/_svara$|_pausa/.test(n))")
+
+    def test_idag_kort_och_lage_som_i_skissen(self):
+        p, errors = self._idag()
+        self.assertEqual(p.locator('#vyRubrik').inner_text(), '5 beslut väntar på dig')
+        self.assertEqual(p.locator('#vantarAntal').inner_text(), '5')
+        fraga = self._kort(p, 'Har testpersonerna provat hela flödet?')
+        self.assertEqual(fraga.locator('.idag-plats').inner_text(), 'Exempelprojektet')
+        self.assertEqual(fraga.locator('.idag-betyder').inner_text().split('\n'),
+                         ['Ja', 'Testet är gjort. Zeus går vidare.', 'Nej', 'Testet återstår.', 'Råd', 'Svara Ja när alla har provat.'])
+        for kort in ('Har testpersonerna', 'produktförslag version 3', 'fortsätta med'):
+            self.assertEqual(self._kort(p, kort).locator('.idag-knappar').first.locator('button').all_inner_texts(), ['Ja', 'Nej', 'Inte nu'])
+        # Drift-ja och idéer besvaras någon annanstans: inga svarsknappar som inte gör något, i stället vägen dit.
+        drift = self._kort(p, 'Zeus, ändring 999')
+        self.assertEqual(drift.locator('button').all_inner_texts(), ['Inte nu'])
+        self.assertIn('skriv till Claude', drift.inner_text())
+        self.assertEqual(self._kort(p, 'En ny idé').locator('button').all_inner_texts(), ['Inte nu'])
+        self.assertTrue(self._kort(p, 'En ny idé').locator('a').first.get_attribute('href').startswith('#ideer/'))
+        sida = p.locator('.idag-sida').inner_text().replace('\u00a0', ' ')
+        self.assertIn('Ett bygge i Zeus står still\nClaude ansvarar. Sedan 18 december.', sida)
+        self.assertNotIn('Nattprov', sida)
+        self.assertIn('980 kr', sida)
+        self.assertIn('av 2 000 kr', sida)
+        self.assertEqual(p.locator('.idag-stapel').get_attribute('aria-label'), '49 procent av månadens tak är använt')
+        self.assertIn('Exempelprojektet\nVäntar på ditt svar', sida)
+        self.assertIn('Andra projektet\nZeus arbetar: Bygger del 2 av 4', sida)
+        self.assertIn('Tredje projektet\nPausad', sida)
+        for b in p.locator('.idag-kort button:visible').all():
+            self.assertGreaterEqual(b.bounding_box()['height'], 44)
+        for width in (320, 390, 761, 1000, 1440):
+            p.set_viewport_size({'width': width, 'height': 900})
+            self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), width)
+        self.assertFalse(errors, errors)
+
+    def test_idag_svar_skickas_efter_angertiden_och_kan_angras(self):
+        p, errors = self._idag(klocka=True)
+        kort = self._kort(p, 'Har testpersonerna')
+        kort.locator('[data-idag-gor="ja"]').click()
+        self.assertIn('Du svarade Ja. Skickas om tio sekunder.', kort.inner_text())
+        self.assertEqual(p.evaluate('document.activeElement.textContent'), 'Ångra')
+        p.clock.run_for(9000)
+        self.assertEqual(self._svar(p), [])
+        kort.locator('[data-idag-gor="angra"]').click()
+        self.assertEqual(p.evaluate('document.activeElement.textContent'), 'Ja')
+        p.clock.run_for(LAS_MS)
+        self.assertEqual(self._svar(p), [], 'ett ångrat svar skickas aldrig')
+        # Kommentaren följer med svaret och finns kvar när sidan ritas om.
+        kort.locator('summary').click()
+        kort.locator('textarea').fill('Alla utom en')
+        kort.locator('textarea').blur()
+        p.clock.run_for(LAS_MS)
+        self.assertEqual(kort.locator('textarea').input_value(), 'Alla utom en')
+        kort.locator('[data-idag-gor="nej"]').click()
+        p.clock.run_for(10500)
+        p.wait_for_function("document.querySelector('#vyRubrik').textContent==='4 beslut väntar på dig'")
+        fraga = p.evaluate('window.__ckU(960)')
+        self.assertEqual(self._svar(p), [['zeus_agarbeslut_svara', {'p_id': fraga, 'p_svar': 'nej', 'p_kommentar': 'Alla utom en'}]])
+        self.assertEqual(kort.count(), 0)
+        self.assertFalse(errors, errors)
+
+    def test_idag_svar_skickas_direkt_nar_sidan_lamnas(self):
+        p, errors = self._idag()
+        self._kort(p, 'produktförslag version 3').locator('[data-idag-gor="ja"]').click()
+        self._kort(p, 'fortsätta med').locator('[data-idag-gor="nej"]').click()
+        self.assertEqual(self._svar(p), [])
+        p.click('#meny a[href="#portfolj"]')
+        p.wait_for_function("window.__ckRpc.filter(([n])=>/_svara$/.test(n)).length===2")
+        ids = p.evaluate('[window.__ckU(950),window.__ckU(940)]')
+        self.assertEqual(self._svar(p), [['zeus_produktforslag_svara', {'p_forslag': ids[0], 'p_svar': 'godkann', 'p_kommentar': None}],
+                                         ['zeus_eskalering_svara', {'p_id': ids[1], 'p_svar': 'stoppa', 'p_kommentar': None}]])
+        self.assertEqual(p.evaluate('location.hash'), '#portfolj')
+        self.assertFalse(errors, errors)
+
+    def test_idag_nekat_svar_syns_pa_kortet(self):
+        p, errors = self._idag(klocka=True, fore='window.__nekat=true')
+        kort = self._kort(p, 'Har testpersonerna')
+        kort.locator('[data-idag-gor="ja"]').click()
+        p.clock.run_for(10500)
+        kort.locator('[role="alert"]').wait_for()
+        self.assertIn('Svaret sparades inte: frågan är redan besvarad', kort.inner_text())
+        self.assertEqual(kort.locator('.idag-knappar').first.locator('button').all_inner_texts(), ['Ja', 'Nej', 'Inte nu'])
+        self.assertFalse(errors, errors)
+
+    def test_idag_har_beslutskons_sparrar(self):
+        # Frågans uppgifter gick inte att läsa: Ja är spärrat, Nej går. Samma regel som i Beslutskön (beslutHinder).
+        p, errors = self._idag(fore="window.__ckErrors={zeus_agarbeslut:'denied'}")
+        kort = self._kort(p, 'Har testpersonerna')
+        self.assertTrue(kort.locator('[data-idag-gor="ja"]').is_disabled())
+        self.assertFalse(kort.locator('[data-idag-gor="nej"]').is_disabled())
+        self.assertIn('Ja är spärrat', kort.inner_text())
+        # Ett startunderlag kräver att rapporten har lästs, och Zeus frågor måste besvaras före ett ja till förslaget.
+        p, errors2 = self._idag(fore="""() => { const D=window.__ckD,U=window.__ckU;D.zeus_agarbeslut[0].bunt='baslinje';
+          D.zeus_produktforslag_fraga=[{id:U(951),project_id:U(9),svar:null}];
+          D.zeus_projekt_baslinje=[{analys_id:U(961),projekt:'Exempelprojektet',version:1,omgang:1,status:'forslag',citat:2,rapport:{format:'markdown',text:'Rapporttext'},framtid:{},gap:[],intakt_db:null,agarbeslut_id:U(960)}]; }""")
+        kort = self._kort(p, 'Exempelprojektet').first
+        self.assertTrue(kort.locator('[data-idag-gor="ja"]').is_disabled())
+        kort.locator('[data-idag-gor="rapport"]').click()
+        p.wait_for_selector('#mcLada.oppna .baslinje-md')
+        p.wait_for_function("!document.querySelector('[data-idag-kort$=\"000960\"] [data-idag-gor=ja]').disabled")
+        self.assertIn('Rapporttext', p.locator('#mcLadaKropp').inner_text(), 'rapporten ligger kvar när kortet ritas om')
+        forslag = self._kort(p, 'produktförslag version 3')
+        self.assertTrue(forslag.locator('[data-idag-gor="ja"]').is_disabled())
+        self.assertIn('Svara på 1 fråga från Zeus', forslag.inner_text())
+        self.assertEqual(self._svar(p), [])
+        self.assertFalse(errors + errors2, errors + errors2)
+
+    def test_idag_inte_nu_ligger_kvar_och_raknas(self):
+        p, errors = self._idag()
+        kort = p.locator('[data-idag-kort="drift-999"]')
+        kort.locator('[data-idag-gor="intenu"]').click()
+        self.assertIn('Ligger kvar till i morgon.', kort.inner_text())
+        p.evaluate(LAS_NU)
+        p.wait_for_timeout(300)
+        self.assertIn('Ligger kvar till i morgon.', kort.inner_text())
+        self.assertEqual(p.locator('#vyRubrik').inner_text(), '5 beslut väntar på dig')
+        kort.locator('[data-idag-gor="angra"]').click()
+        self.assertEqual(kort.locator('button').all_inner_texts(), ['Inte nu'])
+        # Valet gäller till midnatt.
+        p.evaluate("localStorage.setItem('zeus.idag.intenu',JSON.stringify({'drift-999':Date.now()-1}))")
+        p.evaluate(LAS_NU)
+        p.wait_for_timeout(300)
+        self.assertEqual(kort.locator('button').all_inner_texts(), ['Inte nu'])
+        self.assertEqual(self._svar(p), [])
+        self.assertFalse(errors, errors)
 
     def test_settings_shortcuts_search_and_no_write(self):
         p, errors = self._sida()
