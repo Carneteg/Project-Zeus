@@ -217,14 +217,38 @@ class ForenkladBryggaResor:
             self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), width)
         self.assertFalse(errors, errors)
 
+    LAS_OM = "for(const s of window.__lasSlingor)s.nasta=0;document.dispatchEvent(new Event('visibilitychange'))"
+
     def test_idag_andringens_nummer_star_i_rubriken(self):
-        # Numret behövs för att svara i chatten, även när frågan har en egen text (Tobias 2026-12-25).
+        # Utan förklaring i docs/zeus/driftfragor/ finns ingen fråga att besvara: numret behövs för att svara i chatten.
         p, errors = self._idag()
-        p.evaluate("window.__ckD.zeus_pagar_nu[0].nummer=482;for(const s of window.__lasSlingor)s.nasta=0;document.dispatchEvent(new Event('visibilitychange'))")
+        p.evaluate("window.__ckD.zeus_pagar_nu[0].nummer=482;" + self.LAS_OM)
         kort = p.locator('[data-idag-kort="drift-482"]')
         kort.wait_for()
-        self.assertEqual(kort.locator('h2').inner_text(), 'Ändring 482: ska kvalitetsprovet jämföra uppmätta värden med kraven?')
+        self.assertEqual(kort.locator('h2').inner_text(), 'Ska ändring 482 slås på i Zeus databas?')
         self.assertIn('\u201dNej till ändring 482\u201d', kort.inner_text())
+        self.assertFalse(errors, errors)
+
+    def test_idag_databasandring_besvaras_med_knappar(self):
+        # Tobias 2026-12-25, "Ja, bygg knapparna": frågan från scripts/agent_aktivitet.py ersätter raden utan knappar.
+        p, errors = self._idag(klocka=True, fore="""() => { const D=window.__ckD,U=window.__ckU,sedan=m=>new Date(Date.now()-m*60000).toISOString();
+          D.zeus_agarbeslut.push({id:U(970),typ:'drift_migration',migration:'999',status:'vantar',project_id:null,fragat_av:'driftfraga',bunt:null,
+           rubrik:'Ändring 999: ska provet visa en fråga?',forklaring:'Provet behöver en fråga.',vid_ja:'Claude installerar ändringen.',vid_nej:'Inget ändras nu.',rekommendation:'Nej, inte nu.',detaljer:'Svaret gäller bara den här versionen.'});
+          D.zeus_beslutsko.push({kalla:'agarbeslut',id:U(970),niva:'zeus',project_id:null,projekt:null,rubrik:'Ändring 999: ska provet visa en fråga?',beskrivning:'Provet behöver en fråga.',prioritet:'normal',forfaller_at:null,belopp_sek:null,skapad_at:sedan(5),svar:'zeus_agarbeslut_svara'});}""")
+        kort = self._kort(p, 'Ändring 999: ska provet visa en fråga?')
+        for text in ('Provet behöver en fråga.', 'Claude installerar ändringen.', 'Inget ändras nu.', 'Nej, inte nu.'):
+            self.assertIn(text, kort.inner_text())
+        self.assertEqual(p.locator('[data-idag-kort="drift-999"]').count(), 0, 'frågan ersätter raden utan knappar')
+        kort.locator('[data-idag-gor="ja"]').click()
+        p.clock.run_for(LAS_MS)
+        self.assertEqual(self._svar(p), [['zeus_agarbeslut_svara', {'p_id': p.evaluate('window.__ckU(970)'), 'p_svar': 'ja', 'p_kommentar': None}]])
+        # Raden står kvar i databasen tills nästa rapport. Då sägs det att frågan är besvarad, inte att den ska besvaras.
+        p.evaluate("""() => { const q=window.__ckD.zeus_agarbeslut.find(r=>r.id===window.__ckU(970));Object.assign(q,{status:'ja',svar:'ja',besvarad_at:new Date().toISOString()});""" + self.LAS_OM + "}")
+        p.clock.run_for(LAS_MS)
+        rad = p.locator('[data-idag-kort="drift-999"]')
+        rad.wait_for()
+        self.assertEqual(rad.locator('h2').inner_text(), 'Ändring 999: du har svarat Ja')
+        self.assertNotIn('Svara Claude i chatten', rad.inner_text())
         self.assertFalse(errors, errors)
 
     def test_idag_svar_skickas_efter_angertiden_och_kan_angras(self):

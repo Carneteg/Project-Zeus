@@ -106,7 +106,7 @@ async function vantarLasTabell(namn,fraga,giltig){
 // Läser alla källor parallellt. Varje källa är {data} eller {fel}; en källa som fallerar stoppar inte de andra.
 // Ägarfrågorna läses som alla väntande frågor, så att de inte behöver vänta på kön.
 async function vantarLas(){
- const [ko,agar,lage,planer,projekt,drift,arbete,arende,vakt]=await Promise.all([
+ const [ko,agar,lage,planer,projekt,drift,arbete,arende,vakt,driftsvar]=await Promise.all([
   vantarLasTabell('Beslutskön',()=>sb.from('zeus_beslutsko').select('*').order('skapad_at',{ascending:false}).limit(VANTAR_MAX+1),r=>schemaCheck(V3_SCHEMAS.beslutsko,r)),
   vantarLasTabell('Ägarfrågorna',()=>sb.from('zeus_agarbeslut').select('*').eq('status','vantar').limit(VANTAR_MAX+1),r=>vantarUUID(r.id)),
   (async()=>{const m=await lasProjektLage();return m?{data:m}:{fel:LAGE_OKAND};})(),
@@ -118,9 +118,12 @@ async function vantarLas(){
   vantarLasTabell('Ärendena',()=>sb.from('zeus_arende').select('id,kalla,ansvarig,status,rubrik,nasta_atgard,project_id,skapad_at,senast_sedd_at').eq('ansvarig','agaren').in('status',['oppen','pagar']).order('skapad_at',{ascending:true}).limit(VANTAR_MAX+1),
    r=>vantarUUID(r.id)&&typeof r.rubrik==='string'),
   vantarLasTabell('Underlagsvaktens ärenden',()=>sb.from('zeus_arende').select('id,kalla,ansvarig,status,rubrik,nasta_atgard,project_id,skapad_at,senast_sedd_at').eq('kalla','underlag_vakt').in('status',['oppen','pagar']).order('skapad_at',{ascending:true}).limit(VANTAR_MAX+1),
-   r=>vantarUUID(r.id)&&typeof r.rubrik==='string')
+   r=>vantarUUID(r.id)&&typeof r.rubrik==='string'),
+  // De senaste svaren på driftfrågorna. Faller läsningen visas korten som obesvarade, aldrig tvärtom.
+  vantarLasTabell('Svaren på driftfrågorna',()=>sb.from('zeus_agarbeslut').select('migration,svar,besvarad_at').eq('fragat_av','driftfraga').in('status',['ja','nej']).order('besvarad_at',{ascending:false}).limit(VANTAR_MAX+1),
+   r=>/^\d{3}$/.test(r.migration)&&['ja','nej'].includes(r.svar)&&Number.isFinite(Date.parse(r.besvarad_at)))
  ]);
- return {ko,agar,lage,planer,projekt,drift,arbete,arende,vakt,lastAt:Date.now()};
+ return {ko,agar,lage,planer,projekt,drift,arbete,arende,vakt,driftsvar,lastAt:Date.now()};
 }
 // Samma läsning med en tidsgräns: ett anrop som hänger ger okänt, aldrig ett fruset antal.
 function vantarLasMedGrans(ms=VANTAR_TIDSGRANS_MS){
@@ -133,7 +136,7 @@ function vantarLasMedGrans(ms=VANTAR_TIDSGRANS_MS){
 function vantarKoAtgard(r,a){
  if(r.kalla==='agarbeslut'){
   const pr=Number.isInteger(a?.pr_nummer)&&a.pr_nummer>0?a.pr_nummer:null;
-  return {text:'Läs frågan och svara Ja eller Nej på Idag.'+(a?.typ==='drift_migration'?' Ett ja här gäller bara frågan, inte drift-ja i DRIFT_JA.json.':''),
+  return {text:'Läs frågan och svara Ja eller Nej på Idag.'+(a?.fragat_av==='driftfraga'?' Säger du ja installerar Claude exakt den här versionen, men inte direkt.':a?.typ==='drift_migration'?' Ett ja här gäller bara frågan, inte drift-ja i DRIFT_JA.json.':''),
    lankar:[{text:'Svara på Idag',url:'#idag',knapp:true}].concat(pr?[{text:'PR #'+pr,url:'https://github.com/Carneteg/Project-Zeus/pull/'+pr}]:[])};
  }
  if(r.kalla==='leveranssteg'&&vantarUUID(r.project_id))return {text:'Godkänn eller ändra steget i projektets Styrning.',lankar:[{text:'Öppna Styrning',url:'#projekt/'+r.project_id+'/styrning',knapp:true}]};
@@ -227,7 +230,9 @@ function vantarBild(k,nu=Date.now(),kalla){
  if(k.drift?.fel||!Array.isArray(k.drift?.data))satt('drift',false,null,k.drift?.fel||'Driftläget kunde inte läsas');
  else{
   const vantar=k.drift.data.filter(r=>/väntar på ditt ja/i.test(r.rubrik||'')&&!(koKand&&koMig.has(String(r.nummer))));
-  for(const r of vantar)rader.push({...vantarKlass({kalla:'drift',rad:r}),osaker,id:'drift-'+r.nummer,kalla:'Drift-ja',niva:'zeus',projekt:null,rubrik:r.rubrik,beskrivning:'',prioritet:'normal',tid:r.uppdaterad_at,
+  // Ett svar som är nyare än rapporten: raden står kvar (och räknas) tills nästa rapport, men frågan är besvarad.
+  const besvarad=r=>(Array.isArray(k.driftsvar?.data)?k.driftsvar.data:[]).find(s=>String(s.migration)===String(r.nummer).padStart(3,'0')&&Date.parse(s.besvarad_at)>Date.parse(r.uppdaterad_at))?.svar||'';
+  for(const r of vantar)rader.push({...vantarKlass({kalla:'drift',rad:r}),osaker,svar:besvarad(r),id:'drift-'+r.nummer,kalla:'Drift-ja',niva:'zeus',projekt:null,rubrik:r.rubrik,beskrivning:'',prioritet:'normal',tid:r.uppdaterad_at,
    gor:'Läs migrationens SQL och svara i chatten: "ja '+r.nummer+' <de första 8 tecknen i SQL-filens sha256>". Ja:et förs in i DRIFT_JA.json.',
    lankar:[{text:'DRIFT_JA.json',url:'https://github.com/Carneteg/Project-Zeus/blob/main/supabase/migrations/DRIFT_JA.json'}]});
   const senast=k.drift.data.reduce((m,r)=>String(r.kalla_at||'')>m?String(r.kalla_at):m,'');
