@@ -85,7 +85,8 @@ create function pg_temp.planuppdrag(p text) returns bigint language sql as $f$
 alter table zeus_byggorder disable trigger a001_start_481;
 
 -- Före 513: ägarens ja ger en ny plan, aldrig ett nytt försök. Kortet 'vantar' ligger kvar när 513 installeras.
-insert into o513 values ('fore', pg_temp.order513('Prov 513 före')), ('vantar', pg_temp.order513('Prov 513 väntar'));
+insert into o513 values ('fore', pg_temp.order513('Prov 513 före')), ('vantar', pg_temp.order513('Prov 513 väntar')),
+  ('besvarad', pg_temp.order513('Prov 513 besvarad')), ('planerad', pg_temp.order513('Prov 513 planerad'));
 do $$ begin perform pg_temp.stoppa(id, 'summan räknas på fel period.') from o513; end $$;
 savepoint fore;
 do $$
@@ -97,11 +98,56 @@ begin
   end if;
 end $$;
 rollback to fore;
-create temp table kalla_fore on commit drop as select pg_get_functiondef('public.zeus_stopp_svar_339()'::regprocedure) as k;
+-- Pants läge 2026-12-26: ägaren svarade ja på en ny plan före 513, och planeringen föll. 'planerad' fick sin nya plan.
+create function pg_temp.planering(p text, p_status text) returns void language plpgsql as $f$
+begin
+  perform set_config('session_replication_role', 'replica', true);
+  update agent_tasks set status = p_status where goal like '[TEXTLÄGE] [BYGGPLAN ' || (pg_temp.o(p)).project_id || ']%' and status = 'pending';
+  update zeus_agarbeslut set verkstalld_at = now() - interval '2 hours' where project_id = (pg_temp.o(p)).project_id and svar = 'ja';
+  perform set_config('session_replication_role', 'origin', true);
+end $f$;
+do $$ begin
+  if (pg_temp.svara((pg_temp.kort('besvarad')).id, 'ja')).status <> 'verkstalld' or (pg_temp.svara((pg_temp.kort('planerad')).id, 'ja')).status <> 'verkstalld' then
+    raise exception '513: provet återskapar inte det besvarade kortet';
+  end if;
+  perform pg_temp.planering('besvarad', 'failed');
+  perform pg_temp.planering('planerad', 'completed');
+  perform set_config('session_replication_role', 'replica', true);
+  insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering)
+  select project_id, 2, delar, total_sek, repeat('4', 64), 'forslag', motivering from zeus_byggplaner where id = (pg_temp.o('planerad')).plan_id;
+  perform set_config('session_replication_role', 'origin', true);
+end $$;
+create temp table kalla_fore on commit drop as select pg_get_functiondef('public.zeus_stopp_svar_339()'::regprocedure) as k,
+  pg_get_functiondef('public.zeus_stopp_svep_339()'::regprocedure) as s;
 
 \ir ../../supabase/migrations/513_omstart_av_stoppad_del.sql
 insert into o513 values ('nej', pg_temp.order513('Prov 513 nej')), ('nod', pg_temp.order513('Prov 513 nödstopp')),
   ('annat', pg_temp.order513('Prov 513 annat')), ('grind', pg_temp.order513('Prov 513 startgrind'));
+
+-- Den besvarade delen får en ny fråga, och ja startar försöket. Delen som har en ny plan att ta ställning till får ingen.
+do $$
+declare b zeus_agarbeslut := pg_temp.kort('besvarad');
+begin
+  if b.rubrik not like 'Ska Zeus försöka igen%' or (pg_temp.kort('planerad')).id is not null then
+    raise exception '513: den besvarade delen fick fel fråga: %, %', to_jsonb(b), to_jsonb(pg_temp.kort('planerad'));
+  end if;
+  perform zeus_stopp_svep_339();
+  if (pg_temp.kort('besvarad')).id <> b.id then raise exception '513: frågan ställdes två gånger'; end if;
+  perform pg_temp.svara(b.id, 'ja');
+  if (pg_temp.sist('besvarad')).forsok <> 3 or pg_temp.planuppdrag('besvarad') <> 2 then raise exception '513: ja på den nya frågan startade inget försök'; end if;
+  -- Det gamla svaret spärrar 339:s kort. Nästa sakfel ger ändå en fråga, och efter två försök ett ärende hos Claude.
+  perform pg_temp.till_granskning((pg_temp.sist('besvarad')).id);
+  perform pg_temp.stoppa((pg_temp.sist('besvarad')).id, 'fel tidszon.');
+  b := pg_temp.kort('besvarad');
+  if b.forklaring is null or b.forklaring not like '%fel tidszon.%' then raise exception '513: tyst stopp efter det nya försöket: %', to_jsonb(b); end if;
+  perform pg_temp.svara(b.id, 'ja');
+  perform pg_temp.till_granskning((pg_temp.sist('besvarad')).id);
+  perform pg_temp.stoppa((pg_temp.sist('besvarad')).id, 'fel vecka.');
+  if (pg_temp.sist('besvarad')).forsok <> 4 or (pg_temp.kort('besvarad')).id is not null
+     or not exists (select 1 from zeus_arende a where a.kalla = 'stoppad_del' and a.order_id = (pg_temp.sist('besvarad')).id and a.status = 'oppen') then
+    raise exception '513: tyst stopp efter två nya försök';
+  end if;
+end $$;
 
 -- Kortet som redan väntade gäller nu ett nytt försök. Ja startar exakt ett, med granskarens fel och ägarens kommentar.
 do $$
@@ -164,6 +210,7 @@ do $$
 declare b zeus_agarbeslut;
 begin
   b := pg_temp.svara((pg_temp.kort('nej')).id, 'nej');
+  perform pg_temp.planering('nej', 'failed');
   perform zeus_stopp_svep_339();
   if b.status <> 'verkstalld' or (pg_temp.sist('nej')).status <> 'stoppad' or (pg_temp.sist('nej')).forsok <> 2
      or (pg_temp.kort('nej')).id is not null or pg_temp.planuppdrag('nej') <> 1 then
@@ -179,9 +226,49 @@ begin
   update zeus_installningar set varde = 'true' where nyckel = 'nodstopp';
   b := pg_temp.svara((pg_temp.kort('nod')).id, 'ja');
   update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
-  if b.status <> 'misslyckad' or b.resultat not like '%Nödstoppet är på.' or (pg_temp.sist('nod')).status <> 'stoppad' or (pg_temp.sist('nod')).forsok <> 2
+  if b.status <> 'misslyckad' or b.resultat not like '%Nödstoppet är på.%frågar Zeus dig igen.' or (pg_temp.sist('nod')).status <> 'stoppad' or (pg_temp.sist('nod')).forsok <> 2
      or pg_temp.planuppdrag('nod') <> 1 or not exists (select 1 from zeus_arende a where a.kalla = 'svar_ej_verkstallt' and a.underlag ->> 'agarbeslut_id' = b.id::text) then
     raise exception '513: nödstoppet: %', to_jsonb(b);
+  end if;
+  -- Ärendet är öppet: ingen ny fråga. När det är stängt frågar Zeus igen, och ja startar försöket.
+  perform zeus_stopp_svep_339();
+  if (pg_temp.kort('nod')).id is not null then raise exception '513: frågan kom innan hindret var utrett'; end if;
+  perform zeus_arende_uppdatera((select a.id from zeus_arende a where a.kalla = 'svar_ej_verkstallt' and a.underlag ->> 'agarbeslut_id' = b.id::text),
+    'lost', 'Prov 513: nödstoppet är av.');
+  perform zeus_stopp_svep_339();
+  if (pg_temp.kort('nod')).rubrik is distinct from b.rubrik then raise exception '513: ingen ny fråga när hindret är borta: %', to_jsonb(pg_temp.kort('nod')); end if;
+  perform pg_temp.svara((pg_temp.kort('nod')).id, 'ja');
+  if (pg_temp.sist('nod')).forsok <> 3 then raise exception '513: ja efter hindret startade inget försök'; end if;
+end $$;
+
+-- Nej på 513:s eget kort gäller också för gott.
+savepoint eget_nej;
+do $$
+declare o zeus_byggorder := pg_temp.sist('nod');
+begin
+  perform pg_temp.till_granskning(o.id);
+  perform pg_temp.stoppa(o.id, 'fel ton.');
+  if (pg_temp.svara((pg_temp.kort('nod')).id, 'nej')).status <> 'verkstalld' then raise exception '513: nej på det egna kortet'; end if;
+  perform zeus_stopp_svep_339();
+  if (pg_temp.kort('nod')).id is not null or (pg_temp.sist('nod')).id <> o.id then raise exception '513: Zeus frågade igen efter nej'; end if;
+end $$;
+rollback to eget_nej;
+
+-- Stoppas det nya försöket av något annat än ett sakfel visar både kortet och uppdraget det.
+do $$
+declare o zeus_byggorder := pg_temp.sist('nod'); b zeus_agarbeslut;
+begin
+  perform pg_temp.till_granskning(o.id);
+  perform zeus_byggorder_granskad(o.id, false, 'CI är röd: enhetstesterna faller i datum.test.js.');
+  perform zeus_stopp_svep_339();
+  b := pg_temp.kort('nod');
+  if b.rubrik not like 'Ska Zeus försöka igen%' or b.forklaring not like '%fel enhet.%stoppades av något annat: CI är röd%datum.test.js%' then
+    raise exception '513: kortet visar inte det senaste stoppet: %', to_jsonb(b);
+  end if;
+  perform pg_temp.svara(b.id, 'ja', repeat('å', 1000));
+  o := pg_temp.sist('nod');
+  if o.forsok <> 4 or o.mal not like '%fel enhet.%Det senaste försöket stoppades av: CI är röd%' or right(o.mal, 1000) <> repeat('å', 1000) then
+    raise exception '513: uppdraget saknar det senaste stoppet eller kommentaren: %', to_jsonb(o);
   end if;
 end $$;
 
@@ -232,16 +319,28 @@ insert into o513 values ('ater', pg_temp.order513('Prov 513 åter'));
 do $$ begin perform pg_temp.stoppa((pg_temp.o('ater')).id, 'fel färg.'); end $$;
 \ir ../../supabase/rollback/513_omstart_av_stoppad_del.sql
 \ir ../../supabase/rollback/513_omstart_av_stoppad_del.sql
+savepoint ater;
 do $$
 declare b zeus_agarbeslut := pg_temp.kort('ater');
 begin
   if b.rubrik not like 'Stoppad del i Prov 513 åter%' or b.vid_ja not like 'Zeus lägger ett planeringsuppdrag%' or b.forklaring not like '%fel färg.%'
      or pg_get_functiondef('public.zeus_stopp_svar_339()'::regprocedure) <> (select k from kalla_fore)
+     or pg_get_functiondef('public.zeus_stopp_svep_339()'::regprocedure) <> (select s from kalla_fore)
      or exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '_513$') then
     raise exception '513: återställningen är inte exakt: %', to_jsonb(b);
   end if;
   perform pg_temp.svara(b.id, 'ja');
   if pg_temp.planuppdrag('ater') <> 2 or (pg_temp.sist('ater')).forsok <> 2 then raise exception '513: 339 fungerar inte efter återställningen'; end if;
+end $$;
+rollback to ater;
+-- Installeras 513 igen gäller kortet åter ett nytt försök, och svaret gör det kortet säger.
+\ir ../../supabase/migrations/513_omstart_av_stoppad_del.sql
+do $$
+declare b zeus_agarbeslut := pg_temp.kort('ater');
+begin
+  if b.rubrik not like 'Ska Zeus försöka igen%' then raise exception '513: kortet efter ny installation: %', to_jsonb(b); end if;
+  perform pg_temp.svara(b.id, 'ja');
+  if pg_temp.planuppdrag('ater') <> 1 or (pg_temp.sist('ater')).forsok <> 3 then raise exception '513: ja efter ny installation'; end if;
 end $$;
 rollback;
 \echo '513 OK: ägarens ja ger ett nytt försök, högst två per del; nej, nödstopp, startgrind, mutation och återställning'

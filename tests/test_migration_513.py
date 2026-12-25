@@ -14,7 +14,8 @@ NAMN = '513_omstart_av_stoppad_del.sql'
 MIG = (ROOT / 'supabase/migrations' / NAMN).read_text(encoding='utf-8')
 ATER = (ROOT / 'supabase/rollback' / NAMN).read_text(encoding='utf-8')
 FUNKTIONER = {'zeus_omstart_hinder_513', 'zeus_omstart_mal_513', 'zeus_omstart_kort_513', 'zeus_omstart_erbjud_513',
-              'zeus_omstart_svar_513', 'zeus_selftest_omstart_513'}
+              'zeus_omstart_svar_513', 'zeus_omstart_senast_513', 'zeus_omstart_text_513', 'zeus_omstart_kortsvar_513',
+              'zeus_omstart_svep_513', 'zeus_selftest_omstart_513'}
 
 
 def byte(sql):
@@ -28,7 +29,11 @@ class Migration513(unittest.TestCase):
         self.assertEqual(byte(ATER), (ny, gammal))
         self.assertTrue(ny.startswith(gammal))
         self.assertIn('zeus_omstart_svar_513(new.id, o.id)', ny)
-        self.assertEqual(re.findall(r"'(\w{32})'", ATER), re.findall(r"'(\w{32})'", MIG)[::-1])
+        # Svepets anrop läggs till i 513 och tas bort ordagrant i återställningen.
+        (svep_fore, svep_efter), = re.findall(r'\$a2\$(.*?)\$a2\$, \$b2\$(.*?)\$b2\$', MIG, re.S)
+        self.assertEqual(svep_efter, svep_fore + re.search(r"\$a2\$(.*?)\$a2\$, ''", ATER, re.S)[1])
+        svar, svar_ny, svep, svep_ny = re.findall(r"'(\w{32})'", MIG)
+        self.assertEqual(re.findall(r"'(\w{32})'", ATER), [svar_ny, svar, svep_ny, svep])
 
     def test_ingen_api_roll_och_allt_tas_bort_av_aterstallningen(self):
         self.assertEqual(set(re.findall(r'create function public\.(\w+)', MIG)), FUNKTIONER)
