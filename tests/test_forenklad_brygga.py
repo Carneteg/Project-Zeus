@@ -37,7 +37,8 @@ class ForenkladBryggaResor:
     def test_settings_search_finds_function_orders_and_links_to_beslut(self):
         # K9 (#1153) krav 4: sökningen (#1149) hittar beställningarna och leder till raden i Beslut.
         p, errors = self._sida()
-        p.click('#sekunderMeny a[href="#zeus/installningar"]')
+        p.click('#underHuven')
+        p.click('.uh-rad[href=\"#zeus/installningar\"]')
         p.wait_for_selector('.fk-installningar')
         p.click('#fkAvancerat > summary')
         p.fill('#fkInstSok', 'sökbar funktionsbeställning')
@@ -58,19 +59,25 @@ class ForenkladBryggaResor:
             with self.subTest(theme=theme):
                 p, errors = self._sida(tema=theme)
                 p.goto('https://kommandobryggan.test/v3/')
-                # Fas 2+3 (Tobias 2026-12-07): roten öppnar Idag i tre delar, och menyn har fyra val. Idag bär antalet
-                # beslut ur källan (okänt '?', dolt tills det lästs); Zeus förra startsida nås under Teknik.
+                # Roten öppnar Idag. Toppmenyn har tre val och Under huven (Tobias 2026-12-24). Idag bär antalet beslut ur
+                # källan (okänt '?', dolt tills det lästs).
                 p.wait_for_selector('#idagBeslut')
                 # Arbetsytan steg 3 (Tobias 2026-12-14, mockupen): Beslut och Händer nu överst, modellerna med Pågår nu och Kostnad i dag bredvid (2026-12-19), projekten, Zeus.
                 self.assertEqual(p.locator('.idag-del h2').all_text_contents(), ['Beslut', 'Händer nu', 'Modellerna just nu', 'Pågår nu', 'Kostnad i dag', 'Projekt', 'Zeus'])
                 self.assertEqual(p.locator('#idagHalsa h3').all_text_contents(), ['Zeus-notiser', 'Drift och hälsa'])
                 self.assertEqual(p.locator('#agarNotiser').count(), 0)
                 p.wait_for_function("document.querySelector('#vantarAntal')?.textContent==='2'")
-                texter = p.locator('.meny-primar a').all_text_contents()
-                self.assertEqual(texter, ['⚑Idag2', '◉Zeus live', '◎Agenter', '▦Projekt', '↗Ekonomi', '⚙Teknik'])
-                self.assertEqual(p.locator('.meny-primar a').evaluate_all("es=>es.map(e=>e.hash)"), ['#idag', '#cockpit', '#agenter', '#portfolj', '#ekonomi', '#teknik'])
-                p.click('.meny-primar a[href="#teknik"]')
-                p.click('#teknikVyer a[href="#cockpit"]')
+                self.assertEqual(p.locator('#meny a').evaluate_all("es=>es.map(e=>e.hash)"), ['#idag', '#portfolj', '#cockpit'])
+                self.assertEqual(p.locator('#stoppaZeus').inner_text(), 'Stoppa Zeus')
+                for lank in p.locator('.topp a, .topp button').all()[1:]:
+                    self.assertGreaterEqual(lank.bounding_box()['height'], 44)
+                p.click('#underHuven')
+                p.wait_for_selector('.uh-rad')
+                self.assertEqual(p.locator('.uh-rad').count(), 9)
+                p.fill('#uhSok', 'nyckel')
+                self.assertEqual(p.locator('.uh-rad b').all_text_contents()[0], 'Modeller och nycklar')
+                self.assertEqual(p.locator('#uhSok').evaluate('e=>e===document.activeElement'), True)
+                p.click('#meny a[href="#cockpit"]')
                 p.wait_for_selector('#ckSkal')
                 p.click('.fk-mer [data-ck-nod="kp"]')
                 self.assertIn('Händelseloggen', p.locator('#ckLada h3').inner_text())
@@ -84,7 +91,8 @@ class ForenkladBryggaResor:
 
     def test_settings_shortcuts_search_and_no_write(self):
         p, errors = self._sida()
-        p.click('#sekunderMeny a[href="#zeus/installningar"]')
+        p.click('#underHuven')
+        p.click('.uh-rad[href=\"#zeus/installningar\"]')
         p.wait_for_selector('.fk-installningar')
         self.assertIn('5\u00a0000', p.locator('.fk-installningar').inner_text())
         self.assertIn('1 av 2 på', p.locator('.fk-installningar').inner_text())
@@ -137,14 +145,14 @@ class ForenkladBryggaResor:
         p.evaluate("window.__fkDelay=true;window.confirm=()=>true")
         p.click('#hemBestallForm button[type="submit"]')
         p.wait_for_function("typeof window.__fkResolve==='function'")
-        p.click('.meny-primar a[href="#ekonomi"]')
+        p.click('#underHuven')
+        p.click('.uh-rad[href=\"#ekonomi\"]')
         p.wait_for_selector('#vyRubrik:has-text("Ekonomi")')
         p.evaluate("async()=>{window.__fkResolve();await new Promise(r=>setTimeout(r,0));}")
         self.assertEqual(p.locator('#hemBestall').count(), 0, 'Ett sent svar får inte rita Hem över Ekonomi')
         self.assertEqual(p.locator('#ckSkal').count(), 0)
         self.assertEqual(p.evaluate("window.__ckRpc.filter(([n])=>n==='zeus_bestallning_skapa').length"), 1)
-        p.click('.meny-primar a[href="#teknik"]')
-        p.click('#teknikVyer a[href="#cockpit"]')
+        p.click('#meny a[href="#cockpit"]')
         p.wait_for_selector('#ckSkal')
         p.fill('#hemBestallTitel', 'Nästa tydliga leverans')
         p.press('#hemBestallTitel', 'Enter')
@@ -180,7 +188,8 @@ class ForenkladBryggaResor:
 
     def test_saved_setting_preserves_advanced_panel_search_and_focus(self):
         p, errors = self._sida()
-        p.click('#sekunderMeny a[href="#zeus/installningar"]')
+        p.click('#underHuven')
+        p.click('.uh-rad[href=\"#zeus/installningar\"]')
         p.wait_for_selector('.fk-installningar')
         p.click('[data-fk-installning="budget.manadstak_totalt_sek"]')
         p.fill('#fkInstSok', 'budget.manadstak_totalt_sek')
@@ -206,7 +215,8 @@ class ForenkladBryggaResor:
                   window.__ckD.zeus_model_locks=[{id:U(4),workspace_id:U(1),klass:null,provider:'anthropic',model:'m1',orsak:'Test',giltig_till:'2030-01-01T00:00:00Z',created_at:T}];
                   window.__ckD.zeus_installning_logg=[{id:U(8),tabell:'zeus_installningar',nyckel:{nyckel:'budget.manadstak_totalt_sek'},handling:'update',fore:{varde:4900},efter:{varde:5000},andrade_falt:['varde'],aktor:'Ägaren',transaktion:11,angrar:null,created_at:T}];
                 }""")
-                p.click('#sekunderMeny a[href="#zeus/installningar"]')
+                p.click('#underHuven')
+                p.click('.uh-rad[href=\"#zeus/installningar\"]')
                 p.wait_for_selector('.fk-installningar')
                 p.click('#fkAvancerat > summary')
                 if action == 'delete':
@@ -228,7 +238,8 @@ class ForenkladBryggaResor:
 
     def test_setting_shortcut_retains_keyboard_tab_stop(self):
         p, errors = self._sida()
-        p.click('#sekunderMeny a[href="#zeus/installningar"]')
+        p.click('#underHuven')
+        p.click('.uh-rad[href=\"#zeus/installningar\"]')
         p.wait_for_selector('.fk-installningar')
         p.click('[data-fk-installning="budget.manadstak_totalt_sek"]')
         summary=p.locator('[data-inst="budget.manadstak_totalt_sek"] > summary')
@@ -253,7 +264,8 @@ class ForenkladBryggaResor:
 
     def test_confirmed_setting_keeps_advanced_and_setting_open(self):
         p, errors = self._sida()
-        p.click('#sekunderMeny a[href="#zeus/installningar"]')
+        p.click('#underHuven')
+        p.click('.uh-rad[href=\"#zeus/installningar\"]')
         p.wait_for_selector('.fk-installningar')
         p.click('[data-fk-installning="budget.manadstak_totalt_sek"]')
         form = p.locator('[data-inst-form="budget.manadstak_totalt_sek"]')
@@ -277,8 +289,7 @@ class ForenkladBryggaResor:
         p.wait_for_selector('#hemBestallStatus:has-text("kunde inte bekräftas")')
         p.click('.fk-mer a[href="#hem"]')
         p.wait_for_selector('[data-hem-kontrollerat="bestall"]')
-        p.click('.meny-primar a[href="#teknik"]')
-        p.click('#teknikVyer a[href="#cockpit"]')
+        p.click('#meny a[href="#cockpit"]')
         p.wait_for_selector('#ckSkal [data-hem-kontrollerat="bestall"]', state='attached')
         if not p.locator('[data-hem-kontrollerat="bestall"]').is_visible():
             p.locator('#hemBestallForm details > summary').click()
@@ -317,9 +328,9 @@ class ForenkladBryggaResor:
         p, errors = self._sida()
         p.wait_for_function("document.querySelector('#vantarAntal')?.textContent==='2'")
         self.assertTrue(p.locator('#vantarAntal').is_visible())
-        p.click('.meny-primar a[href="#ekonomi"]')
-        p.click('.meny-primar a[href="#teknik"]')
-        p.click('#teknikVyer a[href="#cockpit"]')
+        p.click('#underHuven')
+        p.click('.uh-rad[href=\"#ekonomi\"]')
+        p.click('#meny a[href="#cockpit"]')
         p.wait_for_function("document.querySelector('#vantarAntal').textContent==='2'")
         p.evaluate("window.__ckErrors={zeus_beslutsko:'denied'};for(const s of window.__lasSlingor)s.nasta=0;document.dispatchEvent(new Event('visibilitychange'))")
         p.wait_for_function("document.querySelector('#vantarAntal').getAttribute('aria-label')?.includes('okänt')")

@@ -205,6 +205,8 @@ class CockpitLive(unittest.TestCase):
         c = self.browser.new_context(viewport=ctx.pop("viewport", {"width": 1440, "height": 1000}),
                                      color_scheme=tema, **ctx)
         self.addCleanup(c.close)
+        # Mörkt är standard (Tobias 2026-12-24); proven väljer Följ systemet så att color_scheme styr temat.
+        c.add_init_script("if(!localStorage.getItem('zeus.tema'))localStorage.setItem('zeus.tema','system')")
         p = c.new_page()
         fel = []
         p.on("pageerror", lambda e: fel.append(str(e)))
@@ -424,19 +426,16 @@ class CockpitLive(unittest.TestCase):
         layout = p.evaluate("""() => {
             const rect = s => { const r = document.querySelector(s).getBoundingClientRect();
                 return {left:r.left,right:r.right,width:r.width}; };
-            const innehall = rect('.innehall'), sidomeny = rect('.sidofalt');
-            return {bredd:innehall.width, vanster:innehall.left-sidomeny.right,
+            const innehall = rect('.innehall');
+            return {bredd:innehall.width, vanster:innehall.left,
                 hoger:document.documentElement.clientWidth-innehall.right,
                 delar:Object.fromEntries(['#ckSkal','#vyRubrik','.ck-overview','.ck-map-panel',
                     '.ck-hoger','.ck-work-grid'].map(s => [s,rect(s)]))}; }""")
         # Tobias 2026-11-24 flikar (överlämning §5): .innehall max-width 1800px; på 1920 px ≥1600 px.
-        # Sidomeny ~220 px → tillgänglig bredd < 1800, så innehållet fyller ytan (vanster≈0, ingen smal kolumn).
         self.assertGreaterEqual(layout['bredd'], 1600 - 1,
                                msg="innehållet använder minst 1600 px på bred skärm")
         self.assertLessEqual(layout['bredd'], 1800 + 1,
                                msg="innehållet tar högst 1800 px")
-        self.assertLessEqual(layout['vanster'], 1,
-                               msg="innehållet fyller ytan efter sidomenyn (ingen smal centrerad kolumn)")
         self.assertAlmostEqual(layout['vanster'], layout['hoger'], delta=1,
                                msg="inga ensidiga marginaler: fyller eller centrerar jämnt inom max-width")
         delar = layout['delar']

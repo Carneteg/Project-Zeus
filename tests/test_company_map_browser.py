@@ -92,6 +92,7 @@ class ChromiumFall(unittest.TestCase):
 class CompanyMapBrowser(ChromiumFall):
     def oppna(self, rader, lage="rader", bredd=1280, tema="dark"):
         context = self.browser.new_context(viewport={"width": bredd, "height": 900}, color_scheme=tema)
+        context.add_init_script("localStorage.setItem('zeus.tema','system')")  # mörkt är standard sedan 2026-12-24
         self.addCleanup(context.close)
         page = context.new_page()
         kropp = stub(rader)

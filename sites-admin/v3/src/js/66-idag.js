@@ -1,21 +1,18 @@
-// ---------- v3: Idag, Teknik och projektets Teknik (fas 2+3) ----------
-// Tobias 2026-12-07 ("starta fas 2+3", uppdraget "Förenkla och laga ägarvyn"): "Stäng sajten i nuvarande form och
-// ersätt den med en enda sida i tre delar: Beslut … Projekt … Hälsa". Sidomenyn har fyra val (Idag, Projekt, Ekonomi,
-// Teknik), ett projekt har flikarna Översikt och Teknik, och Vakter, Bygge och moln och Granskning och PR är ihopslagna
-// under Teknik. "Ta inte bort någon funktion eller data, bara synligheten": varje tidigare vy finns kvar på sin adress
-// och nås från menyn, Idag, Teknik eller projektets Teknik (IDAG_NAS nedan, prövad i test-v3-fas23.cjs).
+// ---------- v3: Idag och projektets Teknik ----------
+// Idag är startsidan. Menyn har tre val (Idag, Projekt, Zeus) och Under huven (Tobias 2026-12-24, som ersätter fas 2+3:s
+// menyer från 2026-12-07). Varje vy som inte är borttagen nås där IDAG_NAS säger, prövat i test-v3-fas23.cjs.
 // Alla tal på Idag kommer ur källan zeus_agarlage (37-agarlage.js, migration 420). Okänt är "okänt", aldrig 0.
 
-// Var varje rutt nås efter fas 2+3. meny: ett av de fyra valen; undermeny: Idags eller Teknikens undermeny;
-// projekt: ett projekts flikar (Översikt eller Teknik); portfolj: Projekts undermeny.
+// Var varje rutt nås. meny: toppmenyn; idag: länk på Idag; portfolj: raden under Projekt; sidfot: sidfoten;
+// huven:<område>: ett område under Under huven (66c-under-huven.js); projekt: ett projekts flikar.
 const IDAG_NAS={
- idag:'meny',agenter:'meny',portfolj:'meny',ekonomi:'meny',teknik:'meny',
- vantar:'undermeny:idag',beslut:'undermeny:idag',hem:'undermeny:idag',karta:'undermeny:idag',
- cockpit:'undermeny:teknik',zeus:'undermeny:teknik',vakter:'undermeny:teknik','bygge-moln':'undermeny:teknik',
- 'granskning-pr':'undermeny:teknik','roadmap-byggare':'undermeny:teknik','zeus/vaxeln':'undermeny:teknik',
- 'zeus/utveckling':'undermeny:teknik','zeus/kodhandelser':'undermeny:teknik','zeus/roadmap':'undermeny:teknik',
- 'zeus/installningar':'undermeny:teknik','zeus/sa-funkar':'undermeny:teknik',arkiv:'undermeny:teknik',fraga:'undermeny:teknik',
- 'alla-projekt':'portfolj','company-map':'portfolj',ideer:'portfolj',kunder:'portfolj',byggkarta:'portfolj',
+ idag:'meny',portfolj:'meny',cockpit:'meny','under-huven':'meny',
+ vantar:'idag',beslut:'idag',ideer:'portfolj',fraga:'sidfot',
+ zeus:'huven:drift',vakter:'huven:prov','bygge-moln':'huven:bygge','granskning-pr':'huven:bygge','zeus/utveckling':'huven:bygge',
+ 'zeus/roadmap':'huven:planer','zeus/vaxeln':'huven:modeller',agenter:'huven:modeller',ekonomi:'huven:kostnader',
+ kunder:'huven:projekt','company-map':'huven:projekt','zeus/installningar':'huven:installningar',
+ arkiv:'huven:arkiv','zeus/kodhandelser':'huven:arkiv',
+ hem:'huven:gamla',karta:'huven:gamla','alla-projekt':'huven:gamla',byggkarta:'huven:gamla','roadmap-byggare':'huven:gamla','zeus/sa-funkar':'huven:gamla',
  projektsida:'projekt:oversikt','projekt/teknik':'projekt:teknik','projekt/arbetsrum':'projekt:teknik',
  'projekt/styrning':'projekt:teknik','projekt/roadmap':'projekt:teknik','projekt/agent':'projekt:teknik',
  'projekt/underhuven':'projekt:teknik','projekt/drift':'projekt:teknik','projekt/forslag':'projekt:oversikt'
@@ -78,7 +75,7 @@ function idagHalsaHtml(kalla,b){
  const t=alTak(kalla??null);
  h+='<li class="idag-kostnad"><b>Kostnad denna månad</b> '+esc(alBelopp(t.totaltak.forbrukat))+' förbrukat · '+esc(t.totaltak.etikett)+' '+esc(alBelopp(t.totaltak.tak))
   +' · '+esc(t.zeus.etikett)+' '+esc(alBelopp(t.zeus.tak))+'</li>';
- return h+'</ul><p class="idag-lankar"><a href="#teknik">Teknik →</a> <a href="#zeus">Läge och drift →</a> <a href="#ekonomi">Ekonomi →</a></p></section>';
+ return h+'</ul><p class="idag-lankar"><a href="#under-huven">Under huven →</a> <a href="#zeus">Läge och drift →</a> <a href="#ekonomi">Ekonomi →</a></p></section>';
 }
 
 // ---- Händer nu (arbetsytan steg 3): de senaste händelserna ur zeus_handelselogg ----
@@ -267,18 +264,6 @@ async function vyIdag(){
   +'<div class="ay-rad ay-rad-karta'+(Array.isArray(modeller)&&idagModeller(modeller).length>IDAG_KARTA_GLES?' ay-rad-under':'')+'">'+idagModellerHtml(modeller)+'<div class="ay-sida">'+idagPagarHtml(modeller)+idagKostnadHtml(modeller)+'</div></div>'
   +idagProjektHtml(kalla)+idagHalsaHtml(kalla,b)+'</div>';
  produktFyll();
-}
-
-// ---- Teknik: Vakter, Bygge och moln och Granskning och PR på en sida, och vägen till alla tekniska vyer ----
-async function vyTeknik(){
- const generation=vyNummer;
- const bas=await ofLasBas('vakter');
- if(generation!==vyNummer||aktuellRutt?.id!=='teknik')return;
- const del=id=>{const meta=ofOmradeMeta(id);return '<section class="teknik-del" data-teknik="'+esc(id)+'"><h2>'+esc(meta.rubrik)+'</h2>'
-  +'<p class="dampad">'+esc(meta.mening)+' <a href="#'+esc(id)+'">Öppna '+esc(meta.rubrik)+' →</a></p>'+ofKropp(id,meta,bas,{senaste:false})+'</section>';};
- const vyer=MENY_TEKNIK.filter(id=>id!=='teknik').map(id=>'<li><a href="#'+esc(id)+'">'+esc(RUTT[id].etikett)+'</a> <span class="dampad">'+esc(RUTT[id].beskrivning)+'</span></li>').join('');
- $('vy').innerHTML=ofSkal('teknik','Teknik','Vakter, bygge och moln, granskning och PR. Allt tekniskt finns kvar och nås härifrån.',
-  OF_TEKNIK_DELAR.map(del).join('')+'<section class="kort teknik-vyer" id="teknikVyer"><h2>Alla tekniska vyer</h2><ul>'+vyer+'</ul></section>','');
 }
 
 // ---- Projektets Teknik: projektets tekniska vyer ----
