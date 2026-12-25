@@ -241,6 +241,30 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
     assert.equal(sp.ctx.ckSenasteFas.get(PX), 'Bygge', 'senaste kända fas minns');
     assert(new RegExp('data-ck-nodg="prj:' + PX + '"[^>]*><circle class="statusring" cx="610"').test(sp.h()), 'pausat projekt står kvar i BYGGE');
   }
+  // ---- Publicerat projekt som inte byggs står under MARKNAD (Tobias 2026-12-24, Elpriskollen) ----
+  {
+    const drift = (id, extra = {}) => ({ project_id: id, projekt: 'x', slug: 'x', projekt_status: 'aktiv', phase: 'Validering', bygg_status: 'klar', url: 'https://x.test', publicerad_at: min(60), klar_at: null, mandat: [], budget_bygge_sek: 0, forbrukat_bygge_sek: 0, intakt_verifierad_sek: 0, godkand_at: min(600), ...extra });
+    const PUB = U(15), PROTO = U(16), RES = U(17), PAUS = U(18), PROV = 'c0a80343-7f3b-4d2e-9b1a-343000000001', g = grund();
+    g.zeus_projekt_status.push(prj(PUB, 'Publicerat', 'aktiv', 'Validering'), prj(PROTO, 'Prototyp', 'aktiv', 'Bygge'), prj(RES, 'Reserverad', 'aktiv', 'Validering'), prj(PAUS, 'Vilar', 'pausad', 'Validering'), prj(PROV, 'Rökprovets sandlåda', 'aktiv', 'Validering'));
+    g.zeus_projekt_drift = [drift(PUB), drift(PROTO), drift(RES, { publicerad_at: null }), drift(PAUS), drift(PROV)];
+    const sm = setup(g); sm.ctx.satt('projekt'); await sm.ctx.vyCockpit();
+    const kolumn = (x, id) => Number(x.h().match(new RegExp('data-ck-nodg="prj:' + id + '"[^>]*><circle class="statusring" cx="(\\d+)"'))[1]);
+    assert.equal(kolumn(sm, PUB), 790, 'publicerat och inte under bygge: MARKNAD');
+    assert(sm.h().includes('PUBLICERAD · ') && sm.h().includes('<span class="badge fas">Publicerad</span>'), 'kortet säger Publicerad, inte Validering');
+    assert.equal(kolumn(sm, PROTO), 610, 'en publicerad prototyp som byggs står kvar i BYGGE');
+    assert.equal(kolumn(sm, RES), 430, 'en adress utan publiceringstid är inte publicerad');
+    assert.equal(kolumn(sm, PAUS), 430, 'ett pausat projekt flyttas inte');
+    assert.equal(kolumn(sm, PROV), 430, 'Zeus eget testprojekt flyttas inte till MARKNAD');
+    // Källan faller efter en lyckad läsning: senast kända läge står kvar, och statusraden nämner källan.
+    g.errors = { zeus_projekt_drift: { message: 'nere' } }; await sm.ctx.vyCockpit();
+    assert.equal(kolumn(sm, PUB), 790, 'senast kända publicering står kvar vid läsfel');
+    assert(sm.h().includes('zeus_projekt_drift'), 'och källan nämns som otillgänglig');
+    // Källan går inte att läsa: fasen gäller som förut och statusraden nämner källan.
+    const go = grund(); go.zeus_projekt_status.push(prj(PUB, 'Publicerat', 'aktiv', 'Validering')); go.errors = { zeus_projekt_drift: { message: 'nere' } };
+    const so = setup(go); so.ctx.satt('projekt'); await so.ctx.vyCockpit();
+    assert.equal(kolumn(so, PUB), 430, 'utan källan visas fasen');
+    assert(so.h().includes('zeus_projekt_drift'), 'den otillgängliga källan nämns');
+  }
   // ---- Zeus egen cell går aldrig till marknaden: satellit vid hubben, inte en faskolumn ----
   {
     const PZ = U(14), g = grund();

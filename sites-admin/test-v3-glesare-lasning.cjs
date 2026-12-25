@@ -104,7 +104,9 @@ const sek = (ms) => Math.round(ms / 1000);
   const VANTAR_LAS = 10;
   // 420: Cockpit läser källan zeus_agarlage en gång per läsning (36 källor): 20 × 36 + 2 + 2 × 10 = 742; taket höjs
   // med en källa per läsning till 760 (76 per minut), som fortfarande inte rymmer en extra omläsning (36).
-  const N_COCKPIT = 760;
+  // 2026-12-25: Cockpit läser också zeus_projekt_drift (publicerad eller inte, 37 källor): 20 × 37 + 2 + 2 × 10 = 762;
+  // taket höjs med en källa per läsning till 780 (78 per minut), som inte rymmer en extra omläsning (37).
+  const N_COCKPIT = 780;
   {
     // Menyns antal läser VANTAR_LAS källor, direkt efter inloggningen och genom läsrytmen (ingen egen timer).
     const s = setup({ rutt: 'hem' });
