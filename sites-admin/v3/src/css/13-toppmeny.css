@@ -1,0 +1,87 @@
+/* Förenklad brygga (Tobias 2026-12-24, skisserna Idag, Projekt, Zeus och Under huven): toppmeny i stället för
+   sidomeny, mörkt utseende som standard, lugna ytor utan glas och skuggor. Mått och färger i mörkt är skissernas.
+   Lagret ligger sist och vinner över de äldre skalen. */
+:root{
+ --bg:light-dark(#f4f5fa,#0b0d17);
+ --yta:light-dark(#ffffff,#161a2b);
+ --yta-2:light-dark(#eceef6,#1c2136);
+ --kant:light-dark(#d8dbe8,#2b3049);
+ --linje:light-dark(#dfe2ec,#262b40);
+ --text:light-dark(#1b1f2e,#eceef6);
+ --text-2:light-dark(#3d4359,#c6cadb);
+ --dampad:light-dark(#565d75,#a9aec4);
+ --accent:light-dark(#5b3fc4,#b4a1ff);
+ --accent-lank:light-dark(#5336b8,#c3b5ff);
+ --aktiv-bg:light-dark(#e4defb,#2a2850);
+ --aktiv-text:light-dark(#2b1c6b,#ffffff);
+ --stopp-kant:#a85b62;
+ --stopp-text:light-dark(#8c2f38,#ffb3b3);
+ --lank:var(--accent-lank);
+ --glas:var(--yta);--glas-2:var(--yta-2);--glas-kant:var(--kant);
+ --ay-glas:var(--yta);--ay-glas-kant:var(--kant);--ay-skugga:none;--ay-skugga-2:none;
+ --sidobredd:0px;
+}
+body{background:var(--bg);font-size:16px;line-height:1.5;display:flex;flex-direction:column;min-height:100vh}
+h1,h2,h3{font-family:var(--font)}
+.topp{position:static;margin:0;max-width:none;height:auto;min-height:0;padding:12px 32px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;
+ background:var(--bg);border-bottom:1px solid var(--linje)}
+.topp-marke{font-size:20px;font-weight:700;letter-spacing:.02em;color:var(--text);text-decoration:none}
+.meny{display:flex;flex-direction:row;flex-wrap:wrap;gap:4px;flex:1 1 320px;width:auto;padding:0;margin:0}
+.meny .meny-val,.topp-huven{display:flex;align-items:center;gap:8px;width:auto;min-height:44px;padding:0 18px;border:0;border-radius:10px;
+ color:var(--text-2);background:none;box-shadow:none;font-size:16px;font-weight:500;text-decoration:none}
+.topp-huven{padding:0 12px;color:var(--dampad);font-weight:400}
+.meny .meny-val:hover,.topp-huven:hover{background:var(--yta-2);color:var(--text)}
+.meny a.meny-val[aria-current],.meny a.meny-val[aria-current="page"],.topp-huven[aria-current]{background:var(--aktiv-bg);color:var(--aktiv-text);font-weight:600;border:0;box-shadow:none}
+.topp-huven[aria-current]{padding:0 16px}
+.meny .antal{margin:0;background:#f0a64e;color:#1c1204;border-radius:6px;padding:0 8px;font:700 14px/22px var(--font)}
+button.topp-stopp{min-height:44px;padding:0 18px;border:1px solid var(--stopp-kant);border-radius:10px;background:transparent;color:var(--stopp-text);
+ font-size:16px;font-weight:600;box-shadow:none}
+button.topp-stopp:hover{background:color-mix(in srgb,var(--stopp-kant) 18%,transparent)}
+button.topp-stopp.pa{background:#7d2f38;border-color:#7d2f38;color:#fff}
+body:has(#app[hidden]) :is(.meny,.topp-huven,.topp-stopp,.sidfot a){display:none}
+.app{display:block;min-height:0;padding:0;flex:1 0 auto}
+.innehall,.innehall:has(#ckSkal.ck-modern){padding:48px 32px 64px;max-width:1800px;margin:0 auto}
+.innehall h1{margin:0 0 8px;font-size:40px;line-height:1.15;font-weight:600;letter-spacing:-.02em}
+#vyBeskrivning{margin:0 0 28px;font-size:16px;line-height:1.5;color:var(--text-2)}
+.vy-niva,.vy-niva.global{display:none}
+.kort,.siffra,.projektkort,#ckSkal.ck-modern .ck-map-panel{background:var(--yta);border:1px solid var(--kant);border-radius:14px;box-shadow:none;
+ backdrop-filter:none;-webkit-backdrop-filter:none}
+.kort h2{font-size:18px}
+.smulor{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-16px 0 16px;color:var(--dampad)}
+.smulor a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent-lank);text-decoration:none}
+.smulor a:hover{text-decoration:underline}
+.sekunder-meny{gap:4px;margin:-16px 0 24px;padding:0 0 12px;border-bottom:1px solid var(--linje)}
+.sekunder-meny a{min-height:44px;padding:0 14px;border:0;border-radius:10px;font-size:15px;color:var(--text-2)}
+.sekunder-meny a[aria-current="page"]{background:var(--yta-2);border:0;box-shadow:none}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--accent-lank);outline-offset:3px}
+.sidfot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;padding:12px 32px;border-top:1px solid var(--linje);font-size:14px;color:var(--dampad)}
+.sidfot a,button.sidfot-lank{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;box-shadow:none;color:var(--dampad);font-size:14px;font-weight:400;text-decoration:none}
+.sidfot a:hover,button.sidfot-lank:hover{color:var(--text);background:none;text-decoration:underline}
+.sidfot .topp-status{max-width:none;font:inherit}
+.sidfot #vem{margin-right:auto}
+
+/* Under huven (66c-under-huven.js) */
+body[data-vy="under-huven"] .innehall{max-width:960px}
+.uh-sok{display:flex;flex-direction:column;gap:6px;margin-bottom:28px}
+.uh-sok label{font-size:16px;font-weight:600}
+.uh-sok input{width:100%;box-sizing:border-box;min-height:56px;padding:0 18px;border:1px solid light-dark(#7c839f,#656c8c);border-radius:12px;background:light-dark(#fff,#111425);color:var(--text);font-size:18px}
+.uh-lista,.uh-traffar{list-style:none;margin:0;padding:0}
+.uh-rad{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 24px;padding:17px 4px;border-top:1px solid var(--linje);color:var(--text-2);text-decoration:none}
+.uh-rad b{flex:0 0 240px;font-size:18px;font-weight:600;color:var(--text)}
+.uh-rad span{flex:1 1 300px}
+.uh-rad:hover b{color:var(--accent-lank)}
+.uh-traffar{padding:0 4px 12px}
+.uh-traffar a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent-lank)}
+.uh-ingen{margin:0;padding:17px 4px;border-top:1px solid var(--linje);color:var(--text-2)}
+.uh-gamla{margin:28px 4px 0;font-size:14px;color:var(--dampad)}
+@media (min-width:761px){.uh-traffar{padding-left:268px}}
+@media (max-width:760px){
+ .topp{padding:10px 16px;gap:4px 8px}
+ .topp-marke{flex:1 1 auto}
+ .meny{order:5;flex:1 1 100%}
+ .meny .meny-val{flex:1 1 0;justify-content:center;padding:0 8px;font-size:16px}
+ button.topp-stopp{padding:0 14px}
+ .innehall,.innehall:has(#ckSkal.ck-modern){padding:28px 16px 48px}
+ .innehall h1{font-size:30px}
+ .sidfot{padding:12px 16px}
+}

@@ -10,7 +10,7 @@ const src=fs.readFileSync(path.join(__dirname,'v3/src/js/62-omradesflikar.js'),'
   +JSON.stringify({id:'f',byggare:'cursor',lage:'Cursor granskas',pr:102,vad:'pagar'})
   +','+JSON.stringify({id:'g',byggare:'codex',lage:'CI grön, granskas',pr:103,vad:'aktiv'})
   +']};')
- .replace(/BYGGDA\.cockpit[\s\S]*$/,'');
+ .replace(/BYGGDA\.ideer[\s\S]*$/,'');
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const ctx={esc,OF_TEST:null};
 vm.createContext(ctx);

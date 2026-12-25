@@ -120,7 +120,7 @@ function setup(data, { confirmSvar = true } = {}) {
   t = s.ctx.parse('#ideer');
   assert.equal(t.rutt.id, 'ideer'); assert.equal(t.ide, undefined, 'utan id öppnas ingen idé');
   assert.equal(s.ctx.parse('#ideer/skrap').rutt.id, 'ideer', 'en trasig idéadress hamnar på Idéer (med meddelande), inte tyst på Hem');
-  assert.equal(s.ctx.parse('#nonsens').rutt.id, 'hem', 'övriga okända adresser som förut');
+  assert.equal(s.ctx.parse('#nonsens').rutt.id, 'idag', 'övriga okända adresser som förut');
 
   // ---- (b) klick på Idéer-sidan ----
   s.ctx.satt({ rutt: s.ctx.RUTT.ideer });

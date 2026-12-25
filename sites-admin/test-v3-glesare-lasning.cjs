@@ -112,7 +112,9 @@ const sek = (ms) => Math.round(ms / 1000);
     const s = setup({ rutt: 'hem' });
     provvy(s);
     await s.flush(); await s.kor(1000);
-    const meny = s.anrop.filter((a) => a.k !== 'rpc:is_admin' && a.k !== 'from:provkalla' && a.k !== 'from:zeus_sjalvstandighet_dygn');
+    const meny = s.anrop.filter((a) => a.k !== 'rpc:is_admin' && a.k !== 'from:provkalla' && a.k !== 'from:zeus_sjalvstandighet_dygn' && a.k !== 'from:zeus_installningar');
+    // Stoppa Zeus i toppmenyn läser nödstoppets rad en gång; den räknas för sig.
+    assert.equal(s.anrop.filter((a) => a.k === 'from:zeus_installningar').length, 1, 'stoppknappen läser läget en gång');
     assert.equal(meny.length, VANTAR_LAS, 'menyns antal läser ' + meny.length + ' källor: ' + meny.map((a) => a.k));
     assert(s.ctx.VANTAR_SLINGA && s.ctx.VANTAR_SLINGA.intervall >= s.ctx.LASRYTM.BAKGRUND_MS, 'menyns antal läses genom läsrytmen, högst var 5:e minut');
   }
@@ -131,7 +133,8 @@ const sek = (ms) => Math.round(ms / 1000);
     const sjalv = s.anrop.filter((a) => a.k === 'from:zeus_sjalvstandighet_dygn').length;
     assert(rutt === 'hem' ? sjalv >= 1 && sjalv <= 3 : sjalv === 0, rutt + ': självständighetskortet läses bara på Hem, högst var 5:e minut (' + sjalv + ')');
     if (rutt === 'cockpit') {
-      assert((forsta - VANTAR_LAS) * 20 + 2 + 2 * VANTAR_LAS <= N_COCKPIT, 'Cockpit läser ' + (forsta - VANTAR_LAS) + ' källor per gång (och menyns antal ' + VANTAR_LAS + '); justera N om den växt');
+      const perGang = forsta - VANTAR_LAS - 1; // stoppknappen i toppmenyn läser sitt läge en gång, inte vid varje omläsning
+      assert(perGang * 20 + 2 + 2 * VANTAR_LAS <= N_COCKPIT, 'Cockpit läser ' + perGang + ' källor per gång (och menyns antal ' + VANTAR_LAS + '); justera N om den växt');
       assert(n <= N_COCKPIT, 'Cockpit: högst ' + N_COCKPIT + ' anrop per 10 min, fick ' + n);
     }
   }

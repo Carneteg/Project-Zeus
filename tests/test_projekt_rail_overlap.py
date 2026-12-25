@@ -1,12 +1,7 @@
-"""Överlappsprov för vänsterkolumnen (#1091 / Tobias 2026-11-26; arbetsytan 2026-12-14).
+"""Toppmenyn får inte täcka innehållet (Tobias 2026-12-24; ersätter provet för vänsterkolumnen #1091).
 
-Sedan arbetsytan (Tobias 2026-12-14, steg 2) står projekten som träd i sidomenyn och projektkolumnen är dold;
-sidomenyn får då inte heller överlappa innehållet.
-
-Ihopfälld räl (~56 px) får inte överlappa första innehållselementet vid
-1280, 1440 och 1920 på cockpit, Väntar på dig, Ekonomi och Inställningar.
-På 1920 ska `#vy` vara minst 1600 px (ägarkrav; `.innehall`-lådan räcker inte).
-Ändrar inte tests.test_cockpit_live (layoutkontraktfilen orörd).
+På 390, 1280, 1440 och 1920 px börjar innehållet under toppmenyn och sidan rullar inte i sidled. På 1920 är `#vy`
+minst 1600 px på de breda vyerna (ägarkrav); Under huven är smal enligt skissen (960 px).
 """
 from __future__ import annotations
 
@@ -30,8 +25,8 @@ STUB = b"""export function createClient(){
   functions:{invoke:async()=>({data:null,error:null})}};
 }"""
 
-BREDDER = (1280, 1440, 1920)
-HASHAR = ("#cockpit", "#vantar", "#ekonomi", "#zeus/installningar")
+BREDDER = (390, 1280, 1440, 1920)
+HASHAR = ("#cockpit", "#vantar", "#ekonomi", "#zeus/installningar", "#under-huven")
 
 
 @unittest.skipUnless(HAR_PLAYWRIGHT or KRAV, "Playwright saknas (sätt ZEUS_KRAV_WEBBLASARE=1 för att kräva testet)")
@@ -71,96 +66,29 @@ class ProjektRailOverlap(unittest.TestCase):
             return route.fulfill(content_type="application/json", body=self.paritet)
         return route.abort()
 
-    def test_ihopfalld_rail_overlapp_noll(self):
+    def test_toppmenyn_tacker_inget(self):
         for bredd in BREDDER:
             with self.subTest(bredd=bredd):
                 page = self.browser.new_page(viewport={"width": bredd, "height": 900})
                 page.route("**/*", self._svara)
                 page.goto("https://kommandobryggan.test/v3/#cockpit", wait_until="domcontentloaded")
                 page.wait_for_selector("#app:not([hidden])", timeout=15000)
-                page.wait_for_selector("#projektRail", state="attached")
                 for h in HASHAR:
                     with self.subTest(hash=h, bredd=bredd):
                         page.evaluate(f"() => {{ location.hash = {h!r}; }}")
-                        # Standardläge från JS: pr-rail-visa, ihopfälld (inte skjut/opp) på Zeus.
-                        page.wait_for_function(
-                            """() => document.body.classList.contains('pr-rail-visa')
-                              && !document.body.classList.contains('pr-rail-skjut')
-                              && !document.body.classList.contains('pr-rail-opp')""",
-                            timeout=5000,
-                        )
-                        res = page.evaluate(
-                            """() => {
-                              const rail = document.querySelector('#projektRail');
-                              const innehall = document.querySelector('#innehall');
-                              const vy = document.querySelector('#vy');
-                              if (!rail || !innehall) return {fel: 'saknar element'};
-                              const rr = rail.getBoundingClientRect();
-                              const sido = document.querySelector('.sidofalt').getBoundingClientRect();
-                              const vyR = vy ? vy.getBoundingClientRect() : null;
-                              const kandidater = [
-                                '#vy', '#vyRubrik', '#vyBeskrivning', '#ckSkal',
-                                '.vantar-topp', 'h1', 'section'
-                              ];
-                              let first = null, firstSel = null;
-                              for (const sel of kandidater) {
-                                const n = innehall.querySelector(sel);
-                                if (!n) continue;
-                                const s = getComputedStyle(n);
-                                if (s.display === 'none' || s.visibility === 'hidden') continue;
-                                const r = n.getBoundingClientRect();
-                                if (r.width < 2 || r.height < 2) continue;
-                                first = r; firstSel = sel; break;
-                              }
-                              if (!first) return {fel: 'saknar innehallsbarn'};
-                              const xOverlap = Math.max(0, rr.right - first.left);
-                              const covered = [];
-                              for (const n of innehall.querySelectorAll(
-                                '#vyRubrik,#vyBeskrivning,#vy,#ckSkal,h1,h2,section,.fk-arbete,.vantar-topp'
-                              )) {
-                                const r = n.getBoundingClientRect();
-                                if (r.width < 2 || r.height < 2) continue;
-                                const s = getComputedStyle(n);
-                                if (s.display === 'none' || s.visibility === 'hidden') continue;
-                                const ox = Math.max(0, Math.min(rr.right, r.right) - Math.max(rr.left, r.left));
-                                const oy = Math.max(0, Math.min(rr.bottom, r.bottom) - Math.max(rr.top, r.top));
-                                if (ox > 0.5 && oy > 0.5) covered.push((n.id ? '#' + n.id : n.tagName));
-                              }
-                              return {
-                                sidoRight: sido.right,
-                                railRight: rr.right, firstLeft: first.left, firstSel,
-                                xOverlap, covered: covered.slice(0, 8), railWidth: rr.width,
-                                vyWidth: vyR ? vyR.width : null,
-                                bodyKlass: [...document.body.classList].filter(c => c.startsWith('pr-rail')).sort()
-                              };
-                            }"""
-                        )
-                        self.assertNotIn("fel", res, msg=str(res))
-                        self.assertEqual(
-                            res["bodyKlass"], ["pr-rail-visa"],
-                            msg=f"JS-standardläge ska vara ihopfälld Zeus, fick {res['bodyKlass']} @ {bredd} {h}",
-                        )
-                        self.assertLessEqual(
-                            res["railWidth"], 64,
-                            msg=f"ihopfälld räl ska vara ~56 px, fick {res['railWidth']} @ {bredd} {h}",
-                        )
-                        self.assertLessEqual(
-                            res["sidoRight"], res["firstLeft"] + 0.5,
-                            msg=f"sidomenyn överlappar innehållet vid {bredd} {h}: {res}",
-                        )
-                        self.assertLessEqual(
-                            res["xOverlap"], 0.5,
-                            msg=f"överlapp {res['xOverlap']} px vid {bredd} {h}: {res}",
-                        )
-                        self.assertEqual(
-                            res["covered"], [],
-                            msg=f"täckta element vid {bredd} {h}: {res['covered']}",
-                        )
-                        if bredd == 1920 and res["vyWidth"] is not None:
-                            self.assertGreaterEqual(
-                                res["vyWidth"], 1600 - 1,
-                                msg=f"#vy ska vara ≥1600 px på 1920, fick {res['vyWidth']} @ {h}",
-                            )
+                        page.wait_for_function("h => document.body.dataset.vy === h.slice(1)", arg=h, timeout=5000)
+                        res = page.evaluate("""() => {
+                          const r = s => document.querySelector(s).getBoundingClientRect();
+                          return {topp: r('.topp').bottom, innehall: r('#innehall').top, vy: r('#vy').width,
+                            sid: document.documentElement.scrollWidth, fot: r('.sidfot').top, slut: r('#innehall').bottom};
+                        }""")
+                        self.assertLessEqual(res["topp"], res["innehall"] + 0.5, msg=f"{bredd} {h}: {res}")
+                        self.assertLessEqual(res["slut"], res["fot"] + 0.5, msg=f"{bredd} {h}: {res}")
+                        self.assertLessEqual(res["sid"], bredd + 1, msg=f"{bredd} {h}: {res}")
+                        if h == "#under-huven":
+                            self.assertLessEqual(res["vy"], 960)
+                        elif bredd == 1920:
+                            self.assertGreaterEqual(res["vy"], 1600 - 1, msg=f"{h}: {res}")
                 page.close()
 
 

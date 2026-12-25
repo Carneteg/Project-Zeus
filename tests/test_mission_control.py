@@ -4,8 +4,8 @@ Den byggda Kommandobryggan v3 körs i Chromium med samma fejkade Supabase som co
 (tests/test_cockpit_live.py, radformer enligt kontrakten; inget når produktionen). Provet visar det
 test-v3-design.cjs inte kan mäta:
 
-  * kort, sidomeny och toppbar är platta i båda teman enligt ägarens förenklade
-    designreferenser 2026-11-12;
+  * kort, toppmeny och topprad är platta i båda teman enligt ägarens förenklade
+    skisser 2026-12-24;
   * väntande beslut andas (animation på .beslut) i mörkt tema;
   * prefers-reduced-motion: inga animationer alls på Hem och i Beslutskön, och all text finns kvar;
   * mobil (390 px): ingen horisontell rullning, även i Ekonomi och Portfölj (O9);
@@ -39,27 +39,22 @@ class MissionControl(unittest.TestCase):
         p.wait_for_timeout(600)
         return p, fel
 
-    def test_kort_ar_glas_i_morkt_tema_och_skalet_ar_platt(self):
-        # Provnamnet och båda temafallen bevaras. 12 november ersatte glas med platta kort; arbetsytan
-        # (Tobias 2026-12-14, mockupen med PandaOS som förebild, 12-arbetsyta.css) gör korten till glas i båda teman.
+    def test_kort_och_skal_ar_platta_i_bada_teman(self):
+        # Skisserna Tobias godkände 2026-12-24 har platta kort och ersätter glaset från 2026-12-14 (13-toppmeny.css).
         for tema in ("dark", "light"):
             p, fel = self._sida(HEM, tema)
-            bf = p.eval_on_selector(".kort", "e => getComputedStyle(e).backdropFilter")
-            self.assertTrue(bf.startswith("blur("), f"kort är glas i {tema} enligt arbetsytan 2026-12-14 ({bf})")
-            for sel in (".meny", ".topp"):
+            for sel in (".kort", ".meny", ".topp"):
                 bf = p.eval_on_selector(sel, "e => getComputedStyle(e).backdropFilter")
                 self.assertEqual(bf, "none", f"{sel} är platt i {tema} enligt designstudien ({bf})")
             self.assertEqual(fel, [])
 
     def test_huvudmenyns_lankar_och_ideformular(self):
-        # Fas 2+3 (Tobias 2026-12-07): Idéer nås under Projekt och har ingen egen flikrad. Flikraden hör till Teknik
-        # (Teknik, Zeus, Drift, Växeln, Roadmap och byggare); Vakter, Bygge och moln och Granskning och PR står på Teknik.
+        # Idéer nås under Projekt. Drift nås under Under huven och har en väg tillbaka dit (Tobias 2026-12-24).
         for tema, bredd in (("dark", 360), ("light", 1280)):
             with self.subTest(tema=tema, bredd=bredd):
                 p, fel = self._sida("https://kommandobryggan.test/v3/#ideer", tema,
                                     viewport={"width": bredd, "height": 900})
                 p.locator(".of-lage").wait_for()
-                self.assertEqual(p.locator("nav.of-flikar").count(), 0)
                 ny = p.locator(".ide-ny > summary")
                 ny.press("Enter")
                 self.assertTrue(p.locator("#ideLadda").is_visible())
@@ -67,23 +62,23 @@ class MissionControl(unittest.TestCase):
                 self.assertFalse(p.locator("#ideLadda").is_visible())
 
                 p.evaluate("location.hash='#zeus'")
-                meny = p.get_by_role("navigation", name="Teknik")
-                meny.locator('[aria-current="page"]').wait_for()
-                lankar = meny.get_by_role("link")
-                self.assertEqual(lankar.count(), 5)
-                self.assertEqual(meny.locator('[aria-current="page"]').inner_text(), "Drift")
-                for lank in lankar.all():
+                p.locator('#underHuven[aria-current="true"]').wait_for()
+                tillbaka = p.get_by_role("navigation", name="Var du är").get_by_role("link", name="← Under huven")
+                lankar = p.locator(".topp a, .topp button").all()[1:] + [tillbaka]
+                self.assertEqual(len(lankar), 6)
+                for lank in lankar:
                     ruta = lank.bounding_box()
                     self.assertGreaterEqual(ruta["height"], 44)
                     self.assertGreaterEqual(ruta["x"], 0)
                     self.assertLessEqual(ruta["x"] + ruta["width"], bredd)
-                meny.get_by_role("link", name="Drift", exact=True).focus()
+                p.locator("#stoppaZeus").focus()
                 p.keyboard.press("Tab")
-                self.assertEqual(p.locator(":focus").inner_text(), "Växeln")
+                self.assertEqual(p.locator(":focus").inner_text(), "← Under huven")
                 self.assertGreaterEqual(p.locator(":focus").evaluate(
                     "e => parseFloat(getComputedStyle(e).outlineWidth)"), 2)
                 p.keyboard.press("Enter")
-                p.get_by_role("navigation", name="Teknik").locator('a[href="#zeus/vaxeln"][aria-current="page"]').wait_for()
+                p.locator('#underHuven[aria-current="page"]').wait_for()
+                p.locator(".uh-rad").first.wait_for()
                 self.assertEqual(fel, [])
 
     def test_sen_omradeslasning_bevarar_paborjat_ideunderlag(self):
@@ -161,7 +156,7 @@ class MissionControl(unittest.TestCase):
             location.hash = '#hem';
         }""")
         p.clock.run_for(6200)
-        p.get_by_text("Under huven", exact=True).click()
+        p.locator("#vy").get_by_text("Under huven", exact=True).click()
         self.assertTrue(p.get_by_text("Okänt: Källan svarade inte i tid", exact=True).is_visible())
         self.assertTrue(p.get_by_text("Ingen tid loggad.", exact=True).is_visible())
         self.assertEqual(fel, [])
