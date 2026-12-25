@@ -1561,3 +1561,11 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - GitHub kör schemalagda arbetsflöden när det finns plats. Ett schema på två körningar i timmen gav fyra per dygn och
   luckor på upp till tio timmar. En larmgräns på två timmar larmade därför varje dag, och ingen läste larmet längre.
   Mät luckorna i drift innan gränsen sätts, och sätt den över den största normala luckan.
+
+### 2026-12-25: läs kravens ord innan ett produktförslag godkänns (502, 505)
+- Förslagets krav måste stå ordagrant i planens `klart_nar` (433), och `zeus_order_provkrav_400` läser samma ord. Ett krav
+  som bara säger att betalning inte är tillämplig ger ändå kravet på en betalknapp. Pröva kravtexterna mot sökorden med en
+  SELECT före godkännandet; efteråt är förslaget låst.
+- En migration som kräver en högre numrerad migration, eller en lägre som själv flyttats via `EFTER`, ska stå i `EFTER` i
+  `tests/db/x7_lage.py`. Annars installerar provbasen dem i nummerordning och kedjan faller. Kör
+  `tests/test_g0_migrationsordning.py` lokalt före kedjan.
