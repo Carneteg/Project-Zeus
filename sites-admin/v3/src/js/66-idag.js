@@ -7,18 +7,19 @@
 // huven:<område>: ett område under Under huven (66c-under-huven.js); projekt: ett projekts flikar.
 const IDAG_NAS={
  idag:'meny',projekt:'meny','zeus-nu':'meny','under-huven':'meny',
- vantar:'idag',beslut:'idag',ideer:'projekt',fraga:'sidfot',
- zeus:'huven:drift',vakter:'huven:prov','bygge-moln':'huven:bygge','granskning-pr':'huven:bygge','zeus/utveckling':'huven:bygge',cockpit:'huven:bygge',
- 'zeus/roadmap':'huven:planer','zeus/vaxeln':'huven:modeller',agenter:'huven:modeller',ekonomi:'huven:kostnader',
- portfolj:'huven:projekt',kunder:'huven:projekt','company-map':'huven:projekt','zeus/installningar':'huven:installningar',
+ ideer:'projekt',fraga:'sidfot',
+ zeus:'huven:drift',vakter:'huven:prov',arenden:'huven:prov',bygguppdrag:'huven:bygge','bygge-moln':'huven:bygge','granskning-pr':'huven:bygge','zeus/utveckling':'huven:bygge',cockpit:'huven:bygge',
+ planer:'huven:planer','zeus/roadmap':'huven:planer','zeus/vaxeln':'huven:modeller',ekonomi:'huven:kostnader',
+ kunder:'huven:projekt','company-map':'huven:projekt','zeus/installningar':'huven:installningar',
  arkiv:'huven:arkiv','zeus/kodhandelser':'huven:arkiv',
- hem:'huven:gamla',karta:'huven:gamla','alla-projekt':'huven:gamla',byggkarta:'huven:gamla','roadmap-byggare':'huven:gamla','zeus/sa-funkar':'huven:gamla',
+ hem:'gomd',karta:'gomd','alla-projekt':'gomd',byggkarta:'gomd','roadmap-byggare':'gomd','zeus/sa-funkar':'gomd',
+ beslut:'gomd',vantar:'gomd',agenter:'gomd',portfolj:'gomd',
  projektsida:'projekt:oversikt','projekt/teknik':'projekt:teknik','projekt/underlag':'projekt:teknik','projekt/arbetsrum':'projekt:teknik',
- 'projekt/styrning':'projekt:teknik','projekt/roadmap':'projekt:teknik','projekt/agent':'projekt:teknik',
+ 'projekt/styrning':'projekt:teknik','projekt/roadmap':'projekt:teknik',
  'projekt/underhuven':'projekt:teknik','projekt/drift':'projekt:teknik','projekt/forslag':'projekt:oversikt'
 };
 // Projektets tekniska vyer, i den ordning de står under projektets Teknik.
-const PROJEKT_TEKNIK=['projekt/underlag','projekt/arbetsrum','projekt/styrning','projekt/roadmap','projekt/agent','projekt/underhuven','projekt/drift'];
+const PROJEKT_TEKNIK=['projekt/underlag','projekt/arbetsrum','projekt/styrning','projekt/roadmap','projekt/underhuven','projekt/drift'];
 
 // ---- Läget, högerspalten (skissen Idag, Tobias 2026-12-24) ----
 // Hälsans röda regler i vardagsord. Bara det regeln själv kan visa sägs; en okänd regel visas med sin egen rubrik.
@@ -246,22 +247,29 @@ function idagRita(fokus){
  // Lådan ritas inte om, så fokus i den lämnas i fred.
  const el=document.activeElement,hade=el&&vy.contains?.(el)&&!el.closest?.('#mcLada')?el.dataset?.idagFokus||'':null,lank=el?.tagName==='A'?el.getAttribute('href'):null,val=el?.tagName==='TEXTAREA'?[el.selectionStart,el.selectionEnd]:null;
  const tillstand=vyTillstandTa(),inteNu=idagInteNuLas();
+ // Ett bygggodkännande besvaras i ett formulär på kortet. Det ifyllda formuläret flyttas med när sidan ritas om.
+ for(const f of vy.querySelectorAll?.('form[data-lev-form]')||[])idagFormular.set(idagFormNyckel(f),f);
  $('vyRubrik').textContent=idagRubrik(n);
  let h='<div class="idag" data-idag><section class="idag-beslut" id="idagBeslut" aria-label="Beslut">';
  if(kalla?.reserv)h+='<p class="idag-not">Antalet är '+esc(AL_RESERV_TEXT)+'.</p>';
  if(!kalla)h+='<p class="idag-not" role="alert">Zeus läge kunde inte läsas, så antalet beslut är okänt, inte noll. Uppdatera sidan.</p>';
- if(rader===null)h+='<p class="idag-not" role="alert">Besluten kunde inte listas här. Öppna alla detaljer nedan.</p>';
+ if(rader===null)h+='<p class="idag-not" role="alert">Besluten kunde inte listas här. Öppna Ärenden nedan.</p>';
  else{
   h+=rader.map(r=>idagKortHtml(r,inteNu)).join('');
-  if(n!==null&&n>rader.length)h+='<p class="idag-not" role="status">'+esc(String(n-rader.length))+' av besluten kunde inte visas här. Öppna alla detaljer nedan.</p>';
+  if(n!==null&&n>rader.length)h+='<p class="idag-not" role="status">'+esc(String(n-rader.length))+' av besluten kunde inte visas här. Öppna Ärenden nedan.</p>';
+  const ovriga=idagOvriga(b),oraknade=idagOraknade(b);
+  if(oraknade.length)h+='<p class="idag-not" role="status">'+(oraknade.length===1?'Frågan nedan':'Frågorna nedan')+' har inte räknats än.</p>'+oraknade.map(r=>idagKortHtml(r,inteNu)).join('');
+  if(ovriga.length)h+='<details class="idag-ovriga" id="idagOvriga"><summary data-idag-fokus="ovriga">'+(ovriga.length===1?'En fråga till som inte räknas':ovriga.length+' frågor till som inte räknas')+' som ditt beslut</summary><p class="idag-not">Zeus och assistenterna sköter dem. Du kan svara om du vill.</p>'+ovriga.map(r=>idagKortHtml(r,inteNu)).join('')+'</details>';
   if(b.fel?.length)h+='<p class="idag-not" role="status">En eller flera källor kunde inte läsas, så listan kan sakna något.</p>';
  }
- h+='<p class="idag-lankar"><a href="#vantar">Alla detaljer</a><a href="#beslut">Beslutskön</a>'+farskSpan('idag')+'</p></section>'
+ h+=fibFelHtml()+fibFragorHtml()+'<p class="idag-lankar" role="status" id="beslutStatus"></p><p class="idag-lankar"><a href="#arenden">Ärenden</a>'+farskSpan('idag')+'</p></section>'
   +'<aside class="idag-sida" aria-label="Läget">'+idagFelHtml(kalla)+idagKostnadManadHtml(kalla,tak)+idagProjektHtml(kalla)+'</aside></div>';
  // En öppen detaljlåda ligger bredvid och ritas inte om: rapporten ska gå att läsa klart.
  const yta=vy.querySelector?.('[data-idag]');
  if(yta&&vy.querySelector('#mcLada'))yta.outerHTML=h;else vy.innerHTML=h+mcLadaSkal();
+ for(const f of vy.querySelectorAll?.('form[data-lev-form]')||[]){const gammal=idagFormular.get(idagFormNyckel(f));if(gammal)f.replaceWith(gammal);}
  vyTillstandSatt(tillstand);
+ if(el?.closest?.('form[data-lev-form]')&&vy.contains(el)){el.focus({preventScroll:true});return;}
  const nyckel=fokus||hade;
  if(nyckel===null||nyckel===undefined)return;
  const mal=[...vy.querySelectorAll('[data-idag-fokus]')].find(x=>x.dataset.idagFokus===nyckel&&!x.disabled)||(lank&&!fokus?[...vy.querySelectorAll('a')].find(a=>a.getAttribute('href')===lank):null);
@@ -277,10 +285,16 @@ async function vyIdag(){
  if(!aktuell())return;
  // Det korten behöver för att kunna besvaras: frågornas spärrar, produktförslagen och eskaleringarna. Bara det som finns i kön läses.
  const ko=Array.isArray(d?.ko?.data)?d.ko.data:[],har=k=>ko.some(r=>r.kalla===k);
- const [info,fib,lev]=await Promise.all([lasStannaIds(ko),har('produktforslag')?fibLas():null,har('eskalering')?lasLevData():null]);
+ const [info,fib,lev]=await Promise.all([lasStannaIds(ko),fibLas(),har('eskalering')||har('bestallning')?lasLevData():null]);
  if(!aktuell())return;
  beslutRader=ko;beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;
- if(fib)fibData=fib;if(lev)levData=lev;
+ fibData=fib;if(lev)levData=lev;
+ if(Array.isArray(d?.ko?.data)){
+  pcNotisKo(ko);
+  const iKo=new Set(ko.map(r=>'ko-'+r.id));
+  for(const f of $('vy').querySelectorAll?.('form[data-lev-form]')||[])idagFormular.set(idagFormNyckel(f),f);
+  for(const k of idagFormular.keys())if(!iKo.has(k.split('|')[0]))idagFormular.delete(k);
+ }
  // Samma bild som Väntar på dig: källans antal och klassning, i reserven sidans räkning (märkt).
  const b=d?(kalla?.reserv?{...vantarBild(d,Date.now()),reserv:true}:vantarBild(d,Date.now(),kalla)):null;
  idagData={kalla,b,tak,fib,lev};

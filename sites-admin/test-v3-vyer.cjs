@@ -26,7 +26,7 @@ const celler = [
 ];
 const roadmap = [
   { niva: 'zeus', project_id: null, kolumn: 'byggt', rubrik: 'Skiva 0', detalj: 'mergad', ref: '#388', lank: 'https://github.com/Carneteg/Project-Zeus/pull/388', ordning: 1, kalla: 'post', tid: T },
-  { niva: 'zeus', project_id: null, kolumn: 'vantar', rubrik: 'Merga 194', detalj: 'Väntar på ditt svar i beslutskön', ref: '#394', lank: null, ordning: 0, kalla: 'beslut', tid: T },
+  { niva: 'zeus', project_id: null, kolumn: 'vantar', rubrik: 'Merga 194', detalj: 'Väntar på ditt svar på Idag', ref: '#394', lank: null, ordning: 0, kalla: 'beslut', tid: T },
   { niva: 'projekt', project_id: U(9), kolumn: 'byggt', rubrik: 'Del 1: Bryggans behörighet', detalj: 'Godkänd · 31.75 kr', ref: 'plan v3', lank: null, ordning: 1, kalla: 'byggplan', tid: T },
   { niva: 'projekt', project_id: U(9), kolumn: 'planerat', rubrik: 'Del 2: Modelladapter', detalj: 'Planerad', ref: 'plan v3', lank: 'javascript:alert(1)', ordning: 2, kalla: 'byggplan', tid: T },
 ];

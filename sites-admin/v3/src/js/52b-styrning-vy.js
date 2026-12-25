@@ -18,7 +18,7 @@ function styrHuvud(d){
    +(klar?'':'<span class="dampad">Paus och återstart är avstängda tills Zeus kontraktsversion är verifierad.</span>');
  }
  return '<section class="kort styr-huvud"><div class="rad"><h2>'+esc(p?p.name:'Projekt')+'</h2>'+(status?'<span class="chip '+status[1]+'">'+status[0]+'</span>':'')+paus+'</div>'
-  +(d.projekt.fel?'<p class="tom" role="alert">'+esc(d.projekt.fel)+'. Projektets läge är okänt.</p>':!p?'<p class="tom" role="alert">Projektet finns inte i portföljen. <a href="#portfolj">Öppna Portföljen</a></p>':'')
+  +(d.projekt.fel?'<p class="tom" role="alert">'+esc(d.projekt.fel)+'. Projektets läge är okänt.</p>':!p?'<p class="tom" role="alert">Projektet finns inte i portföljen. <a href="#projekt">Öppna Projekt</a></p>':'')
   +(p&&p.status==='aktiv'?'<p class="dampad">Pausa stoppar allt arbete i projektet: bygge, marknadsföring, utskick och annonser. Inget raderas.</p>':'')
   +'<p role="status" aria-live="polite" id="styrStatus" class="'+(styrOsaker?'styr-fel':'dampad')+'">'+esc(styrMeddelande)+'</p>'
   +(styrOsaker?'<div class="rad"><button type="button" data-styr-atgard="kontrollerat">Jag har kontrollerat läget</button><span class="dampad">Uppdatera och kontrollera först om åtgärden redan genomförts. Ingen automatisk omsändning.</span></div>':'')
@@ -167,7 +167,7 @@ function styrPlanHtml(d){
  if(!aktuell)return h+'<p class="dampad">Ingen byggplan ännu. Zeus föreslår en plan när projektet planeras.</p></section>';
  const [st,klass]=STYR_PLAN_STATUS[aktuell.status];
  h+='<div class="rad"><b>Version '+esc(aktuell.version)+'</b><span class="chip '+klass+'">'+esc(st)+'</span><span class="dampad">Total <span class="num">'+kr(aktuell.total_sek)+'</span> · '+esc(tid(aktuell.created_at))+'</span></div><p>'+esc(aktuell.motivering)+'</p>'
-  +(aktuell.status==='forslag'?'<p class="styr-not" role="status">Planen godkänns med ditt ja i <a href="#beslut">Beslutskön</a>. Ett ja gäller exakt den här versionen ('+esc(aktuell.sha256.slice(0,12))+'…).</p>':'')
+  +(aktuell.status==='forslag'?'<p class="styr-not" role="status">Planen godkänns med ditt ja på <a href="#idag">Idag</a>. Ett ja gäller exakt den här versionen ('+esc(aktuell.sha256.slice(0,12))+'…).</p>':'')
   +'<ol class="styr-delar">'+aktuell.delar.map(x=>'<li><b>'+esc(x.titel)+'</b> <span class="dampad num">'+kr(x.uppskattad_sek)+'</span><br>'+esc(x.mal)+'<details><summary>Klart när och sökvägar</summary><ul>'+x.klart_nar.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ul><p class="dampad"><code>'+x.sokvagar.map(esc).join('</code> <code>')+'</code></p></details></li>').join('')+'</ol>';
  const aldre=planer.filter(p=>p!==aktuell);
  if(aldre.length)h+='<details><summary>Tidigare versioner ('+aldre.length+')</summary><ul>'+aldre.map(p=>'<li>Version '+esc(p.version)+' · '+esc(STYR_PLAN_STATUS[p.status][0])+' · '+kr(p.total_sek)+'</li>').join('')+'</ul></details>';
@@ -355,7 +355,7 @@ async function styrRita(){
 }
 async function vyStyrning(projekt){
  const vy=$('vy');
- if(!styrUuid(projekt)){styrData=null;vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a> för att se dess styrning.</div>';return;}
+ if(!styrUuid(projekt)){styrData=null;vy.innerHTML='<div class="tom">Välj ett projekt under <a href="#projekt">Projekt</a> för att se dess styrning.</div>';return;}
  const gen=++styrGen;
  // Ett obekräftat svar låser vyn även för andra projekt tills ägaren har kontrollerat läget.
  if(styrData&&styrData.pid!==projekt&&!styrOsaker)styrMeddelande='';

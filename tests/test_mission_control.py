@@ -19,10 +19,10 @@ import tests.test_cockpit_live as live
 
 HAR_PLAYWRIGHT, KRAV = live.HAR_PLAYWRIGHT, live.KRAV
 
-HEM = "https://kommandobryggan.test/v3/#hem"
-BESLUT = "https://kommandobryggan.test/v3/#beslut"
+HEM = "https://kommandobryggan.test/v3/#gammal/hem"
+BESLUT = "https://kommandobryggan.test/v3/#gammal/beslut"
 EKONOMI = "https://kommandobryggan.test/v3/#ekonomi"
-PORTFOLJ = "https://kommandobryggan.test/v3/#portfolj"
+PORTFOLJ = "https://kommandobryggan.test/v3/#gammal/portfolj"
 
 
 @unittest.skipUnless(HAR_PLAYWRIGHT or KRAV, "Playwright saknas (sätt ZEUS_KRAV_WEBBLASARE=1 för att kräva testet)")
@@ -140,7 +140,7 @@ class MissionControl(unittest.TestCase):
         p.clock.install()
         p.evaluate("""() => {
             window.__ckHang = {zeus_pagar_nu:true};
-            location.hash = '#hem';
+            location.hash = '#gammal/hem';
         }""")
         p.clock.run_for(6200)
         self.assertTrue(p.get_by_role("heading", name="Väntar på dig", exact=True).is_visible())
@@ -153,7 +153,7 @@ class MissionControl(unittest.TestCase):
         p.clock.install()
         p.evaluate("""() => {
             window.__ckHang = {agent_schedules:true};
-            location.hash = '#hem';
+            location.hash = '#gammal/hem';
         }""")
         p.clock.run_for(6200)
         p.locator("#vy").get_by_text("Under huven", exact=True).click()
@@ -199,7 +199,7 @@ class MissionControl(unittest.TestCase):
             +'<details id="flight-close" open><summary>Stäng under väntan</summary>Innehåll</details>'
             +'<div style="height:3000px"></div>';
           BYGGDA.hem=async()=>{vy.innerHTML=html;};
-          await visaRutt('#hem');window.scrollTo(0,420);
+          await visaRutt('#gammal/hem');window.scrollTo(0,420);
           BYGGDA.hem=()=>new Promise(resolve=>{
             window.__flightDone=()=>{vy.innerHTML=html;window.scrollTo(0,0);resolve();};
           });

@@ -43,7 +43,7 @@ const status = {}, form = (id, text) => { status.textContent = ''; return { data
   const koRad = { kalla: 'produktforslag', id: F1, niva: 'projekt', project_id: P1, projekt: 'Badkollen', rubrik: 'Produktförslag version 2', beskrivning: 'En sida', prioritet: 'normal', forfaller_at: null, belopp_sek: 40, skapad_at: '2026-12-22T08:00:00+00:00', svar: 'zeus_produktforslag_svara' };
   s = setup({ tabeller: { zeus_beslutsko: [koRad] } }); await s.ctx.vy();
   assert.equal(s.ctx.rader().length, 1); assert.equal((s.h().match(/data-fib-form/g) || []).length, 1);
-  assert.equal(s.ctx.gissa(koRad, null).lankar[0].url, '#beslut');
+  assert.equal(s.ctx.gissa(koRad, null).lankar[0].url, '#idag');
 
   // Avvecklat projekt: förslaget väntar inte på ägaren.
   s = setup({ tabeller: { zeus_produktforslag: [forslag({ project_id: P2 })] } }); await s.ctx.vy();
