@@ -106,7 +106,7 @@ async function vantarLasTabell(namn,fraga,giltig){
 // Läser alla källor parallellt. Varje källa är {data} eller {fel}; en källa som fallerar stoppar inte de andra.
 // Ägarfrågorna läses som alla väntande frågor, så att de inte behöver vänta på kön.
 async function vantarLas(){
- const [ko,agar,lage,planer,projekt,drift,arbete,arende,vakt]=await Promise.all([
+ const [ko,agar,lage,planer,projekt,drift,arbete,arende,vakt,driftsvar]=await Promise.all([
   vantarLasTabell('Beslutskön',()=>sb.from('zeus_beslutsko').select('*').order('skapad_at',{ascending:false}).limit(VANTAR_MAX+1),r=>schemaCheck(V3_SCHEMAS.beslutsko,r)),
   vantarLasTabell('Ägarfrågorna',()=>sb.from('zeus_agarbeslut').select('*').eq('status','vantar').limit(VANTAR_MAX+1),r=>vantarUUID(r.id)),
   (async()=>{const m=await lasProjektLage();return m?{data:m}:{fel:LAGE_OKAND};})(),
@@ -118,9 +118,12 @@ async function vantarLas(){
   vantarLasTabell('Ärendena',()=>sb.from('zeus_arende').select('id,kalla,ansvarig,status,rubrik,nasta_atgard,project_id,skapad_at,senast_sedd_at').eq('ansvarig','agaren').in('status',['oppen','pagar']).order('skapad_at',{ascending:true}).limit(VANTAR_MAX+1),
    r=>vantarUUID(r.id)&&typeof r.rubrik==='string'),
   vantarLasTabell('Underlagsvaktens ärenden',()=>sb.from('zeus_arende').select('id,kalla,ansvarig,status,rubrik,nasta_atgard,project_id,skapad_at,senast_sedd_at').eq('kalla','underlag_vakt').in('status',['oppen','pagar']).order('skapad_at',{ascending:true}).limit(VANTAR_MAX+1),
-   r=>vantarUUID(r.id)&&typeof r.rubrik==='string')
+   r=>vantarUUID(r.id)&&typeof r.rubrik==='string'),
+  // De senaste svaren på driftfrågorna. Faller läsningen visas korten som obesvarade, aldrig tvärtom.
+  vantarLasTabell('Svaren på driftfrågorna',()=>sb.from('zeus_agarbeslut').select('migration,svar,besvarad_at').eq('fragat_av','driftfraga').in('status',['ja','nej']).order('besvarad_at',{ascending:false}).limit(VANTAR_MAX+1),
+   r=>/^\d{3}$/.test(r.migration)&&['ja','nej'].includes(r.svar)&&Number.isFinite(Date.parse(r.besvarad_at)))
  ]);
- return {ko,agar,lage,planer,projekt,drift,arbete,arende,vakt,lastAt:Date.now()};
+ return {ko,agar,lage,planer,projekt,drift,arbete,arende,vakt,driftsvar,lastAt:Date.now()};
 }
 // Samma läsning med en tidsgräns: ett anrop som hänger ger okänt, aldrig ett fruset antal.
 function vantarLasMedGrans(ms=VANTAR_TIDSGRANS_MS){
@@ -133,15 +136,15 @@ function vantarLasMedGrans(ms=VANTAR_TIDSGRANS_MS){
 function vantarKoAtgard(r,a){
  if(r.kalla==='agarbeslut'){
   const pr=Number.isInteger(a?.pr_nummer)&&a.pr_nummer>0?a.pr_nummer:null;
-  return {text:'Läs frågan och svara Ja eller Nej i Beslutskön.'+(a?.typ==='drift_migration'?' Ett ja här gäller bara frågan, inte drift-ja i DRIFT_JA.json.':''),
-   lankar:[{text:'Svara i Beslutskön',url:'#beslut',knapp:true}].concat(pr?[{text:'PR #'+pr,url:'https://github.com/Carneteg/Project-Zeus/pull/'+pr}]:[])};
+  return {text:'Läs frågan och svara Ja eller Nej på Idag.'+(a?.fragat_av==='driftfraga'?' Säger du ja installerar Claude exakt den här versionen, men inte direkt.':a?.typ==='drift_migration'?' Ett ja här gäller bara frågan, inte drift-ja i DRIFT_JA.json.':''),
+   lankar:[{text:'Svara på Idag',url:'#idag',knapp:true}].concat(pr?[{text:'PR #'+pr,url:'https://github.com/Carneteg/Project-Zeus/pull/'+pr}]:[])};
  }
  if(r.kalla==='leveranssteg'&&vantarUUID(r.project_id))return {text:'Godkänn eller ändra steget i projektets Styrning.',lankar:[{text:'Öppna Styrning',url:'#projekt/'+r.project_id+'/styrning',knapp:true}]};
  if(r.kalla==='ide')return {text:'Godkänn eller avslå idén under Idéer.',lankar:[{text:'Öppna idén',url:vantarUUID(r.id)?'#ideer/'+String(r.id).toLowerCase():'#ideer',knapp:true}]};
- if(r.kalla==='produktforslag')return {text:'Läs förslaget och svara Godkänn, Ändra eller Nej i Beslutskön.',lankar:[{text:'Svara i Beslutskön',url:'#beslut',knapp:true}]};
+ if(r.kalla==='produktforslag')return {text:'Läs förslaget och svara Godkänn, Ändra eller Nej på Idag.',lankar:[{text:'Svara på Idag',url:'#idag',knapp:true}]};
  const plats=GAMMAL_PLATS[r.kalla];
  if(plats)return {text:'Svara där frågan besvaras i dag.',lankar:[{text:plats.startsWith('/')?'Svara i nuvarande sida':'Öppna',url:plats,knapp:true}]};
- return {text:'Läs underlaget och svara i Beslutskön.',lankar:[{text:'Svara i Beslutskön',url:'#beslut',knapp:true}]};
+ return {text:'Läs underlaget och svara på Idag.',lankar:[{text:'Svara på Idag',url:'#idag',knapp:true}]};
 }
 // Jämför två tider; saknad tid sist, aldrig NaN.
 function vantarTidCmp(a,b){
@@ -186,7 +189,7 @@ function vantarBild(k,nu=Date.now(),kalla){
     gor:atgard.text,ja:text(a?.vid_ja),nej:text(vidNejText(a?.vid_nej)),lankar:atgard.lankar});
   }
   for(const a of agar.values())if(typeof a.bunt==='string')koBunt.add(a.bunt);
-  satt('ko',true,k.ko.data.length-avgjorda,[agarOk?'':'Ägarfrågornas Ja/Nej-texter kunde inte läsas för alla frågor; Beslutskön visar hela frågan.',
+  satt('ko',true,k.ko.data.length-avgjorda,[agarOk?'':'Ägarfrågornas Ja/Nej-texter kunde inte läsas för alla frågor; Idag visar hela frågan.',
    avgjorda?avgjorda+(avgjorda===1?' "Skyddad merge"-fråga gäller en PR':' "Skyddad merge"-frågor gäller PR:er')+' som redan är mergad eller stängd och visas inte.':''].filter(Boolean).join(' '));
   if(!agarOk)extraFel.push('Ägarfrågornas detaljer: kunde inte läsas fullständigt, så dubbletter mellan kön och de andra källorna kan inte uteslutas');
  }
@@ -214,8 +217,8 @@ function vantarBild(k,nu=Date.now(),kalla){
     const blockerad=r.lage==='blockerad';
     rader.push({...vantarKlass({kalla:'lage',rad:{typ:typ==='nasta'?(blockerad?'sparr':'nasta'):'beslut'}}),id:'lage-'+pid+'-'+(v.id||typ),kalla:typ==='nasta'?(blockerad?'Spärr':'Nästa steg'):v.kalla==='fraga'?'Fråga':'Beslut',niva:'projekt',projekt:(r.projekt||namn.get(pid)||'').split(':')[0]||null,
      rubrik:lageVantarText(v),beskrivning:typ==='nasta'?text(r.varfor):'',prioritet:blockerad?'hog':'normal',tid:v.skapad_at||r.sedan,
-     gor:typ==='nasta'?(lageStoppadDel(v)?'En del i bygget är stoppad. Öppna projektets Styrning och ta ställning till den stoppade delen.':blockerad?'Spärren kan bara du häva. Öppna projektets Arbetsrum och ta ställning.':'Projektets nästa steg väntar på dig. Öppna Arbetsrum.'):(v.kalla==='fraga'?'Frågan om produktförslaget väntar på ditt svar under projektets Produktförslag.':'Beslutet väntar på ditt svar i Beslutskön.'),
-     lankar:[{text:typ==='nasta'?(lageStoppadDel(v)?'Öppna Styrning':'Öppna Arbetsrum'):v.kalla==='fraga'?'Svara under Produktförslag':'Svara i Beslutskön',url:lageVantarHref(v,pid),knapp:true}]});
+     gor:typ==='nasta'?(lageStoppadDel(v)?'En del i bygget är stoppad. Öppna projektets Styrning och ta ställning till den stoppade delen.':blockerad?'Spärren kan bara du häva. Öppna projektets Arbetsrum och ta ställning.':'Projektets nästa steg väntar på dig. Öppna Arbetsrum.'):(v.kalla==='fraga'?'Frågan om produktförslaget väntar på ditt svar under projektets Produktförslag.':'Beslutet väntar på ditt svar på Idag.'),
+     lankar:[{text:typ==='nasta'?(lageStoppadDel(v)?'Öppna Styrning':'Öppna Arbetsrum'):v.kalla==='fraga'?'Svara under Produktförslag':'Svara på Idag',url:lageVantarHref(v,pid),knapp:true}]});
     antal++;
    }
   }
@@ -227,7 +230,9 @@ function vantarBild(k,nu=Date.now(),kalla){
  if(k.drift?.fel||!Array.isArray(k.drift?.data))satt('drift',false,null,k.drift?.fel||'Driftläget kunde inte läsas');
  else{
   const vantar=k.drift.data.filter(r=>/väntar på ditt ja/i.test(r.rubrik||'')&&!(koKand&&koMig.has(String(r.nummer))));
-  for(const r of vantar)rader.push({...vantarKlass({kalla:'drift',rad:r}),osaker,id:'drift-'+r.nummer,kalla:'Drift-ja',niva:'zeus',projekt:null,rubrik:r.rubrik,beskrivning:'',prioritet:'normal',tid:r.uppdaterad_at,
+  // Ett svar som är nyare än rapporten: raden står kvar (och räknas) tills nästa rapport, men frågan är besvarad.
+  const besvarad=r=>(Array.isArray(k.driftsvar?.data)?k.driftsvar.data:[]).find(s=>String(s.migration)===String(r.nummer).padStart(3,'0')&&Date.parse(s.besvarad_at)>Date.parse(r.uppdaterad_at))?.svar||'';
+  for(const r of vantar)rader.push({...vantarKlass({kalla:'drift',rad:r}),osaker,svar:besvarad(r),id:'drift-'+r.nummer,kalla:'Drift-ja',niva:'zeus',projekt:null,rubrik:r.rubrik,beskrivning:'',prioritet:'normal',tid:r.uppdaterad_at,
    gor:'Läs migrationens SQL och svara i chatten: "ja '+r.nummer+' <de första 8 tecknen i SQL-filens sha256>". Ja:et förs in i DRIFT_JA.json.',
    lankar:[{text:'DRIFT_JA.json',url:'https://github.com/Carneteg/Project-Zeus/blob/main/supabase/migrations/DRIFT_JA.json'}]});
   const senast=k.drift.data.reduce((m,r)=>String(r.kalla_at||'')>m?String(r.kalla_at):m,'');
@@ -278,7 +283,7 @@ function vantarBild(k,nu=Date.now(),kalla){
   const forslag=k.planer.data.filter(p=>p.status==='forslag'&&p.version===hogst.get(p.project_id)&&!koPlan.has(p.id)&&!vilar(p.project_id));
   for(const p of forslag)kommer.push({id:'plan-'+p.id,kalla:'Byggplan',niva:'projekt',projekt:namn.get(p.project_id)||'Projekt med okänt namn',
    rubrik:'Byggplan version '+p.version+' är föreslagen',beskrivning:p.total_sek!=null?'Planen är på '+kr(p.total_sek)+'.':'',prioritet:'normal',tid:p.created_at,
-   gor:'Ingen fråga i beslutskön pekar på planen ännu, så den kan inte godkännas än. Du kan läsa den i projektets Styrning.',
+   gor:'Ingen fråga på Idag pekar på planen ännu, så den kan inte godkännas än. Du kan läsa den i projektets Styrning.',
    lankar:[{text:'Läs i Styrning',url:'#projekt/'+p.project_id+'/styrning'}]});
   satt('byggplan',true,forslag.length,'Räknas inte i antalet.');
  }
@@ -378,21 +383,23 @@ function vantarDriftGrupp(rader){
  let lagd=false;
  return rader.map(r=>{if(!d.includes(r))return vantarRad(r);if(lagd)return '';lagd=true;return grupp;}).join('');
 }
-function vantarHtml(b){
- const n=vantarAntalText(b),beslut=b.beslut||[],hanteras=b.hanteras||[];
+// insyn (sidan Ärenden under Under huven): det som räknas besvaras på Idag, så här står bara det som inte syns där.
+function vantarHtml(b,insyn=false){
+ const n=vantarAntalText(b),beslut=b.beslut||[],hanteras=b.hanteras||[],ejRaknat=beslut.filter(r=>r.osaker||r.ejIKallan);
  // Överst: bara siffran för "Beslut för dig". Läsfel står tydligt under, aldrig som "minst" i rubriken.
  let h='<section class="kort vantar-topp" aria-live="polite"><p class="vantar-antal"><span class="num">'+esc(n)+'</span> beslut väntar på dig</p>'
   +'<p class="dampad">Bara det som är ditt: pengar, konton och nycklar, mandat, avtal och riktning. · Senaste läsningen: '+farskSpan('vantar')+'</p>'
   +(b.reserv?'<p class="vantar-reserv" role="status"><b>Räknat i sidan, 420 inte i drift.</b> Källan zeus_agarlage finns inte i databasen än, så antalet är sidans egen räkning.</p>':'')
   +(b.agarFel?'<p class="vantar-agarfel" role="alert"><b>Okänt är aldrig noll.</b> '+esc(b.agarFel)+'</p>':'')
   +(b.fel.length?'<ul class="vantar-fel" role="alert">'+b.fel.map(f=>'<li>Läsfel · '+esc(f)+'</li>').join('')+'</ul>':'')+'</section>';
- h+='<section class="vantar-beslut"><h2>Beslut för dig</h2>'+(beslut.length?'<div class="vantar-lista">'+vantarDriftGrupp(beslut)+'</div>'
+ if(insyn){if(ejRaknat.length)h+='<section class="vantar-beslut"><h2>Räknas inte som beslut</h2><div class="vantar-lista">'+ejRaknat.map(vantarRad).join('')+'</div></section>';}
+ else h+='<section class="vantar-beslut"><h2>Beslut för dig</h2>'+(beslut.length?'<div class="vantar-lista">'+vantarDriftGrupp(beslut)+'</div>'
   :'<p class="tom vantar-tom">'+(b.komplett?'Inget väntar på dig just nu.':'Inget beslut hittades i de källor som gick att läsa. Läsfelen står ovan.')+'</p>')+'</section>';
- h+='<details class="kort vantar-hanteras"><summary>Zeus och assistenterna hanterar ('+esc(String(hanteras.length))+')</summary>'
+ h+='<details class="kort vantar-hanteras"'+(insyn?' open':'')+'><summary>Zeus och assistenterna hanterar ('+esc(String(hanteras.length))+')</summary>'
   +'<p class="dampad">Det här är procedur och teknik. Du behöver inte göra något; de visas för insyn.</p>'
   +(b.inaktuellt?'<p class="dampad vantar-inaktuell">'+esc(b.inaktuellt)+'</p>':'')
   +(hanteras.length?'<div class="vantar-lista">'+hanteras.map(vantarRad).join('')+'</div>':'<p class="dampad">Inget just nu.</p>')+'</details>';
- if(b.kommer?.length)h+='<section class="vantar-kommer"><h2>Kommer · räknas inte</h2><p class="dampad">Väntar inte på dig än: frågan har inte kommit till beslutskön.</p><div class="vantar-lista">'+b.kommer.map(vantarRad).join('')+'</div></section>';
+ if(b.kommer?.length)h+='<section class="vantar-kommer"><h2>Kommer · räknas inte</h2><p class="dampad">Väntar inte på dig än: frågan har inte kommit till Idag.</p><div class="vantar-lista">'+b.kommer.map(vantarRad).join('')+'</div></section>';
  h+='<details class="kort vantar-kallor"><summary>Källor</summary><ul>'+VANTAR_KALLOR.map(([id,namn])=>{
   const s=b.kallor[id];
   return '<li><b>'+esc(namn)+'</b> · '+(s?.ok?esc(String(s.antal))+(id==='byggplan'?' kommer':' väntar'):'<span class="chip fel">Läsfel</span>')+(s?.not?' · <span class="dampad">'+esc(s.not)+'</span>':'')+'</li>';
@@ -422,8 +429,8 @@ function vantarSatAntal(b){
  const v=vantarAntalVisning();
  a.hidden=v.dold;a.textContent=v.text;a.setAttribute?.('aria-label',v.etikett);a.setAttribute?.('title',v.etikett);
 }
-async function vyVantar(){
- const nr=sekvNy('vantar'),aktuell=()=>sekvAktuell('vantar',nr)&&!(aktuellRutt&&aktuellRutt.id!=='vantar');
+async function vyVantar(insyn=false){
+ const nr=sekvNy('vantar'),aktuell=()=>sekvAktuell('vantar',nr)&&!(aktuellRutt&&aktuellRutt.id!==(insyn?'arenden':'vantar'));
  try{
   const [d,kalla]=await Promise.all([vantarLasMedGrans(),lasAgarlage({tvinga:true})]);
   // Reserven (420 inte i drift): sidans räkning, märkt. Annars källans antal och klassning.
@@ -434,10 +441,11 @@ async function vyVantar(){
   if(VANTAR_SLINGA)lasStampla(VANTAR_SLINGA); // den öppna flikens läsning räknas som bakgrundens senaste
   if(!aktuell())return;
   farskStampla('vantar');
-  $('vy').innerHTML=vantarHtml(b);
+  $('vy').innerHTML=vantarHtml(b,insyn);
  }catch(e){if(!aktuell())return;vantarSatAntal(null);$('vy').innerHTML=felRuta(e);}
 }
 BYGGDA.vantar=()=>vyVantar();
+BYGGDA.arenden=()=>vyVantar(true);
 // Menyns antal hålls aktuellt i bakgrunden när fliken inte är öppen, genom läsrytmen (09-lasrytm.js, Tobias
 // 2026-11-25 "ja glesare läsning"): direkt när menyn första gången ritas och sedan högst var 5:e minut
 // (LASRYTM.BAKGRUND_MS), inget medan fliken är dold, aldrig parallellt och med läsrytmens väntan efter fel.
@@ -445,7 +453,7 @@ BYGGDA.vantar=()=>vyVantar();
 // vantarEfterLas: valfri krok (#1091) — 63-projektsidor sätter den så projektmodellen fylls utan att kopiera vyVantar.
 let vantarEfterLas=null;
 let vantarBakgrundPagar=false;
-function vantarBakgrundAvstar(){return vantarBakgrundPagar||document.hidden||!$('app')||$('app').hidden||aktuellRutt?.id==='vantar';}
+function vantarBakgrundAvstar(){return vantarBakgrundPagar||document.hidden||!$('app')||$('app').hidden||['vantar','arenden'].includes(aktuellRutt?.id);}
 async function vantarBakgrund(){
  if(vantarBakgrundAvstar())return;
  vantarBakgrundPagar=true;

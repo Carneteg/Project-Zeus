@@ -159,7 +159,7 @@ function znBild(d){
   not:d.roller.data.oklara?'<p role="status">'+d.roller.data.oklara+(d.roller.data.oklara===1?' händelse':' händelser')+' i loggen kunde inte tolkas och visas inte.</p>':''};
 }
 function znInfoHtml(b){
- return (znData?.gammal?'<p role="alert">Sidan har inte kunnat uppdateras sedan '+esc(psTid(new Date(znData.tid).toISOString()))+'. Vad som pågår nu är okänt.</p>':'')+b.not+(b.val?'<h2>'+esc(b.val.namn)+'</h2><dl>'+b.val.rader.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'
+ return (znData?.gammal?znData.laser?'<p role="status">Läser in det senaste. Vad som pågår nu är inte känt än.</p>':'<p role="alert">Sidan har inte kunnat uppdateras sedan '+esc(psTid(new Date(znData.tid).toISOString()))+'. Vad som pågår nu är okänt.</p>':'')+b.not+(b.val?'<h2>'+esc(b.val.namn)+'</h2><dl>'+b.val.rader.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'
   +(b.pid?'<a href="#projektsida/'+esc(b.pid)+'">Öppna projektet</a>':''):'');
 }
 // Det som lagas först: hälsans röda regler, med samma ord och i samma ordning som på Idag. Sedan backloggens pågående och ej påbörjade.
@@ -170,7 +170,7 @@ function znNastaHtml(d){
  const plan=(d.plan.data||[]).filter(r=>['pagar','ej_paborjad'].includes(r.lage)).sort((a,b)=>(a.lage==='pagar'?0:1)-(b.lage==='pagar'?0:1)||a.ordning-b.ordning)
   .map(r=>[r.sak,r.lage==='pagar'?'Pågår.':r.nasta||'Inte påbörjat.']);
  const lista=[...fel,...plan].slice(0,3);
- return '<div class="zn-rubrikrad"><h2>Kommer härnäst för Zeus</h2><a href="#zeus/roadmap">Hela planen</a></div>'
+ return '<div class="zn-rubrikrad"><h2>Kommer härnäst för Zeus</h2><a href="#planer">Hela planen</a></div>'
   +(regler?'':'<p role="alert">Zeus hälsa kunde inte läsas, så fel som ska lagas kan saknas här.</p>')+(d.plan.fel?'<p role="alert">Planen kunde inte läsas.</p>':'')
   +(lista.length?'<ol>'+lista.map(([rubrik,text],i)=>'<li><b>'+(i+1)+'. '+esc(rubrik)+'</b><br>'+esc(text)+'</li>').join('')+'</ol>':regler&&!d.plan.fel?'<p>Inget är planerat.</p>':'');
 }
@@ -190,7 +190,7 @@ function znFormHtml(){
   h+='<div class="zn-bestall" role="group" aria-label="Beställning">'+(!f.katalog?'<p role="status">Läser experterna…</p>'
    :!skills?'<p role="alert">Experterna kunde inte läsas, så inget kan beställas just nu.</p>'
    :!skills.length?'<p>Ingen expert finns tillgänglig, så inget kan beställas just nu.</p>'
-   :hemBestallOsaker?'<p role="alert">Förra beställningen kunde inte bekräftas. Kontrollera under <a href="#beslut">Beslut</a> om den finns innan du skickar en till.</p><button type="button" data-hem-kontrollerat="bestall">Jag har kontrollerat</button>'
+   :hemBestallOsaker?'<p role="alert">Förra beställningen kunde inte bekräftas. Kontrollera under <a href="#bygguppdrag">Bygguppdrag</a> om den finns innan du skickar en till.</p><button type="button" data-hem-kontrollerat="bestall">Jag har kontrollerat</button>'
    :'<fieldset><legend>Vem ska bedöma beställningen? Välj minst en.</legend>'+skills.map(s=>'<label title="'+esc(s.beskrivning)+'"><input type="checkbox" data-zn-expert value="'+esc(s.id)+'"'+(f.valda.includes(s.id)?' checked':'')+'> '+esc(s.namn)+'</label>').join('')+'</fieldset>'
     +'<p>Bedömningen betalas ur Zeus budget.</p><button type="button" data-zn-gor="skicka">Skicka beställningen</button>')
    +'<button type="button" data-zn-gor="avbryt">Avbryt</button></div>';
@@ -225,7 +225,9 @@ async function znGor(vad){
   if(f.lage==='bestall')znFormRita('[data-zn-expert],[data-zn-gor="avbryt"]');
   return;
  }
- if(vad!=='skicka'||hemBestallOsaker||hemUpptagen.has('bestall'))return;
+ if(vad!=='skicka')return;
+ // En annan beställning är på väg eller gick inte att bekräfta: säg varför inget händer.
+ if(hemBestallOsaker||hemUpptagen.has('bestall')){f.not=hemBestallOsaker?'Inget skickades. Kontrollera den förra beställningen först.':'Inget skickades. En annan beställning är på väg, vänta tills den är klar.';return znFormRita('[data-hem-kontrollerat],[data-zn-gor="skicka"]');}
  if([...text].length<10){f.not='Skriv minst 10 tecken.';return znFormRita('#znText');}
  const tillatna=new Set(utvTillgangligaSkills(f.katalog?.data||[]).map(s=>s.id)),rad=text.split(/\n|(?<=[.!?]) /)[0].trim();
  const args={p_titel:[...(rad.length>=3?rad:text)].slice(0,200).join(''),p_fraga:text,p_skills:f.valda.filter(id=>tillatna.has(id))};
@@ -233,7 +235,7 @@ async function znGor(vad){
  hemUpptagen.add('bestall');f.lage='skickar';f.not='Skickar beställningen…';znFormRita();
  let skapad=false;
  try{skapad=await bestallningSkicka(args);}finally{hemUpptagen.delete('bestall');}
- if(skapad){f.lage='skriv';f.text='';f.valda=[];f.not='Beställningen är skickad. Följ den under <a href="#beslut">Beslut</a>.';znFormRita('#znText');}
+ if(skapad){f.lage='skriv';f.text='';f.valda=[];f.not='Beställningen är skickad. Följ den under <a href="#bygguppdrag">Bygguppdrag</a>.';znFormRita('#znText');}
  else{f.lage='bestall';f.not='Beställningen kunde inte bekräftas.';znFormRita('[data-hem-kontrollerat]');}
 }
 
@@ -264,7 +266,10 @@ function znRulla(){
 async function vyZeusNu(){
  const nr=sekvNy('zeus-nu'),aktuell=()=>sekvAktuell('zeus-nu',nr)&&aktuellRutt?.id==='zeus-nu';
  // Vid återkomst visas det senast lästa direkt, med rätt formulär.
- if(znData&&!$('znForm')?.contains?.(document.activeElement)&&!$('znKarta')?.znHtml)znRita(true);
+ if(znData&&!$('znForm')?.contains?.(document.activeElement)&&!$('znKarta')?.znHtml){
+  if(farskInaktuell('zeus-nu')){znData.gammal=true;znData.laser=true;farskStampla('zeus-nu-start');}
+  znRita(true);
+ }
  const [logg,lev,projekt,lage,drift,roller,jobb,kalla,plan]=await Promise.all([las(()=>znLasLogg()),las(()=>lasVy('zeus_providers',CK_SCHEMAS.lev,q=>q.order('id'))),pfLasProjekt(),lasProjektLage(),pjLasDrift(),
   las(()=>znLasRoller()),lasJobbLage(),lasAgarlage(),las(()=>lasVy('zeus_arbetslage',UTV_V3.arbetslage,q=>q.in('lage',['pagar','ej_paborjad']).order('ordning').limit(20)))]);
  if(!aktuell())return;
@@ -276,6 +281,9 @@ async function vyZeusNu(){
 }
 // Klockan (36): när läsningen har stannat vet vi inte vad som pågår, och då stannar pulsen.
 function znTick(nu){
+ // Medan sidan läser efter en återkomst står det att den läser; först när läsningen dröjer sägs att den inte lyckats.
+ if(znData?.laser&&!farskInaktuell('zeus-nu-start',nu)){return;}
+ if(znData?.laser){znData.laser=false;return znRita();}
  if(!znData||znData.gammal||aktuellRutt?.id!=='zeus-nu'||!$('znKarta')||!farskInaktuell('zeus-nu',nu))return;
  znData.gammal=true;znRita();
 }

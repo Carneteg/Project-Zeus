@@ -275,29 +275,39 @@ Supabase-gren-/gransknings-/ägargrindar står i
 ## Kommandobryggans meny (v3)
 
 Toppmenyn har tre val: Idag, Projekt och Zeus. Till höger ligger Under huven och Stoppa Zeus, som är
-samma nödstopp som under Drift. Under huven samlar allt tekniskt i nio områden med ett sökfält, och
-länkar till de gamla sidorna tills de nya vyerna är klara. Gamla adresser som `#teknik` leder till
-Under huven. Mörkt är standard; ljust eller Följ systemet väljs under Inställningar. Fråga Zeus och
+samma nödstopp som under Drift. Under huven samlar allt tekniskt i nio områden med ett sökfält. Mörkt är standard; ljust eller Följ systemet väljs under Inställningar. Fråga Zeus och
 Logga ut ligger i sidfoten.
 
 Idag visar besluten som kort. Ägarfrågor, produktförslag, agentens godkännanden och eskaleringar besvaras med
-Ja eller Nej på kortet, med samma spärrar som i Beslutskön. Svaret skickas efter tio sekunder och kan ångras
+Ja eller Nej på kortet, med samma spärrar som tidigare i Beslutskön, och bygggodkännanden i ett formulär på kortet. Svaret skickas efter tio sekunder och kan ångras
 till dess; lämnas sidan skickas det direkt. Inte nu fäller ihop kortet till nästa dag i den webbläsaren, och
-beslutet räknas fortfarande. Ändringar i databasen besvaras i chatten med Claude;
-de korten har inga svarsknappar, säger det och har ändringens nummer i rubriken. Till höger står fel som
-lagas, månadens AI-kostnad och projekten. Ägaren beslutade detta 2026-12-24 (Zeus-private #26).
+beslutet räknas fortfarande. En ändring i databasen besvaras också med Ja eller Nej på kortet,
+när den har en förklaring i `docs/zeus/driftfragor/` (se [DRIFT.md](docs/zeus/DRIFT.md#ja-och-nej-i-kommandobryggan)). Utan förklaring har kortet inga
+svarsknappar och hänvisar till chatten med Claude. Numret står alltid i rubriken. Till höger står fel som
+lagas, månadens AI-kostnad och projekten. Frågor som Zeus sköter själv, till exempel skyddade merger, ligger hopfällda
+under besluten och går att besvara. Larm besvaras ett i taget; Ja till alla larm finns inte på Idag. Ägaren beslutade detta 2026-12-24 (Zeus-private #26).
 
 Projekt visar varje aktivt projekt med steg, nästa steg och vem det väntar på, och pausade projekt med
 Återuppta. Projektsidan visar besluten först, sedan vad som händer nu, vad som kommer, vad som är byggt och de
 senaste händelserna. Bredvid står målet, vad Zeus aldrig får göra och månadens AI-kostnad. Där kan ägaren pausa
 projektet, skicka en ändring och skriva om målet. Den tidigare projektsidan ligger under Projektets teknik som
-Underlag, och Portföljen (`#portfolj`) nås från Projektens teknik under Under huven.
+Underlag. Projekt importeras under Projektens teknik.
 
 Zeus (`#zeus-nu`) har ett cirkeldiagram med tre lägen: AI-modeller (när de senast användes, klara anrop och
 kostnad de senaste sju dagarna), Projekt (vilket steg de är i) och Roller (de som varit aktiva de senaste sju
 dagarna). Puls visas bara när något arbetar. Under diagrammet står det som kommer härnäst och ett fält för att
 beställa eller fråga. Skicka sänder inget förrän ägaren har valt vilket det är. Den tidigare sidan (`#cockpit`)
 heter Arbetsläget och ligger under Bygge och granskning.
+
+Under Bygge och granskning ligger Bygguppdrag (`#bygguppdrag`): beställningarnas förlopp, funktionsbeställningar,
+öppna ändringar, vem som gör vad, det som byggs i projekten och Säg till Codex. Hela planen (`#planer`) ligger under
+Planer och Ärenden (`#arenden`), det Zeus och assistenterna hanterar utan ägaren, under Prov och vakter. Kostnader
+visar också nettovinsten mot nästa mål och projektens budget. Notiserna slås på under Inställningar.
+
+Gömda sidor: Hem, Zeus just nu, Agenter, Så funkar Zeus, Alla projekt, Portföljen, Byggkarta, Roadmap och byggare,
+Beslutskön och Väntar på dig. De gamla adresserna öppnar den nya platsen (`GOMDA` i `10-rutter.js`). En gömd sida går
+att öppna med `#gammal/` före adressen, till exempel `#gammal/hem`, tills koden raderas tidigast två veckor efter att
+ändringen är publicerad. Projektets Agent-flik byggdes aldrig och är borttagen.
 
 ## Omritning under nätväntan
 

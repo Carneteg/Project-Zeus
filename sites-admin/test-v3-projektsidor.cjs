@@ -132,7 +132,7 @@ vm.runInContext(kod + ';this.prModellFranVantar=prModellFranVantar;this.prModell
   el('app').hidden = false;
   el('meny'); el('vy'); el('vyRubrik'); el('vyBeskrivning'); el('vyNiva'); el('sekunderMeny'); el('brodsmulaVy'); el('pulsYta');
   // ---- rutter ----
-  assert.equal(ctx.tolkaHash('#alla-projekt').rutt.id, 'alla-projekt');
+  assert.equal(ctx.tolkaHash('#gammal/alla-projekt').rutt.id, 'alla-projekt');
   assert.equal(ctx.tolkaHash('#projektsida/' + P1).rutt.id, 'projektsida');
   assert.equal(ctx.tolkaHash('#projektsida/' + P1).projekt, P1);
   assert.equal(ctx.tolkaHash('#projektsida/inte-uuid').rutt.id, 'idag');
@@ -224,7 +224,7 @@ vm.runInContext(kod + ';this.prModellFranVantar=prModellFranVantar;this.prModell
   ];
   ctx.aktuellRutt = ctx.RUTT.projektsida;
   const minglesAntal = () => ctx.prModellNu().projekt.find((p) => p.id === P1).antal;
-  await ctx.visaRutt('#vantar');
+  await ctx.visaRutt('#gammal/vantar');
   assert.equal(minglesAntal(), null, 'Väntar på dig räknar inte råa 308-rader');
   await ctx.visaRutt('#projekt/'+P1+'/underlag');
   assert.equal(minglesAntal(), null, 'återkomst till projektet behåller okänt antal');
@@ -254,7 +254,7 @@ vm.runInContext(kod + ';this.prModellFranVantar=prModellFranVantar;this.prModell
   assert(kortHtml && /class="[^"]*beslut/.test(kortHtml), 'beslutKort ger beslut-klass');
   assert(sida.includes(kortHtml), 'projektsidan bäddar in beslutKort-HTML oförändrad (M3)');
   assert(!sida.includes('Teknikrad i gammal kö')&&!sida.includes('Oklassad rad i gammal kö'), 'teknisk och oklassad rad visas inte som ägaråtgärd i kedjan');
-  assert(sida.includes('Ägarbesluten kunde inte klassas fullständigt.')&&sida.includes('href="#beslut">Öppna beslutskön'), 'oklassad rad ger okänd täckning och fungerande källväg');
+  assert(sida.includes('Ägarbesluten kunde inte klassas fullständigt.')&&sida.includes('href="#idag">Öppna Idag'), 'oklassad rad ger okänd täckning och fungerande källväg');
   fel.zeus_agarbeslut = true;
   await ctx.BYGGDA['projekt/underlag'](P1);
   const olast = el('vy').innerHTML;

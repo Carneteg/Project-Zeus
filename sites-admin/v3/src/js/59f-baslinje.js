@@ -13,7 +13,7 @@
 // Meddelandet sparas per projekt och skrivs bara i sidan, och vyn läses bara om, när just det projektets Under
 // huven visas; har ägaren bytt projekt medan anropet pågick rörs den nya vyn inte.
 const BL_AKTIVA=['pending','queued','claimed','running','waiting_approval'];
-const BL_STATUS={vantar_svar:'väntar på ditt svar i beslutskön',godkand:'godkänd',justeras:'justeras',ersatt:'ersatt',inaktuell:'inaktuell'};
+const BL_STATUS={vantar_svar:'väntar på ditt svar på Idag',godkand:'godkänd',justeras:'justeras',ersatt:'ersatt',inaktuell:'inaktuell'};
 const BL_OBEKRAFTAT='Svaret kunde inte bekräftas. En ny baslinje kan ha beställts. Uppdatera och kontrollera läget före ett nytt försök.';
 const BL_MALPROFIL_OBEKRAFTAT='Svaret kunde inte bekräftas. Målprofilen kan ha sparats. Uppdatera och kontrollera läget före ett nytt försök.';
 const BL_DELAT_REPO='Carneteg/zeus-produkter';
@@ -159,7 +159,7 @@ function blFraga(k,kalla){
  return 'Starta en ny baslinje?\n\n'
   +'Zeus läser '+(kalla==='repo'||kalla==='verifieras'?'repot':'projektet')+' igen'+(kalla==='repo'||kalla==='verifieras'?'':' (repo och projektfiler)')+' med samma läsdjup'+(k?' ('+(k.djup==='djup'?'djup':'standard')+')':'')+' och skriver en ny baslinjerapport med den aktiva mallen. '
   +'En djup läsning kostar ungefär 15 kr.\n\n'
-  +blNar(kalla)+' Rapporten kommer som en fråga i beslutskön.';
+  +blNar(kalla)+' Rapporten kommer som en fråga på Idag.';
 }
 async function blNy(pid){
  if(!PF_UUID.test(String(pid))){blSatt(pid,'Projektet kunde inte identifieras.');return false;}

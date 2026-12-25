@@ -68,7 +68,7 @@ function lageAntalVantar(r){const d=lageDig(r);return d?d.length:null;}
 // utfall och planen kan spärras. Övriga nästa steg leder till projektets Arbetsrum.
 const lageStoppadDel=v=>!!v&&v.kalla==='nasta_steg'&&/^Ta ställning till den stoppade del \d+/.test(String(v.rubrik||''));
 // 496: en obesvarad fråga om produktförslaget besvaras på projektets sida Produktförslag, inte i Beslutskön.
-function lageVantarHref(v,pid){return v&&v.kalla==='fraga'&&pid?'#projekt/'+pid+'/forslag':v&&v.kalla==='arende'?'#cockpit':v&&v.kalla==='nasta_steg'?(pid?'#projekt/'+pid+(lageStoppadDel(v)?'/styrning':'/arbetsrum'):'#portfolj'):'#beslut';}
+function lageVantarHref(v,pid){return v&&v.kalla==='fraga'&&pid?'#projekt/'+pid+'/forslag':v&&v.kalla==='arende'?'#cockpit':v&&v.kalla==='nasta_steg'?(pid?'#projekt/'+pid+(lageStoppadDel(v)?'/styrning':'/arbetsrum'):'#projekt'):'#idag';}
 function lageVantarText(v){return String(v?.rubrik||'Namnlös fråga');}
 // Motsägelserna mellan board_projects och läget: en röd rad per post, som fel att rätta.
 // Flaggan waiting_on_owner är inte längre källan: när kön har en sak som väntar är det kön som gäller, och att den gamla

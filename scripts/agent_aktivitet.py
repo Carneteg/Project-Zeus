@@ -10,6 +10,12 @@ supabase/migrations/DRIFT_JA.json (migrationer) i utcheckningen av main och skic
 med har_ja och ja:ets sql_sha256, till zeus_drift_vantar_rapportera, som ersätter den förra listan. Finns RPC:n inte
 (304 inte i drift) hoppas steget tyst över.
 
+Driftfrågorna (Tobias 2026-12-25, "Ja, bygg knapparna"): för en väntande migration som har en förklaring i
+docs/zeus/driftfragor/NNN.json ställs en ägarfråga (zeus_agarbeslut, typ drift_migration, 253:s regel för ägarens ja).
+Då får kortet på Idag riktiga knappar. Frågan bär SQL-filens sha256, så ett svar gäller bara den versionen. Ett ja
+rapporteras som godkänt, ett nej tas bort ur listan. Skriptet svarar aldrig och installerar aldrig: ett ja förs in i
+DRIFT_JA.json som förut (docs/zeus/DRIFT.md).
+
 Skriptet ändrar ingenting i GitHub. Går något anrop fel blir körningen röd. Nycklarna loggas aldrig.
 """
 import datetime as dt
@@ -47,6 +53,12 @@ LAGRISK_CITAT = "Zeus avgör lågrisk själv"
 FILNAMN = re.compile(r"^([0-9]{3})_([a-z0-9_]+)\.sql$")
 DATUM = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+# Driftfrågorna: förklaringarnas katalog och fält (fältens längd ryms i zeus_agarbeslut), avsändaren och sha i detaljer.
+FRAGOR = Path("docs") / "zeus" / "driftfragor"
+FRAGEFALT = {"fraga": 180, "varfor": 1000, "ja": 1000, "nej": 1000, "rad": 500}
+FRAGAT_AV = "driftfraga"
+FRAGA_SHA = re.compile(r"^SQL-filens sha256: ([0-9a-f]{64})$", re.M)
+MAX_FRAGOR = 500
 
 
 def _req(url, method="GET", headers=None, body=None):
@@ -121,6 +133,31 @@ class Zeus:
             msg = svar.get("message") if isinstance(svar, dict) else None
             raise RuntimeError("de väntande installationerna kunde inte rapporteras (HTTP %s): %s" % (code, msg))
         return svar
+
+    def driftfragor(self):
+        """Alla ägarfrågor om en migration i drift, nyast först."""
+        code, svar = _req(self.url + "/rest/v1/zeus_agarbeslut?select=id,migration,status,svar,svar_av,fragat_av,detaljer"
+                          "&typ=eq.drift_migration&order=skapad_at.desc&limit=%d" % MAX_FRAGOR, "GET", self.h)
+        if code != 200 or not isinstance(svar, list):
+            raise RuntimeError("driftfrågorna kunde inte läsas (HTTP %s)" % code)
+        if len(svar) >= MAX_FRAGOR:
+            raise RuntimeError("fler än %d driftfrågor: listan kan vara ofullständig" % (MAX_FRAGOR - 1))
+        return svar
+
+    def stall_driftfraga(self, rad):
+        code, svar = _req(self.url + "/rest/v1/zeus_agarbeslut", "POST",
+                          {**self.h, "Prefer": "return=representation"}, rad)
+        # Databasens triggrar kan göra om en fråga till ett ärende. Då kommer ingen väntande rad tillbaka.
+        if code != 201 or not isinstance(svar, list) or len(svar) != 1 or svar[0].get("status") != "vantar":
+            msg = svar.get("message") if isinstance(svar, dict) else None
+            raise RuntimeError("driftfrågan för %s kunde inte ställas (HTTP %s): %s" % (rad["migration"], code, msg))
+
+    def avsluta_driftfraga(self, fraga_id, status, resultat):
+        code, svar = _req(self.url + "/rest/v1/rpc/zeus_agarbeslut_verkstall", "POST", self.h,
+                          {"p_id": fraga_id, "p_status": status, "p_resultat": resultat})
+        if code != 200:
+            msg = svar.get("message") if isinstance(svar, dict) else None
+            raise RuntimeError("driftfrågan %s kunde inte avslutas (HTTP %s): %s" % (fraga_id, code, msg))
 
 
 def _tid(s):
@@ -218,19 +255,119 @@ def ja_giltigt(nr, post, mig):
     digest = post["sql_sha256"]
     if not isinstance(digest, str) or not SHA256.match(digest):
         return False
-    # Som grindens migrationsfil(): räkna alla namn som matchar först, pröva sedan att den enda är en vanlig fil.
+    return filens_sha(nr, mig) == digest
+
+
+def filens_sha(nr, mig):
+    """sha256 för den enda filen NNN_*.sql, annars None. Som grindens migrationsfil(): räkna alla namn som matchar
+    först, pröva sedan att den enda är en vanlig fil."""
     filer = [f for f in mig.glob(nr + "_*.sql") if FILNAMN.match(f.name)]
     if len(filer) != 1 or filer[0].is_symlink() or not filer[0].is_file():
-        return False
-    return hashlib.sha256(filer[0].read_bytes()).hexdigest() == digest
+        return None
+    return hashlib.sha256(filer[0].read_bytes()).hexdigest()
+
+
+def fragetext(nr, sha, rot):
+    """Förklaringen ur docs/zeus/driftfragor/NNN.json, eller None när den saknas eller gäller en annan version av
+    SQL-filen. Fel form stoppar: hellre en röd körning än en fråga som ägaren inte kan förstå."""
+    p = rot / FRAGOR / (nr + ".json")
+    if not p.exists():
+        return None
+    d = json.loads(p.read_text(encoding="utf-8"))
+    if not isinstance(d, dict) or set(d) != {"sql_sha256", *FRAGEFALT} or not SHA256.match(str(d["sql_sha256"])):
+        raise RuntimeError("%s har fel form" % p.name)
+    for falt, langd in FRAGEFALT.items():
+        if not isinstance(d[falt], str) or not 10 <= len(d[falt].strip()) <= langd:
+            raise RuntimeError("%s: %s ska vara 10-%d tecken" % (p.name, falt, langd))
+    return d if d["sql_sha256"] == sha else None
+
+
+def fragans_sha(f):
+    m = FRAGA_SHA.search(f.get("detaljer") or "")
+    return m.group(1) if m else None
+
+
+def fragans_rad(nr, sha, t):
+    fraga = t["fraga"].strip()
+    return {"typ": "drift_migration", "migration": nr, "fragat_av": FRAGAT_AV,
+            "rubrik": "Ändring %s: %s" % (nr, fraga[0].lower() + fraga[1:]),
+            "forklaring": t["varfor"].strip(), "vid_ja": t["ja"].strip(), "vid_nej": t["nej"].strip(),
+            "rekommendation": t["rad"].strip(),
+            "detaljer": "Svaret gäller bara den här versionen av ändringen.\nSQL-filens sha256: " + sha}
+
+
+def med_svar(rader, fragor, shas):
+    """Raderna efter ägarens svar i beslutskön: ja till exakt filens sha256 räknas som godkänt och nej tas bort.
+    Bara skriptets egna frågor räknas, eftersom bara de bär sha256, och bara svar som databasen har stämplat med vem."""
+    svar = {}
+    for f in fragor:
+        if (f.get("fragat_av") == FRAGAT_AV and f.get("status") in ("ja", "nej") and f.get("svar") == f["status"]
+                and f.get("svar_av")):
+            svar.setdefault((f.get("migration"), fragans_sha(f)), f["status"])
+    ut = []
+    for r in rader:
+        s = None if r["har_ja"] or not shas[r["nummer"]] else svar.get((r["nummer"], shas[r["nummer"]]))
+        if s == "ja":
+            r = {**r, "har_ja": True, "sql_sha256": shas[r["nummer"]]}
+        if s != "nej":
+            ut.append(r)
+    return ut
+
+
+def synka_fragor(zeus, rader, fragor, shas, i_drift, rot):
+    """Avslutar egna frågor som inte längre gäller och ställer en ny för varje väntande version utan svar."""
+    vantar = {r["nummer"] for r in rader if not r["har_ja"]}
+    oppna = set()
+    for f in fragor:
+        if f.get("status") not in ("vantar", "ja"):
+            continue
+        nr = f.get("migration")
+        if f.get("fragat_av") == FRAGAT_AV:
+            if f["status"] == "ja" and nr in i_drift:
+                zeus.avsluta_driftfraga(f["id"], "verkstalld", "Ändring %s är installerad (STATUS.json på main)." % nr)
+                continue
+            if nr in i_drift:
+                zeus.avsluta_driftfraga(f["id"], "inaktuell", "Ändring %s är redan installerad." % nr)
+                continue
+            if fragans_sha(f) != shas.get(nr):
+                zeus.avsluta_driftfraga(f["id"], "inaktuell",
+                                        "Ändring %s har gjorts om eller tagits bort. Svaret gäller inte längre." % nr)
+                continue
+            if f["status"] == "vantar" and nr not in vantar:
+                zeus.avsluta_driftfraga(f["id"], "inaktuell", "Ditt ja till ändring %s finns redan i DRIFT_JA.json." % nr)
+                continue
+        oppna.add(nr)
+    fragade = {(f.get("migration"), fragans_sha(f)) for f in fragor if f.get("status") != "inaktuell"}
+    nya = 0
+    for nr in sorted(vantar - oppna):
+        sha = shas[nr]
+        text = fragetext(nr, sha, rot) if sha else None
+        if text is None or (nr, sha) in fragade:
+            continue
+        zeus.stall_driftfraga(fragans_rad(nr, sha, text))
+        nya += 1
+    return nya
 
 
 def kor_drift(zeus, rot=None):
+    rot = rot or ROT
+    rader = vantande(rot)
+    shas = {r["nummer"]: filens_sha(r["nummer"], rot / "supabase" / "migrations") for r in rader}
+    fel = None
     try:
-        svar = zeus.rapportera_drift(vantande(rot))
+        fragor = zeus.driftfragor()
+    except (RuntimeError, OSError) as e:
+        # Listan rapporteras ändå, utan svaren: hellre ett kort för mycket än ett som försvinner.
+        fragor, fel = [], e
+    try:
+        svar = zeus.rapportera_drift(med_svar(rader, fragor, shas))
     except InteInstallerad:
         return "väntande installationer: zeus_drift_vantar_rapportera finns inte ännu (304 inte i drift); inget rapporterat"
-    return "%d väntande installationer rapporterade" % int(svar.get("antal", 0))
+    if fel:
+        raise fel
+    i_drift = {str(x) for x in migrationsstatus.las(rot).get("i_drift") or []}
+    nya = synka_fragor(zeus, rader, fragor, shas, i_drift, rot)
+    return "%d väntande installationer rapporterade, %d nya driftfrågor" % (int(svar.get("antal", 0)), nya)
 
 
 def kor(gh, zeus, nu=None):

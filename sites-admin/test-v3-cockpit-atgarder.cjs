@@ -55,12 +55,12 @@ test('staged rollout preserves recorded review waiting without granting owner ac
 function ready(){const s=base(),m=s.arenden.data[0].underlag;Object.assign(m,{grupp:'nu',ansvarig:'Du',blockerare:'',granskning:'klar',granskning_url:m.lank+'#pullrequestreview-1',redo:true,beslut_id:UUID});return s;}
 function question(s,status='vantar'){s.svar.data=[{id:UUID,typ:'ovrigt',status,pr_nummer:666,bunt:'cockpit272:666:'+HEAD,fragat_av:'cockpit_atgard'}];s.ko.data=status==='vantar'?[{id:UUID,kalla:'agarbeslut',rubrik:'Skyddad merge'}]:[];return s;}
 test('ready controls plus concrete queue card yields owner action',()=>{
- const b=c.project(d,question(ready()),NOW);assert.equal(b.antal.nu,1);assert.equal(b.grupper.nu[0].knapp.url,'#beslut');
+ const b=c.project(d,question(ready()),NOW);assert.equal(b.antal.nu,1);assert.equal(b.grupper.nu[0].knapp.url,'#idag');
 });
 test('316: the producer output without any AI review (granskning saknas) is an owner question; a finding or unknown waits',()=>{
  // Exakt vad scripts/cockpit_atgarder.py::review() ger utan Gemini-granskning: granskning 'saknas', ingen länk.
  const utan=()=>{const s=question(ready()),m=s.arenden.data[0].underlag;Object.assign(m,{granskning:'saknas',granskning_url:null});return s;};
- let b=c.project(d,utan(),NOW);assert.equal(b.antal.nu,1);assert.equal(b.grupper.nu[0].knapp.url,'#beslut');
+ let b=c.project(d,utan(),NOW);assert.equal(b.antal.nu,1);assert.equal(b.grupper.nu[0].knapp.url,'#idag');
  const ja=question(ready(),'ja');Object.assign(ja.arenden.data[0].underlag,{granskning:'saknas',granskning_url:null,giltigt_ja:true});
  b=c.project(d,ja,NOW);assert.equal(b.antal.nu,1);assert.match(b.grupper.nu[0].knapp.text,/giltigt ja/);
  for(const g of ['fynd','okand']){
@@ -301,7 +301,7 @@ async function asyncTests(){
  pages.lastAt=NOW;
  const complete=client.project(d,pages,NOW);
  assert.equal(complete.antal.nu,1,'aktuellt underlag läses på andra sidan');
- assert.equal(complete.grupper.nu[0].knapp.url,'#beslut');
+ assert.equal(complete.grupper.nu[0].knapp.url,'#idag');
  assert.equal(Object.values(complete.grupper).flat().some(r=>r.id==='pr-898'||r.id==='beslut-'+closedId),false,
   'mergad PR med äldre kökort återkommer inte');
  // Tobias skärmbild 2026-12-07: en läst men äldre avstämning är inaktuell, inte ett läsfel. Den ändrar varken korten

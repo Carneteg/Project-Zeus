@@ -3,7 +3,7 @@
 // Återanvänd befintliga kontraktsprövade läsningar och bekräftade skrivflöden.
 function fkBelopp(v){return v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?kr(Number(v)):'Okänt';}
 function fkMerLankar(){
- return '<nav class="fk-mer" aria-label="Fler verktyg"><span>Mer</span><a href="#beslut">Beslutskö</a><a href="#hem">Beställningar och tidslogg</a><button type="button" class="fk-lankknapp" data-ck-nod="kp">Händelselogg</button><a href="#arkiv">Arkiv</a><a href="#zeus/utveckling">Utveckling av Zeus</a><a href="#zeus/sa-funkar">Så funkar Zeus</a></nav>';
+ return '<nav class="fk-mer" aria-label="Fler verktyg"><span>Mer</span><a href="#idag">Idag</a><a href="#bygguppdrag">Beställningar</a><button type="button" class="fk-lankknapp" data-ck-nod="kp">Händelselogg</button><a href="#arkiv">Arkiv</a><a href="#zeus/utveckling">Utveckling av Zeus</a></nav>';
 }
 // Projektradens läge (Qodo på #815): arkiverat först, sedan en giltig rad i projektens läge (308), annars okänt.
 // Behöver dig bara enligt lageBehoverDig. Pulsen är separat information (fkPulsText), aldrig läget.
@@ -28,10 +28,10 @@ function fkHemSammanfattning(d){
  const schematext=scheman&&!scheman.fel?scheman.data.filter(s=>s.enabled).length+' aktiva scheman':'Okänt';
  const matt=(namn,varde,not)=>'<a href="#ekonomi" class="fk-matt"><span>'+namn+'</span><strong>'+esc(fkBelopp(varde))+'</strong><small>'+esc(not)+'</small></a>';
  const projekt=m.vanliga.map(q=>'<a class="fk-projektrad" href="#projekt/'+esc(q.p.project_id)+'/arbetsrum"><span class="fk-projektikon" aria-hidden="true">▦</span><span><b>'+esc(q.p.namn)+'</b><small>'+esc([q.arkiv?'Avvecklat':lageKant(q.lageRad)?lageStationText(q.lageRad):'Station okänd',fkPulsText(q)].filter(Boolean).join(' · '))+'</small></span><span class="fk-projektlage">'+esc(fkProjektLage(q))+'</span><span aria-hidden="true">→</span></a>').join('');
- return '<div class="fk-bestall" data-ck-k="bestall">'+(hem?ritaHemBestall(hem,true):'<section class="kort"><h2>Vad ska Zeus leverera?</h2><p class="dampad" role="alert">Beställningens underlag kunde inte läsas. <a href="#hem">Öppna beställningar</a></p></section>')+'</div>'
+ return '<div class="fk-bestall" data-ck-k="bestall">'+(hem?ritaHemBestall(hem,true):'<section class="kort"><h2>Vad ska Zeus leverera?</h2><p class="dampad" role="alert">Beställningens underlag kunde inte läsas. <a href="#zeus-nu">Öppna beställningar</a></p></section>')+'</div>'
   +'<div class="fk-matt-rad" data-ck-k="ekonomi">'+matt('Kostnad denna månad',alTak(d?.agarlage??null).totaltak.forbrukat,fkTakText(d))
   +matt('Verifierad intäkt',total?.intakt_verifierad_sek,'Sedan start')+matt('Netto',total?.netto_sek,'Sedan start')+'</div>'
-  +'<section class="kort fk-projekt" data-ck-k="projektlista"><div class="fk-kortrubrik"><h2>Projekt</h2><a href="#portfolj">Alla projekt →</a></div>'+(projekt||'<p class="dampad">Inga aktuella projekt i det lästa underlaget.</p>')+'</section>'
+  +'<section class="kort fk-projekt" data-ck-k="projektlista"><div class="fk-kortrubrik"><h2>Projekt</h2><a href="#projekt">Alla projekt →</a></div>'+(projekt||'<p class="dampad">Inga aktuella projekt i det lästa underlaget.</p>')+'</section>'
   +'<section class="kort fk-system" data-ck-k="system"><h2>System</h2><a class="fk-systemrad" href="#zeus"><span>Körstatus och nödstopp</span><span>'+esc(stopptext)+' →</span></a>'
   +'<a class="fk-systemrad" href="#zeus"><span>Fastnade uppdrag</span><span>'+esc(alText(ckFelkoN(d),'okänt antal'))+' i felkön →</span></a>'
   +'<a class="fk-systemrad" href="#zeus"><span>Scheman</span><span>'+esc(schematext)+' →</span></a>'
@@ -76,14 +76,15 @@ function fkInstallningar(d){
   +pengar('Gemensamt månadstak',budget,fkForbrukatText(d.pengar?.cellFel?null:tot?.forbrukat_manad_sek),'Källa: zeus_cell_ekonomi, hela månaden mot det gemensamma taket','budget.manadstak_totalt_sek')
   +pengar('Zeus egen drift',drift,fkForbrukatText(d.pengar?.cellFel?null:zeusCell?.forbrukat_manad_sek),'Källa: zeus_cell_ekonomi, kostnader i Zeus arbetsyta utan projekt','arbetsyta.budget')
   +pengar('Modelltrafik genom Växeln',modell,fkForbrukatText(d.pengar?.vaxelFel?null:d.pengar?.vaxel,!!d.pengar?.vaxelMinst),'Källa: zeus_vaxel_log denna månad, status reserverad, klar, fel och osäker','vaxel.manadstak_sek')
-  +'<p class="dampad">Ordning: det gemensamma månadstaket slår först och är det enda taket som stoppar utgifter. Zeus egen drift och modelltrafiken genom Växeln ligger under det och stoppar inte. Projektens budgetar finns i <a href="#portfolj">Projekt\u00a0→</a></p></section>'
+  +'<p class="dampad">Ordning: det gemensamma månadstaket slår först och är det enda taket som stoppar utgifter. Zeus egen drift och modelltrafiken genom Växeln ligger under det och stoppar inte. Projektens budgetar finns i <a href="#projekt">Projekt\u00a0→</a></p></section>'
   +'<section class="kort"><h2>Vad Zeus får göra själv</h2>'
   +rad('Mandat och automerge','<span class="dampad">Styrs av ditt giltiga mandat</span>','<a href="#zeus">Visa läge →</a>')
   +rad('Riskgräns för automerge','<b>'+esc(Object.hasOwn(AUTOMERGE_RISK,risk)?AUTOMERGE_RISK[risk]:'Okänt')+'</b>',val('automerge.max_risk'))
-  +'<p class="dampad">Riskgränsen visar inte om automerge är på. <a href="#portfolj">Mandat för varje projekt →</a></p></section>'
+  +'<p class="dampad">Riskgränsen visar inte om automerge är på. <a href="#projekt">Mandat för varje projekt →</a></p></section>'
   +'<section class="kort"><h2>AI-leverantörer</h2>'+rad('Tillgängliga för modellval',leverantorer?'<b>'+leverantorer.filter(p=>p.aktiv).length+' av '+leverantorer.length+' på</b>':'<span class="dampad">Okänt</span>','<a href="#zeus/vaxeln">Hantera →</a>')
   +'<p class="dampad">Nycklar, modeller och kostnadsgränser finns hos varje leverantör. Anslutning ger inget merge- eller driftmandat.</p></section>'
   +temaKort()
+  +'<section class="kort"><h2>Notiser</h2>'+pcNotisHtml()+'</section>'
   +'<details class="fk-avancerat" id="fkAvancerat"><summary><strong>Avancerat</strong><span>'+INST_REGISTER.length+' inställningar och ändringslogg</span><span aria-hidden="true">⌄</span></summary>'
   +'<div class="fk-sokfalt"><label for="fkInstSok">Sök inställningar</label><input type="search" id="fkInstSok" value="'+esc(fkInstSokOrd)+'" placeholder="Sök namn, område eller beskrivning…"><p class="dampad" id="fkInstAntal" role="status"></p><div id="fkBestTraffar"></div></div>'
   +ritaInstRegister(d)+'</details><p class="fk-fotnot">Alla ändringar bekräftas innan de sparas. <button type="button" class="fk-lankknapp" data-fk-logg>Öppna ändringsloggen →</button></p></div>';

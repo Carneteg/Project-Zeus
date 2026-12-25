@@ -5,7 +5,7 @@
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "cloud/projektpr.py, cloud/test_projektpr.py, cloud/test_reservgranskning_b9_b17.py, cloud/test_sjalvbygge.py, cloud/test_kravprov.py, supabase/migrations/508_granskningens_utfall.sql, supabase/rollback/508_granskningens_utfall.sql, supabase/migrations/vantar/508.json, tests/db/granskningens_utfall_508.sql, tests/test_migration_508.py, tests/test_incidentprov_x7.py, tests/db/g0_forsta_byggorder_git.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, tests/test_g0_migrationsordning.py, scripts/g0_repokvitto.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, docs/zeus/KRAVPROV.md, docs/zeus/KORVAGAR.md",
   "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, 508 i drift efter Tobias ja, och nästa produktorder granskad med typade fynd.",
   "beroenden": "339, 343, 367, 424 och 501 i drift. Delar tests/db/selftest.sh, x7_lage.py och legacy_pass_probe.py med #1731, #1746 och #1759.",

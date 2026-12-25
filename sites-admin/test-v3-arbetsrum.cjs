@@ -108,7 +108,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   assert.equal(typeof s.ctx.BYGGDA['projekt/arbetsrum'], 'function', 'vyn är registrerad');
   assert(read('v3/src/js/10-rutter.js').includes("'projekt/arbetsrum':(projekt)=>vyArbetsrum(projekt||valtProjekt)"), 'cellens projekt kommer som argument');
   await s.ctx.vy(null);
-  assert(s.h().includes('href="#portfolj"') && !s.anrop.length && !s.fragorDb.length, 'utan valt projekt: en länk till Portföljen och inga läsningar');
+  assert(s.h().includes('href="#projekt"') && !s.anrop.length && !s.fragorDb.length, 'utan valt projekt: en länk till Portföljen och inga läsningar');
 
   // Trådarna ritas efter vyn när funktionen finns, och vyn fungerar utan den.
   await s.ctx.vy(P);
@@ -144,7 +144,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     const d = bas(); d.lage[0] = lageVantar();
     d.agent_tasks = d.agent_tasks.filter(t => t.id === K6);
     const t = setup(d); await t.ctx.vy(P); const head = sektion(t.h(), 'arbHuvud');
-    assert(head.includes('Väntar på dig') && head.includes('href="#beslut"'), 'ägarbeslut visas även när inget uppdrag körs');
+    assert(head.includes('Väntar på dig') && head.includes('href="#idag"'), 'ägarbeslut visas även när inget uppdrag körs');
     assert(!head.includes('Inget körs eller väntar') && !head.includes('arb-nu-pagar'), 'ägarsvar presenteras inte som grön tomgång');
     assert(sektion(t.h(), 'arbUppdrag').includes('bara avbrutna eller avslagna uppdrag') && !sektion(t.h(), 'arbUppdrag').includes('har inga uppdrag ännu'), 'tidigare avbrutna uppdrag blir inte falskt tom historik');
     assert.equal(t.skrivningar.length, 0, 'statusrättningen återstartar inget');
@@ -165,7 +165,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     if (partiell) d.agent_tasks = Array.from({length: 500}, (_, i) => ({id: U(1000+i), board_project_id: P, status: 'cancelled', goal: 'Tidigare uppdrag', created_at: T}));
     const t = setup(d, partiell ? {} : {felTabell: 'agent_tasks'}); await t.ctx.vy(P);
     const head = sektion(t.h(), 'arbHuvud');
-    assert(head.includes('Väntar på dig') && head.includes('href="#beslut"'), 'den kända ägaråtgärden finns kvar');
+    assert(head.includes('Väntar på dig') && head.includes('href="#idag"'), 'den kända ägaråtgärden finns kvar');
     assert(head.includes('Okänt vad Zeus arbetar med') && head.includes(partiell ? 'fler än 500' : 'kunde inte läsas'), 'ägarväntan behåller förklaringen om okänd aktivitet');
   }
   {
@@ -229,14 +229,14 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     d.board_projects[0].waiting_on_owner = false;
     const t = setup(d); await t.ctx.vy(P); const pl = sektion(t.h(), 'arbOmraden');
     assert(/data-arb-flik="plan"[^>]*>Plan <small>2 väntar på dig<\/small>/.test(pl), 'Plan-fliken räknar det som väntar ur läget');
-    assert(pl.includes('Väntar på dig · 2') && pl.includes('Godkänn byggplanen') && pl.includes('href="#beslut">Svara i beslutskön →') && pl.includes('href="#cockpit">Öppna åtgärdslistan →'), 'rutan listar beslutet och ärendet med var man svarar');
+    assert(pl.includes('Väntar på dig · 2') && pl.includes('Godkänn byggplanen') && pl.includes('href="#idag">Svara på Idag →') && pl.includes('href="#cockpit">Öppna åtgärdslistan →'), 'rutan listar beslutet och ärendet med var man svarar');
     assert(/<b>Nästa steg:<\/b> Svara på: Godkänn byggplanen/.test(pl) && !pl.includes('Bygg kassan'), 'nästa steg ur läget, inte board_projects.next_action');
     assert(pl.includes('Station: <b>Station 4 av 5 · Bygg</b>') && !pl.includes('Fas: <b>Bygge'), 'Plan visar stationen, inte fasen');
     const head = sektion(t.h(), 'arbHuvud');
     assert(head.includes('<dt>Vem</dt><dd>Du <span class="chip hog">Behöver dig</span></dd>') && head.includes('Projektet har också något som väntar på dig.'), 'huvudet: du agerar, och det som väntar sägs bredvid körningen');
     const d2 = bas(); d2.lage[0] = lageVantar([vantarDig(), vantarDig('Ärende', 'arende', U(71))]); d2.agent_tasks = [];
     const t2 = setup(d2); await t2.ctx.vy(P); const head2 = sektion(t2.h(), 'arbHuvud');
-    assert(head2.includes('Väntar på dig.</b> Godkänn byggplanen') && head2.includes('(och 1 till)') && head2.includes('href="#beslut">Svara i beslutskön →'), 'utan körning: det som väntar först i huvudet');
+    assert(head2.includes('Väntar på dig.</b> Godkänn byggplanen') && head2.includes('(och 1 till)') && head2.includes('href="#idag">Svara på Idag →'), 'utan körning: det som väntar först i huvudet');
     // Motsägelserna står som röda rader, en per post.
     const m = bas(); m.lage[0] = lageRad(P, { motsagelser: ['Fasen är Bygge, men projektet har ingen godkänd byggplan.', 'Projektet är markerat som väntande på dig, men inget beslut väntar.'] });
     const tm = setup(m); await tm.ctx.vy(P); const hm = sektion(tm.h(), 'arbHuvud');

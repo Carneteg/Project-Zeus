@@ -124,7 +124,7 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
    const ready=m.kallor_ok&&m.redo&&m.ci==='gron'&&(m.granskning==='klar'||m.granskning==='saknas')&&m.agare_kravs===true;
    if(!ready){grupp='vantar';blockerare='Nödvändiga kontroller är inte klara';ansvarig='Zeus';}
    else if(approved){knapp={text:'Öppna granskad PR · giltigt ja finns',url:m.lank};}
-   else if(exact&&q.status==='vantar'&&koIds.has(q.id)){knapp={text:'Läs underlag och ta beslut',url:'#beslut'};}
+   else if(exact&&q.status==='vantar'&&koIds.has(q.id)){knapp={text:'Läs underlag och ta beslut',url:'#idag'};}
    else{grupp='vantar';ansvarig='Zeus';saknas=true;blockerare='Saknat eller osynkat köärende';nasta='Zeus säkerställer ett svarbart kort eller verifierar tidigare godkännande. Inget antaget ja.';}
   }
   if(m?.beslut_id)brukade.add(m.beslut_id);
@@ -158,7 +158,7 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
   grupper[grupp].push({id:'beslut-'+b.id,rubrik:b.rubrik||'Beslut',ansvarig:grupp==='nu'?'Du':'Zeus',
    blockerare:saknar?'Beslutets PR saknas i arbetsläget':prUtanKontroll?'Granskningsunderlaget är inte avstämt':radFel.length?'Underlaget kunde inte läsas ('+radFel.map(n=>({svar:'ägarsvaren',arbete:'arbetsläget'})[n]).join(', ')+')':'',
    konsekvens:b.beskrivning||'Beslutet väntar på handläggning.',nasta:grupp==='nu'?'Läs hela beslutsunderlaget och svara.':'Zeus stämmer av saknade kö- och arbetsrader innan du behöver svara.',
-   knapp:grupp==='nu'?{text:'Öppna beslutet',url:'#beslut'}:null,projectId:ckAtgardUUID(b.project_id)?b.project_id:null,saknas:saknar,bevis:[{text:'Beslutskön · '+b.id,url:'#beslut'}],tid:b.skapad_at});
+   knapp:grupp==='nu'?{text:'Öppna beslutet',url:'#idag'}:null,projectId:ckAtgardUUID(b.project_id)?b.project_id:null,saknas:saknar,bevis:[{text:'Beslut · '+b.id,url:'#idag'}],tid:b.skapad_at});
  }
  // 306: ett läshinder som Zeus inte löser själv står här, inte bara som ett ärende i databasen.
  for(const a of snapshot?.larm?.data||[]){

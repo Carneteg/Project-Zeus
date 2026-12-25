@@ -23,7 +23,7 @@ const arbOkandRuta=(rubrik,fel,id)=>'<section class="kort arb-del" id="'+id+'"><
 // Ett arkiverat projekt (arArkiverad, som Cockpit och Portfölj) följs inte av läget: arbAvvecklat, inte okänt läge.
 const arbAvvecklat=d=>arArkiverad(d.projekt?.data);
 const arbLage=d=>d.lage?.fel||!d.lage?undefined:d.lage.data;
-const arbVantarKnapp=v=>v&&v.kalla==='arende'?'Öppna åtgärdslistan':v&&v.kalla==='fraga'?'Svara under Produktförslag':'Svara i beslutskön';
+const arbVantarKnapp=v=>v&&v.kalla==='arende'?'Öppna åtgärdslistan':v&&v.kalla==='fraga'?'Svara under Produktförslag':'Svara på Idag';
 // Nästa steg (vantar_dig utan poster) är redan Arbetsrummets egen rad: ingen länk till beslutskön. En stoppad del
 // hanteras i Styrning och får en länk dit.
 const arbVantarLank=(v,pid)=>lageStoppadDel(v)&&pid?' <a href="'+lageVantarHref(v,pid)+'">Öppna Styrning →</a>'
@@ -42,7 +42,7 @@ function arbNuHtml(d){
  // väntar på godkännande, är det en motsägelse. Den visas, aldrig "Inget väntar på dig".
  const motsagelse=!vantar&&vantarRad&&behov===false&&lage.lage!=='pausad'&&!arbAvvecklat(d)?vantarRad:undefined;
  const ruta=(klass,text)=>'<p class="arb-nu'+(klass?' arb-nu-'+klass:'')+'">'+text+'</p>';
- const beslut='<a href="#beslut">Öppna beslutskön →</a>';
+ const beslut='<a href="#idag">Öppna Idag →</a>';
  const okandText='<b class="styr-okand">Okänt vad Zeus arbetar med.</b> '
   +(d.uppdrag.fel?'Projektets uppdrag kunde inte läsas.':'Projektet har fler än '+ARB_UPPDRAG_MAX+' uppdrag.');
  const okandNot=nu.lage==='okand'?' '+okandText:'';
@@ -83,7 +83,7 @@ function arbHuvud(d){
  const status=p?{aktiv:['Aktivt','projekt'],pausad:['Pausat','fel'],dödad:['Avvecklat','']}[p.status]:null;
  let h='<section class="kort arb-huvud" id="arbHuvud"><div class="rad"><h2>'+esc(p?p.name:'Projekt')+'</h2>'+(status?'<span class="chip '+status[1]+'">'+status[0]+'</span>':'')+'</div>';
  if(d.projekt.fel)return h+'<p class="tom" role="alert">'+esc(d.projekt.fel)+'. Projektets läge är okänt.</p></section>';
- if(!p)return h+'<p class="tom" role="alert">Projektet finns inte i portföljen. <a href="#portfolj">Öppna Portföljen</a></p></section>';
+ if(!p)return h+'<p class="tom" role="alert">Projektet finns inte i portföljen. <a href="#projekt">Öppna Projekt</a></p></section>';
  const r=d.forlopp.data,lr=arbLage(d);
  const budget=d.forlopp.fel?'<b class="styr-okand">okänd</b>':!r?'<b>ingen byggbudget ännu</b>':'<b class="num">'+kr(r.budget_kvar_sek)+'</b> <span class="dampad">av '+kr(r.budget_bygge_sek)+'</span>';
  // Station, läge och vem ur projektens läge (308), inte board_projects.phase.
@@ -329,7 +329,7 @@ async function arbRita(){
 }
 async function vyArbetsrum(projekt){
  const vy=$('vy');
- if(!arbUuid(projekt)){arbData=null;vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a> för att öppna dess arbetsrum.</div>';return;}
+ if(!arbUuid(projekt)){arbData=null;vy.innerHTML='<div class="tom">Välj ett projekt under <a href="#projekt">Projekt</a> för att öppna dess arbetsrum.</div>';return;}
  const gen=++arbGen;
  if(arbData&&arbData.pid!==projekt){arbValt=null;if(!arbOsaker)arbMeddelande='';}
  const d=await lasArbetsrum(projekt);
