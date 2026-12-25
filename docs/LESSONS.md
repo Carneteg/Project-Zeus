@@ -1570,5 +1570,6 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   `tests/db/x7_lage.py`. Annars installerar provbasen dem i nummerordning och kedjan faller. Kör
   `tests/test_g0_migrationsordning.py` lokalt före kedjan.
 - 2026-12-25, Claude: Ett jobb med `environment` kan fastna i `waiting` vid ett driftstopp hos GitHub. `timeout-minutes` gäller
-  inte då, både cancel och force-cancel ger HTTP 409, och körningen håller sin concurrency-grupp för alltid. Byt gruppnamn i
+  inte då, både cancel och force-cancel ger HTTP 409, och körningen håller sin concurrency-grupp tills GitHubs egen
+  gräns avslutar den (30 dagars väntan, 35 dagar per körning). Byt gruppnamn i
   workflowen (ny grupp påverkas inte av den gamla låsningen) och uppdatera den låsta blobben i `cloud/test_workflow_secret_boundary.py`.
