@@ -2337,6 +2337,7 @@ def _run_agent(
     max_summary_lines=None,
     allowed_tool_names=None,
     plan_regelkontroll=None,
+    plan_ur_svar=None,
     board_truncation_retry=False,
     compact_role_output=False,
     council_signal_report=None,
@@ -2381,6 +2382,9 @@ def _run_agent(
         (planregler.granska_plan, byggregel 7). A returned text rejects the
         summary as one verification attempt, without a verifier model call,
         and goes back to the planner as the verifier's feedback.
+    plan_ur_svar(summary, svarstext) -> str:
+        Optional, set by the worker on planning runs (planregler.hel_plan). When the summary lacks the plan but the
+        text of the same reply has it, the text is what gets verified and saved.
     board_memo_evidence:
         Optional readback of an idea Board report written by this run. The semantic verifier
         decides whether an unprefixed line is structural or makes an unlabelled claim.
@@ -2721,6 +2725,12 @@ def _run_agent(
                     "summary": args["summary"],
                     "task_state": task_state,
                 }
+            if plan_ur_svar is not None:
+                # Bara samma svars egen text. Planen prövas sedan som vanligt av regler, verifierare och databas.
+                hel = plan_ur_svar(args.get("summary"), "\n".join(b.text for b in response.content if b.type == "text"))
+                if hel != args.get("summary"):
+                    args = dict(args, summary=hel)
+                    emit("plan_ur_svarstexten", {"step": step, "tecken": len(hel)})
             summary = args.get("summary")
             regelbrist = None
             if plan_regelkontroll is not None:

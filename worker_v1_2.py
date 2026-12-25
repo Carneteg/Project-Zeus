@@ -4467,6 +4467,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             extra["max_verify_attempts"] = 3
         # 384: byggregel 7 prövas i kod före verifieraren; ett underkännande är ett av de tre försöken.
         extra["plan_regelkontroll"] = planregler.granska_plan
+        extra["plan_ur_svar"] = planregler.hel_plan
         try:
             repo_lasare, repo_block, kor_modell = forbered_repo_lasning(client, task_id, worker_id, utfall=repo_utfall)
         except Exception as e:

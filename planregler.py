@@ -32,6 +32,14 @@ def _plan(summary):
     return None
 
 
+def hel_plan(summary, svarstext):
+    """Planförslaget som ska prövas. Saknar summary en tolkbar plan men samma modellsvar har en i texten bredvid
+    finish_task-anropet, gäller texten (Pant 2026-12-25: "JSON-blocket står i svaret ovan" och planen försvann)."""
+    if isinstance(summary, str) and _plan(summary) is None and _plan(svarstext) is not None:
+        return svarstext
+    return summary
+
+
 def regel7_brister(summary):
     """Lista (delnummer, krav) där ett klart-när-krav kräver förhandsvisning eller preview (Vercel Preview).
     Ett svar utan tolkbar plan ger en tom lista: formatet prövas av databasen (230/356)."""
