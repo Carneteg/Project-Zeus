@@ -162,6 +162,11 @@ function ritaLevBestallningar(){
  const rader=levData.bestallning.data.filter(r=>!['stoppad','levererad','vantar_godkannande'].includes(r.status));
  return h+(rader.length?rader.map(r=>utvBestallningKort(r,'lev')).join(''):'<p class="dampad">Inga andra pågående beställningar.</p>')+'</section>';
 }
+// Själva skrivningen, delad med Idag (66a-idag-beslut.js): bara ett godkännande som fortfarande väntar ändras.
+async function levGodkSkicka(id,status){
+ const {data,error}=await sb.from('agent_approvals').update({status,decided_at:new Date().toISOString()}).eq('id',id).eq('status','pending').select('id,status');
+ return !error&&Array.isArray(data)&&data.length===1&&data[0].id===id&&data[0].status===status;
+}
 async function levGodkannande(id,status){
  const meddela=t=>{const s=$('beslutStatus');if(s)s.textContent=t;};
  const r=beslutRader.find(x=>x.kalla==='godkannande'&&x.id===id);
@@ -169,8 +174,7 @@ async function levGodkannande(id,status){
  if(!confirm((status==='approved'?'Godkänna':'Avslå')+' "'+r.rubrik+'"?'))return false;
  hemUpptagen.add('godk:'+id);meddela('Sparar…');
  try{
-  const {data,error}=await sb.from('agent_approvals').update({status,decided_at:new Date().toISOString()}).eq('id',id).eq('status','pending').select('id,status');
-  if(error||!Array.isArray(data)||data.length!==1||data[0].id!==id||data[0].status!==status)throw new Error();
+  if(!await levGodkSkicka(id,status))throw new Error();
   toast(status==='approved'?'Godkänt.':'Avslaget.');await beslutLasOm();return true;
  }catch{meddela('Beslutet kunde inte bekräftas. Uppdatera sidan och kontrollera kön.');return false;}
  finally{hemUpptagen.delete('godk:'+id);}

@@ -86,11 +86,12 @@ function nastaSchema(rader,nu=new Date()){
 async function las(fn){try{return {data:await fn()};}catch(e){return {fel:e.message||'kunde inte läsas'};}}
 async function lasTabell(q,namn){const {data,error}=await q;if(error||!Array.isArray(data))throw new Error(namn+' kunde inte läsas');return data;}
 let driftData=null;
+const lasNodstopp=async()=>{const d=await lasTabell(sb.from('zeus_installningar').select('*').eq('nyckel','nodstopp'),'Nödstoppet');if(d.length!==1||!schemaCheck(DRIFT_V3.installning,d[0])||typeof d[0].varde!=='boolean')throw new Error('Nödstoppets läge kunde inte verifieras');return d[0];};
 async function lasDrift(){
  const [workers,korning,nodstopp,status,felko,dygn,tester,scheman,version,mandat,maxRisk,agarlage]=await Promise.all([
   las(async()=>{const d=await lasTabell(sb.from('agent_workers').select('*').order('name'),'Köragenterna');if(!d.every(arWorker))throw new Error('Köragenterna har oväntad form');return d;}),
   las(async()=>(await lasTabell(sb.from('zeus_moln_korningar').select('status,begard_at,startad_at,klar_at').order('begard_at',{ascending:false}).limit(1),'Molnkörningarna'))[0]||null),
-  las(async()=>{const d=await lasTabell(sb.from('zeus_installningar').select('*').eq('nyckel','nodstopp'),'Nödstoppet');if(d.length!==1||!schemaCheck(DRIFT_V3.installning,d[0])||typeof d[0].varde!=='boolean')throw new Error('Nödstoppets läge kunde inte verifieras');return d[0];}),
+  las(lasNodstopp),
   las(async()=>{klockSkillnad=null;const {data,error}=await sb.rpc('zeus_driftstatus');if(error||!giltigDriftstatus(data))throw new Error('Körstatus kunde inte verifieras');klockSkillnad=Date.parse(data.genererad_at)-Date.now();return data;}),
   las(()=>lasVy('zeus_felko',DRIFT_V3.felko,q=>q.order('felko_at',{ascending:false}).limit(100))),
   las(()=>lasVy('zeus_drift_dygn',DRIFT_V3.dygn,q=>q.order('dag',{ascending:false}).limit(7))),
@@ -205,24 +206,63 @@ function ritaVersion(d){
   +(commit?'<p>Köragentens kod: '+esc(commit.detalj)+'</p>':'')+'<p class="dampad">Molnet kör alltid den senaste koden på main. Det finns ingen lokal köragent att uppdatera.</p></section>';
 }
 async function vyZeusDrift(){
+ const nr=stoppNr;
  [driftData]=await Promise.all([lasDrift(),pcLasHandelser()]);
  const d=driftData;
+ // Har nödstoppet ändrats medan sidan lästes är radens läge gammalt: läs den raden igen, så att kortet och knappen stämmer.
+ if(nr!==stoppNr)d.nodstopp=await las(lasNodstopp);
+ if(d.nodstopp.data)stoppSatt(d.nodstopp.data);
  $('vy').innerHTML=ritaNodstopp(d)+ritaAutomerge(d)+ritaKorthet(d)+ritaKorstatus(d)+ritaFelko(d)+ritaStabil(d)+ritaScheman(d)+ritaVersion(d)+pcHandelserHtml()+'<section class="kort" id="kontrollkvittoMount"></section>';
  mountKvitto(document.getElementById('kontrollkvittoMount'));
  // M2: återlägg områdesflikar efter omritning (åtgärder anropar vyZeusDrift direkt).
  if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('zeus');
 }
 // ---------- skrivningar: alltid efter bekräftelse, aldrig utan verifierat läge ----------
-async function satNodstopp(pa){
- const rad=driftData?.nodstopp?.data,status=$('nodstoppStatus');
+async function satNodstopp(pa,rad=driftData?.nodstopp?.data){
+ const status=$('nodstoppStatus');
  if(!rad)return;
  if(!confirm(pa?'Aktivera nödstopp för hela Zeus? Växeln vägrar alla anrop och inga uppdrag körs förrän du släpper det.':'Släppa nödstoppet? Zeus börjar köra igen enligt budget och mandat.'))return;
  if(status)status.textContent='Sparar…';
  let q=sb.from('zeus_installningar').update({varde:pa}).eq('nyckel','nodstopp');
  if(rad.updated_at)q=q.eq('updated_at',rad.updated_at);
  const {data,error}=await q.select('*');
- if(error||!Array.isArray(data)||data.length!==1||data[0].varde!==pa){if(status)status.textContent='Ändringen kunde inte bekräftas. Uppdatera sidan och kontrollera läget före nytt försök.';return;}
- toast(pa?'Nödstopp aktiverat.':'Nödstoppet är släppt.');await vyZeusDrift();
+ if(error||!Array.isArray(data)||data.length!==1||data[0].varde!==pa){
+  const t='Ändringen kunde inte bekräftas. Uppdatera sidan och kontrollera läget före nytt försök.';
+  if(status)status.textContent=t;else toast(t);
+  return;
+ }
+ stoppSatt(data[0]);
+ toast(pa?'Nödstopp aktiverat.':'Nödstoppet är släppt.');
+ if(!aktuellRutt||aktuellRutt.id==='zeus')await vyZeusDrift();
+}
+// Stoppa Zeus i toppmenyn: samma skrivning och bekräftelse som kortet Nödstopp under Drift. Läget läses på nytt före varje
+// tryck, så knappen kan aldrig släppa ett stopp som den inte har visat.
+let stoppPa=null,stoppNr=0,stoppUpptagen=false;
+function stoppVisa(text,pa){const k=$('stoppaZeus');if(k){k.textContent=text;k.classList?.toggle?.('pa',pa);}}
+function stoppSatt(rad){
+ stoppPa=rad.varde;stoppNr++;
+ stoppVisa(stoppPa?'Zeus är stoppad. Starta igen':'Stoppa Zeus',stoppPa);
+}
+// Läget läses genom läsrytmen (09-lasrytm.js): högst en gång per minut, en läsning åt gången och glesare efter fel.
+// Ett svar som är äldre än ett läge som redan visats kastas. Oläst läge sägs på knappen; den går att trycka på ändå,
+// eftersom trycket läser om läget först.
+async function stoppLas(){
+ const nr=stoppNr;
+ try{const rad=await lasNodstopp();if(nr===stoppNr)stoppSatt(rad);}
+ catch(e){if(nr===stoppNr){stoppPa=null;stoppVisa('Stoppa Zeus (läget okänt)',false);}throw e;}
+}
+const STOPP_SLINGA=typeof lasSlinga==='function'?lasSlinga('stopp',60000,()=>$('app')?.hidden?undefined:stoppLas()):null;
+async function stoppTryck(){
+ if(stoppUpptagen)return;
+ stoppUpptagen=true;
+ const visat=stoppPa===true;
+ try{
+  const rad=await lasNodstopp();
+  stoppSatt(rad);
+  if(rad.varde!==visat){toast(rad.varde?'Zeus är redan stoppad.':'Zeus är redan igång.');return;}
+  await satNodstopp(!rad.varde,rad);
+ }catch{toast('Läget kunde inte läsas, så inget ändrades. Försök igen.');}
+ finally{stoppUpptagen=false;}
 }
 // Ett anrop i taget: ett dubbelklick ger aldrig två mandat eller två skrivningar.
 let automergeUpptagen=false;
@@ -327,6 +367,7 @@ async function skapaSchema(){
  toast('Schemat är skapat och pausat.');await vyZeusDrift();
 }
 document.addEventListener('click',e=>{
+ if(e.target.closest?.('#stoppaZeus')){stoppTryck();return;}
  const t=e.target.closest?.('[data-nodstopp],[data-automerge],[data-worker],[data-felko],[data-schema]');if(!t||t.disabled)return;
  if(t.dataset.automerge==='ge')geAutomerge(t);
  else if(t.dataset.automerge==='aterkalla')aterkallaAutomerge(t);

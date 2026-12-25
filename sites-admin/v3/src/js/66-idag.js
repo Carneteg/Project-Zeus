@@ -1,86 +1,65 @@
-// ---------- v3: Idag, Teknik och projektets Teknik (fas 2+3) ----------
-// Tobias 2026-12-07 ("starta fas 2+3", uppdraget "Förenkla och laga ägarvyn"): "Stäng sajten i nuvarande form och
-// ersätt den med en enda sida i tre delar: Beslut … Projekt … Hälsa". Sidomenyn har fyra val (Idag, Projekt, Ekonomi,
-// Teknik), ett projekt har flikarna Översikt och Teknik, och Vakter, Bygge och moln och Granskning och PR är ihopslagna
-// under Teknik. "Ta inte bort någon funktion eller data, bara synligheten": varje tidigare vy finns kvar på sin adress
-// och nås från menyn, Idag, Teknik eller projektets Teknik (IDAG_NAS nedan, prövad i test-v3-fas23.cjs).
+// ---------- v3: Idag och projektets Teknik ----------
+// Idag är startsidan. Menyn har tre val (Idag, Projekt, Zeus) och Under huven (Tobias 2026-12-24, som ersätter fas 2+3:s
+// menyer från 2026-12-07). Varje vy som inte är borttagen nås där IDAG_NAS säger, prövat i test-v3-fas23.cjs.
 // Alla tal på Idag kommer ur källan zeus_agarlage (37-agarlage.js, migration 420). Okänt är "okänt", aldrig 0.
 
-// Var varje rutt nås efter fas 2+3. meny: ett av de fyra valen; undermeny: Idags eller Teknikens undermeny;
-// projekt: ett projekts flikar (Översikt eller Teknik); portfolj: Projekts undermeny.
+// Var varje rutt nås. meny: toppmenyn; idag: länk på Idag; portfolj: raden under Projekt; sidfot: sidfoten;
+// huven:<område>: ett område under Under huven (66c-under-huven.js); projekt: ett projekts flikar.
 const IDAG_NAS={
- idag:'meny',agenter:'meny',portfolj:'meny',ekonomi:'meny',teknik:'meny',
- vantar:'undermeny:idag',beslut:'undermeny:idag',hem:'undermeny:idag',karta:'undermeny:idag',
- cockpit:'undermeny:teknik',zeus:'undermeny:teknik',vakter:'undermeny:teknik','bygge-moln':'undermeny:teknik',
- 'granskning-pr':'undermeny:teknik','roadmap-byggare':'undermeny:teknik','zeus/vaxeln':'undermeny:teknik',
- 'zeus/utveckling':'undermeny:teknik','zeus/kodhandelser':'undermeny:teknik','zeus/roadmap':'undermeny:teknik',
- 'zeus/installningar':'undermeny:teknik','zeus/sa-funkar':'undermeny:teknik',arkiv:'undermeny:teknik',fraga:'undermeny:teknik',
- 'alla-projekt':'portfolj','company-map':'portfolj',ideer:'portfolj',kunder:'portfolj',byggkarta:'portfolj',
+ idag:'meny',portfolj:'meny',cockpit:'meny','under-huven':'meny',
+ vantar:'idag',beslut:'idag',ideer:'portfolj',fraga:'sidfot',
+ zeus:'huven:drift',vakter:'huven:prov','bygge-moln':'huven:bygge','granskning-pr':'huven:bygge','zeus/utveckling':'huven:bygge',
+ 'zeus/roadmap':'huven:planer','zeus/vaxeln':'huven:modeller',agenter:'huven:modeller',ekonomi:'huven:kostnader',
+ kunder:'huven:projekt','company-map':'huven:projekt','zeus/installningar':'huven:installningar',
+ arkiv:'huven:arkiv','zeus/kodhandelser':'huven:arkiv',
+ hem:'huven:gamla',karta:'huven:gamla','alla-projekt':'huven:gamla',byggkarta:'huven:gamla','roadmap-byggare':'huven:gamla','zeus/sa-funkar':'huven:gamla',
  projektsida:'projekt:oversikt','projekt/teknik':'projekt:teknik','projekt/arbetsrum':'projekt:teknik',
  'projekt/styrning':'projekt:teknik','projekt/roadmap':'projekt:teknik','projekt/agent':'projekt:teknik',
  'projekt/underhuven':'projekt:teknik','projekt/drift':'projekt:teknik','projekt/forslag':'projekt:oversikt'
 };
 // Projektets tekniska vyer, i den ordning de står under projektets Teknik.
 const PROJEKT_TEKNIK=['projekt/arbetsrum','projekt/styrning','projekt/roadmap','projekt/agent','projekt/underhuven','projekt/drift'];
-const idagOkant=v=>alText(v,'okänt');
 
-// ---- Beslut ----
-function idagBeslutHtml(kalla,b){
- const n=kalla?alVantarAntal(kalla):null,reserv=kalla?.reserv;
- let h='<section class="kort idag-del" id="idagBeslut" aria-labelledby="idagBeslutRubrik"><h2 id="idagBeslutRubrik">Beslut</h2>'
-  +'<p class="idag-tal"><span class="num">'+esc(idagOkant(n))+'</span> beslut väntar på dig'+(reserv?' · <span class="dampad">'+esc(AL_RESERV_TEXT)+'</span>':'')+'</p>';
- if(!kalla)h+='<p role="alert" class="dampad">Källan zeus_agarlage kunde inte läsas, så antalet är okänt, inte noll.</p>';
- const rader=b&&Array.isArray(b.beslut)?b.beslut.filter(r=>!r.osaker):null;
- if(rader===null)h+='<p class="dampad">Besluten kunde inte listas här. Öppna Väntar på dig.</p>';
- else if(rader.length)h+='<div class="vantar-lista">'+vantarDriftGrupp(rader)+'</div>';
- else if(n===0)h+='<p class="tom">Inget väntar på dig just nu.</p>';
- return h+'<p class="idag-lankar"><a href="#vantar">Alla detaljer i Väntar på dig →</a> <a href="#beslut">Beslutskön →</a></p></section>';
+// ---- Läget, högerspalten (skissen Idag, Tobias 2026-12-24) ----
+// Hälsans röda regler i vardagsord. Bara det regeln själv kan visa sägs; en okänd regel visas med sin egen rubrik.
+const IDAG_REGLER={arende:'Ärenden ligger utan att någon har läst dem',bygg:'Ett bygge i Zeus står still',familj:'För få AI-modeller är provade för vissa uppgifter',
+ fel:'Samma fel kommer flera gånger',hjarta:'Alla schemalagda jobb kunde inte kontrolleras',ja:'Tidigare ja har inte fått effekt',natt:'Nattprov är röda',rokprov:'Nattens provbygge är rött'};
+const IDAG_FEL_MAX=3;
+const idagDatum=iso=>{const t=Date.parse(iso||'');return Number.isFinite(t)?new Date(t).toLocaleDateString('sv-SE',{day:'numeric',month:'long',timeZone:'Europe/Stockholm'}):'';};
+function idagFelHtml(kalla){
+ const regler=kalla&&!kalla.reserv&&Array.isArray(kalla.halsa?.regler)?kalla.halsa.regler:null;
+ let h='<section class="idag-lage" id="idagFelLagas"><h2>Fel som lagas utan dig</h2>';
+ if(!regler)return h+'<p>Zeus hälsa kunde inte läsas, så felen är okända.</p></section>';
+ const rott=regler.filter(r=>r.lage==='rott').sort((a,b)=>(Date.parse(b.sedan||'')||0)-(Date.parse(a.sedan||'')||0));
+ if(!rott.length)return h+'<p>Inga kända fel just nu.</p></section>';
+ h+=rott.slice(0,IDAG_FEL_MAX).map(r=>{const d=idagDatum(r.sedan);return '<p><b>'+esc(Object.hasOwn(IDAG_REGLER,r.regel)?IDAG_REGLER[r.regel]:r.rubrik||r.regel)+'</b><br>Claude ansvarar.'+(d?' Sedan '+esc(d)+'.':'')+'</p>';}).join('');
+ return h+(rott.length>IDAG_FEL_MAX?'<p><a href="#vakter">'+esc(String(rott.length-IDAG_FEL_MAX))+' till →</a></p>':'')+'</section>';
 }
-
-// ---- Projekt ----
+// Månadens AI-kostnad för hela Zeus ur källan (zeus_agarlage, totalt förbrukat) mot taket för AI-anrop. Summan har också med
+// små bokförda köp, så den kan bli något hög men aldrig för låg. Växelns logg har fler rader än en läsning får hämta.
+function idagKostnadManadHtml(kalla,tak,nu=Date.now()){
+ const manad=new Date(nu).toLocaleDateString('sv-SE',{month:'long',timeZone:'Europe/Stockholm'}),n=kalla?alTak(kalla).totaltak.forbrukat:null;
+ const h='<section class="idag-lage" id="idagAiKostnad"><h2>AI-kostnad i '+esc(manad)+'</h2><div class="idag-belopp"><span>'+esc(alBelopp(n))+'</span>';
+ if(!Number.isFinite(tak)||tak<=0)return h+'<small>taket är okänt</small></div></section>';
+ const ut=h+'<small>av '+esc(krHel(tak))+'</small></div>';
+ if(n===null)return ut+'</section>';
+ const procent=Math.round(100*n/tak);
+ return ut+'<div class="idag-stapel'+(procent>=100?' full':'')+'" role="img" aria-label="'+esc(String(procent))+' procent av månadens tak är använt"><div style="width:'+Math.min(100,Math.max(0,procent))+'%"></div></div></section>';
+}
 function idagProjektHtml(kalla){
- let h='<section class="kort idag-del" id="idagProjekt" aria-labelledby="idagProjektRubrik"><h2 id="idagProjektRubrik">Projekt</h2>';
- const p=kalla&&!kalla.reserv&&Array.isArray(kalla.projekt)?kalla.projekt:null;
- if(p===null)return h+'<p class="dampad" role="status">Projektens läge är okänt'+(kalla?.reserv?' ('+esc(AL_RESERV_TEXT)+')':'')+'. <a href="#portfolj">Öppna Projekt →</a></p></section>';
- if(!p.length)return h+'<p class="tom">Inga aktiva projekt i källan.</p><p><a href="#portfolj">Öppna Projekt →</a></p></section>';
- h+='<ul class="idag-projekt">'+p.map(x=>{
-  const lage=(typeof LAGE_LAGEN==='object'&&LAGE_LAGEN[x.lage]?.[0])||'okänt';
-  const namn=String(x.projekt||'Projekt med okänt namn').split(':')[0];
-  return '<li data-idag-projekt="'+esc(x.project_id)+'"><a class="idag-projekt-namn" href="#projektsida/'+esc(x.project_id)+'"><b>'+esc(namn)+'</b></a> '
-   +'<span class="dampad">'+esc(alStationText(x))+' · '+esc(alFasText(x))+' · '+esc(lage)+' · väntar på dig: '+esc(idagOkant(x.antal_vantar))+'</span>'
-   +produktPlatsHtml(x.project_id)
-   +agarProjektNotiserYta(x.project_id)
-   +lageMotsagelser(x.motsagelser).map(m=>'<p class="styr-fel" role="alert">Motsägelse i data: '+esc(m)+'</p>').join('')+'</li>';
- }).join('')+'</ul>';
- return h+'<p class="idag-lankar"><a href="#portfolj">Alla projekt →</a></p></section>';
+ const h='<section class="idag-lage idag-projektlista" id="idagProjekt"><h2>Projekt</h2>',p=kalla&&!kalla.reserv&&Array.isArray(kalla.projekt)?kalla.projekt:null;
+ if(!p)return h+'<p>Projektens läge är okänt. <a href="#portfolj">Öppna Projekt →</a></p></section>';
+ const visa=p.filter(x=>x.project_id!==IDE_ROKPROV_PROJEKT);
+ if(!visa.length)return h+'<p>Inga aktiva projekt.</p></section>';
+ return h+visa.map(x=>{
+  const steg=ktStada(x.nasta_steg),lage=x.lage==='vantar_dig'?'Väntar på ditt svar':LAGE_LAGEN[x.lage]?.[0]||'Läget är okänt';
+  const rad=x.lage==='vantar_dig'||x.lage==='pausad'||!steg?lage+(steg||x.lage==='vantar_dig'||x.lage==='pausad'?'':', inget nästa steg'):lage+': '+beslutSammanfattning(steg).kort;
+  return '<a href="#projektsida/'+esc(x.project_id)+'"><b>'+esc(String(x.projekt||'Projekt utan namn').split(':')[0])+'</b><br>'+esc(rad)+(x.motsagelser?.length?'<br>Uppgifterna om läget går inte ihop.':'')+'</a>';
+ }).join('')+'</section>';
 }
 
-// ---- Hälsa ----
-function idagHalsaHtml(kalla,b){
- const system=Array.isArray(b?.beslut)?b.beslut.filter(r=>r.niva==='zeus'&&!r.osaker):null;
- let h='<section class="kort idag-del" id="idagHalsa" aria-labelledby="idagHalsaRubrik"><h2 id="idagHalsaRubrik">Zeus</h2><h3>Zeus-notiser</h3>';
- if(system?.length)h+='<ul>'+system.map(r=>'<li><a href="'+esc(r.lankar.find(l=>l.url.startsWith('#'))?.url||'#vantar')+'">'+esc(r.rubrik)+'</a></li>').join('')+'</ul>';
- else h+='<p class="dampad">'+(system?'Inga Zeus-beslut väntar.':'Zeus beslut kunde inte läsas.')+'</p>';
- h+='<h3>Drift och hälsa</h3><ul class="idag-halsa">';
- const felko=kalla?alFelkoAntal(kalla):null;
- h+='<li><b>Felkön</b> <span class="num">'+esc(idagOkant(felko))+'</span> uppdrag'+(kalla?.reserv?' · <span class="dampad">'+esc(AL_RESERV_TEXT)+'</span>':'')+'</li>';
- const halsa=kalla?.halsa;
- h+='<li><b>Röda regler i hälsan</b> '+(halsa&&Array.isArray(halsa.regler)?'<span class="num">'+esc(idagOkant(halsa.roda))+'</span> av '+esc(String(halsa.regler.length))
-   +(halsa.roda?': '+esc(halsa.regler.filter(r=>r.lage==='rott').map(r=>r.rubrik||r.regel).join(', ')):''):'okänt')+'</li>';
- const delar=kalla?.drift?.delar;
- if(Array.isArray(delar)&&delar.length){
-  for(const d of delar){
-   const namn=(typeof DRIFT_DELAR==='object'&&DRIFT_DELAR[d.del])||d.del;
-   const lage=(typeof DRIFT_LAGEN==='object'&&DRIFT_LAGEN[d.lage]?.[0])||d.lage||'okänt';
-   h+='<li><b>'+esc(namn)+'</b> '+esc(lage)+(d.puls==='vilar_eller_okand'?' · vilar eller okänd puls':'')+'</li>';
-  }
- }else h+='<li><b>Körstatus</b> okänt'+(kalla?.drift?.fel?' ('+esc(kalla.drift.fel)+')':'')+'</li>';
- const t=alTak(kalla??null);
- h+='<li class="idag-kostnad"><b>Kostnad denna månad</b> '+esc(alBelopp(t.totaltak.forbrukat))+' förbrukat · '+esc(t.totaltak.etikett)+' '+esc(alBelopp(t.totaltak.tak))
-  +' · '+esc(t.zeus.etikett)+' '+esc(alBelopp(t.zeus.tak))+'</li>';
- return h+'</ul><p class="idag-lankar"><a href="#teknik">Teknik →</a> <a href="#zeus">Läge och drift →</a> <a href="#ekonomi">Ekonomi →</a></p></section>';
-}
-
+// Händer nu, Modellerna just nu, Pågår nu och Kostnad i dag visas inte längre på Idag (skissen 2026-12-24). Funktionerna
+// är kvar tills Zeus-sidan och Under huven har tagit över dem; Agenter (66b) använder deras räkning.
 // ---- Händer nu (arbetsytan steg 3): de senaste händelserna ur zeus_handelselogg ----
 function idagHanderHtml(rader){
  let h='<section class="kort idag-del" id="idagHander" aria-labelledby="idagHanderRubrik"><h2 id="idagHanderRubrik">Händer nu</h2>';
@@ -252,33 +231,62 @@ const idagLasHander=()=>lasHandelser(8).catch(()=>null);
 const idagLasModeller=()=>lasVy('zeus_vaxel_log',CK_SCHEMAS.vaxel,q=>q.neq('status','hoppad').order('created_at',{ascending:false}).limit(IDAG_MODELL_GRANS)).catch(()=>null);
 
 // ---- Idag ----
+// Taket för AI-anrop (vaxel.manadstak_sek) ändras sällan och läses högst var 5:e minut. Okänt tak är null, aldrig 0.
+let idagTakLast={tak:null,tid:0};
+async function idagLasTak(){
+ if(idagTakLast.tak!==null&&Date.now()-idagTakLast.tid<LASRYTM.BAKGRUND_MS)return idagTakLast.tak;
+ try{const {data,error}=await sb.from('zeus_installningar').select('nyckel,varde').eq('nyckel','vaxel.manadstak_sek').limit(1),r=!error&&Array.isArray(data)?data.find(x=>x?.nyckel==='vaxel.manadstak_sek'):null;
+  idagTakLast={tak:r&&r.varde!==null&&r.varde!==''&&Number.isFinite(Number(r.varde))?Number(r.varde):null,tid:Date.now()};}catch{idagTakLast={tak:null,tid:0};}
+ return idagTakLast.tak;
+}
+const idagRubrik=n=>n===null?'Okänt antal beslut väntar på dig':n===0?'Inget väntar på dig':n+' beslut väntar på dig';
+// Ritar sidan ur idagData. Fokus, markören, uppfällda delar och kommentarer finns kvar. fokus: nyckeln som ska få fokus.
+function idagRita(fokus){
+ const {kalla,b,tak}=idagData,vy=$('vy'),n=kalla?alVantarAntal(kalla):null,rader=Array.isArray(b?.beslut)?b.beslut.filter(r=>!r.osaker):null;
+ // Lådan ritas inte om, så fokus i den lämnas i fred.
+ const el=document.activeElement,hade=el&&vy.contains?.(el)&&!el.closest?.('#mcLada')?el.dataset?.idagFokus||'':null,lank=el?.tagName==='A'?el.getAttribute('href'):null,val=el?.tagName==='TEXTAREA'?[el.selectionStart,el.selectionEnd]:null;
+ const tillstand=vyTillstandTa(),inteNu=idagInteNuLas();
+ $('vyRubrik').textContent=idagRubrik(n);
+ let h='<div class="idag" data-idag><section class="idag-beslut" id="idagBeslut" aria-label="Beslut">';
+ if(kalla?.reserv)h+='<p class="idag-not">Antalet är '+esc(AL_RESERV_TEXT)+'.</p>';
+ if(!kalla)h+='<p class="idag-not" role="alert">Zeus läge kunde inte läsas, så antalet beslut är okänt, inte noll. Uppdatera sidan.</p>';
+ if(rader===null)h+='<p class="idag-not" role="alert">Besluten kunde inte listas här. Öppna alla detaljer nedan.</p>';
+ else{
+  h+=rader.map(r=>idagKortHtml(r,inteNu)).join('');
+  if(n!==null&&n>rader.length)h+='<p class="idag-not" role="status">'+esc(String(n-rader.length))+' av besluten kunde inte visas här. Öppna alla detaljer nedan.</p>';
+  if(b.fel?.length)h+='<p class="idag-not" role="status">En eller flera källor kunde inte läsas, så listan kan sakna något.</p>';
+ }
+ h+='<p class="idag-lankar"><a href="#vantar">Alla detaljer</a><a href="#beslut">Beslutskön</a>'+farskSpan('idag')+'</p></section>'
+  +'<aside class="idag-sida" aria-label="Läget">'+idagFelHtml(kalla)+idagKostnadManadHtml(kalla,tak)+idagProjektHtml(kalla)+'</aside></div>';
+ // En öppen detaljlåda ligger bredvid och ritas inte om: rapporten ska gå att läsa klart.
+ const yta=vy.querySelector?.('[data-idag]');
+ if(yta&&vy.querySelector('#mcLada'))yta.outerHTML=h;else vy.innerHTML=h+mcLadaSkal();
+ vyTillstandSatt(tillstand);
+ const nyckel=fokus||hade;
+ if(nyckel===null||nyckel===undefined)return;
+ const mal=[...vy.querySelectorAll('[data-idag-fokus]')].find(x=>x.dataset.idagFokus===nyckel&&!x.disabled)||(lank&&!fokus?[...vy.querySelectorAll('a')].find(a=>a.getAttribute('href')===lank):null);
+ if(mal){mal.focus({preventScroll:true});if(val&&mal.tagName==='TEXTAREA')mal.setSelectionRange(...val);}
+ else{const r=$('vyRubrik');r.setAttribute('tabindex','-1');r.focus({preventScroll:true});}
+}
 async function vyIdag(){
  const nr=sekvNy('idag'),aktuell=()=>sekvAktuell('idag',nr)&&!(aktuellRutt&&aktuellRutt.id!=='idag');
- const [kalla,d,hander,modeller]=await Promise.all([lasAgarlage({tvinga:true}),vantarLasMedGrans().catch(()=>null),idagLasHander(),idagLasModeller()]);
+ // Sidbytet visar det senast sparade innehållet. Finns svar på väg eller sparade visas deras verkliga läge direkt.
+ if(idagData&&idagSvar.size)idagRita();
+ const sparade=[...idagSvar].filter(([,p])=>p.lage==='sparat').map(([id])=>id);
+ const [kalla,d,tak]=await Promise.all([lasAgarlage({tvinga:true}),vantarLasMedGrans().catch(()=>null),idagLasTak()]);
  if(!aktuell())return;
+ // Det korten behöver för att kunna besvaras: frågornas spärrar, produktförslagen och eskaleringarna. Bara det som finns i kön läses.
+ const ko=Array.isArray(d?.ko?.data)?d.ko.data:[],har=k=>ko.some(r=>r.kalla===k);
+ const [info,fib,lev]=await Promise.all([lasStannaIds(ko),har('produktforslag')?fibLas():null,har('eskalering')?lasLevData():null]);
+ if(!aktuell())return;
+ beslutRader=ko;beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;
+ if(fib)fibData=fib;if(lev)levData=lev;
  // Samma bild som Väntar på dig: källans antal och klassning, i reserven sidans räkning (märkt).
  const b=d?(kalla?.reserv?{...vantarBild(d,Date.now()),reserv:true}:vantarBild(d,Date.now(),kalla)):null;
+ idagData={kalla,b,tak,fib,lev};
+ if(b)for(const id of sparade)idagSvar.delete(id);
  farskStampla('idag');
- $('vy').innerHTML='<div class="idag" data-idag><p class="dampad">'+farskSpan('idag')+'</p>'
-  // Arbetsytan steg 3 (Tobias 2026-12-14, mockupen): inkorgen och det som händer överst, modellerna med puls, projekten
-  // som kort och Zeus hälsa sist.
-  +'<div class="ay-rad">'+idagBeslutHtml(kalla,b)+idagHanderHtml(hander)+'</div>'
-  // Kartan med Pågår nu och Kostnad i dag bredvid (mockup v7); under kartan när fler än fyra modeller behöver hela bredden.
-  +'<div class="ay-rad ay-rad-karta'+(Array.isArray(modeller)&&idagModeller(modeller).length>IDAG_KARTA_GLES?' ay-rad-under':'')+'">'+idagModellerHtml(modeller)+'<div class="ay-sida">'+idagPagarHtml(modeller)+idagKostnadHtml(modeller)+'</div></div>'
-  +idagProjektHtml(kalla)+idagHalsaHtml(kalla,b)+'</div>';
- produktFyll();
-}
-
-// ---- Teknik: Vakter, Bygge och moln och Granskning och PR på en sida, och vägen till alla tekniska vyer ----
-async function vyTeknik(){
- const generation=vyNummer;
- const bas=await ofLasBas('vakter');
- if(generation!==vyNummer||aktuellRutt?.id!=='teknik')return;
- const del=id=>{const meta=ofOmradeMeta(id);return '<section class="teknik-del" data-teknik="'+esc(id)+'"><h2>'+esc(meta.rubrik)+'</h2>'
-  +'<p class="dampad">'+esc(meta.mening)+' <a href="#'+esc(id)+'">Öppna '+esc(meta.rubrik)+' →</a></p>'+ofKropp(id,meta,bas,{senaste:false})+'</section>';};
- const vyer=MENY_TEKNIK.filter(id=>id!=='teknik').map(id=>'<li><a href="#'+esc(id)+'">'+esc(RUTT[id].etikett)+'</a> <span class="dampad">'+esc(RUTT[id].beskrivning)+'</span></li>').join('');
- $('vy').innerHTML=ofSkal('teknik','Teknik','Vakter, bygge och moln, granskning och PR. Allt tekniskt finns kvar och nås härifrån.',
-  OF_TEKNIK_DELAR.map(del).join('')+'<section class="kort teknik-vyer" id="teknikVyer"><h2>Alla tekniska vyer</h2><ul>'+vyer+'</ul></section>','');
+ idagRita();
 }
 
 // ---- Projektets Teknik: projektets tekniska vyer ----

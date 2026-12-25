@@ -1,0 +1,145 @@
+/* Förenklad brygga (Tobias 2026-12-24, skisserna Idag, Projekt, Zeus och Under huven): toppmeny i stället för
+   sidomeny, mörkt utseende som standard, lugna ytor utan glas och skuggor. Mått och färger i mörkt är skissernas.
+   Lagret ligger sist och vinner över de äldre skalen. */
+:root{
+ --bg:light-dark(#f4f5fa,#0b0d17);
+ --yta:light-dark(#ffffff,#161a2b);
+ --yta-2:light-dark(#eceef6,#1c2136);
+ --kant:light-dark(#d8dbe8,#2b3049);
+ --linje:light-dark(#dfe2ec,#262b40);
+ --text:light-dark(#1b1f2e,#eceef6);
+ --text-2:light-dark(#3d4359,#c6cadb);
+ --dampad:light-dark(#565d75,#a9aec4);
+ --accent:light-dark(#5b3fc4,#b4a1ff);
+ --accent-lank:light-dark(#5336b8,#c3b5ff);
+ --aktiv-bg:light-dark(#e4defb,#2a2850);
+ --aktiv-text:light-dark(#2b1c6b,#ffffff);
+ --stopp-kant:#a85b62;
+ --stopp-text:light-dark(#8c2f38,#ffb3b3);
+ --lank:var(--accent-lank);
+ --glas:var(--yta);--glas-2:var(--yta-2);--glas-kant:var(--kant);
+ --ay-glas:var(--yta);--ay-glas-kant:var(--kant);--ay-skugga:none;--ay-skugga-2:none;
+ --sidobredd:0px;
+}
+body{background:var(--bg);font-size:16px;line-height:1.5;display:flex;flex-direction:column;min-height:100vh}
+h1,h2,h3{font-family:var(--font)}
+.topp{position:static;margin:0;max-width:none;height:auto;min-height:0;padding:12px 32px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;
+ background:var(--bg);border-bottom:1px solid var(--linje)}
+.topp-marke{font-size:20px;font-weight:700;letter-spacing:.02em;color:var(--text);text-decoration:none}
+.meny{display:flex;flex-direction:row;flex-wrap:wrap;gap:4px;flex:1 1 320px;width:auto;padding:0;margin:0}
+.meny .meny-val,.topp-huven{display:flex;align-items:center;gap:8px;width:auto;min-height:44px;padding:0 18px;border:0;border-radius:10px;
+ color:var(--text-2);background:none;box-shadow:none;font-size:16px;font-weight:500;text-decoration:none}
+.topp-huven{padding:0 12px;color:var(--dampad);font-weight:400}
+.meny .meny-val:hover,.topp-huven:hover{background:var(--yta-2);color:var(--text)}
+.meny a.meny-val[aria-current],.meny a.meny-val[aria-current="page"],.topp-huven[aria-current]{background:var(--aktiv-bg);color:var(--aktiv-text);font-weight:600;border:0;box-shadow:none}
+.topp-huven[aria-current]{padding:0 16px}
+.meny .antal{margin:0;background:#f0a64e;color:#1c1204;border-radius:6px;padding:0 8px;font:700 14px/22px var(--font)}
+button.topp-stopp{min-height:44px;padding:0 18px;border:1px solid var(--stopp-kant);border-radius:10px;background:transparent;color:var(--stopp-text);
+ font-size:16px;font-weight:600;box-shadow:none}
+button.topp-stopp:hover{background:color-mix(in srgb,var(--stopp-kant) 18%,transparent)}
+button.topp-stopp.pa{background:#7d2f38;border-color:#7d2f38;color:#fff}
+body:has(#app[hidden]) :is(.meny,.topp-huven,.topp-stopp,.sidfot a){display:none}
+.app{display:block;min-height:0;padding:0;flex:1 0 auto}
+.innehall,.innehall:has(#ckSkal.ck-modern){padding:48px 32px 64px;max-width:1800px;margin:0 auto}
+.innehall h1{margin:0 0 8px;font-size:40px;line-height:1.15;font-weight:600;letter-spacing:-.02em}
+#vyBeskrivning{margin:0 0 28px;font-size:16px;line-height:1.5;color:var(--text-2)}
+.vy-niva,.vy-niva.global{display:none}
+.kort,.siffra,.projektkort,#ckSkal.ck-modern .ck-map-panel{background:var(--yta);border:1px solid var(--kant);border-radius:14px;box-shadow:none;
+ backdrop-filter:none;-webkit-backdrop-filter:none}
+.kort h2{font-size:18px}
+.smulor{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-16px 0 16px;color:var(--dampad)}
+.smulor a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent-lank);text-decoration:none}
+.smulor a:hover{text-decoration:underline}
+.sekunder-meny{gap:4px;margin:-16px 0 24px;padding:0 0 12px;border-bottom:1px solid var(--linje)}
+.sekunder-meny a{min-height:44px;padding:0 14px;border:0;border-radius:10px;font-size:15px;color:var(--text-2)}
+.sekunder-meny a[aria-current="page"]{background:var(--yta-2);border:0;box-shadow:none}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--accent-lank);outline-offset:3px}
+.sidfot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;padding:12px 32px;border-top:1px solid var(--linje);font-size:14px;color:var(--dampad)}
+.sidfot a,button.sidfot-lank{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;box-shadow:none;color:var(--dampad);font-size:14px;font-weight:400;text-decoration:none}
+.sidfot a:hover,button.sidfot-lank:hover{color:var(--text);background:none;text-decoration:underline}
+.sidfot .topp-status{max-width:none;font:inherit}
+.sidfot #vem{margin-right:auto}
+
+/* Under huven (66c-under-huven.js) */
+body[data-vy="under-huven"] .innehall{max-width:960px}
+.uh-sok{display:flex;flex-direction:column;gap:6px;margin-bottom:28px}
+.uh-sok label{font-size:16px;font-weight:600}
+.uh-sok input{width:100%;box-sizing:border-box;min-height:56px;padding:0 18px;border:1px solid light-dark(#7c839f,#656c8c);border-radius:12px;background:light-dark(#fff,#111425);color:var(--text);font-size:18px}
+.uh-lista,.uh-traffar{list-style:none;margin:0;padding:0}
+.uh-rad{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 24px;padding:17px 4px;border-top:1px solid var(--linje);color:var(--text-2);text-decoration:none}
+.uh-rad b{flex:0 0 240px;font-size:18px;font-weight:600;color:var(--text)}
+.uh-rad span{flex:1 1 300px}
+.uh-rad:hover b{color:var(--accent-lank)}
+.uh-traffar{padding:0 4px 12px}
+.uh-traffar a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent-lank)}
+.uh-ingen{margin:0;padding:17px 4px;border-top:1px solid var(--linje);color:var(--text-2)}
+.uh-gamla{margin:28px 4px 0;font-size:14px;color:var(--dampad)}
+
+/* Idag (66-idag.js och 66a-idag-beslut.js), måtten ur skissen Idag */
+body[data-vy="idag"] .innehall{max-width:1240px;box-sizing:border-box}
+body[data-vy="idag"] #vyBeskrivning{display:none}
+body[data-vy="idag"] .innehall h1{margin-bottom:32px}
+.idag{display:flex;flex-wrap:wrap;align-items:flex-start;gap:40px;color:var(--text-2)}
+.idag-beslut{flex:999 1 600px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.idag-kort{background:var(--yta);border:1px solid var(--kant);border-radius:14px;padding:22px 24px;display:flex;flex-direction:column;gap:12px;overflow-wrap:anywhere}
+.idag-plats{font-size:14px;color:var(--dampad)}
+.idag-kort h2{margin:0;font-size:21px;line-height:1.3;font-weight:600;letter-spacing:0;color:var(--text)}
+.idag-varfor,.idag-not,.idag-fel{margin:0}
+.idag-fel{color:light-dark(#8c2f38,#ffb3b3)}
+.idag-betyder{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}
+.idag-betyder:empty{display:none}
+.idag-betyder .ja{color:light-dark(#0f6655,#8fe0c8)}
+.idag-betyder .nej{color:light-dark(#8c2f38,#ffb3b3)}
+.idag-betyder .rad{color:light-dark(#8a4f00,#f0b56b)}
+.idag-knappar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.idag-kort button{margin:0;min-height:44px;padding:0 18px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--text-2);box-shadow:none;font:500 16px/1.2 var(--font);cursor:pointer}
+.idag-kort button:hover:not(:disabled){background:var(--yta-2)}
+.idag-kort button:disabled{opacity:.5;cursor:not-allowed}
+.idag-kort button.idag-ja,.idag-kort button.idag-nej{min-width:96px;font-weight:600}
+.idag-kort button.idag-ja{border-color:light-dark(#0f6655,#6fd3bf);background:light-dark(#dcf3ec,#15352f);color:light-dark(#0b4a3e,#c9f5ea)}
+.idag-kort button.idag-ja:hover:not(:disabled){background:light-dark(#c9ebe1,#1c463e)}
+.idag-kort button.idag-nej{border-color:var(--stopp-kant);color:var(--stopp-text)}
+.idag-kort button.idag-angra{padding:0 14px;color:var(--accent-lank);text-decoration:underline;font-weight:400}
+.idag-efter{display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:44px}
+.idag-lank{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;color:var(--accent-lank)}
+.idag-kort .idag-mer{margin:0;padding:0;border:0;background:none}
+.idag-kort .idag-mer:not([open]){margin-bottom:-10px}
+.idag-mer summary{margin:0;padding:0;font-weight:500;display:inline-flex;align-items:center;min-height:44px;color:var(--dampad);cursor:pointer}
+.idag-mer summary:hover{color:var(--text)}
+.idag-heltext{white-space:pre-wrap;margin:0 0 12px;color:var(--text)}
+.idag-mer label{display:block;margin:4px 0 6px;font-size:14px}
+.idag-mer textarea{width:100%;box-sizing:border-box;margin-bottom:10px;padding:10px 12px;border:1px solid light-dark(#7c839f,#656c8c);border-radius:10px;background:light-dark(#fff,#111425);color:var(--text);font:inherit}
+.idag-mer .idag-knappar button{padding:0 14px;border-color:var(--kant)}
+.idag .idag-lankar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;margin:0;font-size:14px;color:var(--dampad)}
+.idag .idag-lankar a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent-lank)}
+.idag-sida{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:32px}
+.mc-lada:not(.oppna){box-shadow:none}
+.idag-lage{display:flex;flex-direction:column;gap:12px;margin:0}
+.idag-lage+.idag-lage{border-top:1px solid var(--linje);padding-top:28px}
+.idag-lage h2{margin:0;font-size:18px;line-height:1.5;font-weight:600;letter-spacing:0;color:var(--text)}
+.idag-lage p{margin:0}
+.idag-lage b{font-weight:700;color:var(--text)}
+.idag-belopp{display:flex;align-items:baseline;gap:10px}
+.idag-belopp span{font-size:34px;line-height:1.5;font-weight:600;letter-spacing:-.02em;color:var(--text)}
+.idag-belopp small{font-size:16px;color:var(--dampad)}
+.idag-stapel{height:10px;border-radius:5px;background:var(--linje);overflow:hidden}
+.idag-stapel div{height:10px;background:var(--accent)}
+.idag-stapel.full div{background:#d9606b}
+.idag-projektlista{gap:4px}
+.idag-projektlista h2{margin-bottom:8px}
+.idag-projektlista a{display:block;padding:10px 0;color:var(--text-2);text-decoration:none;overflow-wrap:anywhere}
+.idag-projektlista a:hover b{color:var(--accent-lank)}
+@media (min-width:761px){.uh-traffar{padding-left:268px}}
+@media (max-width:760px){
+ .topp{padding:10px 16px;gap:4px 8px}
+ .topp-marke{flex:1 1 auto}
+ .meny{order:5;flex:1 1 100%}
+ .meny .meny-val{flex:1 1 0;justify-content:center;padding:0 8px;font-size:16px}
+ button.topp-stopp{padding:0 14px}
+ .innehall,.innehall:has(#ckSkal.ck-modern){padding:28px 16px 48px}
+ .innehall h1{font-size:30px}
+ .sidfot{padding:12px 16px}
+ .idag{gap:32px}
+ .idag-beslut,.idag-sida{flex-basis:100%}
+ .idag-kort{padding:18px 16px}
+}
