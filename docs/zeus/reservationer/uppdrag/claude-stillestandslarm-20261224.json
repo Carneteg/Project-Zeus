@@ -1,0 +1,16 @@
+{
+  "id": "claude-stillestandslarm-20261224",
+  "vad": "Larmen om att en vakt har stannat når ägarens mejl (511, sedan driftsättning av agarlarm).",
+  "kedjesteg": "rättning av larm som inte når fram",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/functions/agarlarm/index.ts, supabase/functions/agarlarm/index_test.ts",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias ja, och ett provlarm har nått ägarens inkorg.",
+  "beroenden": "476 och 507 i drift. Delar provkedjans filer med #1769 och #1746 (olika rader).",
+  "kraver_tobias": "Ja till merge (C-listad) och drift-ja bundet till sha256. Nyckel och driftsättning av agarlarm frågas separat.",
+  "gren": "claude/vaktlarm-mejl-511",
+  "pr": 1778,
+  "lage": "511 i drift 2026-12-25 (#1778, drift-ja #1786, körning 51742320934). De delade provfilerna är fria. Kvar: nyckel och driftsättning av agarlarm efter ägarens ja, sedan provlarm."
+}
