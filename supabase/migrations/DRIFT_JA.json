@@ -1448,6 +1448,13 @@
       "kalla": "Tobias beslutskort i projekttråden 2026-12-24 10:15 UTC, på frågan \"Sätta larmrättningen i drift när alla prov är gröna?\", där kortet angav SQL-filens summa afb0e947e9eb78f47912209eb1c7e2bdfb0013f7be4d555e61d5a13f50ccab53. 507 höjer gränsen för larmet om att GitHub-vakten har stannat från två till tolv timmar; inga rader ändras. PR #1759, head 314f62fb85c4f2dbd112c336b2d34ae6f568c201, squash-merge 9664bf53ebc6b9aa3fdd5b42ae9e733ee72627b6, fristående GODKÄNN 8043897198 på exakt head, grön obligatorisk CI med databaskedjan (körning 51651937117). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "afb0e947e9eb78f47912209eb1c7e2bdfb0013f7be4d555e61d5a13f50ccab53",
       "rollback_sha256": "a8682d1195a883b2f44ba6ae21a6d0e3b6b422eb4f64635fe26786d87e969700"
+    },
+    "511": {
+      "datum": "2026-12-25",
+      "citat": "Ja, när allt är grönt",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-25 03:55 UTC, på frågan \"Får Claude installera larmrättningen när alla prov är gröna?\", där kortet angav SQL-filens summa förkortad som 31a052c1…48fb2e. 511 gör larmen om att GitHub-vakten eller timsvepet har stannat akuta, så att de kan mejlas när ägaren slagit på mejllarmet; inga rader ändras och inget mejl skickas av installationen. PR #1778, head 47615c36293a72cc1109cd8760241b262c094bf7, squash-merge 00d5a590e8cf0303bf5eaf83209bc7b41242e1b4, fristående GODKÄNN 8056206655 på exakt head, grön obligatorisk CI med databaskedjan (körning 51726356156). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "31a052c10303d1f109278130b98558ca61679d10dd4ac3dbea2342e27e48fb2e",
+      "rollback_sha256": "884867623d4715f5c0a7a616bcec543d89a08ad51ef8e7395aa38f856b6855e4"
     }
   },
   "readback_environment_audit": {
