@@ -43,6 +43,12 @@ Samma nyckel används vid återförsök under Stockholmsdygnet. Kontrollera rese
 platser manuellt vid dygnsskifte för att undvika dubbelsändning. Vid rollback stoppas först larmvägen
 och schemat i GitHub, sedan återställs 476 före 475. Historik bevaras i underlag och 431:s frågor.
 
+**Rättelse 2026-12-25 (Claude, ägarens ja till publicering och påslagning).** Vault-posten service_role_key ska
+inte innehålla tjänsterollens nyckel. Den är 32 slumpade byte som databasen skapat, och Edge-funktionen känner bara
+igen dess SHA-256. Nyckeln kan bara utlösa larmanropet. `ALTER ROLE … SET zeus.agarlarm_aktiv` nekas av Supabase,
+så inställningen sätts i cron-jobbet zeus-vakt-476:
+`set zeus.agarlarm_aktiv='ja'; select public.zeus_vakt_476()`. Stäng av genom att ta bort `set`-delen.
+
 När ägarkortet redan har skapats kan OM fortfarande kvittera den utestående leveransen med
 zeus_om_kvitto_476 och exakt om_sedan_476. Det avslutar R6 utan att kvittera ägarens beslut.
 Om en öppen PR har fått en ny händelse och inget hinder kvarstår använder Actions verifierad head som bevis.
