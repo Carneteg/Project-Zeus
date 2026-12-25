@@ -27,6 +27,15 @@ begin
   end if;
 end $sparr513$;
 
+-- Kortseriens bunt, med klass i ägarens kö (404).
+create function public.zeus_omstart_bunt_513(p_plan uuid, p_del integer) returns text
+language sql immutable set search_path = public, pg_temp as $$
+  select 'omstart513:' || p_plan::text || ':' || p_del::text
+$$;
+revoke all on function public.zeus_omstart_bunt_513(uuid, integer) from public, anon, authenticated, service_role;
+insert into public.zeus_agarko_klass (bunt_prefix, klass, motivering, ansvarig, avstamning_403, agarens_arende, nasta_atgard) values
+  ('omstart513', 'affar', 'Ägaren bestämmer om en stoppad del ska få ett nytt försök.', 'claude', false, false, null);
+
 -- Varför delen inte kan få ett nytt försök, annars null.
 create function public.zeus_omstart_hinder_513(p_order uuid) returns text
 language plpgsql stable security definer set search_path = public, pg_temp as $fn$
@@ -219,7 +228,8 @@ create trigger zeus_omstart_kortsvar_513 after update of status on public.zeus_a
   execute function public.zeus_omstart_kortsvar_513();
 
 -- Frågar igen om en del som står stilla trots ägarens ja: ja:et kunde inte verkställas och ärendet är stängt, eller så gav
--- den nya planeringen ingen plan inom en timme. Ett nej frågas aldrig om. Är de två försöken slut får Claude ett ärende.
+-- den nya planeringen ingen plan inom en timme. Ett nej frågas aldrig om. Går det inte att fråga om
+-- ett nytt försök (de två är slut, eller stoppet var något annat än ett sakfel) får Claude ett ärende.
 -- Ett fel på en del stoppar inte de andra.
 create function public.zeus_omstart_svep_513() returns integer
 language plpgsql security definer set search_path = public, pg_temp as $fn$
@@ -241,17 +251,21 @@ begin
                         and not exists (select 1 from zeus_byggorder x where x.plan_id = o.plan_id and x.del_nr = o.del_nr
                                           and x.forsok > o.forsok));
   for r in
-    select o.id as order_id, o.project_id, 'omstart513:' || o.plan_id || ':' || o.del_nr as bunt
+    select o.id as order_id, o.project_id, zeus_omstart_bunt_513(o.plan_id, o.del_nr) as bunt
       from zeus_byggorder o
       join zeus_byggplaner pl on pl.id = o.plan_id and pl.status = 'godkand'
       join board_projects bp on bp.id = o.project_id and bp.status = 'aktiv' and bp.phase not in ('Pausat', 'Avvecklat')
       -- Frågan som gäller: en väntande, ett nej, annars den senaste. 513:s egna kommer alltid efter 339:s.
       join lateral (select y.* from zeus_agarbeslut y
-                     where y.bunt in (zeus_stopp_bunt_339(o.plan_id, o.del_nr), 'omstart513:' || o.plan_id || ':' || o.del_nr)
+                     where y.bunt in (zeus_stopp_bunt_339(o.plan_id, o.del_nr), zeus_omstart_bunt_513(o.plan_id, o.del_nr))
                        and y.status <> 'inaktuell'
                      order by (y.status = 'vantar') desc, (y.svar = 'nej') desc, y.bunt like 'omstart513:%' desc, y.skapad_at desc
                      limit 1) b on b.svar = 'ja'
-     where o.status = 'stoppad' and not zeus_projekt_pausar(bp.id) and zeus_sakfel_kvar_508(o.id) is not null
+     where o.status = 'stoppad' and not zeus_projekt_pausar(bp.id)
+       -- Delar med ett sakfel eller med ett försök som 513 har startat; andra stopp sköter 339 och 367.
+       and (zeus_sakfel_kvar_508(o.id) is not null
+            or exists (select 1 from agent_events e where e.event_type = 'omstart_513'
+                         and e.data ->> 'plan' = o.plan_id::text and e.data ->> 'del_nr' = o.del_nr::text))
        and not exists (select 1 from zeus_byggorder x where x.plan_id = o.plan_id and x.del_nr = o.del_nr and x.forsok > o.forsok)
        and ((b.status = 'misslyckad'
              and not exists (select 1 from zeus_arende a where a.kalla = 'svar_ej_verkstallt' and a.status in ('oppen', 'pagar')
@@ -268,10 +282,9 @@ begin
         perform zeus_agarbeslut_skapa_v2(zeus_omstart_text_513(r.order_id) || jsonb_build_object('typ', 'ovrigt', 'fragat_av', 'zeus',
           'project_id', r.project_id, 'prioritet', 'hog', 'kategori', 'riktning', 'bunt', r.bunt));
         n := n + 1;
-      elsif v_hinder = 'Delen har redan fått två nya försök.'
-            and not exists (select 1 from zeus_arende a where a.kalla = 'stoppad_del' and a.order_id = r.order_id) then
-        perform zeus_stopp_arende_339(r.order_id, 'agarens_ja', 'Delen har fått två nya försök efter ägarens ja och står stilla '
-          || 'igen, och en ny planering gav ingen plan. Utred varför och ge ägaren ett förslag.');
+      elsif not exists (select 1 from zeus_arende a where a.kalla = 'stoppad_del' and a.order_id = r.order_id) then
+        perform zeus_stopp_arende_339(r.order_id, 'agarens_ja', 'Delen står stilla trots ägarens ja, och Zeus kan inte fråga om '
+          || 'ett nytt försök: ' || v_hinder || ' Utred varför och ge ägaren ett förslag.');
         n := n + 1;
       end if;
     exception when others then
@@ -342,11 +355,12 @@ begin
       and (select prosrc like '%zeus_omstart_svar_513(new.id, o.id)%' from pg_proc where oid = 'public.zeus_stopp_svar_339()'::regprocedure)
       and (select prosrc like '%zeus_omstart_svep_513()%' from pg_proc where oid = 'public.zeus_stopp_svep_339()'::regprocedure), null::text;
   return query select '2. Ingen API-roll får funktionerna',
-    (select count(*) = 10 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '_513$')
+    (select count(*) = 11 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '_513$')
       and not exists (select 1 from pg_proc p cross join unnest(array['anon', 'authenticated', 'service_role']) r
                        where p.pronamespace = 'public'::regnamespace and p.proname ~ '_513$' and has_function_privilege(r, p.oid, 'execute')), null::text;
-  return query select '3. Spärren på byggordern står kvar',
-    exists (select 1 from pg_trigger t where t.tgrelid = 'public.zeus_byggorder'::regclass and t.tgname = 'zeus_byggorder_guard' and t.tgenabled = 'O'), null::text;
+  return query select '3. Spärren på byggordern står kvar och kortserien har klass i ägarens kö',
+    exists (select 1 from pg_trigger t where t.tgrelid = 'public.zeus_byggorder'::regclass and t.tgname = 'zeus_byggorder_guard' and t.tgenabled = 'O')
+      and exists (select 1 from zeus_agarko_klass where bunt_prefix = zeus_agarko_prefix_404(zeus_omstart_bunt_513(gen_random_uuid(), 1)) and klass = 'affar'), null::text;
   x := zeus_omstart_mal_513(repeat('m', 4000), 'Granskaren: Sakfel: ' || repeat('s', 1900), repeat('u', 900), repeat('k', 1000));
   return query select '4. Granskarens fel, det senaste stoppet och ägarens kommentar får alltid plats i uppdraget',
     length(x) = 4000 and strpos(x, 'Granskarens fel i koden: ' || repeat('s', 1500)) > 0 and strpos(x, repeat('u', 400)) > 0

@@ -135,6 +135,18 @@ begin
   if (pg_temp.kort('besvarad')).id <> b.id then raise exception '513: frågan ställdes två gånger'; end if;
   perform pg_temp.svara(b.id, 'ja');
   if (pg_temp.sist('besvarad')).forsok <> 3 or pg_temp.planuppdrag('besvarad') <> 2 then raise exception '513: ja på den nya frågan startade inget försök'; end if;
+  -- Stoppas försöket av K1 finns inget sakfel att fråga om: Claude får ett ärende, aldrig ett tyst stopp.
+  begin
+    perform pg_temp.till_granskning((pg_temp.sist('besvarad')).id);
+    perform zeus_byggorder_granskad((pg_temp.sist('besvarad')).id, false, 'K1 stoppar publicering: provet saknas.');
+    perform zeus_stopp_svep_339();
+    perform zeus_stopp_svep_339();
+    if (pg_temp.sist('besvarad')).status <> 'stoppad' or (pg_temp.kort('besvarad')).id is not null
+       or (select count(*) from zeus_arende a where a.kalla = 'stoppad_del' and a.order_id = (pg_temp.sist('besvarad')).id and a.status = 'oppen') <> 1 then
+      raise exception '513: tyst stopp efter K1: %', to_jsonb(pg_temp.sist('besvarad'));
+    end if;
+    raise exception using errcode = 'P0513', message = 'ångra K1-fallet';
+  exception when sqlstate 'P0513' then null; end;
   -- Det gamla svaret spärrar 339:s kort. Nästa sakfel ger ändå en fråga, och efter två försök ett ärende hos Claude.
   perform pg_temp.till_granskning((pg_temp.sist('besvarad')).id);
   perform pg_temp.stoppa((pg_temp.sist('besvarad')).id, 'fel tidszon.');
@@ -292,6 +304,7 @@ do $$ begin
   if exists (select 1 from agent_events where event_type = 'omstart_erbjuden_513' and data ->> 'order' = (pg_temp.o('annat')).id::text) then
     raise exception '513: ett annat stopp fick frågan';
   end if;
+  if exists (select 1 from zeus_arende where rubrik like '%omstart513%') then raise exception '513: kortserien saknar klass i ägarens kö'; end if;
   if exists (select 1 from agent_events where event_type in ('omstart_fel_513', 'sakfel508_fel')) then
     raise exception '513: en trigger föll: %', (select jsonb_agg(data) from agent_events where event_type in ('omstart_fel_513', 'sakfel508_fel'));
   end if;
@@ -326,6 +339,7 @@ begin
   if b.rubrik not like 'Stoppad del i Prov 513 åter%' or b.vid_ja not like 'Zeus lägger ett planeringsuppdrag%' or b.forklaring not like '%fel färg.%'
      or pg_get_functiondef('public.zeus_stopp_svar_339()'::regprocedure) <> (select k from kalla_fore)
      or pg_get_functiondef('public.zeus_stopp_svep_339()'::regprocedure) <> (select s from kalla_fore)
+     or exists (select 1 from zeus_agarko_klass where bunt_prefix = 'omstart513')
      or exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '_513$') then
     raise exception '513: återställningen är inte exakt: %', to_jsonb(b);
   end if;

@@ -46,6 +46,7 @@ $a2$, '');
    where e.event_type = 'omstart_erbjuden_513' and e.data ->> 'fraga' = b.id::text and b.status = 'vantar';
   update zeus_agarbeslut set status = 'inaktuell', verkstalld_at = now(), resultat = 'Funktionen för nya försök är borttagen; frågan gäller inte.'
    where bunt like 'omstart513:%' and status = 'vantar';
+  delete from zeus_agarko_klass where bunt_prefix = 'omstart513';
 end $ater513$;
 drop trigger if exists zeus_omstart_kortsvar_513 on public.zeus_agarbeslut;
 drop function if exists public.zeus_omstart_kortsvar_513();
@@ -58,4 +59,5 @@ drop function if exists public.zeus_omstart_svar_513(uuid, uuid);
 drop function if exists public.zeus_omstart_mal_513(text, text, text, text);
 drop function if exists public.zeus_omstart_senast_513(text);
 drop function if exists public.zeus_omstart_svep_513();
+drop function if exists public.zeus_omstart_bunt_513(uuid, integer);
 drop function if exists public.zeus_omstart_hinder_513(uuid);

@@ -15,7 +15,7 @@ MIG = (ROOT / 'supabase/migrations' / NAMN).read_text(encoding='utf-8')
 ATER = (ROOT / 'supabase/rollback' / NAMN).read_text(encoding='utf-8')
 FUNKTIONER = {'zeus_omstart_hinder_513', 'zeus_omstart_mal_513', 'zeus_omstart_kort_513', 'zeus_omstart_erbjud_513',
               'zeus_omstart_svar_513', 'zeus_omstart_senast_513', 'zeus_omstart_text_513', 'zeus_omstart_kortsvar_513',
-              'zeus_omstart_svep_513', 'zeus_selftest_omstart_513'}
+              'zeus_omstart_svep_513', 'zeus_omstart_bunt_513', 'zeus_selftest_omstart_513'}
 
 
 def byte(sql):
