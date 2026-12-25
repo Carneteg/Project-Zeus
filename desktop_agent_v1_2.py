@@ -2383,7 +2383,7 @@ def _run_agent(
         summary as one verification attempt, without a verifier model call,
         and goes back to the planner as the verifier's feedback.
     plan_ur_svar(summary, svarstext) -> str:
-        Optional, set by the worker on planning runs (planregler.hel_plan). When the summary lacks the plan but the
+        Optional, set by the worker on BYGGPLAN runs (planregler.hel_plan). When the summary lacks the plan but the
         text of the same reply has it, the text is what gets verified and saved.
     board_memo_evidence:
         Optional readback of an idea Board report written by this run. The semantic verifier

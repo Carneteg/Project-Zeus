@@ -1231,7 +1231,7 @@ class AgentLoop(unittest.TestCase):
             ut = self._finish(summary)
             ut["content"].insert(0, {"type": "text", "text": text})
             return ut
-        for marker in ("BYGGPLAN", "OMPLANERA"):
+        for marker in ("BYGGPLAN",):
             with self.subTest(marker=marker, fall="planen i texten"):
                 self.sent.clear()
                 self.replies[:] = [svar(good, kort), self._VERIFIED]
@@ -1255,13 +1255,22 @@ class AgentLoop(unittest.TestCase):
         citat = 'Slutlig.\n```json\n{"delar": [{"nr": 1, "mal": "README har ```bash"}]}\n```'
         trasig = '```json\n{"delar": [\n```'
         utkast = '```json\n{"delar": [{"nr": 1}]}\n```'
-        for summary in (citat, trasig, good, None, {"delar": []}):
+        for summary in (citat, trasig, good, '{"delar": [{"nr": 2}]}', None, {"delar": []}):
             self.assertEqual(worker.planregler.hel_plan(summary, utkast), summary)
+        # En hänvisning som nämner staketet är ingen plan.
+        self.assertEqual(worker.planregler.hel_plan("Se ```json-blocket ovan.", utkast), utkast)
         # Text som databasen inte kan läsa väljs aldrig: två block, versaler, annat block, inga delar, för djup.
         for text in (utkast + "\n" + utkast, utkast.replace("json", "JSON"), '```json\n{"a": 1}\n```\n' + utkast,
-                     '```json\n{"a": 1}\n```', "", '```json\n{"delar": ' + "[" * 200000 + "}\n```"):
+                     '```json\n{"a": 1}\n```', "", '```json\n{"delar": [NaN]}\n```', '```json\n{"delar": ' + "[" * 200000 + "}\n```"):
             self.assertEqual(worker.planregler.hel_plan(kort, text), kort)
         self.assertEqual(worker.planregler.hel_plan(kort, citat), citat)
+        # En omplanering tillämpas direkt av databasen, så där gäller bara summary.
+        self.sent.clear()
+        self.replies[:] = [svar(good, kort), self._finish(good), self._VERIFIED]
+        task, events = self._run_planner("OMPLANERA")
+        self.assertEqual((task["status"], task["result"]), ("completed", good))
+        self.assertIn("agent_verification_failed", [k for k, _ in events])
+        self.assertNotIn("agent_plan_ur_svarstexten", [k for k, _ in events])
         with self.subTest(fall="utan plan någonstans prövas summary som förut"):
             self.sent.clear()
             self.replies[:] = [svar("Klart.", kort), self._rejected("planen saknas"), self._finish(good), self._VERIFIED]

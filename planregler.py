@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 # @vercel/analytics, src/preview.js och PreviewCard.tsx träffar inte. Ordet Vercel ensamt är inget krav på förhandsvisning.
 REGEL7 = re.compile(r"((?<![@/.\w-])preview|(?<![@/.-])[fF][öÖ]rhands(?:vis|gransk))(?![\w-]*[./]\w)", re.IGNORECASE)
 _JSON_BLOCK = re.compile(r"```json\s*(.*?)```", re.DOTALL | re.IGNORECASE)
+_EGEN_PLAN = re.compile(r'```json\s*[{\[]|"delar"', re.IGNORECASE)
 _DB_BLOCK = re.compile(r"```json\s*(\{.*\})\s*```", re.DOTALL)
 
 
@@ -33,11 +34,15 @@ def _plan(summary):
     return None
 
 
+def _ogiltig(varde):
+    raise ValueError(f"{varde} finns inte i JSON")
+
+
 def _databasens_plan(text):
     """Planen som databasen (230/250) läser den: girigt och skiftlägeskänsligt, så att ``` inuti planen inte klipper."""
     m = _DB_BLOCK.search(text) if isinstance(text, str) else None
     try:
-        data = json.loads(m.group(1)) if m else None
+        data = json.loads(m.group(1), parse_constant=_ogiltig) if m else None
     except (ValueError, RecursionError):
         return None
     return data if isinstance(data, dict) and isinstance(data.get("delar"), list) else None
@@ -46,8 +51,9 @@ def _databasens_plan(text):
 def hel_plan(summary, svarstext):
     """Planförslaget som ska prövas. Saknar summary ett json-block men samma modellsvar har en plan som databasen kan
     läsa i texten bredvid finish_task-anropet, gäller texten (Pant 2026-12-25: "JSON-blocket står i svaret ovan" och
-    planen försvann). Finns ett block i summary gäller summary, även när det är trasigt: då ska planeraren rätta det."""
-    if isinstance(summary, str) and "```json" not in summary.lower() and _databasens_plan(svarstext) is not None:
+    planen försvann). Har summary själv en plan gäller summary, även när den är trasig eller
+    saknar staket: då ska planeraren rätta den."""
+    if isinstance(summary, str) and not _EGEN_PLAN.search(summary) and _databasens_plan(svarstext) is not None:
         return svarstext
     return summary
 
