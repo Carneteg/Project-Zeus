@@ -90,6 +90,7 @@ body[data-vy="idag"] .innehall h1{margin-bottom:32px}
 .idag-betyder:empty{display:none}
 .idag-betyder .ja{color:light-dark(#0f6655,#8fe0c8)}
 .idag-betyder .nej{color:light-dark(#8c2f38,#ffb3b3)}
+.idag-betyder .utan{color:var(--dampad);font-weight:500}
 .idag-betyder .rad{color:light-dark(#8a4f00,#f0b56b)}
 .idag-knappar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .idag-kort button{margin:0;min-height:44px;padding:0 18px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--text-2);box-shadow:none;font:500 16px/1.2 var(--font);cursor:pointer}
