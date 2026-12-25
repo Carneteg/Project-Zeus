@@ -283,8 +283,21 @@ Logga ut ligger i sidfoten.
 Idag visar besluten som kort. Ägarfrågor, produktförslag, agentens godkännanden och eskaleringar besvaras med
 Ja eller Nej på kortet, med samma spärrar som i Beslutskön. Svaret skickas efter tio sekunder och kan ångras
 till dess; lämnas sidan skickas det direkt. Inte nu fäller ihop kortet till nästa dag i den webbläsaren, och
-beslutet räknas fortfarande. Ändringar i databasen besvaras i chatten med Claude. Till höger står fel som
+beslutet räknas fortfarande. Ändringar i databasen besvaras i chatten med Claude;
+de korten har inga svarsknappar, säger det och har ändringens nummer i rubriken. Till höger står fel som
 lagas, månadens AI-kostnad och projekten. Ägaren beslutade detta 2026-12-24 (Zeus-private #26).
+
+Projekt visar varje aktivt projekt med steg, nästa steg och vem det väntar på, och pausade projekt med
+Återuppta. Projektsidan visar besluten först, sedan vad som händer nu, vad som kommer, vad som är byggt och de
+senaste händelserna. Bredvid står målet, vad Zeus aldrig får göra och månadens AI-kostnad. Där kan ägaren pausa
+projektet, skicka en ändring och skriva om målet. Den tidigare projektsidan ligger under Projektets teknik som
+Underlag, och Portföljen (`#portfolj`) nås från Projektens teknik under Under huven.
+
+Zeus (`#zeus-nu`) har ett cirkeldiagram med tre lägen: AI-modeller (när de senast användes, klara anrop och
+kostnad de senaste sju dagarna), Projekt (vilket steg de är i) och Roller (de som varit aktiva de senaste sju
+dagarna). Puls visas bara när något arbetar. Under diagrammet står det som kommer härnäst och ett fält för att
+beställa eller fråga. Skicka sänder inget förrän ägaren har valt vilket det är. Den tidigare sidan (`#cockpit`)
+heter Arbetsläget och ligger under Bygge och granskning.
 
 ## Omritning under nätväntan
 

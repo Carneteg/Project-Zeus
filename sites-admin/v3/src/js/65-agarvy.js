@@ -308,7 +308,7 @@ function agarRealtimeStoppa(){
  if(kanal){try{Promise.resolve(sb.removeChannel(kanal)).catch(()=>{});}catch{/* Ordinarie läsrytm finns kvar. */}}
 }
 function agarRealtimeAktiv(){
- return !!inloggadId&&!$('app')?.hidden&&['alla-projekt','portfolj','projektsida'].includes(aktuellRutt?.id);
+ return !!inloggadId&&!$('app')?.hidden&&['alla-projekt','portfolj','projekt','projektsida','projekt/underlag'].includes(aktuellRutt?.id);
 }
 function agarRealtimePlanera(){
  if(!agarKanal||!agarRtSmutsig||!agarRealtimeAktiv()||document.hidden||agarRtTimer!==null)return;

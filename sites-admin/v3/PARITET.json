@@ -1209,6 +1209,66 @@
    "motivering": "Ägarbeslut 2026-12-24 (Zeus-private #26), skissen Idag. Ersätter startsidan i tre delar från 2026-12-07. Felkö, drift och modeller finns under Under huven och Zeus."
   },
   {
+   "id": "enkel.projekt",
+   "funktion": "Projekt: steg, nästa steg och vem projektet väntar på, och pausade projekt med Återuppta",
+   "idag": null,
+   "ny": "#projekt",
+   "niva": "projekt",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Ägarbeslut 2026-12-24 (Zeus-private #26), skissen Projekt. Portföljens budget och import ligger kvar under Projektens teknik."
+  },
+  {
+   "id": "enkel.projektsida",
+   "funktion": "Projektsidan: steg, det som händer nu, det som kommer, det som är byggt, målet, gränserna och AI-kostnaden",
+   "idag": null,
+   "ny": "#projektsida",
+   "niva": "projekt",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Ägarbeslut 2026-12-24 (Zeus-private #26), skissen Projektsidan. Paus, ändring och nytt mål använder samma funktioner som tidigare."
+  },
+  {
+   "id": "enkel.projektunderlag",
+   "funktion": "Projektets underlag: team, projektläge, kedja, arbete och projektlogg",
+   "idag": null,
+   "ny": "#projekt/underlag",
+   "niva": "projekt",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Den tidigare projektsidan, flyttad till Projektets teknik när projektsidan byggdes om 2026-12-25."
+  },
+  {
+   "id": "enkel.zeus-diagram",
+   "funktion": "Zeus: cirkeldiagrammet med AI-modeller, Projekt och Roller, puls när något arbetar och detaljer om det valda",
+   "idag": null,
+   "ny": "#zeus-nu",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Ägarbeslut 2026-12-24 (Zeus-private #26), skissen Zeus. Den tidigare sidan med uppdrag, åtgärder och händelser ligger kvar under Bygge och granskning."
+  },
+  {
+   "id": "enkel.zeus-nasta",
+   "funktion": "Zeus: det som kommer härnäst, ur hälsans röda regler och backloggen",
+   "idag": null,
+   "ny": "#zeus-nu",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Ägarbeslut 2026-12-24 (Zeus-private #26), skissen Zeus. Hela planen ligger under Planer."
+  },
+  {
+   "id": "enkel.zeus-bestall",
+   "funktion": "Zeus: beställ eller fråga från ett enda fält",
+   "idag": null,
+   "ny": "#zeus-nu",
+   "niva": "global",
+   "skiva": 9,
+   "status": "byggd",
+   "motivering": "Ägarbeslut 2026-12-24 (Zeus-private #26), skissen Zeus. Samma vägar och kontroller som Fråga Zeus och beställningen på Hem."
+  },
+  {
    "id": "fas23.teknik",
    "funktion": "Under huven: nio områden med sök, som leder till alla tekniska vyer (ersätter Teknik)",
    "idag": null,
