@@ -1622,7 +1622,3 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   notisens `skickat_476` i `zeus_agarnotis` har fått en tid. Svarskoden i `net._http_response` räcker inte: 204 kommer också
   när inget larm väntade eller dygnets två platser är slut. 403 är fel ringnyckel, 503 att en hemlighet saknas eller att
   mottagaradressen har fel form, och 502 att mejltjänsten eller databasen svarade med fel.
-- Innan ett beslutskort om en databasändring skrivs: läs ändringens regel tillsammans med reglerna den ligger ovanpå, och
-  räkna igenom det minsta riktiga fallet. 482 fyllde ut korta ordrar till fem krav, och 415 godkänner bara när inget krav
-  är mätbortfall. Var för sig såg reglerna rimliga ut. Tillsammans kunde en order med två krav aldrig bli godkänd, och
-  kortet nämnde det inte. Självtestet hade bara ett fall med fem krav och var därför grönt.

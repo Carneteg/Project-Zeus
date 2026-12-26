@@ -6,7 +6,7 @@
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "supabase/migrations/482_qa_matning.sql, supabase/rollback/482_qa_matning.sql, supabase/migrations/vantar/482.json, tests/db/qa_matning_482.sql, docs/zeus/driftfragor/482.json, docs/zeus/overlamning/codex-qa-kvitto.md, docs/LESSONS.md",
+  "skrivomrade": "supabase/migrations/482_qa_matning.sql, supabase/rollback/482_qa_matning.sql, supabase/migrations/vantar/482.json, tests/db/qa_matning_482.sql, docs/zeus/driftfragor/482.json, docs/zeus/overlamning/codex-qa-kvitto.md",
   "klart": "G-Q Mätvärden i QA-kvitto (#1625) med mutation och återställning.",
   "beroenden": "415, 423, 452",
   "kraver_tobias": "Ja till merge. Drift kräver ett nytt drift-ja när mätvärdena finns (#1631).",
