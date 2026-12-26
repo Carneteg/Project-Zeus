@@ -1648,6 +1648,13 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   kontroll får stoppa en del ska hela dess kravlista stå i ordern, och ett prov ska jämföra listan med kontrollens egen kod. Skriv listan bara
   där kontrollen körs: ett importerat repo och Zeus eget repo har andra adresser och ska inte få projektets.
 
+## 2026-12-26: den som skriver ett låst prov måste se det provet gäller
+- Pant del 11 stoppades av tre låsta prov som var fel. Skribenten såg bara filnamnen och gissade formuleringar, och byggaren fick
+  varken ändra provet eller koden. Regel: kan mottagaren inte rätta ett fel ska den som skapade det få se underlaget och rätta
+  själv innan bygget börjar. Prova en ändrad prompt flera gånger mot det riktiga repot: första versionen såg rätt ut men blev
+  helt rätt i bara en körning av fem. Prova också med samma väg som driften: första lösningen lutade sig mot en modellklass som
+  Växeln nekar under bygget, och en tyst except dolde det. En svag modell med uträknade ledtrådar räckte (7 av 8).
+
 ## 2026-12-26: läs en regel ihop med reglerna under den
 - Innan ett beslutskort om en databasändring skrivs: läs ändringens regel tillsammans med reglerna den ligger ovanpå, och
   räkna igenom det minsta riktiga fallet. 482 fyllde ut korta ordrar till fem krav, och 415 godkänner bara när inget krav
