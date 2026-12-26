@@ -1636,3 +1636,8 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Vissa GitHub-datorer (3 av 24 i mätningen) svarar 127.0.0.2 på api.github.com: GitHubs egen vidarekoppling på datorn, med
   GitHubs riktiga certifikat. Vår adressregel nekade den lokala adressen, och byggordern stannade som om GitHub var nere.
 - Fel som kommer på 30 ms är inte ett uteblivet svar. Mät från en riktig körning innan du kallar felet tillfälligt.
+
+## 2026-12-26: varje sorts stopp behöver en egen väg vidare
+- 513 lät ägaren starta om en del efter granskarens sakfel, men inte efter publiceringskontrollen. Pants del 9 gav därför en ny
+  plan, och planeraren tappade två delar som ägaren redan hade godkänt. Gå igenom alla utfall som kan stoppa en del när en
+  sådan väg byggs, och skriv ut vilka som inte omfattas.

@@ -501,6 +501,10 @@ def main():
                 # 513 (the owner restarts a part stopped by a reviewer's factual error) requires 508 and edits 339's
                 # function, which are absent here. It is tested on an X7 production-shaped base (tests/db/omstart_513.sql).
                 continue
+            if number == 515:
+                # 515 (the owner restarts a part stopped by the publishing check) edits functions from 508 and 513, which
+                # are absent here. It is tested on an X7 production-shaped base (tests/db/omstart_k1_515.sql).
+                continue
             if number == 508:
                 # 508 (the reviewer's factual errors reach the owner after the last round) requires 339, 343, 367, 424 and
                 # 501, which are absent here. It adds one trigger and changes no existing function. It is tested on an X7
