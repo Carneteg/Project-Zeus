@@ -1665,3 +1665,12 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Ett självtest som anropar en funktion som återställningen tar bort går sönder efter återställningen. Provet får då en
   ersättare för funktionen, men ska också kontrollera att ingen återställd funktion fortfarande anropar den riktiga. Annars
   döljer ersättaren en ofullständig återställning.
+- Visar en fråga till en modell text som svaret inte får innehålla kommer modellen att citera den, även när felskälet
+  skickas med i nästa försök (kravprov, `import.meta`, tre av tre försök). Ta bort texten ur underlaget i stället för att
+  bara förbjuda den i instruktionen.
+- Räkna hela steget, inte bara det senaste felet. Kravprovens skribent (`gpt-6-luna`) fick fyra påbyggnader i frågan och
+  misslyckades ändå i 8 av 24 körningar. `gpt-6.1-sol` gav rätt prov i 7 av 7 för cirka 8 kr per del, och provet blev rött
+  i 4 av 4 när koden bröt mot kravet. Prova en starkare modell före den andra påbyggnaden.
+- Växelns nyckel byggs av uppdrag, klass, anropsnummer och körning. Byter ett steg till samma klass som ett annat steg i
+  samma körning krockar nycklarna, och det senare steget nekas. Pröva sådana byten med en falsk Växel som nekar använda
+  nycklar; prov direkt mot leverantören visar inte felet (#1820, granskningsrunda 4).

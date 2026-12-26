@@ -531,13 +531,16 @@ class Vaxel:
         self.total_sek = 0.0
         self.calls = 0
         self.modeller = set()
+        self.utan_uppdrag = False  # kravprov.Kodskribent: orderns modellval ska inte gälla anropet
 
     def body(self, request):
         self.calls += 1
-        return {'contract_version': 2, 'workspace': self.workspace, 'task_id': self.task_id,
-                'klass': self.klass, 'trace_id': f'{self.task_id}:{self.klass}:{self.calls}',
+        # Växeln nekar en nyckel som redan är använd. Byggaren kan ha samma klass, uppdrag och körning som skribenten.
+        led = f'{self.klass}-kravprov' if self.utan_uppdrag else self.klass
+        return {'contract_version': 2, 'workspace': self.workspace, 'task_id': None if self.utan_uppdrag else self.task_id,
+                'klass': self.klass, 'trace_id': f'{self.task_id}:{led}:{self.calls}',
                 'prompt_version': self.prompt_version, 'exekverare': 'zeus-cloud',
-                'idempotency_key': f'{self.task_id}:{self.klass}:{self.calls}:{os.environ.get("GITHUB_RUN_ID", "0")}',
+                'idempotency_key': f'{self.task_id}:{led}:{self.calls}:{os.environ.get("GITHUB_RUN_ID", "0")}',
                 'request': request}
 
     def create(self, *, las_familjer=None, **request):
