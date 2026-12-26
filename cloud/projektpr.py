@@ -397,8 +397,7 @@ PRIS = re.compile(r'(?<![\w.,])-?\d{1,6}(?:[   ]\d{3})*(?:,\d{1,2})?[   ]?
                   re.IGNORECASE)
 
 
-def produktionsadress(slug):
-    return f'https://zeus-{slug}.vercel.app'
+produktionsadress = pb.produktionsadress
 
 
 def vercel_lage(gh, sha, slug):

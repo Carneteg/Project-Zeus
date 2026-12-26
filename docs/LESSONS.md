@@ -1641,3 +1641,8 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - 513 lät ägaren starta om en del efter granskarens sakfel, men inte efter publiceringskontrollen. Pants del 9 gav därför en ny
   plan, och planeraren tappade två delar som ägaren redan hade godkänt. Gå igenom alla utfall som kan stoppa en del när en
   sådan väg byggs, och skriv ut vilka som inte omfattas.
+
+## 2026-12-26: skriv ut alla krav som kan stoppa en del
+- Ordern fick publiceringskontrollens mått för sidans utseende, men inte kraven på avsändare, adress och rubriker. Nästa del föll
+  därför två gånger på krav som byggaren inte kunde känna till, och byggaren gissade dessutom projektets adress. När en
+  kontroll får stoppa en del ska hela dess kravlista stå i ordern, och ett prov ska jämföra listan med kontrollens egen kod.

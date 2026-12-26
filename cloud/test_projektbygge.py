@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -104,6 +105,50 @@ class Ordern(unittest.TestCase):
             self.assertIn(f"'{namn}'", k1)
         for matt in ('r.width < 24 || r.height < 24', '<4.5', '390', '1440'):
             self.assertIn(matt, k1)
+
+    def test_ordern_sager_vad_publiceringspaketet_kraver(self):
+        # Pant del 10 (2026-12-26): två försök föll på krav som ordern inte nämnde. Byggaren gissade adressen, saknade
+        # permissions-policy och skrev avsändaren utan data-avsandare.
+        with mock.patch.dict(os.environ, {'ZEUS_AVSANDARE': 'Provfirman'}, clear=True):
+            t = pb.order_md(order(sokvagar=['om.html', 'vercel.json']))
+        bas = 'https://zeus-polymorphic.vercel.app'
+        for krav in ('`permissions-policy`', "`frame-ancestors 'none'`", '`"source": "/(.*)"`', '`data-avsandare`', '`Provfirman`',
+                     f'börjar med `{bas}/`', f'`<loc>{bas}/</loc>`', f'`<loc>{bas}/om</loc>`', '`{"kallor": []}`'):
+            self.assertIn(krav, t)
+        with mock.patch.dict(os.environ, {'ZEUS_STRATEGIER_JSON': 'inte json'}, clear=True):
+            self.assertIn('exakt avsändarens namn', pb.order_md(order()))
+        self.assertNotIn('Publiceringspaketet', pb.k1_md())
+
+    def test_publiceringspaketets_krav_ar_kontrollens_egna(self):
+        from cloud import projektpr as pp
+        namn = {n for n, _ in pb.k1_paket('polymorphic')}
+        self.assertLessEqual(set(pp.K1_SIDBUNDNA), namn)
+        kalla = (ROOT / 'scripts' / 'publiceringsgrind.py').read_text(encoding='utf-8')
+        for n in namn:
+            self.assertIn(f"'{n}'", kalla)
+        text = ' '.join(krav for _, krav in pb.k1_paket('polymorphic'))
+        for rubrik in pb.k1.RUBRIKER:
+            self.assertIn(f'`{rubrik}`', text)
+        self.assertIn('footer [data-avsandare]', kalla)
+        self.assertIs(pp.produktionsadress, pb.produktionsadress)
+
+    def test_en_sida_som_foljer_ordern_klarar_kontrollen(self):
+        bas = pb.produktionsadress('polymorphic')
+        rubriker = {'content-security-policy': "default-src 'self'; frame-ancestors 'none'", 'referrer-policy': 'no-referrer',
+                    'permissions-policy': 'camera=()', 'x-content-type-options': 'nosniff'}
+        with tempfile.TemporaryDirectory() as tmp:
+            rot = Path(tmp).resolve()
+            (rot / 'vercel.json').write_text(json.dumps({'cleanUrls': True, 'headers': [
+                {'source': '/(.*)', 'headers': [{'key': k, 'value': v} for k, v in rubriker.items()]}]}))
+            (rot / 'ikon.svg').write_text('<svg/>')
+            las = lambda url: pb.k1.byggd(rot)(url)  # noqa: E731
+            sida = {'html': '<html></html>', 'text': 'Om', 'avsandare': 'Provfirman', 'epost': False, 'integritet': True,
+                    'h1': 'Om tjänsten', 'formular': [], 'lankar': [], 'loften': [],
+                    'meta': ['T', 'B', f'{bas}/om', '/ikon.svg', 'T', f'{bas}/ikon.svg', 'B', f'{bas}/om', 'website']}
+            krav = {'avsandare': 'Provfirman', 'namn': 'Polymorphic'}
+            self.assertEqual(pb.k1.innehall(sida, krav, bas, las), set())
+            fel_adress = [m.replace('zeus-', '') for m in sida['meta']]
+            self.assertIn('canonical eller delningsbild', pb.k1.innehall({**sida, 'meta': fel_adress}, krav, bas, las))
 
     def test_order_md_klarar_projektmallens_prov(self):
         # projektmall/tests/gemensam.test.js ("ORDER.md nämner Zeus-formen Får ändras") körs i varje projektrepo
