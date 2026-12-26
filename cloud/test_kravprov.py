@@ -225,8 +225,8 @@ class Flode(unittest.TestCase):
 
         with self.assertRaisesRegex(pb.ByggFel, '^obyggbar: K1 .*prototyp/index.html'):
             start(['intakt.js'])
-        skrivningar = len(k.anrop)  # skrivningen och tre rättningar (filen finns inte och får inte skapas)
-        self.assertEqual(skrivningar, 1 + kpm.RATTNINGAR)
+        skrivningar = len(k.anrop)  # skrivningen och tre rättningar som inte ändrar något, två svar var (filen finns inte och får inte skapas)
+        self.assertEqual(skrivningar, 1 + 2 * kpm.RATTNINGAR)
         self.assertIn('intakt.js', k.anrop[0]['messages'][0]['content'])
         # Låst prov från förra omgången. En tillåten ny fil får vara röd före bygget.
         self.assertFalse(start(['prototyp/*.html']).fore['K1'])
@@ -383,6 +383,39 @@ class Flode(unittest.TestCase):
         block = "test('a', () => { const s = las('api/db.js'); assert.ok(s.includes('const ROT')); });"
         self.assertEqual(kpm.ledtradar(block, block, kod, list(kod)), [])
 
+    def test_felstavat_namn_pa_delens_fil_rattas(self):
+        # Prov mot Pant del 11 (2026-12-26): 'heltel.test.js' för helhet.test.js stoppade fyra av åtta körningar.
+        egna, repo = ['tests/helhet.test.js', 'docs/P.md', 'app/**'], ['tests/regler.test.js', 'api/helhel.js']
+        def r(t, filer=repo):
+            return kpm.ratta_filnamn(t, filer, egna)
+        self.assertEqual(r("las('tests/heltel.test.js')"), "las('tests/helhet.test.js')")
+        self.assertEqual(r("las(`./tests/heltelhet.test.js`)"), "las(`./tests/helhet.test.js`)")
+        self.assertEqual(r("join(rot, 'tests', 'heltel.test.js')"), "join(rot, 'tests', 'helhet.test.js')")
+        for t in ("las('tests/regler.test.js')", "las('api/helhel.js')", "las('tests/saknas.test.js')",
+                  "las('lib/heltel.test.js')", "las('tests/heltel.js')", "x.includes('heltel')", None):
+            self.assertEqual(r(t), t)
+        t = "las('tests/heltel.test.js')"  # kapad fillista: namnet kan finnas
+        self.assertEqual(r(t, [f'f{i}.js' for i in range(kpm.MAX_REPOFILER)]), t)
+
+    def test_skrivet_prov_med_felstavat_namn_sparas_rattat(self):
+        self.fast(('skriva', LAS.replace("'index.html'", "'nyttt.md'")))
+        self.assertIn("'nytt.md'", (self.wt / fil_('K1')).read_text(encoding='utf-8'))
+
+    def test_ledtrad_nar_provet_tar_bort_det_som_star_i_filen(self):
+        prov = ("test('a', () => {\n  const h = las('a.html').replace(/<[^>]*>/g, ' ');\n"
+                "  assert.ok(h.includes('id=\"villkor\"'));\n});")
+        out = ("not ok 1 - a\n  ---\n  location: '/w/K1.krav.mjs:2:1'\n  error: |-\n    Falsy:\n    \n"
+               "      assert.ok(h.includes('id=\"villkor\"'))\n    import.meta.url\n  ...\n")
+        fel, _ = kpm.ratta_fel(prov, out, ['nytt.md'], {'a.html': '<p id="villkor">x</p>'}, ['a.html'], lambda t: False)
+        self.assertEqual(len(fel), 1)
+        self.assertIn('ändrar troligen texten före', fel[0]['ledtrådar'][0])
+        self.assertNotIn('import.meta', fel[0]['fel'])
+
+    def test_slingans_ledtrad_visar_inte_rad_som_inte_far_citeras(self):
+        block = "test('a', () => { const s = las('a.js'); for (const t of ['netto']) assert.ok(s.includes(`${t}:`)); });"
+        kod = {'a.js': "export const A = 'netto';\nconst B = 'netto';"}
+        self.assertIn("netto står så här i a.js: const B = 'netto';", kpm.ledtradar(block, block, kod, ['a.js']))
+
     def test_koden_i_fragan_saknar_rader_som_inte_far_citeras(self):
         (self.wt / 'db.js').write_text("const A = import.meta.url;\nconst B = 2;\n", encoding='utf-8')
         self.fast(('skriva', LAS))
@@ -390,7 +423,7 @@ class Flode(unittest.TestCase):
 
     def test_rott_prov_mot_fast_kod_rattas_i_en_klass_vaxeln_slapper_fram(self):
         fel = LAS.replace('/tre badplatser/', '/fyra badplatser/')
-        kr = self.fast(('skriva', fel), ('skriva', fel), ('skriva', LAS))
+        kr = self.fast(('skriva', fel), ('skriva', fel.replace('fyra', 'fem')), ('skriva', LAS))
         self.assertEqual((kr.fore, kr.kostnad_sek, kr.rattade), ({'K1': True}, 1.5, ['K1', 'K1']))
         # Växelns tak för klassen skriva är 32 000; granska nekas under bygget (373/430) och har taket 4 000.
         self.assertEqual({(a[0], a[2]) for a in self.anrop}, {('skriva', 16000)})
@@ -399,9 +432,23 @@ class Flode(unittest.TestCase):
         self.assertIn(LAS, (self.wt / fil_('K1')).read_text(encoding='utf-8'))
         self.assertEqual(kr.kontrollera([('A', '100644', fil_('K1'))])['efter'], {'K1': True})
 
+    def test_oforandrad_rattning_skickas_tillbaka_en_gang(self):
+        # Prov mot Pant del 11: skribenten lämnade tillbaka samma prov i tre av fyra svar.
+        fel = LAS.replace('/tre badplatser/', '/fyra badplatser/')
+        kr = self.fast(('skriva', fel), ('skriva', fel), ('skriva', LAS))
+        self.assertEqual((kr.fore, kr.rattade), ({'K1': True}, ['K1']))
+        self.assertIn('Dessa kontroller är röda', self.anrop[1][1])
+        self.assertNotIn('provet är oförändrat', self.anrop[1][1])
+        self.assertIn('provet är oförändrat', self.anrop[2][1])
+
+    def test_prov_med_syntaxfel_skrivs_om_fran_borjan(self):
+        kr = self.fast(('skriva', LAS.rstrip()[:-3]), ('skriva', LAS))
+        self.assertEqual((kr.fore, kr.rattade), ({'K1': True}, ['K1']))
+        self.assertNotIn('Proven är röda', self.anrop[1][1])
+
     def test_ogiltig_rattning_behaller_provet_och_kravet_stoppar(self):
         fel = LAS.replace('/tre badplatser/', '/fyra badplatser/')
-        kr = self.fast(('skriva', fel), *[('skriva', 'kort')] * kpm.RATTNINGAR)
+        kr = self.fast(('skriva', fel), *[('skriva', 'kort')] * 2 * kpm.RATTNINGAR)
         self.assertEqual(kr.fore, {'K1': False})
         self.assertIn(fel, (self.wt / fil_('K1')).read_text(encoding='utf-8'))
         with self.assertRaises(pb.ByggFel):
@@ -464,7 +511,7 @@ class Flode(unittest.TestCase):
             with self.subTest(efter):
                 self.tearDown()
                 self.setUp()
-                self.assertEqual(self.fast(('skriva', fore), *[('skriva', efter)] * kpm.RATTNINGAR).rattade, [])
+                self.assertEqual(self.fast(('skriva', fore), *[('skriva', efter)] * 2 * kpm.RATTNINGAR).rattade, [])
         self.tearDown()
         self.setUp()
         self.assertEqual(self.fast(('skriva', fore), ('skriva', huvud + k + eget)).rattade, ['K1'])
