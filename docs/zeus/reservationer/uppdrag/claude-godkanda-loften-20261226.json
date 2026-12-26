@@ -8,9 +8,9 @@
   "status": "pågår",
   "skrivomrade": "scripts/publiceringsgrind.py, scripts/godkanda_loften.json, scripts/provkor_plan.py, cloud/projektpr.py, cloud/projektbygge.py, cloud/test_k1_del2.py, docs/zeus/overlamning/k1-projektmall.md, docs/LESSONS.md",
   "klart": "Mergad av Tobias efter fristående GODKÄNN på exakt head och grön CI.",
-  "beroenden": "#1823 inlagd.",
+  "beroenden": "#1823 inlagd (d1fc76ab).",
   "kraver_tobias": "Merge. Den är godkännandet av raderna.",
   "gren": "claude/project-thread-kuy9b9",
-  "pr": null,
+  "pr": 1824,
   "lage": "Byggd och provad mot Pants kod och publika sida."
 }
