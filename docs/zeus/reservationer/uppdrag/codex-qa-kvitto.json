@@ -10,7 +10,7 @@
   "klart": "G-Q Mätvärden i QA-kvitto (#1625) med mutation och återställning.",
   "beroenden": "415, 423, 452",
   "kraver_tobias": "Ja, drift-ja",
-  "lage": "Lokalt prov, ingen drift.",
+  "lage": "Finns på main (ärende #1625), ingen drift. Filerna är övertagna av Claude som reserv 2026-12-26 (claude-qa-matning-ratt-20261226, #1809).",
   "gren": "codex/qa-kvitto",
   "pr": null
 }

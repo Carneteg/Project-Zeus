@@ -21,7 +21,7 @@ Panelens qa_coverage visar delbelägg och vad som återstår. Arkivrapporten lig
 ## Före drift
 
 Driftsätt inte 482 förrän [#1631](https://github.com/Carneteg/Project-Zeus/issues/1631)
-har en plan. Ärendet omfattar ordermallens QA-suffix och webbläsarprovets mätvärden för K1–K5.
+har en plan. Ärendet omfattar ordermallens QA-suffix och webbläsarprovets mätvärden för orderns krav.
 Utan dem kan verkliga leveranser bara redovisa mätbortfall med orsak.
 Tobias Ja i Kommandobryggan 2026-12-26 gällde den tidigare versionen och följer inte med till den här. En ny fråga
 ställs först när mätvärdena finns.
