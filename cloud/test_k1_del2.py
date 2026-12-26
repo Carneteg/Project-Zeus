@@ -234,11 +234,12 @@ class NyaFel(unittest.TestCase):
             with self.subTest(text=text, slug=slug):
                 self.assertEqual(fel(text, slug), {'strategi pengar'})
         self.assertEqual(fel(rad, amne='data'), {'strategi data'})  # godkänd bara under sitt eget ämne
-        for trasig in ({'x': {'pengar': [rad]}}, {'x': {'annat': []}}, {'x': {'pengar': 'a' * 64}}):
+        for trasig in ({'x': {'pengar': [rad]}}, {'x': {'annat': []}}, {'x': {'pengar': 'a' * 64}},
+                       {'x': {'pengar': [7]}}, {'x': [k1.lofteskvitto(rad)]}):
             with self.subTest(trasig), self.assertRaises(ValueError):
                 fel(rad, innehall=trasig)
         for slug in json.loads(k1.GODKANDA_LOFTEN.read_text(encoding='utf-8')):
-            self.assertTrue(k1.godkanda_loften(slug))
+            self.assertIsInstance(k1.godkanda_loften(slug), dict)
 
     def test_byggaren_far_veta_att_prisraderna_ar_godkanda(self):
         from cloud import projektbygge as pb

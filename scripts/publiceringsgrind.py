@@ -179,7 +179,7 @@ def innehall(sida, krav, bas, las, kallor=()):
     def godkand(amne, rad):
         # Prisraden för ett erbjudande som Zeus eget verktyg har sparat behöver inte stå i ägarens löfteslista.
         return rad in krav.get('loften', {}).get(amne, []) or (
-            lofteskvitto(rad) in krav.get('godkanda_loften', {}).get(amne, [])) or (
+            lofteskvitto(rad) in (krav.get('godkanda_loften') or {}).get(amne, [])) or (
             amne == 'pengar' and eget_pris(rad, krav.get('egna_priser', [])))
     for amne, monster in (('pengar',r'\b(?:gratis|kostnadsfri|sparar|tjänar|\d+\s*(?:kr|sek|kronor))\b'),
                            ('geografi',r'\b(?:hela Sverige|rikstäckande|i hela landet|världen över)\b'),
@@ -403,8 +403,9 @@ def godkanda_loften(slug):
     """Rader som ägaren har godkänt genom att merga PR:en som lägger in dem. Repot är publikt, så filen bär bara
     radens sha256. Ändras ett enda tecken i raden på sidan gäller godkännandet inte längre."""
     amnen = json.loads(GODKANDA_LOFTEN.read_text(encoding='utf-8')).get(slug, {})
-    if not all(amne in LOFTESAMNEN and isinstance(rader, list) and all(re.fullmatch('[0-9a-f]{64}', str(x)) for x in rader)
-               for amne, rader in amnen.items()):
+    if not isinstance(amnen, dict) or not all(
+            amne in LOFTESAMNEN and isinstance(rader, list)
+            and all(isinstance(x, str) and re.fullmatch('[0-9a-f]{64}', x) for x in rader) for amne, rader in amnen.items()):
         raise ValueError('scripts/godkanda_loften.json har en ogiltig post för ' + slug)
     return amnen
 
