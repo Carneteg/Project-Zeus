@@ -1586,3 +1586,18 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - "Försök med en annan modell" hjälper bara om det finns en annan godkänd familj. Kontrollera det i policyn, inte i koden.
 - Granskaren läser hela styrkontraktet. Regler som inte gäller före merge (produktionskontroll, antal försök) måste sägas i
   granskningens instruktion, annars flaggar den på dem.
+
+### 2026-12-25: förenklad Kommandobrygga v3 (#1780–#1785, #1791, #1792)
+- `main` kräver att grenen är i fas (strict=true, läst 2026-12-25; raden om strict=false i CLAUDE.md är inaktuell). En merge
+  gör andras pågående databasprov ogiltiga, så fråga dem först. Ta in main, granska skillnaden på nytt och kör proven igen.
+- Staplade PR:er kan mergas in i sina basgrenar av misstag (#1792 hamnade i #1785, inte i main). Håll dem som utkast tills
+  basen är main. Markera klar för granskning före pushen, annars går det inte att merga när proven är gröna.
+- Efter en squash av föregående steg: `git merge -s ours origin/main` bara när main och steggrenen har samma träd.
+- Lös en granskares trådar när de är besvarade, före merge. Annars larmar vakten om blockerande fynd (#1783, #1785).
+- Fråga aldrig ägaren om en databasändring som inte går att installera. 486 låser en gammal md5 och hade gett ett ja utan
+  verkan. Pröva mot driften innan frågan ställs.
+- En etikett som ser ut som en knapp blir tryckt på. Visa riktiga knappar, eller en mening om varför det inte finns några.
+- Uppdatera sidan utan att störa: byt inte ut ett kort medan någon skriver, behåll fokus och rullning, och visa inte ett
+  sparat svar som väntande. Ett sparat formulärutkast behöver frågans version i sin nyckel.
+- Kontrollera om databasen redan har en väg innan en ny migration planeras. Steg 7 klarade sig med `zeus_agarbeslut`.
+- Provfiler i `tests/*.py` ska gå att läsa som cp1252. Skriv typografiska citattecken som `\u201d`.
