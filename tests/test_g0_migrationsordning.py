@@ -37,7 +37,7 @@ class G0Ordning(unittest.TestCase):
         sena = sena_migrationer()
         self.assertEqual(fel_i_ordning(sena), [])
         self.assertEqual(sena, ["460", "461", "462", "463", "464", "466", "469", "470", "481", "485", "486", "489", "493", "494", "495",
-                                "496", "497", "498", "499", "500", "501", "505", "506", "507", "508", "510", "511", "512"])
+                                "496", "497", "498", "499", "500", "501", "505", "506", "507", "508", "510", "511", "512", "513"])
 
     def test_510_kraver_456_och_466_i_klonen(self):
         sena = sena_migrationer()

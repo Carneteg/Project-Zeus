@@ -327,6 +327,9 @@ def oppna(org, slug, app_id, key_pem, *, request=bounded_request, token_fn=None,
                                                      repositories=[slug])
     try:
         token = token_fn()
+    except github_app.GitHubSvaradeInte:
+        # Ingen har nekat något, så ägaren ska inte få frågan om att installera appen.
+        raise RepoLasFel('natverk', 'GitHub svarade inte') from None
     except github_app.AppTokenError as e:
         kod = str(e)
         if kod in ('app_id', 'key', 'signature'):
