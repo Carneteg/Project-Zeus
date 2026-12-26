@@ -1,0 +1,19 @@
+{
+  "pr": null,
+  "id": "codex-ideko-52-m3",
+  "vad": "Idékö 52 M3 (#1540), använd bekräftade tekniska råd i planeringen.",
+  "kedjesteg": "K4 (säkerhet, återbruk av bygglärdomar)",
+  "byggare": "codex",
+  "granskare": "Fristående OpenAI-underagent på exakt head; granskaren mergar enligt kanon",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/516_planeringsrad.sql, supabase/rollback/516_planeringsrad.sql, supabase/migrations/vantar/516.json, tests/db/planeringsrad_516.sql, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, tests/test_migration_516.py, docs/zeus/reservationer/migrationer/516.json, docs/zeus/reservationer/uppdrag/codex-ideko-52-m3.json, docs/zeus/overlamning/codex-ideko-52-m3.md",
+  "klart": "Verifierad relevans och isolering genom planeringsmålet, exakt återställning, oberoende granskning och driftkvitto.",
+  "beroenden": [
+    "456",
+    "510"
+  ],
+  "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
+  "lage": "Lokalt bygge från c248d7a1, gemensam provtur efter #1746. Ingen drift.",
+  "gren": "codex/ideko-52-m3-516"
+}

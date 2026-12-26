@@ -134,6 +134,8 @@ EFTER["508"] = "506"
 EFTER["513"] = "508"
 # 515 byter funktioner från 508 och 513. Den kräver inte 514.
 EFTER["515"] = "513"
+# 510 följer 506 i den ordnade basen. 516 behöver båda.
+EFTER["516"] = "510"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 

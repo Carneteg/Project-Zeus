@@ -415,6 +415,9 @@ def main():
                 # The planning chain (425-427 and 440) is absent here. 456 does not touch the legacy readers.
                 # Exercise project isolation on the complete planning base in tests/db/rolltexter_452.sh.
                 continue
+            if number == 516:
+                # The planning checks from 506 and the bank from 510 are absent here. Covered by X7.
+                continue
             if number == 510:
                 # Requires 456; its dedicated PG16 tests run after 456 in rolltexter_452.sh.
                 continue

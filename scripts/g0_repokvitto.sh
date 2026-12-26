@@ -93,7 +93,7 @@ fi
 # 497 kräver 464:s självtest. 496–501, 505–508, 511–513, 515 följer därför med i nummerordning.
 # 510 kräver både 456:s projektlärdomar och 466:s testklassning.
 # Samma lista styr flytten och installationen.
-for nr in 460 461 462 463 464 466 469 470 481 485 486 489 493 494 495 496 497 498 499 500 501 505 506 507 508 510 511 512 513 515; do
+for nr in 460 461 462 463 464 466 469 470 481 485 486 489 493 494 495 496 497 498 499 500 501 505 506 507 508 510 511 512 513 515 516; do
     mv -- "$PROVTMP/repo/supabase/migrations/${nr}_"*.sql "$PROVTMP/repo/tests/db/g0_orderkvitto_${nr}.sql"
     echo "$nr"
 done > "$PROVTMP/repo/tests/db/g0_orderkvitto_ordning.txt"
