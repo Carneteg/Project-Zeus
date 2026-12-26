@@ -7,6 +7,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -335,6 +336,20 @@ class Provet(unittest.TestCase):
         self.assertEqual(m[0]['content'], 'krav')
         self.assertLess(len(m[5]['content'][0]['content']), 400)
         self.assertEqual(len(m[-1]['content'][0]['content']), 5000)
+
+
+class Barnprocessen(unittest.TestCase):
+    def test_barn_som_inte_startar_lamnas_inte_kvar(self):
+        startade = []
+        riktig = pvm.subprocess.Popen
+
+        def popen(*a, **kw):
+            startade.append(riktig([sys.executable, '-c', 'import time; print("inte json", flush=True); time.sleep(60)'],
+                                   **kw))
+            return startade[-1]
+        with mock.patch.object(pvm.subprocess, 'Popen', popen), self.assertRaises(pvm.WebblasarFel):
+            pvm.Webblasare(URL, '/chrome')
+        self.assertIsNotNone(startade[0].poll())
 
 
 SIDA = """<!doctype html><meta charset="utf-8"><title>Boka</title><label for="n">Namn</label><input id="n">

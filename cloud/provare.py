@@ -363,7 +363,11 @@ class Webblasare:
                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True,
                                    env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': '/tmp'})
         self._rest = b''
-        self._skicka(start)
+        try:
+            self._skicka(start)
+        except Exception:  # den som anropade fick aldrig något objekt att stänga
+            self.stang()
+            raise
 
     def starta_om(self):
         self.stang()

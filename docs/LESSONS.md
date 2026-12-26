@@ -1635,3 +1635,6 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - 481:s startgrind stoppar även rättningsordrar i databasprov med påhittade projekt. Stäng av triggern i provets transaktion.
 - Playwrights `route()` ser bara den första adressen. En 303 till en annan värd gick igenom spärren tills Chromes egen Fetch
   (CDP) användes. Prova alltid omdirigeringar, inte bara direkta länkar (granskningen av #1807).
+- Ett prov som är rött även på main lokalt är inte därmed harmlöst. `test_nightly_isolation` kräver Docker och kan därför
+  aldrig bli grönt i molnmiljön, men på GitHub visade det ett verkligt fel: en ny migration vars krav saknas i provets gamla
+  bas ska listas med skäl i `docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py`.
