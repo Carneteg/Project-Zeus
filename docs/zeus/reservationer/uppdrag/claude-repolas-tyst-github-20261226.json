@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "cloud/repo_las.py, cloud/test_repo_las.py, docs/LESSONS.md",
   "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI.",
   "beroenden": "Inga.",
   "kraver_tobias": "Nej.",
   "gren": "claude/project-thread-kuy9b9",
   "pr": 1803,
-  "lage": "Byggd och testad lokalt 2026-12-26."
+  "lage": "Mergad 2026-12-26 i #1803."
 }
