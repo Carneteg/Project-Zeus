@@ -1,8 +1,6 @@
-// Fas 2+3 (Tobias 2026-12-07, "starta fas 2+3"; uppdraget "Förenkla och laga ägarvyn i sites-admin"): en startsida i
-// tre delar (Beslut, Projekt, Hälsa), en meny med exakt fyra val (Idag, Projekt, Ekonomi, Teknik), ett projekt med
-// flikarna Översikt och Teknik, Vakter, Bygge och moln och Granskning och PR ihopslagna under Teknik, ingen
-// "Behöver dig i X", och "ta inte bort någon funktion eller data, bara synligheten": varje tidigare rutt nås fortfarande
-// (IDAG_NAS i 66-idag.js, prövad mot den ritade menyn, Teknik och projektets Teknik). Talen är källans (zeus_agarlage).
+// Idag, toppmenyn, Under huven och att varje vy nås (Tobias 2026-12-24, som ersätter fas 2+3:s menyer 2026-12-07):
+// tre val (Idag, Projekt, Zeus), nio områden med sök under Under huven, och varje rutt nås där IDAG_NAS i 66-idag.js
+// säger, prövat mot det som ritas. Talen är källans (zeus_agarlage).
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const agarlage = require('./fixtur-agarlage.cjs');
 const html = fs.readFileSync(path.join(__dirname, 'v3/index.html'), 'utf8');
@@ -74,7 +72,7 @@ function setup(data, klocka = null) {
     clearTimeout: klocka ? (id) => { if (klocka.timrar[id - 1]) klocka.timrar[id - 1].kvar = false; } : () => {}, requestAnimationFrame() {}, confirm: () => false, fetch: async () => ({ ok: true, json: async () => ({ version: 'prov', rader: [] }) }),
     URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, NaN, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + `;this.api={RUTTER,NAS:IDAG_NAS,href:ruttHref,valj:p=>{valtProjekt=p;},idag:vyIdag,teknik:vyTeknik,projektTeknik:vyProjektTeknik,ofKropp,ofMeta:ofOmradeMeta,parse:tolkaHash,meny:ritaMeny,rutt:RUTT,omrade:menyOmrade,vantar:vyVantar,menyAntal:vantarAntalHtml,satBeslut:satBeslutAntal,drift:vyZeusDrift,karta:vyKarta,
+  vm.runInContext(kod + `;this.api={RUTTER,GOMDA,NAS:IDAG_NAS,href:ruttHref,valj:p=>{valtProjekt=p;},idag:vyIdag,projekt:vyProjekt,huven:vyUnderHuven,UH:[...UH_OMRADEN],uhLista:uhListaHtml,tillbaka:tillbakaHtml,projektTeknik:vyProjektTeknik,ofKropp,ofMeta:ofOmradeMeta,parse:tolkaHash,meny:ritaMeny,rutt:RUTT,omrade:menyOmrade,vantar:vyVantar,menyAntal:vantarAntalHtml,satBeslut:satBeslutAntal,drift:vyZeusDrift,karta:vyKarta,
     cockpit:vyCockpit,idag:vyIdag,ckData:()=>ckData,fkHem:fkHemSammanfattning,omradeKort:(id,bas)=>ofKortFor(id,ofOmradeMeta(id),bas),omradeMatt:(id,bas)=>ofMattFor(id,ofOmradeMeta(id),bas),
     lasAgarlage,AL,cellBudgetText,prStegText,satRutt:r=>{aktuellRutt=r;}};`, ctx);
   return { api: ctx.api, nod, rpc, from: fromAnrop };
@@ -89,45 +87,66 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   const { api, nod } = s;
   await api.lasAgarlage({ tvinga: true });
 
-  // 1. Roten öppnar Idag. Arbetsytan steg 3 (Tobias 2026-12-14, mockupen): Beslut och Händer nu överst, modellerna med
-  // puls (med Pågår nu och Kostnad i dag bredvid, Tobias 2026-12-19 "likt PandaOS"), projekten och Zeus hälsa sist.
-  // Inga andra delar.
+  // 1. Roten öppnar Idag. Skissen Idag (Tobias 2026-12-24): rubriken bär antalet, besluten till vänster, och till höger
+  // felen som lagas, månadens AI-kostnad och projekten. Inget annat. Korten prövas i tests/test_forenklad_brygga.py.
   assert.equal(api.parse('').rutt.id, 'idag');
   api.satRutt(api.rutt.idag); await api.idag();
   const idag = nbsp(nod('vy').innerHTML);
-  const delar = [...idag.matchAll(/<section class="kort idag-del(?: ay-sidokort)?" id="(\w+)"[^>]*>(?:<div class="ay-karta-huvud">)?<h2[^>]*>([^<]+)<\/h2>/g)].map((m) => m[2]);
-  assert.deepEqual(delar, ['Beslut', 'Händer nu', 'Modellerna just nu', 'Pågår nu', 'Kostnad i dag', 'Projekt', 'Zeus'], 'startsidans delar i mockupens ordning: ' + delar);
-  assert.equal((idag.match(/<section /g) || []).length - (idag.match(/<section class="kort idag-del(?: ay-sidokort)?"/g) || []).length, 0, 'inga andra delar på startsidan');
-  assert(idag.includes('<span class="num">5</span> beslut väntar på dig'), 'Beslut: källans antal');
-  assert(idag.includes('href="#projektsida/' + P + '"') && idag.includes('Station 5 av 5 · Mål · Fas Validering (1)') && idag.includes('Motsägelse i data'), 'Projekt: station, fas och motsägelse ur källan');
-  assert(idag.includes('<b>Felkön</b> <span class="num">90</span>') && idag.includes('vilar eller okänd puls') && !/1 jan/.test(idag), 'Hälsa: felkön och pulsen ur källan');
-  assert(idag.includes('väntar på dig: 2'), 'Projekt: projektets antal väntande ur källan (2)');
-  assert(/<b>Röda regler i hälsan<\/b> <span class="num">1<\/span> av 1: Nattpasset är rött|<b>Röda regler i hälsan<\/b> <span class="num">1<\/span> av 1/.test(idag), 'Hälsa: röda regler ur källan (1)');
+  const delar = [...idag.matchAll(/<section class="idag-lage[^"]*" id="\w+"><h2>([^<]+)<\/h2>/g)].map((m) => m[1].replace(/ i [a-z]+$/, ''));
+  assert.deepEqual(delar, ['Fel som lagas utan dig', 'AI-kostnad', 'Projekt'], 'högerspaltens delar i skissens ordning: ' + delar);
+  assert.equal((idag.match(/<section /g) || []).length, 4, 'inga andra delar på startsidan');
+  assert.equal(nod('vyRubrik').textContent, '5 beslut väntar på dig', 'rubriken: källans antal');
+  assert(idag.includes('href="#projektsida/' + P + '"') && idag.includes('Zeus arbetar: x') && idag.includes('Uppgifterna om läget går inte ihop.'), 'Projekt: läge, nästa steg och motsägelse ur källan');
+  assert(/<b>[^<]+<\/b><br>Claude ansvarar\./.test(idag), 'ett fel ur hälsans röda regler');
   assert(!idag.includes('Behöver dig i'), 'ingen "Behöver dig i" på startsidan');
 
-  // 2. Menyn har exakt sex val (Zeus live sedan 2026-12-18, Agenter sedan 2026-12-19), och varje rutt hör till ett av dem.
+  // 2. Toppmenyn har exakt tre val, och varje rutt hör till ett av dem eller till Under huven (Tobias 2026-12-24).
   api.meny(api.rutt.idag);
-  const meny = nod('meny').innerHTML;
-  const primar = links(meny.slice(meny.indexOf('class="meny-primar"')));
-  assert.deepEqual(primar, ['#idag', '#cockpit', '#agenter', '#portfolj', '#ekonomi', '#teknik'], 'menyn har exakt sex val: ' + primar);
-  assert.deepEqual([...meny.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ['Idag', 'Zeus live', 'Agenter', 'Projekt', 'Ekonomi', 'Teknik']);
+  const meny = nod('meny').innerHTML, primar = links(meny);
+  assert.deepEqual(primar, ['#idag', '#projekt', '#zeus-nu'], 'menyn har exakt tre val: ' + primar);
+  assert.deepEqual([...meny.matchAll(/<a [^>]*>([^<]+?) ?</g)].map((m) => m[1]), ['Idag', 'Projekt', 'Zeus']);
   assert(meny.includes('id="vantarAntal"'), 'Idag bär antalet beslut');
-  for (const r of api.RUTTER) assert(['idag', 'agenter', 'portfolj', 'ekonomi', 'teknik'].includes(api.omrade(r)), r.id + ' hör till Idag, Agenter, Projekt, Ekonomi eller Teknik');
-  api.meny(api.rutt.cockpit);
-  assert(/meny-val violett aktiv-grupp" href="#cockpit" aria-current="page"/.test(nod('meny').innerHTML), 'Zeus live är markerad på #cockpit');
-  assert(!/aktiv-grupp" href="#teknik"/.test(nod('meny').innerHTML), 'Teknik är inte markerad på #cockpit');
-  assert(links(nod('sekunderMeny').innerHTML).includes('#zeus/installningar'), 'Zeus live behåller Teknikens undermeny');
+  for (const r of api.RUTTER) assert(['idag', 'projekt', 'zeus-nu', 'under-huven'].includes(api.omrade(r)), r.id + ' hör till ett område');
+  api.meny(api.rutt['zeus-nu']);
+  assert(/href="#zeus-nu" aria-current="page"/.test(nod('meny').innerHTML), 'Zeus är markerad på #zeus-nu');
+  api.meny(api.rutt.zeus);
+  assert(!nod('meny').innerHTML.includes('aria-current') && nod('underHuven').attrs['aria-current'] === 'true', 'en teknisk vy markerar bara Under huven');
 
   // 3. Varje tidigare rutt och funktion nås: listan IDAG_NAS täcker alla rutter, och varje påstående prövas mot det som ritas.
   const pid = P;
   assert.deepEqual(Object.keys(api.NAS).sort(), api.RUTTER.map((r) => r.id).sort(), 'IDAG_NAS listar exakt alla rutter');
-  api.satRutt(api.rutt.teknik); await api.teknik();
-  const teknik = nod('vy').innerHTML;
-  const syns = { meny: new Set(primar), 'undermeny:idag': new Set(), 'undermeny:teknik': new Set(), portfolj: new Set(), 'projekt:oversikt': new Set(), 'projekt:teknik': new Set() };
-  for (const [omr, rutt] of [['undermeny:idag', 'vantar'], ['undermeny:teknik', 'zeus']]) { api.meny(api.rutt[rutt]); for (const h of links(nod('sekunderMeny').innerHTML)) syns[omr].add(h); }
-  for (const h of links(teknik)) syns['undermeny:teknik'].add(h);
-  api.valj(null); api.meny(api.rutt.portfolj); for (const h of links(nod('sekunderMeny').innerHTML)) syns.portfolj.add(h);
+  const syns = { meny: new Set([...primar, ...links(html.slice(html.indexOf('<header class="topp">'), html.indexOf('</header>')))]), idag: new Set(links(idag)),
+    sidfot: new Set(links(html.slice(html.indexOf('<footer class="sidfot">'), html.indexOf('</footer>')))), projekt: new Set(), 'projekt:oversikt': new Set(), 'projekt:teknik': new Set() };
+  api.satRutt(api.rutt['under-huven']); await api.huven();
+  const huven = nod('vy').innerHTML;
+  // Skissens nio områden, i skissens ordning.
+  assert.deepEqual([...huven.matchAll(/class="uh-rad"[^>]*><b>([^<]+)</g)].map((m) => m[1]),
+    ['Drift', 'Prov och vakter', 'Bygge och granskning', 'Planer', 'Modeller och nycklar', 'Kostnader', 'Projektens teknik', 'Inställningar', 'Arkiv']);
+  for (const o of api.UH) {
+    const href = o.vyer.length === 1 && !o.projekt ? '#' + o.vyer[0] : '#under-huven/' + o.id;
+    assert(links(huven).includes(href), o.namn + ' leder till ' + href);
+    syns['huven:' + o.id] = new Set([href]);
+    if (!href.startsWith('#under-huven/')) continue;
+    const t = api.parse(href); assert.equal(t.detalj.id, o.id);
+    await api.huven(t.detalj); for (const h of links(nod('vy').innerHTML)) syns['huven:' + o.id].add(h);
+  }
+  assert(syns['huven:projekt'].has('#projekt/' + P + '/teknik'), 'Projektens teknik leder till projektets tekniska sida');
+  assert.equal(api.parse('#under-huven/finns-inte').detalj, undefined, 'ett okänt område visar hela listan');
+  // Vägen tillbaka.
+  assert.equal(api.tillbaka(api.rutt.idag), ''); assert.equal(api.tillbaka(api.rutt['zeus-nu']), ''); assert.equal(api.tillbaka(api.rutt['under-huven']), '');
+  assert.deepEqual(links(api.tillbaka(api.rutt.zeus)), ['#under-huven']);
+  assert.deepEqual(links(api.tillbaka(api.rutt['bygge-moln'])), ['#under-huven', '#under-huven/bygge']);
+  // Sökningen: områden, funktioner och inställningar. Ingen träff säger det.
+  assert(api.uhLista('nyckel').includes('Modeller och nycklar') && !api.uhLista('nyckel').includes('>Arkiv<'), 'nyckel hittar Modeller och nycklar');
+  assert(api.uhLista('nyckelrotation').includes('>Inställningar<') && /Nyckelrotation/.test(api.uhLista('nyckelrotation')), 'en inställning hittas med sitt namn');
+  assert(api.uhLista('TAK').includes('>Kostnader<'), 'versaler spelar ingen roll');
+  assert(api.uhLista('zzzz').includes('Ingen träff. Prova ett annat ord') && !api.uhLista('<b>x').includes('<b>x'), 'ingen träff sägs');
+  api.valj(null); api.satRutt(api.rutt.projekt); await api.projekt();
+  for (const h of links(nod('vy').innerHTML)) syns.projekt.add(h);
+  assert.deepEqual(links(api.tillbaka(api.rutt.projektsida)), ['#projekt']); assert.deepEqual(links(api.tillbaka(api.rutt.ideer)), ['#projekt']);
   api.valj(pid); api.meny(api.rutt.projektsida);
+  assert(!nod('sekunderMeny').innerHTML.includes('projekt-flik'), 'projektsidan är en sida utan flikar');
+  api.meny(api.rutt['projekt/teknik']);
   const flikar = nod('sekunderMeny').innerHTML;
   assert.deepEqual([...flikar.matchAll(/class="niva-projekt projekt-flik"[^>]*>([^<]+)</g)].map((m) => m[1]), ['Översikt', 'Teknik'], 'ett projekt har flikarna Översikt och Teknik');
   for (const h of links(flikar)) syns['projekt:oversikt'].add(h);
@@ -138,7 +157,16 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   for (const h of links(nod('vy').innerHTML)) syns['projekt:teknik'].add(h);
   const saknas = [];
   for (const r of api.RUTTER) {
-    const href = api.href(r, pid), dar = api.NAS[r.id];
+    const href = api.href(r, pid), dar = api.NAS[r.id], gomd = api.GOMDA[r.id];
+    // Gömda vyer (Tobias 2026-12-24): ingen länk leder dit, den gamla adressen öppnar den nya platsen och #gammal/ den gamla.
+    assert.equal(dar === 'gomd', !!gomd, r.id + ' är gömd i både IDAG_NAS och GOMDA');
+    if (gomd) {
+      assert.equal(api.parse(href).rutt.id, gomd[0], r.id + ' leder till sin nya plats');
+      assert.equal(api.parse('#gammal/' + r.id).rutt.id, r.id, r.id + ' går att öppna i två veckor');
+      assert(api.tillbaka(r).includes('href="#' + gomd[0] + '"'), r.id + ' visar var innehållet finns nu');
+      for (const [plats, m] of Object.entries(syns)) assert(!m.has(href), r.id + ' länkas inte från ' + plats);
+      continue;
+    }
     const omr = dar.startsWith('projekt:') ? dar : dar;
     const mangd = omr === 'projekt:oversikt' ? syns['projekt:oversikt'] : syns[omr];
     if (!mangd || !mangd.has(href)) saknas.push(r.id + ' (' + dar + ', ' + href + ')');
@@ -146,11 +174,9 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   }
   assert.deepEqual(saknas, [], 'varje rutt nås där listan säger');
 
-  // 4. Teknik: Vakter, Bygge och moln och Granskning och PR på en sida, ur källan, utan "Behöver dig i".
-  const tdelar = [...teknik.matchAll(/<section class="teknik-del" data-teknik="([^"]+)"><h2>([^<]+)<\/h2>/g)].map((m) => m[2]);
-  assert.deepEqual(tdelar, ['Vakter', 'Bygge och moln', 'Granskning och PR'], 'Teknik slår ihop de tre områdena: ' + tdelar);
-  assert(nbsp(teknik).includes('Öppna ärenden 53') && nbsp(teknik).includes('I dag 4') && nbsp(teknik).includes('Röd 1'), 'Teknikens tal ur källan');
-  assert(!teknik.includes('Behöver dig i'), 'ingen "Behöver dig i" under Teknik');
+  // 4. Vakter, Bygge och moln och Granskning och PR: talen ur källan, utan "Behöver dig i".
+  const o420 = ['vakter', 'bygge-moln', 'granskning-pr'].map((id) => api.ofKropp(id, api.ofMeta(id), { ko: null, handelser: [], celler: [], agarlage: api.AL.data, fel: [] })).join('');
+  assert(nbsp(o420).includes('Öppna ärenden 53') && nbsp(o420).includes('I dag 4') && nbsp(o420).includes('Röd 1'), 'talen ur källan');
   for (const id of ['vakter', 'bygge-moln', 'granskning-pr', 'ekonomi', 'ideer', 'portfolj']) {
     const k = api.ofKropp(id, api.ofMeta(id), { ko: [{ kalla: 'budget', niva: 'projekt', id: P, rubrik: 'Ett beslut i kön' }], handelser: [], celler: [], agarlage: api.AL.data, fel: [] });
     assert(!k.includes('Behöver dig i') && !k.includes('Ett beslut i kön'), id + ': "Behöver dig i" är borttagen');
@@ -161,19 +187,17 @@ const links = (h) => [...String(h).matchAll(/href="([^"]+)"/g)].map((m) => m[1])
   await o.api.lasAgarlage({ tvinga: true });
   o.api.satRutt(o.api.rutt.idag); await o.api.idag();
   const oi = nbsp(o.nod('vy').innerHTML);
-  assert(oi.includes('<span class="num">okänt</span> beslut väntar på dig') && oi.includes('<b>Felkön</b> <span class="num">okänt</span>') && oi.includes('Projektens läge är okänt'), 'okänd källa ger okänt');
-  assert(!/<span class="num">0<\/span>/.test(oi), 'aldrig 0 när källan är okänd');
-  const kostnad = /<li class="idag-kostnad">([\s\S]*?)<\/li>/.exec(oi);
-  assert(kostnad && kostnad[1].includes('okänt förbrukat') && kostnad[1].includes('Totaltak för hela Zeus okänt'), 'okänd källa: kostnaden är "okänt förbrukat", aldrig 0: ' + (kostnad && kostnad[1]));
+  assert.equal(o.nod('vyRubrik').textContent, 'Okänt antal beslut väntar på dig');
+  assert(oi.includes('okänt, inte noll') && oi.includes('Projektens läge är okänt') && oi.includes('felen är okända'), 'okänd källa ger okänt');
+  assert(/<div class="idag-belopp"><span>okänt<\/span>/.test(oi) && !oi.includes('0 kr') && !oi.includes('Inga kända fel') && !oi.includes('Inget väntar'), 'aldrig 0 eller tomt när källan är okänd');
 
-  // 6. Reserven (420 inte i drift): felkön är count och märks "räknat i sidan, 420 inte i drift".
+  // 6. Reserven (420 inte i drift): antalet märks "räknat i sidan, 420 inte i drift".
   const r = setup({ ...bas(), agarlage: null, agarlageFel: { code: 'PGRST202', message: 'Could not find the function' }, felkoCount: 90 });
   await r.api.lasAgarlage({ tvinga: true });
   r.api.satRutt(r.api.rutt.idag); await r.api.idag();
-  const ri = nbsp(r.nod('vy').innerHTML);
-  assert(/<b>Felkön<\/b> <span class="num">90<\/span> uppdrag · <span class="dampad">räknat i sidan, 420 inte i drift<\/span>/.test(ri), 'reserven märker felkön på Idag');
+  assert(nbsp(r.nod('vy').innerHTML).includes('Antalet är räknat i sidan, 420 inte i drift.'), 'reserven märker antalet på Idag');
   klart = true;
-  console.log('test-v3-fas23: ok (Idag i fem delar, sex menyval, ' + api.RUTTER.length + ' rutter nås, Teknik slår ihop tre områden, projektets flikar Översikt och Teknik)');
+  console.log('test-v3-fas23: ok (tre menyval, Under huven i nio områden, ' + api.RUTTER.length + ' rutter nås, projektets flikar Översikt och Teknik)');
 })().catch((e) => { console.error(e); process.exit(1); });
 let klart = false;
 process.on('exit', () => { if (!klart) { console.error('test-v3-fas23: FEL, provet blev inte klart'); process.exitCode = 1; } });

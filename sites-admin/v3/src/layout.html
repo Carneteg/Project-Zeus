@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow" />
 <title>Zeus · Kommandobryggan</title>
 <meta name="description" content="Kommandobryggan v3: projekten och Zeus på var sitt ställe.">
-<script>try{var zt=localStorage.getItem('zeus.tema');if(zt==='ljus')document.documentElement.dataset.theme='light';else if(zt==='mork')document.documentElement.dataset.theme='dark';}catch(e){}</script>
+<script>try{var zt=localStorage.getItem('zeus.tema');if(zt==='ljus')document.documentElement.dataset.theme='light';else if(zt!=='system')document.documentElement.dataset.theme='dark';}catch(e){document.documentElement.dataset.theme='dark';}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -24,17 +24,16 @@
 <style id="v3-agarvy">/*@include css/10-agarvy.css*/</style>
 <style id="v3-produktforslag">/*@include css/11-produktforslag.css*/</style>
 <style id="v3-arbetsyta">/*@include css/12-arbetsyta.css*/</style>
+<style id="v3-toppmeny">/*@include css/13-toppmeny.css*/</style>
 </head>
 <body>
 <a class="hoppa" href="#innehall">Hoppa till innehållet</a>
 
 <header class="topp">
-  <a class="mobil-marke" href="#cockpit" aria-label="Zeus cockpit">ϟ ZEUS</a>
-  <span class="brodsmula">Arbetsyta <span>/</span> <b id="brodsmulaVy">Cockpit</b></span>
-  <div class="topp-hoger">
-    <span class="topp-status" id="synk" role="status" aria-live="polite">Inte ansluten</span>
-    <a href="#zeus" class="nodstopp-lank" aria-label="Nödstopp: körstatus och stoppknapp under Zeus läge och drift">Körstatus och stopp</a>
-  </div>
+  <a class="topp-marke" href="#idag">Zeus</a>
+  <nav id="meny" class="meny" aria-label="Huvudmeny"></nav>
+  <a id="underHuven" class="topp-huven" href="#under-huven">Under huven</a>
+  <button id="stoppaZeus" type="button" class="topp-stopp">Stoppa Zeus</button>
 </header>
 
 <section id="inloggning" class="inloggning" aria-labelledby="inloggningRubrik" hidden>
@@ -52,19 +51,6 @@
 </section>
 
 <div id="app" class="app" hidden>
-  <nav id="ikonrad" class="ikonrad" aria-label="Snabbval"></nav>
-  <aside class="sidofalt">
-    <a class="marke" href="#cockpit" aria-label="Zeus cockpit"><span class="marke-symbol" aria-hidden="true">ϟ</span><span>ZEUS<small>DIN LEVERANSCENTRAL</small></span></a>
-    <nav id="meny" class="meny" aria-label="Huvudmeny"></nav>
-    <div class="sidofot">
-      <button id="temaVaxla" class="sidofot-lank" type="button"><span aria-hidden="true">◐</span><span id="temaVaxlaText">Byt tema</span></button>
-      <a href="#zeus/sa-funkar" class="sidofot-lank"><span aria-hidden="true">?</span>Så fungerar vyn</a>
-      <a href="#fraga" class="sidofot-lank"><span aria-hidden="true">↗</span>Fråga Zeus</a>
-      <div class="agarprofil"><span class="agar-avatar" aria-hidden="true">ϟ</span><div><span id="vem"></span><small>Ägare</small></div></div>
-      <button id="loggaUt" type="button" class="sidofot-lank logga-ut" hidden>Logga ut</button>
-    </div>
-  </aside>
-  <aside id="projektRail" class="projekt-rail" aria-label="Projekt"></aside>
   <main id="innehall" class="innehall" tabindex="-1">
     <nav id="smulor" class="smulor" aria-label="Var du är"></nav>
     <nav id="sekunderMeny" class="sekunder-meny" aria-label="Vyer inom området" hidden></nav>
@@ -74,8 +60,14 @@
     <div id="pulsYta" hidden></div>
     <div id="vy" aria-live="polite"></div>
   </main>
-  <a href="#fraga" class="fraga-flytande"><span aria-hidden="true">ϟ</span>Fråga Zeus<span aria-hidden="true">↗</span></a>
 </div>
+
+<footer class="sidfot">
+  <span class="topp-status" id="synk" role="status" aria-live="polite">Inte ansluten</span>
+  <span id="vem"></span>
+  <a href="#fraga">Fråga Zeus</a>
+  <button id="loggaUt" type="button" class="sidfot-lank" hidden>Logga ut</button>
+</footer>
 
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 <script type="module">

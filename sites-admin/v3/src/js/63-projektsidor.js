@@ -1,8 +1,7 @@
-// ---------- v3: vänsterkolumn och projektsidor (#1091) ----------
-// Tobias 2026-11-26: "Smal ikonrad (Rekommenderas)". Zeus: ~56 px ihopfälld i flödet, fälls ut till
-// full kolumn (overlay, Escape/klick utanför). Projektnivå: alltid utfälld (pr-rail-skjut).
+// ---------- v3: projektsidor (#1091) ----------
+// Vänsterkolumnen med projekt är borttagen: projekten nås via Projekt i toppmenyn (Tobias 2026-12-24). Modellen
+// (namn, färg, steg och antal beslut per projekt) finns kvar och används av projektsidorna och Under huven.
 // Ingen migration. beslutKort återanvänds. Data ur vantarLas via vantarEfterLas (41c).
-const PR_ZEUS_FARG='#a58cf0';
 const PR_FARG_NAMN=[
  [/mingle/i,'#f0a24a'],
  [/polymorphic/i,'#4fc1b0'],
@@ -20,7 +19,7 @@ const PR_KEDJA=[
  {id:'besok',etikett:'Besök',station:null}
 ];
 const PR_STATION_IDX=Object.fromEntries(PR_KEDJA.map((s,i)=>[s.station,i]).filter(([k])=>k));
-let prRailModell=null,prRailAktiv=null,prRailOpp=false;
+let prModell=null;
 
 function prFarg(p,i=0){
  const namn=String(p?.name||p?.slug||'');
@@ -47,7 +46,7 @@ function prBadgeHtml(n,etikett){
 }
 // Använd redan läst beslutskö och ägarklass. En 272-fråga utan exakt aktuellt mergeunderlag,
 // en oläsbar rad eller en oklassad fråga gör antalet för sin nivå okänt.
-function prRailFranVantar(d){
+function prModellFranVantar(d){
  if(!d)return null;
  const projektFel=!!d.projekt?.fel,lageFel=!!d.lage?.fel;
  const projekt=(d.projekt?.data||[]).filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'&&!arArkiverad(p)&&p.status!=='dödad');
@@ -72,79 +71,7 @@ function prRailFranVantar(d){
  });
  return {zeusAntal:forNiva(null),projekt:rader,fel:projektFel||(projekt.length===0&&lageFel),lastAt:d.lastAt||Date.now()};
 }
-function prRailArProjekt(){return !!(aktuellRutt&&aktuellRutt.niva==='projekt');}
-function prRailSatKlasser(){
- const b=document.body;if(!b?.classList)return;
- b.classList.add('pr-rail-visa');
- b.classList.toggle('pr-rail-skjut',prRailArProjekt());
- // Projektnivå alltid utfälld; Zeus styrs av prRailOpp.
- const opp=prRailArProjekt()||prRailOpp;
- b.classList.toggle('pr-rail-opp',opp&&!prRailArProjekt());
- const el=$('projektRail');
- if(el){
-  el.setAttribute('aria-expanded',opp?'true':'false');
-  el.dataset.lage=prRailArProjekt()?'projekt':(prRailOpp?'opp':'ihop');
- }
-}
-function prRailOppna(opp){
- if(prRailArProjekt()){prRailOpp=false;prRailSatKlasser();return;}
- prRailOpp=!!opp;
- prRailSatKlasser();
- prRailRita();
-}
-function prRailHtml(m,aktivId){
- if(!m)return '<p class="pr-rail-tom" role="status">Läser projekten…</p>';
- if(m.fel&&!(m.projekt&&m.projekt.length))return '<p class="pr-rail-tom" role="alert">Projekten kunde inte läsas.</p>';
- const zeusAktiv=aktivId==='zeus';
- const projektNiva=prRailArProjekt();
- const utfalld=projektNiva||prRailOpp;
- let h='';
- if(!projektNiva){
-  h+='<button type="button" class="pr-rail-expand" data-pr-rail-toggle="1" aria-expanded="'+(utfalld?'true':'false')+'" aria-controls="projektRail" aria-label="'+(utfalld?'Fäll ihop projektkolumnen':'Fäll ut projektkolumnen')+'">'+(utfalld?'‹':'›')+'</button>';
- }
- h+='<div class="pr-rail-grupp"><p class="pr-rail-rubrik">Zeus</p>'
-  +'<a class="pr-rail-rad" href="#cockpit" aria-label="Zeus själv"'+(zeusAktiv?' aria-current="page"':'')+' style="--pr-farg:'+PR_ZEUS_FARG+'">'
-  +'<span class="pr-rail-farg" aria-hidden="true"></span><span class="pr-rail-text"><strong>Zeus själv</strong><span>Systemet</span></span>'
-  +prBadgeHtml(m.zeusAntal,'Öppna Zeus-beslut')+'</a></div>';
- h+='<div class="pr-rail-grupp"><p class="pr-rail-rubrik">Projekt</p>';
- if(!m.projekt.length)h+='<p class="pr-rail-tom">Inga aktiva projekt ännu.</p>';
- else for(const p of m.projekt){
-  const vald=aktivId===p.id;
-  h+='<a class="pr-rail-rad" href="#projektsida/'+esc(p.id)+'" aria-label="'+esc(p.name)+'"'+(vald?' aria-current="page"':'')+' style="--pr-farg:'+esc(p.farg)+'">'
-   +'<span class="pr-rail-farg" aria-hidden="true"></span><span class="pr-rail-text"><strong>'+esc(p.name)+'</strong><span>'+esc(p.steg)+'</span></span>'
-   +prBadgeHtml(p.antal)+'</a>';
- }
- h+='</div><a class="pr-rail-alla" href="#alla-projekt" aria-label="Alla projekt"'+(aktivId==='alla'?' aria-current="page"':'')+'>Alla projekt</a>';
- return h;
-}
-function prRailRita(m=prRailModell,aktivId=prRailAktiv){
- const el=$('projektRail');if(!el)return;
- if(m)prRailModell=m;
- if(aktivId!==undefined)prRailAktiv=aktivId;
- prRailSatKlasser();
- el.innerHTML=prRailHtml(prRailModell,prRailAktiv);
- if(typeof menyTradRita==='function')menyTradRita();
-}
-function prRailAktivFranRutt(rutt,projekt){
- if(rutt?.id==='projektsida'&&projekt)return projekt;
- if(rutt?.id==='alla-projekt')return 'alla';
- if(rutt?.niva==='zeus'||rutt?.id==='cockpit')return 'zeus';
- return null;
-}
-function prRailSynkaAktiv(){
- if(prRailArProjekt())prRailOpp=false;
- prRailRita(prRailModell,prRailAktivFranRutt(aktuellRutt,valtProjekt));
-}
-document.addEventListener('click',e=>{
- const t=e.target?.closest?.('[data-pr-rail-toggle]');
- if(t){e.preventDefault();prRailOppna(!prRailOpp);return;}
- if(!prRailOpp||prRailArProjekt())return;
- const rail=$('projektRail');
- if(rail&&!rail.contains(e.target))prRailOppna(false);
-});
-document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&prRailOpp&&!prRailArProjekt())prRailOppna(false);
-});
+function prModellSatt(m){if(m)prModell=m;}
 
 // ---- kedja och beslut under steg ----
 function prKedjaLage(stegIdx,lr,publicerad,besok){
@@ -178,7 +105,7 @@ function prKedjaHtml(lr,publicerad,besok){
 }
 function prPanelHtml(pid,beslut,antal,nuText,senast){
  const behovHtml=(beslut.length?agarBeslutslista(beslut,pid):'')
-  +(antal===null?'<p class="dampad">Ägarbeslutets klassning är ofullständig. <a href="#beslut">Öppna beslutskön</a></p>':
+  +(antal===null?'<p class="dampad">Ägarbeslutets klassning är ofullständig. <a href="#idag">Öppna Idag</a></p>':
    beslut.length?'':'<p class="dampad">Inga klassade öppna ägarbeslut för projektet.</p>');
  const nuHtml=nuText?'<p>'+esc(nuText)+'</p>':'<p class="dampad">Inget pågående i det lästa underlaget.</p>';
  const senHtml=senast&&senast.length
@@ -388,10 +315,10 @@ async function prLasSida(pid){
 async function vyProjektsida(pid,detalj=null){
  const id=String(pid||valtProjekt||'');
  const nr=sekvNy('projektsida'),aktuell=()=>sekvAktuell('projektsida',nr)&&!(aktuellRutt&&aktuellRutt.id!=='projektsida');
- if(!UUID_RE.test(id)){$('vy').innerHTML=felRuta(new Error('Välj ett projekt i kolumnen till vänster.'));return;}
- prRailRita(prRailModell,id);
+ if(!UUID_RE.test(id)){$('vy').innerHTML=felRuta(new Error('Välj ett projekt under Projekt.'));return;}
+ // Projektsidan ritas av 63d. Här ligger dess undersidor (teamets underlag och ett beslut) och Underlag nedan.
+ if(!detalj)return vyProjektet(id);
  try{
-  if(detalj){
    const [projekt,extra]=await Promise.all([
     agarLasKalla(()=>agarLasRader(sb.from('board_projects').select('id,name').eq('id',id).limit(1),
      r=>r?.id===id&&typeof r.name==='string')),
@@ -404,8 +331,14 @@ async function vyProjektsida(pid,detalj=null){
    $('vyBeskrivning').textContent=detalj.typ==='team'?'Teamets sparade arbetsunderlag.':'Beslutsunderlaget för det här projektet.';
    $('vy').innerHTML=detalj.typ==='team'?agarTeamHtml(id,detalj.id,extra):agarBeslutHtml(id,detalj.id,extra);
    farskStampla('projektsida');
-   return;
-  }
+ }catch(e){if(!aktuell())return;$('vy').innerHTML=felRuta(e);}
+}
+// Projektets underlag (Teknik → Underlag): den tidigare projektsidan med team, projektläge, kedja, arbete och logg.
+async function vyProjektUnderlag(pid){
+ const id=String(pid||valtProjekt||'');
+ const nr=sekvNy('projekt-underlag'),aktuell=()=>sekvAktuell('projekt-underlag',nr)&&!(aktuellRutt&&aktuellRutt.id!=='projekt/underlag');
+ if(!UUID_RE.test(id)){$('vy').innerHTML=felRuta(new Error('Välj ett projekt under Projekt.'));return;}
+ try{
   const [d,extra,arbete,forslagLast,produkt]=await Promise.all([prLasSida(id),agarLasProjektExtra(id),prOvLasArbete(id),prOvLasForslag(id),prOvLasProdukt(id)]);
   if(!aktuell())return;
   if(d.projekt.fel)throw new Error(d.projekt.fel);
@@ -413,8 +346,8 @@ async function vyProjektsida(pid,detalj=null){
   const klassade=extra.agarbeslut.data;
   const mina=klassade?.rader.filter(r=>r.project_id===id)||[];
   if(p?.id!==id||typeof p.name!=='string')throw new Error('Projektuppgifterna följer inte den här projektlänken.');
-  const railIdx=prRailModell?.projekt?.findIndex(x=>x.id===id)??-1;
-  const farg=(railIdx>=0&&prRailModell.projekt[railIdx].farg)||prFarg(p,railIdx>=0?railIdx:0);
+  const railIdx=prModell?.projekt?.findIndex(x=>x.id===id)??-1;
+  const farg=(railIdx>=0&&prModell.projekt[railIdx].farg)||prFarg(p,railIdx>=0?railIdx:0);
   const info=await lasStannaIds(mina);
   if(!aktuell())return;
   beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;beslutRader=mina;
@@ -433,7 +366,7 @@ async function vyProjektsida(pid,detalj=null){
   const puls=d.puls?.fel?null:d.puls?.data;
   const plan=d.plan?.fel?null:d.plan?.data;
   const handRader=d.hand?.fel?[]:(d.hand.data||[]);
-  farskStampla('projektsida');
+  farskStampla('projekt/underlag');
   $('vyRubrik').textContent=p.name;
   $('vyBeskrivning').textContent='Projektets läge, kedja och de beslut som väntar på dig.';
   // Steg 4 (likt PandaOS): översikten överst; det äldre underlaget oförändrat under "Mer om projektet".
@@ -443,20 +376,19 @@ async function vyProjektsida(pid,detalj=null){
    +agarProjektHtml(id,{extra,lr,hand:handRader,verifierat:d.verifierat,fas:p.phase,projektAt:p.updated_at})
    +prLageKort(lr,puls,plan,forl,handRader,agarLedarModell(extra.projektledare).slutsats,d.verifierat)
    +'<div class="pr-layout"><div>'+prKedjaHtml(lr,publicerad,besok)
-   +(antal===null?'<p class="dampad">Ägarbesluten kunde inte klassas fullständigt. <a href="#beslut">Öppna beslutskön</a></p>':
+   +(antal===null?'<p class="dampad">Ägarbesluten kunde inte klassas fullständigt. <a href="#idag">Öppna Idag</a></p>':
     mina.length?'':'<p class="dampad">Inga klassade öppna ägarbeslut för projektet.</p>')+'</div>'
    +prPanelHtml(id,mina,antal,nuText,senast)+'</div></details></div>'+mcLadaSkal();
   produktFyll();
-  // Uppdatera rälens badge för just detta projekt utan ny läsning.
-  if(prRailModell){
-   const rad=prRailModell.projekt.find(x=>x.id===id);
-   if(rad){rad.antal=antal;rad.steg=prStegText(lr);prRailRita(prRailModell,id);}
+  // Uppdatera projektmodellen för just detta projekt utan ny läsning.
+  if(prModell){
+   const rad=prModell.projekt.find(x=>x.id===id);
+   if(rad){rad.antal=antal;rad.steg=prStegText(lr);}
   }
  }catch(e){if(!aktuell())return;$('vy').innerHTML=felRuta(e);}
 }
 async function vyAllaProjekt(){
  const nr=sekvNy('alla-projekt'),aktuell=()=>sekvAktuell('alla-projekt',nr)&&!(aktuellRutt&&aktuellRutt.id!=='alla-projekt');
- prRailRita(prRailModell,'alla');
  try{
   const [projekt,lage,pulsMap,beslut]=await Promise.all([
    las(async()=>{
@@ -514,29 +446,18 @@ async function vyAllaProjekt(){
   $('vyRubrik').textContent='Alla projekt';
   $('vyBeskrivning').textContent='Ägarens beslut, pågående arbete och verifierade leveranser.';
   $('vy').innerHTML=h;
-  // Spegla listan i rälen utan extra källor.
-  prRailModell={zeusAntal:prRailModell?.zeusAntal??null,projekt:lista.map((p,i)=>{
+  // Spegla listan i projektmodellen utan extra källor.
+  prModell={zeusAntal:prModell?.zeusAntal??null,projekt:lista.map((p,i)=>{
    const lr=lageRad(p.id,lage);
    return {id:p.id,name:p.name,slug:p.slug||null,farg:prFarg(p,i),steg:prStegText(lr),antal:apBeslutsantal(beslut,p.id),lr};
   }),fel:false,lastAt:Date.now()};
-  prRailRita(prRailModell,'alla');
  }catch(e){if(!aktuell())return;$('vy').innerHTML=felRuta(e);}
 }
 
 // Byggda vyer (rutter finns i 10-rutter.js, så nivåordningen global→projekt→zeus består).
 BYGGDA.projektsida=(projekt,detalj)=>vyProjektsida(projekt,detalj);
+BYGGDA['projekt/underlag']=projekt=>vyProjektUnderlag(projekt);
 BYGGDA['alla-projekt']=()=>vyAllaProjekt();
 
-// Hook från Väntar på dig (41c vantarEfterLas): samma läsning fyller rälen (inga nya bakgrundskällor).
-function prRailFranVantarHook(d){
- const m=prRailFranVantar(d);
- if(m)prRailRita(m,prRailAktivFranRutt(aktuellRutt,valtProjekt));
- else prRailRita({zeusAntal:null,projekt:[],fel:true},prRailAktiv);
-}
-vantarEfterLas=function(d){prRailFranVantarHook(d);};
-// Håll aktiv rad i rälen synkad vid varje ruttbyte.
-const _prVisaRutt=visaRutt;
-visaRutt=async function(hash,fokus=false){
- await _prVisaRutt(hash,fokus);
- prRailSynkaAktiv();
-};
+// Hook från Väntar på dig (41c vantarEfterLas): samma läsning fyller projektmodellen (inga nya bakgrundskällor).
+vantarEfterLas=function(d){prModellSatt(prModellFranVantar(d)||{zeusAntal:null,projekt:[],fel:true});};

@@ -1573,3 +1573,56 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   inte då, både cancel och force-cancel ger HTTP 409, och körningen håller sin concurrency-grupp tills GitHubs egen
   gräns avslutar den (30 dagars väntan, 35 dagar per körning). Byt gruppnamn i
   workflowen (ny grupp påverkas inte av den gamla låsningen) och uppdatera den låsta blobben i `cloud/test_workflow_secret_boundary.py`.
+
+### 2026-12-25: låsta prov som Zeus själv byter (Pant del 1)
+- Säger granskaren att låsta prov ändrats: kontrollera först om Zeus skrev filerna. Byggaren kan inte rätta det, så varje
+  nytt försök faller på samma sak.
+- Ett kravprov skrivs i den del där kravet prövas. Skrivs det tidigare låses det till fel filer.
+- En stoppad del läggs inte om av `zeus_byggorder_nasta` efter en ändrad status: (plan, del, försök) är unikt och den
+  lägger försök 0. Ett nytt försök behöver nästa nummer.
+- Med ett byggskript kräver Vercel mappen `public/`, och paketlistan måste släppas ut i `.vercelignore`.
+- Ett databasprov som jämför `string_agg` med en text behöver `order by`. Prov 365 föll på #1796 för att raderna kom i
+  annan ordning (K före V), inte för ändringen.
+
+### 2026-12-25: en styrflagga får inte bli ett tekniskt fel (rättning av 508)
+- Ändras hur ett svar från granskaren tolkas: pröva även svaret som inte är ett utlåtande. 508 gjorde styrflaggan till ett
+  fel, och Växeln spärrade då samma modell i samma uppdrag i en timme. Omförsöket efter en minut kunde aldrig lyckas.
+- "Försök med en annan modell" hjälper bara om det finns en annan godkänd familj. Kontrollera det i policyn, inte i koden.
+- Granskaren läser hela styrkontraktet. Regler som inte gäller före merge (produktionskontroll, antal försök) måste sägas i
+  granskningens instruktion, annars flaggar den på dem.
+
+### 2026-12-25: förenklad Kommandobrygga v3 (#1780–#1785, #1791, #1792)
+- `main` kräver att grenen är i fas (strict=true, läst 2026-12-25; raden om strict=false i CLAUDE.md är inaktuell). En merge
+  gör andras pågående databasprov ogiltiga, så fråga dem först. Ta in main, granska skillnaden på nytt och kör proven igen.
+- Staplade PR:er kan mergas in i sina basgrenar av misstag (#1792 hamnade i #1785, inte i main). Håll dem som utkast tills
+  basen är main. Markera klar för granskning före pushen, annars går det inte att merga när proven är gröna.
+- Efter en squash av föregående steg: `git merge -s ours origin/main` bara när main och steggrenen har samma träd.
+- Lös en granskares trådar när de är besvarade, före merge. Annars larmar vakten om blockerande fynd (#1783, #1785).
+- Fråga aldrig ägaren om en databasändring som inte går att installera. 486 låser en gammal md5 och hade gett ett ja utan
+  verkan. Pröva mot driften innan frågan ställs.
+- En etikett som ser ut som en knapp blir tryckt på. Visa riktiga knappar, eller en mening om varför det inte finns några.
+- Uppdatera sidan utan att störa: byt inte ut ett kort medan någon skriver, behåll fokus och rullning, och visa inte ett
+  sparat svar som väntande. Ett sparat formulärutkast behöver frågans version i sin nyckel.
+- Kontrollera om databasen redan har en väg innan en ny migration planeras. Steg 7 klarade sig med `zeus_agarbeslut`.
+- Provfiler i `tests/*.py` ska gå att läsa som cp1252. Skriv typografiska citattecken som `\u201d`.
+
+## 2026-12-26: omstart av en stoppad del (513, #1801)
+- Ett besvarat ägarkort är fryst (317): status går aldrig från `verkstalld` till `inaktuell`. En ny fråga om samma sak
+  behöver ett eget kort med egen bunt, en rad i `zeus_agarko_klass` och en bunt-funktion som `tests/test_migration_404.py` ser.
+- Läs om kortets status i G0 precis före drift. Ägaren svarade på Pants kort medan 513 byggdes, så en migration som bara
+  skrev om väntande kort hade inte gjort någonting.
+- Ändras en funktion: sök dess gamla md5 i alla funktioner (`prosrc like '%<md5>%'`). `zeus_selftest_stoppad_omplanering_367`
+  låser `zeus_stopp_svep_339` och blir annars rött, utan att X7-provet märker det.
+- "GitHub svarade inte" är inte "appen är inte installerad". Fånga `GitHubSvaradeInte` före `AppTokenError`, annars får
+  ägaren ett kort om att installera något som redan är installerat.
+
+## 2026-12-26: larm som mejlas och mergevaktens falsklarm (#1789, #1802)
+- GitHub skriver `cancelled` både när en körning ersätts och när ett jobb når sin tidsgräns. Läs orsaken i check-run-
+  annotationerna innan ett avbrott räknas som ofarligt.
+- En merge startar egna jobb på samma head. Bedöm CI utifrån det som gällde före mergen, annars ser varje merge ut att vänta.
+- Supabase nekar `ALTER ROLE ... SET` för egna inställningar. Sätt värdet i cron-jobbets kommando i stället, och i alla jobb
+  som behöver det: larmet om att timsvepet har stannat skickas av morgonjobbet, inte av timsvepet.
+- En hemlighet som inte går att läsa tillbaka är inte klar när någon har sparat den. Skicka ett provlarm och kontrollera att
+  notisens `skickat_476` i `zeus_agarnotis` har fått en tid. Svarskoden i `net._http_response` räcker inte: 204 kommer också
+  när inget larm väntade eller dygnets två platser är slut. 403 är fel ringnyckel, 503 att en hemlighet saknas eller att
+  mottagaradressen har fel form, och 502 att mejltjänsten eller databasen svarade med fel.

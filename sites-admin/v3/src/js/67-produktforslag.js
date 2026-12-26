@@ -77,8 +77,8 @@ const pfoAndraVantar=n=>n>0?' Zeus kan vänta med den nya versionen tills du har
 // Vad som gäller när förslaget inte går att svara på, i stället för knapparna.
 // 433 kan godkänna en plan som följer förslaget utan att fråga, så texten lovar inget plankort. Ett tillägg (143) läses av
 // nästa planering, och då går planen till ägaren.
-const PFO_LAST={godkand:'Förslaget är godkänt och låst, så det går inte att ändra här. Kommer en byggplan till dig i Beslut: svara Nej och skriv vad som ska ändras. Annars skriver du det under Lägg till i projektet i Arbetsrum, så kommer det med i nästa plan.',
- andring:'Zeus har fått din ändring och skriver en ny version. Den kommer till dig i Beslut.',
+const PFO_LAST={godkand:'Förslaget är godkänt och låst, så det går inte att ändra här. Kommer en byggplan till dig på Idag: svara Nej och skriv vad som ska ändras. Annars skriver du det under Lägg till i projektet i Arbetsrum, så kommer det med i nästa plan.',
+ andring:'Zeus har fått din ändring och skriver en ny version. Den kommer till dig på Idag.',
  avslagen:'Du har sagt nej. Zeus lägger inget nytt förslag för projektet.',
  ersatt:'Den här versionen är ersatt och går inte att svara på.'};
 function pfoBeslutHtml(f,obesvarade){
@@ -218,7 +218,7 @@ function pfoAdress(){
 }
 async function vyProduktforslag(projekt){
  const vy=$('vy');
- if(!(typeof projekt==='string'&&PFO_UUID_RE.test(projekt))){vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a>.</div>';return;}
+ if(!(typeof projekt==='string'&&PFO_UUID_RE.test(projekt))){vy.innerHTML='<div class="tom">Välj ett projekt under <a href="#projekt">Projekt</a>.</div>';return;}
  const gen=++pfoGen,d=await pfoLas(projekt);
  if(gen!==pfoGen||!pfoVisasFor(projekt))return;
  const adress=pfoAdress();

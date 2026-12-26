@@ -74,8 +74,8 @@ function pulsBeslutHtml(koRader,pid){
  const sorterade=[...koRader].sort((a,b)=>String(a.skapad_at||'').localeCompare(String(b.skapad_at||'')));
  const forsta=sorterade[0],rest=sorterade.length-1;
  let h='<div class="jn-beslut" data-jn="beslut">'+beslutKort(forsta);
- if(rest>0)h+='<p class="dampad"><a href="#beslut">+'+rest+' till i beslutskön</a></p>';
- else h+='<p class="dampad"><a href="#beslut">Öppna beslutskön →</a></p>';
+ if(rest>0)h+='<p class="dampad"><a href="#idag">+'+rest+' till på Idag</a></p>';
+ else h+='<p class="dampad"><a href="#idag">Öppna Idag →</a></p>';
  return h+'</div>';
 }
 // Lång form för cellen (#1110): beslut → läge → okänt. Pulsens detaljer får ligga under, aldrig styra orsaken.
@@ -105,7 +105,7 @@ function pulsLang(projektId,opts){
     const harDar=pulsSammaSida(href);
     h+='<p role="status" data-jn="vantar"><b>Väntar på dig:</b> '+esc(lageVantarText(forsta))+'</p>'
      +((!harDar||rest>0)?'<p>'+(harDar?'':'<a href="'+href+'">Öppna →</a>')
-     +(rest>0?(harDar?'':' · ')+'<a href="#beslut">+'+rest+' till</a>':'')+'</p>':'');
+     +(rest>0?(harDar?'':' · ')+'<a href="#idag">+'+rest+' till</a>':'')+'</p>':'');
    }
   }else{
    h+=pulsLageRadHtml(lr);
@@ -114,7 +114,7 @@ function pulsLang(projektId,opts){
   // Bakåtkompat: utan läge (äldre anrop/tester) behåll pulsraden.
   h+='<div class="puls-rad">'+pulsKort(projektId)+'</div>';
   const r=pulsData?.get(projektId);
-  if(r&&r.lage==='vantar')h+='<p><a href="#beslut">Öppna beslutskön →</a></p>';
+  if(r&&r.lage==='vantar')h+='<p><a href="#idag">Öppna Idag →</a></p>';
  }
  const r=pulsData?.get(projektId);
  if(r&&r.senaste&&r.senaste.length)h+='<ul class="puls-senaste">'+r.senaste.map(s=>'<li><span class="dampad num">'+esc(pulsKlocka(s.tid))+'</span> '+esc(s.rubrik||'')

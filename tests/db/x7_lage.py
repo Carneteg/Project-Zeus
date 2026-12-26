@@ -122,12 +122,16 @@ EFTER["505"] = "495"
 # 506 byter källor i 230, 261, 383, 489 och 497. incidentprov_907.sh installerar den sist, efter de prov som
 # återställer 475, 485, 489 och 497 (deras återställningar kräver källorna före 506).
 EFTER["506"] = "505"
+# M2 kräver 466:s testklassning och M1 via 464/456.
+EFTER["510"] = "466"
 # 507 byter en gräns i 476. incidentprov_907.sh installerar den efter 476:s prov, som återställer 476.
 EFTER["507"] = "506"
 # 511 byter larmtyp i 476:s morgonvakt och kräver 507.
 EFTER["511"] = "507"
 # 508 lägger en trigger på zeus_byggorder och kräver 501. Den installeras också sist, efter 506.
 EFTER["508"] = "506"
+# 513 ändrar 508:s kort och 339:s svar.
+EFTER["513"] = "508"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 

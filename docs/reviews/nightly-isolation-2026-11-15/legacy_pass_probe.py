@@ -415,6 +415,9 @@ def main():
                 # The planning chain (425-427 and 440) is absent here. 456 does not touch the legacy readers.
                 # Exercise project isolation on the complete planning base in tests/db/rolltexter_452.sh.
                 continue
+            if number == 510:
+                # Requires 456; its dedicated PG16 tests run after 456 in rolltexter_452.sh.
+                continue
             if number == 486:
                 # 486 needs a supported role source; its dedicated PG16 probe covers 452, 466 and 485.
                 continue
@@ -485,10 +488,18 @@ def main():
                 # 511 (the standstill alarms become urgent) replaces the notice type in 476's function, which is absent
                 # here. It is tested on an X7 production-shaped base (tests/db/stillestand_511.sql).
                 continue
+            if number == 512:
+                # 512 (the whole gap in the planning context) edits 332's function, which is absent here. It is tested
+                # on an X7 production-shaped base (tests/db/hela_gapet_512.sql).
+                continue
             if number == 506:
                 # 506 (one bad row no longer stops the investigation sweep; night fixtures) checks the md5 of functions
                 # from 383, 466, 476, 488, 489 and 497, which are absent here. It does not touch the three legacy
                 # consumers measured here. It is tested on an X7 production-shaped base (tests/db/natt_506.sql).
+                continue
+            if number == 513:
+                # 513 (the owner restarts a part stopped by a reviewer's factual error) requires 508 and edits 339's
+                # function, which are absent here. It is tested on an X7 production-shaped base (tests/db/omstart_513.sql).
                 continue
             if number == 508:
                 # 508 (the reviewer's factual errors reach the owner after the last round) requires 339, 343, 367, 424 and

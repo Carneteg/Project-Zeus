@@ -1448,6 +1448,34 @@
       "kalla": "Tobias beslutskort i projekttråden 2026-12-24 10:15 UTC, på frågan \"Sätta larmrättningen i drift när alla prov är gröna?\", där kortet angav SQL-filens summa afb0e947e9eb78f47912209eb1c7e2bdfb0013f7be4d555e61d5a13f50ccab53. 507 höjer gränsen för larmet om att GitHub-vakten har stannat från två till tolv timmar; inga rader ändras. PR #1759, head 314f62fb85c4f2dbd112c336b2d34ae6f568c201, squash-merge 9664bf53ebc6b9aa3fdd5b42ae9e733ee72627b6, fristående GODKÄNN 8043897198 på exakt head, grön obligatorisk CI med databaskedjan (körning 51651937117). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "afb0e947e9eb78f47912209eb1c7e2bdfb0013f7be4d555e61d5a13f50ccab53",
       "rollback_sha256": "a8682d1195a883b2f44ba6ae21a6d0e3b6b422eb4f64635fe26786d87e969700"
+    },
+    "511": {
+      "datum": "2026-12-25",
+      "citat": "Ja, när allt är grönt",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-25 03:55 UTC, på frågan \"Får Claude installera larmrättningen när alla prov är gröna?\", där kortet angav SQL-filens summa förkortad som 31a052c1…48fb2e. 511 gör larmen om att GitHub-vakten eller timsvepet har stannat akuta, så att de kan mejlas när ägaren slagit på mejllarmet; inga rader ändras och inget mejl skickas av installationen. PR #1778, head 47615c36293a72cc1109cd8760241b262c094bf7, squash-merge 00d5a590e8cf0303bf5eaf83209bc7b41242e1b4, fristående GODKÄNN 8056206655 på exakt head, grön obligatorisk CI med databaskedjan (körning 51726356156). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "31a052c10303d1f109278130b98558ca61679d10dd4ac3dbea2342e27e48fb2e",
+      "rollback_sha256": "884867623d4715f5c0a7a616bcec543d89a08ad51ef8e7395aa38f856b6855e4"
+    },
+    "513": {
+      "datum": "2026-12-26",
+      "citat": "Ja, sätt i drift",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-26 05:55 UTC, på frågan \"Får jag sätta omstartsfunktionen i drift i Zeus databas?\", där kortet angav SQL-filens summa. 513 låter ägarens ja på kortet \"Ska Zeus försöka igen med del N i X\" starta exakt ett nytt försök med delen, högst två per del. PR #1801, head fad4ef0f2dc24197449be0e500de954cfc2b35a6, squash-merge 78fd316cdfeafc65e3b95f29b648d4972bd67134, fristående GODKÄNN 8079764441 på exakt head, grön obligatorisk CI med databaskedjan (körning 51868678880). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "1ef657d4892377efded9a8a666a215b5ce21d6fa79ecffbd76a37f1a4b45e47d",
+      "rollback_sha256": "06eafdfe4fc47f16018b0c157ed66d475b9d8851fbd9bff0d5d6418a6953a71a"
+    },
+    "512": {
+      "datum": "2026-12-25",
+      "citat": "Ja, när allt är grönt",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-25 11:07 UTC, på frågan \"Får jag installera rättningen när alla prov är gröna?\", där kortet angav SQL-filens summa. 512 klipper bara texten före gapet i planeringens underlag, så att hela gapet alltid står med; inga rader ändras. PR #1790, head 36acd1ce8eec9aba5a84425923f2f95d4ebb1666, squash-merge 8a25febfcaf00641cbe2d4dc66351c8624688598, fristående GODKÄNN 8063330397 på exakt head, grön obligatorisk CI med databaskedjan (körning 51769052875). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "66f7b8b99de440104367a70ddcef39ffc942c1b319bc3bc8a08ae7441a8822f8",
+      "rollback_sha256": "62060b33d44fa39b6175f7e74e83b194c8c9a3ba25593902ba1ffa8d29e4a059"
+    },
+    "510": {
+      "datum": "2026-12-25",
+      "citat": "Ja, prova och installera",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-25 09:37 UTC, på frågan \"Får Claude prova och sedan installera de gemensamma bygglärdomarna?\", där kortet angav SQL-filens summa förkortad som 0ca205cf…14be och villkoret att provet och torrkörningen är gröna. 510 (idékö 52 M2) lägger till en intern bank för generella bygglärdomar utan åtkomst för API-roller; inga befintliga rader ändras. PR #1769, head cc29aa2f0decba6188205b19aded954be4812ff4, squash-merge f9ef12f3f70f01f8efb90864334b0d1c04f268d2, fristående GODKÄNN 8060021606 på exakt head, grön obligatorisk CI med databaskedjan (körning 51749401956). Prov på tillfällig Supabase-gren 2026-12-25 grönt och grenen borttagen, redovisat på #1540. Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "0ca205cfecd7c149295c8286d874dcb239d635bd5c49182fb3dfc13dde1614be",
+      "rollback_sha256": "fe9e2dbf8c4ea9282ee735355930255443a5a15baf2c964dae7e9ed992e11ce1"
     }
   },
   "readback_environment_audit": {

@@ -331,7 +331,8 @@ class Migration364(unittest.TestCase):
     def test_klienten(self):
         self.assertIn("lasSlinga('sjalvstandighet',LASRYTM.BAKGRUND_MS,", KLIENT)
         self.assertIn('@contract("views/zeus_sjalvstandighet_dygn.row.schema.json")', KLIENT)
-        self.assertIn("aktuellRutt.id==='hem'", KLIENT)
+        # Bara där kortet visas: Bygguppdrag och den gömda Hem (Tobias 2026-12-24, punkt 4).
+        self.assertIn("['hem','bygguppdrag'].includes(aktuellRutt.id)", KLIENT)
         self.assertIn("h=hemSjalvKort()+'<div class=\"matrad\">'", HEM)
         self.assertNotIn("lasSjalvstandighet(", HEM)
         self.assertIn("node sites-admin/test-v3-sjalvstandighet.cjs", (ROOT / ".github/workflows/kontrakt.yml").read_text(encoding="utf-8"))

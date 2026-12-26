@@ -1,0 +1,16 @@
+{
+  "id": "claude-omstart-av-del-20261226",
+  "vad": "513: ägarens ja på kortet om en stoppad del startar ett nytt försök med granskarens fel i uppdraget. Pants del 1 har annars bara en ny plan som väg framåt.",
+  "kedjesteg": "rättning av fel som stoppar bygget",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/513_omstart_av_stoppad_del.sql, supabase/rollback/513_omstart_av_stoppad_del.sql, supabase/migrations/vantar/513.json, tests/db/omstart_513.sql, tests/test_migration_513.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, tests/test_g0_migrationsordning.py, scripts/g0_repokvitto.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias drift-ja, och Pants del 1 har startats om med Tobias ja på kortet.",
+  "beroenden": "508 i drift.",
+  "kraver_tobias": "Drift-ja bundet till sha256.",
+  "gren": "claude/project-thread-kuy9b9",
+  "pr": 1801,
+  "lage": "Tobias 2026-12-26 00:32 svensk tid (kort): Bygg en omstartsfunktion först."
+}

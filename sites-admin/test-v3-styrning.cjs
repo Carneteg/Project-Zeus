@@ -132,7 +132,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   assert.equal(typeof s.ctx.BYGGDA['projekt/styrning'], 'function', 'vyn är registrerad');
   assert(read('v3/src/js/10-rutter.js').includes("'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt)"), 'cellens projekt kommer som argument');
   await s.ctx.vy(null);
-  assert(s.h().includes('href="#portfolj"') && !s.anrop.length && !s.fragorDb.length, 'utan valt projekt: en länk till Portföljen och inga läsningar');
+  assert(s.h().includes('href="#projekt"') && !s.anrop.length && !s.fragorDb.length, 'utan valt projekt: en länk till Portföljen och inga läsningar');
 
   let fasgrind = null;
   s.ctx.ritaStyrFasgrind = async (p) => { fasgrind = p; };
@@ -165,7 +165,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   assert(fl.includes('value="Betalning"') && fl.includes('Bygg &lt;Stripe&gt;') && fl.includes('value="Blogg" checked'), 'scope: det som saknas och det som redan är utanför');
   assert(sektion(h, 'styrMal').includes('3 / 10 betalda köp') && sektion(h, 'styrMal').includes('verifierat via Stripe'), 'målet med mätvärde');
   const pl = sektion(h, 'styrPlan');
-  assert(pl.includes('Version 2') && pl.includes('Förslag, väntar på ditt ja') && pl.includes('href="#beslut"') && pl.includes('Kassan först &lt;viktigt&gt;') && pl.includes('Kassan v1') && pl.includes('Tidigare versioner (1)'), 'byggplanen och ordrarna');
+  assert(pl.includes('Version 2') && pl.includes('Förslag, väntar på ditt ja') && pl.includes('href="#idag"') && pl.includes('Kassan först &lt;viktigt&gt;') && pl.includes('Kassan v1') && pl.includes('Tidigare versioner (1)'), 'byggplanen och ordrarna');
   const st = sektion(h, 'styrSteg');
   assert(st.includes('1 steg väntar på ditt godkännande') && st.includes('data-styr-atgard="godkann" data-steg="' + S1 + '" data-styr-projekt="' + P + '"') && st.includes('data-styr-atgard="period" data-steg="' + S4 + '" data-period="2"'), 'förslag och nästa period');
   assert(sektion(h, 'styrForlopp').includes('data-styr-form="hoj" data-styr-projekt="' + P + '"'), 'budgetformuläret bär projektet det ritades för');
@@ -508,7 +508,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     // Bara den spärrade planen: den visas som spärrad, utan ja-hänvisning och utan knapp.
     sida = setup(bas(), { planSvar: { ...plan(), planer: [sparrad], ordrar: [] } });
     await sida.ctx.vy(P); pl = sektion(sida.h(), 'styrPlan');
-    assert(!pl.includes('role="alert"') && pl.includes('Spärrad av ägaren, bygger inget') && pl.includes('class="chip fel"') && !pl.includes('href="#beslut"') && !/<button|data-styr-form/.test(pl), 'ensam spärrad plan visas utan handling');
+    assert(!pl.includes('role="alert"') && pl.includes('Spärrad av ägaren, bygger inget') && pl.includes('class="chip fel"') && !pl.includes('href="#idag"') && !/<button|data-styr-form/.test(pl), 'ensam spärrad plan visas utan handling');
     // Okänd planstatus avvisas som förut.
     sida = setup(bas(), { planSvar: { ...plan(), planer: [{ ...sparrad, status: 'pausad' }], ordrar: [] } });
     await sida.ctx.vy(P);

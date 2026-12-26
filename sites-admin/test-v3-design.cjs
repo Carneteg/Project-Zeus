@@ -107,20 +107,20 @@ assert(html.includes('$(\'vy\').innerHTML=ritaInstallningar(instData);') && html
     esc: x => String(x).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';') };
   vm.createContext(ctx);
   vm.runInContext(read('v3/src/js/47a-tema.js') + ';this.las=temaLas;this.satt=temaSatt;this.kort=temaKort;', ctx);
-  assert.equal(ctx.las(), 'system', 'standard är att följa systemet');
-  assert(/value="system" checked/.test(ctx.kort()) && /Ljust \(vitt\)/.test(ctx.kort()) && /Mörkt \(mörkblått\)/.test(ctx.kort()), 'tre val, systemet valt');
+  assert.equal(ctx.las(), 'mork', 'mörkt är standard (skisserna 2026-12-24)');
+  assert(/value="mork" checked/.test(ctx.kort()) && />Ljust</.test(ctx.kort()) && />Följ systemet</.test(ctx.kort()), 'tre val, mörkt valt');
   lyssnare.change({ target: { name: 'tema', type: 'radio', checked: true, value: 'mork' } });
   assert(rot.dataset.theme === 'dark' && lagrat['zeus.tema'] === 'mork' && ctx.las() === 'mork' && toaster.pop() === 'Mörkt tema', 'mörkt sätts och sparas');
   assert(/value="mork" checked/.test(ctx.kort()), 'kortet visar det sparade valet');
   ctx.satt('ljus');
   assert(rot.dataset.theme === 'light' && lagrat['zeus.tema'] === 'ljus', 'ljust sätts och sparas');
   ctx.satt('system');
-  assert(!('theme' in rot.dataset) && !('zeus.tema' in lagrat), 'systemet tar bort valet');
-  assert.equal(ctx.satt('<script>'), 'system', 'okänt värde ger systemet');
+  assert(!('theme' in rot.dataset) && lagrat['zeus.tema'] === 'system', 'följ systemet sparas som ett val');
+  assert.equal(ctx.satt('<script>'), 'mork', 'okänt värde ger mörkt');
   lagrat['zeus.tema'] = 'rosa';
-  assert.equal(ctx.las(), 'system', 'okänt sparat värde ger systemet');
+  assert.equal(ctx.las(), 'mork', 'okänt sparat värde ger mörkt');
   fel = true;
-  assert.equal(ctx.las(), 'system', 'blockerad lagring ger systemet');
+  assert.equal(ctx.las(), 'mork', 'blockerad lagring ger mörkt');
   assert.equal(ctx.satt('mork'), 'mork', 'temat byts även när lagringen är blockerad');
   assert.equal(rot.dataset.theme, 'dark');
 }

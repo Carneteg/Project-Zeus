@@ -1,31 +1,10 @@
 // ---------- v3: Områdesflikar ----------
 // Kommandobryggan: en flik per område (Tobias 2026-11-24).
-// Zeus-fliken (cockpit/60-cockpit.js) behålls byte-identisk i beteende; flikraden
-// läggs ovanför. Saknad siffra = "okänt", aldrig 0. Ingen ny databaskod.
+// Flikraden är borttagen: vyerna nås under Under huven (66c-under-huven.js). Saknad siffra = "okänt", aldrig 0. Ingen ny databaskod.
 // Egen sektionsrubrik krävs: 62-kodhandelser.js kommer före i byggordningen och
 // test-v3-kodhandelser.cjs tar avsnittet till nästa // ----------.
 const OF_RESERV=@reservationer();
-// Fas 2+3 (Tobias 2026-12-07): flikraden hör till Teknik. Vakter, Bygge och moln och Granskning och PR är ihopslagna
-// under Teknik (66-idag.js vyTeknik); deras egna adresser finns kvar och markerar Teknik. Idéer, Projekt och Ekonomi
-// står i huvudmenyn och har ingen flikrad.
-const OF_FLIKAR=[
- {id:'teknik',etikett:'Teknik',hash:'#teknik'},
- {id:'cockpit',etikett:'Zeus',hash:'#cockpit'},
- {id:'zeus',etikett:'Drift',hash:'#zeus'},
- {id:'zeus/vaxeln',etikett:'Växeln',hash:'#zeus/vaxeln'},
- {id:'roadmap-byggare',etikett:'Roadmap och byggare',hash:'#roadmap-byggare'}
-];
-const OF_TEKNIK_DELAR=['vakter','bygge-moln','granskning-pr'];
-const OF_UTAN_FLIKAR=new Set(['ideer','portfolj','ekonomi']);
-const OF_AKTIV=new Set(OF_FLIKAR.map(f=>f.id));
 function ofTal(v){return v===null||v===undefined||Number.isNaN(v)?'okänt':String(v);}
-function ofFlikarHtml(aktivId){
- if(OF_UTAN_FLIKAR.has(aktivId))return '';
- return '<nav class="of-flikar" aria-label="Teknik">'+OF_FLIKAR.map(f=>{
-  const vald=f.id===aktivId||f.id==='teknik'&&OF_TEKNIK_DELAR.includes(aktivId);
-  return '<a class="of-flik" href="'+f.hash+'"'+(vald?' aria-current="page"':'')+'>'+esc(f.etikett)+'</a>';
- }).join('')+'</nav>';
-}
 function ofKort(nr,titel,status,rader){
  return '<article class="of-kort"><header><span class="of-nr">'+esc(String(nr).padStart(2,'0'))+'</span><h3>'+esc(titel)+'</h3>'
   +'<span class="of-status">'+esc(status||'okänt')+'</span></header>'
@@ -46,8 +25,7 @@ function ofSenaste(omrade,rader){
    :'<p class="dampad">Inga händelser i det lästa underlaget.</p>')+'</section>';
 }
 function ofSkal(aktivId,rubrik,mening,kropp,under){
- return '<div class="of-skal" data-of="'+esc(aktivId)+'">'+ofFlikarHtml(aktivId)
-  +'<header class="of-huvud"><h1>'+esc(rubrik)+'</h1><p class="dampad">'+esc(mening)+'</p></header>'
+ return '<div class="of-skal" data-of="'+esc(aktivId)+'"><header class="of-huvud"><h1>'+esc(rubrik)+'</h1><p class="dampad">'+esc(mening)+'</p></header>'
   +kropp+(under?'<section class="of-under"><h2>Detaljer</h2>'+under+'</section>':'')+'</div>';
 }
 // M1: klar/mergad uppdrag räknas inte som pågående.
@@ -245,7 +223,7 @@ function ofKropp(id,meta,bas,{senaste=true}={}){
   +'<section class="of-funktioner"><h2>Funktioner</h2><div class="of-kortgrid">'
   +kort.map((k,i)=>ofKort(i+1,k[0],k[1],k.slice(2))).join('')+'</div></section>'+(senaste?ofSenaste(meta.rubrik,senasteRader):'');
 }
-function ofArbetsplan(data){
+function ofPlanHtml(data){
  const rader=data.roadmap;
  const projekt=new Map((data.projekt||[]).map(r=>[r.project_id,r.projekt]));
  const kolumn=(nyckel,namn)=>{
@@ -258,10 +236,13 @@ function ofArbetsplan(data){
  const plan=rader===null?'<p role="alert">Planen kunde inte läsas.</p>'
   :(rader.length===500?'<p>Visar de första 500 planposterna.</p>':'')
    +'<div class="roadmap">'+KOLUMNER.map(([k,n])=>kolumn(k,n)).join('')+'</div>';
- return '<details class="kort" id="byggarbete-plan"><summary>Roadmap</summary>'+plan+'</details>'
-  +'<details class="kort" id="byggarbete-reservationer"><summary>Uppdrag vid senaste publicering</summary>'
+ return plan;
+}
+function ofReservationerHtml(){
+ return '<details class="kort" id="byggarbete-reservationer"><summary>Uppdrag vid senaste publicering</summary>'
   +(Array.isArray(OF_RESERV?.uppdrag)?'<div class="of-bygggrid">'+ofByggareKort()+'</div>':'<p>Reservationsbild saknas.</p>')+'</details>';
 }
+function ofArbetsplan(data){return '<details class="kort" id="byggarbete-plan"><summary>Roadmap</summary>'+ofPlanHtml(data)+'</details>'+ofReservationerHtml();}
 async function vyOmrade(id){
  const meta=ofOmradeMeta(id);if(!meta){$('vy').innerHTML=felRuta(new Error('Okänt område'));return;}
  const generation=vyNummer;
@@ -276,27 +257,6 @@ async function vyOmrade(id){
  if(generation!==vyNummer||aktuellRutt?.id!==id)return;
  $('vy').innerHTML=ofSkal(id,meta.rubrik,meta.mening,innehall,'');
 }
-function ofWrapCockpit(original){
- return async function(...args){
-  await original(...args);
-  ofAterlaggCockpit();
- };
-}
-function ofAterlaggCockpit(){
- const vy=$('vy');if(!vy)return;
- if(vy.querySelector?.('.of-flikar'))return;
- if(typeof document==='undefined'||typeof document.createElement!=='function'){
-  if(typeof vy.innerHTML==='string'&&!vy.innerHTML.includes('of-flikar'))vy.innerHTML=ofFlikarHtml('cockpit')+vy.innerHTML;
-  return;
- }
- const bar=document.createElement('div');
- bar.innerHTML=ofFlikarHtml('cockpit');
- const nav=bar.firstChild;
- const skal=vy.querySelector?.('#ckSkal');
- if(skal?.parentNode)skal.parentNode.insertBefore(nav,skal);
- else if(vy.insertBefore)vy.insertBefore(nav,vy.firstChild);
- else vy.innerHTML=ofFlikarHtml('cockpit')+vy.innerHTML;
-}
 // M2: återlägg områdesflikar + skal efter omritningar som sätter $('vy').innerHTML rakt av.
 // Generationsräknare: ideRita/flik byter vy under await ofLasBas — en äldre omgång får inte
 // skriva tillbaka föregående fliks HTML (regression: avslagen saknade radera/#arkiv i test-v3-ideer).
@@ -304,7 +264,7 @@ const ofAterlaggGen=Object.create(null);
 async function ofAterlaggOmrade(id){
  const vy=$('vy');if(!vy)return;
  if(vy.querySelector?.('.of-skal'))return;
- const meta=ofOmradeMeta(id);if(!meta){vy.insertAdjacentHTML?.('afterbegin',ofFlikarHtml(id));return;}
+ const meta=ofOmradeMeta(id);if(!meta)return;
  const gen=(ofAterlaggGen[id]=(ofAterlaggGen[id]|0)+1);
  let bas={ko:null,handelser:null,celler:null,fel:[]};
  try{bas=await ofLasBas(id);}catch{bas.fel=['bas'];}
@@ -319,8 +279,8 @@ async function ofAterlaggOmrade(id){
  // Underlaget kan komma medan ägaren fyller i formuläret. Lägg navigation och
  // översikt runt de levande kontrollerna så att fokus, filval och fritext bevaras.
  if(id==='ideer'){
-  // Fas 2+3: Idéer har ingen flikrad; översikten läggs efter formuläret, i skalet som hindrar en andra omgång.
-  vyNu.insertAdjacentHTML('beforeend','<div class="of-skal" data-of="ideer">'+ofFlikarHtml(id)+kropp+'</div>');
+  // Översikten läggs efter formuläret, i skalet som hindrar en andra omgång.
+  vyNu.insertAdjacentHTML('beforeend','<div class="of-skal" data-of="ideer">'+kropp+'</div>');
   return;
  }
  // innerHTML behålls medvetet: överlämningen kräver områdessida + befintlig vy under
@@ -333,8 +293,7 @@ function ofWrapOmrade(id,original){
   await ofAterlaggOmrade(id);
  };
 }
-// Zeus: flikrad ovanför befintlig cockpit. Övriga återanvända rutter: områdessida + befintlig vy under.
-BYGGDA.cockpit=ofWrapCockpit(BYGGDA.cockpit);
+// Återanvända rutter: områdessida + befintlig vy under.
 BYGGDA.ideer=ofWrapOmrade('ideer',BYGGDA.ideer);
 BYGGDA.portfolj=ofWrapOmrade('portfolj',BYGGDA.portfolj);
 BYGGDA.ekonomi=ofWrapOmrade('ekonomi',BYGGDA.ekonomi);

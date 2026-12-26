@@ -31,7 +31,7 @@ const FAS_V3={
 };
 const FAS_STEGEN=['Idé','Validering','Bygge','Lansering','Intäkt','Skala'];
 const FAS_EJ_DRIFT='Okänt – migration 195 är inte i drift';
-const FAS_BESLUT={vantar:'Väntar på ditt svar i beslutskön',ja:'Du har sagt ja',nej:'Du sa nej',verkstalld:'Steget är höjt',misslyckad:'Höjningen misslyckades',inaktuell:'Beslutet gäller inte längre'};
+const FAS_BESLUT={vantar:'Väntar på ditt svar på Idag',ja:'Du har sagt ja',nej:'Du sa nej',verkstalld:'Steget är höjt',misslyckad:'Höjningen misslyckades',inaktuell:'Beslutet gäller inte längre'};
 const FAS_MILSTOLPE={oppen:['Öppen',''],nadd:['Nådd','projekt'],utlost:['Kill-kriteriet utlöst','fel'],stoppad:['Stoppad','']};
 const FAS_BEVISTYP={betalningar:'Betalningar',registreringar:'Registreringar',svar:'Svar från målgruppen'};
 const FAS_OBEKRAFTAT='Svaret kunde inte bekräftas. Åtgärden kan ha genomförts. Läs om och kontrollera läget innan du försöker igen; inget skickas om automatiskt.';
@@ -100,10 +100,10 @@ function fasBegaranHtml(d,c){
   const st=c.begaran_status;
   h+='<div class="rad fas-begaran"><span class="chip '+(st==='ja'||st==='verkstalld'?'projekt':st==='vantar'?'hog':st==='nej'?'':'fel')+'">'+esc(FAS_BESLUT[st]||'Okänt läge')+'</span>'
    +'<span class="dampad">Begäran om steg '+esc(c.begaran_till_steg)+(c.begaran_skapad_at?' · '+esc(tid(c.begaran_skapad_at)):'')+(c.beslut_besvarad_at?' · besvarad '+esc(tid(c.beslut_besvarad_at)):'')+'</span>'
-   +(st==='vantar'?'<a href="#beslut">Öppna beslutskön</a>':'')+'</div>';
+   +(st==='vantar'?'<a href="#idag">Öppna Idag</a>':'')+'</div>';
   if(st==='ja')h+='<div class="rad"><button type="button" class="primar" data-fas-atgard="verkstall" data-begaran="'+esc(c.begaran_id)+'"'+fasDis()+'>Höj steget till '+esc(c.begaran_till_steg)+'</button><span class="dampad">Grinden prövas igen innan steget höjs.</span></div>';
  }
- if(fasKanBegara(d))h+='<div class="rad"><button type="button" class="primar" data-fas-atgard="begar" data-projekt="'+esc(c.project_id)+'"'+fasDis()+'>Begär steg upp</button><span class="dampad">Lägger en fråga i beslutskön. Steget höjs först efter ditt ja.</span></div>';
+ if(fasKanBegara(d))h+='<div class="rad"><button type="button" class="primar" data-fas-atgard="begar" data-projekt="'+esc(c.project_id)+'"'+fasDis()+'>Begär steg upp</button><span class="dampad">Lägger en fråga på Idag. Steget höjs först efter ditt ja.</span></div>';
  else if(!fasOppenBegaran(c)&&c.steg!==null&&c.steg<5)h+='<p class="dampad">Begär steg upp visas när alla obligatoriska krav är uppfyllda'+(c.kill_utlosta.length?' och inga kill-kriterier är utlösta':'')+'.</p>';
  return h;
 }
@@ -207,14 +207,14 @@ async function fasAtgard(atgard,el){
   if(el?.dataset?.projekt!==c.project_id||!fasKanBegara(fasData))return false;
   const krav=fasNastaKrav(fasData).filter(r=>r.obligatorisk);
   return fasEfter(await fasSkriv({rpc:'zeus_steg_begar',args:{p_project_id:c.project_id},argsSchema:FAS_V3.begarArgs,svarSchema:FAS_V3.begarSvar,
-   fraga:'Begär steg upp för '+c.projekt+': steg '+c.steg+' ('+c.fas+') → '+c.nasta_steg+' ('+c.nasta_fas+')?\n\nUppfyllda krav:\n'+krav.map(r=>'✓ '+r.rubrik).join('\n')+'\n\nEn fråga läggs i beslutskön. Steget höjs först efter ditt ja.',
-   kontroll:s=>s.project_id===c.project_id&&s.fran_steg===c.steg&&s.till_steg===c.steg+1,klart:'Begäran ligger i beslutskön. Svara ja där, och höj sedan steget här.'}));
+   fraga:'Begär steg upp för '+c.projekt+': steg '+c.steg+' ('+c.fas+') → '+c.nasta_steg+' ('+c.nasta_fas+')?\n\nUppfyllda krav:\n'+krav.map(r=>'✓ '+r.rubrik).join('\n')+'\n\nEn fråga läggs på Idag. Steget höjs först efter ditt ja.',
+   kontroll:s=>s.project_id===c.project_id&&s.fran_steg===c.steg&&s.till_steg===c.steg+1,klart:'Begäran ligger på Idag. Svara ja där, och höj sedan steget här.'}));
  }
  if(atgard==='verkstall'){
   const b=el?.dataset?.begaran;
   if(!b||b!==c.begaran_id||c.begaran_status!=='ja')return false;
   return fasEfter(await fasSkriv({rpc:'zeus_steg_verkstall',args:{p_begaran_id:b},argsSchema:FAS_V3.verkstallArgs,svarSchema:FAS_V3.verkstallSvar,
-   fraga:'Höj '+c.projekt+' till steg '+c.begaran_till_steg+' ('+FAS_STEGEN[c.begaran_till_steg]+')?\nDu har sagt ja i beslutskön. Grinden prövas igen; är den inte grön ändras inget.',
+   fraga:'Höj '+c.projekt+' till steg '+c.begaran_till_steg+' ('+FAS_STEGEN[c.begaran_till_steg]+')?\nDu har sagt ja på Idag. Grinden prövas igen; är den inte grön ändras inget.',
    kontroll:s=>s.begaran_id===b&&s.project_id===c.project_id&&(s.status!=='verkstalld'||s.steg===c.begaran_till_steg),
    klart:s=>s.status==='verkstalld'?'Steget är höjt till '+s.steg+' ('+s.fas+').':'Steget höjdes inte: '+s.resultat}));
  }
