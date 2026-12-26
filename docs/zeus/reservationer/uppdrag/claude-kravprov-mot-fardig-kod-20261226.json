@@ -1,0 +1,16 @@
+{
+  "id": "claude-kravprov-mot-fardig-kod-20261226",
+  "vad": "Den som skriver de låsta kravproven ser innehållet i filer som delen inte får ändra, och får rätta egna prov som är röda mot dem. Pant del 11 stoppades 2026-12-26 av prov som gissade formuleringar.",
+  "kedjesteg": "rättning av fel som stoppar bygget",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "cloud/kravprov.py, cloud/test_kravprov.py, docs/zeus/KRAVPROV.md, docs/LESSONS.md",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI.",
+  "beroenden": "Inga.",
+  "kraver_tobias": "Nej.",
+  "gren": "claude/project-thread-kuy9b9",
+  "pr": 1818,
+  "lage": "Byggd och testad lokalt 2026-12-26."
+}
