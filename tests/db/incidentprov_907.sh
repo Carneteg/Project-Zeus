@@ -84,7 +84,7 @@ while read -r f; do
       echo 'X7 OK: 466 utan 456, 10/10 efter 464 och efter 472–474, rollback och mutation'
       ;;
   esac
-  case "$f" in */506_*|*/507_*|*/508_*|*/511_*|*/512_*|*/513_*) continue ;; esac  # installeras och provas sist, efter 476:s och 497:s prov
+  case "$f" in */506_*|*/507_*|*/508_*|*/511_*|*/512_*|*/513_*|*/515_*) continue ;; esac  # installeras och provas sist, efter 476:s och 497:s prov
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
@@ -118,6 +118,8 @@ $Q -d "$DB" -f "$DIR/granskningens_utfall_508.sql" || fel "Granskningens utfall 
 mig "$DB" "$REPO"/supabase/migrations/508_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '508 gick inte att köra i basen'; }
 $Q -d "$DB" -f "$DIR/omstart_513.sql" || fel "Omstart av stoppad del 513"
 mig "$DB" "$REPO"/supabase/migrations/513_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '513 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/omstart_k1_515.sql" || fel "Omstart efter K1 515"
+mig "$DB" "$REPO"/supabase/migrations/515_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '515 gick inte att köra i basen'; }
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"
 

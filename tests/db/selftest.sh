@@ -820,6 +820,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "508_granskningens_utfall.sql" ]; then continue; fi  # X7
   # 513 (omstart av en stoppad del) kräver 508 och provas efter den i X7 (tests/db/omstart_513.sql).
   if [ "$(basename "$f")" = "513_omstart_av_stoppad_del.sql" ]; then continue; fi  # X7
+  # 515 (omstart efter publiceringskontrollen) kräver 513 och provas efter den i X7 (tests/db/omstart_k1_515.sql).
+  if [ "$(basename "$f")" = "515_omstart_efter_k1.sql" ]; then continue; fi  # X7
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
   # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
   # (tests/db/rollogg_375.sh).
