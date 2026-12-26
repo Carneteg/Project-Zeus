@@ -55,3 +55,22 @@ En spärr i taget, och leveransen mäts efter varje.
 - **Databasen (437):** när `flodesprov.aktiv` är på lägger `zeus_order_provkrav_400` till flödeskraven. `zeus_projekt_innehallsprov_moln_400` sparar molnets utfall (`flode`, `flode_orsak`), och `zeus_leveranskvitto_innehall_400` gör ett flöde som inte gick igenom till en brist i kvittot. Spärren av: inga flödeskrav, inget ändras.
 - **Molnet (`cloud/flodesprov.py`):** efter 400:s innehållsprov, bara när databasen gav flöden. Chrome via Playwright i en egen process med tom miljö och en hård tidsgräns runt processgruppen (60 s per flöde). Ett steg har 10 s. Ett flöde som lämnar projektets värd underkänns.
 - **Före `flodesprov.aktiv` = true (rättat, 489):** planeraren fick ingen instruktion om FLÖDE-rader, så inga flöden skrevs. Planeringsmallen `zeus_byggplan_planeringsmal` är låst med md5 i `zeus_byggplan_kalla_327`, i självtesten för 327, 330, 410 och 425 och i den väntande 456, så 489 sätter i stället in instruktionen i planeringsmålet där uppdraget skapas (`zeus_nasta_plan_lagg`, före lärdomarna och 363:s sista regelrad före svarsformatet, och inte i ett mål som 363 kapat, där 367:s omplanering godtar text) och flyttar kontrollsummorna i 409:s och 439:s självtester, som låser den funktionen. Bara när `flodesprov.aktiv` är på. Instruktionens exempel prövas mot 437:s regel i självtestet. Den gäller planer som görs efter påslaget; befintliga planer och ordrar får inga FLÖDE-rader.
+
+## 514: provarloopen (byggd 2026-12-26, av tills Tobias slår på den)
+
+- **Varför:** kravprovet (435) läser filer och flödesprovet (437) gör bara de steg planeraren skrev. Ingen använde den färdiga produkten, så en del kunde godkännas utan att någon hade provkört den.
+- **När:** efter granskningen, mergen och Vercels produktionsdeploy, men före `zeus_byggorder_granskad`. Nästa del startar inte och planen blir inte klar förrän provet går igenom. 437 och leveranskvittot körs efteråt, som förut.
+- **Provet (`cloud/provare.py`):** en modell från en annan familj än byggaren styr Chrome steg för steg. Fast testlista: orderns krav, konstiga och mycket långa värden, avbrott mitt i, samma sak två gånger. Vid planens sista del prövas hela produktens krav.
+- **Koden avgör, inte modellen:** ett ja kräver att handlingarna verkligen gjordes (webbläsarens logg). Ett fel räknas bara om det har en grund (ett krav citeras ordagrant) och Zeus kan återskapa det i en ny webbläsare med samma steg.
+- **Nej:** delen underkänns med felet och stegen i motiveringen, och `zeus_byggorder_granskad` lägger en rättning. Högst `bygge.max_rattningar` (2), alltså tre varv, sedan stopp.
+- **Provet går inte att göra** (ingen modell, ingen webbläsare, tiden eller pengarna slut): varken ja eller nej. Hindret anmäls (365). Går underlaget inte att läsa mergas inget.
+- **Fel som inte gick att återskapa** stoppar inte. De blir ett ärende (508, `bevis_saknas`).
+- **Gränser:** högst 60 svar, 12 minuter och 15 kr per prov, inom orderns högsta kostnad och jobbets tid. Bara projektets egen värd; länkar till kassan öppnas inte. E-post bara till `@example.com`. Provet räknas inte som besök.
+- **Uppmätt lokalt 2026-12-26** (syntetisk bokningssida, riktig modell, inte genom Växeln): den hela sidan fick ja 3 av 3, sidan med dubbla bokningar nej 3 av 3, räknefel, krasch och nere nej 1 av 1 var. 0,47–0,77 kr och 96–185 s per prov.
+
+### Kända begränsningar
+
+- En trasig version ligger ute tills rättningen är klar. Vercel bygger inga förhandsversioner för `zeus/p-…`-grenarna, så delen kan inte provas före publiceringen utan en ny Vercel-koppling (Tobias beslut).
+- Provaren lämnar provrader ("Zeus prov …") i produktens data, eftersom den använder den riktiga produkten.
+- Avbryts jobbet mellan mergen och provets svar är delen mergad men inte godkänd, och ordern kan byggas igen.
+- Sidor bakom inloggning provas bara så långt en ny besökare kommer.

@@ -58,7 +58,8 @@ WORKFLOWS = {
     # Bind stays in the existing credential step after tests, never in setup or generated code.
     ".github/workflows/zeus-project-build.yml": {
         # K1: strategin är en hemlighet i samma byggsteg, aldrig en variabel.
-        "blob": "9919e00b2dd2817370a326c3a68162be65457419",
+        # 514: ZEUS_TIMEOUT_MIN är jobbets egen tidsgräns (inputs.timeout_min), ingen hemlighet.
+        "blob": "ecf0ecea255aada07ae095c443b7d71589268463",
         "jobs": {"build_order": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_STRATEGIER_JSON", "ZEUS_BYGGARE_APP_KEY"}},
         "placements": [("build_order", 6, "SUPABASE_SERVICE_ROLE_KEY"), ("build_order", 6, "ZEUS_STRATEGIER_JSON"),
                        ("build_order", 6, "ZEUS_BYGGARE_APP_KEY")],

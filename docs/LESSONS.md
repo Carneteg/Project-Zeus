@@ -1611,3 +1611,14 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   låser `zeus_stopp_svep_339` och blir annars rött, utan att X7-provet märker det.
 - "GitHub svarade inte" är inte "appen är inte installerad". Fånga `GitHubSvaradeInte` före `AppTokenError`, annars får
   ägaren ett kort om att installera något som redan är installerat.
+
+## 2026-12-26: provarloopen (514)
+- En modell som letar fel hittar fel även i en hel produkt. Första rundan underkände den hela sidan 3 av 3 gånger (två
+  avsiktliga bokningar kallades dubblett). Prova alltid mot en hel produkt flera gånger, inte bara mot trasiga, och låt
+  koden kräva grund, ordagrant citat och återskapade steg.
+- Playwrights `networkidle` är redan uppfyllt efter första laddningen, så "Sparar…" lästes som slutläge. Räkna egna
+  pågående anrop i stället.
+- Vercel bygger inte förhandsversioner för grenar som Zeus app pushar (BLOCKED). Räkna inte med en förhandsadress.
+- Växelns idempotensnyckel är uppdrag, klass och löpnummer. Två roller med samma klass i samma körning behöver skilda
+  löpnummer, annars får den andra rollen den förstas svar.
+- 481:s startgrind stoppar även rättningsordrar i databasprov med påhittade projekt. Stäng av triggern i provets transaktion.

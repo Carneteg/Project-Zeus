@@ -52,6 +52,7 @@ from cloud import forbedomning as fbm  # noqa: E402
 from cloud import skydd as sk  # noqa: E402
 from cloud import bevis as bv  # noqa: E402
 from cloud import kravprov as kpm  # noqa: E402
+from cloud import provare as pvm  # noqa: E402
 
 KORNING = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
 SHA = re.compile(r'^[0-9a-f]{40}$')
@@ -111,7 +112,9 @@ RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_grans
        'zeus_felko_krav_spara_419',
        # 435: orderns låsta kravprov (null när kravprov.aktiv är av).
        'zeus_kravprov_order_435', 'zeus_kravprov_olasta_441',
-       'zeus_publiceringskrav_466', 'zeus_publiceringskvitto_466')
+       'zeus_publiceringskrav_466', 'zeus_publiceringskvitto_466',
+       # 514: provarens krav (null när provarloop.aktiv är av).
+       'zeus_provarloop_underlag_514')
 BEVIS_SOKVAG = re.compile(r'^[0-9a-f-]{36}/[0-9a-f-]{36}/(fore|efter)-(desktop|mobil)-(ljus|mork)\.png$')
 
 
@@ -363,6 +366,9 @@ INGEN_CI = 'ingen CI: projektet har ingen CI som kördes på PR:en; det räknas 
 # Den läses med publiceringens nyckel (statuses: read); ingen Vercel-nyckel behövs.
 PUBLICERING_VANTA_S = 4 * 60
 PUBLICERING_INTERVALL_S = 20
+# 514: minuter av jobbets tidsgräns som provaren inte får använda: installationen före körningen och leveranskvittot efter.
+JOBBSTART_MIN = 3
+EFTER_PROVET_MIN = 5
 VERCEL_STATUS = re.compile(r'Vercel(?: [–-] (.{1,100}))?')
 PRODUKTIONSADRESS = re.compile(r'https://(zeus-[a-z0-9][a-z0-9-]{1,28}[a-z0-9]\.vercel\.app)/?')
 # 376: webbläsarprovet öppnar adressen med markören, så att sajtens zeus-besok.js (091) sparar en sidvisning som
@@ -417,6 +423,31 @@ def priser_i_dom(dom):
     text = html.unescape(re.sub(r'(?s)<[^>]*>', ' ', text))
     traffar = [re.sub(r'\s+', ' ', m.group(0)).strip()[:80] for m in PRIS.finditer(text)]
     return len(traffar), traffar[:5]
+
+
+def vanta_deploy(gh, sha, slug, *, sleep=time.sleep, vanta_s=PUBLICERING_VANTA_S, intervall_s=PUBLICERING_INTERVALL_S):
+    """Väntar in Vercels produktionsdeploy av sha. Ger det sista läget (vercel_lage)."""
+    lage = None
+    varv = max(1, int(vanta_s // max(1, intervall_s)) + 1)
+    for i in range(varv):
+        lage = vercel_lage(gh, sha, slug)
+        if lage in ('klar', 'fel'):
+            break
+        if i < varv - 1:
+            sleep(intervall_s)
+    return lage
+
+
+def provarunderlag(db, order):
+    """514: kraven provaren ska pröva, eller None när provarloopen är av."""
+    if db.installning('provarloop.aktiv') is not True:
+        return None
+    u = db.rpc('zeus_provarloop_underlag_514', {'p_order': order['order_id']})
+    if u is None:  # stängdes av mellan de två läsningarna
+        return None
+    if not isinstance(u, dict) or not isinstance(u.get('delar'), list):
+        raise pb.ByggFel('provarunderlaget har fel form')
+    return u
 
 
 # 400: fakta om sidan för vilken projekttyp som helst. Databasen avgör ur projektets egna kriterier vilka som krävs
@@ -840,14 +871,7 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
         return utfall('okand_sha', 'merge-commiten är okänd; inget leveranskvitto')
     last = order.get('_last_commit')
     last = last if isinstance(last, str) and SHA.fullmatch(last) else None
-    lage = None
-    varv = max(1, int(vanta_s // max(1, intervall_s)) + 1)
-    for i in range(varv):
-        lage = vercel_lage(gh, sha, slug)
-        if lage in ('klar', 'fel'):
-            break
-        if i < varv - 1:
-            sleep(intervall_s)
+    lage = vanta_deploy(gh, sha, slug, sleep=sleep, vanta_s=vanta_s, intervall_s=intervall_s)
     kvitto = db.rpc('zeus_projekt_publicerad_moln', {'p_order': order['order_id'], 'p_last_commit': last,
                                                      'p_mergad_sha': sha, 'p_vercel': lage, 'p_adress': url})
     if lage != 'klar':
@@ -1280,7 +1304,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
               sandbox=pb.run_in_sandbox, run=subprocess.run, sleep=time.sleep, forbedom=None,
               bevis=bv.skarmdumpar, automerge=True, branch=None, github=None, vakt=None, orderfil_i_pr=True,
               ws_factory=pb.Arbetskatalog, tak_max_min=None, ci_timeout=CI_VANTA_S, prov=None, importkontext=None,
-              granskarfamiljer=None, publicering=None, granskning_typad=False, betallank=None):
+              granskarfamiljer=None, publicering=None, granskning_typad=False, betallank=None, provning=None):
     """Hela ordern. Returnerar ett utfall {'steg', 'ok', 'text', ...}. Kastar ByggFel när ordern
     inte kunde lämnas in (då lämnas den tillbaka som planerad via uppdragets fel).
 
@@ -1302,7 +1326,12 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     (zeus_byggorder_granskad, högst bygge.max_rattningar, sedan ägaren via 508). Bevis saknas och process stoppar inte:
     de blir ett ärende efter mergen (zeus_granskning_uppfoljning_508). Kan ingen modell granska mergas inget, och hindret
     anmäls (365). Gäller bara när Zeus själv mergar (automerge) i ett projektrepo, aldrig självbygget eller ett
-    importerat repo."""
+    importerat repo.
+
+    514 (provarloopen): provning(order, underlag, client, familjer, url, kostnad) använder den publicerade delen i en
+    webbläsare efter mergen men före zeus_byggorder_granskad. Ett nej ger en rättning på samma sätt som ett sakfel, så
+    nästa del startar inte och planen blir inte klar. Går provet inte att göra anmäls hindret (365). Av när
+    zeus_provarloop_underlag_514 ger null (provarloop.aktiv är av)."""
     pb.normalisera_granskare(order)
     repo, slug = order['repo'], order['slug']
     journal = pb.journal_path(order)
@@ -1719,7 +1748,25 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         return {'ok': True, 'pr': pr, 'url': url, 'branch': branch, 'head': head, 'kostnad_sek': kostnad,
                 'motivering': mot, 'granskad': res, 'vantar_pa_agaren': True, 'text':
                 f'PR #{pr} godkänd av granskaren; väntar på ägarens merge i beslutskön: {mot}'}
+    def provhinder(skal, mergad):
+        """514: provet gick inte att göra. Delen är varken godkänd eller underkänd; hindret får ett ärende (365)."""
+        skal = skydd.dolj(skal)[:2000]
+        historik['verifieringsarbete'] = 'provare_saknas'
+        db.rpc('zeus_byggorder_granskningshinder', {'p_order': order['order_id'], 'p_head': head, 'p_motivering': skal})
+        return {'ok': False, 'pr': pr, 'url': url, 'branch': branch, 'head': head, 'kostnad_sek': kostnad,
+                'motivering': skal, 'verifieringsarbete': 'provare_saknas',
+                'text': f"PR #{pr} {'mergad' if mergad else 'byggd'}; leveransen är inte provad. {skal}"}
+
     merge_sha = None
+    underlag514 = None
+    if ok and typad and provning is not None:
+        # 514: läses före mergen, så att en del aldrig mergas när provet inte ens kan börja.
+        try:
+            underlag514 = provarunderlag(db, order)
+        except Avbruten:
+            raise
+        except Exception as e:  # noqa: BLE001  spärren är på men underlaget gick inte att läsa: hinder, inget ja
+            return provhinder(f'Provaren kunde inte starta: underlaget gick inte att läsa ({type(e).__name__}).', False)
     if ok and publicering is registrera_publicering:
         try:
             krav466 = k1_krav(db, slug, order)
@@ -1746,9 +1793,45 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             merge_sha = gh.merge(pr, head, f"Del {order['del_nr']}: {order['titel']} (#{pr})")
         except pb.ByggFel as e:
             ok, mot = False, f'Godkänd men {e}; ordern görs om mot aktuell main.'
+    provad = None
+    if ok and underlag514 is not None:
+        lage = vanta_deploy(gh, merge_sha, slug, sleep=sleep)
+        if lage == 'klar':
+            provare = vaxel_factory('granska', pvm.PROMPT_VERSION)
+            try:
+                provad = provning(order, underlag514, provare, familjer, produktionsadress(slug), kostnad)
+            except Avbruten:
+                raise
+            except Exception as e:  # noqa: BLE001  delen är mergad: ett okänt fel här får aldrig bygga om den
+                provad = {'utfall': 'hinder', 'motivering': f'Provaren stannade med ett oväntat fel ({type(e).__name__}).',
+                          'kostnad_sek': provare.total_sek}
+            kostnad = round(kostnad + provad['kostnad_sek'], 4)
+        elif lage == 'fel':
+            provad = {'utfall': 'underkand', 'motivering': pvm.PREFIX + 'Produkten startar inte. Vercel kunde inte publicera '
+                      'versionen; kontrollera vercel.json, byggskriptet och paketlistan.'}
+        else:
+            provad = {'utfall': 'hinder', 'motivering': 'Provaren kunde inte starta: Vercel blev inte klar med publiceringen.'}
+        provad['motivering'] = skydd.dolj(provad['motivering'])
+        # Publik logg: bara utfallet, aldrig vad som provades eller hittades.
+        print(f"Provaren: {provad['utfall']}, {provad.get('varv', 0)} svar, {provad.get('kostnad_sek', 0)} kr, "
+              f"{provad.get('sekunder', 0)} s", file=sys.stderr)
+        if provad.get('rapport'):
+            try:
+                gh.kommentera(pr, skydd.dolj(provad['rapport']))
+            except Avbruten:
+                raise
+            except Exception as e:  # noqa: BLE001  utfallet och felen finns också i databasen
+                print(f'Provarens rapport kunde inte kommenteras ({type(e).__name__})', file=sys.stderr)
+        if provad['utfall'] == 'hinder':
+            return provhinder(provad['motivering'], True)
+        if provad['utfall'] == 'underkand':
+            ok, mot = False, provad['motivering'][:2000]
+        else:
+            plats = max(0, MAX_FYND - len(granskningsfynd))
+            granskningsfynd += [{**f, 'text': skydd.dolj(f['text'])} for f in provad.get('fynd') or []][:plats]
     res = db.rpc('zeus_byggorder_granskad', {'p_order': order['order_id'], 'p_godkand': ok,
                                              'p_motivering': mot if len(mot) >= 10 else mot + ' (granskning)'})
-    text = f"PR #{pr} {'godkänd och mergad' if ok else 'underkänd'}: {mot}"
+    text = f"PR #{pr} {'godkänd och mergad' if ok else 'mergad men underkänd' if provad else 'underkänd'}: {mot}"
     if ok and granskningsfynd:
         # Bevis saknas och process stoppar inte, men följs upp. Mergen är gjord; ett fel här syns i texten och loggen.
         for sista in (False, True):
@@ -1821,8 +1904,18 @@ def _projekt_forbered(order, db, env):
     def tokens(perms):
         return github_app.installation_token(org, app_id, key, permissions=perms,
                                              repositories=[order['slug']])
+    borjan = time.monotonic()
+
+    def provning(order, underlag, client, familjer, url, kostnad):
+        # 514: provet ryms i det som är kvar av jobbets tid (med plats för leveranskvittot) och av orderns högsta kostnad.
+        jobb_min = float(env.get('ZEUS_TIMEOUT_MIN') or 30)
+        kvar_s = (jobb_min - JOBBSTART_MIN - EFTER_PROVET_MIN) * 60 - (time.monotonic() - borjan)
+        tak = db.installning('bygge.order_max_sek')
+        kvar_sek = (float(tak) if type(tak) in (int, float) else 100.0) - kostnad
+        return pvm.prova(order, underlag, client, familjer, url, binar=bv.chrome(), ua=WEBBLASARE_UA,
+                         tak_sek=min(pvm.MAX_SEK, kvar_sek), tid_s=kvar_s, run_id=int(env.get('GITHUB_RUN_ID', '0') or 0))
     return {'tokens': tokens, 'granskarfamiljer': db.granskarfamiljer, 'publicering': registrera_publicering,
-            'granskning_typad': True}  # ägarbeslutet 2026-12-24: sakfel stoppar mergen, övriga fynd följs upp
+            'provning': provning, 'granskning_typad': True}  # ägarbeslutet 2026-12-24: sakfel stoppar mergen, övriga fynd följs upp
 
 
 def main(env=None, *, make_client=None):
@@ -1886,8 +1979,8 @@ def kor_korning(env=None, *, make_client=None, forbered, version):
             with tempfile.TemporaryDirectory(prefix='zeus-bygg-') as tmp:
                 res = run_order(order, db=db, vaxel_factory=vaxel_factory, workroot=tmp,
                                 run_id=run_id, forbedom=forbedom, betallank=betallank, **extra)
-            if res.get('verifieringsarbete') == 'reservgranskare_saknas':
-                utfall, orsak, code = 'misslyckad', 'reservgranskare_saknas', 1
+            if res.get('verifieringsarbete') in ('reservgranskare_saknas', 'provare_saknas'):
+                utfall, orsak, code = 'misslyckad', res['verifieringsarbete'], 1
             db.avsluta_uppdrag(order['task_id'], code == 0, res['text'])
             # The build attempt has ended; an open verification order is not
             # a successful delivery or a negative verdict about the builder.

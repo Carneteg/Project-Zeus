@@ -498,6 +498,7 @@ class Inkoppling(unittest.TestCase):
             'zeus_projekt_provkrav_moln_400', 'zeus_projekt_innehallsprov_moln_400',
             'zeus_projekt_leveranskvitto_arende_400', 'zeus_felko_krav_spara_419', 'zeus_kravprov_order_435',
             'zeus_kravprov_olasta_441', 'zeus_publiceringskrav_466', 'zeus_publiceringskvitto_466',
+            'zeus_provarloop_underlag_514',
         ))
         kostnad = src.index("    kostnad = utfall['kostnad_sek']\n")
         tillagg = src.index("        kostnad = round(kostnad + krav.kostnad_sek, 4)\n")

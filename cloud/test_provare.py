@@ -1,0 +1,311 @@
+"""514: provaren (cloud/provare.py). Modellen och webbläsaren är attrapper; barnprocessen provas med riktig Chrome."""
+import http.server
+import importlib.util
+import json
+import sys
+import threading
+import time
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from cloud import bevis as bv  # noqa: E402
+from cloud import projektbygge as pb  # noqa: E402
+from cloud import provare as pvm  # noqa: E402
+
+URL = 'https://zeus-bokning.vercel.app'
+ORDER = {'order_id': 'o', 'del_nr': 1, 'forsok': 0, 'titel': 'Boka', 'mal': 'Besökaren bokar en tid.',
+         'klart_nar': ['Besökaren kan boka en tid och ser den i listan']}
+UNDERLAG = {'hela': False, 'delar': [{'nr': 1, 'titel': 'Boka', 'klart_nar': ORDER['klart_nar']}]}
+LAGE = {'ok': True, 'status': 200, 'sokvag': '/', 'titel': 'Boka', 'text': 'Boka tid', 'falt': ['"Namn" (text) = ""'],
+        'knappar': ['"Boka"'], 'lankar': []}
+FYLL = {'gor': 'fyll_i', 'mal': 'Namn', 'varde': 'Zeus prov {unik}'}
+LANG = {'gor': 'fyll_i', 'mal': 'Namn', 'varde': 'a', 'upprepa': pvm.LANGT}
+BOKA = {'gor': 'klicka', 'mal': 'Boka'}
+DUBBEL = {**BOKA, 'ganger': 2}
+AVBRYT = {'gor': 'avbryt', 'mal': 'Boka', 'hur': 'ladda_om'}
+ALLT = [FYLL, BOKA, LANG, BOKA, AVBRYT, DUBBEL]
+FEL = {'del': 'tva_ganger', 'rubrik': 'Ett dubbelklick på Boka ger två bokningar.', 'grund': 'dubblett',
+       'forvantat': 'En bokning i listan.', 'hande': 'Två likadana rader i listan.', 'steg': [FYLL, DUBBEL],
+       'bevis': {'typ': 'syns', 'text': 'Zeus prov {unik}', 'antal': 2}}
+
+
+def rader(**resultat):
+    return [{'del': d, 'resultat': resultat.get(d, 'gick'), 'gjort': 'Provade delen.', 'visade': 'Det gick bra.'}
+            for d in pvm.PROVDELAR]
+
+
+def anrop(namn, i, **inp):
+    return {'type': 'tool_use', 'id': f't{i}', 'name': namn, 'input': inp}
+
+
+def gor(*steg):
+    return [anrop('handling', i, **s) for i, s in enumerate(steg)]
+
+
+def dom(fel=(), **resultat):
+    return [anrop('utlatande', 0, prov=rader(**resultat, **{f['del']: 'fel' for f in fel}), fel=list(fel))]
+
+
+class Klient:
+    """Svarar i tur och ordning. Ett svar som är ett undantag kastas."""
+
+    def __init__(self, *svar, kostnad=0.02, modell=None):
+        self.svar, self.kostnad, self.modell = list(svar), kostnad, modell
+        self.total_sek, self.modeller, self.calls, self.anrop = 1.0, {'anthropic/fore'}, 3, []
+
+    def create(self, **req):
+        self.anrop.append(json.loads(json.dumps(req)))
+        self.total_sek += self.kostnad
+        svar = self.svar.pop(0) if len(self.svar) > 1 else self.svar[0]
+        if isinstance(svar, Exception):
+            raise svar
+        self.modeller.add(self.modell or req['las_familjer'][0] + '/m')
+        return {'content': svar, 'stop_reason': 'tool_use'}
+
+
+class Sida:
+    """En bokningssida. dubbel: ett dubbelklick sparar två rader. bara_forst: felet syns bara i den första webbläsaren."""
+
+    def __init__(self, dubbel=False, bara_forst=False, start=None, krasch=False):
+        self.dubbel, self.bara_forst, self.start, self.krasch = dubbel, bara_forst, start, krasch
+        self.nya, self.stangd, self.steg = [], 0, []
+
+    def __call__(self, url, binar, ua):
+        self.oppnad = (url, binar, ua)
+        return self
+
+    def ny(self, unik):
+        self.nya.append(unik)
+        self.unik, self.namn, self.lista = unik, '', []
+        return dict(self.start or LAGE)
+
+    def gor(self, s):
+        if self.krasch:
+            raise pvm.WebblasarFel('webbläsaren stannade')
+        self.steg.append(s)
+        if s['gor'] == 'fyll_i':
+            self.namn = (s['varde'] * s.get('upprepa', 1)).replace(pvm.UNIK, self.unik)
+        elif s['gor'] == 'klicka':
+            trasig = self.dubbel and not (self.bara_forst and len(self.nya) > 1)
+            self.lista += [self.namn] * (s.get('ganger', 1) if trasig else 1)
+        return {**LAGE, 'text': '\n'.join(['Boka tid'] + self.lista)}
+
+    def stang(self):
+        self.stangd += 1
+
+
+def prova(klient, sida, familjer=('openai',), **kw):
+    return pvm.prova(ORDER, UNDERLAG, klient, list(familjer), URL, webblasare=sida, sleep=lambda s: None,
+                     **{'binar': '/chrome', 'run_id': 77, **kw})
+
+
+class Steg(unittest.TestCase):
+    def test_giltiga_steg_behaller_bara_kanda_falt(self):
+        self.assertEqual(pvm.ett_steg({**FYLL, 'hur': 'x', 'annat': 1}), (FYLL, None))
+        self.assertEqual(pvm.ett_steg({'gor': 'ladda_om', 'mal': 'x'}), ({'gor': 'ladda_om'}, None))
+        for s in ALLT + [{'gor': 'ga_till', 'mal': '/boka?dag=1'}, {'gor': 'tangent', 'mal': 'Enter'}]:
+            self.assertEqual(pvm.ett_steg(s), (s, None))
+
+    def test_ogiltiga_steg_nekas(self):
+        for s in (None, {'gor': 'kor_js', 'mal': 'x'}, {'gor': 'klicka'}, {'gor': 'ga_till', 'mal': 'https://annan.se/'},
+                  {'gor': 'ga_till', 'mal': '//annan.se'}, {'gor': 'tangent', 'mal': 'F12'}, {'gor': 'fyll_i', 'mal': 'Namn'},
+                  {**BOKA, 'ganger': 4}, {**BOKA, 'ganger': True}, {'gor': 'avbryt', 'mal': 'Boka'},
+                  {**LANG, 'varde': 'ab', 'upprepa': pvm.MAX_VARDE}):
+            self.assertIsNone(pvm.ett_steg(s)[0], s)
+
+    def test_epost_bara_till_exempeldomanen(self):
+        self.assertIsNone(pvm.ett_steg({**FYLL, 'varde': 'a@gmail.com'})[0])
+        self.assertIsNone(pvm.ett_steg({**FYLL, 'varde': 'a@example.com.se'})[0])
+        self.assertIsNotNone(pvm.ett_steg({**FYLL, 'varde': 'zeus{unik}@example.com'})[0])
+
+    def test_bevis(self):
+        l = {'text': 'Zeus  prov zp1\nzeus prov ZP1', 'serverfel': [], 'skriptfel': ['x']}
+        self.assertTrue(pvm.bevisat(FEL['bevis'], l, 'zp1'))
+        self.assertFalse(pvm.bevisat(FEL['bevis'], l, 'zp2'))
+        self.assertTrue(pvm.bevisat({'typ': 'syns_inte', 'text': 'Tack'}, l, 'zp1'))
+        self.assertFalse(pvm.bevisat({'typ': 'serverfel', 'text': ''}, l, 'zp1'))
+        self.assertTrue(pvm.bevisat({'typ': 'skriptfel', 'text': ''}, l, 'zp1'))
+
+
+class Utlatandet(unittest.TestCase):
+    def saknas(self, steg, **resultat):
+        return pvm.saknade_handlingar([({'gor': 'ga_till', 'mal': '/'}, LAGE)] + [(s, LAGE) for s in steg], rader(**resultat))
+
+    def test_gick_kraver_att_handlingen_gjordes(self):
+        self.assertEqual(self.saknas(ALLT), [])
+        ut = ' '.join(self.saknas([FYLL, BOKA]))
+        for d in ('konstiga_varden', 'avbrott', 'tva_ganger'):
+            self.assertIn(d, ut)
+        self.assertIn('inte skickats in', ' '.join(self.saknas([FYLL, DUBBEL, AVBRYT, LANG])))
+        self.assertEqual(self.saknas([LANG, BOKA, BOKA, {'gor': 'ladda_om'}]), [])
+
+    def test_misslyckade_handlingar_raknas_inte(self):
+        logg = [(s, {**LAGE, 'ok': False}) for s in ALLT]
+        self.assertEqual(len(pvm.saknade_handlingar(logg, rader())), 3)
+
+    def test_ej_tillampligt_bara_pa_en_sida_utan_falt_och_knappar(self):
+        ej = {d: 'ej_tillampligt' for d in ('konstiga_varden', 'avbrott', 'tva_ganger')}
+        self.assertEqual(len(self.saknas([], **ej)), 3)
+        tom = [({'gor': 'ga_till', 'mal': '/'}, {**LAGE, 'falt': [], 'knappar': []})]
+        self.assertEqual(pvm.saknade_handlingar(tom, rader(**ej)), [])
+        self.assertEqual(len(pvm.saknade_handlingar(tom, rader(**ej, krav='ej_tillampligt'))), 1)
+
+    def test_grund_kravs_och_kravet_citeras_ordagrant(self):
+        krav = pvm.kravtext(ORDER, UNDERLAG)
+        self.assertIsNone(pvm.ogrundat(FEL, krav))
+        self.assertIn('grund', pvm.ogrundat({**FEL, 'grund': 'smak'}, krav))
+        f = {**FEL, 'grund': 'krav'}
+        self.assertIn('citatet', pvm.ogrundat({**f, 'citat': 'Sidan ska vara blå och fin'}, krav))
+        self.assertIn('citatet', pvm.ogrundat({**f, 'citat': 'kan'}, krav))
+        self.assertIsNone(pvm.ogrundat({**f, 'citat': 'Besökaren kan  boka en tid'}, krav))
+
+    def test_tva_avsiktliga_inskickningar_ar_ingen_dubblett(self):
+        self.assertIn('på nytt', pvm.ogrundat({**FEL, 'steg': [FYLL, BOKA, FYLL, BOKA]}, ''))
+
+    def test_formen(self):
+        self.assertIsNone(pvm.tolka_utlatande({'prov': rader(), 'fel': []}, '')[2])
+        for inp in (None, {'prov': rader()[:3], 'fel': []}, {'prov': rader(krav='fel'), 'fel': []},
+                    {'prov': rader(), 'fel': [FEL]}, {'prov': rader(tva_ganger='fel'), 'fel': [FEL] * 4},
+                    {'prov': rader(tva_ganger='fel'), 'fel': [{**FEL, 'steg': [BOKA] * 16}]},
+                    {'prov': rader(tva_ganger='fel'), 'fel': [{**FEL, 'bevis': {'typ': 'syns', 'text': 'Boka', 'antal': 2}}]}):
+            self.assertIsNotNone(pvm.tolka_utlatande(inp, '')[2], inp)
+
+    def test_sista_delen_provar_hela_produkten(self):
+        u = {'hela': True, 'delar': [{'nr': 1, 'titel': 'Boka', 'klart_nar': ['a']}, {'nr': 2, 'titel': 'Avboka', 'klart_nar': ['Går att avboka']}]}
+        self.assertIn('Går att avboka', pvm.kravtext(ORDER, u))
+        self.assertNotIn('Går att avboka', pvm.kravtext(ORDER, {**u, 'hela': False}))
+
+
+class Provet(unittest.TestCase):
+    def test_hel_produkt_godkanns(self):
+        sida, k = Sida(), Klient(gor(*ALLT), dom())
+        u = prova(k, sida)
+        self.assertEqual((u['utfall'], u['modell'], u['varv'], u['kostnad_sek']), ('godkand', 'openai/m', 2, 0.04))
+        self.assertIn('Alla handlingar', u['rapport'])
+        self.assertEqual((u['fynd'], sida.stangd, sida.oppnad[0]), ([], 1, URL))
+        self.assertEqual(k.anrop[0]['las_familjer'], ['openai'])
+        self.assertGreaterEqual(k.calls, 1000)  # krockar inte med granskarens nycklar i Växeln
+
+    def test_aterskapat_fel_underkanner_med_stegen(self):
+        sida = Sida(dubbel=True)
+        u = prova(Klient(gor(*ALLT), dom([FEL])), sida)
+        self.assertEqual(u['utfall'], 'underkand')
+        self.assertTrue(u['motivering'].startswith(pvm.PREFIX))
+        for t in ('Ett dubbelklick på Boka', '2 gånger snabbt', 'Två likadana rader'):
+            self.assertIn(t, u['motivering'])
+        self.assertLessEqual(len(u['motivering']), 2000)
+        self.assertEqual(len(set(sida.nya)), 2)  # ny webbläsare, nytt unikt ord
+
+    def test_fel_som_inte_gar_att_aterskapa_stoppar_inte_men_foljs_upp(self):
+        u = prova(Klient(gor(*ALLT), dom([FEL])), Sida(dubbel=True, bara_forst=True))
+        self.assertEqual(u['utfall'], 'godkand')
+        self.assertEqual([f['typ'] for f in u['fynd']], ['bevis_saknas'])
+
+    def test_godkant_utan_handlingar_nekas_tills_de_gjorts(self):
+        k = Klient(dom(), gor(*ALLT), dom())
+        self.assertEqual(prova(k, Sida())['utfall'], 'godkand')
+        self.assertIn('nekad', json.dumps(k.anrop[1]['messages'][-1], ensure_ascii=False))
+        self.assertEqual(prova(Klient(dom()), Sida())['utfall'], 'hinder')
+
+    def test_utlatande_i_samma_svar_som_handlingar_nekas(self):
+        k = Klient(gor(*ALLT) + dom(), dom())
+        u = prova(k, Sida())
+        self.assertEqual((u['utfall'], u['varv']), ('godkand', 2))
+
+    def test_startsida_med_felkod_underkanns_utan_modell(self):
+        k = Klient(dom())
+        for status, utfall in ((500, 'underkand'), (404, 'underkand'), (401, 'hinder'), (None, 'hinder')):
+            sida = Sida(start={**LAGE, 'ok': status is not None, 'status': status, 'fel': 'tid'})
+            self.assertEqual(prova(k, sida)['utfall'], utfall)
+            self.assertEqual((len(sida.nya), sida.stangd), (pvm.START_FORSOK, 1))
+        self.assertEqual(k.anrop, [])
+
+    def test_nasta_familj_nar_modellen_eller_webblasaren_faller(self):
+        k = Klient(pb.ByggFel('växeln HTTP 503'), gor(*ALLT), dom())
+        self.assertEqual(prova(k, Sida(), ('openai', 'xiaomi_mimo'))['modell'], 'xiaomi_mimo/m')
+        sida = Sida(krasch=True)
+        u = prova(Klient(gor(FYLL)), sida, ('openai', 'xiaomi_mimo'))
+        self.assertEqual((u['utfall'], sida.stangd), ('hinder', 2))
+
+    def test_fel_modell_raknas_inte(self):
+        u = prova(Klient(gor(*ALLT), dom(), modell='anthropic/x'), Sida())
+        self.assertEqual(u['utfall'], 'hinder')
+        self.assertIn('verifieras', u['motivering'])
+
+    def test_kostnad_tid_och_varv_har_tak(self):
+        u = prova(Klient(gor(FYLL), kostnad=0.6), Sida(), tak_sek=1)
+        self.assertEqual((u['utfall'], u['kostnad_sek']), ('hinder', 1.2))
+        klocka = iter(range(0, 10 ** 6, 100))
+        self.assertIn('tiden', prova(Klient(gor(FYLL)), Sida(), now=lambda: next(klocka))['motivering'])
+        k = Klient(gor(FYLL), kostnad=0)
+        self.assertEqual(prova(k, Sida())['utfall'], 'hinder')
+        self.assertEqual(len(k.anrop), pvm.MAX_VARV)
+
+    def test_utan_forutsattningar_blir_det_hinder_utan_kostnad(self):
+        k = Klient(dom())
+        for kw in ({'binar': None}, {'tid_s': pvm.MIN_TID_S - 1}, {'tak_sek': 0.5}, {'familjer': ()}):
+            self.assertEqual(prova(k, Sida(), **kw)['utfall'], 'hinder', kw)
+        self.assertEqual(pvm.prova(ORDER, UNDERLAG, k, ['openai'], 'http://127.0.0.1/', binar='x')['utfall'], 'hinder')
+        self.assertEqual(k.anrop, [])
+
+    def test_langa_samtal_kortas_men_borjan_och_slutet_star_kvar(self):
+        m = [{'role': 'user', 'content': 'krav'}] + [
+            {'role': 'user', 'content': [{'type': 'tool_result', 'tool_use_id': 'x', 'content': 'y' * 5000}]} for _ in range(40)]
+        pvm._korta(m)
+        self.assertEqual(m[0]['content'], 'krav')
+        self.assertLess(len(m[5]['content'][0]['content']), 400)
+        self.assertEqual(len(m[-1]['content'][0]['content']), 5000)
+
+
+SIDA = """<!doctype html><meta charset="utf-8"><title>Boka</title><label for="n">Namn</label><input id="n">
+<button id="b">Boka</button><a href="https://annan.example/kassa">Betala</a><ul id="l"></ul><script>
+b.onclick = () => fetch('/api?n=' + encodeURIComponent(n.value)).then(r => r.ok && l.append(
+  Object.assign(document.createElement('li'), {textContent: n.value})));</script>"""
+
+
+@unittest.skipUnless(importlib.util.find_spec('playwright') and bv.chrome(), 'Playwright och Chrome saknas')
+class RiktigChrome(unittest.TestCase):
+    def setUp(self):
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                api = self.path.startswith('/api')
+                time.sleep(0.2 if api else 0)
+                self.send_response(500 if api and len(self.path) > 300 else 200)
+                self.send_header('Content-Type', 'text/html')
+                self.end_headers()
+                try:
+                    self.wfile.write(b'' if api else SIDA.encode())
+                except OSError:  # webbläsaren avbröt med flit
+                    pass
+
+            def log_message(self, *a):
+                pass
+        s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        self.addCleanup(s.server_close)
+        self.addCleanup(s.shutdown)
+        self.w = pvm.Webblasare(f'http://127.0.0.1:{s.server_address[1]}/', bv.chrome())
+        self.addCleanup(self.w.stang)
+
+    def test_barnprocessen_gor_stegen_och_ser_felen(self):
+        start = self.w.ny('zp1')
+        self.assertEqual((start['ok'], start['status'], start['titel']), (True, 200, 'Boka'))
+        self.assertTrue(start['falt'] and start['knappar'])
+        self.w.gor(FYLL)
+        svar = self.w.gor(DUBBEL)
+        self.assertEqual(svar['text'].count('Zeus prov zp1'), 2)
+        self.assertTrue(pvm.aterskapa(self.w, FEL, 'zp2')[0])
+        self.w.gor(LANG)
+        self.assertTrue(self.w.gor(BOKA)['serverfel'])
+        self.assertTrue(self.w.gor(AVBRYT)['ok'])
+        self.assertFalse(self.w.gor({'gor': 'klicka', 'mal': 'Finns inte'})['ok'])
+        ut = self.w.gor({'gor': 'klicka', 'mal': 'Betala'})
+        self.assertTrue(ut['utlankar'])
+        self.assertEqual(ut['sokvag'], '/')
+
+
+if __name__ == '__main__':
+    unittest.main()
