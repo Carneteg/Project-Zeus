@@ -198,7 +198,7 @@ async function vyKarta(){
  const felkoN=kartaFelkoN(D);
  if(felkoN===null)h+=kartaOkand('Felkön',agarlage.fel||'antalet kunde inte läsas');
  else if(felkoN&&felko.fel)h+=kartaOkand('Felkön ('+felkoN+' uppdrag)',felko.fel);
- else if(felkoN)h+=kartaRad('felko',{rubrik:felkoN+' uppdrag i felkön',text:felko.data.slice(0,5).map(f=>(f.arbetsyta||'')+': '+String(f.mal||f.id).slice(0,90)).join('\n'),...kartaKortLage({kalla:'felko',atgarder:[{t:'Visa felkön',h:'#zeus',n:'felko'},{t:'Öppna beslutskön',h:'#beslut',n:'ko'}]},D),exempel:'Avfärda gamla Del 1 och kör om Del 2.'},'Fastnat','fel','Stoppvakten frågar dig om dem i beslutskön.');
+ else if(felkoN)h+=kartaRad('felko',{rubrik:felkoN+' uppdrag i felkön',text:felko.data.slice(0,5).map(f=>(f.arbetsyta||'')+': '+uppdragTitel(f.mal)).join('\n'),...kartaKortLage({kalla:'felko',atgarder:[{t:'Visa felkön',h:'#zeus',n:'felko'},{t:'Öppna beslutskön',h:'#beslut',n:'ko'}]},D),exempel:'Avfärda gamla Del 1 och kör om Del 2.'},'Fastnat','fel','Stoppvakten frågar dig om dem i beslutskön.');
  if(audit.data)for(const a of audit.data.filter(a=>a.lage==='fel')){
   const namn=a.project_id?cellNamn[a.project_id]:'',f=kartaAuditFel(a,namn);
   h+=kartaRad('audit:'+kartaNyckel(a.kontroll+(a.project_id?':'+a.project_id:'')),{rubrik:(namn?namn+': ':'')+a.rubrik,text:'Kontroll i audit. Källa: '+a.kalla+'.',lage:{niva:'fel',text:'Rött: det här fungerar inte just nu. Se vad som är fel och nästa steg nedan.'},fel:[f],atgarder:f.atgarder,exempel:f.exempel,projekt:a.project_id||null},'Rött','fel',a.bevis);

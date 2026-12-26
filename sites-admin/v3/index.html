@@ -4315,6 +4315,41 @@ function beslutKlartextDetaljHtml(k){
  return '<div class="cockpit-sektion">Teknisk information</div><dl class="beslut-teknik">'+k.detaljer.map(d=>'<dt>'+esc(d.l)+'</dt><dd class="num">'
   +(d.href&&/^https:\/\/github\.com\//.test(d.href)?'<a href="'+esc(d.href)+'" target="_blank" rel="noopener">'+esc(d.v)+'</a>':esc(d.v))+'</dd>').join('')+'</dl>';
 }
+
+// ---------- Fastnade uppdrag i klartext ----------
+// Uppdragets mål är hela instruktionen till agenten, ofta flera tusen tecken. Listorna visar en kort rubrik och en
+// mening om vad som stannade; hela texten ligger oförändrad under Detaljer.
+const UT_MARKOR=/^(?:\s*[[［][^\]］]*(?:[\]］]|$))+\s*/;
+const UT_TYPER=[
+ [/[[［]BYGGPLAN\b/,'Byggplan'],[/[[［]PROJEKTLEDARE\b/,'Projektledarens nästa åtgärd'],[/[[［]UTREDNING\b/,'Utredning av ett fel i Zeus'],
+ [/[[［]ROLL:forslagspanel\b/,'Granskning av produktförslaget'],[/[[［]IDÉBEVAKNING\b/,'Sökning efter nya produktidéer'],
+];
+const utKort=(s,max=90)=>{const t=Array.from(s);if(t.length<=max)return s;const k=t.slice(0,max-1).join(''),j=k.lastIndexOf(' ');return (j>max/2?k.slice(0,j):k).replace(/[\s,;:.–-]+$/,'')+'…';};
+function uppdragTitel(mal){
+ const s=kt(mal);if(!s)return 'Uppdrag utan beskrivning';
+ const markorer=(UT_MARKOR.exec(s)||[''])[0],text=s.slice(markorer.length).trim();
+ const typ=UT_TYPER.find(([re])=>re.test(markorer));
+ if(typ){const p=/projektet\s+["“”]([^"“”\n]+)["“”]/.exec(text);return utKort(typ[1]+(p?' för '+p[1]:''));}
+ const rad=text.split('\n').map(x=>x.trim()).find(Boolean);
+ return utKort(rad||markorer.trim());
+}
+// Vad som stannade, i en mening. Ordningen spelar roll: den mest bestämda orsaken först. Okända fel gissas aldrig.
+const UT_STOPP=[
+ [/budget_sp(?:ä|a)rr/,'Uppdragets budget tog slut.'],
+ [/kravprov:/,'Zeus fick inte fram giltiga prov för alla krav.'],
+ [/K1 stoppar publicering/,'Sidan uppfyllde inte kraven för att publiceras.'],
+ [/CI är röd/,'De automatiska testerna blev inte godkända.'],
+ [/Byggaren stoppade/,'Byggaren kunde inte klara uppdraget som det är skrivet.'],
+ [/Förbedömningen/,'Kontrollen före bygget stoppade uppdraget.'],
+ [/Planeringsförslaget nekades/,'Den föreslagna planen bröt mot en av Zeus regler.'],
+ [/stämmas av före nytt anrop/,'Ett tidigare försök är inte avstämt, så Zeus fick inte börja.'],
+ [/ingen_modell/,'Ingen AI-modell var tillgänglig.'],
+ [/max_tokens/,'AI-svaret blev för långt och klipptes av.'],
+ [/inte godkänd i verifieringen/,'Resultatet klarade inte Zeus egen kontroll.'],
+];
+function stoppText(fel){const s=kt(fel);return (UT_STOPP.find(([re])=>re.test(s))||[0,'Uppdraget stannade av ett tekniskt fel.'])[1];}
+// Vad Kör igen gör. Säger databasen att felet inte går att lösa genom att köra igen står det här också.
+function korIgenText(orsak){return /inte att lösa genom att köra igen/.test(kt(orsak))?'Kör igen startar om uppdraget, men hjälper bara om felet har rättats.':'Kör igen startar om uppdraget.';}
 // ---------- v3: Beslutskö → styrelseärenden (board_requests) ----------
 // Projektbeslut och styrelseärenden besvaras i kön i stället för i gamla sidan. Samma skrivningar som
 // nuvarande sidas 07 (renderQueue/answer): board_requests får status, svar och tid; ett godkänt eller
@@ -5449,10 +5484,10 @@ function ritaKorstatus(d){
 function ritaFelko(d){
  if(d.felko.fel)return kortFel('Fastnade uppdrag',d.felko.fel,'felko');
  const r=d.felko.data,n=driftFelkoN(d);
- return '<section class="kort" id="felko"><h2>Fastnade uppdrag · '+esc(alText(n,'okänt antal'))+'</h2><p class="dampad">Båda arbetsytorna. Kör igen köar uppdraget med räknaren nollställd; tidigare kostnad ligger kvar.'
+ return '<section class="kort" id="felko"><h2>Fastnade uppdrag · '+esc(alText(n,'okänt antal'))+'</h2><p class="dampad">Kör igen startar om uppdraget. Avfärda avbryter det för gott.'
   +(n===null||r.length<n?' Listan visar de '+r.length+' senaste'+(n===null?'; antalet är okänt.':' av '+n+'.'):'')+'</p>'
-  +(r.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Fastnade uppdrag"><table class="tabell"><thead><tr><th>Uppdrag</th><th>Försök · kostnad</th><th>Senaste fel</th><th>Fastnade</th><th>Åtgärd</th></tr></thead><tbody>'
-   +r.map(x=>'<tr data-felko-rad="'+esc(x.id)+'"><td><span class="chip '+(x.arbetsyta==='zeus'?'zeus':'projekt')+'">'+esc(x.arbetsyta||'okänd')+'</span> '+esc(x.mal||x.id)+'</td><td class="num">'+esc(x.forsok)+' · '+kr(x.cost_sek)+'</td><td>'+esc(x.felko_orsak)+(x.senaste_fel?'<br><span class="dampad">'+esc(x.senaste_fel)+'</span>':'')+'</td><td class="dampad">'+esc(tid(x.felko_at))+'</td>'
+  +(r.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Fastnade uppdrag"><table class="tabell"><thead><tr><th>Uppdrag</th><th>Försök · kostnad</th><th>Vad som stannade</th><th>Fastnade</th><th>Åtgärd</th></tr></thead><tbody>'
+   +r.map(x=>'<tr data-felko-rad="'+esc(x.id)+'"><td><span class="chip '+(x.arbetsyta==='zeus'?'zeus':'projekt')+'">'+esc(x.arbetsyta||'okänd')+'</span> '+esc(uppdragTitel(x.mal))+'</td><td class="num">'+esc(x.forsok)+' · '+kr(x.cost_sek)+'</td><td>'+esc(stoppText(x.senaste_fel))+' '+esc(korIgenText(x.felko_orsak))+'<details><summary>Detaljer</summary><p class="utv-text"><span class="dampad">Orsak:</span> '+esc(x.felko_orsak)+(x.senaste_fel?'\n<span class="dampad">Fel:</span> '+esc(x.senaste_fel):'')+'</p><p class="utv-text"><span class="dampad">Instruktion:</span> '+esc(x.mal||'–')+'</p><p class="dampad">Id <code>'+esc(x.id)+'</code></p></details></td><td class="dampad">'+esc(tid(x.felko_at))+'</td>'
     +'<td><div class="rad"><button type="button" data-felko="'+esc(x.id)+'" data-atgard="kor_igen">Kör igen</button><button type="button" data-felko="'+esc(x.id)+'" data-atgard="avfarda">Avfärda</button></div></td></tr>').join('')
    +'</tbody></table></div>':'<p class="dampad">Inga uppdrag har fastnat.</p>')+'<p class="dampad" role="status" id="felkoStatus"></p></section>';
 }
@@ -6303,11 +6338,10 @@ function ritaZeusUppdrag(d){
  const utf=d.utfall&&!d.utfall.fel&&Array.isArray(d.utfall.data)?new Map(d.utfall.data.map(u=>[u.task_id,u.utfall])):null;
  const omdome=t=>t.status!=='completed'?null:!utf?['Avslutat, omdöme okänt','']:UTV_UTFALL[utf.get(t.id)]||UTV_UTFALL.ej_bedomd;
  const godkanda=utf?n(t=>t.status==='completed'&&utf.get(t.id)==='godkand'):null;
- const rubrik=t=>{const g=String(t.goal||'Namnlöst uppdrag').trim(),a=Array.from(g);return a.length>120?a.slice(0,119).join('')+'…':g;};
  const chip=s=>s==='completed'||s==='done_test'?'projekt':s==='failed'?'fel':s==='waiting_approval'?'hog':UTV_AVBRYTBAR.includes(s)?'zeus':'';
  return '<section class="kort" id="zeusUppdrag"><h2>Zeus egna uppdrag</h2><p class="dampad">De 50 senaste uppdragen i Zeus arbetsyta: '+n(t=>['pending','claimed','running'].includes(t.status))+' pågår · '+n(t=>t.status==='waiting_approval')+' väntar på dig · '+n(t=>t.status==='completed')+' avslutade'+(utf?', varav '+godkanda+' godkända':' (omdömena kunde inte läsas)')+' · '+n(t=>t.status==='failed')+' misslyckade. Projektens uppdrag syns i projektets arbetsrum.</p>'
   +(r.length?tabell('Zeus egna uppdrag',['Uppdrag','Läge','Kostnad','Skapat',''],r.map(t=>[
-    '<b>'+esc(rubrik(t))+'</b><details><summary>Detaljer</summary><p class="utv-text"><span class="dampad">Instruktion:</span> '+esc(t.goal||'–')+'</p><p class="utv-text"><span class="dampad">'+(t.status==='failed'?'Fel':'Resultat')+':</span> '+esc(t.status==='failed'?t.error||t.result||'–':t.result||'–')+'</p><p class="dampad">Id <code>'+esc(t.id)+'</code>'+(t.i_felko?' · ligger i felkön (se Läge och drift)':'')+'</p></details>',
+    '<b>'+esc(uppdragTitel(t.goal))+'</b><details><summary>Detaljer</summary><p class="utv-text"><span class="dampad">Instruktion:</span> '+esc(t.goal||'–')+'</p><p class="utv-text"><span class="dampad">'+(t.status==='failed'?'Fel':'Resultat')+':</span> '+esc(t.status==='failed'?t.error||t.result||'–':t.result||'–')+'</p><p class="dampad">Id <code>'+esc(t.id)+'</code>'+(t.i_felko?' · ligger i felkön (se Läge och drift)':'')+'</p></details>',
     '<span class="chip '+(omdome(t)?omdome(t)[1]:chip(t.status))+'">'+esc(omdome(t)?omdome(t)[0]:UTV_UPPDRAG_STATUS[t.status])+'</span>',
     '<span class="num">'+kr(t.cost_sek)+'</span>',
     '<span class="dampad">'+esc(tid(t.created_at))+'</span>',
@@ -6472,7 +6506,7 @@ async function avbrytZeusUppdrag(id){
  const t=utvData?.uppdrag?.data?.find(x=>x.id===id),meddela=s=>{const e=$('utvUppdragStatus');if(e)e.textContent=s;};
  if(!t||!UTV_AVBRYTBAR.includes(t.status)||utvUpptagen.has('avbryt:'+id))return false;
  const ws=await zeusWorkspaceId();if(!ws||t.workspace_id!==ws)return false;
- if(!confirm('Avbryta uppdraget "'+String(t.goal||id).slice(0,120)+'"? Det körs inte vidare.'))return false;
+ if(!confirm('Avbryta uppdraget "'+uppdragTitel(t.goal)+'"? Det körs inte vidare.'))return false;
  utvUpptagen.add('avbryt:'+id);meddela('Avbryter…');
  try{
   const {data,error}=await sb.from('agent_tasks').update({status:'cancelled',completed_at:new Date().toISOString()}).eq('id',id).eq('workspace_id',ws).in('status',UTV_AVBRYTBAR).select('id,status');
@@ -7019,7 +7053,7 @@ function pfRadHtml(p,d){
   +'<td class="num">'+esc(pfBudgetText(r,p))+'</td>'
   +(()=>{const g=pfPrognos(d.prognos,p.id);return '<td class="num" data-pf-prognos title="'+esc(g.titel)+'">'+esc(g.text)+'</td>';})()
   +'<td class="num" title="Verifierad intäkt totalt">'+esc(pfIntaktText(d.intakt,p.id))+'</td>'
-  +'<td class="pf-nasta'+(nasta.du?' du':'')+(nasta.okand?' styr-okand':'')+'">'+esc(nasta.text)+(nu.lage==='kor'?'<small class="dampad">Körs nu: '+esc(nu.uppdrag.goal||'uppdrag utan beskrivning')+'</small>':'')+(p.keep_alive_reason&&!arArkiverad(p)?'<span class="pf-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
+  +'<td class="pf-nasta'+(nasta.du?' du':'')+(nasta.okand?' styr-okand':'')+'">'+esc(nasta.text)+(nu.lage==='kor'?'<small class="dampad">Körs nu: '+esc(uppdragTitel(nu.uppdrag.goal))+'</small>':'')+(p.keep_alive_reason&&!arArkiverad(p)?'<span class="pf-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
   +'</tr>';
 }
 // Mission Control (O9, F4): mätkort och en rad per projekt med pulsprick i fasfärg, fas-etikett och
@@ -7148,7 +7182,7 @@ function bkLage(t){
  return 'nasta';
 }
 function bkPosterFor(p,uppdrag){
- const poster=uppdrag.filter(t=>t.board_project_id===p.id).map(t=>({lage:bkLage(t),titel:t.goal||t.title||'Namnlöst uppdrag',ansvarig:t.source||t.agent||'Ej registrerad',kostnad:t.cost_sek,bevis:'Databasuppdrag '+(String(t.id).length>12?String(t.id).slice(0,8)+'…':String(t.id)),datum:t.updated_at||t.created_at}))
+ const poster=uppdrag.filter(t=>t.board_project_id===p.id).map(t=>({lage:bkLage(t),titel:t.goal?uppdragTitel(t.goal):t.title||'Namnlöst uppdrag',ansvarig:t.source||t.agent||'Ej registrerad',kostnad:t.cost_sek,bevis:'Databasuppdrag '+(String(t.id).length>12?String(t.id).slice(0,8)+'…':String(t.id)),datum:t.updated_at||t.created_at}))
   .sort((a,b)=>new Date(b.datum||0)-new Date(a.datum||0));
  if(!poster.some(x=>x.lage==='pagar'||x.lage==='nasta')&&p.next_action)poster.push({lage:'nasta',titel:p.next_action,ansvarig:'Zeus plan',kostnad:null,bevis:'Projektets nästa steg',datum:p.updated_at||p.created_at});
  return poster;
@@ -9067,7 +9101,7 @@ function styrFastnadeHtml(d){
  if(!lista)return styrOkand('Fastnade uppdrag',d.uppdrag.fel||d.felko.fel,'styrFastnade');
  const saknarRepo=!d.forlopp.fel&&!d.infra.fel&&styrSaknarRepo(d.forlopp.data,d.infra.data);
  const bud=new Map((d.ubudget.data||[]).map(b=>[b.task_id,b]));
- let h='<section class="kort" id="styrFastnade"><h2>Fastnade uppdrag · '+lista.length+'</h2><p class="dampad">Projektets egna uppdrag som har fastnat, oavsett arbetsyta. Kör igen köar uppdraget med räknaren nollställd; tidigare kostnad ligger kvar.</p>'
+ let h='<section class="kort" id="styrFastnade"><h2>Fastnade uppdrag · '+lista.length+'</h2>'
   +(d.uppdrag.data.partiell?'<p class="styr-not" role="status">Projektet har fler än '+STYR_UPPDRAG_MAX+' uppdrag; äldre fastnade uppdrag kan ligga utanför urvalet.</p>':'')
   +(saknarRepo?'<p class="styr-not" role="alert">Kör igen är avstängt: bygget föll på att produkt-repot saknas. Ange produkt-repo under <a href="#zeus/installningar">Zeus · Inställningar</a> först.</p>':'');
  if(!lista.length)return h+'<p class="dampad">Inga av projektets uppdrag har fastnat.</p></section>';
@@ -9079,9 +9113,11 @@ function styrFastnadeHtml(d){
    +'<label>Ny budget (kr)<input name="budget" type="number" min="0.01" max="'+STYR_UPPDRAG_BUDGET_MAX+'" step="0.01" inputmode="decimal" required></label>'
    +'<div class="rad"><button type="submit" class="primar"'+(saknarRepo?' disabled':styrAv())+'>Höj budgeten och kör igen</button></div></form></details>';
   else atgard='<div class="rad">'+(saknarRepo?'<button type="button" disabled>Kör igen</button>':styrKnapp('korigen','Kör igen',' data-task="'+esc(t.id)+'"','primar'))+'</div>';
-  return '<article class="styr-post" data-styr-fastnat="'+esc(t.id)+'"><div class="rad"><b>'+esc(t.goal||f.mal||'Uppdrag utan beskrivning')+'</b><span class="chip '+(f.arbetsyta==='zeus'?'zeus':'projekt')+'">'+esc(f.arbetsyta||'okänd arbetsyta')+'</span></div>'
-   +'<p class="dampad">'+esc(f.forsok)+' försök · kostnad '+kr(f.cost_sek)+' · budget '+(b?kr(b.budget_sek)+', förbrukat '+kr(b.forbrukat_sek):Number.isFinite(nu)?kr(nu):'okänd')+' · fastnade '+esc(tid(f.felko_at))+'</p>'
-   +'<p>'+esc(f.felko_orsak)+(f.senaste_fel?'<br><span class="dampad">'+esc(f.senaste_fel)+'</span>':'')+'</p>'+atgard+'</article>';
+  return '<article class="styr-post" data-styr-fastnat="'+esc(t.id)+'"><b>'+esc(uppdragTitel(t.goal||f.mal))+'</b>'
+   +'<p>'+esc(stoppText((t.error||'')+'\n'+(f.senaste_fel||'')))+' '+(budgetStopp?'Höj budgeten för att köra igen.':korIgenText(f.felko_orsak))+'</p>'+atgard
+   +'<details data-styr-details="fastnat-'+esc(t.id)+'"><summary>Detaljer</summary><p class="dampad">'+esc(f.forsok)+' försök · kostnad '+kr(f.cost_sek)+' · budget '+(b?kr(b.budget_sek)+', förbrukat '+kr(b.forbrukat_sek):Number.isFinite(nu)?kr(nu):'okänd')+' · fastnade '+esc(tid(f.felko_at))+' · arbetsyta '+esc(f.arbetsyta||'okänd')+'. Tidigare kostnad ligger kvar vid Kör igen.</p>'
+   +'<p class="utv-text"><span class="dampad">Orsak:</span> '+esc(f.felko_orsak)+(t.error||f.senaste_fel?'\n<span class="dampad">Fel:</span> '+esc(t.error||f.senaste_fel):'')+'</p>'
+   +'<p class="utv-text"><span class="dampad">Instruktion:</span> '+esc(t.goal||f.mal||'–')+'</p></details></article>';
  }).join('');
  return h+'</section>';
 }
@@ -9090,7 +9126,7 @@ function styrUppdragBudgetHtml(d){
  const t=new Map((d.uppdrag.data?.rader||[]).map(x=>[x.id,x]));
  const rader=d.ubudget.data.filter(b=>t.has(b.task_id));
  return '<section class="kort" id="styrUbudget"><h2>Uppdragens budget</h2><p class="dampad">Budget mot förbrukning för projektets pågående och fastnade uppdrag. Växeln nekar anrop över ett uppdrags budget; bara du höjer den.</p>'
-  +(rader.length?tabell('Uppdragens budget',['Uppdrag','Status','Budget','Förbrukat','Reserverat','Kvar'],rader.map(b=>[esc(t.get(b.task_id).goal||'Uppdrag utan beskrivning'),esc(b.status),'<span class="num">'+kr(b.budget_sek)+'</span>','<span class="num">'+kr(b.forbrukat_sek)+'</span>','<span class="num">'+kr(b.reserverat_sek)+'</span>','<span class="num">'+kr(b.kvar_sek)+'</span>']))
+  +(rader.length?tabell('Uppdragens budget',['Uppdrag','Status','Budget','Förbrukat','Reserverat','Kvar'],rader.map(b=>[esc(uppdragTitel(t.get(b.task_id).goal)),esc(b.status),'<span class="num">'+kr(b.budget_sek)+'</span>','<span class="num">'+kr(b.forbrukat_sek)+'</span>','<span class="num">'+kr(b.reserverat_sek)+'</span>','<span class="num">'+kr(b.kvar_sek)+'</span>']))
    :'<p class="dampad">Inga pågående eller fastnade uppdrag i projektet.</p>')+'</section>';
 }
 
@@ -9504,7 +9540,7 @@ async function styrKorIgen(id){
  const x=styrFastnat(id);
  if(!x||styrBudgetStopp(x.t,x.f))return false;
  return styrSkriv({rpc:'zeus_felko_atgard',args:{p_task_id:id,p_atgard:'kor_igen'},argsSchema:DRIFT_V3.felkoArgs,svarSchema:DRIFT_V3.felkoSvar,kontroll:d=>d==='kor_igen',
-  fraga:'Köa uppdraget igen?\n'+(x.t.goal||x.f.mal||id)+'\nKontrollera först tidigare resultat och eventuella sidoeffekter. Ett nytt försök kan kosta inom uppdragets budget.',
+  fraga:'Kör igen: '+uppdragTitel(x.t.goal||x.f.mal)+'?\nUppdraget startas om och kan kosta pengar inom sin budget.',
   klart:'Uppdraget är köat igen. Köragenten följer budget och mandat.'});
 }
 async function styrUppdragBudget(form){
@@ -9513,7 +9549,7 @@ async function styrUppdragBudget(form){
  const nu=Number(x.t.budget_sek),ny=styrTalVarde(styrVarde(form,'budget')),args={p_task_id:id,p_atgard:'kor_igen'};
  if(!Number.isFinite(ny)||ny<=0||ny>STYR_UPPDRAG_BUDGET_MAX||Math.abs(ny*100-Math.round(ny*100))>1e-6||Number.isFinite(nu)&&!(ny>nu)){styrMeddela('Ange en ny budget som är högre än '+(Number.isFinite(nu)?kr(nu):'nuvarande')+' och högst '+STYR_UPPDRAG_BUDGET_MAX+' kr, med högst två decimaler.');return false;}
  if(!schemaCheck(DRIFT_V3.felkoArgs,args))return false;
- if(!confirm('Höj budgeten för uppdraget från '+(Number.isFinite(nu)?kr(nu):'okänd')+' till '+kr(ny)+' och kör igen?\n'+(x.t.goal||x.f.mal||id)+'\nDet som redan förbrukats räknas in; omförsöket kan kosta upp till mellanskillnaden. Bara det här uppdraget påverkas.'))return false;
+ if(!confirm('Höj budgeten för uppdraget från '+(Number.isFinite(nu)?kr(nu):'okänd')+' till '+kr(ny)+' och kör igen?\n'+uppdragTitel(x.t.goal||x.f.mal)+'\nDet som redan förbrukats räknas in; omförsöket kan kosta upp till mellanskillnaden. Bara det här uppdraget påverkas.'))return false;
  styrUpptagen=true;styrMeddela('Höjer uppdragets budget…');
  let ok=false;
  try{
@@ -11561,7 +11597,7 @@ async function vyKarta(){
  const felkoN=kartaFelkoN(D);
  if(felkoN===null)h+=kartaOkand('Felkön',agarlage.fel||'antalet kunde inte läsas');
  else if(felkoN&&felko.fel)h+=kartaOkand('Felkön ('+felkoN+' uppdrag)',felko.fel);
- else if(felkoN)h+=kartaRad('felko',{rubrik:felkoN+' uppdrag i felkön',text:felko.data.slice(0,5).map(f=>(f.arbetsyta||'')+': '+String(f.mal||f.id).slice(0,90)).join('\n'),...kartaKortLage({kalla:'felko',atgarder:[{t:'Visa felkön',h:'#zeus',n:'felko'},{t:'Öppna beslutskön',h:'#beslut',n:'ko'}]},D),exempel:'Avfärda gamla Del 1 och kör om Del 2.'},'Fastnat','fel','Stoppvakten frågar dig om dem i beslutskön.');
+ else if(felkoN)h+=kartaRad('felko',{rubrik:felkoN+' uppdrag i felkön',text:felko.data.slice(0,5).map(f=>(f.arbetsyta||'')+': '+uppdragTitel(f.mal)).join('\n'),...kartaKortLage({kalla:'felko',atgarder:[{t:'Visa felkön',h:'#zeus',n:'felko'},{t:'Öppna beslutskön',h:'#beslut',n:'ko'}]},D),exempel:'Avfärda gamla Del 1 och kör om Del 2.'},'Fastnat','fel','Stoppvakten frågar dig om dem i beslutskön.');
  if(audit.data)for(const a of audit.data.filter(a=>a.lage==='fel')){
   const namn=a.project_id?cellNamn[a.project_id]:'',f=kartaAuditFel(a,namn);
   h+=kartaRad('audit:'+kartaNyckel(a.kontroll+(a.project_id?':'+a.project_id:'')),{rubrik:(namn?namn+': ':'')+a.rubrik,text:'Kontroll i audit. Källa: '+a.kalla+'.',lage:{niva:'fel',text:'Rött: det här fungerar inte just nu. Se vad som är fel och nästa steg nedan.'},fel:[f],atgarder:f.atgarder,exempel:f.exempel,projekt:a.project_id||null},'Rött','fel',a.bevis);
@@ -11730,7 +11766,7 @@ function kartaKortLage(d,D){
   if(n===null)ut.lage=okand('Felköns antal',{fel:D.agarlage?.fel||'källan zeus_agarlage'});
   else if(D.felko.fel&&n)ut.lage={niva:'fel',text:n+' uppdrag har fastnat i felkön. Listan kunde inte läsas ('+D.felko.fel+').'};
   else if(n){const f0=D.felko.data?.[0];ut.lage={niva:'fel',text:n+' uppdrag har fastnat i felkön.'};
-   ut.fel=[{vad:n+' uppdrag kom inte vidare efter alla omförsök.'+(f0?' Senast: '+String(f0.mal||f0.id).slice(0,120)+'.':''),
+   ut.fel=[{vad:n+' uppdrag kom inte vidare efter alla omförsök.'+(f0?' Senast: '+uppdragTitel(f0.mal)+'.':''),
     nasta:'Stoppvakten frågar dig om varje fastnat uppdrag i beslutskön. Svara där, eller öppna felkön i Läge och drift och välj Kör igen.'}];}
   else ut.lage={niva:'ok',text:'Inga uppdrag har fastnat.'};
  }else if(k==='instr'){

@@ -269,11 +269,10 @@ function ritaZeusUppdrag(d){
  const utf=d.utfall&&!d.utfall.fel&&Array.isArray(d.utfall.data)?new Map(d.utfall.data.map(u=>[u.task_id,u.utfall])):null;
  const omdome=t=>t.status!=='completed'?null:!utf?['Avslutat, omdöme okänt','']:UTV_UTFALL[utf.get(t.id)]||UTV_UTFALL.ej_bedomd;
  const godkanda=utf?n(t=>t.status==='completed'&&utf.get(t.id)==='godkand'):null;
- const rubrik=t=>{const g=String(t.goal||'Namnlöst uppdrag').trim(),a=Array.from(g);return a.length>120?a.slice(0,119).join('')+'…':g;};
  const chip=s=>s==='completed'||s==='done_test'?'projekt':s==='failed'?'fel':s==='waiting_approval'?'hog':UTV_AVBRYTBAR.includes(s)?'zeus':'';
  return '<section class="kort" id="zeusUppdrag"><h2>Zeus egna uppdrag</h2><p class="dampad">De 50 senaste uppdragen i Zeus arbetsyta: '+n(t=>['pending','claimed','running'].includes(t.status))+' pågår · '+n(t=>t.status==='waiting_approval')+' väntar på dig · '+n(t=>t.status==='completed')+' avslutade'+(utf?', varav '+godkanda+' godkända':' (omdömena kunde inte läsas)')+' · '+n(t=>t.status==='failed')+' misslyckade. Projektens uppdrag syns i projektets arbetsrum.</p>'
   +(r.length?tabell('Zeus egna uppdrag',['Uppdrag','Läge','Kostnad','Skapat',''],r.map(t=>[
-    '<b>'+esc(rubrik(t))+'</b><details><summary>Detaljer</summary><p class="utv-text"><span class="dampad">Instruktion:</span> '+esc(t.goal||'–')+'</p><p class="utv-text"><span class="dampad">'+(t.status==='failed'?'Fel':'Resultat')+':</span> '+esc(t.status==='failed'?t.error||t.result||'–':t.result||'–')+'</p><p class="dampad">Id <code>'+esc(t.id)+'</code>'+(t.i_felko?' · ligger i felkön (se Läge och drift)':'')+'</p></details>',
+    '<b>'+esc(uppdragTitel(t.goal))+'</b><details><summary>Detaljer</summary><p class="utv-text"><span class="dampad">Instruktion:</span> '+esc(t.goal||'–')+'</p><p class="utv-text"><span class="dampad">'+(t.status==='failed'?'Fel':'Resultat')+':</span> '+esc(t.status==='failed'?t.error||t.result||'–':t.result||'–')+'</p><p class="dampad">Id <code>'+esc(t.id)+'</code>'+(t.i_felko?' · ligger i felkön (se Läge och drift)':'')+'</p></details>',
     '<span class="chip '+(omdome(t)?omdome(t)[1]:chip(t.status))+'">'+esc(omdome(t)?omdome(t)[0]:UTV_UPPDRAG_STATUS[t.status])+'</span>',
     '<span class="num">'+kr(t.cost_sek)+'</span>',
     '<span class="dampad">'+esc(tid(t.created_at))+'</span>',
@@ -438,7 +437,7 @@ async function avbrytZeusUppdrag(id){
  const t=utvData?.uppdrag?.data?.find(x=>x.id===id),meddela=s=>{const e=$('utvUppdragStatus');if(e)e.textContent=s;};
  if(!t||!UTV_AVBRYTBAR.includes(t.status)||utvUpptagen.has('avbryt:'+id))return false;
  const ws=await zeusWorkspaceId();if(!ws||t.workspace_id!==ws)return false;
- if(!confirm('Avbryta uppdraget "'+String(t.goal||id).slice(0,120)+'"? Det körs inte vidare.'))return false;
+ if(!confirm('Avbryta uppdraget "'+uppdragTitel(t.goal)+'"? Det körs inte vidare.'))return false;
  utvUpptagen.add('avbryt:'+id);meddela('Avbryter…');
  try{
   const {data,error}=await sb.from('agent_tasks').update({status:'cancelled',completed_at:new Date().toISOString()}).eq('id',id).eq('workspace_id',ws).in('status',UTV_AVBRYTBAR).select('id,status');

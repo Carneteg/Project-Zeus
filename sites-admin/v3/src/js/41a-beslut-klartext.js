@@ -247,3 +247,38 @@ function beslutKlartextDetaljHtml(k){
  return '<div class="cockpit-sektion">Teknisk information</div><dl class="beslut-teknik">'+k.detaljer.map(d=>'<dt>'+esc(d.l)+'</dt><dd class="num">'
   +(d.href&&/^https:\/\/github\.com\//.test(d.href)?'<a href="'+esc(d.href)+'" target="_blank" rel="noopener">'+esc(d.v)+'</a>':esc(d.v))+'</dd>').join('')+'</dl>';
 }
+
+// ---------- Fastnade uppdrag i klartext ----------
+// Uppdragets mål är hela instruktionen till agenten, ofta flera tusen tecken. Listorna visar en kort rubrik och en
+// mening om vad som stannade; hela texten ligger oförändrad under Detaljer.
+const UT_MARKOR=/^(?:\s*[[［][^\]］]*(?:[\]］]|$))+\s*/;
+const UT_TYPER=[
+ [/[[［]BYGGPLAN\b/,'Byggplan'],[/[[［]PROJEKTLEDARE\b/,'Projektledarens nästa åtgärd'],[/[[［]UTREDNING\b/,'Utredning av ett fel i Zeus'],
+ [/[[［]ROLL:forslagspanel\b/,'Granskning av produktförslaget'],[/[[［]IDÉBEVAKNING\b/,'Sökning efter nya produktidéer'],
+];
+const utKort=(s,max=90)=>{const t=Array.from(s);if(t.length<=max)return s;const k=t.slice(0,max-1).join(''),j=k.lastIndexOf(' ');return (j>max/2?k.slice(0,j):k).replace(/[\s,;:.–-]+$/,'')+'…';};
+function uppdragTitel(mal){
+ const s=kt(mal);if(!s)return 'Uppdrag utan beskrivning';
+ const markorer=(UT_MARKOR.exec(s)||[''])[0],text=s.slice(markorer.length).trim();
+ const typ=UT_TYPER.find(([re])=>re.test(markorer));
+ if(typ){const p=/projektet\s+["“”]([^"“”\n]+)["“”]/.exec(text);return utKort(typ[1]+(p?' för '+p[1]:''));}
+ const rad=text.split('\n').map(x=>x.trim()).find(Boolean);
+ return utKort(rad||markorer.trim());
+}
+// Vad som stannade, i en mening. Ordningen spelar roll: den mest bestämda orsaken först. Okända fel gissas aldrig.
+const UT_STOPP=[
+ [/budget_sp(?:ä|a)rr/,'Uppdragets budget tog slut.'],
+ [/kravprov:/,'Zeus fick inte fram giltiga prov för alla krav.'],
+ [/K1 stoppar publicering/,'Sidan uppfyllde inte kraven för att publiceras.'],
+ [/CI är röd/,'De automatiska testerna blev inte godkända.'],
+ [/Byggaren stoppade/,'Byggaren kunde inte klara uppdraget som det är skrivet.'],
+ [/Förbedömningen/,'Kontrollen före bygget stoppade uppdraget.'],
+ [/Planeringsförslaget nekades/,'Den föreslagna planen bröt mot en av Zeus regler.'],
+ [/stämmas av före nytt anrop/,'Ett tidigare försök är inte avstämt, så Zeus fick inte börja.'],
+ [/ingen_modell/,'Ingen AI-modell var tillgänglig.'],
+ [/max_tokens/,'AI-svaret blev för långt och klipptes av.'],
+ [/inte godkänd i verifieringen/,'Resultatet klarade inte Zeus egen kontroll.'],
+];
+function stoppText(fel){const s=kt(fel);return (UT_STOPP.find(([re])=>re.test(s))||[0,'Uppdraget stannade av ett tekniskt fel.'])[1];}
+// Vad Kör igen gör. Säger databasen att felet inte går att lösa genom att köra igen står det här också.
+function korIgenText(orsak){return /inte att lösa genom att köra igen/.test(kt(orsak))?'Kör igen startar om uppdraget, men hjälper bara om felet har rättats.':'Kör igen startar om uppdraget.';}

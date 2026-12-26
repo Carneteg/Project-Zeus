@@ -1,0 +1,15 @@
+{
+  "id": "claude-fastnade-klartext-20261226",
+  "vad": "Fastnade uppdrag visar en kort rubrik och två meningar i klartext: vad som stannade och vad Kör igen gör. Instruktionen och felet ligger under Detaljer. Tobias påpekade 2026-12-26 att texten var för lång att läsa.",
+  "kedjesteg": "undantag: ägarens påpekande, bara gränssnitt",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "sites-admin/v3/src/js/41a-beslut-klartext.js, sites-admin/v3/src/js/44-zeus-drift.js, sites-admin/v3/src/js/46-zeus-utveckling.js, sites-admin/v3/src/js/49-portfolj.js, sites-admin/v3/src/js/52b-styrning-vy.js, sites-admin/v3/src/js/52c-styrning-skriv.js, sites-admin/v3/src/js/56-karta.js, sites-admin/v3/src/js/56a-karta-lage.js, sites-admin/v3/index.html, sites-admin/test-v3-styrning.cjs",
+  "klart": "Ändringen är publicerad och kontrollerad i produktion.",
+  "beroenden": "Väntar med merge tills Pants del 11 inte störs.",
+  "kraver_tobias": "Nej.",
+  "gren": "claude/project-thread-s1azh5",
+  "lage": "Byggd, väntar på granskning."
+}

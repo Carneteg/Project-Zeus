@@ -157,6 +157,21 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   assert(fast.includes('Fastnade uppdrag · 2') && fast.includes('Bygg kassan') && fast.includes('Bygg sidan') && !fast.includes('Annat projekt') && !fast.includes('Inte i felkön'), 'bara projektets egna fastnade uppdrag');
   assert(fast.includes('data-styr-form="ubudget" data-styr-task="' + T1 + '"') && !fast.includes('data-task="' + T1 + '"'), 'ett budgetstoppat uppdrag höjs före Kör igen');
   assert(fast.includes('data-styr-atgard="korigen" data-task="' + T2 + '"') && fast.includes('Tidsgräns &lt;nådd&gt;'), 'Kör igen för det andra, felet escapat');
+  // Kort klartext i listan, hela instruktionen och felet bara under Detaljer (Tobias 2026-12-26).
+  {
+    const d = bas(), lang = '[BYGGORDER ' + U(99) + '] Del 11: Helhetsprov och testprotokoll\n\n' + 'Lång instruktion. '.repeat(300);
+    d.agent_tasks[1] = { ...d.agent_tasks[1], goal: lang, error: 'Bygget stoppades: kravprov: skribenten gav inte ett giltigt prov för varje krav (K3)' };
+    d.zeus_felko[1] = { ...d.zeus_felko[1], mal: lang.slice(0, 200), felko_orsak: 'Felet går inte att lösa genom att köra igen.', senaste_fel: 'Bygget stoppades: kravprov: (K3)' };
+    const l = setup(d); await l.ctx.vy(P);
+    const post = sektion(l.h(), 'styrFastnade').split('data-styr-fastnat="').find((x) => x.startsWith(T2));
+    const synligt = post.slice(0, post.indexOf('<details')), dolt = post.slice(post.indexOf('<details'));
+    assert(synligt.includes('<b>Del 11: Helhetsprov och testprotokoll</b><p>Zeus fick inte fram giltiga prov för alla krav. Kör igen startar om uppdraget, men hjälper bara om felet har rättats.</p>'), 'rubrik och två meningar');
+    assert(synligt.includes('data-styr-atgard="korigen"') && !/BYGGORDER|Lång instruktion|K3|försök/.test(synligt), 'inget tekniskt före Detaljer');
+    assert(dolt.includes('Lång instruktion.') && dolt.includes('(K3)') && dolt.includes('2 försök'), 'hela texten ligger kvar under Detaljer');
+    assert(!sektion(l.h(), 'styrUbudget').includes('Lång instruktion'), 'budgettabellen visar bara rubriken');
+    await l.ctx.atgard(knapp('korigen', { task: T2 }));
+    assert(l.fragor.at(-1).startsWith('Kör igen: Del 11: Helhetsprov och testprotokoll?') && l.fragor.at(-1).length < 200, 'frågan efter Kör igen är kort');
+  }
   assert(sektion(h, 'styrUbudget').includes('Marknadstest') && sektion(h, 'styrUbudget').includes('9,50 kr'), 'uppdragens budget mot förbrukning');
 
   // Förlopp, mål, plan, steg, krav, mandat och inställningar.

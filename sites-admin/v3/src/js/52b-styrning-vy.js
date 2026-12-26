@@ -93,7 +93,7 @@ function styrFastnadeHtml(d){
  if(!lista)return styrOkand('Fastnade uppdrag',d.uppdrag.fel||d.felko.fel,'styrFastnade');
  const saknarRepo=!d.forlopp.fel&&!d.infra.fel&&styrSaknarRepo(d.forlopp.data,d.infra.data);
  const bud=new Map((d.ubudget.data||[]).map(b=>[b.task_id,b]));
- let h='<section class="kort" id="styrFastnade"><h2>Fastnade uppdrag · '+lista.length+'</h2><p class="dampad">Projektets egna uppdrag som har fastnat, oavsett arbetsyta. Kör igen köar uppdraget med räknaren nollställd; tidigare kostnad ligger kvar.</p>'
+ let h='<section class="kort" id="styrFastnade"><h2>Fastnade uppdrag · '+lista.length+'</h2>'
   +(d.uppdrag.data.partiell?'<p class="styr-not" role="status">Projektet har fler än '+STYR_UPPDRAG_MAX+' uppdrag; äldre fastnade uppdrag kan ligga utanför urvalet.</p>':'')
   +(saknarRepo?'<p class="styr-not" role="alert">Kör igen är avstängt: bygget föll på att produkt-repot saknas. Ange produkt-repo under <a href="#zeus/installningar">Zeus · Inställningar</a> först.</p>':'');
  if(!lista.length)return h+'<p class="dampad">Inga av projektets uppdrag har fastnat.</p></section>';
@@ -105,9 +105,11 @@ function styrFastnadeHtml(d){
    +'<label>Ny budget (kr)<input name="budget" type="number" min="0.01" max="'+STYR_UPPDRAG_BUDGET_MAX+'" step="0.01" inputmode="decimal" required></label>'
    +'<div class="rad"><button type="submit" class="primar"'+(saknarRepo?' disabled':styrAv())+'>Höj budgeten och kör igen</button></div></form></details>';
   else atgard='<div class="rad">'+(saknarRepo?'<button type="button" disabled>Kör igen</button>':styrKnapp('korigen','Kör igen',' data-task="'+esc(t.id)+'"','primar'))+'</div>';
-  return '<article class="styr-post" data-styr-fastnat="'+esc(t.id)+'"><div class="rad"><b>'+esc(t.goal||f.mal||'Uppdrag utan beskrivning')+'</b><span class="chip '+(f.arbetsyta==='zeus'?'zeus':'projekt')+'">'+esc(f.arbetsyta||'okänd arbetsyta')+'</span></div>'
-   +'<p class="dampad">'+esc(f.forsok)+' försök · kostnad '+kr(f.cost_sek)+' · budget '+(b?kr(b.budget_sek)+', förbrukat '+kr(b.forbrukat_sek):Number.isFinite(nu)?kr(nu):'okänd')+' · fastnade '+esc(tid(f.felko_at))+'</p>'
-   +'<p>'+esc(f.felko_orsak)+(f.senaste_fel?'<br><span class="dampad">'+esc(f.senaste_fel)+'</span>':'')+'</p>'+atgard+'</article>';
+  return '<article class="styr-post" data-styr-fastnat="'+esc(t.id)+'"><b>'+esc(uppdragTitel(t.goal||f.mal))+'</b>'
+   +'<p>'+esc(stoppText((t.error||'')+'\n'+(f.senaste_fel||'')))+' '+(budgetStopp?'Höj budgeten för att köra igen.':korIgenText(f.felko_orsak))+'</p>'+atgard
+   +'<details data-styr-details="fastnat-'+esc(t.id)+'"><summary>Detaljer</summary><p class="dampad">'+esc(f.forsok)+' försök · kostnad '+kr(f.cost_sek)+' · budget '+(b?kr(b.budget_sek)+', förbrukat '+kr(b.forbrukat_sek):Number.isFinite(nu)?kr(nu):'okänd')+' · fastnade '+esc(tid(f.felko_at))+' · arbetsyta '+esc(f.arbetsyta||'okänd')+'. Tidigare kostnad ligger kvar vid Kör igen.</p>'
+   +'<p class="utv-text"><span class="dampad">Orsak:</span> '+esc(f.felko_orsak)+(t.error||f.senaste_fel?'\n<span class="dampad">Fel:</span> '+esc(t.error||f.senaste_fel):'')+'</p>'
+   +'<p class="utv-text"><span class="dampad">Instruktion:</span> '+esc(t.goal||f.mal||'–')+'</p></details></article>';
  }).join('');
  return h+'</section>';
 }
@@ -116,7 +118,7 @@ function styrUppdragBudgetHtml(d){
  const t=new Map((d.uppdrag.data?.rader||[]).map(x=>[x.id,x]));
  const rader=d.ubudget.data.filter(b=>t.has(b.task_id));
  return '<section class="kort" id="styrUbudget"><h2>Uppdragens budget</h2><p class="dampad">Budget mot förbrukning för projektets pågående och fastnade uppdrag. Växeln nekar anrop över ett uppdrags budget; bara du höjer den.</p>'
-  +(rader.length?tabell('Uppdragens budget',['Uppdrag','Status','Budget','Förbrukat','Reserverat','Kvar'],rader.map(b=>[esc(t.get(b.task_id).goal||'Uppdrag utan beskrivning'),esc(b.status),'<span class="num">'+kr(b.budget_sek)+'</span>','<span class="num">'+kr(b.forbrukat_sek)+'</span>','<span class="num">'+kr(b.reserverat_sek)+'</span>','<span class="num">'+kr(b.kvar_sek)+'</span>']))
+  +(rader.length?tabell('Uppdragens budget',['Uppdrag','Status','Budget','Förbrukat','Reserverat','Kvar'],rader.map(b=>[esc(uppdragTitel(t.get(b.task_id).goal)),esc(b.status),'<span class="num">'+kr(b.budget_sek)+'</span>','<span class="num">'+kr(b.forbrukat_sek)+'</span>','<span class="num">'+kr(b.reserverat_sek)+'</span>','<span class="num">'+kr(b.kvar_sek)+'</span>']))
    :'<p class="dampad">Inga pågående eller fastnade uppdrag i projektet.</p>')+'</section>';
 }
 
