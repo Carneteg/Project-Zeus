@@ -214,7 +214,7 @@ def produktionsadress(slug):
 def k1_paket(slug):
     """Resten av det som kan stoppa en del i K1 och som byggaren kan påverka, under K1:s egna felnamn, med projektets
     adress och ägarens avsändare. Kraven prövas i scripts/publiceringsgrind.py; ändras de där ändras de här.
-    Utelämnat: det som bara ägaren kan ge (DPIA, S11, projektklass, godkända löften och externa länkar)."""
+    Utelämnat: det som bara ägaren kan ge (DPIA, S11, projektklass, nya löften och externa länkar)."""
     bas = produktionsadress(slug)
     try:
         strategi = k1.strategi(slug)
@@ -223,7 +223,11 @@ def k1_paket(slug):
     avsandare, mottagare = strategi.get('avsandare'), strategi.get('mottagare')
     mottagare = [m for m in mottagare if isinstance(m, str)] if isinstance(mottagare, list) else []
     sidor = ', '.join(f'`{stig}`' for stig in k1.SIDOR)
-    return (
+    godkanda = ((('godkända prisrader', 'ägaren har godkänt sidornas rader om pris, gratis, kronor och vad som sparas, ordagrant. '
+                                        'Ändra dem inte och lägg inte till nya sådana rader på de här sidorna, om inte Klart när '
+                                        'uttryckligen kräver det'),)
+                if (strategi.get('godkanda_loften') or {}).get('pengar') else ())
+    return godkanda + (
         ('standardsidor', f'{sidor} finns och har olika text. `vercel.json` har `"cleanUrls": true`, så att /om visar om.html, '
                           'och `.vercelignore` släpper ut sidorna, robots.txt, sitemap.xml och datakallor.json'),
         ('säkerhetsheaders', '`vercel.json` har en post med `"source": "/(.*)"` som sätter '

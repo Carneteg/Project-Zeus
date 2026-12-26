@@ -436,7 +436,8 @@ def kor_k1(u, repo):
         return None
     from cloud import projektpr as pr
     # Källänkarna finns i koden. Projektets sparade betallänkar ligger i databasen och läses inte här (PROVKORNING.md).
-    krav = {'avsandare': '', 'namn': slug} | ((u['projekt'].get('k1')) or {}) | {'kallankar': k1.KALLANKAR.get(slug, {})}
+    krav = {'avsandare': '', 'namn': slug} | ((u['projekt'].get('k1')) or {}) | {
+        'kallankar': k1.KALLANKAR.get(slug, {}), 'godkanda_loften': k1.godkanda_loften(slug)}
     with tempfile.TemporaryDirectory(prefix='provkor-k1-') as mapp:
         try:
             svar = k1.granska(pr.produktionsadress(slug), krav, mapp, rot=repo)

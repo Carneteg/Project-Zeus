@@ -19,6 +19,8 @@ I kedjan läses ägarens inställningar per slug ur ZEUS_STRATEGIER_JSON eller Z
 
 Två slags länkar behöver inte stå i ägarens lista. Betallänken som Zeus verktyg har sparat för projektet godtas exakt som den är sparad i `zeus_projekt_erbjudanden`. En datakälla vars villkor ber om en länk godtas när adressen står i `KALLANKAR` i `scripts/publiceringsgrind.py` och källans namn finns i projektets `datakallor.json`. En rad enbart i `datakallor.json` räcker inte, eftersom byggaren själv skriver den filen. En ny källa läggs till i `KALLANKAR` genom en granskad PR. Undantagen gäller i byggkedjan och vid projektslutet. En fristående körning av skriptet läser bara den angivna strategifilen och har dem inte.
 
+Ägaren kan också godkänna textrader om pris, geografi, data och ägande utan att röra hemligheten ZEUS_STRATEGIER_JSON. `scripts/godkanda_loften.json` har projektets slug, ämnet och radens sha256 (`lofteskvitto` i `scripts/publiceringsgrind.py`). Repot är publikt, så själva raden skrivs aldrig där eller i PR:en. En ny post gäller när Tobias har mergat PR:en, och bara Tobias mergar en sådan PR. Raden måste stå ordagrant på sidan. Lägg inte in en kort prisrad som inte är publicerad: den går att gissa ur sin sha256.
+
 Reglerna känner igen märkta löften och ett begränsat antal uttryck i fritext. Mottagare jämförs med registret utan provutskick. Kontrollplanen och exitvyn behöver en läsare respektive aggregerat underlag. Namnkön kräver först en verifierad ZEUS_PRV_SOK_API. Inget sådant värde har satts.
 
 ## Efter andra granskningen
