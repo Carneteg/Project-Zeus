@@ -1456,6 +1456,13 @@
       "sql_sha256": "31a052c10303d1f109278130b98558ca61679d10dd4ac3dbea2342e27e48fb2e",
       "rollback_sha256": "884867623d4715f5c0a7a616bcec543d89a08ad51ef8e7395aa38f856b6855e4"
     },
+    "515": {
+      "datum": "2026-12-26",
+      "citat": "Ja, när allt är grönt",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-26 10:53 UTC, på frågan \"Får jag sätta omstart efter publiceringskontrollen i drift när proven är gröna?\", där kortet angav SQL-filens summa. 515 ger ägaren kortet \"Ska Zeus försöka igen med del N i X\" även när publiceringskontrollen (K1) har stoppat delen; installationen startar inget bygge. PR #1813, head 26675353d8676472235d0a5ae88fb147cfee188a, squash-merge 11c5ef888a77118aaa603746a5422e4412e88a40, fristående GODKÄNN 8091496302 på exakt head, grön obligatorisk CI med databaskedjan (körning 51938941747). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "7aa523b2030d49aad5b4bf76d20fb99ca29acfa085201467f9aad0da681ec5f8",
+      "rollback_sha256": "30a7ad3e74cb931a0ad08dd6c015719b237841f4db74483acc3428bd686d9635"
+    },
     "513": {
       "datum": "2026-12-26",
       "citat": "Ja, sätt i drift",
