@@ -408,7 +408,12 @@ class Flode(unittest.TestCase):
                      LAS.replace("fs.readFileSync('index.html', 'utf8')", "fs.readdirSync(process.cwd()).join()"),
                      # Rött före den egna filen läses: den rörs ändå, längre ned i samma test.
                      LAS[:LAS.index('test(')] + "test('k', () => {\n  assert.match(fs.readFileSync('index.html', 'utf8'), "
-                     "/fyra/);\n  assert.ok(fs.readFileSync(['egen', 'js'].join('.')));\n});\n"):
+                     "/fyra/);\n  assert.ok(fs.readFileSync(['egen', 'js'].join('.')));\n});\n",
+                     # Läst mellan två test(), och direkt assert(): ensamt når testet inte läsningen.
+                     LAS + "const egen = fs.readFileSync('egen.js', 'utf8');\n"
+                     "test('egen', () => assert.match(egen, /klart/));\n",
+                     LAS[:LAS.index('test(')] + "const P = 'egen.js';\ntest('k', () => {\n  assert('a' === 'b');\n"
+                     "  assert.match(fs.readFileSync(P, 'utf8'), /klart/);\n});\n"):
             with self.subTest(prov):
                 self.tearDown()
                 self.setUp()
@@ -422,6 +427,13 @@ class Flode(unittest.TestCase):
         self.assertIn('tre badplatser', (self.wt / fil_('K1')).read_text(encoding='utf-8'))
         self.assertNotIn('ENOENT', self.anrop[1][1].split('## Proven är röda före bygget')[1])  # bara det rättbara felet
         self.assertEqual((kr.fore, kr.rattade), ({'K1': False}, ['K1']))
+
+    def test_saknad_fil_doljer_inte_en_senare_egen_lasning(self):
+        with self.assertRaisesRegex(pb.ByggFel, '^obyggbar: K1 .*finns-inte.js'):
+            self.fast(('skriva', LAS[:LAS.index('test(')] + "const P = 'egen.js';\ntest('k', () => {\n"
+                     "  const t = fs.readFileSync('finns-inte.js', 'utf8');\n  assert.ok(t);\n"
+                     "  assert.match(fs.readFileSync(P, 'utf8'), /klart/);\n});\n"))
+        self.assertEqual(len(self.anrop), 1)
 
     def test_rattning_far_inte_andra_huvudet_eller_gomma_egna_test(self):
         eget = "test('eget', () => assert.match(fs.readFileSync(P, 'utf8'), /klart/));\n"

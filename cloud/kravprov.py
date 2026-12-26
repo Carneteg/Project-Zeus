@@ -333,6 +333,7 @@ import assert from 'node:assert';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {syncBuiltinESMExports} from 'node:module';
+const finns = fs.existsSync;
 const lasta = new Set();
 process.on('exit', () => {
   console.log('ZEUSLAS start');
@@ -345,6 +346,8 @@ for (const obj of [fs, fs.promises]) for (const namn of Object.keys(obj)) {
     if (typeof fil === 'string' || fil instanceof URL || Buffer.isBuffer(fil)) {
       lasta.add(path.relative(process.cwd(), fil instanceof URL ? fileURLToPath(fil) : String(fil)) || '.');
     }
+    // En fil som saknas läses som tom, så att testet löper vidare och resten av dess läsningar syns.
+    if (namn === 'readFileSync' && typeof fil !== 'number' && !finns(fil)) return '';
     return las.call(this, fil, ...args);
   };
 }
@@ -355,10 +358,10 @@ syncBuiltinESMExports();
 """
 
 
-def ror_delen(out, sokvagar):
+def ror_delen(code, out, sokvagar):
     """Sant om körningen med LASLOGG rörde en fil som delen får ändra, eller en mapp som kan innehålla en sådan. Sant
-    också när loggen saknas: då rättas inget."""
-    if '# ZEUSLAS start' not in (out or '') or out.startswith('… (början kortad)'):
+    också när testet inte löpte till slutet eller loggen saknas: då går det inte att avgöra och inget rättas."""
+    if code != 0 or '# ZEUSLAS start' not in (out or '') or out.startswith('… (början kortad)'):
         return True
     for hexvag in re.findall(r'^# ZEUSLAS ((?:[0-9a-f]{2})+)$', out, re.MULTILINE):
         vag = bytes.fromhex(hexvag).decode('utf-8', errors='replace')
@@ -611,7 +614,7 @@ class Kravprov:
                 self._spara()
                 slut = time.monotonic() + RATT_TID
                 for varv in range(RATTNINGAR if kod else 0):
-                    if time.monotonic() > slut or not self._ratta(skribent, ids, familjer, sokvagar, repo, kod, varv):
+                    if time.monotonic() > slut or not self._ratta(skribent, ids, familjer, sokvagar, repo, kod, varv, slut):
                         break
             finally:
                 # 441: skribentens anrop räknas in i orderns kostnad (projektpr lägger till det).
@@ -632,15 +635,17 @@ class Kravprov:
         kommando[3] += ';' + quote(LASLOGG)
         try:
             p.write_text(provtext, encoding='utf-8')
-            return ror_delen(self.sandbox(self.wt, kommando + [f'{KRAVDIR}/{p.name}'])[1], sokvagar)
+            return ror_delen(*self.sandbox(self.wt, kommando + [f'{KRAVDIR}/{p.name}'])[:2], sokvagar)
         finally:
             p.unlink(missing_ok=True)
 
-    def _ratta(self, skribent, ids, familjer, sokvagar, repo, kod, varv):
+    def _ratta(self, skribent, ids, familjer, sokvagar, repo, kod, varv, slut):
         """En rättningsrunda för nyskrivna prov som är röda mot kod som delen inte får ändra. Falskt när inget finns
         att rätta. Andra varvet går till en annan familj än den som skrev, om det finns någon."""
         roda, last = {}, {}
         for kid in ids:
+            if time.monotonic() > slut:
+                break
             code, out = self.sandbox(self.wt, NODE + [fil(kid)])
             if gron(kid, code, out):
                 continue
@@ -652,6 +657,8 @@ class Kravprov:
             anvanda = {familj(m) for m in getattr(skribent, 'modeller', ())}
             familjer = [f for f in familjer if familj(f) not in anvanda] or familjer
         for kid in sorted(roda):
+            if time.monotonic() > slut:
+                break
             try:
                 self.skrivna.update(skriv(skribent, self.kp, [kid], familjer, sokvagar, repo, kod, roda, last))
                 self.rattade.append(kid)
