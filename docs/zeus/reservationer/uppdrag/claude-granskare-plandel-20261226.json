@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "cloud/projektpr.py, cloud/projektbygge.py, cloud/test_projektpr.py, docs/LESSONS.md",
   "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI.",
   "beroenden": "Inga.",
   "kraver_tobias": "Nej.",
   "gren": "claude/project-thread-kuy9b9",
-  "pr": null,
-  "lage": "Byggd och testad lokalt 2026-12-26."
+  "pr": 1808,
+  "lage": "Mergad 2026-12-26 i #1808. Granskaren godkände Pant del 9 med undantaget i nästa försök."
 }
