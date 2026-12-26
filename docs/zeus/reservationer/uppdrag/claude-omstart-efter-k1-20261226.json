@@ -11,6 +11,6 @@
   "beroenden": "508 och 513 i drift.",
   "kraver_tobias": "Drift-ja bundet till sha256.",
   "gren": "claude/project-thread-kuy9b9",
-  "pr": null,
+  "pr": 1813,
   "lage": "Byggd och testad lokalt 2026-12-26."
 }
