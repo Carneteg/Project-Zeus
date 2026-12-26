@@ -1,0 +1,16 @@
+{
+  "id": "claude-runner-vidare-20261226",
+  "vad": "Byggordern når api.github.com också på de GitHub-datorer som skickar trafiken via en lokal adress (127.0.0.2); Pant del 3 stannade två gånger på det 2026-12-26.",
+  "kedjesteg": "rättning av fel som stoppar bygget",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "klar",
+  "skrivomrade": "cloud/preview_http.py, cloud/test_preview_address_policy.py",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI.",
+  "beroenden": "Inga.",
+  "kraver_tobias": "Nej.",
+  "gren": "claude/project-thread-kuy9b9",
+  "pr": 1812,
+  "lage": "Mergad 2026-12-26 som ac5562a5."
+}

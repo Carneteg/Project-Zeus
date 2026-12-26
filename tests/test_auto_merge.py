@@ -841,7 +841,7 @@ class Workflow(unittest.TestCase):
     def test_minimala_rattigheter_och_concurrency(self):
         perms = re.search(r"^permissions:\n((?:  .*\n)+)", self.wf, re.M).group(1)
         self.assertEqual(perms, "  contents: write\n  pull-requests: write\n  checks: read\n  actions: read\n")
-        self.assertRegex(self.wf, r"concurrency:\n  group: zeus-agarbeslut\n  cancel-in-progress: false")
+        self.assertRegex(self.wf, r"concurrency:\n  group: zeus-agarbeslut-2\n  cancel-in-progress: false")
         self.assertIn(forkvakt.villkor("github.ref == 'refs/heads/main'"), self.wf)
         self.assertIn("persist-credentials: false", self.wf)
         self.assertNotIn("pull_request_target", forkvakt.utan_vakt(self.wf))

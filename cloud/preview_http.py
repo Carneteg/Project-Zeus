@@ -25,6 +25,11 @@ _DENIED_IPV6_TRANSLATION_PREFIXES = (
     ipaddress.ip_network('64:ff9b:1::/48'),
 )
 
+# Some GitHub-hosted runners send api.github.com through GitHub's own forwarder on the runner itself ("outbound-proxy",
+# measured 2026-12-26 on 3 of 24 runners, in several regions). It passes TLS through, so the certificate is still
+# checked against the real host name. Only this host and only this one address; every other local answer is denied.
+_RUNNER_FORWARDER = {'api.github.com': ['127.0.0.2']}
+
 
 def _global_unicast(address):
     # is_global also includes multicast; zone IDs select a local interface.
@@ -54,7 +59,8 @@ def public_addresses(host):
                              capture_output=True, timeout=5, env={}, check=True)
         addresses = json.loads(out.stdout)
         if (not isinstance(addresses, list) or not 0 < len(addresses) <= 32
-                or not all(_global_unicast(a) for a in addresses)):
+                or not (all(_global_unicast(a) for a in addresses)
+                        or addresses == _RUNNER_FORWARDER.get(host))):
             raise ValueError()
         return addresses
     except Exception:

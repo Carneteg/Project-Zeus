@@ -1569,6 +1569,10 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - En migration som kräver en högre numrerad migration, eller en lägre som själv flyttats via `EFTER`, ska stå i `EFTER` i
   `tests/db/x7_lage.py`. Annars installerar provbasen dem i nummerordning och kedjan faller. Kör
   `tests/test_g0_migrationsordning.py` lokalt före kedjan.
+- 2026-12-25, Claude: Ett jobb med `environment` kan fastna i `waiting` vid ett driftstopp hos GitHub. `timeout-minutes` gäller
+  inte då, både cancel och force-cancel ger HTTP 409, och körningen håller sin concurrency-grupp tills GitHubs egen
+  gräns avslutar den (30 dagars väntan, 35 dagar per körning). Byt gruppnamn i
+  workflowen (ny grupp påverkas inte av den gamla låsningen) och uppdatera den låsta blobben i `cloud/test_workflow_secret_boundary.py`.
 
 ### 2026-12-25: låsta prov som Zeus själv byter (Pant del 1)
 - Säger granskaren att låsta prov ändrats: kontrollera först om Zeus skrev filerna. Byggaren kan inte rätta det, så varje
@@ -1627,3 +1631,13 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Byggaren och granskaren såg en order, inte planen. "Inga annonser utan inbjudan" (annonserna byggs i nästa del) blev därför ett
   sakfel, och byggaren stoppade i rättningen eftersom filerna inte fick ändras. Ordern visar nu planens övriga delar.
 - Skriv en dels klart_nar så att allt går att visa i delens egna filer. Det som behöver en annan dels filer hör till den delen.
+
+## 2026-12-26: "GitHub svarade inte" var vår egen adressregel
+- Vissa GitHub-datorer (3 av 24 i mätningen) svarar 127.0.0.2 på api.github.com: GitHubs egen vidarekoppling på datorn, med
+  GitHubs riktiga certifikat. Vår adressregel nekade den lokala adressen, och byggordern stannade som om GitHub var nere.
+- Fel som kommer på 30 ms är inte ett uteblivet svar. Mät från en riktig körning innan du kallar felet tillfälligt.
+
+## 2026-12-26: varje sorts stopp behöver en egen väg vidare
+- 513 lät ägaren starta om en del efter granskarens sakfel, men inte efter publiceringskontrollen. Pants del 9 gav därför en ny
+  plan, och planeraren tappade två delar som ägaren redan hade godkänt. Gå igenom alla utfall som kan stoppa en del när en
+  sådan väg byggs, och skriv ut vilka som inte omfattas.
