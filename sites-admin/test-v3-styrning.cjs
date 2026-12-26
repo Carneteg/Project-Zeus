@@ -188,6 +188,9 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
       ['Bygget stoppades: byggaren stoppade: ordern går inte att bygga: x', 'Byggaren kunde inte klara uppdraget som det är skrivet.'],
       ['Agenten blev inte godkänd i verifieringen: utredningen nämner CI är röd och budget_spärr', 'Resultatet klarade inte Zeus egen kontroll.'],
       ['växeln HTTP 400 ogiltigt_anrop: max_tokens 9000 är över klassens tak 8000', 'Uppdraget stannade av ett tekniskt fel.'],
+      ['Agenten blev inte godkänd i verifieringen: verifieraren kunde inte köras (RuntimeError).', 'Zeus egen kontroll kunde inte köras, så resultatet är inte bedömt.'],
+      ['Agenten avslutade med text i stället för att anropa ett verktyg. Sista svaret: CI är röd', 'Agenten svarade utan att spara något resultat.'],
+      ['Bygget stoppades: byggaren stoppade: ordern går inte att bygga: K1 stoppar leveransen', 'Byggaren kunde inte klara uppdraget som det är skrivet.'],
       ['Server disconnected', 'Uppdraget stannade av ett tekniskt fel.'],
       [null, 'Uppdraget stannade av ett tekniskt fel.'],
     ]) assert.equal(l.ctx.stopp(fel), text, String(fel));

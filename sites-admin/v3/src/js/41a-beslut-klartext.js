@@ -271,8 +271,11 @@ function uppdragTitel(mal){
 const UT_EGEN_BUDGET=/budget_sp(?:ä|a)rr:\s*(?:uppdraget har förbrukat|uppdragets (?:budget|tak))/;
 const UT_BUDGET=/budget_sp(?:ä|a)rr/;
 const UT_STOPP=[
+ [/^(?:\[[^\]]*\]\s*)?Agenten blev inte godkänd i verifieringen: verifieraren kunde inte köras/,'Zeus egen kontroll kunde inte köras, så resultatet är inte bedömt.'],
  [/^(?:\[[^\]]*\]\s*)?Agenten blev inte godkänd i verifieringen/,'Resultatet klarade inte Zeus egen kontroll.'],
  [/^Planeringsförslaget nekades/,'Den föreslagna planen bröt mot en av Zeus regler.'],
+ [/^Agenten avslutade med text/,'Agenten svarade utan att spara något resultat.'],
+ [/^(?:Bygget stoppades:\s*)?byggaren stoppade/i,'Byggaren kunde inte klara uppdraget som det är skrivet.'],
  [/governance_escalation/,'AI-modellen stoppade och hänvisade till en av Zeus regler.'],
  [UT_EGEN_BUDGET,'Uppdragets budget tog slut.'],
  [/budget_sp(?:ä|a)rr: gemensamt månadstak/,'Månadens gemensamma budgetgräns är nådd.'],
@@ -287,7 +290,6 @@ const UT_STOPP=[
  [/kravprov:/,'Proven av kraven stoppade bygget.'],
  [/K1 stoppar/,'Produkten uppfyllde inte Zeus kvalitetskrav.'],
  [/CI är röd|provet .+ gick inte igenom/,'De automatiska testerna blev inte godkända.'],
- [/byggaren stoppade/i,'Byggaren kunde inte klara uppdraget som det är skrivet.'],
  [/Förbedömningen/,'Kontrollen före bygget stoppade uppdraget.'],
  [/stämmas av före nytt anrop/,'Ett tidigare försök är inte avstämt, så Zeus fick inte fortsätta.'],
  [/ingen_modell/,'Ingen AI-modell var tillgänglig.'],
@@ -303,6 +305,7 @@ function utEgenBudget(fel){return utStopp(fel)[0]===UT_EGEN_BUDGET;}
 // Vad Kör igen gör. Säger databasen att felet inte går att lösa genom att köra igen står det här också.
 function korIgenText(orsak,fel){
  const re=utStopp(fel)[0];
- if(re&&re!==UT_EGEN_BUDGET&&re.source.startsWith(UT_BUDGET.source))return 'Kör igen hjälper bara om den spärren har släppt.';
+ if(re===UT_EGEN_BUDGET)return 'Kör igen hjälper först när uppdragets budget har höjts.';
+ if(re&&re.source.startsWith(UT_BUDGET.source))return 'Kör igen hjälper bara om den spärren har släppt.';
  return /inte att lösa genom att köra igen/.test(kt(orsak))?'Kör igen startar om uppdraget, men hjälper bara om felet har rättats.':'Kör igen startar om uppdraget.';
 }
