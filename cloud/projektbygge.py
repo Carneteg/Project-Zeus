@@ -28,6 +28,8 @@ import urllib.error
 import urllib.request
 import uuid as uuidlib
 
+from scripts import publiceringsgrind as k1
+
 UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
 SLUG = re.compile(r'^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$')
 ORG = re.compile(r'^[A-Za-z0-9][A-Za-z0-9-]{0,38}$')
@@ -179,7 +181,7 @@ def order_md(order):
              '## Får ändras', *[f'- `{x}`' for x in order['sokvagar']], '',
              'Allt annat än de listade sökvägarna nekas. Filen skrivs av Zeus och ändras inte av byggaren.', '']
     if 'K1 stoppar' in order['mal'] or any(re.search(r'(\.(html|css|jsx|tsx)|\*)$', x) for x in order['sokvagar']):
-        rader.append(k1_md())
+        rader.append(k1_md(order['slug'] if order.get('_k1_paket') is True else None))
     if isinstance(order.get('plandelar_md'), str) and order['plandelar_md']:
         rader.append(order['plandelar_md'])
     if isinstance(order.get('kravprov_md'), str) and order['kravprov_md']:
@@ -202,16 +204,81 @@ K1_MATT = (
 )
 
 
-def k1_md():
+def produktionsadress(slug):
+    return f'https://zeus-{slug}.vercel.app'
+
+
+def k1_paket(slug):
+    """Resten av det som kan stoppa en del i K1 och som byggaren kan påverka, under K1:s egna felnamn, med projektets
+    adress och ägarens avsändare. Kraven prövas i scripts/publiceringsgrind.py; ändras de där ändras de här.
+    Utelämnat: det som bara ägaren kan ge (DPIA, S11, projektklass, godkända löften och externa länkar)."""
+    bas = produktionsadress(slug)
+    try:
+        strategi = k1.strategi(slug)
+    except (OSError, ValueError, TypeError, AttributeError):  # Strategin prövas av K1 själv; ordern skrivs utan den.
+        strategi = {}
+    avsandare, mottagare = strategi.get('avsandare'), strategi.get('mottagare')
+    mottagare = [m for m in mottagare if isinstance(m, str)] if isinstance(mottagare, list) else []
+    sidor = ', '.join(f'`{stig}`' for stig in k1.SIDOR)
+    return (
+        ('standardsidor', f'{sidor} finns och har olika text. `vercel.json` har `"cleanUrls": true`, så att /om visar om.html, '
+                          'och `.vercelignore` släpper ut sidorna, robots.txt, sitemap.xml och datakallor.json'),
+        ('säkerhetsheaders', '`vercel.json` har en post med `"source": "/(.*)"` som sätter '
+                             + ', '.join(f'`{r}`' for r in k1.RUBRIKER) + ". content-security-policy innehåller "
+                             "`frame-ancestors 'none'` och x-content-type-options är `nosniff`"),
+        ('avsändare', 'sidan har en `footer` med ett element med attributet `data-avsandare`. Elementets text är exakt '
+                      + (f'`{avsandare}`' if isinstance(avsandare, str) and avsandare else 'avsändarens namn')
+                      + ' och inget annat'),
+        ('metadata', 'title, description, canonical, ikon, og:title, og:image, og:description, og:url och og:type finns och är '
+                     'ifyllda, och h1 är något annat än bara projektets namn'),
+        ('canonical eller delningsbild', f'canonical, og:url och og:image är fulla adresser som börjar med `{bas}/`. Det är '
+                                         'projektets produktionsadress; gissa ingen annan'),
+        ('favicon eller delningsbild', 'ikonen och delningsbilden är bildfiler i projektet som `.vercelignore` släpper ut'),
+        ('sitemap.xml', 'har `<urlset` och ' + ', '.join(f'`<loc>{bas}{stig}</loc>`' for stig in k1.SIDOR)),
+        ('robots.txt', f'har minst en rad `User-agent:`. Sitemapraden är `Sitemap: {bas}/sitemap.xml`'),
+        ('källregister', '`datakallor.json` är ett objekt med listan `kallor`. Varje post har `kalla`, `licens`, '
+                         '`maxalder_timmar` (heltal över 0) och `kallangivelse` (true eller false). Vid true ska källans namn '
+                         'och licens stå synligt på startsidan (`källangivelse`). Utan källor är filen `{"kallor": []}`'),
+        ('datafärskhet', 'ett synligt mätvärde (tal med cm, mm, °C, °, m/s, kWh, öre/kWh eller kr/kWh, eller ett tal efter ordet '
+                         'badprov, mätvärde eller spotpris) står i ett element med `data-matpunkt`, `data-kalla` (exakt `kalla` ur '
+                         'datakallor.json), `data-enhet`, `data-referens` och `data-tid` (ISO med tidszon, aldrig i framtiden). '
+                         'Elementets text visar källan, `enhet`, `referens` och datumet som ÅÅÅÅ-MM-DD. Är värdet äldre än '
+                         '`maxalder_timmar` står det också "inaktuell", "säsongsläge" eller till exempel "5 timmar gammal". Sidan '
+                         'visar även källans licens'),
+        ('integritetslänk', 'en sida med ett e-postfält har en synlig länk till `/integritet`'),
+        ('mottagare', 'lägg inte till ett `form` vars `action` inte är en adress som ägaren har godkänt'
+                      + (' (' + ', '.join(f'`{m}`' for m in mottagare) + ')' if mottagare else '')
+                      + '. Lämna formulär som redan finns på sidan orörda'),
+        ('obligatoriska fält', 'ett formulär har högst tre fält med `required`'),
+        ('länkens ägare', 'lägg inte till egna länkar till Stripe eller med betal, checkout, avregistrera eller unsubscribe i '
+                          'adressen. Betallänken från verktyget `betallank` är godkänd. Ta inte bort sådana länkar som redan finns'),
+        ('spärrmarkering', 'HTML-koden innehåller inte orden "publicera" och "inte" direkt efter varandra'),
+        ('innehåll', 'varje sida har synlig text, och h1 säger inte 404, not found eller sidan saknas'),
+        ('axe', 'inga allvarliga eller kritiska fel mot WCAG 2.2 nivå AA'),
+        ('handel', 'gäller bara ett projekt som säljer något. Någon av sidorna har fyra synliga element med `data-handel` satt '
+                   'till `erbjudande` (texten har köp, beställ, erbjudande eller prenumerera), `köpvillkor`, `ångerrätt` '
+                   '(texten har samma ord) och `pris inklusive moms` (texten är som "19 kr inkl. moms"). Texterna innehåller '
+                   'inte inga, ingen, inget, saknas eller inte'),
+    )
+
+
+def k1_md(slug=None):
     """Publiceringskontrollens mått i klartext i ordern.
 
     Pant del 9 (2026-12-26): kontrollen stoppade delen två gånger med bara ordet "målytor". Byggaren ser inte
-    kontrollens kod och gissade fel."""
-    return '\n'.join([
+    kontrollens kod och gissade fel. Del 10 samma dag: samma sak med avsändaren, adressen och rubrikerna."""
+    rader = [
         '## Publiceringskontrollen (K1)', '',
         'Zeus mäter sidorna i 390 och 1440 px bredd före merge. Bryter en sida mot ett mått stoppas delen med måttets namn. '
         'Kontrollen är automatisk och ingår inte i granskarens bedömning.', '',
-        *[f'- {namn}: {matt}.' for namn, matt in K1_MATT], ''])
+        *[f'- {namn}: {matt}.' for namn, matt in K1_MATT], '']
+    if slug is not None:  # Bara projektvägen, där K1 körs och adressen är projektets (projektpr.run_order).
+        rader += [
+            'Kontrollen prövar också det här, på ' + ', '.join(f'`{stig}`' for stig in k1.SIDOR) + '. Uppfyll varje rad som går '
+            'att uppfylla i filerna under Får ändras, även när Klart när inte nämner den. Kräver raden en annan fil: ändra '
+            'inte den, och skriv i journalen vad som återstår.', '',
+            *[f'- {namn}: {krav}.' for namn, krav in k1_paket(slug)], '']
+    return '\n'.join(rader)
 
 
 def plandelar_md(delar):
