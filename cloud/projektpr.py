@@ -438,9 +438,16 @@ def vanta_deploy(gh, sha, slug, *, sleep=time.sleep, vanta_s=PUBLICERING_VANTA_S
     return lage
 
 
-def provarunderlag(db, order):
+def provarunderlag(db, order, *, sleep=time.sleep):
     """514: kraven provaren ska pröva, eller None när provarloopen är av."""
-    if db.installning('provarloop.aktiv') is not True:
+    try:
+        aktiv = db.installning('provarloop.aktiv')
+    except Avbruten:
+        raise
+    except Exception:  # noqa: BLE001  ett tillfälligt läsfel ska inte stoppa en del när provarloopen är av
+        sleep(5)
+        aktiv = db.installning('provarloop.aktiv')
+    if aktiv is not True:
         return None
     u = db.rpc('zeus_provarloop_underlag_514', {'p_order': order['order_id']})
     if u is None:  # stängdes av mellan de två läsningarna
@@ -1762,7 +1769,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     if ok and typad and provning is not None:
         # 514: läses före mergen, så att en del aldrig mergas när provet inte ens kan börja.
         try:
-            underlag514 = provarunderlag(db, order)
+            underlag514 = provarunderlag(db, order, sleep=sleep)
         except Avbruten:
             raise
         except Exception as e:  # noqa: BLE001  spärren eller underlaget gick inte att läsa: hinder, inget ja
@@ -1871,6 +1878,28 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             'motivering': mot, 'granskad': res, 'publicering': publicerad, 'text': text, **utfall_rad}
 
 
+class Provning:
+    """514: provet inom det som är kvar av jobbets tid (med plats för leveranskvittot) och av orderns högsta kostnad."""
+
+    def __init__(self, db, env, now=time.monotonic):
+        self.db, self.env, self.now, self.borjan = db, env, now, now()
+
+    def _ramar(self, kostnad):
+        jobb_min = float(self.env.get('ZEUS_TIMEOUT_MIN') or 30)
+        tak = self.db.installning('bygge.order_max_sek')
+        return {'binar': bv.chrome(), 'tid_s': (jobb_min - JOBBSTART_MIN - EFTER_PROVET_MIN) * 60 - (self.now() - self.borjan),
+                'tak_sek': min(pvm.MAX_SEK, (float(tak) if type(tak) in (int, float) else 100.0) - kostnad)}
+
+    def forhinder(self, familjer, kostnad):
+        """Prövas före mergen: ryms publiceringen och det kortaste provet?"""
+        ramar = self._ramar(kostnad)
+        return pvm.forhinder(**{**ramar, 'tid_s': ramar['tid_s'] - PUBLICERING_VANTA_S}, familjer=familjer)
+
+    def __call__(self, order, underlag, client, familjer, url, kostnad):
+        return pvm.prova(order, underlag, client, familjer, url, ua=WEBBLASARE_UA,
+                         run_id=int(self.env.get('GITHUB_RUN_ID', '0') or 0), **self._ramar(kostnad))
+
+
 def _import_forbered(order, db, env, org):
     """240: ett importerat repo. Repot är importens (zeus_projekt_import), ägaren är Tobias konto eller
     projektorganisationen, och nycklarna kommer från appens installation på just det repot."""
@@ -1893,28 +1922,6 @@ def _import_forbered(order, db, env, org):
         return github_app.installation_token_import(owner, namn, app_id, key, permissions=perms)
     return {'tokens': tokens, 'automerge': False, 'github': ImportGitHub, 'importkontext': imp,
             'branch': f"zeus/{order['order_id']}-{run_id}"}
-
-
-class Provning:
-    """514: provet inom det som är kvar av jobbets tid (med plats för leveranskvittot) och av orderns högsta kostnad."""
-
-    def __init__(self, db, env, now=time.monotonic):
-        self.db, self.env, self.now, self.borjan = db, env, now, now()
-
-    def _ramar(self, kostnad):
-        jobb_min = float(self.env.get('ZEUS_TIMEOUT_MIN') or 30)
-        tak = self.db.installning('bygge.order_max_sek')
-        return {'binar': bv.chrome(), 'tid_s': (jobb_min - JOBBSTART_MIN - EFTER_PROVET_MIN) * 60 - (self.now() - self.borjan),
-                'tak_sek': min(pvm.MAX_SEK, (float(tak) if type(tak) in (int, float) else 100.0) - kostnad)}
-
-    def forhinder(self, familjer, kostnad):
-        """Prövas före mergen: ryms publiceringen och det kortaste provet?"""
-        ramar = self._ramar(kostnad)
-        return pvm.forhinder(**{**ramar, 'tid_s': ramar['tid_s'] - PUBLICERING_VANTA_S}, familjer=familjer)
-
-    def __call__(self, order, underlag, client, familjer, url, kostnad):
-        return pvm.prova(order, underlag, client, familjer, url, ua=WEBBLASARE_UA,
-                         run_id=int(self.env.get('GITHUB_RUN_ID', '0') or 0), **self._ramar(kostnad))
 
 
 def _projekt_forbered(order, db, env):

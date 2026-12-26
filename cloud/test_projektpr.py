@@ -558,6 +558,14 @@ class Flodet(unittest.TestCase):
                 self.assertEqual((res['ok'], anrop, len(self.merges(gh))), (True, [], 1))
         self.assertIn('zeus_provarloop_underlag_514', pp.RPC)
 
+    def test_tillfalligt_lasfel_med_provaren_av_stoppar_inte(self):
+        db = self.ProvDb(aktiv=False)
+        svar = [ConnectionError('nätet')]
+        riktig = db.installning
+        db.installning = lambda n: (_ for _ in ()).throw(svar.pop()) if svar and n == 'provarloop.aktiv' else riktig(n)
+        res, _, gh, anrop = self.provad(db=db)
+        self.assertEqual((res['ok'], anrop, len(self.merges(gh)), svar), (True, [], 1, []))
+
     def test_olasbart_provunderlag_mergar_inget(self):
         for u in (ConnectionError('nätet'), {'delar': 'x'}):
             with self.subTest(u=u):

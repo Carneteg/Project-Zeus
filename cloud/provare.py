@@ -761,7 +761,7 @@ class Session:
         self.handelser = {k: [] for k in ('serverfel', 'skriptfel', 'nekade', 'dialoger', 'utlankar', 'oppnade')}
 
     def _notera(self, typ, text):
-        text = ' '.join(str(text).split())[:200]
+        text = ' '.join(str(text).split())[:2000 if typ == 'oppnade' else 200]
         if text not in self.handelser[typ] and len(self.handelser[typ]) < 20:
             self.handelser[typ].append(text)
 
@@ -805,7 +805,7 @@ class Session:
         if self.sida.url.startswith('http'):
             self._notera('utlankar', self.sida.url.split('?', 1)[0])
         self.pagar.clear()  # det stoppade sidbytets anrop får aldrig något svar
-        self.sida.goto(self.egen, wait_until='load', timeout=20_000)
+        self.sida.goto(self.egen, wait_until='domcontentloaded', timeout=20_000)
         return urlsplit(self.sida.url).hostname == self.vard
 
     def _svar(self, svar):
@@ -830,10 +830,13 @@ class Session:
         try:
             svar = self.sida.goto(self.bas + '/', wait_until='commit', timeout=20_000)
         except Exception as exc:
+            koder = [int(k.split(' ', 1)[0]) for k in self.handelser['serverfel'] + self.handelser['nekade']]
+            if koder:  # en felkod utan innehåll får Chrome att kasta fel, men svaret kom
+                return {'ok': True, 'status': koder[0], **self._lage()}
             return {'ok': False, 'fel': 'startsidan skickar vidare till en annan webbplats' if self.handelser['utlankar']
                     else 'sidan öppnades inte (' + type(exc).__name__ + ')', 'status': None}
         try:
-            self.sida.wait_for_load_state('load', timeout=20_000)
+            self.sida.wait_for_load_state('load', timeout=10_000)
         except Exception:  # en långsam resurs; har sidan fryst svarar inte _lage, och föräldern ser det
             pass
         self._lugn()
@@ -906,19 +909,20 @@ class Session:
         return {'ok': fel is None, 'fel': fel, **self._lage()}
 
     def _utfor(self, s):
+        # domcontentloaded, inte load: en bild som aldrig laddar klart är inget fel. _lugn väntar in sidans anrop.
         gor, sida = s['gor'], self.sida
         if gor == 'vanta':
             sida.wait_for_timeout(1500)
         elif gor == 'ga_till':
             try:
-                sida.goto(urljoin(self.bas + '/', s['mal']), wait_until='load', timeout=20_000)
+                sida.goto(urljoin(self.bas + '/', s['mal']), wait_until='domcontentloaded', timeout=20_000)
             except Exception:
                 if not self.handelser['utlankar']:  # en omdirigering ut till en annan värd stoppas med flit
                     raise
         elif gor == 'ladda_om':
-            sida.reload(wait_until='load', timeout=20_000)
+            sida.reload(wait_until='domcontentloaded', timeout=20_000)
         elif gor == 'tillbaka':
-            sida.go_back(wait_until='load', timeout=20_000)
+            sida.go_back(wait_until='domcontentloaded', timeout=20_000)
         elif gor == 'tangent':
             sida.keyboard.press(s['mal'])
         elif gor == 'klicka':
@@ -933,13 +937,13 @@ class Session:
         elif gor == 'avbryt':
             self._hitta(s).click(no_wait_after=True)
             if s['hur'] == 'ladda_om':
-                sida.reload(wait_until='load', timeout=20_000)
+                sida.reload(wait_until='domcontentloaded', timeout=20_000)
             elif s['hur'] == 'tillbaka':
-                sida.go_back(wait_until='load', timeout=20_000)
+                sida.go_back(wait_until='domcontentloaded', timeout=20_000)
             else:
                 sida.close()
                 self._ny_sida()
-                self.sida.goto(self.bas + '/', wait_until='load', timeout=20_000)
+                self.sida.goto(self.bas + '/', wait_until='domcontentloaded', timeout=20_000)
 
 
 def barn(rader, skriv):

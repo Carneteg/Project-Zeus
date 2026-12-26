@@ -348,6 +348,7 @@ b.onclick = () => fetch('/api?n=' + encodeURIComponent(n.value)).then(r => r.ok 
 class RiktigChrome(unittest.TestCase):
     def setUp(self):
         self.besok = besok = []
+        slapp = threading.Event()
 
         class H(http.server.BaseHTTPRequestHandler):
             frusen = False
@@ -361,6 +362,19 @@ class RiktigChrome(unittest.TestCase):
                     self.send_header('Content-Length', '0')
                     return self.end_headers()
                 api = self.path.startswith('/api')
+                if self.path == '/hanger.png':
+                    slapp.wait(30)
+                    return
+                if type(self).frusen == 'tom':
+                    self.send_response(500)
+                    self.send_header('Content-Length', '0')
+                    return self.end_headers()
+                if type(self).frusen == 'bild':
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/html')
+                    self.end_headers()
+                    self.wfile.write(b'<title>Hel</title><button>Boka</button><img src="/hanger.png">')
+                    return
                 if type(self).frusen:
                     self.send_response(200)
                     self.send_header('Content-Type', 'text/html')
@@ -382,6 +396,7 @@ class RiktigChrome(unittest.TestCase):
         threading.Thread(target=s.serve_forever, daemon=True).start()
         self.addCleanup(s.server_close)
         self.addCleanup(s.shutdown)
+        self.addCleanup(slapp.set)
         self.H = H
         self.w = pvm.Webblasare(f'http://127.0.0.1:{s.server_address[1]}', bv.chrome())
         self.addCleanup(self.w.stang)
@@ -424,6 +439,19 @@ class RiktigChrome(unittest.TestCase):
             self.w.gor({'gor': 'klicka', 'mal': 'Fastna'})
         self.w.starta_om()
         self.assertTrue(self.w.ny('zp2')['ok'])
+
+    def test_felkod_utan_innehall_ar_ett_svar(self):
+        self.H.frusen = 'tom'
+        svar = self.w.ny('zp1')
+        self.assertEqual((svar['ok'], svar['status']), (True, 500))
+
+    def test_bild_som_aldrig_laddar_klart_stoppar_inte_provet(self):
+        self.H.frusen = 'bild'
+        self.assertEqual(self.w.ny('zp1')['status'], 200)
+        for s in ({'gor': 'ladda_om'}, {'gor': 'avbryt', 'mal': 'Boka', 'hur': 'ladda_om'}, {'gor': 'ga_till', 'mal': '/x'},
+                  {'gor': 'tillbaka'}):
+            svar = self.w.gor(s)
+            self.assertEqual((svar['ok'], svar['titel']), (True, 'Hel'), (s, svar['fel']))
 
     def test_startsida_som_fryser(self):
         orig = pvm.ANROP_S
