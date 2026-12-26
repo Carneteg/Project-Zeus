@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { STYRFLAGGA_ESKALERAR, styrflaggaEskalerar } from "./selection.ts";
-import { avklipptStyrflagga } from "./core.ts";
+import { avklipptStyrflagga, KRITISK_SKRIVA_PROV_TILL } from "./core.ts";
 
 // Granskningens rättning (G0-körning 2): en styrflagga i granska, koda-liten eller koda-stor eskalerar direkt (409),
 // så att nästa kandidats godkännande aldrig ersätter flaggan (tyst godkännande). En textklass prövar nästa kandidat.
@@ -156,17 +156,36 @@ Deno.test("styrflagga: granska och kodning eskalerar direkt, en textklass pröva
   }
 });
 
-Deno.test("Pant: sju nekade reserver med gamla grinden, kritisk skriva når topp två med recovery", async () => {
+/** Låser klockan under ett prov. Utan den byter modellvalet svar den dag ett tidsbegränsat prov löper ut. */
+async function medKlocka<T>(nu: number, gor: () => Promise<T>): Promise<T> {
+  const Riktig = globalThis.Date;
+  globalThis.Date = class extends Riktig {
+    // deno-lint-ignore no-explicit-any
+    constructor(...a: any[]) { super(...((a.length ? a : [nu]) as [number])); }
+    static override now() { return nu; }
+  } as DateConstructor;
+  try { return await gor(); } finally { globalThis.Date = Riktig; }
+}
+
+Deno.test("Pant: sju nekade reserver med gamla grinden, kritisk skriva når topp två med recovery", async (t) => {
   const handler = await hanterare();
-  const old = await kor(handler, "skriva", "", false, {events:[], gates:0, gammal:true});
-  assert.equal(old.status, 409, JSON.stringify(old));
-  assert.equal(old.rader.filter(x => x.fel === "policy").length, 7);
-  const pant = {events:[] as any[], gates:0, gammal:false};
-  const result = await kor(handler, "skriva", "", false, pant);
-  assert.equal(result.status, 200, JSON.stringify(result));
-  assert.deepEqual(result.modeller, ["claude-godkand"]);
-  assert(pant.events.some(e => e.event_type === "modellval" &&
-    e.data.hoppade?.[0]?.orsak === "anslutningen väntar på kontrollprov eller avstämning"));
+  const slut = Date.parse(KRITISK_SKRIVA_PROV_TILL);
+  // Under provet 12–26/12 har toppvägarna fast plats, så den andra vägen svarar. Efter slutdatum gäller
+  // rangordningen, och vilken reserv som helst får svara, men aldrig den nekade förstamodellen.
+  for (const [nar, nu, fast] of [["under provet", slut - 60_000, true], ["efter provet", slut, false]] as const) {
+    await t.step(nar, () => medKlocka(nu, async () => {
+      const old = await kor(handler, "skriva", "", false, {events:[], gates:0, gammal:true});
+      assert.equal(old.status, 409, JSON.stringify(old));
+      assert.equal(old.rader.filter(x => x.fel === "policy").length, 7);
+      const pant = {events:[] as any[], gates:0, gammal:false};
+      const result = await kor(handler, "skriva", "", false, pant);
+      assert.equal(result.status, 200, JSON.stringify(result));
+      if (fast) assert.deepEqual(result.modeller, ["claude-godkand"]);
+      else assert(result.modeller.length === 1 && result.modeller[0] !== "claude-flagga", JSON.stringify(result.modeller));
+      assert(pant.events.some(e => e.event_type === "modellval" &&
+        e.data.hoppade?.[0]?.orsak === "anslutningen väntar på kontrollprov eller avstämning"));
+    }));
+  }
 });
 
 // 18/12: Haikus förbedömning av rökprovets nattmarkör klipptes vid max_tokens direkt efter markören
