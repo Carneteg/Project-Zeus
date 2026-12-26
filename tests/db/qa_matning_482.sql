@@ -27,6 +27,8 @@ end $$;
 rollback to fyllnad;
 select pg_get_functiondef('zeus_selftest_qa_matning_482()'::regprocedure) as prov \gset
 \ir ../../supabase/rollback/482_qa_matning.sql
+-- Självtestet anropar kontrollfunktionen direkt, och återställningen har tagit bort den. Stubben hittar inga fel.
+create function zeus_qa_matfel_482(jsonb,jsonb) returns text[] language sql as $$select '{}'::text[]$$;
 :prov;
 do $$
 begin

@@ -1,6 +1,6 @@
 # codex-qa-kvitto
 
-G-Q Mätvärden i QA-kvitto (#1625), klass C. Kodgranskaren granskar och mergar. Separat sha256-bundet drift-ja krävs. Återställ med supabase/rollback/482_qa_matning.sql.
+G-Q Mätvärden i QA-kvitto (#1625), klass C. Fristående granskning, Tobias ja till merge. Separat sha256-bundet drift-ja krävs. Återställ med supabase/rollback/482_qa_matning.sql.
 
 Codex byggde. Claude fortsätter som reserv sedan 2026-12-26 (Tobias ja). Isolerad SQL-prövning och oberoende granskning före merge.
 
