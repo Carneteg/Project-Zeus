@@ -1,0 +1,16 @@
+{
+  "id": "claude-agarbeslut-ko-20261225",
+  "vad": "zeus-agarbeslut får en ny concurrency-grupp, eftersom körning 48584798586 håller den gamla låst sedan 2026-12-10.",
+  "kedjesteg": "undantag (rött i drift)",
+  "byggare": "claude",
+  "granskare": "fristående underagent Anthropic",
+  "reserv": "codex",
+  "status": "oppen",
+  "skrivomrade": ".github/workflows/zeus-agarbeslut.yml (bara gruppnamnet), tests/test_auto_merge.py, cloud/test_workflow_secret_boundary.py, docs/LESSONS.md, egen reservation.",
+  "klart": "En körning av zeus-agarbeslut går klart med success efter merge.",
+  "beroenden": "Mergas när mergestoppet för #1769 är slut.",
+  "kraver_tobias": "Merge (grindfil enligt kanon 2026-12-01 punkt 5)",
+  "lage": "Rättning klar för granskning.",
+  "gren": "claude/project-thread-4gnhy3",
+  "pr": null
+}
