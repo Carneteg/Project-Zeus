@@ -12,5 +12,5 @@
   "kraver_tobias": "Drift-ja bundet till sha256.",
   "gren": "claude/project-thread-kuy9b9",
   "pr": 1822,
-  "lage": "Byggd och provad lokalt. Fristående granskning och databaskedjan återstår."
+  "lage": "Granskningsrunda 1/3 gav ÄNDRA (#1822, stängd). Rättas och läggs upp i en egen PR efter kravprovens rättning."
 }
