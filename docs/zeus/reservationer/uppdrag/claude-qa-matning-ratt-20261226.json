@@ -11,6 +11,6 @@
   "beroenden": "415, 423, 452. Tar över filerna från codex-qa-kvitto som reserv.",
   "kraver_tobias": "Ja till merge. Drift kräver ett nytt ja när mätvärdena finns (#1631).",
   "gren": "claude/qa-matning-482",
-  "pr": null,
+  "pr": 1809,
   "lage": "Provad lokalt på Postgres 16 mot produktionens källor: 24 av 24, mutation fälld, återställning identisk."
 }
