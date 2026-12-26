@@ -3,14 +3,14 @@ do $$
 declare src text;
 begin
   src:=pg_get_functiondef('public.zeus_qa_underlag_415(uuid)'::regprocedure);
-  if md5(src)<>'ab7ec79ad590880962eeddf7775ac7d2' then raise exception '482: okänd källa zeus_qa_underlag_415(uuid)'; end if;
-  src:=replace(src,$a$generate_series(1,greatest(5,cardinality(o.klart_nar))) x(n)$a$,$b$unnest(coalesce(o.klart_nar, '{}')) with ordinality x(t, n)$b$);
+  if md5(src)<>'75ba97391b9617b56b33c4efc5b25b10' then raise exception '482: okänd källa zeus_qa_underlag_415(uuid)'; end if;
+  src:=replace(src,$a$generate_series(1,cardinality(o.klart_nar)) x(n)$a$,$b$unnest(coalesce(o.klart_nar, '{}')) with ordinality x(t, n)$b$);
   src:=replace(src,$a$o.klart_nar[x.n]$a$,$b$left(x.t, 300)$b$);
   if md5(src)<>'8f28f6aeddfc85a1cda6f68c13b00ab1' then raise exception '482: fel byte zeus_qa_underlag_415(uuid)'; end if;
   execute src;
   src:=pg_get_functiondef('public.zeus_qa_rollpaket_415()'::regprocedure);
-  if md5(src)<>'2cb455463d518b311c18e58281538cba' then raise exception '482: okänd källa zeus_qa_rollpaket_415()'; end if;
-  src:=replace(src,$a$med en tillåten sökväg. Svara alltid på K1–K5 och alla ytterligare krav. '
+  if md5(src)<>'4af28307d1da27997a484755d8b636a8' then raise exception '482: okänd källa zeus_qa_rollpaket_415()'; end if;
+  src:=replace(src,$a$med en tillåten sökväg. Svara på varje krav i underlaget, varken fler eller färre. '
       || 'För [QA priser >= 24] anger du belagg kvitto.webblasarprov.priser och varde som uppmätt JSON-tal. '
       || 'Samma för booleska värden med =. Jämför mot orderns gräns. Utan mätning eller gräns krävs '
       || 'kan_ej_provas med egen orsak per K och inget varde. Databasen kontrollerar källan, värdet och gränsen.$a$,$b$med en tillåten sökväg.$b$);

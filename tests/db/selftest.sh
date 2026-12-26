@@ -808,6 +808,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "499_beslutsko_forslag.sql" ]; then continue; fi  # X7
   # 501 kräver 339:s och 367:s källor och byter självtesterna 185 och 251; den prövas i X7 (EFTER["501"]).
   if [ "$(basename "$f")" = "501_byggorder_utan_kort.sql" ]; then continue; fi  # X7
+  # 504 kräver rollsvepet 415 och mandatkontrollen 466 som saknas här. X7 prövar installation och återställning.
+  if [ "$(basename "$f")" = "504_marknadsutkast.sql" ]; then continue; fi  # X7
   # 506 kräver 383, 466, 476, 488, 489 och 497; den prövas sist i X7:s driftlika bas (tests/db/natt_506.sql).
   if [ "$(basename "$f")" = "506_felutredning_och_nattprov.sql" ]; then continue; fi  # X7
   # 507 (GitHub-vaktens larmgräns) kräver 476 och provas i X7:s driftlika bas (tests/db/githubvakt_507.sql).
@@ -820,6 +822,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "508_granskningens_utfall.sql" ]; then continue; fi  # X7
   # 513 (omstart av en stoppad del) kräver 508 och provas efter den i X7 (tests/db/omstart_513.sql).
   if [ "$(basename "$f")" = "513_omstart_av_stoppad_del.sql" ]; then continue; fi  # X7
+  # 514 (provarloopen) kräver 509, som saknas här, och provas sist i X7 (tests/db/provarloop_514.sql).
+  if [ "$(basename "$f")" = "514_provarloop.sql" ]; then continue; fi  # X7
+  # 515 (omstart efter publiceringskontrollen) kräver 513 och provas efter den i X7 (tests/db/omstart_k1_515.sql).
+  if [ "$(basename "$f")" = "515_omstart_efter_k1.sql" ]; then continue; fi  # X7
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
   # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
   # (tests/db/rollogg_375.sh).

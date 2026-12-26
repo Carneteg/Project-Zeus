@@ -1569,6 +1569,10 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - En migration som kräver en högre numrerad migration, eller en lägre som själv flyttats via `EFTER`, ska stå i `EFTER` i
   `tests/db/x7_lage.py`. Annars installerar provbasen dem i nummerordning och kedjan faller. Kör
   `tests/test_g0_migrationsordning.py` lokalt före kedjan.
+- 2026-12-25, Claude: Ett jobb med `environment` kan fastna i `waiting` vid ett driftstopp hos GitHub. `timeout-minutes` gäller
+  inte då, både cancel och force-cancel ger HTTP 409, och körningen håller sin concurrency-grupp tills GitHubs egen
+  gräns avslutar den (30 dagars väntan, 35 dagar per körning). Byt gruppnamn i
+  workflowen (ny grupp påverkas inte av den gamla låsningen) och uppdatera den låsta blobben i `cloud/test_workflow_secret_boundary.py`.
 
 ### 2026-12-25: låsta prov som Zeus själv byter (Pant del 1)
 - Säger granskaren att låsta prov ändrats: kontrollera först om Zeus skrev filerna. Byggaren kan inte rätta det, så varje
@@ -1638,3 +1642,53 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Ett prov som är rött även på main lokalt är inte därmed harmlöst. `test_nightly_isolation` kräver Docker och kan därför
   aldrig bli grönt i molnmiljön, men på GitHub visade det ett verkligt fel: en ny migration vars krav saknas i provets gamla
   bas ska listas med skäl i `docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py`.
+- Listan över undantag finns på två ställen: även `tests/db/selftest.sh`. 514 saknades där, och databaskedjan hade fallit först
+  vid inläggningen, eftersom kedjan bara körs med etiketten.
+
+## 2026-12-26: krav som en annan del av planen bygger
+- Byggaren och granskaren såg en order, inte planen. "Inga annonser utan inbjudan" (annonserna byggs i nästa del) blev därför ett
+  sakfel, och byggaren stoppade i rättningen eftersom filerna inte fick ändras. Ordern visar nu planens övriga delar.
+- Skriv en dels klart_nar så att allt går att visa i delens egna filer. Det som behöver en annan dels filer hör till den delen.
+
+## 2026-12-26: "GitHub svarade inte" var vår egen adressregel
+- Vissa GitHub-datorer (3 av 24 i mätningen) svarar 127.0.0.2 på api.github.com: GitHubs egen vidarekoppling på datorn, med
+  GitHubs riktiga certifikat. Vår adressregel nekade den lokala adressen, och byggordern stannade som om GitHub var nere.
+- Fel som kommer på 30 ms är inte ett uteblivet svar. Mät från en riktig körning innan du kallar felet tillfälligt.
+
+## 2026-12-26: varje sorts stopp behöver en egen väg vidare
+- 513 lät ägaren starta om en del efter granskarens sakfel, men inte efter publiceringskontrollen. Pants del 9 gav därför en ny
+  plan, och planeraren tappade två delar som ägaren redan hade godkänt. Gå igenom alla utfall som kan stoppa en del när en
+  sådan väg byggs, och skriv ut vilka som inte omfattas.
+
+## 2026-12-26: skriv ut alla krav som kan stoppa en del
+- Ordern fick publiceringskontrollens mått för sidans utseende, men inte kraven på avsändare, adress och rubriker. Nästa del föll
+  därför två gånger på krav som byggaren inte kunde känna till, och byggaren gissade dessutom projektets adress. När en
+  kontroll får stoppa en del ska hela dess kravlista stå i ordern, och ett prov ska jämföra listan med kontrollens egen kod. Skriv listan bara
+  där kontrollen körs: ett importerat repo och Zeus eget repo har andra adresser och ska inte få projektets.
+
+## 2026-12-26: den som skriver ett låst prov måste se det provet gäller
+- Pant del 11 stoppades av tre låsta prov som var fel. Skribenten såg bara filnamnen och gissade formuleringar, och byggaren fick
+  varken ändra provet eller koden. Regel: kan mottagaren inte rätta ett fel ska den som skapade det få se underlaget och rätta
+  själv innan bygget börjar. Prova en ändrad prompt flera gånger mot det riktiga repot: första versionen såg rätt ut men blev
+  helt rätt i bara en körning av fem. Prova också med samma väg som driften: första lösningen lutade sig mot en modellklass som
+  Växeln nekar under bygget, och en tyst except dolde det. En svag modell med uträknade ledtrådar räckte (7 av 8).
+
+## 2026-12-26: läs en regel ihop med reglerna under den
+- Innan ett beslutskort om en databasändring skrivs: läs ändringens regel tillsammans med reglerna den ligger ovanpå, och
+  räkna igenom det minsta riktiga fallet. 482 fyllde ut korta ordrar till fem krav, och 415 godkänner bara när inget krav
+  är mätbortfall. Var för sig såg reglerna rimliga ut. Tillsammans kunde en order med två krav aldrig bli godkänd, och
+  kortet nämnde det inte. Självtestet hade bara ett fall med fem krav och var därför grönt.
+- När en reserv tar över en migration ska arbetet fortsätta på den ordinarie partens gren, efter ägarens ja.
+  `tests/test_reservationer.py` stoppar en claude-gren som ändrar en migration som codex äger, och det provet ska inte kringgås.
+- Ett självtest som anropar en funktion som återställningen tar bort går sönder efter återställningen. Provet får då en
+  ersättare för funktionen, men ska också kontrollera att ingen återställd funktion fortfarande anropar den riktiga. Annars
+  döljer ersättaren en ofullständig återställning.
+- Visar en fråga till en modell text som svaret inte får innehålla kommer modellen att citera den, även när felskälet
+  skickas med i nästa försök (kravprov, `import.meta`, tre av tre försök). Ta bort texten ur underlaget i stället för att
+  bara förbjuda den i instruktionen.
+- Räkna hela steget, inte bara det senaste felet. Kravprovens skribent (`gpt-6-luna`) fick fyra påbyggnader i frågan och
+  misslyckades ändå i 8 av 24 körningar. `gpt-6.1-sol` gav rätt prov i 7 av 7 för cirka 8 kr per del, och provet blev rött
+  i 4 av 4 när koden bröt mot kravet. Prova en starkare modell före den andra påbyggnaden.
+- Växelns nyckel byggs av uppdrag, klass, anropsnummer och körning. Byter ett steg till samma klass som ett annat steg i
+  samma körning krockar nycklarna, och det senare steget nekas. Pröva sådana byten med en falsk Växel som nekar använda
+  nycklar; prov direkt mot leverantören visar inte felet (#1820, granskningsrunda 4).

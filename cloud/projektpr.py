@@ -145,6 +145,17 @@ class Databas:
         rows = self._c.table('zeus_routing').select('provider').eq('klass', 'granska').order('ordning').execute().data
         return list(dict.fromkeys(row['provider'] for row in rows))
 
+    def andra_delar(self, order_id):
+        """Delarna i orderns plan, utom orderns egen och dem som redan är godkända och inlagda."""
+        rows = self._c.table('zeus_byggorder').select('plan_id,del_nr').eq('id', order_id).execute().data
+        if not rows or not rows[0]['plan_id']:
+            return []
+        plan, egen = rows[0]['plan_id'], rows[0]['del_nr']
+        delar = self._c.table('zeus_byggplaner').select('delar').eq('id', plan).execute().data
+        klara = {r['del_nr'] for r in self._c.table('zeus_byggorder').select('del_nr').eq('plan_id', plan)
+                 .eq('status', 'godkand').execute().data}
+        return [d for d in (delar[0]['delar'] if delar else []) if d.get('nr') != egen and d.get('nr') not in klara]
+
     def installning(self, nyckel):
         rows = self._c.table('zeus_installningar').select('varde').eq('nyckel', nyckel).execute().data
         return rows[0]['varde'] if rows else None
@@ -392,8 +403,7 @@ PRIS = re.compile(r'(?<![\w.,])-?\d{1,6}(?:[   ]\d{3})*(?:,\d{1,2})?[   ]?
                   re.IGNORECASE)
 
 
-def produktionsadress(slug):
-    return f'https://zeus-{slug}.vercel.app'
+produktionsadress = pb.produktionsadress
 
 
 def vercel_lage(gh, sha, slug):
@@ -1047,6 +1057,12 @@ GRANSKA_TYPER = (
     'publicering och kontroll i produktion görs av Zeus efter mergen (leveranskvittot). Att den kontrollen inte är gjord '
     'är väntat. Antalet försök och omstarter styrs av Zeus och ägaren, inte av granskningen. Inget av detta är en '
     'regelkonflikt eller ett skäl för [GOVERNANCE_FLAG]; har du ändå en invändning är den ett fynd av typen process.')
+GRANSKA_PLANDEL = (
+    ' Ordern är en del av en plan, och avsnittet Planens andra delar visar vad som byggs i andra ordrar. Ett enda undantag '
+    'gäller därför för ouppfyllda krav: kräver det som saknas en fil som inte står under Får ändras, och står filen eller '
+    'funktionen under en av de delarna, är fyndet av typen bevis_saknas. Skriv delens nummer och vad som återstår. Hittar du '
+    'ingen sådan del gäller inget undantag. Går kravet att uppfylla i orderns egna filer är det ett sakfel, precis som ett '
+    'fel, en skada eller en säkerhetsbrist i det som levereras alltid är.')
 GRANSKA_EFTER_FLAGGA = (
     ' Ett tidigare svar på samma underlag började med en styrflagga och innehöll därför inget utlåtande. Flaggan är redan '
     'sparad som ett ärende. Lämna nu utlåtandet med verktyget och ta med det som flaggan gällde som minst ett fynd med '
@@ -1136,7 +1152,7 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
                        'ett prov från ett tidigare förslag eller ett prov som var fel. Orderns "ändras inte" gäller byggaren. Att Zeus har lagt till eller bytt '
                        'dem är därför inget sakfel, och byggaren ska inte återställa dem.')
     if typade is not None:
-        system += GRANSKA_TYPER
+        system += GRANSKA_TYPER + (GRANSKA_PLANDEL if order.get('plandelar_md') else '')
     if flagga:
         system += GRANSKA_EFTER_FLAGGA
         text += '\n\n## Styrflaggan i ett tidigare svar\n' + flagga
@@ -1352,6 +1368,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         automerge = False  # 240: ett importerat repo mergas aldrig av Zeus, oavsett anroparen
     # Bara projektvägen; självbygget (automerge=False) och importen behåller sin regel.
     typad = granskning_typad is True and automerge is True and imp is None
+    order['_k1_paket'] = automerge is True and imp is None  # K1 körs bara där; adressen gäller bara projektets egen sida
     granskning, granskningsfynd = None, []
     try:
         read_token = tokens(github_app.BUILD_READ_PERMISSIONS)
@@ -1401,6 +1418,18 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     except Exception as e:  # noqa: BLE001  utan skyddsreglerna byggs ingenting
         raise pb.ByggFel(f'skyddsreglerna kunde inte läsas ({type(e).__name__})') from None
     order['brief'] = kontext.get('brief')
+    if typad:
+        # Utan planens övriga delar byggs och granskas ordern som förut: varje ouppfyllt krav är ett sakfel.
+        try:
+            plandelar = pb.plandelar_md(db.andra_delar(order['order_id']))
+            if plandelar and skydd.kontrollera('input', plandelar, 'planens andra delar') is None:
+                order['plandelar_md'] = plandelar
+                ordertext = pb.order_md(order)
+                (wt / pb.ORDERFIL).write_text(ordertext, encoding='utf-8')
+        except Avbruten:
+            raise  # GitHub avbröt jobbet; kor_korning avslutar körningen som avbruten
+        except Exception as e:  # noqa: BLE001  upplysningen är ett tillägg; bygget går vidare utan den
+            print(f'Planens andra delar kunde inte läsas ({type(e).__name__})', file=sys.stderr)
     r = skydd.kontrollera('input', pb.order_md(order), 'ordern')
     if r is not None:
         raise pb.ByggFel(f'Skyddsregeln {r.namn} blockerade ordern innan något byggdes.')

@@ -95,9 +95,10 @@ WORKFLOWS = {
         # enda hemlighet och samma läsrättigheter som zeus-arbetslage-synk.yml; appens nyckel finns inte där.
         # Qodo på 300acfea: synk checkar ut refs/heads/main (efter mergen), fortfarande utan sparade uppgifter.
         # Paus vid röd natt (Tobias 2026-11-17): läsrätt på Actions på toppnivå; inga hemligheter flyttade.
+        # Ny concurrency-grupp (2026-12-25): bara gruppnamnet och en kommentar, inga hemligheter flyttade.
         # Granskningen av 61da4290: bara kommentaren om vad som läses ändrad (natten, ingen workflow_dispatch).
         # Forkvakt (2026-12-09, publikt repo): bara if-villkoret, inga hemligheter flyttade.
-        "blob": "b77ccb4d2149b87fc3127c0299b672bebf1f9213",
+        "blob": "eeab0c8e5ab56fa3ca36a9d8150d8acd742b7940",
         "jobs": {"verkstall": {"SUPABASE_SERVICE_ROLE_KEY", "ZEUS_BYGGARE_APP_KEY"},
                  "synk": {"SUPABASE_SERVICE_ROLE_KEY"}},
         "placements": [("verkstall", 3, "SUPABASE_SERVICE_ROLE_KEY"), ("verkstall", 3, "ZEUS_BYGGARE_APP_KEY"),

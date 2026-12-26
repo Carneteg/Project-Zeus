@@ -2,11 +2,13 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -87,6 +89,107 @@ class Ordern(unittest.TestCase):
         self.assertIn('Minsta sida', t)
         self.assertIn('- CI grön', t)
         self.assertIn('`src/*`', t)
+
+    def test_order_md_har_publiceringskontrollens_matt(self):
+        # Pant del 9 (2026-12-26): ordern sade bara "K1 stoppar publicering. målytor", och byggaren gissade fel.
+        o = {**order(), 'sokvagar': ['api/x.js'], 'mal': 'Ett api.'}
+        self.assertNotIn('Publiceringskontrollen (K1)', pb.order_md(o))
+        for andring in ({'mal': 'Ett api. K1 stoppar publicering. målytor'}, {'sokvagar': ['om.html']},
+                        {'sokvagar': ['public/*']}):
+            t = pb.order_md({**o, **andring})
+            self.assertIn('Publiceringskontrollen (K1)', t)
+            self.assertIn('minst 24 px brett och 24 px högt', t)
+
+    def test_matten_ar_publiceringskontrollens_egna(self):
+        k1 = (Path(__file__).resolve().parents[1] / 'scripts' / 'publiceringsgrind.py').read_text(encoding='utf-8')
+        for namn, _ in pb.K1_MATT:
+            self.assertIn(f"'{namn}'", k1)
+        for matt in ('r.width < 24 || r.height < 24', '<4.5', '390', '1440'):
+            self.assertIn(matt, k1)
+
+    def test_ordern_sager_vad_publiceringspaketet_kraver(self):
+        # Pant del 10 (2026-12-26): två försök föll på krav som ordern inte nämnde. Byggaren gissade adressen, saknade
+        # permissions-policy och skrev avsändaren utan data-avsandare.
+        with mock.patch.dict(os.environ, {'ZEUS_AVSANDARE': 'Provfirman'}, clear=True):
+            t = pb.order_md(order(sokvagar=['om.html', 'vercel.json'], _k1_paket=True))
+        bas = 'https://zeus-polymorphic.vercel.app'
+        for krav in ('`permissions-policy`', "`frame-ancestors 'none'`", '`"source": "/(.*)"`', '`data-avsandare`', '`Provfirman`',
+                     f'börjar med `{bas}/`', f'`<loc>{bas}/</loc>`', f'`<loc>{bas}/om</loc>`', '`{"kallor": []}`'):
+            self.assertIn(krav, t)
+        for trasig in ('inte json', '[]', 'null', '"x"', '{"polymorphic": null}', '{"polymorphic": [1]}',
+                       '{"polymorphic": {"avsandare": null}}'):
+            with self.subTest(trasig), mock.patch.dict(os.environ, {'ZEUS_STRATEGIER_JSON': trasig}, clear=True):
+                self.assertIn('exakt avsändarens namn', pb.order_md(order(_k1_paket=True)))
+        # Utan flaggan (import, självbygge) skrivs ingen gissad adress.
+        self.assertNotIn(bas, pb.order_md(order()))
+
+    def test_ordern_namner_varje_fel_som_kontrollen_kan_ge(self):
+        from cloud import projektpr as pp
+        kalla = (ROOT / 'scripts' / 'publiceringsgrind.py').read_text(encoding='utf-8')
+        fel = set(re.findall(r"fel\.(?:add|push)\('([^']+)'", kalla)) | {'enhet', 'referens', 'källangivelse', 'datafärskhet'}
+        fel |= {n.split(' /')[0] for n in pp.K1_PAKETFEL} | set(pp.K1_SIDBUNDNA)
+        self.assertGreater(len(fel), 25)
+        # Bara ägaren kan ge det här, eller så prövas det inte i en del (K1_SLUTFEL). 404-prov gäller bara den publika sidan.
+        agaren = {'DPIA', 'S11', 'projektklass eller skuggläge', '404-prov', 'länkens ägare eller svar', 'strategi ',
+                  *pp.K1_SLUTFEL}
+        handel = kalla[kalla.index('handel = fel if'):kalla.index("if kravnamn == 'erbjudande'")]
+        handelsfel = set(re.findall(r"\('([^']+)',\s*r?'", handel))
+        self.assertEqual(len(handelsfel), 4)
+        fel |= handelsfel
+        text = pb.k1_md('polymorphic')
+        namn = {n for n, _ in (*pb.K1_MATT, *pb.k1_paket('polymorphic'))} | {'startsida', 'standardsida', 'datakallor.json'}
+        self.assertEqual({f for f in fel - agaren if f.strip() not in namn and f'`{f}`' not in text}, set())
+        for rubrik in pb.k1.RUBRIKER:
+            self.assertIn(f'`{rubrik}`', text)
+        # Värdena som ordern anger är de som kontrollen läser. Ändras kontrollen ska ordertexten ändras med den.
+        for uttryck in ("rad['source'] == '/(.*)'", "!= 'nosniff'", "frame-ancestors 'none'", "k['maxalder_timmar'] > 0",
+                        "b'user-agent:'", "b'<urlset'", "konfig.get('cleanUrls')", 'footer [data-avsandare]', 'if antal > 3:',
+                        r'avregistrera|unsubscribe|checkout|betal', r'inaktuell|säsongsläge|\d+ (?:timmar|dagar) (?:gammal|sedan)',
+                        "p['tid'][:10] not in rad", r'köp|beställ|erbjudande|prenumerera', r'inga?|ingen|inget|saknas|inte',
+                        "'meta[name=description]','link[rel=canonical]','link[rel~=icon]'",
+                        "['title','image','description','url','type']", 'cm|mm|°C|kWh|öre/kWh|kr/kWh|°|m/s',
+                        'badprov|mätvärde|spotpris', "meta'][2].startswith(bas + '/')", "meta'][5].startswith(bas + '/')"):
+            self.assertIn(uttryck, kalla)
+        self.assertIs(pp.produktionsadress, pb.produktionsadress)
+
+    def test_matvarde_enligt_ordern_klarar_kontrollen(self):
+        from datetime import datetime, timezone
+        nu = datetime(2026, 12, 26, 12, tzinfo=timezone.utc)
+        kallor = [{'kalla': 'Mätkällan', 'licens': 'CC0', 'maxalder_timmar': 24, 'kallangivelse': True}]
+
+        def fel(tid, slut):
+            rad = 'Mätkällan: 18 °C vid ytan, ' + slut
+            punkt = {'kalla': 'Mätkällan', 'enhet': '°C', 'referens': 'vid ytan', 'tid': tid, 'text': rad}
+            return pb.k1.datafel(rad + ' Licens CC0', [punkt], kallor, nu)
+        self.assertEqual(fel('2026-12-26T09:00:00+01:00', '2026-12-26.'), set())
+        self.assertEqual(fel('2026-12-20T09:00:00+01:00', '2026-12-20, inaktuell.'), set())
+        for tid, slut in (('2026-12-26T09:00:00', '2026-12-26.'), ('2026-12-26T09:00:00+01:00', '26 december 2026.'),
+                          ('2026-12-20T09:00:00+01:00', '2026-12-20.'), ('2026-12-27T09:00:00+01:00', '2026-12-27.')):
+            with self.subTest(tid=tid, slut=slut):
+                self.assertEqual(fel(tid, slut), {'datafärskhet'})
+        with mock.patch.dict(os.environ, {'ZEUS_STRATEGIER_JSON': json.dumps(
+                {'polymorphic': {'mottagare': ['https://exempel.se/anmal']}})}, clear=True):
+            text = pb.k1_md('polymorphic')
+        self.assertIn('(`https://exempel.se/anmal`)', text)
+        self.assertIn('Betallänken från verktyget `betallank` är godkänd', text)
+
+    def test_en_sida_som_foljer_ordern_klarar_kontrollen(self):
+        bas = pb.produktionsadress('polymorphic')
+        rubriker = {'content-security-policy': "default-src 'self'; frame-ancestors 'none'", 'referrer-policy': 'no-referrer',
+                    'permissions-policy': 'camera=()', 'x-content-type-options': 'nosniff'}
+        with tempfile.TemporaryDirectory() as tmp:
+            rot = Path(tmp).resolve()
+            (rot / 'vercel.json').write_text(json.dumps({'cleanUrls': True, 'headers': [
+                {'source': '/(.*)', 'headers': [{'key': k, 'value': v} for k, v in rubriker.items()]}]}))
+            (rot / 'ikon.svg').write_text('<svg/>')
+            las = lambda url: pb.k1.byggd(rot)(url)  # noqa: E731
+            sida = {'html': '<html></html>', 'text': 'Om', 'avsandare': 'Provfirman', 'epost': False, 'integritet': True,
+                    'h1': 'Om tjänsten', 'formular': [], 'lankar': [], 'loften': [],
+                    'meta': ['T', 'B', f'{bas}/om', '/ikon.svg', 'T', f'{bas}/ikon.svg', 'B', f'{bas}/om', 'website']}
+            krav = {'avsandare': 'Provfirman', 'namn': 'Polymorphic'}
+            self.assertEqual(pb.k1.innehall(sida, krav, bas, las), set())
+            fel_adress = [m.replace('zeus-', '') for m in sida['meta']]
+            self.assertIn('canonical eller delningsbild', pb.k1.innehall({**sida, 'meta': fel_adress}, krav, bas, las))
 
     def test_order_md_klarar_projektmallens_prov(self):
         # projektmall/tests/gemensam.test.js ("ORDER.md nämner Zeus-formen Får ändras") körs i varje projektrepo

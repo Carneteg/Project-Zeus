@@ -492,6 +492,10 @@ def main():
                 # 512 (the whole gap in the planning context) edits 332's function, which is absent here. It is tested
                 # on an X7 production-shaped base (tests/db/hela_gapet_512.sql).
                 continue
+            if number == 504:
+                # The legacy base omits the 415 role sweep. X7 installs 504 after 466 and
+                # exercises the sweep and rollback in tests/db/marknadsutkast_504.sql.
+                continue
             if number == 506:
                 # 506 (one bad row no longer stops the investigation sweep; night fixtures) checks the md5 of functions
                 # from 383, 466, 476, 488, 489 and 497, which are absent here. It does not touch the three legacy
@@ -504,6 +508,10 @@ def main():
             if number == 514:
                 # 514 (the prover uses the finished part before approval) requires 509, which is absent here. It adds one
                 # setting and one read function. It is tested on an X7 production-shaped base (tests/db/provarloop_514.sql).
+                continue
+            if number == 515:
+                # 515 (the owner restarts a part stopped by the publishing check) edits functions from 508 and 513, which
+                # are absent here. It is tested on an X7 production-shaped base (tests/db/omstart_k1_515.sql).
                 continue
             if number == 508:
                 # 508 (the reviewer's factual errors reach the owner after the last round) requires 339, 343, 367, 424 and

@@ -122,6 +122,8 @@ EFTER["505"] = "495"
 # 506 byter källor i 230, 261, 383, 489 och 497. incidentprov_907.sh installerar den sist, efter de prov som
 # återställer 475, 485, 489 och 497 (deras återställningar kräver källorna före 506).
 EFTER["506"] = "505"
+# 504 följer driftordningen efter 506.
+EFTER["504"] = "506"
 # M2 kräver 466:s testklassning och M1 via 464/456.
 EFTER["510"] = "466"
 # 507 byter en gräns i 476. incidentprov_907.sh installerar den efter 476:s prov, som återställer 476.
@@ -132,6 +134,10 @@ EFTER["511"] = "507"
 EFTER["508"] = "506"
 # 513 ändrar 508:s kort och 339:s svar.
 EFTER["513"] = "508"
+# 515 byter funktioner från 508 och 513. Den kräver inte 514.
+EFTER["515"] = "513"
+# 514 installeras efter 515, som redan är i drift.
+EFTER["514"] = "515"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 
