@@ -1618,5 +1618,7 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - En merge startar egna jobb på samma head. Bedöm CI utifrån det som gällde före mergen, annars ser varje merge ut att vänta.
 - Supabase nekar `ALTER ROLE ... SET` för egna inställningar. Sätt värdet i cron-jobbets kommando i stället, och i alla jobb
   som behöver det: larmet om att timsvepet har stannat skickas av morgonjobbet, inte av timsvepet.
-- En hemlighet som inte går att läsa tillbaka är inte klar när någon har sparat den. Skicka ett prov och läs svarskoden i
-  `net._http_response` (204 skickat, 403 fel ringnyckel, 503 hemlighet saknas eller har fel form, 502 mejltjänsten nekar).
+- En hemlighet som inte går att läsa tillbaka är inte klar när någon har sparat den. Skicka ett provlarm och kontrollera att
+  notisens `skickat_476` i `zeus_agarnotis` har fått en tid. Svarskoden i `net._http_response` räcker inte: 204 kommer också
+  när inget larm väntade eller dygnets två platser är slut. 403 är fel ringnyckel, 503 att en hemlighet saknas eller att
+  mottagaradressen har fel form, och 502 att mejltjänsten eller databasen svarade med fel.
