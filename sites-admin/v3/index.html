@@ -4331,25 +4331,39 @@ function uppdragTitel(mal){
  const typ=UT_TYPER.find(([re])=>re.test(markorer));
  if(typ){const p=/projektet\s+["“”]([^"“”\n]+)["“”]/.exec(text);return utKort(typ[1]+(p?' för '+p[1]:''));}
  const rad=text.split('\n').map(x=>x.trim()).find(Boolean);
- return utKort(rad||markorer.trim());
+ return utKort(rad||markorer.replace(/[[\]［］]/g,' ').replace(/\s+/g,' ').trim());
 }
-// Vad som stannade, i en mening. Ordningen spelar roll: den mest bestämda orsaken först. Okända fel gissas aldrig.
+// Vad som stannade, i en mening. Ordningen spelar roll: texter som börjar med ett fast fel prövas först, eftersom
+// de kan citera agentens svar längre fram. Okända fel gissas aldrig.
+// Gränser som delas av flera uppdrag (månadstak, dygnstak, arbetsyta). De löses inte av att uppdragets egen budget höjs.
+const UT_DELAD_BUDGET=/budget_sp(?:ä|a)rr:\s*(?:budget_sp(?:ä|a)rr:\s*)?(?:gemensamt|global|arbetsytan|panelen|utredningens|självbyggplanen|Opus)/;
 const UT_STOPP=[
+ [/^(?:\[[^\]]*\]\s*)?Agenten blev inte godkänd i verifieringen/,'Resultatet klarade inte Zeus egen kontroll.'],
+ [/^Planeringsförslaget nekades/,'Den föreslagna planen bröt mot en av Zeus regler.'],
+ [/governance_escalation/,'AI-modellen stoppade och hänvisade till en av Zeus regler.'],
+ [UT_DELAD_BUDGET,'En budgetgräns som gäller flera uppdrag är nådd.'],
  [/budget_sp(?:ä|a)rr/,'Uppdragets budget tog slut.'],
- [/kravprov:/,'Zeus fick inte fram giltiga prov för alla krav.'],
+ [/kravprov: skribenten gav inte ett giltigt prov/,'Zeus fick inte fram giltiga prov för alla krav.'],
+ [/kravprov: byggaren ändrade låsta prov/,'Byggaren ändrade prov som är låsta.'],
+ [/kravprov: (?:orderns krav går inte igenom|gick igenom före bygget)/,'Det som byggdes klarade inte alla krav.'],
+ [/kravprov:/,'Proven av kraven stoppade bygget.'],
  [/K1 stoppar publicering/,'Sidan uppfyllde inte kraven för att publiceras.'],
- [/CI är röd/,'De automatiska testerna blev inte godkända.'],
- [/Byggaren stoppade/,'Byggaren kunde inte klara uppdraget som det är skrivet.'],
+ [/CI är röd|provet .+ gick inte igenom/,'De automatiska testerna blev inte godkända.'],
+ [/byggaren stoppade/i,'Byggaren kunde inte klara uppdraget som det är skrivet.'],
  [/Förbedömningen/,'Kontrollen före bygget stoppade uppdraget.'],
- [/Planeringsförslaget nekades/,'Den föreslagna planen bröt mot en av Zeus regler.'],
- [/stämmas av före nytt anrop/,'Ett tidigare försök är inte avstämt, så Zeus fick inte börja.'],
+ [/stämmas av före nytt anrop/,'Ett tidigare försök är inte avstämt, så Zeus fick inte fortsätta.'],
  [/ingen_modell/,'Ingen AI-modell var tillgänglig.'],
- [/max_tokens/,'AI-svaret blev för långt och klipptes av.'],
- [/inte godkänd i verifieringen/,'Resultatet klarade inte Zeus egen kontroll.'],
+ [/nådde max_tokens/,'AI-svaret blev för långt och klipptes av.'],
+ [/upprepat misslyckat anrop/,'Ett steg misslyckades, och Zeus stoppade innan det upprepades.'],
+ [/nådde stegtaket/,'Uppdraget blev inte klart inom tillåtet antal steg.'],
+ [/avbröts av GitHub/,'GitHub avbröt körningen.'],
 ];
 function stoppText(fel){const s=kt(fel);return (UT_STOPP.find(([re])=>re.test(s))||[0,'Uppdraget stannade av ett tekniskt fel.'])[1];}
 // Vad Kör igen gör. Säger databasen att felet inte går att lösa genom att köra igen står det här också.
-function korIgenText(orsak){return /inte att lösa genom att köra igen/.test(kt(orsak))?'Kör igen startar om uppdraget, men hjälper bara om felet har rättats.':'Kör igen startar om uppdraget.';}
+function korIgenText(orsak,fel){
+ if(UT_DELAD_BUDGET.test(kt(fel)))return 'Kör igen hjälper först när gränsen har höjts eller en ny period har börjat.';
+ return /inte att lösa genom att köra igen/.test(kt(orsak))?'Kör igen startar om uppdraget, men hjälper bara om felet har rättats.':'Kör igen startar om uppdraget.';
+}
 // ---------- v3: Beslutskö → styrelseärenden (board_requests) ----------
 // Projektbeslut och styrelseärenden besvaras i kön i stället för i gamla sidan. Samma skrivningar som
 // nuvarande sidas 07 (renderQueue/answer): board_requests får status, svar och tid; ett godkänt eller
@@ -5487,7 +5501,7 @@ function ritaFelko(d){
  return '<section class="kort" id="felko"><h2>Fastnade uppdrag · '+esc(alText(n,'okänt antal'))+'</h2><p class="dampad">Kör igen startar om uppdraget. Avfärda avbryter det för gott.'
   +(n===null||r.length<n?' Listan visar de '+r.length+' senaste'+(n===null?'; antalet är okänt.':' av '+n+'.'):'')+'</p>'
   +(r.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Fastnade uppdrag"><table class="tabell"><thead><tr><th>Uppdrag</th><th>Försök · kostnad</th><th>Vad som stannade</th><th>Fastnade</th><th>Åtgärd</th></tr></thead><tbody>'
-   +r.map(x=>'<tr data-felko-rad="'+esc(x.id)+'"><td><span class="chip '+(x.arbetsyta==='zeus'?'zeus':'projekt')+'">'+esc(x.arbetsyta||'okänd')+'</span> '+esc(uppdragTitel(x.mal))+'</td><td class="num">'+esc(x.forsok)+' · '+kr(x.cost_sek)+'</td><td>'+esc(stoppText(x.senaste_fel))+' '+esc(korIgenText(x.felko_orsak))+'<details><summary>Detaljer</summary><p class="utv-text"><span class="dampad">Orsak:</span> '+esc(x.felko_orsak)+(x.senaste_fel?'\n<span class="dampad">Fel:</span> '+esc(x.senaste_fel):'')+'</p><p class="utv-text"><span class="dampad">Instruktion:</span> '+esc(x.mal||'–')+'</p><p class="dampad">Id <code>'+esc(x.id)+'</code></p></details></td><td class="dampad">'+esc(tid(x.felko_at))+'</td>'
+   +r.map(x=>'<tr data-felko-rad="'+esc(x.id)+'"><td><span class="chip '+(x.arbetsyta==='zeus'?'zeus':'projekt')+'">'+esc(x.arbetsyta||'okänd')+'</span> '+esc(uppdragTitel(x.mal))+'</td><td class="num">'+esc(x.forsok)+' · '+kr(x.cost_sek)+'</td><td>'+esc(stoppText(x.senaste_fel))+' '+esc(korIgenText(x.felko_orsak,x.senaste_fel))+'<details><summary>Detaljer</summary><p class="utv-text"><span class="dampad">Orsak:</span> '+esc(x.felko_orsak)+(x.senaste_fel?'\n<span class="dampad">Fel:</span> '+esc(x.senaste_fel):'')+'</p><p class="utv-text"><span class="dampad">Instruktion:</span> '+esc(x.mal||'–')+'</p><p class="dampad">Id <code>'+esc(x.id)+'</code></p></details></td><td class="dampad">'+esc(tid(x.felko_at))+'</td>'
     +'<td><div class="rad"><button type="button" data-felko="'+esc(x.id)+'" data-atgard="kor_igen">Kör igen</button><button type="button" data-felko="'+esc(x.id)+'" data-atgard="avfarda">Avfärda</button></div></td></tr>').join('')
    +'</tbody></table></div>':'<p class="dampad">Inga uppdrag har fastnat.</p>')+'<p class="dampad" role="status" id="felkoStatus"></p></section>';
 }
@@ -8914,7 +8928,8 @@ function styrSaknarRepo(r,infra){
  return !!(l&&l.pc&&!(infra&&infra.repo==='Carneteg/zeus-produkter'&&infra.slug));
 }
 // Ett uppdrag som stoppades av sin egen budget (05 failureKind budget). Då kan budgeten höjas före Kör igen.
-function styrBudgetStopp(t,f){return /budget_sp(ä|a)rr/.test(String(t?.error||'')+' '+String(f?.senaste_fel||''));}
+// En gräns som delas av flera uppdrag (månadstaket) räknas inte: den löses inte av att uppdragets budget höjs.
+function styrBudgetStopp(t,f){const fel=String(t?.error||'')+' '+String(f?.senaste_fel||'');return /budget_sp(ä|a)rr/.test(fel)&&!UT_DELAD_BUDGET.test(fel);}
 // Projektets fastnade uppdrag oavsett arbetsyta: projektets misslyckade uppdrag (båda kopplingarna) som
 // ligger i felkön. Nuvarande sida letade bara i Zeus arbetsytas felkö (rättat här).
 function styrFastnade(d){
@@ -9114,7 +9129,7 @@ function styrFastnadeHtml(d){
    +'<div class="rad"><button type="submit" class="primar"'+(saknarRepo?' disabled':styrAv())+'>Höj budgeten och kör igen</button></div></form></details>';
   else atgard='<div class="rad">'+(saknarRepo?'<button type="button" disabled>Kör igen</button>':styrKnapp('korigen','Kör igen',' data-task="'+esc(t.id)+'"','primar'))+'</div>';
   return '<article class="styr-post" data-styr-fastnat="'+esc(t.id)+'"><b>'+esc(uppdragTitel(t.goal||f.mal))+'</b>'
-   +'<p>'+esc(stoppText((t.error||'')+'\n'+(f.senaste_fel||'')))+' '+(budgetStopp?'Höj budgeten för att köra igen.':korIgenText(f.felko_orsak))+'</p>'+atgard
+   +'<p>'+esc(stoppText((t.error||'')+'\n'+(f.senaste_fel||'')))+' '+(budgetStopp?'Höj budgeten för att köra igen.':korIgenText(f.felko_orsak,t.error||f.senaste_fel))+'</p>'+atgard
    +'<details data-styr-details="fastnat-'+esc(t.id)+'"><summary>Detaljer</summary><p class="dampad">'+esc(f.forsok)+' försök · kostnad '+kr(f.cost_sek)+' · budget '+(b?kr(b.budget_sek)+', förbrukat '+kr(b.forbrukat_sek):Number.isFinite(nu)?kr(nu):'okänd')+' · fastnade '+esc(tid(f.felko_at))+' · arbetsyta '+esc(f.arbetsyta||'okänd')+'. Tidigare kostnad ligger kvar vid Kör igen.</p>'
    +'<p class="utv-text"><span class="dampad">Orsak:</span> '+esc(f.felko_orsak)+(t.error||f.senaste_fel?'\n<span class="dampad">Fel:</span> '+esc(t.error||f.senaste_fel):'')+'</p>'
    +'<p class="utv-text"><span class="dampad">Instruktion:</span> '+esc(t.goal||f.mal||'–')+'</p></details></article>';
@@ -9540,7 +9555,7 @@ async function styrKorIgen(id){
  const x=styrFastnat(id);
  if(!x||styrBudgetStopp(x.t,x.f))return false;
  return styrSkriv({rpc:'zeus_felko_atgard',args:{p_task_id:id,p_atgard:'kor_igen'},argsSchema:DRIFT_V3.felkoArgs,svarSchema:DRIFT_V3.felkoSvar,kontroll:d=>d==='kor_igen',
-  fraga:'Kör igen: '+uppdragTitel(x.t.goal||x.f.mal)+'?\nUppdraget startas om och kan kosta pengar inom sin budget.',
+  fraga:'Kör igen: '+uppdragTitel(x.t.goal||x.f.mal)+'?\nUppdraget startas om och kan kosta pengar inom sin budget. Kontrollera först om förra försöket hann göra något.',
   klart:'Uppdraget är köat igen. Köragenten följer budget och mandat.'});
 }
 async function styrUppdragBudget(form){

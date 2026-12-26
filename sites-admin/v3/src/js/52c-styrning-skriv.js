@@ -164,7 +164,7 @@ async function styrKorIgen(id){
  const x=styrFastnat(id);
  if(!x||styrBudgetStopp(x.t,x.f))return false;
  return styrSkriv({rpc:'zeus_felko_atgard',args:{p_task_id:id,p_atgard:'kor_igen'},argsSchema:DRIFT_V3.felkoArgs,svarSchema:DRIFT_V3.felkoSvar,kontroll:d=>d==='kor_igen',
-  fraga:'Kör igen: '+uppdragTitel(x.t.goal||x.f.mal)+'?\nUppdraget startas om och kan kosta pengar inom sin budget.',
+  fraga:'Kör igen: '+uppdragTitel(x.t.goal||x.f.mal)+'?\nUppdraget startas om och kan kosta pengar inom sin budget. Kontrollera först om förra försöket hann göra något.',
   klart:'Uppdraget är köat igen. Köragenten följer budget och mandat.'});
 }
 async function styrUppdragBudget(form){

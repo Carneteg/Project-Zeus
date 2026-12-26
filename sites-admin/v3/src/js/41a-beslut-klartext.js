@@ -263,22 +263,36 @@ function uppdragTitel(mal){
  const typ=UT_TYPER.find(([re])=>re.test(markorer));
  if(typ){const p=/projektet\s+["“”]([^"“”\n]+)["“”]/.exec(text);return utKort(typ[1]+(p?' för '+p[1]:''));}
  const rad=text.split('\n').map(x=>x.trim()).find(Boolean);
- return utKort(rad||markorer.trim());
+ return utKort(rad||markorer.replace(/[[\]［］]/g,' ').replace(/\s+/g,' ').trim());
 }
-// Vad som stannade, i en mening. Ordningen spelar roll: den mest bestämda orsaken först. Okända fel gissas aldrig.
+// Vad som stannade, i en mening. Ordningen spelar roll: texter som börjar med ett fast fel prövas först, eftersom
+// de kan citera agentens svar längre fram. Okända fel gissas aldrig.
+// Gränser som delas av flera uppdrag (månadstak, dygnstak, arbetsyta). De löses inte av att uppdragets egen budget höjs.
+const UT_DELAD_BUDGET=/budget_sp(?:ä|a)rr:\s*(?:budget_sp(?:ä|a)rr:\s*)?(?:gemensamt|global|arbetsytan|panelen|utredningens|självbyggplanen|Opus)/;
 const UT_STOPP=[
+ [/^(?:\[[^\]]*\]\s*)?Agenten blev inte godkänd i verifieringen/,'Resultatet klarade inte Zeus egen kontroll.'],
+ [/^Planeringsförslaget nekades/,'Den föreslagna planen bröt mot en av Zeus regler.'],
+ [/governance_escalation/,'AI-modellen stoppade och hänvisade till en av Zeus regler.'],
+ [UT_DELAD_BUDGET,'En budgetgräns som gäller flera uppdrag är nådd.'],
  [/budget_sp(?:ä|a)rr/,'Uppdragets budget tog slut.'],
- [/kravprov:/,'Zeus fick inte fram giltiga prov för alla krav.'],
+ [/kravprov: skribenten gav inte ett giltigt prov/,'Zeus fick inte fram giltiga prov för alla krav.'],
+ [/kravprov: byggaren ändrade låsta prov/,'Byggaren ändrade prov som är låsta.'],
+ [/kravprov: (?:orderns krav går inte igenom|gick igenom före bygget)/,'Det som byggdes klarade inte alla krav.'],
+ [/kravprov:/,'Proven av kraven stoppade bygget.'],
  [/K1 stoppar publicering/,'Sidan uppfyllde inte kraven för att publiceras.'],
- [/CI är röd/,'De automatiska testerna blev inte godkända.'],
- [/Byggaren stoppade/,'Byggaren kunde inte klara uppdraget som det är skrivet.'],
+ [/CI är röd|provet .+ gick inte igenom/,'De automatiska testerna blev inte godkända.'],
+ [/byggaren stoppade/i,'Byggaren kunde inte klara uppdraget som det är skrivet.'],
  [/Förbedömningen/,'Kontrollen före bygget stoppade uppdraget.'],
- [/Planeringsförslaget nekades/,'Den föreslagna planen bröt mot en av Zeus regler.'],
- [/stämmas av före nytt anrop/,'Ett tidigare försök är inte avstämt, så Zeus fick inte börja.'],
+ [/stämmas av före nytt anrop/,'Ett tidigare försök är inte avstämt, så Zeus fick inte fortsätta.'],
  [/ingen_modell/,'Ingen AI-modell var tillgänglig.'],
- [/max_tokens/,'AI-svaret blev för långt och klipptes av.'],
- [/inte godkänd i verifieringen/,'Resultatet klarade inte Zeus egen kontroll.'],
+ [/nådde max_tokens/,'AI-svaret blev för långt och klipptes av.'],
+ [/upprepat misslyckat anrop/,'Ett steg misslyckades, och Zeus stoppade innan det upprepades.'],
+ [/nådde stegtaket/,'Uppdraget blev inte klart inom tillåtet antal steg.'],
+ [/avbröts av GitHub/,'GitHub avbröt körningen.'],
 ];
 function stoppText(fel){const s=kt(fel);return (UT_STOPP.find(([re])=>re.test(s))||[0,'Uppdraget stannade av ett tekniskt fel.'])[1];}
 // Vad Kör igen gör. Säger databasen att felet inte går att lösa genom att köra igen står det här också.
-function korIgenText(orsak){return /inte att lösa genom att köra igen/.test(kt(orsak))?'Kör igen startar om uppdraget, men hjälper bara om felet har rättats.':'Kör igen startar om uppdraget.';}
+function korIgenText(orsak,fel){
+ if(UT_DELAD_BUDGET.test(kt(fel)))return 'Kör igen hjälper först när gränsen har höjts eller en ny period har börjat.';
+ return /inte att lösa genom att köra igen/.test(kt(orsak))?'Kör igen startar om uppdraget, men hjälper bara om felet har rättats.':'Kör igen startar om uppdraget.';
+}

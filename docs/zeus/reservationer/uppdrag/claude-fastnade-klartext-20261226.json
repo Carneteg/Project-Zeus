@@ -6,7 +6,7 @@
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "sites-admin/v3/src/js/41a-beslut-klartext.js, sites-admin/v3/src/js/44-zeus-drift.js, sites-admin/v3/src/js/46-zeus-utveckling.js, sites-admin/v3/src/js/49-portfolj.js, sites-admin/v3/src/js/52b-styrning-vy.js, sites-admin/v3/src/js/52c-styrning-skriv.js, sites-admin/v3/src/js/56-karta.js, sites-admin/v3/src/js/56a-karta-lage.js, sites-admin/v3/index.html, sites-admin/test-v3-styrning.cjs",
+  "skrivomrade": "sites-admin/v3/src/js/41a-beslut-klartext.js, sites-admin/v3/src/js/44-zeus-drift.js, sites-admin/v3/src/js/46-zeus-utveckling.js, sites-admin/v3/src/js/49-portfolj.js, sites-admin/v3/src/js/52a-styrning.js, sites-admin/v3/src/js/52b-styrning-vy.js, sites-admin/v3/src/js/52c-styrning-skriv.js, sites-admin/v3/src/js/56-karta.js, sites-admin/v3/src/js/56a-karta-lage.js, sites-admin/v3/index.html, sites-admin/test-v3-styrning.cjs",
   "klart": "Ändringen är publicerad och kontrollerad i produktion.",
   "beroenden": "Väntar med merge tills Pants del 11 inte störs.",
   "kraver_tobias": "Nej.",

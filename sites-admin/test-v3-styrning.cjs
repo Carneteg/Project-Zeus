@@ -119,7 +119,7 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, versi
   const lyssnare = {};
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener(t, f) { (lyssnare[t] ||= []).push(f); }, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vy=vyStyrning;this.BYGGDA=BYGGDA;this.form=styrFormular;this.atgard=styrAtgard;this.lage=()=>({osaker:styrOsaker,upptagen:styrUpptagen,meddelande:styrMeddelande});this.tillaggHtml=styrTillaggHtml;this.data=(f)=>{styrData=f(styrData);};this.rutt=(id,p)=>{aktuellRutt=id?{id}:null;valtProjekt=p??null;};', ctx);
+  vm.runInContext(kod + ';this.vy=vyStyrning;this.BYGGDA=BYGGDA;this.form=styrFormular;this.stopp=stoppText;this.igen=korIgenText;this.titel=uppdragTitel;this.egenBudget=styrBudgetStopp;this.atgard=styrAtgard;this.lage=()=>({osaker:styrOsaker,upptagen:styrUpptagen,meddelande:styrMeddelande});this.tillaggHtml=styrTillaggHtml;this.data=(f)=>{styrData=f(styrData);};this.rutt=(id,p)=>{aktuellRutt=id?{id}:null;valtProjekt=p??null;};', ctx);
   return { ctx, nod, anrop, fragor, fragorDb, uppdateringar, lyssnare, h: () => nbsp(nod('vy').innerHTML) };
 }
 // Ett låtsasformulär: fält efter namn och ikryssade rutor för scope.
@@ -170,7 +170,25 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     assert(dolt.includes('Lång instruktion.') && dolt.includes('(K3)') && dolt.includes('2 försök'), 'hela texten ligger kvar under Detaljer');
     assert(!sektion(l.h(), 'styrUbudget').includes('Lång instruktion'), 'budgettabellen visar bara rubriken');
     await l.ctx.atgard(knapp('korigen', { task: T2 }));
-    assert(l.fragor.at(-1).startsWith('Kör igen: Del 11: Helhetsprov och testprotokoll?') && l.fragor.at(-1).length < 200, 'frågan efter Kör igen är kort');
+    // Verkliga feltexter ur cloud/, växeln och databasen: rätt orsak, och okända fel gissas inte.
+    for (const [fel, text] of [
+      ['budget_spärr: uppdraget har förbrukat 9.5 av 10 kr; anropet skulle kosta upp till 2 kr', 'Uppdragets budget tog slut.'],
+      ['växeln HTTP 402 budget_sparr: budget_spärr: gemensamt månadstak 500 kr', 'En budgetgräns som gäller flera uppdrag är nådd.'],
+      ['budget_spärr: Opus i skriva har dygnets tak 20 kr', 'En budgetgräns som gäller flera uppdrag är nådd.'],
+      ['Bygget stoppades: kravprov: orderns krav går inte igenom: K1', 'Det som byggdes klarade inte alla krav.'],
+      ['Bygget stoppades: kravprov: byggaren ändrade låsta prov i tests/krav/', 'Byggaren ändrade prov som är låsta.'],
+      ['Bygget stoppades: byggaren stoppade: ordern går inte att bygga: x', 'Byggaren kunde inte klara uppdraget som det är skrivet.'],
+      ['Agenten blev inte godkänd i verifieringen: utredningen nämner CI är röd och budget_spärr', 'Resultatet klarade inte Zeus egen kontroll.'],
+      ['växeln HTTP 400 ogiltigt_anrop: max_tokens 9000 är över klassens tak 8000', 'Uppdraget stannade av ett tekniskt fel.'],
+      ['Server disconnected', 'Uppdraget stannade av ett tekniskt fel.'],
+      [null, 'Uppdraget stannade av ett tekniskt fel.'],
+    ]) assert.equal(l.ctx.stopp(fel), text, String(fel));
+    const delad = { error: 'budget_spärr: gemensamt månadstak 500 kr' };
+    assert(!l.ctx.egenBudget(delad, null) && l.ctx.egenBudget({ error: 'budget_spärr: uppdraget har förbrukat 5 av 5 kr' }, null), 'bara uppdragets egen budget går att höja här');
+    assert(l.ctx.igen('x', delad.error).includes('först när gränsen'), 'delad gräns: Kör igen hjälper inte direkt');
+    assert.equal(l.ctx.titel('[TEXTLÄGE] [BYGGPLAN ' + P + '] [KLASS:skriva] Föreslå en byggplan för projektet "Alfa".'), 'Byggplan för Alfa');
+    assert.equal(l.ctx.titel('[TEXTLÄGE] [ROLL:forslagspanel 88e3'), 'Granskning av produktförslaget', 'avklippt markör');
+    assert(l.fragor.at(-1).startsWith('Kör igen: Del 11: Helhetsprov och testprotokoll?') && l.fragor.at(-1).length < 250, 'frågan efter Kör igen är kort');
   }
   assert(sektion(h, 'styrUbudget').includes('Marknadstest') && sektion(h, 'styrUbudget').includes('9,50 kr'), 'uppdragens budget mot förbrukning');
 
