@@ -11,8 +11,8 @@ declare
   klar boolean;
   i int;
 begin
-  if jsonb_typeof(s->'krav') is distinct from 'array' then return array['K1–K5 saknas']; end if;
-  for i in 1..greatest(5,jsonb_array_length(u->'krav')) loop
+  if jsonb_typeof(s->'krav') is distinct from 'array' then return array['kraven saknas']; end if;
+  for i in 1..coalesce(jsonb_array_length(u->'krav'),0) loop
     k:='K'||i;
     select value into rad from jsonb_array_elements(s->'krav') where value->>'id'=k;
     if rad is null then
@@ -75,17 +75,17 @@ begin
   src:=pg_get_functiondef('public.zeus_qa_underlag_415(uuid)'::regprocedure);
   if md5(src)<>'8f28f6aeddfc85a1cda6f68c13b00ab1' then raise exception '482: okänd källa zeus_qa_underlag_415(uuid)'; end if;
   src:=replace(src,$a$left(x.t, 300)$a$,$b$o.klart_nar[x.n]$b$);
-  src:=replace(src,$a$unnest(coalesce(o.klart_nar, '{}')) with ordinality x(t, n)$a$,$b$generate_series(1,greatest(5,cardinality(o.klart_nar))) x(n)$b$);
-  if md5(src)<>'ab7ec79ad590880962eeddf7775ac7d2' then raise exception '482: fel byte zeus_qa_underlag_415(uuid)'; end if;
+  src:=replace(src,$a$unnest(coalesce(o.klart_nar, '{}')) with ordinality x(t, n)$a$,$b$generate_series(1,cardinality(o.klart_nar)) x(n)$b$);
+  if md5(src)<>'75ba97391b9617b56b33c4efc5b25b10' then raise exception '482: fel byte zeus_qa_underlag_415(uuid)'; end if;
   execute src;
   src:=pg_get_functiondef('public.zeus_qa_rollpaket_415()'::regprocedure);
   if md5(src)<>'91ec793df827c758e1629c7f3e49486b' then raise exception '482: okänd källa zeus_qa_rollpaket_415()'; end if;
   src:=replace(src,$a$v0.2$a$,$b$v0.3$b$);
-  src:=replace(src,$a$med en tillåten sökväg.$a$,$b$med en tillåten sökväg. Svara alltid på K1–K5 och alla ytterligare krav. '
+  src:=replace(src,$a$med en tillåten sökväg.$a$,$b$med en tillåten sökväg. Svara på varje krav i underlaget, varken fler eller färre. '
       || 'För [QA priser >= 24] anger du belagg kvitto.webblasarprov.priser och varde som uppmätt JSON-tal. '
       || 'Samma för booleska värden med =. Jämför mot orderns gräns. Utan mätning eller gräns krävs '
       || 'kan_ej_provas med egen orsak per K och inget varde. Databasen kontrollerar källan, värdet och gränsen.$b$);
-  if md5(src)<>'2cb455463d518b311c18e58281538cba' then raise exception '482: fel byte zeus_qa_rollpaket_415()'; end if;
+  if md5(src)<>'4af28307d1da27997a484755d8b636a8' then raise exception '482: fel byte zeus_qa_rollpaket_415()'; end if;
   execute src;
   src:=pg_get_functiondef('public.zeus_qa_vack_415(uuid,text)'::regprocedure);
   if md5(src)<>'9f59c9631915d1f9289c1f522c11fe64' then raise exception '482: okänd källa zeus_qa_vack_415(uuid,text)'; end if;
@@ -172,7 +172,16 @@ begin
   ok:=zeus_qa_kontroll_415(y,s)->>'utfall'='nekad'; return next;
   detalj:='saknad gräns';
   ok:=zeus_qa_kontroll_415(jsonb_set(u,'{krav,4,text}','"Mobil"'),s)->>'utfall'='nekad'; return next;
+  -- En order med färre än fem krav prövas bara mot sina egna krav. Alla måste besvaras och mätas.
+  test:='två krav'; detalj:='båda uppmätta';
+  x:=jsonb_set(u,'{krav}',jsonb_build_array(u#>'{krav,0}',u#>'{krav,1}'));
+  y:=jsonb_set(s,'{krav}',jsonb_build_array(s#>'{krav,0}',s#>'{krav,1}'));
+  ok:=zeus_qa_kontroll_415(x,y)->>'utfall'='godkand'; return next;
+  detalj:='ett obesvarat';
+  ok:=zeus_qa_kontroll_415(x,y#-'{krav,1}')->>'utfall'='nekad'; return next;
+  detalj:='ett utan värde';
+  ok:=zeus_qa_kontroll_415(x,y#-'{krav,1,varde}')->>'utfall'='nekad'; return next;
   test:='QA-mall'; detalj:='värde eller orsak';
-  ok:=zeus_qa_rollpaket_415() like '%K1–K5%varde%orsak%'; return next;
+  ok:=zeus_qa_rollpaket_415() like '%varje krav i underlaget%varde%orsak%'; return next;
 end $$;
 revoke all on function public.zeus_selftest_qa_matning_482() from public,anon,authenticated,service_role;

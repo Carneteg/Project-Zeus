@@ -1,0 +1,16 @@
+{
+  "id": "claude-qa-matning-ratt-20261226",
+  "vad": "Rätta 482 före drift: en order prövas mot sina egna krav, inte mot minst fem (Tobias val \"Rätta först\" 2026-12-26).",
+  "kedjesteg": "rättning av ej driftsatt migration, klass C",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/482_qa_matning.sql, supabase/rollback/482_qa_matning.sql, supabase/migrations/vantar/482.json, tests/db/qa_matning_482.sql, docs/zeus/driftfragor/482.json, docs/zeus/overlamning/codex-qa-kvitto.md, docs/LESSONS.md",
+  "klart": "Rättningen är mergad med grön databaskedja. Ingen installation.",
+  "beroenden": "415, 423, 452. Tar över filerna från codex-qa-kvitto som reserv.",
+  "kraver_tobias": "Ja till merge. Drift kräver ett nytt ja när mätvärdena finns (#1631).",
+  "gren": "claude/qa-matning-482",
+  "pr": null,
+  "lage": "Provad lokalt på Postgres 16 mot produktionens källor: 24 av 24, mutation fälld, återställning identisk."
+}
