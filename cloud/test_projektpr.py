@@ -233,6 +233,67 @@ class Flodet(unittest.TestCase):
         self.assertEqual([f['typ'] for f in args['p_fynd']], ['bevis_saknas', 'process'])
         self.assertIn('stoppar inte', self.kommentarer(gh)[0])
 
+    PLAN = [{'nr': 10, 'titel': 'Publicering', 'mal': 'Adresser och\nsäkerhetsheaders.', 'sokvagar': ['vercel.json', 'index.html']}]
+
+    OK1 = [{'nr': 1, 'uppfyllt': True, 'motivering': 'Syns i diffen.'}]
+
+    def med_plan(self, svar, delar=None):
+        gh = FakeGitHub()
+        db = FakeDb(kontext={**FakeDb().kontext, 'kriterier': [{'nr': 1, 'text': 'Målet är gjort.'}]})
+        db.andra_delar = mock.Mock(side_effect=[self.PLAN if delar is None else delar])
+        res, _, granskare = self.typat(gh, [svar], db=db)
+        return res, granskare.anrop[0]['system'], granskare.anrop[0]['messages'][0]['content'], gh
+
+    def test_krav_som_en_namngiven_annan_del_bygger_stoppar_inte(self):
+        # Pant del 2 och 9 (2026-12-26): kravet hörde till filer som bara en senare del får ändra.
+        res, system, text, gh = self.med_plan(utlatande(False, 'Delen är gjord, adressen saknas.', kriterier=[
+            {'nr': 1, 'uppfyllt': False, 'motivering': 'Adressen /om kräver vercel.json.'}],
+            fynd=[('bevis_saknas', 'Del 10: adressen /om kräver vercel.json.')]))
+        self.assertEqual((res['ok'], res['granskning'], len(self.merges(gh))), (True, 'uppfoljning', 1))
+        self.assertIn(pp.GRANSKA_PLANDEL, system)
+        self.assertIn('- Del 10: Publicering. Mål: Adresser och säkerhetsheaders. Filer: `vercel.json`, `index.html`', text)
+
+    def test_sakfel_i_den_egna_delen_stoppar_ocksa_med_planen(self):
+        res, system, _, gh = self.med_plan(utlatande(False, 'Länken saknas.', kriterier=self.OK1, fynd=[
+            ('sakfel', 'index.html saknar länken till om.html.'), ('bevis_saknas', 'Del 10: adressen /om kräver vercel.json.')]))
+        self.assertEqual((res['ok'], res['granskning'], self.merges(gh)), (False, 'sakfel', []))
+        self.assertIn('Går kravet att uppfylla i orderns egna filer är det ett sakfel', system)
+        self.assertIn('Hittar du ingen sådan del gäller inget undantag', system)
+
+    def test_utan_andra_delar_eller_vid_lasfel_galler_inget_undantag(self):
+        for delar in ([], [{'nr': 3, 'titel': 'Utan filer'}]):
+            self.assertEqual(pp.pb.plandelar_md(delar), '')
+        res, system, text, _ = self.med_plan(utlatande(kriterier=self.OK1), RuntimeError('x'))
+        self.assertTrue(res['ok'])
+        self.assertNotIn(pp.GRANSKA_PLANDEL, system)
+        self.assertNotIn('Planens andra delar', text)
+
+    def test_byggaren_ser_planens_andra_delar_i_ordern(self):
+        o = {**order(), 'plandelar_md': pp.pb.plandelar_md(self.PLAN)}
+        self.assertIn('Byggaren: stoppa inte för ett sådant krav', pp.pb.order_md(o))
+        self.assertNotIn('Planens andra delar', pp.pb.order_md(order()))
+
+    def test_andra_delar_ar_planens_utom_den_egna_och_de_godkanda(self):
+        class Tabell:
+            def __init__(self, namn):
+                self.namn, self.filter = namn, {}
+
+            def select(self, _):
+                return self
+
+            def eq(self, k, v):
+                self.filter[k] = v
+                return self
+
+            def execute(self):
+                if self.namn == 'zeus_byggplaner':
+                    data = [{'delar': [{'nr': n} for n in (1, 2, 3)]}]
+                else:
+                    data = [{'del_nr': 1}] if 'status' in self.filter else [{'plan_id': 'p', 'del_nr': 2}]
+                return mock.Mock(data=data)
+        klient = mock.Mock(table=Tabell)
+        self.assertEqual(pp.Databas(klient, 'w').andra_delar('o'), [{'nr': 3}])
+
     def test_mergad_del_loggas_utan_de_kriterier_som_saknar_bevis(self):
         kontext = {**FakeDb().kontext, 'kriterier': [{'nr': 1, 'text': 'Målet är gjort.'}, {'nr': 2, 'text': 'Det finns prov.'}]}
         historik = {}

@@ -178,9 +178,33 @@ def order_md(order):
              order['mal'].strip(), '', '## Klart när', *[f'- {x}' for x in order['klart_nar']], '',
              '## Får ändras', *[f'- `{x}`' for x in order['sokvagar']], '',
              'Allt annat än de listade sökvägarna nekas. Filen skrivs av Zeus och ändras inte av byggaren.', '']
+    if isinstance(order.get('plandelar_md'), str) and order['plandelar_md']:
+        rader.append(order['plandelar_md'])
     if isinstance(order.get('kravprov_md'), str) and order['kravprov_md']:
         rader.append(order['kravprov_md'])
     return '\n'.join(rader)
+
+
+def plandelar_md(delar):
+    """Planens övriga, ännu inte levererade delar: nummer, titel, mål och filer. '' när det inte finns några.
+
+    Pant del 2 och 9 (2026-12-26): ett krav hörde till filer som en senare del bygger. Granskaren såg inte planen och
+    underkände delen, och byggaren fick inte ändra filerna."""
+    def rad(v, n):
+        return ' '.join(str(v or '').split())[:n]
+    rader = [f"- Del {d['nr']}: {rad(d.get('titel'), 200)}. Mål: {rad(d.get('mal'), 500)} Filer: "
+             + ', '.join(f'`{rad(x, 200)}`' for x in (d.get('sokvagar') or [])[:30])
+             for d in delar if isinstance(d, dict) and d.get('nr') is not None and d.get('sokvagar')]
+    if not rader:
+        return ''
+    return '\n'.join([
+        '## Planens andra delar, ännu inte levererade', '',
+        'Ordern är en del av en godkänd plan. Delarna nedan byggs i egna ordrar. Ett krav, eller ett stycke av det, hör till en '
+        'annan del bara när båda gäller: det kräver en fil som inte står under Får ändras, och filen eller funktionen står '
+        'under en av delarna nedan.', '',
+        'Byggaren: stoppa inte för ett sådant krav, inte heller när ett tidigare granskningsfel gällde det. Uppfyll kravet så '
+        'långt orderns egna filer räcker och skriv i journalen vad som återstår och vilken del det hör till. Allt annat i '
+        'ordern gäller fullt ut.', '', *rader, ''])
 
 
 def order_path(order):
