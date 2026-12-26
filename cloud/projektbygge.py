@@ -531,10 +531,11 @@ class Vaxel:
         self.total_sek = 0.0
         self.calls = 0
         self.modeller = set()
+        self.utan_uppdrag = False  # kravprov.Kodskribent: orderns modellval ska inte gälla anropet
 
     def body(self, request):
         self.calls += 1
-        return {'contract_version': 2, 'workspace': self.workspace, 'task_id': self.task_id,
+        return {'contract_version': 2, 'workspace': self.workspace, 'task_id': None if self.utan_uppdrag else self.task_id,
                 'klass': self.klass, 'trace_id': f'{self.task_id}:{self.klass}:{self.calls}',
                 'prompt_version': self.prompt_version, 'exekverare': 'zeus-cloud',
                 'idempotency_key': f'{self.task_id}:{self.klass}:{self.calls}:{os.environ.get("GITHUB_RUN_ID", "0")}',

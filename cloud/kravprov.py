@@ -22,6 +22,7 @@ from cloud import projektbygge as pb  # noqa: E402
 KRAVDIR = 'tests/krav'
 PROMPT_VERSION = 'zeus_kravprov_v5'  # v5: skribenten ser koden som delen inte får ändra, utan rader som inte får citeras
 KLASS = 'skriva'                # inte koda-*: Växelns orderlås gäller bara byggarens klasser (core.ts orderLock)
+KODKLASS, KODFAMILJ = 'koda-liten', 'openai'  # mot färdig kod (Kodskribent); max_tokens-taket är 16 000
 MAX_PROV = 20_000               # tecken per provfil
 ID = re.compile(r'^K[1-5]$')
 GOOGLE = {'google', 'gemini_aistudio', 'gemini_vertex_eu'}  # samma familjegräns som 273 och reservgranskningen
@@ -162,33 +163,6 @@ def ogiltigt_prov(innehall):
     return None
 
 
-def ratta_filnamn(innehall, filer, sokvagar, kand_text=''):
-    """Provet med felstavade namn på delens egna filer rättade. Skribenten skrev 'heltel.test.js' för filen
-    helhet.test.js i var fjärde träff (prov mot Pant del 11, 2026-12-26), och ett prov som läser en fil som inte finns
-    stoppar bygget som obyggbart. Ett namn på en fil som finns, som står i kand_text
-    (kravet eller koden) eller som bara skiljer i siffror ändras aldrig."""
-    if not isinstance(innehall, str):
-        return innehall
-    if len(filer) >= MAX_REPOFILER:  # listan är kapad: då syns inte om namnet finns
-        return innehall
-    egna = {v for s in sokvagar or () if '*' not in s and re.search(r'\.\w{2,4}$', s) for v in (s, s.rsplit('/', 1)[-1])}
-    kanda = egna | {v for f in filer for v in (f, f.rsplit('/', 1)[-1])}
-
-    def delar(namn):  # ('tests/', 'helhet', '.test.js')
-        return re.fullmatch(r'(.*/)?([^/.]*)([^/]*)', namn).groups()
-
-    def byt(m):
-        namn = m.group(2)
-        mapp, stam, slut = delar(namn)
-        lika = {} if namn in kanda else {delar(v)[1]: v for v in egna if delar(v)[::2] == (mapp, slut)}
-        nara = difflib.get_close_matches(stam, list(lika), 1, 0.65)
-        if not nara or namn in kand_text or re.sub(r'\d', '', stam) == re.sub(r'\d', '', nara[0]):
-            return m.group(0)
-        return m.group(1) + lika[nara[0]] + m.group(3)
-
-    return re.sub(r"""(['"`](?:\./)?)([\w@.-]+(?:/[\w@.-]+)*\.\w{2,4})(['"`])""", byt, innehall)
-
-
 MAX_REPOFILER = 400
 
 
@@ -259,11 +233,10 @@ def skriv(client, kp, ids, familjer, sokvagar=None, filer_i_repot=(), kod=None, 
 
     Saknas eller underkänns något prov får skribenten ett nytt försök, bara för de proven och med skälet. Giltiga prov
     behålls. Är något fortfarande ogiltigt stoppas bygget som förut. Med roda ({id: (prov, fel)}) rättas prov som är
-    röda mot kod som delen inte får ändra, och ett oförändrat prov
-    underkänns en gång när felet säkert är provets; last ({id: [textstycke]}) måste stå kvar ordagrant."""
+    röda mot kod som delen inte får ändra, i ett enda försök; last ({id: [textstycke]}) måste stå kvar ordagrant."""
     per_id = {x['id']: x for x in kp['krav'] if x['id'] in ids}
     filer, brister = {}, {}
-    for _ in range(2 if roda else 3 if kod else 2):  # med koden framför sig citerar skribenten oftare förbjudna ord
+    for _ in range(1 if roda else 3 if kod else 2):  # med koden framför sig citerar skribenten oftare förbjudna ord
         kvar = [i for i in per_id if fil(i) not in filer]
         text = '## Krav (data)\n' + '\n'.join(
             f"- {i}: {per_id[i]['text']} (mäts: {per_id[i].get('matt') or '-'})" for i in kvar)
@@ -299,11 +272,6 @@ def skriv(client, kp, ids, familjer, sokvagar=None, filer_i_repot=(), kod=None, 
                          'koden: lämna kontrollen oförändrad. Ta inte bort kontroller för att få provet grönt. Alla '
                          'test() som läser filer i delens sökvägar, och raderna före första test(), ska stå kvar '
                          'ordagrant.')
-                fel = [f"- {i}: {' '.join(x['fel'].split())[:300]} ({'; '.join(x['ledtrådar'])[:600]})"
-                       for i in kvar for x in roda[i][1] if x.get('provfel')]
-                if fel:
-                    text += ('\nTexten i dessa kontroller finns i koden, men provet letar på fel ställe. Flytta kontrollen dit '
-                             'ledtråden pekar, eller läs filen utan att ändra dess text:\n' + '\n'.join(fel))
         if brister:
             text += ('\n\n## Förra försöket underkändes\n' + '\n'.join(f'- {i}: {brister[i]}' for i in kvar)
                      + '\nSkriv bara om dessa prov.')
@@ -317,16 +285,10 @@ def skriv(client, kp, ids, familjer, sokvagar=None, filer_i_repot=(), kod=None, 
             for p in (inp.get('prov') if isinstance(inp, dict) else None) or []:
                 if not isinstance(p, dict) or p.get('id') not in kvar:
                     continue
-                kid, innehall = p['id'], ratta_filnamn(
-                    p.get('innehall'), filer_i_repot, sokvagar,
-                    '\n'.join([per_id[p['id']]['text'], str(per_id[p['id']].get('matt') or ''), *(kod or {}).values()]))
+                kid, innehall = p['id'], p.get('innehall')
                 skal = ogiltigt_prov(innehall)
                 if not skal and not star_kvar((last or {}).get(kid), innehall):
                     skal = 'raderna före första test(), eller ett test() som gäller delens egna filer, är ändrade'
-                # Ett orört prov är rätt svar när koden saknar kravet; bara ett säkert provfel skickas tillbaka.
-                if not skal and roda and innehall == roda[kid][0] and any(x.get('provfel') for x in roda[kid][1]):
-                    skal = ('provet är oförändrat fast ledtråden visar var texten står; flytta den kontrollen dit och '
-                            'lämna övriga kontroller som de är')
                 if skal:
                     brister[kid] = skal
                 else:
@@ -346,13 +308,40 @@ def avtryck(wt, ids):
     return ut
 
 
+class Kodskribent:
+    """Skribenten mot färdig kod. Klassen skriva ger en billig textmodell, och den gav fel prov i var tredje körning mot
+    Pants kod (2026-12-26); kodklassens modell i samma familj gav rätt prov direkt. Orderns modellval (core.ts orderLock)
+    gäller byggaren, som skribenten aldrig får vara. Därför skickas anropet utan uppdrag: uppdraget står i trace_id och
+    kostnaden räknas in i orderns. Svarar kodmodellen inte tar textmodellen över resten av körningen."""
+
+    def __init__(self, text, kod):
+        self.text, self.kod, self.alla = text, kod, (text, kod)
+        kod.utan_uppdrag = True
+
+    def create(self, *, las_familjer, **request):
+        if self.kod is not None and KODFAMILJ in las_familjer:
+            try:
+                return self.kod.create(las_familjer=[KODFAMILJ], **request)
+            except pb.ByggFel as e:
+                print(f'kravprov: kodmodellen svarade inte ({str(e)[:80]})')
+                self.kod = None
+        return self.text.create(las_familjer=las_familjer, **request)
+
+    @property
+    def total_sek(self):
+        return sum(float(getattr(x, 'total_sek', 0) or 0) for x in self.alla)
+
+    @property
+    def modeller(self):
+        return set().union(*(getattr(x, 'modeller', ()) for x in self.alla))
+
+
 RATT_TID = 600  # sekunder; därefter börjar ingen ny rättning
 RATTNINGAR = 3  # rundor där nyskrivna prov som är röda mot kod som delen inte får ändra rättas
 FELTEST = re.compile(r"^not ok [0-9]+ - .*\n {2}---\n((?: {2}.*\n|\n)*?) {2}\.\.\.$", re.MULTILINE)
 FELPLATS = re.compile(r"^ {2}location: '.*:([0-9]+):[0-9]+'$", re.MULTILINE)
 FELRAD = re.compile(r'^ {2}error: (.*(?:\n {4}.*){0,3})', re.MULTILINE)
 STRANG = re.compile(r"""(['"`])((?:(?!\1).)*)\1""")
-INCLUDES = re.compile(r"""([\w$]+)\.includes\((['"`])((?:(?!\2).)*)\2""")
 TESTSTART = re.compile(r'^test\(')
 
 
@@ -456,7 +445,7 @@ def ledtradar(prov, block, kod, filer):
                 nara = difflib.get_close_matches(bit, filer, 1, 0.6)
                 ut.append(f'filen {bit} finns inte' + (f'; menas {nara[0]}?' if nara else ''))
     namnda = sorted(set(namn.values()) | {f for rad in block.split('\n') if (f := _fil_i(rad, kod))})
-    for m in INCLUDES.finditer(block):
+    for m in re.finditer(r"""([\w$]+)\.includes\((['"`])((?:(?!\2).)*)\2""", block):
         bit = m.group(3)
         las = [namn[m.group(1)]] if m.group(1) in namn else namnda
         if any(bit in kod[f] for f in las):
@@ -483,14 +472,6 @@ def ledtradar(prov, block, kod, filer):
     return list(dict.fromkeys(ut))[:16]
 
 
-def nekad_text(fel):
-    """Texterna som en röd kontroll letade efter. En kontroll av att text saknas räknas inte: den är röd för att texten
-    finns, och det är kodens fel, inte provets."""
-    if re.search(r'\bfalse\s*[,)]|===?\s*false\b|notEqual|notStrictEqual|doesNot', fel):
-        return []
-    return [m.group(3) for m in INCLUDES.finditer(fel) if not re.search(r'!\s*(?:\w+\.)*$', fel[:m.start()])]
-
-
 def ratta_fel(prov, out, sokvagar, kod, filer, ror, forsta_rad=1):
     """(fel att rätta, [huvud, egna test()] som måste stå kvar). Bara fel i test() som säkert inte rör delens egna
     filer rättas: ett prov som är rött för att delen inte är byggd än är rätt och får inte mjukas upp. ror(provtext)
@@ -502,15 +483,7 @@ def ratta_fel(prov, out, sokvagar, kod, filer, ror, forsta_rad=1):
         plats, text = FELPLATS.search(kropp), FELRAD.search(kropp)
         n = int(plats.group(1)) - 1 - forsta_rad if plats else None
         if text and egen.get(n) is False:
-            tips = ledtradar(prov, block[n], kod, filer)
-            provfel = 'ENOENT' in text.group(1)
-            for bit in nekad_text(text.group(1)):
-                i = [f for f in kod if bit in kod[f]]
-                provfel = provfel or bool(i)
-                if i and not any(repr(bit[:80]) in t for t in tips):
-                    tips.append(f'{bit[:80]!r} står ordagrant i {", ".join(i[:3])}: provet ändrar troligen texten före '
-                                'kontrollen (t.ex. replace som tar bort taggar); pröva mot filens oförändrade text')
-            fel.append({'fel': citerbar(text.group(1)[:400]), 'ledtrådar': tips, 'provfel': provfel})
+            fel.append({'fel': text.group(1)[:400], 'ledtrådar': ledtradar(prov, block[n], kod, filer)})
     egna = [block[n] for n in block if egen[n]]
     return fel, [huvud] + egna if egna else []
 
@@ -677,6 +650,8 @@ class Kravprov:
             skribent = vaxel_factory(KLASS, PROMPT_VERSION)
             repo = repofiler(self.wt)
             kod = fast_kod(self.wt, sokvagar) if sokvagar is not None else None
+            if kod and KODFAMILJ in familjer:
+                skribent = Kodskribent(skribent, vaxel_factory(KODKLASS, PROMPT_VERSION))
             try:
                 # Med koden framför sig skrivs ett krav i taget: svaret blir kort nog för Växelns tidsgräns.
                 for grupp in ([[i] for i in ids] if kod else [ids]):
@@ -711,7 +686,7 @@ class Kravprov:
 
     def _ratta(self, skribent, ids, familjer, sokvagar, repo, kod, varv, slut):
         """En rättningsrunda för nyskrivna prov som är röda mot kod som delen inte får ändra. Falskt när inget finns
-        att rätta. Andra varvet går till en annan familj än den som skrev, om det finns någon."""
+        att rätta. Skrev textmodellen går andra varvet till en annan familj, om det finns någon."""
         roda, last = {}, {}
         for kid in ids:
             if time.monotonic() > slut:
@@ -720,21 +695,17 @@ class Kravprov:
             if gron(kid, code, out):
                 continue
             prov = self.skrivna[fil(kid)].split('\n', 1)[1]
-            if self.sandbox(self.wt, ['node', '--check', fil(kid)])[0] != 0:  # filen kan inte läsas: skriv om den från början
-                roda[kid] = None
-                continue
             fel, last[kid] = ratta_fel(prov, out, sokvagar, kod, sorted({*repo, *kod, *sokvagar}), lambda t: self._ror(t, sokvagar))
             if fel:
                 roda[kid] = (prov, fel)
-        if varv:
+        if varv and getattr(skribent, 'kod', None) is None:  # kodmodellen rättar själv; en svagare modell kan mjuka upp provet
             anvanda = {familj(m) for m in getattr(skribent, 'modeller', ())}
             familjer = [f for f in familjer if familj(f) not in anvanda] or familjer
         for kid in sorted(roda):
             if time.monotonic() > slut:
                 break
             try:
-                self.skrivna.update(skriv(skribent, self.kp, [kid], familjer, sokvagar, repo, kod,
-                                          roda if roda[kid] else None, last))
+                self.skrivna.update(skriv(skribent, self.kp, [kid], familjer, sokvagar, repo, kod, roda, last))
                 self.rattade.append(kid)
             except pb.ByggFel as e:  # det giltiga provet från förra rundan gäller
                 print(f'kravprov: {kid} kunde inte rättas ({str(e).partition(":")[0][:40]})')

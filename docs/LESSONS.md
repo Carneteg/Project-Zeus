@@ -1668,6 +1668,6 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Visar en fråga till en modell text som svaret inte får innehålla kommer modellen att citera den, även när felskälet
   skickas med i nästa försök (kravprov, `import.meta`, tre av tre försök). Ta bort texten ur underlaget i stället för att
   bara förbjuda den i instruktionen.
-- Modellen gpt-6-luna felstavar filnamn den nyss fått (`heltel.test.js` för `helhet.test.js`, fyra av åtta körningar).
-  Jämför filnamn i modellens svar mot de riktiga namnen i koden, och kör hela steget flera gånger före en omstart som
-  kostar ägaren ett knapptryck.
+- Räkna hela steget, inte bara det senaste felet. Kravprovens skribent (`gpt-6-luna`) fick fyra påbyggnader i frågan och
+  misslyckades ändå i 8 av 24 körningar. `gpt-6.1-sol` gav rätt prov i 7 av 7 för cirka 8 kr per del, och provet blev rött
+  i 4 av 4 när koden bröt mot kravet. Prova en starkare modell före den andra påbyggnaden.
