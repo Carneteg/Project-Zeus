@@ -225,7 +225,7 @@ class Flode(unittest.TestCase):
 
         with self.assertRaisesRegex(pb.ByggFel, '^obyggbar: K1 .*prototyp/index.html'):
             start(['intakt.js'])
-        skrivningar = len(k.anrop)  # skrivningen och tre rättningar som inte ändrar något, två svar var (filen finns inte och får inte skapas)
+        skrivningar = len(k.anrop)  # skrivningen och tre rättningar som inte ändrar något, två svar var (ENOENT; filen finns inte och får inte skapas)
         self.assertEqual(skrivningar, 1 + 2 * kpm.RATTNINGAR)
         self.assertIn('intakt.js', k.anrop[0]['messages'][0]['content'])
         # Låst prov från förra omgången. En tillåten ny fil får vara röd före bygget.
@@ -391,6 +391,12 @@ class Flode(unittest.TestCase):
         self.assertEqual(r("las('tests/heltel.test.js')"), "las('tests/helhet.test.js')")
         self.assertEqual(r("las(`./tests/heltelhet.test.js`)"), "las(`./tests/helhet.test.js`)")
         self.assertEqual(r("join(rot, 'tests', 'heltel.test.js')"), "join(rot, 'tests', 'helhet.test.js')")
+        self.assertEqual(kpm.ratta_filnamn("a('sida2.html')", [], ['sida1.html']), "a('sida2.html')")  # bara siffran skiljer
+        self.assertEqual(kpm.ratta_filnamn("a('app.js')", [], ['api.js']), "a('api.js')")
+        self.assertEqual(kpm.ratta_filnamn("a('app.js')", ['app.js'], ['api.js']), "a('app.js')")  # filen finns
+        self.assertEqual(kpm.ratta_filnamn("a('app.js')", ['lib/app.js'], ['api.js']), "a('app.js')")
+        self.assertEqual(kpm.ratta_filnamn("a('app.js')", [], ['api.js'], 'se app.js'), "a('app.js')")  # nämns i kravet
+        self.assertEqual(kpm.ratta_filnamn("a('regler.js')", [], ['helhet.js']), "a('regler.js')")  # för olika
         for t in ("las('tests/regler.test.js')", "las('api/helhel.js')", "las('tests/saknas.test.js')",
                   "las('lib/heltel.test.js')", "las('tests/heltel.js')", "x.includes('heltel')", None):
             self.assertEqual(r(t), t)
@@ -404,8 +410,9 @@ class Flode(unittest.TestCase):
     def test_ledtrad_nar_provet_tar_bort_det_som_star_i_filen(self):
         prov = ("test('a', () => {\n  const h = las('a.html').replace(/<[^>]*>/g, ' ');\n"
                 "  assert.ok(h.includes('id=\"villkor\"'));\n});")
-        out = ("not ok 1 - a\n  ---\n  location: '/w/K1.krav.mjs:2:1'\n  error: |-\n    Falsy:\n    \n"
-               "      assert.ok(h.includes('id=\"villkor\"'))\n    import.meta.url\n  ...\n")
+        out = ("not ok 1 - a\n  ---\n  location: '/w/K1.krav.mjs:2:1'\n  error: |-\n    Falsy:\n    import.meta.url\n"
+               "      assert.ok(h.includes('id=\"villkor\"'))\n  ...\n")
+        self.assertIn('import.meta', kpm.FELRAD.search(out).group(1))
         fel, _ = kpm.ratta_fel(prov, out, ['nytt.md'], {'a.html': '<p id="villkor">x</p>'}, ['a.html'], lambda t: False)
         self.assertEqual(len(fel), 1)
         self.assertIn('ändrar troligen texten före', fel[0]['ledtrådar'][0])
@@ -434,12 +441,32 @@ class Flode(unittest.TestCase):
 
     def test_oforandrad_rattning_skickas_tillbaka_en_gang(self):
         # Prov mot Pant del 11: skribenten lämnade tillbaka samma prov i tre av fyra svar.
-        fel = LAS.replace('/tre badplatser/', '/fyra badplatser/')
+        fel = (LAS.split("test('k'")[0] + "test('k', () => {\n  const t = fs.readFileSync('api/pris.js', 'utf8');\n"
+               "  assert.ok(t.includes('tre badplatser'));\n});\n")
         kr = self.fast(('skriva', fel), ('skriva', fel), ('skriva', LAS))
         self.assertEqual((kr.fore, kr.rattade), ({'K1': True}, ['K1']))
-        self.assertIn('Dessa kontroller är röda', self.anrop[1][1])
+        self.assertIn('finns i koden, men provet letar', self.anrop[1][1])
         self.assertNotIn('provet är oförändrat', self.anrop[1][1])
         self.assertIn('provet är oförändrat', self.anrop[2][1])
+
+    def test_orort_prov_godtas_nar_koden_saknar_kravet(self):
+        # Skribenten gör rätt som lämnar provet: då får Zeus inte be om en ändring, och kravet fortsätter vara rött.
+        h = "fs.readFileSync('index.html', 'utf8')"
+        for kontroll in (f"assert.ok({h}.includes('fyra badplatser'))", f"assert.ok(!{h}.includes('tre badplatser'))",
+                         f"assert.equal({h}.includes('tre badplatser'), false)",
+                         "const t = " + h + "; assert.ok(!t.includes('tre badplatser'))",
+                         "const t = " + h + "; assert.ok(t.includes('fyra badplatser'))"):
+            with self.subTest(kontroll):
+                self.tearDown(); self.setUp()
+                prov = LAS.split("test('k'")[0] + "test('k', () => { " + kontroll + "; });\n"
+                kr = self.fast(*[('skriva', prov)] * (1 + kpm.RATTNINGAR))  # ett anrop per runda, inget skickas tillbaka
+                self.assertEqual(kr.fore, {'K1': False})
+                self.assertNotIn('finns i koden, men provet letar', ''.join(a[1] for a in self.anrop))
+
+    def test_korfel_pa_toppniva_skrivs_inte_om(self):
+        prov = LAS + "console.log('SyntaxError: x');\nJSON.parse('{');\ntest('eget', () => fs.readFileSync('nytt.md'));\n"
+        kr = self.fast(('skriva', prov))
+        self.assertEqual((kr.fore, kr.rattade), ({'K1': False}, []))
 
     def test_prov_med_syntaxfel_skrivs_om_fran_borjan(self):
         kr = self.fast(('skriva', LAS.rstrip()[:-3]), ('skriva', LAS))

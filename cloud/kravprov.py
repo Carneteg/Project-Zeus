@@ -162,10 +162,11 @@ def ogiltigt_prov(innehall):
     return None
 
 
-def ratta_filnamn(innehall, filer, sokvagar):
+def ratta_filnamn(innehall, filer, sokvagar, kand_text=''):
     """Provet med felstavade namn på delens egna filer rättade. Skribenten skrev 'heltel.test.js' för filen
     helhet.test.js i var fjärde träff (prov mot Pant del 11, 2026-12-26), och ett prov som läser en fil som inte finns
-    stoppar bygget som obyggbart. Ett namn på en fil som finns ändras aldrig."""
+    stoppar bygget som obyggbart. Ett namn på en fil som finns, som står i kand_text
+    (kravet eller koden) eller som bara skiljer i siffror ändras aldrig."""
     if not isinstance(innehall, str):
         return innehall
     if len(filer) >= MAX_REPOFILER:  # listan är kapad: då syns inte om namnet finns
@@ -181,7 +182,9 @@ def ratta_filnamn(innehall, filer, sokvagar):
         mapp, stam, slut = delar(namn)
         lika = {} if namn in kanda else {delar(v)[1]: v for v in egna if delar(v)[::2] == (mapp, slut)}
         nara = difflib.get_close_matches(stam, list(lika), 1, 0.65)
-        return m.group(1) + (lika[nara[0]] if nara else namn) + m.group(3)
+        if not nara or namn in kand_text or re.sub(r'\d', '', stam) == re.sub(r'\d', '', nara[0]):
+            return m.group(0)
+        return m.group(1) + lika[nara[0]] + m.group(3)
 
     return re.sub(r"""(['"`](?:\./)?)([\w@.-]+(?:/[\w@.-]+)*\.\w{2,4})(['"`])""", byt, innehall)
 
@@ -256,7 +259,8 @@ def skriv(client, kp, ids, familjer, sokvagar=None, filer_i_repot=(), kod=None, 
 
     Saknas eller underkänns något prov får skribenten ett nytt försök, bara för de proven och med skälet. Giltiga prov
     behålls. Är något fortfarande ogiltigt stoppas bygget som förut. Med roda ({id: (prov, fel)}) rättas prov som är
-    röda mot kod som delen inte får ändra, och ett oförändrat prov underkänns en gång; last ({id: [textstycke]}) måste stå kvar ordagrant."""
+    röda mot kod som delen inte får ändra, och ett oförändrat prov
+    underkänns en gång när felet säkert är provets; last ({id: [textstycke]}) måste stå kvar ordagrant."""
     per_id = {x['id']: x for x in kp['krav'] if x['id'] in ids}
     filer, brister = {}, {}
     for _ in range(2 if roda else 3 if kod else 2):  # med koden framför sig citerar skribenten oftare förbjudna ord
@@ -294,10 +298,12 @@ def skriv(client, kp, ids, familjer, sokvagar=None, filer_i_repot=(), kod=None, 
                          'just det och behåll resten. Saknas det kravet kräver i '
                          'koden: lämna kontrollen oförändrad. Ta inte bort kontroller för att få provet grönt. Alla '
                          'test() som läser filer i delens sökvägar, och raderna före första test(), ska stå kvar '
-                         'ordagrant.\nDessa kontroller är röda och ska ändras, eller flyttas till filen som ledtråden '
-                         'pekar ut:\n' + '\n'.join(
-                             f"- {i}: {' '.join(str(x.get('fel')).split())[:300]} ({'; '.join(x.get('ledtrådar') or [])[:600]})"
-                             for i in kvar for x in roda[i][1]))
+                         'ordagrant.')
+                fel = [f"- {i}: {' '.join(x['fel'].split())[:300]} ({'; '.join(x['ledtrådar'])[:600]})"
+                       for i in kvar for x in roda[i][1] if x.get('provfel')]
+                if fel:
+                    text += ('\nTexten i dessa kontroller finns i koden, men provet letar på fel ställe. Flytta kontrollen dit '
+                             'ledtråden pekar, eller läs filen utan att ändra dess text:\n' + '\n'.join(fel))
         if brister:
             text += ('\n\n## Förra försöket underkändes\n' + '\n'.join(f'- {i}: {brister[i]}' for i in kvar)
                      + '\nSkriv bara om dessa prov.')
@@ -311,12 +317,16 @@ def skriv(client, kp, ids, familjer, sokvagar=None, filer_i_repot=(), kod=None, 
             for p in (inp.get('prov') if isinstance(inp, dict) else None) or []:
                 if not isinstance(p, dict) or p.get('id') not in kvar:
                     continue
-                kid, innehall = p['id'], ratta_filnamn(p.get('innehall'), filer_i_repot, sokvagar)
+                kid, innehall = p['id'], ratta_filnamn(
+                    p.get('innehall'), filer_i_repot, sokvagar,
+                    '\n'.join([per_id[p['id']]['text'], str(per_id[p['id']].get('matt') or ''), *(kod or {}).values()]))
                 skal = ogiltigt_prov(innehall)
                 if not skal and not star_kvar((last or {}).get(kid), innehall):
                     skal = 'raderna före första test(), eller ett test() som gäller delens egna filer, är ändrade'
-                if not skal and roda and innehall == roda[kid][0]:
-                    skal = 'provet är oförändrat, så samma kontroll blir röd igen; ändra eller flytta de röda kontrollerna'
+                # Ett orört prov är rätt svar när koden saknar kravet; bara ett säkert provfel skickas tillbaka.
+                if not skal and roda and innehall == roda[kid][0] and any(x.get('provfel') for x in roda[kid][1]):
+                    skal = ('provet är oförändrat fast ledtråden visar var texten står; flytta den kontrollen dit och '
+                            'lämna övriga kontroller som de är')
                 if skal:
                     brister[kid] = skal
                 else:
@@ -473,6 +483,14 @@ def ledtradar(prov, block, kod, filer):
     return list(dict.fromkeys(ut))[:16]
 
 
+def nekad_text(fel):
+    """Texterna som en röd kontroll letade efter. En kontroll av att text saknas räknas inte: den är röd för att texten
+    finns, och det är kodens fel, inte provets."""
+    if re.search(r'\bfalse\s*[,)]|===?\s*false\b|notEqual|notStrictEqual|doesNot', fel):
+        return []
+    return [m.group(3) for m in INCLUDES.finditer(fel) if not re.search(r'!\s*(?:\w+\.)*$', fel[:m.start()])]
+
+
 def ratta_fel(prov, out, sokvagar, kod, filer, ror, forsta_rad=1):
     """(fel att rätta, [huvud, egna test()] som måste stå kvar). Bara fel i test() som säkert inte rör delens egna
     filer rättas: ett prov som är rött för att delen inte är byggd än är rätt och får inte mjukas upp. ror(provtext)
@@ -485,12 +503,14 @@ def ratta_fel(prov, out, sokvagar, kod, filer, ror, forsta_rad=1):
         n = int(plats.group(1)) - 1 - forsta_rad if plats else None
         if text and egen.get(n) is False:
             tips = ledtradar(prov, block[n], kod, filer)
-            for bit in (m.group(3) for m in INCLUDES.finditer(text.group(1))):
+            provfel = 'ENOENT' in text.group(1)
+            for bit in nekad_text(text.group(1)):
                 i = [f for f in kod if bit in kod[f]]
+                provfel = provfel or bool(i)
                 if i and not any(repr(bit[:80]) in t for t in tips):
                     tips.append(f'{bit[:80]!r} står ordagrant i {", ".join(i[:3])}: provet ändrar troligen texten före '
                                 'kontrollen (t.ex. replace som tar bort taggar); pröva mot filens oförändrade text')
-            fel.append({'fel': citerbar(text.group(1)[:400]), 'ledtrådar': tips})
+            fel.append({'fel': citerbar(text.group(1)[:400]), 'ledtrådar': tips, 'provfel': provfel})
     egna = [block[n] for n in block if egen[n]]
     return fel, [huvud] + egna if egna else []
 
@@ -700,7 +720,7 @@ class Kravprov:
             if gron(kid, code, out):
                 continue
             prov = self.skrivna[fil(kid)].split('\n', 1)[1]
-            if re.search(r'^# SyntaxError', out, re.MULTILINE):  # filen kan inte läsas: skriv om den från början
+            if self.sandbox(self.wt, ['node', '--check', fil(kid)])[0] != 0:  # filen kan inte läsas: skriv om den från början
                 roda[kid] = None
                 continue
             fel, last[kid] = ratta_fel(prov, out, sokvagar, kod, sorted({*repo, *kod, *sokvagar}), lambda t: self._ror(t, sokvagar))
