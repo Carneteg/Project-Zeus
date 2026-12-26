@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "cloud/projektbygge.py, cloud/test_projektbygge.py",
   "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI.",
   "beroenden": "Inga.",
   "kraver_tobias": "Nej.",
   "gren": "claude/project-thread-kuy9b9",
   "pr": 1811,
-  "lage": "Byggd och testad lokalt 2026-12-26."
+  "lage": "Mergad 2026-12-26 som 1990d94d."
 }
