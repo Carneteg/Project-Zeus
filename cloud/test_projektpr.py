@@ -1688,6 +1688,8 @@ class Forbedomningen(Flodet):
             self.assertIn(del_, prompt)
         self.assertEqual(db.rpcs[-1], ('zeus_byggorder_forbedomning_spara', {'p_task': order()['task_id'], 'p_bedomning': BED}))
         # 252: utan småtak visas ingen gräns per order i stället för talet 99 999 999.
+        self.assertIn('egna ordrar och står i målet', fbm.underlag_md(order(forsok=2), ws, {}))
+        self.assertNotIn('egna ordrar och står i målet', fbm.underlag_md(order(forsok=0), ws, {}))
         md = fbm.underlag_md(order(), ws, {'kvar_sek': 99999999})
         self.assertIn('Kvar av orderns budget: ingen gräns per order (bara Zeus gemensamma månadstak).', md)
         self.assertNotIn('99999999', md)
@@ -1804,6 +1806,8 @@ class Forbedomningen(Flodet):
         forsta = forsta if isinstance(forsta, str) else ' '.join(str(b.get('text', '')) for b in forsta)
         self.assertIn('Tidigare försök med ordern (kort)', forsta)
         self.assertIn('ci_rod – testet saknades', forsta)
+        # Projektvägen: publiceringskontrollens krav står i första meddelandet, med projektets adress.
+        self.assertIn(f"`{pp.produktionsadress(o['slug'])}/`", forsta)
 
     def test_forbedomningens_granskare_foljer_med(self):
         # 226: byter förbedömningen byggare och granskare följer granskaren med i ordern (och historiken).

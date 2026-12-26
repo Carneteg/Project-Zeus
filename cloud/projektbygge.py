@@ -181,7 +181,7 @@ def order_md(order):
              '## Får ändras', *[f'- `{x}`' for x in order['sokvagar']], '',
              'Allt annat än de listade sökvägarna nekas. Filen skrivs av Zeus och ändras inte av byggaren.', '']
     if 'K1 stoppar' in order['mal'] or any(re.search(r'(\.(html|css|jsx|tsx)|\*)$', x) for x in order['sokvagar']):
-        rader.append(k1_md(order.get('slug')))
+        rader.append(k1_md(order['slug'] if order.get('_k1_paket') is True else None))
     if isinstance(order.get('plandelar_md'), str) and order['plandelar_md']:
         rader.append(order['plandelar_md'])
     if isinstance(order.get('kravprov_md'), str) and order['kravprov_md']:
@@ -209,29 +209,46 @@ def produktionsadress(slug):
 
 
 def k1_paket(slug):
-    """Publiceringspaketets krav (metadata, avsändare, rubriker och registerfiler) med projektets egen adress och ägarens
-    avsändare, under K1:s egna felnamn. Kraven prövas i scripts/publiceringsgrind.py; ändras de där ändras de här."""
+    """Resten av det som kan stoppa en del i K1 och som byggaren kan påverka, under K1:s egna felnamn, med projektets
+    adress och ägarens avsändare. Kraven prövas i scripts/publiceringsgrind.py; ändras de där ändras de här.
+    Utelämnat: det som bara ägaren kan ge (DPIA, S11, projektklass, godkända löften och externa länkar) och handelskraven,
+    som bara gäller projekt med klassen intakt."""
     bas = produktionsadress(slug)
     try:
-        avsandare = k1.strategi(slug).get('avsandare') or ''
-    except (OSError, ValueError):  # Strategin prövas av K1 själv; ordern skrivs utan namnet.
+        avsandare = k1.strategi(slug)['avsandare']
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):  # Strategin prövas av K1 själv; ordern skrivs utan namnet.
         avsandare = ''
+    sidor = ', '.join(f'`{stig}`' for stig in k1.SIDOR)
     return (
+        ('standardsidor', f'{sidor} finns och har olika text. `vercel.json` har `"cleanUrls": true`, så att /om visar om.html, '
+                          'och `.vercelignore` släpper ut sidorna, robots.txt, sitemap.xml och datakallor.json'),
         ('säkerhetsheaders', '`vercel.json` har en post med `"source": "/(.*)"` som sätter '
                              + ', '.join(f'`{r}`' for r in k1.RUBRIKER) + ". content-security-policy innehåller "
                              "`frame-ancestors 'none'` och x-content-type-options är `nosniff`"),
         ('avsändare', 'sidan har en `footer` med ett element med attributet `data-avsandare`. Elementets text är exakt '
-                      + (f'`{avsandare}`' if avsandare else 'avsändarens namn') + ' och inget annat'),
+                      + (f'`{avsandare}`' if isinstance(avsandare, str) and avsandare else 'avsändarens namn')
+                      + ' och inget annat'),
         ('metadata', 'title, description, canonical, ikon, og:title, og:image, og:description, og:url och og:type finns och är '
                      'ifyllda, och h1 är något annat än bara projektets namn'),
-        ('canonical eller delningsbild', f'canonical och og:image är fulla adresser som börjar med `{bas}/`. Det är projektets '
-                                         'produktionsadress; gissa ingen annan'),
+        ('canonical eller delningsbild', f'canonical, og:url och og:image är fulla adresser som börjar med `{bas}/`. Det är '
+                                         'projektets produktionsadress; gissa ingen annan'),
         ('favicon eller delningsbild', 'ikonen och delningsbilden är bildfiler i projektet som `.vercelignore` släpper ut'),
-        ('sitemap.xml', 'har ' + ', '.join(f'`<loc>{bas}{stig}</loc>`' for stig in k1.SIDOR)),
-        ('robots.txt', 'har minst en rad `User-agent:`'),
+        ('sitemap.xml', 'har `<urlset` och ' + ', '.join(f'`<loc>{bas}{stig}</loc>`' for stig in k1.SIDOR)),
+        ('robots.txt', f'har minst en rad `User-agent:`. Sitemapraden är `Sitemap: {bas}/sitemap.xml`'),
         ('källregister', '`datakallor.json` är ett objekt med listan `kallor`. Varje post har `kalla`, `licens`, '
                          '`maxalder_timmar` (heltal över 0) och `kallangivelse` (true eller false). Vid true ska källans namn '
-                         'och licens stå på startsidan. Visar sidorna inga hämtade mätdata är listan tom: `{"kallor": []}`'),
+                         'och licens stå synligt på startsidan (`källangivelse`). Utan källor är filen `{"kallor": []}`'),
+        ('datafärskhet', 'ett synligt mätvärde (tal med cm, mm, °C, °, m/s, kWh, öre/kWh eller kr/kWh, eller ett tal efter ordet '
+                         'badprov, mätvärde eller spotpris) står i ett element med `data-matpunkt`, `data-kalla`, `data-enhet`, '
+                         '`data-referens` och `data-tid`, och elementets text visar källan, `enhet`, `referens` och datumet'),
+        ('integritetslänk', 'en sida med ett e-postfält har en synlig länk till `/integritet`'),
+        ('mottagare', 'ett `form` har en `action` som ägaren har godkänt. Finns ingen sådan: använd inget `form` på de här sidorna'),
+        ('obligatoriska fält', 'ett formulär har högst tre fält med `required`'),
+        ('länkens ägare', 'inga länkar till Stripe eller med betal, checkout, avregistrera eller unsubscribe i adressen, om inte '
+                          'ordern uttryckligen anger länken'),
+        ('spärrmarkering', 'HTML-koden innehåller inte orden "publicera" och "inte" direkt efter varandra'),
+        ('innehåll', 'varje sida har synlig text, och h1 säger inte 404, not found eller sidan saknas'),
+        ('axe', 'inga allvarliga eller kritiska fel mot WCAG 2.2 nivå AA'),
     )
 
 
@@ -245,9 +262,9 @@ def k1_md(slug=None):
         'Zeus mäter sidorna i 390 och 1440 px bredd före merge. Bryter en sida mot ett mått stoppas delen med måttets namn. '
         'Kontrollen är automatisk och ingår inte i granskarens bedömning.', '',
         *[f'- {namn}: {matt}.' for namn, matt in K1_MATT], '']
-    if isinstance(slug, str) and SLUG.fullmatch(slug):
+    if slug is not None:  # Bara projektvägen, där K1 körs och adressen är projektets (projektpr.run_order).
         rader += [
-            'Publiceringspaketet prövas också, på ' + ', '.join(f'`{stig}`' for stig in k1.SIDOR) + '. Uppfyll varje rad som går '
+            'Kontrollen prövar också det här, på ' + ', '.join(f'`{stig}`' for stig in k1.SIDOR) + '. Uppfyll varje rad som går '
             'att uppfylla i filerna under Får ändras, även när Klart när inte nämner den. Kräver raden en annan fil: ändra '
             'inte den, och skriv i journalen vad som återstår.', '',
             *[f'- {namn}: {krav}.' for namn, krav in k1_paket(slug)], '']

@@ -6,7 +6,7 @@
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "cloud/projektbygge.py, cloud/projektpr.py (bara produktionsadress), cloud/test_projektbygge.py, docs/LESSONS.md",
+  "skrivomrade": "cloud/projektbygge.py, cloud/projektpr.py (produktionsadress och en flagga), cloud/forbedomning.py (raden om tidigare försök), cloud/test_projektbygge.py, cloud/test_projektpr.py, cloud/test_importbygge.py, cloud/test_sjalvbygge.py, docs/LESSONS.md",
   "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI.",
   "beroenden": "Inga.",
   "kraver_tobias": "Nej.",

@@ -1332,6 +1332,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         automerge = False  # 240: ett importerat repo mergas aldrig av Zeus, oavsett anroparen
     # Bara projektvägen; självbygget (automerge=False) och importen behåller sin regel.
     typad = granskning_typad is True and automerge is True and imp is None
+    order['_k1_paket'] = automerge is True and imp is None  # K1 körs bara där; adressen gäller bara projektets egen sida
     granskning, granskningsfynd = None, []
     try:
         read_token = tokens(github_app.BUILD_READ_PERMISSIONS)

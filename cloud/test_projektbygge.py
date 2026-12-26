@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -110,26 +111,39 @@ class Ordern(unittest.TestCase):
         # Pant del 10 (2026-12-26): två försök föll på krav som ordern inte nämnde. Byggaren gissade adressen, saknade
         # permissions-policy och skrev avsändaren utan data-avsandare.
         with mock.patch.dict(os.environ, {'ZEUS_AVSANDARE': 'Provfirman'}, clear=True):
-            t = pb.order_md(order(sokvagar=['om.html', 'vercel.json']))
+            t = pb.order_md(order(sokvagar=['om.html', 'vercel.json'], _k1_paket=True))
         bas = 'https://zeus-polymorphic.vercel.app'
         for krav in ('`permissions-policy`', "`frame-ancestors 'none'`", '`"source": "/(.*)"`', '`data-avsandare`', '`Provfirman`',
                      f'börjar med `{bas}/`', f'`<loc>{bas}/</loc>`', f'`<loc>{bas}/om</loc>`', '`{"kallor": []}`'):
             self.assertIn(krav, t)
-        with mock.patch.dict(os.environ, {'ZEUS_STRATEGIER_JSON': 'inte json'}, clear=True):
-            self.assertIn('exakt avsändarens namn', pb.order_md(order()))
-        self.assertNotIn('Publiceringspaketet', pb.k1_md())
+        for trasig in ('inte json', '[]', 'null', '"x"', '{"polymorphic": null}', '{"polymorphic": [1]}',
+                       '{"polymorphic": {"avsandare": null}}'):
+            with self.subTest(trasig), mock.patch.dict(os.environ, {'ZEUS_STRATEGIER_JSON': trasig}, clear=True):
+                self.assertIn('exakt avsändarens namn', pb.order_md(order(_k1_paket=True)))
+        # Utan flaggan (import, självbygge) skrivs ingen gissad adress.
+        self.assertNotIn(bas, pb.order_md(order()))
 
-    def test_publiceringspaketets_krav_ar_kontrollens_egna(self):
+    def test_ordern_namner_varje_fel_som_kontrollen_kan_ge(self):
         from cloud import projektpr as pp
-        namn = {n for n, _ in pb.k1_paket('polymorphic')}
-        self.assertLessEqual(set(pp.K1_SIDBUNDNA), namn)
         kalla = (ROOT / 'scripts' / 'publiceringsgrind.py').read_text(encoding='utf-8')
-        for n in namn:
-            self.assertIn(f"'{n}'", kalla)
-        text = ' '.join(krav for _, krav in pb.k1_paket('polymorphic'))
+        fel = set(re.findall(r"fel\.(?:add|push)\('([^']+)'", kalla)) | {'enhet', 'referens', 'källangivelse', 'datafärskhet'}
+        fel |= {n.split(' /')[0] for n in pp.K1_PAKETFEL} | set(pp.K1_SIDBUNDNA)
+        self.assertGreater(len(fel), 25)
+        # Bara ägaren kan ge det här, eller så prövas det inte i en del (K1_SLUTFEL). 404-prov gäller bara den publika sidan.
+        agaren = {'DPIA', 'S11', 'projektklass eller skuggläge', '404-prov', 'länkens ägare eller svar', 'strategi ',
+                  *pp.K1_SLUTFEL}
+        text = pb.k1_md('polymorphic')
+        namn = {n for n, _ in (*pb.K1_MATT, *pb.k1_paket('polymorphic'))} | {'startsida', 'standardsida', 'datakallor.json'}
+        self.assertEqual({f for f in fel - agaren if f.strip() not in namn and f'`{f}`' not in text}, set())
         for rubrik in pb.k1.RUBRIKER:
             self.assertIn(f'`{rubrik}`', text)
-        self.assertIn('footer [data-avsandare]', kalla)
+        # Värdena som ordern anger är de som kontrollen läser. Ändras kontrollen ska ordertexten ändras med den.
+        for uttryck in ("rad['source'] == '/(.*)'", "!= 'nosniff'", "frame-ancestors 'none'", "k['maxalder_timmar'] > 0",
+                        "b'user-agent:'", "b'<urlset'", "konfig.get('cleanUrls')", 'footer [data-avsandare]', 'antal > 3',
+                        "'meta[name=description]','link[rel=canonical]','link[rel~=icon]'",
+                        "['title','image','description','url','type']", 'cm|mm|°C|kWh|öre/kWh|kr/kWh|°|m/s',
+                        'badprov|mätvärde|spotpris', "meta'][2].startswith(bas + '/')", "meta'][5].startswith(bas + '/')"):
+            self.assertIn(uttryck, kalla)
         self.assertIs(pp.produktionsadress, pb.produktionsadress)
 
     def test_en_sida_som_foljer_ordern_klarar_kontrollen(self):
