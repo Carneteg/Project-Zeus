@@ -37,7 +37,15 @@ class G0Ordning(unittest.TestCase):
         sena = sena_migrationer()
         self.assertEqual(fel_i_ordning(sena), [])
         self.assertEqual(sena, ["460", "461", "462", "463", "464", "466", "469", "470", "481", "485", "486", "489", "493", "494", "495",
-                                "496", "497", "498", "499", "500", "501", "505", "506", "504", "507", "508", "510", "511", "512", "513", "515"])
+                                "496", "497", "498", "499", "500", "501", "505", "506", "504", "507", "508", "510", "511", "512", "513", "515", "516"])
+
+    def test_516_efter_bank_och_sjalvtester(self):
+        sena = sena_migrationer()
+        sena.remove("516")
+        for krav in ("506", "510"):
+            self.assertIn(("516", krav), fel_i_ordning(sena))
+            i = sena.index(krav)
+            self.assertIn(("516", krav), fel_i_ordning(sena[:i] + ["516"] + sena[i:]))
 
     def test_504_i_basen_eller_fore_506_faller(self):
         sena = sena_migrationer()
@@ -47,6 +55,7 @@ class G0Ordning(unittest.TestCase):
         self.assertIn(("504", "506"), fel)
         sena.insert(sena.index("506"), "504")
         self.assertIn(("504", "506"), fel_i_ordning(sena))
+
     def test_510_kraver_456_och_466_i_klonen(self):
         sena = sena_migrationer()
         sena.remove("510")
