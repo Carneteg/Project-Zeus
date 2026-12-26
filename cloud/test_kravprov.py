@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -109,7 +110,7 @@ class Skriv(unittest.TestCase):
         self.assertIn('räkna aldrig fram dem på samma sätt som koden', k.anrop[0]['system'])
         self.assertIn('Provet får bara läsa filer', k.anrop[0]['system'])
         self.assertNotIn('API-svar', k.anrop[0]['system'])
-        self.assertEqual(kpm.PROMPT_VERSION, 'zeus_kravprov_v3')
+        self.assertEqual(kpm.PROMPT_VERSION, 'zeus_kravprov_v4')
 
     def test_prov_som_laddar_annan_kod_underkanns(self):
         # 441 (granskningen av #1487): kör provet byggarens kod kan den skriva över assert eller förfalska
@@ -328,6 +329,77 @@ class Flode(unittest.TestCase):
         fraga = k.anrop[0]['messages'][0]['content']
         self.assertIn('Filer som redan finns i repot (data, högst 400): ["index.html"]', fraga)
         self.assertNotIn('K2', fraga)
+
+    def fast(self, *svar):
+        """Kravet är redan byggt i en fil som delen inte får ändra. svar = provet per anrop, (klass, prov)."""
+        (self.wt / 'api').mkdir()
+        (self.wt / 'api/pris.js').write_text('export const PRIS = 200;\n', encoding='utf-8')
+        (self.wt / 'index.html').write_text('<p>tre badplatser</p>', encoding='utf-8')
+        (self.wt / 'egen.js').write_text('hemlig egen text', encoding='utf-8')
+        self.anrop, ko = [], list(svar)
+
+        class K:
+            def __init__(k, klass):
+                k.klass, k.total_sek = klass, 0.0
+
+            def create(k, **kw):
+                self.anrop.append((k.klass, kw['messages'][0]['content']))
+                vantad, prov = ko.pop(0)
+                self.assertEqual(vantad, k.klass)
+                k.total_sek += 0.5
+                return {'content': [{'type': 'tool_use', 'name': 'kravprov',
+                                     'input': {'prov': [{'id': 'K1', 'innehall': prov}]}}]}
+
+        kr = kpm.Kravprov(dict(KP, krav=KP['krav'][:1]), self.wt, node_sandbox).forbered(
+            lambda klass, pv: K(klass), lambda: ['openai'], 'anthropic', ['egen.js', 'nytt.md'])
+        self.assertEqual(ko, [])
+        return kr
+
+    def test_skribenten_ser_koden_som_delen_inte_far_andra(self):
+        # Pant del 11 (2026-12-26): skribenten såg bara filnamnen och gissade ord som inte stod i koden.
+        kr = self.fast(('skriva', LAS))
+        self.assertEqual(kr.fore, {'K1': True})
+        text = self.anrop[0][1]
+        self.assertIn('<<<FIL api/pris.js\nconst PRIS = 200;\n', text)  # utan export, som är förbjudet i prov
+        self.assertIn('<<<FIL index.html\n<p>tre badplatser</p>', text)
+        self.assertNotIn('hemlig egen text', text)  # delens egna filer visas inte
+
+    def test_rott_prov_mot_fast_kod_rattas_forst_billigt_sedan_starkare(self):
+        fel = LAS.replace('/tre badplatser/', '/fyra badplatser/')
+        kr = self.fast(('skriva', fel), ('skriva', fel), ('granska', LAS))
+        self.assertEqual((kr.fore, kr.kostnad_sek), ({'K1': True}, 1.5))
+        self.assertIn('fyra badplatser', self.anrop[1][1].split('## Proven är röda före bygget')[1])
+        self.assertIn(LAS, (self.wt / fil_('K1')).read_text(encoding='utf-8'))
+        self.assertEqual(kr.kontrollera([('A', '100644', fil_('K1'))])['efter'], {'K1': True})
+
+    def test_ogiltig_rattning_behaller_provet_och_kravet_stoppar(self):
+        fel = LAS.replace('/tre badplatser/', '/fyra badplatser/')
+        kr = self.fast(('skriva', fel), *[('skriva', 'kort')] * 3, *[('granska', 'kort')] * 3)
+        self.assertEqual(kr.fore, {'K1': False})
+        self.assertIn(fel, (self.wt / fil_('K1')).read_text(encoding='utf-8'))
+        with self.assertRaises(pb.ByggFel):
+            kr.kontrollera([('A', '100644', fil_('K1'))])
+
+    def test_rott_bara_for_att_delens_fil_saknas_rattas_inte(self):
+        kr = self.fast(('skriva', LAS.replace("'index.html'", "'nytt.md'")))
+        self.assertEqual(kr.fore, {'K1': False})
+        (self.wt / 'nytt.md').write_text('tre badplatser', encoding='utf-8')
+        self.assertIsNone(kr.forhand())
+
+    def test_fast_kod_urval_och_tak(self):
+        (self.wt / 'index.html').unlink()
+        for vag, text in {'a.js': 'a', 'docs/b.html': 'b', 'tests/c.js': 'c', '.vercel/d.js': 'd', 'package-lock.json': '{}',
+                          'e.svg': 'e', 'stor.js': 'x' * (kpm.MAX_KODFIL + 1), 'min.css': 'f'}.items():
+            (self.wt / vag).parent.mkdir(parents=True, exist_ok=True)
+            (self.wt / vag).write_text(text, encoding='utf-8')
+        (self.wt / 'lank.js').symlink_to('/etc/hostname')
+        self.assertEqual(kpm.fast_kod(self.wt, ['min.css']), {'a.js': 'a'})
+        with unittest.mock.patch.object(kpm, 'MAX_KOD', 1):
+            self.assertEqual(kpm.fast_kod(self.wt, []), {'a.js': 'a'})
+
+    def test_forbjudet_ord_namns_i_skalet(self):
+        self.assertIn("'export'", kpm.ogiltigt_prov(GRON + '// export const x\n'))
+        self.assertIsNone(kpm.ogiltigt_prov(GRON))
 
     def test_befintliga_prov_skrivs_inte_om_och_en_andring_stoppar(self):
         (self.wt / 'tests/krav').mkdir(parents=True)

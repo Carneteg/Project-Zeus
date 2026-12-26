@@ -1647,3 +1647,9 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   därför två gånger på krav som byggaren inte kunde känna till, och byggaren gissade dessutom projektets adress. När en
   kontroll får stoppa en del ska hela dess kravlista stå i ordern, och ett prov ska jämföra listan med kontrollens egen kod. Skriv listan bara
   där kontrollen körs: ett importerat repo och Zeus eget repo har andra adresser och ska inte få projektets.
+
+## 2026-12-26: den som skriver ett låst prov måste se det provet gäller
+- Pant del 11 stoppades av tre låsta prov som var fel. Skribenten såg bara filnamnen och gissade formuleringar, och byggaren fick
+  varken ändra provet eller koden. Regel: kan mottagaren inte rätta ett fel ska den som skapade det få se underlaget och rätta
+  själv innan bygget börjar. Prova en ändrad prompt flera gånger mot det riktiga repot: första versionen såg rätt ut men blev
+  helt rätt i bara en körning av fem.
