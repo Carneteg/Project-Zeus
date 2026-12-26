@@ -130,6 +130,8 @@ EFTER["507"] = "506"
 EFTER["511"] = "507"
 # 508 lägger en trigger på zeus_byggorder och kräver 501. Den installeras också sist, efter 506.
 EFTER["508"] = "506"
+# 513 ändrar 508:s kort och 339:s svar.
+EFTER["513"] = "508"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 
