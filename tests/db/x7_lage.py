@@ -136,6 +136,8 @@ EFTER["508"] = "506"
 EFTER["513"] = "508"
 # 515 byter funktioner från 508 och 513. Den kräver inte 514.
 EFTER["515"] = "513"
+# 514 installeras efter 515, som redan är i drift.
+EFTER["514"] = "515"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 

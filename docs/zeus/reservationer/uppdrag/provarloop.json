@@ -1,0 +1,16 @@
+{
+  "id": "provarloop",
+  "vad": "Provarloopen: en modell använder den publicerade delen i en webbläsare och försöker ha sönder den innan delen godkänns.",
+  "kedjesteg": "K4",
+  "byggare": "claude",
+  "granskare": "fristående underagent",
+  "reserv": "codex",
+  "status": "oppen",
+  "skrivomrade": "cloud/provare.py, cloud/test_provare.py, cloud/flodesprov.py, cloud/projektpr.py, cloud/test_projektpr.py, .github/workflows/zeus-project-build.yml, supabase/migrations/514_provarloop.sql, supabase/rollback/514_provarloop.sql, tests/db/provarloop_514.sql, tests/test_migration_514.py, egna reservationer och överlämningar",
+  "klart": "GODKÄNN på exakt head, merge efter Pant, drift efter Tobias ja, sedan påslag efter Tobias ja.",
+  "beroenden": "Pant klart; 509 och 365 i drift",
+  "kraver_tobias": "Drift-ja och påslag av provarloop.aktiv",
+  "lage": "Byggd, utkast till PR",
+  "gren": "claude/project-thread-jlf78m",
+  "pr": 1807
+}

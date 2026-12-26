@@ -90,11 +90,11 @@ fi
 # 481 läser 466:s mätkolumner. 485 byter källor i 466. 486 byter 485:s rollpaket_433 (i basen
 # kastar 466 "oväntad källa"). 489 kräver 466:s zeus_nasta_plan_lagg. 493 lägger en mening i rollpaketet
 # efter 485 och 486. 494 byter text i 493:s rollpaket och 466:s underlag. 495 lägger en mening i 494:s rollpaket.
-# 497 kräver 464:s självtest. 496–501, 505–508, 511–513, 515 följer därför med i nummerordning.
+# 497 kräver 464:s självtest. 496–501, 505–508, 511–515 följer därför med i nummerordning.
 # 510 kräver både 456:s projektlärdomar och 466:s testklassning.
 # Samma lista styr flytten och installationen.
-# 504 följer driftordningen efter 506 trots det lägre numret.
-for nr in 460 461 462 463 464 466 469 470 481 485 486 489 493 494 495 496 497 498 499 500 501 505 506 504 507 508 510 511 512 513 515; do
+# 504 följer driftordningen efter 506 trots det lägre numret, och 514 efter 515.
+for nr in 460 461 462 463 464 466 469 470 481 485 486 489 493 494 495 496 497 498 499 500 501 505 506 504 507 508 510 511 512 513 515 514; do
     mv -- "$PROVTMP/repo/supabase/migrations/${nr}_"*.sql "$PROVTMP/repo/tests/db/g0_orderkvitto_${nr}.sql"
     echo "$nr"
 done > "$PROVTMP/repo/tests/db/g0_orderkvitto_ordning.txt"
