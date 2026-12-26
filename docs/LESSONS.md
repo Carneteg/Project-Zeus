@@ -1665,3 +1665,6 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Ett självtest som anropar en funktion som återställningen tar bort går sönder efter återställningen. Provet får då en
   ersättare för funktionen, men ska också kontrollera att ingen återställd funktion fortfarande anropar den riktiga. Annars
   döljer ersättaren en ofullständig återställning.
+- Visar en fråga till en modell text som svaret inte får innehålla kommer modellen att citera den, även när felskälet
+  skickas med i nästa försök (kravprov, `import.meta`, tre av tre försök). Ta bort texten ur underlaget i stället för att
+  bara förbjuda den i instruktionen.

@@ -111,7 +111,7 @@ class Skriv(unittest.TestCase):
         self.assertIn('räkna aldrig fram dem på samma sätt som koden', k.anrop[0]['system'])
         self.assertIn('Provet får bara läsa filer', k.anrop[0]['system'])
         self.assertNotIn('API-svar', k.anrop[0]['system'])
-        self.assertEqual(kpm.PROMPT_VERSION, 'zeus_kravprov_v4')
+        self.assertEqual(kpm.PROMPT_VERSION, 'zeus_kravprov_v5')
 
     def test_prov_som_laddar_annan_kod_underkanns(self):
         # 441 (granskningen av #1487): kör provet byggarens kod kan den skriva över assert eller förfalska
@@ -368,6 +368,25 @@ class Flode(unittest.TestCase):
         self.assertIn('<<<FIL api/pris.js\nconst PRIS = 200;\n', text)  # utan export, som är förbjudet i prov
         self.assertIn('<<<FIL index.html\n<p>tre badplatser</p>', text)
         self.assertNotIn('hemlig egen text', text)  # delens egna filer visas inte
+
+    def test_rader_som_inte_far_citeras_visas_inte(self):
+        # Pant del 11 (2026-12-26): skribenten citerade raden med import.meta i tre försök i följd.
+        rot = "const ROT = new URL('../rot.crt', import.meta.url);"
+        lang = '<p>' + 'x' * kpm.MAX_RAD + ' export</p>'
+        kod = {'api/db.js': f"import pg from 'pg';\n{rot}\nconst SSL = true;", 'a.html': lang}
+        self.assertEqual(kpm.citerbar(kod['api/db.js']), f'{kpm.OMITTAD}\n{kpm.OMITTAD}\nconst SSL = true;')
+        self.assertEqual(kpm.citerbar(lang), lang)
+        self.assertIsNotNone(kpm.ogiltigt_prov(GRON + '// ' + rot))
+        self.assertIsNone(kpm.ogiltigt_prov(GRON + '// ' + kpm.OMITTAD))
+        # Ledtrådarna visar den inte heller, men räknar med att texten finns.
+        self.assertEqual(kpm._rad('const ROT = new URL', kod, []), ('api/db.js', 'const SSL = true;'))
+        block = "test('a', () => { const s = las('api/db.js'); assert.ok(s.includes('const ROT')); });"
+        self.assertEqual(kpm.ledtradar(block, block, kod, list(kod)), [])
+
+    def test_koden_i_fragan_saknar_rader_som_inte_far_citeras(self):
+        (self.wt / 'db.js').write_text("const A = import.meta.url;\nconst B = 2;\n", encoding='utf-8')
+        self.fast(('skriva', LAS))
+        self.assertIn(f'<<<FIL db.js\n{kpm.OMITTAD}\nconst B = 2;\n', self.anrop[0][1])
 
     def test_rott_prov_mot_fast_kod_rattas_i_en_klass_vaxeln_slapper_fram(self):
         fel = LAS.replace('/tre badplatser/', '/fyra badplatser/')
