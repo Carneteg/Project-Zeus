@@ -2,15 +2,15 @@
   "id": "codex-qa-kvitto",
   "vad": "G-Q Mätvärden i QA-kvitto (#1625)",
   "kedjesteg": "Tobias uppdrag 16/12 via OM",
-  "byggare": "codex",
-  "granskare": "fristående Codex-underagent",
-  "reserv": "claude",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "482 migration, rollback och väntelista, QA-mall, kvittogrind och prov",
+  "skrivomrade": "supabase/migrations/482_qa_matning.sql, supabase/rollback/482_qa_matning.sql, supabase/migrations/vantar/482.json, tests/db/qa_matning_482.sql, docs/zeus/driftfragor/482.json, docs/zeus/overlamning/codex-qa-kvitto.md",
   "klart": "G-Q Mätvärden i QA-kvitto (#1625) med mutation och återställning.",
   "beroenden": "415, 423, 452",
-  "kraver_tobias": "Ja, drift-ja",
-  "lage": "Lokalt prov, ingen drift.",
+  "kraver_tobias": "Ja till merge. Drift kräver ett nytt drift-ja när mätvärdena finns (#1631).",
+  "lage": "Codex version finns på main (#1629), ingen drift. Claude fortsätter som reserv på samma gren efter Tobias ja 2026-12-26 och rättar att en order prövas mot sina egna krav, inte mot minst fem. 25 av 25 självtest lokalt.",
   "gren": "codex/qa-kvitto",
-  "pr": null
+  "pr": 1810
 }
