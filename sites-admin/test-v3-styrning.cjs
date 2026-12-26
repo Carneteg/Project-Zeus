@@ -119,7 +119,7 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, versi
   const lyssnare = {};
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener(t, f) { (lyssnare[t] ||= []).push(f); }, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vy=vyStyrning;this.BYGGDA=BYGGDA;this.form=styrFormular;this.atgard=styrAtgard;this.lage=()=>({osaker:styrOsaker,upptagen:styrUpptagen,meddelande:styrMeddelande});this.tillaggHtml=styrTillaggHtml;this.data=(f)=>{styrData=f(styrData);};this.rutt=(id,p)=>{aktuellRutt=id?{id}:null;valtProjekt=p??null;};', ctx);
+  vm.runInContext(kod + ';this.vy=vyStyrning;this.BYGGDA=BYGGDA;this.form=styrFormular;this.stopp=stoppText;this.igen=korIgenText;this.titel=uppdragTitel;this.egenBudget=styrBudgetStopp;this.atgard=styrAtgard;this.lage=()=>({osaker:styrOsaker,upptagen:styrUpptagen,meddelande:styrMeddelande});this.tillaggHtml=styrTillaggHtml;this.data=(f)=>{styrData=f(styrData);};this.rutt=(id,p)=>{aktuellRutt=id?{id}:null;valtProjekt=p??null;};', ctx);
   return { ctx, nod, anrop, fragor, fragorDb, uppdateringar, lyssnare, h: () => nbsp(nod('vy').innerHTML) };
 }
 // Ett låtsasformulär: fält efter namn och ikryssade rutor för scope.
@@ -157,6 +157,54 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   assert(fast.includes('Fastnade uppdrag · 2') && fast.includes('Bygg kassan') && fast.includes('Bygg sidan') && !fast.includes('Annat projekt') && !fast.includes('Inte i felkön'), 'bara projektets egna fastnade uppdrag');
   assert(fast.includes('data-styr-form="ubudget" data-styr-task="' + T1 + '"') && !fast.includes('data-task="' + T1 + '"'), 'ett budgetstoppat uppdrag höjs före Kör igen');
   assert(fast.includes('data-styr-atgard="korigen" data-task="' + T2 + '"') && fast.includes('Tidsgräns &lt;nådd&gt;'), 'Kör igen för det andra, felet escapat');
+  // Kort klartext i listan, hela instruktionen och felet bara under Detaljer (Tobias 2026-12-26).
+  {
+    const d = bas(), lang = '[BYGGORDER ' + U(99) + '] Del 11: Helhetsprov och testprotokoll\n\n' + 'Lång instruktion. '.repeat(300);
+    d.agent_tasks[1] = { ...d.agent_tasks[1], goal: lang, error: 'Bygget stoppades: kravprov: skribenten gav inte ett giltigt prov för varje krav (K3)' };
+    d.zeus_felko[1] = { ...d.zeus_felko[1], mal: lang.slice(0, 200), felko_orsak: 'Felet går inte att lösa genom att köra igen.', senaste_fel: 'Bygget stoppades: kravprov: (K3)' };
+    const l = setup(d); await l.ctx.vy(P);
+    const post = sektion(l.h(), 'styrFastnade').split('data-styr-fastnat="').find((x) => x.startsWith(T2));
+    const synligt = post.slice(0, post.indexOf('<details')), dolt = post.slice(post.indexOf('<details'));
+    assert(synligt.includes('<b>Del 11: Helhetsprov och testprotokoll</b><p>Zeus fick inte fram giltiga prov för alla krav. Kör igen startar om uppdraget, men hjälper bara om felet har rättats.</p>'), 'rubrik och två meningar');
+    assert(synligt.includes('data-styr-atgard="korigen"') && !/BYGGORDER|Lång instruktion|K3|försök/.test(synligt), 'inget tekniskt före Detaljer');
+    assert(dolt.includes('Lång instruktion.') && dolt.includes('(K3)') && dolt.includes('2 försök'), 'hela texten ligger kvar under Detaljer');
+    assert(!sektion(l.h(), 'styrUbudget').includes('Lång instruktion'), 'budgettabellen visar bara rubriken');
+    await l.ctx.atgard(knapp('korigen', { task: T2 }));
+    // Verkliga feltexter ur cloud/, växeln och databasen: rätt orsak, och okända fel gissas inte.
+    for (const [fel, text] of [
+      ['budget_spärr: uppdraget har förbrukat 9.5 av 10 kr; anropet skulle kosta upp till 2 kr', 'Uppdragets budget tog slut.'],
+      ['växeln HTTP 402 budget_sparr: budget_spärr: gemensamt månadstak 500 kr', 'Månadens gemensamma budgetgräns är nådd.'],
+      ['budget_spärr: Opus i skriva har dygnets tak 20 kr', 'En budgetgräns stoppade uppdraget.'],
+      ['budget_spärr: rökprovets tak är 20 kr per natt', 'En budgetgräns stoppade uppdraget.'],
+      ['budget_spärr: utredningens tak (261) är 5 kr', 'En budgetgräns stoppade uppdraget.'],
+      ['budget_spärr: analysen av idén har kostat 5 av 5 kr i den här ronden', 'En budgetgräns stoppade uppdraget.'],
+      ['budget_spärr: arbetsytan zeus har ingen budget (0 kr).', 'Arbetsytans budget räcker inte.'],
+      ['budget_sparr: budget_spärr: uppdraget har förbrukat 5 av 5 kr', 'Uppdragets budget tog slut.'],
+      ['Bygget stoppades: orderns budget tog slut', 'Bygget nådde sin kostnadsgräns.'],
+      ['Bygget stoppades: byggarens svar klipptes vid max_tokens 3 gånger', 'AI-svaret blev för långt och klipptes av.'],
+      ['K1 stoppar leveransen. säkerhetsheaders', 'Produkten uppfyllde inte Zeus kvalitetskrav.'],
+      ['Bygget stoppades: kravprov: orderns krav går inte igenom: K1', 'Det som byggdes klarade inte alla krav.'],
+      ['Bygget stoppades: kravprov: byggaren ändrade låsta prov i tests/krav/', 'Byggaren ändrade prov som är låsta.'],
+      ['Bygget stoppades: byggaren stoppade: ordern går inte att bygga: x', 'Byggaren kunde inte klara uppdraget som det är skrivet.'],
+      ['Agenten blev inte godkänd i verifieringen: utredningen nämner CI är röd och budget_spärr', 'Resultatet klarade inte Zeus egen kontroll.'],
+      ['växeln HTTP 400 ogiltigt_anrop: max_tokens 9000 är över klassens tak 8000', 'Uppdraget stannade av ett tekniskt fel.'],
+      ['Agenten blev inte godkänd i verifieringen: verifieraren kunde inte köras (RuntimeError).', 'Zeus egen kontroll kunde inte köras, så resultatet är inte bedömt.'],
+      ['Agenten avslutade med text i stället för att anropa ett verktyg. Sista svaret: CI är röd', 'Agenten svarade utan att spara något resultat.'],
+      ['Bygget stoppades: byggaren stoppade: ordern går inte att bygga: K1 stoppar leveransen', 'Byggaren kunde inte klara uppdraget som det är skrivet.'],
+      ['Server disconnected', 'Uppdraget stannade av ett tekniskt fel.'],
+      [null, 'Uppdraget stannade av ett tekniskt fel.'],
+    ]) assert.equal(l.ctx.stopp(fel), text, String(fel));
+    for (const fel of ['gemensamt månadstak 500 kr', 'rökprovets tak är 20 kr per natt', 'utredningens tak (261) är 5 kr', 'analysen av idén har kostat 5 av 5 kr']) {
+      assert(!l.ctx.egenBudget({ error: 'budget_spärr: ' + fel }, null), 'går inte att höja här: ' + fel);
+      assert(l.ctx.igen('x', 'budget_spärr: ' + fel).includes('bara om den spärren'), fel);
+    }
+    assert(l.ctx.egenBudget({ error: 'budget_spärr: uppdraget har förbrukat 5 av 5 kr' }, null), 'uppdragets egen budget går att höja');
+    const citat = 'Agenten blev inte godkänd i verifieringen: svaret nämner budget_spärr: uppdraget har förbrukat 5 av 5 kr';
+    assert(!l.ctx.egenBudget({ error: citat }, null) && !l.ctx.igen('x', citat).includes('spärren'), 'ett citerat budgetfel ger inget budgetråd');
+    assert.equal(l.ctx.titel('[TEXTLÄGE] [BYGGPLAN ' + P + '] [KLASS:skriva] Föreslå en byggplan för projektet "Alfa".'), 'Byggplan för Alfa');
+    assert.equal(l.ctx.titel('[TEXTLÄGE] [ROLL:forslagspanel 88e3'), 'Granskning av produktförslaget', 'avklippt markör');
+    assert(l.fragor.at(-1).startsWith('Kör igen: Del 11: Helhetsprov och testprotokoll?') && l.fragor.at(-1).length < 250, 'frågan efter Kör igen är kort');
+  }
   assert(sektion(h, 'styrUbudget').includes('Marknadstest') && sektion(h, 'styrUbudget').includes('9,50 kr'), 'uppdragens budget mot förbrukning');
 
   // Förlopp, mål, plan, steg, krav, mandat och inställningar.

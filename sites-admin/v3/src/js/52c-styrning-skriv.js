@@ -164,7 +164,7 @@ async function styrKorIgen(id){
  const x=styrFastnat(id);
  if(!x||styrBudgetStopp(x.t,x.f))return false;
  return styrSkriv({rpc:'zeus_felko_atgard',args:{p_task_id:id,p_atgard:'kor_igen'},argsSchema:DRIFT_V3.felkoArgs,svarSchema:DRIFT_V3.felkoSvar,kontroll:d=>d==='kor_igen',
-  fraga:'Köa uppdraget igen?\n'+(x.t.goal||x.f.mal||id)+'\nKontrollera först tidigare resultat och eventuella sidoeffekter. Ett nytt försök kan kosta inom uppdragets budget.',
+  fraga:'Kör igen: '+uppdragTitel(x.t.goal||x.f.mal)+'?\nUppdraget startas om och kan kosta pengar inom sin budget. Kontrollera först om förra försöket hann göra något.',
   klart:'Uppdraget är köat igen. Köragenten följer budget och mandat.'});
 }
 async function styrUppdragBudget(form){
@@ -173,7 +173,7 @@ async function styrUppdragBudget(form){
  const nu=Number(x.t.budget_sek),ny=styrTalVarde(styrVarde(form,'budget')),args={p_task_id:id,p_atgard:'kor_igen'};
  if(!Number.isFinite(ny)||ny<=0||ny>STYR_UPPDRAG_BUDGET_MAX||Math.abs(ny*100-Math.round(ny*100))>1e-6||Number.isFinite(nu)&&!(ny>nu)){styrMeddela('Ange en ny budget som är högre än '+(Number.isFinite(nu)?kr(nu):'nuvarande')+' och högst '+STYR_UPPDRAG_BUDGET_MAX+' kr, med högst två decimaler.');return false;}
  if(!schemaCheck(DRIFT_V3.felkoArgs,args))return false;
- if(!confirm('Höj budgeten för uppdraget från '+(Number.isFinite(nu)?kr(nu):'okänd')+' till '+kr(ny)+' och kör igen?\n'+(x.t.goal||x.f.mal||id)+'\nDet som redan förbrukats räknas in; omförsöket kan kosta upp till mellanskillnaden. Bara det här uppdraget påverkas.'))return false;
+ if(!confirm('Höj budgeten för uppdraget från '+(Number.isFinite(nu)?kr(nu):'okänd')+' till '+kr(ny)+' och kör igen?\n'+uppdragTitel(x.t.goal||x.f.mal)+'\nDet som redan förbrukats räknas in; omförsöket kan kosta upp till mellanskillnaden. Bara det här uppdraget påverkas.'))return false;
  styrUpptagen=true;styrMeddela('Höjer uppdragets budget…');
  let ok=false;
  try{
