@@ -692,7 +692,7 @@ def _avbruten(svit, nr, annotationer):
     bevisat = vantade = tyst = False
     for r in svit:
         namn, utfall = r.get("name") or "", r.get("conclusion")
-        if r.get("status") != "completed" or namn not in kvalitet.REQUIRED and not namn.startswith(KEDJA):
+        if r.get("status") != "completed" or (namn not in kvalitet.REQUIRED and not namn.startswith(KEDJA)):
             return False
         if utfall in GRON:
             continue
@@ -716,7 +716,7 @@ def _avbruten(svit, nr, annotationer):
                 return False
         else:
             return False
-    return bevisat or vantade and not tyst
+    return bevisat or (vantade and not tyst)
 
 
 def undantagna(runs, head, merged_at, nr, annotationer):

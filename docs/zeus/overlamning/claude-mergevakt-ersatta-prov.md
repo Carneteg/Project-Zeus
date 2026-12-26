@@ -19,8 +19,9 @@ gröna. #1780 (fem jobb föll på riktigt) och #1790 (ett annat workflow avbröt
 
 **Gräns.** Vakten saknar rätten `actions: read` och läser därför inte körningens workflow eller PR. Ett avbrott binds
 till PR:en genom annotationens `kontrakt-pr-<nummer>`. En svit som bara väntade på etiketten, och den senare gröna
-sviten, binds bara till samma head och jobbnamnen. Har två PR:er samma head kan den gröna sviten vara den andras; koden
-är då densamma, och så räknade vakten redan före ändringen. C-listan skyddar namnen på de obligatoriska proven men inte
+sviten, binds bara till samma head och jobbnamnen. Har två PR:er samma head kan den gröna sviten vara den andras. Går de
+mot olika bas har den provat ett annat sammanslaget träd, och före ändringen hade den egna väntande sviten gett rött.
+PR:er mot main har samma bas. C-listan skyddar namnen på de obligatoriska proven men inte
 `vakt`, `rapportera` och `registrera`; ett sådant jobb undantas bara om det startade efter mergen.
 Merger som rör C-listan eller har kritisk risk ger fortfarande ärende när ja saknas i beslutskön.
 
