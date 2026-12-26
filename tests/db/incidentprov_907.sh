@@ -84,7 +84,7 @@ while read -r f; do
       echo 'X7 OK: 466 utan 456, 10/10 efter 464 och efter 472–474, rollback och mutation'
       ;;
   esac
-  case "$f" in */506_*|*/507_*|*/508_*|*/511_*|*/512_*|*/513_*|*/515_*|*/516_*) continue ;; esac  # installeras och provas sist, efter 476:s och 497:s prov
+  case "$f" in */504_*|*/506_*|*/507_*|*/508_*|*/511_*|*/512_*|*/513_*|*/515_*|*/516_*) continue ;; esac  # installeras och provas sist, efter 476:s och 497:s prov
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
@@ -108,6 +108,8 @@ $Q -d "$DB" -f "$DIR/sandlada_492.sql" || fel "Sandlåda 492"
 $Q -d "$DB" -f "$DIR/tekniskt_hos_zeus_497.sql" || fel "Tekniskt hos Zeus 497"
 $Q -d "$DB" -f "$DIR/natt_506.sql" || fel "Felutredning och nattprov 506"
 mig "$DB" "$REPO"/supabase/migrations/506_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '506 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/marknadsutkast_504.sql" || fel "Internt marknadsutkast 504"
+mig "$DB" "$REPO"/supabase/migrations/504_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '504 gick inte att köra efter 506'; }
 $Q -d "$DB" -f "$DIR/githubvakt_507.sql" || fel "GitHub-vaktens gräns 507"
 mig "$DB" "$REPO"/supabase/migrations/507_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '507 gick inte att köra i basen'; }
 $Q -d "$DB" -f "$DIR/stillestand_511.sql" || fel "Stilleståndslarmen 511"

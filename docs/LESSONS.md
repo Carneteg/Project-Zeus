@@ -1647,3 +1647,30 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   därför två gånger på krav som byggaren inte kunde känna till, och byggaren gissade dessutom projektets adress. När en
   kontroll får stoppa en del ska hela dess kravlista stå i ordern, och ett prov ska jämföra listan med kontrollens egen kod. Skriv listan bara
   där kontrollen körs: ett importerat repo och Zeus eget repo har andra adresser och ska inte få projektets.
+
+## 2026-12-26: den som skriver ett låst prov måste se det provet gäller
+- Pant del 11 stoppades av tre låsta prov som var fel. Skribenten såg bara filnamnen och gissade formuleringar, och byggaren fick
+  varken ändra provet eller koden. Regel: kan mottagaren inte rätta ett fel ska den som skapade det få se underlaget och rätta
+  själv innan bygget börjar. Prova en ändrad prompt flera gånger mot det riktiga repot: första versionen såg rätt ut men blev
+  helt rätt i bara en körning av fem. Prova också med samma väg som driften: första lösningen lutade sig mot en modellklass som
+  Växeln nekar under bygget, och en tyst except dolde det. En svag modell med uträknade ledtrådar räckte (7 av 8).
+
+## 2026-12-26: läs en regel ihop med reglerna under den
+- Innan ett beslutskort om en databasändring skrivs: läs ändringens regel tillsammans med reglerna den ligger ovanpå, och
+  räkna igenom det minsta riktiga fallet. 482 fyllde ut korta ordrar till fem krav, och 415 godkänner bara när inget krav
+  är mätbortfall. Var för sig såg reglerna rimliga ut. Tillsammans kunde en order med två krav aldrig bli godkänd, och
+  kortet nämnde det inte. Självtestet hade bara ett fall med fem krav och var därför grönt.
+- När en reserv tar över en migration ska arbetet fortsätta på den ordinarie partens gren, efter ägarens ja.
+  `tests/test_reservationer.py` stoppar en claude-gren som ändrar en migration som codex äger, och det provet ska inte kringgås.
+- Ett självtest som anropar en funktion som återställningen tar bort går sönder efter återställningen. Provet får då en
+  ersättare för funktionen, men ska också kontrollera att ingen återställd funktion fortfarande anropar den riktiga. Annars
+  döljer ersättaren en ofullständig återställning.
+- Visar en fråga till en modell text som svaret inte får innehålla kommer modellen att citera den, även när felskälet
+  skickas med i nästa försök (kravprov, `import.meta`, tre av tre försök). Ta bort texten ur underlaget i stället för att
+  bara förbjuda den i instruktionen.
+- Räkna hela steget, inte bara det senaste felet. Kravprovens skribent (`gpt-6-luna`) fick fyra påbyggnader i frågan och
+  misslyckades ändå i 8 av 24 körningar. `gpt-6.1-sol` gav rätt prov i 7 av 7 för cirka 8 kr per del, och provet blev rött
+  i 4 av 4 när koden bröt mot kravet. Prova en starkare modell före den andra påbyggnaden.
+- Växelns nyckel byggs av uppdrag, klass, anropsnummer och körning. Byter ett steg till samma klass som ett annat steg i
+  samma körning krockar nycklarna, och det senare steget nekas. Pröva sådana byten med en falsk Växel som nekar använda
+  nycklar; prov direkt mot leverantören visar inte felet (#1820, granskningsrunda 4).

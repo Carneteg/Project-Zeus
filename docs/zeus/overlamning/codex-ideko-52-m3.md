@@ -1,6 +1,6 @@
 # Idékö 52 M3 (#1540)
 
-Codex bygger på codex/ideko-52-m3-516 från c248d7a1. Claude har grenprov och drift efter separat beslut. Gemensam provtur efter #1746 och ny kontroll av main. Ingen merge eller drift i detta uppdrag.
+Codex bygger på codex/ideko-52-m3-516 från c248d7a1, synkad med 5761d656 efter #1746 och #1820. Claude har grenprov och drift efter separat beslut. G0 och X7 kör 504 direkt efter 506. I X7 provas 516 efter 515. Ingen merge eller drift i detta uppdrag.
 
 516 läser 510 vid zeus_nasta_plan_lagg. Relevans innebär en aktiv källa för samma klass i projektets senaste plan. 510 kräver två projekt. Bara fasta råd når målet och bara regelkoder tillkommer i planeringshändelsen. Hela tillägget uteblir om det inte ryms inom 8 000 tecken. Inget belägg samlas in här.
 
