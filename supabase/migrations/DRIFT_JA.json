@@ -1456,6 +1456,13 @@
       "sql_sha256": "31a052c10303d1f109278130b98558ca61679d10dd4ac3dbea2342e27e48fb2e",
       "rollback_sha256": "884867623d4715f5c0a7a616bcec543d89a08ad51ef8e7395aa38f856b6855e4"
     },
+    "513": {
+      "datum": "2026-12-26",
+      "citat": "Ja, sätt i drift",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-26 05:55 UTC, på frågan \"Får jag sätta omstartsfunktionen i drift i Zeus databas?\", där kortet angav SQL-filens summa. 513 låter ägarens ja på kortet \"Ska Zeus försöka igen med del N i X\" starta exakt ett nytt försök med delen, högst två per del. PR #1801, head fad4ef0f2dc24197449be0e500de954cfc2b35a6, squash-merge 78fd316cdfeafc65e3b95f29b648d4972bd67134, fristående GODKÄNN 8079764441 på exakt head, grön obligatorisk CI med databaskedjan (körning 51868678880). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "1ef657d4892377efded9a8a666a215b5ce21d6fa79ecffbd76a37f1a4b45e47d",
+      "rollback_sha256": "06eafdfe4fc47f16018b0c157ed66d475b9d8851fbd9bff0d5d6418a6953a71a"
+    },
     "512": {
       "datum": "2026-12-25",
       "citat": "Ja, när allt är grönt",
