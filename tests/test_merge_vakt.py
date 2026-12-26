@@ -372,6 +372,144 @@ class BkA(unittest.TestCase):
                     ("GET", GH + "/commits/" + HEAD + "/statuses?per_page=100&page=1"): (200, statusar)}), "CI på head")
                 self.assertEqual(a["ci"], lage)
 
+    @staticmethod
+    def svit(sid, start, utfall=None, tid="2026-11-06T14:00:00Z", **andra):
+        """En Kontrakt-svit; utfall ersätter success för enskilda namn, andra ersätter fält i varje körning."""
+        namn = (*v.kvalitet.REQUIRED, "Databaskedjan, snabbspår", "Databaskedjan, grund")
+        return [{"name": n, "id": start + i, "head_sha": HEAD, "app": {"id": 15368}, "check_suite": {"id": sid},
+                 "status": "completed", "conclusion": (utfall or {}).get(n, "success"),
+                 "started_at": tid, "completed_at": tid, **andra} for i, n in enumerate(namn)]
+
+    ERSATTES = {"annotation_level": "failure", "message":
+                "Canceling since a higher priority waiting request for kontrakt-pr-575 exists"}
+    AVBROTS = {"annotation_level": "failure", "message": "The operation was canceled."}
+    VARNING = {"annotation_level": "warning", "message": "Node.js 20 is deprecated."}
+    VANTAR = {"annotation_level": "failure", "title": "Databaskedjan väntar på klar-for-merge", "message": "x"}
+    EXIT = {"annotation_level": "failure", "message": "Process completed with exit code 1."}
+
+    @classmethod
+    def lage(cls, runs, annot=None):
+        """annot: {jobbnamn: annotationer} för den äldre sviten; annars GitHubs vanliga svar per utfall."""
+        svar = {}
+        for r in runs:
+            if r["conclusion"] in ("cancelled", "failure", "timed_out"):
+                vanlig = [cls.ERSATTES, cls.VARNING, cls.AVBROTS] if r["conclusion"] == "cancelled" else \
+                    [cls.EXIT, cls.VANTAR] if r["name"] == v.kvalitet.REQUIRED[3] else [cls.EXIT]
+                svar[("GET", GH + "/check-runs/%d/annotations?per_page=100&page=1" % r["id"])] = (
+                    200, (annot or {}).get(r["name"], vanlig))
+        analys = {"name": v.kvalitet.ANALYS, "id": 1, "head_sha": HEAD, "app": {"id": 15368}, "check_suite": {"id": 1},
+                  "status": "completed", "conclusion": "success", "started_at": "2026-11-06T13:00:00Z"}
+        svar[("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1")] = (
+            200, {"check_runs": [analys, *runs]})
+        _, http, _ = kor(bk_a_svar(svar))
+        return auto_av(http)
+
+    KONTRAKT, KLIENT, VAXEL, DATABAS = v.kvalitet.REQUIRED
+    # Så såg #1705 ut: etiketten sattes medan den första körningen pågick, och samlingsjobbet blev rött.
+    VANTADE = {KONTRAKT: "cancelled", KLIENT: "cancelled", DATABAS: "failure", "Databaskedjan, grund": "skipped"}
+
+    def test_ersatt_avbrott_ar_inte_rod_ci(self):
+        for namn, gammal in (("väntade på etiketten (#1705)", self.VANTADE),
+                             ("avbröts", {self.KONTRAKT: "cancelled", self.KLIENT: "cancelled"}),
+                             ("avbröts med kedjan", {self.DATABAS: "failure", "Databaskedjan, grund": "cancelled"})):
+            with self.subTest(namn):
+                a = self.lage(self.svit(10, 100, gammal) + self.svit(11, 200))
+                self.assertTrue(a["auto"], a["skal"])
+                self.assertEqual((a["ci"], a["ci_ra"]), ("gron", "rod"))
+                self.assertEqual(a["ci_undantag"], {"ersatt": list(range(100, 106))})
+
+    def test_verkligt_provfel_doljs_aldrig_av_en_senare_gron_korning(self):
+        gron = self.svit(11, 200)
+        fall = {
+            "obligatoriskt prov föll": {**self.VANTADE, self.KONTRAKT: "failure"},
+            "tidsgräns": {**self.VANTADE, self.VAXEL: "timed_out"},
+            "grunden föll": {self.DATABAS: "failure", "Databaskedjan, grund": "failure"},
+        }
+        for namn, gammal in fall.items():
+            with self.subTest(namn):
+                a = self.lage(self.svit(10, 100, gammal) + gron)
+                self.assertEqual(a["ci"], "rod")
+                self.assertNotIn("ci_undantag", a)
+        fallen_del = {**self.svit(10, 100)[0], "id": 110, "name": "Databaskedjan, del bas", "conclusion": "failure"}
+        okand = {**fallen_del, "name": "Något annat jobb", "conclusion": "cancelled"}
+        with self.subTest("samlingsjobbet föll av annat skäl"):
+            rott = {**self.VANTAR, "title": "Databaskedjan"}
+            a = self.lage(self.svit(10, 100, {self.DATABAS: "failure"}) + gron, {self.DATABAS: [self.EXIT, rott]})
+            self.assertEqual(a["ci"], "rod")
+        for extra in (fallen_del, okand):
+            with self.subTest(extra["name"]):
+                self.assertEqual(self.lage(self.svit(10, 100, self.VANTADE) + [extra] + gron)["ci"], "rod")
+
+    def test_avbrottets_orsak_maste_vara_en_nyare_korning_pa_samma_pr(self):
+        # GitHub skriver cancelled också vid tidsgräns (granskningen av #1802, riktiga fall i #1729, #1692 och #1760).
+        grans = {"annotation_level": "failure", "message": "The job has exceeded the maximum execution time of 30m0s"}
+        annan_pr = {**self.ERSATTES, "message": self.ERSATTES["message"].replace("575", "576")}
+        gron = self.svit(11, 200)
+        for namn, annot in (("tidsgräns", [grans, self.AVBROTS]), ("ersattes efter tidsgräns", [self.ERSATTES, grans]),
+                            ("provet hann falla", [self.EXIT, self.ERSATTES, self.AVBROTS]),
+                            ("avbröts för hand", [self.AVBROTS]), ("annan PR", [annan_pr, self.AVBROTS]),
+                            ("utan annotation", [])):
+            with self.subTest(namn):
+                a = self.lage(self.svit(10, 100, {self.KLIENT: "cancelled"}) + gron, {self.KLIENT: annot})
+                self.assertEqual(a["ci"], "rod")
+        with self.subTest("ett jobb utan bevis bredvid ett ersatt"):
+            a = self.lage(self.svit(10, 100, self.VANTADE) + gron, {self.KLIENT: [grans]})
+            self.assertEqual(a["ci"], "rod")
+        with self.subTest("jobb som aldrig startade saknar annotation"):
+            a = self.lage(self.svit(10, 100, {self.KLIENT: "cancelled", "Databaskedjan, grund": "cancelled"}) + gron,
+                          {"Databaskedjan, grund": []})
+            self.assertTrue(a["auto"], a["skal"])
+
+    def test_olasbar_annotation_ar_rod_ci(self):
+        runs = self.svit(10, 100, {self.KLIENT: "cancelled"}) + self.svit(11, 200)
+        self.assert_inte_auto(bk_a_svar({
+            ("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1"): (200, {"check_runs": runs}),
+            ("GET", GH + "/check-runs/101/annotations?per_page=100&page=1"): (403, {})}), "CI på head är rod")
+
+    def test_ersatt_kedja_med_samlingsjobbet_avbrutet(self):
+        avbruten = {**self.VANTAR, "title": "Databaskedjan avbruten"}
+        gron = self.svit(11, 200)
+        for namn, grund, ci in (("ersattes", [self.ERSATTES, self.AVBROTS], "gron"), ("okänd orsak", [], "rod")):
+            with self.subTest(namn):
+                a = self.lage(self.svit(10, 100, {self.DATABAS: "failure", "Databaskedjan, grund": "cancelled"}) + gron,
+                              {self.DATABAS: [self.EXIT, avbruten], "Databaskedjan, grund": grund})
+                self.assertEqual(a["ci"], ci)
+
+    def test_helt_gron_aldre_korning_undantas_inte(self):
+        self.assertNotIn("ci_undantag", self.lage(self.svit(10, 100) + self.svit(11, 200)))
+
+    def test_avbrott_utan_full_gron_senare_korning_ar_rod_ci(self):
+        gammal = self.svit(10, 100, self.VANTADE)
+        ofullstandig = [r for r in self.svit(11, 200) if r["name"] != self.VAXEL]
+        fall = {
+            "ingen senare körning": [],
+            "den senare är röd": self.svit(11, 200, {self.KLIENT: "failure"}),
+            "den senare är avbruten": self.svit(11, 200, {self.KLIENT: "cancelled"}),
+            "den senare saknar ett prov": ofullstandig,
+            "den senare pågår": self.svit(11, 200, status="in_progress", conclusion=None),
+            "den senare blev klar efter mergen": self.svit(11, 200, completed_at="2026-11-06T15:00:01Z"),
+            "den senare gäller annan head": self.svit(11, 200, head_sha="c" * 40),
+            "den senare kommer från annan app": self.svit(11, 200, app={"id": 1}),
+            "den gröna är äldre": self.svit(11, 50),
+        }
+        for namn, senare in fall.items():
+            with self.subTest(namn):
+                self.assertEqual(self.lage(gammal + senare)["ci"], "rod")
+
+    def test_lagesrapport_som_mergen_startade_ar_inte_vantande_ci(self):
+        efter = {"name": "vakt", "id": 300, "head_sha": HEAD, "app": {"id": 15368}, "check_suite": {"id": 12},
+                 "status": "in_progress", "conclusion": None, "started_at": "2026-11-06T15:00:05Z"}
+        a = self.lage(self.svit(11, 200) + [efter])
+        self.assertTrue(a["auto"], a["skal"])
+        self.assertEqual((a["ci"], a["ci_ra"], a["ci_undantag"]), ("gron", "vantar", {"efter merge": [300]}))
+        for namn, andrat in (("startade före mergen", {"started_at": "2026-11-06T14:59:59Z"}),
+                             ("saknar starttid", {"started_at": None}),
+                             ("obligatoriskt prov", {"name": self.KONTRAKT}),
+                             ("okänt jobb", {"name": "nytt prov"}),
+                             ("annan app", {"app": {"id": 1}})):
+            with self.subTest(namn):
+                self.assertEqual(self.lage(self.svit(11, 200) + [{**efter, **andrat}])["ci"], "vantar")
+
     def test_checks_utan_lasratt_ger_fraga(self):
         self.assert_inte_auto(bk_a_svar({("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1"):
                                            (403, {"message": "Resource not accessible by integration"})}), "HTTP 403")
