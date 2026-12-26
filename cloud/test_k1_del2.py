@@ -4,6 +4,7 @@ import json
 import shutil
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 try:
@@ -209,6 +210,41 @@ class NyaFel(unittest.TestCase):
             with self.subTest(rad=rad):
                 self.assertEqual(fel(rad), {'strategi pengar'})
         self.assertEqual(fel('7 kr', loften={'pengar': ['7 kr']}), set())  # ägarens lista gäller som förut
+
+    def test_rader_som_agaren_godkant_galler_ordagrant_och_bara_for_projektet(self):
+        # Pant plan 12 (2026-12-26): prisraderna behövde ägarens godkännande, och hemligheten ZEUS_STRATEGIER_JSON kan
+        # inte läsas och ändras utan att andra projekts rader riskerar att försvinna.
+        from scripts import publiceringsgrind as k1
+        rad = 'Provet är gratis. Laget betalar 5 kr.'
+        bas = 'https://zeus-x.vercel.app'
+
+        def fel(text, slug='x', innehall=None, amne='pengar'):
+            with tempfile.TemporaryDirectory() as tmp, mock.patch.dict('os.environ', {'ZEUS_AVSANDARE': 'a'}, clear=True):
+                fil = Path(tmp) / 'loften.json'
+                fil.write_text(json.dumps(innehall or {'x': {'pengar': [k1.lofteskvitto(rad)]}}))
+                with mock.patch.object(k1, 'GODKANDA_LOFTEN', fil):
+                    krav = json.loads(json.dumps(k1.strategi(slug)))  # projektslutet skickar kraven som JSON
+            sida = {'html': '', 'text': 'Rubrik\n  ' + text + ' ', 'avsandare': 'a', 'epost': False, 'integritet': True,
+                    'meta': ['t', 'd', bas + '/', bas + '/f.png', 'i', bas + '/b.png'], 'h1': 'Rubrik',
+                    'formular': [], 'loften': [(amne, text)], 'lankar': []}
+            return k1.innehall(sida, krav, bas, lambda url: (200, b'', {'content-type': 'image/png'}))
+
+        self.assertEqual(fel(rad), set())
+        for text, slug in ((rad[:-1], 'x'), (rad.replace('5', '50'), 'x'), (rad + ' Extra.', 'x'), (rad, 'y')):
+            with self.subTest(text=text, slug=slug):
+                self.assertEqual(fel(text, slug), {'strategi pengar'})
+        self.assertEqual(fel(rad, amne='data'), {'strategi data'})  # godkänd bara under sitt eget ämne
+        for trasig in ({'x': {'pengar': [rad]}}, {'x': {'annat': []}}, {'x': {'pengar': 'a' * 64}}):
+            with self.subTest(trasig), self.assertRaises(ValueError):
+                fel(rad, innehall=trasig)
+        for slug in json.loads(k1.GODKANDA_LOFTEN.read_text(encoding='utf-8')):
+            self.assertTrue(k1.godkanda_loften(slug))
+
+    def test_byggaren_far_veta_att_prisraderna_ar_godkanda(self):
+        from cloud import projektbygge as pb
+        with mock.patch.dict('os.environ', {}, clear=True):
+            self.assertIn('godkända prisrader', pb.k1_md('lokal-pantinsamling'))
+            self.assertNotIn('godkända prisrader', pb.k1_md('nagot-annat'))
 
     def test_bara_projektets_registrerade_kallank_godtas(self):
         # Elpriskollen (2026-12-22): källans villkor ber om en länk, men K1 fällde den vid projektslutet.

@@ -1678,3 +1678,6 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   krävde 10 av 15 minuter, medan byggena tar 5–14. Den hoppades över utan spår
   (Pant del 11, 2026-12-26). Räkna i G0 hur ofta en ny spärr eller hjälp faktiskt körs: här visade `verktyg.klar`, som
   aldrig var två, att inget klar hade nekats. `prov_nekad` och `prov_rott` sparas inte i `zeus_forsok`; det bör läggas till.
+- Fråga ägaren om prisrader innan den sista delen byggs, inte efter. Publiceringskontrollen prövas en gång, vid delens inläggning, och
+  kan inte göras om. Rader som ägaren har godkänt står som sha256 i `scripts/godkanda_loften.json`, så att ingen behöver skriva
+  över hemligheten ZEUS_STRATEGIER_JSON, som inte går att läsa (Pant plan 12).
