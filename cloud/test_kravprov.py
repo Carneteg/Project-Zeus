@@ -1,5 +1,7 @@
 """435: låsta kravprov i molnet (cloud/kravprov.py)."""
 import ast
+import io
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -8,6 +10,7 @@ import tempfile
 import time
 import unittest
 import unittest.mock
+import urllib.error
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -386,13 +389,36 @@ class Flode(unittest.TestCase):
         self.assertEqual([a['las_familjer'] for a in self.klienter['koda-liten'].anrop], [['openai']])
         self.assertEqual((self.klienter['koda-liten'].utan_uppdrag, self.klienter['skriva'].anrop), (True, []))
 
-    def test_anrop_utan_uppdrag_behaller_uppdraget_i_sparet(self):
-        k = pb.Vaxel('https://x.test', 'n', workspace='projekt', task_id='uppdrag-1', klass=kpm.KODKLASS,
-                     prompt_version=kpm.PROMPT_VERSION)
-        self.assertEqual(k.body({})['task_id'], 'uppdrag-1')
-        k.utan_uppdrag = True
-        kropp = k.body({})
-        self.assertEqual((kropp['task_id'], kropp['trace_id']), (None, 'uppdrag-1:koda-liten:2'))
+    def test_skribent_och_byggare_delar_aldrig_nyckel_i_vaxeln(self):
+        # Växeln nekar en nyckel som redan är använd (324): byggaren stod annars redan i sitt första anrop.
+        (self.wt / 'index.html').write_text('<p>tre badplatser</p>', encoding='utf-8')
+        nycklar, kroppar = set(), []
+
+        def vaxel(req, timeout=0):
+            kropp = json.loads(req.data)
+            if kropp['idempotency_key'] in nycklar:
+                raise urllib.error.HTTPError(req.full_url, 409, '', {}, io.BytesIO(b'{"fel": "redan_kort"}'))
+            nycklar.add(kropp['idempotency_key'])
+            kroppar.append(kropp)
+            return io.BytesIO(json.dumps({'kostnad_sek': 1, 'provider': 'openai', 'model': 'm', 'content': [
+                {'type': 'tool_use', 'name': 'kravprov', 'input': {'prov': [{'id': 'K1', 'innehall': LAS}]}}]}).encode())
+
+        def fabrik(klass, version):
+            return pb.Vaxel('https://x.test', 'n', workspace='projekt', task_id='uppdrag-1', klass=klass,
+                            prompt_version=version, opener=vaxel)
+        for klass in ('koda-liten', 'koda-stor'):
+            with self.subTest(klass):
+                nycklar.clear()
+                kroppar.clear()
+                shutil.rmtree(self.wt / 'tests/krav', ignore_errors=True)
+                kpm.Kravprov(dict(KP, krav=KP['krav'][:1]), self.wt, node_sandbox).forbered(
+                    fabrik, lambda: ['openai'], 'anthropic', ['egen.js'])
+                fabrik(klass, 'zeus_projektbygge_v1').create(messages=[], max_tokens=1)
+                self.assertEqual([k['task_id'] for k in kroppar], [None, 'uppdrag-1'])
+                self.assertEqual([k['trace_id'] for k in kroppar],
+                                 ['uppdrag-1:koda-liten-kravprov:1', f'uppdrag-1:{klass}:1'])
+                # Körningen ska stå som fjärde led (zeus_bygg_tokenunderlag, 201).
+                self.assertEqual(len({k['idempotency_key'].split(':')[3] for k in kroppar}), 1)
 
     def test_textmodellen_tar_over_nar_kodmodellen_inte_svarar_eller_ar_byggaren(self):
         kr = self.kodskribent(svarar=False)

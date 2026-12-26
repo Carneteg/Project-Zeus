@@ -1671,3 +1671,6 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Räkna hela steget, inte bara det senaste felet. Kravprovens skribent (`gpt-6-luna`) fick fyra påbyggnader i frågan och
   misslyckades ändå i 8 av 24 körningar. `gpt-6.1-sol` gav rätt prov i 7 av 7 för cirka 8 kr per del, och provet blev rött
   i 4 av 4 när koden bröt mot kravet. Prova en starkare modell före den andra påbyggnaden.
+- Växelns nyckel byggs av uppdrag, klass, anropsnummer och körning. Byter ett steg till samma klass som ett annat steg i
+  samma körning krockar nycklarna, och det senare steget nekas. Pröva sådana byten med en falsk Växel som nekar använda
+  nycklar; prov direkt mot leverantören visar inte felet (#1820, granskningsrunda 4).

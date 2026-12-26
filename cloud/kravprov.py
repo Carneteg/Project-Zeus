@@ -21,7 +21,7 @@ from cloud import projektbygge as pb  # noqa: E402
 
 KRAVDIR = 'tests/krav'
 PROMPT_VERSION = 'zeus_kravprov_v5'  # v5: skribenten ser koden som delen inte får ändra, utan rader som inte får citeras
-KLASS = 'skriva'                # inte koda-*: Växelns orderlås gäller bara byggarens klasser (core.ts orderLock)
+KLASS = 'skriva'                # textmodellen; inte koda-*, där Växelns orderlås ger byggarens modell (core.ts orderLock)
 KODKLASS, KODFAMILJ = 'koda-liten', 'openai'  # mot färdig kod (Kodskribent); max_tokens-taket är 16 000
 MAX_PROV = 20_000               # tecken per provfil
 ID = re.compile(r'^K[1-5]$')
